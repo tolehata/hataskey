@@ -65,36 +65,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</ul>
 			</div>
 			<div :class="$style.layout">
-			<!-- 旗鯖fork: モバイルでは名前+削除カードを最上部(キャラ切替より上)に表示 -->
-			<div v-if="isMobileLayout && activeChar" :class="$style.card">
-				<div :class="$style.label">{{ copy.name }}</div>
-				<input :class="$style.inp" :value="activeChar.name" maxlength="30" @input="onName($event)" :placeholder="copy.namePlaceholder" />
-				<button v-if="characters.length > 0" :class="$style.delBtn" @click="removeCharacter(activeCharIdx)"><i class="ti ti-trash"></i> {{ copy.deleteCharacter }}</button>
-			</div>
-			<!-- 旗鯖fork(タスク5): モバイル(縦1列)では最上部にキャラ切替カードを表示 -->
-			<div v-if="isMobileLayout" :class="$style.card">
-				<div :class="$style.cardHead">
-					<span :class="$style.label">{{ copy.characters }}</span>
-					<span :class="$style.count">{{ characters.length }} / {{ limits.maxCharacters }}</span>
+				<div :class="$style.colCharacters">
+					<div v-if="activeChar" :class="$style.card">
+						<div :class="$style.label">{{ copy.name }}</div>
+						<input :class="$style.inp" :value="activeChar.name" maxlength="30" :placeholder="copy.namePlaceholder" @input="onName($event)"/>
+						<button v-if="characters.length > 0" :class="$style.delBtn" @click="removeCharacter(activeCharIdx)"><i class="ti ti-trash"></i> {{ copy.deleteCharacter }}</button>
+					</div>
+					<div :class="$style.card">
+						<div :class="$style.cardHead">
+							<span :class="$style.label">{{ copy.characters }}</span>
+							<span :class="$style.count">{{ characters.length }} / {{ limits.maxCharacters }}</span>
+						</div>
+						<div :class="$style.charTabs">
+							<button v-for="(c,ci) in characters" :key="c.id" :class="[$style.charTab, activeCharIdx===ci && $style.charTabOn]" @click="selectChar(ci)">
+								<img v-if="c.expressions[0]" :src="c.expressions[0].url" :class="$style.charTabThumb"/>
+								<i v-else class="ti ti-user" :class="$style.charTabThumbIcon"></i>
+								<span>{{ c.name || copy.unnamedParenthesized }}</span>
+							</button>
+							<button v-if="characters.length < limits.maxCharacters" :class="$style.charAdd" @click="addCharacter"><i class="ti ti-plus"></i> {{ copy.add }}</button>
+						</div>
+						<div :class="$style.ioRow">
+							<button :class="$style.ioBtn" :disabled="!activeChar" @click="exportActiveCharacter"><i class="ti ti-download"></i> {{ copy.exportCharacter }}</button>
+							<button :class="$style.ioBtn" :disabled="characters.length >= limits.maxCharacters" @click="importCharacterFromFile"><i class="ti ti-upload"></i> {{ copy.importFile }}</button>
+						</div>
+						<p :class="$style.ioDesc">
+							{{ copy.ioDescription1 }}<br>
+							{{ copy.ioDescription2 }}<br>
+							{{ copy.ioDescription3 }}
+						</p>
+					</div>
 				</div>
-				<div :class="$style.charTabs">
-					<button v-for="(c,ci) in characters" :key="c.id" :class="[$style.charTab, activeCharIdx===ci && $style.charTabOn]" @click="selectChar(ci)">
-						<img v-if="c.expressions[0]" :src="c.expressions[0].url" :class="$style.charTabThumb" />
-						<i v-else class="ti ti-user" :class="$style.charTabThumbIcon"></i>
-						<span>{{ c.name || copy.unnamedParenthesized }}</span>
-					</button>
-					<button v-if="characters.length < limits.maxCharacters" :class="$style.charAdd" @click="addCharacter"><i class="ti ti-plus"></i> {{ copy.add }}</button>
-				</div>
-				<div :class="$style.ioRow">
-					<button :class="$style.ioBtn" :disabled="!activeChar" @click="exportActiveCharacter"><i class="ti ti-download"></i> {{ copy.exportCharacter }}</button>
-					<button :class="$style.ioBtn" :disabled="characters.length >= limits.maxCharacters" @click="importCharacterFromFile"><i class="ti ti-upload"></i> {{ copy.importFile }}</button>
-				</div>
-				<p :class="$style.ioDesc">
-					{{ copy.ioDescription1 }}<br>
-					{{ copy.ioDescription2 }}<br>
-					{{ copy.ioDescription3 }}
-				</p>
-			</div>
 			<!-- ===== プレビュー(吹き出し位置をドラッグで調整) ===== -->
 			<div :class="[$style.preview, $style.colPreview]">
 				<div ref="previewViewportEl" :class="$style.previewStageWrap">
@@ -262,8 +262,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.desc" style="margin-top:6px;margin-bottom:0">{{ copy.floatingBackdropDescription }}</div>
 				</div>
 
-			<!-- 旗鯖fork(タスク5): キャラ切替カードは layout 直下(モバイル)または colSpecial(非モバイル)に移動 -->
-
 			<template v-if="activeChar">
 				<!-- 立ち絵 -->
 				<div :class="$style.card">
@@ -340,38 +338,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</template>
 				</div><!-- /colSettings(中央) -->
 
-				<div :class="$style.colSpecial">
-				<!-- 旗鯖fork: 非モバイルでは名前+削除カードを右列(colSpecial)の一番上に表示 -->
-				<div v-if="!isMobileLayout && activeChar" :class="$style.card">
-					<div :class="$style.label">{{ copy.name }}</div>
-					<input :class="$style.inp" :value="activeChar.name" maxlength="30" @input="onName($event)" :placeholder="copy.namePlaceholder" />
-					<button v-if="characters.length > 0" :class="$style.delBtn" @click="removeCharacter(activeCharIdx)"><i class="ti ti-trash"></i> {{ copy.deleteCharacter }}</button>
-				</div>
-				<!-- 旗鯖fork(タスク5): 非モバイル(横並び)では最右列(colSpecial)の先頭にキャラ切替カードを表示 -->
-				<div v-if="!isMobileLayout" :class="$style.card">
-					<div :class="$style.cardHead">
-						<span :class="$style.label">{{ copy.characters }}</span>
-						<span :class="$style.count">{{ characters.length }} / {{ limits.maxCharacters }}</span>
-					</div>
-					<div :class="$style.charTabs">
-						<button v-for="(c,ci) in characters" :key="c.id" :class="[$style.charTab, activeCharIdx===ci && $style.charTabOn]" @click="selectChar(ci)">
-							<img v-if="c.expressions[0]" :src="c.expressions[0].url" :class="$style.charTabThumb" />
-							<i v-else class="ti ti-user" :class="$style.charTabThumbIcon"></i>
-							<span>{{ c.name || copy.unnamedParenthesized }}</span>
-						</button>
-						<button v-if="characters.length < limits.maxCharacters" :class="$style.charAdd" @click="addCharacter"><i class="ti ti-plus"></i> {{ copy.add }}</button>
-					</div>
-					<div :class="$style.ioRow">
-						<button :class="$style.ioBtn" :disabled="!activeChar" @click="exportActiveCharacter"><i class="ti ti-download"></i> {{ copy.exportCharacter }}</button>
-						<button :class="$style.ioBtn" :disabled="characters.length >= limits.maxCharacters" @click="importCharacterFromFile"><i class="ti ti-upload"></i> {{ copy.importFile }}</button>
-					</div>
-					<p :class="$style.ioDesc">
-						{{ copy.ioDescription1 }}<br>
-						{{ copy.ioDescription2 }}<br>
-						{{ copy.ioDescription3 }}
-					</p>
-				</div>
-				<template v-if="activeChar">
+				<div v-if="activeChar" :class="$style.colSpecial">
 				<!-- ===== 通知用の専用表情 ===== -->
 				<div :class="$style.card">
 					<div :class="$style.label">{{ copy.notificationExpression }}</div>
@@ -572,8 +539,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkButton v-else rounded @click="chooseCharBirthdayImage"><i class="ti ti-plus"></i> {{ copy.chooseCharacterBirthdayImage }}</MkButton>
 					</template>
 				</div>
-			</template>
-			</div><!-- /colSpecial(右) -->
+				</div><!-- /colSpecial(右) -->
 			</div><!-- /layout -->
 		</template>
 	</div>
@@ -603,15 +569,6 @@ type SettingsWindowHandle = { close: () => void };
 const dialog = shallowRef<SettingsWindowHandle>();
 const copy = i18n.ts._hata._mascotSettings;
 const copyx = i18n.tsx._hata._mascotSettings;
-
-// 旗鯖fork(タスク5): キャラ切替カードの描画位置を画面幅で出し分けるための判定。
-// CSSレイアウトのブレークポイント(800px)に合わせ、799px以下を「縦1列(モバイル)」とみなす。
-// モバイルではキャラ切替カードを最上部(プレビューより前)に、それ以外では最右列(colSpecial)の先頭に置く。
-const mobileLayoutQuery = window.matchMedia('(max-width: 799px)');
-const isMobileLayout = ref(mobileLayoutQuery.matches);
-function onMobileLayoutChange(e: MediaQueryListEvent) { isMobileLayout.value = e.matches; }
-onMounted(() => { mobileLayoutQuery.addEventListener('change', onMobileLayoutChange); });
-onUnmounted(() => { mobileLayoutQuery.removeEventListener('change', onMobileLayoutChange); });
 
 type Expression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: 'left' | 'right'; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: 'left' | 'right'; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: 'left' | 'right'; textColor?: string | null; qTextColor?: string | null; eTextColor?: string | null };
 type Phrase = { id: string; text: string; expressionId: string | null };
@@ -1543,7 +1500,7 @@ defineProps<{ embedded?: boolean }>();
 </script>
 
 <style lang="scss" module>
-.root { display:flex; flex-direction:column; gap:14px; padding:18px 20px 22px; }
+.root { container: mascot-settings / inline-size; display:flex; flex-direction:column; gap:14px; padding:18px 20px 22px; }
 /* 旗鯖fork: ヘッダー内のタイトルと利用規約ボタンの配置。タイトル左・ボタン右。
    親(.title)が pointer-events:none のため、ボタン側で auto に戻す。 */
 .headerInner { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding-right:16px; box-sizing:border-box; }
@@ -1559,6 +1516,7 @@ defineProps<{ embedded?: boolean }>();
 .consentBody ul { margin:8px 0 0; padding-left:1.3em; }
 .consentBtns { display:flex; justify-content:center; gap:12px; flex-wrap:wrap; margin-top:8px; }
 .card { background: var(--MI_THEME-panel); border:1px solid var(--MI_THEME-divider); border-radius:14px; padding:14px 16px; }
+.card > button { max-width:100%; }
 .validationCard { background: var(--MI_THEME-infoWarnBg, rgba(226,86,109,.1)); border:1px solid var(--MI_THEME-error, #e2566d); border-radius:12px; padding:12px 16px; }
 .validationHead { display:flex; align-items:center; gap:6px; font-weight:700; font-size:.9rem; color: var(--MI_THEME-error, #e2566d); margin-bottom:6px; }
 .validationList { margin:0; padding-left:1.4em; font-size:.83rem; line-height:1.7; }
@@ -1569,22 +1527,33 @@ defineProps<{ embedded?: boolean }>();
 .empty { font-size:.83rem; opacity:.55; text-align:center; padding:14px; border:1px dashed var(--MI_THEME-divider); border-radius:10px; margin-bottom:10px; }
 .row { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.9rem; padding:7px 0; }
 .row + .row { border-top:1px solid var(--MI_THEME-divider); }
-/* レスポンシブ: 狭い→縦1列 / 中→プレビュー+設定の2列 / 広い→プレビュー+基本+特殊の3列 */
-.layout { display:flex; flex-direction:column; gap:14px; }
-.colPreview { flex:none; }
-.colSettings { display:flex; flex-direction:column; gap:14px; }
-.colSpecial { display:flex; flex-direction:column; gap:14px; }
-@media (min-width: 800px) {
-	.layout { flex-direction:row; flex-wrap:wrap; align-items:flex-start; }
-	.colPreview { position:sticky; top:8px; width:420px; flex:none; }
-	.colSettings { flex:1 1 320px; min-width:300px; }
-	.colSpecial { flex:1 1 100%; min-width:300px; }
+/* 同じフォームを設定の右ペインとモーダルの両方で使う。 */
+.layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-areas: "characters" "preview" "settings" "special";
+	align-items: start;
+	gap: 14px;
+	overflow-wrap: anywhere;
 }
-@media (min-width: 1200px) {
-	.layout { flex-wrap:nowrap; }
-	.colPreview { width:420px; }
-	.colSettings { flex:1 1 0; min-width:300px; }
-	.colSpecial { flex:1 1 0; min-width:300px; }
+.colCharacters, .colSettings, .colSpecial { display:flex; flex-direction:column; gap:14px; }
+.colCharacters { grid-area: characters; }
+.colPreview { grid-area: preview; }
+.colSettings { grid-area: settings; }
+.colSpecial { grid-area: special; }
+@container mascot-settings (min-width: 800px) {
+	.layout {
+		grid-template-columns: 420px minmax(0, 1fr);
+		grid-template-areas: "characters characters" "preview settings" "special special";
+	}
+	.colPreview { position:sticky; top:8px; }
+}
+@container mascot-settings (min-width: 1100px) {
+	.layout {
+		grid-template-columns: 420px repeat(2, minmax(0, 1fr));
+		grid-template-rows: max-content 1fr;
+		grid-template-areas: "preview settings characters" "preview settings special";
+	}
 }
 .inp { width:100%; box-sizing:border-box; background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); border:1px solid var(--MI_THEME-divider); border-radius:8px; padding:8px 12px; font-family:inherit; font-size:.9rem; }
 .footer { display:flex; justify-content:flex-end; gap:8px; padding-top:4px; }
@@ -1606,9 +1575,10 @@ defineProps<{ embedded?: boolean }>();
 .tail_right::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
 .bubbleControls { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
 .bubbleCtrlRow { display:flex; align-items:center; gap:12px; }
-.colorRow { display:flex; align-items:center; gap:8px; margin-top:6px; }
+.colorRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; }
 .colorLabel { font-size:.78rem; opacity:.75; min-width:3.5em; }
-.durationCtrl { display:flex; align-items:center; gap:6px; font-size:.85rem; }
+.durationCtrl { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; font-size:.85rem; }
+.durationCtrl input[type="range"] { max-width:100%; }
 .durationInput { width:54px; box-sizing:border-box; background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); border:1px solid var(--MI_THEME-divider); border-radius:6px; padding:4px 8px; font-family:inherit; font-size:.85rem; text-align:right; }
 .backdropVal { min-width:42px; text-align:right; opacity:.8; }
 .backdropColor { width:42px; height:28px; padding:0; border:1px solid var(--MI_THEME-divider); border-radius:6px; background:none; cursor:pointer; }
@@ -1620,7 +1590,7 @@ defineProps<{ embedded?: boolean }>();
 .colorInput { width:36px; height:24px; padding:0; border:1px solid var(--MI_THEME-divider); border-radius:6px; background:none; cursor:pointer; }
 .colorClear { width:24px; height:24px; display:flex; align-items:center; justify-content:center; border:1px solid var(--MI_THEME-divider); border-radius:6px; background:var(--MI_THEME-bg); color:var(--MI_THEME-fg); cursor:pointer; font-size:.7rem; }
 .bubbleCtrlLabel { font-size:.78rem; opacity:.7; min-width:84px; }
-.bubbleRange { flex:1; accent-color: var(--MI_THEME-accent); }
+.bubbleRange { flex:1; min-width:0; accent-color: var(--MI_THEME-accent); }
 .tailToggle { display:flex; gap:4px; }
 .tailBtn { padding:4px 14px; border-radius:8px; border:1px solid var(--MI_THEME-divider); background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); cursor:pointer; font-size:.8rem; }
 .tailBtnOn { background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent); border-color: var(--MI_THEME-accent); }
@@ -1658,7 +1628,7 @@ defineProps<{ embedded?: boolean }>();
 .delBtn { margin-top:10px; background:none; border:1px solid var(--MI_THEME-divider); color: var(--MI_THEME-error, #e2566d); border-radius:8px; padding:6px 12px; font-size:.8rem; cursor:pointer; }
 
 /* ===== 立ち絵グリッド ===== */
-.expGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px; margin-bottom:10px; }
+.expGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(110px,100%),1fr)); gap:10px; margin-bottom:10px; }
 .expItem { position:relative; display:flex; flex-direction:column; gap:6px; padding:8px; background: var(--MI_THEME-bg); border:1px solid var(--MI_THEME-divider); border-radius:10px; }
 .expImg { width:100%; aspect-ratio:1; object-fit:contain; border-radius:6px; background: var(--MI_THEME-panelHighlight, rgba(128,128,128,.1)); }
 .expLabel { width:100%; box-sizing:border-box; background: var(--MI_THEME-panel); color: var(--MI_THEME-fg); border:1px solid var(--MI_THEME-divider); border-radius:6px; padding:4px 8px; font-size:.78rem; font-family:inherit; }
@@ -1682,7 +1652,7 @@ defineProps<{ embedded?: boolean }>();
 /* ===== 文言カード ===== */
 .phraseCard { background: var(--MI_THEME-bg); border:1px solid var(--MI_THEME-divider); border-radius:12px; padding:12px; margin-bottom:10px; }
 .phraseTop { display:flex; gap:8px; align-items:center; }
-.phraseTop .inp { flex:1; }
+.phraseTop .inp { flex:1; min-width:0; }
 .phraseDel { width:36px; height:36px; flex-shrink:0; border-radius:8px; border:1px solid var(--MI_THEME-divider); background:none; color: var(--MI_THEME-error, #e2566d); cursor:pointer; }
 .linkRow { display:flex; align-items:center; gap:6px; margin-top:10px; flex-wrap:wrap; }
 .linkLabel { font-size:.78rem; opacity:.7; margin-right:2px; }
