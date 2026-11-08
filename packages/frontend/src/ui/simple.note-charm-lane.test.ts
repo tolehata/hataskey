@@ -26,7 +26,31 @@ const routeCode = ts.transpileModule(`${routeCondition.getText(setup)}\nreturn i
 let classes: Record<string, string>;
 let css: string;
 let render: Vue.RenderFunction;
+let backgroundRender: Vue.RenderFunction;
+let backgroundCss: string;
 const cleanup: (() => void)[] = [];
+
+type TemplateNode = NonNullable<NonNullable<typeof descriptor.template>['ast']>['children'][number];
+type ElementNode = Extract<TemplateNode, { type: 1 }>;
+
+function elements(nodes: TemplateNode[]): ElementNode[] {
+	return nodes.flatMap(node => node.type === 1 ? [node, ...elements(node.children)] : []);
+}
+
+function binding(node: ElementNode, name: string): string {
+	const prop = node.props.find(item => item.type === 7 && item.name === 'bind' && item.arg?.type === 4 && item.arg.content === name);
+	if (prop?.type !== 7 || prop.exp?.type !== 4) throw new Error(`Missing ${name} binding`);
+	return prop.exp.content;
+}
+
+const backgroundCode = ts.transpileModule(['timelineGlassBg', 'glassEffect', 'desktopGlassBg'].map(name => {
+	const declaration = setup.statements.find(statement => ts.isVariableStatement(statement)
+		&& statement.declarationList.declarations.some(item => ts.isIdentifier(item.name) && item.name.text === name));
+	if (!declaration) throw new Error(`Missing ${name} production binding`);
+	return declaration.getText(setup);
+}).join('\n') + '\nreturn { timelineGlassBg, glassEffect, desktopGlassBg };', {
+	compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+}).outputText;
 
 beforeAll(async () => {
 	const result = await compileStyleAsync({ filename, source: descriptor.styles[0].content, id: 'charm-shell-test', preprocessLang: 'scss', modules: true });
@@ -42,6 +66,25 @@ beforeAll(async () => {
 	});
 	expect(compiled.errors).toEqual([]);
 	render = new Function('Vue', compiled.code)(Vue);
+	const background = (name: string) => {
+		const matches = elements([root]).filter(node => node.props.some(prop => prop.type === 7
+			&& prop.name === 'bind' && prop.arg?.type === 4 && prop.arg.content === 'class'
+			&& prop.exp?.type === 4 && prop.exp.content === `$style.${name}`));
+		if (matches.length !== 1) throw new Error(`Expected one ${name} background`);
+		return matches[0].loc.source;
+	};
+	const backgroundTemplate = compileTemplate({
+		source: `<div class="${classes.root}" :data-shared-glass="${binding(root, 'data-shared-glass')}">${background('desktopBanner')}<nav class="${classes.sidebar}">${background('sidebarBanner')}</nav><main class="${classes.mainColumn}">${background('timelineBanner')}</main><aside class="${classes.desktopWidgets}">${background('desktopWidgetsBanner')}</aside></div>`,
+		filename: 'simple-background-test.vue', id: 'simple-background-test', compilerOptions: { mode: 'function', prefixIdentifiers: true },
+	});
+	expect(backgroundTemplate.errors).toEqual([]);
+	backgroundRender = new Function('Vue', backgroundTemplate.code)(Vue);
+	const surfaceRules: string[] = [];
+	parseCss(result.code).walkRules(rule => {
+		if (rule.selector.includes('[data-shared-glass]')) surfaceRules.push(rule.toString());
+	});
+	expect(surfaceRules.length).toBeGreaterThan(0);
+	backgroundCss = surfaceRules.join('\n');
 });
 
 afterEach(() => cleanup.splice(0).forEach(dispose => dispose()));
@@ -88,4 +131,48 @@ test.each([{ desktop: false }, { deck: true }, { available: false }])('preserves
 	const shell = mount('/', options);
 	expect(shell.root.hasAttribute('data-note-charm-lane')).toBe(false);
 	expect(shell.padding()).toBe(0);
+});
+
+function mountBackground() {
+	const state = Vue.reactive({ desktop: true, glass: true, glassUi: true, noBanner: false, page: false, deck: false, bannerUrl: '/banner.webp' as string | null });
+	const account = Vue.reactive({ get bannerUrl() { return state.bannerUrl; } });
+	const bindings = new Function('computed', 'isDesktop', 'prefer', 'glassUiLocal', 'normalNoBannerBg', 'isPageView', 'deckActive', '$i', backgroundCode)(
+		Vue.computed, Vue.toRef(state, 'desktop'), { r: { 'simpleUi.glassEffect': Vue.toRef(state, 'glass') } },
+		Vue.toRef(state, 'glassUi'), Vue.toRef(state, 'noBanner'), Vue.toRef(state, 'page'), Vue.toRef(state, 'deck'), account,
+	);
+	const host = window.document.createElement('div'); window.document.body.append(host);
+	const sheet = window.document.createElement('style'); sheet.textContent = backgroundCss; window.document.head.append(sheet);
+	const app = Vue.createApp({ render: backgroundRender, setup: () => bindings });
+	app.config.globalProperties.$style = classes;
+	app.config.globalProperties.$i = account;
+	app.mount(host);
+	cleanup.push(() => { app.unmount(); host.remove(); sheet.remove(); });
+	return { state, bindings, host };
+}
+
+test('desktop glass shares one banner behind both panes and the timeline', () => {
+	const { host } = mountBackground();
+	expect(host.firstElementChild!.getAttribute('data-shared-glass')).toBe('true');
+	expect(host.querySelectorAll('img')).toHaveLength(1);
+	expect(host.querySelector(`.${classes.desktopBanner} img`)).not.toBeNull();
+	for (const selector of ['nav', 'aside']) {
+		expect(window.getComputedStyle(host.querySelector(selector)!).backgroundColor).toBe('transparent');
+		expect(window.getComputedStyle(host.querySelector(selector)!).borderColor).toBe('transparent');
+	}
+});
+
+test.each(['desktop', 'glass', 'glassUi', 'noBanner', 'page', 'deck', 'bannerUrl'] as const)('shared desktop background respects %s changes', async key => {
+	const { state, bindings, host } = mountBackground();
+	expect(bindings.desktopGlassBg.value).toBe(true);
+	if (key === 'bannerUrl') state.bannerUrl = null;
+	else state[key] = !state[key];
+	await Vue.nextTick();
+	expect(bindings.desktopGlassBg.value).toBe(false);
+	expect(host.querySelector(`.${classes.desktopBanner}`)).toBeNull();
+	expect(host.firstElementChild!.hasAttribute('data-shared-glass')).toBe(false);
+	if (key === 'glass') expect(host.querySelector(`.${classes.timelineBanner} img`)).not.toBeNull();
+	if (key === 'noBanner' || key === 'glassUi' || key === 'page' || key === 'deck') {
+		expect(host.querySelector(`.${classes.sidebarBanner} img`)).not.toBeNull();
+		expect(host.querySelector(`.${classes.desktopWidgetsBanner} img`)).not.toBeNull();
+	}
 });

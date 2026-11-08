@@ -135,7 +135,7 @@ async function mountCollapsed(mode: Mode, shape: Button['shape'] = 'circle', leg
 		render: moduleExports.render,
 		setup: () => ({
 			...state.bindings, studioProfile: state.profile, deckActive: state.deckActive, sidebarCollapsed: state.sidebarCollapsed,
-			isDesktop: true, topNavActive: false, glassEffect: false, announcementsHeight: 0, isFoldableWide: false,
+			isDesktop: true, topNavActive: false, glassEffect: false, desktopGlassBg: false, announcementsHeight: 0, isFoldableWide: false,
 			sbFadeTop: false, sbFadeBottom: false, hasUnreadNotif: false, showUnreadNotifCount: false, unreadNotifCount: 0,
 			hasUnreadAnnouncements: false, hasUnreadChat: false, extNotifHasUnread: unread, hataAppForMenuIcon, footerIsDark: false,
 			onSbScroll: () => {}, studioButtonLabel: (item: Button) => item.label, sidebarItemActive: () => false, studioItemClick: () => {},
