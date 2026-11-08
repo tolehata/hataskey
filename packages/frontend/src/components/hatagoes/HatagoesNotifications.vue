@@ -93,14 +93,14 @@ onUnmounted(() => { request++; pageMotion?.cancel(); window.clearInterval(timer)
 <style scoped>
 .hgn { --MI_THEME-fg: var(--fg, #252b31); --MI_THEME-panel: var(--surface, #fff); --MI_THEME-divider: var(--rule, #ccd0d2); --MI_THEME-accent: var(--accent, #496c9d); --MI_THEME-link: var(--accent-ink, var(--MI_THEME-accent)); --hk3-notifications-bg: transparent; --hk3-notifications-blur: none; min-width: 0; padding: 1rem; color: var(--MI_THEME-fg); }
 .hgn-head, .hgn-tabs { display: flex; align-items: center; gap: .5rem; }
-.hgn-head { justify-content: space-between; }
-.hgn-head h2 { margin: 0; font-size: 1.25rem; }
+.hgn-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.hgn-head h2 { grid-column: 2; margin: 0; text-align: center; font-size: 1.25rem; }
 .hgn-head h2 span { font-size: .85rem; }
 .hgn-tabs { justify-content: center; width: fit-content; max-width: 100%; overflow-x: auto; margin: 1rem auto; padding: 4px; border: 1px solid var(--MI_THEME-divider); border-radius: 999px; background: var(--MI_THEME-panel); }
 .hgn .hgn-tabs button { display: flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
 .hgn button { border: 1px solid var(--MI_THEME-divider); border-radius: .65rem; background: var(--MI_THEME-panel); color: var(--MI_THEME-fg); padding: .5rem .75rem; white-space: nowrap; cursor: pointer; }
 .hgn .hgn-tabs button[aria-pressed="true"] { background: var(--MI_THEME-accent); color: var(--on-accent, var(--MI_THEME-fgOnAccent, #fff)); }
-.hgn-refresh { display: grid; place-items: center; width: 38px; height: 38px; padding: 0 !important; font-size: 19px; }
+.hgn-refresh { grid-column: 3; justify-self: end; display: grid; place-items: center; width: 38px; height: 38px; padding: 0 !important; font-size: 19px; }
 .hgn-timeline {
 	--hgn-notification-tint: 8%;
 	color: var(--MI_THEME-fg);
