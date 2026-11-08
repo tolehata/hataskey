@@ -4,10 +4,20 @@
 	<header :class="$style.greeting" :data-hosted="hostedHeader">
 		<div>
 			<Teleport :to="headerDateTarget ?? 'body'" :disabled="!hostedDate">
-				<time v-if="!hostedDate || headerActive" :class="$style.date" :data-hosted="hostedDate" :datetime="localDateKey(now)" :aria-label="dateLabel" :title="dateLabel">
-					<span :class="$style.fullDate">{{ dateLabel }}</span>
-					<span v-if="hostedDate" :class="$style.shortDate" aria-hidden="true">{{ shortDateLabel }}</span>
-				</time>
+				<Transition
+					:css="!!mobileDateTarget && motion"
+					:enterActiveClass="$style.titleTransition" :leaveActiveClass="$style.titleTransition"
+					:enterFromClass="$style.titleEntering" :leaveToClass="$style.titleLeaving"
+				>
+					<span v-if="mobileDateTarget && showHeaderBrand" :class="$style.headerBrand">
+						<HataAppLogo app="hatady" :size="20" :monochrome="monochrome"/>
+						<HataAppWordmark app="hatady" :onDark="monochrome"/>
+					</span>
+					<time v-else-if="!hostedDate || headerActive" :class="$style.date" :data-hosted="hostedDate" :datetime="localDateKey(now)" :aria-label="dateLabel" :title="dateLabel">
+						<span :class="$style.fullDate">{{ dateLabel }}</span>
+						<span v-if="hostedDate" :class="$style.shortDate" aria-hidden="true">{{ shortDateLabel }}<small>{{ weekdayLabel }}</small></span>
+					</time>
+				</Transition>
 			</Teleport>
 			<h1 v-if="summary.mode === 'new'">
 				{{ dashboardCopy.newGreetingFirst }}
@@ -376,6 +386,8 @@ import type { HatadyHomePreview, HatadyHomeWork } from '@/utility/hatady-home.js
 import { createHatadyShelfMotion } from '@/utility/hatady-shelf-motion.js';
 import HyDialog from '@/components/HyDialog.vue';
 import HataAppLoading from '@/components/HataAppLoading.vue';
+import HataAppLogo from '@/components/HataAppLogo.vue';
+import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { HATA_GOES_HOST, HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
 import HyBookCover from '@/components/HyBookCover.vue';
 import HfAvatar from '@/components/HfAvatar.vue';
@@ -430,6 +442,15 @@ const hostedDate = computed(() => !props.preview && !!props.headerDateTarget);
 const hostedOverview = computed(() => !props.preview && !!props.headerActionsTarget);
 const hostedHeader = computed(() => hostedDate.value && hostedOverview.value);
 const headerActive = computed(() => props.active && hataGoesHost?.active.value !== false && hataGoesSession?.active.value !== false);
+const pageVisible = ref(false);
+const mobileDateTarget = computed(() => hostedDate.value && headerActive.value && pageVisible.value && hataGoesHost?.wide?.value === false ? props.headerDateTarget : null);
+const showHeaderBrand = ref(false);
+watch(mobileDateTarget, (target, _previous, onCleanup) => {
+	showHeaderBrand.value = false;
+	if (!target) return;
+	const timer = window.setTimeout(() => { showHeaderBrand.value = true; }, 4000);
+	onCleanup(() => window.clearTimeout(timer));
+}, { immediate: true });
 let overviewClosing = false;
 let overviewRecordsKind: string | null = null;
 
@@ -514,6 +535,7 @@ const dateLabel = computed(() =>
 const shortDateLabel = computed(() =>
 	new Intl.DateTimeFormat(versatileLang, { month: 'numeric', day: 'numeric' }).format(now.value),
 );
+const weekdayLabel = computed(() => new Intl.DateTimeFormat(versatileLang, { weekday: 'short' }).format(now.value));
 const metricCount = computed(() =>
 	summary.value.primary === 'movie' || summary.value.primary === 'game'
 		? new Set(metricRows.value.map((row) => activityData(row).workId || activityData(row).title)).size
@@ -797,14 +819,16 @@ function onMotion(): void {
 }
 
 function onVisibility(): void {
+	pageVisible.value = !window.document.hidden;
 	if (props.preview) return;
-	if (!window.document.hidden && localDateKey(new Date()) !== localDateKey(now.value)) load();
+	if (pageVisible.value && localDateKey(new Date()) !== localDateKey(now.value)) load();
 }
 
 watch(loaded, value => { if (value) emit('ready'); }, { flush: 'post' });
 watch(() => props.revision, load);
 watch(() => props.preview, load);
 onMounted(() => {
+	pageVisible.value = !window.document.hidden;
 	load();
 	motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
 	onMotion();
@@ -889,15 +913,41 @@ onUnmounted(() => {
 .overviewButton[data-hosted='true'] {
 	order: -1;
 }
-@container (max-width: 600px) {
+@container hatady-mobile-date (min-width: 0px) {
 	.date[data-hosted='true'] {
-		font-size: 18px;
+		grid-area: 1 / 1;
+		font-size: 1rem;
+		font-weight: 600;
 	}
+	.headerBrand {
+		grid-area: 1 / 1;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		font-size: clamp(0.875rem, 18cqi, 1.25rem);
+	}
+	.titleTransition {
+		transition: transform 360ms cubic-bezier(.22, 1, .36, 1), opacity 360ms ease;
+	}
+	.titleEntering { opacity: 0; transform: translateY(6px); }
+	.titleLeaving { opacity: 0; transform: translateY(-6px); }
+}
+@container hatady-mobile-date (max-width: 8em) {
 	.date[data-hosted='true'] .fullDate {
 		display: none;
 	}
 	.shortDate {
-		display: block;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: center;
+		column-gap: 0.35em;
+	}
+	.shortDate small {
+		color: var(--hy-muted);
+		font-size: 0.75rem;
+		font-weight: 400;
 	}
 }
 .bento {
@@ -1361,6 +1411,7 @@ onUnmounted(() => {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
+	.titleTransition,
 	:global(.recommend-enter-active),
 	:global(.recommend-leave-active) {
 		transition: none;

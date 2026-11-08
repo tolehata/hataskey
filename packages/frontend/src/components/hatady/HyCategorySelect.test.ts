@@ -41,12 +41,12 @@ async function settle() {
 	await nextTick();
 }
 
-async function mountPicker(initial = 'study', values = options, card = false) {
+async function mountPicker(initial = 'study', values = options, card = false, iconOnly = false) {
 	const host = window.document.createElement('main');
 	window.document.body.append(host);
 	const selected = ref(initial);
 	const update = vi.fn((value: string) => { selected.value = value; });
-	const app = createApp({ render: () => h(HyCategorySelect, { modelValue: selected.value, options: values, label: '活動の種類', card, 'onUpdate:modelValue': update }) });
+	const app = createApp({ render: () => h(HyCategorySelect, { modelValue: selected.value, options: values, label: '活動の種類', card, iconOnly, 'onUpdate:modelValue': update }) });
 	app.directive('hotkey', {});
 	app.mount(host);
 	let mounted = true;
@@ -66,6 +66,28 @@ async function press(element: HTMLElement, key: string) {
 }
 
 describe('Hatady category dropdown', () => {
+	test.each(['all', 'saved'])('keeps the %s icon-only trigger named and its dropdown choices labeled', async initial => {
+		const values = [...options, { value: 'saved', label: '保存した絞り込み', icon: 'ti ti-filter' }];
+		const view = await mountPicker(initial, values, false, true);
+		const selected = values.find(option => option.value === initial)!;
+		expect(view.trigger.textContent).toBe('');
+		expect(view.trigger.querySelectorAll('i')).toHaveLength(1);
+		expect(view.trigger.querySelector('i')?.className).toBe(selected.icon);
+		expect(view.trigger.getAttribute('aria-label')).toBe(`活動の種類: ${selected.label}`);
+		expect(view.trigger.title).toBe(`活動の種類: ${selected.label}`);
+		await press(view.trigger, 'ArrowDown');
+		expect(choices().map(button => button.textContent)).toEqual(values.map(option => option.label));
+		expect(window.document.activeElement).toBe(choices()[values.indexOf(selected)]);
+		choices()[2].click();
+		await settle();
+		expect(view.update).toHaveBeenCalledExactlyOnceWith('movie');
+		expect(view.trigger.textContent).toBe('');
+		expect(view.trigger.querySelector('.ti-movie')).not.toBeNull();
+		expect(view.trigger.getAttribute('aria-label')).toBe('活動の種類: 映画');
+		expect(view.trigger.title).toBe('活動の種類: 映画');
+		expect(window.document.activeElement).toBe(view.trigger);
+	});
+
 	test('uses the entire labeled card as the embedded category trigger', async () => {
 		const view = await mountPicker('study', options, true);
 		expect(view.trigger.textContent).toContain('活動の種類');

@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <span v-if="embedded" ref="layoutAnchor" :class="$style.anchor" aria-hidden="true"></span>
-	<Teleport v-if="embedded" to="body"><HatagoesDialog :open="open" :preferType="narrow ? 'drawer' : 'dialog'" @close="emit('close')">
-	<section :class="$style.surface" :data-narrow="narrow" role="dialog" aria-modal="true" :aria-label="title">
+<Teleport v-if="embedded" to="body"><HatagoesDialog :open="open" :preferType="narrow ? 'drawer' : 'dialog'" :anchorElement="anchorElement" @close="emit('close')">
+	<section :class="$style.surface" :data-narrow="narrow && !anchorElement" :data-floating="!!anchorElement" role="dialog" aria-modal="true" :aria-label="title">
 		<header :class="$style.header">
 			<h2>{{ title }}</h2>
 			<button type="button" :class="$style.close" :aria-label="closeLabel" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button>
@@ -17,7 +17,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import HatagoesDialog from './HatagoesDialog.vue';
 
-const props = defineProps<{ embedded: boolean; open: boolean; title: string; closeLabel: string }>();
+const props = defineProps<{ embedded: boolean; open: boolean; title: string; closeLabel: string; anchorElement?: HTMLElement | null }>();
 const emit = defineEmits<{ close: [] }>();
 const narrow = ref(window.innerWidth <= 700);
 const layoutAnchor = ref<HTMLElement>();
@@ -77,6 +77,10 @@ onBeforeUnmount(() => { resizeObserver?.disconnect(); window.removeEventListener
 	cursor: pointer;
 }
 .body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 18px; }
+.surface[data-floating='true'] {
+	width: min(392px, calc(100dvw - 24px));
+	max-height: min(var(--hg-popup-max-height, 640px), calc(100dvh - 32px));
+}
 .surface[data-narrow='true'] {
 	width: 100%;
 	max-height: min(85dvh, calc(100cqh - 20px), 820px);

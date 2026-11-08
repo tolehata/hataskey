@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 
-const fixture = vi.hoisted(() => ({ api: vi.fn(), changed: vi.fn(), openRecord: vi.fn(), capturePageTurn: vi.fn(() => ({ play: vi.fn(), cancel: vi.fn() })) }));
+const fixture = vi.hoisted(() => ({ api: vi.fn(), changed: vi.fn(), openRecord: vi.fn(), popup: vi.fn(), capturePageTurn: vi.fn(() => ({ play: vi.fn(), cancel: vi.fn() })) }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixture.api }));
 vi.mock('@/router.js', async () => {
 	const { ref } = await import('vue');
@@ -10,7 +10,10 @@ vi.mock('@/router.js', async () => {
 });
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
 vi.mock('@/i.js', () => ({ $i: { id: 'viewer', username: 'viewer', name: '本人 :self_badge:', host: null, emojis: {} } }));
-vi.mock('@/os.js', () => ({ popup: vi.fn(), popupMenu: vi.fn() }));
+vi.mock('@/os.js', () => ({ popup: fixture.popup, popupMenu: vi.fn() }));
+vi.mock('@/components/MkPopupMenu.vue', () => ({ default: { template: '<div/>' } }));
+vi.mock('@/components/HatadyBookForm.vue', () => ({ default: { template: '<div/>' } }));
+vi.mock('@/components/HatadyMediaWorkForm.vue', () => ({ default: { template: '<div/>' } }));
 vi.mock('@/preferences.js', async () => ({ prefer: { s: { nicknameEnabled: false, advancedMfm: false }, r: { enablePullToRefresh: (await import('vue')).ref(true) } } }));
 vi.mock('@/store.js', async () => ({ store: { r: { darkMode: (await import('vue')).ref(false) } } }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
@@ -30,6 +33,7 @@ vi.mock('@/utility/touch.js', async () => ({ isHorizontalSwipeSwiping: (await im
 vi.mock('@/utility/hatady-ui.js', async () => ({
 	HATADY_ACTIVITY_CHOICES: ['study', 'movie', 'game', 'exercise', 'work'].map(value => ({ value, label: value, icon: 'ti ti-book' })),
 	HATADY_RECORD_TAGS: [], hatadyDialogSurfaces: (await import('vue')).ref([]), hatadyDuration: () => '', hatadySeconds: () => null, hatadyNotify: vi.fn(),
+	registerHatadySurface: () => () => {},
 }));
 vi.mock('@/components/HyNav.vue', () => ({ default: {
 	props: ['options', 'modelValue'], emits: ['update:modelValue'],
@@ -39,15 +43,23 @@ vi.mock('@/components/HyCapsule.vue', () => ({ default: {
 	props: ['options', 'modelValue', 'label'], emits: ['update:modelValue'],
 	template: '<div :aria-label="label"><button v-for="option in options" :data-value="option.value" @click="$emit(\'update:modelValue\', option.value)">{{ option.label }}</button></div>',
 } }));
-vi.mock('@/components/hatady/HyCategorySelect.vue', () => ({ default: {
-	props: ['options', 'modelValue', 'label', 'card'], emits: ['update:modelValue'],
-	template: '<div :aria-label="label"><button v-if="card" data-card-trigger :aria-label="label + \': \' + modelValue"><span>{{ label }}</span><small>{{ options.find(option => option.value === modelValue)?.label ?? label }}</small></button><button v-for="option in options" :data-value="option.value" @click="$emit(\'update:modelValue\', option.value)">{{ option.label }}</button></div>',
-} }));
+vi.mock('@/components/MkModal.vue', async () => {
+	const { defineComponent, watch } = await import('vue');
+	return { default: defineComponent({
+		props: ['preferType', 'anchorElement', 'manualShowing'],
+		emits: ['closed'],
+		setup(props, { emit, expose }) {
+			expose({ close: () => emit('closed') });
+			watch(() => props.manualShowing, shown => { if (shown === false) emit('closed'); });
+		},
+		template: '<div v-if="manualShowing !== false" :data-modal-type="preferType" :data-anchor-label="anchorElement?.getAttribute(\'aria-label\')"><slot/></div>',
+	}) };
+});
 vi.mock('@/components/HyBookCover.vue', () => ({ default: { template: '<span/>' } }));
 vi.mock('@/components/HyMediaCover.vue', () => ({ default: { template: '<span/>' } }));
 vi.mock('@/components/HatadyHome.vue', () => ({ default: {
 	props: ['headerDateTarget', 'headerActionsTarget', 'active'],
-	template: '<section data-home :data-date-ready="!!headerDateTarget?.isConnected" :data-actions-ready="!!headerActionsTarget?.isConnected" :data-actions-location="headerActionsTarget?.dataset.anchor" :data-active="active">ホーム</section>',
+	template: '<section data-home :data-date-ready="!!headerDateTarget?.isConnected" :data-actions-ready="!!headerActionsTarget?.isConnected" :data-actions-location="headerActionsTarget?.dataset.anchor" :data-active="active"><slot name="greetingActions"/></section>',
 } }));
 vi.mock('@/components/HatadyProfile.vue', () => ({ default: {
 	props: ['headerActionsTarget', 'active'],
@@ -100,8 +112,6 @@ async function pull(target: HTMLElement, dx = 0, dy = 200) {
 }
 
 async function chooseRecordKind(target: HTMLElement, value: string) {
-	const mocked = target.querySelector<HTMLButtonElement>(`[aria-label="活動の種類"] [data-value="${value}"]`);
-	if (mocked) { mocked.click(); return; }
 	const trigger = target.querySelector<HTMLButtonElement>('button[aria-label^="活動の種類:"]');
 	expect(trigger).not.toBeNull();
 	trigger!.click();
@@ -122,9 +132,10 @@ async function mount(embedded = false, withHeader = false) {
 	if (withHeader) window.document.body.append(header);
 	const headerTargets = { date: ref<HTMLElement | null>(headerDate), actions: ref<HTMLElement | null>(headerActions), overview: ref<HTMLElement | null>(null) };
 	const hostActive = ref(true);
+	const hostWide = ref(true);
 	const pageProps = reactive({ embedded, paneActive: true, requestedTab: 'records' });
 	const app = createApp(defineComponent({ setup: () => () => h(Hatady, pageProps) }));
-	if (embedded) app.provide(HATA_GOES_HOST, { active: hostActive, hatadyHeader: withHeader ? headerTargets : undefined, register: () => () => {}, changed: fixture.changed });
+	if (embedded) app.provide(HATA_GOES_HOST, { active: hostActive, wide: hostWide, hatadyHeader: withHeader ? headerTargets : undefined, register: () => () => {}, changed: fixture.changed });
 	app.component('MkStickyContainer', { setup: (_, { slots }) => () => h('div', slots.default?.()) });
 	app.component('MkLoading', { template: '<span role="status">更新中</span>' });
 	app.component('MkUserName', MkUserName);
@@ -146,12 +157,13 @@ async function mount(embedded = false, withHeader = false) {
 	};
 	cleanups.push(unmount);
 	await settle();
-	return { target, main: target.querySelector('main')!, list: target.querySelector<HTMLElement>('main > div')!, pageProps, header, headerTargets, hostActive, unmount };
+	return { target, main: target.querySelector('main')!, list: target.querySelector<HTMLElement>('main > div')!, pageProps, header, headerTargets, hostActive, hostWide, unmount };
 }
 
 beforeEach(() => {
 	vi.useFakeTimers();
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+	vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => {});
 	window.localStorage.setItem('hatadyActiveTab', 'records');
 	window.localStorage.removeItem('hatadyLogKinds');
 	window.localStorage.removeItem('hatadyCollectionKind');
@@ -159,6 +171,7 @@ beforeEach(() => {
 	fixture.api.mockReset().mockImplementation(async endpoint => endpoint === 'hata/hatady/activities' ? page('kept', 'old-cursor') : { count: 0 });
 	fixture.changed.mockReset();
 	fixture.openRecord.mockReset();
+	fixture.popup.mockReset().mockReturnValue({ dispose: vi.fn() });
 	fixture.capturePageTurn.mockClear();
 });
 afterEach(() => {
@@ -249,16 +262,20 @@ test('only embedded home and profile receive navigation targets and follow pane 
 });
 
 test('mobile home uses its overview target while the record and profile controls keep their own target', async () => {
-	const { main, header, headerTargets, pageProps } = await mount(true, true);
+	const { main, header, headerTargets, hostWide, pageProps } = await mount(true, true);
 	const overviewTarget = window.document.createElement('div');
-	overviewTarget.dataset.anchor = 'before-notifications';
+	overviewTarget.dataset.anchor = 'mobile-toolbar';
 	header.append(overviewTarget);
-	headerTargets.date.value = null;
 	headerTargets.overview.value = overviewTarget;
 	pageProps.requestedTab = 'home';
 	await settle();
-	expect(main.querySelector('[data-home]')?.getAttribute('data-date-ready')).toBe('false');
-	expect(main.querySelector('[data-home]')?.getAttribute('data-actions-location')).toBe('before-notifications');
+	const bell = `[data-home] button[aria-label="${i18n.ts._hata._hatady._home.notifications}"]`;
+	expect(main.querySelector(bell)).not.toBeNull();
+	hostWide.value = false;
+	await settle();
+	expect(main.querySelector(bell)).toBeNull();
+	expect(main.querySelector('[data-home]')?.getAttribute('data-date-ready')).toBe('true');
+	expect(main.querySelector('[data-home]')?.getAttribute('data-actions-location')).toBe('mobile-toolbar');
 	expect(headerTargets.actions.value?.querySelector('button')).not.toBeNull();
 	expect(overviewTarget.querySelector('button')).toBeNull();
 	pageProps.requestedTab = 'profile';
@@ -273,7 +290,63 @@ test('embedded record controls keep readable period and kind labels', async () =
 	expect(period).not.toBeNull();
 	expect(period.classList.contains('hy-icon-button')).toBe(false);
 	expect(period.textContent).toContain('すべて');
-	expect(target.querySelector('[data-card-trigger]')?.textContent).toContain('活動の種類');
+	expect(target.querySelector('button[aria-label^="活動の種類:"]')?.textContent).toContain('活動の種類');
+});
+
+test('mobile records place the anchored date jump before scope and the activity picker after it', async () => {
+	const { target, hostWide } = await mount(true, true);
+	hostWide.value = false;
+	await settle();
+	const scopes = target.querySelector('[aria-label="記録の範囲"]');
+	const periodLabel = i18n.ts._hata._hatady._home.period;
+	const period = target.querySelector<HTMLButtonElement>(`button[aria-label="${periodLabel}"]`);
+	const kind = target.querySelector<HTMLButtonElement>('button[aria-label^="活動の種類:"]');
+	if (!period || !scopes || !kind) throw new Error('Missing mobile record controls');
+	expect(period.compareDocumentPosition(scopes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	expect(scopes.compareDocumentPosition(kind) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	expect(period.getAttribute('aria-haspopup')).toBe('dialog');
+	scopes.querySelector<HTMLButtonElement>('[data-value="recent"]')?.click();
+	await settle();
+	await chooseRecordKind(target, 'game');
+	await settle();
+	period.click();
+	await settle();
+	expect(period.getAttribute('aria-expanded')).toBe('true');
+	const panel = window.document.querySelector(`[data-modal-type="popup"][data-anchor-label="${periodLabel}"] [role="dialog"]`);
+	const jump = panel?.querySelector<HTMLInputElement>(`input[aria-label="${i18n.ts._hata._hatady._home.jumpTo}"]`);
+	if (!jump) throw new Error('Missing jump input in the anchored period popup');
+	expect(target.contains(jump)).toBe(false);
+	jump.value = '2026-09-18';
+	jump.dispatchEvent(new Event('input', { bubbles: true }));
+	jump.dispatchEvent(new Event('change', { bubbles: true }));
+	await settle();
+	expect(calls().at(-1)?.[1]).toMatchObject({
+		scope: 'recent', kinds: ['game'],
+		sinceDate: new Date('2026-09-18T00:00:00.000').getTime(), untilDate: new Date('2026-09-18T23:59:59.999').getTime(),
+	});
+	expect(period.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('mobile saved record filters use only their icon while retaining the filter name and saved selection', async () => {
+	window.localStorage.setItem('hatadyLogKinds', JSON.stringify(['study', 'game']));
+	const { target, hostWide } = await mount(true, true);
+	hostWide.value = false;
+	await settle();
+	const trigger = target.querySelector<HTMLButtonElement>('button[aria-label="活動の種類: 保存した絞り込み"]');
+	if (!trigger) throw new Error('Missing saved record filter');
+	expect(trigger.textContent.trim()).toBe('');
+	expect(trigger.getAttribute('title')).toBe('活動の種類: 保存した絞り込み');
+	expect(trigger.querySelectorAll('i')).toHaveLength(1);
+	expect(trigger.querySelector('.ti-filter')).not.toBeNull();
+	expect(calls().at(-1)?.[1]).toMatchObject({ kinds: ['study', 'game'] });
+	trigger.click();
+	await settle();
+	const selected = window.document.querySelector('[role="listbox"][aria-label="活動の種類"] [aria-selected="true"]');
+	expect(selected?.textContent.trim()).toBe('保存した絞り込み');
+	expect(window.localStorage.getItem('hatadyLogKinds')).toBe(JSON.stringify(['study', 'game']));
+	hostWide.value = true;
+	await settle();
+	expect(trigger.textContent).toContain('保存した絞り込み');
 });
 
 test('Hatadyの埋込タブ変更は初回表示を動かさず、外側からの遷移で既存motionを起動する', async () => {
@@ -385,6 +458,119 @@ test('removes a successfully deleted record even when reloading the list fails',
 	await settle();
 	expect(target.querySelector('article')).toBeNull();
 	expect(target.textContent).toContain('記録を読み込めませんでした');
+});
+
+test('mobile collection picks a kind beside the scope tabs and keeps it when the scope changes', async () => {
+	window.localStorage.setItem('hatadyCollectionKind', 'movies');
+	fixture.api.mockImplementation(async endpoint => endpoint === 'hata/hatady/activities' ? page('kept', null) : []);
+	const { target, pageProps, hostWide } = await mount(true, true);
+	pageProps.requestedTab = 'collection';
+	hostWide.value = false;
+	await settle();
+	const scopes = target.querySelector('[aria-label="コレクションの範囲"]');
+	const picker = scopes?.nextElementSibling;
+	const trigger = picker?.querySelector<HTMLButtonElement>('button[aria-haspopup]');
+	if (!trigger || !scopes) throw new Error('Missing collection kind picker beside scope tabs');
+	const sort = scopes.previousElementSibling as HTMLButtonElement;
+	const sortLabel = `${i18n.ts._hata._hatady._page.sortOrder} / ${hatadyMediaCopy().advancedFilters}`;
+	expect(sort.tagName).toBe('BUTTON');
+	expect(sort.getAttribute('aria-haspopup')).toBe('dialog');
+	expect(sort.getAttribute('aria-label')).toBe(sortLabel);
+	expect(sort.textContent.trim()).toBe('');
+	sort.click();
+	await settle();
+	expect(sort.getAttribute('aria-expanded')).toBe('true');
+	const filterPanel = window.document.querySelector(`[data-modal-type="popup"][data-anchor-label="${sortLabel}"] [role="dialog"]`);
+	expect(filterPanel?.querySelector('input[type="search"]')).not.toBeNull();
+	expect(filterPanel?.querySelector('option[value="title"]')).not.toBeNull();
+	const close = filterPanel?.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.ts.close}"]`);
+	if (!close) throw new Error('Missing collection filter close action');
+	close.click();
+	await settle();
+	expect(sort.getAttribute('aria-expanded')).toBe('false');
+	expect(picker?.querySelectorAll('button')).toHaveLength(1);
+	expect(trigger.getAttribute('aria-label')).toBe('作品の種類: 映画');
+	expect(trigger.textContent.trim()).toBe('');
+	expect(trigger.querySelectorAll('i')).toHaveLength(1);
+	expect(trigger.querySelector('.ti-movie')).not.toBeNull();
+	trigger.click();
+	await settle();
+	const list = window.document.querySelector('[role="listbox"][aria-label="作品の種類"]');
+	const options = Array.from(list?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? []);
+	expect(options.map(option => option.textContent.trim())).toEqual(['すべて', '本', '映画', 'ゲーム', '作業']);
+	expect(options.find(option => option.getAttribute('aria-selected') === 'true')?.textContent.trim()).toBe('映画');
+	options[3].click();
+	await settle();
+	expect(window.document.querySelector('[role="listbox"][aria-label="作品の種類"]')).toBeNull();
+	expect(trigger.getAttribute('aria-label')).toBe('作品の種類: ゲーム');
+	expect(trigger.textContent.trim()).toBe('');
+	expect(trigger.querySelector('.ti-device-gamepad-2')).not.toBeNull();
+	expect(window.localStorage.getItem('hatadyCollectionKind')).toBe('game');
+	expect(fixture.api).toHaveBeenCalledWith('hata/hatady/media/works/list', expect.objectContaining({ scope: 'mine', kind: 'game' }));
+	scopes.querySelector<HTMLButtonElement>('[data-value="following"]')?.click();
+	await settle();
+	expect(fixture.api).toHaveBeenCalledWith('hata/hatady/media/works/list', expect.objectContaining({ scope: 'following', kind: 'game' }));
+	hostWide.value = true;
+	await settle();
+	expect(target.querySelector('[aria-label="作品の種類"] [aria-haspopup]')).toBeNull();
+	expect(target.querySelectorAll('[aria-label="作品の種類"] [data-value]')).toHaveLength(5);
+});
+
+test('mobile collection replaces only its header plus with work registration and restores recording on other tabs', async () => {
+	fixture.api.mockImplementation(async endpoint => endpoint === 'hata/hatady/activities' ? page('kept', null) : []);
+	const { target, header, pageProps, hostWide } = await mount(true, true);
+	pageProps.requestedTab = 'collection';
+	hostWide.value = false;
+	await settle();
+	const register = header.querySelector<HTMLButtonElement>('button[aria-label="作品を登録"]');
+	if (!register) throw new Error('Missing collection header registration action');
+	expect(header.querySelectorAll('button')).toHaveLength(1);
+	expect([...target.querySelectorAll('button')].some(button => button.textContent.includes('作品を登録'))).toBe(false);
+	register.click();
+	await vi.dynamicImportSettled();
+	await settle();
+	const firstChooser = fixture.popup.mock.calls.at(-1);
+	expect(firstChooser?.[1]).toEqual({ anchorElement: register });
+	expect(firstChooser?.[2].choose).toEqual(expect.any(Function));
+	expect(fixture.openRecord).not.toHaveBeenCalled();
+	firstChooser?.[2].closed();
+	target.querySelector<HTMLButtonElement>('[aria-label="コレクションの範囲"] [data-value="following"]')!.click();
+	await settle();
+	expect(header.querySelector('button[aria-label="作品を登録"]')).toBe(register);
+	register.click();
+	await vi.dynamicImportSettled();
+	await settle();
+	const followingChooser = fixture.popup.mock.calls.at(-1);
+	expect(followingChooser?.[1]).toEqual({ anchorElement: register });
+	followingChooser?.[2].choose('game');
+	followingChooser?.[2].closed();
+	await vi.dynamicImportSettled();
+	await settle();
+	expect(fixture.popup.mock.calls.at(-1)?.[1]).toEqual({ kind: 'game' });
+	target.querySelector<HTMLButtonElement>('button[aria-label="作品の種類: すべて"]')!.click();
+	await settle();
+	const workOption = [...window.document.querySelectorAll<HTMLButtonElement>('[role="listbox"][aria-label="作品の種類"] [role="option"]')].find(option => option.textContent.trim() === '作業');
+	expect(workOption).toBeDefined();
+	workOption?.click();
+	await settle();
+	const addWork = header.querySelector<HTMLButtonElement>('button[aria-label="作業を登録"]');
+	expect(addWork).not.toBeNull();
+	addWork?.click();
+	await vi.dynamicImportSettled();
+	await settle();
+	expect(fixture.popup.mock.calls.at(-1)?.[1]).toEqual({ kind: 'work' });
+	pageProps.requestedTab = 'records';
+	await settle();
+	const recordButton = header.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.ts._hata._hatady._home.recordActivity}"]`);
+	expect(header.querySelector('button[aria-label="作品を登録"]')).toBeNull();
+	expect(recordButton).not.toBeNull();
+	recordButton?.click();
+	await settle();
+	expect(fixture.openRecord).toHaveBeenCalledOnce();
+	pageProps.requestedTab = 'collection';
+	hostWide.value = true;
+	await settle();
+	expect(header.querySelector(`button[aria-label="${i18n.ts._hata._hatady._home.recordActivity}"]`)).not.toBeNull();
 });
 
 test('all collections combine kinds and qualify ambiguous statuses without changing a stored category', async () => {

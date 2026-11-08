@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<div :class="[$style.root, { [$style.card]: card }]" role="group" data-hy-page-controls :aria-label="label">
+<div :class="[$style.root, { [$style.card]: card }]" role="group" data-hy-page-controls :data-compact="compact" :data-icon-only="iconOnly" :aria-label="label">
 	<button
 		ref="trigger"
 		type="button"
 		:class="[$style.trigger, { [$style.cardTrigger]: card }]"
 		:aria-label="`${label}: ${selected?.label ?? label}`"
+		:title="compact || iconOnly ? `${label}: ${selected?.label ?? label}` : undefined"
 		aria-haspopup="dialog"
 		:aria-expanded="shown && !closing"
 		:aria-controls="shown ? listId : undefined"
@@ -15,9 +16,11 @@
 		@keydown.up.prevent="open"
 	>
 		<i :class="selected?.icon ?? 'ti ti-filter'" aria-hidden="true"></i>
-		<span v-if="card" :class="$style.cardCopy"><span>{{ label }}</span><small>{{ selected?.label ?? label }}</small></span>
-		<span v-else :class="$style.selectedLabel">{{ selected?.label ?? label }}</span>
-		<i class="ti ti-chevron-down" :class="$style.chevron" aria-hidden="true"></i>
+		<template v-if="!iconOnly">
+			<span v-if="card" :class="$style.cardCopy"><span>{{ label }}</span><small>{{ selected?.label ?? label }}</small></span>
+			<span v-else :class="$style.selectedLabel">{{ selected?.label ?? label }}</span>
+			<i class="ti ti-chevron-down" :class="$style.chevron" aria-hidden="true"></i>
+		</template>
 	</button>
 	<Teleport to="body">
 		<HyDialog
@@ -55,14 +58,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue';
+import { computed, inject, nextTick, onDeactivated, ref, useId, useTemplateRef, watch } from 'vue';
 import HyDialog from '@/components/HyDialog.vue';
+import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 
 const props = defineProps<{
 	modelValue: string;
 	options: ReadonlyArray<{ value: string; label: string; icon: string }>;
 	label: string;
 	card?: boolean;
+	compact?: boolean;
+	iconOnly?: boolean;
 }>();
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>();
 const selected = computed(() => props.options.find(option => option.value === props.modelValue));
@@ -73,6 +79,9 @@ const listId = useId();
 const shown = ref(false);
 const closing = ref(false);
 const focusedIndex = ref(0);
+const host = inject(HATA_GOES_HOST, null);
+watch(() => host?.active.value, active => { if (active === false) onClosed(); });
+onDeactivated(onClosed);
 
 async function focusOption(index: number): Promise<void> {
 	focusedIndex.value = index;
@@ -165,10 +174,26 @@ function onKeydown(event: KeyboardEvent): void {
 	min-width: 0;
 	overflow-wrap: anywhere;
 }
+.root[data-compact='true'] .trigger { gap: 4px; padding-inline: 10px; }
+.root[data-compact='true'] .selectedLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container hatady (max-width: 480px) {
+	.root[data-compact='true'] .trigger { gap: 2px; padding-inline: 5px; }
+	.root[data-compact='true'] .selectedLabel { display: none; }
+}
 .cardTrigger { justify-content: flex-start; width: 100%; min-height: 68px; padding: 8px 10px; border-radius: 12px; text-align: left; }
 .cardCopy { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
 .cardCopy > span { font-size: 13px; }
 .cardCopy > small { overflow: hidden; color: var(--hy-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.root[data-icon-only='true'] { width: 44px; }
+.root[data-icon-only='true'] .trigger {
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	min-height: 44px;
+	gap: 0;
+	padding: 0;
+	border-radius: 50%;
+}
 .trigger[aria-expanded='true'] {
 	background: var(--hy-soft);
 	color: var(--hy-accent);

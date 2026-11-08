@@ -1,8 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <div ref="shellRoot" data-hatagoes-root :data-active="shellActive" :data-narrow="narrowShell" :class="[$style.shell, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :style="shellStyle">
-	<header ref="shellHeader" :class="$style.header" :data-home="location.view === 'home'">
-		<div :class="$style.brandGroup"><button ref="exitButton" type="button" :class="$style.iconButton" aria-label="終了" title="終了" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button><button type="button" :class="$style.brand" :aria-label="brandLabel" @click="openBrandHome"><HataAppLogo :key="brandApp" :monochrome="brandOnDark" :app="brandApp" :size="narrowShell ? 28 : 24" motion="startup" :active="shellActive" :tapSequence="logoTapSequence[brandApp]"/><Transition mode="out-in" :enterActiveClass="$style.brandEnter" :leaveActiveClass="$style.brandLeave" :enterFromClass="$style.brandHidden" :leaveToClass="$style.brandHidden"><HataAppWordmark :key="brandApp" :class="$style.brandText" :app="brandApp" :onDark="brandOnDark"/></Transition></button></div>
+	<header ref="shellHeader" :class="$style.header" :data-home="location.view === 'home'" :data-mobile-hatady="mobileHatady && hasScreenCapsule">
+		<div :class="$style.brandGroup">
+			<button ref="exitButton" type="button" :class="$style.iconButton" aria-label="終了" title="終了" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
+			<button v-if="mobileHatady && !hasScreenCapsule" type="button" :class="$style.navBack" aria-label="戻る" title="戻る" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+			<button v-if="!mobileHatady" type="button" :class="$style.brand" :aria-label="brandLabel" @click="openBrandHome"><HataAppLogo :key="brandApp" :monochrome="brandOnDark" :app="brandApp" :size="narrowShell ? 28 : 24" motion="startup" :active="shellActive" :tapSequence="logoTapSequence[brandApp]"/><Transition mode="out-in" :enterActiveClass="$style.brandEnter" :leaveActiveClass="$style.brandLeave" :enterFromClass="$style.brandHidden" :leaveToClass="$style.brandHidden"><HataAppWordmark :key="brandApp" :class="$style.brandText" :app="brandApp" :onDark="brandOnDark"/></Transition></button>
+		</div>
 		<div :class="$style.appsSlot"><nav ref="appsCapsule" :class="$style.apps" :style="{ '--hg-app-count': apps.length + 1 }" aria-label="アプリ" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && !narrowShell && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<button type="button" aria-label="HataGoesホーム" title="HataGoesホーム" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatagoes'); common('home')"><HataAppLogo bare app="hatagoes" :size="20" :active="shellActive" :tapSequence="logoTapSequence.hatagoes"/><span>ホーム</span></button>
@@ -13,15 +17,16 @@
 		<div :class="$style.actions">
 			<button type="button" :class="$style.createButton" aria-label="作成" title="作成" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus"></i></button>
 			<button ref="searchButton" type="button" aria-label="横断検索" title="横断検索" @click="openSearch"><i class="ti ti-search"></i></button>
-			<div v-show="hatadyHeaderVisible && narrowShell" ref="hatadyMobileOverview" :class="$style.hatadyOverview"></div>
 			<button type="button" aria-label="3アプリの通知" title="3アプリの通知" @click="common('notifications')"><i class="ti ti-bell"></i><span v-if="unread" :class="$style.badge">{{ unread > 99 ? '99+' : unread }}</span></button>
+			<div v-if="mobileHatady" v-show="hasScreenCapsule" ref="hatadyMobileDate" :class="$style.hatadyDate"></div>
 			<button v-if="currentScreen?.id !== 'hatask.support-admin'" type="button" aria-label="設定" title="設定" @click="openShellSettings"><i class="ti ti-settings"></i></button>
 			<button type="button" aria-label="再読み込み" title="再読み込み" :disabled="refreshing" @click="refresh"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+			<button v-if="mobileHatady && hasScreenCapsule" type="button" :class="$style.directoryButton" aria-label="全てのアプリ" title="全てのアプリ" @click="openDirectory"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
 		</div>
 	</header>
 	<nav ref="screenNav" :class="$style.screenNav" :data-home="location.view === 'home'" :data-hatady="hatadyHeaderVisible" :data-mobile-hatask="narrowShell && location.view === 'app' && location.app === 'hatask' && hasScreenCapsule" :data-notification="noticeGlowVisible" aria-label="画面一覧">
 		<div v-show="hatadyHeaderVisible && !narrowShell" ref="hatadyHeaderDate" :class="$style.hatadyDate"></div>
-		<button v-if="location.view !== 'home' && !isHataIntro" type="button" :class="$style.navBack" aria-label="戻る" title="戻る" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+		<button v-if="location.view !== 'home' && !isHataIntro && (!mobileHatady || hasScreenCapsule)" type="button" :class="$style.navBack" aria-label="戻る" title="戻る" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 		<div v-show="hasScreenCapsule" :class="$style.screenCapsuleSlot"><div ref="mobileNoticeSurface" :class="$style.mobileNoticeSurface" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && narrowShell && hasScreenCapsule && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<div ref="screenCapsule" :class="$style.screenCapsule">
@@ -32,8 +37,10 @@
 			</div>
 			<div ref="mobileNoticeHost" :class="$style.mobileNoticeHost" :style="noticeHostStyle"></div>
 		</div></div>
-		<div v-show="hatadyHeaderVisible" ref="hatadyHeaderActions" :class="$style.hatadyActions"></div>
-		<button v-if="!isDetail && (narrowShell || location.view === 'home' || location.view === 'app' && location.app === 'hatask')" type="button" :class="$style.directoryButton" aria-label="全てのアプリ" title="全てのアプリ" :aria-current="location.view === 'screens' ? 'page' : undefined" @click="openDirectory"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
+		<div v-show="hatadyHeaderVisible" ref="hatadyHeaderActions" :class="$style.hatadyActions">
+			<div v-if="narrowShell" ref="hatadyMobileOverview" :class="$style.hatadyOverview"></div>
+		</div>
+		<button v-if="!isDetail && (location.view === 'app' ? location.app === 'hatask' : narrowShell || location.view === 'home')" type="button" :class="$style.directoryButton" aria-label="全てのアプリ" title="全てのアプリ" :aria-current="location.view === 'screens' ? 'page' : undefined" @click="openDirectory"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
 		<HatagoesSupportButton v-if="location.view === 'app' && location.app === 'hatask'" :monochrome="brandOnDark" :class="$style.staffButton" @open="navigate('/hatask?tab=support')"/>
 		<button v-for="screen in activeStaffScreens" :key="screen.id" type="button" :class="$style.staffButton" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" :feature="hataFeatureForScreen(screen.id)!" :size="24" :mode="brandOnDark ? 'mono-dark' : 'color'"/><i v-else :class="screen.icon" aria-hidden="true"></i></button>
 		<button v-if="location.view === 'app' && location.app === 'hatafeed'" type="button" :class="$style.projectButton" :aria-label="`プロジェクト切替: ${appearances.hatafeed?.projectName || '現在のプロジェクト'}`" :title="appearances.hatafeed?.projectName || 'プロジェクト切替'" @click="openProjectSwitch"><i class="ti ti-folders" aria-hidden="true"></i><span>{{ appearances.hatafeed?.projectName || 'プロジェクト切替' }}</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
@@ -47,7 +54,7 @@
 			<div v-if="visited.settings" v-show="location.view === 'settings'" :class="$style.common">
 				<HatagoesSettings :monochrome="brandOnDark" :pins="visiblePins" :appPins="visibleAppPins" :availableApps="apps.map(app => app.id)" :cards="prefs.cards.value" :cardsV3="prefs.cardsV3?.value" :theme="prefs.theme.value" :ready="prefs.ready.value" :saving="prefs.saving.value" :error="prefs.error.value" :screens="screens" @save="saveSetting" @retry="prefs.load" @appSettings="openAppSettings" @editAppPins="editAppPins" @navigate="navigate"/>
 			</div>
-			<HatagoesPane v-for="slot in slots" v-show="location.view === 'app' && hatagoesPaneKey(location.path) === slot.key" :key="slot.key" :class="$style.appPane" :monochrome="brandOnDark" :app="slot.app" :path="slot.path" :appearance="appearances[slot.app]" :launcherApps="launcherApps" :wide="!narrowShell" :hatadyHeaderDate="narrowShell ? null : hatadyHeaderDate" :hatadyHeaderActions="hatadyHeaderActions" :hatadyHeaderOverview="narrowShell ? hatadyMobileOverview : hatadyHeaderActions" :active="shellActive && location.view === 'app' && hatagoesPaneKey(location.path) === slot.key" @navigate="(path, replace) => navigateFromPane(slot, path, replace)" @register="registerBridge" @unregister="unregisterBridge" @appearance="appearances[slot.app] = $event" @mode="appModes[slot.app] = $event" @changed="changed" @exit="exit" @leave="router.pushByPath($event)" @openLauncherScreen="openHomeLauncherScreen" @openAllApps="openDirectory"/>
+			<HatagoesPane v-for="slot in slots" v-show="location.view === 'app' && hatagoesPaneKey(location.path) === slot.key" :key="slot.key" :class="$style.appPane" :monochrome="brandOnDark" :app="slot.app" :path="slot.path" :appearance="appearances[slot.app]" :launcherApps="launcherApps" :wide="!narrowShell" :hatadyHeaderDate="narrowShell ? hatadyMobileDate : hatadyHeaderDate" :hatadyHeaderActions="hatadyHeaderActions" :hatadyHeaderOverview="narrowShell ? hatadyMobileOverview : hatadyHeaderActions" :active="shellActive && location.view === 'app' && hatagoesPaneKey(location.path) === slot.key" @navigate="(path, replace) => navigateFromPane(slot, path, replace)" @register="registerBridge" @unregister="unregisterBridge" @appearance="appearances[slot.app] = $event" @mode="appModes[slot.app] = $event" @changed="changed" @exit="exit" @leave="router.pushByPath($event)" @openLauncherScreen="openHomeLauncherScreen" @openAllApps="openDirectory"/>
 		</div>
 	</div>
 	<HatagoesCreateHost :open="createOpen" :mobile="narrowShell" :maxHeight="mobileCreateMaxHeight" :returnFocus="mobileCreateButton" @close="closeCreate" @closed="clearCreate">
@@ -60,8 +67,12 @@
 				<h3>最近使った作成</h3><button v-for="item in recentCreates" :key="`${item.app}:${item.kind}`" type="button" @click="create(item.app, item.kind)">{{ appNames[item.app] }} · {{ item.label }}</button>
 			</template>
 			<section :class="$style.appPins">
-				<header><h3>＋メニューに表示する項目</h3><button type="button" aria-label="＋メニューに表示する項目を編集" title="＋メニューに表示する項目を編集" @click="editAppPins"><i class="ti ti-pin" aria-hidden="true"></i>編集</button></header>
-				<div :class="$style.appPinGrid"><button v-for="screen in appPinned" :key="screen.id" type="button" :aria-label="screen.label" @pointerdown="startAppPinPress" @pointerup="cancelLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @contextmenu.prevent="editAppPins" @click="openAppPin(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" :feature="hataFeatureForScreen(screen.id)!" :size="28" :mode="brandOnDark ? 'mono-dark' : 'color'"/><i v-else :class="screen.icon" aria-hidden="true"></i>{{ screen.label }}</button><button type="button" @click="editAppPins"><i class="ti ti-plus" aria-hidden="true"></i>追加</button></div>
+				<header>
+					<h3 v-if="appPinned.length">＋メニューに表示する項目</h3>
+					<h3 v-else :class="$style.appPinHeading"><button type="button" :class="$style.appDisclosure" :aria-expanded="emptyAppPinsExpanded" @click="emptyAppPinsExpanded = !emptyAppPinsExpanded">＋メニューに表示する項目<i class="ti ti-chevron-down" aria-hidden="true"></i></button></h3>
+					<button v-if="showAppPinActions" type="button" aria-label="＋メニューに表示する項目を編集" title="＋メニューに表示する項目を編集" @click="editAppPins"><i class="ti ti-pin" aria-hidden="true"></i>編集</button>
+				</header>
+				<div v-if="showAppPinActions" :class="$style.appPinGrid"><button v-for="screen in appPinned" :key="screen.id" type="button" :aria-label="screen.label" @pointerdown="startAppPinPress" @pointerup="cancelLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @contextmenu.prevent="editAppPins" @click="openAppPin(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" :feature="hataFeatureForScreen(screen.id)!" :size="28" :mode="brandOnDark ? 'mono-dark' : 'color'"/><i v-else :class="screen.icon" aria-hidden="true"></i>{{ screen.label }}</button><button type="button" @click="editAppPins"><i class="ti ti-plus" aria-hidden="true"></i>追加</button></div>
 			</section>
 			<section><h3>{{ appNames[createApp] }} · 作成と移動</h3><div :class="$style.quickGrid"><button v-for="item in contextualCreates(createApp)" :key="item.kind" type="button" @click="create(createApp, item.kind)"><i :class="item.icon" aria-hidden="true"></i>{{ item.label }}</button></div></section>
 			<section :class="$style.otherApps">
@@ -182,6 +193,7 @@ const appsCapsule = ref<HTMLElement>();
 const screenNav = shallowRef<HTMLElement | null>(null);
 const hatadyHeaderDate = shallowRef<HTMLElement | null>(null);
 const hatadyHeaderActions = shallowRef<HTMLElement | null>(null);
+const hatadyMobileDate = shallowRef<HTMLElement | null>(null);
 const hatadyMobileOverview = shallowRef<HTMLElement | null>(null);
 const mobileNoticeSurface = shallowRef<HTMLElement | null>(null);
 const fallbackNoticeSurface = shallowRef<HTMLElement | null>(null);
@@ -317,6 +329,7 @@ const isDetail = computed(() => {
 });
 const hasScreenCapsule = computed(() => !isDetail.value && location.value.view === 'app' && appCapsuleScreens.value.length > 0);
 const hatadyHeaderVisible = computed(() => location.value.view === 'app' && location.value.app === 'hatady' && hasScreenCapsule.value);
+const mobileHatady = computed(() => narrowShell.value && brandApp.value === 'hatady');
 watch([() => shellActive.value && ownsNoticeSurface.value && !dialogNoticeTarget.value, () => noticeContext.items.value[0]?.id], ([integrated, id]) => {
 	window.clearTimeout(noticeGlowTimer);
 	if (!integrated) { noticeGlowVisible.value = false; noticeGlowLeaving.value = false; return; }
@@ -398,6 +411,11 @@ const revision = ref(0);
 const unread = ref(0);
 const message = ref('');
 const createOpen = ref(false);
+const emptyAppPinsExpanded = ref(false);
+const showAppPinActions = computed(() => appPinned.value.length > 0 || emptyAppPinsExpanded.value);
+watch(() => createOpen.value && appPinned.value.length === 0, empty => {
+	if (empty) emptyAppPinsExpanded.value = false;
+});
 const mobileCreateExpanded = ref(false);
 const mobileCreateButton = ref<HTMLButtonElement>();
 const mobileCreateMaxHeight = ref(500);
@@ -893,7 +911,10 @@ onMounted(() => {
 	resetHomeScrollOnEntry();
 	void prefs.load(); window.addEventListener('focus', onFocus);
 	if (typeof ResizeObserver !== 'undefined') {
-		shellSizeObserver = new ResizeObserver(syncShellSize);
+		shellSizeObserver = new ResizeObserver(entries => {
+			syncShellSize();
+			if (mobileHatady.value && entries.some(entry => entry.target === screenCapsule.value)) revealCurrentScreen();
+		});
 		for (const element of [shellRoot.value, shellHeader.value, appsCapsule.value, screenCapsule.value, mobileNoticeSurface.value, fallbackNoticeSurface.value, mobileCapsule.value, mobileDock.value, screenNav.value]) if (element) shellSizeObserver.observe(element);
 	}
 	syncShellSize();
@@ -1028,7 +1049,6 @@ provideMetadataReceiver(() => undefined);
 .hatadyActions > button { flex-shrink: 0; }
 .hatadyOverview { display: flex; align-items: center; }
 .hatadyOverview:empty { display: none; }
-.header .actions > .hatadyOverview > button { box-sizing: border-box; flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; }
 .hatadyDate:empty, .hatadyActions:empty { display: none; }
 .screenNav[data-hatady='true'] > .hatadyDate:empty { display: block; }
 .screenNav[data-hatady='true'] > .hatadyActions:empty { display: flex; }
@@ -1092,6 +1112,7 @@ provideMetadataReceiver(() => undefined);
 .createSurface { margin-bottom: 16px; }
 .appPins { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--rule); }
 .appPins h3 { font-size: 15px; }
+.appPinHeading { flex: 1; margin: 0; }
 .appPinGrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .appPinGrid button { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 8px; padding: 14px 5px; font-size: 11px; overflow-wrap: anywhere; border: 1px solid var(--rule); border-radius: var(--card-radius, 16px); margin: 0; }
 .appPinGrid i { font-size: 24px; }
@@ -1099,7 +1120,8 @@ provideMetadataReceiver(() => undefined);
 .quickGrid button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; margin: 0; border: 1px solid var(--rule); background: var(--surface); border-radius: var(--card-radius, 16px); font-size: 12px; }
 .quickGrid i { font-size: 24px; color: var(--accent); }
 .otherApps { margin-top: 20px; }
-.otherApps .appDisclosure { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 14px 4px; border-radius: 0; background: transparent; }
+.otherApps .appDisclosure, .appPinHeading .appDisclosure { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 8px 4px; border-radius: 0; background: transparent; text-align: start; }
+.otherApps .appDisclosure { padding-block: 14px; }
 .appDisclosure i:last-child { margin-left: auto; transition: transform 160ms ease; }
 .appDisclosure[aria-expanded=true] i:last-child { transform: rotate(180deg); }
 .createOptions { display: grid; grid-template-rows: 1fr; }
@@ -1115,6 +1137,32 @@ provideMetadataReceiver(() => undefined);
 }
 @container (max-width: 850px) {
 	.header { display: flex; gap: 4px; padding: 8px 12px 4px; flex-wrap: wrap; }
+	.header[data-mobile-hatady='true'] {
+		--hg-hatady-control-width: clamp(36px, 10.5cqi, 44px);
+		display: grid;
+		grid-template-columns: repeat(3, var(--hg-hatady-control-width)) minmax(0, 1fr) repeat(3, var(--hg-hatady-control-width));
+		gap: 2px;
+		padding: 2px 6px;
+	}
+	.header[data-mobile-hatady='true'] .actions { display: contents; }
+	.header[data-mobile-hatady='true'] .hatadyDate {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-items: center;
+		min-height: 44px;
+		overflow: hidden;
+		container: hatady-mobile-date / inline-size;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.header[data-mobile-hatady='true'] :is(.brandGroup, .actions) button {
+		box-sizing: border-box;
+		width: var(--hg-hatady-control-width);
+		min-width: 0;
+		height: 44px;
+		padding: 0;
+	}
+	.brandGroup .navBack { border: 1px solid var(--rule); background: var(--surface); }
 	.header[data-home='true'] { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 44px; gap: 4px; min-height: 0; padding: 8px 6px 4px; }
 	.header[data-home='true'] .brandGroup { grid-column: 1; grid-row: 1; width: 100%; gap: 2px; }
 	.header[data-home='true'] .brandGroup .iconButton { width: 32px; min-width: 32px; padding: 6px; }
@@ -1124,11 +1172,11 @@ provideMetadataReceiver(() => undefined);
 	.brand { gap: 4px !important; font-size: 22px !important; }
 	.appsSlot { display: none; }
 	.screenNav { padding: 2px 12px 8px; }
-	/* Give Hatady tabs their own row; tools no longer squeeze the capsule. */
-	.screenNav[data-hatady='true'] { display: flex; padding-inline: 6px; }
-	.screenNav[data-hatady='true'] > .hatadyActions { flex: 1; justify-content: flex-end; gap: 4px; }
-	.screenNav[data-hatady='true'] > .screenCapsuleSlot { order: 1; flex: 0 0 100%; }
-	.screenNav[data-hatady='true'] .mobileNoticeSurface { max-width: 320px; margin-inline: auto; }
+	.screenNav[data-hatady='true'] { display: flex; flex-wrap: nowrap; padding: 4px 6px; }
+	.screenNav[data-hatady='true'] > .navBack { width: 44px; height: 44px; margin: 0; }
+	.screenNav[data-hatady='true'] > .screenCapsuleSlot { flex: 0 1 320px; min-width: 0; width: auto; height: 50px; }
+	.screenNav[data-hatady='true'] > .hatadyActions { gap: 4px; }
+	.screenNav[data-hatady='true'] .screenCapsule { padding-block: 2px; }
 	.screenCapsuleSlot { flex: 0 1 auto; }
 	.mobileNoticeSurface { width: 100%; }
 	.screenCapsule { width: 100%; }

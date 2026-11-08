@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 <MkStickyContainer>
 	<div :class="[$style.root, 'hatady-scope']" :data-hatady-theme="hatadyTheme" :data-hatady-lang="versatileLang">
 		<Teleport v-if="hostedHeader && paneActive && hataGoesHost?.active.value && headerActionsTarget" :to="headerActionsTarget">
-			<button type="button" :class="[$style.hostedRecord, 'hy-primary']" :aria-label="copy.recordActivity" :title="copy.recordActivity" @click="openActivityComposer">
+			<button type="button" :class="[$style.hostedRecord, 'hy-primary']" :aria-label="headerCreateLabel" :title="headerCreateLabel" @click="openHeaderCreate">
 				<i class="ti ti-plus" aria-hidden="true"></i>
 			</button>
 		</Teleport>
@@ -57,7 +57,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 				@ready="playListEntrance()"
 			>
 				<template #greetingActions>
-					<div :class="$style.mobileRecord" data-hatady-home-actions>
+					<div v-if="!embedded || hataGoesHost?.wide?.value !== false" :class="$style.mobileRecord" data-hatady-home-actions>
 						<button class="hy-icon-button" :aria-label="copy.notifications" @click="openNotifications">
 							<i class="ti ti-bell" aria-hidden="true"></i>
 							<span v-if="unread" :class="$style.badge">{{ unread > 99 ? '99+' : unread }}</span>
@@ -85,15 +85,33 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					</button>
 				</div>
 				<div data-hy-page-controls>
-					<div :class="$style.recordControls">
+					<div :class="mobileHatady ? $style.mobileFilterRow : $style.recordControls">
+						<button
+							v-if="mobileHatady"
+							ref="periodTrigger"
+							type="button"
+							:class="$style.filterTrigger"
+							:aria-label="copy.period"
+							:title="copy.period"
+							aria-haspopup="dialog"
+							:aria-expanded="periodOpen"
+							:aria-controls="periodOpen ? periodFormId : undefined"
+							:data-active="periodActive"
+							@click="periodOpen = true"
+							@keydown.down.prevent="periodOpen = true"
+						>
+							<i class="ti ti-calendar" aria-hidden="true"></i>
+						</button>
 						<HyCapsule
+							:class="$style.filterScope"
 							:modelValue="recordScope"
 							:options="scopeOptions"
 							:label="pageCopy.recordScope"
 							@update:modelValue="setRecordScope"
 						/>
-						<div :class="[$style.toolbar, { [$style.embeddedRecordToolbar]: embedded }]">
+						<div :class="mobileHatady ? undefined : [$style.toolbar, { [$style.embeddedRecordToolbar]: embedded }]">
 							<button
+								v-if="!mobileHatady"
 								type="button"
 								:class="embedded ? $style.embeddedPeriodButton : 'hy-icon-button'"
 								:aria-label="copy.period"
@@ -108,23 +126,25 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 								:modelValue="recordKind"
 								:options="recordKinds"
 								:label="pageCopy.activityKind"
-								:card="embedded"
+								:card="embedded && !mobileHatady"
+								:compact="mobileHatady"
+								:iconOnly="mobileHatady"
 								@update:modelValue="setRecordKind"
 							/>
 						</div>
 					</div>
-					<HatagoesFilterSurface :embedded="embedded" :open="periodOpen" :title="copy.period" :closeLabel="i18n.ts.close" @close="periodOpen = false">
-					<form :class="[$style.periodTools, { [$style.embeddedFilterContent]: embedded }]" :aria-label="pageCopy.recordDate" @submit.prevent="submitPeriod">
+					<HatagoesFilterSurface :embedded="embedded" :open="periodOpen" :anchorElement="periodTrigger" :title="copy.period" :closeLabel="i18n.ts.close" @close="periodOpen = false">
+					<form :id="periodFormId" :class="[$style.periodTools, { [$style.embeddedFilterContent]: embedded }]" :aria-label="pageCopy.recordDate" @submit.prevent="applyPeriod(embedded)">
 						<h3 v-if="embedded" :class="$style.embeddedPeriodHeading">{{ pageCopy.displayPeriod }}</h3>
 						<div :class="$style.periodRange" role="group" :aria-label="pageCopy.displayPeriod">
 							<label :class="$style.dateField">
 								<span>{{ pageCopy.start }}</span>
-								<input v-model="sinceDraft" type="date" :aria-label="pageCopy.startDate"/>
+								<input v-model="sinceDraft" type="date" :max="(mobileHatady && untilDraft) || undefined" :aria-label="pageCopy.startDate"/>
 							</label>
 							<span aria-hidden="true">〜</span>
 							<label :class="$style.dateField">
 								<span>{{ pageCopy.end }}</span>
-								<input v-model="untilDraft" type="date" :aria-label="pageCopy.endDate"/>
+								<input v-model="untilDraft" type="date" :min="(mobileHatady && sinceDraft) || undefined" :aria-label="pageCopy.endDate"/>
 							</label>
 						</div>
 						<div :class="$style.periodActions">
@@ -183,22 +203,42 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 			</component>
 			<section v-else-if="activeTab === 'collection'" :class="$style.page">
 				<div v-if="!hostedHeader" :class="$style.pageTitle"><h1>{{ pageCopy.collection }}</h1></div>
-				<div :class="$style.collectionTabs" data-hy-page-controls>
+				<div :class="mobileHatady ? $style.mobileFilterRow : $style.collectionTabs" data-hy-page-controls>
+					<button
+						v-if="mobileHatady"
+						ref="collectionFilterTrigger"
+						type="button"
+						:class="$style.filterTrigger"
+						:aria-label="`${pageCopy.sortOrder} / ${mediaCopy.advancedFilters}`"
+						:title="`${pageCopy.sortOrder} / ${mediaCopy.advancedFilters}`"
+						aria-haspopup="dialog"
+						:aria-expanded="collectionFiltersOpen"
+						:aria-controls="collectionFiltersOpen ? collectionFilterId : undefined"
+						@click="collectionFiltersOpen = true"
+						@keydown.down.prevent="collectionFiltersOpen = true"
+					>
+						<i :class="sortAsc ? 'ti ti-sort-ascending' : 'ti ti-sort-descending'" aria-hidden="true"></i>
+					</button>
 					<HyCapsule
+						:class="$style.filterScope"
 						:modelValue="collectionScope"
 						:options="scopeOptions"
 						:label="pageCopy.collectionScope"
 						@update:modelValue="setCollectionScope"
 					/>
-					<HyCapsule
+					<component
+						:is="mobileHatady ? HyCategorySelect : HyCapsule"
+						:compact="mobileHatady || undefined"
+						:iconOnly="mobileHatady || undefined"
 						:modelValue="collectionKind"
 						:options="collectionKinds"
 						:label="pageCopy.workKind"
 						@update:modelValue="setCollectionKind"
 					/>
 				</div>
-				<div :class="$style.collectionTools">
+				<div v-if="!mobileHatady || !hostedHeader" :class="$style.collectionTools">
 					<button
+						v-if="!mobileHatady"
 						class="hy-secondary"
 						:aria-expanded="collectionFiltersOpen"
 						@click="collectionFiltersOpen = !collectionFiltersOpen"
@@ -211,8 +251,8 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 						{{ collectionKind === 'work' ? pageCopy.addWork : pageCopy.addMedia }}
 					</button>
 				</div>
-				<HatagoesFilterSurface :embedded="embedded" :open="collectionFiltersOpen" :title="mediaCopy.advancedFilters" :closeLabel="i18n.ts.close" @close="collectionFiltersOpen = false">
-				<div :class="[$style.filterPanel, { [$style.embeddedFilterContent]: embedded }, 'hy-form']">
+				<HatagoesFilterSurface :embedded="embedded" :open="collectionFiltersOpen" :anchorElement="collectionFilterTrigger" :title="mediaCopy.advancedFilters" :closeLabel="i18n.ts.close" @close="collectionFiltersOpen = false">
+				<div :id="collectionFilterId" :class="[$style.filterPanel, { [$style.embeddedFilterContent]: embedded }, 'hy-form']">
 					<label class="hy-field">
 						{{ mediaCopy.search }}
 						<input
@@ -497,7 +537,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from 'vue';
 import { store } from '@/store.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
@@ -567,6 +607,7 @@ const props = withDefaults(defineProps<{ embedded?: boolean; requestedTab?: stri
 useHataMascotSuppression(computed(() => !props.embedded || props.paneActive));
 const emit = defineEmits<{ exit: []; tabChange: [tab: string]; scopeChange: [scope: string]; appearanceChange: [appearance: { theme: string; cssVars?: Record<string, string> }] }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
+const mobileHatady = computed(() => props.embedded && hataGoesHost?.wide?.value === false);
 const headerDateTarget = computed(() => props.embedded ? hataGoesHost?.hatadyHeader?.date?.value ?? null : null);
 const headerActionsTarget = computed(() => props.embedded ? hataGoesHost?.hatadyHeader?.actions.value ?? null : null);
 const headerOverviewTarget = computed(() => props.embedded ? hataGoesHost?.hatadyHeader?.overview?.value ?? headerActionsTarget.value : null);
@@ -704,6 +745,8 @@ const activities = ref<HatadyActivity[]>([]),
 	recordsError = ref(''),
 	cursor = ref<string | null>(null),
 	hasMore = ref(false);
+const periodTrigger = useTemplateRef('periodTrigger');
+const periodFormId = useId();
 const periodOpen = ref(false),
 	since = ref(''),
 	until = ref(''),
@@ -711,6 +754,9 @@ const periodOpen = ref(false),
 	untilDraft = ref(''),
 	jumpDraft = ref('');
 const periodActive = computed(() => !!(since.value || until.value));
+watch(() => mobileHatady.value && props.paneActive && activeTab.value === 'records', () => {
+	periodOpen.value = false;
+});
 let recordsRequest = 0,
 	collectionRequest = 0,
 	motionFrame = 0,
@@ -858,20 +904,15 @@ async function loadRecords(append = false): Promise<void> {
 	}
 }
 
-function applyPeriod(): void {
+function applyPeriod(closePanel = mobileHatady.value): void {
 	if (sinceDraft.value && untilDraft.value && sinceDraft.value > untilDraft.value) {
 		recordsError.value = pageCopy.invalidDateRange;
 		return;
 	}
 	since.value = sinceDraft.value;
 	until.value = untilDraft.value;
+	if (closePanel) periodOpen.value = false;
 	loadRecords();
-}
-
-function submitPeriod(): void {
-	const valid = !sinceDraft.value || !untilDraft.value || sinceDraft.value <= untilDraft.value;
-	applyPeriod();
-	if (valid && props.embedded) periodOpen.value = false;
 }
 
 function clearPeriod(): void {
@@ -880,6 +921,7 @@ function clearPeriod(): void {
 	sinceDraft.value = '';
 	untilDraft.value = '';
 	jumpDraft.value = '';
+	if (mobileHatady.value) periodOpen.value = false;
 	loadRecords();
 }
 
@@ -953,6 +995,15 @@ const collectionFiltersOpen = ref(false),
 	favoritesOnly = ref(false),
 	recommendedOnly = ref(false),
 	sortAsc = ref(false);
+const collectionFilterTrigger = useTemplateRef('collectionFilterTrigger');
+const collectionFilterId = useId();
+const collectionHeaderCreate = computed(() => mobileHatady.value && activeTab.value === 'collection');
+const headerCreateLabel = computed(() => collectionHeaderCreate.value
+	? collectionKind.value === 'work' ? pageCopy.addWork : pageCopy.addMedia
+	: copy.recordActivity);
+watch(() => mobileHatady.value && props.paneActive && hataGoesHost?.active.value && activeTab.value === 'collection', () => {
+	collectionFiltersOpen.value = false;
+});
 
 function statusesFor(kind: string): string[] {
 	return kind === 'book' ? ['want', 'reading', 'finished', 'tsundoku'] : mediaStatusOptions(kind as HatadyMediaKind);
@@ -1119,13 +1170,19 @@ async function openActivityComposer(_kind?: unknown): Promise<void> {
 	await openHatadyRecord({ onDone: refresh, popup });
 }
 
+async function openHeaderCreate(event: MouseEvent): Promise<void> {
+	if (collectionHeaderCreate.value) await addCollectionWork(event);
+	else await openActivityComposer();
+}
+
 async function addCollectionWork(event?: MouseEvent, kind = collectionKind.value): Promise<void> {
 	if (kind === 'all') {
-		popupMenu(collectionKinds.filter(option => option.value !== 'all').map(option => ({
-			text: i18n.tsx._hata._hatady._page.addKind({ kind: option.label }),
-			icon: option.icon,
-			action: () => addCollectionWork(undefined, option.value),
-		})), event?.currentTarget as HTMLElement | undefined);
+		const anchorElement = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+		const { dispose } = popup(
+			(await import('@/components/HatadyCollectionCreateChooser.vue')).default,
+			{ anchorElement },
+			{ choose: (selectedKind) => { void addCollectionWork(undefined, selectedKind); }, closed: () => dispose() },
+		);
 		return;
 	}
 	if (kind === 'book') {
@@ -1537,6 +1594,24 @@ definePage(() => ({ title: 'Hatady', icon: 'ti ti-book-2', hataApp: 'hatady' }))
 .recordControls > :first-child {
 	flex: 0 0 auto;
 }
+.filterTrigger {
+	box-sizing: border-box;
+	display: inline-grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 1px solid var(--hy-border);
+	border-radius: 50%;
+	background: var(--hy-surface);
+	color: var(--hy-ink);
+	font-size: 18px;
+	cursor: pointer;
+}
+.filterTrigger:is([data-active='true'], [aria-expanded='true']) {
+	background: var(--hy-soft);
+	color: var(--hy-accent);
+}
 .toolbar {
 	display: flex;
 	align-items: center;
@@ -1712,6 +1787,20 @@ definePage(() => ({ title: 'Hatady', icon: 'ti ti-book-2', hataApp: 'hatady' }))
 	flex-wrap: wrap;
 	gap: 14px;
 	margin: 8px 0 20px;
+}
+.mobileFilterRow {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	margin: 8px 0 14px;
+}
+.mobileFilterRow > .filterScope {
+	min-width: 0;
+}
+.mobileFilterRow > :not(.filterScope) {
+	flex: none;
+	max-width: 40%;
 }
 .collectionTools {
 	display: flex;
@@ -2042,6 +2131,17 @@ definePage(() => ({ title: 'Hatady', icon: 'ti ti-book-2', hataApp: 'hatady' }))
 	}
 }
 @container hatady (max-width: 480px) {
+	.mobileFilterRow > .filterScope {
+		gap: 2px;
+		padding: 3px;
+	}
+	.mobileFilterRow > .filterScope > button {
+		gap: 4px;
+		padding-inline: 6px;
+	}
+	.mobileFilterRow > .filterScope > button > span {
+		inline-size: auto;
+	}
 	.gallery[data-kind='work'] {
 		grid-template-columns: 1fr;
 	}
@@ -2085,5 +2185,10 @@ definePage(() => ({ title: 'Hatady', icon: 'ti ti-book-2', hataApp: 'hatady' }))
 	.toolbar > :last-child {
 		flex-shrink: 1;
 	}
+}
+@container hatady (max-width: 380px) {
+	.mobileFilterRow { gap: 4px; }
+	.mobileFilterRow > .filterScope { gap: 0; }
+	.mobileFilterRow > .filterScope > button > span { display: none; }
 }
 </style>

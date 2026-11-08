@@ -3,6 +3,7 @@ import { createApp, h, nextTick, ref } from 'vue';
 import type { Slots } from 'vue';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import HatadyHome from './HatadyHome.vue';
+import { prefer } from '@/preferences.js';
 import { HATA_GOES_HOST, HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
 
 const dialog = vi.hoisted(() => ({ close: vi.fn(), finish: null as null | (() => void) }));
@@ -41,11 +42,13 @@ const headerActions = ref<HTMLElement | null>(null);
 const paneActive = ref(true);
 const active = ref(true);
 const sessionActive = ref(true);
+const wide = ref(true);
 const records = vi.fn();
+const hatadyLogo = '[data-hata-app-logo][data-app="hatady"]';
 
 async function flush() { await nextTick(); await Promise.resolve(); await nextTick(); }
 
-async function mount(withHeader = false) {
+async function mountHome(withHeader = false) {
 	host = window.document.createElement('div');
 	window.document.body.append(host);
 	if (withHeader) {
@@ -56,7 +59,7 @@ async function mount(withHeader = false) {
 		window.document.body.append(header);
 	}
 	app = createApp({ render: () => h(HatadyHome, { revision: 0, onRecords: records, active: paneActive.value, headerDateTarget: headerDate.value, headerActionsTarget: headerActions.value }) });
-	app.provide(HATA_GOES_HOST, { active, register: () => () => {}, changed: () => {} });
+	app.provide(HATA_GOES_HOST, { active, wide, register: () => () => {}, changed: () => {} });
 	app.provide(HATA_GOES_SESSION, { active: sessionActive, track: () => () => {}, preserveDraft: () => () => {} });
 	app.component('MkUserName', { render: () => h('span') });
 	app.component('MkTime', { render: () => h('time') });
@@ -64,6 +67,10 @@ async function mount(withHeader = false) {
 	app.component('Mfm', { render: () => h('span') });
 	app.mount(host);
 	await flush();
+}
+
+async function openOverview(withHeader = false) {
+	await mountHome(withHeader);
 	(withHeader ? header : host)!.querySelector<HTMLButtonElement>('button.hy-secondary')!.click();
 	await flush();
 	return window.document.querySelector<HTMLElement>('[data-overview-dialog]')!;
@@ -75,6 +82,8 @@ beforeEach(() => {
 	paneActive.value = true;
 	active.value = true;
 	sessionActive.value = true;
+	wide.value = true;
+	prefer.r.animation.value = false;
 	dialog.close.mockClear();
 	dialog.finish = null;
 	records.mockClear();
@@ -88,11 +97,12 @@ afterEach(() => {
 	header = null;
 	app = null;
 	host = null;
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 });
 
 test('overview renders at body level and closes after the dialog transition', async () => {
-	const overlay = await mount();
+	const overlay = await openOverview();
 	expect(overlay.parentElement).toBe(window.document.body);
 	expect(host!.contains(overlay)).toBe(false);
 	overlay.querySelector<HTMLButtonElement>('.dialog-close')!.click();
@@ -105,7 +115,7 @@ test('overview renders at body level and closes after the dialog transition', as
 });
 
 test('selecting a ranked kind emits records after closure', async () => {
-	const overlay = await mount();
+	const overlay = await openOverview();
 	overlay.querySelector<HTMLButtonElement>('button:not(.dialog-close)')!.click();
 	await flush();
 	expect(dialog.close).toHaveBeenCalledOnce();
@@ -116,7 +126,7 @@ test('selecting a ranked kind emits records after closure', async () => {
 });
 
 test('hosted date and overview control retain their interaction and independent fallback', async () => {
-	const overlay = await mount(true);
+	const overlay = await openOverview(true);
 	expect(header!.querySelector('time')?.getAttribute('datetime')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 	expect(header!.querySelector('time')?.getAttribute('aria-label')).toContain('月');
 	expect(host!.querySelector('time')).toBeNull();
@@ -157,38 +167,110 @@ test('hosted date and overview control retain their interaction and independent 
 	expect(header!.querySelector('time, button')).toBeNull();
 });
 
-test('mobile date returns to the home greeting while overview moves without duplication or closing', async () => {
-	const overlay = await mount(true);
+test('the date and overview move between header targets while the open overview stays mounted', async () => {
+	const overlay = await openOverview(true);
 	if (!header || !host) throw new Error('Missing home and header');
 	const desktopDate = headerDate.value;
 	const desktopActions = headerActions.value;
 	const date = header.querySelector('time');
 	const overview = header.querySelector('button');
+	const mobileDate = window.document.createElement('div');
 	const mobileActions = window.document.createElement('div');
-	header.append(mobileActions);
-	headerDate.value = null;
+	header.append(mobileDate, mobileActions);
+	headerDate.value = mobileDate;
 	headerActions.value = mobileActions;
 	await flush();
-	expect(host.querySelector('header time')).toBe(date);
-	expect(date?.getAttribute('data-hosted')).toBe('false');
+	expect(mobileDate.querySelector('time')).toBe(date);
+	expect(mobileDate.querySelector('time small')?.textContent).toMatch(/^[日月火水木金土]$/u);
+	expect(host.querySelector('header time')).toBeNull();
+	expect(desktopDate?.querySelector('time')).toBeNull();
 	expect(mobileActions.querySelector('button')).toBe(overview);
+	expect(desktopActions?.querySelector('button')).toBeNull();
 	expect(host.querySelector('header button.hy-secondary')).toBeNull();
 	expect(window.document.querySelector('[data-overview-dialog]')).toBe(overlay);
-	paneActive.value = false;
-	await flush();
-	expect(mobileActions.querySelector('button')).toBeNull();
-	paneActive.value = true;
 	headerDate.value = desktopDate;
 	headerActions.value = desktopActions;
 	await flush();
 	expect(desktopDate?.querySelector('time')).toBe(date);
-	expect(host.querySelector('header time')).toBeNull();
-	expect(header.querySelectorAll('button')).toHaveLength(1);
+	expect(desktopActions?.querySelector('button')).toBe(overview);
+	expect(mobileDate.querySelector('time')).toBeNull();
 	expect(mobileActions.querySelector('button')).toBeNull();
 });
 
+test('mobile home animates the outgoing date and incoming wordmark together', async () => {
+	vi.useFakeTimers();
+	vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+	prefer.r.animation.value = true;
+	wide.value = false;
+	await mountHome(true);
+	const title = headerDate.value;
+	if (!title) throw new Error('Missing hosted date');
+	await vi.advanceTimersByTimeAsync(4000);
+	const date = title.querySelector('time');
+	const brand = title.querySelector(hatadyLogo)?.parentElement;
+	expect(date?.className).toContain('titleTransition');
+	expect(brand?.className).toContain('titleTransition');
+	expect(brand?.textContent).toBe('Hatady');
+});
+
+test.each([
+	{ animation: false, reducedMotion: false },
+	{ animation: true, reducedMotion: true },
+])('mobile home switches once from the date to the brand without motion ($animation, $reducedMotion)', async ({ animation, reducedMotion }) => {
+	vi.useFakeTimers();
+	vi.setSystemTime(new Date(2026, 10, 6, 12));
+	vi.stubGlobal('matchMedia', () => ({ matches: reducedMotion, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+	prefer.r.animation.value = animation;
+	wide.value = false;
+	await mountHome(true);
+	const title = headerDate.value;
+	if (!title) throw new Error('Missing hosted date');
+	const date = title.querySelector('time');
+	expect(date?.getAttribute('datetime')).toBe('2026-11-06');
+	await vi.advanceTimersByTimeAsync(3999);
+	expect(title.querySelector('time')).toBe(date);
+	expect(title.querySelector(hatadyLogo)).toBeNull();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(title.querySelector('time')).toBeNull();
+	const logo = title.querySelector(hatadyLogo);
+	expect(logo).not.toBeNull();
+	expect(title.textContent.trim()).toBe('Hatady');
+	await vi.advanceTimersByTimeAsync(10000);
+	expect(title.querySelector(hatadyLogo)).toBe(logo);
+});
+
+test('leaving the mobile home restarts its date delay, and desktop and inline dates persist', async () => {
+	vi.useFakeTimers();
+	wide.value = false;
+	await mountHome(true);
+	const title = headerDate.value;
+	if (!title || !host) throw new Error('Missing home or hosted date');
+	await vi.advanceTimersByTimeAsync(2500);
+	paneActive.value = false;
+	await flush();
+	await vi.advanceTimersByTimeAsync(5000);
+	expect(title.querySelector(`time, ${hatadyLogo}`)).toBeNull();
+	paneActive.value = true;
+	await flush();
+	await vi.advanceTimersByTimeAsync(3999);
+	expect(title.querySelector('time')).not.toBeNull();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(title.querySelector(hatadyLogo)).not.toBeNull();
+	wide.value = true;
+	await flush();
+	await vi.advanceTimersByTimeAsync(5000);
+	expect(title.querySelector('time')).not.toBeNull();
+	expect(title.querySelector(hatadyLogo)).toBeNull();
+	headerDate.value = null;
+	wide.value = false;
+	await flush();
+	await vi.advanceTimersByTimeAsync(5000);
+	expect(host.querySelector('header time')).not.toBeNull();
+	expect(host.querySelector('header')?.querySelector(hatadyLogo)).toBeNull();
+});
+
 test('inactive pane, session, and owner unmount remove the portal', async () => {
-	await mount();
+	await openOverview();
 	active.value = false;
 	await flush();
 	expect(window.document.querySelector('[data-overview-dialog]')).toBeNull();
