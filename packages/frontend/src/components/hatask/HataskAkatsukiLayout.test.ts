@@ -1239,16 +1239,23 @@ describe('HataskAkatsukiLayout', () => {
 		expect(labels.at(-1)).toBe('24');
 	});
 
-	test('does not present loading or failed retrieval as an empty schedule', async () => {
-		const { container, liveProps } = await mountLayout({ model: { loading: true } });
+	test('keeps dates and loading states without a home summary or a false empty schedule', async () => {
+		const { container, liveProps } = await mountLayout({ model: { loading: true, dateLabel: '11月8日' } });
+		expect(required(container, '.htk-akatsuki-layout').getAttribute('aria-busy')).toBe('true');
+		expect(required(container, '.hak-mobile-date .hak-date').textContent).toBe('11月8日');
+		expect(required<HTMLButtonElement>(container, '.hak-sheet-action').disabled).toBe(true);
 		expect(container.textContent).toContain('記録を読み込んでいます');
 		expect(container.textContent).not.toContain('つぎの予定は、まだありません');
 		liveProps.model = { scheduleUnavailable: true };
 		await nextTick();
 		expect(container.textContent).toContain('予定を読み込めませんでした');
 		expect(container.textContent).not.toContain('つぎの予定は、まだありません');
-		liveProps.model = {};
+		liveProps.model = { loading: false, summary: '表示しないホームの概要', dateLabel: '11月8日' };
 		await nextTick();
+		expect(required(container, '.htk-akatsuki-layout').getAttribute('aria-busy')).toBe('false');
+		expect(required(container, '.hak-mobile-date .hak-date').textContent).toBe('11月8日');
+		expect(required<HTMLButtonElement>(container, '.hak-sheet-action').disabled).toBe(false);
+		expect(container.textContent).not.toContain('表示しないホームの概要');
 		expect(container.textContent).toContain('つぎの予定は、まだありません');
 	});
 

@@ -21,6 +21,7 @@
 <HataskAkatsukiLayout
   v-model:searchQuery="searchQuery"
   :enabled="true"
+					:data-home-fit="embedded && activeTab === 'home'"
 					:embedded="embedded"
 					:bootVisible="showBoot"
   :activeTab="activeTab as HataskAkatsukiTab"
@@ -60,7 +61,7 @@
 		</div>
 	</section>
 </template>
-<template #home-extra>
+<template v-if="completedUndoItems.length || pendingRsvps.length || (settings.showEarthquake !== false && rawQuakes.length)" #home-extra>
   <div class="htk-akatsuki-extras">
     <div v-if="completedUndoItems.length" class="htk-planner-undo htk-complete-undo" role="status">
       <i class="ti ti-circle-check-filled" aria-hidden="true"></i><span>{{plannerCopyx.completedCount({count:completedUndoItems.length.toString()})}}</span>
@@ -4470,6 +4471,26 @@ onUnmounted(() => unregisterHataGoes?.());
 .htk-akatsuki-extra h3{margin:0 0 14px;font:700 17px/1.5 var(--htk-font-head);color:var(--fg)}
 .htk-akatsuki-rsvp{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0}
 .htk-akatsuki-rsvp>div{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+[data-home-fit='true'] .htk-goes-launcher{margin-bottom:8px}
+[data-home-fit='true'] .htk-goes-launcher-row{gap:8px;padding:8px 14px}
+[data-home-fit='true'] .htk-goes-launcher-grid button{gap:4px;padding:4px 0}
+[data-home-fit='true'] .htk-goes-launcher-grid button>span{width:40px;height:40px}
+[data-home-fit='true'] .htk-akatsuki-extras{gap:8px;margin-top:0}
+[data-home-fit='true'] .htk-akatsuki-extra{padding:12px 16px}
+[data-home-fit='true'] .htk-akatsuki-extra h3{margin-bottom:8px}
+@container hatask-root (max-width:599px){
+  [data-home-fit='true'] .htk-goes-launcher{margin-bottom:6px}
+  [data-home-fit='true'] .htk-goes-launcher-row{gap:4px 8px;padding:6px 10px}
+  [data-home-fit='true'] .htk-goes-launcher-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 4px}
+  [data-home-fit='true'] .htk-goes-launcher-grid button{gap:2px;min-width:44px;min-height:44px;padding:2px 0}
+  [data-home-fit='true'] .htk-goes-launcher-grid button>span{width:clamp(24px,4cqh,32px);height:clamp(24px,4cqh,32px);border-radius:10px}
+  [data-home-fit='true'] .htk-goes-launcher-grid button>span :deep([data-hata-feature]){max-width:100%;max-height:100%}
+  [data-home-fit='true'] .htk-goes-launcher-grid small{display:-webkit-box;min-height:2.4em;line-height:1.2;white-space:normal;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  [data-home-fit='true'] .htk-akatsuki-extra{padding:10px 12px}
+}
+@container hatask-root (max-width:359px){
+  [data-home-fit='true'] .htk-goes-launcher-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 .htk-akatsuki-rsvp button[aria-pressed=true]{background:var(--accent-ink);color:var(--on-accent)}
 .htk-akatsuki-notification{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;color:var(--fg-2);font:inherit;text-align:left;border:0;background:none;cursor:pointer}
 .htk-akatsuki-notification[data-unread=true]{color:var(--fg);font-weight:700}

@@ -76,7 +76,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<section v-if="enabled" v-show="activeTab === 'home'" class="hak-home" :class="{ 'hak-has-launcher': $slots['home-launcher'] }" :aria-label="copy.home">
 					<div class="hak-home-summary">
 						<div class="hak-mobile-date"><span class="hak-date hak-round">{{ dateLabel }}</span><span class="hak-dow">{{ weekdayLabel }}</span><span v-if="model.dayCountLabel" class="hak-day-count hak-num">{{ model.dayCountLabel }}</span><button v-if="activeTab === 'home'" type="button" class="hak-icon" data-home-display-options="mobile" :aria-label="copy.chooseDisplay" :title="copy.chooseDisplay" :aria-expanded="manualHome === 'favorites' && favoritesEditing" :disabled="!favoritesReady || favoritesSaving || (manualHome === 'favorites' && favoritesEditing)" @click="manualHome = 'favorites'; if (!favoritesEditing) editFavorites()"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i></button></div>
-						<p>{{ model.loading ? copy.loadingRecords : model.summary || copy.heroFallback }}</p>
 					</div>
 					<div v-if="$slots['home-launcher']" class="hak-home-launcher"><slot name="home-launcher"/></div>
 					<section class="hak-focus" :aria-label="copy.focusArea" @pointerenter="homeHovered = true" @pointerleave="homeHovered = false" @focusin="homeFocused = true" @focusout="onHomeFocusOut">
@@ -119,7 +118,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 										<button type="button" class="hak-intro-open" data-home-intro :aria-label="copy.introOpenAria" @click="dispatch({ type: 'open-app', id: 'intro' })"><i class="ti ti-book" aria-hidden="true"></i><span>{{ copy.introOpen }}</span><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
 										<i class="ti ti-book hak-intro-mark" aria-hidden="true"></i>
 									</div>
-									<div v-else-if="pane.id === 'calendar'" class="hak-focus-calendar">
+									<div v-else-if="pane.id === 'calendar'" class="hak-focus-calendar" :data-empty="!model.next && !model.later?.length && !model.loading && !model.scheduleUnavailable">
 										<p v-if="model.showEvents === false" class="hak-empty">{{ copy.eventsHidden }}</p>
 										<div v-if="model.showEvents !== false" class="hak-next">
 											<p v-if="model.scheduleUnavailable && !model.loading" role="status">{{ copy.eventsLoadFailed }}</p>
@@ -861,8 +860,7 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 }
 .hak-home-extra { grid-area: extra; min-width: 0; margin-top: 18px; }
 .hak-app-return { align-self: stretch; margin: 22px 20px 0; padding: 12px; flex-wrap: wrap; justify-content: center; }
-.hak-home-summary { grid-area: summary; color: var(--fg-2); margin-bottom: 22px; }
-.hak-home-summary p { margin: 0; }
+.hak-home-summary { grid-area: summary; color: var(--fg-2); }
 .hak-next { grid-area: next; min-width: 0; max-width: 44ch; margin-bottom: 14px; }
 .hak-next h1 { margin: 0; font-size: clamp(22px, var(--hak-hero-size), 28px); font-weight: 700; line-height: 1.16; letter-spacing: -.018em; text-wrap: balance; }
 .hak-next-lead { display: block; white-space: nowrap; }
@@ -982,7 +980,6 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 	.hak-mobile-date { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
 	.hak-mobile-date .hak-dow { font-size: 12px; }
 	.hak-day-count { margin-left: auto; color: var(--fg-2); font-size: 11px; font-weight: 800; }
-	.hak-home-summary p { font-size: 13px; line-height: 1.65; }
 	.hak-next { margin-bottom: 22px; }
 	.hak-next h1 { font-size: 22px; line-height: 1.28; letter-spacing: -.01em; }
 	.hak-next p { margin-top: 8px; font-size: 13px; }
@@ -1096,4 +1093,167 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 }
 .htk-akatsuki-layout[data-embedded='true'] :is(.hak-search-disclosure, .hak-side, .hak-app-return, .hak-fab-scrim, .hak-fab-sheet, .hak-bottom) { display: none; }
 .htk-akatsuki-layout[data-embedded='true'] .hak-scroll { padding-bottom: 0; }
+.htk-akatsuki-layout[data-home-fit='true'] .hak-scroll {
+	container: hatask-today-viewport / size;
+	scroll-padding-block: 12px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-body {
+	height: 100%;
+	min-height: 100%;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-center {
+	display: flex;
+	flex-direction: column;
+	padding: clamp(10px, 2cqh, 18px) 24px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-home {
+	flex: 1;
+	min-height: min-content;
+	grid-template-rows: auto minmax(min-content, 1fr) auto auto;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-home.hak-has-launcher {
+	grid-template-rows: auto auto minmax(min-content, 1fr) auto auto;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-focus {
+	display: flex;
+	flex-direction: column;
+	min-height: min-content;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-toolbar {
+	flex: none;
+	margin-bottom: 8px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-home-panes {
+	flex: 1;
+	min-height: min-content;
+	align-items: stretch;
+	gap: 10px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-panel {
+	min-height: 0;
+	padding: clamp(10px, 2cqh, 16px);
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-panel[data-home-panel='intro'] {
+	padding: 0;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-head {
+	margin-bottom: 8px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-next {
+	margin-bottom: 4px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-next h1 {
+	font-size: clamp(22px, 3.6cqh, 26px);
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-next p {
+	margin-top: 6px;
+	line-height: 1.5;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-actions {
+	gap: 8px;
+	margin-top: 8px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-action-button {
+	min-height: 44px;
+	padding-block: 6px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-later {
+	margin-top: 6px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] :is(.hak-later-row, .hak-rich-row, .hak-todo-row) {
+	min-height: 44px;
+	padding-block: 6px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-empty {
+	margin-block: 8px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-stats {
+	margin-top: 8px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-stat {
+	padding: 10px 14px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-stat-value {
+	margin-top: 2px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-stat-value strong {
+	font-size: 24px;
+}
+.htk-akatsuki-layout[data-home-fit='true'] .hak-home-extra {
+	margin-top: 8px;
+}
+@container hatask-akatsuki (max-width: 599px) {
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-center {
+		flex: 1;
+		min-height: min-content;
+		padding: clamp(4px, 1cqh, 8px) 12px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-home-summary {
+		margin-bottom: 4px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-mobile-date {
+		margin-bottom: 0;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-toolbar {
+		display: flex;
+		justify-content: center;
+		margin-bottom: 6px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-options {
+		margin: 0;
+		padding: 2px 4px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-home-panes {
+		gap: 6px;
+		grid-auto-rows: minmax(min-content, auto);
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-panel:not([data-home-panel='intro']) {
+		padding: clamp(8px, 1.5cqh, 12px);
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-head {
+		gap: 2px 8px;
+		margin-bottom: 4px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-head h2 {
+		font-size: 16px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-next h1 {
+		font-size: 20px;
+		line-height: 1.25;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-actions {
+		gap: 6px;
+		margin-top: 6px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-action-button {
+		padding-inline: 12px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-empty {
+		margin-block: 6px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-calendar[data-empty='true'] .hak-next {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 8px;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-calendar[data-empty='true'] .hak-next .hak-actions {
+		margin: 0;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-calendar[data-empty='true'] .hak-next h1 > span {
+		display: inline;
+		white-space: normal;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-calendar[data-empty='true'] .hak-later {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 10px;
+		margin: 0;
+	}
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-calendar[data-empty='true'] .hak-section-heading {
+		padding-bottom: 0;
+		border-bottom: 0;
+	}
+}
 </style>
