@@ -59,7 +59,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<section class="hgh-launcher hgh-launcher-mobile" :style="{ order: mobileLauncherOrder }" aria-label="Favorite App">
 			<h2><i class="ti ti-apps" aria-hidden="true"></i>Favorite App</h2>
 			<div class="hgh-launcher-grid">
-				<button v-for="app in launcherApps.slice(0, 7)" :key="app.id" type="button" class="hgh-launcher-app" :title="app.label" @click="emit('openApp', app.id)"><span class="hgh-launcher-icon"><HataFeatureIcon v-if="hataFeatureForScreen(app.id)" :feature="hataFeatureForScreen(app.id)!" :size="40" :mode="monochrome ? 'mono-dark' : 'color'"/><i v-else :class="app.icon" aria-hidden="true"></i></span><small>{{ app.label }}</small></button>
+				<button v-for="app in launcherApps.slice(0, 7)" :key="app.id" type="button" class="hgh-launcher-app" :title="app.label" @click="emit('openApp', app.id)"><span class="hgh-launcher-icon"><HataFeatureIcon v-if="hataFeatureForScreen(app.id)" :feature="hataFeatureForScreen(app.id)!" :size="40" :mode="monochrome ? 'mono-dark' : 'color'"/><i v-else :class="app.icon" aria-hidden="true"></i></span><small>{{ app.label.replace(' ', '\n') }}</small></button>
 				<button type="button" class="hgh-launcher-app hgh-launcher-app-all" @click="emit('allApps')"><span class="hgh-launcher-icon"><i class="ti ti-layout-grid" aria-hidden="true"></i></span><small>すべて</small></button>
 			</div>
 		</section>
@@ -542,7 +542,7 @@ watch([() => props.active, () => props.revision, requiredSources, mounted], ([ac
 	.hgh-launcher-mobile h2 { flex: none; padding: 0 6px; font-size: 14px; }
 	.hgh-launcher-mobile .hgh-launcher-grid { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
 	.hgh-launcher-mobile .hgh-launcher-app { gap: 4px; border-radius: 14px; }
-	.hgh-launcher-mobile .hgh-launcher-app small { display: -webkit-box; width: 100%; min-height: 2.7em; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+	.hgh-launcher-mobile .hgh-launcher-app small { width: 100%; min-height: 2.7em; line-height: 1.35; white-space: pre; }
 	.hgh-launcher-mobile .hgh-launcher-icon { width: 50px; height: 50px; font-size: 24px; }
 	.hgh-launcher-app-all .hgh-launcher-icon { border: 1.5px dashed var(--hgh-rule); background: transparent; color: var(--hgh-muted); }
 }
