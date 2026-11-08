@@ -18,6 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkStreamingNotificationsTimeline
 			v-if="isNotificationTab"
 			:key="notificationBrand"
+			data-notification-surface
 			:class="[$style.notifications, { [$style.noRadius]: notification }]"
 			:brand="notificationBrand"
 			:includeBrands="includeBrands"
@@ -244,6 +245,27 @@ definePage(() => !props.notification ? {
 	&.noRadius {
 		border-radius: 0;
 	}
+}
+
+// Keep rows, date separators and the load-more button on one glass surface.
+:global(html.hataGlassUi) .notifications {
+	background: color-mix(in srgb,
+		color-mix(in srgb, var(--MI_THEME-accent) 18%, var(--MI_THEME-panel))
+		var(--htk-glass-card-opacity, 55%), transparent);
+	-webkit-backdrop-filter: var(--MI-blur, blur(22px) saturate(1.6));
+	backdrop-filter: var(--MI-blur, blur(22px) saturate(1.6));
+}
+
+:global(html[data-color-scheme=light].hataGlassUi) .notifications {
+	background: color-mix(in srgb,
+		color-mix(in srgb, var(--MI_THEME-accent) 8%, var(--MI_THEME-panel))
+		var(--htk-glass-card-opacity, 55%), transparent);
+}
+
+:global(html[data-hk3-ui]) .notifications {
+	background: var(--hk3-notifications-bg, var(--hk3-glass-soft, var(--MI_THEME-panel)));
+	-webkit-backdrop-filter: var(--hk3-notifications-blur, var(--MI-blur, blur(16px)));
+	backdrop-filter: var(--hk3-notifications-blur, var(--MI-blur, blur(16px)));
 }
 
 /* 旗鯖fork: ピル型タブ (中央上部配置、Hataskey UI 統一デザイン) */

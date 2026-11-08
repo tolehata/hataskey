@@ -660,6 +660,13 @@ async function rejectPrivateChannelInvitation(invitationId: string) {
 	background: color-mix(in srgb, color-mix(in srgb, #2e62a8 8%, var(--MI_THEME-panel)) var(--htk-glass-card-opacity, 55%), transparent);
 }
 
+:global(html:is(.hataGlassUi, [data-hk3-ui]) [data-notification-surface]) .root[data-notification-brand]:not([data-toast='true']),
+:global(html [data-notification-surface='hatagoes']) .root[data-notification-brand]:not([data-toast='true']) {
+	background: transparent;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
 .root[data-toast='true'] {
 	padding:0; font-size:12px; line-height:1.5; align-items:center;
 	background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none;

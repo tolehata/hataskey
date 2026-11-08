@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i :class="tab.icon" aria-hidden="true"></i><span v-if="selected === tab.id">{{ tab.label }}</span><span v-if="counts"> {{ tab.id === 'all' ? counts.count : counts[tab.id] }}</span>
 			</button>
 		</nav>
-		<div ref="timelineSurface" class="hgn-timeline"><MkStreamingNotificationsTimeline :key="selected" ref="timeline" :includeBrands="brands" :includeHataskApp="true" :active="active" :notUseGrouped="true"/></div>
+		<div ref="timelineSurface" class="hgn-timeline" data-notification-surface="hatagoes"><MkStreamingNotificationsTimeline :key="selected" ref="timeline" :includeBrands="brands" :includeHataskApp="true" :active="active" :notUseGrouped="true"/></div>
 	</section>
 </template>
 
@@ -101,10 +101,19 @@ onUnmounted(() => { request++; pageMotion?.cancel(); window.clearInterval(timer)
 .hgn button { border: 1px solid var(--MI_THEME-divider); border-radius: .65rem; background: var(--MI_THEME-panel); color: var(--MI_THEME-fg); padding: .5rem .75rem; white-space: nowrap; cursor: pointer; }
 .hgn .hgn-tabs button[aria-pressed="true"] { background: var(--MI_THEME-accent); color: var(--on-accent, var(--MI_THEME-fgOnAccent, #fff)); }
 .hgn-refresh { display: grid; place-items: center; width: 38px; height: 38px; padding: 0 !important; font-size: 19px; }
-.hgn-timeline { color: var(--MI_THEME-fg); background: transparent; border-radius: 16px; overflow: hidden; }
+.hgn-timeline {
+	--hgn-notification-tint: 8%;
+	color: var(--MI_THEME-fg);
+	background: color-mix(in srgb, color-mix(in srgb, var(--MI_THEME-accent) var(--hgn-notification-tint), var(--MI_THEME-panel)) var(--htk-glass-card-opacity, 55%), transparent);
+	-webkit-backdrop-filter: var(--MI-blur, blur(22px) saturate(1.6));
+	backdrop-filter: var(--MI-blur, blur(22px) saturate(1.6));
+	border-radius: 16px;
+	overflow: hidden;
+}
+[data-hatagoes-root][data-hatask-mode='dark'] .hgn-timeline { --hgn-notification-tint: 18%; }
 .hgn-timeline :deep([data-notification-brand]) { color: var(--MI_THEME-fg); }
 .hgn-timeline :deep([data-notification-brand-label]) { color: var(--MI_THEME-fg); }
 .hgn-timeline :deep([data-notification-body]) { opacity: 1; }
 .hgn-timeline :deep([data-notification-body-link]) { color: var(--MI_THEME-link); text-decoration: none; }
-.hgn-timeline :deep([data-notification-date-separator]) { width: fit-content; max-width: calc(100% - 20px); margin: 12px auto; padding: 6px 14px; border: 1px solid var(--MI_THEME-divider); border-radius: 999px; background: var(--fill, color-mix(in srgb, var(--MI_THEME-accent) 6%, var(--MI_THEME-panel))); color: var(--fg-2, var(--MI_THEME-fg)); font-size: 12px; font-weight: 700; }
+.hgn-timeline :deep([data-notification-date-separator]) { color: var(--fg-2, var(--MI_THEME-fg)); font-size: 12px; font-weight: 700; }
 </style>

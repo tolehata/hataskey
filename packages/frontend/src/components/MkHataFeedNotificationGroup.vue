@@ -102,6 +102,13 @@ const copyx = i18n.tsx._hata._hatafeed._notificationGroup;
 		transparent);
 }
 
+:global(html:is(.hataGlassUi, [data-hk3-ui]) [data-notification-surface]) .root,
+:global(html [data-notification-surface='hatagoes']) .root {
+	background: transparent;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
 .head {
 	position: sticky;
 	top: 0;

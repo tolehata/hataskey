@@ -571,4 +571,13 @@ defineExpose({
 	-webkit-backdrop-filter: var(--hk3-notifications-blur, var(--MI-blur, blur(16px)));
 	backdrop-filter: var(--hk3-notifications-blur, var(--MI-blur, blur(16px)));
 }
+
+:global(html:is(.hataGlassUi, [data-hk3-ui]) [data-notification-surface]) .notifications,
+:global(html:is(.hataGlassUi, [data-hk3-ui]) [data-notification-surface]) .more,
+:global(html [data-notification-surface='hatagoes']) .notifications,
+:global(html [data-notification-surface='hatagoes']) .more {
+	background: transparent;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
 </style>
