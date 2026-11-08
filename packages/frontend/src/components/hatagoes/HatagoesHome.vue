@@ -542,6 +542,7 @@ watch([() => props.active, () => props.revision, requiredSources, mounted], ([ac
 	.hgh-launcher-mobile h2 { flex: none; padding: 0 6px; font-size: 14px; }
 	.hgh-launcher-mobile .hgh-launcher-grid { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
 	.hgh-launcher-mobile .hgh-launcher-app { gap: 4px; border-radius: 14px; }
+	.hgh-launcher-mobile .hgh-launcher-app small { display: -webkit-box; width: 100%; min-height: 2.7em; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 	.hgh-launcher-mobile .hgh-launcher-icon { width: 50px; height: 50px; font-size: 24px; }
 	.hgh-launcher-app-all .hgh-launcher-icon { border: 1.5px dashed var(--hgh-rule); background: transparent; color: var(--hgh-muted); }
 }
