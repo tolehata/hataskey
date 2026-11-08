@@ -9,8 +9,7 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 		<div :class="$style.navbarContents" :inert="pullRefresh.active.value">
 			<div v-if="compact" :class="$style.mobileNavbar" data-mobile-navbar>
 				<nav ref="mobileCapsuleEl" :class="$style.mobileCapsule" :aria-label="i18n.ts.timeline" data-mobile-capsule>
-					<button v-if="highlightSource" type="button" :class="$style.mobileTab" data-hk3-highlights-toggle :data-active="highlightSelected ? 'true' : undefined" :aria-pressed="highlightSelected" :aria-label="i18n.ts._hata._highlights.title" :title="i18n.ts._hata._highlights.title" :disabled="!mobileNavEnabled || loading" @click.stop="toggleHighlights"><i class="ti ti-sparkles" aria-hidden="true"></i><span :class="$style.mobileTabLabel" @transitionend="onMobileLabelTransition('highlights', $event)">{{ i18n.ts._hata._highlights.title }}</span></button>
-					<button v-for="choice in mobileCapsuleChoices" :key="choice.id" type="button" :class="$style.mobileTab" :data-mobile-choice="choice.id" :data-active="!highlightSelected && tab === choice.id ? 'true' : undefined" :aria-pressed="!highlightSelected && tab === choice.id" :aria-label="choice.id === tab ? timelineTitle : choice.label" :title="choice.id === tab ? timelineTitle : choice.label" :disabled="!mobileNavEnabled" @click.stop="selectMobileChoice(choice.id, $event)">
+					<button v-for="choice in mobileCapsuleChoices" :key="choice.id" type="button" :class="$style.mobileTab" :data-mobile-choice="choice.id === 'highlights' ? undefined : choice.id" :data-hk3-highlights-toggle="choice.id === 'highlights' ? true : undefined" :data-active="selectedNavTab === choice.id ? 'true' : undefined" :aria-pressed="selectedNavTab === choice.id" :aria-label="choice.id === tab ? timelineTitle : choice.label" :title="choice.id === tab ? timelineTitle : choice.label" :disabled="!mobileNavEnabled || (choice.id === 'highlights' && loading)" @click.stop="selectMobileChoice(choice.id, $event)">
 						<i :class="choice.icon" aria-hidden="true"></i><span :class="$style.mobileTabLabel" @transitionend="onMobileLabelTransition(choice.id, $event)">{{ choice.id === tab ? timelineTitle : choice.label }}</span>
 					</button>
 					<button v-if="isCollectionTab" type="button" :class="$style.mobileAction" :aria-label="tab === 'list' ? collectionCopy.switchList : collectionCopy.switchAntenna" :title="tab === 'list' ? collectionCopy.switchList : collectionCopy.switchAntenna" :disabled="!mobileNavEnabled" @click.stop="switchMobileCollection(tab as CollectionKind, $event)"><i class="ti ti-selector" aria-hidden="true"></i></button>
@@ -29,17 +28,19 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 				<div v-if="!compact" ref="navEl" :class="$style.nav" role="navigation" :aria-label="i18n.ts.timeline" @click="onNavClick">
 					<div v-if="!compact" :class="$style.navSpacer"></div>
 					<div :class="$style.tabs">
-						<button v-if="highlightSource" type="button" :class="$style.tab" data-hk3-highlights-toggle :data-active="highlightSelected ? 'true' : undefined" :aria-pressed="highlightSelected" :aria-label="i18n.ts._hata._highlights.title" :title="i18n.ts._hata._highlights.title" :disabled="!mobileNavEnabled || loading" @click.stop="toggleHighlights"><i class="ti ti-sparkles" :class="$style.tabIcon" aria-hidden="true"></i><span :class="$style.railLabel">{{ i18n.ts._hata._highlights.title }}</span></button>
 						<button
-							v-for="t in tabs"
+							v-for="t in desktopTabChoices"
 							:key="t.id"
 							type="button"
 							:class="$style.tab"
-							:data-active="!highlightSelected && t.id === tab ? 'true' : undefined"
-							:aria-pressed="!highlightSelected && t.id === tab"
+							:data-hk3-highlights-toggle="t.id === 'highlights' ? true : undefined"
+							:data-active="selectedNavTab === t.id ? 'true' : undefined"
+							:aria-pressed="selectedNavTab === t.id"
+							:aria-label="t.label"
 							:title="t.label"
 							:data-external="t.external ? 'true' : undefined"
-							@click.stop="onTabClick(t.id)"
+							:disabled="t.id === 'highlights' && (!mobileNavEnabled || loading)"
+							@click.stop="t.id === 'highlights' ? toggleHighlights() : onTabClick(t.id)"
 						>
 							<i :class="[t.icon, $style.tabIcon]" aria-hidden="true"></i>
 							<span v-if="!compact || t.id === tab" :class="$style.railLabel">{{ t.label }}</span>
@@ -153,10 +154,10 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 			</div>
 			<div v-show="!highlightsOpen" data-hk3-native-timeline :class="$style.nativeTimeline" :inert="highlightSwitching">
 				<!-- 外部アカウントのタイムラインは、Hataskey UI と同じ外部TL部品で表示する。 -->
-				<ConcrntTimeline v-if="concrntMounted" v-show="isConcrntTab" ref="concrntTimelineRef" embedded hataskeyUi :active="active && isConcrntTab && !confirmationActive" :class="$style.external"/>
-				<MkExternalTimeline v-if="isExternalTab && externalHost && externalToken" :key="tab" ref="externalTimelineRef" :src="tab === 'ohtl' ? 'ohtl' : 'oltl'" :newNotesNavbarKey="`hk3:${tab}`" :host="externalHost" :token="externalToken" :sound="active" :simpleUi="true" :hataskeyUi="true" :class="$style.external"/>
+				<ConcrntTimeline v-if="concrntMounted" v-show="isConcrntTab" ref="concrntTimelineRef" embedded hataskeyUi :active="active && isConcrntTab && !highlightsOpen && !confirmationActive" :class="$style.external"/>
+				<MkExternalTimeline v-if="isExternalTab && externalHost && externalToken" :key="tab" ref="externalTimelineRef" :src="tab === 'ohtl' ? 'ohtl' : 'oltl'" :newNotesNavbarKey="`hk3:${tab}`" :host="externalHost" :token="externalToken" :sound="active && !highlightsOpen" :simpleUi="true" :hataskeyUi="true" :class="$style.external"/>
 
-				<MkHatadyTimeline v-else-if="isHatadyTab" ref="hatadyTimelineRef" variant="uis" :active="active && !confirmationActive" newNotesNavbarKey="hk3:hatady"/>
+				<MkHatadyTimeline v-else-if="isHatadyTab" ref="hatadyTimelineRef" variant="uis" :active="active && !highlightsOpen && !confirmationActive" newNotesNavbarKey="hk3:hatady"/>
 				<component :is="prefer.r.enablePullToRefresh.value ? MkPullToRefresh : 'div'" v-else-if="!isConcrntTab" :refresher="refreshFromPull">
 					<div v-if="isCollectionTab && !activeCollection" :class="$style.state">
 						<MkLoading v-if="loading || activeCollectionState === 'loading'"/>
@@ -199,7 +200,7 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 				<div v-if="highlightLoading || highlightError" :class="$style.highlightMessage" role="status"><MkLoading v-if="highlightLoading" :em="true"/><span>{{ highlightError || i18n.ts._hata._highlights.travelling }}</span></div>
 				<MkTimelineHighlights :src="highlightSource" :withRenotes="filterState.withRenotes" :withSensitive="filterState.withSensitive" :onlyFiles="filterState.onlyFiles" :glassBg="false" :active="active && highlightsOpen && !confirmationActive" variant="uis" @navigate="navigateFromHighlight" @invalidate="invalidatePendingHighlight">
 					<template #note="{ note }">
-						<Hk3Note :note="note" instanceBadgePosition="left" :size="compact || narrow ? 'sm' : 'lg'" :linked="linkKindFor(note)" :inLocal="tab === 'local'" :inSocial="tab === 'social'" :showAudienceIcons="tab === 'following' || tab === 'social'" :showLocalOnlyIcon="tab === 'local' || tab === 'mixed'" :hideSensitive="!filterState.withSensitive"/>
+						<Hk3Note :note="note" instanceBadgePosition="left" :size="compact || narrow ? 'sm' : 'lg'" :linked="linkKindFor(note)" :inLocal="highlightSource === 'local'" :inSocial="highlightSource === 'social'" :showAudienceIcons="highlightSource === 'home' || highlightSource === 'social'" :showLocalOnlyIcon="highlightSource === 'local' || highlightSource === 'global'" :hideSensitive="!filterState.withSensitive"/>
 					</template>
 				</MkTimelineHighlights>
 			</div>
@@ -258,9 +259,10 @@ import { markTimelineAdPage, shouldInsertStreamingAd } from '@/utility/timeline-
 import { deepMerge } from '@/utility/merge.js';
 import { createTimelineTabGestures } from '@/utility/timeline-tab-gestures.js';
 import { createHk3HomeScroll } from './hk3-home-scroll.js';
-import { prepareHk3HighlightContext, resolveHk3HighlightSource } from './hk3-highlights.js';
+import { prepareHk3HighlightContext } from './hk3-highlights.js';
 import type { Hk3HighlightContextPage } from './hk3-highlights.js';
 import { createTimelineHighlightNavigation } from '@/utility/timeline-highlight-navigation.js';
+import { resolveHighlightSource, resolveHighlightTab } from '@/utility/timeline-highlight-tabs.js';
 import type { TimelineHighlightNavigationState } from '@/utility/timeline-highlight-navigation.js';
 import { filterHighlightNotes } from '@/utility/timeline-highlights.js';
 import type { HighlightEndpoint } from '@/utility/timeline-highlights.js';
@@ -550,11 +552,18 @@ const flashEl = shallowRef<HTMLElement | null>(null);
 const flash2El = shallowRef<HTMLElement | null>(null);
 
 const filterState = computed(() => store.r.tl.value.filter);
-const highlightSource = computed(() => tabs.value.some(item => item.id === tab.value) ? resolveHk3HighlightSource(tab.value) : null);
+const tabIds = computed(() => tabs.value.map(item => item.id));
+const lastHighlightTab = ref<TabId | null>(null);
+watch([tab, tabIds], ([current, visible]) => {
+	if (visible.includes(current) && resolveHighlightSource(current)) lastHighlightTab.value = current;
+}, { immediate: true, flush: 'sync' });
+const highlightTab = computed(() => tabIds.value.includes(tab.value) ? resolveHighlightTab(tab.value, lastHighlightTab.value, tabIds.value) : null);
+const highlightSource = computed(() => resolveHighlightSource(highlightTab.value));
 const highlightsOpen = ref(false);
 const highlightSwitchTarget = ref<boolean | null>(null);
 const highlightSwitching = computed(() => highlightSwitchTarget.value != null);
 const highlightSelected = computed(() => highlightSwitchTarget.value ?? highlightsOpen.value);
+const selectedNavTab = computed(() => highlightSelected.value ? 'highlights' : tab.value);
 const highlightsMounted = ref(false);
 const highlightHistory = ref(false);
 const highlightLoading = ref(false);
@@ -624,17 +633,36 @@ watch([desktopRailActive, pickerKind, optionsOpen, pickerState, pickerItems], as
 	positionDesktopPopup();
 }, { flush: 'post' });
 
+function insertHighlights<T extends { id: string }>(choices: T[]) {
+	if (!highlightSource.value) return choices;
+	const trending = choices.findIndex(choice => choice.id === 'trending');
+	const after = trending >= 0 ? trending : choices.findLastIndex(choice => resolveHighlightSource(choice.id) != null);
+	const highlights = { id: 'highlights' as const, label: i18n.ts._hata._highlights.title, icon: 'ti ti-sparkles', external: false };
+	return [...choices.slice(0, after + 1), highlights, ...choices.slice(after + 1)];
+}
+
+const desktopTabChoices = computed(() => insertHighlights(tabs.value));
+// The capsule can have a different user-defined order. Exclude its picker and route actions from gestures.
+const swipeTabs = computed(() => props.compact
+	? mobileCapsuleChoices.value.flatMap(choice => desktopTabChoices.value.find(tabChoice => tabChoice.id === choice.id) ?? [])
+	: desktopTabChoices.value);
+
+function adjacentSwipeTab(direction: -1 | 1) {
+	const index = swipeTabs.value.findIndex(choice => choice.id === selectedNavTab.value);
+	return index < 0 ? undefined : swipeTabs.value[index + direction];
+}
+
 const timelineTabGestures = createTimelineTabGestures({
-	enabled: () => props.active && !props.confirmationActive && !highlightSwitching.value && !highlightsOpen.value && highlightTravel.value !== 'moving' && tabSwipeEnabled.value && !props.mobileMenuOpen && !pullRefresh.active.value && !punchBusy.value && !pickerKind.value && !optionsOpen.value,
+	enabled: () => props.active && !props.confirmationActive && !highlightSwitching.value && highlightTravel.value !== 'moving' && tabSwipeEnabled.value && !props.mobileMenuOpen && !pullRefresh.active.value && !punchBusy.value && !pickerKind.value && !optionsOpen.value,
 	root: () => scrollEl.value,
 	canMove: direction => {
-		const index = tabs.value.findIndex(item => item.id === tab.value);
-		return index >= 0 && tabs.value[index + direction] != null;
+		const next = adjacentSwipeTab(direction);
+		return next != null && (next.id !== 'highlights' || !loading.value);
 	},
 	move: direction => {
-		const index = tabs.value.findIndex(item => item.id === tab.value);
-		const next = tabs.value[index + direction];
-		if (next) void onTabClick(next.id);
+		const next = adjacentSwipeTab(direction);
+		if (next?.id === 'highlights') void switchHighlights(true);
+		else if (next) void onTabClick(next.id);
 	},
 });
 watch([tabSwipeEnabled, punchBusy, pickerKind, optionsOpen, () => props.active], () => timelineTabGestures.reset(), { flush: 'sync' });
@@ -985,15 +1013,16 @@ async function switchHighlights(open: boolean) {
 }
 
 async function navigateFromHighlight(note: Misskey.entities.Note) {
+	const targetTab = highlightTab.value;
 	const fetchContextPage = highlightFetcher();
-	if (!props.active || props.confirmationActive || highlightSwitching.value || !highlightsOpen.value || !fetchContextPage) return;
+	if (!targetTab || !props.active || props.confirmationActive || highlightSwitching.value || !highlightsOpen.value || !fetchContextPage) return;
 	cancelHighlightRequest();
 	const revision = highlightRevision;
 	const controller = new AbortController();
 	highlightController = controller;
 	highlightLoading.value = true;
 	highlightError.value = '';
-	const current = () => revision === highlightRevision && props.active && !props.confirmationActive && highlightsOpen.value;
+	const current = () => revision === highlightRevision && props.active && !props.confirmationActive && highlightsOpen.value && highlightTab.value === targetTab;
 	try {
 		const context = await prepareHk3HighlightContext(note, { fetchPage: fetchContextPage, isCurrent: current, accept: canRevealHighlight, signal: controller.signal });
 		if (!current()) return;
@@ -1006,6 +1035,10 @@ async function navigateFromHighlight(note: Misskey.entities.Note) {
 		disconnect();
 		discardPendingPost();
 		removal.cancelAll();
+		if (tab.value !== targetTab) {
+			tab.value = targetTab;
+			miLocalStorage.setItem('hataskeyUi3Tab', targetTab);
+		}
 		highlightHistory.value = true;
 		highlightHasNewer.value = context.hasNewer;
 		highlightOlderCursor = context.notes.at(-1)?.id;
@@ -1081,6 +1114,13 @@ function invalidateHighlightVisibility() {
 useGlobalEvent('userBlockingChanged', invalidateHighlightVisibility);
 watch(mutedUsersRevision, invalidateHighlightVisibility, { flush: 'sync' });
 watch(() => [$i?.hardMutedWords, prefer.r['simpleUi.hideBotsInTimeline']?.value, prefer.r['simpleUi.botAllowlist']?.value], invalidateHighlightVisibility, { deep: true });
+watch(highlightSource, source => {
+	cancelHighlightRequest();
+	if (source || (!highlightsOpen.value && !highlightSwitching.value)) return;
+	cancelHighlightSwitch();
+	highlightsOpen.value = false;
+	if (props.active && scrollEl.value) scrollEl.value.scrollTop = highlightNativeScroll;
+}, { flush: 'sync' });
 watch(() => [filterState.value.withRenotes, filterState.value.onlyFiles, filterState.value.withSensitive], () => {
 	cancelHighlightRequest();
 	highlightNavigation.cancel();
@@ -1796,7 +1836,7 @@ const mobileChoices = computed<Hk3MobileChoice[]>(() => {
 	);
 	return restoreHk3MobileOrder(choices.reverse(), mobileOrder.value, JSON.stringify(prefer.r['simpleUi.topNav'].value));
 });
-const mobileCapsuleChoices = computed(() => [...mobileChoices.value].reverse());
+const mobileCapsuleChoices = computed(() => insertHighlights([...mobileChoices.value].reverse()));
 const mobileNavEnabled = computed(() => props.active && !props.confirmationActive && !props.mobileMenuOpen && !pullRefresh.active.value && !punchBusy.value);
 const mobileCapsuleEl = shallowRef<HTMLElement | null>(null);
 
@@ -1822,8 +1862,10 @@ watch([tab, highlightSelected, timelineTitle, () => mobileCapsuleChoices.value.m
 onMounted(() => { void nextTick(revealSelectedMobileTab); });
 
 function selectMobileChoice(id: string, event: MouseEvent) {
-	if (!mobileNavEnabled.value || !mobileChoices.value.some(choice => choice.id === id)) return;
-	if (id === tab.value) { scrollTop(); return; }
+	if (!mobileNavEnabled.value) return;
+	if (id === 'highlights') { void toggleHighlights(); return; }
+	if (!mobileChoices.value.some(choice => choice.id === id)) return;
+	if (id === tab.value && !highlightsOpen.value && !highlightSwitching.value) { scrollTop(); return; }
 	if (id === 'list' || id === 'antenna') void openCollection(id, event);
 	else if (id === 'channel') goToChannels();
 	else if (tabs.value.some(choice => choice.id === id)) void onTabClick(id as TabId);

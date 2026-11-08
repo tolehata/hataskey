@@ -4,7 +4,6 @@
  */
 
 import type { entities } from 'cherrypick-js';
-import type { HighlightSource } from '@/utility/timeline-highlights.js';
 
 export type Hk3HighlightContextPage = {
 	limit: number;
@@ -25,17 +24,6 @@ export type Hk3HighlightContext = {
 	hasOlder: boolean;
 	hasNewer: boolean;
 };
-
-/** These are UI S tab IDs, not API source names. External tabs must never fall back to home. */
-export function resolveHk3HighlightSource(tab: string): HighlightSource | null {
-	switch (tab) {
-		case 'following': return 'home';
-		case 'local': return 'local';
-		case 'social': return 'social';
-		case 'mixed': return 'global';
-		default: return null;
-	}
-}
 
 /** Build privately; callers may commit the result only while their generation is current. */
 export async function prepareHk3HighlightContext(target: entities.Note, options: Hk3HighlightContextOptions): Promise<Hk3HighlightContext | null> {

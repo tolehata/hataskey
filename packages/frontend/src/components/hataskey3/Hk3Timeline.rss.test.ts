@@ -776,7 +776,7 @@ describe('UI S highlights', () => {
 		scroll.mockRestore();
 	});
 
-	it.each(['ohtl', 'trending', 'list'] as const)('does not offer a native highlight entry for %s', async tab => {
+	it.each(['ohtl', 'trending'] as const)('opens the available native Highlights from a saved %s and jumps to its source', async tab => {
 		mocks.storage.set('hataskeyUi3Tab', tab);
 		if (tab === 'ohtl') {
 			prefer.r['external.enabled'].value = true;
@@ -785,9 +785,24 @@ describe('UI S highlights', () => {
 			prefer.r['external.enableOHTL'].value = true;
 		}
 		if (tab === 'trending') prefer.r['simpleUi.showTrendingTab'].value = true;
-		if (tab === 'list') mocks.lists.mockResolvedValue([{ id: 'one', name: 'One list' }]);
+		mocks.highlightNote = note('020');
+		mocks.api.mockImplementation(async (_endpoint: string, params: { untilDate?: number }) => params?.untilDate != null ? [note('020')] : []);
 		const host = await mount();
 		expect(timelineVm!.mobileNavigation.active).toBe(tab);
+		expect(host.querySelector('[data-highlights-stub]')).toBeNull();
+		toggle(host).click(); await settle();
+		expect(host.querySelector('[data-highlights-stub]')?.getAttribute('data-source')).toBe('local');
+		navigate(host); await settle();
+		expect(navButton(host, 'Local').getAttribute('aria-pressed')).toBe('true');
+		expect(nativeNotes(host)).toContain('020');
+		expect(mocks.api.mock.calls.find(([, params]) => params?.untilDate != null)?.[0]).toBe('notes/local-timeline');
+	});
+
+	it('keeps Highlights outside collection navigation', async () => {
+		mocks.storage.set('hataskeyUi3Tab', 'list');
+		mocks.lists.mockResolvedValue([{ id: 'one', name: 'One list' }]);
+		const host = await mount();
+		expect(timelineVm!.mobileNavigation.active).toBe('list');
 		expect(host.querySelector('[data-hk3-highlights-toggle]')).toBeNull();
 		expect(host.querySelector('[data-highlights-stub]')).toBeNull();
 	});
@@ -1690,6 +1705,66 @@ describe('UI S timeline tab gestures', () => {
 		Object.assign(event, { touches: end ? [] : [point], changedTouches: [point] });
 		target.dispatchEvent(event);
 	}
+
+	it.each([false, true])('swipes from Trending through Highlights to its visible neighbour and back (compact=%s)', async compact => {
+		vi.useFakeTimers();
+		prefer.r['simpleUi.topNav'].value = ['local', 'social'].map(id => ({ id, label: id, icon: '', visible: true }));
+		prefer.r['simpleUi.showTrendingTab'].value = true;
+		prefer.r['simpleUi.showHatadyTab'].value = true;
+		const host = await mount(compact);
+		if (compact) {
+			const menu = timelineVm!.mobileNavigation;
+			const customOrder = ['social', 'trending', 'local', 'hatady'];
+			const others = menu.choices.map(item => item.id).filter(id => !customOrder.includes(id));
+			menu.reorder([...customOrder, ...others].reverse());
+			await settle();
+		}
+		const viewport = host.querySelector('[data-timeline-tab-gestures]')!;
+		const highlight = navButton(host, 'Highlights');
+		const trend = navButton(host, 'Trending');
+		const nextTab = navButton(host, compact ? 'Local' : 'Hatady');
+		expect(trend.nextElementSibling).toBe(highlight);
+		expect(highlight.nextElementSibling).toBe(nextTab);
+		navButton(host, 'Social').click(); await settle();
+		trend.click(); await settle();
+
+		async function swipe(from: number, to: number, target: Element) {
+			sendTouch(target, 'touchstart', from); sendTouch(target, 'touchend', to, true);
+			await settle();
+			vi.advanceTimersByTime(451);
+		}
+
+		highlight.click(); await settle();
+		trend.click(); await settle();
+		expect(trend.getAttribute('aria-pressed')).toBe('true');
+		await swipe(100, 0, viewport);
+		const content = () => host.querySelector('[data-highlights-stub]')!;
+		expect(highlight.getAttribute('aria-pressed')).toBe('true');
+		expect(content().getAttribute('data-source')).toBe('social');
+		tabSwipeEnabled.value = false; await settle();
+		await swipe(100, 0, content());
+		expect(highlight.getAttribute('aria-pressed')).toBe('true');
+		tabSwipeEnabled.value = true; await settle();
+		await swipe(100, 0, content());
+		expect(nextTab.getAttribute('aria-pressed')).toBe('true');
+		await swipe(0, 100, viewport);
+		expect(highlight.getAttribute('aria-pressed')).toBe('true');
+		await swipe(0, 100, content());
+		expect(trend.getAttribute('aria-pressed')).toBe('true');
+	});
+
+	it('skips an unavailable Highlights when swiping from Trending', async () => {
+		mocks.storage.set('hataskeyUi3Tab', 'trending');
+		mocks.blockedTabs.add('local');
+		prefer.r['simpleUi.showTrendingTab'].value = true;
+		prefer.r['simpleUi.showHatadyTab'].value = true;
+		const host = await mount(true);
+		expect(host.querySelector('[data-hk3-highlights-toggle]')).toBeNull();
+		const viewport = host.querySelector('[data-timeline-tab-gestures]')!;
+		sendTouch(viewport, 'touchstart', 100); sendTouch(viewport, 'touchend', 0, true);
+		await settle();
+		expect(navButton(host, 'Hatady').getAttribute('aria-pressed')).toBe('true');
+	});
 
 	it('moves adjacent tabs with touch and keeps one trackpad gesture to one tab at compact width', async () => {
 		vi.useFakeTimers();

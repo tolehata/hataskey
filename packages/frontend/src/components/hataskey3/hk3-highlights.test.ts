@@ -7,7 +7,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import type { entities } from 'cherrypick-js';
-import { prepareHk3HighlightContext, resolveHk3HighlightSource } from './hk3-highlights.js';
+import { prepareHk3HighlightContext } from './hk3-highlights.js';
 import type { Hk3HighlightContextPage } from './hk3-highlights.js';
 
 function note(id: string, patch: Partial<entities.Note> = {}): entities.Note {
@@ -29,18 +29,6 @@ function deferred<T>() {
 }
 
 const defaults = { isCurrent: () => true, accept: () => true };
-
-describe('resolveHk3HighlightSource', () => {
-	test.each([
-		['following', 'home'], ['local', 'local'], ['social', 'social'], ['mixed', 'global'],
-	])('maps native tab %s to %s', (tab, source) => {
-		expect(resolveHk3HighlightSource(tab)).toBe(source);
-	});
-
-	test.each(['home', 'global', 'external', 'ohtl', 'oltl', 'ctl', 'trending', 'list', 'antenna', '', 'unknown'])('does not substitute home for %s', tab => {
-		expect(resolveHk3HighlightSource(tab)).toBeNull();
-	});
-});
 
 describe('prepareHk3HighlightContext', () => {
 	test('continues after a short verification page and uses the freshly returned target', async () => {
