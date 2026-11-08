@@ -235,8 +235,10 @@ test('standalone Hatady keeps its heading inside the page', async () => {
 
 test('only embedded home and profile receive navigation targets and follow pane activity', async () => {
 	const { target, main, pageProps, hostActive } = await mount(true, true);
+	expect(main.getAttribute('data-home-fit')).toBe('false');
 	pageProps.requestedTab = 'home';
 	await settle();
+	expect(main.getAttribute('data-home-fit')).toBe('true');
 	expect(main.querySelector('[data-home]')?.getAttribute('data-date-ready')).toBe('true');
 	expect(main.querySelector('[data-home]')?.getAttribute('data-actions-ready')).toBe('true');
 	pageProps.paneActive = false;
@@ -244,6 +246,7 @@ test('only embedded home and profile receive navigation targets and follow pane 
 	expect(main.querySelector('[data-home]')?.getAttribute('data-active')).toBe('false');
 	pageProps.requestedTab = 'profile';
 	await settle();
+	expect(main.getAttribute('data-home-fit')).toBe('false');
 	expect(main.querySelector('[data-profile]')?.getAttribute('data-actions-ready')).toBe('true');
 	expect(main.querySelector('[data-profile]')?.getAttribute('data-active')).toBe('false');
 	pageProps.paneActive = true;
@@ -257,6 +260,7 @@ test('only embedded home and profile receive navigation targets and follow pane 
 	expect(main.querySelector('[data-profile]')?.getAttribute('data-actions-ready')).toBe('false');
 	target.querySelector<HTMLButtonElement>('button[data-tab="home"]')!.click();
 	await settle();
+	expect(main.getAttribute('data-home-fit')).toBe('false');
 	expect(main.querySelector('[data-home]')?.getAttribute('data-date-ready')).toBe('false');
 	expect(main.querySelector('[data-home]')?.getAttribute('data-actions-ready')).toBe('false');
 });
@@ -273,6 +277,7 @@ test('mobile home uses its overview target while the record and profile controls
 	expect(main.querySelector(bell)).not.toBeNull();
 	hostWide.value = false;
 	await settle();
+	expect(main.getAttribute('data-home-fit')).toBe('true');
 	expect(main.querySelector(bell)).toBeNull();
 	expect(main.querySelector('[data-home]')?.getAttribute('data-date-ready')).toBe('true');
 	expect(main.querySelector('[data-home]')?.getAttribute('data-actions-location')).toBe('mobile-toolbar');

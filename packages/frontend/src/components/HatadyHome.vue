@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<section :class="$style.home" :data-mode="summary.mode" :data-primary="summary.primary || 'mixed'" :data-preview="!!preview" :inert="preview ? true : undefined">
+<section :class="$style.home" :data-mode="summary.mode" :data-primary="summary.primary || 'mixed'" :data-preview="!!preview" :data-fit-viewport="fitViewport" :inert="preview ? true : undefined">
 	<header :class="$style.greeting" :data-hosted="hostedHeader">
 		<div>
 			<Teleport :to="headerDateTarget ?? 'body'" :disabled="!hostedDate">
@@ -105,7 +105,7 @@
 						:title="recommendation.work.title"
 						:author="recommendation.work.creator"
 						:colorIndex="recommendation.work.colorIndex"
-						:width="100"
+						:width="fitViewport ? 72 : 100"
 						showTitle
 					/>
 					<HyMediaCover
@@ -114,7 +114,7 @@
 						:title="recommendation.work.title"
 						:subtitle="recommendation.work.creator"
 						:colorIndex="recommendation.work.colorIndex"
-						:width="100"
+						:width="fitViewport ? 72 : 100"
 					/>
 				</button>
 			</Transition>
@@ -300,10 +300,10 @@
 							:title="work.title"
 							:author="work.creator"
 							:colorIndex="work.colorIndex"
-							:width="66"
+							:width="fitViewport ? 48 : 66"
 							showTitle
 						/>
-						<HyMediaCover v-else :kind="work.kind" :title="work.title" :colorIndex="work.colorIndex" :width="66"/>
+						<HyMediaCover v-else :kind="work.kind" :title="work.title" :colorIndex="work.colorIndex" :width="fitViewport ? 48 : 66"/>
 					</button>
 					<p v-if="!shelf.length" class="hy-empty">{{ dashboardCopy.shelfEmpty }}</p>
 				</div>
@@ -441,6 +441,7 @@ const hataGoesSession = inject(HATA_GOES_SESSION, null);
 const hostedDate = computed(() => !props.preview && !!props.headerDateTarget);
 const hostedOverview = computed(() => !props.preview && !!props.headerActionsTarget);
 const hostedHeader = computed(() => hostedDate.value && hostedOverview.value);
+const fitViewport = computed(() => !!hataGoesHost && hostedHeader.value);
 const headerActive = computed(() => props.active && hataGoesHost?.active.value !== false && hataGoesSession?.active.value !== false);
 const pageVisible = ref(false);
 const mobileDateTarget = computed(() => hostedDate.value && headerActive.value && pageVisible.value && hataGoesHost?.wide?.value === false ? props.headerDateTarget : null);
@@ -724,7 +725,7 @@ function nextRecommendation(): void {
 let generation = 0,
 	motionQuery: MediaQueryList | undefined,
 	shelfMotion: ReturnType<typeof createHatadyShelfMotion> | undefined;
-watch([shelfEl, shelf], () => {
+watch([shelfEl, shelf, fitViewport], () => {
 	shelfMotion?.dispose();
 	shelfMotion = undefined;
 	nextTick(() => {
@@ -1408,6 +1409,147 @@ onUnmounted(() => {
 	}
 	.bento h2 {
 		font-size: 13px;
+	}
+}
+// Use the space left by HataGoes navigation; let content scroll on unusually short screens.
+.home[data-fit-viewport='true'] {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+}
+.home[data-fit-viewport='true'] .greeting {
+	flex: none;
+	margin-bottom: 0;
+}
+.home[data-fit-viewport='true'] .greeting h1 {
+	margin-bottom: 8px;
+	font-size: 19px;
+}
+.home[data-fit-viewport='true'] .bento {
+	flex: 1;
+	min-height: min-content;
+	grid-template-rows: minmax(min-content, 1.1fr) minmax(min-content, 1.1fr) minmax(min-content, 0.85fr);
+	gap: clamp(6px, 1.2cqh, 10px);
+}
+.home[data-fit-viewport='true'] .bento > section {
+	min-height: 0;
+	padding: clamp(8px, 1.6cqh, 12px);
+}
+.home[data-fit-viewport='true'] .hero,
+.home[data-fit-viewport='true'] .community,
+.home[data-fit-viewport='true'] .recent,
+.home[data-fit-viewport='true'] .collection {
+	display: flex;
+	flex-direction: column;
+}
+.home[data-fit-viewport='true'] .head {
+	flex: none;
+	margin-top: -6px;
+}
+.home[data-fit-viewport='true'] .recommendation {
+	flex: 1;
+	min-height: 0;
+	gap: 12px;
+	padding: 4px;
+}
+.home[data-fit-viewport='true'] .hero h3 {
+	margin: 4px 0;
+	font-size: 20px;
+	overflow-wrap: anywhere;
+}
+.home[data-fit-viewport='true'] .hero p {
+	margin: 4px 0;
+	font-size: 13px;
+	line-height: 1.5;
+}
+.home[data-fit-viewport='true'] .recommendFoot {
+	margin-top: 8px;
+}
+.home[data-fit-viewport='true'] .activityArt {
+	width: 72px;
+	height: 98px;
+	gap: 10px;
+	border-radius: 16px;
+}
+.home[data-fit-viewport='true'] .activityArt > i {
+	font-size: 32px;
+}
+.home[data-fit-viewport='true'] .activityArt small {
+	font-size: 8px;
+}
+.home[data-fit-viewport='true'] .total {
+	margin: 4px 0;
+}
+.home[data-fit-viewport='true'] .total strong {
+	font-size: 26px;
+}
+.home[data-fit-viewport='true'] .bars {
+	min-height: 68px;
+}
+.home[data-fit-viewport='true'] .bars > div {
+	height: 48px;
+}
+.home[data-fit-viewport='true'] .rows {
+	gap: 4px;
+}
+.home[data-fit-viewport='true'] .row {
+	min-height: 44px;
+	padding: 4px 0;
+}
+.home[data-fit-viewport='true'] .shelf {
+	flex: 1;
+	gap: 24px;
+	min-height: min-content;
+	padding: 6px;
+}
+.home[data-fit-viewport='true'] .shelf > :is(button, [data-hatady-shelf-copy]) {
+	transform: none;
+	margin-right: 0;
+}
+.home[data-fit-viewport='true'] .shelfCaption {
+	align-items: center;
+	min-height: 32px;
+	padding-top: 0;
+}
+.home[data-fit-viewport='true'] .keep {
+	gap: 8px;
+}
+.home[data-fit-viewport='true'] .tools {
+	flex: none;
+	padding: 2px;
+}
+.home[data-fit-viewport='true'] :global(.hy-empty) {
+	margin: 6px 0;
+	padding: 8px 4px;
+	font-size: 13px;
+}
+@container hy-home (max-width: 580px) {
+	.home[data-fit-viewport='true'] .bento {
+		grid-template-rows: minmax(min-content, 1.25fr) minmax(min-content, 1fr) minmax(min-content, 1.1fr) minmax(min-content, 0.55fr);
+	}
+}
+@container hatady-home-viewport (min-width: 581px) and (max-height: 680px) {
+	.home[data-fit-viewport='true'] .bento {
+		gap: 6px;
+	}
+	.home[data-fit-viewport='true'] .bento > section {
+		padding: 8px;
+	}
+	.home[data-fit-viewport='true'] .row {
+		line-height: 1.35;
+	}
+	.home[data-fit-viewport='true'] .row > i:first-child {
+		width: 36px;
+		height: 36px;
+	}
+	.home[data-fit-viewport='true'] .total {
+		margin: 0;
+	}
+	.home[data-fit-viewport='true'] .metricFoot {
+		margin-top: 4px;
+	}
+	.home[data-fit-viewport='true'] .community .head {
+		min-height: 32px;
 	}
 }
 @media (prefers-reduced-motion: reduce) {

@@ -35,7 +35,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 				<i class="ti ti-dots" aria-hidden="true"></i>
 			</button>
 		</header>
-		<main ref="mainEl" :class="$style.main" @scroll.passive="onPageScroll">
+		<main ref="mainEl" :class="$style.main" :data-home-fit="hostedHeader && activeTab === 'home'" @scroll.passive="onPageScroll">
 			<HatadyHome
 				v-if="activeTab === 'home'"
 				:active="!embedded || paneActive"
@@ -1556,6 +1556,10 @@ definePage(() => ({ title: 'Hatady', icon: 'ti ti-book-2', hataApp: 'hatady' }))
 }
 .main::-webkit-scrollbar {
 	display: none;
+}
+.main[data-home-fit='true'] {
+	container: hatady-home-viewport / size;
+	padding-bottom: 8px;
 }
 .main > :not([data-hy-page-leaf]) {
 	max-width: 1280px;

@@ -7,6 +7,7 @@ import { prefer } from '@/preferences.js';
 import { HATA_GOES_HOST, HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
 
 const dialog = vi.hoisted(() => ({ close: vi.fn(), finish: null as null | (() => void) }));
+const api = vi.hoisted(() => ({ books: [] as Array<{ id: string; title: string }> }));
 
 vi.mock('@@/js/locale.js', async () => {
 	const { readFileSync } = await import('node:fs');
@@ -16,7 +17,7 @@ vi.mock('@@/js/locale.js', async () => {
 });
 vi.mock('@/account.js', () => ({ $i: null }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
-vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn(async (path: string) => path === 'hata/hatady/activities' ? { items: [], nextCursor: null, hasMore: false } : []) }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn(async (path: string) => path === 'hata/hatady/activities' ? { items: [], nextCursor: null, hasMore: false } : path === 'hata/hatady/books' ? api.books : []) }));
 vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
 	return { prefer: { r: { animation: ref(false) }, s: {}, commit: vi.fn() } };
@@ -44,6 +45,7 @@ const active = ref(true);
 const sessionActive = ref(true);
 const wide = ref(true);
 const records = vi.fn();
+const work = vi.fn();
 const hatadyLogo = '[data-hata-app-logo][data-app="hatady"]';
 
 async function flush() { await nextTick(); await Promise.resolve(); await nextTick(); }
@@ -58,7 +60,7 @@ async function mountHome(withHeader = false) {
 		header.append(headerDate.value, headerActions.value);
 		window.document.body.append(header);
 	}
-	app = createApp({ render: () => h(HatadyHome, { revision: 0, onRecords: records, active: paneActive.value, headerDateTarget: headerDate.value, headerActionsTarget: headerActions.value }) });
+	app = createApp({ render: () => h(HatadyHome, { revision: 0, onRecords: records, onWork: work, active: paneActive.value, headerDateTarget: headerDate.value, headerActionsTarget: headerActions.value }) });
 	app.provide(HATA_GOES_HOST, { active, wide, register: () => () => {}, changed: () => {} });
 	app.provide(HATA_GOES_SESSION, { active: sessionActive, track: () => () => {}, preserveDraft: () => () => {} });
 	app.component('MkUserName', { render: () => h('span') });
@@ -87,6 +89,8 @@ beforeEach(() => {
 	dialog.close.mockClear();
 	dialog.finish = null;
 	records.mockClear();
+	work.mockClear();
+	api.books = [];
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 	vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 });
@@ -288,4 +292,40 @@ test('inactive pane, session, and owner unmount remove the portal', async () => 
 	app!.unmount();
 	app = null;
 	expect(window.document.querySelector('[data-overview-dialog]')).toBeNull();
+});
+
+test('hosted and inline homes keep shelf copies in sync through resizing and preserve their action', async () => {
+	api.books = [{ id: 'shelf-book', title: '棚の本' }];
+	await mountHome(true);
+	await vi.waitFor(() => expect(host!.querySelector('[data-hatady-shelf-copy]')).not.toBeNull());
+	const shelf = host!.querySelector('[data-hatady-shelf-copy]')!.parentElement!;
+	const original = shelf.querySelector<HTMLButtonElement>('button')!;
+
+	function checkShelf(width: number) {
+		const copies = shelf.querySelectorAll('[data-hatady-shelf-copy]');
+		expect(copies).toHaveLength(1);
+		expect(shelf.querySelectorAll('button')).toHaveLength(1);
+		expect(original.querySelector<HTMLElement>('[data-kind="book"]')!.style.width).toBe(`${width}px`);
+		expect(copies[0].querySelector<HTMLElement>('[data-kind="book"]')!.style.width).toBe(`${width}px`);
+		original.click();
+		expect(work).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'shelf-book' }));
+
+		return copies[0];
+	}
+
+	for (const isWide of [true, false, true]) {
+		wide.value = isWide;
+		await flush();
+		checkShelf(48);
+	}
+	const dateTarget = headerDate.value;
+	let previousCopy = shelf.querySelector('[data-hatady-shelf-copy]');
+	for (const [target, width] of [[null, 66], [dateTarget, 48]] as const) {
+		headerDate.value = target;
+		await flush();
+		const copy = checkShelf(width);
+		expect(copy).not.toBe(previousCopy);
+		previousCopy = copy;
+	}
+	expect(work).toHaveBeenCalledTimes(5);
 });
