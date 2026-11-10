@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
+import { compileStyleAsync, parse } from '@vue/compiler-sfc';
 import { HATAGOES_CATALOG } from '@/utility/hatagoes-catalog.js';
 import { normalizeHatagoesCards, normalizeHatagoesCardsV3 } from '@/utility/hatagoes-preferences.js';
 import type { HatagoesCardV3, HatagoesHomeTheme } from '@/utility/hatagoes-preferences.js';
@@ -43,6 +46,113 @@ function search(target: ParentNode, value: string) {
 }
 
 describe('HataGoes settings categories', () => {
+	test('the daily preview uses compact horizontal entries on PC and stacked entries on mobile', async () => {
+		const filename = resolve(process.cwd(), 'src/components/hatagoes/HatagoesSettings.vue');
+		const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename });
+		const style = await compileStyleAsync({ filename, source: descriptor.styles[0].content, id: 'home-settings-preview', preprocessLang: 'scss', modules: true });
+		if (style.errors.length || !style.rawResult || !style.modules) throw new Error(`Settings preview styles failed: ${style.errors.join(', ')}`);
+		const classes = style.modules;
+		const desktop: Record<string, string> = {}, mobile: Record<string, string> = {}, preview: Record<string, string> = {}, summary: Record<string, string> = {}, quickWide: Record<string, string> = {}, quickNarrow: Record<string, string> = {}, workspace: Record<string, string> = {};
+		const declarations = new Map([
+			[`.${classes.previewDailyRows} > div`, desktop],
+			[`.${classes.cardPreview}[data-preview-mode=mobile] .${classes.previewDailyRows} > div`, mobile],
+			[`.${classes.cardPreview}`, preview],
+			[`.${classes.previewSummary}`, summary],
+			[`.${classes.previewWorkspace}`, workspace],
+			[`.${classes.previewQuickGroup}`, quickWide],
+			[`.${classes.cardPreview}[data-preview-mode=mobile] .${classes.previewQuickGroup}`, quickNarrow],
+		]);
+		style.rawResult.root.walkRules(rule => {
+			const selector = rule.selector.replace(/=(["'])([\w-]+)\1\]/gu, '=$2]');
+			const target = declarations.get(selector);
+			if (target) rule.walkDecls(declaration => { target[declaration.prop] = declaration.value; });
+		});
+		expect(desktop.display).toBe('flex');
+		expect(desktop['flex-direction'] ?? 'row').toBe('row');
+		expect(desktop['min-height']).toBe('28px');
+		expect(mobile['flex-direction']).toBe('column');
+		expect(mobile['min-height']).toBe('36px');
+		expect(preview['grid-auto-rows']).toBe('max-content');
+		expect(preview['align-items']).toBe('start');
+		expect(summary['flex-direction']).toBe('row');
+		expect(quickWide['grid-template-columns']).toBe('repeat(2, minmax(0, 1fr))');
+		expect(quickNarrow['grid-template-columns']).toBe('minmax(0, 1fr)');
+		expect(workspace['grid-template-columns']).toBe('repeat(2, minmax(0, 1fr))');
+		expect(workspace['grid-column'].replaceAll(' ', '')).toBe('1/-1');
+		expect(workspace['align-items']).toBe('start');
+	});
+
+	test('previews two distinct visible records and a single mobile launcher row without adding save actions', async () => {
+		const view = await mount();
+		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]');
+		if (!preview) throw new Error('Missing home placement preview');
+		const quick = preview.querySelector('[data-preview-quick]');
+		if (!quick) throw new Error('Missing selected record preview');
+		expect(quick.textContent).toContain('おはな');
+		expect(quick.textContent).toContain('水やり');
+		expect(quick.getAttribute('aria-hidden')).toBe('true');
+		expect(quick.querySelector('button')).toBeNull();
+		const quickIds = () => [...preview.querySelectorAll<HTMLElement>('[data-preview-quick]')].map(record => record.dataset.previewQuick);
+		expect(quickIds()).toEqual(['flower', 'mood']);
+		expect([...preview.querySelectorAll('[data-preview-quick] strong')].map(label => label.textContent)).toEqual(['おはな', 'きもち']);
+		const mobile = view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child');
+		if (!mobile) throw new Error('Missing mobile preview selector');
+		mobile.click();
+		await nextTick();
+		expect(preview.querySelectorAll('[data-preview-launcher] > div > span')).toHaveLength(4);
+		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'daily' ? { ...card, hidden: true } : card);
+		await nextTick();
+		expect(quickIds()).toEqual(['flower', 'mood']);
+		expect(preview.querySelectorAll('[data-preview-quick-group][data-separate="true"]')).toHaveLength(1);
+		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'reading' }, { id: 'schedule' }, { id: 'mood' }]).map(card => ({ ...card, hidden: !['reading', 'schedule', 'mood'].includes(card.id) }));
+		await nextTick();
+		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['reading', 'schedule', 'mood']);
+		expect(quickIds()).toEqual(['mood', 'reading']);
+		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'reading' }, { id: 'schedule' }, { id: 'todo' }]).map(card => ({ ...card, hidden: !['reading', 'schedule', 'todo'].includes(card.id) }));
+		await nextTick();
+		expect(quickIds()).toEqual(['reading', 'todo']);
+		view.props.cardsV3 = view.props.cardsV3.map(card => ({ ...card, hidden: card.id !== 'meal' }));
+		await nextTick();
+		expect(quickIds()).toEqual(['meal']);
+		expect(preview.querySelector('[data-preview-quick] strong')?.textContent).toBe('ごはん');
+		expect(preview.querySelector('[data-preview-quick-group]')?.getAttribute('data-single')).toBe('true');
+		view.props.cardsV3 = view.props.cardsV3.map(card => ({ ...card, hidden: card.id !== 'schedule' }));
+		await nextTick();
+		expect(preview.querySelector('[data-preview-quick]')).toBeNull();
+		expect(view.save).not.toHaveBeenCalled();
+	});
+
+	test('shows the tasks and configurable timer preview only on PC without changing saved card order or visibility', async () => {
+		const view = await mount();
+		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]');
+		const desktop = view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:first-child');
+		const mobile = view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child');
+		if (!preview || !desktop || !mobile) throw new Error('Missing home placement preview controls');
+		desktop.click(); await nextTick();
+		const workspace = preview.querySelector('[data-preview-workspace]');
+		if (!workspace) throw new Error('Missing PC tasks and timer preview');
+		expect([...workspace.querySelectorAll('strong')].map(label => label.textContent)).toEqual(['ToDo', '集中タイマー']);
+		expect(workspace.querySelectorAll('[data-preview-todo-row] .ti-square')).toHaveLength(2);
+		expect(workspace.querySelector('.ti-settings')).not.toBeNull();
+		expect(workspace.textContent).not.toContain('付箋');
+		expect(workspace.getAttribute('aria-hidden')).toBe('true');
+		expect(workspace.querySelector('button, textarea, input')).toBeNull();
+		expect(workspace.nextElementSibling?.hasAttribute('data-preview-launcher')).toBe(true);
+		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'reading' }, { id: 'schedule' }, { id: 'mood' }]).map(card => ({ ...card, hidden: !['reading', 'schedule', 'mood'].includes(card.id) }));
+		await nextTick();
+		const saved = view.props.cardsV3.map(card => ({ ...card }));
+		const order = () => [...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card);
+		expect(order()).toEqual(['reading', 'schedule', 'mood']);
+		mobile.click(); await nextTick();
+		expect(preview.querySelector('[data-preview-workspace]')).toBeNull();
+		expect(order()).toEqual(['reading', 'schedule', 'mood']);
+		desktop.click(); await nextTick();
+		expect(preview.querySelector('[data-preview-workspace]')).not.toBeNull();
+		expect(order()).toEqual(['reading', 'schedule', 'mood']);
+		expect(view.props.cardsV3).toEqual(saved);
+		expect(view.save).not.toHaveBeenCalled();
+	});
+
 	test('uses the brand font only for English application names', async () => {
 		const view = await mount(true);
 		const wordmarks = [...view.target.querySelectorAll<HTMLElement>('[class*="appWordmark"]')];
@@ -55,7 +165,7 @@ describe('HataGoes settings categories', () => {
 		expect(view.save).not.toHaveBeenCalled();
 		const sections = [...view.target.querySelectorAll<HTMLElement>('section')];
 		expect(sections.find(section => section.getAttribute('aria-label') === 'ホーム専用テーマ')).toBe(sections[1]);
-		expect(view.target.querySelectorAll('[data-theme]')).toHaveLength(7);
+		expect(view.target.querySelectorAll('[data-theme]')).toHaveLength(8);
 		const next = view.target.querySelector<HTMLButtonElement>('[aria-label="次のテーマ"]');
 		next?.click();
 		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'koke', darkMode: false, autoTheme: true });
@@ -107,6 +217,40 @@ describe('HataGoes settings categories', () => {
 		view.target.querySelector<HTMLButtonElement>('[aria-label="ハロウィン テーマへ移動"]')?.click();
 		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'halloween', darkMode: false, autoTheme: true });
 	});
+	test('chooses Christmas only on request and previews automatic and manual appearance without changing cards', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(2026, 11, 24, 12));
+		const view = await mount();
+		const cardsBefore = view.props.cardsV3.map(card => ({ ...card }));
+		expect(view.target.querySelector('[data-theme="christmas"]')?.textContent).toContain('雪の白と深い緑');
+		expect(view.props.theme.theme).toBe('akatsuki');
+		expect(view.save).not.toHaveBeenCalled();
+		view.target.querySelector<HTMLButtonElement>('[aria-label="クリスマス テーマへ移動"]')?.click();
+		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'christmas', darkMode: false, autoTheme: true });
+		view.props.theme = { theme: 'christmas', darkMode: false, autoTheme: true };
+		await nextTick();
+		expect(view.target.querySelector('[data-theme="christmas"]')?.getAttribute('aria-pressed')).toBe('true');
+		expect(view.target.querySelector('[data-preview="christmas"]')?.getAttribute('data-mode')).toBe('dark');
+		view.props.theme.autoTheme = false;
+		await nextTick();
+		expect(view.target.querySelector('[data-preview="christmas"]')?.getAttribute('data-mode')).toBe('light');
+		view.props.theme.darkMode = true;
+		await nextTick();
+		expect(view.target.querySelector('[data-preview="christmas"]')?.getAttribute('data-mode')).toBe('dark');
+		expect(view.props.cardsV3).toEqual(cardsBefore);
+		expect(view.appSettings).not.toHaveBeenCalled();
+	});
+	test.each(['クリスマス', 'CHRISTMAS', '雪', 'snowfall'])('finds the home-only Christmas choice for %s without routing to Hatask settings', async query => {
+		const view = await mount(true);
+		search(view.target, query);
+		await nextTick();
+		expect(view.target.querySelector('section[aria-label="ホーム専用テーマ"]')).not.toBeNull();
+		expect(view.target.querySelector('section[aria-label="設定の検索結果"]')).toBeNull();
+		expect(view.target.textContent).not.toContain('一致する設定はありません。');
+		view.target.querySelector<HTMLButtonElement>('[aria-label="クリスマス テーマへ移動"]')?.click();
+		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'christmas', darkMode: false, autoTheme: true });
+		expect(view.appSettings).not.toHaveBeenCalled();
+	});
 
 	test('supports keyboard theme navigation and locks controls while saving', async () => {
 		const view = await mount();
@@ -124,8 +268,8 @@ describe('HataGoes settings categories', () => {
 	test('keeps the home preview in saved order and omits hidden cards', async () => {
 		const view = await mount();
 		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]');
-		expect(preview?.querySelectorAll('[data-card]')).toHaveLength(8);
-		expect(preview?.firstElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
+		expect(preview?.querySelectorAll('[data-card]')).toHaveLength(3);
+		expect(preview?.lastElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
 		expect(preview?.querySelector('[data-card]')?.textContent).toContain('きょうの記録');
 		view.props.cardsV3 = [{ id: 'flower', hidden: false }, { id: 'daily', hidden: true }, ...view.props.cardsV3.filter(card => card.id !== 'flower' && card.id !== 'daily')];
 		await nextTick();
@@ -136,19 +280,20 @@ describe('HataGoes settings categories', () => {
 		expect(preview?.lastElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
 	});
 
-	test('mobile preview groups all five daily records, keeps the launcher last and preserves grouped settings when moved', async () => {
+	test.each(['desktop', 'mobile'] as const)('%s preview groups all five records and preserves grouped settings when moved', async mode => {
 		const view = await mount();
 		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'mood' ? { ...card, hidden: true } : card);
 		const groupedBefore = view.props.cardsV3.filter(card => !['daily', 'schedule', 'issues'].includes(card.id)).map(card => ({ ...card }));
-		view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child')?.click();
+		view.target.querySelector<HTMLButtonElement>(`[aria-label="配置プレビューの画面幅"] button:${mode === 'mobile' ? 'last' : 'first'}-child`)?.click();
 		await nextTick();
 		const ids = () => [...view.target.querySelectorAll<HTMLElement>('[aria-label="現在のホームの並び"] [data-card]')].map(card => card.dataset.card);
 		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]')!;
 		expect(ids()).toEqual(['daily', 'schedule', 'issues']);
 		expect(preview.lastElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
-		expect(preview.getAttribute('data-half-pair')).toBe('true');
+		expect(preview.querySelector('[data-card="daily"]')?.getAttribute('data-wide')).toBe('true');
+		expect(preview.querySelector('[data-card="schedule"]')?.getAttribute('data-wide')).toBe(mode === 'mobile' ? 'true' : 'false');
 		expect([...preview.querySelectorAll('[aria-label="きょうの記録にまとめる項目"] span')].map(item => item.textContent)).toEqual(['きもち', 'ごはん', 'ToDo', '水やり', '読書']);
-		expect(view.target.textContent).toContain('モバイルでは5つの記録を「きょうの記録」にまとめます。');
+		expect(view.target.textContent).toContain('5つの記録は「きょうの記録」にまとめます。');
 		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).toBeNull();
 		expect(view.save).not.toHaveBeenCalled();
 		view.target.querySelector<HTMLButtonElement>('[aria-label="あなたのイシューを前へ"]')?.click();
@@ -160,61 +305,58 @@ describe('HataGoes settings categories', () => {
 		expect(ids()).toEqual(['daily', 'issues', 'schedule']);
 		view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:first-child')?.click();
 		await nextTick();
-		expect(ids()).toEqual(saved.filter(card => !card.hidden).map(card => card.id));
-		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).not.toBeNull();
+		expect(ids()).toEqual(['daily', 'issues', 'schedule']);
+		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).toBeNull();
+		expect(view.props.cardsV3.filter(card => !['daily', 'schedule', 'issues'].includes(card.id))).toEqual(groupedBefore);
 	});
 
-	test('hiding daily restores independent cards and expands unpaired schedule or issues', async () => {
+	test.each(['desktop', 'mobile'] as const)('%s preview restores saved individual order when daily is hidden', async mode => {
 		const view = await mount();
-		view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child')?.click();
+		view.target.querySelector<HTMLButtonElement>(`[aria-label="配置プレビューの画面幅"] button:${mode === 'mobile' ? 'last' : 'first'}-child`)?.click();
 		await nextTick();
 		view.target.querySelector<HTMLInputElement>('[aria-label="きょうの記録を表示"]')?.click();
 		view.props.cardsV3 = view.save.mock.lastCall?.[1] as HatagoesCardV3[];
 		await nextTick();
 		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]')!;
-		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['schedule', 'todo', 'mood', 'flower', 'reading', 'meal', 'issues']);
-		expect(preview.getAttribute('data-half-pair')).toBe('false');
-		expect(preview.getAttribute('data-flower-pair')).toBe('true');
+		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['schedule', 'flower', 'todo', 'mood', 'meal', 'reading', 'issues']);
+		expect([...preview.querySelectorAll<HTMLElement>('[data-wide="true"]')].map(card => card.dataset.card)).toEqual(['issues']);
 		expect(preview.lastElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
-		view.props.cardsV3 = normalizeHatagoesCardsV3(undefined).map(card => ({ ...card, hidden: card.id === 'issues' }));
-		await nextTick();
-		expect(preview.getAttribute('data-half-pair')).toBe('false');
-		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['daily', 'schedule']);
-		view.props.cardsV3 = normalizeHatagoesCardsV3(undefined).map(card => ({ ...card, hidden: card.id === 'schedule' }));
-		await nextTick();
-		expect(preview.getAttribute('data-half-pair')).toBe('false');
-		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['daily', 'issues']);
 		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'schedule' }, { id: 'daily' }, { id: 'issues' }]);
 		await nextTick();
-		expect(preview.getAttribute('data-half-pair')).toBe('false');
 		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['schedule', 'daily', 'issues']);
+		expect([...preview.querySelectorAll<HTMLElement>('[data-wide="true"]')].map(card => card.dataset.card)).toEqual(['schedule', 'daily', 'issues']);
 	});
 
-	test('keeps adjacent schedule and issues full width when daily is hidden', async () => {
+	test('pairs destinations in both previews when daily is hidden', async () => {
 		const view = await mount();
-		view.props.cardsV3 = normalizeHatagoesCardsV3(undefined).map(card => ({ ...card, hidden: card.id !== 'schedule' && card.id !== 'issues' }));
-		view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child')?.click();
+		view.props.cardsV3 = normalizeHatagoesCardsV3(undefined).map(card => ({ ...card, hidden: !['schedule', 'mood', 'issues'].includes(card.id) }));
 		await nextTick();
 		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]')!;
-		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['schedule', 'issues']);
-		expect(preview.getAttribute('data-half-pair')).toBe('false');
-		expect(preview.getAttribute('data-flower-pair')).toBe('false');
+		for (const position of ['first', 'last']) {
+			view.target.querySelector<HTMLButtonElement>(`[aria-label="配置プレビューの画面幅"] button:${position}-child`)?.click();
+			await nextTick();
+			expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['schedule', 'mood', 'issues']);
+			expect([...preview.querySelectorAll<HTMLElement>('[data-wide="true"]')].map(card => card.dataset.card)).toEqual(['issues']);
+		}
+		expect(view.save).not.toHaveBeenCalled();
 	});
 
-	test('pairs only adjacent flower and reading cards in the mobile fallback', async () => {
+	test('returns individually hidden cards after disabling daily without changing their saved flags', async () => {
 		const view = await mount();
-		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'flower' }, { id: 'reading' }, { id: 'daily', hidden: true }]);
-		view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child')?.click();
+		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'reading' }, { id: 'mood', hidden: true }, { id: 'daily' }]);
+		const before = view.props.cardsV3.map(card => ({ ...card }));
 		await nextTick();
-		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]')!;
-		expect(preview.getAttribute('data-flower-pair')).toBe('true');
-		expect(preview.getAttribute('data-half-pair')).toBe('false');
-		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'flower' }, { id: 'mood' }, { id: 'reading' }, { id: 'daily', hidden: true }]);
+		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).toBeNull();
+		view.target.querySelector<HTMLInputElement>('[aria-label="きょうの記録を表示"]')!.click();
+		const hiddenDaily = view.save.mock.lastCall?.[1] as HatagoesCardV3[];
+		expect(hiddenDaily).toEqual(before.map(card => card.id === 'daily' ? { ...card, hidden: true } : card));
+		view.props.cardsV3 = hiddenDaily;
 		await nextTick();
-		expect(preview.getAttribute('data-flower-pair')).toBe('false');
-		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'flower' }, { id: 'reading', hidden: true }, { id: 'daily', hidden: true }]);
-		await nextTick();
-		expect(preview.getAttribute('data-flower-pair')).toBe('false');
+		expect(view.target.querySelector('[data-card]')?.getAttribute('data-card')).toBe('reading');
+		expect(view.target.querySelector('[data-card="mood"]')).toBeNull();
+		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).not.toBeNull();
+		view.target.querySelector<HTMLInputElement>('[aria-label="きょうの記録を表示"]')!.click();
+		expect(view.save.mock.lastCall?.[1]).toEqual(before);
 	});
 
 	test('filters retired cards passed by an older caller without changing props or emitting a save', async () => {
@@ -224,7 +366,7 @@ describe('HataGoes settings categories', () => {
 		await nextTick();
 		expect(view.target.querySelector('[data-card="history"]')).toBeNull();
 		expect(view.target.querySelector('[data-card="feed"]')).toBeNull();
-		expect(view.target.querySelector('[aria-label="読みかけを表示"]')?.getAttribute('type')).toBe('checkbox');
+		expect(view.target.querySelector('[aria-label="読みかけを表示"]')).toBeNull();
 		expect(view.props.cardsV3).toEqual(legacy);
 		expect(view.save).not.toHaveBeenCalled();
 	});
@@ -245,6 +387,8 @@ describe('HataGoes settings categories', () => {
 
 	test('drag handle reorders a card, hidden cards can return, and saving locks editing', async () => {
 		const view = await mount();
+		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'daily' ? { ...card, hidden: true } : card);
+		await nextTick();
 		const flowerHandle = view.target.querySelector<HTMLButtonElement>('[aria-label="おはなをドラッグして並べ替え"]')!;
 		flowerHandle.dispatchEvent(new Event('dragstart', { bubbles: true }));
 		view.target.querySelector<HTMLElement>('[data-card="schedule"]')?.dispatchEvent(new Event('drop', { bubbles: true }));
@@ -264,6 +408,8 @@ describe('HataGoes settings categories', () => {
 
 	test('shows source, insertion target and a trail during drag without saving until drop', async () => {
 		const view = await mount();
+		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'daily' ? { ...card, hidden: true } : card);
+		await nextTick();
 		const handle = view.target.querySelector<HTMLButtonElement>('[aria-label="おはなをドラッグして並べ替え"]')!;
 		const source = view.target.querySelector<HTMLElement>('[data-card="flower"]')!;
 		const target = view.target.querySelector<HTMLElement>('[data-card="schedule"]')!;

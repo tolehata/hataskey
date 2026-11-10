@@ -4278,7 +4278,7 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatask', {
 	},
 	async toggleTodo(id) {
 		if (!await waitForGoesOwner()) throw new Error('Hatask owner unavailable');
-		if (!plannerMigrationReady || !loadedKeys.has('todos') || !loadedKeys.has('events')) throw new Error('Hatask planner is not ready');
+		if (plannerReadOnly.value || !plannerMigrationReady || !loadedKeys.has('todos') || !loadedKeys.has('events')) throw new Error('Hatask planner is not ready');
 		if (!todos.value.some(todo => todo.id === id)) throw new Error('ToDo unavailable');
 		registerCompletedUndo(await toggleTodo(id));
 	},

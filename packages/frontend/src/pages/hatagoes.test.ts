@@ -12,8 +12,10 @@ import { hatagoesUrl } from '@/utility/hatagoes-navigation.js';
 import { definePage, provideMetadataReceiver } from '@/page.js';
 import { $i } from '@/i.js';
 import { store } from '@/store.js';
+import type { HatagoesHomeTheme } from '@/utility/hatagoes-preferences.js';
 
 const appPins = ref<string[]>([]);
+const homeTheme = ref<HatagoesHomeTheme>({ theme: 'akatsuki', darkMode: false, autoTheme: true });
 const fixture = vi.hoisted(() => ({
 	initialPath: '/hatagoes',
 	router: null as unknown,
@@ -24,6 +26,9 @@ const fixture = vi.hoisted(() => ({
 	results: [] as { kind: string; id: string; closed: () => void }[],
 	failResult: false,
 	homeActions: [] as string[],
+	homeUsage: vi.fn(),
+	failHomeActions: false,
+	pendingHomeAction: null as Promise<void> | null,
 	homeScrolls: 0,
 	refreshCount: 0,
 	pendingRefresh: null as Promise<void> | null,
@@ -35,6 +40,7 @@ const fixture = vi.hoisted(() => ({
 }));
 
 vi.mock('@/os.js', () => ({ popup: vi.fn(() => ({ dispose: vi.fn() })), popupMenu: vi.fn() }));
+vi.mock('@/utility/hatagoes-home-usage.js', () => ({ recordHatagoesHomeUsage: fixture.homeUsage }));
 vi.mock('@/components/hataskey3/hk3-composer-menu.js', () => ({ captureHk3ComposerMenu: vi.fn(() => null) }));
 vi.mock('@/components/MkHataskeyNotificationToasts.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/utility/hatady-ui.js', async () => {
@@ -58,7 +64,7 @@ vi.mock('@/utility/hatady-prefs.js', async () => ({ hatadyTheme: (await import('
 vi.mock('@/utility/hatagoes-preferences.js', async () => {
 	const { ref } = await import('vue');
 	return { useHatagoesPreferences: () => ({
-		pins: ref([]), hataskPins: ref(['hatask.today', 'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal']), hataskPinsDesktop: ref(['hatask.today', 'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal']), appPins, cards: ref([]), theme: ref({ theme: 'akatsuki', darkMode: false, autoTheme: true }),
+		pins: ref([]), hataskPins: ref(['hatask.today', 'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal']), hataskPinsDesktop: ref(['hatask.today', 'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal']), appPins, cards: ref([]), theme: homeTheme,
 		ready: ref(true), saving: ref(false), error: ref(false), load: vi.fn().mockResolvedValue(undefined), save: vi.fn().mockResolvedValue(undefined),
 	}) };
 });
@@ -70,6 +76,13 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 		setup(props, { emit }) {
 			const session = inject(HATA_GOES_SESSION, null);
 			definePage(() => ({ title: `Embedded ${props.app}` }));
+
+			async function homeAction(action: string) {
+				if (fixture.failHomeActions) throw new Error('Action failed');
+				if (fixture.pendingHomeAction) await fixture.pendingHomeAction;
+				fixture.homeActions.push(action);
+			}
+
 			const bridge = {
 				openResult(kind: string, id: string, closed: () => void) {
 					if (fixture.failResult) throw new Error('unavailable');
@@ -78,16 +91,17 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 					untrack = session?.track(notifyClosed) ?? untrack;
 					fixture.results.push({ kind, id, closed: notifyClosed });
 				},
-				recordMood: async (level: number) => { fixture.homeActions.push(`mood:${level}`); },
-				water: async (day: string) => { fixture.homeActions.push(`water:${day}`); },
+				recordMood: (level: number) => homeAction(`mood:${level}`),
+				water: (day: string) => homeAction(`water:${day}`),
+				toggleTodo: (id: string) => homeAction(`todo:${id}`),
 				recordMeal: async (slot: string, signal?: AbortSignal, surface?: HTMLElement) => {
-					fixture.homeActions.push(`meal:${slot}`);
+					await homeAction(`meal:${slot}`);
 					if (!signal || signal.aborted || !surface) throw new Error('Meal capture is not visible');
 					const form = window.document.createElement('form');
 					form.dataset.mealSlot = slot;
 					surface.append(form);
 				},
-				recordReading: async (bookId: string) => { fixture.homeActions.push(`reading:${bookId}`); },
+				recordReading: (bookId: string) => homeAction(`reading:${bookId}`),
 				openSettings: vi.fn(() => { fixture.settingsCalls.push(props.app); }),
 				refresh: vi.fn(() => { fixture.refreshCount++; return fixture.pendingRefresh ?? Promise.resolve(); }),
 				create(kind: string, signal: AbortSignal, surface?: HTMLElement) {
@@ -117,13 +131,14 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 });
 vi.mock('@/components/hatagoes/HatagoesHome.vue', async () => {
 	const { defineComponent, h } = await import('vue');
-	return { default: defineComponent({ props: { active: Boolean, launcherApps: Array, recordRevision: Number, decorationHost: Object as PropType<HTMLElement> }, emits: ['recordMood', 'water', 'recordMeal', 'recordReading', 'openApp', 'allApps'], setup(props, { emit, expose }) {
+	return { default: defineComponent({ props: { active: Boolean, launcherApps: Array, recordRevision: Number, decorationHost: Object as PropType<HTMLElement> }, emits: ['recordMood', 'water', 'recordMeal', 'recordReading', 'toggleTodo', 'openApp', 'allApps'], setup(props, { emit, expose }) {
 		expose({ scrollToTop: () => { fixture.homeScrolls++; }, markWatered: vi.fn() });
 		return () => h('div', { 'data-home-active': props.active, 'data-record-revision': props.recordRevision, 'data-decoration-host': props.decorationHost?.getAttribute('data-hatagoes-root') === '' ? 'shell' : 'missing' }, [
 			h('button', { 'data-action': 'mood', onClick: () => emit('recordMood', 3) }),
 			h('button', { 'data-action': 'water', onClick: () => emit('water', '2026-10-03') }),
 			h('button', { 'data-action': 'meal', onClick: () => emit('recordMeal', 'lunch') }),
 			h('button', { 'data-action': 'reading', onClick: () => emit('recordReading', 'book') }),
+			h('button', { 'data-action': 'todo', onClick: () => emit('toggleTodo', 'todo-1') }),
 			h('button', { 'data-action': 'launcher-open', onClick: () => emit('openApp', 'hatask.cal') }),
 			h('button', { 'data-action': 'launcher-all', onClick: () => emit('allApps') }),
 			h('div', { 'data-launcher-apps': '' }, (props.launcherApps as Array<{ id: string }>).map(screen => screen.id).join(',')),
@@ -140,6 +155,12 @@ vi.mock('@/components/hatagoes/HatagoesSearch.vue', async () => {
 	} }) };
 });
 vi.mock('@/components/hatagoes/HatagoesNotifications.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/components/hatagoes/HatagoesChristmasEffects.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { default: defineComponent({ props: { active: Boolean, animation: Boolean }, setup(props) {
+		return () => h('div', { 'data-christmas-effects': '', 'data-active': props.active, 'data-animation': props.animation });
+	} }) };
+});
 vi.mock('@/components/hatagoes/HatagoesSettings.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/hatask/HatagoesSupportButton.vue', async () => {
 	const { defineComponent, h } = await import('vue');
@@ -194,7 +215,11 @@ async function showCreate(target: HTMLElement) {
 }
 
 beforeEach(() => {
+	fixture.homeUsage.mockReset();
+	fixture.failHomeActions = false;
+	fixture.pendingHomeAction = null;
 	appPins.value = [];
+	homeTheme.value = { theme: 'akatsuki', darkMode: false, autoTheme: true };
 	if (!$i) throw new Error('Missing mock account');
 	$i.isAdmin = true;
 	$i.isModerator = false;
@@ -404,6 +429,58 @@ describe('HataGoes common create', () => {
 		expect(shell.dataset.hataskMode).toBe('light');
 	});
 
+	test.each(['light', 'dark'] as const)('keeps the Christmas %s scene on Home across app navigation and theme changes', async mode => {
+		homeTheme.value = { theme: 'christmas', darkMode: mode === 'dark', autoTheme: false };
+		const target = await mount('/hatagoes');
+		const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+		const nav = target.querySelector('nav[aria-label="モバイルアプリ"]')!;
+		for (const width of [390, 1280]) {
+			await resizeShell(target, width);
+			expect(shell.dataset.hataskTheme).toBe('christmas');
+			expect(shell.dataset.hataskMode).toBe(mode);
+			expect(shell.dataset.christmas).toBe('true');
+			expect(target.querySelectorAll('[data-christmas-snow-cap]')).toHaveLength(2);
+			expect(target.querySelector('[data-christmas-effects]')?.getAttribute('data-active')).toBe('true');
+			expect(target.querySelector('[data-christmas-effects]')?.getAttribute('data-animation')).toBe('false');
+			(nav.querySelector('[aria-label="Hatask"]') as HTMLButtonElement).click();
+			await settle();
+			expect(shell.dataset.christmas).toBe('false');
+			expect(shell.dataset.hataskTheme).toBe('akatsuki');
+			expect(target.querySelector('[data-christmas-effects]')).toBeNull();
+			expect(target.querySelector('[data-christmas-snow-cap]')).toBeNull();
+			(nav.querySelector('[aria-label="HataGoesホーム"]') as HTMLButtonElement).click();
+			await settle();
+		}
+		homeTheme.value = { ...homeTheme.value, theme: 'akatsuki' };
+		await settle();
+		expect(shell.dataset.hataskTheme).toBe('akatsuki');
+		expect(target.querySelector('[data-christmas-effects]')).toBeNull();
+		expect(target.querySelector('[data-christmas-snow-cap]')).toBeNull();
+	});
+
+	test('keeps Christmas mounted when automatic and manual modes return to light', async () => {
+		homeTheme.value = { theme: 'christmas', darkMode: false, autoTheme: true };
+		const target = await mount('/hatagoes');
+		const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+		const snow = target.querySelector('[data-christmas-effects]');
+		expect(snow).not.toBeNull();
+		for (const darkMode of [false, true, false]) {
+			store.r.darkMode.value = darkMode;
+			await settle();
+			expect(shell.dataset.hataskMode).toBe(darkMode ? 'dark' : 'light');
+			expect(shell.dataset.hataskTheme).toBe('christmas');
+			expect(target.querySelector('[data-christmas-effects]')).toBe(snow);
+		}
+		store.r.darkMode.value = true;
+		for (const darkMode of [false, true, false]) {
+			homeTheme.value = { theme: 'christmas', darkMode, autoTheme: false };
+			await settle();
+			expect(shell.dataset.hataskMode).toBe(darkMode ? 'dark' : 'light');
+			expect(shell.dataset.hataskTheme).toBe('christmas');
+			expect(target.querySelector('[data-christmas-effects]')).toBe(snow);
+		}
+	});
+
 	test.each([
 		['light', 'light'], ['light', 'dark'], ['dark', 'light'], ['dark', 'dark'],
 	] as const)('keeps independent Home %s and Hatask %s navigation palettes at narrow and wide widths', async (homeMode, appMode) => {
@@ -440,6 +517,7 @@ describe('HataGoes common create', () => {
 			await settle();
 		}
 		expect(fixture.homeActions).toEqual(['mood:3', 'water:2026-10-03', 'meal:lunch', 'reading:book']);
+		expect(fixture.homeUsage.mock.calls).toEqual(['mood', 'water', 'meal', 'reading'].map(id => ['owner', id]));
 		expect(router().getCurrentFullPath()).toBe('/hatagoes');
 		expect(target.querySelector('[data-hatagoes-mobile-create] form[data-meal-slot="lunch"]')).not.toBeNull();
 		const mobileNav = target.querySelector('nav[aria-label="モバイルアプリ"]')!;
@@ -453,6 +531,27 @@ describe('HataGoes common create', () => {
 		(target.querySelector('button[aria-label="再読み込み"]') as HTMLButtonElement).click();
 		await settle();
 		expect(target.querySelector('[data-home-active]')?.getAttribute('data-record-revision')).toBe('1');
+	});
+
+	test.each(['mood', 'water', 'meal', 'reading', 'todo'])('does not count a failed %s action as home usage', async action => {
+		fixture.failHomeActions = true;
+		const target = await mount('/hatagoes');
+		(target.querySelector(`[data-action="${action}"]`) as HTMLButtonElement).click();
+		await settle();
+		expect(fixture.homeUsage).not.toHaveBeenCalled();
+	});
+
+	test.each(['mood', 'water', 'meal', 'reading', 'todo'])('counts %s only once after its owning app accepts the pending operation', async action => {
+		let finish: (() => void) | undefined;
+		fixture.pendingHomeAction = new Promise<void>(resolve => { finish = resolve; });
+		const target = await mount('/hatagoes');
+		const trigger = target.querySelector(`[data-action="${action}"]`) as HTMLButtonElement;
+		trigger.click(); trigger.click();
+		await settle();
+		expect(fixture.homeUsage).not.toHaveBeenCalled();
+		if (!finish) throw new Error('Missing pending operation');
+		finish(); await settle();
+		expect(fixture.homeUsage.mock.calls).toEqual([['owner', action]]);
 	});
 
 	test('keeps one plus button in the third mobile tab on Home and app screens', async () => {

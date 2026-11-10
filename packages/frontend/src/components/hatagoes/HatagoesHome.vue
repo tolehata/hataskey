@@ -3,9 +3,41 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
-<div ref="rootEl" class="hgh" :class="{ 'hgh-default-order': isDefaultOrder, 'hgh-tablet-half-pair': tabletHalfPair, 'hgh-mobile-half-pair': mobileHalfPair }" :data-compact="compact" :data-inline-records="inlineRecords" :data-summary-pair="summaryPair" :data-halloween="halloween" :data-motion="prefer.r.animation.value">
-	<HatagoesHalloweenEffects v-if="halloween" :active="active" :count="effectsReady && daily.status === 'ready' && dailyToday?.known ? dailyToday.count : null" :day="effectsReady ? daily.data?.today ?? '' : ''" :revision="effectsRevision" :origin="dailyCounter" :container="rootEl" :viewport="viewport" :decorationHost="decorationHost"/>
-	<div class="hgh-cards">
+<div ref="rootEl" class="hgh" :class="{ 'hgh-default-order': isDefaultOrder, 'hgh-tablet-half-pair': tabletHalfPair, 'hgh-mobile-half-pair': mobileHalfPair }" :data-fit="fitViewport" :data-compact="compact" :data-inline-records="inlineRecords" :data-summary-pair="summaryPair" :data-halloween="halloween" :data-motion="prefer.r.animation.value">
+	<HatagoesHalloweenEffects v-if="halloween" :active="active" :count="effectsReady && daily.status === 'ready' && dailyToday?.known ? dailyToday.count : null" :day="effectsReady ? daily.data?.today ?? '' : ''" :revision="effectsRevision" :origin="fitViewport ? overviewRef?.dailyCounter ?? null : dailyCounter" :container="rootEl" :viewport="viewport" :decorationHost="decorationHost"/>
+	<HatagoesHomeOverview v-if="fitViewport" ref="overviewRef" :daily="overviewDaily" :dailyOrder="v3Order('daily')" :rituals="overviewRituals" :featuredRitualIds="featuredRitualIds" :active="active" :summaryCards="overviewCards" :launcherApps="launcherApps" :width="viewportSize.width" :height="viewportSize.height" :monochrome="monochrome" :halloween="halloween" :seasonLabel="halloweenCountdown" @navigate="emit('navigate', $event)" @openApp="emit('openApp', $event)" @allApps="emit('allApps')" @retry="retryOverview">
+		<template #record="{ ritual }">
+			<div class="hgh-quick" :aria-busy="ritualState(ritual.id).status === 'loading'">
+				<div v-if="ritualState(ritual.id).status === 'loading' && !loadedCards.has(ritualCard(ritual.id))" class="hgh-quick-state" role="status">読み込み中</div>
+				<div v-else-if="ritualState(ritual.id).status === 'error'" class="hgh-quick-state" role="alert"><span>読み込めませんでした。</span><button type="button" @click="retry(ritualCard(ritual.id))">再試行</button></div>
+				<template v-else-if="ritual.id === 'mood'">
+					<div class="hgh-quick-moods"><button v-for="mood in moodChoices" :key="mood.level" type="button" :aria-label="`きもちを${mood.label}で記録`" :aria-pressed="Number(journal.data?.mood?.level) === mood.level" :disabled="busyActions.includes('mood') || state.mood.status === 'loading'" @click="emit('recordMood', mood.level)"><i :class="mood.icon" aria-hidden="true"></i><small>{{ mood.label }}</small></button></div>
+					<button type="button" class="hgh-quick-open" aria-label="きもちを開く" title="きもちを開く" @click="emit('navigate', paths.mood)"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+				</template>
+				<template v-else-if="ritual.id === 'meal'">
+					<div class="hgh-quick-meals"><button v-for="meal in mealChoices" :key="meal.slot" type="button" :data-recorded="!!mealEntry(meal.slot)" :disabled="busyActions.includes('meal') || state.meal.status === 'loading'" @click="emit('recordMeal', meal.slot)"><strong><i :class="meal.icon" aria-hidden="true"></i>{{ meal.label }}</strong><small :title="mealEntry(meal.slot)?.note ?? ''">{{ mealEntry(meal.slot)?.note?.trim() || (mealEntry(meal.slot) ? '記録済み' : '記録する') }}</small></button></div>
+					<button type="button" class="hgh-quick-open" aria-label="ごはんを開く" title="ごはんを開く" @click="emit('navigate', paths.meal)"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+				</template>
+				<template v-else-if="ritual.id === 'todo'">
+					<template v-if="state.todo.data.rows[0]"><button type="button" class="hgh-quick-check" :disabled="busyTodoIds.includes(state.todo.data.rows[0].id) || state.todo.status === 'loading'" :aria-label="`${state.todo.data.rows[0].title}を完了にする`" @click="emit('toggleTodo', state.todo.data.rows[0].id)"><i class="ti ti-square" aria-hidden="true"></i></button><button type="button" class="hgh-quick-copy" :title="state.todo.data.rows[0].title" @click="emit('navigate', state.todo.data.rows[0].path)"><strong>{{ state.todo.data.rows[0].title }}</strong><small>残り {{ state.todo.data.total ?? state.todo.data.rows.length }}件<template v-if="state.todo.data.rows[0].priority && state.todo.data.rows[0].priority !== 'none'"> · 優先度 {{ priorityLabel[state.todo.data.rows[0].priority] }}</template></small></button></template>
+					<p v-else class="hgh-quick-empty">未完了の ToDo はありません。</p>
+					<button type="button" class="hgh-quick-open" aria-label="ToDoを開く" title="ToDoを開く" @click="emit('navigate', paths.todo)"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+				</template>
+				<template v-else-if="ritual.id === 'water'">
+					<template v-if="state.flower.data.flower"><button type="button" class="hgh-quick-flower" :style="{ '--flower-progress': `${state.flower.data.flower.progress}%` }" :aria-label="`${state.flower.data.flower.name}を開く`" :title="state.flower.data.flower.name" @click="emit('navigate', paths.flower)"><span class="hgh-quick-flower-icon"><span><HataskEmoji :emoji="state.flower.data.flower.emoji"/></span></span><span class="hgh-quick-copy"><strong>{{ state.flower.data.flower.name }}</strong><small>成長 {{ state.flower.data.flower.progress }}% · 花しずく {{ state.flower.data.flower.drops }}個</small><small v-if="state.flower.data.flower.pourMinutes != null">1個で{{ formatPourHours(state.flower.data.flower.pourMinutes) }}時間</small></span></button><button type="button" class="hgh-quick-action" :disabled="!canHomeWater || state.flower.status !== 'ready'" @click="requestWater">{{ waterDone ? '水やり済み' : '水をあげる' }}</button></template>
+					<template v-else><p class="hgh-quick-empty">花の情報はありません。</p><button type="button" class="hgh-quick-action" @click="emit('navigate', paths.flower)">おはなを開く</button></template>
+				</template>
+				<template v-else-if="ritual.id === 'reading'">
+					<template v-if="state.reading.data.rows[0]"><button type="button" class="hgh-quick-book" :title="state.reading.data.rows[0].title" @click="emit('navigate', state.reading.data.rows[0].path)"><span aria-hidden="true"><HyBookCover :title="state.reading.data.rows[0].title" :author="state.reading.data.rows[0].author" :colorIndex="state.reading.data.rows[0].coverColorIndex" :width="38" :showTitle="true"/></span><span class="hgh-quick-copy"><strong>{{ state.reading.data.rows[0].title }}</strong><small v-if="state.reading.data.rows[0].currentPage != null">{{ state.reading.data.rows[0].currentPage }}<template v-if="state.reading.data.rows[0].totalPages">/{{ state.reading.data.rows[0].totalPages }}</template> ページ</small><progress v-if="state.reading.data.rows[0].progress != null" max="100" :value="state.reading.data.rows[0].progress" aria-label="読書進捗"></progress></span></button><button type="button" class="hgh-quick-action" :disabled="busyActions.includes('reading') || state.reading.status === 'loading'" @click="emit('recordReading', state.reading.data.rows[0].id)"><i class="ti ti-player-play" aria-hidden="true"></i> 続き</button></template>
+					<template v-else><p class="hgh-quick-empty">読みかけの本はありません。</p><button type="button" class="hgh-quick-action" @click="emit('navigate', paths.reading)">本棚を開く</button></template>
+				</template>
+			</div>
+		</template>
+		<template #workspace="{ compact: workspaceCompact, visible }">
+			<HatagoesHomeWorkspace :accountId="$i?.id" :active="active" :visible="visible" :compact="workspaceCompact" :todoData="state.todo.data" :todoStatus="state.todo.status" :busyTodoIds="busyTodoIds" :todoPath="paths.todo" @toggleTodo="emit('toggleTodo', $event)" @navigate="emit('navigate', $event)" @retryTodo="retry('todo')"/>
+		</template>
+	</HatagoesHomeOverview>
+	<div v-else class="hgh-cards">
 		<section class="hgh-launcher hgh-launcher-desktop" aria-label="Favorite App">
 			<h2><i class="ti ti-apps" aria-hidden="true"></i>Favorite App</h2>
 			<div class="hgh-launcher-grid">
@@ -111,7 +143,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import HatagoesHomeOverview from './HatagoesHomeOverview.vue';
+import HatagoesHomeWorkspace from './HatagoesHomeWorkspace.vue';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
@@ -127,6 +161,7 @@ import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import type { HatagoesHomeCardId, HatagoesHomeData, HatagoesHomeEvent } from '@/utility/hatagoes-home.js';
 import type { HatagoesDailySummary, HatagoesJournalV3, HatagoesRitual } from '@/utility/hatagoes-home-v3.js';
 import { loadHatagoesDaily, loadHatagoesJournalV3 } from '@/utility/hatagoes-home-v3.js';
+import { selectHatagoesHomeRituals } from '@/utility/hatagoes-home-usage.js';
 import { normalizeHatagoesCardsV3 } from '@/utility/hatagoes-preferences.js';
 import {
 	HATAGOES_HOME_PATHS as paths, HATAGOES_HOME_TITLES as titles,
@@ -135,7 +170,7 @@ import {
 import { toLocalDateKey } from '@/utility/hatask-planner-recurrence.js';
 
 type CardState = { status: 'loading' | 'ready' | 'error'; data: HatagoesHomeData };
-const props = withDefaults(defineProps<{ cards?: { id: HatagoesHomeCardId; hidden: boolean }[]; cardsV3?: HatagoesCardV3[]; launcherApps?: readonly HatagoesCatalogEntry[]; revision: number; recordRevision?: number; active?: boolean; monochrome?: boolean; halloween?: boolean; viewport?: HTMLElement | null; decorationHost?: HTMLElement | null; busyTodoIds?: string[]; busyActions?: string[] }>(), { active: true, monochrome: false, halloween: false, recordRevision: 0, busyTodoIds: () => [], busyActions: () => [], launcherApps: () => [] });
+const props = withDefaults(defineProps<{ cards?: { id: HatagoesHomeCardId; hidden: boolean }[]; cardsV3?: HatagoesCardV3[]; launcherApps?: readonly HatagoesCatalogEntry[]; revision: number; recordRevision?: number; active?: boolean; monochrome?: boolean; halloween?: boolean; fitViewport?: boolean; viewport?: HTMLElement | null; decorationHost?: HTMLElement | null; busyTodoIds?: string[]; busyActions?: string[] }>(), { active: true, monochrome: false, halloween: false, fitViewport: false, recordRevision: 0, busyTodoIds: () => [], busyActions: () => [], launcherApps: () => [] });
 const emit = defineEmits<{ navigate: [path: string]; create: [app: 'hatask' | 'hatady' | 'hatafeed', kind: string]; toggleTodo: [id: string]; recordMood: [level: 1 | 2 | 3 | 4 | 5]; water: [day: string]; recordMeal: [slot: 'breakfast' | 'lunch' | 'dinner']; recordReading: [bookId: string]; openApp: [screenId: string]; allApps: [] }>();
 type V3LegacyId = Exclude<HatagoesHomeCardId, 'community' | 'roadmap'>;
 const ids: V3LegacyId[] = ['schedule', 'todo', 'flower', 'mood', 'meal', 'reading', 'issues'];
@@ -145,7 +180,7 @@ const state = reactive<Record<HatagoesHomeCardId, CardState>>(Object.fromEntries
 const v3Cards = computed(() => normalizeHatagoesCardsV3(props.cardsV3, props.cards));
 const compact = ref(false);
 const expandedRitual = ref<HatagoesRitual | null>('mood');
-const inlineRecords = computed(() => compact.value && showV3('daily'));
+const inlineRecords = computed(() => (props.fitViewport || compact.value) && showV3('daily'));
 const isDefaultOrder = computed(() => v3Cards.value.map(card => card.id).join(',') === 'daily,schedule,flower,todo,mood,meal,reading,issues');
 const showV3 = (id: HatagoesCardV3Id) => v3Cards.value.some(card => card.id === id && !card.hidden);
 const v3Order = (id: HatagoesCardV3Id) => v3Cards.value.findIndex(card => card.id === id) * 2;
@@ -180,6 +215,9 @@ const issueSteps = [{ id: 'open', label: '受付' }, { id: 'planned', label: '�
 const now = ref(new Date());
 const rootEl = ref<HTMLElement | null>(null);
 const dailyCounter = ref<HTMLElement | null>(null);
+const overviewRef = ref<InstanceType<typeof HatagoesHomeOverview> | null>(null);
+const featuredRitualIds = ref<HatagoesRitual[]>(['water', 'mood']);
+const viewportSize = reactive({ width: 0, height: 0 });
 
 function scrollToTop(): void { rootEl.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
@@ -238,6 +276,50 @@ function ritualSummary(id: HatagoesRitual): string {
 	if (id === 'water') return waterDone.value ? '水やり済み' : source.data.flower ? `花しずく ${source.data.flower.drops}個` : 'おはな未登録';
 	const book = source.data.rows[0];
 	return book ? `${book.title}${book.currentPage != null ? ` · ${book.currentPage}${book.totalPages ? `/${book.totalPages}` : ''}ページ` : ''}` : '読みかけの本はありません';
+}
+
+const overviewDaily = computed(() => showV3('daily') ? {
+	greeting: `${dailyHeadline.value}${$i && !dailyComplete.value ? `、${$i.name || $i.username}さん` : ''}`,
+	date: todayLabel.value,
+	time: timeLabel.value,
+	count: dailyToday.value?.known ? dailyToday.value.count : null,
+	streak: daily.data?.streakDays ?? 0,
+	known: dailyToday.value?.known === true,
+	status: daily.status,
+} : undefined);
+const overviewRituals = computed(() => rituals.filter(ritual => showV3('daily') || showV3(ritualCard(ritual.id))).map(ritual => ({
+	...ritual,
+	icon: ritualIcon(ritual.id),
+	summary: ritualSummary(ritual.id),
+	done: ritual.id === 'water' ? waterDone.value : dailyToday.value?.completed.includes(ritual.id) === true,
+	path: paths[ritualCard(ritual.id)],
+	order: v3Order(ritualCard(ritual.id)),
+})).sort((left, right) => showV3('daily') ? 0 : left.order - right.order));
+const overviewCards = computed(() => (['schedule', 'issues'] as const).filter(showV3).map(id => {
+	const source = state[id];
+	const event = id === 'schedule' ? source.data.currentEvent ?? source.data.nextEvent : undefined;
+	const row = source.data.rows.at(0);
+	return {
+		id,
+		label: id === 'schedule' ? 'いま' : 'イシュー',
+		icon: icons[id],
+		summary: event?.title ?? row?.title ?? (id === 'schedule' ? '今後30日の予定はありません' : source.data.unavailable ? 'この機能は利用できません' : '表示できるイシューはありません'),
+		detail: event ? eventTime(event) : row?.detail,
+		path: event?.path ?? row?.path ?? paths[id],
+		order: v3Order(id),
+		status: source.status,
+		unavailable: source.data.unavailable,
+	};
+}));
+
+// Freeze the automatic pair while Home is open, including saves and resize.
+watch([() => props.active, () => props.fitViewport, () => overviewRituals.value.map(ritual => ritual.id).join(',')], ([active, fitViewport]) => {
+	if (active && fitViewport) featuredRitualIds.value = selectHatagoesHomeRituals($i?.id, overviewRituals.value.map(ritual => ritual.id));
+}, { immediate: true });
+
+function retryOverview(id: string): void {
+	if (id === 'daily') void loadDaily();
+	else if (ids.some(candidate => candidate === id)) retry(id as V3LegacyId);
 }
 
 let generation = 0;
@@ -309,7 +391,7 @@ const requiredSources = computed(() => {
 	const shown = visibleIds.value;
 	return [
 		...(showV3('daily') || shown.has('flower') ? ['daily'] as const : []),
-		...(inlineRecords.value || shown.has('schedule') || shown.has('todo') ? ['planner'] as const : []),
+		...(inlineRecords.value || shown.has('schedule') || shown.has('todo') || props.fitViewport && overviewRef.value?.workspaceVisible ? ['planner'] as const : []),
 		...(inlineRecords.value || shown.has('mood') || shown.has('meal') ? ['journal'] as const : []),
 		...(inlineRecords.value || shown.has('reading') ? ['reading'] as const : []),
 		...(shown.has('issues') ? ['issues'] as const : []),
@@ -329,17 +411,39 @@ function syncWidth(): void {
 	if (!rootEl.value) return;
 	const style = window.getComputedStyle(rootEl.value);
 	const width = rootEl.value.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0);
-	if (width > 0) compact.value = width <= 540;
+	if (width > 0) {
+		compact.value = width <= 540;
+		viewportSize.width = width;
+	}
+	const height = (props.viewport?.clientHeight ?? 0) - (Number.parseFloat(style.paddingTop) || 0) - (Number.parseFloat(style.paddingBottom) || 0);
+	if (height > 0) viewportSize.height = height;
 }
+
+watch(() => props.viewport, (viewport, previous) => {
+	if (previous) resizeObserver?.unobserve(previous);
+	if (viewport) resizeObserver?.observe(viewport);
+	syncWidth();
+}, { flush: 'post' });
+watch(() => props.active, async active => {
+	if (!active) return;
+	await nextTick();
+	syncWidth();
+});
 
 onMounted(() => {
 	syncWidth();
 	if (typeof ResizeObserver !== 'undefined') {
 		resizeObserver = new ResizeObserver(entries => {
-			const width = entries[0]?.contentRect.width;
-			if (width != null && width > 0) compact.value = width <= 540;
+			for (const entry of entries) {
+				if (entry.target === rootEl.value && entry.contentRect.width > 0) {
+					compact.value = entry.contentRect.width <= 540;
+					viewportSize.width = entry.contentRect.width;
+				}
+				if (entry.target === props.viewport) syncWidth();
+			}
 		});
 		if (rootEl.value) resizeObserver.observe(rootEl.value);
+		if (props.viewport) resizeObserver.observe(props.viewport);
 	}
 	window.addEventListener('resize', syncWidth);
 	mounted.value = true;
@@ -631,6 +735,35 @@ watch([() => props.active, () => props.revision, requiredSources, mounted], ([ac
 .hgh[data-compact='true'] .hgh-launcher-mobile .hgh-launcher-grid { display: flex; box-sizing: border-box; gap: 4px; overflow-x: auto; padding: 8px 12px 0; scroll-snap-type: x proximity; }
 .hgh[data-compact='true'] .hgh-launcher-mobile .hgh-launcher-app { flex: 0 0 70px; scroll-snap-align: start; }
 .hgh[data-motion='true'] .hgh-lantern[data-lit='true'] { animation: hghLantern 2.4s ease-in-out infinite; }
+.hgh[data-fit='true'] { height: 100%; min-height: 0; padding: 12px; }
 @keyframes hghLantern { 0%, 100% { filter: drop-shadow(0 0 4px var(--hgh-accent)); } 45% { filter: drop-shadow(0 0 9px var(--hgh-accent)); } 60% { filter: drop-shadow(0 0 3px var(--hgh-accent)); } }
 @media (prefers-reduced-motion: reduce) { .hgh[data-motion='true'] .hgh-lantern[data-lit='true'] { animation: none; } }
+
+.hgh-quick { display: flex; align-items: center; gap: 2px; min-width: 0; min-height: 56px; line-height: 1.35; }
+.hgh-quick button { box-sizing: border-box; min-width: 44px; min-height: 44px; border: 0; border-radius: min(var(--control-radius, 12px), 12px); background: transparent; color: var(--hgh-fg); font: inherit; cursor: pointer; }
+.hgh-quick button:focus-visible { outline: 2px solid var(--hgh-accent); outline-offset: -2px; }
+.hgh-quick button:disabled { opacity: .6; cursor: default; }
+.hgh-quick-moods, .hgh-quick-meals { display: grid; flex: 1; min-width: 0; grid-template-columns: repeat(5, minmax(44px, 1fr)); gap: 2px; }
+.hgh-quick-meals { grid-template-columns: repeat(3, minmax(44px, 1fr)); }
+.hgh-quick-moods button, .hgh-quick-meals button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; background: var(--hgh-faint); }
+.hgh-quick-moods button[aria-pressed='true'], .hgh-quick-meals button[data-recorded='true'] { background: var(--hgh-accent); color: var(--on-accent, var(--MI_THEME-fgOnAccent)); }
+.hgh-quick-moods i { font-size: 20px; line-height: 1; }
+.hgh-quick small { font-size: 12px; line-height: 1.35; }
+.hgh-quick-moods small { max-width: 5em; }
+.hgh-quick-meals strong { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+.hgh-quick-meals small { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hgh-quick-open, .hgh-quick-check { flex: 0 0 44px; padding: 0; }
+.hgh-quick-check { color: var(--hgh-accent) !important; font-size: 22px !important; }
+.hgh-quick-copy { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0 !important; text-align: left; }
+.hgh-quick-copy strong, .hgh-quick-copy small { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hgh-quick-copy strong { font-size: 14px; }
+.hgh-quick-copy small { color: var(--hgh-muted); }
+.hgh-quick-copy progress { width: 100%; height: 5px; margin: 0; }
+.hgh-quick-flower, .hgh-quick-book { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0 !important; padding: 0; text-align: left; }
+.hgh-quick-flower-icon { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; background: conic-gradient(var(--hgh-accent) 0 var(--flower-progress), var(--hgh-faint) var(--flower-progress) 100%); }
+.hgh-quick-flower-icon > span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--hgh-surface); font-size: 22px; }
+.hgh-quick-book > span:first-child { flex: none; line-height: 0; }
+.hgh-quick-action { flex: none; padding: 0 10px; background: var(--hgh-accent) !important; color: var(--on-accent, var(--MI_THEME-fgOnAccent)) !important; font-size: 12px !important; font-weight: 700 !important; }
+.hgh-quick-empty { flex: 1; min-width: 0; margin: 0; font-size: 12px; }
+.hgh-quick-state { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
 </style>

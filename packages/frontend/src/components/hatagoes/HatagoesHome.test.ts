@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, ref } from 'vue';
 import type { HatagoesCardV3, HatagoesCardV3Id } from '@/utility/hatagoes-preferences.js';
 import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
+import type { HatagoesRitual } from '@/utility/hatagoes-home-v3.js';
 
 const loaders = vi.hoisted(() => ({ planner: vi.fn(), flower: vi.fn(), journal: vi.fn(), daily: vi.fn(), reading: vi.fn(), stats: vi.fn() }));
+const homeUsage = vi.hoisted(() => ({ preferred: ['water', 'mood'] as HatagoesRitual[], select: vi.fn() }));
+vi.mock('@/utility/hatagoes-home-usage.js', () => ({ selectHatagoesHomeRituals: homeUsage.select }));
 vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false) } } }));
 vi.mock('@/components/HyBookCover.vue', async () => { const { h: makeNode } = await import('vue'); return { default: { props: ['title', 'author', 'colorIndex', 'width', 'showTitle'], setup: (props: { title: string; author?: string; colorIndex?: number; width: number; showTitle: boolean }) => () => makeNode('span', { 'data-book-cover': props.title, 'data-author': props.author, 'data-color-index': props.colorIndex, 'data-width': props.width, 'data-show-title': props.showTitle }) } }; });
 vi.mock('@/components/HataskEmoji.vue', async () => { const { h: makeNode } = await import('vue'); return { default: { props: ['emoji'], setup: (props: { emoji: string }) => () => makeNode('span', { 'data-hatask-emoji': props.emoji }) } }; });
@@ -22,18 +25,22 @@ async function settle() { for (let index = 0; index < 4; index++) { await Promis
 
 let cleanup: (() => void) | undefined;
 
-function mount(cards: Array<{ id: string; hidden: boolean }>, busyTodoIds: string[] = [], initiallyActive = true, order?: HatagoesCardV3Id[], launcherApps: HatagoesCatalogEntry[] = [], options: { width?: number; busyActions?: string[]; halloween?: boolean; decorationHost?: HTMLElement } = {}) {
+function mount(cards: Array<{ id: string; hidden: boolean }>, busyTodoIds: string[] = [], initiallyActive = true, order?: HatagoesCardV3Id[], launcherApps: HatagoesCatalogEntry[] = [], options: { width?: number; height?: number; fitViewport?: boolean; busyActions?: string[]; halloween?: boolean; decorationHost?: HTMLElement } = {}) {
 	let width = options.width ?? 1000;
+	let height = options.height ?? 600;
+	const viewport = window.document.createElement('div');
+	Object.defineProperties(viewport, { clientWidth: { get: () => width }, clientHeight: { get: () => height } });
 	const resizeCallbacks = new Set<() => void>();
 	vi.stubGlobal('ResizeObserver', class {
-		private notify: (() => void) | undefined;
+		private notifications = new Map<Element, () => void>();
 		constructor(private callback: ResizeObserverCallback) {}
 		observe(target: Element) {
-			this.notify = () => this.callback([{ target, contentRect: { width } } as ResizeObserverEntry], this as unknown as ResizeObserver);
-			resizeCallbacks.add(this.notify); this.notify();
+			const notify = () => this.callback([{ target, contentRect: { width, height } } as ResizeObserverEntry], this as unknown as ResizeObserver);
+			this.notifications.set(target, notify);
+			resizeCallbacks.add(notify); notify();
 		}
-		unobserve() { this.disconnect(); }
-		disconnect() { if (this.notify) resizeCallbacks.delete(this.notify); }
+		unobserve(target: Element) { const notify = this.notifications.get(target); if (notify) resizeCallbacks.delete(notify); this.notifications.delete(target); }
+		disconnect() { for (const target of this.notifications.keys()) this.unobserve(target); }
 	});
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
@@ -52,15 +59,20 @@ function mount(cards: Array<{ id: string; hidden: boolean }>, busyTodoIds: strin
 	const busyActions = ref(options.busyActions ?? []);
 	const all: HatagoesCardV3Id[] = order ?? ['daily', 'schedule', 'flower', 'todo', 'mood', 'meal', 'reading', 'issues'];
 	const cardsV3: HatagoesCardV3[] = all.map(id => ({ id, hidden: cards.find(card => card.id === id)?.hidden ?? true }));
-	const app = createApp({ render: () => h(HatagoesHome, { ref: home, cardsV3, launcherApps, revision: revision.value, recordRevision: recordRevision.value, active: active.value, busyTodoIds, busyActions: busyActions.value, halloween: options.halloween, decorationHost: options.decorationHost, onToggleTodo: (id: string) => toggled.push(id), onNavigate: (path: string) => navigated.push(path), onRecordMood: (level: number) => moods.push(level), onRecordMeal: (slot: string) => meals.push(slot), onWater: (day: string) => waters.push(day), onRecordReading: (id: string) => readings.push(id), onOpenApp: (id: string) => openedApps.push(id), onAllApps: allApps }) });
+	const app = createApp({ render: () => h(HatagoesHome, { ref: home, fitViewport: options.fitViewport, viewport: options.fitViewport ? viewport : undefined, cardsV3, launcherApps, revision: revision.value, recordRevision: recordRevision.value, active: active.value, busyTodoIds, busyActions: busyActions.value, halloween: options.halloween, decorationHost: options.decorationHost, onToggleTodo: (id: string) => toggled.push(id), onNavigate: (path: string) => navigated.push(path), onRecordMood: (level: number) => moods.push(level), onRecordMeal: (slot: string) => meals.push(slot), onWater: (day: string) => waters.push(day), onRecordReading: (id: string) => readings.push(id), onOpenApp: (id: string) => openedApps.push(id), onAllApps: allApps }) });
 	app.component('MkUserName', { props: ['user', 'nowrap'], render: () => h('span') });
 	app.mount(target);
 	cleanup = () => { app.unmount(); target.remove(); };
-	return { target, toggled, navigated, moods, meals, waters, readings, openedApps, allApps, active, revision, recordRevision, busyActions, home, resize: (nextWidth: number) => { width = nextWidth; resizeCallbacks.forEach(notify => notify()); } };
+	return { target, toggled, navigated, moods, meals, waters, readings, openedApps, allApps, active, revision, recordRevision, busyActions, home, resize: (nextWidth: number, nextHeight = height) => { width = nextWidth; height = nextHeight; resizeCallbacks.forEach(notify => notify()); } };
 }
 
 beforeEach(() => { loaders.planner.mockReset(); loaders.flower.mockReset(); loaders.journal.mockReset(); loaders.daily.mockReset(); loaders.reading.mockReset(); loaders.stats.mockReset(); loaders.planner.mockResolvedValue({ schedule: { rows: [] }, todo: { rows: [] } }); loaders.flower.mockResolvedValue({ rows: [] }); loaders.reading.mockResolvedValue({ rows: [] }); loaders.journal.mockResolvedValue({ today: '2026-10-03', week: [], meals: [] }); loaders.daily.mockResolvedValue({ today: '2026-10-03', timezone: 'Asia/Tokyo', days: [{ date: '2026-10-03', known: true, completed: [], count: 0, complete: false }], streakDays: 0 }); prefer.r.animation.value = false; vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 9, 3, 12)); });
 afterEach(() => { cleanup?.(); cleanup = undefined; vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+beforeEach(() => {
+	homeUsage.preferred = ['water', 'mood'];
+	homeUsage.select.mockReset().mockImplementation((_account: string | undefined, eligible: HatagoesRitual[]) => [...new Set([...homeUsage.preferred, ...eligible])].filter(id => eligible.includes(id)).slice(0, 2));
+});
 
 function prepareInlineSources() {
 	loaders.planner.mockResolvedValue({ schedule: { rows: [] }, todo: { rows: [{ id: 'todo-1', title: '手紙を出す', path: '/hatask?tab=todo&hgId=todo-1', priority: 'high' }], total: 1 } });
@@ -75,6 +87,177 @@ function button(target: ParentNode, selector: string): HTMLButtonElement {
 }
 
 describe('HataGoes Home', () => {
+	test('PCの作業欄は非表示にしてもタイマーを保持し、戻ると経過時間を反映する', async () => {
+		const view = mount([{ id: 'daily', hidden: false }], [], true, undefined, [], { width: 1280, height: 900, fitViewport: true });
+		await settle();
+		const timer = view.target.querySelector('section[aria-label="集中タイマー"]');
+		if (!timer) throw new Error('Missing focus timer');
+		const output = timer.querySelector('[role="timer"]');
+		const start = [...timer.querySelectorAll('button')].find(action => action.textContent?.trim() === '開始');
+		if (!start) throw new Error('Missing timer start');
+		start.click(); await vi.advanceTimersByTimeAsync(1000);
+		expect(output?.textContent).toBe('24:59');
+		view.resize(390, 900); await settle();
+		expect(timer.closest<HTMLElement>('[data-home-workspace]')?.style.display).toBe('none');
+		await vi.advanceTimersByTimeAsync(30000);
+		expect(output?.textContent).toBe('24:59');
+		view.resize(1280, 900); await settle();
+		expect(view.target.querySelector('[role="timer"]')).toBe(output);
+		expect(output?.textContent).toBe('24:29');
+		view.active.value = false; await settle();
+		await vi.advanceTimersByTimeAsync(10000);
+		expect(output?.textContent).toBe('24:29');
+		view.active.value = true; await settle();
+		expect(output?.textContent).toBe('24:19');
+	});
+
+	test('既存カードを隠していてもPC作業欄でPlannerを読み込み、ToDoの操作を所有側へ渡す', async () => {
+		prepareInlineSources();
+		const view = mount([], [], false, undefined, [], { width: 1280, height: 900, fitViewport: true });
+		await settle(); expect(loaders.planner).not.toHaveBeenCalled();
+		view.active.value = true; await settle();
+		expect(loaders.planner).toHaveBeenCalledTimes(1);
+		const workspace = view.target.querySelector('[data-home-workspace]');
+		if (!workspace) throw new Error('Missing PC workspace');
+		expect(workspace.textContent).toContain('手紙を出す');
+		button(workspace, '[aria-label="手紙を出すを完了にする"]').click();
+		expect(view.toggled).toEqual(['todo-1']);
+		const openTask = [...workspace.querySelectorAll('button')].find(action => action.textContent?.includes('手紙を出す'));
+		if (!openTask) throw new Error('Missing task details');
+		openTask.click();
+		expect(view.navigated).toEqual(['/hatask?tab=todo&hgId=todo-1']);
+		loaders.planner.mockResolvedValue({ schedule: { rows: [] }, todo: { rows: [], total: 0 } });
+		view.revision.value++; await settle();
+		expect(workspace.textContent).not.toContain('手紙を出す');
+	});
+
+	test('スマホで他のカードも隠したときはPC作業欄のためのPlanner取得を行わず、PCへ広げた時に取得する', async () => {
+		const view = mount([], [], true, undefined, [], { width: 390, height: 900, fitViewport: true });
+		await settle(); expect(loaders.planner).not.toHaveBeenCalled();
+		view.resize(1280, 900); await settle();
+		expect(loaders.planner).toHaveBeenCalledTimes(1);
+	});
+
+	test.each([390, 1280])('幅 %i の画面内で5項目を切り替え、既存の記録操作と詳細導線を保つ', async width => {
+		prepareInlineSources();
+		const view = mount([{ id: 'daily', hidden: false }], [], true, undefined, [], { width, height: 600, fitViewport: true });
+		await settle();
+		expect(view.target.querySelector('[data-selected-ritual]')?.getAttribute('data-selected-ritual')).toBe('water');
+		expect(view.target.querySelector('[data-hatask-emoji="🌼"]')).not.toBeNull();
+		expect(view.target.querySelector('.hgh-quick-flower')?.textContent).toContain('ヒナギク');
+		expect(view.target.querySelector('.hgh-quick-flower')?.textContent).toContain('成長 72% · 花しずく 2個');
+		expect(view.target.querySelector('.hgh-quick-flower')?.textContent).toContain('1個で0.5時間');
+		button(view.target, '[data-selected-ritual="water"] .hgh-quick-action').click();
+		button(view.target, '[data-ritual="mood"]').click(); await settle();
+		button(view.target, '.hgh-quick-moods button[aria-label="きもちをいいで記録"]').click();
+		button(view.target, '[aria-label="きもちを開く"]').click();
+		button(view.target, '[data-ritual="meal"]').click(); await settle();
+		button(view.target, '.hgh-quick-meals button:nth-child(2)').click();
+		button(view.target, '[data-ritual="todo"]').click(); await settle();
+		button(view.target, '.hgh-quick-check').click();
+		button(view.target, '[data-ritual="reading"]').click(); await settle();
+		button(view.target, '[data-selected-ritual="reading"] .hgh-quick-action').click();
+		button(view.target, '.hgh-quick-book').click();
+		expect(view.moods).toEqual([4]); expect(view.meals).toEqual(['lunch']); expect(view.toggled).toEqual(['todo-1']);
+		expect(view.waters).toEqual(['2026-10-03']); expect(view.readings).toEqual(['book-1']);
+		expect(view.navigated).toEqual(['/hatask?tab=mood', '/hatady?tab=collection&hgId=book-1']);
+		expect([...view.target.querySelectorAll('[data-selected-ritual]')].map(element => element.getAttribute('data-selected-ritual'))).toEqual(['water', 'reading']);
+		expect(view.target.querySelector('[aria-label="きょうの記録 0/5"]')).not.toBeNull();
+	});
+
+	test('利用頻度はホームを開くときだけ見直し、保存やサイズ変更では操作中の2枠を保つ', async () => {
+		prepareInlineSources();
+		const view = mount([{ id: 'daily', hidden: false }], [], true, undefined, [], { width: 390, fitViewport: true });
+		await settle();
+		const shown = () => [...view.target.querySelectorAll('[data-selected-ritual]')].map(element => element.getAttribute('data-selected-ritual'));
+		expect(shown()).toEqual(['water', 'mood']);
+		const waterButton = button(view.target, '[data-selected-ritual="water"] .hgh-quick-action');
+		homeUsage.preferred = ['reading', 'todo'];
+		view.revision.value++; view.recordRevision.value++;
+		view.resize(1280, 700); await settle();
+		expect(shown()).toEqual(['water', 'mood']);
+		expect(button(view.target, '[data-selected-ritual="water"] .hgh-quick-action')).toBe(waterButton);
+		expect(homeUsage.select).toHaveBeenCalledOnce();
+		button(view.target, '[data-ritual="meal"]').click(); await settle();
+		expect(shown()).toEqual(['water', 'meal']);
+		view.active.value = false; await settle();
+		view.active.value = true; await settle();
+		expect(homeUsage.select).toHaveBeenCalledTimes(2);
+		expect(shown()).toEqual(['reading', 'todo']);
+	});
+
+	test('非表示で準備されたホームは表示されるまで利用頻度を読み出さない', async () => {
+		homeUsage.preferred = ['reading', 'meal'];
+		const view = mount([{ id: 'daily', hidden: false }], [], false, undefined, [], { width: 390, fitViewport: true });
+		await settle();
+		expect(homeUsage.select).not.toHaveBeenCalled();
+		view.active.value = true; await settle();
+		expect(homeUsage.select).toHaveBeenCalledOnce();
+		expect([...view.target.querySelectorAll('[data-selected-ritual]')].map(element => element.getAttribute('data-selected-ritual'))).toEqual(['reading', 'meal']);
+	});
+
+	test('高さの変化でFavorite Appを縮約しても全アプリへの導線と取得済みデータを保つ', async () => {
+		const entries: HatagoesCatalogEntry[] = Array.from({ length: 14 }, (_, index) => ({ id: `hatask.screen-${index}`, app: 'hatask', label: `Hatask 画面${index}`, icon: 'ti ti-apps', path: '/hatask' }));
+		const view = mount([{ id: 'daily', hidden: false }], [], true, undefined, entries, { width: 390, height: 700, fitViewport: true });
+		await settle();
+		const launcher = view.target.querySelector('section[aria-label="Favorite App"]')!;
+		expect(launcher.querySelectorAll('button')).toHaveLength(8);
+		const calls = [loaders.daily.mock.calls.length, loaders.planner.mock.calls.length, loaders.journal.mock.calls.length, loaders.reading.mock.calls.length];
+		view.resize(390, 300);
+		await settle();
+		expect(launcher.querySelectorAll('button')).toHaveLength(4);
+		button(launcher, '[aria-label="すべての App"]').click();
+		expect(view.allApps).toHaveBeenCalledOnce();
+		expect([loaders.daily.mock.calls.length, loaders.planner.mock.calls.length, loaders.journal.mock.calls.length, loaders.reading.mock.calls.length]).toEqual(calls);
+		view.resize(1000, 700);
+		await settle();
+		expect(launcher.querySelectorAll('button')).toHaveLength(13);
+	});
+
+	test('概要でも日次非表示と個別カードの表示順を保つ', async () => {
+		prepareInlineSources();
+		const order: HatagoesCardV3Id[] = ['reading', 'schedule', 'mood', 'daily', 'flower', 'todo', 'meal', 'issues'];
+		const view = mount([{ id: 'reading', hidden: false }, { id: 'schedule', hidden: false }, { id: 'mood', hidden: false }], [], true, order, [], { width: 390, height: 600, fitViewport: true });
+		await settle();
+		expect(view.target.querySelector('section[aria-label="きょうの記録"]')).toBeNull();
+		expect([...view.target.querySelectorAll('[data-card]')].map(element => element.getAttribute('data-card'))).toEqual(['reading', 'schedule', 'mood']);
+		button(view.target, '[data-card="reading"] button').click(); await settle();
+		expect(view.navigated).toEqual([]);
+		button(view.target, '.hgh-quick-book').click();
+		expect(view.navigated).toEqual(['/hatady?tab=collection&hgId=book-1']);
+		expect(loaders.flower).not.toHaveBeenCalled();
+	});
+
+	test('画面内の操作も保存中・再取得中は無効で、水やり成功後は古い日次応答でも再送しない', async () => {
+		prepareInlineSources();
+		const view = mount([{ id: 'daily', hidden: false }], ['todo-1'], true, undefined, [], { width: 390, fitViewport: true, busyActions: ['mood', 'meal', 'water', 'reading'] });
+		await settle();
+		for (const [id, selector] of [['water', '.hgh-quick-action'], ['mood', '.hgh-quick-moods button'], ['meal', '.hgh-quick-meals button'], ['todo', '.hgh-quick-check'], ['reading', '.hgh-quick-action']]) {
+			button(view.target, `[data-ritual="${id}"]`).click(); await settle();
+			expect(button(view.target, `[data-selected-ritual="${id}"] ${selector}`).disabled).toBe(true);
+			button(view.target, `[data-selected-ritual="${id}"] ${selector}`).click();
+		}
+		expect([view.moods, view.meals, view.toggled, view.waters, view.readings]).toEqual([[], [], [], [], []]);
+		view.busyActions.value = []; button(view.target, '[data-ritual="water"]').click(); await settle();
+		button(view.target, '.hgh-quick-action').click();
+		view.home.value?.markWatered('2026-10-03'); await settle();
+		view.revision.value++; await settle();
+		expect(button(view.target, '.hgh-quick-action').disabled).toBe(true);
+		button(view.target, '.hgh-quick-action').click();
+		expect(view.waters).toEqual(['2026-10-03']);
+		button(view.target, '[data-ritual="mood"]').click(); await settle();
+		const mood = button(view.target, '.hgh-quick-moods button'); mood.focus();
+		let finishJournal: ((data: { today: string; week: never[]; meals: never[] }) => void) | undefined;
+		loaders.journal.mockImplementationOnce(() => new Promise(resolve => { finishJournal = resolve; }));
+		view.revision.value++; await settle();
+		expect(button(view.target, '.hgh-quick-moods button')).toBe(mood);
+		expect(mood.disabled).toBe(true);
+		expect(window.document.activeElement).toBe(mood);
+		if (!finishJournal) throw new Error('Journal refresh did not start');
+		finishJournal({ today: '2026-10-03', week: [], meals: [] }); await settle();
+		expect(mood.disabled).toBe(false);
+	});
+
 	test('上部装飾は本文のスクロール領域を抜けてヘッダーと同じ外枠に表示する', async () => {
 		prefer.r.animation.value = true;
 		vi.spyOn(window, 'matchMedia').mockReturnValue(Object.assign(new EventTarget(), { matches: false }) as MediaQueryList);

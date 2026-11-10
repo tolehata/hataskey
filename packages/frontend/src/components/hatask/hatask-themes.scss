@@ -241,6 +241,25 @@
   --bg-image: radial-gradient(circle at 57% 24px, #ffe9b8 0 13px, #ffcf7a44 14px, transparent 70px), radial-gradient(ellipse at 0% 100%, #6b3fa066, transparent 60%), linear-gradient(180deg, #1e1530, #120c1a);
   --bg-size: auto;
 }
+/* Christmas is a HataGoes home palette; standalone Hatask themes stay unchanged. */
+.htk-theme-preview[data-theme='christmas'][data-mode],
+[data-hatask-theme][data-hatask-mode][data-hatask-theme='christmas'] {
+  --bg: #f8f4ea; --surface: #fffdf7; --fg: #26382e; --fg-2: #5f6e62; --fg-3: #6c7b6f;
+  --rule: #dfdfcf; --accent: #a72e43; --accent-ink: #a72e43; --on-accent: #ffffff;
+  --rail-paper: var(--bg); --aside-paper: var(--bg);
+  --shadow: 0 20px 40px -28px #31473366;
+  --card-radius: 24px; --case-radius: 999px; --control-radius: 999px;
+  --htk-on-ink: var(--on-accent);
+  --bg-image: radial-gradient(ellipse at 92% 0%, #e9bd5e80, transparent 52%), radial-gradient(ellipse at 0% 82%, #73a58a66, transparent 56%), radial-gradient(ellipse at 100% 78%, #ce7d8a38, transparent 42%), linear-gradient(145deg, #fbf6e9, #edf3ed);
+  --bg-size: auto;
+}
+.htk-theme-preview[data-theme='christmas'][data-mode][data-mode='dark'],
+[data-hatask-theme][data-hatask-mode][data-hatask-theme='christmas'][data-hatask-mode='dark'] {
+  --bg: #172923; --surface: #21372e; --fg: #f6f1e5; --fg-2: #c8d2c7; --fg-3: #aebcad;
+  --rule: #49604f; --accent: #f28c96; --accent-ink: #f28c96; --on-accent: #2b1b20;
+  --shadow: 0 20px 40px -28px #0008;
+  --bg-image: radial-gradient(ellipse at 8% 0%, #b3873526, transparent 44%), radial-gradient(ellipse at 100% 85%, #527c7044, transparent 58%), linear-gradient(155deg, #152a23, #10201b);
+}
 .htk-root[data-theme]:not([data-theme='akatsuki']) :is(.hak-desktop-case, .hak-mobile-case, .hak-bottom-case, .hak-focus-options, .hak-search-results, .hak-fab-sheet) { border-radius: var(--case-radius); border-color: var(--rule); background: var(--surface); box-shadow: var(--shadow); }
 .htk-root[data-theme]:not([data-theme='akatsuki']) :is(.hak-rail-tab, .hak-focus-option, .hak-mobile-tab, .hak-action-button, .hak-small-button, .hak-suggestion, .hak-rich-status) { border-radius: var(--control-radius); }
 .htk-root[data-theme]:not([data-theme='akatsuki']) :is(.hak-stats, .hak-side-case, .hak-focus-panel, .hak-favorites-editor) { border-radius: var(--card-radius); border-color: var(--rule); box-shadow: var(--shadow); }

@@ -3,6 +3,12 @@ import type { HatagoesApp } from './hatagoes-catalog.js';
 
 export type HatagoesSettingHit = { app: HatagoesApp; section: string; label: string; keywords: readonly string[] };
 
+/** Home-only themes belong to the local settings panel, not an embedded app. */
+export const HATAGOES_HOME_THEME_SEARCH_TERMS = [
+	'ホーム専用テーマ', 'テーマ', '見た目', '明暗', 'ダークモード',
+	'ハロウィン', 'halloween', 'クリスマス', 'christmas', '雪', 'snowfall',
+] as const;
+
 /** Every section maps to an existing setting target in its owning app. */
 export const HATAGOES_SETTING_INDEX = [
 	{ app: 'hatask', section: 'theme', label: 'デザインテーマ', keywords: ['テーマ', 'あかつき', 'こけ', 'きせつ', 'かしん', 'すり', 'ハタキュ'] },

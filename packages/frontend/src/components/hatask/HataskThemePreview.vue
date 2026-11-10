@@ -2,7 +2,7 @@
 <template>
 <div class="htk-theme-preview" :class="$style.preview" :data-theme="theme" :data-mode="mode" :style="theme === 'hatakyu' ? getHataskHatakyuStyle() : undefined" aria-hidden="true">
 	<div :class="$style.rail"><i v-for="n in 4" :key="n"></i></div>
-	<div :class="$style.header">Hatask<span></span></div>
+	<div :class="$style.header">{{ app === 'hatagoes' ? 'HataGoes' : 'Hatask' }}<span></span></div>
 	<div :class="$style.content"><div :class="$style.tabs"><i></i><i></i><i></i></div><div :class="$style.card"><b></b><span></span><span></span><i></i></div></div>
 	<div :class="$style.side"><i></i><i></i><i></i></div>
 </div>
@@ -10,8 +10,9 @@
 
 <script setup lang="ts">
 import type { HataskPlannerTheme } from './hatask-planner-types.js';
+import type { HatagoesTheme } from '@/utility/hatagoes-preferences.js';
 import { getHataskHatakyuStyle } from '@/utility/hatask-theme.js';
-defineProps<{ theme: HataskPlannerTheme; mode: 'light' | 'dark' }>();
+withDefaults(defineProps<{ theme: HataskPlannerTheme | HatagoesTheme; mode: 'light' | 'dark'; app?: 'hatask' | 'hatagoes' }>(), { app: 'hatask' });
 </script>
 
 <style lang="scss" src="./hatask-themes.scss"></style>
@@ -19,6 +20,9 @@ defineProps<{ theme: HataskPlannerTheme; mode: 'light' | 'dark' }>();
 .preview { --bg: #fff3ec; --surface: #fff7f2; --fg: #2b1f2c; --rule: #e9d4d8; --accent: #b02e56; --rail-paper: #f6e5ef; --card-radius: 8px; --case-radius: 8px; --shadow: 0 2px 6px #50324618; display: grid; grid-template-columns: 16px minmax(0, 1fr) 30px; grid-template-rows: 19px 68px; gap: 7px; box-sizing: border-box; min-width: 0; padding: 9px; border-radius: 9px; background: var(--bg); color: var(--fg); overflow: hidden; }
 .preview[data-theme='akatsuki'] { background: linear-gradient(135deg, #ffdac5, #f6e5ef, #eaf0ff); }
 .preview[data-theme='koke'] { background: var(--bg-image), var(--bg); }
+.preview[data-theme='christmas'] { position: relative; background: var(--bg-image), var(--bg); }
+.preview[data-theme='christmas']::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 12% 18%, var(--preview-snow, #ffffff) 0 1.5px, transparent 2px), radial-gradient(circle at 73% 12%, var(--preview-snow, #ffffff) 0 1px, transparent 1.5px), radial-gradient(circle at 91% 59%, var(--preview-snow, #ffffff) 0 1.5px, transparent 2px), radial-gradient(circle at 39% 83%, var(--preview-snow, #ffffff) 0 1px, transparent 1.5px); }
+.preview[data-theme='christmas'][data-mode='light'] { --preview-snow: #7d9cae; }
 .preview[data-theme='akatsuki'][data-mode='dark'] { --surface: #302035; --fg: #f6ecf3; --rule: #654052; --accent: #ff7fa3; --rail-paper: #271b2e; background: linear-gradient(135deg, #4e2836, #1b1424, #291c33); }
 .rail { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-block: 5px; background: var(--rail-paper); border-radius: 3px; }
 .rail i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }

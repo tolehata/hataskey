@@ -21,7 +21,7 @@ export const HATAGOES_HOME_CARDS_V3 = [
 ] as const;
 export type HatagoesCardV3Id = (typeof HATAGOES_HOME_CARDS_V3)[number]['id'];
 export type HatagoesCardV3 = { id: HatagoesCardV3Id; hidden: boolean };
-export const HATAGOES_THEMES = ['akatsuki', 'koke', 'kisetsu', 'kashin', 'suri', 'hatakyu', 'halloween'] as const;
+export const HATAGOES_THEMES = ['akatsuki', 'koke', 'kisetsu', 'kashin', 'suri', 'hatakyu', 'halloween', 'christmas'] as const;
 export type HatagoesTheme = (typeof HATAGOES_THEMES)[number];
 export type HatagoesHomeTheme = { theme: HatagoesTheme; darkMode: boolean; autoTheme: boolean };
 const scope = ['client', 'hatagoes'];

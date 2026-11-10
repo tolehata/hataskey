@@ -4,13 +4,13 @@
 	<header :class="$style.header"><h1>HataGoes 設定</h1><p>ホームの見た目と、よく使う画面を整えます。</p></header>
 	<p v-if="!ready" :class="$style.status">設定を読み込んでいます。</p>
 	<p v-if="error" :class="$style.error" role="alert">設定を取得・保存できませんでした。<button type="button" @click="emit('retry')">再試行</button></p>
-	<section v-if="matches('ホーム専用テーマ', 'テーマ', '見た目', '明暗', 'ダークモード', 'ハロウィン', 'halloween')" :class="[$style.panel, $style.themePanel]" aria-label="ホーム専用テーマ">
+	<section v-if="matches(...HATAGOES_HOME_THEME_SEARCH_TERMS)" :class="[$style.panel, $style.themePanel]" aria-label="ホーム専用テーマ">
 		<div :class="$style.panelHeader"><div><h2>ホーム専用テーマ</h2><p>HataGoes のホームだけに適用されます。</p></div><i class="ti ti-palette" aria-hidden="true"></i></div>
 		<div :class="$style.carousel" role="group" aria-label="ホームのデザインテーマ" @keydown.left.prevent="moveTheme(-1)" @keydown.right.prevent="moveTheme(1)">
 			<button type="button" :class="$style.arrow" aria-label="前のテーマ" :disabled="!ready || saving || themeIndex === 0" @click="moveTheme(-1)"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
 			<div :class="$style.viewport" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd" @touchcancel="touchStart = null" @click.capture="guardSwipeClick">
 				<button v-for="(id, index) in HATAGOES_THEMES" :key="id" type="button" :class="$style.themeCard" :data-theme="id" :style="{ '--offset': `${(index - themeIndex) * 78}%`, '--scale': index === themeIndex ? 1 : 0.8, zIndex: index === themeIndex ? 3 : 2 }" :aria-label="`${themeNames[id]} テーマ`" :aria-pressed="theme.theme === id" :aria-hidden="Math.abs(index - themeIndex) > 1" :tabindex="Math.abs(index - themeIndex) > 1 ? -1 : 0" :disabled="!ready || saving" @click="chooseTheme(id)">
-					<HataskThemePreview :theme="id" :mode="previewMode" :class="$style.preview"/>
+					<HataskThemePreview :theme="id" :mode="previewMode" app="hatagoes" :class="$style.preview"/>
 					<strong>{{ themeNames[id] }}</strong><small><template v-if="id === 'halloween' && isOctober">10月のおすすめ · </template>{{ themeDescriptions[id] }}</small>
 					<span :class="$style.selection"><i :class="theme.theme === id ? 'ti ti-check' : 'ti ti-circle'" aria-hidden="true"></i>{{ theme.theme === id ? '選択中' : '選ぶ' }}</span>
 				</button>
@@ -33,21 +33,27 @@
 			<div :class="$style.previewMode" role="group" aria-label="配置プレビューの画面幅"><button type="button" :aria-pressed="cardPreviewMode === 'desktop'" @click="chooseCardPreviewMode('desktop')">PC</button><button type="button" :aria-pressed="cardPreviewMode === 'mobile'" @click="chooseCardPreviewMode('mobile')">スマホ</button></div>
 			<div :class="$style.cardOrderTools"><p :class="$style.previewNote">配置イメージ · 内容はサンプルです。{{ cardPreviewMode === 'mobile' ? 'スマホでは矢印で順番を変えられます。' : 'ハンドルをドラッグ、または矢印で順番を変えられます。' }}</p><button type="button" :class="$style.resetOrder" :disabled="!readyToEdit || isDefaultCardOrder" @click="resetCardOrder"><i class="ti ti-restore" aria-hidden="true"></i>並び順をリセット</button></div>
 			<p :class="$style.previewNote">表示・非表示はそのままです。</p>
-			<p v-if="cardPreviewMode === 'mobile'" :class="$style.previewNote">モバイルでは5つの記録を「きょうの記録」にまとめます。個別カードはPCプレビューで設定できます。</p>
+			<p v-if="groupedDaily" :class="$style.previewNote">5つの記録は「きょうの記録」にまとめます。非表示にすると、個別カードを設定できます。</p>
 			<p v-if="draggedCardId" :class="$style.dragStatus" role="status" aria-live="polite">{{ dragTargetId ? `「${cardName(draggedCardId)}」を「${cardName(dragTargetId)}」の前へ` : `「${cardName(draggedCardId)}」を移動中` }}</p>
-			<div ref="cardPreviewEl" :class="$style.cardPreview" :data-preview-mode="cardPreviewMode" :data-half-pair="mobileHalfPair" :data-flower-pair="mobileFlowerPair" aria-label="現在のホームの並び" @dragover.prevent.self="clearCardDragTarget" @drop.prevent="cancelCardDrag">
+			<div ref="cardPreviewEl" :class="$style.cardPreview" :data-preview-mode="cardPreviewMode" aria-label="現在のホームの並び" @dragover.prevent.self="clearCardDragTarget" @drop.prevent="cancelCardDrag">
 				<svg v-if="draggedCardId && dragTargetId && dragPath" :class="$style.dragTrail" :viewBox="`0 0 ${dragTrailSize.width} ${dragTrailSize.height}`" aria-hidden="true"><defs><marker id="hatagoes-card-drag-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M 0 0 L 9 4.5 L 0 9 z" fill="currentColor"/></marker></defs><path :d="dragPath" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 5" marker-end="url(#hatagoes-card-drag-arrow)"/></svg>
-				<div v-if="cardPreviewMode === 'desktop'" :class="$style.previewLauncher" data-preview-launcher><strong><i class="ti ti-apps" aria-hidden="true"></i>Favorite App</strong><div aria-hidden="true"><span v-for="(icon, index) in previewLauncherIcons" :key="index"><i :class="icon"></i></span></div><small>すべての App</small></div>
 				<template v-for="card in previewCards" :key="card.id">
-				<article :class="[$style.previewCard, draggedCardId === card.id && $style.dragSource, dragTargetId === card.id && $style.dragTarget]" :data-card="card.id" :title="cardInfo[card.id].description" @dragover.prevent="previewCardDragOver(card.id)" @drop.prevent.stop="dropCard(card.id)">
+				<article :class="[$style.previewCard, draggedCardId === card.id && $style.dragSource, dragTargetId === card.id && $style.dragTarget]" :data-card="card.id" :data-wide="previewWideIds.has(card.id)" :title="cardInfo[card.id].description" @dragover.prevent="previewCardDragOver(card.id)" @drop.prevent.stop="dropCard(card.id)">
 					<div :class="$style.previewCardHead"><button type="button" :class="$style.dragHandle" :draggable="ready && !saving" :disabled="!ready || saving" :aria-label="`${cardName(card.id)}をドラッグして並べ替え`" @dragstart="startCardDrag(card.id, $event)" @dragend="cancelCardDrag"><i class="ti ti-grip-vertical" aria-hidden="true"></i></button><i :class="cardInfo[card.id].icon" aria-hidden="true"></i><strong>{{ cardName(card.id) }}</strong><label :class="$style.cardVisibility"><input type="checkbox" :checked="true" :disabled="!ready || saving" :aria-label="`${cardName(card.id)}を表示`" @change="toggleCard(card.id)"/><span>表示</span></label></div>
-					<div v-if="cardPreviewMode === 'mobile' && card.id === 'daily'" :class="$style.previewDailyRows" aria-label="きょうの記録にまとめる項目"><div v-for="item in previewRituals" :key="item.label"><i :class="item.icon" aria-hidden="true"></i><span>{{ item.label }}</span><i class="ti ti-chevron-down" aria-hidden="true"></i></div></div>
+					<template v-if="card.id === 'daily'">
+						<div :class="$style.previewDailyRows" aria-label="きょうの記録にまとめる項目"><div v-for="item in previewRituals" :key="item.label" :data-selected="previewQuickCards.some(id => id === item.id)"><i :class="item.icon" aria-hidden="true"></i><span>{{ item.label }}</span></div></div>
+						<div :class="$style.previewQuickGroup" :data-single="previewQuickCards.length === 1" data-preview-quick-group><div v-for="id in previewQuickCards" :key="id" :class="$style.previewQuick" :data-preview-quick="id" aria-hidden="true"><i :class="cardInfo[id].icon"></i><span :class="$style.previewQuickCopy"><strong>{{ previewQuickName(id) }}</strong><span></span></span><span :class="$style.previewQuickAction">{{ id === 'flower' ? '水やり' : '記録' }}</span></div></div>
+					</template>
+					<div v-else-if="card.id === 'schedule' || card.id === 'issues'" :class="$style.previewSummary" aria-hidden="true"><span></span><span></span></div>
 					<div v-else :class="$style.previewSketch" aria-hidden="true"><span></span><span></span></div>
 					<div :class="$style.previewActions"><button type="button" :disabled="!ready || saving || !canMoveVisible(card.id, -1)" :aria-label="`${cardName(card.id)}を前へ`" @click="moveVisibleCard(card.id, -1)"><i class="ti ti-arrow-left" aria-hidden="true"></i></button><button type="button" :disabled="!ready || saving || !canMoveVisible(card.id, 1)" :aria-label="`${cardName(card.id)}を後へ`" @click="moveVisibleCard(card.id, 1)"><i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
 				</article>
 				</template>
+				<div v-if="!groupedDaily && previewQuickCards.length" :class="$style.previewQuickGroup" :data-single="previewQuickCards.length === 1" data-preview-quick-group data-separate="true"><div v-for="id in previewQuickCards" :key="id" :class="$style.previewQuick" :data-preview-quick="id" aria-hidden="true"><i :class="cardInfo[id].icon"></i><span :class="$style.previewQuickCopy"><strong>{{ previewQuickName(id) }}</strong><span></span></span><span :class="$style.previewQuickAction">{{ id === 'flower' ? '水やり' : '記録' }}</span></div></div>
 				<p v-if="!previewCards.length" :class="$style.previewEmpty">表示するカードはありません</p>
-				<div v-if="cardPreviewMode === 'mobile'" :class="[$style.previewLauncher, $style.previewLauncherMobile]" data-preview-launcher><strong><i class="ti ti-apps" aria-hidden="true"></i>Favorite App</strong><div aria-hidden="true"><span v-for="(icon, index) in previewLauncherIcons.slice(0, 7)" :key="index"><i :class="icon"></i></span><span><i class="ti ti-layout-grid"></i></span></div></div>
+				<div v-if="cardPreviewMode === 'desktop'" :class="$style.previewWorkspace" data-preview-workspace aria-hidden="true"><div><strong><i class="ti ti-checkbox" aria-hidden="true"></i>ToDo</strong><span :class="$style.previewTodoRows"><span v-for="index in 2" :key="index" data-preview-todo-row><i class="ti ti-square" aria-hidden="true"></i><span></span></span></span></div><div><strong><i class="ti ti-clock" aria-hidden="true"></i>集中タイマー<i class="ti ti-settings" :class="$style.previewTimerSettings" aria-hidden="true"></i></strong><span :class="$style.previewTimer">25:00</span><span :class="$style.previewTimerControl"><i class="ti ti-player-play" aria-hidden="true"></i></span></div></div>
+				<div v-if="cardPreviewMode === 'desktop'" :class="$style.previewLauncher" data-preview-launcher><strong><i class="ti ti-apps" aria-hidden="true"></i>Favorite App</strong><div aria-hidden="true"><span v-for="(icon, index) in previewLauncherIcons" :key="index"><i :class="icon"></i></span></div><small>すべての App</small></div>
+				<div v-if="cardPreviewMode === 'mobile'" :class="[$style.previewLauncher, $style.previewLauncherMobile]" data-preview-launcher><strong><i class="ti ti-apps" aria-hidden="true"></i>Favorite App</strong><div aria-hidden="true"><span v-for="(icon, index) in previewLauncherIcons.slice(0, 3)" :key="index"><i :class="icon"></i></span><span><i class="ti ti-layout-grid"></i></span></div></div>
 			</div>
 			<div v-if="hiddenCards.length" :class="$style.hiddenCards"><h3>非表示のカード</h3><div><label v-for="card in hiddenCards" :key="card.id"><input type="checkbox" :checked="false" :disabled="!ready || saving" :aria-label="`${cardName(card.id)}を表示`" @change="toggleCard(card.id)"/><i :class="cardInfo[card.id].icon" aria-hidden="true"></i>{{ cardName(card.id) }}を戻す</label></div></div>
 		</section>
@@ -64,7 +70,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import type { HatagoesCard, HatagoesCardV3, HatagoesHomeTheme, HatagoesTheme } from '@/utility/hatagoes-preferences.js';
 import { HATAGOES_HOME_CARDS_V3, HATAGOES_THEMES, normalizeHatagoesCardsV3 } from '@/utility/hatagoes-preferences.js';
-import { searchHatagoesSettings } from '@/utility/hatagoes-settings-search.js';
+import { HATAGOES_HOME_THEME_SEARCH_TERMS, searchHatagoesSettings } from '@/utility/hatagoes-settings-search.js';
+import { hatagoesHomeOverviewRows } from '@/utility/hatagoes-home-layout.js';
 import { store } from '@/store.js';
 import HataskThemePreview from '@/components/hatask/HataskThemePreview.vue';
 import HataAppLogo from '@/components/HataAppLogo.vue';
@@ -72,15 +79,15 @@ import HataAppWordmark from '@/components/HataAppWordmark.vue';
 
 const props = defineProps<{ pins: string[]; appPins?: string[]; availableApps?: readonly HatagoesApp[]; cards: HatagoesCard[]; cardsV3?: HatagoesCardV3[]; theme: HatagoesHomeTheme; ready: boolean; saving: boolean; error: boolean; screens: readonly HatagoesCatalogEntry[]; monochrome?: boolean }>();
 const emit = defineEmits<{ save: [key: 'pins' | 'cardsV3' | 'theme', value: unknown]; retry: []; appSettings: [app: HatagoesApp, section?: string]; editAppPins: []; navigate: [path: string] }>();
-const themeNames = { akatsuki: '暁', koke: '苔', kisetsu: '季', kashin: '花信', suri: '刷', hatakyu: 'ハタキュ', halloween: 'ハロウィン' };
-const themeDescriptions = { akatsuki: '夜明けのやわらかな光', koke: '森の静けさと深い緑', kisetsu: '和紙と墨の、移ろう四季', kashin: '花の便りのような明るさ', suri: '活版印刷の力強さ', hatakyu: 'コルクボードとメモ', halloween: 'かぼちゃ色と夜の紫' };
+const themeNames: Record<HatagoesTheme, string> = { akatsuki: '暁', koke: '苔', kisetsu: '季', kashin: '花信', suri: '刷', hatakyu: 'ハタキュ', halloween: 'ハロウィン', christmas: 'クリスマス' };
+const themeDescriptions: Record<HatagoesTheme, string> = { akatsuki: '夜明けのやわらかな光', koke: '森の静けさと深い緑', kisetsu: '和紙と墨の、移ろう四季', kashin: '花の便りのような明るさ', suri: '活版印刷の力強さ', hatakyu: 'コルクボードとメモ', halloween: 'かぼちゃ色と夜の紫', christmas: '雪の白と深い緑' };
 const isOctober = new Date().getMonth() === 9;
 const appNames = { hatask: 'Hatask', hatady: 'Hatady', hatafeed: 'HataFeed' };
 const cardName = (id: HatagoesCardV3['id']) => HATAGOES_HOME_CARDS_V3.find(card => card.id === id)?.label;
 const settingCards = computed(() => normalizeHatagoesCardsV3(props.cardsV3, props.cards));
 const ritualCardIds: HatagoesCardV3['id'][] = ['mood', 'meal', 'todo', 'flower', 'reading'];
-const mobileDaily = computed(() => cardPreviewMode.value === 'mobile' && settingCards.value.some(card => card.id === 'daily' && !card.hidden));
-const hiddenCards = computed(() => settingCards.value.filter(card => card.hidden && (!mobileDaily.value || !ritualCardIds.includes(card.id))));
+const groupedDaily = computed(() => settingCards.value.some(card => card.id === 'daily' && !card.hidden));
+const hiddenCards = computed(() => settingCards.value.filter(card => card.hidden && (!groupedDaily.value || !ritualCardIds.includes(card.id))));
 const settingsEl = ref<HTMLElement | null>(null);
 const cardPreviewMode = ref<'desktop' | 'mobile'>('desktop');
 let cardPreviewModeTouched = false;
@@ -110,24 +117,25 @@ const dragTrailSize = ref({ width: 1, height: 1 });
 const cardPreviewEl = ref<HTMLElement | null>(null);
 const defaultCardIds = HATAGOES_HOME_CARDS_V3.map(card => card.id).join(',');
 const isDefaultCardOrder = computed(() => settingCards.value.map(card => card.id).join(',') === defaultCardIds);
-const mobileDefaultIds: HatagoesCardV3['id'][] = ['daily', 'schedule', 'todo', 'mood', 'flower', 'reading', 'meal', 'issues'];
-const orderedCards = computed(() => cardPreviewMode.value === 'mobile' && settingCards.value.map(card => card.id).join(',') === defaultCardIds
-	? [...settingCards.value].sort((a, b) => mobileDefaultIds.indexOf(a.id) - mobileDefaultIds.indexOf(b.id)) : settingCards.value);
-const previewCards = computed(() => orderedCards.value.filter(card => !card.hidden && (!mobileDaily.value || !ritualCardIds.includes(card.id))));
-const mobileHalfPair = computed(() => {
-	if (!mobileDaily.value) return false;
-	const visible = previewCards.value.map(card => card.id);
-	return visible.includes('schedule') && visible.includes('issues') && Math.abs(visible.indexOf('schedule') - visible.indexOf('issues')) === 1;
+const previewCards = computed(() => settingCards.value.filter(card => !card.hidden && (!groupedDaily.value || !ritualCardIds.includes(card.id))));
+const previewQuickCards = computed(() => {
+	const available = groupedDaily.value ? ritualCardIds : previewCards.value.filter(card => ritualCardIds.includes(card.id)).map(card => card.id);
+	return [...new Set([...(['flower', 'mood'] as const), ...available])].filter(id => available.includes(id)).slice(0, 2);
 });
-const mobileFlowerPair = computed(() => {
-	if (cardPreviewMode.value !== 'mobile' || mobileDaily.value) return false;
-	const visible = previewCards.value.map(card => card.id);
-	return visible.includes('flower') && visible.includes('reading') && Math.abs(visible.indexOf('flower') - visible.indexOf('reading')) === 1;
-});
+const previewWideIds = computed(() => new Set([
+	...(cardPreviewMode.value === 'mobile' && groupedDaily.value ? ['schedule', 'issues'] : []),
+	...hatagoesHomeOverviewRows(
+		groupedDaily.value,
+		settingCards.value.findIndex(card => card.id === 'daily'),
+		[],
+		previewCards.value.filter(card => card.id !== 'daily').map(card => ({ id: card.id, label: '', summary: '', icon: '', path: '', order: settingCards.value.findIndex(item => item.id === card.id) })),
+	).flatMap(row => row.daily ? ['daily'] : row.cards.length === 1 ? [row.cards[0].id] : []),
+]));
 const cardInfo: Record<HatagoesCardV3['id'], { icon: string; description: string; compact?: boolean; wide?: boolean }> = {
 	daily: { icon: 'ti ti-chart-donut-3', description: '今日の5つの記録', wide: true }, schedule: { icon: 'ti ti-calendar-event', description: 'いまの予定と次の予定' }, flower: { icon: 'ti ti-flower', description: 'おはなの成長', compact: true }, todo: { icon: 'ti ti-checkbox', description: '優先度の高いToDo' }, mood: { icon: 'ti ti-mood-smile', description: '今日のきもち', compact: true }, meal: { icon: 'ti ti-soup', description: '今日のごはん', compact: true }, reading: { icon: 'ti ti-book-2', description: '読みかけの本', compact: true }, issues: { icon: 'ti ti-message-report', description: '自分のイシューを優先' },
 };
-const previewRituals = [{ label: 'きもち', icon: 'ti ti-mood-smile' }, { label: 'ごはん', icon: 'ti ti-soup' }, { label: 'ToDo', icon: 'ti ti-checkbox' }, { label: '水やり', icon: 'ti ti-droplet' }, { label: '読書', icon: 'ti ti-book-2' }];
+const previewRituals = [{ id: 'mood', label: 'きもち', icon: 'ti ti-mood-smile' }, { id: 'meal', label: 'ごはん', icon: 'ti ti-soup' }, { id: 'todo', label: 'ToDo', icon: 'ti ti-checkbox' }, { id: 'flower', label: '水やり', icon: 'ti ti-droplet' }, { id: 'reading', label: '読書', icon: 'ti ti-book-2' }];
+const previewQuickName = (id: HatagoesCardV3['id']) => id === 'flower' ? 'おはな' : previewRituals.find(item => item.id === id)?.label;
 const previewLauncherIcons = ['ti ti-calendar-event', 'ti ti-checkbox', 'ti ti-mood-smile', 'ti ti-soup', 'ti ti-flower', 'ti ti-book-2', 'ti ti-message-report', 'ti ti-trophy', 'ti ti-palette', 'ti ti-bell', 'ti ti-user', 'ti ti-settings'];
 const search = ref('');
 const themeIndex = computed(() => Math.max(0, HATAGOES_THEMES.indexOf(props.theme.theme)));
@@ -138,7 +146,7 @@ const visibleSettingsApps = computed(() => allowedApps.value.filter(app => match
 const searchHits = computed(() => searchHatagoesSettings(search.value, allowedApps.value));
 const hasResults = computed(() => (!!props.appPins && matches('Appピン', 'アプリピン', 'お気に入り', 'hatask app', 'hataskey app', '＋メニュー'))
 	|| matches('ホームのカード', 'カード', '並べ替え', '非表示', 'きょうの記録')
-	|| matches('ホーム専用テーマ', 'テーマ', '見た目', '明暗', 'ダークモード', 'ハロウィン', 'halloween')
+	|| matches(...HATAGOES_HOME_THEME_SEARCH_TERMS)
 	|| matches('アカウント', 'プロフィール', 'account', 'profile')
 	|| matches('通知設定', '通知配信', 'プッシュ通知', 'notification')
 	|| visibleSettingsApps.value.length > 0 || searchHits.value.length > 0);
@@ -187,7 +195,7 @@ function canMoveVisible(id: HatagoesCardV3['id'], delta: number): boolean {
 function moveVisibleCard(id: HatagoesCardV3['id'], delta: number): void {
 	if (!readyToEdit.value || !canMoveVisible(id, delta)) return;
 	const adjacent = previewCards.value[previewCards.value.findIndex(card => card.id === id) + delta];
-	const copy = [...(mobileDaily.value ? settingCards.value : orderedCards.value)];
+	const copy = [...settingCards.value];
 	const from = copy.findIndex(card => card.id === id), to = copy.findIndex(card => card.id === adjacent.id);
 	[copy[from], copy[to]] = [copy[to], copy[from]];
 	emit('save', 'cardsV3', copy);
@@ -232,7 +240,7 @@ function dropCard(targetId: HatagoesCardV3['id']): void {
 	const id = draggedCardId.value;
 	cancelCardDrag();
 	if (!readyToEdit.value || !id || id === targetId) return;
-	const copy = [...(mobileDaily.value ? settingCards.value : orderedCards.value)];
+	const copy = [...settingCards.value];
 	const from = copy.findIndex(card => card.id === id);
 	if (from < 0 || copy[from].hidden) return;
 	const [card] = copy.splice(from, 1);
@@ -315,9 +323,10 @@ function toggleCard(id: string) { if (readyToEdit.value) emit('save', 'cardsV3',
 .resetOrder i { color: var(--s-accent); font-size: 16px; }
 .dragStatus { margin: 8px 0 0; color: var(--s-accent); font-size: 12px; font-weight: 700; }
 .previewNote { margin: 8px 0 0; color: var(--s-muted); font-size: 11px; }
-.cardPreview { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-rows: minmax(58px, auto); gap: 7px; min-height: 80px; margin-top: 10px; padding: 10px; border: 1px solid var(--s-rule); border-radius: 14px; background: var(--s-bg); }
+.cardPreview { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; grid-auto-rows: max-content; align-items: start; gap: 7px; min-height: 80px; margin-top: 10px; padding: 10px; border: 1px solid var(--s-rule); border-radius: 14px; background: var(--s-bg); }
+.cardPreview[data-preview-mode='mobile'] { max-width: 390px; margin-inline: auto; }
 .dragTrail { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; overflow: visible; color: var(--s-accent); pointer-events: none; filter: drop-shadow(0 1px 2px var(--s-bg)); }
-.previewLauncher { display: flex; align-items: center; gap: 6px; grid-column: span 12; min-width: 0; padding: 6px; border: 1px solid var(--s-rule); border-radius: 10px; background: var(--s-surface); }
+.previewLauncher { display: flex; align-items: center; gap: 6px; grid-column: 1 / -1; min-width: 0; padding: 6px; border: 1px solid var(--s-rule); border-radius: 10px; background: var(--s-surface); }
 .previewLauncher strong { display: flex; align-items: center; gap: 4px; flex: 0 0 84px; font: 400 10px/1.2 Righteous, var(--htk-font-head, sans-serif); }
 .previewLauncher strong i { color: var(--s-accent); font-size: 14px; }
 .previewLauncher > div { display: grid; flex: 1; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; min-width: 0; }
@@ -325,37 +334,58 @@ function toggleCard(id: string) { if (readyToEdit.value) emit('save', 'cardsV3',
 .previewLauncher small { flex: none; padding: 4px 6px; border: 1px solid var(--s-rule); border-radius: 999px; font-size: 9px; font-weight: 800; }
 .previewLauncherMobile { display: block; }
 .previewLauncherMobile strong { margin-bottom: 5px; }
-.previewLauncherMobile > div { display: flex; gap: 6px; overflow-x: auto; }
-.previewLauncherMobile > div span { flex: 0 0 34px; min-height: 34px; font-size: 16px; }
+.previewLauncherMobile > div { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.previewLauncherMobile > div span { min-height: 34px; font-size: 16px; }
 .previewLauncherMobile > div span:last-child { border: 1px dashed var(--s-rule); background: transparent; }
-.previewCard { position: relative; display: flex; flex-direction: column; min-width: 0; grid-column: span 4; padding: 6px; border: 1px solid var(--s-rule); border-radius: 10px; background: var(--s-surface); color: var(--s-fg); }
+.previewCard { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 6px; border: 1px solid var(--s-rule); border-radius: 10px; background: var(--s-surface); color: var(--s-fg); }
 .dragSource { border-style: dashed; border-color: var(--s-accent); opacity: .48; }
 .dragTarget { outline: 2px solid var(--s-accent); outline-offset: -2px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-accent) 20%, transparent); }
 .dragTarget::before { content: ''; position: absolute; z-index: 2; top: 4px; bottom: 4px; left: -4px; width: 4px; border-radius: 999px; background: var(--s-accent); }
 .cardPreview[data-preview-mode='mobile'] .dragTarget::before { top: -4px; right: 4px; bottom: auto; left: 4px; width: auto; height: 4px; }
-.previewCard[data-card='daily'] { grid-column: span 5; grid-row: span 2; }
-.previewCard[data-card='schedule'], .previewCard[data-card='todo'], .previewCard[data-card='mood'], .previewCard[data-card='meal'], .previewCard[data-card='reading'] { grid-column: span 4; }
-.previewCard[data-card='flower'] { grid-column: span 3; grid-row: span 2; }
-.previewCard[data-card='issues'] { grid-column: span 5; }
-.cardPreview[data-preview-mode='mobile'] .previewCard { grid-column: span 12; grid-row: auto; }
-.cardPreview[data-half-pair='true'] .previewCard[data-card='schedule'], .cardPreview[data-half-pair='true'] .previewCard[data-card='issues'] { grid-column: span 6; }
-.cardPreview[data-flower-pair='true'] .previewCard[data-card='flower'], .cardPreview[data-flower-pair='true'] .previewCard[data-card='reading'] { grid-column: span 6; }
-.previewCardHead { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.previewCard[data-wide='true'] { grid-column: 1 / -1; }
+.previewCardHead { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; min-width: 0; }
 .previewCardHead > i { color: var(--s-accent); font-size: 15px; }
 .previewCardHead strong { order: 1; flex: 0 0 100%; min-width: 0; font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
 .dragHandle { display: grid; place-items: center; flex: none; width: 28px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--s-muted); cursor: grab !important; }
 .dragHandle:disabled { cursor: default !important; }
 .cardVisibility { display: inline-flex; align-items: center; gap: 3px; flex: none; margin-left: auto; color: var(--s-muted); font-size: 10px; cursor: pointer; }
 .cardVisibility input, .hiddenCards input { margin: 0; accent-color: var(--s-accent); }
-.previewSketch { display: flex; flex: 1; flex-direction: column; justify-content: center; gap: 5px; min-height: 20px; padding: 7px 4px; }
+.previewSketch { display: flex; flex-direction: column; justify-content: center; gap: 5px; min-height: 20px; padding: 7px 4px; }
 .previewSketch span { display: block; width: 76%; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--s-accent) 15%, var(--s-surface)); }
 .previewSketch span + span { width: 48%; }
 .previewCard[data-card='daily'] .previewSketch span:first-child, .previewCard[data-card='flower'] .previewSketch span:first-child { width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(var(--s-accent) 0 62%, var(--s-rule) 62% 100%); }
 .previewCard[data-card='daily'] .previewSketch span:first-child::after, .previewCard[data-card='flower'] .previewSketch span:first-child::after { content: ''; display: block; width: 25px; height: 25px; margin: 4.5px; border-radius: 50%; background: var(--s-surface); }
-.previewDailyRows { display: flex; flex-direction: column; padding: 6px 4px; }
-.previewDailyRows > div { display: flex; align-items: center; gap: 6px; min-height: 30px; border-top: 1px solid var(--s-rule); font-size: 11px; }
-.previewDailyRows span { flex: 1; }
+.previewDailyRows { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 6px 4px; }
+.previewDailyRows > div { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 28px; font-size: 11px; }
+.previewDailyRows > div[data-selected='true'] { border-radius: 7px; background: color-mix(in srgb, var(--s-accent) 12%, var(--s-surface)); }
+.cardPreview[data-preview-mode='mobile'] .previewDailyRows > div { flex-direction: column; gap: 3px; min-height: 36px; }
 .previewDailyRows i { color: var(--s-accent); }
+.previewQuickGroup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px; margin: 0 4px 6px; }
+.previewQuickGroup[data-separate='true'] { grid-column: 1 / -1; margin: 0; }
+.previewQuickGroup[data-single='true'] { grid-template-columns: minmax(0, 1fr); }
+.cardPreview[data-preview-mode='mobile'] .previewQuickGroup { grid-template-columns: minmax(0, 1fr); }
+.previewQuick { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px; border: 1px solid var(--s-rule); border-radius: 8px; background: var(--s-surface); }
+.previewQuick > i { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 34px; height: 34px; color: var(--s-accent); font-size: 22px; }
+.previewQuick[data-preview-quick='flower'] > i { border: 3px solid var(--s-accent); border-right-color: var(--s-rule); border-radius: 50%; font-size: 17px; }
+.previewQuickCopy { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; }
+.previewQuickCopy strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
+.previewQuickCopy > span { width: 70%; height: 5px; border-radius: 99px; background: var(--s-rule); }
+.previewQuickAction { flex: none; padding: 6px 10px; border-radius: 7px; background: var(--s-accent); color: var(--on-accent, #fff); font-size: 11px; }
+.previewWorkspace { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 6px; }
+.previewWorkspace > div { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 8px; border: 1px solid var(--s-rule); border-radius: 8px; background: var(--s-surface); }
+.previewWorkspace strong { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.previewWorkspace strong > i { color: var(--s-accent); }
+.previewTodoRows { display: grid; align-content: start; gap: 8px; min-height: 52px; padding: 6px 4px; }
+.previewTodoRows > span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.previewTodoRows i { color: var(--s-accent); font-size: 14px; }
+.previewTodoRows > span > span { flex: 1; height: 4px; border-radius: 2px; background: var(--s-rule); }
+.previewTodoRows > span:last-child > span { flex: 0 1 60%; }
+.previewTimerSettings { margin-left: auto; }
+.previewTimer { text-align: center; font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.previewTimerControl { justify-self: center; padding: 3px 20px; border-radius: 7px; background: var(--s-accent); color: var(--on-accent, #fff); font-size: 12px; line-height: 1.2; }
+.previewSummary { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 20px; padding: 4px; }
+.previewSummary > span { width: 26%; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--s-accent) 15%, var(--s-surface)); }
+.previewSummary > span + span { width: 56%; }
 .previewActions { display: flex; justify-content: flex-end; gap: 2px; }
 .previewActions button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; background: var(--s-bg); color: var(--s-muted); }
 .previewActions button:hover:not(:disabled) { color: var(--s-accent); }

@@ -90,6 +90,41 @@ describe('HataGoes account preferences', () => {
 		expect(normalizeHatagoesTheme(theme)).toEqual(theme);
 		expect(normalizeHatagoesTheme({ theme: 'unknown', autoTheme: false })).toEqual({ theme: 'akatsuki', darkMode: false, autoTheme: false });
 	});
+	test.each([
+		{ darkMode: false, autoTheme: false },
+		{ darkMode: true, autoTheme: false },
+		{ darkMode: false, autoTheme: true },
+	])('persists and reloads Christmas independently with %j', async appearance => {
+		const saved = { theme: { theme: 'akatsuki', ...appearance }, cardsV3: [{ id: 'reading', hidden: true }], appPins: ['hatask.recipe'] };
+		api.mockReset().mockImplementation(async (endpoint: string, params: { scope: string[]; key?: string; value?: typeof saved.theme }) => {
+			expect(params.scope).toEqual(['client', 'hatagoes']);
+			if (endpoint === 'i/registry/get-all') return saved;
+			if (endpoint === 'i/registry/set' && params.key === 'theme' && params.value) saved.theme = params.value;
+			return null;
+		});
+		const prefs = useHatagoesPreferences();
+		await prefs.load();
+		const cardsBefore = prefs.cardsV3.value.map(card => ({ ...card }));
+		const christmas = { theme: 'christmas', ...appearance };
+		await prefs.save('theme', christmas);
+		expect(api.mock.calls.at(-1)?.[1]).toEqual({ scope: ['client', 'hatagoes'], key: 'theme', value: christmas });
+		expect(prefs.theme.value).toEqual(christmas);
+		const reloaded = useHatagoesPreferences();
+		await reloaded.load();
+		expect(reloaded.theme.value).toEqual(christmas);
+		expect(reloaded.cardsV3.value).toEqual(cardsBefore);
+		expect(reloaded.appPins.value).toEqual(['hatask.recipe']);
+		expect(api.mock.calls.filter(call => call[0] === 'i/registry/set')).toHaveLength(1);
+	});
+	test('keeps the saved home theme when a Christmas write fails', async () => {
+		const theme = { theme: 'koke', darkMode: true, autoTheme: false };
+		api.mockReset().mockResolvedValueOnce({ theme }).mockRejectedValueOnce(new Error('offline'));
+		const prefs = useHatagoesPreferences();
+		await prefs.load();
+		await expect(prefs.save('theme', { ...theme, theme: 'christmas' })).rejects.toThrow('offline');
+		expect(prefs.theme.value).toEqual(theme);
+		expect(prefs.error.value).toBe(true);
+	});
 	test('K22 app pins start empty and normalize only explicit candidates up to eight', () => {
 		expect(normalizeHatagoesAppPins(undefined)).toEqual([]);
 		expect(normalizeHatagoesAppPins([])).toEqual([]);

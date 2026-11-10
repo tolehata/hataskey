@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<div ref="shellRoot" data-hatagoes-root :data-active="shellActive" :data-narrow="narrowShell" :class="[$style.shell, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :style="shellStyle">
+<div ref="shellRoot" data-hatagoes-root :data-active="shellActive" :data-narrow="narrowShell" :data-christmas="christmasTheme" :class="[$style.shell, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :style="shellStyle">
+	<HatagoesChristmasEffects v-if="christmasTheme" :active="shellActive && (location.view === 'home' || location.view === 'search')" :animation="prefer.r.animation.value"/>
 	<header ref="shellHeader" :class="$style.header" :data-home="location.view === 'home'" :data-mobile-hatady="mobileHatady && hasScreenCapsule">
 		<div :class="$style.brandGroup">
 			<button ref="exitButton" type="button" :class="$style.iconButton" aria-label="終了" title="終了" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
@@ -12,6 +13,7 @@
 			<button type="button" aria-label="HataGoesホーム" title="HataGoesホーム" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatagoes'); common('home')"><HataAppLogo bare app="hatagoes" :size="20" :active="shellActive" :tapSequence="logoTapSequence.hatagoes"/><span>ホーム</span></button>
 			<button v-for="app in apps" :key="app.id" type="button" :aria-label="app.label" :title="app.label" :aria-pressed="location.view === 'app' && location.app === app.id" @click="tapLogo(app.id); openApp(app.id)"><HataAppLogo bare :app="app.id" :size="20" :active="shellActive" :tapSequence="logoTapSequence[app.id]"/><HataAppWordmark :app="app.id" :onDark="brandOnDark" :inheritColor="location.view === 'app' && location.app === app.id"/></button>
 			<span :class="$style.activePill" :style="appsPillStyle" aria-hidden="true"></span>
+			<HatagoesChristmasSnowCap v-if="christmasTheme"/>
 			<div ref="desktopNoticeHost" :class="$style.noticeHost" :style="noticeHostStyle"></div>
 		</nav></div>
 		<div :class="$style.actions">
@@ -49,7 +51,7 @@
 	<div :class="$style.body">
 		<div ref="contentSurface" :class="$style.content">
 			<div v-if="message" :class="$style.message" role="alert">{{ message }} <button type="button" aria-label="閉じる" @click="message = ''">×</button></div>
-			<div v-show="location.view === 'home' || location.view === 'search'" ref="homeScrollEl" data-hatagoes-home-scroll :class="[$style.common, $style.homeScroll]"><HatagoesHome ref="homeRef" :monochrome="brandOnDark" :cards="prefs.cards.value" :cardsV3="prefs.cardsV3?.value" :launcherApps="launcherApps" :halloween="prefs.theme.value.theme === 'halloween'" :recordRevision="homeRecordRevision" :revision="revision" :viewport="homeScrollEl" :decorationHost="shellRoot" :active="shellActive && (location.view === 'home' || location.view === 'search')" :busyTodoIds="busyTodoIds" :busyActions="busyActions" @navigate="navigate" @create="create" @toggleTodo="toggleTodo" @recordMood="recordMood" @water="water" @recordMeal="recordMeal" @recordReading="recordReading" @openApp="openHomeLauncherScreen" @allApps="openAllDirectory"/></div>
+			<div v-show="location.view === 'home' || location.view === 'search'" ref="homeScrollEl" data-hatagoes-home-scroll :class="[$style.common, $style.homeScroll]"><HatagoesHome ref="homeRef" fitViewport :monochrome="brandOnDark" :cards="prefs.cards.value" :cardsV3="prefs.cardsV3?.value" :launcherApps="launcherApps" :halloween="prefs.theme.value.theme === 'halloween'" :recordRevision="homeRecordRevision" :revision="revision" :viewport="homeScrollEl" :decorationHost="shellRoot" :active="shellActive && (location.view === 'home' || location.view === 'search')" :busyTodoIds="busyTodoIds" :busyActions="busyActions" @navigate="navigate" @create="create" @toggleTodo="toggleTodo" @recordMood="recordMood" @water="water" @recordMeal="recordMeal" @recordReading="recordReading" @openApp="openHomeLauncherScreen" @allApps="openAllDirectory"/></div>
 			<div v-show="location.view === 'notifications'" :class="$style.common"><HatagoesNotifications :active="shellActive && location.view === 'notifications'" :pollingActive="shellActive" :revision="revision" @count="unread = $event" @navigate="navigate"/></div>
 			<div v-if="visited.settings" v-show="location.view === 'settings'" :class="$style.common">
 				<HatagoesSettings :monochrome="brandOnDark" :pins="visiblePins" :appPins="visibleAppPins" :availableApps="apps.map(app => app.id)" :cards="prefs.cards.value" :cardsV3="prefs.cardsV3?.value" :theme="prefs.theme.value" :ready="prefs.ready.value" :saving="prefs.saving.value" :error="prefs.error.value" :screens="screens" @save="saveSetting" @retry="prefs.load" @appSettings="openAppSettings" @editAppPins="editAppPins" @navigate="navigate"/>
@@ -83,7 +85,7 @@
 			</section>
 		</section>
 	</HatagoesCreateHost>
-	<div ref="mobileDock" :class="$style.mobileDock" :data-create-expanded="createOpen && narrowShell" :data-create-layer="mobileCreateExpanded">
+	<div ref="mobileDock" :class="$style.mobileDock" :data-christmas="christmasTheme" :data-create-expanded="createOpen && narrowShell" :data-create-layer="mobileCreateExpanded">
 	<nav ref="mobileCapsule" :class="$style.mobileNav" aria-label="モバイルアプリ">
 		<button type="button" aria-label="HataGoesホーム" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatagoes'); common('home')"><HataAppLogo bare app="hatagoes" :size="location.view === 'home' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatagoes"/><span v-if="location.view === 'home'">ホーム</span></button>
 		<button type="button" aria-label="Hatask" :aria-current="location.view === 'app' && location.app === 'hatask' ? 'page' : undefined" @click="tapLogo('hatask'); openApp('hatask')"><HataAppLogo bare app="hatask" :size="location.view === 'app' && location.app === 'hatask' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatask'" app="hatask" :inheritColor="true"/></button>
@@ -91,6 +93,7 @@
 		<button type="button" aria-label="Hatady" :aria-current="location.view === 'app' && location.app === 'hatady' ? 'page' : undefined" @click="tapLogo('hatady'); openApp('hatady')"><HataAppLogo bare app="hatady" :size="location.view === 'app' && location.app === 'hatady' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatady"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatady'" app="hatady" :inheritColor="true"/></button>
 		<button v-if="canFeed" type="button" aria-label="HataFeed" :aria-current="location.view === 'app' && location.app === 'hatafeed' ? 'page' : undefined" @click="tapLogo('hatafeed'); openApp('hatafeed')"><HataAppLogo bare app="hatafeed" :size="location.view === 'app' && location.app === 'hatafeed' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatafeed"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatafeed'" app="hatafeed" :inheritColor="true"/></button>
 		<span :class="$style.activePill" :style="mobilePillStyle" aria-hidden="true"></span>
+			<HatagoesChristmasSnowCap v-if="christmasTheme"/>
 	</nav>
 	</div>
 	<MkHataskeyNotificationToasts v-if="shellActive && !inheritedNotices" :context="noticeContext" :receiveExternal="ownsNoticeSurface"/>
@@ -142,11 +145,14 @@ import type { HataGoesAppearance, HataGoesBridge } from '@/utility/hatagoes-cont
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 import { readAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
 import { rankHatagoesLauncherScreens, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
+import { recordHatagoesHomeUsage } from '@/utility/hatagoes-home-usage.js';
+import type { HatagoesRitual } from '@/utility/hatagoes-home-v3.js';
 import { $i } from '@/i.js';
 import { DI } from '@/di.js';
 import { useRouter } from '@/router.js';
 import { definePage, provideMetadataReceiver } from '@/page.js';
 import { store } from '@/store.js';
+import { prefer } from '@/preferences.js';
 import { hatadyTheme } from '@/utility/hatady-prefs.js';
 import { hatadyDialogSurfaces, hatadyNotice } from '@/utility/hatady-ui.js';
 import { hataFeedDraftPromptOpen, registerHataFeedNoticeHost } from '@/utility/hatafeed-ui.js';
@@ -176,6 +182,8 @@ import HatagoesSupportButton from '@/components/hatask/HatagoesSupportButton.vue
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import HatagoesDialog from '@/components/hatagoes/HatagoesDialog.vue';
 import HatagoesCreateHost from '@/components/hatagoes/HatagoesCreateHost.vue';
+import HatagoesChristmasEffects from '@/components/hatagoes/HatagoesChristmasEffects.vue';
+import HatagoesChristmasSnowCap from '@/components/hatagoes/HatagoesChristmasSnowCap.vue';
 
 const router = useRouter();
 const closeWindow = inject(DI.pageWindowClose, null);
@@ -699,13 +707,15 @@ function changed() { revision.value++; if (shellActive.value && location.value.v
 const busyTodoIds = ref<string[]>([]);
 const busyActions = ref<string[]>([]);
 
-async function homeAction(key: string, app: HatagoesApp, action: (bridge: HataGoesBridge) => Promise<void>, error: string): Promise<void> {
+async function homeAction(key: HatagoesRitual, app: HatagoesApp, action: (bridge: HataGoesBridge) => Promise<void>, error: string): Promise<void> {
 	if (busyActions.value.includes(key) || !shellActive.value) return;
+	const accountId = $i?.id;
 	busyActions.value = [...busyActions.value, key];
 	try {
 		const bridge = await ensureBridge(app);
 		if (!shellActive.value) return;
 		await action(bridge);
+		if (shellActive.value) recordHatagoesHomeUsage(accountId, key);
 		// Journal saves already notify this shell through their mounted owner.
 		if (key === 'water') changed();
 	} catch { message.value = error; } finally { busyActions.value = busyActions.value.filter(value => value !== key); }
@@ -717,6 +727,7 @@ function water(day: string) { return homeAction('water', 'hatask', async bridge 
 
 async function recordMeal(slot: 'breakfast' | 'lunch' | 'dinner') {
 	if (busyActions.value.includes('meal') || !shellActive.value) return;
+	const accountId = $i?.id;
 	createController?.abort();
 	const controller = new AbortController();
 	createController = controller;
@@ -731,6 +742,7 @@ async function recordMeal(slot: 'breakfast' | 'lunch' | 'dinner') {
 		controller.signal.throwIfAborted();
 		if (!bridge.recordMeal || !createSurface.value) throw new Error('unavailable');
 		await bridge.recordMeal(slot, controller.signal, createSurface.value);
+		if (shellActive.value && !controller.signal.aborted) recordHatagoesHomeUsage(accountId, 'meal');
 	} catch { if (!controller.signal.aborted) { message.value = 'ごはんの記録画面を開けませんでした。'; closeCreate(); } } finally { if (createController === controller) createLoading.value = false; busyActions.value = busyActions.value.filter(value => value !== 'meal'); }
 }
 
@@ -738,11 +750,13 @@ function recordReading(bookId: string) { return homeAction('reading', 'hatady', 
 
 async function toggleTodo(id: string) {
 	if (busyTodoIds.value.includes(id)) return;
+	const accountId = $i?.id;
 	busyTodoIds.value = [...busyTodoIds.value, id];
 	try {
 		const bridge = await ensureBridge('hatask');
 		if (!shellActive.value || !bridge.toggleTodo) return;
 		await bridge.toggleTodo(id);
+		if (shellActive.value) recordHatagoesHomeUsage(accountId, 'todo');
 		changed();
 	} catch { message.value = 'ToDoを更新できませんでした。保存状態を確認して、もう一度お試しください。'; } finally { busyTodoIds.value = busyTodoIds.value.filter(value => value !== id); }
 }
@@ -855,11 +869,12 @@ function showCreate() {
 
 const appearanceApp = computed<HatagoesApp | null>(() => location.value.view === 'app' ? location.value.app : location.value.view === 'screens' ? directoryApp.value : null);
 const homeAppearance = computed(() => appearanceApp.value === null);
+const christmasTheme = computed(() => homeAppearance.value && prefs.theme.value.theme === 'christmas');
 const appModes = reactive<Partial<Record<HatagoesApp, string>>>({});
 const activeAppearance = computed(() => appearanceApp.value ? appearances[appearanceApp.value] : undefined);
 const activeTheme = computed(() => appearanceApp.value === 'hatady' ? hatadyTheme.value : activeAppearance.value?.theme);
 const homeMode = computed(() => (prefs.theme.value.autoTheme ? store.r.darkMode.value : prefs.theme.value.darkMode) ? 'dark' : 'light');
-const hataskPaletteTheme = computed(() => homeAppearance.value ? prefs.theme.value.theme : appearanceApp.value === 'hatask' ? activeAppearance.value?.theme ?? prefs.theme.value.theme : undefined);
+const hataskPaletteTheme = computed(() => homeAppearance.value ? prefs.theme.value.theme : appearanceApp.value === 'hatask' ? activeAppearance.value?.theme ?? (prefs.theme.value.theme === 'christmas' ? 'akatsuki' : prefs.theme.value.theme) : undefined);
 const hataskPaletteMode = computed(() => homeAppearance.value ? homeMode.value : appearanceApp.value === 'hatask' ? appModes.hatask ?? homeMode.value : undefined);
 const brandOnDark = computed(() => appearanceApp.value === 'hatask'
 	? hataskPaletteMode.value === 'dark'
@@ -1078,8 +1093,27 @@ provideMetadataReceiver(() => undefined);
 .body { position: relative; z-index: 0; display: flex; flex: 1; min-height: 0; }
 .content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .common, .appPane { flex: 1; min-height: 0; overflow: auto; }
+.homeScroll { container: hatagoes-home / size; }
 .mobileNav { display: none; }
 .mobileDock, .mobileCreate { display: none; }
+.mobileDock[data-christmas='true'] { z-index: 5; }
+.shell[data-christmas='true'] :is(.apps, .mobileNav) {
+	--winter-snow-top: #fffefa;
+	--winter-snow-bottom: #dce8e9;
+	--winter-snow-edge: #a5bbc65e;
+	--winter-snow-shadow: #223e5038;
+	--winter-gold: #b48b46;
+	border-color: color-mix(in srgb, var(--winter-gold) 38%, var(--rule));
+	box-shadow: var(--shadow, 0 12px 32px -24px #0004), inset 0 1px 0 #f9e5ac70, inset 0 -1px 0 #a27b2d16, 0 3px 18px -7px #cc9c3e3d;
+}
+.shell[data-christmas='true'][data-hatask-mode='dark'] :is(.apps, .mobileNav) {
+	--winter-snow-top: #f5f9f5;
+	--winter-snow-bottom: #c4d8df;
+	--winter-snow-edge: #7192a578;
+	--winter-snow-shadow: #020e226b;
+	--winter-gold: #e0bc76;
+	box-shadow: var(--shadow, 0 12px 32px -24px #0008), inset 0 1px 0 #f3d48f48, inset 0 -1px 0 #efc77715, 0 3px 20px -6px #e1ac4140;
+}
 .message { padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--rule); }
 .allScreens { padding: 24px; }
 .screenGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
@@ -1214,7 +1248,6 @@ provideMetadataReceiver(() => undefined);
 	.mobileNav .mobileCreate { flex: 0 0 48px; width: 48px; height: 48px; background: var(--accent); color: var(--on-accent, var(--MI_THEME-fgOnAccent)); }
 	.shell[data-hatask-theme='kashin'] .mobileNav .mobileCreate { background: var(--accent); color: #fff; }
 	.mobileCreate i { transition: transform 300ms cubic-bezier(.22,1,.36,1); }
-	.homeScroll { scroll-snap-type: y proximity; }
 	.mobileCreate[data-open='true'] i { transform: rotate(45deg); }
 }
 </style>
