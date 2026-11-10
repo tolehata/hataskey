@@ -4,7 +4,58 @@
  */
 
 import { ref } from 'vue';
+import type { Ref } from 'vue';
 import { miLocalStorage } from '@/local-storage.js';
+
+export type MascotDevicePosition = { floatingX: number; floatingY: number };
+type MascotDevicePositionState = { position: Ref<MascotDevicePosition | null>; writeFailed: boolean };
+const mascotDevicePositions = new Map<string, MascotDevicePositionState>();
+
+/** -1 の組は未配置。片方だけ未配置・負数・非数値は座標として採用しない。 */
+export function normalizeMascotDevicePosition(value: unknown): MascotDevicePosition | null {
+	if (value == null || typeof value !== 'object' || Array.isArray(value)) return null;
+	const { floatingX, floatingY } = value as Record<string, unknown>;
+	if (typeof floatingX !== 'number' || typeof floatingY !== 'number' || !Number.isFinite(floatingX) || !Number.isFinite(floatingY)) return null;
+	if (floatingX === -1 && floatingY === -1) return { floatingX, floatingY };
+	if (floatingX < 0 || floatingY < 0) return null;
+	return { floatingX: Math.round(floatingX), floatingY: Math.round(floatingY) };
+}
+
+function mascotDevicePositionState(accountId: string): MascotDevicePositionState {
+	let state = mascotDevicePositions.get(accountId);
+	if (!state) {
+		state = { position: ref(null), writeFailed: false };
+		mascotDevicePositions.set(accountId, state);
+	}
+	return state;
+}
+
+/** null の端末だけ、取得に成功した旧 registry の座標を一度引き継げる。 */
+export function getMascotDevicePosition(accountId: string): Readonly<MascotDevicePosition> | null {
+	const state = mascotDevicePositionState(accountId);
+	if (!state.writeFailed) {
+		try {
+			// 他タブが先に移行・移動していたら、遅れた旧 registry 応答より優先する。
+			const saved = normalizeMascotDevicePosition(JSON.parse(miLocalStorage.getItem(`hataMascotPosition:${accountId}`) ?? 'null'));
+			if (saved) state.position.value = saved;
+		} catch { /* 読めない場合は、このセッションで得た位置を保持する。 */ }
+	}
+	return state.position.value;
+}
+
+export function setMascotDevicePosition(accountId: string, value: unknown): void {
+	const position = normalizeMascotDevicePosition(value);
+	if (!position) return;
+	const state = mascotDevicePositionState(accountId);
+	state.position.value = position;
+	try {
+		miLocalStorage.setItem(`hataMascotPosition:${accountId}`, JSON.stringify(position));
+		state.writeFailed = false;
+	} catch {
+		// 保存に失敗した新しい位置を、保存領域に残る古い値で巻き戻さない。
+		state.writeFailed = true;
+	}
+}
 
 /** HataGoes caches never use the account-synchronized preference store. */
 export type HatagoesDeviceKey = `hatagoes:${'state' | 'create' | 'scroll'}:${string}`;

@@ -5,15 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.root" :data-mode="mode" :data-mobile="mobile ? 'true' : undefined" :data-reduce-motion="reduceMotion ? 'true' : undefined" :data-glass="glass ? 'true' : undefined">
 	<div data-hk3-side-page :class="$style.page" :data-active="pageActive ? 'true' : undefined" :inert="!pageActive || pageInert" :aria-hidden="!pageActive">
-		<div v-if="controls && pageActive" :class="$style.toolbar">
-			<span :class="$style.toolbarSpacer" aria-hidden="true"></span>
+		<div v-if="pageActive && (controls || mobile)" v-show="controls || mobileMascotRestore" :class="$style.toolbar">
+			<div :class="$style.toolbarSpacer"><MkMascotRestoreButton v-if="mobile" :active="pageActive"/></div>
 			<h1 v-if="title" :class="$style.title" :title="title">{{ title }}</h1>
-			<div :class="$style.controls">
+			<div v-if="controls" :class="$style.controls">
 				<button v-if="!mobile" type="button" :class="$style.control" :title="mode === 'split' ? expandLabel : restoreLabel" :aria-label="mode === 'split' ? expandLabel : restoreLabel" @click="emit('toggle')"><ArrowLeftRight :size="18"/></button>
 				<button type="button" :class="$style.control" :title="closeLabel" :aria-label="closeLabel" @click="emit('close')"><X :size="18"/></button>
 			</div>
 		</div>
-		<Hk3SidePageContent :class="[$style.content, pageClass]" :data-embedded-surfaces="mode === 'split' && !!controls && pageActive && !mobile && !preservePageNavigation ? 'true' : undefined" :omitHeaderTitle="!!(controls && pageActive && title)" :omitHeaderBack="mode === 'split' && !!controls && pageActive && !mobile && !preservePageNavigation" :containedControls="!mobile"><slot name="page"/></Hk3SidePageContent>
+		<Hk3SidePageContent :class="[$style.content, pageClass]" :data-embedded-surfaces="mode === 'split' && !!controls && pageActive && !mobile && !preservePageNavigation ? 'true' : undefined" :omitHeaderTitle="!!((controls || (mobile && mobileMascotRestore)) && pageActive && title)" :omitHeaderBack="mode === 'split' && !!controls && pageActive && !mobile && !preservePageNavigation" :containedControls="!mobile"><slot name="page"/></Hk3SidePageContent>
 	</div>
 	<div data-hk3-side-timeline :class="$style.timeline" :data-active="timelineActive ? 'true' : undefined" :inert="!timelineActive" :aria-hidden="!timelineActive">
 		<slot name="timeline"/>
@@ -24,6 +24,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ArrowLeftRight, X } from '@lucide/vue';
 import Hk3SidePageContent from './Hk3SidePageContent.vue';
+import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
+import { mobileMascotRestore } from '@/utility/mascot-restore.js';
 
 defineProps<{
 	mode: 'home' | 'split' | 'full';

@@ -4,6 +4,7 @@ import { computed, createApp, defineComponent, h, inject, nextTick, reactive, un
 import Hk3SideWorkspace from './Hk3SideWorkspace.vue';
 import type { MaybeRef } from 'vue';
 import { DI } from '@/di.js';
+import { mobileMascotRestoreHostAvailable, setMobileMascotRestore } from '@/utility/mascot-restore.js';
 
 const cleanups: Array<() => void> = [];
 afterEach(() => cleanups.splice(0).forEach(cleanup => cleanup()));
@@ -44,6 +45,37 @@ function mount(persistentPage = false) {
 }
 
 describe('Hk3SideWorkspace', () => {
+	it('keeps a minimized mascot in the mobile page toolbar, including direct pages without pane controls', async () => {
+		const owner = Symbol();
+		cleanups.push(() => setMobileMascotRestore(owner, null));
+		const restore = vi.fn(() => setMobileMascotRestore(owner, null));
+		const view = mount();
+		view.state.mobile = true; view.state.mode = 'full'; view.state.pageActive = true; view.state.timelineActive = false; view.state.title = 'Notifications';
+		await nextTick();
+		expect(mobileMascotRestoreHostAvailable.value).toBe(true);
+		setMobileMascotRestore(owner, { imageUrl: '/cat.png', label: 'Show mascot', restore });
+		await nextTick();
+		const button = view.target.querySelector<HTMLButtonElement>('[data-mascot-restore="navbar"]')!;
+		expect(button).not.toBeNull();
+		expect(button.parentElement?.parentElement?.style.display).not.toBe('none');
+		expect(button.querySelector('img')?.getAttribute('src')).toBe('/cat.png');
+		expect(view.target.querySelector('[data-test-page]')?.getAttribute('data-omit-title')).toBe('true');
+		view.state.controls = true;
+		await nextTick();
+		view.target.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click();
+		expect(view.events.close).toHaveBeenCalledOnce();
+		view.state.controls = false;
+		button.click();
+		await nextTick();
+		expect(restore).toHaveBeenCalledOnce();
+		expect(view.target.querySelector('[data-mascot-restore]')).toBeNull();
+		expect(view.target.querySelector('h1')?.parentElement?.style.display).toBe('none');
+		expect(view.target.querySelector('[data-test-page]')?.getAttribute('data-omit-title')).toBe('false');
+		view.state.pageActive = false;
+		await nextTick();
+		expect(mobileMascotRestoreHostAvailable.value).toBe(false);
+	});
+
 	it('keeps page controls contained on desktop in split and full modes', async () => {
 		const view = mount(true);
 		const page = view.target.querySelector('[data-test-page]');

@@ -205,7 +205,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- Top pill navbar (timeline tabs) - scroll reactive -->
 			<div
 				v-show="nativeNavbarVisible || mobileToastVisible || punchVisible" data-hata-collapse-group
-				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="!pullRefresh.active.value && !navbarLoadingShown && !punchVisible && !showTopBar && !mobileToastVisible && !navbarNewNotes && !emojiVoteInNavbar && !navbarNotificationShowing && !navbarNotificationShrinking"
+				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="!mobileMascotRestore && !pullRefresh.active.value && !navbarLoadingShown && !punchVisible && !showTopBar && !mobileToastVisible && !navbarNewNotes && !emojiVoteInNavbar && !navbarNotificationShowing && !navbarNotificationShrinking"
 				:data-emoji-vote="emojiVoteInNavbar"
 				:data-notification-only="mobileNotificationOnly && !punchVisible"
 				:class="[$style.topBar, footerIsDark ? $style.topBarDark : $style.topBarLight]"
@@ -221,6 +221,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="$style.navbarPullContent" :inert="pullRefresh.state.value.height > 8" :aria-hidden="pullRefresh.state.value.height > 8">
 								<div ref="notificationTargetEl" :class="$style.notificationViewport" :data-mobile="!isDesktop" :style="{ height: `${navbarNotificationShowing ? navbarNotificationHeight : 0}px` }"></div>
 								<div v-show="!mobileNotificationOnly || punchVisible" ref="emojiVoteNavbarNav" :class="$style.topPillNav">
+									<MkMascotRestoreButton :class="$style.navbarMascot" :active="nativeNavbarVisible && !isDesktop"/>
 									<div ref="emojiVoteNavbarTabs" :class="$style.topPillTabs">
 										<template v-for="item in highlightTopTabs" :key="item.id">
 											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playSimpleNavMotion($event, 'highlights'); toggleHighlights()">
@@ -302,10 +303,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 			<!-- Page view header -->
-			<header v-show="isPageView && showPageHeader && !isCollectionTimelinePage && !isSettingsPage" :inert="navbarSearchOpen" data-hata-collapse-group :class="$style.pageHeader">
+			<header v-show="isPageView && !isCollectionTimelinePage && ((showPageHeader && !isSettingsPage) || mobileMascotRestore)" :inert="navbarSearchOpen" data-hata-collapse-group :class="$style.pageHeader">
+				<MkMascotRestoreButton :active="isPageView && !isCollectionTimelinePage && !isDesktop"/>
 				<button :class="$style.pageBackBtn" :style="{ visibility: isHataGoesIntroPage ? 'hidden' : undefined }" @click="goBack"><i class="ti ti-chevron-left"></i></button>
 				<div :class="$style.pageTitle">{{ pageMetadata?.title ?? '' }}</div>
-				<div style="width: 38px;"></div>
+				<div :class="$style.pageHeaderSpacer" :data-mascot="mobileMascotRestore ? true : undefined"></div>
 			</header>
 
 			<div ref="contentEl" :inert="navbarSearchOpen" data-timeline-tab-gestures :class="$style.content" @scroll="onContentScroll" @wheel="onContentWheel">
@@ -516,6 +518,8 @@ import { concrntPagePostContextKey, interceptConcrntPostRequest } from '@/utilit
 import { useHataskeyNavbarNotices } from '@/composables/use-hataskey-navbar-notices.js';
 import { attachIOSViewportRecovery } from '@/utility/ios-viewport-recovery.js';
 import MkMobileNavbarSearch from '@/components/MkMobileNavbarSearch.vue';
+import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
+import { mobileMascotRestore } from '@/utility/mascot-restore.js';
 import { notificationToastsSuppressed } from '@/utility/notification-toast-suppression.js';
 import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey, useRetainedHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
 import type { PageMetadata } from '@/page.js';
@@ -4010,6 +4014,7 @@ onUnmounted(() => {
     order:1; display:flex; align-items:center; gap:2px; padding:4px 6px;
     width:max-content; max-width:100%; min-width:0; box-sizing:border-box;
 }
+.navbarMascot { margin-block:-2px; }
 .topPillTabs {
     display:flex; align-items:center; gap:2px;
     width:max-content; max-width:100%; min-width:0; box-sizing:border-box;
@@ -4173,6 +4178,8 @@ onUnmounted(() => {
     flex:1; text-align:center; font-weight:bold; font-size:.95em;
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
+.pageHeaderSpacer { flex:none; width:38px; }
+.pageHeaderSpacer[data-mascot] { width:82px; }
 
 // ===== コンテンツ =====
 .content { flex:1; overflow-y:auto; position:relative; min-height:0; }

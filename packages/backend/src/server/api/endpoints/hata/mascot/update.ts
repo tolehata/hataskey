@@ -41,6 +41,10 @@ function clampRange(v: unknown, min: number, max: number, fallback: number): num
 	return Math.min(max, Math.max(min, v));
 }
 
+function normalizeBubbleTail(value: unknown): 'left' | 'right' | 'top' | 'bottom' {
+	return value === 'right' || value === 'top' || value === 'bottom' ? value : 'left';
+}
+
 export const meta = {
 	tags: ['hata'],
 
@@ -142,14 +146,14 @@ export const paramDef = {
 								bubbleX: { type: 'number', nullable: true },
 								bubbleY: { type: 'number', nullable: true },
 								bubbleScale: { type: 'number', nullable: true },
-								bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', null] },
+								bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 								motion: { type: 'string', nullable: true, enum: ['none', 'bounce', 'shake', 'sway', 'spin', null] },
 								motionIntensity: { type: 'number', nullable: true },
 								questionEnabled: { type: 'boolean', nullable: true },
 								qBubbleX: { type: 'number', nullable: true },
 								qBubbleY: { type: 'number', nullable: true },
 								qBubbleScale: { type: 'number', nullable: true },
-								qBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', null] },
+								qBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 								textColor: { type: 'string', nullable: true },
 								qTextColor: { type: 'string', nullable: true },
 							},
@@ -181,12 +185,12 @@ export const paramDef = {
 							bubbleX: { type: 'number', nullable: true },
 							bubbleY: { type: 'number', nullable: true },
 							bubbleScale: { type: 'number', nullable: true },
-							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', null] },
+							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							exclaimEnabled: { type: 'boolean', nullable: true },
 							eBubbleX: { type: 'number', nullable: true },
 							eBubbleY: { type: 'number', nullable: true },
 							eBubbleScale: { type: 'number', nullable: true },
-							eBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', null] },
+							eBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							textColor: { type: 'string', nullable: true },
 							eTextColor: { type: 'string', nullable: true },
 						},
@@ -204,12 +208,12 @@ export const paramDef = {
 							bubbleX: { type: 'number', nullable: true },
 							bubbleY: { type: 'number', nullable: true },
 							bubbleScale: { type: 'number', nullable: true },
-							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', null] },
+							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							exclaimEnabled: { type: 'boolean', nullable: true },
 							eBubbleX: { type: 'number', nullable: true },
 							eBubbleY: { type: 'number', nullable: true },
 							eBubbleScale: { type: 'number', nullable: true },
-							eBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', null] },
+							eBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							textColor: { type: 'string', nullable: true },
 							eTextColor: { type: 'string', nullable: true },
 						},
@@ -227,7 +231,7 @@ export const paramDef = {
 							bubbleX: { type: 'number', nullable: true },
 							bubbleY: { type: 'number', nullable: true },
 							bubbleScale: { type: 'number', nullable: true },
-							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', null] },
+							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							textColor: { type: 'string', nullable: true },
 						},
 					},
@@ -247,7 +251,7 @@ export const paramDef = {
 							bubbleX: { type: 'number', nullable: true },
 							bubbleY: { type: 'number', nullable: true },
 							bubbleScale: { type: 'number', nullable: true },
-							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', null] },
+							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							textColor: { type: 'string', nullable: true },
 						},
 					},
@@ -327,9 +331,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						// 吹き出し位置(立ち絵に対する相対割合 0〜1)。未指定はデフォルト(上中央寄り)。
 						bubbleX: clamp01(e.bubbleX, 0.5),
 						bubbleY: clamp01(e.bubbleY, 0.1),
-						// 吹き出しサイズ(0.6〜1.6)としっぽの左右
+						// 吹き出しサイズ(0.6〜1.6)としっぽの上下左右
 						bubbleScale: clampRange(e.bubbleScale, 0.6, 1.6, 1),
-						bubbleTail: (e.bubbleTail === 'right' ? 'right' : 'left'),
+						bubbleTail: normalizeBubbleTail(e.bubbleTail),
 						// 旗鯖fork: e.motion は string | null | undefined のため、includes に渡す前に '' へ寄せる。
 						motion: (['bounce', 'shake', 'sway', 'spin'].includes(e.motion ?? '') ? e.motion : 'none'),
 						motionIntensity: clampRange(e.motionIntensity, 0.3, 2, 1),
@@ -337,7 +341,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						qBubbleX: clamp01(e.qBubbleX, 0.7),
 						qBubbleY: clamp01(e.qBubbleY, 0.05),
 						qBubbleScale: clampRange(e.qBubbleScale, 0.6, 1.6, 1),
-						qBubbleTail: (e.qBubbleTail === 'right' ? 'right' : 'left'),
+						qBubbleTail: normalizeBubbleTail(e.qBubbleTail),
 						textColor: this.sanitizeColor((e as Record<string, any>).textColor),
 						qTextColor: this.sanitizeColor((e as Record<string, any>).qTextColor),
 					};
@@ -368,12 +372,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						bubbleX: clamp01(nx.bubbleX, 0.5),
 						bubbleY: clamp01(nx.bubbleY, 0.1),
 						bubbleScale: clampRange(nx.bubbleScale, 0.6, 1.6, 1),
-						bubbleTail: (nx.bubbleTail === 'right' ? 'right' : 'left'),
+						bubbleTail: normalizeBubbleTail(nx.bubbleTail),
 						exclaimEnabled: nx.exclaimEnabled === true,
 						eBubbleX: clamp01(nx.eBubbleX, 0.7),
 						eBubbleY: clamp01(nx.eBubbleY, 0.05),
 						eBubbleScale: clampRange(nx.eBubbleScale, 0.6, 1.6, 1),
-						eBubbleTail: (nx.eBubbleTail === 'right' ? 'right' : 'left'),
+						eBubbleTail: normalizeBubbleTail(nx.eBubbleTail),
 						textColor: this.sanitizeColor(nx.textColor),
 						eTextColor: this.sanitizeColor(nx.eTextColor),
 					};
@@ -397,12 +401,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						bubbleX: clamp01(nx2.bubbleX, 0.5),
 						bubbleY: clamp01(nx2.bubbleY, 0.1),
 						bubbleScale: clampRange(nx2.bubbleScale, 0.6, 1.6, 1),
-						bubbleTail: (nx2.bubbleTail === 'right' ? 'right' : 'left'),
+						bubbleTail: normalizeBubbleTail(nx2.bubbleTail),
 						exclaimEnabled: nx2.exclaimEnabled === true,
 						eBubbleX: clamp01(nx2.eBubbleX, 0.7),
 						eBubbleY: clamp01(nx2.eBubbleY, 0.05),
 						eBubbleScale: clampRange(nx2.eBubbleScale, 0.6, 1.6, 1),
-						eBubbleTail: (nx2.eBubbleTail === 'right' ? 'right' : 'left'),
+						eBubbleTail: normalizeBubbleTail(nx2.eBubbleTail),
 						textColor: this.sanitizeColor(nx2.textColor),
 						eTextColor: this.sanitizeColor(nx2.eTextColor),
 					};
@@ -426,7 +430,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						bubbleX: clamp01(bx.bubbleX, 0.5),
 						bubbleY: clamp01(bx.bubbleY, 0.1),
 						bubbleScale: clampRange(bx.bubbleScale, 0.6, 1.6, 1),
-						bubbleTail: (bx.bubbleTail === 'right' ? 'right' : 'left'),
+						bubbleTail: normalizeBubbleTail(bx.bubbleTail),
 						textColor: this.sanitizeColor(bx.textColor),
 					};
 				}
@@ -449,7 +453,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						bubbleX: clamp01(cbx.bubbleX, 0.5),
 						bubbleY: clamp01(cbx.bubbleY, 0.1),
 						bubbleScale: clampRange(cbx.bubbleScale, 0.6, 1.6, 1),
-						bubbleTail: (cbx.bubbleTail === 'right' ? 'right' : 'left'),
+						bubbleTail: normalizeBubbleTail(cbx.bubbleTail),
 						textColor: this.sanitizeColor(cbx.textColor),
 					};
 				}

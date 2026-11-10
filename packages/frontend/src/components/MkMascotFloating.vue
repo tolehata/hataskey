@@ -1,20 +1,23 @@
 <!--
 旗鯖fork: フローティングマスコット(段階C: 土台 + 吹き出し連携 + 縁取り黒ぼかし + クリックで次の文言)
-どの画面でも最前面にマスコットを浮かべる。ドラッグで移動でき、位置は registry(displaySettings) に保存。
+どの画面でも最前面にマスコットを浮かべる。ドラッグで移動でき、位置は端末・アカウントごとに保存。
 表示ON/OFFはデスクトップ/モバイルで別設定(floatingEnabledDesktop / floatingEnabledMobile)。
 通知/誕生日/未読/ランダム文言で吹き出しを表示(displayText/announce を専用ページと共有)。
 視認性のため、立ち絵のシルエットに沿った黒いぼかし(drop-shadow)を敷く(濃さは floatingBackdropOpacity)。
-クリック(ドラッグでない)で次の文言へ。最小化は段階③、設定UIは段階④で追加する。
+クリック(ドラッグでない)で次の文言へ。最小化後は縮小画像から元の位置へ戻せる。
 -->
 <template>
-<!-- 最小化時: 左下/右下に小ボタンだけ残す -->
+<!-- 狭い画面の最小化は上部ナビバー、広いPC画面では右下へ移す。 -->
 <button
-	v-if="visible && shownUrl && minimized"
-	:class="[$style.miniBtn, minimizeCorner === 'left' ? $style.miniLeft : $style.miniRight]"
-	@click="restore"
+	v-if="isDesktop && !restoreInNavbar && visible && shownUrl && minimized"
+	:class="[$style.miniBtn, $style.miniRight]"
+	type="button"
+	data-mascot-restore="desktop"
 	:title="copy.showMascot"
+	:aria-label="copy.showMascot"
+	@click="restore"
 >
-	<img :src="shownUrl" :class="$style.miniImg" draggable="false" alt="mascot" />
+	<img ref="desktopRestoreImage" :src="shownUrl" :class="$style.miniImg" :style="flipStyle" draggable="false" alt="" />
 </button>
 
 <!-- 通常表示 -->
@@ -42,25 +45,29 @@
 	</div>
 
 	<!-- ドラッグ&クリックの対象(立ち絵+吹き出し) -->
-	<div :class="$style.stage" @pointerdown="onPointerDown" @click="onClick">
+	<div ref="floatingStage" :class="$style.stage" @pointerdown="onPointerDown" @click="onClick">
 		<!-- 立ち絵。反転は外側ラッパーで行い、img本体の translate/motion transform を壊さない。 -->
 		<div :class="$style.imgFlip" :style="flipStyle">
-			<img :src="shownUrl" :class="[$style.img, motionName === 'bounce' ? 'htkFloatMotionBounce' : motionName === 'shake' ? 'htkFloatMotionShake' : motionName === 'sway' ? 'htkFloatMotionSway' : motionName === 'spin' ? 'htkFloatMotionSpin' : '']" :style="imgStyle" draggable="false" :alt="shownExpression?.label || 'mascot'" />
+			<img ref="floatingImage" :src="shownUrl" :class="[$style.img, motionName === 'bounce' ? 'htkFloatMotionBounce' : motionName === 'shake' ? 'htkFloatMotionShake' : motionName === 'sway' ? 'htkFloatMotionSway' : motionName === 'spin' ? 'htkFloatMotionSpin' : '']" :style="imgStyle" draggable="false" :alt="shownExpression?.label || 'mascot'" />
 		</div>
 		<!-- 文言の吹き出し(表情ごとの位置に重ねる) -->
-		<div v-if="phraseText" :class="[$style.bubble, bubbleTail === 'right' ? $style.tail_right : $style.tail_left]" :style="bubbleStyle">{{ phraseText }}</div>
+		<div v-if="phraseText" :class="$style.bubble" :data-tail="bubbleTail" :style="bubbleStyle">{{ phraseText }}</div>
 		<!-- ？小吹き出し(疑問トグルON時) -->
-		<div v-if="qEnabled" :class="[$style.qBubble, qTail === 'right' ? $style.qtail_right : $style.qtail_left]" :style="qBubbleStyle">?</div>
+		<div v-if="qEnabled" :class="$style.qBubble" :data-tail="qTail" :style="qBubbleStyle">?</div>
 	</div>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { deviceKind } from '@/utility/device-kind.js';
 import { mainRouter } from '@/router.js';
 import { hataMascotSuppressed } from '@/utility/hata-mascot-suppression.js';
 import { i18n } from '@/i18n.js';
+import { prefer } from '@/preferences.js';
+import { normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
+import { mobileMascotRestoreHostAvailable, setMobileMascotRestore } from '@/utility/mascot-restore.js';
+import { createMascotMinimizeMotion } from '@/utility/mascot-minimize-motion.js';
 import {
 	mascotLoaded, loadMascot,
 	currentExpression, pickRandomPhrase, clearAnnounce,
@@ -129,9 +136,9 @@ const bubbleStyle = computed(() => {
 	if (e?.textColor) s.color = e.textColor;
 	return s;
 });
-const bubbleTail = computed<'left' | 'right'>(() => (shownExpression.value?.bubbleTail === 'right' ? 'right' : 'left'));
+const bubbleTail = computed(() => normalizeMascotBubbleTail(shownExpression.value?.bubbleTail));
 const qEnabled = computed(() => shownExpression.value?.questionEnabled === true);
-const qTail = computed<'left' | 'right'>(() => (shownExpression.value?.qBubbleTail === 'right' ? 'right' : 'left'));
+const qTail = computed(() => normalizeMascotBubbleTail(shownExpression.value?.qBubbleTail));
 const qBubbleStyle = computed(() => {
 	const e = shownExpression.value;
 	const x = (typeof e?.qBubbleX === 'number' ? e.qBubbleX : 0.7);
@@ -203,6 +210,18 @@ const rootStyle = computed(() => ({
 
 // ===== 最小化 / 反転 / 透過度 / かんたん設定パネル =====
 const minimized = ref(false);          // セッション内のみ(リロードで復帰)
+const floatingImage = ref<HTMLImageElement | null>(null);
+const floatingStage = ref<HTMLElement | null>(null);
+const desktopRestoreImage = ref<HTMLImageElement | null>(null);
+const minimizeMotion = createMascotMinimizeMotion();
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let motionSequence = 0;
+let disposed = false;
+
+function cancelMinimizeMotion() {
+	motionSequence++;
+	minimizeMotion.cancel();
+}
 
 // 旗鯖fork(#11): フローティングが吹き出しを出せる状態(表示中 かつ 最小化していない)をストアに共有する。
 // マスコットウィジェットはこれを見て特殊イベントの二重表示を抑制する。
@@ -210,17 +229,51 @@ watch([visible, minimized], () => {
 	floatingMascotShown.value = visible.value && !minimized.value;
 }, { immediate: true });
 const quickPanelOpen = ref(false);
-// 旗鯖fork: 最小化ボタンの位置は常に右下に固定する。
-//   左下は下部ナビバー等の他UIと重なって操作不能になるため、左下の選択肢(および位置設定UI)を廃止。
-//   既存で 'left' を保存済みのユーザーも右下へ矯正される。
-const minimizeCorner = computed<'left' | 'right'>(() => 'right');
+const restoreOwner = Symbol('floating-mascot');
+// 復元先は端末種別ではなく、現在のレイアウトが提供する上部ナビに合わせる。
+// 表示ON/OFFの端末別設定は従来どおり isDesktop で選ぶ。
+const restoreInNavbar = mobileMascotRestoreHostAvailable;
+watch([visible, shownUrl, minimized, restoreInNavbar, () => displaySettings.value.floatingFlip], () => {
+	setMobileMascotRestore(restoreOwner, restoreInNavbar.value && visible.value && shownUrl.value && minimized.value
+		? { imageUrl: shownUrl.value, label: copy.showMascot, flip: displaySettings.value.floatingFlip, restore }
+		: null);
+}, { immediate: true });
+// Wait until the destination navigation has mounted before deciding whether its
+// UI supports minimization. Never leave a mascot hidden without a restore button.
+watch([visible, minimized, mobileMascotRestoreHostAvailable], async () => {
+	await nextTick();
+	if (!disposed && !isDesktop && visible.value && minimized.value && !mobileMascotRestoreHostAvailable.value) restore();
+}, { flush: 'post' });
 
 function clampOpacity(v: unknown): number {
 	const n = typeof v === 'number' ? v : 1;
 	return Math.min(1, Math.max(0.1, n));
 }
-function minimize() { minimized.value = true; quickPanelOpen.value = false; }
-function restore() { minimized.value = false; }
+
+function restoreImage() {
+	return restoreInNavbar.value ? window.document.querySelector<HTMLImageElement>('[data-mascot-restore="navbar"] img') : desktopRestoreImage.value;
+}
+
+async function changeMinimized(value: boolean) {
+	if (disposed || minimized.value === value) return;
+	const from = minimizeMotion.capture(minimized.value ? restoreImage() : floatingImage.value, minimized.value ? 1 : clampOpacity(displaySettings.value.floatingOpacity));
+	const sequence = ++motionSequence;
+	minimized.value = value;
+	quickPanelOpen.value = false;
+	await nextTick();
+	if (sequence !== motionSequence || !visible.value || !prefer.r.animation.value || reducedMotion.matches) return;
+	const image = value ? restoreImage() : floatingImage.value;
+	const hide = value ? image : floatingStage.value;
+	if (image && hide) minimizeMotion.play(from, image, hide, displaySettings.value.floatingFlip === true, value ? 1 : clampOpacity(displaySettings.value.floatingOpacity));
+}
+
+function minimize() { void changeMinimized(true); }
+
+function restore() { void changeMinimized(false); }
+
+watch([visible, shownUrl, restoreInNavbar, () => mainRouter.currentRef.value._parsedRoute.fullPath], cancelMinimizeMotion);
+watch([() => displaySettings.value.floatingFlip, () => displaySettings.value.floatingOpacity], cancelMinimizeMotion);
+watch(prefer.r.animation, enabled => { if (!enabled) cancelMinimizeMotion(); });
 function toggleQuickPanel() { quickPanelOpen.value = !quickPanelOpen.value; }
 function setOpacity(ev: Event) {
 	const v = parseFloat((ev.target as HTMLInputElement).value);
@@ -273,7 +326,7 @@ function onClick() {
 	pickRandomPhrase();
 }
 
-function onResize() { clampToViewport(); }
+function onResize() { cancelMinimizeMotion(); clampToViewport(); }
 
 // ===== 通常時の自動ローテーション(一定間隔で文言/表情を切り替え) =====
 // announce中(通知/誕生日/未読の表示中)は切り替えない。
@@ -293,8 +346,10 @@ function stopRotation() {
 
 onMounted(async () => {
 	await Promise.allSettled([loadMascot(), loadDisplaySettings()]);
+	if (disposed) return;
 	pickRandomPhrase();
 	await applyPending();
+	if (disposed) return;
 	initPosition();
 	// 旗鯖fork: マスコットが実際に表示されている時だけ mascotVisible を立てる。
 	//   従来は無条件で true にしていたため、フローティング無効(特にモバイル既定)でも
@@ -302,18 +357,28 @@ onMounted(async () => {
 	//   標準の通知トーストが抑制されて「通知が一切出ない」状態になっていた(hata-11.6 以来の不具合)。
 	mascotVisible.value = visible.value;
 	window.addEventListener('resize', onResize);
+	reducedMotion.addEventListener('change', cancelMinimizeMotion);
 	startRotation();
 });
 onBeforeUnmount(() => {
+	disposed = true;
+	applyToken++;
+	cancelMinimizeMotion();
+	setMobileMascotRestore(restoreOwner, null);
 	floatingMascotShown.value = false; // 旗鯖fork(#11): アンマウント時はフローティング非表示扱いに戻す
 	window.removeEventListener('resize', onResize);
+	reducedMotion.removeEventListener('change', cancelMinimizeMotion);
 	window.removeEventListener('pointermove', onPointerMove);
 	window.removeEventListener('pointerup', onPointerUp);
 	stopRotation();
 	mascotVisible.value = false;
 });
 
-watch(displaySettingsLoaded, (v) => { if (v) initPosition(); });
+watch([displaySettingsLoaded, () => displaySettings.value.floatingX, () => displaySettings.value.floatingY], () => {
+	if (!displaySettingsLoaded.value || dragging || disposed) return;
+	cancelMinimizeMotion();
+	initPosition();
+});
 
 // 旗鯖fork: 表示状態(デバイス別トグル / Hataskカード重複回避 / 読み込み完了)が変わったら
 //   mascotVisible を追従させる。これにより「マスコット非表示なのに標準トーストが抑制される」のを防ぐ。
@@ -403,7 +468,6 @@ watch(visible, (v) => { mascotVisible.value = v; });
 	justify-content: center;
 }
 .miniRight { right: 16px; }
-.miniLeft { left: 16px; }
 .miniImg { width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; pointer-events: none; }
 
 /* 立ち絵+吹き出しの基準枠。プレビュー(MkMascotSettings)と同じ 4:3・画像55% に揃え、
@@ -457,8 +521,10 @@ watch(visible, (v) => { mascotVisible.value = v; });
 	z-index: 2;
 }
 .bubble::after { content:''; position:absolute; top:50%; width:0; height:0; border-style:solid; }
-.tail_left::after { right:100%; transform:translateY(-50%); border-width:8px 12px 8px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
-.tail_right::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.bubble[data-tail='left']::after { right:100%; transform:translateY(-50%); border-width:8px 12px 8px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
+.bubble[data-tail='right']::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.bubble[data-tail='top']::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 8px 12px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
+.bubble[data-tail='bottom']::after { top:100%; left:50%; transform:translateX(-50%); border-width:12px 8px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
 
 .qBubble {
 	position: absolute;
@@ -478,8 +544,10 @@ watch(visible, (v) => { mascotVisible.value = v; });
 	z-index: 2;
 }
 .qBubble::after { content:''; position:absolute; top:60%; width:0; height:0; border-style:solid; }
-.qtail_left::after { right:100%; transform:translateY(-50%); border-width:6px 9px 6px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
-.qtail_right::after { left:100%; transform:translateY(-50%); border-width:6px 0 6px 9px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.qBubble[data-tail='left']::after { right:100%; transform:translateY(-50%); border-width:6px 9px 6px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
+.qBubble[data-tail='right']::after { left:100%; transform:translateY(-50%); border-width:6px 0 6px 9px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.qBubble[data-tail='top']::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 6px 9px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
+.qBubble[data-tail='bottom']::after { top:100%; left:50%; transform:translateX(-50%); border-width:9px 6px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
 </style>
 
 <style lang="scss">

@@ -14,14 +14,17 @@ import { ref, computed } from 'vue';
 import { get as idbGet, set as idbSet, del as idbDel } from '@/utility/idb-proxy.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
+import { $i } from '@/i.js';
+import { getMascotDevicePosition, normalizeMascotDevicePosition, setMascotDevicePosition } from '@/utility/hatasaba-device-prefs.js';
+import type { MascotBubbleTail } from '@/utility/mascot-bubble.js';
 
 const mascotSettingsCopy = i18n.ts._hata._mascotSettings;
 const mascotSettingsCopyx = i18n.tsx._hata._mascotSettings;
 
-export type MascotExpression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: 'left' | 'right'; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: 'left' | 'right'; textColor?: string | null; qTextColor?: string | null };
+export type MascotExpression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: MascotBubbleTail; textColor?: string | null; qTextColor?: string | null };
 export type MascotPhrase = { id: string; text: string; expressionId: string | null };
-export type MascotNotifyExpression = { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: 'left' | 'right'; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: 'left' | 'right'; textColor?: string | null; eTextColor?: string | null };
-export type MascotBirthdayExpression = { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: 'left' | 'right'; textColor?: string | null };
+export type MascotNotifyExpression = { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: MascotBubbleTail; textColor?: string | null; eTextColor?: string | null };
+export type MascotBirthdayExpression = { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; textColor?: string | null };
 export type MascotCharacter = { id: string; name: string; expressions: MascotExpression[]; phrases: MascotPhrase[]; notifyExpression?: MascotNotifyExpression | null; notifyExpression2?: MascotNotifyExpression | null; birthdayExpression?: MascotBirthdayExpression | null; charBirthdayEnabled?: boolean; charBirthdayMonth?: number | null; charBirthdayDay?: number | null; charBirthdayExpression?: MascotBirthdayExpression | null };
 export type MascotData = {
 	characters: MascotCharacter[];
@@ -301,7 +304,7 @@ export function findExpressionByType(c: MascotCharacter, type: ExpressionType): 
 	return null;
 }
 
-// ===== 表示設定(registry 端末共通) =====
+// ===== 表示設定(位置だけ端末・アカウント別、それ以外は registry 端末共通) =====
 // 「マスコットが何を伝えるか」のトグル群と、標準通知トーストの無効化トグル。
 const SETTINGS_SCOPE = ['client', 'hataMascot'];
 const SETTINGS_KEY = 'displaySettings';
@@ -316,8 +319,8 @@ export type MascotDisplaySettings = {
 	notifyDurationSec: number;        // 通知用表情の表示秒数(デフォルト3)
 	floatingEnabledDesktop: boolean;  // デスクトップでフローティング表示
 	floatingEnabledMobile: boolean;   // モバイルでフローティング表示
-	floatingX: number;                // フローティング位置X(px、左上基準)
-	floatingY: number;                // フローティング位置Y(px、左上基準)
+	floatingX: number; // 端末ローカルの位置X(px、左上基準)
+	floatingY: number; // 端末ローカルの位置Y(px、左上基準)
 	floatingBackdropOpacity: number;  // フローティングのぼかし背景の濃さ(0〜1、0で無効)
 	floatingBackdropColor: string;    // フローティングのぼかし背景の色(#rrggbb)
 	floatingFlip: boolean;            // フローティングの立ち絵を左右反転
@@ -348,28 +351,70 @@ export const defaultDisplaySettings: MascotDisplaySettings = {
 	idleMaxSec: 12,
 };
 
-export const displaySettings = ref<MascotDisplaySettings>({ ...defaultDisplaySettings });
+const defaultFloatingPosition = { floatingX: -1, floatingY: -1 };
+let displaySettingsAccountId = $i?.id ?? null;
+
+function localFloatingPosition(accountId: string | null) {
+	return (accountId ? getMascotDevicePosition(accountId) : null) ?? defaultFloatingPosition;
+}
+
+function sharedDisplaySettings(v: Partial<MascotDisplaySettings> | null) {
+	const shared = { ...(v ?? {}) };
+	delete shared.floatingX;
+	delete shared.floatingY;
+	return shared;
+}
+
+export const displaySettings = ref<MascotDisplaySettings>({ ...defaultDisplaySettings, ...localFloatingPosition(displaySettingsAccountId) });
 export const displaySettingsLoaded = ref(false);
 
+function syncDisplaySettingsAccount(accountId: string | null): void {
+	if (displaySettingsAccountId !== accountId) {
+		displaySettingsAccountId = accountId;
+		displaySettings.value = { ...defaultDisplaySettings, ...localFloatingPosition(accountId) };
+		displaySettingsLoaded.value = false;
+	}
+}
+
 export async function loadDisplaySettings(): Promise<void> {
+	const accountId = $i?.id ?? null;
+	syncDisplaySettingsAccount(accountId);
+	// サーバーを待たず、保存済みの端末位置を使う。
+	displaySettings.value = { ...displaySettings.value, ...localFloatingPosition(accountId) };
+	if (!accountId) {
+		displaySettingsLoaded.value = true;
+		return;
+	}
 	try {
 		const v = await misskeyApi('i/registry/get', { key: SETTINGS_KEY, scope: SETTINGS_SCOPE }) as Partial<MascotDisplaySettings> | null;
-		displaySettings.value = { ...defaultDisplaySettings, ...(v ?? {}) };
+		if ($i?.id !== accountId) return;
+		if (getMascotDevicePosition(accountId) == null) {
+			setMascotDevicePosition(accountId, normalizeMascotDevicePosition(v) ?? defaultFloatingPosition);
+		}
+		// 読み込み中にドラッグされた場合も、応答時点の端末位置を優先する。
+		displaySettings.value = { ...defaultDisplaySettings, ...sharedDisplaySettings(v), ...localFloatingPosition(accountId) };
 	} catch {
-		displaySettings.value = { ...defaultDisplaySettings };
+		if ($i?.id === accountId) displaySettings.value = { ...defaultDisplaySettings, ...localFloatingPosition(accountId) };
 	} finally {
-		displaySettingsLoaded.value = true;
+		if ($i?.id === accountId) displaySettingsLoaded.value = true;
 	}
 }
 export async function saveDisplaySettings(v: MascotDisplaySettings): Promise<void> {
-	displaySettings.value = v;
-	try { await misskeyApi('i/registry/set', { key: SETTINGS_KEY, value: v, scope: SETTINGS_SCOPE }); } catch { /* noop */ }
+	const accountId = $i?.id ?? null;
+	syncDisplaySettingsAccount(accountId);
+	const shared = sharedDisplaySettings(v);
+	displaySettings.value = { ...defaultDisplaySettings, ...shared, ...localFloatingPosition(accountId) };
+	if (!accountId) return;
+	try { await misskeyApi('i/registry/set', { key: SETTINGS_KEY, value: shared, scope: SETTINGS_SCOPE }); } catch { /* noop */ }
 }
 
-// フローティング位置だけを更新して保存する(ドラッグ終了時に呼ぶ)。
+// フローティング位置は端末内だけに保存する(ドラッグ終了時に呼ぶ)。
 export async function saveFloatingPosition(x: number, y: number): Promise<void> {
-	const v = { ...displaySettings.value, floatingX: Math.round(x), floatingY: Math.round(y) };
-	await saveDisplaySettings(v);
+	const accountId = $i?.id ?? null;
+	if (!accountId) return;
+	syncDisplaySettingsAccount(accountId);
+	setMascotDevicePosition(accountId, { floatingX: x, floatingY: y });
+	displaySettings.value = { ...displaySettings.value, ...localFloatingPosition(accountId) };
 }
 
 // 表情/文言の自動切替の次の遅延(ms)を、設定の最短〜最長からランダムに返す。

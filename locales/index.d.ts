@@ -17195,7 +17195,7 @@ export interface Locale extends ILocale {
                  */
                 "mascotDisplayTitle": string;
                 /**
-                 * マスコットを好きな位置へ動かし、最小化、左右反転、透明さ、ぼかしを調整できます。位置は次回も引き継がれます。
+                 * マスコットを好きな位置へ動かし、最小化、左右反転、透明さ、ぼかしを調整できます。位置は端末ごとに保存され、次回も引き継がれます。
                  */
                 "mascotDisplayBody": string;
                 /**
@@ -35654,11 +35654,11 @@ export interface Locale extends ILocale {
              */
             "importFile": string;
             /**
-             * マスコットの設定を .hmtk ファイルとして書き出し・読み込みできます（画像はドライブのURLを参照するため、同じサーバーの方とのやり取りが前提です）。
+             * マスコットの設定と画像を .hmtk ファイルにまとめて書き出し・読み込みできます。
              */
             "ioDescription1": string;
             /**
-             * 書き出したファイルを同じサーバーの方に渡すと、そのマスコットを使ってもらえます。
+             * 読み込む画像は自分のドライブに保存します。画像を含まない旧形式のファイルでは、元の画像を取得できる必要があります。
              */
             "ioDescription2": string;
             /**
@@ -35686,7 +35686,7 @@ export interface Locale extends ILocale {
              */
             "bubbleSize": string;
             /**
-             * しっぽの向き
+             * 吹き出しの口の位置
              */
             "tailDirection": string;
             /**
@@ -35706,7 +35706,7 @@ export interface Locale extends ILocale {
              */
             "questionSize": string;
             /**
-             * ？のしっぽ
+             * ？の口の位置
              */
             "questionTail": string;
             /**
@@ -35982,7 +35982,7 @@ export interface Locale extends ILocale {
              */
             "exclaimSize": string;
             /**
-             * ！のしっぽ
+             * ！の口の位置
              */
             "exclaimTail": string;
             /**
@@ -35990,7 +35990,7 @@ export interface Locale extends ILocale {
              */
             "exclaimColor": string;
             /**
-             * プレビュー下の「通知用」を選ぶと、吹き出し・！の位置やサイズ・しっぽをドラッグや上のスライダーで調整できます。
+             * プレビュー下の「通知用」を選ぶと、吹き出し・！の位置やサイズ・口の位置を、ドラッグや上の設定で調整できます。
              */
             "notificationAdjustHint": string;
             /**
@@ -36174,9 +36174,9 @@ export interface Locale extends ILocale {
              */
             "characterLimitReached": ParameterizedString<"limit">;
             /**
-             * ファイルが大きすぎます（1MBまで）。
+             * ファイルが大きすぎます（{limit}MBまで）。
              */
-            "fileTooLarge1mb": string;
+            "fileTooLarge": ParameterizedString<"limit">;
             /**
              * .hmtk ファイルとして読み込めませんでした。
              */
@@ -36277,6 +36277,38 @@ export interface Locale extends ILocale {
              * 未読の通知が {count} 件あるよ！
              */
             "unreadNotificationCount": ParameterizedString<"count">;
+            /**
+             * 吹き出しの位置
+             */
+            "bubblePosition": string;
+            /**
+             * 上
+             */
+            "top": string;
+            /**
+             * 下
+             */
+            "bottom": string;
+            /**
+             * 書き出しに失敗しました。画像を確認して、もう一度お試しください。
+             */
+            "exportFailed": string;
+            /**
+             * 画像「{image}」を読み込めませんでした。画像が利用可能か、形式とサイズが条件を満たすか確認してください。
+             */
+            "imageTransferFailed": ParameterizedString<"image">;
+            /**
+             * 画像「{image}」を取り込めませんでした。画像とドライブの空き容量を確認してください。途中まで取り込んだ画像はドライブに残る場合があります。
+             */
+            "importImagesFailed": ParameterizedString<"image">;
+            /**
+             * 画像をまとめています…
+             */
+            "exporting": string;
+            /**
+             * 画像を取り込んでいます…
+             */
+            "importing": string;
         };
         "_whatsNew": {
             "_window": {
@@ -41137,7 +41169,7 @@ export interface Locale extends ILocale {
                      */
                     "mascotLabel": string;
                     /**
-                     * 通知、表示位置、表情切替の設定（キャラクター素材は含みません）
+                     * 通知、表示方法、表情切替の設定（表示位置とキャラクター素材は含みません）
                      */
                     "mascotDescription": string;
                 };

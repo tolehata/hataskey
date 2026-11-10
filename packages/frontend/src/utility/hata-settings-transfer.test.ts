@@ -18,7 +18,7 @@ const settingsTransferLocale = vi.hoisted(() => ({
 			hataskLabel: 'Hatask', hataskDescription: 'テーマやホーム表示などの設定（ToDo・記録は含みません）',
 			hatadyLabel: 'Hatady', hatadyDescription: 'テーマ（学習記録・本棚は含みません）',
 			hatafeedLabel: 'HataFeed', hatafeedDescription: 'HataFeedの表示設定（イシュー・申請内容は含みません）',
-			mascotLabel: 'マスコット', mascotDescription: '通知、表示位置、表情切替の設定（キャラクター素材は含みません）',
+			mascotLabel: 'マスコット', mascotDescription: '通知、表示方法、表情切替の設定（表示位置とキャラクター素材は含みません）',
 		},
 		unknownVersion: '不明な版',
 		validation: {
@@ -386,6 +386,29 @@ describe('旗鯖独自設定の入出力', () => {
 		expect(result.applied).toBe(1);
 		expect(result.skipped).toContainEqual(expect.objectContaining({ key: 'settings.futureSetting' }));
 		expect(result.skipped).toContainEqual(expect.objectContaining({ key: 'settings.openOnStart' }));
+	});
+
+	test('マスコットの設定転送は端末の座標を書き出さず、旧ファイルと旧サーバーの座標を再送しない', async () => {
+		local.set('hataMascotPosition:user-a', JSON.stringify({ floatingX: 40, floatingY: 50 }));
+		api.mockImplementation((endpoint: string, data: { value?: unknown }) => {
+			if (endpoint === 'i/registry/get') return Promise.resolve({ floatingX: 600, floatingY: 700, floatingOpacity: 0.8, tellBirthday: true, futureSetting: 'preserve' });
+			if (endpoint === 'i/registry/set') return Promise.resolve(data.value);
+			return Promise.reject(new Error('unexpected'));
+		});
+		const exported = await createHataSettingsTransfer(['mascot']);
+		expect(exported.categories.mascot).toEqual({ registry: { displaySettings: { floatingOpacity: 0.8, tellBirthday: true } } });
+		const file = parseHataSettingsTransfer(JSON.stringify({
+			...exported,
+			categories: { mascot: { registry: { displaySettings: { floatingX: 800, floatingY: 900, floatingOpacity: 0.5 } } } },
+		})).file;
+		const result = await applyHataSettingsTransfer(file, ['mascot']);
+		expect(api.mock.calls.find(call => call[0] === 'i/registry/set')?.[1].value).toEqual({ floatingOpacity: 0.5, tellBirthday: true, futureSetting: 'preserve' });
+		expect(local.get('hataMascotPosition:user-a')).toBe(JSON.stringify({ floatingX: 40, floatingY: 50 }));
+		expect(result.applied).toBe(1);
+		expect(result.skipped).toEqual(expect.arrayContaining([
+			expect.objectContaining({ key: 'displaySettings.floatingX' }),
+			expect.objectContaining({ key: 'displaySettings.floatingY' }),
+		]));
 	});
 
 	test('Hatadyはテーマだけを書き出し、読み込み時も旧言語設定を消さない', async () => {

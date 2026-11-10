@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork: マスコット機能の設定UI(P3 段階2 / UI改善版)。
   - 未同意なら同意ダイアログ
   - 同意済みなら プレビュー + キャラ + 立ち絵 + 文言(表情をサムネで紐付け) を編集
-  - 画像はドライブのURL参照のみ保持。保存は hata/mascot/update でサーバー検証
+  - 通常の保存はドライブ参照、書き出しは画像同梱。hata/mascot/update でサーバー検証
 -->
 <template>
 <!-- 旗鯖fork: 設定画面の右ペインへ埋め込むときは、窓そのものを枠なしへ差し替える。
@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:width="1240"
 	:height="800"
 	:withOkButton="consented && canUseMascot"
-	:okButtonDisabled="saving || !canSave"
+	:okButtonDisabled="saving || transferBusy || !canSave"
 	@ok="save"
 	@close="dialog?.close()"
 	@closed="emit('closed')"
@@ -64,7 +64,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<li v-for="(err, i) in validationErrors" :key="i">{{ err }}</li>
 				</ul>
 			</div>
-			<div :class="$style.layout">
+			<p v-if="transferBusy" role="status" aria-live="polite">{{ transferAction === 'export' ? copy.exporting : copy.importing }}</p>
+			<div :class="$style.layout" :inert="transferBusy">
 				<div :class="$style.colCharacters">
 					<div v-if="activeChar" :class="$style.card">
 						<div :class="$style.label">{{ copy.name }}</div>
@@ -85,8 +86,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<button v-if="characters.length < limits.maxCharacters" :class="$style.charAdd" @click="addCharacter"><i class="ti ti-plus"></i> {{ copy.add }}</button>
 						</div>
 						<div :class="$style.ioRow">
-							<button :class="$style.ioBtn" :disabled="!activeChar" @click="exportActiveCharacter"><i class="ti ti-download"></i> {{ copy.exportCharacter }}</button>
-							<button :class="$style.ioBtn" :disabled="characters.length >= limits.maxCharacters" @click="importCharacterFromFile"><i class="ti ti-upload"></i> {{ copy.importFile }}</button>
+							<button :class="$style.ioBtn" :disabled="!activeChar || transferBusy" @click="exportActiveCharacter"><i class="ti ti-download"></i> {{ copy.exportCharacter }}</button>
+							<button :class="$style.ioBtn" :disabled="transferBusy || characters.length >= limits.maxCharacters" @click="importCharacterFromFile"><i class="ti ti-upload"></i> {{ copy.importFile }}</button>
 						</div>
 						<p :class="$style.ioDesc">
 							{{ copy.ioDescription1 }}<br>
@@ -103,7 +104,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<img :src="previewExpression.url" :style="{ '--htk-motion-i': String(previewExpression.motionIntensity ?? 1) }" :class="[$style.previewImg, previewExpression.motion==='bounce' ? $style.motionBounce : previewExpression.motion==='shake' ? $style.motionShake : previewExpression.motion==='sway' ? $style.motionSway : previewExpression.motion==='spin' ? $style.motionSpin : '']" :alt="previewExpression.label" draggable="false" />
 							<!-- 吹き出し(ドラッグで位置調整。位置は表情ごとに保存) -->
 							<div
-								:class="[$style.previewBubble, bubbleTail==='right' ? $style.tail_right : $style.tail_left, draggingBubble && $style.previewBubbleDragging]"
+								:class="[$style.previewBubble, draggingBubble && $style.previewBubbleDragging]"
+								:data-tail="bubbleTail"
 								:style="bubbleStyle"
 								@pointerdown="onBubblePointerDown"
 							>
@@ -114,14 +116,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<!-- ？小吹き出し(疑問トグルON時。ドラッグで位置調整) -->
 							<div
 								v-if="previewExpression.questionEnabled"
-								:class="[$style.qBubble, qTail==='right' ? $style.qtail_right : $style.qtail_left, draggingQBubble && $style.previewBubbleDragging]"
+								:class="[$style.qBubble, draggingQBubble && $style.previewBubbleDragging]"
+								:data-tail="qTail"
 								:style="qBubbleStyle"
 								@pointerdown="onQBubblePointerDown"
 							><span :class="$style.qMark">?</span><span :class="$style.bubbleGrip" :title="copy.dragPositionTitle"><i class="ti ti-arrows-move"></i></span></div>
 							<!-- ！小吹き出し(通知用プレビュー時、exclaimEnabled) -->
 							<div
 								v-if="(notifyPreviewMode || notify2PreviewMode) && previewExpression.exclaimEnabled"
-								:class="[$style.qBubble, eTail==='right' ? $style.qtail_right : $style.qtail_left, draggingEBubble && $style.previewBubbleDragging]"
+								:class="[$style.qBubble, draggingEBubble && $style.previewBubbleDragging]"
+								:data-tail="eTail"
 								:style="eBubbleStyle"
 								@pointerdown="onEBubblePointerDown"
 							><span :class="$style.qMark">!</span><span :class="$style.bubbleGrip" :title="copy.dragPositionTitle"><i class="ti ti-arrows-move"></i></span></div>
@@ -137,14 +141,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="previewExpression" :class="$style.previewHint">{{ copyx.previewHint({ label: previewExpression.label || copy.unnamed }) }}</div>
 					<div v-if="previewExpression" :class="$style.bubbleControls">
 						<div :class="$style.bubbleCtrlRow">
+							<span :class="$style.bubbleCtrlLabel">{{ copy.bubblePosition }}</span>
+							<div :class="$style.tailToggle" role="group" :aria-label="copy.bubblePosition">
+								<button type="button" :class="$style.tailBtn" data-bubble-position="top" :data-active="(previewExpression.bubbleY ?? 0.1) < 0.5" :aria-pressed="(previewExpression.bubbleY ?? 0.1) < 0.5" @click="setBubblePosition('top')">{{ copy.top }}</button>
+								<button type="button" :class="$style.tailBtn" data-bubble-position="bottom" :data-active="(previewExpression.bubbleY ?? 0.1) >= 0.5" :aria-pressed="(previewExpression.bubbleY ?? 0.1) >= 0.5" @click="setBubblePosition('bottom')">{{ copy.bottom }}</button>
+							</div>
+						</div>
+						<div :class="$style.bubbleCtrlRow">
 							<span :class="$style.bubbleCtrlLabel">{{ copy.bubbleSize }}</span>
 							<input type="range" min="0.6" max="1.6" step="0.05" :value="previewExpression.bubbleScale ?? 1" @input="setBubbleScale($event)" :class="$style.bubbleRange" />
 						</div>
 						<div :class="$style.bubbleCtrlRow">
 							<span :class="$style.bubbleCtrlLabel">{{ copy.tailDirection }}</span>
-							<div :class="$style.tailToggle">
-								<button :class="[$style.tailBtn, bubbleTail==='left' && $style.tailBtnOn]" @click="setBubbleTail('left')">{{ copy.left }}</button>
-								<button :class="[$style.tailBtn, bubbleTail==='right' && $style.tailBtnOn]" @click="setBubbleTail('right')">{{ copy.right }}</button>
+							<div :class="$style.tailToggle" role="group" :aria-label="copy.tailDirection">
+								<button v-for="option in tailOptions" :key="option.value" type="button" :class="$style.tailBtn" :data-active="bubbleTail === option.value" :aria-pressed="bubbleTail === option.value" @click="setBubbleTail(option.value)">{{ option.label }}</button>
 							</div>
 						</div>
 						<div :class="$style.qDivider"></div>
@@ -159,9 +169,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 							<div :class="$style.bubbleCtrlRow">
 								<span :class="$style.bubbleCtrlLabel">{{ copy.questionTail }}</span>
-								<div :class="$style.tailToggle">
-									<button :class="[$style.tailBtn, qTail==='left' && $style.tailBtnOn]" @click="setQBubbleTail('left')">{{ copy.left }}</button>
-									<button :class="[$style.tailBtn, qTail==='right' && $style.tailBtnOn]" @click="setQBubbleTail('right')">{{ copy.right }}</button>
+								<div :class="$style.tailToggle" role="group" :aria-label="copy.questionTail">
+									<button v-for="option in tailOptions" :key="option.value" type="button" :class="$style.tailBtn" :data-active="qTail === option.value" :aria-pressed="qTail === option.value" @click="setQBubbleTail(option.value)">{{ option.label }}</button>
 								</div>
 							</div>
 							<div :class="$style.qHint">{{ copy.questionDragHint }}</div>
@@ -382,9 +391,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 							<div :class="$style.bubbleCtrlRow">
 								<span :class="$style.bubbleCtrlLabel">{{ copy.exclaimTail }}</span>
-								<div :class="$style.tailToggle">
-									<button :class="[$style.tailBtn, activeChar.notifyExpression.eBubbleTail==='left' && $style.tailBtnOn]" @click="setNotifyETail('left')">{{ copy.left }}</button>
-									<button :class="[$style.tailBtn, activeChar.notifyExpression.eBubbleTail==='right' && $style.tailBtnOn]" @click="setNotifyETail('right')">{{ copy.right }}</button>
+								<div :class="$style.tailToggle" role="group" :aria-label="copy.exclaimTail">
+									<button v-for="option in tailOptions" :key="option.value" type="button" :class="$style.tailBtn" :data-active="activeChar.notifyExpression.eBubbleTail === option.value" :aria-pressed="activeChar.notifyExpression.eBubbleTail === option.value" @click="setNotifyETail(option.value)">{{ option.label }}</button>
 								</div>
 							</div>
 							<div :class="$style.colorRow">
@@ -441,9 +449,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 							<div :class="$style.bubbleCtrlRow">
 								<span :class="$style.bubbleCtrlLabel">{{ copy.exclaimTail }}</span>
-								<div :class="$style.tailToggle">
-									<button :class="[$style.tailBtn, activeChar.notifyExpression2.eBubbleTail==='left' && $style.tailBtnOn]" @click="setNotify2ETail('left')">{{ copy.left }}</button>
-									<button :class="[$style.tailBtn, activeChar.notifyExpression2.eBubbleTail==='right' && $style.tailBtnOn]" @click="setNotify2ETail('right')">{{ copy.right }}</button>
+								<div :class="$style.tailToggle" role="group" :aria-label="copy.exclaimTail">
+									<button v-for="option in tailOptions" :key="option.value" type="button" :class="$style.tailBtn" :data-active="activeChar.notifyExpression2.eBubbleTail === option.value" :aria-pressed="activeChar.notifyExpression2.eBubbleTail === option.value" @click="setNotify2ETail(option.value)">{{ option.label }}</button>
 								</div>
 							</div>
 							<div :class="$style.colorRow">
@@ -551,6 +558,11 @@ import { ref, shallowRef, computed, watch, onMounted, onUnmounted } from 'vue';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
 import MkButton from '@/components/MkButton.vue';
+import { normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
+import { exportMascotImages, importMascotImages, resolveMascotPreviewImages, MAX_HMTK_FILE_BYTES, MascotTransferError } from '@/utility/mascot-transfer.js';
+import type { MascotBubbleTail } from '@/utility/mascot-bubble.js';
+import type { MascotTransferAsset } from '@/utility/mascot-transfer.js';
+import { createMascotTransferDeps } from '@/utility/mascot-transfer-client.js';
 import MkMascotImportSelectDialog from '@/components/MkMascotImportSelectDialog.vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { chooseDriveFile } from '@/utility/drive.js';
@@ -570,15 +582,20 @@ const dialog = shallowRef<SettingsWindowHandle>();
 const copy = i18n.ts._hata._mascotSettings;
 const copyx = i18n.tsx._hata._mascotSettings;
 
-type Expression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: 'left' | 'right'; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: 'left' | 'right'; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: 'left' | 'right'; textColor?: string | null; qTextColor?: string | null; eTextColor?: string | null };
+type Expression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: MascotBubbleTail; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: MascotBubbleTail; textColor?: string | null; qTextColor?: string | null; eTextColor?: string | null };
 type Phrase = { id: string; text: string; expressionId: string | null };
-type NotifyExpression = { url: string | null; driveFileId: string | null; label: string; text: string; motion: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity: number; bubbleX: number; bubbleY: number; bubbleScale: number; bubbleTail: 'left' | 'right'; exclaimEnabled: boolean; eBubbleX: number; eBubbleY: number; eBubbleScale: number; eBubbleTail: 'left' | 'right'; textColor?: string | null; eTextColor?: string | null };
-type BirthdayExpression = { url: string | null; driveFileId: string | null; label: string; text: string; motion: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity: number; bubbleX: number; bubbleY: number; bubbleScale: number; bubbleTail: 'left' | 'right'; textColor?: string | null };
+type NotifyExpression = { url: string | null; driveFileId: string | null; label: string; text: string; motion: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity: number; bubbleX: number; bubbleY: number; bubbleScale: number; bubbleTail: MascotBubbleTail; exclaimEnabled: boolean; eBubbleX: number; eBubbleY: number; eBubbleScale: number; eBubbleTail: MascotBubbleTail; textColor?: string | null; eTextColor?: string | null };
+type BirthdayExpression = { url: string | null; driveFileId: string | null; label: string; text: string; motion: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity: number; bubbleX: number; bubbleY: number; bubbleScale: number; bubbleTail: MascotBubbleTail; textColor?: string | null };
 type Character = { id: string; name: string; expressions: Expression[]; phrases: Phrase[]; notifyExpression: NotifyExpression | null; notifyExpression2: NotifyExpression | null; birthdayExpression: BirthdayExpression | null; charBirthdayEnabled: boolean; charBirthdayMonth: number | null; charBirthdayDay: number | null; charBirthdayExpression: BirthdayExpression | null };
 
 const loading = ref(true);
 const consented = ref(false);
 const saving = ref(false);
+const transferAction = ref<'import' | 'export' | null>(null);
+const transferBusy = computed(() => transferAction.value != null);
+let transferController: AbortController | null = null;
+let settingsClosed = false;
+onUnmounted(() => { settingsClosed = true; transferController?.abort(); });
 // 旗鯖fork: マスコット機能の利用可否(ロールポリシー)。未許可なら設定内容を出さない。
 const canUseMascot = computed(() => $i?.policies?.canUseMascot === true);
 // 旗鯖fork: 利用規約(同意ウィンドウと右上ボタンの両方から参照する)。
@@ -684,7 +701,7 @@ const bubbleStyle = computed(() => {
 	if (e?.textColor) s.color = e.textColor;
 	return s;
 });
-const bubbleTail = computed<'left' | 'right'>(() => (previewExpression.value?.bubbleTail === 'right' ? 'right' : 'left'));
+const bubbleTail = computed<MascotBubbleTail>(() => normalizeMascotBubbleTail(previewExpression.value?.bubbleTail));
 
 function setBubbleScale(ev: Event) {
 	const target = targetExpr();
@@ -692,7 +709,20 @@ function setBubbleScale(ev: Event) {
 	const v = parseFloat((ev.target as HTMLInputElement).value);
 	target.bubbleScale = Math.min(1.6, Math.max(0.6, v));
 }
-function setBubbleTail(tail: 'left' | 'right') {
+
+const tailOptions: { value: MascotBubbleTail; label: string }[] = [
+	{ value: 'left', label: copy.left }, { value: 'right', label: copy.right },
+	{ value: 'top', label: copy.top }, { value: 'bottom', label: copy.bottom },
+];
+
+function setBubblePosition(position: 'top' | 'bottom') {
+	const target = targetExpr();
+	if (!target) return;
+	target.bubbleY = position === 'top' ? 0.1 : 0.9;
+	target.bubbleTail = position === 'top' ? 'bottom' : 'top';
+}
+
+function setBubbleTail(tail: MascotBubbleTail) {
 	const target = targetExpr();
 	if (target) target.bubbleTail = tail;
 }
@@ -708,14 +738,15 @@ const qBubbleStyle = computed(() => {
 	if (e?.qTextColor) s.color = e.qTextColor;
 	return s;
 });
-const qTail = computed<'left' | 'right'>(() => (previewExpression.value?.qBubbleTail === 'right' ? 'right' : 'left'));
+const qTail = computed<MascotBubbleTail>(() => normalizeMascotBubbleTail(previewExpression.value?.qBubbleTail));
 function setQBubbleScale(ev: Event) {
 	const target = targetExpr();
 	if (!target) return;
 	const v = parseFloat((ev.target as HTMLInputElement).value);
 	target.qBubbleScale = Math.min(1.6, Math.max(0.6, v));
 }
-function setQBubbleTail(tail: 'left' | 'right') {
+
+function setQBubbleTail(tail: MascotBubbleTail) {
 	const target = targetExpr();
 	if (target) target.qBubbleTail = tail;
 }
@@ -758,7 +789,7 @@ const eBubbleStyle = computed(() => {
 	if (e?.eTextColor) s.color = e.eTextColor;
 	return s;
 });
-const eTail = computed<'left' | 'right'>(() => ((previewExpression.value as any)?.eBubbleTail === 'right' ? 'right' : 'left'));
+const eTail = computed<MascotBubbleTail>(() => normalizeMascotBubbleTail(previewExpression.value?.eBubbleTail));
 function onEBubblePointerDown(ev: PointerEvent) {
 	const wrap = stageWrapEl.value;
 	if (!wrap) return;
@@ -830,7 +861,7 @@ onMounted(async () => {
 		characters.value = Array.isArray(data.characters) ? data.characters.map((c:any) => ({
 			id: c.id ?? genId(),
 			name: c.name ?? '',
-			expressions: Array.isArray(c.expressions) ? c.expressions.map((e:any) => ({ id: e.id ?? genId(), label: e.label ?? '', url: e.url ?? '', driveFileId: e.driveFileId ?? null, bubbleX: typeof e.bubbleX === 'number' ? e.bubbleX : 0.5, bubbleY: typeof e.bubbleY === 'number' ? e.bubbleY : 0.1, bubbleScale: typeof e.bubbleScale === 'number' ? e.bubbleScale : 1, bubbleTail: e.bubbleTail === 'right' ? 'right' : 'left', motion: e.motion ?? 'none', motionIntensity: typeof e.motionIntensity === 'number' ? e.motionIntensity : 1, questionEnabled: e.questionEnabled === true, qBubbleX: typeof e.qBubbleX === 'number' ? e.qBubbleX : 0.7, qBubbleY: typeof e.qBubbleY === 'number' ? e.qBubbleY : 0.05, qBubbleScale: typeof e.qBubbleScale === 'number' ? e.qBubbleScale : 1, qBubbleTail: e.qBubbleTail === 'right' ? 'right' : 'left', textColor: e.textColor ?? null, qTextColor: e.qTextColor ?? null })) : [],
+			expressions: Array.isArray(c.expressions) ? c.expressions.map((e:any) => ({ id: e.id ?? genId(), label: e.label ?? '', url: e.url ?? '', driveFileId: e.driveFileId ?? null, bubbleX: typeof e.bubbleX === 'number' ? e.bubbleX : 0.5, bubbleY: typeof e.bubbleY === 'number' ? e.bubbleY : 0.1, bubbleScale: typeof e.bubbleScale === 'number' ? e.bubbleScale : 1, bubbleTail: normalizeMascotBubbleTail(e.bubbleTail), motion: e.motion ?? 'none', motionIntensity: typeof e.motionIntensity === 'number' ? e.motionIntensity : 1, questionEnabled: e.questionEnabled === true, qBubbleX: typeof e.qBubbleX === 'number' ? e.qBubbleX : 0.7, qBubbleY: typeof e.qBubbleY === 'number' ? e.qBubbleY : 0.05, qBubbleScale: typeof e.qBubbleScale === 'number' ? e.qBubbleScale : 1, qBubbleTail: normalizeMascotBubbleTail(e.qBubbleTail), textColor: e.textColor ?? null, qTextColor: e.qTextColor ?? null })) : [],
 			phrases: Array.isArray(c.phrases) ? c.phrases.map((p:any) => ({ id: p.id ?? genId(), text: p.text ?? '', expressionId: p.expressionId ?? null })) : [],
 			notifyExpression: c.notifyExpression ? {
 				url: c.notifyExpression.url ?? null,
@@ -842,12 +873,12 @@ onMounted(async () => {
 				bubbleX: typeof c.notifyExpression.bubbleX === 'number' ? c.notifyExpression.bubbleX : 0.5,
 				bubbleY: typeof c.notifyExpression.bubbleY === 'number' ? c.notifyExpression.bubbleY : 0.1,
 				bubbleScale: typeof c.notifyExpression.bubbleScale === 'number' ? c.notifyExpression.bubbleScale : 1,
-				bubbleTail: c.notifyExpression.bubbleTail === 'right' ? 'right' : 'left',
+				bubbleTail: normalizeMascotBubbleTail(c.notifyExpression.bubbleTail),
 				exclaimEnabled: c.notifyExpression.exclaimEnabled === true,
 				eBubbleX: typeof c.notifyExpression.eBubbleX === 'number' ? c.notifyExpression.eBubbleX : 0.7,
 				eBubbleY: typeof c.notifyExpression.eBubbleY === 'number' ? c.notifyExpression.eBubbleY : 0.05,
 				eBubbleScale: typeof c.notifyExpression.eBubbleScale === 'number' ? c.notifyExpression.eBubbleScale : 1,
-				eBubbleTail: c.notifyExpression.eBubbleTail === 'right' ? 'right' : 'left',
+				eBubbleTail: normalizeMascotBubbleTail(c.notifyExpression.eBubbleTail),
 				textColor: c.notifyExpression.textColor ?? null,
 				eTextColor: c.notifyExpression.eTextColor ?? null,
 			} : null,
@@ -861,12 +892,12 @@ onMounted(async () => {
 				bubbleX: typeof c.notifyExpression2.bubbleX === 'number' ? c.notifyExpression2.bubbleX : 0.5,
 				bubbleY: typeof c.notifyExpression2.bubbleY === 'number' ? c.notifyExpression2.bubbleY : 0.1,
 				bubbleScale: typeof c.notifyExpression2.bubbleScale === 'number' ? c.notifyExpression2.bubbleScale : 1,
-				bubbleTail: c.notifyExpression2.bubbleTail === 'right' ? 'right' : 'left',
+				bubbleTail: normalizeMascotBubbleTail(c.notifyExpression2.bubbleTail),
 				exclaimEnabled: c.notifyExpression2.exclaimEnabled === true,
 				eBubbleX: typeof c.notifyExpression2.eBubbleX === 'number' ? c.notifyExpression2.eBubbleX : 0.7,
 				eBubbleY: typeof c.notifyExpression2.eBubbleY === 'number' ? c.notifyExpression2.eBubbleY : 0.05,
 				eBubbleScale: typeof c.notifyExpression2.eBubbleScale === 'number' ? c.notifyExpression2.eBubbleScale : 1,
-				eBubbleTail: c.notifyExpression2.eBubbleTail === 'right' ? 'right' : 'left',
+				eBubbleTail: normalizeMascotBubbleTail(c.notifyExpression2.eBubbleTail),
 				textColor: c.notifyExpression2.textColor ?? null,
 				eTextColor: c.notifyExpression2.eTextColor ?? null,
 			} : null,
@@ -880,7 +911,7 @@ onMounted(async () => {
 				bubbleX: typeof c.birthdayExpression.bubbleX === 'number' ? c.birthdayExpression.bubbleX : 0.5,
 				bubbleY: typeof c.birthdayExpression.bubbleY === 'number' ? c.birthdayExpression.bubbleY : 0.1,
 				bubbleScale: typeof c.birthdayExpression.bubbleScale === 'number' ? c.birthdayExpression.bubbleScale : 1,
-				bubbleTail: c.birthdayExpression.bubbleTail === 'right' ? 'right' : 'left',
+				bubbleTail: normalizeMascotBubbleTail(c.birthdayExpression.bubbleTail),
 				textColor: c.birthdayExpression.textColor ?? null,
 			} : null,
 			charBirthdayEnabled: c.charBirthdayEnabled === true,
@@ -896,7 +927,7 @@ onMounted(async () => {
 				bubbleX: typeof c.charBirthdayExpression.bubbleX === 'number' ? c.charBirthdayExpression.bubbleX : 0.5,
 				bubbleY: typeof c.charBirthdayExpression.bubbleY === 'number' ? c.charBirthdayExpression.bubbleY : 0.1,
 				bubbleScale: typeof c.charBirthdayExpression.bubbleScale === 'number' ? c.charBirthdayExpression.bubbleScale : 1,
-				bubbleTail: c.charBirthdayExpression.bubbleTail === 'right' ? 'right' : 'left',
+				bubbleTail: normalizeMascotBubbleTail(c.charBirthdayExpression.bubbleTail),
 				textColor: c.charBirthdayExpression.textColor ?? null,
 			} : null,
 		})) : [];
@@ -1011,7 +1042,8 @@ function onNotifyField(key: string, ev: Event) {
 }
 function toggleNotifyExclaim() { const c = activeChar.value; if (c && c.notifyExpression) c.notifyExpression.exclaimEnabled = !c.notifyExpression.exclaimEnabled; }
 function setNotifyEScale(ev: Event) { const c = activeChar.value; if (c && c.notifyExpression) c.notifyExpression.eBubbleScale = Math.min(1.6, Math.max(0.6, parseFloat((ev.target as HTMLInputElement).value))); }
-function setNotifyETail(tail: 'left' | 'right') { const c = activeChar.value; if (c && c.notifyExpression) c.notifyExpression.eBubbleTail = tail; }
+
+function setNotifyETail(tail: MascotBubbleTail) { const c = activeChar.value; if (c && c.notifyExpression) c.notifyExpression.eBubbleTail = tail; }
 // ===== 通知用表情(2つ目) =====
 async function chooseNotifyImage2() {
 	const c = activeChar.value;
@@ -1045,7 +1077,8 @@ function clearNotify2TextColor() { const c = activeChar.value; if (c && c.notify
 function clearNotify2ETextColor() { const c = activeChar.value; if (c && c.notifyExpression2) c.notifyExpression2.eTextColor = null; }
 function toggleNotify2Exclaim() { const c = activeChar.value; if (c && c.notifyExpression2) c.notifyExpression2.exclaimEnabled = !c.notifyExpression2.exclaimEnabled; }
 function setNotify2EScale(ev: Event) { const c = activeChar.value; if (c && c.notifyExpression2) c.notifyExpression2.eBubbleScale = Math.min(1.6, Math.max(0.6, parseFloat((ev.target as HTMLInputElement).value))); }
-function setNotify2ETail(tail: 'left' | 'right') { const c = activeChar.value; if (c && c.notifyExpression2) c.notifyExpression2.eBubbleTail = tail; }
+
+function setNotify2ETail(tail: MascotBubbleTail) { const c = activeChar.value; if (c && c.notifyExpression2) c.notifyExpression2.eBubbleTail = tail; }
 function selectNotify2Preview() { notifyPreviewMode.value = false; birthdayPreviewMode.value = false; charBirthdayPreviewMode.value = false; notify2PreviewMode.value = true; }
 function selectNotifyPreview() { notify2PreviewMode.value = false; birthdayPreviewMode.value = false; charBirthdayPreviewMode.value = false; notifyPreviewMode.value = true; }
 function selectPreviewPhrase(pi: number) { notifyPreviewMode.value = false; notify2PreviewMode.value = false; birthdayPreviewMode.value = false; charBirthdayPreviewMode.value = false; previewPhraseIdx.value = pi; }
@@ -1209,6 +1242,7 @@ const validationErrors = computed<string[]>(() => {
 const canSave = computed<boolean>(() => validationErrors.value.length === 0);
 
 async function save() {
+	if (transferBusy.value) return;
 	// 旗鯖fork: 保険。UI上はボタンをグレアウトしているが、万一すり抜けても設定ミスは保存させない。
 	if (!canSave.value) {
 		os.alert({ type: 'error', text: validationErrors.value[0] ?? copy.invalidSettings });
@@ -1244,17 +1278,17 @@ async function save() {
 }
 
 // ===== .hmtk インポート/エクスポート =====
-// 1キャラ単位で書き出し/読み込みする。Driveは経由せずローカルのDL/ファイル選択で完結するため
-// CORS は一切発生しない。画像はDriveのURL文字列のみ記録する(同一サーバー前提)。
+// 1キャラ単位で画像を同梱して書き出し、読み込み先のドライブ画像へ復元する。
+// v1のURL参照形式も、元の画像を取得できる場合は読み込める。
 const HMTK_FORMAT = 'hmtk';
-const HMTK_VERSION = 1;
+const HMTK_VERSION = 2;
 type HmtkFile = {
 	format: typeof HMTK_FORMAT;
 	version: number;
 	exportedAt: number;
 	character: Character;
+	assets?: MascotTransferAsset[];
 	floating: {
-		floatingX: number; floatingY: number;
 		floatingBackdropOpacity: number; floatingBackdropColor: string;
 		floatingEnabledDesktop: boolean; floatingEnabledMobile: boolean;
 		idleMinSec: number; idleMaxSec: number;
@@ -1299,8 +1333,9 @@ function clampNum(v: unknown, min: number, max: number, fallback: number): numbe
 function asMotion(v: unknown): 'none' | 'bounce' | 'shake' | 'sway' | 'spin' {
 	return (v === 'bounce' || v === 'shake' || v === 'sway' || v === 'spin') ? v : 'none';
 }
-function asTail(v: unknown): 'left' | 'right' {
-	return v === 'right' ? 'right' : 'left';
+
+function asTail(v: unknown): MascotBubbleTail {
+	return normalizeMascotBubbleTail(v);
 }
 
 // インポートしたキャラを内部の Character 型に正規化する(未知フィールド除去・型矯正・id振り直し)。
@@ -1385,39 +1420,62 @@ function normalizeImportedCharacter(raw: any, keepExprKeys?: string[], keepPhras
 	};
 }
 
-// 現在アクティブなキャラを .hmtk としてローカルにダウンロードする。
-function exportActiveCharacter() {
+function transferImageName(error: MascotTransferError): string {
+	if (error.label) return error.label;
+	switch (error.slot) {
+		case 'notifyExpression': return copy.notificationChip;
+		case 'notifyExpression2': return copy.notificationSecondChip;
+		case 'birthdayExpression': return copy.birthdayChip;
+		case 'charBirthdayExpression': return copy.characterBirthdayChip;
+		default: return copy.unnamed;
+	}
+}
+
+// 現在アクティブなキャラと全表情画像を .hmtk としてダウンロードする。
+async function exportActiveCharacter() {
+	if (transferBusy.value) return;
 	const c = activeChar.value;
 	if (!c) { os.alert({ type: 'warning', text: copy.noCharacterToExport }); return; }
-	const ds = displaySettings.value;
-	const payload: HmtkFile = {
-		format: HMTK_FORMAT,
-		version: HMTK_VERSION,
-		exportedAt: Date.now(),
-		character: JSON.parse(JSON.stringify(c)),
-		floating: {
-			floatingX: ds.floatingX, floatingY: ds.floatingY,
-			floatingBackdropOpacity: ds.floatingBackdropOpacity, floatingBackdropColor: ds.floatingBackdropColor,
-			floatingEnabledDesktop: ds.floatingEnabledDesktop, floatingEnabledMobile: ds.floatingEnabledMobile,
-			idleMinSec: ds.idleMinSec, idleMaxSec: ds.idleMaxSec,
-		},
-		showName: showName.value,
-	};
-	const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-	const url = URL.createObjectURL(blob);
-	const a = document.createElement('a');
-	const safeName = (c.name || 'mascot').replace(/[\\/:*?"<>|\s]/g, '_').slice(0, 40);
-	a.href = url;
-	a.download = `${safeName}.hmtk`;
-	document.body.appendChild(a);
-	a.click();
-	document.body.removeChild(a);
-	setTimeout(() => URL.revokeObjectURL(url), 1000);
-	os.toast(copy.exported);
+	transferAction.value = 'export';
+	transferController = new AbortController();
+	try {
+		const ds = { ...displaySettings.value };
+		const exported = await exportMascotImages(c, createMascotTransferDeps(transferController.signal));
+		if (settingsClosed) return;
+		const payload: HmtkFile = {
+			format: HMTK_FORMAT, version: HMTK_VERSION, exportedAt: Date.now(),
+			character: exported.character, assets: exported.assets,
+			floating: {
+				floatingBackdropOpacity: ds.floatingBackdropOpacity, floatingBackdropColor: ds.floatingBackdropColor,
+				floatingEnabledDesktop: ds.floatingEnabledDesktop, floatingEnabledMobile: ds.floatingEnabledMobile,
+				idleMinSec: ds.idleMinSec, idleMaxSec: ds.idleMaxSec,
+			},
+			showName: showName.value,
+		};
+		const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+		if (blob.size > MAX_HMTK_FILE_BYTES) throw new MascotTransferError('TOTAL_TOO_LARGE');
+		const url = URL.createObjectURL(blob);
+		const a = window.document.createElement('a');
+		const safeName = (c.name || 'mascot').replace(/[\\/:*?"<>|\s]/g, '_').slice(0, 40);
+		a.href = url;
+		a.download = `${safeName}.hmtk`;
+		window.document.body.appendChild(a);
+		a.click();
+		window.document.body.removeChild(a);
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+		os.toast(copy.exported);
+	} catch (error) {
+		if (!settingsClosed) os.alert({ type: 'error', text: error instanceof MascotTransferError
+			? copyx.imageTransferFailed({ image: transferImageName(error) }) : copy.exportFailed });
+	} finally {
+		transferAction.value = null;
+		transferController = null;
+	}
 }
 
 // ローカルの .hmtk を選んでキャラとして新規追加し、floating/showName も復元する。
 async function importCharacterFromFile() {
+	if (transferBusy.value) return;
 	if (characters.value.length >= limits.value.maxCharacters) {
 		os.alert({ type: 'warning', text: copyx.characterLimitReached({ limit: limits.value.maxCharacters }) });
 		return;
@@ -1427,12 +1485,14 @@ async function importCharacterFromFile() {
 	input.accept = '.hmtk,application/json';
 	input.onchange = async () => {
 		const file = input.files?.[0];
-		if (!file) return;
-		if (file.size > 1024 * 1024) { os.alert({ type: 'error', text: copy.fileTooLarge1mb }); return; }
+		if (!file || transferBusy.value || settingsClosed) return;
+		if (file.size > MAX_HMTK_FILE_BYTES) { os.alert({ type: 'error', text: copyx.fileTooLarge({ limit: MAX_HMTK_FILE_BYTES / 1024 / 1024 }) }); return; }
+		transferAction.value = 'import';
+		transferController = new AbortController();
 		try {
 			const text = await file.text();
 			const data = JSON.parse(text) as Partial<HmtkFile>;
-			if (data?.format !== HMTK_FORMAT || !data?.character) {
+			if (data?.format !== HMTK_FORMAT || !data?.character || typeof data.character !== 'object' || Array.isArray(data.character) || (data.version === 2 && !Array.isArray(data.assets))) {
 				os.alert({ type: 'error', text: copy.invalidHmtk });
 				return;
 			}
@@ -1449,33 +1509,65 @@ async function importCharacterFromFile() {
 
 			let keepExprKeys: string[] | undefined;
 			let keepPhraseKeys: string[] | undefined;
+			const deps = createMascotTransferDeps(transferController.signal);
 			if (exprOver || phraseOver) {
-				const result = await new Promise<{ canceled: true } | { canceled: false; expressionIds: string[]; phraseIds: string[] }>((resolve) => {
-					os.popup(MkMascotImportSelectDialog, {
-						expressions: rawExprs.map((e: any, i: number) => ({ key: String(i), label: typeof e?.label === 'string' ? e.label : '', url: typeof e?.url === 'string' ? e.url : '' })),
-						phrases: rawPhrases.map((p: any, i: number) => ({ key: String(i), text: typeof p?.text === 'string' ? p.text : '' })),
-						maxExpressions: limits.value.maxExpressions,
-						maxPhrases: limits.value.maxPhrases,
-					}, {
-						done: (r: { canceled: true } | { canceled: false; expressionIds: string[]; phraseIds: string[] }) => resolve(r),
+				type Selection = { canceled: true } | { canceled: false; expressionIds: string[]; phraseIds: string[] };
+				const images = rawExprs.map(e => ({ url: sanitizeImageUrl(e?.url), driveFileId: sanitizeDriveFileId(e?.driveFileId) }));
+				const previews = resolveMascotPreviewImages(images, data.assets, deps.origin);
+				const objectUrls = new Map<Blob, string>();
+				const releasePreviews = () => {
+					for (const objectUrl of objectUrls.values()) URL.revokeObjectURL(objectUrl);
+					objectUrls.clear();
+				};
+				const signal = transferController.signal;
+				let abortSelection = () => {};
+				const onAbort = () => abortSelection();
+				signal.addEventListener('abort', onAbort, { once: true });
+				try {
+					const expressions = rawExprs.map((e: any, i: number) => {
+						const blob = previews[i];
+						if (blob && !objectUrls.has(blob)) objectUrls.set(blob, URL.createObjectURL(blob));
+						return { key: String(i), label: typeof e?.label === 'string' ? e.label : '', url: blob ? objectUrls.get(blob)! : images[i].url };
 					});
-				});
-				if (result.canceled) return;
-				keepExprKeys = result.expressionIds;
-				keepPhraseKeys = result.phraseIds;
+					const result = await new Promise<Selection>((resolve) => {
+						let settled = false;
+						let dispose = () => {};
+						const finish = (selection: Selection) => {
+							if (settled) return;
+							settled = true;
+							releasePreviews();
+							resolve(selection);
+						};
+						abortSelection = () => { finish({ canceled: true }); dispose(); };
+						if (signal.aborted) { abortSelection(); return; }
+						dispose = os.popup(MkMascotImportSelectDialog, {
+							expressions,
+							phrases: rawPhrases.map((p: any, i: number) => ({ key: String(i), text: typeof p?.text === 'string' ? p.text : '' })),
+							maxExpressions: limits.value.maxExpressions,
+							maxPhrases: limits.value.maxPhrases,
+						}, {
+							done: finish,
+							closed: () => { finish({ canceled: true }); dispose(); },
+						}).dispose;
+					});
+					if (result.canceled || settingsClosed) return;
+					keepExprKeys = result.expressionIds;
+					keepPhraseKeys = result.phraseIds;
+				} finally {
+					signal.removeEventListener('abort', onAbort);
+					releasePreviews();
+				}
 			}
 
-			const imported = normalizeImportedCharacter(data.character, keepExprKeys, keepPhraseKeys);
-			characters.value.push(imported);
-			activeCharIdx.value = characters.value.length - 1;
+			const normalized = normalizeImportedCharacter(data.character, keepExprKeys, keepPhraseKeys);
+			const imported = await importMascotImages(normalized, data.assets, deps);
+			if (settingsClosed) return;
 
-			// floating / showName も復元する(端末共通設定なので保存する)
+			// 表示設定を復元する。画面上の座標はこの端末の位置を保つ。
 			if (data.floating) {
 				const f = data.floating;
 				const next: MascotDisplaySettings = {
 					...displaySettings.value,
-					floatingX: clampNum(f.floatingX, -100000, 100000, displaySettings.value.floatingX),
-					floatingY: clampNum(f.floatingY, -100000, 100000, displaySettings.value.floatingY),
 					floatingBackdropOpacity: clampNum(f.floatingBackdropOpacity, 0, 1, displaySettings.value.floatingBackdropOpacity),
 					floatingBackdropColor: sanitizeColorOrNull(f.floatingBackdropColor) ?? displaySettings.value.floatingBackdropColor,
 					floatingEnabledDesktop: typeof f.floatingEnabledDesktop === 'boolean' ? f.floatingEnabledDesktop : displaySettings.value.floatingEnabledDesktop,
@@ -1485,11 +1577,18 @@ async function importCharacterFromFile() {
 				};
 				await saveDisplaySettings(next);
 			}
+			if (settingsClosed) return;
+			characters.value.push(imported);
+			activeCharIdx.value = characters.value.length - 1;
 			if (typeof data.showName === 'boolean') showName.value = data.showName;
 
 			os.toast(copy.importedReview);
-		} catch {
-			os.alert({ type: 'error', text: copy.importFailed });
+		} catch (error) {
+			if (!settingsClosed) os.alert({ type: 'error', text: error instanceof MascotTransferError
+				? copyx.importImagesFailed({ image: transferImageName(error) }) : copy.importFailed });
+		} finally {
+			transferAction.value = null;
+			transferController = null;
 		}
 	};
 	input.click();
@@ -1546,7 +1645,6 @@ defineProps<{ embedded?: boolean }>();
 		grid-template-columns: 420px minmax(0, 1fr);
 		grid-template-areas: "characters characters" "preview settings" "special special";
 	}
-	.colPreview { position:sticky; top:8px; }
 }
 @container mascot-settings (min-width: 1100px) {
 	.layout {
@@ -1569,10 +1667,10 @@ defineProps<{ embedded?: boolean }>();
 /* 吹き出し: 立ち絵の上に絶対配置。left/topはbubbleStyleで指定、transformで中心合わせ */
 .previewBubble { position:absolute; transform:translate(-50%,-50%); width:max-content; max-width:200px; background: var(--MI_THEME-panel); color:var(--MI_THEME-fg); border:1px solid var(--MI_THEME-divider); border-radius:14px; padding:6px 10px; font-size:.85rem; line-height:1.4; text-align:center; white-space:pre-line; word-break:break-word; cursor:grab; box-shadow:0 2px 8px rgba(0,0,0,.25); touch-action:none; }
 .previewBubble:active { cursor:grabbing; }
-/* しっぽ(三角形)。左右で位置を切り替え。本体と同じ背景+枠線で繋げて見せる */
+/* 吹き出しの口(三角形)。上下左右を切り替え、本体と同じ背景で繋げる */
 .previewBubble::after { content:''; position:absolute; top:50%; width:0; height:0; border-style:solid; }
-.tail_left::after { right:100%; transform:translateY(-50%); border-width:8px 12px 8px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
-.tail_right::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.previewBubble[data-tail="left"]::after { right:100%; transform:translateY(-50%); border-width:8px 12px 8px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
+.previewBubble[data-tail="right"]::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
 .bubbleControls { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
 .bubbleCtrlRow { display:flex; align-items:center; gap:12px; }
 .colorRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; }
@@ -1591,17 +1689,22 @@ defineProps<{ embedded?: boolean }>();
 .colorClear { width:24px; height:24px; display:flex; align-items:center; justify-content:center; border:1px solid var(--MI_THEME-divider); border-radius:6px; background:var(--MI_THEME-bg); color:var(--MI_THEME-fg); cursor:pointer; font-size:.7rem; }
 .bubbleCtrlLabel { font-size:.78rem; opacity:.7; min-width:84px; }
 .bubbleRange { flex:1; min-width:0; accent-color: var(--MI_THEME-accent); }
-.tailToggle { display:flex; gap:4px; }
+.tailToggle { display:flex; flex-wrap:wrap; gap:4px; min-width:0; }
 .tailBtn { padding:4px 14px; border-radius:8px; border:1px solid var(--MI_THEME-divider); background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); cursor:pointer; font-size:.8rem; }
-.tailBtnOn { background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent); border-color: var(--MI_THEME-accent); }
+.tailBtnOn, .tailBtn[data-active="true"] { background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent); border-color: var(--MI_THEME-accent); }
 .previewBubbleDragging { outline:2px solid var(--MI_THEME-accent); opacity:.9; }
 /* ？小吹き出し */
 .qBubble { position:absolute; transform:translate(-50%,-50%); min-width:1.6em; height:1.6em; display:flex; align-items:center; justify-content:center; background: var(--MI_THEME-panel); border:1px solid var(--MI_THEME-divider); border-radius:50%; font-weight:700; color: var(--MI_THEME-accent); cursor:grab; box-shadow:0 2px 8px rgba(0,0,0,.2); touch-action:none; }
 .qMark { line-height:1; }
 .qBubble:active { cursor:grabbing; }
 .qBubble::after { content:''; position:absolute; top:60%; width:0; height:0; border-style:solid; }
-.qtail_left::after { right:100%; transform:translateY(-50%); border-width:6px 9px 6px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
-.qtail_right::after { left:100%; transform:translateY(-50%); border-width:6px 0 6px 9px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.qBubble[data-tail="left"]::after { right:100%; transform:translateY(-50%); border-width:6px 9px 6px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
+.qBubble[data-tail="right"]::after { left:100%; transform:translateY(-50%); border-width:6px 0 6px 9px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+
+.previewBubble[data-tail="top"]::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 8px 12px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
+.previewBubble[data-tail="bottom"]::after { top:100%; left:50%; transform:translateX(-50%); border-width:12px 8px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
+.qBubble[data-tail="top"]::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 6px 9px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
+.qBubble[data-tail="bottom"]::after { top:100%; left:50%; transform:translateX(-50%); border-width:9px 6px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
 .qDivider { height:1px; background: var(--MI_THEME-divider); opacity:.5; margin:2px 0; }
 .qHint { font-size:.7rem; opacity:.5; }
 .bubblePlaceholder { opacity:.45; }

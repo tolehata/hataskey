@@ -41845,7 +41845,7 @@ export interface operations {
                             bubbleY?: number | null;
                             bubbleScale?: number | null;
                             /** @enum {string|null} */
-                            bubbleTail?: "left" | "right" | null;
+                            bubbleTail?: "left" | "right" | "top" | "bottom" | null;
                             /** @enum {string|null} */
                             motion?: "none" | "bounce" | "shake" | "sway" | "spin" | null;
                             motionIntensity?: number | null;
@@ -41854,7 +41854,7 @@ export interface operations {
                             qBubbleY?: number | null;
                             qBubbleScale?: number | null;
                             /** @enum {string|null} */
-                            qBubbleTail?: "left" | "right" | null;
+                            qBubbleTail?: "left" | "right" | "top" | "bottom" | null;
                             textColor?: string | null;
                             qTextColor?: string | null;
                         }[];
@@ -41875,13 +41875,13 @@ export interface operations {
                             bubbleY?: number | null;
                             bubbleScale?: number | null;
                             /** @enum {string|null} */
-                            bubbleTail?: "left" | "right" | null;
+                            bubbleTail?: "left" | "right" | "top" | "bottom" | null;
                             exclaimEnabled?: boolean | null;
                             eBubbleX?: number | null;
                             eBubbleY?: number | null;
                             eBubbleScale?: number | null;
                             /** @enum {string|null} */
-                            eBubbleTail?: "left" | "right" | null;
+                            eBubbleTail?: "left" | "right" | "top" | "bottom" | null;
                             textColor?: string | null;
                             eTextColor?: string | null;
                         } | null;
@@ -41897,13 +41897,13 @@ export interface operations {
                             bubbleY?: number | null;
                             bubbleScale?: number | null;
                             /** @enum {string|null} */
-                            bubbleTail?: "left" | "right" | null;
+                            bubbleTail?: "left" | "right" | "top" | "bottom" | null;
                             exclaimEnabled?: boolean | null;
                             eBubbleX?: number | null;
                             eBubbleY?: number | null;
                             eBubbleScale?: number | null;
                             /** @enum {string|null} */
-                            eBubbleTail?: "left" | "right" | null;
+                            eBubbleTail?: "left" | "right" | "top" | "bottom" | null;
                             textColor?: string | null;
                             eTextColor?: string | null;
                         } | null;
@@ -41919,7 +41919,7 @@ export interface operations {
                             bubbleY?: number | null;
                             bubbleScale?: number | null;
                             /** @enum {string|null} */
-                            bubbleTail?: "left" | "right" | null;
+                            bubbleTail?: "left" | "right" | "top" | "bottom" | null;
                             textColor?: string | null;
                         } | null;
                         charBirthdayEnabled?: boolean | null;
@@ -41937,7 +41937,7 @@ export interface operations {
                             bubbleY?: number | null;
                             bubbleScale?: number | null;
                             /** @enum {string|null} */
-                            bubbleTail?: "left" | "right" | null;
+                            bubbleTail?: "left" | "right" | "top" | "bottom" | null;
                             textColor?: string | null;
                         } | null;
                     }[];

@@ -6,6 +6,7 @@ import Hk3Timeline from './Hk3Timeline.vue';
 import { hk3Toasts, hk3PostedNote, setHk3ToastsPaused } from './hk3-state.js';
 import { prefer } from '@/preferences.js';
 import { tabSwipeEnabled } from '@/utility/hatasaba-device-prefs.js';
+import { setMobileMascotRestore } from '@/utility/mascot-restore.js';
 import { hk3PostContextKey } from './hk3-post-context.js';
 import { hk3ComposerEmojiHostKey } from './hk3-composer-emoji-host.js';
 import type { Hk3ComposerEmojiHost } from './hk3-composer-emoji-host.js';
@@ -221,6 +222,30 @@ function navButton(host: Element, title: string) {
 }
 
 describe('UI S collection navigation', () => {
+	it('places the minimized mascot before the mobile tabs and removes it from inactive timelines', async () => {
+		const owner = Symbol();
+		cleanups.push(() => setMobileMascotRestore(owner, null));
+		const restore = vi.fn(() => setMobileMascotRestore(owner, null));
+		const props = reactive({ active: true });
+		const host = await mount(true, undefined, props);
+		setMobileMascotRestore(owner, { imageUrl: '/cat.png', label: 'Show mascot', flip: true, restore });
+		await settle();
+		const navbar = host.querySelector('[data-mobile-navbar]')!;
+		const button = navbar.querySelector<HTMLButtonElement>('[data-mascot-restore="navbar"]')!;
+		expect(navbar.firstElementChild).toBe(button);
+		expect(button.nextElementSibling).toBe(navbar.querySelector('[data-mobile-capsule]'));
+		expect(button.querySelector('img')?.style.transform).toBe('scaleX(-1)');
+		props.active = false;
+		await settle();
+		expect(navbar.querySelector('[data-mascot-restore]')).toBeNull();
+		props.active = true;
+		await settle();
+		navbar.querySelector<HTMLButtonElement>('[data-mascot-restore]')!.click();
+		await settle();
+		expect(restore).toHaveBeenCalledOnce();
+		expect(navbar.querySelector('[data-mascot-restore]')).toBeNull();
+	});
+
 	it('loads mobile branch candidates without changing TL and routes settings directly to management', async () => {
 		mocks.lists.mockResolvedValue([{ id: 'one', name: 'First' }]);
 		await mount(true);

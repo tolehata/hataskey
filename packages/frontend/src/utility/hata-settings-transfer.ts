@@ -154,7 +154,7 @@ export const HATA_SETTINGS_CATEGORIES: readonly CategoryDefinition[] = [
 				tellBirthday: isBoolean, tellNotifications: isBoolean, tellRandomPhrases: isBoolean,
 				tellUnreadOnLogin: isBoolean, tellHataskNotifications: isBoolean, suppressStandardToast: isBoolean,
 				notifyDurationSec: isFiniteNumber, floatingEnabledDesktop: isBoolean, floatingEnabledMobile: isBoolean,
-				floatingX: isFiniteNumber, floatingY: isFiniteNumber, floatingBackdropOpacity: isFiniteNumber,
+				floatingBackdropOpacity: isFiniteNumber,
 				floatingBackdropColor: isString, floatingFlip: isBoolean, floatingOpacity: isFiniteNumber,
 				floatingMinimizeCorner: value => value === 'left' || value === 'right', idleMinSec: isFiniteNumber, idleMaxSec: isFiniteNumber,
 			},
@@ -571,6 +571,11 @@ export async function applyHataSettingsTransfer(file: HataSettingsTransferFile, 
 				if (Object.keys(accepted).length === 0) continue;
 				const current = await registryGet(target);
 				nextValue = { ...(isRecord(current) ? current : {}), ...accepted };
+				if (definition.id === 'mascot' && isRecord(nextValue)) {
+					// 旧サーバー設定に残る座標も再送しない。位置は端末側で保持する。
+					delete nextValue.floatingX;
+					delete nextValue.floatingY;
+				}
 			}
 			try {
 				await misskeyApi('i/registry/set', { scope: target.scope, key: target.key, value: cloneJson(nextValue) });

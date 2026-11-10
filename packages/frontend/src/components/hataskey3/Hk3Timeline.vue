@@ -8,6 +8,7 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 	<header ref="punchNavbarFrame" :inert="confirmationActive" :data-hata-collapse-part="punchBusy ? undefined : true" :class="$style.navbar" :data-at-top="showTopGlow ? true : undefined" :data-pulling="navbarPullActive ? true : undefined" :data-pull-phase="navbarPullActive ? pullRefresh.state.value.phase : undefined" :style="navbarPullActive ? pullNavbarStyle : undefined">
 		<div :class="$style.navbarContents" :inert="pullRefresh.active.value">
 			<div v-if="compact" :class="$style.mobileNavbar" data-mobile-navbar>
+				<MkMascotRestoreButton :active="active"/>
 				<nav ref="mobileCapsuleEl" :class="$style.mobileCapsule" :aria-label="i18n.ts.timeline" data-mobile-capsule>
 					<button v-for="choice in mobileCapsuleChoices" :key="choice.id" type="button" :class="$style.mobileTab" :data-mobile-choice="choice.id === 'highlights' ? undefined : choice.id" :data-hk3-highlights-toggle="choice.id === 'highlights' ? true : undefined" :data-active="selectedNavTab === choice.id ? 'true' : undefined" :aria-pressed="selectedNavTab === choice.id" :aria-label="choice.id === tab ? timelineTitle : choice.label" :title="choice.id === tab ? timelineTitle : choice.label" :disabled="!mobileNavEnabled || (choice.id === 'highlights' && loading)" @click.stop="selectMobileChoice(choice.id, $event)">
 						<i :class="choice.icon" aria-hidden="true"></i><span :class="$style.mobileTabLabel" @transitionend="onMobileLabelTransition(choice.id, $event)">{{ choice.id === tab ? timelineTitle : choice.label }}</span>
@@ -217,6 +218,7 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 <script lang="ts" setup>
 import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
 import MkHatadyTimeline from '@/components/MkHatadyTimeline.vue';
+import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
 import { AtSign, Ellipsis, Bell, ChartBar, Check, Clock, Paperclip, Pencil, SmilePlus, Star, Trash2, Eye, Filter, Heart, Image, Moon, Quote, Repeat2, Reply, Rss, SendHorizontal, Sun, UserPlus, Zap, ZapOff } from '@lucide/vue';
 import * as Misskey from 'cherrypick-js';
 import Hk3Note from './Hk3Note.vue';

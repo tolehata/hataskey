@@ -30,11 +30,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<img v-if="expUrl" :src="expUrl" :style="motionVarStyle" :class="[$style.img, motionName==='bounce' ? $style.motionBounce : motionName==='shake' ? $style.motionShake : motionName==='sway' ? $style.motionSway : motionName==='spin' ? $style.motionSpin : '']" :alt="expLabel" draggable="false" />
 						<div v-else :class="$style.noImg"><i class="ti ti-photo"></i></div>
 						<!-- 吹き出しを立ち絵の上に、表情ごとの位置(bubbleX/Y)で重ねる -->
-						<div v-if="phraseText" :class="[$style.bubble, bubbleTail==='right' ? $style.tail_right : $style.tail_left]" :style="bubbleStyle" @click="next">
+						<div v-if="phraseText" :class="$style.bubble" :data-tail="bubbleTail" :style="bubbleStyle" @click="next">
 							{{ phraseText }}
 						</div>
 						<!-- ？小吹き出し(疑問トグルON時) -->
-						<div v-if="qEnabled" :class="[$style.qBubble, qTail==='right' ? $style.qtail_right : $style.qtail_left]" :style="qBubbleStyle">?</div>
+						<div v-if="qEnabled" :class="$style.qBubble" :data-tail="qTail" :style="qBubbleStyle">?</div>
 					</div>
 				</Transition>
 			</div>
@@ -58,6 +58,7 @@ import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { isBirthday } from '@/utility/is-birthday.js';
+import { normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
 import {
 	mascotData, mascotLoaded, loadMascot,
 	activeCharacter, currentExpression,
@@ -111,7 +112,7 @@ async function applyPending() {
 }
 
 // pending(表情/文言)が変わったら、画像を用意してから表示を切り替える
-watch([pendingExpUrl, pendingPhraseText], () => { applyPending(); });
+watch([pendingExpUrl, pendingPhraseText, currentExpression], () => { applyPending(); });
 
 // 吹き出し位置(表情ごとのbubbleX/Y、未設定は上中央寄り)。表示中の表情(shownExpression)基準。
 const bubbleStyle = computed(() => {
@@ -123,11 +124,11 @@ const bubbleStyle = computed(() => {
 	if (e?.textColor) s.color = e.textColor;
 	return s;
 });
-const bubbleTail = computed<'left' | 'right'>(() => (shownExpression.value?.bubbleTail === 'right' ? 'right' : 'left'));
+const bubbleTail = computed(() => normalizeMascotBubbleTail(shownExpression.value?.bubbleTail));
 const motionVarStyle = computed(() => ({ '--htk-motion-i': String(typeof shownExpression.value?.motionIntensity === 'number' ? shownExpression.value.motionIntensity : 1) }));
 const motionName = computed(() => shownExpression.value?.motion ?? 'none');
 const qEnabled = computed(() => shownExpression.value?.questionEnabled === true);
-const qTail = computed<'left' | 'right'>(() => (shownExpression.value?.qBubbleTail === 'right' ? 'right' : 'left'));
+const qTail = computed(() => normalizeMascotBubbleTail(shownExpression.value?.qBubbleTail));
 const qBubbleStyle = computed(() => {
 	const e = shownExpression.value;
 	const x = (typeof e?.qBubbleX === 'number' ? e.qBubbleX : 0.7);
@@ -228,13 +229,17 @@ definePage(() => ({
 .bubble:active { transform:translate(-50%,-50%) scale(.97); }
 .bubble::after { content:''; position:absolute; top:50%; width:0; height:0; border-style:solid; }
 /* しっぽは本体色の単一三角。本体側に2pxめり込ませて継ぎ目を消す(枠線三角は重なりの線が出るため使わない) */
-.tail_left::after { right:100%; transform:translateY(-50%); border-width:8px 12px 8px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
-.tail_right::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.bubble[data-tail='left']::after { right:100%; transform:translateY(-50%); border-width:8px 12px 8px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
+.bubble[data-tail='right']::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.bubble[data-tail='top']::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 8px 12px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
+.bubble[data-tail='bottom']::after { top:100%; left:50%; transform:translateX(-50%); border-width:12px 8px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
 /* ？小吹き出し */
 .qBubble { position:absolute; transform:translate(-50%,-50%); min-width:1.6em; height:1.6em; display:flex; align-items:center; justify-content:center; background: var(--MI_THEME-panel); border:1px solid var(--MI_THEME-divider); border-radius:50%; font-weight:700; color: var(--MI_THEME-accent); box-shadow:0 2px 8px rgba(0,0,0,.2); }
 .qBubble::after { content:''; position:absolute; top:60%; width:0; height:0; border-style:solid; }
-.qtail_left::after { right:100%; transform:translateY(-50%); border-width:6px 9px 6px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
-.qtail_right::after { left:100%; transform:translateY(-50%); border-width:6px 0 6px 9px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.qBubble[data-tail='left']::after { right:100%; transform:translateY(-50%); border-width:6px 9px 6px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
+.qBubble[data-tail='right']::after { left:100%; transform:translateY(-50%); border-width:6px 0 6px 9px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+.qBubble[data-tail='top']::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 6px 9px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
+.qBubble[data-tail='bottom']::after { top:100%; left:50%; transform:translateX(-50%); border-width:9px 6px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
 .bubbleEmpty { opacity:.5; font-size:.9rem; }
 .controls { display:flex; gap:10px; }
 /* シーン(画像+吹き出し+?)を1つのラッパーとして一括フェード。
