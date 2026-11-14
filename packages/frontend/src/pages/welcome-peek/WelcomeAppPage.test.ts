@@ -1,0 +1,513 @@
+/*
+ * SPDX-FileCopyrightText: hataskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import WelcomeAppPage from './WelcomeAppPage.vue';
+import WelcomeAppMark from './WelcomeAppMark.vue';
+import type { WelcomeAppId } from './welcome-app-page.js';
+
+const accountIO = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), api: vi.fn() }));
+vi.mock('@/utility/hatasaba-device-prefs.js', () => ({ readHatagoesDeviceCache: accountIO.read, writeHatagoesDeviceCache: accountIO.write }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: accountIO.api }));
+vi.mock('@/preferences.js', async () => ({ prefer: { r: { emojiStyle: (await import('vue')).ref('twemoji') } } }));
+vi.mock('@/i18n.js', () => ({ i18n: { ts: {}, tsx: {} } }));
+
+type Effect = { element: HTMLElement; frames: Keyframe[]; options: KeyframeAnimationOptions; cancel: ReturnType<typeof vi.fn> };
+const effects: Effect[] = [];
+const cleanups: (() => void)[] = [];
+const observers: TestResizeObserver[] = [];
+const frames = new Map<number, FrameRequestCallback>();
+let nextFrame = 0;
+let media: EventTarget & { matches: boolean };
+let animateDescriptor: PropertyDescriptor | undefined;
+
+class TestResizeObserver implements ResizeObserver {
+	private elements: Element[] = [];
+	observe(target: Element) { this.elements.push(target); }
+	unobserve = vi.fn();
+	disconnect = vi.fn();
+	constructor(private readonly callback: ResizeObserverCallback) { observers.push(this); }
+	measure(width: number, contentHeight?: number) {
+		const element = this.elements[0];
+		if (!element) throw new Error('The preview must observe its actual container.');
+		Object.defineProperty(element, 'clientWidth', { configurable: true, value: width });
+		const content = this.elements.find(item => item.hasAttribute('data-preview-scroll'));
+		if (content && contentHeight != null) Object.defineProperty(content, 'clientHeight', { configurable: true, value: contentHeight });
+		this.callback([], this);
+	}
+}
+
+beforeEach(() => {
+	effects.length = 0;
+	observers.length = 0;
+	frames.clear();
+	accountIO.read.mockClear(); accountIO.write.mockClear(); accountIO.api.mockClear();
+	vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(false);
+	media = Object.assign(new EventTarget(), { matches: false });
+	vi.stubGlobal('ResizeObserver', TestResizeObserver);
+	vi.stubGlobal('requestAnimationFrame', vi.fn((callback: FrameRequestCallback) => {
+		const id = ++nextFrame;
+		frames.set(id, callback);
+		return id;
+	}));
+	vi.stubGlobal('cancelAnimationFrame', vi.fn((id: number) => frames.delete(id)));
+	vi.spyOn(window, 'matchMedia').mockImplementation(() => media as unknown as MediaQueryList);
+	// Happy DOM has no layout. These explicit boxes only exercise effect scheduling;
+	// they do not establish rendered geometry or browser visual fidelity.
+	vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 1100, 100));
+	animateDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'animate');
+	Object.defineProperty(HTMLElement.prototype, 'animate', { configurable: true, value(this: HTMLElement, frames: Keyframe[], options: KeyframeAnimationOptions) {
+		const cancel = vi.fn();
+		effects.push({ element: this, frames, options, cancel });
+		return { cancel, finished: new Promise(() => {}) };
+	} });
+});
+
+afterEach(() => {
+	for (const cleanup of cleanups.splice(0)) cleanup();
+	if (animateDescriptor) Object.defineProperty(HTMLElement.prototype, 'animate', animateDescriptor);
+	else Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+	vi.useRealTimers();
+});
+
+function mount(props: { app?: WelcomeAppId; active?: boolean; motion?: boolean; dark?: boolean; lang?: 'ja' | 'en' } = {}, width = 1100) {
+	const state = reactive({ app: 'hatagoes' as WelcomeAppId, active: true, motion: false, dark: false, lang: 'ja' as 'ja' | 'en', ...props });
+	const back = vi.fn();
+	const element = window.document.createElement('div');
+	window.document.body.append(element);
+	const app = createApp(defineComponent({ setup: () => () => h(WelcomeAppPage, { ...state, onBack: back }) }));
+	app.mount(element);
+	const observer = observers.at(-1)!;
+	observer.measure(width);
+	let disposed = false;
+	const unmount = () => { if (!disposed) { disposed = true; app.unmount(); element.remove(); } };
+	cleanups.push(unmount);
+	return { element, state, back, observer, unmount };
+}
+
+async function flush() {
+	await nextTick();
+	for (const [id, callback] of [...frames]) {
+		frames.delete(id);
+		callback(1000);
+	}
+	await nextTick();
+}
+
+function button(element: ParentNode, text: string, exact = true): HTMLButtonElement {
+	const found = [...element.querySelectorAll<HTMLButtonElement>('button')].find(candidate => {
+		if (candidate.closest('[inert]')) return false;
+		const label = candidate.textContent?.trim() ?? '';
+		return candidate.getAttribute('aria-label') === text || (exact ? label === text : label.includes(text));
+	});
+	if (!found) throw new Error(`No visible preview button contains: ${text}`);
+	return found;
+}
+
+function shellNav(element: HTMLElement): HTMLElement {
+	const nav = element.querySelector('header nav');
+	if (!(nav instanceof HTMLElement)) throw new Error('The desktop app switcher must mount.');
+	return nav;
+}
+
+async function switchApp(element: HTMLElement, name: string) {
+	button(shellNav(element), name).click();
+	await flush();
+}
+
+function screenNav(element: HTMLElement): HTMLElement {
+	const nav = [...element.querySelectorAll('nav')].find(item => !item.closest('header'));
+	if (!(nav instanceof HTMLElement)) throw new Error('The app screen switcher must mount.');
+	return nav;
+}
+
+describe('Welcome app preview interactions', () => {
+	test('all four app entries and their screen tabs work without navigating or persisting', async () => {
+		const { element } = mount();
+		await flush();
+		expect(element.querySelector('h2')?.textContent).toContain('すべてのHataskeyアプリへ、ここから');
+		await switchApp(element, 'Hatask');
+		expect(element.querySelector('h2')?.textContent).toContain('予定も、日々の記録も');
+		for (const name of ['カレンダー', 'ToDo', 'きもち', 'ごはん', 'おはな', 'きょう']) {
+			button(screenNav(element), name).click();
+			await flush();
+			expect(button(screenNav(element), name).getAttribute('aria-pressed')).toBe('true');
+		}
+		await switchApp(element, 'Hatady');
+		for (const [name, content] of [['記録', 'ストレッチ'], ['コレクション', '小さな旅の手帖'], ['じぶん', 'あなたの記録がここに並びます'], ['ホーム', 'おすすめ']]) {
+			button(screenNav(element), name).click();
+			await flush();
+			expect(button(screenNav(element), name).getAttribute('aria-pressed')).toBe('true');
+			expect(element.textContent).toContain(content);
+		}
+		await switchApp(element, 'HataFeed');
+		button(screenNav(element), 'イシュー').click();
+		await flush();
+		expect(element.textContent).toContain('小さい画面でメニューが重なる');
+		button(screenNav(element), 'ロードマップ').click();
+		await flush();
+		expect(element.textContent).toContain('対応中');
+		expect(element.textContent).toContain('解決');
+		await switchApp(element, 'ホーム');
+		expect(element.textContent).toContain('Favorite App');
+	});
+
+	test('daily records stay shared across the current home and Hatask after interaction', async () => {
+		const { element } = mount();
+		await flush();
+		const home = element.querySelector<HTMLElement>('[data-welcome-goes-home]')!;
+		expect([...home.querySelectorAll('[data-selected-ritual]')].map(item => item.getAttribute('data-selected-ritual'))).toEqual(['water', 'mood']);
+		button(home, 'きもちをいいで記録').click();
+		button(home, '水をあげる').click();
+		home.querySelector<HTMLButtonElement>('[data-ritual="todo"]')!.click();
+		await flush();
+		button(home.querySelector('[data-selected-ritual="todo"]')!, '読みかけの本を返すを完了にする').click();
+		home.querySelector<HTMLButtonElement>('[data-ritual="reading"]')!.click();
+		await flush();
+		button(home.querySelector('[data-selected-ritual="reading"]')!, '続き').click();
+		home.querySelector<HTMLButtonElement>('[data-ritual="meal"]')!.click();
+		await flush();
+		button(home.querySelector('[data-selected-ritual="meal"]')!, '昼記録する').click();
+		await flush();
+		expect(home.textContent).toContain('きょうの記録がそろいました。');
+		expect(home.textContent).toContain('成長 76%');
+		expect(home.querySelectorAll('[data-selected-ritual]')).toHaveLength(2);
+		await switchApp(element, 'Hatask');
+		button(screenNav(element), 'ToDo').click();
+		await flush();
+		expect(button(element, '読みかけの本を返す', false).querySelector('.ti-square-check-filled')).not.toBeNull();
+		button(screenNav(element), 'きもち').click();
+		await flush();
+		expect(element.textContent).toContain('いい · きもちを記録しました');
+		button(screenNav(element), 'ごはん').click();
+		await flush();
+		expect(button(element, '昼ごはん', false).textContent).toContain('記録済み');
+		button(screenNav(element), 'おはな').click();
+		await flush();
+		expect(element.textContent).toContain('成長 76%');
+		await switchApp(element, 'ホーム');
+		expect(button(home, '水やり済み').disabled).toBe(true);
+		home.querySelector<HTMLButtonElement>('[data-ritual="reading"]')!.click();
+		await flush();
+		expect(home.textContent).toContain('96/240 ページ');
+	});
+
+	test('mobile home uses the same two operation slots and preserves all four navigation entries', async () => {
+		const { element, observer } = mount({}, 360);
+		await flush();
+		const home = element.querySelector<HTMLElement>('[data-welcome-goes-home]')!;
+		expect(home.querySelectorAll('[data-ritual]')).toHaveLength(5);
+		expect(home.querySelectorAll('[data-selected-ritual]')).toHaveLength(2);
+		const mood = home.querySelector<HTMLButtonElement>('[data-ritual="mood"]')!;
+		expect(mood.getAttribute('aria-pressed')).toBe('true');
+		button(home, 'きもちをいいで記録').click();
+		await flush();
+		expect(mood.getAttribute('aria-label')).toContain('「いい」で記録');
+		for (const label of ['Hatask', 'Hatady', 'HataFeed', 'ホーム']) {
+			element.querySelector<HTMLButtonElement>(`.previewMobileNav button[aria-label="${label}"]`)!.click();
+			await flush();
+			expect(element.querySelector(`.previewMobileNav button[aria-label="${label}"]`)?.getAttribute('aria-pressed')).toBe('true');
+		}
+		observer.measure(1100);
+		await flush();
+		expect(button(shellNav(element), 'ホーム').getAttribute('aria-pressed')).toBe('true');
+		expect(home.querySelector('[data-ritual="mood"]')?.getAttribute('aria-label')).toContain('「いい」で記録');
+	});
+
+	test('HataGoes themes remain separate from Hatask and the Hatady palette', async () => {
+		const { element, state } = mount();
+		await flush();
+		button(element, '設定').click();
+		await flush();
+		button(element, '苔').click();
+		await flush();
+		expect(button(element, '苔').getAttribute('aria-pressed')).toBe('true');
+		const palette = () => element.querySelector<HTMLElement>('.previewPalette')!;
+		expect(palette().dataset.hataskTheme).toBe('koke');
+		state.dark = true;
+		await flush();
+		expect(palette().dataset.hataskMode).toBe('dark');
+		await switchApp(element, 'Hatask');
+		expect(palette().hasAttribute('data-hatask-theme')).toBe(false);
+		button(element, '設定').click(); await flush();
+		expect(button(element, '暁').getAttribute('aria-pressed')).toBe('true');
+		button(element, '刷').click(); await flush();
+		await switchApp(element, 'Hatady');
+		expect(palette().style.getPropertyValue('--bg')).toBe('#192321');
+		await switchApp(element, 'ホーム');
+		expect(palette().dataset.hataskTheme).toBe('koke');
+		await switchApp(element, 'Hatask');
+		button(element, '設定').click(); await flush();
+		expect(button(element, '刷').getAttribute('aria-pressed')).toBe('true');
+	});
+
+	test('the real overview chooses density and workspace from the actual preview area', async () => {
+		const { element, observer } = mount({}, 1100);
+		await flush();
+		const overview = () => element.querySelector<HTMLElement>('[data-welcome-goes-home] > [data-density]')!;
+		const palette = element.querySelector<HTMLElement>('.previewPalette')!;
+		expect(overview().dataset.desktop).toBe('true');
+		expect(overview().dataset.workspace).toBe('true');
+		expect(element.querySelectorAll('[data-selected-ritual]')).toHaveLength(2);
+		expect(element.querySelector('[data-workspace-todos]')).not.toBeNull();
+		expect(element.querySelector('[aria-label="Favorite App"] [data-hata-feature]')).not.toBeNull();
+		expect((palette.firstElementChild as HTMLElement).style.zoom).toBe('1');
+		observer.measure(1100, 440); await flush();
+		expect(overview().dataset.workspace).toBe('false');
+		expect(element.querySelector('[data-home-workspace]')?.hasAttribute('inert')).toBe(true);
+		observer.measure(850, 600); await flush();
+		expect(element.querySelector('.previewShellHeader')?.getAttribute('data-narrow')).toBe('true');
+		expect(overview().dataset.desktop).toBe('false');
+		expect(overview().dataset.narrow).toBe('false');
+		expect((palette.firstElementChild as HTMLElement).style.width).toBe('850px');
+		expect(element.querySelector<HTMLElement>('.previewMobileNav')?.style.position).toBe('relative');
+		observer.measure(639, 550); await flush();
+		expect(overview().dataset.narrow).toBe('true');
+		expect(overview().dataset.workspace).toBe('false');
+		expect(element.querySelectorAll('[data-selected-ritual]')).toHaveLength(2);
+	});
+
+	test('schedule, issues, favorites and the app directory stay inside the anonymous preview', async () => {
+		const { element } = mount(); await flush();
+		element.querySelector<HTMLButtonElement>('[data-card="schedule"] button')!.click(); await flush();
+		expect(button(screenNav(element), 'カレンダー').getAttribute('aria-pressed')).toBe('true');
+		await switchApp(element, 'ホーム');
+		element.querySelector<HTMLButtonElement>('[data-card="issues"] button')!.click(); await flush();
+		expect(button(screenNav(element), 'イシュー').getAttribute('aria-pressed')).toBe('true');
+		await switchApp(element, 'ホーム');
+		button(element.querySelector('[aria-label="Favorite App"]')!, 'Hatady コレクション').click(); await flush();
+		expect(button(screenNav(element), 'コレクション').getAttribute('aria-pressed')).toBe('true');
+		await switchApp(element, 'ホーム');
+		button(element.querySelector('[aria-label="Favorite App"]')!, 'すべての App').click(); await flush();
+		button(element.querySelector('.previewDirectory')!, 'ロードマップ').click(); await flush();
+		expect(button(screenNav(element), 'ロードマップ').getAttribute('aria-pressed')).toBe('true');
+		expect(accountIO.api).not.toHaveBeenCalled();
+	});
+
+	test('workspace tasks and configurable timers never read or write account state', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		vi.setSystemTime(new Date('2026-11-12T12:00:00Z'));
+		const existingKey = 'hatagoes:state:existing-account:focus-timer';
+		const existingValue = '{"mode":"break","status":"paused","remainingMs":12000}';
+		window.localStorage.setItem(existingKey, existingValue);
+		const storageRead = vi.spyOn(window.localStorage, 'getItem');
+		const storageWrite = vi.spyOn(window.localStorage, 'setItem');
+		const { element, unmount } = mount(); await flush();
+		const workspace = element.querySelector<HTMLElement>('section[aria-label="ToDoと集中タイマー"]')!;
+		expect(workspace.querySelector('[role="timer"]')?.textContent).toBe('25:00');
+		button(workspace, '読みかけの本を返すを完了にする').click(); await flush();
+		expect(workspace.querySelector('[data-workspace-todos]')?.textContent).not.toContain('読みかけの本を返す');
+		button(workspace, 'タイマーの時間を設定').click(); await flush();
+		const fields = [...workspace.querySelectorAll<HTMLInputElement>('input[type="number"]')];
+		for (const [index, value] of ['45', '12'].entries()) { fields[index].value = value; fields[index].dispatchEvent(new Event('input', { bubbles: true })); }
+		await flush();
+		workspace.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await flush();
+		expect(workspace.querySelector('[role="timer"]')?.textContent).toBe('45:00');
+		button(workspace, '開始').click(); await flush();
+		await vi.advanceTimersByTimeAsync(2000); await flush();
+		expect(workspace.querySelector('[role="timer"]')?.textContent).toBe('44:58');
+		button(workspace, '一時停止').click(); await flush();
+		button(workspace, '再開').click(); await flush();
+		await switchApp(element, 'Hatask');
+		await vi.advanceTimersByTimeAsync(1000); await flush();
+		await switchApp(element, 'ホーム');
+		expect(workspace.querySelector('[role="timer"]')?.textContent).toBe('44:57');
+		button(workspace, '休憩').click(); await flush();
+		expect(workspace.querySelector('[role="timer"]')?.textContent).toBe('12:00');
+		button(workspace, '開始').click(); await flush();
+		unmount();
+		expect(vi.getTimerCount()).toBe(0);
+		expect(accountIO.read).not.toHaveBeenCalled();
+		expect(accountIO.write).not.toHaveBeenCalled();
+		expect(accountIO.api).not.toHaveBeenCalled();
+		expect(storageRead).not.toHaveBeenCalled();
+		expect(storageWrite).not.toHaveBeenCalled();
+		storageRead.mockRestore(); storageWrite.mockRestore();
+		expect(window.localStorage.getItem(existingKey)).toBe(existingValue);
+		window.localStorage.removeItem(existingKey);
+	});
+
+	test('Hatady recommendation and sample records update, and HataFeed agreement toggles', async () => {
+		const { element } = mount({ app: 'hatady' });
+		await flush();
+		const title = () => element.querySelector('[data-preview-hatady] h3')?.textContent;
+		expect(title()).toBe('風の便り');
+		element.querySelector<HTMLButtonElement>('button[aria-label="次のおすすめ"]')!.click();
+		await flush();
+		expect(title()).toBe('日々を編む');
+		button(element, '記録する').click();
+		await flush();
+		expect(element.textContent).toContain('いまの記録 1');
+		expect(element.textContent).toContain('3時間5分');
+		await switchApp(element, 'HataFeed');
+		const agree = element.querySelector<HTMLButtonElement>('button[aria-label="賛成"]')!;
+		const initial = Number(agree.textContent?.trim());
+		agree.click();
+		await flush();
+		expect(agree.getAttribute('aria-pressed')).toBe('true');
+		expect(Number(agree.textContent?.trim())).toBe(initial + 1);
+		agree.click();
+		await flush();
+		expect(agree.getAttribute('aria-pressed')).toBe('false');
+		expect(Number(agree.textContent?.trim())).toBe(initial);
+	});
+
+	test('external app selection resets the local screen and back returns to the entrance', async () => {
+		const { element, state, back } = mount({ app: 'hatask' });
+		await flush();
+		await switchApp(element, 'Hatady');
+		state.app = 'hatafeed';
+		state.lang = 'en';
+		await flush();
+		expect(element.querySelector('h2')?.textContent).toBe('Watch what you reported get fixed');
+		button(element, 'Back').click();
+		expect(back).toHaveBeenCalledOnce();
+	});
+
+	test('activation staggers the mock and pausing, leaving or unmounting cancels effects', async () => {
+		const { element, state, unmount, observer } = mount({ motion: true, active: false });
+		await flush();
+		expect(effects).toHaveLength(0);
+		expect(element.firstElementChild?.hasAttribute('inert')).toBe(true);
+		state.active = true;
+		await flush();
+		expect(effects.length).toBeGreaterThan(0);
+		expect(effects[0].options).toMatchObject({ duration: 560, delay: 60, easing: 'cubic-bezier(.22,1,.36,1)' });
+		expect(effects[1].options.delay).toBe(105);
+		const running = effects.slice();
+		state.motion = false;
+		await flush();
+		for (const effect of running) expect(effect.cancel).toHaveBeenCalledOnce();
+		await switchApp(element, 'Hatask');
+		expect(effects).toHaveLength(running.length);
+		state.motion = true;
+		await switchApp(element, 'Hatady');
+		const activeEffect = effects.at(-1)!;
+		expect(activeEffect.element.closest('[data-preview-hatady]')).not.toBeNull();
+		expect(activeEffect.element.closest('[data-welcome-goes-home]')).toBeNull();
+		state.active = false;
+		await flush();
+		expect(activeEffect.cancel).toHaveBeenCalledOnce();
+		state.active = true;
+		await flush();
+		const finalEffect = effects.at(-1)!;
+		unmount();
+		expect(finalEffect.cancel).toHaveBeenCalledOnce();
+		expect(observer.disconnect).toHaveBeenCalledOnce();
+		expect(frames.size).toBe(0);
+	});
+
+	test('the final motion prop can enable reveals despite OS reduction and pause without hiding text', async () => {
+		media.matches = true;
+		const { element, state } = mount({ motion: true });
+		await flush();
+		expect(effects.length).toBeGreaterThan(0);
+		const heading = element.querySelector<HTMLHeadingElement>('h2[data-title-motion]')!;
+		const title = heading.getAttribute('aria-label');
+		expect(heading.textContent).toBe(title);
+		const running = effects.slice();
+		state.motion = false;
+		await flush();
+		for (const effect of running) expect(effect.cancel).toHaveBeenCalledOnce();
+		expect(heading.textContent).toBe(title);
+		for (const character of heading.querySelectorAll<HTMLElement>('[data-title-char]')) {
+			expect(character.style.opacity).not.toBe('0');
+			expect(character.style.transform).toBe('');
+		}
+	});
+
+	test('all app titles reuse the entrance character poses and survive switching and interruption', async () => {
+		const { element, state, unmount } = mount({ motion: true });
+		await flush();
+		for (const [name, mode, pose] of [
+			['ホーム', 'wipe', 'translate3d(0,88px,0) rotate(5deg)'],
+			['Hatask', 'wipe', 'translate3d(0,88px,0) rotate(5deg)'],
+			['Hatady', 'stretch', 'translate3d(0,26px,0) scale(2.1,.58)'],
+			['HataFeed', 'scatter', 'scale(.65)'],
+		]) {
+			if (name !== 'ホーム') await switchApp(element, name);
+			const heading = element.querySelector<HTMLHeadingElement>('h2[data-title-motion]')!;
+			const characters = [...heading.querySelectorAll<HTMLElement>('[data-title-char]')];
+			const reveals = effects.filter(effect => characters.includes(effect.element) && effect.cancel.mock.calls.length === 0);
+			expect(heading.dataset.titleMotion).toBe(mode);
+			expect(reveals).toHaveLength(characters.length);
+			expect(reveals.length).toBeGreaterThan(1);
+			expect(reveals[0].frames[0].transform).toContain(pose);
+			expect(reveals[0].frames[0]).toMatchObject({ opacity: 0, filter: 'blur(5px)' });
+			expect(reveals[0].frames.at(-1)).toMatchObject({ opacity: 1, transform: 'none', filter: 'none' });
+			expect(reveals[0].options).toMatchObject({ duration: 1400, delay: 60, fill: 'backwards' });
+			expect(reveals[1].frames[1].offset).toBeGreaterThan(0);
+			expect(heading.textContent).toBe(heading.getAttribute('aria-label'));
+			expect(heading.querySelectorAll('[aria-hidden="true"]').length).toBeGreaterThan(0);
+		}
+		const running = effects.filter(effect => effect.cancel.mock.calls.length === 0);
+		state.active = false;
+		await flush();
+		for (const effect of running) expect(effect.cancel).toHaveBeenCalledOnce();
+		state.active = true;
+		await flush();
+		const finalReveal = effects.filter(effect => effect.element.hasAttribute('data-title-char')).at(-1)!;
+		unmount();
+		expect(finalReveal.cancel).toHaveBeenCalledOnce();
+	});
+
+	test('headings and introductions trim only final stops across languages and small layouts', async () => {
+		const { element, state, observer } = mount();
+		await flush();
+		for (const lang of ['ja', 'en'] as const) {
+			state.lang = lang;
+			for (const app of ['hatagoes', 'hatask', 'hatady', 'hatafeed'] as const) {
+				state.app = app;
+				await flush();
+				const heading = element.querySelector<HTMLHeadingElement>('h2[data-title-motion]')!;
+				const introduction = heading.nextElementSibling!;
+				expect(heading.textContent).not.toMatch(/[。.]$/);
+				expect(introduction.textContent).not.toMatch(/[。.]$/);
+				if (app === 'hatagoes') {
+					expect(heading.textContent).toContain(lang === 'ja' ? 'すべてのHataskeyアプリ' : 'Every Hataskey app');
+					expect(introduction.textContent).toContain(lang === 'ja' ? 'アプリ群にアクセスできます。' : 'every other Hataskey app.');
+				}
+				if (app === 'hatask' && lang === 'ja') {
+					expect(heading.textContent).toBe('予定も、日々の記録も。ひとつのホームから');
+					expect([...heading.children].map(segment => segment.textContent)).toEqual(['予定も、', '日々の記録も。', 'ひとつのホームから']);
+				}
+			}
+		}
+		state.lang = 'ja';
+		state.app = 'hatagoes';
+		observer.measure(360);
+		await flush();
+		const heading = element.querySelector<HTMLHeadingElement>('h2[data-title-motion]')!;
+		expect(heading.textContent).toBe('すべてのHataskeyアプリへ');
+		expect(heading.nextElementSibling?.textContent).toBe('ここから、使いたいアプリにアクセスできます');
+	});
+});
+
+describe('Welcome app marks', () => {
+	test.each(['hatagoes', 'hatask', 'hatady', 'hatafeed'] as const)('%s keeps its vector, wordmark and dark treatment', async appId => {
+		const element = window.document.createElement('div');
+		const state = reactive({ app: appId, size: 32, showName: true, dark: false });
+		const app = createApp(defineComponent({ setup: () => () => h(WelcomeAppMark, state) }));
+		app.mount(element);
+		cleanups.push(() => app.unmount());
+		expect(element.textContent?.toLowerCase()).toBe(appId);
+		expect(element.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+		expect(element.querySelectorAll('svg > g')).toHaveLength(1);
+		expect(element.querySelector('svg > g')?.children.length).toBeGreaterThan(0);
+		state.dark = true;
+		await nextTick();
+		const wordmark = element.querySelector<HTMLElement>('span[style*="white-space"]')!;
+		const white = window.document.createElement('span');
+		white.style.color = '#ffffff';
+		expect(wordmark.style.color).toBe(white.style.color);
+		state.size = 0;
+		await nextTick();
+		expect(element.querySelector('svg')).toBeNull();
+		expect(element.textContent?.toLowerCase()).toBe(appId);
+	});
+});
