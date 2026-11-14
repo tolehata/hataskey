@@ -20,6 +20,12 @@
 				<label v-if="kind !== 'cancel'" :class="$style.check"><input v-model="acknowledged" type="checkbox" :disabled="busy"><span>{{ kind === 'updateImage' ? copy.ackUpdate : copy.ackWithdraw }}</span></label>
 			</template>
 			<dl v-else :class="$style.details"><div><dt>{{ copy.summaryKind }}</dt><dd>{{ kindLabel }}</dd></div><div><dt>{{ copy.summaryReason }}</dt><dd>{{ reason }}</dd></div><div v-if="kind === 'updateImage'"><dt>{{ copy.summaryLicense }}</dt><dd>{{ license }}</dd></div><div><dt>{{ copy.effectiveTiming }}</dt><dd>{{ copy.afterStaffApproval }}</dd></div></dl>
+			<div v-if="kind === 'updateImage' && termsUrl" :class="$style.terms">
+				<a :href="termsUrl" target="_blank" rel="noopener noreferrer" @click="termsOpened = true">{{ termsCopy.open }} <i class="ti ti-external-link" aria-hidden="true"></i></a>
+				<label :class="$style.check"><input v-model="termsAccepted" type="checkbox" :disabled="!termsOpened || busy"><span>{{ termsCopy.accept }}</span></label>
+				<small v-if="!termsOpened">{{ termsCopy.openFirst }}</small>
+			</div>
+			<div v-if="termsLoadError" role="alert">{{ termsCopy.loadError }} <button type="button" class="_textButton" @click="loadTerms">{{ termsCopy.retry }}</button></div>
 			<p v-if="error" role="alert" :class="$style.error">{{ error }}</p>
 		</template>
 	</div>
@@ -31,7 +37,7 @@
 </template>
 <script setup lang="ts">
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef, onMounted } from 'vue';
 import type { entities } from 'cherrypick-js';
 import type { HataFeedEmojiRequest } from '@/utility/hatafeed.js';
 import MkWindow from '@/components/MkWindow.vue';
@@ -45,6 +51,7 @@ import '@/components/hatafeed-ui.css';
 const pickers = useHataGoesPickers();
 const dialogs = useHataGoesDialogs();
 const copy = i18n.ts._hata._hatafeed._emojiChangeWizard;
+const termsCopy = i18n.ts._hata._hatafeed._emojiTerms;
 const props = defineProps<{ request: HataFeedEmojiRequest; kind: 'updateImage' | 'withdraw' | 'cancel' }>();
 const emit = defineEmits<{ done: []; closed: [] }>();
 const dialog = useTemplateRef('dialog');
@@ -56,10 +63,29 @@ const acknowledged = ref(false);
 const completed = ref(false);
 const busy = ref(false);
 const error = ref('');
+const termsUrl = ref<string | null>(null);
+const termsOpened = ref(false);
+const termsAccepted = ref(false);
+const termsLoaded = ref(false);
+const termsLoadError = ref(false);
+const canSubmitTerms = computed(() => props.kind !== 'updateImage' || (termsLoaded.value && (!termsUrl.value || (termsOpened.value && termsAccepted.value))));
+
+async function loadTerms() {
+	if (props.kind !== 'updateImage') return;
+	termsLoaded.value = false; termsLoadError.value = false;
+	termsOpened.value = false; termsAccepted.value = false;
+	try {
+		termsUrl.value = (await misskeyApi('hata/feedback/emoji-quota', {})).termsUrl ?? null;
+		termsLoaded.value = true;
+	} catch { termsLoadError.value = true; }
+}
+
+onMounted(loadTerms);
+
 const name = computed(() => props.request.currentEmoji?.name ?? props.request.name);
 const currentImage = computed(() => props.request.currentEmoji?.imageUrl ?? props.request.imageUrl);
 const kindLabel = computed(() => props.kind === 'updateImage' ? i18n.ts._hata._hatafeed._emojiChangeCommon.imageUpdate : i18n.ts._hata._hatafeed._emojiChangeCommon.withdraw);
-const valid = computed(() => props.kind === 'cancel' || (!!reason.value.trim() && acknowledged.value && (props.kind !== 'updateImage' || (!!file.value && !!license.value.trim()))));
+const valid = computed(() => props.kind === 'cancel' || (!!reason.value.trim() && acknowledged.value && (props.kind !== 'updateImage' || (!!file.value && !!license.value.trim() && canSubmitTerms.value))));
 
 async function beforeClose() {
 	if (busy.value) return false;
@@ -79,9 +105,14 @@ async function submit() {
 	busy.value = true; error.value = '';
 	try {
 		if (props.kind === 'cancel') await misskeyApi('hata/feedback/emoji-requests/cancel', { requestId: props.request.id, reason: reason.value.trim() || null });
-		else await misskeyApi('hata/feedback/emoji-change-requests/create', { originalRequestId: props.request.id, kind: props.kind, reason: reason.value.trim(), ...(props.kind === 'updateImage' ? { fileId: file.value!.id, license: license.value.trim() } : {}) });
+		else await misskeyApi('hata/feedback/emoji-change-requests/create', { originalRequestId: props.request.id, kind: props.kind, reason: reason.value.trim(), ...(props.kind === 'updateImage' ? { fileId: file.value!.id, license: license.value.trim(), termsAccepted: termsUrl.value != null && termsAccepted.value, termsUrl: termsUrl.value } : {}) });
 		completed.value = true; emit('done');
-	} catch (err) { error.value = emojiChangeError(err); } finally { busy.value = false; }
+	} catch (err) {
+		if ((err as { code?: string }).code === 'EMOJI_REQUEST_TERMS_REQUIRED') {
+			error.value = termsCopy.changed;
+			await loadTerms();
+		} else { error.value = emojiChangeError(err); }
+	} finally { busy.value = false; }
 }
 </script>
 <style module src="./hatafeed-emoji-management.module.css"></style>

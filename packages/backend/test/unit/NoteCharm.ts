@@ -136,10 +136,11 @@ describe('note charm endpoint and entity integration', () => {
 		const global = { publishInternalEvent: vi.fn(), publishMainStream: vi.fn() };
 		const federation = { publishToFollowers: vi.fn() };
 		const packed = { noteCharm: null, noteCharmSettings: { ...settings, enabled: false } };
+		const achievements = { create: vi.fn(async () => {}) };
 		const endpoint = new Update({} as never, {} as never, users as never, profiles as never, drive as never, {} as never,
 			{ pack: async () => packed } as never, {} as never, global as never, {} as never, federation as never,
 			{} as never, {} as never, { updateUsertags: vi.fn() } as never, roles as never,
-			{ userProfileCache: { set: vi.fn() } } as never, {} as never, {} as never, {} as never);
+			{ userProfileCache: { set: vi.fn() } } as never, {} as never, {} as never, {} as never, achievements as never);
 		for (const size of [65, 76, 96]) {
 			await expect(endpoint.exec({ noteCharm: { ...settings, size } }, stored as never, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
 		}

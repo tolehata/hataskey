@@ -3,6 +3,7 @@
 <MkWindow ref="dialog" class="hatady-scope hatafeed-scope" data-hatafeed-window :data-hatady-theme="hataFeedTheme" :initialWidth="820" :initialHeight="null" autoHeight canResize centerTitle :beforeClose="() => !busy" @closed="emit('closed')">
 	<template #header>{{ i18n.tsx._hata._hatafeed._emojiChangeReview.header({ kind: emojiChangeLabel[request.kind] }) }}</template>
 	<div :class="$style.body">
+		<HataFeedEmojiTermsRecord :request="request" :exempt="request.kind === 'withdraw'"/>
 		<div :class="$style.target"><img :src="request.previousImageUrl" :alt="request.name"><strong>:{{ request.name }}:</strong></div>
 		<p>{{ i18n.tsx._hata._hatafeed._emojiChangeReview.requestedBy({ name: request.requestedBy?.name ?? request.requestedBy?.username ?? "", kind: emojiChangeLabel[request.kind], status: emojiStatusLabel[request.status] }) }}</p>
 		<div v-if="request.kind === 'withdraw'" :class="[$style.notice, $style.warning]"><strong>{{ copy.withdrawNoticeTitle }}</strong>{{ copy.withdrawNotice }}</div>
@@ -20,6 +21,7 @@
 import { computed, ref, useTemplateRef } from 'vue';
 import type { HataFeedEmojiChangeRequest } from '@/utility/hatafeed.js';
 import { emojiChangeError, emojiChangeLabel, emojiStatusLabel } from '@/utility/hatafeed.js';
+import HataFeedEmojiTermsRecord from '@/components/HataFeedEmojiTermsRecord.vue';
 import MkWindow from '@/components/MkWindow.vue';
 import HfEmojiPreviewPair from '@/components/HfEmojiPreviewPair.vue';
 import { hataFeedTheme } from '@/utility/hatasaba-device-prefs.js';

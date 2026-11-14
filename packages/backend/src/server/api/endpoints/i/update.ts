@@ -34,6 +34,7 @@ import type { Config } from '@/config.js';
 import { AvatarDecorationService } from '@/core/AvatarDecorationService.js';
 import { notificationRecieveConfig } from '@/models/json-schema/user.js';
 import { noteCharmSettingsSchema, validateNoteCharmUpdate } from '@/misc/note-charm.js';
+import { AchievementService } from '@/core/AchievementService.js';
 import { isLocalProfileBadgeOnlyUpdate } from '@/misc/local-profile-badge.js';
 import { ApiLoggerService } from '../../ApiLoggerService.js';
 import { ApiError } from '../../error.js';
@@ -312,6 +313,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private httpRequestService: HttpRequestService,
 		private avatarDecorationService: AvatarDecorationService,
 		private utilityService: UtilityService,
+		private achievementService: AchievementService,
 	) {
 		super(meta, paramDef, async (ps, _user, token, flashToken) => {
 			const user = await this.usersRepository.findOneByOrFail({ id: _user.id }) as MiLocalUser;
@@ -588,6 +590,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				...profileUpdates,
 				verifiedLinks: [],
 			});
+
+			if (updates.noteCharm?.fileId) {
+				await this.achievementService.create(user.id, 'noteCharmSet').catch(err => {
+					this.apiLoggerService.logger.error('Note charm achievement failed', err);
+				});
+			}
 
 			const iObj = await this.userEntityService.pack(user.id, user, {
 				schema: 'MeDetailed',

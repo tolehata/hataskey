@@ -11,6 +11,7 @@ import { FeedbackService } from '@/core/FeedbackService.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '@/server/api/error.js';
 import { feedbackAttachmentErrors } from '@/misc/feedback-attachments.js';
+import { emojiRequestTermsErrors } from '@/misc/feedback-emoji-terms.js';
 
 export const meta = {
 	tags: ['hata'],
@@ -19,6 +20,7 @@ export const meta = {
 	kind: 'write:account',
 	res: { type: 'object', optional: false, nullable: false },
 	errors: {
+		...emojiRequestTermsErrors,
 		invalidAttachment: feedbackAttachmentErrors.invalidAttachment,
 		accessDenied: { message: 'HataFeed is not available for your account.', code: 'HATAFEED_ACCESS_DENIED', id: '2e4d5f60-4a33-4bed-47f9-364758697081' },
 		noImage: { message: 'No image source (fileId for image / originalUrl for remote).', code: 'NO_IMAGE_SOURCE', id: '3f5e6071-5b44-4cfe-58fa-475869708192' },
@@ -32,6 +34,8 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		name: { type: 'string', minLength: 1, maxLength: 128 },
+		termsAccepted: { type: 'boolean', default: false },
+		termsUrl: { type: 'string', maxLength: 1024, nullable: true },
 		category: { type: 'string', maxLength: 128, nullable: true },
 		aliases: { type: 'array', items: { type: 'string', maxLength: 128 }, default: [] },
 		license: { type: 'string', maxLength: 1024, nullable: true },
@@ -76,6 +80,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			const id = await this.feedbackService.createEmojiRequest(me, {
 				name: ps.name,
+				termsAccepted: ps.termsAccepted,
+				termsUrl: ps.termsUrl ?? null,
 				category: ps.category ?? null,
 				aliases: ps.aliases,
 				license: ps.license ?? null,

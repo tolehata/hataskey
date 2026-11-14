@@ -19,6 +19,7 @@ export const meta = {
 			remaining: { type: 'integer', optional: false, nullable: false },
 			canRemote: { type: 'boolean', optional: false, nullable: false },
 			resetAt: { type: 'string', optional: false, nullable: true },
+			termsUrl: { type: 'string', optional: false, nullable: true },
 		},
 	},
 	errors: {

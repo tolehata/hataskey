@@ -30,6 +30,9 @@ import { IdService } from '@/core/IdService.js';
 import { RoleService } from '@/core/RoleService.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { NotificationService } from '@/core/NotificationService.js';
+import { MetaService } from '@/core/MetaService.js';
+import { AchievementService } from '@/core/AchievementService.js';
+import { emojiRequestTermsSnapshot } from '@/misc/feedback-emoji-terms.js';
 import { bindThis } from '@/decorators.js';
 import { mergeHataFeedRecipients } from '@/misc/hatafeed-notification.js';
 import { lockEmojiRequest } from '@/misc/emoji-request-lock.js';
@@ -100,6 +103,8 @@ export class FeedbackService {
 		private roleService: RoleService,
 		private customEmojiService: CustomEmojiService,
 		private notificationService: NotificationService,
+		private metaService: MetaService,
+		private achievementService: AchievementService,
 	) {
 	}
 
@@ -640,7 +645,7 @@ export class FeedbackService {
 	// 絵文字申請のクォータ情報。limit はロールポリシー(emojiRequestLimit、既定10)。
 	// remaining は過去7日の使用量を差し引いた残数。resetAt は最古の申請が枠を空ける時刻。
 	@bindThis
-	public async getEmojiRequestQuota(userId: MiUser['id']): Promise<{ limit: number; used: number; remaining: number; canRemote: boolean; resetAt: string | null }> {
+	public async getEmojiRequestQuota(userId: MiUser['id']): Promise<{ limit: number; used: number; remaining: number; canRemote: boolean; resetAt: string | null; termsUrl: string | null }> {
 		const policies = await this.roleService.getUserPolicies(userId);
 		const limit = policies.emojiRequestLimit;
 		const used = await this.getEmojiRequestUsage(userId);
@@ -658,7 +663,7 @@ export class FeedbackService {
 			if (oldest) resetAt = new Date(oldest.createdAt.getTime() + (7 * 24 * 60 * 60 * 1000)).toISOString();
 		}
 
-		return { limit, used, remaining: Math.max(0, limit - used), canRemote, resetAt };
+		return { limit, used, remaining: Math.max(0, limit - used), canRemote, resetAt, termsUrl: (await this.metaService.fetch(true)).emojiRequestTermsUrl ?? null };
 	}
 
 	@bindThis
@@ -670,10 +675,13 @@ export class FeedbackService {
 		localOnly?: boolean;
 		isSensitive?: boolean;
 		sourceType: 'remote' | 'image';
+		termsAccepted?: boolean;
+		termsUrl?: string | null;
 		originalUrl?: string | null;
 		remoteHost?: string | null;
 		fileId?: string | null;
 	}): Promise<string> {
+		const terms = emojiRequestTermsSnapshot((await this.metaService.fetch(true)).emojiRequestTermsUrl ?? null, params.termsAccepted === true, params.termsUrl ?? null);
 		if (params.sourceType === 'image' && params.fileId == null) throw new ApiError(feedbackAttachmentErrors.invalidAttachment);
 		if (params.fileId != null) await validateFeedbackFiles(this.driveFilesRepository, [params.fileId], user.id);
 		const now = new Date();
@@ -683,6 +691,7 @@ export class FeedbackService {
 			createdAt: now,
 			updatedAt: now,
 			requestedById: user.id,
+			...terms,
 			name: params.name,
 			category: params.category ?? null,
 			aliases: params.aliases ?? [],
@@ -694,6 +703,9 @@ export class FeedbackService {
 			remoteHost: params.remoteHost ?? null,
 			fileId: params.fileId ?? null,
 			status: 'pending',
+		});
+		await this.achievementService.create(user.id, 'emojiRequested').catch(err => {
+			console.error('[hatafeed] emoji achievement failed:', err);
 		});
 		// 新規申請はスタッフへ共有通知(未処理タブ + 未読バッジ)。
 		await this.notifyStaff(user.id, 'newEmojiRequest', { emojiRequestId: id });

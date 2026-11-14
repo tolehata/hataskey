@@ -32,6 +32,8 @@ function setup() {
 		feedbackEmojiRequestsRepository: emojiRequests,
 		customEmojiService: customEmoji,
 		idService: { gen: () => 'new-id' },
+		metaService: { fetch: async () => ({ emojiRequestTermsUrl: null }) },
+		achievementService: { create: vi.fn(async () => {}) },
 	});
 	Object.defineProperties(service, {
 		notifyStaff: { value: notifyStaff },

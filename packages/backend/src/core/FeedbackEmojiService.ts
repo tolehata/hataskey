@@ -16,6 +16,8 @@ import { IdService } from './IdService.js';
 import { FeedbackService } from './FeedbackService.js';
 import { CustomEmojiService } from './CustomEmojiService.js';
 import { LoggerService } from './LoggerService.js';
+import { MetaService } from './MetaService.js';
+import { emojiRequestTermsSnapshot } from '@/misc/feedback-emoji-terms.js';
 
 export function emojiChangeSnapshot(emoji: MiEmoji): EmojiChangeSnapshot {
 	return { name: emoji.name, originalUrl: emoji.originalUrl, publicUrl: emoji.publicUrl, license: emoji.license, updatedAt: emoji.updatedAt?.toISOString() ?? null };
@@ -37,6 +39,7 @@ export class FeedbackEmojiService {
 		private customEmoji: CustomEmojiService,
 		private idService: IdService,
 		loggerService: LoggerService,
+		private metaService: MetaService,
 	) {
 		this.logger = loggerService.getLogger('feedbackEmoji');
 	}
@@ -85,7 +88,7 @@ export class FeedbackEmojiService {
 		});
 	}
 
-	public async create(user: MiUser, params: { originalRequestId: string; kind: EmojiChangeKind; reason: string; fileId?: string | null; license?: string | null }): Promise<string> {
+	public async create(user: MiUser, params: { originalRequestId: string; kind: EmojiChangeKind; reason: string; fileId?: string | null; license?: string | null; termsAccepted?: boolean; termsUrl?: string | null }): Promise<string> {
 		await this.checkAccess(user);
 		if (!params.reason.trim() || (params.kind === 'updateImage' && !params.license?.trim())) throw new ApiError(errors.reasonRequired);
 		try {
@@ -100,9 +103,10 @@ export class FeedbackEmojiService {
 				const repository = manager.getRepository(MiFeedbackEmojiChangeRequest);
 				if (await repository.existsBy({ targetEmojiId: emoji.id, status: In(['pending', 'held']) })) throw new ApiError(errors.activeRequest);
 				const file = params.kind === 'updateImage' ? await this.image(user.id, params.fileId) : null;
+				const terms = emojiRequestTermsSnapshot(params.kind === 'updateImage' ? (await this.metaService.fetch(true)).emojiRequestTermsUrl ?? null : null, params.termsAccepted === true, params.termsUrl ?? null);
 				const id = this.idService.gen();
 				const now = new Date();
-				await repository.insert({ id, createdAt: now, updatedAt: now, requestedById: user.id, originalRequestId: original.id, targetEmojiId: emoji.id, kind: params.kind, status: 'pending', reason: params.reason.trim(), fileId: file?.id ?? null, license: file ? params.license!.trim() : null, targetSnapshot: emojiChangeSnapshot(emoji), replacementImageUrl: file?.webpublicUrl ?? file?.url ?? null, events: [{ status: 'pending', at: now.toISOString(), actorId: user.id, comment: null }] });
+				await repository.insert({ id, ...terms, createdAt: now, updatedAt: now, requestedById: user.id, originalRequestId: original.id, targetEmojiId: emoji.id, kind: params.kind, status: 'pending', reason: params.reason.trim(), fileId: file?.id ?? null, license: file ? params.license!.trim() : null, targetSnapshot: emojiChangeSnapshot(emoji), replacementImageUrl: file?.webpublicUrl ?? file?.url ?? null, events: [{ status: 'pending', at: now.toISOString(), actorId: user.id, comment: null }] });
 				await this.feedback.notifyStaff(user.id, 'newEmojiRequest', { emojiRequestId: original.id, emojiChangeRequestId: id }, `絵文字「:${emoji.name}:」の${params.kind === 'updateImage' ? '画像更新' : '取り下げ'}申請が届きました。`, [], transaction);
 				return id;
 			});

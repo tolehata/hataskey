@@ -55,6 +55,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			// 公式クライアントから自分の情報を取得した時点で未解除実績を補完する。
 			// read:account だけの外部アプリから永続更新や通知を起こさせない。
 			if (isSecure) {
+				await this.achievementService.reconcileHataAchievements(user.id).catch(err => {
+					console.error('[hata] login achievement reconciliation failed:', err);
+				});
 				await this.achievementService.reconcileUtageAchievements(user.id).catch(err => {
 					console.error('[utage] login achievement reconciliation failed:', err);
 				});

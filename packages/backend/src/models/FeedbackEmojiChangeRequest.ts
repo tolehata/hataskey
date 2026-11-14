@@ -65,6 +65,15 @@ export class MiFeedbackEmojiChangeRequest {
 	@Column('varchar', { length: 1024, nullable: true })
 	public license: string | null;
 
+	@Column('boolean', { nullable: true })
+	public termsRequired: boolean | null;
+
+	@Column('varchar', { length: 1024, nullable: true })
+	public termsUrl: string | null;
+
+	@Column('timestamp with time zone', { nullable: true })
+	public termsAcceptedAt: Date | null;
+
 	@Column('jsonb')
 	public targetSnapshot: EmojiChangeSnapshot;
 

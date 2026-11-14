@@ -64,6 +64,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<XServerRules/>
 
+				<SearchMarker :keywords="['emoji', 'request', 'terms', 'HataFeed']">
+					<MkFolder>
+						<template #icon><SearchIcon><i class="ti ti-mood-smile"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ i18n.ts._hata._hatafeed._emojiTerms.setting }}</SearchLabel></template>
+						<div class="_gaps">
+							<MkInput v-model="emojiRequestTermsUrl" type="url">
+								<template #label>{{ i18n.ts._hata._hatafeed._emojiTerms.setting }}</template>
+								<template #caption>{{ i18n.ts._hata._hatafeed._emojiTerms.settingCaption }}</template>
+							</MkInput>
+							<MkButton primary :disabled="savingEmojiTerms" @click="saveEmojiTerms">{{ i18n.ts.save }}</MkButton>
+						</div>
+					</MkFolder>
+				</SearchMarker>
+
 				<SearchMarker :keywords="['preserved', 'usernames']">
 					<MkFolder>
 						<template #icon><SearchIcon><i class="ti ti-lock-star"></i></SearchIcon></template>
@@ -258,6 +272,16 @@ const silencedHosts = ref(meta.silencedHosts?.join('\n') ?? '');
 const mediaSilencedHosts = ref(meta.mediaSilencedHosts.join('\n'));
 const trustedLinkUrlPatterns = ref(meta.trustedLinkUrlPatterns.join('\n'));
 const bubbleTimeline = ref(meta.bubbleInstances.join('\n'));
+const emojiRequestTermsUrl = ref(meta.emojiRequestTermsUrl ?? '');
+const savingEmojiTerms = ref(false);
+
+async function saveEmojiTerms() {
+	if (savingEmojiTerms.value) return;
+	savingEmojiTerms.value = true;
+	try {
+		await os.apiWithDialog('admin/update-meta', { emojiRequestTermsUrl: emojiRequestTermsUrl.value.trim() || null });
+	} finally { savingEmojiTerms.value = false; }
+}
 
 async function onChange_registrationClosed(value: boolean) {
 	if (savingRegistrationMode.value || value === registrationClosed.value) return;

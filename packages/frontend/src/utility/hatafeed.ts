@@ -42,6 +42,9 @@ export interface HataFeedEmojiRequest {
 	category: string | null;
 	aliases: string[];
 	license: string | null;
+	termsRequired?: boolean | null;
+	termsUrl?: string | null;
+	termsAcceptedAt?: string | null;
 	localOnly: boolean;
 	isSensitive: boolean;
 	sourceType: string;
@@ -60,6 +63,9 @@ export interface HataFeedEmojiRequest {
 }
 
 export interface HataFeedEmojiChangeRequest {
+	termsRequired?: boolean | null;
+	termsUrl?: string | null;
+	termsAcceptedAt?: string | null;
 	id: string;
 	originalRequestId: string;
 	targetEmojiId: string;

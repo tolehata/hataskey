@@ -263,14 +263,16 @@ describe('宴の回数実績', () => {
 		const profile = { userId: 'usera', user: { id: 'usera' }, loggedInDates: [today] };
 		const repository = { findOne: vi.fn().mockResolvedValue(profile), update: vi.fn() };
 		const userEntityService = { pack: vi.fn().mockResolvedValue({ id: 'usera' }) };
-		const achievementService = { reconcileUtageAchievements: vi.fn().mockResolvedValue(undefined), create: vi.fn() };
+		const achievementService = { reconcileHataAchievements: vi.fn().mockResolvedValue(undefined), reconcileUtageAchievements: vi.fn().mockResolvedValue(undefined), create: vi.fn() };
 		const endpoint = new IEndpoint(repository as never, userEntityService as never, achievementService as never);
 
 		await endpoint.exec({}, { id: 'usera' } as never, { permission: ['read:account'] } as never, null);
 		expect(achievementService.reconcileUtageAchievements).not.toHaveBeenCalled();
+		expect(achievementService.reconcileHataAchievements).not.toHaveBeenCalled();
 
 		await endpoint.exec({}, { id: 'usera' } as never, null, null);
 		expect(achievementService.reconcileUtageAchievements).toHaveBeenCalledOnce();
+		expect(achievementService.reconcileHataAchievements).toHaveBeenCalledOnce();
 		expect(userEntityService.pack).toHaveBeenCalledTimes(2);
 	});
 });

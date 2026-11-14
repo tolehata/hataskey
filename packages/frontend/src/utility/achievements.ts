@@ -113,16 +113,18 @@ export const ACHIEVEMENT_TYPES = [
 	'utageInterruption90',
 	'utageInterruption100',
 	'utageInterruptionWithin5Seconds',
+	'emojiRequested',
+	'noteCharmSet',
 	'ltlPunchVictory',
 	'ltlPunchDefeat',
 ] as const;
 
 export type AchievementType = typeof ACHIEVEMENT_TYPES[number];
-export type ServerOnlyAchievementType = Extract<AchievementType, `utage${string}` | `ltlPunch${string}`>;
+export type ServerOnlyAchievementType = Extract<AchievementType, `utage${string}` | `ltlPunch${string}` | 'emojiRequested' | 'noteCharmSet'>;
 export type ClientClaimableAchievementType = Exclude<AchievementType, ServerOnlyAchievementType>;
 
 export const CLIENT_CLAIMABLE_ACHIEVEMENT_TYPES = ACHIEVEMENT_TYPES.filter(
-	(type): type is ClientClaimableAchievementType => !type.startsWith('utage') && !type.startsWith('ltlPunch'),
+	(type): type is ClientClaimableAchievementType => !type.startsWith('utage') && !type.startsWith('ltlPunch') && type !== 'emojiRequested' && type !== 'noteCharmSet',
 );
 
 export const ACHIEVEMENT_BADGES = {
@@ -661,6 +663,16 @@ export const ACHIEVEMENT_BADGES = {
 		img: '/fluent-emoji/1f6d1.png',
 		bg: 'linear-gradient(0deg, rgb(255 77 77), rgb(255 183 77))',
 		frame: 'gold',
+	},
+	'emojiRequested': {
+		img: '/fluent-emoji/1f60a.png',
+		bg: null,
+		frame: 'bronze',
+	},
+	'noteCharmSet': {
+		img: '/fluent-emoji/1f517.png',
+		bg: null,
+		frame: 'bronze',
 	},
 	'ltlPunchVictory': {
 		img: '/twemoji/1f91c.svg',

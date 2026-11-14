@@ -325,6 +325,9 @@ export class FeedbackEntityService {
 				category: src.category,
 				aliases: src.aliases,
 				license: src.license,
+				termsRequired: src.termsRequired ?? null,
+				termsUrl: src.termsUrl ?? null,
+				termsAcceptedAt: src.termsAcceptedAt?.toISOString() ?? null,
 				localOnly: src.localOnly,
 				isSensitive: src.isSensitive,
 				sourceType: src.sourceType,
@@ -355,6 +358,7 @@ export class FeedbackEntityService {
 			kind: src.kind, status: src.status, name: src.targetSnapshot.name, reason: src.reason,
 			previousImageUrl: src.targetSnapshot.publicUrl || src.targetSnapshot.originalUrl,
 			imageUrl: src.replacementImageUrl, license: src.license,
+			termsRequired: src.termsRequired ?? null, termsUrl: src.termsUrl ?? null, termsAcceptedAt: src.termsAcceptedAt?.toISOString() ?? null,
 			resolvedAt: src.resolvedAt?.toISOString() ?? null, resolvedById: src.resolvedById,
 			resolvedComment: src.resolvedComment, events: src.events,
 		};

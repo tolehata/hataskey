@@ -68,6 +68,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 
 						<div :class="$style.metaCard">
+							<HataFeedEmojiTermsRecord :request="currentReq"/>
 							<div :class="$style.metaRow">
 								<MkAvatar v-if="currentReq.requestedBy" :class="$style.avatar" :user="currentReq.requestedBy"/>
 								<div>
@@ -138,6 +139,7 @@ import MkInput from '@/components/MkInput.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import HataFeedCategorySelect from '@/components/HataFeedCategorySelect.vue';
+import HataFeedEmojiTermsRecord from '@/components/HataFeedEmojiTermsRecord.vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';

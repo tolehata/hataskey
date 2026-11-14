@@ -129,14 +129,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<!-- 旗鯖fork: 自分の画像から申請した場合、承認されるとドライブの原本は削除される
 				     (絵文字はサーバー側に複製されるため表示自体には影響しない)。事前に周知するための注意書き。 -->
 				<div v-if="sourceType === 'image'" :class="$style.driveNotice">
-					<i class="ti ti-info-circle"></i>
+					<i class="ti ti-info-circle" aria-hidden="true"></i>
 					<span>{{ copy.driveNotice }}</span>
 				</div>
 
+				<div v-if="termsUrl" :class="$style.terms">
+					<a :href="termsUrl" target="_blank" rel="noopener noreferrer" @click="termsOpened = true">{{ termsCopy.open }} <i class="ti ti-external-link" aria-hidden="true"></i></a>
+					<label><input v-model="termsAccepted" type="checkbox" :disabled="!termsOpened || submitting"> {{ termsCopy.accept }}</label>
+					<small v-if="!termsOpened">{{ termsCopy.openFirst }}</small>
+				</div>
+				<div v-if="termsLoadError" role="alert">{{ termsCopy.loadError }} <button type="button" class="_textButton" @click="loadQuota">{{ termsCopy.retry }}</button></div>
+				<p v-if="termsError" role="alert">{{ termsError }}</p>
+
 				<div :class="$style.navRow">
 					<div :class="$style.submitActions">
-						<MkButton rounded :disabled="!name.trim() || submitting" @click="submit(false)"><i class="ti ti-library-plus"></i> {{ copy.submitAndContinue }}</MkButton>
-						<MkButton rounded primary gradate :disabled="!name.trim() || submitting" @click="submit(true)"><i class="ti ti-send"></i> {{ copy.submit }}</MkButton>
+						<MkButton rounded :disabled="!name.trim() || submitting || !canSubmitTerms" @click="submit(false)"><i class="ti ti-library-plus"></i> {{ copy.submitAndContinue }}</MkButton>
+						<MkButton rounded primary gradate :disabled="!name.trim() || submitting || !canSubmitTerms" @click="submit(true)"><i class="ti ti-send"></i> {{ copy.submit }}</MkButton>
 					</div>
 				</div>
 			</div>
@@ -177,7 +185,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
-import { computed, ref, onMounted, useTemplateRef } from 'vue';
+import { computed, ref, onMounted, useTemplateRef, watch } from 'vue';
 import MkWindow from '@/components/MkWindow.vue';
 import { hataFeedTheme } from '@/utility/hatasaba-device-prefs.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
@@ -199,6 +207,7 @@ const props = defineProps<{ isStaff?: boolean }>();
 const emit = defineEmits<{ (ev: 'done', v: any): void; (ev: 'closed'): void }>();
 const dialog = useTemplateRef('dialog');
 const copy = i18n.ts._hata._hatafeed._emojiWizard;
+const termsCopy = i18n.ts._hata._hatafeed._emojiTerms;
 
 const step = ref(1);
 const backButtons = computed(() => step.value === 2 || mode.value === 'remote' ? [{ title: copy.back, icon: 'ti ti-arrow-left', onClick: () => { if (step.value === 2) backToStep1(); else mode.value = 'source'; } }] : []);
@@ -219,8 +228,27 @@ const isSensitive = ref(false);
 const categories = ref<string[]>([]);
 const submitting = ref(false);
 
-const quota = ref<{ limit: number; used: number; remaining: number; canRemote: boolean; resetAt: string | null } | null>(null);
+const quota = ref<{ limit: number; used: number; remaining: number; canRemote: boolean; resetAt: string | null; termsUrl: string | null } | null>(null);
 const quotaEmpty = computed(() => !props.isStaff && (quota.value?.remaining ?? 1) <= 0);
+const termsOpened = ref(false);
+const termsAccepted = ref(false);
+const termsLoaded = ref(false);
+const termsLoadError = ref(false);
+const termsError = ref('');
+const termsUrl = computed(() => quota.value?.termsUrl ?? null);
+const canSubmitTerms = computed(() => termsLoaded.value && (!termsUrl.value || (termsOpened.value && termsAccepted.value)));
+watch(termsUrl, () => { termsOpened.value = false; termsAccepted.value = false; });
+
+async function loadQuota() {
+	termsLoaded.value = false;
+	termsLoadError.value = false;
+	try {
+		quota.value = await misskeyApi('hata/feedback/emoji-quota', {});
+		termsLoaded.value = true;
+	} catch {
+		termsLoadError.value = true;
+	}
+}
 
 // 出典リンクは http(s) のみ許可(スキーム偽装対策)。
 const safeOriginalUrl = computed(() => {
@@ -263,6 +291,9 @@ const { finishSubmission, beforeClose, prompt, hasDraft, resumeDraft } = useHata
 	busy: () => submitting.value,
 	capture: () => ({ step: step.value, mode: mode.value, sourceType: sourceType.value, fileId: fileId.value, originalUrl: originalUrl.value, remoteHost: remoteHost.value, previewUrl: previewUrl.value, name: name.value, license: license.value, category: category.value, tagsRaw: tagsRaw.value, localOnly: localOnly.value, isSensitive: isSensitive.value, remoteQuery: remoteQuery.value, remoteHostFilter: remoteHostFilter.value }),
 	restore: draft => {
+		termsOpened.value = false;
+		termsAccepted.value = false;
+		termsError.value = '';
 		step.value = draft.step === 2 ? 2 : 1;
 		mode.value = draft.mode === 'remote' ? 'remote' : 'source';
 		sourceType.value = draft.sourceType === 'remote' ? 'remote' : 'image';
@@ -284,7 +315,7 @@ const { finishSubmission, beforeClose, prompt, hasDraft, resumeDraft } = useHata
 
 onMounted(async () => {
 	categories.value = await misskeyApi('hata/feedback/emoji-categories', {}).catch(() => []);
-	quota.value = await misskeyApi('hata/feedback/emoji-quota', {}).catch(() => null);
+	await loadQuota();
 });
 
 function deriveName(src: string) {
@@ -369,10 +400,13 @@ function resetForNextRequest() {
 	previewUrl.value = null;
 	name.value = '';
 	license.value = '';
+	termsOpened.value = false;
+	termsAccepted.value = false;
+	termsError.value = '';
 }
 
 async function submit(closeAfter: boolean) {
-	if (submitting.value || !name.value.trim()) return;
+	if (submitting.value || !name.value.trim() || !canSubmitTerms.value) return;
 	if (quotaEmpty.value) {
 		dialogs.alert({ type: 'warning', text: copy.quotaReached });
 		return;
@@ -385,6 +419,8 @@ async function submit(closeAfter: boolean) {
 	try {
 		const req = await misskeyApi('hata/feedback/emoji-requests/create', {
 			name: name.value.trim(),
+			termsAccepted: termsUrl.value != null && termsAccepted.value,
+			termsUrl: termsUrl.value,
 			category: category.value || null,
 			aliases: tagsRaw.value.trim() ? tagsRaw.value.trim().split(/\s+/) : [],
 			license: license.value.trim() || null,
@@ -401,7 +437,7 @@ async function submit(closeAfter: boolean) {
 			finishSubmission();
 			dialog.value?.close();
 		} else {
-			quota.value = await misskeyApi('hata/feedback/emoji-quota', {}).catch(() => quota.value);
+			await loadQuota();
 			resetForNextRequest();
 			finishSubmission({ resume: true });
 			if (quotaEmpty.value) {
@@ -410,6 +446,12 @@ async function submit(closeAfter: boolean) {
 				dialog.value?.close();
 			}
 		}
+	} catch (error) {
+		if ((error as { code?: string }).code !== 'EMOJI_REQUEST_TERMS_REQUIRED') throw error;
+		termsOpened.value = false;
+		termsAccepted.value = false;
+		termsError.value = termsCopy.changed;
+		await loadQuota();
 	} finally {
 		submitting.value = false;
 	}
@@ -418,6 +460,11 @@ async function submit(closeAfter: boolean) {
 
 <style lang="scss" module>
 .content { padding: 18px; }
+.terms { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; color: var(--hy-ink, var(--MI_THEME-fg)); text-align: start; overflow-wrap: anywhere; }
+.terms a { color: var(--hy-accent, var(--MI_THEME-accent)); text-decoration: underline; text-underline-offset: .18em; }
+.terms label { display: flex; align-items: center; gap: 8px; color: var(--hy-ink, var(--MI_THEME-fg)); line-height: 1.6; }
+.terms input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--hy-accent, var(--MI_THEME-accent)); }
+.terms small { color: var(--hy-muted, var(--MI_THEME-fg)); line-height: 1.6; }
 .sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .sources > :not(button) { grid-column: 1 / -1; }
 .gaps { display: flex; flex-direction: column; gap: 18px; text-align: center; }
@@ -474,8 +521,23 @@ async function submit(closeAfter: boolean) {
 .warnText { color: #b6791f; }
 
 /* 旗鯖fork: 承認後にドライブ原本が削除される旨の注意書き */
-.driveNotice { display: flex; align-items: flex-start; gap: 7px; background: var(--MI_THEME-infoBg, var(--MI_THEME-panel)); border: 1px solid var(--MI_THEME-divider); border-radius: 10px; padding: 10px 12px; font-size: .78em; line-height: 1.6; opacity: .85; }
-.driveNotice i { flex-shrink: 0; margin-top: .15em; color: var(--MI_THEME-accent); }
+.driveNotice {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	background: var(--MI_THEME-bg);
+	color: var(--MI_THEME-fg);
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: 10px;
+	padding: 12px;
+	font-size: .875em;
+	line-height: 1.7;
+	text-align: start;
+	word-break: normal;
+	overflow-wrap: anywhere;
+}
+.driveNotice i { flex-shrink: 0; margin-top: .15em; color: currentColor; }
+.driveNotice span { min-width: 0; }
 
 /* 右ペイン(ライブプレビュー) */
 .preview { grid-column: 1; grid-row: 1; background: var(--MI_THEME-bg); border: 1px solid var(--MI_THEME-divider); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }

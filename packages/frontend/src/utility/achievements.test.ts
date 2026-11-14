@@ -160,9 +160,9 @@ describe('LTL punch server-only achievements', () => {
 		}
 	});
 
-	test('excludes punch and existing Utage achievements from frontend and backend claim allowlists', () => {
+	test('excludes server-awarded achievements from frontend and backend claim allowlists', () => {
 		for (const source of [frontendAchievements, backendUserProfile]) {
-			expect(source).toContain('Extract<AchievementType, `utage${string}` | `ltlPunch${string}`>');
+			expect(source).toContain("Extract<AchievementType, `utage${string}` | `ltlPunch${string}` | 'emojiRequested' | 'noteCharmSet'>");
 			expect(source).toContain("=> !type.startsWith('utage') && !type.startsWith('ltlPunch')");
 		}
 		const claimEndpoint = read('packages/backend/src/server/api/endpoints/i/claim-achievement.ts');
@@ -175,11 +175,11 @@ describe('LTL punch server-only achievements', () => {
 		expect(jaLocale).toContain('    _ltlPunchDefeat:\n      title: "TLはパンチされた..."\n      description: "パンチがあるゲームだったね..."');
 	});
 
-	test('credits the existing Twemoji graphics and presentation changes', () => {
-		const about = read('packages/frontend/src/pages/about.overview.vue');
-		expect(about).toContain('© Twitter, Inc. and other contributors');
-		expect(about).toContain('https://creativecommons.org/licenses/by/4.0/');
-		expect(about).toContain('https://github.com/discord/twemoji');
-		expect(about).toContain('元のSVGは変更していません。');
+	test('preserves attribution and the unchanged Twemoji graphics declaration in bundled credits', () => {
+		const credits = read('packages/frontend/assets/CREDITS.md');
+		expect(credits).toContain('© Twitter, Inc. and other contributors');
+		expect(credits).toContain('https://creativecommons.org/licenses/by/4.0/');
+		expect(credits).toContain('https://github.com/discord/twemoji');
+		expect(credits).toContain('SVG原本は変更していません。');
 	});
 });

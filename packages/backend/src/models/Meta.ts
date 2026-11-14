@@ -392,6 +392,9 @@ export class MiMeta {
 	})
 	public termsOfServiceUrl: string | null;
 
+	@Column('varchar', { length: 1024, nullable: true })
+	public emojiRequestTermsUrl: string | null;
+
 	@Column('varchar', {
 		length: 1024,
 		default: 'https://github.com/tolehata/hataskey',

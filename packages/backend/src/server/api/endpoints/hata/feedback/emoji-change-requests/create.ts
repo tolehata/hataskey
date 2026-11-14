@@ -6,11 +6,13 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { FeedbackEmojiService } from '@/core/FeedbackEmojiService.js';
 import { FeedbackEntityService } from '@/core/entities/FeedbackEntityService.js';
 import { feedbackEmojiErrors } from '@/misc/feedback-emoji-errors.js';
+import { emojiRequestTermsErrors } from '@/misc/feedback-emoji-terms.js';
 
-export const meta = { tags: ['hata'], requireCredential: true, prohibitMoved: true, kind: 'write:account', errors: feedbackEmojiErrors, limit: { duration: 3600000, max: 30 }, res: { type: 'object', optional: false, nullable: false } } as const;
+export const meta = { tags: ['hata'], requireCredential: true, prohibitMoved: true, kind: 'write:account', errors: { ...feedbackEmojiErrors, ...emojiRequestTermsErrors }, limit: { duration: 3600000, max: 30 }, res: { type: 'object', optional: false, nullable: false } } as const;
 export const paramDef = {
 	type: 'object',
 	properties: {
+		termsAccepted: { type: 'boolean', default: false }, termsUrl: { type: 'string', maxLength: 1024, nullable: true },
 		originalRequestId: { type: 'string', format: 'misskey:id' }, kind: { type: 'string', enum: ['updateImage', 'withdraw'] },
 		reason: { type: 'string', minLength: 1, maxLength: 1024 }, fileId: { type: 'string', format: 'misskey:id', nullable: true }, license: { type: 'string', maxLength: 1024, nullable: true },
 	}, required: ['originalRequestId', 'kind', 'reason'],

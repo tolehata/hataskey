@@ -556,6 +556,7 @@ export const meta = {
 				type: 'string',
 				optional: false, nullable: true,
 			},
+			emojiRequestTermsUrl: { type: 'string', optional: false, nullable: true },
 			tosUrl: {
 				type: 'string',
 				optional: false, nullable: true,
@@ -767,6 +768,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				description: instance.description,
 				langs: instance.langs,
 				tosUrl: instance.termsOfServiceUrl,
+				emojiRequestTermsUrl: instance.emojiRequestTermsUrl,
 				repositoryUrl: instance.repositoryUrl,
 				feedbackUrl: resolveFeedbackUrl(instance.feedbackUrl),
 				impressumUrl: instance.impressumUrl,

@@ -66,6 +66,16 @@ export class MiFeedbackEmojiRequest {
 	})
 	public license: string | null;
 
+	// null は同意記録の導入前、false は申請時に規約URLが未設定。
+	@Column('boolean', { nullable: true })
+	public termsRequired: boolean | null;
+
+	@Column('varchar', { length: 1024, nullable: true })
+	public termsUrl: string | null;
+
+	@Column('timestamp with time zone', { nullable: true })
+	public termsAcceptedAt: Date | null;
+
 	@Column('boolean', {
 		default: false,
 		comment: 'Whether the emoji should be local-only (not federated).',

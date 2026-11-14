@@ -11,6 +11,7 @@ import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
 import { ServerStatsService } from '@/daemons/ServerStatsService.js';
+import { ApiError } from '@/server/api/error.js';
 
 export const meta = {
 	tags: ['admin'],
@@ -19,6 +20,9 @@ export const meta = {
 	requireAdmin: true,
 	secure: true,
 	kind: 'write:admin:meta',
+	errors: {
+		invalidEmojiRequestTermsUrl: { message: 'Emoji request terms must be an HTTP(S) URL.', code: 'INVALID_EMOJI_REQUEST_TERMS_URL', id: '411f50f3-da7a-44c8-9d06-121a7b059c11' },
+	},
 } as const;
 
 export const paramDef = {
@@ -119,6 +123,7 @@ export const paramDef = {
 		swPublicKey: { type: 'string', nullable: true },
 		swPrivateKey: { type: 'string', nullable: true },
 		tosUrl: { type: 'string', nullable: true },
+		emojiRequestTermsUrl: { type: 'string', maxLength: 1024, nullable: true },
 		repositoryUrl: { type: 'string', nullable: true },
 		feedbackUrl: { type: 'string', nullable: true },
 		impressumUrl: { type: 'string', nullable: true },
@@ -546,6 +551,16 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			if (ps.swPrivateKey !== undefined) {
 				set.swPrivateKey = ps.swPrivateKey;
+			}
+
+			if (ps.emojiRequestTermsUrl !== undefined) {
+				if (ps.emojiRequestTermsUrl !== null) {
+					try {
+						const url = new URL(ps.emojiRequestTermsUrl);
+						if (!['http:', 'https:'].includes(url.protocol) || /\s/.test(ps.emojiRequestTermsUrl)) throw new Error('Invalid terms URL');
+					} catch { throw new ApiError(meta.errors.invalidEmojiRequestTermsUrl); }
+				}
+				set.emojiRequestTermsUrl = ps.emojiRequestTermsUrl;
 			}
 
 			if (ps.tosUrl !== undefined) {

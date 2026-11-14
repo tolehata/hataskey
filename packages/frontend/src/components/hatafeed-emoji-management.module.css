@@ -19,6 +19,12 @@
 .notice strong { display: block; margin-bottom: 4px; }
 .check { display: flex; justify-content: center; align-items: flex-start; gap: 9px; font-size: 12px; }
 .check input { accent-color: var(--hy-accent); flex: none; margin-top: 3px; }
+/* Consent checkboxes must stay outside the text-input field styling. */
+.terms { display: grid; gap: 10px; min-width: 0; color: var(--hy-ink, var(--MI_THEME-fg)); text-align: start; overflow-wrap: anywhere; }
+.terms a { color: var(--hy-accent, var(--MI_THEME-accent)); text-decoration: underline; text-underline-offset: .18em; }
+.terms .check { justify-content: flex-start; align-items: center; color: var(--hy-ink, var(--MI_THEME-fg)); line-height: 1.6; }
+.terms .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--hy-accent, var(--MI_THEME-accent)); }
+.terms small { color: var(--hy-muted, var(--MI_THEME-fg)); line-height: 1.6; }
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 20px; border-top: 1px solid var(--hy-border); }
 .preview { display: grid; gap: 10px; }
 .details { display: grid; gap: 12px; margin: 0; }

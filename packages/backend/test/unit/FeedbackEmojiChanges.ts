@@ -27,11 +27,27 @@ function setup() {
 		delete: vi.fn(async (_id: string, _actor: MiUser, tx: EmojiTransaction) => { expect(tx.manager).toBe(manager); state.emoji = null; }),
 	};
 	// Unit double: transactions are recorded, not a substitute for PostgreSQL lock tests.
-	const service = new FeedbackEmojiService({} as never, { manager: { transaction: async (action: (manager: unknown) => Promise<unknown>) => action(manager) } } as never, { findOneBy: async (where: { id: string; userId: string }) => state.file?.id === where.id && state.file.userId === where.userId ? state.file : null } as never, feedback as never, customEmoji as never, { gen: () => 'newchange' } as never, { getLogger: () => ({ error: vi.fn() }) } as never);
-	return { service, state, requestRepo, changeRepo, emojiRepo, feedback, customEmoji, manager };
+	const terms = { url: null as string | null };
+	const metaService = { fetch: vi.fn(async () => ({ emojiRequestTermsUrl: terms.url })) };
+	const service = new FeedbackEmojiService({} as never, { manager: { transaction: async (action: (manager: unknown) => Promise<unknown>) => action(manager) } } as never, { findOneBy: async (where: { id: string; userId: string }) => state.file?.id === where.id && state.file.userId === where.userId ? state.file : null } as never, feedback as never, customEmoji as never, { gen: () => 'newchange' } as never, { getLogger: () => ({ error: vi.fn() }) } as never, metaService as never);
+	return { service, state, requestRepo, changeRepo, emojiRepo, feedback, customEmoji, manager, terms, metaService };
 }
 
 describe('HataFeed emoji ownership, quota and review', () => {
+	test('画像更新は現在の規約への同意を保存し、取り下げは同意を要求しない', async () => {
+		const { service, state, terms, changeRepo, metaService } = setup();
+		terms.url = 'https://example.test/terms';
+		const params = { originalRequestId: 'original', kind: 'updateImage' as const, reason: 'replace', fileId: 'image', license: 'CC0' };
+		await expect(service.create(applicant, params)).rejects.toMatchObject({ code: 'EMOJI_REQUEST_TERMS_REQUIRED' });
+		expect(changeRepo.insert).not.toHaveBeenCalled();
+		await service.create(applicant, { ...params, termsAccepted: true, termsUrl: terms.url });
+		expect(state.change).toMatchObject({ termsRequired: true, termsUrl: terms.url, termsAcceptedAt: expect.any(Date) });
+		metaService.fetch.mockClear();
+		await service.create(applicant, { originalRequestId: 'original', kind: 'withdraw', reason: 'remove' });
+		expect(state.change).toMatchObject({ termsRequired: false, termsUrl: null, termsAcceptedAt: null });
+		expect(metaService.fetch).not.toHaveBeenCalled();
+	});
+
 	test('an addition cancelled after the staff list was loaded cannot be approved', async () => {
 		const { state, manager } = setup(); state.original.status = 'cancelled';
 		const applyApproval = vi.fn();

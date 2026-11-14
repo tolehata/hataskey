@@ -17,6 +17,7 @@
 				<img v-if="request.currentEmoji?.imageUrl || request.imageUrl" :src="request.currentEmoji?.imageUrl || request.imageUrl!" :alt="request.name">
 				<div>
 					<strong>:{{ request.currentEmoji?.name ?? request.name }}:</strong><p><i :class="['ti', emojiStatusIcon[emojiRequestDisplayStatus(request)]]" aria-hidden="true"></i>{{ emojiStatusLabel[emojiRequestDisplayStatus(request)] }} · <MkTime :time="request.createdAt" mode="relative"/></p><p v-if="request.resolvedComment">{{ request.resolvedComment }}</p><p v-if="request.cancelledAt">{{ copy.cancelledAt }}<MkTime :time="request.cancelledAt" mode="detail"/> {{ request.cancellationReason }}</p>
+					<HataFeedEmojiTermsRecord :request="request"/>
 					<p v-if="activeEmojiChange(request)" :class="$style.waiting">{{ i18n.tsx._hata._hatafeed._emojiHistory.changeWaiting({ kind: emojiChangeLabel[activeEmojiChange(request)!.kind], status: activeEmojiChange(request)!.status === 'held' ? copy.held : copy.waiting }) }}</p>
 					<div v-else-if="request.status === 'approved' && request.currentEmoji" :class="$style.actions"><button type="button" class="hy-primary" @click="change(request, 'updateImage')">{{ copy.requestUpdateImage }}</button><button type="button" class="hy-secondary" @click="change(request, 'withdraw')">{{ copy.requestWithdraw }}</button></div>
 					<div v-else-if="request.status === 'pending' || request.status === 'held'" :class="$style.actions"><button type="button" class="hy-secondary" @click="change(request, 'cancel')">{{ copy.cancelRequest }}</button></div>
@@ -40,6 +41,7 @@ import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hataFeedTheme } from '@/utility/hatasaba-device-prefs.js';
 import { activeEmojiChange, emojiChangeLabel, emojiRequestDisplayStatus, emojiStatusIcon, emojiStatusLabel } from '@/utility/hatafeed.js';
+import HataFeedEmojiTermsRecord from '@/components/HataFeedEmojiTermsRecord.vue';
 import '@/components/hatafeed-ui.css';
 import { i18n } from '@/i18n.js';
 

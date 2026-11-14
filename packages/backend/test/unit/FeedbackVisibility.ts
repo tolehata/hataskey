@@ -88,6 +88,8 @@ function makeService(opts: {
 		roleService as never,
 		null as never, // customEmojiService
 		notificationService as never,
+		null as never, // metaService
+		null as never, // achievementService
 	);
 }
 

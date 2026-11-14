@@ -9,6 +9,7 @@ import type { HataFeedEmojiChangeRequest, HataFeedEmojiRequest } from '@/utility
 
 const fixture = vi.hoisted(() => ({ api: vi.fn(), choose: vi.fn(), notify: vi.fn(), popup: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixture.api }));
+vi.mock('@/components/hataskey3/hk3-composer-menu.js', () => ({ captureHk3ComposerMenu: vi.fn() }));
 vi.mock('@/utility/drive.js', () => ({ chooseDriveFile: fixture.choose }));
 vi.mock('@/utility/hatasaba-device-prefs.js', async () => ({ hataFeedTheme: (await import('vue')).ref('light') }));
 vi.mock('@/utility/hatafeed-ui.js', () => ({ hataFeedNotify: fixture.notify }));
@@ -90,13 +91,27 @@ describe('HataFeed emoji history and search', () => {
 });
 
 describe('HataFeed emoji change submission', () => {
+	test('画像変更は規約を開いて同意するまで確認へ進めず、そのURLを送る', async () => {
+		fixture.api.mockImplementation(async (endpoint: string) => endpoint.endsWith('emoji-quota') ? { termsUrl: 'https://example.test/terms' } : {});
+		const target = await mount(HataFeedEmojiChangeWizard, { request: original(), kind: 'updateImage' });
+		await click(target, '新しい画像を選ぶ'); await vi.waitFor(() => expect(target.querySelector('img[src="/new.png"]')).not.toBeNull()); await input(target, 'textarea', '新しい画像'); await acknowledge(target);
+		expect(button(target, '申請内容を確認').disabled).toBe(true);
+		const checkbox = target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1];
+		expect(checkbox.disabled).toBe(true);
+		const link = target.querySelector<HTMLAnchorElement>('a[href="https://example.test/terms"]')!;
+		link.addEventListener('click', event => event.preventDefault()); link.click(); await nextTick();
+		checkbox.checked = true; checkbox.dispatchEvent(new Event('change', { bubbles: true })); await nextTick();
+		await click(target, '申請内容を確認'); await click(target, '画像更新を申請する');
+		expect(fixture.api).toHaveBeenCalledWith('hata/feedback/emoji-change-requests/create', expect.objectContaining({ termsAccepted: true, termsUrl: 'https://example.test/terms' }));
+	});
+
 	test('image submission requires confirmation and preserves input on API failure', async () => {
-		fixture.api.mockRejectedValueOnce({ code: 'HATAFEED_EMOJI_CHANGE_PENDING' });
+		fixture.api.mockImplementation(async (endpoint: string) => { if (endpoint.endsWith('emoji-quota')) return { termsUrl: null }; throw Object.assign(new Error('Pending emoji change request'), { code: 'HATAFEED_EMOJI_CHANGE_PENDING' }); });
 		const target = await mount(HataFeedEmojiChangeWizard, { request: original(), kind: 'updateImage' });
 		expect(button(target, '申請内容を確認').disabled).toBe(true);
-		await click(target, '新しい画像を選ぶ'); await input(target, 'textarea', '読みやすく更新'); await acknowledge(target);
+		await click(target, '新しい画像を選ぶ'); await vi.waitFor(() => expect(target.querySelector('img[src="/new.png"]')).not.toBeNull()); await input(target, 'textarea', '読みやすく更新'); await acknowledge(target);
 		await click(target, '申請内容を確認'); await click(target, '画像更新を申請する');
-		expect(fixture.api).toHaveBeenCalledWith('hata/feedback/emoji-change-requests/create', { originalRequestId: 'original', kind: 'updateImage', reason: '読みやすく更新', fileId: 'newfile', license: 'own image' });
+		expect(fixture.api).toHaveBeenCalledWith('hata/feedback/emoji-change-requests/create', { originalRequestId: 'original', kind: 'updateImage', reason: '読みやすく更新', fileId: 'newfile', license: 'own image', termsAccepted: false, termsUrl: null });
 		expect(target.querySelector('[role="alert"]')).not.toBeNull();
 		await click(target, '戻って編集'); expect(target.querySelector('textarea')?.value).toBe('読みやすく更新');
 		expect(target.querySelector('img[src="/new.png"]')).not.toBeNull();

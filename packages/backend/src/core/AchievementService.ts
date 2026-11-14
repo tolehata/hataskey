@@ -5,7 +5,8 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import type { UserProfilesRepository, UtageSessionsRepository } from '@/models/_.js';
-import type { MiUser } from '@/models/User.js';
+import { MiUser } from '@/models/User.js';
+import { MiFeedbackEmojiRequest } from '@/models/FeedbackEmojiRequest.js';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@/decorators.js';
 import { NotificationService } from '@/core/NotificationService.js';
@@ -92,6 +93,22 @@ export class AchievementService {
 		const achievementTypes = getUtageAchievementTypesForCounts(successCount, interruptionCount, scope);
 		if (quickInterruptionCount > 0) achievementTypes.push('utageInterruptionWithin5Seconds');
 		await this.createMany(userId, achievementTypes);
+	}
+
+	/** 既存利用者も、保存済みの事実だけから未解除分を補完する。 */
+	@bindThis
+	public async reconcileHataAchievements(userId: MiUser['id']): Promise<void> {
+		const profile = await this.userProfilesRepository.findOneByOrFail({ userId });
+		const claimed = new Set(profile.achievements.map(achievement => achievement.name));
+		const types: typeof ACHIEVEMENT_TYPES[number][] = [];
+		if (!claimed.has('emojiRequested') && await this.userProfilesRepository.manager.getRepository(MiFeedbackEmojiRequest).existsBy({ requestedById: userId })) {
+			types.push('emojiRequested');
+		}
+		if (!claimed.has('noteCharmSet')) {
+			const user = await this.userProfilesRepository.manager.getRepository(MiUser).findOneBy({ id: userId });
+			if (user?.noteCharm?.fileId) types.push('noteCharmSet');
+		}
+		await this.createMany(userId, types);
 	}
 
 	@bindThis

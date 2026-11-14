@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
-const fixture = vi.hoisted(() => ({ api: vi.fn(), choose: vi.fn() }));
+const fixture = vi.hoisted(() => ({ api: vi.fn(), choose: vi.fn(), termsUrl: null as string | null }));
 vi.mock('@/i.js', () => ({ $i: { id: 'applicant' } }));
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: { getItemAsJson: () => ({}), setItemAsJson: vi.fn() } }));
 vi.mock('@/utility/hatasaba-device-prefs.js', async () => ({ hataFeedTheme: (await import('vue')).ref('light') }));
@@ -26,8 +26,9 @@ import HataFeedEmojiWizard from './HataFeedEmojiWizard.vue';
 const cleanups: Array<() => void> = [];
 const emojis = Array.from({ length: 15 }, (_, index) => ({ id: String(index + 1), name: `emoji_${index + 1}`, url: `https://example.test/${index + 1}.png`, host: 'example.test' }));
 beforeEach(() => {
+	fixture.termsUrl = null;
 	fixture.api.mockReset().mockImplementation(async (endpoint: string, params: { untilId?: string; limit: number }) => {
-		if (endpoint.endsWith('/emoji-quota')) return { limit: 5, remaining: 5, canRemote: true };
+		if (endpoint.endsWith('/emoji-quota')) return { limit: 5, remaining: 5, canRemote: true, termsUrl: fixture.termsUrl };
 		if (endpoint.endsWith('/remote-emojis')) return emojis.slice(Number(params.untilId ?? 0), Number(params.untilId ?? 0) + params.limit);
 		return [];
 	});
@@ -52,6 +53,31 @@ async function click(target: HTMLElement, label: string) {
 const visibleNames = (target: HTMLElement) => [...target.querySelectorAll('button img')].map(img => img.getAttribute('alt'));
 
 describe('HataFeed emoji application', () => {
+	test('規約を開いた後の同意が必要で、連続申請でも毎回同意を取り直す', async () => {
+		fixture.termsUrl = 'https://example.test/emoji-terms';
+		const target = await mount(); await click(target, '自分の画像から');
+		await vi.waitFor(() => expect(target.querySelector('input')?.value).toBe('wakaba'));
+		const submit = () => [...target.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('申請して次を追加'))!;
+		const accept = () => target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[2];
+		expect(submit().disabled).toBe(true);
+		expect(accept().disabled).toBe(true);
+		const link = target.querySelector<HTMLAnchorElement>('a[href="https://example.test/emoji-terms"]')!;
+		link.addEventListener('click', event => event.preventDefault()); link.click(); await nextTick();
+		expect(accept().disabled).toBe(false);
+		expect(submit().disabled).toBe(true);
+		accept().checked = true; accept().dispatchEvent(new Event('change', { bubbles: true })); await nextTick();
+		expect(submit().disabled).toBe(false);
+		const license = target.querySelectorAll<HTMLInputElement>('input')[1]; license.value = 'CC0'; license.dispatchEvent(new Event('input', { bubbles: true })); await nextTick();
+		await click(target, '申請して次を追加');
+		await vi.waitFor(() => expect(fixture.api).toHaveBeenCalledWith('hata/feedback/emoji-requests/create', expect.objectContaining({ termsAccepted: true, termsUrl: fixture.termsUrl })));
+		await vi.waitFor(() => expect(target.textContent).toContain('自分の画像から'));
+		await click(target, '自分の画像から');
+		await vi.waitFor(() => expect(target.querySelector('input')?.value).toBe('wakaba'));
+		expect(accept().checked).toBe(false);
+		expect(accept().disabled).toBe(true);
+		expect(submit().disabled).toBe(true);
+	});
+
 	test('remote browsing replaces a short page instead of accumulating a vertical list', async () => {
 		const target = await mount(); await click(target, 'リモートの絵文字から探す');
 		await vi.waitFor(() => expect(visibleNames(target)).toEqual(emojis.slice(0, 6).map(item => item.name)));
