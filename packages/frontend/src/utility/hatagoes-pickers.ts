@@ -8,7 +8,7 @@ import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 export function useHataGoesPickers() {
 	const popup = useHataGoesPopup();
 
-	function selectUser(options: { includeSelf?: boolean; localOnly?: boolean; botOnly?: boolean } = {}): Promise<Misskey.entities.UserDetailed | undefined> {
+	function selectUser(options: { includeSelf?: boolean; localOnly?: boolean; botOnly?: boolean } = {}): Promise<Misskey.entities.UserLite | undefined> {
 		if (popup === os.popup) return os.selectUser(options);
 		return new Promise(resolve => {
 			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUserSelectDialog.vue')), options, {

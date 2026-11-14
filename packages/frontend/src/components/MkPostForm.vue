@@ -149,7 +149,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-if="prefer.s.showHashtagButtonInPostForm" v-tooltip="i18n.ts.hashtags" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: withHashtags }]" @click="playHataIconMotion($event, 'hash-tilt'); withHashtags = !withHashtags"><i class="ti ti-hash"></i></button>
 			<button v-tooltip="i18n.ts.mention" class="_button" :class="$style.footerButton" @click="playHataIconMotion($event, 'mention-orbit'); insertMention()"><i class="ti ti-at"></i></button>
                         <button v-if="prefer.s.showEventButtonInPostForm" v-tooltip="i18n.ts.event" class="_button" :class="$style.footerButton" @click="playHataIconMotion($event, 'calendar-page'); toggleEvent()"><i class="ti ti-calendar"></i></button>
-			<button v-if="prefer.s.showDrawingButtonInPostForm" v-tooltip="i18n.ts._hata._drawingTool.drawing" class="_button" :class="$style.footerButton" :aria-label="i18n.ts._hata._drawingTool.drawing" @click="playHataIconMotion($event, 'pencil-write'); openDrawingTool()"><i class="ti ti-brush" aria-hidden="true"></i></button>
 			<button v-if="showAddMfmFunction" v-tooltip="i18n.ts.addMfmFunction" class="_button" :class="$style.footerButton" :aria-label="i18n.ts.addMfmFunction" @click="playHataIconMotion($event, 'simple-lift'); insertMfmFunction($event)"><i class="ti ti-typography" aria-hidden="true"></i></button>
 			<button v-if="postFormActions.length > 0" v-tooltip="i18n.ts.plugins" class="_button" :class="$style.footerButton" @click="playHataIconMotion($event, 'plug-connect'); showActions($event)"><i class="ti ti-plug"></i></button>
 			<!-- 旗鯖fork: 絵文字挿入ボタンを footerRight から footerLeft の末尾に移動。
@@ -188,7 +187,6 @@ import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
 import XTextCounter from '@/components/MkPostForm.TextCounter.vue';
 import MkPollEditor from '@/components/MkPollEditor.vue';
 import * as os from '@/os.js';
-import MkDrawingTool from '@/components/MkDrawingTool.vue';
 const MkExternalReactionPicker = defineAsyncComponent(() => import('@/components/MkExternalReactionPicker.vue'));
 import MkEventEditor from '@/components/MkEventEditor.vue';
 import MkScheduledNoteDelete from '@/components/MkScheduledNoteDelete.vue';
@@ -525,6 +523,7 @@ if (replyTargetNote.value && ['home', 'followers', 'specified'].includes(replyTa
 	}
 
 	if (visibility.value === 'specified') {
+		if (replyTargetNote.value.userId !== $i.id) pushVisibleUser(replyTargetNote.value.user);
 		void visibleRecipients.load([
 			...visibleRecipients.userIds.value,
 			...(replyTargetNote.value.visibleUserIds ?? []),
@@ -646,21 +645,6 @@ function chooseFileFromDrive(ev: MouseEvent) {
 
 	chooseDriveFile({ multiple: true }).then(driveFiles => {
 		files.value = [...files.value, ...driveFiles];
-	});
-}
-
-function openDrawingTool() {
-	if (props.mock) return;
-	const { dispose } = os.popup(MkDrawingTool, { canAttach: true }, {
-		done: (file: Misskey.entities.DriveFile) => {
-			if (files.value.some(item => item.id === file.id)) return;
-			if (files.value.length >= 16) {
-				void os.alert({ type: 'warning', text: i18n.ts._hata._drawingTool.attachmentLimit });
-				return;
-			}
-			files.value = [...files.value, file];
-		},
-		closed: () => dispose(),
 	});
 }
 
@@ -876,7 +860,7 @@ function showOtherSettings() {
 }
 //#endregion
 
-function pushVisibleUser(user: Misskey.entities.UserDetailed) {
+function pushVisibleUser(user: Misskey.entities.UserLite) {
 	visibleRecipients.add(user);
 }
 
@@ -892,7 +876,7 @@ function addVisibleUser() {
 	});
 }
 
-function removeVisibleUser(user: Misskey.entities.UserDetailed) {
+function removeVisibleUser(user: Misskey.entities.UserLite) {
 	visibleRecipients.remove(user.id);
 }
 

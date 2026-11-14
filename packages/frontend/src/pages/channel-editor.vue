@@ -52,13 +52,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.passwordLabel"><i class="ti ti-key"></i> {{ copy.generatedPassphrase }}</div>
 					<div :class="$style.passwordRow">
 						<code :class="$style.passwordValue">{{ channelId && hasPassword ? (passwordRevealed ? currentPassword : '••••••••••••••••••••••••••••••••') : copy.generatedOnCreation }}</code>
-						<button v-if="channelId && hasPassword" :class="$style.passwordBtn" v-tooltip="passwordRevealed ? i18n.ts.hide : i18n.ts.show" @click="passwordRevealed = !passwordRevealed">
+						<button v-if="channelId && hasPassword" v-tooltip="passwordRevealed ? i18n.ts.hide : i18n.ts.show" :class="$style.passwordBtn" @click="passwordRevealed = !passwordRevealed">
 							<i :class="passwordRevealed ? 'ti ti-eye-off' : 'ti ti-eye'"></i>
 						</button>
-						<button v-if="channelId && hasPassword" :class="$style.passwordBtn" v-tooltip="i18n.ts.copy" :disabled="!passwordRevealed" @click="copyPassword">
+						<button v-if="channelId && hasPassword" v-tooltip="i18n.ts.copy" :class="$style.passwordBtn" :disabled="!passwordRevealed" @click="copyPassword">
 							<i class="ti ti-copy"></i>
 						</button>
-						<button v-if="channelId && hasPassword" :class="[$style.passwordBtn, $style.passwordBtnWarn]" v-tooltip="copy.regeneratePassphraseTooltip" @click="confirmRegeneratePassword">
+						<button v-if="channelId && hasPassword" v-tooltip="copy.regeneratePassphraseTooltip" :class="[$style.passwordBtn, $style.passwordBtnWarn]" @click="confirmRegeneratePassword">
 							<i class="ti ti-refresh"></i>
 						</button>
 					</div>
@@ -164,10 +164,10 @@ const isPrivate = ref(false);
 // 読み込み時点で既にプライベートだったか(解除不可の判定用)。
 const wasPrivate = ref(false);
 // 旗鯖fork: あいことばはサーバー側自動生成。frontend は表示/コピー/再生成のみ。
-const currentPassword = ref<string>('');  // GET 経由で取得した平文 (showWithPassword で初回取得)
+const currentPassword = ref<string>(''); // GET 経由で取得した平文 (showWithPassword で初回取得)
 const hasPassword = ref(false);
 const passwordRevealed = ref(false);
-const moderatorUsers = ref<Misskey.entities.UserDetailed[]>([]);
+const moderatorUsers = ref<Misskey.entities.UserLite[]>([]);
 // このユーザーがプライベートチャンネルを作成できるか(ロールポリシー)。権限が無くても項目は表示する(機能の周知のため)。
 const canMakePrivateChannel = computed(() => $i?.policies?.canMakePrivateChannel === true);
 
