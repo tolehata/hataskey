@@ -12,6 +12,15 @@ const state = vi.hoisted(() => ({
 	toolMounts: 0,
 	toolActivations: 0,
 	toolDeactivations: 0,
+	paneMotions: [] as { play: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn> }[],
+}));
+
+vi.mock('@/utility/hatagoes-page-motion.js', () => ({
+	captureHatagoesPageTurn: () => {
+		const motion = { play: vi.fn(), cancel: vi.fn() };
+		state.paneMotions.push(motion);
+		return motion;
+	},
 }));
 
 vi.mock('@/di.js', () => ({ DI: {
@@ -98,10 +107,33 @@ function mountPane(appName: 'hatask' | 'hatady' | 'hatafeed', initialPath: strin
 	return { target, path, active, navigation, modes, router: state.routers.at(-1) as Router };
 }
 
-beforeEach(() => { state.routers.length = 0; state.hataskMounts = 0; state.hataskLive = 0; state.hataskMode = 'light'; state.pendingHatask = null; state.feedMounts = 0; state.toolMounts = 0; state.toolActivations = 0; state.toolDeactivations = 0; });
+beforeEach(() => { state.routers.length = 0; state.hataskMounts = 0; state.hataskLive = 0; state.hataskMode = 'light'; state.pendingHatask = null; state.feedMounts = 0; state.toolMounts = 0; state.toolActivations = 0; state.toolDeactivations = 0; state.paneMotions.length = 0; });
 afterEach(() => { cleanup?.(); cleanup = undefined; });
 
 describe('HataGoes embedded pane', () => {
+	test('leaves HataFeed tab entrances local while preserving issue-detail navigation motion', async () => {
+		const view = mountPane('hatafeed', '/hatafeed');
+		await vi.waitFor(() => expect(view.target.querySelector('[data-owner=hatafeed]')).not.toBeNull());
+		view.path.value = '/hatafeed?tab=issues';
+		await settle();
+		expect(state.paneMotions).toHaveLength(0);
+		view.path.value = '/hatafeed/issue-1';
+		await settle();
+		expect(state.paneMotions).toHaveLength(1);
+		expect(state.paneMotions[0].play).toHaveBeenCalledOnce();
+		view.path.value = '/hatafeed?tab=home';
+		await settle();
+		expect(state.paneMotions[0].cancel).toHaveBeenCalledOnce();
+		expect(state.paneMotions).toHaveLength(1);
+		view.path.value = '/hatafeed/beta';
+		await settle();
+		expect(state.paneMotions).toHaveLength(1);
+		view.path.value = '/hatafeed/issue-2';
+		await settle();
+		expect(state.paneMotions).toHaveLength(2);
+		expect(state.paneMotions[1].play).toHaveBeenCalledOnce();
+	});
+
 	test.each(['light', 'dark'] as const)('reports the first Hatask %s mode and subsequent changes exactly once', async mode => {
 		state.hataskMode = mode;
 		const view = mountPane('hatask', '/hatask');

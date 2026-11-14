@@ -54,10 +54,10 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function mount() {
+function mount(isActive?: () => boolean) {
 	const container = window.document.createElement('section');
 	window.document.body.append(container);
-	const motion = createHatadyListEntrance(container);
+	const motion = createHatadyListEntrance(container, isActive);
 	cleanups.push(() => { motion.cancel(); container.remove(); });
 	return { container, motion };
 }
@@ -148,14 +148,33 @@ describe('Hatady category list entrances', () => {
 
 	test('home entrances follow visual rows and columns rather than responsive grid DOM order', () => {
 		const { container, motion } = mount();
+		vi.spyOn(container, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 600 } as DOMRect);
 		const nodes = [append(container, 'home'), append(container, 'home'), append(container, 'home')];
-		const positions = [{ top: 100, left: 0 }, { top: 0, left: 200 }, { top: 1, left: 0 }];
+		const positions = [{ top: 100, left: 200, width: 200 }, { top: 0, left: 400, width: 200 }, { top: 1, left: 0, width: 200 }];
 		nodes.forEach((node, index) => vi.spyOn(node, 'getBoundingClientRect').mockReturnValue(positions[index] as DOMRect));
 		motion.play(0);
 		expect(recorded.map(item => item.target)).toEqual([nodes[2], nodes[1], nodes[0]]);
-		expect(recorded.map(item => item.options.delay)).toEqual([0, 65, 130]);
-		expect(recorded.map(item => item.options.duration)).toEqual([460, 460, 460]);
+		expect(recorded.map(item => item.options.delay)).toEqual([60, 105, 150]);
+		expect(recorded.map(item => item.options.duration)).toEqual([560, 560, 560]);
+		expect(recorded.map(item => item.frames[0].transform)).toEqual(['translate(-24px,6px)', 'translate(24px,6px)', 'translate(0px,18px)']);
 		expect(recorded.every(item => item.animation.startTime === 0)).toBe(true);
+	});
+
+	test('waits for a hidden embedded pane without consuming its first home entrance', () => {
+		let active = false;
+		const { container, motion } = mount(() => active);
+		const home = append(container, 'home');
+		motion.play();
+		expect(recorded).toHaveLength(0);
+		active = true;
+		motion.play();
+		expect(recorded.map(item => item.target)).toEqual([home]);
+		active = false;
+		motion.finish();
+		expect(recorded[0].animation.cancel).toHaveBeenCalledOnce();
+		active = true;
+		motion.play();
+		expect(recorded).toHaveLength(1);
 	});
 
 	test('async arrivals animate once per DOM node without replaying existing or moved cards', async () => {

@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { watch } from 'vue';
 import { prefer } from '@/preferences.js';
+import { hataAppEntranceEffect } from '@/utility/hata-app-entrance.js';
 
 type EntranceKind = 'home' | 'book' | 'movie' | 'game' | 'exercise' | 'work';
 type EntranceEffect = { duration: number; easing: string; origin: string; frames: Keyframe[] };
 
 // Keep the approved mock's separate category entrances and trailing decoration.
 const effects: Record<EntranceKind, EntranceEffect> = {
-	home: { duration: 460, easing: 'cubic-bezier(.22,.8,.3,1)', origin: 'center', frames: [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }] },
+	home: { duration: 560, easing: 'cubic-bezier(.22,1,.36,1)', origin: 'center', frames: [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }] },
 	book: { duration: 520, easing: 'cubic-bezier(.34,1.5,.6,1)', origin: 'bottom center', frames: [{ opacity: 0, transform: 'translateY(24px) rotate(-16deg)' }, { opacity: 1, transform: 'none' }] },
 	movie: { duration: 620, easing: 'cubic-bezier(.22,.9,.3,1)', origin: 'center', frames: [{ opacity: 0, transform: 'translateY(10px) scaleY(.82)' }, { opacity: 1, transform: 'none' }] },
 	game: { duration: 550, easing: 'cubic-bezier(.34,1.56,.64,1)', origin: 'center', frames: [{ opacity: 0, transform: 'scale(.86) translateY(8px)' }, { opacity: 1, transform: 'none' }] },
@@ -28,7 +29,7 @@ export type HatadyListEntrance = {
 };
 
 /** Keep one controller for a destination list; call play again after async data arrives. */
-export function createHatadyListEntrance(container: HTMLElement): HatadyListEntrance {
+export function createHatadyListEntrance(container: HTMLElement, isActive: () => boolean = () => true): HatadyListEntrance {
 	const ownerDocument = container.ownerDocument;
 	const view = ownerDocument.defaultView ?? window;
 	const reducedMotion = view.matchMedia('(prefers-reduced-motion: reduce)');
@@ -37,7 +38,7 @@ export function createHatadyListEntrance(container: HTMLElement): HatadyListEntr
 	let canceled = false;
 
 	function enabled(): boolean {
-		return prefer.r.animation.value && !reducedMotion.matches && !ownerDocument.hidden;
+		return isActive() && prefer.r.animation.value && !reducedMotion.matches && !ownerDocument.hidden;
 	}
 
 	function stopActive(): void {
@@ -53,7 +54,7 @@ export function createHatadyListEntrance(container: HTMLElement): HatadyListEntr
 	ownerDocument.addEventListener('visibilitychange', checkPreference);
 
 	function play(startTime: CSSNumberish | null = ownerDocument.timeline?.currentTime ?? null): void {
-		if (canceled || !container.isConnected) return;
+		if (canceled || !container.isConnected || !isActive()) return;
 		const items = Array.from(container.querySelectorAll<HTMLElement>('[data-hy-entrance]')).filter(node => {
 			// Page-turn snapshots copy markup but must never animate their duplicate cards.
 			if (seen.has(node) || !entranceKind(node) || node.closest('.hy-page-leaf, [inert], [hidden], [aria-hidden="true"]')) return false;
@@ -71,16 +72,17 @@ export function createHatadyListEntrance(container: HTMLElement): HatadyListEntr
 		const ordered = items.map(node => ({ node, rect: node.getBoundingClientRect() }))
 			.filter(({ rect }) => !(bounds.height > 0 && rect.height > 0 && (rect.bottom <= bounds.top || rect.top >= bounds.bottom)));
 		if (home) ordered.sort((a, b) => Math.abs(a.rect.top - b.rect.top) > 2 ? a.rect.top - b.rect.top : a.rect.left - b.rect.left);
-		const prepared = ordered.map(({ node }) => {
+		const prepared = ordered.map(({ node, rect }) => {
 			const before = view.getComputedStyle(node);
 			const baseTransform = before.transform && before.transform !== 'none' ? before.transform : '';
 			const baseOpacity = Number.parseFloat(before.opacity) || (before.opacity === '0' ? 0 : 1);
-			return { node, baseTransform, baseOpacity };
+			return { node, rect, baseTransform, baseOpacity };
 		});
-		prepared.forEach(({ node, baseTransform, baseOpacity }, index) => {
+		prepared.forEach(({ node, rect, baseTransform, baseOpacity }, index) => {
 			const kind = entranceKind(node);
 			if (!kind || !node.isConnected || typeof node.animate !== 'function') return;
-			const effect = effects[kind];
+			const soft = kind === 'home' ? hataAppEntranceEffect(bounds, rect, index) : null;
+			const effect = soft ? { duration: 560, easing: String(soft.options.easing), origin: 'center', frames: soft.frames } : effects[kind];
 			const originalOrigin = node.style.getPropertyValue('transform-origin');
 			const originalPriority = node.style.getPropertyPriority('transform-origin');
 			const originalMotion = node.getAttribute('data-hy-list-motion');
@@ -103,7 +105,7 @@ export function createHatadyListEntrance(container: HTMLElement): HatadyListEntr
 			}
 
 			function animate(target: HTMLElement, frames: Keyframe[], duration: number, easing = effect.easing): void {
-				const animation = target.animate(frames, { duration, delay: home ? index * 65 : Math.min(index * 55, 330), easing, fill: 'both' });
+				const animation = target.animate(frames, { duration, delay: soft ? soft.options.delay : Math.min(index * 55, 330), easing, fill: soft ? 'backwards' : 'both' });
 				animation.finished.catch(() => {});
 				animations.push(animation);
 				if (startTime !== null) animation.startTime = startTime;

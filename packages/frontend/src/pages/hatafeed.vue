@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<div class="hatady-scope hatafeed-scope" :class="$style.root" :data-hatady-theme="hataFeedTheme">
+<div ref="entranceRoot" class="hatady-scope hatafeed-scope" :class="$style.root" :data-hatady-theme="hataFeedTheme">
 	<HataFeedLeaves v-if="leavesEnabled"/>
 	<div :class="$style.page">
 		<HataFeedHeader
@@ -19,13 +19,13 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 			/>
 			<HataFeedBeta v-if="activeTab === 'beta'" @createIssue="createIssue"/>
 			<div v-if="activeTab === 'emoji' && isStaff" class="hf-panel" :class="$style.emojiAdmin">
-				<div :class="$style.eaKindTabs" role="group" :aria-label="pageCopy.requestType">
+				<div data-hata-app-entrance :class="$style.eaKindTabs" role="group" :aria-label="pageCopy.requestType">
 					<button type="button" :class="$style.eaKindTab" :aria-pressed="emojiAdminKind === 'add'" @click="emojiAdminKind = 'add'">{{ pageCopy.newAddition }}</button>
 					<button type="button" :class="$style.eaKindTab" :aria-pressed="emojiAdminKind === 'change'" @click="emojiAdminKind = 'change'">{{ pageCopy.imageUpdateWithdraw }}</button>
 				</div>
 				<HataFeedEmojiChangeList v-if="emojiAdminKind === 'change'" ref="changeList" isStaff :showTitle="false" @changed="loadEmojiRequests"/>
 				<template v-else>
-					<div :class="$style.eaTop">
+					<div data-hata-app-entrance :class="$style.eaTop">
 						<div :class="$style.eaFilters">
 							<button v-for="f in emojiAdminFilters" :key="String(f.value)" :class="$style.eaFilter" :aria-pressed="emojiAdminStatus === f.value" @click="setEmojiAdminStatus(f.value)">{{ f.label }}</button>
 						</div>
@@ -34,11 +34,11 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 							<button v-if="emojiAdminStatus === 'pending' && emojiAdminList.length" type="button" :class="$style.eaBatch" @click="openReviewQueue"><i class="ti ti-player-track-next"></i> {{ copy.reviewPendingSequentially }}</button>
 						</div>
 					</div>
-					<div v-if="emojiAdminList.length === 0" :class="$style.emptyBlock">
+					<div v-if="emojiAdminList.length === 0" data-hata-app-entrance :class="$style.emptyBlock">
 						<i class="ti ti-mood-empty" :class="$style.emptyBlockIcon"></i>
 						<div>{{ emojiAdminStatus === 'pending' ? copy.noPendingRequests : copy.noMatchingRequests }}</div>
 					</div>
-					<div v-else :class="$style.eaList">
+					<div v-else data-hata-app-entrance :class="$style.eaList">
 						<div v-for="r in emojiAdminList" :key="r.id" :class="$style.eaRow">
 							<span :class="$style.eaTile"><img v-if="r.imageUrl" :src="r.imageUrl" :class="$style.eaImg" :alt="r.name"/></span>
 							<div :class="$style.eaInfo">
@@ -64,20 +64,20 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					</div>
 				</template>
 			</div>
-			<section v-if="activeTab === 'issues' || activeTab === 'roadmap'" class="hf-panel" :class="$style.statusBar" :aria-label="pageCopy.responseStatus">
+			<section v-if="activeTab === 'issues' || activeTab === 'roadmap'" data-hata-app-entrance class="hf-panel" :class="$style.statusBar" :aria-label="pageCopy.responseStatus">
 				<h2>{{ pageCopy.responseStatus }}<small v-if="statusCounts">{{ i18n.tsx._hata._hatafeed._page.totalCount({ count: String(statusCounts.total) }) }}</small></h2>
 				<button v-for="status in (['open', 'inProgress', 'resolved'] as const)" :key="status" type="button" :class="$style.stat" :aria-pressed="filterStatus === status" @click="applyStatus(status)"><b>{{ statusCounts?.[status] ?? '-' }}</b><span>{{ statusLabel[status] }}</span></button>
 			</section>
 			<section v-if="activeTab === 'issues' || activeTab === 'roadmap'" class="hf-panel" :class="$style.listPanel" :aria-busy="issuePageLoading">
-				<header :class="$style.listHead" :data-roadmap-actions="activeTab === 'roadmap' && isStaff">
+				<header data-hata-app-entrance :class="$style.listHead" :data-roadmap-actions="activeTab === 'roadmap' && isStaff">
 					<h2>{{ activeTab === 'roadmap' ? copy.roadmap : copy.issues }}<small :title="pageCopy.loadedCount">{{ issues.length }}{{ issuesHasNext ? '+' : '' }}</small></h2>
 					<button v-if="activeTab === 'roadmap' && isStaff" type="button" class="hy-secondary hf-roadmap-add" @click="addRoadmap"><i class="ti ti-plus" aria-hidden="true"></i>{{ pageCopy.addPlan }}</button>
 					<form :class="$style.search" role="search" @submit.prevent="reloadIssues"><i class="ti ti-search" aria-hidden="true"></i><input v-model="searchQuery" type="search" :aria-label="copy.searchPlaceholder" :placeholder="copy.searchPlaceholder"><button type="submit" class="hf-icon" :aria-label="pageCopy.search"><i class="ti ti-arrow-right" aria-hidden="true"></i></button></form>
 				</header>
 				<div v-if="!embedded || activeTab === 'issues'" :class="$style.filters"><div :class="$style.segment"><button type="button" :aria-pressed="!includeClosed" @click="setClosed(false)">{{ pageCopy.excludeClosed }}</button><button type="button" :aria-pressed="includeClosed" @click="setClosed(true)">{{ pageCopy.includeClosed }}</button></div><div :class="$style.dropdowns"><button type="button" @click="openCategoryMenu">{{ filterCategory ? categoryLabel[filterCategory] : copy.category }}<i class="ti ti-chevron-down"></i></button><button type="button" @click="openStatusMenu">{{ filterStatus ? statusLabel[filterStatus] : copy.status }}<i class="ti ti-chevron-down"></i></button><button type="button" @click="openAuthorMenu">{{ authorFilter ? (authorFilter.name ?? authorFilter.username) : copy.author }}<i class="ti ti-chevron-down"></i></button></div></div>
 				<Transition name="hf-goes-filter"><div v-if="embedded && filterSheetOpen" class="hf-goes-filter-backdrop" @click.self="filterSheetOpen = false"><section ref="filterSheetEl" class="hf-goes-filter-sheet" role="dialog" aria-modal="true" aria-label="絞り込み" @keydown.tab="trapFilterSheetTab" @keydown.esc.stop.prevent="filterSheetOpen = false"><header><strong>絞り込み</strong><button type="button" :aria-label="i18n.ts.close" @click="filterSheetOpen = false"><i class="ti ti-x" aria-hidden="true"></i></button></header><fieldset><legend>{{ copy.category }}</legend><button type="button" :aria-pressed="filterCategory == null" @click="chooseCategory(null)">{{ copy.allCategories }}</button><button v-for="category in filterCategoryKeys" :key="category" type="button" :aria-pressed="filterCategory === category" @click="chooseCategory(category)">{{ categoryLabel[category] }}</button></fieldset><fieldset><legend>{{ copy.status }}</legend><button type="button" :aria-pressed="filterStatus == null" @click="chooseStatus(null)">{{ copy.allStatuses }}</button><button v-for="status in statusKeys" :key="status" type="button" :aria-pressed="filterStatus === status" @click="chooseStatus(status)">{{ statusLabel[status] }}</button></fieldset><fieldset><legend>{{ copy.author }}</legend><button type="button" @click="pickAuthor">{{ authorFilter ? (authorFilter.name ?? authorFilter.username) : copy.author }}</button><button v-if="authorFilter" type="button" @click="authorFilter = null; reloadIssues()">{{ copy.clearAuthorFilter }}</button></fieldset><fieldset><legend>{{ pageCopy.includeClosed }}</legend><button type="button" :aria-pressed="!includeClosed" @click="setClosed(false)">{{ pageCopy.excludeClosed }}</button><button type="button" :aria-pressed="includeClosed" @click="setClosed(true)">{{ pageCopy.includeClosed }}</button></fieldset><button type="button" class="hf-goes-filter-done" @click="filterSheetOpen = false">{{ i18n.ts.close }}</button></section></div></Transition>
-				<div v-if="!visibleIssues.length" class="hf-empty"><p>{{ activeTab === 'roadmap' ? copy.noPublishedPlans : pageCopy.noIssues }}</p></div>
-				<div v-else ref="issueListEl" :class="$style.listCard">
+				<div v-if="!visibleIssues.length" data-hata-app-entrance class="hf-empty"><p>{{ activeTab === 'roadmap' ? copy.noPublishedPlans : pageCopy.noIssues }}</p></div>
+				<div v-else ref="issueListEl" data-hata-app-entrance :class="$style.listCard">
 					<button
 						v-for="issue in visibleIssues"
 						:key="issue.id"
@@ -154,6 +154,7 @@ import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { fetchHataFeedIssuePage } from '@/utility/hatafeed-issue-page.js';
 import { showHataFeedTutorial } from '@/utility/hatafeed-tutorial-launcher.js';
+import { createHataAppEntrance } from '@/utility/hata-app-entrance.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import { DI } from '@/di.js';
@@ -259,6 +260,28 @@ const currentProject = computed(() => projects.value.find(p => currentProjectId.
 // 旗鯖fork(2a/3a): アクティブなタブ。'issues'/'roadmap' はイシュー一覧のフィルタ違い、
 // 'emoji' はスタッフ専用の絵文字申請管理ビュー(本体を差し替える)。
 const activeTab = ref<HataFeedTab>(props.initialTab ?? hataFeedTab.value);
+const entranceRoot = useTemplateRef('entranceRoot');
+const entranceActive = ref(true);
+let contentEntrance: ReturnType<typeof createHataAppEntrance> | undefined;
+
+function updateContentEntrance() {
+	contentEntrance?.update(
+		issueId.value ? null : activeTab.value,
+		!loading.value && !issuePageLoading.value && !error.value && canAccess.value,
+		entranceActive.value && (!props.embedded || props.paneActive && hataGoesHost?.active.value !== false),
+	);
+}
+
+// Only navigation and initial readiness drive the entrance; refreshing the same
+// tab does not replay its surfaces or stagger individual issue rows.
+watch([activeTab, issueId, loading, issuePageLoading, canAccess, entranceActive, () => props.paneActive, () => hataGoesHost?.active.value], updateContentEntrance, { flush: 'post' });
+onMounted(() => {
+	if (entranceRoot.value) contentEntrance = createHataAppEntrance(entranceRoot.value);
+	updateContentEntrance();
+});
+onActivated(() => { entranceActive.value = true; });
+onDeactivated(() => { entranceActive.value = false; });
+onUnmounted(() => contentEntrance?.cancel());
 watch(activeTab, tab => { if (tab !== 'beta') hataFeedTab.value = tab; }, { flush: 'sync' });
 const hataFeedUsageScreenIds: Partial<Record<HataFeedTab, string>> = {
 	home: 'hatafeed.home', issues: 'hatafeed.issues', roadmap: 'hatafeed.roadmap', beta: 'hatafeed.beta', emoji: 'hatafeed.emoji',

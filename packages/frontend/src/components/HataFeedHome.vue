@@ -17,7 +17,7 @@
 		<button type="button" :class="$style.textLink" @click="emit('ownHistory')">自身の絵文字管理へ→</button>
 		<div v-if="emojiQuota && !isStaff" :class="$style.quota"><HfQuotaMeter :remaining="emojiQuota.remaining" :limit="emojiQuota.limit"/></div>
 	</section>
-	<section v-if="isStaff" class="hf-panel" :class="$style.card">
+	<section v-if="isStaff" data-hatafeed-home-panel class="hf-panel" :class="$style.card">
 		<header :class="$style.cardHead"><h2><i class="ti ti-mood-plus" aria-hidden="true"></i>確認待ちの絵文字</h2></header>
 		<p v-if="!emojiRequests.length && !emojiChangeRequests?.length" class="hf-empty">{{ copy.noPendingRequests }}</p>
 		<div v-else :class="$style.pending"><button v-for="request in emojiRequests.slice(0, 3)" :key="request.id" type="button" @click="emit('approve', request)"><img v-if="request.imageUrl" :src="request.imageUrl" :alt="request.name"><small>:{{ request.name }}:</small><small>{{ request.requestedBy?.name ?? request.requestedBy?.username }}</small></button></div>

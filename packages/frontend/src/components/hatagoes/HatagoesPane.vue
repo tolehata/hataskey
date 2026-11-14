@@ -113,9 +113,10 @@ router.useListener('change', ({ resolved: next }) => {
 	const localScopeMotion = props.app === 'hatady' && previousUrl.href === nextUrl.href;
 	resolved.value = next;
 	surfaceMotion?.cancel();
-	// Hatady owns its embedded tab and record-scope motion. The pane must not
-	// animate the same live content a second time.
-	if (!props.active || props.app === 'hatady' || localScopeMotion) return;
+	// These app-owned tab entrances animate their child surfaces. Keep the
+	// existing pane navigation for issue detail and auxiliary destinations.
+	const localFeedMotion = props.app === 'hatafeed' && (nextUrl.pathname === '/hatafeed' || nextUrl.pathname === '/hatafeed/beta');
+	if (!props.active || props.app === 'hatady' || localScopeMotion || localFeedMotion) return;
 	const motion = captureHatagoesPageTurn(root.value);
 	surfaceMotion = motion;
 	void nextTick(() => { if (props.active) motion.play(); });
