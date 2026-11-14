@@ -1547,7 +1547,6 @@ function emitUpdReaction(emoji: string, delta: number) {
 		position: sticky !important;
 		/* スクロール追従で画面上端に貼り付く位置 */
 		top: calc(22px + var(--MI-stickyTop, 0px));
-		left: 0;
 	}
 
 	&.avatarReplyTo {

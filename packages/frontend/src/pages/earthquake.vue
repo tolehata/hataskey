@@ -8,13 +8,13 @@ SPDX-License-Identifier: AGPL-3.0-only
   - お住いの都道府県・取得間隔は端末ローカルのみ(サーバー非送信)。
 -->
 <template>
-<MkStickyContainer :class="{ [$style.embedded]: embedded }">
+<MkStickyContainer :class="$style.bulletin">
 	<template v-if="!embedded" #header><MkPageHeader :actions="headerActions" :title="'地震・津波情報'" :icon="'ti ti-activity'"/></template>
 	<MkSpacer :contentMax="1100">
 		<div :class="$style.dashCt">
 		<div :class="$style.dash">
 			<!-- 上: 直近地震の電光掲示板(最新地震が入れ替わったらフェードで差し替え) -->
-			<MkEarthquakeTicker :class="$style.tickerSlot" :quakes="rawQuakes" :tsunami="tsunami" mode="full" :accessible="embedded"/>
+			<MkEarthquakeTicker :class="$style.tickerSlot" :quakes="rawQuakes" :tsunami="tsunami" mode="full" :accessible="true"/>
 
 			<!-- 左上: 津波情報(複数発表時は4行ずつページ送り) -->
 			<section :class="[$style.cell, $style.cellTsunami]">
@@ -485,8 +485,8 @@ definePage(() => ({ title: '地震・津波情報', icon: 'ti ti-activity' }));
 	.scaleBadge { width: 46px; height: 46px; }
 	.scaleNum { font-size: 1.3em; }
 }
-/* HataGoes earthquake keeps the original bulletin values and alert colors. */
-.embedded {
+/* The standalone page and HataGoes share the same readable bulletin design. */
+.bulletin {
 	--MI_THEME-bg: #fff;
 	--MI_THEME-panel: #fff;
 	--MI_THEME-fg: #111;

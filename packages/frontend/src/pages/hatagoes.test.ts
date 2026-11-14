@@ -52,7 +52,7 @@ vi.mock('@/router.js', async () => {
 	const { Nirax } = await import('@/lib/nirax.js');
 	const Page = { render: () => null };
 	return { useRouter: () => {
-		fixture.router ??= new Nirax([{ path: '/', component: Page }, { path: '/hatagoes', component: Page }, { path: '/hataigo', component: Page }], fixture.initialPath, true, Page);
+		fixture.router ??= new Nirax([{ path: '/', component: Page }, { path: '/hatagoes', component: Page }], fixture.initialPath, true, Page);
 		return fixture.router;
 	} };
 });
@@ -1048,11 +1048,21 @@ describe('HataGoes common create', () => {
 	['/hatagoes?view=settings', 'HataGoes', '/hatagoes'],
 ])('header brand returns from %s to its owning Home', async (path, label, home) => {
 		const target = await mount(path);
-		const brand = target.querySelector<HTMLButtonElement>('header button[class*=brand]')!;
-		expect(brand.getAttribute('aria-label')).toBe(label);
-		brand.click();
-		await settle();
-		expect(router().getCurrentFullPath()).toBe(home);
+		for (const width of [320, 390, 850, 851, 1280]) {
+			await resizeShell(target, width);
+			router().pushByPath(path);
+			await settle();
+			const header = target.querySelector('header');
+			const brand = header?.querySelector<HTMLButtonElement>('button[class*=brand]');
+			if (!header || !brand) throw new Error('Missing HataGoes header brand');
+			expect(brand.getAttribute('aria-label')).toBe(label);
+			for (const action of ['終了', '横断検索', '3アプリの通知', '設定', '再読み込み']) {
+				expect(header.querySelectorAll(`button[aria-label="${action}"]`)).toHaveLength(1);
+			}
+			brand.click();
+			await settle();
+			expect(router().getCurrentFullPath()).toBe(home);
+		}
 	});
 
 	test('shows only five saved Hatask screens and a temporary current screen', async () => {
@@ -1099,9 +1109,10 @@ describe('HataGoes common create', () => {
 		(target.querySelector('button[aria-label="Hatady"]') as HTMLButtonElement).click();
 		await settle();
 		const capsule = nav.querySelector('[class*=screenCapsuleSlot] [class*=screenCapsule]');
-		const moderation = nav.querySelector<HTMLButtonElement>('button[aria-label="モデレーション"]');
+		const moderation = nav.querySelector<HTMLButtonElement>('button[aria-label="管理"]');
 		expect(capsule?.querySelectorAll('button')).toHaveLength(role === 'user' ? 4 : 5);
-		expect(nav.querySelector(':scope > button[aria-label="モデレーション"]')).toBeNull();
+		expect(capsule?.querySelector('button[aria-label="じぶん"]')).not.toBeNull();
+		expect(nav.querySelector(':scope > button[aria-label="管理"]')).toBeNull();
 		if (role === 'user') {
 			expect(moderation).toBeNull();
 		} else {
@@ -1110,7 +1121,7 @@ describe('HataGoes common create', () => {
 			await settle();
 			expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatady?tab=moderation'));
 			expect(moderation?.getAttribute('aria-current')).toBe('page');
-			expect(moderation?.textContent).toBe('モデレーション');
+			expect(moderation?.textContent).toBe('管理');
 		}
 		expect(nav.querySelector('button[aria-label="支援管理"]')).toBeNull();
 	});
@@ -1122,17 +1133,6 @@ describe('HataGoes common create', () => {
 		const picker = window.document.body.querySelector('[role="dialog"][aria-labelledby="hatagoes-screens-heading"]')!;
 		expect(picker.querySelector('button[aria-label="Hatask モデレーション"]')).not.toBeNull();
 		expect(picker.querySelector('button[aria-label="Hata Docs"]')).toBeNull();
-	});
-
-	test('opens HataIgo as its own page instead of inside HataGoes', async () => {
-		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
-		(target.querySelector('nav[aria-label="画面一覧"] button[aria-label="全てのアプリ"]') as HTMLButtonElement).click();
-		await settle();
-		const igo = window.document.body.querySelector<HTMLButtonElement>('[role="dialog"][aria-labelledby="hatagoes-screens-heading"] button[aria-label="HataIgo"]');
-		expect(igo).not.toBeNull();
-		igo?.click();
-		await settle();
-		expect(router().getCurrentFullPath()).toBe('/hataigo');
 	});
 
 	test('keeps the owning app palette in its directory', async () => {

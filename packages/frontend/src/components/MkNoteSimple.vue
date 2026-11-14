@@ -84,12 +84,12 @@ const isDeleted = ref(false);
 if (prefer.s.alwaysShowCw) showContent.value = true;
 
 function noteClick(ev: MouseEvent) {
-	if (!expandOnNoteClick || window.getSelection()?.toString() !== '' || prefer.s.expandOnNoteClickBehavior === 'doubleClick') ev.stopPropagation();
+	if (props.note == null || !expandOnNoteClick || window.getSelection()?.toString() !== '' || prefer.s.expandOnNoteClickBehavior === 'doubleClick') ev.stopPropagation();
 	else router.pushByPath(notePage(props.note));
 }
 
 function noteDblClick(ev: MouseEvent) {
-	if (!expandOnNoteClick || window.getSelection()?.toString() !== '' || prefer.s.expandOnNoteClickBehavior === 'click') ev.stopPropagation();
+	if (props.note == null || !expandOnNoteClick || window.getSelection()?.toString() !== '' || prefer.s.expandOnNoteClickBehavior === 'click') ev.stopPropagation();
 	else router.pushByPath(notePage(props.note));
 }
 </script>
@@ -116,13 +116,11 @@ function noteDblClick(ev: MouseEvent) {
 	border-radius: 8px;
 	position: sticky !important;
 	top: calc(16px + var(--MI-stickyTop, 0px));
-	left: 0;
 	background: var(--MI_THEME-panel);
 
 	&.useSticky {
 		position: sticky !important;
 		top: calc(16px + var(--MI-stickyTop, 0px));
-		left: 0;
 	}
 }
 

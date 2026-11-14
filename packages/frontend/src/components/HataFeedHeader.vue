@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <header ref="root" :class="$style.header" :data-motion="prefer.r.animation.value" :data-preview="!!preview">
+	<button type="button" :class="$style.exit" :aria-label="headerCopy.exit" :title="headerCopy.exit" @click="closeCreate(); emit('exit')"><i class="ti ti-logout-2" aria-hidden="true"></i></button>
 	<button type="button" :class="$style.brand" :aria-label="headerCopy.brandHome" @click="brandTapSequence++; emit('navigate', 'home')"><HataAppLogo app="hatafeed" :size="26" motion="startup" :monochrome="onDark" :active="active" :tapSequence="brandTapSequence"/><HataAppWordmark app="hatafeed" :onDark="onDark"/></button>
 	<nav :class="$style.nav" aria-label="HataFeed">
-		<button type="button" :class="$style.exit" :aria-label="headerCopy.exit" :title="headerCopy.exit" @click="closeCreate(); emit('exit')"><i class="ti ti-logout-2" aria-hidden="true"></i></button>
 		<div ref="outline" :class="$style.capsule" :data-notification="ownsSurface && context.items.value.length > 0">
 			<div :class="$style.surface">
 				<HyCapsule :class="$style.tabs" :modelValue="tab" :options="tabs" :label="headerCopy.pages" @update:modelValue="emit('navigate', $event as HataFeedTab)">
@@ -26,7 +26,7 @@
 		</div>
 		<button type="button" class="hf-icon" :class="$style.bell" :aria-label="copy.notifications" :title="copy.notifications" @click="emit('notifications', $event)"><i class="ti ti-bell" aria-hidden="true"></i><span v-if="unread" :class="$style.badge">{{ unread > 99 ? '99+' : unread }}</span></button>
 		<button type="button" class="hf-icon" :class="$style.refresh" :data-refreshing="refreshing" :disabled="refreshing" :aria-busy="refreshing" :aria-label="copy.refresh" :title="copy.refresh" @click="emit('refresh')"><i class="ti ti-refresh" aria-hidden="true"></i></button>
-		<button type="button" class="hf-icon" :aria-label="headerCopy.settings" :title="headerCopy.settings" @click="emit('settings', $event)"><HataFeatureIcon feature="hatafeed-settings" :size="20" :mode="onDark ? 'mono-dark' : 'color'"/></button>
+		<button type="button" class="hf-icon" :class="$style.settings" :aria-label="headerCopy.settings" :title="headerCopy.settings" @click="emit('settings', $event)"><HataFeatureIcon feature="hatafeed-settings" :size="20" :mode="onDark ? 'mono-dark' : 'color'"/></button>
 	</div>
 </header>
 <MkHataskeyNotificationToasts v-if="!preview && !inherited" :context="context"/>
@@ -171,15 +171,28 @@ onUnmounted(() => { observer?.disconnect(); projectObserver?.disconnect(); unreg
 .header[data-motion='false'] .refresh > i { animation: none; }
 .bell { position: relative; }
 .badge { position: absolute; top: 0; right: 0; padding: 1px 5px; border-radius: 999px; background: var(--hy-accent); color: var(--hy-on-accent); font-size: 10px; }
-@container hatafeed (max-width: 850px) { .header { display: flex; flex-wrap: wrap; gap: 8px; } .tools { flex: 1; margin-inline-start: auto; } .nav { order: 1; flex: 1 0 100%; display: flex; justify-content: center; gap: 8px; } .exit { display: grid; place-items: center; } .capsule { min-width: 0; max-width: calc(100% - 52px); flex: 0 1 auto; }
-	/* Include the capsule padding in its width; leave 44px + 8px for exit.
-	   Module-only styles use native selectors, not scoped-style :deep(). */
+@container hatafeed (max-width: 850px) {
+	.header { --hf-header-control-width: clamp(32px, 10cqi, 44px); grid-template-columns: repeat(3, var(--hf-header-control-width)) minmax(0, 1fr) repeat(3, var(--hf-header-control-width)); column-gap: 2px; row-gap: 8px; }
+	.header > .brand { grid-column: 4; grid-row: 1; justify-self: center; min-width: 0; gap: 3px; font-size: min(4.5cqi, 1.375rem); }
+	.header > .brand > [data-hata-app-logo] { max-width: 20px; max-height: 20px; }
+	.tools { display: contents; }
+	.create { grid-column: 2 / 4; grid-row: 1; min-width: 0; width: 100%; gap: 2px; }
+	.createMenu { left: 0; right: auto; }
+	.header .create > button { flex: 1 1 0; width: var(--hf-header-control-width); min-width: 0; padding: 0; }
+	.header .tools > button { grid-row: 1; width: var(--hf-header-control-width); min-width: 0; padding: 0; }
+	.bell { grid-column: 5; }
+	.refresh { grid-column: 6; }
+	.settings { grid-column: 7; }
+	.nav { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+	.exit { grid-column: 1; grid-row: 1; display: grid; place-items: center; width: var(--hf-header-control-width); margin-top: 0; }
+	.capsule { min-width: 0; max-width: 100%; flex: 0 1 auto; }
+	/* Include the capsule padding in its available width. */
 	.surface > .tabs { box-sizing: border-box; }
 	.tabs > button { box-sizing: border-box; padding-inline: 8px; }
 	.tabs > button > i { flex-shrink: 0; width: 1em; font-size: 20px; line-height: 1; }
 	.tabs > button > i::before { font-size: 100%; }
 }
-@container hatafeed (max-width: 440px) { .header > .brand { font-size: 23px; } .header { gap: 6px; padding-top: 10px; } .tools { gap: 0; min-width: 220px; } .create { gap: 0; min-width: 88px; } .tabs > button > span:not([data-hata-feature]) { display: none; } }
+@container hatafeed (max-width: 440px) { .header { row-gap: 6px; padding-top: 10px; } .tabs > button > span:not([data-hata-feature]) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .notice, .add > i { transition: none; } .refresh > i { animation: none !important; } }
 </style>
 <style scoped>
