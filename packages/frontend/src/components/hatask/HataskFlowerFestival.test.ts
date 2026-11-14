@@ -88,10 +88,13 @@ describe('flower festival participant names', () => {
 	it('preserves unknown shortcodes and falls back to a shortcode when an image fails', async () => {
 		const root = await mount(['名前 :missing: :flower:']);
 		const sentence = sentences(root)[0];
-		expect(sentence.textContent).toContain(':missing:');
-		expect(sentence.querySelectorAll('img')).toHaveLength(1);
-		sentence.querySelector('img')?.dispatchEvent(new Event('error'));
-		await nextTick();
+		// 未知のショートコードも、まず絵文字名の画像を試し、取得できなければショートコードを表示する。
+		expect(sentence.querySelectorAll('img')).toHaveLength(2);
+		for (let attempt = 0; attempt < 3 && sentence.querySelector('img'); attempt++) {
+			for (const image of sentence.querySelectorAll('img')) image.dispatchEvent(new Event('error'));
+			await nextTick();
+		}
+		expect(sentence.querySelector('img')).toBeNull();
 		expect(sentence.textContent).toBe(originalCopy.replace('{name}', '名前 :missing: :flower:'));
 	});
 

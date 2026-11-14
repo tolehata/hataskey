@@ -114,7 +114,8 @@ describe('Hatady reaction pills', () => {
 		expect(nativeEmoji.tagName).toBe('SPAN');
 		expect(getComputedStyle(nativeEmoji).pointerEvents).toBe('none');
 		const missingEmoji = pill(host, 1).querySelector('img')!;
-		expect(missingEmoji.getAttribute('src')).toMatch(/\/dummy\.png$/);
+		// 未知のカスタム絵文字は、まず絵文字名の画像を試し、取得できなければ名前を表示する。
+		expect(missingEmoji.getAttribute('src')).toMatch(/\/emoji\/missing\.webp$/);
 		expect(getComputedStyle(missingEmoji).pointerEvents).toBe('none');
 	});
 

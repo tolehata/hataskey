@@ -263,7 +263,8 @@ describe('Hataskey custom settings category presentation', () => {
 	it('既存post操作を接続し、他ownerにある公開範囲枠を二重表示しない', async () => {
 		const { category, container } = mountOwner(HataCustomSettings, 'post');
 		const modelCount = mocks.models.mock.calls.length;
-		expect(visibleSwitches(container)).toEqual(['showHashtagButton', 'showDrawingButton']);
+		// お絵描きツールの撤去に合わせ、投稿フォームの切り替えはハッシュタグだけを残す。
+		expect(visibleSwitches(container)).toEqual(['showHashtagButton']);
 		[...container.querySelectorAll<HTMLButtonElement>('[data-setting-switch]')].find(button => visible(button) && button.textContent === 'showHashtagButton')?.click();
 		await nextTick();
 		expect(mocks.writes).toHaveBeenCalledExactlyOnceWith('showHashtagButtonInPostForm', true);

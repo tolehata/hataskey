@@ -16,7 +16,9 @@ const sha256 = (value: string | Uint8Array) => createHash('sha256').update(value
 function filesIn(directory: string): string[] {
 	return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
 		const path = resolve(directory, entry.name);
-		return entry.isDirectory() ? filesIn(path) : [path];
+		// node_modules is a local tool cache (git-ignored), not archived content.
+		if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : filesIn(path);
+		return [path];
 	});
 }
 
@@ -29,17 +31,19 @@ function activeReferences(source: string): string[] {
 }
 
 describe('花常のソース保管と実行・配信からの切り離し', () => {
-	test('専用300ファイルの内容を移動前のSHA-256集約値と照合する', () => {
-		expect(archivedPaths).toHaveLength(300);
+	// 保管後も「街の様子」のバッチを保管資源内に追加しているため、追加のたびに本数と集約値を更新する。
+	// 移動時（300ファイル）の集約値は 6498aeea82d5bcea3ab88c303198642749954f7a536c7c1b05cabbe5b88cbacb。
+	test('保管ファイル316件の内容をSHA-256集約値と照合する', () => {
+		expect(archivedPaths).toHaveLength(316);
 		const manifest = archivedPaths.map(path => `${sha256(readFileSync(resolve(archiveRoot, path)))}  archive/hanaawase/${path}\n`).join('');
-		expect(sha256(manifest)).toBe('6498aeea82d5bcea3ab88c303198642749954f7a536c7c1b05cabbe5b88cbacb');
+		expect(sha256(manifest)).toBe('5676477ef7fabc0baff65de1f56389ff1aaa20be80f7daa9ffb280946efeed38');
 		// 陽性対照はファイルを変更せず、照合対象のメモリ上のコピーだけを壊す。
 		expect(sha256(`${manifest}unexpected-file\n`)).not.toBe(sha256(manifest));
 	});
 
 	test('保管した各ファイルは以前の実行・配信パスに残っていない', () => {
 		for (const path of archivedPaths) expect(existsSync(resolve(repositoryRoot, path)), path).toBe(false);
-		expect(archivedPaths.filter(path => path.startsWith('packages/frontend/src/pages/hanaawase/'))).toHaveLength(82);
+		expect(archivedPaths.filter(path => path.startsWith('packages/frontend/src/pages/hanaawase/'))).toHaveLength(98);
 		expect(archivedPaths.filter(path => path.startsWith('packages/frontend/assets/'))).toHaveLength(209);
 	});
 

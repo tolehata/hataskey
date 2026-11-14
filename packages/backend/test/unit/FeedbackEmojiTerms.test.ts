@@ -79,7 +79,7 @@ describe('サーバーが確定する利用実績', () => {
 			findOneByOrFail: vi.fn(async () => profile),
 			manager: {
 				getRepository: (entity: unknown) => entity === MiFeedbackEmojiRequest ? { existsBy } : entity === MiUser ? { findOneBy } : profiles,
-				transaction: async fn => fn({ getRepository: () => profiles }),
+				transaction: async (fn: (manager: { getRepository: () => typeof profiles }) => unknown) => fn({ getRepository: () => profiles }),
 			},
 		};
 		const createNotification = vi.fn();

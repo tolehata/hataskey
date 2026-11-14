@@ -128,7 +128,7 @@ describe('Hatask flower growth', () => {
 		expect(avatars).toHaveLength(2);
 		for (const avatar of avatars) expect(avatar).toContain(':forceShowDecoration="true"');
 		expect(stream).toContain('<MkUserName');
-		expect(stream).toContain(':emoji="tile.flower.emoji"');
+		expect(stream).toContain('<HataskFlowerImage :flower="tile.flower"/>');
 		expect(stream).toContain(':datetime="tile.flower.harvestedAt"');
 		expect(detail).toContain('flower.isOwner ? labels.rename : labels.report');
 		expect(page).toContain('reportCommunityFlower(');

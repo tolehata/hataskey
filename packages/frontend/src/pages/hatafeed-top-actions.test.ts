@@ -31,8 +31,11 @@ describe('HataFeed shared header', () => {
 		const { target, tab, exit, navigate } = await mount();
 		const control = target.querySelector<HTMLButtonElement>('[aria-label="HataFeed から退出"]')!;
 		expect(control.querySelector('.ti-logout-2')).not.toBeNull();
-		expect(control.parentElement?.tagName).toBe('NAV');
-		expect(control.nextElementSibling?.contains(target.querySelector('[data-hy-page-controls]'))).toBe(true);
+		// モバイルでヘッダーを3列の格子にしたため、退出ボタンはnavの外（ヘッダー直下）でnavより前に置く。
+		expect(control.parentElement?.tagName).toBe('HEADER');
+		const nav = control.parentElement!.querySelector<HTMLElement>(':scope > nav')!;
+		expect(nav.contains(target.querySelector('[data-hy-page-controls]'))).toBe(true);
+		expect(control.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		for (const value of ['home', 'issues', 'roadmap', 'emoji', 'beta'] as const) {
 			tab.value = value; await nextTick();
 			expect(target.querySelector('[aria-label="HataFeed から退出"]')).toBe(control);
@@ -44,7 +47,7 @@ describe('HataFeed shared header', () => {
 		expect(navigate).not.toHaveBeenCalled();
 		// Source sizing only: no browser/device rectangles are measured here.
 		expect(headerSource).toMatch(/\.exit\s*\{[^}]*display: none;[^}]*width: 44px;[^}]*height: 44px;[^}]*border-radius: 50%/u);
-		expect(headerSource).toMatch(/@container hatafeed \(max-width: 850px\)[^\n]*\.exit \{ display: grid; place-items: center; \}/u);
+		expect(headerSource).toMatch(/@container hatafeed \(max-width: 850px\) \{[^@]*?\.exit \{[^}]*display: grid; place-items: center;/u);
 	});
 	test('the beta control emits beta for every selected tab', async () => {
 		const { target, tab, navigate } = await mount();

@@ -57,7 +57,7 @@ describe('Hatask flower push notification', () => {
 		const client = { focus: vi.fn() };
 		const operations = { openClient: vi.fn().mockResolvedValue(client), sendMarkAllAsRead: vi.fn(), api: vi.fn().mockResolvedValue(undefined) };
 		loadSwModule('sw.ts', {
-			'idb-keyval': {}, 'cherrypick-js': {}, '@/scripts/create-notification.js': {},
+			'idb-keyval': {}, 'cherrypick-js': {}, '@/scripts/create-notification.js': {}, '@/scripts/install-routing.js': { registerStaticRoutes: () => {} },
 			'@/scripts/lang.js': {}, '@/scripts/operations.js': operations,
 		}, { addEventListener: (name: string, handler: (event: unknown) => void) => listeners.set(name, handler) });
 		let completion: Promise<void> | undefined;
@@ -103,7 +103,7 @@ describe('Hatask decoration unlock push notification', () => {
 		const client = { focus: vi.fn() };
 		const operations = { openClient: vi.fn().mockResolvedValue(client), sendMarkAllAsRead: vi.fn(), api: vi.fn().mockResolvedValue(undefined) };
 		loadSwModule('sw.ts', {
-			'idb-keyval': {}, 'cherrypick-js': {}, '@/scripts/create-notification.js': {},
+			'idb-keyval': {}, 'cherrypick-js': {}, '@/scripts/create-notification.js': {}, '@/scripts/install-routing.js': { registerStaticRoutes: () => {} },
 			'@/scripts/lang.js': {}, '@/scripts/operations.js': operations,
 		}, { addEventListener: (name: string, handler: (event: unknown) => void) => listeners.set(name, handler) });
 		let completion: Promise<void> | undefined;

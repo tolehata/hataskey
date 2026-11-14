@@ -45,7 +45,8 @@ describe('hataskEmojiSources', () => {
 
 		for (const file of files) {
 			const source = readFrontendFile(file);
-			expect(source.includes('<HataskEmoji'), file).toBe(true);
+			// 花はhata-13.2から種類ごとの画像（HataskFlowerImage）で描く。どちらも文字へ戻さない画像描画。
+			expect(source.includes('<HataskEmoji') || source.includes('<HataskFlowerImage'), file).toBe(true);
 			const directEmojiInterpolations = source.match(/\{\{[^}]*(?:emoji|Emoji)[^}]*\}\}/g) ?? [];
 			expect(directEmojiInterpolations.filter(match => !match.includes('copy.emoji')), file).toEqual([]);
 		}
@@ -59,7 +60,7 @@ describe('hataskEmojiSources', () => {
 		// These shells also contain journal text; inspect the flower data only.
 		const directFlowerInterpolations = source.match(/\{\{[^}]*\.flower(?:\?)?\.emoji[^}]*\}\}/g) ?? [];
 		expect(directFlowerInterpolations).toEqual([]);
-		expect(source.includes('<HataskEmoji')).toBe(true);
+		expect(source.includes('<HataskFlowerImage')).toBe(true);
 	});
 
 	test('専用コンポーネントは画像が全滅してもOSネイティブ絵文字へ戻さない', () => {
