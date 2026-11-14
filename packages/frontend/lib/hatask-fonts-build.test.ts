@@ -10,7 +10,6 @@ import { describe, expect, test } from 'vitest';
 
 const consumers = [
 	'src/pages/hatask.vue',
-	'src/pages/welcome.entrance.hatask-preview.vue',
 	'src/components/MkHataWhatsNew.vue',
 ];
 const fontFile = path.resolve(process.cwd(), 'src/components/hatask/hatask-fonts.scss');
