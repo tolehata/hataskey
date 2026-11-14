@@ -126,7 +126,7 @@ beforeEach(() => {
 	prefer.r['postFormVisibilityBorder.color.followers'].value = '#aa7711';
 	prefer.r['postFormVisibilityBorder.color.specified'].value = '#bb4455';
 	mocks.emojis.clear(); mocks.callbacks.clear();
-	mocks.dialog.mockResolvedValue(undefined); mocks.confirm.mockResolvedValue({ canceled: false }); mocks.api.mockResolvedValue([]);
+	mocks.dialog.mockImplementation(async (endpoint, params) => endpoint === 'notes/reactions/create' ? { reaction: params.reaction } : undefined); mocks.confirm.mockResolvedValue({ canceled: false }); mocks.api.mockResolvedValue([]);
 	resizeCallback = undefined;
 	vi.stubGlobal('ResizeObserver', class { constructor(callback: ResizeObserverCallback) { resizeCallback = callback; } observe() {} disconnect() {} });
 	measureFrame = undefined;
@@ -327,6 +327,13 @@ describe('UI S note reaction actions', () => {
 		await settle();
 		expect(mocks.dialog).toHaveBeenCalledExactlyOnceWith('notes/reactions/create', { noteId: 'original', reaction: ':wave:' }, undefined, undefined, { showSuccess: false });
 		expect(mocks.emit).toHaveBeenCalledExactlyOnceWith('reacted:original', { userId: 'me', reaction: ':wave:' });
+	});
+	it('uses the saved fallback returned by the server for a removed custom emoji', async () => {
+		mount(note('original'));
+		mocks.dialog.mockResolvedValueOnce({ reaction: '❤' });
+		mocks.callbacks.get('original')!(':removed:');
+		await settle();
+		expect(mocks.emit).toHaveBeenCalledExactlyOnceWith('reacted:original', { userId: 'me', reaction: '❤' });
 	});
 
 	it('gives an expanded thread reply its own body emoji callback', async () => {

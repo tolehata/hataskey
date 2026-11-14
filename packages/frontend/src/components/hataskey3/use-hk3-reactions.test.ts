@@ -55,6 +55,19 @@ beforeEach(() => {
 afterEach(() => scopes.splice(0).forEach(scope => scope.stop()));
 
 describe('UI S reaction filtering', () => {
+	it('shows a confirmed own reaction immediately while actor lookup is pending, including replace and undo', async () => {
+		hideMutedReactionsLocal.value = true;
+		const { result, source, mine } = setup({ '😢': 5 });
+		mine.value = '👍'; source.value['👍'] = 1;
+		await nextTick();
+		expect(result.value).toEqual({ '👍': 1 });
+		mine.value = '🎉'; source.value = { '😢': 5, '🎉': 3 };
+		await nextTick();
+		expect(result.value).toEqual({ '🎉': 1 });
+		mine.value = null; source.value['🎉'] = 2;
+		await nextTick();
+		expect(result.value).toEqual({});
+	});
 	it('uses the shared emoji mute normalization and reacts to changes immediately', () => {
 		const { result } = setup({ ':cat@.:': 2, ':cat@remote.example:': 1, '👍': 3 });
 		prefer.r.mutingEmojis.value = [':cat:', '👍'];

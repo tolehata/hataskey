@@ -5,6 +5,7 @@ import { filterHiddenReactions, hiddenReactionsVersion } from '@/utility/hidden-
 import { hideMutedReactionsLocal } from '@/utility/hatasaba-device-prefs.js';
 import { fetchMutedUsers, mutedUsersRevision } from '@/utility/muted-users.js';
 import { getMutedReactions, mutedReactionsRevision, requestMutedReactions } from '@/utility/muted-reactions.js';
+import { pendingOwnReactionCounts } from '@/utility/pending-own-reaction.js';
 
 /** 標準UIと同じ共有キャッシュで、ミュート分を除いた件数をUI Sへ渡す。 */
 export function useHk3Reactions(
@@ -14,8 +15,11 @@ export function useHk3Reactions(
 ) {
 	const stableCounts = shallowRef<Record<string, number>>({});
 	let wasHiding = hideMutedReactionsLocal.value;
+	let previousOwn = myReaction();
 	watch([source, myReaction, hideMutedReactionsLocal, mutedUsersRevision, mutedReactionsRevision], () => {
 		const counts = source();
+		const oldOwn = previousOwn;
+		previousOwn = myReaction();
 		const hiding = hideMutedReactionsLocal.value;
 		const justEnabled = hiding && !wasHiding;
 		wasHiding = hiding;
@@ -30,7 +34,7 @@ export function useHk3Reactions(
 		const entry = getMutedReactions(noteId, total);
 		if (entry == null) {
 			// 取得中は直前のフィルタ済み表示を維持。OFF→ON時の未処理の件数は残さない。
-			if (justEnabled) stableCounts.value = {};
+			stableCounts.value = pendingOwnReactionCounts(justEnabled ? {} : stableCounts.value, counts, oldOwn, myReaction());
 			return;
 		}
 		stableCounts.value = Object.fromEntries(Object.entries(counts).map(([reaction, count]) => [

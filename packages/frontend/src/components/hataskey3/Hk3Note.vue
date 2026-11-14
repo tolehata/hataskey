@@ -579,9 +579,9 @@ provide(DI.mfmEmojiReactCallback, reaction => {
 async function createReaction(reaction: string) {
 	const me = $i;
 	if (!me) return;
-	await os.apiWithDialog('notes/reactions/create', { noteId: appearNote.id, reaction }, undefined, undefined, { showSuccess: false });
+	const created = await os.apiWithDialog('notes/reactions/create', { noteId: appearNote.id, reaction }, undefined, undefined, { showSuccess: false });
 	sound.playMisskeySfx('reaction');
-	noteEvents.emit(`reacted:${appearNote.id}`, { userId: me.id, reaction });
+	noteEvents.emit(`reacted:${appearNote.id}`, { userId: me.id, reaction: created.reaction });
 }
 
 async function changeReaction(reaction: string, confirmed = false) {
