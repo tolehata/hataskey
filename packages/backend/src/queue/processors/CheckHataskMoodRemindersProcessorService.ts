@@ -10,7 +10,7 @@ import type { RegistryItemsRepository, UserProfilesRepository } from '@/models/_
 import { MiRegistryItem } from '@/models/RegistryItem.js';
 import { IdService } from '@/core/IdService.js';
 import { NotificationService } from '@/core/NotificationService.js';
-import { getDueHataskMoodReminder } from '@/misc/hatask-mood-reminder.js';
+import { getDueHataskMoodReminder, getHataskMoodReminderInactivity } from '@/misc/hatask-mood-reminder.js';
 import { bindThis } from '@/decorators.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 
@@ -99,21 +99,23 @@ export class CheckHataskMoodRemindersProcessorService {
 			// A missing collection is an empty journal; malformed saved data is not.
 			const due = getDueHataskMoodReminder(settings.value, moods == null ? [] : moods.value, handledSlots, now, savedAt);
 			if (due == null) return;
+			const inactivity = getHataskMoodReminderInactivity(moods == null ? [] : moods.value, marker?.value, due.date);
+			if (inactivity == null) return;
 			const profile = await this.userProfilesRepository.findOne({ where: { userId }, select: { lang: true } });
 			const lang = profile?.lang ?? 'ja-JP';
 			const locale = Object.hasOwn(locales, lang) ? locales[lang] : locales['ja-JP'];
 			const copy = locale._hata._hatask._main;
 			await this.notificationService.createNotificationAsync(userId, 'app', {
 				appAccessTokenId: null,
-				customHeader: copy.moodReminderTitle,
-				customBody: copy.moodReminderBody,
+				customHeader: inactivity.finalReminderOn ? copy.moodReminderFinalTitle : copy.moodReminderTitle,
+				customBody: inactivity.finalReminderOn ? copy.moodReminderFinalBody : copy.moodReminderBody,
 				customIcon: null,
 				customLink: '/hatask?tab=mood&notice=mood',
 			}, undefined, `hatask-mood:${due.key}`);
 			// Redis delivery is idempotent too: a failed DB commit after delivery can
 			// be retried without appending a second notification to the timeline.
 			// Explicit receive-mutes return null and count as handled for this slot.
-			const value = { handledSlots: [...handledSlots, due.key].slice(-64) };
+			const value: MiRegistryItem['value'] = { handledSlots: [...handledSlots, due.key].slice(-64), ...inactivity };
 			if (marker) {
 				await repository.update(marker.id, { value, updatedAt: new Date(now) });
 			} else {

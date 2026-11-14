@@ -31,6 +31,31 @@ function isMoodEntry(value: unknown): value is Record<string, unknown> & { date:
 	return typeof value.level === 'number' && Number.isInteger(value.level) && value.level >= 1 && value.level <= 5;
 }
 
+function isDate(value: unknown): value is string {
+	if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+	const date = new Date(`${value}T12:00:00Z`);
+	return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+/** Stop after one final reminder on the third unrecorded local calendar day. */
+export function getHataskMoodReminderInactivity(moods: unknown, marker: unknown, date: string): {
+	inactivityStartedOn: string;
+	finalReminderOn?: string;
+} | null {
+	if (!Array.isArray(moods) || !isDate(date)) return null;
+	const latest = moods.filter(isMoodEntry).map(mood => mood.date).filter(day => day <= date).sort().at(-1);
+	const previous = isObject(marker) ? marker : {};
+	const finalReminderOn = isDate(previous.finalReminderOn) ? previous.finalReminderOn : undefined;
+	// A new record on or after the final reminder reopens the reminder cycle.
+	// Changing settings alone must not repeat the final reminder every day.
+	if (finalReminderOn && (latest == null || latest < finalReminderOn)) return null;
+	const started = isDate(previous.inactivityStartedOn) && previous.inactivityStartedOn <= date
+		? previous.inactivityStartedOn : latest ?? date;
+	const inactivityStartedOn = latest && latest > started ? latest : started;
+	const elapsedDays = (Date.parse(`${date}T12:00:00Z`) - Date.parse(`${inactivityStartedOn}T12:00:00Z`)) / 86_400_000;
+	return { inactivityStartedOn, ...(elapsedDays >= 3 ? { finalReminderOn: date } : {}) };
+}
+
 /**
  * @param notBefore When the settings were last saved. Slots that had already passed
  * then are not caught up, so enabling reminders or adding a time does not notify at once.

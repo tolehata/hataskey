@@ -326,15 +326,23 @@ describe('Hatask mood and meal journals', () => {
 		const f = mountJournal({ writable: false });
 		expect(byLabel(f.container, '記録する').disabled).toBe(true);
 		expect(f.container.textContent).toContain('記録を安全に読み込めませんでした');
-		expect(f.container.textContent).not.toContain('記録はまだありません');
+		expect(f.container.textContent).not.toContain('まだ記録なし');
 		byLabel(f.container, '記録する').click(); await flush();
 		expect(f.save).not.toHaveBeenCalled();
 	});
-	test('振り返りの7日平均に古い記録や未来の記録を混ぜない', async () => {
-		const f = mountJournal({ entries: [mood, { ...mood, id: 'old', date: '2026-08-01', level: 1 }, { ...mood, id: 'future', date: '2026-09-05', level: 1 }] });
+	test('振り返りの平均は同じ週の全記録を対象にし、週外や無効な気持ちを混ぜない', async () => {
+		const f = mountJournal({ entries: [
+			mood,
+			{ ...mood, id: 'old', date: '2026-08-30', level: 1 },
+			{ ...mood, id: 'future-in-week', date: '2026-09-05', level: 1 },
+			{ ...mood, id: 'next-week', date: '2026-09-07', level: 5 },
+			{ ...mood, id: 'invalid-level', level: 0 },
+		] });
 		tab(f.container, '振り返り').click(); await flush();
-		expect(f.container.querySelector('[data-journal-view="review"]')?.textContent).toContain('4.0');
-		expect(f.container.querySelector('[data-journal-view="review"]')?.textContent).not.toContain('まだありません');
+		const review = f.container.querySelector('[data-journal-view="review"]');
+		if (!review) throw new Error('Missing review panel');
+		expect(review.querySelector('[data-mood-average]')?.textContent.trim()).toBe('2.5');
+		expect(Array.from(review.querySelectorAll('[data-mood-entry]')).map(button => button.getAttribute('data-mood-entry'))).toEqual([mood.id, 'future-in-week']);
 	});
 	test('左右キーでタブを切り替え、フォーカスと選択状態を一致させる', async () => {
 		const f = mountJournal();
@@ -351,5 +359,279 @@ describe('Hatask mood and meal journals', () => {
 		expect(f.save).not.toHaveBeenCalled();
 		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })); await flush();
 		expect(f.save).toHaveBeenCalledOnce();
+	});
+});
+
+describe('Hatask mood weekly review', () => {
+	function reviewPanel(container: HTMLElement): HTMLElement {
+		const element = container.querySelector<HTMLElement>('[data-journal-view="review"]');
+		if (!element) throw new Error('Missing review panel');
+		return element;
+	}
+
+	function week(container: HTMLElement): HTMLElement {
+		const element = reviewPanel(container).querySelector<HTMLElement>('[data-mood-week]');
+		if (!element) throw new Error('Missing mood week');
+		return element;
+	}
+
+	function face(container: HTMLElement, id: string): HTMLButtonElement {
+		const element = week(container).querySelector<HTMLButtonElement>(`button[data-mood-entry="${id}"]`);
+		if (!element) throw new Error(`Missing mood entry: ${id}`);
+		return element;
+	}
+
+	function summaryPanel(container: HTMLElement): HTMLDetailsElement {
+		const element = reviewPanel(container).querySelector<HTMLDetailsElement>('details[data-mood-summary]');
+		if (!element) throw new Error('Missing mood summary');
+		return element;
+	}
+
+	function summaryControl(details: HTMLDetailsElement): HTMLElement {
+		const control = details.querySelector<HTMLElement>(':scope > summary');
+		if (!control) throw new Error('Missing mood summary control');
+		return control;
+	}
+
+	function dates(container: HTMLElement): Array<string | null> {
+		return Array.from(week(container).querySelectorAll('section[data-mood-day]')).map(day => day.getAttribute('data-mood-day'));
+	}
+
+	test.each([
+		{ boundary: '月', now: new Date(2026, 8, 6, 12), days: ['2026-08-31', '2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06'], before: '2026-08-30', after: '2026-09-07' },
+		{ boundary: '年', now: new Date(2027, 0, 3, 12), days: ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'], before: '2026-12-27', after: '2027-01-04' },
+	])('$boundaryをまたいでも月曜から日曜の7日を表示し、前後の週へ移動する', async ({ now, days, before, after }) => {
+		vi.setSystemTime(now);
+		const f = mountJournal({ entries: [
+			{ ...mood, id: 'before-week', date: before },
+			{ ...mood, id: 'monday', date: days[0] },
+			{ ...mood, id: 'sunday', date: days[6] },
+			{ ...mood, id: 'after-week', date: after },
+		] });
+		tab(f.container, '振り返り').click(); await flush();
+		expect(dates(f.container)).toEqual(days);
+		expect(Array.from(week(f.container).querySelectorAll('[data-mood-entry]')).map(button => button.getAttribute('data-mood-entry'))).toEqual(['monday', 'sunday']);
+		byLabel(reviewPanel(f.container), '前の週').click(); await flush();
+		expect(dates(f.container)).toHaveLength(7);
+		expect(dates(f.container).at(-1)).toBe(before);
+		expect(face(f.container, 'before-week')).toBeTruthy();
+		byLabel(reviewPanel(f.container), '次の週').click(); await flush();
+		expect(dates(f.container)).toEqual(days);
+		byLabel(reviewPanel(f.container), '次の週').click(); await flush();
+		expect(dates(f.container)).toHaveLength(7);
+		expect(dates(f.container)[0]).toBe(after);
+		expect(face(f.container, 'after-week')).toBeTruthy();
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
+	});
+
+	test('各日の顔を時刻順に並べ、未記録の日と元の配列を保つ', async () => {
+		vi.setSystemTime(new Date(2026, 8, 6, 12));
+		const rows = [
+			{ ...mood, id: 'night', date: '2026-09-02', time: '20:00' },
+			{ ...mood, id: 'morning', date: '2026-09-02', time: '08:00' },
+			{ ...mood, id: 'noon', date: '2026-09-02', time: '12:00' },
+			{ ...mood, id: 'legacy-morning', date: '2026-09-02', time: '9:00' },
+		];
+		const f = mountJournal({ entries: rows });
+		tab(f.container, '振り返り').click(); await flush();
+		const day = week(f.container).querySelector('[data-mood-day="2026-09-02"]');
+		expect(day).not.toBeNull();
+		if (!day) throw new Error('Missing recorded mood day');
+		expect(Array.from(day.querySelectorAll('[data-mood-entry]')).map(button => button.getAttribute('data-mood-entry'))).toEqual(['morning', 'legacy-morning', 'noon', 'night']);
+		const emptyDay = week(f.container).querySelector('[data-mood-day="2026-09-03"]');
+		expect(emptyDay).not.toBeNull();
+		if (!emptyDay) throw new Error('Missing empty mood day');
+		expect(emptyDay.querySelector('[data-mood-entry]')).toBeNull();
+		expect(emptyDay.querySelector('[role="img"][aria-label="まだ記録なし"]')).not.toBeNull();
+		expect(dates(f.container)).toHaveLength(7);
+		expect(f.entries.value).toEqual(rows);
+		expect(rows.map(entry => entry.id)).toEqual(['night', 'morning', 'noon', 'legacy-morning']);
+		expect(rows.find(entry => entry.id === 'legacy-morning')?.time).toBe('9:00');
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
+	});
+
+	test('顔を押すと同じ日の下に詳細を開き、別の顔で差し替え、再押下で閉じる', async () => {
+		const f = mountJournal({ entries: [
+			{ ...mood, emoji: '🍵' },
+			{ ...mood, id: 'no-note', time: '10:00', level: 2, note: '（ひとことなし）', emoji: '' },
+		] });
+		tab(f.container, '振り返り').click(); await flush();
+		const first = face(f.container, mood.id);
+		expect(first.getAttribute('aria-expanded')).toBe('false');
+		first.click(); await flush();
+		const detail = week(f.container).querySelector<HTMLElement>(`article[data-mood-detail="${mood.id}"]`);
+		expect(detail).not.toBeNull();
+		if (!detail) throw new Error('Missing mood detail');
+		expect(detail.closest('[data-mood-day]')?.getAttribute('data-mood-day')).toBe(mood.date);
+		expect(first.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(detail.contains(first)).toBe(false);
+		expect(first.getAttribute('aria-expanded')).toBe('true');
+		expect(first.id).not.toBe(''); expect(detail.id).not.toBe('');
+		expect(first.getAttribute('aria-controls')).toBe(detail.id);
+		expect(detail.getAttribute('aria-labelledby')).toBe(first.id);
+		for (const text of ['08:00', 'いい感じ', '朝の散歩', '🍵']) expect(detail.textContent).toContain(text);
+		const second = face(f.container, 'no-note');
+		second.click(); await flush();
+		expect(week(f.container).querySelectorAll('[data-mood-detail]')).toHaveLength(1);
+		const replacement = week(f.container).querySelector('[data-mood-detail="no-note"]');
+		expect(replacement?.textContent).toContain('10:00');
+		expect(replacement?.textContent).toContain('もやもや');
+		for (const text of ['朝の散歩', '🍵', '（ひとことなし）']) expect(replacement?.textContent).not.toContain(text);
+		expect(first.getAttribute('aria-expanded')).toBe('false');
+		expect(second.getAttribute('aria-expanded')).toBe('true');
+		second.click(); await flush();
+		expect(second.getAttribute('aria-expanded')).toBe('false');
+		await vi.advanceTimersByTimeAsync(250); await flush();
+		expect(week(f.container).querySelector('[data-mood-detail]')).toBeNull();
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
+	});
+
+	test('週移動で詳細の選択を解除し、元の週へ戻っても復活させず下書きを保つ', async () => {
+		const f = mountJournal({ entries: [mood] });
+		const input = await inputNote(f.container, '書きかけをそのままに');
+		tab(f.container, '振り返り').click(); await flush();
+		for (const [away, back] of [['前の週', '次の週'], ['次の週', '前の週']]) {
+			face(f.container, mood.id).click(); await flush();
+			expect(week(f.container).querySelector('[data-mood-detail]')).not.toBeNull();
+			byLabel(reviewPanel(f.container), away).click(); await flush();
+			expect(week(f.container).querySelector('[data-mood-detail]')).toBeNull();
+			byLabel(reviewPanel(f.container), back).click(); await flush();
+			expect(week(f.container).querySelector('[data-mood-detail]')).toBeNull();
+			expect(face(f.container, mood.id).getAttribute('aria-expanded')).toBe('false');
+		}
+		expect(f.container.querySelector('textarea')).toBe(input);
+		expect(input.value).toBe('書きかけをそのままに');
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
+	});
+
+	test('ごはんの振り返りは従来の枠別最新記録と再利用を保つ', async () => {
+		const f = mountJournal({ kind: 'meal', entries: [{ ...meal, id: 'older-meal', date: '2026-08-30', note: '前日の昼ごはん' }, meal] });
+		tab(f.container, '振り返り').click(); await flush();
+		const review = reviewPanel(f.container);
+		expect(review.textContent).toContain('最近のごはん');
+		expect(review.textContent).toContain('パンとスープ');
+		expect(review.textContent).not.toContain('前日の昼ごはん');
+		expect(review.querySelector('[data-mood-week]')).toBeNull();
+		const reuse = Array.from(review.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent.includes('この内容でもう一度'));
+		expect(reuse).toBeTruthy();
+		if (!reuse) throw new Error('Missing meal reuse button');
+		reuse.click(); await flush();
+		expect(f.container.querySelector('textarea')?.value).toBe('パンとスープ');
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
+	});
+
+	test('週の傾向は日別一覧の後ろで初期は閉じ、標準のsummary操作で開閉する', async () => {
+		const f = mountJournal({ entries: [mood] });
+		tab(f.container, '振り返り').click(); await flush();
+		const details = summaryPanel(f.container);
+		expect(details.open).toBe(false);
+		expect(summaryControl(details).textContent.trim()).toBe('週の傾向');
+		expect(week(f.container).compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		summaryControl(details).click(); await flush();
+		expect(details.open).toBe(true);
+		expect(details.querySelector('[data-mood-average]')?.textContent.trim()).toBe('4.0');
+		summaryControl(details).click(); await flush();
+		expect(details.open).toBe(false);
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
+	});
+
+	test.each([true, false])('motion=%sで開いた傾向を保ち、平均・時間帯・傾向を表示週に合わせ空週の古い値を消す', async motion => {
+		const f = mountJournal({ motion, entries: [
+			mood,
+			{ ...mood, id: 'current-noon', time: '12:00', level: 2 },
+			{ ...mood, id: 'previous-morning', date: '2026-08-24', time: '09:00', level: 1 },
+			{ ...mood, id: 'previous-evening', date: '2026-08-30', time: '18:00', level: 1 },
+		] });
+		tab(f.container, '振り返り').click(); await flush();
+		const details = summaryPanel(f.container);
+		summaryControl(details).click(); await flush();
+		const slots = () => Array.from(details.querySelectorAll<HTMLElement>('[data-mood-time-slot]')).map(slot => {
+			const meter = slot.querySelector<HTMLMeterElement>('meter');
+			if (!meter) throw new Error('Missing time-slot meter');
+			expect(meter.getAttribute('min')).toBe('1');
+			expect(meter.getAttribute('max')).toBe('5');
+			// HappyDOM 21 clamps its value/max getters to 1, ignoring the declared range.
+			// Check the rendered attributes and visible value instead of those getters.
+			const value = Number(meter.getAttribute('value'));
+			expect(slot.querySelector('strong')?.textContent.trim()).toBe(value.toFixed(1));
+			return { label: meter.getAttribute('aria-label'), value };
+		});
+		expect(details.open).toBe(true);
+		expect(details.querySelector('[data-mood-average]')?.textContent.trim()).toBe('3.0');
+		expect(slots()).toEqual([{ label: '朝 (6-11時)', value: 4 }, { label: '昼 (11-17時)', value: 2 }]);
+		expect(details.textContent).toContain('ふつう');
+		byLabel(reviewPanel(f.container), '前の週').click(); await flush();
+		expect(summaryPanel(f.container)).toBe(details);
+		expect(details.open).toBe(true);
+		expect(details.querySelector('[data-mood-average]')?.textContent.trim()).toBe('1.0');
+		expect(slots()).toEqual([{ label: '朝 (6-11時)', value: 1 }, { label: '夜 (17-22時)', value: 1 }]);
+		expect(details.textContent).toContain('つらい時期');
+		expect(details.textContent).not.toContain('ふつう');
+		byLabel(reviewPanel(f.container), '次の週').click(); await flush();
+		expect(details.open).toBe(true);
+		expect(details.querySelector('[data-mood-average]')?.textContent.trim()).toBe('3.0');
+		byLabel(reviewPanel(f.container), '次の週').click(); await flush();
+		expect(summaryPanel(f.container)).toBe(details);
+		expect(details.open).toBe(true);
+		expect(details.querySelector('[data-mood-average]')).toBeNull();
+		expect(details.querySelector('[data-mood-time-slot]')).toBeNull();
+		expect(details.querySelector('meter')).toBeNull();
+		expect(details.querySelector('[data-mood-summary-empty]')?.textContent.trim()).toBe('まだ記録なし');
+		for (const stale of ['0.0', 'NaN', '3.0', '1.0', 'ふつう', 'つらい時期']) expect(details.textContent).not.toContain(stale);
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		{ levels: [4, 5], average: '4.5', message: 'この週は、気持ちのスコアが高めでした' },
+		{ levels: [1, 2], average: '1.5', message: 'この週は、気持ちのスコアが低めでした' },
+	])('過去週の時間帯が1つでも平均$averageの案内は選択中の週を指す', async ({ levels, average, message }) => {
+		const f = mountJournal({ entries: [
+			mood,
+			{ ...mood, id: 'previous-first', date: '2026-08-24', time: '09:00', level: levels[0] },
+			{ ...mood, id: 'previous-second', date: '2026-08-25', time: '10:00', level: levels[1] },
+		] });
+		tab(f.container, '振り返り').click(); await flush();
+		const details = summaryPanel(f.container);
+		summaryControl(details).click(); await flush();
+		byLabel(reviewPanel(f.container), '前の週').click(); await flush();
+		expect(details.open).toBe(true);
+		expect(details.querySelector('[data-mood-average]')?.textContent.trim()).toBe(average);
+		expect(details.querySelectorAll('[data-mood-time-slot]')).toHaveLength(1);
+		expect(details.querySelector('[data-mood-time-slot]')?.getAttribute('data-mood-time-slot')).toBe('朝 (6-11時)');
+		expect(details.textContent).toContain(message);
+		expect(details.textContent).not.toContain('最近');
+	});
+
+	test('読み込み失敗時は手元に記録が残っていても週の傾向を表示しない', async () => {
+		const f = mountJournal({ writable: false, entries: [mood] });
+		tab(f.container, '振り返り').click(); await flush();
+		const review = reviewPanel(f.container);
+		expect(review.querySelector('details[data-mood-summary]')).toBeNull();
+		expect(review.querySelector('[data-mood-average]')).toBeNull();
+		expect(review.querySelector('[data-mood-time-slot]')).toBeNull();
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
+	});
+
+	test('アニメーション無効でも詳細開閉・週移動・タブ移動を待ち時間なしで続けられる', async () => {
+		const f = mountJournal({ motion: false, entries: [mood] });
+		tab(f.container, '振り返り').click(); await flush();
+		expect(f.container.querySelector('[data-kind="mood"]')?.getAttribute('data-motion')).toBe('false');
+		face(f.container, mood.id).click(); await flush();
+		expect(week(f.container).querySelector('[data-mood-detail]')).not.toBeNull();
+		face(f.container, mood.id).click(); await flush();
+		expect(week(f.container).querySelector('[data-mood-detail]')).toBeNull();
+		face(f.container, mood.id).click(); await flush();
+		byLabel(reviewPanel(f.container), '前の週').click(); await flush();
+		byLabel(reviewPanel(f.container), '次の週').click(); await flush();
+		expect(face(f.container, mood.id).getAttribute('aria-expanded')).toBe('false');
+		face(f.container, mood.id).click(); await flush();
+		tab(f.container, '履歴').click(); await flush();
+		tab(f.container, '振り返り').click(); await flush();
+		expect(f.container.querySelectorAll('[data-journal-view="review"]')).toHaveLength(1);
+		expect(face(f.container, mood.id).getAttribute('aria-expanded')).toBe('false');
+		expect(week(f.container).querySelector('[data-mood-detail]')).toBeNull();
+		face(f.container, mood.id).click(); await flush();
+		expect(week(f.container).querySelector('[data-mood-detail]')).not.toBeNull();
+		expect(f.save).not.toHaveBeenCalled(); expect(f.remove).not.toHaveBeenCalled();
 	});
 });

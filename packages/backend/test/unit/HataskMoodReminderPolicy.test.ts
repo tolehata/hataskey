@@ -4,12 +4,36 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { getDueHataskMoodReminder } from '@/misc/hatask-mood-reminder.js';
+import { getDueHataskMoodReminder, getHataskMoodReminderInactivity } from '@/misc/hatask-mood-reminder.js';
 
 const noon = Date.parse('2026-09-17T03:00:00Z');
 const enabled = { moodRemind: true, moodRemindTimes: ['昼 12:00'] };
 const expectedNoon = { date: '2026-09-17', time: '12:00', key: '2026-09-17T12:00', timeZone: 'Asia/Tokyo' };
 const mood = { id: 'mood-1', date: '2026-09-17', time: '09:30', level: 3 };
+
+describe('Hatask mood reminder inactivity', () => {
+	test('starts a new empty journal cycle and sends one final notice after three calendar days', () => {
+		const start = getHataskMoodReminderInactivity([], undefined, '2026-09-17');
+		expect(start).toEqual({ inactivityStartedOn: '2026-09-17' });
+		expect(getHataskMoodReminderInactivity([], start, '2026-09-19')).toEqual(start);
+		const final = getHataskMoodReminderInactivity([], start, '2026-09-20');
+		expect(final).toEqual({ inactivityStartedOn: '2026-09-17', finalReminderOn: '2026-09-20' });
+		expect(getHataskMoodReminderInactivity([], final, '2026-09-20')).toBeNull();
+		expect(getHataskMoodReminderInactivity([], final, '2026-11-20')).toBeNull();
+	});
+	test('uses existing recent records, ignores future/malformed rows, and resumes on recording again', () => {
+		const final = getHataskMoodReminderInactivity([mood], undefined, '2026-09-20');
+		expect(final?.finalReminderOn).toBe('2026-09-20');
+		expect(getHataskMoodReminderInactivity([mood], final, '2026-09-21')).toBeNull();
+		expect(getHataskMoodReminderInactivity([mood, { ...mood, id: 'new', date: '2026-09-20' }], final, '2026-09-21'))
+			.toEqual({ inactivityStartedOn: '2026-09-20' });
+		expect(getHataskMoodReminderInactivity([mood, { ...mood, date: '2099-01-01' }, { ...mood, level: 8 }], undefined, '2026-09-20')).toEqual(final);
+	});
+	test('counts calendar days across DST and month boundaries without elapsed-hour drift', () => {
+		expect(getHataskMoodReminderInactivity([], { inactivityStartedOn: '2026-10-31' }, '2026-11-03')?.finalReminderOn).toBe('2026-11-03');
+		expect(getHataskMoodReminderInactivity([], { inactivityStartedOn: '2026-02-27' }, '2026-03-02')?.finalReminderOn).toBe('2026-03-02');
+	});
+});
 
 describe('Hatask mood reminder policy', () => {
 	test('delivers an enabled local slot without requiring an open browser', () => {

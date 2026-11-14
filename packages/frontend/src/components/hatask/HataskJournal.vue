@@ -121,13 +121,60 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 					<template v-else-if="view === 'review'">
 						<template v-if="kind === 'mood'">
-							<div :class="$style.reviewHeading"><h3>{{ main.recentTrend }}</h3><p>{{ copy.reviewHint }}</p></div>
-							<div v-if="recentMoods.length" :class="$style.insights">
-								<div :class="$style.insight"><span>{{ main.averageScore7Days }}</span><strong>{{ averageMood.toFixed(1) }}<small> / 5</small></strong><p>{{ trendLabel }}</p></div>
-								<div :class="$style.timeSlots"><h4>{{ main.trendByTime }}</h4><div v-for="slot in moodTimeSlots" :key="slot.label"><span>{{ slot.label }}</span><meter min="1" max="5" :value="slot.average" :aria-label="slot.label"></meter><strong>{{ slot.average.toFixed(1) }}</strong></div><p>{{ copy.reviewPeriod }}</p></div>
+							<div :class="$style.moodWeekHeading">
+								<button type="button" :class="$style.iconButton" :aria-label="copy.previousWeek" :title="copy.previousWeek" @click="weekOffset--"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+								<span aria-live="polite" aria-atomic="true">{{ weekLabel }}</span>
+								<button type="button" :class="$style.iconButton" :aria-label="copy.nextWeek" :title="copy.nextWeek" @click="weekOffset++"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
 							</div>
-							<p v-if="recentMoods.length && moodInsight" :class="$style.gentleNote"><i class="ti ti-bulb" aria-hidden="true"></i>{{ moodInsight }}</p>
-							<div v-if="!recentMoods.length" :class="$style.empty"><i class="ti ti-chart-line" aria-hidden="true"></i><strong>{{ copy.noRecentRecords }}</strong><p>{{ copy.reviewHint }}</p></div>
+							<p v-if="unreadableCount" :class="$style.status" role="status">{{ copy.unreadableRecords }}</p>
+							<div v-if="!writable" :class="$style.empty"><i class="ti ti-cloud-off" aria-hidden="true"></i><strong>{{ loading ? planner.loading : copy.readFailure }}</strong></div>
+							<div v-else :class="$style.moodWeek" data-mood-week :aria-label="copy.weekOverview">
+								<section v-for="day in moodDays" :key="day.date" :class="$style.moodDay" :data-mood-day="day.date" :data-today="day.date === today" :aria-labelledby="`${uid}-mood-day-${day.date}`">
+									<h3 :id="`${uid}-mood-day-${day.date}`" :class="$style.moodDate">
+										<time :datetime="day.date" :aria-label="day.label" :aria-current="day.date === today ? 'date' : undefined"><span>{{ day.weekday }}</span><strong>{{ day.day }}</strong></time>
+									</h3>
+									<div v-if="day.entries.length" :class="$style.moodFaces">
+										<button
+											v-for="entry in day.entries"
+											:id="`${uid}-mood-entry-${entry.id}`"
+											:key="entry.id"
+											type="button"
+											:class="$style.moodFace"
+											:data-mood-entry="entry.id"
+											:data-selected="selectedMoodId === entry.id"
+											:aria-label="`${day.label} ${entry.time} · ${entryLabel(entry)}`"
+											:title="entryLabel(entry)"
+											:aria-expanded="selectedMoodId === entry.id"
+											:aria-controls="selectedMoodId === entry.id ? `${uid}-mood-detail-${day.date}` : undefined"
+											@click="selectedMoodId = selectedMoodId === entry.id ? null : entry.id"
+										>
+											<i :class="entryIcon(entry)" aria-hidden="true"></i>
+											<time :datetime="isJournalTime(entry.time) ? `${entry.date}T${entry.time}` : undefined">{{ entry.time }}</time>
+										</button>
+									</div>
+									<div v-else :class="$style.moodEmpty" role="img" :aria-label="main.noRecordsYet"><i class="ti ti-minus" aria-hidden="true"></i></div>
+									<Transition name="journal-detail" :css="motion">
+										<article v-if="day.selectedEntry" :id="`${uid}-mood-detail-${day.date}`" :class="$style.moodDetail" :data-mood-detail="day.selectedEntry.id" :aria-labelledby="`${uid}-mood-entry-${day.selectedEntry.id}`">
+											<div :class="$style.recordBody">
+												<div :class="$style.recordTitle"><strong>{{ entryLabel(day.selectedEntry) }}</strong><time :datetime="isJournalTime(day.selectedEntry.time) ? `${day.date}T${day.selectedEntry.time}` : undefined">{{ day.selectedEntry.time }}</time></div>
+												<p v-if="day.selectedEntry.note && day.selectedEntry.note !== '（ひとことなし）'">{{ day.selectedEntry.note }}</p>
+												<div v-if="day.selectedEntry.emoji" :class="$style.recordEmoji"><HataskEmoji :emoji="day.selectedEntry.emoji"/></div>
+											</div>
+										</article>
+									</Transition>
+								</section>
+							</div>
+							<details v-if="writable" :class="$style.moodSummary" data-mood-summary>
+								<summary :class="$style.moodSummaryToggle"><span>{{ copy.weeklyTrends }}</span><i class="ti ti-chevron-right" :class="$style.moodSummaryChevron" aria-hidden="true"></i></summary>
+								<div :class="$style.moodSummaryBody">
+									<div v-if="weekMoods.length" :class="$style.insights">
+										<div :class="$style.insight"><span>{{ main.averageScore7Days }}</span><strong><span data-mood-average>{{ averageMood.toFixed(1) }}</span><small> / 5</small></strong><p>{{ trendLabel }}</p></div>
+										<div v-if="moodTimeSlots.length" :class="$style.timeSlots"><h4>{{ main.trendByTime }}</h4><div v-for="slot in moodTimeSlots" :key="slot.label" :data-mood-time-slot="slot.label"><span>{{ slot.label }}</span><meter min="1" max="5" :value="slot.average" :aria-label="slot.label"></meter><strong>{{ slot.average.toFixed(1) }}</strong></div></div>
+									</div>
+									<p v-else :class="$style.status" data-mood-summary-empty>{{ main.noRecordsYet }}</p>
+									<p v-if="weekMoods.length && moodInsight" :class="$style.gentleNote"><i class="ti ti-bulb" aria-hidden="true"></i>{{ moodInsight }}</p>
+								</div>
+							</details>
 							<p :class="$style.gentleNote">{{ main.moodShortDisclaimer }}</p>
 						</template>
 						<template v-else>
@@ -227,6 +274,7 @@ const query = ref('');
 const filterDate = ref('');
 const oldestFirst = ref(false);
 const weekOffset = ref(0);
+const selectedMoodId = ref<string | null>(null);
 const page = ref(1);
 const entryDate = computed(() => draft.value.date ?? today.value);
 const entryTime = computed(() => draft.value.time ?? journalLocalDateTime(clock.value).time);
@@ -368,6 +416,7 @@ const entryGroups = computed(() => {
 });
 watch([query, filterDate, oldestFirst], () => { page.value = 1; });
 watch(totalPages, count => { page.value = Math.min(page.value, count); });
+watch([weekOffset, view, today], () => { selectedMoodId.value = null; });
 
 const weekDays = computed(() => {
 	const start = new Date(`${today.value}T12:00:00`);
@@ -380,18 +429,26 @@ const weekDays = computed(() => {
 	});
 });
 const weekLabel = computed(() => `${dateLabel(weekDays.value[0].date)} – ${dateLabel(weekDays.value[6].date)}`);
-const recentMoods = computed(() => {
-	const start = new Date(`${today.value}T12:00:00`); start.setDate(start.getDate() - 6);
-	const from = journalLocalDateTime(start).date;
-	return props.kind === 'mood' ? allEntries.value.filter(entry => entry.date >= from && entry.date <= today.value) : [];
-});
-const averageMood = computed(() => recentMoods.value.reduce((sum, entry) => sum + Number(entry.level), 0) / Math.max(1, recentMoods.value.length));
+
+function moodTimeOrder(time: string): number {
+	const [hour, minute] = time.split(':').map(Number);
+	// Older rows can have unpadded times. Normalize only for display ordering.
+	return /^\d{1,2}:\d{1,2}$/u.test(time) && hour < 24 && minute < 60 ? hour * 60 + minute : Infinity;
+}
+
+const moodDays = computed(() => weekDays.value.map(day => ({
+	...day,
+	entries: [...day.entries].sort((a, b) => (moodTimeOrder(a.time) - moodTimeOrder(b.time)) || a.time.localeCompare(b.time)),
+	selectedEntry: day.entries.find(entry => entry.id === selectedMoodId.value),
+})));
+const weekMoods = computed(() => props.kind === 'mood' ? weekDays.value.flatMap(day => day.entries) : []);
+const averageMood = computed(() => weekMoods.value.reduce((sum, entry) => sum + Number(entry.level), 0) / Math.max(1, weekMoods.value.length));
 const trendLabel = computed(() => averageMood.value >= 4.2 ? main.moodTrendVeryPositive : averageMood.value >= 3.5 ? main.moodTrendPositive : averageMood.value >= 2.8 ? main.moodTrendNeutral : averageMood.value >= 2 ? main.moodTrendNegative : main.moodTrendHard);
 const moodTimeSlots = computed(() => [
 	{ label: main.moodTimeMorning, from: 6, to: 11 }, { label: main.moodTimeDay, from: 11, to: 17 },
 	{ label: main.moodTimeEvening, from: 17, to: 22 }, { label: main.moodTimeLateNight, from: 22, to: 30 },
 ].flatMap(slot => {
-	const entries = recentMoods.value.filter(entry => { const hour = Number(entry.time.split(':')[0]); const normalized = hour < 6 ? hour + 24 : hour; return normalized >= slot.from && normalized < slot.to; });
+	const entries = weekMoods.value.filter(entry => { const minutes = moodTimeOrder(entry.time); const hour = Math.floor(minutes / 60); const normalized = hour < 6 ? hour + 24 : hour; return normalized >= slot.from && normalized < slot.to; });
 	return entries.length ? [{ label: slot.label, average: entries.reduce((sum, entry) => sum + Number(entry.level), 0) / entries.length }] : [];
 }));
 const moodInsight = computed(() => {
@@ -626,6 +683,102 @@ onUnmounted(() => {
 .week span { font-size: .7rem; }
 .week strong { font-size: 1.1rem; }
 .week i { font-size: 1.25rem; }
+.moodWeekHeading {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr) 44px;
+	align-items: center;
+	gap: 8px;
+	color: var(--fg);
+}
+.moodWeekHeading > span {
+	min-width: 0;
+	text-align: center;
+	font-size: .85rem;
+	font-weight: 700;
+	line-height: 1.6;
+	text-wrap: balance;
+}
+.moodWeek { min-width: 0; }
+.moodDay {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr);
+	align-items: start;
+	gap: 8px 16px;
+	min-width: 0;
+	padding-block: 12px;
+	border-top: 1px solid var(--rule);
+}
+.moodDate { margin: 0; padding-top: 6px; font-size: inherit; }
+.moodDate time { display: grid; justify-items: center; gap: 4px; }
+.moodDate span { color: var(--fg-2); font-size: .7rem; font-weight: 500; }
+.moodDate strong {
+	display: grid;
+	place-items: center;
+	min-width: 28px;
+	min-height: 28px;
+	border-radius: var(--control-radius, 8px);
+	color: var(--fg);
+	font-size: 1rem;
+	font-variant-numeric: tabular-nums;
+}
+.moodDay[data-today='true'] .moodDate strong { background: var(--accent); color: var(--on-accent); }
+.moodFaces { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; min-width: 0; }
+.moodFace {
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	box-sizing: border-box;
+	min-width: 48px;
+	min-height: 64px;
+	padding: 6px 8px;
+	border: 1px solid transparent;
+	border-radius: var(--control-radius, 12px);
+	color: var(--fg);
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+}
+.moodFace > i { font-size: 26px; line-height: 1; }
+.moodFace time { color: var(--fg-2); font-size: .75rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.moodFace:hover { background: var(--fill-2); }
+.moodFace[data-selected='true'] { border-color: var(--accent); background: var(--fill-2); }
+.moodFace[data-selected='true'] > i { color: var(--accent); }
+.moodEmpty { display: grid; place-items: center; width: 48px; min-height: 64px; color: var(--fg-2); }
+.moodDetail {
+	grid-column: 2;
+	min-width: 0;
+	padding: 8px 12px;
+	border-inline-start: 2px solid var(--accent);
+	border-start-end-radius: min(var(--control-radius, 12px), 12px);
+	border-end-end-radius: min(var(--control-radius, 12px), 12px);
+	background: var(--fill);
+}
+.moodSummary { min-width: 0; border-block: 1px solid var(--rule); }
+.moodSummaryToggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	box-sizing: border-box;
+	min-height: 44px;
+	padding: 10px 8px;
+	list-style: none;
+	color: var(--fg);
+	font-size: .85rem;
+	font-weight: 700;
+	line-height: 1.6;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+.moodSummaryToggle::-webkit-details-marker { display: none; }
+.moodSummaryToggle:hover { background: var(--fill); }
+.moodSummaryToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.moodSummaryChevron { flex: none; color: var(--fg-2); transition: transform 160ms ease; }
+.moodSummary[open] .moodSummaryChevron { transform: rotate(90deg); }
+.moodSummaryBody { display: grid; gap: 16px; padding: 4px 0 16px; min-width: 0; }
 .gentleNote { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 0; border-radius: 16px; padding: 14px; color: var(--fg-2); background: var(--fill); font-size: .8rem; line-height: 1.7; text-align: center; text-wrap: pretty; }
 .undo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px; border: 1px solid var(--rule); border-radius: 16px; color: var(--fg); background: var(--fill); font-size: .8rem; }
 .dayGroup h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 8px 4px 12px; font-size: .85rem; }
@@ -651,16 +804,15 @@ onUnmounted(() => {
 .reviewHeading h3 { margin: 0; font: 800 1.1rem/1.5 var(--htk-font-head, inherit); }
 .reviewHeading .textButton { justify-self: center; }
 .insights { display: grid; grid-template-columns: minmax(160px, .7fr) minmax(0, 1fr); gap: 16px; }
-.insight { display: grid; align-content: center; gap: 12px; border: 1px solid var(--rule); border-radius: 20px; padding: 24px; color: var(--fg-2); }
+.insight { display: grid; align-content: center; gap: 12px; border: 1px solid var(--rule); border-radius: min(var(--control-radius, 16px), 16px); padding: 16px; color: var(--fg-2); }
 .insight > span { font-size: .8rem; }
 .insight > strong { font: 800 2.4rem/1.2 var(--htk-font-head, inherit); color: var(--fg); }
 .insight small { font-size: .9rem; font-weight: 500; }
 .insight p { margin: 0; font-size: .9rem; }
-.timeSlots { padding: 16px; border-radius: 20px; background: var(--fill); }
+.timeSlots { padding: 16px; border-radius: min(var(--control-radius, 16px), 16px); background: var(--fill); }
 .timeSlots h4 { margin: 0 0 16px; font-size: .9rem; }
 .timeSlots > div { display: grid; grid-template-columns: 5em minmax(0, 1fr) 2em; align-items: center; gap: 12px; margin-block: 14px; font-size: .8rem; }
 .timeSlots meter { width: 100%; height: 12px; accent-color: var(--accent); }
-.timeSlots p { margin-bottom: 0; color: var(--fg-2); font-size: .75rem; line-height: 1.6; }
 .mealReview, .templateGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .mealReview section, .templateCard { display: grid; align-content: start; gap: 12px; min-width: 0; border: 1px solid var(--rule); border-radius: 20px; padding: 16px; }
 .mealReview h4 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: .95rem; }
@@ -702,6 +854,7 @@ onUnmounted(() => {
 	.choices button { min-height: 76px; border-radius: 16px; font-size: .7rem; }
 	.choices span { overflow-wrap: anywhere; }
 	.record { gap: 8px; padding: 10px 8px; }
+	.moodDay { column-gap: 8px; }
 	.insights, .mealReview, .templateGrid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .root:not([data-hatagoes='true']) *, .root:not([data-hatagoes='true']) *::before, .root:not([data-hatagoes='true']) *::after { animation: none !important; transition: none !important; } }

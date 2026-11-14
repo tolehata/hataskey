@@ -82,15 +82,33 @@ function fixture() {
 }
 
 describe('server-side Hatask mood reminders', () => {
+	test('3日未記録の最終通知を一度だけ送り、その日の別時刻と再起動後は停止し、記録で再開する', async () => {
+		const f = fixture();
+		f.owners.get('alice')!.moods = [{ id: 'old', date: '2026-09-14', time: '08:00', level: 3 }];
+		await f.service.process();
+		expect(f.notification.createNotificationAsync.mock.calls[0][2]).toMatchObject({ customHeader: '気持ち記録は不要ですか？' });
+		vi.mocked(Date.now).mockReturnValue(Date.parse('2026-09-17T12:00:00+09:00'));
+		await f.service.process();
+		vi.mocked(Date.now).mockReturnValue(Date.parse('2026-09-18T08:00:00+09:00'));
+		await f.createService().process();
+		expect(f.notification.createNotificationAsync).toHaveBeenCalledTimes(1);
+		f.owners.get('alice')!.moods = [{ id: 'new', date: '2026-09-18', time: '09:00', level: 4 }];
+		vi.mocked(Date.now).mockReturnValue(Date.parse('2026-09-19T08:00:00+09:00'));
+		await f.service.process();
+		expect(f.notification.createNotificationAsync).toHaveBeenCalledTimes(2);
+		expect(f.notification.createNotificationAsync.mock.calls[1][2]).toMatchObject({ customHeader: 'きもち記録' });
+		expect(f.markers.get('alice')?.value.finalReminderOn).toBeUndefined();
+	});
+
 	test('ブラウザなしで所有者へ送り、再実行・再起動しても同じ枠を重複配信しない', async () => {
 		const f = fixture();
 		await f.service.process(); await f.service.process(); await f.createService().process();
 		expect(f.notification.createNotificationAsync).toHaveBeenCalledExactlyOnceWith('alice', 'app', {
-			appAccessTokenId: null, customHeader: '◉ きもち記録', customBody: '今の気分はどうですか？ Hataskで記録してみましょう',
+			appAccessTokenId: null, customHeader: 'きもち記録', customBody: '今の気分はどうですか？ Hataskで記録してみましょう',
 			customIcon: null, customLink: '/hatask?tab=mood&notice=mood',
 		}, undefined, 'hatask-mood:2026-09-17T08:00');
 		expect(f.owners.get('alice')?.settings).toEqual(settings);
-		expect(f.markers.get('alice')?.value).toEqual({ handledSlots: ['2026-09-17T08:00'] });
+		expect(f.markers.get('alice')?.value).toEqual({ handledSlots: ['2026-09-17T08:00'], inactivityStartedOn: '2026-09-17' });
 	});
 
 	test('翌日にも自動で通知し、当日に記録した後の枠は送らない', async () => {
@@ -119,7 +137,7 @@ describe('server-side Hatask mood reminders', () => {
 		await f.service.process(); expect(f.delivered.size).toBe(0);
 		f.owners.get('alice')!.updatedAt = new Date('2026-09-16T21:00:00+09:00');
 		await f.service.process(); expect(f.delivered.size).toBe(1);
-		expect(f.markers.get('alice')?.value).toEqual({ handledSlots: ['2026-09-17T08:00'] });
+		expect(f.markers.get('alice')?.value).toEqual({ handledSlots: ['2026-09-17T08:00'], inactivityStartedOn: '2026-09-17' });
 	});
 
 	test('同時ワーカーは所有者ロック内で最新設定・送信済み枠を読む', async () => {
@@ -162,7 +180,7 @@ describe('server-side Hatask mood reminders', () => {
 		await f.service.process(); expect(f.notification.createNotificationAsync.mock.calls[0][2]).toMatchObject({ customHeader: 'Mood check-in' });
 		f.profiles.findOne.mockResolvedValue({ lang: 'constructor' });
 		vi.mocked(Date.now).mockReturnValue(Date.parse('2026-09-18T08:00:00+09:00'));
-		await f.service.process(); expect(f.notification.createNotificationAsync.mock.calls[1][2]).toMatchObject({ customHeader: '◉ きもち記録' });
+		await f.service.process(); expect(f.notification.createNotificationAsync.mock.calls[1][2]).toMatchObject({ customHeader: 'きもち記録' });
 	});
 
 	test('通知先や本文を設定から注入できず、全読取を本人のnative領域に限定する', async () => {
