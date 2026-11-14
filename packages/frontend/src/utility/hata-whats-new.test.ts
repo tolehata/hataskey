@@ -10,7 +10,7 @@ describe('approved release stories', () => {
 	test('the displayed-version gate stays aligned with the package and release metadata', () => {
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 		expect(HATA_WHATS_NEW.version).toBe(pkg.version);
-		expect(HATA_WHATS_NEW.version).toBe('2026.10.1-hata.13.2');
+		expect(HATA_WHATS_NEW.version).toBe('2026.11.0-hata.13.2');
 		const version = getHataWhatsNewDisplayVersion(pkg.version);
 		expect(version).toBe('hata-13.2');
 		const changelog = fs.readFileSync(path.join(root, 'HATA-CHANGELOG.md'), 'utf8');
