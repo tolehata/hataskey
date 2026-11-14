@@ -36,6 +36,16 @@ import { HEART_REPLIES_B26, MACHI_POSTS_BATCH26, MACHI_THREADS_B26 } from './mac
 import { HEART_REPLIES_B27, MACHI_POSTS_BATCH27, MACHI_THREADS_B27 } from './machi-lines-batch27.js';
 import { HEART_REPLIES_B28, MACHI_POSTS_BATCH28, MACHI_THREADS_B28 } from './machi-lines-batch28.js';
 import { HEART_REPLIES_B29, MACHI_POSTS_BATCH29, MACHI_THREADS_B29 } from './machi-lines-batch29.js';
+import { HEART_REPLIES_B30, MACHI_POSTS_BATCH30, MACHI_THREADS_B30 } from './machi-lines-batch30.js';
+import { HEART_REPLIES_B31, MACHI_POSTS_BATCH31, MACHI_THREADS_B31 } from './machi-lines-batch31.js';
+import { HEART_REPLIES_B32, MACHI_POSTS_BATCH32, MACHI_THREADS_B32 } from './machi-lines-batch32.js';
+import { HEART_REPLIES_B33, MACHI_POSTS_BATCH33, MACHI_THREADS_B33 } from './machi-lines-batch33.js';
+import { HEART_REPLIES_B34, MACHI_POSTS_BATCH34, MACHI_THREADS_B34 } from './machi-lines-batch34.js';
+import { HEART_REPLIES_B35, MACHI_POSTS_BATCH35, MACHI_THREADS_B35 } from './machi-lines-batch35.js';
+import { HEART_REPLIES_B36, MACHI_POSTS_BATCH36, MACHI_THREADS_B36 } from './machi-lines-batch36.js';
+import { HEART_REPLIES_B37, MACHI_POSTS_BATCH37, MACHI_THREADS_B37 } from './machi-lines-batch37.js';
+import { HEART_REPLIES_B38, MACHI_POSTS_BATCH38, MACHI_THREADS_B38 } from './machi-lines-batch38.js';
+import { HEART_REPLIES_B39, MACHI_POSTS_BATCH39, MACHI_THREADS_B39 } from './machi-lines-batch39.js';
 export { MACHI_REPOST_SCENARIOS } from './machi-lines-reposts.js';
 export type { MachiRepostScenario } from './machi-lines-reposts.js';
 import { TANOMIGOTO_2 } from './machi-lines-tanomigoto-2.js';
@@ -219,6 +229,16 @@ export const MACHI_POSTS: readonly MachiPost[] = [
 	...MACHI_POSTS_BATCH27,
 	...MACHI_POSTS_BATCH28,
 	...MACHI_POSTS_BATCH29,
+	...MACHI_POSTS_BATCH30,
+	...MACHI_POSTS_BATCH31,
+	...MACHI_POSTS_BATCH32,
+	...MACHI_POSTS_BATCH33,
+	...MACHI_POSTS_BATCH34,
+	...MACHI_POSTS_BATCH35,
+	...MACHI_POSTS_BATCH36,
+	...MACHI_POSTS_BATCH37,
+	...MACHI_POSTS_BATCH38,
+	...MACHI_POSTS_BATCH39,
 ];
 
 // --- 会話（返信を線でつないで見せるまとまり） -----------------------------
@@ -272,6 +292,16 @@ export const MACHI_THREADS: readonly MachiThread[] = [
 	...MACHI_THREADS_B27,
 	...MACHI_THREADS_B28,
 	...MACHI_THREADS_B29,
+	...MACHI_THREADS_B30,
+	...MACHI_THREADS_B31,
+	...MACHI_THREADS_B32,
+	...MACHI_THREADS_B33,
+	...MACHI_THREADS_B34,
+	...MACHI_THREADS_B35,
+	...MACHI_THREADS_B36,
+	...MACHI_THREADS_B37,
+	...MACHI_THREADS_B38,
+	...MACHI_THREADS_B39,
 ];
 
 // --- ♡を押したときの反応（空リプ） ---------------------------------------
@@ -329,6 +359,16 @@ export const HEART_REPLIES: readonly string[] = [
 	...HEART_REPLIES_B27,
 	...HEART_REPLIES_B28,
 	...HEART_REPLIES_B29,
+	...HEART_REPLIES_B30,
+	...HEART_REPLIES_B31,
+	...HEART_REPLIES_B32,
+	...HEART_REPLIES_B33,
+	...HEART_REPLIES_B34,
+	...HEART_REPLIES_B35,
+	...HEART_REPLIES_B36,
+	...HEART_REPLIES_B37,
+	...HEART_REPLIES_B38,
+	...HEART_REPLIES_B39,
 ];
 
 /** 町の人が押していく絵文字。投稿ごとの e が尽きたらここから選ぶ。 */
