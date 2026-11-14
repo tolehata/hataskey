@@ -29,49 +29,53 @@
 					</div>
 				</div>
 			</div>
-
-			<div ref="basedD" style="flex:none;margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1;transition:color 700ms ease" :style="{ color: v.basedInit }"><span style="font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:inherit;opacity:.78">Based on</span><strong style="font-family:&#x27;HkBrand&#x27;,Righteous,cursive;font-size:22px;font-weight:400;color:inherit">Hataskey</strong></div>
 		</footer>
+		<footer ref="based" class="peek-credit" :inert="!!page" :aria-hidden="!!page" :style="{ color: v.basedInit, opacity: v.hx.op, transform: v.hx.bottom }"><span>Based on</span><strong>Hataskey</strong></footer>
 
 		<div class="peek-desktop-sidebar" :inert="!!page" :style="{ transform: v.hx.left, opacity: v.hx.op }">
 			<div class="peek-desktop-sidebar-content">
-				<aside class="peek-server-card" style="display:flex;flex-direction:column;gap:16px;padding:24px;border-radius:22px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 24px 48px -24px var(--hk-shadow)">
-					<div style="display:flex;align-items:flex-start;gap:14px">
-						<span style="display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:18px;background:var(--hk-accentFill);color:var(--hk-onAccent);font-weight:700;font-size:1.5rem"><img v-if="serverIcon && !iconFailed" :src="serverIcon" alt="" class="peek-server-icon" @error="iconFailed = true"><span v-else>{{ v.serverInitial }}</span></span>
-						<div style="min-width:0">
-							<h2 style="margin:0;font-family:&#x27;HkBrand&#x27;,&#x27;HkHead&#x27;,sans-serif;font-weight:400;font-size:2rem;line-height:.95;letter-spacing:-.025em;color:var(--hk-fgStrong);overflow-wrap:anywhere;text-wrap:balance">{{ v.serverName }}</h2>
-						</div>
-					</div>
-					<p style="margin:0;font-size:.92rem;line-height:1.75;text-align:center;text-wrap:pretty;overflow-wrap:anywhere">{{ descriptionText }}</p>
-					<p v-if="registrationNotice" id="peek-registration-notice" class="peek-registration-notice" role="status"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ registrationNotice }}</span></p>
-					<div style="display:flex;gap:6px">
-						<button type="button" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 12px;border:0;border-radius:999px;background:var(--hk-accentFill);color:var(--hk-onAccent);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-0" data-auth-action="login" @click="v.openDLogin"><i class="ti ti-login-2" style="font-size:18px"></i>{{ v.L.login }}</button>
-						<button type="button" :disabled="instance.registrationClosed" :title="registrationNotice || undefined" :aria-describedby="registrationNotice ? 'peek-registration-notice' : undefined" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 12px;border:0;border-radius:999px;background:var(--hk-tabActiveBg);box-shadow:0 0 0 1px var(--hk-divider) inset;color:var(--hk-fgStrong);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-1" data-auth-action="signup" @click="v.openDJoin"><i class="ti ti-user-plus" style="font-size:18px"></i>{{ v.L.join }}</button>
-					</div>
-					<div v-if="statsEnabled" style="display:flex;gap:8px">
-						<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:14px;border-radius:20px;background:var(--hk-panel);box-shadow:0 0 0 1px var(--hk-divider) inset">
-							<span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--hk-muted)"><i class="ti ti-activity" style="font-size:15px"></i>{{ v.L.active }}</span>
-							<div style="display:flex;justify-content:center;gap:14px">
-								<span style="display:flex;flex-direction:column;align-items:center"><strong style="font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.activeAvg }}<small style="margin-left:2px;font-size:11px;font-weight:400">{{ v.L.unit }}</small></strong></span>
+				<WelcomeEntrancePanels v-model="entrancePanel" :mobile="false" :motion="motion" :lang="language">
+					<template #login>
+						<aside class="peek-server-card" style="display:flex;flex-direction:column;gap:16px;padding:24px;border-radius:22px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 24px 48px -24px var(--hk-shadow)">
+							<div class="peek-server-heading">
+								<span style="display:grid;place-items:center;flex:none;width:64px;height:64px;border-radius:18px;background:var(--hk-accentFill);color:var(--hk-onAccent);font-weight:700;font-size:1.5rem"><img v-if="serverIcon && !iconFailed" :src="serverIcon" alt="" class="peek-server-icon" @error="iconFailed = true"><span v-else>{{ v.serverInitial }}</span></span>
+								<div style="min-width:0">
+									<h2 style="margin:0;font-family:&#x27;HkBrand&#x27;,&#x27;HkHead&#x27;,sans-serif;font-weight:400;font-size:2rem;line-height:.95;letter-spacing:-.025em;color:var(--hk-fgStrong);overflow-wrap:anywhere;text-wrap:balance">{{ v.serverName }}</h2>
+								</div>
 							</div>
-						</div>
-						<div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:14px;border-radius:20px;background:var(--hk-panel);box-shadow:0 0 0 1px var(--hk-divider) inset">
-							<span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--hk-muted)"><i class="ti ti-users" style="font-size:15px"></i>{{ v.L.members }}</span>
-							<strong style="margin-top:auto;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.members }}<small style="margin-left:2px;font-size:11px;font-weight:400">{{ v.L.unit }}</small></strong>
-						</div>
-					</div>
-				</aside>
-
-				<div class="peek-apps" style="display:flex;flex-direction:column;gap:2px;padding:16px 10px 10px;border-radius:22px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 24px 48px -24px var(--hk-shadow)">
-					<span style="padding:0 10px 8px;font-size:.84rem;font-weight:700;color:var(--hk-fgStrong)">{{ v.L.tools }}</span>
-					<template v-for="(a, aIndex) in v.apps" :key="a.id ?? aIndex">
-						<button type="button" style="display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 8px 6px 10px;border:0;border-radius:16px;background:transparent;color:var(--hk-fgStrong);font:inherit;text-align:left;cursor:pointer;transition:background-color 200ms ease" class="peek-state-15" @click="a.openD">
-							<WelcomeAppMark :app="a.id" :size="36" :dark="v.isDark"></WelcomeAppMark>
-							<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><strong style="font-family:&#x27;HkBrand&#x27;,sans-serif;font-weight:400;font-size:1.05rem;line-height:1.2">{{ a.name }}</strong></span>
-							<i class="ti ti-chevron-right" style="display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:999px;background:var(--hk-tabActiveBg);font-size:16px"></i>
-						</button>
+							<p style="margin:0;font-size:.92rem;line-height:1.75;text-align:center;text-wrap:pretty;overflow-wrap:anywhere">{{ descriptionText }}</p>
+							<p v-if="registrationNotice" id="peek-registration-notice" class="peek-registration-notice" role="status"><span>{{ registrationNotice }}</span></p>
+							<div v-if="statsEnabled" class="peek-stats">
+								<div class="peek-stat">
+									<span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--hk-muted)"><i class="ti ti-activity" style="font-size:15px"></i>{{ v.L.active }}</span>
+									<div style="display:flex;justify-content:center;gap:14px">
+										<span style="display:flex;flex-direction:column;align-items:center"><strong style="font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.activeAvg }}<small style="margin-left:2px;font-size:11px;font-weight:400">{{ v.L.unit }}</small></strong></span>
+									</div>
+								</div>
+								<div class="peek-stat">
+									<span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--hk-muted)"><i class="ti ti-users" style="font-size:15px"></i>{{ v.L.members }}</span>
+									<strong style="margin-top:auto;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.members }}<small style="margin-left:2px;font-size:11px;font-weight:400">{{ v.L.unit }}</small></strong>
+								</div>
+							</div>
+							<div style="display:flex;gap:6px">
+								<button type="button" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 12px;border:0;border-radius:999px;background:var(--hk-accentFill);color:var(--hk-onAccent);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-0" data-auth-action="login" @click="v.openDLogin"><i class="ti ti-login-2" style="font-size:18px"></i>{{ v.L.login }}</button>
+								<button type="button" :disabled="instance.registrationClosed" :title="registrationNotice || undefined" :aria-describedby="registrationNotice ? 'peek-registration-notice' : undefined" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 12px;border:0;border-radius:999px;background:var(--hk-tabActiveBg);box-shadow:0 0 0 1px var(--hk-divider) inset;color:var(--hk-fgStrong);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-1" data-auth-action="signup" @click="v.openDJoin"><i class="ti ti-user-plus" style="font-size:18px"></i>{{ v.L.join }}</button>
+							</div>
+						</aside>
 					</template>
-				</div>
+					<template #apps>
+						<div class="peek-apps" style="display:flex;flex-direction:column;gap:2px;padding:16px 10px 10px;border-radius:22px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 24px 48px -24px var(--hk-shadow)">
+							<span class="peek-apps-heading">{{ v.L.tools }}</span>
+							<template v-for="(a, aIndex) in v.apps" :key="a.id ?? aIndex">
+								<button type="button" style="display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 8px 6px 10px;border:0;border-radius:16px;background:transparent;color:var(--hk-fgStrong);font:inherit;text-align:left;cursor:pointer;transition:background-color 200ms ease" class="peek-state-15" @click="a.openD">
+									<WelcomeAppMark :app="a.id" :size="36" :dark="v.isDark"></WelcomeAppMark>
+									<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><strong style="font-family:&#x27;HkBrand&#x27;,sans-serif;font-weight:400;font-size:1.05rem;line-height:1.2">{{ a.name }}</strong></span>
+									<i class="ti ti-chevron-right" style="display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:999px;background:var(--hk-tabActiveBg);font-size:16px"></i>
+								</button>
+							</template>
+						</div>
+					</template>
+				</WelcomeEntrancePanels>
 			</div>
 		</div>
 
@@ -105,7 +109,7 @@
 			</WelcomeMenuBody>
 		</div>
 
-		<div ref="detail" class="peek-detail" :inert="!page" :aria-hidden="!page" tabindex="-1" :style="`position:absolute;inset:0;z-index:20;overflow-y:auto;padding:36px 56px 48px;background:var(--hk-pageBg);backdrop-filter:blur(36px) saturate(1.3);-webkit-backdrop-filter:blur(36px) saturate(1.3);opacity:${v.pgD.op};clip-path:${v.pgD.clip};pointer-events:${v.pgD.pe};transition:${v.pgD.tr}`">
+		<div ref="detail" class="peek-detail" :data-app="v.pgD.isApp" :inert="!page" :aria-hidden="!page" tabindex="-1" :style="`position:absolute;inset:0;z-index:20;overflow-y:auto;background:var(--hk-pageBg);backdrop-filter:blur(36px) saturate(1.3);-webkit-backdrop-filter:blur(36px) saturate(1.3);opacity:${v.pgD.op};clip-path:${v.pgD.clip};pointer-events:${v.pgD.pe};transition:${v.pgD.tr}`">
 			<template v-if="v.pgD.fedi"><WelcomeFediPage :lang="v.lang" :active="v.pgD.fediOn" :motion="motion" @back="v.closePgD"></WelcomeFediPage></template>
 			<template v-if="v.pgD.isApp"><WelcomeAppPage :active="v.pgD.appOn" :app="v.pgD.app" :lang="v.lang" :dark="v.isDark" :motion="motion" @back="v.closePgD" @app="v.setPgD"></WelcomeAppPage></template>
 		</div>
@@ -114,7 +118,7 @@
 	<div v-else data-screen-label="Mobile" class="peek-scene">
 		<canvas ref="cvM" width="390" height="844" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true"></canvas>
 
-		<div ref="vpM" class="peek-timeline" :inert="!!page" tabindex="0" :aria-label="language === 'ja' ? '公開ノート' : 'Public notes'" :style="`opacity:${v.hxM.op};transform:${v.hxM.down};transition:transform 560ms cubic-bezier(.22,1,.36,1),opacity 380ms ease;position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:calc(88px + env(safe-area-inset-top)) 12px 330px`" @scroll.passive="v.onMobScroll">
+		<div ref="vpM" class="peek-timeline" :inert="!!page" tabindex="0" :aria-label="language === 'ja' ? '公開ノート' : 'Public notes'" :style="`opacity:${v.hxM.op};transform:${v.hxM.down};transition:transform 560ms cubic-bezier(.22,1,.36,1),opacity 380ms ease;position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:calc(88px + env(safe-area-inset-top)) 12px calc(308px + var(--peek-mobile-rail-bottom))`" @scroll.passive="v.onMobScroll">
 			<div ref="listM" class="peek-mobile-feed" style="position:relative;display:flex;flex-direction:column;gap:10px">
 				<p v-if="feedStatus !== 'ready'" class="peek-feed-status" role="status">{{ feedMessage }}</p>
 				<template v-for="(n, nIndex) in v.notes" :key="n.id ?? nIndex">
@@ -128,7 +132,6 @@
 				<span style="display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:999px;background:var(--hk-accentFill);color:var(--hk-onAccent);font-weight:700;font-size:1.15rem"><img v-if="serverIcon && !iconFailed" :src="serverIcon" alt="" class="peek-server-icon" @error="iconFailed = true"><span v-else>{{ v.serverInitial }}</span></span>
 				<div style="flex:1;min-width:0">
 					<h2 style="margin:0;font-family:&#x27;HkBrand&#x27;,&#x27;HkHead&#x27;,sans-serif;font-weight:400;font-size:1.2rem;line-height:1;letter-spacing:-.025em;color:var(--hk-fgStrong);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ v.serverName }}</h2>
-					<div style="display:flex;align-items:baseline;gap:5px;margin-top:5px;line-height:1;white-space:nowrap"><span style="font-size:8px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--hk-muted)">Based on</span><strong style="font-family:&#x27;HkBrand&#x27;,Righteous,cursive;font-size:14px;font-weight:400;color:var(--hk-fgStrong)">Hataskey</strong></div>
 				</div>
 				<div style="flex:none;display:flex">
 					<button type="button" :aria-label="v.L.about" :title="v.L.about" style="flex:none;width:44px;height:44px;border:0;border-radius:999px;display:grid;place-items:center;background:transparent;color:var(--hk-fgStrong);font-size:20px;cursor:pointer;transition:background .16s,transform .12s" class="peek-state-16 peek-state-17" @click="v.openMFedi"><i class="ti ti-help"></i></button>
@@ -159,34 +162,39 @@
 
 		<button type="button" :tabindex="scrolled > 240 && !page ? 0 : -1" :aria-hidden="scrolled <= 240 || !!page" :aria-label="v.L.toTop" :title="v.L.toTop" :style="`position:absolute;right:14px;bottom:${v.topMBottom};z-index:5;display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:999px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 14px 30px -14px var(--hk-shadow);color:var(--hk-fgStrong);font-size:21px;cursor:pointer;opacity:${v.topM.op};transform:${v.topM.tf};pointer-events:${v.topM.pe};transition:opacity 320ms ease,transform 460ms cubic-bezier(.22,1,.36,1),bottom 420ms cubic-bezier(.22,1,.36,1),background-color 160ms ease`" class="peek-state-26" @click="v.jumpTopM"><i class="ti ti-arrow-up"></i></button>
 
-		<div ref="botM" :inert="chromeHidden" class="peek-mobile-rail" :style="`position:absolute;left:12px;right:12px;bottom:max(22px,env(safe-area-inset-bottom));z-index:5;transform:${v.chromeBotT};opacity:${v.chromeOp};transition:transform 420ms cubic-bezier(.22,1,.36,1),opacity 300ms ease;display:flex;flex-direction:column;padding:4px 10px 10px;border-radius:32px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 16px 40px -12px var(--hk-shadow)`">
-			<button type="button" :aria-expanded="v.sheetOpen" style="display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:44px;padding:4px 8px 10px;border:0;background:transparent;color:var(--hk-fgStrong);font:inherit;cursor:pointer" @click="v.toggleSheet">
-				<i class="ti ti-chevron-up" :style="`font-size:18px;color:var(--hk-muted);transition:transform 360ms cubic-bezier(.22,1,.36,1);transform:${v.sheetRot}`"></i>
-				<span style="font-size:.86rem;line-height:1.65;text-align:center;text-wrap:pretty;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ descriptionText }}</span>
-			</button>
-			<div :inert="!sheetOpen" :style="`display:grid;grid-template-rows:${v.sheetRows};transition:grid-template-rows 460ms cubic-bezier(.22,1,.36,1)`">
-				<div :style="`min-height:0;overflow:hidden;opacity:${v.sheetOp};transition:opacity 280ms ease`">
-					<div style="display:flex;flex-direction:column;gap:8px;padding-bottom:10px">
-						<div v-if="statsEnabled" style="display:flex;gap:8px"><div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:18px;background:var(--hk-panel);box-shadow:0 0 0 1px var(--hk-divider) inset"><span style="display:flex;align-items:center;gap:5px;font-size:.72rem;font-weight:700;color:var(--hk-muted)"><i class="ti ti-activity" style="font-size:14px"></i>{{ v.L.active }}</span><strong style="font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.activeAvg }}<small style="margin-left:2px;font-size:.7rem;font-weight:400">{{ v.L.unit }}</small></strong></div><div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:18px;background:var(--hk-panel);box-shadow:0 0 0 1px var(--hk-divider) inset"><span style="display:flex;align-items:center;gap:5px;font-size:.72rem;font-weight:700;color:var(--hk-muted)"><i class="ti ti-users" style="font-size:14px"></i>{{ v.L.members }}</span><strong style="font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.members }}<small style="margin-left:2px;font-size:.7rem;font-weight:400">{{ v.L.unit }}</small></strong></div></div>
-						<div class="peek-mobile-apps">
-							<span class="peek-apps-heading">{{ v.L.tools }}</span>
-							<div class="peek-mobile-app-buttons">
-								<template v-for="(a, aIndex) in v.apps" :key="a.id ?? aIndex">
-									<button type="button" :aria-label="a.name" style="flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:999px;background:transparent;cursor:pointer" class="peek-state-27" @click="a.openM"><WelcomeAppMark :app="a.id" :size="28" :dark="v.isDark"></WelcomeAppMark></button>
-								</template>
-							</div>
+		<div ref="botM" :inert="chromeHidden" class="peek-mobile-rail peek-mobile-bottom-rail" :style="`position:absolute;left:12px;right:12px;bottom:var(--peek-mobile-rail-bottom);z-index:5;transform:${v.chromeBotT};opacity:${v.chromeOp};transition:transform 420ms cubic-bezier(.22,1,.36,1),opacity 300ms ease;display:flex;flex-direction:column;padding:4px 10px 10px;border-radius:32px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 16px 40px -12px var(--hk-shadow)`">
+			<WelcomeEntrancePanels v-model="entrancePanel" :mobile="true" :motion="motion" :lang="language">
+				<template #login>
+					<button type="button" :aria-expanded="v.sheetOpen" aria-controls="peek-server-summary" :aria-label="language === 'ja' ? 'サーバー紹介' : 'Server introduction'" style="display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:44px;padding:4px 8px 10px;border:0;background:transparent;color:var(--hk-fgStrong);font:inherit;cursor:pointer" @click="v.toggleSheet">
+						<i class="ti ti-chevron-up" :style="`font-size:18px;color:var(--hk-muted);transition:transform 360ms cubic-bezier(.22,1,.36,1);transform:${v.sheetRot}`"></i>
+						<span style="font-size:.86rem;line-height:1.65;text-align:center;text-wrap:pretty;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ descriptionText }}</span>
+					</button>
+					<WelcomeMenuBody id="peek-server-summary" :open="sheetOpen" panel="server" :motion="motion">
+						<div style="display:flex;flex-direction:column;gap:8px;padding-bottom:10px">
+							<div v-if="statsEnabled" class="peek-stats"><div class="peek-stat"><span style="display:flex;align-items:center;gap:5px;font-size:.72rem;font-weight:700;color:var(--hk-muted)"><i class="ti ti-activity" style="font-size:14px"></i>{{ v.L.active }}</span><strong style="font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.activeAvg }}<small style="margin-left:2px;font-size:.7rem;font-weight:400">{{ v.L.unit }}</small></strong></div><div class="peek-stat"><span style="display:flex;align-items:center;gap:5px;font-size:.72rem;font-weight:700;color:var(--hk-muted)"><i class="ti ti-users" style="font-size:14px"></i>{{ v.L.members }}</span><strong style="font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.members }}<small style="margin-left:2px;font-size:.7rem;font-weight:400">{{ v.L.unit }}</small></strong></div></div>
+						</div>
+						<p v-if="registrationNotice" id="peek-registration-notice" class="peek-registration-notice" role="status"><span>{{ registrationNotice }}</span></p>
+					</WelcomeMenuBody>
+					<div style="display:flex;gap:6px">
+						<button type="button" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:0;border-radius:999px;background:var(--hk-accentFill);color:var(--hk-onAccent);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-28" data-auth-action="login" @click="v.openMLogin"><i class="ti ti-login-2" style="font-size:18px"></i>{{ v.L.login }}</button>
+						<button type="button" :disabled="instance.registrationClosed" :title="registrationNotice || undefined" :aria-describedby="registrationNotice && sheetOpen ? 'peek-registration-notice' : undefined" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:0;border-radius:999px;background:var(--hk-tabActiveBg);box-shadow:0 0 0 1px var(--hk-divider) inset;color:var(--hk-fgStrong);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-29" data-auth-action="signup" @click="v.openMJoin"><i class="ti ti-user-plus" style="font-size:18px"></i>{{ v.L.join }}</button>
+					</div>
+				</template>
+				<template #apps>
+					<div class="peek-mobile-apps">
+						<span class="peek-apps-heading">{{ v.L.tools }}</span>
+						<div class="peek-mobile-app-buttons">
+							<template v-for="(a, aIndex) in v.apps" :key="a.id ?? aIndex">
+								<button type="button" :aria-label="a.name" class="peek-mobile-app-button peek-state-27" @click="a.openM"><WelcomeAppMark :app="a.id" :size="44" :dark="v.isDark"></WelcomeAppMark></button>
+							</template>
 						</div>
 					</div>
-				</div>
-			</div>
-			<p v-if="registrationNotice" id="peek-registration-notice" class="peek-registration-notice" role="status"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ registrationNotice }}</span></p>
-			<div style="display:flex;gap:6px">
-				<button type="button" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:0;border-radius:999px;background:var(--hk-accentFill);color:var(--hk-onAccent);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-28" data-auth-action="login" @click="v.openMLogin"><i class="ti ti-login-2" style="font-size:18px"></i>{{ v.L.login }}</button>
-				<button type="button" :disabled="instance.registrationClosed" :title="registrationNotice || undefined" :aria-describedby="registrationNotice ? 'peek-registration-notice' : undefined" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:0;border-radius:999px;background:var(--hk-tabActiveBg);box-shadow:0 0 0 1px var(--hk-divider) inset;color:var(--hk-fgStrong);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-29" data-auth-action="signup" @click="v.openMJoin"><i class="ti ti-user-plus" style="font-size:18px"></i>{{ v.L.join }}</button>
-			</div>
+				</template>
+			</WelcomeEntrancePanels>
 		</div>
 
-		<div ref="detail" class="peek-detail" :inert="!page" :aria-hidden="!page" tabindex="-1" :style="`position:absolute;inset:0;z-index:20;overflow-y:auto;scrollbar-width:none;padding:calc(16px + env(safe-area-inset-top)) 16px max(40px,env(safe-area-inset-bottom));background:var(--hk-pageBg);backdrop-filter:blur(36px) saturate(1.3);-webkit-backdrop-filter:blur(36px) saturate(1.3);opacity:${v.pgM.op};clip-path:${v.pgM.clip};pointer-events:${v.pgM.pe};transition:${v.pgM.tr}`">
+		<footer ref="based" class="peek-credit" :inert="chromeHidden" :aria-hidden="chromeHidden" :style="{ color: v.basedInit, opacity: v.chromeOp, transform: v.chromeBotT }"><span>Based on</span><strong>Hataskey</strong></footer>
+		<div ref="detail" class="peek-detail" :data-app="v.pgM.isApp" :inert="!page" :aria-hidden="!page" tabindex="-1" :style="`position:absolute;inset:0;z-index:20;overflow-y:auto;scrollbar-width:none;background:var(--hk-pageBg);backdrop-filter:blur(36px) saturate(1.3);-webkit-backdrop-filter:blur(36px) saturate(1.3);opacity:${v.pgM.op};clip-path:${v.pgM.clip};pointer-events:${v.pgM.pe};transition:${v.pgM.tr}`">
 			<template v-if="v.pgM.fedi"><WelcomeFediPage :lang="v.lang" :active="v.pgM.fediOn" :motion="motion" @back="v.closePgM"></WelcomeFediPage></template>
 			<template v-if="v.pgM.isApp"><WelcomeAppPage :active="v.pgM.appOn" :app="v.pgM.app" :lang="v.lang" :dark="v.isDark" :motion="motion" @back="v.closePgM" @app="v.setPgM"></WelcomeAppPage></template>
 		</div>
@@ -198,6 +206,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { instanceName, lang as clientLang, url as instanceUrl } from '@@/js/config.js';
 import WelcomeNote from './WelcomeNote.vue';
 import WelcomeMenuBody from './WelcomeMenuBody.vue';
+import WelcomeEntrancePanels from './WelcomeEntrancePanels.vue';
 import WelcomeAppMark from './WelcomeAppMark.vue';
 import WelcomeAppPage from './WelcomeAppPage.vue';
 import WelcomeFediPage from './WelcomeFediPage.vue';
@@ -212,7 +221,7 @@ import { mainRouter } from '@/router.js';
 import { publicAssetUrl } from '@/utility/welcome-public-notes.js';
 import { sanitizeServerDescription } from '@/utility/sanitize-server-description.js';
 import { registrationDocument } from '@/utility/registration-consent.js';
-import * as os from '@/os.js';
+import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
 
 type AppId = 'hatagoes' | 'hatask' | 'hatady' | 'hatafeed';
 type PageId = AppId | 'fedi';
@@ -222,7 +231,7 @@ const cvD = ref<HTMLCanvasElement>(), cvM = ref<HTMLCanvasElement>();
 const vpD = ref<HTMLElement>(), vpM = ref<HTMLElement>();
 const listD = ref<HTMLElement>(), listM = ref<HTMLElement>();
 const pillD = ref<HTMLElement>(), pillM = ref<HTMLElement>(), botM = ref<HTMLElement>();
-const fedTrack = ref<HTMLElement>(), basedD = ref<HTMLElement>(), detail = ref<HTMLElement>();
+const fedTrack = ref<HTMLElement>(), based = ref<HTMLElement>(), detail = ref<HTMLElement>();
 const mobile = ref(false);
 const language = ref<'ja' | 'en'>(clientLang.startsWith('ja') ? 'ja' : 'en');
 // The entrance always starts animated; its playback button is local to this page.
@@ -232,14 +241,16 @@ const page = ref<PageId | null>(null), lastPage = ref<PageId | null>(null);
 const popup = ref<Popup | null>(null), lastPopup = ref<Popup>('menu');
 let popupTrigger: 'menu' | 'lang' = 'menu';
 const sheetOpen = ref(false), chromeScrolledAway = ref(false);
+const entrancePanel = ref<0 | 1>(0);
 const chromeHidden = computed(() => chromeScrolledAway.value || !!page.value);
-const scrolled = ref(0), bottomHeight = ref(180);
+const scrolled = ref(0), bottomHeight = ref(180), bottomInset = ref(30);
 const flowing = computed(() => motion.value && !page.value && !dialogOpen.value && scrolled.value <= 4);
 const { notes, status: feedStatus, enabled: feedEnabled, previewMode, statsEnabled, activity, members, federation } = useWelcomePeekData(flowing);
 const time = ref(new Date());
 const creditColor = ref<string | null>(null);
 const phase = computed(() => getWelcomePhase(time.value.getHours()));
 const dark = computed(() => phase.value === 'night' || phase.value === 'midnight');
+const authPopup = useScopedPopupTheme(dark);
 const accent = computed(() => /^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(instance.themeColor ?? '') ? instance.themeColor! : '#6ba5e3');
 const tokens = computed(() => createWelcomeTokens(phase.value, accent.value));
 const serverName = computed(() => instance.name || instanceName);
@@ -253,7 +264,7 @@ const descriptionText = computed(() => {
 const registrationNotice = computed(() => {
 	const ja = language.value === 'ja';
 	if (instance.registrationClosed) return ja ? 'このサーバーは現在未開放です' : 'This server is currently closed to registration';
-	if (instance.disableRegistration === true) return ja ? '招待コードをお持ちでない方も、参加申請を行うことでサーバーに登録できます。' : 'If you do not have an invitation code, you can still register by submitting a membership application.';
+	if (instance.disableRegistration === true) return ja ? '招待コードをお持ちでない方も、\n参加申請を行うことでサーバーに登録できます' : 'If you do not have an invitation code, you can still register by submitting a membership application.';
 	return '';
 });
 const feedMessage = computed(() => {
@@ -274,9 +285,16 @@ let animations: Animation[] = [];
 let lastScroll = 0, sinkOffset = 0;
 
 function restoreAuthFocus(trigger: Element | null, action: 'login' | 'signup') {
-	void nextTick(() => {
-		if (destroyed || dialogOpen.value || !root.value) return;
-		const target = trigger instanceof HTMLElement && root.value.contains(trigger) ? trigger : root.value.querySelector<HTMLElement>(`[data-auth-action="${action}"]`);
+	const canRestore = () => !destroyed && !dialogOpen.value;
+	void nextTick(async () => {
+		if (!canRestore()) return;
+		const retainedTrigger = trigger instanceof HTMLElement && root.value?.contains(trigger) ? trigger : null;
+		if (!retainedTrigger && entrancePanel.value !== 0) {
+			entrancePanel.value = 0;
+			await nextTick();
+			if (!canRestore()) return;
+		}
+		const target = retainedTrigger ?? root.value?.querySelector<HTMLElement>(`[data-auth-action="${action}"]`);
 		target?.focus({ preventScroll: true });
 	});
 }
@@ -285,14 +303,14 @@ function signin() {
 	if (dialogOpen.value) return;
 	const trigger = window.document.activeElement;
 	dialogOpen.value = true; popup.value = null;
-	const { dispose } = os.popup(XSigninDialog, { autoSet: true }, { closed: () => { dialogOpen.value = false; dispose(); restoreAuthFocus(trigger, 'login'); } });
+	const { dispose } = authPopup(XSigninDialog, { autoSet: true }, { closed: () => { dialogOpen.value = false; dispose(); restoreAuthFocus(trigger, 'login'); } });
 }
 
 function signup() {
 	if (instance.registrationClosed || dialogOpen.value) return;
 	const trigger = window.document.activeElement;
 	dialogOpen.value = true; popup.value = null;
-	const { dispose } = os.popup(XSignupBranchDialog, { autoSet: true }, { closed: () => { dialogOpen.value = false; dispose(); restoreAuthFocus(trigger, 'signup'); } });
+	const { dispose } = authPopup(XSignupBranchDialog, { autoSet: true }, { closed: () => { dialogOpen.value = false; dispose(); restoreAuthFocus(trigger, 'signup'); } });
 }
 
 function selectLanguage(lang: 'ja' | 'en') {
@@ -378,7 +396,7 @@ function applyFlow(clock?: number) {
 	const vp = mobile.value ? vpM.value : vpD.value, list = mobile.value ? listM.value : listD.value;
 	const federationWidth = clock !== undefined && fedTrack.value ? fedTrack.value.offsetWidth / 2 : 0;
 	if (vp && list) {
-		const targetOffset = mobile.value ? (chromeHidden.value ? 0 : bottomHeight.value + 30) : (federation.value.length ? 80 : 0);
+		const targetOffset = mobile.value ? (chromeHidden.value ? 0 : bottomHeight.value + bottomInset.value + 8) : (federation.value.length ? 80 : 0);
 		sinkOffset = motion.value ? sinkOffset + (targetOffset - sinkOffset) * .12 : targetOffset;
 		let ty = 0;
 		if (motion.value && list.getAnimations().length) { try { ty = new DOMMatrixReadOnly(getComputedStyle(list).transform).m42; } catch { /* No transform yet. */ } }
@@ -409,6 +427,9 @@ function refreshEffects() {
 	effectFrame = requestAnimationFrame(() => {
 		if (destroyed) return;
 		bottomHeight.value = botM.value?.offsetHeight ?? 180;
+		if (root.value && botM.value && root.value.clientHeight > 0) {
+			bottomInset.value = Math.max(0, root.value.clientHeight - botM.value.offsetTop - botM.value.offsetHeight);
+		}
 		if (waves) waves.refresh();
 		else applyFlow();
 	});
@@ -420,7 +441,7 @@ async function mountEffects() {
 	await nextTick();
 	if (destroyed || revision !== effectsRevision) return;
 	const canvas = mobile.value ? cvM.value : cvD.value;
-	if (canvas) waves = mountWelcomeWaves(canvas, { interactionTarget: root.value, phase: () => phase.value, accent: () => accent.value, motion: () => motion.value && !page.value && !dialogOpen.value, reducedMotion: () => !motion.value, toneElement: () => basedD.value ?? null, onFrame: applyFlow, onTone: mobile.value ? undefined : color => { creditColor.value = color; } });
+	if (canvas) waves = mountWelcomeWaves(canvas, { phase: () => phase.value, accent: () => accent.value, scene: () => entrancePanel.value === 1 ? 'apps' : 'login', motion: () => motion.value && !page.value && !dialogOpen.value, reducedMotion: () => !motion.value, toneElement: () => based.value ?? null, onFrame: applyFlow, onTone: color => { creditColor.value = color; } });
 	observer = new ResizeObserver(() => {
 		const width = root.value?.clientWidth ?? window.innerWidth;
 		if (mobile.value !== (width < 1120)) { mobile.value = width < 1120; return; }
@@ -436,7 +457,7 @@ watch([phase, accent, motion, page, dialogOpen], () => {
 	if (!motion.value || page.value || dialogOpen.value) { animations.forEach(animation => animation.cancel()); animations = []; }
 	refreshEffects();
 });
-watch([sheetOpen, chromeHidden], refreshEffects);
+watch([sheetOpen, chromeHidden, entrancePanel], refreshEffects);
 watch(() => notes.value[0]?.id, async (id, old) => {
 	await nextTick();
 	if (destroyed || !motion.value || !flowing.value || !id || !old || id === old) { refreshEffects(); return; }
@@ -449,16 +470,24 @@ watch(() => notes.value[0]?.id, async (id, old) => {
 	}
 });
 
+function refreshTime() {
+	if (!window.document.hidden) time.value = new Date();
+}
+
 onMounted(() => {
 	const narrow = (root.value?.clientWidth ?? window.innerWidth) < 1120;
 	if (mobile.value !== narrow) mobile.value = narrow;
 	else void mountEffects();
-	clockTimer = window.setInterval(() => { time.value = new Date(); }, 60_000);
+	clockTimer = window.setInterval(refreshTime, 60_000);
+	window.document.addEventListener('visibilitychange', refreshTime);
+	window.addEventListener('focus', refreshTime);
 	window.document.addEventListener('pointerdown', dismiss); window.document.addEventListener('keydown', onKey);
 });
 onBeforeUnmount(() => {
 	destroyed = true; pageRevision++; effectsRevision++; cancelAnimationFrame(pageFrame); cancelAnimationFrame(effectFrame);
 	observer?.disconnect(); waves?.destroy(); window.clearInterval(clockTimer);
+	window.document.removeEventListener('visibilitychange', refreshTime);
+	window.removeEventListener('focus', refreshTime);
 	window.document.removeEventListener('pointerdown', dismiss); window.document.removeEventListener('keydown', onKey);
 	animations.forEach(animation => animation.cancel());
 });
@@ -509,8 +538,8 @@ const v = computed(() => {
 		openDFedi: (event: MouseEvent) => openPage('fedi', event), openMFedi: (event: MouseEvent) => openPage('fedi', event), closePgD: closePage, closePgM: closePage, setPgD: switchPage, setPgM: switchPage,
 		toggleLangD: (event: MouseEvent) => togglePopup('lang', event), toggleLangM: (event: MouseEvent) => togglePopup('lang', event), toggleMenuD: (event: MouseEvent) => togglePopup('menu', event), toggleMenuM: (event: MouseEvent) => togglePopup('menu', event),
 		animIcon: motion.value ? 'ti ti-player-pause' : 'ti ti-player-play', animLabel: motion.value ? (en ? 'Pause animation' : 'アニメーションを停止') : (en ? 'Resume animation' : 'アニメーションを再開'), toggleAnim: () => { paused.value = !paused.value; },
-		sheetOpen: sheetOpen.value, sheetRows: sheetOpen.value ? '1fr' : '0fr', sheetOp: sheetOpen.value ? 1 : 0, sheetRot: sheetOpen.value ? 'rotate(180deg)' : 'none', toggleSheet: () => { sheetOpen.value = !sheetOpen.value; },
-		topD: top, topM: top, topMBottom: `${chromeHidden.value ? 24 : bottomHeight.value + 34}px`, jumpTopD: jumpTop, jumpTopM: jumpTop, onDeskScroll: onScroll, onMobScroll: onScroll,
+		sheetOpen: sheetOpen.value, sheetRot: sheetOpen.value ? 'rotate(180deg)' : 'none', toggleSheet: () => { sheetOpen.value = !sheetOpen.value; },
+		topD: top, topM: top, topMBottom: chromeHidden.value ? 'max(24px, env(safe-area-inset-bottom))' : `calc(var(--peek-mobile-rail-bottom) + ${bottomHeight.value + 12}px)`, jumpTopD: jumpTop, jumpTopM: jumpTop, onDeskScroll: onScroll, onMobScroll: onScroll,
 		basedInit: creditColor.value ?? (dark.value ? '#ffffff' : '#141414'), chromeTopT: chromeHidden.value ? 'translateY(-160%)' : 'none', chromeBotT: chromeHidden.value ? 'translateY(130%)' : 'none', chromeOp: chromeHidden.value ? 0 : 1,
 	};
 });

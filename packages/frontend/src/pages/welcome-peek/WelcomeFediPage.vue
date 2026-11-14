@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<h2 :class="$style.heading" :aria-label="copy.aria">
 			<span :class="$style.headingBrand"><span ref="globe" :class="$style.globe" aria-hidden="true"><i ref="globeIcon" class="ti ti-world"></i></span><span ref="word" :class="$style.word">Hataskey</span></span>{{ copy.t1 }}<br>{{ copy.t2 }}
 		</h2>
-		<p :class="$style.lead"><span :class="$style.leadBrand">Hataskey</span>{{ copy.lead }}</p>
+		<p :class="$style.lead"><span :class="$style.leadBrand">Hataskey</span><template v-for="(line, index) in copy.lead.split('\n')" :key="index"><br v-if="index" :class="$style.leadBreak">{{ line }}</template></p>
 		<p :class="$style.note">{{ copy.note }}</p>
 	</div>
 	<div :class="$style.map">
@@ -32,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span ref="mailText" :class="$style.mailText" aria-hidden="true"><span v-for="(part, index) in mailParts" :key="`${lang}-${index}`" :class="$style.mailPart"><span v-for="(char, charIndex) in part" :key="charIndex" :class="$style.mailCharacter" data-mail-character>{{ char }}</span></span></span>
 						</span>
 					</div>
-					<p><template v-for="(line, index) in copy.p1.split('\n')" :key="index"><br v-if="index">{{ line }}</template></p>
+					<p><template v-for="(line, index) in copy.p1.split('\n')" :key="index"><br v-if="index === 1"><br v-else-if="index" :class="$style.leadBreak">{{ line }}</template></p>
 					<p><template v-for="(line, index) in copy.p2.split('\n')" :key="index"><br v-if="index">{{ line }}</template></p>
 				</div>
 			</div>
@@ -83,11 +83,11 @@ const copy = computed(() => props.lang === 'en' ? {
 	credits: 'Hataskey is a fork of CherryPick, and CherryPick is a fork of Misskey. We are deeply grateful to both projects.\nThis implementation builds on their work.',
 } : {
 	back: '戻る', aria: 'Hataskeyから、サーバーの向こうへ', t1: 'から、', t2: 'サーバーの向こうへ',
-	lead: 'は、Misskeyから生まれたCherryPickをベースに、使いやすさを重ねたSNSソフトウェアです',
+	lead: 'は、Misskeyから生まれたCherryPickをベースに、\n使いやすさを重ねたSNSソフトウェアです',
 	note: '※ サーバー同士でやり取りする共通の仕組み「ActivityPub」に対応しています',
 	other: '別のサーバー', yours: 'あなたのサーバー', any: 'もちろん、ActivityPubに対応したサーバーであれば相互につながりあえます',
 	what: '連合って？', mail: '例えると、連合はメールに似ています',
-	p1: 'メールは、使うサービスが違っても送り合えますよね。\nSNSでも、みんなが同じサーバーに集まらなくても会話できる。そんなつながり方が「連合」です',
+	p1: 'メールは、使うサービスが違っても送り合えますよね。\nSNSでも、みんなが同じサーバーに集まらなくても会話できる。\nそんなつながり方が「連合」です',
 	p2: 'サーバーは、集まる人やルールがそれぞれ違う居場所。\nActivityPubは、その間で投稿や返信を届け合うための共通の仕組みです。\nこうしてつながる世界全体を「Fediverse（フェディバース）」と呼びます',
 	creditsTitle: '謝辞',
 	credits: 'HataskeyはCherryPickのフォークで、CherryPickはMisskeyのフォークです。両プロジェクトへ深く感謝します。\nこの実装はそのうえに立っています',
@@ -246,6 +246,10 @@ onBeforeUnmount(() => {
 .word { display: inline-block; }
 .lead { margin: 0; font-size: .98rem; line-height: 1.9; word-break: auto-phrase; line-break: strict; }
 .leadBrand { font-family: 'HkBrand', Righteous, sans-serif; font-size: 1.08em; letter-spacing: -.01em; color: var(--hk-fgStrong); }
+.leadBreak { display: none; }
+@container welcome-peek (width < 1120px) {
+	.leadBreak { display: initial; }
+}
 .note { margin: 0; font-size: .82rem; line-height: 1.75; color: var(--hk-muted); word-break: auto-phrase; line-break: strict; }
 .map { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 14px 8px; padding: 16px; border-radius: 24px; background: var(--hk-panel); box-shadow: 0 0 0 1px var(--hk-divider) inset; }
 .server { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 112px; padding: 14px 8px; border-radius: 18px; text-align: center; }

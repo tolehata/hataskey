@@ -9,6 +9,7 @@ import { prefer } from '@/preferences.js';
 
 const mocks = vi.hoisted(() => ({
 	waves: vi.fn(),
+	authTheme: vi.fn(),
 	popup: vi.fn(),
 	dispose: vi.fn(),
 	pushByPath: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await impo
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: { setItem: mocks.setItem } }));
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: mocks.pushByPath } }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
+vi.mock('@/utility/scoped-popup-theme.js', () => ({ useScopedPopupTheme: (dark: Ref<boolean>) => { mocks.authTheme(dark); return mocks.popup; } }));
 vi.mock('@/i18n.js', () => ({ i18n: { ts: { impressum: '運営者情報', termsOfService: '利用規約', privacyPolicy: 'プライバシーポリシー' } } }));
 vi.mock('@/utility/welcome-public-notes.js', () => ({ publicAssetUrl: (value: unknown) => typeof value === 'string' ? value : null }));
 vi.mock('@/utility/sanitize-server-description.js', () => ({ sanitizeServerDescription: (value: string) => value }));
@@ -65,7 +67,7 @@ vi.mock('./WelcomeFediPage.vue', async () => {
 vi.mock('./WelcomeAppPage.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({
-		props: ['app', 'motion'], emits: ['back'], setup: (props, { emit }) => () => h('section', { 'data-app-detail': props.app, 'data-motion': props.motion }, [h('button', { onClick: () => emit('back') }, '戻る')]),
+		props: ['app', 'motion', 'dark'], emits: ['back'], setup: (props, { emit }) => () => h('section', { 'data-app-detail': props.app, 'data-motion': props.motion, 'data-dark': props.dark }, [h('button', { onClick: () => emit('back') }, '戻る')]),
 	}) };
 });
 
@@ -73,9 +75,10 @@ const instance = productionInstance as unknown as { registrationClosed: boolean;
 const animationPreference = prefer.r.animation as Ref<boolean>;
 const observers: TestResizeObserver[] = [];
 class TestResizeObserver implements ResizeObserver {
-	observe = vi.fn();
-	unobserve = vi.fn();
-	disconnect = vi.fn();
+	readonly targets = new Set<Element>();
+	observe = vi.fn((target: Element) => { this.targets.add(target); });
+	unobserve = vi.fn((target: Element) => { this.targets.delete(target); });
+	disconnect = vi.fn(() => { this.targets.clear(); });
 	constructor(private readonly callback: ResizeObserverCallback) { observers.push(this); }
 	measure() { this.callback([], this); }
 }
@@ -110,7 +113,9 @@ async function mount(initialWidth = 1280) {
 	expect(root).not.toBeNull();
 	return { container, root, unmount, async resize(nextWidth: number) {
 		width = nextWidth;
-		observers.at(-1)!.measure();
+		const observer = observers.find(item => item.targets.has(root));
+		if (!observer) throw new Error('The entrance root must have an active resize observer');
+		observer.measure();
 		await flush(); await frame();
 	} };
 }
@@ -119,6 +124,22 @@ function button(container: Element, label: string): HTMLButtonElement {
 	const result = [...container.querySelectorAll<HTMLButtonElement>('button')].find(item => item.getAttribute('aria-label') === label || item.textContent?.trim() === label);
 	expect(result, label).toBeTruthy();
 	return result!;
+}
+
+function entrancePanel(root: Element, name: 'login' | 'apps'): HTMLElement {
+	const panel = root.querySelector<HTMLElement>(`[data-entrance-panel="${name}"]`);
+	if (!panel) throw new Error(`The entrance must contain the ${name} panel`);
+	return panel;
+}
+
+async function selectEntrancePanel(root: HTMLElement, name: 'login' | 'apps') {
+	if (!entrancePanel(root, name).inert) return;
+	const selector = root.dataset.mobile === 'true' ? `[data-entrance-dot="${name === 'apps' ? 1 : 0}"]` : '[data-entrance-arrow]';
+	const control = root.querySelector<HTMLButtonElement>(selector);
+	if (!control) throw new Error(`The ${name} panel must have a visible selection control`);
+	expect(control.closest('[inert]')).toBeNull();
+	control.click(); await flush(); await frame();
+	expect(entrancePanel(root, name).inert).toBe(false);
 }
 
 beforeEach(() => {
@@ -140,7 +161,15 @@ beforeEach(() => {
 	vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { frames.set(++frameId, callback); return frameId; });
 	vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => { frames.delete(id); });
 	vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: false, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(() => true) }));
-	vi.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(function (this: HTMLElement, options: number | ScrollToOptions) { this.scrollTop = typeof options === 'object' ? options.top ?? 0 : 0; });
+	vi.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(function (this: HTMLElement, options: number | ScrollToOptions, top?: number) {
+		if (typeof options === 'number') {
+			this.scrollLeft = options;
+			this.scrollTop = top ?? 0;
+		} else {
+			if (options.top !== undefined) this.scrollTop = options.top;
+			if (options.left !== undefined) this.scrollLeft = options.left;
+		}
+	});
 });
 
 afterEach(() => {
@@ -151,6 +180,75 @@ afterEach(() => {
 });
 
 describe('welcome entrance integration', () => {
+	test.each([390, 1280])('passes a live local-time theme to both auth dialogs at %ipx', async initialWidth => {
+		vi.setSystemTime(new Date(2026, 10, 15, 18, 59));
+		vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(false);
+		const page = await mount(initialWidth);
+		expect(mocks.authTheme).toHaveBeenCalledOnce();
+		const theme = mocks.authTheme.mock.calls[0][0] as Ref<boolean>;
+		expect(theme.value).toBe(false);
+		button(page.root, 'ログイン').click(); await flush();
+		expect(mocks.popup.mock.calls.at(-1)![0].name).toBe('ExistingSigninDialog');
+		await vi.advanceTimersByTimeAsync(60_000); await flush();
+		expect(theme.value).toBe(true);
+		mocks.closed!(); await flush();
+		button(page.root, '参加する').click(); await flush();
+		expect(mocks.popup.mock.calls.at(-1)![0].name).toBe('ExistingSignupDialog');
+		vi.setSystemTime(new Date(2026, 10, 16, 5, 0));
+		window.dispatchEvent(new Event('focus')); await flush();
+		expect(theme.value).toBe(false);
+		expect(mocks.setItem).not.toHaveBeenCalled();
+	});
+
+	test.each([390, 1280])('keeps app previews aligned with local time and refreshes on return at %ipx', async initialWidth => {
+		vi.setSystemTime(new Date(2026, 10, 15, 18, 59));
+		vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(false);
+		const page = await mount(initialWidth);
+		await selectEntrancePanel(page.root, 'apps');
+		button(page.root, 'HataGoes').click(); await flush(); await frame();
+		const preview = page.root.querySelector<HTMLElement>('[data-app-detail]');
+		expect(preview?.dataset.dark).toBe('false');
+		await vi.advanceTimersByTimeAsync(60_000); await flush();
+		expect(preview?.dataset.dark).toBe('true');
+		vi.setSystemTime(new Date(2026, 10, 16, 5, 0));
+		window.document.dispatchEvent(new Event('visibilitychange')); await flush();
+		expect(preview?.dataset.dark).toBe('false');
+		vi.setSystemTime(new Date(2026, 10, 16, 23, 0));
+		window.dispatchEvent(new Event('focus')); await flush();
+		expect(preview?.dataset.dark).toBe('true');
+		expect(page.root.querySelector('[data-app-detail]')).toBe(preview);
+	});
+
+	test.each([390, 1280])('changes the background scene with the selected column without remounting at %ipx', async initialWidth => {
+		const page = await mount(initialWidth);
+		const wave = mocks.waves.mock.calls.at(-1)![1];
+		const calls = mocks.waves.mock.calls.length;
+		expect(wave.scene()).toBe('login');
+		await selectEntrancePanel(page.root, 'apps');
+		expect(wave.scene()).toBe('apps');
+		await selectEntrancePanel(page.root, 'login');
+		expect(wave.scene()).toBe('login');
+		expect(mocks.waves).toHaveBeenCalledTimes(calls);
+	});
+
+	test('retains the mobile introduction while opening, closing and changing columns', async () => {
+		const page = await mount(390);
+		const trigger = button(page.root, 'サーバー紹介');
+		const summary = page.root.querySelector<HTMLElement>('#peek-server-summary')!;
+		expect(summary.inert).toBe(true);
+		trigger.click(); await flush();
+		expect(trigger.getAttribute('aria-expanded')).toBe('true');
+		expect(summary.inert).toBe(false);
+		await selectEntrancePanel(page.root, 'apps');
+		await selectEntrancePanel(page.root, 'login');
+		expect(page.root.querySelector('#peek-server-summary')).toBe(summary);
+		expect(trigger.getAttribute('aria-expanded')).toBe('true');
+		trigger.click(); await flush();
+		expect(summary.inert).toBe(true);
+		expect(summary.getAttribute('aria-hidden')).toBe('true');
+		expect(summary.textContent).toContain('サーバー人数');
+	});
+
 	test.each([390, 1280])('starts animated independently of OS/global settings and keeps playback local at %ipx', async initialWidth => {
 		animationPreference.value = false;
 		vi.mocked(window.matchMedia).mockImplementation(query => ({ matches: true, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(() => true) }));
@@ -169,9 +267,7 @@ describe('welcome entrance integration', () => {
 		await page.resize(initialWidth === 390 ? 1280 : 390);
 		expect(page.root.dataset.motion).toBe('false');
 		expect(mocks.waves.mock.calls.at(-1)![1].motion()).toBe(false);
-		if (page.root.dataset.mobile === 'true') {
-			button(page.root, 'テスト用のサーバーです。').click(); await flush();
-		}
+		await selectEntrancePanel(page.root, 'apps');
 		button(page.root, 'HataGoes').click(); await flush(); await frame(); await frame();
 		expect(page.root.querySelector<HTMLElement>('[data-app-detail]')?.dataset.motion).toBe('false');
 		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await flush();
@@ -190,9 +286,13 @@ describe('welcome entrance integration', () => {
 		expect(reopened.root.dataset.motion).toBe('true');
 	});
 
-	test('shows the average active count and member count without the yesterday count', async () => {
-		const page = await mount();
-		const stats = page.root.querySelector('.peek-server-card')!.textContent?.replace(/\s+/g, '');
+	test.each([390, 1280])('retains the average active count and member count without the yesterday count at %ipx', async initialWidth => {
+		const page = await mount(initialWidth);
+		if (initialWidth === 390) { button(page.root, 'テスト用のサーバーです。').click(); await flush(); }
+		const statsElement = page.root.querySelector('.peek-stats');
+		if (!statsElement) throw new Error('The login panel must retain its server statistics');
+		expect(statsElement.closest('[inert]')).toBeNull();
+		const stats = statsElement.textContent?.replace(/\s+/g, '');
 		expect(stats).toContain('アクティブ人数(7日平均)38人');
 		expect(stats).toContain('サーバー人数126人');
 		expect(stats).not.toContain('昨日');
@@ -227,24 +327,47 @@ describe('welcome entrance integration', () => {
 		expect(page.root.dataset.mobile).toBe('true');
 		expect(page.root.querySelectorAll('canvas')).toHaveLength(1);
 		expect(controllers).toHaveLength(1);
-		expect(mocks.waves.mock.calls[0][1].interactionTarget).toBe(page.root);
-		expect(mocks.waves.mock.calls[0][1].onTone).toBeUndefined();
+		const mobileCredit = page.root.querySelector<HTMLElement>('.peek-credit');
+		if (!mobileCredit) throw new Error('The mobile scene must expose its credit to the background renderer');
+		expect(page.root.querySelectorAll('.peek-credit')).toHaveLength(1);
+		expect(page.root.textContent?.match(/Based on/g)).toHaveLength(1);
+		expect(mobileCredit.closest('.peek-mobile-rail')).toBeNull();
+		expect(mocks.waves.mock.calls[0][1].toneElement()).toBe(mobileCredit);
+		mocks.waves.mock.calls[0][1].onTone('#ffffff'); await flush();
+		expect(mobileCredit.style.color).toBe('#ffffff');
+		const timeline = page.root.querySelector<HTMLElement>('.peek-timeline');
+		if (!timeline) throw new Error('The mobile timeline must mount');
+		timeline.scrollTop = 120; timeline.dispatchEvent(new Event('scroll')); await flush();
+		expect(mobileCredit.getAttribute('aria-hidden')).toBe('true');
+		expect(mobileCredit.inert).toBe(true);
+		timeline.scrollTop = 0; timeline.dispatchEvent(new Event('scroll')); await flush();
+		expect(mobileCredit.getAttribute('aria-hidden')).toBe('false');
 		expect(controllers[0].destroy).not.toHaveBeenCalled();
 		await page.resize(1280);
 		expect(page.root.dataset.mobile).toBe('false');
 		expect(controllers).toHaveLength(2);
-		expect(mocks.waves.mock.calls[1][1].interactionTarget).toBe(page.root);
-		expect(mocks.waves.mock.calls[1][1].onTone).toBeTypeOf('function');
+		const desktopCredit = page.root.querySelector<HTMLElement>('.peek-credit');
+		if (!desktopCredit) throw new Error('The desktop scene must expose its credit to the background renderer');
+		expect(page.root.querySelectorAll('.peek-credit')).toHaveLength(1);
+		expect(page.root.textContent?.match(/Based on/g)).toHaveLength(1);
+		expect(desktopCredit).not.toBe(mobileCredit);
+		expect(desktopCredit.closest('.peek-desktop-footer, .peek-desktop-sidebar')).toBeNull();
+		expect(mocks.waves.mock.calls[1][1].toneElement()).toBe(desktopCredit);
+		mocks.waves.mock.calls[1][1].onTone('#141414'); await flush();
+		expect(desktopCredit.style.color).toBe('#141414');
 		expect(controllers[0].destroy).toHaveBeenCalledOnce();
 		expect(controllers[1].destroy).not.toHaveBeenCalled();
+		const rootObserver = observers.find(item => item.targets.has(page.root));
+		if (!rootObserver) throw new Error('The entrance root must have an active resize observer before unmount');
 		page.unmount();
 		expect(controllers[1].destroy).toHaveBeenCalledOnce();
-		expect(observers.at(-1)!.disconnect).toHaveBeenCalled();
+		expect(rootObserver.disconnect).toHaveBeenCalled();
 		expect(frames.size).toBe(0);
 	});
 
 	test('opens the federation page, disables the underlying controls and restores focus on back', async () => {
 		const page = await mount();
+		await selectEntrancePanel(page.root, 'apps');
 		const help = button(page.root, 'Hataskeyと連合について');
 		help.focus(); help.click();
 		await flush(); await frame(); await frame();
@@ -252,6 +375,7 @@ describe('welcome entrance integration', () => {
 		expect(detail.inert).toBe(false);
 		expect(detail.querySelector('[data-federation-detail]')).not.toBeNull();
 		expect(page.root.querySelector<HTMLElement>('.peek-timeline')!.inert).toBe(true);
+		expect(page.root.querySelector('.peek-credit')?.getAttribute('aria-hidden')).toBe('true');
 		expect(button(page.root, 'HataGoes').closest('[inert]')).not.toBeNull();
 		expect(button(page.root, 'ログイン').closest('[inert]')).not.toBeNull();
 		expect(window.document.activeElement).toBe(detail);
@@ -260,12 +384,14 @@ describe('welcome entrance integration', () => {
 		expect(detail.inert).toBe(true);
 		expect(detail.getAttribute('aria-hidden')).toBe('true');
 		expect(page.root.querySelector<HTMLElement>('.peek-timeline')!.inert).toBe(false);
+		expect(page.root.querySelector('.peek-credit')?.getAttribute('aria-hidden')).toBe('false');
 		expect(button(page.root, 'HataGoes').closest('[inert]')).toBeNull();
 		expect(window.document.activeElement).toBe(help);
 	});
 
 	test('opens each app from the desktop launcher without routing to authenticated app data', async () => {
 		const page = await mount();
+		await selectEntrancePanel(page.root, 'apps');
 		for (const [label, id] of [['HataGoes', 'hatagoes'], ['Hatask', 'hatask'], ['Hatady', 'hatady'], ['HataFeed', 'hatafeed']]) {
 			button(page.root, label).click();
 			await flush(); await frame(); await frame();
@@ -278,7 +404,66 @@ describe('welcome entrance integration', () => {
 		expect(mocks.pushByPath).not.toHaveBeenCalled();
 	});
 
-	test('keeps collapsed language/menu and mobile sheet content out of keyboard navigation', async () => {
+	test.each([390, 1280])('preserves the selected entrance panel across layouts and app detail navigation from %ipx', async initialWidth => {
+		const page = await mount(initialWidth);
+		expect(entrancePanel(page.root, 'login').inert).toBe(false);
+		expect(entrancePanel(page.root, 'login').getAttribute('aria-hidden')).toBe('false');
+		expect(entrancePanel(page.root, 'apps').inert).toBe(true);
+		expect(entrancePanel(page.root, 'apps').getAttribute('aria-hidden')).toBe('true');
+		await selectEntrancePanel(page.root, 'apps');
+		expect(entrancePanel(page.root, 'login').inert).toBe(true);
+		await page.resize(initialWidth === 390 ? 1280 : 390);
+		expect(entrancePanel(page.root, 'apps').inert).toBe(false);
+		expect(entrancePanel(page.root, 'apps').getAttribute('aria-hidden')).toBe('false');
+		expect(entrancePanel(page.root, 'login').inert).toBe(true);
+		expect(entrancePanel(page.root, 'login').getAttribute('aria-hidden')).toBe('true');
+		const app = button(entrancePanel(page.root, 'apps'), 'HataGoes');
+		expect(app.closest('[inert]')).toBeNull();
+		app.focus(); app.click(); await flush(); await frame(); await frame();
+		const detail = page.root.querySelector<HTMLElement>('.peek-detail');
+		if (!detail) throw new Error('The app detail must be mounted');
+		expect(detail.inert).toBe(false);
+		expect(app.closest('[inert]')).not.toBeNull();
+		button(detail, '戻る').click(); await flush(); await frame();
+		expect(detail.inert).toBe(true);
+		expect(entrancePanel(page.root, 'apps').inert).toBe(false);
+		expect(app.closest('[inert]')).toBeNull();
+		expect(window.document.activeElement).toBe(app);
+		await selectEntrancePanel(page.root, 'login');
+		await page.resize(initialWidth);
+		expect(entrancePanel(page.root, 'login').inert).toBe(false);
+		expect(entrancePanel(page.root, 'apps').inert).toBe(true);
+		expect(button(entrancePanel(page.root, 'login'), 'ログイン').closest('[inert]')).toBeNull();
+	});
+
+	test('preserves a settled mobile scroll selection when the desktop entrance mounts', async () => {
+		const page = await mount(390);
+		const viewport = page.root.querySelector<HTMLElement>('[data-entrance-viewport]');
+		if (!viewport) throw new Error('The mobile entrance must have a scroll viewport');
+		viewport.scrollLeft = viewport.clientWidth;
+		viewport.dispatchEvent(new Event('scroll'));
+		await vi.advanceTimersByTimeAsync(200); await flush();
+		expect(entrancePanel(page.root, 'apps').inert).toBe(false);
+		expect(page.root.querySelector('[data-entrance-dot="1"]')?.getAttribute('aria-pressed')).toBe('true');
+		await page.resize(1280);
+		expect(entrancePanel(page.root, 'apps').inert).toBe(false);
+		expect(entrancePanel(page.root, 'login').inert).toBe(true);
+		expect(button(page.root, 'ログインを表示')).toBeTruthy();
+	});
+
+	test.each([390, 1280])('updates panel control language while retaining the selected Apps panel at %ipx', async initialWidth => {
+		const page = await mount(initialWidth);
+		await selectEntrancePanel(page.root, 'apps');
+		button(page.root, '言語を選択').click(); await flush();
+		button(page.root, 'EEnglish').click(); await flush();
+		expect(entrancePanel(page.root, 'apps').inert).toBe(false);
+		expect(button(page.root, 'Show login')).toBeTruthy();
+		await selectEntrancePanel(page.root, 'login');
+		expect(button(entrancePanel(page.root, 'login'), 'Log in').closest('[inert]')).toBeNull();
+		expect(button(page.root, 'Show Hataskey Apps')).toBeTruthy();
+	});
+
+	test('keeps collapsed language/menu and the inactive mobile entrance panel out of keyboard navigation', async () => {
 		const page = await mount(390);
 		const language = button(page.root, '言語を選択');
 		language.click(); await flush();
@@ -294,11 +479,10 @@ describe('welcome entrance integration', () => {
 		expect(mocks.setItem).toHaveBeenCalledWith('lang', 'ja-JP');
 		const app = button(page.root, 'HataGoes');
 		expect(app.closest('[inert]')).not.toBeNull();
-		// Select the description button, not the menu trigger in the top rail.
-		const description = button(page.root, 'テスト用のサーバーです。');
-		description.click(); await flush();
+		await selectEntrancePanel(page.root, 'apps');
 		expect(app.closest('[inert]')).toBeNull();
-		expect(description.getAttribute('aria-expanded')).toBe('true');
+		expect(entrancePanel(page.root, 'login').inert).toBe(true);
+		expect(page.root.querySelector('[data-entrance-dot="1"]')?.getAttribute('aria-pressed')).toBe('true');
 	});
 
 	test('routes tools through the existing menu and dismisses a popup on an outside pointer', async () => {
@@ -365,12 +549,12 @@ describe('welcome entrance integration', () => {
 		expect(cards[1].style.transform).toBe('');
 	});
 
-	test.each([390, 1280])('opens configured policies directly from the %ipx menu', async width => {
+	test.each([390, 1280])('opens configured policies directly from the %ipx menu', async initialWidth => {
 		instance.tosUrl = '/terms';
 		instance.privacyPolicyUrl = 'https://policy.example/privacy';
 		instance.impressumUrl = 'http://operator.example/about';
-		const open = vi.spyOn(window, 'open').mockReturnValue(null);
-		const page = await mount(width);
+		const openWindow = vi.spyOn(window, 'open').mockReturnValue(null);
+		const page = await mount(initialWidth);
 		for (const [label, url] of [
 			['利用規約', 'https://hataskey.test/terms'],
 			['プライバシーポリシー', 'https://policy.example/privacy'],
@@ -380,7 +564,7 @@ describe('welcome entrance integration', () => {
 			const policy = button(page.root, label);
 			expect(policy.closest('[inert]')).toBeNull();
 			policy.click(); await flush();
-			expect(open).toHaveBeenLastCalledWith(url, '_blank', 'noopener,noreferrer');
+			expect(openWindow).toHaveBeenLastCalledWith(url, '_blank', 'noopener,noreferrer');
 			expect(button(page.root, 'サーバーメニュー').getAttribute('aria-expanded')).toBe('false');
 		}
 		expect(page.root.textContent).not.toContain('法的リンク');
@@ -405,6 +589,7 @@ describe('welcome entrance integration', () => {
 		expect(mocks.popup.mock.calls[0][0].name).toBe('ExistingSigninDialog');
 		expect(mocks.popup.mock.calls[0][1]).toEqual({ autoSet: true });
 		expect(page.root.inert).toBe(true);
+		expect(page.root.querySelector('.peek-credit')?.closest('[inert]')).toBe(page.root);
 		mocks.closed!(); await flush();
 		expect(page.root.inert).toBe(false);
 		expect(mocks.dispose).toHaveBeenCalledOnce();
@@ -422,26 +607,61 @@ describe('welcome entrance integration', () => {
 		expect(page.root.inert).toBe(false);
 	});
 
-	test.each([390, 1280])('opens the existing Hataskey information route from the %ipx menu', async width => {
-		const page = await mount(width);
+	test('returns to the login panel when an auth dialog closes after its timeline trigger is removed by resizing', async () => {
+		const page = await mount();
+		await selectEntrancePanel(page.root, 'apps');
+		const timeline = page.root.querySelector('.peek-timeline');
+		if (!timeline) throw new Error('The desktop timeline must exist');
+		const trigger = button(timeline, 'ログイン');
+		trigger.focus(); trigger.click(); await flush();
+		expect(mocks.popup).toHaveBeenCalledOnce();
+		await page.resize(390);
+		expect(trigger.isConnected).toBe(false);
+		expect(entrancePanel(page.root, 'apps').inert).toBe(false);
+		mocks.closed!(); await flush(); await frame();
+		expect(page.root.inert).toBe(false);
+		expect(entrancePanel(page.root, 'login').inert).toBe(false);
+		expect(entrancePanel(page.root, 'apps').inert).toBe(true);
+		expect(window.document.activeElement).toBe(button(entrancePanel(page.root, 'login'), 'ログイン'));
+		expect(window.document.activeElement?.closest('[inert]')).toBeNull();
+	});
+
+	test.each([390, 1280])('opens the existing Hataskey information route from the %ipx menu', async initialWidth => {
+		const page = await mount(initialWidth);
 		button(page.root, 'サーバーメニュー').click(); await flush();
 		button(page.root, 'Hataskeyについて').click(); await flush();
 		expect(mocks.pushByPath).toHaveBeenCalledExactlyOnceWith('/about-misskey');
 		expect(button(page.root, 'サーバーメニュー').getAttribute('aria-expanded')).toBe('false');
 	});
 
-	test.each([390, 1280])('keeps the registration notice above the auth buttons and reacts to all modes at %ipx', async width => {
-		const page = await mount(width);
+	test.each([390, 1280])('keeps the registration notice above the auth buttons and reacts to all modes at %ipx', async initialWidth => {
+		const page = await mount(initialWidth);
 		expect(page.root.querySelector('.peek-registration-notice')).toBeNull();
 		instance.disableRegistration = true; await flush();
 		const notice = page.root.querySelector<HTMLElement>('.peek-registration-notice')!;
-		expect(notice.textContent).toBe('招待コードをお持ちでない方も、参加申請を行うことでサーバーに登録できます。');
-		expect(notice.nextElementSibling?.querySelector('[data-auth-action="login"]')).toBe(page.root.querySelector('[data-auth-action="login"]'));
+		expect(notice.textContent).toBe('招待コードをお持ちでない方も、\n参加申請を行うことでサーバーに登録できます');
+		expect(notice.querySelector('i')).toBeNull();
+		const summary = notice.closest<HTMLElement>('#peek-server-summary');
+		if (initialWidth === 390) {
+			expect(summary?.inert).toBe(true);
+			expect(summary?.getAttribute('aria-hidden')).toBe('true');
+			expect(button(page.root, '参加する').hasAttribute('aria-describedby')).toBe(false);
+			button(page.root, 'サーバー紹介').click(); await flush();
+			expect(summary?.inert).toBe(false);
+		}
+		const beforeActions = initialWidth === 1280 ? notice.nextElementSibling : summary;
+		if (initialWidth === 1280) expect(beforeActions?.classList.contains('peek-stats')).toBe(true);
+		expect(beforeActions?.nextElementSibling?.querySelector('[data-auth-action="login"]')).toBe(page.root.querySelector('[data-auth-action="login"]'));
 		expect(button(page.root, '参加する').getAttribute('aria-describedby')).toBe(notice.id);
 		expect(button(page.root, '参加する').disabled).toBe(false);
 		button(page.root, '参加する').click(); await flush();
 		expect(mocks.popup.mock.calls.at(-1)![0].name).toBe('ExistingSignupDialog');
 		mocks.closed!(); await flush();
+		if (initialWidth === 390) {
+			button(page.root, 'サーバー紹介').click(); await flush();
+			expect(summary?.inert).toBe(true);
+			expect(button(page.root, '参加する').hasAttribute('aria-describedby')).toBe(false);
+		}
 		instance.registrationClosed = true; await flush();
 		expect(notice.textContent).toBe('このサーバーは現在未開放です');
 		expect(button(page.root, '新規受付停止中').disabled).toBe(true);

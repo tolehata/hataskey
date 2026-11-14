@@ -3,8 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { compileStyleAsync, parse } from '@vue/compiler-sfc';
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import WelcomeAppPage from './WelcomeAppPage.vue';
 import WelcomeAppMark from './WelcomeAppMark.vue';
 import type { WelcomeAppId } from './welcome-app-page.js';
@@ -23,6 +26,28 @@ const frames = new Map<number, FrameRequestCallback>();
 let nextFrame = 0;
 let media: EventTarget & { matches: boolean };
 let animateDescriptor: PropertyDescriptor | undefined;
+let paletteCss: string;
+
+beforeAll(async () => {
+	const previewFilename = resolve(process.cwd(), 'src/pages/welcome-peek/WelcomeAppPage.vue');
+	const previewStyle = parse(readFileSync(previewFilename, 'utf8')).descriptor.styles.find(block => block.scoped);
+	if (!previewStyle) throw new Error('The app preview must expose its palette styles');
+	const themeFilename = resolve(process.cwd(), 'src/components/hatask/hatask-themes.scss');
+	const themes = await compileStyleAsync({ source: readFileSync(themeFilename, 'utf8'), filename: themeFilename, id: 'welcome-themes', preprocessLang: 'scss' });
+	const preview = await compileStyleAsync({ source: previewStyle.content, filename: previewFilename, id: 'welcome-preview' });
+	expect(themes.errors).toEqual([]);
+	expect(preview.errors).toEqual([]);
+	paletteCss = themes.code + '\n' + preview.code;
+});
+
+function installPaletteCss() {
+	// Use the production rules because Vitest omits stylesheet rendering by
+	// default. This exercises CSS token selection, not browser layout or pixels.
+	const style = window.document.createElement('style');
+	style.textContent = paletteCss;
+	window.document.head.append(style);
+	cleanups.push(() => style.remove());
+}
 
 class TestResizeObserver implements ResizeObserver {
 	private elements: Element[] = [];
@@ -30,10 +55,13 @@ class TestResizeObserver implements ResizeObserver {
 	unobserve = vi.fn();
 	disconnect = vi.fn();
 	constructor(private readonly callback: ResizeObserverCallback) { observers.push(this); }
-	measure(width: number, contentHeight?: number) {
+	measure(width: number, contentHeight?: number, previewHeight = 820) {
 		const element = this.elements[0];
 		if (!element) throw new Error('The preview must observe its actual container.');
 		Object.defineProperty(element, 'clientWidth', { configurable: true, value: width });
+		const preview = this.elements.find(item => item.classList.contains('previewPalette'));
+		if (!preview) throw new Error('The preview must observe the height left after its explanation.');
+		Object.defineProperty(preview, 'clientHeight', { configurable: true, value: previewHeight });
 		const content = this.elements.find(item => item.hasAttribute('data-preview-scroll'));
 		if (content && contentHeight != null) Object.defineProperty(content, 'clientHeight', { configurable: true, value: contentHeight });
 		this.callback([], this);
@@ -246,6 +274,106 @@ describe('Welcome app preview interactions', () => {
 		expect(button(element, '刷').getAttribute('aria-pressed')).toBe('true');
 	});
 
+	test.each([
+		['暁', 'akatsuki', '#fff3ec', '#211825', '#2b1f2c', '#f6ecf3'],
+		['苔', 'koke', '#e7eee2', '#142018', '#203326', '#edf3e7'],
+		['季', 'kisetsu', '#f4f1ea', '#17140f', '#211d18', '#f1ece1'],
+		['花信', 'kashin', '#fff5e6', '#1b1726', '#25201c', '#fbf3e6'],
+		['刷', 'suri', '#efe7d4', '#14141f', '#1a1a2e', '#ece7dc'],
+		['ハタキュ', 'hatakyu', '#c9975f', '#4a3a2b', '#3b2a1c', '#f4ece0'],
+	])('HataGoes %s follows light-dark-light without remounting its sample or resetting the selected theme', async (name, id, lightBg, darkBg, lightFg, darkFg) => {
+		installPaletteCss();
+		const { element, state } = mount();
+		await flush();
+		const palette = element.querySelector<HTMLElement>('.previewPalette');
+		const home = element.querySelector<HTMLElement>('[data-welcome-goes-home]');
+		if (!palette || !home) throw new Error('The home sample and its palette must mount');
+		button(home, 'きもちをいいで記録').click();
+		button(home, '水をあげる').click();
+		button(element, '設定').click(); await flush();
+		button(element, name).click(); await flush();
+		for (const dark of [false, true, false]) {
+			state.dark = dark; await flush();
+			expect(element.querySelector('.previewPalette')).toBe(palette);
+			expect(element.querySelector('[data-welcome-goes-home]')).toBe(home);
+			expect(palette.dataset.hataskTheme).toBe(id);
+			expect(palette.dataset.hataskMode).toBe(dark ? 'dark' : 'light');
+			expect(palette.style.colorScheme).toBe(dark ? 'dark' : 'light');
+			expect(window.getComputedStyle(palette).getPropertyValue('--bg').trim()).toBe(dark ? darkBg : lightBg);
+			// Happy DOM resolves inherited variables in color but does not expose
+			// them through the descendant's custom-property getter.
+			expect(window.getComputedStyle(home).color).toBe(dark ? darkFg : lightFg);
+			expect(button(element, name).getAttribute('aria-pressed')).toBe('true');
+			expect(button(home, 'きもちをいいで記録').getAttribute('aria-pressed')).toBe('true');
+			expect(button(home, '水やり済み').disabled).toBe(true);
+		}
+		expect(accountIO.api).not.toHaveBeenCalled();
+		expect(accountIO.write).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		['暁', '#fff3ec', 'linear-gradient(135deg,#4e2836,#1b1424,#291c33)'],
+		['苔', '#e7eee2', '#142018'],
+		['季', '#f4f1ea', '#17140f'],
+		['花信', '#fff5e6', '#1b1726'],
+		['刷', '#efe7d4', '#14141f'],
+		['ハタキュ', '#c9975f', '#4a3a2b'],
+	])('Hatask %s follows light-dark-light while preserving its selected screen and recorded ToDo', async (name, lightBg, darkBg) => {
+		const { element, state } = mount({ app: 'hatask' });
+		await flush();
+		button(screenNav(element), 'ToDo').click(); await flush();
+		const todo = button(element, '読みかけの本を返す', false);
+		todo.click();
+		button(element, '設定').click(); await flush();
+		button(element, name).click(); await flush();
+		const palette = element.querySelector<HTMLElement>('.previewPalette');
+		if (!palette) throw new Error('The Hatask preview palette must mount');
+		for (const dark of [false, true, false]) {
+			state.dark = dark; await flush();
+			expect(element.querySelector('.previewPalette')).toBe(palette);
+			expect(palette.style.colorScheme).toBe(dark ? 'dark' : 'light');
+			expect(palette.style.getPropertyValue('--bg')).toBe(dark ? darkBg : lightBg);
+			expect(palette.style.getPropertyValue('--bg-image')).toBe('none');
+			expect(button(element, name).getAttribute('aria-pressed')).toBe('true');
+			expect(button(screenNav(element), 'ToDo').getAttribute('aria-pressed')).toBe('true');
+			expect(button(element, '読みかけの本を返す', false)).toBe(todo);
+			expect(todo.querySelector('.ti-square-check-filled')).not.toBeNull();
+		}
+	});
+
+	test.each(['hatady', 'hatafeed'] as const)('%s follows time-of-day palette changes without resetting the active screen', async appId => {
+		const { element, state } = mount({ app: appId });
+		await flush();
+		const tab = appId === 'hatady' ? '記録' : 'イシュー';
+		button(screenNav(element), tab).click(); await flush();
+		const palette = element.querySelector<HTMLElement>('.previewPalette');
+		if (!palette) throw new Error('The activity preview palette must mount');
+		for (const dark of [false, true, false]) {
+			state.dark = dark; await flush();
+			expect(element.querySelector('.previewPalette')).toBe(palette);
+			expect(palette.style.colorScheme).toBe(dark ? 'dark' : 'light');
+			expect(palette.style.getPropertyValue('--bg')).toBe(dark ? '#192321' : '#eef2f3');
+			expect(palette.style.getPropertyValue('--sf')).toBe(dark ? '#25312d' : '#ffffff');
+			expect(palette.style.getPropertyValue('--fg')).toBe(dark ? '#e7eeea' : '#263b35');
+			expect(button(screenNav(element), tab).getAttribute('aria-pressed')).toBe('true');
+		}
+	});
+
+	test.each(['hatagoes', 'hatask', 'hatady', 'hatafeed'] as const)('%s fills the measured preview width on both sides of the mobile layout boundary', async appId => {
+		const { element, observer } = mount({ app: appId, dark: true }, 320);
+		await flush();
+		const palette = element.querySelector<HTMLElement>('.previewPalette');
+		if (!palette) throw new Error('The app preview palette must mount');
+		for (const width of [320, 390, 420, 600, 699, 736, 850, 1024]) {
+			observer.measure(width, 300, 400); await flush();
+			const shell = palette.firstElementChild as HTMLElement;
+			// Explicit mocked dimensions verify the layout contract, not browser
+			// geometry. The old fixed 390px shell left 30/210/309px unpainted.
+			expect(parseFloat(shell.style.width) * Number(shell.style.zoom)).toBeCloseTo(width, 5);
+			expect(Math.abs(parseFloat(shell.style.height) * Number(shell.style.zoom) - 400)).toBeLessThan(1);
+		}
+	});
+
 	test('the real overview chooses density and workspace from the actual preview area', async () => {
 		const { element, observer } = mount({}, 1100);
 		await flush();
@@ -257,7 +385,9 @@ describe('Welcome app preview interactions', () => {
 		expect(element.querySelector('[data-workspace-todos]')).not.toBeNull();
 		expect(element.querySelector('[aria-label="Favorite App"] [data-hata-feature]')).not.toBeNull();
 		expect((palette.firstElementChild as HTMLElement).style.zoom).toBe('1');
-		observer.measure(1100, 440); await flush();
+		expect((palette.firstElementChild as HTMLElement).style.height).toBe('820px');
+		observer.measure(1100, 440, 560); await flush();
+		expect((palette.firstElementChild as HTMLElement).style.height).toBe('560px');
 		expect(overview().dataset.workspace).toBe('false');
 		expect(element.querySelector('[data-home-workspace]')?.hasAttribute('inert')).toBe(true);
 		observer.measure(850, 600); await flush();
@@ -270,6 +400,20 @@ describe('Welcome app preview interactions', () => {
 		expect(overview().dataset.narrow).toBe('true');
 		expect(overview().dataset.workspace).toBe('false');
 		expect(element.querySelectorAll('[data-selected-ritual]')).toHaveLength(2);
+		// Width scaling remains unchanged; every app now receives the measured
+		// remaining height instead of a fixed 660/680/820px screen.
+		observer.measure(358, 200, 340); await flush();
+		for (const name of ['Hatask', 'Hatady', 'HataFeed', 'ホーム']) {
+			element.querySelector<HTMLButtonElement>(`.previewMobileNav button[aria-label="${name}"]`)!.click();
+			await flush();
+			const shell = palette.firstElementChild as HTMLElement;
+			expect(Math.abs(parseFloat(shell.style.height) * Number(shell.style.zoom) - 340)).toBeLessThan(1);
+			expect(element.querySelectorAll('.previewFeatures > li')).toHaveLength(4);
+			expect(button(element, '戻る')).not.toBeNull();
+		}
+		observer.measure(358, 140, 280); await flush();
+		expect((palette.firstElementChild as HTMLElement).style.height).toBe('280px');
+		expect(element.querySelectorAll('.previewMobileNav button')).toHaveLength(5);
 	});
 
 	test('schedule, issues, favorites and the app directory stay inside the anonymous preview', async () => {

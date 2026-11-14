@@ -175,16 +175,16 @@ describe('Welcome federation detail', () => {
 		element.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
 		await nextTick();
 		const paragraphs = Array.from(element.querySelectorAll('[role="region"] p'));
-		const lines = paragraphs.map((paragraph, index) => {
-			expect(paragraph.querySelectorAll('br')).toHaveLength(index === 0 ? 1 : 2);
-			return paragraph.innerHTML.split('<br>').map(html => {
+		const lines = paragraphs.map(paragraph => {
+			expect(paragraph.querySelectorAll('br')).toHaveLength(2);
+			return paragraph.innerHTML.split(/<br\b[^>]*>/u).map(html => {
 				const content = window.document.createElement('div');
 				content.innerHTML = html;
 				return content.textContent;
 			});
 		});
 		expect(lines).toEqual([
-			['メールは、使うサービスが違っても送り合えますよね。', 'SNSでも、みんなが同じサーバーに集まらなくても会話できる。そんなつながり方が「連合」です'],
+			['メールは、使うサービスが違っても送り合えますよね。', 'SNSでも、みんなが同じサーバーに集まらなくても会話できる。', 'そんなつながり方が「連合」です'],
 			['サーバーは、集まる人やルールがそれぞれ違う居場所。', 'ActivityPubは、その間で投稿や返信を届け合うための共通の仕組みです。', 'こうしてつながる世界全体を「Fediverse（フェディバース）」と呼びます'],
 		]);
 		for (const block of element.querySelectorAll('h2, p')) expect(block.textContent?.trim().endsWith('。')).toBe(false);

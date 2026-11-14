@@ -21,7 +21,7 @@ type PreviewState = {
 	done: Record<number, boolean>; mood: number; meals: Record<number, boolean>;
 	watered: boolean; readOnce: boolean; open: RitualId | null;
 	taskTab: number; focus: PaneId | null; hyTab: number; feedTab: number;
-	rec: number; added: number; agreed: Record<number, boolean>; w: number; contentWidth: number; contentHeight: number;
+	rec: number; added: number; agreed: Record<number, boolean>; w: number; previewHeight: number; contentWidth: number; contentHeight: number;
 };
 type PreviewProps = {
 	app: WelcomeAppId; lang: 'ja' | 'en'; dark: boolean; active: boolean; motion: boolean;
@@ -32,11 +32,12 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 	const state = reactive<PreviewState>({
 		view: null, theme: 0, homeTheme: 0, settings: false, done: { 2: true }, mood: 0,
 		meals: { 0: true }, watered: false, readOnce: false, open: null,
-		taskTab: 0, focus: null, hyTab: 0, feedTab: 0, rec: 0, added: 0, agreed: {}, w: 0, contentWidth: 0, contentHeight: 0,
+		taskTab: 0, focus: null, hyTab: 0, feedTab: 0, rec: 0, added: 0, agreed: {}, w: 0, previewHeight: 0, contentWidth: 0, contentHeight: 0,
 	});
 	const root = ref<HTMLElement>();
 	const heading = ref<HTMLElement>();
 	const mockWrap = ref<HTMLElement>();
+	const previewFrame = ref<HTMLElement>();
 	const scroller = ref<HTMLElement>();
 	const animations = new Set<Animation>();
 	const headingAnimations = new Set<Animation>();
@@ -138,6 +139,8 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 		const measure = () => {
 			const width = element.clientWidth;
 			if (width > 0 && Math.abs(width - state.w) > 1) state.w = width;
+			const previewHeight = previewFrame.value?.clientHeight ?? 0;
+			if (previewHeight > 0 && Math.abs(previewHeight - state.previewHeight) > 1) state.previewHeight = previewHeight;
 			const contentWidth = scroller.value?.clientWidth ?? 0;
 			if (contentWidth > 0 && Math.abs(contentWidth - state.contentWidth) > 1) state.contentWidth = contentWidth;
 			const height = scroller.value?.clientHeight ?? 0;
@@ -146,6 +149,7 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 		measure();
 		observer = new ResizeObserver(measure);
 		observer.observe(element);
+		if (previewFrame.value) observer.observe(previewFrame.value);
 		if (scroller.value) observer.observe(scroller.value);
 		if (props.active) { stagger(root.value); playHeading(); }
 	});
@@ -194,14 +198,17 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 
 		const narrow = s.w > 0 && (isHome ? s.w <= 850 : s.w < 700), wide = !narrow;
 		const homeTablet = isHome && wide && s.w <= 1100;
-		const inner = isHome ? s.w || 1100 : narrow ? 390 : Math.max(s.w || 1100, 1060);
+		const inner = isHome ? s.w || 1100 : narrow ? Math.max(s.w, 390) : Math.max(s.w || 1100, 1060);
 		const zoom = isHome ? 1 : s.w ? Math.min(1, s.w / inner) : 1;
-		const outerH = narrow ? 660 : isHome ? 820 : 680;
+		// The surrounding explanation keeps its natural size; the preview uses the
+		// remaining grid row instead of adding a fixed screen height to the page.
+		const outerH = s.previewHeight;
+		const previewHeight = outerH > 0 ? Math.round(outerH / zoom) + 'px' : '100%';
 		const m = narrow
-			? { inner: inner + 'px', height: Math.round(outerH / zoom) + 'px', headCols: 'minmax(0,1fr) auto', headPad: '8px 6px 4px', brandSize: '21px', setMargin: '0 12px 8px', navPad: '2px 8px 8px', bodyPad: '6px 12px 86px',
+			? { inner: inner + 'px', height: previewHeight, headCols: 'minmax(0,1fr) auto', headPad: '8px 6px 4px', brandSize: '21px', setMargin: '0 12px 8px', navPad: '2px 8px 8px', bodyPad: '6px 12px 86px',
 							launchOrder: 1, launchPad: '14px', launchH: '1 1 100%', launchCols: 4, cDaily: 'span 12', rDaily: 'auto', dailyPad: '18px 16px 6px', greetSize: '19px', cWide: 'span 12', cHalf: 'span 12',
 							bodyDir: 'column', taskGap: '12px', sideW: 'auto', s8: 'span 12', s4: 'span 12', s6: 'span 12', recTitle: '19px', feedCols: 1 }
-			: { inner: inner + 'px', height: Math.round(outerH / zoom) + 'px', headCols: 'minmax(0,1fr) auto minmax(0,1fr)', headPad: '14px 24px 8px', brandSize: '24px', setMargin: '0 24px 8px', navPad: '2px 24px 12px', bodyPad: '8px 24px 28px',
+			: { inner: inner + 'px', height: previewHeight, headCols: 'minmax(0,1fr) auto minmax(0,1fr)', headPad: '14px 24px 8px', brandSize: '24px', setMargin: '0 24px 8px', navPad: '2px 24px 12px', bodyPad: '8px 24px 28px',
 							launchOrder: -1, launchPad: '12px 18px 12px 22px', launchH: '0 0 118px', launchCols: 12, cDaily: 'span 5', rDaily: 'span 2', dailyPad: '22px 24px', greetSize: '22px', cWide: 'span 7', cHalf: 'span 6',
 							bodyDir: 'row', taskGap: '20px', sideW: '280px', s8: 'span 8', s4: 'span 4', s6: 'span 6', recTitle: '25px', feedCols: 3 };
 		if (isHome) {
@@ -241,7 +248,8 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 		const k = hyApp ? HY : (dark ? { ...T[selectedTheme][2], ...T[selectedTheme][3] } : T[selectedTheme][2]);
 		const homeTheme = ['akatsuki', 'koke', 'kisetsu', 'kashin', 'suri', 'hatakyu'][s.homeTheme];
 		const themes = T.map(([name, color], i) => ({ name, color, on: i === selectedTheme, border: i === selectedTheme ? 'var(--ac)' : 'var(--rule)', pick: () => update(isHome ? { homeTheme: i } : { theme: i }) }));
-		const palette = isHome ? undefined : {
+		const palette = isHome ? { colorScheme: dark ? 'dark' : 'light' } : {
+			colorScheme: dark ? 'dark' : 'light', '--bg-image': 'none',
 			'--bg': k.bg, '--sf': k.surface, '--fg': k.fg, '--f2': k.fg2, '--rule': k.rule,
 			'--ac': k.accent, '--ai': k.accentInk, '--oa': k.onAccent, '--a2': k.accent2,
 			'--cr': k.cardR, '--kr': k.caseR, '--sh': k.shadow, '--fh': k.fontHead,
@@ -411,7 +419,7 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 											back: onBack };
 	});
 	watch(() => model.value.title, playHeading, { flush: 'post' });
-	return { model, root, heading, mockWrap, scroller };
+	return { model, root, heading, mockWrap, previewFrame, scroller };
 }
 
 export type WelcomeAppPreviewModel = ReturnType<typeof useWelcomeAppPreview>['model']['value'];
