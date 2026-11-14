@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { findHataskFlora, floraData, generateFlowerNickname, isRareHataskFlower, localizeFloraName, nameAdjectives } from './hatask-flora.js';
+import { getHataskFlowerImageId, getHataskFlowerImageSource } from './hatask-flower-image.js';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
@@ -52,6 +53,54 @@ function inputFixture(activeTab = { value: 'garden' }) {
 
 const nameInputProps = { title: '収穫', text: '名前', default: 'お花', minLength: 1, maxLength: 80 };
 beforeEach(() => { api.mockReset(); vi.resetModules(); });
+
+describe('Hatask flower image view projection', () => {
+	function viewFixture(entries: Record<string, unknown>[] = []) {
+		const flowerState = { value: { zukan: { entries } } };
+		return {
+			flowerState,
+			view: handler(pageScript, 'flowerView', {
+				flowerState, findHataskFlora, getHataskFlowerImageId, isRareHataskFlower, localizeFloraName,
+				localizeHanakotoba: (value: string) => value, stableHarvestedAt: (item: { harvestedAt: string }) => item.harvestedAt, formatFlowerDate: () => 'date',
+			}),
+		};
+	}
+
+	test.each(['ja-JP', 'en-US', 'zh-CN'])('a renamed migrated flower keeps its image before %s localization without changing stored identities', async locale => {
+		const previousLanguage = window.document.documentElement.lang;
+		window.document.documentElement.lang = locale;
+		try {
+			const entry = Object.freeze({ id: 'harvest', speciesId: 'legacy', name: 'ふわふわのバラ', nickname: '記念の花', emoji: '🌹', harvestedAt: '2026-11-13T00:00:00.000Z' });
+			const f = viewFixture([entry]);
+			const gallery = { value: [] as Record<string, unknown>[] };
+			const state = { flower: { name: '次の花' }, zukan: { entries: [entry] } };
+			await handler(pageScript, 'applyFlowerState', { flowerState: f.flowerState, flower: { value: null }, gallery })(state);
+			const projected = await f.view(gallery.value[0], true) as { speciesId: string; name: string };
+			expect(projected).toMatchObject({ speciesId: 'legacy-rose', name: entry.nickname });
+			expect(getHataskFlowerImageSource(projected)).toBe('/client-assets/hatask/flowers/legacy-rose.webp');
+			expect(gallery.value[0]).toMatchObject({ speciesId: 'legacy', name: entry.nickname });
+			expect(entry).toMatchObject({ speciesId: 'legacy', name: 'ふわふわのバラ' });
+			expect(f.flowerState.value).toBe(state);
+		} finally { window.document.documentElement.lang = previousLanguage; }
+	});
+
+	test('community images use only the authorized original name, never a same-ID owner record', async () => {
+		const f = viewFixture([{ id: 'shared', speciesId: 'legacy', name: '水晶草', emoji: '🔮' }]);
+		const item = Object.freeze({ id: 'shared', speciesId: 'legacy', speciesName: 'きらめくバラ', name: '記念の花', emoji: '🌹' });
+		const projected = await f.view(item, false) as { speciesId: string; name: string };
+		expect(projected).toMatchObject({ speciesId: 'legacy-rose', name: item.name });
+		expect(item.speciesId).toBe('legacy');
+	});
+
+	test.each([
+		{ speciesId: 'unsupported', speciesName: 'バラ', name: 'バラ', expected: null },
+		{ speciesId: 'legacy', speciesName: undefined, name: '記念の花', expected: null },
+		{ speciesId: 'sp2', speciesName: 'バラ', name: '記念の花', expected: 'sp2' },
+	])('preserves explicit identity and does not guess $speciesId from a nickname', async ({ expected, ...identity }) => {
+		const projected = await viewFixture().view({ id: 'flower', emoji: '🌹', ...identity }, false) as { speciesId: string; name: string };
+		expect(getHataskFlowerImageId(projected)).toBe(expected);
+	});
+});
 
 describe('Hatask current flower harvest and rarity integration', () => {
 	test('満開の花だけが収穫画面を開き、品種・レア・思い出を入力画面へ渡す', async () => {

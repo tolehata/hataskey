@@ -67,7 +67,7 @@ export interface HataskAkatsukiModel {
 	week?: { id: string; label: string; icon?: string; emoji?: string; description: string; today?: boolean; pending?: boolean }[];
 	mealSummary?: string;
 	meals?: { id: string; label: string; text: string; recorded: boolean; unavailable?: boolean }[];
-	flower?: { name: string; emoji?: string; progress?: number; detail?: string; watered?: boolean; rows?: { label: string; value: string }[]; buttons?: HataskAkatsukiButton[] } | null;
+	flower?: { speciesId?: string; name: string; emoji?: string; progress?: number; detail?: string; watered?: boolean; rows?: { label: string; value: string }[]; buttons?: HataskAkatsukiButton[] } | null;
 	streakLabel?: string;
 	rankLabel?: string;
 	eye?: { text: string; number?: string | number } | null;

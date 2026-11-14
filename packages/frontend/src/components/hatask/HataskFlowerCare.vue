@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 		<div v-if="!state" :class="$style.status" :role="error ? 'alert' : 'status'">{{ error ? copy.loadFailed : copy.loading }}<button v-if="error" type="button" :disabled="loading" @click="load">{{ i18n.ts._hata._hatask._planner.retry }}</button></div>
 		<template v-else>
 			<div :class="$style.growing">
-				<div :class="$style.ring" role="progressbar" :aria-label="copy.growth" :aria-valuenow="state.flower.progress" :aria-valuemin="0" :aria-valuemax="100"><svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="70"/><circle :class="$style.progress" cx="80" cy="80" r="70" :stroke-dashoffset="440 - 440 * state.flower.progress / 100"/></svg><HataskEmoji :emoji="state.flower.emoji" :class="$style.flowerArt"/></div>
+				<div :class="$style.ring" role="progressbar" :aria-label="copy.growth" :aria-valuenow="state.flower.progress" :aria-valuemin="0" :aria-valuemax="100"><svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="70"/><circle :class="$style.progress" cx="80" cy="80" r="70" :stroke-dashoffset="440 - 440 * state.flower.progress / 100"/></svg><HataskFlowerImage :flower="state.flower" :class="$style.flowerArt"/></div>
 				<div :class="$style.flowerCopy"><strong>{{ localizeFloraName(state.flower.name) }}</strong><p v-if="meaning">{{ copy.flowerMeaning }}: {{ localizeHanakotoba(meaning) }}</p><p :class="$style.remaining">{{ remaining }}</p><p>{{ i18n.tsx._hata._hatask._flowerCare.growthTotal({ progress: String(state.flower.progress), duration: duration(state.flower.totalMinutes) }) }}</p></div>
 				<button v-if="state.flower.progress >= 100" ref="harvestButton" type="button" :class="$style.harvest" :disabled="busy" @click="openBloom"><i class="ti ti-scissors" aria-hidden="true"></i><span>{{ copy.harvestAndName }}</span></button>
 			</div>
@@ -36,7 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
-import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import HataskWateringCan from './HataskWateringCan.vue';
 import HataskDropSources from './HataskDropSources.vue';
 import HataskFlowerIntro from './HataskFlowerIntro.vue';

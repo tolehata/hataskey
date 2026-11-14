@@ -13,7 +13,7 @@ import { hotkeyDirective } from '@/directives/hotkey.js';
 // the teleported dialog's focus and background inert lifecycle.
 vi.mock('@/os.js', () => ({ claimZIndex: vi.fn(() => 2000) }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { animation: false, menuStyle: 'auto', useBlurEffectForModal: false, removeModalBgColorForBlur: false } } }));
-vi.mock('@/components/HataskEmoji.vue', () => ({ default: { props: ['emoji'], render: () => h('span') } }));
+vi.mock('@/components/hatask/HataskFlowerImage.vue', () => ({ default: { props: ['flower'], render: () => h('span') } }));
 
 const mounted: { app: App<Element>; garden: HTMLElement }[] = [];
 

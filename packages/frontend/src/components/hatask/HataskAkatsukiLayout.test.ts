@@ -186,15 +186,15 @@ function observeTabMotion(container: ParentNode) {
 
 describe('HataskAkatsukiLayout', () => {
 	test.each([
-		['light', 'twemoji', '/twemoji/1f33c.svg'],
-		['dark', 'twemoji', '/twemoji/1f33c.svg'],
-		['light', 'native', '/twemoji/1f33c.svg'],
-		['dark', 'native', '/twemoji/1f33c.svg'],
-		['light', 'fluentEmoji', '/fluent-emoji/1f33c.png'],
-		['dark', 'fluentEmoji', '/fluent-emoji/1f33c.png'],
-	] as const)('季の %s・%s 設定でホームとサイドの同じ花を画像描画する', async (mode, style, expected) => {
+		['light', 'twemoji'],
+		['dark', 'twemoji'],
+		['light', 'native'],
+		['dark', 'native'],
+		['light', 'fluentEmoji'],
+		['dark', 'fluentEmoji'],
+	] as const)('季の %s・%s 設定でもホームとサイドに同じ種の生成画像を描画する', async (mode, style) => {
 		prefer.r.emojiStyle.value = style;
-		const model = { ...sideModel(), flower: { name: 'ヒナギク', emoji: '🌼', progress: 45 }, home: { ...adaptiveHome(), favorites: ['flower'] as HataskAkatsukiFavoriteId[] } };
+		const model = { ...sideModel(), flower: { speciesId: 'sp2', name: '大切なチューリップ', emoji: '🌼', progress: 45 }, home: { ...adaptiveHome(), favorites: ['flower'] as HataskAkatsukiFavoriteId[] } };
 		const { container } = await mountLayout({ mode, model });
 		container.classList.add('htk-root');
 		container.dataset.theme = 'kisetsu';
@@ -203,7 +203,7 @@ describe('HataskAkatsukiLayout', () => {
 		expect(flowers).toHaveLength(2);
 		for (const flower of flowers) {
 			expect(flower.tagName).toBe('IMG');
-			expect(flower.getAttribute('src')).toBe(expected);
+			expect(flower.getAttribute('src')).toBe('/client-assets/hatask/flowers/sp2.webp');
 			expect(flower.getAttribute('aria-hidden')).toBe('true');
 		}
 		expect(required(container, '.hak-side').textContent).not.toContain('🌼');

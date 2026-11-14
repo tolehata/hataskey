@@ -506,7 +506,7 @@
       <header class="htk-flower-heading"><div><h3 class="htk-sec-title">{{ i18n.ts._hata._hatask._records.archiveTitle }}</h3><p class="htk-flower-summary">{{ i18n.ts._hata._hatask._records.archiveDescription }}</p></div></header>
       <ul class="htk-record-archive-list">
         <li v-for="entry in flowerState.zukan.archivedEntries.slice(0, archiveVisibleCount)" :key="entry.id">
-          <details><summary><HataskEmoji :emoji="entry.emoji"/> {{ entry.nickname || entry.name }} <time :datetime="entry.harvestedAt">{{ entry.harvestedAt.slice(0, 10) }}</time></summary>
+          <details><summary><HataskFlowerImage :flower="entry"/> {{ entry.nickname || entry.name }} <time :datetime="entry.harvestedAt">{{ entry.harvestedAt.slice(0, 10) }}</time></summary>
             <dl><div><dt>{{ i18n.ts._hata._hatask._records.archiveName }}</dt><dd>{{ entry.name }}</dd></div>
             <div><dt>{{ i18n.ts._hata._hatask._records.archiveMeaning }}</dt><dd>{{ entry.hanakotoba }}</dd></div>
             <div><dt>{{ i18n.ts._hata._hatask._records.archiveMemory }}</dt><dd>{{ entry.memory?.join('、') || '—' }}</dd></div></dl>
@@ -706,6 +706,8 @@ import { versatileLang } from '@/utility/intl-const.js';
 import MkEarthquakeTicker from '@/components/MkEarthquakeTicker.vue';
 import HataFeedNotificationBody from '@/components/HataFeedNotificationBody.vue';
 import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
+import { getHataskFlowerImageId } from '@/utility/hatask-flower-image.js';
 import HataskFlowerStream from '@/components/hatask/HataskFlowerStream.vue';
 import HataskFlowerCare from '@/components/hatask/HataskFlowerCare.vue';
 import HataskFlowerFestival from '@/components/hatask/HataskFlowerFestival.vue';
@@ -1199,15 +1201,6 @@ function startTutFromTheme(){
   tutStep.value=0;showTutorial.value=true;
 }
 
-function openDrawingTool(){
-  showMobileNav.value=false;
-	  popup(defineAsyncComponent(()=>import('@/components/MkDrawingTool.vue')),{},{closed:()=>{showMobileNav.value=true}});
-}
-
-function openHataCard() {
-	cleanupHataskState();
-	routeRouter.push('/hatask/card-maker');
-}
 // ===== Hatask page swipe navigation =====
 
 function cleanupHataskState(preserveInput = props.embedded) {
@@ -1252,8 +1245,6 @@ function openHatalyze(){cleanupHataskState();routeRouter.push('/hatask/emotion-a
 // 旗鯖fork(v2): ホームのアプリ一覧(3テーマ共通データ)。short=短縮ラベル。color=季/花信のアイコン地色。
 const homeApps=computed(()=>{
   const a=[
-    { id: 'drawing', label: copy.appDrawing, short: copy.appDrawingShort, icon: 'ti ti-brush', color: '#7eb5b2', fn: openDrawingTool },
-		{ id: 'card', label: copy.appCardMaker, short: copy.appCardMakerShort, icon: 'ti ti-cards', color: '#e8a87c', fn: openHataCard },
 	{ id: 'studio', label: 'HataSideStudio', short: 'SideStudio', icon: 'ti ti-layout-sidebar-left-expand', color: '#8b7cf6', fn: openHataSideStudio },
 	{ id: 'whatsnew', label: copy.appWhatsNew, short: copy.appWhatsNewShort, icon: 'ti ti-news', color: '#5b8fd6', fn: openHataWhatsNew },
     { id: 'hatasettings', label: copy.appHataSettings, short: copy.appHataSettingsShort, icon: 'ti ti-flag', color: '#f472b6', fn: openHataSettings },
@@ -2872,7 +2863,7 @@ const mealSummaryMessage=computed(()=>{const c=mealTodayCount.value;if(c===0)ret
 
 // Garden
 type FlowerVisibility = 'public' | 'followers' | 'private';
-type CommunityFlower = { id: string; clientFlowerId?: string; emoji: string; name: string; hanakotoba?: string; harvestedAt: string; isOwner?: boolean; user?: Misskey.entities.UserLite };
+type CommunityFlower = { id: string; speciesId?: string; speciesName?: string; clientFlowerId?: string; emoji: string; name: string; hanakotoba?: string; harvestedAt: string; isOwner?: boolean; user?: Misskey.entities.UserLite };
 const flower = ref<HataskGrowingFlower>(createHataskGrowingFlower({ emoji: '🌱', name: 'わかば' }));
 const gallery=ref<any[]>([]);
 const flowerState = ref<HataskFlowerState | null>(null);
@@ -2917,14 +2908,20 @@ let activeFlowerCollection: { showing: ReturnType<typeof ref<boolean>>; kind: 'p
 const selectedCommunityFlowerId = ref<string | null>(null);
 let activeFlowerPopup: { showing: ReturnType<typeof ref<boolean>>; kind: FlowerStreamKind; id: string } | null = null;
 
-function flowerView(item: { id: string; emoji: string; name: string; hanakotoba?: string; speciesId?: string; harvestedAt?: string; date?: string }, isOwner: boolean, user?: Misskey.entities.UserLite): HataskFlowerView {
-	const species = findHataskFlora(item);
+function flowerView(item: { id: string; emoji: string; name: string; hanakotoba?: string; speciesId?: string; speciesName?: string; harvestedAt?: string; date?: string }, isOwner: boolean, user?: Misskey.entities.UserLite): HataskFlowerView {
+	// Resolve migrated flowers from their original name before displaying a nickname or translation.
+	// Keep this in the view so generated image IDs never become saved flower identities.
+	const speciesName = item.speciesId === 'legacy'
+		? (isOwner ? flowerState.value?.zukan.entries.find(entry => entry.id === item.id)?.name : item.speciesName)
+		: undefined;
+	const identity = speciesName ? { ...item, name: speciesName } : item;
+	const species = findHataskFlora(identity);
 	return {
-		id: item.id, emoji: item.emoji, name: localizeFloraName(item.name),
+		id: item.id, speciesId: getHataskFlowerImageId(identity) ?? item.speciesId, emoji: item.emoji, name: localizeFloraName(item.name),
 		variety: species ? localizeFloraName(species.name) : undefined,
 		hanakotoba: item.hanakotoba ? localizeHanakotoba(item.hanakotoba) : undefined,
 		harvestedAt: stableHarvestedAt(item), dateLabel: formatFlowerDate(item),
-		rare: isRareHataskFlower(item), isOwner, user,
+		rare: isRareHataskFlower(identity), isOwner, user,
 	};
 }
 
@@ -3711,7 +3708,7 @@ const akatsukiSnapshot = computed(() => buildHataskAkatsukiModel({
   todos: todos.value,
   moods: moods.value,
   meals: meals.value,
-  flower: { name: currentFlowerDisplayName.value, emoji: flower.value.emoji, progress: flower.value.progress, remaining: estimateRemaining.value },
+  flower: { name: currentFlowerDisplayName.value, speciesId: getHataskFlowerImageId(flower.value) ?? flower.value.speciesId, emoji: flower.value.emoji, progress: flower.value.progress, remaining: estimateRemaining.value },
   accountCreatedAt: $i?.createdAt,
   loginDays: loginDays.value,
   loginRanking: loginRanking.value,
@@ -3757,8 +3754,6 @@ function openAkatsukiApp(id: string): void {
   if (tabs.value.some(tab => tab.id === id)) { activeTab.value = id; return; }
   const actions: Record<string, () => void> = {
     settings: openHataskSettings,
-    drawing: openDrawingTool,
-    card: openHataCard,
     studio: openHataSideStudio,
     whatsnew: openHataWhatsNew,
     hatasettings: openHataSettings,
@@ -4282,7 +4277,7 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatask', {
 		if (!todos.value.some(todo => todo.id === id)) throw new Error('ToDo unavailable');
 		registerCompletedUndo(await toggleTodo(id));
 	},
-	openTool: tool => { if (tool === 'drawing-tool') openDrawingTool(); else openHataWhatsNew(); },
+	openTool: () => openHataWhatsNew(),
 	create: openGoesCapture,
 	// This owner already applies its own writes; do not rehydrate mutable arrays
 	// from a second load while an editor or storage transaction is in progress.
@@ -4482,9 +4477,10 @@ onUnmounted(() => unregisterHataGoes?.());
   [data-home-fit='true'] .htk-goes-launcher{margin-bottom:6px}
   [data-home-fit='true'] .htk-goes-launcher-row{gap:4px 8px;padding:6px 10px}
   [data-home-fit='true'] .htk-goes-launcher-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 4px}
-  [data-home-fit='true'] .htk-goes-launcher-grid button{gap:2px;min-width:44px;min-height:44px;padding:2px 0}
-  [data-home-fit='true'] .htk-goes-launcher-grid button>span{width:clamp(24px,4cqh,32px);height:clamp(24px,4cqh,32px);border-radius:10px}
-  [data-home-fit='true'] .htk-goes-launcher-grid button>span :deep([data-hata-feature]){max-width:100%;max-height:100%}
+  [data-home-fit='true'] .htk-goes-launcher-grid button{gap:4px;min-width:44px;min-height:44px;padding:2px 0}
+  [data-home-fit='true'] .htk-goes-launcher-grid button>span{--htk-launcher-icon-size:clamp(24px,4cqh,32px);flex:none;width:var(--htk-launcher-icon-size);height:var(--htk-launcher-icon-size);border-radius:10px}
+  /* Percentage limits resolve against the grid track, which can exceed this icon frame. */
+  [data-home-fit='true'] .htk-goes-launcher-grid button>span :deep([data-hata-feature]){max-width:var(--htk-launcher-icon-size);max-height:var(--htk-launcher-icon-size)}
   [data-home-fit='true'] .htk-goes-launcher-grid small{display:-webkit-box;min-height:2.4em;line-height:1.2;white-space:normal;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   [data-home-fit='true'] .htk-akatsuki-extra{padding:10px 12px}
 }

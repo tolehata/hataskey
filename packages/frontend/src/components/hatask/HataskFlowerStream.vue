@@ -53,10 +53,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<span :class="$style.activityName">{{ tile.flower.name }}</span>
 						<span :class="$style.date"><span>{{ harvestedLabel }} · </span><time :datetime="tile.flower.harvestedAt">{{ tile.flower.dateLabel }}</time></span>
 					</span>
-					<span :class="$style.activityFlower"><HataskEmoji :emoji="tile.flower.emoji"/><i v-if="tile.flower.rare" :class="$style.rare" class="ti ti-sparkles" aria-hidden="true"></i></span>
+					<span :class="$style.activityFlower"><HataskFlowerImage :flower="tile.flower"/><i v-if="tile.flower.rare" :class="$style.rare" class="ti ti-sparkles" aria-hidden="true"></i></span>
 				</template>
 				<template v-else>
-					<span :class="$style.art"><HataskEmoji :emoji="tile.flower.emoji"/><i v-if="tile.flower.rare" :class="$style.rare" class="ti ti-sparkles" aria-hidden="true"></i></span>
+					<span :class="$style.art"><HataskFlowerImage :flower="tile.flower"/><i v-if="tile.flower.rare" :class="$style.rare" class="ti ti-sparkles" aria-hidden="true"></i></span>
 					<span :class="$style.name">{{ tile.flower.name }}</span>
 					<span v-if="tile.flower.user" :class="$style.owner">
 						<MkAvatar :user="tile.flower.user" :class="$style.avatar" :forceShowDecoration="true" :link="false" :preview="false"/>
@@ -72,7 +72,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import type { HataskFlowerSelection, HataskFlowerView } from './hatask-flower-view.js';
-import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import MkAvatar from '@/components/global/MkAvatar.vue';
 import MkUserName from '@/components/global/MkUserName.vue';
 

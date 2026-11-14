@@ -6,7 +6,7 @@ HataSideStudio のサイドメニュー専用。元の Hatask お花ウィジェ
 <template>
 <button type="button" :class="$style.root" :data-size="props.size" @click="router.pushByPath(hatagoesUrl('/hatask?tab=garden'))">
 	<span :class="$style.ring" :style="{ '--progress': `${flower.progress * 3.6}deg` }" role="progressbar" :aria-valuenow="flower.progress" aria-valuemin="0" aria-valuemax="100">
-		<span><HataskEmoji :emoji="flower.emoji"/></span>
+		<span><HataskFlowerImage :flower="flower"/></span>
 	</span>
 	<span :class="$style.copy">
 		<small>{{ copy.growing }}</small>
@@ -29,7 +29,7 @@ import { useRouter } from '@/router.js';
 // 旗鯖fork: 単独の Hatask 画面は廃止したので、HataGoes の中の Hatask のおはなを開く。
 import { hatagoesUrl } from '@/utility/hatagoes-navigation.js';
 import { i18n } from '@/i18n.js';
-import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 
 const props = defineProps<{ size: 'small' | 'normal' | 'large' }>();
 const router = useRouter();

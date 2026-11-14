@@ -1,0 +1,17 @@
+Hataskey botanical image assets
+
+These original images were generated for Hataskey with OpenAI image generation
+on 2026-11-12 and 2026-11-13, without third-party reference artwork. They replace the Twemoji
+representations of Hatask flower species. They are distributed with Hataskey
+under the MIT License (see LICENSE.txt in this directory). This applies to all
+WebP images in this directory, including the previously generated images.
+The surrounding application source remains under its existing license.
+
+manifest.json records the original output file names and SHA-256 hashes,
+the distributed WebP hashes, dimensions, and conversion settings.
+The original generated PNG files are retained outside the source repository.
+The added images also record their individual generation prompts in the manifest.
+
+These images are decorative representations, not botanical identification
+material. Existing third-party emoji and icon credits elsewhere in Hataskey
+remain applicable to those separate assets.

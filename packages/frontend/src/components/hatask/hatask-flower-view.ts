@@ -8,6 +8,7 @@ import type * as Misskey from 'cherrypick-js';
 /** Localized display data; persisted flower records remain owned by Hatask. */
 export type HataskFlowerView = {
 	id: string;
+	speciesId?: string;
 	emoji: string;
 	name: string;
 	variety?: string;

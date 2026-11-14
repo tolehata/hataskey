@@ -11,6 +11,7 @@ import { ApiError } from '@/server/api/error.js';
 import { QueryService } from '@/core/QueryService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { HataskRecipeService } from '@/core/HataskRecipeService.js';
+import { getVisibleHataskFlowerSpecies } from '@/misc/hatask-flower-image-identity.js';
 import { canViewHataskEvent } from '@/server/api/endpoints/hatask/events/_visibility.js';
 import { packHataskEvent } from '@/server/api/endpoints/hatask/events/_shared.js';
 
@@ -79,9 +80,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (flower == null || flower.user == null) throw new ApiError(meta.errors.noSuchItem);
 			const [user] = await this.userEntityService.packMany([flower.user], me, { schema: 'UserLite' });
 			if (user == null) throw new ApiError(meta.errors.noSuchItem);
+			const species = await getVisibleHataskFlowerSpecies(this.flowersRepository.manager, [flower]);
 			return { kind: ps.kind, item: {
 				id: flower.id,
 				clientFlowerId: flower.clientFlowerId,
+				...species.get(flower.id),
 				emoji: flower.emoji,
 				name: flower.name,
 				hanakotoba: flower.hanakotoba,

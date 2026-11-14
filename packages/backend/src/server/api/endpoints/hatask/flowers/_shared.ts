@@ -25,6 +25,8 @@ export const hataskFlowerSchema = {
 	properties: {
 		id: { type: 'string', format: 'misskey:id', optional: false, nullable: false },
 		clientFlowerId: { type: 'string', minLength: 1, maxLength: 64, optional: false, nullable: false },
+		speciesId: { type: 'string', maxLength: 80, optional: true, nullable: false },
+		speciesName: { type: 'string', maxLength: 80, optional: true, nullable: false },
 		emoji: { type: 'string', minLength: 1, maxLength: 32, optional: false, nullable: false },
 		name: { type: 'string', minLength: 1, maxLength: 80, optional: false, nullable: false },
 		hanakotoba: { type: 'string', maxLength: 256, optional: false, nullable: false },

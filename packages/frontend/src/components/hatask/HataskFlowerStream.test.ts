@@ -8,9 +8,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import HataskFlowerStream from './HataskFlowerStream.vue';
 import type { HataskFlowerView } from './hatask-flower-view.js';
 
-vi.mock('@/components/HataskEmoji.vue', () => ({ default: {
-	props: ['emoji'],
-	render(this: { emoji: string }) { return h('img', { 'data-emoji': this.emoji, alt: '' }); },
+vi.mock('@/components/hatask/HataskFlowerImage.vue', () => ({ default: {
+	props: ['flower'],
+	render(this: { flower: { emoji: string } }) { return h('img', { 'data-emoji': this.flower.emoji, alt: '' }); },
 } }));
 vi.mock('@/components/global/MkAvatar.vue', () => ({ default: {
 	props: ['user', 'forceShowDecoration', 'link', 'preview'],

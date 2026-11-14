@@ -114,7 +114,7 @@ Hataskey UI 3: 右ペイン。「ウィジェット」(Hataskey UI と共通)と
 					<MkA v-if="flower" :to="hatagoesUrl('/hatask?tab=garden')" :class="[$style.sec, $style.flowerSec]">
 						<span :class="$style.secHead"><Flower2 :size="18"/>{{ copy.growingFlower }}<span :class="$style.cnt">{{ flower.progress }}%</span></span>
 						<span :class="$style.flower">
-							<span :class="$style.flowerEm"><HataskEmoji :emoji="flower.emoji" :class="$style.flowerEmoji"/></span>
+							<span :class="$style.flowerEm"><HataskFlowerImage :flower="flower" :class="$style.flowerEmoji"/></span>
 							<span :class="$style.flowerBody">
 								<b>{{ localizeFloraName(flower.name) }}</b>
 								<span :class="$style.stages"><i v-for="i in 4" :key="i" :data-level="stageLevel(i)"></i></span>
@@ -133,6 +133,7 @@ Hataskey UI 3: 右ペイン。「ウィジェット」(Hataskey UI と共通)と
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { Calendar, Check, ChevronLeft, ChevronRight, Flower2, LayoutGrid, ListChecks, Pencil, Smile, Soup } from '@lucide/vue';
 import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { store } from '@/store.js';

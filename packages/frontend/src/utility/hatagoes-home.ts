@@ -16,7 +16,7 @@ import type { HatadyActivity } from '@/utility/hatady-media.js';
 export type HatagoesHomeCardId = 'schedule' | 'todo' | 'flower' | 'mood' | 'meal' | 'reading' | 'issues' | 'community' | 'roadmap';
 export type HatagoesHomeRow = { id: string; title: string; detail?: string; path: string; priority?: HataskPlannerTodo['priority']; due?: string; author?: string | null; currentPage?: number; totalPages?: number | null; progress?: number | null; coverColorIndex?: number | null; status?: string; category?: string; agreementsCount?: number; commentsCount?: number };
 export type HatagoesHomeEvent = { id: string; title: string; path: string; date: string; timeStart?: string; timeEnd?: string; allDay: boolean; startsAt?: number; endsAt?: number };
-export type HatagoesHomeData = { rows: HatagoesHomeRow[]; summary?: string; total?: number; currentEvent?: HatagoesHomeEvent; nextEvent?: HatagoesHomeEvent; flower?: { emoji: string; name: string; progress: number; drops: number; canWater: boolean; pourMinutes?: number; harvestedCount: number }; journal?: { todayCount: number; latestToday?: HatagoesHomeRow; mealSlots?: number }; source?: 'mine' | 'recent'; unavailable?: boolean };
+export type HatagoesHomeData = { rows: HatagoesHomeRow[]; summary?: string; total?: number; currentEvent?: HatagoesHomeEvent; nextEvent?: HatagoesHomeEvent; flower?: { speciesId?: string; emoji: string; name: string; progress: number; drops: number; canWater: boolean; pourMinutes?: number; harvestedCount: number }; journal?: { todayCount: number; latestToday?: HatagoesHomeRow; mealSlots?: number }; source?: 'mine' | 'recent'; unavailable?: boolean };
 export type HatagoesHomeSource = 'planner' | 'flower' | 'mood' | 'meal' | 'reading' | 'issues' | 'stats';
 export const HATAGOES_HOME_TITLES: Record<HatagoesHomeCardId, string> = {
 	schedule: '予定', todo: '優先 ToDo', flower: 'おはな', mood: 'きもち', meal: 'ごはん', reading: '読みかけ', issues: 'イシュー', community: 'Hatady コミュニティ', roadmap: 'HataFeed ロードマップ',
@@ -113,7 +113,7 @@ export async function loadHatagoesPlanner(now = new Date()): Promise<{ schedule:
 
 export async function loadHatagoesFlower(): Promise<HatagoesHomeData> {
 	const state = await getHataskFlowerState();
-	return { summary: `${state.flower.emoji} ${state.flower.name}`, rows: [], flower: { emoji: state.flower.emoji, name: state.flower.name, progress: state.flower.progress, drops: state.drops, canWater: state.drops > 0 && state.flower.progress < 100, pourMinutes: state.rules.pourMinutes, harvestedCount: state.zukan.entries.length } };
+	return { summary: `${state.flower.emoji} ${state.flower.name}`, rows: [], flower: { speciesId: state.flower.speciesId, emoji: state.flower.emoji, name: state.flower.name, progress: state.flower.progress, drops: state.drops, canWater: state.drops > 0 && state.flower.progress < 100, pourMinutes: state.rules.pourMinutes, harvestedCount: state.zukan.entries.length } };
 }
 
 export async function loadHatagoesJournal(kind: 'mood' | 'meal', now = new Date()): Promise<HatagoesHomeData> {

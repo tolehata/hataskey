@@ -9,7 +9,7 @@ import HataskCommunityGarden from './HataskCommunityGarden.vue';
 import type { App } from 'vue';
 import type { HataskFlowerView } from './hatask-flower-view.js';
 import { prefer } from '@/preferences.js';
-import { hataskEmojiSources } from '@/utility/hatask-emoji.js';
+import { getHataskFlowerImageSource } from '@/utility/hatask-flower-image.js';
 
 vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
@@ -19,7 +19,7 @@ vi.mock('@/preferences.js', async () => {
 const mounted: { app: App<Element>; container: HTMLDivElement }[] = [];
 
 function flower(id: string, emoji = '🌼'): HataskFlowerView {
-	return { id, emoji, name: `お花${id}`, harvestedAt: '2026-09-08T01:00:00.000Z', dateLabel: '9月8日', rare: id === 'rare', isOwner: false };
+	return { id, speciesId: emoji === '🌷' ? 'sp2' : 'sp1', emoji, name: `お花${id}`, harvestedAt: '2026-09-08T01:00:00.000Z', dateLabel: '9月8日', rare: id === 'rare', isOwner: false };
 }
 
 beforeEach(() => { prefer.r.emojiStyle.value = 'twemoji'; });
@@ -42,67 +42,49 @@ function mount(flowers: HataskFlowerView[], twins = false) {
 }
 
 describe('HataskCommunityGarden', () => {
-	test('uses every real emoji on the current page and keeps the activity slot below the scene', () => {
+	test('uses each species image on the current page and keeps the activity slot below the scene', () => {
 		const flowers = Array.from({ length: 12 }, (_, index) => flower(String(index), index % 2 ? '🪻' : '🌷'));
 		const { container } = mount(flowers);
 		expect([...container.querySelectorAll('[data-flower-id]')].map(el => el.getAttribute('data-flower-id'))).toEqual(flowers.map(item => item.id));
 		const images = [...container.querySelectorAll('image')];
-		expect(images.map(el => el.getAttribute('href'))).toEqual(flowers.map(item => hataskEmojiSources(item.emoji, 'twemoji')[0]));
+		expect(images.map(el => el.getAttribute('href'))).toEqual(flowers.map(item => getHataskFlowerImageSource(item)));
 		for (const image of images) {
 			expect(image.namespaceURI).toBe('http://www.w3.org/2000/svg');
-			expect(image.getAttribute('width')).toBe('64');
-			expect(image.getAttribute('height')).toBe('64');
-			expect(image.getAttribute('preserveAspectRatio')).toBe('xMidYMid meet');
+			expect(image.getAttribute('width')).toBe('108');
+			expect(Number(image.getAttribute('height'))).toBeGreaterThan(120);
+			expect(image.getAttribute('preserveAspectRatio')).toBe('xMidYMax meet');
 		}
 		expect(container.querySelector('foreignObject')).toBeNull();
 		expect(container.querySelector('svg img')).toBeNull();
-		expect(images[0]?.getAttribute('x')).toBe('-38');
+		expect(images[0]?.getAttribute('x')).toBe('-60');
 		expect(images[0]?.getAttribute('y')).toBe('-135');
-		expect(images[0]?.parentElement?.getAttribute('transform')).toBe('rotate(-6 -6 -98)');
+		expect(images[0]?.parentElement?.getAttribute('transform')).toBe('rotate(-6 0 0)');
 		expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe('0 110 1000 405');
 		expect(container.querySelector('[data-test-activity]')?.closest('svg')).toBeNull();
 		expect(container.querySelector('[data-hatask-community-garden]')?.lastElementChild?.textContent).toBe('収穫情報');
 	});
 
-	test('SVG image errors try the same bundled fallbacks independently for each flower, then stop', async () => {
+	test('image failure stays local to one flower and never falls back to emoji artwork', async () => {
 		const { container } = mount([flower('a'), flower('b', '🌷')]);
-		const currentImage = () => container.querySelector('[data-flower-id="a"] image');
-		for (const source of hataskEmojiSources('🌼', 'twemoji')) {
-			const image = currentImage();
-			expect(image?.getAttribute('href')).toBe(source);
-			image?.dispatchEvent(new Event('error'));
-			await nextTick();
-			expect(container.querySelector('[data-flower-id="b"] image')?.getAttribute('href')).toBe('/twemoji/1f337.svg');
-		}
-		expect(currentImage()).toBeNull();
+		container.querySelector('[data-flower-id="a"] image')?.dispatchEvent(new Event('error'));
+		await nextTick();
+		expect(container.querySelector('[data-flower-id="a"] image')).toBeNull();
 		expect(container.querySelector('[data-flower-id="a"] [data-flower-image-unavailable]')).not.toBeNull();
+		expect(container.querySelector('[data-flower-id="b"] image')?.getAttribute('href')).toBe('/client-assets/hatask/flowers/sp2.webp');
 	});
 
-	test('changing style or emoji resets fallback selection and ignores errors from replaced images', async () => {
+	test('species changes reset failure and emoji-style changes do not change the flower', async () => {
 		const { container, values } = mount([flower('a')]);
 		const image = () => container.querySelector('image');
-		const oldImage = image();
-		oldImage?.dispatchEvent(new Event('error'));
-		await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/fluent-emoji/1f33c.png');
-		oldImage?.dispatchEvent(new Event('error'));
-		await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/fluent-emoji/1f33c.png');
-		prefer.r.emojiStyle.value = 'fluentEmoji';
-		await nextTick();
-		image()?.dispatchEvent(new Event('error'));
-		await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/twemoji/1f33c.svg');
-		const replaced = image();
-		values.value = [flower('a', '🌷')];
-		await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/fluent-emoji/1f337.png');
-		replaced?.dispatchEvent(new Event('error'));
-		await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/fluent-emoji/1f337.png');
-		prefer.r.emojiStyle.value = 'native';
-		await nextTick();
-		expect(image()?.getAttribute('href')).toBe('/twemoji/1f337.svg');
+		const old = image();
+		old?.dispatchEvent(new Event('error')); await nextTick();
+		expect(image()).toBeNull();
+		values.value = [flower('a', '🌷')]; await nextTick();
+		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/sp2.webp');
+		old?.dispatchEvent(new Event('error')); await nextTick();
+		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/sp2.webp');
+		prefer.r.emojiStyle.value = 'native'; await nextTick();
+		expect(image()?.getAttribute('href')).toBe('/client-assets/hatask/flowers/sp2.webp');
 	});
 
 	test('two gardens have disjoint paint references which resolve in their own instance', () => {

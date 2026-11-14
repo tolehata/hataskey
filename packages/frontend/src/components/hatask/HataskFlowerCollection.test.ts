@@ -14,9 +14,9 @@ import { claimZIndex } from '@/os.js';
 
 vi.mock('@/os.js', () => ({ claimZIndex: vi.fn(() => 2000) }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { animation: false, menuStyle: 'auto', useBlurEffectForModal: false, removeModalBgColorForBlur: false } } }));
-vi.mock('@/components/HataskEmoji.vue', async () => {
+vi.mock('@/components/hatask/HataskFlowerImage.vue', async () => {
 	const { defineComponent: component, h: node } = await import('vue');
-	return { default: component({ props: { emoji: { type: String, default: '' } }, setup: props => () => node('img', { 'data-test-emoji': props.emoji }) }) };
+	return { default: component({ props: { flower: { type: Object, required: true } }, setup: props => () => node('img', { 'data-test-emoji': props.flower.emoji }) }) };
 });
 vi.mock('@/components/global/MkAvatar.vue', () => ({ default: {
 	props: ['user', 'forceShowDecoration', 'link', 'preview'],

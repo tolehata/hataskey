@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :id="panelId" role="tabpanel" :aria-labelledby="`${panelId}-${selectedSeason}`" :aria-label="i18n.tsx._hata._hatask._flowerZukan.seasonCatalog({ season: seasonNames[selectedSeason] })" :class="$style.grid">
 		<button v-for="item in slots" :key="item.id" type="button" :disabled="locked" :class="[$style.slot, !item.entry && $style.unknown, item.entry?.rare && $style.rare]" :aria-label="slotLabel(item)" aria-haspopup="dialog" @click="openDetail(item, $event)">
 			<span v-if="item.entry?.id === newestEntryId" :class="$style.new">NEW</span><i v-if="item.entry?.rare" class="ti ti-sparkles" :class="$style.sparkle" :aria-label="copy.rare"></i>
-			<span :class="$style.art"><i v-if="locked" class="ti ti-lock" aria-hidden="true"></i><HataskEmoji v-else :emoji="item.emoji" :class="!item.entry && $style.silhouette"/></span>
+			<span :class="$style.art"><i v-if="locked" class="ti ti-lock" aria-hidden="true"></i><HataskFlowerImage v-else :flower="{ speciesId: item.id, name: item.name }" :class="!item.entry && $style.silhouette"/></span>
 			<span :class="$style.name">{{ locked ? copy.waitingForSeed : item.entry ? (item.entry.nickname || localizeFloraName(item.entry.name)) : '？？？' }}</span>
 			<small v-if="!locked">{{ item.entry ? dateLabel(item.entry.harvestedAt) : i18n.tsx._hata._hatask._flowerZukan.undiscoveredMeaning({ meaning: localizeHanakotoba(item.hanakotoba) }) }}</small>
 			<span v-if="item.entry?.first || item.entry?.rank" :class="$style.first">{{ item.entry.first ? copy.first : i18n.tsx._hata._hatask._flowerZukan.rank({ rank: String(item.entry.rank) }) }}</span>
@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MkModal v-if="detail" ref="detailModal" preferType="popup" :anchorElement="detailSource" :returnFocusTo="detailSource" @click="closeDetail" @esc="closeDetail" @closed="detail = null">
 		<section ref="detailPanel" role="dialog" aria-modal="true" :aria-labelledby="detailId" :class="$style.detail" :style="detailTheme" @keydown.esc.stop.prevent="closeDetail">
 			<button type="button" :class="$style.close" :aria-label="i18n.ts.close" @click="closeDetail"><i class="ti ti-x" aria-hidden="true"></i></button>
-			<div :class="$style.detailArt"><HataskEmoji :emoji="detail.emoji" :class="undiscovered ? $style.silhouette : undefined"/></div>
+			<div :class="$style.detailArt"><HataskFlowerImage :flower="detail" :class="undiscovered ? $style.silhouette : undefined"/></div>
 			<h4 :id="detailId">{{ undiscovered ? '？？？' : detail.nickname || localizeFloraName(detail.name) }}</h4>
 			<p v-if="detail.nickname && detail.nickname !== detail.name" :class="$style.originalName">{{ localizeFloraName(detail.name) }}</p>
 			<p v-if="undiscovered" :class="$style.originalName">{{ i18n.tsx._hata._hatask._flowerZukan.findInSeason({ season: seasonNames[detail.season] }) }}</p>
@@ -51,7 +51,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, nextTick, onDeactivated, ref, useId, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
-import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import MkModal from '@/components/MkModal.vue';
 import type { HataskFlowerSeason } from '@/utility/hatask-flora.js';
 import { renameHataskFlower } from '@/utility/hatask-flower-v2.js';

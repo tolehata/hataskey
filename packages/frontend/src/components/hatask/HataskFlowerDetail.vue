@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	>
 		<button ref="closeButton" type="button" :class="$style.close" :aria-label="labels.close" :disabled="closing" data-flower-detail-action="close" @click="close"><i class="ti ti-x" aria-hidden="true"></i></button>
 		<div :class="$style.content">
-			<div :class="$style.art"><HataskEmoji :emoji="flower.emoji" :class="$style.emoji"/><span v-if="flower.rare" :class="$style.rare"><i class="ti ti-sparkles" aria-hidden="true"></i>{{ labels.rare }}</span></div>
+			<div :class="$style.art"><HataskFlowerImage :flower="flower" :class="$style.emoji"/><span v-if="flower.rare" :class="$style.rare"><i class="ti ti-sparkles" aria-hidden="true"></i>{{ labels.rare }}</span></div>
 			<h2 :id="titleId">{{ flower.name }}</h2>
 			<p v-if="flower.variety" :class="$style.variety">{{ flower.variety }}</p>
 			<div v-if="flower.user" :class="$style.owner"><MkAvatar :user="flower.user" :class="$style.avatar" :link="false" :preview="false" :forceShowDecoration="true" :aria-label="labels.owner"/><span><MkUserName :user="flower.user" :nowrap="false"/></span></div>
@@ -53,7 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { inject, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import type { HataskFlowerView } from './hatask-flower-view.js';
-import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import MkModal from '@/components/MkModal.vue';
 import MkAvatar from '@/components/global/MkAvatar.vue';
 import MkUserName from '@/components/global/MkUserName.vue';

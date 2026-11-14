@@ -10,7 +10,7 @@ const homeUsage = vi.hoisted(() => ({ preferred: ['water', 'mood'] as HatagoesRi
 vi.mock('@/utility/hatagoes-home-usage.js', () => ({ selectHatagoesHomeRituals: homeUsage.select }));
 vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false) } } }));
 vi.mock('@/components/HyBookCover.vue', async () => { const { h: makeNode } = await import('vue'); return { default: { props: ['title', 'author', 'colorIndex', 'width', 'showTitle'], setup: (props: { title: string; author?: string; colorIndex?: number; width: number; showTitle: boolean }) => () => makeNode('span', { 'data-book-cover': props.title, 'data-author': props.author, 'data-color-index': props.colorIndex, 'data-width': props.width, 'data-show-title': props.showTitle }) } }; });
-vi.mock('@/components/HataskEmoji.vue', async () => { const { h: makeNode } = await import('vue'); return { default: { props: ['emoji'], setup: (props: { emoji: string }) => () => makeNode('span', { 'data-hatask-emoji': props.emoji }) } }; });
+vi.mock('@/components/hatask/HataskFlowerImage.vue', async () => { const { h: makeNode } = await import('vue'); return { default: { props: ['flower'], setup: (props: { flower?: { emoji: string } }) => () => makeNode('span', { 'data-hatask-emoji': props.flower?.emoji }) } }; });
 vi.mock('@/utility/hatagoes-home.js', () => ({
 	HATAGOES_HOME_PATHS: { schedule: '/hatask?tab=cal', todo: '/hatask?tab=todo', flower: '/hatask?tab=garden', mood: '/hatask?tab=mood', meal: '/hatask?tab=meal', reading: '/hatady?tab=collection' },
 	HATAGOES_HOME_TITLES: { schedule: '予定', todo: '優先 ToDo', flower: 'おはな' },

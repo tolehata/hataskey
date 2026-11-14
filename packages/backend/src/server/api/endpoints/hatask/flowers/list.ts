@@ -10,6 +10,7 @@ import { DI } from '@/di-symbols.js';
 import type { FollowingsRepository, HataskFlowersRepository, UserProfilesRepository } from '@/models/_.js';
 import { QueryService } from '@/core/QueryService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
+import { getVisibleHataskFlowerSpecies } from '@/misc/hatask-flower-image-identity.js';
 import { HATASK_FLOWER_RATE_LIMITS, hataskFlowerSchema } from './_shared.js';
 
 export const meta = {
@@ -92,11 +93,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const packedById = new Map(packedUsers.map(user => [user.id, user]));
 			const myVisibility = await this.userProfilesRepository.findOneBy({ userId: me.id })
 				.then(profile => profile?.hataskFlowerVisibility ?? 'public');
+			const species = await getVisibleHataskFlowerSpecies(this.hataskFlowersRepository.manager, flowers);
 
 			return {
 				items: flowers.map(flower => ({
 					id: flower.id,
 					clientFlowerId: flower.clientFlowerId,
+					...species.get(flower.id),
 					emoji: flower.emoji,
 					name: flower.name,
 					hanakotoba: flower.hanakotoba,

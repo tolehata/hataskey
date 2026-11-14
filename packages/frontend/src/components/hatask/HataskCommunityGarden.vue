@@ -32,25 +32,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<g v-for="plant in plants" :key="plant.flower.id" :class="$style.plant" :data-flower-id="plant.flower.id" :data-selected="plant.flower.id === selectedId" :transform="`translate(${plant.x} ${plant.y}) scale(${plant.scale})`" aria-hidden="true">
 				<ellipse :class="$style.plantShadow" cx="10" cy="4" rx="31" ry="7"/>
 				<ellipse cx="0" cy="1" rx="10" ry="3" fill="#271e15" opacity=".7"/>
+				<template v-if="!plant.imageSource">
 				<path :class="$style.stem" :d="`M0 1Q${plant.lean + 7} ${plant.headY * .5} ${plant.lean} ${plant.headY + 17}`"/>
 				<path :class="$style.stemLight" :d="`M-1-4Q${plant.lean + 5} ${plant.headY * .5} ${plant.lean - 1} ${plant.headY + 18}`"/>
 				<path :fill="paint('leaf-gradient')" :d="`M3 ${plant.leafY + 15}Q-31 ${plant.leafY + 19}-39 ${plant.leafY - 14}Q-5 ${plant.leafY - 16}3 ${plant.leafY + 15}ZM3 ${plant.leafY + 4}Q32 ${plant.leafY + 5}39 ${plant.leafY - 25}Q8 ${plant.leafY - 23}3 ${plant.leafY + 4}Z`"/>
 				<path :class="$style.vein" :d="`m2 ${plant.leafY + 14}-34-23M4 ${plant.leafY + 3}l27-20`"/>
+				</template>
 				<template v-if="plant.flower.rare">
 					<ellipse :fill="paint('rare-aura')" :cx="plant.lean" :cy="plant.headY + 15" rx="47" ry="41" opacity=".65"/>
 					<path :class="$style.rareSpark" :d="`M-31 ${plant.headY + 2}l2-5 2 5 5 2-5 2-2 5-2-5-5-2ZM34 ${plant.headY + 29}l1.4-4 1.4 4 4 1.4-4 1.4-1.4 4-1.4-4-4-1.4Z`"/>
 				</template>
 				<!-- Keep the flower in SVG's coordinate system, including its shadow. -->
-				<g :transform="`rotate(${plant.lean} ${plant.lean} ${plant.headY + 10})`">
+				<g :transform="`rotate(${plant.lean} 0 0)`">
 					<image
 						v-if="plant.imageSource"
 						:key="plant.imageSource"
 						:href="plant.imageSource"
-						:x="plant.lean - 32"
+						:x="plant.lean - 54"
 						:y="plant.headY - 27"
-						width="64"
-						height="64"
-						preserveAspectRatio="xMidYMid meet"
+						width="108"
+						:height="28 - plant.headY"
+						preserveAspectRatio="xMidYMax meet"
 						:filter="paint('flower-shadow')"
 						@error="advanceFlowerImage(plant)"
 					/>
@@ -71,7 +73,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref, useId, watch } from 'vue';
 import type { HataskFlowerView } from './hatask-flower-view.js';
 import { prefer } from '@/preferences.js';
-import { hataskEmojiSources } from '@/utility/hatask-emoji.js';
+import { getHataskFlowerImageSource } from '@/utility/hatask-flower-image.js';
 import HataskGardenWeather from './HataskGardenWeather.vue';
 import type { HataskFlowerSeason } from '@/utility/hatask-flower-v2.js';
 
@@ -93,7 +95,7 @@ const ids = Object.fromEntries(definitions.map(name => [name, `${instanceId}-${n
 function paint(name: Paint): string { return `url(#${ids[name]})`; }
 
 const imageFailures = ref(new Map<string, number>());
-watch(() => [props.flowers.map(flower => [flower.id, flower.emoji]), prefer.r.emojiStyle.value], () => {
+watch(() => props.flowers.map(flower => [flower.id, flower.speciesId, flower.name]), () => {
 	imageFailures.value = new Map();
 }, { flush: 'sync' });
 
@@ -104,7 +106,7 @@ const plants = computed(() => props.flowers.slice(0, 12).map((flower, index) => 
 	const headY = [-108, -99, -110, -118][column];
 	return {
 		flower,
-		imageSource: hataskEmojiSources(flower.emoji, prefer.r.emojiStyle.value).at(imageFailures.value.get(flower.id) ?? 0),
+		imageSource: imageFailures.value.has(flower.id) ? null : getHataskFlowerImageSource(flower),
 		x: [326, 278, 228][row] + column * [116, 148, 180][row],
 		y: [289, 350, 410][row] + [0, 3, -2, 1][column],
 		scale: [.81, .95, 1.08][row],

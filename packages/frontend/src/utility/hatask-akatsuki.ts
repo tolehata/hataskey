@@ -25,7 +25,7 @@ export interface HataskAkatsukiSource {
 	todos: readonly TodoRow[];
 	moods: readonly MoodRow[];
 	meals: readonly MealRow[];
-	flower: { name: string; emoji: string; progress: number; remaining: string };
+	flower: { speciesId?: string; name: string; emoji: string; progress: number; remaining: string };
 	accountCreatedAt?: string | null;
 	loginDays: number;
 	loginRanking: number;
@@ -169,7 +169,7 @@ export function buildHataskAkatsukiModel(source: HataskAkatsukiSource): { model:
 		}),
 		meals: settings.showMealSection === false ? [] : mealRows,
 		mealSummary: settings.showMealSummary === false ? undefined : mealSummary,
-		flower: settings.showFlower === false || !known.flower ? null : { name: source.flower.name, emoji: source.flower.emoji, progress: source.flower.progress, detail: source.flower.progress >= 100 ? copy.flowerBloomed : i18n.tsx._hata._hatask._akatsuki.flowerUntilBloom({ remaining: source.flower.remaining }) },
+		flower: settings.showFlower === false || !known.flower ? null : { speciesId: source.flower.speciesId, name: source.flower.name, emoji: source.flower.emoji, progress: source.flower.progress, detail: source.flower.progress >= 100 ? copy.flowerBloomed : i18n.tsx._hata._hatask._akatsuki.flowerUntilBloom({ remaining: source.flower.remaining }) },
 		streakLabel: i18n.tsx._hata._hatask._akatsuki.loginTotal({ count: String(source.loginDays) }),
 		rankLabel: source.loginRanking > 0 ? `#${source.loginRanking}` : undefined,
 		eye: { text: source.eyePhrase },

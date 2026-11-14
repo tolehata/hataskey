@@ -55,7 +55,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					aria-haspopup="dialog"
 					@click="selectFlower(flower, $event)"
 				>
-					<span :class="$style.art"><HataskEmoji :emoji="flower.emoji" :class="$style.emoji"/><span v-if="flower.rare" :class="$style.rare"><i class="ti ti-sparkles" aria-hidden="true"></i>{{ labels.rare }}</span></span>
+					<span :class="$style.art"><HataskFlowerImage :flower="flower" :class="$style.emoji"/><span v-if="flower.rare" :class="$style.rare"><i class="ti ti-sparkles" aria-hidden="true"></i>{{ labels.rare }}</span></span>
 					<span :class="$style.name" :title="flower.name">{{ flower.name }}</span>
 					<span v-if="flower.variety" :class="$style.variety">{{ flower.variety }}</span>
 					<span v-if="flower.hanakotoba" :class="$style.meaning">{{ flower.hanakotoba }}</span>
@@ -77,7 +77,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { inject, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import type { HataskFlowerSelection, HataskFlowerView } from './hatask-flower-view.js';
-import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import MkModal from '@/components/MkModal.vue';
 import MkAvatar from '@/components/global/MkAvatar.vue';
 import MkUserName from '@/components/global/MkUserName.vue';

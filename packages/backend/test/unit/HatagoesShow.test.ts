@@ -11,12 +11,15 @@ function fixture() {
 		orWhere: vi.fn((value: unknown) => { capture(value); return qb; }),
 		getOne: vi.fn().mockResolvedValue(null),
 	};
+
 	function capture(value: unknown) {
 		if (typeof value === 'string') conditions.push(value);
 		else if (value != null && typeof value === 'object' && 'whereFactory' in value) (value.whereFactory as (query: typeof qb) => void)(qb);
 	}
+
 	const events = { findOneBy: vi.fn().mockResolvedValue(null) };
-	const flowers = { createQueryBuilder: vi.fn(() => qb) };
+	const harvests = { query: vi.fn().mockResolvedValue([]) };
+	const flowers = { createQueryBuilder: vi.fn(() => qb), manager: harvests };
 	const rsvps = { find: vi.fn().mockResolvedValue([]) };
 	const users = { findOneBy: vi.fn().mockResolvedValue({ username: 'owner', avatarUrl: null }) };
 	const blockings = { exists: vi.fn().mockResolvedValue(false) };
@@ -25,8 +28,9 @@ function fixture() {
 	const recipeService = { showCookingRecord: vi.fn().mockResolvedValue(null) };
 	const endpoint = new ShowEndpoint(events as never, flowers as never, rsvps as never, users as never,
 		blockings as never, queryService as never, userEntity as never, recipeService as never);
-	return { endpoint, events, flowers, rsvps, users, blockings, queryService, userEntity, recipeService, qb, conditions };
+	return { endpoint, events, flowers, harvests, rsvps, users, blockings, queryService, userEntity, recipeService, qb, conditions };
 }
+
 const viewer = { id: 'viewer' } as never;
 
 describe('HataGoes direct details', () => {
@@ -54,14 +58,26 @@ describe('HataGoes direct details', () => {
 
 	test('flower detail uses the community visibility rules and returns list fields', async () => {
 		const f = fixture();
+		await expect(f.endpoint.exec({ kind: 'flower', id: 'hidden' }, viewer, null, null)).rejects.toMatchObject({ code: 'NO_SUCH_HATAGOES_ITEM' });
+		expect(f.harvests.query).not.toHaveBeenCalled();
 		f.qb.getOne.mockResolvedValue({
 			id: 'flower', userId: 'owner', user: { id: 'owner' }, clientFlowerId: 'local', emoji: '🌸', name: '花', hanakotoba: '希望', harvestedAt: new Date('2026-10-01'),
 		});
-		await expect(f.endpoint.exec({ kind: 'flower', id: 'flower' }, viewer, null, null)).resolves.toMatchObject({ kind: 'flower', item: { id: 'flower', clientFlowerId: 'local', emoji: '🌸', user: { id: 'owner' } } });
+		f.harvests.query.mockResolvedValue([{ id: 'local', userId: 'owner', speciesId: 'sp1' }]);
+		await expect(f.endpoint.exec({ kind: 'flower', id: 'flower' }, viewer, null, null)).resolves.toMatchObject({ kind: 'flower', item: { id: 'flower', clientFlowerId: 'local', speciesId: 'sp1', emoji: '🌸', user: { id: 'owner' } } });
+		expect(f.harvests.query).toHaveBeenCalledWith(expect.stringContaining('(harvest."userId" = $1 AND harvest.id = $2)'), ['owner', 'local']);
 		expect(f.conditions.join('\n')).toContain('user.host IS NULL');
 		expect(f.conditions.join('\n')).toContain('user.isSuspended = FALSE');
 		expect(f.conditions.join('\n')).toContain('profile.hataskFlowerVisibility = :publicVisibility');
 		expect(f.queryService.generateMutedUserQueryForUsers).toHaveBeenCalledWith(f.qb, viewer);
 		expect(f.queryService.generateBlockQueryForUsers).toHaveBeenCalledWith(f.qb, viewer);
+	});
+
+	test('returns the original migrated species name only after the visible flower is found', async () => {
+		const f = fixture();
+		f.qb.getOne.mockResolvedValue({ id: 'flower', userId: 'owner', user: { id: 'owner' }, clientFlowerId: 'local', emoji: '🌹', name: '記念の花', hanakotoba: '', harvestedAt: new Date('2026-10-01') });
+		f.harvests.query.mockResolvedValue([{ id: 'local', userId: 'owner', speciesId: 'legacy', speciesName: 'きらめくバラ' }]);
+		await expect(f.endpoint.exec({ kind: 'flower', id: 'flower' }, viewer, null, null)).resolves.toMatchObject({ item: { name: '記念の花', speciesId: 'legacy', speciesName: 'きらめくバラ' } });
+		expect(f.harvests.query).toHaveBeenCalledOnce();
 	});
 });

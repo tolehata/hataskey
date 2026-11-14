@@ -3,7 +3,7 @@
 <MkWindow ref="window" :initialWidth="540" :initialHeight="600" canResize @closed="emit('closed')">
 	<template #header>{{ title }}</template>
 	<article :class="$style.body">
-		<h2>{{ text('emoji') }} {{ title }}</h2>
+		<h2><HataskFlowerImage v-if="kind === 'flower'" :flower="flowerImage"/><template v-else>{{ text('emoji') }}</template> {{ title }}</h2>
 		<p v-if="kind === 'flower' && owner">{{ owner }}</p>
 		<img v-if="photoUrl" :src="photoUrl" :alt="title" :class="$style.photo">
 		<dl><template v-for="field in fields" :key="field.label"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></template></dl>
@@ -22,6 +22,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 import MkWindow from '@/components/MkWindow.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{ kind: 'event' | 'flower' | 'cookingRecord'; item: Record<string, unknown> }>();
@@ -31,6 +32,7 @@ const window = useTemplateRef('window');
 function text(key: string): string { const value = props.item[key]; return typeof value === 'string' || typeof value === 'number' ? String(value) : ''; }
 
 const title = computed(() => text(props.kind === 'flower' ? 'name' : 'title'));
+const flowerImage = computed(() => ({ speciesId: text('speciesId') || undefined, name: text('speciesId') === 'legacy' ? text('speciesName') || title.value : title.value, emoji: text('emoji') }));
 const owner = computed(() => {
 	const user = props.item.user as { name?: string; username?: string } | undefined;
 	return user?.name || (user?.username ? `@${user.username}` : '');

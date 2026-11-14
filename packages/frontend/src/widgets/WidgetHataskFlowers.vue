@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<circle :class="$style.progressTrack" cx="38" cy="38" r="34.5"/>
 							<circle :class="$style.progressArc" cx="38" cy="38" r="34.5" pathLength="100" stroke-dasharray="100" :stroke-dashoffset="100 - progress"/>
 						</svg>
-						<span :class="$style.progressInner"><HataskEmoji :emoji="state.flower.emoji"/></span>
+						<span :class="$style.progressInner"><HataskFlowerImage :flower="state.flower"/></span>
 					</span>
 					<span :class="$style.growingText"><strong :class="$style.flowerName">{{ localizeFloraName(state.flower.name) }}</strong><span :class="$style.progressText"><b>{{ progress }}<small>%</small></b><span><i class="ti ti-hourglass" aria-hidden="true"></i>{{ remainingText }}</span></span></span>
 				</button>
@@ -33,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" :class="$style.zukanLink" :aria-label="i18n.tsx._hata._hatask._flowerWidget.openCatalog({ season: seasonName, count: String(foundCount) })" @click="goHatask">
 				<i class="ti ti-leaf" aria-hidden="true"></i><span :class="$style.zukanTrack"><span :style="{ width: `${foundCount / 12 * 100}%` }"></span><span :class="$style.seed" :title="seedTitle"><i :class="seedIcon" aria-hidden="true"></i></span></span><strong>{{ foundCount }}<small>/12</small></strong>
 			</button>
-			<div :class="$style.flowerList" :aria-label="i18n.tsx._hata._hatask._flowerWidget.catalogTwelve({ season: seasonName })"><button v-for="item in slots" :key="item.id" type="button" :class="[$style.flowerChip, !item.entry && $style.unknown]" :title="item.entry ? item.entry.nickname || localizeFloraName(item.entry.name) : copy.undiscovered" :aria-label="item.entry ? i18n.tsx._hata._hatask._flowerZukan.discoveredSlot({ name: item.entry.nickname || localizeFloraName(item.entry.name), rarity: item.entry.rare ? i18n.ts._hata._hatask._flowerZukan.rareSuffix : '' }) : i18n.tsx._hata._hatask._flowerZukan.undiscoveredSlot({ meaning: localizeHanakotoba(item.hanakotoba) })" @click="goHatask"><HataskEmoji :emoji="item.emoji" :class="!item.entry && $style.silhouette"/><i v-if="item.entry?.rare" class="ti ti-sparkles" :class="$style.sparkle" :aria-label="i18n.ts._hata._hatask._flowerZukan.rare"></i><span v-if="item.entry?.id === newestEntryId" :class="$style.new" :aria-label="copy.newFlower"></span></button></div>
+			<div :class="$style.flowerList" :aria-label="i18n.tsx._hata._hatask._flowerWidget.catalogTwelve({ season: seasonName })"><button v-for="item in slots" :key="item.id" type="button" :class="[$style.flowerChip, !item.entry && $style.unknown]" :title="item.entry ? item.entry.nickname || localizeFloraName(item.entry.name) : copy.undiscovered" :aria-label="item.entry ? i18n.tsx._hata._hatask._flowerZukan.discoveredSlot({ name: item.entry.nickname || localizeFloraName(item.entry.name), rarity: item.entry.rare ? i18n.ts._hata._hatask._flowerZukan.rareSuffix : '' }) : i18n.tsx._hata._hatask._flowerZukan.undiscoveredSlot({ meaning: localizeHanakotoba(item.hanakotoba) })" @click="goHatask"><HataskFlowerImage :flower="{ speciesId: item.id, name: item.name }" :class="!item.entry && $style.silhouette"/><i v-if="item.entry?.rare" class="ti ti-sparkles" :class="$style.sparkle" :aria-label="i18n.ts._hata._hatask._flowerZukan.rare"></i><span v-if="item.entry?.id === newestEntryId" :class="$style.new" :aria-label="copy.newFlower"></span></button></div>
 		</template>
 	</div>
 </MkContainer>
@@ -47,7 +47,7 @@ import type { FormWithDefault, GetFormResultType } from '@/utility/form.js';
 import type { HataskFlowerSeason } from '@/utility/hatask-flora.js';
 import type { HataskFlowerState } from '@/utility/hatask-flower-v2.js';
 import MkContainer from '@/components/MkContainer.vue';
-import HataskEmoji from '@/components/HataskEmoji.vue';
+import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import { useRouter } from '@/router.js';
 import { hatagoesUrl } from '@/utility/hatagoes-navigation.js';
 import { getHataskFlowerState, pourHataskFlower, HATASK_FLOWER_STATE_EVENT } from '@/utility/hatask-flower-v2.js';
