@@ -33,12 +33,15 @@ const values = ref<HatadyFormValues>({
 	body: source?.body ?? '', tags: Array.isArray(source?.tags) ? [...source.tags] : source?.tag ? [source.tag] : [], visibility: source?.visibility ?? (source?.isPublic === false ? 'private' : 'public'),
 	calories: source?.details?.calories ?? '', place: source?.details?.place ?? '', nextStep: source?.details?.nextStep ?? '', note: source?.details?.note ?? '', pages: source?.details?.pages ?? '', spoiler: source?.details?.spoiler ?? false,
 });
-const subjects = computed(() => [...new Set([values.value.subject, ...hySubjects.value.map(item => item.name), 'プログラミング', '数学', '英語', '読書', '歴史'])].filter(Boolean));
+const subjects = computed(() => [...new Set([values.value.subject, ...hySubjects.value.map(item => item.name)])].filter(Boolean));
 const pages = computed<HatadyFormPage[]>(() => [
 	{ id: 'basics', title: kind === 'exercise' ? copy.exerciseQuestion : kind === 'work' ? copy.workQuestion : kind === 'cooking' ? copy.cookingQuestion : copy.studyQuestion, fields: [
 		...(kind === 'work' ? [f('mediaWorkId', copy.work, { type: 'select', options: [{ value: '', label: copy.chooseWork }, ...works.value.map(work => ({ value: work.id, label: work.title }))], action: { label: copy.addWork, run: addWork } })] : []),
 		f('title', kind === 'exercise' ? copy.exerciseType : kind === 'work' ? copy.workToday : kind === 'cooking' ? copy.cookedDish : copy.studiedOrRead, { required: true, maxlength: 512, placeholder: kind === 'exercise' ? copy.exerciseExample : kind === 'work' ? copy.workExample : copy.studyExample }),
-		...(kind !== 'exercise' ? [f('subject', kind === 'cooking' ? copy.category : i18n.ts._hata._hatady._composer.subjectLabel, { required: kind === 'study', maxlength: 128, suggestions: subjects.value, action: kind === 'study' ? { label: copy.manageSubjects, run: manageSubjects } : undefined })] : []),
+		...(kind !== 'exercise' ? [f('subject', kind === 'cooking' ? copy.category : i18n.ts._hata._hatady._composer.subjectLabel, {
+			required: kind === 'study', maxlength: 128,
+			...(kind === 'study' ? { type: 'select' as const, options: [{ value: '', label: i18n.ts._hata._hatady._composer.subjectLabel }, ...subjects.value.map(subject => ({ value: subject, label: subject }))], action: { label: copy.manageSubjects, run: manageSubjects } } : { suggestions: subjects.value }),
+		})] : []),
 	] },
 	...(kind === 'study' ? [{ id: 'book', title: copy.bookQuestion, fields: [f('bookId', i18n.ts._hata._hatady._composer.bookLabel, { type: 'select', options: [{ value: '', label: copy.noBook }, ...books.value.map(book => ({ value: book.id, label: book.title }))], action: { label: copy.addBook, run: addBook } }), f('pageFrom', copy.pageFrom, { type: 'number', min: 0, max: 100000, when: data => !!data.bookId }), f('pageTo', copy.pageTo, { type: 'number', min: 0, max: 100000, when: data => !!data.bookId })] }] : []),
 	{ id: 'body', title: copy.bodyQuestion, fields: [f('body', copy.body, { type: 'textarea', maxlength: 4096, placeholder: copy.bodyPlaceholder }), f('files', copy.images, { type: 'images', maxItems: 16 }), f('spoiler', i18n.ts._hata._hatady._media.form.containsSpoiler, { type: 'checkbox' })] },

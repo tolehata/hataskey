@@ -323,22 +323,21 @@
 			<div>
 				<h2>
 					<i class="ti ti-target" aria-hidden="true"></i>
-					{{ focusLabel ? i18n.tsx._hata._hatady._homeDashboard.focusProgress({ focus: focusLabel }) : dashboardCopy.ownPace }}
+					{{ dashboardCopy.reviewChanges }}
 				</h2>
-				<strong>{{ dashboardCopy.reviewChanges }}</strong>
-				<small v-if="stats?.streakDays">
-					{{ i18n.tsx._hata._hatady._homeDashboard.streakDays({ count: String(stats.streakDays) }) }}
-				</small>
 			</div>
 			<div :class="$style.tools">
-				<button class="hy-icon-button" :aria-label="copy.toolGoals" @click="emit('goals')">
+				<button type="button" class="hy-secondary" @click="emit('goals')">
 					<i class="ti ti-target" aria-hidden="true"></i>
+					<span>{{ i18n.ts._hata._hatady._goals.title }}</span>
 				</button>
-				<button class="hy-icon-button" :aria-label="copy.toolStats" @click="emit('stats')">
+				<button type="button" class="hy-secondary" @click="emit('stats')">
 					<i class="ti ti-chart-bar" aria-hidden="true"></i>
+					<span>{{ i18n.ts._hata._hatady._statsView.title }}</span>
 				</button>
-				<button class="hy-icon-button" :aria-label="copy.toolStreaks" @click="emit('streaks')">
+				<button type="button" class="hy-secondary" @click="emit('streaks')">
 					<i class="ti ti-flame" aria-hidden="true"></i>
+					<span>{{ copy.toolStreaks }}</span>
 				</button>
 			</div>
 		</section>
@@ -1000,7 +999,7 @@ onUnmounted(() => {
 	-webkit-line-clamp: 3;
 	-webkit-box-orient: vertical;
 }
-.hero small {
+.recommendation > span:first-child > small {
 	color: var(--hy-muted);
 }
 .recommendation {
@@ -1281,11 +1280,11 @@ onUnmounted(() => {
 .keep {
 	grid-column: span 8;
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: 14px;
 }
-.keep strong,
 .keep small {
 	display: block;
 	margin-top: 8px;
@@ -1297,9 +1296,17 @@ onUnmounted(() => {
 }
 .tools {
 	display: flex;
-	padding: 5px;
-	border-radius: 999px;
-	background: var(--hy-soft);
+	flex-wrap: wrap;
+	gap: 6px;
+	min-width: 0;
+}
+.tools > button {
+	max-width: 100%;
+	white-space: normal;
+}
+.tools > button > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 :global(.recommend-enter-active),
 :global(.recommend-leave-active) {
@@ -1403,9 +1410,6 @@ onUnmounted(() => {
 		grid-column: 1 / -1;
 		grid-row: 4;
 		min-height: 132px;
-	}
-	.keep > div > strong {
-		display: none;
 	}
 	.bento h2 {
 		font-size: 13px;

@@ -10,7 +10,7 @@ import type { entities } from 'cherrypick-js';
 import type { HatadyFormPage, HatadyFormValues } from '@/utility/hatady-form.js';
 import type { HatadyActivity, HatadyMediaSessionKind } from '@/utility/hatady-media.js';
 import { formField, formValidation } from '@/utility/hatady-form.js';
-import { saveHySubject } from '@/utility/hatady-subjects.js';
+import { hySubjects, saveHySubject } from '@/utility/hatady-subjects.js';
 
 interface WizardProps {
 	modelValue: HatadyFormValues;
@@ -121,6 +121,7 @@ async function verifyAttachments(form: WizardProps, initialFiles: entities.Drive
 }
 
 beforeEach(() => {
+	hySubjects.value = [];
 	fixture.api.mockReset().mockImplementation(async (endpoint: string, payload: Record<string, unknown>) => {
 		if (endpoint.endsWith('/list') || endpoint === 'hata/hatady/books') return [];
 		if (endpoint.endsWith('/create') || endpoint.endsWith('/update')) return { id: 'saved', ...payload };
@@ -159,6 +160,42 @@ describe('Hatady exercise duration', () => {
 });
 
 describe('Hatady subject and finished date inputs', () => {
+	test('uses managed subjects without fixed suggestions and retains the current draft subject', async () => {
+		const form = await mountForm(HatadyComposer, { kind: 'study' });
+		const subject = () => form.pages.flatMap(page => page.fields).find(item => item.key === 'subject')!;
+		const options = () => subject().options?.map(option => option.value);
+		expect(subject().type).toBe('select');
+		expect(options()).toEqual(['']);
+		hySubjects.value = [{ name: '言語学', color: null, logCount: 0 }];
+		await settle();
+		expect(options()).toEqual(['', '言語学']);
+		hySubjects.value = [...hySubjects.value, { name: '天文学', color: null, logCount: 0 }];
+		await settle();
+		expect(subject().type).toBe('select');
+		expect(options()).toEqual(['', '言語学', '天文学']);
+		form.modelValue.subject = '以前の分野';
+		await settle();
+		expect(options()).toEqual(['', '以前の分野', '言語学', '天文学']);
+		hySubjects.value = [{ name: '天文学', color: null, logCount: 0 }];
+		await settle();
+		expect(options()).toEqual(['', '以前の分野', '天文学']);
+		expect(form.modelValue.subject).toBe('以前の分野');
+		expect(subject().action?.run).toBeTypeOf('function');
+	});
+
+	test('preserves an existing record subject even when it is absent from the managed subjects', async () => {
+		hySubjects.value = [{ name: '言語学', color: null, logCount: 0 }];
+		const source = { id: 'existing-study', kind: 'study', title: '以前の学習', subject: '以前の分野', studiedAt: timestamp };
+		const form = await mountForm(HatadyComposer, { editLog: source });
+		const subject = form.pages.flatMap(page => page.fields).find(item => item.key === 'subject');
+		if (!subject) throw new Error('Missing subject field');
+		expect(subject.options?.map(option => option.value)).toEqual(['', '以前の分野', '言語学']);
+		expect(form.modelValue.subject).toBe(source.subject);
+		await form.save(form.modelValue);
+		expect(fixture.api).toHaveBeenLastCalledWith('hata/hatady/logs/update', expect.objectContaining({ logId: source.id, subject: '以前の分野' }));
+		expect(source.subject).toBe('以前の分野');
+	});
+
 	test('ensures a study subject without sending a color change and accepts 128 characters', async () => {
 		const form = await mountForm(HatadyComposer, { kind: 'study' });
 		const field = form.pages.flatMap(page => page.fields).find(item => item.key === 'subject')!;

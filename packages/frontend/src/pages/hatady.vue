@@ -622,7 +622,7 @@ const tabs = computed(() => [
 	{ value: 'home', label: i18n.ts.home, icon: 'ti ti-home' },
 	{ value: 'records', label: copy.logs, icon: 'ti ti-notebook' },
 	{ value: 'collection', label: pageCopy.collection, icon: 'ti ti-books' },
-	{ value: 'profile', label: i18n.ts.profile, icon: 'ti ti-user' },
+	{ value: 'profile', label: pageCopy.myself, icon: 'ti ti-user' },
 	...(canModerate.value ? [{ value: 'moderation', label: pageCopy.moderation, icon: 'ti ti-shield' }] : []),
 ]);
 
@@ -770,7 +770,7 @@ const scrollPositions = new Map<string, number>();
 
 function resetListEntrance(): void {
 	listEntrance?.cancel();
-	listEntrance = mainEl.value ? createHatadyListEntrance(mainEl.value) : undefined;
+	listEntrance = mainEl.value ? createHatadyListEntrance(mainEl.value, () => !props.embedded || props.paneActive && hataGoesHost?.active.value !== false) : undefined;
 }
 
 function playListEntrance(startTime?: CSSNumberish | null): void {
@@ -1399,7 +1399,7 @@ watch(hatadyTheme, theme => { if (props.embedded) emit('appearanceChange', { the
 watch(() => props.paneActive, active => {
 	if (!props.embedded) return;
 	tutorialActive = active;
-	if (!active) { stopTutorial?.(); cancelPageMotion(); } else { void loadUnread(); void maybeShowTutorial(); }
+	if (!active) { stopTutorial?.(); cancelPageMotion(); } else { void loadUnread(); void maybeShowTutorial(); void nextTick(() => playListEntrance()); }
 });
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- The owner registration is fixed for this mounted pane.
 const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatady', {
