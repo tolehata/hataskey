@@ -30,6 +30,12 @@ import { HEART_REPLIES_B20, MACHI_POSTS_BATCH20, MACHI_THREADS_B20 } from './mac
 import { HEART_REPLIES_B21, MACHI_POSTS_BATCH21, MACHI_THREADS_B21 } from './machi-lines-batch21.js';
 import { HEART_REPLIES_B22, MACHI_POSTS_BATCH22, MACHI_THREADS_B22 } from './machi-lines-batch22.js';
 import { HEART_REPLIES_B23, MACHI_POSTS_BATCH23, MACHI_THREADS_B23 } from './machi-lines-batch23.js';
+import { HEART_REPLIES_B24, MACHI_POSTS_BATCH24, MACHI_THREADS_B24 } from './machi-lines-batch24.js';
+import { HEART_REPLIES_B25, MACHI_POSTS_BATCH25, MACHI_THREADS_B25 } from './machi-lines-batch25.js';
+import { HEART_REPLIES_B26, MACHI_POSTS_BATCH26, MACHI_THREADS_B26 } from './machi-lines-batch26.js';
+import { HEART_REPLIES_B27, MACHI_POSTS_BATCH27, MACHI_THREADS_B27 } from './machi-lines-batch27.js';
+import { HEART_REPLIES_B28, MACHI_POSTS_BATCH28, MACHI_THREADS_B28 } from './machi-lines-batch28.js';
+import { HEART_REPLIES_B29, MACHI_POSTS_BATCH29, MACHI_THREADS_B29 } from './machi-lines-batch29.js';
 export { MACHI_REPOST_SCENARIOS } from './machi-lines-reposts.js';
 export type { MachiRepostScenario } from './machi-lines-reposts.js';
 import { TANOMIGOTO_2 } from './machi-lines-tanomigoto-2.js';
@@ -207,6 +213,12 @@ export const MACHI_POSTS: readonly MachiPost[] = [
 	...MACHI_POSTS_BATCH21,
 	...MACHI_POSTS_BATCH22,
 	...MACHI_POSTS_BATCH23,
+	...MACHI_POSTS_BATCH24,
+	...MACHI_POSTS_BATCH25,
+	...MACHI_POSTS_BATCH26,
+	...MACHI_POSTS_BATCH27,
+	...MACHI_POSTS_BATCH28,
+	...MACHI_POSTS_BATCH29,
 ];
 
 // --- 会話（返信を線でつないで見せるまとまり） -----------------------------
@@ -254,6 +266,12 @@ export const MACHI_THREADS: readonly MachiThread[] = [
 	...MACHI_THREADS_B21,
 	...MACHI_THREADS_B22,
 	...MACHI_THREADS_B23,
+	...MACHI_THREADS_B24,
+	...MACHI_THREADS_B25,
+	...MACHI_THREADS_B26,
+	...MACHI_THREADS_B27,
+	...MACHI_THREADS_B28,
+	...MACHI_THREADS_B29,
 ];
 
 // --- ♡を押したときの反応（空リプ） ---------------------------------------
@@ -305,6 +323,12 @@ export const HEART_REPLIES: readonly string[] = [
 	...HEART_REPLIES_B21,
 	...HEART_REPLIES_B22,
 	...HEART_REPLIES_B23,
+	...HEART_REPLIES_B24,
+	...HEART_REPLIES_B25,
+	...HEART_REPLIES_B26,
+	...HEART_REPLIES_B27,
+	...HEART_REPLIES_B28,
+	...HEART_REPLIES_B29,
 ];
 
 /** 町の人が押していく絵文字。投稿ごとの e が尽きたらここから選ぶ。 */
