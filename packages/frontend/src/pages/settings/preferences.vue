@@ -251,15 +251,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<div class="_gaps_m">
 						<div class="_gaps_s">
-							<SearchMarker :keywords="['ltl', 'local', 'emoji', 'vote', 'poll', 'deck', '絵文字', '投票']">
-								<MkPreferenceContainer k="ltlEmojiVoteEnabled">
-									<MkSwitch v-model="ltlEmojiVoteEnabled">
-										<template #label><SearchLabel>{{ i18n.ts._hata._customSettings._general.showLtlEmojiVote }}</SearchLabel></template>
-										<template #caption><SearchText>{{ i18n.ts._hata._customSettings._general.showLtlEmojiVoteDescription }}</SearchText></template>
-									</MkSwitch>
-								</MkPreferenceContainer>
-							</SearchMarker>
-
 							<SearchMarker :keywords="['post', 'form', 'timeline']">
 								<MkPreferenceContainer k="showFixedPostForm">
 									<MkSwitch v-model="showFixedPostForm" :disabled="ui === 'hataskey3'">
@@ -940,6 +931,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</MkDisableSection>
 							</SearchMarker>
 
+							<SearchMarker :keywords="['url', 'preview', 'autoplay', 'player', 'embed']">
+								<MkPreferenceContainer k="autoplayEmbededPlayerOfUrlPreview">
+									<MkSwitch v-model="autoplayEmbededPlayerOfUrlPreview">
+										<template #label><SearchLabel>{{ i18n.ts._settings.autoplayEmbededPlayerOfUrlPreview }}</SearchLabel></template>
+									</MkSwitch>
+								</MkPreferenceContainer>
+							</SearchMarker>
+
 							<MkDisableSection :disabled="!prefer.s.advancedMfm">
 								<SearchMarker :keywords="['mfm', 'mfc', 'enable', 'show', 'animated']">
 									<MkPreferenceContainer k="animatedMfm">
@@ -1433,7 +1432,6 @@ const hemisphere = prefer.model('hemisphere');
 const showNoteActionsOnlyHover = prefer.model('showNoteActionsOnlyHover');
 const showClipButtonInNoteFooter = prefer.model('showClipButtonInNoteFooter');
 const collapseRenotes = prefer.model('collapseRenotes');
-const ltlEmojiVoteEnabled = prefer.model('ltlEmojiVoteEnabled');
 const advancedMfm = prefer.model('advancedMfm');
 const showReactionsCount = prefer.model('showReactionsCount');
 const enableQuickAddMfmFunction = prefer.model('enableQuickAddMfmFunction');
@@ -1475,6 +1473,7 @@ const useStickyIcons = prefer.model('useStickyIcons');
 const enableHighQualityImagePlaceholders = prefer.model('enableHighQualityImagePlaceholders');
 const reduceAnimation = prefer.model('animation', v => !v, v => !v);
 const animatedMfm = prefer.model('animatedMfm');
+const autoplayEmbededPlayerOfUrlPreview = prefer.model('autoplayEmbededPlayerOfUrlPreview');
 const disableShowingAnimatedImages = prefer.model('disableShowingAnimatedImages');
 const keepScreenOn = prefer.model('keepScreenOn');
 const deviceHorizontalSwipe = useHorizontalSwipeModel();

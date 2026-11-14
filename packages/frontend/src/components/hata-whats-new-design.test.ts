@@ -3,11 +3,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { compileStyleAsync } from '@vue/compiler-sfc';
-import { createApp, defineComponent, h, nextTick, computed, ref as createRef } from 'vue';
+import { createApp, defineComponent, h, nextTick, computed } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import MkHataWhatsNew from './MkHataWhatsNew.vue';
 import HataFeedHome from './HataFeedHome.vue';
-import HataigoShowcase from './hata-whats-new/HataigoShowcase.vue';
 import type { Locale } from '../../../../locales/index.js';
 import type * as Misskey from 'cherrypick-js';
 import type { App, PropType } from 'vue';
@@ -79,7 +78,7 @@ let modalCloseCalls: number;
 let deferModalClose: boolean;
 let closed: ReturnType<typeof vi.fn>;
 
-const twoPageIds = ['hataigo', 'release-notes'];
+const twoPageIds = ['hatagoes', 'release-notes'];
 
 const user: Misskey.entities.UserLite = { id: 'intro-sample-owner', name: 'こはる', username: 'koharu', host: null, avatarUrl: '', avatarBlurhash: null, avatarDecorations: [], isLocked: false, emojis: {}, onlineStatus: 'unknown' };
 const date = new Date(2026, 8, 14, 10, 24).toISOString();
@@ -116,10 +115,10 @@ function requiredElement<T extends Element = HTMLElement>(selector: string, pare
 
 async function next() { requiredElement<HTMLButtonElement>('[aria-label="次へ"]').click(); await flush(); }
 
-// The shipped notice has one page. Paging and the HataIgo showcase remain supported, so keep them on a two-page fixture.
-function withHataigoPage() {
+// The shipped notice has one page; exercise paging with the existing HataGoes preview.
+function withHatagoesPage() {
 	const groups = HATA_WHATS_NEW.groups;
-	HATA_WHATS_NEW.groups = [{ label: 'HataIgo', title: '一局、打ちませんか。', feature: 'hataigo', cards: [{ id: 'hataigo', label: 'HataIgo', icon: 'ti ti-circles', title: 'HataIgo' }] }, ...groups];
+	HATA_WHATS_NEW.groups = [{ label: 'HataGoes', title: 'いつものアプリを、ひとつに。', feature: 'hatagoes', cards: [{ id: 'hatagoes', label: 'HataGoes', icon: 'ti ti-layout-grid', title: 'HataGoes' }] }, ...groups];
 	cleanups.push(() => { HATA_WHATS_NEW.groups = groups; });
 }
 
@@ -159,7 +158,7 @@ afterEach(async () => {
 
 describe('production update introduction', () => {
 	test('Introduce completes before the first story mounts and does not replay while paging', async () => {
-		withHataigoPage();
+		withHatagoesPage();
 		prefer.r.animation.value = true;
 		autoOpen = false;
 		await mount();
@@ -217,7 +216,7 @@ describe('production update introduction', () => {
 		expect(motions.length).toBe(count);
 	});
 	test.each(['preference', 'reduced', 'hidden'])('%s initially skips Introduce and immediately makes the first page usable', async (setting) => {
-		withHataigoPage();
+		withHatagoesPage();
 		prefer.r.animation.value = setting !== 'preference'; reduced = setting === 'reduced'; hidden = setting === 'hidden';
 		await mount();
 		expect(host.querySelector('[data-release-opening]')).toBeNull();
@@ -228,7 +227,7 @@ describe('production update introduction', () => {
 		expect(window.document.activeElement).toBe(host.querySelector('[data-story] h2'));
 	});
 	test.each(['reduced', 'hidden'])('%s during Introduce settles to readable content without replaying on return', async (setting) => {
-		withHataigoPage();
+		withHatagoesPage();
 		prefer.r.animation.value = true;
 		await mount();
 		expect(host.querySelector('[data-release-opening]')).not.toBeNull();
@@ -272,16 +271,13 @@ describe('production update introduction', () => {
 		expect(window.document.activeElement).toBe(host.querySelector('[data-story] h2'));
 	});
 
-	test('a two-page notice shows the HataIgo showcase before the release-notes link', async () => {
-		withHataigoPage();
+	test('a two-page notice shows the HataGoes showcase before the release-notes link', async () => {
+		withHatagoesPage();
 		await mount();
-		expect(requiredElement('[data-story] h2').textContent).toBe('一局、打ちませんか。');
-		const showcase = requiredElement('[data-hataigo-showcase]');
+		expect(requiredElement('[data-story] h2').textContent).toBe('いつものアプリを、ひとつに。');
+		const showcase = requiredElement('[data-feature-mock]');
 		expect(showcase.getAttribute('data-reveal')).toBe('stage');
-		expect(showcase.textContent).toContain('囲碁を、Hataskeyで。');
-		for (const mode of ['ひとりで並べる', 'AIと打つ', '人と打つ']) expect(showcase.textContent).toContain(mode);
-		// Motion is off here, so the decorative board shows the whole sequence at rest.
-		expect(showcase.querySelectorAll('svg [data-color]')).toHaveLength(16);
+		expect(showcase.textContent).toContain('HataGoes Merge');
 		await next();
 		expect(requiredElement('[data-summary]').getAttribute('data-summary')).toBe('release-notes');
 		expect(requiredElement('[data-story] h2').textContent).toBe('詳しくはリリースノートをご確認ください');
@@ -293,7 +289,7 @@ describe('production update introduction', () => {
 	});
 
 	test.each([600, 380])('two pages preserve live notification ownership at body height %s', async height => {
-		withHataigoPage();
+		withHatagoesPage();
 		bodyHeight = height;
 		const context = createHataskeyNotificationToasts(computed(() => false), computed(() => false));
 		cleanups.push(registerNotificationPageContext(context, () => true));
@@ -302,7 +298,7 @@ describe('production update introduction', () => {
 		await mount();
 		expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-labelledby')).toBe('hata-whats-new-title');
 		expect(host.querySelector('#hata-whats-new-title')?.textContent).toBe('今回の更新内容(hata-13.2)');
-		expect(requiredElement('[data-summary]').getAttribute('data-summary')).toBe('hataigo');
+		expect(requiredElement('[data-summary]').getAttribute('data-summary')).toBe('hatagoes');
 		expect(host.querySelector('[aria-label="戻る"]')).toBeNull();
 		store.r.darkMode.value = true; await flush();
 		expect(host.querySelector('[role="dialog"]')?.getAttribute('data-mode')).toBe('dark');
@@ -323,19 +319,19 @@ describe('production update introduction', () => {
 		hataFeedNotify('本体での更新'); expect(received).toHaveBeenCalledWith('本体での更新');
 		expect(closed).not.toHaveBeenCalled();
 		requiredElement<HTMLButtonElement>('[aria-label="戻る"]').click(); await flush();
-		expect(requiredElement('[data-summary]').getAttribute('data-summary')).toBe('hataigo');
+		expect(requiredElement('[data-summary]').getAttribute('data-summary')).toBe('hatagoes');
 		expect(window.document.activeElement).toBe(host.querySelector('[data-story] h2'));
 		expect(host.querySelector('[aria-label="戻る"]')).toBeNull();
 		expect(misskeyApi).not.toHaveBeenCalled(); expect(save).not.toHaveBeenCalled(); expect(prefer.commit).not.toHaveBeenCalled();
 	});
 
 	test('resizing keeps the same two pages and active story', async () => {
-		withHataigoPage();
+		withHatagoesPage();
 		bodyHeight = 380; width = 390;
 		await mount();
 		for (const height of [600, 469, 470, 380]) {
 			bodyHeight = height; window.dispatchEvent(new Event('resize')); await flush();
-			expect(requiredElement('[data-summary]').getAttribute('data-summary')).toBe('hataigo');
+			expect(requiredElement('[data-summary]').getAttribute('data-summary')).toBe('hatagoes');
 			expect(host.querySelector('footer')?.textContent).toContain('/ 2');
 		}
 		await next();
@@ -391,50 +387,14 @@ describe('production update introduction', () => {
 		expect(closed).toHaveBeenCalledTimes(1);
 	});
 	test.each(['preference', 'reduced', 'hidden'])('%s disables modal motion for the update notice', async setting => {
-		withHataigoPage();
+		withHatagoesPage();
 		prefer.r.animation.value = setting !== 'preference'; reduced = setting === 'reduced'; hidden = setting === 'hidden';
 		await mount();
 		expect(requiredElement('[data-modal]').getAttribute('data-motion-preset')).toBe('none');
-		expect(requiredElement('[data-hataigo-showcase]').querySelectorAll('svg [data-color]')).toHaveLength(16);
-	});
-	test('the HataIgo start button closes the notice once and opens HataIgo', async () => {
-		withHataigoPage();
-		routerPush.mockClear();
-		await mount();
-		const start = [...host.querySelectorAll<HTMLButtonElement>('[data-hataigo-showcase] button')].find(button => button.textContent.includes('HataIgoをはじめる'));
-		expect(start).toBeDefined();
-		start?.click(); await flush();
-		expect(closed).toHaveBeenCalledTimes(1);
-		// The router is imported lazily on click, so wait for that module to resolve.
-		await vi.waitFor(() => expect(routerPush).toHaveBeenCalledExactlyOnceWith('/hataigo'));
-		expect(host.querySelector('[data-story]')).toBeNull();
-	});
-	test('the HataIgo board places stones one by one only while animated and releases its timer', async () => {
-		vi.useFakeTimers();
-		try {
-			const animate = createRef(true);
-			app = createApp(defineComponent({ setup: () => () => h(HataigoShowcase, { animate: animate.value }) }));
-			globals(app); app.mount(host); await flush();
-			const stones = () => host.querySelectorAll('svg [data-color]').length;
-			expect(stones()).toBe(0);
-			vi.advanceTimersByTime(560); await flush();
-			expect(stones()).toBe(1);
-			expect(host.querySelector('svg [data-color]')?.getAttribute('data-color')).toBe('black');
-			vi.advanceTimersByTime(560); await flush();
-			expect(stones()).toBe(2);
-			animate.value = false; await flush();
-			expect(stones()).toBe(16);
-			expect(vi.getTimerCount()).toBe(0);
-			animate.value = true; await flush();
-			expect(stones()).toBe(0);
-			app.unmount(); app = undefined;
-			expect(vi.getTimerCount()).toBe(0);
-		} finally {
-			vi.useRealTimers();
-		}
+		expect(requiredElement('[data-feature-mock]').hasAttribute('inert')).toBe(true);
 	});
 	test('back/forward labels stay accessible while visible buttons are icons, and motion stops on close', async () => {
-		withHataigoPage();
+		withHatagoesPage();
 		prefer.r.animation.value = true;
 		await mount(); await finishMotion();
 		expect(motions.length).toBeGreaterThan(0);
@@ -448,7 +408,7 @@ describe('production update introduction', () => {
 		expect(motions.every(item => item.done)).toBe(true);
 	});
 	test('reduced motion and a hidden document settle finite entrances without replay loops', async () => {
-		withHataigoPage();
+		withHatagoesPage();
 		prefer.r.animation.value = true;
 		await mount();
 		reduced = true; motionListeners.forEach(listener => listener()); await flush();

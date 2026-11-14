@@ -35,7 +35,7 @@ describe('HataGoes screen picker', () => {
 
 	test.each([
 		['HataIntro', 'hatask.intro', 'intro'],
-		['HataIgo', 'hatask.hataigo', 'igo'],
+		['HATAlyze', 'hatask.emotion-analysis', 'analyze'],
 	])('long pressing %s opens App pin actions without navigating', async (label, id, feature) => {
 		const view = mount();
 		const destination = button(view.target, label);

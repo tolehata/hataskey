@@ -6,26 +6,6 @@ Hataskey UI 3: デッキのカラム用タイムライン。標準表示と同�
 -->
 <template>
 <div ref="rootEl" data-hk3-deck-timeline :class="$style.root">
-	<!-- ローカルのカラムでは、LTL の絵文字投票をカラム上部に出す(標準表示の上部バナーと同じ投票ストア)。 -->
-	<div v-if="emojiVoteRound && emojiVoteAnchor" :class="$style.vote">
-		<MkLtlEmojiVote
-			:key="`hk3-deck-emoji-vote:${emojiVoteRound.id}`"
-			:round="emojiVoteRound"
-			:choice="emojiVoteChoice"
-			:now="emojiVoteNow"
-			:phase="emojiVotePhase"
-			:declined="emojiVoteDeclined"
-			:active="voteActive"
-			:effectTarget="emojiVoteEffectTarget"
-			:submitting="emojiVoteSubmitting"
-			:voteError="emojiVoteError"
-			:canVote="!!$i"
-			:claimEffect="claimEmojiVoteEffect"
-			navbar
-			@vote="voteEmoji"
-			@dismiss="dismissEmojiVote"
-		/>
-	</div>
 	<button v-if="queue.length > 0" type="button" :class="$style.queue" @click="flushQueue">
 		<ArrowUp :size="16"/><span>{{ queue.length }}</span>
 	</button>
@@ -52,7 +32,7 @@ Hataskey UI 3: デッキのカラム用タイムライン。標準表示と同�
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { ArrowUp } from '@lucide/vue';
 import * as Misskey from 'cherrypick-js';
 import Hk3Note from './Hk3Note.vue';
@@ -66,9 +46,6 @@ import { instance } from '@/instance.js';
 import { markTimelineAdPage, shouldInsertStreamingAd } from '@/utility/timeline-ad.js';
 import { globalEvents, useGlobalEvent } from '@/events.js';
 import { $i } from '@/i.js';
-import MkLtlEmojiVote from '@/components/MkLtlEmojiVote.vue';
-import { useLtlEmojiVote } from '@/utility/ltl-emoji-vote.js';
-import { getLtlEmojiVoteAnchor } from '@/utility/ltl-emoji-vote-anchor.js';
 import { useNoteRemoval } from '@/composables/use-note-removal.js';
 
 type Src = 'home' | 'local' | 'social' | 'global' | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel';
@@ -79,12 +56,8 @@ const props = withDefaults(defineProps<{
 	antenna?: string;
 	channel?: string;
 	withRenotes?: boolean;
-	emojiVoteActive?: boolean;
-	emojiVoteEffectTarget?: HTMLElement | null;
 }>(), {
 	withRenotes: true,
-	emojiVoteActive: false,
-	emojiVoteEffectTarget: null,
 });
 
 const copy = i18n.ts._hata._hataskeyUi3;
@@ -103,25 +76,6 @@ const loadingMore = ref(false);
 const loadMoreFailed = ref(false);
 const error = ref(false);
 const hasMore = ref(true);
-
-// ===== LTL の絵文字投票 =====
-const VOTE_TRIGGER = '絵文字を選ぶぞ';
-const voteActive = computed(() => props.src === 'local' && props.emojiVoteActive && prefer.r.ltlEmojiVoteEnabled.value);
-const {
-	round: emojiVoteRound, choice: emojiVoteChoice, now: emojiVoteNow, phase: emojiVotePhase,
-	submitting: emojiVoteSubmitting, voteError: emojiVoteError, declined: emojiVoteDeclined,
-	refresh: refreshEmojiVote, vote: voteEmoji, dismiss: dismissEmojiVote, claimEffect: claimEmojiVoteEffect,
-} = useLtlEmojiVote(voteActive);
-const emojiVoteAnchor = computed(() => voteActive.value && emojiVotePhase.value !== 'idle' && !loading.value
-	? getLtlEmojiVoteAnchor([...queue.value, ...notes.value], emojiVoteRound.value?.noteId, $i, {
-		mutedWords: [...($i?.mutedWords ?? []), ...($i?.hardMutedWords ?? [])],
-		withSensitive: store.s.tl.filter.withSensitive,
-	}) : null);
-watch(() => voteActive.value
-	? [...queue.value, ...notes.value].filter(note => note.text?.trim() === VOTE_TRIGGER).map(note => note.id).join(',')
-	: '', ids => {
-	if (ids) void refreshEmojiVote(ids.split(',')[0]);
-});
 
 const motion = () => prefer.s.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

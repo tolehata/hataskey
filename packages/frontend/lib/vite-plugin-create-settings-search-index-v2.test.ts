@@ -225,7 +225,7 @@ async function buildRealCatalogFromVirtualModule() {
 		targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 		mainVirtualModule: 'search-index-v2:settings-real-catalog',
 		routerDefinitionPath: 'src/router.definition.ts',
-		expectedControlCount: 543,
+		expectedControlCount: 542,
 	});
 	const load = typeof plugin.load === 'function' ? plugin.load : undefined;
 	if (load == null) throw new Error('settings V2 plugin did not expose virtual loader');
@@ -268,42 +268,41 @@ async function buildRealCatalogFromVirtualModule() {
 }
 
 describe('settings control search index V2', () => {
-	test('LTL emoji vote setting uses the same visible timeline destination from navigation and search', async () => {
+	test('撤去済みの絵文字投票・描画設定を検索へ戻さず、現行timeline設定は同じ到達先を保つ', async () => {
 		const { productionCatalog, generatedPreferenceSearchId } = await buildRealCatalogFromVirtualModule();
 		const { controlsForPreferenceDestination } = await import('../src/pages/settings-redesign/settings-preferences-catalog.js');
 		const { settingsDestinationSections } = await import('../src/pages/settings-redesign/settings-destinations.js');
 		const destination = settingsDestinationSections.find(section => section.id === 'timeline-posting')?.items.find(item => item.id === 'timeline-group');
 		expect(destination?.route).toBe('/settings/preferences');
-		expect(controlsForPreferenceDestination('timeline-group').filter(control => control.key === 'ltlEmojiVoteEnabled')).toHaveLength(1);
-		for (const query of ['LTLの絵文字投票を表示', '絵文字投票', 'ltlEmojiVoteEnabled']) {
-			const result = searchSettingsV2(productionCatalog, query).results.find(item => item.preferenceKeys.includes('ltlEmojiVoteEnabled'));
-			expect(result, query).toMatchObject({
-				stableId: generatedPreferenceSearchId('ltlEmojiVoteEnabled'),
-				route: destination?.route,
-				destinationId: destination?.id,
-			});
-			expect(result?.activation, query).toBeUndefined();
+		const timelineControls = controlsForPreferenceDestination('timeline-group');
+		// Existing public controls are the positive control for the absence checks.
+		expect(timelineControls.some(control => control.key === 'enableInfiniteScroll')).toBe(true);
+		expect(productionCatalog.descriptors.find(item => item.stableId === generatedPreferenceSearchId('enableInfiniteScroll'))).toMatchObject({
+			route: destination?.route,
+			destinationId: destination?.id,
+			searchable: true,
+		});
+		for (const key of ['ltlEmojiVoteEnabled', 'showDrawingButtonInPostForm']) {
+			expect(timelineControls.some(control => control.key === key), key).toBe(false);
+			expect(productionCatalog.descriptors.some(item => item.searchable && item.preferenceKeys.includes(key)), key).toBe(false);
+			expect(searchSettingsV2(productionCatalog, key).results.some(item => item.preferenceKeys.includes(key)), key).toBe(false);
 		}
-		expect(productionCatalog.descriptors.filter(item => item.searchable && item.preferenceKeys.includes('ltlEmojiVoteEnabled'))).toHaveLength(1);
 	});
 
-	test('LTL絵文字投票の設定を両検索経路へ載せ、一般カテゴリの既存stableIdを保つ', async () => {
+	test('旧絵文字投票の空マーカーで設定ファイル全体を失わず、一般カテゴリの既存stableIdを保つ', async () => {
 		const sourceFile = 'src/pages/settings/preferences.vue';
 		const source = await fs.readFile(sourceFile, 'utf8');
 		const absoluteFile = path.join(process.cwd(), sourceFile);
 		const assigned = new MarkerIdAssigner().processFile(absoluteFile, source).code;
-		const legacy = collectFileMarkers(absoluteFile, assigned).find(marker => marker.label.includes('showLtlEmojiVote'));
-		expect(legacy?.keywords).toEqual(expect.arrayContaining(['ltl', 'emoji', 'vote', 'deck', '絵文字', '投票']));
-		expect(legacy?.texts.join(' ')).toContain('showLtlEmojiVoteDescription');
+		const legacy = collectFileMarkers(absoluteFile, assigned);
+		expect(legacy).toHaveLength(122);
+		expect(legacy.some(marker => marker.label.includes('showFixedPostForm'))).toBe(true);
+		expect(legacy.some(marker => marker.label.includes('showLtlEmojiVote'))).toBe(false);
+		expect(parseSfc(assigned).errors).toHaveLength(0);
 		const currentRoutes = readSettingsRoutesV2(await fs.readFile('src/router.definition.ts', 'utf8'));
-		const entries = collectSettingsControlDescriptorsV2(sourceFile, source, currentRoutes).filter(entry => entry.preferenceKeys.includes('ltlEmojiVoteEnabled'));
-		expect(entries).toHaveLength(1);
-		expect(entries[0]).toMatchObject({
-			route: '/settings/preferences', component: 'MkSwitch', persistence: 'profile', searchable: true,
-			labelI18nKeys: ['i18n.ts._hata._customSettings._general.showLtlEmojiVote'],
-			captionI18nKeys: ['i18n.ts._hata._customSettings._general.showLtlEmojiVoteDescription'],
-		});
-		expect(entries[0].activation).toBeUndefined();
+		const entries = collectSettingsControlDescriptorsV2(sourceFile, source, currentRoutes);
+		expect(entries.some(entry => entry.preferenceKeys.includes('showFixedPostForm'))).toBe(true);
+		expect(entries.some(entry => entry.preferenceKeys.includes('ltlEmojiVoteEnabled'))).toBe(false);
 		const hataCustomFile = 'src/pages/settings/hata-custom.vue';
 		const hataCustomSource = await fs.readFile(hataCustomFile, 'utf8');
 		expect(hataCustomSource).not.toContain('ltlEmojiVoteEnabled');
@@ -546,7 +545,7 @@ describe('settings control search index V2', () => {
 		expect(parseSfc(injected.code).errors).toHaveLength(0);
 	});
 
-	test('実設定51ファイルの主要フォーム352項目を漏れなく分類する', async () => {
+	test('実設定51ファイルの主要フォーム353項目を漏れなく分類する', async () => {
 		const [routerSource, files] = await Promise.all([
 			fs.readFile('src/router.definition.ts', 'utf8'),
 			glob('src/pages/settings/*.vue'),
@@ -556,11 +555,11 @@ describe('settings control search index V2', () => {
 			file, await fs.readFile(file, 'utf8'), currentRoutes,
 		)))).flat();
 		expect(files).toHaveLength(51);
-		// The LTL emoji vote and device swipe switches add two controls to the measured 350-item
-		// settings-page population; the extension targets are counted separately.
-		expect(entries).toHaveLength(354);
-		validateSettingsControlDescriptorsV2(entries, 354);
-		expect(entries.filter(entry => entry.searchable || entry.intentionallyExcluded).length).toBe(354);
+		// The measured settings-page population includes the URL preview autoplay switch;
+		// retired vote/drawing controls are absent. Extension targets are counted separately.
+		expect(entries).toHaveLength(353);
+		validateSettingsControlDescriptorsV2(entries, 353);
+		expect(entries.filter(entry => entry.searchable || entry.intentionallyExcluded).length).toBe(353);
 		const excluded = entries.filter(entry => entry.intentionallyExcluded);
 		expect(excluded.length).toBeGreaterThan(0);
 		expect(Object.fromEntries([...new Set(excluded.map(entry => entry.exclusionReason))].map(reason => [reason, excluded.filter(entry => entry.exclusionReason === reason).length]))).toEqual({
@@ -596,13 +595,13 @@ describe('settings control search index V2', () => {
 		const bySource = Object.fromEntries([
 			'src/components/HatasabaUi2SettingsBody.vue', 'src/components/HatasabaUi2ImmediateSettings.vue', 'src/components/HataFeedDisplaySettings.vue', 'src/components/HatadyDisplaySettings.vue', 'src/components/MkUISetup.vue', 'src/pages/HataskSettings.vue', 'src/pages/MkMascotSettings.vue', 'src/pages/settings/hata-custom.vue',
 		].map(sourceFile => [sourceFile, Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.sourceFile === sourceFile && item.classification === classification).length]))]));
-		// Measured target closure: 50 settings SFCs plus 12 distinct extension targets.
+		// Measured target closure: 51 settings SFCs plus 12 distinct extension targets.
 		// Keep the raw population separate from the smaller catalog-descriptor
 		// count so new visible buttons cannot disappear behind an old total.
 		expect(inventory.files).toHaveLength(63);
-		expect(inventory.items).toHaveLength(722);
+		expect(inventory.items).toHaveLength(721);
 		expect(Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.classification === classification).length]))).toEqual({
-			'user-facing-setting': 456,
+			'user-facing-setting': 455,
 			'navigation-action': 166,
 			'save-cancel': 32,
 			'disabled-display-only': 19,
@@ -617,7 +616,7 @@ describe('settings control search index V2', () => {
 			'src/components/MkUISetup.vue': { 'user-facing-setting': 4, 'navigation-action': 1, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/pages/HataskSettings.vue': { 'user-facing-setting': 11, 'navigation-action': 8, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/pages/MkMascotSettings.vue': { 'user-facing-setting': 73, 'navigation-action': 12, 'save-cancel': 0, 'disabled-display-only': 0, 'runtime-collection': 12, destructive: 0 },
-			'src/pages/settings/hata-custom.vue': { 'user-facing-setting': 28, 'navigation-action': 13, 'save-cancel': 1, 'disabled-display-only': 0, 'runtime-collection': 1, destructive: 0 },
+			'src/pages/settings/hata-custom.vue': { 'user-facing-setting': 27, 'navigation-action': 13, 'save-cancel': 1, 'disabled-display-only': 0, 'runtime-collection': 1, destructive: 0 },
 		});
 		expect(inventory.items.filter(item => item.sourceFile === 'src/components/HatasabaUi2SettingsBody.vue')).toHaveLength(28);
 		expect(inventory.items.every(item => item.reason.length > 0)).toBe(true);
@@ -625,7 +624,7 @@ describe('settings control search index V2', () => {
 		expect(inventory.items.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		// Carousel arrows and dots remain in the raw inventory even when a
 		// static theme group owns their search destination.
-		expect(resolved).toHaveLength(722);
+		expect(resolved).toHaveLength(721);
 		expect(resolved.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		const descriptorIds = new Set(controls.descriptors.filter(descriptor => descriptor.searchable).map(descriptor => descriptor.stableId));
 		expect(resolved.filter(item => item.descriptorStableId != null).every(item => descriptorIds.has(item.descriptorStableId!))).toBe(true);
@@ -745,7 +744,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 291, pizzax: 105, local: 103 });
+		expect(audit.counts).toEqual({ preference: 292, pizzax: 105, local: 103 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -787,6 +786,18 @@ describe('settings control search index V2', () => {
 			disposition: 'runtime', descriptorStableIds: [], reason: expect.stringContaining('[src/pages/notifications.vue]'),
 		});
 		expect(audit.items.find(item => item.kind === 'preference' && item.key === 'enableCondensedLine')).toMatchObject({ disposition: 'deprecated', descriptorStableIds: [] });
+		for (const key of ['ltlEmojiVoteEnabled', 'showDrawingButtonInPostForm']) {
+			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({ disposition: 'deprecated', descriptorStableIds: [] });
+			// Restoring a live control requires removing the compatibility-only
+			// classification; it must not silently pass as an ignored preference.
+			expect(() => collectSettingsStorageKeyAuditV2({
+				...input,
+				descriptors: [...input.descriptors, {
+					stableId: `settings.fixture.restored.${key}`, searchable: true, preferenceKeys: [key],
+					storageRefs: [{ kind: 'pref', key }],
+				}],
+			})).toThrow(`contradictory preference key classification: ${key}`);
+		}
 		// Existing old controls already provide audit evidence for these shared keys.
 		for (const key of ['postFormVisibilityBorder.enabled', 'postFormVisibilityBorder.width', 'postFormVisibilityBorder.color.public', 'postFormVisibilityBorder.color.home', 'postFormVisibilityBorder.color.followers', 'postFormVisibilityBorder.color.specified']) {
 			const old = input.descriptors.filter(item => item.sourceFile === 'src/pages/settings/hata-custom.vue' && item.preferenceKeys.includes(key));
@@ -794,7 +805,7 @@ describe('settings control search index V2', () => {
 			expect(old[0]?.storageRefs, key).toContainEqual({ kind: 'pref', key });
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key), key).toMatchObject({ disposition: 'catalog-control', descriptorStableIds: old.map(item => item.stableId) });
 		}
-		expect(audit.items).toHaveLength(499);
+		expect(audit.items).toHaveLength(500);
 		expect(audit.items.every(item => item.reason.length > 0)).toBe(true);
 		expect(audit.items.every(item => item.descriptorStableIds.length > 0
 			? item.disposition === 'catalog-control' || item.disposition === 'catalog-group'
@@ -802,8 +813,8 @@ describe('settings control search index V2', () => {
 		const dispositionCounts = Object.fromEntries([...new Set(audit.items.map(item => `${item.kind}:${item.disposition}`))]
 			.map(identity => [identity, audit.items.filter(item => `${item.kind}:${item.disposition}` === identity).length]));
 		expect(dispositionCounts).toEqual({
-			'preference:catalog-control': 227, 'preference:catalog-group': 5, 'preference:runtime': 23,
-			'preference:migration': 6, 'preference:deprecated': 18, 'preference:internal': 12,
+			'preference:catalog-control': 226, 'preference:catalog-group': 5, 'preference:runtime': 23,
+			'preference:migration': 6, 'preference:deprecated': 20, 'preference:internal': 12,
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 9,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
 			'local:catalog-control': 15, 'local:catalog-group': 1, 'local:runtime': 13, 'local:migration': 23,
@@ -862,7 +873,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 291, pizzax: 105, local: 103 });
+		expect(audit.counts).toEqual({ preference: 292, pizzax: 105, local: 103 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',
@@ -1157,7 +1168,7 @@ describe('settings control search index V2', () => {
 		const payload = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		if (payload == null) throw new Error('virtual catalog missing');
 		const descriptors = JSON.parse(payload);
-		expect(descriptors).toHaveLength(546);
+		expect(descriptors).toHaveLength(545);
 		const input = await collectStorageAuditInput();
 		const audit = collectSettingsStorageKeyAuditV2(input);
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'noteCharmDisplay')).toMatchObject({ disposition: 'catalog-control', descriptorStableIds: expect.any(Array) });
@@ -1495,7 +1506,7 @@ describe('settings control search index V2', () => {
 		expect(settingsFiles).toHaveLength(51);
 		expect(inventory.files).toHaveLength(63);
 		expect(legacy).toHaveLength(284);
-		validateSettingsControlDescriptorsV2(inventory.descriptors, 543);
+		validateSettingsControlDescriptorsV2(inventory.descriptors, 542);
 		expect(inventory.descriptors.filter(entry => entry.activation?.kind === 'popup' && entry.route === '/settings/hata-custom').length).toBeGreaterThan(15);
 		expect(inventory.results.reduce((count, result) => count + (result.injected.code.match(/data-settings-search-id=/gu)?.length ?? 0), 0)).toBeGreaterThan(0);
 		expect(inventory.results.flatMap(result => parseSfc(result.injected.code).errors)).toHaveLength(0);
@@ -1531,12 +1542,12 @@ describe('settings control search index V2', () => {
 		await expect(load!.call({}, '\0search-index-v2:missing')).rejects.toThrow('target matched no SFC');
 	});
 
-	test('新しい仮想モジュールは63 source SFC・543項目とactivationを配信する', async () => {
+	test('新しい仮想モジュールは63 source SFC・542項目とactivationを配信する', async () => {
 		const plugin = pluginCreateSettingsSearchIndexV2({
 			targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 			mainVirtualModule: 'search-index-v2:settings',
 			routerDefinitionPath: 'src/router.definition.ts',
-			expectedControlCount: 543,
+			expectedControlCount: 542,
 			modulesToHmrOnUpdate: ['src/pages/settings-redesign/index.vue'],
 		});
 		const load = typeof plugin.load === 'function' ? plugin.load : undefined;
@@ -1547,7 +1558,7 @@ describe('settings control search index V2', () => {
 		const inventoryJson = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		expect(inventoryJson).toBeDefined();
 		const inventory = JSON.parse(inventoryJson!) as Array<{ sourceFile: string; route: string; activation?: { kind: string; popup?: string } }>;
-		expect(inventory).toHaveLength(543);
+		expect(inventory).toHaveLength(542);
 		// Safe `editor.copy` controls stay individual; only the three dynamic
 		// runtime/value areas become semantic groups.
 		expect(inventory.filter(entry => entry.sourceFile === 'src/components/HatasabaUi2SettingsBody.vue' && entry.activation?.popup === 'hatasaba-ui2')).toHaveLength(16);
@@ -1604,7 +1615,7 @@ describe('settings control search index V2', () => {
 		}));
 		const productionLabelExpectations = [
 			{ sourceFile: 'src/pages/settings/email.vue', sourceLine: 16, labelI18nKey: 'i18n.ts.emailAddress' },
-			{ sourceFile: 'src/pages/settings/hata-custom.vue', sourceLine: 233, labelI18nKey: 'i18n.ts._hata._customSettings._ui.foldableSection' },
+			{ sourceFile: 'src/pages/settings/hata-custom.vue', sourceLine: 232, labelI18nKey: 'i18n.ts._hata._customSettings._ui.foldableSection' },
 			{ sourceFile: 'src/pages/settings/emoji-palette.vue', sourceLine: 25, labelI18nKey: 'i18n.ts._emojiPalette.palettes' },
 			{ sourceFile: 'src/pages/settings/drive.vue', sourceLine: 105, labelI18nKey: 'i18n.ts.watermark' },
 			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 250, labelI18nKey: 'i18n.ts._hata._mascotSettings.minimum' },
@@ -1631,7 +1642,7 @@ describe('settings control search index V2', () => {
 				if (descriptor.label.length > 80) issues.push(`${descriptor.stableId}:long`);
 				if (/名前\s+このキャラを削除|動きなしぴょんぴょんガクガクゆらゆら回転/iu.test(descriptor.label)) issues.push(`${descriptor.stableId}:interactive-text`);
 				if (descriptor.sourceFile === 'src/pages/settings/profile.vue' && ['element.name', 'element.value'].includes(descriptor.modelExpression ?? '') && control?.aliases.includes('i18n.ts._profile.verifiedLinkDescription')) issues.push(`${descriptor.stableId}:metadata-notice-label`);
-				if (descriptor.sourceFile === 'src/pages/settings/privacy.vue' && [144, 154, 164, 173, 194, 204, 214, 223].includes(descriptor.sourceLine ?? -1) && control?.aliases.includes('i18n.ts._accountSettings.mayNotEffectSomeSituations')) issues.push(`${descriptor.stableId}:privacy-warning-label`);
+				if (descriptor.sourceFile === 'src/pages/settings/privacy.vue' && /makeNotes(?:FollowersOnly|Hidden)Before/u.test(descriptor.modelExpression ?? '') && control?.aliases.includes('i18n.ts._accountSettings.mayNotEffectSomeSituations')) issues.push(`${descriptor.stableId}:privacy-warning-label`);
 				return issues;
 			}),
 			...productionLabelExpectations.flatMap(expected => {
@@ -1669,18 +1680,18 @@ describe('settings control search index V2', () => {
 		]));
 		const privacySlotLabels = new Map(
 			descriptors
-				.filter(descriptor => descriptor.sourceFile === 'src/pages/settings/privacy.vue' && [144, 154, 164, 173, 194, 204, 214, 223].includes(descriptor.sourceLine ?? -1))
-				.map(descriptor => [descriptor.sourceLine, descriptor.labelI18nKeys?.[0]]),
+				.filter(descriptor => descriptor.sourceFile === 'src/pages/settings/privacy.vue' && /makeNotes(?:FollowersOnly|Hidden)Before/u.test(descriptor.modelExpression ?? ''))
+				.map(descriptor => [descriptor.modelExpression, descriptor.labelI18nKeys?.[0]]),
 		);
 		expect(privacySlotLabels).toEqual(new Map([
-			[144, 'i18n.ts._accountSettings.makeNotesFollowersOnlyBefore'],
-			[154, 'i18n.ts._accountSettings.makeNotesFollowersOnlyBefore'],
-			[164, 'i18n.ts._accountSettings.makeNotesFollowersOnlyBefore'],
-			[173, 'i18n.ts._accountSettings.makeNotesFollowersOnlyBefore'],
-			[194, 'i18n.ts._accountSettings.makeNotesHiddenBefore'],
-			[204, 'i18n.ts._accountSettings.makeNotesHiddenBefore'],
-			[214, 'i18n.ts._accountSettings.makeNotesHiddenBefore'],
-			[223, 'i18n.ts._accountSettings.makeNotesHiddenBefore'],
+			['makeNotesFollowersOnlyBefore_type', 'i18n.ts._accountSettings.makeNotesFollowersOnlyBefore'],
+			['makeNotesFollowersOnlyBefore_selection', 'i18n.ts._accountSettings.makeNotesFollowersOnlyBefore'],
+			['makeNotesFollowersOnlyBefore_customMonths', 'i18n.ts._accountSettings.makeNotesFollowersOnlyBefore'],
+			["formatDateTimeString(new Date(makeNotesFollowersOnlyBefore * 1000), 'yyyy-MM-dd')", 'i18n.ts._accountSettings.makeNotesFollowersOnlyBefore'],
+			['makeNotesHiddenBefore_type', 'i18n.ts._accountSettings.makeNotesHiddenBefore'],
+			['makeNotesHiddenBefore_selection', 'i18n.ts._accountSettings.makeNotesHiddenBefore'],
+			['makeNotesHiddenBefore_customMonths', 'i18n.ts._accountSettings.makeNotesHiddenBefore'],
+			["formatDateTimeString(new Date(makeNotesHiddenBefore * 1000), 'yyyy-MM-dd')", 'i18n.ts._accountSettings.makeNotesHiddenBefore'],
 		]));
 		for (const expected of productionLabelExpectations) {
 			const descriptor = descriptors.find(item => item.sourceFile === expected.sourceFile && item.sourceLine === expected.sourceLine);
@@ -1796,7 +1807,7 @@ describe('settings control search index V2', () => {
 		}
 		expect(relationSuspects).toHaveLength(0);
 		expect(labelAuditIssues).toHaveLength(0);
-		expect(descriptors).toHaveLength(543);
+		expect(descriptors).toHaveLength(542);
 		expect(legacy).toHaveLength(284);
 		expect(catalog.byLegacyId.size).toBe(284);
 		expect(controls).toHaveLength(descriptors.filter((descriptor: { searchable: boolean }) => descriptor.searchable).length);

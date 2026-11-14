@@ -163,8 +163,8 @@ describe('HataIntro UI S scenes', () => {
 	test('post tool explanations remain local and Escape closes open menus', () => {
 		const root = mount('post');
 		click(root, 'post-tools');
-		click(root, 'tool', 'drawing');
-		expect(get(root, '[data-hguis-tool-help]').textContent).toContain('Hatadint');
+		click(root, 'tool', 'mfm');
+		expect(get(root, '[data-hguis-tool-help]').textContent).toContain('MFM');
 		click(root, 'attach');
 		expect(status(root)).toContain('図ではファイルを開きません');
 		click(root, 'visibility-menu');

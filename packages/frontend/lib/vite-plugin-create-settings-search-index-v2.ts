@@ -821,6 +821,10 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	// source text is not used as a fallback classifier.
 	add('preference', keys('enableCondensedLine'), 'deprecated',
 		'2026.9.0で設定UIを廃止。保存済みプロファイルを読むために残す互換定義', ['src/preferences/def.ts']);
+	add('preference', keys('ltlEmojiVoteEnabled'), 'deprecated',
+		'絵文字投票の設定UIとタイムライン実装を削除済み。保存済みプロファイルとの互換定義だけを残す', ['src/preferences/def.ts']);
+	add('preference', keys('showDrawingButtonInPostForm'), 'deprecated',
+		'描画ツールの設定UIと投稿ボタンを削除済み。旧プロファイルと設定移送の互換値として保持する', ['src/preferences/def.ts', 'src/utility/hata-settings-transfer.ts']);
 	add('preference', keys('aiChanMode useSimpleTL simpleTLLastListId'), 'deprecated',
 		'現行UI・runtimeに接続しない旧互換 preference 定義', ['src/preferences/def.ts']);
 	add('preference', keys('hata.mutedReactionsNoticeShown'), 'deprecated',

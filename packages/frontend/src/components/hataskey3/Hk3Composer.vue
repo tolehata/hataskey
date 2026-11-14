@@ -170,7 +170,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { AtSign, CalendarPlus, ChartBar, Check, ChevronLeft, ChevronUp, Code, Eye, EyeOff, Globe, Hash, House, LayoutGrid, LoaderCircle, Lock, Mail, Maximize2, Palette, Paperclip, Pencil, Plus, Quote, Reply, Rocket, GlobeLock, SendHorizontal, Smile, Heart, Tv, X } from '@lucide/vue';
+import { AtSign, CalendarPlus, ChartBar, Check, ChevronLeft, ChevronUp, Code, Eye, EyeOff, Globe, Hash, House, LayoutGrid, LoaderCircle, Lock, Mail, Maximize2, Paperclip, Pencil, Plus, Quote, Reply, Rocket, GlobeLock, SendHorizontal, Smile, Heart, Tv, X } from '@lucide/vue';
 import type * as Misskey from 'cherrypick-js';
 import type { Component } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
@@ -235,7 +235,6 @@ type ToolId = Hk3ComposerToolId;
 type SendState = 'idle' | 'countdown' | 'sending' | 'success' | 'failure';
 
 const copy = i18n.ts._hata._hataskeyUi3;
-const MkDrawingTool = defineAsyncComponent(() => import('@/components/MkDrawingTool.vue'));
 const Hk3ComposerEmojiPicker = defineAsyncComponent(() => import('./Hk3ComposerEmojiPicker.vue'));
 
 const rootEl = shallowRef<HTMLElement | null>(null);
@@ -433,11 +432,11 @@ const currentVisibility = computed(() => composerChannel.value
 	: visibilityOptions.find(v => v.value === visibility.value) ?? visibilityOptions[0]);
 
 const TOOL_ICONS: Record<ToolId, Component> = {
-	poll: ChartBar, mention: AtSign, hashtag: Hash, event: CalendarPlus, mfm: Code, drawing: Palette, reactionAcceptance: Heart, full: Maximize2,
+	poll: ChartBar, mention: AtSign, hashtag: Hash, event: CalendarPlus, mfm: Code, reactionAcceptance: Heart, full: Maximize2,
 };
 // 投稿機能メニュー用(本体の popupMenu は Tabler アイコン名で描く)。
 const TOOL_MENU_ICONS: Record<ToolId, string> = {
-	poll: 'ti ti-chart-bar', mention: 'ti ti-at', hashtag: 'ti ti-hash', event: 'ti ti-calendar-plus', mfm: 'ti ti-code', drawing: 'ti ti-palette', reactionAcceptance: 'ti ti-heart', full: 'ti ti-arrows-maximize',
+	poll: 'ti ti-chart-bar', mention: 'ti ti-at', hashtag: 'ti ti-hash', event: 'ti ti-calendar-plus', mfm: 'ti ti-code', reactionAcceptance: 'ti ti-heart', full: 'ti ti-arrows-maximize',
 };
 const tools = computed(() => HK3_COMPOSER_TOOL_IDS.filter(id => !editingNote.value || (id !== 'poll' && id !== 'full')).map(id => ({ id, label: hk3ComposerToolLabel(id), icon: TOOL_ICONS[id], active: isToolActive(id) })));
 
@@ -504,7 +503,6 @@ function runTool(id: ToolId, ev: MouseEvent) {
 		case 'mfm':
 			if (inputEl.value) mfmFunctionPicker(anchor, inputEl.value, draftText);
 			break;
-		case 'drawing': openDrawingTool(); break;
 		case 'reactionAcceptance': void selectReactionAcceptance(); break;
 		case 'full': openFullComposer(); break;
 	}
@@ -724,17 +722,6 @@ function updateDraftFileName(file: Misskey.entities.DriveFile, name: string) {
 	if (target) target.name = name;
 }
 
-function openDrawingTool() {
-	if (!canAttach()) return;
-	const generation = draftGeneration;
-	const { dispose } = os.popup(MkDrawingTool, { canAttach: true }, {
-		done: (file: Misskey.entities.DriveFile) => {
-			if (generation === draftGeneration && canAttach()) appendDraftFiles([file]);
-		},
-		closed: () => dispose(),
-	});
-}
-
 async function selectReactionAcceptance() {
 	const selected = await os.select({
 		title: i18n.ts.reactionAcceptance,
@@ -783,7 +770,7 @@ function openFullComposer() {
 		initialFiles: draftFiles.value,
 		initialVisibility: effectiveVisibility.value,
 		initialLocalOnly: effectiveLocalOnly.value,
-		initialVisibleUsers: visibleUsers.value as Misskey.entities.UserDetailed[],
+		initialVisibleUsers: visibleUsers.value,
 		reply: context.value?.kind === 'reply' ? context.value.note : undefined,
 		renote: context.value?.kind === 'quote' ? context.value.note : undefined,
 		channel: composerChannel.value as Misskey.entities.Channel | null ?? undefined,

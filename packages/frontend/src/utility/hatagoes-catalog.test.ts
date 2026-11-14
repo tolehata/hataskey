@@ -45,8 +45,8 @@ describe('HataGoes screen catalog', () => {
 		expect(getHatagoesScreen('hatady.records')).toMatchObject({ path: '/hatady', tab: 'records' });
 		expect(getHatagoesScreen('hatady.collection')).toMatchObject({ path: '/hatady', tab: 'collection' });
 		expect(getHatagoesScreen('hatafeed.issues')).toMatchObject({ path: '/hatafeed', tab: 'issues' });
-		expect(getHatagoesScreen('hatask.hataigo')).toMatchObject({ app: 'hatask', path: '/hataigo', standalone: true });
-		expect(HATAGOES_CATALOG.filter(screen => 'standalone' in screen).map(screen => screen.id)).toEqual(['hatask.hataigo']);
+		expect(getHatagoesScreen('hatask.hataigo')).toBeUndefined();
+		expect(HATAGOES_CATALOG.filter(screen => 'standalone' in screen).map(screen => screen.id)).toEqual([]);
 		expect(HATAGOES_CATALOG.some(screen => (screen.app as string) === 'hataigo')).toBe(false);
 	});
 
@@ -63,7 +63,7 @@ describe('HataGoes screen catalog', () => {
 		]) expect(getHatagoesScreen(id)?.path).toBe(path);
 		expect(HATAGOES_CATALOG.map(screen => screen.path)).not.toContain('/hanaawase');
 		expect(HATAGOES_CATALOG.map(screen => screen.path)).not.toContain('/playground/cpp');
-		for (const id of ['hatask.stacking-game', 'hatask.whack-emoji', 'hatask.emoji-shoot', 'hatask.cpp-playground']) {
+		for (const id of ['hatask.hataigo', 'hatask.card-maker', 'hatask.drawing-tool', 'hatask.stacking-game', 'hatask.whack-emoji', 'hatask.emoji-shoot', 'hatask.cpp-playground']) {
 			expect(getHatagoesScreen(id)).toBeUndefined();
 			// 廃止前に保存したピンは枠を消費せずに読み飛ばす
 			expect(normalizeHatagoesPins([id, 'hatask.todo'])).toEqual(['hatask.todo']);
@@ -78,7 +78,7 @@ describe('HataGoes screen catalog', () => {
 			['hatask.scratchpad', 'developer'], ['hatask.api-console', 'developer'],
 			['hatask.reversi', 'games'], ['hatask.clicker', 'games'], ['hatask.bubble-game', 'games'],
 			['hatask.play', 'contents'], ['hatask.gallery', 'contents'],
-			['hatask.card-maker', 'hataskey'], ['hatask.hataigo', 'hataskey'], ['hatask.recipe', 'hatask'],
+			['hatask.side-studio', 'hataskey'], ['hatask.emotion-analysis', 'hataskey'], ['hatask.recipe', 'hatask'],
 		] as const) expect(getHatagoesCatalogGroup(getHatagoesScreen(id)!)).toBe(group);
 	});
 
@@ -97,7 +97,7 @@ describe('HataGoes screen catalog', () => {
 		expect(getHatagoesScreen('hatask.appearance')).toMatchObject({ app: 'hatask', path: '/hatask', action: 'settings' });
 		expect(getHatagoesScreen('hatady.settings')).toMatchObject({ app: 'hatady', path: '/hatady', action: 'settings' });
 		expect(getHatagoesScreen('hatafeed.display-settings')).toMatchObject({ app: 'hatafeed', path: '/hatafeed', action: 'settings' });
-		expect(getHatagoesScreen('hatask.drawing-tool')).toMatchObject({ path: '/hatask', action: 'drawing-tool' });
+		expect(getHatagoesScreen('hatask.drawing-tool')).toBeUndefined();
 		expect(getHatagoesScreen('hatask.whats-new')).toMatchObject({ path: '/hatask', action: 'whats-new' });
 		expect(getHatagoesScreen('hatask.settings')).toMatchObject({ path: '/settings/hata-custom' });
 		expect(getHatagoesScreen('hatask.settings')).not.toHaveProperty('action');

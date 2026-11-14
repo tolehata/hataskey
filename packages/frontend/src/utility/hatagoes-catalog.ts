@@ -18,7 +18,7 @@ export type HatagoesCatalogEntry = {
 	/** Existing in-page tab. Consumers must activate it when opening the path. */
 	readonly tab?: string;
 	/** Existing modal action on the owning app. Path is its real route fallback. */
-	readonly action?: 'settings' | 'drawing-tool' | 'whats-new';
+	readonly action?: 'settings' | 'whats-new';
 	readonly access?: HatagoesAccess;
 	/** HataGoes の中で展開せず、HataGoes を出てそのページを独立した画面として開く */
 	readonly standalone?: true;
@@ -43,14 +43,13 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatask.apps', app: 'hatask', label: 'Hatask App', icon: 'ti ti-layout-grid', path: '/hatask?tab=hataskapps' },
 	{ id: 'hatask.tools', app: 'hatask', label: 'Hataskey App', icon: 'ti ti-apps', path: '/hatask?tab=apps' },
 	{ id: 'hatask.appearance', app: 'hatask', label: 'Hatask の設定', icon: 'ti ti-settings', path: '/hatask', action: 'settings' },
-	{ id: 'hatask.drawing-tool', app: 'hatask', label: 'Hatadint', icon: 'ti ti-brush', path: '/hatask', action: 'drawing-tool' },
 	{ id: 'hatask.whats-new', app: 'hatask', label: '新着情報', icon: 'ti ti-news', path: '/hatask', action: 'whats-new' },
 
 	{ id: 'hatady.home', app: 'hatady', label: 'Hatady ホーム', icon: 'ti ti-home', path: '/hatady', tab: 'home' },
 	{ id: 'hatady.records', app: 'hatady', label: 'Hatady 記録', icon: 'ti ti-notebook', path: '/hatady', tab: 'records' },
 	{ id: 'hatady.collection', app: 'hatady', label: 'Hatady コレクション', icon: 'ti ti-books', path: '/hatady', tab: 'collection' },
-	{ id: 'hatady.profile', app: 'hatady', label: 'Hatady プロフィール', icon: 'ti ti-user', path: '/hatady', tab: 'profile' },
-	{ id: 'hatady.moderation', app: 'hatady', label: 'Hatady モデレーション', icon: 'ti ti-shield', path: '/hatady', tab: 'moderation', access: 'moderator' },
+	{ id: 'hatady.profile', app: 'hatady', label: 'Hatady じぶん', icon: 'ti ti-user', path: '/hatady', tab: 'profile' },
+	{ id: 'hatady.moderation', app: 'hatady', label: 'Hatady 管理', icon: 'ti ti-shield', path: '/hatady', tab: 'moderation', access: 'moderator' },
 	{ id: 'hatady.settings', app: 'hatady', label: 'Hatady の設定', icon: 'ti ti-settings', path: '/hatady', action: 'settings' },
 
 	{ id: 'hatafeed.home', app: 'hatafeed', label: 'HataFeed ホーム', icon: 'ti ti-home', path: '/hatafeed', tab: 'home', access: 'canAccessHataFeed' },
@@ -62,7 +61,6 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatafeed.settings', app: 'hatafeed', label: 'HataFeed 設定', icon: 'ti ti-settings', path: '/settings/hatafeed', access: 'canAccessHataFeed' },
 
 	{ id: 'hatask.intro', app: 'hatask', label: 'HataIntro', icon: 'ti ti-book', path: '/hatask/intro' },
-	{ id: 'hatask.card-maker', app: 'hatask', label: 'HataCardMaker', icon: 'ti ti-id', path: '/hatask/card-maker' },
 	{ id: 'hatask.emotion-analysis', app: 'hatask', label: 'HATAlyze', icon: 'ti ti-scan', path: '/hatask/emotion-analysis' },
 	{ id: 'hatask.side-studio', app: 'hatask', label: 'HataSideStudio', icon: 'ti ti-layout-sidebar', path: '/hata-side-studio' },
 	{ id: 'hatask.earthquake', app: 'hatask', label: '地震情報', icon: 'ti ti-activity', path: '/earthquake' },
@@ -70,8 +68,6 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatask.games', app: 'hatask', label: 'ゲーム', icon: 'ti ti-device-gamepad', path: '/games' },
 	{ id: 'hatask.bubble-game', app: 'hatask', label: 'バブルゲーム', icon: 'ti ti-bubble', path: '/bubble-game' },
 	{ id: 'hatask.reversi', app: 'hatask', label: 'リバーシ', icon: 'ti ti-grid-dots', path: '/reversi' },
-	// 旗鯖fork: HataIgo — not a HataGoes app tab; one entry under All apps that opens /hataigo.
-	{ id: 'hatask.hataigo', app: 'hatask', label: 'HataIgo', icon: 'ti ti-circles', path: '/hataigo', standalone: true },
 	{ id: 'hatask.clicker', app: 'hatask', label: 'クリッカー', icon: 'ti ti-pointer', path: '/clicker' },
 	{ id: 'hatask.qr', app: 'hatask', label: 'QRコード', icon: 'ti ti-qrcode', path: '/qr' },
 	{ id: 'hatask.scratchpad', app: 'hatask', label: 'スクラッチパッド', icon: 'ti ti-pencil', path: '/scratchpad' },
@@ -100,7 +96,7 @@ export function isHatagoesVisibleScreen(screen: HatagoesCatalogEntry): boolean {
 const developerIds = new Set<string>(['hatask.scratchpad', 'hatask.api-console']);
 const gameIds = new Set<string>(['hatask.games', 'hatask.bubble-game', 'hatask.reversi', 'hatask.clicker']);
 const contentIds = new Set<string>(['hatask.intro', 'hatask.hata-docs', 'hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new']);
-const hataskeyIds = new Set<string>(['hatask.tools', 'hatask.card-maker', 'hatask.emotion-analysis', 'hatask.drawing-tool', 'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.hataigo', 'hatask.qr', 'hatask.settings', 'hatask.support-admin']);
+const hataskeyIds = new Set<string>(['hatask.tools', 'hatask.emotion-analysis', 'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.qr', 'hatask.settings', 'hatask.support-admin']);
 
 /** Presentation only: route ownership and saved pin IDs remain stable. */
 export function getHatagoesCatalogGroup(screen: HatagoesCatalogEntry): HatagoesCatalogGroup {

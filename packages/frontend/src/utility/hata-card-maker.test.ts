@@ -46,7 +46,7 @@ describe('カードメーカー', () => {
 		expect(calculateHataCardDeviceTilt(99, -99, 0)).toEqual({ x: -10, y: -10 });
 	});
 
-	test('内部ページとしてログイン済み情報とローカル依存だけを使う', () => {
+	test('未接続の保存用ページはローカル依存を保ち、公開入口を持たない', () => {
 		const page = readFrontendFile('src/pages/hata-card-maker.vue');
 		const router = readFrontendFile('src/router.definition.ts');
 		const hatask = readFrontendFile('src/pages/hatask.vue');
@@ -54,8 +54,8 @@ describe('カードメーカー', () => {
 		expect(page).toContain('import QRCodeStyling from \'qr-code-styling\';');
 		expect(page).toContain('getProxiedImageUrl($i.avatarUrl, \'avatar\', true)');
 		expect(page).not.toMatch(/miauth|concrnt\/resolve|html2canvas|cdn\.jsdelivr|fonts\.googleapis/i);
-		expect(router).toMatch(/path: '\/hatask\/card-maker',[\s\S]*?loginRequired: true/);
-		expect(hatask).toContain('routeRouter.push(\'/hatask/card-maker\')');
+		expect(router).not.toContain('path: \'/hatask/card-maker\'');
+		expect(hatask).not.toContain('/hatask/card-maker');
 	});
 
 	test('非入力画面のキャレット残置を防ぎ、端末傾きと装飾コードを結線する', () => {

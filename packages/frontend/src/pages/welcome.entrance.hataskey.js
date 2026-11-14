@@ -19,8 +19,6 @@ const DARK_THEMES = {
 	hatakyu: { bg: '#261e18', surface: '#33271e', fg: '#fff1dc', fg2: '#d7c2a5', fg3: '#c3a987', rule: '#65513a', accent: '#77b4ff', head: '\'Zen Maru Gothic\',sans-serif', body: '\'Zen Kaku Gothic New\',sans-serif', anim: 'hWelcome-hkPin' },
 };
 const APPS = [
-	{ s: 'Hatadint', se: 'Hatadint', i: 'ti ti-brush', c: '#7eb5b2' },
-	{ s: 'HataCardMaker', se: 'HataCardMaker', i: 'ti ti-cards', c: '#e8a87c' },
 	{ s: 'SideStudio', se: 'SideStudio', i: 'ti ti-layout-sidebar-left-expand', c: '#8b7cf6' },
 	{ s: '更新内容', se: 'What\'s new', i: 'ti ti-news', c: '#5b8fd6' },
 	{ s: '独自設定', se: 'Settings', i: 'ti ti-flag', c: '#f472b6' },

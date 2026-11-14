@@ -34,8 +34,8 @@ export const meta = {
 			} },
 			total: count,
 			counts: { type: 'object', optional: false, nullable: false, properties: {
-				hatask: count, hatady: count, hatafeed: count, users: count,
-			}, required: ['hatask', 'hatady', 'hatafeed', 'users'] },
+				hatask: count, hatady: count, hatafeed: count,
+			}, required: ['hatask', 'hatady', 'hatafeed'] },
 			hasMore: { type: 'boolean', optional: false, nullable: false },
 		},
 		required: ['items', 'total', 'counts', 'hasMore'],
@@ -46,7 +46,7 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		query: { type: 'string', minLength: 1, maxLength: 100 },
-		app: { type: 'string', enum: ['all', 'hatask', 'hatady', 'hatafeed', 'users'], default: 'all' },
+		app: { type: 'string', enum: ['all', 'hatask', 'hatady', 'hatafeed'], default: 'all' },
 		offset: { type: 'integer', minimum: 0, default: 0 },
 		limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
 	},

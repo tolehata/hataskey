@@ -56,15 +56,14 @@ describe('HataGoes search input and visibility contract', () => {
 	});
 
 	test('passes access decisions as SQL parameters and derives pagination from filtered total', async () => {
-		const query = vi.fn().mockResolvedValue([{ items: [{ id: 'book:1', app: 'hatady', kind: 'book', title: '本', text: '', url: '/hatady?tab=collection' }], total: 3, hatask: 1, hatady: 3, hatafeed: 0, users: 1 }]);
+		const query = vi.fn().mockResolvedValue([{ items: [{ id: 'book:1', app: 'hatady', kind: 'book', title: '本', text: '', url: '/hatady?tab=collection' }], total: 3, hatask: 1, hatady: 3, hatafeed: 0 }]);
 		const service = new HatagoesSearchService(
 			{ manager: { query } } as unknown as ConstructorParameters<typeof HatagoesSearchService>[0],
 			{ canAccess: async () => false, isStaff: async () => false } as unknown as ConstructorParameters<typeof HatagoesSearchService>[1],
-			{ getUserPolicies: async () => ({ canSearchUsers: true }) } as unknown as ConstructorParameters<typeof HatagoesSearchService>[2],
 		);
 		const result = await service.search({ id: 'viewer' } as Parameters<typeof service.search>[0], ' 本 ', 'hatady', 1, 1);
-		expect(query).toHaveBeenCalledWith(HATAGOES_SEARCH_SQL, ['viewer', '%本%', 1, 1, 'hatady', false, false, true]);
-		expect(result).toMatchObject({ total: 3, counts: { hatask: 1, hatady: 3, hatafeed: 0, users: 1 }, hasMore: true });
+		expect(query).toHaveBeenCalledWith(HATAGOES_SEARCH_SQL, ['viewer', '%本%', 1, 1, 'hatady', false, false]);
+		expect(result).toMatchObject({ total: 3, counts: { hatask: 1, hatady: 3, hatafeed: 0 }, hasMore: true });
 		await expect(service.search({ id: 'viewer' } as Parameters<typeof service.search>[0], '   ', 'all', 0, 20)).resolves.toMatchObject({ total: 0, items: [] });
 		expect(query).toHaveBeenCalledTimes(1);
 	});

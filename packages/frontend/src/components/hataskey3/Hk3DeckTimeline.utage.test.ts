@@ -19,12 +19,7 @@ vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/instance.js', () => ({ instance: { notesPerOneAd: 2 } }));
 vi.mock('@/events.js', () => ({ globalEvents: { on: vi.fn(), off: vi.fn() }, useGlobalEvent: vi.fn() }));
 vi.mock('@/i.js', () => ({ $i: null }));
-vi.mock('@/components/MkLtlEmojiVote.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/utility/ltl-emoji-vote.js', async () => {
-	const { ref } = await import('vue');
-	return { useLtlEmojiVote: () => ({ round: ref(null), choice: ref(null), now: ref(null), phase: ref('idle'), submitting: ref(false), voteError: ref(null), declined: ref(false), refresh: vi.fn(), vote: vi.fn(), dismiss: vi.fn(), claimEffect: vi.fn() }) };
-});
-vi.mock('@/utility/ltl-emoji-vote-anchor.js', () => ({ getLtlEmojiVoteAnchor: () => null }));
+
 vi.mock('@/composables/use-note-removal.js', () => ({ useNoteRemoval: () => ({ cancelAll: vi.fn(), remove: vi.fn() }) }));
 
 let cleanup: (() => void) | undefined;

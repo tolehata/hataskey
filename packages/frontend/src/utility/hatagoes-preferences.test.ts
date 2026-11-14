@@ -131,15 +131,15 @@ describe('HataGoes account preferences', () => {
 		expect(normalizeHatagoesAppPins(['hatask.hata-docs', 'hatask.recipe', 'hatask.intro'])).toEqual(['hatask.intro', 'hatask.recipe']);
 		expect(HATAGOES_APP_PIN_LIMIT).toBe(8);
 		expect(normalizeHatagoesAppPins([
-			'hatask.recipe', 'hatask.recipe', 'hatask.cal', 'hatask.appearance', 'hatask.card-maker',
+			'hatask.recipe', 'hatask.recipe', 'hatask.cal', 'hatask.appearance', 'hatask.side-studio',
 			'hatask.earthquake', 'hatask.games', 'hatask.qr', 'hatask.scratchpad', 'hatask.intro', 'hatask.gallery',
 		])).toEqual([
-			'hatask.recipe', 'hatask.appearance', 'hatask.card-maker', 'hatask.earthquake',
+			'hatask.recipe', 'hatask.appearance', 'hatask.side-studio', 'hatask.earthquake',
 			'hatask.games', 'hatask.qr', 'hatask.scratchpad', 'hatask.intro',
 		]);
 		const candidates = getHatagoesAppPinCandidates();
 		expect(candidates.find(item => item.id === 'hatask.recipe')?.group).toBe('hatask');
-		expect(candidates.find(item => item.id === 'hatask.card-maker')?.group).toBe('hataskey');
+		expect(candidates.find(item => item.id === 'hatask.side-studio')?.group).toBe('hataskey');
 		expect(candidates.some(item => item.id === 'hatask.hata-docs')).toBe(false);
 		for (const id of ['hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal', 'hatask.today', 'hatask.apps', 'hatask.tools', 'hatask.review', 'hatask.support-admin']) {
 			expect(candidates.some(item => item.id === id)).toBe(false);
@@ -155,9 +155,9 @@ describe('HataGoes account preferences', () => {
 		const prefs = useHatagoesPreferences();
 		await prefs.load();
 		expect(prefs.appPins.value).toEqual(['hatask.recipe']);
-		await prefs.save('appPins', ['hatask.card-maker', 'hatask.card-maker', 'hatask.cal']);
-		expect(api.mock.calls.at(-1)?.[1]).toEqual({ scope: ['client', 'hatagoes'], key: 'appPins', value: ['hatask.card-maker'] });
-		expect(prefs.appPins.value).toEqual(['hatask.card-maker']);
+		await prefs.save('appPins', ['hatask.side-studio', 'hatask.side-studio', 'hatask.cal']);
+		expect(api.mock.calls.at(-1)?.[1]).toEqual({ scope: ['client', 'hatagoes'], key: 'appPins', value: ['hatask.side-studio'] });
+		expect(prefs.appPins.value).toEqual(['hatask.side-studio']);
 	});
 
 	test('saves Hatask capsule pins under a separate account key', async () => {

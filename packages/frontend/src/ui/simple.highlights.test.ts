@@ -38,7 +38,7 @@ function prop(node: ElementNode, name: string): string | undefined {
 	return value?.type === 6 ? value.value?.content : value?.exp?.type === 4 ? value.exp.content : undefined;
 }
 
-const topTabs = element(node => prop(node, 'ref') === 'emojiVoteNavbarTabs');
+const topTabs = element(node => prop(node, 'class') === '$style.topPillTabs');
 const externalDivider = topTabs.children.findIndex(node => node.type === 1 && node.props.some(item => item.type === 6 && item.name === 'data-external-tabs-start'));
 if (externalDivider < 0) throw new Error('Missing native tab row');
 const nativeTabRow = topTabs.children.slice(0, externalDivider).map(node => node.loc.source).join('');

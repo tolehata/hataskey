@@ -26,9 +26,6 @@ describe('HataGoes navigation', () => {
 		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatafeed.beta')!, '/hatafeed?tab=beta')).toBe(true);
 		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatady.records')!, '/hatady?tab=collection')).toBe(false);
 		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatady.settings')!, '/hatady')).toBe(false);
-		const igo = getHatagoesScreen('hatask.hataigo');
-		if (!igo) throw new Error('Missing HataIgo screen registration');
-		expect(isHatagoesCurrentScreen(igo, '/hataigo')).toBe(true);
 	});
 	test('preserves legacy Hatask notification targets and explicit tab precedence', () => {
 		expect(hatagoesTab('/hatask?notice=calendar')).toBe('cal');
@@ -59,13 +56,13 @@ describe('HataGoes navigation', () => {
 		expect(hatagoesTab('/hatafeed/beta')).toBe('beta');
 		expect(hatagoesPageKey('/hatask')).not.toBe(hatagoesPageKey('/hatady'));
 		expect(hatagoesPaneKey('/hatask?tab=todo')).toBe(hatagoesPaneKey('/hatask?tab=mood'));
-		expect(hatagoesPaneKey('/hatask/card-maker')).not.toBe(hatagoesPaneKey('/hatask'));
+		expect(hatagoesPaneKey('/hatask/emotion-analysis')).not.toBe(hatagoesPaneKey('/hatask'));
 	});
 
-	test('opens HataIgo like other games: a tool page, not an app tab of its own', () => {
-		expect(hatagoesAppForPath('/hataigo')).toBe('hatask');
-		expect(hatagoesPaneKey('/hataigo')).toBe('tool:/hataigo');
-		expect(hatagoesPaneKey('/hataigo/game-123')).toBe('tool:/hataigo/game-123');
+	test('does not embed retired HataIgo routes', () => {
+		expect(hatagoesAppForPath('/hataigo')).toBeNull();
+		expect(readHatagoesLocation(hatagoesUrl('/hataigo'))).toEqual({ view: 'home' });
+		expect(readHatagoesLocation(hatagoesUrl('/hataigo/game-123'))).toEqual({ view: 'home' });
 	});
 
 	test('clears detail targets and returns Feed detail or beta routes to its tabbed root', () => {
@@ -88,7 +85,7 @@ describe('HataGoes navigation', () => {
 		expect(hatagoesUrlForStandaloneHatask('/hatask')).toBe(hatagoesUrl('/hatask'));
 		expect(hatagoesUrlForStandaloneHatask('/hatask?tab=garden')).toBe(hatagoesUrl('/hatask?tab=garden'));
 		expect(readHatagoesLocation(hatagoesUrlForStandaloneHatask('/hatask?tab=meal&meal=2') ?? '')).toEqual({ view: 'app', path: '/hatask?tab=meal&meal=2', app: 'hatask' });
-		for (const path of ['/hatask/intro', '/hatask/card-maker', '/hatagoes', hatagoesUrl('/hatask'), '/hatasky', '/', '/hatady']) {
+		for (const path of ['/hatask/intro', '/hatask/emotion-analysis', '/hatagoes', hatagoesUrl('/hatask'), '/hatasky', '/', '/hatady']) {
 			expect(hatagoesUrlForStandaloneHatask(path)).toBeNull();
 		}
 	});

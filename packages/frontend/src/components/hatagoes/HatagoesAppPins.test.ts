@@ -52,15 +52,15 @@ describe('K22 App pin editor', () => {
 		expect(view.target.textContent).not.toContain('カレンダー');
 		expect([...view.target.querySelectorAll('nav button')].map(item => item.textContent)).toEqual(['すべて', 'Hatask App', 'Hataskey App']);
 		(candidate(view.target, 'レシピ').querySelector('button') as HTMLButtonElement).click();
-		(candidate(view.target, 'HataCardMaker').querySelector('button') as HTMLButtonElement).click();
+		(candidate(view.target, 'HataSideStudio').querySelector('button') as HTMLButtonElement).click();
 		await nextTick();
-		(view.target.querySelector('[aria-label="HataCardMakerを上へ"]') as HTMLButtonElement).click();
+		(view.target.querySelector('[aria-label="HataSideStudioを上へ"]') as HTMLButtonElement).click();
 		await nextTick();
 		button(view.target, '保存').click();
-		expect(view.save).toHaveBeenCalledExactlyOnceWith(['hatask.card-maker', 'hatask.recipe']);
+		expect(view.save).toHaveBeenCalledExactlyOnceWith(['hatask.side-studio', 'hatask.recipe']);
 		button(view.target, 'Hataskey App').click();
 		await nextTick();
-		expect(view.target.querySelector('ul')?.textContent).toContain('HataCardMaker');
+		expect(view.target.querySelector('ul')?.textContent).toContain('HataSideStudio');
 		await vi.waitFor(() => expect(view.target.querySelector('ul')?.textContent).not.toContain('レシピ'));
 		(view.target.querySelector('[aria-label="レシピを＋メニューから外す"]') as HTMLButtonElement).click();
 		await nextTick();
@@ -76,7 +76,7 @@ describe('K22 App pin editor', () => {
 	test('enforces eight pins and shows a retryable draft after a save error', async () => {
 		const view = await mount([
 			'hatask.recipe', 'hatask.garden', 'hatask.support', 'hatask.ranking',
-			'hatask.appearance', 'hatask.card-maker', 'hatask.emotion-analysis', 'hatask.drawing-tool',
+			'hatask.appearance', 'hatask.side-studio', 'hatask.emotion-analysis', 'hatask.intro',
 		]);
 		expect(view.target.textContent).toContain('8/8');
 		expect(candidate(view.target, '地震情報').querySelector('button')?.disabled).toBe(true);

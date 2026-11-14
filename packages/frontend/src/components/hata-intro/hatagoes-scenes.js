@@ -17,7 +17,7 @@ export const templates = {
 const apps = [
 	['calendar', 'カレンダー', 'calendar'], ['todo', 'ToDo', 'checkbox'], ['mood', 'きもち', 'mood-smile'],
 	['meal', 'ごはん', 'bowl'], ['recipe', 'レシピ', 'chef-hat'], ['garden', 'おはな', 'flower'],
-	['intro', 'HataIntro', 'book'], ['card', 'HataCardMaker', 'id'], ['drawing', 'Hatadint', 'brush'],
+	['intro', 'HataIntro', 'book'], ['analyze', 'HATAlyze', 'scan'], ['studio', 'HataSideStudio', 'layout-sidebar'],
 ];
 const searchSamples = [
 	{ id: 'event', app: 'hatask', kind: '予定', title: '図書館へ本を返す', text: '土曜日の午後に返却します。' },

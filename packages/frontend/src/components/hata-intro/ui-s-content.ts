@@ -50,7 +50,7 @@ export const uiSGuideDetails: Record<string, GuideDetail> = {
 	uiSPost: {
 		result: '公開範囲と連合の設定を別々に確認し、送信ボタンの位置を覚えられます。',
 		practice: '練習用の本文を書き、公開範囲を変更して紙飛行機を押してください。図の中だけに結果を表示します。',
-		aliases: 'UI S 投稿 フォーム 紙飛行機 画像 添付 公開範囲 連合 MFM Hatadint', related: ['composer', 'visibility', 'attach', 'uiSSettings'],
+		aliases: 'UI S 投稿 フォーム 紙飛行機 画像 添付 公開範囲 連合 MFM', related: ['composer', 'visibility', 'attach', 'uiSSettings'],
 		help: [['投票やMFMのボタンが見つかりません', '投稿欄左下の「投稿機能」を開きます。「フォームを広げる」から通常の投稿画面へ移ることもできます。'], ['投稿欄が上にあります', 'PC・タブレットでは設定の「Hataskey UI S の投稿フォームの位置」で上下を選べます。'], ['スマホでショートカットが見えません', 'スマホの投稿欄では2つのショートカット枠を表示しません。「投稿機能」から選べます。']],
 	},
 	uiSWorkspace: {

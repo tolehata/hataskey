@@ -41,10 +41,7 @@ const expectedReferences = [
 	['ref-hideReactionEmoji', 'リアクション絵文字の非表示', 'notes'],
 	['ref-hideBotPosts', 'Bot投稿の非表示', 'timeline'],
 	['ref-weatherBackground', '天気の背景演出', 'timeline'],
-	['ref-drawingTool', 'Hatadint', 'apps'],
-	['ref-hataCardMaker', 'HataCardMaker', 'apps'],
 	['ref-hatalyze', 'HATAlyze', 'apps'],
-	['ref-drawingButton', '投稿フォームのHatadintボタン', 'post'],
 	['ref-visibilityBorder', '投稿範囲ごとの枠色', 'post'],
 	['ref-privateChannel', 'プライベートチャンネル', 'timeline'],
 	['ref-feastChallenge', '宴（うたげ）チャレンジ', 'post'],
@@ -73,7 +70,7 @@ const expectedFeatureIds: Record<string, string[]> = {
 	timeline: ['timeline', 'lists', 'channels', 'antenna', 'quiet', 'deck'],
 	notes: ['noteActions', 'reaction', 'favorite'],
 	post: ['composer', 'visibility', 'attach', 'airreply'],
-	apps: ['hatady', 'draw', 'card', 'analyze', 'studio', 'feed'],
+	apps: ['hatady', 'analyze', 'studio', 'feed'],
 	hatask: ['todo', 'calendar', 'mood'],
 	settings: ['theme', 'layout'],
 	external: [], mascot: [], games: [], help: [],
@@ -251,12 +248,12 @@ function duplicateIds(root: ParentNode): string[] {
 }
 
 describe('統合機能解説の固定母集団と検索', () => {
-	test('53件の参考記事と図・手順・FAQを維持し、UI SとHataGoesを含む8つの操作カテゴリへ結び付ける', () => {
+	test('47件の参考記事と図・手順・FAQを維持し、UI SとHataGoesを含む8つの操作カテゴリへ結び付ける', () => {
 		function assertInventory(items: readonly IntroReference[]) {
 			expect(items.map(item => [item.id, item.title, item.course])).toEqual(expectedReferences);
 		}
 
-		expect(expectedReferences).toHaveLength(50);
+		expect(expectedReferences).toHaveLength(47);
 		expect(() => assertInventory(references.slice(1))).toThrow();
 		expect(() => assertInventory([references[0], ...references.slice(0, -1)])).toThrow();
 		assertInventory(references);
@@ -278,13 +275,13 @@ describe('統合機能解説の固定母集団と検索', () => {
 		]);
 	});
 
-	test('旧機能解説用のindex入口は82件を示し、12カテゴリで操作ガイドと機能解説を一緒に絞る', async () => {
+	test('旧機能解説用のindex入口は77件を示し、12カテゴリで操作ガイドと機能解説を一緒に絞る', async () => {
 		const { root } = mountGuides(1, 'index');
 		expect(element(root, '[data-guide-search-panel]').hidden).toBe(false);
-		expect(results(root)).toHaveLength(82);
-		expect(new Set(results(root)).size).toBe(82);
+		expect(results(root)).toHaveLength(77);
+		expect(new Set(results(root)).size).toBe(77);
 		expect(results(root).sort()).toEqual([...Object.values(expectedFeatureIds).flat(), ...referenceIds].sort());
-		expect(element(root, '[data-guide-search-panel] [role="status"]').textContent).toContain('82件 · 操作ガイド 32 / 機能解説 50');
+		expect(element(root, '[data-guide-search-panel] [role="status"]').textContent).toContain('77件 · 操作ガイド 30 / 機能解説 47');
 		expect(findReferences('').map(item => item.id)).toEqual(referenceIds);
 		for (const [course, featureIds] of Object.entries(expectedFeatureIds)) {
 			await click(root, `[data-action="filter"][data-id="${course}"]`);
@@ -379,7 +376,7 @@ describe('操作ガイドと機能解説の往復・フォーカス', () => {
 	});
 
 	test.each([
-		'ref-deck', 'ref-hideReactionEmoji', 'ref-drawingButton',
+		'ref-deck', 'ref-hideReactionEmoji',
 		'ref-hatadyOverview', 'ref-garden', 'ref-hatasabaUi',
 	])('%sから目次へ戻ると、再生成された閉じたdetailsを開いて元リンクへフォーカスする', async id => {
 		const { root } = mountGuides();
@@ -463,9 +460,9 @@ describe('操作ガイドと機能解説の往復・フォーカス', () => {
 		expect(window.document.activeElement).toBe(element(root, '.hg-reference-links [data-id="ref-garden"]'));
 	});
 
-	test('index入口の全項目から解説を往復すると82件と用語集へ戻り、履歴が空なら目次へ戻れる', async () => {
+	test('index入口の全項目から解説を往復すると77件と用語集へ戻り、履歴が空なら目次へ戻れる', async () => {
 		const { root } = mountGuides(1, 'index');
-		expect(results(root)).toHaveLength(82);
+		expect(results(root)).toHaveLength(77);
 		expect(element(root, '[data-glossary-title]').textContent).toBe('よく出てくる言葉');
 		await click(root, '[data-search-result="ref-garden"]', true);
 		const adjacent = element<HTMLDetailsElement>(root, 'article .hg-reference-fold');
@@ -475,7 +472,7 @@ describe('操作ガイドと機能解説の往復・フォーカス', () => {
 		expect(element(root, '[data-reference-article]').dataset.referenceArticle).toBe('ref-garden');
 		expect(window.document.activeElement).toBe(element(root, 'article .hg-reference-fold [data-id="ref-mealLog"]'));
 		await click(root, '[data-action="back"]');
-		expect(results(root)).toHaveLength(82);
+		expect(results(root)).toHaveLength(77);
 		expect(element(root, '[data-glossary-title]').textContent).toBe('よく出てくる言葉');
 		expect(window.document.activeElement).toBe(element(root, '[data-search-result="ref-garden"]'));
 		await click(root, '[data-action="back"]');
@@ -483,15 +480,14 @@ describe('操作ガイドと機能解説の往復・フォーカス', () => {
 		expect(element(root, '.hg-hero .hg-eyebrow .hg-brand').textContent).toBe('HataIntro');
 	});
 
-	test('Hatadintの解説から操作ガイドへ進んでも、お絵描き操作モックを追加しない', async () => {
+	test('終了したツールの解説は目次にも検索にも表示しない', async () => {
 		const { root } = mountGuides();
-		await openReferenceFromContents(root, 'ref-drawingTool');
-		await click(root, '.hg-reference-practice [data-id="draw"]');
-		expect(element(root, '[data-guide-article]').dataset.guideArticle).toBe('draw');
-		expect(root.querySelector('[data-scene]')).toBeNull();
-		expect(element(root, '.hg-how').textContent).toContain('書き出す');
-		await click(root, '[data-action="back"]');
-		expect(element(root, '[data-reference-article]').dataset.referenceArticle).toBe('ref-drawingTool');
+		expect(root.querySelector('[data-id="ref-drawingTool"]')).toBeNull();
+		expect(root.querySelector('[data-id="ref-hataCardMaker"]')).toBeNull();
+		await search(root, 'Hatadint');
+		expect(results(root)).toEqual([]);
+		await search(root, 'HataCardMaker');
+		expect(results(root)).toEqual([]);
 	});
 });
 

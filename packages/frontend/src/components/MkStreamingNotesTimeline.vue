@@ -14,25 +14,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<div v-else ref="rootEl">
-		<Teleport v-if="props.emojiVoteNavbarTarget && emojiVoteRound && emojiVoteAnchor" :to="props.emojiVoteNavbarTarget">
-			<MkLtlEmojiVote
-				:key="`emoji-vote-navbar:${emojiVoteRound.id}`"
-				:round="emojiVoteRound"
-				:choice="emojiVoteChoice"
-				:now="emojiVoteNow"
-				:phase="emojiVotePhase"
-				:declined="emojiVoteDeclined"
-				:active="emojiVoteActive"
-				:effectTarget="props.emojiVoteEffectTarget"
-				:submitting="emojiVoteSubmitting"
-				:voteError="emojiVoteError"
-				:canVote="!!$i"
-				:claimEffect="claimEmojiVoteEffect"
-				navbar
-				@vote="voteEmoji"
-				@dismiss="dismissEmojiVote"
-			/>
-		</Teleport>
 		<!-- 旗鯖fork(#7): Hataskey UIデッキUIでは、タイムライン最上部に「最新のノート」インジケータを表示し、
 		     先頭ノートがタブバーに密着しないよう余白も兼ねる。既定はテーマカラーの横線 (シンプル)、
 		     アクセシビリティ設定 `simpleUi.deckLatestNoteText` を ON にすると従来の
@@ -120,24 +101,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</div>
 				<MkNote v-else :class="$style.note" :note="note" :withHardMute="true" :data-scroll-anchor="note.id" :data-note-removal-id="note.id"/>
-				<MkLtlEmojiVote
-					v-if="!props.emojiVoteNavbar && !props.emojiVoteNavbarTarget && emojiVoteRound && emojiVoteAnchor === note.id"
-					:key="`emoji-vote:${emojiVoteRound.id}`"
-					:class="$style.emojiVoteRow"
-					:round="emojiVoteRound"
-					:choice="emojiVoteChoice"
-					:now="emojiVoteNow"
-					:phase="emojiVotePhase"
-					:declined="emojiVoteDeclined"
-					:active="emojiVoteActive"
-					:effectTarget="props.emojiVoteEffectTarget"
-					:submitting="emojiVoteSubmitting"
-					:voteError="emojiVoteError"
-					:canVote="!!$i"
-					:claimEffect="claimEmojiVoteEffect"
-					@vote="voteEmoji"
-					@dismiss="dismissEmojiVote"
-				/>
 			</template>
 		</component>
 		<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
@@ -149,7 +112,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, watch, onBeforeUnmount, onUnmounted, provide, useTemplateRef, TransitionGroup, onMounted, shallowRef, ref, markRaw, nextTick } from 'vue';
+import { computed, inject, watch, onUnmounted, provide, useTemplateRef, TransitionGroup, onMounted, ref, markRaw, nextTick } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import { useInterval } from '@@/js/use-interval.js';
 import { useDocumentVisibility } from '@@/js/use-document-visibility.js';
@@ -170,9 +133,6 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import * as os from '@/os.js';
 import { store } from '@/store.js';
 import MkNote from '@/components/MkNote.vue';
-import MkLtlEmojiVote from '@/components/MkLtlEmojiVote.vue';
-import { useLtlEmojiVote } from '@/utility/ltl-emoji-vote.js';
-import { getLtlEmojiVoteAnchor } from '@/utility/ltl-emoji-vote-anchor.js';
 import MkButton from '@/components/MkButton.vue';
 import { i18n } from '@/i18n.js';
 import { globalEvents, useGlobalEvent } from '@/events.js';
@@ -261,12 +221,6 @@ const props = withDefaults(defineProps<{
 	visitorMode?: boolean;
 	newNotesNavbarKey?: string;
 	updatesPaused?: boolean;
-	/** Only explicit Hataskey LTL hosts enable the shared joke event. */
-	emojiVoteActive?: boolean;
-	emojiVoteEffectTarget?: HTMLElement | null;
-	/** Reserve the navbar placement before its template ref mounts. */
-	emojiVoteNavbar?: boolean;
-	emojiVoteNavbarTarget?: HTMLElement | null;
 }>(), {
 	withRenotes: true,
 	withReplies: false,
@@ -277,14 +231,9 @@ const props = withDefaults(defineProps<{
 	customSound: null,
 	glassBg: false,
 	visitorMode: false,
-	emojiVoteActive: false,
-	emojiVoteEffectTarget: null,
-	emojiVoteNavbar: false,
-	emojiVoteNavbarTarget: null,
 });
 
 const emit = defineEmits<{
-	emojiVoteNavbarState: [state: { visible: boolean; celebrating: boolean; leaving: boolean }];
 	historyChange: [active: boolean];
 }>();
 
@@ -557,36 +506,6 @@ const visibleItems = computed<Misskey.entities.Note[]>(() =>
 	paginator.items.value.filter(n => !isHiddenBot(n) && (!historyViewing.value || canRevealNote(n))),
 );
 
-const emojiVoteActive = computed(() => isHatasaba && props.src === 'local' && props.emojiVoteActive && prefer.r.ltlEmojiVoteEnabled.value);
-const {
-	round: emojiVoteRound, choice: emojiVoteChoice, now: emojiVoteNow, phase: emojiVotePhase,
-	submitting: emojiVoteSubmitting, voteError: emojiVoteError, declined: emojiVoteDeclined,
-	refresh: refreshEmojiVote, vote: voteEmoji, dismiss: dismissEmojiVote, claimEffect: claimEmojiVoteEffect,
-} = useLtlEmojiVote(emojiVoteActive);
-const emojiVoteAnchor = computed(() => emojiVoteActive.value && emojiVotePhase.value !== 'idle' &&
-	!paginator.fetching.value && (!paginator.error.value || props.visitorMode)
-	? getLtlEmojiVoteAnchor(visibleItems.value, emojiVoteRound.value?.noteId, $i, {
-		mutedWords: [...($i?.mutedWords ?? []), ...($i?.hardMutedWords ?? [])],
-		withSensitive: props.withSensitive,
-	}) : null);
-
-// Keep the native navbar visible only for a round anchored to a visible LTL note.
-// The navbar and inline card use the same store, including one-vote/effect claims.
-watch(() => ({
-	visible: !!props.emojiVoteNavbarTarget && !!emojiVoteAnchor.value,
-	celebrating: !!props.emojiVoteNavbarTarget && !!emojiVoteAnchor.value && !emojiVoteDeclined.value && (emojiVotePhase.value === 'result' || (emojiVotePhase.value === 'leaving' && emojiVoteRound.value?.phase === 'result')) && (emojiVoteRound.value?.total ?? 0) > 0,
-	leaving: emojiVotePhase.value === 'leaving',
-}), state => emit('emojiVoteNavbarState', state), { immediate: true });
-onBeforeUnmount(() => emit('emojiVoteNavbarState', { visible: false, celebrating: false, leaving: false }));
-
-// Also catches notes received by REST polling. The active round determines its anchor;
-// posting the trigger again during a round must not clear or replace that round.
-watch(() => emojiVoteActive.value
-	? visibleItems.value.filter(note => note.text?.trim() === '絵文字を選ぶぞ').map(note => note.id).join(',')
-	: '', (ids) => {
-	if (ids) void refreshEmojiVote(ids.split(',')[0]);
-});
-
 function shouldInsertAd(note: Misskey.entities.Note): boolean {
 	return '_shouldInsertAd_' in note && note._shouldInsertAd_ === true;
 }
@@ -784,8 +703,6 @@ function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 	// Historical paging must use its visible boundary, not a live queue's newest ID.
 	// Returning to latest performs a fresh load, including notes received meanwhile.
 	if (historyViewing.value) return;
-	// キューに入る投稿や、投稿応答で先に表示済みの同じノートも開始の合図として扱う。
-	if (emojiVoteActive.value && note.text?.trim() === '絵文字を選ぶぞ') void refreshEmojiVote(note.id);
 
 	// ランダムモードの場合、ノート追加時にアニメーション方向を更新
 	updateAnimationDirection();

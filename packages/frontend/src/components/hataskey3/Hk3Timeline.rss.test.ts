@@ -90,11 +90,7 @@ vi.mock('@/utility/muted-users.js', async () => {
 });
 vi.mock('@/composables/use-note-removal.js', () => ({ useNoteRemoval: () => ({ cancelAll: vi.fn(), remove: vi.fn() }) }));
 vi.mock('@/utility/hataskey-timeline-availability.js', () => ({ isHataskeyTimelineAllowed: (id: string) => !mocks.blockedTabs.has(id) }));
-vi.mock('@/utility/ltl-emoji-vote-anchor.js', () => ({ getLtlEmojiVoteAnchor: () => null }));
-vi.mock('@/utility/ltl-emoji-vote.js', async () => {
-	const { ref } = await import('vue');
-	return { useLtlEmojiVote: () => ({ round: ref(null), phase: ref('idle'), refresh: vi.fn() }) };
-});
+
 vi.mock('./Hk3RssReader.vue', () => ({ default: {
 	props: ['interrupted', 'paused'],
 	setup() { mocks.rssMounts++; },
@@ -119,10 +115,7 @@ vi.mock('@/components/MkTimelineHighlights.vue', async () => {
 	}) };
 });
 vi.mock('./Hk3PostSuccess.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/components/MkLtlPunch.vue', () => ({ default: {
-	props: ['active'],
-	template: '<div data-punch :data-punch-active="String(active)" />',
-} }));
+
 vi.mock('@/components/MkExternalTimeline.vue', async () => {
 	const { defineComponent, h, ref } = await import('vue');
 	const { useHataskeyTimelineNewNotes } = await import('@/utility/hataskey-timeline-new-notes.js');
@@ -146,7 +139,6 @@ vi.mock('@/components/MkHatadyTimeline.vue', async () => {
 		},
 	}) };
 });
-vi.mock('@/components/MkLtlEmojiVote.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkNoteActionAnimation.vue', () => ({ default: { render: () => null } }));
 
 const cleanups: (() => void)[] = [];
@@ -893,7 +885,7 @@ describe('retained timeline visibility and narrow layout', () => {
 		props.active = false;
 		await settle();
 		expect(rss?.getAttribute('data-paused')).toBe('true');
-		expect(host.querySelector('[data-punch]')?.getAttribute('data-punch-active')).toBe('false');
+		expect(host.querySelector('[data-punch]')).toBeNull();
 		mocks.note?.(note('hidden-at-top'));
 		expect(host.querySelectorAll('[data-rendered-note]')).toHaveLength(1);
 		viewport.scrollTop = 37;
@@ -907,7 +899,7 @@ describe('retained timeline visibility and narrow layout', () => {
 		props.active = true;
 		await settle();
 		expect(rss?.getAttribute('data-paused')).toBe('false');
-		expect(host.querySelector('[data-punch]')?.getAttribute('data-punch-active')).toBe('true');
+		expect(host.querySelector('[data-punch]')).toBeNull();
 		expect(host.querySelector('[data-rendered-note="original"]')).toBe(original);
 		expect(mocks.api).toHaveBeenCalledTimes(1);
 		expect(mocks.note).toBe(initialHandler);
@@ -967,7 +959,7 @@ describe('retained timeline visibility and narrow layout', () => {
 		expect(mocks.api).toHaveBeenLastCalledWith('notes/timeline', expect.anything());
 	});
 
-	it('keeps the external timeline mounted while its sound and punch activity follow visibility', async () => {
+	it('keeps the external timeline mounted while its sound follows visibility', async () => {
 		prefer.r['external.enabled'].value = true;
 		prefer.r['external.token'].value = 'token';
 		prefer.r['external.host'].value = 'remote.example';

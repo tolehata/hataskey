@@ -37,7 +37,7 @@ describe('settings presentation category contract', () => {
 		for (const key of ['animation', 'enableHorizontalSwipe', 'dataSaver.urlPreviewThumbnail'] as const) expect(bentoPreferenceCategory(key)).toBe('access');
 		expect(bentoPreferenceCategory('externalNavigationWarning')).toBe('mute');
 		expect(bentoPreferenceCategory('realtimeMode')).toBe('advanced');
-		expect(bentoPreferenceCategory('ltlEmojiVoteEnabled')).toBe('timeline');
+		expect(bentoPreferenceCategory('enableInfiniteScroll')).toBe('timeline');
 	});
 	test('keeps every non-inline destination once in its matching section', () => {
 		const inlineOwners = ['account-profile', 'account-privacy', 'account-email', 'account-security', 'display-theme', 'display-emoji', 'notifications-page', 'notifications-sounds', 'account-mute', 'account-drive', 'account-profiles', 'account-export'];

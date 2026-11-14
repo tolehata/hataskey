@@ -15,13 +15,12 @@ export const composerTools = [
 	['send', 'send', 'ノートを投稿', '内容を送信するボタン。このガイドでは投稿せず、操作の説明だけを表示する'],
 	['sendMenu', 'caret-down-filled', '投稿ボタンのメニュー', '利用可能なら下書き保存を選べる。添付がある場合は右クリックの禁止もここから'],
 	['photo-plus', 'photo-plus', '端末からファイルを添付', 'PCやスマホの画像を選んでアップロードする'],
-	['cloud-download', 'cloud-download', 'ドライブからファイルを添付', '保存済みの画像や、Hatadintからドライブに保存した画像を選ぶ'],
+	['cloud-download', 'cloud-download', 'ドライブからファイルを添付', '保存済みの画像を選ぶ'],
 	['chart-arrows', 'chart-arrows', 'アンケート', '本文の下に選択肢の編集欄を追加する'],
 	['eye-off', 'eye-off', 'CW：本文を隠す', '本文の上に注意書き欄が出る。読む人が開いてから本文を見る表示で、閲覧できる相手は変わらない'],
 	['hash', 'hash', 'ハッシュタグ', '投稿に付けるハッシュタグの入力欄を表示する'],
 	['at', 'at', 'メンション', 'ユーザーを選んで本文へ @宛先を入れる。空リプのときは付けなくて大丈夫'],
 	['calendar', 'calendar', 'イベント', '日時やタイトルを入れたイベントをノートへ添える'],
-	['palette', 'brush', 'Hatadint', 'Hatadintを開く。「書き出す」→「投稿に添付」で、描いた絵を投稿フォームへ添える'],
 	['mood-happy', 'mood-happy', '本文へ絵文字を入れる', '絵文字を本文へ挿入する。ノートの下に付けるリアクションとは別の操作'],
 ];
 
@@ -33,11 +32,11 @@ export function sceneMarkup(id, state, uid, templates) {
 
 	function composer(text, highlight = '') {
 		const control = (id, label = '') => {const item = composerTools.find(x => x[0] === id); return '<button type="button" data-action="composer-help" data-id="' + id + '" aria-label="' + item[2] + 'の説明" aria-pressed="false"' + (highlight === id ? ' class="hg-highlight"' : '') + '>' + ti(item[1]) + (label ? '<span>' + label + '</span>' : '') + '</button>';};
-		return '<div class="hg-composer-guide" data-composer-example><div class="hg-post-form"><header><div class="hg-post-left">' + control('cancel') + control('account') + '</div><div class="hg-post-right">' + control('scope', 'パブリック') + control('federation') + control('options') + '<div class="hg-post-submit">' + control('send', 'ノート') + control('sendMenu') + '</div></div></header><div class="hg-post-text" role="textbox" aria-label="投稿本文の表示例" aria-readonly="true">' + esc(text) + '</div><footer>' + ['photo-plus', 'cloud-download', 'chart-arrows', 'eye-off', 'hash', 'at', 'calendar', 'palette', 'mood-happy'].map(id => control(id)).join('') + '</footer></div><div class="hg-control-help" data-composer-help aria-live="polite"><strong>' + ti('hand-click') + ' ボタンを押すと、ここに意味が出るよ</strong><p>配置は実装に合わせた説明用の投稿フォーム。<br>送信・ファイル選択は行わない</p></div></div>';
+		return '<div class="hg-composer-guide" data-composer-example><div class="hg-post-form"><header><div class="hg-post-left">' + control('cancel') + control('account') + '</div><div class="hg-post-right">' + control('scope', 'パブリック') + control('federation') + control('options') + '<div class="hg-post-submit">' + control('send', 'ノート') + control('sendMenu') + '</div></div></header><div class="hg-post-text" role="textbox" aria-label="投稿本文の表示例" aria-readonly="true">' + esc(text) + '</div><footer>' + ['photo-plus', 'cloud-download', 'chart-arrows', 'eye-off', 'hash', 'at', 'calendar', 'mood-happy'].map(id => control(id)).join('') + '</footer></div><div class="hg-control-help" data-composer-help aria-live="polite"><strong>' + ti('hand-click') + ' ボタンを押すと、ここに意味が出るよ</strong><p>配置は実装に合わせた説明用の投稿フォーム。<br>送信・ファイル選択は行わない</p></div></div>';
 	}
 
 	function composerLegend() {
-		return '<div class="hg-form-map"><section><h3>右上：届く相手と、送る前の確認</h3><dl>' + composerTools.slice(2, 7).map(x => '<div><dt>' + ti(x[1]) + ' ' + brandName(x[2]) + '</dt><dd>' + hataskGuideProse(x[3]) + '</dd></div>').join('') + '</dl></section><section><h3>下部：本文に添える道具</h3><dl>' + composerTools.slice(7).map(x => '<div><dt>' + ti(x[1]) + ' ' + brandName(x[2]) + '</dt><dd>' + hataskGuideProse(x[3]) + '</dd></div>').join('') + '</dl></section></div><div class="hg-related"><span>この章でもう少し詳しく</span>' + [['visibility', '公開範囲'], ['attach', '画像の添付'], ['airreply', '空リプ']].map(([id, label]) => '<button class="hg-link" data-action="feature" data-id="' + id + '">' + label + ' ' + icon('arrow-right') + '</button>').join('') + '</div>' + caption('MFM入力やプラグインのボタンが追加される設定もある。Hatadintは筆、装飾は文字のアイコンで区別できます。図は従来のHataskey UIです');
+		return '<div class="hg-form-map"><section><h3>右上：届く相手と、送る前の確認</h3><dl>' + composerTools.slice(2, 7).map(x => '<div><dt>' + ti(x[1]) + ' ' + brandName(x[2]) + '</dt><dd>' + hataskGuideProse(x[3]) + '</dd></div>').join('') + '</dl></section><section><h3>下部：本文に添える道具</h3><dl>' + composerTools.slice(7).map(x => '<div><dt>' + ti(x[1]) + ' ' + brandName(x[2]) + '</dt><dd>' + hataskGuideProse(x[3]) + '</dd></div>').join('') + '</dl></section></div><div class="hg-related"><span>この章でもう少し詳しく</span>' + [['visibility', '公開範囲'], ['attach', '画像の添付'], ['airreply', '空リプ']].map(([id, label]) => '<button class="hg-link" data-action="feature" data-id="' + id + '">' + label + ' ' + icon('arrow-right') + '</button>').join('') + '</div>' + caption('MFM入力やプラグインのボタンが追加される設定もある。図は従来のHataskey UIです');
 	}
 
 	const menu = (items, label = '') => '<div class="hg-menu-figure">' + (label ? '<div class="hg-menu-label">' + label + '</div>' : '') + items.map(([ico, title, desc, on]) => '<div class="hg-menu-item"' + (on ? ' data-active' : '') + '>' + ti(ico) + '<div><strong>' + title + '</strong>' + (desc ? '<small>' + hataskGuideProse(desc) + '</small>' : '') + '</div></div>').join('') + '</div>';
@@ -45,7 +44,7 @@ export function sceneMarkup(id, state, uid, templates) {
 
 	function renderScene(id) {
 		const newScenes = { uiSOverview: 'hg-ui-s-overview-scene', uiSPost: 'hg-ui-s-post-scene', uiSWorkspace: 'hg-ui-s-workspace-scene', uiSSettings: 'hg-ui-s-settings-scene', goesHome: 'hg-goes-home-scene', goesApps: 'hg-goes-apps-scene', goesSearch: 'hg-goes-search-scene', goesSettings: 'hg-goes-settings-scene' };
-		const interactive = Object.hasOwn(newScenes, id) || ['theme', 'deck', 'hatady', 'timeline', 'noteActions', 'reaction', 'composer', 'card', 'feed', 'studio', 'todo', 'calendar', 'mood', 'layout', 'channels', 'antenna'].includes(id);
+		const interactive = Object.hasOwn(newScenes, id) || ['theme', 'deck', 'hatady', 'timeline', 'noteActions', 'reaction', 'composer', 'feed', 'studio', 'todo', 'calendar', 'mood', 'layout', 'channels', 'antenna'].includes(id);
 		let body = '';
 		if (Object.hasOwn(newScenes, id)) {
 			body = templates[newScenes[id]] || '<p>画面を読み込めませんでした</p>';
@@ -84,12 +83,8 @@ export function sceneMarkup(id, state, uid, templates) {
 			body = templates['hg-channel-scene'] || '<p>画面を読み込めませんでした</p>';
 		} else if (id === 'feed') {
 			body = templates['hg-feed-scene'] || '<p>画面を読み込めませんでした</p>';
-		} else if (id === 'draw') {
-			body = '';
 		} else if (id === 'attach') {
 			body = composer('写真に、今日のひとことを添える', 'photo-plus') + '<div class="hg-two" style="margin-top:18px"><div class="hg-ui-panel"><h3>添付した画像を押す</h3><svg class="hg-attachment-image" viewBox="0 0 240 120" role="img" aria-label="説明用の架空の風景画像"><rect width="240" height="120" fill="var(--hg-blue-bg)"/><circle cx="180" cy="35" r="15" fill="var(--hg-panel)"/><path d="M0 120V96L70 34l95 86zm102 0 70-57 68 41v16z" fill="var(--hg-green)"/></svg><p class="hg-small">画像を選んだあとは、本文の下のサムネイルから操作</p></div><div>' + menu([['pencil', 'キャプションを付ける', '画像の内容を説明する文章'], ['eye-off', 'センシティブ設定', '必要なときに画像を隠す'], ['x', '添付取り消し', 'このノートの添付から外す']], '添付メニューの一部') + '</div></div>' + caption('添付後に開けるメニューの図。「キャプションを付ける」で説明を入力できる。「添付取り消し」は、ドライブのファイル削除とは別');
-		} else if (id === 'card') {
-			body = templates['hg-card-scene'] || '<p>画面を読み込めませんでした</p>';
 		} else if (id === 'todo') {
 			body = templates['hg-todo-scene'] || '<p>画面を読み込めませんでした</p>';
 		} else if (id === 'calendar') {

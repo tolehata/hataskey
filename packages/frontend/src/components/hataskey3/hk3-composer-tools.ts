@@ -6,7 +6,7 @@
 import { i18n } from '@/i18n.js';
 
 // Hataskey UI 3 の投稿欄の「投稿機能」メニューと、ショートカット2枠で選べる機能。
-export const HK3_COMPOSER_TOOL_IDS = ['poll', 'mention', 'hashtag', 'event', 'mfm', 'drawing', 'reactionAcceptance', 'full'] as const;
+export const HK3_COMPOSER_TOOL_IDS = ['poll', 'mention', 'hashtag', 'event', 'mfm', 'reactionAcceptance', 'full'] as const;
 export type Hk3ComposerToolId = typeof HK3_COMPOSER_TOOL_IDS[number];
 export const HK3_COMPOSER_SHORTCUT_SLOTS = 2;
 
@@ -18,7 +18,6 @@ export function hk3ComposerToolLabel(id: Hk3ComposerToolId): string {
 		hashtag: copy.hashtag,
 		event: copy.event,
 		mfm: copy.mfm,
-		drawing: copy.drawing,
 		reactionAcceptance: copy.reactionAcceptance,
 		full: copy.expandForm,
 	} satisfies Record<Hk3ComposerToolId, string>)[id];

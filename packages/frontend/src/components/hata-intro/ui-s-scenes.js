@@ -39,7 +39,7 @@ export const templates = {
 		<div class="hguis-composer"><label class="hguis-compose-label">ノートの本文<textarea data-hguis-text rows="3" maxlength="300" placeholder="いまどうしてる？"></textarea></label><label class="hguis-recipient" data-hguis-recipient-row hidden>宛先の例<input data-hguis-recipient type="text" placeholder="例：しおり" maxlength="40" autocomplete="off"></label><div class="hguis-compose-actions">
 			${control('post-tools', '投稿機能', 'layout-grid', 'aria-expanded="false"')}${control('attach', '添付', 'paperclip')}${control('annotation', '注釈', 'eye-off')}${control('emoji', '絵文字', 'mood-smile')}
 			<span class="hguis-space"></span>${button('visibility-menu', 'パブリック', 'world', 'data-hguis-visibility-label aria-expanded="false"')}${control('federation', '連合あり', 'rocket', 'aria-pressed="true"')}${control('send', 'ノートを投稿する練習', 'send', 'disabled')}
-		</div><div class="hguis-menu" data-hguis-post-tools hidden><strong>投稿機能</strong>${button('tool', '投票', 'chart-bar', 'data-value="poll"')}${button('tool', 'MFM', 'typography', 'data-value="mfm"')}${button('tool', 'お絵描き', 'brush', 'data-value="drawing"')}${button('tool', 'フォームを広げる', 'arrows-maximize', 'data-value="full"')}</div><div class="hguis-menu" data-hguis-visibility hidden><strong>公開範囲</strong>${[['public', 'world', 'パブリック'], ['home', 'home', 'ホーム'], ['followers', 'lock', 'フォロワー'], ['specified', 'mail', 'ダイレクト']].map(([id, mark, label]) => button('visibility', label, mark, `data-value="${id}" aria-pressed="${id === 'public'}"`)).join('')}</div><div class="hguis-info" data-hguis-tool-help hidden></div></div>
+		</div><div class="hguis-menu" data-hguis-post-tools hidden><strong>投稿機能</strong>${button('tool', '投票', 'chart-bar', 'data-value="poll"')}${button('tool', 'MFM', 'typography', 'data-value="mfm"')}${button('tool', 'フォームを広げる', 'arrows-maximize', 'data-value="full"')}</div><div class="hguis-menu" data-hguis-visibility hidden><strong>公開範囲</strong>${[['public', 'world', 'パブリック'], ['home', 'home', 'ホーム'], ['followers', 'lock', 'フォロワー'], ['specified', 'mail', 'ダイレクト']].map(([id, mark, label]) => button('visibility', label, mark, `data-value="${id}" aria-pressed="${id === 'public'}"`)).join('')}</div><div class="hguis-info" data-hguis-tool-help hidden></div></div>
 		<section class="hguis-sent" data-hguis-sent hidden><strong>${icon('check')}投稿の練習ができました</strong><p data-hguis-sent-text></p><small data-hguis-sent-scope></small></section>
 	`),
 	'hg-ui-s-workspace-scene': stage('workspace', `
@@ -69,7 +69,6 @@ const timelineDescriptions = {
 const toolHelp = {
 	poll: '「投票」では選択肢と期限を設定できます。',
 	mfm: '「MFM」では文字の装飾を選べます。',
-	drawing: '「お絵描き」でHatadintを開けます。描いた画像は投稿に添付できます。',
 	full: '「フォームを広げる」で通常の投稿画面へ移れます。図では画面を開きません。',
 };
 

@@ -92,26 +92,6 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 					<a :class="$style.collectionPickerItem" :href="pickerKind === 'list' ? '/my/lists' : '/my/antennas'" data-collection-manage @click.prevent="openCollectionSettings(pickerKind, true)"><i class="ti ti-settings" aria-hidden="true"></i><span>{{ pickerKind === 'list' ? collectionCopy.configureList : collectionCopy.configureAntenna }}</span></a>
 				</div>
 			</Teleport>
-			<div v-if="emojiVoteRound && emojiVoteAnchor" :class="$style.voteNavbar">
-				<MkLtlEmojiVote
-					:key="`hk3-emoji-vote:${emojiVoteRound.id}`"
-					:round="emojiVoteRound"
-					:choice="emojiVoteChoice"
-					:now="emojiVoteNow"
-					:phase="emojiVotePhase"
-					:declined="emojiVoteDeclined"
-					:active="emojiVoteActive"
-					:effectTarget="voteEffectsEl"
-					:submitting="emojiVoteSubmitting"
-					:voteError="emojiVoteError"
-					:canVote="!!$i"
-					:claimEffect="claimEmojiVoteEffect"
-					navbar
-					@vote="voteEmoji"
-					@dismiss="dismissEmojiVote"
-				/>
-			</div>
-			<div ref="punchNavbarTarget"></div>
 			<div data-hata-collapse-part data-timeline-tab-gesture-ignore :class="$style.bannerStack" :data-rss="rssEnabled ? 'true' : undefined">
 				<Hk3RssReader v-if="rssEnabled" :interrupted="bannerOn" :paused="rssEffectPaused" :compact="compact" :motion="motionEnabled" :composerPickerOpen="compact && emojiHostOpen" @settings="openRssSettings" @readerOpen="rssReaderOpen = $event"/>
 				<button v-if="bannerShown" ref="bannerEl" type="button" :class="$style.banner" :data-kind="bannerToast ? 'toast' : 'queue'" :tabindex="bannerOn ? undefined : -1" :inert="!bannerOn" :aria-hidden="!bannerOn || undefined" :aria-label="bannerToast ? undefined : bannerQueueLabel" @click="onBannerClick">
@@ -142,10 +122,8 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 	<aside v-if="!compact" :class="$style.desktopRailSlot">
 		<div ref="desktopRailEl" :class="$style.desktopRail" :data-menu-open="optionsOpen || pickerKind ? true : undefined" :inert="pullRefresh.active.value || confirmationActive"></div>
 	</aside>
-	<MkLtlPunch :active="active && !confirmationActive && !highlightSwitching && !highlightsOpen && !highlightHistory && tab === 'local' && !!$i" :navbarTarget="punchNavbarTarget" :navbarFrame="punchNavbarFrame" :timelineRoot="listEl" :viewportTarget="scrollEl" :animationEnabled="motionEnabled" @busy="punchBusy = $event"/>
 
 	<div :class="$style.scrollWrap" :inert="confirmationActive">
-		<div v-if="emojiVoteActive" ref="voteEffectsEl" :class="$style.voteEffects" aria-hidden="true"></div>
 		<div ref="scrollEl" data-timeline-tab-gestures :class="$style.scroll" :aria-label="i18n.ts.timeline" tabindex="-1" @touchstart.passive="timelineTabGestures.touchStart" @touchmove="timelineTabGestures.touchMove" @touchend="timelineTabGestures.touchEnd" @touchcancel="timelineTabGestures.touchCancel" @wheel="timelineTabGestures.wheel">
 			<div v-if="highlightHistory && !highlightsOpen" ref="highlightControlsEl" data-highlight-navigation-controls :class="$style.highlightControls" tabindex="-1">
 				<span role="status" :class="$style.highlightStatus">{{ highlightError || (highlightTravel === 'moving' ? i18n.ts._hata._highlights.travelling : '') }}</span>
@@ -238,17 +216,13 @@ import type { HataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-n
 import type { Hk3Toast } from './hk3-state.js';
 import type { TimelineAdMarker } from '@/utility/timeline-ad.js';
 import MkTimelineNewNotesContent from '@/components/MkTimelineNewNotesContent.vue';
-import MkLtlPunch from '@/components/MkLtlPunch.vue';
 import MkExternalTimeline from '@/components/MkExternalTimeline.vue';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 const ConcrntTimeline = defineAsyncComponent(() => import('@/components/concrnt/ConcrntTimeline.vue'));
 import MkPullToRefresh from '@/components/MkPullToRefresh.vue';
 import { attachNavbarPullGesture, createNavbarPullRefresh, navbarPullRefreshKey } from '@/utility/navbar-pull-refresh.js';
 import type { NavbarPullState } from '@/utility/navbar-pull-refresh.js';
-import MkLtlEmojiVote from '@/components/MkLtlEmojiVote.vue';
 import MkNoteActionAnimation from '@/components/MkNoteActionAnimation.vue';
-import { useLtlEmojiVote } from '@/utility/ltl-emoji-vote.js';
-import { getLtlEmojiVoteAnchor } from '@/utility/ltl-emoji-vote-anchor.js';
 import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey } from '@/utility/hataskey-timeline-new-notes.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
@@ -533,7 +507,6 @@ const desktopRailActive = computed(() => !props.compact && desktopRailEl.value !
 const emit = defineEmits<{ punchBusy: [busy: boolean]; mobileCollection: [kind: CollectionKind]; revealComposer: [] }>();
 const punchBusy = ref(false);
 const punchNavbarFrame = shallowRef<HTMLElement | null>(null);
-const punchNavbarTarget = shallowRef<HTMLElement | null>(null);
 watch(punchBusy, busy => emit('punchBusy', busy), { flush: 'sync' });
 onBeforeUnmount(() => emit('punchBusy', false));
 const scrollEl = shallowRef<HTMLElement | null>(null);
@@ -583,27 +556,6 @@ let highlightNativeScroll = 0;
 let highlightOlderCursor: string | undefined;
 let highlightNewerCursor: string | undefined;
 
-// ===== LTL の絵文字投票 =====
-// Hataskey UI と同じ投票ストアを使い、投票・演出の「1回だけ」は UI をまたいで共有される。
-const VOTE_TRIGGER = '絵文字を選ぶぞ';
-const voteEffectsEl = shallowRef<HTMLElement | null>(null);
-const emojiVoteActive = computed(() => props.active && !highlightSwitching.value && !highlightsOpen.value && !highlightHistory.value && tab.value === 'local' && !punchBusy.value && prefer.r.ltlEmojiVoteEnabled.value);
-const {
-	round: emojiVoteRound, choice: emojiVoteChoice, now: emojiVoteNow, phase: emojiVotePhase,
-	submitting: emojiVoteSubmitting, voteError: emojiVoteError, declined: emojiVoteDeclined,
-	refresh: refreshEmojiVote, vote: voteEmoji, dismiss: dismissEmojiVote, claimEffect: claimEmojiVoteEffect,
-} = useLtlEmojiVote(emojiVoteActive);
-const emojiVoteAnchor = computed(() => emojiVoteActive.value && emojiVotePhase.value !== 'idle' && (!loading.value || pullRefresh.active.value)
-	? getLtlEmojiVoteAnchor([...queue.value, ...notes.value], emojiVoteRound.value?.noteId, $i, {
-		mutedWords: [...($i?.mutedWords ?? []), ...($i?.hardMutedWords ?? [])],
-		withSensitive: filterState.value.withSensitive,
-	}) : null);
-// 届いた(まだ新着バナーに溜まっている分も含む)開始の合図から、進行中の回を読み込む。
-watch(() => emojiVoteActive.value
-	? [...queue.value, ...notes.value].filter(note => note.text?.trim() === VOTE_TRIGGER).map(note => note.id).join(',')
-	: '', ids => {
-	if (ids) void refreshEmojiVote(ids.split(',')[0]);
-});
 // 「…」一覧。外側を押す・Esc・タブ切り替えで閉じる。
 const optionsOpen = ref(false);
 const optionsWrapEl = shallowRef<HTMLElement | null>(null);
@@ -717,7 +669,7 @@ const timelineCollapsing = ref(false);
 const rssReaderOpen = ref(false);
 const emojiHostOpen = ref(false);
 watch(rssEnabled, enabled => { if (!enabled) rssReaderOpen.value = false; });
-const rssEffectPaused = computed(() => !props.active || props.confirmationActive || pullRefresh.active.value || punchBusy.value || timelineCollapsing.value || (!!emojiVoteAnchor.value && ['rain', 'leaving'].includes(emojiVotePhase.value)));
+const rssEffectPaused = computed(() => !props.active || props.confirmationActive || pullRefresh.active.value || punchBusy.value || timelineCollapsing.value);
 
 function openRssSettings() {
 	optionsOpen.value = false;
@@ -726,7 +678,7 @@ function openRssSettings() {
 
 // 消える演出の間も直前の内容を描き続けるため、表示状態と最後の中身を別に持つ。
 const bannerShown = ref(false);
-const hasNavbarSurface = computed(() => props.compact || !desktopRailActive.value || bannerShown.value || rssEnabled.value || !!(emojiVoteRound.value && emojiVoteAnchor.value));
+const hasNavbarSurface = computed(() => props.compact || !desktopRailActive.value || bannerShown.value || rssEnabled.value);
 const showTopGlow = computed(() => timelineAtTop.value && hasNavbarSurface.value && props.active && !props.confirmationActive && !pullRefresh.active.value && !punchBusy.value && !timelineCollapsing.value);
 const lastToast = shallowRef<Hk3Toast | null>(null);
 const lastQueue = shallowRef<Misskey.entities.Note[]>([]);

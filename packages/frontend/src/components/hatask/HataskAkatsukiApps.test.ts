@@ -254,7 +254,7 @@ describe('HataskAkatsukiApps', () => {
 		const hataskRows = [...hatask.container.querySelectorAll('[data-app-layout="desktop"] [data-app-id]')];
 		const toolRows = [...tools.container.querySelectorAll('[data-app-layout="desktop"] [data-app-id]')];
 		expect(hataskRows).toHaveLength(8);
-		expect(toolRows).toHaveLength(12);
+		expect(toolRows).toHaveLength(10);
 		for (const row of [...hataskRows, ...toolRows]) expect(row.className).toBe(hataskRows[0].className);
 	});
 
@@ -301,7 +301,7 @@ describe('HataskAkatsukiApps', () => {
 		}
 	});
 
-	test('Hataskの8入口と6特集はopenだけを親へ通知する', () => {
+	test('Hataskの8入口と4特集はopenだけを親へ通知する', () => {
 		const { container, open } = mountApps();
 		const ids = ['cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'ranking', 'settings'];
 		for (const layout of ['mobile', 'desktop'] as const) {
@@ -325,7 +325,7 @@ describe('HataskAkatsukiApps', () => {
 			const row = container.querySelector(`[data-app-layout="${layout}"] [data-app-id="intro"]`);
 			const nameSelector = layout === 'mobile' ? '[class*=appName]' : 'strong';
 			const name = row?.querySelector(nameSelector);
-			const cardName = container.querySelector(`[data-app-layout="${layout}"] [data-app-id="card"] ${nameSelector}`);
+			const cardName = container.querySelector(`[data-app-layout="${layout}"] [data-app-id="analyze"] ${nameSelector}`);
 			expect(name?.textContent).toBe('HataIntro');
 			expect(name?.getAttribute('class')).toBe(cardName?.getAttribute('class'));
 			expect(row?.querySelector('p')?.textContent).toBe('画面の見方や操作手順を、図と一緒にひとつずつ確認できるはじめてガイド');
@@ -346,23 +346,17 @@ describe('HataskAkatsukiApps', () => {
 		}
 	});
 
-	test('HataIntroと既存のHataskey入口、6特集をPCの5分類へ配置する', () => {
+	test('HataIntroと既存のHataskey入口、4特集をPCの5分類へ配置する', () => {
 		const { container, open } = mountApps({ kind: 'tools' });
-		expect(appIds(container, 'mobile')).toEqual(['feed', 'hatady', 'card', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'intro', 'drawing', 'whatsnew', 'hatasettings']);
-		expect(appIds(container, 'desktop')).toEqual(['card', 'analyze', 'drawing', 'feed', 'hatady', 'earthquake', 'mascot', 'games', 'studio', 'intro', 'whatsnew', 'hatasettings']);
+		expect(appIds(container, 'mobile')).toEqual(['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'intro', 'whatsnew', 'hatasettings']);
+		expect(appIds(container, 'desktop')).toEqual(['analyze', 'feed', 'hatady', 'earthquake', 'mascot', 'games', 'studio', 'intro', 'whatsnew', 'hatasettings']);
 		expect(container.querySelectorAll('[data-app-layout="desktop"] h3')).toHaveLength(5);
-		expect([...container.querySelectorAll<HTMLElement>('[data-feature-id]')].map(item => item.dataset.featureId)).toEqual(['analyze', 'hatady', 'card', 'drawing', 'studio', 'intro']);
+		expect([...container.querySelectorAll<HTMLElement>('[data-feature-id]')].map(item => item.dataset.featureId)).toEqual(['analyze', 'hatady', 'studio', 'intro']);
 		for (const button of container.querySelectorAll<HTMLButtonElement>('[data-feature-open]')) button.click();
-		expect(open.mock.calls.map(args => args[0])).toEqual(['analyze', 'hatady', 'card', 'drawing', 'studio', 'intro']);
+		expect(open.mock.calls.map(args => args[0])).toEqual(['analyze', 'hatady', 'studio', 'intro']);
 		expect(container.textContent).toContain('映画・ゲーム・学びの記録');
-		expect(container.textContent).toContain('ドライブへの保存や投稿への添付');
-		for (const layout of ['mobile', 'desktop'] as const) {
-			const nameSelector = layout === 'mobile' ? '[class*=appName]' : 'strong';
-			const drawingName = container.querySelector(`[data-app-layout="${layout}"] [data-app-id="drawing"] ${nameSelector}`);
-			const cardName = container.querySelector(`[data-app-layout="${layout}"] [data-app-id="card"] ${nameSelector}`);
-			expect(drawingName?.textContent).toBe('Hatadint');
-			expect(drawingName?.getAttribute('class')).toBe(cardName?.getAttribute('class'));
-		}
+		expect(container.textContent).not.toContain('Hatadint');
+		expect(container.textContent).not.toContain('HataCardMaker');
 	});
 
 	test('HataFeedとマスコットの入口は親の権限変更に追従して両一覧で隠れる', async () => {
@@ -372,8 +366,8 @@ describe('HataskAkatsukiApps', () => {
 		props.canAccessHataFeed = false;
 		props.canUseMascot = false;
 		await nextTick();
-		expect(appIds(container, 'mobile')).toHaveLength(10);
-		expect(appIds(container, 'desktop')).toHaveLength(10);
+		expect(appIds(container, 'mobile')).toHaveLength(8);
+		expect(appIds(container, 'desktop')).toHaveLength(8);
 		expect(container.querySelector('[data-app-id="feed"]')).toBeNull();
 		expect(container.querySelector('[data-app-id="mascot"]')).toBeNull();
 		expect(container.querySelectorAll('[data-app-id="intro"]')).toHaveLength(2);
@@ -381,8 +375,8 @@ describe('HataskAkatsukiApps', () => {
 		props.canAccessHataFeed = true;
 		props.canUseMascot = true;
 		await nextTick();
-		expect(appIds(container, 'mobile')).toHaveLength(12);
-		expect(appIds(container, 'desktop')).toHaveLength(12);
+		expect(appIds(container, 'mobile')).toHaveLength(10);
+		expect(appIds(container, 'desktop')).toHaveLength(10);
 		expect(container.querySelector('[data-app-id="guide"]')).toBeNull();
 	});
 
@@ -443,7 +437,7 @@ describe('HataskAkatsukiApps', () => {
 		expect(controls.parentElement).toBe(feature);
 		expect(track.parentElement).toBe(feature);
 		expect(feature.querySelectorAll('[data-feature-controls]')).toHaveLength(1);
-		expect(buttons).toHaveLength(9);
+		expect(buttons).toHaveLength(kind === 'hatask' ? 9 : 7);
 		expect(track.contains(controls)).toBe(false);
 		expect(track.querySelector('[data-carousel-action]')).toBeNull();
 		expect(track.style.transform).toBe('translateX(-0%)');
@@ -460,7 +454,8 @@ describe('HataskAkatsukiApps', () => {
 		container.querySelector<HTMLButtonElement>('[data-dot-index="2"]')!.click();
 		await nextTick();
 		expect(track.style.transform).toBe('translateX(-200%)');
-		expect(controls.dataset.tone).toBe('accent2');
+		expect(activeSlide(container).dataset.featureId).toBe(kind === 'hatask' ? 'mood' : 'studio');
+		expect(controls.dataset.tone).toBe(kind === 'hatask' ? 'accent2' : 'ink');
 		expect(feature.querySelector('[data-feature-controls]')).toBe(controls);
 	});
 
@@ -587,8 +582,6 @@ describe('HataskAkatsukiApps', () => {
 		] : [
 			{ id: 'analyze', title: '自分の言葉から、気分の波を読む。', label: 'HATAlyze（感情分析）' },
 			{ id: 'hatady', title: '映画もゲームも、学びもひとつに。', label: 'Hatady' },
-			{ id: 'card', title: '自分の一枚を、カードにする。', label: 'HataCardMaker' },
-			{ id: 'drawing', title: '浮かんだイメージを、一枚の絵に。', label: 'Hatadint' },
 			{ id: 'studio', title: 'いつもの道具を、使いやすい場所へ。', label: 'HataSideStudio' },
 			{ id: 'intro', title: 'はじめての操作を、図と一緒にたどる。', label: 'HataIntro' },
 		];

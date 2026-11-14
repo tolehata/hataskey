@@ -205,24 +205,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- Top pill navbar (timeline tabs) - scroll reactive -->
 			<div
 				v-show="nativeNavbarVisible || mobileToastVisible || punchVisible" data-hata-collapse-group
-				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="!mobileMascotRestore && !pullRefresh.active.value && !navbarLoadingShown && !punchVisible && !showTopBar && !mobileToastVisible && !navbarNewNotes && !emojiVoteInNavbar && !navbarNotificationShowing && !navbarNotificationShrinking"
-				:data-emoji-vote="emojiVoteInNavbar"
+				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="!mobileMascotRestore && !pullRefresh.active.value && !navbarLoadingShown && !punchVisible && !showTopBar && !mobileToastVisible && !navbarNewNotes && !navbarNotificationShowing && !navbarNotificationShrinking"
 				:data-notification-only="mobileNotificationOnly && !punchVisible"
 				:class="[$style.topBar, footerIsDark ? $style.topBarDark : $style.topBarLight]"
 			>
-				<div ref="topNavStackEl" :class="$style.topNavStack" :data-navbar-notice="navbarNotificationKind" :data-notification-sizing="navbarNotificationSizing" :data-pull-active="pullRefresh.active.value" :data-pull-phase="pullRefresh.state.value.phase" :data-pull-motion="newNotesMotionEnabled" :style="[emojiVoteNavbarStackStyle, navbarNotificationWidthStyle, pullRefresh.style.value, navbarPullFrameStyle]">
-					<div ref="notificationOutlineEl" :class="$style.topPillFrame" :aria-busy="nativeNavbarVisible && pendingApiRequestsCount > 0" :data-emoji-celebrating="emojiVoteInNavbar && emojiVoteNavbarState.celebrating" :data-emoji-leaving="emojiVoteInNavbar && emojiVoteNavbarState.leaving">
+				<div ref="topNavStackEl" :class="$style.topNavStack" :data-navbar-notice="navbarNotificationKind" :data-notification-sizing="navbarNotificationSizing" :data-pull-active="pullRefresh.active.value" :data-pull-phase="pullRefresh.state.value.phase" :data-pull-motion="newNotesMotionEnabled" :style="[navbarNotificationWidthStyle, pullRefresh.style.value, navbarPullFrameStyle]">
+					<div ref="notificationOutlineEl" :class="$style.topPillFrame" :aria-busy="nativeNavbarVisible && pendingApiRequestsCount > 0">
 						<div v-if="navbarNotificationShowing" ref="notificationBloomEl" :class="$style.notificationBloom" :data-leaving="navbarNotificationLeaving" aria-hidden="true">
 							<MkNotificationToastRing :target="notificationBloomEl" :elapsed="newNotesMotionEnabled ? navbarNotificationElapsed : navbarNotificationDuration" :duration="navbarNotificationDuration" integrated :motion="newNotesMotionEnabled"/>
 						</div>
 						<MkNavbarLoadingRing v-if="nativeNavbarVisible" :target="notificationOutlineEl" :active="pendingApiRequestsCount > 0" :motion="newNotesMotionEnabled" @visibleChange="navbarLoadingVisible = $event"/>
-						<MkLtlEmojiVoteOutline v-if="emojiVoteInNavbar" :target="notificationOutlineEl"/>
-						<div ref="navbarPullPillEl" :class="$style.topPill" :data-notification="navbarNotificationShowing" :data-new-notes="!!navbarNewNotesContent" :data-emoji-vote="emojiVoteInNavbar">
+						<div ref="navbarPullPillEl" :class="$style.topPill" :data-notification="navbarNotificationShowing" :data-new-notes="!!navbarNewNotesContent">
 							<div :class="$style.navbarPullContent" :inert="pullRefresh.state.value.height > 8" :aria-hidden="pullRefresh.state.value.height > 8">
 								<div ref="notificationTargetEl" :class="$style.notificationViewport" :data-mobile="!isDesktop" :style="{ height: `${navbarNotificationShowing ? navbarNotificationHeight : 0}px` }"></div>
-								<div v-show="!mobileNotificationOnly || punchVisible" ref="emojiVoteNavbarNav" :class="$style.topPillNav">
+								<div v-show="!mobileNotificationOnly || punchVisible" :class="$style.topPillNav">
 									<MkMascotRestoreButton :class="$style.navbarMascot" :active="nativeNavbarVisible && !isDesktop"/>
-									<div ref="emojiVoteNavbarTabs" :class="$style.topPillTabs">
+									<div :class="$style.topPillTabs">
 										<template v-for="item in highlightTopTabs" :key="item.id">
 											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playSimpleNavMotion($event, 'highlights'); toggleHighlights()">
 												<i :class="item.icon" aria-hidden="true"></i>
@@ -271,8 +269,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 										</div>
 									</div>
 								</div>
-								<div ref="punchNavbarTarget" :class="$style.punchNavbarTarget"></div>
-								<div ref="ltlEmojiVoteNavbarTarget" :class="$style.emojiVoteNavbarViewport" :data-active="emojiVoteInNavbar"></div>
 								<div :class="$style.newNotesViewport" :data-active="!!navbarNewNotes" :aria-hidden="!navbarNewNotes" :inert="!navbarNewNotes">
 									<div :class="$style.newNotesContent">
 										<button class="_button" :class="$style.newNotesButton" type="button" :disabled="!navbarNewNotes" :aria-label="navbarNewNotesLabel" @click="showNavbarNewNotes">
@@ -323,7 +319,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</div>
 							<KeepAlive>
 								<MkStreamingNotesTimeline v-if="tab === 'mixed'" key="mixed" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:mixed" src="global" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" @historyChange="onHighlightHistoryChange"/>
-								<MkStreamingNotesTimeline v-else-if="tab === 'local'" key="local" ref="nativeTimeline" :updatesPaused="punchBusy || highlightsOpen || highlightLoading" newNotesNavbarKey="main:local" src="local" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" :emojiVoteActive="normalLtlVoteActive && !punchBusy" :emojiVoteEffectTarget="ltlEmojiVoteEffects" :emojiVoteNavbar="normalLtlVoteActive && nativeNavbarVisible" :emojiVoteNavbarTarget="normalLtlVoteActive && nativeNavbarVisible ? ltlEmojiVoteNavbarTarget : null" @emojiVoteNavbarState="emojiVoteNavbarState = $event" @historyChange="onHighlightHistoryChange"/>
+								<MkStreamingNotesTimeline v-else-if="tab === 'local'" key="local" ref="nativeTimeline" :updatesPaused="punchBusy || highlightsOpen || highlightLoading" newNotesNavbarKey="main:local" src="local" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" @historyChange="onHighlightHistoryChange"/>
 								<MkStreamingNotesTimeline v-else-if="tab === 'social'" key="social" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:social" src="social" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" @historyChange="onHighlightHistoryChange"/>
 								<MkStreamingNotesTimeline v-else-if="tab === 'following'" key="following" ref="nativeTimeline" :updatesPaused="highlightsOpen || highlightLoading" newNotesNavbarKey="main:following" src="home" :withRenotes="withRenotes" :withSensitive="withSensitive" :onlyFiles="onlyFiles" :glassBg="timelineGlassBg" @historyChange="onHighlightHistoryChange"/>
 								<!-- 旗鯖fork: トレンドタイムライン (TTL) -->
@@ -350,8 +346,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<div v-show="isPageView" data-hata-collapse-part :class="[$style.pageContainer, { [$style.collectionPageContainer]: isCollectionTimelinePage }]"><RouterView/></div>
 			</div>
-			<MkLtlPunch :active="normalLtlVoteActive && !!$i" :navbarTarget="punchNavbarTarget" :navbarFrame="notificationOutlineEl" :timelineRoot="punchNoteRoot" :viewportTarget="contentEl" :animationEnabled="prefer.r.animation.value" @busy="punchBusy = $event" @visible="punchVisible = $event"/>
-			<div v-if="normalLtlVoteActive" ref="ltlEmojiVoteEffects" :class="$style.ltlEmojiVoteEffects" :style="ltlEmojiVoteViewport" aria-hidden="true"></div>
 
 			<div v-if="navbarSearchOpen" :class="$style.navbarSearchScrim" data-navbar-search-scrim @pointerdown.stop.prevent @click.stop.prevent="closeNavbarSearch()" @touchmove.prevent @wheel.prevent></div>
 			<!-- 通常TL: ナビバー（モバイルのみ） -->
@@ -532,8 +526,6 @@ import { resolveHighlightSource, resolveHighlightTab } from '@/utility/timeline-
 import { createTimelineHighlightTabMotion } from '@/utility/timeline-highlight-tab-motion.js';
 import { createTimelineHighlightNavigation } from '@/utility/timeline-highlight-navigation.js';
 import type { TimelineHighlightNavigationState } from '@/utility/timeline-highlight-navigation.js';
-import MkLtlPunch from '@/components/MkLtlPunch.vue';
-import MkLtlEmojiVoteOutline from '@/components/MkLtlEmojiVoteOutline.vue';
 import { SIDEBAR_ICON_OVERRIDES } from '@/utility/sidebar-icon-overrides.js';
 import { normalizeHatagoesSidebar } from '@/utility/hatagoes-sidebar.js';
 import { useHatagoesBarCollapse } from '@/utility/hatagoes-bar-collapse.js';
@@ -1005,12 +997,9 @@ watch(() => isHataskeyTimelineAllowed(tab.value), allowed => {
 	if (!allowed) tab.value = 'following';
 }, { flush: 'sync' });
 
-const ltlEmojiVoteEffects = ref<HTMLElement | null>(null);
 const punchBusy = ref(false);
 const punchVisible = ref(false);
-const punchNavbarTarget = ref<HTMLElement | null>(null);
 const nativeTimeline = ref<InstanceType<typeof MkStreamingNotesTimeline> | null>(null);
-const punchNoteRoot = computed(() => tab.value === 'local' ? nativeTimeline.value?.noteRoot ?? null : null);
 const highlightsOpen = ref(false);
 const highlightsMounted = ref(false);
 const highlightsButton = ref<HTMLButtonElement | null>(null);
@@ -1034,26 +1023,6 @@ let highlightTimelineScroll = 0;
 watch(punchBusy, busy => {
 	if (busy) timelineCollapseEffect.cancel();
 });
-const normalLtlVoteActive = computed(() => tab.value === 'local' && !isPageView.value && !deckActive.value && !highlightsOpen.value && !highlightHistory.value);
-const ltlEmojiVoteViewport = ref({ top: '0px', left: '0px', width: '0px', height: '0px' });
-// watchは登録時にもgetterを評価するので、tab・isPageViewの初期化後に登録する。
-// 上部メニュー・お知らせの高さが変わっても、実際のLTLスクロール領域に合わせる。
-watch([normalLtlVoteActive, contentEl], ([active, content], _old, onCleanup) => {
-	if (!active || !content) return;
-	const update = () => {
-		const contentWidth = Math.max(0, content.clientWidth - (Number.parseFloat(getComputedStyle(content).paddingRight) || 0));
-		const width = Math.min(contentWidth, 800);
-		ltlEmojiVoteViewport.value = {
-			top: `${content.offsetTop}px`, left: `${content.offsetLeft + (contentWidth - width) / 2}px`,
-			width: `${width}px`, height: `${content.clientHeight}px`,
-		};
-	};
-	const observer = new ResizeObserver(update);
-	observer.observe(content);
-	update();
-	onCleanup(() => observer.disconnect());
-}, { flush: 'post' });
-
 // ===== prefer連動: 上部タブ =====
 // 旗鯖fork: トレンドタブ (TTL) は専用トグル simpleUi.showTrendingTab で制御し、
 // 有効時はユーザー設定の標準TLの後ろに表示する。
@@ -1856,12 +1825,6 @@ function openActiveCollectionSettings(kind: TimelineCollectionKind) {
 
 const topNavStackEl = ref<HTMLElement | null>(null);
 const nativeNavbarVisible = computed(() => (!isPageView.value || isCollectionTimelinePage.value) && !deckActive.value);
-const ltlEmojiVoteNavbarTarget = ref<HTMLElement | null>(null);
-const emojiVoteNavbarState = ref({ visible: false, celebrating: false, leaving: false });
-const emojiVoteInNavbar = computed(() => normalLtlVoteActive.value && !punchBusy.value && nativeNavbarVisible.value && emojiVoteNavbarState.value.visible);
-const emojiVoteNavbarNav = ref<HTMLElement | null>(null);
-const emojiVoteNavbarTabs = ref<HTMLElement | null>(null);
-const emojiVoteNavbarRestWidth = ref<number | null>(null);
 const mobileNotificationOnly = computed(() => !isDesktop.value && !nativeNavbarVisible.value);
 const timelineNewNotes = createHataskeyTimelineNewNotes(() => {
 	if (!nativeNavbarVisible.value) return null;
@@ -1947,7 +1910,7 @@ const navbarLoadingVisible = ref(false);
 const navbarLoadingShown = computed(() => nativeNavbarVisible.value && navbarLoadingVisible.value);
 const notificationToasts = createHataskeyNotificationToasts(
 	computed(() => !isDesktop.value),
-	computed(() => nativeNavbarVisible.value && (pullRefresh.active.value || showTopBar.value || navbarNewNotes.value != null || emojiVoteInNavbar.value || navbarLoadingShown.value)),
+	computed(() => nativeNavbarVisible.value && (pullRefresh.active.value || showTopBar.value || navbarNewNotes.value != null || navbarLoadingShown.value)),
 	nativeNavbarVisible,
 );
 const notificationTargetEl = notificationToasts.target;
@@ -1973,7 +1936,6 @@ const stopNavbarPullWatch = watch(pullRefresh.active, active => {
 		'--navbar-pull-base-color': pillStyle.backgroundColor,
 	};
 	const candidates = [
-		emojiVoteInNavbar.value ? ltlEmojiVoteNavbarTarget.value?.querySelector<HTMLElement>('[data-navbar="true"] > div > div') : null,
 		notificationToasts.integrated.value && !notificationToasts.surface.value ? notificationTargetEl.value?.querySelector<HTMLElement>('[data-integrated="true"][data-toast-id]') : null,
 		navbarNewNotes.value ? newNotesContentEl.value?.parentElement : null,
 	];
@@ -1996,28 +1958,6 @@ onUnmounted(() => {
 });
 useHataskeyNavbarNotices(notificationToasts, computed(() => !!$i && nativeNavbarVisible.value
 	&& !!notificationTargetEl.value && !notificationToasts.surface.value && !notificationToastsSuppressed.value));
-const emojiVoteNavbarStackStyle = computed(() => {
-	if (!emojiVoteInNavbar.value) return {};
-	const hasNotice = navbarNewNotes.value != null || (notificationToasts.items.value.length > 0 && notificationToasts.integrated.value && !notificationToasts.surface.value);
-	const width = emojiVoteNavbarState.value.leaving
-		? Math.max(emojiVoteNavbarRestWidth.value ?? 440, hasNotice ? 360 : 0)
-		: 440;
-	return { width: `min(${width}px, 100%)` };
-});
-// The tab strip may be clipped by the vote width. Include its hidden scroll
-// content so the exit ends at the same intrinsic width as ordinary navigation.
-watch([emojiVoteInNavbar, emojiVoteNavbarNav, emojiVoteNavbarTabs], ([visible, nav, tabs], _previous, onCleanup) => {
-	if (!visible || !nav || !tabs) return;
-	const measure = () => {
-		const width = nav.scrollWidth + Math.max(0, tabs.scrollWidth - tabs.clientWidth);
-		if (width > 0) emojiVoteNavbarRestWidth.value = width;
-	};
-	const observer = new ResizeObserver(measure);
-	observer.observe(nav);
-	observer.observe(tabs);
-	measure();
-	onCleanup(() => observer.disconnect());
-}, { flush: 'post' });
 const mobileToastVisible = ref(false);
 const notificationBloomEl = ref<HTMLElement | null>(null);
 const navbarNotificationShowing = ref(false);
@@ -2072,7 +2012,7 @@ function finishNavbarNotificationExit() {
 		cancelNavbarNotificationWidth();
 	}, 350);
 	nextTick(() => {
-		if (!element?.isConnected || !from || revision !== navbarNotificationRevision || !newNotesMotionEnabled.value || pullRefresh.active.value || emojiVoteInNavbar.value) return;
+		if (!element?.isConnected || !from || revision !== navbarNotificationRevision || !newNotesMotionEnabled.value || pullRefresh.active.value) return;
 		const to = element.getBoundingClientRect().width;
 		if (from <= to + 0.5 || !element.animate) return;
 
@@ -2108,7 +2048,7 @@ watch([navbarNotification, newNotesMotionEnabled, notificationToasts.surface, na
 		resetNavbarNotification();
 	} else if (navbarNotificationShowing.value && !navbarNotificationLeaving.value) {
 		navbarNotificationLeaving.value = true;
-		if (!pullRefresh.active.value && !emojiVoteInNavbar.value) {
+		if (!pullRefresh.active.value) {
 			navbarNotificationHeldWidth.value = topNavStackEl.value?.getBoundingClientRect().width ?? 0;
 			navbarNotificationSizing.value = navbarNotificationHeldWidth.value > 0;
 		}
@@ -2120,8 +2060,8 @@ watch([() => navbarNotification.value?.elapsed, notificationToasts.height], ([el
 	if (elapsed != null) navbarNotificationElapsed.value = elapsed;
 	if (height > 0) navbarNotificationHeight.value = height;
 }, { immediate: true });
-watch([pullRefresh.active, emojiVoteInNavbar], ([pulling, voting]) => {
-	if (pulling || voting) cancelNavbarNotificationWidth();
+watch(pullRefresh.active, pulling => {
+	if (pulling) cancelNavbarNotificationWidth();
 });
 window.addEventListener('resize', cancelNavbarNotificationWidth);
 onUnmounted(() => {

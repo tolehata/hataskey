@@ -18,7 +18,7 @@ const featureIds = [
 	'timeline', 'lists', 'channels', 'antenna', 'quiet', 'deck',
 	'noteActions', 'reaction', 'favorite',
 	'composer', 'visibility', 'attach', 'airreply',
-	'hatady', 'draw', 'card', 'analyze', 'studio', 'feed',
+	'hatady', 'analyze', 'studio', 'feed',
 	'todo', 'calendar', 'mood', 'theme', 'layout',
 ] as const;
 
@@ -190,7 +190,7 @@ describe('HataIntroの目次と承認済みガイドの章', () => {
 		expect(element(root, '.hg-hero .hg-eyebrow').textContent.trim()).toBe(initialPage === 'home' ? 'HataIntro' : '必要なときに引けるガイド');
 	});
 
-	test('UI S・HataGoesを含む8カテゴリ・32章と機能解説を表示する', async () => {
+	test('UI S・HataGoesを含む8カテゴリ・30章と機能解説を表示する', async () => {
 		const { root } = mountGuides();
 		expect([...root.querySelectorAll('.hg-topic-card h3')].map(item => item.textContent)).toEqual([
 			'Hataskey UI S', 'HataGoes', 'タイムライン', 'ノートの操作', '投稿フォーム', 'Hataskey App', 'Hatask App', '画面の設定',
@@ -215,20 +215,14 @@ describe('HataIntroの目次と承認済みガイドの章', () => {
 		expect(element(article, '.hg-result p').textContent).toBe(guideDetails[id].result);
 		expect(article.querySelectorAll('.hg-faq')).toHaveLength(guideDetails[id].help.length);
 		expect(element(root, '[aria-current="page"]').textContent).toBe(features[id].name);
-		expect(element(root, '[data-read-count]').textContent).toContain('0 / 32 項目');
+		expect(element(root, '[data-read-count]').textContent).toContain('0 / 30 項目');
 		for (const anchor of article.querySelectorAll<HTMLAnchorElement>('a[data-native-route]')) {
 			expect(anchor.getAttribute('href')).toMatch(/^\/(?!\/)/);
 			expect(anchor.getAttribute('href')).not.toContain('localhost');
 		}
-		if (id === 'draw') {
-			expect(article.textContent).toContain('Hatadint');
-			expect(article.querySelector('[data-scene]')).toBeNull();
-			expect(article.querySelector('[data-action="expand-example"]')).toBeNull();
-		} else {
-			const scene = element(article, `[data-scene="${id}"]`);
-			expect(scene.children.length).toBeGreaterThan(1);
-			expect(scene.textContent).not.toContain('画面を読み込めませんでした');
-		}
+		const scene = element(article, `[data-scene="${id}"]`);
+		expect(scene.children.length).toBeGreaterThan(1);
+		expect(scene.textContent).not.toContain('画面を読み込めませんでした');
 	});
 
 	test('公開index入口の用語集から本文へ進み、戻ると用語集を再表示する', async () => {
@@ -341,15 +335,15 @@ describe('HataIntroの検索・IME・戻る', () => {
 		await click(root, '[data-action="clear-query"]');
 		expect(results(root)).toHaveLength(featureIds.length + references.length);
 		await click(root, '[data-action="filter"][data-id="apps"]');
-		expect(results(root).filter(id => !id.startsWith('ref-'))).toEqual(['hatady', 'draw', 'card', 'analyze', 'studio', 'feed']);
-		expect(results(root)).toHaveLength(18);
+		expect(results(root).filter(id => !id.startsWith('ref-'))).toEqual(['hatady', 'analyze', 'studio', 'feed']);
+		expect(results(root)).toHaveLength(14);
 		await search(root, 'Hatady');
 		await click(root, '[data-action="clear-query"]');
 		expect(searchBox(root).value).toBe('');
 		expect(window.document.activeElement).toBe(searchBox(root));
 		expect(element(root, '[data-action="clear-query"]').hidden).toBe(true);
 		expect(element(root, '[data-action="filter"][data-id="apps"]').getAttribute('aria-pressed')).toBe('true');
-		expect(results(root)).toHaveLength(18);
+		expect(results(root)).toHaveLength(14);
 		await search(root, '存在しない検索語xyz');
 		await click(root, '[data-action="clear-search"]');
 		expect(element(root, '[data-action="filter"][data-id="all"]').getAttribute('aria-pressed')).toBe('true');
@@ -396,7 +390,7 @@ describe('HataIntroの検索・IME・戻る', () => {
 		await openFeature(root, 'timeline');
 		await click(root, '[data-action="mark-read"]');
 		expect(element(root, '[data-action="mark-read"]').getAttribute('aria-pressed')).toBe('true');
-		expect(element(root, '[data-read-count]').textContent).toContain('1 / 32 項目');
+		expect(element(root, '[data-read-count]').textContent).toContain('1 / 30 項目');
 		expect(element(root, '[data-status]').textContent).toContain('を読んだ項目にしたよ');
 		await click(root, '[data-action="back"]');
 		const topic = element(root, '.hg-topic-links [data-id="timeline"]');
@@ -405,7 +399,7 @@ describe('HataIntroの検索・IME・戻る', () => {
 		await click(root, '.hg-topic-links [data-id="timeline"]');
 		await click(root, '[data-action="mark-read"]');
 		expect(element(root, '[data-action="mark-read"]').getAttribute('aria-pressed')).toBe('false');
-		expect(element(root, '[data-read-count]').textContent).toContain('0 / 32 項目');
+		expect(element(root, '[data-read-count]').textContent).toContain('0 / 30 項目');
 	});
 });
 
@@ -471,11 +465,10 @@ describe('説明図のリンク・フォーカス・本体の入口', () => {
 		expect(root.dataset.theme).toBe('system');
 		await click(root, '.hg-profile-shortcut [data-native-route="/settings/profile"]');
 		expect(navigate).toHaveBeenLastCalledWith('/settings/profile');
-		await openFeature(root, 'card');
-		expect(element<HTMLAnchorElement>(root, '.hg-entry a').getAttribute('href')).toBe('/hatask/card-maker');
+		await openFeature(root, 'analyze');
+		expect(element<HTMLAnchorElement>(root, '.hg-entry a').getAttribute('href')).toBe('/hatask/emotion-analysis');
 		await click(root, '.hg-entry a');
-		expect(navigate).toHaveBeenLastCalledWith('/hatask/card-maker');
-		expect(element(root, 'article [data-native-route="/settings/profile"]')).toBeTruthy();
+		expect(navigate).toHaveBeenLastCalledWith('/hatask/emotion-analysis');
 		for (const anchor of root.querySelectorAll<HTMLAnchorElement>('a[data-native-route]')) {
 			expect(anchor.getAttribute('href')).toMatch(/^\/(?!\/)/);
 			expect(anchor.getAttribute('href')).not.toContain('localhost');
@@ -493,9 +486,9 @@ describe('複数のHataIntroを同じアプリで開く場合', () => {
 		expect(second.dataset.theme).toBe('system');
 		await openFeature(second, 'deck');
 		expect(element(second, '[data-deck]').dataset.deck).toBe('false');
-		expect(element(second, '[data-read-count]').textContent).toContain('0 / 32 項目');
+		expect(element(second, '[data-read-count]').textContent).toContain('0 / 30 項目');
 		expect(element(first, '[data-deck]').dataset.deck).toBe('true');
-		expect(element(first, '[data-read-count]').textContent).toContain('1 / 32 項目');
+		expect(element(first, '[data-read-count]').textContent).toContain('1 / 30 項目');
 		await click(first, '[data-action="back"]');
 		await search(first, '映画');
 		expect(element(second, '[data-guide-article]').dataset.guideArticle).toBe('deck');

@@ -682,16 +682,6 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/drop-and-fusion.vue')),
 	loginRequired: true,
 }, {
-	// 旗鯖fork: HataIgo — 削除時は pages/hataigo/ + components/hataigo/ + utility/hataigo/ + assets/hataigo/ + 本ブロック
-	path: '/hataigo',
-	component: page(() => import('@/pages/hataigo/index.vue')),
-	loginRequired: true,
-}, {
-	// HataIgo: 対局リンク。閲覧可否はサーバーが確認する。
-	path: '/hataigo/:gameId',
-	component: page(() => import('@/pages/hataigo/index.vue')),
-	loginRequired: true,
-}, {
 	path: '/reversi',
 	component: page(() => import('@/pages/reversi/index.vue')),
 	loginRequired: false,
@@ -739,10 +729,6 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/hatask/intro',
 	component: page(() => import('@/pages/hata-intro.vue')),
-	loginRequired: true,
-}, {
-	path: '/hatask/card-maker',
-	component: page(() => import('@/pages/hata-card-maker.vue')),
 	loginRequired: true,
 }, {
 	path: '/hatask/emotion-analysis',

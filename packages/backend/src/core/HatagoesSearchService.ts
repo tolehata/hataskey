@@ -7,10 +7,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import type { MiUser, RegistryItemsRepository } from '@/models/_.js';
 import { FeedbackService } from '@/core/FeedbackService.js';
-import { RoleService } from '@/core/RoleService.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 
-export type HatagoesSearchApp = 'all' | 'hatask' | 'hatady' | 'hatafeed' | 'users';
+export type HatagoesSearchApp = 'all' | 'hatask' | 'hatady' | 'hatafeed';
 export type HatagoesSearchItem = {
 	id: string;
 	app: Exclude<HatagoesSearchApp, 'all'>;
@@ -24,7 +23,7 @@ export type HatagoesSearchItem = {
 export type HatagoesSearchResult = {
 	items: HatagoesSearchItem[];
 	total: number;
-	counts: { hatask: number; hatady: number; hatafeed: number; users: number };
+	counts: { hatask: number; hatady: number; hatafeed: number };
 	hasMore: boolean;
 };
 
@@ -38,7 +37,7 @@ export function hatagoesSearchPattern(query: string): string | null {
 // planner migration snapshots. All sources emit the same columns, then one
 // visibility-filtered relation supplies both the counts and the result page.
 // $1 viewer, $2 escaped ILIKE pattern, $3 offset, $4 limit, $5 app,
-// $6 HataFeed access, $7 HataFeed staff, $8 user search policy.
+// $6 HataFeed access, $7 HataFeed staff.
 export const HATAGOES_SEARCH_SQL = `
 WITH registry_rows AS (
 	SELECT r.key, r.id AS registry_id, r.value, r."updatedAt"
@@ -190,12 +189,6 @@ WITH registry_rows AS (
 	SELECT 'emoji-change:' || ec.id, 'hatafeed', 'emojiChangeRequest', ec.kind, ec.reason, '/hatafeed', ec.id, ec."requestedById", ec."createdAt", concat_ws(' ',ec.kind,ec.reason)
 	FROM feedback_emoji_change_request ec
 	WHERE $6 AND ($7 OR ec."requestedById"=$1)
-	UNION ALL
-	SELECT 'user:' || u.id, 'users', 'user', COALESCE(NULLIF(u.name,''),u.username), '', '/@' || u.username || CASE WHEN u.host IS NULL THEN '' ELSE '@' || u.host END,
-		u.id, u.id, u."updatedAt", concat_ws(' ',u.name,u.username,u.host,up.description)
-	FROM "user" u LEFT JOIN user_profile up ON up."userId"=u.id
-	WHERE $8 AND u."isSuspended"=FALSE AND u."isDeleted"=FALSE
-		AND NOT EXISTS (SELECT 1 FROM muting m WHERE m."muterId"=$1 AND m."muteeId"=u.id)
 ), matched AS (
 	SELECT id, app, kind, title, text, url, "targetId", "userId", sort_at
 	FROM sources WHERE normalize(search_text, NFKC) ILIKE $2
@@ -210,8 +203,7 @@ SELECT
 	(SELECT count(*)::int FROM matched WHERE $5='all' OR app=$5) AS total,
 	(SELECT count(*)::int FROM matched WHERE app='hatask') AS hatask,
 	(SELECT count(*)::int FROM matched WHERE app='hatady') AS hatady,
-	(SELECT count(*)::int FROM matched WHERE app='hatafeed') AS hatafeed,
-	(SELECT count(*)::int FROM matched WHERE app='users') AS users
+	(SELECT count(*)::int FROM matched WHERE app='hatafeed') AS hatafeed
 `;
 
 @Injectable()
@@ -219,26 +211,24 @@ export class HatagoesSearchService {
 	constructor(
 		@Inject(DI.registryItemsRepository) private registryItemsRepository: RegistryItemsRepository,
 		private feedbackService: FeedbackService,
-		private roleService: RoleService,
 	) {}
 
 	public async search(me: MiUser, query: string, app: HatagoesSearchApp, offset: number, limit: number): Promise<HatagoesSearchResult> {
 		const pattern = hatagoesSearchPattern(query);
-		if (pattern == null) return { items: [], total: 0, counts: { hatask: 0, hatady: 0, hatafeed: 0, users: 0 }, hasMore: false };
-		const [feedAccess, feedStaff, policies] = await Promise.all([
+		if (pattern == null) return { items: [], total: 0, counts: { hatask: 0, hatady: 0, hatafeed: 0 }, hasMore: false };
+		const [feedAccess, feedStaff] = await Promise.all([
 			this.feedbackService.canAccess(me.id),
 			this.feedbackService.isStaff(me.id),
-			this.roleService.getUserPolicies(me.id),
 		]);
 		const [row] = await this.registryItemsRepository.manager.query(HATAGOES_SEARCH_SQL,
-			[me.id, pattern, offset, limit, app, feedAccess, feedStaff, policies.canSearchUsers === true]) as [{
-				items: HatagoesSearchItem[]; total: number; hatask: number; hatady: number; hatafeed: number; users: number;
+			[me.id, pattern, offset, limit, app, feedAccess, feedStaff]) as [{
+				items: HatagoesSearchItem[]; total: number; hatask: number; hatady: number; hatafeed: number;
 			}];
 		const total = Number(row.total);
 		return {
 			items: row.items,
 			total,
-			counts: { hatask: Number(row.hatask), hatady: Number(row.hatady), hatafeed: Number(row.hatafeed), users: Number(row.users) },
+			counts: { hatask: Number(row.hatask), hatady: Number(row.hatady), hatafeed: Number(row.hatafeed) },
 			hasMore: offset + row.items.length < total,
 		};
 	}

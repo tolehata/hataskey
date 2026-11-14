@@ -111,9 +111,9 @@ describe('HataIntro HataGoes local scenes', () => {
 	});
 	test('searches apps by name without changing other examples', () => {
 		const one = mount('apps'), two = mount('apps');
-		input(one.scene, '[data-hggo-app-query]', 'hatadint');
+		input(one.scene, '[data-hggo-app-query]', 'hataintro');
 		expect(one.scene.querySelectorAll('[data-hggo-app-list] button')).toHaveLength(1);
-		click(one.scene, 'open-app', 'drawing'); expect(get(one.scene, '[data-hggo-feedback]').textContent).toContain('Hatadintを開く操作');
+		click(one.scene, 'open-app', 'intro'); expect(get(one.scene, '[data-hggo-feedback]').textContent).toContain('HataIntroを開く操作');
 		input(one.scene, '[data-hggo-app-query]', '存在しない例'); expect(get(one.scene, '[data-hggo-app-list]').textContent).toContain('一致するアプリがありません');
 		expect(two.scene.querySelectorAll('[data-hggo-app-list] button')).toHaveLength(9);
 	});
@@ -151,9 +151,9 @@ describe('HataIntro HataGoes local scenes', () => {
 	});
 	test('enforces the eight-item limit and confirms discarding unsaved changes', () => {
 		const { scene } = mount('apps'); click(scene, 'plus'); click(scene, 'edit-pins');
-		for (const id of ['mood', 'meal', 'recipe', 'garden', 'intro', 'card']) click(scene, 'pin-add', id);
+		for (const id of ['mood', 'meal', 'recipe', 'garden', 'intro', 'analyze']) click(scene, 'pin-add', id);
 		expect(pinOrder(scene)).toHaveLength(8);
-		expect(get<HTMLButtonElement>(scene, '[data-hggo-action="pin-add"][data-value="drawing"]').disabled).toBe(true);
+		expect(get<HTMLButtonElement>(scene, '[data-hggo-action="pin-add"][data-value="studio"]').disabled).toBe(true);
 		click(scene, 'close-plus'); expect(get(scene, '[data-hggo-plus]').textContent).toContain('未保存の変更');
 		click(scene, 'keep-editing'); expect(pinOrder(scene)).toHaveLength(8);
 		click(scene, 'close-plus'); click(scene, 'discard-pins'); click(scene, 'plus'); click(scene, 'edit-pins');

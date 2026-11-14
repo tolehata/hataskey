@@ -53,7 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
-import { Activity, BookOpen, BookOpenCheck, CalendarDays, ChefHat, ChevronLeft, ChevronRight, Contact, Flag, Flower2, Gamepad2, MessageSquareWarning, Newspaper, Paintbrush, Palette, PanelLeft, Pause, Play, ScanFace, SlidersHorizontal, Smile, Soup, SquareCheckBig, Trophy, Wrench } from '@lucide/vue';
+import { Activity, BookOpen, BookOpenCheck, CalendarDays, ChefHat, ChevronLeft, ChevronRight, Flag, Flower2, Gamepad2, MessageSquareWarning, Newspaper, Palette, PanelLeft, Pause, Play, ScanFace, SlidersHorizontal, Smile, Soup, SquareCheckBig, Trophy, Wrench } from '@lucide/vue';
 import type { Component } from 'vue';
 import { i18n } from '@/i18n.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';
@@ -97,21 +97,19 @@ const hataskApps: readonly AppItem[] = [
 const toolApps: readonly AppItem[] = [
 	{ id: 'feed', label: 'HataFeed', icon: MessageSquareWarning, brand: true, count: 'feedback', description: copy.appFeedDescription },
 	{ id: 'hatady', label: 'Hatady', icon: BookOpen, brand: true, description: copy.appHatadyDescription },
-	{ id: 'card', label: 'HataCardMaker', icon: Contact, brand: true, description: copy.appCardDescription },
 	{ id: 'analyze', label: copy.appAnalyze, icon: ScanFace, brand: true, description: copy.appAnalyzeDescription },
 	{ id: 'studio', label: 'HataSideStudio', icon: PanelLeft, brand: true, description: copy.appStudioDescription },
 	{ id: 'earthquake', label: copy.appEarthquake, icon: Activity, description: copy.appEarthquakeDescription },
 	{ id: 'mascot', label: copy.appMascot, icon: Smile, description: copy.appMascotDescription },
 	{ id: 'games', label: copy.appGames, icon: Gamepad2, description: copy.appGamesDescription },
 	{ id: 'intro', label: 'HataIntro', icon: BookOpenCheck, brand: true, description: copy.appIntroDescription },
-	{ id: 'drawing', label: 'Hatadint', icon: Paintbrush, brand: true, description: copy.appDrawingDescription },
 	{ id: 'whatsnew', label: copy.appWhatsNew, icon: Newspaper, description: copy.appWhatsNewDescription },
 	{ id: 'hatasettings', label: copy.appHataskeySettings, icon: Flag, description: copy.appHataskeySettingsDescription },
 ];
 const availableTools = computed(() => toolApps.filter(app => (app.id !== 'feed' || props.canAccessHataFeed) && (app.id !== 'mascot' || props.canUseMascot) && (!props.embedded || (app.id !== 'games' && app.id !== 'hatasettings'))));
 const mobileApps = computed(() => props.kind === 'hatask' ? hataskApps : availableTools.value);
 const groupSpecs = [
-	{ id: 'tools', label: copy.groupTools, icon: Wrench, apps: ['card', 'analyze', 'drawing'] },
+	{ id: 'tools', label: copy.groupTools, icon: Wrench, apps: ['analyze'] },
 	{ id: 'records', label: copy.groupRecords, icon: MessageSquareWarning, apps: ['feed', 'hatady'] },
 	{ id: 'information', label: copy.groupInformation, icon: Activity, apps: ['earthquake'] },
 	{ id: 'play', label: copy.groupPlay, icon: Gamepad2, apps: ['mascot', 'games'] },
@@ -130,8 +128,6 @@ const features = computed<Feature[]>(() => props.kind === 'hatask' ? [
 ] : [
 	{ id: 'analyze', label: copy.appAnalyze, icon: ScanFace, kicker: copy.featureAnalyzeKicker, lines: [copy.featureAnalyzeLine, copy.featureAnalyzeNext], tone: 'accent', brand: true },
 	{ id: 'hatady', label: 'Hatady', icon: BookOpen, kicker: copy.featureHatadyKicker, lines: [copy.featureHatadyLine, copy.featureHatadyNext], tone: 'ink', brand: true },
-	{ id: 'card', label: 'HataCardMaker', icon: Contact, kicker: copy.featureCardKicker, lines: [copy.featureCardLine, copy.featureCardNext], tone: 'accent2', brand: true },
-	{ id: 'drawing', label: 'Hatadint', icon: Paintbrush, kicker: copy.featureDrawingKicker, lines: [copy.featureDrawingLine, copy.featureDrawingNext], tone: 'accent', brand: true },
 	{ id: 'studio', label: 'HataSideStudio', icon: PanelLeft, kicker: copy.featureStudioKicker, lines: [copy.featureStudioLine, copy.featureStudioNext], tone: 'ink', brand: true },
 	{ id: 'intro', label: 'HataIntro', icon: BookOpenCheck, kicker: copy.featureIntroKicker, lines: [copy.featureIntroLine, copy.featureIntroNext], tone: 'accent2', brand: true },
 ]);

@@ -89,7 +89,6 @@
 						<!-- 本体(アクティブタブ) -->
 						<div :class="['frameBody', $style.frameBody]" @touchstart.passive="onFrameTouchStart(frame, $event)" @touchend="onFrameTouchEnd(slot, frame, $event)">
 							<template v-for="tab in frame.tabs" :key="tab.id">
-								<div v-if="tab.type === 'local'" v-show="activeTabOf(frame).id === tab.id" :ref="el => setEmojiVoteEffectRef(tab.id, el)" :class="$style.emojiVoteEffects" aria-hidden="true"></div>
 								<div v-show="activeTabOf(frame).id === tab.id" :class="[$style.tabPane, { [$style.tabPanePostForm]: tab.type === 'postForm', [$style.tabPaneExtNotif]: tab.type === 'externalNotifications', [$style.tabPaneWidgets]: tab.type === 'widgets' }]" :data-active="activeTabOf(frame).id === tab.id ? 'true' : 'false'" :ref="el => setPaneRef(tab.id, el)">
 									<button v-if="tab.type === 'hatady'" type="button" :class="$style.hatadyRecordButton" @click="recordInColumn(tab.id)"><i class="ti ti-book-2" aria-hidden="true"></i>{{ i18n.ts._hata._hatasabaUi._simple.record }}</button>
 									<component :is="resolveColumn(tab)" v-bind="columnProps(tab, frame)" :ref="el => setColRef(tab.id, el)"/>
@@ -129,7 +128,6 @@
 						</div>
 						<div :class="['frameBody', $style.frameBody]" @touchstart.passive="onFrameTouchStart(frame, $event)" @touchend="onFrameTouchEnd(slot, frame, $event)">
 							<template v-for="tab in frame.tabs" :key="tab.id">
-								<div v-if="tab.type === 'local'" v-show="activeTabOf(frame).id === tab.id" :ref="el => setEmojiVoteEffectRef(tab.id, el)" :class="$style.emojiVoteEffects" aria-hidden="true"></div>
 								<div v-show="activeTabOf(frame).id === tab.id" :class="[$style.tabPane, { [$style.tabPanePostForm]: tab.type === 'postForm', [$style.tabPaneExtNotif]: tab.type === 'externalNotifications', [$style.tabPaneWidgets]: tab.type === 'widgets' }]" :data-active="activeTabOf(frame).id === tab.id ? 'true' : 'false'" :ref="el => setPaneRef(tab.id, el)"><button v-if="tab.type === 'hatady'" type="button" :class="$style.hatadyRecordButton" @click="recordInColumn(tab.id)"><i class="ti ti-book-2" aria-hidden="true"></i>{{ i18n.ts._hata._hatasabaUi._simple.record }}</button><component :is="resolveColumn(tab)" v-bind="columnProps(tab, frame)" :ref="el => setColRef(tab.id, el)"/></div>
 							</template>
 						</div>
@@ -161,7 +159,6 @@
 						</div>
 						<div :class="['frameBody', $style.frameBody]" @touchstart.passive="onFrameTouchStart(frame, $event)" @touchend="onFrameTouchEnd(slot, frame, $event)">
 							<template v-for="tab in frame.tabs" :key="tab.id">
-								<div v-if="tab.type === 'local'" v-show="activeTabOf(frame).id === tab.id" :ref="el => setEmojiVoteEffectRef(tab.id, el)" :class="$style.emojiVoteEffects" aria-hidden="true"></div>
 								<div v-show="activeTabOf(frame).id === tab.id" :class="[$style.tabPane, { [$style.tabPanePostForm]: tab.type === 'postForm', [$style.tabPaneExtNotif]: tab.type === 'externalNotifications', [$style.tabPaneWidgets]: tab.type === 'widgets' }]" :data-active="activeTabOf(frame).id === tab.id ? 'true' : 'false'" :ref="el => setPaneRef(tab.id, el)"><button v-if="tab.type === 'hatady'" type="button" :class="$style.hatadyRecordButton" @click="recordInColumn(tab.id)"><i class="ti ti-book-2" aria-hidden="true"></i>{{ i18n.ts._hata._hatasabaUi._simple.record }}</button><component :is="resolveColumn(tab)" v-bind="columnProps(tab, frame)" :ref="el => setColRef(tab.id, el)"/></div>
 							</template>
 						</div>
@@ -192,7 +189,7 @@ const props = withDefaults(defineProps<{
 	active: true,
 });
 
-import { computed, ref, shallowReactive, watch, onMounted, onUnmounted, nextTick, defineAsyncComponent, type Component } from 'vue';
+import { computed, ref, watch, onMounted, onUnmounted, nextTick, defineAsyncComponent, type Component } from 'vue';
 import type { NotificationFilterDetails } from '@/utility/notification-filter.js';
 import * as os from '@/os.js';
 import { mainRouter } from '@/router.js';
@@ -783,8 +780,6 @@ function columnProps(tab: DeckTab, frame: DeckFrame): Record<string, unknown> {
 	if (tab.type === 'hatady') return { ...value, active: activeTabOf(frame).id === tab.id };
 	return tab.type === 'local' ? {
 		...value,
-		emojiVoteActive: activeTabOf(frame).id === tab.id,
-		emojiVoteEffectTarget: emojiVoteEffectRefs.get(tab.id) ?? null,
 	} : value;
 }
 const ColumnError = defineAsyncComponent(() => Promise.resolve({
@@ -818,12 +813,7 @@ function onDeckKeydown(event: KeyboardEvent) {
 
 // 旗鯖fork(#9): タブペイン(スクロール領域)の要素参照。タブクリックで最上部へ戻すのに使う。
 const paneRefs = new Map<string, HTMLElement>();
-const emojiVoteEffectRefs = shallowReactive(new Map<string, HTMLElement>());
 
-function setEmojiVoteEffectRef(id: string, el: unknown) {
-	if (el instanceof HTMLElement) emojiVoteEffectRefs.set(id, el);
-	else emojiVoteEffectRefs.delete(id);
-}
 function setPaneRef(id: string, el: any) { if (el) paneRefs.set(id, el as HTMLElement); else paneRefs.delete(id); }
 
 // 旗鯖fork(#9): スクロールして最上部へ戻せるタブ種別か(投稿フォーム・ウィジェットは対象外)。
@@ -1922,7 +1912,6 @@ function openProfileMenu(ev: MouseEvent) {
 
 /* frame本体 */
 .frameBody { flex: 1; min-height: 0; position: relative; z-index: 1; }
-.emojiVoteEffects { position: absolute; inset: 0; overflow: hidden; isolation: isolate; pointer-events: none; z-index: 5; }
 .tabPane { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--MI_THEME-fg) 12%, transparent) transparent; }
 .hatadyRecordButton { display:flex; align-items:center; justify-content:center; gap:8px; width:calc(100% - 24px); min-height:44px; margin:12px; border-radius:10px; border:1px solid var(--MI_THEME-divider); background:var(--MI_THEME-panel); color:var(--MI_THEME-fg); font-weight:700; cursor:pointer; }
 .deckWrap[data-animation='true'] .tabPane[data-active='true'] { animation: deckPaneIn .3s cubic-bezier(.2,.8,.2,1) both; }

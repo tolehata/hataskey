@@ -18,11 +18,11 @@ const css = readFileSync(resolve(directory, 'hata-intro.css'), 'utf8') + '\n' + 
 const sources = readdirSync(directory).filter(file => /\.(?:js|ts|vue)$/.test(file) && !file.endsWith('.test.ts')).map(file => readFileSync(resolve(directory, file), 'utf8')).join('\n');
 
 describe('承認ガイドの内容と安全な本体接続', () => {
-	test('8カテゴリ・32章とFAQ・手順・関連項目を欠落なく保つ', () => {
+	test('8カテゴリ・30章とFAQ・手順・関連項目を欠落なく保つ', () => {
 		expect(courses.map(c => c.id)).toEqual(['uis', 'hatagoes', 'timeline', 'notes', 'post', 'apps', 'hatask', 'settings']);
 		const ids = courses.flatMap(c => c.features);
-		expect(ids).toHaveLength(32);
-		expect(new Set(ids).size).toBe(32);
+		expect(ids).toHaveLength(30);
+		expect(new Set(ids).size).toBe(30);
 		expect(Object.keys(features).sort()).toEqual([...ids].sort());
 		expect(Object.keys(guideDetails).sort()).toEqual([...ids].sort());
 
@@ -38,11 +38,12 @@ describe('承認ガイドの内容と安全な本体接続', () => {
 		ids.forEach(checkFeature);
 		glossary.forEach(([, , id]) => expect(ids).toContain(id));
 	});
-	test('Hatadintの名称・旧検索語・書き出し案内を保持する', () => {
-		expect(features.draw.name).toBe('Hatadint');
-		for (const word of ['Hatadint', 'hatadint', 'Ｈａｔａｄｉｎｔ', 'お絵描き', 'お絵かき', '書き出す PNG']) expect(findFeatures(word)[0]?.id).toBe('draw');
-		expect(features.draw.steps.join(' ')).toContain('右上の「書き出す」');
-		expect(features.draw.note).toContain('投稿は送信されない');
+	test('削除した描画・カード作成の案内と入口を出さない', () => {
+		expect(features.hatady.name).toBe('Hatady');
+		expect(features.draw).toBeUndefined();
+		expect(features.card).toBeUndefined();
+		expect(findFeatures('Hatadint')).toEqual([]);
+		expect(findFeatures('HataCardMaker')).toEqual([]);
 	});
 	test('検索のカテゴリ・複数語・カナ正規化は同じ記事集合を参照する', () => {
 		expect(findFeatures('', 'apps').map(item => item.id)).toEqual(courses.find(c => c.id === 'apps')?.features);
@@ -70,7 +71,7 @@ describe('承認ガイドの内容と安全な本体接続', () => {
 	test('すべての本体入口が同一インスタンスの内部ルートである', () => {
 		for (const route of Object.values(destinations)) expect(route).toMatch(/^\/(?!\/)/);
 		expect(destinations.layout).toBe('/settings/hata-custom');
-		expect(destinations.card).toBe('/hatask/card-maker');
+		expect(destinations.card).toBeUndefined();
 		expect(sources).not.toContain('http://localhost');
 		expect(sources).not.toContain('file:///');
 	});

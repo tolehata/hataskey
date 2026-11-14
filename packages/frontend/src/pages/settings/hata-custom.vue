@@ -76,7 +76,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<FormSection v-show="showsCategory('post')" data-settings-section-anchor="owner:hata-custom:post-form" :data-settings-section-label="generalCopy.postForm" data-settings-section-icon="ti ti-forms" tabindex="-1">
 				<template #label>{{ generalCopy.postForm }}</template>
 				<MkSwitch v-model="showHashtagButtonInPostForm"><template #label>{{ generalCopy.showHashtagButton }}</template></MkSwitch>
-				<MkSwitch v-model="showDrawingButtonInPostForm"><template #label>{{ generalCopy.showDrawingButton }}</template></MkSwitch>
 			</FormSection>
 			<FormSection v-show="showsCategory('notify')" data-settings-section-anchor="owner:hata-custom:login-days" :data-settings-section-label="generalCopy.loginDays" data-settings-section-icon="ti ti-calendar" tabindex="-1">
 				<template #label>{{ generalCopy.loginDays }}</template>
@@ -638,11 +637,10 @@ function resetToDefault() {
 // ===== Hataskey全体 =====
 // 旗鯖fork: 投稿フォームのハッシュタグ/お絵かきボタン表示トグルは
 // preferences/def.ts 側で prefer キーとして定義されており、MkPostForm も
-// `prefer.s.showHashtagButtonInPostForm` / `prefer.s.showDrawingButtonInPostForm`
+// `prefer.s.showHashtagButtonInPostForm`
 // を読む。設定 UI 側だけ miLocalStorage (useLSBool) に書き込む実装になっており、
 // 書き先と読み先がズレていてトグルが機能していなかったので prefer.model に修正。
 const showHashtagButtonInPostForm = prefer.model('showHashtagButtonInPostForm');
-const showDrawingButtonInPostForm = prefer.model('showDrawingButtonInPostForm');
 const showLoginBonusPopup = prefer.model('showLoginBonusPopup');
 // 旗鯖fork(#31): ミュートユーザーのリアクション非表示（端末ローカル）。ベータ機能から正式機能へ移動。
 const hideMutedReactions = computed({

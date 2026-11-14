@@ -7,7 +7,7 @@ import { miLocalStorage } from '@/local-storage.js';
 
 const now = new Date(2026, 9, 3, 12).getTime();
 const day = 86_400_000;
-const candidates = HATAGOES_CATALOG.filter(screen => ['hatask.cal', 'hatask.todo', 'hatask.card-maker', 'hatask.emotion-analysis', 'hatady.home', 'hatady.records', 'hatafeed.home', 'hatafeed.issues'].includes(screen.id));
+const candidates = HATAGOES_CATALOG.filter(screen => ['hatask.cal', 'hatask.todo', 'hatask.emotion-analysis', 'hatady.home', 'hatady.records', 'hatafeed.home', 'hatafeed.issues'].includes(screen.id));
 let saved: Map<string, unknown>;
 
 beforeEach(() => {
@@ -30,16 +30,16 @@ describe('HataGoes launcher usage', () => {
 			feed: { score: 1, lastUsedAt: now - 2 * day },
 		};
 		expect(rankHatagoesLauncherScreens(candidates, usage, now).slice(0, 5).map(screen => screen.id)).toEqual([
-			'hatask.emotion-analysis', 'hatask.cal', 'hatask.card-maker', 'hatady.home', 'hatafeed.home',
+			'hatask.emotion-analysis', 'hatask.cal', 'hatady.home', 'hatafeed.home', 'hatask.todo',
 		]);
 		expect(HATAGOES_USAGE_ALIAS['hatask.appearance']).toBe('settings');
-		expect(HATAGOES_USAGE_ALIAS['hatask.drawing-tool']).toBe('drawing');
+		expect(HATAGOES_USAGE_ALIAS['hatask.drawing-tool']).toBeUndefined();
 	});
 
 	test('combines old Docs use with HataIntro and records the old route as Intro', () => {
-		const screens = HATAGOES_CATALOG.filter(screen => ['hatask.intro', 'hatask.hata-docs', 'hatask.card-maker'].includes(screen.id));
-		const usage = { docs: { score: 3, lastUsedAt: now }, intro: { score: 2, lastUsedAt: now }, card: { score: 4, lastUsedAt: now } };
-		expect(rankHatagoesLauncherScreens(screens, usage, now).map(screen => screen.id)).toEqual(['hatask.intro', 'hatask.card-maker']);
+		const screens = HATAGOES_CATALOG.filter(screen => ['hatask.intro', 'hatask.hata-docs', 'hatask.side-studio'].includes(screen.id));
+		const usage = { docs: { score: 3, lastUsedAt: now }, intro: { score: 2, lastUsedAt: now }, studio: { score: 4, lastUsedAt: now } };
+		expect(rankHatagoesLauncherScreens(screens, usage, now).map(screen => screen.id)).toEqual(['hatask.intro', 'hatask.side-studio']);
 		expect(hatagoesUsageScreenForPath('/hata-docs', screens)?.id).toBe('hatask.intro');
 		recordHatagoesScreenUsage('alice', 'hatask.hata-docs', screens, now);
 		expect(readAkatsukiUsage('alice').intro.score).toBe(1);
@@ -50,7 +50,7 @@ describe('HataGoes launcher usage', () => {
 		const raw = [...candidates, HATAGOES_CATALOG.find(screen => screen.id === 'hatask.scratchpad')!];
 		const available = raw.filter(screen => screen.id !== 'hatafeed.issues'); // no feed access
 		const ranked = rankHatagoesLauncherScreens(available, {}, now).map(screen => screen.id);
-		expect(ranked.slice(0, 5)).toEqual(['hatask.cal', 'hatask.todo', 'hatask.card-maker', 'hatady.home', 'hatady.records']);
+		expect(ranked.slice(0, 5)).toEqual(['hatask.cal', 'hatask.todo', 'hatady.home', 'hatady.records', 'hatafeed.home']);
 		expect(ranked).not.toContain('hatask.scratchpad');
 		expect(ranked).not.toContain('hatafeed.issues');
 		expect(ranked.at(-1)).toBe('hatask.emotion-analysis');
@@ -86,7 +86,7 @@ describe('HataGoes launcher usage', () => {
 
 	test('resolves standalone routes only within visible authorized destinations', () => {
 		const ordinary = hatagoesUsageScreensForViewer({ policies: { canAccessHataFeed: false, canUseMascot: false } });
-		expect(hatagoesUsageScreenForPath('/hatask/card-maker', ordinary)?.id).toBe('hatask.card-maker');
+		expect(hatagoesUsageScreenForPath('/hatask/card-maker', ordinary)).toBeUndefined();
 		expect(hatagoesUsageScreenForPath('/hatask?tab=todo', ordinary)?.id).toBe('hatask.todo');
 		expect(hatagoesUsageScreenForPath('/scratchpad', ordinary)).toBeUndefined();
 		expect(hatagoesUsageScreenForPath('/mascot', ordinary)).toBeUndefined();

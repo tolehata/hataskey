@@ -3,7 +3,7 @@
 <section :class="$style.search" role="dialog" aria-modal="true" aria-labelledby="hatagoes-search-heading">
 	<header :class="$style.heading"><div><h1 id="hatagoes-search-heading">横断検索</h1><p>3つのアプリからまとめて探します。</p></div><button type="button" :class="$style.close" aria-label="検索を閉じる" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button></header>
 	<form :class="$style.form" @submit.prevent="search(false)">
-		<i class="ti ti-search" aria-hidden="true"></i><input ref="input" v-model="query" type="search" maxlength="100" placeholder="記録・作品・イシュー・人を検索" aria-label="検索語"/>
+		<i class="ti ti-search" aria-hidden="true"></i><input ref="input" v-model="query" type="search" maxlength="100" placeholder="記録・作品・イシューを検索" aria-label="検索語"/>
 		<button v-if="query" type="button" :class="$style.clear" aria-label="検索語を消す" @click="query = ''; input?.focus()"><i class="ti ti-x" aria-hidden="true"></i></button>
 		<button type="submit" :class="$style.submit" :disabled="!query.trim()" aria-label="検索"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
 	</form>
@@ -21,7 +21,7 @@
 		<ul :class="$style.results">
 			<li v-for="item in group.items" :key="item.id">
 				<a :href="hatagoesSearchResultUrl(item)" @click="openResult($event, item)">
-					<span :class="$style.resultIcon"><HataAppLogo v-if="group.id === 'hatask' || group.id === 'hatady' || group.id === 'hatafeed'" :app="group.id" :size="18" :monochrome="monochrome"/><i v-else :class="group.icon" aria-hidden="true"></i></span><span :class="$style.resultCopy"><small>{{ kindNames[item.kind] ?? item.kind }}</small><strong>{{ item.title || '名称なし' }}</strong><span v-if="item.text" :class="$style.excerpt">{{ item.text }}</span></span><i class="ti ti-chevron-right" :class="$style.resultArrow" aria-hidden="true"></i>
+					<span :class="$style.resultIcon"><HataAppLogo :app="group.id" :size="18" :monochrome="monochrome"/></span><span :class="$style.resultCopy"><small>{{ kindNames[item.kind] ?? item.kind }}</small><strong>{{ item.title || '名称なし' }}</strong><span v-if="item.text" :class="$style.excerpt">{{ item.text }}</span></span><i class="ti ti-chevron-right" :class="$style.resultArrow" aria-hidden="true"></i>
 				</a>
 			</li>
 		</ul>
@@ -40,7 +40,7 @@ import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 type SearchResult = Endpoints['hata/hatagoes/search']['res'];
 type SearchItem = SearchResult['items'][number];
-type SearchApp = 'all' | 'hatask' | 'hatady' | 'hatafeed' | 'users';
+type SearchApp = 'all' | 'hatask' | 'hatady' | 'hatafeed';
 const emit = defineEmits<{ open: [item: SearchItem]; close: [] }>();
 const props = withDefaults(defineProps<{ active?: boolean; revision?: number; monochrome?: boolean }>(), { active: true, revision: 0, monochrome: false });
 const input = ref<HTMLInputElement>();
@@ -51,9 +51,9 @@ const items = ref<SearchItem[]>([]);
 const loading = ref(false);
 const error = ref(false);
 const failedMore = ref(false);
-const filters = [{ id: 'all', label: 'すべて', icon: 'ti ti-search' }, { id: 'hatask', label: 'Hatask', icon: '' }, { id: 'hatady', label: 'Hatady', icon: '' }, { id: 'hatafeed', label: 'HataFeed', icon: '' }, { id: 'users', label: '人', icon: 'ti ti-users' }] as const;
+const filters = [{ id: 'all', label: 'すべて', icon: 'ti ti-search' }, { id: 'hatask', label: 'Hatask', icon: '' }, { id: 'hatady', label: 'Hatady', icon: '' }, { id: 'hatafeed', label: 'HataFeed', icon: '' }] as const;
 const groups = computed(() => filters.filter(filter => filter.id !== 'all').map(filter => ({ ...filter, items: items.value.filter(item => item.app === filter.id) })).filter(group => group.items.length));
-const kindNames: Record<string, string> = { event: '予定', todo: 'ToDo', mood: 'きもち', meal: 'ごはん', recipe: 'レシピ', cookingRecord: '料理の記録', flower: 'おはな', log: '記録', book: '本', bookMemo: '読書メモ', bookmark: 'リンク', work: '作品', session: '鑑賞記録', mediaWork: '作品', mediaSession: '鑑賞記録', issue: 'イシュー', comment: 'コメント', project: 'プロジェクト', emojiRequest: '絵文字申請', emojiChangeRequest: '絵文字変更申請', user: 'ユーザー' };
+const kindNames: Record<string, string> = { event: '予定', todo: 'ToDo', mood: 'きもち', meal: 'ごはん', recipe: 'レシピ', cookingRecord: '料理の記録', flower: 'おはな', log: '記録', book: '本', bookMemo: '読書メモ', bookmark: 'リンク', work: '作品', session: '鑑賞記録', mediaWork: '作品', mediaSession: '鑑賞記録', issue: 'イシュー', comment: 'コメント', project: 'プロジェクト', emojiRequest: '絵文字申請', emojiChangeRequest: '絵文字変更申請' };
 let timer: number | undefined;
 let request = 0;
 let controller: AbortController | undefined;

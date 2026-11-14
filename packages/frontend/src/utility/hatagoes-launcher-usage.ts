@@ -21,10 +21,8 @@ export const HATAGOES_USAGE_ALIAS: Readonly<Record<string, string>> = {
 	'hatask.apps': 'hataskapps',
 	'hatask.tools': 'apps',
 	'hatask.appearance': 'settings',
-	'hatask.drawing-tool': 'drawing',
 	'hatask.whats-new': 'whatsnew',
 	'hatask.intro': 'intro',
-	'hatask.card-maker': 'card',
 	'hatask.emotion-analysis': 'analyze',
 	'hatask.side-studio': 'studio',
 	'hatask.earthquake': 'earthquake',
@@ -53,7 +51,7 @@ export const HATAGOES_USAGE_ALIASES = [...new Set(Object.values(HATAGOES_USAGE_A
 export const HATAGOES_LAUNCHER_DEFAULT_ORDER = [
 	'hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal',
 	'hatask.recipe', 'hatask.garden', 'hatask.ranking', 'hatask.earthquake',
-	'hatask.mascot', 'hatask.card-maker', 'hatask.appearance',
+	'hatask.mascot', 'hatask.appearance',
 ] as const;
 
 const defaultRank = new Map<string, number>(HATAGOES_LAUNCHER_DEFAULT_ORDER.map((id, index) => [id, index]));

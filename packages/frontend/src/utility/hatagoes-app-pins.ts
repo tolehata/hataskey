@@ -11,10 +11,10 @@ const HATASK_APP_IDS = [
 	'hatask.recipe', 'hatask.garden', 'hatask.support', 'hatask.ranking', 'hatask.appearance',
 ] as const satisfies readonly HatagoesScreenId[];
 const HATASKEY_APP_IDS = [
-	'hatask.card-maker', 'hatask.emotion-analysis', 'hatask.drawing-tool',
+	'hatask.emotion-analysis',
 	'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.games',
 	'hatask.bubble-game', 'hatask.reversi',
-	'hatask.clicker', 'hatask.hataigo', 'hatask.qr', 'hatask.scratchpad', 'hatask.api-console',
+	'hatask.clicker', 'hatask.qr', 'hatask.scratchpad', 'hatask.api-console',
 	'hatask.intro', 'hatask.hata-docs', 'hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new',
 ] as const satisfies readonly HatagoesScreenId[];
 

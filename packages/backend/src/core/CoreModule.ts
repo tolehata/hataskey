@@ -6,7 +6,6 @@
  */
 
 import { Module } from '@nestjs/common';
-import { HATAIGO_CHAT_POLICY, hataigoChatRetentionPolicy } from '@/misc/hataigo/chat-policy.js';
 import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointService.js';
 import { AbuseReportService } from '@/core/AbuseReportService.js';
 import { SystemWebhookEntityService } from '@/core/entities/SystemWebhookEntityService.js';
@@ -60,8 +59,6 @@ import { RegistrationApplicationReviewService } from './RegistrationApplicationR
 import { RegistrationRejectionNotificationService } from './RegistrationRejectionNotificationService.js';
 import { PollService } from './PollService.js';
 import { UtageService } from './UtageService.js';
-import { LtlPunchService } from './LtlPunchService.js';
-import { LtlEmojiVoteService } from './LtlEmojiVoteService.js';
 import { HataskRankingService } from './HataskRankingService.js';
 import { HataskSupportService } from './HataskSupportService.js';
 import { HataskFlowerV2Service } from './HataskFlowerV2Service.js';
@@ -113,9 +110,7 @@ import { ChannelFollowingService } from './ChannelFollowingService.js';
 import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
 import { ReversiService } from './ReversiService.js';
-import { HataigoService } from './HataigoService.js';
 import { HataigoWithdrawalService } from './HataigoWithdrawalService.js';
-import { HataigoChatService } from './HataigoChatService.js';
 import { PageService } from './PageService.js';
 import { ActivityPubAccessControlService } from './ActivityPubAccessControlService.js';
 
@@ -174,7 +169,6 @@ import { FlashEntityService } from './entities/FlashEntityService.js';
 import { FlashLikeEntityService } from './entities/FlashLikeEntityService.js';
 import { RoleEntityService } from './entities/RoleEntityService.js';
 import { ReversiGameEntityService } from './entities/ReversiGameEntityService.js';
-import { HataigoGameEntityService } from './entities/HataigoGameEntityService.js';
 import { MetaEntityService } from './entities/MetaEntityService.js';
 
 import { ApAudienceService } from './activitypub/ApAudienceService.js';
@@ -246,8 +240,6 @@ const $RegistrationApplicationReviewService: Provider = { provide: 'Registration
 const $RegistrationApplicationNotificationService: Provider = { provide: 'RegistrationApplicationNotificationService', useExisting: RegistrationApplicationNotificationService };
 const $PollService: Provider = { provide: 'PollService', useExisting: PollService };
 const $UtageService: Provider = { provide: 'UtageService', useExisting: UtageService };
-const $LtlPunchService: Provider = { provide: 'LtlPunchService', useExisting: LtlPunchService };
-const $LtlEmojiVoteService: Provider = { provide: 'LtlEmojiVoteService', useExisting: LtlEmojiVoteService };
 const $FeedbackService: Provider = { provide: 'FeedbackService', useExisting: FeedbackService };
 const $HatadyService: Provider = { provide: 'HatadyService', useExisting: HatadyService };
 const $HatadyStreamService: Provider = { provide: 'HatadyStreamService', useExisting: HatadyStreamService };
@@ -296,10 +288,7 @@ const $ChannelFollowingService: Provider = { provide: 'ChannelFollowingService',
 const $ChatService: Provider = { provide: 'ChatService', useExisting: ChatService };
 const $RegistryApiService: Provider = { provide: 'RegistryApiService', useExisting: RegistryApiService };
 const $ReversiService: Provider = { provide: 'ReversiService', useExisting: ReversiService };
-const $HataigoChatPolicy: Provider = { provide: HATAIGO_CHAT_POLICY, useValue: hataigoChatRetentionPolicy };
 const $HataigoWithdrawalService: Provider = { provide: 'HataigoWithdrawalService', useExisting: HataigoWithdrawalService };
-const $HataigoChatService: Provider = { provide: 'HataigoChatService', useExisting: HataigoChatService };
-const $HataigoService: Provider = { provide: 'HataigoService', useExisting: HataigoService };
 const $PageService: Provider = { provide: 'PageService', useExisting: PageService };
 const $ActivityPubAccessControlService: Provider = { provide: 'ActivityPubAccessControlService', useExisting: ActivityPubAccessControlService };
 
@@ -360,7 +349,6 @@ const $FlashEntityService: Provider = { provide: 'FlashEntityService', useExisti
 const $FlashLikeEntityService: Provider = { provide: 'FlashLikeEntityService', useExisting: FlashLikeEntityService };
 const $RoleEntityService: Provider = { provide: 'RoleEntityService', useExisting: RoleEntityService };
 const $ReversiGameEntityService: Provider = { provide: 'ReversiGameEntityService', useExisting: ReversiGameEntityService };
-const $HataigoGameEntityService: Provider = { provide: 'HataigoGameEntityService', useExisting: HataigoGameEntityService };
 const $MetaEntityService: Provider = { provide: 'MetaEntityService', useExisting: MetaEntityService };
 const $SystemWebhookEntityService: Provider = { provide: 'SystemWebhookEntityService', useExisting: SystemWebhookEntityService };
 
@@ -434,8 +422,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		RegistrationRejectionNotificationService,
 		PollService,
 		UtageService,
-		LtlPunchService,
-		LtlEmojiVoteService,
 		HataskRankingService,
 		HataskSupportService,
 		HataskRecipeService,
@@ -492,10 +478,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		ChatService,
 		RegistryApiService,
 		ReversiService,
-		HataigoService,
-		HataigoChatService,
 		HataigoWithdrawalService,
-		$HataigoChatPolicy,
 		PageService,
 		NoteHistorySerivce,
 		ActivityPubAccessControlService,
@@ -557,7 +540,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		FlashLikeEntityService,
 		RoleEntityService,
 		ReversiGameEntityService,
-		HataigoGameEntityService,
 		MetaEntityService,
 		SystemWebhookEntityService,
 
@@ -624,8 +606,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$RegistrationApplicationReviewService,
 		$PollService,
 		$UtageService,
-		$LtlPunchService,
-		$LtlEmojiVoteService,
 		$FeedbackService,
 		$HatadyService,
 		$HatadyStreamService,
@@ -673,8 +653,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$ChatService,
 		$RegistryApiService,
 		$ReversiService,
-		$HataigoService,
-		$HataigoChatService,
 		$HataigoWithdrawalService,
 		$PageService,
 		$ActivityPubAccessControlService,
@@ -736,7 +714,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$FlashLikeEntityService,
 		$RoleEntityService,
 		$ReversiGameEntityService,
-		$HataigoGameEntityService,
 		$MetaEntityService,
 		$SystemWebhookEntityService,
 
@@ -807,8 +784,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		RegistrationRejectionNotificationService,
 		PollService,
 		UtageService,
-		LtlPunchService,
-		LtlEmojiVoteService,
 		HataskRankingService,
 		HataskSupportService,
 		HataskRecipeService,
@@ -865,8 +840,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		ChatService,
 		RegistryApiService,
 		ReversiService,
-		HataigoService,
-		HataigoChatService,
 		HataigoWithdrawalService,
 		PageService,
 		NoteHistorySerivce,
@@ -928,7 +901,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		FlashLikeEntityService,
 		RoleEntityService,
 		ReversiGameEntityService,
-		HataigoGameEntityService,
 		MetaEntityService,
 		SystemWebhookEntityService,
 
@@ -995,8 +967,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$RegistrationApplicationReviewService,
 		$PollService,
 		$UtageService,
-		$LtlPunchService,
-		$LtlEmojiVoteService,
 		$FeedbackService,
 		$ChannelService,
 		$SystemAccountService,
@@ -1036,8 +1006,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$ChatService,
 		$RegistryApiService,
 		$ReversiService,
-		$HataigoService,
-		$HataigoChatService,
 		$HataigoWithdrawalService,
 		$PageService,
 		$ActivityPubAccessControlService,
@@ -1097,7 +1065,6 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$FlashLikeEntityService,
 		$RoleEntityService,
 		$ReversiGameEntityService,
-		$HataigoGameEntityService,
 		$MetaEntityService,
 		$SystemWebhookEntityService,
 

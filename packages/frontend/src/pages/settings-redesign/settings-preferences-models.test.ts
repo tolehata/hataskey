@@ -79,6 +79,18 @@ afterEach(() => {
 });
 
 describe('settings preference horizontal swipe persistence', () => {
+	it('埋め込み動画の自動再生設定を旧画面と同じプロファイルへ保存する', async () => {
+		const models = await mountModels();
+		const { prefer } = await import('@/preferences.js');
+		const legacyModel = prefer.model('autoplayEmbededPlayerOfUrlPreview');
+		models.controls.autoplayEmbededPlayerOfUrlPreview.value = true;
+		expect(legacyModel.value).toBe(true);
+		legacyModel.value = false;
+		expect(models.controls.autoplayEmbededPlayerOfUrlPreview.value).toBe(false);
+		expect(mocks.setProfile).toHaveBeenLastCalledWith('autoplayEmbededPlayerOfUrlPreview', false);
+		expect(mocks.setDevice).not.toHaveBeenCalled();
+	});
+
 	it.each(['simple', 'hataskey3', null])('%sでは端末の横スワイプ設定と読み書きを共有する', async ui => {
 		mocks.ui = ui;
 		const models = await mountModels();
