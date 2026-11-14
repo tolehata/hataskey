@@ -197,6 +197,7 @@ defineExpose({ close, bodyEl, panel });
 	container: hy-dialog / inline-size;
 }
 .panel[data-hatady-variant='ui'] {
+	--hy-bg: var(--MI_THEME-bg);
 	--hy-surface: var(--MI_THEME-panel);
 	--hy-ink: var(--MI_THEME-fg);
 	--hy-body: var(--MI_THEME-fg);
@@ -206,9 +207,11 @@ defineExpose({ close, bodyEl, panel });
 	--hy-border: var(--MI_THEME-divider);
 	--hy-soft: var(--MI_THEME-accentedBg);
 	--hy-surface-2: var(--MI_THEME-bg);
+	color-scheme: inherit;
 	border-radius: 16px;
 }
 .panel[data-hatady-variant='uis'] {
+	--hy-bg: var(--hk3-bg, var(--MI_THEME-bg));
 	--hy-surface: var(--hk3-glass-menu, var(--hk3-surface, var(--MI_THEME-panel)));
 	--hy-ink: var(--hk3-text, var(--MI_THEME-fg));
 	--hy-body: var(--hy-ink);
@@ -218,6 +221,7 @@ defineExpose({ close, bodyEl, panel });
 	--hy-border: color-mix(in srgb, var(--hy-ink) 16%, transparent);
 	--hy-soft: color-mix(in srgb, var(--hy-accent) 14%, transparent);
 	--hy-surface-2: color-mix(in srgb, var(--hy-surface) 86%, transparent);
+	color-scheme: inherit;
 	backdrop-filter: blur(22px);
 }
 .panel[data-wide='true'] {

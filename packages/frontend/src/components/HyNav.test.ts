@@ -180,12 +180,16 @@ describe('navbar notification width exit', () => {
 		await notify();
 		await dismiss(target);
 		expect(animations).toHaveLength(0);
+		expect(target.querySelector('[data-toast-id]')).toBeNull();
+		expect(getNotificationPageContext()!.items.value).toHaveLength(0);
 		reduced = false;
 		motionListeners.forEach(listener => listener({ matches: reduced } as MediaQueryListEvent));
 		prefer.r.animation.value = false;
 		await notify(2);
 		await dismiss(target);
 		expect(animations).toHaveLength(0);
+		expect(target.querySelector('[data-toast-id]')).toBeNull();
+		expect(getNotificationPageContext()!.items.value).toHaveLength(0);
 		expect(nav.style.width).toBe('');
 	});
 
@@ -237,6 +241,29 @@ async function mountSharedNav(inherited: boolean, preloaded = false) {
 
 describe('Hatady shared notification routing', () => {
 	beforeEach(() => { prefer.r.animation.value = false; });
+
+	test.each([false, true])('dismisses a save receipt after its editor closes with motion disabled (inherited=%s)', async inherited => {
+		const { nav } = await mountSharedNav(inherited);
+		const managerHost = window.document.createElement('div');
+		const editorHost = window.document.createElement('div');
+		window.document.body.append(managerHost, editorHost);
+		const releaseManager = registerHatadySurface(managerHost);
+		const releaseEditor = registerHatadySurface(editorHost);
+		cleanups.push(() => { releaseEditor(); releaseManager(); editorHost.remove(); managerHost.remove(); });
+		hatadyNotify('分野を保存しました');
+		await settle();
+		const card = editorHost.querySelector('[data-toast-id]');
+		expect(card?.textContent).toContain('分野を保存しました');
+		releaseEditor();
+		editorHost.remove();
+		await settle();
+		expect(managerHost.querySelector('[data-toast-id]')).toBe(card);
+		managerHost.querySelector<HTMLButtonElement>('[data-toast-id] button[aria-label="閉じる"]')!.click();
+		await settle();
+		expect(getNotificationPageContext()!.items.value).toHaveLength(0);
+		expect(managerHost.querySelector('[data-toast-id]')).toBeNull();
+		expect(nav.querySelector('[data-toast-id]')).toBeNull();
+	});
 
 	test.each([false, true])('routes local receipts through the registered nav context with one real renderer (inherited=%s)', async inherited => {
 		const { nav, parentContext } = await mountSharedNav(inherited);

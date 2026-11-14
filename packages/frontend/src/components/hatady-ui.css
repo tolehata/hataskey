@@ -407,6 +407,7 @@ textarea.hy-input {
 }
 /* Timeline dialogs inherit the active UI palette, including nested Hatady surfaces. */
 [data-hatady-variant='ui'] .hatady-scope {
+	--hy-bg: var(--MI_THEME-bg);
 	--hy-surface: var(--MI_THEME-panel);
 	--hy-ink: var(--MI_THEME-fg);
 	--hy-body: var(--MI_THEME-fg);
@@ -416,8 +417,10 @@ textarea.hy-input {
 	--hy-border: var(--MI_THEME-divider);
 	--hy-soft: var(--MI_THEME-accentedBg);
 	--hy-surface-2: var(--MI_THEME-bg);
+	color-scheme: inherit;
 }
 [data-hatady-variant='uis'] .hatady-scope {
+	--hy-bg: var(--hk3-bg, var(--MI_THEME-bg));
 	--hy-surface: var(--hk3-glass-menu, var(--hk3-surface, var(--MI_THEME-panel)));
 	--hy-ink: var(--hk3-text, var(--MI_THEME-fg));
 	--hy-body: var(--hy-ink);
@@ -427,4 +430,5 @@ textarea.hy-input {
 	--hy-border: color-mix(in srgb, var(--hy-ink) 16%, transparent);
 	--hy-soft: color-mix(in srgb, var(--hy-accent) 14%, transparent);
 	--hy-surface-2: color-mix(in srgb, var(--hy-surface) 86%, transparent);
+	color-scheme: inherit;
 }

@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { CSSProperties, Ref } from 'vue';
 import { prefer } from '@/preferences.js';
+import { isOutsideActiveFocusTrap } from '@/utility/focus-trap.js';
 import { CHARM_CORD_LENGTH, CHARM_MAX_SIZE, CHARM_MIN_SIZE, CHARM_WIND_DURATION, charmGeometry, charmWindForce, clampCharm, constrainCharm, createCharmScrollState, createCharmState, driveCharmScroll, getCharmPose, releaseCharm, stepCharm } from '@/utility/note-charm-physics.js';
 
 type CharmClient = {
@@ -456,7 +457,8 @@ export function useNoteCharm(options: {
 			right = Math.min(right, bounds.left);
 		}
 		const outside = rect.right + 3 * scaleX >= right || rect.right + geometry.value.railWidth * scaleX <= left || y >= bottom || y + geometry.value.height * scaleY <= top;
-		const hidden = !visible.value || sourceHidden || !note.isConnected || outside || bottom <= top || window.document.hidden;
+		const coveredByModal = portalInert.value && isOutsideActiveFocusTrap(note);
+		const hidden = !visible.value || sourceHidden || coveredByModal || !note.isConnected || outside || bottom <= top || window.document.hidden;
 		layerStyle.value = { top: `${top}px`, height: `${Math.max(0, bottom - top)}px`, right: `${Math.max(0, window.innerWidth - right)}px`, zIndex: portalZ, visibility: hidden ? 'hidden' : 'visible' };
 		if (!visible.value || sourceHidden || !note.isConnected || window.document.hidden) tracking.delete(client);
 		portalStyle.value = {

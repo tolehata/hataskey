@@ -6,6 +6,7 @@
 import { createApp, h, nextTick, reactive, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import MkNoteCharm from './MkNoteCharm.vue';
+import { focusTrap } from '@/utility/focus-trap.js';
 import { prefer } from '@/preferences.js';
 import { useNoteCharm } from '@/composables/use-note-charm.js';
 
@@ -426,6 +427,36 @@ describe('note charm interaction', () => {
 		await nextTick();
 		const layer = button.closest<HTMLElement>('[data-note-charm-layer]')!;
 		expect(layer.style.right).toBe('0px');
+		expect(layer.style.visibility).toBe('visible');
+	});
+
+	test('a background charm disappears while a modal is active and returns after closing', async () => {
+		const observers: ResizeObserverCallback[] = [];
+		vi.stubGlobal('ResizeObserver', class {
+			constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+			observe() {}
+			disconnect() {}
+		});
+		const source = window.document.createElement('section');
+		const modal = window.document.createElement('section');
+		modal.style.zIndex = '2000100';
+		window.document.body.append(source, modal);
+		cleanup.push(() => { source.remove(); modal.remove(); });
+		const { button } = mountCharm(source);
+		await nextTick();
+		const layer = button.closest<HTMLElement>('[data-note-charm-layer]')!;
+		expect(layer.style.visibility).toBe('visible');
+		const trap = focusTrap(modal);
+		cleanup.push(trap.release);
+		// Match the browser's reflected inert attribute in DOM shims as well.
+		source.setAttribute('inert', '');
+		for (const callback of observers) callback([], {} as ResizeObserver);
+		await nextTick();
+		expect(layer.style.visibility).toBe('hidden');
+		trap.release();
+		source.removeAttribute('inert');
+		for (const callback of observers) callback([], {} as ResizeObserver);
+		await nextTick();
 		expect(layer.style.visibility).toBe('visible');
 	});
 
