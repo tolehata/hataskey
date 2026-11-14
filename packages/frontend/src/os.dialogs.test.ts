@@ -2,6 +2,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, provide, ref } from 'vue';
 import * as os from './os.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import { HATA_GOES_HOST, HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
 import { createHataGoesPopupSession } from '@/utility/hatagoes-popup.js';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
@@ -70,4 +71,37 @@ test('shell exit cancels text input and action selection', async () => {
 	shell.value = false;
 	await expect(input).resolves.toEqual({ canceled: true, result: undefined });
 	await expect(action).resolves.toEqual({ canceled: true, result: undefined });
+});
+
+test('API progress and mapped errors use the explicitly supplied popup launcher', async () => {
+	const launch = vi.fn<typeof os.popup>(() => ({ dispose: vi.fn() }));
+	const failure = { code: 'RATE_LIMIT_EXCEEDED', id: 'rate', message: 'Slow down' };
+	vi.mocked(misskeyApi).mockRejectedValueOnce(failure);
+	const pending = os.apiWithDialog('request-reset-password', { username: 'tester', email: 'test@example.test' }, undefined, undefined, { launch });
+	expect(launch).toHaveBeenCalledTimes(1);
+	await expect(pending).rejects.toBe(failure);
+	await Promise.resolve();
+	expect(launch).toHaveBeenCalledTimes(2);
+	expect(launch.mock.calls[1][1]).toMatchObject({ type: 'error' });
+	expect(os.popups.value).toHaveLength(0);
+});
+
+test('API internal-error actions and promise fallback errors retain the supplied launcher', async () => {
+	const launch = vi.fn<typeof os.popup>(() => ({ dispose: vi.fn() }));
+	const failure = { code: 'INTERNAL_ERROR', id: 'internal', message: 'Failed' };
+	vi.mocked(misskeyApi).mockRejectedValueOnce(failure);
+	const pending = os.apiWithDialog('request-reset-password', { username: 'tester', email: 'test@example.test' }, undefined, undefined, { launch });
+	await expect(pending).rejects.toBe(failure);
+	await Promise.resolve();
+	expect(launch).toHaveBeenCalledTimes(2);
+	expect(launch.mock.calls[1][1]).toHaveProperty('actions');
+	const events = launch.mock.calls[1][2] as { done: (result: { result: string }) => void };
+	events.done({ result: 'ok' });
+	const rejected = Promise.reject(failure);
+	os.promiseDialog(rejected, undefined, undefined, undefined, launch);
+	await expect(rejected).rejects.toBe(failure);
+	await Promise.resolve();
+	expect(launch).toHaveBeenCalledTimes(4);
+	expect(launch.mock.calls[3][1]).toMatchObject({ type: 'error', text: failure });
+	expect(os.popups.value).toHaveLength(0);
 });
