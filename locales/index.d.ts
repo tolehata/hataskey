@@ -6725,6 +6725,10 @@ export interface Locale extends ILocale {
     };
     "_settings": {
         /**
+         * URLプレビューの埋め込みプレイヤーを自動再生
+         */
+        "autoplayEmbededPlayerOfUrlPreview": string;
+        /**
          * Hataskeyの独自機能、パッチ、UIに関する設定を行えます。
          */
         "cherrypickBanner": string;
@@ -9094,6 +9098,34 @@ export interface Locale extends ILocale {
                  * Welcome to Hatady
                  */
                 "description": string;
+            };
+            "_emojiRequested": {
+                /**
+                 * 絵文字追加、はじめました
+                 */
+                "title": string;
+                /**
+                 * HataFeedで絵文字を申請した
+                 */
+                "description": string;
+                /**
+                 * そのハタキスト、絵文字に触れる
+                 */
+                "flavor": string;
+            };
+            "_noteCharmSet": {
+                /**
+                 * ノートを彩る
+                 */
+                "title": string;
+                /**
+                 * ノートチャームを設定した
+                 */
+                "description": string;
+                /**
+                 * ノートからチェーン？
+                 */
+                "flavor": string;
             };
             "_hataSideStudioPioneer": {
                 /**
@@ -20939,7 +20971,7 @@ export interface Locale extends ILocale {
                          */
                         "title": string;
                         /**
-                         * ホームやプロフィールから、日々の積み重ねを振り返れます。色や並べ方は、自分の好みに整えられます。
+                         * ホームや「じぶん」から、日々の積み重ねを振り返れます。色や並べ方は、自分の好みに整えられます。
                          */
                         "description": string;
                         /**
@@ -20947,7 +20979,7 @@ export interface Locale extends ILocale {
                          */
                         "note": string;
                         /**
-                         * プロフィールの積み重ね。1週間の記録、合計の件数や時間を確認できます。統計、カレンダー、目標にも移動できます。
+                         * 「じぶん」の積み重ね。1週間の記録、合計の件数や時間を確認できます。統計、カレンダー、目標にも移動できます。
                          */
                         "figure": string;
                         /**
@@ -20967,7 +20999,7 @@ export interface Locale extends ILocale {
                          */
                         "title": string;
                         /**
-                         * ホームから、最近の記録や積み重ねをひと目で。上のタブで、記録・コレクション・プロフィールへ移動できます。
+                         * ホームから、最近の記録や積み重ねをひと目で。上のタブで、記録・コレクション・じぶんへ移動できます。
                          */
                         "description": string;
                         /**
@@ -20975,7 +21007,7 @@ export interface Locale extends ILocale {
                          */
                         "note": string;
                         /**
-                         * 新しいホームの見本。上部にホーム、記録、コレクション、プロフィールのタブと記録用のプラスがあります。カードにはおすすめの作品、最近30日の記録、コレクションが並びます。
+                         * 新しいホームの見本。上部にホーム、記録、コレクション、じぶんのタブと記録用のプラスがあります。カードにはおすすめの作品、最近30日の記録、コレクションが並びます。
                          */
                         "figure": string;
                         /**
@@ -21063,7 +21095,7 @@ export interface Locale extends ILocale {
                     };
                     "profile": {
                         /**
-                         * プロフィール
+                         * じぶん
                          */
                         "label": string;
                         /**
@@ -22987,7 +23019,7 @@ export interface Locale extends ILocale {
                  */
                 "ownPace": string;
                 /**
-                 * 活動の変化を振り返る
+                 * 活動の振り返り
                  */
                 "reviewChanges": string;
                 /**
@@ -24801,6 +24833,10 @@ export interface Locale extends ILocale {
             };
             "_page": {
                 /**
+                 * じぶん
+                 */
+                "myself": string;
+                /**
                  * Hatadyを終了
                  */
                 "exit": string;
@@ -25191,7 +25227,7 @@ export interface Locale extends ILocale {
                  */
                 "sampleReplyTwo": string;
                 /**
-                 * プロフィール
+                 * じぶん
                  */
                 "profile": string;
                 /**
@@ -25786,6 +25822,10 @@ export interface Locale extends ILocale {
                  * 1週間の記録
                  */
                 "weekOverview": string;
+                /**
+                 * 週の傾向
+                 */
+                "weeklyTrends": string;
                 /**
                  * {count}件の記録
                  */
@@ -26912,7 +26952,7 @@ export interface Locale extends ILocale {
                 "reminderNotification": string;
                 /**
                  * 選んだ時刻になっても、その日のきもちをまだ記録していなければ通知します。
-                 * 記録済みの日は通知しません。
+                 * 3日ほど記録がないと、最後のお知らせを送って通知を休止します。きもちを記録すると再開します。
                  */
                 "moodReminderDescription": string;
                 /**
@@ -28013,13 +28053,21 @@ export interface Locale extends ILocale {
                  */
                 "confirmDeleteRecord": string;
                 /**
-                 * ◉ きもち記録
+                 * きもち記録
                  */
                 "moodReminderTitle": string;
                 /**
                  * 今の気分はどうですか？ Hataskで記録してみましょう
                  */
                 "moodReminderBody": string;
+                /**
+                 * 気持ち記録は不要ですか？
+                 */
+                "moodReminderFinalTitle": string;
+                /**
+                 * ここ最近、気持ちが記録されていません。これ以降はリマインダーを停止します。気持ちを記録すると、リマインダーを再開します。
+                 */
+                "moodReminderFinalBody": string;
                 /**
                  * とてもポジティブ
                  */
@@ -28057,11 +28105,11 @@ export interface Locale extends ILocale {
                  */
                 "moodTimeLateNight": string;
                 /**
-                 * 最近はとてもいい調子ですね！この調子を続けましょう
+                 * この週は、気持ちのスコアが高めでした
                  */
                 "moodInsightPositive": string;
                 /**
-                 * 少しつらい時期かもしれません。無理せず自分のペースで過ごしてくださいね
+                 * この週は、気持ちのスコアが低めでした
                  */
                 "moodInsightGentle": string;
                 /**
@@ -31662,6 +31710,56 @@ export interface Locale extends ILocale {
             };
         };
         "_hatafeed": {
+            "_emojiTerms": {
+                /**
+                 * 取り下げ申請は利用規約の同意対象外
+                 */
+                "notApplicable": string;
+                /**
+                 * 絵文字申請の利用規約URL
+                 */
+                "setting": string;
+                /**
+                 * 未設定の場合、絵文字申請時の同意確認を省略します。
+                 */
+                "settingCaption": string;
+                /**
+                 * 絵文字申請の利用規約を開く
+                 */
+                "open": string;
+                /**
+                 * 利用規約を確認し、同意します
+                 */
+                "accept": string;
+                /**
+                 * 利用規約を開いて確認してください。
+                 */
+                "openFirst": string;
+                /**
+                 * 利用規約に同意済み
+                 */
+                "accepted": string;
+                /**
+                 * 申請時は利用規約URLが未設定
+                 */
+                "notRequired": string;
+                /**
+                 * 利用規約の同意記録なし
+                 */
+                "unrecorded": string;
+                /**
+                 * 利用規約が更新されました。もう一度開いて確認し、同意してください。
+                 */
+                "changed": string;
+                /**
+                 * 利用規約の設定を取得できませんでした。
+                 */
+                "loadError": string;
+                /**
+                 * 再読み込み
+                 */
+                "retry": string;
+            };
             "_quota": {
                 /**
                  * 今週あと {remaining}/{limit} 件

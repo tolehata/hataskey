@@ -4450,17 +4450,17 @@ _hata:
         reflection:
           label: "回顧"
           title: "看見自己的節奏"
-          description: "從首頁或個人資料回顧每天的積累。顏色和排列方式也可以按喜好調整。"
+          description: "從首頁或「我的」回顧每天的積累。顏色和排列方式也可以按喜好調整。"
           note: "隨時可以從設定重新查看本指南。"
-          figure: "個人資料中的成長概覽：查看每週記錄、總件數和時間，並可前往統計、日曆和目標。"
+          figure: "「我的」中的成長概覽：查看每週記錄、總件數和時間，並可前往統計、日曆和目標。"
           caption: "一眼看見點滴積累"
       update:
         home:
           label: "全新首頁"
           title: "熟悉的記錄，全新的介面"
-          description: "在首頁一眼查看最近的記錄和積累。透過上方標籤前往記錄、收藏和個人資料。"
+          description: "在首頁一眼查看最近的記錄和積累。透過上方標籤前往記錄、收藏和「我的」。"
           note: "過去的記錄也可以照常回顧。"
-          figure: "新首頁範例：上方有首頁、記錄、收藏、個人資料標籤和「＋」記錄按鈕；卡片中顯示推薦作品、最近30天的記錄與收藏。"
+          figure: "新首頁範例：上方有首頁、記錄、收藏、「我的」標籤和「＋」記錄按鈕；卡片中顯示推薦作品、最近30天的記錄與收藏。"
           caption: "從上方標籤前往熟悉的地方"
         record:
           label: "記錄與草稿"
@@ -4484,7 +4484,7 @@ _hata:
           figure: "從收藏打開的作品詳情範例，可切換書架、電影、遊戲和工作。範例標題旁有編輯鉛筆，下方排列著過去的記錄。"
           caption: "作品資訊和記錄都在這裡"
         profile:
-          label: "個人資料"
+          label: "我的"
           title: "讓積累展現自己的風格"
           description: "個人資料以卡片清晰呈現。可以回顧每週記錄，並按喜好調整顏色和排列方式。"
           note: "從「編輯設計」調整為喜歡的樣子。"
@@ -5069,6 +5069,7 @@ _hata:
       relatedSource: "相關來源"
       postedHere: "此內容下的貼文"
     _page:
+      myself: "我的"
       exit: "離開 Hatady"
       recordsTitle: "日常記錄"
       recordScope: "記錄範圍"
@@ -5167,7 +5168,7 @@ _hata:
       sora: "小空"
       sampleReplyOne: "讀到了溫柔的文字。"
       sampleReplyTwo: "下次再慢慢讀下去。"
-      profile: "個人資料"
+      profile: "我的"
       profileBioLong: "閱讀、創作，慢慢來。"
       allRecords: "累計記錄"
       fifteenHours: "15 小時"
