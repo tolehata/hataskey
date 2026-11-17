@@ -584,6 +584,26 @@ export type paths = {
          */
         post: operations['admin___hata___consent-list'];
     };
+    '/admin/hatagoes/carousel/show': {
+        /**
+         * admin/hatagoes/carousel/show
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *read:admin:meta*
+         */
+        post: operations['admin___hatagoes___carousel___show'];
+    };
+    '/admin/hatagoes/carousel/update': {
+        /**
+         * admin/hatagoes/carousel/update
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *write:admin:meta*
+         */
+        post: operations['admin___hatagoes___carousel___update'];
+    };
     '/admin/hatask/records/list': {
         /**
          * admin/hatask/records/list
@@ -3764,6 +3784,15 @@ export type paths = {
          */
         post: operations['hata___hatady___users___show'];
     };
+    '/hata/hatagoes/carousel/show': {
+        /**
+         * hata/hatagoes/carousel/show
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:account*
+         */
+        post: operations['hata___hatagoes___carousel___show'];
+    };
     '/hata/hatagoes/home/daily': {
         /**
          * hata/hatagoes/home/daily
@@ -3781,6 +3810,24 @@ export type paths = {
          *     **Credential required**: *Yes* / **Permission**: *read:account*
          */
         post: operations['hata___hatagoes___home___issues'];
+    };
+    '/hata/hatagoes/notifications/list': {
+        /**
+         * hata/hatagoes/notifications/list
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:notifications*
+         */
+        post: operations['hata___hatagoes___notifications___list'];
+    };
+    '/hata/hatagoes/notifications/mark-all-as-read': {
+        /**
+         * hata/hatagoes/notifications/mark-all-as-read
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *write:notifications*
+         */
+        post: operations['hata___hatagoes___notifications___mark-all-as-read'];
     };
     '/hata/hatagoes/notifications/unread-count': {
         /**
@@ -13170,6 +13217,264 @@ export interface operations {
             };
             /** @description I'm Ai */
             418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    admin___hatagoes___carousel___show: {
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        settings: {
+                            auto: boolean;
+                            loop: boolean;
+                            arrows: boolean;
+                            dots: boolean;
+                            pauseHover: boolean;
+                            interval: number;
+                            /** @enum {string} */
+                            transition: 'slide' | 'fade';
+                        };
+                        greeting: {
+                            /** @enum {string} */
+                            bg: 'tree' | 'image' | 'solid';
+                            image: string | null;
+                            color: string;
+                            /** @enum {string} */
+                            pos: 'left' | 'center' | 'right';
+                            blur: number;
+                            mascot: boolean;
+                        };
+                        slides: {
+                            /** @enum {string} */
+                            bg: 'tree' | 'image' | 'solid';
+                            image: string | null;
+                            color: string;
+                            /** @enum {string} */
+                            pos: 'left' | 'center' | 'right';
+                            blur: number;
+                            id: string;
+                            /** @enum {string} */
+                            kind: 'info' | 'image' | 'link';
+                            kicker: string;
+                            title: string;
+                            button: string;
+                            link: string;
+                            start: string | null;
+                            end: string | null;
+                            on: boolean;
+                            /** @enum {string} */
+                            audience: 'all' | 'new';
+                        }[];
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    admin___hatagoes___carousel___update: {
+        requestBody: {
+            content: {
+                'application/json': {
+                    config: {
+                        settings: {
+                            auto: boolean;
+                            loop: boolean;
+                            arrows: boolean;
+                            dots: boolean;
+                            pauseHover: boolean;
+                            interval: number;
+                            /** @enum {string} */
+                            transition: 'slide' | 'fade';
+                        };
+                        greeting: {
+                            /** @enum {string} */
+                            bg: 'tree' | 'image' | 'solid';
+                            image: string | null;
+                            color: string;
+                            /** @enum {string} */
+                            pos: 'left' | 'center' | 'right';
+                            blur: number;
+                            mascot: boolean;
+                        };
+                        slides: {
+                            /** @enum {string} */
+                            bg: 'tree' | 'image' | 'solid';
+                            image: string | null;
+                            color: string;
+                            /** @enum {string} */
+                            pos: 'left' | 'center' | 'right';
+                            blur: number;
+                            id: string;
+                            /** @enum {string} */
+                            kind: 'info' | 'image' | 'link';
+                            kicker: string;
+                            title: string;
+                            button: string;
+                            link: string;
+                            start: string | null;
+                            end: string | null;
+                            on: boolean;
+                            /** @enum {string} */
+                            audience: 'all' | 'new';
+                        }[];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        settings: {
+                            auto: boolean;
+                            loop: boolean;
+                            arrows: boolean;
+                            dots: boolean;
+                            pauseHover: boolean;
+                            interval: number;
+                            /** @enum {string} */
+                            transition: 'slide' | 'fade';
+                        };
+                        greeting: {
+                            /** @enum {string} */
+                            bg: 'tree' | 'image' | 'solid';
+                            image: string | null;
+                            color: string;
+                            /** @enum {string} */
+                            pos: 'left' | 'center' | 'right';
+                            blur: number;
+                            mascot: boolean;
+                        };
+                        slides: {
+                            /** @enum {string} */
+                            bg: 'tree' | 'image' | 'solid';
+                            image: string | null;
+                            color: string;
+                            /** @enum {string} */
+                            pos: 'left' | 'center' | 'right';
+                            blur: number;
+                            id: string;
+                            /** @enum {string} */
+                            kind: 'info' | 'image' | 'link';
+                            kicker: string;
+                            title: string;
+                            button: string;
+                            link: string;
+                            start: string | null;
+                            end: string | null;
+                            on: boolean;
+                            /** @enum {string} */
+                            audience: 'all' | 'new';
+                        }[];
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40485,6 +40790,103 @@ export interface operations {
             };
         };
     };
+    hata___hatagoes___carousel___show: {
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        settings: {
+                            auto: boolean;
+                            loop: boolean;
+                            arrows: boolean;
+                            dots: boolean;
+                            pauseHover: boolean;
+                            interval: number;
+                            /** @enum {string} */
+                            transition: 'slide' | 'fade';
+                        };
+                        greeting: {
+                            /** @enum {string} */
+                            bg: 'tree' | 'image' | 'solid';
+                            image: string | null;
+                            color: string;
+                            /** @enum {string} */
+                            pos: 'left' | 'center' | 'right';
+                            blur: number;
+                            mascot: boolean;
+                        };
+                        slides: {
+                            /** @enum {string} */
+                            bg: 'tree' | 'image' | 'solid';
+                            image: string | null;
+                            color: string;
+                            /** @enum {string} */
+                            pos: 'left' | 'center' | 'right';
+                            blur: number;
+                            id: string;
+                            /** @enum {string} */
+                            kind: 'info' | 'image' | 'link';
+                            kicker: string;
+                            title: string;
+                            button: string;
+                            link: string;
+                            start: string | null;
+                            end: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
     hata___hatagoes___home___daily: {
         requestBody: {
             content: {
@@ -40607,6 +41009,171 @@ export interface operations {
             };
             /** @description I'm Ai */
             418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    hata___hatagoes___notifications___list: {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** @default 30 */
+                    limit?: number;
+                    /** Format: misskey:id */
+                    untilId?: string;
+                    /**
+                     * @default all
+                     * @enum {string}
+                     */
+                    brand?: 'all' | 'hatask' | 'hatady' | 'hataFeed';
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        notification: components['schemas']['Notification'];
+                        isRead: boolean;
+                    }[];
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'hata___hatagoes___notifications___mark-all-as-read': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /**
+                     * @default all
+                     * @enum {string}
+                     */
+                    brand?: 'all' | 'hatask' | 'hatady' | 'hataFeed';
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        count: number;
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

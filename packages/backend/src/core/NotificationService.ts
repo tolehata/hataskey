@@ -398,6 +398,28 @@ export class NotificationService implements OnApplicationShutdown {
 
 	@bindThis
 	public async getUnreadNotificationCountsByBrand(userId: string): Promise<Record<Exclude<NotificationBrand, 'all'>, number>> {
+		const unread = await this.collectUnreadNotifications(userId);
+		const counts = { standard: 0, hatask: 0, hatady: 0, hataFeed: 0 };
+		if (unread.length === 0) return counts;
+		const visibleIds = new Set((await this.notificationEntityService.packMany(unread, userId)).map(x => x.id));
+		for (const notification of unread) {
+			if (visibleIds.has(notification.id)) counts[notificationBrand(notification)]++;
+		}
+		return counts;
+	}
+
+	/**
+	 * 旗鯖fork: HataGoes の通知ページ用。未読の通知 ID を、そのブランドつきで返す（件数と同じ既読判定）。
+	 * 見えるかどうかの判定はしないので、呼ぶ側が packMany の結果と突き合わせる。
+	 */
+	@bindThis
+	public async getUnreadNotificationBrands(userId: string): Promise<Map<string, Exclude<NotificationBrand, 'all'>>> {
+		const unread = await this.collectUnreadNotifications(userId);
+		return new Map(unread.map(notification => [notification.id, notificationBrand(notification)]));
+	}
+
+	/** 通知タイムラインのうち未読のもの（既読の目印・1件ずつの既読・各アプリ側の既読で判定）。 */
+	private async collectUnreadNotifications(userId: string): Promise<MiNotification[]> {
 		const [entries, cursor, individualReads] = await Promise.all([
 			this.redisClient.xrevrange(`notificationTimeline:${userId}`, '+', '-'),
 			this.redisClient.get(`latestReadNotification:${userId}`),
@@ -433,13 +455,7 @@ export class NotificationService implements OnApplicationShutdown {
 		for (const { entryId, notification } of candidates) {
 			if (!(await this.isRead(userId, notification, entryId, cursor, individualReads, sourceReads))) unread.push(notification);
 		}
-		const counts = { standard: 0, hatask: 0, hatady: 0, hataFeed: 0 };
-		if (unread.length === 0) return counts;
-		const visibleIds = new Set((await this.notificationEntityService.packMany(unread, userId)).map(x => x.id));
-		for (const notification of unread) {
-			if (visibleIds.has(notification.id)) counts[notificationBrand(notification)]++;
-		}
-		return counts;
+		return unread;
 	}
 
 	@bindThis

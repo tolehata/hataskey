@@ -9,6 +9,7 @@ import { id } from './util/id.js';
 import { MiUser } from './User.js';
 import { defaultHataskSupportSettings } from '@/core/hatask-support.js';
 import type { HataskSupportSettings } from '@/core/hatask-support.js';
+import type { HatagoesCarouselConfig } from '@/core/hatagoes-carousel.js';
 
 @Entity('meta')
 export class MiMeta {
@@ -23,6 +24,10 @@ export class MiMeta {
 
 	@Column('jsonb', { default: defaultHataskSupportSettings() })
 	public hataskSupport: HataskSupportSettings;
+
+	// 旗鯖fork: HataGoes の「今日の窓」（カルーセル）。形は src/core/hatagoes-carousel.ts の normalizeHatagoesCarousel() で整えて読む
+	@Column('jsonb', { default: {} })
+	public hatagoesCarousel: HatagoesCarouselConfig;
 
 	@Column({
 		...id(),

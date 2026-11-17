@@ -93,6 +93,9 @@ import type {
 	AdminGetUserIpsResponse,
 	AdminHataConsentListRequest,
 	AdminHataConsentListResponse,
+	AdminHatagoesCarouselShowResponse,
+	AdminHatagoesCarouselUpdateRequest,
+	AdminHatagoesCarouselUpdateResponse,
 	AdminHataskRecordsListRequest,
 	AdminHataskRecordsListResponse,
 	AdminHataskRecordsReviewRequest,
@@ -653,9 +656,14 @@ import type {
 	HataHatadyTimelineResponse,
 	HataHatadyUsersShowRequest,
 	HataHatadyUsersShowResponse,
+	HataHatagoesCarouselShowResponse,
 	HataHatagoesHomeDailyRequest,
 	HataHatagoesHomeDailyResponse,
 	HataHatagoesHomeIssuesResponse,
+	HataHatagoesNotificationsListRequest,
+	HataHatagoesNotificationsListResponse,
+	HataHatagoesNotificationsMarkAllAsReadRequest,
+	HataHatagoesNotificationsMarkAllAsReadResponse,
 	HataHatagoesNotificationsUnreadCountResponse,
 	HataHatagoesSearchRequest,
 	HataHatagoesSearchResponse,
@@ -1125,6 +1133,8 @@ export type Endpoints = {
 	'admin/get-table-stats': { req: EmptyRequest; res: AdminGetTableStatsResponse };
 	'admin/get-user-ips': { req: AdminGetUserIpsRequest; res: AdminGetUserIpsResponse };
 	'admin/hata/consent-list': { req: AdminHataConsentListRequest; res: AdminHataConsentListResponse };
+	'admin/hatagoes/carousel/show': { req: EmptyRequest; res: AdminHatagoesCarouselShowResponse };
+	'admin/hatagoes/carousel/update': { req: AdminHatagoesCarouselUpdateRequest; res: AdminHatagoesCarouselUpdateResponse };
 	'admin/hatask/records/list': { req: AdminHataskRecordsListRequest; res: AdminHataskRecordsListResponse };
 	'admin/hatask/records/review': { req: AdminHataskRecordsReviewRequest; res: AdminHataskRecordsReviewResponse };
 	'admin/hatask/records/show': { req: AdminHataskRecordsShowRequest; res: AdminHataskRecordsShowResponse };
@@ -1473,8 +1483,11 @@ export type Endpoints = {
 	'hata/hatady/subjects/save': { req: HataHatadySubjectsSaveRequest; res: HataHatadySubjectsSaveResponse };
 	'hata/hatady/timeline': { req: HataHatadyTimelineRequest; res: HataHatadyTimelineResponse };
 	'hata/hatady/users/show': { req: HataHatadyUsersShowRequest; res: HataHatadyUsersShowResponse };
+	'hata/hatagoes/carousel/show': { req: EmptyRequest; res: HataHatagoesCarouselShowResponse };
 	'hata/hatagoes/home/daily': { req: HataHatagoesHomeDailyRequest; res: HataHatagoesHomeDailyResponse };
 	'hata/hatagoes/home/issues': { req: EmptyRequest; res: HataHatagoesHomeIssuesResponse };
+	'hata/hatagoes/notifications/list': { req: HataHatagoesNotificationsListRequest; res: HataHatagoesNotificationsListResponse };
+	'hata/hatagoes/notifications/mark-all-as-read': { req: HataHatagoesNotificationsMarkAllAsReadRequest; res: HataHatagoesNotificationsMarkAllAsReadResponse };
 	'hata/hatagoes/notifications/unread-count': { req: EmptyRequest; res: HataHatagoesNotificationsUnreadCountResponse };
 	'hata/hatagoes/search': { req: HataHatagoesSearchRequest; res: HataHatagoesSearchResponse };
 	'hata/hatagoes/show': { req: HataHatagoesShowRequest; res: HataHatagoesShowResponse };

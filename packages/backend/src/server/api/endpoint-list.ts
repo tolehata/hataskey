@@ -682,8 +682,13 @@ export * as 'hatask/flowers/rename' from './endpoints/hatask/flowers/rename.js';
 export * as 'hata/hatagoes/search' from './endpoints/hata/hatagoes/search.js';
 export * as 'hata/hatagoes/show' from './endpoints/hata/hatagoes/show.js';
 export * as 'hata/hatagoes/notifications/unread-count' from './endpoints/hata/hatagoes/notifications/unread-count.js';
+export * as 'hata/hatagoes/notifications/list' from './endpoints/hata/hatagoes/notifications/list.js';
+export * as 'hata/hatagoes/notifications/mark-all-as-read' from './endpoints/hata/hatagoes/notifications/mark-all-as-read.js';
 export * as 'hata/hatagoes/home/issues' from './endpoints/hata/hatagoes/home/issues.js';
 export * as 'hata/hatagoes/home/daily' from './endpoints/hata/hatagoes/home/daily.js';
+export * as 'hata/hatagoes/carousel/show' from './endpoints/hata/hatagoes/carousel/show.js';
+export * as 'admin/hatagoes/carousel/show' from './endpoints/admin/hatagoes/carousel/show.js';
+export * as 'admin/hatagoes/carousel/update' from './endpoints/admin/hatagoes/carousel/update.js';
 
 // 旗鯖: 定期自動リノート
 export * as 'notes/auto-renote/activity' from './endpoints/notes/auto-renote/activity.js';
