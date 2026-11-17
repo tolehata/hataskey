@@ -12,6 +12,7 @@ import { hatagoesUrl } from '@/utility/hatagoes-navigation.js';
 import { definePage, provideMetadataReceiver } from '@/page.js';
 import { $i } from '@/i.js';
 import { store } from '@/store.js';
+import { prefer } from '@/preferences.js';
 import type { HatagoesHomeTheme } from '@/utility/hatagoes-preferences.js';
 
 const appPins = ref<string[]>([]);
@@ -37,9 +38,57 @@ const fixture = vi.hoisted(() => ({
 	appearance: null as { theme: string; cssVars: Record<string, string> } | null,
 	hataskMode: null as 'light' | 'dark' | null,
 	popupClosed: vi.fn(),
+	lookChoice: { theme: 'sakura', chosenAt: '' } as { theme: string; chosenAt: string } | null,
+	lookMigrating: vi.fn(async () => true),
+	lookSaves: [] as string[],
+	failLookSave: false,
+	openCompose: vi.fn(),
+	post: vi.fn(async () => {}),
+	composeOpen: false,
+	composeDirty: false,
+	closeCompose: vi.fn(),
+	confirm: vi.fn(async (_props: { text?: string }) => ({ canceled: false })),
 }));
 
-vi.mock('@/os.js', () => ({ popup: vi.fn(() => ({ dispose: vi.fn() })), popupMenu: vi.fn() }));
+// 旗鯖fork: 新デザインのホーム。本物は UI S のタイムラインまで読み込むので、ここでは置き換える。
+// 新テーマ（look）は既定で選び済み。最初のテーマ選択のテストだけ lookChoice を null にする。
+vi.mock('@/utility/hata-look.js', async importOriginal => {
+	const { ref } = await import('vue');
+	return {
+		...await importOriginal<object>(),
+		loadHataLookMigrating: () => fixture.lookMigrating(),
+		useHataLook: () => {
+			const choice = ref(fixture.lookChoice);
+			return {
+				choice, ready: ref(true), error: ref(false), saving: ref(false),
+				theme: () => choice.value?.theme ?? 'sakura',
+				load: vi.fn(async () => {}),
+				save: vi.fn(async (theme: string) => {
+					fixture.lookSaves.push(theme);
+					if (fixture.failLookSave) throw new Error('nope');
+					choice.value = { theme, chosenAt: '' };
+				}),
+			};
+		},
+	};
+});
+vi.mock('@/components/hatagoes/HatagoesNewHome.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { default: defineComponent({ props: { theme: String, layout: String, active: Boolean, launcherApps: Array, tab: String, externalCase: Boolean }, emits: ['recordMood', 'water', 'recordMeal', 'toggleTodo', 'openApp', 'allApps', 'update:tab'], setup(props, { emit, expose }) {
+		expose({ openCompose: fixture.openCompose, markWatered: vi.fn(), refresh: vi.fn(), composeSheetOpen: () => fixture.composeOpen, composeDirty: () => fixture.composeDirty, closeCompose: fixture.closeCompose });
+		return () => h('div', { 'data-new-home': props.layout, 'data-theme': props.theme, 'data-home-active': props.active, 'data-tab': props.tab, 'data-external-case': String(props.externalCase) }, [
+			h('button', { 'data-action': 'mood', onClick: () => emit('recordMood', 3) }),
+			h('button', { 'data-action': 'water', onClick: () => emit('water', '2026-10-03') }),
+			h('button', { 'data-action': 'meal', onClick: () => emit('recordMeal', 'lunch') }),
+			h('button', { 'data-action': 'todo', onClick: () => emit('toggleTodo', 'todo-1') }),
+			h('button', { 'data-action': 'launcher-open', onClick: () => emit('openApp', 'hatask.cal') }),
+			h('button', { 'data-action': 'launcher-all', onClick: () => emit('allApps') }),
+			h('div', { 'data-launcher-apps': '' }, (props.launcherApps as Array<{ id: string }>).map(screen => screen.id).join(',')),
+		]);
+	} }) };
+});
+
+vi.mock('@/os.js', () => ({ popup: vi.fn(() => ({ dispose: vi.fn() })), popupMenu: vi.fn(), post: fixture.post, confirm: fixture.confirm }));
 vi.mock('@/utility/hatagoes-home-usage.js', () => ({ recordHatagoesHomeUsage: fixture.homeUsage }));
 vi.mock('@/components/hataskey3/hk3-composer-menu.js', () => ({ captureHk3ComposerMenu: vi.fn(() => null) }));
 vi.mock('@/components/MkHataskeyNotificationToasts.vue', () => ({ default: { render: () => null } }));
@@ -59,7 +108,7 @@ vi.mock('@/router.js', async () => {
 vi.mock('@/i.js', () => ({ $i: { id: 'owner', isAdmin: true, isModerator: false, policies: { canAccessHataFeed: true } } }));
 vi.mock('@/di.js', () => ({ DI: { pageWindowClose: Symbol('pageWindowClose'), pageMetadata: Symbol('pageMetadata') } }));
 vi.mock('@/store.js', async () => ({ store: { r: { darkMode: (await import('vue')).ref(false) } } }));
-vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false) } } }));
+vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false) }, s: { animation: false } } }));
 vi.mock('@/utility/hatady-prefs.js', async () => ({ hatadyTheme: (await import('vue')).ref('light') }));
 vi.mock('@/utility/hatagoes-preferences.js', async () => {
 	const { ref } = await import('vue');
@@ -71,8 +120,8 @@ vi.mock('@/utility/hatagoes-preferences.js', async () => {
 vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 	const { defineComponent, h, onMounted, onUnmounted, Teleport } = await import('vue');
 	return { default: defineComponent({
-		props: { app: { type: String, required: true }, path: { type: String, required: true }, active: Boolean, hatadyHeaderDate: Object as PropType<HTMLElement>, hatadyHeaderActions: Object as PropType<HTMLElement>, hatadyHeaderOverview: { type: Object as PropType<HTMLElement | null>, default: null } },
-		emits: ['register', 'unregister', 'appearance', 'mode'],
+		props: { app: { type: String, required: true }, path: { type: String, required: true }, active: Boolean, hatadyHeaderDate: Object as PropType<HTMLElement>, hatadyHeaderActions: Object as PropType<HTMLElement>, hatadyHeaderOverview: { type: Object as PropType<HTMLElement | null>, default: null }, newLook: { type: String as PropType<string | null>, default: null } },
+		emits: ['register', 'unregister', 'appearance', 'mode', 'openAllApps'],
 		setup(props, { emit }) {
 			const session = inject(HATA_GOES_SESSION, null);
 			definePage(() => ({ title: `Embedded ${props.app}` }));
@@ -120,7 +169,10 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 			onUnmounted(() => { fixture.closePopup?.(); fixture.closePopup = null; emit('unregister', props.app, bridge); });
 			return () => {
 				const overview = props.hatadyHeaderOverview ?? props.hatadyHeaderActions;
-				return h('div', { 'data-pane': props.app, 'data-path': props.path, 'data-active': props.active }, props.active && props.app === 'hatady' ? [
+				return h('div', { 'data-pane': props.app, 'data-path': props.path, 'data-active': props.active, 'data-new-look': props.newLook ?? undefined }, props.active && props.app === 'hatask' ? [
+				// Hatask のホームの「ALL」（すべてのアプリ）。段階6.5で田ボタンを外したので、一覧へはここから入る。
+				h('button', { 'data-open-all-apps': '', onClick: () => emit('openAllApps') }),
+			] : props.active && props.app === 'hatady' ? [
 					props.hatadyHeaderDate && h(Teleport, { to: props.hatadyHeaderDate }, h('time', { 'data-pane-date': '' })),
 					props.hatadyHeaderActions && h(Teleport, { to: props.hatadyHeaderActions }, h('span', { 'data-pane-record': '' })),
 					overview && h(Teleport, { to: overview }, h('span', { 'data-pane-overview': '' })),
@@ -128,22 +180,6 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 			};
 		},
 	}) };
-});
-vi.mock('@/components/hatagoes/HatagoesHome.vue', async () => {
-	const { defineComponent, h } = await import('vue');
-	return { default: defineComponent({ props: { active: Boolean, launcherApps: Array, recordRevision: Number, decorationHost: Object as PropType<HTMLElement> }, emits: ['recordMood', 'water', 'recordMeal', 'recordReading', 'toggleTodo', 'openApp', 'allApps'], setup(props, { emit, expose }) {
-		expose({ scrollToTop: () => { fixture.homeScrolls++; }, markWatered: vi.fn() });
-		return () => h('div', { 'data-home-active': props.active, 'data-record-revision': props.recordRevision, 'data-decoration-host': props.decorationHost?.getAttribute('data-hatagoes-root') === '' ? 'shell' : 'missing' }, [
-			h('button', { 'data-action': 'mood', onClick: () => emit('recordMood', 3) }),
-			h('button', { 'data-action': 'water', onClick: () => emit('water', '2026-10-03') }),
-			h('button', { 'data-action': 'meal', onClick: () => emit('recordMeal', 'lunch') }),
-			h('button', { 'data-action': 'reading', onClick: () => emit('recordReading', 'book') }),
-			h('button', { 'data-action': 'todo', onClick: () => emit('toggleTodo', 'todo-1') }),
-			h('button', { 'data-action': 'launcher-open', onClick: () => emit('openApp', 'hatask.cal') }),
-			h('button', { 'data-action': 'launcher-all', onClick: () => emit('allApps') }),
-			h('div', { 'data-launcher-apps': '' }, (props.launcherApps as Array<{ id: string }>).map(screen => screen.id).join(',')),
-		]);
-	} }) };
 });
 vi.mock('@/components/hatagoes/HatagoesSearch.vue', async () => {
 	const { defineComponent, h } = await import('vue');
@@ -154,7 +190,15 @@ vi.mock('@/components/hatagoes/HatagoesSearch.vue', async () => {
 		]);
 	} }) };
 });
-vi.mock('@/components/hatagoes/HatagoesNotifications.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/components/hatagoes/HataNotifications.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { default: defineComponent({ props: { theme: String, layout: String, active: Boolean }, emits: ['count', 'navigate'], setup(props, { emit }) {
+		return () => h('section', { 'data-notifications': props.layout, 'data-theme': props.theme, 'data-active': String(props.active) }, [
+			h('button', { 'data-notice-count': '', onClick: () => emit('count', 7) }),
+			h('button', { 'data-notice-open': '', onClick: () => emit('navigate', '/hatask?tab=garden') }),
+		]);
+	} }) };
+});
 vi.mock('@/components/hatagoes/HatagoesChristmasEffects.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({ props: { active: Boolean, animation: Boolean }, setup(props) {
@@ -176,6 +220,7 @@ vi.mock('@/components/hatagoes/HatagoesDialog.vue', async () => {
 });
 
 let cleanup: (() => void) | undefined;
+let homeScrollSpy: { mockRestore: () => void } | undefined;
 
 async function settle() { await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick(); }
 
@@ -207,7 +252,10 @@ async function mount(path: string) {
 }
 
 async function showCreate(target: HTMLElement) {
-	(target.querySelector('[aria-label="作成"]') as HTMLButtonElement).click();
+	// 段階6.5：PC の見出しの＋が無くなり、＋は下のナビの1つだけ。開いたままなら一度閉じてから開き直す。
+	const close = target.querySelector<HTMLButtonElement>('button[aria-label="作成を閉じる"]');
+	if (close) { close.click(); await settle(); }
+	(target.querySelector('button[aria-label="作成"]') as HTMLButtonElement).click();
 	await settle();
 	const dialog = window.document.body.querySelector('[role="dialog"]');
 	if (!dialog) throw new Error('Missing create dialog');
@@ -232,6 +280,8 @@ beforeEach(() => {
 	fixture.failResult = false;
 	fixture.homeActions.length = 0;
 	fixture.homeScrolls = 0;
+	homeScrollSpy?.mockRestore();
+	homeScrollSpy = vi.spyOn(HTMLElement.prototype, 'scrollTo').mockImplementation(function (this: HTMLElement) { if (this.hasAttribute('data-hatagoes-home-scroll')) fixture.homeScrolls++; });
 	fixture.refreshCount = 0;
 	fixture.pendingRefresh = null;
 	fixture.pendingCreate = null;
@@ -240,6 +290,19 @@ beforeEach(() => {
 	fixture.hataskMode = null;
 	store.r.darkMode.value = false;
 	fixture.popupClosed.mockClear();
+	fixture.lookChoice = { theme: 'sakura', chosenAt: '' };
+	fixture.lookMigrating.mockReset();
+	fixture.lookMigrating.mockResolvedValue(true);
+	fixture.lookSaves.length = 0;
+	fixture.failLookSave = false;
+	fixture.openCompose.mockClear();
+	fixture.post.mockClear();
+	fixture.composeOpen = false;
+	fixture.composeDirty = false;
+	fixture.closeCompose.mockClear();
+	fixture.confirm.mockReset();
+	fixture.confirm.mockResolvedValue({ canceled: false });
+	prefer.r.animation.value = false;
 	hatadyNotice.value = null;
 	hatadyDialogSurfaces.value = [];
 	window.localStorage.removeItem('hatagoes:create:owner');
@@ -248,6 +311,287 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup?.(); cleanup = undefined; });
 
+// 旗鯖fork: 新デザインは強制。切り替えは無く、ホームはいつも新ホーム、埋め込んだアプリへもいつも新テーマを渡す。
+describe('HataGoes new design', () => {
+	test('the home is always the new home', async () => {
+		const home = await mount('/hatagoes');
+		expect(home.querySelector('[data-new-home]')?.getAttribute('data-theme')).toBe('sakura');
+	});
+
+	test('apps always get the new look', async () => {
+		const app = await mount(hatagoesUrl('/hatask'));
+		expect(app.querySelector('[data-pane="hatask"]')?.getAttribute('data-new-look')).toBe('sakura');
+	});
+
+	// 利用者の指摘（2026-11-17）：Hatask の＋は ToDo や予定の入力欄を直接開かず、どの画面でも作成メニューを出す。
+	test.each([[390, '/hatask'], [390, '/hatask?tab=todo'], [1280, '/hatask?tab=cal']])('at %i px, the ＋ in %s opens the create menu without opening a form', async (width, path) => {
+		const target = await mount(hatagoesUrl(path));
+		await resizeShell(target, width);
+		(target.querySelector('button[aria-label="作成"]') as HTMLButtonElement).click();
+		await settle();
+		expect(window.document.body.querySelector('[role="dialog"][aria-label="作成"]')).not.toBeNull();
+		expect(fixture.created).toEqual([]);
+	});
+});
+// 旗鯖fork: 段階6.5 シェルの見た目（キャンバス Main / Mobile / HataskPC / HataskHome / NotificationsMobile）。
+describe('HataGoes new shell', () => {
+	test('greets with Welcome in the tab case for 1.7 seconds and then shows the tabs', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const account = $i as unknown as { name?: string };
+		account.name = 'はたちゃ';
+		try {
+			const target = await mount('/hatagoes');
+			await resizeShell(target, 1280);
+			const header = target.querySelector('header')!;
+			const tabs = header.querySelector<HTMLElement>('nav[aria-label="アプリ"]')!;
+			expect(header.querySelector('[role="status"]')?.textContent).toBe('Welcome, はたちゃ');
+			expect(tabs.style.display).toBe('none');
+			vi.advanceTimersByTime(1699);
+			await settle();
+			expect(header.querySelector('[role="status"]')).not.toBeNull();
+			vi.advanceTimersByTime(1);
+			await settle();
+			expect(header.querySelector('[role="status"]')).toBeNull();
+			expect(tabs.style.display).toBe('');
+			expect(Array.from(tabs.querySelectorAll('button'), item => item.getAttribute('aria-label'))).toEqual(['HataGoesホーム', 'Hatask', 'Hatady', 'HataFeed']);
+			expect(Array.from(tabs.querySelectorAll('button'), item => item.textContent?.trim())).toEqual(['Today', '', '', '']);
+			expect(tabs.querySelector('button[aria-current="page"]')?.textContent).toBe('Today');
+		} finally { delete account.name; vi.useRealTimers(); }
+	});
+
+	test('a shell opened in a legacy app skips Welcome', async () => {
+		const target = await mount(hatagoesUrl('/hatady?tab=home'));
+		expect(target.querySelector('[role="status"]')).toBeNull();
+	});
+
+	test('the PC home header posts a note from the timeline composer, and other views use the post form', async () => {
+		const target = await mount('/hatagoes');
+		await resizeShell(target, 1280);
+		button(target.querySelector('header')!, '投稿する').click();
+		expect(fixture.openCompose).toHaveBeenCalledOnce();
+		expect(fixture.post).not.toHaveBeenCalled();
+		router().pushByPath(hatagoesUrl('notifications'));
+		await settle();
+		button(target.querySelector('header')!, '投稿する').click();
+		expect(fixture.post).toHaveBeenCalledOnce();
+	});
+
+	// 利用者の裁定（2026-11-17）：PC の見出しにも作成の＋。ホームでは最近使った作成つきのメニュー、Hatask では今いる画面に合わせた作成。
+	test('the PC header ＋ opens the create menu on Home and inside Hatask', async () => {
+		window.localStorage.setItem('hatagoes:create:owner', JSON.stringify([{ app: 'hatask', kind: 'recipe', label: 'レシピ' }]));
+		const target = await mount('/hatagoes');
+		await resizeShell(target, 1280);
+		const plus = () => target.querySelector<HTMLButtonElement>('header button[aria-label="作成"]')!;
+		expect(plus().dataset.mode).toBe('home');
+		plus().click();
+		await settle();
+		const menu = window.document.body.querySelector('[role="dialog"][aria-label="作成"]')!;
+		expect([...menu.querySelectorAll('button')].some(item => item.textContent?.trim() === 'Hatask · レシピ')).toBe(true);
+		expect(plus().getAttribute('aria-expanded')).toBe('true');
+		expect(fixture.openCompose).not.toHaveBeenCalled();
+		plus().click();
+		await settle();
+		expect(plus().getAttribute('aria-expanded')).toBe('false');
+		router().pushByPath(hatagoesUrl('/hatask?tab=cal'));
+		await settle();
+		expect(plus().dataset.mode).toBe('hatask');
+		plus().click();
+		await settle();
+		expect(fixture.created).toEqual([]);
+		expect(window.document.body.querySelector('[role="dialog"][aria-label="作成"]')).not.toBeNull();
+		await resizeShell(target, 390);
+		expect(target.querySelector('header button[aria-label="作成"]')).toBeNull();
+	});
+
+	test('the PC close fades the shell out before leaving when motion is on', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		prefer.r.animation.value = true;
+		try {
+			const target = await mount('/hatagoes');
+			await resizeShell(target, 1280);
+			const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+			(target.querySelector('header button[aria-label="HataGoesを閉じる"]') as HTMLButtonElement).click();
+			await settle();
+			expect(shell.dataset.exiting).toBe('true');
+			expect(router().getCurrentFullPath()).toBe('/hatagoes');
+			vi.advanceTimersByTime(600);
+			await settle();
+			expect(router().getCurrentFullPath()).toBe('/');
+		} finally { vi.useRealTimers(); }
+	});
+
+	test('the PC close leaves at once when motion is off', async () => {
+		const target = await mount('/hatagoes');
+		await resizeShell(target, 1280);
+		(target.querySelector('header button[aria-label="HataGoesを閉じる"]') as HTMLButtonElement).click();
+		expect(router().getCurrentFullPath()).toBe('/');
+	});
+
+	test('the phone close asks in the case below the header, cancels with Escape or キャンセル and returns focus', async () => {
+		const target = await mount('/hatagoes');
+		await resizeShell(target, 390);
+		const close = target.querySelector<HTMLButtonElement>('header button[aria-label="HataGoesを閉じる"]')!;
+		const confirm = () => target.querySelector<HTMLElement>('[data-shell-case] [role="alertdialog"]');
+		close.click();
+		await settle();
+		expect(close.getAttribute('aria-expanded')).toBe('true');
+		expect(confirm()?.textContent).toContain('HataGoesを閉じる？');
+		expect(window.document.body.querySelector('[aria-label="HataGoesの終了確認"]')).toBeNull();
+		expect(window.document.activeElement?.textContent).toBe('キャンセル');
+		confirm()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await settle();
+		expect(confirm()).toBeNull();
+		expect(window.document.activeElement).toBe(close);
+		close.click();
+		await settle();
+		button(confirm()!, 'キャンセル').click();
+		await settle();
+		expect(confirm()).toBeNull();
+		expect(router().getCurrentFullPath()).toBe('/hatagoes');
+		close.click();
+		await settle();
+		button(confirm()!, '閉じる').click();
+		await settle();
+		expect(router().getCurrentFullPath()).toBe('/');
+	});
+
+	test('the phone home case switches Today and Timeline for the home', async () => {
+		const target = await mount('/hatagoes');
+		await resizeShell(target, 390);
+		const home = target.querySelector<HTMLElement>('[data-new-home]')!;
+		expect(home.dataset.externalCase).toBe('true');
+		expect(home.dataset.tab).toBe('today');
+		const group = target.querySelector<HTMLElement>('[data-shell-case] [role="group"][aria-label="表示"]')!;
+		button(group, 'Timeline').click();
+		await settle();
+		expect(home.dataset.tab).toBe('timeline');
+		expect(group.querySelector('button[aria-pressed="true"]')?.textContent).toBe('Timeline');
+		await resizeShell(target, 1280);
+		expect(home.dataset.externalCase).toBe('false');
+		expect(target.querySelector('[data-shell-case]')).toBeNull();
+	});
+
+	test('the phone header shows the title, search, notifications and settings, and the notifications page shows only its settings', async () => {
+		const target = await mount('/hatagoes');
+		await resizeShell(target, 390);
+		const header = target.querySelector('header')!;
+		expect(header.querySelector('h1')?.textContent).toBe('HataGoes');
+		expect(Array.from(header.querySelectorAll('button'), item => item.getAttribute('aria-label'))).toEqual(['HataGoesを閉じる', 'さがす', '通知', 'HataGoesの設定']);
+		(header.querySelector('button[aria-label="通知"]') as HTMLButtonElement).click();
+		await settle();
+		expect(Array.from(header.querySelectorAll('button'), item => item.getAttribute('aria-label'))).toEqual(['もどる', '通知の設定']);
+		const push = vi.spyOn(router(), 'pushByPath').mockImplementation(() => {});
+		(header.querySelector('button[aria-label="通知の設定"]') as HTMLButtonElement).click();
+		expect(push).toHaveBeenCalledWith('/settings/notifications');
+		push.mockRestore();
+	});
+
+	test('the phone bottom nav keeps every name and puts ＋ in the middle', async () => {
+		const target = await mount(hatagoesUrl('/hatask'));
+		await resizeShell(target, 390);
+		const nav = target.querySelector('nav[aria-label="モバイルアプリ"]')!;
+		expect(Array.from(nav.querySelectorAll('button'), item => item.textContent?.trim())).toEqual(['Today', 'Hatask', '', 'Hatady', 'HataFeed']);
+		expect(nav.querySelector('button[aria-current="page"]')?.getAttribute('aria-label')).toBe('Hatask');
+	});
+
+	// 利用者の指摘（2026-11-17）：支援情報のボタンを押しても、その左に同じ「支援情報」の一時タブを足さない。ボタンを選択中にする。
+	test('opening the support page selects its button instead of adding a duplicate temporary tab', async () => {
+		const target = await mount(hatagoesUrl('/hatask?tab=support'));
+		for (const width of [390, 1280]) {
+			await resizeShell(target, width);
+			const screens = target.querySelector<HTMLElement>('nav[aria-label="画面一覧"]')!;
+			expect(screens.querySelectorAll('button[aria-label="支援情報"]')).toHaveLength(1);
+		}
+	});
+
+	// 利用者の指摘（2026-11-17）：ほかの行き先の入れ物は画面タブの左に置き、アイコンだけにする。
+	test('puts the side case of other destinations on the left of the Hatask tabs with icons only', async () => {
+		const target = await mount(hatagoesUrl('/hatask'));
+		await resizeShell(target, 1280);
+		const side = target.querySelector<HTMLElement>('header [data-open]')!;
+		const tabs = target.querySelector<HTMLElement>('header nav[aria-label="画面一覧"]')!;
+		expect(side.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(Array.from(side.querySelectorAll('button'), item => item.textContent?.trim())).toEqual(['', '', '']);
+	});
+});
+// 旗鯖fork: 最初のテーマ選択（新デザインのテーマをまだ選んでいない人だけ）。
+describe('HataGoes first theme choice', () => {
+	const welcome = () => window.document.body.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"][aria-labelledby]');
+
+	test('people who already chose a theme never see it', async () => {
+		await mount('/hatagoes');
+		expect(welcome()).toBeNull();
+		expect(fixture.lookMigrating).not.toHaveBeenCalled();
+	});
+
+	test('people from the previous version see NEW LOOK, pick a theme and start', async () => {
+		fixture.lookChoice = null;
+		await mount('/hatagoes');
+		await settle();
+		expect(welcome()?.textContent).toContain('NEW LOOK');
+		expect(welcome()?.textContent).toContain('デザインが、新しくなりました。');
+		expect(welcome()?.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute('data-theme')).toBe('sakura');
+		welcome()!.querySelector<HTMLButtonElement>('[data-theme="koke"]')!.click();
+		await settle();
+		button(welcome()!, 'Start').click();
+		await settle();
+		expect(fixture.lookSaves).toEqual(['koke']);
+		expect(welcome()).toBeNull();
+	});
+
+	test('new people see Choose Your Theme', async () => {
+		fixture.lookChoice = null;
+		fixture.lookMigrating.mockResolvedValue(false);
+		await mount('/hatagoes');
+		await settle();
+		expect(welcome()?.textContent).toContain('Choose Your Theme');
+		expect(welcome()?.textContent).not.toContain('NEW LOOK');
+	});
+
+	test('a failed save says so and keeps the choice open', async () => {
+		fixture.lookChoice = null;
+		fixture.failLookSave = true;
+		await mount('/hatagoes');
+		await settle();
+		button(welcome()!, 'Start').click();
+		await settle();
+		expect(welcome()?.querySelector('[role="alert"]')?.textContent).toBe('保存できませんでした。もう一度お試しください。');
+	});
+
+	test('when it cannot tell, it uses the previous-version wording', async () => {
+		fixture.lookChoice = null;
+		fixture.lookMigrating.mockRejectedValue(new Error('offline'));
+		await mount('/hatagoes');
+		await settle();
+		expect(welcome()?.textContent).toContain('NEW LOOK');
+	});
+});
+// 旗鯖fork: 新デザインの通知ページ。シェルからテーマと見せ方を渡し、件数と行き先を受け取る。
+describe('HataGoes new notifications page', () => {
+	test('gets the new theme and is active on its view', async () => {
+		const target = await mount(hatagoesUrl('notifications'));
+		const page = target.querySelector<HTMLElement>('[data-notifications]')!;
+		expect(page.dataset.theme).toBe('sakura');
+		expect(page.dataset.active).toBe('true');
+	});
+
+	test('is not active while the home is shown', async () => {
+		const home = await mount('/hatagoes');
+		expect(home.querySelector<HTMLElement>('[data-notifications]')!.dataset.active).toBe('false');
+	});
+
+	test('its count feeds the header badge and its links open inside the shell', async () => {
+		const target = await mount(hatagoesUrl('notifications'));
+		// スマホの通知ページの見出しは「通知の設定」だけ（キャンバス）なので、ベルのしるしは PC 幅で見る。
+		await resizeShell(target, 1280);
+		target.querySelector<HTMLButtonElement>('[data-notice-count]')!.click();
+		await settle();
+		expect(target.querySelector('[data-header-action="notifications"]')?.textContent).toContain('7');
+		target.querySelector<HTMLButtonElement>('[data-notice-open]')!.click();
+		await settle();
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatask?tab=garden'));
+	});
+});
 describe('HataGoes search popup', () => {
 	test.each(['book', 'mediaWork', 'mediaSession', 'log'])('closing %s synchronizes the URL and allows the same result to reopen', async kind => {
 		const path = `/hatady?tab=records&hgKind=${kind}&hgId=record`;
@@ -304,7 +648,7 @@ describe('HataGoes search popup', () => {
 	test('opens above the current app without changing its route and returns focus on close', async () => {
 		const path = hatagoesUrl('/hatask?tab=todo');
 		const target = await mount(path);
-		const trigger = target.querySelector<HTMLButtonElement>('button[aria-label="横断検索"]')!;
+		const trigger = target.querySelector<HTMLButtonElement>('button[aria-label="さがす"]')!;
 		trigger.click(); await settle();
 		expect(router().getCurrentFullPath()).toBe(path);
 		expect(target.querySelector('[data-pane="hatask"]')?.getAttribute('data-active')).toBe('true');
@@ -327,7 +671,7 @@ describe('HataGoes search popup', () => {
 
 	test('closes the popup before opening the selected result', async () => {
 		const target = await mount('/hatagoes');
-		(target.querySelector('[aria-label="横断検索"]') as HTMLButtonElement).click();
+		(target.querySelector('button[aria-label="さがす"]') as HTMLButtonElement).click();
 		await settle();
 		(window.document.body.querySelector('[aria-label="検索結果を開く"]') as HTMLButtonElement).click();
 		await settle();
@@ -336,17 +680,19 @@ describe('HataGoes search popup', () => {
 	});
 });
 
-test.each(['/hatagoes?view=settings', '/hatagoes?view=notifications'])('keeps back and directory controls without an empty app capsule on %s', async path => {
+// 旗鯖fork: 段階6.5。設定・通知の画面は見出しの「もどる」だけ。田ボタン（全てのアプリ）と空の画面タブは出さない。
+test.each(['/hatagoes?view=settings', '/hatagoes?view=notifications'])('keeps back without the directory button or an empty app capsule on %s', async path => {
 	const target = await mount(path);
-	const nav = target.querySelector('nav[aria-label="画面一覧"]')!;
-	expect((nav.querySelector('div') as HTMLElement).style.display).toBe('none');
-	expect(nav.querySelector('button[aria-label="戻る"]')).not.toBeNull();
-	expect(nav.querySelector('button[aria-label="全てのアプリ"]')).not.toBeNull();
+	const header = target.querySelector('header')!;
+	expect(header.querySelector('button[aria-label="もどる"]')).not.toBeNull();
+	expect(target.querySelector('button[aria-label="全てのアプリ"]')).toBeNull();
+	expect(target.querySelector('nav[aria-label="画面一覧"]')).toBeNull();
+	expect(target.querySelector('[data-shell-case]')).toBeNull();
 });
 
 test.each(['/hatask/intro', '/hata-docs', '/hatask/intro?from=guide#home', '/hata-docs?from=guide#home'])('hides the outer back button only while HataIntro is active at %s', async path => {
 	const target = await mount(hatagoesUrl('/hatask'));
-	const backButton = () => target.querySelector<HTMLButtonElement>('nav[aria-label="画面一覧"] button[aria-label="戻る"]');
+	const backButton = () => target.querySelector<HTMLButtonElement>('header button[aria-label="もどる"]');
 	expect(backButton()).not.toBeNull();
 	router().pushByPath(hatagoesUrl(path));
 	await settle();
@@ -386,15 +732,19 @@ describe('HataGoes common create', () => {
 
 	test('shows Home header actions and returns to top without the retired feed header', async () => {
 		const target = await mount('/hatagoes');
+		await resizeShell(target, 1280);
 		const header = target.querySelector('header')!;
-		expect(target.querySelector('[data-home-active]')?.getAttribute('data-decoration-host')).toBe('shell');
-		for (const label of ['横断検索', '3アプリの通知', '設定', '再読み込み']) {
+		for (const label of ['HataGoesを閉じる', 'さがす', '通知', 'HataGoesの設定']) {
 			expect(header.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
 		}
+		// 段階6.5：再読み込みはキャンバスの見出しに無い。「投稿する」と、利用者の裁定（2026-11-17）で作成の＋を置く。
+		expect(header.querySelector('button[aria-label="再読み込み"]')).toBeNull();
+		expect(header.querySelector('button[aria-label="作成"]')).not.toBeNull();
+		expect(button(header, '投稿する')).not.toBeNull();
 		expect(header.querySelector('small')).toBeNull();
 		expect(header.querySelector('button[aria-label="先頭へ戻る"]')).toBeNull();
 		const homeScrolls = fixture.homeScrolls;
-		(header.querySelector('button[class*=brand]') as HTMLButtonElement).click();
+		(header.querySelector('button[class*=lookBrand]') as HTMLButtonElement).click();
 		expect(router().getCurrentFullPath()).toBe('/hatagoes');
 		expect(fixture.homeScrolls).toBe(homeScrolls + 1);
 	});
@@ -403,7 +753,8 @@ describe('HataGoes common create', () => {
 		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
 		const tab = (label: string) => target.querySelector<HTMLButtonElement>(`nav[aria-label="モバイルアプリ"] button[aria-label="${label}"]`)!;
 		expect(tab('HataGoesホーム').getAttribute('aria-label')).toBe('HataGoesホーム');
-		expect(tab('HataGoesホーム').textContent).not.toContain('ホーム');
+		// 段階6.5：下のナビはキャンバスどおり、いつも名前を出す。
+		expect(tab('HataGoesホーム').textContent).toContain('Today');
 		tab('Hatady').click(); await settle();
 		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatady'));
 		router().pushByPath(hatagoesUrl('/hatady?tab=collection')); await settle();
@@ -415,125 +766,70 @@ describe('HataGoes common create', () => {
 		tab('HataFeed').click(); await settle();
 		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatafeed'));
 		tab('HataGoesホーム').click(); await settle();
-		expect(tab('HataGoesホーム').textContent).toContain('ホーム');
+		expect(tab('HataGoesホーム').textContent).toContain('Today');
 	});
 
-	test('keeps a light Hatask palette while its embedded appearance is still loading', async () => {
+	// 旗鯖fork: 段階6.5。HataGoes の画面と Hatask のシェルは新デザインのテーマの色（旧テーマの data-hatask-theme は付けない）。
+	// Hatady・HataFeed はモックができるまで今までの色と2段の見出し。
+	test('uses the new-design theme for the Home and Hatask shell and keeps Hatady on its own palette', async () => {
+		fixture.appearance = { theme: 'akatsuki', cssVars: { '--surface': '#ffffffd1' } };
 		const target = await mount('/hatagoes');
 		const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
-		expect(shell.dataset.hataskTheme).toBe('akatsuki');
-		expect(shell.dataset.hataskMode).toBe('light');
-		(target.querySelector('nav[aria-label="モバイルアプリ"] button[aria-label="Hatask"]') as HTMLButtonElement).click();
-		await settle();
-		expect(shell.dataset.hataskTheme).toBe('akatsuki');
-		expect(shell.dataset.hataskMode).toBe('light');
-	});
-
-	test.each(['light', 'dark'] as const)('keeps the Christmas %s scene on Home across app navigation and theme changes', async mode => {
-		homeTheme.value = { theme: 'christmas', darkMode: mode === 'dark', autoTheme: false };
-		const target = await mount('/hatagoes');
-		const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
-		const nav = target.querySelector('nav[aria-label="モバイルアプリ"]')!;
+		const nav = () => target.querySelector('nav[aria-label="モバイルアプリ"]')!;
 		for (const width of [390, 1280]) {
 			await resizeShell(target, width);
-			expect(shell.dataset.hataskTheme).toBe('christmas');
-			expect(shell.dataset.hataskMode).toBe(mode);
-			expect(shell.dataset.christmas).toBe('true');
-			expect(target.querySelectorAll('[data-christmas-snow-cap]')).toHaveLength(2);
-			expect(target.querySelector('[data-christmas-effects]')?.getAttribute('data-active')).toBe('true');
-			expect(target.querySelector('[data-christmas-effects]')?.getAttribute('data-animation')).toBe('false');
-			(nav.querySelector('[aria-label="Hatask"]') as HTMLButtonElement).click();
+			expect(shell.dataset.look).toBe('true');
+			expect(shell.dataset.hataskTheme).toBeUndefined();
+			expect(shell.style.getPropertyValue('--hl-bg')).not.toBe('');
+			(nav().querySelector('[aria-label="Hatask"]') as HTMLButtonElement).click();
 			await settle();
-			expect(shell.dataset.christmas).toBe('false');
-			expect(shell.dataset.hataskTheme).toBe('akatsuki');
-			expect(target.querySelector('[data-christmas-effects]')).toBeNull();
-			expect(target.querySelector('[data-christmas-snow-cap]')).toBeNull();
-			(nav.querySelector('[aria-label="HataGoesホーム"]') as HTMLButtonElement).click();
+			expect(shell.dataset.look).toBe('true');
+			expect(shell.dataset.hataskTheme).toBeUndefined();
+			expect(shell.style.getPropertyValue('--surface')).toBe('');
+			(nav().querySelector('[aria-label="Hatady"]') as HTMLButtonElement).click();
+			await settle();
+			expect(shell.dataset.look).toBeUndefined();
+			expect(shell.classList.contains('hatady-scope')).toBe(true);
+			expect(target.querySelector('header button[aria-label="終了"]')).not.toBeNull();
+			(nav().querySelector('[aria-label="HataGoesホーム"]') as HTMLButtonElement).click();
 			await settle();
 		}
-		homeTheme.value = { ...homeTheme.value, theme: 'akatsuki' };
-		await settle();
-		expect(shell.dataset.hataskTheme).toBe('akatsuki');
-		expect(target.querySelector('[data-christmas-effects]')).toBeNull();
-		expect(target.querySelector('[data-christmas-snow-cap]')).toBeNull();
 	});
 
-	test('keeps Christmas mounted when automatic and manual modes return to light', async () => {
-		homeTheme.value = { theme: 'christmas', darkMode: false, autoTheme: true };
+	test('the old Christmas home theme no longer decorates the new-design shell', async () => {
+		homeTheme.value = { theme: 'christmas', darkMode: true, autoTheme: false };
 		const target = await mount('/hatagoes');
 		const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
-		const snow = target.querySelector('[data-christmas-effects]');
-		expect(snow).not.toBeNull();
-		for (const darkMode of [false, true, false]) {
-			store.r.darkMode.value = darkMode;
-			await settle();
-			expect(shell.dataset.hataskMode).toBe(darkMode ? 'dark' : 'light');
-			expect(shell.dataset.hataskTheme).toBe('christmas');
-			expect(target.querySelector('[data-christmas-effects]')).toBe(snow);
-		}
-		store.r.darkMode.value = true;
-		for (const darkMode of [false, true, false]) {
-			homeTheme.value = { theme: 'christmas', darkMode, autoTheme: false };
-			await settle();
-			expect(shell.dataset.hataskMode).toBe(darkMode ? 'dark' : 'light');
-			expect(shell.dataset.hataskTheme).toBe('christmas');
-			expect(target.querySelector('[data-christmas-effects]')).toBe(snow);
-		}
-	});
-
-	test.each([
-		['light', 'light'], ['light', 'dark'], ['dark', 'light'], ['dark', 'dark'],
-	] as const)('keeps independent Home %s and Hatask %s navigation palettes at narrow and wide widths', async (homeMode, appMode) => {
-		store.r.darkMode.value = homeMode === 'dark';
-		fixture.hataskMode = appMode;
-		fixture.appearance = { theme: 'akatsuki', cssVars: {} };
-		const target = await mount('/hatagoes');
-		const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]');
-		if (!shell) throw new Error('Missing HataGoes shell');
-		const nav = shell.querySelector('nav[aria-label="画面一覧"]');
-		const openHatask = target.querySelector<HTMLButtonElement>('nav[aria-label="モバイルアプリ"] button[aria-label="Hatask"]');
-		const home = target.querySelector<HTMLButtonElement>('nav[aria-label="モバイルアプリ"] button[aria-label="HataGoesホーム"]');
-		if (!nav || !openHatask || !home) throw new Error('Missing HataGoes navigation');
 		for (const width of [390, 1280]) {
-			Object.defineProperty(shell, 'clientWidth', { configurable: true, value: width });
-			window.dispatchEvent(new Event('resize'));
-			await settle();
-			expect(shell.dataset.hataskMode).toBe(homeMode);
-			openHatask.click();
-			await settle();
-			expect(shell.dataset.hataskMode).toBe(appMode);
-			expect(nav.closest<HTMLElement>('[data-hatask-mode]')?.dataset.hataskMode).toBe(appMode);
-			expect(shell.dataset.narrow).toBe(String(width <= 850));
-			home.click();
-			await settle();
-			expect(shell.dataset.hataskMode).toBe(homeMode);
+			await resizeShell(target, width);
+			expect(shell.dataset.christmas).toBe('false');
+			expect(target.querySelector('[data-christmas-effects]')).toBeNull();
+			expect(target.querySelector('[data-christmas-snow-cap]')).toBeNull();
 		}
 	});
 
 	test('keeps Home quick actions in their owning apps and Home tab returns to top', async () => {
 		const target = await mount('/hatagoes');
-		for (const action of ['mood', 'water', 'meal', 'reading']) {
+		for (const action of ['mood', 'water', 'meal']) {
 			(target.querySelector(`[data-action="${action}"]`) as HTMLButtonElement).click();
 			await settle();
 		}
-		expect(fixture.homeActions).toEqual(['mood:3', 'water:2026-10-03', 'meal:lunch', 'reading:book']);
-		expect(fixture.homeUsage.mock.calls).toEqual(['mood', 'water', 'meal', 'reading'].map(id => ['owner', id]));
+		// ごはんは記録画面を開くまでの待ちが長い（以前は後ろの読書の操作のぶん待てていた）。
+		await settle();
+		expect(fixture.homeActions).toEqual(['mood:3', 'water:2026-10-03', 'meal:lunch']);
+		expect(fixture.homeUsage.mock.calls).toEqual(['mood', 'water', 'meal'].map(id => ['owner', id]));
 		expect(router().getCurrentFullPath()).toBe('/hatagoes');
 		expect(target.querySelector('[data-hatagoes-mobile-create] form[data-meal-slot="lunch"]')).not.toBeNull();
 		const mobileNav = target.querySelector('nav[aria-label="モバイルアプリ"]')!;
-		for (const app of ['ホーム', 'Hatask', 'Hatady', 'HataFeed']) expect(mobileNav.textContent).toContain(app);
+		for (const app of ['Today', 'Hatask', 'Hatady', 'HataFeed']) expect(mobileNav.textContent).toContain(app);
 		expect(mobileNav.textContent).not.toContain('HataIgo');
 		expect(mobileNav.querySelector('button[aria-label="作成を閉じる"]')).not.toBeNull();
 		expect(mobileNav.parentElement?.querySelector(':scope > button[aria-label="作成を閉じる"]')).toBeNull();
 		(target.querySelector('nav[aria-label="モバイルアプリ"] button[aria-label="HataGoesホーム"]') as HTMLButtonElement).click();
 		expect(fixture.homeScrolls).toBe(1);
-		expect(target.querySelector('[data-home-active]')?.getAttribute('data-record-revision')).toBe('1');
-		(target.querySelector('button[aria-label="再読み込み"]') as HTMLButtonElement).click();
-		await settle();
-		expect(target.querySelector('[data-home-active]')?.getAttribute('data-record-revision')).toBe('1');
 	});
 
-	test.each(['mood', 'water', 'meal', 'reading', 'todo'])('does not count a failed %s action as home usage', async action => {
+	test.each(['mood', 'water', 'meal', 'todo'])('does not count a failed %s action as home usage', async action => {
 		fixture.failHomeActions = true;
 		const target = await mount('/hatagoes');
 		(target.querySelector(`[data-action="${action}"]`) as HTMLButtonElement).click();
@@ -541,7 +837,7 @@ describe('HataGoes common create', () => {
 		expect(fixture.homeUsage).not.toHaveBeenCalled();
 	});
 
-	test.each(['mood', 'water', 'meal', 'reading', 'todo'])('counts %s only once after its owning app accepts the pending operation', async action => {
+	test.each(['mood', 'water', 'meal', 'todo'])('counts %s only once after its owning app accepts the pending operation', async action => {
 		let finish: (() => void) | undefined;
 		fixture.pendingHomeAction = new Promise<void>(resolve => { finish = resolve; });
 		const target = await mount('/hatagoes');
@@ -557,34 +853,64 @@ describe('HataGoes common create', () => {
 	test('keeps one plus button in the third mobile tab on Home and app screens', async () => {
 		const target = await mount('/hatagoes');
 		const nav = target.querySelector('nav[aria-label="モバイルアプリ"]')!;
-		const labels = () => [...nav.querySelectorAll(':scope > button')].map(item => item.getAttribute('aria-label'));
+		const labels = () => [...nav.querySelectorAll('button')].map(item => item.getAttribute('aria-label'));
+		// 利用者の指摘（2026-11-17）：ホームの＋は Timeline のタブのときだけ「投稿する」（投稿シート）。Today とアプリの画面では「作成」。
 		expect(labels()).toEqual(['HataGoesホーム', 'Hatask', '作成', 'Hatady', 'HataFeed']);
 		const plus = nav.querySelector<HTMLButtonElement>('button[aria-label="作成"]')!;
+		button(target.querySelector<HTMLElement>('[data-shell-case]')!, 'Timeline').click(); await settle();
+		expect(nav.querySelector('button[aria-label="投稿する"]')).toBe(plus);
 		(nav.querySelector('button[aria-label="Hatask"]') as HTMLButtonElement).click(); await settle();
 		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatask'));
 		expect(nav.querySelector('button[aria-label="作成"]')).toBe(plus);
 		expect(labels()).toEqual(['HataGoesホーム', 'Hatask', '作成', 'Hatady', 'HataFeed']);
 		(nav.querySelector('button[aria-label="HataGoesホーム"]') as HTMLButtonElement).click(); await settle();
-		expect(nav.querySelector('button[aria-label="作成"]')).toBe(plus);
-		expect(nav.parentElement?.querySelector(':scope > button[aria-label="作成"]')).toBeNull();
+		expect(nav.querySelector('button[aria-label="投稿する"]')).toBe(plus);
+		expect(nav.parentElement?.querySelector(':scope > button[aria-label="投稿する"]')).toBeNull();
 		expect(nav.querySelector('button[aria-label="HataIgo"]')).toBeNull();
 	});
-	test('opens both other apps on mobile Home and resets their disclosure state on reopening', async () => {
+
+	test('the phone home ＋ opens the create menu on Today and the post sheet on Timeline', async () => {
 		const target = await mount('/hatagoes');
-		await showCreate(target);
-		const disclosure = (label: string) => button(window.document.body.querySelector('[role="dialog"]')!, label);
-		for (const label of ['Hatady', 'HataFeed']) expect(disclosure(label).getAttribute('aria-expanded')).toBe('true');
-		disclosure('Hatady').click();
-		await settle();
-		expect(disclosure('Hatady').getAttribute('aria-expanded')).toBe('false');
-		expect(disclosure('HataFeed').getAttribute('aria-expanded')).toBe('true');
-		(target.querySelector('[aria-label="作成を閉じる"]') as HTMLButtonElement).click();
-		await settle();
-		await showCreate(target);
-		for (const label of ['Hatady', 'HataFeed']) expect(disclosure(label).getAttribute('aria-expanded')).toBe('true');
+		const plus = () => target.querySelector<HTMLButtonElement>('nav[aria-label="モバイルアプリ"] button[aria-label="作成"], nav[aria-label="モバイルアプリ"] button[aria-label="投稿する"]')!;
+		plus().click(); await settle();
+		expect(fixture.openCompose).not.toHaveBeenCalled();
+		expect(target.querySelector('[data-hatagoes-mobile-create]')).not.toBeNull();
+		target.querySelector<HTMLButtonElement>('button[aria-label="作成を閉じる"]')!.click(); await settle();
+		await vi.waitFor(() => expect(target.querySelector('[data-hatagoes-mobile-create]')).toBeNull());
+		button(target.querySelector<HTMLElement>('[data-shell-case]')!, 'Timeline').click(); await settle();
+		plus().click(); await settle();
+		expect(fixture.openCompose).toHaveBeenCalledOnce();
+	});
+
+	// 利用者の指摘（2026-11-17）：投稿シートを開いたままほかの画面へ移るとき、入力中なら破棄してよいか確かめてから閉じる。
+	test('leaving Home with the post sheet open asks before discarding typed text', async () => {
+		const target = await mount('/hatagoes');
+		const nav = target.querySelector('nav[aria-label="モバイルアプリ"]')!;
+		fixture.composeOpen = true;
+		fixture.composeDirty = true;
+		fixture.confirm.mockResolvedValueOnce({ canceled: true });
+		(nav.querySelector('button[aria-label="Hatask"]') as HTMLButtonElement).click(); await settle();
+		expect(fixture.confirm).toHaveBeenCalledOnce();
+		expect(fixture.confirm.mock.calls[0][0].text).toBe('入力中の内容は破棄されます。移動しますか？');
+		expect(router().getCurrentFullPath()).toBe('/hatagoes');
+		expect(fixture.closeCompose).not.toHaveBeenCalled();
+		fixture.confirm.mockResolvedValueOnce({ canceled: false });
+		(nav.querySelector('button[aria-label="Hatask"]') as HTMLButtonElement).click(); await settle();
+		expect(fixture.closeCompose).toHaveBeenCalledWith(true);
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatask'));
+	});
+
+	test('leaving Home with an empty post sheet closes it without asking', async () => {
+		const target = await mount('/hatagoes');
+		fixture.composeOpen = true;
+		fixture.composeDirty = false;
+		(target.querySelector('header button[aria-label="通知"]') as HTMLButtonElement).click(); await settle();
+		expect(fixture.confirm).not.toHaveBeenCalled();
+		expect(fixture.closeCompose).toHaveBeenCalledWith(false);
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('notifications'));
 	});
 	test('empty plus-menu pins expand on demand and collapse when reopening the menu after editing', async () => {
-		const target = await mount('/hatagoes');
+		const target = await mount(hatagoesUrl('/hatask?tab=mood'));
 		const dialog = await showCreate(target);
 		const label = '＋メニューに表示する項目';
 		const disclosure = button(dialog, label);
@@ -605,7 +931,7 @@ describe('HataGoes common create', () => {
 		expect(button(await showCreate(target), label).getAttribute('aria-expanded')).toBe('false');
 	});
 	test('loaded pins appear immediately and removing the last pin restores the collapsed heading', async () => {
-		const target = await mount('/hatagoes');
+		const target = await mount(hatagoesUrl('/hatask?tab=mood'));
 		const dialog = await showCreate(target);
 		const label = '＋メニューに表示する項目';
 		expect(button(dialog, label).getAttribute('aria-expanded')).toBe('false');
@@ -621,11 +947,11 @@ describe('HataGoes common create', () => {
 		expect(dialog.querySelector('button[aria-label="＋メニューに表示する項目を編集"]')).toBeNull();
 	});
 	test('joins the mobile create panel to the bottom nav and reuses the same plus button to close it', async () => {
-		const target = await mount('/hatagoes');
+		const target = await mount(hatagoesUrl('/hatask?tab=mood'));
 		const nav = target.querySelector<HTMLElement>('nav[aria-label="モバイルアプリ"]')!.parentElement!;
 		const plus = nav.querySelector<HTMLButtonElement>('button[aria-label="作成"]')!;
-		expect(plus.parentElement).toBe(nav.querySelector('nav[aria-label="モバイルアプリ"]'));
-		expect(plus).toBe(nav.querySelector('nav[aria-label="モバイルアプリ"]')?.querySelectorAll(':scope > button')[2]);
+		expect(plus.closest('nav')).toBe(nav.querySelector('nav[aria-label="モバイルアプリ"]'));
+		expect(plus).toBe(nav.querySelector('nav[aria-label="モバイルアプリ"]')?.querySelectorAll('button')[2]);
 		plus.click();
 		await settle();
 		const panel = target.querySelector<HTMLElement>('[data-hatagoes-mobile-create]');
@@ -644,7 +970,7 @@ describe('HataGoes common create', () => {
 	});
 
 	test('cancels a mobile close when plus is pressed again and closes with Escape', async () => {
-		const target = await mount('/hatagoes');
+		const target = await mount(hatagoesUrl('/hatask?tab=mood'));
 		const nav = target.querySelector<HTMLElement>('nav[aria-label="モバイルアプリ"]')!.parentElement!;
 		const plus = nav.querySelector<HTMLButtonElement>('button[aria-label="作成"]')!;
 		plus.click(); await settle();
@@ -662,7 +988,8 @@ describe('HataGoes common create', () => {
 		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
 		const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
 		const header = shell.querySelector<HTMLElement>('header')!;
-		const screens = shell.querySelector<HTMLElement>('nav[aria-label="画面一覧"]')!;
+		// 段階6.5：スマホの Hatask では、見出しの下の入れ物（data-shell-case）が2段目にあたる。
+		const screens = shell.querySelector<HTMLElement>('[data-shell-case]')!;
 		const nav = shell.querySelector<HTMLElement>('nav[aria-label="モバイルアプリ"]')!.parentElement!;
 		Object.defineProperty(shell, 'clientWidth', { configurable: true, value: 400 });
 		Object.defineProperty(shell, 'clientHeight', { configurable: true, value: 300 });
@@ -674,6 +1001,8 @@ describe('HataGoes common create', () => {
 		(nav.querySelector('button[aria-label="作成"]') as HTMLButtonElement).click();
 		await settle();
 		expect(shell.querySelector<HTMLElement>('[data-hatagoes-mobile-create] > div')?.style.maxHeight).toBe('78px');
+		button(shell.querySelector<HTMLElement>('[data-hatagoes-mobile-create]')!, 'ToDo').click();
+		await settle();
 		const surface = fixture.created.at(-1)?.surface;
 		if (!surface) throw new Error('Missing inline create surface');
 		const draft = window.document.createElement('input');
@@ -722,20 +1051,24 @@ describe('HataGoes common create', () => {
 		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('settings'));
 	});
 
-	test('uses the Hatask palette in the settings choice popup', async () => {
+	// 段階6.5：Hatask の中の歯車はキャンバスどおり「Hataskの設定」。選択のポップアップを挟まずに開く。
+	test('opens the Hatask settings directly from the gear inside Hatask', async () => {
 		const target = await mount(hatagoesUrl('/hatask'));
-		(target.querySelector('button[aria-label="設定"]') as HTMLButtonElement).click();
-		await settle();
-		const choice = window.document.body.querySelector<HTMLElement>('[aria-label="設定の選択"]')!;
-		expect(choice.dataset.hataskTheme).toBe('akatsuki');
-		expect(choice.dataset.hataskMode).toBe('light');
-		expect(button(choice, 'Hatask の設定').querySelector('i[aria-hidden="true"]')).not.toBeNull();
+		for (const width of [390, 1280]) {
+			await resizeShell(target, width);
+			fixture.settingsCalls.length = 0;
+			(target.querySelector('header button[aria-label="Hataskの設定"]') as HTMLButtonElement).click();
+			await settle();
+			expect(window.document.body.querySelector('[aria-label="設定の選択"]')).toBeNull();
+			expect(fixture.settingsCalls).toEqual(['hatask']);
+		}
 	});
 
+	// 再読み込みのボタンはキャンバスの見出しに無いので、今は2段のままの Hatady・HataFeed にだけ残る。
 	test('holds a single refresh until the app bridge finishes and keeps the existing notice queue', async () => {
 		let finish!: () => void;
 		fixture.pendingRefresh = new Promise<void>(resolve => { finish = resolve; });
-		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
+		const target = await mount(hatagoesUrl('/hatady?tab=home'));
 		const context = getNotificationPageContext();
 		expect(context).toBeDefined();
 		context?.enqueueStatus('保存しました');
@@ -744,7 +1077,7 @@ describe('HataGoes common create', () => {
 		await settle();
 		expect(fixture.refreshCount).toBe(1);
 		expect(refresh.disabled).toBe(true);
-		(target.querySelector('button[aria-label="Hatady"]') as HTMLButtonElement).click();
+		(target.querySelector('button[aria-label="HataFeed"]') as HTMLButtonElement).click();
 		await settle();
 		expect(getNotificationPageContext()).toBe(context);
 		expect(context?.items.value[0]?.source).toBe('status');
@@ -767,20 +1100,28 @@ describe('HataGoes common create', () => {
 		expect(context.items.value[0]).toMatchObject({ source: 'status', message: '更新しました' });
 		expect(context.surface.value?.target.value?.isConnected).toBe(true);
 	});
-	test('moves the mobile notification host between its fallback and central capsule without changing the outer navigation', async () => {
+	// 段階6.5：スマホのホームと Hatask は見出しの下の入れ物で通知を見せる。入れ物の無い画面（設定など）は見出しの下の控え、
+	// 2段のままの Hatady は今までどおり画面タブの入れ物。
+	test('moves the mobile notification host between the new case, its fallback and the legacy capsule', async () => {
 		const target = await mount('/hatagoes');
 		const context = getNotificationPageContext()!;
-		const screenNav = target.querySelector('nav[aria-label="画面一覧"]');
-		const fallback = context.surface.value?.outline.value;
-		expect(fallback).not.toBe(screenNav);
-		expect(fallback?.contains(context.surface.value?.target.value ?? null)).toBe(true);
-		expect(screenNav?.contains(fallback ?? null)).toBe(true);
+		const outline = () => context.surface.value?.outline.value ?? null;
+		const host = () => context.surface.value?.target.value ?? null;
+		const homeCase = outline();
+		expect(target.querySelector('[data-shell-case]')?.contains(homeCase)).toBe(true);
+		expect(homeCase?.contains(host())).toBe(true);
+		router().pushByPath(hatagoesUrl('settings'));
+		await settle();
+		const fallback = outline();
+		expect(fallback).not.toBe(homeCase);
+		expect(target.querySelector('header')?.contains(fallback)).toBe(true);
+		expect(fallback?.contains(host())).toBe(true);
 		(target.querySelector('button[aria-label="Hatady"]') as HTMLButtonElement).click();
 		await settle();
-		const central = context.surface.value?.outline.value;
+		const central = outline();
 		expect(central).not.toBe(fallback);
-		expect(central?.contains(context.surface.value?.target.value ?? null)).toBe(true);
-		expect(screenNav?.contains(central ?? null)).toBe(true);
+		expect(central?.contains(host())).toBe(true);
+		expect(target.querySelector('nav[aria-label="画面一覧"]')?.contains(central)).toBe(true);
 	});
 	test('pauses a mobile notice only while a mouse is over its actual notification surface', async () => {
 		const target = await mount(hatagoesUrl('/hatafeed?tab=home'));
@@ -954,9 +1295,10 @@ describe('HataGoes common create', () => {
 		expect(date?.querySelector('[data-pane-date]')).toBeTruthy();
 		target.querySelector<HTMLButtonElement>('button[aria-label="Hatask"]')?.click();
 		await settle();
-		expect(nav?.dataset.hatady).toBe('false');
-		expect(actions?.style.display).toBe('none');
-		expect(date?.style.display).toBe('none');
+		// 段階6.5：Hatask は新しい見出しなので、Hatady の2段の見出し（日付・記録の置き場）ごと外れる。
+		expect(nav?.isConnected).toBe(false);
+		expect(target.querySelector('[class*=hatadyActions]')).toBeNull();
+		expect(target.querySelector('[class*=hatadyDate]')).toBeNull();
 	});
 
 	test('background layout follows the actual shell width when resizing across the mobile boundary', async () => {
@@ -1017,36 +1359,63 @@ describe('HataGoes common create', () => {
 		expect(target.querySelector('nav[aria-label="画面一覧"] button[aria-label="戻る"]')).not.toBeNull();
 	});
 
-	test('uses the two-row mobile Hatask navigation only for its capsule view', async () => {
+	// 旗鯖fork: 段階6.5。Hatask の画面タブは、スマホでは見出しの下の入れ物、PC では見出しの真ん中の入れ物（キャンバス）。
+	// 田ボタン（全てのアプリ）は置かず、支援情報・スタッフの画面はスマホでは入れ物の端、PC では見出しの右に置く。
+	test('puts the Hatask screens in the case below the phone header and in the PC header case', async () => {
 		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
-		const shell = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
-		const nav = shell.querySelector<HTMLElement>('nav[aria-label="画面一覧"]')!;
-		Object.defineProperty(shell, 'clientWidth', { configurable: true, value: 320 });
-		window.dispatchEvent(new Event('resize'));
-		await settle();
-		expect(nav.dataset.mobileHatask).toBe('true');
-		for (const label of ['戻る', '全てのアプリ', '支援情報', 'モデレーション']) {
-			const actions = nav.querySelectorAll<HTMLButtonElement>(`:scope > button[aria-label="${label}"]`);
-			expect(actions).toHaveLength(1);
-		}
-		expect(nav.querySelector('button[aria-label="ToDo"]')?.getAttribute('aria-current')).toBe('page');
-		(target.querySelector('button[aria-label="Hatady"]') as HTMLButtonElement).click();
-		await settle();
-		expect(nav.dataset.mobileHatask).toBe('false');
-		(target.querySelector('button[aria-label="Hatask"]') as HTMLButtonElement).click();
-		await settle();
-		expect(nav.dataset.mobileHatask).toBe('true');
-		Object.defineProperty(shell, 'clientWidth', { configurable: true, value: 1000 });
-		window.dispatchEvent(new Event('resize'));
-		await settle();
-		expect(nav.dataset.mobileHatask).toBe('false');
+		await resizeShell(target, 320);
+		const mobileCase = target.querySelector<HTMLElement>('[data-shell-case]')!;
+		const screens = mobileCase.querySelector<HTMLElement>('nav[aria-label="画面一覧"]')!;
+		expect(screens.querySelector('button[aria-label="ToDo"]')?.getAttribute('aria-current')).toBe('page');
+		expect(screens.querySelector('button[aria-label="ToDo"]')?.textContent).toBe('ToDo');
+		expect(screens.querySelector('button[aria-label="カレンダー"]')?.textContent).toBe('');
+		for (const label of ['支援情報', 'モデレーション']) expect(screens.querySelectorAll(`:scope > button[aria-label="${label}"]`)).toHaveLength(1);
+		expect(target.querySelector('button[aria-label="全てのアプリ"]')).toBeNull();
+		const header = target.querySelector('header')!;
+		expect(header.querySelector('h1')?.textContent).toBe('Hatask');
+		expect(Array.from(header.querySelectorAll('button'), item => item.getAttribute('aria-label'))).toEqual(['もどる', 'さがす', '通知', 'Hataskの設定']);
+		await resizeShell(target, 1280);
+		expect(target.querySelector('[data-shell-case]')).toBeNull();
+		const desktop = header.querySelector<HTMLElement>('nav[aria-label="画面一覧"]')!;
+		expect(desktop.querySelector('button[aria-label="ToDo"]')?.getAttribute('aria-current')).toBe('page');
+		// 選んでいないタブはアイコンだけ（Hatady・HataFeed の画面タブにそろえる）
+		expect(desktop.querySelector('button[aria-label="カレンダー"]')?.textContent).toBe('');
+		// 実機で見出しの右に置くと横の入れ物に重なったので、PC でも画面タブの入れ物の端に置く。
+		expect(desktop.querySelector(':scope > button[aria-label="支援情報"]')).not.toBeNull();
+		expect(desktop.querySelector(':scope > button[aria-label="モデレーション"]')).not.toBeNull();
+		expect(Array.from(header.querySelectorAll('[class*=lookRight] > button'), item => item.getAttribute('aria-label'))).toEqual(['さがす', '通知', '作成', 'Hataskの設定']);
+		expect([...header.querySelectorAll('button')].some(item => item.textContent?.trim() === '投稿する')).toBe(false);
 	});
 
-	test.each([
-	[hatagoesUrl('/hatask?tab=todo'), 'Hatask', hatagoesUrl('/hatask')],
-	[hatagoesUrl('/hatafeed?tab=issues'), 'HataFeed', hatagoesUrl('/hatafeed')],
-	['/hatagoes?view=settings', 'HataGoes', '/hatagoes'],
-])('header brand returns from %s to its owning Home', async (path, label, home) => {
+	// Hatask を開いているときだけ、画面タブの横にほかの行き先（ホーム・Hatady・HataFeed）の入れ物が伸びて出る（利用者の裁定 2026-11-17）。
+	test('opens the side case of other destinations only while Hatask is open on the PC', async () => {
+		const target = await mount('/hatagoes');
+		await resizeShell(target, 1280);
+		const side = () => target.querySelector<HTMLElement>('header [data-open]')!;
+		const labels = () => Array.from(side().querySelectorAll('button'), item => item.getAttribute('aria-label'));
+		expect(side().dataset.open).toBe('false');
+		expect(side().hasAttribute('inert')).toBe(true);
+		(target.querySelector('header nav[aria-label="アプリ"] button[aria-label="Hatask"]') as HTMLButtonElement).click();
+		await settle();
+		expect(side().dataset.open).toBe('true');
+		expect(side().hasAttribute('inert')).toBe(false);
+		expect(labels()).toEqual(['HataGoesホーム', 'Hatady', 'HataFeed']);
+		if (!$i) throw new Error('Missing mock account');
+		$i.isAdmin = false;
+		($i.policies as Record<string, unknown>).canAccessHataFeed = false;
+		try {
+			cleanup?.();
+			const limited = await mount(hatagoesUrl('/hatask'));
+			await resizeShell(limited, 1280);
+			expect(Array.from(limited.querySelectorAll('header [data-open] button'), item => item.getAttribute('aria-label'))).toEqual(['HataGoesホーム', 'Hatady']);
+			(limited.querySelector('header [data-open] button[aria-label="Hatady"]') as HTMLButtonElement).click();
+			await settle();
+			expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatady'));
+		} finally { ($i.policies as Record<string, unknown>).canAccessHataFeed = true; }
+	});
+
+	test('header brand returns from the legacy HataFeed header to its owning Home', async () => {
+		const path = hatagoesUrl('/hatafeed?tab=issues');
 		const target = await mount(path);
 		for (const width of [320, 390, 850, 851, 1280]) {
 			await resizeShell(target, width);
@@ -1055,11 +1424,34 @@ describe('HataGoes common create', () => {
 			const header = target.querySelector('header');
 			const brand = header?.querySelector<HTMLButtonElement>('button[class*=brand]');
 			if (!header || !brand) throw new Error('Missing HataGoes header brand');
-			expect(brand.getAttribute('aria-label')).toBe(label);
+			expect(brand.getAttribute('aria-label')).toBe('HataFeed');
 			for (const action of ['終了', '横断検索', '3アプリの通知', '設定', '再読み込み']) {
 				expect(header.querySelectorAll(`button[aria-label="${action}"]`)).toHaveLength(1);
 			}
 			brand.click();
+			await settle();
+			expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatafeed'));
+		}
+	});
+
+	test.each([
+		[hatagoesUrl('/hatask?tab=todo'), 'Hatask', hatagoesUrl('/hatask')],
+		['/hatagoes?view=settings', 'HataGoes', '/hatagoes'],
+	])('the new header names %s and its PC brand returns to its owning Home', async (path, label, home) => {
+		const target = await mount(path);
+		for (const width of [320, 390, 850, 851, 1280]) {
+			await resizeShell(target, width);
+			router().pushByPath(path);
+			await settle();
+			const header = target.querySelector('header')!;
+			const brand = header.querySelector<HTMLButtonElement>('button[class*=lookBrand]');
+			if (width <= 850) {
+				expect(brand).toBeNull();
+				expect(header.querySelector('h1')?.textContent).toBe(label);
+				continue;
+			}
+			expect(brand?.getAttribute('aria-label')).toBe(label);
+			brand?.click();
 			await settle();
 			expect(router().getCurrentFullPath()).toBe(home);
 		}
@@ -1072,27 +1464,27 @@ describe('HataGoes common create', () => {
 			expect(screens.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
 		}
 		expect(screens.querySelector('button[aria-label="おはな"]')).toBeNull();
-		expect(screens.querySelector('button[aria-label="レシピ"]')?.className).toContain('temporaryScreen');
+		expect(screens.querySelector('button[aria-label="レシピ"]')?.className).toContain('lookTemporary');
 	});
 
 	test('shows a current Hatask tool as a temporary tab', async () => {
 		const target = await mount(hatagoesUrl('/hatask/emotion-analysis'));
 		const screen = target.querySelector('nav[aria-label="画面一覧"] button[aria-label="HATAlyze"]');
 		expect(screen?.getAttribute('aria-current')).toBe('page');
-		expect(screen?.className).toContain('temporaryScreen');
+		expect(screen?.className).toContain('lookTemporary');
 	});
 
-	test('scrolls the capsule horizontally when the selected tab is out of view', async () => {
+	// 段階6.5：スマホの Hatask の画面タブはキャンバスどおり、選んだタブだけが伸びて名前を出す（横に送らず、1列に収める）。
+	test('the phone Hatask tabs show the name only on the selected tab', async () => {
 		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
-		const capsule = target.querySelector<HTMLElement>('nav[aria-label="画面一覧"] > div > div > div')!;
-		const meal = capsule.querySelector<HTMLButtonElement>('button[aria-label="ごはん"]')!;
-		Object.defineProperty(capsule, 'clientWidth', { configurable: true, value: 100 });
-		capsule.getBoundingClientRect = () => ({ left: 0, right: 100 } as DOMRect);
-		meal.getBoundingClientRect = () => ({ left: 125, right: 180 } as DOMRect);
-		capsule.scrollTo = vi.fn();
-		meal.click();
+		await resizeShell(target, 390);
+		const screens = target.querySelector<HTMLElement>('[data-shell-case] nav[aria-label="画面一覧"]')!;
+		const named = () => [...screens.querySelectorAll('button')].filter(item => item.textContent?.trim()).map(item => item.getAttribute('aria-label'));
+		expect(named()).toEqual(['ToDo']);
+		screens.querySelector<HTMLButtonElement>('button[aria-label="ごはん"]')!.click();
 		await settle();
-		expect(capsule.scrollTo).toHaveBeenCalledWith({ left: 84, behavior: 'smooth' });
+		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatask?tab=meal'));
+		expect(named()).toEqual(['ごはん']);
 	});
 
 	test.each(['admin', 'moderator', 'user'])('keeps staff access and places Hatady moderation inside its capsule for %s', async role => {
@@ -1100,14 +1492,16 @@ describe('HataGoes common create', () => {
 		$i.isAdmin = role === 'admin';
 		$i.isModerator = role === 'moderator';
 		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
-		const nav = target.querySelector('nav[aria-label="画面一覧"]')!;
-		const hataskModeration = nav.querySelector('button[aria-label="モデレーション"]');
+		const hataskNav = target.querySelector('nav[aria-label="画面一覧"]')!;
+		const hataskModeration = hataskNav.querySelector('button[aria-label="モデレーション"]');
 		if (role === 'user') expect(hataskModeration).toBeNull();
-		else expect(hataskModeration?.parentElement).toBe(nav);
-		expect(nav.querySelector('button[aria-label="支援管理"]')).toBeNull();
+		else expect(hataskModeration?.parentElement).toBe(hataskNav);
+		expect(hataskNav.querySelector('button[aria-label="支援管理"]')).toBeNull();
 		expect(target.querySelector('button[aria-label="スタッフ画面"]')).toBeNull();
 		(target.querySelector('button[aria-label="Hatady"]') as HTMLButtonElement).click();
 		await settle();
+		// Hatady は2段の見出しのまま。Hatask の入れ物とは別の要素になる。
+		const nav = target.querySelector('nav[aria-label="画面一覧"]')!;
 		const capsule = nav.querySelector('[class*=screenCapsuleSlot] [class*=screenCapsule]');
 		const moderation = nav.querySelector<HTMLButtonElement>('button[aria-label="管理"]');
 		expect(capsule?.querySelectorAll('button')).toHaveLength(role === 'user' ? 4 : 5);
@@ -1126,9 +1520,10 @@ describe('HataGoes common create', () => {
 		expect(nav.querySelector('button[aria-label="支援管理"]')).toBeNull();
 	});
 
+	// 段階6.5：田ボタンを外したので、Hatask のすべてのアプリへは Hatask ホームの「ALL」（openAllApps）から入る。
 	test('includes the existing Hatask moderation tab in the Hatask app directory', async () => {
 		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
-		(target.querySelector('nav[aria-label="画面一覧"] button[aria-label="全てのアプリ"]') as HTMLButtonElement).click();
+		(target.querySelector('[data-open-all-apps]') as HTMLButtonElement).click();
 		await settle();
 		const picker = window.document.body.querySelector('[role="dialog"][aria-labelledby="hatagoes-screens-heading"]')!;
 		expect(picker.querySelector('button[aria-label="Hatask モデレーション"]')).not.toBeNull();
@@ -1143,17 +1538,20 @@ describe('HataGoes common create', () => {
 		expect(window.document.body.querySelector('#hatagoes-screens-heading')?.textContent).toBe('Hatady の全てのアプリ');
 	});
 
-	test('does not carry a captured dark canvas into a light Hatask overlay', async () => {
+	// 段階6.5：Hatask のシェルとポップアップは、アプリが知らせる旧テーマの色ではなく新デザインのテーマの色を使う。
+	test('does not carry the Hatask app colors into the new-design shell or its overlay', async () => {
 		fixture.appearance = { theme: 'akatsuki', cssVars: { '--bg': 'oklab(0.1 0 0)', '--bg-image': 'linear-gradient(#111, #222)', '--surface': '#ffffffd1', '--fg': '#2b1f2c' } };
 		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
 		const root = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
-		expect(root.style.getPropertyValue('--bg')).toBe('');
-		expect(root.style.getPropertyValue('--bg-image')).toBe('');
-		expect(root.style.getPropertyValue('--surface')).toBe('#ffffffd1');
-		(target.querySelector('button[aria-label="全てのアプリ"]') as HTMLButtonElement).click();
+		for (const name of ['--bg', '--bg-image', '--surface', '--fg']) expect(root.style.getPropertyValue(name)).toBe('');
+		expect(root.style.getPropertyValue('--hl-panel')).not.toBe('');
+		(target.querySelector('[data-open-all-apps]') as HTMLButtonElement).click();
 		await settle();
-		const overlay = window.document.body.querySelector('#hatagoes-screens-heading')?.closest<HTMLElement>('[data-hatask-theme="akatsuki"]');
-		expect(overlay?.style.getPropertyValue('--bg')).toBe('');
+		const overlay = window.document.body.querySelector('#hatagoes-screens-heading')?.closest<HTMLElement>('[data-look="true"]');
+		expect(overlay).not.toBeNull();
+		expect(overlay?.dataset.hataskTheme).toBeUndefined();
+		expect(overlay?.style.getPropertyValue('--surface')).toBe('');
+		expect(overlay?.style.getPropertyValue('--hl-panel')).toBe(root.style.getPropertyValue('--hl-panel'));
 	});
 	test('uses short HataFeed screen names while the brand names the app', async () => {
 		const target = await mount(hatagoesUrl('/hatafeed?tab=home'));
@@ -1219,8 +1617,9 @@ describe('HataGoes common create', () => {
 		expect(fixture.popupClosed).toHaveBeenCalledOnce();
 	});
 
+	// 段階6.5：Hatady などの2段の見出しでは、今までどおりダイアログで閉じる確認をする。
 	test('mobile exit confirmation can be cancelled and returns focus', async () => {
-		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
+		const target = await mount(hatagoesUrl('/hatady?tab=home'));
 		const trigger = target.querySelector<HTMLButtonElement>('button[aria-label="終了"]')!;
 		trigger.click();
 		await settle();
@@ -1248,14 +1647,14 @@ describe('HataGoes common create', () => {
 		active.value = true;
 		await settle();
 		expect(target.querySelector('[data-home-active]')?.getAttribute('data-home-active')).toBe('false');
-		(target.querySelector('header button[class*=brand]') as HTMLButtonElement).click();
+		(target.querySelector('nav[aria-label="モバイルアプリ"] button[aria-label="Hatask"]') as HTMLButtonElement).click();
 		await settle();
 		expect(router().getCurrentFullPath()).toBe(hatagoesUrl('/hatask'));
 		expect(target.querySelector('[data-home-active]')?.getAttribute('data-home-active')).toBe('false');
 	});
 
 	test('opens mood and meal pages from the common button without quick capture', async () => {
-		const target = await mount('/hatagoes');
+		const target = await mount(hatagoesUrl('/hatask?tab=mood'));
 		for (const [label, kind] of [['予定', 'event'], ['ToDo', 'todo']]) {
 			const dialog = await showCreate(target);
 			button(dialog, label).click();
@@ -1283,17 +1682,21 @@ describe('HataGoes common create', () => {
 			{ app: 'hatask', kind: 'cooking', label: '料理' },
 			{ app: 'hatask', kind: 'recipe', label: 'レシピ' },
 		]));
-		const target = await mount('/hatagoes');
+		// 最近使った作成はアプリの外の作成メニューに出る。ホームの＋は投稿シートなので、設定の画面の下の＋から開く。
+		const target = await mount('/hatagoes?view=settings');
 		const dialog = await showCreate(target);
 		const recent = [...dialog.querySelectorAll('button')].filter(item => item.textContent?.trim() === 'Hatask · レシピ');
 		expect(recent).toHaveLength(1);
 		expect([...dialog.querySelectorAll('button')].some(item => item.textContent?.trim() === 'Hatask · 料理')).toBe(false);
 	});
 
-	test('opens the current ToDo form directly inside the common sheet and cancels it on close', async () => {
+	test('opens the ToDo form chosen from the common sheet and cancels it on close', async () => {
 		const original = hatagoesUrl('/hatask?tab=todo');
 		const target = await mount(original);
 		const dialog = await showCreate(target);
+		expect(fixture.created).toEqual([]);
+		button(dialog, 'ToDo').click();
+		await settle();
 		const captured = fixture.created[0];
 		expect(captured.kind).toBe('todo');
 		expect(captured.surface?.isConnected).toBe(true);
@@ -1309,12 +1712,11 @@ describe('HataGoes common create', () => {
 		expect(window.document.activeElement?.getAttribute('aria-label')).toBe('作成');
 	});
 
+	// 段階6.5：× は HataGoes のホームと、2段の見出しのままの Hatady・HataFeed にある（Hatask は「もどる」）。
 	test('late bridge registration after exit cannot create or change the exit URL', async () => {
 		fixture.delayedApps.add('hatady');
-		const target = await mount(hatagoesUrl('/hatask?tab=todo'));
+		const target = await mount(hatagoesUrl('/hatady?tab=home'));
 		const dialog = await showCreate(target);
-		button(dialog, 'Hatady').click();
-		await settle();
 		button(dialog, '記録').click();
 		await settle();
 		expect(fixture.registrations.has('hatady')).toBe(true);
@@ -1330,8 +1732,8 @@ describe('HataGoes common create', () => {
 
 	test('aborts the AbortSignal passed to an in-flight bridge on exit', async () => {
 		fixture.pendingCreate = new Promise<void>(() => {});
-		const target = await mount(hatagoesUrl('/hatask?tab=cal'));
-		await showCreate(target);
+		const target = await mount(hatagoesUrl('/hatady?tab=home'));
+		button(await showCreate(target), '記録').click();
 		await settle();
 		expect(fixture.created).toHaveLength(1);
 		const signal = fixture.created[0].signal;

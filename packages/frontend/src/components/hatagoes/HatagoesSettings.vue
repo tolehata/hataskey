@@ -4,24 +4,10 @@
 	<header :class="$style.header"><h1>HataGoes 設定</h1><p>ホームの見た目と、よく使う画面を整えます。</p></header>
 	<p v-if="!ready" :class="$style.status">設定を読み込んでいます。</p>
 	<p v-if="error" :class="$style.error" role="alert">設定を取得・保存できませんでした。<button type="button" @click="emit('retry')">再試行</button></p>
-	<section v-if="matches(...HATAGOES_HOME_THEME_SEARCH_TERMS)" :class="[$style.panel, $style.themePanel]" aria-label="ホーム専用テーマ">
-		<div :class="$style.panelHeader"><div><h2>ホーム専用テーマ</h2><p>HataGoes のホームだけに適用されます。</p></div><i class="ti ti-palette" aria-hidden="true"></i></div>
-		<div :class="$style.carousel" role="group" aria-label="ホームのデザインテーマ" @keydown.left.prevent="moveTheme(-1)" @keydown.right.prevent="moveTheme(1)">
-			<button type="button" :class="$style.arrow" aria-label="前のテーマ" :disabled="!ready || saving || themeIndex === 0" @click="moveTheme(-1)"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
-			<div :class="$style.viewport" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd" @touchcancel="touchStart = null" @click.capture="guardSwipeClick">
-				<button v-for="(id, index) in HATAGOES_THEMES" :key="id" type="button" :class="$style.themeCard" :data-theme="id" :style="{ '--offset': `${(index - themeIndex) * 78}%`, '--scale': index === themeIndex ? 1 : 0.8, zIndex: index === themeIndex ? 3 : 2 }" :aria-label="`${themeNames[id]} テーマ`" :aria-pressed="theme.theme === id" :aria-hidden="Math.abs(index - themeIndex) > 1" :tabindex="Math.abs(index - themeIndex) > 1 ? -1 : 0" :disabled="!ready || saving" @click="chooseTheme(id)">
-					<HataskThemePreview :theme="id" :mode="previewMode" app="hatagoes" :class="$style.preview"/>
-					<strong>{{ themeNames[id] }}</strong><small><template v-if="id === 'halloween' && isOctober">10月のおすすめ · </template>{{ themeDescriptions[id] }}</small>
-					<span :class="$style.selection"><i :class="theme.theme === id ? 'ti ti-check' : 'ti ti-circle'" aria-hidden="true"></i>{{ theme.theme === id ? '選択中' : '選ぶ' }}</span>
-				</button>
-			</div>
-			<button type="button" :class="$style.arrow" aria-label="次のテーマ" :disabled="!ready || saving || themeIndex === HATAGOES_THEMES.length - 1" @click="moveTheme(1)"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
-		</div>
-		<div :class="$style.dots" role="group" aria-label="テーマ一覧"><button v-for="id in HATAGOES_THEMES" :key="id" type="button" :aria-label="`${themeNames[id]} テーマへ移動`" :aria-pressed="theme.theme === id" :disabled="!ready || saving" @click="chooseTheme(id)"><i aria-hidden="true"></i></button></div>
-		<div :class="$style.rows">
-			<label :class="$style.settingRow"><span><b>端末の設定に合わせる</b><small>オフにすると明暗を手動で切り替えられます。</small></span><input type="checkbox" :class="$style.switchInput" :checked="theme.autoTheme" :disabled="!ready || saving" @change="emit('save', 'theme', { ...theme, autoTheme: !theme.autoTheme })"/><span :class="$style.switch" aria-hidden="true"></span></label>
-			<label v-if="!theme.autoTheme" :class="$style.settingRow"><span><b>ダークモード</b></span><input type="checkbox" :class="$style.switchInput" :checked="theme.darkMode" :disabled="!ready || saving" @change="emit('save', 'theme', { ...theme, darkMode: !theme.darkMode })"/><span :class="$style.switch" aria-hidden="true"></span></label>
-		</div>
+	<section v-if="matches(...HATAGOES_HOME_THEME_SEARCH_TERMS)" :class="[$style.panel, $style.themePanel]" aria-label="テーマ">
+		<!-- 旗鯖fork: 新デザインの8テーマ（registry の look）。旧「ホーム専用テーマ」はこれに置き換えた（旧テーマのコードは段階7で撤去） -->
+		<div :class="$style.panelHeader"><div><h2>テーマ</h2><p>HataGoes と Hatask の新しい画面の色です。</p></div><i class="ti ti-palette" aria-hidden="true"></i></div>
+		<HataLookPicker :class="$style.lookPicker" :modelValue="look" compact label="新デザインのテーマ" :disabled="!lookReady || lookSaving" @update:modelValue="emit('saveLook', $event)"/>
 	</section>
 	<div :class="$style.searchBox"><i class="ti ti-search" aria-hidden="true"></i><label for="hatagoes-settings-search">設定を検索</label><input id="hatagoes-settings-search" v-model="search" type="search" placeholder="設定やアプリ名で検索"/></div>
 	<section v-if="searchHits.length" aria-label="設定の検索結果" :class="$style.panel"><h2>各アプリの設定項目</h2><div :class="$style.rows"><button v-for="hit in searchHits" :key="`${hit.app}:${hit.section}`" type="button" :class="$style.navRow" @click="emit('appSettings', hit.app, hit.section)"><span><HataAppLogo :app="hit.app" :size="16" :monochrome="monochrome"/> <HataAppWordmark :app="hit.app" :onDark="monochrome"/> › {{ hit.label }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
@@ -68,20 +54,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
-import type { HatagoesCard, HatagoesCardV3, HatagoesHomeTheme, HatagoesTheme } from '@/utility/hatagoes-preferences.js';
-import { HATAGOES_HOME_CARDS_V3, HATAGOES_THEMES, normalizeHatagoesCardsV3 } from '@/utility/hatagoes-preferences.js';
+import type { HatagoesCard, HatagoesCardV3 } from '@/utility/hatagoes-preferences.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
+import { HATAGOES_HOME_CARDS_V3, normalizeHatagoesCardsV3 } from '@/utility/hatagoes-preferences.js';
 import { HATAGOES_HOME_THEME_SEARCH_TERMS, searchHatagoesSettings } from '@/utility/hatagoes-settings-search.js';
 import { hatagoesHomeOverviewRows } from '@/utility/hatagoes-home-layout.js';
-import { store } from '@/store.js';
-import HataskThemePreview from '@/components/hatask/HataskThemePreview.vue';
+import HataLookPicker from '@/components/hatagoes/HataLookPicker.vue';
 import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 
-const props = defineProps<{ pins: string[]; appPins?: string[]; availableApps?: readonly HatagoesApp[]; cards: HatagoesCard[]; cardsV3?: HatagoesCardV3[]; theme: HatagoesHomeTheme; ready: boolean; saving: boolean; error: boolean; screens: readonly HatagoesCatalogEntry[]; monochrome?: boolean }>();
-const emit = defineEmits<{ save: [key: 'pins' | 'cardsV3' | 'theme', value: unknown]; retry: []; appSettings: [app: HatagoesApp, section?: string]; editAppPins: []; navigate: [path: string] }>();
-const themeNames: Record<HatagoesTheme, string> = { akatsuki: '暁', koke: '苔', kisetsu: '季', kashin: '花信', suri: '刷', hatakyu: 'ハタキュ', halloween: 'ハロウィン', christmas: 'クリスマス' };
-const themeDescriptions: Record<HatagoesTheme, string> = { akatsuki: '夜明けのやわらかな光', koke: '森の静けさと深い緑', kisetsu: '和紙と墨の、移ろう四季', kashin: '花の便りのような明るさ', suri: '活版印刷の力強さ', hatakyu: 'コルクボードとメモ', halloween: 'かぼちゃ色と夜の紫', christmas: '雪の白と深い緑' };
-const isOctober = new Date().getMonth() === 9;
+const props = defineProps<{ pins: string[]; appPins?: string[]; availableApps?: readonly HatagoesApp[]; cards: HatagoesCard[]; cardsV3?: HatagoesCardV3[]; look: HataLookTheme; lookReady?: boolean; lookSaving?: boolean; ready: boolean; saving: boolean; error: boolean; screens: readonly HatagoesCatalogEntry[]; monochrome?: boolean }>();
+const emit = defineEmits<{ save: [key: 'pins' | 'cardsV3', value: unknown]; saveLook: [theme: HataLookTheme]; retry: []; appSettings: [app: HatagoesApp, section?: string]; editAppPins: []; navigate: [path: string] }>();
 const appNames = { hatask: 'Hatask', hatady: 'Hatady', hatafeed: 'HataFeed' };
 const cardName = (id: HatagoesCardV3['id']) => HATAGOES_HOME_CARDS_V3.find(card => card.id === id)?.label;
 const settingCards = computed(() => normalizeHatagoesCardsV3(props.cardsV3, props.cards));
@@ -138,8 +121,6 @@ const previewRituals = [{ id: 'mood', label: 'きもち', icon: 'ti ti-mood-smil
 const previewQuickName = (id: HatagoesCardV3['id']) => id === 'flower' ? 'おはな' : previewRituals.find(item => item.id === id)?.label;
 const previewLauncherIcons = ['ti ti-calendar-event', 'ti ti-checkbox', 'ti ti-mood-smile', 'ti ti-soup', 'ti ti-flower', 'ti ti-book-2', 'ti ti-message-report', 'ti ti-trophy', 'ti ti-palette', 'ti ti-bell', 'ti ti-user', 'ti ti-settings'];
 const search = ref('');
-const themeIndex = computed(() => Math.max(0, HATAGOES_THEMES.indexOf(props.theme.theme)));
-const previewMode = computed(() => (props.theme.autoTheme ? store.r.darkMode.value : props.theme.darkMode) ? 'dark' : 'light');
 const allowedApps = computed(() => (['hatask', 'hatady', 'hatafeed'] as const).filter(app =>
 	props.availableApps ? props.availableApps.includes(app) : props.screens.some(screen => screen.app === app)));
 const visibleSettingsApps = computed(() => allowedApps.value.filter(app => matches(appNames[app], `${app} 設定`, 'アプリ設定')));
@@ -150,41 +131,10 @@ const hasResults = computed(() => (!!props.appPins && matches('Appピン', 'ア�
 	|| matches('アカウント', 'プロフィール', 'account', 'profile')
 	|| matches('通知設定', '通知配信', 'プッシュ通知', 'notification')
 	|| visibleSettingsApps.value.length > 0 || searchHits.value.length > 0);
-let touchStart: { x: number; y: number } | null = null;
-let swipeUntil = 0;
 
 function matches(...terms: string[]) {
 	const query = search.value.trim().toLocaleLowerCase();
 	return !query || terms.some(term => term.toLocaleLowerCase().includes(query));
-}
-
-function chooseTheme(id: HatagoesTheme) {
-	if (!props.ready || props.saving || id === props.theme.theme) return;
-	emit('save', 'theme', { ...props.theme, theme: id });
-}
-
-function moveTheme(delta: number) {
-	const id = HATAGOES_THEMES[themeIndex.value + delta];
-	if (id) chooseTheme(id);
-}
-
-function onTouchStart(event: TouchEvent) {
-	const touch = event.touches[0];
-	touchStart = event.touches.length === 1 && touch ? { x: touch.clientX, y: touch.clientY } : null;
-}
-
-function onTouchEnd(event: TouchEvent) {
-	const start = touchStart, touch = event.changedTouches[0];
-	touchStart = null;
-	if (!start || !touch) return;
-	const dx = touch.clientX - start.x, dy = touch.clientY - start.y;
-	if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { swipeUntil = performance.now() + 400; moveTheme(dx < 0 ? 1 : -1); }
-}
-
-function guardSwipeClick(event: MouseEvent) {
-	if (performance.now() >= swipeUntil) return;
-	event.preventDefault();
-	event.stopPropagation();
 }
 
 function canMoveVisible(id: HatagoesCardV3['id'], delta: number): boolean {
@@ -270,21 +220,7 @@ function toggleCard(id: string) { if (readyToEdit.value) emit('save', 'cardsV3',
 .panelHeader { display: flex; align-items: start; gap: 12px; }
 .panelHeader > div { flex: 1; }
 .panelHeader > i { font-size: 19px; color: var(--s-accent); }
-.carousel { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; margin: 10px -6px 0; }
-.arrow { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--s-rule); border-radius: 50%; background: var(--s-surface); color: var(--s-muted); font-size: 18px; }
-.viewport { position: relative; height: 262px; min-width: 0; overflow: hidden; touch-action: pan-y; }
-.themeCard { position: absolute; top: 8px; left: 50%; display: flex; flex-direction: column; align-items: stretch; gap: 7px; box-sizing: border-box; width: 186px; height: 244px; padding: 10px; border: 2px solid var(--s-rule); border-radius: 20px; background: var(--s-surface); text-align: center; transform: translateX(calc(-50% + var(--offset))) scale(var(--scale)); opacity: .45; transition: transform .35s ease, opacity .25s ease, border-color .2s ease; }
-.themeCard[aria-pressed='true'] { border-color: var(--s-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--s-accent) 14%, transparent); opacity: 1; }
-.themeCard[aria-hidden='true'] { visibility: hidden; pointer-events: none; }
-.preview { width: 100%; height: 112px; flex: none; }
-.themeCard strong { font-size: 16px; line-height: 1.2; }
-.themeCard small { min-height: 32px; color: var(--s-muted); font-size: 11px; line-height: 1.45; }
-.selection { display: flex; justify-content: center; align-items: center; gap: 4px; font-size: 12px; color: var(--s-muted); }
-.themeCard[aria-pressed='true'] .selection { color: var(--s-accent); font-weight: 700; }
-.dots { display: flex; justify-content: center; gap: 0; margin: -3px 0 10px; }
-.dots button { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; background: transparent; }
-.dots i { width: 7px; height: 7px; border-radius: 99px; background: var(--s-rule); transition: width .25s, background .25s; }
-.dots [aria-pressed='true'] i { width: 22px; background: var(--s-accent); }
+.lookPicker { margin-top: 12px; }
 .rows { display: flex; flex-direction: column; }
 .settingRow, .navRow { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 52px; padding: 9px 2px; border: 0; border-top: 1px solid var(--s-rule); background: transparent; text-align: left; }
 .settingRow > span:first-child, .navRow > span { flex: 1; min-width: 0; }
@@ -406,6 +342,6 @@ function toggleCard(id: string) { if (readyToEdit.value) emit('save', 'cardsV3',
 .error button { margin-left: 8px; border: 0; background: transparent; text-decoration: underline; }
 :global(.hg-setting-move), :global(.hg-setting-enter-active), :global(.hg-setting-leave-active) { transition: opacity 180ms ease, transform 180ms ease; }
 :global(.hg-setting-enter-from), :global(.hg-setting-leave-to) { opacity: 0; transform: translateY(6px); }
-@media (max-width: 380px) { .settings { padding-inline: 10px; } .panel { padding: 14px; } .carousel { margin-inline: -10px; } .themeCard { width: 172px; } }
-@container (max-width: 380px) { .panel { padding: 14px; } .carousel { margin-inline: -10px; } .themeCard { width: 172px; } .addRow { align-items: stretch; flex-direction: column; } .addRow select { max-width: 100%; } }
+@media (max-width: 380px) { .settings { padding-inline: 10px; } .panel { padding: 14px; } }
+@container (max-width: 380px) { .panel { padding: 14px; } .addRow { align-items: stretch; flex-direction: column; } .addRow select { max-width: 100%; } }
 </style>

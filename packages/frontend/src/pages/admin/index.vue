@@ -190,7 +190,13 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.announcements,
 		to: '/admin/announcements',
 		active: currentPage.value?.route.name === 'announcements',
-	}, {
+	}, ...(iAmAdmin ? [{
+		// 旗鯖fork: HataGoes 新ホームの「今日の窓」
+		icon: 'ti ti-carousel-horizontal',
+		text: 'HataGoesのカルーセル',
+		to: '/admin/hatagoes-carousel',
+		active: currentPage.value?.route.name === 'hatagoes-carousel',
+	}] : []), {
 		icon: 'ti ti-ad',
 		text: i18n.ts.ads,
 		to: '/admin/ads',

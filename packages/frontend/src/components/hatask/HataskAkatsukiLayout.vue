@@ -18,6 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:data-fab-open="fabOpen"
 	:style="layoutStyle"
 	:aria-busy="enabled ? model.loading : undefined"
+	:data-home-replaced="!!$slots['home-replace'] && activeTab === 'home'"
 	@keydown.esc="closeTransient"
 >
 	<aside v-if="enabled && !embedded" class="hak-rail" :aria-label="copy.railNav">
@@ -73,7 +74,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<div ref="bodyEl" class="hak-body">
 			<div ref="centerEl" class="hak-center" :role="enabled ? 'main' : undefined">
-				<section v-if="enabled" v-show="activeTab === 'home'" class="hak-home" :class="{ 'hak-has-launcher': $slots['home-launcher'] }" :aria-label="copy.home">
+				<!-- 旗鯖fork: HataGoes の中では、ホームの中身を親の新ホームに差し替える（段階7で旧ホームごと撤去）。 -->
+				<div v-if="enabled && $slots['home-replace']" v-show="activeTab === 'home'" class="hak-home-replace"><slot name="home-replace"/></div>
+				<section v-else-if="enabled" v-show="activeTab === 'home'" class="hak-home" :class="{ 'hak-has-launcher': $slots['home-launcher'] }" :aria-label="copy.home">
 					<div class="hak-home-summary">
 						<div class="hak-mobile-date"><span class="hak-date hak-round">{{ dateLabel }}</span><span class="hak-dow">{{ weekdayLabel }}</span><span v-if="model.dayCountLabel" class="hak-day-count hak-num">{{ model.dayCountLabel }}</span><button v-if="activeTab === 'home'" type="button" class="hak-icon" data-home-display-options="mobile" :aria-label="copy.chooseDisplay" :title="copy.chooseDisplay" :aria-expanded="manualHome === 'favorites' && favoritesEditing" :disabled="!favoritesReady || favoritesSaving || (manualHome === 'favorites' && favoritesEditing)" @click="manualHome = 'favorites'; if (!favoritesEditing) editFavorites()"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i></button></div>
 					</div>
@@ -1106,6 +1109,14 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 	flex-direction: column;
 	padding: clamp(10px, 2cqh, 18px) 24px;
 }
+/* 旗鯖fork: 新しいホームは自分で地の色と余白を持つので、外側の余白と影を外して全面に敷く。 */
+.htk-akatsuki-layout[data-home-replaced='true'] .hak-scroll { box-shadow: none; }
+.htk-akatsuki-layout[data-home-replaced='true'] .hak-body { height: 100%; min-height: 100%; }
+/* 「1画面に収める」規則（data-home-fit、スマホは @container の中）より強くして、旧テーマの地がのぞく余白を残さない（実機で確認 2026-11-17） */
+.htk-akatsuki-layout[data-home-replaced='true'] .hak-scroll .hak-center { display: flex; flex-direction: column; padding: 0; }
+.hak-home-replace { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* 旗鯖fork: 新ホームに差し替えているときは旧テーマの下地（明るいグラデーション）を出さない。スマホの下のナビの上や、PC のスクロールの下にのぞいていた（実機で確認 2026-11-17） */
+.htk-akatsuki-layout[data-home-replaced='true'], .htk-root:has(.htk-akatsuki-layout[data-home-replaced='true']) { background: none !important; }
 .htk-akatsuki-layout[data-home-fit='true'] .hak-home {
 	flex: 1;
 	min-height: min-content;

@@ -4,9 +4,11 @@ import type { HatagoesApp } from './hatagoes-catalog.js';
 export type HatagoesSettingHit = { app: HatagoesApp; section: string; label: string; keywords: readonly string[] };
 
 /** Home-only themes belong to the local settings panel, not an embedded app. */
+// 旗鯖fork: 新デザインの8テーマ（旧「ホーム専用テーマ」は置き換えた）。
 export const HATAGOES_HOME_THEME_SEARCH_TERMS = [
-	'ホーム専用テーマ', 'テーマ', '見た目', '明暗', 'ダークモード',
-	'ハロウィン', 'halloween', 'クリスマス', 'christmas', '雪', 'snowfall',
+	'テーマ', '見た目', 'デザイン', 'new look', '明暗', 'ダークモード',
+	'Night', 'Day', 'Sumi', 'Yuki', 'Sakura', 'Koke', 'Noel', 'Hinata',
+	'夜', '昼', '墨', '雪', '桜', '苔', '聖夜', '陽だまり',
 ] as const;
 
 /** Every section maps to an existing setting target in its owning app. */

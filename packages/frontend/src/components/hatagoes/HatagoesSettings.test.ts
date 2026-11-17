@@ -6,36 +6,33 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import { compileStyleAsync, parse } from '@vue/compiler-sfc';
 import { HATAGOES_CATALOG } from '@/utility/hatagoes-catalog.js';
 import { normalizeHatagoesCards, normalizeHatagoesCardsV3 } from '@/utility/hatagoes-preferences.js';
-import type { HatagoesCardV3, HatagoesHomeTheme } from '@/utility/hatagoes-preferences.js';
+import type { HatagoesCardV3 } from '@/utility/hatagoes-preferences.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
 import HatagoesSettings from './HatagoesSettings.vue';
 
 vi.mock('@/store.js', async () => ({ store: { r: { darkMode: (await import('vue')).ref(true) } } }));
 vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false) } } }));
-vi.mock('@/components/hatask/HataskThemePreview.vue', async () => {
-	const { defineComponent, h } = await import('vue');
-	return { default: defineComponent({ props: { theme: String, mode: String }, setup(props) { return () => h('span', { 'data-preview': props.theme, 'data-mode': props.mode }); } }) };
-});
-
 let cleanup: (() => void) | undefined;
 afterEach(() => { cleanup?.(); cleanup = undefined; vi.useRealTimers(); });
 
 async function mount(withFeed = false) {
 	const props = reactive({
 		pins: ['hatask.cal'], appPins: ['hatask.recipe'], cards: normalizeHatagoesCards(undefined), cardsV3: normalizeHatagoesCardsV3(undefined),
-		theme: { theme: 'akatsuki', darkMode: false, autoTheme: true } as HatagoesHomeTheme, ready: true, saving: false, error: false,
+		look: 'night' as HataLookTheme, lookReady: true, lookSaving: false, ready: true, saving: false, error: false,
 		screens: HATAGOES_CATALOG.filter(screen => withFeed || screen.app !== 'hatafeed'),
 	});
 	const editAppPins = vi.fn();
 	const appSettings = vi.fn();
 	const navigate = vi.fn();
 	const save = vi.fn();
+	const saveLook = vi.fn();
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(HatagoesSettings, { ...props, onEditAppPins: editAppPins, onAppSettings: appSettings, onNavigate: navigate, onSave: save }) });
+	const app = createApp({ render: () => h(HatagoesSettings, { ...props, onEditAppPins: editAppPins, onAppSettings: appSettings, onNavigate: navigate, onSave: save, onSaveLook: saveLook }) });
 	app.mount(target);
 	cleanup = () => { app.unmount(); target.remove(); };
 	await nextTick();
-	return { target, props, editAppPins, appSettings, navigate, save };
+	return { target, props, editAppPins, appSettings, navigate, save, saveLook };
 }
 
 function search(target: ParentNode, value: string) {
@@ -46,6 +43,14 @@ function search(target: ParentNode, value: string) {
 }
 
 describe('HataGoes settings categories', () => {
+	// 旗鯖fork: 新デザインは強制。旧ホームへ戻る切り替えは置かない。
+	test('there is no switch back to the old home, even when searched for', async () => {
+		const { target } = await mount();
+		expect(target.querySelector('[aria-label="新しいホーム"]')).toBeNull();
+		search(target, '新しいホーム');
+		await nextTick();
+		expect(target.textContent).not.toContain('新しいホームを使う');
+	});
 	test('the daily preview uses compact horizontal entries on PC and stacked entries on mobile', async () => {
 		const filename = resolve(process.cwd(), 'src/components/hatagoes/HatagoesSettings.vue');
 		const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename });
@@ -160,26 +165,23 @@ describe('HataGoes settings categories', () => {
 		expect(wordmarks.every(node => /^(Hatask|Hatady|HataFeed)$/u.test(node.textContent ?? ''))).toBe(true);
 		expect(view.target.querySelector('section[aria-label="設定の検索結果"]')).toBeNull();
 	});
-	test('puts the theme first and saves carousel, appearance, pin and card changes without mount writes', async () => {
+	test('puts the new-design theme first and saves theme, pin and card changes without mount writes', async () => {
 		const view = await mount(true);
 		expect(view.save).not.toHaveBeenCalled();
+		expect(view.saveLook).not.toHaveBeenCalled();
 		const sections = [...view.target.querySelectorAll<HTMLElement>('section')];
-		expect(sections.find(section => section.getAttribute('aria-label') === 'ホーム専用テーマ')).toBe(sections[1]);
-		expect(view.target.querySelectorAll('[data-theme]')).toHaveLength(8);
-		const next = view.target.querySelector<HTMLButtonElement>('[aria-label="次のテーマ"]');
-		next?.click();
-		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'koke', darkMode: false, autoTheme: true });
-		view.props.theme.theme = 'koke';
+		expect(sections.find(section => section.getAttribute('aria-label') === 'テーマ')).toBe(sections[1]);
+		expect(view.target.querySelector('section[aria-label="ホーム専用テーマ"]')).toBeNull();
+		const radios = [...view.target.querySelectorAll<HTMLButtonElement>('[role="radio"][data-theme]')];
+		expect(radios.map(radio => radio.dataset.theme)).toEqual(['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata']);
+		expect(radios[0].getAttribute('aria-checked')).toBe('true');
+		radios[5].click();
+		expect(view.saveLook).toHaveBeenLastCalledWith('koke');
+		expect(view.save).not.toHaveBeenCalled();
+		view.props.look = 'koke';
 		await nextTick();
-		expect(view.target.querySelector('[data-theme="koke"]')?.getAttribute('aria-pressed')).toBe('true');
-		const auto = [...view.target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(input => input.parentElement?.textContent?.includes('端末の設定に合わせる'));
-		auto?.click();
-		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'koke', darkMode: false, autoTheme: false });
-		view.props.theme.autoTheme = false;
-		await nextTick();
-		const dark = [...view.target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find(input => input.parentElement?.textContent?.includes('ダークモード'));
-		dark?.click();
-		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'koke', darkMode: true, autoTheme: false });
+		expect(view.target.querySelector('[data-theme="koke"]')?.getAttribute('aria-checked')).toBe('true');
+		expect(view.target.textContent).not.toContain('端末の設定に合わせる');
 		expect(view.target.textContent).not.toContain('上部ナビに表示するアプリ');
 		expect(view.props.pins).toEqual(['hatask.cal']);
 		const card = view.target.querySelector<HTMLInputElement>('input[aria-label="あなたのイシューを表示"]');
@@ -187,84 +189,30 @@ describe('HataGoes settings categories', () => {
 		expect(view.save).toHaveBeenLastCalledWith('cardsV3', expect.arrayContaining([expect.objectContaining({ id: 'issues', hidden: true })]));
 	});
 
-	test('offers Halloween in October without selecting it automatically and saves its independent theme choice', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date(2026, 9, 19, 12));
+	test('the theme cards move with the arrow keys and lock while saving', async () => {
 		const view = await mount();
-		const cardsBefore = view.props.cardsV3.map(card => ({ ...card }));
-		expect(view.target.querySelector('[data-theme="halloween"]')?.textContent).toContain('10月のおすすめ');
-		expect(view.props.theme.theme).toBe('akatsuki');
-		expect(view.save).not.toHaveBeenCalled();
-		view.target.querySelector<HTMLButtonElement>('[aria-label="ハロウィン テーマへ移動"]')?.click();
-		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'halloween', darkMode: false, autoTheme: true });
-		expect(view.props.cardsV3).toEqual(cardsBefore);
-		view.props.theme = { theme: 'halloween', darkMode: true, autoTheme: false };
+		const group = view.target.querySelector<HTMLElement>('[role="radiogroup"][aria-label="新デザインのテーマ"]')!;
+		group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+		expect(view.saveLook).toHaveBeenLastCalledWith('day');
+		group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+		expect(view.saveLook).toHaveBeenLastCalledWith('hinata');
+		view.props.lookSaving = true;
 		await nextTick();
-		expect(view.target.querySelector('[data-theme="halloween"]')?.getAttribute('aria-pressed')).toBe('true');
-		expect(view.target.querySelector('[data-preview="halloween"]')?.getAttribute('data-mode')).toBe('dark');
-		search(view.target, 'ハロウィン');
-		await nextTick();
-		expect(view.target.querySelector('section[aria-label="ホーム専用テーマ"]')).not.toBeNull();
-		expect(view.target.textContent).not.toContain('一致する設定はありません。');
-	});
-
-	test('keeps Halloween selectable outside October without seasonal recommendation copy', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date(2026, 10, 1, 12));
-		const view = await mount();
-		expect(view.target.querySelector('[data-theme="halloween"]')?.textContent).toContain('かぼちゃ色と夜の紫');
-		expect(view.target.querySelector('[data-theme="halloween"]')?.textContent).not.toContain('10月のおすすめ');
-		view.target.querySelector<HTMLButtonElement>('[aria-label="ハロウィン テーマへ移動"]')?.click();
-		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'halloween', darkMode: false, autoTheme: true });
-	});
-	test('chooses Christmas only on request and previews automatic and manual appearance without changing cards', async () => {
-		vi.useFakeTimers();
-		vi.setSystemTime(new Date(2026, 11, 24, 12));
-		const view = await mount();
-		const cardsBefore = view.props.cardsV3.map(card => ({ ...card }));
-		expect(view.target.querySelector('[data-theme="christmas"]')?.textContent).toContain('雪の白と深い緑');
-		expect(view.props.theme.theme).toBe('akatsuki');
-		expect(view.save).not.toHaveBeenCalled();
-		view.target.querySelector<HTMLButtonElement>('[aria-label="クリスマス テーマへ移動"]')?.click();
-		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'christmas', darkMode: false, autoTheme: true });
-		view.props.theme = { theme: 'christmas', darkMode: false, autoTheme: true };
-		await nextTick();
-		expect(view.target.querySelector('[data-theme="christmas"]')?.getAttribute('aria-pressed')).toBe('true');
-		expect(view.target.querySelector('[data-preview="christmas"]')?.getAttribute('data-mode')).toBe('dark');
-		view.props.theme.autoTheme = false;
-		await nextTick();
-		expect(view.target.querySelector('[data-preview="christmas"]')?.getAttribute('data-mode')).toBe('light');
-		view.props.theme.darkMode = true;
-		await nextTick();
-		expect(view.target.querySelector('[data-preview="christmas"]')?.getAttribute('data-mode')).toBe('dark');
-		expect(view.props.cardsV3).toEqual(cardsBefore);
-		expect(view.appSettings).not.toHaveBeenCalled();
-	});
-	test.each(['クリスマス', 'CHRISTMAS', '雪', 'snowfall'])('finds the home-only Christmas choice for %s without routing to Hatask settings', async query => {
-		const view = await mount(true);
-		search(view.target, query);
-		await nextTick();
-		expect(view.target.querySelector('section[aria-label="ホーム専用テーマ"]')).not.toBeNull();
-		expect(view.target.querySelector('section[aria-label="設定の検索結果"]')).toBeNull();
-		expect(view.target.textContent).not.toContain('一致する設定はありません。');
-		view.target.querySelector<HTMLButtonElement>('[aria-label="クリスマス テーマへ移動"]')?.click();
-		expect(view.save).toHaveBeenLastCalledWith('theme', { theme: 'christmas', darkMode: false, autoTheme: true });
-		expect(view.appSettings).not.toHaveBeenCalled();
-	});
-
-	test('supports keyboard theme navigation and locks controls while saving', async () => {
-		const view = await mount();
-		const carousel = view.target.querySelector('[aria-label="ホームのデザインテーマ"]');
-		carousel?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-		expect(view.save).toHaveBeenCalledWith('theme', { theme: 'koke', darkMode: false, autoTheme: true });
-		view.props.saving = true;
-		await nextTick();
-		const count = view.save.mock.calls.length;
-		view.target.querySelector<HTMLButtonElement>('[aria-label="次のテーマ"]')?.click();
-		expect(view.save).toHaveBeenCalledTimes(count);
+		const count = view.saveLook.mock.calls.length;
+		view.target.querySelector<HTMLButtonElement>('[data-theme="koke"]')?.click();
+		expect(view.saveLook).toHaveBeenCalledTimes(count);
 		expect(view.target.querySelector<HTMLButtonElement>('[data-theme="koke"]')?.disabled).toBe(true);
 	});
 
+	test('the theme panel is found by the new theme names', async () => {
+		const view = await mount();
+		search(view.target, 'Sakura');
+		await nextTick();
+		expect(view.target.querySelector('section[aria-label="テーマ"]')).not.toBeNull();
+		search(view.target, 'ハロウィン');
+		await nextTick();
+		expect(view.target.querySelector('section[aria-label="テーマ"]')).toBeNull();
+	});
 	test('keeps the home preview in saved order and omits hidden cards', async () => {
 		const view = await mount();
 		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]');
@@ -469,7 +417,7 @@ describe('HataGoes settings categories', () => {
 		expect(view.appSettings).toHaveBeenCalledExactlyOnceWith('hatady');
 		search(view.target, 'Appピン');
 		await nextTick();
-		await vi.waitFor(() => expect(view.target.querySelectorAll('section[aria-label="ホーム専用テーマ"]')).toHaveLength(0));
+		await vi.waitFor(() => expect(view.target.querySelectorAll('section[aria-label="テーマ"]')).toHaveLength(0));
 		const edit = [...view.target.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('＋メニューの項目を編集'));
 		edit?.click();
 		expect(view.editAppPins).toHaveBeenCalledOnce();
@@ -498,12 +446,8 @@ describe('HataGoes settings categories', () => {
 		expect(view.target.textContent).toContain('Hatady・HataFeed の通知一覧は各アプリから確認できます。');
 	});
 
-	test('uses the live dark mode for automatic theme previews', async () => {
+	test('lists HataFeed among the app settings when it is available', async () => {
 		const view = await mount(true);
-		expect(view.target.querySelector('[data-preview="akatsuki"]')?.getAttribute('data-mode')).toBe('dark');
-		view.props.theme.autoTheme = false;
-		await nextTick();
-		expect(view.target.querySelector('[data-preview="akatsuki"]')?.getAttribute('data-mode')).toBe('light');
 		expect([...view.target.querySelectorAll('section button')].some(button => button.textContent === 'HataFeed')).toBe(true);
 	});
 });

@@ -878,9 +878,10 @@ onUnmounted(() => {
 .root[data-hatask-theme] .choices button { border-radius: 16px; }
 @container (max-width:520px) {
 	.root[data-hatask-theme] .captureArea, .root[data-hatask-theme] .board { padding: 12px; }
-	.root[data-hatask-theme] .tabs { border-radius: 20px; flex-wrap: wrap; }
+	/* 旗鯖fork: 選んでいないタブは名前を出さずアイコンだけ（全部出すと折り返して2段になる。実機で確認 2026-11-17） */
+	.root[data-hatask-theme] .tabs { flex-wrap: nowrap; }
 	.root[data-hatask-theme] .tabs button { padding-inline: 12px; }
-	.root[data-hatask-theme] .tabs button:not([data-selected='true']) span { display: inline; }
+	.root[data-hatask-theme] .tabs button:not([data-selected='true']) span { display: none; }
 }
 
 :global(.htk-root:not([data-theme='akatsuki'])) .board { border-radius: var(--card-radius); border-color: var(--rule); box-shadow: var(--shadow); }

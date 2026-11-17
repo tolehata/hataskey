@@ -461,6 +461,11 @@ export const ROUTE_DEF = [{
 		name: 'hatask',
 		component: iAmAdmin ? page(() => import('@/pages/admin/hatask.vue')) : page(() => import('@/pages/not-found.vue')),
 	}, {
+		// 旗鯖fork: HataGoes 新ホームの「今日の窓」（カルーセル）
+		path: '/hatagoes-carousel',
+		name: 'hatagoes-carousel',
+		component: iAmAdmin ? page(() => import('@/pages/admin/hatagoes-carousel.vue')) : page(() => import('@/pages/not-found.vue')),
+	}, {
 		path: '/federation-job-queue',
 		name: 'federationJobQueue',
 		component: page(() => import('@/pages/admin/federation-job-queue.vue')),

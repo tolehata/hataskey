@@ -1422,7 +1422,12 @@ onBeforeUnmount(() => {
 	menuResizeObserver?.disconnect();
 });
 
-defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationActive, canConfirm, collapseBlocked });
+// 旗鯖fork: HataGoes がホームを離れるとき、入力中の内容を捨ててよいか確かめるのに使う。
+const hasContent = computed(() => draftText.value.trim() !== '' || draftFiles.value.length > 0 || (cwEnabled.value && cwText.value.trim() !== '') || pollEnabled.value);
+
+function discard(): void { clearComposer(); }
+
+defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationActive, canConfirm, collapseBlocked, hasContent, discard });
 </script>
 
 <style lang="scss" module>

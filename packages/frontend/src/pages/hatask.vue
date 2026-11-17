@@ -44,6 +44,33 @@
   <HataskSearchResults :groups="hataskSearchGroups" :emptyLabel="copy.notFound" @select="selectHataskSearchResult"/>
   <div class="htk-sch-note">{{copy.searchScopeNote}}</div>
 </template>
+<!-- 旗鯖fork: HataGoes の中では、ホームの中身を新デザインに差し替える（新デザインは強制。旧ホームは段階7で撤去）。 -->
+<template v-if="newHomeTheme" #home-replace>
+	<HataskNewHome
+		:theme="newHomeTheme"
+		:layout="newHomeLayout"
+		:now="akatsukiNow"
+		:actions="newHomeActions"
+		:loading="!dataLoaded"
+		:known="newHomeKnown"
+		:readOnly="plannerReadOnly"
+		:showEvents="settings.showEvents !== false"
+		:weekStart="settings.weekStart === 'sun' ? 'sun' : 'mon'"
+		:events="visibleCalendarEvents"
+		:todos="todos"
+		:folders="folders"
+		:moods="moods"
+		:meals="meals"
+		:flower="newHomeFlower"
+		:rsvps="newHomeRsvps"
+		:quakes="settings.showEarthquake !== false ? rawQuakes : []"
+		:tsunami="settings.showEarthquake !== false ? tsunami : []"
+		:counts="akatsukiAppCounts"
+		:countsKnown="newHomeCountsKnown"
+		:tools="newHomeTools"
+		:undoCount="completedUndoItems.length"
+	/>
+</template>
 <template #home-feedback>
 	<p v-if="hfState==='loading'" role="status">{{ copy.notificationLoading }}</p>
 	<p v-else-if="hfState==='error'" role="status">{{ copy.notificationFailed }}</p>
@@ -556,6 +583,8 @@
 <Teleport to="body"><div v-if="showFlowerInfo && (!embedded || paneActive || captureKind !== null)" class="htk-modal-ov" :data-theme="plannerTheme" :data-mode="themeMode" @click.self="showFlowerInfo=false"><div class="htk-lg htk-modal-c htk-flower-info"><div class="htk-gc" style="padding:28px"><div style="text-align:center;font-size:2rem;margin-bottom:8px;text-shadow:none;color:var(--accent)"><i class="ti ti-plant-2"></i></div><div style="text-align:center;font-size:.92rem;font-weight:700;margin-bottom:10px">{{copy.howToGrowFlowers}}</div><div class="htk-popup-b">{{copy.flowerInfoGrowth}}<br><br>{{copy.flowerInfoTime}}<br><br>{{copy.flowerInfoNaming}}<br><br>{{copy.flowerInfoVariety}}</div><div style="text-align:center;margin-top:14px"><button class="htk-btn htk-primary" @click="showFlowerInfo=false">{{copy.understoodExcited}}</button></div></div></div></div></Teleport>
 
 <!-- 旗鯖fork(v2 §14): テーマ選択(設計 .tpickwrap を忠実移植)。picker自身の light/dark トグルを持つ。 -->
+<!-- 旗鯖fork: 新デザインの Hatask チュートリアル（旧チュートリアルは段階7で撤去）。 -->
+<Teleport to="body"><HataskTour v-if="newTour && newHomeTheme && (!embedded || paneActive)" :theme="newHomeTheme" :migrating="newTour === 'migrating'" @done="finishNewTour"/></Teleport>
 <Teleport to="body"><div v-if="showTutTheme && (!embedded || paneActive || captureKind !== null)" class="htk-tut-ov htk-tpick-ov">
   <div class="tpickwrap" :data-mode="themeMode">
     <div class="tpick-cap">{{copy.welcomeTo}}</div>
@@ -739,6 +768,10 @@ import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import HataskAkatsukiApps from '@/components/hatask/HataskAkatsukiApps.vue';
 import type { HataskAkatsukiAction, HataskAkatsukiFavoriteId, HataskAkatsukiTab } from '@/components/hatask/hatask-akatsuki-types.js';
 import { buildHataskAkatsukiModel } from '@/utility/hatask-akatsuki.js';
+import HataskNewHome from '@/components/hatask/HataskNewHome.vue';
+import HataskTour from '@/components/hatask/HataskTour.vue';
+import type { HataskNewHomeActions, HataskNewHomeFlower, HataskNewHomeRsvp } from '@/utility/hatask-new-home.js';
+import { htnDateKey, htnParseKey, htnToolApps, htnTourMode } from '@/utility/hatask-new-home.js';
 import { normalizeHataskAkatsukiFavorites } from '@/utility/hatask-akatsuki-favorites.js';
 import { readAkatsukiUsage, recordAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
 import HataskQuickCapture from '@/components/hatask/HataskQuickCapture.vue';
@@ -1090,10 +1123,26 @@ function acceptLoadedHataskSettings(value: unknown): boolean {
 
 function showHataskIntroduction(): void {
 	if (!hataskPageActive || !hataskIntroductionReady || !loadedKeys.has('settings')) return;
-	if (showTutorial.value || showTutTheme.value) return;
+	if (showTutorial.value || showTutTheme.value || newTour.value) return;
+	// 旗鯖fork: 新デザイン（HataGoes の中）では新しいチュートリアル。はじめての人は全部、
+	// 旧チュートリアルを見終えた人（前のバージョンから来た人）には NEW LOOK を1回だけ。
+	if (newHomeTheme.value) {
+		newTour.value = htnTourMode(settings.value);
+		return;
+	}
 	if (!settings.value.tutorialDone) {
 		showTutTheme.value = true;
 	}
+}
+
+const newTour = ref<'fresh' | 'migrating' | null>(null);
+
+async function finishNewTour(): Promise<void> {
+	newTour.value = null;
+	settings.value.tutorialDone = true;
+	settings.value.newLookTourDone = true;
+	// 保存できなくても使い続けられる（次に開いたときにもう一度出るだけ）。
+	try { await saveSettings(); } catch { /* noop */ }
 }
 
 const showTutorial=ref(false);const tutStep=ref(0);const tutTotalSteps=10;
@@ -1180,8 +1229,15 @@ function nextSpotlightStep(){if(tutStep.value<tutTotalSteps-1)goToStep(tutStep.v
 function prevSpotlightStep(){if(tutStep.value>1)goToStep(tutStep.value-1)}
 function skipTutorial(){showTutorial.value=false;settings.value.tutorialDone=true;saveSettings()}
 function finishTutorial(){showTutorial.value=false;settings.value.tutorialDone=true;saveSettings();activeTab.value='home';os.toast(copy.welcomeToHatask)}
-// 旗鯖fork: 設定からの再表示はテーマ選択から始める。
-function reopenTutorial(){showTutTheme.value=true}
+
+// 旗鯖fork: 設定からの再表示はテーマ選択から始める。新デザインでは新しいチュートリアルを最初から。
+function reopenTutorial(): void {
+	if (newHomeTheme.value) {
+		newTour.value = 'fresh';
+		return;
+	}
+	showTutTheme.value = true;
+}
 // 旗鯖fork(v2 §14): チュートリアル冒頭のテーマ選択ステップ。テーマと明暗を即時プレビューで確定してから本編へ。
 const showTutTheme=ref(false);
 const tutThemes=computed(() => [
@@ -3721,6 +3777,107 @@ const akatsukiSnapshot = computed(() => buildHataskAkatsukiModel({
 }));
 const akatsukiModel = computed(() => ({ ...akatsukiSnapshot.value.model, canModerate: canReviewRecords.value }));
 const akatsukiAppCounts = computed(() => akatsukiSnapshot.value.counts);
+
+// 旗鯖fork: HataGoes の新デザイン（強制）。HataGoes の中ではホームの中身を HataskNewHome に差し替える。
+// 保存は既存の処理（toggleTodo / undoCompletedTodos / saveMoodEntry / pourHataskFlower など）をそのまま使う。
+const newHomeTheme = computed(() => props.embedded ? hataGoesHost?.newLook?.value ?? null : null);
+const newHomeLayout = computed<'desktop' | 'mobile'>(() => hataGoesHost?.wide?.value === false ? 'mobile' : 'desktop');
+const newHomeKnown = computed(() => ({
+	planner: dataLoaded.value && plannerMigrationReady && loadedKeys.has('todos') && loadedKeys.has('events'),
+	moods: dataLoaded.value && journalValidKeys.value.includes('moods'),
+	meals: dataLoaded.value && journalValidKeys.value.includes('meals'),
+	flower: dataLoaded.value && loadedKeys.has('flower'),
+}));
+const newHomeFlower = computed<HataskNewHomeFlower | null>(() => settings.value.showFlower === false || !newHomeKnown.value.flower ? null : {
+	name: currentFlowerDisplayName.value,
+	speciesId: getHataskFlowerImageId(flower.value) ?? flower.value.speciesId,
+	emoji: flower.value.emoji,
+	progress: Math.max(0, Math.min(100, Math.round(flower.value.progress))),
+	drops: flowerState.value?.drops ?? null,
+	collected: flowerState.value?.zukan.entries.length ?? null,
+	canWater: !!flowerState.value && flowerState.value.drops > 0 && flower.value.progress < 100,
+});
+const newHomeRsvps = computed<HataskNewHomeRsvp[]>(() => pendingRsvps.value.map(row => {
+	const owner = sharedEvents.value.find(event => event.id === row.eventId)?.userId;
+	return { eventId: row.eventId, title: row.title, dateLabel: row.dateLabel, host: owner && owner !== $i?.id && row.creatorUsername ? `@${row.creatorUsername}` : '', myStatus: row.myStatus };
+}));
+const newHomeTools = computed(() => htnToolApps({ canAccessHataFeed: canAccessHataFeed.value, canUseMascot: canUseMascot.value, embedded: props.embedded }));
+const newHomeCountsKnown = computed(() => dataLoaded.value && plannerMigrationReady && loadedKeys.has('events') && loadedKeys.has('todos') && journalValidKeys.value.includes('meals'));
+
+function newHomeSaveFailed(error: unknown): never {
+	dialogs.alert({ type: 'error', text: i18n.ts._hata._hatask._journal.saveFailure });
+	throw error;
+}
+
+const newHomeActions: HataskNewHomeActions = {
+	navigate: tab => navigateAkatsuki(tab),
+	openDate: key => { setPlannerAnchor(htnParseKey(key)); activeTab.value = 'cal'; },
+	openEvent: id => { void handleAkatsukiAction({ type: 'open-event', id }); },
+	createEvent: () => { void handleAkatsukiAction({ type: 'create-event' }); },
+	async completeTodo(id, done) {
+		if (plannerReadOnly.value) throw new Error('Hatask planner is read-only');
+		try {
+			const entries = await toggleTodo(id, done);
+			if (done) registerCompletedUndo(entries);
+		} catch (error) { newHomeSaveFailed(error); }
+	},
+	async undo() {
+		try { await undoCompletedTodos(); } catch (error) { newHomeSaveFailed(error); }
+	},
+	async addTodo(text, folder) {
+		const title = text.trim();
+		if (plannerReadOnly.value || !title || !newHomeKnown.value.planner) throw new Error('Hatask planner is not ready');
+		// キャンバスどおり、ホームから足した ToDo は今日の期限で TODAY に入れる。編集中の入力欄（ToDo 画面）には触らない。
+		const due = htnDateKey(new Date());
+		const minPosition = todos.value.reduce((minimum, todo) => Math.min(minimum, todo.position ?? 0), 0);
+		const next = [{ id: generateId(), text: title, done: false, due, time: '', folder: folder ?? '', comment: '', createdAt: Date.now(), priority: 'none', subtasks: [], recurrence: { frequency: 'none', interval: 1, anchorDate: due }, position: minPosition - 1, archivedAt: null }, ...todos.value] satisfies HataskPlannerTodo[];
+		try {
+			await registrySet('todos', next);
+			todos.value = next;
+		} catch (error) { newHomeSaveFailed(error); }
+	},
+	async answerRsvp(eventId, status) {
+		if (!$i || plannerReadOnly.value || isRsvpSaving(eventId)) throw new Error('RSVP unavailable');
+		const event = sharedEventData(eventId);
+		if (!event?.rsvp || event.rsvpClosed) throw new Error('RSVP closed');
+		const serverId = plannerEventServerId(eventId);
+		rsvpSavingIds.value.push(serverId);
+		try {
+			await misskeyApi('hatask/events/rsvp', { eventId: serverId, status });
+		} catch (error) {
+			os.toast(copy.rsvpSendFailed);
+			throw error;
+		} finally {
+			rsvpSavingIds.value = rsvpSavingIds.value.filter(id => id !== serverId);
+		}
+		// 返事は「Thanks!」で知らせる。一覧の読み直しは待たない（消えるまでの動きは HataskNewHome が持つ）。
+		void loadSharedEvents();
+	},
+	async recordMood(level, note) {
+		if (!journalWritable('moods')) throw new Error('Hatask mood journal unavailable');
+		const { date, time } = journalLocalDateTime();
+		try { await saveMoodEntry({ id: generateId(), date, time, level, emoji: '', note: note || '（ひとことなし）' }); } catch (error) { newHomeSaveFailed(error); }
+	},
+	recordMeal: slot => { void handleAkatsukiAction({ type: 'record-meal', id: slot }); },
+	async water() {
+		try {
+			applyFlowerState(await pourHataskFlower('self'));
+		} catch (error) {
+			os.toast('水やりできませんでした。花しずくとおはなの状態を確認してください。');
+			throw error;
+		}
+	},
+	openApp: id => openAkatsukiApp(id),
+	openEarthquake: () => openEarthquake(),
+	openRecipe: id => {
+		void (async () => {
+			navigateAkatsuki('recipe');
+			await nextTick();
+			await nextTick();
+			try { await recipeView.value?.openById(id); } catch { os.toast('レシピを開けませんでした。'); }
+		})();
+	},
+};
 const akatsukiFavoritesSaving = ref(false);
 const akatsukiFavoritesError = ref('');
 

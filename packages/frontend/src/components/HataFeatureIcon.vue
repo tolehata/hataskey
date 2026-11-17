@@ -219,7 +219,8 @@ const props = withDefaults(defineProps<{
 	feature: HataFeature;
 	size?: number;
 	bare?: boolean;
-	mode?: 'color' | 'mono-light' | 'mono-dark';
+	/** theme: 新しい画面のテーマ色（--hl-*）で塗る。旗鯖fork: HataGoes リデザイン */
+	mode?: 'color' | 'mono-light' | 'mono-dark' | 'theme';
 }>(), { size: 24, bare: false, mode: 'color' });
 
 const maskId = `hata-feature-${useId()}`;
@@ -228,9 +229,9 @@ const shape = computed(() => HATA_FEATURE_ICONS[props.feature].shape);
 const iconStyle = computed(() => ({
 	width: `${props.size}px`,
 	height: `${props.size}px`,
-	'--hfi-tile': props.mode !== 'color' ? '#ffffff' : tileColors[HATA_FEATURE_ICONS[props.feature].family],
-	'--hfi-ink': props.bare ? '#ffffff' : props.mode === 'color' ? '#2b1f2c' : '#1d1b1f',
-	'--hfi-cut': props.bare ? '#000000' : '#ffffff',
+	'--hfi-tile': props.mode === 'theme' ? 'var(--hl-accent-soft, #ffffff)' : props.mode !== 'color' ? '#ffffff' : tileColors[HATA_FEATURE_ICONS[props.feature].family],
+	'--hfi-ink': props.bare ? '#ffffff' : props.mode === 'theme' ? 'var(--hl-accent, #2b1f2c)' : props.mode === 'color' ? '#2b1f2c' : '#1d1b1f',
+	'--hfi-cut': props.bare ? '#000000' : props.mode === 'theme' ? 'var(--hl-panel, #ffffff)' : '#ffffff',
 }));
 </script>
 

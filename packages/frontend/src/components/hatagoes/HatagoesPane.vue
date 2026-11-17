@@ -19,6 +19,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRe
 import HataAppLoading from '@/components/HataAppLoading.vue';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import type { HataGoesAppearance, HataGoesBridge, HataGoesTheme } from '@/utility/hatagoes-context.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
 import { HATA_GOES_HOST, HATA_GOES_THEME } from '@/utility/hatagoes-context.js';
 import { hatadyTheme } from '@/utility/hatady-prefs.js';
 import { hatagoesAppForPath, hatagoesPageKey, hatagoesPaneKey, hatagoesTab, withHatagoesTab } from '@/utility/hatagoes-navigation.js';
@@ -29,7 +30,7 @@ import { $i } from '@/i.js';
 import { readHatagoesDeviceCache, writeHatagoesDeviceCache } from '@/utility/hatasaba-device-prefs.js';
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 
-const props = defineProps<{ app: HatagoesApp; path: string; active: boolean; monochrome?: boolean; appearance?: HataGoesAppearance; launcherApps?: readonly HatagoesCatalogEntry[]; wide?: boolean; hatadyHeaderDate?: HTMLElement | null; hatadyHeaderActions?: HTMLElement | null; hatadyHeaderOverview?: HTMLElement | null }>();
+const props = defineProps<{ app: HatagoesApp; path: string; active: boolean; monochrome?: boolean; appearance?: HataGoesAppearance; launcherApps?: readonly HatagoesCatalogEntry[]; wide?: boolean; hatadyHeaderDate?: HTMLElement | null; hatadyHeaderActions?: HTMLElement | null; hatadyHeaderOverview?: HTMLElement | null; newLook?: HataLookTheme | null }>();
 const emit = defineEmits<{
 	navigate: [path: string, replace?: boolean];
 	register: [app: HatagoesApp, bridge: HataGoesBridge];
@@ -79,6 +80,7 @@ provide(HATA_GOES_HOST, {
 	wide: computed(() => props.wide === true),
 	openLauncherScreen: id => emit('openLauncherScreen', id),
 	openAllApps: () => emit('openAllApps'),
+	newLook: computed(() => props.newLook ?? null),
 });
 
 const resolved = shallowRef(router.current);

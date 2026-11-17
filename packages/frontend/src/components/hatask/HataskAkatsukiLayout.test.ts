@@ -659,7 +659,7 @@ describe('HataskAkatsukiLayout', () => {
 
 	test('案内だけ既存おすすめの固定最小高さを外し、狭幅と明暗は局所のテーマ変数で調整する', () => {
 		const source = readFileSync(resolve(process.cwd(), 'src/components/hatask/HataskAkatsukiLayout.vue'), 'utf8');
-		expect(source).toContain(".hak-focus-panel[data-home-panel='intro'] { container: hak-intro-recommendation / inline-size; min-height: 0; padding: 0;");
+		expect(source).toContain('.hak-focus-panel[data-home-panel=\'intro\'] { container: hak-intro-recommendation / inline-size; min-height: 0; padding: 0;');
 		expect(source).toContain('@container hak-intro-recommendation (max-width: 520px)');
 		expect(source).toContain('font: 400 32px/1.2 Righteous');
 		expect(source).toContain('background: var(--fg); color: var(--bg)');
@@ -1480,5 +1480,39 @@ describe('HataskAkatsukiLayout', () => {
 		const { container } = await mountLayout({ model: { next: { id: 'event', title: '保存済みの予定', timeLabel: '14:00', meta: '今日 ・ 14:00 – 15:00' } } });
 		expect(required(container, '.hak-next p').textContent).toBe('今日 ・ 14:00 – 15:00');
 		expect(required(container, '.hak-home-extra').textContent).toBe('保存済みの補足');
+	});
+});
+
+// 旗鯖fork: HataGoes の新しいホーム（試作）がオンのときは、ホームの中身を親の新ホームに差し替える。
+describe('new home replacement', () => {
+	async function mountReplaced(activeTab: HataskAkatsukiLayoutProps['activeTab']) {
+		const liveProps = reactive<HataskAkatsukiLayoutProps & { embedded: boolean }>({ enabled: true, embedded: true, activeTab, model: {}, now: new Date(2026, 8, 5, 13, 24) });
+		const app = createApp({ render: () => h(HataskAkatsukiLayout, liveProps, { default: () => h('div', { 'data-tab-body': '' }), 'home-replace': () => h('div', { 'data-new-home': '' }, '新しいホーム'), 'home-extra': () => h('div', { 'data-home-extra': '' }, '旧ホームの補足') }) });
+		const container = window.document.createElement('div');
+		window.document.body.append(container);
+		app.mount(container);
+		mounted.push({ app, container });
+		await nextTick();
+		return { container, liveProps };
+	}
+
+	test('the replacement takes the place of the old home, and the old home is not built at all', async () => {
+		const { container, liveProps } = await mountReplaced('home');
+		const root = required(container, '.htk-akatsuki-layout');
+		expect(root.getAttribute('data-home-replaced')).toBe('true');
+		expect(required(container, '.hak-home-replace [data-new-home]').textContent).toBe('新しいホーム');
+		expect(container.querySelector('.hak-home')).toBeNull();
+		expect(container.querySelector('[data-home-extra]')).toBeNull();
+		liveProps.activeTab = 'todo'; await nextTick();
+		expect(root.getAttribute('data-home-replaced')).toBe('false');
+		expect(required<HTMLElement>(container, '.hak-home-replace').style.display).toBe('none');
+		expect(required<HTMLElement>(container, '.hak-tab-content').style.display).toBe('');
+	});
+
+	test('without the replacement the old home stays as it was', async () => {
+		const { container } = await mountLayout({ embedded: true });
+		expect(required(container, '.htk-akatsuki-layout').getAttribute('data-home-replaced')).toBe('false');
+		expect(container.querySelector('.hak-home-replace')).toBeNull();
+		expect(container.querySelector('.hak-home')).not.toBeNull();
 	});
 });

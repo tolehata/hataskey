@@ -2,6 +2,7 @@
 import type { InjectionKey, Ref } from 'vue';
 import type { HatagoesApp } from './hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from './hatagoes-catalog.js';
+import type { HataLookTheme } from './hata-look.js';
 
 /** The mounted application remains the sole owner of its existing save logic. */
 export type HataGoesBridge = {
@@ -41,6 +42,8 @@ export type HataGoesHost = {
 	wide?: Readonly<Ref<boolean>>;
 	openLauncherScreen?: (id: string) => void;
 	openAllApps?: () => void;
+	/** 旗鯖fork: 新デザインのテーマの名前。HataGoes の中では必ず渡る。渡されない（null）ときだけ各アプリは旧ホームのまま。 */
+	newLook?: Readonly<Ref<HataLookTheme | null>>;
 };
 export const HATA_GOES_HOST: InjectionKey<HataGoesHost> = Symbol('HataGoesHost');
 

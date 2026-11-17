@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
 	toolActivations: 0,
 	toolDeactivations: 0,
 	paneMotions: [] as { play: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn> }[],
+	host: null as { newLook?: { value: string | null } } | null,
 }));
 
 vi.mock('@/utility/hatagoes-page-motion.js', () => ({
@@ -42,8 +43,10 @@ vi.mock('@/pages/hatafeed.vue', async () => {
 });
 vi.mock('@/router.js', async () => {
 	const { Nirax } = await import('@/lib/nirax.js');
-	const { defineAsyncComponent, defineComponent, h, onActivated, onDeactivated, onMounted, onUnmounted } = await import('vue');
+	const { defineAsyncComponent, defineComponent, h, inject, onActivated, onDeactivated, onMounted, onUnmounted } = await import('vue');
+	const { HATA_GOES_HOST } = await import('@/utility/hatagoes-context.js');
 	const HataskOwner = defineComponent({ emits: ['tabChange'], setup(_props, { emit }) {
+		state.host = inject(HATA_GOES_HOST, null) as typeof state.host;
 		onMounted(() => { state.hataskMounts++; state.hataskLive++; });
 		onUnmounted(() => { state.hataskLive--; });
 		return () => h('button', { 'data-owner': 'hatask', class: 'htk-root', 'data-mode': state.hataskMode, onClick: () => emit('tabChange', 'todo') }, 'Hatask owner');
@@ -92,11 +95,12 @@ function mountPane(appName: 'hatask' | 'hatady' | 'hatafeed', initialPath: strin
 	window.document.body.append(target);
 	const path = ref(initialPath);
 	const active = ref(initiallyActive);
+	const newLook = ref<'sakura' | 'night' | null>(null);
 	const navigation: [string, boolean | undefined][] = [];
 	const modes: string[] = [];
 	const app = createApp(defineComponent({
 		render: () => h(HatagoesPane, {
-			app: appName, path: path.value, active: active.value,
+			app: appName, path: path.value, active: active.value, newLook: newLook.value,
 			onNavigate: (next: string, replace?: boolean) => navigation.push([next, replace]),
 			onMode: (mode: string) => modes.push(mode),
 		}),
@@ -104,13 +108,28 @@ function mountPane(appName: 'hatask' | 'hatady' | 'hatafeed', initialPath: strin
 	app.component('MkLoading', defineComponent({ render: () => h('span', 'loading') }));
 	app.mount(target);
 	cleanup = () => { app.unmount(); target.remove(); };
-	return { target, path, active, navigation, modes, router: state.routers.at(-1) as Router };
+	return { target, path, active, newLook, navigation, modes, router: state.routers.at(-1) as Router };
 }
 
 beforeEach(() => { state.routers.length = 0; state.hataskMounts = 0; state.hataskLive = 0; state.hataskMode = 'light'; state.pendingHatask = null; state.feedMounts = 0; state.toolMounts = 0; state.toolActivations = 0; state.toolDeactivations = 0; state.paneMotions.length = 0; });
 afterEach(() => { cleanup?.(); cleanup = undefined; });
 
 describe('HataGoes embedded pane', () => {
+	// 旗鯖fork: 新しいホーム（試作）の新テーマを、埋め込んだアプリへ渡す。オフのときは null。
+	test('passes the new look to the embedded app only while the new home is on', async () => {
+		const look = () => state.host?.newLook?.value;
+		state.host = null;
+		const view = mountPane('hatask', '/hatask');
+		await vi.waitFor(() => expect(view.target.querySelector('[data-owner=hatask]')).not.toBeNull());
+		expect(look()).toBeNull();
+		view.newLook.value = 'sakura';
+		await settle();
+		expect(look()).toBe('sakura');
+		view.newLook.value = null;
+		await settle();
+		expect(look()).toBeNull();
+	});
+
 	test('leaves HataFeed tab entrances local while preserving issue-detail navigation motion', async () => {
 		const view = mountPane('hatafeed', '/hatafeed');
 		await vi.waitFor(() => expect(view.target.querySelector('[data-owner=hatafeed]')).not.toBeNull());

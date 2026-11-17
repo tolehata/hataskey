@@ -11,7 +11,7 @@
 	</Transition>
 </template>
 <Teleport v-else to="body">
-	<HatagoesDialog :open="open" @close="emit('close')" @closed="closed"><slot/></HatagoesDialog>
+	<HatagoesDialog :open="open" :anchorElement="anchor ?? null" @close="emit('close')" @closed="closed"><slot/></HatagoesDialog>
 </Teleport>
 </template>
 
@@ -19,7 +19,8 @@
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import HatagoesDialog from './HatagoesDialog.vue';
 
-const props = defineProps<{ open: boolean; mobile: boolean; maxHeight: number; returnFocus?: HTMLElement | null }>();
+// anchor: 旗鯖fork。PC で＋ボタンの直下に出すときの基準（無ければ画面の真ん中のダイアログ）。
+const props = defineProps<{ open: boolean; mobile: boolean; maxHeight: number; returnFocus?: HTMLElement | null; anchor?: HTMLElement | null }>();
 const emit = defineEmits<{ close: []; closed: [] }>();
 const panel = ref<HTMLElement>();
 const mobileScroll = ref<HTMLElement>();

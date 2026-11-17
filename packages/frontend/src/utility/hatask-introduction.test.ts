@@ -11,6 +11,12 @@ import * as ts from 'typescript';
 import { computed, ref } from 'vue';
 import { describe, expect, test, vi } from 'vitest';
 import type { ComputedRef, Ref } from 'vue';
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
+vi.mock('@/utility/hatagoes-home.js', () => ({ loadHatagoesPlanner: vi.fn(), loadHatagoesFlower: vi.fn(), loadHatagoesReading: vi.fn(), loadHatagoesIssues: vi.fn() }));
+vi.mock('@/utility/hatagoes-home-v3.js', () => ({ loadHatagoesDaily: vi.fn(), loadHatagoesJournalV3: vi.fn() }));
+vi.mock('@/utility/hata-home-notices.js', () => ({ loadHataHomeNotices: vi.fn(), loadHataHomeUnread: vi.fn() }));
+vi.mock('@/utility/hata-carousel.js', () => ({ loadHataCarousel: vi.fn() }));
+import { htnTourMode } from '@/utility/hatask-new-home.js';
 
 const filename = 'src/pages/hatask.vue';
 const descriptor = parse(readFileSync(resolve(process.cwd(), filename), 'utf8'), { filename }).descriptor;
@@ -89,6 +95,7 @@ type State = {
 	showTutTheme: Ref<boolean>;
 	tutStep: Ref<number>;
 	tutThemes: ComputedRef<Array<{ id: string }>>;
+	newTour: Ref<'fresh' | 'migrating' | null>;
 	active: boolean;
 	ready: boolean;
 	loadFromMount: () => Promise<void>;
@@ -110,7 +117,7 @@ function deferred<T>() {
 	return { promise, succeed, fail };
 }
 
-function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embedded?: boolean; paneActive?: boolean } = {}) {
+function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embedded?: boolean; paneActive?: boolean; newLook?: string | null } = {}) {
 	const saved = { theme: 'kisetsu', tutorialDone: true, v2Onboarded: true, animations: true, akatsukiNoticeShown: false, hatakyuNoticeShown: false, customPreference: { keep: ['saved'] } };
 	const readSettings = vi.fn(async (): Promise<unknown> => Object.hasOwn(options, 'settings') ? options.settings : saved);
 	const writeSettings = vi.fn(async (_value: unknown): Promise<void> => undefined);
@@ -121,7 +128,7 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 	});
 	const popup = vi.fn();
 	const nextTick = vi.fn((callback: () => unknown) => Promise.resolve(callback()));
-	const variables = ['SCOPE', 'loadedKeys', 'settings', 'hataskPageActive', 'hataskIntroductionReady', 'showTutorial', 'showTutTheme', 'tutStep', 'tutThemes'].map(name => declaration(name)).join('\n');
+	const variables = ['SCOPE', 'loadedKeys', 'settings', 'hataskPageActive', 'hataskIntroductionReady', 'showTutorial', 'showTutTheme', 'tutStep', 'tutThemes', 'newTour'].map(name => declaration(name)).join('\n');
 	// Execute the actual relevant mount/activation statements, leaving unrelated clocks, flowers and network subscriptions outside this fixture.
 	const activation = [/^hataskPageActive = !props\.embedded \|\| props\.paneActive;/u, /^showHataskIntroduction\(\);$/u].map(pattern => statementMatching(lifecycle('onActivated').statements, pattern).getText(page)).join('\n');
 	const paneActivation = paneActiveWatcher().getText(page);
@@ -131,7 +138,7 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 	function setPaneActive(active) { props.paneActive = active; ${paneActivation} }
 	function deactivate() { ${statementMatching(lifecycle('onDeactivated').statements, /^cleanupHataskState\(\);$/u).getText(page)} }
 	function unmount() { ${statementMatching(lifecycle('onBeforeUnmount').statements, /^cleanupHataskState\(\);$/u).getText(page)} }
-	({ settings, loadedKeys, showTutorial, showTutTheme, tutStep, tutThemes,
+	({ settings, loadedKeys, showTutorial, showTutTheme, tutStep, tutThemes, newTour,
 		get active() { return hataskPageActive; }, get ready() { return hataskIntroductionReady; },
 		loadFromMount, activate, setPaneActive, deactivate, unmount, acceptLoadedHataskSettings, showHataskIntroduction, startTutFromTheme, skipTutorial, reopenTutorial });`;
 
@@ -140,6 +147,8 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 	const state = runInNewContext(compiled.outputText, {
 		props: { embedded: options.embedded ?? false, paneActive: options.paneActive ?? true },
 		ref, computed, nextTick, misskeyApi,
+		// 旗鯖fork: 新デザイン（HataGoes の中）かどうか。null なら旧チュートリアル。
+		newHomeTheme: ref(options.newLook ?? null), htnTourMode,
 		isPlannerCollectionKey: () => false, defaultFlower: {}, HATASK_MEAL_TEMPLATE_KEY: 'meal-templates',
 		copy: {},
 		i18n: { ts: { _hata: { _hatask: { _settings: {} } } } },
@@ -157,6 +166,32 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 }
 
 describe('Hataskの初回導入と設定読込', () => {
+	// 旗鯖fork: 新デザイン（HataGoes の中）では、旧チュートリアル（テーマ選択と照らす案内）の代わりに新しいチュートリアルを出す。
+	test('新デザインでは、はじめての人に新しいチュートリアルを出し、旧チュートリアルは出さない', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, newLook: 'night' });
+		await current.state.loadFromMount();
+		expect(current.state.newTour.value).toBe('fresh');
+		expect(current.state.showTutTheme.value).toBe(false);
+		expect(current.state.showTutorial.value).toBe(false);
+	});
+
+	test('新デザインでは、旧チュートリアルを見終えた人に NEW LOOK を1回だけ出す', async () => {
+		const once = fixture({ settings: { theme: 'akatsuki', tutorialDone: true }, newLook: 'night' });
+		await once.state.loadFromMount();
+		expect(once.state.newTour.value).toBe('migrating');
+		const seen = fixture({ settings: { theme: 'akatsuki', tutorialDone: true, newLookTourDone: true }, newLook: 'night' });
+		await seen.state.loadFromMount();
+		expect(seen.state.newTour.value).toBeNull();
+		expect(seen.state.showTutTheme.value).toBe(false);
+	});
+
+	test('新デザインでは、設定からの再表示も新しいチュートリアルを最初から出す', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: true, newLookTourDone: true }, newLook: 'night' });
+		await current.state.loadFromMount();
+		current.state.reopenTutorial();
+		expect(current.state.newTour.value).toBe('fresh');
+		expect(current.state.showTutTheme.value).toBe(false);
+	});
 	test('HataGoesで非表示のまま先読みした未完了案内は、初めてペインを開いた時に始まる', async () => {
 		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, embedded: true, paneActive: false });
 		await current.state.loadFromMount();
