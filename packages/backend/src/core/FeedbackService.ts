@@ -7,7 +7,8 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { In } from 'typeorm';
+import { In, IsNull } from 'typeorm';
+import * as mfm from 'mfm-js';
 import { DI } from '@/di-symbols.js';
 import type {
 	FeedbackProjectsRepository,
@@ -19,13 +20,14 @@ import type {
 	FeedbackEmojiRequestsRepository,
 	FeedbackNotificationsRepository,
 	DriveFilesRepository,
+	UsersRepository,
 } from '@/models/_.js';
 import type { MiUser } from '@/models/User.js';
 import { MiFeedbackIssue } from '@/models/FeedbackIssue.js';
 import { MiFeedbackAgree } from '@/models/FeedbackAgree.js';
 import type { MiFeedbackProject } from '@/models/FeedbackProject.js';
 import { MiFeedbackComment } from '@/models/FeedbackComment.js';
-import type { MiFeedbackEmojiRequest } from '@/models/FeedbackEmojiRequest.js';
+import { MiFeedbackEmojiRequest } from '@/models/FeedbackEmojiRequest.js';
 import { IdService } from '@/core/IdService.js';
 import { RoleService } from '@/core/RoleService.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
@@ -35,6 +37,7 @@ import { AchievementService } from '@/core/AchievementService.js';
 import { emojiRequestTermsSnapshot } from '@/misc/feedback-emoji-terms.js';
 import { bindThis } from '@/decorators.js';
 import { mergeHataFeedRecipients } from '@/misc/hatafeed-notification.js';
+import { extractMentions } from '@/misc/extract-mentions.js';
 import { lockEmojiRequest } from '@/misc/emoji-request-lock.js';
 import type { EmojiTransaction } from '@/misc/emoji-transaction.js';
 import { MiFeedbackNotification } from '@/models/FeedbackNotification.js';
@@ -59,6 +62,10 @@ const NOTIFY_MESSAGE = {
 	newIssue: '新しいイシューが投稿されました。',
 	moderatorGranted: 'このイシューの対処権限が付与されました。',
 	issueResolved: 'イシューが解決済みになりました。',
+	// 旗鯖fork(2026-11-24 利用者の裁定): HataFeed の新しいデザインのアクティビティと「対応が必要」用（キャンバス hatafeedMemo）
+	commentQuestion: 'モデレーターから質問が来ています。',
+	commentMention: 'コメントであなたがメンションされました。',
+	issueAgreed: 'イシューにいいねが付きました。',
 } as const;
 
 type NotifyType = keyof typeof NOTIFY_MESSAGE;
@@ -105,6 +112,10 @@ export class FeedbackService {
 		private notificationService: NotificationService,
 		private metaService: MetaService,
 		private achievementService: AchievementService,
+
+		// 旗鯖fork(2026-11-24): コメントのメンションの宛先を引くため（resolveLocalMentions）
+		@Inject(DI.usersRepository)
+		private usersRepository: UsersRepository,
 	) {
 	}
 
@@ -126,18 +137,6 @@ export class FeedbackService {
 		return this.roleService.isModerator({ id: userId });
 	}
 
-	// 旗鯖fork: そのプロジェクトのイシューをエクスポートできるか。
-	//   鯖缶(管理者/モデレーター)は常に可。プロジェクト作成者(owner)は自分のプロジェクトのみ可。
-	//   公式(projectId=null)は鯖缶のみ。
-	@bindThis
-	public async canExport(userId: MiUser['id'] | null, projectId: string | null): Promise<boolean> {
-		if (userId == null) return false;
-		if (await this.roleService.isModerator({ id: userId })) return true;
-		if (projectId == null) return false;
-		const project = await this.feedbackProjectsRepository.findOneBy({ id: projectId });
-		return project != null && project.ownerId === userId;
-	}
-
 	// その Issue を対処(クローズ/再オープン/ステータス変更等)できるか。
 	// 管理者・モデレーターは常に可。加えて、その Issue に個別権限を委任された一般ユーザーも可。
 	// (それ以外のユーザーは不可)
@@ -148,6 +147,22 @@ export class FeedbackService {
 		// 個別に委任されたユーザーか
 		const grant = await this.feedbackIssueModeratorsRepository.findOneBy({ feedbackId: issue.id, userId });
 		return grant != null;
+	}
+
+	// 旗鯖fork(2026-11-24 利用者の裁定): そのイシューの担当者を足したり外したりできるか。
+	//   管理者はいつでも。モデレーターは、プロジェクトの設定が「モデレーター」のときだけ。個別に委任された人はできない。
+	@bindThis
+	public async canAssignIssue(userId: MiUser['id'] | null, issue: Pick<MiFeedbackIssue, 'projectId'>): Promise<boolean> {
+		if (userId == null) return false;
+		if (await this.isAdmin(userId)) return true;
+		if (!await this.roleService.isModerator({ id: userId })) return false;
+		const project = await this.findIssueProject(issue.projectId);
+		return project?.assignPermission === 'moderator';
+	}
+
+	@bindThis
+	public async isAdmin(userId: MiUser['id'] | null): Promise<boolean> {
+		return userId != null && await this.roleService.isAdministrator({ id: userId });
 	}
 
 	// 旗鯖fork(セキュリティ): その Issue を閲覧してよいか。
@@ -162,7 +177,7 @@ export class FeedbackService {
 
 		if (issue.projectId != null) {
 			const project = await this.feedbackProjectsRepository.findOneBy({ id: issue.projectId });
-			if (project != null && !await this.canViewProject(userId, project)) return false;
+			if (project == null || !await this.canViewProject(userId, project)) return false;
 		}
 
 		return true;
@@ -264,6 +279,24 @@ export class FeedbackService {
 		else await publish();
 	}
 
+	// 旗鯖fork(2026-11-24 利用者の裁定): 通知に添えるイシューの番号・題名と、コメントの冒頭（アクティビティの「こまち が #148 にコメント」用）。
+	//   今そのイシューを見られる人にだけ添える（あとから見られなくなったイシューの中身は出さない）
+	@bindThis
+	public async describeNotificationTargets(userId: MiUser['id'], notifications: readonly { id: string; feedbackId: string | null; commentId?: string | null }[]): Promise<Map<string, { issue: { number: number; title: string } | null; commentText: string | null }>> {
+		const issueIds = [...new Set(notifications.flatMap(n => n.feedbackId != null ? [n.feedbackId] : []))];
+		const issues = issueIds.length > 0 ? await this.feedbackIssuesRepository.findBy({ id: In(issueIds) }) : [];
+		const visible = new Map<string, MiFeedbackIssue>();
+		for (const issue of issues) if (await this.canViewIssue(userId, issue)) visible.set(issue.id, issue);
+		const commentIds = [...new Set(notifications.flatMap(n => n.commentId != null && n.feedbackId != null && visible.has(n.feedbackId) ? [n.commentId] : []))];
+		const comments = commentIds.length > 0 ? await this.feedbackCommentsRepository.findBy({ id: In(commentIds) }) : [];
+		const commentText = new Map(comments.map(comment => [comment.id, { feedbackId: comment.feedbackId, text: comment.text.slice(0, 140) }]));
+		return new Map(notifications.map(n => {
+			const issue = n.feedbackId != null ? visible.get(n.feedbackId) : undefined;
+			const comment = issue != null && n.commentId != null ? commentText.get(n.commentId) : undefined;
+			return [n.id, { issue: issue ? { number: issue.number, title: issue.title } : null, commentText: comment != null && comment.feedbackId === issue?.id ? comment.text : null }];
+		}));
+	}
+
 	@bindThis
 	public async getUnreadCount(userId: MiUser['id']): Promise<number> {
 		return this.feedbackNotificationsRepository.countBy({ userId, isRead: false });
@@ -312,7 +345,7 @@ export class FeedbackService {
 
 	// 旗鯖fork: プロジェクトの更新(スタッフのみ)。指定されたフィールドだけ更新する。
 	@bindThis
-	public async updateProject(projectId: string, params: { name?: string; description?: string; url?: string | null; iconFileId?: string | null; color?: string | null; suspended?: boolean; genre?: string | null }): Promise<void> {
+	public async updateProject(projectId: string, params: { name?: string; description?: string; url?: string | null; iconFileId?: string | null; color?: string | null; suspended?: boolean; genre?: string | null; assignPermission?: 'admin' | 'moderator' }): Promise<void> {
 		await this.feedbackProjectsRepository.update(projectId, {
 			updatedAt: new Date(),
 			...(params.name !== undefined ? { name: params.name } : {}),
@@ -322,16 +355,23 @@ export class FeedbackService {
 			...(params.iconFileId !== undefined ? { iconFileId: params.iconFileId } : {}),
 			...(params.color !== undefined ? { color: (params.color != null && params.color.length > 0) ? params.color : null } : {}),
 			...(params.suspended !== undefined ? { suspended: params.suspended } : {}),
+			...(params.assignPermission !== undefined ? { assignPermission: params.assignPermission } : {}),
 		});
 	}
 
-	// 旗鯖fork: プロジェクトの削除(スタッフのみ・公式は不可)。
-	//   このプロジェクトに紐づくイシューもすべて削除する(コメント・賛同・通知はFK CASCADEで連鎖削除)。
+	// 旗鯖fork: 旧クライアントの projectId 省略は初期プロジェクトの別名として扱う。
 	@bindThis
-	public async deleteProject(projectId: string): Promise<void> {
-		// まず配下のイシューを全削除(関連データはDBのON DELETE CASCADEで連鎖)。
-		await this.feedbackIssuesRepository.delete({ projectId });
-		await this.feedbackProjectsRepository.delete({ id: projectId, isOfficial: false });
+	public async findIssueProject(projectId: string | null | undefined): Promise<MiFeedbackProject | null> {
+		return projectId == null
+			? this.feedbackProjectsRepository.findOne({ where: { isOfficial: true }, order: { id: 'DESC' } })
+			: this.feedbackProjectsRepository.findOneBy({ id: projectId });
+	}
+
+	// 所属イシューと関連データは外部キーの CASCADE で同じ操作の中で削除する。
+	@bindThis
+	public async deleteProject(projectId: string): Promise<boolean> {
+		const result = await this.feedbackProjectsRepository.delete(projectId);
+		return result.affected === 1;
 	}
 
 	// 旗鯖fork: そのプロジェクト(およびその配下イシュー)を閲覧できるか。
@@ -354,7 +394,7 @@ export class FeedbackService {
 		description?: string;
 		category?: string;
 		priority?: string;
-		projectId?: string | null;
+		project: Pick<MiFeedbackProject, 'id' | 'isOfficial'>;
 		fileIds?: string[];
 		code?: string | null;
 	}): Promise<string> {
@@ -376,12 +416,12 @@ export class FeedbackService {
 			agreementsCount: 0,
 			commentsCount: 0,
 			fileIds: params.fileIds ?? [],
-			projectId: params.projectId ?? null,
+			projectId: params.project.id,
 			code: (params.code != null && params.code.length > 0) ? params.code : null,
 			createdById: creator.id,
 		});
-		// 公式(インスタンス)フィードバックへの新規 Issue はスタッフへ共有通知。
-		if ((params.projectId ?? null) == null) {
+		// 初期プロジェクトへの新規 Issue はスタッフへ共有通知。
+		if (params.project.isOfficial) {
 			await this.notifyStaff(creator.id, 'newIssue', { feedbackId: id }, `「${params.title}」のイシューが投稿されました。`);
 		}
 		return id;
@@ -475,7 +515,7 @@ export class FeedbackService {
 	// 賛同のトグル。戻り値は操作後に賛同済みか。
 	@bindThis
 	public async toggleAgree(user: MiUser, issue: MiFeedbackIssue): Promise<boolean> {
-		return this.feedbackIssuesRepository.manager.transaction(async manager => {
+		const agreed = await this.feedbackIssuesRepository.manager.transaction(async manager => {
 			const issues = manager.getRepository(MiFeedbackIssue);
 			const agrees = manager.getRepository(MiFeedbackAgree);
 			// Serialize toggles before reading their state. Both the row and its count
@@ -491,6 +531,13 @@ export class FeedbackService {
 			await issues.increment({ id: issue.id }, 'agreementsCount', 1);
 			return true;
 		});
+		// 旗鯖fork(2026-11-24 利用者の裁定): いいねが付いたら起票者へ通知する（アクティビティの「#147 にいいねが5件」。表示では同じイシューの分をまとめる）。
+		//   付けたり外したりを繰り返しても通知が積み上がらないよう、同じ人から同じイシューへのいいねの通知は1回だけ
+		if (agreed && issue.createdById != null && issue.createdById !== user.id) {
+			const notified = await this.feedbackNotificationsRepository.existsBy({ userId: issue.createdById, type: 'issueAgreed', actorId: user.id, feedbackId: issue.id });
+			if (!notified) await this.notify(issue.createdById, 'issueAgreed', { actorId: user.id, feedbackId: issue.id }, `「${issue.title}」のイシューに${this.displayName(user)}がいいねしました。`);
+		}
+		return agreed;
 	}
 
 	//#endregion
@@ -530,9 +577,26 @@ export class FeedbackService {
 		}
 		// 起票者(コメント投稿者以外)へ「(イシュー名)に(投稿者)のコメントが来ています。」通知。
 		if (issue.createdById != null && !notified.has(issue.createdById)) {
+			notified.add(issue.createdById);
 			await this.notify(issue.createdById, 'newComment', { actorId: user.id, feedbackId: issue.id, commentId: id }, `「${issue.title}」のイシューに${this.displayName(user)}のコメントが来ています。`);
 		}
+		// 旗鯖fork(2026-11-24 利用者の裁定): コメントの中の @ユーザー名（このサーバーの人）へメンションの通知。
+		//   返信・起票者として通知済みの人には重ねない。イシューを見られない人には notifyMany が届けない
+		const mentioned = await this.resolveLocalMentions(text);
+		for (const target of mentioned) {
+			if (notified.has(target.id)) continue;
+			notified.add(target.id);
+			await this.notify(target.id, 'commentMention', { actorId: user.id, feedbackId: issue.id, commentId: id }, `「${issue.title}」のイシューで${this.displayName(user)}があなたをメンションしました。`);
+		}
 		return id;
+	}
+
+	// 旗鯖fork(2026-11-24): コメントの本文から、このサーバーのユーザーへのメンションを取り出す（重複は除く・10人まで）
+	@bindThis
+	private async resolveLocalMentions(text: string): Promise<MiUser[]> {
+		const usernames = [...new Set(extractMentions(mfm.parse(text)).filter(mention => mention.host == null).map(mention => mention.username.toLowerCase()))].slice(0, 10);
+		if (usernames.length === 0) return [];
+		return await this.usersRepository.findBy({ usernameLower: In(usernames), host: IsNull() });
 	}
 
 	// コメントへのリアクション(トグル)。付与(または差し替え)時はコメント投稿者へ通知。
@@ -581,9 +645,16 @@ export class FeedbackService {
 	}
 
 	// 旗鯖fork: コメントのマークを設定する('important'/'question'/null)。
+	// 旗鯖fork(2026-11-24 利用者の裁定): 「質問」の印を新しく付けたら、起票者へ「モデレーターから質問」の通知（ホームの「対応が必要」）。
+	//   印を付けた人とコメントを書いた人が起票者自身なら送らない。付け直しても重ねない
 	@bindThis
-	public async setCommentMark(commentId: string, mark: string | null): Promise<void> {
+	public async setCommentMark(commentId: string, mark: string | null, actorId: MiUser['id'] | null = null): Promise<void> {
+		const before = await this.feedbackCommentsRepository.findOneBy({ id: commentId });
 		await this.feedbackCommentsRepository.update(commentId, { mark: mark, updatedAt: new Date() });
+		if (before == null || mark !== 'question' || before.mark === 'question') return;
+		const issue = await this.feedbackIssuesRepository.findOneBy({ id: before.feedbackId });
+		if (issue?.createdById == null || issue.createdById === before.userId || issue.createdById === actorId) return;
+		await this.notify(issue.createdById, 'commentQuestion', { actorId: before.userId, feedbackId: issue.id, commentId }, `「${issue.title}」のイシューでモデレーターから質問があります。`);
 	}
 
 	// 旗鯖fork: コメントを削除する(関連リアクションはFK CASCADE)。commentsCountを減算する。
@@ -639,6 +710,8 @@ export class FeedbackService {
 		return this.feedbackEmojiRequestsRepository.createQueryBuilder('req')
 			.where('req.requestedById = :userId', { userId })
 			.andWhere('req.createdAt >= :weekAgo', { weekAgo })
+			// 旗鯖fork(2026-11-24): 修正して再申請した分は枠を使わない
+			.andWhere('req.resubmitOfId IS NULL')
 			.getCount();
 	}
 
@@ -658,6 +731,7 @@ export class FeedbackService {
 			const oldest = await this.feedbackEmojiRequestsRepository.createQueryBuilder('req')
 				.where('req.requestedById = :userId', { userId })
 				.andWhere('req.createdAt >= :weekAgo', { weekAgo })
+				.andWhere('req.resubmitOfId IS NULL')
 				.orderBy('req.createdAt', 'ASC')
 				.getOne();
 			if (oldest) resetAt = new Date(oldest.createdAt.getTime() + (7 * 24 * 60 * 60 * 1000)).toISOString();
@@ -680,13 +754,15 @@ export class FeedbackService {
 		originalUrl?: string | null;
 		remoteHost?: string | null;
 		fileId?: string | null;
+		/** 修正して再申請するときの、元の申請（見送り・保留）。申請枠は使わない */
+		resubmitOf?: string | null;
 	}): Promise<string> {
 		const terms = emojiRequestTermsSnapshot((await this.metaService.fetch(true)).emojiRequestTermsUrl ?? null, params.termsAccepted === true, params.termsUrl ?? null);
 		if (params.sourceType === 'image' && params.fileId == null) throw new ApiError(feedbackAttachmentErrors.invalidAttachment);
 		if (params.fileId != null) await validateFeedbackFiles(this.driveFilesRepository, [params.fileId], user.id);
 		const now = new Date();
 		const id = this.idService.gen();
-		await this.feedbackEmojiRequestsRepository.insert({
+		const values = {
 			id,
 			createdAt: now,
 			updatedAt: now,
@@ -703,13 +779,31 @@ export class FeedbackService {
 			remoteHost: params.remoteHost ?? null,
 			fileId: params.fileId ?? null,
 			status: 'pending',
-		});
+		};
+		if (params.resubmitOf == null) await this.feedbackEmojiRequestsRepository.insert(values);
+		else await this.insertEmojiResubmission(user.id, params.resubmitOf, values);
 		await this.achievementService.create(user.id, 'emojiRequested').catch(err => {
 			console.error('[hatafeed] emoji achievement failed:', err);
 		});
 		// 新規申請はスタッフへ共有通知(未処理タブ + 未読バッジ)。
-		await this.notifyStaff(user.id, 'newEmojiRequest', { emojiRequestId: id });
+		if (params.resubmitOf == null) await this.notifyStaff(user.id, 'newEmojiRequest', { emojiRequestId: id });
+		else await this.notifyStaff(user.id, 'newEmojiRequest', { emojiRequestId: id }, `絵文字「:${params.name}:」が修正されて、再申請されました。`);
 		return id;
+	}
+
+	// 旗鯖fork(2026-11-24 利用者の裁定): 修正して再申請。見送り（リジェクト）か保留になった自分の申請から、1件につき1回だけ。
+	//   保留中の申請は、審査に残らないように取り消し、再申請の内容に置き換える。審査と同じ鍵で順番に処理する。
+	private async insertEmojiResubmission(userId: MiUser['id'], originalId: string, values: Partial<MiFeedbackEmojiRequest> & { id: string }): Promise<void> {
+		await this.feedbackEmojiRequestsRepository.manager.transaction(async manager => {
+			await lockEmojiRequest(manager, originalId);
+			const repository = manager.getRepository(MiFeedbackEmojiRequest);
+			const original = await repository.findOneBy({ id: originalId, requestedById: userId });
+			if (original == null) throw new ApiError(feedbackEmojiErrors.noSuchRequest);
+			if (!['rejected', 'held'].includes(original.status)) throw new ApiError(feedbackEmojiErrors.invalidState);
+			if (original.resubmitOfId != null || await repository.existsBy({ resubmitOfId: original.id })) throw new ApiError(feedbackEmojiErrors.alreadyResubmitted);
+			await repository.insert({ ...values, resubmitOfId: original.id });
+			if (original.status === 'held') await repository.update(original.id, { status: 'cancelled', cancelledAt: new Date(), cancellationReason: '修正して再申請', updatedAt: new Date() });
+		});
 	}
 
 	// 申請を承認 → 実際のカスタム絵文字を作成。

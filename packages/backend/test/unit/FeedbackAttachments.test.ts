@@ -9,6 +9,7 @@ import type { MiFeedbackEmojiRequest } from '@/models/FeedbackEmojiRequest.js';
 
 const now = new Date('2026-10-01T00:00:00Z');
 const author = { id: 'author' } as MiUser;
+const project = { id: 'starter', isOfficial: true };
 const files = [
 	{ id: 'own', userId: 'author', url: 'https://example.test/own', type: 'image/png', webpublicUrl: null },
 	{ id: 'own-text', userId: 'author', url: 'https://example.test/text', type: 'text/plain', webpublicUrl: null },
@@ -71,7 +72,7 @@ describe('HataFeed attachment creation and approval', () => {
 	test.each(['other', 'missing', 'system'])('rejects %s for all creation methods before writes', async fileId => {
 		const { service, issues, comments, emojiRequests, notifyStaff, notify } = setup();
 
-		await expect(service.createIssue(author, { title: 'title', fileIds: ['own', fileId] })).rejects.toMatchObject({ code: 'HATAFEED_INVALID_ATTACHMENT' });
+		await expect(service.createIssue(author, { title: 'title', project, fileIds: ['own', fileId] })).rejects.toMatchObject({ code: 'HATAFEED_INVALID_ATTACHMENT' });
 		await expect(service.addComment(author, issue(), 'text', [fileId])).rejects.toMatchObject({ code: 'HATAFEED_INVALID_ATTACHMENT' });
 		await expect(service.createEmojiRequest(author, { name: 'new', sourceType: 'remote', originalUrl: 'https://example.test/remote', fileId })).rejects.toMatchObject({ code: 'HATAFEED_INVALID_ATTACHMENT' });
 		expect(issues.insert).not.toHaveBeenCalled(); expect(comments.insert).not.toHaveBeenCalled(); expect(emojiRequests.insert).not.toHaveBeenCalled();
@@ -80,11 +81,11 @@ describe('HataFeed attachment creation and approval', () => {
 	test('owned files retain order and duplicates; remote without a file remains valid', async () => {
 		const { service, issues, comments, emojiRequests } = setup();
 
-		await service.createIssue(author, { title: 'title', fileIds: ['own-text', 'own', 'own-text'] });
+		await service.createIssue(author, { title: 'title', project, fileIds: ['own-text', 'own', 'own-text'] });
 		await service.addComment(author, issue(), 'text', ['own', 'own-text', 'own']);
 		await service.createEmojiRequest(author, { name: 'local', sourceType: 'image', fileId: 'own' });
 		await service.createEmojiRequest(author, { name: 'new', sourceType: 'remote', originalUrl: 'https://example.test/remote' });
-		expect(issues.insert).toHaveBeenCalledWith(expect.objectContaining({ fileIds: ['own-text', 'own', 'own-text'] }));
+		expect(issues.insert).toHaveBeenCalledWith(expect.objectContaining({ projectId: project.id, fileIds: ['own-text', 'own', 'own-text'] }));
 		expect(comments.insert).toHaveBeenCalledWith(expect.objectContaining({ fileIds: ['own', 'own-text', 'own'] }));
 		expect(emojiRequests.insert).toHaveBeenCalledWith(expect.objectContaining({ fileId: 'own', sourceType: 'image' }));
 		expect(emojiRequests.insert).toHaveBeenCalledWith(expect.objectContaining({ fileId: null }));
@@ -116,7 +117,7 @@ describe('HataFeed attachment creation and approval', () => {
 	});
 });
 
-function setupPacker() {
+function setupPacker(related: { originals?: Record<string, unknown>[]; resubmissions?: Record<string, unknown>[] } = {}) {
 	const driveFilesRepository = { findBy: vi.fn(async ({ id }: { id: { _value: string[] } }) => files.filter(file => id._value.includes(file.id))) };
 	const packMany = vi.fn(async (sourceFiles: typeof files) => sourceFiles.map(file => ({ id: file.id, url: file.url })));
 	const changesQuery = { distinctOn: () => changesQuery, where: () => changesQuery, orderBy: () => changesQuery, addOrderBy: () => changesQuery, getMany: async () => [] };
@@ -128,6 +129,8 @@ function setupPacker() {
 		userEntityService: { packMany: async () => [], pack: async () => null },
 		emojisRepository: { findBy: async () => [{ id: 'approved-emoji', host: null, name: 'approved', publicUrl: 'https://example.test/approved', originalUrl: 'https://example.test/approved', license: null, category: null, aliases: [] }] },
 		feedbackEmojiChangesRepository: { createQueryBuilder: () => changesQuery },
+		// 再申請：元の申請（id）と、再申請した分（resubmitOfId）
+		feedbackEmojiRequestsRepository: { findBy: async (where: Record<string, unknown>) => 'resubmitOfId' in where ? related.resubmissions ?? [] : related.originals ?? [] },
 	});
 	return { service, packMany };
 }
@@ -168,5 +171,24 @@ describe('HataFeed attachment packing of historical records', () => {
 		const [approved] = await service.packEmojiRequests([request({ id: 'approved', status: 'approved', fileId: 'missing', resolvedEmojiId: 'approved-emoji' })]);
 		expect(approved.fileId).toBeNull(); expect(approved.imageUrl).toBeNull();
 		expect(approved.currentEmoji).toEqual(expect.objectContaining({ id: 'approved-emoji', imageUrl: 'https://example.test/approved' }));
+	});
+
+	test('修正して再申請ができるのは、見送り・保留で、まだ再申請していない元の申請だけ', async () => {
+		const at = new Date('2026-11-18T12:00:00Z');
+		const { service } = setupPacker({
+			originals: [{ id: 'first', status: 'cancelled', resolvedComment: '線の太さ', resolvedAt: at, resolvedById: null }],
+			resubmissions: [{ id: 'second', resubmitOfId: 'used' }],
+		});
+		const rows = await service.packEmojiRequests([
+			request({ id: 'rejected', status: 'rejected' }), request({ id: 'held', status: 'held' }), request({ id: 'pending', status: 'pending' }), request({ id: 'approved', status: 'approved' }),
+			request({ id: 'used', status: 'rejected' }), request({ id: 'again', status: 'rejected', resubmitOfId: 'first' }),
+		]);
+		expect(rows.map(row => [row.id, row.canResubmit, row.isResubmission, row.resubmittedById])).toEqual([
+			['rejected', true, false, null], ['held', true, false, null], ['pending', false, false, null], ['approved', false, false, null],
+			['used', false, false, 'second'], ['again', false, true, null],
+		]);
+		// 保留を置き換えた再申請は、前回の結果を「保留」として見せる
+		expect(rows[5].resubmitOf).toEqual({ id: 'first', status: 'held', comment: '線の太さ', at: at.toISOString(), by: null });
+		expect(rows[0].resubmitOf).toBeNull();
 	});
 });

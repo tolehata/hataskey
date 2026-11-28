@@ -5,11 +5,13 @@
  * 件数を agreementsCount に非正規化して保持する(一覧取得を高速にするため)。
  */
 
-import { PrimaryColumn, Entity, Index, Column, Generated, ManyToOne, JoinColumn } from 'typeorm';
+import { PrimaryColumn, Entity, Index, Column, Generated, ManyToOne, JoinColumn, Check } from 'typeorm';
 import { id } from './util/id.js';
+import { MiFeedbackProject } from './FeedbackProject.js';
 import { MiUser } from './User.js';
 
 @Entity('feedback_issue')
+@Check('CHK_feedback_issue_project_required', '"projectId" IS NOT NULL')
 export class MiFeedbackIssue {
 	@PrimaryColumn(id())
 	public id: string;
@@ -144,14 +146,20 @@ export class MiFeedbackIssue {
 	})
 	public code: string | null;
 
-	// 旗鯖fork: 所属プロジェクト。null なら公式(インスタンス本体)フィードバック。
+	// 旗鯖fork: 所属プロジェクト。旧データの null を許容する。
 	@Index()
 	@Column({
 		...id(),
 		nullable: true,
-		comment: 'The project this issue belongs to. null = official (instance) feedback.',
+		comment: 'The project this issue belongs to.',
 	})
 	public projectId: string | null;
+
+	@ManyToOne(type => MiFeedbackProject, {
+		onDelete: 'CASCADE',
+	})
+	@JoinColumn({ name: 'projectId', foreignKeyConstraintName: 'FK_feedback_issue_projectId' })
+	public project: MiFeedbackProject | null;
 
 	@Column({
 		...id(),

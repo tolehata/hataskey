@@ -60,7 +60,7 @@ describe.skipIf(!url)('HataFeed integrity on PostgreSQL', () => {
 		await db.getRepository(MiFeedbackAgree).insert({ id: 'agree', feedbackId: 'old', userId: 'owner' });
 		await db.getRepository(MiFeedbackComment).insert({ id: 'comment', feedbackId: 'old', userId: 'owner' });
 		await migrate();
-		const ids = await Promise.all(Array.from({ length: 20 }, () => service.createIssue({ id: 'owner' } as never, { title: 'test', projectId: 'project' })));
+		const ids = await Promise.all(Array.from({ length: 20 }, () => service.createIssue({ id: 'owner' } as never, { title: 'test', project: { id: 'project', isOfficial: false } })));
 		const rows = await db.getRepository(MiFeedbackIssue).find();
 		expect(new Set(rows.map(row => row.number)).size).toBe(21);
 		expect(rows.find(row => row.id === 'old')).toMatchObject({ number: 8, agreementsCount: 1, commentsCount: 1 });

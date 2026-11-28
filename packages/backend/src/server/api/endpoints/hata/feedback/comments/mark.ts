@@ -51,7 +51,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (comment == null) throw new ApiError(meta.errors.noSuchComment);
 			if (!await this.feedbackService.canManageComment(me.id, comment)) throw new ApiError(meta.errors.cannotManage);
 
-			await this.feedbackService.setCommentMark(comment.id, ps.mark ?? null);
+			await this.feedbackService.setCommentMark(comment.id, ps.mark ?? null, me.id);
 			const updated = await this.feedbackCommentsRepository.findOneByOrFail({ id: comment.id });
 			return await this.feedbackEntityService.packComment(updated, me);
 		});

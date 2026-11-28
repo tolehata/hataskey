@@ -1,6 +1,6 @@
 import ms from 'ms';
 /*
- * 旗鯖fork: HataFeed の Issue 作成。projectId 未指定なら公式フィードバックへ。
+ * 旗鯖fork: HataFeed の Issue 作成。旧クライアントの projectId 省略は初期プロジェクトへ。
  */
 import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
@@ -29,6 +29,11 @@ export const meta = {
 			message: 'This category can only be used by staff.',
 			code: 'HATAFEED_STAFF_ONLY_CATEGORY',
 			id: 'd3e2031c-9f22-4032-9c5e-2b3c4d5e6f71',
+		},
+		noSuchProject: {
+			message: 'No such project.',
+			code: 'HATAFEED_NO_SUCH_PROJECT',
+			id: 'edac66ba-c3d0-4267-a972-65daedbac817',
 		},
 	},
 	limit: { duration: ms('1hour'), max: 30 },
@@ -64,12 +69,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw new ApiError(meta.errors.staffOnlyCategory);
 			}
 
+			const project = await this.feedbackService.findIssueProject(ps.projectId);
+			if (project == null || !await this.feedbackService.canViewProject(me.id, project)) throw new ApiError(meta.errors.noSuchProject);
 			const id = await this.feedbackService.createIssue(me, {
 				title: ps.title,
 				description: ps.description,
 				category: ps.category,
 				priority: ps.priority,
-				projectId: ps.projectId ?? null,
+				project,
 				fileIds: ps.fileIds,
 				code: ps.code ?? null,
 			});

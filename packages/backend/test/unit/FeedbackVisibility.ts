@@ -144,9 +144,9 @@ describe('FeedbackService.canViewIssue', () => {
 		expect(await svc.canViewIssue('someone', makeIssue({ projectId: 'proj1' }))).toBe(true);
 	});
 
-	test('プロジェクトが見つからない場合は従来どおり見える(挙動不変)', async () => {
+	test('削除などで所属プロジェクトが見つからない場合は公開しない', async () => {
 		const svc = makeService({ projects: {} });
-		expect(await svc.canViewIssue('someone', makeIssue({ projectId: 'missing' }))).toBe(true);
+		expect(await svc.canViewIssue('someone', makeIssue({ projectId: 'missing' }))).toBe(false);
 	});
 });
 

@@ -4,7 +4,7 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import type { FeedbackIssuesRepository, FeedbackProjectsRepository } from '@/models/_.js';
+import type { FeedbackIssuesRepository } from '@/models/_.js';
 import { FeedbackService } from '@/core/FeedbackService.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '@/server/api/error.js';
@@ -50,6 +50,9 @@ export const paramDef = {
 		category: { type: 'string', nullable: true },
 		createdById: { type: 'string', format: 'misskey:id', nullable: true },
 		query: { type: 'string', nullable: true },
+		// 旗鯖fork(2026-11-24): 一覧と同じ「担当未定」の絞り込み（件数とページ数を一覧に合わせる）
+		assignment: { type: 'string', enum: ['unassigned'], nullable: true },
+		answered: { type: 'boolean', default: false },
 		includeClosed: { type: 'boolean', default: false },
 	},
 	required: [],
@@ -60,8 +63,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(
 		@Inject(DI.feedbackIssuesRepository)
 		private feedbackIssuesRepository: FeedbackIssuesRepository,
-		@Inject(DI.feedbackProjectsRepository)
-		private feedbackProjectsRepository: FeedbackProjectsRepository,
 
 		private feedbackService: FeedbackService,
 	) {
@@ -70,17 +71,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			const counts = { total: 0, ...Object.fromEntries(STATUSES.map(status => [status, 0])) } as Record<'total' | typeof STATUSES[number], number>;
 
-			// 一覧と同じく、閲覧できないサスペンド中プロジェクトは 0 件として返す。
-			if (ps.projectId != null) {
-				const project = await this.feedbackProjectsRepository.findOneBy({ id: ps.projectId });
-				if (project != null && !await this.feedbackService.canViewProject(me.id, project)) return counts;
-			}
+			const project = await this.feedbackService.findIssueProject(ps.projectId);
+			if (project == null || !await this.feedbackService.canViewProject(me.id, project)) return counts;
 
 			const query = this.feedbackIssuesRepository.createQueryBuilder('issue')
 				.select('issue.status', 'status')
 				.addSelect('COUNT(*)', 'count')
 				.groupBy('issue.status');
-			applyFeedbackIssueListFilter(query, { ...ps, status: null }, await this.feedbackService.isStaff(me.id));
+			applyFeedbackIssueListFilter(query, { ...ps, projectId: project.id }, await this.feedbackService.isStaff(me.id));
 
 			for (const row of await query.getRawMany<{ status: string; count: string }>()) {
 				const count = Number(row.count);

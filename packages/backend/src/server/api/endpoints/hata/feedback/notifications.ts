@@ -59,10 +59,15 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				this.feedbackService.getUnreadCount(me.id),
 			]);
 
+			// 旗鯖fork: N+1 解消のため packNotifications でバッチ pack。
+			// 旗鯖fork(2026-11-24 利用者の裁定): イシューの番号・題名とコメントの冒頭を添える（見られるイシューのものだけ）
+			const [packed, targets] = await Promise.all([
+				this.feedbackEntityService.packNotifications(notifications),
+				this.feedbackService.describeNotificationTargets(me.id, notifications),
+			]);
 			return {
 				unreadCount,
-				// 旗鯖fork: N+1 解消のため packNotifications でバッチ pack。
-				notifications: await this.feedbackEntityService.packNotifications(notifications),
+				notifications: packed.map(item => ({ ...item, ...(targets.get(item.id as string) ?? { issue: null, commentText: null }) })),
 			};
 		});
 	}

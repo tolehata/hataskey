@@ -20,6 +20,7 @@ export const meta = {
 		properties: {
 			issue: { type: 'object', optional: false, nullable: false },
 			canManage: { type: 'boolean', optional: false, nullable: false },
+			canAssign: { type: 'boolean', optional: false, nullable: false },
 			moderators: { type: 'array', optional: false, nullable: false, items: { type: 'object', optional: false, nullable: false } },
 			participants: { type: 'array', optional: false, nullable: false, items: { type: 'object', optional: false, nullable: false } },
 		},
@@ -73,6 +74,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			return {
 				issue: await this.feedbackEntityService.packIssue(issue, me),
 				canManage: await this.feedbackService.canManageIssue(me.id, issue),
+				canAssign: await this.feedbackService.canAssignIssue(me.id, issue),
 				moderators: await this.feedbackEntityService.packIssueModerators(issue.id),
 				participants: await this.feedbackEntityService.packIssueParticipants(issue.id),
 			};

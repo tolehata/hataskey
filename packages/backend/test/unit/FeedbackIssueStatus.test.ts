@@ -85,8 +85,9 @@ describe('HataFeed issue statuses', () => {
 				...newStatuses.map(([status], index) => ({ status, count: String(index + 1) })),
 			]),
 		};
-		const endpoint = new StatusCountsEndpoint({ createQueryBuilder: () => query } as never, {} as never, {
+		const endpoint = new StatusCountsEndpoint({ createQueryBuilder: () => query } as never, {
 			canAccess: vi.fn().mockResolvedValue(true), isStaff: vi.fn().mockResolvedValue(false),
+			findIssueProject: vi.fn().mockResolvedValue({ id: 'starter' }), canViewProject: vi.fn().mockResolvedValue(true),
 		} as never);
 
 		const result = await endpoint.exec({}, { id: 'user' } as never, null, null);
@@ -96,6 +97,7 @@ describe('HataFeed issue statuses', () => {
 			inProgress: 0, monitoring: 3, resolved: 0, wontfix: 0, unknown: 0, closed: 0,
 		});
 		expect(query.andWhere).toHaveBeenCalledWith('issue.category != :securityCategory', { securityCategory: 'security' });
+		expect(query.andWhere).toHaveBeenCalledWith('issue.projectId = :projectId', { projectId: 'starter' });
 	});
 
 	test('accepts exporting all ten statuses together and applies the filter', async () => {
@@ -104,8 +106,8 @@ describe('HataFeed issue statuses', () => {
 			where: vi.fn().mockReturnThis(), andWhere: vi.fn().mockReturnThis(),
 			orderBy: vi.fn().mockReturnThis(), getMany: vi.fn().mockResolvedValue([]),
 		};
-		const endpoint = new ExportIssuesEndpoint({ createQueryBuilder: () => query } as never, {} as never, {} as never, {} as never, {
-			canAccess: vi.fn().mockResolvedValue(true), canExport: vi.fn().mockResolvedValue(true),
+		const endpoint = new ExportIssuesEndpoint({ createQueryBuilder: () => query } as never, {} as never, {} as never, {
+			canAccess: vi.fn().mockResolvedValue(true), findIssueProject: vi.fn().mockResolvedValue({ id: 'starter', name: 'Hataskey' }),
 			isStaff: vi.fn().mockResolvedValue(true),
 		} as never);
 

@@ -1,10 +1,10 @@
 /*
- * 旗鯖fork: HataFeed の Issue 一覧。projectId 未指定なら公式(インスタンス)フィードバック。
+ * 旗鯖fork: HataFeed の Issue 一覧。旧クライアントの projectId 省略は初期プロジェクトへ。
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { QueryService } from '@/core/QueryService.js';
-import type { FeedbackIssuesRepository, FeedbackProjectsRepository } from '@/models/_.js';
+import type { FeedbackIssuesRepository } from '@/models/_.js';
 import { FeedbackEntityService } from '@/core/entities/FeedbackEntityService.js';
 import { FeedbackService } from '@/core/FeedbackService.js';
 import { DI } from '@/di-symbols.js';
@@ -41,6 +41,14 @@ export const paramDef = {
 		query: { type: 'string', nullable: true },
 		includeClosed: { type: 'boolean', default: false },
 		order: { type: 'string', enum: ['pinned', 'recent'], default: 'pinned' },
+		// 旗鯖fork(2026-11-24 利用者の裁定): 新しいデザインの並べ替え（固定は常に先頭）・状態のまとめ・担当未定。
+		//   並べ替えは ID のカーソルでは追えないので、offset でページを送る（sort を渡したときは sinceId / untilId を使わない）
+		sort: { type: 'string', enum: ['new', 'old', 'updated', 'agreements', 'comments'] },
+		offset: { type: 'integer', minimum: 0, maximum: 100000, default: 0 },
+		statuses: { type: 'array', maxItems: 12, items: { type: 'string', maxLength: 32 } },
+		assignment: { type: 'string', enum: ['unassigned'], nullable: true },
+		// 旗鯖fork(2026-11-24 利用者の裁定): 回答あり（質問の印のあとに起票者がコメントしたもの）
+		answered: { type: 'boolean', default: false },
 		limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
 		sinceId: { type: 'string', format: 'misskey:id' },
 		untilId: { type: 'string', format: 'misskey:id' },
@@ -53,8 +61,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(
 		@Inject(DI.feedbackIssuesRepository)
 		private feedbackIssuesRepository: FeedbackIssuesRepository,
-		@Inject(DI.feedbackProjectsRepository)
-		private feedbackProjectsRepository: FeedbackProjectsRepository,
 
 		private queryService: QueryService,
 		private feedbackEntityService: FeedbackEntityService,
@@ -63,21 +69,30 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		super(meta, paramDef, async (ps, me) => {
 			if (!await this.feedbackService.canAccess(me.id)) throw new ApiError(meta.errors.accessDenied);
 
-			// 旗鯖fork: サスペンド中のプロジェクトのイシューは、作成者・鯖缶以外には返さない。
-			if (ps.projectId != null) {
-				const project = await this.feedbackProjectsRepository.findOneBy({ id: ps.projectId });
-				if (project != null && !await this.feedbackService.canViewProject(me.id, project)) {
-					return [];
+			const project = await this.feedbackService.findIssueProject(ps.projectId);
+			if (project == null || !await this.feedbackService.canViewProject(me.id, project)) return [];
+
+			const query = this.queryService.makePaginationQuery(this.feedbackIssuesRepository.createQueryBuilder('issue'), ps.sort ? undefined : ps.sinceId, ps.sort ? undefined : ps.untilId);
+
+			applyFeedbackIssueListFilter(query, { ...ps, projectId: project.id }, await this.feedbackService.isStaff(me.id));
+
+			if (ps.sort) {
+				// 旗鯖fork(2026-11-24): 固定を先頭に置いたうえで並べる。同じ値どうしは新しい順（更新順はコメントの時刻も更新に数える）
+				query.orderBy('issue.pinned', 'DESC');
+				if (ps.sort === 'old') query.addOrderBy('issue.id', 'ASC');
+				else {
+					if (ps.sort === 'updated') query.addOrderBy('GREATEST("issue"."updatedAt", COALESCE("issue"."lastCommentedAt", "issue"."updatedAt"))', 'DESC');
+					else if (ps.sort === 'agreements') query.addOrderBy('issue.agreementsCount', 'DESC');
+					else if (ps.sort === 'comments') query.addOrderBy('issue.commentsCount', 'DESC');
+					query.addOrderBy('issue.id', 'DESC');
 				}
+				query.offset(ps.offset);
+			} else if (ps.order === 'recent') {
+				// An ID cursor needs a matching sort for the cross-app feed; preserve the normal pinned list.
+				query.orderBy('issue.id', 'DESC');
+			} else {
+				query.orderBy('issue.pinned', 'DESC').addOrderBy('issue.id', 'DESC');
 			}
-
-			const query = this.queryService.makePaginationQuery(this.feedbackIssuesRepository.createQueryBuilder('issue'), ps.sinceId, ps.untilId);
-
-			applyFeedbackIssueListFilter(query, ps, await this.feedbackService.isStaff(me.id));
-
-			// An ID cursor needs a matching sort for the cross-app feed; preserve the normal pinned list.
-			if (ps.order === 'recent') query.orderBy('issue.id', 'DESC');
-			else query.orderBy('issue.pinned', 'DESC').addOrderBy('issue.id', 'DESC');
 
 			const issues = await query.limit(ps.limit).getMany();
 			// 旗鯖fork: N+1 解消のため packIssues でバッチ pack。

@@ -15,6 +15,7 @@ import type {
 	FeedbackProjectsRepository,
 	FeedbackIssueModeratorsRepository,
 	FeedbackEmojiChangeRequestsRepository,
+	FeedbackEmojiRequestsRepository,
 	EmojisRepository,
 	DriveFilesRepository,
 } from '@/models/_.js';
@@ -54,6 +55,9 @@ export class FeedbackEntityService {
 		private emojisRepository: EmojisRepository,
 		@Inject(DI.driveFilesRepository)
 		private driveFilesRepository: DriveFilesRepository,
+		// 旗鯖fork(2026-11-24): 再申請の元と先を引くため
+		@Inject(DI.feedbackEmojiRequestsRepository)
+		private feedbackEmojiRequestsRepository: FeedbackEmojiRequestsRepository,
 	) {
 	}
 
@@ -74,6 +78,7 @@ export class FeedbackEntityService {
 			isOfficial: project.isOfficial,
 			color: project.color ?? null,
 			suspended: project.suspended ?? false,
+			assignPermission: project.assignPermission ?? 'admin',
 		};
 	}
 
@@ -302,11 +307,16 @@ export class FeedbackEntityService {
 	public async packEmojiRequests(requests: MiFeedbackEmojiRequest[]): Promise<Record<string, unknown>[]> {
 		if (!requests.length) return [];
 		const fileIds = [...new Set(requests.flatMap(request => request.fileId != null ? [request.fileId] : []))];
-		const [emojis, changes, sourceFiles] = await Promise.all([
+		const originalIds = requests.flatMap(request => request.resubmitOfId != null ? [request.resubmitOfId] : []);
+		const [emojis, changes, sourceFiles, originals, resubmissions] = await Promise.all([
 			this.emojisRepository.findBy({ id: In(requests.flatMap(request => request.resolvedEmojiId ? [request.resolvedEmojiId] : [])) }),
 			this.feedbackEmojiChangesRepository.createQueryBuilder('change').distinctOn(['change.originalRequestId']).where('change.originalRequestId IN (:...ids)', { ids: requests.map(request => request.id) }).orderBy('change.originalRequestId').addOrderBy('change.id', 'DESC').getMany(),
 			fileIds.length > 0 ? this.driveFilesRepository.findBy({ id: In(fileIds) }) : Promise.resolve([]),
+			originalIds.length > 0 ? this.feedbackEmojiRequestsRepository.findBy({ id: In(originalIds) }) : Promise.resolve([]),
+			this.feedbackEmojiRequestsRepository.findBy({ resubmitOfId: In(requests.map(request => request.id)) }),
 		]);
+		const reviewerIds = [...new Set([...requests, ...originals].flatMap(request => request.resolvedById != null ? [request.resolvedById] : []))];
+		const reviewers = new Map((reviewerIds.length > 0 ? await this.userEntityService.packMany(reviewerIds) : []).map(user => [user.id, user]));
 		const sourceFilesMap = new Map(sourceFiles.map(file => [file.id, file]));
 		const safeFileIds = fileIds.filter(id => requests.some(request => request.fileId === id && request.requestedById != null && sourceFilesMap.get(id)?.userId === request.requestedById));
 		const packedFiles = safeFileIds.length > 0 ? await this.driveFileEntityService.packMany(sourceFiles.filter(file => safeFileIds.includes(file.id))) : [];
@@ -316,10 +326,24 @@ export class FeedbackEntityService {
 			const change = changes.find(item => item.originalRequestId === src.id);
 			const ownedFileId = src.fileId != null && src.requestedById != null && sourceFilesMap.get(src.fileId)?.userId === src.requestedById
 				? src.fileId : null;
+			const original = originals.find(item => item.id === src.resubmitOfId);
+			const resubmission = resubmissions.find(item => item.resubmitOfId === src.id);
 			return {
 				id: src.id,
 				createdAt: src.createdAt.toISOString(),
 				updatedAt: src.updatedAt ? src.updatedAt.toISOString() : null,
+				// 旗鯖fork(2026-11-24): 修正して再申請。元の申請の結果（審査と申請者の画面で理由を見せる）と、いま再申請できるか
+				resubmitOf: original ? {
+					id: original.id,
+					status: original.status === 'rejected' ? 'rejected' : 'held',
+					comment: original.resolvedComment,
+					at: original.resolvedAt?.toISOString() ?? null,
+					by: original.resolvedById != null ? reviewers.get(original.resolvedById) ?? null : null,
+				} : null,
+				isResubmission: src.resubmitOfId != null,
+				resubmittedById: resubmission?.id ?? null,
+				canResubmit: (src.status === 'rejected' || src.status === 'held') && src.resubmitOfId == null && resubmission == null,
+				resolvedBy: src.resolvedById != null ? reviewers.get(src.resolvedById) ?? null : null,
 				requestedBy: await this.userEntityService.pack(src.requestedById),
 				name: src.name,
 				category: src.category,
