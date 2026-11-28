@@ -518,6 +518,39 @@ describe('Hatask new home (PC)', () => {
 		expect(root.textContent).not.toContain('Invitations');
 	});
 
+	// 旗鯖fork(2026-11-29 利用者の報告): 返事をした招待が Thanks! のあとにまた出てきて、何を押しても消えなかった。
+	// 親（hatask.vue）の一覧は、自分が主催の予定を返事のあとも残し、読み直しが終わるまでは前のままになる。
+	test('Invitations: an answered invitation does not come back even when the parent keeps it in the list', async () => {
+		vi.useFakeTimers();
+		const props = baseProps({ rsvps: [
+			{ eventId: 'mine', title: '自分が主催のお花見', dateLabel: '12/21 12:00', host: '', myStatus: null },
+			{ eventId: 'theirs', title: '旗鯖オフ会・忘年会', dateLabel: '12/20 19:00', host: '@minato', myStatus: null },
+		] });
+		const root = await mount(props);
+		expect(text(root, 'h2')).toContain('Invitations2');
+		button(root, '行く').click();
+		await flush();
+		expect(props.actions.answerRsvp).toHaveBeenLastCalledWith('mine', 'going');
+		// 読み直しがまだ終わっていない（親の一覧は前のまま）うちに Thanks! の動きが終わっても、また出てこない
+		vi.advanceTimersByTime(1300);
+		await flush();
+		expect(root.textContent).not.toContain('Thanks!');
+		expect(root.textContent).not.toContain('自分が主催のお花見');
+		expect(text(root, 'h2')).toContain('Invitations1');
+		// 読み直しのあと、自分が主催の予定は「返事済み」として一覧に残る。それでも出さない
+		props.rsvps = [{ ...props.rsvps[0], myStatus: 'going' }, props.rsvps[1]] as never;
+		await flush();
+		expect(root.textContent).not.toContain('自分が主催のお花見');
+		expect(root.textContent).toContain('旗鯖オフ会・忘年会'); // 陽性対照：まだ返事をしていない招待は出ている
+		expect(text(root, 'h2')).toContain('Invitations1');
+	});
+
+	test('Invitations: only invitations that still need an answer are listed, and the card hides when none are left', async () => {
+		const root = await mount(baseProps({ rsvps: [{ eventId: 'mine', title: '自分が主催のお花見', dateLabel: '12/21 12:00', host: '', myStatus: 'going' }] }));
+		expect(root.textContent).not.toContain('Invitations');
+		expect(root.textContent).not.toContain('自分が主催のお花見');
+	});
+
 	test('Now Feeling records the face with the note, and shows today’s mood', async () => {
 		const props = baseProps();
 		const root = await mount(props);

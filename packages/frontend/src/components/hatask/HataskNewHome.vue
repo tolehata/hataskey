@@ -851,12 +851,21 @@ type RsvpView = HataskNewHomeRsvp & { phase?: 'thanks' | 'leaving' };
 const rsvpPhases = reactive(new Map<string, { phase: 'thanks' | 'leaving'; row: HataskNewHomeRsvp }>());
 const rsvpBusy = ref<string[]>([]);
 const rsvpTimers = new Set<number>();
+// 旗鯖fork(2026-11-29 利用者の報告): 返事をした招待が「Thanks!」のあとにまた出てきて、何を押しても消えなかった。
+// 親の一覧は、自分が主催の予定を返事のあとも残す（前のホームで返事を変えられるようにするため）うえ、読み直しが終わるまでは前のままなので、
+// ここでは「まだ返事をしていない招待」だけを出す。ここで返事を送ったもの（rsvpAnswered）は、親の一覧が変わるのを待たずに外す。
+const rsvpAnswered = reactive(new Set<string>());
+const rsvpOpen = (row: HataskNewHomeRsvp): boolean => !row.myStatus && !rsvpAnswered.has(row.eventId);
 const rsvpRows = computed<RsvpView[]>(() => {
-	const rows: RsvpView[] = props.rsvps.map(row => ({ ...row, phase: rsvpPhases.get(row.eventId)?.phase }));
-	for (const [id, entry] of rsvpPhases) if (!rows.some(row => row.eventId === id)) rows.push({ ...entry.row, phase: entry.phase });
+	// 返事の動きの途中のものは、動きが終わるまで写しを出す（親の一覧にあるあいだは、その位置のまま）
+	const rows: RsvpView[] = props.rsvps.flatMap((row): RsvpView[] => {
+		const entry = rsvpPhases.get(row.eventId);
+		return entry ? [{ ...entry.row, phase: entry.phase }] : rsvpOpen(row) ? [row] : [];
+	});
+	for (const [id, entry] of rsvpPhases) if (!props.rsvps.some(row => row.eventId === id)) rows.push({ ...entry.row, phase: entry.phase });
 	return rows;
 });
-const rsvpPending = computed(() => props.rsvps.filter(row => !row.myStatus && !rsvpPhases.has(row.eventId)).length);
+const rsvpPending = computed(() => props.rsvps.filter(row => rsvpOpen(row) && !rsvpPhases.has(row.eventId)).length);
 
 async function answerRsvp(row: HataskNewHomeRsvp, status: RsvpStatus): Promise<void> {
 	if (props.readOnly || rsvpBusy.value.includes(row.eventId) || rsvpPhases.has(row.eventId) || row.myStatus === status) return;
@@ -868,6 +877,7 @@ async function answerRsvp(row: HataskNewHomeRsvp, status: RsvpStatus): Promise<v
 	} finally {
 		rsvpBusy.value = rsvpBusy.value.filter(id => id !== row.eventId);
 	}
+	rsvpAnswered.add(row.eventId);
 	rsvpPhases.set(row.eventId, { phase: 'thanks', row: { ...row, myStatus: status } });
 	const leave = window.setTimeout(() => { rsvpTimers.delete(leave); const entry = rsvpPhases.get(row.eventId); if (entry) rsvpPhases.set(row.eventId, { ...entry, phase: 'leaving' }); }, motion.value ? 950 : 1200);
 	const done = window.setTimeout(() => { rsvpTimers.delete(done); rsvpPhases.delete(row.eventId); }, motion.value ? 1550 : 1250);
