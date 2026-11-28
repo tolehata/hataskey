@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { HataFeedTutorialKind } from './hatafeed-tutorial-content.js';
 
-type Popup = { props: { kind: HataFeedTutorialKind; isStaff?: boolean; cancelSignal: AbortSignal; anchorElement?: HTMLElement }; events: { done: () => Promise<void>; closed: () => void }; dispose: ReturnType<typeof vi.fn> };
+type Popup = { props: { kind: HataFeedTutorialKind; isStaff?: boolean; canManage?: boolean; cancelSignal: AbortSignal; anchorElement?: HTMLElement }; events: { done: () => Promise<void>; closed: () => void }; dispose: ReturnType<typeof vi.fn> };
 const fixtures = vi.hoisted(() => ({ api: vi.fn(), load: vi.fn(), complete: vi.fn(), popup: vi.fn(), popups: { value: [] as unknown[] }, notify: vi.fn(), owner: { current: { id: 'alice', token: 'alice-token' } } }));
 vi.mock('@/i.js', () => ({ get $i() { return fixtures.owner.current; } }));
 vi.mock('@/os.js', () => ({ popup: fixtures.popup, popups: fixtures.popups }));
@@ -25,8 +25,8 @@ beforeEach(async () => {
 describe('HataFeed tutorial launch lifecycle', () => {
 	test.each(['initial', 'update'] as const)('automatically opens %s and completes exactly once', async kind => {
 		fixtures.load.mockResolvedValue(kind);
-		await launch({ isActive: () => true, isStaff: true, hasExistingActivity: true });
-		expect(popup.props).toMatchObject({ kind, isStaff: true });
+		await launch({ isActive: () => true, isStaff: true, canManage: true, hasExistingActivity: true });
+		expect(popup.props).toMatchObject({ kind, isStaff: true, canManage: true });
 		expect(fixtures.load).toHaveBeenCalledWith(true);
 		await popup.events.done(); await popup.events.done();
 		expect(fixtures.complete).toHaveBeenCalledOnce();

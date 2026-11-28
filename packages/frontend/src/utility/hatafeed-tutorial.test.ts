@@ -53,12 +53,20 @@ describe('HataFeed guide selection and account-scoped completion', () => {
 	test('completion uses one key, suppresses a second automatic guide, and preserves future versions', async () => {
 		await completeHataFeedTutorial();
 		expect(writes()).toHaveLength(1);
-		expect(records.get(currentKey)).toBe(1);
+		expect(records.get(currentKey)).toBe(2);
 		expect(await loadHataFeedTutorialKind()).toBeNull();
 		await completeHataFeedTutorial();
 		records.set(currentKey, 9); await completeHataFeedTutorial();
 		expect(writes()).toHaveLength(1);
 		expect(records.get(currentKey)).toBe(9);
+	});
+	test('前の案内（1）を見た人には、HataFeed v3 の既存ユーザー向けを1度だけ出す', async () => {
+		records.set(currentKey, 1);
+		expect(await loadHataFeedTutorialKind()).toBe('update');
+		expect(fixtures.api.mock.calls.some(([, params]) => params.key === 'default:simpleUi.hatafeedIntroShown')).toBe(false);
+		await completeHataFeedTutorial();
+		expect(records.get(currentKey)).toBe(2);
+		expect(await loadHataFeedTutorialKind()).toBeNull();
 	});
 	test.each([null, '1', true, -1, 0.5, { version: 1 }])('unknown completion value %j is preserved', async value => {
 		records.set(currentKey, value);

@@ -14,6 +14,8 @@ export async function showHataFeedTutorial(options: {
 	replay?: boolean;
 	kind?: HataFeedTutorialKind;
 	isStaff?: boolean;
+	/** 絵文字を直接追加できる（カスタム絵文字の管理の権限） */
+	canManage?: boolean;
 	hasExistingActivity?: boolean;
 	anchorElement?: HTMLElement | null;
 	popup?: typeof os.popup;
@@ -39,7 +41,7 @@ export async function showHataFeedTutorial(options: {
 		if (!canPresent()) { release(); return; }
 		let completed = false, disposed = false;
 		let dispose = () => {};
-		const popup = (options.popup ?? os.popup)(component, { kind, isStaff: options.isStaff, anchorElement: options.anchorElement, cancelSignal: cancellation.signal }, {
+		const popup = (options.popup ?? os.popup)(component, { kind, isStaff: options.isStaff, canManage: options.canManage, anchorElement: options.anchorElement, cancelSignal: cancellation.signal }, {
 			done: async () => {
 				if (completed || disposed || options.replay || !canOpen()) return;
 				completed = true;

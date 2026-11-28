@@ -6,7 +6,8 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 
 const SCOPE = ['client', 'hatafeed'];
 const KEY = 'tutorialVersion';
-const VERSION = 1;
+/** 見た人の版。2＝HataFeed v3 の案内（2026-11-25）。前の案内（1）を見た人には、既存ユーザー向けを出す */
+const VERSION = 2;
 const MISSING = Symbol('missing tutorial key');
 type Account = { id: string; token: string };
 
