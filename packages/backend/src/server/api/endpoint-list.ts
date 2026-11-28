@@ -41,6 +41,8 @@ export * as 'admin/avatar-decorations/delete' from './endpoints/admin/avatar-dec
 export * as 'admin/avatar-decorations/list' from './endpoints/admin/avatar-decorations/list.js';
 export * as 'admin/avatar-decorations/list-remote' from './endpoints/admin/avatar-decorations/list-remote.js';
 export * as 'admin/avatar-decorations/update' from './endpoints/admin/avatar-decorations/update.js';
+export * as 'admin/hatask/flowers/festival/show' from './endpoints/admin/hatask/flowers/festival/show.js';
+export * as 'admin/hatask/flowers/festival/update-boost' from './endpoints/admin/hatask/flowers/festival/update-boost.js';
 export * as 'admin/hatask/update-decoration' from './endpoints/admin/hatask/update-decoration.js';
 export * as 'admin/captcha/current' from './endpoints/admin/captcha/current.js';
 export * as 'admin/captcha/save' from './endpoints/admin/captcha/save.js';
@@ -516,6 +518,7 @@ export * as 'hata/feedback/available' from './endpoints/hata/feedback/available.
 export * as 'hata/feedback/issues' from './endpoints/hata/feedback/issues.js';
 export * as 'hata/feedback/issues/create' from './endpoints/hata/feedback/issues/create.js';
 export * as 'hata/feedback/issues/export' from './endpoints/hata/feedback/issues/export.js';
+export * as 'hata/feedback/issues/export-count' from './endpoints/hata/feedback/issues/export-count.js';
 export * as 'hata/feedback/issues/status-counts' from './endpoints/hata/feedback/issues/status-counts.js';
 export * as 'hata/feedback/issues/update' from './endpoints/hata/feedback/issues/update.js';
 export * as 'hata/feedback/issues/close' from './endpoints/hata/feedback/issues/close.js';
@@ -527,6 +530,7 @@ export * as 'hata/feedback/comments/react' from './endpoints/hata/feedback/comme
 export * as 'hata/feedback/comments/delete' from './endpoints/hata/feedback/comments/delete.js';
 export * as 'hata/feedback/comments/mark' from './endpoints/hata/feedback/comments/mark.js';
 export * as 'hata/feedback/emoji-requests' from './endpoints/hata/feedback/emoji-requests.js';
+export * as 'hata/feedback/emoji-reviews' from './endpoints/hata/feedback/emoji-reviews.js';
 export * as 'hata/feedback/emoji-requests/create' from './endpoints/hata/feedback/emoji-requests/create.js';
 export * as 'hata/feedback/emoji-requests/approve' from './endpoints/hata/feedback/emoji-requests/approve.js';
 export * as 'hata/feedback/emoji-requests/reject' from './endpoints/hata/feedback/emoji-requests/reject.js';
@@ -539,6 +543,10 @@ export * as 'hata/feedback/emoji-change-requests/hold' from './endpoints/hata/fe
 export * as 'hata/feedback/emoji-change-requests/reject' from './endpoints/hata/feedback/emoji-change-requests/reject.js';
 export * as 'hata/feedback/emoji-quota' from './endpoints/hata/feedback/emoji-quota.js';
 export * as 'hata/feedback/remote-emojis' from './endpoints/hata/feedback/remote-emojis.js';
+export * as 'hata/emoji-portal/zip-upload' from './endpoints/hata/emoji-portal/zip-upload.js';
+export * as 'hata/emoji-portal/zip-open' from './endpoints/hata/emoji-portal/zip-open.js';
+export * as 'hata/emoji-portal/import' from './endpoints/hata/emoji-portal/import.js';
+export * as 'hata/emoji-portal/remote-hosts' from './endpoints/hata/emoji-portal/remote-hosts.js';
 export * as 'hata/feedback/issues/show' from './endpoints/hata/feedback/issues/show.js';
 export * as 'hata/feedback/notifications' from './endpoints/hata/feedback/notifications.js';
 export * as 'hata/feedback/notifications/read' from './endpoints/hata/feedback/notifications/read.js';

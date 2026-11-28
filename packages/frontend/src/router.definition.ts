@@ -399,8 +399,9 @@ export const ROUTE_DEF = [{
 	path: '/channels',
 	component: page(() => import('@/pages/channels.vue')),
 }, {
+	// 旗鯖fork(2026-11-25): 従来の画面の前に、カスタム絵文字ポータルへの移動のお知らせを出す（従来の画面はそこからボタンで開く）
 	path: '/custom-emojis-manager',
-	component: page(() => import('@/pages/custom-emojis-manager.vue')),
+	component: page(() => import('@/pages/custom-emojis-manager-gate.vue')),
 }, {
 	path: '/avatar-decorations',
 	name: 'avatarDecorations',
@@ -443,11 +444,11 @@ export const ROUTE_DEF = [{
 	}, {
 		path: '/emojis',
 		name: 'emojis',
-		component: page(() => import('@/pages/custom-emojis-manager.vue')),
+		component: page(() => import('@/pages/custom-emojis-manager-gate.vue')),
 	}, {
 		path: '/emojis2',
 		name: 'emojis2',
-		component: page(() => import('@/pages/admin/custom-emojis-manager2.vue')),
+		component: page(() => import('@/pages/admin/custom-emojis-manager2-gate.vue')),
 	}, {
 		path: '/avatar-decorations',
 		name: 'avatarDecorations',
@@ -465,6 +466,11 @@ export const ROUTE_DEF = [{
 		path: '/hatagoes-carousel',
 		name: 'hatagoes-carousel',
 		component: iAmAdmin ? page(() => import('@/pages/admin/hatagoes-carousel.vue')) : page(() => import('@/pages/not-found.vue')),
+	}, {
+		// 旗鯖fork: Hatask 統合の段階④。スマホの Apps タブのカルーセルと、統合ホームの支援の欄
+		path: '/hatask-apps-carousel',
+		name: 'hatask-apps-carousel',
+		component: iAmAdmin ? page(() => import('@/pages/admin/hatask-apps-carousel.vue')) : page(() => import('@/pages/not-found.vue')),
 	}, {
 		path: '/federation-job-queue',
 		name: 'federationJobQueue',
@@ -732,10 +738,6 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/hatask.vue')),
 	loginRequired: true,
 }, {
-	path: '/hatask/intro',
-	component: page(() => import('@/pages/hata-intro.vue')),
-	loginRequired: true,
-}, {
 	path: '/hatask/emotion-analysis',
 	component: page(() => import('@/pages/hata-emotion-analysis.vue')),
 	loginRequired: true,
@@ -766,17 +768,13 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/hatafeed',
 	component: page(() => import('@/pages/hatafeed.vue')),
-	query: { emojiRequestId: 'emojiRequestId', emojiChangeRequestId: 'emojiChangeRequestId' },
+	query: { emojiRequestId: 'emojiRequestId', emojiChangeRequestId: 'emojiChangeRequestId', portal: 'portal' },
 	loginRequired: true,
 }, {
 	// 旗鯖fork: Hatady(学習・読書記録ツール)。
 	path: '/hatady',
 	component: page(() => import('@/pages/hatady.vue')),
 	loginRequired: true,
-}, {
-	path: '/hata-docs',
-	component: page(() => import('@/pages/hata-docs.vue')),
-	loginRequired: false,
 }, {
 	path: '/:(*)',
 	component: page(() => import('@/pages/not-found.vue')),

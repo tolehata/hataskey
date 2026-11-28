@@ -66,6 +66,7 @@ import { HataskRecipeService } from './HataskRecipeService.js';
 import { HataskRecordReviewService } from './HataskRecordReviewService.js';
 import { FeedbackService } from './FeedbackService.js';
 import { FeedbackEmojiService } from './FeedbackEmojiService.js';
+import { HataEmojiPortalService } from './HataEmojiPortalService.js';
 import { HatadyService } from './HatadyService.js';
 import { HatagoesSearchService } from './HatagoesSearchService.js';
 import { HatadyStreamService } from './HatadyStreamService.js';
@@ -429,6 +430,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		HataskRecordReviewService,
 		FeedbackService,
 		FeedbackEmojiService,
+		HataEmojiPortalService,
 		HatadyService,
 		HatagoesSearchService,
 		HatadyStreamService,
@@ -791,6 +793,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		HataskRecordReviewService,
 		FeedbackService,
 		FeedbackEmojiService,
+		HataEmojiPortalService,
 		HatadyService,
 		HatagoesSearchService,
 		HatadyStreamService,

@@ -43,7 +43,8 @@ definePage(computed(() => ({
 
 <style lang="css" module>
 .local {
-	height: calc(100dvh - var(--MI-stickyTop) - var(--MI-stickyBottom));
+	/* 旗鯖fork: --hata-gate-bar は、上に出す「ポータルを開く」の帯の高さ（HataFeedEmojiMovedGate） */
+	height: calc(100dvh - var(--MI-stickyTop) - var(--MI-stickyBottom) - var(--hata-gate-bar, 0px));
 	overflow: clip;
 }
 </style>
