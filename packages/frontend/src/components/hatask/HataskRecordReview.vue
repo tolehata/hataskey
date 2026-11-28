@@ -2,7 +2,7 @@
 <template>
 <section v-if="allowed" ref="reviewEl" class="review-page" :data-theme="theme" :data-mode="mode" :data-detail-open="detailOpen" :aria-labelledby="`${uid}-title`">
 	<header class="review-heading">
-		<div><div class="review-eyebrow"><i class="ti ti-shield-check" aria-hidden="true"></i>運営用<span>{{ $i?.isAdmin ? '管理者' : 'モデレーター' }}</span></div><h1 :id="`${uid}-title`">記録確認</h1><p>みんなの記録を、ひとつの一覧で。</p></div>
+		<div><div class="review-eyebrow"><i class="ti ti-shield-check" aria-hidden="true"></i>運営用<span>{{ $i?.isAdmin ? '管理者' : 'モデレーター' }}</span></div><h1 :id="`${uid}-title`">記録確認</h1></div>
 		<span class="scope-label"><i class="ti ti-lock-access" aria-hidden="true"></i>非公開・指定メンバー限定を含む</span>
 	</header>
 	<div class="review-workspace">
@@ -202,7 +202,6 @@ defineExpose({ search(value: string) { query.value = value; detailOpen.value = f
 .review-eyebrow { display: flex; gap: 7px; align-items: center; font-size: 12px; font-weight: 700; color: var(--accent-ink); }
 .review-eyebrow > span { padding-inline-start: 8px; margin-inline-start: 2px; border-inline-start: 1px solid var(--rule); color: var(--fg-2); font-weight: 500; }
 .review-heading h1 { margin: 5px 0 0; font: 800 28px/1.45 var(--htk-font-head); letter-spacing: .02em; }
-.review-heading p { margin: 5px 0 0; color: var(--fg-2); font-size: 13px; }
 .scope-label { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-2); font-size: 11px; padding-bottom: 4px; }
 .review-workspace { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(290px, .85fr); align-items: start; gap: 24px; min-width: 0; }
 .review-list-area { min-width: 0; }
@@ -311,7 +310,6 @@ select option { color: var(--fg, #252528); background: var(--paper, #fff); }
 @container hatask-akatsuki (max-width: 599px) {
   .review-page { padding-block: 14px 28px; }
   .review-heading h1 { font-size: 25px; }
-  .review-heading p { font-size: 12px; }
   .scope-label { font-size: 10px; }
   .review-filters { padding: 12px; }
   .review-search input { font-size: 16px; }

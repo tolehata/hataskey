@@ -17,6 +17,18 @@ describe('Hatask record transfer', () => {
 		const minimalMood = { id: mood.id, date: mood.date, time: mood.time, level: mood.level };
 		expect(validate(envelope({ moods: [minimalMood] })), JSON.stringify(validate.errors)).toBe(true);
 	});
+	test('preserves optional mood tags across export, import and duplicate detection', () => {
+		const stored = { ...mood, tags: ['rest', 'sleep'] };
+		const exported = cleanRecord(stored, 'moods');
+		expect(exported.tags).toEqual(['sleep', 'rest']);
+		const imported = parseImport(envelope({ moods: [exported] })).moods;
+		expect(imported).toEqual([exported]);
+		expect(mergeRecords([stored], imported, 'moods').duplicates).toBe(1);
+		expect(cleanRecord({ ...mood, tags: [] }, 'moods')).toEqual(mood);
+		for (const tags of [['other'], ['rest', 'rest'], 'rest', null]) {
+			expect(() => parseImport(envelope({ moods: [{ ...mood, tags }] }))).toThrow('Invalid mood tags');
+		}
+	});
 	test('exposes native-only account endpoints and validates before opening a transaction', async () => {
 		expect(importMeta).toMatchObject({ requireCredential: true, secure: true, kind: 'write:account' });
 		expect(exportMeta).toMatchObject({ requireCredential: true, secure: true, kind: 'read:account' });

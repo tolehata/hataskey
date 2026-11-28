@@ -46,6 +46,19 @@ export function formatHataskTimeZone(timeZone: string, lang?: string): string {
 }
 
 /**
+ * 旗鯖fork: 通知のある予定や共有予定を持っているのに地域が未保存なら、記録すべき端末の地域を返す。
+ * 以前のブラウザ通知は端末の地域で動いていたので、未保存のままだと海外の利用者だけ日本時間に変わってしまう。
+ * 地域を隠すブラウザは UTC を名乗るため、UTC は自動では記録しない（設定画面で選べる）。
+ */
+export function getUnsavedHataskReminderTimeZone(settings: Record<string, unknown>, events: readonly { notify: boolean; notifyTimings: readonly string[]; visibility: string; archivedAt: string | null }[]): string | null {
+	if (isHataskMoodReminderTimeZone(settings.moodRemindTimeZone)) return null;
+	// 共有予定は、主催者の地域を基準に参加者へ通知する
+	if (!events.some(event => event.archivedAt == null && ((event.notify && event.notifyTimings.length > 0) || event.visibility !== 'private'))) return null;
+	const zone = getHataskDeviceTimeZone();
+	return /^(?:UTC|GMT|Etc\/)/u.test(zone) ? null : zone;
+}
+
+/**
  * Record the device's zone the first time reminders are edited. A zone that is
  * already saved only changes when the patch sets it explicitly: browsers that hide
  * the real zone (for example privacy modes reporting UTC) must not silently move
@@ -53,8 +66,11 @@ export function formatHataskTimeZone(timeZone: string, lang?: string): string {
  */
 export function createHataskMoodReminderPatch(settings: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> {
 	const next = { ...patch };
-	if (!Object.hasOwn(patch, 'moodRemind') && !Object.hasOwn(patch, 'moodRemindTimes') && !Object.hasOwn(patch, 'moodRemindTimeZone')) return next;
-	if (Array.isArray(patch.moodRemindTimes)) {
+	const editsMood = ['moodRemind', 'moodRemindTimes', 'moodRemindTimeZone'].some(key => Object.hasOwn(patch, key));
+	if (!editsMood && !Object.hasOwn(patch, 'todoRemind')) return next;
+	if (!editsMood) {
+		// ToDo の通知は時刻の選択を持たない。地域の記録だけを共用する。
+	} else if (Array.isArray(patch.moodRemindTimes)) {
 		next.moodRemindTimes = [...patch.moodRemindTimes];
 	} else if (!Object.hasOwn(patch, 'moodRemindTimes') && settings.moodRemindTimes === undefined) {
 		// Settings can enable reminders before the journal page has ever been opened.

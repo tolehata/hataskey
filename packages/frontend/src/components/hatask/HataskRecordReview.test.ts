@@ -49,6 +49,8 @@ afterEach(() => {
 describe('Hatask record review', () => {
 	test('authorized moderator loads API records and renders private text as plain text', async () => {
 		const { container } = mount(); await flush();
+		expect(container.querySelector('.review-heading h1')?.textContent).toBe('記録確認');
+		expect(container.querySelector('.review-heading p')).toBeNull();
 		expect(mocks.api).toHaveBeenCalledWith('admin/hatask/records/list', expect.objectContaining({ kind: 'all', userId: null, cursor: null }));
 		expect(container.querySelector('.detail-body')?.textContent).toContain('<script>機密の本文</script>');
 		expect(container.querySelector('script')).toBeNull();

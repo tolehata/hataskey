@@ -3,82 +3,129 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
-<section ref="journalRoot" :class="$style.root" :data-kind="kind" :data-motion="goesMotion || motion" :data-hatagoes="goesMotion" :data-hatask-theme="theme" :aria-label="kind === 'mood' ? main.tabMood : main.tabMeal">
-	<div :class="$style.captureArea" data-journal-capture>
-		<header :class="$style.heading">
-			<div><h2>{{ kind === 'mood' ? main.tabMood : main.tabMeal }}</h2><p>{{ kind === 'mood' ? copy.moodIntro : copy.mealIntro }}</p></div>
-			<img v-if="illustration" :src="illustration" width="72" height="72" alt="" draggable="false">
-			<button type="button" :class="$style.iconButton" :aria-label="kind === 'mood' ? main.aboutMoodRecords : main.aboutMealRecords" :title="kind === 'mood' ? main.aboutMoodRecords : main.aboutMealRecords" @click="emit('info')"><i class="ti ti-info-circle" aria-hidden="true"></i></button>
-		</header>
+<section ref="journalRoot" :class="$style.root" :data-kind="kind" :data-motion="motion || (kind === 'meal' && goesMotion)" :data-hatagoes="goesMotion" :data-hatask-theme="theme" :aria-label="kind === 'mood' ? main.tabMood : main.tabMeal">
+	<div v-show="!reviewing" :class="$style.captureAndSummary" :data-with-summary="fullMood && writable">
+		<div :class="$style.captureArea" data-journal-capture>
+			<header :class="$style.heading">
+				<div><h2>{{ kind === 'mood' ? main.tabMood : main.tabMeal }}</h2><p>{{ kind === 'mood' ? copy.moodIntro : copy.mealIntro }}</p></div>
+				<img v-if="illustration" :src="illustration" width="72" height="72" alt="" draggable="false">
+				<button type="button" :class="$style.iconButton" :aria-label="kind === 'mood' ? main.aboutMoodRecords : main.aboutMealRecords" :title="kind === 'mood' ? main.aboutMoodRecords : main.aboutMealRecords" @click="emit('info')"><i class="ti ti-info-circle" aria-hidden="true"></i></button>
+			</header>
 
-		<div ref="composerEl" :class="$style.composer">
-			<div v-if="editingId" :class="$style.editing"><span><i class="ti ti-pencil" aria-hidden="true"></i>{{ main.editRecord }}</span><button type="button" :disabled="busy" @click="cancelEdit">{{ main.cancel }}</button></div>
-			<HataskQuickCapture
-				ref="capture"
-				v-model="draft.note"
-				:mode="kind"
-				:theme="theme"
-				:leadingIcon="kind === 'mood' ? 'ti ti-mood-smile' : 'ti ti-bowl'"
-				:label="main.optionalNote"
-				:placeholder="kind === 'mood' ? main.moodNotePlaceholder : main.mealNotePlaceholder"
-				:submitLabel="editingId ? main.update : main.record"
-				:chipLabel="planner.captureChips"
-				:toolLabel="planner.captureTools"
-				:templateLabel="kind === 'meal' ? planner.templateLibrary : undefined"
-				:templateDisabled="!templatesWritable"
-				:hint="showCaptureHint ? copy.submitHint : undefined"
-				:chips="captureChips"
-				:tools="captureTools"
-				:disabled="!writable || busy"
-				:detailOpen="detail !== null || editingId !== null"
-				:state="state"
-				multiline
-				allowEmpty
-				persistentChips
-				@submit="submit"
-				@chip="toggleDetail"
-				@tool="onTool"
-				@template="openCaptureTemplates"
-				@collapse="detail = null"
-			>
-				<template #primary>
-					<div :class="$style.choices" :data-kind="kind" role="group" :aria-label="kind === 'mood' ? main.recordMood : main.howWasMeal">
-						<button v-for="option in levelOptions" :key="option.value" type="button" :aria-pressed="draft.level === option.value" :data-selected="draft.level === option.value" :disabled="!writable || busy" @click="draft.level = option.value">
-							<i :class="option.icon" aria-hidden="true"></i><span>{{ option.label }}</span>
+			<div v-show="!mealInMenu" ref="composerEl" :class="$style.composer">
+				<div v-if="editingId" :class="$style.editing"><span><i class="ti ti-pencil" aria-hidden="true"></i>{{ main.editRecord }}</span><button type="button" :disabled="busy" @click="cancelEdit">{{ main.cancel }}</button></div>
+				<section v-if="kind === 'mood'" :class="$style.moodCapture" :data-hatask-theme="theme" :aria-labelledby="`${uid}-capture-heading`">
+					<div :class="$style.captureHeading">
+						<h3 :id="`${uid}-capture-heading`">{{ copy.moodPrompt }}</h3>
+						<button type="button" :class="$style.iconButton" :title="main.reminderNotification" :aria-label="main.reminderNotification" @click="emit('reminders')"><i class="ti ti-bell" aria-hidden="true"></i></button>
+					</div>
+					<div :class="$style.moodChoices" role="group" :aria-label="main.recordMood">
+						<button v-for="option in levelOptions" :key="option.value" type="button" :disabled="!writable || busy" :aria-pressed="draft.level === option.value" :data-mood-level="option.value" @click="draft.level = option.value">
+							<i :class="option.icon" :style="moodColor(option.value)" aria-hidden="true"></i><span>{{ option.label }}</span>
 						</button>
 					</div>
-				</template>
-			</HataskQuickCapture>
-			<Transition name="journal-detail">
-				<div v-if="detail" ref="detailEl" :class="$style.detail">
-					<div :class="$style.detailHeader"><strong>{{ detailLabel }}</strong><button type="button" :class="$style.iconButton" :aria-label="main.close" @click="detail = null"><i class="ti ti-x" aria-hidden="true"></i></button></div>
-					<div v-if="detail === 'date' || detail === 'time'" :class="$style.dateFields">
-						<label v-if="detail === 'date'"><span>{{ copy.recordDate }}</span><input type="date" :value="entryDate" :disabled="busy" @change="setDate(($event.target as HTMLInputElement).value)"></label>
-						<label v-else><span>{{ copy.recordTime }}</span><input type="time" :value="entryTime" :disabled="busy" @change="setTime(($event.target as HTMLInputElement).value)"></label>
-						<button type="button" :class="$style.textButton" :disabled="busy" @click="useNow">{{ copy.useNow }}</button>
+					<label :class="$style.moodNote">
+						<span>{{ main.optionalNote }}</span>
+						<textarea ref="moodInput" v-model="draft.note" rows="2" :disabled="!writable || busy" :placeholder="main.moodNotePlaceholder" @keydown="onMoodKeydown"></textarea>
+					</label>
+					<div :class="$style.moodChips" role="group" :aria-label="planner.captureChips">
+						<button v-for="chip in captureChips" :key="chip.id" type="button" :disabled="!writable || busy" :aria-label="chip.actionLabel" :aria-expanded="detail === chip.id" :aria-controls="detail === chip.id ? `${uid}-detail` : undefined" @click="toggleDetail(chip.id)">
+							<i :class="chip.icon" aria-hidden="true"></i>{{ chip.label }}
+						</button>
 					</div>
-					<div v-else-if="detail === 'slot'" :class="$style.optionPills" role="group" :aria-label="main.whichMeal">
-						<button v-for="slot in slots" :key="slot.value" type="button" :data-selected="draft.slot === slot.value" :aria-pressed="draft.slot === slot.value" :disabled="busy" @click="draft.slot = slot.value"><i :class="slot.icon" aria-hidden="true"></i>{{ slot.label }}</button>
-					</div>
-					<div v-else-if="detail === 'emoji'" :class="$style.optionPills" role="group" :aria-label="main.emoji">
-						<button v-for="emoji in emojis" :key="emoji" type="button" :data-selected="draft.emoji === emoji" :aria-pressed="draft.emoji === emoji" :aria-label="emoji" :disabled="busy" @click="draft.emoji = draft.emoji === emoji ? '' : emoji"><HataskEmoji :emoji="emoji"/></button>
-					</div>
-					<template v-else-if="detail === 'reasons'">
-						<p :class="$style.helper">{{ copy.reasonsHint }}</p>
-						<div :class="$style.optionPills" role="group" :aria-label="main.optionalMealReasons"><button v-for="reason in reasons" :key="reason.value" type="button" :data-selected="draft.reasons.includes(reason.value)" :aria-pressed="draft.reasons.includes(reason.value)" :disabled="busy" @click="toggleReason(reason.value)">{{ reason.label }}</button></div>
+				</section>
+				<HataskQuickCapture
+					v-else
+					ref="capture"
+					v-model="draft.note"
+					:mode="kind"
+					:theme="theme"
+					leadingIcon="ti ti-bowl"
+					:label="main.optionalNote"
+					:placeholder="main.mealNotePlaceholder"
+					:submitLabel="editingId ? main.update : main.record"
+					:chipLabel="planner.captureChips"
+					:toolLabel="planner.captureTools"
+					:templateLabel="planner.templateLibrary"
+					:templateDisabled="!templatesWritable"
+					:hint="showCaptureHint ? copy.submitHint : undefined"
+					:chips="captureChips"
+					:disabled="!writable || busy"
+					:detailOpen="detail !== null || editingId !== null"
+					:state="state"
+					multiline
+					allowEmpty
+					persistentChips
+					@submit="submit"
+					@chip="toggleDetail"
+					@template="openCaptureTemplates"
+					@collapse="detail = null"
+				>
+					<template #primary>
+						<div :class="$style.choices" :data-kind="kind" role="group" :aria-label="main.howWasMeal">
+							<button v-for="option in levelOptions" :key="option.value" type="button" :aria-pressed="draft.level === option.value" :data-selected="draft.level === option.value" :disabled="!writable || busy" @click="draft.level = option.value">
+								<i :class="option.icon" aria-hidden="true"></i><span>{{ option.label }}</span>
+							</button>
+						</div>
 					</template>
-				</div>
-			</Transition>
-			<p v-if="!writable" :class="$style.status" role="status">{{ loading ? planner.loading : copy.readFailure }}</p>
-			<p v-if="error" :class="$style.error" role="alert">{{ error }}</p>
-			<p v-if="notice" :class="$style.status" role="status">{{ notice }}</p>
+				</HataskQuickCapture>
+				<Transition name="journal-detail" :css="kind === 'meal' || motion">
+					<div v-if="detail" :id="`${uid}-detail`" ref="detailEl" :class="$style.detail">
+						<div :class="$style.detailHeader"><strong>{{ detailLabel }}</strong><button type="button" :class="$style.iconButton" :aria-label="main.close" @click="detail = null"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+						<div v-if="detail === 'date' || detail === 'time'" :class="$style.dateFields">
+							<label v-if="detail === 'date'"><span>{{ copy.recordDate }}</span><input type="date" :value="entryDate" :disabled="busy" @change="setDate(($event.target as HTMLInputElement).value)"></label>
+							<label v-else><span>{{ copy.recordTime }}</span><input type="time" :value="entryTime" :disabled="busy" @change="setTime(($event.target as HTMLInputElement).value)"></label>
+							<button type="button" :class="$style.textButton" :disabled="busy" @click="useNow">{{ copy.useNow }}</button>
+						</div>
+						<div v-else-if="detail === 'slot'" :class="$style.optionPills" role="group" :aria-label="main.whichMeal">
+							<button v-for="slot in slots" :key="slot.value" type="button" :data-selected="draft.slot === slot.value" :aria-pressed="draft.slot === slot.value" :disabled="busy" @click="draft.slot = slot.value"><i :class="slot.icon" aria-hidden="true"></i>{{ slot.label }}</button>
+						</div>
+						<div v-else-if="detail === 'emoji'" :class="$style.optionPills" role="group" :aria-label="main.emoji">
+							<button v-for="emoji in emojis" :key="emoji" type="button" :data-selected="draft.emoji === emoji" :aria-pressed="draft.emoji === emoji" :aria-label="emoji" :disabled="busy" @click="draft.emoji = draft.emoji === emoji ? '' : emoji"><HataskEmoji :emoji="emoji"/></button>
+						</div>
+						<template v-else-if="detail === 'tags'">
+							<p :class="$style.helper">{{ copy.moodTagsHint }}</p>
+							<button v-if="previousTags.length" type="button" :class="$style.previousTags" :disabled="!writable || busy" @click="draft.tags = [...previousTags]">
+								<i class="ti ti-history" aria-hidden="true"></i>{{ copy.reuseMoodTags }} · {{ tagOptions(previousTags).map(tag => tag.label).join(' · ') }}
+							</button>
+							<div :class="$style.tagGrid" role="group" :aria-label="copy.moodTags">
+								<button v-for="tag in MOOD_TAGS" :key="tag.id" type="button" :aria-pressed="draft.tags.includes(tag.id)" :disabled="!writable || busy" @click="toggleTag(tag.id)">
+									<i class="ti" :class="tag.icon" aria-hidden="true"></i>{{ tag.label }}<i v-if="draft.tags.includes(tag.id)" class="ti ti-check" aria-hidden="true"></i>
+								</button>
+							</div>
+						</template>
+						<template v-else-if="detail === 'reasons'">
+							<p :class="$style.helper">{{ copy.reasonsHint }}</p>
+							<div :class="$style.optionPills" role="group" :aria-label="main.optionalMealReasons"><button v-for="reason in reasons" :key="reason.value" type="button" :data-selected="draft.reasons.includes(reason.value)" :aria-pressed="draft.reasons.includes(reason.value)" :disabled="busy" @click="toggleReason(reason.value)">{{ reason.label }}</button></div>
+						</template>
+					</div>
+				</Transition>
+				<template v-if="kind === 'mood'">
+					<button type="button" :class="$style.moodSubmit" :aria-label="editingId ? main.update : main.record" :disabled="!writable || busy || draft.level === null" @click="submit">
+						<i :class="state === 'success' ? 'ti ti-check' : state === 'saving' ? 'ti ti-loader-2' : 'ti ti-plus'" aria-hidden="true"></i>
+						{{ editingId ? main.update : main.record }}
+					</button>
+					<p v-if="showCaptureHint" :class="$style.helper">{{ copy.submitHint }}</p>
+				</template>
+				<p v-if="!writable" :class="$style.status" role="status">{{ loading ? planner.loading : copy.readFailure }}</p>
+				<p v-if="!mealInMenu && error" :class="$style.error" role="alert">{{ error }}</p>
+				<p v-if="!mealInMenu && notice" :class="$style.status" role="status">{{ notice }}</p>
+			</div>
+			<template v-if="mealInMenu">
+				<p v-if="error" :class="$style.error" role="alert">{{ error }}</p>
+				<p v-if="notice" :class="$style.status" role="status">{{ notice }}</p>
+			</template>
 		</div>
+		<HataskMoodQuickSummary v-if="fullMood && writable" :entries="allEntries" :today="today"/>
 	</div>
+	<button v-if="fullMood" v-show="!reviewing" ref="reviewLink" type="button" data-open-mood-details :class="$style.reviewLink" :disabled="busy" @click="openMoodReview()">
+		<i class="ti ti-chart-line" aria-hidden="true"></i>{{ copy.openMoodDetails }}<i class="ti ti-arrow-right" aria-hidden="true"></i>
+	</button>
 
-	<section v-if="!captureOnly" :class="$style.board">
+	<section v-if="!captureOnly" v-show="!reviewing" :class="$style.board">
 		<div :class="$style.toolbar">
-			<div :class="$style.tabs" role="tablist" :aria-label="copy.views" @keydown="onTabKeydown">
-				<button v-for="tab in tabs" :id="`${uid}-${tab.id}`" :key="tab.id" type="button" role="tab" :aria-label="tab.label" :title="tab.label" :aria-selected="view === tab.id" :aria-controls="`${uid}-panel`" :tabindex="view === tab.id ? 0 : -1" :data-selected="view === tab.id" @click="selectView(tab.id)"><i :class="tab.icon" aria-hidden="true"></i><span>{{ tab.label }}</span></button>
+			<div :class="$style.tabs" :data-mood-view="fullMood ? view : undefined" role="tablist" :aria-label="copy.views" @keydown="onTabKeydown">
+				<button v-for="tab in tabs" :id="`${uid}-${tab.id}`" :key="tab.id" type="button" role="tab" :aria-label="tab.label" :title="tab.label" :aria-selected="view === tab.id" :aria-controls="view === tab.id ? `${uid}-panel-${tab.id}` : undefined" :tabindex="view === tab.id ? 0 : -1" :data-selected="view === tab.id" @click="selectView(tab.id)"><i :class="tab.icon" aria-hidden="true"></i><span>{{ tab.label }}</span></button>
 			</div>
 			<div v-if="view === 'today' || view === 'history'" :class="$style.toolbarActions">
 				<button type="button" :class="$style.iconButton" :data-selected="searchOpen" :aria-label="main.search" :title="main.search" :aria-expanded="searchOpen" @click="toggleSearch"><i class="ti ti-search" aria-hidden="true"></i></button>
@@ -87,31 +134,31 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 
 		<div v-if="searchOpen && (view === 'today' || view === 'history')" :class="$style.searchRow">
-			<label :class="$style.searchField"><i class="ti ti-search" aria-hidden="true"></i><input ref="searchEl" v-model="query" type="search" :aria-label="copy.searchRecords" :placeholder="copy.searchRecords"></label>
+			<label :class="$style.searchField"><i class="ti ti-search" aria-hidden="true"></i><input ref="searchEl" v-model="query" type="search" :aria-label="kind === 'mood' ? copy.searchMoodRecords : copy.searchRecords" :placeholder="kind === 'mood' ? copy.searchMoodRecords : copy.searchRecords"></label>
 			<label :class="$style.filterDate"><span>{{ copy.filterDate }}</span><input v-model="filterDate" type="date" @change="view = 'history'"></label>
 			<button v-if="query || filterDate" type="button" :class="$style.iconButton" :aria-label="copy.clearFilters" :title="copy.clearFilters" @click="clearFilters"><i class="ti ti-filter-off" aria-hidden="true"></i></button>
 		</div>
 
-		<div :class="$style.panelFrame">
-			<Transition name="journal-view">
-				<div :id="`${uid}-panel`" :key="view" role="tabpanel" :aria-labelledby="`${uid}-${view}`" :data-journal-view="view" :class="$style.panel" tabindex="0">
+		<div :class="$style.panelFrame" :data-mood-view="fullMood ? view : undefined">
+			<Transition name="journal-view" :css="kind === 'meal' || motion">
+				<div :id="`${uid}-panel-${view}`" :key="view" role="tabpanel" :aria-labelledby="`${uid}-${view}`" :data-journal-view="view" :class="$style.panel" tabindex="0">
 					<template v-if="view === 'today' || view === 'history'">
-						<div :class="$style.weekHeading"><button type="button" :class="$style.iconButton" :aria-label="copy.previousWeek" @click="weekOffset--"><i class="ti ti-chevron-left" aria-hidden="true"></i></button><span>{{ weekLabel }}</span><button type="button" :class="$style.iconButton" :aria-label="copy.nextWeek" @click="weekOffset++"><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div>
-						<div :class="$style.week" :aria-label="copy.weekOverview">
+						<div v-if="kind === 'meal'" :class="$style.weekHeading"><button type="button" :class="$style.iconButton" :aria-label="copy.previousWeek" @click="weekOffset--"><i class="ti ti-chevron-left" aria-hidden="true"></i></button><span>{{ weekLabel }}</span><button type="button" :class="$style.iconButton" :aria-label="copy.nextWeek" @click="weekOffset++"><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div>
+						<div v-if="kind === 'meal'" :class="$style.week" :aria-label="copy.weekOverview">
 							<button v-for="day in weekDays" :key="day.date" type="button" :data-selected="(view === 'today' ? today : filterDate) === day.date" :data-today="day.date === today" :aria-pressed="(view === 'today' ? today : filterDate) === day.date" :aria-label="`${day.label} · ${day.entries.length ? copyx.recordCount({ count: String(day.entries.length) }) : main.noRecordsYet}`" @click="chooseDay(day.date)"><span>{{ day.weekday }}</span><strong>{{ day.day }}</strong><i :class="day.icon" aria-hidden="true"></i></button>
 						</div>
 						<p v-if="kind === 'meal' && showSummary && view === 'today'" :class="$style.gentleNote"><i class="ti ti-leaf" aria-hidden="true"></i>{{ summary }}</p>
 						<div v-if="undoEntry" :class="$style.undo" role="status"><span>{{ copy.recordDeleted }}</span><button type="button" :disabled="busy || !writable" @click="undoDelete"><i class="ti ti-arrow-back-up" aria-hidden="true"></i>{{ copy.undo }}</button><button type="button" :class="$style.iconButton" :aria-label="main.close" @click="undoEntry = null"><i class="ti ti-x" aria-hidden="true"></i></button></div>
 						<p v-if="unreadableCount" :class="$style.status" role="status">{{ copy.unreadableRecords }}</p>
 						<div v-if="!writable" :class="$style.empty"><i class="ti ti-cloud-off" aria-hidden="true"></i><strong>{{ loading ? planner.loading : copy.readFailure }}</strong></div>
-						<div v-else-if="!filteredEntries.length" :class="$style.empty"><i :class="query || filterDate ? 'ti ti-search' : kind === 'mood' ? 'ti ti-mood-smile' : 'ti ti-bowl'" aria-hidden="true"></i><strong>{{ query || filterDate ? copy.noMatches : main.noRecordsYet }}</strong><p>{{ copy.emptyHint }}</p><button v-if="query || filterDate" type="button" :class="$style.textButton" @click="clearFilters">{{ copy.clearFilters }}</button></div>
+						<div v-else-if="!filteredEntries.length" :class="$style.empty"><i :class="query || filterDate ? 'ti ti-search' : kind === 'mood' ? 'ti ti-mood-smile' : 'ti ti-bowl'" aria-hidden="true"></i><strong>{{ query || filterDate ? copy.noMatches : main.noRecordsYet }}</strong><p v-if="!mealInMenu">{{ copy.emptyHint }}</p><button v-if="query || filterDate" type="button" :class="$style.textButton" @click="clearFilters">{{ copy.clearFilters }}</button></div>
 						<template v-else>
 							<div v-for="group in entryGroups" :key="group.date" :class="$style.dayGroup">
 								<h3>{{ dateLabel(group.date) }}<span>{{ copyx.recordCount({ count: String(group.entries.length) }) }}</span></h3>
 								<TransitionGroup name="journal-record" tag="div" :class="$style.records">
 									<article v-for="entry in group.entries" :key="entry.id" :class="$style.record" :data-journal-record="entry.id" :data-editing="editingId === entry.id">
-										<div :class="$style.recordIcon" aria-hidden="true"><i :class="entryIcon(entry)"></i></div>
-										<div :class="$style.recordBody"><div :class="$style.recordTitle"><strong>{{ entryLabel(entry) }}</strong><time :datetime="`${entry.date}T${entry.time}`">{{ entry.time }}</time></div><p v-if="entry.note && entry.note !== '（ひとことなし）'">{{ entry.note }}</p><div v-if="entry.emoji && kind === 'mood'" :class="$style.recordEmoji"><HataskEmoji :emoji="entry.emoji"/></div><div v-if="kind === 'meal' && Array.isArray(entry.reasons) && entry.reasons.length" :class="$style.reasonTags"><span v-for="reason in entry.reasons" :key="reason">{{ reasonLabel(reason) }}</span></div></div>
+										<div :class="$style.recordIcon" :style="kind === 'mood' ? moodColor(entry.level) : undefined" aria-hidden="true"><i :class="entryIcon(entry)"></i></div>
+										<div :class="$style.recordBody"><div :class="$style.recordTitle"><strong>{{ entryLabel(entry) }}</strong><time :datetime="`${entry.date}T${entry.time}`">{{ entry.time }}</time></div><p v-if="entry.note && entry.note !== '（ひとことなし）'">{{ entry.note }}</p><div v-if="kind === 'mood' && tagOptions(entry.tags).length" :class="$style.tagPills"><span v-for="tag in tagOptions(entry.tags)" :key="tag.id"><i class="ti" :class="tag.icon" aria-hidden="true"></i>{{ tag.label }}</span></div><div v-if="entry.emoji && kind === 'mood'" :class="$style.recordEmoji"><HataskEmoji :emoji="entry.emoji"/></div><div v-if="kind === 'meal' && Array.isArray(entry.reasons) && entry.reasons.length" :class="$style.reasonTags"><span v-for="reason in entry.reasons" :key="reason">{{ reasonLabel(reason) }}</span></div></div>
 										<button type="button" :class="$style.iconButton" :disabled="busy" :aria-label="`${copy.recordActions}: ${dateLabel(entry.date)} ${entry.time}`" :title="copy.recordActions" @click="openRecordMenu(entry, $event)"><i class="ti ti-dots" aria-hidden="true"></i></button>
 									</article>
 								</TransitionGroup>
@@ -119,69 +166,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<nav v-if="totalPages > 1" :class="$style.pager" :aria-label="copy.recordPages"><button type="button" :class="$style.iconButton" :disabled="page === 1" :aria-label="planner.previous" @click="page--"><i class="ti ti-chevron-left" aria-hidden="true"></i></button><span>{{ page }} / {{ totalPages }}</span><button type="button" :class="$style.iconButton" :disabled="page === totalPages" :aria-label="planner.next" @click="page++"><i class="ti ti-chevron-right" aria-hidden="true"></i></button></nav>
 						</template>
 					</template>
-					<template v-else-if="view === 'review'">
-						<template v-if="kind === 'mood'">
-							<div :class="$style.moodWeekHeading">
-								<button type="button" :class="$style.iconButton" :aria-label="copy.previousWeek" :title="copy.previousWeek" @click="weekOffset--"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
-								<span aria-live="polite" aria-atomic="true">{{ weekLabel }}</span>
-								<button type="button" :class="$style.iconButton" :aria-label="copy.nextWeek" :title="copy.nextWeek" @click="weekOffset++"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
-							</div>
-							<p v-if="unreadableCount" :class="$style.status" role="status">{{ copy.unreadableRecords }}</p>
-							<div v-if="!writable" :class="$style.empty"><i class="ti ti-cloud-off" aria-hidden="true"></i><strong>{{ loading ? planner.loading : copy.readFailure }}</strong></div>
-							<div v-else :class="$style.moodWeek" data-mood-week :aria-label="copy.weekOverview">
-								<section v-for="day in moodDays" :key="day.date" :class="$style.moodDay" :data-mood-day="day.date" :data-today="day.date === today" :aria-labelledby="`${uid}-mood-day-${day.date}`">
-									<h3 :id="`${uid}-mood-day-${day.date}`" :class="$style.moodDate">
-										<time :datetime="day.date" :aria-label="day.label" :aria-current="day.date === today ? 'date' : undefined"><span>{{ day.weekday }}</span><strong>{{ day.day }}</strong></time>
-									</h3>
-									<div v-if="day.entries.length" :class="$style.moodFaces">
-										<button
-											v-for="entry in day.entries"
-											:id="`${uid}-mood-entry-${entry.id}`"
-											:key="entry.id"
-											type="button"
-											:class="$style.moodFace"
-											:data-mood-entry="entry.id"
-											:data-selected="selectedMoodId === entry.id"
-											:aria-label="`${day.label} ${entry.time} · ${entryLabel(entry)}`"
-											:title="entryLabel(entry)"
-											:aria-expanded="selectedMoodId === entry.id"
-											:aria-controls="selectedMoodId === entry.id ? `${uid}-mood-detail-${day.date}` : undefined"
-											@click="selectedMoodId = selectedMoodId === entry.id ? null : entry.id"
-										>
-											<i :class="entryIcon(entry)" aria-hidden="true"></i>
-											<time :datetime="isJournalTime(entry.time) ? `${entry.date}T${entry.time}` : undefined">{{ entry.time }}</time>
-										</button>
-									</div>
-									<div v-else :class="$style.moodEmpty" role="img" :aria-label="main.noRecordsYet"><i class="ti ti-minus" aria-hidden="true"></i></div>
-									<Transition name="journal-detail" :css="motion">
-										<article v-if="day.selectedEntry" :id="`${uid}-mood-detail-${day.date}`" :class="$style.moodDetail" :data-mood-detail="day.selectedEntry.id" :aria-labelledby="`${uid}-mood-entry-${day.selectedEntry.id}`">
-											<div :class="$style.recordBody">
-												<div :class="$style.recordTitle"><strong>{{ entryLabel(day.selectedEntry) }}</strong><time :datetime="isJournalTime(day.selectedEntry.time) ? `${day.date}T${day.selectedEntry.time}` : undefined">{{ day.selectedEntry.time }}</time></div>
-												<p v-if="day.selectedEntry.note && day.selectedEntry.note !== '（ひとことなし）'">{{ day.selectedEntry.note }}</p>
-												<div v-if="day.selectedEntry.emoji" :class="$style.recordEmoji"><HataskEmoji :emoji="day.selectedEntry.emoji"/></div>
-											</div>
-										</article>
-									</Transition>
-								</section>
-							</div>
-							<details v-if="writable" :class="$style.moodSummary" data-mood-summary>
-								<summary :class="$style.moodSummaryToggle"><span>{{ copy.weeklyTrends }}</span><i class="ti ti-chevron-right" :class="$style.moodSummaryChevron" aria-hidden="true"></i></summary>
-								<div :class="$style.moodSummaryBody">
-									<div v-if="weekMoods.length" :class="$style.insights">
-										<div :class="$style.insight"><span>{{ main.averageScore7Days }}</span><strong><span data-mood-average>{{ averageMood.toFixed(1) }}</span><small> / 5</small></strong><p>{{ trendLabel }}</p></div>
-										<div v-if="moodTimeSlots.length" :class="$style.timeSlots"><h4>{{ main.trendByTime }}</h4><div v-for="slot in moodTimeSlots" :key="slot.label" :data-mood-time-slot="slot.label"><span>{{ slot.label }}</span><meter min="1" max="5" :value="slot.average" :aria-label="slot.label"></meter><strong>{{ slot.average.toFixed(1) }}</strong></div></div>
-									</div>
-									<p v-else :class="$style.status" data-mood-summary-empty>{{ main.noRecordsYet }}</p>
-									<p v-if="weekMoods.length && moodInsight" :class="$style.gentleNote"><i class="ti ti-bulb" aria-hidden="true"></i>{{ moodInsight }}</p>
-								</div>
-							</details>
-							<p :class="$style.gentleNote">{{ main.moodShortDisclaimer }}</p>
-						</template>
-						<template v-else>
-							<div :class="$style.reviewHeading"><h3>{{ copy.mealReview }}</h3><p>{{ copy.mealReviewHint }}</p></div>
-							<div :class="$style.mealReview"><section v-for="slot in slots" :key="slot.value"><h4><i :class="slot.icon" aria-hidden="true"></i>{{ slot.label }}</h4><template v-if="latestMealForSlot(slot.value)"><p>{{ latestMealForSlot(slot.value)?.note || entryLabel(latestMealForSlot(slot.value)!) }}</p><small>{{ dateLabel(latestMealForSlot(slot.value)!.date) }} · {{ latestMealForSlot(slot.value)?.time }}</small><button type="button" :class="$style.textButton" :disabled="!writable || busy" @click="reuseMeal(latestMealForSlot(slot.value)!)"><i class="ti ti-arrow-up" aria-hidden="true"></i>{{ copy.reuseRecord }}</button></template><p v-else>{{ main.noRecordsYet }}</p></section></div>
-							<p :class="$style.gentleNote">{{ main.mealShortDisclaimer }}</p>
-						</template>
+					<template v-else-if="view === 'review' && kind === 'meal'">
+						<div :class="$style.reviewHeading"><h3>{{ copy.mealReview }}</h3><p>{{ copy.mealReviewHint }}</p></div>
+						<div :class="$style.mealReview"><section v-for="slot in slots" :key="slot.value"><h4><i :class="slot.icon" aria-hidden="true"></i>{{ slot.label }}</h4><template v-if="latestMealForSlot(slot.value)"><p>{{ latestMealForSlot(slot.value)?.note || entryLabel(latestMealForSlot(slot.value)!) }}</p><small>{{ dateLabel(latestMealForSlot(slot.value)!.date) }} · {{ latestMealForSlot(slot.value)?.time }}</small><button type="button" :class="$style.textButton" :disabled="!writable || busy" @click="reuseMeal(latestMealForSlot(slot.value)!)"><i class="ti ti-arrow-up" aria-hidden="true"></i>{{ copy.reuseRecord }}</button></template><p v-else>{{ main.noRecordsYet }}</p></section></div>
+						<p :class="$style.gentleNote">{{ main.mealShortDisclaimer }}</p>
 					</template>
 					<template v-else-if="view === 'templates' && kind === 'meal'">
 						<div :class="$style.reviewHeading"><h3>{{ copy.mealTemplates }}</h3><p>{{ copy.templateHint }}</p></div>
@@ -194,18 +182,51 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</Transition>
 		</div>
+		<p v-if="kind === 'mood'" :class="$style.disclaimer">{{ main.moodShortDisclaimer }}</p>
+	</section>
+	<section v-if="reviewing" data-journal-view="review" :aria-labelledby="`${uid}-review-title`">
+		<HataskMoodReview
+			:entries="writable ? allEntries : []"
+			:today="today"
+			:initialDate="reviewPage?.savedDate"
+			:showScores="showScores"
+			:weekStart="weekStart"
+			:motion="motion"
+			:available="writable"
+			@record="focusComposer"
+		>
+			<template #back>
+				<button type="button" :class="$style.reviewBack" :aria-label="copy.backToMoodRecords" @click="backToJournal"><i class="ti ti-arrow-left" aria-hidden="true"></i><span>{{ copy.backToMoodRecords }}</span></button>
+			</template>
+			<template #title>
+				<h2 :id="`${uid}-review-title`" ref="reviewTitle" :class="$style.reviewTitle" tabindex="-1">{{ i18n.ts._hata._hatask._moodReview.review }}</h2>
+			</template>
+			<template #settings>
+				<button type="button" :class="$style.iconButton" :aria-label="i18n.ts.settings" :title="i18n.ts.settings" @click="emit('reviewSettings')"><i class="ti ti-settings" aria-hidden="true"></i></button>
+			</template>
+			<template #status>
+				<p v-if="reviewPage?.savedDate" :class="$style.status" role="status"><i class="ti ti-check" aria-hidden="true"></i> {{ main.moodSaved }}</p>
+				<p v-if="unreadableCount" :class="$style.status" role="status">{{ copy.unreadableRecords }}</p>
+				<div v-if="!writable" :class="$style.empty"><i class="ti ti-cloud-off" aria-hidden="true"></i><strong>{{ loading ? planner.loading : copy.readFailure }}</strong></div>
+			</template>
+		</HataskMoodReview>
 	</section>
 </section>
 </template>
 
 <script setup lang="ts">
 import { computed, inject, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+import { getScrollContainer } from '@@/js/scroll.js';
 import HataskQuickCapture from './HataskQuickCapture.vue';
-import type { HataskCaptureChip, HataskCaptureTool } from './HataskQuickCapture.vue';
+import HataskMoodReview from './HataskMoodReview.vue';
+import HataskMoodQuickSummary from './HataskMoodQuickSummary.vue';
+import type { HataskCaptureChip } from './HataskQuickCapture.vue';
 import type { HataskPlannerTheme } from './hatask-planner-types.js';
 import type { HataskJournalEntry, HataskJournalKind, HataskMealTemplate } from '@/utility/hatask-journal.js';
+import type { MoodTagId } from '@/utility/hatask-mood-tags.js';
 import HataskEmoji from '@/components/HataskEmoji.vue';
-import { isJournalDate, isJournalTime, isMealTemplate, journalLocalDateTime, mealTemplateFromEntry, selectJournalEntries } from '@/utility/hatask-journal.js';
+import { isJournalEntry, isJournalDate, isJournalTime, isMealTemplate, journalLocalDateTime, mealTemplateFromEntry, selectJournalEntries } from '@/utility/hatask-journal.js';
+import { MOOD_TAGS, moodTags } from '@/utility/hatask-mood-tags.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
@@ -214,7 +235,8 @@ import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 
 const dialogs = useHataGoesDialogs();
 const popupMenu = useHataGoesPopupMenu();
-const goesMotion = inject(HATA_GOES_HOST, null) != null;
+const shellHost = inject(HATA_GOES_HOST, null);
+const goesMotion = shellHost != null;
 
 const props = withDefaults(defineProps<{
 	theme?: HataskPlannerTheme;
@@ -231,32 +253,36 @@ const props = withDefaults(defineProps<{
 	templatesWritable?: boolean;
 	summary?: string;
 	showSummary?: boolean;
+	showScores?: boolean;
+	reviewAfterSave?: boolean;
+	weekStart?: 'mon' | 'sun';
 	save: (entry: HataskJournalEntry, existingId?: string) => Promise<void>;
 	remove: (id: string) => Promise<void>;
 	storeTemplate?: (template: HataskMealTemplate, existingId?: string) => Promise<void>;
 	removeTemplate?: (id: string) => Promise<void>;
-}>(), { theme: undefined, loading: false, active: true, motion: true, captureOnly: false, showCaptureHint: true, illustration: undefined, templates: () => [], templatesWritable: false, summary: '', showSummary: true, storeTemplate: undefined, removeTemplate: undefined });
-const emit = defineEmits<{ info: []; reminders: [] }>();
+}>(), { theme: undefined, loading: false, active: true, motion: true, captureOnly: false, showCaptureHint: true, illustration: undefined, templates: () => [], templatesWritable: false, summary: '', showSummary: true, showScores: false, reviewAfterSave: true, weekStart: 'mon', storeTemplate: undefined, removeTemplate: undefined });
+const emit = defineEmits<{ info: []; reminders: []; reviewSettings: [] }>();
 const main = i18n.ts._hata._hatask._main;
 const planner = i18n.ts._hata._hatask._planner;
 const copy = i18n.ts._hata._hatask._journal;
 const copyx = i18n.tsx._hata._hatask._journal;
 const uid = useId();
 type View = 'today' | 'history' | 'review' | 'templates';
-type Detail = 'date' | 'time' | 'slot' | 'emoji' | 'reasons';
-type Draft = { note: string; level: number | string; emoji: string; slot: string; reasons: string[]; date: string | null; time: string | null };
+type Detail = 'date' | 'time' | 'slot' | 'emoji' | 'reasons' | 'tags';
+type Draft = { note: string; level: number | string | null; tags: MoodTagId[]; emoji: string; slot: string; reasons: string[]; date: string | null; time: string | null };
 const clock = ref(new Date());
 const today = computed(() => journalLocalDateTime(clock.value).date);
 
 function emptyDraft(): Draft {
 	const hour = new Date().getHours();
-	return { note: '', level: props.kind === 'mood' ? 4 : 'ate', emoji: '', slot: hour < 11 ? 'breakfast' : hour < 17 ? 'lunch' : 'dinner', reasons: [], date: null, time: null };
+	return { note: '', level: props.kind === 'mood' ? null : 'ate', tags: [], emoji: '', slot: hour < 11 ? 'breakfast' : hour < 17 ? 'lunch' : 'dinner', reasons: [], date: null, time: null };
 }
 
 const draft = ref<Draft>(emptyDraft());
 const suspendedDraft = ref<Draft | null>(null);
 const editingId = ref<string | null>(null);
 const capture = ref<InstanceType<typeof HataskQuickCapture> | null>(null);
+const moodInput = ref<HTMLTextAreaElement | null>(null);
 const composerEl = ref<HTMLElement | null>(null);
 const detailEl = ref<HTMLElement | null>(null);
 const searchEl = ref<HTMLInputElement | null>(null);
@@ -269,12 +295,20 @@ const error = ref('');
 const notice = ref('');
 const undoEntry = ref<HataskJournalEntry | null>(null);
 const view = ref<View>('today');
+const fullMood = computed(() => props.kind === 'mood' && !props.captureOnly);
+const mealInMenu = computed(() => props.kind === 'meal' && !props.captureOnly && shellHost?.home != null && shellHost.wide?.value === false);
+const reviewPage = ref<{ savedDate?: string } | null>(null);
+const reviewing = computed(() => fullMood.value && reviewPage.value !== null);
+const reviewTitle = ref<HTMLElement | null>(null);
+const reviewLink = ref<HTMLButtonElement | null>(null);
+let journalScrollTop = 0;
+let journalFocus: HTMLElement | null = null;
+watch(fullMood, full => { if (!full) reviewPage.value = null; });
 const searchOpen = ref(false);
 const query = ref('');
 const filterDate = ref('');
 const oldestFirst = ref(false);
 const weekOffset = ref(0);
-const selectedMoodId = ref<string | null>(null);
 const page = ref(1);
 const entryDate = computed(() => draft.value.date ?? today.value);
 const entryTime = computed(() => draft.value.time ?? journalLocalDateTime(clock.value).time);
@@ -326,36 +360,48 @@ const captureChips = computed<HataskCaptureChip[]>(() => [
 	...(props.kind === 'meal' ? [{ id: 'slot', label: slotLabel(draft.value.slot), icon: slots.value.find(slot => slot.value === draft.value.slot)?.icon, actionLabel: main.whichMeal }] : []),
 	{ id: 'date', label: entryDate.value === today.value ? planner.today : dateLabel(entryDate.value), icon: 'ti ti-calendar', actionLabel: copy.recordDate },
 	{ id: 'time', label: entryTime.value, icon: 'ti ti-clock', actionLabel: copy.recordTime },
-	...(props.kind === 'mood' && draft.value.emoji ? [{ id: 'emoji', label: draft.value.emoji, icon: 'ti ti-mood-smile', actionLabel: main.emoji }] : []),
+	...(props.kind === 'mood' ? [
+		{ id: 'emoji', label: draft.value.emoji || main.emoji, icon: 'ti ti-mood-smile', actionLabel: main.emoji },
+		{ id: 'tags', label: draft.value.tags.length ? `${copy.moodTags} · ${draft.value.tags.length}` : copy.moodTags, icon: 'ti ti-tags', actionLabel: copy.moodTags },
+	] : []),
 	...(props.kind === 'meal' && draft.value.level !== 'ate' ? [{ id: 'reasons', label: main.optionalMealReasons, icon: 'ti ti-message-circle', actionLabel: main.optionalMealReasons }] : []),
 ]);
-const captureTools = computed<HataskCaptureTool[]>(() => props.kind === 'mood' ? [
-	{ id: 'emoji', label: main.emoji, icon: 'ti ti-mood-smile', active: detail.value === 'emoji' },
-	// リマインドの設定は Hatask 設定の「きもち記録」に一本化している。
-	{ id: 'reminders', label: main.reminderNotification, icon: 'ti ti-bell', active: false },
-] : []);
-const detailLabel = computed(() => ({ date: copy.recordDate, time: copy.recordTime, slot: main.whichMeal, emoji: main.emoji, reasons: main.optionalMealReasons })[detail.value ?? 'date']);
+const detailLabel = computed(() => ({ date: copy.recordDate, time: copy.recordTime, slot: main.whichMeal, emoji: main.emoji, reasons: main.optionalMealReasons, tags: copy.moodTagsPrompt })[detail.value ?? 'date']);
 
 async function toggleDetail(id: string): Promise<void> {
-	if (!props.writable || busy.value || !['date', 'time', 'slot', 'emoji', 'reasons'].includes(id)) return;
+	if (!props.writable || busy.value || !['date', 'time', 'slot', 'emoji', 'reasons', 'tags'].includes(id)) return;
 	detail.value = detail.value === id ? null : id as Detail;
 	await nextTick();
 	detailEl.value?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
 }
 
-function onTool(id: string): void {
-	if (id === 'reminders') {
-		detail.value = null;
-		emit('reminders');
-		return;
-	}
-	void toggleDetail(id);
+function tagOptions(value: unknown) {
+	const ids = moodTags(value);
+	return MOOD_TAGS.filter(tag => ids.includes(tag.id));
+}
+
+function toggleTag(id: MoodTagId): void {
+	draft.value.tags = draft.value.tags.includes(id) ? draft.value.tags.filter(tag => tag !== id) : [...draft.value.tags, id];
+}
+
+function moodColor(level: number | string) {
+	return { backgroundColor: `var(--mood-${level})`, color: `var(--mood-ink-${level})` };
+}
+
+function onMoodKeydown(event: KeyboardEvent): void {
+	if (event.key !== 'Enter' || event.isComposing || event.shiftKey || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+	event.preventDefault();
+	void submit();
 }
 
 function openCaptureTemplates(event: MouseEvent): void {
 	if (props.kind !== 'meal' || busy.value || !props.writable || !props.templatesWritable) return;
+	const choices = props.captureOnly
+		? mealTemplates.value.map(template => ({ text: template.name, icon: 'ti ti-template', action: () => useTemplate(template) }))
+		: [{ text: planner.useTemplates, icon: 'ti ti-template', action: () => { detail.value = null; selectView('templates'); } }];
 	popupMenu([
-		{ text: planner.useTemplates, icon: 'ti ti-template', action: () => { detail.value = null; selectView('templates'); } },
+		...choices,
+		...(choices.length ? [] : [{ type: 'label' as const, text: planner.noTemplates }]),
 		{ text: planner.saveTemplate, icon: 'ti ti-bookmark-plus', action: () => saveTemplate() },
 	], event.currentTarget as HTMLElement, { motionPreset: 'postform' });
 }
@@ -371,8 +417,10 @@ function toggleReason(reason: string): void { draft.value.reasons = draft.value.
 const tabs = computed<Array<{ id: View; label: string; icon: string }>>(() => [
 	{ id: 'today', label: planner.today, icon: 'ti ti-calendar-event' },
 	{ id: 'history', label: copy.history, icon: 'ti ti-history' },
-	{ id: 'review', label: copy.review, icon: props.kind === 'mood' ? 'ti ti-chart-line' : 'ti ti-notebook' },
-	...(props.kind === 'meal' ? [{ id: 'templates' as const, label: planner.templateLibrary, icon: 'ti ti-template' }] : []),
+	...(props.kind === 'meal' ? [
+		{ id: 'review' as const, label: copy.review, icon: 'ti ti-notebook' },
+		{ id: 'templates' as const, label: planner.templateLibrary, icon: 'ti ti-template' },
+	] : []),
 ]);
 
 function selectView(id: View): void {
@@ -397,12 +445,14 @@ function clearFilters(): void { query.value = ''; filterDate.value = ''; view.va
 function chooseDay(date: string): void { filterDate.value = date; view.value = date === today.value ? 'today' : 'history'; page.value = 1; }
 
 const allEntries = computed(() => selectJournalEntries(props.entries, props.kind));
+// Registry inserts new records at the front, even when they are backdated.
+const previousTags = computed(() => moodTags(props.entries.find((row): row is HataskJournalEntry => isJournalEntry(row, 'mood') && moodTags(row.tags).length > 0)?.tags));
 const unreadableCount = computed(() => props.entries.length - allEntries.value.length);
 const filteredEntries = computed(() => selectJournalEntries(props.entries, props.kind, {
 	date: view.value === 'today' ? today.value : filterDate.value,
 	query: query.value,
 	oldestFirst: oldestFirst.value,
-	text: entry => [entryLabel(entry), ...(Array.isArray(entry.reasons) ? entry.reasons.map(reasonLabel) : [])].join(' '),
+	text: entry => [entryLabel(entry), ...(props.kind === 'mood' ? tagOptions(entry.tags).map(tag => tag.label) : []), ...(Array.isArray(entry.reasons) ? entry.reasons.map(reasonLabel) : [])].join(' '),
 }));
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredEntries.value.length / 20)));
 const entryGroups = computed(() => {
@@ -416,11 +466,10 @@ const entryGroups = computed(() => {
 });
 watch([query, filterDate, oldestFirst], () => { page.value = 1; });
 watch(totalPages, count => { page.value = Math.min(page.value, count); });
-watch([weekOffset, view, today], () => { selectedMoodId.value = null; });
 
 const weekDays = computed(() => {
 	const start = new Date(`${today.value}T12:00:00`);
-	start.setDate(start.getDate() - (start.getDay() + 6) % 7 + weekOffset.value * 7);
+	start.setDate(start.getDate() - (start.getDay() + (props.weekStart === 'sun' ? 0 : 6)) % 7 + weekOffset.value * 7);
 	return Array.from({ length: 7 }, (_, index) => {
 		const day = new Date(start); day.setDate(day.getDate() + index);
 		const date = journalLocalDateTime(day).date;
@@ -430,40 +479,13 @@ const weekDays = computed(() => {
 });
 const weekLabel = computed(() => `${dateLabel(weekDays.value[0].date)} – ${dateLabel(weekDays.value[6].date)}`);
 
-function moodTimeOrder(time: string): number {
-	const [hour, minute] = time.split(':').map(Number);
-	// Older rows can have unpadded times. Normalize only for display ordering.
-	return /^\d{1,2}:\d{1,2}$/u.test(time) && hour < 24 && minute < 60 ? hour * 60 + minute : Infinity;
-}
-
-const moodDays = computed(() => weekDays.value.map(day => ({
-	...day,
-	entries: [...day.entries].sort((a, b) => (moodTimeOrder(a.time) - moodTimeOrder(b.time)) || a.time.localeCompare(b.time)),
-	selectedEntry: day.entries.find(entry => entry.id === selectedMoodId.value),
-})));
-const weekMoods = computed(() => props.kind === 'mood' ? weekDays.value.flatMap(day => day.entries) : []);
-const averageMood = computed(() => weekMoods.value.reduce((sum, entry) => sum + Number(entry.level), 0) / Math.max(1, weekMoods.value.length));
-const trendLabel = computed(() => averageMood.value >= 4.2 ? main.moodTrendVeryPositive : averageMood.value >= 3.5 ? main.moodTrendPositive : averageMood.value >= 2.8 ? main.moodTrendNeutral : averageMood.value >= 2 ? main.moodTrendNegative : main.moodTrendHard);
-const moodTimeSlots = computed(() => [
-	{ label: main.moodTimeMorning, from: 6, to: 11 }, { label: main.moodTimeDay, from: 11, to: 17 },
-	{ label: main.moodTimeEvening, from: 17, to: 22 }, { label: main.moodTimeLateNight, from: 22, to: 30 },
-].flatMap(slot => {
-	const entries = weekMoods.value.filter(entry => { const minutes = moodTimeOrder(entry.time); const hour = Math.floor(minutes / 60); const normalized = hour < 6 ? hour + 24 : hour; return normalized >= slot.from && normalized < slot.to; });
-	return entries.length ? [{ label: slot.label, average: entries.reduce((sum, entry) => sum + Number(entry.level), 0) / entries.length }] : [];
-}));
-const moodInsight = computed(() => {
-	const ordered = [...moodTimeSlots.value].sort((a, b) => b.average - a.average);
-	if (ordered.length > 1) return i18n.tsx._hata._hatask._main.moodInsightComparison({ best: ordered[0].label, bestScore: ordered[0].average.toFixed(1), worst: ordered[ordered.length - 1].label, worstScore: ordered[ordered.length - 1].average.toFixed(1) });
-	return averageMood.value >= 4 ? main.moodInsightPositive : averageMood.value <= 2.5 ? main.moodInsightGentle : '';
-});
-
 function latestMealForSlot(slot: string): HataskJournalEntry | undefined { return allEntries.value.find(entry => entry.slot === slot); }
 
 const mealTemplates = computed(() => props.kind === 'meal' ? props.templates.filter(isMealTemplate) : []);
 
 function makeEntry(id: string = crypto.randomUUID()): HataskJournalEntry {
 	const base = { id, date: entryDate.value, time: entryTime.value, note: draft.value.note.trim() };
-	return props.kind === 'mood' ? { ...base, level: Number(draft.value.level), emoji: draft.value.emoji, note: base.note || '（ひとことなし）' }
+	return props.kind === 'mood' ? { ...base, level: Number(draft.value.level), emoji: draft.value.emoji, ...(draft.value.tags.length || editingId.value ? { tags: [...draft.value.tags] } : {}), note: base.note || '（ひとことなし）' }
 		: { ...base, level: String(draft.value.level), slot: draft.value.slot, reasons: draft.value.level === 'ate' ? [] : [...draft.value.reasons] };
 }
 
@@ -478,35 +500,74 @@ function showSuccess(message: string): void {
 }
 
 async function submit(): Promise<void> {
-	if (busy.value || !props.writable) return;
+	if (busy.value || !props.writable || draft.value.level === null) return;
 	clock.value = new Date();
 	if (!isJournalDate(entryDate.value) || !isJournalTime(entryTime.value)) { error.value = copy.invalidDateTime; state.value = 'error'; return; }
 	state.value = 'saving'; error.value = ''; notice.value = '';
 	const id = editingId.value;
+	const fromFullMood = fullMood.value;
 	try {
-		await props.save(makeEntry(id ?? undefined), id ?? undefined);
+		const entry = makeEntry(id ?? undefined);
+		await props.save(entry, id ?? undefined);
 		// Never clear the draft or announce success until persistence resolves.
-		if (id) cancelEdit(); else draft.value = emptyDraft();
+		if (id) cancelEdit();
+		else {
+			draft.value = emptyDraft();
+			if (props.kind === 'mood') detail.value = null;
+			if (fromFullMood && view.value === 'today' && entry.date !== today.value) selectView('history');
+		}
 		showSuccess(id ? main.recordUpdated : props.kind === 'mood' ? main.moodSaved : main.mealRecorded);
 		page.value = 1;
+		if (!id && fromFullMood && props.reviewAfterSave) openMoodReview(entry.date);
 	} catch { state.value = 'error'; error.value = copy.saveFailure; }
 }
 
+function openMoodReview(savedDate?: string): void {
+	if (!props.active || !fullMood.value || reviewing.value || !journalRoot.value) return;
+	const scroller = getScrollContainer(journalRoot.value) ?? window.document.scrollingElement;
+	journalScrollTop = scroller?.scrollTop ?? 0;
+	const active = window.document.activeElement;
+	journalFocus = active instanceof HTMLElement && journalRoot.value.contains(active) ? active : null;
+	reviewPage.value = { savedDate };
+	void nextTick(() => {
+		if (!reviewing.value || !props.active) return;
+		if (scroller) scroller.scrollTop = 0;
+		reviewTitle.value?.focus({ preventScroll: true });
+	});
+}
+
+function backToJournal(): void {
+	reviewPage.value = null;
+	void nextTick(() => {
+		if (!journalRoot.value || reviewing.value || !props.active) return;
+		const scroller = getScrollContainer(journalRoot.value) ?? window.document.scrollingElement;
+		if (scroller) scroller.scrollTop = journalScrollTop;
+		const target = journalFocus?.isConnected && !journalFocus.matches(':disabled') ? journalFocus : reviewLink.value;
+		target?.focus({ preventScroll: true });
+	});
+}
+
 function focusComposer(): void {
+	reviewPage.value = null;
+	if (mealInMenu.value) {
+		shellHost?.home?.create('hatask', 'meal');
+		return;
+	}
 	void nextTick(() => {
 		composerEl.value?.scrollIntoView({ block: 'nearest', behavior: props.motion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
-		capture.value?.focus({ preventScroll: true });
+		if (props.kind === 'mood') moodInput.value?.focus({ preventScroll: true });
+		else capture.value?.focus({ preventScroll: true });
 	});
 }
 
 function draftFromEntry(entry: HataskJournalEntry): Draft {
-	return { note: entry.note === '（ひとことなし）' ? '' : entry.note ?? '', level: entry.level, emoji: entry.emoji ?? '', slot: entry.slot ?? 'breakfast', reasons: Array.isArray(entry.reasons) ? [...entry.reasons] : [], date: entry.date, time: entry.time };
+	return { note: entry.note === '（ひとことなし）' ? '' : entry.note ?? '', level: entry.level, tags: moodTags(entry.tags), emoji: entry.emoji ?? '', slot: entry.slot ?? 'breakfast', reasons: Array.isArray(entry.reasons) ? [...entry.reasons] : [], date: entry.date, time: entry.time };
 }
 
 async function editEntry(entry: HataskJournalEntry): Promise<void> {
 	if (busy.value || !props.writable) return;
 	if (editingId.value && (await dialogs.confirm({ type: 'question', text: copy.replaceDraft })).canceled) return;
-	if (!editingId.value) suspendedDraft.value = { ...draft.value, reasons: [...draft.value.reasons] };
+	if (!editingId.value) suspendedDraft.value = { ...draft.value, reasons: [...draft.value.reasons], tags: [...draft.value.tags] };
 	editingId.value = entry.id; draft.value = draftFromEntry(entry); error.value = ''; notice.value = ''; detail.value = null; state.value = 'idle';
 	focusComposer();
 }
@@ -549,7 +610,7 @@ async function reuseMeal(entry: HataskJournalEntry): Promise<void> {
 async function useTemplate(template: HataskMealTemplate): Promise<void> {
 	if (props.kind !== 'meal' || !await acceptReplacement()) return;
 	const date = editingId.value ? null : draft.value.date; const time = editingId.value ? null : draft.value.time;
-	draft.value = { note: template.note, slot: template.slot, level: template.level, reasons: [...template.reasons], emoji: '', date, time };
+	draft.value = { note: template.note, slot: template.slot, level: template.level, reasons: [...template.reasons], tags: [], emoji: '', date, time };
 	editingId.value = null; suspendedDraft.value = null; detail.value = null; clock.value = new Date(); error.value = ''; notice.value = copy.templateLoaded; state.value = 'idle'; focusComposer();
 }
 
@@ -582,7 +643,7 @@ function focusFromHome(slot?: string, moodLevel?: number): void {
 	if (busy.value) return;
 	// 外部(Hataskey UI 3 の右ペイン)で選んだ気分は、書きかけの記録が無いときだけ選択済みにする。
 	if (props.kind === 'mood' && moodLevel != null && Number.isInteger(moodLevel) && moodLevel >= 1 && moodLevel <= 5
-		&& !editingId.value && !draft.value.note && !draft.value.date && !draft.value.time && !draft.value.emoji && state.value === 'idle') {
+		&& !editingId.value && draft.value.level === null && !draft.value.tags.length && !draft.value.note && !draft.value.date && !draft.value.time && !draft.value.emoji && state.value === 'idle') {
 		draft.value.level = moodLevel;
 	}
 	// Empty capture may follow the selected meal; an existing or failed draft is never replaced.
@@ -599,6 +660,7 @@ const journalRoot = ref<HTMLElement | null>(null);
 async function openById(id: string): Promise<boolean> {
 	const entry = allEntries.value.find(item => item.id === id);
 	if (!entry) return false;
+	reviewPage.value = null;
 	query.value = '';
 	chooseDay(entry.date);
 	await nextTick();
@@ -683,102 +745,6 @@ onUnmounted(() => {
 .week span { font-size: .7rem; }
 .week strong { font-size: 1.1rem; }
 .week i { font-size: 1.25rem; }
-.moodWeekHeading {
-	display: grid;
-	grid-template-columns: 44px minmax(0, 1fr) 44px;
-	align-items: center;
-	gap: 8px;
-	color: var(--fg);
-}
-.moodWeekHeading > span {
-	min-width: 0;
-	text-align: center;
-	font-size: .85rem;
-	font-weight: 700;
-	line-height: 1.6;
-	text-wrap: balance;
-}
-.moodWeek { min-width: 0; }
-.moodDay {
-	display: grid;
-	grid-template-columns: 44px minmax(0, 1fr);
-	align-items: start;
-	gap: 8px 16px;
-	min-width: 0;
-	padding-block: 12px;
-	border-top: 1px solid var(--rule);
-}
-.moodDate { margin: 0; padding-top: 6px; font-size: inherit; }
-.moodDate time { display: grid; justify-items: center; gap: 4px; }
-.moodDate span { color: var(--fg-2); font-size: .7rem; font-weight: 500; }
-.moodDate strong {
-	display: grid;
-	place-items: center;
-	min-width: 28px;
-	min-height: 28px;
-	border-radius: var(--control-radius, 8px);
-	color: var(--fg);
-	font-size: 1rem;
-	font-variant-numeric: tabular-nums;
-}
-.moodDay[data-today='true'] .moodDate strong { background: var(--accent); color: var(--on-accent); }
-.moodFaces { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; min-width: 0; }
-.moodFace {
-	display: flex;
-	flex: 0 0 auto;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 6px;
-	box-sizing: border-box;
-	min-width: 48px;
-	min-height: 64px;
-	padding: 6px 8px;
-	border: 1px solid transparent;
-	border-radius: var(--control-radius, 12px);
-	color: var(--fg);
-	background: transparent;
-	font: inherit;
-	cursor: pointer;
-}
-.moodFace > i { font-size: 26px; line-height: 1; }
-.moodFace time { color: var(--fg-2); font-size: .75rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.moodFace:hover { background: var(--fill-2); }
-.moodFace[data-selected='true'] { border-color: var(--accent); background: var(--fill-2); }
-.moodFace[data-selected='true'] > i { color: var(--accent); }
-.moodEmpty { display: grid; place-items: center; width: 48px; min-height: 64px; color: var(--fg-2); }
-.moodDetail {
-	grid-column: 2;
-	min-width: 0;
-	padding: 8px 12px;
-	border-inline-start: 2px solid var(--accent);
-	border-start-end-radius: min(var(--control-radius, 12px), 12px);
-	border-end-end-radius: min(var(--control-radius, 12px), 12px);
-	background: var(--fill);
-}
-.moodSummary { min-width: 0; border-block: 1px solid var(--rule); }
-.moodSummaryToggle {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	box-sizing: border-box;
-	min-height: 44px;
-	padding: 10px 8px;
-	list-style: none;
-	color: var(--fg);
-	font-size: .85rem;
-	font-weight: 700;
-	line-height: 1.6;
-	cursor: pointer;
-	touch-action: manipulation;
-}
-.moodSummaryToggle::-webkit-details-marker { display: none; }
-.moodSummaryToggle:hover { background: var(--fill); }
-.moodSummaryToggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.moodSummaryChevron { flex: none; color: var(--fg-2); transition: transform 160ms ease; }
-.moodSummary[open] .moodSummaryChevron { transform: rotate(90deg); }
-.moodSummaryBody { display: grid; gap: 16px; padding: 4px 0 16px; min-width: 0; }
 .gentleNote { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 0; border-radius: 16px; padding: 14px; color: var(--fg-2); background: var(--fill); font-size: .8rem; line-height: 1.7; text-align: center; text-wrap: pretty; }
 .undo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 8px; border: 1px solid var(--rule); border-radius: 16px; color: var(--fg); background: var(--fill); font-size: .8rem; }
 .dayGroup h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 8px 4px 12px; font-size: .85rem; }
@@ -803,16 +769,6 @@ onUnmounted(() => {
 .reviewHeading { display: grid; gap: 8px; padding: 8px 4px; }
 .reviewHeading h3 { margin: 0; font: 800 1.1rem/1.5 var(--htk-font-head, inherit); }
 .reviewHeading .textButton { justify-self: center; }
-.insights { display: grid; grid-template-columns: minmax(160px, .7fr) minmax(0, 1fr); gap: 16px; }
-.insight { display: grid; align-content: center; gap: 12px; border: 1px solid var(--rule); border-radius: min(var(--control-radius, 16px), 16px); padding: 16px; color: var(--fg-2); }
-.insight > span { font-size: .8rem; }
-.insight > strong { font: 800 2.4rem/1.2 var(--htk-font-head, inherit); color: var(--fg); }
-.insight small { font-size: .9rem; font-weight: 500; }
-.insight p { margin: 0; font-size: .9rem; }
-.timeSlots { padding: 16px; border-radius: min(var(--control-radius, 16px), 16px); background: var(--fill); }
-.timeSlots h4 { margin: 0 0 16px; font-size: .9rem; }
-.timeSlots > div { display: grid; grid-template-columns: 5em minmax(0, 1fr) 2em; align-items: center; gap: 12px; margin-block: 14px; font-size: .8rem; }
-.timeSlots meter { width: 100%; height: 12px; accent-color: var(--accent); }
 .mealReview, .templateGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .mealReview section, .templateCard { display: grid; align-content: start; gap: 12px; min-width: 0; border: 1px solid var(--rule); border-radius: 20px; padding: 16px; }
 .mealReview h4 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: .95rem; }
@@ -826,7 +782,7 @@ onUnmounted(() => {
 :global(.journal-detail-enter-from), :global(.journal-detail-leave-to) { opacity: 0; }
 :global(.journal-view-enter-active) { transition: opacity 180ms ease, transform 220ms cubic-bezier(.22, 1, .36, 1); }
 :global(.journal-view-leave-active) { position: absolute; inset: 0; pointer-events: none; transition: opacity 120ms ease; }
-:global(.journal-view-enter-from) { opacity: 0; transform: translateX(6px); }
+:global(.journal-view-enter-from) { opacity: 0; transform: translateX(var(--journal-entry-offset, 6px)); }
 :global(.journal-view-leave-to) { opacity: 0; }
 :global(.journal-record-move), :global(.journal-record-enter-active), :global(.journal-record-leave-active) { transition: opacity 160ms ease, transform 220ms cubic-bezier(.22, 1, .36, 1); }
 :global(.journal-record-enter-from), :global(.journal-record-leave-to) { opacity: 0; transform: translateX(6px); }
@@ -854,10 +810,9 @@ onUnmounted(() => {
 	.choices button { min-height: 76px; border-radius: 16px; font-size: .7rem; }
 	.choices span { overflow-wrap: anywhere; }
 	.record { gap: 8px; padding: 10px 8px; }
-	.moodDay { column-gap: 8px; }
-	.insights, .mealReview, .templateGrid { grid-template-columns: minmax(0, 1fr); }
+	.mealReview, .templateGrid { grid-template-columns: minmax(0, 1fr); }
 }
-@media (prefers-reduced-motion: reduce) { .root:not([data-hatagoes='true']) *, .root:not([data-hatagoes='true']) *::before, .root:not([data-hatagoes='true']) *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .root:is([data-kind='mood'], :not([data-hatagoes='true'])) *, .root:is([data-kind='mood'], :not([data-hatagoes='true'])) *::before, .root:is([data-kind='mood'], :not([data-hatagoes='true'])) *::after { animation: none !important; transition: none !important; } }
 .root[data-hatask-theme] {
 	--accent: var(--accent-ink);
 	--fg-3: var(--fg-2);
@@ -890,4 +845,69 @@ onUnmounted(() => {
 :global(.htk-root[data-theme='hatakyu']) .root[data-kind='mood'] .heading h2 { --hatakyu-heading: var(--hatakyu-mood); }
 :global(.htk-root[data-theme='hatakyu']) .root[data-kind='meal'] .heading h2 { --hatakyu-heading: var(--hatakyu-meal); }
 :global(.htk-root[data-theme='hatakyu']) .heading h2 { background: var(--hatakyu-heading) right center / auto 100% no-repeat; }
+
+.moodCapture, .moodNote { min-width: 0; display: grid; gap: 12px; }
+.captureHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.captureHeading h3 { margin: 0; font: 700 1.2rem/1.5 var(--htk-font-head, inherit); }
+.moodChoices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+.moodChoices button {
+	display: grid; justify-items: center; align-content: start; gap: 7px; min-width: 0; min-height: 68px;
+	padding: 6px 0; border: 0; border-radius: min(14px, var(--control-radius, 12px)); background: transparent;
+	color: var(--fg); font: 550 .73rem/1.45 var(--htk-font-body, inherit); cursor: pointer;
+}
+.moodChoices i { display: grid; place-items: center; width: min(46px, 100%); aspect-ratio: 1; border-radius: 50%; font-size: 1.65rem; }
+.moodChoices button[aria-pressed='true'] { font-weight: 800; background: var(--fill); }
+.moodChoices button[aria-pressed='true'] i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--fg); }
+.moodNote { gap: 6px; color: var(--fg-2); font-size: .8rem; }
+.moodNote textarea {
+	box-sizing: border-box; min-width: 0; width: 100%; min-height: 72px; resize: vertical; padding: 10px 12px;
+	border: 1px solid var(--rule); border-radius: min(14px, var(--control-radius, 12px));
+	background: var(--input-bg, var(--surface)); color: var(--fg); font: inherit; font-size: 16px; line-height: 1.6;
+}
+.moodNote textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.moodChips, .tagPills { display: flex; flex-wrap: wrap; gap: 6px; }
+.moodChips button, .tagGrid button, .previousTags {
+	display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; min-width: 44px;
+	border: 1px solid var(--rule); border-radius: var(--control-radius, 12px); padding: 5px 10px;
+	background: var(--surface); color: var(--fg-2); font: inherit; font-size: .78rem; cursor: pointer;
+}
+.moodChips button[aria-expanded='true'] { border-color: var(--fg); color: var(--fg); }
+.tagGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(108px, 100%), 1fr)); gap: 6px; }
+.tagGrid button[aria-pressed='true'], .moodSubmit { background: var(--accent-ink, var(--accent)); color: var(--htk-on-ink, var(--on-accent)); }
+.tagGrid button[aria-pressed='true'] { border-color: var(--accent-ink, var(--accent)); font-weight: 700; }
+.previousTags { justify-self: start; border-style: dashed; text-align: start; }
+.moodSubmit { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: none; border-radius: var(--control-radius, 14px); font: inherit; font-weight: 700; cursor: pointer; }
+.tagPills { margin-top: 7px; }
+.tagPills span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--rule); border-radius: 999px; font-size: .75rem; color: var(--fg-2); }
+.disclaimer { margin: 16px 0 0; font-size: .75rem; text-align: center; color: var(--fg-2); }
+.root[data-kind='mood'] .record { border-radius: var(--card-radius, 16px); background: var(--surface); box-shadow: var(--card-shadow); }
+.root[data-kind='mood'] .recordIcon { border-radius: 50%; }
+.root[data-kind='mood'] .detail { background: var(--fill); border-radius: min(18px, var(--card-radius, 14px)); }
+.root[data-kind='mood'] .board { border: 0; padding-inline: 0; background: transparent; box-shadow: none; }
+.root[data-kind='mood'] .tabs { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(100%, 15rem); gap: 0; border-radius: 0; padding: 0; border-bottom: 1px solid var(--rule); background: transparent; }
+.tabs[data-mood-view]::after { content: ''; position: absolute; inset-inline-start: 0; bottom: 0; width: 50%; height: 2px; background: var(--accent); pointer-events: none; transition: transform 240ms cubic-bezier(.22, 1, .36, 1); }
+.tabs[data-mood-view='history']::after { transform: translateX(100%); }
+.tabs[data-mood-view='history']:dir(rtl)::after { transform: translateX(-100%); }
+.panelFrame[data-mood-view='today'] { --journal-entry-offset: -8px; }
+.panelFrame[data-mood-view='history'] { --journal-entry-offset: 8px; }
+.root[data-kind='mood'] .tabs button { border-radius: 0; border-bottom: 2px solid transparent; box-shadow: none; }
+.root[data-kind='mood'] .tabs button[data-selected='true'] { color: var(--accent-ink, var(--accent)); background: transparent; }
+.root[data-kind='mood'] .tabs button:not([data-selected='true']) span { display: inline; }
+.captureAndSummary { display: grid; min-width: 0; gap: 20px; }
+.reviewLink { display: grid; grid-template-columns: auto 1fr auto; align-items: center; justify-self: center; gap: 12px; box-sizing: border-box; width: min(100%, 21rem); min-height: 52px; padding: 10px 20px; border: 0; border-radius: var(--control-radius, 12px); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; cursor: pointer; }
+.reviewTitle { margin: 0; text-align: center; font-family: var(--htk-font-head, inherit); font-size: clamp(1.3rem, 3cqi, 1.65rem); font-weight: 700; line-height: 1.4; }
+.reviewBack { display: inline-flex; align-items: center; justify-content: center; justify-self: start; gap: 6px; min-width: 44px; min-height: 44px; padding-inline: 8px; border: 0; border-radius: var(--control-radius, 8px); background: transparent; color: var(--accent-ink, var(--accent)); font: inherit; cursor: pointer; }
+.reviewBack:hover { background: var(--fill); }
+@container (min-width: 760px) {
+	.captureAndSummary[data-with-summary='true'] { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 28px; }
+	.captureAndSummary[data-with-summary='true'] .captureArea { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 480px) {
+	.reviewLink { width: 100%; }
+	.reviewBack span { display: none; }
+}
+@container (max-width: 400px) {
+	.root[data-kind='mood'] .tabs button { gap: 4px; padding-inline: 7px; }
+	.tagGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>

@@ -10,7 +10,7 @@ import { parse } from '@vue/compiler-sfc';
 import * as ts from 'typescript';
 import { ref } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createHataskMoodReminderPatch, formatHataskTimeZone, getHataskMoodReminderTimeZone, isHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
+import { createHataskMoodReminderPatch, formatHataskTimeZone, getHataskMoodReminderTimeZone, getUnsavedHataskReminderTimeZone, isHataskMoodReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
 
 function deviceTimeZone(timeZone: string): void {
 	const options = Intl.DateTimeFormat().resolvedOptions();
@@ -128,6 +128,37 @@ function saveFixture(saved: Record<string, unknown> = { moodRemind: false, theme
 	return { save, settings, saving, loaded, loadedKeys, write, emit, error, alert };
 }
 
+describe('予定とToDoの通知の設定', () => {
+	test('ToDoの通知を変えると地域だけを記録し、きもちの時刻は増やさない', () => {
+		deviceTimeZone('America/New_York');
+		expect(createHataskMoodReminderPatch({}, { todoRemind: true })).toEqual({ todoRemind: true, moodRemindTimeZone: 'America/New_York' });
+		expect(createHataskMoodReminderPatch({ moodRemindTimeZone: 'Asia/Tokyo' }, { todoRemind: false })).toEqual({ todoRemind: false });
+		// 陽性対照: きもちの設定では時刻も補う
+		expect(createHataskMoodReminderPatch({}, { moodRemind: true })).toHaveProperty('moodRemindTimes');
+	});
+
+	test('通知のある予定を持ち、地域が未保存のときだけ端末の地域を記録する', () => {
+		const event = { notify: true, notifyTimings: ['15分前'], visibility: 'private', archivedAt: null };
+		deviceTimeZone('America/New_York');
+		expect(getUnsavedHataskReminderTimeZone({}, [event])).toBe('America/New_York');
+		expect(getUnsavedHataskReminderTimeZone({ moodRemindTimeZone: 'Invalid/Zone' }, [event])).toBe('America/New_York');
+		expect(getUnsavedHataskReminderTimeZone({ moodRemindTimeZone: 'Asia/Tokyo' }, [event])).toBeNull();
+		// 共有予定は、自分への通知がなくても参加者への通知の基準になる
+		for (const visibility of ['public', 'specified']) expect(getUnsavedHataskReminderTimeZone({}, [{ ...event, notify: false, visibility }])).toBe('America/New_York');
+		for (const events of [[], [{ ...event, visibility: 'public', archivedAt: '2026-11-01T00:00:00Z' }], [{ ...event, notify: false }], [{ ...event, notifyTimings: [] }], [{ ...event, archivedAt: '2026-11-01T00:00:00Z' }]]) {
+			expect(getUnsavedHataskReminderTimeZone({}, events)).toBeNull();
+		}
+	});
+
+	test('地域を隠すブラウザの UTC は自動で記録しない', () => {
+		for (const zone of ['UTC', 'GMT', 'Etc/UTC', 'Etc/GMT+5']) {
+			vi.restoreAllMocks();
+			deviceTimeZone(zone);
+			expect(getUnsavedHataskReminderTimeZone({}, [{ notify: true, notifyTimings: ['15分前'], visibility: 'public', archivedAt: null }])).toBeNull();
+		}
+	});
+});
+
 describe('settings reminder save integration', () => {
 	test('サーバーで保存が完了するまで変更を確定せず、保存後に時刻と地域を反映する', async () => {
 		deviceTimeZone('America/New_York');
@@ -190,8 +221,9 @@ test('きもち画面は独自のリマインド保存を持たず、Hatask設�
 	expect(template).not.toContain('#reminders');
 });
 
-test('クライアントからは予定通知だけを作成し、気持ち通知を二重送信しない', () => {
-	expect(clientNotificationDestinations(journalPage)).toEqual(['/hatask?notice=calendar']);
+test('クライアントからは通知を作らず、サーバーの予定・ToDo・気持ち通知と二重に送らない', () => {
+	expect(clientNotificationDestinations(journalPage)).toEqual([]);
+	expect(journalPage.text).not.toContain('notifications/create');
 	const broken = ts.createSourceFile('old-client.ts', journalPage.text + '\nsendNotification("title", "body", undefined, "/hatask?notice=mood");', ts.ScriptTarget.Latest, true);
 	expect(clientNotificationDestinations(broken)).toContain('/hatask?notice=mood');
 });

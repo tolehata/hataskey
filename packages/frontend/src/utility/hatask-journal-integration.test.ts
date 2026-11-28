@@ -59,12 +59,13 @@ describe('Hatask journal integration', () => {
 		expect(routeWatcher).not.toContain('watch(() => [');
 		expect(routeWatcher).toContain('routeRouter.currentRef.value.props.get(\'tab\')');
 		expect(routeWatcher).toContain('routeRouter.currentRef.value.props.get(\'notice\')');
-		expect(routeWatcher).toContain('explicitTab ?? (notice === \'mood\' ? \'mood\' : notice === \'calendar\' ? \'cal\' : undefined)');
+		expect(routeWatcher).toContain('explicitTab ?? (notice === \'mood\' ? \'mood\' : notice === \'calendar\' ? \'cal\' : notice === \'todo\' ? \'todo\' : undefined)');
 		const requestedTabExpression = routeWatcher.match(/const requestedTab = ([^;]+);/u)?.[1];
 		expect(requestedTabExpression).toBeTruthy();
 		const resolveRequestedTab = new Function('explicitTab', 'notice', `return ${requestedTabExpression};`) as (explicitTab?: string, notice?: string) => string | undefined;
 		expect(resolveRequestedTab(undefined, 'mood')).toBe('mood');
 		expect(resolveRequestedTab(undefined, 'calendar')).toBe('cal');
+		expect(resolveRequestedTab(undefined, 'todo')).toBe('todo');
 		expect(resolveRequestedTab('todo', 'mood')).toBe('todo');
 		expect(resolveRequestedTab(undefined, 'unknown')).toBeUndefined();
 		expect(routeWatcher).toContain('{ immediate: true }');

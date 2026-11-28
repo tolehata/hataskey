@@ -210,15 +210,16 @@ describe('old Hatask client reminder compatibility', () => {
 		return { notifications, exec: (link: string, token: unknown = null) => endpoint.exec({ body: 'old client', link }, { id: 'alice' } as never, token as never, null) };
 	}
 
-	test('旧タブの気持ちタイマーだけを無効化し、サーバー処理との二重配信を防ぐ', async () => {
-		const f = fixtureEndpoint(); await f.exec('/hatask?notice=mood');
+	test('旧タブの気持ち・予定・ToDoのタイマーを無効化し、サーバー処理との二重配信を防ぐ', async () => {
+		const f = fixtureEndpoint();
+		for (const notice of ['mood', 'calendar', 'todo']) await f.exec(`/hatask?notice=${notice}`);
 		expect(f.notifications.createNotification).not.toHaveBeenCalled();
 		expect(meta.requireCredential).toBe(true); expect(meta.kind).toBe('write:notifications');
 	});
-	test('カレンダー通知・通常通知・サードパーティアプリの通知は維持する', async () => {
-		const f = fixtureEndpoint(); await f.exec('/hatask?notice=calendar'); await f.exec('/hatask');
-		await f.exec('/hatask?notice=mood', { id: 'app-token' });
-		expect(f.notifications.createNotification).toHaveBeenCalledTimes(3);
+	test('通常通知・ほかの画面・サードパーティアプリの通知は維持する', async () => {
+		const f = fixtureEndpoint(); await f.exec('/hatask'); await f.exec('/hatask?notice=other'); await f.exec('/hatady?notice=calendar');
+		for (const notice of ['mood', 'calendar', 'todo']) await f.exec(`/hatask?notice=${notice}`, { id: 'app-token' });
+		expect(f.notifications.createNotification).toHaveBeenCalledTimes(6);
 	});
 	test('相対リンクの検証を維持する', async () => {
 		const f = fixtureEndpoint();

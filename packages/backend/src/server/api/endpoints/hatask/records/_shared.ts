@@ -4,8 +4,9 @@ export const RECORD_SCOPE = ['client', 'hatask'] as const;
 export const FLOWER_ARCHIVE_KEY = 'flowerRecordImportsV1';
 export const RECORD_MAX_BYTES = 8 * 1024 * 1024;
 export type RecordKind = 'moods' | 'meals' | 'flowers';
+type MoodTagId = typeof moodTagIds[number];
 type JournalBase = { id: string; date: string; time: string; note?: string; emoji?: string; reasons?: string[] };
-export type MoodRecord = JournalBase & { level: number };
+export type MoodRecord = JournalBase & { level: number; tags?: MoodTagId[] };
 export type MealRecord = JournalBase & { level: string; slot: string };
 export type FlowerRecord = { id: string; speciesId: string; season: string; emoji: string; name: string; hanakotoba: string; nickname: string; rare: boolean; harvestedAt: string; memory: string[] };
 export type RecordData = { moods: MoodRecord[]; meals: MealRecord[]; flowers: FlowerRecord[] };
@@ -14,14 +15,16 @@ const baseJournalProperties = {
 	id: { type: 'string' }, date: { type: 'string' }, time: { type: 'string' },
 	note: { type: 'string' }, emoji: { type: 'string' }, reasons: { type: 'array', items: { type: 'string' } },
 } as const;
-export const moodRecordSchema = { type: 'object', properties: { ...baseJournalProperties, level: { type: 'integer' } }, required: ['id', 'date', 'time', 'level'] } as const;
+const moodTagIds = ['sleep', 'work', 'study', 'family', 'friends', 'health', 'weather', 'hobby', 'exercise', 'outing', 'rest', 'sns'] as const;
+const moodTagSchema = { type: 'array', items: { type: 'string', enum: moodTagIds }, maxItems: moodTagIds.length, uniqueItems: true } as const;
+export const moodRecordSchema = { type: 'object', properties: { ...baseJournalProperties, level: { type: 'integer' }, tags: moodTagSchema }, required: ['id', 'date', 'time', 'level'] } as const;
 export const mealRecordSchema = { type: 'object', properties: { ...baseJournalProperties, level: { type: 'string' }, slot: { type: 'string' } }, required: ['id', 'date', 'time', 'level', 'slot'] } as const;
 const optionalJournalResponseProperties = {
 	note: { ...baseJournalProperties.note, optional: true },
 	emoji: { ...baseJournalProperties.emoji, optional: true },
 	reasons: { ...baseJournalProperties.reasons, optional: true },
 } as const;
-export const moodRecordResponseSchema = { ...moodRecordSchema, properties: { ...moodRecordSchema.properties, ...optionalJournalResponseProperties } } as const;
+export const moodRecordResponseSchema = { ...moodRecordSchema, properties: { ...moodRecordSchema.properties, ...optionalJournalResponseProperties, tags: { ...moodTagSchema, optional: true } } } as const;
 export const mealRecordResponseSchema = { ...mealRecordSchema, properties: { ...mealRecordSchema.properties, ...optionalJournalResponseProperties } } as const;
 export const flowerRecordSchema = { type: 'object', properties: {
 	id: { type: 'string' }, speciesId: { type: 'string' }, season: { type: 'string' }, emoji: { type: 'string' }, name: { type: 'string' },
@@ -64,11 +67,24 @@ export function cleanRecord(value: unknown, kind: RecordKind): MoodRecord | Meal
 		: !(typeof value.slot === 'string' && ['breakfast', 'lunch', 'dinner', 'snack'].includes(value.slot) && typeof value.level === 'string' && ['ate', 'little', 'none'].includes(value.level))) {
 		throw new TypeError('Invalid journal kind');
 	}
-	return { id: value.id, date: value.date, time: value.time, level: value.level as number | string,
+	let tags: MoodTagId[] = [];
+	if (kind === 'moods' && value.tags !== undefined) {
+		if (!Array.isArray(value.tags) || value.tags.length > moodTagIds.length) throw new TypeError('Invalid mood tags');
+		const inputTags = value.tags;
+		tags = moodTagIds.filter(tag => inputTags.includes(tag));
+		if (tags.length !== value.tags.length) throw new TypeError('Invalid mood tags');
+	}
+	return {
+		id: value.id,
+		date: value.date,
+		time: value.time,
+		level: value.level as number | string,
 		...(kind === 'meals' ? { slot: value.slot } : {}),
+		...(tags.length ? { tags } : {}),
 		...(value.note != null ? { note: value.note } : {}),
 		...(value.emoji != null ? { emoji: value.emoji } : {}),
-		...(value.reasons != null ? { reasons: value.reasons } : {}) } as MoodRecord | MealRecord;
+		...(value.reasons != null ? { reasons: value.reasons } : {}),
+	} as MoodRecord | MealRecord;
 }
 
 export function checkedRows(value: unknown, kind: 'moods'): MoodRecord[];
