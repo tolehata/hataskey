@@ -39,6 +39,11 @@ function fixture(now: Date) {
 			if (!festivals.some(row => row.id === args[0])) festivals.push({ id: String(args[0]), season: args[1] as HataskFlowerSeason, startsAt: args[3] as Date, endsAt: args[4] as Date, bloomedAt: null });
 			return [];
 		}
+		// 旗鯖fork(2026-11-28): いま開催期間の中にある祭りのうち、始まりが早いもの（管理画面で延ばした祭りを優先する）
+		if (sql.startsWith('SELECT id FROM hatask_flower_festival WHERE "startsAt"<=$1 AND "endsAt">$1 ORDER BY "startsAt",id')) {
+			const at = args[0] as Date;
+			return festivals.filter(row => row.startsAt <= at && row.endsAt > at).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id.localeCompare(b.id)).slice(0, 1).map(({ id }) => ({ id }));
+		}
 		if (sql.startsWith('SELECT * FROM hatask_flower_festival')) return festivals.filter(row => row.id === args[0]);
 		if (sql.startsWith('SELECT 1 FROM hatask_flower_participant')) return participants.has(String(args[0])) ? [{}] : [];
 		if (sql.startsWith('SELECT value FROM registry_item')) return args[2] === 'flower' ? legacy.map(value => ({ value })) : [];

@@ -31,6 +31,30 @@ export function normalizeFestivalBoost(boost: FestivalBoost, season: { startsAt:
 	return { multiplier: boost.multiplier, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() };
 }
 
+// 旗鯖fork(2026-11-28 利用者の指示): 花まつりの開催期間と目標数を、管理画面から変えられるようにする（期間が終わったあとでも、延ばして続けられる）。
+export const FESTIVAL_GOAL_MAX = 100000;
+export type FestivalSchedule = { startsAt: string; endsAt: string; goal: number };
+
+export class FestivalScheduleError extends Error {
+	constructor(public readonly reason: 'closed' | 'invalidSchedule') {
+		super(reason);
+	}
+}
+
+/**
+ * 開催期間（開始 < 終了）と目標数（1〜10万。もう集まった数より大きいこと）を確かめる。
+ * 終了を過去にすること（早く終える）も、終わった祭りの終了を先へ延ばすこと（続ける）もできる。満開にするのは水やりだけ。
+ */
+export function normalizeFestivalSchedule(schedule: FestivalSchedule, festival: { total: number }): { startsAt: Date; endsAt: Date; goal: number } {
+	const startsAt = parseRfc3339Date(schedule.startsAt);
+	const endsAt = parseRfc3339Date(schedule.endsAt);
+	if (startsAt == null || endsAt == null || startsAt >= endsAt ||
+		!Number.isInteger(schedule.goal) || schedule.goal < 1 || schedule.goal > FESTIVAL_GOAL_MAX || schedule.goal <= festival.total) {
+		throw new FestivalScheduleError('invalidSchedule');
+	}
+	return { startsAt, endsAt, goal: schedule.goal };
+}
+
 export function festivalPourTotal(total: number, goal: number, boost: FestivalBoost | null, now: Date): number {
 	const active = boost != null && Date.parse(boost.startsAt) <= now.getTime() && now.getTime() < Date.parse(boost.endsAt);
 	return Math.min(goal, total + (active ? boost.multiplier : 1));

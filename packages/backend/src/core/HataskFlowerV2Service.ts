@@ -7,7 +7,7 @@ import { HATASK_FLOWER_CATALOG, HATASK_FLOWER_SEASONS, type HataskFlowerSeason }
 import { FLOWER_ARCHIVE_KEY, RECORD_SCOPE } from '@/server/api/endpoints/hatask/records/_shared.js';
 import { recordHataskFlowerCollectionCompletion } from '@/core/hatask-flower-completion.js';
 import { NotificationService } from './NotificationService.js';
-import { DEFAULT_FLOWER_RULES, FestivalBoostError, festivalPourTotal, flowerDay, flowerResetAt, flowerSeason, lockHataskFlowerWallet, normalizeFestivalBoost, normalizeFlowerTodoTitle, type FestivalBoost } from './hatask-flower-v2.js';
+import { DEFAULT_FLOWER_RULES, FestivalBoostError, FestivalScheduleError, festivalPourTotal, flowerDay, flowerResetAt, flowerSeason, lockHataskFlowerWallet, normalizeFestivalBoost, normalizeFestivalSchedule, normalizeFlowerTodoTitle, type FestivalBoost, type FestivalSchedule } from './hatask-flower-v2.js';
 import { validTodayJournalRow } from './hatagoes-daily.js';
 import type { MiHataskFlowerFestival } from '@/models/HataskFlowerV2.js';
 import type { DataSource, EntityManager } from 'typeorm';
@@ -252,7 +252,10 @@ export class HataskFlowerV2Service {
 		const month = { spring: 2, summer: 5, autumn: 8, winter: 11 }[season];
 		const startsAt = new Date(Date.UTC(startYear, month, 1) - 9 * 3600000), endsAt = new Date(Date.UTC(startYear, month + 3, 1) - 9 * 3600000), id = `${startYear}-${season}`;
 		await m.query('INSERT INTO hatask_flower_festival(id,season,goal,"startsAt","endsAt") VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', [id, season, rules.festivalGoal, startsAt, endsAt]);
-		const [festival] = await m.query<MiHataskFlowerFestival[]>('SELECT * FROM hatask_flower_festival WHERE id=$1' + (lock ? ' FOR UPDATE' : ''), [id]);
+		// 旗鯖fork(2026-11-28 利用者の指示): 開催期間は管理画面で変えられる。いま開催期間の中にある祭りのうち、始まりが早いもの
+		// （＝次の季節まで延ばした前の祭り）を優先する。どれも期間の外なら、今までどおり暦の季節の祭り。
+		const [open] = await m.query<{ id: string }[]>('SELECT id FROM hatask_flower_festival WHERE "startsAt"<=$1 AND "endsAt">$1 ORDER BY "startsAt",id LIMIT 1', [now]);
+		const [festival] = await m.query<MiHataskFlowerFestival[]>('SELECT * FROM hatask_flower_festival WHERE id=$1' + (lock ? ' FOR UPDATE' : ''), [open?.id ?? id]);
 		return festival;
 	}
 
@@ -260,8 +263,17 @@ export class HataskFlowerV2Service {
 		return { id: f.id, season: f.season, total: f.total, goal: f.goal, startsAt: f.startsAt.toISOString(), endsAt: f.endsAt.toISOString(), bloomedAt: f.bloomedAt?.toISOString() ?? null, boost: f.boost ?? null };
 	}
 
+	/**
+	 * 管理画面に返す形。resumable は「いまの祭りの直前に終わった、満開になっていない祭り」。
+	 * 終了を先へ延ばすと、その祭りがいまの祭りに戻る（進み具合はそのまま）。
+	 */
+	private async packAdminFestival(m: EntityManager, f: MiHataskFlowerFestival, now: Date) {
+		const [previous] = await m.query<MiHataskFlowerFestival[]>('SELECT * FROM hatask_flower_festival WHERE "endsAt"<=$1 AND id<>$2 ORDER BY "endsAt" DESC,id DESC LIMIT 1', [now, f.id]);
+		return { ...this.packFestival(f), resumable: previous != null && previous.bloomedAt == null ? this.packFestival(previous) : null };
+	}
+
 	public async showCurrentFestival() {
-		return this.db.transaction(async m => this.packFestival(await this.currentFestival(m, new Date(), await this.rules(m))));
+		return this.db.transaction(async m => { const now = new Date(); return this.packAdminFestival(m, await this.currentFestival(m, now, await this.rules(m)), now); });
 	}
 
 	public async updateFestivalBoost(festivalId: string, boost: FestivalBoost | null) {
@@ -271,7 +283,23 @@ export class HataskFlowerV2Service {
 			if (f.id !== festivalId || f.bloomedAt != null || now < f.startsAt || now >= f.endsAt) throw new FestivalBoostError('closed');
 			f.boost = boost === null ? null : normalizeFestivalBoost(boost, f, now);
 			await m.query('UPDATE hatask_flower_festival SET boost=$2::jsonb WHERE id=$1', [f.id, f.boost]);
-			return this.packFestival(f);
+			return this.packAdminFestival(m, f, now);
+		});
+	}
+
+	/**
+	 * 旗鯖fork(2026-11-28 利用者の指示): 花まつりの開催期間と目標数を変える。期間が終わった祭りでも変えられる（終了を延ばせば続く）。
+	 * 満開になった祭りは変えられない（限定の種を配り終えている）。返すのは、変えたあとの「いまの祭り」。
+	 */
+	public async updateFestivalSchedule(festivalId: string, schedule: FestivalSchedule) {
+		return this.db.transaction(async m => {
+			// 水やり・ブーストの更新と同じ行ロックを取ってから確かめる
+			const [f] = await m.query<MiHataskFlowerFestival[]>('SELECT * FROM hatask_flower_festival WHERE id=$1 FOR UPDATE', [festivalId]);
+			if (f == null || f.bloomedAt != null) throw new FestivalScheduleError('closed');
+			const next = normalizeFestivalSchedule(schedule, f);
+			await m.query('UPDATE hatask_flower_festival SET "startsAt"=$2,"endsAt"=$3,goal=$4 WHERE id=$1', [f.id, next.startsAt, next.endsAt, next.goal]);
+			const now = new Date();
+			return this.packAdminFestival(m, await this.currentFestival(m, now, await this.rules(m)), now);
 		});
 	}
 

@@ -177,7 +177,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<template #label>{{ i18n.ts._serverSettings.hataskFlowerFestivalGoal }}</template>
 								<template #caption>{{ i18n.ts._serverSettings.hataskFlowerFestivalGoalDescription }}</template>
 							</MkInput>
-							<FestivalBoostSettings/>
+							<!-- 旗鯖fork(2026-11-28): 開催期間と目標数。保存したら、ブーストの欄を新しい開催期間で読み直す -->
+							<FestivalScheduleSettings @changed="festivalRevision++"/>
+							<FestivalBoostSettings :key="festivalRevision"/>
 						</div>
 					</MkFolder>
 				</SearchMarker>
@@ -455,8 +457,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import FestivalBoostSettings from './settings.festival-boost.vue';
+import FestivalScheduleSettings from './settings.festival-schedule.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
@@ -525,6 +528,9 @@ const serviceWorkerForm = useForm({
 	});
 	fetchInstance(true);
 });
+
+// 旗鯖fork(2026-11-28): 花まつりの開催期間・目標数を保存するたびに進める（ブーストの欄を読み直す合図）
+const festivalRevision = ref(0);
 
 const hataskFlowerRulesForm = useForm(meta.hataskFlowerRules ?? {
 	todoMinAgeMinutes: 30,

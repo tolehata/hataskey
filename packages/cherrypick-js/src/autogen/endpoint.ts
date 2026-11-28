@@ -97,6 +97,8 @@ import type {
 	AdminHatagoesCarouselUpdateRequest,
 	AdminHatagoesCarouselUpdateResponse,
 	AdminHataskFlowersFestivalShowResponse,
+	AdminHataskFlowersFestivalUpdateRequest,
+	AdminHataskFlowersFestivalUpdateResponse,
 	AdminHataskFlowersFestivalUpdateBoostRequest,
 	AdminHataskFlowersFestivalUpdateBoostResponse,
 	AdminHataskRecordsListRequest,
@@ -1151,6 +1153,7 @@ export type Endpoints = {
 	'admin/hatagoes/carousel/show': { req: EmptyRequest; res: AdminHatagoesCarouselShowResponse };
 	'admin/hatagoes/carousel/update': { req: AdminHatagoesCarouselUpdateRequest; res: AdminHatagoesCarouselUpdateResponse };
 	'admin/hatask/flowers/festival/show': { req: EmptyRequest; res: AdminHataskFlowersFestivalShowResponse };
+	'admin/hatask/flowers/festival/update': { req: AdminHataskFlowersFestivalUpdateRequest; res: AdminHataskFlowersFestivalUpdateResponse };
 	'admin/hatask/flowers/festival/update-boost': { req: AdminHataskFlowersFestivalUpdateBoostRequest; res: AdminHataskFlowersFestivalUpdateBoostResponse };
 	'admin/hatask/records/list': { req: AdminHataskRecordsListRequest; res: AdminHataskRecordsListResponse };
 	'admin/hatask/records/review': { req: AdminHataskRecordsReviewRequest; res: AdminHataskRecordsReviewResponse };

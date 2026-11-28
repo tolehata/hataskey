@@ -42,6 +42,7 @@ export * as 'admin/avatar-decorations/list' from './endpoints/admin/avatar-decor
 export * as 'admin/avatar-decorations/list-remote' from './endpoints/admin/avatar-decorations/list-remote.js';
 export * as 'admin/avatar-decorations/update' from './endpoints/admin/avatar-decorations/update.js';
 export * as 'admin/hatask/flowers/festival/show' from './endpoints/admin/hatask/flowers/festival/show.js';
+export * as 'admin/hatask/flowers/festival/update' from './endpoints/admin/hatask/flowers/festival/update.js';
 export * as 'admin/hatask/flowers/festival/update-boost' from './endpoints/admin/hatask/flowers/festival/update-boost.js';
 export * as 'admin/hatask/update-decoration' from './endpoints/admin/hatask/update-decoration.js';
 export * as 'admin/captcha/current' from './endpoints/admin/captcha/current.js';

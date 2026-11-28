@@ -7990,6 +7990,76 @@ export interface Locale extends ILocale {
              */
             "invalidMultiplier": string;
         };
+        "_hataskFestivalSchedule": {
+            /**
+             * 花まつりの開催期間と目標
+             */
+            "title": string;
+            /**
+             * 開催期間の開始・終了と、花壇が満開になるしずくの数を変えられます。期間が終わったあとでも、終了日時を先に延ばせば、進み具合はそのままで続けられます。日時はこの端末の現地時間です。
+             */
+            "description": string;
+            /**
+             * いまの花まつり　{start} ～ {end}（{total} / {goal}しずく）
+             */
+            "current": ParameterizedString<"start" | "end" | "total" | "goal">;
+            /**
+             * この花まつりは終了しています。終了日時を先に延ばすと続けられます。
+             */
+            "ended": string;
+            /**
+             * 満開になった花まつりは変更できません。
+             */
+            "bloomed": string;
+            /**
+             * 前の花まつり（{start} ～ {end}）は、満開にならないまま終了しました（{total} / {goal}しずく）。
+             */
+            "resumable": ParameterizedString<"start" | "end" | "total" | "goal">;
+            /**
+             * 前の花まつりを続ける
+             */
+            "resume": string;
+            /**
+             * 前の花まつりを編集しています。終了日時を先に延ばして保存すると、この花まつりが再開します。延ばした期間が終わるまで、次の季節の花まつりは始まりません。
+             */
+            "resuming": string;
+            /**
+             * いまの花まつりの編集に戻る
+             */
+            "backToCurrent": string;
+            /**
+             * 開始日時
+             */
+            "start": string;
+            /**
+             * 終了日時
+             */
+            "end": string;
+            /**
+             * 目標のしずくの数（{min}～100,000の整数）
+             */
+            "goal": ParameterizedString<"min">;
+            /**
+             * 終了は開始より後の日時にしてください。
+             */
+            "invalidPeriod": string;
+            /**
+             * 目標は、すでに集まった数より大きい、100,000以下の整数にしてください。
+             */
+            "invalidGoal": string;
+            /**
+             * 花まつりの設定を読み込めませんでした。
+             */
+            "loadFailed": string;
+            /**
+             * 保存できませんでした。入力内容を確認して再試行してください。
+             */
+            "saveFailed": string;
+            /**
+             * この花まつりは満開になったか、見つかりませんでした。再読み込みしてください。
+             */
+            "closed": string;
+        };
         /**
          * Hataskのおはなルール
          */
@@ -8027,7 +8097,7 @@ export interface Locale extends ILocale {
          */
         "hataskFlowerFestivalGoal": string;
         /**
-         * 目標数の変更は次の花まつりシーズンから適用されます。
+         * 目標数の変更は次の花まつりシーズンから適用されます。開催中の花まつりの目標は、下の「花まつりの開催期間と目標」で変えられます。
          */
         "hataskFlowerFestivalGoalDescription": string;
         /**

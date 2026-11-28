@@ -614,6 +614,16 @@ export type paths = {
          */
         post: operations['admin___hatask___flowers___festival___show'];
     };
+    '/admin/hatask/flowers/festival/update': {
+        /**
+         * admin/hatask/flowers/festival/update
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *write:admin:meta*
+         */
+        post: operations['admin___hatask___flowers___festival___update'];
+    };
     '/admin/hatask/flowers/festival/update-boost': {
         /**
          * admin/hatask/flowers/festival/update-boost
@@ -13652,6 +13662,136 @@ export interface operations {
                             startsAt: string;
                             endsAt: string;
                         } | null;
+                        resumable: {
+                            id: string;
+                            /** @enum {string} */
+                            season: 'spring' | 'summer' | 'autumn' | 'winter';
+                            goal: number;
+                            total: number;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** Format: date-time */
+                            bloomedAt: string | null;
+                            boost: {
+                                multiplier: number;
+                                startsAt: string;
+                                endsAt: string;
+                            } | null;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    admin___hatask___flowers___festival___update: {
+        requestBody: {
+            content: {
+                'application/json': {
+                    festivalId: string;
+                    startsAt: string;
+                    endsAt: string;
+                    goal: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        id: string;
+                        /** @enum {string} */
+                        season: 'spring' | 'summer' | 'autumn' | 'winter';
+                        goal: number;
+                        total: number;
+                        /** Format: date-time */
+                        startsAt: string;
+                        /** Format: date-time */
+                        endsAt: string;
+                        /** Format: date-time */
+                        bloomedAt: string | null;
+                        boost: {
+                            multiplier: number;
+                            startsAt: string;
+                            endsAt: string;
+                        } | null;
+                        resumable: {
+                            id: string;
+                            /** @enum {string} */
+                            season: 'spring' | 'summer' | 'autumn' | 'winter';
+                            goal: number;
+                            total: number;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** Format: date-time */
+                            bloomedAt: string | null;
+                            boost: {
+                                multiplier: number;
+                                startsAt: string;
+                                endsAt: string;
+                            } | null;
+                        } | null;
                     };
                 };
             };
@@ -13747,6 +13887,24 @@ export interface operations {
                             multiplier: number;
                             startsAt: string;
                             endsAt: string;
+                        } | null;
+                        resumable: {
+                            id: string;
+                            /** @enum {string} */
+                            season: 'spring' | 'summer' | 'autumn' | 'winter';
+                            goal: number;
+                            total: number;
+                            /** Format: date-time */
+                            startsAt: string;
+                            /** Format: date-time */
+                            endsAt: string;
+                            /** Format: date-time */
+                            bloomedAt: string | null;
+                            boost: {
+                                multiplier: number;
+                                startsAt: string;
+                                endsAt: string;
+                            } | null;
                         } | null;
                     };
                 };
@@ -42940,6 +43098,34 @@ export interface operations {
                             qBubbleTail?: 'left' | 'right' | 'top' | 'bottom' | null;
                             textColor?: string | null;
                             qTextColor?: string | null;
+                            /** @enum {string|null} */
+                            bubbleShape?: 'round' | 'oval' | 'square' | 'cloud' | 'burst' | 'wavy' | null;
+                            eye?: {
+                                url?: string | null;
+                                driveFileId?: string | null;
+                                /** @enum {string|null} */
+                                order?: 'front' | 'back' | null;
+                                rangeX?: number | null;
+                                rangeY?: number | null;
+                                cx?: number | null;
+                                cy?: number | null;
+                                smooth?: number | null;
+                                pupils?: ({
+                                    url?: string | null;
+                                    driveFileId?: string | null;
+                                    x?: number | null;
+                                    y?: number | null;
+                                    size?: number | null;
+                                    flip?: boolean | null;
+                                    /** @enum {string|null} */
+                                    order?: 'front' | 'back' | null;
+                                    rangeX?: number | null;
+                                    rangeY?: number | null;
+                                    smooth?: number | null;
+                                    gx?: number | null;
+                                    gy?: number | null;
+                                } | null)[] | null;
+                            } | null;
                         }[];
                         phrases?: {
                             id: string;
@@ -42967,6 +43153,8 @@ export interface operations {
                             eBubbleTail?: 'left' | 'right' | 'top' | 'bottom' | null;
                             textColor?: string | null;
                             eTextColor?: string | null;
+                            /** @enum {string|null} */
+                            bubbleShape?: 'round' | 'oval' | 'square' | 'cloud' | 'burst' | 'wavy' | null;
                         } | null;
                         notifyExpression2?: {
                             url?: string | null;
@@ -42989,6 +43177,8 @@ export interface operations {
                             eBubbleTail?: 'left' | 'right' | 'top' | 'bottom' | null;
                             textColor?: string | null;
                             eTextColor?: string | null;
+                            /** @enum {string|null} */
+                            bubbleShape?: 'round' | 'oval' | 'square' | 'cloud' | 'burst' | 'wavy' | null;
                         } | null;
                         birthdayExpression?: {
                             url?: string | null;
@@ -43004,6 +43194,42 @@ export interface operations {
                             /** @enum {string|null} */
                             bubbleTail?: 'left' | 'right' | 'top' | 'bottom' | null;
                             textColor?: string | null;
+                            /** @enum {string|null} */
+                            bubbleShape?: 'round' | 'oval' | 'square' | 'cloud' | 'burst' | 'wavy' | null;
+                        } | null;
+                        bubbleStyle?: {
+                            borderWidth?: number | null;
+                            borderColor?: string | null;
+                            bgColor?: string | null;
+                            shadow?: boolean | null;
+                            /** @enum {string|null} */
+                            enter?: 'none' | 'fade' | 'pop' | 'rise' | 'stretch' | 'type' | null;
+                            /** @enum {string|null} */
+                            exit?: 'none' | 'fade' | 'shrink' | 'float' | null;
+                            /** @enum {string|null} */
+                            speed?: 'slow' | 'normal' | 'fast' | null;
+                        } | null;
+                        postFormDeco?: {
+                            url?: string | null;
+                            driveFileId?: string | null;
+                            /** @enum {string|null} */
+                            enter?: 'none' | 'peek' | 'pop' | null;
+                            pc?: {
+                                x?: number | null;
+                                y?: number | null;
+                                size?: number | null;
+                                /** @enum {string|null} */
+                                layer?: 'front' | 'clip' | null;
+                                flip?: boolean | null;
+                            } | null;
+                            sp?: {
+                                x?: number | null;
+                                y?: number | null;
+                                size?: number | null;
+                                /** @enum {string|null} */
+                                layer?: 'front' | 'clip' | null;
+                                flip?: boolean | null;
+                            } | null;
                         } | null;
                         charBirthdayEnabled?: boolean | null;
                         charBirthdayMonth?: number | null;
@@ -43022,6 +43248,8 @@ export interface operations {
                             /** @enum {string|null} */
                             bubbleTail?: 'left' | 'right' | 'top' | 'bottom' | null;
                             textColor?: string | null;
+                            /** @enum {string|null} */
+                            bubbleShape?: 'round' | 'oval' | 'square' | 'cloud' | 'burst' | 'wavy' | null;
                         } | null;
                     }[];
                     activeCharacterId?: string | null;
