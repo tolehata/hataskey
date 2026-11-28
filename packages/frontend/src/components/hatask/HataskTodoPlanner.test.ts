@@ -286,9 +286,10 @@ describe('HataskTodoPlanner', () => {
 		expect(container.querySelector<HTMLButtonElement>('[aria-label="記録を見直すを下へ"]')?.disabled).toBe(true);
 	});
 
-	test('並び順は文字列ボタンでなくアイコンメニューから選べる', async () => {
-		const { container, handlers } = mountTodo();
+	test.each([false, true])('並び順のアイコンを使え、作成欄で検索する場合は単独の検索欄を省く (%s)', async inlineSearch => {
+		const { container, handlers } = mountTodo({ inlineSearch });
 		await nextTick();
+		expect(container.querySelector('input[type="search"]') != null).toBe(!inlineSearch);
 		(container.querySelector('[aria-label="並び順: 手動順"]') as HTMLButtonElement).click();
 		await nextTick();
 		const [menu, anchor, options] = vi.mocked(os.popupMenu).mock.calls[0];

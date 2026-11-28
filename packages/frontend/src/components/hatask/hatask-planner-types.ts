@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-export type HataskPlannerTheme = 'akatsuki' | 'koke' | 'kisetsu' | 'kashin' | 'suri' | 'hatakyu' | 'halloween';
+// 旗鯖fork(2026-11-19): 'look' は Hatask のシェルの中で使う新しいテーマ（18種。色は utility/hata-look.ts）。保存される旧テーマの id ではない
+export type HataskPlannerTheme = 'akatsuki' | 'koke' | 'kisetsu' | 'kashin' | 'suri' | 'hatakyu' | 'halloween' | 'look';
 
 export type HataskCalendarView = 'month' | 'week' | 'day' | 'agenda';
 
@@ -20,6 +21,8 @@ export interface HataskCalendarEvent {
 	statusLabel?: string;
 	isAllDay?: boolean;
 	isShared?: boolean;
+	/** 旗鯖fork(2026-11-20): 予定の出どころ（自分のみ・公開・ほかの人の予定）。新しいデザインのカレンダーでアイコンを出す */
+	source?: 'private' | 'public' | 'shared';
 	readOnly?: boolean;
 	draggable?: boolean;
 	date?: string;

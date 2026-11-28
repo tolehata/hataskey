@@ -52,7 +52,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</div>
 
-	<header :class="$style.commandBar">
+	<header v-if="!inlineSearch" :class="$style.commandBar">
 		<label :class="$style.search">
 			<span :class="$style.srOnly">{{ labels.search }}</span>
 			<i class="ti ti-search" aria-hidden="true"></i>
@@ -63,7 +63,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<i :class="reorderMode ? 'ti ti-check' : 'ti ti-arrows-move-horizontal'" aria-hidden="true"></i>
 		</button>
 		<div :class="$style.sortControl">
-			<button type="button" :class="$style.iconButton" :data-active="sortOpen" :aria-label="`${labels.sort}: ${labels.sortOptions[sort]}`" :title="`${labels.sort}: ${labels.sortOptions[sort]}`" :aria-expanded="sortOpen" aria-haspopup="menu" @click="openSortMenu">
+			<button type="button" :class="$style.iconButton" :data-active="sortOpen" :aria-label="sortLabel" :title="sortLabel" :aria-expanded="sortOpen" aria-haspopup="menu" @click="openSortMenu">
 				<i :class="sortIcon" aria-hidden="true"></i><span :class="$style.sortBadge"><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
 			</button>
 		</div>
@@ -80,7 +80,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div :key="view" :class="$style.viewPanel">
 					<header :class="$style.contentHeader">
 						<div><span :class="$style.eyebrow">{{ labels.todo }}</span><h2><i :class="currentViewOption.icon" aria-hidden="true"></i>{{ labels.views[view] }}</h2></div>
-						<span :class="$style.totalCount">{{ items.length }}</span>
+						<div :class="$style.contentHeaderTools">
+							<span :class="$style.totalCount">{{ items.length }}</span>
+							<button v-if="inlineSearch" type="button" :class="$style.iconButton" :data-active="sortOpen" :aria-label="sortLabel" :title="sortLabel" :aria-expanded="sortOpen" aria-haspopup="menu" @click="openSortMenu">
+								<i :class="sortIcon" aria-hidden="true"></i><span :class="$style.sortBadge"><i class="ti ti-chevron-down" aria-hidden="true"></i></span>
+							</button>
+						</div>
 					</header>
 
 					<div v-if="loading" :class="$style.state"><i class="ti ti-loader-2" :class="$style.loadingIcon" aria-hidden="true"></i><span>{{ labels.loading }}</span></div>
@@ -198,7 +203,8 @@ const props = withDefaults(defineProps<{
 	loading?: boolean;
 	readOnly?: boolean;
 	embedded?: boolean;
-}>(), { theme: undefined, colorMode: undefined, filters: () => [], searchQuery: '', viewCounts: undefined, mobileTabOrder: () => [...HATASK_TODO_DEFAULT_MOBILE_TABS], sort: 'manual', completionIds: () => [], loading: false, readOnly: false, embedded: false });
+	inlineSearch?: boolean;
+}>(), { theme: undefined, colorMode: undefined, filters: () => [], searchQuery: '', viewCounts: undefined, mobileTabOrder: () => [...HATASK_TODO_DEFAULT_MOBILE_TABS], sort: 'manual', completionIds: () => [], loading: false, readOnly: false, embedded: false, inlineSearch: false });
 
 const emit = defineEmits<{
 	(ev: 'update:view', view: HataskTodoView): void;
@@ -218,6 +224,7 @@ const emit = defineEmits<{
 	(ev: 'drop-target', itemIds: string[], targetId: string): void;
 	(ev: 'bulk-action', action: 'complete' | 'move' | 'due' | 'priority' | 'archive', itemIds: string[]): void;
 	(ev: 'captureTarget', target: HTMLElement | undefined): void;
+	(ev: 'compactLayout', compact: boolean): void;
 }>();
 
 const popupMenu = useHataGoesPopupMenu();
@@ -234,6 +241,7 @@ const sortOptions: Array<{ id: HataskTodoSort; icon: string }> = [
 	{ id: 'manual', icon: 'ti ti-grip-vertical' }, { id: 'dueAsc', icon: 'ti ti-calendar-event' },
 	{ id: 'priority', icon: 'ti ti-flag' }, { id: 'createdDesc', icon: 'ti ti-clock' },
 ];
+const sortLabel = computed(() => `${props.labels.sort}: ${props.labels.sortOptions[props.sort]}`);
 
 const componentState = computed(() => props.loading ? 'loading' : props.readOnly ? 'read-only' : props.items.length === 0 ? 'empty' : 'ready');
 const currentViewOption = computed(() => viewOptions.find(option => option.id === props.view) ?? viewOptions[0]);
@@ -463,6 +471,7 @@ function closeTransientUi(): void { railOpen.value = false; sortOpen.value = fal
 onMounted(() => {
 	const updateLayout = (width: number) => {
 		compactLayout.value = width <= 760;
+		emit('compactLayout', compactLayout.value);
 		if (!compactLayout.value && reorderMode.value) { reorderMode.value = false; cancelMobileTabDrag(); }
 	};
 	if (rootEl.value != null && typeof ResizeObserver !== 'undefined') {
@@ -536,5 +545,11 @@ onBeforeUnmount(() => {
 :global(.htk-root:not([data-theme='akatsuki'])) :is(.content, .desktopRail) { border-radius: var(--card-radius); border-color: var(--rule); box-shadow: var(--shadow); }
 :global(.htk-root:not([data-theme='akatsuki'])) .item { border-radius: var(--control-radius); }
 .root:not([data-hatask-theme='akatsuki']) { --card-radius: inherit; --card-border: inherit; --card-shadow: inherit; --on-accent: var(--htk-on-ink); }
-.mobileOrganizerOverlay[data-hatask-theme]:not([data-hatask-theme='akatsuki']) .mobileOrganizer { --surface: inherit; --fg: inherit; --fg-2: inherit; --fg-3: inherit; --rule: inherit; --fill-2: inherit; --accent: var(--accent-ink); --on-accent: var(--htk-on-ink); border-radius: var(--case-radius); box-shadow: var(--shadow); font-family: var(--htk-font-body); }
+.mobileOrganizerOverlay[data-hatask-theme]:not([data-hatask-theme='akatsuki']) .mobileOrganizer { --surface: inherit; --fg: inherit; --fg-2: inherit; --fg-3: inherit; --rule: inherit; --fill-2: inherit; --accent: var(--accent-ink); --on-accent: var(--htk-on-ink); border-radius: min(var(--case-radius), 28px); box-shadow: var(--shadow); font-family: var(--htk-font-body); }
+/* 旗鯖fork(2026-11-21 利用者の指摘): --case-radius はカプセル用で、新しいデザイン（look）では 999px。背の高いシートにそのまま当てると楕円に崩れたので、28px を上限にする */
+/* 旗鯖fork(2026-11-21 利用者の指摘): 検索欄のフォーカスの輪が、丸い枠の中の四角い入力欄に付いて長方形に見えていた（暁のレイアウトの input:focus-visible の輪）。
+   入力欄の輪は消して、丸い枠（.search）の縁に沿って輪を出す */
+.search input:focus-visible { outline: none !important; }
+.search:has(input:focus-visible) { outline: 3px solid var(--accent-ink, var(--accent)); outline-offset: 2px; }
+.contentHeaderTools { display: flex; align-items: center; gap: 8px; }
 </style>
