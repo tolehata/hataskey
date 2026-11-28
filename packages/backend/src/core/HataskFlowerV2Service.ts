@@ -7,8 +7,9 @@ import { HATASK_FLOWER_CATALOG, HATASK_FLOWER_SEASONS, type HataskFlowerSeason }
 import { FLOWER_ARCHIVE_KEY, RECORD_SCOPE } from '@/server/api/endpoints/hatask/records/_shared.js';
 import { recordHataskFlowerCollectionCompletion } from '@/core/hatask-flower-completion.js';
 import { NotificationService } from './NotificationService.js';
-import { DEFAULT_FLOWER_RULES, flowerDay, flowerResetAt, flowerSeason, lockHataskFlowerWallet, normalizeFlowerTodoTitle } from './hatask-flower-v2.js';
+import { DEFAULT_FLOWER_RULES, FestivalBoostError, festivalPourTotal, flowerDay, flowerResetAt, flowerSeason, lockHataskFlowerWallet, normalizeFestivalBoost, normalizeFlowerTodoTitle, type FestivalBoost } from './hatask-flower-v2.js';
 import { validTodayJournalRow } from './hatagoes-daily.js';
+import type { MiHataskFlowerFestival } from '@/models/HataskFlowerV2.js';
 import type { DataSource, EntityManager } from 'typeorm';
 
 type Flower = { seedKey?: string; id: string; speciesId: string; season: HataskFlowerSeason; emoji: string; name: string; hanakotoba: string; rare: boolean; startedAt: number; lastGrowthAt: number; totalMinutes: number; targetMinutes: number; progress: number; memory: string[] };
@@ -245,16 +246,41 @@ export class HataskFlowerV2Service {
 		}
 		await this.save(m, w); return result;
 	}
-	private async festival(m: EntityManager, w: Wallet, now: Date, rules: Rules) {
+	private async currentFestival(m: EntityManager, now: Date, rules: Rules, lock = false): Promise<MiHataskFlowerFestival> {
 		const season = this.season(now), year = new Date(now.getTime() + 9 * 3600000).getUTCFullYear();
 		const startYear = season === 'winter' && new Date(now.getTime() + 9 * 3600000).getUTCMonth() < 2 ? year - 1 : year;
 		const month = { spring: 2, summer: 5, autumn: 8, winter: 11 }[season];
 		const startsAt = new Date(Date.UTC(startYear, month, 1) - 9 * 3600000), endsAt = new Date(Date.UTC(startYear, month + 3, 1) - 9 * 3600000), id = `${startYear}-${season}`;
 		await m.query('INSERT INTO hatask_flower_festival(id,season,goal,"startsAt","endsAt") VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING', [id, season, rules.festivalGoal, startsAt, endsAt]);
-		const [f] = await m.query('SELECT * FROM hatask_flower_festival WHERE id=$1', [id]);
+		const [festival] = await m.query<MiHataskFlowerFestival[]>('SELECT * FROM hatask_flower_festival WHERE id=$1' + (lock ? ' FOR UPDATE' : ''), [id]);
+		return festival;
+	}
+
+	private packFestival(f: MiHataskFlowerFestival) {
+		return { id: f.id, season: f.season, total: f.total, goal: f.goal, startsAt: f.startsAt.toISOString(), endsAt: f.endsAt.toISOString(), bloomedAt: f.bloomedAt?.toISOString() ?? null, boost: f.boost ?? null };
+	}
+
+	public async showCurrentFestival() {
+		return this.db.transaction(async m => this.packFestival(await this.currentFestival(m, new Date(), await this.rules(m))));
+	}
+
+	public async updateFestivalBoost(festivalId: string, boost: FestivalBoost | null) {
+		return this.db.transaction(async m => {
+			const f = await this.currentFestival(m, new Date(), await this.rules(m), true);
+			const now = new Date();
+			if (f.id !== festivalId || f.bloomedAt != null || now < f.startsAt || now >= f.endsAt) throw new FestivalBoostError('closed');
+			f.boost = boost === null ? null : normalizeFestivalBoost(boost, f, now);
+			await m.query('UPDATE hatask_flower_festival SET boost=$2::jsonb WHERE id=$1', [f.id, f.boost]);
+			return this.packFestival(f);
+		});
+	}
+
+	private async festival(m: EntityManager, w: Wallet, now: Date, rules: Rules) {
+		const f = await this.currentFestival(m, now, rules);
+		const id = f.id;
 		const recentParticipants = await m.query('SELECT u.id,u.name,u.username FROM hatask_flower_participant p JOIN "user" u ON u.id=p."userId" WHERE p."festivalId"=$1 ORDER BY p."updatedAt" DESC LIMIT 5', [id]);
 		const participated = (await m.query('SELECT 1 FROM hatask_flower_participant WHERE "festivalId"=$1 AND "userId"=$2', [id, w.userId])).length > 0;
-		return { ...f, startsAt: new Date(f.startsAt).toISOString(), endsAt: new Date(f.endsAt).toISOString(), bloomedAt: f.bloomedAt ? new Date(f.bloomedAt).toISOString() : null, participated, recentParticipants, seedReceived: participated && f.bloomedAt != null };
+		return { ...this.packFestival(f), participated, recentParticipants, seedReceived: participated && f.bloomedAt != null };
 	}
 	private async state(m: EntityManager, w: Wallet, now: Date, rules: Rules) {
 		const flower = await this.grow(m, w, now);
@@ -292,7 +318,7 @@ export class HataskFlowerV2Service {
 	public async show(userId: string, timezone?: string) {
 		return this.db.transaction(async m => { const w = await this.wallet(m, userId, timezone), now = new Date(), rules = await this.rules(m); const reward = await this.grant(m, w, 'login', flowerDay(now, w.timezone), now, rules); return { ...await this.state(m, w, now, rules), reward }; });
 	}
-	public async pour(userId: string, target: 'self' | 'festival', requestId: string, timezone?: string) {
+	public async pour(userId: string, target: 'self' | 'festival', requestId: string, timezone?: string, festivalId?: string) {
 		return this.db.transaction(async m => {
 			const w = await this.wallet(m, userId, timezone), now = new Date(), rules = await this.rules(m);
 			const [existing] = await m.query('SELECT target FROM hatask_flower_request WHERE "userId"=$1 AND id=$2', [userId, requestId]);
@@ -303,11 +329,15 @@ export class HataskFlowerV2Service {
 				f.totalMinutes = Math.min(f.targetMinutes, f.totalMinutes + rules.pourMinutes); f.progress = flowerProgress(f.totalMinutes, f.targetMinutes);
 				await this.awardRitual(m, w, 'water', now);
 			} else {
-				const f = await this.festival(m, w, now, rules);
-				const changed = await m.query('UPDATE hatask_flower_festival SET total=total+1,"bloomedAt"=CASE WHEN total+1>=goal THEN $2 ELSE NULL END WHERE id=$1 AND "bloomedAt" IS NULL AND "startsAt"<=$2 AND "endsAt">$2 RETURNING id,"bloomedAt"', [f.id, now]);
-				if (!changed.length) throw new Error('HATASK_FLOWER_FESTIVAL_CLOSED');
-				await m.query('INSERT INTO hatask_flower_participant("festivalId","userId","updatedAt") VALUES($1,$2,$3) ON CONFLICT("festivalId","userId") DO UPDATE SET count=hatask_flower_participant.count+1,"updatedAt"=$3', [f.id, userId, now]);
-				if (changed[0].bloomedAt) await m.query(`INSERT INTO hatask_flower_notice("userId",type,"sourceId") SELECT "userId",'hataskFestivalBloomed',"festivalId" FROM hatask_flower_participant WHERE "festivalId"=$1 ON CONFLICT DO NOTHING`, [f.id]);
+				const f = await this.currentFestival(m, now, rules, true);
+				// Evaluate the window after acquiring the same row lock used by boost updates.
+				const pouredAt = new Date();
+				if ((festivalId != null && festivalId !== f.id) || f.bloomedAt != null || pouredAt < f.startsAt || pouredAt >= f.endsAt) throw new Error('HATASK_FLOWER_FESTIVAL_CLOSED');
+				const total = festivalPourTotal(f.total, f.goal, f.boost, pouredAt);
+				const bloomedAt = total === f.goal ? pouredAt : null;
+				await m.query('UPDATE hatask_flower_festival SET total=$2,"bloomedAt"=$3 WHERE id=$1', [f.id, total, bloomedAt]);
+				await m.query('INSERT INTO hatask_flower_participant("festivalId","userId","updatedAt") VALUES($1,$2,$3) ON CONFLICT("festivalId","userId") DO UPDATE SET count=hatask_flower_participant.count+1,"updatedAt"=$3', [f.id, userId, pouredAt]);
+				if (bloomedAt != null) await m.query(`INSERT INTO hatask_flower_notice("userId",type,"sourceId") SELECT "userId",'hataskFestivalBloomed',"festivalId" FROM hatask_flower_participant WHERE "festivalId"=$1 ON CONFLICT DO NOTHING`, [f.id]);
 			}
 			w.drops--; await m.query('INSERT INTO hatask_flower_request("userId",id,target) VALUES($1,$2,$3)', [userId, requestId, target]);
 			return this.state(m, w, now, rules);

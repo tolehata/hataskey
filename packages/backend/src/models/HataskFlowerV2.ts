@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { Entity, Column, PrimaryColumn, ManyToOne, JoinColumn, Index, Check } from 'typeorm';
+import type { FestivalBoost } from '@/core/hatask-flower-v2.js';
+import type { HataskFlowerSeason } from '@/misc/hatask-flower-catalog.js';
 import { MiUser } from './User.js';
 
 @Entity('hatask_drop_wallet')
@@ -94,7 +96,7 @@ export class MiHataskFlowerFestival {
 	@PrimaryColumn('varchar', { length: 32 })
 	public id: string;
 	@Column('varchar', { length: 8 })
-	public season: string;
+	public season: HataskFlowerSeason;
 	@Column('integer')
 	public goal: number;
 	@Column('integer', { default: 0 })
@@ -105,6 +107,8 @@ export class MiHataskFlowerFestival {
 	public endsAt: Date;
 	@Column('timestamptz', { nullable: true })
 	public bloomedAt: Date | null;
+	@Column('jsonb', { nullable: true })
+	public boost: FestivalBoost | null;
 }
 
 @Entity('hatask_flower_participant')

@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 import type { App } from 'vue';
 import type { Locale } from '../../../../../locales/index.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import HataskFlowerFestival from './HataskFlowerFestival.vue';
+import HataskWateringCan from './HataskWateringCan.vue';
 import type { HataskFlowerFestival as Festival } from '@/utility/hatask-flower-v2.js';
 import { i18n } from '@/i18n.js';
 import { popupMenu } from '@/os.js';
@@ -50,17 +51,19 @@ const originalCopy = i18n.ts._hata._hatask._flowerFestival.participantPoured;
 afterEach(() => {
 	app?.unmount();
 	app = undefined;
+	vi.useRealTimers();
 	document.body.innerHTML = '';
 	i18n.ts._hata._hatask._flowerFestival.participantPoured = originalCopy;
 	vi.clearAllMocks();
 });
 
-async function mount(names: (string | null)[]) {
+async function mount(names: (string | null)[], overrides: Partial<Festival> = {}) {
 	const festival: Festival = {
 		id: 'festival', season: 'spring', total: 25, goal: 100,
-		startsAt: '2026-03-01T00:00:00Z', endsAt: '2026-04-01T00:00:00Z', bloomedAt: null,
+		startsAt: '2026-02-28T15:00:00Z', endsAt: '2026-05-31T15:00:00Z', bloomedAt: null,
 		participated: true, seedReceived: false,
 		recentParticipants: names.map((name, index) => ({ id: `person-${index}`, username: `user${index}`, name })),
+		...overrides,
 	};
 	const root = document.createElement('div');
 	document.body.append(root);
@@ -71,7 +74,73 @@ async function mount(names: (string | null)[]) {
 }
 
 // Read the participant sentence, excluding its decorative first-character avatar.
-const sentences = (root: HTMLElement) => [...root.querySelectorAll('[aria-hidden="true"]')].map(avatar => avatar.nextElementSibling!);
+const sentences = (root: HTMLElement) => [...root.querySelectorAll('span[aria-hidden="true"]')].map(avatar => avatar.nextElementSibling!);
+
+describe('flower festival rules', () => {
+	const boost = { multiplier: 3, startsAt: '2026-05-01T01:00:00Z', endsAt: '2026-05-01T02:00:00Z' };
+
+	it('changes from a scheduled boost to triple progress at the start, and removes it at the deadline', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(Date.parse(boost.startsAt) - 1);
+		const root = await mount([], { boost });
+		expect(root.textContent).toContain('3倍ブースト予定');
+		await vi.advanceTimersByTimeAsync(1);
+		expect(root.textContent).toContain('花壇に注いだ1しずくを3しずく分として数えます');
+		expect(root.textContent).not.toContain('ブースト予定');
+		await vi.advanceTimersByTimeAsync(3_600_000);
+		expect(root.querySelector('[data-festival-boost]')).toBeNull();
+	});
+
+	it('hides boosts when the shared garden is already in bloom', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(Date.parse(boost.startsAt));
+		const root = await mount([], { boost, bloomedAt: boost.startsAt, seedReceived: true });
+		expect(root.textContent).toContain('満開になりました');
+		expect(root.querySelector('[data-festival-boost]')).toBeNull();
+	});
+
+	it('shows the multiplier at the watering can only for the community garden and pours into the selected target', async () => {
+		const root = window.document.body.appendChild(window.document.createElement('div'));
+		const target = ref<'self' | 'festival'>('self');
+		const onPour = vi.fn();
+		const label = i18n.tsx._hata._hatask._flowerFestival.waterBoost({ multiplier: '3' });
+		app = createApp({ render: () => h(HataskWateringCan, {
+			drops: 2, modelValue: target.value, 'onUpdate:modelValue': value => { target.value = value; },
+			festivalBoostLabel: label, onPour,
+		}) });
+		app.mount(root);
+		const button = (text: string) => [...root.querySelectorAll('button')].find(node => node.textContent === text)!;
+		expect(root.textContent).not.toContain(label);
+		button('水をあげる').click();
+		expect(onPour).toHaveBeenLastCalledWith('self');
+		button('みんなの花壇').click();
+		await nextTick();
+		expect(root.textContent).toContain(label);
+		button('花壇に注ぐ').click();
+		expect(onPour).toHaveBeenLastCalledWith('festival');
+	});
+
+	it('shows the goal and deadline for this festival, who earns a seed, and what carries over', async () => {
+		const root = await mount([]);
+		const button = root.querySelector<HTMLButtonElement>('button[aria-label="花まつりのしくみ"]');
+		expect(button?.getAttribute('aria-expanded')).toBe('false');
+		button!.click();
+		await nextTick();
+		const balloon = window.document.getElementById(button!.getAttribute('aria-controls')!);
+		expect(button!.getAttribute('aria-expanded')).toBe('true');
+		expect(balloon?.style.display).not.toBe('none');
+		const sections = [...balloon!.querySelectorAll('dd')].map(section => section.textContent);
+		expect(sections[0]).toContain('合計100しずく');
+		expect(sections[0]).toMatch(/6月1日\s*0:00/);
+		expect(sections[1]).toMatch(/1しずく以上.*月見草.*1つ/);
+		expect(sections[2]).toContain('次の季節は0から');
+		expect(sections[2]).toContain('手元のしずくと獲得済みの種は残ります');
+		button!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await nextTick();
+		expect(button!.getAttribute('aria-expanded')).toBe('false');
+		expect(balloon?.style.display).toBe('none');
+	});
+});
 
 describe('flower festival participant names', () => {
 	it('renders a local custom emoji image inside the translated participant sentence without an emoji menu', async () => {

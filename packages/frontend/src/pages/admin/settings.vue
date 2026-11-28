@@ -177,6 +177,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<template #label>{{ i18n.ts._serverSettings.hataskFlowerFestivalGoal }}</template>
 								<template #caption>{{ i18n.ts._serverSettings.hataskFlowerFestivalGoalDescription }}</template>
 							</MkInput>
+							<FestivalBoostSettings/>
 						</div>
 					</MkFolder>
 				</SearchMarker>
@@ -455,6 +456,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed } from 'vue';
+import FestivalBoostSettings from './settings.festival-boost.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkTextarea from '@/components/MkTextarea.vue';

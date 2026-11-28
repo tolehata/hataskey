@@ -1,3 +1,4 @@
+import { parseRfc3339Date } from '@/misc/parse-rfc3339-date.js';
 import type { HataskFlowerSeason } from '@/misc/hatask-flower-catalog.js';
 import type { EntityManager } from 'typeorm';
 
@@ -12,6 +13,29 @@ export function flowerSeason(now: Date): HataskFlowerSeason {
 	const month = new Date(now.getTime() + 9 * 3600000).getUTCMonth();
 	return month >= 2 && month <= 4 ? 'spring' : month >= 5 && month <= 7 ? 'summer' : month >= 8 && month <= 10 ? 'autumn' : 'winter';
 }
+export type FestivalBoost = { multiplier: number; startsAt: string; endsAt: string };
+
+export class FestivalBoostError extends Error {
+	constructor(public readonly reason: 'closed' | 'invalidBoost') {
+		super(reason);
+	}
+}
+
+export function normalizeFestivalBoost(boost: FestivalBoost, season: { startsAt: Date; endsAt: Date }, now: Date): FestivalBoost {
+	const startsAt = parseRfc3339Date(boost.startsAt);
+	const endsAt = parseRfc3339Date(boost.endsAt);
+	if (!Number.isInteger(boost.multiplier) || boost.multiplier < 2 || boost.multiplier > 100000 ||
+		startsAt == null || endsAt == null || startsAt < season.startsAt || endsAt > season.endsAt || startsAt >= endsAt || endsAt <= now) {
+		throw new FestivalBoostError('invalidBoost');
+	}
+	return { multiplier: boost.multiplier, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() };
+}
+
+export function festivalPourTotal(total: number, goal: number, boost: FestivalBoost | null, now: Date): number {
+	const active = boost != null && Date.parse(boost.startsAt) <= now.getTime() && now.getTime() < Date.parse(boost.endsAt);
+	return Math.min(goal, total + (active ? boost.multiplier : 1));
+}
+
 export function flowerDay(now: Date, timezone?: string | null): string {
 	const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
 	return ['year', 'month', 'day'].map(t => parts.find(p => p.type === t)!.value).join('-');
