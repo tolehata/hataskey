@@ -18,18 +18,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.body">
 			<div v-if="embedded" :class="$style.source"><i class="ti ti-world" aria-hidden="true"></i> {{ i18n.ts._hata._notificationToast.external }}<wbr/><span v-if="sourceHost"> · {{ sourceHost }}</span></div>
 			<div :class="$style.title">
-				<Mfm :punctuationWrap="embedded" :text="displayName" :plain="true" :nyaize="false" :emojiUrls="emojiUrls" :author="author"/><wbr/><span :class="$style.action">{{ actionLabel }}</span>
+				<MkExternalNotificationText :text="displayName" :user="notificationUser" :emojis="notificationUser?.emojis" :connectedHost="connectedHost" :catalog="catalog" :punctuationWrap="embedded"/><wbr/><span :class="$style.action">{{ actionLabel }}</span>
 			</div>
 			<div v-if="embedded && notificationType === 'reaction' && notification?.reaction" :class="$style.reactionContent" data-reaction-content="true">
 				<span :class="$style.toastReaction" data-reaction-chip>
 					<MkReactionIcon :reaction="notification.reaction" :emojiUrl="reactionEmojiUrl"/>
 				</span>
-				<div v-if="notification?.note?.text" :class="$style.reactionNote">
-					<Mfm :punctuationWrap="true" :text="text" :plain="true" :nowrap="false" :nyaize="false" :emojiUrls="noteEmojiUrls" :author="noteAuthor"/>
+				<div v-if="preview?.text" :class="$style.reactionNote">
+					<MkExternalNotificationText v-if="preview.note" :text="text" :user="preview.note.user" :emojis="preview.note.emojis" :connectedHost="connectedHost" :catalog="catalog" :punctuationWrap="embedded" :nowrap="!embedded"/>
+					<MkNotificationText v-else :text="text" :wrap="embedded"/>
 				</div>
 			</div>
 			<div v-else-if="text" :class="$style.text">
-				<Mfm v-if="embedded && notification?.note?.text" :punctuationWrap="true" :text="text" :plain="true" :nowrap="false" :nyaize="false" :emojiUrls="noteEmojiUrls" :author="noteAuthor"/>
+				<MkExternalNotificationText v-if="preview?.note" :text="text" :user="preview.note.user" :emojis="preview.note.emojis" :connectedHost="connectedHost" :catalog="catalog" :punctuationWrap="embedded" :nowrap="!embedded"/>
 				<MkReactionIcon v-else-if="embedded && notification?.reaction" :reaction="notification.reaction" :emojiUrl="reactionEmojiUrl"/>
 				<MkNotificationText v-else :text="text"/>
 			</div>
@@ -49,6 +50,9 @@ import { getExternalEmojiUrlMapForHost } from '@/utility/external-api.js';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
 import { i18n } from '@/i18n.js';
 import MkNotificationText from '@/components/MkNotificationText.js';
+import MkExternalNotificationText from '@/components/MkExternalNotificationText.vue';
+import { externalNotificationPreview } from '@/utility/external-notification-preview.js';
+import { externalNotificationReactionUrl } from '@/utility/external-notification-reaction.js';
 
 const props = defineProps<{
 	notification: any;
@@ -64,8 +68,11 @@ const notificationCopy = i18n.ts._hata._externalNotifications;
 const show = ref(false);
 let autoCloseTimer: number | null = null;
 
+const connectedHost = computed(() => props.sourceHost ?? prefer.s['external.host']);
+const catalog = computed(() => connectedHost.value ? getExternalEmojiUrlMapForHost(connectedHost.value) : null);
 const notificationType = computed(() => props.notification?.type ?? 'unknown');
-const notificationUser = computed(() => props.notification?.user ?? props.notification?.note?.user);
+const preview = computed(() => externalNotificationPreview(props.notification));
+const notificationUser = computed(() => props.notification?.user ?? (props.notification?.note?.isHidden || props.notification?.note?.deletedAt ? undefined : props.notification?.note?.user));
 
 const iconClass = computed(() => {
 	const t = notificationType.value;
@@ -117,70 +124,13 @@ const author = computed(() => {
 	return { ...user, host: user?.host ?? props.sourceHost ?? prefer.s['external.host'] ?? null } as Misskey.entities.UserLite;
 });
 
-const noteAuthor = computed(() => {
-	const user = props.notification?.note?.user ?? notificationUser.value;
-	return { ...user, host: user?.host ?? props.sourceHost ?? prefer.s['external.host'] ?? null } as Misskey.entities.UserLite;
-});
-
-function emojiMap(host: string | null, ...sources: unknown[]): Record<string, string> | undefined {
-	const map: Record<string, string> = { ...(host ? getExternalEmojiUrlMapForHost(host) : null) };
-	for (const source of sources) {
-		if (Array.isArray(source)) {
-			for (const emoji of source) {
-				if (typeof emoji?.name === 'string' && typeof emoji.url === 'string') map[emoji.name] = emoji.url;
-			}
-		} else if (source != null && typeof source === 'object') {
-			for (const [name, url] of Object.entries(source)) {
-				if (typeof url === 'string') map[name] = url;
-			}
-		}
-	}
-	return Object.keys(map).length > 0 ? map : undefined;
-}
-
-// 通知した人とノート作者が違う場合も、それぞれのホスト・絵文字URLで描画する。
-const emojiUrls = computed(() => emojiMap(author.value.host, notificationUser.value?.emojis));
-const noteEmojiUrls = computed(() => emojiMap(noteAuthor.value.host, props.notification?.note?.user?.emojis, props.notification?.note?.emojis));
-
 // 旗鯖fork: リアクション絵文字URL (カスタム絵文字の場合)
-const reactionEmojiUrl = computed(() => {
-	const n = props.notification;
-	if (!n?.reaction) return undefined;
-	const m = n.reaction.match(/^:([^:]+):$/);
-	if (!m) return undefined;
-	const emojiName = m[1];
-	const pureName = emojiName.includes('@') ? emojiName.split('@')[0] : emojiName;
-	const host = (props.sourceHost ?? prefer.s['external.host']);
-	if (n.note?.reactionEmojis) {
-		const e = n.note.reactionEmojis;
-		const found = e[emojiName] || e[pureName] || e[`${pureName}@${host}`] || e[`${pureName}@.`];
-		if (found) return found;
-	}
-	if (n.note?.emojis) {
-		if (Array.isArray(n.note.emojis)) {
-			const f = n.note.emojis.find((e: any) => e.name === pureName || e.name === emojiName);
-			if (f?.url) return f.url;
-		} else {
-			const f = n.note.emojis[pureName] || n.note.emojis[emojiName];
-			if (f) return f;
-		}
-	}
-	// 外部サーバーの絵文字キャッシュ (同期版、ホスト指定)
-	if (host) {
-		const cacheMap = getExternalEmojiUrlMapForHost(host);
-		if (cacheMap) {
-			const cached = cacheMap[pureName] || cacheMap[emojiName];
-			if (cached) return cached;
-		}
-		return `https://${host}/emoji/${pureName}.webp`;
-	}
-	return undefined;
-});
+const reactionEmojiUrl = computed(() => externalNotificationReactionUrl(props.notification, connectedHost.value, catalog.value));
 
 const text = computed(() => {
 	const n = props.notification;
-	if (n?.note?.text) {
-		const t = n.note.text;
+	if (preview.value != null) {
+		const t = preview.value.text;
 		return props.embedded ? t : t.length > 60 ? t.slice(0, 60) + '…' : t;
 	}
 	if (n?.reaction) return n.reaction;

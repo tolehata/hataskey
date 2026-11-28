@@ -36,23 +36,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.emptyText">{{ notificationCopy.empty }}</div>
 		</div>
 		<div v-else :class="$style.list">
-			<div v-for="n in notifications" :key="n.id" :class="$style.item" @click="onItemClick(n)">
+			<div v-for="{ notification: n, preview } in rows" :key="n.id" :class="$style.item" @click="onItemClick(n)">
 				<div :class="$style.itemIconWrap">
 					<img v-if="n.user?.avatarUrl" :src="n.user.avatarUrl" :class="$style.itemAvatar" :alt="n.user?.username ?? ''"/>
 					<i v-else :class="[iconClassOf(n), $style.itemIcon]"></i>
 					<div v-if="n.type === 'reaction' && n.reaction" :class="$style.itemReactionBadge">
-						<MkReactionIcon :reaction="normalizeReaction(n.reaction)" :emojiUrl="reactionEmojiUrl(n)"/>
+						<MkReactionIcon :reaction="n.reaction" :emojiUrl="externalNotificationReactionUrl(n, prefer.s['external.host'], externalEmojiUrlMap)"/>
 					</div>
 				</div>
 				<div :class="$style.itemBody">
 					<div :class="$style.itemHeader">
 						<span :class="$style.itemTitle">
-							<Mfm :text="displayNameOf(n)" :plain="true" :nyaize="false" :emojiUrls="emojiUrlsOf(n)" :author="authorOf(n)"/>
+							<MkExternalNotificationText :text="displayNameOf(n)" :user="n.user" :emojis="n.user?.emojis" :connectedHost="prefer.s['external.host']" :catalog="externalEmojiUrlMap"/>
 							<span :class="$style.itemAction">{{ actionLabelOf(n) }}</span>
 						</span>
 						<span :class="$style.itemTime">{{ formatTime(n.createdAt) }}</span>
 					</div>
-					<div v-if="textOf(n)" :class="$style.itemText">{{ textOf(n) }}</div>
+					<div v-if="preview?.text ?? (n.reaction || n.body)" :class="$style.itemText">
+						<MkExternalNotificationText v-if="preview?.note" :text="preview.text" :user="preview.note.user" :emojis="preview.note.emojis" :connectedHost="prefer.s['external.host']" :catalog="externalEmojiUrlMap" nowrap/>
+						<template v-else>{{ preview?.text ?? (n.reaction || n.body) }}</template>
+					</div>
 				</div>
 			</div>
 		</div>
@@ -61,8 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, onMounted, onUnmounted } from 'vue';
-import type * as Misskey from 'cherrypick-js';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useWidgetPropsManager } from './widget.js';
 import type { WidgetComponentEmits, WidgetComponentExpose, WidgetComponentProps } from './widget.js';
 import type { FormWithDefault, GetFormResultType } from '@/utility/form.js';
@@ -70,6 +72,9 @@ import { prefer } from '@/preferences.js';
 import { callExternalApi, getExternalEmojiUrlMap } from '@/utility/external-api.js';
 import MkContainer from '@/components/MkContainer.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
+import MkExternalNotificationText from '@/components/MkExternalNotificationText.vue';
+import { externalNotificationPreview } from '@/utility/external-notification-preview.js';
+import { externalNotificationReactionUrl } from '@/utility/external-notification-reaction.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 
@@ -101,6 +106,7 @@ const { widgetProps, configure } = useWidgetPropsManager(name,
 );
 
 const notifications = ref<any[]>([]);
+const rows = computed(() => notifications.value.map(notification => ({ notification, preview: externalNotificationPreview(notification) })));
 const loading = ref(true);
 const externalEmojiUrlMap = ref<Record<string, string>>({});
 
@@ -109,6 +115,7 @@ function checkConnected(): boolean {
 	const host = prefer.s['external.host'];
 	return token != null && host !== '' && host != null;
 }
+
 const connected = ref(checkConnected());
 
 async function fetchNotifications() {
@@ -182,60 +189,6 @@ function actionLabelOf(n: any): string {
 		'note': notificationCopy.actions.note,
 	};
 	return labels[n.type] ?? notificationCopy.unknownAction;
-}
-
-// 旗鯖fork: ユーザー名表示用のMFMカスタム絵文字URLマップ
-function emojiUrlsOf(n: any): Record<string, string> {
-	const map: Record<string, string> = {};
-	if (n?.user?.emojis) Object.assign(map, n.user.emojis);
-	return map;
-}
-
-// 旗鯖fork: <Mfm> に渡す author。host が null だと MkMfm が emojiUrls を
-// 参照せず外部サーバーの絵文字を解決できないため、host(外部サーバー)を補う。
-function authorOf(n: any): Misskey.entities.UserLite {
-	const host = n?.user?.host ?? prefer.s['external.host'] ?? null;
-	// 旗鯖fork(G9): Mfmのauthor propはUserLite全体を要求するが、ここではemojiUrl解決に
-	//   使うhost/emojisしか要らない(挙動は既存のまま、型だけ橋渡し)。
-	return { host, emojis: n?.user?.emojis } as Misskey.entities.UserLite;
-}
-
-function normalizeReaction(reaction: string): string {
-	return reaction;
-}
-
-function reactionEmojiUrl(n: any): string | undefined {
-	if (!n?.reaction) return undefined;
-	const m = n.reaction.match(/^:([^:]+):$/);
-	if (!m) return undefined;
-	const emojiName = m[1];
-	const pureName = emojiName.includes('@') ? emojiName.split('@')[0] : emojiName;
-	const host = prefer.s['external.host'];
-	if (n.note?.reactionEmojis) {
-		const e = n.note.reactionEmojis;
-		const found = e[emojiName] || e[pureName] || e[`${pureName}@${host}`] || e[`${pureName}@.`];
-		if (found) return found;
-	}
-	if (n.note?.emojis) {
-		if (Array.isArray(n.note.emojis)) {
-			const f = n.note.emojis.find((e: any) => e.name === pureName || e.name === emojiName);
-			if (f?.url) return f.url;
-		} else {
-			const f = n.note.emojis[pureName] || n.note.emojis[emojiName];
-			if (f) return f;
-		}
-	}
-	const cached = externalEmojiUrlMap.value[pureName] || externalEmojiUrlMap.value[emojiName];
-	if (cached) return cached;
-	if (host) return `https://${host}/emoji/${pureName}.webp`;
-	return undefined;
-}
-
-function textOf(n: any): string {
-	if (n?.note?.text) return n.note.text;
-	if (n?.reaction) return n.reaction;
-	if (n?.body) return n.body;
-	return '';
 }
 
 function formatTime(ts: string): string {

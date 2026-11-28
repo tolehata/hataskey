@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<Hk3VisibilityRail v-if="ui === 'hataskey3' && !embedded" :visibility="appearNote.visibility"/>
 	<div v-if="isPureRenote" :class="$style.renoteAttribution">
 		<i class="ti ti-repeat"></i>
-		<span :class="$style.renoteAttributionName">{{ note.user?.name || note.user?.username }}</span>
+		<span :class="$style.renoteAttributionName"><Mfm :text="note.user?.name || note.user?.username" :plain="true" :nyaize="false" :author="{ ...note.user, host: note.user?.host || host }" :emojiUrls="renoterEmojiUrls"/></span>
 		<span>{{ copy.renote }}</span>
 		<span v-if="renoteChannelInfo" :class="$style.renoteChannel" :title="renoteChannelInfo.name">
 			<i class="ti ti-device-tv" aria-hidden="true"></i>
@@ -33,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.headerBody">
 						<div :class="$style.headerTop">
 							<button :class="$style.name" class="_button" @click="openUserPopup">
-								<Mfm :text="appearNote.user?.name || appearNote.user?.username" :plain="true" :nyaize="false" :author="mfmAuthor" :emojiUrls="mergedEmojiUrls"/>
+								<Mfm :text="appearNote.user?.name || appearNote.user?.username" :plain="true" :nyaize="false" :author="mfmAuthor" :emojiUrls="userEmojiUrls"/>
 							</button>
 							<span :class="$style.username">
 								@{{ appearNote.user?.username }}@{{ appearNote.user?.host || host }}
@@ -60,7 +60,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 
 				<div v-if="appearNote.cw != null" :class="$style.cw">
-					<span>{{ appearNote.cw }}</span>
+					<Mfm v-if="appearNote.cw" :text="appearNote.cw" :plain="true" :author="mfmAuthor" :emojiUrls="noteEmojiUrls"/>
 					<button :class="$style.cwButton" @click="showContent = !showContent">
 						{{ showContent ? copy.hideContent : copy.showContent }}
 					</button>
@@ -73,7 +73,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:text="appearNote.text"
 							:author="mfmAuthor"
 							:nyaize="false"
-							:emojiUrls="mergedEmojiUrls"
+							:emojiUrls="noteEmojiUrls"
 						/>
 					</div>
 
@@ -160,7 +160,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, defineAsyncComponent, reactive, onMounted, useTemplateRef, watch } from 'vue';
+import { ref, computed, defineAsyncComponent, reactive, useTemplateRef, watch } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
 import MkMediaList from '@/components/MkMediaList.vue';
@@ -168,6 +168,8 @@ import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { getExternalEmojiUrlMap, getExternalAccount, addExternalRecentReaction, lookupExternalEmojiUrl } from '@/utility/external-api.js';
+import { externalTextEmojiUrls, isSafeExternalHost } from '@/utility/external-text-emoji.js';
+import type { ExternalEmojiUrls } from '@/utility/external-text-emoji.js';
 import { resolveExternalNotePresentation } from '@/utility/external-note-presentation.js';
 import Hk3VisibilityRail from '@/components/hataskey3/Hk3VisibilityRail.vue';
 import { ui } from '@@/js/config.js';
@@ -220,12 +222,6 @@ const reactionAddBtnEl = useTemplateRef('reactionAddBtnEl');
 // SECURITY: 外部サーバー由来の note.id / host を URL に組み立てる際は厳格に検証。
 // note.id が想定外の文字 (改行、引用符、 javascript: スキームの種となる文字等) を
 // 含む場合はリンクを生成しない。
-function isSafeExternalHost(h: unknown): h is string {
-	if (typeof h !== 'string' || h.length === 0 || h.length > 253) return false;
-	if (!/^[a-z0-9.\-]+(?::[1-9][0-9]{0,4})?$/i.test(h)) return false;
-	return true;
-}
-
 const safeHost = computed<string | null>(() => {
 	return isSafeExternalHost(props.host) ? props.host : null;
 });
@@ -299,15 +295,22 @@ const externalEmojiUrlMap = ref<Record<string, string>>({});
 // 絵文字キャッシュの読み込み完了フラグ（初回レンダリング問題対策）
 const emojiMapReady = ref(false);
 
-onMounted(async () => {
+watch(() => props.host, async (host, _, onCleanup) => {
+	const lifetime = new AbortController();
+	onCleanup(() => lifetime.abort());
+	externalEmojiUrlMap.value = {};
+	emojiMapReady.value = false;
 	try {
-		externalEmojiUrlMap.value = await getExternalEmojiUrlMap();
+		if (getExternalAccount()?.host === host) {
+			const catalog = await getExternalEmojiUrlMap();
+			if (!lifetime.signal.aborted && getExternalAccount()?.host === host) externalEmojiUrlMap.value = catalog;
+		}
 	} catch (err) {
 		console.error('[MkExternalNote] Failed to load external emoji map:', err);
 	} finally {
-		emojiMapReady.value = true;
+		if (!lifetime.signal.aborted) emojiMapReady.value = true;
 	}
-});
+}, { immediate: true });
 
 // ===== MFM用 author（外部ホストを設定） =====
 // 外部サーバーから取得したノートでは note.user.host = null だが、
@@ -351,69 +354,13 @@ const replyToText = computed(() => {
 	return i18n.tsx.replyTo({ user: account });
 });
 
-// ===== 絵文字URL マッピング =====
-// Proxy を使用: マップに無い絵文字でも外部サーバーの直URLをフォールバック返却。
-// これにより MkCustomEmoji が自サーバーの /emoji/ パスや /proxy/ 経由を使わず、
-// 外部サーバーから直接絵文字を取得する。
-const mergedEmojiUrls = computed(() => {
-	const map: Record<string, string> = {};
+function resolveTextEmojiUrls(emojis: ExternalEmojiUrls, authorHost: string | null | undefined, texts: (string | null | undefined)[]) {
+	return externalTextEmojiUrls(emojis, authorHost, texts, safeHost.value, externalEmojiUrlMap.value);
+}
 
-	// 外部サーバーの全絵文字キャッシュ
-	Object.assign(map, externalEmojiUrlMap.value);
-
-	// note付属 emojis
-	if (appearNote.value.emojis) {
-		if (Array.isArray(appearNote.value.emojis)) {
-			for (const emoji of appearNote.value.emojis) {
-				if (emoji.name && emoji.url) {
-					map[emoji.name] = emoji.url;
-				}
-			}
-		} else {
-			Object.assign(map, appearNote.value.emojis);
-		}
-	}
-
-	// note.user の絵文字（ユーザー名やプロフィールのカスタム絵文字）
-	// 連合先ユーザーの場合は特に重要
-	if (appearNote.value.user?.emojis) {
-		if (Array.isArray(appearNote.value.user.emojis)) {
-			for (const emoji of appearNote.value.user.emojis) {
-				if (emoji.name && emoji.url) {
-					map[emoji.name] = emoji.url;
-				}
-			}
-		} else {
-			Object.assign(map, appearNote.value.user.emojis);
-		}
-	}
-
-	// reactionEmojis
-	if (appearNote.value.reactionEmojis) {
-		Object.assign(map, appearNote.value.reactionEmojis);
-	}
-	Object.assign(map, reactionEmojiUrls);
-
-	// ユーザーの連合先ホスト（存在すればそちらを優先）
-	const userHost = appearNote.value.user?.host as string | null | undefined;
-
-	// Proxy: マップに無い絵文字名でも外部サーバーの直URLを返す
-	return new Proxy(map, {
-		get(target, prop: string) {
-			if (prop in target) return target[prop];
-			// 連合先ユーザー: その連合先サーバーの絵文字URLをフォールバック
-			if (userHost) {
-				return `https://${userHost}/emoji/${prop}.webp`;
-			}
-			// 外部サーバーの絵文字直URL（/emoji/{name}.webp）をフォールバック
-			return `https://${props.host}/emoji/${prop}.webp`;
-		},
-		has(target, prop: string) {
-			// emojiUrls[name] の存在チェック（in演算子）で常にtrueを返す
-			return true;
-		},
-	});
-});
+const userEmojiUrls = computed(() => resolveTextEmojiUrls(appearNote.value.user?.emojis, appearNote.value.user?.host, [appearNote.value.user?.name, appearNote.value.user?.username]));
+const renoterEmojiUrls = computed(() => resolveTextEmojiUrls(props.note.user?.emojis, props.note.user?.host, [props.note.user?.name, props.note.user?.username]));
+const noteEmojiUrls = computed(() => resolveTextEmojiUrls(appearNote.value.emojis, appearNote.value.user?.host, [appearNote.value.text, appearNote.value.cw]));
 
 // ===== リアクション一覧（ソート済み） =====
 const reactionsEntries = computed(() => {
@@ -725,7 +672,7 @@ async function showReactionUsers(anchorEl: HTMLElement, reaction: string, count:
 			.map(user => ({
 				...user,
 				host: user.host ?? props.host,
-				emojis: user.emojis ?? {},
+				emojis: resolveTextEmojiUrls(user.emojis, user.host, [user.name, user.username]),
 			}));
 		if (users.length < 1) {
 			hideReactionTip();

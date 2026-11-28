@@ -20,26 +20,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.emptyText">{{ notificationCopy.empty }}</div>
 		</div>
 		<div v-else :class="$style.list">
-			<div v-for="n in notifications" :key="n.id" :class="$style.item" @click="onItemClick(n)">
+			<div v-for="{ notification: n, preview } in rows" :key="n.id" :class="$style.item" @click="onItemClick(n)">
 				<!-- 旗鯖fork: アバター画像 + リアクション絵文字のオーバーレイ -->
 				<div :class="$style.itemIconWrap">
 					<img v-if="n.user?.avatarUrl" :src="n.user.avatarUrl" :class="$style.itemAvatar" :alt="n.user?.username ?? ''"/>
 					<i v-else :class="[iconClassOf(n), $style.itemIcon]"></i>
 					<!-- リアクション通知は絵文字を右下にオーバーレイ -->
 					<div v-if="n.type === 'reaction' && n.reaction" :class="$style.itemReactionBadge">
-						<MkReactionIcon :reaction="normalizeReaction(n.reaction)" :emojiUrl="reactionEmojiUrl(n)"/>
+						<MkReactionIcon :reaction="n.reaction" :emojiUrl="externalNotificationReactionUrl(n, prefer.s['external.host'], externalEmojiUrlMap)"/>
 					</div>
 				</div>
 				<div :class="$style.itemBody">
 					<div :class="$style.itemHeader">
 						<!-- 表示名 (MFM対応、name優先、なければusername) -->
 						<span :class="$style.itemTitle">
-							<Mfm :text="displayNameOf(n)" :plain="true" :nyaize="false" :emojiUrls="emojiUrlsOf(n)" :author="authorOf(n)"/>
+							<MkExternalNotificationText :text="displayNameOf(n)" :user="n.user" :emojis="n.user?.emojis" :connectedHost="prefer.s['external.host']" :catalog="externalEmojiUrlMap"/>
 							<span :class="$style.itemAction">{{ actionLabelOf(n) }}</span>
 						</span>
 						<span :class="$style.itemTime">{{ formatTime(n.createdAt) }}</span>
 					</div>
-					<div v-if="textOf(n)" :class="$style.itemText">{{ textOf(n) }}</div>
+					<div v-if="preview?.text ?? (n.reaction || n.body)" :class="$style.itemText">
+						<MkExternalNotificationText v-if="preview?.note" :text="preview.text" :user="preview.note.user" :emojis="preview.note.emojis" :connectedHost="prefer.s['external.host']" :catalog="externalEmojiUrlMap"/>
+						<template v-else>{{ preview?.text ?? (n.reaction || n.body) }}</template>
+					</div>
 					<div v-if="hintOf(n)" :class="$style.itemHint">{{ hintOf(n) }}</div>
 				</div>
 			</div>
@@ -50,7 +53,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import type * as Misskey from 'cherrypick-js';
 import { prefer } from '@/preferences.js';
 import { useRouter } from '@/router.js';
 import { callExternalApi } from '@/utility/external-api.js';
@@ -60,8 +62,12 @@ import { versatileLang } from '@/utility/intl-const.js';
 import { definePage } from '@/page.js';
 import MkLoading from '@/components/global/MkLoading.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
+import MkExternalNotificationText from '@/components/MkExternalNotificationText.vue';
+import { externalNotificationPreview } from '@/utility/external-notification-preview.js';
+import { externalNotificationReactionUrl } from '@/utility/external-notification-reaction.js';
 
 const notifications = ref<any[]>([]);
+const rows = computed(() => notifications.value.map(notification => ({ notification, preview: externalNotificationPreview(notification) })));
 const loading = ref(true);
 const router = useRouter();
 const notificationCopy = i18n.ts._hata._externalNotifications;
@@ -164,71 +170,6 @@ function actionLabelOf(n: any): string {
 		'note': notificationCopy.actions.note,
 	};
 	return labels[n.type] ?? notificationCopy.unknownAction;
-}
-
-// 旗鯖fork: ユーザー名表示用のMFMカスタム絵文字URLマップ
-function emojiUrlsOf(n: any): Record<string, string> {
-	const map: Record<string, string> = {};
-	if (n?.user?.emojis) Object.assign(map, n.user.emojis);
-	return map;
-}
-
-// 旗鯖fork: <Mfm> に渡す author。
-// MkMfm はカスタム絵文字(emojiCode)の解決時、author?.host が null だと
-// emojiUrls を参照せず自インスタンス扱いになり、外部サーバー発の絵文字が
-// ショートコードのまま残る。標準の MkUserName と同様に author(host付き)を
-// 渡すことで emojiUrls 経由の url 解決を走らせ、絵文字を正しく描画する。
-function authorOf(n: any): Misskey.entities.UserLite {
-	const host = n?.user?.host ?? prefer.s['external.host'] ?? null;
-	// 旗鯖fork(G9): Mfmのauthor propはUserLite全体を要求するが、ここではemojiUrl解決に
-	//   使うhost/emojisしか要らない(挙動は既存のまま、型だけ橋渡し)。
-	return { host, emojis: n?.user?.emojis } as Misskey.entities.UserLite;
-}
-
-// 旗鯖fork: リアクション文字列の正規化 (両端コロン等の処理は MkReactionIcon に任せる)
-function normalizeReaction(reaction: string): string {
-	return reaction;
-}
-
-// 旗鯖fork: リアクション絵文字のURL取得 (カスタム絵文字の場合)
-function reactionEmojiUrl(n: any): string | undefined {
-	if (!n?.reaction) return undefined;
-	// :name@host: or :name: 形式のカスタム絵文字
-	const m = n.reaction.match(/^:([^:]+):$/);
-	if (!m) return undefined; // Unicode絵文字はURL不要
-	const emojiName = m[1];
-	const pureName = emojiName.includes('@') ? emojiName.split('@')[0] : emojiName;
-	const host = prefer.s['external.host'];
-
-	// 1. note付属の reactionEmojis から検索 (複数パターン)
-	if (n.note?.reactionEmojis) {
-		const e = n.note.reactionEmojis;
-		const found = e[emojiName] || e[pureName] || e[`${pureName}@${host}`] || e[`${pureName}@.`];
-		if (found) return found;
-	}
-	// 2. note付属の emojis からも検索
-	if (n.note?.emojis) {
-		if (Array.isArray(n.note.emojis)) {
-			const f = n.note.emojis.find((e: any) => e.name === pureName || e.name === emojiName);
-			if (f?.url) return f.url;
-		} else {
-			const f = n.note.emojis[pureName] || n.note.emojis[emojiName];
-			if (f) return f;
-		}
-	}
-	// 3. 外部サーバーの絵文字キャッシュから検索 (reactionEmojis に無い絵文字の本命)
-	const cached = externalEmojiUrlMap.value[pureName] || externalEmojiUrlMap.value[emojiName];
-	if (cached) return cached;
-	// 4. フォールバック: 外部サーバーの絵文字プロキシURL
-	if (host) return `https://${host}/emoji/${pureName}.webp`;
-	return undefined;
-}
-
-function textOf(n: any): string {
-	if (n?.note?.text) return n.note.text;
-	if (n?.reaction) return n.reaction;
-	if (n?.body) return n.body;
-	return '';
 }
 
 // 旗鯖fork: フォロー許可リクエスト・セキュリティ系通知は連携先で対応が必要

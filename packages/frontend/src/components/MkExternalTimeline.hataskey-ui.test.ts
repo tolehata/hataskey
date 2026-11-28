@@ -134,7 +134,7 @@ describe('external timeline Hataskey UI contract', () => {
 		expect(noteSource).not.toContain('{{ u.name || u.username }}');
 		expect(noteSource).toContain('<Mfm :text="u.name || u.username" :plain="true" :nowrap="true" :nyaize="false" :emojiUrls="u.emojis" :author="u"/>');
 		expect(noteSource).toContain('host: user.host ?? props.host,');
-		expect(noteSource).toContain('emojis: user.emojis ?? {},');
+		expect(noteSource).toContain('emojis: resolveTextEmojiUrls(user.emojis, user.host, [user.name, user.username]),');
 	});
 
 	test('外部ノートのリアクションを親データへ残し、本人ストリームのURL後着も再描画する', () => {
