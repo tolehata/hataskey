@@ -9,7 +9,7 @@ import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
 import { normalizeHatagoesCarousel } from '@/core/hatagoes-carousel.js';
-import { hatagoesCarouselConfigSchema } from '@/server/api/endpoints/hata/hatagoes/carousel/_schema.js';
+import { hatagoesCarouselConfigResSchema } from '@/server/api/endpoints/hata/hatagoes/carousel/_schema.js';
 
 export const meta = {
 	tags: ['admin', 'hata'],
@@ -17,7 +17,7 @@ export const meta = {
 	requireAdmin: true,
 	secure: true,
 	kind: 'read:admin:meta',
-	res: hatagoesCarouselConfigSchema,
+	res: hatagoesCarouselConfigResSchema,
 } as const;
 
 export const paramDef = { type: 'object', properties: {}, required: [], additionalProperties: false } as const;

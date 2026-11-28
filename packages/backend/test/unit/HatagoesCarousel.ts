@@ -123,6 +123,73 @@ describe('HataGoes carousel API', () => {
 		expect(result.slides.map((s: { id: string }) => s.id)).toEqual(['shown']);
 	});
 
+	// 旗鯖fork: Hatask 統合の段階④。同じ列に、Apps タブのカルーセルと統合ホームの支援の欄を持つ（マイグレーションは足さない）。
+	test('the Apps carousel keeps known apps in order and drops broken or unknown ones', () => {
+		const normalized = normalizeHatagoesCarousel({
+			apps: [
+				{ id: 'r', app: 'hatask.recipe', text: '今夜のごはん、みんなのレシピから。', color: 'green', shape: 'circle' },
+				{ id: 'x', app: 'hatask.unknown', text: '知らないアプリ', color: 'green', shape: 'circle' },
+				{ id: 'e', app: 'hatask.earthquake', text: '', color: 'red', shape: 'triangle' },
+				{ id: 'r', app: 'hatask.todo', text: '同じ id', color: 'blue', shape: 'wave' },
+				{ id: 'q', app: 'hatask.earthquake', text: 'x'.repeat(120), color: 'pink', shape: 'star' },
+			],
+		});
+		expect(normalized.apps).toEqual([
+			{ id: 'r', app: 'hatask.recipe', text: '今夜のごはん、みんなのレシピから。', color: 'green', shape: 'circle' },
+			{ id: 'q', app: 'hatask.earthquake', text: 'x'.repeat(80), color: 'green', shape: 'circle' },
+		]);
+		expect(normalizeHatagoesCarousel({ apps: Array.from({ length: 12 }, (_, i) => ({ id: `a${i}`, app: 'hatask.todo', text: 't', color: 'ink', shape: 'wave' })) }).apps).toHaveLength(10);
+	});
+
+	test('the support column keeps outside community links only and defaults to hidden', () => {
+		expect(defaultHatagoesCarousel().support).toEqual({ visible: false, community: [], showStatus: true, benefitsButton: true });
+		const normalized = normalizeHatagoesCarousel({
+			support: {
+				visible: true, showStatus: false, benefitsButton: false,
+				community: [
+					{ label: ' Discord ', url: 'https://discord.gg/abc' },
+					{ label: 'お知らせ', url: '/announcements' },
+					{ label: '', url: 'https://example.com/' },
+					{ label: 'js', url: 'javascript:alert(1)' },
+					{ label: 'FANBOX', url: 'https://example.fanbox.cc/' },
+				],
+			},
+		});
+		expect(normalized.support).toEqual({ visible: true, showStatus: false, benefitsButton: false, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }, { label: 'FANBOX', url: 'https://example.fanbox.cc/' }] });
+		const problem = (support: Partial<HatagoesCarouselConfig['support']>) => hatagoesCarouselProblem({ ...config(), support: { ...defaultHatagoesCarousel().support, ...support } });
+		expect(problem({ community: [{ label: 'Discord', url: 'https://discord.gg/abc' }] })).toBeNull();
+		expect(problem({ community: [{ label: 'お知らせ', url: '/announcements' }] })).toBe('invalid community url');
+		expect(problem({ community: [{ label: ' ', url: 'https://discord.gg/abc' }] })).toBe('empty community label');
+		expect(problem({ community: [{ label: 'x', url: 'javascript:alert(1)' }] })).toBe('unsafe url');
+		expect(hatagoesCarouselProblem({ ...config(), apps: [{ id: 'a', app: 'hatask.todo', text: ' ', color: 'ink', shape: 'wave' }] })).toBe('empty apps text: a');
+	});
+
+	test('an update without apps or support keeps the saved ones (the HataGoes carousel page does not send them)', async () => {
+		const apps = [{ id: 'r', app: 'hatask.recipe', text: '今夜のごはん。', color: 'green', shape: 'circle' }] as HatagoesCarouselConfig['apps'];
+		const support = { visible: true, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: true, benefitsButton: true };
+		const meta = metaService({ ...config(), apps, support });
+		const { apps: _apps, support: _support, ...withoutExtras } = config([slide({ id: 'new' })]);
+		const saved = await new AdminUpdate(meta.service).exec({ config: withoutExtras }, me, null, null);
+		expect(saved.slides.map((s: { id: string }) => s.id)).toEqual(['new']);
+		expect(saved.apps).toEqual(apps);
+		expect(saved.support).toEqual(support);
+		const cleared = await new AdminUpdate(meta.service).exec({ config: { ...withoutExtras, apps: [], support: { ...support, visible: false } } }, me, null, null);
+		expect(cleared.apps).toEqual([]);
+		expect(cleared.support.visible).toBe(false);
+		await expect(new AdminUpdate(meta.service).exec({ config: { ...withoutExtras, apps: [{ ...apps[0], app: 'hatask.unknown' }] } }, me, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
+	});
+
+	test('the home endpoint returns the Apps carousel, and the support links only while the column is shown', async () => {
+		const apps = [{ id: 'r', app: 'hatask.recipe', text: '今夜のごはん。', color: 'green', shape: 'circle' }];
+		const ids = { parse: vi.fn(() => ({ date: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) })) } as unknown as IdService;
+		const someone = { id: 'someone', host: null } as MiLocalUser;
+		const shown = await new PublicShow(metaService({ ...config(), apps, support: { visible: true, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: false, benefitsButton: true } }).service, ids).exec({}, someone, null, null);
+		expect(shown.apps).toEqual(apps);
+		expect(shown.support).toEqual({ visible: true, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: false, benefitsButton: true });
+		const hidden = await new PublicShow(metaService({ ...config(), support: { visible: false, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: true, benefitsButton: true } }).service, ids).exec({}, someone, null, null);
+		expect(hidden.support).toEqual({ visible: false, community: [], showStatus: true, benefitsButton: true });
+	});
+
 	test('the migration adds one column and removes it again', async () => {
 		const statements: string[] = [];
 		const runner = { query: async (sql: string) => { statements.push(sql); } };

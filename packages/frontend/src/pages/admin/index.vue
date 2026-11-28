@@ -193,9 +193,15 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 	}, ...(iAmAdmin ? [{
 		// 旗鯖fork: HataGoes 新ホームの「今日の窓」
 		icon: 'ti ti-carousel-horizontal',
-		text: 'HataGoesのカルーセル',
+		text: 'Hatask ホームのカルーセル',
 		to: '/admin/hatagoes-carousel',
 		active: currentPage.value?.route.name === 'hatagoes-carousel',
+	}, {
+		// 旗鯖fork: Hatask 統合の段階④。スマホの Apps タブのカルーセルと、統合ホームの支援の欄
+		icon: 'ti ti-apps',
+		text: 'Apps のカルーセル',
+		to: '/admin/hatask-apps-carousel',
+		active: currentPage.value?.route.name === 'hatask-apps-carousel',
 	}] : []), {
 		icon: 'ti ti-ad',
 		text: i18n.ts.ads,

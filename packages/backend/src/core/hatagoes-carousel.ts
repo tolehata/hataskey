@@ -6,6 +6,7 @@
 // 旗鯖fork: HataGoes 新ホームの「今日の窓」（カルーセル）の設定。
 // 保存先は meta.hatagoesCarousel（jsonb）。既定値はここで補い、列の既定は空のオブジェクトにしておく
 // （撤去するときは列とこのファイル、API 3本を消せば済む）。
+// Hatask 統合の段階④: 同じ列に、スマホの Apps タブのカルーセル（apps）と、統合ホームの支援の欄（support）も持つ（マイグレーションは足さない）。
 
 export const HATAGOES_CAROUSEL_MAX_SLIDES = 10;
 /** 「登録から30日以内の人」 */
@@ -61,16 +62,57 @@ export interface HatagoesCarouselSlide extends HatagoesCarouselLook {
 	audience: HatagoesCarouselAudience;
 }
 
+/**
+ * 旗鯖fork: Hatask 統合の段階④。スマホの Apps タブのカルーセル（キャンバス AppsCarouselAdmin）。
+ * アプリ・紹介文・色合い・図形だけを持つ。並びは配列の順。
+ */
+export const HATAGOES_APPS_CAROUSEL_MAX = 10;
+export const HATAGOES_APPS_CAROUSEL_APPS = [
+	'hatask.todo', 'hatask.cal', 'hatask.mood', 'hatask.meal', 'hatask.garden', 'hatask.recipe',
+	'hatask.emotion-analysis', 'hatask.earthquake', 'hatask.mascot', 'hatask.side-studio', 'hatady.home', 'hatafeed.home',
+] as const;
+export const HATAGOES_APPS_CAROUSEL_COLORS = ['green', 'purple', 'red', 'blue', 'brown', 'ink'] as const;
+export const HATAGOES_APPS_CAROUSEL_SHAPES = ['circle', 'rounded', 'triangle', 'wave'] as const;
+export type HatagoesAppsCarouselApp = typeof HATAGOES_APPS_CAROUSEL_APPS[number];
+export type HatagoesAppsCarouselColor = typeof HATAGOES_APPS_CAROUSEL_COLORS[number];
+export type HatagoesAppsCarouselShape = typeof HATAGOES_APPS_CAROUSEL_SHAPES[number];
+
+export interface HatagoesAppsSlide {
+	id: string;
+	app: HatagoesAppsCarouselApp;
+	text: string;
+	color: HatagoesAppsCarouselColor;
+	shape: HatagoesAppsCarouselShape;
+}
+
+/**
+ * 旗鯖fork: Hatask 統合の段階④。統合ホームの「Server Support」の欄（キャンバス AppsCarouselAdmin の「ホームの支援情報カラム」）。
+ * 支援しているかどうかは hatask/support/show が返すので、ここには持たない。
+ */
+export const HATAGOES_SUPPORT_COMMUNITY_MAX = 4;
+export interface HatagoesSupportCommunityLink {
+	label: string;
+	url: string;
+}
+export interface HatagoesSupportColumn {
+	visible: boolean;
+	community: HatagoesSupportCommunityLink[];
+	showStatus: boolean;
+	benefitsButton: boolean;
+}
+
 export interface HatagoesCarouselConfig {
 	settings: HatagoesCarouselSettings;
 	greeting: HatagoesCarouselGreeting;
 	slides: HatagoesCarouselSlide[];
+	apps: HatagoesAppsSlide[];
+	support: HatagoesSupportColumn;
 }
 
 /** 利用者に渡すスライド。見せるかどうか・見せる人はサーバーで判定済みなので含めない。 */
 export type HatagoesCarouselPublicSlide = Omit<HatagoesCarouselSlide, 'on' | 'audience'>;
 
-export const HATAGOES_CAROUSEL_LIMITS = { kicker: 32, title: 120, button: 20, link: 2048, image: 2048, id: 32 } as const;
+export const HATAGOES_CAROUSEL_LIMITS = { kicker: 32, title: 120, button: 20, link: 2048, image: 2048, id: 32, appText: 80, communityLabel: 24 } as const;
 export const HATAGOES_CAROUSEL_ID = /^[A-Za-z0-9_-]{1,32}$/;
 export const HATAGOES_CAROUSEL_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const DEFAULT_COLOR = '#22304A';
@@ -83,8 +125,12 @@ export function defaultHatagoesCarouselGreeting(): HatagoesCarouselGreeting {
 	return { bg: 'tree', image: null, color: DEFAULT_COLOR, pos: 'left', blur: 14, mascot: true };
 }
 
+export function defaultHatagoesSupportColumn(): HatagoesSupportColumn {
+	return { visible: false, community: [], showStatus: true, benefitsButton: true };
+}
+
 export function defaultHatagoesCarousel(): HatagoesCarouselConfig {
-	return { settings: defaultHatagoesCarouselSettings(), greeting: defaultHatagoesCarouselGreeting(), slides: [] };
+	return { settings: defaultHatagoesCarouselSettings(), greeting: defaultHatagoesCarouselGreeting(), slides: [], apps: [], support: defaultHatagoesSupportColumn() };
 }
 
 /**
@@ -117,6 +163,18 @@ export function hatagoesCarouselProblem(config: HatagoesCarouselConfig): string 
 		if (!validTime(slide.start) || !validTime(slide.end)) return `invalid time: ${slide.id}`;
 		if (slide.start && slide.end && Date.parse(slide.end) <= Date.parse(slide.start)) return `end before start: ${slide.id}`;
 		urls.push(slide.link, slide.image ?? '');
+	}
+	const appIds = new Set<string>();
+	for (const slide of config.apps) {
+		if (appIds.has(slide.id)) return `duplicate apps slide id: ${slide.id}`;
+		appIds.add(slide.id);
+		if (slide.text.trim() === '') return `empty apps text: ${slide.id}`;
+	}
+	for (const link of config.support.community) {
+		if (link.label.trim() === '') return 'empty community label';
+		// コミュニティの行き先はサーバーの外。アプリ内のパスも空も許さない。
+		if (link.url === '' || link.url.startsWith('/')) return 'invalid community url';
+		urls.push(link.url);
 	}
 	if (!urls.every(safeHatagoesCarouselUrl)) return 'unsafe url';
 	return null;
@@ -171,11 +229,39 @@ export function normalizeHatagoesCarousel(value: unknown): HatagoesCarouselConfi
 			start, end, audience: pick(v.audience, HATAGOES_CAROUSEL_AUDIENCES, 'all'),
 		});
 	}
-	return { settings, greeting, slides };
+	const apps: HatagoesAppsSlide[] = [];
+	for (const item of Array.isArray(raw.apps) ? raw.apps : []) {
+		if (apps.length >= HATAGOES_APPS_CAROUSEL_MAX) break;
+		const v = object(item);
+		const id = typeof v.id === 'string' && HATAGOES_CAROUSEL_ID.test(v.id) ? v.id : null;
+		const text = str(v.text, HATAGOES_CAROUSEL_LIMITS.appText);
+		if (!id || text.trim() === '' || apps.some(slide => slide.id === id) || !HATAGOES_APPS_CAROUSEL_APPS.includes(v.app as HatagoesAppsCarouselApp)) continue;
+		apps.push({
+			id, app: v.app as HatagoesAppsCarouselApp, text,
+			color: pick(v.color, HATAGOES_APPS_CAROUSEL_COLORS, 'green'),
+			shape: pick(v.shape, HATAGOES_APPS_CAROUSEL_SHAPES, 'circle'),
+		});
+	}
+	const sup = object(raw.support);
+	const supportDefault = defaultHatagoesSupportColumn();
+	const community: HatagoesSupportCommunityLink[] = [];
+	for (const item of Array.isArray(sup.community) ? sup.community : []) {
+		if (community.length >= HATAGOES_SUPPORT_COMMUNITY_MAX) break;
+		const v = object(item);
+		const label = str(v.label, HATAGOES_CAROUSEL_LIMITS.communityLabel).trim();
+		const link = url(v.url, HATAGOES_CAROUSEL_LIMITS.link);
+		if (label === '' || link === '' || link.startsWith('/')) continue;
+		community.push({ label, url: link });
+	}
+	const support: HatagoesSupportColumn = {
+		visible: bool(sup.visible, supportDefault.visible), community,
+		showStatus: bool(sup.showStatus, supportDefault.showStatus), benefitsButton: bool(sup.benefitsButton, supportDefault.benefitsButton),
+	};
+	return { settings, greeting, slides, apps, support };
 }
 
 /** いま、この人に見せるスライドだけを残す（下書き・期間外・見せる人の外は渡さない）。 */
-export function visibleHatagoesCarousel(config: HatagoesCarouselConfig, now: Date, registeredAt: Date): { settings: HatagoesCarouselSettings; greeting: HatagoesCarouselGreeting; slides: HatagoesCarouselPublicSlide[] } {
+export function visibleHatagoesCarousel(config: HatagoesCarouselConfig, now: Date, registeredAt: Date): { settings: HatagoesCarouselSettings; greeting: HatagoesCarouselGreeting; slides: HatagoesCarouselPublicSlide[]; apps: HatagoesAppsSlide[]; support: HatagoesSupportColumn } {
 	const t = now.getTime();
 	const isNew = t - registeredAt.getTime() < HATAGOES_CAROUSEL_NEW_USER_DAYS * 24 * 60 * 60 * 1000;
 	const slides = config.slides
@@ -184,5 +270,7 @@ export function visibleHatagoesCarousel(config: HatagoesCarouselConfig, now: Dat
 			&& (slide.end === null || t < Date.parse(slide.end))
 			&& (slide.audience === 'all' || isNew))
 		.map(({ on: _on, audience: _audience, ...slide }) => slide);
-	return { settings: config.settings, greeting: config.greeting, slides };
+	// 支援の欄を出さない設定のときは、リンクも渡さない。
+	const support = config.support.visible ? config.support : { ...defaultHatagoesSupportColumn(), visible: false };
+	return { settings: config.settings, greeting: config.greeting, slides, apps: config.apps, support };
 }

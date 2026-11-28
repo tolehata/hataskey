@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<template v-else>
 			<header :class="[$style.header, $style.fade]">
-				<h1 :class="$style.h1"><span :class="$style.latin">Carousel</span>HataGoesのカルーセル</h1>
+				<h1 :class="$style.h1"><span :class="$style.latin">Carousel</span>Hatask ホームのカルーセル</h1>
 				<span :class="$style.saveState" role="status">{{ saving ? '保存しています…' : dirty ? '保存していない変更があります' : '保存しました' }}</span>
 				<button type="button" :class="[$style.save, $style.press]" :disabled="saving || !dirty" @click="save">保存</button>
 			</header>
@@ -383,7 +383,7 @@ async function save(): Promise<void> {
 
 onMounted(load);
 
-definePage(() => ({ title: 'HataGoesのカルーセル', icon: 'ti ti-carousel-horizontal', needWideArea: true }));
+definePage(() => ({ title: 'Hatask ホームのカルーセル', icon: 'ti ti-carousel-horizontal', needWideArea: true }));
 </script>
 
 <style lang="scss" module>

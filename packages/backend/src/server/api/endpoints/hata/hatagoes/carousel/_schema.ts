@@ -6,8 +6,9 @@
 // 旗鯖fork: HataGoes の「今日の窓」（カルーセル）の API の形。
 
 import {
+	HATAGOES_APPS_CAROUSEL_APPS, HATAGOES_APPS_CAROUSEL_COLORS, HATAGOES_APPS_CAROUSEL_MAX, HATAGOES_APPS_CAROUSEL_SHAPES,
 	HATAGOES_CAROUSEL_AUDIENCES, HATAGOES_CAROUSEL_BGS, HATAGOES_CAROUSEL_KINDS, HATAGOES_CAROUSEL_LIMITS,
-	HATAGOES_CAROUSEL_MAX_SLIDES, HATAGOES_CAROUSEL_POSITIONS, HATAGOES_CAROUSEL_TRANSITIONS,
+	HATAGOES_CAROUSEL_MAX_SLIDES, HATAGOES_CAROUSEL_POSITIONS, HATAGOES_CAROUSEL_TRANSITIONS, HATAGOES_SUPPORT_COMMUNITY_MAX,
 } from '@/core/hatagoes-carousel.js';
 
 const bool = { type: 'boolean', nullable: false } as const;
@@ -65,15 +66,61 @@ export const hatagoesCarouselSlideSchema = {
 	additionalProperties: false,
 } as const;
 
+// 旗鯖fork: Hatask 統合の段階④。スマホの Apps タブのカルーセルと、統合ホームの支援の欄。
+export const hatagoesAppsSlideSchema = {
+	type: 'object', nullable: false,
+	properties: {
+		id: { type: 'string', nullable: false, pattern: '^[A-Za-z0-9_-]{1,32}$' },
+		app: { type: 'string', nullable: false, enum: HATAGOES_APPS_CAROUSEL_APPS },
+		text: text(HATAGOES_CAROUSEL_LIMITS.appText),
+		color: { type: 'string', nullable: false, enum: HATAGOES_APPS_CAROUSEL_COLORS },
+		shape: { type: 'string', nullable: false, enum: HATAGOES_APPS_CAROUSEL_SHAPES },
+	},
+	required: ['id', 'app', 'text', 'color', 'shape'],
+	additionalProperties: false,
+} as const;
+
+export const hatagoesSupportColumnSchema = {
+	type: 'object', nullable: false,
+	properties: {
+		visible: bool,
+		community: {
+			type: 'array', nullable: false, maxItems: HATAGOES_SUPPORT_COMMUNITY_MAX,
+			items: {
+				type: 'object', nullable: false,
+				properties: { label: text(HATAGOES_CAROUSEL_LIMITS.communityLabel), url: text(HATAGOES_CAROUSEL_LIMITS.link) },
+				required: ['label', 'url'],
+				additionalProperties: false,
+			},
+		},
+		showStatus: bool,
+		benefitsButton: bool,
+	},
+	required: ['visible', 'community', 'showStatus', 'benefitsButton'],
+	additionalProperties: false,
+} as const;
+
+const appsArraySchema = { type: 'array', nullable: false, maxItems: HATAGOES_APPS_CAROUSEL_MAX, items: hatagoesAppsSlideSchema } as const;
+
+/** 管理の更新で受け取る形。apps と support は省略でき、省略したときは今の値を残す（HataGoes のカルーセルの管理画面はこの2つを送らない）。 */
 export const hatagoesCarouselConfigSchema = {
 	type: 'object', nullable: false,
 	properties: {
 		settings: hatagoesCarouselSettingsSchema,
 		greeting: hatagoesCarouselGreetingSchema,
 		slides: { type: 'array', nullable: false, maxItems: HATAGOES_CAROUSEL_MAX_SLIDES, items: hatagoesCarouselSlideSchema },
+		apps: appsArraySchema,
+		support: hatagoesSupportColumnSchema,
 	},
 	required: ['settings', 'greeting', 'slides'],
 	additionalProperties: false,
+} as const;
+
+/** 管理の取得・更新が返す形（いつも全部そろっている）。 */
+export const hatagoesCarouselConfigResSchema = {
+	...hatagoesCarouselConfigSchema,
+	properties: { ...hatagoesCarouselConfigSchema.properties, apps: appsArraySchema, support: hatagoesSupportColumnSchema },
+	required: ['settings', 'greeting', 'slides', 'apps', 'support'],
 } as const;
 
 export const hatagoesCarouselPublicSchema = {
@@ -85,6 +132,8 @@ export const hatagoesCarouselPublicSchema = {
 			type: 'array', nullable: false,
 			items: { type: 'object', nullable: false, properties: publicSlideProperties, required: publicSlideRequired },
 		},
+		apps: appsArraySchema,
+		support: hatagoesSupportColumnSchema,
 	},
-	required: ['settings', 'greeting', 'slides'],
+	required: ['settings', 'greeting', 'slides', 'apps', 'support'],
 } as const;
