@@ -102,6 +102,7 @@ async function mount() {
 	const app = createApp(SupportManager);
 	app.component('PageWithHeader', defineComponent({ setup: (_, { slots }) => () => h('main', [slots.default?.(), slots.footer?.()]) }));
 	app.component('SearchMarker', defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }));
+	app.component('MkA', defineComponent({ props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) }));
 	app.component('MkLoading', defineComponent({ setup: () => () => h('div', { role: 'status' }, '読み込み中') }));
 	app.component('MkAvatar', defineComponent({ props: ['user'], setup: props => () => h('span', { 'data-native-avatar': props.user.id }) }));
 	app.component('MkUserName', defineComponent({ props: ['user'], setup: props => () => h('strong', { 'data-native-user-name': props.user.id }, props.user.name) }));
@@ -160,6 +161,17 @@ afterEach(() => {
 });
 
 describe('コンパネのHatask支援管理', () => {
+	// 旗鯖fork: Hatask 統合の段階④。ホームの支援の欄はここではなく「Apps のカルーセル」で決めることを明記する（利用者の指摘 2026-11-18）。
+	test('ホームの支援の欄の設定場所を書き、Apps のカルーセルへのリンクを置く', async () => {
+		const { container } = await mount();
+		const note = container.querySelector<HTMLElement>('[data-support-home-column-note]')!;
+		expect(note.getAttribute('role')).toBe('note');
+		expect(note.textContent).toContain('ホームの「Server Support」の欄');
+		expect(note.textContent).toContain('コントロールパネルの「Apps のカルーセル」で設定します');
+		expect(note.querySelector('a')?.getAttribute('href')).toBe('/admin/hatask-apps-carousel');
+		expect(note.querySelector('a')?.textContent).toBe('Apps のカルーセルを開く');
+	});
+
 	test('Hatask上部ナビの支援情報ボタンを独立して切り替え、保存する', async () => {
 		const { container } = await mount();
 		const toggle = find<HTMLInputElement>(container, '[data-support-field="navButtonVisible"] input');

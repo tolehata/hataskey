@@ -5,13 +5,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { compileStyleAsync, parse } from '@vue/compiler-sfc';
-import { createApp, h, nextTick, reactive } from 'vue';
+import { createApp, h, nextTick, reactive, ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import HataskSupport from './HataskSupport.vue';
-import type { App } from 'vue';
+import type { App, Ref } from 'vue';
 import type { Mock } from 'vitest';
 import type { SupportSnapshot } from '@/utility/hatask-support.js';
 import { SUPPORT_POLICIES } from '@/utility/hatask-support.js';
+import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
@@ -72,9 +73,10 @@ afterEach(() => {
 
 async function flush(): Promise<void> { for (let index = 0; index < 12; index++) await nextTick(); }
 
-function mount(options: { theme?: string; mode?: 'light' | 'dark'; animations?: boolean } = {}) {
+function mount(options: { theme?: string; mode?: 'light' | 'dark'; animations?: boolean } = {}, wide?: Ref<boolean>) {
 	const props = reactive({ theme: 'akatsuki', mode: 'light' as 'light' | 'dark', animations: true, ...options });
 	const app = createApp({ setup: () => () => h(HataskSupport, props) });
+	if (wide) app.provide(HATA_GOES_HOST, { wide, active: ref(true), register: () => () => {}, changed: () => {} });
 	const container = window.document.createElement('div');
 	window.document.body.append(container);
 	app.mount(container);
@@ -103,6 +105,20 @@ function expectSingleAvailability(element: HTMLElement): void {
 }
 
 describe('Hatask support view', () => {
+	test('the mobile shell keeps the server name and restores the full heading on desktop', async () => {
+		const wide = ref(true);
+		const { container } = mount({}, wide);
+		await flush();
+		const heading = container.querySelector('header')!;
+		expect(heading.querySelector('h2')?.textContent).toBe('支援情報');
+		expect(heading.querySelector('p')?.textContent).toBe('この場所を、これからも。');
+		wide.value = false;
+		await nextTick();
+		expect(heading.textContent?.trim()).toBe('SUPPORT / 旗茶くんのサーバー');
+		wide.value = true;
+		await nextTick();
+		expect(heading.querySelector('h2')?.textContent).toBe('支援情報');
+	});
 	test.each(['akatsuki', 'koke', 'kisetsu', 'kashin', 'suri', 'hatakyu'].flatMap(theme => ['light', 'dark'].map(mode => ({ theme, mode: mode as 'light' | 'dark' }))))('$theme/$mode keeps the approved sections and actual user components', async props => {
 		const { container } = mount(props);
 		await flush();

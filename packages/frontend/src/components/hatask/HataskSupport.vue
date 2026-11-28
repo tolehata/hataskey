@@ -8,7 +8,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-else-if="error" :class="$style.empty" role="alert"><p>{{ copy.loadFailed }}</p><button type="button" :class="$style.secondaryButton" @click="load">{{ copy.retry }}</button></div>
 	<div v-else-if="!data?.configured || !data.settings" :class="$style.empty" data-section="unconfigured-support"><p>{{ copy.unconfiguredBefore }}<br>{{ copy.unconfiguredAfter }}</p></div>
 	<template v-else>
-		<header :class="$style.heading"><div><div :class="$style.kicker">SUPPORT / <span>{{ instance.name }}</span></div><h2>{{ copy.title }}</h2><p>{{ copy.tagline }}</p></div></header>
+		<header :class="$style.heading">
+			<div>
+				<div :class="$style.kicker">SUPPORT / <span>{{ instance.name }}</span></div>
+				<template v-if="showFullHeading"><h2>{{ copy.title }}</h2><p>{{ copy.tagline }}</p></template>
+			</div>
+		</header>
 		<section v-if="data.settings.bannerVisible" :class="$style.hero" :aria-label="copy.thanksLabel" data-section="thanks-banner">
 			<div :class="$style.heroCopy"><div :class="$style.eyebrow">THANK YOU FOR YOUR SUPPORT</div><h3 :class="$style.heroTitle" :data-default-title="defaultBannerTitle"><template v-if="defaultBannerTitle"><span :class="$style.heroTitlePart">{{ copy.defaultBannerFirst }}</span><wbr><span :class="$style.heroTitlePart">{{ copy.defaultBannerSecond }}</span></template><template v-else>{{ data.settings.bannerTitle }}</template></h3><p :class="$style.heroMessage">{{ data.settings.bannerMessage }}</p></div>
 			<div :class="$style.heroArt" aria-hidden="true"><img v-if="theme === 'hatakyu'" :src="heartHands" :class="$style.heroIllustration" alt="" width="168" height="168"><i v-else class="ti ti-heart-handshake" :class="$style.heroMark"></i></div>
@@ -70,7 +75,8 @@ import MkAvatar from '@/components/global/MkAvatar.vue';
 import MkUserName from '@/components/global/MkUserName.vue';
 import MkA from '@/components/global/MkA.vue';
 
-const goesMotion = !!inject(HATA_GOES_HOST, null);
+const host = inject(HATA_GOES_HOST, null);
+const goesMotion = !!host;
 const props = withDefaults(defineProps<{ theme: string; mode: 'light' | 'dark'; animations?: boolean }>(), { animations: true });
 const copy = i18n.ts._hata._hatask._support;
 type SupportData = Endpoints['hatask/support/show']['res'];
@@ -92,6 +98,7 @@ const benefitPanelEl = useTemplateRef('benefitPanelEl');
 const benefitGridEl = useTemplateRef('benefitGridEl');
 const benefitListId = `hatask-support-benefits-${useId()}`;
 const compact = ref(false);
+const showFullHeading = computed(() => host?.wide?.value ?? !compact.value);
 const expanded = ref(false);
 const benefitHeight = ref<number | null>(null);
 const isExpanded = computed(() => !compact.value || expanded.value || benefits.value.length <= 3);

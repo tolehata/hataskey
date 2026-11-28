@@ -16,6 +16,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<section class="_gaps_m">
 					<h2 :class="$style.heading"><i class="ti ti-heart-handshake" aria-hidden="true"></i> {{ copy.information }}</h2>
 					<p :class="$style.description">{{ copy.description }}</p>
+					<!-- 旗鯖fork: Hatask 統合の段階④。統合ホームの支援の欄はここではなく「Apps のカルーセル」で決める（保存先がカルーセルの設定のため） -->
+					<div :class="$style.elsewhere" role="note" data-support-home-column-note>
+						<i class="ti ti-info-circle" aria-hidden="true"></i>
+						<p>{{ copy.homeColumnNote }}</p>
+						<MkA to="/admin/hatask-apps-carousel" :class="$style.elsewhereLink">{{ copy.homeColumnLink }}<i class="ti ti-arrow-right" aria-hidden="true"></i></MkA>
+					</div>
 					<MkSwitch v-model="draft.enabled" data-support-field="enabled">
 						<template #label>{{ copy.enabled }}</template>
 						<template #caption>{{ copy.enabledCaption }}</template>
@@ -204,6 +210,8 @@ type Supporter = Misskey.Endpoints['admin/hatask/support/supporters']['res']['us
 
 const copy = {
 	title: '支援管理', information: '支援情報', description: 'Hataskの支援情報タブに表示する内容と、支援者を管理します',
+	homeColumnNote: 'ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「Apps のカルーセル」で設定します。支援中と出す相手は、ここで登録した支援者です。',
+	homeColumnLink: 'Apps のカルーセルを開く',
 	enabled: '支援情報を表示する', enabledCaption: 'OFFの間も設定・支援者の登録は保持されます。\n変更は保存後に反映されます',
 	navButtonVisible: 'Hatask上部ナビに支援情報を表示',
 	destination: '支援先', platform: '支援先の名前', url: '支援のURL', urlCaption: 'HTTPSのURLを指定します。\n空欄の場合は、支援情報が未設定の案内だけを表示します',
@@ -484,6 +492,32 @@ definePage({ title: copy.title, icon: 'ti ti-heart-handshake' });
 .section {
 	border-top: 1px solid var(--MI_THEME-divider);
 	padding-top: 24px;
+}
+
+.elsewhere {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: start;
+	gap: 4px 10px;
+	padding: 12px 14px;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: var(--MI-radius);
+	background: var(--MI_THEME-infoBg, var(--MI_THEME-panel));
+	color: var(--MI_THEME-fg);
+
+	> i { margin-top: 2px; color: var(--MI_THEME-accent); }
+	> p { margin: 0; font-size: 0.9em; line-height: 1.6; }
+}
+
+.elsewhereLink {
+	grid-column: 2;
+	justify-self: start;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--MI_THEME-accent);
+	font-weight: 700;
+	font-size: 0.9em;
 }
 
 .description,
