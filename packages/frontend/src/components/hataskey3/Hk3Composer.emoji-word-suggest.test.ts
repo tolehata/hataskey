@@ -58,6 +58,7 @@ async function confirm(ta: HTMLTextAreaElement, value: string) {
 	ta.dispatchEvent(new CompositionEvent('compositionend'));
 	await vi.advanceTimersByTimeAsync(1);
 }
+
 const key = (ta: HTMLTextAreaElement, k: string, init: KeyboardEventInit = {}) => ta.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
 
 describe('UI S の投稿欄で言葉から絵文字を提案する', () => {
