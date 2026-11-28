@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+   旗鯖fork(2026-11-26 段階8c): Hatady の PC のナビの2段目と、その下に開くメニューの共通の見た目（キャンバス HatadyPC の navSeg・ctxBtn・ctxGroup・dot・popBox・menuRow・railCheck）。
+   値はボードのまま。タイムライン・コレクション・管理の2段目で使う。 */
+
+/* 2段目の中身：まんなかに小さなカプセル、左右にボタン。開いたときに上から降りてくる（hdCtx .5s） */
+.ctx { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 2px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--hl-line); animation: hdlCtx .5s cubic-bezier(.2, .75, .2, 1) both; }
+.side { display: flex; align-items: center; justify-content: flex-start; gap: 4px; }
+.sideRight { justify-content: flex-end; }
+.ctx > .group { justify-self: center; }
+
+/* アイコンのボタン：開いているとき・絞り込み中は淡い色、絞り込み中は右上に点 */
+.ctxBtn { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); cursor: pointer; transition: background-color .3s, color .3s, transform .18s cubic-bezier(.2, .75, .2, 1), opacity .25s; }
+.ctxBtn[data-on='true'] { background: var(--hl-accent-soft); color: var(--hl-accent); }
+.dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 999px; background: var(--hl-accent); box-shadow: 0 0 0 2px var(--hl-panel); }
+
+/* 入れ子のカプセル：選んだものだけ名前が出る（タブと同じ動き）。主のタブと見分けるため、選択中は塗りではなく淡い色 */
+.group { display: flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--hl-line); border-radius: 999px; background: var(--hl-panel2); }
+.seg { flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 38px; min-width: 38px; padding: 0 9.5px; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color .4s cubic-bezier(.2, .75, .2, 1), color .4s, padding .45s cubic-bezier(.2, .75, .2, 1), transform .18s cubic-bezier(.2, .75, .2, 1); }
+.seg > svg { flex: none; }
+.seg[aria-checked='true'] { padding: 0 13px 0 10px; background: var(--hl-accent-soft); color: var(--hl-accent); }
+
+/* ナビの下に開くメニュー（HataFeed と同じ形）。左のボタンは左下、右のボタンは右下に開く */
+.pop { position: absolute; top: calc(100% + 8px); z-index: 40; box-sizing: border-box; max-height: calc(100vh - 150px); overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; padding: 6px; border: 1px solid var(--hl-line2); border-radius: 18px; background: var(--hl-panel); color: var(--hl-text); box-shadow: 0 18px 40px rgba(0, 0, 0, .28); animation: hdlDrop .5s cubic-bezier(.2, .75, .2, 1) both; }
+.pop::-webkit-scrollbar { display: none; }
+.popLeft { left: 0; }
+.popRight { right: 0; }
+.popHead { margin: 4px 2px 0; font-size: 12px; font-weight: 700; color: var(--hl-muted); line-height: 1.5; }
+.menuRow { flex: none; display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; height: 42px; padding: 0 10px; border: 0; border-radius: 12px; background: transparent; color: var(--hl-text); font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; transition: background-color .3s, color .3s, box-shadow .3s; }
+.menuRow:hover { box-shadow: inset 0 0 0 1px var(--hl-line2); }
+.menuRow > svg { flex: none; }
+.menuRow[aria-checked='true'] { background: var(--hl-accent-soft); color: var(--hl-accent); font-weight: 700; }
+.check { margin-left: auto; opacity: 0; transition: opacity .3s; }
+.menuRow[aria-checked='true'] > .check { opacity: 1; }
+/* 選ぶチップ（状態・公開範囲・活動など） */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { flex: none; display: flex; align-items: center; gap: 5px; box-sizing: border-box; height: 36px; padding: 0 12px; border: 1px solid var(--hl-line); border-radius: 999px; background: var(--hl-panel2); color: var(--hl-text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background-color .3s, color .3s, border-color .3s; }
+.chip[aria-checked='true'] { border-color: var(--hl-accent); background: var(--hl-accent-soft); color: var(--hl-accent); }
+.field { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; padding: 0 10px; border: 1px solid var(--hl-line); border-radius: 12px; background: var(--hl-panel2); color: var(--hl-text); font: inherit; font-size: 14px; }
+
+:is(.ctxBtn, .seg):hover { opacity: .92; }
+:is(.ctxBtn, .seg):active { transform: scale(.95); }
+:is(.ctxBtn, .seg, .menuRow, .chip, .field):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+
+@keyframes hdlCtx { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes hdlDrop { from { opacity: 0; transform: translateY(-12px) scale(.98); } to { opacity: 1; transform: none; } }
+:global([data-motion='false']) :is(.ctxBtn, .seg, .menuRow, .chip, .check) { transition: none; }
+:global([data-motion='false']) :is(.pop, .ctx) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+	:is(.ctxBtn, .seg, .menuRow, .chip, .check) { transition: none; }
+	.pop, .ctx { animation: none; }
+}
+
+/* コレクションの状態・並び順のチップ（ボードの chip：選んでいないときは輪郭だけ） */
+.chipQuiet { padding: 0 13px; background: transparent; color: var(--hl-sub); }
+.statusGroup { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--hl-line); }
+.statusHead { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--hl-muted); }
+/* 絞り込みと並び順 */
+.search { position: relative; display: flex; align-items: center; }
+.search > svg { position: absolute; left: 14px; color: var(--hl-muted); pointer-events: none; }
+.search > input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 16px 0 40px; border: 1px solid var(--hl-line); border-radius: 999px; background: var(--hl-panel2); color: var(--hl-text); font: inherit; font-size: 14px; }
+.search > input:focus { outline: none; box-shadow: 0 0 0 2px var(--hl-accent); }
+.search > input::-webkit-search-cancel-button { display: none; }
+.switches { display: flex; flex-direction: column; gap: 2px; }
+.accentIcon { flex: none; color: var(--hl-accent); }
+.menuRow[data-switch] { background: transparent; color: var(--hl-text); font-weight: 500; }
+.grow { flex: 1; text-align: left; }
+.track { flex: none; display: flex; box-sizing: border-box; width: 38px; height: 22px; padding: 2px; border-radius: 999px; background: var(--hl-line2); transition: background-color .3s; }
+.track > span { width: 18px; height: 18px; border-radius: 999px; background: var(--hl-panel); transition: transform .3s cubic-bezier(.2, .75, .2, 1); }
+.track[data-on='true'] { background: var(--hl-accent); }
+.track[data-on='true'] > span { background: var(--hl-on-accent); transform: translateX(16px); }
+.orders { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; border: 1px solid var(--hl-line); border-radius: 999px; background: var(--hl-panel2); }
+.orders > button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.orders > button[aria-checked='true'] { background: var(--hl-accent-soft); color: var(--hl-accent); font-weight: 700; }
+.adv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adv > label { min-width: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--hl-muted); }
+.advActions { display: flex; gap: 6px; }
+.ghost { flex: 1; height: 40px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; font-size: 13px; cursor: pointer; }
+.solid { flex: 1; height: 40px; border: 0; border-radius: 999px; background: var(--hl-accent); color: var(--hl-on-accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+:is(.orders > button, .ghost, .solid):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+:global([data-motion='false']) :is(.track, .track > span) { transition: none; }
+@media (prefers-reduced-motion: reduce) { .track, .track > span { transition: none; } }
