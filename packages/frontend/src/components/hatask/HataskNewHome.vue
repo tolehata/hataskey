@@ -2238,6 +2238,8 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	border-radius: 12px;
 	background: var(--hl-bg);
 
+	// 旗鯖fork(2026-11-29): PC の5列では1つが 29px ほどしか無く、ボタンの余白で「15／分」と2行に折れていた。余白を無くして1行に収める
+	.mode { padding: 0; white-space: nowrap; }
 	.mode:disabled { opacity: 0.45; cursor: default; }
 }
 
