@@ -77,3 +77,39 @@ test('the form owns the size query and renders one group for each grid area', ()
 	expect(groups.find(group => hasClass(group, 'colSettings'))?.loc.source).toContain('@click="addExpression"');
 	expect(groups.find(group => hasClass(group, 'colSpecial'))?.loc.source).toContain('@click="chooseNotifyImage"');
 });
+
+// 旗鯖fork(マスコットの吹き出し調整窓): 窓で開いた広い画面(3列)では、列ごとに窓の高さいっぱいでスクロールする。
+test('in the modal, the three wide columns fill the window height and scroll one by one', () => {
+	const root = Array.from(elements(descriptor.template?.ast?.children ?? [])).find(node => hasClass(node, 'root'));
+	expect(root?.props.some(prop => prop.type === 7 && prop.name === 'bind' && prop.arg?.loc.source === 'data-fill' && prop.exp?.loc.source === '!embedded')).toBe(true);
+	const found: Record<string, Record<string, string>> = {};
+	css.walkAtRules('container', atRule => {
+		if (!/min-width:\s*1100px/u.test(atRule.params)) return;
+		atRule.walkRules(rule => {
+			for (const [name, selector] of Object.entries({
+				layout: `.${classes.root}[data-fill="true"] .${classes.layout}`,
+				columns: [classes.colPreview, classes.colSettings, classes.colCharacters, classes.colSpecial].map(c => `.${classes.root}[data-fill="true"] .${c}`).join(', '),
+			})) {
+				// SCSS は属性値の引用符を外すので、引用符を除いて比べる
+				if (rule.selector.replace(/\s+/gu, ' ').replaceAll('"', '') !== selector.replaceAll('"', '')) continue;
+				found[name] = {};
+				rule.walkDecls(declaration => { found[name][declaration.prop] = declaration.value; });
+			}
+		});
+	});
+	expect(found.layout).toEqual(expect.objectContaining({ height: 'calc(100cqh - 40px)', 'grid-template-rows': 'minmax(0, max-content) minmax(0, 1fr)' }));
+	expect(found.columns).toEqual(expect.objectContaining({ 'max-height': '100%', 'overflow-y': 'auto', 'min-height': '0', 'box-sizing': 'border-box' }));
+});
+
+// 旗鯖fork(マスコットの吹き出し調整窓): 列の高さを固定しても、プレビュー列の中身は縮めずに列をスクロールさせる
+// (縮むとプレビューの枠が潰れ、舞台が小さくなる)。
+test('the preview column children keep their height when the column is height-limited', () => {
+	const shrink: Record<string, string> = {};
+	for (const name of ['previewStageWrap', 'adjustOpenBtn', 'previewMeta']) {
+		css.walkRules(`.${classes[name]}`, rule => {
+			if (rule.parent?.type === 'atrule') return;
+			rule.walkDecls('flex-shrink', declaration => { shrink[name] = declaration.value; });
+		});
+	}
+	expect(shrink).toEqual({ previewStageWrap: '0', adjustOpenBtn: '0', previewMeta: '0' });
+});

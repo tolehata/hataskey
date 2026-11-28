@@ -27,7 +27,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</span>
 	</template>
 
-	<div :class="$style.root">
+	<!-- 旗鯖fork(マスコットの吹き出し調整窓): data-fill = 窓(MkModalWindow)の中。広い画面で3列を窓の高さにそろえる -->
+	<div :class="$style.root" :data-fill="!embedded">
 		<div v-if="loading" :class="$style.loading">{{ copy.loading }}</div>
 
 		<!-- 旗鯖fork: マスコット機能がロールで許可されていないユーザー向けの案内。設定内容は一切出さない。 -->
@@ -98,21 +99,75 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			<!-- ===== プレビュー(吹き出し位置をドラッグで調整) ===== -->
 			<div :class="[$style.preview, $style.colPreview]">
+				<!-- 旗鯖fork(マスコットの吹き出し調整窓): 「大きく開いて調整」の間だけ、プレビューと操作を丸ごと body 直下の大きな窓へ移す。
+				     ⚠️Teleport の disabled 切替なので作り直さない(ドラッグ・目の追従・大きさの監視はそのまま動く)。
+				     閉じている間の包みは display: contents で、今の並びを変えない。 -->
+				<Teleport to="body" :disabled="!bubbleAdjustOpen">
+				<div
+					:class="bubbleAdjustOpen ? $style.adjustOverlay : $style.adjustInline"
+					:style="bubbleAdjustOpen ? { zIndex: bubbleAdjustZ } : undefined"
+					:role="bubbleAdjustOpen ? 'dialog' : undefined"
+					:aria-modal="bubbleAdjustOpen ? 'true' : undefined"
+					:aria-label="bubbleAdjustOpen ? copy.bubbleAdjustTitle : undefined"
+					:data-bubble-adjust-window="bubbleAdjustOpen ? '' : undefined"
+				>
+				<div :class="bubbleAdjustOpen ? $style.adjustPanel : $style.adjustInline">
+				<div v-if="bubbleAdjustOpen" :class="$style.adjustHead">
+					<div :class="$style.adjustTitleWrap">
+						<div :class="$style.adjustTitle"><i class="ti ti-arrows-move"></i> {{ copy.bubbleAdjustTitle }}</div>
+						<div :class="$style.adjustHint">{{ copy.bubbleAdjustHint }}</div>
+					</div>
+					<div :class="$style.adjustActions">
+						<button type="button" :class="$style.adjustCancel" data-bubble-adjust-cancel @click="cancelBubbleAdjust">{{ copy.bubbleAdjustCancel }}</button>
+						<button type="button" :class="$style.adjustDone" data-bubble-adjust-done @click="finishBubbleAdjust">{{ copy.bubbleAdjustDone }}</button>
+					</div>
+				</div>
+				<div :class="bubbleAdjustOpen ? $style.adjustBody : $style.adjustInline">
 				<div ref="previewViewportEl" :class="$style.previewStageWrap">
-					<div ref="stageWrapEl" :class="$style.previewStage" :style="{ transform: `scale(${previewScale})` }">
+					<!-- 旗鯖fork(マスコットの瞳の編集を落ち着かせる): プレビューの再生/一時停止(開いたときは止まっている) -->
+					<button type="button" :class="$style.previewPauseBtn" data-preview-pause :aria-pressed="previewPaused" :aria-label="previewPaused ? copy.previewPlay : copy.previewPause" :title="previewPaused ? copy.previewPlay : copy.previewPause" @click="previewPaused = !previewPaused"><i :class="previewPaused ? 'ti ti-player-play' : 'ti ti-player-pause'"></i> {{ previewPaused ? copy.previewPlay : copy.previewPause }}</button>
+					<div ref="stageWrapEl" :class="$style.previewStage" :style="{ transform: `scale(${previewScale})` }" data-preview-stage :data-preview-playing="String(previewPlaying)">
 						<template v-if="previewExpression">
-							<img :src="previewExpression.url" :style="{ '--htk-motion-i': String(previewExpression.motionIntensity ?? 1) }" :class="[$style.previewImg, previewExpression.motion==='bounce' ? $style.motionBounce : previewExpression.motion==='shake' ? $style.motionShake : previewExpression.motion==='sway' ? $style.motionSway : previewExpression.motion==='spin' ? $style.motionSpin : '']" :alt="previewExpression.label" draggable="false" />
+							<img ref="previewImgEl" :src="previewExpression.url" :style="{ '--htk-motion-i': String(previewExpression.motionIntensity ?? 1) }" :class="[$style.previewImg, previewMotionClass, previewPupils.some(p => p.order === 'back') && $style.previewImgOverEye]" :alt="previewExpression.label" draggable="false" @load="measurePreviewArt" />
+							<!-- 旗鯖fork(マスコットの瞳を増やす): 瞳ごとに置いた瞳と可動域(瞳のある表情だけ。無い表情の DOM は今のまま)。
+							     箱は立ち絵の枠と同じ大きさ・同じ動きで、瞳は箱に対する割合で置く(今までの1枚重ねは大きさ100%・真ん中)。 -->
+							<template v-for="layer in pupilLayers" :key="layer">
+								<div v-if="previewPupils.some(p => p.order === layer && p.url)" :class="[$style.previewPupil, layer === 'back' && $style.previewPupilBack, previewMotionClass]" :style="{ ...previewArtStyle, '--htk-motion-i': String(previewExpression.motionIntensity ?? 1) }">
+									<template v-for="(p, i) in previewPupils" :key="i">
+										<div v-if="p.order === layer && p.url" :class="$style.previewPupilItem" :style="previewPupilItemStyle(p, i)" data-mascot-pupil>
+											<img :src="p.url" :style="p.flip ? { transform: 'scaleX(-1)' } : undefined" alt="" draggable="false"/>
+										</div>
+									</template>
+								</div>
+							</template>
+							<!-- 旗鯖fork(マスコットの瞳の編集を落ち着かせる): 瞳そのもの(四角)をつかんで動かす。選んでいる瞳を最後に描く＝重なったら上でつかまれる。
+							     可動域の表示を消しても、つかむ所(透明の四角)は残す。 -->
+							<svg v-if="previewPupils.length > 0" :class="$style.previewEyeGuide" :style="previewArtStyle" :viewBox="`0 0 ${Math.max(1, previewArtBox.width)} ${Math.max(1, previewArtBox.height)}`" aria-hidden="true">
+								<g v-for="guide in pupilGuides" :key="guide.index" :class="guide.index === selectedPupilIndex ? $style.eyeGuideOn : $style.eyeGuideOff">
+									<template v-if="eyeGuideShown">
+										<rect :x="(guide.pupil.x - guide.pupil.size / 2) * previewArtBox.width" :y="(guide.pupil.y - guide.pupil.size / 2) * previewArtBox.height" :width="guide.pupil.size * previewArtBox.width" :height="guide.pupil.size * previewArtBox.height" :class="$style.eyeGuideBox"/>
+										<ellipse :cx="pupilGaze(guide.pupil).cx * previewArtBox.width" :cy="pupilGaze(guide.pupil).cy * previewArtBox.height" :rx="Math.max(0.5, guide.pupil.rangeX * previewArtBox.width)" :ry="Math.max(0.5, guide.pupil.rangeY * previewArtBox.width)" :class="$style.eyeGuideRing"/>
+										<path :d="`M${guide.pupil.x * previewArtBox.width - 4} ${guide.pupil.y * previewArtBox.height}h8M${guide.pupil.x * previewArtBox.width} ${guide.pupil.y * previewArtBox.height - 4}v8`" :class="$style.eyeGuideCross"/>
+									</template>
+									<rect :x="guide.pupil.x * previewArtBox.width - guide.hitW / 2" :y="guide.pupil.y * previewArtBox.height - guide.hitH / 2" :width="guide.hitW" :height="guide.hitH" :class="$style.eyeGuideHit" :data-pupil-handle="guide.index" @pointerdown="onPupilHandlePointerDown(guide.index, $event)"/>
+								</g>
+							</svg>
 							<!-- 吹き出し(ドラッグで位置調整。位置は表情ごとに保存) -->
-							<div
-								:class="[$style.previewBubble, draggingBubble && $style.previewBubbleDragging]"
-								:data-tail="bubbleTail"
+							<!-- 旗鯖fork(マスコットのパワーアップ): フローティングと同じ MkMascotBubble で描く(形・見た目・動きも同じに見える) -->
+							<MkMascotBubble
+								:class="draggingBubble && $style.previewBubbleDragging"
+								:text="previewReplayHidden ? '' : (previewPhraseText || copy.phrase)"
+								:placeholder="!previewPhraseText"
+								:shape="previewBubbleShape"
+								:tail="bubbleTail"
+								:bubbleStyle="activeChar?.bubbleStyle ?? defaultBubbleStyle"
+								:animate="previewBubbleAnimate"
+								interactive
 								:style="bubbleStyle"
 								@pointerdown="onBubblePointerDown"
 							>
-								<span v-if="previewPhraseText">{{ previewPhraseText }}</span>
-								<span v-else :class="$style.bubblePlaceholder">{{ copy.phrase }}</span>
 								<span :class="$style.bubbleGrip" :title="copy.dragPositionTitle"><i class="ti ti-arrows-move"></i></span>
-							</div>
+							</MkMascotBubble>
 							<!-- ？小吹き出し(疑問トグルON時。ドラッグで位置調整) -->
 							<div
 								v-if="previewExpression.questionEnabled"
@@ -136,6 +191,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 				</div>
+				<button v-if="!bubbleAdjustOpen && previewExpression" type="button" :class="$style.adjustOpenBtn" data-bubble-adjust-open @click="openBubbleAdjust"><i class="ti ti-arrows-maximize"></i> {{ copy.bubbleAdjustOpen }}</button>
 				<div :class="$style.previewMeta">
 					<div v-if="showName && activeChar?.name" :class="$style.previewName">{{ activeChar.name }}</div>
 					<div v-if="previewExpression" :class="$style.previewHint">{{ copyx.previewHint({ label: previewExpression.label || copy.unnamed }) }}</div>
@@ -157,6 +213,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<button v-for="option in tailOptions" :key="option.value" type="button" :class="$style.tailBtn" :data-active="bubbleTail === option.value" :aria-pressed="bubbleTail === option.value" @click="setBubbleTail(option.value)">{{ option.label }}</button>
 							</div>
 						</div>
+						<!-- 旗鯖fork(マスコットのパワーアップ): 吹き出しの形(表情ごと) -->
+						<div :class="$style.bubbleCtrlRow" style="align-items:flex-start">
+							<span :class="$style.bubbleCtrlLabel" style="padding-top:6px">{{ copy.bubbleShape }}</span>
+							<div :class="$style.shapePick" role="group" :aria-label="copy.bubbleShape">
+								<button v-for="option in shapeOptions" :key="option.value" type="button" :class="$style.shapeBtn" :data-bubble-shape="option.value" :aria-pressed="previewBubbleShape === option.value" @click="setBubbleShape(option.value)">
+									<svg viewBox="-16 -14 76 50" aria-hidden="true"><g :class="$style.shapeIcon"><path :d="option.body"/><path :d="option.tail"/></g></svg>
+									<span>{{ option.label }}</span>
+								</button>
+							</div>
+						</div>
+						<div :class="$style.bubbleCtrlRow">
+							<span :class="$style.bubbleCtrlLabel"></span>
+							<button type="button" :class="$style.textBtn" data-apply-shape-all @click="applyShapeToAll">{{ copy.applyShapeToAll }}</button>
+						</div>
 						<div :class="$style.qDivider"></div>
 						<div :class="$style.bubbleCtrlRow">
 							<span :class="$style.bubbleCtrlLabel">{{ copy.questionBubble }}</span>
@@ -174,6 +244,80 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</div>
 							</div>
 							<div :class="$style.qHint">{{ copy.questionDragHint }}</div>
+						</template>
+						<!-- 旗鯖fork(マスコットのパワーアップ): 目の追従(通常の表情だけ。専用表情は正面のまま) -->
+						<template v-if="previewIsExpression">
+							<div :class="$style.qDivider"></div>
+							<div :class="$style.bubbleCtrlRow">
+								<span :class="$style.bubbleCtrlLabel">{{ copy.eyeFollow }}</span>
+								<button :class="[$style.sw, previewPupils.length > 0 && $style.swOn]" data-eye-toggle :aria-pressed="previewPupils.length > 0" :aria-label="copy.eyeFollow" @click="toggleEye"></button>
+							</div>
+							<template v-if="selectedPupil">
+								<!-- 旗鯖fork(マスコットの瞳を増やす): 瞳の一覧(選んだ瞳の値を下の操作で変える)と、コピー・追加・削除 -->
+								<div :class="$style.bubbleCtrlRow" style="align-items:flex-start">
+									<span :class="$style.bubbleCtrlLabel" style="padding-top:4px">{{ copy.pupilList }}</span>
+									<div :class="$style.pupilTabs" role="group" :aria-label="copy.pupilList">
+										<button v-for="(p, i) in previewPupils" :key="i" type="button" :class="$style.pupilTab" data-pupil-tab :aria-pressed="i === selectedPupilIndex" @click="selectedPupilIdx = i">
+											<span :class="$style.pupilTabThumb"><img v-if="p.url" :src="p.url" :style="p.flip ? { transform: 'scaleX(-1)' } : undefined" alt=""/></span>
+											{{ copyx.pupilNumber({ n: i + 1 }) }}
+										</button>
+									</div>
+								</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel"></span>
+									<div :class="$style.pupilActions">
+										<button type="button" :class="$style.tailBtn" data-pupil-copy="plain" :disabled="previewPupils.length >= maxPupils" @click="copySelectedPupil(false)"><i class="ti ti-copy"></i> {{ copy.pupilCopyPlain }}</button>
+										<button type="button" :class="$style.tailBtn" data-pupil-copy="mirror" :disabled="previewPupils.length >= maxPupils" @click="copySelectedPupil(true)"><i class="ti ti-flip-vertical"></i> {{ copy.pupilCopyMirror }}</button>
+										<button type="button" :class="$style.tailBtn" data-pupil-add :disabled="previewPupils.length >= maxPupils" @click="addPupil"><i class="ti ti-plus"></i> {{ copy.pupilAdd }}</button>
+										<button type="button" :class="$style.tailBtn" data-pupil-remove :disabled="previewPupils.length <= 1" @click="removeSelectedPupil"><i class="ti ti-trash"></i> {{ copy.pupilRemove }}</button>
+									</div>
+								</div>
+								<div :class="$style.qHint">{{ copyx.pupilLimitHint({ max: maxPupils }) }}</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel">{{ copy.eyeImage }}</span>
+									<div :class="$style.eyePick">
+										<div :class="$style.eyeThumb"><img v-if="selectedPupil.url" :src="selectedPupil.url" alt=""/></div>
+										<button type="button" :class="$style.tailBtn" data-pupil-image @click="chooseEyeImage">{{ copy.chooseFromDrive }}</button>
+									</div>
+								</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel">{{ copy.pupilSize }}</span>
+									<input type="range" min="0.02" max="1" step="0.01" :value="selectedPupil.size" data-pupil-size :class="$style.bubbleRange" @input="setEyeNumber('size', $event, 0.02, 1)"/>
+									<span :class="$style.rangeVal">{{ Math.round(selectedPupil.size * 100) }}%</span>
+								</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel">{{ copy.pupilFlip }}</span>
+									<button :class="[$style.sw, selectedPupil.flip && $style.swOn]" data-pupil-flip :aria-pressed="selectedPupil.flip" :aria-label="copy.pupilFlip" @click="setEyeField('flip', !selectedPupil.flip)"></button>
+								</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel">{{ copy.eyeOrder }}</span>
+									<div :class="$style.tailToggle" role="group" :aria-label="copy.eyeOrder">
+										<button type="button" :class="$style.tailBtn" data-eye-order="front" :data-active="selectedPupil.order === 'front'" :aria-pressed="selectedPupil.order === 'front'" @click="setEyeField('order', 'front')">{{ copy.eyeOrderFront }}</button>
+										<button type="button" :class="$style.tailBtn" data-eye-order="back" :data-active="selectedPupil.order === 'back'" :aria-pressed="selectedPupil.order === 'back'" @click="setEyeField('order', 'back')">{{ copy.eyeOrderBack }}</button>
+									</div>
+								</div>
+								<div :class="$style.qHint">{{ selectedPupil.order === 'front' ? copy.eyeOrderFrontHint : copy.eyeOrderBackHint }}</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel">{{ copy.eyeRangeX }}</span>
+									<input type="range" min="0" max="0.15" step="0.005" :value="selectedPupil.rangeX" data-eye-range="x" :class="$style.bubbleRange" @input="setEyeNumber('rangeX', $event, 0, 0.15)"/>
+									<span :class="$style.rangeVal">{{ (selectedPupil.rangeX * 100).toFixed(1) }}%</span>
+								</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel">{{ copy.eyeRangeY }}</span>
+									<input type="range" min="0" max="0.15" step="0.005" :value="selectedPupil.rangeY" data-eye-range="y" :class="$style.bubbleRange" @input="setEyeNumber('rangeY', $event, 0, 0.15)"/>
+									<span :class="$style.rangeVal">{{ (selectedPupil.rangeY * 100).toFixed(1) }}%</span>
+								</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel">{{ copy.eyeSmooth }}</span>
+									<input type="range" min="0" max="1" step="0.05" :value="selectedPupil.smooth" data-eye-smooth :class="$style.bubbleRange" @input="setEyeNumber('smooth', $event, 0, 1)"/>
+									<span :class="$style.rangeVal">{{ selectedPupil.smooth <= 0.05 ? copy.eyeSmoothFast : selectedPupil.smooth >= 0.8 ? copy.eyeSmoothSlow : copy.eyeSmoothNormal }}</span>
+								</div>
+								<div :class="$style.bubbleCtrlRow">
+									<span :class="$style.bubbleCtrlLabel">{{ copy.eyeShowGuide }}</span>
+									<button :class="[$style.sw, eyeGuideShown && $style.swOn]" :aria-pressed="eyeGuideShown" :aria-label="copy.eyeShowGuide" @click="eyeGuideShown = !eyeGuideShown"></button>
+								</div>
+								<div :class="$style.qHint">{{ copy.pupilGuideHint }}</div>
+							</template>
 						</template>
 					</div>
 					<div v-if="(activeChar?.phrases?.length ?? 0) > 0 || activeChar?.notifyExpression || activeChar?.birthdayExpression" :class="$style.previewChipsWrap">
@@ -207,6 +351,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 				</div>
+				</div>
+				</div>
+				</div>
+				</Teleport>
 			</div>
 
 			<div :class="$style.colSettings">
@@ -269,9 +417,81 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<input type="color" :value="displaySettings.floatingBackdropColor || '#000000'" @input="setBackdropColor($event)" :class="$style.backdropColor" />
 					</div>
 					<div :class="$style.desc" style="margin-top:6px;margin-bottom:0">{{ copy.floatingBackdropDescription }}</div>
+					<!-- 旗鯖fork(マスコットのパワーアップ): 立ち絵のくっきり縁(端末共通の表示設定。既定は太さ0＝無し) -->
+					<div :class="$style.subDivider"></div>
+					<div :class="$style.row">
+						<span>{{ copy.outlineWidth }}</span>
+						<span :class="$style.durationCtrl">
+							<input type="range" min="0" max="6" step="0.5" :value="displaySettings.floatingOutlineWidth ?? 0" data-display="floatingOutlineWidth" @input="setDisplayNumber('floatingOutlineWidth', $event, 0, 6, 0)" />
+							<span :class="$style.backdropVal">{{ displaySettings.floatingOutlineWidth ?? 0 }}px</span>
+						</span>
+					</div>
+					<div :class="$style.row">
+						<span>{{ copy.outlineColor }}</span>
+						<input type="color" :value="displaySettings.floatingOutlineColor || '#ffffff'" data-display="floatingOutlineColor" :class="$style.backdropColor" @input="setDisplayColor('floatingOutlineColor', $event, '#ffffff')" />
+					</div>
+					<div :class="$style.desc" style="margin-top:6px;margin-bottom:0">{{ copy.outlineDescription }}</div>
+				</div>
+
+				<!-- 旗鯖fork(マスコットのパワーアップ): 目の追従(全体。端末共通の表示設定) -->
+				<div :class="$style.card">
+					<div :class="$style.label">{{ copy.eyeFollow }}</div>
+					<div :class="$style.desc">{{ copy.eyeFollowCardDescription }}</div>
+					<div :class="$style.row"><span>{{ copy.eyeFollowDesktop }}</span><button :class="[$style.sw, displaySettings.eyeFollowDesktop !== false && $style.swOn]" data-display="eyeFollowDesktop" :aria-pressed="displaySettings.eyeFollowDesktop !== false" @click="toggleDisplayDefaultOn('eyeFollowDesktop')"></button></div>
+					<div :class="$style.row"><span>{{ copy.eyeFollowMobile }}</span><button :class="[$style.sw, displaySettings.eyeFollowMobile !== false && $style.swOn]" data-display="eyeFollowMobile" :aria-pressed="displaySettings.eyeFollowMobile !== false" @click="toggleDisplayDefaultOn('eyeFollowMobile')"></button></div>
+					<div :class="$style.row">
+						<span>{{ copy.eyeReturn }}</span>
+						<span :class="$style.durationCtrl"><input type="number" min="1" max="30" :value="displaySettings.eyeReturnSec ?? 3" data-display="eyeReturnSec" :class="$style.durationInput" @input="setDisplayNumber('eyeReturnSec', $event, 1, 30, 3, true)" /> {{ copy.seconds }}</span>
+					</div>
+					<div :class="$style.desc" style="margin-top:6px;margin-bottom:0">{{ copy.eyeReducedMotionNote }}</div>
 				</div>
 
 			<template v-if="activeChar">
+				<!-- 旗鯖fork(マスコットのパワーアップ): 吹き出しの見た目(キャラ共通) -->
+				<div :class="$style.card">
+					<div :class="$style.cardHead">
+						<span :class="$style.label">{{ copy.bubbleLook }}</span>
+						<button type="button" :class="$style.idlePreset" data-bubble-replay @click="replayPreviewMotion"><i class="ti ti-player-play"></i> {{ copy.replayMotion }}</button>
+					</div>
+					<div :class="$style.desc">{{ copy.bubbleLookDescription }}</div>
+					<div :class="$style.row">
+						<span>{{ copy.bubbleBorderWidth }}</span>
+						<span :class="$style.durationCtrl">
+							<input type="range" min="0" max="4" step="0.5" :value="activeChar.bubbleStyle.borderWidth" data-bubble-style="borderWidth" @input="setBubbleStyleNumber('borderWidth', $event, 0, 4)" />
+							<span :class="$style.backdropVal">{{ activeChar.bubbleStyle.borderWidth }}px</span>
+						</span>
+					</div>
+					<div v-for="key in (['borderColor', 'bgColor'] as const)" :key="key" :class="$style.row">
+						<span>{{ key === 'borderColor' ? copy.bubbleBorderColor : copy.bubbleBgColor }}</span>
+						<span :class="$style.colorRow" style="margin-top:0">
+							<span v-if="!activeChar.bubbleStyle[key]" :class="$style.colorLabel">{{ copy.followTheme }}</span>
+							<input type="color" :value="activeChar.bubbleStyle[key] || (key === 'borderColor' ? '#dfdfdf' : '#f6f9ff')" :data-bubble-style="key" :class="$style.colorInput" @input="setBubbleStyleColor(key, $event)" />
+							<button v-if="activeChar.bubbleStyle[key]" :class="$style.colorClear" :data-bubble-style-clear="key" :title="copy.restoreDefault" @click="clearBubbleStyleColor(key)"><i class="ti ti-x"></i></button>
+						</span>
+					</div>
+					<div :class="$style.row"><span>{{ copy.bubbleShadow }}</span><button :class="[$style.sw, activeChar.bubbleStyle.shadow && $style.swOn]" data-bubble-style="shadow" :aria-pressed="activeChar.bubbleStyle.shadow" @click="setBubbleStyle('shadow', !activeChar.bubbleStyle.shadow)"></button></div>
+					<div :class="$style.subDivider"></div>
+					<div :class="$style.row" style="flex-wrap:wrap;gap:6px">
+						<span>{{ copy.bubbleEnter }}</span>
+						<span :class="[$style.idlePresets, $style.idlePresetsWrap]">
+							<button v-for="option in enterOptions" :key="option.value" :class="[$style.idlePreset, activeChar.bubbleStyle.enter === option.value && $style.idlePresetOn]" :data-bubble-enter="option.value" :aria-pressed="activeChar.bubbleStyle.enter === option.value" @click="setBubbleStyle('enter', option.value)">{{ option.label }}</button>
+						</span>
+					</div>
+					<div :class="$style.row" style="flex-wrap:wrap;gap:6px">
+						<span>{{ copy.bubbleExit }}</span>
+						<span :class="[$style.idlePresets, $style.idlePresetsWrap]">
+							<button v-for="option in exitOptions" :key="option.value" :class="[$style.idlePreset, activeChar.bubbleStyle.exit === option.value && $style.idlePresetOn]" :data-bubble-exit="option.value" :aria-pressed="activeChar.bubbleStyle.exit === option.value" @click="setBubbleStyle('exit', option.value)">{{ option.label }}</button>
+						</span>
+					</div>
+					<div :class="$style.row" style="flex-wrap:wrap;gap:6px">
+						<span>{{ copy.bubbleSpeed }}</span>
+						<span :class="[$style.idlePresets, $style.idlePresetsWrap]">
+							<button v-for="option in speedOptions" :key="option.value" :class="[$style.idlePreset, activeChar.bubbleStyle.speed === option.value && $style.idlePresetOn]" :data-bubble-speed="option.value" :aria-pressed="activeChar.bubbleStyle.speed === option.value" @click="setBubbleStyle('speed', option.value)">{{ option.label }}</button>
+						</span>
+					</div>
+					<div :class="$style.desc" style="margin-top:6px;margin-bottom:0">{{ copy.bubbleMotionDescription }}</div>
+				</div>
+
 				<!-- 立ち絵 -->
 				<div :class="$style.card">
 					<div :class="$style.cardHead">
@@ -348,6 +568,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div><!-- /colSettings(中央) -->
 
 				<div v-if="activeChar" :class="$style.colSpecial">
+				<!-- ===== 旗鯖fork(マスコットのパワーアップ): 投稿フォーム用の装飾(キャラ専用の絵) ===== -->
+				<div :class="$style.card">
+					<div :class="$style.label">{{ copy.postFormDeco }}</div>
+					<div :class="$style.desc">{{ copy.postFormDecoDescription }}</div>
+					<template v-if="activeChar.postFormDeco">
+						<div :class="$style.decoPick">
+							<div :class="$style.expItem" style="width:104px;flex:none;">
+								<img :src="activeChar.postFormDeco.url || ''" :class="$style.expImg" alt="" />
+								<button :class="$style.expDel" data-deco-remove :title="copy.restoreDefault" @click="removePostFormDeco"><i class="ti ti-x"></i></button>
+							</div>
+							<div style="flex:1;min-width:0">
+								<div :class="$style.row"><span>{{ copy.postFormDecoDesktop }}</span><button :class="[$style.sw, displaySettings.postFormDecoDesktop !== false && $style.swOn]" data-display="postFormDecoDesktop" :aria-pressed="displaySettings.postFormDecoDesktop !== false" @click="toggleDisplayDefaultOn('postFormDecoDesktop')"></button></div>
+								<div :class="$style.row"><span>{{ copy.postFormDecoMobile }}</span><button :class="[$style.sw, displaySettings.postFormDecoMobile === true && $style.swOn]" data-display="postFormDecoMobile" :aria-pressed="displaySettings.postFormDecoMobile === true" @click="toggleDisplay('postFormDecoMobile')"></button></div>
+							</div>
+						</div>
+						<div :class="$style.subDivider"></div>
+						<div :class="$style.row" style="flex-wrap:wrap;gap:6px">
+							<span>{{ copy.bubbleEnter }}</span>
+							<span :class="[$style.idlePresets, $style.idlePresetsWrap]">
+								<button v-for="option in decoEnterOptions" :key="option.value" :class="[$style.idlePreset, activeChar.postFormDeco.enter === option.value && $style.idlePresetOn]" :data-deco-enter="option.value" :aria-pressed="activeChar.postFormDeco.enter === option.value" @click="setPostFormDecoEnter(option.value)">{{ option.label }}</button>
+							</span>
+						</div>
+						<div :class="$style.subDivider"></div>
+						<div :class="$style.row"><span>{{ copy.decoPc }}</span><span :class="$style.readout" data-deco-readout="pc">{{ decoReadout(activeChar.postFormDeco.pc) }}</span></div>
+						<div :class="$style.row"><span>{{ copy.decoSp }}</span><span :class="$style.readout" data-deco-readout="sp">{{ decoReadout(activeChar.postFormDeco.sp) }}</span></div>
+						<div style="margin-top:10px"><MkButton primary rounded data-deco-adjust @click="openPostFormDecoAdjust"><i class="ti ti-arrows-move"></i> {{ copy.adjustOnPostForm }}</MkButton></div>
+						<div :class="$style.desc" style="margin:8px 0 0">{{ copy.adjustOnPostFormDescription }}</div>
+					</template>
+					<MkButton v-else rounded data-deco-choose @click="choosePostFormDeco"><i class="ti ti-plus"></i> {{ copy.choosePostFormDeco }}</MkButton>
+				</div>
 				<!-- ===== 通知用の専用表情 ===== -->
 				<div :class="$style.card">
 					<div :class="$style.label">{{ copy.notificationExpression }}</div>
@@ -554,11 +804,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, shallowRef, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, shallowRef, computed, watch, nextTick, onMounted, onUnmounted, useCssModule } from 'vue';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
 import MkButton from '@/components/MkButton.vue';
-import { normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
+import MkMascotBubble from '@/components/MkMascotBubble.vue';
+import { MASCOT_BUBBLE_SHAPES, bubbleShapePaths, normalizeMascotBubbleShape, normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
+import { MASCOT_BUBBLE_ENTERS, MASCOT_BUBBLE_EXITS, MASCOT_BUBBLE_SPEEDS, MASCOT_DECO_ENTERS, MAX_MASCOT_PUPILS, copyPupil, eyePupils, normalizeBubbleStyle, normalizeEye, normalizePostFormDeco, normalizePupil, pupilGaze } from '@/utility/mascot-options.js';
+import { createEyeFollower, pupilFollowConfig } from '@/utility/mascot-eye.js';
+import type { MascotBubbleShape } from '@/utility/mascot-bubble.js';
+import type { MascotBubbleStyle, MascotDecoEnter, MascotDecoPlacement, MascotEye, MascotPostFormDeco, MascotPupil } from '@/utility/mascot-options.js';
 import { exportMascotImages, importMascotImages, resolveMascotPreviewImages, MAX_HMTK_FILE_BYTES, MascotTransferError } from '@/utility/mascot-transfer.js';
 import type { MascotBubbleTail } from '@/utility/mascot-bubble.js';
 import type { MascotTransferAsset } from '@/utility/mascot-transfer.js';
@@ -582,11 +837,13 @@ const dialog = shallowRef<SettingsWindowHandle>();
 const copy = i18n.ts._hata._mascotSettings;
 const copyx = i18n.tsx._hata._mascotSettings;
 
-type Expression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: MascotBubbleTail; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: MascotBubbleTail; textColor?: string | null; qTextColor?: string | null; eTextColor?: string | null };
+type Expression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: MascotBubbleTail; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: MascotBubbleTail; textColor?: string | null; qTextColor?: string | null; eTextColor?: string | null; bubbleShape: MascotBubbleShape; eye: MascotEye | null };
 type Phrase = { id: string; text: string; expressionId: string | null };
-type NotifyExpression = { url: string | null; driveFileId: string | null; label: string; text: string; motion: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity: number; bubbleX: number; bubbleY: number; bubbleScale: number; bubbleTail: MascotBubbleTail; exclaimEnabled: boolean; eBubbleX: number; eBubbleY: number; eBubbleScale: number; eBubbleTail: MascotBubbleTail; textColor?: string | null; eTextColor?: string | null };
-type BirthdayExpression = { url: string | null; driveFileId: string | null; label: string; text: string; motion: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity: number; bubbleX: number; bubbleY: number; bubbleScale: number; bubbleTail: MascotBubbleTail; textColor?: string | null };
-type Character = { id: string; name: string; expressions: Expression[]; phrases: Phrase[]; notifyExpression: NotifyExpression | null; notifyExpression2: NotifyExpression | null; birthdayExpression: BirthdayExpression | null; charBirthdayEnabled: boolean; charBirthdayMonth: number | null; charBirthdayDay: number | null; charBirthdayExpression: BirthdayExpression | null };
+type NotifyExpression = { url: string | null; driveFileId: string | null; label: string; text: string; motion: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity: number; bubbleX: number; bubbleY: number; bubbleScale: number; bubbleTail: MascotBubbleTail; exclaimEnabled: boolean; eBubbleX: number; eBubbleY: number; eBubbleScale: number; eBubbleTail: MascotBubbleTail; textColor?: string | null; eTextColor?: string | null; bubbleShape: MascotBubbleShape };
+type BirthdayExpression = { url: string | null; driveFileId: string | null; label: string; text: string; motion: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity: number; bubbleX: number; bubbleY: number; bubbleScale: number; bubbleTail: MascotBubbleTail; textColor?: string | null; bubbleShape: MascotBubbleShape };
+// 旗鯖fork(マスコットのパワーアップ): bubbleShape / eye / bubbleStyle / postFormDeco は読み込み時に正規化して必ず持たせる
+//   (無い＝今と同じ動きの既定値)。保存・書き出しで落とさないこと。
+type Character = { id: string; name: string; expressions: Expression[]; phrases: Phrase[]; notifyExpression: NotifyExpression | null; notifyExpression2: NotifyExpression | null; birthdayExpression: BirthdayExpression | null; charBirthdayEnabled: boolean; charBirthdayMonth: number | null; charBirthdayDay: number | null; charBirthdayExpression: BirthdayExpression | null; bubbleStyle: MascotBubbleStyle; postFormDeco: MascotPostFormDeco | null };
 
 const loading = ref(true);
 const consented = ref(false);
@@ -670,6 +927,50 @@ watch(previewViewportEl, (element) => {
 	if (element) previewResizeObserver.observe(element);
 }, { flush: 'post' });
 onUnmounted(() => { previewResizeObserver.disconnect(); });
+
+// ===== 旗鯖fork(マスコットの吹き出し調整窓) =====
+// プレビューを大きな窓へ移して位置を合わせる。窓の中の操作は今までと同じ実体へ書き込む。
+// 「やめる」・Esc は、開いたときのキャラの中身へ丸ごと戻す(窓で触れるのは吹き出し・目・表情の切替だけ)。
+const bubbleAdjustOpen = ref(false);
+const bubbleAdjustZ = ref(0);
+let bubbleAdjustSnapshot: { index: number; character: Character } | null = null;
+
+function onBubbleAdjustKeydown(ev: KeyboardEvent) {
+	if (ev.key !== 'Escape') return;
+	// 設定の窓の Esc(＝設定画面ごと閉じる)まで届かせない
+	ev.stopPropagation();
+	ev.preventDefault();
+	cancelBubbleAdjust();
+}
+
+function closeBubbleAdjust() {
+	bubbleAdjustOpen.value = false;
+	bubbleAdjustSnapshot = null;
+	window.removeEventListener('keydown', onBubbleAdjustKeydown, true);
+}
+
+function openBubbleAdjust() {
+	const c = activeChar.value;
+	if (!c || bubbleAdjustOpen.value) return;
+	bubbleAdjustSnapshot = { index: activeCharIdx.value, character: JSON.parse(JSON.stringify(c)) };
+	// 設定の窓(MkModal)より後に取るので、その上に重なる。窓から開くドライブ選択はさらに後に取るので、この上に出る。
+	bubbleAdjustZ.value = os.claimZIndex('low');
+	bubbleAdjustOpen.value = true;
+	window.addEventListener('keydown', onBubbleAdjustKeydown, true);
+}
+
+function finishBubbleAdjust() {
+	closeBubbleAdjust();
+}
+
+function cancelBubbleAdjust() {
+	const snapshot = bubbleAdjustSnapshot;
+	if (snapshot && characters.value[snapshot.index]) characters.value[snapshot.index] = snapshot.character;
+	closeBubbleAdjust();
+}
+
+onUnmounted(() => { window.removeEventListener('keydown', onBubbleAdjustKeydown, true); });
+
 const stageWrapEl = ref<HTMLElement | null>(null);
 const draggingBubble = ref(false);
 
@@ -702,6 +1003,14 @@ const bubbleStyle = computed(() => {
 	return s;
 });
 const bubbleTail = computed<MascotBubbleTail>(() => normalizeMascotBubbleTail(previewExpression.value?.bubbleTail));
+// 旗鯖fork(マスコットのパワーアップ): プレビューの吹き出しの形と、動きを付けてよいか(動きを減らす設定なら付けない)
+const previewBubbleShape = computed<MascotBubbleShape>(() => normalizeMascotBubbleShape(previewExpression.value?.bubbleShape));
+const defaultBubbleStyle = normalizeBubbleStyle(null);
+const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const previewMotionAllowed = ref(!reducedMotionQuery?.matches);
+const onPreviewReducedMotion = () => { previewMotionAllowed.value = !reducedMotionQuery?.matches; };
+reducedMotionQuery?.addEventListener?.('change', onPreviewReducedMotion);
+onUnmounted(() => { reducedMotionQuery?.removeEventListener?.('change', onPreviewReducedMotion); });
 
 function setBubbleScale(ev: Event) {
 	const target = targetExpr();
@@ -861,8 +1170,11 @@ onMounted(async () => {
 		characters.value = Array.isArray(data.characters) ? data.characters.map((c:any) => ({
 			id: c.id ?? genId(),
 			name: c.name ?? '',
-			expressions: Array.isArray(c.expressions) ? c.expressions.map((e:any) => ({ id: e.id ?? genId(), label: e.label ?? '', url: e.url ?? '', driveFileId: e.driveFileId ?? null, bubbleX: typeof e.bubbleX === 'number' ? e.bubbleX : 0.5, bubbleY: typeof e.bubbleY === 'number' ? e.bubbleY : 0.1, bubbleScale: typeof e.bubbleScale === 'number' ? e.bubbleScale : 1, bubbleTail: normalizeMascotBubbleTail(e.bubbleTail), motion: e.motion ?? 'none', motionIntensity: typeof e.motionIntensity === 'number' ? e.motionIntensity : 1, questionEnabled: e.questionEnabled === true, qBubbleX: typeof e.qBubbleX === 'number' ? e.qBubbleX : 0.7, qBubbleY: typeof e.qBubbleY === 'number' ? e.qBubbleY : 0.05, qBubbleScale: typeof e.qBubbleScale === 'number' ? e.qBubbleScale : 1, qBubbleTail: normalizeMascotBubbleTail(e.qBubbleTail), textColor: e.textColor ?? null, qTextColor: e.qTextColor ?? null })) : [],
+			expressions: Array.isArray(c.expressions) ? c.expressions.map((e:any) => ({ id: e.id ?? genId(), label: e.label ?? '', url: e.url ?? '', driveFileId: e.driveFileId ?? null, bubbleX: typeof e.bubbleX === 'number' ? e.bubbleX : 0.5, bubbleY: typeof e.bubbleY === 'number' ? e.bubbleY : 0.1, bubbleScale: typeof e.bubbleScale === 'number' ? e.bubbleScale : 1, bubbleTail: normalizeMascotBubbleTail(e.bubbleTail), motion: e.motion ?? 'none', motionIntensity: typeof e.motionIntensity === 'number' ? e.motionIntensity : 1, questionEnabled: e.questionEnabled === true, qBubbleX: typeof e.qBubbleX === 'number' ? e.qBubbleX : 0.7, qBubbleY: typeof e.qBubbleY === 'number' ? e.qBubbleY : 0.05, qBubbleScale: typeof e.qBubbleScale === 'number' ? e.qBubbleScale : 1, qBubbleTail: normalizeMascotBubbleTail(e.qBubbleTail), textColor: e.textColor ?? null, qTextColor: e.qTextColor ?? null, bubbleShape: normalizeMascotBubbleShape(e.bubbleShape), eye: normalizeEye(e.eye) })) : [],
 			phrases: Array.isArray(c.phrases) ? c.phrases.map((p:any) => ({ id: p.id ?? genId(), text: p.text ?? '', expressionId: p.expressionId ?? null })) : [],
+			// 旗鯖fork(マスコットのパワーアップ)
+			bubbleStyle: normalizeBubbleStyle(c.bubbleStyle),
+			postFormDeco: normalizePostFormDeco(c.postFormDeco),
 			notifyExpression: c.notifyExpression ? {
 				url: c.notifyExpression.url ?? null,
 				driveFileId: c.notifyExpression.driveFileId ?? null,
@@ -881,6 +1193,7 @@ onMounted(async () => {
 				eBubbleTail: normalizeMascotBubbleTail(c.notifyExpression.eBubbleTail),
 				textColor: c.notifyExpression.textColor ?? null,
 				eTextColor: c.notifyExpression.eTextColor ?? null,
+				bubbleShape: normalizeMascotBubbleShape(c.notifyExpression.bubbleShape),
 			} : null,
 			notifyExpression2: c.notifyExpression2 ? {
 				url: c.notifyExpression2.url ?? null,
@@ -900,6 +1213,7 @@ onMounted(async () => {
 				eBubbleTail: normalizeMascotBubbleTail(c.notifyExpression2.eBubbleTail),
 				textColor: c.notifyExpression2.textColor ?? null,
 				eTextColor: c.notifyExpression2.eTextColor ?? null,
+				bubbleShape: normalizeMascotBubbleShape(c.notifyExpression2.bubbleShape),
 			} : null,
 			birthdayExpression: c.birthdayExpression ? {
 				url: c.birthdayExpression.url ?? null,
@@ -913,6 +1227,7 @@ onMounted(async () => {
 				bubbleScale: typeof c.birthdayExpression.bubbleScale === 'number' ? c.birthdayExpression.bubbleScale : 1,
 				bubbleTail: normalizeMascotBubbleTail(c.birthdayExpression.bubbleTail),
 				textColor: c.birthdayExpression.textColor ?? null,
+				bubbleShape: normalizeMascotBubbleShape(c.birthdayExpression.bubbleShape),
 			} : null,
 			charBirthdayEnabled: c.charBirthdayEnabled === true,
 			charBirthdayMonth: typeof c.charBirthdayMonth === 'number' ? c.charBirthdayMonth : null,
@@ -929,6 +1244,7 @@ onMounted(async () => {
 				bubbleScale: typeof c.charBirthdayExpression.bubbleScale === 'number' ? c.charBirthdayExpression.bubbleScale : 1,
 				bubbleTail: normalizeMascotBubbleTail(c.charBirthdayExpression.bubbleTail),
 				textColor: c.charBirthdayExpression.textColor ?? null,
+				bubbleShape: normalizeMascotBubbleShape(c.charBirthdayExpression.bubbleShape),
 			} : null,
 		})) : [];
 		showName.value = data.showName === true;
@@ -955,7 +1271,7 @@ function selectChar(ci:number) { activeCharIdx.value = ci; previewPhraseIdx.valu
 
 function addCharacter() {
 	if (characters.value.length >= limits.value.maxCharacters) return;
-	characters.value.push({ id: genId(), name: '', expressions: [], phrases: [], notifyExpression: null, notifyExpression2: null, birthdayExpression: null, charBirthdayEnabled: false, charBirthdayMonth: null, charBirthdayDay: null, charBirthdayExpression: null });
+	characters.value.push({ id: genId(), name: '', expressions: [], phrases: [], notifyExpression: null, notifyExpression2: null, birthdayExpression: null, charBirthdayEnabled: false, charBirthdayMonth: null, charBirthdayDay: null, charBirthdayExpression: null, bubbleStyle: normalizeBubbleStyle(null), postFormDeco: null });
 	activeCharIdx.value = characters.value.length - 1;
 	previewPhraseIdx.value = 0;
 }
@@ -982,7 +1298,7 @@ async function addExpression() {
 		os.alert({ type: 'warning', text: copy.imageTooLarge500kb });
 		return;
 	}
-	c.expressions.push({ id: genId(), label: '', url: f.url, driveFileId: f.id, bubbleX: 0.5, bubbleY: 0.1, bubbleScale: 1, bubbleTail: 'left', motion: 'none', motionIntensity: 1, questionEnabled: false, qBubbleX: 0.7, qBubbleY: 0.05, qBubbleScale: 1, qBubbleTail: 'left', textColor: null, qTextColor: null });
+	c.expressions.push({ id: genId(), label: '', url: f.url, driveFileId: f.id, bubbleX: 0.5, bubbleY: 0.1, bubbleScale: 1, bubbleTail: 'left', motion: 'none', motionIntensity: 1, questionEnabled: false, qBubbleX: 0.7, qBubbleY: 0.05, qBubbleScale: 1, qBubbleTail: 'left', textColor: null, qTextColor: null, bubbleShape: 'round', eye: null });
 }
 function onExpLabel(ei:number, ev:Event) { const c = activeChar.value; if (c) c.expressions[ei].label = (ev.target as HTMLInputElement).value; }
 // 文字色(表情ごと)。空/未指定はテーマ既定色。
@@ -1028,7 +1344,7 @@ async function chooseNotifyImage() {
 		motion: 'none', motionIntensity: 1,
 		bubbleX: 0.5, bubbleY: 0.1, bubbleScale: 1, bubbleTail: 'left',
 		exclaimEnabled: false, eBubbleX: 0.7, eBubbleY: 0.05, eBubbleScale: 1, eBubbleTail: 'left',
-		textColor: null, eTextColor: null,
+		textColor: null, eTextColor: null, bubbleShape: 'round',
 	};
 	notifyPreviewMode.value = true;
 }
@@ -1058,7 +1374,7 @@ async function chooseNotifyImage2() {
 		motion: 'none', motionIntensity: 1,
 		bubbleX: 0.5, bubbleY: 0.1, bubbleScale: 1, bubbleTail: 'left',
 		exclaimEnabled: false, eBubbleX: 0.7, eBubbleY: 0.05, eBubbleScale: 1, eBubbleTail: 'left',
-		textColor: null, eTextColor: null,
+		textColor: null, eTextColor: null, bubbleShape: 'round',
 	};
 	notify2PreviewMode.value = true;
 	notifyPreviewMode.value = false; birthdayPreviewMode.value = false; charBirthdayPreviewMode.value = false;
@@ -1096,7 +1412,7 @@ async function chooseBirthdayImage() {
 		url: f.url, driveFileId: f.id, label: '', text: '',
 		motion: 'none', motionIntensity: 1,
 		bubbleX: 0.5, bubbleY: 0.1, bubbleScale: 1, bubbleTail: 'left',
-		textColor: null,
+		textColor: null, bubbleShape: 'round',
 	};
 	notifyPreviewMode.value = false;
 	birthdayPreviewMode.value = true;
@@ -1127,7 +1443,7 @@ async function chooseCharBirthdayImage() {
 		url: f.url, driveFileId: f.id, label: '', text: '',
 		motion: 'none', motionIntensity: 1,
 		bubbleX: 0.5, bubbleY: 0.1, bubbleScale: 1, bubbleTail: 'left',
-		textColor: null,
+		textColor: null, bubbleShape: 'round',
 	};
 	notifyPreviewMode.value = false;
 	birthdayPreviewMode.value = false;
@@ -1144,6 +1460,326 @@ function onCharBirthdayField(key: string, ev: Event) {
 function setCharBirthdayTextColor(ev:Event) { const c = activeChar.value; if (c && c.charBirthdayExpression) c.charBirthdayExpression.textColor = (ev.target as HTMLInputElement).value; }
 function clearCharBirthdayTextColor() { const c = activeChar.value; if (c && c.charBirthdayExpression) c.charBirthdayExpression.textColor = null; }
 function selectCharBirthdayPreview() { notifyPreviewMode.value = false; notify2PreviewMode.value = false; birthdayPreviewMode.value = false; charBirthdayPreviewMode.value = true; }
+
+// ===== 旗鯖fork(マスコットのパワーアップ): 吹き出しの形 =====
+const shapeLabels: Record<MascotBubbleShape, string> = {
+	round: copy.shapeRound, oval: copy.shapeOval, square: copy.shapeSquare, cloud: copy.shapeCloud, burst: copy.shapeBurst, wavy: copy.shapeWavy,
+};
+const shapeOptions = MASCOT_BUBBLE_SHAPES.map(value => ({ value, label: shapeLabels[value], ...bubbleShapePaths(value, 44, 22, 'bottom') }));
+
+function setBubbleShape(shape: MascotBubbleShape) {
+	const target = targetExpr();
+	if (target) target.bubbleShape = shape;
+}
+
+// プレビュー中の形を、このキャラの全部の吹き出し(通常の表情・専用表情)に使う
+function applyShapeToAll() {
+	const c = activeChar.value;
+	if (!c) return;
+	const shape = previewBubbleShape.value;
+	for (const e of c.expressions) e.bubbleShape = shape;
+	for (const special of [c.notifyExpression, c.notifyExpression2, c.birthdayExpression, c.charBirthdayExpression]) {
+		if (special) special.bubbleShape = shape;
+	}
+}
+
+// ===== 旗鯖fork(マスコットのパワーアップ): 吹き出しの見た目(キャラ共通) =====
+const enterOptions = MASCOT_BUBBLE_ENTERS.map(value => ({ value, label: { none: copy.motionNoneShort, fade: copy.enterFade, pop: copy.enterPop, rise: copy.enterRise, stretch: copy.enterStretch, type: copy.enterType }[value] }));
+const exitOptions = MASCOT_BUBBLE_EXITS.map(value => ({ value, label: { none: copy.motionNoneShort, fade: copy.exitFade, shrink: copy.exitShrink, float: copy.exitFloat }[value] }));
+const speedOptions = MASCOT_BUBBLE_SPEEDS.map(value => ({ value, label: { slow: copy.speedSlow, normal: copy.speedNormal, fast: copy.speedFast }[value] }));
+
+function setBubbleStyle<K extends keyof MascotBubbleStyle>(key: K, value: MascotBubbleStyle[K]) {
+	const c = activeChar.value;
+	if (c) c.bubbleStyle = normalizeBubbleStyle({ ...c.bubbleStyle, [key]: value });
+}
+
+function setBubbleStyleNumber(key: 'borderWidth', ev: Event, min: number, max: number) {
+	const v = parseFloat((ev.target as HTMLInputElement).value);
+	setBubbleStyle(key, Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : 1);
+}
+
+function setBubbleStyleColor(key: 'borderColor' | 'bgColor', ev: Event) {
+	setBubbleStyle(key, (ev.target as HTMLInputElement).value);
+}
+
+function clearBubbleStyleColor(key: 'borderColor' | 'bgColor') {
+	setBubbleStyle(key, null);
+}
+
+// 「動きを再生」: いったん吹き出しを消して出し直す(退場→登場が見える)
+// 旗鯖fork(マスコットの瞳の編集を落ち着かせる): 一時停止中でも、押したときの1回だけは動かす(はっきり頼まれた動き)。
+const previewReplayHidden = ref(false);
+const previewReplayActive = ref(false);
+let previewReplayTimer: number | null = null;
+
+function replayPreviewMotion() {
+	previewReplayHidden.value = true;
+	previewReplayActive.value = true;
+	window.setTimeout(() => { previewReplayHidden.value = false; }, 450);
+	if (previewReplayTimer != null) window.clearTimeout(previewReplayTimer);
+	// 退場(〜450ms)と登場(ゆっくり・一文字ずつでも数秒)が終わるまで
+	previewReplayTimer = window.setTimeout(() => { previewReplayActive.value = false; previewReplayTimer = null; }, 4000);
+}
+
+onUnmounted(() => { if (previewReplayTimer != null) window.clearTimeout(previewReplayTimer); });
+
+// ===== 旗鯖fork(マスコットの瞳の編集を落ち着かせる): プレビューの一時停止 =====
+// 編集中に立ち絵が揺れたり瞳が追ったりすると酔うので、止められるようにする。開いたときはいつも止まっている。
+// 止めるもの: 立ち絵の動き・瞳の追従・吹き出しの登場/退場(「動きを再生」を押したときの1回は除く)。
+const previewPaused = ref(true);
+const previewPlaying = computed(() => !previewPaused.value && previewMotionAllowed.value);
+const previewBubbleAnimate = computed(() => previewMotionAllowed.value && (!previewPaused.value || previewReplayActive.value));
+// 瞳をドラッグしている間は、再生中でも瞳を追わせない(つかんだ瞳が手元から逃げないように)
+const draggingPupil = ref(false);
+
+// ===== 旗鯖fork(マスコットのパワーアップ): 目の追従(通常の表情だけ) =====
+// 旗鯖fork(マスコットの瞳を増やす): 瞳は最大4つ。瞳ごとに絵・位置・大きさ・左右反転・重ね順・可動域・なめらかさを持つ。
+//   今までの1枚重ねの瞳は「大きさ100%・真ん中・元の目線の基準」の瞳1つとして見せ、触ったときに新しい形へ移す
+//   (触らなければ今の形のまま保存する＝互換性)。
+const cssModule = useCssModule();
+const previewIsExpression = computed(() => !notifyPreviewMode.value && !notify2PreviewMode.value && !birthdayPreviewMode.value && !charBirthdayPreviewMode.value);
+const previewPupils = computed<MascotPupil[]>(() => previewIsExpression.value ? eyePupils(normalizeEye(previewExpression.value?.eye)) : []);
+const maxPupils = MAX_MASCOT_PUPILS;
+const pupilLayers = ['back', 'front'] as const;
+const selectedPupilIdx = ref(0);
+const selectedPupilIndex = computed(() => previewPupils.value.length === 0 ? -1 : Math.min(selectedPupilIdx.value, previewPupils.value.length - 1));
+const selectedPupil = computed<MascotPupil | null>(() => previewPupils.value[selectedPupilIndex.value] ?? null);
+watch(() => previewExpression.value?.id, () => { selectedPupilIdx.value = 0; });
+// 瞳をつかむ所。選んでいる瞳を最後に(＝上に)描く。小さい瞳でもつかめるよう、つかむ所は最低 12(拡大前の座標)。
+const pupilGuides = computed(() => {
+	const width = previewArtBox.value.width;
+	const height = previewArtBox.value.height;
+	const guides = previewPupils.value.map((pupil, index) => ({ pupil, index, hitW: Math.max(12, pupil.size * width), hitH: Math.max(12, pupil.size * height) }));
+	const selected = selectedPupilIndex.value;
+	return [...guides.filter(g => g.index !== selected), ...guides.filter(g => g.index === selected)];
+});
+const eyeGuideShown = ref(true);
+const previewMotionClass = computed(() => {
+	// 立ち絵の動きは今までどおり「動きを減らす」では止めない(動きの種類を選ぶための見本)。一時停止だけで止める。
+	if (previewPaused.value) return '';
+	const m = previewExpression.value?.motion;
+	return m === 'bounce' ? cssModule.motionBounce : m === 'shake' ? cssModule.motionShake : m === 'sway' ? cssModule.motionSway : m === 'spin' ? cssModule.motionSpin : '';
+});
+
+// 瞳の画像を選ぶ(500KB以下・画像のみ。サーバーでも検証される)
+async function pickMascotImage(): Promise<{ url: string; id: string } | null> {
+	const files = await chooseDriveFile({ multiple: false }).catch(() => []);
+	if (files.length === 0) return null;
+	const f = files[0];
+	if (!f.type || !f.type.startsWith('image/')) { os.alert({ type: 'warning', text: copy.chooseImageFile }); return null; }
+	if (typeof f.size === 'number' && f.size > 500 * 1024) { os.alert({ type: 'warning', text: copy.imageTooLarge500kb }); return null; }
+	return { url: f.url, id: f.id };
+}
+
+function expressionTarget(): Expression | null {
+	return previewIsExpression.value ? targetExpr() : null;
+}
+
+/** 瞳の一覧を書き換える(今までの形の瞳もここで新しい形に移る)。 */
+function editPupils(mutate: (pupils: MascotPupil[]) => void) {
+	const target = expressionTarget();
+	if (!target?.eye) return;
+	const pupils = eyePupils(normalizeEye(target.eye)).map(p => ({ ...p }));
+	mutate(pupils);
+	target.eye = normalizeEye({ pupils });
+}
+
+async function toggleEye() {
+	const target = expressionTarget();
+	if (!target) return;
+	if (target.eye) { target.eye = null; return; }
+	const picked = await pickMascotImage();
+	if (!picked) return;
+	target.eye = normalizeEye({ pupils: [{ url: picked.url, driveFileId: picked.id }] });
+	selectedPupilIdx.value = 0;
+}
+
+async function chooseEyeImage() {
+	const index = selectedPupilIndex.value;
+	if (index < 0) return;
+	const picked = await pickMascotImage();
+	if (picked) editPupils(pupils => { if (pupils[index]) pupils[index] = { ...pupils[index], url: picked.url, driveFileId: picked.id }; });
+}
+
+function setEyeField<K extends 'order' | 'flip' | 'size' | 'rangeX' | 'rangeY' | 'smooth'>(key: K, value: MascotPupil[K]) {
+	const index = selectedPupilIndex.value;
+	if (index >= 0) editPupils(pupils => { if (pupils[index]) pupils[index] = { ...pupils[index], [key]: value }; });
+}
+
+function setEyeNumber(key: 'size' | 'rangeX' | 'rangeY' | 'smooth', ev: Event, min: number, max: number) {
+	const v = parseFloat((ev.target as HTMLInputElement).value);
+	if (Number.isFinite(v)) setEyeField(key, Math.min(max, Math.max(min, v)));
+}
+
+function copySelectedPupil(mirror: boolean) {
+	const index = selectedPupilIndex.value;
+	if (index < 0 || previewPupils.value.length >= MAX_MASCOT_PUPILS) return;
+	editPupils(pupils => { pupils.push(copyPupil(pupils[index], mirror)); });
+	selectedPupilIdx.value = previewPupils.value.length - 1;
+}
+
+async function addPupil() {
+	if (previewPupils.value.length === 0 || previewPupils.value.length >= MAX_MASCOT_PUPILS) return;
+	const picked = await pickMascotImage();
+	if (!picked) return;
+	editPupils(pupils => {
+		const added = normalizePupil({ url: picked.url, driveFileId: picked.id });
+		if (added && pupils.length < MAX_MASCOT_PUPILS) pupils.push(added);
+	});
+	selectedPupilIdx.value = previewPupils.value.length - 1;
+}
+
+function removeSelectedPupil() {
+	const index = selectedPupilIndex.value;
+	if (index < 0 || previewPupils.value.length <= 1) return;
+	editPupils(pupils => { pupils.splice(index, 1); });
+	selectedPupilIdx.value = Math.max(0, Math.min(index, previewPupils.value.length - 1));
+}
+
+// プレビューの立ち絵の枠(拡大前の座標)。瞳と可動域の輪をここに重ねる。
+const previewImgEl = shallowRef<HTMLImageElement | null>(null);
+const previewArtBox = ref({ left: 0, top: 0, width: 0, height: 0 });
+
+function measurePreviewArt() {
+	const el = previewImgEl.value;
+	if (el) previewArtBox.value = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight };
+}
+
+watch([previewExpression, () => previewPupils.value.length], () => nextTick(measurePreviewArt), { flush: 'post' });
+const previewArtStyle = computed(() => ({
+	left: `${previewArtBox.value.left}px`, top: `${previewArtBox.value.top}px`,
+	width: `${previewArtBox.value.width}px`, height: `${previewArtBox.value.height}px`,
+}));
+const finePointer = window.matchMedia?.('(pointer: fine)')?.matches !== false;
+// 瞳を追わせるのは、再生中で、瞳をドラッグしていないときだけ(止めている間は瞳は正面で静止)
+const previewEyeFollowing = computed(() => previewPupils.value.some(p => !!p.url) && previewPlaying.value && !draggingPupil.value);
+const previewEyeFollower = createEyeFollower({
+	active: () => previewEyeFollowing.value,
+	configs: () => previewPupils.value.map(pupilFollowConfig),
+	image: () => previewImgEl.value,
+	flip: () => false,
+	mode: () => finePointer ? 'pointer' : 'tap',
+	returnMs: () => {
+		const s = displaySettings.value.eyeReturnSec;
+		return (typeof s === 'number' && Number.isFinite(s) ? Math.min(30, Math.max(1, s)) : 3) * 1000;
+	},
+	restartOn: [previewScale, previewArtBox],
+});
+onUnmounted(() => { previewEyeFollower.dispose(); });
+
+function previewPupilItemStyle(p: MascotPupil, index: number) {
+	const offset = previewEyeFollowing.value ? previewEyeFollower.offsets.value[index] : null;
+	const shift = offset ? ` translate(${offset.x.toFixed(2)}px, ${offset.y.toFixed(2)}px)` : '';
+	return {
+		left: `${p.x * 100}%`, top: `${p.y * 100}%`,
+		width: `${p.size * 100}%`, height: `${p.size * 100}%`,
+		transform: `translate(-50%, -50%)${shift}`,
+	};
+}
+
+// 瞳(点線の四角)をドラッグして、その瞳を目の位置へ動かす(動かした瞳は自分の中心から見る)
+// 旗鯖fork(マスコットの瞳の編集を落ち着かせる): 四角のどこをつかんでも瞳が手元へ飛ばないよう、つかんだ所と瞳の中心のずれを保つ。
+//   ドラッグ中は瞳の追従を止める。
+function onPupilHandlePointerDown(index: number, ev: PointerEvent) {
+	const el = previewImgEl.value;
+	const pupil = previewPupils.value[index];
+	if (!el || !pupil) return;
+	ev.preventDefault();
+	ev.stopPropagation();
+	selectedPupilIdx.value = index;
+	draggingPupil.value = true;
+	const start = el.getBoundingClientRect();
+	const grab = start.width > 0 && start.height > 0
+		? { x: (ev.clientX - start.left) / start.width - pupil.x, y: (ev.clientY - start.top) / start.height - pupil.y }
+		: { x: 0, y: 0 };
+	const move = (mv: PointerEvent) => {
+		const rect = el.getBoundingClientRect();
+		if (rect.width === 0 || rect.height === 0) return;
+		const x = Math.round(Math.min(1, Math.max(0, (mv.clientX - rect.left) / rect.width - grab.x)) * 1000) / 1000;
+		const y = Math.round(Math.min(1, Math.max(0, (mv.clientY - rect.top) / rect.height - grab.y)) * 1000) / 1000;
+		editPupils(pupils => { if (pupils[index]) pupils[index] = { ...pupils[index], x, y, gx: null, gy: null }; });
+	};
+	const up = () => {
+		draggingPupil.value = false;
+		window.removeEventListener('pointermove', move);
+		window.removeEventListener('pointerup', up);
+	};
+	window.addEventListener('pointermove', move);
+	window.addEventListener('pointerup', up);
+}
+
+// ===== 旗鯖fork(マスコットのパワーアップ): 投稿フォーム用の装飾 =====
+const decoEnterOptions = MASCOT_DECO_ENTERS.map(value => ({ value, label: { none: copy.motionNoneShort, peek: copy.decoEnterPeek, pop: copy.decoEnterPop }[value] }));
+
+async function choosePostFormDeco() {
+	const c = activeChar.value;
+	if (!c) return;
+	const picked = await pickMascotImage();
+	if (!picked) return;
+	// 位置は残す(絵だけ差し替えたとき、合わせた位置を失わない)
+	c.postFormDeco = normalizePostFormDeco({ ...(c.postFormDeco ?? {}), url: picked.url, driveFileId: picked.id });
+}
+
+function removePostFormDeco() {
+	const c = activeChar.value;
+	if (c) c.postFormDeco = null;
+}
+
+function setPostFormDecoEnter(enter: MascotDecoEnter) {
+	const c = activeChar.value;
+	if (c?.postFormDeco) c.postFormDeco = { ...c.postFormDeco, enter };
+}
+
+// 本物の投稿フォームを位置調整モードで開く。保存は作業中のデータに戻すだけ(サーバーへはこの画面の保存ボタンで)。
+// Hataskey UI の通常表示だけ(装飾を出すのもそこだけなので、他の UI では本物のフォームで合わせられない)。
+async function openPostFormDecoAdjust() {
+	const c = activeChar.value;
+	if (!c?.postFormDeco) return;
+	const [{ miLocalStorage }, { prefer }, { deviceKind }, { mascotDecoAdjustSession }] = await Promise.all([
+		import('@/local-storage.js'), import('@/preferences.js'), import('@/utility/device-kind.js'), import('@/utility/mascot-postform-deco.js'),
+	]);
+	if (miLocalStorage.getItem('ui') !== 'simple' || prefer.s['simpleUi.deckMode'] === true) {
+		os.alert({ type: 'info', text: copy.adjustOnlyHataskeyUi });
+		return;
+	}
+	const characterId = c.id;
+	mascotDecoAdjustSession.value = {
+		deco: JSON.parse(JSON.stringify(c.postFormDeco)),
+		device: deviceKind === 'desktop' ? 'pc' : 'sp',
+		done: (next) => {
+			if (!next || settingsClosed) return;
+			const target = characters.value.find(x => x.id === characterId);
+			if (!target?.postFormDeco) return;
+			// 調整中に絵が差し替えられていても、位置だけを戻す
+			target.postFormDeco = normalizePostFormDeco({ ...target.postFormDeco, pc: next.pc, sp: next.sp });
+			os.toast(copy.decoSavedToSettings);
+		},
+	};
+	// Hatask・HataGoes のホームなどは os.post を自前の投稿欄へ横取りするので、必ず標準の投稿フォームを開く
+	//(横取りされると位置調整の状態だけが残り、次の普通の投稿で急に調整モードになってしまう)
+	void os.postDirect({});
+}
+
+function decoReadout(p: MascotDecoPlacement): string {
+	return copyx.decoReadout({ size: p.size, x: p.x, y: p.y, layer: p.layer === 'front' ? copy.decoLayerFront : copy.decoLayerClip }) + (p.flip ? copy.decoReadoutFlip : '');
+}
+
+// ===== 旗鯖fork(マスコットのパワーアップ): 表示設定(端末共通)の数値・色・既定オンの切替 =====
+function setDisplayNumber(key: 'floatingOutlineWidth' | 'eyeReturnSec', ev: Event, min: number, max: number, fallback: number, round = false) {
+	const raw = parseFloat((ev.target as HTMLInputElement).value);
+	const v = Number.isFinite(raw) ? Math.min(max, Math.max(min, round ? Math.round(raw) : raw)) : fallback;
+	saveDisplaySettings({ ...displaySettings.value, [key]: v });
+}
+
+function setDisplayColor(key: 'floatingOutlineColor', ev: Event, fallback: string) {
+	const v = (ev.target as HTMLInputElement).value;
+	saveDisplaySettings({ ...displaySettings.value, [key]: /^#[0-9a-f]{6}$/i.test(v) ? v : fallback });
+}
+
+// 既定がオンの項目(古い保存データには項目自体が無い＝オン扱い)
+function toggleDisplayDefaultOn(key: 'eyeFollowDesktop' | 'eyeFollowMobile' | 'postFormDecoDesktop') {
+	saveDisplaySettings({ ...displaySettings.value, [key]: displaySettings.value[key] === false });
+}
 
 function toggleDisplay(key: keyof MascotDisplaySettings) {
 	const next = { ...displaySettings.value, [key]: !displaySettings.value[key] };
@@ -1254,8 +1890,11 @@ async function save() {
 			characters: characters.value.map(c => ({
 				id: c.id,
 				name: c.name,
-				expressions: c.expressions.map(e => ({ id: e.id, label: e.label, url: e.url, driveFileId: e.driveFileId, bubbleX: e.bubbleX, bubbleY: e.bubbleY, bubbleScale: e.bubbleScale, bubbleTail: e.bubbleTail, motion: e.motion, motionIntensity: e.motionIntensity, questionEnabled: e.questionEnabled, qBubbleX: e.qBubbleX, qBubbleY: e.qBubbleY, qBubbleScale: e.qBubbleScale, qBubbleTail: e.qBubbleTail, textColor: e.textColor ?? null, qTextColor: e.qTextColor ?? null })),
+				expressions: c.expressions.map(e => ({ id: e.id, label: e.label, url: e.url, driveFileId: e.driveFileId, bubbleX: e.bubbleX, bubbleY: e.bubbleY, bubbleScale: e.bubbleScale, bubbleTail: e.bubbleTail, motion: e.motion, motionIntensity: e.motionIntensity, questionEnabled: e.questionEnabled, qBubbleX: e.qBubbleX, qBubbleY: e.qBubbleY, qBubbleScale: e.qBubbleScale, qBubbleTail: e.qBubbleTail, textColor: e.textColor ?? null, qTextColor: e.qTextColor ?? null, bubbleShape: e.bubbleShape, eye: e.eye })),
 				phrases: c.phrases.map(p => ({ id: p.id, text: p.text, expressionId: p.expressionId })),
+				// 旗鯖fork(マスコットのパワーアップ)
+				bubbleStyle: c.bubbleStyle,
+				postFormDeco: c.postFormDeco,
 				notifyExpression: c.notifyExpression && (c.notifyExpression.url || c.notifyExpression.driveFileId) ? c.notifyExpression : null,
 				notifyExpression2: c.notifyExpression2 && (c.notifyExpression2.url || c.notifyExpression2.driveFileId) ? c.notifyExpression2 : null,
 				birthdayExpression: c.birthdayExpression && (c.birthdayExpression.url || c.birthdayExpression.driveFileId) ? c.birthdayExpression : null,
@@ -1365,6 +2004,7 @@ function normalizeImportedCharacter(raw: any, keepExprKeys?: string[], keepPhras
 			motion: asMotion(e?.motion), motionIntensity: clampNum(e?.motionIntensity, 0, 5, 1),
 			questionEnabled: e?.questionEnabled === true, qBubbleX: clampNum(e?.qBubbleX, 0, 1, 0.7), qBubbleY: clampNum(e?.qBubbleY, 0, 1, 0.05), qBubbleScale: clampNum(e?.qBubbleScale, 0.1, 5, 1), qBubbleTail: asTail(e?.qBubbleTail),
 			textColor: sanitizeColorOrNull(e?.textColor), qTextColor: sanitizeColorOrNull(e?.qTextColor),
+			bubbleShape: normalizeMascotBubbleShape(e?.bubbleShape), eye: normalizeImportedEye(e?.eye),
 		});
 	});
 
@@ -1390,6 +2030,7 @@ function normalizeImportedCharacter(raw: any, keepExprKeys?: string[], keepPhras
 			bubbleX: clampNum(n.bubbleX, 0, 1, 0.5), bubbleY: clampNum(n.bubbleY, 0, 1, 0.1), bubbleScale: clampNum(n.bubbleScale, 0.1, 5, 1), bubbleTail: asTail(n.bubbleTail),
 			exclaimEnabled: n.exclaimEnabled === true, eBubbleX: clampNum(n.eBubbleX, 0, 1, 0.7), eBubbleY: clampNum(n.eBubbleY, 0, 1, 0.05), eBubbleScale: clampNum(n.eBubbleScale, 0.1, 5, 1), eBubbleTail: asTail(n.eBubbleTail),
 			textColor: sanitizeColorOrNull(n.textColor), eTextColor: sanitizeColorOrNull(n.eTextColor),
+			bubbleShape: normalizeMascotBubbleShape(n.bubbleShape),
 		};
 	};
 	const normBirthday = (b: any): BirthdayExpression | null => {
@@ -1403,6 +2044,7 @@ function normalizeImportedCharacter(raw: any, keepExprKeys?: string[], keepPhras
 			motion: asMotion(b.motion), motionIntensity: clampNum(b.motionIntensity, 0, 5, 1),
 			bubbleX: clampNum(b.bubbleX, 0, 1, 0.5), bubbleY: clampNum(b.bubbleY, 0, 1, 0.1), bubbleScale: clampNum(b.bubbleScale, 0.1, 5, 1), bubbleTail: asTail(b.bubbleTail),
 			textColor: sanitizeColorOrNull(b.textColor),
+			bubbleShape: normalizeMascotBubbleShape(b.bubbleShape),
 		};
 	};
 	const bMonth = typeof raw?.charBirthdayMonth === 'number' ? Math.min(12, Math.max(1, Math.round(raw.charBirthdayMonth))) : null;
@@ -1417,7 +2059,26 @@ function normalizeImportedCharacter(raw: any, keepExprKeys?: string[], keepPhras
 		charBirthdayEnabled: raw?.charBirthdayEnabled === true,
 		charBirthdayMonth: bMonth, charBirthdayDay: bDay,
 		charBirthdayExpression: normBirthday(raw?.charBirthdayExpression),
+		// 旗鯖fork(マスコットのパワーアップ)
+		bubbleStyle: normalizeBubbleStyle(raw?.bubbleStyle),
+		postFormDeco: normalizeImportedImage(raw?.postFormDeco, normalizePostFormDeco),
 	};
+}
+
+// 旗鯖fork(マスコットのパワーアップ): 取り込む瞳・装飾の画像参照も表情と同じく検証してから正規化する
+//   (危険なスキームの URL・長すぎる ID は画像なし＝その機能を使わない扱い)。
+function normalizeImportedImage<T>(raw: unknown, normalize: (value: unknown) => T | null): T | null {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+	const value = raw as Record<string, unknown>;
+	return normalize({ ...value, url: sanitizeImageUrl(value.url), driveFileId: sanitizeDriveFileId(value.driveFileId) });
+}
+
+// 旗鯖fork(マスコットの瞳を増やす): 瞳を増やした形なら、瞳ごとの画像参照も同じく検証する
+function normalizeImportedEye(raw: unknown): MascotEye | null {
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+	const value = raw as Record<string, unknown>;
+	if (!Array.isArray(value.pupils)) return normalizeImportedImage(raw, normalizeEye);
+	return normalizeEye({ pupils: value.pupils.map(p => normalizeImportedImage(p, normalizePupil)) });
 }
 
 function transferImageName(error: MascotTransferError): string {
@@ -1427,7 +2088,8 @@ function transferImageName(error: MascotTransferError): string {
 		case 'notifyExpression2': return copy.notificationSecondChip;
 		case 'birthdayExpression': return copy.birthdayChip;
 		case 'charBirthdayExpression': return copy.characterBirthdayChip;
-		default: return copy.unnamed;
+		case 'postFormDeco': return copy.postFormDeco;
+		default: return error.slot.includes('.eye') ? copy.eyeImage : copy.unnamed;
 	}
 }
 
@@ -1652,25 +2314,57 @@ defineProps<{ embedded?: boolean }>();
 		grid-template-rows: max-content 1fr;
 		grid-template-areas: "preview settings characters" "preview settings special";
 	}
+	/* 旗鯖fork(マスコットの吹き出し調整窓): 窓の中では3列の長さがそろわず、短い列の下が空いていた。
+	   窓の本体(MkModalWindow の .body は container-type: size)の高さにそろえ、列ごとにスクロールする。
+	   40px = .root の上下の余白(18px + 22px)。埋め込み(設定画面の右ペイン)は今のまま。 */
+	.root[data-fill="true"] .layout {
+		height: calc(100cqh - 40px);
+		grid-template-rows: minmax(0, max-content) minmax(0, 1fr);
+	}
+	.root[data-fill="true"] .colPreview, .root[data-fill="true"] .colSettings, .root[data-fill="true"] .colCharacters, .root[data-fill="true"] .colSpecial {
+		/* プレビュー列は内側の余白(16px)を持つので、余白ごと枠に収める */
+		box-sizing: border-box;
+		min-height: 0;
+		max-height: 100%;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+	}
 }
 .inp { width:100%; box-sizing:border-box; background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); border:1px solid var(--MI_THEME-divider); border-radius:8px; padding:8px 12px; font-family:inherit; font-size:.9rem; }
 .footer { display:flex; justify-content:flex-end; gap:8px; padding-top:4px; }
 
 /* ===== プレビュー ===== */
 .preview { display:flex; flex-direction:column; gap:14px; background:linear-gradient(135deg, var(--MI_THEME-panel), var(--MI_THEME-bg)); border:1px solid var(--MI_THEME-divider); border-radius:16px; padding:16px; }
-.previewStageWrap { position:relative; width:100%; aspect-ratio:4/3; max-height:440px; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:12px; }
+.previewStageWrap { position:relative; flex-shrink:0; width:100%; aspect-ratio:4/3; max-height:440px; display:flex; align-items:center; justify-content:center; overflow:hidden; border-radius:12px; }
 .previewStage { position:relative; width:200px; height:150px; flex:none; display:flex; align-items:center; justify-content:center; }
 .previewImg { max-width:55%; max-height:80%; object-fit:contain; filter:drop-shadow(0 4px 12px rgba(0,0,0,.25)); user-select:none; -webkit-user-drag:none; }
+/* 旗鯖fork(マスコットの吹き出し調整窓): 閉じている間の包みは並びに関わらない */
+.adjustInline { display:contents; }
+.adjustOpenBtn { align-self:center; flex-shrink:0; display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:999px; border:1px solid var(--MI_THEME-divider); background: var(--MI_THEME-panel); color: var(--MI_THEME-accent); font:inherit; font-size:.82rem; font-weight:700; cursor:pointer; }
+.adjustOpenBtn:hover { border-color: var(--MI_THEME-accent); }
+.adjustOverlay { position:fixed; inset:0; display:flex; padding:24px; box-sizing:border-box; background:rgba(0,0,0,.5); color: var(--MI_THEME-fg); font-size:.9rem; }
+.adjustPanel { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; gap:14px; padding:16px 18px 18px; box-sizing:border-box; background: var(--MI_THEME-panel); border:1px solid var(--MI_THEME-divider); border-radius:16px; box-shadow:0 12px 40px rgba(0,0,0,.35); }
+.adjustHead { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.adjustTitleWrap { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.adjustTitle { font-weight:700; font-size:1rem; display:flex; align-items:center; gap:6px; }
+.adjustHint { font-size:.78rem; opacity:.7; }
+.adjustActions { display:flex; gap:8px; }
+.adjustCancel, .adjustDone { padding:7px 18px; border-radius:999px; font:inherit; font-size:.85rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+.adjustCancel { border:1px solid var(--MI_THEME-divider); background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); }
+.adjustDone { border:none; background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent, #fff); }
+.adjustBody { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0, 1fr) 360px; gap:16px; }
+.adjustOverlay .previewStageWrap { width:auto; height:auto; min-height:0; aspect-ratio:auto; max-height:none; background:linear-gradient(135deg, var(--MI_THEME-panel), var(--MI_THEME-bg)); border:1px solid var(--MI_THEME-divider); }
+.adjustOverlay .previewMeta { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding-right:4px; scrollbar-width:thin; }
+@media (max-width: 760px) {
+	.adjustOverlay { padding:8px; }
+	.adjustPanel { padding:12px; }
+	.adjustBody { grid-template-columns:minmax(0, 1fr); grid-template-rows:minmax(0, 52%) minmax(0, 1fr); }
+}
 .previewEmpty { width:100%; height:100%; display:flex; flex-direction:column; gap:8px; align-items:center; justify-content:center; border:1px dashed var(--MI_THEME-divider); border-radius:12px; opacity:.5; font-size:.75rem; text-align:center; i{ font-size:1.8rem; } }
-.previewMeta { display:flex; flex-direction:column; gap:8px; }
+.previewMeta { display:flex; flex-direction:column; gap:8px; flex-shrink:0; }
 .previewName { font-weight:700; font-size:.9rem; }
-/* 吹き出し: 立ち絵の上に絶対配置。left/topはbubbleStyleで指定、transformで中心合わせ */
-.previewBubble { position:absolute; transform:translate(-50%,-50%); width:max-content; max-width:200px; background: var(--MI_THEME-panel); color:var(--MI_THEME-fg); border:1px solid var(--MI_THEME-divider); border-radius:14px; padding:6px 10px; font-size:.85rem; line-height:1.4; text-align:center; white-space:pre-line; word-break:break-word; cursor:grab; box-shadow:0 2px 8px rgba(0,0,0,.25); touch-action:none; }
-.previewBubble:active { cursor:grabbing; }
-/* 吹き出しの口(三角形)。上下左右を切り替え、本体と同じ背景で繋げる */
-.previewBubble::after { content:''; position:absolute; top:50%; width:0; height:0; border-style:solid; }
-.previewBubble[data-tail="left"]::after { right:100%; transform:translateY(-50%); border-width:8px 12px 8px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
-.previewBubble[data-tail="right"]::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
+/* 文言の吹き出しは MkMascotBubble.vue(フローティングと同じ部品・同じ値)。left/top は bubbleStyle で指定 */
 .bubbleControls { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
 .bubbleCtrlRow { display:flex; align-items:center; gap:12px; }
 .colorRow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; }
@@ -1701,13 +2395,10 @@ defineProps<{ embedded?: boolean }>();
 .qBubble[data-tail="left"]::after { right:100%; transform:translateY(-50%); border-width:6px 9px 6px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
 .qBubble[data-tail="right"]::after { left:100%; transform:translateY(-50%); border-width:6px 0 6px 9px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
 
-.previewBubble[data-tail="top"]::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 8px 12px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
-.previewBubble[data-tail="bottom"]::after { top:100%; left:50%; transform:translateX(-50%); border-width:12px 8px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
 .qBubble[data-tail="top"]::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 6px 9px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
 .qBubble[data-tail="bottom"]::after { top:100%; left:50%; transform:translateX(-50%); border-width:9px 6px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
 .qDivider { height:1px; background: var(--MI_THEME-divider); opacity:.5; margin:2px 0; }
 .qHint { font-size:.7rem; opacity:.5; }
-.bubblePlaceholder { opacity:.45; }
 .bubbleGrip { position:absolute; right:-8px; bottom:-8px; width:20px; height:20px; border-radius:999px; background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent); display:flex; align-items:center; justify-content:center; font-size:.6rem; }
 .previewHint { font-size:.72rem; opacity:.55; }
 .previewChipsWrap { display:flex; flex-direction:column; gap:6px; margin-top:10px; padding-top:10px; border-top:1px solid var(--MI_THEME-divider); }
@@ -1770,4 +2461,48 @@ defineProps<{ embedded?: boolean }>();
 .swOn { background: var(--MI_THEME-accent); border-color: var(--MI_THEME-accent); }
 .swOn::after { left:22px; }
 .subDivider { height:1px; background: var(--MI_THEME-divider); margin:10px 0; opacity:.6; }
+
+/* ===== 旗鯖fork(マスコットのパワーアップ) ===== */
+.shapePick { display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:4px; flex:1; min-width:0; }
+.shapeBtn { display:flex; flex-direction:column; align-items:center; gap:2px; padding:5px 2px 4px; border-radius:8px; border:1px solid var(--MI_THEME-divider); background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); cursor:pointer; font-size:.64rem; white-space:nowrap; }
+.shapeBtn svg { width:100%; max-width:46px; height:28px; overflow:visible; }
+.shapeBtn[aria-pressed="true"] { border-color: var(--MI_THEME-accent); box-shadow:0 0 0 1px var(--MI_THEME-accent) inset; color: var(--MI_THEME-accent); font-weight:700; }
+.shapeIcon { fill: var(--MI_THEME-panel); stroke: currentColor; stroke-width:1.6; stroke-linejoin:round; }
+.textBtn { border:0; background:none; padding:0; color: var(--MI_THEME-accent); cursor:pointer; font-size:.74rem; text-decoration:underline; }
+.rangeVal { min-width:44px; text-align:right; font-size:.78rem; opacity:.8; font-variant-numeric:tabular-nums; }
+.eyePick { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.eyeThumb { width:56px; height:56px; border-radius:8px; border:1px solid var(--MI_THEME-divider); background: repeating-conic-gradient(rgba(128,128,128,.18) 0% 25%, transparent 0% 50%) 50% / 12px 12px; display:grid; place-items:center; overflow:hidden; flex:none; }
+.eyeThumb img { max-width:100%; max-height:100%; object-fit:contain; }
+/* プレビューの瞳(立ち絵と同じ枠に重ねる)。重ね順「下」のときは立ち絵を上に出す */
+.previewImgOverEye { position:relative; z-index:1; }
+.previewPupil { position:absolute; z-index:2; pointer-events:none; }
+.previewPupilBack { z-index:0; }
+.previewPupil img { display:block; width:100%; height:100%; object-fit:contain; user-select:none; -webkit-user-drag:none; }
+.previewEyeGuide { position:absolute; z-index:3; overflow:visible; pointer-events:none; }
+.eyeGuideRing { fill: rgba(43,123,214,.18); stroke:#2b7bd6; stroke-width:1.2; stroke-dasharray:3 2; }
+.eyeGuideCross { stroke:#2b7bd6; stroke-width:1.6; fill:none; }
+.eyeGuideHandle { fill:transparent; pointer-events:auto; cursor:move; touch-action:none; }
+/* 旗鯖fork(マスコットの瞳の編集を落ち着かせる): 瞳をつかむ透明の四角と、プレビューの再生/一時停止 */
+.eyeGuideHit { fill:transparent; stroke:none; pointer-events:all; cursor:move; touch-action:none; }
+.previewPauseBtn { position:absolute; top:8px; right:8px; z-index:5; display:inline-flex; align-items:center; gap:4px; padding:4px 10px; border-radius:999px; border:1px solid var(--MI_THEME-divider); background: color-mix(in srgb, var(--MI_THEME-panel) 88%, transparent); color: var(--MI_THEME-fg); font:inherit; font-size:.75rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+.previewPauseBtn[aria-pressed="false"] { color: var(--MI_THEME-accent); }
+/* 旗鯖fork(マスコットの瞳を増やす): 瞳ごとの箱と、選んでいる瞳・ほかの瞳の見分け */
+.previewPupilItem { position:absolute; }
+.eyeGuideBox { fill:none; stroke:#2b7bd6; stroke-width:1; stroke-dasharray:2 2; }
+.eyeGuideOff { opacity:.45; }
+.eyeGuideOn .eyeGuideRing { fill: rgba(43,123,214,.26); }
+.eyeGuideOn .eyeGuideBox { stroke-width:1.4; stroke-dasharray:none; }
+.pupilTabs { display:flex; flex-wrap:wrap; gap:6px; }
+.pupilTab { display:inline-flex; align-items:center; gap:6px; padding:3px 10px 3px 4px; border-radius:999px; border:1px solid var(--MI_THEME-divider); background: var(--MI_THEME-bg); color: var(--MI_THEME-fg); font:inherit; font-size:.8rem; cursor:pointer; white-space:nowrap; }
+.pupilTab[aria-pressed="true"] { border-color: var(--MI_THEME-accent); background: color-mix(in srgb, var(--MI_THEME-accent) 14%, var(--MI_THEME-bg)); color: var(--MI_THEME-accent); font-weight:700; }
+.pupilTabThumb { width:22px; height:22px; border-radius:50%; background: repeating-conic-gradient(rgba(128,128,128,.18) 0% 25%, transparent 0% 50%) 50% / 8px 8px; display:grid; place-items:center; overflow:hidden; flex:none; }
+.pupilTabThumb img { max-width:100%; max-height:100%; object-fit:contain; }
+.pupilActions { display:flex; flex-wrap:wrap; gap:6px; }
+.pupilActions button { white-space:nowrap; }
+.pupilActions button:disabled { opacity:.45; cursor:default; }
+.decoPick { display:flex; gap:12px; align-items:flex-start; margin-bottom:8px; }
+.readout { font-size:.78rem; text-align:right; font-variant-numeric:tabular-nums; opacity:.85; }
+/* 選択肢が多い行(登場・退場・速さ・装飾の登場)は、列が狭いとき折り返す。ボタンの中の文字は折らない */
+.idlePresetsWrap { flex-wrap:wrap; }
+.idlePresetsWrap .idlePreset { white-space:nowrap; }
 </style>

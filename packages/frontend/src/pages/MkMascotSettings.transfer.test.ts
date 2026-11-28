@@ -355,3 +355,95 @@ test('選択画面の開始に失敗しても作成したプレビューを解�
 	expect(fixture.importImages).not.toHaveBeenCalled();
 	expect(fixture.alert).toHaveBeenCalledOnce();
 });
+
+// 旗鯖fork(マスコットのパワーアップ): 既存の設定を壊さず、新しい項目を読み込み→保存・ファイル読み込みで落とさない。
+const LEGACY_EXPRESSION_KEYS = ['id', 'label', 'url', 'driveFileId', 'bubbleX', 'bubbleY', 'bubbleScale', 'bubbleTail', 'motion', 'motionIntensity', 'questionEnabled', 'qBubbleX', 'qBubbleY', 'qBubbleScale', 'qBubbleTail', 'textColor', 'qTextColor'];
+const DEFAULT_STYLE = { borderWidth: 1, borderColor: null, bgColor: null, shadow: true, enter: 'none', exit: 'none', speed: 'normal' };
+
+function poweredCharacter(name: string) {
+	const value: any = character(name);
+	value.expressions[0].bubbleShape = 'cloud';
+	value.expressions[0].eye = { url: '/files/eye.png', driveFileId: 'eye', order: 'back', rangeX: 0.05, rangeY: 0.04, cx: 0.4, cy: 0.45, smooth: 0.8 };
+	value.notifyExpression.bubbleShape = 'burst';
+	value.birthdayExpression.bubbleShape = 'wavy';
+	value.bubbleStyle = { borderWidth: 3, borderColor: '#e98d7a', bgColor: '#fff7e6', shadow: false, enter: 'type', exit: 'float', speed: 'fast' };
+	value.postFormDeco = { url: '/files/deco.png', driveFileId: 'deco', enter: 'pop', pc: { x: -2, y: 8, size: 84, layer: 'clip', flip: true }, sp: { x: 3, y: 6, size: 56, layer: 'front', flip: false } };
+	return value;
+}
+
+test('保存前のデータは何も触らずに保存しても、今の項目がすべて同じ値で送られる', async () => {
+	const before = JSON.parse(JSON.stringify(fixture.character));
+	const element = await mount();
+	element.querySelector<HTMLButtonElement>('[data-save]')!.click();
+	await settle();
+	const saved = fixture.saved.characters[0];
+	saved.expressions.forEach((image: any, index: number) => {
+		const expected = { questionEnabled: false, qBubbleX: 0.7, qBubbleY: 0.05, qBubbleScale: 1, qBubbleTail: 'left', textColor: null, qTextColor: null, ...before.expressions[index] };
+		for (const key of LEGACY_EXPRESSION_KEYS) expect(image[key], `expressions[${index}].${key}`).toEqual(expected[key]);
+		expect(image.bubbleShape).toBe('round');
+		expect(image.eye).toBeNull();
+	});
+	for (const slot of specialSlots) {
+		for (const [key, value] of Object.entries(before[slot])) {
+			if (key === 'id') continue;
+			expect(saved[slot][key], `${slot}.${key}`).toEqual(value);
+		}
+		expect(saved[slot].bubbleShape).toBe('round');
+	}
+	expect(saved.phrases).toEqual(before.phrases);
+	expect(saved.bubbleStyle).toEqual(DEFAULT_STYLE);
+	expect(saved.postFormDeco).toBeNull();
+	expect([saved.charBirthdayEnabled, saved.charBirthdayMonth, saved.charBirthdayDay]).toEqual([true, 1, 2]);
+});
+
+test('新しい項目は読み込み→保存で落ちない', async () => {
+	fixture.character = poweredCharacter('Powered');
+	const element = await mount();
+	element.querySelector<HTMLButtonElement>('[data-save]')!.click();
+	await settle();
+	const saved = fixture.saved.characters[0];
+	expect(saved.expressions[0].bubbleShape).toBe('cloud');
+	expect(saved.expressions[0].eye).toEqual(fixture.character.expressions[0].eye);
+	expect(saved.expressions[1].eye).toBeNull();
+	expect(saved.notifyExpression.bubbleShape).toBe('burst');
+	expect(saved.birthdayExpression.bubbleShape).toBe('wavy');
+	expect(saved.bubbleStyle).toEqual(fixture.character.bubbleStyle);
+	expect(saved.postFormDeco).toEqual(fixture.character.postFormDeco);
+});
+
+test('ファイルの新しい項目は取り込まれ、範囲外は丸められる', async () => {
+	const payload: any = importPayload();
+	payload.character = poweredCharacter('Imported');
+	payload.character.expressions[0].eye.rangeX = 9;
+	payload.character.bubbleStyle.borderWidth = 99;
+	payload.character.postFormDeco.pc.size = 999;
+	const element = await mount();
+	await chooseFile(element, payload);
+	const [source] = fixture.importImages.mock.calls[0];
+	expect(source.expressions[0].eye).toMatchObject({ url: '/files/eye.png', driveFileId: 'eye', order: 'back', rangeX: 0.15 });
+	expect(source.postFormDeco).toMatchObject({ url: '/files/deco.png', driveFileId: 'deco', pc: { size: 160 } });
+	element.querySelector<HTMLButtonElement>('[data-save]')!.click();
+	await settle();
+	const imported = fixture.saved.characters[1];
+	expect(imported.expressions[0].bubbleShape).toBe('cloud');
+	expect(imported.bubbleStyle).toMatchObject({ borderWidth: 4, enter: 'type' });
+	expect(imported.notifyExpression.bubbleShape).toBe('burst');
+});
+
+// 旗鯖fork(マスコットの瞳を増やす): 取り込む瞳ごとの画像参照も検証してから正規化する
+test('ファイルの瞳ごとの値は取り込まれ、危険な画像参照の瞳は外される', async () => {
+	const payload: any = importPayload();
+	payload.character = poweredCharacter('Pupils');
+	payload.character.expressions[0].eye = { pupils: [
+		{ url: '/files/left.png', driveFileId: 'left', x: 0.4, size: 9, flip: false },
+		{ url: 'javascript:alert(1)', driveFileId: null, x: 0.6 },
+		{ url: '/files/right.png', driveFileId: 'right', x: 0.6, flip: true },
+	] };
+	const element = await mount();
+	await chooseFile(element, payload);
+	const [source] = fixture.importImages.mock.calls[0];
+	expect(source.expressions[0].eye.pupils).toEqual([
+		expect.objectContaining({ url: '/files/left.png', driveFileId: 'left', x: 0.4, size: 1 }),
+		expect.objectContaining({ url: '/files/right.png', driveFileId: 'right', x: 0.6, flip: true }),
+	]);
+});
