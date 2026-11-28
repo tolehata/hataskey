@@ -1,5 +1,5 @@
 /*
- * 旗鯖fork: HataFeed のプロジェクト一覧。公式プロジェクトと、自分が作成したプロジェクトを返す。
+ * 旗鯖fork: HataFeed のプロジェクト一覧。表示できるプロジェクトを返す。
  * mine=true で自分のもののみ。
  */
 import { Inject, Injectable } from '@nestjs/common';

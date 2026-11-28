@@ -13,12 +13,15 @@ import { ApiError } from '@/server/api/error.js';
 export const meta = {
 	tags: ['hata'],
 	requireCredential: true,
+	requireModerator: true,
 	prohibitMoved: true,
-	kind: 'write:account',
+	secure: true,
+	kind: 'write:admin',
 	res: { type: 'object', optional: false, nullable: false },
 	errors: {
 		accessDenied: { message: 'HataFeed is not available for your account.', code: 'HATAFEED_ACCESS_DENIED', id: 'ea0b1c78-06ff-47a9-f394-7c8192031425' },
 		staffOnly: { message: 'Only staff can manage projects.', code: 'HATAFEED_PROJECT_STAFF_ONLY', id: 'fb1c2d89-170a-48ba-04a5-8d92031425a6' },
+		adminOnly: { message: 'Only administrators can change who can assign issues.', code: 'HATAFEED_PROJECT_ADMIN_ONLY', id: 'c41a6f0e-9b1d-4d0b-8a55-3f1f5a7c2e04' },
 		noSuchProject: { message: 'No such project.', code: 'HATAFEED_NO_SUCH_PROJECT', id: '0c2d3e9a-281b-49cb-15b6-9e031425a6b7' },
 	},
 	// 旗鯖fork(セキュリティ): スタッフ向け編集操作は連続編集を許容しつつスパム抑止。
@@ -37,6 +40,8 @@ export const paramDef = {
 		genre: { type: 'string', maxLength: 128, nullable: true },
 		// 旗鯖fork: サスペンド(一時停止)。true で owner/鯖缶以外に非表示。
 		suspended: { type: 'boolean' },
+		// 旗鯖fork(2026-11-24): イシューの担当者を決められる人。変えられるのは管理者だけ。
+		assignPermission: { type: 'string', enum: ['admin', 'moderator'] },
 	},
 	required: ['projectId'],
 } as const;
@@ -56,6 +61,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			const project = await this.feedbackProjectsRepository.findOneBy({ id: ps.projectId });
 			if (project == null) throw new ApiError(meta.errors.noSuchProject);
+			if (ps.assignPermission !== undefined && ps.assignPermission !== project.assignPermission && !await this.feedbackService.isAdmin(me.id)) throw new ApiError(meta.errors.adminOnly);
 
 			await this.feedbackService.updateProject(project.id, {
 				...(ps.name !== undefined ? { name: ps.name } : {}),
@@ -65,6 +71,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				...(ps.color !== undefined ? { color: ps.color } : {}),
 				...(ps.genre !== undefined ? { genre: ps.genre } : {}),
 				...(ps.suspended !== undefined ? { suspended: ps.suspended } : {}),
+				...(ps.assignPermission !== undefined ? { assignPermission: ps.assignPermission } : {}),
 			});
 
 			return await this.feedbackEntityService.packProject(project.id);

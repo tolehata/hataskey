@@ -1,9 +1,7 @@
 /*
  * 旗鯖fork: HataFeed(フィードバックセンター)のプロジェクト。
  * ユーザーが自分のソフトウェア/プロジェクトを登録し、その Issue を管理できるようにする。
- * インスタンス本体(このフォーク)のフィードバックは isOfficial=true の公式プロジェクトとして扱い、
- * 個々のユーザーは自分のプロジェクトを作成できる。Issue は projectId でプロジェクトに属する
- * (projectId が null の Issue は公式フィードバック扱い)。
+ * Issue は projectId でプロジェクトに属する。isOfficial は旧 API の既定プロジェクトを示す。
  */
 
 import { PrimaryColumn, Entity, Index, Column, ManyToOne, JoinColumn } from 'typeorm';
@@ -78,7 +76,7 @@ export class MiFeedbackProject {
 	@JoinColumn()
 	public iconFile: MiDriveFile | null;
 
-	// 旗鯖fork: このインスタンス本体(フォーク)の公式フィードバックプロジェクトか。
+	// 旧クライアントが projectId を省略した場合の初期プロジェクト。
 	@Index()
 	@Column('boolean', {
 		default: false,
@@ -102,4 +100,13 @@ export class MiFeedbackProject {
 		comment: 'Whether this project is suspended (hidden from everyone except owner / staff).',
 	})
 	public suspended: boolean;
+
+	// 旗鯖fork(2026-11-24 利用者の裁定): イシューの担当者を決められる人。'admin'＝管理者だけ / 'moderator'＝モデレーター（管理者も）。
+	// 担当になるとそのイシューを管理できるので、初期値は今までどおり管理者だけ。この設定を変えられるのは管理者だけ。
+	@Column('varchar', {
+		length: 16,
+		default: 'admin',
+		comment: 'Who can assign issue moderators of this project (admin / moderator).',
+	})
+	public assignPermission: 'admin' | 'moderator';
 }

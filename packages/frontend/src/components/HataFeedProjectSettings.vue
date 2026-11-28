@@ -5,14 +5,16 @@
 	<p v-if="loading" role="status">読み込んでいます</p>
 	<p v-else-if="!available && !error">HataFeed を利用できません</p>
 	<template v-else-if="available">
-		<label :class="$style.selector"><span>対象のプロジェクト</span><select v-model="selectedId" :disabled="busy" aria-label="対象のプロジェクト"><option value="">{{ officialProject?.name ?? 'Hataskey' }}</option><option v-for="project in otherProjects" :key="project.id" :value="project.id">{{ project.name }}{{ project.suspended ? copy.suspendedSuffix : '' }}</option></select></label>
-		<div :class="$style.actions">
-			<button v-if="canExport" type="button" class="hy-secondary" :disabled="exportOpen || busy" @click="openExport"><i class="ti ti-download" aria-hidden="true"></i>エクスポート</button>
-			<button v-if="isStaff && currentProject" type="button" class="hy-secondary" :disabled="busy" @click="run(editProject)"><i class="ti ti-pencil" aria-hidden="true"></i>プロジェクトを編集</button>
-			<button v-if="isStaff" type="button" class="hy-secondary" :disabled="busy" @click="run(createProject)"><i class="ti ti-plus" aria-hidden="true"></i>{{ copy.addProject }}</button>
-			<template v-if="isStaff && currentProject && !currentProject.isOfficial">
-				<button type="button" class="hy-secondary" :disabled="busy" @click="run(toggleSuspendProject)"><i :class="currentProject.suspended ? 'ti ti-player-play' : 'ti ti-player-pause'" aria-hidden="true"></i>{{ currentProject.suspended ? copy.resumeProject : copy.suspendProject }}</button>
-				<button type="button" class="hy-secondary" :class="$style.danger" :disabled="busy" @click="run(removeProject)"><i class="ti ti-trash" aria-hidden="true"></i>{{ copy.deleteProjectTitle }}</button>
+		<label v-if="projects.length" :class="$style.selector"><span>対象のプロジェクト</span><select v-model="selectedId" :disabled="busy" aria-label="対象のプロジェクト"><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}{{ project.suspended ? copy.suspendedSuffix : '' }}</option></select></label>
+		<p v-else>{{ copy.noProjects }}</p>
+		<!-- 旗鯖fork(2026-11-25 利用者の指示): 操作は1行の帯にまとめる（アイコンと短い名前。正式な名前は読み上げとツールチップ） -->
+		<div v-if="canExport || isStaff" role="group" aria-label="プロジェクトの操作" class="hf-band">
+			<button v-if="canExport" type="button" aria-label="書き出し（エクスポート）" title="エクスポート" :disabled="exportOpen || busy" @click="openExport"><i class="ti ti-download" aria-hidden="true"></i><span>書き出し</span></button>
+			<button v-if="isStaff && currentProject" type="button" :aria-label="copy.editProject" :title="copy.editProject" :disabled="busy" @click="run(editProject)"><i class="ti ti-pencil" aria-hidden="true"></i><span>編集</span></button>
+			<button v-if="isStaff" type="button" :aria-label="copy.addProject" :title="copy.addProject" :disabled="busy" @click="run(createProject)"><i class="ti ti-plus" aria-hidden="true"></i><span>追加</span></button>
+			<template v-if="isStaff && currentProject">
+				<button type="button" :aria-label="currentProject.suspended ? copy.resumeProject : copy.suspendProject" :title="currentProject.suspended ? copy.resumeProject : copy.suspendProject" :disabled="busy" @click="run(toggleSuspendProject)"><i :class="currentProject.suspended ? 'ti ti-player-play' : 'ti ti-player-pause'" aria-hidden="true"></i><span>{{ currentProject.suspended ? '再開' : '停止' }}</span></button>
+				<button type="button" data-danger :aria-label="copy.deleteProjectTitle" :title="copy.deleteProjectTitle" :disabled="busy" @click="run(removeProject)"><i class="ti ti-trash" aria-hidden="true"></i><span>削除</span></button>
 			</template>
 		</div>
 	</template>
@@ -22,6 +24,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import type { HataFeedProject } from '@/utility/hatafeed-ui.js';
 import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { $i } from '@/i.js';
@@ -32,22 +35,19 @@ import { hataFeedNotify, hataFeedProjectId } from '@/utility/hatafeed-ui.js';
 const dialogs = useHataGoesDialogs();
 const popup = useHataGoesPopup();
 
-type Project = { id: string; name: string; ownerId: string | null; isOfficial: boolean; suspended: boolean; description: string; genre: string | null; url: string | null; color: string | null };
 const emit = defineEmits<{ changed: [] }>();
 const copy = i18n.ts._hata._hatafeed._home;
 const copyx = i18n.tsx._hata._hatafeed._home;
-const projects = ref<Project[]>([]);
-const selectedId = ref(hataFeedProjectId.value ?? '');
+const projects = ref<HataFeedProject[]>([]);
+const selectedId = ref(hataFeedProjectId.value);
 const available = ref(false);
 const isStaff = ref(false);
 const loading = ref(true);
 const busy = ref(false);
 const error = ref('');
 const exportOpen = ref(false);
-const officialProject = computed(() => projects.value.find(project => project.isOfficial));
-const otherProjects = computed(() => projects.value.filter(project => !project.isOfficial));
-const currentProject = computed(() => selectedId.value ? otherProjects.value.find(project => project.id === selectedId.value) : officialProject.value);
-const canExport = computed(() => available.value && !!$i && (isStaff.value || (!!selectedId.value && currentProject.value?.ownerId === $i.id)));
+const currentProject = computed(() => projects.value.find(project => project.id === selectedId.value));
+const canExport = computed(() => available.value && currentProject.value != null && !!$i && (isStaff.value || currentProject.value.ownerId === $i.id));
 const colors = [
 	{ value: '', label: copy.colorDefault },
 	{ value: '#3b9eff', label: copy.colorBlue },
@@ -60,8 +60,8 @@ const colors = [
 ];
 
 async function loadProjects() {
-	projects.value = await misskeyApi('hata/feedback/projects', {}) as Project[];
-	if (selectedId.value && !otherProjects.value.some(project => project.id === selectedId.value)) selectedId.value = '';
+	projects.value = await misskeyApi('hata/feedback/projects', {}) as HataFeedProject[];
+	if (!currentProject.value) selectedId.value = projects.value[0]?.id ?? null;
 }
 
 async function load() {
@@ -123,7 +123,7 @@ async function editProject() {
 
 async function removeProject() {
 	const project = currentProject.value;
-	if (!project || project.isOfficial) return;
+	if (!project) return;
 	const { canceled } = await dialogs.confirm({ type: 'warning', title: copy.deleteProjectTitle, text: copyx.deleteProjectText({ name: project.name }) });
 	if (canceled) return;
 	await misskeyApi('hata/feedback/projects/delete', { projectId: project.id });
@@ -132,7 +132,7 @@ async function removeProject() {
 
 async function toggleSuspendProject() {
 	const project = currentProject.value;
-	if (!project || project.isOfficial) return;
+	if (!project) return;
 	if (!project.suspended) {
 		const { canceled } = await dialogs.confirm({ type: 'warning', title: copy.suspendProjectTitle, text: copyx.suspendProjectText({ name: project.name }) });
 		if (canceled) return;
@@ -142,13 +142,12 @@ async function toggleSuspendProject() {
 }
 
 async function openExport() {
-	if (!canExport.value || exportOpen.value) return;
+	const project = currentProject.value;
+	if (!project || !canExport.value || exportOpen.value) return;
 	exportOpen.value = true;
 	error.value = '';
-	const projectId = selectedId.value || null;
-	const projectName = currentProject.value?.name ?? 'Hataskey';
 	try {
-		const { dispose } = popup((await import('@/components/HataFeedExportWindow.vue')).default, { projectId, projectName }, {
+		const { dispose } = popup((await import('@/components/HataFeedExportWindow.vue')).default, { projectId: project.id, projectName: project.name }, {
 			closed: () => { exportOpen.value = false; dispose(); },
 		});
 	} catch {
@@ -165,6 +164,4 @@ onMounted(load);
 .title { margin: 0; font-size: 18px; }
 .selector { display: grid; gap: 8px; min-width: 0; }
 .selector > select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; box-sizing: border-box; border: 1px solid var(--hy-border); border-radius: 14px; background: var(--hy-surface); color: var(--hy-ink); font: inherit; text-align: center; }
-.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
-.actions > .danger { color: var(--MI_THEME-error); }
 </style>
