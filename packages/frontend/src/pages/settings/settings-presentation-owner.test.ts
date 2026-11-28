@@ -41,7 +41,7 @@ vi.mock('@/preferences.js', async () => {
 	const { computed, ref: createRef } = await import('vue');
 	const values = new Map<string, Ref<unknown>>();
 	const valueFor = (key: string) => {
-		const value = values.get(key) ?? createRef(key === 'simpleUi.botAllowlist' ? [] : key === 'simpleUi.noteSpacing' ? 'moderate' : false);
+		const value = values.get(key) ?? createRef(key === 'simpleUi.botAllowlist' || key === 'emojiWordSuggest.mutedWords' ? [] : key === 'simpleUi.noteSpacing' ? 'moderate' : false);
 		values.set(key, value);
 		return value;
 	};
@@ -64,7 +64,7 @@ vi.mock('@/i18n.js', () => {
 		ts: { _cherrypick: copy(), _nsfwOpenBehavior: copy(), _hata: { _customSettings: {
 			...Object.fromEntries(['_general', '_font', '_ui', '_visual', '_hatask', '_hatady', '_mascot', '_other'].map(key => [key, copy()])),
 			title: 'Hataskey', categoryVisual: 'categoryVisual',
-		} } },
+		}, _emojiWordSuggest: copy() } },
 		tsx: { _hata: { _customSettings: {} } },
 	} };
 });
@@ -82,7 +82,7 @@ vi.mock('@/store.js', async () => ({ store: { r: { darkMode: (await import('vue'
 vi.mock('@/utility/hidden-reactions.js', async () => ({ getHiddenReactions: () => [], hiddenReactionsVersion: (await import('vue')).ref(0) }));
 vi.mock('@/utility/hatasaba-device-prefs.js', async () => {
 	const { ref: createRef } = await import('vue');
-	return { glassUiLocal: createRef(true), setGlassUiLocal: vi.fn(), glassUiBubbleLocal: createRef(true), setGlassUiBubbleLocal: vi.fn(), hideMutedReactionsLocal: createRef(false), setHideMutedReactionsLocal: vi.fn(), foldableLayoutMode: createRef('auto'), setFoldableLayoutMode: vi.fn() };
+	return { glassUiLocal: createRef(true), setGlassUiLocal: vi.fn(), glassUiBubbleLocal: createRef(true), setGlassUiBubbleLocal: vi.fn(), hideMutedReactionsLocal: createRef(false), setHideMutedReactionsLocal: vi.fn(), foldableLayoutMode: createRef('auto'), setFoldableLayoutMode: vi.fn(), emojiWordSuggestTouchEnabled: createRef(true), setEmojiWordSuggestTouchEnabled: vi.fn() };
 });
 vi.mock('@/scripts/hata-font-manager.js', () => ({ HATA_FONT_PRESETS: [], DEFAULT_HATA_FONT_ID: 'system', SYSTEM_HATA_FONT_STACK: 'sans-serif', applyHataFont: vi.fn(), resolveHataFontId: () => 'system' }));
 
@@ -264,7 +264,8 @@ describe('Hataskey custom settings category presentation', () => {
 		const { category, container } = mountOwner(HataCustomSettings, 'post');
 		const modelCount = mocks.models.mock.calls.length;
 		// お絵描きツールの撤去に合わせ、投稿フォームの切り替えはハッシュタグだけを残す。
-		expect(visibleSwitches(container)).toEqual(['showHashtagButton']);
+		// 2026-11-28: 絵文字の提案（言葉から絵文字を提案する・スマホでも出す）の2つを足した。
+		expect(visibleSwitches(container)).toEqual(['showHashtagButton', 'enabled', 'touch']);
 		[...container.querySelectorAll<HTMLButtonElement>('[data-setting-switch]')].find(button => visible(button) && button.textContent === 'showHashtagButton')?.click();
 		await nextTick();
 		expect(mocks.writes).toHaveBeenCalledExactlyOnceWith('showHashtagButtonInPostForm', true);
