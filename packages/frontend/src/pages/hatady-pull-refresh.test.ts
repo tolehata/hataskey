@@ -26,7 +26,7 @@ vi.mock('@/utility/hatady-subjects.js', () => ({ loadHySubjects: vi.fn().mockRes
 vi.mock('@/utility/hatady-prefs.js', async () => ({ hatadyTheme: (await import('vue')).ref('light'), hatadyTzOffset: () => 0, loadHatadyDisplay: vi.fn() }));
 vi.mock('@/utility/hatady-tutorial-launcher.js', () => ({ showHatadyTutorial: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('@/utility/hatady-record-launcher.js', () => ({ openHatadyRecord: fixture.openRecord }));
-vi.mock('@/utility/hatady-motion.js', () => ({ captureHatadyPageTurn: fixture.capturePageTurn }));
+vi.mock('@/utility/hatady-page-slide.js', () => ({ captureHatadyPageSlide: fixture.capturePageTurn }));
 vi.mock('@/utility/hatady-list-motion.js', () => ({ createHatadyListEntrance: () => ({ play: vi.fn(), finish: vi.fn(), cancel: vi.fn() }) }));
 vi.mock('@/utility/haptic.js', () => ({ haptic: vi.fn() }));
 vi.mock('@/utility/touch.js', async () => ({ isHorizontalSwipeSwiping: (await import('vue')).ref(false) }));
@@ -62,10 +62,12 @@ vi.mock('@/components/HatadyHome.vue', () => ({ default: {
 	template: '<section data-home :data-date-ready="!!headerDateTarget?.isConnected" :data-actions-ready="!!headerActionsTarget?.isConnected" :data-actions-location="headerActionsTarget?.dataset.anchor" :data-active="active"><slot name="greetingActions"/></section>',
 } }));
 vi.mock('@/components/HatadyProfile.vue', () => ({ default: {
-	props: ['headerActionsTarget', 'active'],
-	template: '<section data-profile :data-actions-ready="!!headerActionsTarget?.isConnected" :data-active="active"/>',
+	props: { headerActionsTarget: { type: null }, active: { type: null }, look: Boolean },
+	template: '<section data-profile :data-actions-ready="!!headerActionsTarget?.isConnected" :data-active="active" :data-look="String(!!look)"/>',
 } }));
 vi.mock('@/components/HatadyModeration.vue', () => ({ default: { template: '<section/>' } }));
+// 横断検索は開くときの引数だけを見る（中身は HatadySearch.test.ts）
+vi.mock('@/components/HatadySearch.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/HatadyActivityCard.vue', () => ({ default: { props: ['activity'], emits: ['deleted'], template: '<article>{{ activity.id }}<button data-delete-record @click="$emit(\'deleted\')">削除</button></article>' } }));
 // Exercise the real username and MFM parser without fetching emoji images.
 vi.mock('@/components/global/MkCustomEmoji.vue', () => ({ default: {
@@ -122,7 +124,7 @@ async function chooseRecordKind(target: HTMLElement, value: string) {
 	choice!.click();
 }
 
-async function mount(embedded = false, withHeader = false) {
+async function mount(embedded = false, withHeader = false, withLook = false) {
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
 	const header = window.document.createElement('nav');
@@ -133,9 +135,17 @@ async function mount(embedded = false, withHeader = false) {
 	const headerTargets = { date: ref<HTMLElement | null>(headerDate), actions: ref<HTMLElement | null>(headerActions), overview: ref<HTMLElement | null>(null) };
 	const hostActive = ref(true);
 	const hostWide = ref(true);
+	// 2026-11-26 段階8：PC の新しい見出しの置き場（右の先頭・2段目・メニュー）
+	const lookActions = window.document.createElement('div');
+	// 2026-11-27 段階8g：スマホの2段目の置き場（3タブ・通知・＋）
+	const lookRow2 = window.document.createElement('div');
+	// 2026-11-27 段階8g：スマホの画面全体の面（じぶん・管理）を出す、シェルの重ねる面
+	const lookOverlay = window.document.createElement('div');
+	if (withLook) window.document.body.append(lookActions, lookRow2, lookOverlay);
+	const hatadyLook = withLook ? { actions: ref<HTMLElement | null>(lookActions), row2: ref<HTMLElement | null>(lookRow2), pop: ref<HTMLElement | null>(null), overlay: ref<HTMLElement | null>(lookOverlay) } : undefined;
 	const pageProps = reactive({ embedded, paneActive: true, requestedTab: 'records' });
 	const app = createApp(defineComponent({ setup: () => () => h(Hatady, pageProps) }));
-	if (embedded) app.provide(HATA_GOES_HOST, { active: hostActive, wide: hostWide, hatadyHeader: withHeader ? headerTargets : undefined, register: () => () => {}, changed: fixture.changed });
+	if (embedded) app.provide(HATA_GOES_HOST, { active: hostActive, wide: hostWide, hatadyHeader: withHeader ? headerTargets : undefined, hatadyLook, register: () => () => {}, changed: fixture.changed });
 	app.component('MkStickyContainer', { setup: (_, { slots }) => () => h('div', slots.default?.()) });
 	app.component('MkLoading', { template: '<span role="status">更新中</span>' });
 	app.component('MkUserName', MkUserName);
@@ -153,11 +163,11 @@ async function mount(embedded = false, withHeader = false) {
 	const unmount = () => {
 		if (!mounted) return;
 		mounted = false;
-		app.unmount(); target.remove(); header.remove();
+		app.unmount(); target.remove(); header.remove(); lookActions.remove(); lookRow2.remove(); lookOverlay.remove();
 	};
 	cleanups.push(unmount);
 	await settle();
-	return { target, main: target.querySelector('main')!, list: target.querySelector<HTMLElement>('main > div')!, pageProps, header, headerTargets, hostActive, hostWide, unmount };
+	return { target, main: target.querySelector('main')!, list: target.querySelector<HTMLElement>('main > div')!, pageProps, header, headerTargets, hostActive, hostWide, lookActions, lookRow2, lookOverlay, unmount };
 }
 
 beforeEach(() => {
@@ -362,6 +372,45 @@ test('Hatadyの埋込タブ変更は初回表示を動かさず、外側から�
 	expect(target.querySelector('main h1')?.textContent).toBe('コレクション');
 	expect(fixture.capturePageTurn).toHaveBeenCalledTimes(1);
 	expect(fixture.capturePageTurn).toHaveBeenCalledWith(expect.any(HTMLElement), 1);
+	// 戻る向き（タブの並びで前のタブへ）は逆向き（2026-11-26 左右に滑るフェードの向き）
+	pageProps.requestedTab = 'records';
+	await settle();
+	expect(fixture.capturePageTurn).toHaveBeenLastCalledWith(expect.any(HTMLElement), -1);
+});
+
+// 旗鯖fork(2026-11-26 利用者の指摘): 範囲・種別を切り替えるたびに画面全体を読み直したように見えていた
+test('switching the record scope keeps the previous list until the new one arrives, then slides only the list', async () => {
+	const { target, main } = await mount();
+	expect(target.textContent).toContain('kept');
+	let resolve!: (value: unknown) => void;
+	fixture.api.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+	target.querySelector<HTMLButtonElement>('[aria-label="記録の範囲"] [data-value="following"]')!.click();
+	await settle();
+	// 一覧を空にせず、薄くして残す。ページ全体はまだ動かさない
+	expect(target.textContent).toContain('kept');
+	const list = main.querySelector<HTMLElement>('[data-hy-records-list]');
+	expect(list?.hasAttribute('data-switching')).toBe(true);
+	expect(fixture.capturePageTurn).not.toHaveBeenCalled();
+	resolve(page('fresh'));
+	await settle();
+	expect(target.textContent).toContain('fresh');
+	expect(target.textContent).not.toContain('kept');
+	expect(main.querySelector('[data-hy-records-list]')?.hasAttribute('data-switching')).toBe(false);
+	// 写しは一覧の入れ物だけ（ページ全体の main ではない）
+	expect(fixture.capturePageTurn).toHaveBeenCalledTimes(1);
+	const [container, direction] = fixture.capturePageTurn.mock.calls[0] as unknown as [HTMLElement, number];
+	expect(container.hasAttribute('data-hy-records-list')).toBe(true);
+	expect(container).not.toBe(main);
+	expect(direction).toBe(1);
+});
+
+test('a failed switch does not leave the previous condition\'s records on screen', async () => {
+	const { target } = await mount();
+	fixture.api.mockImplementationOnce(async () => { throw new Error('offline'); });
+	target.querySelector<HTMLButtonElement>('[aria-label="記録の範囲"] [data-value="following"]')!.click();
+	await settle();
+	expect(target.textContent).not.toContain('kept');
+	expect(fixture.capturePageTurn).not.toHaveBeenCalled();
 });
 
 test.each(['mine', 'recent', 'following'])('refreshes the selected %s scope with activity and date filters, replacing rather than appending', async scope => {
@@ -654,4 +703,80 @@ test.each([false, true])('collection owner names render custom emoji and preserv
 	expect(ownCard?.querySelector('[data-custom-emoji]')?.getAttribute('alt')).toBe('self_badge');
 	expect(cardFor('表示名なし')?.textContent).toContain('plain_owner');
 	expect(target.querySelectorAll('[data-custom-emoji]')).toHaveLength(5);
+});
+
+// 2026-11-26 段階8：PC の新しいデザイン（キャンバス HatadyPC）。シェルが新しい見出しの置き場を渡すと、
+// ＋（活動を記録／コレクションでは作品を登録）と横断検索を見出しの右の先頭に差し込み、Hatask のテーマで表示する
+test('the PC look header receives the plus and the cross search, and the page uses the Hatask theme', async () => {
+	const { target, pageProps, lookActions, lookRow2, lookOverlay, hostWide } = await mount(true, false, true);
+	const root = target.querySelector<HTMLElement>('[data-hatady-lang]')!;
+	expect(root.getAttribute('data-hatady-theme')).toBe('look');
+	expect(root.getAttribute('data-look-wide')).toBe('true');
+	expect(root.style.getPropertyValue('--hl-bg')).not.toBe('');
+	const labels = () => Array.from(lookActions.querySelectorAll('button'), item => item.getAttribute('aria-label'));
+	expect(labels()).toEqual([i18n.ts._hata._hatady._home.recordActivity, '横断検索（ログ・本・メモ）']);
+	// PC の横断検索は今までどおりの窓（look ではない）
+	fixture.popup.mockReturnValueOnce({ dispose: vi.fn() });
+	lookActions.querySelector<HTMLButtonElement>('button[aria-label="横断検索（ログ・本・メモ）"]')!.click();
+	await vi.dynamicImportSettled();
+	await settle();
+	expect(fixture.popup.mock.calls.at(-1)?.[1]).toEqual({ initialQuery: '', look: false });
+	pageProps.requestedTab = 'collection';
+	await settle();
+	expect(labels()).toEqual([i18n.ts._hata._hatady._page.addMedia, '横断検索（ログ・本・メモ）']);
+	pageProps.paneActive = false;
+	await settle();
+	expect(labels()).toEqual([]);
+	pageProps.paneActive = true;
+	await settle();
+	expect(labels()).toHaveLength(2);
+	// 2026-11-27 段階8g：狭い画面（スマホ）はキャンバス HatadyMobile の見出し。右は 横断検索・設定・じぶん、2段目は3タブ・通知・＋。テーマは Hatask のまま
+	hostWide.value = false;
+	await settle();
+	expect(labels()).toEqual(['横断検索', '設定', 'じぶん']);
+	// 2026-11-27 段階8g-5：スマホの横断検索はキャンバス HatadyMobile の見た目（look）で開く
+	fixture.popup.mockReturnValueOnce({ dispose: vi.fn() });
+	lookActions.querySelector<HTMLButtonElement>('button[aria-label="横断検索"]')!.click();
+	await vi.dynamicImportSettled();
+	await settle();
+	expect(fixture.popup.mock.calls.at(-1)?.[1]).toEqual({ initialQuery: '', look: true });
+	expect(Array.from(lookRow2.querySelectorAll('[role="tab"]'), item => item.getAttribute('aria-label'))).toEqual(['記録', 'コレクション', 'タイムライン']);
+	expect(lookRow2.querySelector('[data-dy-mobile="create"]')?.getAttribute('aria-label')).toBe(i18n.ts._hata._hatady._page.addMedia);
+	expect(root.getAttribute('data-hatady-theme')).toBe('look');
+	expect(root.hasAttribute('data-look-wide')).toBe(false);
+	expect(root.getAttribute('data-look-narrow')).toBe('true');
+	// スマホの「記録」タブ＝PC のホームの部品を1列で（右の列のタイムラインは置かない）
+	pageProps.requestedTab = 'home';
+	await settle();
+	expect(target.querySelector('[data-layout="mobile"]')).not.toBeNull();
+	expect(target.querySelector('[data-layout="mobile"] [data-hy-records-list]')).toBeNull();
+	// スマホのコレクション：種類と＋の段（キャンバス HatadyMobile の isCollection）と、表紙の3列の本文
+	pageProps.requestedTab = 'collection';
+	await settle();
+	expect(target.querySelector('[role="radiogroup"][aria-label="作品の種類"]')).not.toBeNull();
+	expect(target.querySelector('section[aria-label="コレクション"]')?.getAttribute('data-layout')).toBe('mobile');
+	// スマホのタイムライン：期間・範囲・種類の段と、活動カードの一覧（キャンバス HatadyMobile の isTimeline）
+	pageProps.requestedTab = 'records';
+	await settle();
+	expect(target.querySelector('[data-tl-row] [role="radiogroup"][aria-label="記録の範囲"]')).not.toBeNull();
+	expect(target.querySelector('section[aria-label="日々の記録"][data-hy-records-list]')).not.toBeNull();
+	// じぶん：画面全体の面で開き（タブはそのまま）、← で戻る
+	lookActions.querySelector<HTMLButtonElement>('button[aria-label="じぶん"]')!.click();
+	await settle();
+	const view = lookOverlay.querySelector<HTMLElement>('section[role="dialog"]')!;
+	expect(view.querySelector('h1')?.textContent).toBe(i18n.ts._hata._hatady._page.myself);
+	expect(view.querySelector('[data-profile]')).not.toBeNull();
+	// 2026-11-27 段階8g-6：中の じぶん もキャンバス HatadyMobile の見た目（look）
+	expect(view.querySelector('[data-profile]')?.getAttribute('data-look')).toBe('true');
+	expect(lookRow2.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('aria-label')).toBe('タイムライン');
+	view.querySelector<HTMLButtonElement>('button[aria-label="戻る"]')!.click();
+	await settle();
+	expect(lookOverlay.querySelector('section[role="dialog"]')).toBeNull();
+	// 住所などで じぶん のタブを開かれたときも、スマホでは面で開いて下のタブは記録
+	pageProps.requestedTab = 'profile';
+	await settle();
+	expect(lookOverlay.querySelector('section[role="dialog"] [data-profile]')).not.toBeNull();
+	// 本文の側には じぶん を出さない（下のタブは記録のまま）
+	expect(target.querySelector('main [data-profile]')).toBeNull();
+	expect(lookRow2.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('aria-label')).toBe('記録');
 });
