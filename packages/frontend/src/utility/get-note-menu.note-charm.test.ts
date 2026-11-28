@@ -11,7 +11,7 @@ import { noteCharmDisplay } from './hatasaba-device-prefs.js';
 
 const mocks = vi.hoisted(() => ({ signedIn: true, account: { id: 'me', policies: { canEditNote: false, canAutoRenote: true, autoRenoteMonthlyLimit: 10, canPublicNote: true } }, api: vi.fn(), save: vi.fn(), popup: vi.fn() }));
 vi.mock('@/i.js', () => ({ get $i() { return mocks.signedIn ? mocks.account : null; } }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { note: 'Note', _autoRenote: { set: 'Automatic renotes', manage: 'Manage automatic renotes' }, _noteCharm: { hideOthers: '他のユーザーのチャームを非表示', showOthers: '他のユーザーのチャームを表示' }, _hata: { _favoriteFolders: {} } } } }));
+vi.mock('@/i18n.js', () => ({ i18n: { ts: { note: 'Note', _autoRenote: { set: 'Automatic renotes', manage: 'Manage automatic renotes' }, _noteCharm: { hideOthers: '他のユーザーのチャームを非表示', showOthers: '他のユーザーのチャームを表示' }, _hata: { _favoriteFolders: {}, _copyVisibility: { title: '公開範囲のコピー' } } } } }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/events.js', () => ({ globalEvents: { emit: vi.fn() } }));
