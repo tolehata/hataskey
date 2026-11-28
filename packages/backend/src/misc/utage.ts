@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import * as mfm from 'mfc-js';
+import * as mfm from 'mfm-js';
 
 const UTAGE_REGEX = /宴|うたげ|ぅたげ|utage/i;
 const VISIBLE_FUNCTIONS = new Set(['x2', 'x3', 'x4', 'font']);
