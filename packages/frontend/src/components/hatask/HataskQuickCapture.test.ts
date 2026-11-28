@@ -70,6 +70,43 @@ afterEach(() => {
 });
 
 describe('HataskQuickCapture', () => {
+	test('同じ欄で ToDo の作成と検索を切り替え、下書きを保つ', async () => {
+		const searchOpen = ref(false);
+		const query = ref('');
+		const { container, handlers } = mountCapture({
+			mode: 'todo',
+			get search() { return { active: searchOpen.value, query: query.value, label: 'ToDoを検索', closeLabel: '検索を閉じる', placeholder: 'ToDoを検索' }; },
+			'onUpdate:searchOpen': (value: boolean) => { searchOpen.value = value; if (!value) query.value = ''; },
+			'onUpdate:searchQuery': (value: string) => { query.value = value; },
+		});
+		const draft = container.querySelector<HTMLInputElement>('input')!;
+		draft.value = '入力中のToDo';
+		draft.dispatchEvent(new Event('input', { bubbles: true }));
+		await nextTick();
+
+		const submit = container.querySelector('[aria-label="予定を追加"]');
+		const searchButton = container.querySelector<HTMLButtonElement>('button[aria-label="ToDoを検索"]');
+		expect(submit?.nextElementSibling).toBe(searchButton);
+		searchButton!.click();
+		await nextTick();
+		await nextTick();
+		const input = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+		expect(window.document.activeElement).toBe(input);
+		expect(container.querySelector('[aria-label="予定を追加"]')).toBeNull();
+		input.value = '資料';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		expect(query.value).toBe('資料');
+		expect(handlers.submit).not.toHaveBeenCalled();
+
+		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await nextTick();
+		await nextTick();
+		expect(query.value).toBe('');
+		expect(container.querySelector<HTMLInputElement>('input')?.value).toBe('入力中のToDo');
+		expect(window.document.activeElement).toBe(searchButton);
+	});
+
 	test('明示的に閉じるまで展開を保ち、設定ピルをその場で操作できる', async () => {
 		const { container, handlers } = mountCapture();
 		const root = container.querySelector<HTMLElement>('section');

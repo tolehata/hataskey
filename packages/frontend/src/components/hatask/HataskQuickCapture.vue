@@ -10,15 +10,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:data-hatagoes="goesMotion"
 	:data-open="isOpen"
 	:data-state="state"
-	:aria-label="label"
+	:data-searching="searching"
+	:aria-label="searching ? search?.label : label"
 	@focusin="expand"
 >
 	<div :class="$style.pill">
-		<div :class="$style.inputRow" :data-has-template="templateLabel != null">
-			<span :class="$style.leading" aria-hidden="true"><i :class="leadingIcon ?? (mode === 'event' ? 'ti ti-calendar-plus' : 'ti ti-square-rounded-plus')"></i></span>
-			<label :class="$style.srOnly" :for="inputId">{{ label }}</label>
+		<div :class="$style.inputRow">
+			<span :class="$style.leading" aria-hidden="true"><i :class="searching ? 'ti ti-search' : (leadingIcon ?? (mode === 'event' ? 'ti ti-calendar-plus' : 'ti ti-square-rounded-plus'))"></i></span>
+			<label :class="$style.srOnly" :for="inputId">{{ searching ? search?.label : label }}</label>
+			<input
+				v-if="searching"
+				:id="inputId"
+				ref="searchInput"
+				v-model="searchQuery"
+				:class="[$style.input, $style.searchInput]"
+				type="search"
+				:placeholder="search?.placeholder"
+				@keydown.esc.stop="toggleSearch"
+			>
 			<component
 				:is="multiline ? 'textarea' : 'input'"
+				v-else
 				:id="inputId"
 				ref="inputEl"
 				:value="modelValue"
@@ -33,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				@keydown.esc="collapse"
 			/>
 			<button
-				v-if="templateLabel"
+				v-if="templateLabel && !searching"
 				type="button"
 				:class="[$style.tool, $style.templateTrigger]"
 				:disabled="disabled || templateDisabled || state === 'saving'"
@@ -46,6 +58,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-template" aria-hidden="true"></i>
 			</button>
 			<button
+				v-if="!searching"
 				type="button"
 				:class="$style.submit"
 				:disabled="!canSubmit"
@@ -55,11 +68,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 			>
 				<i :class="submitIcon" aria-hidden="true"></i>
 			</button>
+			<button
+				v-if="search"
+				ref="searchButton"
+				type="button"
+				:class="[$style.tool, $style.searchButton]"
+				:aria-label="searching ? search.closeLabel : search.label"
+				:title="searching ? search.closeLabel : search.label"
+				:aria-expanded="searching"
+				:aria-controls="searching ? inputId : undefined"
+				@focusin.stop
+				@click="toggleSearch"
+			>
+				<i :class="searching ? 'ti ti-x' : 'ti ti-search'" aria-hidden="true"></i>
+			</button>
 		</div>
 		<slot name="primary"></slot>
 
 		<Transition name="capture-tools">
-			<div v-if="isOpen || persistentChips" :class="$style.expanded">
+			<div v-if="!searching && (isOpen || persistentChips)" :class="$style.expanded">
 				<div v-if="chips.length" :class="$style.chips" :aria-label="chipLabel">
 					<button
 						v-for="chip in chips"
@@ -148,6 +175,7 @@ const props = withDefaults(defineProps<{
 	toolLabel?: string;
 	templateLabel?: string;
 	templateDisabled?: boolean;
+	search?: { active: boolean; query: string; label: string; closeLabel: string; placeholder: string };
 	removeChipLabel?: (chipLabel: string) => string;
 	hint?: string;
 	chips?: HataskCaptureChip[];
@@ -165,6 +193,7 @@ const props = withDefaults(defineProps<{
 	toolLabel: 'Input options',
 	templateLabel: undefined,
 	templateDisabled: false,
+	search: undefined,
 	removeChipLabel: undefined,
 	hint: '',
 	chips: () => [],
@@ -176,6 +205,8 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{
 	(ev: 'update:modelValue', value: string): void;
+	(ev: 'update:searchOpen', value: boolean): void;
+	(ev: 'update:searchQuery', value: string): void;
 	(ev: 'submit'): void;
 	(ev: 'tool', toolId: string, anchor: HTMLElement): void;
 	(ev: 'template', event: MouseEvent): void;
@@ -185,10 +216,17 @@ const emit = defineEmits<{
 }>();
 
 const inputEl = ref<HTMLInputElement | HTMLTextAreaElement | null>(null);
+const searchInput = ref<HTMLInputElement | null>(null);
+const searchButton = ref<HTMLButtonElement | null>(null);
 const expanded = ref(false);
 const captureId = useId();
 const inputId = computed(() => `hatask-${props.mode}-capture-${captureId}`);
-const isOpen = computed(() => expanded.value || props.detailOpen || props.modelValue.trim().length > 0);
+const searching = computed(() => props.search?.active === true);
+const searchQuery = computed({
+	get: () => props.search?.query ?? '',
+	set: (value: string) => emit('update:searchQuery', value),
+});
+const isOpen = computed(() => !searching.value && (expanded.value || props.detailOpen || props.modelValue.trim().length > 0));
 const canSubmit = computed(() => !props.disabled && props.state !== 'saving' && (props.allowEmpty || props.modelValue.trim().length > 0));
 const submitIcon = computed(() => props.state === 'saving'
 	? 'ti ti-loader-2'
@@ -212,7 +250,18 @@ function activateChip(chip: HataskCaptureChip, event: MouseEvent): void {
 	else emit('remove-chip', chip.id);
 }
 
-function expand(): void { expanded.value = true; }
+function expand(): void { if (!searching.value) expanded.value = true; }
+
+async function toggleSearch(event: MouseEvent | KeyboardEvent): Promise<void> {
+	if (event instanceof KeyboardEvent) {
+		if (event.isComposing) return;
+		event.preventDefault();
+	}
+	const showSearch = !searching.value;
+	emit('update:searchOpen', showSearch);
+	await nextTick();
+	(showSearch ? searchInput.value : searchButton.value)?.focus();
+}
 
 function collapse(): void {
 	expanded.value = false;
@@ -259,13 +308,17 @@ defineExpose({ focus });
 
 .inputRow {
 	display: grid;
-	grid-template-columns: 42px minmax(0, 1fr) 44px;
+	grid-template-columns: 42px minmax(0, 1fr);
+	grid-auto-columns: 44px;
+	grid-auto-flow: column;
 	align-items: center;
 	gap: 5px;
 }
 
-.inputRow[data-has-template="true"] { grid-template-columns: 42px minmax(0, 1fr) 44px 44px; }
-.templateTrigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.templateTrigger:focus-visible, .searchButton:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.searchButton[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+.searchInput { animation: captureSearchIn 180ms var(--ease-smooth, ease) both; }
+@keyframes captureSearchIn { from { opacity: 0; transform: translateX(-5px); } }
 
 .leading {
 	width: 42px;
@@ -448,8 +501,22 @@ textarea.input { box-sizing: border-box; height: auto; min-height: 44px; max-hei
 
 @container (max-width: 520px) {
 	.pill { padding: 5px; }
-	.inputRow { grid-template-columns: 38px minmax(0, 1fr) 44px; }
-	.inputRow[data-has-template="true"] { grid-template-columns: 38px minmax(0, 1fr) 44px 44px; }
+	.inputRow { grid-template-columns: 38px minmax(0, 1fr); }
+	.root[data-mode='meal'] .inputRow {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		grid-auto-flow: row;
+	}
+	.root[data-mode='meal'] textarea.input {
+		grid-row: 1;
+		grid-column: 1 / -1;
+		width: 100%;
+		min-height: calc(3lh + 12px);
+		padding-block: 6px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+	.root[data-mode='meal'] .leading { grid-row: 2; }
+	.root[data-mode='meal'] .submit { grid-column: 3; }
 	.leading { width: 38px; height: 38px; }
 	.toolRow { align-items: flex-start; flex-direction: column; }
 	.tools { width: 100%; }
@@ -464,6 +531,7 @@ textarea.input { box-sizing: border-box; height: auto; min-height: 44px; max-hei
 :global(.capture-tools-enter-from), :global(.capture-tools-leave-to) { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
+	.searchInput { animation: none; }
 	.root:not([data-hatagoes='true']) {
 		.pill, .submit, .tool, :global(.capture-tools-enter-active), :global(.capture-tools-leave-active) { transition: none !important; animation: none !important; }
 	}
@@ -477,6 +545,7 @@ textarea.input { box-sizing: border-box; height: auto; min-height: 44px; max-hei
 	backdrop-filter: none;
 }
 .root[data-hatask-theme] .pill:focus-within { border-color: var(--accent); }
+.root[data-searching="true"] .pill { background: color-mix(in srgb, var(--surface) 96%, var(--accent)); }
 .root[data-hatask-theme] .hint { font-size: max(11px, .7rem); }
 
 :global(.htk-root:not([data-theme='akatsuki'])) .pill { border-radius: var(--card-radius); border-color: var(--rule); box-shadow: var(--shadow); }
