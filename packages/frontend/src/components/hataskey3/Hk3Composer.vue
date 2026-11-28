@@ -96,6 +96,8 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 			@keydown.ctrl.enter.prevent="submit"
 			@keydown.meta.enter.prevent="submit"
 		></textarea>
+		<!-- 旗鯖fork: 言葉から絵文字を提案する（emoji-suggest/DESIGN.md）。帯はいつも投稿欄の上（menuPlacement に連動させない） -->
+		<MkEmojiWordSuggestHost v-model:text="draftText" :textarea="inputEl" placement="strip" :stripAnchor="pillEl"/>
 		<div :class="$style.row">
 			<button ref="toolsTriggerEl" type="button" :class="$style.iconBtn" :data-active="toolsOpen ? 'true' : undefined" :title="copy.postTools" :aria-expanded="toolsOpen" aria-haspopup="menu" @click="toggleInlineMenu('tools', $event)"><LayoutGrid :size="18"/></button>
 			<button ref="attachTriggerEl" type="button" :class="$style.iconBtn" :data-active="attachOpen ? 'true' : undefined" :title="copy.attach" :aria-expanded="attachOpen" aria-haspopup="menu" @click="openAttachmentMenu"><Paperclip :size="18"/></button>
@@ -201,6 +203,7 @@ import { chooseDriveFile, chooseFileFromPcAndUpload, chooseFileFromUrl } from '@
 import { mfmFunctionPicker } from '@/utility/mfm-function-picker.js';
 import { createPostSendDelayController, postSendDelayEnabled, postSendDelaySeconds } from '@/utility/post-send-delay.js';
 import { Autocomplete } from '@/utility/autocomplete.js';
+import MkEmojiWordSuggestHost from '@/components/MkEmojiWordSuggestHost.vue';
 import { deepClone } from '@/utility/clone.js';
 import { useHataFormDraft } from '@/utility/hata-form-draft.js';
 import { parseHk3ComposerDraft, isMeaningfulHk3ComposerDraft } from './hk3-composer-draft.js';
