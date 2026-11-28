@@ -10,6 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:data-embedded="embedded"
 	:data-hatask-theme="theme"
 	:data-compact="compactLayout"
+	:data-mobile-calendar="mobileCalendar"
 	:data-view="view"
 	:data-layout="wideLayout ? 'split' : 'single'"
 	:data-state="componentState"
@@ -25,14 +26,39 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button type="button" :class="$style.iconButton" :aria-label="labels.nextPeriod" :title="labels.nextPeriod" @click="emit('navigate', 'next')">
 				<i class="ti ti-chevron-right" aria-hidden="true"></i>
 			</button>
+			<button v-if="showHeaderFilters" type="button" :class="$style.filterButton" :aria-label="labels.filters" :title="labels.filters" :aria-expanded="headerFiltersOpen" :aria-controls="headerFiltersId" @click="headerFiltersOpen = !headerFiltersOpen">
+				<i class="ti ti-filter" aria-hidden="true"></i><span v-if="filterSummary" :class="$style.filterBadge">{{ filterSummary }}</span>
+			</button>
 			<button type="button" :class="$style.todayButton" @click="emit('navigate', 'today')">
 				<i class="ti ti-calendar-dot" aria-hidden="true"></i>
 				<span>{{ labels.today }}</span>
 			</button>
+			<div v-if="showDesktopFilters" ref="desktopFilterAnchor" :class="$style.desktopFilterAnchor" @focusout="closeFiltersOnFocusOut" @keydown.esc="closeDesktopFiltersWithEscape">
+				<button ref="desktopFilterButton" type="button" :class="[$style.iconButton, $style.desktopFilterButton]" :aria-label="labels.filters" :title="labels.filters" :aria-expanded="desktopFiltersOpen" :aria-controls="desktopFiltersOpen ? headerFiltersId : undefined" @click="toggleDesktopFilters">
+					<i class="ti ti-filter" aria-hidden="true"></i><i class="ti ti-chevron-down" aria-hidden="true"></i>
+					<span v-if="filterSummary" :class="$style.filterBadge">{{ filterSummary }}</span>
+				</button>
+				<Transition name="calendar-filter-menu">
+					<div v-if="desktopFiltersOpen" :id="headerFiltersId" ref="desktopFilterMenu" :class="[$style.lookFilterList, $style.desktopFilterMenu]" role="group" :aria-label="labels.filters">
+						<button v-for="filter in filters" :key="filter.id" type="button" role="switch" :aria-label="filter.label" :aria-checked="filter.active" :disabled="filter.disabled" @click="emit('toggle-filter', filter.id)">
+							<i :class="filter.icon ?? 'ti ti-calendar'" :style="filter.color ? { color: filter.color } : undefined" aria-hidden="true"></i><span>{{ filter.label }}</span><span v-if="filter.count != null" :class="$style.lookFilterCount">{{ filter.count }}</span><span :class="$style.lookSwitch" aria-hidden="true"></span>
+						</button>
+					</div>
+				</Transition>
+			</div>
 		</div>
 
 		<div :class="$style.toolbar">
-			<div :class="$style.viewSwitch" role="group" :aria-label="labels.viewSelector">
+			<HyCapsule
+				v-if="mobileCalendar"
+				:class="$style.compactViews"
+				:modelValue="view"
+				:options="compactViewOptions"
+				:label="labels.viewSelector"
+				sliding
+				@update:modelValue="emit('update:view', $event as HataskCalendarView)"
+			/>
+			<div v-else :class="$style.viewSwitch" role="group" :aria-label="labels.viewSelector">
 				<button
 					v-for="option in viewOptions"
 					:key="option"
@@ -44,33 +70,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 					@click="emit('update:view', option)"
 				>
 					<i :class="viewIcon(option)" aria-hidden="true"></i>
-					<span :class="$style.viewText">{{ labels.views[option] }}</span>
+					<span>{{ labels.views[option] }}</span>
 				</button>
 			</div>
 		</div>
-
-		<div v-if="filters.length > 0" :class="$style.filters" role="group" :aria-label="labels.filters">
-			<span :class="$style.filterLabel"><i class="ti ti-filter" aria-hidden="true"></i>{{ labels.filters }}</span>
-			<button
-				v-for="filter in filters"
-				:key="filter.id"
-				type="button"
-				:data-active="filter.active"
-				:aria-pressed="filter.active"
-				:aria-label="filter.label"
-				:title="filter.label"
-				:disabled="filter.disabled"
-				:style="filter.color ? { '--hatask-filter-color': filter.color } : undefined"
-				@click="emit('toggle-filter', filter.id)"
-			>
-				<i :class="filter.icon ?? 'ti ti-calendar'" aria-hidden="true"></i>
-				<span v-if="filter.color" :class="$style.filterDot" aria-hidden="true"></span>
-				<span :class="$style.filterText">{{ filter.label }}</span>
-				<span v-if="filter.count != null" :class="$style.filterCount">{{ filter.count }}</span>
-			</button>
-		</div>
 	</header>
-	<div v-if="embedded" ref="inlineCaptureTarget" data-hatagoes-inline-capture="calendar"></div>
+	<div v-if="showHeaderFilters" :id="headerFiltersId" :class="$style.headerFilters" :data-open="headerFiltersOpen">
+		<div :class="$style.headerFiltersInner" :inert="!headerFiltersOpen">
+			<div :class="$style.lookFilterList" role="group" :aria-label="labels.filters">
+				<button v-for="filter in filters" :key="filter.id" type="button" role="switch" :aria-label="filter.label" :aria-checked="filter.active" :disabled="filter.disabled" @click="emit('toggle-filter', filter.id)">
+					<i :class="filter.icon ?? 'ti ti-calendar'" aria-hidden="true"></i><span>{{ filter.label }}</span><span v-if="filter.count != null" :class="$style.lookFilterCount">{{ filter.count }}</span><span :class="$style.lookSwitch" aria-hidden="true"></span>
+				</button>
+			</div>
+		</div>
+	</div>
+	<div v-if="embedded && theme !== 'look'" ref="inlineCaptureTarget" data-hatagoes-inline-capture="calendar"></div>
 
 	<p v-if="readOnly" :class="$style.notice">
 		<i class="ti ti-lock" aria-hidden="true"></i>
@@ -83,218 +97,224 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<div v-else-if="days.length > 0" :class="$style.workspace" :data-layout="wideLayout ? 'split' : 'single'" :data-view="view">
-		<div v-if="view === 'month'" :class="$style.month" role="grid" :aria-label="title">
-			<div :class="$style.weekdays" role="row">
-				<div
-					v-for="weekday in weekdays"
-					:key="weekday.id"
-					:class="$style.weekday"
-					:data-weekend="weekday.isWeekend"
-					role="columnheader"
-				>
-					{{ weekday.label }}
+		<template v-for="panel in workspacePanels" :key="panel">
+			<div v-if="panel === 'month'" :class="$style.month" role="grid" :aria-label="title">
+				<div :class="$style.weekdays" role="row">
+					<div
+						v-for="weekday in weekdays"
+						:key="weekday.id"
+						:class="$style.weekday"
+						:data-weekend="weekday.isWeekend"
+						role="columnheader"
+					>
+						{{ weekday.label }}
+					</div>
+				</div>
+				<div :class="$style.monthGrid" role="rowgroup">
+					<div
+						v-for="(week, weekIndex) in calendarWeeks"
+						:key="week[0]?.key ?? weekIndex"
+						:class="$style.monthWeek"
+						data-calendar-week
+						role="row"
+					>
+						<div
+							v-for="(day, dayIndex) in week"
+							:key="day.key"
+							:class="$style.monthDay"
+							:data-date="day.date"
+							:data-outside-range="day.isOutsideRange"
+							:data-today="day.isToday"
+							:data-selected="day.isSelected"
+							:data-drop-active="dragOverDate === day.date"
+							:data-calendar-drop-date="day.date"
+							:data-blank-action="canOpenBlank(day)"
+							role="gridcell"
+							:aria-selected="day.isSelected"
+							@dragover.prevent="dragOverDate = day.date"
+							@dragleave="clearDragOver(day.date)"
+							@drop="dropOnDay(day, $event)"
+							@click="activateBlankSurface(day, $event)"
+						>
+							<button
+								type="button"
+								:class="$style.dayButton"
+								data-calendar-day-button
+								:tabindex="dayTabindex(day)"
+								:aria-label="dayActionLabel(day)"
+								:aria-haspopup="opensDayActions(day) ? 'dialog' : undefined"
+								:aria-current="day.isToday ? 'date' : undefined"
+								:aria-pressed="day.isSelected"
+								:disabled="day.isDisabled"
+								@click="activateDayButton(day, $event)"
+								@focus="setFocusedDay(day)"
+								@keydown="onDayKeydown($event, weekIndex * 7 + dayIndex)"
+							>
+								<span>{{ day.dayNumber }}</span>
+							</button>
+							<div v-if="day.events.length > 0" :class="$style.monthEvents">
+								<button
+									v-for="calendarEvent in day.events.slice(0, monthEventLimit)"
+									:key="calendarEvent.id"
+									type="button"
+									:class="$style.monthEvent"
+									:data-calendar-event="calendarEvent.id"
+									:data-shared="calendarEvent.isShared"
+									:draggable="canDrag(calendarEvent)"
+									:style="eventStyle(calendarEvent)"
+									:aria-label="labels.openEvent(calendarEvent.title)"
+									:title="calendarEvent.title"
+									@click="activateEvent(calendarEvent, day, $event)"
+									@dragstart="startNativeDrag(calendarEvent, $event)"
+									@dragend="finishDrag"
+									@pointerdown="startPointerDrag(calendarEvent, $event)"
+								>
+									<HataskEmoji v-if="calendarEvent.emoji" :emoji="calendarEvent.emoji"/>
+									<span v-if="!calendarEvent.isAllDay && calendarEvent.timeLabel" :class="$style.monthEventTime">{{ calendarEvent.timeLabel }}</span>
+									<span :class="$style.monthEventTitle">{{ calendarEvent.title }}</span>
+									<i v-if="theme === 'look' && calendarEvent.source" :class="[$style.monthEventSource, sourceIcon(calendarEvent.source)]" :data-source="calendarEvent.source" aria-hidden="true"></i>
+								</button>
+								<button
+									v-if="remainingEventCount(day) > 0"
+									type="button"
+									:class="$style.moreButton"
+									@click="emit('show-more', day)"
+								>
+									{{ labels.showMore(remainingEventCount(day)) }}
+								</button>
+							</div>
+						</div>
+					</div>
 				</div>
 			</div>
-			<div :class="$style.monthGrid" role="rowgroup">
-				<div
-					v-for="(week, weekIndex) in calendarWeeks"
-					:key="week[0]?.key ?? weekIndex"
-					:class="$style.monthWeek"
-					data-calendar-week
-					role="row"
-				>
-					<div
-						v-for="(day, dayIndex) in week"
-						:key="day.key"
-						:class="$style.monthDay"
-						:data-date="day.date"
-						:data-outside-range="day.isOutsideRange"
-						:data-today="day.isToday"
-						:data-selected="day.isSelected"
-						:data-drop-active="dragOverDate === day.date"
-						:data-calendar-drop-date="day.date"
-						:data-blank-action="canOpenBlank(day)"
-						role="gridcell"
-						:aria-selected="day.isSelected"
-						@dragover.prevent="dragOverDate = day.date"
-						@dragleave="clearDragOver(day.date)"
-						@drop="dropOnDay(day, $event)"
-						@click="activateBlankSurface(day, $event)"
-					>
+			<div v-else-if="panel === 'timeline'" :class="$style.timeline" :data-columns="view === 'day' ? 1 : days.length">
+				<article v-for="day in days" :key="day.key" :class="$style.timelineDay" :data-date="day.date" :data-today="day.isToday" :data-selected="day.isSelected" :data-drop-active="dragOverDate === day.date" :data-calendar-drop-date="day.date" :data-blank-action="canOpenBlank(day)" @dragover.prevent="dragOverDate = day.date" @dragleave="clearDragOver(day.date)" @drop="dropOnDay(day, $event)" @click="activateBlankSurface(day, $event)">
+					<header :class="$style.timelineHeading">
 						<button
 							type="button"
-							:class="$style.dayButton"
-							data-calendar-day-button
-							:tabindex="dayTabindex(day)"
 							:aria-label="dayActionLabel(day)"
 							:aria-haspopup="opensDayActions(day) ? 'dialog' : undefined"
 							:aria-current="day.isToday ? 'date' : undefined"
 							:aria-pressed="day.isSelected"
 							:disabled="day.isDisabled"
 							@click="activateDayButton(day, $event)"
-							@focus="setFocusedDay(day)"
-							@keydown="onDayKeydown($event, weekIndex * 7 + dayIndex)"
 						>
-							<span>{{ day.dayNumber }}</span>
+							<span v-if="day.weekdayLabel" :class="$style.timelineWeekday">{{ day.weekdayLabel }}</span>
+							<span :class="$style.timelineNumber">{{ day.dayNumber }}</span>
 						</button>
-						<div v-if="day.events.length > 0" :class="$style.monthEvents">
-							<button
-								v-for="calendarEvent in day.events.slice(0, monthEventLimit)"
-								:key="calendarEvent.id"
-								type="button"
-								:class="$style.monthEvent"
-								:data-calendar-event="calendarEvent.id"
-								:data-shared="calendarEvent.isShared"
-								:draggable="canDrag(calendarEvent)"
-								:style="eventStyle(calendarEvent)"
-								:aria-label="labels.openEvent(calendarEvent.title)"
-								:title="calendarEvent.title"
-								@click="activateEvent(calendarEvent, day, $event)"
-								@dragstart="startNativeDrag(calendarEvent, $event)"
-								@dragend="finishDrag"
-								@pointerdown="startPointerDrag(calendarEvent, $event)"
-							>
-								<HataskEmoji v-if="calendarEvent.emoji" :emoji="calendarEvent.emoji"/>
-								<span v-if="!calendarEvent.isAllDay && calendarEvent.timeLabel" :class="$style.monthEventTime">{{ calendarEvent.timeLabel }}</span>
-								<span :class="$style.monthEventTitle">{{ calendarEvent.title }}</span>
-							</button>
-							<button
-								v-if="remainingEventCount(day) > 0"
-								type="button"
-								:class="$style.moreButton"
-								@click="emit('show-more', day)"
-							>
-								{{ labels.showMore(remainingEventCount(day)) }}
-							</button>
+					</header>
+					<div v-if="allDayEvents(day).length" :class="$style.allDayLane">
+						<span>{{ labels.allDay }}</span>
+						<div v-for="calendarEvent in allDayEvents(day)" :key="calendarEvent.id" :class="$style.allDayEvent" :style="eventStyle(calendarEvent)" :draggable="canDrag(calendarEvent)" @dragstart="startNativeDrag(calendarEvent, $event)" @dragend="finishDrag" @pointerdown="startPointerDrag(calendarEvent, $event)">
+							<button type="button" @click="activateEvent(calendarEvent, day, $event)"><HataskEmoji v-if="calendarEvent.emoji" :emoji="calendarEvent.emoji"/><span>{{ calendarEvent.title }}</span></button>
+							<button type="button" data-calendar-no-drag :disabled="!canDrag(calendarEvent)" :aria-label="labels.moveEvent(calendarEvent.title)" :title="labels.moveEvent(calendarEvent.title)" @click="emit('move-request', calendarEvent, day)"><i class="ti ti-arrows-move" aria-hidden="true"></i></button>
+							<button type="button" data-calendar-no-drag :disabled="readOnly||calendarEvent.readOnly" :aria-label="labels.editEvent(calendarEvent.title)" :title="labels.editEvent(calendarEvent.title)" @click="emit('edit-event', calendarEvent, day)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
 						</div>
 					</div>
-				</div>
+					<div :class="$style.timeCanvas" data-calendar-time-canvas>
+						<div v-for="hour in timelineHours" :key="hour" :class="$style.hourLine" :style="hourLineStyle(hour)"><span>{{ String(hour).padStart(2, '0') }}:00</span></div>
+						<div
+							v-for="layout in timedEventLayout(day)"
+							:key="layout.event.id"
+							:class="$style.timelineEvent"
+							:data-calendar-event="layout.event.id"
+							:data-shared="layout.event.isShared"
+							:style="layoutEventStyle(layout)"
+							:draggable="canDrag(layout.event)"
+							@dragstart="startNativeDrag(layout.event, $event)"
+							@dragend="finishDrag"
+							@pointerdown="startPointerDrag(layout.event, $event)"
+						>
+							<button type="button" :aria-label="labels.openEvent(layout.event.title)" @click="activateEvent(layout.event, day, $event)"><strong>{{ layout.event.title }}</strong><span>{{ layout.event.timeLabel }}</span></button>
+							<button type="button" data-calendar-no-drag :disabled="!canDrag(layout.event)" :aria-label="labels.moveEvent(layout.event.title)" :title="labels.moveEvent(layout.event.title)" @click.stop="emit('move-request', layout.event, day)"><i class="ti ti-arrows-move" aria-hidden="true"></i></button>
+							<button type="button" data-calendar-no-drag :disabled="readOnly||layout.event.readOnly" :aria-label="labels.editEvent(layout.event.title)" :title="labels.editEvent(layout.event.title)" @click.stop="emit('edit-event', layout.event, day)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
+						</div>
+					</div>
+				</article>
 			</div>
-		</div>
-		<div v-if="view === 'week' || view === 'day'" :class="$style.timeline" :data-columns="view === 'day' ? 1 : days.length">
-			<article v-for="day in days" :key="day.key" :class="$style.timelineDay" :data-date="day.date" :data-today="day.isToday" :data-selected="day.isSelected" :data-drop-active="dragOverDate === day.date" :data-calendar-drop-date="day.date" :data-blank-action="canOpenBlank(day)" @dragover.prevent="dragOverDate = day.date" @dragleave="clearDragOver(day.date)" @drop="dropOnDay(day, $event)" @click="activateBlankSurface(day, $event)">
-				<header :class="$style.timelineHeading">
-					<button
-						type="button"
-						:aria-label="dayActionLabel(day)"
-						:aria-haspopup="opensDayActions(day) ? 'dialog' : undefined"
-						:aria-current="day.isToday ? 'date' : undefined"
-						:aria-pressed="day.isSelected"
-						:disabled="day.isDisabled"
-						@click="activateDayButton(day, $event)"
-					>
-						<span v-if="day.weekdayLabel" :class="$style.timelineWeekday">{{ day.weekdayLabel }}</span>
-						<span :class="$style.timelineNumber">{{ day.dayNumber }}</span>
-					</button>
-				</header>
-				<div v-if="allDayEvents(day).length" :class="$style.allDayLane">
-					<span>{{ labels.allDay }}</span>
-					<div v-for="calendarEvent in allDayEvents(day)" :key="calendarEvent.id" :class="$style.allDayEvent" :style="eventStyle(calendarEvent)" :draggable="canDrag(calendarEvent)" @dragstart="startNativeDrag(calendarEvent, $event)" @dragend="finishDrag" @pointerdown="startPointerDrag(calendarEvent, $event)">
-						<button type="button" @click="activateEvent(calendarEvent, day, $event)"><HataskEmoji v-if="calendarEvent.emoji" :emoji="calendarEvent.emoji"/><span>{{ calendarEvent.title }}</span></button>
-						<button type="button" data-calendar-no-drag :disabled="!canDrag(calendarEvent)" :aria-label="labels.moveEvent(calendarEvent.title)" :title="labels.moveEvent(calendarEvent.title)" @click="emit('move-request', calendarEvent, day)"><i class="ti ti-arrows-move" aria-hidden="true"></i></button>
-						<button type="button" data-calendar-no-drag :disabled="readOnly||calendarEvent.readOnly" :aria-label="labels.editEvent(calendarEvent.title)" :title="labels.editEvent(calendarEvent.title)" @click="emit('edit-event', calendarEvent, day)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
-					</div>
-				</div>
-				<div :class="$style.timeCanvas" data-calendar-time-canvas>
-					<div v-for="hour in timelineHours" :key="hour" :class="$style.hourLine" :style="hourLineStyle(hour)"><span>{{ String(hour).padStart(2, '0') }}:00</span></div>
-					<div
-						v-for="layout in timedEventLayout(day)"
-						:key="layout.event.id"
-						:class="$style.timelineEvent"
-						:data-calendar-event="layout.event.id"
-						:data-shared="layout.event.isShared"
-						:style="layoutEventStyle(layout)"
-						:draggable="canDrag(layout.event)"
-						@dragstart="startNativeDrag(layout.event, $event)"
-						@dragend="finishDrag"
-						@pointerdown="startPointerDrag(layout.event, $event)"
-					>
-						<button type="button" :aria-label="labels.openEvent(layout.event.title)" @click="activateEvent(layout.event, day, $event)"><strong>{{ layout.event.title }}</strong><span>{{ layout.event.timeLabel }}</span></button>
-						<button type="button" data-calendar-no-drag :disabled="!canDrag(layout.event)" :aria-label="labels.moveEvent(layout.event.title)" :title="labels.moveEvent(layout.event.title)" @click.stop="emit('move-request', layout.event, day)"><i class="ti ti-arrows-move" aria-hidden="true"></i></button>
-						<button type="button" data-calendar-no-drag :disabled="readOnly||layout.event.readOnly" :aria-label="labels.editEvent(layout.event.title)" :title="labels.editEvent(layout.event.title)" @click.stop="emit('edit-event', layout.event, day)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
-					</div>
-				</div>
-			</article>
-		</div>
 
-		<div v-if="view === 'agenda'" :class="$style.agenda">
-			<section v-for="day in days" :key="day.key" :class="$style.agendaDay" :data-date="day.date" :data-today="day.isToday" :data-selected="day.isSelected" :data-drop-active="dragOverDate === day.date" :data-calendar-drop-date="day.date" :data-blank-action="canOpenBlank(day)" @dragover.prevent="dragOverDate = day.date" @dragleave="clearDragOver(day.date)" @drop="dropOnDay(day, $event)" @click="activateBlankSurface(day, $event)">
-				<header :class="$style.agendaHeading">
-					<button
-						type="button"
-						:aria-label="dayActionLabel(day)"
-						:aria-haspopup="opensDayActions(day) ? 'dialog' : undefined"
-						:aria-current="day.isToday ? 'date' : undefined"
-						:aria-pressed="day.isSelected"
-						:disabled="day.isDisabled"
-						@click="activateDayButton(day, $event)"
-					>
-						<span>{{ day.label }}</span>
-						<span :class="$style.agendaCount">{{ day.events.length }}</span>
-					</button>
-				</header>
-				<div v-if="day.events.length > 0" :class="$style.eventList">
-					<div v-for="calendarEvent in day.events" :key="calendarEvent.id" :class="$style.draggableRow" :draggable="canDrag(calendarEvent)" @dragstart="startNativeDrag(calendarEvent, $event)" @dragend="finishDrag" @pointerdown="startPointerDrag(calendarEvent, $event)">
-						<CalendarEventRow :event="calendarEvent" :labels="labels" :readOnly="readOnly" @activate="activateEvent(calendarEvent, day, $event)" @edit="emit('edit-event', calendarEvent, day)" @move="emit('move-request', calendarEvent, day)"/>
+			<div v-else-if="panel === 'agenda'" :class="$style.agenda">
+				<section v-for="day in days" :key="day.key" :class="$style.agendaDay" :data-date="day.date" :data-today="day.isToday" :data-selected="day.isSelected" :data-drop-active="dragOverDate === day.date" :data-calendar-drop-date="day.date" :data-blank-action="canOpenBlank(day)" @dragover.prevent="dragOverDate = day.date" @dragleave="clearDragOver(day.date)" @drop="dropOnDay(day, $event)" @click="activateBlankSurface(day, $event)">
+					<header :class="$style.agendaHeading">
+						<button
+							type="button"
+							:aria-label="dayActionLabel(day)"
+							:aria-haspopup="opensDayActions(day) ? 'dialog' : undefined"
+							:aria-current="day.isToday ? 'date' : undefined"
+							:aria-pressed="day.isSelected"
+							:disabled="day.isDisabled"
+							@click="activateDayButton(day, $event)"
+						>
+							<span>{{ day.label }}</span>
+							<span :class="$style.agendaCount">{{ day.events.length }}</span>
+						</button>
+					</header>
+					<div v-if="day.events.length > 0" :class="$style.eventList">
+						<div v-for="calendarEvent in day.events" :key="calendarEvent.id" :class="$style.draggableRow" :draggable="canDrag(calendarEvent)" @dragstart="startNativeDrag(calendarEvent, $event)" @dragend="finishDrag" @pointerdown="startPointerDrag(calendarEvent, $event)">
+							<CalendarEventRow :event="calendarEvent" :labels="labels" :readOnly="readOnly" @activate="activateEvent(calendarEvent, day, $event)" @edit="emit('edit-event', calendarEvent, day)" @move="emit('move-request', calendarEvent, day)"/>
+						</div>
 					</div>
-				</div>
-			</section>
-		</div>
+				</section>
+			</div>
 
-		<section
-			v-if="(view === 'month' || wideLayout) && agendaDay"
-			:class="$style.selectedAgenda"
-			data-calendar-day-pane
-			:data-date="agendaDay.date"
-			:data-desktop-pane="wideLayout"
-			:data-blank-action="canOpenBlank(agendaDay)"
-			:aria-label="`${labels.selectedDay}: ${agendaDay.label}`"
-			@click="activateBlankSurface(agendaDay, $event)"
-		>
-			<header><div><span>{{ labels.selectedDay }}</span><strong>{{ agendaDay.label }}</strong></div><b>{{ agendaDay.events.length }}</b></header>
-			<div v-if="wideLayout" :class="$style.dayPaneNavigation">
-				<button
-					type="button"
-					:class="$style.iconButton"
-					data-calendar-pane-previous
-					:disabled="!previousAgendaDay"
-					:aria-label="previousAgendaDay ? labels.selectDate(previousAgendaDay.label) : labels.previousPeriod"
-					:title="previousAgendaDay ? labels.selectDate(previousAgendaDay.label) : labels.previousPeriod"
-					@click="previousAgendaDay && selectDay(previousAgendaDay)"
+			<div v-else :class="$style.sideColumn" :data-look="theme === 'look'">
+				<div v-if="embedded && theme === 'look' && wideLayout" :ref="el => { inlineCaptureTarget = el as HTMLElement | null; }" :class="$style.captureSlot" data-hatagoes-inline-capture="calendar"></div>
+				<section
+					v-if="agendaDay"
+					:class="$style.selectedAgenda"
+					data-calendar-day-pane
+					:data-date="agendaDay.date"
+					:data-desktop-pane="wideLayout"
+					:data-blank-action="canOpenBlank(agendaDay)"
+					:aria-label="`${labels.selectedDay}: ${agendaDay.label}`"
+					@click="activateBlankSurface(agendaDay, $event)"
 				>
-					<i class="ti ti-chevron-left" aria-hidden="true"></i>
-				</button>
-				<button type="button" :class="$style.dayPaneView" data-calendar-pane-open-day :disabled="view === 'day'" @click="emit('show-more', agendaDay)">
-					<i class="ti ti-calendar-event" aria-hidden="true"></i><span>{{ labels.views.day }}</span>
-				</button>
-				<button
-					type="button"
-					:class="$style.iconButton"
-					data-calendar-pane-next
-					:disabled="!nextAgendaDay"
-					:aria-label="nextAgendaDay ? labels.selectDate(nextAgendaDay.label) : labels.nextPeriod"
-					:title="nextAgendaDay ? labels.selectDate(nextAgendaDay.label) : labels.nextPeriod"
-					@click="nextAgendaDay && selectDay(nextAgendaDay)"
-				>
-					<i class="ti ti-chevron-right" aria-hidden="true"></i>
-				</button>
+					<header><div><span>{{ labels.selectedDay }}</span><strong>{{ agendaDay.label }}</strong></div><b>{{ agendaDay.events.length }}</b></header>
+					<div v-if="wideLayout" :class="$style.dayPaneNavigation">
+						<button
+							type="button"
+							:class="$style.iconButton"
+							data-calendar-pane-previous
+							:disabled="!previousAgendaDay"
+							:aria-label="previousAgendaDay ? labels.selectDate(previousAgendaDay.label) : labels.previousPeriod"
+							:title="previousAgendaDay ? labels.selectDate(previousAgendaDay.label) : labels.previousPeriod"
+							@click="previousAgendaDay && selectDay(previousAgendaDay)"
+						>
+							<i class="ti ti-chevron-left" aria-hidden="true"></i>
+						</button>
+						<button type="button" :class="$style.dayPaneView" data-calendar-pane-open-day :disabled="view === 'day'" @click="emit('show-more', agendaDay)">
+							<i class="ti ti-calendar-event" aria-hidden="true"></i><span>{{ labels.views.day }}</span>
+						</button>
+						<button
+							type="button"
+							:class="$style.iconButton"
+							data-calendar-pane-next
+							:disabled="!nextAgendaDay"
+							:aria-label="nextAgendaDay ? labels.selectDate(nextAgendaDay.label) : labels.nextPeriod"
+							:title="nextAgendaDay ? labels.selectDate(nextAgendaDay.label) : labels.nextPeriod"
+							@click="nextAgendaDay && selectDay(nextAgendaDay)"
+						>
+							<i class="ti ti-chevron-right" aria-hidden="true"></i>
+						</button>
+					</div>
+					<div v-if="agendaDay.events.length" :class="$style.eventList">
+						<div
+							v-for="calendarEvent in agendaDay.events"
+							:key="calendarEvent.id"
+							:class="$style.draggableRow"
+							:draggable="canDrag(calendarEvent)"
+							@dragstart="startNativeDrag(calendarEvent, $event)"
+							@dragend="finishDrag"
+							@pointerdown="startPointerDrag(calendarEvent, $event)"
+						>
+							<CalendarEventRow :event="calendarEvent" :labels="labels" :readOnly="readOnly" @activate="activateEvent(calendarEvent, agendaDay, $event)" @edit="emit('edit-event', calendarEvent, agendaDay)" @move="emit('move-request', calendarEvent, agendaDay)"/>
+						</div>
+					</div>
+					<button v-else-if="canOpenBlank(agendaDay)" type="button" :class="[$style.dayEmpty, $style.blankButton]" :aria-label="dayActionLabel(agendaDay)" aria-haspopup="dialog" @click="activateDayButton(agendaDay, $event)">{{ labels.empty }}</button>
+					<div v-else :class="$style.dayEmpty">{{ labels.empty }}</div>
+				</section>
 			</div>
-			<div v-if="agendaDay.events.length" :class="$style.eventList">
-				<div
-					v-for="calendarEvent in agendaDay.events"
-					:key="calendarEvent.id"
-					:class="$style.draggableRow"
-					:draggable="canDrag(calendarEvent)"
-					@dragstart="startNativeDrag(calendarEvent, $event)"
-					@dragend="finishDrag"
-					@pointerdown="startPointerDrag(calendarEvent, $event)"
-				>
-					<CalendarEventRow :event="calendarEvent" :labels="labels" :readOnly="readOnly" @activate="activateEvent(calendarEvent, agendaDay, $event)" @edit="emit('edit-event', calendarEvent, agendaDay)" @move="emit('move-request', calendarEvent, agendaDay)"/>
-				</div>
-			</div>
-			<button v-else-if="canOpenBlank(agendaDay)" type="button" :class="[$style.dayEmpty, $style.blankButton]" :aria-label="dayActionLabel(agendaDay)" aria-haspopup="dialog" @click="activateDayButton(agendaDay, $event)">{{ labels.empty }}</button>
-			<div v-else :class="$style.dayEmpty">{{ labels.empty }}</div>
-		</section>
+		</template>
 	</div>
 
 	<div v-else :class="$style.state" role="status">
@@ -316,9 +336,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, useCssModule, watch } from 'vue';
+import { computed, defineComponent, h, inject, nextTick, onBeforeUnmount, onMounted, ref, useCssModule, useId, watch } from 'vue';
 import type { HataskCalendarBlankTarget, HataskCalendarDay, HataskCalendarEvent, HataskCalendarLabels, HataskCalendarNavigation, HataskCalendarView, HataskCalendarWeekday, HataskPlannerFilter, HataskPlannerTheme } from './hatask-planner-types.js';
 import HataskEmoji from '@/components/HataskEmoji.vue';
+import HyCapsule from '@/components/HyCapsule.vue';
+import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 
 const props = withDefaults(defineProps<{
 	theme?: HataskPlannerTheme;
@@ -360,6 +382,7 @@ const emit = defineEmits<{
 
 const styles = useCssModule();
 const viewOptions: HataskCalendarView[] = ['month', 'week', 'day', 'agenda'];
+const compactViewOptions = computed(() => viewOptions.map(value => ({ value, label: props.labels.views[value], icon: viewIcon(value) })));
 const selectedDay = computed(() => props.days.find(day => day.isSelected));
 const calendarWeeks = computed(() => {
 	const weeks: HataskCalendarDay[][] = [];
@@ -371,10 +394,62 @@ const rootEl = ref<HTMLElement | null>(null);
 const inlineCaptureTarget = ref<HTMLElement | null>(null);
 watch(inlineCaptureTarget, target => emit('captureTarget', target ?? undefined), { flush: 'post' });
 const compactLayout = ref(false);
+const host = inject(HATA_GOES_HOST, null);
+const mobileCalendar = computed(() => compactLayout.value || host?.wide?.value === false);
 const availableWidth = ref(0);
-const monthEventLimit = computed(() => availableWidth.value >= 900 ? Math.min(props.maxEventsPerDay, 1) : props.maxEventsPerDay);
-const wideLayout = computed(() => (props.view === 'month' && availableWidth.value >= 960)
-	|| (props.view === 'week' && availableWidth.value >= 1120));
+// 旗鯖fork(2026-11-20): 新しいデザイン（look）では、広くても1日に3件まで出す（右の列があるので1件に絞らない）
+const monthEventLimit = computed(() => props.theme === 'look' ? props.maxEventsPerDay : availableWidth.value >= 900 ? Math.min(props.maxEventsPerDay, 1) : props.maxEventsPerDay);
+const filterSummary = computed(() => {
+	const hidden = props.filters.filter(filter => filter.id !== 'declined' && !filter.active).length;
+	return hidden > 0 ? `${hidden}` : '';
+});
+
+const headerFiltersOpen = ref(false);
+const desktopFiltersOpen = ref(false);
+const desktopFilterAnchor = ref<HTMLElement | null>(null);
+const desktopFilterButton = ref<HTMLButtonElement | null>(null);
+const desktopFilterMenu = ref<HTMLElement | null>(null);
+const headerFiltersId = useId();
+const showHeaderFilters = computed(() => mobileCalendar.value && props.filters.length > 0);
+const showDesktopFilters = computed(() => !mobileCalendar.value && props.filters.length > 0);
+
+watch(showHeaderFilters, show => { if (!show) headerFiltersOpen.value = false; });
+watch(showDesktopFilters, show => { if (!show) desktopFiltersOpen.value = false; });
+
+async function toggleDesktopFilters(): Promise<void> {
+	desktopFiltersOpen.value = !desktopFiltersOpen.value;
+	if (!desktopFiltersOpen.value) return;
+	await nextTick();
+	desktopFilterMenu.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+}
+
+function closeDesktopFiltersWithEscape(event: KeyboardEvent): void {
+	if (!desktopFiltersOpen.value) return;
+	event.stopPropagation();
+	event.preventDefault();
+	desktopFiltersOpen.value = false;
+	desktopFilterButton.value?.focus();
+}
+
+function closeFiltersOnFocusOut(event: FocusEvent): void {
+	if (event.relatedTarget instanceof Node && !desktopFilterAnchor.value?.contains(event.relatedTarget)) desktopFiltersOpen.value = false;
+}
+
+function closeFiltersOnOutsidePointer(event: PointerEvent): void {
+	if (desktopFiltersOpen.value && event.target instanceof Node && !desktopFilterAnchor.value?.contains(event.target)) desktopFiltersOpen.value = false;
+}
+
+function sourceIcon(source: 'private' | 'public' | 'shared'): string {
+	return source === 'private' ? 'ti ti-lock' : source === 'public' ? 'ti ti-world' : 'ti ti-users';
+}
+
+const wideLayout = computed(() => !mobileCalendar.value && ((props.view === 'month' && availableWidth.value >= 960)
+	|| (props.view === 'week' && availableWidth.value >= 1120)));
+const workspacePanels = computed(() => {
+	const calendar = props.view === 'week' || props.view === 'day' ? 'timeline' : props.view;
+	if (!wideLayout.value && (props.view !== 'month' || !selectedDay.value)) return [calendar];
+	return mobileCalendar.value ? ['selectedDay', calendar] : [calendar, 'selectedDay'];
+});
 const agendaDay = computed(() => selectedDay.value ?? (wideLayout.value
 	? props.days.find(day => day.isToday && !day.isDisabled)
 		?? props.days.find(day => !day.isOutsideRange && !day.isDisabled)
@@ -636,6 +711,7 @@ onMounted(() => {
 		updateLayout(initialWidth > 0 ? initialWidth : window.innerWidth);
 	}
 	window.addEventListener('pointermove', onGlobalPointerMove, { passive: false });
+	window.addEventListener('pointerdown', closeFiltersOnOutsidePointer, true);
 	window.addEventListener('pointerup', onGlobalPointerUp);
 	window.addEventListener('pointercancel', onGlobalPointerCancel);
 });
@@ -644,6 +720,7 @@ onBeforeUnmount(() => {
 	layoutObserver?.disconnect();
 	layoutObserver = null;
 	window.removeEventListener('pointermove', onGlobalPointerMove);
+	window.removeEventListener('pointerdown', closeFiltersOnOutsidePointer, true);
 	window.removeEventListener('pointerup', onGlobalPointerUp);
 	window.removeEventListener('pointercancel', onGlobalPointerCancel);
 });
@@ -791,7 +868,7 @@ const CalendarEventRow = defineComponent({
 	box-shadow: var(--card-shadow, none);
 }
 
-.periodBar, .toolbar, .filters, .viewSwitch, .eventMeta {
+.periodBar, .toolbar, .viewSwitch, .eventMeta {
 	display: flex;
 	align-items: center;
 }
@@ -812,7 +889,7 @@ const CalendarEventRow = defineComponent({
 	flex: 1;
 }
 
-.todayButton, .viewSwitch button, .filterLabel, .filters button, .moreButton, .eventStatus {
+.todayButton, .viewSwitch button, .moreButton, .eventStatus {
 	white-space: nowrap;
 	word-break: keep-all;
 }
@@ -873,90 +950,12 @@ const CalendarEventRow = defineComponent({
 	box-shadow: 0 1px 4px color-mix(in srgb, var(--fg) 10%, transparent);
 }
 
-.filters {
-	gap: 7px;
-	flex-wrap: wrap;
-}
-
-.filterLabel {
-	display: inline-flex;
-	align-items: center;
-	gap: 5px;
-	margin-inline-end: 3px;
-	color: var(--fg-2);
-	font-size: .75rem;
-	font-weight: 700;
-}
-
-.filters button {
-	max-width: 100%;
-	min-height: 44px;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 6px 10px;
-	border: 1px solid var(--rule);
-	border-radius: 999px;
-	background: transparent;
-	color: var(--fg-2);
-	font: inherit;
-	font-size: .74rem;
-	cursor: pointer;
-}
-
-.filterText {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.filters button[data-active="true"] {
-	border-color: var(--hatask-filter-color, var(--accent));
-	background: color-mix(in srgb, var(--hatask-filter-color, var(--accent)) 12%, transparent);
-	color: var(--fg);
-}
-
-.filterDot, .eventMarker {
+.eventMarker {
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: var(--hatask-filter-color, var(--hatask-event-color, var(--accent)));
+	background: var(--hatask-event-color, var(--accent));
 	flex: none;
-}
-
-.filterCount {
-	min-width: 20px;
-	padding: 1px 5px;
-	border-radius: 999px;
-	background: var(--fill-2, color-mix(in srgb, var(--fg) 8%, transparent));
-	font-variant-numeric: tabular-nums;
-	text-align: center;
-}
-
-@container (max-width: 720px) {
-	.filters {
-		width: fit-content;
-		max-width: 100%;
-		box-sizing: border-box;
-		margin-inline: auto;
-		justify-content: center;
-		gap: 3px;
-		padding: 4px;
-		border: 1px solid var(--rule);
-		border-radius: 999px;
-		background: var(--fill-2);
-	}
-
-	.filterLabel, .filterCount, .filterDot, .filters button[data-active="false"] .filterText { display: none; }
-
-	.filters button { justify-content: center; min-width: 44px; border-color: transparent; }
-	.filters button i { font-size: 1rem; }
-	.filters button[data-active="true"] {
-		background: var(--surface);
-		border-color: var(--rule);
-		box-shadow: 0 2px 6px var(--hair);
-	}
 }
 
 .notice, .state {
@@ -1055,10 +1054,6 @@ const CalendarEventRow = defineComponent({
 
 .monthDay[data-today="true"] {
 	background: color-mix(in srgb, var(--accent) 6%, var(--surface));
-}
-
-.monthDay[data-selected="true"] {
-	box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .dayButton {
@@ -1320,7 +1315,16 @@ const CalendarEventRow = defineComponent({
 
 .viewSwitch { width: 100%; }
 .viewSwitch button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.viewText { display: inline; }
+.compactViews {
+	--hy-border: var(--rule);
+	--hy-surface: var(--surface);
+	--hy-ink: var(--fg-2);
+	--hy-soft: var(--fill-2);
+	--hy-accent: var(--accent);
+	--hy-shadow: none;
+	box-sizing: border-box;
+	margin-inline: auto;
+}
 .monthDay, .timelineDay, .agendaDay { transition: box-shadow .2s ease, background-color .2s ease, transform .2s var(--ease-smooth, ease); }
 .monthDay[data-drop-active="true"], .timelineDay[data-drop-active="true"], .agendaDay[data-drop-active="true"] { box-shadow: inset 0 0 0 3px var(--accent), 0 12px 30px -24px var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .monthEvent, .draggableRow, .allDayEvent, .timelineEvent { cursor: grab; }
@@ -1418,7 +1422,6 @@ button:active:not(:disabled) {
 		gap: 12px 18px;
 	}
 
-	.filters { grid-column: 1 / -1; }
 	.viewSwitch { width: auto; min-width: 0; }
 
 	.workspace[data-layout="split"] {
@@ -1464,18 +1467,6 @@ button:active:not(:disabled) {
 }
 
 @container hatask-calendar (min-width: 1120px) {
-	.header {
-		grid-template-columns: minmax(240px, 1fr) auto minmax(320px, auto);
-	}
-	.filters {
-		grid-column: auto;
-		justify-self: end;
-		flex-wrap: nowrap;
-	}
-	.filterLabel {
-		display: none;
-	}
-
 	.workspace[data-layout="split"][data-view="week"] { grid-template-columns: minmax(0, 1fr) 280px; }
 	.workspace[data-layout="split"] .timeline { gap: 6px; }
 	.workspace[data-layout="split"] .timeline:not([data-columns="1"]) { grid-template-columns: minmax(0, 1.35fr) repeat(6, minmax(0, 1fr)); }
@@ -1491,26 +1482,6 @@ button:active:not(:disabled) {
 	.header, .month {
 		padding: 12px;
 	}
-
-	.periodBar {
-		flex-wrap: wrap;
-	}
-
-	.title {
-		order: -1;
-		flex-basis: 100%;
-	}
-
-	.todayButton {
-		margin-inline-start: auto;
-	}
-
-	.viewSwitch, .toolbar {
-		width: 100%;
-	}
-
-	.viewText { display: none; }
-	.viewSwitch button { min-width: 44px; padding-inline: 8px; font-size: 1rem; }
 
 	.timeline:not([data-columns="1"]) {
 		grid-template-columns: 1fr;
@@ -1534,13 +1505,6 @@ button:active:not(:disabled) {
 		display: none;
 	}
 
-	.selectedAgenda { display: grid; gap: 9px; margin-top: 10px; padding: 12px; border: var(--card-border, 1px solid var(--rule)); border-radius: var(--card-radius, 16px); background: var(--surface); box-shadow: var(--card-shadow, none); }
-	.selectedAgenda > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-	.selectedAgenda > header div { min-width: 0; display: grid; gap: 2px; }
-	.selectedAgenda > header span { color: var(--fg-3); font-size: .61rem; font-weight: 800; }
-	.selectedAgenda > header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
-	.selectedAgenda > header b { min-width: 28px; padding: 3px 7px; border-radius: 999px; background: var(--fill-2); color: var(--fg-2); font-size: .68rem; text-align: center; }
-
 	.moreButton {
 		font-size: .62rem;
 		text-align: center;
@@ -1562,18 +1526,6 @@ button:active:not(:disabled) {
 .dragDock[data-compact="true"] .dragHint { display: none; }
 .dragDock[data-compact="true"] .trashTarget { min-height: 58px; }
 
-@container (max-width: 420px) {
-	.viewSwitch {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-	}
-
-	.dayButton {
-		width: 44px;
-		height: 44px;
-	}
-}
-
 @media (prefers-reduced-motion: reduce) {
 	.root:not([data-embedded="true"]) *, .root:not([data-embedded="true"]) *::before, .root:not([data-embedded="true"]) *::after {
 		animation: none !important;
@@ -1590,7 +1542,19 @@ button:active:not(:disabled) {
 }
 .root[data-hatask-theme] .header { padding: 20px; }
 .root[data-hatask-theme] .monthDay { background: color-mix(in srgb, var(--surface) 92%, transparent); }
-.root[data-hatask-theme] .monthDay[data-selected='true'] { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.root[data-mobile-calendar='true'] {
+	.dayButton { width: min(44px, 100%); padding: 0; }
+	.dayButton > span { display: grid; place-items: center; width: min(30px, 100%); aspect-ratio: 1; border-radius: 50%; }
+	.monthDay[data-today='true'] .dayButton { background: transparent; color: var(--accent); }
+	.monthDay[data-today='true'] .dayButton > span { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+	.monthDay[data-selected='true'] .dayButton > span { background: var(--accent); color: var(--on-accent, var(--surface)); }
+	.dayButton:focus-visible { outline: none; }
+	.dayButton:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+.root[data-mobile-calendar='false'] {
+	.monthDay[data-selected='true']:not([data-drop-active='true']) { box-shadow: inset 0 0 0 2px var(--accent); }
+	&[data-hatask-theme] .monthDay[data-selected='true'] { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+}
 .root[data-hatask-theme] .monthEvent, .root[data-hatask-theme] .moreButton, .root[data-hatask-theme] .allDayLane > span, .root[data-hatask-theme] .hourLine span, .root[data-hatask-theme] .timelineEvent > button strong, .root[data-hatask-theme] .timelineEvent > button span, .root[data-hatask-theme] .selectedAgenda > header span { font-size: max(11px, .7rem); }
 /* Teleport 先は親の CSS 変数を継承できないため、選択中の明暗を明示する。 */
 .dragDock[data-hatask-theme='akatsuki'] {
@@ -1613,4 +1577,205 @@ button:active:not(:disabled) {
 :global(.htk-root:not([data-theme='akatsuki'])) :is(.month, .viewSwitch) { border-radius: var(--card-radius); border-color: var(--rule); box-shadow: var(--shadow); }
 .root:not([data-hatask-theme='akatsuki']) { --card-radius: inherit; --card-border: inherit; --card-shadow: inherit; --on-accent: var(--htk-on-ink); }
 .dragDock[data-hatask-theme]:not([data-hatask-theme='akatsuki']) { --dock-surface: var(--surface); --dock-fg: var(--fg); --dock-accent: var(--accent-ink); border-radius: var(--case-radius); border-color: var(--rule); background: var(--surface); box-shadow: var(--shadow); font-family: var(--htk-font-body); }
+
+/* 旗鯖fork(2026-11-20 利用者の指示): 新しいデザイン（look）のカレンダー。キャンバス「Hatask カレンダー（PC/スマホ）：作り直し案」。
+   見出しは1行（前後・期間・今日・絞り込み｜月/週/日/一覧）、右の列は「予定を作成」→ その日の予定。
+   月のマスは1日3件まで、予定の色の帯・絵文字・時刻・タイトル・公開範囲のアイコン（色だけでなく形でも分ける） */
+.sideColumn { display: contents; }
+
+.root[data-hatask-theme='look'] {
+	.header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+	.periodBar { flex: 1 1 auto; min-width: 0; }
+	.toolbar { flex: none; }
+	.monthEvent { box-shadow: none; background: color-mix(in srgb, var(--hatask-event-color) 14%, transparent); }
+	.monthEvent > img, .monthEventTime { display: inline; }
+	.monthEventTitle { display: block; flex: 1; min-width: 0; }
+	.monthEventSource { flex: none; margin-inline-start: auto; color: var(--accent); font-size: 11px; }
+	.monthEventSource[data-source='public'] { color: var(--fg-2); }
+}
+
+.sideColumn[data-look='true'] { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.captureSlot { min-width: 0; }
+
+.desktopFilterAnchor { position: relative; flex: none; }
+.desktopFilterButton {
+	position: relative;
+	padding-inline: 10px;
+
+	> i:last-of-type { font-size: .7rem; }
+	&[aria-expanded='true'] { border-color: var(--accent); color: var(--accent); }
+}
+.desktopFilterMenu {
+	position: absolute;
+	z-index: 12;
+	inset-block-start: calc(100% + 8px);
+	inset-inline-end: 0;
+	min-width: 220px;
+	width: max-content;
+	max-width: 320px;
+	max-height: min(360px, 65dvh);
+	overflow: auto;
+	box-sizing: border-box;
+	padding: 6px;
+	border: 1px solid var(--rule);
+	border-radius: 16px;
+	background: var(--surface);
+	box-shadow: 0 16px 42px -18px rgba(0, 0, 0, .46);
+	transform-origin: top right;
+
+	> button[role='switch'] {
+		padding-inline: 8px;
+		border-radius: 10px;
+		&:hover:not(:disabled), &:focus-visible { background: var(--fill-2); }
+		&:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+	}
+}
+
+:global(.calendar-filter-menu-enter-active), :global(.calendar-filter-menu-leave-active) { transition: opacity .15s ease, transform .17s ease; }
+:global(.calendar-filter-menu-enter-from), :global(.calendar-filter-menu-leave-to) { opacity: 0; transform: translateY(-4px) scale(.98); }
+:global(.calendar-filter-menu-leave-active) { pointer-events: none; }
+
+.lookFilterList {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+
+	button {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		padding: 0 4px;
+		border: 0;
+		background: transparent;
+		color: var(--fg);
+		font: inherit;
+		font-size: 13.5px;
+		text-align: left;
+		cursor: pointer;
+
+		> span:nth-of-type(1) { flex: 1; }
+		&:disabled { opacity: .45; cursor: default; }
+	}
+}
+
+.lookFilterCount { color: var(--fg-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.lookSwitch {
+	position: relative;
+	flex: none;
+	width: 40px;
+	height: 24px;
+	border-radius: 999px;
+	background: var(--rule);
+	transition: background-color .3s;
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: 3px;
+		left: 3px;
+		width: 18px;
+		height: 18px;
+		border-radius: 999px;
+		background: var(--surface);
+		transition: transform .3s cubic-bezier(.2, .75, .2, 1), background-color .3s;
+	}
+}
+
+.lookFilterList button[aria-checked='true'] .lookSwitch {
+	background: var(--accent);
+
+	&::after { background: var(--on-accent, #fff); transform: translateX(16px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.lookSwitch, .lookSwitch::after, :global(.calendar-filter-menu-enter-active), :global(.calendar-filter-menu-leave-active) { transition: none; }
+}
+
+/* 旗鯖fork(2026-11-20 利用者の指示「しっかりレスポンシブル設計に」): PC（右の列があるとき）の月は、画面の高さいっぱいに広げて週の行で分け合う。
+   1440×900 でページがスクロールせず、縦長の画面でも下に空白を残さない（いちばん低くても 432px） */
+.root[data-hatask-theme='look'][data-embedded='true'][data-layout='split'] {
+	.monthGrid { height: max(432px, calc(100dvh - 372px)); grid-auto-rows: minmax(0, 1fr); }
+	.monthWeek { min-height: 0; }
+	.monthDay { min-height: 0; overflow: hidden; }
+}
+
+/* モバイルでは絞り込みを見出しの下に開く。 */
+.filterButton {
+	position: relative;
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	margin-inline-start: auto;
+	border: 1px solid var(--rule);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--fg);
+	font-size: 18px;
+	cursor: pointer;
+
+	&[aria-expanded='true'] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+}
+
+.root[data-mobile-calendar='true'] {
+	.header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: clamp(6px, 2cqi, 12px); }
+	.periodBar { flex-wrap: nowrap; gap: clamp(2px, 1cqi, 6px); }
+	.title { order: -1; text-align: start; font-size: clamp(.875rem, 4.4cqi, 1.125rem); }
+	.periodBar > button { flex: none; }
+	.filterButton { margin-inline-start: 0; }
+	.todayButton { padding-inline: 6px; }
+	.todayButton > i { display: none; }
+
+	.selectedAgenda { display: grid; gap: 9px; margin-top: 10px; padding: 12px; border: var(--card-border, 1px solid var(--rule)); border-radius: var(--card-radius, 16px); background: var(--surface); box-shadow: var(--card-shadow, none); }
+	.selectedAgenda > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+	.selectedAgenda > header div { min-width: 0; display: grid; gap: 2px; }
+	.selectedAgenda > header span { color: var(--fg-3); font-size: .61rem; font-weight: 800; }
+	.selectedAgenda > header strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
+	.selectedAgenda > header b { min-width: 28px; padding: 3px 7px; border-radius: 999px; background: var(--fill-2); color: var(--fg-2); font-size: .68rem; text-align: center; }
+}
+
+.filterBadge {
+	position: absolute;
+	top: -2px;
+	right: -2px;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 4px;
+	box-sizing: border-box;
+	border-radius: 999px;
+	background: var(--accent);
+	color: var(--on-accent, #fff);
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 18px;
+	text-align: center;
+}
+
+.headerFilters {
+	display: grid;
+	grid-template-rows: 0fr;
+	transition: grid-template-rows .35s cubic-bezier(.2, .8, .2, 1);
+
+	&[data-open='true'] { grid-template-rows: 1fr; }
+}
+
+.headerFiltersInner {
+	min-height: 0;
+	overflow: hidden;
+
+	> .lookFilterList {
+		margin-top: 10px;
+		padding: 6px 12px;
+		border: 1px solid var(--rule);
+		border-radius: var(--card-radius, 20px);
+		background: var(--surface);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.headerFilters { transition: none; }
+}
 </style>

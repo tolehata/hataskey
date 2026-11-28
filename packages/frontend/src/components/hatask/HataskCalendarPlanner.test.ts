@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse } from '@vue/compiler-sfc';
-import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
+import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('@/components/HataskEmoji.vue', async () => {
@@ -15,8 +15,9 @@ vi.mock('@/components/HataskEmoji.vue', async () => {
 });
 
 import HataskCalendarPlanner from './HataskCalendarPlanner.vue';
-import type { App } from 'vue';
+import type { App, Ref } from 'vue';
 import type { HataskCalendarBlankTarget, HataskCalendarDay, HataskCalendarLabels, HataskCalendarWeekday } from './hatask-planner-types.js';
+import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 
 type Mounted = { app: App<Element>; container: HTMLDivElement };
 const mounted: Mounted[] = [];
@@ -64,7 +65,7 @@ const days: HataskCalendarDay[] = Array.from({ length: 7 }, (_, index) => ({
 	events: index === 2 ? [{ id: 'event-1', title: '打ち合わせ', emoji: '📅', date: '2026-08-26', dateEnd: '2026-08-26', timeStart: '10:00', timeEnd: '11:00', timeLabel: '10:00', color: '#1677aa' }] : [],
 }));
 
-function mountCalendar(options: Record<string, unknown> = {}) {
+function mountCalendar(options: Record<string, unknown> = {}, wide?: Ref<boolean>) {
 	const handlers = {
 		view: vi.fn(),
 		navigate: vi.fn(),
@@ -103,6 +104,7 @@ function mountCalendar(options: Record<string, unknown> = {}) {
 			});
 		},
 	}));
+	if (wide) app.provide(HATA_GOES_HOST, { wide, active: ref(true), register: () => () => {}, changed: () => {} });
 	const container = window.document.createElement('div');
 	window.document.body.append(container);
 	app.mount(container);
@@ -134,6 +136,15 @@ function mockCalendarWidth(initialWidth: number) {
 	};
 }
 
+function requireElement<T extends Element>(element: T | null | undefined, name: string): T {
+	if (!element) throw new Error(`Missing ${name}`);
+	return element;
+}
+
+function filterPanelFor(button: HTMLButtonElement): HTMLElement {
+	return requireElement(window.document.getElementById(button.getAttribute('aria-controls') ?? ''), 'filter panel referenced by the button');
+}
+
 function dispatchTouchPointer(target: EventTarget, type: string): void {
 	const event = new Event(type, { bubbles: true, cancelable: true });
 	Object.defineProperties(event, {
@@ -155,6 +166,86 @@ afterEach(async () => {
 });
 
 describe('HataskCalendarPlanner', () => {
+	test('同じ800pxでもモバイルシェルではカプセルと見出し直下の絞り込み、PCではドロップダウンを使う', async () => {
+		mockCalendarWidth(800);
+		const wide = ref(false);
+		const { container } = mountCalendar({ theme: 'look', embedded: true }, wide);
+		await nextTick();
+		const calendar = requireElement(container.querySelector<HTMLElement>('[data-hatask-component="calendar"]'), 'calendar');
+		const filterButton = requireElement(calendar.querySelector<HTMLButtonElement>('button[aria-label="絞り込み"]'), 'mobile filter button');
+		expect(calendar.dataset.compact).toBe('false');
+		expect(calendar.dataset.mobileCalendar).toBe('true');
+		expect(calendar.querySelector('[data-hy-page-controls]')).not.toBeNull();
+		filterButton.click();
+		await nextTick();
+		const filters = filterPanelFor(filterButton);
+		expect(filters.querySelector('[role="switch"]')).not.toBeNull();
+		expect(calendar.querySelector('header')?.nextElementSibling).toBe(filters);
+		const pane = requireElement(calendar.querySelector('[data-calendar-day-pane]'), 'selected day');
+		const grid = requireElement(calendar.querySelector('[role="grid"]'), 'month grid');
+		expect(pane.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		wide.value = true;
+		await nextTick();
+		expect(calendar.dataset.mobileCalendar).toBe('false');
+		expect(calendar.querySelector('[data-hy-page-controls]')).toBeNull();
+		const today = [...calendar.querySelectorAll('button')].find(button => button.textContent.trim() === labels.today);
+		const dropdown = requireElement(today?.nextElementSibling?.querySelector('button'), 'filter button after Today');
+		expect(dropdown.getAttribute('aria-label')).toBe(labels.filters);
+		expect(dropdown.getAttribute('aria-expanded')).toBe('false');
+	});
+
+	test.each([
+		{ width: 320, theme: 'look' },
+		{ width: 360, theme: 'kashin' },
+	])('モバイル $width pxの $theme テーマでは年月の行で期間を送り、今日に戻り、絞り込める', async ({ width, theme }) => {
+		mockCalendarWidth(width);
+		const { container, handlers } = mountCalendar({ theme });
+		await nextTick();
+		const titles = container.querySelectorAll('header h2');
+		expect(titles).toHaveLength(1);
+		expect(titles[0].textContent).toBe('2026年8月');
+		const periodBar = requireElement(titles[0].parentElement, 'period bar');
+		const controls = [...periodBar.querySelectorAll('button')];
+		const control = (label: string) => requireElement(controls.find(button => (button.getAttribute('aria-label') ?? button.textContent.trim()) === label), label);
+		expect(controls).toHaveLength(4);
+		control(labels.previousPeriod).click();
+		control(labels.nextPeriod).click();
+		expect(control(labels.today).textContent.trim()).toBe(labels.today);
+		control(labels.today).click();
+		expect(handlers.navigate.mock.calls).toEqual([['previous'], ['next'], ['today']]);
+		const trigger = control(labels.filters);
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+		trigger.click();
+		await nextTick();
+		expect(trigger.getAttribute('aria-expanded')).toBe('true');
+		const panel = filterPanelFor(trigger);
+		const options = [...panel.querySelectorAll<HTMLButtonElement>('[role="switch"]')];
+		expect(options.map(option => option.getAttribute('aria-checked'))).toEqual(['true', 'false']);
+		options[1].click();
+		expect(handlers.filter).toHaveBeenCalledWith('public');
+		trigger.click();
+		await nextTick();
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+	});
+
+	test('狭いカレンダーでは選択中の表示だけに名前を添え、広げると4つの名前を表示する', async () => {
+		const resize = mockCalendarWidth(360);
+		const options = reactive({ view: 'month', 'onUpdate:view': (view: string) => { options.view = view; } });
+		const { container } = mountCalendar(options);
+		await nextTick();
+		const buttons = () => [...container.querySelectorAll<HTMLButtonElement>(`[role="group"][aria-label="${labels.viewSelector}"] > button`)];
+		expect(buttons().map(button => button.getAttribute('aria-label'))).toEqual(['月', '週', '日', '予定一覧']);
+		expect(buttons().map(button => button.textContent?.trim())).toEqual(['月', '', '', '']);
+		buttons()[3].click();
+		await nextTick();
+		expect(buttons().map(button => button.textContent?.trim())).toEqual(['', '', '', '予定一覧']);
+		expect(buttons()[3].getAttribute('aria-pressed')).toBe('true');
+		resize(1000);
+		await nextTick();
+		expect(buttons().map(button => button.textContent?.trim())).toEqual(['月', '週', '日', '予定一覧']);
+		expect(buttons()[3].getAttribute('aria-pressed')).toBe('true');
+	});
+
 	test('埋め込み時は操作列と予定本体の間に入力フォームの移動先を渡す', async () => {
 		const captureTarget = vi.fn();
 		const { container } = mountCalendar({ embedded: true, onCaptureTarget: captureTarget });
@@ -172,6 +263,7 @@ describe('HataskCalendarPlanner', () => {
 	});
 
 	test('テーマと月グリッドの意味を公開し、操作をデータ変更なしで通知する', async () => {
+		mockCalendarWidth(480);
 		const { container, handlers } = mountCalendar();
 		await nextTick();
 		const root = container.querySelector<HTMLElement>('[data-hatask-component="calendar"]');
@@ -183,13 +275,16 @@ describe('HataskCalendarPlanner', () => {
 		expect(container.querySelectorAll('[role="rowgroup"] > [role="row"] > [role="gridcell"]')).toHaveLength(7);
 		expect(container.querySelectorAll('[data-calendar-day-button][tabindex="0"]')).toHaveLength(1);
 		expect(container.querySelector<HTMLButtonElement>('[aria-label="8月26日を選択"]')?.tabIndex).toBe(0);
-		expect(container.querySelector('[data-calendar-event="event-1"]')?.textContent).toContain('10:00');
+		expect(container.querySelector('[role="grid"] [data-calendar-event="event-1"]')?.textContent).toContain('10:00');
 
 		(container.querySelector('[aria-label="次へ"]') as HTMLButtonElement).click();
 		(container.querySelector('[aria-label="週"]') as HTMLButtonElement).click();
 		(container.querySelector('[aria-label="8月26日を選択"]') as HTMLButtonElement).click();
-		(container.querySelector('[aria-label="自分の予定"]') as HTMLButtonElement).click();
-		const eventButton = container.querySelector<HTMLButtonElement>('[aria-label="打ち合わせを開く"]');
+		requireElement(container.querySelector<HTMLButtonElement>('button[aria-label="絞り込み"]'), 'mobile filter button').click();
+		await nextTick();
+		const mine = requireElement(container.querySelector<HTMLButtonElement>('[role="switch"][aria-label="自分の予定"]'), 'personal events filter');
+		mine.click();
+		const eventButton = container.querySelector<HTMLButtonElement>('[role="grid"] [aria-label="打ち合わせを開く"]');
 		if (!eventButton) throw new Error('calendar event button was not rendered');
 		eventButton.click();
 
@@ -198,13 +293,40 @@ describe('HataskCalendarPlanner', () => {
 		expect(handlers.view).toHaveBeenCalledWith('week');
 		expect(handlers.selectDate).toHaveBeenCalledWith(days[2]);
 		expect(handlers.filter).toHaveBeenCalledWith('mine');
-		expect(container.querySelector('[aria-label="自分の予定"] i')?.className).toContain('ti-lock');
-		const publicFilter = container.querySelector<HTMLButtonElement>('[aria-label="公開"]');
+		expect(mine.querySelector('i')?.className).toContain('ti-lock');
+		const publicFilter = container.querySelector<HTMLButtonElement>('[role="switch"][aria-label="公開"]');
 		expect(publicFilter?.querySelector('i')?.className).toContain('ti-world');
-		expect(publicFilter?.getAttribute('aria-pressed')).toBe('false');
+		expect(publicFilter?.getAttribute('aria-checked')).toBe('false');
 		publicFilter?.click();
 		expect(handlers.filter).toHaveBeenCalledWith('public');
 		expect(handlers.activate).toHaveBeenCalledWith(days[2].events[0], days[2], eventButton);
+	});
+
+	test.each([
+		{ theme: 'look', view: 'month', width: 1200 },
+		{ theme: 'kashin', view: 'day', width: 800 },
+	])('PCの $theme / $view は今日の右のドロップダウンで表示する予定を選べる', async ({ theme, view, width }) => {
+		mockCalendarWidth(width);
+		const { container, handlers } = mountCalendar({ theme, view });
+		await nextTick();
+		const today = [...container.querySelectorAll('button')].find(button => button.textContent?.trim() === labels.today);
+		const trigger = today?.nextElementSibling?.querySelector<HTMLButtonElement>('button');
+		expect(trigger?.getAttribute('aria-label')).toBe(labels.filters);
+		expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+		expect(container.querySelector('[role="switch"]')).toBeNull();
+
+		trigger!.click();
+		await nextTick();
+		const mine = container.querySelector<HTMLButtonElement>('[role="switch"][aria-label="自分の予定"]')!;
+		expect(mine.getAttribute('aria-checked')).toBe('true');
+		expect(window.document.activeElement).toBe(mine);
+		mine.click();
+		expect(handlers.filter).toHaveBeenCalledWith('mine');
+		expect(trigger?.getAttribute('aria-expanded')).toBe('true');
+		mine.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await nextTick();
+		expect(trigger?.getAttribute('aria-expanded')).toBe('false');
+		expect(window.document.activeElement).toBe(trigger);
 	});
 
 	test.each([
@@ -485,19 +607,32 @@ describe('HataskCalendarPlanner', () => {
 	test('ウィンドウ幅の往復では月の選択日と予定を保持し、モバイルへPC操作を持ち込まない', async () => {
 		const resize = mockCalendarWidth(1100);
 		const original = JSON.stringify(days);
-		const { container, handlers } = mountCalendar();
+		const captureTarget = vi.fn();
+		const { container, handlers } = mountCalendar({ theme: 'look', embedded: true, onCaptureTarget: captureTarget });
 		await nextTick();
-		const pane = container.querySelector('[data-calendar-day-pane]');
+		const slots = () => container.querySelectorAll<HTMLElement>('[data-hatagoes-inline-capture="calendar"]');
+		expect(slots()).toHaveLength(1);
+		expect(captureTarget).toHaveBeenLastCalledWith(slots()[0]);
+		const pane = requireElement(container.querySelector('[data-calendar-day-pane]'), 'selected day');
+		const grid = requireElement(container.querySelector('[role="grid"]'), 'month grid');
+		expect(grid.compareDocumentPosition(pane) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		resize(480);
 		await nextTick();
+		expect(slots()).toHaveLength(0);
+		expect(captureTarget).toHaveBeenLastCalledWith(undefined);
 		expect(container.querySelector<HTMLElement>('[data-hatask-component="calendar"]')?.dataset.layout).toBe('single');
 		expect(container.querySelector<HTMLElement>('[data-hatask-component="calendar"]')?.dataset.compact).toBe('true');
 		expect(container.querySelector('[data-calendar-day-pane]')).toBe(pane);
+		expect(container.querySelectorAll('[data-calendar-day-pane]')).toHaveLength(1);
+		expect(pane.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(container.querySelector<HTMLElement>('[data-calendar-day-pane]')?.dataset.desktopPane).toBe('false');
 		expect(container.querySelector('[data-calendar-pane-open-day]')).toBeNull();
 		resize(1100);
 		await nextTick();
+		expect(slots()).toHaveLength(1);
+		expect(captureTarget).toHaveBeenLastCalledWith(slots()[0]);
 		expect(container.querySelector('[data-calendar-day-pane]')).toBe(pane);
+		expect(grid.compareDocumentPosition(pane) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(container.querySelector<HTMLElement>('[data-calendar-day-pane]')?.dataset.date).toBe(days[2].date);
 		expect(JSON.stringify(days)).toBe(original);
 		expect(handlers.selectDate).not.toHaveBeenCalled();

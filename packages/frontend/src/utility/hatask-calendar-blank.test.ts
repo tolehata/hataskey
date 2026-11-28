@@ -83,7 +83,6 @@ function fixture(initial = [source()], positiveControl = false) {
 	const confirm = vi.fn(async (_options: unknown) => ({ canceled: false }));
 	const openEventDetailsModal = vi.fn();
 	const closeEventDetail = vi.fn();
-	const scheduleEventNotifications = vi.fn();
 	const processPublicEventOutbox = vi.fn(async () => {});
 	const loadSharedEvents = vi.fn(async () => {});
 	const findUniqueOwnedServerId = vi.fn((_event: HataskPlannerEvent): string | null => null);
@@ -103,14 +102,14 @@ function fixture(initial = [source()], positiveControl = false) {
 		HTMLButtonElement, HTMLElement, 'window': window, console: { error: vi.fn() },
 		computed: <T>(callback: () => T) => ({ get value() { return callback(); } }),
 		nextTick: async () => {}, localDateKey: iso, addCalendarDays: (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days),
-		registrySet, os: { confirm, toast: vi.fn() }, dialogs: { confirm }, openEventDetailsModal, closeEventDetail, scheduleEventNotifications, processPublicEventOutbox, loadSharedEvents, findUniqueOwnedServerId,
+		registrySet, os: { confirm, toast: vi.fn() }, dialogs: { confirm }, openEventDetailsModal, closeEventDetail, processPublicEventOutbox, loadSharedEvents, findUniqueOwnedServerId,
 		setPlannerAnchor: (date: Date) => { selectedDateStr.value = iso(date); },
 		plannerCalendarEvent: (event: HataskPlannerEvent) => ({ ...event, draggable: true }),
 		blankCalendarScheduleLabel: (event: HataskPlannerEvent) => `${event.date} ${event.timeStart} — ${event.dateEnd} ${event.timeEnd}${event.allDay ? ' 終日' : ''}`,
 		generateId: () => 'copy-id',
 		plannerCopy: { publicSyncUnlinked: '未連携', publicSyncFailed: '保存に失敗', eventCopied: 'コピーしました', eventMoved: '移動しました', _blankCalendar: { replaceDraft: '入力を破棄しますか？', unavailable: '選び直してください' } },
 	}, { timeout: 1000 }) as Runtime;
-	return { runtime, target, root, anchor, dayButton, events, blankCalendarTarget, blankCalendarReturnFocus, blankCalendarBusy, blankCalendarError, plannerReadOnly, activeTab, newEvent, editingEvent, registrySet, confirm, openEventDetailsModal, closeEventDetail, scheduleEventNotifications, processPublicEventOutbox, loadSharedEvents, findUniqueOwnedServerId, sharedEvents };
+	return { runtime, target, root, anchor, dayButton, events, blankCalendarTarget, blankCalendarReturnFocus, blankCalendarBusy, blankCalendarError, plannerReadOnly, activeTab, newEvent, editingEvent, registrySet, confirm, openEventDetailsModal, closeEventDetail, processPublicEventOutbox, loadSharedEvents, findUniqueOwnedServerId, sharedEvents };
 }
 
 describe('カレンダーの空き場所の操作と保存の結線', () => {

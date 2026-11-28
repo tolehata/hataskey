@@ -117,7 +117,7 @@ describe('selected event data and notifications', () => {
 		const runtime = execute(['addEvent', 'eventApiPayload'], {
 			plannerReadOnly: { value: false }, editingEvent: { value: null }, newEvent, events,
 			generateId: () => 'new', isValidPlannerEventInput: () => true, registrySet,
-			resetEventEditor: vi.fn(), scheduleEventNotifications: vi.fn(), processPublicEventOutbox: async () => { events.value[0].publicSyncState = undefined; },
+			resetEventEditor: vi.fn(), ensureReminderTimeZone: vi.fn(), processPublicEventOutbox: async () => { events.value[0].publicSyncState = undefined; },
 			loadSharedEvents: vi.fn(), misskeyApi: api, os: { toast: vi.fn() }, copy: {}, plannerCopy: {},
 			copyx: { rsvpAnnouncement: () => '公開案内' },
 		});
@@ -140,7 +140,7 @@ describe('selected event data and notifications', () => {
 		const events = { value: [previous] as Array<ReturnType<typeof event> & { publicSyncState?: string }> }; const api = vi.fn(); const queued: Array<Record<string, unknown>> = [];
 		const runtime = execute(['addEvent'], {
 			plannerReadOnly: { value: false }, editingEvent: { value: previous }, newEvent: { value: event(after) }, events,
-			isValidPlannerEventInput: () => true, registrySet: vi.fn(), resetEventEditor: vi.fn(), scheduleEventNotifications: vi.fn(),
+			isValidPlannerEventInput: () => true, registrySet: vi.fn(), resetEventEditor: vi.fn(), ensureReminderTimeZone: vi.fn(),
 			processPublicEventOutbox: async () => { queued.push({ ...events.value[0] }); events.value[0].publicSyncState = undefined; },
 			loadSharedEvents: vi.fn(), misskeyApi: api, os: { toast: vi.fn() }, copy: {}, plannerCopy: {},
 		});
