@@ -18,6 +18,7 @@ import {
 	tabSwipeEnabled, setTabSwipeEnabled,
 } from '@/utility/hatasaba-device-prefs.js';
 import { miLocalStorage } from '@/local-storage.js';
+import { normalizeTopNavIcons } from '@/utility/timeline-icons.js';
 import { HATASABA_BOTTOM_NAV_MAX, mergeMissingNavItems, normalizeBottomNavItems } from '@/utility/hatasaba-navigation.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
@@ -59,7 +60,7 @@ export function useHatasabaUi2Draft() {
 		topNavMode: prefer.r['simpleUi.topNavMode'].value,
 		deckIgnoreWidth: deckIgnoreWidth.value,
 		tabSwipeEnabled: tabSwipeEnabled.value,
-		topNav: clone(prefer.s['simpleUi.topNav'] ?? []) as NavItem[],
+		topNav: normalizeTopNavIcons(clone(prefer.s['simpleUi.topNav'] ?? [])) as NavItem[],
 		bottomNav: mergeMissingNavItems<NavItem>(
 			// Both lists intentionally use the persisted, optional-field shape. The
 			// defaults are typed more narrowly by the preference registry, but the
@@ -243,7 +244,7 @@ export function useHatasabaUi2Draft() {
 	const navLabelById: Record<string, string> = {
 		following: copy.navHome, local: copy.navLocal, social: copy.navSocial, mixed: copy.navGlobal,
 		search: copy.navSearch, home: copy.navHome, notifications: copy.navNotifications,
-		hatagoes: 'HataGoes', hatafeed: copy.navHataFeed, widgets: copy.navWidgets,
+		hatagoes: 'Hatask', hatafeed: copy.navHataFeed, widgets: copy.navWidgets,
 	};
 
 	function navDisplayLabel(item: NavItem): string { return navLabelById[item.id] ?? item.label ?? item.id; }

@@ -54,7 +54,7 @@ describe('HataGoes サイドメニュー保存移行', () => {
 			['menu', ['timeline', 'hatagoes', '-']],
 			['simpleUi.sidebar', [
 				{ id: 'search', icon: 'ti ti-search', label: '検索', group: 'basic' },
-				{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', group: 'hata', visible: false },
+				{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', group: 'hata', visible: false },
 			]],
 		]);
 		await migrateHatagoesSidebar(preferences);
@@ -140,7 +140,7 @@ describe('HataGoes サイドメニュー保存移行', () => {
 		const boot = new PreferencesManager(io, { id: 'user' });
 		await migrateHatagoesSidebar(boot);
 		expect(remote.get('menu')).toEqual(['timeline', 'hatagoes', '-']);
-		expect(remote.get('simpleUi.sidebar')).toEqual([{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', group: 'personal', visible: false }]);
+		expect(remote.get('simpleUi.sidebar')).toEqual([{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', group: 'personal', visible: false }]);
 		const reloaded = new PreferencesManager(io, { id: 'user' });
 		await migrateHatagoesSidebar(reloaded);
 		expect(reloaded.s.menu).toEqual(remote.get('menu'));

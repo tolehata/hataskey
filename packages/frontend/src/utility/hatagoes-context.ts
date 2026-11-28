@@ -3,11 +3,18 @@ import type { InjectionKey, Ref } from 'vue';
 import type { HatagoesApp } from './hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from './hatagoes-catalog.js';
 import type { HataLookTheme } from './hata-look.js';
+import type { HataskHomeLayout } from './hatask-home-layout.js';
 
 /** The mounted application remains the sole owner of its existing save logic. */
 export type HataGoesBridge = {
 	openSettings: (section?: string) => void | Promise<void>;
+	/** 旗鯖fork(統合): シェルの設定画面で変えた設定を、開いている画面へすぐ映す（Hatask）。 */
+	applySettings?: (settings: Record<string, unknown>) => void;
+	/** 旗鯖fork(統合): シェルの設定画面の「チュートリアルをもう一度」（Hatask）。 */
+	reopenTutorial?: () => void;
 	openProjectSwitch?: (event: MouseEvent) => void | Promise<void>;
+	/** 旗鯖fork(2026-11-24): 見出しの、今いるタブをもう一度押したとき（HataFeed の狭い窓の詳細を閉じる） */
+	reselect?: () => void;
 	toggleTodo?: (id: string) => Promise<void>;
 	recordMood?: (level: 1 | 2 | 3 | 4 | 5) => Promise<void>;
 	water?: (day?: string) => Promise<void>;
@@ -44,6 +51,49 @@ export type HataGoesHost = {
 	openAllApps?: () => void;
 	/** 旗鯖fork: 新デザインのテーマの名前。HataGoes の中では必ず渡る。渡されない（null）ときだけ各アプリは旧ホームのまま。 */
 	newLook?: Readonly<Ref<HataLookTheme | null>>;
+	/**
+	 * 旗鯖fork: Hatask 統合の段階①b。PC のホーム（HataskNewHome）が、ほかのアプリの画面・作成・通知の画面を開くのに使う。
+	 * navigate はアプリの外の住所（ノート・ユーザーなど）も受け取り、シェルが振り分ける。
+	 */
+	/** 旗鯖fork: 段階③。デッキ UI の窓（MkPageWindow）の中のシェル。統合ホームをキャンバス MergedDeck の2列にする */
+	windowed?: Readonly<Ref<boolean>>;
+	/**
+	 * 旗鯖fork(2026-11-24): HataFeed の新しいデザインのスマホ。シェルが持つ面に、HataFeed の画面が中身を差し込む（Teleport）。
+	 * header＝見出しの右（アクションが必要のベル）、caseHost＝見出しの下の入れ物（2タブと「アクションが必要です」）、overlay＝全体に重ねる面（詳細・下のシート）
+	 */
+	feed?: {
+		header: Readonly<Ref<HTMLElement | null>>;
+		caseHost: Readonly<Ref<HTMLElement | null>>;
+		overlay: Readonly<Ref<HTMLElement | null>>;
+	};
+	/**
+	 * 旗鯖fork(2026-11-26 段階8): Hatady の新しいデザインの PC（キャンバス HatadyPC）。シェルの融合型の見出しに、Hatady の画面が中身を差し込む（Teleport）。
+	 * actions＝見出しの右の先頭（デザインを編集・＋・横断検索）、row2＝ナビのカプセルの2段目（絞り込み）、pop＝カプセルの下に開くメニュー（カプセルの箱が基準）
+	 * 2026-11-27 段階8g（スマホ）：actions＝見出しの右（横断検索・「…」か設定・じぶん）、row2＝見出しの下の2段目（3タブ・通知・＋）、overlay＝全体に重ねる面（横断検索・じぶん・管理を画面全体で）
+	 */
+	hatadyLook?: {
+		actions: Readonly<Ref<HTMLElement | null>>;
+		row2: Readonly<Ref<HTMLElement | null>>;
+		pop: Readonly<Ref<HTMLElement | null>>;
+		overlay?: Readonly<Ref<HTMLElement | null>>;
+	};
+	home?: {
+		navigate: (path: string) => void;
+		create: (app: HatagoesApp, kind: string) => void;
+		notifications: () => void;
+		/** 旗鯖fork(2026-11-20): 作成の面（スマホは下のナビのケース）を閉じる。Hatask の予定の作成欄の ✕・保存のあとに使う */
+		closeCreate?: () => void;
+	};
+	/** 旗鯖fork(統合 2026-11-18): アプリの設定を、シェルの設定画面（Hatask の項目はその中）で開く。 */
+	openSettings?: (app: HatagoesApp, section?: string) => void;
+	/** 旗鯖fork: 段階⑥。統合ホームの配置（表示・非表示・列の並び・ウィジェット・ダーク連動）。保存はシェルが受け持つ */
+	homeLayout?: Readonly<Ref<HataskHomeLayout>>;
+	saveHomeLayout?: (layout: HataskHomeLayout) => Promise<void>;
+	/** 設定の「画面で並べ替える」から入る、ホームの列の並べ替え中 */
+	homeEditing?: Readonly<Ref<boolean>>;
+	endHomeEdit?: () => void;
+	/** Hatady・HataFeed を暗く表示する（Hatask の新しいテーマが暗い系で、ダーク連動がオン） */
+	darkSync?: Readonly<Ref<boolean>>;
 };
 export const HATA_GOES_HOST: InjectionKey<HataGoesHost> = Symbol('HataGoesHost');
 

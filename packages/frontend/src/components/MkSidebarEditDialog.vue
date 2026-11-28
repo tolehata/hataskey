@@ -106,7 +106,7 @@ const ITEM_LABELS: Record<string, string> = {
 	announcements: copy.itemAnnouncements,
 	drive: copy.itemDrive,
 	favorites: copy.itemFavorites,
-	hatagoes: 'HataGoes',
+	hatagoes: 'Hatask',
 	uiSetup: copy.itemUiSetup,
 	explore: copy.itemExplore,
 	followRequests: copy.itemFollowRequests,

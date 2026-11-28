@@ -2,9 +2,9 @@
 import { HATAGOES_CATALOG } from './hatagoes-catalog.js';
 import type { HatagoesApp, HatagoesCatalogEntry } from './hatagoes-catalog.js';
 
-export type HatagoesCommonView = 'home' | 'screens' | 'search' | 'notifications' | 'settings';
+export type HatagoesCommonView = 'home' | 'apps' | 'screens' | 'search' | 'notifications' | 'settings';
 export type HatagoesLocation = { view: HatagoesCommonView } | { view: 'app'; path: string; app: HatagoesApp };
-const commonViews = new Set(['home', 'screens', 'search', 'notifications', 'settings']);
+const commonViews = new Set(['home', 'apps', 'screens', 'search', 'notifications', 'settings']);
 const originPaths = new WeakMap<object, string>();
 
 export function isHatagoesPath(path: string): boolean {
@@ -36,36 +36,78 @@ export function hatagoesAppForPath(path: string): HatagoesApp | null {
 	return null;
 }
 
+/**
+ * 旗鯖fork: Hatask 統合の段階①b。Hatask の「きょう」（/hatask・/hatask?tab=home）はホームそのもの。
+ * 開く元を示す from だけは付いていてもよい。ほかの指定（通知の行き先・記録の選択・設定を開くなど）が付いたものは Hatask の画面のまま。
+ */
+export function isHataskHomePath(path: string): boolean {
+	if (!path.startsWith('/') || path.startsWith('//')) return false;
+	const url = new URL(path, 'https://hatagoes.invalid');
+	if (url.pathname !== '/hatask') return false;
+	if ([...url.searchParams.keys()].some(key => key !== 'tab' && key !== 'from')) return false;
+	const tab = url.searchParams.get('tab');
+	return tab === null || tab === 'home';
+}
+
 export function readHatagoesLocation(fullPath: string): HatagoesLocation {
 	if (!isHatagoesPath(fullPath)) return { view: 'home' };
 	const query = new URLSearchParams(fullPath.split('?')[1]?.split('#')[0] ?? '');
 	const view = query.get('view') ?? 'home';
 	if (commonViews.has(view)) return { view: view as HatagoesCommonView };
 	const app = hatagoesAppForPath(view);
+	if (app === 'hatask' && isHataskHomePath(view)) return { view: 'home' };
 	return app ? { view: 'app', path: view, app } : { view: 'home' };
-}
-
-/** HataIntro owns back navigation while it is the active embedded page. */
-export function isHatagoesIntroPath(fullPath: string): boolean {
-	if (!isHatagoesPath(fullPath)) return false;
-	const paneLocation = readHatagoesLocation(fullPath);
-	if (paneLocation.view !== 'app') return false;
-	const pathname = new URL(paneLocation.path, 'https://hatagoes.invalid').pathname;
-	return pathname === '/hatask/intro' || pathname === '/hata-docs';
 }
 
 export function hatagoesUrl(view: string): string {
 	return view === 'home' ? '/hatagoes' : `/hatagoes?${new URLSearchParams({ view })}`;
 }
 
+function splitHash(fullPath: string): [string, string] {
+	const index = fullPath.indexOf('#');
+	return index < 0 ? [fullPath, ''] : [fullPath.slice(0, index), fullPath.slice(index)];
+}
+
 /**
- * 旗鯖fork: 単独の Hatask 画面は廃止した。メインの画面で開かれた /hatask は、
- * タブや記録の指定を保ったまま HataGoes の中の Hatask に置き換える。
- * HataGoes のペインは自前のルーターで /hatask を描くので、置き換えるのはメインのルーターだけ。
- * /hatask/intro などの下位画面はそれぞれ独立した画面なので対象にしない。
+ * 旗鯖fork: HataGoes は Hatask にまとめた。アドレスバーに出す住所は /hatask だけにする。
+ * HataGoes のペインは自前のルーターで /hatask を「Hatask の画面」として描くので、ルートの定義は変えず、
+ * メインのルーターの出入口で /hatask と内側の /hatagoes を読み替える（ルーターの中は今まで通り /hatagoes）。
+ *   /hatask・/hatask?tab=home → ホーム（段階①b で Hatask の「きょう」とホームを一つにした）
+ *   /hatask?view=…          → 共通の画面（通知・さがす・設定・Apps）か、Hatady・HataFeed などの画面
+ *   /hatask?tab=…（ほか）   → Hatask の画面。タブや記録の指定はそのまま
+ *   /hatafeed・/hatafeed/…  → HataFeed の画面（2026-11-25 段階7。単独の画面はやめて、Hatask の中の HataFeed で開く）
+ * /hatask/emotion-analysis などの下位画面はそれぞれ独立した画面なので対象にしない。
  */
-export function hatagoesUrlForStandaloneHatask(fullPath: string): string | null {
-	return fullPath.split(/[?#]/u, 1)[0] === '/hatask' ? hatagoesUrl(fullPath) : null;
+export function hatagoesInternalPath(address: string): string | null {
+	const [beforeHash, hash] = splitHash(address);
+	const queryIndex = beforeHash.indexOf('?');
+	const pathname = queryIndex < 0 ? beforeHash : beforeHash.slice(0, queryIndex);
+	// 廃止した旧 UI の入口（/hatafeed/hatacording-ui）は、ルートの定義で「/」へ送る
+	if (/^\/hatafeed(?:\/|$)/u.test(pathname) && pathname !== '/hatafeed/hatacording-ui') return hatagoesAppForPath(beforeHash) === 'hatafeed' ? `${hatagoesUrl(beforeHash)}${hash}` : null;
+	if (pathname !== '/hatask') return null;
+	const search = queryIndex < 0 ? '' : beforeHash.slice(queryIndex + 1);
+	const query = new URLSearchParams(search);
+	const view = query.get('view');
+	if (view !== null) return `${hatagoesUrl(view)}${hash}`;
+	if (isHataskHomePath(beforeHash)) return `/hatagoes${hash}`;
+	return hatagoesUrl(address);
+}
+
+/** 内側の住所を、アドレスバーに出す /hatask の住所にする。読み戻すと同じ場所になる。 */
+export function hatagoesAddress(fullPath: string): string {
+	if (!isHatagoesPath(fullPath)) return fullPath;
+	const [beforeHash, hash] = splitHash(fullPath);
+	const view = new URLSearchParams(beforeHash.split('?')[1] ?? '').get('view') ?? 'home';
+	if (readHatagoesLocation(fullPath).view === 'home') return `/hatask${hash}`;
+	// Hatask の画面は自分の住所で出す（ホームは上で /hatask にした）。
+	if (hatagoesAppForPath(view) === 'hatask' && view.split(/[?#]/u, 1)[0] === '/hatask' && !new URL(view, 'https://hatagoes.invalid').searchParams.has('view')) return view;
+	return `/hatask?${new URLSearchParams({ view })}${hash}`;
+}
+
+/** その住所（アドレスバー・ルーターのどちらでも）で開いているアプリ。サイドメニューの選択中の印に使う */
+export function hatagoesCurrentApp(fullPath: string): HatagoesApp | null {
+	const location = readHatagoesLocation(hatagoesInternalPath(fullPath) ?? fullPath);
+	return location.view === 'app' ? location.app : null;
 }
 
 export function hatagoesScreenPath(screen: HatagoesCatalogEntry): string {
@@ -84,6 +126,7 @@ export function hatagoesTab(path: string): string | undefined {
 		const notice = url.searchParams.get('notice');
 		if (notice === 'calendar') return 'cal';
 		if (notice === 'mood') return 'mood';
+		if (notice === 'todo') return 'todo';
 	}
 	return undefined;
 }

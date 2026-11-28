@@ -34,7 +34,7 @@ describe('HataGoes screen picker', () => {
 	});
 
 	test.each([
-		['HataIntro', 'hatask.intro', 'intro'],
+		['HataSideStudio', 'hatask.side-studio', 'studio'],
 		['HATAlyze', 'hatask.emotion-analysis', 'analyze'],
 	])('long pressing %s opens App pin actions without navigating', async (label, id, feature) => {
 		const view = mount();
@@ -53,16 +53,16 @@ describe('HataGoes screen picker', () => {
 
 	test('scroll gestures cancel long pressing', async () => {
 		const view = mount();
-		const destination = button(view.target, 'HataIntro');
+		const destination = button(view.target, 'HataSideStudio');
 		pointer(destination, 'pointerdown', { clientY: 5 });
 		pointer(destination, 'pointermove', { clientY: 30 });
 		await vi.advanceTimersByTimeAsync(600);
-		expect(view.target.querySelector('[aria-label="HataIntroの操作"]')).toBeNull();
+		expect(view.target.querySelector('[aria-label="HataSideStudioの操作"]')).toBeNull();
 	});
 
 	test('a full common pin list still permits removal but prevents a sixth pin', () => {
 		const view = mount(['hatask.cal', 'hatask.todo', 'hatady.records', 'hatady.collection', 'hatafeed.issues']);
-		expect(button(view.target, 'HataIntroをナビに追加').disabled).toBe(true);
+		expect(button(view.target, 'HataSideStudioをナビに追加').disabled).toBe(true);
 		button(view.target, 'カレンダーをナビから外す').click();
 		expect(view.savePins).toHaveBeenCalledWith(['hatask.todo', 'hatady.records', 'hatady.collection', 'hatafeed.issues']);
 	});

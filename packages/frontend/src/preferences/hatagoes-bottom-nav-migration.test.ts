@@ -61,12 +61,12 @@ describe('HataGoes 下部ナビの保存移行', () => {
 		expect(commit.mock.calls).toEqual([
 			['simpleUi.bottomNav', [
 				{ id: 'home', visible: true },
-				{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', visible: true, extra: 'chosen' },
+				{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', visible: true, extra: 'chosen' },
 				{ id: 'widgets', visible: false },
 			]],
 			['hataskeyUi3BottomNav', [
 				{ id: 'search', visible: true },
-				{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', visible: true, extra: 'chosen' },
+				{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', visible: true, extra: 'chosen' },
 			]],
 		]);
 		await migrateHatagoesBottomNav(preferences);
@@ -75,7 +75,7 @@ describe('HataGoes 下部ナビの保存移行', () => {
 
 	test('UI S の null は維持し、変更のない共有設定を再保存しない', async () => {
 		const { preferences, commit } = fixture();
-		preferences.s['simpleUi.bottomNav'] = [{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', visible: true }];
+		preferences.s['simpleUi.bottomNav'] = [{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', visible: true }];
 		preferences.s.hataskeyUi3BottomNav = null;
 		await migrateHatagoesBottomNav(preferences);
 		expect(commit).not.toHaveBeenCalled();

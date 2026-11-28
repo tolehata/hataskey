@@ -32,7 +32,7 @@ describe('HataGoes サイドメニュー正規化', () => {
 		const old = { id: 'hatady', icon: 'ti ti-book', label: '旧', group: 'personal', visible: false, external: true, url: 'https://example.test', extra: 7 };
 		const other = { id: 'search', icon: 'ti ti-search', label: '検索', group: 'basic' };
 		const result = normalizeHatagoesSidebar([other, old]);
-		expect(result).toEqual([other, { id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', group: 'personal', visible: false, extra: 7 }]);
+		expect(result).toEqual([other, { id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', group: 'personal', visible: false, extra: 7 }]);
 		expect(result[0]).toBe(other);
 		expect(normalizeHatagoesSidebar(result)).toEqual(result);
 	});

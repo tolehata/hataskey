@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 	toolDeactivations: 0,
 	paneMotions: [] as { play: ReturnType<typeof vi.fn>; cancel: ReturnType<typeof vi.fn> }[],
 	host: null as { newLook?: { value: string | null } } | null,
+	theme: null as { value: { className?: string; hatadyTheme?: string; style?: Record<string, string> } } | null,
 }));
 
 vi.mock('@/utility/hatagoes-page-motion.js', () => ({
@@ -35,8 +36,10 @@ vi.mock('@/router.definition.js', async () => {
 	return { page: (loader: () => Promise<unknown>) => defineAsyncComponent(loader as never) };
 });
 vi.mock('@/pages/hatafeed.vue', async () => {
-	const { defineComponent, h, onMounted } = await import('vue');
+	const { defineComponent, h, inject, onMounted } = await import('vue');
+	const { HATA_GOES_THEME } = await import('@/utility/hatagoes-context.js');
 	return { __esModule: true, default: defineComponent({ setup() {
+		state.theme = inject(HATA_GOES_THEME, null) as typeof state.theme;
 		onMounted(() => { state.feedMounts++; });
 		return () => h('div', { 'data-owner': 'hatafeed' }, 'Feed owner');
 	} }) };
@@ -44,7 +47,7 @@ vi.mock('@/pages/hatafeed.vue', async () => {
 vi.mock('@/router.js', async () => {
 	const { Nirax } = await import('@/lib/nirax.js');
 	const { defineAsyncComponent, defineComponent, h, inject, onActivated, onDeactivated, onMounted, onUnmounted } = await import('vue');
-	const { HATA_GOES_HOST } = await import('@/utility/hatagoes-context.js');
+	const { HATA_GOES_HOST, HATA_GOES_THEME } = await import('@/utility/hatagoes-context.js');
 	const HataskOwner = defineComponent({ emits: ['tabChange'], setup(_props, { emit }) {
 		state.host = inject(HATA_GOES_HOST, null) as typeof state.host;
 		onMounted(() => { state.hataskMounts++; state.hataskLive++; });
@@ -58,6 +61,7 @@ vi.mock('@/router.js', async () => {
 		return () => h('div', { 'data-owner': 'tool' }, 'Tool');
 	} });
 	const HatadyOwner = defineComponent({ emits: ['scopeChange'], setup(_props, { emit }) {
+		state.theme = inject(HATA_GOES_THEME, null) as typeof state.theme;
 		return () => h('button', { 'data-scope': 'mine', onClick: () => emit('scopeChange', 'mine') }, 'My records');
 	} });
 	// The two legacy HataFeed routes deliberately have distinct async wrappers.
@@ -128,6 +132,27 @@ describe('HataGoes embedded pane', () => {
 		view.newLook.value = null;
 		await settle();
 		expect(look()).toBeNull();
+	});
+
+	// 2026-11-25 段階7：HataFeed から開く窓・メニューも Hatask のテーマ
+	test('HataFeed popups follow the Hatask theme', async () => {
+		const view = mountPane('hatafeed', '/hatafeed');
+		await vi.waitFor(() => expect(view.target.querySelector('[data-owner=hatafeed]')).not.toBeNull());
+		view.newLook.value = 'sakura';
+		await nextTick();
+		expect(state.theme?.value).toMatchObject({ className: 'hatady-scope', hatadyTheme: 'look', style: { '--hl-bg': '#FBF1F3', 'color-scheme': 'light' } });
+		view.newLook.value = 'night';
+		await nextTick();
+		expect(state.theme?.value.style).toMatchObject({ '--hl-bg': '#0E1117', 'color-scheme': 'dark' });
+	});
+
+	// 2026-11-27 段階8g：スマホの Hatady から開く窓・メニューも Hatask のテーマ（幅によらない。wide を渡さない＝スマホ）
+	test('Hatady popups follow the Hatask theme also on a phone', async () => {
+		const view = mountPane('hatady', '/hatady');
+		await vi.waitFor(() => expect(view.target.querySelector('[data-scope=mine]')).not.toBeNull());
+		view.newLook.value = 'sakura';
+		await nextTick();
+		expect(state.theme?.value).toMatchObject({ className: 'hatady-scope', hatadyTheme: 'look', style: { '--hl-bg': '#FBF1F3', 'color-scheme': 'light' } });
 	});
 
 	test('leaves HataFeed tab entrances local while preserving issue-detail navigation motion', async () => {

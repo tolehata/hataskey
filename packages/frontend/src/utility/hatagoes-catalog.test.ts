@@ -35,9 +35,8 @@ describe('HataGoes screen catalog', () => {
 		expect(normalizeHatagoesPins(['hatask.todo'])).toEqual(['hatask.todo']);
 	});
 
-	test('maps saved Hata Docs pins to HataIntro without changing their order', () => {
-		expect(normalizeHatagoesPins(['hatask.hata-docs', 'hatask.todo', 'hatask.intro'])).toEqual(['hatask.intro', 'hatask.todo']);
-		expect(getHatagoesScreen('hatask.hata-docs')?.path).toBe('/hata-docs');
+	// 撤去した機能解説のピンが外れることは 機能紹介の撤去の試験で見る
+	test('exposes the existing Hatask moderation destination', () => {
 		expect(getHatagoesScreen('hatask.review')).toMatchObject({ label: 'Hatask モデレーション', path: '/hatask?tab=review', access: 'moderator' });
 	});
 
@@ -56,7 +55,6 @@ describe('HataGoes screen catalog', () => {
 			['hatask.qr', '/qr'],
 			['hatask.scratchpad', '/scratchpad'],
 			['hatask.api-console', '/api-console'],
-			['hatask.hata-docs', '/hata-docs'],
 			['hatask.pages', '/pages'],
 			['hatask.play', '/play'],
 			['hatask.gallery', '/gallery'],
@@ -86,7 +84,7 @@ describe('HataGoes screen catalog', () => {
 		const hidden = HATAGOES_CATALOG.filter(screen => !isHatagoesVisibleScreen(screen)).map(screen => screen.id);
 		expect(hidden).toEqual([
 			'hatafeed.settings', 'hatask.games', 'hatask.bubble-game',
-			'hatask.reversi', 'hatask.clicker', 'hatask.qr', 'hatask.scratchpad', 'hatask.api-console', 'hatask.hata-docs',
+			'hatask.reversi', 'hatask.clicker', 'hatask.qr', 'hatask.scratchpad', 'hatask.api-console',
 			'hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.settings', 'hatask.support-admin',
 		]);
 		expect(normalizeHatagoesPins(['hatask.reversi'])).toEqual(['hatask.reversi']);

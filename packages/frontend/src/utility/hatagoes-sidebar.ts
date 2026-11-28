@@ -30,6 +30,6 @@ export function normalizeHatagoesSidebar<T extends SidebarItem>(sidebar: readonl
 		if (!RETIRED_HATA_SIDEBAR_IDS.has(item.id)) return [item];
 		if (index !== keep) return [];
 		const { external: _external, url: _url, ...metadata } = item;
-		return [{ ...metadata, id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes' } as T];
+		return [{ ...metadata, id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask' } as T];
 	});
 }

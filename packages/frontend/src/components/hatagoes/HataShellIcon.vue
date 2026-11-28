@@ -15,13 +15,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<path v-else-if="name === 'hand'" d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V5.5a1.5 1.5 0 0 1 3 0V12M16 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5a6.5 6.5 0 0 1-5.3-2.7L3.6 14.6a1.5 1.5 0 0 1 2.4-1.8L7 14"/>
 	<template v-else-if="name === 'today'"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></template>
 	<path v-else-if="name === 'timeline'" d="M4 6.5h16M4 12h10M4 17.5h13"/>
+	<path v-else-if="name === 'apps'" d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/>
+	<path v-else-if="name === 'home'" d="M5 12H3l9-9 9 9h-2M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6"/>
 	<path v-else-if="name === 'harvest'" d="M5 20c4-1 7-4 7-9M12 11c0-3 2-6 6-7c0 4-2 7-6 7zM12 11c0-2-1.5-4-4.5-4.5C7.5 9 9 11 12 11z"/>
 </svg>
 </template>
 
 <script setup lang="ts">
 withDefaults(defineProps<{
-	name: 'close' | 'back' | 'search' | 'bell' | 'gear' | 'plus' | 'hand' | 'today' | 'timeline' | 'harvest';
+	name: 'close' | 'back' | 'search' | 'bell' | 'gear' | 'plus' | 'hand' | 'today' | 'timeline' | 'harvest' | 'apps' | 'home';
 	size?: number;
 	stroke?: number;
 }>(), { size: 20, stroke: 1.8 });

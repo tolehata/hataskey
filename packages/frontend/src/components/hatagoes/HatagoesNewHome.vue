@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						@navigate="href => emit('navigate', href)"
 					>
 						<template v-if="mascotUrl" #mascot>
-							<span :class="$style.ring"><img :class="$style.mascot" :src="mascotUrl" alt="マスコット" decoding="async"></span>
+							<span :class="$style.ring"><img :class="$style.mascot" :src="mascotUrl" alt="マスコット" decoding="async" @error="onMascotError"></span>
 						</template>
 					</HatagoesTodayWindow>
 
@@ -202,7 +202,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<!-- スマホの投稿は下の＋から。UI S の投稿欄（Hk3Composer）を下からのシートに載せる。 -->
-	<HatagoesDialog v-if="layout === 'mobile'" :open="composeOpen" preferType="drawer" keepRendered @close="composeOpen = false">
+	<!-- 旗鯖fork(2026-11-19 利用者の指摘): シェルが下のナビの真上の置き場（composeTarget）を渡すときは、そこに入れて下のナビとつなげる（＋メニューと同じ形）。
+	     渡されないときは今までどおり下からのシート -->
+	<Teleport v-if="layout === 'mobile' && composeTarget" :to="composeTarget">
+		<Transition :enterActiveClass="$style.composeScrimMoving" :leaveActiveClass="$style.composeScrimMoving" :enterFromClass="$style.composeScrimHidden" :leaveToClass="$style.composeScrimHidden">
+			<div v-if="composeOpen" :class="$style.composeScrim" aria-hidden="true" @click="composeOpen = false"></div>
+		</Transition>
+		<!-- 旗鯖fork(2026-11-20 利用者の指示): 公開範囲の枠色は、ケースの縁（上と左右。下はナビ側が続きを描く）に沿って描く -->
+		<div :class="$style.composeDock" :style="[rootStyle, composeRingStyle]" :data-open="composeOpen" :data-ring="composeRingValue ? 'true' : undefined" :inert="!composeOpen" :aria-hidden="!composeOpen">
+			<div>
+				<form :class="[$style.sheet, $style.sheetDocked]" class="hg-new-home" :style="[rootStyle, hk3Style]" aria-label="ノートを書く" @submit.prevent @keydown.esc.stop="composeOpen = false">
+					<button type="button" :class="$style.grabber" aria-label="閉じる" @click="composeOpen = false"><span aria-hidden="true"></span></button>
+					<Hk3Composer ref="sheetComposerRef" compact caseRing draftId="hatagoes:composer:mobile" @posted="composeOpen = false"/>
+				</form>
+			</div>
+		</div>
+	</Teleport>
+	<HatagoesDialog v-else-if="layout === 'mobile'" :open="composeOpen" preferType="drawer" keepRendered @close="composeOpen = false">
 		<form :class="$style.sheet" class="hg-new-home" :style="[rootStyle, hk3Style]" aria-label="ノートを書く" @submit.prevent>
 			<button type="button" :class="$style.grabber" aria-label="閉じる" @click="composeOpen = false"><span aria-hidden="true"></span></button>
 			<Hk3Composer ref="sheetComposerRef" compact draftId="hatagoes:composer:mobile" @posted="composeOpen = false"/>
@@ -255,7 +271,9 @@ const props = withDefaults(defineProps<{
 	message?: string | null;
 	/** スマホの Today / Timeline の入れ物をシェルが出すとき（段階6.5。Welcome・閉じる確認・通知もその入れ物で見せる） */
 	externalCase?: boolean;
-}>(), { layout: 'desktop', launcherApps: () => [], revision: 0, active: true, busyTodoIds: () => [], busyActions: () => [], userName: null, message: null, externalCase: false });
+	/** 旗鯖fork: スマホの投稿欄の置き場（シェルの下のナビの真上）。渡されたときは下のナビとつなげて出す */
+	composeTarget?: HTMLElement | null;
+}>(), { layout: 'desktop', launcherApps: () => [], revision: 0, active: true, busyTodoIds: () => [], busyActions: () => [], userName: null, message: null, externalCase: false, composeTarget: null });
 
 const emit = defineEmits<{
 	navigate: [path: string];
@@ -359,7 +377,12 @@ const book = computed(() => data.reading.data?.rows[0] ?? null);
 const pageLabel = computed(() => book.value?.currentPage != null ? `P.${book.value.currentPage}${book.value.totalPages ? ` / ${book.value.totalPages}` : ''}` : '');
 
 // マスコットは表情の画像があるときだけ窓の右下に収める（ふだんの浮かぶマスコットは HataGoes では隠れている）。
-const mascotUrl = computed(() => expressionDisplayUrl(currentExpression.value) || null);
+const mascotSource = computed(() => expressionDisplayUrl(currentExpression.value) || null);
+// 旗鯖fork(2026-11-19 利用者の指示): マスコットが無いときは丸い枠ごと出さない。設定はあっても画像が読めない（消したファイルなど）ときも、空の枠を残さない
+const mascotFailedUrl = ref<string | null>(null);
+const mascotUrl = computed(() => mascotSource.value && mascotSource.value !== mascotFailedUrl.value ? mascotSource.value : null);
+
+function onMascotError(): void { mascotFailedUrl.value = mascotSource.value; }
 
 function requestWater(): void {
 	const day = data.daily.data?.today;
@@ -433,6 +456,12 @@ onBeforeUnmount(() => {
 // 旗鯖fork: スマホの投稿シートはホームを離れると閉じる（開いたまま残らない）。入力中なら、離れる前にシェルが確認する。
 function composeSheetOpen(): boolean { return props.layout === 'mobile' && composeOpen.value; }
 
+// 旗鯖fork(2026-11-20): ケースの縁に描く公開範囲の枠色（シェルが下のナビの縁にも続けて描く）
+const composeRingValue = computed(() => props.layout === 'mobile' && props.composeTarget && composeOpen.value ? sheetComposerRef.value?.ring ?? null : null);
+const composeRingStyle = computed(() => composeRingValue.value ? { '--hg-ring-color': composeRingValue.value.color, '--hg-ring-width': `${composeRingValue.value.width}px` } : undefined);
+
+function composeRing(): { color: string; width: number } | null { return composeRingValue.value; }
+
 function composeDirty(): boolean { return composeSheetOpen() && sheetComposerRef.value?.hasContent === true; }
 
 function closeCompose(discard: boolean): void {
@@ -442,7 +471,7 @@ function closeCompose(discard: boolean): void {
 
 watch(() => props.active, active => { if (!active) composeOpen.value = false; });
 
-defineExpose({ markWatered: data.markWatered, refresh: data.refresh, openCompose, composeSheetOpen, composeDirty, closeCompose });
+defineExpose({ markWatered: data.markWatered, refresh: data.refresh, openCompose, composeSheetOpen, composeDirty, closeCompose, composeRing });
 </script>
 
 <style lang="scss">
@@ -458,7 +487,10 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	width: 100%;
 	min-height: 100%;
 	padding: 14px 32px 16px;
-	background: var(--hl-bg);
+	background-color: var(--hl-bg);
+	background-image: var(--hl-bg-image, none);
+	// 段階⑤: オーロラ系統のにじみは画面に固定する（入れ子の面どうしで継ぎ目が出ない）
+	background-attachment: fixed;
 	color: var(--hl-text);
 	font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
 	font-size: 15px;
@@ -545,6 +577,43 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	color: var(--hl-text);
 	box-shadow: 0 -18px 40px rgba(0, 0, 0, 0.35);
 	font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
+}
+
+.sheetDocked { border-top: 0; border-radius: 0; box-shadow: none; padding-bottom: 12px; background: transparent; }
+
+// 下のナビの真上に置く投稿欄（シェルの ＋メニュー HatagoesCreateHost の形にそろえる。下のナビは上の角を落としてつながる）
+.composeDock {
+	position: relative;
+	z-index: 6;
+	flex: none;
+	display: grid;
+	grid-template-rows: 0fr;
+	min-height: 0;
+	max-height: 70dvh;
+	margin: 0 12px;
+	overflow: hidden;
+	border: 1px solid var(--hl-line);
+	border-bottom: 0;
+	border-radius: 24px 24px 0 0;
+	background: var(--hl-panel);
+	box-shadow: 0 -18px 40px -24px rgba(0, 0, 0, 0.45);
+	opacity: 0;
+	transform: translateY(16px);
+	transition: grid-template-rows 360ms cubic-bezier(.22, 1, .36, 1), opacity 260ms ease, transform 360ms cubic-bezier(.22, 1, .36, 1), border-color 0s 360ms;
+
+	> div { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+
+	&[data-open='false'] { border-color: transparent; border-top-width: 0; }
+	&[data-open='true'] { grid-template-rows: 1fr; opacity: 1; transform: none; transition-delay: 0s; }
+	&[data-open='true'][data-ring='true'] { border-color: var(--hg-ring-color); border-width: var(--hg-ring-width); border-bottom-width: 0; }
+}
+
+.composeScrim { position: absolute; inset: 0; z-index: 5; background: #0005; }
+.composeScrimMoving { transition: opacity 260ms ease; }
+.composeScrimHidden { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+	.composeDock, .composeScrimMoving { transition: none; }
 }
 
 .grabber {
@@ -658,7 +727,8 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .compact { gap: 8px; padding: 10px 16px 12px; }
 .grow { flex: 1; min-height: 0; }
 .list { gap: 0; padding: 12px 18px 6px; }
-.flush { gap: 0; padding: 0; overflow: hidden; }
+// 旗鯖fork(2026-11-20): 角の切り取りは clip で（hidden だとスクロールの箱になり、スマホのタイムラインの見出しの sticky が効かない）。clip が無いブラウザは hidden のまま
+.flush { gap: 0; padding: 0; overflow: hidden; overflow: clip; }
 .mini { gap: 8px; padding: 12px 14px; }
 
 .root[data-layout='mobile'] {

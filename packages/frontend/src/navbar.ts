@@ -57,7 +57,7 @@ export const navbarItemDef = reactive({
 		to: '/my/follow-requests',
 	},
 	hatagoes: {
-		title: 'HataGoes',
+		title: 'Hatask',
 		icon: 'ti ti-sparkles',
 		show: computed(() => $i != null),
 		to: '/hatagoes',
@@ -197,11 +197,6 @@ export const navbarItemDef = reactive({
 				icon: 'ti ti-bulb',
 				href: 'https://misskey-hub.net/docs/for-users/',
 				target: '_blank',
-			}, {
-				type: 'link',
-				text: i18n.ts._hata._common.featureGuide,
-				icon: 'ti ti-book',
-				to: '/hatask/intro',
 			}, {
 				type: 'link',
 				text: i18n.ts._mfc.cheatSheet,

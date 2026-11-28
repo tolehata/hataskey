@@ -88,18 +88,23 @@ describe('HataGoes home reads', () => {
 				expect(params).toMatchObject({ scope: 'recent', limit: 4 });
 				return { items: [{ id: 'activity', occurredAt: '2026-10-02T12:00:00Z', study: { id: 'log', title: '共有した記録' }, user: { name: '花子' } }], hasMore: false, nextCursor: null };
 			}
-			expect(params).toMatchObject({ category: 'improvement', includeClosed: false });
+			if (endpoint === 'hata/feedback/projects') {
+				expect(params).toEqual({ limit: 1 });
+				return [{ id: 'replacement' }];
+			}
+			expect(params).toMatchObject({ projectId: 'replacement', category: 'improvement', includeClosed: false });
 			return [{ id: 'plan', title: '改善予定', status: 'planned', number: 43 }];
 		});
 		const community = await loadHatagoesCommunity();
 		const roadmap = await loadHatagoesRoadmap();
 		expect(community.rows[0].path).toBe('/hatady?tab=records&hgKind=log&hgId=log');
 		expect(roadmap.rows[0].detail).toContain('対応予定');
-		expect(api.mock.calls.map(call => call[0])).toEqual(['hata/hatady/activities', 'hata/feedback/issues']);
+		expect(api.mock.calls.map(call => call[0])).toEqual(['hata/hatady/activities', 'hata/feedback/projects', 'hata/feedback/issues']);
 	});
 
 	test('keeps partial community and roadmap responses as errors, while treating denied roadmap access as unavailable', async () => {
 		api.mockResolvedValueOnce({ items: [{ id: 'broken', occurredAt: '2026-10-02T12:00:00Z' }], hasMore: false, nextCursor: null })
+			.mockResolvedValueOnce([{ id: 'project' }])
 			.mockResolvedValueOnce([{ id: 'broken' }])
 			.mockRejectedValueOnce({ code: 'HATAFEED_ACCESS_DENIED' });
 		await expect(loadHatagoesCommunity()).rejects.toThrow('コミュニティ');
@@ -113,7 +118,7 @@ describe('HataGoes home reads', () => {
 		['monitoring', '修正監視中'],
 	])('labels the repair status on issue and roadmap rows: %s', async (status, label) => {
 		const issue = { id: 'issue', title: '修正', number: 43, status };
-		api.mockResolvedValueOnce({ source: 'mine', issues: [issue] }).mockResolvedValueOnce([issue]);
+		api.mockResolvedValueOnce({ source: 'mine', issues: [issue] }).mockResolvedValueOnce([{ id: 'project' }]).mockResolvedValueOnce([issue]);
 		expect((await loadHatagoesIssues()).rows[0]).toMatchObject({ status, detail: `#43 · ${label}` });
 		expect((await loadHatagoesRoadmap()).rows[0]).toMatchObject({ status, detail: `#43 · ${label}` });
 	});

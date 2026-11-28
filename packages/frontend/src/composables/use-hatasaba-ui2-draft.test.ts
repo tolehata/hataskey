@@ -87,7 +87,7 @@ describe('useHatasabaUi2Draft', () => {
 		try {
 			const { editor, unmount } = mountEditor();
 			expect(editor.draft.editedBottomNav.map(item => item.id)).toEqual(['hatagoes', 'search']);
-			expect(editor.navDisplayLabel(editor.draft.editedBottomNav[0]!)).toBe('HataGoes');
+			expect(editor.navDisplayLabel(editor.draft.editedBottomNav[0]!)).toBe('Hatask');
 			expect(editor.draft.editedBottomNav[0]!.visible).toBe(!visible);
 			editor.draft.editedBottomNav[0]!.visible = visible;
 			expect(editor.save()).toBe(true);

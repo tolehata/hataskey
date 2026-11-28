@@ -22,7 +22,7 @@ export function normalizeBottomNavItems<T extends HatasabaNavItem>(items: readon
 	return items.flatMap((item, index) => {
 		if (!HATAGOES_NAV_IDS.has(item.id)) return [item];
 		if (index !== fallbackIndex) return [];
-		return [{ ...item, id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes' } as T];
+		return [{ ...item, id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask' } as T];
 	});
 }
 

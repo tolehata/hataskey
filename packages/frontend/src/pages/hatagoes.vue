@@ -1,65 +1,132 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<div ref="shellRoot" data-hatagoes-root :data-active="shellActive" :data-narrow="narrowShell" :data-christmas="christmasTheme" :class="[$style.shell, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :data-motion="lookMotion" :data-exiting="exiting" :style="shellStyle">
-	<HatagoesChristmasEffects v-if="christmasTheme" :active="shellActive && (location.view === 'home' || location.view === 'search')" :animation="prefer.r.animation.value"/>
-	<!-- 旗鯖fork: 段階6.5。HataGoes の画面と Hatask はキャンバスの見出し。Hatady・HataFeed は利用者の裁定でモックができるまで下の2段のまま。 -->
+<div ref="shellRoot" data-hatagoes-root :data-active="shellActive" :data-narrow="narrowShell" :class="[$style.shell, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :data-motion="lookMotion" :data-exiting="exiting" :data-window="inWindow || undefined" :style="shellStyle">
+	<!-- 旗鯖fork: 段階6.5。HataGoes の画面と Hatask はキャンバスの見出し。Hatady・HataFeed は利用者の裁定でモックができるまで下の2段のまま。
+	     Hatask 統合の段階①a: 住所は /hatask。PC の見出しで Hatask・Apps・Hatady・HataFeed を切り替える。
+	     スマホは × ・題名（Hatask / Apps）・さがす・歯車、下のナビは Today・Apps・＋・Hatady・HataFeed（キャンバス MergedMobile）。
+	     段階①b: PC のホームは Hatask の小窓の「きょう」（HataskNewHome の5列）。Hatask の画面はホームの上にパネルが広がって開き、← とホームの帯が付く。
+	     PC の見出しは Hatask の画面でもアプリの切り替えのまま（画面タブと横の入れ物は外した）。 -->
 	<template v-if="shellMode !== 'legacy'">
 	<header ref="shellHeader" :class="$style.lookHeader" :data-mode="shellMode" :data-narrow="narrowShell">
 		<div :class="$style.lookLeft">
-			<button v-if="location.view === 'home'" ref="exitButton" type="button" :class="[$style.lookIcon, !narrowShell && $style.lookRing]" aria-label="HataGoesを閉じる" title="閉じる" :aria-expanded="narrowShell ? caseMode === 'confirm' : undefined" @click="requestExit"><HataShellIcon name="close" :size="18" :stroke="2"/></button>
-			<button v-else-if="!isHataIntro" type="button" :class="[$style.lookIcon, !narrowShell && $style.lookRing]" aria-label="もどる" title="もどる" @click="back"><HataShellIcon name="back" :stroke="2"/></button>
-			<button v-if="!narrowShell" type="button" :class="$style.lookBrand" :aria-label="brandLabel" @click="openBrandHome"><HataAppMark :app="shellMode === 'hatask' ? 'hatask' : 'hatagoes'" :size="30" cut="var(--hl-bg)" mid="var(--hl-accent)"/><span>{{ brandLabel }}</span></button>
+			<!-- 旗鯖fork(2026-11-24): HataFeed の PC はキャンバス HataFeedPC の見出し。左は × と、プロジェクトの切り替え（旗・名前・▼）。
+			     デッキの窓の中では × は窓の枠にあるので置かない（キャンバス HataFeedDeck） -->
+			<template v-if="shellMode === 'hatafeed'">
+				<button v-if="!inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, !narrowShell && $style.lookRing]" aria-label="HataFeedを閉じる" title="閉じる" :aria-expanded="narrowShell ? caseMode === 'confirm' : undefined" @click="requestExit"><HataFeedIcon name="x" :size="18" :stroke="2"/></button>
+				<!-- 旗鯖fork(2026-11-25 利用者の指示): スマホの「アクションが必要です」を畳んだときの「!」。右は通知・検索・設定で埋まるので、閉じるの隣（画面が差し込む） -->
+				<span v-if="narrowShell" ref="feedHeaderHost" :class="$style.feedHeaderHost"></span>
+				<button v-if="!narrowShell" type="button" :class="$style.feedProject" :aria-label="`プロジェクトを切り替え（現在：${feedProjectName}）`" :title="feedProjectName" @click="openProjectSwitch"><HataFeedIcon :class="$style.feedProjectFlag" name="flag" :size="17" :stroke="2"/><b>{{ feedProjectName }}</b><HataFeedIcon :class="$style.feedProjectChevron" name="chevronDown" :size="14" :stroke="2"/></button>
+			</template>
+			<!-- 旗鯖fork(2026-11-26 段階8): Hatady の PC の左は × だけ（キャンバス HatadyPC。今の左上のロゴと「Hatady」の文字は、カプセルの中のロゴに置き換えた）。
+			     デッキの窓の中では × は窓の枠にあるので置かない -->
+			<template v-else-if="shellMode === 'hatady'">
+				<button v-if="!inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, $style.lookRing]" aria-label="Hatadyを閉じる" title="Hatadyを閉じる" @click="requestExit"><HataFeedIcon name="x" :size="18" :stroke="2"/></button>
+			</template>
+			<!-- 段階③: デッキの窓の中では、窓の枠に × があるので置かない（キャンバス MergedDeck） -->
+			<button v-else-if="(location.view === 'home' || location.view === 'apps' || pcHataskScreen) && !inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, $style.lookEdge]" aria-label="Hataskを閉じる" title="閉じる" :aria-expanded="narrowShell ? caseMode === 'confirm' : undefined" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
+			<button v-else-if="!(location.view === 'home' || location.view === 'apps' || pcHataskScreen)" type="button" :class="[$style.lookIcon, $style.lookEdge]" aria-label="もどる" title="もどる" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+			<!-- 旗鯖fork(2026-11-26 利用者の指摘): PC の左上の Hatask のロゴ（2026-11-18 に戻したもの）は要らない。ホームへは真ん中のピルの「Hatask」から -->
 		</div>
-		<h1 v-if="narrowShell" :class="$style.lookTitle">{{ brandLabel }}</h1>
+		<!-- 旗鯖fork(2026-11-19 利用者の指摘): スマホの題名「Hatask」は、リデザイン前と同じくロゴの動き（開いたとき）とロゴの文字にする（文字だけになって動きが消えていた） -->
+		<!-- 旗鯖fork(2026-11-26 利用者の指摘): HataFeed の見出しも Hatask と同じロゴ（タイル＋2色の文字）にそろえる。押すとプロジェクトの切り替えのまま。
+		     2026-11-27 段階8g：スマホの Hatady も同じロゴ。押すと記録（＝ホーム）へ（キャンバス HatadyMobile） -->
+		<h1 v-if="narrowShell" :class="[$style.lookTitle, brandLabel === 'Hatask' && $style.lookTitleBrand]" :aria-label="brandLabel === 'Hatask' ? brandLabel : undefined"><template v-if="brandLabel === 'Hatask'"><HataAppLogo app="hatask" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" :tapSequence="logoTapSequence.hatask" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatask" :onDark="brandOnDark" aria-hidden="true"/></template><button v-else-if="shellMode === 'hatafeed'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" :aria-label="`HataFeed（プロジェクトを切り替え。現在：${feedProjectName}）`" @click="openProjectSwitch"><HataAppLogo app="hatafeed" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatafeed" :onDark="brandOnDark" aria-hidden="true"/></button><button v-else-if="shellMode === 'hatady'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" aria-label="Hatady の記録へ" @click="openHatadyRecord"><HataAppLogo app="hatady" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatady" :onDark="brandOnDark" aria-hidden="true"/></button><template v-else>{{ brandLabel }}</template></h1>
 		<div v-else :class="$style.lookCenter">
-			<!-- 旗鯖fork: Hatask を開いているときだけ、左にほかの行き先（ホーム・Hatady・HataFeed）の入れ物がアイコンで伸びて出る（利用者の指摘 2026-11-17） -->
-			<div :class="$style.lookSide" :data-open="shellMode === 'hatask'" :inert="shellMode !== 'hatask' || undefined">
-				<div><nav :class="$style.lookSideCase" aria-label="ほかの行き先">
-					<button v-for="item in otherDestinations" :key="item.id" type="button" :class="$style.lookTab" :aria-label="item.id === 'home' ? 'HataGoesホーム' : item.label" :title="item.id === 'home' ? 'HataGoesホーム' : item.label" @click="item.id === 'home' ? common('home') : openApp(item.id)"><HataAppMark :app="item.id === 'home' ? 'hatagoes' : item.id" :size="26" cut="var(--hl-panel)"/></button>
-				</nav></div>
-			</div>
-			<div ref="appsCapsule" :class="$style.lookCase" :data-welcome="caseMode === 'welcome'" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+			<div ref="appsCapsule" :class="$style.lookCase" :data-app="shellMode === 'hatafeed' || shellMode === 'hatady' ? shellMode : undefined" :data-welcome="caseMode === 'welcome'" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 				<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 				<span v-if="caseMode === 'welcome'" role="status" :class="$style.lookWelcome"><HataShellIcon :class="$style.lookHand" name="hand" :size="22"/><span>{{ welcomeText }}</span></span>
-				<!-- タブは Hatady・HataFeed の画面タブにそろえる：アイコンを並べ、選んでいるタブだけ名前を出す（利用者の裁定 2026-11-17） -->
-				<nav v-show="caseMode !== 'welcome'" v-if="shellMode === 'home'" :key="'home'" :class="$style.lookTabs" aria-label="アプリ">
-					<button type="button" :class="$style.lookTab" aria-label="HataGoesホーム" title="HataGoesホーム" :aria-current="location.view === 'home' ? 'page' : undefined" @click="common('home')"><HataAppMark app="hatagoes" :size="location.view === 'home' ? 22 : 26" :cut="location.view === 'home' ? 'var(--hl-accent)' : 'var(--hl-panel)'"/><span v-if="location.view === 'home'" :class="$style.lookWordIn">Today</span></button>
-					<button v-for="app in apps" :key="app.id" type="button" :class="$style.lookTab" :aria-label="app.label" :title="app.label" @click="openApp(app.id)"><HataAppMark :app="app.id" :size="26" cut="var(--hl-panel)"/></button>
+				<!-- 旗鯖fork(2026-11-24): HataFeed の PC は融合型のナビ（キャンバス HataFeedPC）。他のアプリ（Hatask・Hatady）｜HataFeed のロゴ｜画面タブ。
+				     画面タブは選んでいるものだけアイコン＋名前（HataTabLabel の2段の動き）。選んだタブは自分の地を塗るので、横に滑るピルは使わない -->
+				<nav v-if="shellMode === 'hatafeed'" v-show="caseMode !== 'welcome'" :class="$style.feedNav" aria-label="HataFeed">
+					<button v-for="app in feedOtherApps" :key="app.id" type="button" :class="$style.feedApp" :aria-label="app.label" :title="app.label" @click="openApp(app.id)"><HataAppMark :app="app.id" :size="24" cut="var(--hl-panel)"/></button>
+					<span :class="$style.feedDivider" aria-hidden="true"></span>
+					<span role="img" aria-label="HataFeed" :class="$style.feedLogo"><HataAppMark app="hatafeed" :size="24" cut="var(--hl-panel)"/></span>
+					<button v-for="tab in feedTabs" :key="tab.screen.id" type="button" :class="$style.feedTab" :aria-label="tab.label" :title="tab.label" :aria-current="tab.current ? 'page' : undefined" @click="openScreen(tab.screen)"><HataFeedIcon :name="tab.icon" :size="21" :stroke="1.9"/><HataTabLabel :on="tab.current">{{ tab.label }}</HataTabLabel></button>
 				</nav>
-				<nav v-show="caseMode !== 'welcome'" v-else-if="hasScreenCapsule" :key="'hatask'" :class="$style.lookTabs" aria-label="画面一覧">
-					<button v-for="screen in appCapsuleScreens" :key="screen.id" type="button" :class="[$style.lookTab, isTemporaryScreen(screen) && $style.lookTemporary]" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare :feature="hataFeatureForScreen(screen.id)!" :size="isCurrent(screen) ? 22 : 26"/><i v-else :class="screen.icon" aria-hidden="true"></i><span v-if="isCurrent(screen)" :class="$style.lookWordIn">{{ screenLabel(screen) }}</span></button>
-					<!-- 支援情報とスタッフの画面は入れ物の端（見出しの右に置くと横の入れ物に重なるため。実機で確認 2026-11-17） -->
-					<HatagoesSupportButton bare :current="location.view === 'app' && currentScreen?.id === 'hatask.support'" :class="[$style.lookTab, $style.lookExtra]" @open="navigate('/hatask?tab=support')"/>
-					<button v-for="screen in activeStaffScreens" :key="screen.id" type="button" :class="[$style.lookTab, $style.lookExtra]" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare mode="theme" :feature="hataFeatureForScreen(screen.id)!" :size="24"/><i v-else :class="screen.icon" aria-hidden="true"></i></button>
+				<!-- 旗鯖fork(2026-11-26 段階8): Hatady の PC も融合型のナビ（キャンバス HatadyPC）。他のアプリ（Hatask・HataFeed）｜Hatady のロゴ｜画面タブ。Hatask はホームへ（ボードの行き先は MergedPC）。
+				     タイムライン・コレクション・管理では、2段目（絞り込み）を Hatady の画面が差し込み、カプセルが下へ伸びる。メニューはカプセルの下に開く（置き場はカプセルの箱が基準） -->
+				<template v-else-if="shellMode === 'hatady'">
+					<nav v-show="caseMode !== 'welcome'" :class="$style.feedNav" aria-label="Hatady">
+						<button v-for="app in dyOtherApps" :key="app.id" type="button" :class="$style.feedApp" :aria-label="app.label" :title="app.label" @click="app.id === 'hatask' ? switchToHataskHome() : openApp(app.id)"><HataAppMark :app="app.id" :size="24" cut="var(--hl-panel)"/></button>
+						<span :class="$style.feedDivider" aria-hidden="true"></span>
+						<span role="img" aria-label="Hatady" :class="$style.feedLogo"><HataAppMark app="hatady" :size="24" cut="var(--hl-panel)"/></span>
+						<button v-for="tab in dyTabs" :key="tab.screen.id" type="button" :class="$style.feedTab" :aria-label="tab.label" :title="tab.label" :aria-current="tab.current ? 'page' : undefined" @click="openScreen(tab.screen)"><HatadyIcon :name="tab.icon" :size="21"/><HataTabLabel :on="tab.current">{{ tab.label }}</HataTabLabel></button>
+					</nav>
+					<div v-show="caseMode !== 'welcome'" ref="hatadyLookRow2" :class="$style.dyRow2"></div>
+					<div ref="hatadyLookPop" :class="$style.dyPop"></div>
+				</template>
+				<!-- Hatask はホーム、Apps は利用できるアプリの一覧へ。名前はロゴと同じ Righteous（キャンバス MergedPC。15px） -->
+				<nav v-else v-show="caseMode !== 'welcome'" ref="desktopAppTabs" :class="$style.lookTabs" :data-pill-ready="appsPillStyle.opacity === '1'" aria-label="アプリ">
+					<span :class="$style.activePill" :style="appsPillStyle" aria-hidden="true"></span>
+					<button type="button" :class="$style.lookTab" aria-label="Hatask" title="Hatask" :aria-current="hataskCurrent ? 'page' : undefined" @click="switchToHataskHome"><HataAppMark app="hatask" :size="24" :cut="hataskCurrent ? 'var(--hl-accent)' : 'var(--hl-panel)'"/><span :class="$style.lookWord">Hatask</span></button>
+					<button type="button" :class="$style.lookTab" aria-label="Apps" title="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="openApps"><HataShellIcon name="apps" viewBox="2.4 2.4 19.2 19.2" :size="24" :stroke="1.9"/><span :class="$style.lookWord">Apps</span></button>
+					<button v-for="app in otherApps" :key="app.id" type="button" :class="$style.lookTab" :aria-label="app.label" :title="app.label" @click="openApp(app.id)"><HataAppMark :app="app.id" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">{{ app.label }}</span></button>
 				</nav>
 				<div ref="desktopNoticeHost" :class="$style.noticeHost" :style="noticeHostStyle"></div>
 			</div>
 		</div>
 		<div :class="$style.lookRight">
-			<button v-if="narrowShell && location.view === 'notifications'" type="button" :class="$style.lookIcon" aria-label="通知の設定" title="通知の設定" @click="navigate('/settings/notifications')"><HataShellIcon name="gear"/></button>
+			<button v-if="narrowShell && location.view === 'notifications'" type="button" :class="$style.lookIcon" aria-label="通知の設定" title="通知の設定" @click="navigate('/settings/notifications')"><i class="ti ti-settings" aria-hidden="true"></i></button>
+			<!-- 旗鯖fork(2026-11-25 利用者の指示): HataFeed のスマホの右も、Hatask と同じ 通知・検索・設定の並びにする（キャンバス HataFeedMobile は検索・設定だけ）。
+			     検索は押すと見出しいっぱいに伸び、フォーカスが外れると閉じる。確定すると HataFeed の中の検索を開く -->
+			<template v-else-if="shellMode === 'hatafeed' && narrowShell">
+				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? `通知（未読${unread}件）` : '通知'" title="通知" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
+				<span :class="$style.feedSearchRoom" aria-hidden="true"></span>
+				<button type="button" :class="$style.lookIcon" data-header-action="settings" aria-label="HataFeedの設定" title="設定" @click="openAppSettings('hatafeed')"><HataFeedIcon name="settings" :size="20"/></button>
+				<form role="search" :class="$style.feedSearch" :data-open="feedSearchOpen" @submit.prevent="submitFeedSearch">
+					<input v-if="feedSearchOpen" ref="feedSearchInput" v-model="feedSearchText" type="search" enterkeyhint="search" aria-label="HataFeedを検索" placeholder="イシュー・絵文字・#番号" @blur="closeFeedSearchLater" @keydown.esc.stop="feedSearchOpen = false">
+					<button ref="searchButton" type="button" data-header-action="search" :aria-label="feedSearchOpen ? '検索を閉じる' : '検索'" :aria-expanded="feedSearchOpen" @mousedown.prevent @click="toggleFeedSearch"><HataFeedIcon name="search" :size="20"/></button>
+				</form>
+			</template>
+			<!-- 旗鯖fork(2026-11-24): HataFeed の PC の右は ＋（開くと×に回る）・検索・通知・設定（キャンバス HataFeedPC）。設定は HataFeed の設定 -->
+			<template v-else-if="shellMode === 'hatafeed'">
+				<button ref="pcCreateButton" type="button" :class="[$style.lookIcon, $style.lookPcCreate]" :data-open="createOpen" :aria-label="createOpen ? '作成メニューを閉じる' : '作成'" title="作成" :aria-expanded="createOpen" aria-haspopup="menu" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><HataFeedIcon name="plus" :size="20" :stroke="2.2"/></button>
+				<button ref="searchButton" type="button" :class="$style.lookIcon" data-header-action="search" aria-label="HataFeedを検索" title="検索" @click="openSearch"><HataFeedIcon name="search" :size="20"/></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? `通知（未読${unread}件）` : '通知'" title="通知" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="settings" aria-label="HataFeedの設定" title="設定" @click="openAppSettings('hatafeed')"><HataFeedIcon name="settings" :size="20"/></button>
+			</template>
+			<!-- 旗鯖fork(2026-11-26 段階8): Hatady の PC の右は（デザインを編集）・＋・横断検索・通知・設定（キャンバス HatadyPC）。
+			     ＋は「活動を記録」をすぐ開き（コレクションでは作品を登録）、横断検索は Hatady の検索。この3つは Hatady の画面が差し込む。設定は Hatady の設定 -->
+			<template v-else-if="shellMode === 'hatady'">
+				<div ref="hatadyLookActions" :class="$style.dyActions"></div>
+				<!-- 2026-11-27 段階8g：スマホの右は Hatady が差し込むもの（横断検索・「…」か設定・じぶん）だけ。通知は2段目 -->
+				<template v-if="!narrowShell">
+				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? `通知（未読${unread}件）` : '通知'" title="通知" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="settings" aria-label="Hatadyの設定" title="設定" @click="openAppSettings('hatady')"><HataFeedIcon name="settings" :size="20"/></button>
+				</template>
+			</template>
 			<template v-else>
-				<button ref="searchButton" type="button" :class="$style.lookIcon" data-header-action="search" aria-label="さがす" title="さがす" @click="openSearch"><HataShellIcon name="search"/></button>
-				<button type="button" :class="$style.lookIcon" data-header-action="notifications" aria-label="通知" title="通知" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="common('notifications')"><HataShellIcon name="bell"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
-				<!-- 旗鯖fork: 利用者の裁定（2026-11-17）で PC にも作成の＋を置く（キャンバスには無い）。長押しは今までどおり最近使った作成。 -->
-				<button v-if="!narrowShell" ref="pcCreateButton" type="button" :class="[$style.lookIcon, $style.lookPcCreate]" :data-mode="shellMode" :data-open="createOpen" aria-label="作成" title="作成" :aria-expanded="createOpen" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><HataShellIcon name="plus" :stroke="2.2"/></button>
-				<button v-if="!narrowShell && shellMode === 'home'" type="button" :class="$style.lookPost" @click="postNote"><HataShellIcon name="plus" :size="18" :stroke="2.2"/>投稿する</button>
-				<button v-if="currentScreen?.id !== 'hatask.support-admin'" type="button" :class="$style.lookIcon" data-header-action="settings" :aria-label="shellMode === 'hatask' ? 'Hataskの設定' : 'HataGoesの設定'" title="設定" @click="openLookSettings"><HataShellIcon name="gear"/></button>
+				<!-- 旗鯖fork: 右は ＋ ・さがす・通知・歯車の順（キャンバス MergedPC）。＋の長押しは今までどおり最近使った作成。投稿はタイムラインの欄の＋から -->
+				<button v-if="!narrowShell" ref="pcCreateButton" type="button" :class="[$style.lookIcon, $style.lookPcCreate]" :data-open="createOpen" aria-label="作成" title="作成" :aria-expanded="createOpen" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus" aria-hidden="true"></i></button>
+				<button ref="searchButton" type="button" :class="$style.lookIcon" data-header-action="search" aria-label="さがす" title="さがす" @click="openSearch"><i class="ti ti-search" aria-hidden="true"></i></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="notifications" aria-label="通知" title="通知" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><i class="ti ti-bell" aria-hidden="true"></i><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
+				<button v-if="currentScreen?.id !== 'hatask.support-admin'" type="button" :class="$style.lookIcon" data-header-action="settings" aria-label="Hataskの設定" title="設定" @click="openLookSettings"><i class="ti ti-settings" aria-hidden="true"></i></button>
 			</template>
 		</div>
 		<div ref="fallbackNoticeSurface" :class="$style.fallbackNoticeSurface" :data-notification="shellActive && narrowShell && !mobileCase && !dialogNoticeTarget && ownsNoticeSurface && noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut"><div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && narrowShell && !mobileCase && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div><div ref="fallbackNoticeHost" :class="$style.mobileNoticeHost" :style="noticeHostStyle"></div></div>
 	</header>
-	<div v-if="mobileCase" ref="screenNav" data-shell-case :class="$style.lookCaseRow">
+	<!-- 段階④: スマホの Apps の画面は、見出しと入れ物のあいだにアプリ紹介のカルーセル（キャンバス MergedMobile。中身はコントロールパネル「Apps のカルーセル」） -->
+	<div v-if="narrowShell && location.view === 'apps' && appsSlides.length" :class="$style.appsCarouselRow"><HatagoesAppsCarousel :slides="appsSlides" @open="openHomeLauncherScreen"/></div>
+	<div v-if="mobileCase" ref="screenNav" data-shell-case :class="$style.lookCaseRow" :data-feed="shellMode === 'hatafeed' || undefined" :data-hatady="shellMode === 'hatady' || undefined">
 		<div ref="mobileNoticeSurface" :class="$style.lookMobileCase" :data-mode="caseMode" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<div v-if="caseMode === 'welcome'" role="status" :class="$style.lookWelcome"><HataShellIcon :class="$style.lookHand" name="hand" :size="22"/><span>{{ welcomeText }}</span></div>
-			<div v-else-if="caseMode === 'confirm'" role="alertdialog" aria-label="HataGoesを閉じる？" :class="$style.lookConfirm" @keydown.esc.stop="cancelCaseClose">
-				<p>HataGoesを閉じる？</p>
+			<div v-else-if="caseMode === 'confirm'" role="alertdialog" :aria-label="`${closingAppName}を閉じる？`" :class="$style.lookConfirm" @keydown.esc.stop="cancelCaseClose">
+				<p>{{ closingAppName }}を閉じる？</p>
 				<div><button ref="closeCancel" type="button" @click="cancelCaseClose">キャンセル</button><button type="button" :class="$style.lookConfirmPrimary" @click="confirmCaseClose">閉じる</button></div>
 			</div>
-			<div v-show="caseMode === 'tabs'" v-if="location.view === 'home' || location.view === 'search'" role="group" aria-label="表示" :class="$style.lookDayTabs">
+			<div v-show="caseMode === 'tabs'" v-if="shellMode === 'hatafeed'" ref="feedCaseHost"></div>
+			<!-- 旗鯖fork(2026-11-27 段階8g): スマホの Hatady の2段目（3タブのカプセル・通知・＋）。中身は Hatady の画面が差し込む（キャンバス HatadyMobile） -->
+			<div v-show="caseMode === 'tabs'" v-else-if="shellMode === 'hatady'" ref="hatadyLookRow2" :class="$style.dyRowMobile"></div>
+			<div v-show="caseMode === 'tabs'" v-else-if="location.view === 'home' || location.view === 'search'" role="group" aria-label="表示" :class="$style.lookDayTabs">
 				<span :class="$style.lookDayPill" :data-tab="homeTab" aria-hidden="true"></span>
 				<button type="button" :aria-pressed="homeTab === 'today'" @click="homeTab = 'today'"><span v-if="homeTab === 'today'" :class="$style.lookDayWord"><HataShellIcon :class="$style.lookIconPop" name="today" :stroke="2" style="opacity: 0"/><span :class="$style.lookWordIn">Today</span></span><span v-else>Today</span></button>
 				<button type="button" :aria-pressed="homeTab === 'timeline'" @click="homeTab = 'timeline'"><span v-if="homeTab === 'timeline'" :class="[$style.lookDayWord, $style.lookDayWide]"><HataShellIcon :class="$style.lookIconPop" name="timeline" :stroke="2" style="opacity: 0"/><span :class="$style.lookWordIn">Timeline</span></span><span v-else>Timeline</span></button>
+			</div>
+			<div v-show="caseMode === 'tabs'" v-else-if="location.view === 'apps'" role="group" aria-label="アプリの種類" :class="$style.lookDayTabs">
+				<span :class="$style.lookDayPill" :data-tab="appsKind" aria-hidden="true"></span>
+				<button type="button" :aria-pressed="appsKind === 'hatask'" @click="appsKind = 'hatask'">Hatask App</button>
+				<button type="button" :aria-pressed="appsKind === 'hataskey'" @click="appsKind = 'hataskey'">Hataskey App</button>
 			</div>
 			<nav v-show="caseMode === 'tabs'" v-else ref="screenCapsule" :class="$style.lookScreens" aria-label="画面一覧">
 				<button v-for="screen in appCapsuleScreens" :key="screen.id" type="button" :class="[$style.lookTab, isTemporaryScreen(screen) && $style.lookTemporary]" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare :feature="hataFeatureForScreen(screen.id)!" :size="isCurrent(screen) ? 22 : 26"/><i v-else :class="screen.icon" aria-hidden="true"></i><span v-if="isCurrent(screen)" :class="[$style.lookWord, $style.lookWordIn]">{{ screenLabel(screen) }}</span></button>
@@ -71,24 +138,24 @@
 	</div>
 	</template>
 	<template v-else>
-	<header ref="shellHeader" :class="$style.header" :data-home="location.view === 'home'" :data-mobile-hatady="mobileHatady && hasScreenCapsule" :data-centered-brand="brandApp !== 'hatady'">
+	<header ref="shellHeader" :class="$style.header" :data-home="location.view === 'home'" :data-mobile-hatady="mobileHatady && hasScreenCapsule" :data-centered-brand="brandApp !== 'hatady' && !inWindow">
 		<div :class="$style.brandGroup">
 			<button ref="exitButton" type="button" :class="$style.iconButton" aria-label="終了" title="終了" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
 			<button v-if="mobileHatady && !hasScreenCapsule" type="button" :class="$style.navBack" aria-label="戻る" title="戻る" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 			<button v-if="!mobileHatady" type="button" :class="$style.brand" :aria-label="brandLabel" @click="openBrandHome"><HataAppLogo :key="brandApp" :monochrome="brandOnDark" :app="brandApp" :size="narrowShell ? 20 : 24" motion="startup" :active="shellActive" :tapSequence="logoTapSequence[brandApp]"/><Transition mode="out-in" :enterActiveClass="$style.brandEnter" :leaveActiveClass="$style.brandLeave" :enterFromClass="$style.brandHidden" :leaveToClass="$style.brandHidden"><HataAppWordmark :key="brandApp" :class="$style.brandText" :app="brandApp" :onDark="brandOnDark"/></Transition></button>
 		</div>
-		<div :class="$style.appsSlot"><nav ref="appsCapsule" :class="$style.apps" :style="{ '--hg-app-count': apps.length + 1 }" aria-label="アプリ" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+		<div :class="$style.appsSlot"><nav ref="appsCapsule" :class="$style.apps" :style="{ '--hg-app-count': otherApps.length + (narrowShell ? 1 : 2) }" aria-label="アプリ" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && !narrowShell && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
-			<button type="button" aria-label="HataGoesホーム" title="HataGoesホーム" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatagoes'); common('home')"><HataAppLogo bare app="hatagoes" :size="20" :active="shellActive" :tapSequence="logoTapSequence.hatagoes"/><span>ホーム</span></button>
-			<button v-for="app in apps" :key="app.id" type="button" :aria-label="app.label" :title="app.label" :aria-pressed="location.view === 'app' && location.app === app.id" @click="tapLogo(app.id); openApp(app.id)"><HataAppLogo bare :app="app.id" :size="20" :active="shellActive" :tapSequence="logoTapSequence[app.id]"/><HataAppWordmark :app="app.id" :onDark="brandOnDark" :inheritColor="location.view === 'app' && location.app === app.id"/></button>
+			<button type="button" aria-label="Hatask" title="Hatask" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatask'); switchToHataskHome()"><HataAppLogo bare app="hatask" :size="20" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><HataAppWordmark app="hatask" :onDark="brandOnDark" :inheritColor="location.view === 'home'"/></button>
+			<button v-if="!narrowShell" type="button" aria-label="Apps" title="Apps" @click="openApps"><HataShellIcon name="apps" viewBox="2.4 2.4 19.2 19.2" :size="20" :stroke="1.9"/><span :class="$style.wordmark">Apps</span></button>
+			<button v-for="app in otherApps" :key="app.id" type="button" :aria-label="app.label" :title="app.label" :aria-pressed="location.view === 'app' && location.app === app.id" @click="tapLogo(app.id); openApp(app.id)"><HataAppLogo bare :app="app.id" :size="20" :active="shellActive" :tapSequence="logoTapSequence[app.id]"/><HataAppWordmark :app="app.id" :onDark="brandOnDark" :inheritColor="location.view === 'app' && location.app === app.id"/></button>
 			<span :class="$style.activePill" :style="appsPillStyle" aria-hidden="true"></span>
-			<HatagoesChristmasSnowCap v-if="christmasTheme"/>
 			<div ref="desktopNoticeHost" :class="$style.noticeHost" :style="noticeHostStyle"></div>
 		</nav></div>
 		<div :class="$style.actions">
-			<button type="button" :class="$style.createButton" aria-label="作成" title="作成" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus"></i></button>
+			<button ref="legacyCreateButton" type="button" :class="$style.createButton" :data-open="createOpen" aria-label="作成" title="作成" :aria-expanded="createOpen" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus"></i></button>
 			<button ref="searchButton" type="button" data-header-action="search" aria-label="横断検索" title="横断検索" @click="openSearch"><i class="ti ti-search"></i></button>
-			<button type="button" data-header-action="notifications" aria-label="3アプリの通知" title="3アプリの通知" @click="common('notifications')"><i class="ti ti-bell"></i><span v-if="unread" :class="$style.badge">{{ unread > 99 ? '99+' : unread }}</span></button>
+			<button type="button" data-header-action="notifications" aria-label="3アプリの通知" title="3アプリの通知" @click="openNotifications"><i class="ti ti-bell"></i><span v-if="unread" :class="$style.badge">{{ unread > 99 ? '99+' : unread }}</span></button>
 			<div v-if="mobileHatady" v-show="hasScreenCapsule" ref="hatadyMobileDate" :class="$style.hatadyDate"></div>
 			<button v-if="currentScreen?.id !== 'hatask.support-admin'" type="button" data-header-action="settings" aria-label="設定" title="設定" @click="openShellSettings"><i class="ti ti-settings"></i></button>
 			<button type="button" data-header-action="refresh" aria-label="再読み込み" title="再読み込み" :disabled="refreshing" @click="refresh"><i class="ti ti-refresh" aria-hidden="true"></i></button>
@@ -97,7 +164,7 @@
 	</header>
 	<nav ref="screenNav" :class="$style.screenNav" :data-home="location.view === 'home'" :data-hatady="hatadyHeaderVisible" :data-mobile-hatask="narrowShell && location.view === 'app' && location.app === 'hatask' && hasScreenCapsule" :data-notification="noticeGlowVisible" aria-label="画面一覧">
 		<div v-show="hatadyHeaderVisible && !narrowShell" ref="hatadyHeaderDate" :class="$style.hatadyDate"></div>
-		<button v-if="location.view !== 'home' && !isHataIntro && (!mobileHatady || hasScreenCapsule)" type="button" :class="$style.navBack" aria-label="戻る" title="戻る" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+		<button v-if="location.view !== 'home' && (!mobileHatady || hasScreenCapsule)" type="button" :class="$style.navBack" aria-label="戻る" title="戻る" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 		<div v-show="hasScreenCapsule" :class="$style.screenCapsuleSlot"><div ref="mobileNoticeSurface" :class="$style.mobileNoticeSurface" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && narrowShell && hasScreenCapsule && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<div ref="screenCapsule" :class="$style.screenCapsule">
@@ -119,22 +186,41 @@
 	</nav>
 	</template>
 	<div :class="$style.body">
-		<div ref="contentSurface" :class="$style.content">
+		<div ref="contentSurface" :class="$style.content" :data-panel="pcHataskScreen" @pointerdown.capture="rememberPanelOrigin">
 			<div v-if="message" :class="$style.message" role="alert">{{ message }} <button type="button" aria-label="閉じる" @click="message = ''">×</button></div>
-			<div v-show="location.view === 'home' || location.view === 'search'" ref="homeScrollEl" data-hatagoes-home-scroll :class="[$style.common, $style.homeScroll]"><HatagoesNewHome ref="newHomeRef" v-model:tab="homeTab" :theme="look.theme()" :externalCase="narrowShell" :layout="narrowShell ? 'mobile' : 'desktop'" :launcherApps="launcherApps" :revision="revision" :userName="$i ? $i.name || $i.username : null" :active="shellActive && (location.view === 'home' || location.view === 'search')" :busyTodoIds="busyTodoIds" :busyActions="busyActions" @navigate="navigate" @create="create" @toggleTodo="toggleTodo" @recordMood="recordMood" @water="water" @recordMeal="recordMeal" @openApp="openHomeLauncherScreen" @allApps="openAllDirectory" @notifications="common('notifications')"/></div>
-			<div v-show="location.view === 'notifications'" :class="$style.common"><HataNotifications :theme="look.theme()" :layout="narrowShell ? 'mobile' : 'desktop'" :active="shellActive && location.view === 'notifications'" :pollingActive="shellActive" :revision="revision" @count="unread = $event" @navigate="navigate"/></div>
-			<div v-if="visited.settings" v-show="location.view === 'settings'" :class="$style.common">
-				<HatagoesSettings :monochrome="brandOnDark" :pins="visiblePins" :appPins="visibleAppPins" :availableApps="apps.map(app => app.id)" :cards="prefs.cards.value" :cardsV3="prefs.cardsV3?.value" :look="look.theme()" :lookReady="look.ready.value" :lookSaving="look.saving.value" :ready="prefs.ready.value" :saving="prefs.saving.value" :error="prefs.error.value" :screens="screens" @save="saveSetting" @retry="prefs.load" @saveLook="saveLook" @appSettings="openAppSettings" @editAppPins="editAppPins" @navigate="navigate"/>
+			<!-- 段階①b: PC で Hatask の画面を開いたときの帯（キャンバス MergedPC の、広がったパネルの上の ← ・ホーム・題名） -->
+			<!-- 旗鯖fork(2026-11-18 利用者の指示): 開いたアプリの題名は真ん中に。← とホームは左、右は同じ幅の空きで釣り合わせる -->
+			<div v-if="pcHataskScreen" :class="$style.panelBar">
+				<div :class="$style.panelActions">
+					<button type="button" :class="[$style.lookIcon, $style.lookRing]" aria-label="もどる" title="もどる" @click="back"><HataShellIcon name="back" :stroke="2"/></button>
+					<button type="button" :class="[$style.lookIcon, $style.lookRing]" aria-label="ホーム" title="ホーム" @click="common('home')"><HataShellIcon name="home"/></button>
+				</div>
+				<h2 :class="$style.panelTitle">{{ currentScreen ? screenLabel(currentScreen) : 'Hatask' }}</h2>
+				<span aria-hidden="true"></span>
 			</div>
-			<HatagoesPane v-for="slot in slots" v-show="location.view === 'app' && hatagoesPaneKey(location.path) === slot.key" :key="slot.key" :class="$style.appPane" :monochrome="brandOnDark" :app="slot.app" :path="slot.path" :appearance="appearances[slot.app]" :launcherApps="launcherApps" :wide="!narrowShell" :hatadyHeaderDate="narrowShell ? hatadyMobileDate : hatadyHeaderDate" :hatadyHeaderActions="hatadyHeaderActions" :hatadyHeaderOverview="narrowShell ? hatadyMobileOverview : hatadyHeaderActions" :newLook="look.theme()" :active="shellActive && location.view === 'app' && hatagoesPaneKey(location.path) === slot.key" @navigate="(path, replace) => navigateFromPane(slot, path, replace)" @register="registerBridge" @unregister="unregisterBridge" @appearance="appearances[slot.app] = $event" @mode="appModes[slot.app] = $event" @changed="changed" @exit="exit" @leave="router.pushByPath($event)" @openLauncherScreen="openHomeLauncherScreen" @openAllApps="openDirectory"/>
+			<!-- 段階②: スマホの Today も Hatask の小窓。HatagoesNewHome は Timeline のタブ（タイムラインと投稿シート）だけを受け持つ -->
+			<div v-show="(location.view === 'home' || location.view === 'search') && narrowShell && homeTab === 'timeline'" ref="homeScrollEl" data-hatagoes-home-scroll :class="[$style.common, $style.homeScroll]"><HatagoesNewHome ref="newHomeRef" v-model:tab="homeTab" :composeTarget="narrowShell ? mobileComposeSlot : null" :theme="look.theme()" :externalCase="narrowShell" :layout="narrowShell ? 'mobile' : 'desktop'" :launcherApps="launcherApps" :revision="revision" :userName="$i ? $i.name || $i.username : null" :active="shellActive && narrowShell && homeTab === 'timeline' && (location.view === 'home' || location.view === 'search')" :busyTodoIds="busyTodoIds" :busyActions="busyActions" @navigate="navigate" @create="create" @toggleTodo="toggleTodo" @recordMood="recordMood" @water="water" @recordMeal="recordMeal" @openApp="openHomeLauncherScreen" @allApps="openAllDirectory" @notifications="openNotifications"/></div>
+			<div v-show="location.view === 'notifications'" :class="[$style.common, noticeHyTheme ? ['hatady-scope', $style.noticeHy] : undefined]" :data-hatady-theme="noticeHyTheme ?? undefined"><HataNotifications :theme="noticeHyTheme ? null : look.theme()" :layout="narrowShell ? 'mobile' : 'desktop'" :active="shellActive && location.view === 'notifications'" :pollingActive="shellActive" :revision="revision" :openTab="noticeOpenTab" @count="unread = $event" @navigate="navigate"/></div>
+			<div v-show="location.view === 'apps'" :class="$style.common"><HatagoesAppsView v-model:kind="appsKind" :motion="lookMotion" :slides="!narrowShell && shellActive && location.view === 'apps' ? appsSlides : []" :hataskApps="hataskAppScreens" :hataskeyApps="hataskeyAppScreens" :layout="narrowShell ? 'mobile' : 'desktop'" :externalCase="narrowShell" @open="openHomeLauncherScreen"/></div>
+			<div v-if="visited.settings" v-show="location.view === 'settings'" :class="$style.common">
+				<HatagoesSettings :monochrome="brandOnDark" :pins="visiblePins" :appPins="visibleAppPins" :availableApps="apps.map(app => app.id)" :look="look.theme()" :homeLayout="prefs.homeLayout.value" :canEditHomeInPlace="!narrowShell" :lookReady="look.ready.value" :lookSaving="look.saving.value" :ready="prefs.ready.value" :saving="prefs.saving.value" :error="prefs.error.value" :screens="screens" :hataskReveal="hataskSettingsReveal" @retry="prefs.load" @saveLook="saveLook" @appSettings="openAppSettings" @editAppPins="editAppPins" @navigate="navigate" @hataskChanged="applyHataskSettings" @hataskTutorial="reopenHataskTutorial" @saveHomeLayout="saveHomeLayout" @editHomeLayout="startHomeEdit"/>
+			</div>
+			<HatagoesPane v-for="slot in slots" v-show="paneShown(slot)" :key="slot.key" :class="$style.appPane" :data-home-pane="homePane && slot.key === 'hatask' || undefined" :monochrome="brandOnDark" :app="slot.app" :path="slot.path" :appearance="appearances[slot.app]" :launcherApps="launcherApps" :wide="!narrowShell" :hatadyHeaderDate="narrowShell ? hatadyMobileDate : hatadyHeaderDate" :hatadyHeaderActions="hatadyHeaderActions" :hatadyHeaderOverview="narrowShell ? hatadyMobileOverview : hatadyHeaderActions" :newLook="look.theme()" :windowed="inWindow" :homeLayout="prefs.homeLayout.value" :saveHomeLayout="saveHomeLayout" :homeEditing="homeEditing" :darkSync="darkSync" :feedHeader="feedHeaderHost" :feedCase="feedCaseHost" :feedOverlay="feedOverlay" :hatadyLookActions="hatadyLookActions" :hatadyLookRow2="hatadyLookRow2" :hatadyLookPop="hatadyLookPop" :active="shellActive && paneShown(slot)" @endHomeEdit="homeEditing = false" @navigate="(path, replace) => navigateFromPane(slot, path, replace)" @shellNavigate="navigate" @create="create" @closeCreate="closeCreate" @notifications="openNotifications" @settings="openAppSettings" @register="registerBridge" @unregister="unregisterBridge" @appearance="appearances[slot.app] = $event" @mode="appModes[slot.app] = $event" @changed="changed" @exit="exit" @leave="leaveShellTo($event)" @openLauncherScreen="openHomeLauncherScreen" @openAllApps="openDirectory"/>
 		</div>
 	</div>
-	<HatagoesCreateHost :open="createOpen" :mobile="narrowShell" :anchor="shellMode !== 'legacy' && !narrowShell ? pcCreateButton : null" :maxHeight="mobileCreateMaxHeight" :returnFocus="mobileCreateButton" @close="closeCreate" @closed="clearCreate">
-		<section :class="[$style.createMenu, $style.overlayTheme, themeClasses]" :data-mobile="narrowShell" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" aria-label="作成" :aria-modal="narrowShell ? 'true' : undefined">
-			<header><h2>{{ inlineCreateLabel || '作成' }}</h2><button v-if="!narrowShell" type="button" aria-label="閉じる" @click="closeCreate">×</button></header>
+	<!-- 旗鯖fork(2026-11-19 利用者の指摘): スマホの Timeline の＋で開く投稿欄は、＋メニューと同じく下のナビの真上に出してナビとつなげる（前は下のナビの下に隠れていた）。中身は HatagoesNewHome が Teleport で入れる。＋メニュー（HatagoesCreateHost）と同時には開かない -->
+	<div ref="mobileComposeSlot" :class="$style.mobileComposeSlot"></div>
+	<HatagoesCreateHost :open="createOpen" :mobile="narrowShell" :look="lookShell" :motionStyle="shellMode === 'hatafeed' ? 'feed' : undefined" :anchor="narrowShell ? null : shellMode === 'legacy' ? legacyCreateButton : pcCreateButton" :maxHeight="mobileCreateMaxHeight" :returnFocus="mobileCreateButton" @close="closeCreate" @closed="clearCreate">
+		<section :class="[$style.createMenu, $style.overlayTheme, themeClasses]" :data-feed="feedCreateMenu || undefined" :data-window="inWindow || undefined" :data-mobile="narrowShell" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" aria-label="作成" :aria-modal="narrowShell ? 'true' : undefined">
+			<!-- 旗鯖fork(2026-11-18 利用者の指示): 閉じるのは上の＋（開いているあいだは×）。メニューの中の×は置かない（Esc・外側を押しても閉じる） -->
+			<!-- 旗鯖fork(2026-11-20 利用者の指示): 新しいデザインで「予定」を選んだときは、ケースを予定の作成欄（HataskEventComposer）だけにする（見出しとメニューは隠す） -->
+			<!-- 旗鯖fork(2026-11-24): HataFeed の PC の＋は、キャンバス HataFeedPC の「Create」（作成と移動・他のアプリ） -->
+			<HataFeedCreateMenu v-if="feedCreateMenu" :isStaff="!!($i?.isAdmin || $i?.isModerator)" :canManage="canManageEmoji()" @pick="feedCreate" @other="feedOther"/>
+			<header v-if="!createComposerOnly && !feedCreateMenu"><h2>{{ inlineCreateLabel || '作成' }}</h2></header>
 			<p v-if="createLoading" role="status">作成画面を開いています…</p>
 			<p v-if="message" role="alert">{{ message }}</p>
-			<div ref="createSurface" class="htk-root htk-goes-inline" :class="$style.createSurface" data-embedded="true" :data-theme="appearances.hatask?.theme" :style="appearances.hatask?.cssVars"></div>
+			<div ref="createSurface" class="htk-root htk-goes-inline" :data-mode="appModes.hatask" :class="$style.createSurface" data-embedded="true" :data-theme="appearances.hatask?.theme" :style="appearances.hatask?.cssVars"></div>
+			<template v-if="!createComposerOnly && !feedCreateMenu">
 			<template v-if="location.view !== 'app' && recentCreates.length">
 				<h3>最近使った作成</h3><button v-for="item in recentCreates" :key="`${item.app}:${item.kind}`" type="button" @click="create(item.app, item.kind)">{{ appNames[item.app] }} · {{ item.label }}</button>
 			</template>
@@ -153,36 +239,38 @@
 					<Transition :enterActiveClass="$style.disclosureActive" :leaveActiveClass="$style.disclosureActive" :enterFromClass="$style.disclosureClosed" :leaveToClass="$style.disclosureClosed"><div v-show="expandedCreateApps.includes(app.id)" :id="`hg-create-${app.id}`" :class="$style.createOptions"><div><div :class="$style.quickGrid"><button v-for="item in createKinds[app.id]" :key="item.kind" type="button" @click="create(app.id, item.kind)"><i :class="item.icon" aria-hidden="true"></i>{{ item.label }}</button></div></div></div></Transition>
 				</div>
 			</section>
+			</template>
 		</section>
 	</HatagoesCreateHost>
-	<div ref="mobileDock" :class="$style.mobileDock" :data-christmas="christmasTheme" :data-create-expanded="createOpen && narrowShell" :data-create-layer="mobileCreateExpanded">
+	<div ref="mobileDock" :class="$style.mobileDock" :data-feed="shellMode === 'hatafeed' || undefined" :data-create-expanded="(createOpen || mobileComposeOpen) && narrowShell" :data-create-layer="mobileCreateExpanded || mobileComposeOpen" :data-compose-ring="mobileComposeRing ? 'true' : undefined" :style="mobileComposeRing ? { '--hg-compose-ring-color': mobileComposeRing.color, '--hg-compose-ring-width': `${mobileComposeRing.width}px` } : undefined">
 	<!-- 旗鯖fork: 段階6.5。下のナビはキャンバス（Mobile）どおり。Hatask の中でも出す（利用者の裁定。キャンバスの右下の＋はこの＋に置き換え）。 -->
 	<nav v-if="shellMode !== 'legacy'" ref="mobileCapsule" :class="$style.lookNav" aria-label="モバイルアプリ">
-		<button type="button" aria-label="HataGoesホーム" :aria-current="location.view === 'home' ? 'page' : undefined" @click="common('home')"><HataAppMark app="hatagoes" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">Today</span></button>
-		<button type="button" aria-label="Hatask" :aria-current="location.view === 'app' && location.app === 'hatask' ? 'page' : undefined" @click="openApp('hatask')"><HataAppMark app="hatask" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">Hatask</span></button>
-		<div :class="$style.lookCreateSlot"><button ref="mobileCreateButton" type="button" :class="$style.lookCreate" :data-open="createOpen" :aria-label="createOpen ? '作成を閉じる' : location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" :aria-expanded="createOpen" :title="location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><HataShellIcon name="plus" :size="22" :stroke="2.2"/></button></div>
+		<button type="button" aria-label="Today" :aria-current="location.view === 'home' ? 'page' : undefined" @click="common('home')"><HataAppMark app="hatask" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">Today</span></button>
+		<button type="button" aria-label="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="common('apps')"><HataShellIcon name="apps" :size="24" :stroke="1.9"/><span :class="$style.lookWord">Apps</span></button>
+		<div :class="$style.lookCreateSlot"><button ref="mobileCreateButton" type="button" :class="$style.lookCreate" :data-open="createOpen || mobileComposeOpen" :aria-label="createOpen ? '作成を閉じる' : mobileComposeOpen ? '投稿欄を閉じる' : location.view === 'home' && homeTab === 'timeline' ? '投稿する' : mobileCapture?.label ?? '作成'" :aria-expanded="createOpen || mobileComposeOpen" :title="location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><HataShellIcon name="plus" :size="22" :stroke="2.2"/></button></div>
 		<button type="button" aria-label="Hatady" :aria-current="location.view === 'app' && location.app === 'hatady' ? 'page' : undefined" @click="openApp('hatady')"><HataAppMark app="hatady" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">Hatady</span></button>
 		<button v-if="canFeed" type="button" aria-label="HataFeed" :aria-current="location.view === 'app' && location.app === 'hatafeed' ? 'page' : undefined" @click="openApp('hatafeed')"><HataAppMark app="hatafeed" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">HataFeed</span></button>
 	</nav>
 	<nav v-else ref="mobileCapsule" :class="$style.mobileNav" aria-label="モバイルアプリ">
-		<button type="button" aria-label="HataGoesホーム" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatagoes'); common('home')"><HataAppLogo bare app="hatagoes" :size="location.view === 'home' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatagoes"/><span v-if="location.view === 'home'">ホーム</span></button>
-		<button type="button" aria-label="Hatask" :aria-current="location.view === 'app' && location.app === 'hatask' ? 'page' : undefined" @click="tapLogo('hatask'); openApp('hatask')"><HataAppLogo bare app="hatask" :size="location.view === 'app' && location.app === 'hatask' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatask'" app="hatask" :inheritColor="true"/></button>
-		<button ref="mobileCreateButton" type="button" :class="$style.mobileCreate" :data-open="createOpen" :aria-label="createOpen ? '作成を閉じる' : location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" :aria-expanded="createOpen" :title="location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus" aria-hidden="true"></i></button>
+		<button type="button" aria-label="Today" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatask'); switchToHataskHome()"><HataAppLogo bare app="hatask" :size="location.view === 'home' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><span v-if="location.view === 'home'">Today</span></button>
+		<button type="button" aria-label="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="common('apps')"><HataShellIcon name="apps" :size="location.view === 'apps' ? 26 : 30" :stroke="1.9"/><span v-if="location.view === 'apps'">Apps</span></button>
+		<button ref="mobileCreateButton" type="button" :class="$style.mobileCreate" :data-open="createOpen || mobileComposeOpen" :aria-label="createOpen ? '作成を閉じる' : mobileComposeOpen ? '投稿欄を閉じる' : location.view === 'home' && homeTab === 'timeline' ? '投稿する' : mobileCapture?.label ?? '作成'" :aria-expanded="createOpen || mobileComposeOpen" :title="location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus" aria-hidden="true"></i></button>
 		<button type="button" aria-label="Hatady" :aria-current="location.view === 'app' && location.app === 'hatady' ? 'page' : undefined" @click="tapLogo('hatady'); openApp('hatady')"><HataAppLogo bare app="hatady" :size="location.view === 'app' && location.app === 'hatady' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatady"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatady'" app="hatady" :inheritColor="true"/></button>
 		<button v-if="canFeed" type="button" aria-label="HataFeed" :aria-current="location.view === 'app' && location.app === 'hatafeed' ? 'page' : undefined" @click="tapLogo('hatafeed'); openApp('hatafeed')"><HataAppLogo bare app="hatafeed" :size="location.view === 'app' && location.app === 'hatafeed' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatafeed"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatafeed'" app="hatafeed" :inheritColor="true"/></button>
 		<span :class="$style.activePill" :style="mobilePillStyle" aria-hidden="true"></span>
-			<HatagoesChristmasSnowCap v-if="christmasTheme"/>
 	</nav>
 	</div>
+	<!-- 旗鯖fork(2026-11-24): HataFeed のスマホの詳細・下のシートを重ねる面（見出しと下のナビも覆う）。中身は HataFeed の画面が差し込む -->
+	<div ref="feedOverlay" :class="$style.feedOverlay"></div>
 	<MkHataskeyNotificationToasts v-if="shellActive && !inheritedNotices" :context="noticeContext" :receiveExternal="ownsNoticeSurface"/>
 	<Teleport to="body">
 		<HatagoesDialog :open="shellActive && searchOpen" preferType="dialog" keepRendered @close="closeSearch" @closed="restoreSearchFocus">
-			<div :class="[$style.overlayTheme, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
-				<HatagoesSearch v-if="visited.search" :active="shellActive && searchOpen" :revision="revision" :monochrome="brandOnDark" @open="openSearchResult" @close="closeSearch"/>
+			<div :class="[$style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
+				<HatagoesSearch v-if="visited.search" :active="shellActive && searchOpen" :revision="revision" :scope="searchScope" :seed="searchSeed" :monochrome="brandOnDark" @open="openSearchResult" @close="closeSearch"/>
 			</div>
 		</HatagoesDialog>
 		<HatagoesDialog :open="settingsChoiceOpen" @close="settingsChoiceOpen = false">
-			<section :class="[$style.choiceMenu, $style.overlayTheme, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" aria-label="設定の選択">
+			<section :class="[$style.choiceMenu, $style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" aria-label="設定の選択">
 				<h2>{{ appNames[settingsChoiceApp] }}設定に移動しますか？</h2>
 				<div :class="$style.choiceActions">
 					<button type="button" :class="$style.choicePrimary" @click="chooseAppSettings"><i class="ti ti-settings" aria-hidden="true"></i><span>{{ appNames[settingsChoiceApp] }} の設定</span></button>
@@ -192,8 +280,8 @@
 			</section>
 		</HatagoesDialog>
 		<HatagoesDialog :open="exitConfirmOpen" preferType="dialog" @close="cancelExit" @closed="restoreExitFocus">
-			<section :class="[$style.choiceMenu, $style.overlayTheme, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" aria-label="HataGoesの終了確認">
-				<h2 :class="$style.exitChoiceTitle"><i class="ti ti-logout-2" aria-hidden="true"></i>HataGoesを終了しますか？</h2>
+			<section :class="[$style.choiceMenu, $style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" :aria-label="`${closingAppName}の終了確認`">
+				<h2 :class="$style.exitChoiceTitle"><i class="ti ti-logout-2" aria-hidden="true"></i>{{ closingAppName }}を終了しますか？</h2>
 				<div :class="$style.choiceActions">
 					<button type="button" :class="$style.choicePrimary" @click="confirmExit"><i class="ti ti-logout-2" aria-hidden="true"></i><span>終了する</span></button>
 					<button type="button" :class="$style.choiceCancel" @click="cancelExit"><i class="ti ti-x" aria-hidden="true"></i><span>キャンセル</span></button>
@@ -201,12 +289,12 @@
 			</section>
 		</HatagoesDialog>
 		<HatagoesDialog :open="shellActive && location.view === 'screens'" responsiveSheet @close="closeScreens">
-			<div :class="[$style.overlayTheme, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
+			<div :class="[$style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
 				<HatagoesScreenPicker :title="directoryApp ? `${appNames[directoryApp]} の全てのアプリ` : '全てのアプリ'" :screens="directoryScreens" :pins="directoryApp === 'hatask' ? activeHataskPins : visiblePins" :appPins="visibleAppPins" :pinLimit="directoryApp === 'hatask' ? narrowShell ? 5 : 6 : undefined" :fixedPinIds="directoryApp === 'hatask' ? ['hatask.today'] : undefined" :pinnableIds="directoryApp === 'hatask' ? HATAGOES_HATASK_PIN_CANDIDATES : undefined" :pinLabel="directoryApp === 'hatask' ? 'Hataskのナビに表示するアプリ' : 'ナビに表示するアプリ'" :inlineReorder="directoryApp === 'hatask'" :showNavigationPins="directoryApp === 'hatask'" :monochrome="brandOnDark" :ready="prefs.ready.value" :saving="prefs.saving.value" @open="openPickerScreen" @close="closeScreens" @savePins="saveSetting(directoryApp === 'hatask' ? narrowShell ? 'hataskPins' : 'hataskPinsDesktop' : 'pins', $event)" @saveAppPins="saveSetting('appPins', $event)" @editPins="openPinSettings"/>
 			</div>
 		</HatagoesDialog>
 		<HatagoesDialog :open="appPinsOpen" responsiveSheet @close="appPinsEditor?.requestClose()">
-			<div :class="[$style.overlayTheme, themeClasses]" :data-hatask-theme="hataskPaletteTheme" :data-hatask-mode="hataskPaletteMode" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
+			<div :class="[$style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
 				<HatagoesAppPins ref="appPinsEditor" :monochrome="brandOnDark" :pins="visibleAppPins" :screens="screens" :ready="prefs.ready.value" :saving="prefs.saving.value" :error="prefs.error.value" @save="saveSetting('appPins', $event)" @close="appPinsOpen = false"/>
 			</div>
 		</HatagoesDialog>
@@ -240,11 +328,12 @@ import { hatadyDialogSurfaces, hatadyNotice } from '@/utility/hatady-ui.js';
 import { hataFeedDraftPromptOpen, registerHataFeedNoticeHost } from '@/utility/hatafeed-ui.js';
 import MkHataskeyNotificationToasts from '@/components/MkHataskeyNotificationToasts.vue';
 import { createHataskeyNotificationToasts, getToastDuration, hataskeyNotificationToastsKey, notificationOutlinePaths, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
-import { HATAGOES_CATALOG, getHatagoesScreen, isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
-import { getHatagoesOrigin, hatagoesAppForPath, hatagoesPaneKey, hatagoesScreenPath, hatagoesUrl, isHatagoesCurrentScreen, isHatagoesIntroPath, isHatagoesPath, readHatagoesLocation } from '@/utility/hatagoes-navigation.js';
+import { HATAGOES_CATALOG, getHatagoesCatalogGroup, getHatagoesScreen, isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
+import { getHatagoesOrigin, hatagoesAppForPath, hatagoesPaneKey, hatagoesScreenPath, hatagoesUrl, isHatagoesCurrentScreen, isHatagoesPath, readHatagoesLocation } from '@/utility/hatagoes-navigation.js';
 import { hatagoesSearchResultUrl } from '@/utility/hatagoes-search.js';
 import { readHatagoesDeviceCache, writeHatagoesDeviceCache } from '@/utility/hatasaba-device-prefs.js';
 import { useHatagoesPreferences } from '@/utility/hatagoes-preferences.js';
+import type { HatagoesPreferenceKey } from '@/utility/hatagoes-preferences.js';
 import { HATAGOES_HATASK_PIN_CANDIDATES, isHatagoesHataskPinCandidate } from '@/utility/hatagoes-hatask-pins.js';
 import { HATA_GOES_SESSION } from '@/utility/hatagoes-context.js';
 import { createHataGoesPopupSession } from '@/utility/hatagoes-popup.js';
@@ -255,17 +344,33 @@ import { hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import type { HataApp } from '@/utility/hata-app-brand.js';
 import HatagoesNewHome from '@/components/hatagoes/HatagoesNewHome.vue';
+import HatagoesAppsView from '@/components/hatagoes/HatagoesAppsView.vue';
+import HatagoesAppsCarousel from '@/components/hatagoes/HatagoesAppsCarousel.vue';
+import { loadHataAppsExtras } from '@/utility/hata-apps-carousel.js';
+import type { HataAppsExtras } from '@/utility/hata-apps-carousel.js';
 import { hataLookVars, isLightHataLook, loadHataLookMigrating, useHataLook } from '@/utility/hata-look.js';
-import { HATA_SHELL_EXIT_MS, HATA_SHELL_WELCOME_MS, hataShellMode, hataShellOtherDestinations, hataShellWelcome } from '@/utility/hata-shell.js';
-import type { HataShellCaseMode } from '@/utility/hata-shell.js';
+import { HATA_SHELL_EXIT_MS, HATA_SHELL_WELCOME_MS, hataShellAppsRank, hataShellMode, hataShellWelcome } from '@/utility/hata-shell.js';
+import { welcomeBackState } from '@/utility/welcome-back-display.js';
+import type { HataShellAppsKind, HataShellCaseMode } from '@/utility/hata-shell.js';
 import HataAppMark from '@/components/hatagoes/HataAppMark.vue';
 import HataShellIcon from '@/components/hatagoes/HataShellIcon.vue';
+import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
+import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
+import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
+import HataFeedCreateMenu from '@/components/hatafeed/HataFeedCreateMenu.vue';
+import { canManageEmoji } from '@/utility/hatafeed-emoji-portal.js';
+import type { HataFeedCreateKind, HataFeedOtherKind } from '@/components/hatafeed/HataFeedCreateMenu.vue';
+import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import * as os from '@/os.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
+import { hataDarkSyncedTheme, hataskHomeDarkSync } from '@/utility/hatask-home-layout.js';
+import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import HataLookWelcome from '@/components/hatagoes/HataLookWelcome.vue';
 import HatagoesSearch from '@/components/hatagoes/HatagoesSearch.vue';
 // 旗鯖fork: 新デザインの通知ページ（旧 HatagoesNotifications は段階7で撤去）。
 import HataNotifications from '@/components/hatagoes/HataNotifications.vue';
+import type { HataNoticeTab } from '@/utility/hata-notifications.js';
 import HatagoesSettings from '@/components/hatagoes/HatagoesSettings.vue';
 import HatagoesScreenPicker from '@/components/hatagoes/HatagoesScreenPicker.vue';
 import HatagoesAppPins from '@/components/hatagoes/HatagoesAppPins.vue';
@@ -273,14 +378,19 @@ import HatagoesSupportButton from '@/components/hatask/HatagoesSupportButton.vue
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import HatagoesDialog from '@/components/hatagoes/HatagoesDialog.vue';
 import HatagoesCreateHost from '@/components/hatagoes/HatagoesCreateHost.vue';
-import HatagoesChristmasEffects from '@/components/hatagoes/HatagoesChristmasEffects.vue';
-import HatagoesChristmasSnowCap from '@/components/hatagoes/HatagoesChristmasSnowCap.vue';
 
 const router = useRouter();
 const closeWindow = inject(DI.pageWindowClose, null);
+/** 段階③: デッキ UI の窓（MkPageWindow）の中。窓の幅でもスマホの形にせず、PC の見出しと2列のホームで出す（キャンバス MergedDeck）。 */
+const inWindow = !!closeWindow;
 const prefs = useHatagoesPreferences();
 // 旗鯖fork: HataGoes リデザイン。新しいホームは設定でオンにした人だけ（新しい画面が揃うまで既定は旧ホーム）。
 const newHomeRef = ref<InstanceType<typeof HatagoesNewHome> | null>(null);
+const mobileComposeSlot = ref<HTMLElement | null>(null);
+/** スマホの Timeline の投稿欄が開いているか（下のナビとつなげる・＋を×にする） */
+const mobileComposeOpen = computed(() => narrowShell.value && newHomeRef.value?.composeSheetOpen() === true);
+// 旗鯖fork(2026-11-20 利用者の指示): 投稿欄の公開範囲の枠色を、つながった下のナビの縁（左右と下）にも続けて描く
+const mobileComposeRing = computed(() => mobileComposeOpen.value ? newHomeRef.value?.composeRing() ?? null : null);
 const look = useHataLook();
 // 旗鯖fork: 最初のテーマ選択。look が無い人にだけ出す。読み込みに失敗したとき（ready にならない）は出さず、仮のテーマのまま。
 const lookMigrating = ref<boolean | null>(null);
@@ -304,8 +414,12 @@ async function saveLook(theme: HataLookTheme) {
 const location = ref(readHatagoesLocation(router.getCurrentFullPath()));
 const shellActive = ref(true);
 
-// 旗鯖fork: 段階6.5 シェルの見た目。Hatady・HataFeed（legacy）はモックができるまで今の2段のまま。
-const shellMode = computed(() => hataShellMode(location.value));
+// 旗鯖fork: 段階6.5 シェルの見た目。Hatady（legacy）はモックができるまで今の2段のまま。
+// HataFeed は 2026-11-24 から新しい見出し（キャンバス HataFeedPC / HataFeedMobile。hatafeed-redesign/REDESIGN-PLAN.md）
+const narrowShell = ref(false);
+const shellMode = computed(() => hataShellMode(location.value, narrowShell.value));
+/** 開いたときの「Welcome, ◯◯」を出す見出し。Hatady・HataFeed で開いたときは出さない */
+const welcomeShell = computed(() => shellMode.value === 'home' || shellMode.value === 'hatask');
 const homeTab = ref<'today' | 'timeline'>('today');
 const caseMode = ref<HataShellCaseMode>('tabs');
 const welcomeText = computed(() => hataShellWelcome($i ? $i.name || $i.username : null));
@@ -313,6 +427,7 @@ const systemReduced = ref(false);
 const lookMotion = computed(() => prefer.r.animation.value && !systemReduced.value);
 const exiting = ref(false);
 let welcomeTimer: number | undefined;
+let awaitingWelcomeDecision = false;
 let exitTimer: number | undefined;
 let reducedMedia: MediaQueryList | undefined;
 
@@ -321,10 +436,23 @@ function onReducedChange() { systemReduced.value = reducedMedia?.matches ?? fals
 /** 開いたときに入れ物で「Welcome, ◯◯」を出し、少ししたらタブに戻す（キャンバスと同じ 1.7 秒）。Hatady・HataFeed で開いたときは出さない。 */
 function startWelcome() {
 	window.clearTimeout(welcomeTimer);
-	if (shellMode.value === 'legacy' || HATA_SHELL_WELCOME_MS <= 0) { caseMode.value = 'tabs'; return; }
+	awaitingWelcomeDecision = welcomeShell.value && welcomeBackState.value === 'checking';
+	if (!welcomeShell.value || welcomeBackState.value !== 'idle') { caseMode.value = 'tabs'; return; }
 	caseMode.value = 'welcome';
 	welcomeTimer = window.setTimeout(() => { if (caseMode.value === 'welcome') caseMode.value = 'tabs'; }, HATA_SHELL_WELCOME_MS);
 }
+
+watch(welcomeBackState, state => {
+	if (state === 'showing') {
+		awaitingWelcomeDecision = false;
+		if (caseMode.value === 'welcome') {
+			window.clearTimeout(welcomeTimer);
+			caseMode.value = 'tabs';
+		}
+	} else if (state === 'idle' && awaitingWelcomeDecision && shellActive.value && caseMode.value === 'tabs') {
+		startWelcome();
+	}
+}, { flush: 'sync' });
 
 const closeCancel = ref<HTMLButtonElement>();
 
@@ -333,6 +461,7 @@ const shellRoot = ref<HTMLElement>();
 const shellHeader = ref<HTMLElement>();
 const searchButton = ref<HTMLButtonElement>();
 const appsCapsule = ref<HTMLElement>();
+const desktopAppTabs = ref<HTMLElement>();
 const screenNav = shallowRef<HTMLElement | null>(null);
 const hatadyHeaderDate = shallowRef<HTMLElement | null>(null);
 const hatadyHeaderActions = shallowRef<HTMLElement | null>(null);
@@ -343,7 +472,9 @@ const fallbackNoticeSurface = shallowRef<HTMLElement | null>(null);
 const desktopNoticeHost = shallowRef<HTMLElement | null>(null);
 const mobileNoticeHost = shallowRef<HTMLElement | null>(null);
 const fallbackNoticeHost = shallowRef<HTMLElement | null>(null);
-const narrowShell = ref(false);
+const feedHeaderHost = shallowRef<HTMLElement | null>(null);
+const feedCaseHost = shallowRef<HTMLElement | null>(null);
+const feedOverlay = shallowRef<HTMLElement | null>(null);
 const noticeHovered = ref(false);
 const noticeFocused = ref(false);
 
@@ -361,7 +492,8 @@ const dialogNoticeTarget = computed(() => shellActive.value ? hatadyDialogSurfac
 const noticeInCase = computed(() => mobileCase.value || hasScreenCapsule.value);
 const noticeTarget = computed(() => dialogNoticeTarget.value ?? (narrowShell.value ? noticeInCase.value ? mobileNoticeHost.value : fallbackNoticeHost.value : desktopNoticeHost.value));
 const shellNoticeOutline = computed(() => (narrowShell.value ? noticeInCase.value ? mobileNoticeSurface.value : fallbackNoticeSurface.value : appsCapsule.value) ?? null);
-const noticeOutline = computed(() => dialogNoticeTarget.value ?? shellNoticeOutline.value);
+// 面の中の入れ物（data-notice-outline）に出すときは、お知らせの場所だけでなく入れ物のまわりをなぞる
+const noticeOutline = computed(() => dialogNoticeTarget.value?.closest<HTMLElement>('[data-notice-outline]') ?? dialogNoticeTarget.value ?? shellNoticeOutline.value);
 const noticeSurface = {
 	active: computed(() => shellActive.value),
 	target: noticeTarget,
@@ -394,12 +526,23 @@ const noticeProgress = computed(() => {
 });
 let noticeGlowTimer: number | undefined;
 
+// 旗鯖fork(2026-11-27 利用者の指摘「通知の枠が枠に沿わない」): にじみは入れ物の中に描くので、入れ物のレイアウトの大きさ（offsetWidth/offsetHeight）で測る。
+// getBoundingClientRect は拡大縮小の動き（Welcome の入れ物・窓の開く動き）の途中だと縮んだ大きさを返す。
+// 入れ物は通知が来ると伸び、PC は幅も動くので、大きさが変わるたびに ResizeObserver で測り直す（前は入れ物・置き場が変わったときに1回測るだけで、伸びた分がはみ出していた）
 function measureNoticeOutline() {
 	const outline = shellNoticeOutline.value;
 	if (!outline) return;
 	const rect = outline.getBoundingClientRect();
-	noticeSize.value = { width: rect.width, height: rect.height, radius: parseFloat(getComputedStyle(outline).borderTopLeftRadius) || 24 };
+	noticeSize.value = { width: outline.offsetWidth || rect.width, height: outline.offsetHeight || rect.height, radius: parseFloat(getComputedStyle(outline).borderTopLeftRadius) || 24 };
 }
+
+let noticeOutlineObserver: ResizeObserver | undefined;
+watch(shellNoticeOutline, element => {
+	noticeOutlineObserver?.disconnect();
+	if (!element || typeof ResizeObserver === 'undefined') return;
+	noticeOutlineObserver ??= new ResizeObserver(() => measureNoticeOutline());
+	noticeOutlineObserver.observe(element);
+}, { immediate: true, flush: 'post' });
 
 const releaseNoticeReceiver = registerNotificationPageContext(noticeContext, () => shellActive.value && ownsNoticeSurface.value);
 const releaseFeedNotice = registerHataFeedNoticeHost({ active: () => shellActive.value && ownsNoticeSurface.value, notify: message => noticeContext.enqueueStatus(message) });
@@ -416,7 +559,9 @@ const screensPillStyle = ref<PillStyle>(hiddenPill);
 const mobilePillStyle = ref<PillStyle>(hiddenPill);
 let surfaceMotion: ReturnType<typeof captureHatagoesPageTurn> | undefined;
 const appNames = { hatask: 'Hatask', hatady: 'Hatady', hatafeed: 'HataFeed' };
-const brandLabel = computed(() => location.value.view === 'app' ? appNames[location.value.app] : 'HataGoes');
+// 旗鯖fork(2026-11-27 利用者の指摘): 閉じる確認は、いま開いているアプリの名前で聞く（Hatady・HataFeed で Hatask の文言を使い回さない）
+const closingAppName = computed(() => shellMode.value === 'hatafeed' ? appNames.hatafeed : shellMode.value === 'hatady' ? appNames.hatady : appNames.hatask);
+const brandLabel = computed(() => location.value.view === 'app' ? appNames[location.value.app] : location.value.view === 'apps' ? 'Apps' : 'Hatask');
 const brandApp = computed<'hatagoes' | HatagoesApp>(() => location.value.view === 'app' ? location.value.app : 'hatagoes');
 const logoTapSequence = reactive<Record<HataApp, number>>({ hatagoes: 0, hatask: 0, hatady: 0, hatafeed: 0, hataigo: 0 });
 
@@ -436,6 +581,10 @@ function screenLabel(screen: HatagoesCatalogEntry): string {
 
 const canFeed = computed(() => !!$i && ($i.isAdmin || $i.isModerator || ($i.policies as Record<string, unknown>)?.canAccessHataFeed === true));
 const apps = computed(() => ([{ id: 'hatask', label: 'Hatask' }, { id: 'hatady', label: 'Hatady' }, { id: 'hatafeed', label: 'HataFeed' }] as const).filter(app => app.id !== 'hatafeed' || canFeed.value));
+/** Hatask 統合: Hatask はホームそのもの。アプリの切り替えでは Hatask をホームとして先頭に置き、残りを並べる */
+const otherApps = computed(() => apps.value.filter(app => app.id !== 'hatask'));
+const hataskCurrent = computed(() => location.value.view === 'home' || location.value.view === 'search' || (location.value.view === 'app' && location.value.app === 'hatask'));
+const appsKind = ref<HataShellAppsKind>('hatask');
 const screens = computed<readonly HatagoesCatalogEntry[]>(() => HATAGOES_CATALOG.filter((screen: HatagoesCatalogEntry) => {
 	if (!isHatagoesVisibleScreen(screen)) return false;
 	if (screen.app === 'hatafeed' && !canFeed.value) return false;
@@ -446,6 +595,13 @@ const screens = computed<readonly HatagoesCatalogEntry[]>(() => HATAGOES_CATALOG
 }));
 const launcherUsage = ref(readAkatsukiUsage($i?.id));
 const launcherApps = computed(() => rankHatagoesLauncherScreens(screens.value, launcherUsage.value));
+/** Apps の画面の Hatask App。並びはキャンバス（MergedMobile）どおり。ほかの Hatask の画面はその後ろ */
+const hataskAppScreens = computed(() => screens.value.filter(screen => screen.app === 'hatask' && getHatagoesCatalogGroup(screen) === 'hatask' && screen.id !== 'hatask.apps' && screen.id !== 'hatask.tools').sort((left, right) => hataShellAppsRank(left.id) - hataShellAppsRank(right.id)));
+/** Apps の画面の Hataskey App。ホームの Hataskey App と同じく、よく使う順 */
+const hataskeyAppScreens = computed(() => launcherApps.value.filter(screen => screen.app === 'hatask' && getHatagoesCatalogGroup(screen) !== 'hatask' && screen.id !== 'hatask.tools'));
+/** 段階④: Apps の画面のアプリ紹介カルーセル。開くたびに読み直す。見られないアプリのスライドは外す */
+const appsExtras = ref<HataAppsExtras | null>(null);
+const appsSlides = computed(() => (appsExtras.value?.apps ?? []).filter(slide => screens.value.some(screen => screen.id === slide.app)));
 const visiblePins = computed(() => prefs.pins.value.filter(id => { const screen = getHatagoesScreen(id); return !!screen && isHatagoesVisibleScreen(screen); }));
 const visibleAppPins = computed(() => prefs.appPins.value.filter(id => { const screen = getHatagoesScreen(id); return !!screen && isHatagoesVisibleScreen(screen); }));
 const appPinned = computed(() => visibleAppPins.value.map(getHatagoesScreen).filter((screen): screen is HatagoesCatalogEntry => !!screen && screens.value.some(s => s.id === screen.id)));
@@ -466,16 +622,82 @@ const appCapsuleScreens = computed(() => {
 	return current && !hataskPinnedScreens.value.some(screen => screen.id === current.id) ? [...hataskPinnedScreens.value, current] : hataskPinnedScreens.value;
 });
 const directoryScreens = computed(() => directoryApp.value ? screens.value.filter(screen => screen.app === directoryApp.value && (!staffScreens.value.includes(screen) || screen.id === 'hatask.review')) : screens.value);
-const isHataIntro = computed(() => isHatagoesIntroPath(router.currentRef.value._parsedRoute.fullPath));
 const isDetail = computed(() => {
 	if (location.value.view !== 'app') return false;
 	const url = new URL(location.value.path, 'https://hatagoes.invalid');
 	return url.searchParams.has('hgId') || /^\/hatafeed\/(?!beta(?:\/|$))[^/]/u.test(url.pathname);
 });
 const hasScreenCapsule = computed(() => !isDetail.value && location.value.view === 'app' && appCapsuleScreens.value.length > 0);
+
+// 旗鯖fork(2026-11-24): HataFeed の PC の画面タブ。キャンバス HataFeedPC の tabDefs と同じ並び・名前・アイコン。
+// 絵文字は全員（自分の申請）。審査はその中で、モデレーターだけ。
+// イシューの詳細（/hatafeed/:id）を開いているあいだはイシューのタブを選んだままにする（キャンバスでは詳細はイシューのタブの中）
+const FEED_TAB_DEFS: readonly { screen: string; label: string; icon: HataFeedIconName }[] = [
+	{ screen: 'hatafeed.home', label: 'ホーム', icon: 'home' },
+	{ screen: 'hatafeed.issues', label: 'イシュー', icon: 'issue' },
+	{ screen: 'hatafeed.roadmap', label: 'ロードマップ', icon: 'map' },
+	{ screen: 'hatafeed.emoji', label: '絵文字', icon: 'smile' },
+	{ screen: 'hatafeed.beta', label: 'ベータ', icon: 'flask' },
+];
+const feedTabs = computed(() => FEED_TAB_DEFS.flatMap(def => {
+	const screen = screens.value.find(item => item.id === def.screen);
+	if (!screen) return [];
+	return [{ screen, label: def.label, icon: def.icon, current: isCurrent(screen) || (def.screen === 'hatafeed.issues' && isDetail.value) }];
+}));
+const feedOtherApps = computed(() => apps.value.filter(app => app.id !== 'hatafeed'));
+// 旗鯖fork(2026-11-26 段階8): Hatady の PC の画面タブ。キャンバス HatadyPC の tabDefs と同じ並び・名前・アイコン（記録タブは外し、日々の記録＝タイムライン）。
+// 管理はモデレーターだけ（カタログの権限）。タイムラインは今の「記録」（hatady.records）
+const DY_TAB_DEFS: readonly { screen: string; label: string; icon: HatadyIconName }[] = [
+	{ screen: 'hatady.home', label: 'ホーム', icon: 'home' },
+	{ screen: 'hatady.collection', label: 'コレクション', icon: 'collection' },
+	{ screen: 'hatady.records', label: 'タイムライン', icon: 'timeline' },
+	{ screen: 'hatady.profile', label: 'じぶん', icon: 'profile' },
+	{ screen: 'hatady.moderation', label: '管理', icon: 'shield' },
+];
+const dyTabs = computed(() => DY_TAB_DEFS.flatMap(def => {
+	const screen = screens.value.find(item => item.id === def.screen);
+	if (!screen) return [];
+	return [{ screen, label: def.label, icon: def.icon, current: isCurrent(screen) }];
+}));
+const dyOtherApps = computed(() => apps.value.filter(app => app.id !== 'hatady'));
+const hatadyLookActions = shallowRef<HTMLElement | null>(null);
+const hatadyLookRow2 = shallowRef<HTMLElement | null>(null);
+const hatadyLookPop = shallowRef<HTMLElement | null>(null);
+const feedProjectName = computed(() => appearances.hatafeed?.projectName || 'プロジェクト');
+
+// 旗鯖fork(2026-11-24): HataFeed のスマホの見出しの検索（キャンバス HataFeedMobile の searchWrap）。押すと伸び、フォーカスが外れると .12 秒後に閉じる
+const feedSearchOpen = ref(false);
+const feedSearchText = ref('');
+const feedSearchInput = ref<HTMLInputElement>();
+const searchSeed = ref<{ text: string; nonce: number } | null>(null);
+let feedSearchTimer: number | undefined;
+
+async function toggleFeedSearch() {
+	window.clearTimeout(feedSearchTimer);
+	feedSearchOpen.value = !feedSearchOpen.value;
+	if (!feedSearchOpen.value) return;
+	await nextTick();
+	feedSearchInput.value?.focus();
+}
+
+function closeFeedSearchLater() {
+	window.clearTimeout(feedSearchTimer);
+	feedSearchTimer = window.setTimeout(() => { feedSearchOpen.value = false; }, 120);
+}
+
+function submitFeedSearch() {
+	const text = feedSearchText.value.trim();
+	if (!text) return;
+	window.clearTimeout(feedSearchTimer);
+	searchSeed.value = { text, nonce: (searchSeed.value?.nonce ?? 0) + 1 };
+	feedSearchOpen.value = false;
+	feedSearchText.value = '';
+	openSearch();
+}
+
 /** スマホの見出しの下の入れ物（キャンバス）。ホームは Today / Timeline、Hatask は画面タブ。通知・設定の画面には無い。 */
-const mobileCase = computed(() => narrowShell.value && shellMode.value !== 'legacy' && (location.value.view === 'home' || location.value.view === 'search' || (shellMode.value === 'hatask' && hasScreenCapsule.value)));
-const otherDestinations = computed(() => hataShellOtherDestinations(apps.value, 'hatask'));
+const mobileCase = computed(() => narrowShell.value && shellMode.value !== 'legacy' && (location.value.view === 'home' || location.value.view === 'search' || location.value.view === 'apps' || shellMode.value === 'hatafeed' || shellMode.value === 'hatady' || (shellMode.value === 'hatask' && hasScreenCapsule.value)));
+
 const hatadyHeaderVisible = computed(() => location.value.view === 'app' && location.value.app === 'hatady' && hasScreenCapsule.value);
 const mobileHatady = computed(() => narrowShell.value && brandApp.value === 'hatady');
 watch([() => shellActive.value && ownsNoticeSurface.value && !dialogNoticeTarget.value, () => noticeContext.items.value[0]?.id], ([integrated, id]) => {
@@ -515,7 +737,7 @@ function measurePill(container: HTMLElement | undefined, destination: typeof app
 }
 
 function measurePills() {
-	measurePill(appsCapsule.value, appsPillStyle);
+	measurePill(desktopAppTabs.value ?? appsCapsule.value, appsPillStyle);
 	measurePill(screenCapsule.value, screensPillStyle);
 	measurePill(mobileCapsule.value, mobilePillStyle);
 }
@@ -531,7 +753,7 @@ function measureMobileCreateHeight() {
 }
 
 function syncShellSize() {
-	narrowShell.value = (shellRoot.value?.clientWidth ?? 1000) <= 850;
+	narrowShell.value = !inWindow && (shellRoot.value?.clientWidth ?? 1000) <= 850;
 	measurePills();
 	measureNoticeOutline();
 	measureMobileCreateHeight();
@@ -571,6 +793,8 @@ const slots = reactive<{ key: string; app: HatagoesApp; path: string }[]>([]);
 const bridges = new Map<HatagoesApp, HataGoesBridge>();
 const waiting = new Map<HatagoesApp, (() => void)[]>();
 const visited = reactive({ search: false, settings: false });
+// 旗鯖fork(2026-11-20 利用者の指示): 検索ボタンは、開いているアプリ（Hatask・Hatady・HataFeed）の中から探すところから始める。ホームなどでは3つまとめて
+const searchScope = computed<'all' | HatagoesApp>(() => location.value.view === 'app' ? location.value.app : 'all');
 const searchOpen = ref(false);
 const restoreFocusOnSearchClose = ref(false);
 const appearances = reactive<Partial<Record<HatagoesApp, HataGoesAppearance>>>({});
@@ -588,6 +812,8 @@ const mobileCreateExpanded = ref(false);
 const mobileCreateButton = ref<HTMLButtonElement>();
 // 旗鯖fork: PC の見出しの＋。作成メニューはこのボタンの直下に出す。
 const pcCreateButton = ref<HTMLButtonElement | null>(null);
+// 旗鯖fork(2026-11-18 利用者の指示): Hatady・HataFeed の見出し（2段）の＋。PC では作成メニューをこの直下に出す
+const legacyCreateButton = ref<HTMLButtonElement | null>(null);
 const mobileCreateMaxHeight = ref(500);
 
 watch([createOpen, narrowShell], ([open, mobile]) => {
@@ -598,6 +824,10 @@ watch([createOpen, narrowShell], ([open, mobile]) => {
 const createSurface = ref<HTMLElement>();
 const createLoading = ref(false);
 const inlineCreateLabel = ref('');
+// 旗鯖fork(2026-11-20): 作成のケースで開いている作成の種類。新しいデザインの「予定」は作成欄だけを出す
+const inlineCreateKind = ref('');
+// 旗鯖fork(2026-11-21): ToDo の作成欄（HataskTodoComposer）も予定と同じく、ケースを作成欄だけにする
+const createComposerOnly = computed(() => createOpen.value && ((lookShell.value && (inlineCreateKind.value === 'event' || inlineCreateKind.value === 'todo')) || (narrowShell.value && inlineCreateKind.value === 'meal')));
 const expandedCreateApps = ref<HatagoesApp[]>([]);
 
 function toggleCreateApp(app: HatagoesApp) {
@@ -619,6 +849,50 @@ function ensureSlot(app: HatagoesApp, path?: string) {
 	return slot;
 }
 
+/**
+ * 旗鯖fork: Hatask 統合の段階①b。PC のホームは Hatask の小窓の「きょう」（HataskNewHome の5列、キャンバス MergedPC）。
+ * スマホは今まで通り HatagoesNewHome（段階②でキャンバス MergedMobile に寄せる）。さがすはホームの上に出すので、下はホームのまま。
+ */
+const pcHome = computed(() => !narrowShell.value && (location.value.view === 'home' || location.value.view === 'search'));
+/** 段階②: ホームに Hatask の小窓を出すとき。PC はいつも、スマホは Today のタブのとき（Timeline のタブは HatagoesNewHome）。 */
+const homePane = computed(() => (location.value.view === 'home' || location.value.view === 'search') && (!narrowShell.value || homeTab.value === 'today'));
+/** PC で Hatask の画面を開いているとき。ホームの上にパネルが広がり、← とホームの帯が付く。 */
+const pcHataskScreen = computed(() => !narrowShell.value && location.value.view === 'app' && location.value.app === 'hatask' && hatagoesPaneKey(location.value.path) === 'hatask');
+watch(homePane, home => { if (home) ensureSlot('hatask', '/hatask'); }, { immediate: true });
+watch(() => location.value.view === 'apps', apps => {
+	if (apps) void loadHataAppsExtras().then(extras => { appsExtras.value = extras; }, () => { /* 読めないときはカルーセルを出さない */ });
+}, { immediate: true });
+
+function paneShown(slot: { key: string }): boolean {
+	return (location.value.view === 'app' && hatagoesPaneKey(location.value.path) === slot.key) || (homePane.value && slot.key === 'hatask');
+}
+
+// パネルが広がる元。ホームで押したところの列（カラム）か、列の外ならそのボタン。
+let panelOrigin: { rect: DOMRect; at: number } | null = null;
+
+function rememberPanelOrigin(event: PointerEvent): void {
+	if (!pcHome.value || !(event.target instanceof Element)) return;
+	const from = event.target.closest('section') ?? event.target.closest('button, a');
+	panelOrigin = from && contentSurface.value?.contains(from) ? { rect: from.getBoundingClientRect(), at: Date.now() } : null;
+}
+
+/** ホームから Hatask の画面へ移ったとき、押した列からパネルを広げる。動きを止める設定のときは何もしない。 */
+function expandPanel(): void {
+	const origin = panelOrigin;
+	panelOrigin = null;
+	const surface = contentSurface.value;
+	if (!origin || Date.now() - origin.at > 2000 || !surface || !lookMotion.value || typeof surface.animate !== 'function') return;
+	const box = surface.getBoundingClientRect();
+	const top = Math.max(0, origin.rect.top - box.top);
+	const left = Math.max(0, origin.rect.left - box.left);
+	const right = Math.max(0, box.right - origin.rect.right);
+	const bottom = Math.max(0, box.bottom - origin.rect.bottom);
+	surface.animate([
+		{ clipPath: `inset(${top}px ${right}px ${bottom}px ${left}px round 20px)` },
+		{ clipPath: 'inset(0 round 20px)' },
+	], { duration: 550, easing: 'cubic-bezier(0.2, 0.75, 0.2, 1)' });
+}
+
 function applyLocation(path: string) {
 	const next = readHatagoesLocation(path);
 	const previous = location.value;
@@ -627,14 +901,18 @@ function applyLocation(path: string) {
 	location.value = next;
 	if (next.view === 'search') { visited.search = true; searchOpen.value = true; } else if (searchOpen.value && (previous.view !== next.view || (previous.view === 'app' && next.view === 'app' && previous.path !== next.path))) { searchOpen.value = false; restoreFocusOnSearchClose.value = false; }
 	if (previousKey !== nextKey && createOpen.value) closeCreate();
-	if (previousKey !== nextKey && nextKey !== 'screens') {
+	const expanding = !narrowShell.value && previous.view === 'home' && next.view === 'app' && next.app === 'hatask' && nextKey === 'hatask';
+	if (expanding) {
 		surfaceMotion?.cancel();
-		const order = ['home', 'hatask', 'hatady', 'hatafeed', 'search', 'notifications', 'settings'];
+		void nextTick(() => { if (shellActive.value) expandPanel(); });
+	} else if (previousKey !== nextKey && nextKey !== 'screens') {
+		surfaceMotion?.cancel();
+		const order = ['home', 'hatask', 'apps', 'hatady', 'hatafeed', 'search', 'notifications', 'settings'];
 		const from = previous.view === 'app' ? previous.app : previous.view;
 		const to = next.view === 'app' ? next.app : next.view;
 		const motion = captureHatagoesPageTurn(contentSurface.value, order.indexOf(to) < order.indexOf(from) ? -1 : 1);
 		surfaceMotion = motion;
-		void nextTick(() => { if (shellActive.value) motion.play(); });
+		void nextTick(() => { if (shellActive.value && lookMotion.value) motion.play(); });
 	}
 	if (next.view === 'settings') visited.settings = true;
 	if (next.view === 'app') {
@@ -657,7 +935,8 @@ router.useListener('change', ({ fullPath }) => {
 });
 
 function navigateFromPane(slot: { key: string; app: HatagoesApp; path: string }, path: string, replace = false) {
-	if (shellActive.value && location.value.view === 'app' && hatagoesPaneKey(location.value.path) === slot.key) navigate(path, replace);
+	// PC のホームに出している Hatask の小窓は、見えている画面として扱う（押したカードの行き先へそのまま移る）。
+	if (shellActive.value && paneShown(slot)) navigate(path, replace);
 	else if (hatagoesAppForPath(path) === slot.app && hatagoesPaneKey(path) === slot.key) {
 		// A background form or number resolution may update its own app, never
 		// the user's visible screen or the outer browser history.
@@ -667,12 +946,24 @@ function navigateFromPane(slot: { key: string; app: HatagoesApp; path: string },
 	}
 }
 
+// 旗鯖fork(2026-11-19 利用者の指摘): シェルの中のボタン・リンクから外の画面（通知の設定など）へ出て戻ったときは、Welcome を出し直さない。
+// サイドバーなどから Hatask を開き直したときは今までどおり出す
+let leftFromShell = false;
+const HATA_SHELL_PATH = /^\/(?:hatagoes|hatask)(?:[\/?#]|$)/;
+
+function leaveShellTo(path: string): void { leftFromShell = true; router.pushByPath(path); }
+
 function navigate(path: string, replace = false) {
 	const destination = hatagoesAppForPath(path) ? hatagoesUrl(path) : path;
+	if (!HATA_SHELL_PATH.test(destination)) leftFromShell = true;
 	if (replace) router.replaceByPath(destination); else router.pushByPath(destination);
 }
 
-function scrollHomeTop() { homeScrollEl.value?.scrollTo({ top: 0, behavior: prefer.s.animation ? 'smooth' : 'auto' }); }
+function scrollHomeTop() {
+	const behavior = prefer.s.animation ? 'smooth' : 'auto';
+	if (narrowShell.value && homeTab.value === 'timeline') homeScrollEl.value?.scrollTo({ top: 0, behavior });
+	else contentSurface.value?.querySelector<HTMLElement>('[data-home-pane]')?.scrollTo({ top: 0, behavior });
+}
 
 function common(view: HatagoesCommonView) { if (createOpen.value) closeCreate(); if (view === 'search') { openSearch(); return; } if (view === 'home' && location.value.view === 'home') { scrollHomeTop(); return; } leaveHome(() => router.pushByPath(hatagoesUrl(view))); }
 
@@ -716,15 +1007,9 @@ function chooseAppSettings() {
 function chooseCommonSettings() { settingsChoiceOpen.value = false; common('settings'); }
 
 // 旗鯖fork: 段階6.5。新しい見出しの歯車は、Hatask の中では「Hataskの設定」、それ以外は HataGoes の設定（キャンバス）。
+// 歯車はどの画面からでも同じ設定画面を開く（Hatask の項目もそこにある）。
 function openLookSettings() {
-	if (shellMode.value === 'hatask') void openAppSettings('hatask');
-	else common('settings');
-}
-
-/** PC の見出しの「投稿する」。ホームではタイムラインの投稿欄、ほかの画面では通常の投稿フォーム。 */
-function postNote() {
-	if (location.value.view === 'home' && newHomeRef.value) newHomeRef.value.openCompose();
-	else void os.post();
+	common('settings');
 }
 
 const refreshing = ref(false);
@@ -775,7 +1060,60 @@ function startAppPinPress(event: PointerEvent) {
 	pressTimer = window.setTimeout(() => { longPressed = true; editAppPins(); }, 550);
 }
 
-function openApp(app: HatagoesApp) { if (createOpen.value) closeCreate(); leaveHome(() => navigate(`/${app}`)); }
+// 旗鯖fork(2026-11-18 利用者の指示): 通知ボタンは、押したときに使っていたアプリの通知のタブで開く。
+// Hatady・HataFeed の画面からはそのアプリ、Hatask のホーム・画面とシェルの画面（Apps・設定など）からは Hatask。通知の画面で押したときはタブを変えない
+const noticeOpenTab = ref<{ tab: HataNoticeTab; nonce: number } | null>(null);
+// 旗鯖fork(2026-11-19 利用者の指示): 通知の画面は、通知を開いたアプリのテーマの色にする（Hatady・HataFeed はそれぞれのテーマ、Hatask は新しいテーマ）
+const noticeOrigin = ref<'hatady' | null>(null);
+const noticeHyTheme = computed<string | null>(() => noticeOrigin.value === 'hatady' ? hataDarkSyncedTheme(hatadyTheme.value, darkSync.value) : null);
+
+function noticeTabForCurrentApp(): HataNoticeTab {
+	const view = location.value;
+	if (view.view === 'app' && view.app === 'hatady') return 'hatady';
+	if (view.view === 'app' && view.app === 'hatafeed') return 'hataFeed';
+	return 'hatask';
+}
+
+function openNotifications(): void {
+	if (location.value.view !== 'notifications') {
+		const tab = noticeTabForCurrentApp();
+		noticeOpenTab.value = { tab, nonce: (noticeOpenTab.value?.nonce ?? 0) + 1 };
+		// 旗鯖fork(2026-11-24): HataFeed から開いた通知は、Hatask と同じ新しいテーマ（HataFeed 専用のテーマは廃止）
+		// 2026-11-26 段階8: PC の Hatady から開いた通知も新しいテーマ（スマホの Hatady は Hatady のテーマのまま）
+		noticeOrigin.value = tab === 'hatady' && narrowShell.value ? 'hatady' : null;
+	}
+	common('notifications');
+}
+
+function openApps(): void {
+	if (location.value.view !== 'apps') switchAppSmoothly(() => common('apps'));
+}
+
+function openApp(app: HatagoesApp) { if (createOpen.value) closeCreate(); leaveHome(() => switchAppSmoothly(() => navigate(`/${app}`))); }
+
+/**
+ * 旗鯖fork(2026-11-18 利用者の指示): Hatask・Hatady・HataFeed のタブを移るとき、色が一度に切り替わらないよう画面ごとクロスフェードする。
+ * 本体のテーマの切り替えと同じ View Transitions。アニメーションの設定・「視差効果を減らす」・対応していないブラウザでは今までどおりすぐ切り替える。
+ */
+function switchAppSmoothly(change: () => void): void {
+	if (!lookMotion.value || !shellActive.value || typeof window.document.startViewTransition !== 'function') { change(); return; }
+	let done = false;
+	const update = async () => { if (done) return; done = true; change(); await nextTick(); await nextTick(); };
+	try {
+		const transition = window.document.startViewTransition(update);
+		(transition as { types?: Set<string> }).types?.add('hatask-tab');
+		void transition.ready.catch(() => undefined);
+		void transition.updateCallbackDone.catch(() => { if (!done) { done = true; change(); } });
+	} catch {
+		if (!done) { done = true; change(); }
+	}
+}
+
+/** Hatask のタブ・左上のロゴ。ほかのアプリからはクロスフェードしてホームへ */
+function switchToHataskHome(): void {
+	if (hataskCurrent.value) { common('home'); return; }
+	switchAppSmoothly(() => common('home'));
+}
 
 async function openScreen(screen: HatagoesCatalogEntry) {
 	if (screen.action === 'settings') { await openAppSettings(screen.app); launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); return; }
@@ -784,7 +1122,8 @@ async function openScreen(screen: HatagoesCatalogEntry) {
 		return;
 	}
 	// 旗鯖fork: HataIgo などは HataGoes の中で展開せず、独立した画面へ移る（アプリ内の openStandalone と同じ移り方）
-	if (screen.standalone) { launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); router.pushByPath(screen.path); return; }
+	if (screen.standalone) { launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); leaveShellTo(screen.path); return; }
+	if (isCurrent(screen)) bridges.get(screen.app)?.reselect?.();
 	navigate(hatagoesScreenPath(screen));
 }
 
@@ -796,6 +1135,7 @@ function back() {
 
 // 旗鯖fork: 段階6.5。スマホの新しい見出しでは、閉じる確認を見出しの下の入れ物で出す（キャンバス）。旧2段の画面は今までどおりダイアログ。
 function requestExit() {
+	awaitingWelcomeDecision = false;
 	if (narrowShell.value) {
 		if (mobileCase.value) {
 			if (caseMode.value === 'confirm') { cancelCaseClose(); return; }
@@ -902,7 +1242,7 @@ async function openTarget(app: HatagoesApp, path: string) {
 function openSearchResult(item: Endpoints['hata/hatagoes/search']['res']['items'][number]) {
 	searchOpen.value = false;
 	restoreFocusOnSearchClose.value = false;
-	router.pushByPath(hatagoesSearchResultUrl(item));
+	navigate(hatagoesSearchResultUrl(item));
 }
 
 function changed() { revision.value++; }
@@ -928,7 +1268,7 @@ function recordMood(level: 1 | 2 | 3 | 4 | 5) { return homeAction('mood', 'hatas
 
 function water(day: string) { return homeAction('water', 'hatask', async bridge => { if (!bridge.water) throw new Error('unavailable'); await bridge.water(day); newHomeRef.value?.markWatered(day); }, '水やりできませんでした。花しずくとおはなの状態を確認してください。'); }
 
-async function recordMeal(slot: 'breakfast' | 'lunch' | 'dinner') {
+async function recordMeal(slot?: 'breakfast' | 'lunch' | 'dinner') {
 	if (busyActions.value.includes('meal') || !shellActive.value) return;
 	const accountId = $i?.id;
 	createController?.abort();
@@ -937,14 +1277,20 @@ async function recordMeal(slot: 'breakfast' | 'lunch' | 'dinner') {
 	createOpen.value = true;
 	if (narrowShell.value) mobileCreateExpanded.value = true;
 	inlineCreateLabel.value = 'ごはん';
+	inlineCreateKind.value = 'meal';
 	createLoading.value = true;
 	busyActions.value = [...busyActions.value, 'meal'];
 	try {
 		await nextTick();
 		const bridge = await ensureBridge('hatask', controller.signal);
 		controller.signal.throwIfAborted();
-		if (!bridge.recordMeal || !createSurface.value) throw new Error('unavailable');
-		await bridge.recordMeal(slot, controller.signal, createSurface.value);
+		if (!createSurface.value) throw new Error('unavailable');
+		if (slot) {
+			if (!bridge.recordMeal) throw new Error('unavailable');
+			await bridge.recordMeal(slot, controller.signal, createSurface.value);
+		} else {
+			await bridge.create('meal', controller.signal, createSurface.value);
+		}
 		if (shellActive.value && !controller.signal.aborted) recordHatagoesHomeUsage(accountId, 'meal');
 	} catch { if (!controller.signal.aborted) { message.value = 'ごはんの記録画面を開けませんでした。'; closeCreate(); } } finally { if (createController === controller) createLoading.value = false; busyActions.value = busyActions.value.filter(value => value !== 'meal'); }
 }
@@ -962,6 +1308,12 @@ async function toggleTodo(id: string) {
 	} catch { message.value = 'ToDoを更新できませんでした。保存状態を確認して、もう一度お試しください。'; } finally { busyTodoIds.value = busyTodoIds.value.filter(value => value !== id); }
 }
 
+/** 旗鯖fork(2026-11-27 段階8g): スマホの Hatady の見出しのロゴ。記録（＝ホーム）へ（キャンバス HatadyMobile の goRecord） */
+function openHatadyRecord() {
+	const screen = getHatagoesScreen('hatady.home');
+	if (screen) void openScreen(screen);
+}
+
 async function openProjectSwitch(event: MouseEvent) {
 	try {
 		const bridge = await ensureBridge('hatafeed');
@@ -969,16 +1321,52 @@ async function openProjectSwitch(event: MouseEvent) {
 	} catch { message.value = 'プロジェクトを切り替えられませんでした。'; }
 }
 
+// 旗鯖fork(統合 2026-11-18): Hatask の設定はポップアップではなく、この画面の設定（HatagoesSettings の「Hatask の項目」）で開く。
+const hataskSettingsReveal = ref<{ section?: string; nonce: number } | null>(null);
+
+// 旗鯖fork: 段階⑥。統合ホームの配置。保存はここ（HataGoes の registry の homeV4）で受け持ち、ホームと設定の画面は値を受け取るだけ。
+const homeEditing = ref(false);
+const darkSync = computed(() => hataskHomeDarkSync(prefs.homeLayout.value, look.theme()));
+
+async function saveHomeLayout(layout: HataskHomeLayout): Promise<void> {
+	try { await prefs.save('homeV4', layout); } catch (error) { message.value = 'ホームの設定を保存できませんでした。保存済みの設定を維持しています。'; throw error; }
+}
+
+/** 設定の「画面で並べ替える」。ホームへ戻ってから、列をドラッグで入れ替える状態にする（PC だけ） */
+function startHomeEdit(): void {
+	if (narrowShell.value) return;
+	homeEditing.value = true;
+	common('home');
+}
+
+// ホームを離れたら並べ替えを終える（ほかの画面で列の枠が出たままにしない）
+watch(() => location.value.view, view => { if (view !== 'home') homeEditing.value = false; });
+
 async function openAppSettings(app: HatagoesApp, section?: string) {
+	if (app === 'hatask') {
+		hataskSettingsReveal.value = { section, nonce: (hataskSettingsReveal.value?.nonce ?? 0) + 1 };
+		if (location.value.view !== 'settings') common('settings');
+		return;
+	}
 	try { const bridge = await ensureBridge(app); if (shellActive.value) await bridge.openSettings(section); } catch { message.value = 'アプリの設定を開けませんでした。'; }
 }
 
-async function saveSetting(key: 'pins' | 'hataskPins' | 'hataskPinsDesktop' | 'appPins' | 'cards' | 'cardsV3' | 'theme', value: unknown) { try { await prefs.save(key, value); } catch { message.value = '設定を保存できませんでした。保存済みの設定を維持しています。'; } }
+/** 設定画面で変えた Hatask の設定を、開いている Hatask の画面へすぐ映す（古い値で上書き保存されないように）。 */
+function applyHataskSettings(settings: Record<string, unknown>): void {
+	bridges.get('hatask')?.applySettings?.(settings);
+}
+
+async function reopenHataskTutorial(): Promise<void> {
+	common('home');
+	try { const bridge = await ensureBridge('hatask'); if (shellActive.value) bridge.reopenTutorial?.(); } catch { message.value = 'チュートリアルを開けませんでした。'; }
+}
+
+async function saveSetting(key: HatagoesPreferenceKey, value: unknown) { try { await prefs.save(key, value); } catch { message.value = '設定を保存できませんでした。保存済みの設定を維持しています。'; } }
 
 const createKinds = {
-	hatask: [{ kind: 'event', label: '予定', icon: 'ti ti-calendar-plus' }, { kind: 'todo', label: 'ToDo', icon: 'ti ti-checkbox' }, { kind: 'mood', label: 'きもちを開く', icon: 'ti ti-mood-smile' }, { kind: 'meal', label: 'ごはんを開く', icon: 'ti ti-bowl' }, { kind: 'garden', label: '水やり', icon: 'ti ti-flower' }, { kind: 'recipe', label: 'レシピ', icon: 'ti ti-chef-hat' }],
+	hatask: [{ kind: 'event', label: '予定', icon: 'ti ti-calendar-plus' }, { kind: 'todo', label: 'ToDo', icon: 'ti ti-checkbox' }, { kind: 'mood', label: 'きもちを開く', icon: 'ti ti-mood-smile' }, { kind: 'meal', get label() { return narrowShell.value ? 'ごはんを記録' : 'ごはんを開く'; }, icon: 'ti ti-bowl' }, { kind: 'garden', label: '水やり', icon: 'ti ti-flower' }, { kind: 'recipe', label: 'レシピ', icon: 'ti ti-chef-hat' }],
 	hatady: [{ kind: 'activity', label: '記録', icon: 'ti ti-notebook' }, { kind: 'book', label: '本', icon: 'ti ti-book' }, { kind: 'movie', label: '映像作品', icon: 'ti ti-movie' }, { kind: 'game', label: 'ゲーム', icon: 'ti ti-device-gamepad' }, { kind: 'work', label: '作業', icon: 'ti ti-sparkles' }],
-	hatafeed: [{ kind: 'issue', label: 'イシュー', icon: 'ti ti-message-report' }, { kind: 'emoji', label: '絵文字申請', icon: 'ti ti-mood-smile' }],
+	hatafeed: [{ kind: 'issue', label: 'イシュー', icon: 'ti ti-message-report' }, { kind: 'emoji', get label() { return canManageEmoji() ? '絵文字を追加' : '絵文字申請'; }, icon: 'ti ti-mood-smile' }],
 };
 const createApp = computed(() => location.value.view === 'app' ? location.value.app : 'hatask');
 type RecentCreate = { app: HatagoesApp; kind: string; label: string };
@@ -994,8 +1382,42 @@ try {
 	}
 } catch { /* Optional cache. */ }
 
+function currentAppTab(): string | null {
+	return currentScreen.value?.tab ?? (location.value.view === 'app' ? new URL(location.value.path, 'https://hatagoes.invalid').searchParams.get('tab') : '');
+}
+
+const mobileCapture = computed(() => {
+	// 旗鯖fork(2026-11-27 段階8g・裁定「HataFeed と同じナビを置く」): スマホの Hatady の下のナビの＋は「活動を記録」をすぐ開く
+	if (narrowShell.value && shellMode.value === 'hatady') return { app: 'hatady' as const, kind: 'activity', label: '活動を記録' };
+	if (!narrowShell.value || location.value.view !== 'app' || location.value.app !== 'hatask') return null;
+	const tab = currentAppTab();
+	if (tab === 'meal') return { app: 'hatask' as const, kind: 'meal', label: 'ごはんを記録' };
+	if (lookShell.value && tab === 'cal') return { app: 'hatask' as const, kind: 'event', label: '予定を作成' };
+	if (lookShell.value && tab === 'todo') return { app: 'hatask' as const, kind: 'todo', label: 'ToDoを作成' };
+	return null;
+});
+
+// 旗鯖fork(2026-11-24): HataFeed の PC の＋メニュー「Create」。＋を押したときの中身だけを差し替え、作成欄（Hatask の予定など）は今までどおり
+const feedCreateMenu = computed(() => shellMode.value === 'hatafeed' && !inlineCreateLabel.value);
+
+function feedCreate(kind: HataFeedCreateKind) {
+	if (kind === 'roadmap') {
+		closeCreate();
+		const screen = getHatagoesScreen('hatafeed.roadmap');
+		if (screen) void openScreen(screen);
+		return;
+	}
+	void create('hatafeed', kind);
+}
+
+/** 「他のアプリ」から。目標は Hatady の画面で作るので、今は Hatady を開く（Hatady の新しいデザインで作成に差し替える） */
+function feedOther(app: 'hatask' | 'hatady', kind: HataFeedOtherKind) {
+	if (kind === 'goal') { closeCreate(); openApp('hatady'); return; }
+	void create(app, kind);
+}
+
 function contextualCreates(app: HatagoesApp) {
-	const tab = currentScreen.value?.tab ?? (location.value.view === 'app' ? new URL(location.value.path, 'https://hatagoes.invalid').searchParams.get('tab') : '');
+	const tab = currentAppTab();
 	const kind = tab === 'cal' ? 'event' : tab;
 	return [...createKinds[app]].sort((a, b) => Number(b.kind === kind) - Number(a.kind === kind));
 }
@@ -1004,6 +1426,7 @@ let createController: AbortController | undefined;
 
 async function create(app: HatagoesApp, kind: string) {
 	if (!shellActive.value) return;
+	if (app === 'hatask' && kind === 'meal' && narrowShell.value) return recordMeal();
 	if (app === 'hatask' && (kind === 'mood' || kind === 'meal')) {
 		closeCreate();
 		navigate(hatagoesUrl(`/hatask?tab=${kind}`));
@@ -1022,6 +1445,7 @@ async function create(app: HatagoesApp, kind: string) {
 	createOpen.value = app === 'hatask';
 	if (createOpen.value && narrowShell.value) mobileCreateExpanded.value = true;
 	inlineCreateLabel.value = app === 'hatask' ? createKinds.hatask.find(item => item.kind === kind)?.label ?? '作成' : '';
+	inlineCreateKind.value = app === 'hatask' ? kind : '';
 	createLoading.value = app === 'hatask';
 	message.value = '';
 	try {
@@ -1040,7 +1464,7 @@ async function create(app: HatagoesApp, kind: string) {
 
 function closeCreate() { createController?.abort(); createOpen.value = false; createLoading.value = false; }
 
-function clearCreate() { if (!createOpen.value) { inlineCreateLabel.value = ''; mobileCreateExpanded.value = false; } }
+function clearCreate() { if (!createOpen.value) { inlineCreateLabel.value = ''; inlineCreateKind.value = ''; mobileCreateExpanded.value = false; } }
 
 let pressTimer: number | undefined;
 let longPressed = false;
@@ -1056,16 +1480,25 @@ function endLongPress() { cancelLongPress(); }
 
 function showCreate() {
 	if (createOpen.value) { closeCreate(); longPressed = false; return; }
+	// 投稿欄を開いているときの＋（×）は閉じるだけ。書きかけは下書きとして残る
+	if (mobileComposeOpen.value) { newHomeRef.value?.closeCompose(false); longPressed = false; return; }
 	// 旗鯖fork: スマホのホームでは、Timeline のタブを見ているときだけ下の＋で投稿シートを開く。Today では今までどおりの＋メニュー（利用者の指摘 2026-11-17）。
 	if (!longPressed && narrowShell.value && location.value.view === 'home' && homeTab.value === 'timeline' && newHomeRef.value) {
 		newHomeRef.value.openCompose();
 		return;
 	}
+	if (!longPressed && mobileCapture.value) {
+		void create(mobileCapture.value.app, mobileCapture.value.kind);
+		return;
+	}
 	if (!longPressed) {
 		expandedCreateApps.value = narrowShell.value && location.value.view === 'home' ? apps.value.filter(app => app.id !== createApp.value).map(app => app.id) : expandedCreateApps.value.slice(-1);
+		// 閉じる動きが終わる前に開き直しても、前の「予定の作成欄だけ」の表示を持ち越さず、作成メニューを出す
+		inlineCreateLabel.value = '';
+		inlineCreateKind.value = '';
 		createOpen.value = true;
 		if (narrowShell.value) mobileCreateExpanded.value = true;
-		// 旗鯖fork: Hatask では＋で ToDo や予定の入力欄を直接開かず、いつも作成メニューを出す（利用者の指摘 2026-11-17）。
+		// 旗鯖fork: Hatask では＋で ToDo や予定の入力欄を直接開かず、いつも作成メニューを出す（利用者の指摘 2026-11-17）。専用の記録画面は上で直接開く
 	}
 	longPressed = false;
 }
@@ -1083,24 +1516,24 @@ function leaveHome(run: () => void): void {
 }
 
 const appearanceApp = computed<HatagoesApp | null>(() => location.value.view === 'app' ? location.value.app : location.value.view === 'screens' ? directoryApp.value : null);
-const homeAppearance = computed(() => appearanceApp.value === null);
 // 旗鯖fork: 段階6.5。HataGoes の画面と Hatask のシェル（見出し・下のナビ・ポップアップの地）は新デザインのテーマの色。
-// 旧テーマ（prefs.theme）は Hatady・HataFeed 以外では使わない（中身の撤去は段階7）。
-const lookShell = computed(() => appearanceApp.value !== 'hatady' && appearanceApp.value !== 'hatafeed');
-const christmasTheme = computed(() => !lookShell.value && homeAppearance.value && prefs.theme.value.theme === 'christmas');
+// 段階⑦：旧 HataGoes ホームのテーマ（prefs.theme・クリスマス）は撤去した。Hatady・HataFeed はそれぞれのテーマ。
+// 旗鯖fork(2026-11-24): HataFeed は新しいテーマ。HataFeed 専用のテーマは廃止（キャンバス hatafeedMemo）
+// 2026-11-26 段階8: PC の Hatady も新しいテーマ（スマホは新しい見出しができるまで Hatady のテーマ）
+// 2026-11-27 段階8g：スマホの Hatady も新しいテーマ（旧い2段の見出しのときだけ Hatady のテーマ）
+const lookShell = computed(() => shellMode.value !== 'legacy');
 const appModes = reactive<Partial<Record<HatagoesApp, string>>>({});
 const activeAppearance = computed(() => appearanceApp.value ? appearances[appearanceApp.value] : undefined);
-const activeTheme = computed(() => appearanceApp.value === 'hatady' ? hatadyTheme.value : activeAppearance.value?.theme);
-const homeMode = computed(() => (prefs.theme.value.autoTheme ? store.r.darkMode.value : prefs.theme.value.darkMode) ? 'dark' : 'light');
-const hataskPaletteTheme = computed(() => lookShell.value ? undefined : homeAppearance.value ? prefs.theme.value.theme : appearanceApp.value === 'hatask' ? activeAppearance.value?.theme ?? (prefs.theme.value.theme === 'christmas' ? 'akatsuki' : prefs.theme.value.theme) : undefined);
-const hataskPaletteMode = computed(() => lookShell.value ? undefined : homeAppearance.value ? homeMode.value : appearanceApp.value === 'hatask' ? appModes.hatask ?? homeMode.value : undefined);
-const brandOnDark = computed(() => lookShell.value ? !isLightHataLook(look.theme()) : appearanceApp.value === 'hatask'
-	? hataskPaletteMode.value === 'dark'
-	: appearanceApp.value === 'hatady' || appearanceApp.value === 'hatafeed'
-		? activeTheme.value === 'dark' || activeTheme.value === 'espresso' || (activeTheme.value === 'hataskey' && store.r.darkMode.value)
-		: homeMode.value === 'dark');
-const themeClasses = computed(() => appearanceApp.value === 'hatady' || appearanceApp.value === 'hatafeed' ? 'hatady-scope' : '');
+// 段階⑥：ダーク連動のときは、シェルの見出し・重ねる窓も Hatady の表示と同じく暗くする（HataFeed は Hatask のテーマそのもの）
+// 旗鯖fork(2026-11-19 利用者の指示): Hatady・HataFeed から開いた通知の画面は、見出しも含めてそのアプリの色にする
+const noticeThemed = computed(() => location.value.view === 'notifications' && noticeHyTheme.value != null);
+const HY_AS_LOOK_VARS: Record<string, string> = { '--hl-bg': 'var(--hy-bg)', '--hl-panel': 'var(--hy-surface)', '--hl-panel2': 'var(--hy-soft)', '--hl-line': 'var(--hy-border)', '--hl-line2': 'var(--hy-border)', '--hl-text': 'var(--hy-ink)', '--hl-sub': 'var(--hy-ink)', '--hl-muted': 'var(--hy-muted)', '--hl-accent': 'var(--hy-accent)', '--hl-on-accent': 'var(--hy-on-accent)', '--hl-accent-soft': 'color-mix(in srgb, var(--hy-accent) 16%, transparent)', '--hl-accent-fill': 'var(--hy-accent)', '--hl-bg-image': 'none' };
+const activeTheme = computed(() => noticeThemed.value ? noticeHyTheme.value ?? undefined : appearanceApp.value === 'hatady' && !lookShell.value ? hataDarkSyncedTheme(hatadyTheme.value, darkSync.value) : activeAppearance.value?.theme);
+// Hatady・HataFeed の見出しは、そのアプリのテーマ（ダーク連動の差し替えを含む）が暗いときに白抜き
+const brandOnDark = computed(() => !noticeThemed.value && lookShell.value ? !isLightHataLook(look.theme()) : activeTheme.value === 'dark' || activeTheme.value === 'espresso' || (activeTheme.value === 'hataskey' && store.r.darkMode.value));
+const themeClasses = computed(() => !lookShell.value || noticeThemed.value ? 'hatady-scope' : '');
 const shellStyle = computed(() => {
+	if (noticeThemed.value) return HY_AS_LOOK_VARS;
 	if (lookShell.value) return hataLookVars(look.theme());
 	const vars = activeAppearance.value?.cssVars;
 	if (!vars || appearanceApp.value !== 'hatask') return vars;
@@ -1121,6 +1554,7 @@ function resetHomeScrollOnEntry() {
 }
 
 function deactivateShell() {
+	awaitingWelcomeDecision = false;
 	shellActive.value = false;
 	unregisterNoticeSurface();
 	noticeHovered.value = false;
@@ -1168,17 +1602,28 @@ onActivated(() => {
 	// 初回の onActivated（shellActive が true のまま）では何もしない。KeepAlive から戻ったときだけ Welcome をやり直す。
 	const returning = !shellActive.value;
 	shellActive.value = true; registerNoticeSurface(); applyLocation(router.getCurrentFullPath()); resetHomeScrollOnEntry();
-	if (returning) startWelcome();
+	if (returning && !leftFromShell) startWelcome();
+	else if (returning) caseMode.value = 'tabs';
+	leftFromShell = false;
 });
 onDeactivated(deactivateShell);
-onBeforeUnmount(() => { reducedMedia?.removeEventListener?.('change', onReducedChange); window.removeEventListener('focus', onFocus); window.removeEventListener('resize', syncShellSize); shellSizeObserver?.disconnect(); window.clearTimeout(noticeGlowTimer); releaseFeedNotice(); releaseNoticeReceiver(); deactivateShell(); });
+onBeforeUnmount(() => { reducedMedia?.removeEventListener?.('change', onReducedChange); window.removeEventListener('focus', onFocus); window.removeEventListener('resize', syncShellSize); shellSizeObserver?.disconnect(); noticeOutlineObserver?.disconnect(); window.clearTimeout(noticeGlowTimer); releaseFeedNotice(); releaseNoticeReceiver(); deactivateShell(); });
 applyLocation(router.getCurrentFullPath());
-definePage(() => ({ title: brandLabel.value, icon: 'ti ti-sparkles', hataApp: brandApp.value, hideHeader: true }));
+// Hatask 統合: HataGoes の画面は Hatask の名前とロゴで出す（デッキの窓の題名もこれ）。
+definePage(() => ({ title: brandLabel.value, icon: 'ti ti-sparkles', hataApp: brandApp.value === 'hatagoes' ? 'hatask' : brandApp.value, hideHeader: true }));
 // Embedded pages keep their own metadata, but only this shell owns the outer title.
 provideMetadataReceiver(() => undefined);
 </script>
 
 <style lang="scss" src="../components/hatask/hatask-themes.scss"></style>
+<style>
+/* 旗鯖fork(2026-11-18): Hatask・Hatady・HataFeed のタブを移るときの画面全体のクロスフェード（switchAppSmoothly）。色が溶けるように少しゆっくり */
+html:active-view-transition-type(hatask-tab)::view-transition-old(root),
+html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
+	animation-duration: 420ms;
+	animation-timing-function: cubic-bezier(0.2, 0.75, 0.2, 1);
+}
+</style>
 <style module>
 @font-face { font-family: 'Righteous'; font-style: normal; font-weight: 400; font-display: swap; src: url('/client-assets/Righteous-Regular.woff2') format('woff2'); }
 .shell { --hg-case: var(--case-radius, 999px); --hg-radius: var(--card-radius, 24px); --hg-button: var(--control-radius, 999px); position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; color: var(--fg, var(--MI_THEME-fg)); background: var(--bg-image, none), var(--bg, var(--MI_THEME-bg)); container-type: inline-size; transition: background-color 240ms ease, color 240ms ease; }
@@ -1283,6 +1728,10 @@ provideMetadataReceiver(() => undefined);
 .actions { display: flex; align-items: center; justify-content: flex-end; }
 .actions > button { position: relative; }
 .actions .createButton { background: var(--accent); color: var(--on-accent, var(--MI_THEME-fgOnAccent)); }
+.actions .createButton > i { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+/* 開いているあいだは＋が×になる（Hatask の見出しの＋と同じ） */
+.actions .createButton[data-open='true'] > i { transform: rotate(45deg); }
+.shell[data-motion='false'] .actions .createButton > i { transition: none; }
 .shell[data-hatask-theme='kashin'] :is(.createButton, .mobileCreate) { color: #fff; }
 .screenNav { position: relative; z-index: 5; isolation: isolate; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 2px 24px 14px; border-radius: min(var(--hg-case), 26px); }
 .screenNav[data-hatady='true'] {
@@ -1326,32 +1775,37 @@ provideMetadataReceiver(() => undefined);
 .body { position: relative; z-index: 0; display: flex; flex: 1; min-height: 0; }
 .content { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .common, .appPane { flex: 1; min-height: 0; overflow: auto; }
+/* 段階①b: PC で Hatask の画面を開いたときは、中身を1枚のパネルにする（キャンバス MergedPC の広がったパネル） */
+/* デッキの窓では幅にかかわらず、アプリの切り替えを上部に置く。 */
+.shell[data-window='true'] .mobileDock { display: none !important; }
+/* 旗鯖fork(2026-11-18 利用者の指摘): デッキの窓は下のナビを出さないので、見出しが狭い配置（850px 以下）になっても
+   アプリの切り替え（appsSlot）を消さない。前は Hatady・HataFeed を選ぶと消えたまま戻れなくなっていた。
+   窓の中は HataFeed もスマホの「ロゴを真ん中に置く」見出し（data-centered-brand）にせず、Hatady と同じ1段（×・ロゴ・切り替え・ボタン）にする */
+@container (max-width: 850px) {
+	.shell[data-window='true'] .header .appsSlot { display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+}
+.shell[data-window='true'] .lookHeader { flex-wrap: nowrap; padding: 10px 14px 6px; }
+.shell[data-window='true'] .lookCenter { order: 0; flex: 0 1 auto; }
+.shell[data-window='true'] .content[data-panel='true'] { margin: 4px 12px 12px; }
+.content[data-panel='true'] { margin: 4px 32px 16px; overflow: hidden; border: 1px solid var(--hl-line); border-radius: 20px; background: var(--hl-panel); }
+.panelBar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid var(--hl-line); color: var(--hl-text); }
+.panelActions { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* 旗鯖fork(2026-11-19 利用者の指示): 題名の帯が太すぎたので細くする（73px → 47px。上下の余白 14px → 6px、← とホームのボタン 44px → 34px、題名 20px → 17px） */
+.panelBar .lookIcon { width: 34px; height: 34px; }
+.panelTitle { margin: 0; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Righteous, sans-serif !important; font-weight: 400 !important; font-synthesis: none; font-size: 17px; letter-spacing: 0.02em; }
 .homeScroll { container: hatagoes-home / size; }
 .mobileNav { display: none; }
 .mobileDock, .mobileCreate { display: none; }
-.mobileDock[data-christmas='true'] { z-index: 5; }
-.shell[data-christmas='true'] :is(.apps, .mobileNav) {
-	--winter-snow-top: #fffefa;
-	--winter-snow-bottom: #dce8e9;
-	--winter-snow-edge: #a5bbc65e;
-	--winter-snow-shadow: #223e5038;
-	--winter-gold: #b48b46;
-	border-color: color-mix(in srgb, var(--winter-gold) 38%, var(--rule));
-	box-shadow: var(--shadow, 0 12px 32px -24px #0004), inset 0 1px 0 #f9e5ac70, inset 0 -1px 0 #a27b2d16, 0 3px 18px -7px #cc9c3e3d;
-}
-.shell[data-christmas='true'][data-hatask-mode='dark'] :is(.apps, .mobileNav) {
-	--winter-snow-top: #f5f9f5;
-	--winter-snow-bottom: #c4d8df;
-	--winter-snow-edge: #7192a578;
-	--winter-snow-shadow: #020e226b;
-	--winter-gold: #e0bc76;
-	box-shadow: var(--shadow, 0 12px 32px -24px #0008), inset 0 1px 0 #f3d48f48, inset 0 -1px 0 #efc77715, 0 3px 20px -6px #e1ac4140;
-}
 .message { padding: 12px 20px; background: var(--surface); border-bottom: 1px solid var(--rule); }
 .allScreens { padding: 24px; }
 .screenGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
 .screenGrid button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 16px; border: 1px solid var(--rule); background: var(--surface); border-radius: var(--hg-radius); }
 .createMenu { width: min(480px, calc(100vw - 32px)); max-height: 80dvh; overflow: auto; padding: 20px; box-sizing: border-box; border-radius: 20px; background: var(--MI_THEME-panel); color: var(--MI_THEME-fg); }
+/* 旗鯖fork(2026-11-24): HataFeed の PC の＋メニュー（キャンバス HataFeedPC。幅 440px） */
+.createMenu[data-feed='true'] { width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 130px); padding: 16px 20px 14px; border: 1px solid var(--hl-line2); border-radius: 20px; background: var(--hl-panel); color: var(--hl-text); box-shadow: 0 18px 44px rgb(0 0 0 / 30%); }
+/* デッキの窓（キャンバス HataFeedDeck）は 600px まで */
+.createMenu[data-feed='true'][data-window='true'] { max-height: min(600px, calc(100vh - 130px)); }
+.createMenu[data-feed='true'][data-mobile='true'] { width: 100%; max-height: none; padding: 18px 14px 12px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .createMenu[data-mobile='true'] { position: relative; inset: auto; width: 100%; max-height: none; overflow: visible; padding: 16px 18px 20px; border-radius: 0; background: transparent; color: var(--fg); }
 .choiceMenu { width: min(420px, calc(100dvw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 24px; box-sizing: border-box; border-radius: var(--hg-radius, 24px); background: var(--surface, var(--MI_THEME-panel)); box-shadow: 0 18px 48px #0004; }
 .choiceMenu h2 { margin: 0 0 18px; font-size: 18px; line-height: 1.4; }
@@ -1505,7 +1959,8 @@ provideMetadataReceiver(() => undefined);
    色は新デザインのテーマ（--hl-*）だけ。動きは Hataskey の「動き」設定と prefers-reduced-motion で止まる（data-motion）。 */
 .shell[data-look='true']:not(:global(.hatady-scope)), .overlayTheme[data-look='true']:not(:global(.hatady-scope)) {
 	--bg: var(--hl-bg);
-	--bg-image: none;
+	/* 段階⑤: オーロラ系統のにじみ（ほかのテーマは none） */
+	--bg-image: var(--hl-bg-image, none);
 	--surface: var(--hl-panel);
 	--fg: var(--hl-text);
 	--fg-2: var(--hl-sub);
@@ -1521,7 +1976,7 @@ provideMetadataReceiver(() => undefined);
 	--case-radius: 999px;
 	--control-radius: 999px;
 }
-.shell[data-look='true'] { transition: background-color 0.5s, color 0.5s, opacity 0.6s cubic-bezier(0.2, 0.75, 0.2, 1), transform 0.6s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.shell[data-look='true'] { background-attachment: fixed; transition: background-color 0.5s, color 0.5s, opacity 0.6s cubic-bezier(0.2, 0.75, 0.2, 1), transform 0.6s cubic-bezier(0.2, 0.75, 0.2, 1); }
 .shell[data-exiting='true'] { opacity: 0; transform: scale(0.985); pointer-events: none; }
 
 .lookHeader { position: relative; z-index: 6; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 16px; width: 100%; max-width: none; min-height: 52px; margin: 0 auto; padding: 14px 32px 8px; color: var(--hl-text); }
@@ -1529,36 +1984,112 @@ provideMetadataReceiver(() => undefined);
 .lookRight { display: flex; flex: 1 1 0; align-items: center; justify-content: flex-end; gap: 8px; min-width: max-content; }
 /* 左右はボタンの幅より縮めず、足りないときは真ん中の入れ物が縮んでタブを横に送る（重ならない） */
 .lookCenter { position: relative; display: flex; flex: 0 1 auto; align-items: flex-start; gap: 8px; min-width: 0; height: 54px; }
-.lookBrand { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font-family: Righteous, sans-serif !important; font-weight: 400 !important; font-synthesis: none; font-size: 22px; letter-spacing: 0.02em; white-space: nowrap; }
-.lookBrand > span { overflow: hidden; text-overflow: ellipsis; }
+.mobileComposeSlot { display: contents; }
+/* 旗鯖fork(2026-11-19): Hatady・HataFeed から開いた通知の画面は、そのアプリの色（--hy-*）を新しいテーマの名前（--hl-*）に写して使う */
+.noticeHy { --hl-bg: var(--hy-bg); --hl-panel: var(--hy-surface); --hl-panel2: var(--hy-soft); --hl-line: var(--hy-border); --hl-line2: var(--hy-border); --hl-text: var(--hy-ink); --hl-sub: var(--hy-ink); --hl-muted: var(--hy-muted); --hl-accent: var(--hy-accent); --hl-on-accent: var(--hy-on-accent); --hl-accent-soft: color-mix(in srgb, var(--hy-accent) 16%, transparent); --hl-accent-fill: var(--hy-accent); --hl-bg-image: none; background: var(--hy-bg); color: var(--hy-ink); }
+.lookTitleBrand { display: inline-flex; align-items: center; justify-content: center; gap: 4px; overflow: visible; }
+.lookTitleWord { font-size: inherit; }
 .lookTitle { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-family: Righteous, sans-serif; font-weight: 400; font-synthesis: none; font-size: 19px; line-height: 1; letter-spacing: 0.02em; }
 .lookIcon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); font: inherit; cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1), background-color 0.25s, color 0.25s; }
 .lookLeft .lookIcon { color: var(--hl-text); }
 .lookRing { border: 1px solid var(--hl-line); }
 .lookIcon:hover { background: var(--hl-accent-soft); color: var(--hl-text); }
-.lookIcon:active, .lookPost:active, .lookTab:active, .lookNav > button:active, .lookCreate:active { transform: scale(0.95); }
+.lookIcon:active, .lookTab:active, .lookNav > button:active, .lookCreate:active { transform: scale(0.95); }
 .lookIcon[aria-current='page'] { color: var(--hl-accent); }
 .lookIcon > i { font-size: 20px; }
 .lookBadge { position: absolute; top: 4px; right: 2px; box-sizing: border-box; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: var(--hl-accent); color: var(--hl-on-accent); font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; }
-.lookPost { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 20px 0 16px; border: 0; border-radius: 999px; background: var(--hl-accent); color: var(--hl-on-accent); font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1), opacity 0.25s; }
-.lookPost:hover { opacity: 0.92; }
-/* PC の作成の＋。ホームでは「投稿する」の隣なので輪だけ、Hatask では塗りつぶし（投稿するが無いぶん目立たせる） */
-.lookPcCreate { border: 1px solid var(--hl-line); color: var(--hl-text); }
-.lookPcCreate[data-mode='hatask'] { border: 0; background: var(--hl-accent); color: var(--hl-on-accent); }
-.lookPcCreate[data-mode='hatask']:hover { background: var(--hl-accent); color: var(--hl-on-accent); opacity: 0.92; }
-.lookPcCreate > svg { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
-.lookPcCreate[data-open='true'] > svg { transform: rotate(45deg); }
-:is(.lookIcon, .lookPost, .lookBrand, .lookTab, .lookNav > button, .lookCreate, .lookConfirm button, .lookDayTabs > button):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+.lookPcCreate { border: 0; background: var(--hl-accent-fill, var(--hl-accent)); color: var(--hl-on-accent); }
+.lookPcCreate:hover { background: var(--hl-accent-fill, var(--hl-accent)); color: var(--hl-on-accent); opacity: 0.92; }
+.lookPcCreate > :is(svg, i) { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.lookPcCreate[data-open='true'] > :is(svg, i) { transform: rotate(45deg); }
+/* 旗鯖fork(2026-11-19 利用者の指示): 見出しの左右のボタンは Hatady・HataFeed と同じ大きさ・太さ・間隔にそろえる
+   （右は 50×44px のボタンを間を空けずに並べ、Tabler の 20px のアイコン、文字の色。左の ✕ ・← は枠なしの 36×44px） */
+.lookHeader:not([data-narrow='true']) .lookRight { gap: 0; }
+.lookHeader:not([data-narrow='true']) .lookRight > .lookIcon { width: 50px; height: 44px; color: var(--hl-text); }
+.lookHeader:not([data-narrow='true']) .lookRight > .lookPcCreate { color: var(--hl-on-accent); }
+.lookHeader .lookIcon > i { font-size: 20px; line-height: 1; }
+.lookHeader .lookEdge { width: 36px; height: 44px; border: 0; color: var(--hl-text); }
+
+/* 旗鯖fork(2026-11-24): HataFeed の PC の見出し（キャンバス HataFeedPC）。高さ 56px・左右 28px。左は間 10px、右のボタンは 44px・間 4px・線は sub。
+   × は細い線の丸（44px）、プロジェクトは地のある丸い札（旗・名前・▼）。押すと少し縮む（キャンバスの .hg-press） */
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']):not([data-narrow='true']) { padding: 14px 28px 0; }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']):not([data-narrow='true']) .lookLeft { gap: 10px; }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookCenter { height: 56px; }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookLeft > .lookRing { width: 44px; height: 44px; color: var(--hl-text); }
+/* 旗鯖fork(2026-11-27 段階8g の実機): スマホの Hatady はロゴを × のすぐ右（キャンバス HatadyMobile）。真ん中に置くと右の4つ（横断検索・「…」・じぶん）に重なった（390px で 6px・320px で 40px） */
+/* 見出しの列の割り振り（× ｜ ロゴ ｜ 右の4つ）は下の @container の中。ここは題名を左に寄せるだけ */
+.lookHeader[data-mode='hatady'][data-narrow='true'] .lookTitle { min-width: 0; text-align: left; }
+.lookHeader[data-mode='hatady'][data-narrow='true'] .dyActions { gap: 6px; }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']):not([data-narrow='true']) .lookRight { gap: 4px; }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookRight > .lookIcon { width: 44px; height: 44px; color: var(--hl-sub); }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookIcon { transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1), background-color 0.25s, color 0.25s, opacity 0.25s; }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookRight > .lookPcCreate { color: var(--hl-on-accent); }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookPcCreate > svg { transition: transform 0.3s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.lookCase:is([data-app='hatafeed'], [data-app='hatady']) { min-height: 56px; padding: 5px; border-radius: 28px; }
+/* 旗鯖fork(2026-11-26 段階8): Hatady の PC（キャンバス HatadyPC）。左右は 56px の段の真ん中、真ん中のカプセルは2段目の分だけ下へ伸びる */
+.lookHeader[data-mode='hatady']:not([data-narrow='true']) { align-items: flex-start; }
+.lookHeader[data-mode='hatady']:not([data-narrow='true']) :is(.lookLeft, .lookRight) { height: 56px; }
+.lookHeader[data-mode='hatady'] .lookCenter { height: auto; min-height: 56px; }
+.lookCase[data-app='hatady'] { border-radius: 28px; }
+.dyRow2 { display: block; }
+.dyRow2:empty { display: none; }
+.dyPop { position: absolute; inset: 0; z-index: 40; pointer-events: none; }
+.dyPop > * { pointer-events: auto; }
+.dyActions { display: flex; align-items: center; gap: 4px; }
+.dyActions:empty { display: none; }
+/* スマホの見出し（キャンバス HataFeedMobile）。題名は 19px の Righteous、検索は右から伸びて見出しを覆う */
+.feedTitle { padding: 8px 4px; border: 0; border-radius: 10px; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.feedHeaderHost { display: flex; }
+.feedSearchRoom { flex: none; width: 44px; height: 44px; }
+.feedSearch { position: absolute; top: 10px; right: 54px; z-index: 3; box-sizing: border-box; width: 44px; height: 44px; display: flex; align-items: center; overflow: hidden; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--hl-sub); transition: width 0.45s cubic-bezier(0.2, 0.75, 0.2, 1), opacity 0.3s; }
+.feedSearch[data-open='true'] { width: calc(100% - 68px); border-color: var(--hl-accent); background: var(--hl-panel); box-shadow: 0 8px 24px rgb(0 0 0 / 25%); }
+.feedSearch > input { flex: 1; min-width: 0; height: 42px; padding: 0 0 0 16px; border: 0; outline: none; background: transparent; color: var(--hl-text); font: inherit; font-size: 15px; }
+.feedSearch > button { flex: none; width: 42px; height: 42px; padding: 0; margin-left: auto; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+:is(.feedTitle, .feedSearch > button):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: -2px; }
+/* 入れ物は中身（2タブと「アクションが必要です」）の高さに合わせて伸び、下の本文も同じ速さで下がる */
+.lookCaseRow[data-feed='true'] { height: auto; min-height: 50px; margin: 0 16px 8px; }
+/* 旗鯖fork(2026-11-27 段階8g): スマホの Hatady の2段目。入れ物の地と枠は出さない（タブのカプセル・通知・＋がそれぞれ自分の形。キャンバス HatadyMobile）。閉じる確認のときはいつもの入れ物 */
+.lookCaseRow[data-hatady='true'] { height: auto; min-height: 44px; margin: 0 10px 8px; }
+.lookCaseRow[data-hatady='true'] > .lookMobileCase[data-mode='tabs'] { padding: 0; border-color: transparent; background: transparent; }
+.dyRowMobile { display: block; }
+.lookCaseRow[data-feed='true'] > .lookMobileCase { transition: border-color 0.4s, border-radius 0.5s cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 0.5s; }
+.lookCaseRow[data-feed='true'] > .lookMobileCase[data-mode='tabs']:has([data-feed-action='open']) { border-color: var(--hl-accent); border-radius: 26px; box-shadow: 0 16px 40px rgb(0 0 0 / 30%); }
+.feedOverlay { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.feedProject { flex: none; display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 44px; min-width: 0; padding: 0 12px; border: 1px solid var(--hl-line); border-radius: 999px; background: var(--hl-panel); color: var(--hl-text); font: inherit; cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.feedProject > b { font-size: 14px; white-space: nowrap; }
+.feedProjectFlag { flex: none; color: var(--hl-accent); }
+.feedProjectChevron { flex: none; color: var(--hl-muted); }
+.feedNav { position: relative; display: flex; align-items: center; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.feedNav::-webkit-scrollbar { display: none; }
+.feedApp { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1), color 0.25s, opacity 0.25s; }
+.feedDivider { flex: none; width: 1px; height: 26px; margin: 0 6px; background: var(--hl-line2); }
+.feedLogo { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 44px; color: var(--hl-accent); }
+/* 画面タブ（キャンバスの .hf-tab）。選ぶと地が塗られ、左右の余白が開く（名前の出入りは HataTabLabel） */
+.feedTab { position: relative; flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; height: 44px; min-width: 44px; padding: 0 11.5px; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color 0.4s cubic-bezier(0.2, 0.75, 0.2, 1), color 0.4s, padding 0.45s cubic-bezier(0.2, 0.75, 0.2, 1), transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.feedTab[aria-current='page'] { padding: 0 18px 0 13px; background: var(--hl-accent-fill, var(--hl-accent)); color: var(--hl-on-accent); }
+/* キャンバスの .hg-press：ホバーで少し薄く、押すと縮む（地の色は変えない） */
+:is(.feedApp, .feedTab, .feedProject):hover, .lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookIcon:hover { opacity: 0.92; }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookIcon:not(.lookPcCreate):hover { background: transparent; color: var(--hl-sub); }
+.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookLeft > .lookRing:hover { color: var(--hl-text); }
+.feedApp:active, .feedTab:active, .feedProject:active { transform: scale(0.95); }
+:is(.feedProject, .feedApp, .feedTab):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+.shell[data-motion='false'] :is(.feedTab, .feedApp, .feedProject) { transition: none; }
+@media (prefers-reduced-motion: reduce) { :is(.feedTab, .feedApp, .feedProject) { transition: none; } }
+:is(.lookIcon, .lookTab, .lookNav > button, .lookCreate, .lookConfirm button, .lookDayTabs > button):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
 
 /* タブの入れ物。開いたときに Welcome で手を振り、通知が来ると下へ伸びる（キャンバスの .hg-case） */
 .lookCase { position: relative; isolation: isolate; display: flex; flex-direction: column; box-sizing: border-box; flex: 0 1 auto; min-width: 0; min-height: 54px; padding: 4px; border: 1px solid var(--hl-line); border-radius: 27px; background: var(--hl-panel); transition: width 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), border-radius 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 0.52s; }
 .lookCase[data-notice='true'], .lookMobileCase[data-notice='true'], .lookMobileCase[data-mode='confirm'] { border-radius: 26px; box-shadow: 0 16px 36px #00000052; }
 .lookWelcome { display: flex; align-items: center; justify-content: center; gap: 10px; height: 44px; padding: 0 28px; font-family: Righteous, sans-serif; font-synthesis: none; font-size: 18px; letter-spacing: 0.03em; white-space: nowrap; }
-.lookTabs { display: flex; gap: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.lookTabs { position: relative; isolation: isolate; display: flex; gap: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.lookTabs > .activePill { z-index: -1; border-radius: 999px; background: var(--hl-accent-fill, var(--hl-accent)); }
+.lookTabs[data-pill-ready='true'] > .lookTab[aria-current='page'] { background: transparent; }
+.shell[data-motion='false'] .activePill { transition: none; }
+.apps > button > svg[data-shell-icon='apps'] { flex: none; transform: scale(1.4); }
 .lookTabs::-webkit-scrollbar, .lookScreens::-webkit-scrollbar { display: none; }
 .lookTab { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; height: 44px; min-width: 44px; min-height: 0; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1), background-color 0.4s, color 0.4s; }
 .lookTab:hover { color: var(--hl-text); }
-.lookTab[aria-current='page'] { background: var(--hl-accent); color: var(--hl-on-accent); }
+.lookTab[aria-current='page'] { background: var(--hl-accent-fill, var(--hl-accent)); color: var(--hl-on-accent); }
 /* アイコンだけのタブは44pxの正方形。選んでいるタブだけ名前を足して伸びる（Hatady・HataFeed の画面タブと同じ） */
 .lookTab[aria-current='page'] { padding: 0 16px 0 12px; }
 .lookTab > i { font-size: 18px; }
@@ -1569,25 +2100,19 @@ provideMetadataReceiver(() => undefined);
 .lookWord { font-family: Righteous, sans-serif !important; font-weight: 400 !important; font-synthesis: none; font-size: 15px; letter-spacing: 0.02em; }
 .lookTemporary:not([aria-current='page']) { outline: 1px dashed var(--hl-accent); outline-offset: -2px; }
 
-/* Hatask を開いているとき、画面タブの横にほかの行き先（ホーム・Hatady・HataFeed）の入れ物が伸びて出る */
-.lookSide { flex: none; display: grid; grid-template-columns: 0fr; margin-right: -8px; opacity: 0; transition: grid-template-columns 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), margin-right 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), opacity 0.35s ease; }
-.lookSide[data-open='true'] { grid-template-columns: 1fr; margin-right: 0; opacity: 1; }
-.lookSide > div { min-width: 0; overflow: hidden; }
-.lookSideCase { display: flex; gap: 2px; box-sizing: border-box; height: 54px; padding: 4px; border: 1px solid var(--hl-line); border-radius: 27px; background: var(--hl-panel); }
-.lookSideCase > .lookTab { padding: 0; }
-
 /* スマホ：見出しの下の入れ物（ホームは Today / Timeline、Hatask は画面タブ。閉じる確認と通知もここ） */
 .lookCaseRow { position: relative; z-index: 8; flex-shrink: 0; height: 54px; margin: 4px 16px 0; }
+.appsCarouselRow { flex-shrink: 0; margin: 6px 16px 4px; }
 .lookMobileCase { position: relative; isolation: isolate; box-sizing: border-box; padding: 4px; border: 1px solid var(--hl-line); border-radius: 25px; background: var(--hl-panel); color: var(--hl-text); transition: border-radius 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 0.52s; }
 .lookMobileCase .lookWelcome { height: 40px; padding: 0; }
 .lookConfirm { display: flex; flex-direction: column; gap: 10px; overflow: hidden; padding: 8px 6px 4px; }
 .lookConfirm p { margin: 0; text-align: center; font-size: 15px; font-weight: 700; }
 .lookConfirm > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .lookConfirm button { height: 44px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; font-size: 14px; cursor: pointer; }
-.lookConfirm .lookConfirmPrimary { border: 0; background: var(--hl-accent); color: var(--hl-on-accent); font-weight: 700; }
+.lookConfirm .lookConfirmPrimary { border: 0; background: var(--hl-accent-fill, var(--hl-accent)); color: var(--hl-on-accent); font-weight: 700; }
 .lookDayTabs { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.lookDayPill { position: absolute; inset: 0 auto 0 0; width: 50%; border-radius: 999px; background: var(--hl-accent); transition: transform 0.5s cubic-bezier(0.2, 0.75, 0.2, 1); }
-.lookDayPill[data-tab='timeline'] { transform: translateX(100%); }
+.lookDayPill { position: absolute; inset: 0 auto 0 0; width: 50%; border-radius: 999px; background: var(--hl-accent-fill, var(--hl-accent)); transition: transform 0.5s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.lookDayPill:is([data-tab='timeline'], [data-tab='hataskey']) { transform: translateX(100%); }
 .lookDayTabs > button { position: relative; z-index: 1; height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); font-family: Righteous, sans-serif !important; font-synthesis: none; font-size: 15px; letter-spacing: 0.02em; cursor: pointer; transition: color 0.45s; }
 .lookDayTabs > button[aria-pressed='true'] { color: var(--hl-on-accent); }
 .lookDayWord { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 70px; height: 24px; }
@@ -1606,10 +2131,15 @@ provideMetadataReceiver(() => undefined);
 .lookNav > button[aria-current='page'] { color: var(--hl-accent); }
 .lookNav > button > .lookWord { font-size: 11px; }
 .lookCreateSlot { display: flex; justify-content: center; }
-.lookCreate { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 999px; background: var(--hl-accent); color: var(--hl-on-accent); cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.lookCreate { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 999px; background: var(--hl-accent-fill, var(--hl-accent)); color: var(--hl-on-accent); cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1); }
 .lookCreate > svg { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 .lookCreate[data-open='true'] > svg { transform: rotate(45deg); }
-.mobileDock[data-create-expanded='true'] .lookNav { border-top-color: transparent; border-radius: 0 0 28px 28px; }
+/* 旗鯖fork(2026-11-20 利用者の指摘): 作成のケース・投稿欄とつながっているあいだは、ナビの上向きの影を消す（ケースの下端に暗い帯＝境目が出ていた） */
+.mobileDock[data-feed='true'] { transition: margin 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), border-radius 0.52s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.mobileDock[data-feed='true'][data-create-expanded='true'] { margin-inline: 8px; margin-bottom: max(8px, env(safe-area-inset-bottom)); }
+.shell[data-motion='false'] :is(.mobileDock[data-feed='true'], .feedSearch) { transition: none; }
+.mobileDock[data-create-expanded='true'] .lookNav { border-top-color: transparent; border-radius: 0 0 28px 28px; box-shadow: none; }
+.mobileDock[data-compose-ring='true'] .lookNav { border-color: var(--hg-compose-ring-color); border-width: var(--hg-compose-ring-width); border-top-width: 0; }
 
 /* 動き（data-motion が false のときは止める） */
 .shell[data-motion='true'] .lookHeader { animation: lookFade 0.5s cubic-bezier(0.2, 0.75, 0.2, 1) both; }
@@ -1621,20 +2151,17 @@ provideMetadataReceiver(() => undefined);
 .shell[data-motion='true'] .lookWordIn { animation: lookWordIn 0.8s cubic-bezier(0.2, 0.75, 0.2, 1) both; }
 .shell[data-motion='true'] .lookDayWord .lookWordIn { animation-duration: 1.1s; }
 .shell[data-motion='true'] .lookNav { animation: lookRise 0.72s cubic-bezier(0.2, 0.75, 0.2, 1) 0.2s both; }
-.shell[data-motion='false'] :is(.lookCase, .lookMobileCase, .lookSide, .lookTab, .lookIcon, .lookPost, .lookDayPill, .lookDayTabs > button, .lookNav, .lookNav > button, .lookCreate, .lookCreate > svg, .lookPcCreate > svg) { transition: none; }
+.shell[data-motion='false'] :is(.lookCase, .lookMobileCase, .lookTab, .lookIcon, .lookDayPill, .lookDayTabs > button, .lookNav, .lookNav > button, .lookCreate, .lookCreate > svg, .lookPcCreate > svg) { transition: none; }
 .shell[data-look='true'][data-motion='false'] { transition: none; }
 @keyframes lookFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes lookRise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes lookSettle { from { opacity: 0; transform: scale(0.96); filter: blur(2px); } to { opacity: 1; transform: none; filter: blur(0); } }
 @keyframes lookOpen { from { max-height: 40px; } to { max-height: 120px; } }
+/* 旗鯖fork(2026-11-26 利用者の指摘): 入れ物が左右に傾いて揺れる動き（±2.4°）は外し、ふわっと現れるだけにする。手の振り（lookHand）は残す */
 @keyframes lookWelcome {
-	0% { opacity: 0; transform: translateY(-8px) scale(0.9) rotate(0deg); }
-	16% { opacity: 1; transform: translateY(0) scale(1.02) rotate(0deg); }
-	30% { transform: scale(1) rotate(-2.4deg); }
-	44% { transform: rotate(2deg); }
-	58% { transform: rotate(-1.4deg); }
-	72% { transform: rotate(0.8deg); }
-	86%, 100% { opacity: 1; transform: none; }
+	0% { opacity: 0; transform: translateY(-8px) scale(0.9); }
+	16% { opacity: 1; transform: translateY(0) scale(1.02); }
+	30%, 100% { opacity: 1; transform: none; }
 }
 @keyframes lookHand {
 	0%, 100% { transform: rotate(0deg); }
@@ -1657,13 +2184,61 @@ provideMetadataReceiver(() => undefined);
 }
 
 @container (min-width: 851px) and (max-width: 1180px) {
-	.lookHeader { flex-wrap: wrap; row-gap: 8px; }
-	.lookCenter { order: 3; flex: 1 0 100%; justify-content: center; }
+	.lookHeader { gap: 8px; padding-inline: 16px; }
+	.lookLeft, .lookRight { gap: 4px; }
+}
+@container (max-width: 820px) {
+	.lookHeader[data-narrow='false'] { gap: 6px; padding-inline: 12px; }
+	.lookHeader[data-narrow='false'] :is(.lookLeft, .lookRight) { gap: 2px; }
+	.lookHeader[data-narrow='false'] .lookIcon { width: 36px; }
+	.lookTabs > .lookTab { padding-inline: 7px; gap: 4px; }
+	.lookTabs > .lookTab > svg { width: 20px; height: 20px; }
+	.lookTabs > .lookTab > .lookWord { font-size: 13px; }
+}
+/* 旗鯖fork(2026-11-24): HataFeed の狭い見出し（キャンバス HataFeedDeck。デッキの窓と、狭い PC）。
+   プロジェクトは旗と▼だけ（名前はカーソルを合わせると出る）、ボタンとタブは 40px、ナビの高さは 50px */
+@container (max-width: 1000px) {
+	.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']):not([data-narrow='true']) { gap: 10px; padding: 10px 12px 8px; }
+	.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']):not([data-narrow='true']) .lookLeft { gap: 10px; }
+	.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']):not([data-narrow='true']) .lookCenter { height: 50px; }
+	.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']):not([data-narrow='true']) :is(.lookRight > .lookIcon, .lookLeft > .lookRing) { width: 40px; height: 40px; }
+	.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookCase:is([data-app='hatafeed'], [data-app='hatady']) { min-height: 50px; padding: 4px; border-radius: 25px; }
+	.lookHeader:is([data-mode='hatafeed'], [data-mode='hatady']) .lookCase:is([data-app='hatafeed'], [data-app='hatady'])[data-notice='true'] { border-radius: 26px; }
+	.feedProject { height: 40px; padding: 0 10px; }
+	.feedProject > b { display: none; }
+	.feedApp { width: 40px; height: 40px; }
+	.feedLogo { width: 32px; height: 40px; }
+	.feedTab { height: 40px; min-width: 40px; padding: 0 9.5px; }
+	.feedTab[aria-current='page'] { padding: 0 16px 0 11px; }
+}
+@container (max-width: 615px) {
+	.shell[data-window='true'] .lookHeader { flex-wrap: wrap; }
+	.shell[data-window='true'] .lookCenter { order: 1; flex: 1 0 100%; justify-content: center; }
+	.shell[data-window='true'] .header { flex-wrap: wrap; }
+	.shell[data-window='true'] .header .appsSlot { order: 1; flex: 1 0 100%; }
+	.shell[data-window='true'] .appsSlot .apps { width: fit-content; margin-inline: auto; }
+}
+@container (max-width: 420px) {
+	.lookTabs > .lookTab { flex-direction: column; gap: 0; padding-inline: 6px; font-size: 11px; }
+	.lookTabs > .lookTab > .lookWord { font-size: 11px; }
+	.shell[data-window='true'] .apps > button { flex-direction: column; min-width: 0; gap: 2px; padding: 4px 6px; font-size: 11px; }
 }
 @container (max-width: 850px) {
 	.lookHeader[data-narrow='true'] { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0; min-height: 0; padding: 10px 10px 4px; }
 	.lookHeader[data-narrow='true'] :is(.lookLeft, .lookRight) { flex: none; gap: 0; }
 	.lookHeader[data-narrow='true'] .lookRight { justify-self: end; }
+	/* 旗鯖fork(2026-11-25): HataFeed は右が3つ・左が「!」を入れて2つ。狭いときは題名を寄せて、ボタンと重ねない */
+	.lookHeader[data-narrow='true'][data-mode='hatafeed'] { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+	/* 旗鯖fork(2026-11-27 段階8g の実機): スマホの Hatady はロゴを × のすぐ右（キャンバス HatadyMobile）。左右を同じ幅にして真ん中に置くと、右の4つに重なった（390px で 6px・320px で 40px） */
+	.lookHeader[data-narrow='true'][data-mode='hatady'] { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; }
 	.mobileDock .lookNav { display: grid; }
+}
+/* 幅320px前後：HataFeed の見出しのボタンを 40px にして、題名と重ねない */
+@container (max-width: 345px) {
+	.lookHeader[data-narrow='true'][data-mode='hatafeed'] :is(.lookLeft, .lookRight) > .lookIcon { width: 40px; }
+	.lookHeader[data-narrow='true'][data-mode='hatafeed'] .feedSearchRoom { width: 40px; }
+	.lookHeader[data-narrow='true'][data-mode='hatafeed'] .feedSearch:not([data-open='true']) { right: 50px; width: 40px; }
+	.lookHeader[data-narrow='true'][data-mode='hatafeed'] .feedSearch:not([data-open='true']) > button { width: 38px; }
+	.lookHeader[data-narrow='true'][data-mode='hatafeed'] .feedHeaderHost > * { width: 40px; }
 }
 </style>

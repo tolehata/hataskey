@@ -47,7 +47,7 @@ import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { openingWindowsCount } from '@/os.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { createRouter, mainRouter } from '@/router.js';
-import { isHatagoesIntroPath } from '@/utility/hatagoes-navigation.js';
+import { hatagoesInternalPath } from '@/utility/hatagoes-navigation.js';
 import { analytics } from '@/analytics.js';
 import { DI } from '@/di.js';
 import { prefer } from '@/preferences.js';
@@ -65,6 +65,11 @@ const emit = defineEmits<{
 }>();
 
 const windowRouter = createRouter(props.initialPath);
+// 旗鯖fork(2026-11-25 段階7): 窓の中のリンクから /hatask・/hatafeed へ移るときも、統合した Hatask（シェル）で開く（はじめの住所は os.pageWindow が読み替える）
+const pushWindowByPath = windowRouter.pushByPath.bind(windowRouter);
+const replaceWindowByPath = windowRouter.replaceByPath.bind(windowRouter);
+windowRouter.pushByPath = (fullPath, flag) => pushWindowByPath(hatagoesInternalPath(fullPath) ?? fullPath, flag);
+windowRouter.replaceByPath = fullPath => replaceWindowByPath(hatagoesInternalPath(fullPath) ?? fullPath);
 
 const pageMetadata = ref<null | PageMetadata>(null);
 const windowEl = useTemplateRef('windowEl');
@@ -72,7 +77,6 @@ const _history_ = ref<{ path: string; }[]>([{
 	path: windowRouter.getCurrentFullPath(),
 }]);
 const buttonsLeft = computed(() => {
-	if (isHatagoesIntroPath(windowRouter.currentRef.value._parsedRoute.fullPath)) return [];
 	return _history_.value.length > 1 ? [{
 		icon: 'ti ti-chevron-left',
 		title: i18n.ts.goBack,

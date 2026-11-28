@@ -25,6 +25,7 @@ import { i18n } from '@/i18n.js';
 import MkPostFormDialog from '@/components/MkPostFormDialog.vue';
 import MkWaitingDialog from '@/components/MkWaitingDialog.vue';
 import MkPageWindow from '@/components/MkPageWindow.vue';
+import { hatagoesInternalPath } from '@/utility/hatagoes-navigation.js';
 import MkToast from '@/components/MkToast.vue';
 import MkDialog from '@/components/MkDialog.vue';
 import MkPopupMenu from '@/components/MkPopupMenu.vue';
@@ -262,15 +263,19 @@ function opensMaximizedInWindow(path: string): boolean {
 }
 
 function pageWindowInitialSize(path: string): { width: number; height: number } {
+	// 旗鯖fork: Hatask 統合の段階③。統合した Hatask（シェル）の窓は正方形（キャンバス MergedDeck）。下位画面は今まで通り。
+	if (/^\/hatagoes(\?|#|$)/u.test(path)) return { width: 760, height: 760 };
 	return /^\/hatask(\/|\?|#|$)/u.test(path)
 		? { width: 760, height: 720 }
 		: { width: 500, height: 500 };
 }
 
 export function pageWindow(path: string, options?: { fullscreen?: boolean; initialWidth?: number; initialHeight?: number }) {
-	const initialSize = pageWindowInitialSize(path);
+	// 旗鯖fork: 窓でも /hatask は統合した Hatask（シェル）で開く。窓のルーターはアドレスバーの読み替えを通らないので、ここで内側の住所にする。
+	const target = hatagoesInternalPath(path) ?? path;
+	const initialSize = pageWindowInitialSize(target);
 	const { dispose } = popup(MkPageWindow, {
-		initialPath: path,
+		initialPath: target,
 		fullscreen: options?.fullscreen ?? opensMaximizedInWindow(path),
 		initialWidth: options?.initialWidth ?? initialSize.width,
 		initialHeight: options?.initialHeight ?? initialSize.height,

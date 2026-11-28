@@ -8,7 +8,8 @@
 				:embedded="true" :requestedTab="requestedTab" :requestedScope="requestedScope" :paneActive="active"
 				@tabChange="changeTab" @scopeChange="changeScope" @appearanceChange="emit('appearance', $event)" @exit="emit('exit')"
 			/>
-			<template #fallback><HataAppLoading :app="app" :monochrome="monochrome" :active="active"/></template>
+			<!-- 旗鯖fork(2026-11-26 利用者の指摘): 読み込み中のマークは窓の真ん中（前は窓の左上に出ていた） -->
+			<template #fallback><div :class="$style.fallback"><HataAppLoading :app="app" :monochrome="monochrome" :active="active"/></div></template>
 		</Suspense>
 	</KeepAlive>
 </div>
@@ -21,7 +22,10 @@ import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catal
 import type { HataGoesAppearance, HataGoesBridge, HataGoesTheme } from '@/utility/hatagoes-context.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import { HATA_GOES_HOST, HATA_GOES_THEME } from '@/utility/hatagoes-context.js';
+import { hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
 import { hatadyTheme } from '@/utility/hatady-prefs.js';
+import { defaultHataskHomeLayout, hataDarkSyncedTheme } from '@/utility/hatask-home-layout.js';
+import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import { hatagoesAppForPath, hatagoesPageKey, hatagoesPaneKey, hatagoesTab, withHatagoesTab } from '@/utility/hatagoes-navigation.js';
 import { createRouter } from '@/router.js';
 import { page } from '@/router.definition.js';
@@ -30,7 +34,7 @@ import { $i } from '@/i.js';
 import { readHatagoesDeviceCache, writeHatagoesDeviceCache } from '@/utility/hatasaba-device-prefs.js';
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 
-const props = defineProps<{ app: HatagoesApp; path: string; active: boolean; monochrome?: boolean; appearance?: HataGoesAppearance; launcherApps?: readonly HatagoesCatalogEntry[]; wide?: boolean; hatadyHeaderDate?: HTMLElement | null; hatadyHeaderActions?: HTMLElement | null; hatadyHeaderOverview?: HTMLElement | null; newLook?: HataLookTheme | null }>();
+const props = defineProps<{ app: HatagoesApp; path: string; active: boolean; monochrome?: boolean; appearance?: HataGoesAppearance; launcherApps?: readonly HatagoesCatalogEntry[]; wide?: boolean; hatadyHeaderDate?: HTMLElement | null; hatadyHeaderActions?: HTMLElement | null; hatadyHeaderOverview?: HTMLElement | null; newLook?: HataLookTheme | null; windowed?: boolean; homeLayout?: HataskHomeLayout; saveHomeLayout?: (layout: HataskHomeLayout) => Promise<void>; homeEditing?: boolean; darkSync?: boolean; feedHeader?: HTMLElement | null; feedCase?: HTMLElement | null; feedOverlay?: HTMLElement | null; hatadyLookActions?: HTMLElement | null; hatadyLookRow2?: HTMLElement | null; hatadyLookPop?: HTMLElement | null }>();
 const emit = defineEmits<{
 	navigate: [path: string, replace?: boolean];
 	register: [app: HatagoesApp, bridge: HataGoesBridge];
@@ -42,6 +46,16 @@ const emit = defineEmits<{
 	leave: [path: string];
 	openLauncherScreen: [id: string];
 	openAllApps: [];
+	/** 旗鯖fork: Hatask 統合の段階①b。PC のホーム（HataskNewHome）から、シェルの移動・作成・通知の画面を使う */
+	shellNavigate: [path: string];
+	create: [app: HatagoesApp, kind: string];
+	notifications: [];
+	/** 旗鯖fork(2026-11-20): 作成の面を閉じる（Hatask の予定の作成欄から） */
+	closeCreate: [];
+	/** 旗鯖fork(統合 2026-11-18): アプリの設定をシェルの設定画面で開く */
+	settings: [app: HatagoesApp, section?: string];
+	/** 旗鯖fork: 段階⑥。ホームの列の並べ替えを終える */
+	endHomeEdit: [];
 }>();
 const router = createRouter(props.path);
 const root = ref<HTMLElement>();
@@ -50,9 +64,16 @@ const theme = computed<HataGoesTheme>(() => props.app === 'hatask' ? {
 	hataskTheme: props.appearance?.theme,
 	hataskMode: hataskMode.value,
 	style: props.appearance?.cssVars,
+} : props.app === 'hatafeed' || props.app === 'hatady' ? {
+	// 旗鯖fork(2026-11-25 段階7): HataFeed は Hatask のテーマ。窓やメニューにも、シェルのテーマの変数を渡す
+	// 2026-11-26 段階8: PC の Hatady も。2026-11-27 段階8g: スマホの Hatady も
+	className: 'hatady-scope',
+	hatadyTheme: 'look',
+	style: props.newLook ? { ...hataLookVars(props.newLook) as Record<string, string>, 'color-scheme': isLightHataLook(props.newLook) ? 'light' : 'dark' } : undefined,
 } : {
 	className: 'hatady-scope',
-	hatadyTheme: props.app === 'hatady' ? hatadyTheme.value : props.appearance?.theme,
+	// 段階⑥：ダーク連動のときは、ポップアップも暗い表示にそろえる（保存したテーマは変えない）
+	hatadyTheme: hataDarkSyncedTheme(hatadyTheme.value, props.darkSync === true),
 });
 provide(HATA_GOES_THEME, theme);
 let themeObserver: MutationObserver | undefined;
@@ -81,6 +102,30 @@ provide(HATA_GOES_HOST, {
 	openLauncherScreen: id => emit('openLauncherScreen', id),
 	openAllApps: () => emit('openAllApps'),
 	newLook: computed(() => props.newLook ?? null),
+	windowed: computed(() => props.windowed === true),
+	feed: {
+		header: computed(() => props.app === 'hatafeed' ? props.feedHeader ?? null : null),
+		caseHost: computed(() => props.app === 'hatafeed' ? props.feedCase ?? null : null),
+		overlay: computed(() => props.app === 'hatafeed' ? props.feedOverlay ?? null : null),
+	},
+	hatadyLook: {
+		actions: computed(() => props.app === 'hatady' ? props.hatadyLookActions ?? null : null),
+		row2: computed(() => props.app === 'hatady' ? props.hatadyLookRow2 ?? null : null),
+		pop: computed(() => props.app === 'hatady' ? props.hatadyLookPop ?? null : null),
+		overlay: computed(() => props.app === 'hatady' ? props.feedOverlay ?? null : null),
+	},
+	home: {
+		navigate: path => emit('shellNavigate', path),
+		create: (app, kind) => emit('create', app, kind),
+		notifications: () => emit('notifications'),
+		closeCreate: () => emit('closeCreate'),
+	},
+	openSettings: (app, section) => emit('settings', app, section),
+	homeLayout: computed(() => props.homeLayout ?? defaultHataskHomeLayout()),
+	saveHomeLayout: layout => props.saveHomeLayout?.(layout) ?? Promise.reject(new Error('Home layout cannot be saved here')),
+	homeEditing: computed(() => props.homeEditing === true),
+	endHomeEdit: () => emit('endHomeEdit'),
+	darkSync: computed(() => props.darkSync === true),
 });
 
 const resolved = shallowRef(router.current);
@@ -117,7 +162,8 @@ router.useListener('change', ({ resolved: next }) => {
 	surfaceMotion?.cancel();
 	// These app-owned tab entrances animate their child surfaces. Keep the
 	// existing pane navigation for issue detail and auxiliary destinations.
-	const localFeedMotion = props.app === 'hatafeed' && (nextUrl.pathname === '/hatafeed' || nextUrl.pathname === '/hatafeed/beta');
+	// 旗鯖fork(2026-11-24): 新しいデザインのスマホでは、イシューの詳細は横から滑り込む面なので、画面ごとの動きは重ねない
+	const localFeedMotion = props.app === 'hatafeed' && (nextUrl.pathname === '/hatafeed' || nextUrl.pathname === '/hatafeed/beta' || (props.newLook != null && props.wide !== true));
 	if (!props.active || props.app === 'hatady' || localScopeMotion || localFeedMotion) return;
 	const motion = captureHatagoesPageTurn(root.value);
 	surfaceMotion = motion;
@@ -217,4 +263,5 @@ onBeforeUnmount(() => { themeObserver?.disconnect(); surfaceMotion?.cancel(); wi
 
 <style module>
 .pane { min-width: 0; min-height: 0; height: 100%; overflow: auto; container-type: size; }
+.fallback { box-sizing: border-box; height: 100%; display: flex; align-items: center; justify-content: center; }
 </style>

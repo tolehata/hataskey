@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { canonicalHatagoesScreenId, HATAGOES_CATALOG, isHatagoesVisibleScreen } from './hatagoes-catalog.js';
+import { HATAGOES_CATALOG, isHatagoesVisibleScreen } from './hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from './hatagoes-catalog.js';
 
 export const HATAGOES_HATASK_PIN_LIMIT = 5;
@@ -19,9 +19,8 @@ const candidates = new Set<string>(HATAGOES_HATASK_PIN_CANDIDATES);
 export function normalizeHatagoesHataskPins(value: unknown): string[] {
 	if (!Array.isArray(value)) return [...DEFAULT_HATAGOES_HATASK_PINS];
 	const result = ['hatask.today'];
-	for (const rawId of value) {
-		if (typeof rawId !== 'string') continue;
-		const id = canonicalHatagoesScreenId(rawId);
+	for (const id of value) {
+		if (typeof id !== 'string') continue;
 		if (!candidates.has(id) || result.includes(id)) continue;
 		result.push(id);
 		if (result.length === HATAGOES_HATASK_PIN_LIMIT) break;
@@ -33,9 +32,8 @@ export function normalizeHatagoesHataskPins(value: unknown): string[] {
 export function normalizeHatagoesHataskPinsDesktop(value: unknown, mobilePins?: unknown): string[] {
 	if (!Array.isArray(value)) return normalizeHatagoesHataskPins(mobilePins);
 	const result = ['hatask.today'];
-	for (const rawId of value) {
-		if (typeof rawId !== 'string') continue;
-		const id = canonicalHatagoesScreenId(rawId);
+	for (const id of value) {
+		if (typeof id !== 'string') continue;
 		if (!candidates.has(id) || result.includes(id)) continue;
 		result.push(id);
 		if (result.length === HATAGOES_HATASK_DESKTOP_PIN_LIMIT) break;

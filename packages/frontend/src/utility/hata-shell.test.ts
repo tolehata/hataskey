@@ -4,20 +4,29 @@
  */
 
 import { describe, expect, test } from 'vitest';
-import { hataShellMode, hataShellOtherDestinations, hataShellWelcome } from '@/utility/hata-shell.js';
+import { hataShellAppsRank, hataShellMode, hataShellWelcome } from '@/utility/hata-shell.js';
 
 describe('hata-shell', () => {
-	test('HataGoes views and Hatask get the new header, Hatady and HataFeed keep the legacy one', () => {
+	// 2026-11-27 段階8g：スマホの Hatady も新しい見出し（キャンバス HatadyMobile）
+	test('HataGoes views, Hatask and Hatady (PC and phone) get the new header', () => {
 		for (const view of ['home', 'screens', 'search', 'notifications', 'settings'] as const) expect(hataShellMode({ view })).toBe('home');
 		expect(hataShellMode({ view: 'app', app: 'hatask', path: '/hatask?tab=todo' })).toBe('hatask');
-		expect(hataShellMode({ view: 'app', app: 'hatady', path: '/hatady' })).toBe('legacy');
-		expect(hataShellMode({ view: 'app', app: 'hatafeed', path: '/hatafeed' })).toBe('legacy');
+		for (const path of ['/hatady', '/hatady?tab=records', '/hatady?tab=collection']) {
+			expect(hataShellMode({ view: 'app', app: 'hatady', path })).toBe('hatady');
+			expect(hataShellMode({ view: 'app', app: 'hatady', path }, true)).toBe('hatady');
+		}
+		// 狭い画面でも HataFeed と Hatask は新しい見出しのまま
+		expect(hataShellMode({ view: 'app', app: 'hatafeed', path: '/hatafeed' }, true)).toBe('hatafeed');
+		expect(hataShellMode({ view: 'app', app: 'hatask', path: '/hatask' }, true)).toBe('hatask');
 	});
 
-	test('the side case lists Home and the other apps, never the open one', () => {
-		const apps = [{ id: 'hatask', label: 'Hatask' }, { id: 'hatady', label: 'Hatady' }, { id: 'hatafeed', label: 'HataFeed' }] as const;
-		expect(hataShellOtherDestinations(apps, 'hatask').map(item => item.label)).toEqual(['ホーム', 'Hatady', 'HataFeed']);
-		expect(hataShellOtherDestinations(apps.slice(0, 2), 'hatask').map(item => item.id)).toEqual(['home', 'hatady']);
+	test('HataFeed gets its own header, also on an issue page', () => {
+		for (const path of ['/hatafeed', '/hatafeed?tab=issues', '/hatafeed/issue1', '/hatafeed/beta']) expect(hataShellMode({ view: 'app', app: 'hatafeed', path })).toBe('hatafeed');
+	});
+
+	test('the Apps screen keeps the canvas order for Hatask App and puts the rest after it', () => {
+		const ids = ['hatask.support', 'hatask.cal', 'hatask.todo', 'hatask.appearance'];
+		expect([...ids].sort((left, right) => hataShellAppsRank(left) - hataShellAppsRank(right))).toEqual(['hatask.todo', 'hatask.cal', 'hatask.appearance', 'hatask.support']);
 	});
 
 	test('Welcome uses the name, or stands alone without one', () => {

@@ -8,7 +8,6 @@ import { expandHataskEventOccurrences, toLocalDateKey } from '@/utility/hatask-p
 import { selectJournalEntries } from '@/utility/hatask-journal.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { getHataskFlowerState } from '@/utility/hatask-flower-v2.js';
-import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
 import type { HataskPlannerTodo } from '@/utility/hatask-planner-storage.js';
 import type { HataskEventOccurrence } from '@/utility/hatask-planner-recurrence.js';
 import type { HatadyActivity } from '@/utility/hatady-media.js';
@@ -17,10 +16,6 @@ export type HatagoesHomeCardId = 'schedule' | 'todo' | 'flower' | 'mood' | 'meal
 export type HatagoesHomeRow = { id: string; title: string; detail?: string; path: string; priority?: HataskPlannerTodo['priority']; due?: string; author?: string | null; currentPage?: number; totalPages?: number | null; progress?: number | null; coverColorIndex?: number | null; status?: string; category?: string; agreementsCount?: number; commentsCount?: number };
 export type HatagoesHomeEvent = { id: string; title: string; path: string; date: string; timeStart?: string; timeEnd?: string; allDay: boolean; startsAt?: number; endsAt?: number };
 export type HatagoesHomeData = { rows: HatagoesHomeRow[]; summary?: string; total?: number; currentEvent?: HatagoesHomeEvent; nextEvent?: HatagoesHomeEvent; flower?: { speciesId?: string; emoji: string; name: string; progress: number; drops: number; canWater: boolean; pourMinutes?: number; harvestedCount: number }; journal?: { todayCount: number; latestToday?: HatagoesHomeRow; mealSlots?: number }; source?: 'mine' | 'recent'; unavailable?: boolean };
-export type HatagoesHomeSource = 'planner' | 'flower' | 'mood' | 'meal' | 'reading' | 'issues' | 'stats';
-export const HATAGOES_HOME_TITLES: Record<HatagoesHomeCardId, string> = {
-	schedule: '予定', todo: '優先 ToDo', flower: 'おはな', mood: 'きもち', meal: 'ごはん', reading: '読みかけ', issues: 'イシュー', community: 'Hatady コミュニティ', roadmap: 'HataFeed ロードマップ',
-};
 export const HATAGOES_HOME_PATHS: Record<HatagoesHomeCardId, string> = {
 	schedule: '/hatask?tab=cal', todo: '/hatask?tab=todo', flower: '/hatask?tab=garden', mood: '/hatask?tab=mood',
 	meal: '/hatask?tab=meal', reading: '/hatady?tab=collection', issues: '/hatafeed?tab=issues', community: '/hatady?tab=records&hgScope=recent', roadmap: '/hatafeed?tab=roadmap',
@@ -179,18 +174,15 @@ export async function loadHatagoesCommunity(): Promise<HatagoesHomeData> {
 
 export async function loadHatagoesRoadmap(): Promise<HatagoesHomeData> {
 	try {
-		const issues = issueRows(await misskeyApi('hata/feedback/issues', { projectId: null, category: 'improvement', includeClosed: false, limit: 4 }));
+		const projects = rows(await misskeyApi('hata/feedback/projects', { limit: 1 }));
+		if (projects.length === 0) return { rows: [] };
+		const projectId = record(projects[0])?.id;
+		if (typeof projectId !== 'string') throw new TypeError('プロジェクトを読み取れませんでした');
+		const issues = issueRows(await misskeyApi('hata/feedback/issues', { projectId, category: 'improvement', includeClosed: false, limit: 4 }));
 		return { rows: issues
 			.map(issue => ({ id: issue.id, title: issue.title, status: issue.status, detail: [`#${issue.number ?? '—'}`, issue.status ? issueStatusLabel[issue.status] ?? issue.status : null].filter(Boolean).join(' · '), path: `/hatafeed/${encodeURIComponent(issue.id)}` })) };
 	} catch (error) {
 		if ((error as { code?: string } | null)?.code === 'HATAFEED_ACCESS_DENIED') return { rows: [], unavailable: true, summary: 'HataFeed を利用できるアカウントで表示されます。' };
 		throw error;
 	}
-}
-
-export async function loadHatagoesStats(): Promise<number> {
-	const result = await misskeyApi('hata/hatady/stats', { tzOffset: hatadyTzOffset() });
-	const days = record(result)?.streakDays;
-	if (typeof days !== 'number' || !Number.isFinite(days) || days < 0) throw new TypeError('連続記録を読み取れませんでした');
-	return days;
 }

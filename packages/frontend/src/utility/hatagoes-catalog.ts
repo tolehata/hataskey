@@ -56,11 +56,10 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatafeed.issues', app: 'hatafeed', label: 'イシュー', icon: 'ti ti-message-report', path: '/hatafeed', tab: 'issues', access: 'canAccessHataFeed' },
 	{ id: 'hatafeed.roadmap', app: 'hatafeed', label: 'ロードマップ', icon: 'ti ti-map', path: '/hatafeed', tab: 'roadmap', access: 'canAccessHataFeed' },
 	{ id: 'hatafeed.beta', app: 'hatafeed', label: 'ベータ', icon: 'ti ti-flask', path: '/hatafeed/beta', access: 'canAccessHataFeed' },
-	{ id: 'hatafeed.emoji', app: 'hatafeed', label: '絵文字管理', icon: 'ti ti-mood-smile', path: '/hatafeed', tab: 'emoji', access: 'hatafeedStaff' },
+	{ id: 'hatafeed.emoji', app: 'hatafeed', label: '絵文字', icon: 'ti ti-mood-smile', path: '/hatafeed', tab: 'emoji', access: 'canAccessHataFeed' },
 	{ id: 'hatafeed.display-settings', app: 'hatafeed', label: 'HataFeed の設定', icon: 'ti ti-settings', path: '/hatafeed', action: 'settings', access: 'canAccessHataFeed' },
 	{ id: 'hatafeed.settings', app: 'hatafeed', label: 'HataFeed 設定', icon: 'ti ti-settings', path: '/settings/hatafeed', access: 'canAccessHataFeed' },
 
-	{ id: 'hatask.intro', app: 'hatask', label: 'HataIntro', icon: 'ti ti-book', path: '/hatask/intro' },
 	{ id: 'hatask.emotion-analysis', app: 'hatask', label: 'HATAlyze', icon: 'ti ti-scan', path: '/hatask/emotion-analysis' },
 	{ id: 'hatask.side-studio', app: 'hatask', label: 'HataSideStudio', icon: 'ti ti-layout-sidebar', path: '/hata-side-studio' },
 	{ id: 'hatask.earthquake', app: 'hatask', label: '地震情報', icon: 'ti ti-activity', path: '/earthquake' },
@@ -72,7 +71,6 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatask.qr', app: 'hatask', label: 'QRコード', icon: 'ti ti-qrcode', path: '/qr' },
 	{ id: 'hatask.scratchpad', app: 'hatask', label: 'スクラッチパッド', icon: 'ti ti-pencil', path: '/scratchpad' },
 	{ id: 'hatask.api-console', app: 'hatask', label: 'APIコンソール', icon: 'ti ti-terminal', path: '/api-console' },
-	{ id: 'hatask.hata-docs', app: 'hatask', label: 'Hata Docs', icon: 'ti ti-book', path: '/hata-docs' },
 	{ id: 'hatask.pages', app: 'hatask', label: 'ページ', icon: 'ti ti-news', path: '/pages' },
 	{ id: 'hatask.play', app: 'hatask', label: 'Play', icon: 'ti ti-player-play', path: '/play' },
 	{ id: 'hatask.gallery', app: 'hatask', label: 'ギャラリー', icon: 'ti ti-icons', path: '/gallery' },
@@ -88,14 +86,14 @@ export type HatagoesCatalogGroup = 'hatask' | 'hataskey' | 'developer' | 'games'
 const hiddenHataGoesIds = new Set<string>([
 	'hatask.scratchpad', 'hatask.api-console', 'hatask.reversi',
 	'hatask.clicker', 'hatask.bubble-game', 'hatask.play', 'hatask.gallery',
-	'hatask.games', 'hatask.qr', 'hatask.pages', 'hatask.hata-docs', 'hatask.settings', 'hatask.support-admin', 'hatafeed.settings',
+	'hatask.games', 'hatask.qr', 'hatask.pages', 'hatask.settings', 'hatask.support-admin', 'hatafeed.settings',
 ]);
 export function isHatagoesVisibleScreen(screen: HatagoesCatalogEntry): boolean {
 	return !hiddenHataGoesIds.has(screen.id);
 }
 const developerIds = new Set<string>(['hatask.scratchpad', 'hatask.api-console']);
 const gameIds = new Set<string>(['hatask.games', 'hatask.bubble-game', 'hatask.reversi', 'hatask.clicker']);
-const contentIds = new Set<string>(['hatask.intro', 'hatask.hata-docs', 'hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new']);
+const contentIds = new Set<string>(['hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new']);
 const hataskeyIds = new Set<string>(['hatask.tools', 'hatask.emotion-analysis', 'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.qr', 'hatask.settings', 'hatask.support-admin']);
 
 /** Presentation only: route ownership and saved pin IDs remain stable. */
@@ -116,10 +114,6 @@ export function getHatagoesScreen(id: string): HatagoesCatalogEntry | undefined 
 	return screensById.get(id);
 }
 
-export function canonicalHatagoesScreenId(id: string): string {
-	return id === 'hatask.hata-docs' ? 'hatask.intro' : id;
-}
-
 export const DEFAULT_HATAGOES_PINS = [
 	'hatask.cal',
 	'hatask.todo',
@@ -135,9 +129,8 @@ export function normalizeHatagoesPins(value: unknown): HatagoesScreenId[] {
 	if (!Array.isArray(value)) return [...DEFAULT_HATAGOES_PINS];
 	const result: HatagoesScreenId[] = [];
 	const seen = new Set<string>();
-	for (const rawId of value) {
-		if (typeof rawId !== 'string') continue;
-		const id = canonicalHatagoesScreenId(rawId);
+	for (const id of value) {
+		if (typeof id !== 'string') continue;
 		if (!screensById.has(id) || seen.has(id)) continue;
 		seen.add(id);
 		result.push(id as HatagoesScreenId);

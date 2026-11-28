@@ -10,7 +10,7 @@ import { Nirax } from '@/lib/nirax.js';
 import { ROUTE_DEF } from '@/router.definition.js';
 import { analytics } from '@/analytics.js';
 import { DI } from '@/di.js';
-import { hatagoesUrlForStandaloneHatask, isHatagoesPath, rememberHatagoesOrigin } from '@/utility/hatagoes-navigation.js';
+import { hatagoesAddress, hatagoesInternalPath, isHatagoesPath, rememberHatagoesOrigin } from '@/utility/hatagoes-navigation.js';
 import { hatagoesUsageScreenForPath, hatagoesUsageScreensForViewer, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
 
 export type Router = Nirax<typeof ROUTE_DEF>;
@@ -23,28 +23,29 @@ export function createRouter(fullPath: string): Router {
 	return router;
 }
 
-// 旗鯖fork: 単独の Hatask 画面は廃止した。メインの画面で /hatask を開いたら HataGoes の中の Hatask へ置き換える。
-//   HataGoes のペインは createRouter で別のルーターを作って /hatask を描くので、ここで置き換えるのはメインのルーターだけ。
-//   navHook はほかの画面が差し替えるため使わず、pushByPath / replaceByPath そのものを包む。
-const withoutStandaloneHatask = (fullPath: string): string => hatagoesUrlForStandaloneHatask(fullPath) ?? fullPath;
+// 旗鯖fork: HataGoes は Hatask にまとめた。アドレスバーには /hatask を出し、ルーターの中は今まで通り /hatagoes で描く。
+//   HataGoes のペインは createRouter で別のルーターを作って /hatask を「Hatask の画面」として描くので、読み替えるのはメインのルーターだけ。
+//   navHook はほかの画面が差し替えるため使わず、pushByPath / replaceByPath と履歴への書き込みそのものを包む。
+const toInternal = (fullPath: string): string => hatagoesInternalPath(fullPath) ?? fullPath;
 const initialFullPath = window.location.pathname + window.location.search + window.location.hash;
-export const mainRouter = createRouter(withoutStandaloneHatask(initialFullPath));
-if (mainRouter.getCurrentFullPath() !== initialFullPath) window.history.replaceState({ }, '', mainRouter.getCurrentFullPath());
+export const mainRouter = createRouter(toInternal(initialFullPath));
+const initialAddress = hatagoesAddress(mainRouter.getCurrentFullPath());
+if (initialAddress !== initialFullPath) window.history.replaceState({ }, '', initialAddress);
 const pushMainByPath = mainRouter.pushByPath.bind(mainRouter);
 const replaceMainByPath = mainRouter.replaceByPath.bind(mainRouter);
-mainRouter.pushByPath = (fullPath, flag) => pushMainByPath(withoutStandaloneHatask(fullPath), flag);
-mainRouter.replaceByPath = fullPath => replaceMainByPath(withoutStandaloneHatask(fullPath));
+mainRouter.pushByPath = (fullPath, flag) => pushMainByPath(toInternal(fullPath), flag);
+mainRouter.replaceByPath = fullPath => replaceMainByPath(toInternal(fullPath));
 
 window.addEventListener('popstate', (event) => {
 	mainRouter.replaceByPath(window.location.pathname + window.location.search + window.location.hash);
 });
 
 mainRouter.addListener('push', ctx => {
-	window.history.pushState({ }, '', ctx.fullPath);
+	window.history.pushState({ }, '', hatagoesAddress(ctx.fullPath));
 });
 
 mainRouter.addListener('replace', ctx => {
-	window.history.replaceState({ }, '', ctx.fullPath);
+	window.history.replaceState({ }, '', hatagoesAddress(ctx.fullPath));
 });
 
 mainRouter.addListener('change', ctx => {

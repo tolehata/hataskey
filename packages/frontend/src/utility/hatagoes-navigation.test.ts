@@ -1,23 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, test } from 'vitest';
-import { getHatagoesOrigin, hatagoesAppForPath, hatagoesPageKey, hatagoesPaneKey, hatagoesTab, hatagoesUrl, hatagoesUrlForStandaloneHatask, isHatagoesCurrentScreen, isHatagoesIntroPath, readHatagoesLocation, rememberHatagoesOrigin, withHatagoesTab } from './hatagoes-navigation.js';
+import { getHatagoesOrigin, hatagoesAppForPath, hatagoesPageKey, hatagoesPaneKey, hatagoesAddress, hatagoesCurrentApp, hatagoesInternalPath, hatagoesTab, hatagoesUrl, isHatagoesCurrentScreen, isHataskHomePath, readHatagoesLocation, rememberHatagoesOrigin, withHatagoesTab } from './hatagoes-navigation.js';
 import { getHatagoesScreen } from './hatagoes-catalog.js';
 
 describe('HataGoes navigation', () => {
-	test.each(['/hatask/intro', '/hata-docs'])('recognizes embedded guide %s with inner and outer query/hash values', path => {
-		expect(isHatagoesIntroPath(hatagoesUrl(path))).toBe(true);
-		expect(isHatagoesIntroPath(`${hatagoesUrl(`${path}?from=hataskapps#guide`)}&source=launcher#window`)).toBe(true);
-	});
-
-	test('keeps back navigation for standalone guides, other screens, and lookalike or invalid destinations', () => {
-		for (const path of ['/hatask/intro', '/hata-docs', '/hatagoes', '/other?view=%2Fhatask%2Fintro', 'https://example.com/hatagoes?view=%2Fhatask%2Fintro']) {
-			expect(isHatagoesIntroPath(path)).toBe(false);
-		}
-		for (const view of ['home', 'settings', 'notifications', '/hatask', '/hatask?tab=todo', '/hatask/intro-extra', '/hatask/intro/child', '/hata-docs-extra', '/hatady', '/hatafeed', 'https://example.com/hatask/intro', '//example.com/hatask/intro', '/hatask/../hatask/intro']) {
-			expect(isHatagoesIntroPath(hatagoesUrl(view))).toBe(false);
-		}
-	});
-
 	test('selects the same screen through its filters, default tab and beta alias', () => {
 		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatady.records')!, '/hatady?hgScope=recent&tab=records&hgId=one')).toBe(true);
 		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatady.home')!, '/hatady')).toBe(true);
@@ -30,6 +16,7 @@ describe('HataGoes navigation', () => {
 	test('preserves legacy Hatask notification targets and explicit tab precedence', () => {
 		expect(hatagoesTab('/hatask?notice=calendar')).toBe('cal');
 		expect(hatagoesTab('/hatask?notice=mood')).toBe('mood');
+		expect(hatagoesTab('/hatask?notice=todo')).toBe('todo');
 		expect(hatagoesTab('/hatask?notice=calendar&tab=todo')).toBe('todo');
 		expect(hatagoesTab('/hatask?notice=unknown')).toBeUndefined();
 		expect(hatagoesTab('/hatady?notice=calendar')).toBeUndefined();
@@ -71,6 +58,30 @@ describe('HataGoes navigation', () => {
 		expect(withHatagoesTab('/hatafeed/beta', 'issues')).toBe('/hatafeed?tab=issues');
 	});
 
+	// 2026-11-25 段階7：HataFeed の単独の画面はやめて、Hatask（シェル）の中で開く
+	test('opens every HataFeed address inside the shell and reads it back', () => {
+		for (const path of ['/hatafeed', '/hatafeed?tab=issues', '/hatafeed/abc123', '/hatafeed/n/147', '/hatafeed/beta', '/hatafeed?emojiRequestId=r1']) {
+			const internal = hatagoesInternalPath(path);
+			expect(internal).toBe(hatagoesUrl(path));
+			expect(readHatagoesLocation(internal!)).toEqual({ view: 'app', app: 'hatafeed', path });
+			// アドレスバーの住所から読み戻しても同じ場所
+			const address = hatagoesAddress(internal!);
+			expect(address).toBe(`/hatask?${new URLSearchParams({ view: path })}`);
+			expect(readHatagoesLocation(hatagoesInternalPath(address)!)).toEqual({ view: 'app', app: 'hatafeed', path });
+		}
+		expect(hatagoesInternalPath('/hatafeed/abc#c1')).toBe(`${hatagoesUrl('/hatafeed/abc')}#c1`);
+		// 廃止した入口・似た住所・設定の画面は対象にしない
+		for (const path of ['/hatafeed/hatacording-ui', '/hatafeedx', '/settings/hatafeed', '/hatafeed/../admin']) expect(hatagoesInternalPath(path)).toBeNull();
+	});
+
+	test('tells which app is open from either address', () => {
+		expect(hatagoesCurrentApp(hatagoesUrl('/hatafeed?tab=issues'))).toBe('hatafeed');
+		expect(hatagoesCurrentApp('/hatafeed/abc')).toBe('hatafeed');
+		expect(hatagoesCurrentApp(hatagoesUrl('/hatady'))).toBe('hatady');
+		expect(hatagoesCurrentApp('/hatagoes')).toBeNull();
+		expect(hatagoesCurrentApp('/my/notifications')).toBeNull();
+	});
+
 	test('stores a safe exit origin per router', () => {
 		const first = {};
 		const second = {};
@@ -81,12 +92,47 @@ describe('HataGoes navigation', () => {
 		expect(getHatagoesOrigin(second)).toBe('/');
 	});
 
-	test('sends the retired standalone Hatask screen into HataGoes with its tab and record intact', () => {
-		expect(hatagoesUrlForStandaloneHatask('/hatask')).toBe(hatagoesUrl('/hatask'));
-		expect(hatagoesUrlForStandaloneHatask('/hatask?tab=garden')).toBe(hatagoesUrl('/hatask?tab=garden'));
-		expect(readHatagoesLocation(hatagoesUrlForStandaloneHatask('/hatask?tab=meal&meal=2') ?? '')).toEqual({ view: 'app', path: '/hatask?tab=meal&meal=2', app: 'hatask' });
-		for (const path of ['/hatask/intro', '/hatask/emotion-analysis', '/hatagoes', hatagoesUrl('/hatask'), '/hatasky', '/', '/hatady']) {
-			expect(hatagoesUrlForStandaloneHatask(path)).toBeNull();
+	test('reads the unified /hatask address into the shell, keeping Hatask tabs and records intact', () => {
+		expect(hatagoesInternalPath('/hatask')).toBe('/hatagoes');
+		expect(hatagoesInternalPath('/hatask#top')).toBe('/hatagoes#top');
+		expect(hatagoesInternalPath('/hatask?view=notifications')).toBe(hatagoesUrl('notifications'));
+		expect(hatagoesInternalPath('/hatask?view=home')).toBe('/hatagoes');
+		expect(hatagoesInternalPath(`/hatask?${new URLSearchParams({ view: '/hatady?tab=records' })}`)).toBe(hatagoesUrl('/hatady?tab=records'));
+		expect(hatagoesInternalPath('/hatask?tab=garden')).toBe(hatagoesUrl('/hatask?tab=garden'));
+		expect(readHatagoesLocation(hatagoesInternalPath('/hatask?tab=meal&meal=2') ?? '')).toEqual({ view: 'app', path: '/hatask?tab=meal&meal=2', app: 'hatask' });
+		expect(readHatagoesLocation(hatagoesInternalPath('/hatask?notice=calendar') ?? '')).toEqual({ view: 'app', path: '/hatask?notice=calendar', app: 'hatask' });
+		for (const path of ['/hatask/emotion-analysis', '/hatagoes', hatagoesUrl('/hatask'), '/hatasky', '/', '/hatady']) {
+			expect(hatagoesInternalPath(path)).toBeNull();
+		}
+	});
+
+	test('treats the Hatask today tab as the home, but keeps Hatask targets with other details as Hatask screens', () => {
+		for (const path of ['/hatask', '/hatask?tab=home', '/hatask?from=hataskapps', '/hatask?tab=home&from=notice', '/hatask#top']) {
+			expect(isHataskHomePath(path)).toBe(true);
+			expect(readHatagoesLocation(hatagoesUrl(path))).toEqual({ view: 'home' });
+		}
+		for (const path of ['/hatask?tab=todo', '/hatask?notice=calendar', '/hatask?tab=home&action=settings', '/hatask?meal=2', '/hatask/emotion-analysis', '/hatady', '//hatask', 'https://example.com/hatask']) {
+			expect(isHataskHomePath(path)).toBe(false);
+		}
+		expect(readHatagoesLocation(hatagoesUrl('/hatask?tab=home&action=settings'))).toEqual({ view: 'app', path: '/hatask?tab=home&action=settings', app: 'hatask' });
+		expect(hatagoesInternalPath('/hatask?tab=home')).toBe('/hatagoes');
+		expect(hatagoesInternalPath('/hatask?tab=home&from=notice#x')).toBe('/hatagoes#x');
+	});
+
+	test('shows every shell location as a /hatask address that reads back to the same place', () => {
+		expect(hatagoesAddress('/hatagoes')).toBe('/hatask');
+		expect(hatagoesAddress(hatagoesUrl('notifications'))).toBe('/hatask?view=notifications');
+		expect(hatagoesAddress(hatagoesUrl('/hatask?tab=todo'))).toBe('/hatask?tab=todo');
+		// 段階①b：Hatask の「きょう」はホームそのものなので、住所も /hatask にそろう
+		expect(hatagoesAddress(hatagoesUrl('/hatask'))).toBe('/hatask');
+		expect(hatagoesAddress(hatagoesUrl('/hatask?tab=home'))).toBe('/hatask');
+		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatask.today')!, '/hatask')).toBe(true);
+		for (const path of ['/hatask/emotion-analysis', '/hatady', '/', '/hatask?tab=todo']) expect(hatagoesAddress(path)).toBe(path);
+		const internals = ['/hatagoes', '/hatagoes#top', ...['home', 'apps', 'screens', 'search', 'notifications', 'settings', '/hatask?tab=todo', '/hatask?tab=todo&hgKind=todo&hgId=a%2Fb%20c', '/hatask?tab=todo#x', '/hatask?view=search', '/hatask/emotion-analysis?from=hataskapps', '/hatady?tab=records', '/hatafeed/beta', '/hata-side-studio'].map(hatagoesUrl)];
+		for (const internal of internals) {
+			const address = hatagoesAddress(internal);
+			expect(address.split(/[?#]/u, 1)[0]).toBe('/hatask');
+			expect(readHatagoesLocation(hatagoesInternalPath(address) ?? '')).toEqual(readHatagoesLocation(internal));
 		}
 	});
 });

@@ -33,7 +33,7 @@ describe('Hataskey UI navigation helpers', () => {
 		const result = normalizeBottomNavItems(items);
 		expect(result).toEqual([
 			items[1],
-			{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', visible: true, extra: 'chosen' },
+			{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', visible: true, extra: 'chosen' },
 			items[5],
 		]);
 		expect(items[2]).toEqual({ id: 'hatady', icon: 'old', label: 'old', visible: true, extra: 'chosen' });
@@ -47,18 +47,18 @@ describe('Hataskey UI navigation helpers', () => {
 			{ id: 'hatady', visible: false, extra: 2 },
 			{ id: 'hatafeed', visible: false, extra: 3 },
 		]);
-		expect(result).toEqual([{ id: 'home' }, { id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', visible: false, extra: 1 }]);
+		expect(result).toEqual([{ id: 'home' }, { id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', visible: false, extra: 1 }]);
 	});
 
 	test('HataFeed 単独を HataGoes に置換し、表示中の HataFeed を非表示の旧項目より優先する', () => {
 		expect(normalizeBottomNavItems([{ id: 'hatafeed', visible: true, extra: 'feed' }])).toEqual([
-			{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', visible: true, extra: 'feed' },
+			{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', visible: true, extra: 'feed' },
 		]);
 		expect(normalizeBottomNavItems([
 			{ id: 'hatask', visible: false },
 			{ id: 'hatafeed', visible: true, extra: 'visible' },
 			{ id: 'hatagoes', visible: false },
-		])).toEqual([{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', visible: true, extra: 'visible' }]);
+		])).toEqual([{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', visible: true, extra: 'visible' }]);
 	});
 
 	test('既存の並びと表示状態を保ち、新しい下部ナビ候補だけを末尾へ補う', () => {

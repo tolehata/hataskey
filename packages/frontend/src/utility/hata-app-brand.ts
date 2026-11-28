@@ -18,11 +18,14 @@ const legacyMenuIcons: Record<HataApp, readonly string[]> = {
 	hataigo: ['ti ti-circles'],
 };
 
+// 旗鯖fork(2026-11-19): HataGoes は Hatask に統合した。メニューの id 'hatagoes'（保存済みのナビ・HataSideStudio の配置）は、Hatask のロゴと名前で出す
+const menuDisplayApp: Partial<Record<HataApp, HataApp>> = { hatagoes: 'hatask' };
+
 /** Match only the app menu IDs. A custom Studio icon remains the user's choice. */
 export function hataAppForMenuIcon(id: string, savedIcon?: string): HataApp | null {
 	if (!Object.hasOwn(legacyMenuIcons, id)) return null;
 	const app = id as HataApp;
-	return savedIcon == null || legacyMenuIcons[app].includes(savedIcon) ? app : null;
+	return savedIcon == null || legacyMenuIcons[app].includes(savedIcon) ? menuDisplayApp[app] ?? app : null;
 }
 
 export function hataAppForSettingsBrand(brand?: string): HataApp | null {
@@ -38,5 +41,8 @@ export function hataAppForSettingsBrand(brand?: string): HataApp | null {
 
 export function hataAppForMenuLabel(id: string, label: string, savedIcon?: string): HataApp | null {
 	const app = hataAppForMenuIcon(id, savedIcon);
-	return app != null && label === hataAppNames[app].head + hataAppNames[app].tail ? app : null;
+	if (app == null) return null;
+	// 保存済みの名前が元のアプリ名（例：HataGoes）のままでも、今の名前（Hatask）のロゴの文字で出す
+	const names = [app, id as HataApp].filter(item => Object.hasOwn(hataAppNames, item)).map(item => hataAppNames[item].head + hataAppNames[item].tail);
+	return names.includes(label) ? app : null;
 }

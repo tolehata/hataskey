@@ -36,14 +36,14 @@ describe('HataGoes launcher usage', () => {
 		expect(HATAGOES_USAGE_ALIAS['hatask.drawing-tool']).toBeUndefined();
 	});
 
-	test('combines old Docs use with HataIntro and records the old route as Intro', () => {
-		const screens = HATAGOES_CATALOG.filter(screen => ['hatask.intro', 'hatask.hata-docs', 'hatask.side-studio'].includes(screen.id));
-		const usage = { docs: { score: 3, lastUsedAt: now }, intro: { score: 2, lastUsedAt: now }, studio: { score: 4, lastUsedAt: now } };
-		expect(rankHatagoesLauncherScreens(screens, usage, now).map(screen => screen.id)).toEqual(['hatask.intro', 'hatask.side-studio']);
-		expect(hatagoesUsageScreenForPath('/hata-docs', screens)?.id).toBe('hatask.intro');
-		recordHatagoesScreenUsage('alice', 'hatask.hata-docs', screens, now);
-		expect(readAkatsukiUsage('alice').intro.score).toBe(1);
-		expect(readAkatsukiUsage('alice').docs).toBeUndefined();
+	// 旗鯖fork(2026-11-27): 撤去した機能解説の使用回数（docs・intro）は、ほかのアプリの並びに足さない
+	test('ignores usage left by the retired guide when ranking', () => {
+		const screens = HATAGOES_CATALOG.filter(screen => ['hatask.side-studio', 'hatask.emotion-analysis'].includes(screen.id));
+		expect(screens).toHaveLength(2);
+		const usage = { docs: { score: 9, lastUsedAt: now }, intro: { score: 9, lastUsedAt: now }, analyze: { score: 1, lastUsedAt: now } };
+		expect(rankHatagoesLauncherScreens(screens, usage, now).map(screen => screen.id)).toEqual(['hatask.emotion-analysis', 'hatask.side-studio']);
+		expect(HATAGOES_USAGE_ALIASES).not.toContain('docs');
+		expect(HATAGOES_USAGE_ALIASES).not.toContain('intro');
 	});
 
 	test('uses mock defaults then catalog order for unrecorded candidates, respecting supplied ACL and hidden IDs', () => {

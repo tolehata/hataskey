@@ -338,7 +338,8 @@ describe('HataGoes Home overview', () => {
 	});
 	test('compiled controls fit a 320px phone without shrinking its five mood choices', async () => {
 		const overviewFile = resolve(process.cwd(), 'src/components/hatagoes/HatagoesHomeOverview.vue');
-		const homeFile = resolve(process.cwd(), 'src/components/hatagoes/HatagoesHome.vue');
+		// 段階⑦：旧ホーム（HatagoesHome.vue）は撤去した。同じ記録の欄はログイン前の紹介（WelcomeGoesHome.vue）が持っている
+		const homeFile = resolve(process.cwd(), 'src/pages/welcome-peek/WelcomeGoesHome.vue');
 		const overviewSource = parse(readFileSync(overviewFile, 'utf8'), { filename: overviewFile }).descriptor;
 		const homeSource = parse(readFileSync(homeFile, 'utf8'), { filename: homeFile }).descriptor;
 		const overviewCss = await compileStyleAsync({ filename: overviewFile, id: 'overview-width', source: overviewSource.styles[0].content, preprocessLang: 'scss', modules: true });

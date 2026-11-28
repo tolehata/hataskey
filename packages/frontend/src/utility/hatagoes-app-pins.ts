@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { canonicalHatagoesScreenId, HATAGOES_CATALOG, isHatagoesVisibleScreen } from './hatagoes-catalog.js';
+import { HATAGOES_CATALOG, isHatagoesVisibleScreen } from './hatagoes-catalog.js';
 import type { HatagoesCatalogEntry, HatagoesCatalogGroup, HatagoesScreenId } from './hatagoes-catalog.js';
 
 export type HatagoesAppPinGroup = Exclude<HatagoesCatalogGroup, 'hatady' | 'hatafeed'>;
@@ -15,7 +15,7 @@ const HATASKEY_APP_IDS = [
 	'hatask.side-studio', 'hatask.earthquake', 'hatask.mascot', 'hatask.games',
 	'hatask.bubble-game', 'hatask.reversi',
 	'hatask.clicker', 'hatask.qr', 'hatask.scratchpad', 'hatask.api-console',
-	'hatask.intro', 'hatask.hata-docs', 'hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new',
+	'hatask.pages', 'hatask.play', 'hatask.gallery', 'hatask.whats-new',
 ] as const satisfies readonly HatagoesScreenId[];
 
 export type HatagoesAppPinId = (typeof HATASK_APP_IDS | typeof HATASKEY_APP_IDS)[number];
@@ -39,9 +39,8 @@ export function normalizeHatagoesAppPins(value: unknown): HatagoesAppPinId[] {
 	if (!Array.isArray(value)) return [];
 	const result: HatagoesAppPinId[] = [];
 	const seen = new Set<string>();
-	for (const rawId of value) {
-		if (typeof rawId !== 'string') continue;
-		const id = canonicalHatagoesScreenId(rawId);
+	for (const id of value) {
+		if (typeof id !== 'string') continue;
 		if (!candidateGroups.has(id) || seen.has(id)) continue;
 		seen.add(id);
 		result.push(id as HatagoesAppPinId);

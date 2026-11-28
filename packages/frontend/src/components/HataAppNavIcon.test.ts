@@ -11,6 +11,12 @@ test('brand matching upgrades old menu icons while preserving custom icons and l
 	expect(hataAppForMenuIcon('calendar', 'ti ti-eye')).toBeNull();
 	expect(hataAppForMenuLabel('hatady', 'Hatady', 'ti ti-book-2')).toBe('hatady');
 	expect(hataAppForMenuLabel('hatady', 'My books', 'ti ti-book-2')).toBeNull();
+	// 旗鯖fork(2026-11-19): HataGoes は Hatask に統合した。保存済みの「HataGoes」の項目も Hatask のロゴと名前で出す
+	expect(hataAppForMenuIcon('hatagoes', 'ti ti-sparkles')).toBe('hatask');
+	expect(hataAppForMenuIcon('hatagoes')).toBe('hatask');
+	expect(hataAppForMenuLabel('hatagoes', 'HataGoes', 'ti ti-sparkles')).toBe('hatask');
+	expect(hataAppForMenuLabel('hatagoes', 'Hatask')).toBe('hatask');
+	expect(hataAppForMenuLabel('hatagoes', 'My home')).toBeNull();
 	expect(hataAppForSettingsBrand('HataFeed')).toBe('hatafeed');
 	expect(hataAppForSettingsBrand('Hataskey')).toBeNull();
 });

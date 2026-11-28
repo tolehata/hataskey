@@ -76,7 +76,7 @@ describe('K22 App pin editor', () => {
 	test('enforces eight pins and shows a retryable draft after a save error', async () => {
 		const view = await mount([
 			'hatask.recipe', 'hatask.garden', 'hatask.support', 'hatask.ranking',
-			'hatask.appearance', 'hatask.side-studio', 'hatask.emotion-analysis', 'hatask.intro',
+			'hatask.appearance', 'hatask.side-studio', 'hatask.emotion-analysis', 'hatask.whats-new',
 		]);
 		expect(view.target.textContent).toContain('8/8');
 		expect(candidate(view.target, '地震情報').querySelector('button')?.disabled).toBe(true);

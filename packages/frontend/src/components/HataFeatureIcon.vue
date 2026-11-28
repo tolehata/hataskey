@@ -129,11 +129,6 @@
 				<circle cx="34" cy="34" r="8" fill="var(--hfi-ink)" stroke="var(--hfi-cut)" stroke-width="3.5"/>
 				<circle cx="66" cy="66" r="8" fill="var(--hfi-cut)" stroke="var(--hfi-ink)" stroke-width="3.5"/>
 			</g>
-			<g v-else-if="shape === 'intro'">
-				<path d="M50 30 C40 24 28 24 18 28 V76 C28 72 40 72 50 78 C60 72 72 72 82 76 V28 C72 24 60 24 50 30Z" fill="var(--hfi-ink)" stroke="var(--hfi-ink)" stroke-width="3" stroke-linejoin="round"/>
-				<path d="M50 33 V74" fill="none" stroke="var(--hfi-cut)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-				<path d="M26 41 H42 M26 51 H39 M58 41 H74" fill="none" stroke="var(--hfi-cut)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-			</g>
 			<g v-else-if="shape === 'draw'">
 				<path d="M78 20 L52 48" fill="none" stroke="var(--hfi-ink)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
 				<path d="M54 37 L62 45" fill="none" stroke="var(--hfi-cut)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>

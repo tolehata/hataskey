@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('./misskey-api.js', () => ({ misskeyApi: api }));
-import { normalizeHatagoesCards, normalizeHatagoesCardsV3, normalizeHatagoesTheme, useHatagoesPreferences } from './hatagoes-preferences.js';
+import { HATAGOES_RETIRED_KEYS, useHatagoesPreferences } from './hatagoes-preferences.js';
 import { getHatagoesAppPinCandidates, HATAGOES_APP_PIN_LIMIT, normalizeHatagoesAppPins } from './hatagoes-app-pins.js';
 import { DEFAULT_HATAGOES_HATASK_PINS } from './hatagoes-hatask-pins.js';
 
@@ -14,133 +14,65 @@ function deferred<T>() {
 }
 
 describe('HataGoes account preferences', () => {
-	test('adds two new home cards after the saved seven without changing their order or hidden state', () => {
-		const saved = [
-			{ id: 'issues', hidden: true }, { id: 'reading', hidden: false }, { id: 'meal', hidden: true },
-			{ id: 'mood', hidden: false }, { id: 'flower', hidden: false }, { id: 'todo', hidden: true }, { id: 'schedule', hidden: false },
-		];
-		const normalized = normalizeHatagoesCards(saved);
-		expect(normalized.slice(0, 7)).toEqual(saved);
-		expect(normalized.slice(7)).toEqual([{ id: 'community', hidden: false }, { id: 'roadmap', hidden: false }]);
-	});
-	test('starts eight v3 cards in design order and migrates only matching hidden choices', () => {
-		const legacy = [{ id: 'issues', hidden: true }, { id: 'reading', hidden: false }, { id: 'meal', hidden: true }, { id: 'community', hidden: true }];
-		expect(normalizeHatagoesCardsV3(undefined, legacy)).toEqual([
-			{ id: 'daily', hidden: false }, { id: 'schedule', hidden: false }, { id: 'flower', hidden: false }, { id: 'todo', hidden: false },
-			{ id: 'mood', hidden: false }, { id: 'meal', hidden: true }, { id: 'reading', hidden: false }, { id: 'issues', hidden: true },
-		]);
-		const saved = normalizeHatagoesCardsV3([{ id: 'feed', hidden: true }, { id: 'mood', hidden: false }, { id: 'daily', hidden: true }], legacy);
-		expect(saved.map(card => card.id)).toEqual(['mood', 'daily', 'schedule', 'flower', 'todo', 'meal', 'reading', 'issues']);
-		expect(saved.find(card => card.id === 'daily')?.hidden).toBe(true);
-		expect(saved.find(card => card.id === 'issues')?.hidden).toBe(false);
-	});
-
-	test('discards retired and malformed cards while preserving the remaining order and hidden choices', () => {
-		const saved = [
-			{ id: 'feed', hidden: false }, { id: 'issues', hidden: true }, null, { id: 'mood', hidden: false },
-			{ id: 'history', hidden: true }, { id: 'issues', hidden: false }, { id: 'unknown', hidden: true },
-			{ id: 'daily', hidden: true }, { id: 'meal', hidden: 'true' },
-		];
-		const before = JSON.stringify(saved);
-		expect(normalizeHatagoesCardsV3(saved)).toEqual([
-			{ id: 'issues', hidden: true }, { id: 'mood', hidden: false }, { id: 'daily', hidden: true }, { id: 'meal', hidden: false },
-			{ id: 'schedule', hidden: false }, { id: 'flower', hidden: false }, { id: 'todo', hidden: false }, { id: 'reading', hidden: false },
-		]);
-		expect(JSON.stringify(saved)).toBe(before);
-		expect(normalizeHatagoesCardsV3({ cards: saved })).toEqual(normalizeHatagoesCardsV3(undefined));
-	});
-
-	test('reads old v3 cards without rewriting saved data and preserves settings on failed writes', async () => {
-		const cardsV3 = [{ id: 'feed', hidden: false }, { id: 'reading', hidden: true }, { id: 'history', hidden: false }, { id: 'daily', hidden: false }];
-		const before = JSON.stringify(cardsV3);
-		api.mockReset().mockResolvedValueOnce({ theme: { theme: 'halloween' }, cardsV3 }).mockRejectedValueOnce(new Error('offline'));
+	// 段階⑦（2026-11-18 利用者の裁定「データも消す」）：旧 HataGoes ホームのテーマ・カードは読みも書きもせず、見つけたら registry から消す
+	test('removes only the retired home theme and card keys it finds, and never reads them', async () => {
+		const saved = { theme: { theme: 'christmas', darkMode: true, autoTheme: false }, cards: [{ id: 'meal', hidden: true }], cardsV3: [{ id: 'daily', hidden: true }], appPins: ['hatask.recipe'], homeV4: { widgets: ['rss'] } };
+		api.mockReset().mockImplementation(async (endpoint: string) => endpoint === 'i/registry/get-all' ? saved : null);
 		const prefs = useHatagoesPreferences();
 		await prefs.load();
-		expect(api.mock.calls.map(call => call[0])).toEqual(['i/registry/get-all']);
-		expect(prefs.cardsV3.value.slice(0, 2)).toEqual([{ id: 'reading', hidden: true }, { id: 'daily', hidden: false }]);
-		expect(prefs.cardsV3.value).toHaveLength(8);
-		const loaded = prefs.cardsV3.value.map(card => ({ ...card }));
-		await expect(prefs.save('cardsV3', [{ id: 'daily', hidden: true }])).rejects.toThrow('offline');
-		expect(prefs.cardsV3.value).toEqual(loaded);
-		expect(prefs.error.value).toBe(true);
-		expect(JSON.stringify(cardsV3)).toBe(before);
+		await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+		expect(api.mock.calls.filter(call => call[0] === 'i/registry/remove').map(call => call[1])).toEqual(HATAGOES_RETIRED_KEYS.map(key => ({ scope: ['client', 'hatagoes'], key })));
+		expect(api.mock.calls.some(call => call[0] === 'i/registry/set')).toBe(false); // 消すだけで、何も書かない
+		expect(api.mock.calls.some(call => (call[1] as { scope?: string[] }).scope?.join('/') === 'client/hatask')).toBe(false); // Hatask の設定は読まない
+		expect(prefs.appPins.value).toEqual(['hatask.recipe']);
+		expect(prefs.homeLayout.value.widgets).toEqual(['rss']);
+		expect('theme' in prefs).toBe(false);
+		expect('cards' in prefs).toBe(false);
+		expect('cardsV3' in prefs).toBe(false);
 	});
 
-	test('loads v3 cards independently and saves only cardsV3', async () => {
-		api.mockReset().mockImplementation(async (endpoint: string) => endpoint === 'i/registry/get-all' ? { theme: { theme: 'akatsuki' }, cards: [{ id: 'meal', hidden: true }] } : null);
-		const prefs = useHatagoesPreferences();
-		await prefs.load();
-		expect(prefs.cardsV3.value.find(card => card.id === 'meal')?.hidden).toBe(true);
-		await prefs.save('cardsV3', [{ id: 'daily', hidden: true }, { id: 'feed', hidden: true }]);
-		expect(api.mock.calls.at(-1)?.[1]).toEqual({ scope: ['client', 'hatagoes'], key: 'cardsV3', value: prefs.cardsV3.value });
-		expect(prefs.cardsV3.value.map(card => card.id)).toEqual(['daily', 'schedule', 'flower', 'todo', 'mood', 'meal', 'reading', 'issues']);
-		expect(prefs.cardsV3.value.find(card => card.id === 'daily')?.hidden).toBe(true);
-		expect(prefs.cards.value.find(card => card.id === 'meal')?.hidden).toBe(true);
-	});
-	test('saves Halloween only in the HataGoes theme key and retains the explicit mode', async () => {
-		api.mockReset().mockResolvedValueOnce({ theme: { theme: 'akatsuki', darkMode: true, autoTheme: false }, cardsV3: [{ id: 'mood', hidden: true }] }).mockResolvedValue(null);
-		const prefs = useHatagoesPreferences();
-		await prefs.load();
-		const cardsBefore = prefs.cardsV3.value.map(card => ({ ...card }));
-		const theme = { theme: 'halloween', darkMode: true, autoTheme: false };
-		await prefs.save('theme', theme);
-		expect(api.mock.calls.at(-1)?.[1]).toEqual({ scope: ['client', 'hatagoes'], key: 'theme', value: theme });
-		expect(prefs.theme.value).toEqual(theme);
-		expect(prefs.cardsV3.value).toEqual(cardsBefore);
-		expect(normalizeHatagoesTheme(theme)).toEqual(theme);
-		expect(normalizeHatagoesTheme({ theme: 'unknown', autoTheme: false })).toEqual({ theme: 'akatsuki', darkMode: false, autoTheme: false });
-	});
-	test.each([
-		{ darkMode: false, autoTheme: false },
-		{ darkMode: true, autoTheme: false },
-		{ darkMode: false, autoTheme: true },
-	])('persists and reloads Christmas independently with %j', async appearance => {
-		const saved = { theme: { theme: 'akatsuki', ...appearance }, cardsV3: [{ id: 'reading', hidden: true }], appPins: ['hatask.recipe'] };
-		api.mockReset().mockImplementation(async (endpoint: string, params: { scope: string[]; key?: string; value?: typeof saved.theme }) => {
-			expect(params.scope).toEqual(['client', 'hatagoes']);
-			if (endpoint === 'i/registry/get-all') return saved;
-			if (endpoint === 'i/registry/set' && params.key === 'theme' && params.value) saved.theme = params.value;
-			return null;
+	test('asks to remove nothing when the old keys are already gone, and a failed removal does not block loading', async () => {
+		api.mockReset().mockResolvedValue({ appPins: [] });
+		const clean = useHatagoesPreferences();
+		await clean.load();
+		expect(api.mock.calls.some(call => call[0] === 'i/registry/remove')).toBe(false);
+		api.mockReset().mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'i/registry/get-all') return { theme: { theme: 'koke' }, appPins: ['hatask.recipe'] };
+			throw new Error('offline');
 		});
 		const prefs = useHatagoesPreferences();
 		await prefs.load();
-		const cardsBefore = prefs.cardsV3.value.map(card => ({ ...card }));
-		const christmas = { theme: 'christmas', ...appearance };
-		await prefs.save('theme', christmas);
-		expect(api.mock.calls.at(-1)?.[1]).toEqual({ scope: ['client', 'hatagoes'], key: 'theme', value: christmas });
-		expect(prefs.theme.value).toEqual(christmas);
-		const reloaded = useHatagoesPreferences();
-		await reloaded.load();
-		expect(reloaded.theme.value).toEqual(christmas);
-		expect(reloaded.cardsV3.value).toEqual(cardsBefore);
-		expect(reloaded.appPins.value).toEqual(['hatask.recipe']);
-		expect(api.mock.calls.filter(call => call[0] === 'i/registry/set')).toHaveLength(1);
+		await Promise.resolve(); await Promise.resolve();
+		expect(api.mock.calls.filter(call => call[0] === 'i/registry/remove')).toHaveLength(1); // 陽性対照：消そうとはした
+		expect(prefs.ready.value).toBe(true);
+		expect(prefs.error.value).toBe(false);
+		expect(prefs.appPins.value).toEqual(['hatask.recipe']);
 	});
-	test('keeps the saved home theme when a Christmas write fails', async () => {
-		const theme = { theme: 'koke', darkMode: true, autoTheme: false };
-		api.mockReset().mockResolvedValueOnce({ theme }).mockRejectedValueOnce(new Error('offline'));
+
+	test('saves the merged home layout under homeV4', async () => {
+		api.mockReset().mockImplementation(async (endpoint: string) => endpoint === 'i/registry/get-all' ? {} : null);
 		const prefs = useHatagoesPreferences();
 		await prefs.load();
-		await expect(prefs.save('theme', { ...theme, theme: 'christmas' })).rejects.toThrow('offline');
-		expect(prefs.theme.value).toEqual(theme);
-		expect(prefs.error.value).toBe(true);
+		await prefs.save('homeV4', { hidden: ['meal'], widgets: ['memo'] });
+		expect(api.mock.calls.at(-1)?.[1]).toEqual({ scope: ['client', 'hatagoes'], key: 'homeV4', value: prefs.homeLayout.value });
+		expect(prefs.homeLayout.value.hidden).toEqual(['meal']);
 	});
+
 	test('K22 app pins start empty and normalize only explicit candidates up to eight', () => {
 		expect(normalizeHatagoesAppPins(undefined)).toEqual([]);
 		expect(normalizeHatagoesAppPins([])).toEqual([]);
-		expect(normalizeHatagoesAppPins(['hatask.hata-docs', 'hatask.recipe', 'hatask.intro'])).toEqual(['hatask.intro', 'hatask.recipe']);
+		expect(normalizeHatagoesAppPins(['hatask.cal', 'hatask.recipe', 'hatask.side-studio'])).toEqual(['hatask.recipe', 'hatask.side-studio']);
 		expect(HATAGOES_APP_PIN_LIMIT).toBe(8);
 		expect(normalizeHatagoesAppPins([
 			'hatask.recipe', 'hatask.recipe', 'hatask.cal', 'hatask.appearance', 'hatask.side-studio',
-			'hatask.earthquake', 'hatask.games', 'hatask.qr', 'hatask.scratchpad', 'hatask.intro', 'hatask.gallery',
+			'hatask.earthquake', 'hatask.games', 'hatask.qr', 'hatask.scratchpad', 'hatask.pages', 'hatask.gallery',
 		])).toEqual([
 			'hatask.recipe', 'hatask.appearance', 'hatask.side-studio', 'hatask.earthquake',
-			'hatask.games', 'hatask.qr', 'hatask.scratchpad', 'hatask.intro',
+			'hatask.games', 'hatask.qr', 'hatask.scratchpad', 'hatask.pages',
 		]);
 		const candidates = getHatagoesAppPinCandidates();
 		expect(candidates.find(item => item.id === 'hatask.recipe')?.group).toBe('hatask');
 		expect(candidates.find(item => item.id === 'hatask.side-studio')?.group).toBe('hataskey');
-		expect(candidates.some(item => item.id === 'hatask.hata-docs')).toBe(false);
 		for (const id of ['hatask.cal', 'hatask.todo', 'hatask.mood', 'hatask.meal', 'hatask.today', 'hatask.apps', 'hatask.tools', 'hatask.review', 'hatask.support-admin']) {
 			expect(candidates.some(item => item.id === id)).toBe(false);
 		}
@@ -189,7 +121,7 @@ describe('HataGoes account preferences', () => {
 	});
 
 	test('failed app pin save keeps the last persisted selection', async () => {
-		api.mockReset().mockResolvedValueOnce({ theme: { theme: 'akatsuki' }, appPins: ['hatask.recipe'] }).mockRejectedValueOnce(new Error('offline'));
+		api.mockReset().mockResolvedValueOnce({ appPins: ['hatask.recipe'] }).mockRejectedValueOnce(new Error('offline'));
 		const prefs = useHatagoesPreferences();
 		await prefs.load();
 		await expect(prefs.save('appPins', ['hatask.gallery'])).rejects.toThrow('offline');
@@ -202,46 +134,19 @@ describe('HataGoes account preferences', () => {
 		await prefs.load();
 		expect(prefs.ready.value).toBe(false);
 		expect(prefs.error.value).toBe(true);
-		await expect(prefs.save('cards', [])).rejects.toThrow('not loaded');
+		await expect(prefs.save('homeV4', {})).rejects.toThrow('not loaded');
 		expect(api.mock.calls.map(call => call[0])).toEqual(['i/registry/get-all']);
-	});
-
-	test('failed Hatask theme read does not write a guessed HataGoes theme', async () => {
-		api.mockReset().mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('offline'));
-		const prefs = useHatagoesPreferences();
-		await prefs.load();
-		expect(prefs.ready.value).toBe(false);
-		expect(prefs.error.value).toBe(true);
-		expect(api.mock.calls.map(call => call[0])).toEqual(['i/registry/get-all', 'i/registry/get-all']);
-	});
-
-	test('copies Hatask theme only to the independent HataGoes key', async () => {
-		api.mockReset().mockImplementation(async (endpoint: string, params: { scope: string[]; key?: string }) => {
-			if (endpoint === 'i/registry/get-all' && params.scope.join('/') === 'client/hatagoes') return {};
-			if (endpoint === 'i/registry/get-all' && params.scope.join('/') === 'client/hatask') return { settings: { theme: 'koke', darkMode: true, autoTheme: false } };
-			if (endpoint === 'i/registry/set') return null;
-			throw new Error(endpoint);
-		});
-		const prefs = useHatagoesPreferences();
-		await prefs.load();
-		expect(prefs.theme.value).toEqual({ theme: 'koke', darkMode: true, autoTheme: false });
-		expect(api.mock.calls.filter(call => call[0] === 'i/registry/set').map(call => call[1])).toEqual([
-			{ scope: ['client', 'hatagoes'], key: 'theme', value: { theme: 'koke', darkMode: true, autoTheme: false } },
-		]);
-		await prefs.save('cards', [{ id: 'mood', hidden: true }]);
-		expect(api.mock.calls.at(-1)?.[1]).toMatchObject({ scope: ['client', 'hatagoes'], key: 'cards' });
-		expect(prefs.cards.value.find(card => card.id === 'mood')?.hidden).toBe(true);
 	});
 
 	test('late load cannot overwrite the newer response', async () => {
 		const first = deferred<Record<string, unknown>>();
-		api.mockReset().mockImplementationOnce(() => first.promise).mockResolvedValue({ theme: { theme: 'kashin', darkMode: false, autoTheme: false } });
+		api.mockReset().mockImplementationOnce(() => first.promise).mockResolvedValue({ appPins: ['hatask.recipe'] });
 		const prefs = useHatagoesPreferences();
 		const oldLoad = prefs.load();
 		await prefs.load();
-		first.resolve({ theme: { theme: 'koke', darkMode: true, autoTheme: false } });
+		first.resolve({ appPins: ['hatask.gallery'] });
 		await oldLoad;
-		expect(prefs.theme.value.theme).toBe('kashin');
+		expect(prefs.appPins.value).toEqual(['hatask.recipe']);
 		expect(api.mock.calls.filter(call => call[0] === 'i/registry/set')).toHaveLength(0);
 	});
 });
