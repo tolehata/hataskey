@@ -23,6 +23,7 @@ export type HataskFlowerZukan = {
 export type HataskFlowerFestival = {
 	id: string; season: HataskFlowerSeason; goal: number; total: number;
 	startsAt: string; endsAt: string; bloomedAt: string | null;
+	boost?: { multiplier: number; startsAt: string; endsAt: string } | null;
 	participated: boolean; recentParticipants: HataskFlowerPerson[]; seedReceived: boolean;
 };
 export type HataskDropReward = { granted: boolean; why?: string; left?: number };
@@ -38,7 +39,7 @@ export const HATASK_FLOWER_STATE_EVENT = 'hatask-flower:state';
 let revision = 0;
 let refresh: Promise<HataskFlowerState> | null = null;
 let lastState: HataskFlowerState | null = null;
-let pendingPour: { target: 'self' | 'festival'; requestId: string } | null = null;
+let pendingPour: { target: 'self' | 'festival'; requestId: string; festivalId?: string } | null = null;
 let mutation: Promise<HataskFlowerState> | null = null;
 let externalRefresh: Promise<HataskFlowerState> | null = null;
 let externalRevision = 0;
@@ -96,17 +97,21 @@ function change(endpoint: string, params: Record<string, unknown>): Promise<Hata
 	return mutation;
 }
 
-export function pourHataskFlower(target: 'self' | 'festival', requestId?: string): Promise<HataskFlowerState> {
+export function pourHataskFlower(target: 'self' | 'festival', requestId?: string, festivalId?: string): Promise<HataskFlowerState> {
 	if (mutation) return Promise.reject(new Error('An update is already in progress.'));
 	// Retain the id after an uncertain network result; a retry cannot spend twice.
-	if (!pendingPour) pendingPour = { target, requestId: requestId ?? crypto.randomUUID() };
+	if (!pendingPour) {
+		pendingPour = { target, requestId: requestId ?? crypto.randomUUID() };
+		if (target === 'festival' && festivalId != null) pendingPour.festivalId = festivalId;
+	}
 	if (pendingPour.target !== target) return Promise.reject(new Error('Retry the previous watering action first.'));
 	const request = pendingPour;
 	return change('hatask/flowers/drops/pour', request).then(state => {
 		pendingPour = null;
 		return state;
 	}).catch(error => {
-		if (error && typeof error === 'object' && 'code' in error) pendingPour = null;
+		// A rate limit or a server error on a retry cannot rule out an earlier commit.
+		if (error?.code === 'HATASK_FLOWER_ACTION_UNAVAILABLE' || error?.code === 'INVALID_PARAM') pendingPour = null;
 		throw error;
 	});
 }

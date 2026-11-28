@@ -27,6 +27,26 @@ describe('Hatask authoritative flower client', () => {
 		expect(api.mock.calls[2][1].requestId).not.toBe(first.requestId);
 	});
 
+	test('retries the original festival after a lost reply and releases it on a definite closure', async () => {
+		const { pourHataskFlower } = await import('./hatask-flower-v2.js');
+		const closed = { code: 'HATASK_FLOWER_ACTION_UNAVAILABLE', info: { reason: 'HATASK_FLOWER_FESTIVAL_CLOSED' } };
+		api.mockRejectedValueOnce(new TypeError('offline')).mockRejectedValueOnce(closed).mockResolvedValueOnce({ drops: 2 });
+		await expect(pourHataskFlower('festival', 'first', 'autumn')).rejects.toThrow('offline');
+		await expect(pourHataskFlower('festival', 'second', 'winter')).rejects.toBe(closed);
+		await pourHataskFlower('festival', 'third', 'winter');
+		expect(api.mock.calls.map(([, p]) => [p.requestId, p.festivalId])).toEqual([['first', 'autumn'], ['first', 'autumn'], ['third', 'winter']]);
+	});
+
+	test('a rate-limited retry cannot move an uncertain pour to the next season', async () => {
+		const { pourHataskFlower } = await import('./hatask-flower-v2.js');
+		const limited = { kind: 'client', code: 'RATE_LIMIT_EXCEEDED' };
+		api.mockRejectedValueOnce(new TypeError('offline')).mockRejectedValueOnce(limited).mockResolvedValueOnce({ drops: 3 });
+		await expect(pourHataskFlower('festival', 'old-id', 'autumn')).rejects.toThrow('offline');
+		await expect(pourHataskFlower('festival', 'new-id', 'winter')).rejects.toBe(limited);
+		await pourHataskFlower('festival', 'new-id', 'winter');
+		expect(api.mock.calls[2][1]).toMatchObject({ requestId: 'old-id', festivalId: 'autumn' });
+	});
+
 	test('does not switch an uncertain watering request to a different destination', async () => {
 		const { pourHataskFlower } = await import('./hatask-flower-v2.js');
 		api.mockRejectedValueOnce(new TypeError('offline'));

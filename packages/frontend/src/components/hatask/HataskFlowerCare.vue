@@ -14,7 +14,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 				<button v-if="state.flower.progress >= 100" ref="harvestButton" type="button" :class="$style.harvest" :disabled="busy" @click="openBloom"><i class="ti ti-scissors" aria-hidden="true"></i><span>{{ copy.harvestAndName }}</span></button>
 			</div>
 			<div :class="$style.care">
-				<HataskWateringCan v-model="target" :drops="state.drops" :store="state.store" :pourMinutes="state.rules.pourMinutes" :bloomed="state.flower.progress >= 100" :busy="busy || error" :festivalAvailable="festivalAvailable" :animations="animations" @pour="pour"/>
+				<HataskWateringCan v-model="target" :drops="state.drops" :store="state.store" :pourMinutes="state.rules.pourMinutes" :bloomed="state.flower.progress >= 100" :busy="busy || error" :festivalAvailable="festivalAvailable" :festivalBoostLabel="festivalBoostLabel" :animations="animations" @pour="pour"/>
 				<HataskDropSources :today="state.today" :caps="state.caps" :resetAt="state.resetAt" :rules="state.rules" :store="state.store" @hatady="emit('hatady')"/>
 				<div v-if="gardenTodos.length" :class="$style.todos">
 					<div :class="$style.todoHead"><strong><span :class="$style.brand">Hatask</span> {{ copy.todo }}</strong></div>
@@ -37,6 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
+import { useHataskFestivalBoost } from '@/composables/use-hatask-festival-boost.js';
 import HataskWateringCan from './HataskWateringCan.vue';
 import HataskDropSources from './HataskDropSources.vue';
 import HataskFlowerIntro from './HataskFlowerIntro.vue';
@@ -61,6 +62,10 @@ const harvestButton = ref<HTMLButtonElement | null>(null);
 const bloomDialog = ref<InstanceType<typeof HataskBloomDialog> | null>(null);
 const bloomFlower = ref<BloomFlower | null>(null);
 const state = ref<HataskFlowerState | null>(null);
+const festivalBoost = useHataskFestivalBoost(() => state.value?.festival);
+const festivalBoostLabel = computed(() => festivalBoost.value?.active
+	? i18n.tsx._hata._hatask._flowerFestival.waterBoost({ multiplier: String(festivalBoost.value.multiplier) })
+	: undefined);
 const loading = ref(false), busy = ref(false), error = ref(false), intro = ref(false), help = ref(false), bloom = ref(false);
 const target = ref<'self' | 'festival'>('self');
 const message = ref('');
@@ -82,13 +87,29 @@ watch(() => state.value?.flower, flower => {
 	window.clearTimeout(bloomTimer);
 	if (active && flower?.progress === 100 && flower.id !== lastBloomId) bloomTimer = window.setTimeout(() => { if (!disposed && active && !document.hidden) openBloom(); }, props.animations ? 700 : 0);
 });
-async function pour() {
+
+async function pour(destination: 'self' | 'festival') {
 	if (busy.value || !state.value) return;
+	const festival = state.value.festival;
 	busy.value = true;
-	const destination = festivalAvailable.value ? target.value : 'self';
-	try { receive(await pourHataskFlower(destination)); notify(destination === 'self' ? copy.wateredFlower : copy.wateredGarden); }
-	catch { notify(copy.waterFailed, 'ti ti-droplet-off'); }
-	finally { busy.value = false; }
+	try {
+		if (destination === 'festival' && (festival.bloomedAt || Date.now() >= Date.parse(festival.endsAt))) {
+			notify(copy.festivalClosed, 'ti ti-flower');
+			await load();
+			return;
+		}
+		receive(await pourHataskFlower(destination, undefined, destination === 'festival' ? festival.id : undefined));
+		notify(destination === 'self' ? copy.wateredFlower : copy.wateredGarden);
+	} catch (err) {
+		if ((err as { info?: { reason?: string } } | null)?.info?.reason === 'HATASK_FLOWER_FESTIVAL_CLOSED') {
+			notify(copy.festivalClosed, 'ti ti-flower');
+			await load();
+		} else {
+			notify(copy.waterFailed, 'ti ti-droplet-off');
+		}
+	} finally {
+		busy.value = false;
+	}
 }
 async function harvest(nickname: string) {
 	if (busy.value || !bloomFlower.value?.id) return;
