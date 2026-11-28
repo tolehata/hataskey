@@ -33,7 +33,7 @@ import HataskDogGame from '@/components/hatask/dog-game/HataskDogGame.vue';
 import type { HataskNewHomeActions, HtnTodo } from '@/utility/hatask-new-home.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { getHatagoesScreen } from '@/utility/hatagoes-catalog.js';
-import { defaultHataskHomeLayout, swapHataskHomeColumns } from '@/utility/hatask-home-layout.js';
+import { defaultHataskHomeLayout, normalizeHataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import { hataTodayBackdrop } from '@/utility/hata-today-window.js';
 import { readHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
 import type { HataskHomeCardId, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
@@ -196,14 +196,17 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		expect(props.actions.recordMood).toHaveBeenCalledWith(5, '');
 	});
 
-	// 段階⑥：ホームの配置（表示・非表示・列の並び・並べ替え中）。保存はシェルに任せ、ここは新しい値を渡すだけ
-	test('hides cards, orders the five columns and swaps columns while editing', async () => {
-		const layout = ref({ ...defaultHataskHomeLayout(), hidden: ['meal', 'timeline', 'support'] as HataskHomeCardId[] });
+	// 段階⑥：ホームの配置（表示・非表示・並べ替え中）。保存はシェルに任せ、ここは新しい値を渡すだけ
+	// 旗鯖fork(2026-11-29 利用者の指示): 列ごとの入れ替えをやめ、カード1枚ずつを好きな列の好きな位置へ。カルーセルは1列目のいちばん上に固定
+	test('hides cards, and moves single cards to any column while editing (the carousel stays first)', async () => {
+		const layout = ref<HataskHomeLayout>({ ...defaultHataskHomeLayout(), hidden: ['meal', 'timeline', 'support'] as HataskHomeCardId[] });
 		const editing = ref(false);
 		const saveHomeLayout = vi.fn(async (next: HataskHomeLayout) => { layout.value = next; });
 		const endHomeEdit = vi.fn();
 		const host = { ...shellHost(), homeLayout: layout, saveHomeLayout, homeEditing: editing, endHomeEdit };
-		const root = await mountInShell(baseProps(), host as never);
+		const props = baseProps();
+		const root = await mountInShell(props, host as never);
+		const sections = () => [...root.querySelectorAll<HTMLElement>('section[aria-label]')];
 		expect(text(root, 'h2')).not.toContain('Meal1');
 		expect(root.querySelector('[data-timeline-card]')).toBeNull();
 		expect([...root.querySelectorAll('[data-home-extra]')].map(el => el.getAttribute('data-home-extra'))).toEqual(['feed', 'login', 'reading', 'notices']);
@@ -212,29 +215,89 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		await flush();
 		expect(text(root, 'h2')).toContain('Meal1');
 		expect(root.querySelector('[data-timeline-card]')).not.toBeNull();
-		layout.value = swapHataskHomeColumns(layout.value, 'today', 'social');
+
+		// 前の「列ごとに入れ替える」で保存した値は、その見た目のまま。ただしカルーセルは1列目のいちばん上から動かない
+		layout.value = normalizeHataskHomeLayout({ ...layout.value, columns: ['social', 'plan', 'todo', 'kiroku', 'today'] });
 		await flush();
-		expect([...root.querySelectorAll('section[aria-label]')].map(el => el.getAttribute('aria-label'))).toEqual(['通知とタイムライン', '今日の時間割', 'Hatask ToDo', 'きろく', 'Today']);
+		expect(sections().map(el => el.getAttribute('aria-label'))).toEqual(['1列目', '2列目', '3列目', '4列目', '5列目']);
+		expect(sections()[0].firstElementChild?.hasAttribute('data-today-window')).toBe(true);
+		expect(sections()[0].querySelector('[data-timeline-card]')).not.toBeNull();
+		expect(sections()[4].querySelector('nav[aria-label="Hatask のアプリ"]')).not.toBeNull();
+		layout.value = { ...layout.value, columns: ['today', 'plan', 'todo', 'kiroku', 'social'] };
+		await flush();
+		expect(sections().map(el => el.getAttribute('aria-label'))).toEqual(['Today', '今日の時間割', 'Hatask ToDo', 'きろく', '通知とタイムライン']);
+
 		expect(root.querySelector('[data-editing]')).toBeNull();
+		expect(root.querySelector('[data-home-card-bar]')).toBeNull();
 		editing.value = true;
+		props.rsvps = [];
 		await flush();
 		expect(root.querySelector('[data-editing]')).not.toBeNull();
-		expect(root.textContent).toContain('並べ替え中：カラムをドラッグして入れ替えます');
-		button(root, "Today's Planを左へ").click();
-		expect(saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ columns: ['plan', 'social', 'todo', 'kiroku', 'today'] }));
+		expect(root.textContent).toContain('カードをつかんで、好きな列の好きな位置へ動かせます');
+		// カードごとに帯が付く。カルーセルには付かない。あるときだけ出るカードは、置き場所の説明を出す
+		expect(root.querySelector('[data-home-slot="focus"]')?.getAttribute('draggable')).toBe('true');
+		expect(root.querySelector('[data-today-window] [data-home-card-bar]')).toBeNull();
+		expect(root.querySelector('[data-home-slot="rsvp"]')?.textContent).toContain('予定の参加確認が届いたときだけ出ます');
+		expect(button(root, 'よく使うアプリを左の列へ').disabled).toBe(true);
+		expect(button(root, 'よく使うアプリを上へ').disabled).toBe(true);
+
+		// ボタン：Focus を右の列へ（同じ高さ＝Server Support の上）
+		button(root, 'Focusを右の列へ').click();
+		expect(saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ placement: [
+			['quick', 'calendar', 'stats', 'frequent'], ['plan', 'rsvp', 'widgets'], ['todo', 'feed', 'focus', 'support'],
+			['login', 'feeling', 'flowers', 'quake', 'meal', 'reading'], ['notices', 'timeline'],
+		] }));
 		await flush();
-		expect(button(root, "Today's Planを左へ").disabled).toBe(true);
-		// ドラッグ：「きろく」を「今日の時間割」に落とすと入れ替わる
-		const sections = () => [...root.querySelectorAll<HTMLElement>('section[aria-label]')];
-		const from = sections().find(el => el.getAttribute('aria-label') === 'きろく')!;
-		const to = sections().find(el => el.getAttribute('aria-label') === '今日の時間割')!;
-		expect(from.getAttribute('draggable')).toBe('true');
-		from.dispatchEvent(new Event('dragstart', { bubbles: true }));
-		to.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
-		to.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
-		expect(saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ columns: ['kiroku', 'social', 'todo', 'plan', 'today'] }));
+		expect(sections()[2].querySelector('[role="timer"]')).not.toBeNull();
+		expect(sections()[1].querySelector('[role="timer"]')).toBeNull();
+		expect(sections().map(el => el.getAttribute('aria-label'))).toEqual(['1列目', '2列目', '3列目', '4列目', '5列目']);
+
+		// ドラッグ：Meal を1列目のカレンダーの上へ（落とした高さが、カレンダーの真ん中より上）
+		const slot = (id: string) => root.querySelector<HTMLElement>(`[data-home-slot="${id}"]`)!;
+		slot('calendar').getBoundingClientRect = () => ({ top: 100, height: 100, bottom: 200, left: 0, right: 100, width: 100, x: 0, y: 100, toJSON() {} }) as DOMRect;
+		slot('quick').getBoundingClientRect = () => ({ top: 0, height: 50, bottom: 50, left: 0, right: 100, width: 100, x: 0, y: 0, toJSON() {} }) as DOMRect;
+		slot('meal').dispatchEvent(new Event('dragstart', { bubbles: true }));
+		await flush();
+		expect(slot('meal').hasAttribute('data-dragging')).toBe(true);
+		slot('stats').dispatchEvent(new MouseEvent('dragover', { bubbles: true, cancelable: true, clientY: 120 }));
+		await flush();
+		expect(slot('calendar').getAttribute('data-drop')).toBe('before');
+		sections()[0].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+		expect(saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ placement: [
+			['quick', 'meal', 'calendar', 'stats', 'frequent'], ['plan', 'rsvp', 'widgets'], ['todo', 'feed', 'focus', 'support'],
+			['login', 'feeling', 'flowers', 'quake', 'reading'], ['notices', 'timeline'],
+		] }));
+		await flush();
+		expect(sections()[0].textContent).toContain('Meal');
+		expect(root.querySelector('[data-drop]')).toBeNull();
+
+		// 列の下の空いた所へ落とすと、その列のいちばん下
+		slot('todo').dispatchEvent(new Event('dragstart', { bubbles: true }));
+		sections()[4].dispatchEvent(new MouseEvent('dragover', { bubbles: true, cancelable: true, clientY: 9999 }));
+		await flush();
+		expect(sections()[4].hasAttribute('data-drop-target')).toBe(true);
+		sections()[4].dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+		expect(layout.value.placement?.[4]).toEqual(['notices', 'timeline', 'todo']);
+
+		// はじめの並びに戻す
+		await flush();
+		button(root, 'はじめの並びに戻す').click();
+		expect(saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ placement: null, columns: ['today', 'plan', 'todo', 'kiroku', 'social'] }));
+		await flush();
+		expect(button(root, 'はじめの並びに戻す').disabled).toBe(true);
 		button(root, '完了').click();
 		expect(endHomeEdit).toHaveBeenCalledOnce();
+	});
+
+	// 並べ替えの帯の上下ボタンは、設定で隠したカードを飛ばす
+	test('the up and down buttons skip cards hidden in the settings', async () => {
+		const layout = ref<HataskHomeLayout>({ ...defaultHataskHomeLayout(), hidden: ['feeling'] as HataskHomeCardId[] });
+		const saveHomeLayout = vi.fn(async (next: HataskHomeLayout) => { layout.value = next; });
+		const host = { ...shellHost(), homeLayout: layout, saveHomeLayout, homeEditing: ref(true), endHomeEdit: vi.fn() };
+		const root = await mountInShell(baseProps(), host as never);
+		expect(root.querySelector('[data-home-slot="feeling"]')).toBeNull();
+		button(root, 'Flowersを上へ').click();
+		expect(layout.value.placement?.[3]).toEqual(['flowers', 'login', 'feeling', 'quake', 'meal', 'reading']);
 	});
 
 	// 2026-11-26 利用者の指摘：予定が無いときは「今日はまっさら。」を Today's Plan の見出しの右に1行で出す（下の段に置かない）

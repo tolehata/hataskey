@@ -211,13 +211,14 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 		</div>
 	</div>
 	<div v-else ref="mainEl" :class="layout === 'desktop' ? $style.main : $style.stack" :data-cols="shellHome ? 5 : 4" :data-editing="editing || undefined" data-hatask-home-main>
-		<!-- 段階⑥：列はホームの配置の順に並べる（シェルの外・スマホは今までの順）。並べ替え中は列ごとドラッグで入れ替える -->
-		<template v-for="column in columnOrder" :key="column">
+		<!-- 旗鯖fork(2026-11-29 利用者の指示): シェルの中の PC は、カード1枚ずつを好きな列の好きな位置へ置ける。
+		     カードの中身は今までの場所に書いたまま、置き場所どおりの差し込み口（HataskHomeSlot）へ Teleport で送る。
+		     差し込み口が無い表示（シェルの外・スマホ）では送らないので、今までの場所にそのまま出る。カルーセルは1列目のいちばん上に固定 -->
+		<template v-for="column in HATASK_HOME_DEFAULT_COLUMNS" :key="column">
 		<!-- PC 1列目・スマホの先頭: 日付カード -->
-		<section v-if="column === 'today'" :class="$style.col" aria-label="Today" v-bind="columnAttrs('today')">
-			<HataskHomeColumnBar v-if="editing" :label="columnLabel('today')" :first="columnOrder[0] === 'today'" :last="columnOrder[columnOrder.length - 1] === 'today'" @move="delta => moveColumn('today', delta)"/>
+		<section v-if="column === 'today'" :class="$style.col" :aria-label="columnName('today', 'Today')" v-bind="columnAttrs(0)">
 			<!-- 段階①b: シェルの中の PC では、日付カードをカルーセルの1枚目にする。2枚目からは管理者のお知らせ -->
-			<component :is="shellHome ? HatagoesTodayWindow : 'div'" v-if="shown('carousel')" :class="shellHome ? [$style.rise, $style.window] : $style.contents" v-bind="shellHome ? windowProps : {}">
+			<component :is="shellHome ? HatagoesTodayWindow : 'div'" v-if="shown('carousel')" :class="shellHome ? [$style.rise, $style.window] : $style.contents" v-bind="shellHome ? windowProps : {}" data-home-carousel>
 			<div :class="[$style.today, !shellHome && $style.rise]" :data-in-window="shellHome">
 				<!-- 旗鯖fork(2026-11-27 利用者の指示): 背景はバナー画像をやめ、さわやかな草原と季節の木を日替わりで（草原は明るいテーマのときだけ） -->
 				<div :class="$style.todayBg" aria-hidden="true" :data-backdrop="backdrop">
@@ -255,6 +256,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</template>
 			</div>
 			</component>
+			<HataskHomeSlot v-for="id in shownPlacement[0]" :key="id" v-bind="slotAttrs(id)" @ready="slotReady(id, $event)" @gone="slotGone(id, $event)"><template v-if="editing"><HataskHomeCardBar :label="slotLabel(id)" :can="slotMoves(id)" :moved="slotMoved(id)" @move="nudgeCard(id, $event)"/><p v-if="!slotPresent(id)" :class="$style.slotPlaceholder">{{ SLOT_PLACEHOLDERS[id] ?? '表示するものがあるときだけ出ます' }}</p></template></HataskHomeSlot>
 
 			<template v-if="layout === 'mobile'">
 				<div v-if="rsvpRows.length" :class="[$style.card, $style.rise, $style.list]" :style="delay(1)">
@@ -293,12 +295,15 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			</template>
 
 			<template v-else>
+				<Teleport :to="slotEls.quick" :disabled="!slotEls.quick"><div :class="$style.slotBody">
 				<nav v-if="shellHome && shown('quick')" :class="[$style.card, $style.rise, $style.quick]" :style="delay(1)" aria-label="Hatask のアプリ">
 					<button v-for="app in quickApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :title="app.label" @click="actions.openApp(app.id)">
 						<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="34" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
 						<span :class="$style.tileLabel">{{ app.label }}</span>
 					</button>
 				</nav>
+				</div></Teleport>
+				<Teleport :to="slotEls.calendar" :disabled="!slotEls.calendar"><div :class="$style.slotBody">
 				<div v-if="shown('calendar')" :class="[$style.card, $style.rise, $style.month]" :style="delay(1)">
 					<div :class="$style.head">
 						<h2 :class="[$style.title, $style.small]">{{ month.title }}</h2>
@@ -312,12 +317,16 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 						<button v-for="cell in month.cells" :key="cell.key" type="button" :class="[$style.monthCell, $style.press]" :data-in="cell.inMonth" :data-weekend="cell.weekend" :aria-current="cell.today ? 'date' : undefined" :aria-label="`${cell.key}を開く`" @click="actions.openDate(cell.key)"><span>{{ cell.n }}</span><span :class="$style.monthDot" :data-on="cell.hasEvent"></span></button>
 					</div>
 				</div>
+				</div></Teleport>
+				<Teleport :to="slotEls.stats" :disabled="!slotEls.stats"><div :class="$style.slotBody">
 				<div :class="[$style.card, $style.rise, $style.stats]" :style="delay(2)">
 					<h2 :class="[$style.title, $style.small]">This Week</h2>
 					<div :class="$style.statGrid">
 						<button v-for="stat in stats" :key="stat.id" type="button" :class="[$style.stat, $style.press]" @click="actions.navigate(STAT_TABS[stat.id])"><span :class="$style.statValue">{{ stat.value }}</span><span :class="$style.statUnit">{{ stat.unit }}</span><span :class="$style.statLabel">{{ stat.label }}</span></button>
 					</div>
 				</div>
+				</div></Teleport>
+				<Teleport :to="slotEls.frequent" :disabled="!slotEls.frequent"><div :class="$style.slotBody">
 				<div v-if="shellHome" :class="[$style.card, $style.rise]" :style="delay(3)">
 					<div :class="$style.head"><h2 :class="[$style.title, $style.small]">Frequent</h2><button type="button" :class="[$style.all, $style.press]" @click="host?.openAllApps?.()">ALL</button></div>
 					<div :class="$style.frequentGrid">
@@ -327,7 +336,8 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 						</button>
 					</div>
 				</div>
-				<div v-else :class="[$style.card, $style.rise, $style.apps, $style.grow]" :style="delay(3)">
+				</div></Teleport>
+				<div v-if="!shellHome" :class="[$style.card, $style.rise, $style.apps, $style.grow]" :style="delay(3)">
 					<div :class="$style.appHead">
 						<div role="group" aria-label="アプリの種類" :class="$style.segment">
 							<span :class="$style.segmentPill" :data-tab="appTab" aria-hidden="true"></span>
@@ -349,8 +359,9 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 		</section>
 
 		<!-- PC 2列目: 今日の時間割・参加確認・集中 -->
-		<section v-else-if="column === 'plan' && layout === 'desktop'" :class="$style.col" aria-label="今日の時間割" v-bind="columnAttrs('plan')">
-			<HataskHomeColumnBar v-if="editing" :label="columnLabel('plan')" :first="columnOrder[0] === 'plan'" :last="columnOrder[columnOrder.length - 1] === 'plan'" @move="delta => moveColumn('plan', delta)"/>
+		<section v-else-if="column === 'plan' && layout === 'desktop'" :class="$style.col" :aria-label="columnName('plan', '今日の時間割')" v-bind="columnAttrs(1)">
+			<HataskHomeSlot v-for="id in shownPlacement[1]" :key="id" v-bind="slotAttrs(id)" @ready="slotReady(id, $event)" @gone="slotGone(id, $event)"><template v-if="editing"><HataskHomeCardBar :label="slotLabel(id)" :can="slotMoves(id)" :moved="slotMoved(id)" @move="nudgeCard(id, $event)"/><p v-if="!slotPresent(id)" :class="$style.slotPlaceholder">{{ SLOT_PLACEHOLDERS[id] ?? '表示するものがあるときだけ出ます' }}</p></template></HataskHomeSlot>
+			<Teleport :to="slotEls.plan" :disabled="!slotEls.plan"><div :class="$style.slotBody">
 			<div v-if="shown('plan')" :class="[$style.card, $style.rise, $style.grow, $style.plan]" :style="delay(1)">
 				<div :class="$style.head"><h2 :class="[$style.title, $style.large]">Today's Plan<span :class="$style.circ">{{ known.planner ? plan.count : '—' }}</span></h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="予定を足す" title="予定を足す" :disabled="readOnly || !showEvents" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 				<p v-if="!showEvents" :class="$style.state">予定は表示しない設定です。</p>
@@ -366,7 +377,9 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</div>
 			</div>
+			</div></Teleport>
 
+			<Teleport :to="slotEls.rsvp" :disabled="!slotEls.rsvp"><div :class="$style.slotBody">
 			<div v-if="rsvpRows.length" :class="[$style.card, $style.rise, $style.list]" :style="delay(2)">
 				<h2 :class="$style.title">Invitations<span :class="[$style.circ, $style.circAccent]">{{ rsvpPending }}</span></h2>
 				<div v-for="row in rsvpRows" :key="row.eventId" :class="$style.collapse" :data-open="row.phase !== 'leaving'">
@@ -381,7 +394,10 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</div>
 			</div>
+			</div></Teleport>
 
+			<!-- Focus と、集中が終わったときの「Hatady に記録しますか？」は、まとめて1枚として動かす -->
+			<Teleport :to="slotEls.focus" :disabled="!slotEls.focus"><div :class="$style.slotBody">
 			<div v-if="shown('focus')" :class="[$style.card, $style.rise, $style.focus]" :style="delay(3)">
 				<div :class="$style.timerRing">
 					<svg width="104" height="104" viewBox="0 0 104 104" fill="none" aria-hidden="true"><circle cx="52" cy="52" r="46" stroke="var(--hl-line)" stroke-width="6"/><circle cx="52" cy="52" r="46" stroke="var(--hl-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" :stroke-dashoffset="timerOffset" transform="rotate(-90 52 52)" :class="$style.timerArc"/></svg>
@@ -410,12 +426,16 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				<p :class="$style.focusDoneAsk">Hatady に記録しますか？</p>
 				<div :class="$style.focusDoneActions"><button type="button" :class="[$style.primary, $style.press]" @click="recordFocusToHatady">記録する</button><button type="button" :class="[$style.secondary, $style.press]" @click="focusDone = null">あとで</button></div>
 			</div>
+			</div></Teleport>
+			<Teleport :to="slotEls.widgets" :disabled="!slotEls.widgets"><div :class="$style.slotBody">
 			<HataskHomeWidgets v-if="shellHome" :class="$style.rise" :layout="homeLayout" :save="host?.saveHomeLayout"/>
+			</div></Teleport>
 		</section>
 
 		<!-- PC 3列目・スマホの中ほど: ToDo -->
-		<section v-else-if="column === 'todo'" :class="$style.col" aria-label="Hatask ToDo" v-bind="columnAttrs('todo')">
-			<HataskHomeColumnBar v-if="editing" :label="columnLabel('todo')" :first="columnOrder[0] === 'todo'" :last="columnOrder[columnOrder.length - 1] === 'todo'" @move="delta => moveColumn('todo', delta)"/>
+		<section v-else-if="column === 'todo'" :class="$style.col" :aria-label="columnName('todo', 'Hatask ToDo')" v-bind="columnAttrs(2)">
+			<HataskHomeSlot v-for="id in shownPlacement[2]" :key="id" v-bind="slotAttrs(id)" @ready="slotReady(id, $event)" @gone="slotGone(id, $event)"><template v-if="editing"><HataskHomeCardBar :label="slotLabel(id)" :can="slotMoves(id)" :moved="slotMoved(id)" @move="nudgeCard(id, $event)"/><p v-if="!slotPresent(id)" :class="$style.slotPlaceholder">{{ SLOT_PLACEHOLDERS[id] ?? '表示するものがあるときだけ出ます' }}</p></template></HataskHomeSlot>
+			<Teleport :to="slotEls.todo" :disabled="!slotEls.todo"><div :class="$style.slotBody">
 			<div v-if="shown('todo')" :class="[$style.card, $style.rise, $style.todoCard, layout === 'desktop' ? $style.grow : undefined]" :style="delay(layout === 'desktop' ? 1 : 5)">
 				<div :class="$style.head">
 					<h2 :class="[$style.title, layout === 'desktop' ? $style.large : undefined, $style.fill]">Hatask ToDo<span :class="$style.circ">{{ known.planner ? openCount : '—' }}</span></h2>
@@ -462,14 +482,22 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					<button type="button" :class="[$style.restore, $style.press]" :disabled="readOnly || undoing" @click="undo">復元</button>
 				</div>
 			</div>
+			</div></Teleport>
+			<Teleport :to="slotEls.feed" :disabled="!slotEls.feed"><div :class="$style.slotBody">
 			<HataskHomeExtra v-if="shellHome && shown('feed')" kind="feed" :class="$style.rise" :style="delay(2)" :active="homeActive"/>
+			</div></Teleport>
+			<Teleport :to="slotEls.support" :disabled="!slotEls.support"><div :class="$style.slotBody">
 			<HataskHomeExtra v-if="shellHome && shown('support')" kind="support" :class="$style.rise" :style="delay(3)" :active="homeActive"/>
+			</div></Teleport>
 		</section>
 
 		<!-- PC 4列目・スマホの後半: きろく -->
-		<section v-else-if="column === 'kiroku'" :class="$style.col" aria-label="きろく" v-bind="columnAttrs('kiroku')">
-			<HataskHomeColumnBar v-if="editing" :label="columnLabel('kiroku')" :first="columnOrder[0] === 'kiroku'" :last="columnOrder[columnOrder.length - 1] === 'kiroku'" @move="delta => moveColumn('kiroku', delta)"/>
+		<section v-else-if="column === 'kiroku'" :class="$style.col" :aria-label="columnName('kiroku', 'きろく')" v-bind="columnAttrs(3)">
+			<HataskHomeSlot v-for="id in shownPlacement[3]" :key="id" v-bind="slotAttrs(id)" @ready="slotReady(id, $event)" @gone="slotGone(id, $event)"><template v-if="editing"><HataskHomeCardBar :label="slotLabel(id)" :can="slotMoves(id)" :moved="slotMoved(id)" @move="nudgeCard(id, $event)"/><p v-if="!slotPresent(id)" :class="$style.slotPlaceholder">{{ SLOT_PLACEHOLDERS[id] ?? '表示するものがあるときだけ出ます' }}</p></template></HataskHomeSlot>
+			<Teleport :to="slotEls.login" :disabled="!slotEls.login"><div :class="$style.slotBody">
 			<HataskHomeExtra v-if="shellHome && shown('login')" kind="login" :class="$style.rise" :active="homeActive"/>
+			</div></Teleport>
+			<Teleport :to="slotEls.feeling" :disabled="!slotEls.feeling"><div :class="$style.slotBody">
 			<div v-if="shown('feeling')" :class="[$style.card, $style.rise, $style.feeling]" :style="delay(layout === 'desktop' ? 1 : 6)">
 				<div :class="$style.head"><h2 :class="[$style.title, layout === 'desktop' ? $style.small : undefined]">Now Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
 				<p v-if="!known.moods && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
@@ -487,7 +515,9 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</template>
 			</div>
+			</div></Teleport>
 
+			<Teleport :to="slotEls.flowers" :disabled="!slotEls.flowers"><div :class="$style.slotBody">
 			<div v-if="layout === 'desktop' && shown('flowers')" :class="[$style.card, $style.rise, $style.flowerCard]" :style="delay(2)">
 				<template v-if="flower">
 					<button type="button" :class="$style.flowerRing" :style="{ '--progress': `${flower.progress}%` }" :aria-label="`${flower.name} ${flower.progress}%`" @click="actions.navigate('garden')"><span><HataskFlowerImage :flower="flower"/></span></button>
@@ -509,13 +539,17 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					<button v-else type="button" :class="[$style.water, $style.press]" @click="actions.navigate('garden')">おはなを開く</button>
 				</template>
 			</div>
+			</div></Teleport>
 
+			<Teleport :to="slotEls.quake" :disabled="!slotEls.quake"><div :class="$style.slotBody">
 			<button v-if="layout === 'desktop' && quake" type="button" :class="[$style.quake, $style.rise, $style.press]" :style="delay(3)" aria-label="地震・津波の情報をひらく" @click="actions.openEarthquake()">
 				<span :class="$style.quakeBadge" :style="{ background: quake.color }" aria-hidden="true">{{ quake.badge }}</span>
 				<span :class="$style.quakeCopy"><small>地震・津波 ・ <span :class="$style.num">{{ quake.time }}</span></small><b>{{ quake.title }} <span v-if="quake.magnitude" :class="$style.num">{{ quake.magnitude }}</span></b></span>
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
 			</button>
+			</div></Teleport>
 
+			<Teleport :to="slotEls.meal" :disabled="!slotEls.meal"><div :class="$style.slotBody">
 			<div v-if="layout === 'desktop' && shown('meal')" :class="[$style.card, $style.rise, $style.grow, $style.mealCard]" :style="delay(4)">
 				<div :class="$style.head"><h2 :class="[$style.title, $style.small, $style.fill]">Meal<span :class="$style.circ">{{ known.meals ? mealCount : '—' }}</span></h2><span :class="[$style.num, $style.muted]">/ 3</span><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ごはんを記録する" title="ごはんを記録する" :disabled="readOnly" @click="recordMealFromHome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 				<p v-if="!known.meals && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
@@ -531,8 +565,11 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					<span v-if="recipe.minutes" :class="[$style.num, $style.muted]">{{ recipe.minutes }}min</span>
 				</button>
 			</div>
+			</div></Teleport>
 
+			<Teleport :to="slotEls.reading" :disabled="!slotEls.reading"><div :class="$style.slotBody">
 			<HataskHomeExtra v-if="shellHome && shown('reading')" kind="reading" :class="$style.rise" :style="delay(5)" :active="homeActive"/>
+			</div></Teleport>
 
 			<template v-if="layout === 'mobile'">
 				<div :class="$style.pair">
@@ -566,22 +603,26 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 		</section>
 
 		<!-- 段階①b: PC 5列目（シェルの中だけ）: 通知とタイムライン -->
-		<section v-else-if="column === 'social' && shellHome" :class="$style.col" aria-label="通知とタイムライン" v-bind="columnAttrs('social')">
-			<HataskHomeColumnBar v-if="editing" :label="columnLabel('social')" :first="columnOrder[0] === 'social'" :last="columnOrder[columnOrder.length - 1] === 'social'" @move="delta => moveColumn('social', delta)"/>
+		<section v-else-if="column === 'social' && shellHome" :class="$style.col" :aria-label="columnName('social', '通知とタイムライン')" v-bind="columnAttrs(4)">
+			<HataskHomeSlot v-for="id in shownPlacement[4]" :key="id" v-bind="slotAttrs(id)" @ready="slotReady(id, $event)" @gone="slotGone(id, $event)"><template v-if="editing"><HataskHomeCardBar :label="slotLabel(id)" :can="slotMoves(id)" :moved="slotMoved(id)" @move="nudgeCard(id, $event)"/><p v-if="!slotPresent(id)" :class="$style.slotPlaceholder">{{ SLOT_PLACEHOLDERS[id] ?? '表示するものがあるときだけ出ます' }}</p></template></HataskHomeSlot>
+			<Teleport :to="slotEls.notices" :disabled="!slotEls.notices"><div :class="$style.slotBody">
 			<HataskHomeExtra v-if="shown('notices')" kind="notices" :class="$style.rise" :style="delay(1)" :active="homeActive"/>
+			</div></Teleport>
+			<Teleport :to="slotEls.timeline" :disabled="!slotEls.timeline"><div :class="$style.slotBody">
 			<div v-if="shown('timeline')" :class="[$style.card, $style.rise, $style.grow, $style.timeline]" :style="[delay(2), hk3Style]">
 				<HatagoesTimelineCard ref="timelineRef" layout="desktop" @navigate="path => host?.home?.navigate(path)"/>
 			</div>
+			</div></Teleport>
 		</section>
 		</template>
 	</div>
-	<!-- 段階⑥：並べ替え中の案内（キャンバス MergedPC）。完了で終える -->
-	<div v-if="editing" :class="$style.editBar" role="status"><span>並べ替え中：カラムをドラッグして入れ替えます</span><button type="button" :class="[$style.primary, $style.press]" @click="host?.endHomeEdit?.()">完了</button></div>
+	<!-- 段階⑥：並べ替え中の案内（キャンバス MergedPC）。完了で終える。2026-11-29：カード1枚ずつを動かす。はじめの並びにも戻せる -->
+	<div v-if="editing" :class="$style.editBar" role="status"><span>並べ替え中：カードをつかんで、好きな列の好きな位置へ動かせます（左上のカルーセルは動きません）</span><button type="button" :class="[$style.secondary, $style.press]" :disabled="placementIsDefault" data-home-reset @click="resetPlacement">はじめの並びに戻す</button><button type="button" :class="[$style.primary, $style.press]" @click="host?.endHomeEdit?.()">完了</button></div>
 </div>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowReactive, shallowRef, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { HataFeature } from '@/utility/hata-feature-icon.js';
 import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
@@ -598,10 +639,12 @@ import HataskHomeEmpty from '@/components/hatask/HataskHomeEmpty.vue';
 import HataskNextDog from '@/components/hatask/HataskNextDog.vue';
 import HataskDogGame from '@/components/hatask/dog-game/HataskDogGame.vue';
 import HataskHomeWidgets from '@/components/hatask/HataskHomeWidgets.vue';
-import { hataskRssLimitCss, useHataskHomeFit } from '@/utility/hatask-home-fit.js';
-import HataskHomeColumnBar from '@/components/hatask/HataskHomeColumnBar.vue';
-import { HATASK_HOME_COLUMNS, HATASK_HOME_DEFAULT_COLUMNS, defaultHataskHomeLayout, hataskCompactCards, isHataskHomeCardShown, moveHataskHomeColumn, swapHataskHomeColumns } from '@/utility/hatask-home-layout.js';
-import type { HataskCompactCard, HataskHomeCardId, HataskHomeColumnId, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import { HATASK_HOME_RSS_MIN_ITEMS, hataskRssLimitCss, useHataskHomeFit } from '@/utility/hatask-home-fit.js';
+import HataskHomeCardBar from '@/components/hatask/HataskHomeCardBar.vue';
+import type { HataskHomeCardMove } from '@/components/hatask/HataskHomeCardBar.vue';
+import HataskHomeSlot from '@/components/hatask/HataskHomeSlot.vue';
+import { HATASK_HOME_COLUMN_COUNT, HATASK_HOME_DEFAULT_COLUMNS, HATASK_HOME_SLOTS, defaultHataskHomeLayout, hataskCompactCards, hataskHomePlacement, isDefaultHataskHomePlacement, isHataskHomeCardShown, nudgeHataskHomeCard, placeHataskHomeCard, planHataskHomeOverflow, resetHataskHomePlacement } from '@/utility/hatask-home-layout.js';
+import type { HataskCompactCard, HataskHomeCardId, HataskHomeColumnId, HataskHomeLayout, HataskHomePlacement, HataskHomeSlotId } from '@/utility/hatask-home-layout.js';
 import type { PostFormProps } from '@/types/post-form.js';
 import { HK3_THEME_CONTEXT } from '@/components/hataskey3/hk3-theme.js';
 import { hk3CanAdoptPostForm } from '@/components/hataskey3/hk3-state.js';
@@ -724,19 +767,76 @@ function shown(id: HataskHomeCardId): boolean {
 }
 
 const compactColumns = computed(() => (shellDeck.value ? HTN_COMPACT_DECK : [HTN_COMPACT_MOBILE]).map(column => hataskCompactCards(column, homeLayout.value)));
-/** PC の5列の並び。シェルの外・スマホは今までの順 */
-const columnOrder = computed<readonly HataskHomeColumnId[]>(() => shellHome.value ? homeLayout.value.columns : HATASK_HOME_DEFAULT_COLUMNS);
 const editing = computed(() => shellHome.value && host?.homeEditing?.value === true);
-// 旗鯖fork(2026-11-26 利用者の指摘): 3列表示（段組み）の下の端をそろえ、画面に収める表示では RSS を列がスクロールしない件数にする。並べ替え中はしない
-const mainEl = shallowRef<HTMLElement | null>(null);
-const homeFitActive = computed(() => shellHome.value && !editing.value);
-const { rssLimit } = useHataskHomeFit(mainEl, { flat: homeFitActive, rss: homeFitActive });
-const rssLimitCss = computed(() => hataskRssLimitCss(rssLimit.value));
-const dragColumn = ref<HataskHomeColumnId | null>(null);
-const dropColumn = ref<HataskHomeColumnId | null>(null);
 
-function columnLabel(id: HataskHomeColumnId): string {
-	return HATASK_HOME_COLUMNS.find(column => column.id === id)?.label ?? id;
+// ===== 旗鯖fork(2026-11-29 利用者の指示): カード1枚ずつの置き場所 =====
+// シェルの中の PC だけ。カードの中身は今までの列の中に書いたまま、置き場所どおりの差し込み口（HataskHomeSlot）へ Teleport で送る。
+// 画面の高さに入りきらない列のカードは、表示だけ隣の列へ送る（保存した置き場所は変えない）。並べ替え中は置いたとおりに出す。
+const savedPlacement = computed(() => hataskHomePlacement(homeLayout.value));
+const placementIsDefault = computed(() => isDefaultHataskHomePlacement(homeLayout.value));
+/** 設定の「表示するカラム」で隠したカード */
+const SLOT_SETTING: Partial<Record<HataskHomeSlotId, HataskHomeCardId>> = {
+	quick: 'quick', calendar: 'calendar', plan: 'plan', focus: 'focus', todo: 'todo', feed: 'feed', support: 'support',
+	login: 'login', feeling: 'feeling', flowers: 'flowers', meal: 'meal', reading: 'reading', notices: 'notices', timeline: 'timeline',
+};
+/** 伸びるカード（残りの高さを分け合う） */
+const GROW_SLOTS = new Set<HataskHomeSlotId>(['calendar', 'plan', 'todo', 'meal', 'timeline']);
+/** あるときだけ出るカードの、並べ替え中の説明 */
+const SLOT_PLACEHOLDERS: Partial<Record<HataskHomeSlotId, string>> = {
+	rsvp: '予定の参加確認が届いたときだけ出ます',
+	quake: '地震・津波の情報があるときだけ出ます',
+};
+
+function slotEnabled(id: HataskHomeSlotId): boolean {
+	if (id === 'widgets') return homeLayout.value.widgets.length > 0;
+	const setting = SLOT_SETTING[id];
+	return !setting || shown(setting);
+}
+
+/** いま中身があるか（参加確認・地震は、あるときだけ） */
+function slotPresent(id: HataskHomeSlotId): boolean {
+	if (id === 'rsvp') return rsvpRows.value.length > 0;
+	if (id === 'quake') return quake.value != null;
+	return slotEnabled(id);
+}
+
+const slotLabel = (id: HataskHomeSlotId): string => HATASK_HOME_SLOTS.find(slot => slot.id === id)?.label ?? id;
+
+/** 入りきらない分を隣の列へ送った並び。測ったときの置き場所と今の置き場所が違えば使わない */
+const overflow = shallowRef<{ source: string; plan: HataskHomePlacement } | null>(null);
+const overflowPlan = computed(() => overflow.value && overflow.value.source === JSON.stringify(savedPlacement.value) ? overflow.value.plan : null);
+
+/** いま差し込み口を出す並び（隠したカードは出さない）。シェルの外・スマホは差し込み口を出さず、今までの場所にそのまま出る */
+const shownPlacement = computed<HataskHomePlacement>(() => {
+	if (!shellHome.value) return Array.from({ length: HATASK_HOME_COLUMN_COUNT }, () => []);
+	const base = !editing.value && overflowPlan.value ? overflowPlan.value : savedPlacement.value;
+	return base.map(column => column.filter(slotEnabled));
+});
+
+/** 差し込み口の要素（カードの行き先）。無いあいだは Teleport を止めて、今までの場所に出す */
+const slotEls = shallowReactive<Partial<Record<HataskHomeSlotId, HTMLElement | null>>>({});
+
+function slotReady(id: HataskHomeSlotId, el: HTMLElement): void { slotEls[id] = el; }
+
+function slotGone(id: HataskHomeSlotId, el: HTMLElement): void { if (slotEls[id] === el) slotEls[id] = null; }
+
+/** 並べ替え中、いまは置いたとおりに出しているが、ふだんは入りきらずに隣の列へ送られるカード */
+function slotMoved(id: HataskHomeSlotId): boolean {
+	const plan = overflowPlan.value;
+	if (!plan) return false;
+	return plan.findIndex(column => column.includes(id)) !== savedPlacement.value.findIndex(column => column.includes(id));
+}
+
+function slotMoves(id: HataskHomeSlotId): Record<HataskHomeCardMove, boolean> {
+	const columns = savedPlacement.value.map(column => column.filter(slotEnabled));
+	const column = columns.findIndex(items => items.includes(id));
+	const index = column < 0 ? -1 : columns[column].indexOf(id);
+	return { up: index > 0, down: index >= 0 && index < columns[column].length - 1, left: column > 0, right: column >= 0 && column < HATASK_HOME_COLUMN_COUNT - 1 };
+}
+
+/** 列の名前。はじめの並びなら中身の名前、動かしたあとは「何列目」 */
+function columnName(id: HataskHomeColumnId, fallback: string): string {
+	return !shellHome.value || placementIsDefault.value ? fallback : `${HATASK_HOME_DEFAULT_COLUMNS.indexOf(id) + 1}列目`;
 }
 
 function saveLayout(next: HataskHomeLayout): void {
@@ -745,33 +845,104 @@ function saveLayout(next: HataskHomeLayout): void {
 	void host?.saveHomeLayout?.(next).catch(() => {});
 }
 
-function moveColumn(id: HataskHomeColumnId, delta: -1 | 1): void {
-	saveLayout(moveHataskHomeColumn(homeLayout.value, id, delta));
+function nudgeCard(id: HataskHomeSlotId, direction: HataskHomeCardMove): void {
+	saveLayout(nudgeHataskHomeCard(homeLayout.value, id, direction, slotEnabled));
 }
 
-/** 並べ替え中だけ、列そのものをドラッグできる。落とした列と位置を入れ替える（キャンバスと同じ） */
-function columnAttrs(id: HataskHomeColumnId): Record<string, unknown> {
-	if (!editing.value) return {};
+function resetPlacement(): void {
+	saveLayout(resetHataskHomePlacement(homeLayout.value));
+}
+
+// ---- ドラッグ：カードをつかんで、列の中の落とした高さへ（カードの真ん中より上なら、そのカードの上） ----
+const dragging = ref<HataskHomeSlotId | null>(null);
+const drop = ref<{ column: number; before: HataskHomeSlotId | null } | null>(null);
+
+function endDrag(): void { dragging.value = null; drop.value = null; }
+
+function slotAttrs(id: HataskHomeSlotId): Record<string, unknown> {
+	const base = { editing: editing.value, grow: GROW_SLOTS.has(id), 'data-home-slot': id };
+	if (!editing.value) return base;
 	return {
+		...base,
 		draggable: 'true',
-		'data-drop-target': dropColumn.value === id && dragColumn.value !== id ? '' : undefined,
+		'data-dragging': dragging.value === id ? '' : undefined,
+		'data-drop': drop.value?.before === id && dragging.value !== id ? 'before' : undefined,
 		onDragstart: (event: DragEvent) => {
-			dragColumn.value = id;
+			event.stopPropagation();
+			dragging.value = id;
 			event.dataTransfer?.setData('text/plain', id);
 			if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
 		},
-		onDragover: (event: DragEvent) => { event.preventDefault(); dropColumn.value = id; },
-		onDragleave: () => { if (dropColumn.value === id) dropColumn.value = null; },
-		onDrop: (event: DragEvent) => {
-			event.preventDefault();
-			const from = dragColumn.value;
-			dragColumn.value = null;
-			dropColumn.value = null;
-			if (from && from !== id) saveLayout(swapHataskHomeColumns(homeLayout.value, from, id));
-		},
-		onDragend: () => { dragColumn.value = null; dropColumn.value = null; },
+		onDragend: endDrag,
 	};
 }
+
+/** 並べ替え中、列はカードを落とす場所になる。落とす高さは、列の中のカードの真ん中との上下で決める */
+function columnAttrs(index: number): Record<string, unknown> {
+	if (!editing.value) return {};
+	return {
+		'data-drop-target': drop.value?.column === index && drop.value.before == null ? '' : undefined,
+		onDragover: (event: DragEvent) => {
+			if (!dragging.value) return;
+			event.preventDefault();
+			if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+			const slots = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>(':scope > [data-home-slot]')];
+			const next = slots.find(el => { const rect = el.getBoundingClientRect(); return event.clientY < rect.top + rect.height / 2; });
+			const before = (next?.dataset.homeSlot as HataskHomeSlotId | undefined) ?? null;
+			if (drop.value?.column !== index || drop.value.before !== before) drop.value = { column: index, before };
+		},
+		onDrop: (event: DragEvent) => {
+			event.preventDefault();
+			const id = dragging.value, target = drop.value;
+			endDrag();
+			if (!id || !target || target.before === id) return;
+			saveLayout(placeHataskHomeCard(homeLayout.value, id, target.column, target.before ? { id: target.before, after: false } : null));
+		},
+	};
+}
+
+// ---- 入りきらない列のカードを隣の列へ送る（表示だけ）。高さは実際に測る ----
+const RSS_ITEMS = '[data-widget="rss"] [data-testid="mkw-rss"] a[href]';
+
+/** カードがどうしても要る高さ。伸びるカードはいちばん縮めたとき（min-height）、RSS は最低3件まで減らせる分を引く */
+function cardNeed(card: Element | null | undefined): number {
+	if (!(card instanceof HTMLElement)) return 0;
+	const style = window.getComputedStyle(card);
+	if (style.display === 'none') return 0;
+	if (Number.parseFloat(style.flexGrow) > 0) return Number.parseFloat(style.minHeight) || 0;
+	let height = Math.max(card.getBoundingClientRect().height, card.scrollHeight);
+	const items = [...card.querySelectorAll<HTMLElement>(RSS_ITEMS)];
+	const visible = items.filter(item => item.getClientRects().length > 0);
+	if (visible.length > 0) height -= Math.max(0, visible.length - Math.min(HATASK_HOME_RSS_MIN_ITEMS, items.length)) * visible[0].getBoundingClientRect().height;
+	return Math.max(0, height);
+}
+
+function measureOverflow(): void {
+	const main = mainEl.value;
+	const sections = main ? [...main.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.tagName === 'SECTION') : [];
+	// 画面に収める5列のときだけ（段組みのときは CSS がカード1枚ずつ流す）
+	if (!main || !shellHome.value || sections.length !== HATASK_HOME_COLUMN_COUNT || window.getComputedStyle(main).display !== 'grid') {
+		if (overflow.value) overflow.value = null;
+		return;
+	}
+	const style = window.getComputedStyle(sections[0]);
+	const capacity = sections[0].clientHeight - (Number.parseFloat(style.paddingTop) || 0) - (Number.parseFloat(style.paddingBottom) || 0);
+	const gap = Number.parseFloat(style.rowGap) || 0;
+	const carousel = cardNeed(sections[0].querySelector(':scope > [data-home-carousel]'));
+	const source = JSON.stringify(savedPlacement.value);
+	const plan = planHataskHomeOverflow(savedPlacement.value, {
+		need: id => slotEnabled(id) ? cardNeed(slotEls[id]?.firstElementChild?.firstElementChild) : 0,
+		capacity, gap, fixed: [carousel],
+	});
+	if (overflow.value?.source === source && JSON.stringify(overflow.value.plan) === JSON.stringify(plan)) return;
+	overflow.value = { source, plan };
+}
+
+// 旗鯖fork(2026-11-26 利用者の指摘): 3列表示（段組み）の下の端をそろえ、画面に収める表示では RSS を列がスクロールしない件数にする。並べ替え中はしない
+const mainEl = shallowRef<HTMLElement | null>(null);
+const homeFitActive = computed(() => shellHome.value && !editing.value);
+const { rssLimit } = useHataskHomeFit(mainEl, { flat: homeFitActive, rss: homeFitActive, onLayout: measureOverflow });
+const rssLimitCss = computed(() => hataskRssLimitCss(rssLimit.value));
 
 const homeData = useHataHomeData();
 watch(homeActive, active => { if (active) void homeData.loaders.carousel(); }, { immediate: true });
@@ -1143,7 +1314,9 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	// 旗鯖fork(2026-11-26 利用者の指摘・裁定「カード単位で詰め直す」): まとまり（Today・時間割…）のまま流すと段の高さが大きく食い違うので、
 	// 並べ替え中でなければまとまりを崩してカード1枚ずつ段に流す。残った差は utility/hatask-home-fit.ts が段の最後のカードで埋める
 	.main[data-cols='5']:not([data-editing]) > .col { display: contents; }
-	.main[data-cols='5']:not([data-editing]) > .col > * { break-inside: avoid; margin-bottom: 14px; }
+	.main[data-cols='5']:not([data-editing]) > .col > *, .main[data-cols='5']:not([data-editing]) .slotBody > * { break-inside: avoid; margin-bottom: 14px; }
+	// 並べ替え中の段組みでは、カードの差し込み口（枠）ごと段をまたがない
+	.main[data-cols='5'][data-editing] > .col { display: flex; }
 	.main[data-cols='5'] .grow { flex: none !important; }
 	.main[data-cols='5'] .timeline { height: 640px; }
 	// 段組みのときは時間割を伸ばしきらず、中でスクロールする（実機で確認 2026-11-17）
@@ -1168,8 +1341,8 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	}
 	// 下から浮かび上がる入りの動き（16px）は、その間だけ列からはみ出してスクロールバーが一瞬出るので、収めるときはフェードだけにする
 	.root[data-fit][data-motion='true'] .main[data-cols='5'] .rise { animation-name: hgFade; }
-	// 並べ替え中は列の点線の枠を切らない
-	.root[data-fit] .main[data-cols='5'][data-editing] > .col { overflow: visible; }
+	// 並べ替え中は、カードごとの帯の分だけ列が伸びるので、列の中でスクロールする（ページは動かさない）
+	.root[data-fit] .main[data-cols='5'][data-editing] > .col { overflow-y: auto; }
 	// 縮んだカードの中身が下のカードに重ならないよう、カードの中で切る（中の一覧は自分でスクロールする。1280×720 の実機で重なっていた）
 	.root[data-fit] .main[data-cols='5'] .grow { flex: 1 1 0px !important; min-height: 120px; overflow: hidden; }
 	.root[data-fit] .main[data-cols='5'] .month { flex: 1 1 0px; min-height: 196px; }
@@ -2259,15 +2432,25 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	cursor: pointer;
 }
 
-// 段階⑥：画面で並べ替える（列ごと）。並べ替え中は列に点線の枠、ドラッグ先は塗りで示す
+// 旗鯖fork(2026-11-29): Teleport でカードを差し込む入れ物。箱を作らないので、カードはそのまま列の中の1枚として並ぶ
+.slotBody { display: contents; }
+
+// 画面で並べ替える（2026-11-29 からカード1枚ずつ）。カードの枠は HataskHomeSlot。列は落とす場所なので、うすく塗る
 .main[data-editing] > .col {
-	outline: 2px dashed var(--hl-accent);
-	outline-offset: 4px;
 	border-radius: 22px;
-	cursor: grab;
+	background: color-mix(in srgb, var(--hl-accent-soft) 45%, transparent);
 }
 
-.main[data-editing] > .col[data-drop-target] { outline-style: solid; background: var(--hl-accent-soft); }
+// 列のいちばん下へ落とすときの線
+.main[data-editing] > .col[data-drop-target]::after {
+	content: '';
+	flex: none;
+	height: 4px;
+	border-radius: 999px;
+	background: var(--hl-accent);
+}
+
+.slotPlaceholder { margin: 0; padding: 10px 12px; border-radius: 14px; background: var(--hl-panel); color: var(--hl-muted); font-size: 12px; line-height: 1.5; }
 
 .editBar {
 	position: sticky;
@@ -2287,6 +2470,8 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	font-size: 14px;
 
 	.primary { padding: 0 18px; border-radius: 999px; font-family: inherit !important; font-size: 14px; font-weight: 700; letter-spacing: 0; }
+	.secondary { flex: none; padding: 0 16px; white-space: nowrap; }
+	.secondary:disabled { opacity: 0.45; cursor: default; }
 }
 
 // ToDo

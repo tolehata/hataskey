@@ -57,7 +57,7 @@ const RSS_ITEMS = '[data-widget="rss"] [data-testid="mkw-rss"] a[href]';
  * 統合ホームの `.main`（列の入れ物）を見張り、3列表示の下そろえと RSS の件数を決める。
  * RSS の件数は CSS（nth-of-type）で隠すので、記事が入れ替わっても（RSS の再読み込み）そのまま効く。
  */
-export function useHataskHomeFit(main: Readonly<Ref<HTMLElement | null>>, options: { flat: Readonly<Ref<boolean>>; rss: Readonly<Ref<boolean>> }) {
+export function useHataskHomeFit(main: Readonly<Ref<HTMLElement | null>>, options: { flat: Readonly<Ref<boolean>>; rss: Readonly<Ref<boolean>>; /** 測り直すたびに最初に呼ぶ（カードを隣の列へ送るかを決める） */ onLayout?: () => void }) {
 	const rssLimit = ref<number | null>(null);
 	const stretched = new Set<HTMLElement>();
 	let frame = 0;
@@ -73,11 +73,21 @@ export function useHataskHomeFit(main: Readonly<Ref<HTMLElement | null>>, option
 		return style.display === 'block' && (style.columnCount !== 'auto' || style.columnWidth !== 'auto');
 	}
 
+	/**
+	 * 中の箱（カード）。display: contents の入れ物（2026-11-29 からのカードの差し込み口など）は箱を作らないので、その中をたどる。
+	 * all でなければ、高さのあるものだけ
+	 */
+	function cards(parent: Element, all = false): HTMLElement[] {
+		return [...parent.children].flatMap(child => {
+			if (!(child instanceof HTMLElement)) return [];
+			if (window.getComputedStyle(child).display === 'contents') return cards(child, all);
+			return all || child.getBoundingClientRect().height > 0 ? [child] : [];
+		});
+	}
+
 	/** 段に流れている箱。まとまり（section）が display: contents で崩れているときはカード1枚ずつ、そうでなければまとまりごと */
 	function boxes(el: HTMLElement): HTMLElement[] {
-		return columns(el).flatMap(section => window.getComputedStyle(section).display === 'contents'
-			? [...section.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.getBoundingClientRect().height > 0)
-			: [section]);
+		return columns(el).flatMap(section => window.getComputedStyle(section).display === 'contents' ? cards(section) : [section]);
 	}
 
 	function flatten(el: HTMLElement): void {
@@ -113,6 +123,7 @@ export function useHataskHomeFit(main: Readonly<Ref<HTMLElement | null>>, option
 		frame = 0;
 		const el = main.value;
 		if (!el) return;
+		options.onLayout?.();
 		fitRss(el);
 		flatten(el);
 	}
@@ -132,7 +143,7 @@ export function useHataskHomeFit(main: Readonly<Ref<HTMLElement | null>>, option
 			resize?.observe(el);
 			for (const section of columns(el)) {
 				resize?.observe(section);
-				for (const child of section.children) if (child instanceof HTMLElement) resize?.observe(child);
+				for (const card of cards(section, true)) resize?.observe(card);
 			}
 		};
 		watchAll();

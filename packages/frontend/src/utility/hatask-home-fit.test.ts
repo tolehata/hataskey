@@ -50,14 +50,14 @@ describe('Hatask の統合ホームの高さの手直し（計算）', () => {
 });
 
 describe('Hatask の統合ホームの高さの手直し（測って直す）', () => {
-	function mountFit(build: (main: HTMLElement) => void, flat = true) {
+	function mountFit(build: (main: HTMLElement) => void, flat = true, onLayout?: () => void) {
 		const main = shallowRef<HTMLElement | null>(null);
 		const result: { rssLimit?: ReturnType<typeof useHataskHomeFit>['rssLimit'] } = {};
 		const target = window.document.createElement('div');
 		window.document.body.append(target);
 		const app = createApp(defineComponent({
 			setup() {
-				const fit = useHataskHomeFit(main, { flat: ref(flat), rss: ref(true) });
+				const fit = useHataskHomeFit(main, { flat: ref(flat), rss: ref(true), onLayout });
 				result.rssLimit = fit.rssLimit;
 				return () => h('div', { ref: (el: unknown) => { main.value = el as HTMLElement | null; }, 'data-hatask-home-main': '' });
 			},
@@ -129,6 +129,45 @@ describe('Hatask の統合ホームの高さの手直し（測って直す）', 
 		expect(cards.map(card => card.style.minHeight)).toEqual(['', '', '385px', '699px']);
 	});
 
+	// 2026-11-29：カードは差し込み口（display: contents の入れ物が2重）の中にある。その中をたどってカードを測る
+	test('カードが display: contents の入れ物の中にあっても、カード単位で測る。測り直すたびに onLayout を呼ぶ', async () => {
+		const cards: HTMLElement[] = [];
+		const wrappers = new Set<Element>();
+		const onLayout = vi.fn();
+		const { main } = mountFit(el => {
+			const layout: Array<Array<[number, number, number]>> = [[[0, 0, 300], [300, 0, 700]], [[0, 314, 620], [600, 0, 640]]];
+			for (const group of layout) {
+				const section = window.document.createElement('section');
+				for (const [left, top, bottom] of group) {
+					const slot = window.document.createElement('div');
+					const body = window.document.createElement('div');
+					const card = window.document.createElement('div');
+					Object.defineProperty(card, 'offsetHeight', { configurable: true, value: bottom - top });
+					card.getBoundingClientRect = () => rect(left, top, bottom);
+					slot.getBoundingClientRect = () => rect(0, 0, 0);
+					body.getBoundingClientRect = () => rect(0, 0, 0);
+					body.append(card);
+					slot.append(body);
+					section.append(slot);
+					wrappers.add(slot).add(body);
+					cards.push(card);
+				}
+				section.getBoundingClientRect = () => rect(0, 0, 0);
+				el.append(section);
+			}
+		}, true, onLayout);
+		const real = window.getComputedStyle.bind(window);
+		vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
+			if (el === main) return { display: 'block', columnCount: '3', columnWidth: 'auto' } as CSSStyleDeclaration;
+			if (el.tagName === 'SECTION' || wrappers.has(el)) return { display: 'contents' } as CSSStyleDeclaration;
+			return real(el);
+		});
+		main.append(window.document.createElement('span'));
+		await nextTick(); await frame(); await frame();
+		expect(cards.map(card => card.style.minHeight)).toEqual(['', '', '385px', '699px']);
+		expect(onLayout).toHaveBeenCalled();
+	});
+
 	test('RSS の列がはみ出すときは件数を決め、測る間だけ data-rss-measure を付ける', async () => {
 		let measuring = false;
 		const { main, result } = mountFit(el => {
@@ -152,7 +191,8 @@ describe('Hatask の統合ホームの手直し（組み込み）', () => {
 		const source = read('components/hatask/HataskNewHome.vue');
 		expect(source).toMatch(/<div v-else ref="mainEl"[^>]*data-hatask-home-main>/);
 		expect(source).toContain('<component :is="\'style\'" v-if="rssLimitCss" data-hatask-rss-limit>{{ rssLimitCss }}</component>');
-		expect(source).toContain('useHataskHomeFit(mainEl, { flat: homeFitActive, rss: homeFitActive })');
+		// 2026-11-29：測り直すたびに、入りきらないカードを隣の列へ送るかも決める
+		expect(source).toContain('useHataskHomeFit(mainEl, { flat: homeFitActive, rss: homeFitActive, onLayout: measureOverflow })');
 		expect(source).toContain('const homeFitActive = computed(() => shellHome.value && !editing.value);');
 	});
 
@@ -162,7 +202,8 @@ describe('Hatask の統合ホームの手直し（組み込み）', () => {
 		const end = block.indexOf('\n}');
 		const rules = block.slice(0, end);
 		expect(rules).toContain(".main[data-cols='5']:not([data-editing]) > .col { display: contents; }");
-		expect(rules).toContain(".main[data-cols='5']:not([data-editing]) > .col > * { break-inside: avoid; margin-bottom: 14px; }");
+		// 2026-11-29：カードは差し込み口（.slotBody）の中にもある
+		expect(rules).toContain(".main[data-cols='5']:not([data-editing]) > .col > *, .main[data-cols='5']:not([data-editing]) .slotBody > * { break-inside: avoid; margin-bottom: 14px; }");
 	});
 
 	test('きもちの札は列が狭いと絵だけ（名前は title と aria-label に残す）。PC の Frequent は名前を出さない', () => {
