@@ -1016,7 +1016,8 @@ let recipeDay = '';
 
 async function refreshRecipe(): Promise<void> {
 	const day = props.now.toDateString();
-	if (props.layout !== 'desktop' || recipeDay === day) return;
+	// 旗鯖fork(2026-11-28): ログイン前（ログイン画面のアプリ紹介の見本）は読まない（401 になるだけ）
+	if (!$i || props.layout !== 'desktop' || recipeDay === day) return;
 	recipeDay = day;
 	try { recipe.value = await loadHtnRecipe(props.now); } catch { recipe.value = null; recipeDay = ''; }
 }
@@ -1033,7 +1034,8 @@ onMounted(() => {
 	clockNow.value = Date.now();
 	syncTick();
 	void refreshRecipe();
-	if (($i?.policies as Record<string, unknown> | undefined)?.canUseMascot !== false) void loadMascot().catch(() => { /* マスコットが読めなくてもホームは出す */ });
+	// 旗鯖fork(2026-11-28): ログイン前（ログイン画面のアプリ紹介の見本）は読まない。前に使った人の手元の控えを出さず、通信もしない
+	if ($i && ($i.policies as Record<string, unknown> | undefined)?.canUseMascot !== false) void loadMascot().catch(() => { /* マスコットが読めなくてもホームは出す */ });
 	// 時間割はいまの1時間前から見せる。
 	void nextTick(() => { if (planScrollEl.value) planScrollEl.value.scrollTop = Math.max(0, plan.value.nowTop - HTN_HOUR_PX - 8); });
 	releaseInterceptor = os.registerPostFormInterceptor(interceptPostForm);

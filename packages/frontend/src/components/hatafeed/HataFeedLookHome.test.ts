@@ -196,3 +196,34 @@ describe('HataFeed home (new design)', () => {
 		expect([...todo.querySelectorAll('button')].some(el => el.textContent?.startsWith('あと'))).toBe(false);
 	});
 });
+
+// 旗鯖fork(2026-11-28): ログイン画面のアプリ紹介の見本は preview を渡す。API は読まず、既読も見本の中だけ
+describe('HataFeed home sample (preview)', () => {
+	test('preview を渡すと API を読まずにそれを出し、すべて既読も通信しない', async () => {
+		const { welcomeHataFeed } = await import('@/pages/welcome-peek/welcome-look-samples.js');
+		const sample = welcomeHataFeed(new Date('2026-11-28T09:41:00+09:00'));
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const events: unknown[] = [];
+		const app = createApp(defineComponent({ render: () => h(HataFeedLookHome, {
+			projectId: null, isStaff: false, active: false, ownEmojiRequests: sample.ownEmojiRequests, emojiRequests: [], emojiChangeRequests: [], preview: sample.home,
+			onUnread: (count: number) => events.push(count),
+		}) }));
+		app.component('MkTime', { props: ['time', 'mode'], render: () => h('time') });
+		app.component('MkUserName', { props: ['user'], setup: props => () => h('span', (props.user as { name: string }).name) });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		for (let i = 0; i < 8; i++) { await Promise.resolve(); await nextTick(); }
+		expect(api.call).not.toHaveBeenCalled();
+		const todo = target.querySelector<HTMLElement>('section[aria-labelledby$="-todo"]')!;
+		expect([...todo.querySelectorAll('b')].map(el => el.textContent)).toEqual(['モデレーターから質問', ':hatakyu_heart: が保留になりました']);
+		expect(target.querySelector('section[aria-labelledby$="-issues"]')?.textContent).toContain('予定をもっと見つけやすくしたい');
+		expect(events).toEqual([2]);
+		const readAll = [...target.querySelectorAll<HTMLButtonElement>('section[aria-labelledby$="-activity"] button')].find(item => /既読/.test(item.getAttribute('aria-label') ?? item.textContent ?? ''));
+		expect(readAll).toBeDefined();
+		readAll!.click();
+		for (let i = 0; i < 4; i++) { await Promise.resolve(); await nextTick(); }
+		expect(api.call).not.toHaveBeenCalled();
+		expect(events).toEqual([2, 0]);
+	});
+});

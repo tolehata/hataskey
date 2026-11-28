@@ -46,7 +46,7 @@ import type { HataFeedHomeIssue } from '@/utility/hatafeed-home.js';
 import type { HataFeedEmojiChangeRequest, HataFeedEmojiRequest, HataFeedNotif } from '@/utility/hatafeed.js';
 import type { HataFeedActivityItem, HataFeedEmojiHint } from '@/utility/hatafeed-activity.js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
-import type { HataFeedTodo, HataFeedTrailGroup } from '@/utility/hatafeed-home-data.js';
+import type { HataFeedHomeData, HataFeedTodo, HataFeedTrailGroup } from '@/utility/hatafeed-home-data.js';
 import type { HataFeedTab } from '@/utility/hatafeed-ui.js';
 import type { HataFeedHomeArrangement } from '@/utility/hatafeed-arrangement.js';
 import HataFeedHomeActivity from '@/components/hatafeed/HataFeedHomeActivity.vue';
@@ -58,6 +58,8 @@ import { hataFeedActivity, hataFeedTodoIssues } from '@/utility/hatafeed-activit
 import { buildHataFeedTodo, emojiTrail, issueTrail, loadHataFeedHome } from '@/utility/hatafeed-home-data.js';
 import { hataFeedUnreadCount, markHataFeedNotificationsRead } from '@/utility/hatafeed.js';
 import { $i } from '@/i.js';
+
+export type HataFeedLookHomePreview = Pick<HataFeedHomeData, 'notifications' | 'issues' | 'openTotal' | 'trail' | 'unassigned'>;
 
 /** アクティビティに出す通知の数。PC は列の中でスクロールする。デッキの窓は全体を1つにスクロールするので、キャンバスと同じ8件まで。 */
 const ACTIVITY_MAX = 20;
@@ -74,7 +76,9 @@ const props = withDefaults(defineProps<{
 	emojiRequests: HataFeedEmojiRequest[];
 	emojiChangeRequests: HataFeedEmojiChangeRequest[];
 	arrangement?: HataFeedHomeArrangement;
-}>(), { canManage: false, arrangement: 'wide' });
+	/** 旗鯖fork(2026-11-28): ログイン画面のアプリ紹介の見本。渡すと API を読まず、これを出す（既読にするのも見本の中だけ） */
+	preview?: HataFeedLookHomePreview | null;
+}>(), { canManage: false, arrangement: 'wide', preview: null });
 
 const emit = defineEmits<{
 	issue: [id: string];
@@ -124,6 +128,17 @@ const canDo = computed<{ label: string; en: string; icon: HataFeedIconName; run:
 ]);
 
 async function reload(): Promise<void> {
+	if (props.preview) {
+		generation++;
+		notifications.value = props.preview.notifications;
+		issues.value = props.preview.issues;
+		openTotal.value = props.preview.openTotal;
+		trail.value = props.preview.trail;
+		unassigned.value = props.preview.unassigned;
+		loading.value = false;
+		emit('unread', props.preview.notifications.filter(item => !item.isRead).length);
+		return;
+	}
 	if (!$i) return;
 	const request = ++generation;
 	const data = await loadHataFeedHome({ projectId: props.projectId, userId: $i.id, isStaff: props.isStaff });
@@ -138,6 +153,11 @@ async function reload(): Promise<void> {
 }
 
 async function readAll(): Promise<void> {
+	if (props.preview) {
+		notifications.value = notifications.value.map(item => ({ ...item, isRead: true }));
+		emit('unread', 0);
+		return;
+	}
 	await markHataFeedNotificationsRead();
 	if (hataFeedUnreadCount.value !== 0) return;
 	notifications.value = notifications.value.map(item => ({ ...item, isRead: true }));
