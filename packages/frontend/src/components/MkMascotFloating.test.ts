@@ -73,6 +73,8 @@ vi.mock('@/utility/mascot-store.js', () => {
 		pickRandomPhrase: vi.fn(), clearAnnounce: vi.fn(), nextIdleDelayMs: () => 60000,
 		announceBirthday: vi.fn(), announceUnread: vi.fn(), announceCharBirthday: vi.fn(), isCharBirthdayToday: () => false,
 		expressionDisplayUrl: (e: { url: string } | null) => e?.url ?? '', escapeText: (text: string) => text,
+		// 旗鯖fork(マスコットのパワーアップ): 瞳の画像の表示用URL
+		eyeDisplayUrl: (e: { url?: string | null } | null) => e?.url ?? '',
 	};
 	return state.store;
 });
@@ -533,4 +535,165 @@ test('縮小途中の連打・復元・リサイズ・アンマウントで画�
 	await settle();
 	expect(navbarRestore()).toBeNull();
 	expect(motionOverlays()).toHaveLength(0);
+});
+
+// 旗鯖fork(マスコットのパワーアップ): 吹き出しの形・見た目と、立ち絵のくっきり縁。既定は今と同じ。
+test('保存前の表情では今の CSS の吹き出しのまま、形を選んだ表情では SVG で描く', async () => {
+	const element = await mount(MkMascotFloating);
+	expect(element.querySelector('[data-mascot-bubble-box]')?.getAttribute('data-legacy')).toBe('true');
+	expect(element.querySelector('[data-mascot-bubble-box] svg')).toBeNull();
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, bubbleShape: 'cloud' };
+	await settle();
+	await vi.advanceTimersByTimeAsync(20);
+	await settle();
+	expect(element.querySelector('[data-mascot-bubble-box]')?.getAttribute('data-legacy')).toBe('false');
+	expect(element.querySelector('[data-mascot-bubble-box] svg')).not.toBeNull();
+});
+
+test('キャラの吹き出しの見た目(色・影)がフローティングに届く', async () => {
+	state.store.activeCharacter.value = { id: 'cat', name: 'cat', bubbleStyle: { borderWidth: 1, bgColor: '#fff7e6', borderColor: '#e98d7a', shadow: false, enter: 'none', exit: 'none', speed: 'normal' } };
+	const element = await mount(MkMascotFloating);
+	const box = element.querySelector<HTMLElement>('[data-mascot-bubble-box]')!;
+	expect(box.style.getPropertyValue('--mb-bg')).toBe('#fff7e6');
+	expect(box.getAttribute('data-shadow')).toBe('false');
+	state.store.activeCharacter.value = { id: 'cat', name: 'cat' };
+});
+
+test('くっきり縁は既定では付かず、太さを付けるとぼかしの前に4方向の縁が付く', async () => {
+	const element = await mount(MkMascotFloating);
+	const img = () => element.querySelector<HTMLImageElement>('img[alt="sleep"]')!;
+	const before = img().style.filter;
+	expect(before).toBe('drop-shadow(0 4px 16px rgba(0,0,0,.3))');
+	state.store.displaySettings.value = { ...state.store.displaySettings.value, floatingOutlineWidth: 3, floatingOutlineColor: '#ffffff', floatingBackdropOpacity: 0.25, floatingBackdropColor: '#000000' };
+	await settle();
+	const filter = img().style.filter;
+	expect(filter.startsWith('drop-shadow(3px 0 0 #ffffff) drop-shadow(-3px 0 0 #ffffff) drop-shadow(0 3px 0 #ffffff) drop-shadow(0 -3px 0 #ffffff)')).toBe(true);
+	expect(filter).toContain('drop-shadow(0 0 6px rgba(0,0,0,0.25))');
+});
+
+test('マスコットページは既定ではページ自身の吹き出しのまま、形を変えた表情だけ新しい吹き出しで描く', async () => {
+	const element = await mount(MascotPage);
+	expect(element.querySelector('[data-mascot-bubble-box]')).toBeNull();
+	expect([...element.querySelectorAll('div')].some(el => el.textContent?.trim() === 'ねむいにゃ' && el.hasAttribute('data-tail'))).toBe(true);
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, bubbleShape: 'burst' };
+	await settle();
+	await vi.advanceTimersByTimeAsync(800);
+	await settle();
+	const box = element.querySelector('[data-mascot-bubble-box]');
+	expect(box?.getAttribute('data-legacy')).toBe('false');
+	expect(box?.getAttribute('data-motion')).toBeNull();
+});
+
+// 旗鯖fork(マスコットのパワーアップ): 目の追従
+const eye = { url: '/eye.png', driveFileId: null, order: 'front', rangeX: 0.035, rangeY: 0.03, cx: 0.5, cy: 0.44, smooth: 0 };
+
+function stubPortraitBox() {
+	vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(110);
+	vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120);
+	vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: 110, bottom: 120, width: 110, height: 120, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+}
+
+const pupilShift = (element: HTMLElement) => element.querySelector<HTMLElement>('[data-mascot-pupil]');
+const flipImages = (element: HTMLElement) => [...element.querySelectorAll<HTMLImageElement>('img')].filter(img => img.closest('[data-mascot-art]')).map(img => img.getAttribute('src'));
+
+test('瞳の画像の無い表情では今と同じく立ち絵だけを描く', async () => {
+	const element = await mount(MkMascotFloating);
+	expect(pupilShift(element)).toBeNull();
+	expect(flipImages(element)).toEqual(['/cat.png']);
+});
+
+test.each([['front', ['/cat.png', '/eye.png']], ['back', ['/eye.png', '/cat.png']]] as const)('重ね順 %s で瞳の画像を立ち絵の上・下に重ねる', async (order, expected) => {
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, eye: { ...eye, order } };
+	const element = await mount(MkMascotFloating);
+	expect(flipImages(element)).toEqual(expected);
+});
+
+test('ポインターの方へ瞳を可動域いっぱいまで動かす', async () => {
+	stubPortraitBox();
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, eye };
+	const element = await mount(MkMascotFloating);
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 5000, clientY: 120 * 0.44 }));
+	await vi.advanceTimersByTimeAsync(600);
+	await settle();
+	const match = /translate\(([-\d.]+)px, ([-\d.]+)px\)/.exec(pupilShift(element)!.style.transform);
+	expect(match).not.toBeNull();
+	expect(Number(match![1])).toBeCloseTo(0.035 * 110, 1);
+	expect(Math.abs(Number(match![2]))).toBeLessThan(0.05);
+});
+
+test.each(['setting', 'reduced-motion', 'animation'] as const)('%s で追従を止めると瞳は正面のまま', async mode => {
+	stubPortraitBox();
+	if (mode === 'setting') state.store.displaySettings.value = { ...state.store.displaySettings.value, eyeFollowDesktop: false };
+	if (mode === 'reduced-motion') state.reducedMotion = true;
+	if (mode === 'animation') state.animation.value = false;
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, eye };
+	const element = await mount(MkMascotFloating);
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 5000, clientY: 0 }));
+	await vi.advanceTimersByTimeAsync(600);
+	await settle();
+	expect(pupilShift(element)!.style.transform).toBe('');
+});
+
+// 旗鯖fork(マスコットの瞳を増やす): 瞳ごとに置いた小さな瞳を描く。今までの1枚重ねの瞳は今のまま。
+const pupil = (extra: Record<string, unknown> = {}) => ({ url: '/left.png', driveFileId: null, x: 0.4, y: 0.45, size: 0.12, flip: false, order: 'front', rangeX: 0.03, rangeY: 0.02, smooth: 0, gx: null, gy: null, ...extra });
+const pupilEls = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>('[data-mascot-pupil-art] [data-mascot-pupil]')];
+
+function stubPortraitSize() {
+	vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(110);
+	vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
+}
+
+test('瞳を増やした表情では、瞳ごとに位置と大きさを付けて立ち絵と同じ大きさの箱に重ねる', async () => {
+	stubPortraitSize();
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, eye: { pupils: [pupil(), pupil({ url: '/right.png', x: 0.6, size: 0.2 })] } };
+	const element = await mount(MkMascotFloating);
+	const art = element.querySelector<HTMLElement>('[data-mascot-pupil-art="front"]')!;
+	expect(art.style.width).toBe('110px');
+	expect(art.style.height).toBe('120px');
+	const [left, right] = pupilEls(element);
+	expect([left.style.left, left.style.top, left.style.width, left.style.height]).toEqual(['40%', '45%', '12%', '12%']);
+	expect([right.style.left, right.style.width]).toEqual(['60%', '20%']);
+	expect(flipImages(element)).toEqual(['/cat.png', '/left.png', '/right.png']);
+	// 今までの1枚重ねの箱は出さない
+	expect(element.querySelector('[data-mascot-art] > [data-mascot-pupil]')).toBeNull();
+});
+
+test('重ね順が後ろの瞳は立ち絵の下に、前の瞳は上に描く', async () => {
+	stubPortraitSize();
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, eye: { pupils: [pupil({ order: 'back', url: '/back.png' }), pupil({ url: '/front.png' })] } };
+	const element = await mount(MkMascotFloating);
+	expect(flipImages(element)).toEqual(['/back.png', '/cat.png', '/front.png']);
+});
+
+test('左右反転の瞳は絵だけを反転する', async () => {
+	stubPortraitSize();
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, eye: { pupils: [pupil(), pupil({ flip: true })] } };
+	const element = await mount(MkMascotFloating);
+	const images = pupilEls(element).map(el => el.querySelector('img')!.style.transform);
+	expect(images).toEqual(['', 'scaleX(-1)']);
+});
+
+test('瞳ごとの可動域でポインターの方へ動かす', async () => {
+	stubPortraitBox();
+	stubPortraitSize();
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, eye: { pupils: [pupil({ rangeX: 0.03 }), pupil({ x: 0.6, rangeX: 0.1 })] } };
+	const element = await mount(MkMascotFloating);
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 5000, clientY: 120 * 0.45 }));
+	await vi.advanceTimersByTimeAsync(600);
+	await settle();
+	const shifts = pupilEls(element).map(el => Number(/translate\(-50%, -50%\) translate\(([-\d.]+)px/.exec(el.style.transform)?.[1]));
+	expect(shifts[0]).toBeCloseTo(0.03 * 110, 1);
+	expect(shifts[1]).toBeCloseTo(0.1 * 110, 1);
+});
+
+test('瞳を増やした表情でも、追従を止めると瞳は正面のまま', async () => {
+	stubPortraitBox();
+	stubPortraitSize();
+	state.store.displaySettings.value = { ...state.store.displaySettings.value, eyeFollowDesktop: false };
+	state.store.currentExpression.value = { ...state.store.currentExpression.value, eye: { pupils: [pupil()] } };
+	const element = await mount(MkMascotFloating);
+	window.dispatchEvent(new PointerEvent('pointermove', { clientX: 5000, clientY: 0 }));
+	await vi.advanceTimersByTimeAsync(600);
+	await settle();
+	expect(pupilEls(element)[0].style.transform).toBe('translate(-50%, -50%)');
 });

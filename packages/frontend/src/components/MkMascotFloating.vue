@@ -47,11 +47,31 @@
 	<!-- ドラッグ&クリックの対象(立ち絵+吹き出し) -->
 	<div ref="floatingStage" :class="$style.stage" @pointerdown="onPointerDown" @click="onClick">
 		<!-- 立ち絵。反転は外側ラッパーで行い、img本体の translate/motion transform を壊さない。 -->
-		<div :class="$style.imgFlip" :style="flipStyle">
-			<img ref="floatingImage" :src="shownUrl" :class="[$style.img, motionName === 'bounce' ? 'htkFloatMotionBounce' : motionName === 'shake' ? 'htkFloatMotionShake' : motionName === 'sway' ? 'htkFloatMotionSway' : motionName === 'spin' ? 'htkFloatMotionSpin' : '']" :style="imgStyle" draggable="false" :alt="shownExpression?.label || 'mascot'" />
+		<!-- 旗鯖fork(マスコットのパワーアップ): 瞳の画像があるときだけ、立ち絵と瞳をまとめて縁取る(filter を外側に掛ける)。
+		     無いときは今と同じく立ち絵そのものに掛け、DOM の形も今のまま。瞳は立ち絵と同じ枠・同じ動きで重ね、外側の箱だけずらす。 -->
+		<div :class="$style.imgFlip" :style="hasEye ? { ...flipStyle, ...imgStyle } : flipStyle" data-mascot-art>
+			<!-- 旗鯖fork(マスコットの瞳を増やす): 瞳ごとに置いた小さな瞳。箱は立ち絵と同じ大きさ・位置・動き -->
+			<div v-if="backPupils.length > 0" :class="[$style.pupilArt, motionClass]" :style="pupilArtStyle" data-mascot-pupil-art="back">
+				<div v-for="p in backPupils" :key="p.slot" :class="$style.pupil" :style="pupilStyle(p)" data-mascot-pupil>
+					<img :src="p.url" :style="p.pupil.flip ? { transform: 'scaleX(-1)' } : undefined" draggable="false" alt=""/>
+				</div>
+			</div>
+			<div v-if="eyeOrder === 'back'" :class="$style.pupilShift" data-mascot-pupil :style="pupilShiftStyle">
+				<img :src="eyeUrl" :class="[$style.img, motionClass]" draggable="false" alt=""/>
+			</div>
+			<img ref="floatingImage" :src="shownUrl" :class="[$style.img, motionClass]" :style="hasEye ? undefined : imgStyle" draggable="false" :alt="shownExpression?.label || 'mascot'" @load="measurePortrait" />
+			<div v-if="eyeOrder === 'front'" :class="$style.pupilShift" data-mascot-pupil :style="pupilShiftStyle">
+				<img :src="eyeUrl" :class="[$style.img, motionClass]" draggable="false" alt=""/>
+			</div>
+			<div v-if="frontPupils.length > 0" :class="[$style.pupilArt, motionClass]" :style="pupilArtStyle" data-mascot-pupil-art="front">
+				<div v-for="p in frontPupils" :key="p.slot" :class="$style.pupil" :style="pupilStyle(p)" data-mascot-pupil>
+					<img :src="p.url" :style="p.pupil.flip ? { transform: 'scaleX(-1)' } : undefined" draggable="false" alt=""/>
+				</div>
+			</div>
 		</div>
-		<!-- 文言の吹き出し(表情ごとの位置に重ねる) -->
-		<div v-if="phraseText" :class="$style.bubble" :data-tail="bubbleTail" :style="bubbleStyle">{{ phraseText }}</div>
+		<!-- 文言の吹き出し(表情ごとの位置に重ねる)。
+		     旗鯖fork(マスコットのパワーアップ): 形・見た目・登場/退場の動きは MkMascotBubble。既定は今の見た目のまま。 -->
+		<MkMascotBubble :text="phraseText" :shape="bubbleShape" :tail="bubbleTail" :bubbleStyle="charBubbleStyle" :animate="motionAllowed" :style="bubbleStyle"/>
 		<!-- ？小吹き出し(疑問トグルON時) -->
 		<div v-if="qEnabled" :class="$style.qBubble" :data-tail="qTail" :style="qBubbleStyle">?</div>
 	</div>
@@ -65,13 +85,18 @@ import { mainRouter } from '@/router.js';
 import { hataMascotSuppressed } from '@/utility/hata-mascot-suppression.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
-import { normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
+import { normalizeMascotBubbleShape, normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
+import { isPupilEye, normalizeBubbleStyle, normalizeEye } from '@/utility/mascot-options.js';
+import type { MascotLegacyEye, MascotPupil } from '@/utility/mascot-options.js';
+import { createEyeFollower, legacyEyeFollowConfig, pupilFollowConfig } from '@/utility/mascot-eye.js';
+import type { EyeTrackerMode } from '@/utility/mascot-eye.js';
+import MkMascotBubble from '@/components/MkMascotBubble.vue';
 import { mobileMascotRestoreHostAvailable, setMobileMascotRestore } from '@/utility/mascot-restore.js';
 import { createMascotMinimizeMotion } from '@/utility/mascot-minimize-motion.js';
 import {
-	mascotLoaded, loadMascot,
+	mascotLoaded, loadMascot, activeCharacter,
 	currentExpression, pickRandomPhrase, clearAnnounce,
-	expressionDisplayUrl, escapeText,
+	expressionDisplayUrl, eyeDisplayUrl, escapeText,
 	displayText, announceMessage,
 	displaySettings, displaySettingsLoaded, loadDisplaySettings,
 	saveFloatingPosition, saveDisplaySettings,
@@ -124,6 +149,7 @@ watch([pendingUrl, displayText, currentExpression], () => { applyPending(); });
 
 // ===== 立ち絵モーション(専用ページと同じ。keyframesは下の素styleで固定値定義) =====
 const motionName = computed(() => shownExpression.value?.motion ?? 'none');
+const motionClass = computed(() => motionName.value === 'bounce' ? 'htkFloatMotionBounce' : motionName.value === 'shake' ? 'htkFloatMotionShake' : motionName.value === 'sway' ? 'htkFloatMotionSway' : motionName.value === 'spin' ? 'htkFloatMotionSpin' : '');
 
 // ===== 吹き出し(displayText を専用ページと同じく表示) =====
 const phraseText = computed(() => displayText.value ? escapeText(displayText.value) : '');
@@ -137,6 +163,9 @@ const bubbleStyle = computed(() => {
 	return s;
 });
 const bubbleTail = computed(() => normalizeMascotBubbleTail(shownExpression.value?.bubbleTail));
+// 旗鯖fork(マスコットのパワーアップ): 吹き出しの形(表情ごと)と見た目(キャラ共通)。無い＝今と同じ。
+const bubbleShape = computed(() => normalizeMascotBubbleShape(shownExpression.value?.bubbleShape));
+const charBubbleStyle = computed(() => normalizeBubbleStyle(activeCharacter.value?.bubbleStyle));
 const qEnabled = computed(() => shownExpression.value?.questionEnabled === true);
 const qTail = computed(() => normalizeMascotBubbleTail(shownExpression.value?.qBubbleTail));
 const qBubbleStyle = computed(() => {
@@ -166,14 +195,24 @@ function hexToRgb(hex: string): string {
 }
 const backdropRgb = computed(() => hexToRgb(displaySettings.value.floatingBackdropColor || '#000000'));
 
+// 旗鯖fork(マスコットのパワーアップ): 立ち絵のくっきり縁(にじまない影を上下左右に重ねる)。太さ0(既定)で無し。
+const outlineFilter = computed(() => {
+	const w = displaySettings.value.floatingOutlineWidth;
+	const width = typeof w === 'number' && Number.isFinite(w) ? Math.min(6, Math.max(0, w)) : 0;
+	if (width <= 0) return '';
+	const raw = displaySettings.value.floatingOutlineColor;
+	const color = typeof raw === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(raw) ? raw : '#ffffff';
+	return `drop-shadow(${width}px 0 0 ${color}) drop-shadow(${-width}px 0 0 ${color}) drop-shadow(0 ${width}px 0 ${color}) drop-shadow(0 ${-width}px 0 ${color}) `;
+});
+
 const imgStyle = computed(() => {
 	const o = backdropOpacity.value;
 	const base = 'drop-shadow(0 4px 16px rgba(0,0,0,.3))';
-	if (o <= 0) return { filter: base };
+	if (o <= 0) return { filter: `${outlineFilter.value}${base}` };
 	// 設定色のぼかしを複数方向に重ねてシルエットの縁取りにする
 	const c = `rgba(${backdropRgb.value},${o})`;
 	const glow = `drop-shadow(0 0 6px ${c}) drop-shadow(0 0 12px ${c}) drop-shadow(0 0 18px ${c})`;
-	return { filter: `${glow} ${base}` };
+	return { filter: `${outlineFilter.value}${glow} ${base}` };
 });
 
 // ===== 位置(px、左上基準) =====
@@ -215,6 +254,10 @@ const floatingStage = ref<HTMLElement | null>(null);
 const desktopRestoreImage = ref<HTMLImageElement | null>(null);
 const minimizeMotion = createMascotMinimizeMotion();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+// 旗鯖fork(マスコットのパワーアップ): 吹き出しの動き・目の追従を許すか(アニメーション ON かつ 動きを減らす設定でない)
+const reducedMotionActive = ref(reducedMotion.matches);
+const onReducedMotionChange = () => { reducedMotionActive.value = reducedMotion.matches; };
+const motionAllowed = computed(() => prefer.r.animation.value !== false && !reducedMotionActive.value);
 let motionSequence = 0;
 let disposed = false;
 
@@ -265,6 +308,79 @@ async function changeMinimized(value: boolean) {
 	const image = value ? restoreImage() : floatingImage.value;
 	const hide = value ? image : floatingStage.value;
 	if (image && hide) minimizeMotion.play(from, image, hide, displaySettings.value.floatingFlip === true, value ? 1 : clampOpacity(displaySettings.value.floatingOpacity));
+}
+
+// ===== 旗鯖fork(マスコットのパワーアップ): 目の追従 =====
+// 表情に瞳の画像があるときだけ。デスクトップはポインターを追い、モバイルはタップした所を一定時間見る。
+// アニメーション OFF・動きを減らす設定・表示設定 OFF・最小化中は追わない(瞳は正面)。
+const eyeNormalized = computed(() => normalizeEye(shownExpression.value?.eye));
+// 今までの1枚重ねの瞳(DOM も描き方も今のまま)
+const eyeConfig = computed<MascotLegacyEye | null>(() => eyeNormalized.value && !isPupilEye(eyeNormalized.value) ? eyeNormalized.value : null);
+const eyeUrl = computed(() => eyeDisplayUrl(eyeConfig.value));
+const eyeOrder = computed(() => eyeConfig.value && eyeUrl.value ? eyeConfig.value.order : null);
+// 旗鯖fork(マスコットの瞳を増やす): 瞳ごとに置いた小さな瞳(画像の無い瞳は描かない)
+const pupils = computed(() => {
+	const eye = eyeNormalized.value;
+	if (!isPupilEye(eye)) return [];
+	// slot = 目線の計算の並び(configs と offsets は描く瞳だけの並び)
+	return eye.pupils.map(pupil => ({ pupil, url: eyeDisplayUrl(pupil) })).filter(p => p.url).map((p, slot) => ({ ...p, slot }));
+});
+const backPupils = computed(() => pupils.value.filter(p => p.pupil.order === 'back'));
+const frontPupils = computed(() => pupils.value.filter(p => p.pupil.order === 'front'));
+const hasEye = computed(() => eyeOrder.value != null || pupils.value.length > 0);
+const eyeMode = computed<EyeTrackerMode>(() => {
+	if (!motionAllowed.value) return 'off';
+	if (isDesktop) return displaySettings.value.eyeFollowDesktop !== false ? 'pointer' : 'off';
+	return displaySettings.value.eyeFollowMobile !== false ? 'tap' : 'off';
+});
+const eyeActive = computed(() => hasEye.value && eyeMode.value !== 'off' && visible.value && !minimized.value);
+const eyeFollower = createEyeFollower({
+	active: () => eyeActive.value,
+	configs: () => eyeConfig.value && eyeOrder.value ? [legacyEyeFollowConfig(eyeConfig.value)] : pupils.value.map(p => pupilFollowConfig(p.pupil)),
+	image: () => floatingImage.value,
+	flip: () => displaySettings.value.floatingFlip === true,
+	mode: () => eyeMode.value,
+	returnMs: () => {
+		const s = displaySettings.value.eyeReturnSec;
+		return (typeof s === 'number' && Number.isFinite(s) ? Math.min(30, Math.max(1, s)) : 3) * 1000;
+	},
+	restartOn: [posX, posY],
+});
+const pupilShiftStyle = computed(() => {
+	const offset = eyeFollower.offsets.value[0];
+	return eyeActive.value && offset ? { transform: `translate(${offset.x.toFixed(2)}px, ${offset.y.toFixed(2)}px)` } : {};
+});
+
+// 瞳を重ねる箱は立ち絵と同じ大きさ・同じ位置(.img と同じく真ん中に置き、同じ動きを付ける)。
+// 大きさは立ち絵の表示の大きさ(変形の前)を測る。
+const portraitSize = ref({ width: 0, height: 0 });
+
+function measurePortrait() {
+	const image = floatingImage.value;
+	if (image) portraitSize.value = { width: image.offsetWidth, height: image.offsetHeight };
+}
+
+let portraitObserver: ResizeObserver | null = null;
+watch([floatingImage, () => pupils.value.length > 0], ([image, has]) => {
+	portraitObserver?.disconnect();
+	portraitObserver = null;
+	if (!image || !has) return;
+	measurePortrait();
+	if (typeof ResizeObserver !== 'undefined') {
+		portraitObserver = new ResizeObserver(() => measurePortrait());
+		portraitObserver.observe(image);
+	}
+}, { flush: 'post', immediate: true });
+const pupilArtStyle = computed(() => ({ width: `${portraitSize.value.width}px`, height: `${portraitSize.value.height}px` }));
+
+function pupilStyle(p: { pupil: MascotPupil; slot: number }) {
+	const offset = eyeActive.value ? eyeFollower.offsets.value[p.slot] : null;
+	const shift = offset ? ` translate(${offset.x.toFixed(2)}px, ${offset.y.toFixed(2)}px)` : '';
+	return {
+		left: `${p.pupil.x * 100}%`, top: `${p.pupil.y * 100}%`,
+		width: `${p.pupil.size * 100}%`, height: `${p.pupil.size * 100}%`,
+		transform: `translate(-50%, -50%)${shift}`,
+	};
 }
 
 function minimize() { void changeMinimized(true); }
@@ -358,6 +474,7 @@ onMounted(async () => {
 	mascotVisible.value = visible.value;
 	window.addEventListener('resize', onResize);
 	reducedMotion.addEventListener('change', cancelMinimizeMotion);
+	reducedMotion.addEventListener('change', onReducedMotionChange);
 	startRotation();
 });
 onBeforeUnmount(() => {
@@ -368,6 +485,9 @@ onBeforeUnmount(() => {
 	floatingMascotShown.value = false; // 旗鯖fork(#11): アンマウント時はフローティング非表示扱いに戻す
 	window.removeEventListener('resize', onResize);
 	reducedMotion.removeEventListener('change', cancelMinimizeMotion);
+	reducedMotion.removeEventListener('change', onReducedMotionChange);
+	eyeFollower.dispose();
+	portraitObserver?.disconnect();
 	window.removeEventListener('pointermove', onPointerMove);
 	window.removeEventListener('pointerup', onPointerUp);
 	stopRotation();
@@ -488,6 +608,35 @@ watch(visible, (v) => { mascotVisible.value = v; });
 	pointer-events: none;
 }
 
+/* 旗鯖fork(マスコットのパワーアップ): 瞳をずらす箱。.imgFlip と同じ枠なので、中の .img の位置(left/top 50%)は立ち絵と同じ。 */
+.pupilShift {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+/* 旗鯖fork(マスコットの瞳を増やす): 瞳を重ねる箱。.img と同じく真ん中に置き(動きの keyframes も同じ translate を保つ)、
+   大きさは立ち絵の表示の大きさ(JS で測って style で渡す)。中の瞳は箱に対する割合で置く。 */
+.pupilArt {
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	transform: translate(-50%, -50%);
+	pointer-events: none;
+}
+.pupil {
+	position: absolute;
+	pointer-events: none;
+}
+.pupil img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+	-webkit-user-drag: none;
+	user-select: none;
+}
+
 .img {
 	position: absolute;
 	left: 50%;
@@ -502,29 +651,7 @@ watch(visible, (v) => { mascotVisible.value = v; });
 /* 立ち絵モーションのクラスとkeyframesは module 外の素style に置く(下部参照)。
    module内に animation:htkFloat... を書くと keyframes名がハッシュ化され参照が切れるため。 */
 
-.bubble {
-	position: absolute;
-	transform: translate(-50%, -50%);
-	width: max-content;
-	max-width: 200px;
-	padding: 6px 10px;
-	background: var(--MI_THEME-panel);
-	border: 1px solid var(--MI_THEME-divider);
-	color: var(--MI_THEME-fg);
-	border-radius: 14px;
-	line-height: 1.4;
-	text-align: center;
-	box-shadow: 0 2px 8px rgba(0,0,0,.25);
-	white-space: pre-line;
-	word-break: break-word;
-	pointer-events: none;
-	z-index: 2;
-}
-.bubble::after { content:''; position:absolute; top:50%; width:0; height:0; border-style:solid; }
-.bubble[data-tail='left']::after { right:100%; transform:translateY(-50%); border-width:8px 12px 8px 0; border-color:transparent var(--MI_THEME-panel) transparent transparent; margin-right:-2px; }
-.bubble[data-tail='right']::after { left:100%; transform:translateY(-50%); border-width:8px 0 8px 12px; border-color:transparent transparent transparent var(--MI_THEME-panel); margin-left:-2px; }
-.bubble[data-tail='top']::after { top:auto; bottom:100%; left:50%; transform:translateX(-50%); border-width:0 8px 12px; border-color:transparent transparent var(--MI_THEME-panel); margin-bottom:-2px; }
-.bubble[data-tail='bottom']::after { top:100%; left:50%; transform:translateX(-50%); border-width:12px 8px 0; border-color:var(--MI_THEME-panel) transparent transparent; margin-top:-2px; }
+/* 文言の吹き出しは MkMascotBubble.vue(今と同じ値の CSS を移した)。 */
 
 .qBubble {
 	position: absolute;
