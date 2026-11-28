@@ -60,12 +60,13 @@ export type Keys = (
 	'hatasabaLastAntennaId' | // 旗鯖fork: Hataskey UIで最後に開いたアンテナ(端末ごと)
 	'hatasabaDeckIgnoreWidth' | // 旗鯖fork(#6): 画面幅に関係なくデッキ表示を強制する端末ローカル設定(プロファイル非同期)
 	'hatasabaTabSwipeEnabled' | // 旗鯖fork: Hataskey UIの左右スワイプによるタブ移動(端末ローカル・既定ON)
+	'hataPostLongPressTipSeen' | // 旗鯖fork(2026-11-19): 投稿ボタンの長押しの案内を見たか（端末ごと）
 	'hataRightWidgetsCollapsed' | // 右ウィジェットバーの開閉。端末ローカル。
 	'hataFoldableLayout' | // 旗鯖fork: 横開き折りたたみ端末向けレイアウト(auto/on/off・端末ローカル・プロファイル非同期)
 	'hataHideMutedReactions' | // 旗鯖fork(#31): ミュートユーザーのリアクションをチップから隠す端末ローカル設定
 	'hataGlassUi' | // 旗鯖fork(ベータ): Hataskey UI 2(グラスモーフィズム刷新)を有効化する端末ローカル設定
 	'hataGlassUiBubble' | // 旗鯖fork(ベータ): Hataskey UI 2 でノートの吹き出しデザイン(枠+＜口)を表示する端末ローカル設定
-	'hatafeedTheme' | // HataFeed の表示テーマ。端末ローカル。
+	'hatafeedTheme' | // HataFeed の旧テーマ（2026-11-25 に廃止。読みも書きもしない）。端末ローカル。
 	'hatadyTheme' | // 旗鯖fork(Hatady): 表示テーマ(paper/espresso/hataskey)。端末ローカル(端末ごとに好みのテーマを持てる)
 	'hatadyLang' | // 旗鯖fork(Hatady): 表示言語(ja/en/auto)。端末ローカル
 	'hataEarthquakePref' | // 旗鯖fork(#34): 地震情報のお住いの都道府県(端末ローカルのみ・サーバー非送信)
@@ -75,8 +76,8 @@ export type Keys = (
 	'hata_hask_tiles_v1_migrated' | // 旗鯖fork(#36): Haskホームの新タイル(feedbackNotif/earthquake)を既存ユーザーに追加済みか
 	'hata_sidebar_v7_migrated' | // 旗鯖fork: サイドバーへ「キャッシュをクリア」を追加済みか
 	`hata_external_notifications_sidebar_migrated:${string}` | // 旗鯖fork: 外部通知を並び替え可能な保存項目へ移行済みか（アカウント・プロファイルごと）
-	'hataPostDelayEnabled' | // 旗鯖fork(ベータ): 投稿前カウントダウンを使うか(端末ローカル)
-	'hataPostDelaySeconds' | // 旗鯖fork(ベータ): 投稿前カウントダウンの秒数(3・5・10秒)
+	'hataPostDelayEnabled' | // 旗鯖fork: 投稿前カウントダウンを使うか(端末ローカル)
+	'hataPostDelaySeconds' | // 旗鯖fork: 投稿前カウントダウンの秒数(3・5・10秒)
 	'hataSideStudio' | // 旗鯖fork: HataSideStudio の端末ローカルなプロファイルと拡大/縮小レイアウト
 	'hataSideStudioUiS' | // 旗鯖fork: UI S 専用のHataSideStudio構成（初回のみ旧UIから複製）
 	'hataSideStudioTutorialDone' | // 旗鯖fork: HataSideStudio の初回チュートリアルを完了またはスキップ済みか(端末ローカル)

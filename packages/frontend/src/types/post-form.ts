@@ -56,4 +56,6 @@ export interface PostFormProps {
 	externalReply?: ExternalNote | null;
 	externalRenote?: ExternalNote | null;
 	initialUseExternalAccount?: boolean;
+	// 旗鯖fork(2026-11-26): ノートメニューの「公開範囲のコピー」から来た要求の印（utility/note-visibility-copy.ts）
+	visibilityCopy?: boolean;
 }
