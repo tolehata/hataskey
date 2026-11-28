@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import { getHataWhatsNewDisplayVersion, getHataWhatsNewStories, HATA_WHATS_NEW } from './hata-whats-new.js';
 
 const root = path.resolve(process.cwd(), '../..');
-const ids = ['release-notes'];
+const ids = ['release-film', 'release-notes'];
 describe('approved release stories', () => {
 	test('the displayed-version gate stays aligned with the package and release metadata', () => {
 		const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -37,19 +37,26 @@ describe('approved release stories', () => {
 		expect(/^## (hata-[\d.]+)$/mu.exec(changelog)?.[1]).toBe(version);
 		expect(getHataWhatsNewDisplayVersion('development')).toBe('development');
 	});
-	test('the notice contains the single approved release page', () => {
+	test('the notice opens on the release film and ends on the release notes', () => {
 		const stories = getHataWhatsNewStories();
-		expect(stories).toHaveLength(1);
+		expect(stories).toHaveLength(2);
 		expect(stories.map(story => story.id)).toEqual(ids);
-		expect(stories.map(story => story.cards.length)).toEqual([1]);
-		expect(stories[0].feature).toBeUndefined();
-		expect(stories[0].title).toBe('詳しくはリリースノートをご確認ください');
+		expect(stories.map(story => story.cards.length)).toEqual([1, 1]);
+		expect(stories[0].feature).toBe('release-film');
+		// 「14.0」は映像の中だけ（旗茶くんの裁定）。モーダルの文字には版を出さない
+		// 映像のページには小見出し（ラベル）を出さない（旗茶くんの指示）
+		expect(stories[0].label).toBe('');
+		expect(JSON.stringify(HATA_WHATS_NEW.groups)).not.toContain('14.0');
+		expect(stories[0].title).toBe('Hataskeyで');
+		expect(stories[0].rotating).toEqual(['読書を記録する', '作業を記録する', '毎日を見守る', 'あなたらしく過ごす']);
+		expect(stories[1].feature).toBeUndefined();
+		expect(stories[1].title).toBe('今回の更新は大量の改善や仕様変更を含んでいます。詳しい変更はリリースノートをご確認ください');
 	});
 
 	test('the final page links to this fork’s release notes', () => {
 		const cards = HATA_WHATS_NEW.groups.flatMap(group => group.cards);
 		expect(cards.map(card => card.id)).toEqual(ids);
-		expect(cards[0].link).toEqual({ label: 'リリースノートを開く', url: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-132' });
+		expect(cards[1].link).toEqual({ label: 'リリースノートを開く', url: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-132' });
 	});
 
 	test('release copy contains no implementation paths or internal storage and API terminology', () => {
