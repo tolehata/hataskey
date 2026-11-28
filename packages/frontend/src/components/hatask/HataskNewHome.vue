@@ -123,9 +123,14 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 							<span role="timer" aria-live="off">{{ timerText }}</span>
 						</div>
 						<div :class="$style.focusBody">
-							<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Focus</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="集中する時間を変える" title="時間を変える" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
-							<div v-if="focusSettingsOpen" role="group" aria-label="集中する時間" :class="$style.focusLengths">
-								<button v-for="minutes in FOCUS_LENGTHS" :key="minutes" type="button" :class="$style.mode" :aria-pressed="timerView.durationsMinutes.focus === minutes" :disabled="timerView.status === 'running'" @click="setFocusMinutes(minutes)">{{ minutes }}分</button>
+							<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Focus</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="集中と休憩の時間を変える" title="時間を変える" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
+							<div v-if="focusSettingsOpen" :class="$style.focusSettings">
+								<template v-for="row in TIMER_LENGTHS" :key="row.mode">
+									<span :class="$style.focusLengthLabel" aria-hidden="true">{{ row.label }}</span>
+									<div role="group" :aria-label="row.group" :class="$style.focusLengths">
+										<button v-for="minutes in row.minutes" :key="minutes" type="button" :class="$style.mode" :aria-pressed="timerView.durationsMinutes[row.mode] === minutes" :disabled="timerView.status === 'running'" @click="setTimerMinutes(row.mode, minutes)">{{ minutes }}分</button>
+									</div>
+								</template>
 							</div>
 							<div role="group" aria-label="モード" :class="$style.modes">
 								<button type="button" :class="$style.mode" :aria-pressed="timer.mode === 'focus'" @click="chooseTimerMode('focus')">集中</button>
@@ -383,9 +388,14 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					<span role="timer" aria-live="off">{{ timerText }}</span>
 				</div>
 				<div :class="$style.focusBody">
-					<div :class="$style.head"><h2 :class="[$style.title, $style.large, $style.fill]">Focus</h2><button v-if="shellHome" type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="集中する時間を変える" title="時間を変える" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
-					<div v-if="shellHome && focusSettingsOpen" role="group" aria-label="集中する時間" :class="$style.focusLengths">
-						<button v-for="minutes in FOCUS_LENGTHS" :key="minutes" type="button" :class="$style.mode" :aria-pressed="timerView.durationsMinutes.focus === minutes" :disabled="timerView.status === 'running'" @click="setFocusMinutes(minutes)">{{ minutes }}分</button>
+					<div :class="$style.head"><h2 :class="[$style.title, $style.large, $style.fill]">Focus</h2><button v-if="shellHome" type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="集中と休憩の時間を変える" title="時間を変える" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
+					<div v-if="shellHome && focusSettingsOpen" :class="$style.focusSettings">
+						<template v-for="row in TIMER_LENGTHS" :key="row.mode">
+							<span :class="$style.focusLengthLabel" aria-hidden="true">{{ row.label }}</span>
+							<div role="group" :aria-label="row.group" :class="$style.focusLengths">
+								<button v-for="minutes in row.minutes" :key="minutes" type="button" :class="$style.mode" :aria-pressed="timerView.durationsMinutes[row.mode] === minutes" :disabled="timerView.status === 'running'" @click="setTimerMinutes(row.mode, minutes)">{{ minutes }}分</button>
+							</div>
+						</template>
 					</div>
 					<div role="group" aria-label="モード" :class="$style.modes">
 						<button type="button" :class="$style.mode" :aria-pressed="timer.mode === 'focus'" @click="chooseTimerMode('focus')">集中</button>
@@ -894,15 +904,19 @@ function chooseTimerMode(mode: HatagoesFocusMode): void {
 	saveTimer(resetHatagoesFocusTimer(timerView.value, mode));
 }
 
-// 段階⑥：Focus の歯車で集中する時間を選ぶ（キャンバス MergedPC の 15・25・45・60分）。休憩の長さはそのまま
-const FOCUS_LENGTHS = [15, 25, 45, 60] as const;
+// 段階⑥：Focus の歯車で集中する時間を選ぶ（キャンバス MergedPC の 15・25・45・60分）。
+// 旗鯖fork(2026-11-28 利用者の指示): 休憩する時間も同じ歯車で選ぶ（既定の5分を入れた 5・10・15・20分）。保存先・動いているあいだの扱いは集中と同じ
+const TIMER_LENGTHS: readonly { mode: HatagoesFocusMode; label: string; group: string; minutes: readonly number[] }[] = [
+	{ mode: 'focus', label: '集中', group: '集中する時間', minutes: [15, 25, 45, 60] },
+	{ mode: 'break', label: '休憩', group: '休憩する時間', minutes: [5, 10, 15, 20] },
+];
 const focusSettingsOpen = ref(false);
 /** 終わった集中の分数。出ているあいだ「Hatady に記録しますか？」を出す */
 const focusDone = ref<number | null>(null);
 
-function setFocusMinutes(minutes: number): void {
+function setTimerMinutes(mode: HatagoesFocusMode, minutes: number): void {
 	if (timerView.value.status === 'running') return;
-	saveTimer(configureHatagoesFocusTimer(timerView.value, { ...timerView.value.durationsMinutes, focus: minutes }, Date.now()));
+	saveTimer(configureHatagoesFocusTimer(timerView.value, { ...timerView.value.durationsMinutes, [mode]: minutes }, Date.now()));
 }
 
 watch(() => timerView.value.status, (status, previous) => {
@@ -2202,7 +2216,10 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	cursor: pointer;
 }
 
-// 段階⑥：Focus の時間（15・25・45・60分）と、集中が終わったときの「Hatady に記録しますか？」
+// 段階⑥：Focus の時間（集中 15・25・45・60分／休憩 5・10・15・20分）と、集中が終わったときの「Hatady に記録しますか？」
+.focusSettings { display: flex; flex-direction: column; gap: 4px; }
+.focusLengthLabel { font-size: 11px; line-height: 1.2; color: var(--hl-muted); }
+
 .focusLengths {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));

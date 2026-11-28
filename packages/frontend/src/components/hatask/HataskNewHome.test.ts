@@ -35,6 +35,7 @@ import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { getHatagoesScreen } from '@/utility/hatagoes-catalog.js';
 import { defaultHataskHomeLayout, swapHataskHomeColumns } from '@/utility/hatask-home-layout.js';
 import { hataTodayBackdrop } from '@/utility/hata-today-window.js';
+import { readHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
 import type { HataskHomeCardId, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 
@@ -304,7 +305,7 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		const root = await mountInShell(baseProps(), host);
 		const focus = root.querySelector<HTMLElement>('section[aria-label="今日の時間割"]')!;
 		expect(focus.querySelector('[aria-label="集中する時間"]')).toBeNull();
-		button(focus, '集中する時間を変える').click();
+		button(focus, '集中と休憩の時間を変える').click();
 		await flush();
 		button(focus, '15分').click();
 		await flush();
@@ -312,6 +313,7 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		button(focus, 'Start').click();
 		await flush();
 		expect(button(focus, '25分').disabled).toBe(true); // 動いているあいだは変えられない
+		expect(button(focus.querySelector('[aria-label="休憩する時間"]')!, '10分').disabled).toBe(true); // 休憩の時間も同じ
 		vi.advanceTimersByTime(15 * 60_000 + 1_000);
 		await flush();
 		expect(focus.textContent).toContain('15分の集中、おつかれさま。');
@@ -319,6 +321,42 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		await flush();
 		expect(host.home.create).toHaveBeenCalledWith('hatady', 'activity');
 		expect(focus.textContent).not.toContain('おつかれさま');
+	});
+
+	// 旗鯖fork(2026-11-28 利用者の指示): 休憩する時間も歯車で選べる。集中の時間と同じ記録（端末ごと）に残る
+	test('the Focus gear also changes the break length and keeps it in the same saved timer', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		vi.setSystemTime(now);
+		const root = await mountInShell(baseProps(), shellHost());
+		const focus = root.querySelector<HTMLElement>('section[aria-label="今日の時間割"]')!;
+		button(focus, '集中と休憩の時間を変える').click();
+		await flush();
+		const breaks = focus.querySelector<HTMLElement>('[aria-label="休憩する時間"]')!;
+		expect(text(breaks, 'button')).toEqual(['5分', '10分', '15分', '20分']);
+		expect(button(breaks, '5分').getAttribute('aria-pressed')).toBe('true'); // 既定は5分
+		button(breaks, '10分').click();
+		await flush();
+		expect(button(breaks, '10分').getAttribute('aria-pressed')).toBe('true');
+		expect(focus.querySelector('[role="timer"]')?.textContent).toBe('25:00'); // 集中を見ているあいだ、表示はそのまま
+		expect(readHatagoesFocusTimer('me', Date.now()).durationsMinutes).toEqual({ focus: 25, break: 10 });
+		button(focus, '休憩').click();
+		await flush();
+		expect(focus.querySelector('[role="timer"]')?.textContent).toBe('10:00');
+		// 集中の時間を変えても、休憩の時間は残る
+		button(focus, '45分').click();
+		await flush();
+		expect(readHatagoesFocusTimer('me', Date.now()).durationsMinutes).toEqual({ focus: 45, break: 10 });
+		// 止めているあいだに変えると、いまの回はそのままで、次の回から（集中の時間と同じ）
+		button(focus, 'Start').click();
+		await flush();
+		vi.advanceTimersByTime(60_000);
+		await flush();
+		button(focus, 'Pause').click();
+		await flush();
+		button(breaks, '20分').click();
+		await flush();
+		expect(focus.querySelector('[role="timer"]')?.textContent).toBe('09:00');
+		expect(readHatagoesFocusTimer('me', Date.now()).durationsMinutes.break).toBe(20);
 	});
 });
 
