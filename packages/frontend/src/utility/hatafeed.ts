@@ -60,6 +60,13 @@ export interface HataFeedEmojiRequest {
 	cancellationReason?: string | null;
 	currentEmoji?: { id: string; name: string; imageUrl: string; license: string | null; category: string | null; aliases: string[] } | null;
 	latestChange?: HataFeedEmojiChangeRequest | null;
+	// 旗鯖fork(2026-11-24): 修正して再申請。前回の申請・再申請かどうか・再申請ができるか・審査した人
+	fileId?: string | null;
+	resubmitOf?: { id: string; status: HataFeedEmojiRequest['status']; comment: string | null; at: string | null; by: Misskey.entities.UserLite | null } | null;
+	isResubmission?: boolean;
+	resubmittedById?: string | null;
+	canResubmit?: boolean;
+	resolvedBy?: Misskey.entities.UserLite | null;
 }
 
 export interface HataFeedEmojiChangeRequest {
@@ -85,7 +92,6 @@ export interface HataFeedEmojiChangeRequest {
 	events: { status: HataFeedEmojiChangeRequest['status']; at: string; actorId: string; comment: string | null }[];
 }
 
-export const emojiChangeLabel = { updateImage: i18n.ts._hata._hatafeed._emojiChangeCommon.imageUpdate, withdraw: i18n.ts._hata._hatafeed._emojiChangeCommon.withdraw } as const;
 export function emojiRequestDisplayStatus(request: HataFeedEmojiRequest): string {
 	if (request.status === 'approved' && request.currentEmoji === null) return request.latestChange?.kind === 'withdraw' && request.latestChange.status === 'approved' ? 'removed' : 'missing';
 	return request.status;
@@ -120,9 +126,8 @@ export const hataBetaFeatures: HataBetaFeature[] = [];
 
 // 旗鯖fork: トグル式(ページではなくスイッチで切り替える)のベータ機能。
 //   ベータページのスイッチと、ベータボタンのバッジ数の両方で数える。
-export const hataBetaToggleFeatures = [
-	{ id: 'post-send-delay', title: copy.postCountdown },
-];
+//   (2026-11-20) 投稿前カウントダウンは正式機能になったので外した。
+export const hataBetaToggleFeatures: { id: string; title: string }[] = [];
 
 // 旗鯖fork: 現在試せるベータ機能の総数(カード＋トグル)。ベータボタンのバッジに使う。
 export const hataBetaTotal = hataBetaFeatures.length + hataBetaToggleFeatures.length;
@@ -189,9 +194,7 @@ export type HataFeedEditableStatus = typeof editableStatusKeys[number];
 export const statusKeys = [...editableStatusKeys, 'closed'] as const;
 export type HataFeedStatus = typeof statusKeys[number];
 
-// 旗鯖fork(デザイン改修 §2.2): ステータスのアイコン(Tabler)。リスト行の先頭ドットアイコン・
-// 詳細ヘッダーの塗りピルで共用する。色は HfStatusPill 側で data-status ベースに当てる
-// (CSS Module は動的キーを解決できないため、意味色は現行コードの値を data 属性で踏襲)。
+// 旗鯖fork(デザイン改修 §2.2): ステータスのアイコン(Tabler)。
 export const statusIcon: Record<string, string> = {
 	open: 'ti-circle-dot',
 	planned: 'ti-calendar-time',
@@ -222,33 +225,6 @@ export const emojiStatusLabel: Record<string, string> = {
 	missing: i18n.ts._hata._hatafeed._emojiChangeCommon.missing,
 };
 
-// 絵文字申請の状態アイコン(承認=✓ / 審査中=時計 / 却下=🚫)。
-export const emojiStatusIcon: Record<string, string> = {
-	pending: 'ti-clock-hour-4',
-	held: 'ti-player-pause',
-	approved: 'ti-circle-check',
-	rejected: 'ti-ban',
-	cancelled: 'ti-circle-minus',
-	removed: 'ti-circle-minus',
-	missing: 'ti-alert-circle',
-};
-
-// 通知タイプ → 日本語ラベル(ホーム通知フィルタ用)。
-export const notifTypeLabel: Record<string, string> = {
-	newComment: copy.notificationComment,
-	commentReaction: copy.notificationCommentReaction,
-	issueStatusChanged: copy.notificationStatusChanged,
-	issueClosed: copy.notificationClosed,
-	issueReopened: copy.notificationReopened,
-	issueResolved: copy.notificationResolved,
-	newIssue: copy.notificationNewIssue,
-	moderatorGranted: copy.notificationModeratorGranted,
-	newEmojiRequest: copy.notificationNewEmojiRequest,
-	emojiApproved: copy.notificationEmojiApproved,
-	emojiRejected: copy.notificationEmojiRejected,
-	emojiHeld: copy.notificationEmojiHeld,
-};
-
 // 旗鯖fork(デザイン改修 §2.4): アバターのフォールバック色。既存アバター画像が無いときだけ
 // 頭文字1字 + この淡色をユーザー毎に安定して割り当てる(HfAvatar で使用)。
 export const HF_AVATAR_COLORS = ['#a9c4e8', '#f2b3c6', '#a8d8b9', '#c9b8e8', '#f5d491'];
@@ -264,8 +240,15 @@ export function hfAvatarColor(seed: string | null | undefined): string {
 
 // 旗鯖fork: 表示名/ユーザー名の先頭1字(頭文字アバター用)。無ければ「?」。
 export function hfInitial(user: { name?: string | null; username?: string | null } | null | undefined): string {
-	const s = (user?.name ?? user?.username ?? '').trim();
+	// 旗鯖fork(2026-11-25): 名前の絵文字（:name: と Unicode の絵文字）は飛ばす。絵文字だけの名前なら ID の頭文字
+	const s = hfPlainName(user).replace(/\p{Extended_Pictographic}(?:\u200d\p{Extended_Pictographic}|\ufe0f|\p{Emoji_Modifier})*/gu, '').trim() || (user?.username ?? '').trim();
 	return s.length > 0 ? [...s][0] : '?';
+}
+
+// 旗鯖fork(2026-11-25): 絵文字を描けない場所（選択肢・入力欄の薄い文字・短い知らせ）の名前。:name: を除く。何も残らなければ ID
+export function hfPlainName(user: { name?: string | null; username?: string | null } | null | undefined): string {
+	const name = (user?.name ?? '').replace(/(?<![a-z0-9]):[a-z0-9_+-]+(?:@[a-z0-9.-]+)?:(?![a-z0-9])/giu, '').replace(/\s+/gu, ' ').trim();
+	return name || (user?.username ?? '').trim();
 }
 
 // 旗鯖fork(通知グルーピング): HataFeed 通知1件の最小形。バックエンド packNotifications の返却に対応。
@@ -287,6 +270,10 @@ export interface HataFeedNotif {
 	emojiRequestId: string | null;
 	emojiChangeRequestId?: string | null;
 	commentId?: string | null;
+	/** 旗鯖fork(2026-11-24): イシューの番号と題名（今そのイシューを見られるときだけ届く） */
+	issue?: { number: number; title: string } | null;
+	/** 旗鯖fork(2026-11-24): コメントの冒頭（140字まで） */
+	commentText?: string | null;
 	[k: string]: unknown;
 }
 
@@ -311,7 +298,7 @@ export function notificationDisplayMessage(notification: HataFeedNotif): string 
 // 旗鯖fork(通知グルーピング): 本体 Misskey の reaction:grouped(同一ノートへの複数リアクション)の流儀に倣い、
 //   「同一の対象(イシュー)への同種イベント」を1行にまとめる型。代表例は複数人が同じイシューに付けたコメント。
 //   クリック先(feedbackId)が一意に定まるので、まとめても遷移が曖昧にならない。
-const TARGET_GROUPED_TYPES = new Set(['newComment', 'issueStatusChanged', 'issueClosed', 'issueReopened', 'issueResolved']);
+const TARGET_GROUPED_TYPES = new Set(['newComment', 'issueStatusChanged', 'issueClosed', 'issueReopened', 'issueResolved', 'issueAgreed']);
 // 旗鯖fork(通知グルーピング): 対象はばらけるが「種類」でまとめた方が見やすい型(主にスタッフ視点の受信)。
 //   例: 複数の新規イシュー/絵文字申請を「新規イシュー N件」に集約する。個別遷移は展開して行う。
 const TYPE_GROUPED_TYPES = new Set(['newIssue', 'newEmojiRequest']);
@@ -365,25 +352,6 @@ export function groupHataFeedNotifications(notifications: HataFeedNotif[]): Hata
 	return groups;
 }
 
-// 旗鯖fork(通知グルーピング): まとめ行の見出し文。単一件は元メッセージをそのまま返す。
-//   複数件は本体の「〇〇他N人が〜」/「〜 N件」に倣った短い集約表現にする。
-export function groupSummary(g: HataFeedNotifGroup): string {
-	if (g.count === 1) return notificationDisplayMessage(g.items[0]);
-	const label = notifTypeLabel[g.type] ?? g.type;
-	const first = g.actors[0];
-	const firstName = first ? (first.name ?? first.username ?? '') : '';
-
-	// 同一対象へ複数アクター(コメント等) → 「〇〇 他N人が{ラベル}」。
-	if (TARGET_GROUPED_TYPES.has(g.type)) {
-		if (g.actors.length >= 2) return tx.groupActors({ name: firstName, count: g.actors.length - 1, label });
-		if (firstName) return tx.groupActor({ name: firstName, label, count: g.count });
-		return tx.groupCount({ label, count: g.count });
-	}
-
-	// 種類まとめ(新規イシュー/絵文字申請など) → 「{ラベル} N件」。
-	return tx.groupCount({ label, count: g.count });
-}
-
 // 通知タイプ → アイコン。
 export function notifIcon(type: string): string {
 	switch (type) {
@@ -397,6 +365,9 @@ export function notifIcon(type: string): string {
 		case 'newEmojiRequest': return 'ti-mood-smile';
 		case 'newIssue': return 'ti-pencil-plus';
 		case 'moderatorGranted': return 'ti-shield-check';
+		case 'commentQuestion': return 'ti-help-circle';
+		case 'commentMention': return 'ti-at';
+		case 'issueAgreed': return 'ti-heart';
 		default: return 'ti-bell';
 	}
 }

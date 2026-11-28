@@ -28,42 +28,9 @@
 	line-break: strict;
 	overflow-wrap: anywhere;
 }
-.hatafeed-scope .hf-panel {
-	min-width: 0;
-	border: 1px solid var(--hy-border);
-	border-radius: 24px;
-	background: var(--hy-surface);
-	box-shadow: var(--hy-shadow);
-}
-.hatafeed-scope .hf-icon {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex: 0 0 44px;
-	width: 44px;
-	height: 44px;
-	padding: 0;
-	border: 0;
-	border-radius: 50%;
-	background: transparent;
-	color: inherit;
-	cursor: pointer;
-}
-.hatafeed-scope .hf-icon > .ti {
-	display: block;
-	width: 1em;
-	height: 1em;
-	font-size: 20px;
-	line-height: 1;
-	text-align: center;
-}
-.hatafeed-scope .hf-icon:hover { background: var(--hy-soft); }
-.hatafeed-scope .hf-icon[data-active='true'] { color: var(--hy-accent); background: var(--hy-soft); }
-.hatafeed-scope .hf-form { display: grid; gap: 18px; padding: 24px; text-align: center; }
 .hatafeed-scope[data-hatafeed-window] { text-align: center; }
 /* UI は中央揃えのまま、入力した文字は読み書きしやすいよう行頭に揃える。 */
 .hatafeed-scope[data-hatafeed-window] :is(input, textarea) { text-align: start; }
-.hatafeed-scope .hf-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding-top: 16px; border-top: 1px solid var(--hy-border); }
 .hatafeed-scope .hf-empty { padding: 24px 12px; color: var(--hy-muted); text-align: center; }
 .hatafeed-scope .hf-draft-offer { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 12px; min-height: 54px; margin-bottom: 18px; padding: 10px 14px; border-radius: 16px; background: var(--hy-bg); font-size: 13px; line-height: 1.6; }
 .hatafeed-scope .hf-draft-offer button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 0; background: transparent; color: var(--hy-accent); cursor: pointer; }
@@ -72,3 +39,20 @@
 .hatafeed-scope .hf-stepper b { display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid var(--hy-border); border-radius: 50%; font-weight: 400; }
 .hatafeed-scope .hf-stepper [aria-current='step'] { color: var(--hy-accent); }
 .hatafeed-scope .hf-stepper [aria-current='step'] b { color: var(--hy-on-accent); background: var(--hy-accent); }
+
+/* 操作を1行にまとめる帯（設定のプロジェクトの操作・チュートリアル）。アイコンと短い名前を見せ、正式な名前は読み上げとツールチップに */
+.hatafeed-scope .hf-band { container-type: inline-size; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid var(--hy-border); border-radius: 18px; background: var(--hy-surface); }
+.hatafeed-scope .hf-band > button { min-width: 0; min-height: 64px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; border-left: 1px solid var(--hy-border); background: transparent; color: var(--hy-ink); font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background-color 0.25s, color 0.25s; }
+.hatafeed-scope .hf-band > button:first-child { border-left: 0; }
+.hatafeed-scope .hf-band > button > i { font-size: 20px; line-height: 1; color: var(--hy-accent); transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1); }
+.hatafeed-scope .hf-band > button:hover:not(:disabled) { background: color-mix(in srgb, var(--hy-accent) 12%, transparent); }
+.hatafeed-scope .hf-band > button:active:not(:disabled) > i { transform: scale(0.86); }
+.hatafeed-scope .hf-band > button:focus-visible { outline-offset: -4px; border-radius: 16px; }
+.hatafeed-scope .hf-band > button[data-danger], .hatafeed-scope .hf-band > button[data-danger] > i { color: var(--MI_THEME-error); }
+.hatafeed-scope .hf-band > button[data-danger]:hover:not(:disabled) { background: color-mix(in srgb, var(--MI_THEME-error) 14%, transparent); }
+@container (min-width: 460px) {
+	.hatafeed-scope .hf-band > button { min-height: 50px; padding: 8px; flex-direction: row; gap: 8px; font-size: 13px; }
+	.hatafeed-scope .hf-band > button > i { font-size: 18px; }
+}
+.hatafeed-scope[data-motion='false'] .hf-band > button, .hatafeed-scope[data-motion='false'] .hf-band > button > i { transition: none; }
+@media (prefers-reduced-motion: reduce) { .hatafeed-scope .hf-band > button, .hatafeed-scope .hf-band > button > i { transition: none; } }

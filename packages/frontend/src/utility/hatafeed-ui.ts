@@ -3,6 +3,17 @@ import { ref, shallowRef } from 'vue';
 import * as os from '@/os.js';
 
 export type HataFeedTab = 'home' | 'issues' | 'roadmap' | 'emoji' | 'beta';
+export type HataFeedProject = {
+	id: string;
+	name: string;
+	ownerId: string;
+	isOfficial: boolean;
+	suspended: boolean;
+	description: string;
+	genre: string | null;
+	url: string | null;
+	color: string | null;
+};
 // Keep the selected project when following a detail or beta URL in this session.
 export const hataFeedProjectId = ref<string | null>(null);
 export const hataFeedTab = ref<HataFeedTab>('home');

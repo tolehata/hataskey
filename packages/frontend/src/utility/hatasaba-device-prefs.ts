@@ -127,24 +127,6 @@ export function setHataskeyUiSDisplaySize(size: HataskeyUiSDisplaySize): void {
 	hataskeyUiSDisplaySize.value = size;
 }
 
-export const HATAFEED_THEMES = ['light', 'dark', 'paper', 'espresso'] as const;
-export type HataFeedTheme = typeof HATAFEED_THEMES[number];
-
-function readHataFeedTheme(): HataFeedTheme {
-	try {
-		const saved = miLocalStorage.getItem('hatafeedTheme');
-		return HATAFEED_THEMES.find(theme => theme === saved) ?? 'light';
-	} catch {
-		return 'light';
-	}
-}
-
-export const hataFeedTheme = ref<HataFeedTheme>(readHataFeedTheme());
-export function setHataFeedTheme(theme: HataFeedTheme): void {
-	miLocalStorage.setItem('hatafeedTheme', theme);
-	hataFeedTheme.value = theme;
-}
-
 // 旗鯖fork: 端末ローカル(プロファイル非同期)の Hataskey UI 設定。
 // prefer(プロファイル)に入れると複数端末で共有されてしまう設定を、端末ごとに保持するためのもの。
 // 共有 reactive ref としてエクスポートし、設定ページと UI(simple.vue)の双方が同じ状態を参照する。

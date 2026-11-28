@@ -1,152 +1,246 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
-import type { Ref } from 'vue';
+import { createApp, defineComponent, h, KeepAlive, nextTick, ref } from 'vue';
+import type { HataGoesBridge } from '@/utility/hatagoes-context.js';
+import type { HataFeedTab } from '@/utility/hatafeed-ui.js';
 
-const fixture = vi.hoisted(() => ({ guide: vi.fn(), stopGuide: vi.fn(), api: vi.fn(), popup: vi.fn(), menu: vi.fn(), path: null as Ref<string> | null }));
-vi.mock('@/router.js', () => ({ useRouter: () => ({ push: (path: string) => { fixture.path!.value = path; } }) }));
-vi.mock('@/utility/hatafeed-tutorial-launcher.js', () => ({ showHataFeedTutorial: fixture.guide }));
-vi.mock('@/utility/hatagoes-pickers.js', () => ({ useHataGoesPickers: () => ({ selectUser: vi.fn() }) }));
-vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
-vi.mock('@/i.js', () => ({ $i: { id: 'staff' }, iAmModerator: true }));
-vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false), 'hatafeed.leaves': (await import('vue')).ref(false) } } }));
-vi.mock('@/utility/hatasaba-device-prefs.js', async () => ({ hataFeedTheme: (await import('vue')).ref('light') }));
-vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixture.api }));
-vi.mock('@/os.js', () => ({ popup: fixture.popup, popupMenu: fixture.menu, toast: vi.fn(), alert: vi.fn() }));
-vi.mock('@/utility/hatafeed.js', async () => ({
-	hataFeedUnreadCount: (await import('vue')).ref(0), categoryLabel: {}, categoryKeys: [], staffOnlyCategoryKeys: [], statusLabel: {}, statusKeys: [], emojiStatusLabel: {}, emojiStatusIcon: {},
+const fixture = vi.hoisted(() => ({
+	guide: vi.fn(), stopGuide: vi.fn(), api: vi.fn(), popup: vi.fn(), push: vi.fn(), mainPush: vi.fn(), changed: vi.fn(), reload: vi.fn(async () => {}),
+	ownIssues: [] as unknown[], ownRequests: [] as unknown[], projects: [] as Record<string, unknown>[], path: '/hatafeed',
 }));
+vi.mock('@/router.js', () => ({
+	useRouter: () => ({ push: fixture.push, pushByPath: vi.fn(), replace: vi.fn(), replaceByPath: vi.fn(), getCurrentFullPath: () => fixture.path }),
+	mainRouter: { pushByPath: fixture.mainPush },
+}));
+vi.mock('@/utility/hatafeed-tutorial-launcher.js', () => ({ showHataFeedTutorial: fixture.guide }));
+vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
+vi.mock('@/i.js', () => ({ $i: { id: 'me' }, iAmModerator: true }));
+vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false) } } }));
+vi.mock('@/utility/hatafeed-scope.js', async () => {
+	const { ref: r } = await import('vue');
+	return { useHataFeedScope: () => ({ theme: r('day'), light: r(true), attrs: r({ 'data-hatady-theme': 'look', style: {} }) }) };
+});
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixture.api }));
+vi.mock('@/os.js', () => ({ popup: vi.fn(), popupMenu: vi.fn(), toast: vi.fn(), alert: vi.fn() }));
+vi.mock('@/utility/hatagoes-popup.js', () => ({ useHataGoesPopup: () => fixture.popup }));
+vi.mock('@/utility/hatafeed.js', async () => ({ hataFeedUnreadCount: (await import('vue')).ref(0), creatableCategoryKeys: [] }));
 vi.mock('@/i18n.js', async () => ({ i18n: (await import('@/utility/hatask-test-i18n.js')).createTestHataskI18n() }));
-vi.mock('@/components/MkHataskeyNotificationToasts.vue', () => ({ default: { template: '<div/>' } }));
-vi.mock('@/components/HataFeedBeta.vue', () => ({ default: { template: '<section data-beta>ベータ機能</section>' } }));
-vi.mock('@/components/HataFeedIssue.vue', () => ({ default: { template: '<div/>' } }));
-vi.mock('@/components/HataFeedLeaves.vue', () => ({ default: { template: '<div/>' } }));
-vi.mock('@/components/HfStatusPill.vue', () => ({ default: { template: '<div/>' } }));
-vi.mock('@/components/HfCategoryBadge.vue', () => ({ default: { template: '<div/>' } }));
-vi.mock('@/components/HfAvatar.vue', () => ({ default: { template: '<div/>' } }));
-vi.mock('@/components/HfQuotaMeter.vue', () => ({ default: { template: '<div/>' } }));
-vi.mock('@/components/HataFeedNotifications.vue', () => ({ default: { name: 'HataFeedNotifications', template: '<div/>' } }));
 vi.mock('@/components/HataFeedDisplaySettings.vue', () => ({ default: { name: 'HataFeedDisplaySettings', template: '<div/>' } }));
+vi.mock('@/components/HataFeedProjectSheet.vue', () => ({ default: { name: 'HataFeedProjectSheet', template: '<div/>' } }));
+vi.mock('@/components/hatafeed/HataFeedIssueAdmin.vue', () => ({ default: { template: '<div/>' } }));
+vi.mock('@/components/hatafeed/HataFeedEmojiDesk.vue', () => ({ default: { template: '<div/>' } }));
+vi.mock('@/components/hatafeed/HataFeedEmojiRequestDialog.vue', () => ({ default: { template: '<div/>' } }));
+vi.mock('@/components/hatafeed/HataFeedEmojiChangeDialog.vue', () => ({ default: { template: '<div/>' } }));
+vi.mock('@/components/hatafeed/HataFeedLookRoadmap.vue', () => ({ default: { template: '<div data-roadmap/>' } }));
+vi.mock('@/components/hatafeed/HataFeedLookBeta.vue', () => ({ default: { template: '<div data-beta/>' } }));
+vi.mock('@/components/hatafeed/HataFeedLookIssues.vue', () => ({ default: { template: '<div data-issues/>' } }));
+vi.mock('@/components/hatafeed/HataFeedMobile.vue', () => ({ default: { template: '<div data-mobile/>' } }));
+vi.mock('@/components/hatafeed/HataFeedLookIssueDetail.vue', async () => {
+	const { defineComponent: define, h: hh } = await import('vue');
+	return { default: define({ props: ['issueId'], setup: (props, { expose }) => { expose({ reload: fixture.reload }); return () => hh('div', { 'data-detail': props.issueId }); } }) };
+});
+vi.mock('@/components/hatafeed/HataFeedLookHome.vue', async () => {
+	const { defineComponent: define, h: hh } = await import('vue');
+	return { default: define({ props: ['projectId'], emits: ['navigate'], setup: (props, { emit, expose }) => { expose({ reload: fixture.reload }); return () => hh('div', { 'data-home': props.projectId ?? '' }, ['beta', 'issues'].map(tab => hh('button', { 'data-go': tab, onClick: () => emit('navigate', tab) }))); } }) };
+});
 import HataFeed from './hatafeed.vue';
 import HataFeedBetaPage from './hatafeed-beta.vue';
-import { hataFeedTab } from '@/utility/hatafeed-ui.js';
-import { getNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
-import { DI } from '@/di.js';
+import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+import { hataFeedProjectId, hataFeedTab, registerHataFeedNoticeHost } from '@/utility/hatafeed-ui.js';
 
-const cleanups: Array<() => void> = [];
+const cleanups: (() => void)[] = [];
+let notices: string[] = [];
+
 beforeEach(() => {
-	fixture.guide.mockReset().mockResolvedValue(fixture.stopGuide); fixture.stopGuide.mockReset();
-	hataFeedTab.value = 'home'; fixture.path = ref('/hatafeed');
-	fixture.popup.mockReset().mockReturnValue({ dispose: vi.fn() }); fixture.menu.mockReset();
-	fixture.api.mockReset().mockImplementation(async (endpoint: string) => {
+	for (const mock of [fixture.push, fixture.mainPush, fixture.changed, fixture.stopGuide, fixture.reload]) mock.mockReset();
+	fixture.reload.mockResolvedValue(undefined);
+	fixture.guide.mockReset().mockResolvedValue(fixture.stopGuide);
+	fixture.popup.mockReset().mockReturnValue({ dispose: vi.fn() });
+	fixture.ownIssues = [];
+	fixture.ownRequests = [];
+	fixture.projects = [{ id: 'official', name: 'Hataskey', isOfficial: true }, { id: 'second', name: '2つめ', isOfficial: false, ownerId: 'x' }];
+	fixture.path = '/hatafeed';
+	hataFeedProjectId.value = null;
+	hataFeedTab.value = 'home';
+	notices = [];
+	cleanups.push(registerHataFeedNoticeHost({ active: () => true, notify: message => notices.push(message) }));
+	fixture.api.mockReset().mockImplementation(async (endpoint: string, params: Record<string, unknown>) => {
 		if (endpoint.endsWith('/available')) return { available: true, isStaff: true };
+		if (endpoint.endsWith('/projects')) return fixture.projects;
 		if (endpoint.endsWith('/notifications')) return { unreadCount: 0 };
 		if (endpoint.endsWith('/emoji-quota')) return { limit: 5, remaining: 5 };
+		if (endpoint === 'hata/feedback/issues' && params.createdById === 'me') return fixture.ownIssues;
+		if (endpoint.endsWith('/emoji-requests') && params.mine) return fixture.ownRequests;
 		return [];
 	});
-	vi.stubGlobal('IntersectionObserver', class { constructor(private callback: (entries: { isIntersecting: boolean }[]) => void) {} observe() { this.callback([{ isIntersecting: true }]); } disconnect() {} });
+	vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 });
 afterEach(() => { cleanups.splice(0).forEach(fn => fn()); vi.unstubAllGlobals(); });
 
-async function mount(closePageWindow?: () => void, embedded = false) {
-	const target = window.document.createElement('div'); window.document.body.append(target);
-	const app = createApp({ render: () => h(KeepAlive, {}, { default: () => fixture.path!.value === '/' ? h('main', { 'data-timeline': true }) : h(fixture.path!.value === '/hatafeed/beta' ? HataFeedBetaPage : HataFeed, { key: fixture.path!.value, ...(embedded ? { embedded: true, requestedTab: 'issues' } : {}) }) }) });
-	if (closePageWindow) app.provide(DI.pageWindowClose, closePageWindow);
-	app.component('MkTime', { template: '<time/>' }); app.component('MkUserName', { template: '<span/>' });
-	app.mount(target); cleanups.push(() => { app.unmount(); target.remove(); });
-	await vi.waitFor(() => expect(target.querySelector('main')).not.toBeNull()); return target;
+async function settle() { for (let i = 0; i < 16; i++) { await Promise.resolve(); await nextTick(); } }
+
+async function mount(options: { embedded?: boolean; beta?: boolean; initialTab?: HataFeedTab; tab?: string; issueId?: string; wide?: boolean } = {}) {
+	const target = window.document.createElement('div');
+	window.document.body.append(target);
+	const paneActive = ref(true), shown = ref(true);
+	const names: string[] = [];
+	let bridge: HataGoesBridge | undefined;
+	const app = createApp(defineComponent({ setup: () => () => h(KeepAlive, {}, { default: () => !shown.value ? h('main', { 'data-elsewhere': '' }) : options.embedded === false ? h(options.beta ? HataFeedBetaPage : HataFeed) : h(HataFeed, {
+		embedded: true, paneActive: paneActive.value, requestedTab: options.tab ?? 'home', initialTab: options.initialTab, issueId: options.issueId,
+		onAppearanceChange: (value: { projectName?: string }) => { names.push(value.projectName ?? ''); },
+	}) }) }));
+	if (options.embedded !== false) app.provide(HATA_GOES_HOST, { active: ref(true), newLook: ref('night'), wide: ref(options.wide ?? true), windowed: ref(false), changed: fixture.changed, register: (_app: string, value: HataGoesBridge) => { bridge = value; return () => {}; } } as never);
+	app.component('MkTime', { template: '<time/>' });
+	app.component('MkUserName', { template: '<span/>' });
+	app.mount(target);
+	cleanups.push(() => { app.unmount(); target.remove(); });
+	await settle();
+	return { target, paneActive, shown, names, bridge: () => bridge! };
 }
 
-async function click(target: HTMLElement, label: string) {
-	const button = target.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`);
-	expect(button).not.toBeNull(); button!.click(); await nextTick();
-}
-
-describe('HataFeed page navigation and header actions', () => {
-	test('embedded issue filters stay visible and drive the paged issue request', async () => {
-		const target = await mount(undefined, true);
-		const filters = target.querySelector<HTMLElement>('section[aria-busy]')!;
-		expect([...filters.querySelectorAll('button')].some(button => button.textContent?.includes('受付終了も含む'))).toBe(true);
-		const include = [...filters.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('受付終了も含む'))!;
-		include.click();
-		await vi.waitFor(() => expect(fixture.api.mock.calls.some(([endpoint, params]) => endpoint === 'hata/feedback/issues' && params.includeClosed === true && params.limit === 11)).toBe(true));
-		const dropdowns = filters.querySelectorAll<HTMLButtonElement>('button');
-		const category = [...dropdowns].find(button => button.textContent?.includes('カテゴリ'))!;
-		category.click();
-		await nextTick();
-		expect(target.querySelector('[role="dialog"][aria-label="絞り込み"]')).not.toBeNull();
-	});
-	test.each([false, true])('exit returns to the timeline or closes the containing window (window=%s)', async inWindow => {
-		const close = vi.fn();
-		const target = await mount(inWindow ? close : undefined);
-		await click(target, 'ベータ');
-		await vi.waitFor(() => expect(target.querySelector('[data-beta]')).not.toBeNull());
-		fixture.api.mockClear();
-		await click(target, 'HataFeed から退出');
-		if (inWindow) {
-			expect(close).toHaveBeenCalledOnce();
-			expect(fixture.path!.value).toBe('/hatafeed/beta');
-		} else {
-			expect(close).not.toHaveBeenCalled();
-			expect(fixture.path!.value).toBe('/');
-			expect(target.querySelector('[data-timeline]')).not.toBeNull();
-		}
+describe('HataFeed の画面（Hatask のシェルの中）', () => {
+	// 単独の画面はやめた。シェルの外のルーターから開かれても、行き止まりにしない
+	test.each([
+		{ beta: false, path: '/hatafeed/i1#c2' },
+		{ beta: true, path: '/hatafeed/beta' },
+	])('シェルの外で開かれたら、Hatask の中の HataFeed へ送る（$path）', async ({ beta, path }) => {
+		fixture.path = path;
+		const { target } = await mount({ embedded: false, beta });
+		expect(fixture.mainPush.mock.calls).toEqual([[path]]);
 		expect(fixture.api).not.toHaveBeenCalled();
-	});
-	test('returning to the cached beta URL restores beta after leaving through admin', async () => {
-		const target = await mount();
-		await click(target, 'ベータ');
-		await vi.waitFor(() => expect(target.querySelector('[data-beta]')).not.toBeNull());
-		await click(target, '申請管理');
-		await vi.waitFor(() => expect(target.querySelector('[aria-label="申請管理"]')?.getAttribute('aria-pressed')).toBe('true'));
-		expect(fixture.path!.value).toBe('/hatafeed');
-		await click(target, 'ベータ');
-		await vi.waitFor(() => expect(target.querySelector('[data-beta]')).not.toBeNull());
-		expect(target.querySelector('[aria-label="ベータ"]')?.getAttribute('aria-pressed')).toBe('true');
-		await click(target, 'ホーム'); await nextTick();
-		expect(target.querySelector('[aria-label="ホーム"]')?.getAttribute('aria-pressed')).toBe('true');
-	});
-	test('automatically offers a guide after loading and cancels it when its cached page deactivates', async () => {
-		const target = await mount();
-		await vi.waitFor(() => expect(fixture.guide).toHaveBeenCalledOnce());
-		const owner = fixture.guide.mock.calls[0][0];
-		expect(owner).toMatchObject({ isStaff: true, hasExistingActivity: false });
-		expect(owner.isActive()).toBe(true);
-		await click(target, 'ベータ');
-		await vi.waitFor(() => expect(fixture.stopGuide).toHaveBeenCalled());
-		expect(owner.isActive()).toBe(false);
+		expect(fixture.guide).not.toHaveBeenCalled();
+		expect(target.querySelector('main')).toBeNull();
 	});
 
-	test('retains the bell element across the asynchronous component import', async () => {
-		const target = await mount();
-		const bell = target.querySelector<HTMLButtonElement>('[aria-label="通知"]')!;
-		await click(target, '通知');
-		await vi.waitFor(() => expect(fixture.popup).toHaveBeenCalled());
-		expect(fixture.popup.mock.calls[0][1].anchorElement).toBe(bell);
+	test('シェルの中では送らない。旧い一覧・件数は読まない（陽性対照：プロジェクトは読む）', async () => {
+		const { target } = await mount();
+		expect(target.querySelector('[data-home="official"]')).not.toBeNull();
+		expect(fixture.mainPush).not.toHaveBeenCalled();
+		const endpoints = fixture.api.mock.calls.map(([endpoint]) => endpoint as string);
+		expect(endpoints).toContain('hata/feedback/projects');
+		expect(endpoints).not.toContain('hata/feedback/issues/status-counts');
+		// イシューの一覧は、自分のものがあるかだけ
+		expect(fixture.api.mock.calls.filter(([endpoint]) => endpoint === 'hata/feedback/issues').map(([, params]) => params)).toEqual([{ projectId: 'official', createdById: 'me', includeClosed: true, limit: 1 }]);
 	});
-	test('the gear opens settings directly, without an intermediate menu', async () => {
-		const target = await mount(); await click(target, '設定');
-		await vi.waitFor(() => expect(fixture.popup).toHaveBeenCalled());
-		expect(fixture.popup.mock.calls[0][0].name).toBe('HataFeedDisplaySettings');
-		expect(fixture.menu).not.toHaveBeenCalled();
+
+	test.each([
+		{ wide: true, tab: 'home', selector: '[data-home]' },
+		{ wide: true, tab: 'issues', selector: '[data-issues]' },
+		{ wide: true, tab: 'roadmap', selector: '[data-roadmap]' },
+		{ wide: true, tab: 'beta', selector: '[data-beta]' },
+		{ wide: false, tab: 'issues', selector: '[data-mobile]' },
+		{ wide: false, tab: 'beta', selector: '[data-mobile]' },
+	])('幅 $wide のタブ $tab', async ({ wide, tab, selector }) => {
+		const { target } = await mount({ wide, tab });
+		expect([...target.querySelectorAll('[data-home], [data-issues], [data-roadmap], [data-beta], [data-mobile]')].map(el => el.matches(selector))).toEqual([true]);
 	});
-	test('project settings changes refresh the name without putting management back in the project menu', async () => {
-		const target = await mount(); await click(target, '設定');
-		await vi.waitFor(() => expect(fixture.popup).toHaveBeenCalled());
-		fixture.api.mockImplementationOnce(async () => [{ id: 'official', name: '編集したプロジェクト', isOfficial: true }]);
-		await fixture.popup.mock.calls[0][2].projectsChanged(); await nextTick();
-		expect(target.querySelector('[aria-label^="プロジェクトを切り替え"]')?.getAttribute('title')).toBe('編集したプロジェクト');
-		target.querySelector<HTMLButtonElement>('[aria-label^="プロジェクトを切り替え"]')!.click();
-		expect(fixture.menu.mock.calls[0][0].filter(Boolean).map((item: { text: string }) => item.text)).toEqual(['編集したプロジェクト', '概要']);
+
+	test.each([
+		{ requests: [], issues: [], expected: false },
+		{ requests: [{ id: 'e1', status: 'approved' }], issues: [], expected: true },
+		{ requests: [], issues: [{ id: 'i1' }], expected: true },
+	])('案内：前から使っている人かどうかを渡す（$expected）', async ({ requests, issues, expected }) => {
+		fixture.ownRequests = requests;
+		fixture.ownIssues = issues;
+		await mount();
+		expect(fixture.guide).toHaveBeenCalledOnce();
+		expect(fixture.guide.mock.calls[0][0]).toMatchObject({ isStaff: true, hasExistingActivity: expected });
 	});
-	test('refresh shows its busy state and reports completion to the navbar', async () => {
-		const target = await mount();
-		let resolve!: (value: unknown[]) => void;
-		fixture.api.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
-		await click(target, '更新');
-		expect(target.querySelector<HTMLButtonElement>('[aria-label="更新"]')?.disabled).toBe(true);
-		resolve([]);
-		await vi.waitFor(() => expect(target.querySelector<HTMLButtonElement>('[aria-label="更新"]')?.disabled).toBe(false));
-		expect(getNotificationPageContext()?.items.value[0]).toMatchObject({ source: 'status', message: '更新しました' });
+
+	test('自分のイシューを読めなくても、画面は開く', async () => {
+		const read = fixture.api.getMockImplementation()!;
+		fixture.api.mockImplementation(async (endpoint: string, params: Record<string, unknown>) => { if (endpoint === 'hata/feedback/issues') throw new Error('x'); return read(endpoint, params); });
+		const { target } = await mount();
+		expect(target.querySelector('[data-home]')).not.toBeNull();
+		expect(fixture.guide.mock.calls[0][0].hasExistingActivity).toBe(false);
+	});
+
+	test('案内は、見えなくなったら止める（ほかのアプリへ移ったとき・画面がしまわれたとき）', async () => {
+		const { paneActive, shown } = await mount();
+		const owner = fixture.guide.mock.calls[0][0];
+		expect(owner.isActive()).toBe(true);
+		paneActive.value = false;
+		await settle();
+		expect(fixture.stopGuide).toHaveBeenCalledTimes(1);
+		expect(owner.isActive()).toBe(false);
+		paneActive.value = true;
+		await settle();
+		fixture.stopGuide.mockClear();
+		shown.value = false;
+		await settle();
+		expect(fixture.stopGuide).toHaveBeenCalledTimes(1);
+	});
+
+	test('設定はそのまま開く。プロジェクトを変えたら、名前を読み直す', async () => {
+		const { bridge, names } = await mount();
+		expect(names).toEqual(['プロジェクトがありません', 'Hataskey']);
+		await bridge().openSettings!();
+		const [component, , events] = fixture.popup.mock.calls[0];
+		expect(component.name).toBe('HataFeedDisplaySettings');
+		fixture.projects = [{ id: 'official', name: '編集したプロジェクト', isOfficial: true }];
+		await events.projectsChanged();
+		await settle();
+		expect(names.at(-1)).toBe('編集したプロジェクト');
+		fixture.projects = [];
+		await events.projectsChanged();
+		await settle();
+		expect([names.at(-1), hataFeedProjectId.value]).toEqual(['プロジェクトがありません', null]);
+		fixture.api.mockRejectedValueOnce(new Error('x'));
+		await events.projectsChanged();
+		expect(notices).toHaveLength(1);
+	});
+
+	test('プロジェクトの切り替え：一覧から選ぶと、その中身になる。全画面の詳細を見ているときは、ホームへ戻る', async () => {
+		const { target, bridge } = await mount();
+		await bridge().openProjectSwitch!(new MouseEvent('click'));
+		const [component, sheet, events] = fixture.popup.mock.calls[0];
+		expect([component.name, sheet.currentId]).toEqual(['HataFeedProjectSheet', 'official']);
+		expect(sheet.projects.map((project: { name: string }) => project.name)).toEqual(['Hataskey', '2つめ']);
+		events.select('second');
+		await settle();
+		expect(target.querySelector('[data-home="second"]')).not.toBeNull();
+		expect(fixture.push).not.toHaveBeenCalled();
+		cleanups.pop()!();
+		const full = await mount({ issueId: 'i1' });
+		expect(full.target.querySelector('[data-detail="i1"]')).not.toBeNull();
+		fixture.popup.mockClear();
+		await full.bridge().openProjectSwitch!(new MouseEvent('click'));
+		fixture.popup.mock.calls[0][2].select('official');
+		expect(fixture.push.mock.calls).toEqual([['/hatafeed']]);
+	});
+
+	test('プロジェクトが無いとき、モデレーターは設定のプロジェクトへ', async () => {
+		fixture.projects = [];
+		const { bridge } = await mount();
+		await bridge().openProjectSwitch!(new MouseEvent('click'));
+		expect([fixture.popup.mock.calls[0][0].name, fixture.popup.mock.calls[0][1]]).toEqual(['HataFeedDisplaySettings', { initialSection: 'projects' }]);
+	});
+
+	test('更新：出している画面と、全画面の詳細を読み直して知らせる。失敗があれば、そう知らせる', async () => {
+		const { bridge } = await mount();
+		await bridge().refresh();
+		expect([fixture.reload.mock.calls.length, notices]).toEqual([1, ['更新しました']]);
+		fixture.reload.mockRejectedValueOnce(new Error('x'));
+		await bridge().refresh();
+		expect(notices).toHaveLength(2);
+		expect(notices[1]).not.toBe('更新しました');
+		cleanups.pop()!();
+		fixture.reload.mockClear();
+		const full = await mount({ issueId: 'i1' });
+		await full.bridge().refresh();
+		expect(fixture.reload).toHaveBeenCalledTimes(1);
+	});
+
+	test('ベータは /hatafeed/beta、ベータからほかのタブへは /hatafeed', async () => {
+		const { target } = await mount();
+		target.querySelector<HTMLButtonElement>('[data-go="beta"]')!.click();
+		await settle();
+		expect(fixture.push.mock.calls).toEqual([['/hatafeed/beta']]);
+		cleanups.pop()!();
+		fixture.push.mockClear();
+		const beta = await mount({ initialTab: 'beta', tab: 'home' });
+		beta.target.querySelector<HTMLButtonElement>('[data-go="issues"]')!.click();
+		await settle();
+		expect(fixture.push.mock.calls).toEqual([['/hatafeed']]);
 	});
 });

@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+   旗鯖fork: HataFeed の新しいデザインの共通の動き。正本はキャンバスの共有の動き（.hg-*）と HataFeedPC の <style>（.hf-*）。
+   秒数・イージング・遅れはキャンバスの値をそのまま写す。動きを減らす設定（OS と Hataskey の「動き」）で止まる。
+   接頭辞は hfl-。新しい部品のルートに hatafeed-look-scope を付けて、その中でだけ使う。 */
+
+.hatafeed-look-scope { --hfl-ease: cubic-bezier(.2, .75, .2, 1); }
+
+@keyframes hflRise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes hflFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hflDrop { from { opacity: 0; transform: translateY(-12px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes hflFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+
+.hatafeed-look-scope .hfl-rise { animation: hflRise .72s var(--hfl-ease) both; }
+.hatafeed-look-scope .hfl-fade { animation: hflFade .5s var(--hfl-ease) both; }
+.hatafeed-look-scope .hfl-drop { animation: hflDrop .5s var(--hfl-ease) both; }
+
+/* 押せるもの（.hg-press）：ホバーで少し薄く、押すと縮む */
+.hatafeed-look-scope .hfl-press { transition: transform .18s var(--hfl-ease), background-color .25s, color .25s, border-color .25s, opacity .25s; }
+.hatafeed-look-scope .hfl-press:hover { opacity: .92; }
+
+/* 浮くカード（.hg-card） */
+.hatafeed-look-scope .hfl-card { transition: transform .4s var(--hfl-ease), box-shadow .4s var(--hfl-ease), border-color .3s, background-color .3s; }
+.hatafeed-look-scope .hfl-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0, 0, 0, .18); }
+.hatafeed-look-scope .hfl-press:active { transform: scale(.95); }
+
+/* やれることのタイル（.hf-can）：背景の大きなアイコンがゆっくり回って浮かび、光と矢印がにじみ出る */
+.hatafeed-look-scope .hfl-can { position: relative; overflow: hidden; isolation: isolate; transition: border-color .7s var(--hfl-ease), transform .4s var(--hfl-ease), box-shadow .4s var(--hfl-ease), opacity .25s; }
+.hatafeed-look-scope .hfl-can-bg { position: absolute; right: -30px; bottom: -38px; z-index: -1; opacity: .12; transform: rotate(-10deg) scale(1); transform-origin: 70% 70%; transition: transform 1.2s var(--hfl-ease), opacity 1s ease; }
+.hatafeed-look-scope .hfl-can-float { display: block; }
+.hatafeed-look-scope .hfl-can-glow { position: absolute; inset: 0; z-index: -2; opacity: 0; transition: opacity 1s ease; }
+.hatafeed-look-scope .hfl-can-go { opacity: 0; transform: translateX(-8px); transition: transform .7s var(--hfl-ease), opacity .7s ease; }
+.hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) { border-color: var(--hfl-can-line); }
+.hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) .hfl-can-bg { opacity: .26; transform: rotate(0deg) scale(1.14) translate(-10px, -12px); }
+.hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) .hfl-can-glow { opacity: 1; }
+.hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) .hfl-can-go { opacity: 1; transform: translateX(0); }
+.hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) .hfl-can-float { animation: hflFloat 5s ease-in-out infinite; }
+
+.hatafeed-look-scope .hfl-fold { display: grid; transition: grid-template-rows .5s var(--hfl-ease); }
+.hatafeed-look-scope .hfl-scroll { overflow-y: auto; scrollbar-width: thin; }
+.hatafeed-look-scope .hfl-row { transition: background-color .2s, transform .18s var(--hfl-ease), opacity .25s; }
+.hatafeed-look-scope .hfl-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@media (prefers-reduced-motion: reduce) {
+	.hatafeed-look-scope :is(.hfl-rise, .hfl-fade, .hfl-drop) { animation: none; }
+	.hatafeed-look-scope :is(.hfl-press, .hfl-card, .hfl-can, .hfl-can-bg, .hfl-can-glow, .hfl-can-go, .hfl-fold, .hfl-row) { transition: none; }
+	.hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) .hfl-can-bg { transform: rotate(-10deg); }
+	.hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) .hfl-can-float { animation: none; }
+}
+
+[data-motion='false'] .hatafeed-look-scope :is(.hfl-rise, .hfl-fade, .hfl-drop) { animation: none; }
+[data-motion='false'] .hatafeed-look-scope :is(.hfl-press, .hfl-card, .hfl-can, .hfl-can-bg, .hfl-can-glow, .hfl-can-go, .hfl-fold, .hfl-row) { transition: none; }
+[data-motion='false'] .hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) .hfl-can-bg { transform: rotate(-10deg); }
+[data-motion='false'] .hatafeed-look-scope .hfl-can:is(:hover, :focus-visible) .hfl-can-float { animation: none; }
