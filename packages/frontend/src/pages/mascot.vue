@@ -30,9 +30,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<img v-if="expUrl" :src="expUrl" :style="motionVarStyle" :class="[$style.img, motionName==='bounce' ? $style.motionBounce : motionName==='shake' ? $style.motionShake : motionName==='sway' ? $style.motionSway : motionName==='spin' ? $style.motionSpin : '']" :alt="expLabel" draggable="false" />
 						<div v-else :class="$style.noImg"><i class="ti ti-photo"></i></div>
 						<!-- 吹き出しを立ち絵の上に、表情ごとの位置(bubbleX/Y)で重ねる -->
-						<div v-if="phraseText" :class="$style.bubble" :data-tail="bubbleTail" :style="bubbleStyle" @click="next">
+						<!-- 旗鯖fork(マスコットのパワーアップ): 既定(角丸・縁1px)はページ自身の吹き出しのまま。
+						     形や縁を変えたときだけ MkMascotBubble で描く(場面全体が切り替わる動きがあるので、吹き出し自体の動きは付けない)。 -->
+						<div v-if="phraseText && legacyBubble" :class="$style.bubble" :data-tail="bubbleTail" :style="bubbleStyle" @click="next">
 							{{ phraseText }}
 						</div>
+						<MkMascotBubble v-else-if="phraseText" :text="phraseText" :shape="bubbleShape" :tail="bubbleTail" :bubbleStyle="charBubbleStyle" :animate="false" interactive :style="bubbleStyle" @click="next"/>
 						<!-- ？小吹き出し(疑問トグルON時) -->
 						<div v-if="qEnabled" :class="$style.qBubble" :data-tail="qTail" :style="qBubbleStyle">?</div>
 					</div>
@@ -58,7 +61,9 @@ import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { isBirthday } from '@/utility/is-birthday.js';
-import { normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
+import { normalizeMascotBubbleShape, normalizeMascotBubbleTail } from '@/utility/mascot-bubble.js';
+import { isLegacyBubble, normalizeBubbleStyle } from '@/utility/mascot-options.js';
+import MkMascotBubble from '@/components/MkMascotBubble.vue';
 import {
 	mascotData, mascotLoaded, loadMascot,
 	activeCharacter, currentExpression,
@@ -125,6 +130,9 @@ const bubbleStyle = computed(() => {
 	return s;
 });
 const bubbleTail = computed(() => normalizeMascotBubbleTail(shownExpression.value?.bubbleTail));
+const bubbleShape = computed(() => normalizeMascotBubbleShape(shownExpression.value?.bubbleShape));
+const charBubbleStyle = computed(() => normalizeBubbleStyle(character.value?.bubbleStyle));
+const legacyBubble = computed(() => isLegacyBubble(bubbleShape.value, charBubbleStyle.value));
 const motionVarStyle = computed(() => ({ '--htk-motion-i': String(typeof shownExpression.value?.motionIntensity === 'number' ? shownExpression.value.motionIntensity : 1) }));
 const motionName = computed(() => shownExpression.value?.motion ?? 'none');
 const qEnabled = computed(() => shownExpression.value?.questionEnabled === true);
