@@ -6,7 +6,10 @@ import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 const fixture = vi.hoisted(() => ({ api: vi.fn(), notify: vi.fn(), finish: vi.fn(), close: vi.fn(), save: vi.fn(), saved: null as Record<string, unknown> | null, saveSuccess: true }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixture.api }));
 vi.mock('@/utility/hatafeed-ui.js', () => ({ hataFeedNotify: fixture.notify }));
-vi.mock('@/utility/hatasaba-device-prefs.js', async () => ({ hataFeedTheme: (await import('vue')).ref('light') }));
+vi.mock('@/utility/hatafeed-scope.js', async () => {
+	const { ref } = await import('vue');
+	return { useHataFeedScope: () => ({ theme: ref('day'), light: ref(true), attrs: ref({ 'data-hatady-theme': 'look', style: {} }) }) };
+});
 vi.mock('@/utility/drive.js', () => ({ chooseDriveFile: vi.fn() }));
 vi.mock('@/utility/hatafeed-draft.js', async () => {
 	const { ref } = await import('vue');

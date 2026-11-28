@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <MkWindow
 	ref="dialog" class="hatady-scope hatafeed-scope"
 	data-hatafeed-window
-	:data-hatady-theme="hataFeedTheme"
+	v-bind="feedScope"
 	centerTitle
 	:initialWidth="520"
 	:initialHeight="560"
@@ -80,7 +80,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { inject, ref, shallowRef, useTemplateRef } from 'vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import MkWindow from '@/components/MkWindow.vue';
-import { hataFeedTheme } from '@/utility/hatasaba-device-prefs.js';
+import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import '@/components/hatafeed-ui.css';
 import MkButton from '@/components/MkButton.vue';
@@ -92,7 +92,10 @@ import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import type { HataFeedEditableStatus } from '@/utility/hatafeed.js';
 import { useHataFeedDraft } from '@/utility/hatafeed-draft.js';
 
+const { attrs: feedScope } = useHataFeedScope();
+
 const emit = defineEmits<{ (ev: 'done', v: any): void; (ev: 'closed'): void }>();
+const props = defineProps<{ projectId?: string; isInitialProject?: boolean }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
 
 const dialog = useTemplateRef('dialog');
@@ -110,7 +113,7 @@ const step = ref<0 | 1 | 2>(0);
 const stepLabels = ['内容', '状態', '確認'] as const;
 type RoadmapDraft = { title: string; description: string; status: 'planned' | 'inProgress'; files: any[]; createdIssueId?: string };
 const { saveDraft, finishSubmission, beforeClose, prompt, hasDraft, resumeDraft } = useHataFeedDraft<RoadmapDraft>({
-	id: 'hatafeed:roadmap',
+	id: props.projectId && !props.isInitialProject ? `hatafeed:roadmap:${props.projectId}` : 'hatafeed:roadmap',
 	busy: () => submitting.value,
 	capture: () => ({ title: title.value, description: description.value, status: status.value, files: files.value, createdIssueId: createdIssue.value?.id }),
 	restore: draft => {
@@ -144,13 +147,13 @@ async function submit() {
 	submitting.value = true;
 	submitError.value = '';
 	try {
-		// ロードマップ = 公式(projectId:null)の improvement カテゴリのイシュー。
+		// ロードマップには選択したプロジェクトの improvement イシューを追加する。
 		const wasCreated = createdIssue.value != null;
 		const issue = createdIssue.value ?? await misskeyApi('hata/feedback/issues/create', {
 			title: title.value.trim(),
 			description: description.value,
 			category: 'improvement',
-			projectId: null,
+			projectId: props.projectId ?? null,
 			fileIds: files.value.map(f => f.id),
 		});
 		createdIssue.value = issue;
