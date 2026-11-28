@@ -3,15 +3,22 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 旗鯖fork: HataGoes / Hatask リデザインの共通テーマ（8種）。
-// 正本はキャンバス「HataGoes ホーム リデザイン」の HG_THEMES。旧テーマ（akatsuki 等）とは独立していて、
+// 旗鯖fork: HataGoes / Hatask リデザインの共通テーマ（20種・9系統）。
+// 正本はキャンバス「HataGoes ホーム リデザイン」の HG_THEMES とテーマ一覧（MergedThemes）。旧テーマ（akatsuki 等）とは独立していて、
 // 新しい画面だけがこれを読む。旧テーマは新画面が揃ってから一括撤去する（hatagoes-redesign/REDESIGN-PLAN.md）。
+// Hatask 統合の段階⑤: 今の8種に、コーヒー・ポップ・ライト・アンティーク（明暗の2つずつ）と、
+// 利用者が足したオーロラ（紫基調にピンク・青・紫がにじむ。2026-11-18）を加えた。文字はどれも地の色に対して 4.5:1 以上。
 
 import { ref } from 'vue';
 import type { CSSProperties } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 
-export const HATA_LOOK_THEMES = ['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata'] as const;
+export const HATA_LOOK_THEMES = [
+	'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
+	'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal',
+	// 2026-11-27: Hataskey 14.0 のリリースフィルムの黄緑×青（components/hata-whats-new/film/scenes/look.ts）を「芽吹き」として逆輸入
+	'sprout', 'firefly',
+] as const;
 export type HataLookTheme = (typeof HATA_LOOK_THEMES)[number];
 
 export type HataLookTokens = {
@@ -37,7 +44,59 @@ export const HATA_LOOK_TOKENS: Record<HataLookTheme, HataLookTokens> = {
 	koke: { bg: '#0F1612', panel: '#16201A', panel2: '#1C2A22', line: '#24352B', line2: '#31473A', text: '#EAF2EC', sub: '#C5D6CA', muted: '#9DB3A4', accent: '#8FD19E', onAccent: '#0B2013', accentSoft: 'rgba(143,209,158,0.15)' },
 	noel: { bg: '#1A0D10', panel: '#26141A', panel2: '#311A21', line: '#45242D', line2: '#5C303B', text: '#FBF1E4', sub: '#E9D7C6', muted: '#C4AA9C', accent: '#E8C25C', onAccent: '#2A1A05', accentSoft: 'rgba(232,194,92,0.16)' },
 	hinata: { bg: '#FBF6E6', panel: '#FFFFFF', panel2: '#FDF5DC', line: '#EFE3BE', line2: '#DCCB97', text: '#2A2410', sub: '#4A4024', muted: '#6E6238', accent: '#9A6A00', onAccent: '#FFFFFF', accentSoft: 'rgba(242,194,48,0.22)' },
+	latte: { bg: '#F4ECE3', panel: '#FFFAF4', panel2: '#F1E6DA', line: '#E3D5C5', line2: '#CDB9A4', text: '#2B1E16', sub: '#4A372B', muted: '#6E5A4C', accent: '#8A5A3B', onAccent: '#FFFFFF', accentSoft: 'rgba(138,90,59,0.12)' },
+	espresso: { bg: '#17110E', panel: '#211915', panel2: '#2B211C', line: '#3A2D26', line2: '#4C3B32', text: '#F3E9DF', sub: '#D8C7B8', muted: '#A8968A', accent: '#D9A06B', onAccent: '#24140A', accentSoft: 'rgba(217,160,107,0.16)' },
+	soda: { bg: '#F2F6FF', panel: '#FFFFFF', panel2: '#EEF3FF', line: '#DCE4F7', line2: '#C2CEEC', text: '#141A33', sub: '#323A5C', muted: '#5A6385', accent: '#D42A66', onAccent: '#FFFFFF', accentSoft: 'rgba(212,42,102,0.12)' },
+	neon: { bg: '#0D0B1A', panel: '#161329', panel2: '#1E1A36', line: '#2B2650', line2: '#3A3468', text: '#F1EEFF', sub: '#CFC8F2', muted: '#9D95C9', accent: '#5CF2D0', onAccent: '#04201A', accentSoft: 'rgba(92,242,208,0.14)' },
+	paper: { bg: '#FAFAF8', panel: '#FFFFFF', panel2: '#F3F3F0', line: '#E6E6E1', line2: '#D2D2CB', text: '#1A1A18', sub: '#3A3A36', muted: '#62625C', accent: '#2F6FDB', onAccent: '#FFFFFF', accentSoft: 'rgba(47,111,219,0.10)' },
+	slate: { bg: '#14181D', panel: '#1C2128', panel2: '#232A33', line: '#2F3742', line2: '#3E4855', text: '#ECF0F4', sub: '#C9D1DA', muted: '#96A1AE', accent: '#8AB4F8', onAccent: '#0B1A33', accentSoft: 'rgba(138,180,248,0.16)' },
+	// muted はキャンバスの #74664F だと panel2 の上で 4.43:1 だったので、4.5:1 を超える #6C5E48 にした（段階⑤のテストで発見 2026-11-18）
+	parchment: { bg: '#F1E8D3', panel: '#FBF5E6', panel2: '#EFE4CB', line: '#DECFAE', line2: '#C9B68D', text: '#2E2416', sub: '#4D3F2A', muted: '#6C5E48', accent: '#8C3B2A', onAccent: '#FFF8EC', accentSoft: 'rgba(140,59,42,0.12)' },
+	walnut: { bg: '#1A140F', panel: '#241B14', panel2: '#2E231A', line: '#3E3024', line2: '#503E2E', text: '#F0E4CF', sub: '#D6C4A6', muted: '#A8957A', accent: '#C9A15A', onAccent: '#23180A', accentSoft: 'rgba(201,161,90,0.16)' },
+	nebula: { bg: '#140F24', panel: '#1D1631', panel2: '#261D3E', line: '#33284F', line2: '#43365F', text: '#F3EEFF', sub: '#D7CEF2', muted: '#A99ECC', accent: '#E58BD0', onAccent: '#2A0A24', accentSoft: 'rgba(229,139,208,0.16)' },
+	opal: { bg: '#F6F1FB', panel: '#FFFFFF', panel2: '#F3ECFA', line: '#E6DCF2', line2: '#D2C3E6', text: '#21183A', sub: '#41355E', muted: '#64587F', accent: '#8A4FC4', onAccent: '#FFFFFF', accentSoft: 'rgba(138,79,196,0.10)' },
+	// 芽吹き：昼は白い面に青のアクセント（映像の #2F7BEA だと白文字が 4.5:1 に届かないので一段濃い #1E63C8）、夜は濃紺に黄緑のアクセント
+	sprout: { bg: '#EEF4F2', panel: '#FFFFFF', panel2: '#F1F7EC', line: '#DCE6DE', line2: '#C5D3C8', text: '#15212B', sub: '#3A4954', muted: '#5E6E77', accent: '#1E63C8', onAccent: '#FFFFFF', accentSoft: 'rgba(30,99,200,0.10)' },
+	firefly: { bg: '#091322', panel: '#111C2F', panel2: '#17253C', line: '#22324B', line2: '#2E4163', text: '#EEF4FF', sub: '#C6D3E8', muted: '#93A5C2', accent: '#B5E853', onAccent: '#102006', accentSoft: 'rgba(181,232,83,0.14)' },
 };
+
+/**
+ * オーロラ系統と芽吹き系統が持つ「混ざり合い」。地に重ねるにじみ（オーロラはピンク・青・紫、芽吹きは黄緑と青の放射グラデーション）と、
+ * 選択中のピルと＋のグラデーション。ピルの上の文字（onAccent）は、グラデーションのどの色の上でも 4.5:1 以上。
+ * ほかのテーマはにじみなし・ピルはアクセントの単色。
+ */
+export const HATA_LOOK_BLENDS: Partial<Record<HataLookTheme, { bgImage: string; fill: string }>> = {
+	nebula: {
+		bgImage: 'radial-gradient(120% 90% at 0% 0%, rgba(232,121,199,0.28), transparent 55%), radial-gradient(110% 90% at 100% 10%, rgba(110,140,255,0.24), transparent 55%), radial-gradient(120% 100% at 50% 110%, rgba(150,95,255,0.30), transparent 60%)',
+		fill: 'linear-gradient(120deg, #E58BD0, #B48CFF 52%, #7FA0FF)',
+	},
+	opal: {
+		bgImage: 'radial-gradient(120% 90% at 0% 0%, rgba(240,150,205,0.32), transparent 55%), radial-gradient(110% 90% at 100% 10%, rgba(140,170,255,0.30), transparent 55%), radial-gradient(120% 100% at 50% 110%, rgba(185,145,245,0.32), transparent 60%)',
+		fill: 'linear-gradient(120deg, #A8428F, #7E4BC0 52%, #4A63C2)',
+	},
+	// 芽吹き：昼は白い文字が乗るよう濃い緑から青へ、夜は暗い文字が乗るよう明るい黄緑から水色・青へ
+	sprout: {
+		bgImage: 'radial-gradient(120% 90% at 0% 0%, rgba(181,232,83,0.30), transparent 55%), radial-gradient(110% 90% at 100% 10%, rgba(58,134,255,0.20), transparent 55%), radial-gradient(120% 100% at 50% 110%, rgba(92,242,208,0.18), transparent 60%)',
+		fill: 'linear-gradient(120deg, #3F7D17, #2A7266 52%, #1F6AC6)',
+	},
+	firefly: {
+		bgImage: 'radial-gradient(120% 90% at 0% 0%, rgba(181,232,83,0.20), transparent 55%), radial-gradient(110% 90% at 100% 10%, rgba(58,134,255,0.24), transparent 55%), radial-gradient(120% 100% at 50% 110%, rgba(92,242,208,0.16), transparent 60%)',
+		fill: 'linear-gradient(120deg, #B5E853, #7FD6C2 52%, #8DB8FF)',
+	},
+};
+
+/** テーマを選ぶ画面の系統（キャンバスのテーマ一覧の並び）。 */
+export const HATA_LOOK_FAMILIES: readonly { id: string; label: string; themes: readonly HataLookTheme[] }[] = [
+	{ id: 'basic', label: '定番', themes: ['night', 'day'] },
+	{ id: 'wa', label: '和', themes: ['sumi', 'yuki', 'sakura', 'koke'] },
+	{ id: 'season', label: '季節', themes: ['noel', 'hinata'] },
+	{ id: 'coffee', label: 'コーヒー', themes: ['latte', 'espresso'] },
+	{ id: 'pop', label: 'ポップ', themes: ['soda', 'neon'] },
+	{ id: 'light', label: 'ライト', themes: ['paper', 'slate'] },
+	{ id: 'antique', label: 'アンティーク', themes: ['parchment', 'walnut'] },
+	{ id: 'aurora', label: 'オーロラ', themes: ['nebula', 'opal'] },
+	{ id: 'sprout', label: '芽吹き', themes: ['sprout', 'firefly'] },
+];
 
 export const HATA_LOOK_NAMES: Record<HataLookTheme, { en: string; ja: string }> = {
 	night: { en: 'Night', ja: '夜' },
@@ -48,9 +107,21 @@ export const HATA_LOOK_NAMES: Record<HataLookTheme, { en: string; ja: string }> 
 	koke: { en: 'Koke', ja: '苔' },
 	noel: { en: 'Noel', ja: '聖夜' },
 	hinata: { en: 'Hinata', ja: '陽だまり' },
+	latte: { en: 'Latte', ja: 'ラテ' },
+	espresso: { en: 'Espresso', ja: 'エスプレッソ' },
+	soda: { en: 'Soda', ja: 'ソーダ' },
+	neon: { en: 'Neon', ja: 'ネオン' },
+	paper: { en: 'Paper', ja: 'ペーパー' },
+	slate: { en: 'Slate', ja: 'スレート' },
+	parchment: { en: 'Parchment', ja: '羊皮紙' },
+	walnut: { en: 'Walnut', ja: 'ウォルナット' },
+	nebula: { en: 'Nebula', ja: '星雲' },
+	opal: { en: 'Opal', ja: 'オパール' },
+	sprout: { en: 'Sprout', ja: '芽吹き' },
+	firefly: { en: 'Firefly', ja: '蛍' },
 };
 
-const LIGHT_THEMES: ReadonlySet<HataLookTheme> = new Set(['day', 'sakura', 'hinata']);
+const LIGHT_THEMES: ReadonlySet<HataLookTheme> = new Set(['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout']);
 
 export function isHataLookTheme(value: unknown): value is HataLookTheme {
 	return typeof value === 'string' && (HATA_LOOK_THEMES as readonly string[]).includes(value);
@@ -80,6 +151,9 @@ export function hataLookVars(theme: HataLookTheme): CSSProperties {
 		'--hl-accent': t.accent,
 		'--hl-on-accent': t.onAccent,
 		'--hl-accent-soft': t.accentSoft,
+		// 段階⑤: オーロラ系統のにじみと、選択中のピル・＋の塗り（ほかのテーマはにじみなし・アクセントの単色）
+		'--hl-bg-image': HATA_LOOK_BLENDS[theme]?.bgImage ?? 'none',
+		'--hl-accent-fill': HATA_LOOK_BLENDS[theme]?.fill ?? t.accent,
 	} as CSSProperties;
 }
 

@@ -1,34 +1,42 @@
 <!--
 SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
-旗鯖fork: 新デザインの8テーマのカード（キャンバス「テーマ選択（新規・移行時）」）。最初のテーマ選択と HataGoes 設定の両方で使う。
+旗鯖fork: 新デザインのテーマのカード（キャンバス「テーマ選択（新規・移行時）」）。最初のテーマ選択と HataGoes 設定の両方で使う。
 カードはそれぞれ自分のテーマの色で描く。選んだテーマの保存は親が行う。
+Hatask 統合の段階⑤: 18種を系統ごと（定番・和・季節・コーヒー・ポップ・ライト・アンティーク・オーロラ）に並べる（キャンバスのテーマ一覧）。
+2026-11-27: 14.0 のリリースフィルムの配色を「芽吹き」（Sprout・Firefly）として足し、20種・9系統。
+矢印キーは系統をまたいで、全テーマを順に移る。
 -->
 <template>
-<div ref="rootEl" role="radiogroup" :aria-label="label" :class="$style.grid" :data-compact="compact" :data-motion="String(motion)" @keydown="onKeydown">
-	<button
-		v-for="(id, index) in HATA_LOOK_THEMES"
-		:key="id"
-		type="button"
-		role="radio"
-		:class="[$style.card, $style.press]"
-		:aria-checked="modelValue === id"
-		:tabindex="modelValue === id || (!HATA_LOOK_THEMES.includes(modelValue) && index === 0) ? 0 : -1"
-		:disabled="disabled"
-		:data-theme="id"
-		:style="cardStyle(id, index)"
-		@click="pick(id)"
-	>
-		<span :class="$style.preview" aria-hidden="true">
-			<span :class="$style.photo" :style="photoStyle"></span>
-			<span :class="$style.minis"><span :class="$style.mini"></span><span :class="$style.miniSoft"></span><span :class="$style.miniAccent"></span></span>
-			<span :class="$style.miniBar"></span>
-		</span>
-		<span :class="$style.foot">
-			<span :class="$style.name"><span :class="$style.en">{{ HATA_LOOK_NAMES[id].en }}</span><span :class="$style.ja">{{ HATA_LOOK_NAMES[id].ja }}</span></span>
-			<span :class="$style.radio"><span :class="$style.dot"></span></span>
-		</span>
-	</button>
+<div ref="rootEl" role="radiogroup" :aria-label="label" :class="$style.root" :data-compact="compact" :data-motion="String(motion)" @keydown="onKeydown">
+	<section v-for="family in HATA_LOOK_FAMILIES" :key="family.id" :class="$style.family" role="group" :aria-label="family.label" :data-family="family.id">
+		<h3 :class="$style.familyName">{{ family.label }}</h3>
+		<div :class="$style.grid">
+			<button
+				v-for="id in family.themes"
+				:key="id"
+				type="button"
+				role="radio"
+				:class="[$style.card, $style.press]"
+				:aria-checked="modelValue === id"
+				:tabindex="modelValue === id || (!HATA_LOOK_THEMES.includes(modelValue) && id === HATA_LOOK_THEMES[0]) ? 0 : -1"
+				:disabled="disabled"
+				:data-theme="id"
+				:style="cardStyle(id, HATA_LOOK_THEMES.indexOf(id))"
+				@click="pick(id)"
+			>
+				<span :class="$style.preview" aria-hidden="true">
+					<span :class="$style.photo" :style="photoStyle"></span>
+					<span :class="$style.minis"><span :class="$style.mini"></span><span :class="$style.miniSoft"></span><span :class="$style.miniAccent"></span></span>
+					<span :class="$style.miniBar"></span>
+				</span>
+				<span :class="$style.foot">
+					<span :class="$style.name"><span :class="$style.en">{{ HATA_LOOK_NAMES[id].en }}</span><span :class="$style.ja">{{ HATA_LOOK_NAMES[id].ja }}</span></span>
+					<span :class="$style.radio"><span :class="$style.dot"></span></span>
+				</span>
+			</button>
+		</div>
+	</section>
 </div>
 </template>
 
@@ -37,7 +45,7 @@ import { computed, shallowRef } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import { $i } from '@/i.js';
-import { HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS } from '@/utility/hata-look.js';
+import { HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS } from '@/utility/hata-look.js';
 
 const props = withDefaults(defineProps<{
 	modelValue: HataLookTheme;
@@ -62,7 +70,9 @@ function cardStyle(id: HataLookTheme, index: number): CSSProperties {
 	return {
 		'--c-bg': t.bg, '--c-panel': t.panel, '--c-panel2': t.panel2, '--c-line': t.line, '--c-line2': t.line2,
 		'--c-text': t.text, '--c-accent': t.accent, '--c-soft': t.accentSoft,
-		animationDelay: `${0.06 + index * 0.04}s`,
+		// オーロラ系統は見本にもにじみとグラデーションを出す
+		'--c-bg-image': HATA_LOOK_BLENDS[id]?.bgImage ?? 'none', '--c-fill': HATA_LOOK_BLENDS[id]?.fill ?? t.accent,
+		animationDelay: `${0.06 + Math.min(index, 8) * 0.04}s`,
 	} as CSSProperties;
 }
 
@@ -86,13 +96,33 @@ function onKeydown(event: KeyboardEvent): void {
 <style lang="scss" module>
 $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 
+.root {
+	width: 100%;
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+	gap: 22px 28px;
+
+	&[data-compact='true'] { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
+.family { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.familyName {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 700;
+	opacity: 0.85;
+
+	.root[data-compact='true'] & { font-size: 13px; }
+}
+
 .grid {
 	width: 100%;
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 	gap: 16px;
 
-	&[data-compact='true'] { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+	.root[data-compact='true'] & { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 }
 
 .card {
@@ -116,9 +146,13 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	&:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 3px; }
 	&:disabled { cursor: default; }
 
-	.grid[data-compact='true'] & { gap: 8px; padding: 8px 8px 10px; border-radius: 16px; }
-	.grid[data-compact='true'] &[aria-checked='true'] { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); transform: translateY(-2px); }
+	.root[data-compact='true'] & { gap: 8px; padding: 8px 8px 10px; border-radius: 16px; }
+	.root[data-compact='true'] &[aria-checked='true'] { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2); transform: translateY(-2px); }
 }
+
+// 旗鯖fork: 設定画面の `.settings button { color: inherit }`（詳細度 0,1,1）にカードの文字色が負けて、
+// 明るいテーマのカードの名前が今のテーマの文字色（暗いテーマなら白）で薄く見えていた（実機で確認 2026-11-18）。
+.root .card { color: var(--c-text); }
 
 .preview {
 	display: block;
@@ -128,9 +162,10 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	padding: 9px;
 	border: 1px solid var(--c-line);
 	border-radius: 13px;
-	background: var(--c-bg);
+	background-color: var(--c-bg);
+	background-image: var(--c-bg-image, none);
 
-	.grid[data-compact='true'] & { padding: 6px; border-radius: 10px; }
+	.root[data-compact='true'] & { padding: 6px; border-radius: 10px; }
 }
 
 .photo {
@@ -146,7 +181,7 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	gap: 6px;
 	margin-top: 8px;
 
-	.grid[data-compact='true'] & { gap: 4px; margin-top: 5px; }
+	.root[data-compact='true'] & { gap: 4px; margin-top: 5px; }
 }
 
 .mini, .miniSoft, .miniAccent {
@@ -154,12 +189,12 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	height: 22px;
 	border-radius: 7px;
 
-	.grid[data-compact='true'] & { height: 14px; border-radius: 5px; }
+	.root[data-compact='true'] & { height: 14px; border-radius: 5px; }
 }
 
 .mini { box-sizing: border-box; border: 1px solid var(--c-line); background: var(--c-panel2); }
 .miniSoft { background: var(--c-soft); }
-.miniAccent { background: var(--c-accent); }
+.miniAccent { background: var(--c-fill, var(--c-accent)); }
 
 .miniBar {
 	display: block;
@@ -170,7 +205,7 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	background: var(--c-accent);
 	opacity: 0.55;
 
-	.grid[data-compact='true'] & { height: 5px; margin-top: 5px; }
+	.root[data-compact='true'] & { height: 5px; margin-top: 5px; }
 }
 
 .foot {
@@ -188,7 +223,7 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	font-size: 21px;
 	letter-spacing: 0.02em;
 
-	.grid[data-compact='true'] & { font-size: 16px; }
+	.root[data-compact='true'] & { font-size: 16px; }
 }
 
 .ja { font-size: 13px; opacity: 0.8; white-space: nowrap; }
@@ -207,7 +242,7 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	transition: border-color 0.3s;
 
 	.card[aria-checked='true'] & { border-color: var(--c-accent); }
-	.grid[data-compact='true'] & { width: 18px; height: 18px; }
+	.root[data-compact='true'] & { width: 18px; height: 18px; }
 }
 
 .dot {
@@ -219,12 +254,12 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	transition: transform 0.35s $ease;
 
 	.card[aria-checked='true'] & { transform: scale(1); }
-	.grid[data-compact='true'] & { width: 8px; height: 8px; }
+	.root[data-compact='true'] & { width: 8px; height: 8px; }
 }
 
-.grid[data-motion='true'] .press:active { transform: scale(0.97); }
+.root[data-motion='true'] .press:active { transform: scale(0.97); }
 
-.grid[data-motion='false'] {
+.root[data-motion='false'] {
 	.card, .radio, .dot { transition: none; }
 	.card[aria-checked='true'] { transform: none; }
 }

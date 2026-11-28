@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="[$style.head, $style.rise]">
 			<div :class="$style.brand">
 				<svg width="30" height="30" viewBox="10 10 80 80" aria-hidden="true" :class="$style.logoGoes"><rect x="19" y="16" width="8" height="70" rx="4" fill="currentColor"/><polygon points="31,21 58.414,36 31,36" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><polygon points="31,43 71.207,43 84,50 71.207,57 31,57" fill="var(--hl-accent)" stroke="var(--hl-accent)" stroke-width="3" stroke-linejoin="round"/><polygon points="31,64 58.414,64 31,79" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
-				<span :class="$style.word">HataGoes</span>
+				<span :class="$style.word">Hatask</span>
 				<span :class="$style.times" aria-hidden="true">×</span>
 				<svg width="28" height="28" viewBox="10 10 80 80" aria-hidden="true" :class="$style.logoTask"><rect x="20" y="18" width="7" height="66" rx="3.5" fill="currentColor"/><polygon points="30,24 82,50 30,76" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><polyline points="37,50 45,58 59,42" fill="none" stroke="var(--hl-bg)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
 				<span :class="$style.word">Hatask</span>
@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template v-if="migrating">
 				<span :class="$style.badge">NEW LOOK</span>
 				<h1 :id="titleId" :class="$style.mincho"><span>デザインが、</span><span>新しくなりました。</span></h1>
-				<p :class="$style.lead"><span>これまでのテーマは終わり、</span><span>新しい8つのテーマに生まれ変わりました。</span><span>お気に入りを、ひとつえらんでください。</span></p>
+				<p :class="$style.lead"><span>これまでのテーマは終わり、</span><span>新しい20のテーマに生まれ変わりました。</span><span>お気に入りを、ひとつえらんでください。</span></p>
 			</template>
 			<template v-else>
 				<h1 :id="titleId" :class="$style.display">Choose Your Theme</h1>
@@ -112,7 +112,10 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	box-sizing: border-box;
 	overflow-y: auto;
 	padding: 48px 24px;
-	background: var(--hl-bg);
+	background-color: var(--hl-bg);
+	background-image: var(--hl-bg-image, none);
+	// 段階⑤: オーロラ系統のにじみは画面に固定する（入れ子の面どうしで継ぎ目が出ない）
+	background-attachment: fixed;
 	color: var(--hl-text);
 	font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
 	word-break: auto-phrase;

@@ -24,13 +24,27 @@ function mountWith(render: () => ReturnType<typeof h>) {
 }
 
 describe('HataLookPicker', () => {
-	test('eight cards, each painted with its own theme, one checked', async () => {
+	// Hatask 統合の段階⑤：18種を系統ごとに並べる。2026-11-27：芽吹き（Sprout・Firefly）を足して20種・9系統。
+	test('twenty cards in nine families, each painted with its own theme, one checked', async () => {
 		const target = mountWith(() => h(HataLookPicker, { modelValue: 'yuki' }));
 		await flush();
 		const radios = [...target.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
-		expect(radios.map(radio => radio.textContent?.replace(/\s+/g, ''))).toEqual(['Night夜', 'Day昼', 'Sumi墨', 'Yuki雪', 'Sakura桜', 'Koke苔', 'Noel聖夜', 'Hinata陽だまり']);
+		expect(radios.map(radio => radio.textContent?.replace(/\s+/g, ''))).toEqual([
+			'Night夜', 'Day昼', 'Sumi墨', 'Yuki雪', 'Sakura桜', 'Koke苔', 'Noel聖夜', 'Hinata陽だまり',
+			'Latteラテ', 'Espressoエスプレッソ', 'Sodaソーダ', 'Neonネオン', 'Paperペーパー', 'Slateスレート', 'Parchment羊皮紙', 'Walnutウォルナット', 'Nebula星雲', 'Opalオパール',
+			'Sprout芽吹き', 'Firefly蛍',
+		]);
+		expect([...target.querySelectorAll('[role="group"]')].map(group => [group.getAttribute('aria-label'), group.querySelectorAll('[role="radio"]').length])).toEqual([
+			['定番', 2], ['和', 4], ['季節', 2], ['コーヒー', 2], ['ポップ', 2], ['ライト', 2], ['アンティーク', 2], ['オーロラ', 2], ['芽吹き', 2],
+		]);
 		expect(radios.filter(radio => radio.getAttribute('aria-checked') === 'true').map(radio => radio.dataset.theme)).toEqual(['yuki']);
-		expect(radios.map(radio => radio.tabIndex)).toEqual([-1, -1, -1, 0, -1, -1, -1, -1]);
+		expect(radios.map(radio => radio.tabIndex).filter(index => index === 0)).toHaveLength(1);
+		expect(radios[3].tabIndex).toBe(0);
+		// オーロラの見本にはにじみとグラデーション
+		const nebula = target.querySelector<HTMLElement>('[data-theme="nebula"]')!.getAttribute('style') ?? '';
+		expect(nebula).toContain('--c-bg-image: radial-gradient');
+		expect(nebula).toContain('--c-fill: linear-gradient');
+		expect(target.querySelector<HTMLElement>('[data-theme="night"]')!.getAttribute('style')).toContain('--c-bg-image: none');
 		expect(radios[4].getAttribute('style')).toContain('--c-accent: #C2416A');
 		expect(radios[0].getAttribute('style')).toContain('--c-bg: #0E1117');
 		expect(target.querySelector('[role="radiogroup"]')?.getAttribute('aria-label')).toBe('テーマ');
@@ -47,8 +61,9 @@ describe('HataLookPicker', () => {
 		await flush();
 		target.querySelector('[role="radiogroup"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 		await flush();
-		expect(picked).toEqual(['noel', 'hinata', 'night']);
-		target.querySelector<HTMLButtonElement>('[data-theme="night"]')!.click();
+		// 矢印キーは系統をまたいで次へ（陽だまりの次はコーヒーのラテ）
+		expect(picked).toEqual(['noel', 'hinata', 'latte']);
+		target.querySelector<HTMLButtonElement>('[data-theme="latte"]')!.click();
 		expect(picked).toHaveLength(3);
 		state.disabled = true;
 		await flush();
@@ -66,7 +81,7 @@ describe('HataLookWelcome', () => {
 		expect(root.getAttribute('aria-modal')).toBe('true');
 		expect(root.querySelector(`#${CSS.escape(root.getAttribute('aria-labelledby')!)}`)?.textContent).toBe('デザインが、新しくなりました。');
 		expect(root.textContent).toContain('NEW LOOK');
-		expect(root.textContent).toContain('これまでのテーマは終わり、新しい8つのテーマに生まれ変わりました。お気に入りを、ひとつえらんでください。');
+		expect(root.textContent).toContain('これまでのテーマは終わり、新しい20のテーマに生まれ変わりました。お気に入りを、ひとつえらんでください。');
 		expect(root.getAttribute('style')).toContain('--hl-bg: #F3F1EC');
 		root.querySelector<HTMLButtonElement>('[data-theme="noel"]')!.click();
 		await flush();

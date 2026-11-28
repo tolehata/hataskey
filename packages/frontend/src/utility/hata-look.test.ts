@@ -4,15 +4,34 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 import {
-	fallbackHataLook, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookVars, hataTodayWindowMask,
+	fallbackHataLook, HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookVars, hataTodayWindowMask,
 	isHataLookTheme, isLightHataLook, loadHataLookMigrating, normalizeHataLookChoice, useHataLook,
 } from './hata-look.js';
+
+function luminance(hex: string): number {
+	const n = hex.replace('#', '');
+	const [r, g, b] = [0, 2, 4].map(i => parseInt(n.slice(i, i + 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: string, b: string): number {
+	const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+	return (x + 0.05) / (y + 0.05);
+}
 
 beforeEach(() => { api.mockReset(); });
 
 describe('HataLook tokens', () => {
-	test('has exactly the eight redesign themes, each with a name and every token', () => {
-		expect(HATA_LOOK_THEMES).toEqual(['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata']);
+	// Hatask 統合の段階⑤：今の8種に、コーヒー・ポップ・ライト・アンティーク・オーロラ（明暗の2つずつ）を足した18種。
+	// 2026-11-27：14.0 のリリースフィルムの黄緑×青を「芽吹き」（Sprout・Firefly）として足して20種。
+	test('has exactly the twenty redesign themes, each with a name and every token', () => {
+		expect(HATA_LOOK_THEMES).toEqual([
+			'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
+			'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal',
+			'sprout', 'firefly',
+		]);
+		expect(HATA_LOOK_NAMES.sprout).toEqual({ en: 'Sprout', ja: '芽吹き' });
+		expect(HATA_LOOK_NAMES.firefly).toEqual({ en: 'Firefly', ja: '蛍' });
 		const keys = ['bg', 'panel', 'panel2', 'line', 'line2', 'text', 'sub', 'muted', 'accent', 'onAccent', 'accentSoft'];
 		for (const theme of HATA_LOOK_THEMES) {
 			expect(Object.keys(HATA_LOOK_TOKENS[theme]).sort()).toEqual([...keys].sort());
@@ -33,11 +52,39 @@ describe('HataLook tokens', () => {
 		const vars = hataLookVars('day') as Record<string, string>;
 		expect(vars['--hl-bg']).toBe('#F3F1EC');
 		expect(vars['--hl-on-accent']).toBe('#FFFFFF');
-		expect(Object.keys(vars)).toHaveLength(11);
+		// 段階⑤：にじみとピルの塗り。オーロラ以外はにじみなし・アクセントの単色
+		expect(vars['--hl-bg-image']).toBe('none');
+		expect(vars['--hl-accent-fill']).toBe('#C43F5B');
+		expect(Object.keys(vars)).toHaveLength(13);
+		const aurora = hataLookVars('nebula') as Record<string, string>;
+		expect(aurora['--hl-bg-image']).toContain('radial-gradient');
+		expect(aurora['--hl-accent-fill']).toBe('linear-gradient(120deg, #E58BD0, #B48CFF 52%, #7FA0FF)');
 	});
 
-	test('only Day, Sakura and Hinata are light', () => {
-		expect(HATA_LOOK_THEMES.filter(isLightHataLook)).toEqual(['day', 'sakura', 'hinata']);
+	test('the light themes are the bright half of each family', () => {
+		expect(HATA_LOOK_THEMES.filter(isLightHataLook)).toEqual(['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout']);
+	});
+
+	test('the families list every theme exactly once, in the theme order', () => {
+		expect(HATA_LOOK_FAMILIES.map(family => family.label)).toEqual(['定番', '和', '季節', 'コーヒー', 'ポップ', 'ライト', 'アンティーク', 'オーロラ', '芽吹き']);
+		expect(HATA_LOOK_FAMILIES.flatMap(family => family.themes)).toEqual([...HATA_LOOK_THEMES]);
+		// にじみとグラデーションのピルを持つのは、オーロラと芽吹き（黄緑と青がにじむ）
+		expect(Object.keys(HATA_LOOK_BLENDS)).toEqual(['nebula', 'opal', 'sprout', 'firefly']);
+	});
+
+	test('every text color reads at 4.5:1 or more on its grounds, including over the aurora gradients', () => {
+		const failures: string[] = [];
+		for (const theme of HATA_LOOK_THEMES) {
+			const t = HATA_LOOK_TOKENS[theme];
+			const pairs: [string, string, string][] = [];
+			for (const fg of ['text', 'sub', 'muted'] as const) for (const bg of ['bg', 'panel', 'panel2'] as const) pairs.push([`${fg}/${bg}`, t[fg], t[bg]]);
+			pairs.push(['accent/panel', t.accent, t.panel], ['onAccent/accent', t.onAccent, t.accent]);
+			for (const stop of HATA_LOOK_BLENDS[theme]?.fill.match(/#[0-9A-Fa-f]{6}/g) ?? []) pairs.push([`onAccent/${stop}`, t.onAccent, stop]);
+			for (const [label, fg, bg] of pairs) if (contrast(fg, bg) < 4.5) failures.push(`${theme} ${label} ${contrast(fg, bg).toFixed(2)}`);
+		}
+		expect(failures).toEqual([]);
+		// 測り方が効いていること（薄い組み合わせは 4.5 に届かない）
+		expect(contrast('#A0A0A0', '#B0B0B0')).toBeLessThan(4.5);
 		expect(fallbackHataLook(true)).toBe('night');
 		expect(fallbackHataLook(false)).toBe('day');
 	});

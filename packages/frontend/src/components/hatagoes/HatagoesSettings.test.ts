@@ -1,38 +1,54 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
-import { compileStyleAsync, parse } from '@vue/compiler-sfc';
 import { HATAGOES_CATALOG } from '@/utility/hatagoes-catalog.js';
-import { normalizeHatagoesCards, normalizeHatagoesCardsV3 } from '@/utility/hatagoes-preferences.js';
-import type { HatagoesCardV3 } from '@/utility/hatagoes-preferences.js';
+import { HATASK_HOME_CARDS, HATASK_HOME_WIDGETS, defaultHataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import HatagoesSettings from './HatagoesSettings.vue';
 
 vi.mock('@/store.js', async () => ({ store: { r: { darkMode: (await import('vue')).ref(true) } } }));
 vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false) } } }));
+// 統合（2026-11-18）：Hatask の項目（pages/HataskSettings.vue）は受け取った値と送る合図だけを見る代役にする
+// 旗鯖fork(2026-11-19): テーマを選ぶ窓（MkModal）は、開いているあいだ中身を出すだけの部品に置き換える
+vi.mock('@/components/hatagoes/HatagoesDialog.vue', async () => {
+	const { defineComponent: define, h: hh } = await import('vue');
+	return { default: define({ props: ['open', 'responsiveSheet'], emits: ['close'], setup: (props, { slots }) => () => props.open ? hh('div', { 'data-test-dialog': '' }, slots.default?.()) : null }) };
+});
+vi.mock('@/pages/HataskSettings.vue', async () => {
+	const { defineComponent, h: render } = await import('vue');
+	// defineAsyncComponent は __esModule を見て default を取り出す（無いとモジュールそのものを部品と見なす）
+	return { __esModule: true, default: defineComponent({
+		props: { inline: Boolean, initialSection: String, revealNonce: Number },
+		emits: ['changed', 'reopenTutorial'],
+		setup: (props, { emit }) => () => render('div', { 'data-test-hatask-settings': '', 'data-inline': String(props.inline), 'data-section': props.initialSection ?? '', 'data-nonce': String(props.revealNonce ?? '') }, [
+			render('button', { type: 'button', 'data-test-hatask-change': '', onClick: () => emit('changed', { animations: false }) }, 'change'),
+			render('button', { type: 'button', 'data-test-hatask-tutorial': '', onClick: () => emit('reopenTutorial') }, 'tutorial'),
+		]),
+	}) };
+});
 let cleanup: (() => void) | undefined;
 afterEach(() => { cleanup?.(); cleanup = undefined; vi.useRealTimers(); });
 
 async function mount(withFeed = false) {
 	const props = reactive({
-		pins: ['hatask.cal'], appPins: ['hatask.recipe'], cards: normalizeHatagoesCards(undefined), cardsV3: normalizeHatagoesCardsV3(undefined),
+		pins: ['hatask.cal'], appPins: ['hatask.recipe'], homeLayout: defaultHataskHomeLayout() as HataskHomeLayout, canEditHomeInPlace: true,
 		look: 'night' as HataLookTheme, lookReady: true, lookSaving: false, ready: true, saving: false, error: false,
 		screens: HATAGOES_CATALOG.filter(screen => withFeed || screen.app !== 'hatafeed'),
 	});
 	const editAppPins = vi.fn();
 	const appSettings = vi.fn();
 	const navigate = vi.fn();
-	const save = vi.fn();
+	const saveHomeLayout = vi.fn();
+	const editHomeLayout = vi.fn();
 	const saveLook = vi.fn();
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(HatagoesSettings, { ...props, onEditAppPins: editAppPins, onAppSettings: appSettings, onNavigate: navigate, onSave: save, onSaveLook: saveLook }) });
+	const app = createApp({ render: () => h(HatagoesSettings, { ...props, onEditAppPins: editAppPins, onAppSettings: appSettings, onNavigate: navigate, onSaveLook: saveLook, onSaveHomeLayout: saveHomeLayout, onEditHomeLayout: editHomeLayout }) });
 	app.mount(target);
 	cleanup = () => { app.unmount(); target.remove(); };
 	await nextTick();
-	return { target, props, editAppPins, appSettings, navigate, save, saveLook };
+	return { target, props, editAppPins, appSettings, navigate, saveLook, saveHomeLayout, editHomeLayout };
 }
 
 function search(target: ParentNode, value: string) {
@@ -51,151 +67,56 @@ describe('HataGoes settings categories', () => {
 		await nextTick();
 		expect(target.textContent).not.toContain('新しいホームを使う');
 	});
-	test('the daily preview uses compact horizontal entries on PC and stacked entries on mobile', async () => {
-		const filename = resolve(process.cwd(), 'src/components/hatagoes/HatagoesSettings.vue');
-		const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename });
-		const style = await compileStyleAsync({ filename, source: descriptor.styles[0].content, id: 'home-settings-preview', preprocessLang: 'scss', modules: true });
-		if (style.errors.length || !style.rawResult || !style.modules) throw new Error(`Settings preview styles failed: ${style.errors.join(', ')}`);
-		const classes = style.modules;
-		const desktop: Record<string, string> = {}, mobile: Record<string, string> = {}, preview: Record<string, string> = {}, summary: Record<string, string> = {}, quickWide: Record<string, string> = {}, quickNarrow: Record<string, string> = {}, workspace: Record<string, string> = {};
-		const declarations = new Map([
-			[`.${classes.previewDailyRows} > div`, desktop],
-			[`.${classes.cardPreview}[data-preview-mode=mobile] .${classes.previewDailyRows} > div`, mobile],
-			[`.${classes.cardPreview}`, preview],
-			[`.${classes.previewSummary}`, summary],
-			[`.${classes.previewWorkspace}`, workspace],
-			[`.${classes.previewQuickGroup}`, quickWide],
-			[`.${classes.cardPreview}[data-preview-mode=mobile] .${classes.previewQuickGroup}`, quickNarrow],
-		]);
-		style.rawResult.root.walkRules(rule => {
-			const selector = rule.selector.replace(/=(["'])([\w-]+)\1\]/gu, '=$2]');
-			const target = declarations.get(selector);
-			if (target) rule.walkDecls(declaration => { target[declaration.prop] = declaration.value; });
-		});
-		expect(desktop.display).toBe('flex');
-		expect(desktop['flex-direction'] ?? 'row').toBe('row');
-		expect(desktop['min-height']).toBe('28px');
-		expect(mobile['flex-direction']).toBe('column');
-		expect(mobile['min-height']).toBe('36px');
-		expect(preview['grid-auto-rows']).toBe('max-content');
-		expect(preview['align-items']).toBe('start');
-		expect(summary['flex-direction']).toBe('row');
-		expect(quickWide['grid-template-columns']).toBe('repeat(2, minmax(0, 1fr))');
-		expect(quickNarrow['grid-template-columns']).toBe('minmax(0, 1fr)');
-		expect(workspace['grid-template-columns']).toBe('repeat(2, minmax(0, 1fr))');
-		expect(workspace['grid-column'].replaceAll(' ', '')).toBe('1/-1');
-		expect(workspace['align-items']).toBe('start');
-	});
-
-	test('previews two distinct visible records and a single mobile launcher row without adding save actions', async () => {
-		const view = await mount();
-		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]');
-		if (!preview) throw new Error('Missing home placement preview');
-		const quick = preview.querySelector('[data-preview-quick]');
-		if (!quick) throw new Error('Missing selected record preview');
-		expect(quick.textContent).toContain('おはな');
-		expect(quick.textContent).toContain('水やり');
-		expect(quick.getAttribute('aria-hidden')).toBe('true');
-		expect(quick.querySelector('button')).toBeNull();
-		const quickIds = () => [...preview.querySelectorAll<HTMLElement>('[data-preview-quick]')].map(record => record.dataset.previewQuick);
-		expect(quickIds()).toEqual(['flower', 'mood']);
-		expect([...preview.querySelectorAll('[data-preview-quick] strong')].map(label => label.textContent)).toEqual(['おはな', 'きもち']);
-		const mobile = view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child');
-		if (!mobile) throw new Error('Missing mobile preview selector');
-		mobile.click();
-		await nextTick();
-		expect(preview.querySelectorAll('[data-preview-launcher] > div > span')).toHaveLength(4);
-		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'daily' ? { ...card, hidden: true } : card);
-		await nextTick();
-		expect(quickIds()).toEqual(['flower', 'mood']);
-		expect(preview.querySelectorAll('[data-preview-quick-group][data-separate="true"]')).toHaveLength(1);
-		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'reading' }, { id: 'schedule' }, { id: 'mood' }]).map(card => ({ ...card, hidden: !['reading', 'schedule', 'mood'].includes(card.id) }));
-		await nextTick();
-		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['reading', 'schedule', 'mood']);
-		expect(quickIds()).toEqual(['mood', 'reading']);
-		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'reading' }, { id: 'schedule' }, { id: 'todo' }]).map(card => ({ ...card, hidden: !['reading', 'schedule', 'todo'].includes(card.id) }));
-		await nextTick();
-		expect(quickIds()).toEqual(['reading', 'todo']);
-		view.props.cardsV3 = view.props.cardsV3.map(card => ({ ...card, hidden: card.id !== 'meal' }));
-		await nextTick();
-		expect(quickIds()).toEqual(['meal']);
-		expect(preview.querySelector('[data-preview-quick] strong')?.textContent).toBe('ごはん');
-		expect(preview.querySelector('[data-preview-quick-group]')?.getAttribute('data-single')).toBe('true');
-		view.props.cardsV3 = view.props.cardsV3.map(card => ({ ...card, hidden: card.id !== 'schedule' }));
-		await nextTick();
-		expect(preview.querySelector('[data-preview-quick]')).toBeNull();
-		expect(view.save).not.toHaveBeenCalled();
-	});
-
-	test('shows the tasks and configurable timer preview only on PC without changing saved card order or visibility', async () => {
-		const view = await mount();
-		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]');
-		const desktop = view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:first-child');
-		const mobile = view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child');
-		if (!preview || !desktop || !mobile) throw new Error('Missing home placement preview controls');
-		desktop.click(); await nextTick();
-		const workspace = preview.querySelector('[data-preview-workspace]');
-		if (!workspace) throw new Error('Missing PC tasks and timer preview');
-		expect([...workspace.querySelectorAll('strong')].map(label => label.textContent)).toEqual(['ToDo', '集中タイマー']);
-		expect(workspace.querySelectorAll('[data-preview-todo-row] .ti-square')).toHaveLength(2);
-		expect(workspace.querySelector('.ti-settings')).not.toBeNull();
-		expect(workspace.textContent).not.toContain('付箋');
-		expect(workspace.getAttribute('aria-hidden')).toBe('true');
-		expect(workspace.querySelector('button, textarea, input')).toBeNull();
-		expect(workspace.nextElementSibling?.hasAttribute('data-preview-launcher')).toBe(true);
-		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'reading' }, { id: 'schedule' }, { id: 'mood' }]).map(card => ({ ...card, hidden: !['reading', 'schedule', 'mood'].includes(card.id) }));
-		await nextTick();
-		const saved = view.props.cardsV3.map(card => ({ ...card }));
-		const order = () => [...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card);
-		expect(order()).toEqual(['reading', 'schedule', 'mood']);
-		mobile.click(); await nextTick();
-		expect(preview.querySelector('[data-preview-workspace]')).toBeNull();
-		expect(order()).toEqual(['reading', 'schedule', 'mood']);
-		desktop.click(); await nextTick();
-		expect(preview.querySelector('[data-preview-workspace]')).not.toBeNull();
-		expect(order()).toEqual(['reading', 'schedule', 'mood']);
-		expect(view.props.cardsV3).toEqual(saved);
-		expect(view.save).not.toHaveBeenCalled();
-	});
-
 	test('uses the brand font only for English application names', async () => {
 		const view = await mount(true);
 		const wordmarks = [...view.target.querySelectorAll<HTMLElement>('[class*="appWordmark"]')];
-		expect(wordmarks.map(node => node.textContent)).toEqual(expect.arrayContaining(['Hatask', 'Hatady', 'HataFeed']));
-		expect(wordmarks.every(node => /^(Hatask|Hatady|HataFeed)$/u.test(node.textContent ?? ''))).toBe(true);
+		// 統合（2026-11-18）：Hatask は「各アプリの設定」の行ではなく、同じ画面の「Hatask の項目」の節に並ぶ
+		expect(wordmarks.map(node => node.textContent)).toEqual(expect.arrayContaining(['Hatady', 'HataFeed']));
+		expect(wordmarks.every(node => /^(Hatady|HataFeed)$/u.test(node.textContent ?? ''))).toBe(true);
+		await vi.waitFor(() => expect(view.target.querySelector('section[data-hatask-settings-section] [data-test-hatask-settings]')).not.toBeNull());
 		expect(view.target.querySelector('section[aria-label="設定の検索結果"]')).toBeNull();
 	});
-	test('puts the new-design theme first and saves theme, pin and card changes without mount writes', async () => {
+	test('puts the new-design theme first and saves the theme without mount writes', async () => {
 		const view = await mount(true);
-		expect(view.save).not.toHaveBeenCalled();
+		expect(view.saveHomeLayout).not.toHaveBeenCalled();
 		expect(view.saveLook).not.toHaveBeenCalled();
 		const sections = [...view.target.querySelectorAll<HTMLElement>('section')];
 		expect(sections.find(section => section.getAttribute('aria-label') === 'テーマ')).toBe(sections[1]);
 		expect(view.target.querySelector('section[aria-label="ホーム専用テーマ"]')).toBeNull();
+		// 2026-11-19：設定の画面には今のテーマの1行だけ。押すと選ぶための窓が開く
+		expect(view.target.querySelector('[role="radio"][data-theme]')).toBeNull();
+		const open = view.target.querySelector<HTMLButtonElement>('[data-theme-open]')!;
+		expect(open.textContent).toContain('夜');
+		open.click(); await nextTick();
+		expect(view.target.querySelector('[data-theme-modal]')).not.toBeNull();
+		expect(view.target.querySelector('[data-theme-modal]')?.textContent).not.toContain('押すとすぐに変わります');
 		const radios = [...view.target.querySelectorAll<HTMLButtonElement>('[role="radio"][data-theme]')];
-		expect(radios.map(radio => radio.dataset.theme)).toEqual(['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata']);
+		// 段階⑤：18種（系統ごと）。2026-11-27：芽吹き（Sprout・Firefly）を足して20種
+		expect(radios.map(radio => radio.dataset.theme)).toEqual(['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata', 'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal', 'sprout', 'firefly']);
 		expect(radios[0].getAttribute('aria-checked')).toBe('true');
 		radios[5].click();
 		expect(view.saveLook).toHaveBeenLastCalledWith('koke');
-		expect(view.save).not.toHaveBeenCalled();
+		expect(view.saveHomeLayout).not.toHaveBeenCalled();
 		view.props.look = 'koke';
 		await nextTick();
 		expect(view.target.querySelector('[data-theme="koke"]')?.getAttribute('aria-checked')).toBe('true');
+		expect(open.textContent).toContain('苔');
+		view.target.querySelector<HTMLButtonElement>('[data-theme-modal] button[aria-label="閉じる"]')!.click(); await nextTick();
+		expect(view.target.querySelector('[data-theme-modal]')).toBeNull();
 		expect(view.target.textContent).not.toContain('端末の設定に合わせる');
 		expect(view.target.textContent).not.toContain('上部ナビに表示するアプリ');
 		expect(view.props.pins).toEqual(['hatask.cal']);
-		const card = view.target.querySelector<HTMLInputElement>('input[aria-label="あなたのイシューを表示"]');
-		card?.click();
-		expect(view.save).toHaveBeenLastCalledWith('cardsV3', expect.arrayContaining([expect.objectContaining({ id: 'issues', hidden: true })]));
 	});
 
 	test('the theme cards move with the arrow keys and lock while saving', async () => {
 		const view = await mount();
+		view.target.querySelector<HTMLButtonElement>('[data-theme-open]')!.click(); await nextTick();
 		const group = view.target.querySelector<HTMLElement>('[role="radiogroup"][aria-label="新デザインのテーマ"]')!;
 		group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 		expect(view.saveLook).toHaveBeenLastCalledWith('day');
 		group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-		expect(view.saveLook).toHaveBeenLastCalledWith('hinata');
+		// 先頭から左は最後のテーマ（2026-11-27 に20種になり、最後は芽吹きの蛍）
+		expect(view.saveLook).toHaveBeenLastCalledWith('firefly');
 		view.props.lookSaving = true;
 		await nextTick();
 		const count = view.saveLook.mock.calls.length;
@@ -213,199 +134,9 @@ describe('HataGoes settings categories', () => {
 		await nextTick();
 		expect(view.target.querySelector('section[aria-label="テーマ"]')).toBeNull();
 	});
-	test('keeps the home preview in saved order and omits hidden cards', async () => {
-		const view = await mount();
-		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]');
-		expect(preview?.querySelectorAll('[data-card]')).toHaveLength(3);
-		expect(preview?.lastElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
-		expect(preview?.querySelector('[data-card]')?.textContent).toContain('きょうの記録');
-		view.props.cardsV3 = [{ id: 'flower', hidden: false }, { id: 'daily', hidden: true }, ...view.props.cardsV3.filter(card => card.id !== 'flower' && card.id !== 'daily')];
-		await nextTick();
-		expect(preview?.querySelector('[data-card]')?.textContent).toContain('おはな');
-		expect(preview?.textContent).not.toContain('きょうの記録');
-		view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:last-child')?.click();
-		await nextTick();
-		expect(preview?.lastElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
-	});
-
-	test.each(['desktop', 'mobile'] as const)('%s preview groups all five records and preserves grouped settings when moved', async mode => {
-		const view = await mount();
-		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'mood' ? { ...card, hidden: true } : card);
-		const groupedBefore = view.props.cardsV3.filter(card => !['daily', 'schedule', 'issues'].includes(card.id)).map(card => ({ ...card }));
-		view.target.querySelector<HTMLButtonElement>(`[aria-label="配置プレビューの画面幅"] button:${mode === 'mobile' ? 'last' : 'first'}-child`)?.click();
-		await nextTick();
-		const ids = () => [...view.target.querySelectorAll<HTMLElement>('[aria-label="現在のホームの並び"] [data-card]')].map(card => card.dataset.card);
-		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]')!;
-		expect(ids()).toEqual(['daily', 'schedule', 'issues']);
-		expect(preview.lastElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
-		expect(preview.querySelector('[data-card="daily"]')?.getAttribute('data-wide')).toBe('true');
-		expect(preview.querySelector('[data-card="schedule"]')?.getAttribute('data-wide')).toBe(mode === 'mobile' ? 'true' : 'false');
-		expect([...preview.querySelectorAll('[aria-label="きょうの記録にまとめる項目"] span')].map(item => item.textContent)).toEqual(['きもち', 'ごはん', 'ToDo', '水やり', '読書']);
-		expect(view.target.textContent).toContain('5つの記録は「きょうの記録」にまとめます。');
-		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).toBeNull();
-		expect(view.save).not.toHaveBeenCalled();
-		view.target.querySelector<HTMLButtonElement>('[aria-label="あなたのイシューを前へ"]')?.click();
-		const saved = view.save.mock.lastCall?.[1] as HatagoesCardV3[];
-		expect(saved.map(card => card.id)).toEqual(['daily', 'issues', 'flower', 'todo', 'mood', 'meal', 'reading', 'schedule']);
-		expect(saved.filter(card => !['daily', 'schedule', 'issues'].includes(card.id))).toEqual(groupedBefore);
-		view.props.cardsV3 = saved;
-		await nextTick();
-		expect(ids()).toEqual(['daily', 'issues', 'schedule']);
-		view.target.querySelector<HTMLButtonElement>('[aria-label="配置プレビューの画面幅"] button:first-child')?.click();
-		await nextTick();
-		expect(ids()).toEqual(['daily', 'issues', 'schedule']);
-		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).toBeNull();
-		expect(view.props.cardsV3.filter(card => !['daily', 'schedule', 'issues'].includes(card.id))).toEqual(groupedBefore);
-	});
-
-	test.each(['desktop', 'mobile'] as const)('%s preview restores saved individual order when daily is hidden', async mode => {
-		const view = await mount();
-		view.target.querySelector<HTMLButtonElement>(`[aria-label="配置プレビューの画面幅"] button:${mode === 'mobile' ? 'last' : 'first'}-child`)?.click();
-		await nextTick();
-		view.target.querySelector<HTMLInputElement>('[aria-label="きょうの記録を表示"]')?.click();
-		view.props.cardsV3 = view.save.mock.lastCall?.[1] as HatagoesCardV3[];
-		await nextTick();
-		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]')!;
-		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['schedule', 'flower', 'todo', 'mood', 'meal', 'reading', 'issues']);
-		expect([...preview.querySelectorAll<HTMLElement>('[data-wide="true"]')].map(card => card.dataset.card)).toEqual(['issues']);
-		expect(preview.lastElementChild?.hasAttribute('data-preview-launcher')).toBe(true);
-		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'schedule' }, { id: 'daily' }, { id: 'issues' }]);
-		await nextTick();
-		expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['schedule', 'daily', 'issues']);
-		expect([...preview.querySelectorAll<HTMLElement>('[data-wide="true"]')].map(card => card.dataset.card)).toEqual(['schedule', 'daily', 'issues']);
-	});
-
-	test('pairs destinations in both previews when daily is hidden', async () => {
-		const view = await mount();
-		view.props.cardsV3 = normalizeHatagoesCardsV3(undefined).map(card => ({ ...card, hidden: !['schedule', 'mood', 'issues'].includes(card.id) }));
-		await nextTick();
-		const preview = view.target.querySelector('[aria-label="現在のホームの並び"]')!;
-		for (const position of ['first', 'last']) {
-			view.target.querySelector<HTMLButtonElement>(`[aria-label="配置プレビューの画面幅"] button:${position}-child`)?.click();
-			await nextTick();
-			expect([...preview.querySelectorAll<HTMLElement>('[data-card]')].map(card => card.dataset.card)).toEqual(['schedule', 'mood', 'issues']);
-			expect([...preview.querySelectorAll<HTMLElement>('[data-wide="true"]')].map(card => card.dataset.card)).toEqual(['issues']);
-		}
-		expect(view.save).not.toHaveBeenCalled();
-	});
-
-	test('returns individually hidden cards after disabling daily without changing their saved flags', async () => {
-		const view = await mount();
-		view.props.cardsV3 = normalizeHatagoesCardsV3([{ id: 'reading' }, { id: 'mood', hidden: true }, { id: 'daily' }]);
-		const before = view.props.cardsV3.map(card => ({ ...card }));
-		await nextTick();
-		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).toBeNull();
-		view.target.querySelector<HTMLInputElement>('[aria-label="きょうの記録を表示"]')!.click();
-		const hiddenDaily = view.save.mock.lastCall?.[1] as HatagoesCardV3[];
-		expect(hiddenDaily).toEqual(before.map(card => card.id === 'daily' ? { ...card, hidden: true } : card));
-		view.props.cardsV3 = hiddenDaily;
-		await nextTick();
-		expect(view.target.querySelector('[data-card]')?.getAttribute('data-card')).toBe('reading');
-		expect(view.target.querySelector('[data-card="mood"]')).toBeNull();
-		expect(view.target.querySelector('[aria-label="いまのきもちを表示"]')).not.toBeNull();
-		view.target.querySelector<HTMLInputElement>('[aria-label="きょうの記録を表示"]')!.click();
-		expect(view.save.mock.lastCall?.[1]).toEqual(before);
-	});
-
-	test('filters retired cards passed by an older caller without changing props or emitting a save', async () => {
-		const view = await mount();
-		const legacy = [{ id: 'feed', hidden: false }, { id: 'reading', hidden: true }, { id: 'history', hidden: false }, { id: 'daily', hidden: false }];
-		view.props.cardsV3 = legacy as HatagoesCardV3[];
-		await nextTick();
-		expect(view.target.querySelector('[data-card="history"]')).toBeNull();
-		expect(view.target.querySelector('[data-card="feed"]')).toBeNull();
-		expect(view.target.querySelector('[aria-label="読みかけを表示"]')).toBeNull();
-		expect(view.props.cardsV3).toEqual(legacy);
-		expect(view.save).not.toHaveBeenCalled();
-	});
-
-	test('starts with the actual narrow layout and keeps an explicit preview choice', async () => {
-		const originalWidth = window.innerWidth;
-		Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
-		try {
-			const view = await mount();
-			const mode = view.target.querySelector('[aria-label="配置プレビューの画面幅"]')!;
-			expect(mode.querySelector<HTMLButtonElement>('button:last-child')?.getAttribute('aria-pressed')).toBe('true');
-			mode.querySelector<HTMLButtonElement>('button:first-child')?.click();
-			window.dispatchEvent(new Event('resize'));
-			await nextTick();
-			expect(mode.querySelector<HTMLButtonElement>('button:first-child')?.getAttribute('aria-pressed')).toBe('true');
-		} finally { Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth }); }
-	});
-
-	test('drag handle reorders a card, hidden cards can return, and saving locks editing', async () => {
-		const view = await mount();
-		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'daily' ? { ...card, hidden: true } : card);
-		await nextTick();
-		const flowerHandle = view.target.querySelector<HTMLButtonElement>('[aria-label="おはなをドラッグして並べ替え"]')!;
-		flowerHandle.dispatchEvent(new Event('dragstart', { bubbles: true }));
-		view.target.querySelector<HTMLElement>('[data-card="schedule"]')?.dispatchEvent(new Event('drop', { bubbles: true }));
-		expect((view.save.mock.lastCall?.[1] as HatagoesCardV3[]).map(card => card.id).slice(0, 3)).toEqual(['daily', 'flower', 'schedule']);
-		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'mood' ? { ...card, hidden: true } : card);
-		await nextTick();
-		expect(view.target.querySelector('[data-card="mood"]')).toBeNull();
-		view.target.querySelector<HTMLInputElement>('[aria-label="いまのきもちを表示"]')?.click();
-		expect(view.save).toHaveBeenLastCalledWith('cardsV3', expect.arrayContaining([expect.objectContaining({ id: 'mood', hidden: false })]));
-		view.props.saving = true;
-		await nextTick();
-		const calls = view.save.mock.calls.length;
-		expect(flowerHandle.disabled).toBe(true);
-		view.target.querySelector<HTMLButtonElement>('[aria-label="おはなを前へ"]')?.click();
-		expect(view.save).toHaveBeenCalledTimes(calls);
-	});
-
-	test('shows source, insertion target and a trail during drag without saving until drop', async () => {
-		const view = await mount();
-		view.props.cardsV3 = view.props.cardsV3.map(card => card.id === 'daily' ? { ...card, hidden: true } : card);
-		await nextTick();
-		const handle = view.target.querySelector<HTMLButtonElement>('[aria-label="おはなをドラッグして並べ替え"]')!;
-		const source = view.target.querySelector<HTMLElement>('[data-card="flower"]')!;
-		const target = view.target.querySelector<HTMLElement>('[data-card="schedule"]')!;
-		handle.dispatchEvent(new Event('dragstart', { bubbles: true }));
-		target.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
-		await nextTick();
-		expect(source.className).toContain('dragSource');
-		expect(target.className).toContain('dragTarget');
-		expect(view.target.textContent).toContain('「おはな」を「いま」の前へ');
-		expect(view.target.querySelector('svg[class*="dragTrail"] path[d^="M "]')).not.toBeNull();
-		expect(view.save).not.toHaveBeenCalled();
-		handle.dispatchEvent(new Event('dragend', { bubbles: true }));
-		await nextTick();
-		expect(view.target.querySelector('svg[class*="dragTrail"]')).toBeNull();
-		expect(target.className).not.toContain('dragTarget');
-		expect(view.save).not.toHaveBeenCalled();
-		handle.dispatchEvent(new Event('dragstart', { bubbles: true }));
-		target.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
-		target.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
-		expect((view.save.mock.lastCall?.[1] as HatagoesCardV3[]).map(card => card.id).slice(0, 3)).toEqual(['daily', 'flower', 'schedule']);
-	});
-
-	test('resets only card order and preserves hidden cards, guarded by readiness', async () => {
-		const view = await mount();
-		const reset = view.target.querySelector<HTMLButtonElement>('button[class*="resetOrder"]')!;
-		expect(reset.disabled).toBe(true);
-		view.props.cardsV3 = [
-			{ id: 'flower', hidden: true },
-			...view.props.cardsV3.filter(card => card.id !== 'flower').map(card => card.id === 'issues' ? { ...card, hidden: true } : card),
-		];
-		await nextTick();
-		expect(reset.disabled).toBe(false);
-		reset.click();
-		const saved = view.save.mock.lastCall?.[1] as HatagoesCardV3[];
-		expect(saved.map(card => card.id)).toEqual(normalizeHatagoesCardsV3(undefined).map(card => card.id));
-		expect(saved.find(card => card.id === 'flower')?.hidden).toBe(true);
-		expect(saved.find(card => card.id === 'issues')?.hidden).toBe(true);
-		expect(view.target.textContent).toContain('表示・非表示はそのままです。');
-		view.props.saving = true;
-		await nextTick();
-		const calls = view.save.mock.calls.length;
-		reset.click();
-		expect(view.save).toHaveBeenCalledTimes(calls);
-	});
-
 	test('searches common and app settings and hides HataFeed when unavailable', async () => {
 		const view = await mount();
-		expect(view.target.textContent).toContain('ホームのカード（8件）');
+		expect(view.target.querySelector('section[aria-label="ホーム"]')).not.toBeNull();
 		expect(view.target.textContent).not.toContain('先週のきょう');
 		expect(view.target.textContent).not.toContain('みんなのきょう');
 		expect([...view.target.querySelectorAll('section button')].some(button => button.textContent === 'HataFeed')).toBe(false);
@@ -431,8 +162,13 @@ describe('HataGoes settings categories', () => {
 		search(view.target, '週の始まり');
 		await nextTick();
 		const calendar = [...view.target.querySelectorAll<HTMLButtonElement>('[aria-label="設定の検索結果"] button')].find(button => button.textContent?.includes('カレンダー'));
+		expect(calendar).toBeDefined();
 		calendar?.click();
-		expect(view.appSettings).toHaveBeenCalledWith('hatask', 'calendar');
+		await vi.waitFor(() => expect(view.target.querySelector('[data-test-hatask-settings]')?.getAttribute('data-section')).toBe('calendar'));
+		// 統合（2026-11-18）：Hatask の項目は同じ画面の中で見せ、別の窓（appSettings）は開かない。検索も外れる
+		expect(view.appSettings).not.toHaveBeenCalled();
+		expect(view.target.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
+		expect(view.target.querySelector('[data-test-hatask-settings]')?.getAttribute('data-nonce')).toBe('1');
 		search(view.target, 'プロフィール');
 		await nextTick();
 		const profile = [...view.target.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('プロフィールとアカウント設定'));
@@ -446,8 +182,148 @@ describe('HataGoes settings categories', () => {
 		expect(view.target.textContent).toContain('Hatady・HataFeed の通知一覧は各アプリから確認できます。');
 	});
 
+	// 利用者の指摘（2026-11-25）：HataFeed の設定のテーマから来たときは、途中ではなく一番上から
+	test('reveals the theme from the very top, once the view is shown', async () => {
+		const state = reactive({ hataskReveal: null as { section?: string; nonce: number } | null });
+		const target = window.document.createElement('div');
+		target.style.overflowY = 'auto';
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(HatagoesSettings, { pins: [], look: 'night' as HataLookTheme, lookReady: true, ready: true, saving: false, error: false, screens: HATAGOES_CATALOG, hataskReveal: state.hataskReveal }) });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		await vi.waitFor(() => expect(target.querySelector('[data-test-hatask-settings]')).not.toBeNull());
+		const root = target.firstElementChild as HTMLElement;
+		let shown: Element | null = null;
+		Object.defineProperty(root, 'offsetParent', { configurable: true, get: () => shown });
+		search(target, 'Hatady');
+		target.scrollTop = 640;
+		state.hataskReveal = { section: 'theme', nonce: 1 };
+		await nextTick();
+		await nextTick();
+		expect(target.scrollTop).toBe(640); // 陽性対照: 隠れているあいだは動かさない
+		shown = target;
+		await vi.waitFor(() => expect(target.scrollTop).toBe(0));
+		expect(window.document.activeElement).toBe(target.querySelector('[data-theme-open]'));
+		expect(target.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
+		// 陽性対照: ほかの項目のときは一番上に戻さない
+		target.scrollTop = 640;
+		state.hataskReveal = { section: 'moodReminder', nonce: 2 };
+		await vi.waitFor(() => expect(target.querySelector('[data-test-hatask-settings]')?.getAttribute('data-section')).toBe('moodReminder'));
+		expect(target.scrollTop).toBe(640);
+	});
+
+	// 利用者の指示（2026-11-26）：HataFeed の設定の「テーマ」からは、テーマを選ぶ窓まで一度に開く（テーマを読み終えてから）
+	test('opens the theme picker directly for the themePicker reveal, waiting until the theme is loaded', async () => {
+		const state = reactive({ hataskReveal: null as { section?: string; nonce: number } | null, lookReady: false });
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(HatagoesSettings, { pins: [], look: 'night' as HataLookTheme, lookReady: state.lookReady, ready: true, saving: false, error: false, screens: HATAGOES_CATALOG, hataskReveal: state.hataskReveal }) });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		// 陽性対照: 「theme」は先頭へ移るだけで、窓は開かない
+		state.lookReady = true;
+		state.hataskReveal = { section: 'theme', nonce: 1 };
+		await nextTick(); await nextTick();
+		expect(window.document.querySelector('[data-theme-modal]')).toBeNull();
+		state.lookReady = false;
+		state.hataskReveal = { section: 'themePicker', nonce: 2 };
+		for (let i = 0; i < 6; i++) { await nextTick(); await Promise.resolve(); }
+		await new Promise(resolve => window.setTimeout(resolve, 0));
+		// テーマを読み終えるまでは開かない（行の aria-expanded が窓の開き具合）
+		expect(target.querySelector('[data-theme-open]')?.getAttribute('aria-expanded')).toBe('false');
+		expect(window.document.querySelector('[data-theme-modal]')).toBeNull();
+		state.lookReady = true;
+		await vi.waitFor(() => expect(window.document.querySelector('[data-theme-modal]')).not.toBeNull());
+		expect(target.querySelector('[data-theme-open]')?.getAttribute('aria-expanded')).toBe('true');
+	});
+
+	// 統合（2026-11-18）：Hatask の設定はこの画面の節。外（歯車・Hatask の画面）からの「この項目へ」と、保存・チュートリアルの合図を通す
+	test('shows the Hatask items inline, follows reveal requests and forwards changes and the tutorial', async () => {
+		const state = reactive({ hataskReveal: null as { section?: string; nonce: number } | null });
+		const changed = vi.fn();
+		const tutorial = vi.fn();
+		const appSettings = vi.fn();
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(HatagoesSettings, {
+			pins: [], look: 'night' as HataLookTheme,
+			ready: true, saving: false, error: false, screens: HATAGOES_CATALOG, hataskReveal: state.hataskReveal,
+			onHataskChanged: changed, onHataskTutorial: tutorial, onAppSettings: appSettings,
+		}) });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		const inline = () => target.querySelector('[data-test-hatask-settings]');
+		await vi.waitFor(() => expect(inline()).not.toBeNull());
+		expect(inline()?.getAttribute('data-inline')).toBe('true');
+		expect([...target.querySelectorAll('section button')].some(button => button.textContent === 'Hatask')).toBe(false);
+		search(target, 'Hatady');
+		await nextTick();
+		await vi.waitFor(() => expect(inline()).toBeNull()); // 陽性対照: 検索で節が隠れる（TransitionGroup の退場を待つ）
+		state.hataskReveal = { section: 'moodReminder', nonce: 1 };
+		await vi.waitFor(() => expect(inline()?.getAttribute('data-section')).toBe('moodReminder'));
+		expect(target.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
+		state.hataskReveal = { section: 'moodReminder', nonce: 2 };
+		await vi.waitFor(() => expect(inline()?.getAttribute('data-nonce')).toBe('2'));
+		target.querySelector<HTMLButtonElement>('[data-test-hatask-change]')?.click();
+		expect(changed).toHaveBeenCalledExactlyOnceWith({ animations: false });
+		target.querySelector<HTMLButtonElement>('[data-test-hatask-tutorial]')?.click();
+		expect(tutorial).toHaveBeenCalledOnce();
+		const reminder = [...target.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('きもち通知の時間'));
+		expect(reminder).toBeDefined();
+		reminder?.click();
+		await nextTick();
+		expect(inline()?.getAttribute('data-nonce')).toBe('3');
+		expect(appSettings).not.toHaveBeenCalled();
+	});
+
 	test('lists HataFeed among the app settings when it is available', async () => {
 		const view = await mount(true);
 		expect([...view.target.querySelectorAll('section button')].some(button => button.textContent === 'HataFeed')).toBe(true);
+	});
+
+	// 段階⑥：統合ホームの配置（キャンバス MergedPC の「Home」の設定）。保存はシェルに任せ、ここは新しい値を送るだけ
+	test('the home section toggles cards, picks up to two widgets, switches dark sync and starts in-place editing', async () => {
+		const view = await mount();
+		const home = view.target.querySelector<HTMLElement>('section[aria-label="ホーム"]');
+		expect(home).not.toBeNull();
+		expect(view.saveHomeLayout).not.toHaveBeenCalled(); // 開いただけでは保存しない
+		const switches = [...home!.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
+		expect(switches.map(input => input.getAttribute('aria-label'))).toEqual([...HATASK_HOME_CARDS.map(card => `${card.label}を表示`), 'Hatady・HataFeed もダークにする']);
+		home!.querySelector<HTMLInputElement>('input[aria-label="Mealを表示"]')!.click();
+		expect(view.saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ hidden: ['meal'] }));
+		const widgets = [...home!.querySelectorAll<HTMLButtonElement>('[aria-label="ウィジェット"] button')];
+		expect(widgets.map(button => button.textContent)).toEqual(HATASK_HOME_WIDGETS.map(widget => widget.label));
+		// 既定の2つ（時計・メモ）が選ばれ、ほかは選べない
+		expect(widgets.filter(button => button.getAttribute('aria-pressed') === 'true').map(button => button.textContent)).toEqual(['時計', 'メモ']);
+		expect(widgets.find(button => button.textContent === 'RSS')?.disabled).toBe(true);
+		widgets.find(button => button.textContent === 'メモ')!.click();
+		expect(view.saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ widgets: ['digitalClock'] }));
+		home!.querySelector<HTMLInputElement>('input[aria-label="Hatady・HataFeed もダークにする"]')!.click();
+		expect(view.saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ darkSync: false }));
+		home!.querySelector<HTMLButtonElement>('button')!.click();
+		expect(view.editHomeLayout).toHaveBeenCalledOnce();
+	});
+
+	test('the home section follows the saved layout, locks while saving and hides in-place editing on phones', async () => {
+		const view = await mount();
+		view.props.homeLayout = { ...defaultHataskHomeLayout(), hidden: ['timeline'], widgets: ['rss'] };
+		await nextTick();
+		const home = () => view.target.querySelector<HTMLElement>('section[aria-label="ホーム"]')!;
+		expect(home().querySelector<HTMLInputElement>('input[aria-label="Timelineを表示"]')?.checked).toBe(false);
+		expect(home().querySelector<HTMLInputElement>('input[aria-label="Notificationsを表示"]')?.checked).toBe(true);
+		expect([...home().querySelectorAll<HTMLButtonElement>('[aria-label="ウィジェット"] button')].find(button => button.textContent === 'トレンド')?.disabled).toBe(false);
+		view.props.saving = true;
+		await nextTick();
+		home().querySelector<HTMLInputElement>('input[aria-label="Mealを表示"]')!.click();
+		expect(view.saveHomeLayout).not.toHaveBeenCalled();
+		view.props.canEditHomeInPlace = false;
+		await nextTick();
+		expect([...home().querySelectorAll('button')].some(button => button.textContent?.includes('画面で並べ替える'))).toBe(false);
+		// 利用者の指示（2026-11-25）：不要な説明は出さない（陽性対照：残す説明は出ている）
+		expect(view.target.textContent).toContain('ホームに出すカードとウィジェット');
+		for (const text of ['ここでまとめて整えます', 'Hatask 全体の色です', 'カラムの並べ替えは', 'を選択中', 'どちらかを外して']) expect(view.target.textContent).not.toContain(text);
+		search(view.target, 'ウィジェット');
+		await nextTick();
+		expect(view.target.querySelector('section[aria-label="ホーム"]')).not.toBeNull();
 	});
 });
