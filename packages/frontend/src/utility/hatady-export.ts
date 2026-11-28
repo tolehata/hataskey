@@ -6,6 +6,8 @@
  *   として別に書き出す。学習時間へ混ぜず、保存済みの言語非依存 enum と公開範囲を維持する。
  *   現時点では書き出し専用で、読込UIは提供しない。
  */
+import { buildHatadyAiMarkdown } from '@/utility/hatady-export-ai.js';
+import type { HatadyAiExtras } from '@/utility/hatady-export-ai.js';
 import { versatileLang } from '@@/js/intl-const.js';
 import type { HatadyLogKind } from '@/utility/hatady-media.js';
 import { i18n } from '@/i18n.js';
@@ -583,9 +585,11 @@ export async function readAllHatadyArchive(filter: HatadyArchiveFilter): Promise
 	return { ...buildHatadyMediaExportArchive(works, selectedSessions), logs, books, bookmarks, bookMemos };
 }
 
-export function prepareHatadyExport(archive: HatadyFullArchive, format: 'json' | 'txt'): HatadyPreparedExport {
+/** format が 'ai' のときは AI に渡す Markdown（旗鯖fork 2026-11-26。目標と統計は ai で渡す） */
+export function prepareHatadyExport(archive: HatadyFullArchive, format: 'json' | 'txt' | 'ai', ai?: HatadyAiExtras): HatadyPreparedExport {
 	let contents: string;
-	if (format === 'json') contents = JSON.stringify(archive, null, 2);
+	if (format === 'ai') contents = buildHatadyAiMarkdown(archive, ai ?? { goals: [], stats: null, since: '', until: '', kindLabel: 'すべて' });
+	else if (format === 'json') contents = JSON.stringify(archive, null, 2);
 	else {
 		const rows = [
 			...archive.logs.map((log) => ({
@@ -639,8 +643,8 @@ export function prepareHatadyExport(archive: HatadyFullArchive, format: 'json' |
 		records: archive.logs.length + archive.sessions.length,
 		works: archive.books.length + archive.works.length,
 		contents,
-		filename: `hatady_${fileStamp(new Date(archive.exportedAt))}.${format}`,
-		mimeType: format === 'json' ? 'application/json;charset=utf-8' : 'text/plain;charset=utf-8',
+		filename: format === 'ai' ? `hatady_ai_${fileStamp(new Date(archive.exportedAt))}.md` : `hatady_${fileStamp(new Date(archive.exportedAt))}.${format}`,
+		mimeType: format === 'json' ? 'application/json;charset=utf-8' : format === 'ai' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8',
 	};
 }
 
