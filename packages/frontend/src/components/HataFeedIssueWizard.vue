@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <MkWindow
 	ref="dialog" class="hatady-scope hatafeed-scope"
 	data-hatafeed-window
-	:data-hatady-theme="hataFeedTheme"
+	v-bind="feedScope"
 	centerTitle
 	:initialWidth="650"
 	:initialHeight="690"
@@ -120,7 +120,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, ref, useTemplateRef } from 'vue';
 import MkWindow from '@/components/MkWindow.vue';
-import { hataFeedTheme } from '@/utility/hatasaba-device-prefs.js';
+import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import '@/components/hatafeed-ui.css';
 import MkButton from '@/components/MkButton.vue';
@@ -136,7 +136,10 @@ import { categoryLabel, creatableCategoryKeys, staffOnlyCategoryKeys, categoryDe
 import type { HataFeedCategory, HataFeedPriority } from '@/utility/hatafeed.js';
 import { useHataFeedDraft } from '@/utility/hatafeed-draft.js';
 
-const props = defineProps<{ projectId: string | null; projects: any[] }>();
+const { attrs: feedScope } = useHataFeedScope();
+
+// initialCategory: 旗鯖fork(2026-11-24)。＋メニューの「不具合を報告」などで、種類を選んだ状態から始める（書きかけを再開したときはそちらを優先）
+const props = defineProps<{ projectId: string | null; projects: any[]; initialCategory?: HataFeedCategory }>();
 const emit = defineEmits<{ (ev: 'done', v: any): void; (ev: 'closed'): void }>();
 
 const dialog = useTemplateRef('dialog');
@@ -145,7 +148,8 @@ const copy = i18n.ts._hata._hatafeed._issueWizard;
 
 const step = ref(1);
 const backButtons = computed(() => step.value > 1 ? [{ title: copy.back, icon: 'ti ti-arrow-left', onClick: () => { step.value--; } }] : []);
-const category = ref<HataFeedCategory>('bug');
+// eslint-disable-next-line vue/no-setup-props-reactivity-loss -- 開いたときの初期値だけに使う
+const category = ref<HataFeedCategory>(props.initialCategory ?? 'bug');
 const title = ref('');
 const description = ref('');
 const device = ref('');
@@ -187,7 +191,7 @@ type IssueDraft = {
 	code: string;
 };
 const { finishSubmission, beforeClose, prompt, hasDraft, resumeDraft } = useHataFeedDraft<IssueDraft>({
-	id: `hatafeed:issue:${props.projectId ?? 'general'}`,
+	id: `hatafeed:issue:${props.projects.find(project => project.id === props.projectId)?.isOfficial ? 'general' : (props.projectId ?? 'general')}`,
 	busy: () => submitting.value,
 	capture: () => ({ step: step.value, category: category.value, title: title.value, description: description.value, device: device.value, osVersion: osVersion.value, browser: browser.value, priority: priority.value, files: files.value, codeEnabled: codeEnabled.value, code: code.value }),
 	restore: draft => {

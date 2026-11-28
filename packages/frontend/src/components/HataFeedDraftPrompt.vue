@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <MkModal ref="modal" preferType="dialog" :returnFocusTo="returnFocusTo" @click="finish(false)" @esc="finish(false)" @closed="emit('closed')">
-	<section class="hatady-scope hatafeed-scope" :data-hatady-theme="hataFeedTheme" :class="$style.prompt" role="alertdialog" aria-modal="true" :aria-labelledby="titleId" :aria-describedby="descriptionId">
+	<section class="hatady-scope hatafeed-scope" v-bind="feedScope" :class="$style.prompt" role="alertdialog" aria-modal="true" :aria-labelledby="titleId" :aria-describedby="descriptionId">
 		<h2 :id="titleId">入力した内容をどうする？</h2><p :id="descriptionId">編集中の内容は、このウィンドウに残っています</p>
 		<p v-if="error" role="alert">{{ error }}</p>
 		<div :class="$style.actions"><button type="button" class="hy-primary" @click="leave(true)">端末に下書きを保存して閉じる</button><button type="button" class="hy-secondary" @click="leave(false)">保存せず閉じる</button><button type="button" class="hy-secondary" @click="finish(false)">編集に戻る</button></div>
@@ -11,8 +11,11 @@
 <script setup lang="ts">
 import { ref, useId, useTemplateRef } from 'vue';
 import MkModal from '@/components/MkModal.vue';
-import { hataFeedTheme } from '@/utility/hatasaba-device-prefs.js';
+import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import '@/components/hatafeed-ui.css';
+
+const { attrs: feedScope } = useHataFeedScope();
+
 const props = defineProps<{ save: () => boolean; discard: () => boolean; returnFocusTo: HTMLElement | null }>();
 const emit = defineEmits<{ done: [leave: boolean]; closed: [] }>();
 const modal = useTemplateRef('modal');

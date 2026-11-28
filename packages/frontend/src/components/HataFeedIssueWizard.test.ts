@@ -11,7 +11,10 @@ vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
 	getItemAsJson(key: string) { const value = fixture.records.get(key); return value == null ? undefined : JSON.parse(value); },
 	setItemAsJson(key: string, value: unknown) { fixture.records.set(key, JSON.stringify(value)); },
 } }));
-vi.mock('@/utility/hatasaba-device-prefs.js', async () => ({ hataFeedTheme: (await import('vue')).ref('light') }));
+vi.mock('@/utility/hatafeed-scope.js', async () => {
+	const { ref } = await import('vue');
+	return { useHataFeedScope: () => ({ theme: ref('day'), light: ref(true), attrs: ref({ 'data-hatady-theme': 'look', style: {} }) }) };
+});
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixture.api }));
 vi.mock('@/utility/drive.js', () => ({ chooseDriveFile: vi.fn() }));
 vi.mock('@/utility/hatafeed-ui.js', async () => ({ hataFeedNotify: fixture.notify, hataFeedDraftPromptOpen: (await import('vue')).ref(false) }));
