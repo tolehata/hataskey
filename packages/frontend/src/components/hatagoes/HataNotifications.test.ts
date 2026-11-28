@@ -46,7 +46,7 @@ afterEach(() => { cleanup?.(); cleanup = undefined; vi.useRealTimers(); });
 async function flush() { for (let i = 0; i < 6; i++) { await Promise.resolve(); await nextTick(); } }
 
 async function mount(overrides: Record<string, unknown> = {}) {
-	const props = reactive({ theme: 'night', layout: 'desktop', active: true, pollingActive: true, revision: 0, ...overrides });
+	const props = reactive({ theme: 'night', layout: 'desktop', active: true, pollingActive: true, revision: 0, openTab: null as { tab: string; nonce: number } | null, ...overrides });
 	const events: { count: number[]; navigate: string[] } = { count: [], navigate: [] };
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
@@ -95,6 +95,18 @@ describe('HataGoes notifications (PC)', () => {
 		await flush();
 		expect(api).toHaveBeenCalledWith('hata/hatagoes/notifications/mark-all-as-read', { brand: 'hatask' });
 		expect([...target.querySelectorAll<HTMLElement>('[data-unread]')].map(row => row.dataset.unread)).toEqual(['false', 'false']);
+	});
+
+	// 利用者の指示（2026-11-18）：通知ボタンを押したときに使っていたアプリのタブで開く（シェルが openTab で知らせる）
+	test('opens on the tab the shell asks for, and switches again on each new request', async () => {
+		const { props } = await mount({ openTab: { tab: 'hatady', nonce: 1 } });
+		expect(api.mock.calls.filter(([endpoint]) => endpoint === 'hata/hatagoes/notifications/list').at(-1)?.[1]).toMatchObject({ brand: 'hatady' });
+		props.openTab = { tab: 'hataFeed', nonce: 2 };
+		await flush();
+		expect(api).toHaveBeenLastCalledWith('hata/hatagoes/notifications/list', { brand: 'hataFeed', limit: 30 });
+		props.openTab = { tab: 'hatask', nonce: 3 };
+		await flush();
+		expect(api).toHaveBeenLastCalledWith('hata/hatagoes/notifications/list', { brand: 'hatask', limit: 30 });
 	});
 
 	test('unread only hides what was read; nothing left says ぜんぶ読みました。', async () => {

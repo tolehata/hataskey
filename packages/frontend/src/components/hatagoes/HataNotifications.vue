@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 上の見出し（もどる・ロゴ）はシェル（段階6.5）。件数はシェルの通知のしるしにも使うので、ページを開いていないあいだも数える。
 -->
 <template>
-<section :class="$style.root" class="hg-new-home" :data-layout="layout" :data-motion="String(motion)" :style="rootStyle" aria-label="HataGoes の通知">
+<section :class="$style.root" class="hg-new-home" :data-layout="layout" :data-motion="String(motion)" :style="rootStyle" aria-label="Hatask の通知">
 	<div :class="$style.head">
 		<h1 :class="$style.title">Notifications<span v-if="counts" :class="$style.circ">{{ counts.all > 99 ? '99+' : counts.all }}</span></h1>
 		<template v-if="layout === 'desktop'">
@@ -79,18 +79,21 @@ import {
 } from '@/utility/hata-notifications.js';
 
 const props = withDefaults(defineProps<{
-	theme: HataLookTheme;
+	/** 旗鯖fork(2026-11-19): null のときは新しいテーマの色を置かず、外側（呼び出し元のアプリの色）を受け継ぐ */
+	theme: HataLookTheme | null;
 	layout?: HataTodayWindowLayout;
 	/** 通知ページを見ているか。見ているあいだだけ一覧を読み直す。 */
 	active?: boolean;
 	/** シェルが表に出ているか。出ているあいだは件数を数え続ける（シェルの通知のしるし用）。 */
 	pollingActive?: boolean;
 	revision?: number;
-}>(), { layout: 'desktop', active: true, pollingActive: true, revision: 0 });
+	/** 旗鯖fork(2026-11-18 利用者の指示): 通知ボタンを押したときに使っていたアプリのタブで開く。nonce が変わるたびにそのタブへ */
+	openTab?: { tab: HataNoticeTab; nonce: number } | null;
+}>(), { layout: 'desktop', active: true, pollingActive: true, revision: 0, openTab: null });
 
 const emit = defineEmits<{ count: [value: number]; navigate: [path: string] }>();
 
-const tab = ref<HataNoticeTab>('all');
+const tab = ref<HataNoticeTab>(props.openTab?.tab ?? 'all');
 const unreadOnly = ref(false);
 const rows = ref<HataNoticeRow[]>([]);
 const counts = ref<HataNoticeCounts | null>(null);
@@ -111,7 +114,7 @@ let streamTimer: number | undefined;
 let disposeStream: (() => void) | undefined;
 
 const motion = computed(() => prefer.r.animation.value && !systemReduced.value);
-const rootStyle = computed(() => hataLookVars(props.theme));
+const rootStyle = computed(() => props.theme ? hataLookVars(props.theme) : undefined);
 
 function markOf(id: HataNoticeTab): 'hatagoes' | 'hatask' | 'hatady' | 'hatafeed' {
 	return id === 'all' ? 'hatagoes' : id === 'hataFeed' ? 'hatafeed' : id;
@@ -217,6 +220,7 @@ function onStream(): void {
 }
 
 watch(tab, () => { void reload(); });
+watch(() => props.openTab?.nonce, () => { if (props.openTab) tab.value = props.openTab.tab; });
 watch(() => props.active, active => { if (active) refreshAll(); });
 watch(() => props.pollingActive, active => { if (active) void refreshCounts(); });
 watch(() => props.revision, () => { if (props.active) refreshAll(); });
@@ -269,7 +273,10 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	display: flex;
 	flex-direction: column;
 	gap: 18px;
-	background: var(--hl-bg);
+	background-color: var(--hl-bg);
+	background-image: var(--hl-bg-image, none);
+	// 段階⑤: オーロラ系統のにじみは画面に固定する（入れ子の面どうしで継ぎ目が出ない）
+	background-attachment: fixed;
 	color: var(--hl-text);
 	font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
 	font-size: 14px;
