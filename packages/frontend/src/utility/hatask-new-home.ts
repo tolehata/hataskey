@@ -367,15 +367,6 @@ export async function loadHtnRecipe(now: Date): Promise<HtnRecipe | null> {
 	return { id: recipe.id, title: recipe.title, minutes: recipe.minutes, owner: recipe.user.name || recipe.user.username };
 }
 
-/**
- * 新デザインの Hatask チュートリアルを出すか。はじめての人（旧チュートリアルも見ていない）は全部、
- * 旧チュートリアルを見終えた人（前のバージョンから来た人）には NEW LOOK を1回だけ。どちらも見たら出さない。
- */
-export function htnTourMode(settings: { tutorialDone?: unknown; newLookTourDone?: unknown }): 'fresh' | 'migrating' | null {
-	if (!settings.tutorialDone) return 'fresh';
-	return settings.newLookTourDone === true ? null : 'migrating';
-}
-
 export function htnParseKey(key: string): Date {
 	return parseKey(key);
 }
