@@ -23,6 +23,30 @@ export function hataTodayDateLabel(now: Date, withTime = true): string {
 	return withTime ? `${date} ・ ${timeFormatter.format(now)}` : date;
 }
 
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** 日本時間の暦日の通し番号（1970-01-01 が 0）。端末のタイムゾーンによらず、同じ瞬間なら同じ日。 */
+export function hataJstDayNumber(now: Date): number {
+	return Math.floor((now.getTime() + JST_OFFSET_MS) / DAY_MS);
+}
+
+export type HataTodayBackdrop = 'meadow' | 'tree';
+
+/**
+ * 旗鯖fork(2026-11-27 利用者の指示): 日付カード（今日の窓）の背景。草原と季節の木を日替わりで出す。
+ * 草原は明るいテーマのときだけ（暗いテーマはいつも季節の木）。日本時間の日付で決めるので、その日のあいだは変わらず、端末をまたいでも同じ。
+ */
+export function hataTodayBackdrop(now: Date, light: boolean): HataTodayBackdrop {
+	if (!light) return 'tree';
+	// 日の番号を整数のハッシュでかき混ぜ、いちばん上の桁で決める（ただの交互にしない）
+	let h = Math.imul(hataJstDayNumber(now) ^ 0x9e3779b9, 0x85ebca6b);
+	h ^= h >>> 13;
+	h = Math.imul(h, 0xc2b2ae35);
+	h ^= h >>> 16;
+	return h >>> 31 === 0 ? 'meadow' : 'tree';
+}
+
 /** 「、」「。」の直後で行を分ける。区切りそのものは前の行に残す。 */
 export function splitJapaneseLines(text: string): string[] {
 	const lines = text.split(/(?<=[、。])/u).map(line => line.trim()).filter(line => line !== '');

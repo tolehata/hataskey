@@ -13,6 +13,7 @@ vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
 import HatagoesTodayWindow from './HatagoesTodayWindow.vue';
 import { defaultHataCarousel } from '@/utility/hata-carousel.js';
 import type { HataCarousel, HataTodaySlide } from '@/utility/hata-carousel.js';
+import { hataTodayBackdrop } from '@/utility/hata-today-window.js';
 
 const slide = (fields: Partial<HataTodaySlide>): HataTodaySlide => ({
 	id: 's', kind: 'info', kicker: '', title: 'お知らせ', button: '', link: '', bg: 'solid', image: null, color: '#22304A', pos: 'left', blur: 0, start: null, end: null, ...fields,
@@ -122,6 +123,38 @@ describe('HataGoes today window', () => {
 		expect(target.querySelector('[data-mascot]')).toBeNull();
 	});
 
+	// 旗鯖fork(2026-11-27 利用者の指示): あいさつの背景が季節の木（既定）のときは、明るいテーマなら草原と日替わり
+	test('a tree greeting turns into the meadow on meadow days with a light theme, and keeps a veil behind the white text', async () => {
+		const day = (offset: number) => new Date(2026, 10, 15 + offset, 14, 1);
+		const offsets = Array.from({ length: 30 }, (_, i) => i);
+		const meadowDay = day(offsets.find(i => hataTodayBackdrop(day(i), true) === 'meadow')!);
+		const treeDay = day(offsets.find(i => hataTodayBackdrop(day(i), true) === 'tree')!);
+		const greeting = (target: Element) => target.querySelector<HTMLElement>('[data-today-slide="greeting"]')!;
+		const { target, state } = mount({ theme: 'sprout', now: meadowDay, carousel: carousel({ greeting: { bg: 'tree', blur: 0 }, slides: [] }) });
+		expect(greeting(target).querySelector('[data-today-meadow]')).not.toBeNull();
+		expect(greeting(target).querySelector('[data-tree]')).toBeNull();
+		// 管理者がぼかしを0にしていても、明るい草原の上の白い文字のために、文字の後ろのベールと文字の側の影は敷く
+		// 2026-11-27：灰色だとくすむので、草原の日のベールは影と同じ深い緑（data-backdrop="meadow" で色を変える）
+		expect(greeting(target).querySelector('[data-pos][aria-hidden="true"][style]')?.getAttribute('data-backdrop')).toBe('meadow');
+		expect(greeting(target).querySelector('[data-meadow-shade]')?.getAttribute('data-pos')).toBe('left');
+		state.value = { theme: 'sprout', now: treeDay, carousel: carousel({ greeting: { bg: 'tree', blur: 0 }, slides: [] }) };
+		await nextTick();
+		expect(greeting(target).querySelector('[data-today-meadow]')).toBeNull();
+		expect(greeting(target).querySelector('[data-tree]')).not.toBeNull();
+		expect(greeting(target).querySelector('[data-pos][aria-hidden="true"]')).toBeNull();
+		expect(greeting(target).querySelector('[data-meadow-shade]')).toBeNull();
+		// 暗いテーマはいつも季節の木
+		state.value = { theme: 'firefly', now: meadowDay, carousel: carousel({ greeting: { bg: 'tree' }, slides: [] }) };
+		await nextTick();
+		expect(greeting(target).querySelector('[data-today-meadow]')).toBeNull();
+		expect(greeting(target).querySelector('[data-tree]')).not.toBeNull();
+		// 管理者が単色・画像を選んでいたら、そのまま
+		state.value = { theme: 'sprout', now: meadowDay, carousel: carousel({ greeting: { bg: 'solid', color: '#4A3A24' }, slides: [] }) };
+		await nextTick();
+		expect(greeting(target).querySelector('[data-today-meadow]')).toBeNull();
+		expect(greeting(target).querySelector('[data-tree]')).toBeNull();
+	});
+
 	test('an image background without an image falls back to its colour', () => {
 		const { target } = mount({ carousel: carousel({ slides: [slide({ id: 'img', bg: 'image', image: null, color: '#2B3A2E' }), slide({ id: 'img2', bg: 'image', image: '/files/a.webp' })] }) });
 		const [, first, second] = target.querySelectorAll<HTMLElement>('[data-today-slide]');
@@ -180,6 +213,70 @@ describe('HataGoes today window', () => {
 		vi.advanceTimersByTime(9000);
 		await nextTick();
 		expect(currentDot(target)).toBe('2枚目');
+	});
+
+	// 利用者の指示（2026-11-26）：自動でどんどん前へ進み続ける（最後の次は1枚目へ巻き戻さず、前に進む）
+	test('with loop it keeps moving forward: after the last slide it slides on to a copy of the first, then lands on the real first', async () => {
+		vi.useFakeTimers();
+		const { target } = mount({ carousel: carousel({ settings: { interval: 3 } }) });
+		await nextTick();
+		const track = target.querySelector<HTMLElement>('[data-today-track]')!;
+		Object.defineProperty(track, 'clientWidth', { configurable: true, value: 600 });
+		const moves: [number, string][] = [];
+		track.scrollTo = ((options: ScrollToOptions) => { moves.push([options.left ?? 0, String(options.behavior)]); track.scrollLeft = options.left ?? 0; }) as never;
+		const ghost = target.querySelector<HTMLElement>('[data-today-ghost]')!;
+		expect(ghost.getAttribute('aria-hidden')).toBe('true');
+		expect(ghost.inert).toBe(true);
+		vi.advanceTimersByTime(9000);
+		await nextTick();
+		// 3枚（あいさつ＋お知らせ2枚）を進んだ次は、写し（4枚目の位置）へ前に進む。写しは1枚目と同じ中身
+		expect(moves.map(([left]) => left)).toEqual([600, 1200, 1800]);
+		expect(currentDot(target)).toBe('1枚目');
+		expect(ghost.textContent).toBe(target.querySelector('[data-today-slide="greeting"]')!.textContent);
+		// 写しに着いたら、見えない一瞬で本物の1枚目へ
+		track.dispatchEvent(new Event('scroll'));
+		expect(moves.at(-1)).toEqual([0, 'auto']);
+		expect(currentDot(target)).toBe('1枚目');
+		// 1枚目の前へ戻るときも巻き戻さない：写しへ移ってから最後へ
+		target.querySelector<HTMLButtonElement>('[aria-label="前へ"]')!.click();
+		await nextTick();
+		expect(moves.slice(-2).map(([left]) => left)).toEqual([1800, 1200]);
+		expect(currentDot(target)).toBe('3枚目');
+	});
+
+	// 旗鯖fork(2026-11-26 利用者の指示): 矢印は普段は隠す。マウスは乗せたとき、タブレット（指）はタップしたときだけ
+	test('the arrows are hidden on every device until a mouse hovers or a finger taps the carousel', async () => {
+		const source = (await import('node:fs')).readFileSync((await import('node:path')).resolve(process.cwd(), 'src/components/hatagoes/HatagoesTodayWindow.vue'), 'utf8');
+		const style = source.slice(source.indexOf('<style'));
+		// 隠すのは端末を問わない（メディアクエリの外）
+		const base = style.slice(0, style.indexOf('@media (hover: hover) and (pointer: fine) {'));
+		expect(base).toContain('.arrow { opacity: 0; pointer-events: none;');
+		expect(base).toContain('.root[data-touch-active] .arrow,');
+		const hover = style.slice(style.indexOf('@media (hover: hover) and (pointer: fine) {'));
+		expect(hover).toContain('.root:is(:hover, :focus-within) .arrow { opacity: 1; pointer-events: auto; }');
+	});
+
+	test('a finger tap shows the arrows for a few seconds; a mouse press does not', async () => {
+		vi.useFakeTimers();
+		const { target } = mount({ carousel: carousel() });
+		const root = target.querySelector<HTMLElement>('section')!;
+		const press = (pointerType: string) => root.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType }));
+		press('mouse');
+		await nextTick();
+		expect(root.hasAttribute('data-touch-active')).toBe(false);
+		press('touch');
+		await nextTick();
+		expect(root.hasAttribute('data-touch-active')).toBe(true);
+		vi.advanceTimersByTime(3000);
+		press('touch');
+		await nextTick();
+		// 最後のタップから数え直す
+		vi.advanceTimersByTime(3000);
+		await nextTick();
+		expect(root.hasAttribute('data-touch-active')).toBe(true);
+		vi.advanceTimersByTime(600);
+		await nextTick();
+		expect(root.hasAttribute('data-touch-active')).toBe(false);
 	});
 
 	test('without loop it stops at the last slide and the arrows stop at the ends', async () => {

@@ -11,6 +11,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:data-transition="settings.transition"
 	aria-roledescription="カルーセル"
 	aria-label="お知らせとあいさつ"
+	:data-touch-active="touchActive || undefined"
+	@pointerdown="onPointerDown"
 	@pointerenter="hovered = true"
 	@pointerleave="hovered = false"
 	@focusin="focused = true"
@@ -32,17 +34,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 			data-today-slide="greeting"
 			:data-current="String(current === 0)"
 			:inert="fade && current !== 0"
-			:style="backgroundStyle(greeting)"
+			:style="$slots.default ? undefined : backgroundStyle(greeting)"
 		>
-			<MkSeasonalTree v-if="greeting.bg === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
-			<img v-else-if="greeting.bg === 'image' && greeting.image" :class="$style.cover" :src="greeting.image" alt="" decoding="async">
-			<div v-if="greeting.blur > 0" :class="$style.veil" :data-pos="greeting.pos" :style="veilStyle(greeting.blur)" aria-hidden="true"></div>
-			<div :class="$style.greeting" :data-pos="greeting.pos">
-				<p :class="$style.date">{{ dateLabel }}</p>
-				<h1 :class="$style.hello"><span v-for="line in greetingLines" :key="line">{{ line }}</span></h1>
-				<p v-if="message" :class="$style.message">{{ message }}</p>
-			</div>
-			<div v-if="greeting.mascot && $slots.mascot" :class="$style.mascot" :data-pos="greeting.pos"><slot name="mascot"/></div>
+			<!-- 旗鯖fork: Hatask 統合の段階①b。PC の統合ホームでは1枚目に Hatask の日付カードを差し込む（キャンバス MergedPC）。 -->
+			<slot v-if="$slots.default"/>
+			<template v-else>
+				<!-- 旗鯖fork(2026-11-27 利用者の指示): 季節の木（既定）のときは、明るいテーマなら草原と日替わり。草原の日は白い文字のためにベールを必ず敷く -->
+				<MkSeasonalTree v-if="greetingBackdrop === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
+				<HataTodayMeadow v-else-if="greetingBackdrop === 'meadow'" :class="$style.tree" :animated="motion"/>
+				<img v-else-if="greeting.bg === 'image' && greeting.image" :class="$style.cover" :src="greeting.image" alt="" decoding="async">
+				<div v-if="greetingBackdrop === 'meadow'" :class="$style.meadowShade" :data-pos="greeting.pos" aria-hidden="true" data-meadow-shade></div>
+				<div v-if="greeting.blur > 0 || greetingBackdrop === 'meadow'" :class="$style.veil" :data-pos="greeting.pos" :data-backdrop="greetingBackdrop ?? undefined" :style="veilStyle(greeting.blur)" aria-hidden="true"></div>
+				<div :class="$style.greeting" :data-pos="greeting.pos">
+					<p :class="$style.date">{{ dateLabel }}</p>
+					<h1 :class="$style.hello"><span v-for="line in greetingLines" :key="line">{{ line }}</span></h1>
+					<p v-if="message" :class="$style.message">{{ message }}</p>
+				</div>
+				<div v-if="greeting.mascot && $slots.mascot" :class="$style.mascot" :data-pos="greeting.pos"><slot name="mascot"/></div>
+			</template>
 		</div>
 		<div
 			v-for="(slide, index) in showing"
@@ -72,8 +81,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				>{{ slide.button }}</a>
 			</div>
 		</div>
+		<!-- 旗鯖fork(2026-11-26 利用者の指示): 最後から1枚目へも前へ進み続ける（巻き戻さない）ための、1枚目の写し。押せず、読み上げない -->
+		<div v-if="wrapping" ref="ghostEl" :class="$style.slide" data-today-ghost aria-hidden="true" inert></div>
 	</div>
 	<template v-if="count > 1 && layout === 'desktop' && settings.arrows">
+		<!-- 旗鯖fork(2026-11-26 利用者の指示): 矢印は普段は隠す。マウスはカルーセルの上にあるとき、タブレット（指）はカルーセルをタップしたときだけ出す -->
 		<button type="button" :class="[$style.arrow, $style.prev]" aria-label="前へ" :disabled="!settings.loop && current === 0" @click="goTo(current - 1)"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
 		<button type="button" :class="[$style.arrow, $style.next]" aria-label="次へ" :disabled="!settings.loop && current === count - 1" @click="goTo(current + 1)"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
 	</template>
@@ -97,9 +109,10 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
 import type { HataCarousel, HataCarouselLook, HataTodaySlide } from '@/utility/hata-carousel.js';
 import MkSeasonalTree from '@/components/MkSeasonalTree.vue';
+import HataTodayMeadow from '@/components/hatagoes/HataTodayMeadow.vue';
 import { prefer } from '@/preferences.js';
-import { hataTodayWindowMask } from '@/utility/hata-look.js';
-import { hataTodayGreeting, hataTodayDateLabel, splitJapaneseLines } from '@/utility/hata-today-window.js';
+import { hataTodayWindowMask, isLightHataLook } from '@/utility/hata-look.js';
+import { hataTodayBackdrop, hataTodayGreeting, hataTodayDateLabel, splitJapaneseLines } from '@/utility/hata-today-window.js';
 import { defaultHataCarousel, hataCarouselHasButton, hataCarouselShowing } from '@/utility/hata-carousel.js';
 
 const props = withDefaults(defineProps<{
@@ -117,9 +130,23 @@ const emit = defineEmits<{ navigate: [href: string] }>();
 
 const fallback = defaultHataCarousel();
 const trackEl = shallowRef<HTMLElement | null>(null);
+const ghostEl = shallowRef<HTMLElement | null>(null);
 const current = ref(0);
 const hovered = ref(false);
 const focused = ref(false);
+/** 指（タブレット）でカルーセルをタップしてから、矢印を出しておく間 */
+const TOUCH_ACTIVE_MS = 3500;
+const touchActive = ref(false);
+let touchActiveTimer: number | undefined;
+
+/** 指・ペンでタップしたら矢印を出し、最後のタップから少したったら隠す（マウスは乗せている間だけ CSS で出す） */
+function onPointerDown(event: PointerEvent): void {
+	if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+	touchActive.value = true;
+	window.clearTimeout(touchActiveTimer);
+	touchActiveTimer = window.setTimeout(() => { touchActive.value = false; }, TOUCH_ACTIVE_MS);
+}
+
 const clock = ref(new Date());
 const systemReduced = ref(false);
 let media: MediaQueryList | undefined;
@@ -132,12 +159,16 @@ const greeting = computed(() => props.carousel?.greeting ?? fallback.greeting);
 const showing = computed(() => hataCarouselShowing(props.carousel?.slides ?? [], props.now ?? clock.value));
 const count = computed(() => 1 + showing.value.length);
 const fade = computed(() => settings.value.transition === 'fade');
+/** 前へ進み続ける（最後の次は1枚目・1枚目の前は最後。巻き戻さない）。滑る送り方でループするときだけ */
+const wrapping = computed(() => settings.value.loop && count.value > 1 && !fade.value);
 // 季節の木はアニメーションがオフでも表示する。止めるのは動きだけ。
 const motion = computed(() => prefer.r.animation.value && !systemReduced.value);
 const trackStyle = computed(() => {
 	const mask = hataTodayWindowMask(props.theme, props.layout);
 	return { maskImage: mask, WebkitMaskImage: mask };
 });
+/** あいさつの背景。管理者が季節の木（既定）を選んでいるときだけ日替わりにする（画像・単色はそのまま＝null） */
+const greetingBackdrop = computed(() => greeting.value.bg === 'tree' ? hataTodayBackdrop(props.now ?? clock.value, isLightHataLook(props.theme)) : null);
 const greetingLines = computed(() => hataTodayGreeting(props.now ?? clock.value, props.userName));
 const dateLabel = computed(() => hataTodayDateLabel(props.now ?? clock.value, props.layout === 'desktop'));
 
@@ -162,16 +193,47 @@ function onMediaChange() { systemReduced.value = media?.matches ?? false; }
 function onScroll() {
 	const el = trackEl.value;
 	if (fade.value || !el || el.clientWidth === 0) return;
-	current.value = Math.min(count.value - 1, Math.max(0, Math.round(el.scrollLeft / el.clientWidth)));
+	const position = el.scrollLeft / el.clientWidth;
+	// 1枚目の写しまで来たら、見えない一瞬で本物の1枚目へ戻る（手で送ったときも同じ）
+	if (wrapping.value && position >= count.value - 0.01) {
+		el.scrollTo?.({ left: 0, behavior: 'auto' });
+		current.value = 0;
+		return;
+	}
+	current.value = Math.min(count.value - 1, Math.max(0, Math.round(position)));
+}
+
+/** 1枚目の写しを今の1枚目からつくり直す（あいさつの時刻・Hatask の日付カードの中身が変わるので、送る直前に写す） */
+function refreshGhost(): void {
+	const ghost = ghostEl.value, first = trackEl.value?.firstElementChild as HTMLElement | null;
+	if (!ghost || !first || first === ghost) return;
+	ghost.replaceChildren(...[...first.childNodes].map(node => node.cloneNode(true)));
+	ghost.style.cssText = first.style.cssText;
 }
 
 function goTo(index: number) {
 	const n = count.value;
+	const el = trackEl.value;
+	const smooth = motion.value ? 'smooth' : 'auto';
+	if (wrapping.value && el && index >= n) {
+		// 最後の次：1枚目の写しへ前に進む（着いたら onScroll が本物の1枚目へ戻す）
+		refreshGhost();
+		current.value = 0;
+		el.scrollTo?.({ left: n * el.clientWidth, behavior: smooth });
+		return;
+	}
+	if (wrapping.value && el && index < 0) {
+		// 1枚目の前：見えない一瞬で写しへ移ってから、最後へ戻る向きに進む
+		refreshGhost();
+		el.scrollTo?.({ left: n * el.clientWidth, behavior: 'auto' });
+		current.value = n - 1;
+		el.scrollTo?.({ left: (n - 1) * el.clientWidth, behavior: smooth });
+		return;
+	}
 	const next = settings.value.loop ? (index + n) % n : Math.min(n - 1, Math.max(0, index));
 	current.value = next;
-	const el = trackEl.value;
 	if (fade.value || !el) return;
-	el.scrollTo?.({ left: next * el.clientWidth, behavior: motion.value ? 'smooth' : 'auto' });
+	el.scrollTo?.({ left: next * el.clientWidth, behavior: smooth });
 }
 
 // フェードのときはトラックが動かないので、横のスワイプで送る。
@@ -218,6 +280,7 @@ onBeforeUnmount(() => {
 	media?.removeEventListener?.('change', onMediaChange);
 	window.clearInterval(clockTimer);
 	window.clearTimeout(advanceTimer);
+	window.clearTimeout(touchActiveTimer);
 });
 
 defineExpose({ goTo, current });
@@ -291,6 +354,20 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 
 .cover { object-fit: cover; }
 
+// 旗鯖fork(2026-11-27): 草原は空が明るく、ベールのふちにかかる白い文字が読めなくなるので、
+// 文字の側から薄れていく影を足す（映像の今日の窓 film/scenes/mobile.ts と同じ考え方）。反対側の草原はそのまま見せる。
+.meadowShade {
+	position: absolute;
+	inset: 0;
+	// 2026-11-27 利用者の指示：灰色だと草原がくすんで見えるので、丘の色に寄せた深い緑にする。
+	// 濃さは文字の箱の中の最悪の画素で測って決めた（スマホの日付11px が 4.5:1 以上、あいさつの太字が 3:1 以上）
+	background: linear-gradient(to right, rgba(10, 34, 24, 0.66) 0%, rgba(10, 34, 24, 0.56) 45%, transparent 75%);
+	pointer-events: none;
+
+	&[data-pos='right'] { background: linear-gradient(to left, rgba(10, 34, 24, 0.66) 0%, rgba(10, 34, 24, 0.56) 45%, transparent 75%); }
+	&[data-pos='center'] { background: linear-gradient(to top, rgba(10, 34, 24, 0.66) 0%, rgba(10, 34, 24, 0.56) 50%, transparent 85%); }
+}
+
 // 文字の後ろだけを暗くぼかし、背景そのものは全体が見えるようにする。強さはスライドごと（0〜24px）。
 .veil {
 	position: absolute;
@@ -301,6 +378,9 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	-webkit-backdrop-filter: blur(var(--hg-veil-blur, 14px));
 	backdrop-filter: blur(var(--hg-veil-blur, 14px));
 	pointer-events: none;
+
+	// 旗鯖fork(2026-11-27): 草原の日は、文字の側の影（.meadowShade）と同じ深い緑に
+	&[data-backdrop='meadow'] { background: rgba(10, 34, 24, 0.56); }
 
 	&[data-pos='left'] {
 		left: 0;
@@ -503,6 +583,26 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 
 	&:disabled { opacity: 0.35; cursor: default; }
 	&:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+}
+
+/*
+旗鯖fork(2026-11-26 利用者の指示): 矢印は普段は隠す。
+・マウスで使う PC：カルーセルの上にマウスがあるとき・キーボードで中にいるとき
+・指で使うタブレット：カルーセルをタップしたとき（data-touch-active。最後のタップから 3.5 秒）
+・どの端末でも、キーボードで矢印に移ったとき（:focus-visible）
+*/
+.arrow { opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.root[data-touch-active] .arrow,
+.root:has(.arrow:focus-visible) .arrow { opacity: 1; pointer-events: auto; }
+@media (hover: hover) and (pointer: fine) {
+	.root:is(:hover, :focus-within) .arrow { opacity: 1; pointer-events: auto; }
+}
+.root:is([data-touch-active], :has(.arrow:focus-visible)) .arrow:disabled { opacity: 0.35; }
+@media (hover: hover) and (pointer: fine) {
+	.root:is(:hover, :focus-within) .arrow:disabled { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.arrow { transition: none; }
 }
 
 .prev { left: 10px; }
