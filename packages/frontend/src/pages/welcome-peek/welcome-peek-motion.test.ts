@@ -33,7 +33,7 @@ describe('welcome time and colors', () => {
 		}
 	});
 
-	test('light and dark glass retain the supplied contrast, including shorthand accents', () => {
+	test('keeps the light and dark glass colors, including shorthand accents', () => {
 		const day = createWelcomeTokens('day', '#abc');
 		const night = createWelcomeTokens('night', '#abc');
 		expect(day['--hk-accent']).toBe('rgb(170,187,204)');
@@ -41,7 +41,6 @@ describe('welcome time and colors', () => {
 		expect(day['--hk-onAccent']).toBe('#ffffff');
 		expect(night['--hk-glass']).toBe('rgba(16,18,28,.58)');
 		expect(night['--hk-onAccent']).toBe('#10131f');
-		expect(night['--hk-noteTint']).toBe('18%');
 		expect(createWelcomeTokens('day', 'red; background: url(invalid)')).toEqual(createWelcomeTokens('day', '#6ba5e3'));
 	});
 });

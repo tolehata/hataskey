@@ -65,7 +65,7 @@ watch(() => props.active, active => { if (!active) directoryOpen.value = false; 
 	height: 100%;
 	min-height: 0;
 }
-/* These quick controls are the record slot from HatagoesHome.vue. */
+/* These quick controls came from the retired HataGoes home (HatagoesHome.vue, removed in step 7). */
 .hgh-quick { display: flex; align-items: center; gap: 2px; min-width: 0; min-height: 56px; line-height: 1.35; }
 .hgh-quick button { box-sizing: border-box; min-width: 44px; min-height: 44px; border: 0; border-radius: min(var(--control-radius, 12px), 12px); background: transparent; color: var(--hgh-fg); font: inherit; cursor: pointer; }
 .hgh-quick button:focus-visible { outline: 2px solid var(--hgh-accent); outline-offset: -2px; }

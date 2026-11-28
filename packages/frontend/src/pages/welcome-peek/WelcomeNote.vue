@@ -56,7 +56,7 @@ const dateLabel = computed(() => {
 });
 </script>
 <style scoped>
-.peek-note { position: relative; padding: 10px 10px 6px; border-radius: 20px; background: color-mix(in srgb,color-mix(in srgb,var(--hk-accent) var(--hk-noteTint),var(--hk-panel)) 55%,transparent); box-shadow: 0 2px 10px color-mix(in srgb,var(--hk-fg) 5%,transparent),0 14px 36px color-mix(in srgb,var(--hk-fg) 8%,transparent); backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6); font-size: 15.75px; color: var(--hk-fg); min-width: 0; }
+.peek-note { position: relative; padding: 10px 10px 6px; font-size: 15.75px; color: var(--hk-fgStrong); min-width: 0; }
 .body { display: flex; padding-bottom: 10px; }
 .avatar { display: grid; place-items: center; flex: none; align-self: flex-start; width: 58px; height: 58px; margin: 16px 14px 0 0; border-radius: 50%; overflow: hidden; background: var(--hk-accentBg); color: var(--hk-fgStrong); font-weight: 700; font-size: 1.05em; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -64,24 +64,24 @@ const dateLabel = computed(() => {
 header { display: flex; }
 .identity { display: flex; align-items: baseline; white-space: nowrap; overflow: hidden; min-width: 0; }
 .identity b { flex-shrink: 1; margin: 0 .5em 0 0; overflow: hidden; text-overflow: ellipsis; max-width: 300px; color: var(--hk-fgStrong); }
-.identity > span { flex-shrink: 9999999; margin: 0 .5em 0 0; overflow: hidden; text-overflow: ellipsis; font-size: .95em; }
-.time { flex-shrink: 0; margin-left: auto; padding-left: 10px; font-size: .9em; color: var(--hk-accentInk); }
+.identity > span { flex-shrink: 9999999; margin: 0 .5em 0 0; overflow: hidden; text-overflow: ellipsis; font-size: .95em; color: var(--hk-fg); }
+.time { flex-shrink: 0; margin-left: auto; padding-left: 10px; font-size: .9em; color: var(--hk-fg); }
 .text { margin-top: 4px; overflow-wrap: anywhere; line-height: 1.6; text-wrap: pretty; white-space: pre-wrap; }
 .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .files > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .files img { max-width: 100%; max-height: 220px; border-radius: 12px; object-fit: contain; }
 summary { cursor: pointer; overflow-wrap: anywhere; }
 .reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.reactions button { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 0 12px; border-radius: 12px; background: color-mix(in srgb,var(--hk-panel) 55%,transparent); box-shadow: 0 1px 2px color-mix(in srgb,var(--hk-fg) 8%,transparent); }
+.reactions button { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 0 12px; border-radius: 12px; background: var(--hk-tabActiveBg); }
 .reactions img { height: 1.4em; max-width: 6em; object-fit: contain; }
 .reactions button > :last-child { margin-left: 5px; font-size: .9em; line-height: 22px; }
 .reply-count { margin-left: 8px; }
-footer { display: flex; margin: 4px 0 -2px; color: color-mix(in srgb,var(--hk-panel),var(--hk-fg) 70%); }
+footer { display: flex; margin: 4px 0 -2px; }
 button, footer a { border: 0; font: inherit; color: inherit; cursor: pointer; }
 footer button, footer a { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 8px; margin-right: 10px; border-radius: 11px; background: transparent; }
 a { color: inherit; text-decoration: none; }
 button:hover, footer a:hover { background: var(--hk-accentBg); }
-:focus-visible { outline: 2px solid var(--hk-accentInk); outline-offset: 2px; }
+.peek-note :is(a, button, summary):focus-visible { outline: 2px solid var(--hk-fgStrong); outline-offset: 2px; }
 [data-compact="true"] { font-size: 13.5px; }
 [data-compact="true"] .avatar { width: 46px; height: 46px; margin: 6px 10px 0 0; }
 </style>

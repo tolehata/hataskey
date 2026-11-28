@@ -180,9 +180,12 @@ describe('Welcome entrance panels', () => {
 		expect(appsDot.getAttribute('aria-pressed')).toBe('true');
 		expect(loginDot.getAttribute('aria-pressed')).toBe('false');
 		expect(changes.mock.calls).toEqual([[1]]);
+		// 旗鯖fork(2026-11-19): 指が触れたまま途中で止まっているあいだは決めない。離して落ち着いたら近いほうの面（iPhone の小数の位置でも決まる）
+		viewport.dispatchEvent(new Event('pointerdown'));
 		await settle(viewport, 90);
 		expect(state.modelValue).toBe(1);
-		await settle(viewport, 0);
+		viewport.dispatchEvent(new Event('pointerup'));
+		await settle(viewport, 0.4);
 		expect(state.modelValue).toBe(0);
 		expect(loginDot.getAttribute('aria-pressed')).toBe('true');
 		expect(changes.mock.calls).toEqual([[1], [0]]);
@@ -200,6 +203,7 @@ describe('Welcome entrance panels', () => {
 		expect(viewport.scrollLeft).toBe(160);
 		expect(viewport.style.scrollSnapType).toBe('');
 		expect(frames.size).toBe(0);
+		if (eventType === 'pointerdown') viewport.dispatchEvent(new Event('pointerup'));
 		await settle(viewport, 0);
 		expect(state.modelValue).toBe(0);
 	});
@@ -295,28 +299,34 @@ describe('Welcome entrance panels', () => {
 		expect(viewport.style.height).toBe('900px');
 	});
 
-	test('native swiping changes height on each scroll before selection settles and clamps overscroll', async () => {
+	// 旗鯖fork(2026-11-19 利用者の指摘): 指で動かしているあいだは高さを変えない（毎フレーム変えると下の中身が動いてガタついた）。
+	// 落ち着いたら、なめらかに（data-height-ease のあいだ CSS の transition）行き先の高さへ
+	test('native swiping keeps the height while moving, then eases to the settled panel height and selects it', async () => {
 		const { state, viewport, changes } = await mount({ mobile: true });
 		const swipe = async (left: number) => {
 			viewport.scrollLeft = left;
 			viewport.dispatchEvent(new Event('scroll'));
 			await nextTick();
 		};
+		viewport.dispatchEvent(new Event('pointerdown'));
 		await swipe(-20);
 		expect(viewport.style.height).toBe('180px');
 		await swipe(80);
-		expect(viewport.style.height).toBe('195px');
 		await swipe(160);
-		expect(viewport.style.height).toBe('210px');
-		expect(state.modelValue).toBe(0);
 		await swipe(340);
-		expect(viewport.style.height).toBe('240px');
+		expect(viewport.style.height).toBe('180px');
+		expect(state.modelValue).toBe(0);
+		viewport.dispatchEvent(new Event('pointerup'));
 		await settle(viewport, 320);
 		expect(state.modelValue).toBe(1);
 		expect(viewport.style.height).toBe('240px');
+		expect(viewport.hasAttribute('data-height-ease')).toBe(true);
+		await vi.advanceTimersByTimeAsync(400);
+		await nextTick();
+		expect(viewport.hasAttribute('data-height-ease')).toBe(false);
 		expect(frames.size).toBe(0);
 		await swipe(160);
-		expect(viewport.style.height).toBe('210px');
+		expect(viewport.style.height).toBe('240px');
 		await settle(viewport, 0);
 		expect(viewport.style.height).toBe('180px');
 		expect(changes.mock.calls).toEqual([[1], [0]]);

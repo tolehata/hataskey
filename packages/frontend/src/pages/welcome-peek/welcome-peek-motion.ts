@@ -45,13 +45,13 @@ export function createWelcomeTokens(phase: WelcomePhase, accent: string): Record
 		accent: lightAccent, accentFill: lightAccent, accentInk: lightAccent,
 		accentBg: css(mix(accent, '#ffffff', 0.45), 0.16), divider: 'rgba(255,255,255,.12)', onAccent: '#10131f',
 		tab: 'rgba(255,255,255,.4)', tabActiveBg: 'rgba(255,255,255,.1)', glass: 'rgba(16,18,28,.58)',
-		shadow: 'rgba(0,0,0,.5)', noteTint: '18%', pageBg: 'rgba(8,10,18,.97)',
+		shadow: 'rgba(0,0,0,.5)', pageBg: 'rgba(8,10,18,.97)',
 	} : {
 		bg: '#ffffff', panel: '#ffffff', fg: '#555555', fgStrong: '#2e2e2e', muted: '#6b6b6b',
 		accent: css(hex(accent)), accentFill: css(mix(accent, '#000000', 0.3)), accentInk: css(mix(accent, '#000000', 0.38)),
 		accentBg: css(hex(accent), 0.16), divider: 'rgba(0,0,0,.1)', onAccent: '#ffffff',
 		tab: 'rgba(0,0,0,.38)', tabActiveBg: 'rgba(0,0,0,.06)', glass: 'rgba(255,255,255,.62)',
-		shadow: 'rgba(0,0,0,.14)', noteTint: '8%', pageBg: 'rgba(255,255,255,.97)',
+		shadow: 'rgba(0,0,0,.14)', pageBg: 'rgba(255,255,255,.97)',
 	};
 	return Object.fromEntries(Object.entries(values).map(([name, value]) => [`--hk-${name}`, value]));
 }

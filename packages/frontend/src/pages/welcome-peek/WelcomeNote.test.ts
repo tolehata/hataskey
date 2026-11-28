@@ -1,8 +1,12 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+// @vitest-environment jsdom
+import { parse } from '@vue/compiler-sfc';
+import { parse as parseCss } from 'postcss';
 import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import WelcomeNote from './WelcomeNote.vue';
 import type { WelcomePublicNote } from '@/utility/welcome-public-notes.js';
+import noteSource from '@/components/MkNote.vue?raw';
 
 vi.mock('@@/js/config.js', () => ({ url: 'https://server.test' }));
 vi.mock('@/components/global/MkMfm.js', async () => {
@@ -24,11 +28,11 @@ function note(fields: Partial<WelcomePublicNote> = {}): WelcomePublicNote {
 	};
 }
 
-function mount(value: WelcomePublicNote) {
+function mount(value: WelcomePublicNote, parent = window.document.body) {
 	const state = reactive({ note: value, lang: 'ja' as 'ja' | 'en' });
 	const signin = vi.fn();
 	const element = window.document.createElement('div');
-	window.document.body.append(element);
+	parent.append(element);
 	const app = createApp(defineComponent({ setup: () => () => h(WelcomeNote, { ...state, onSignin: signin }) }));
 	app.mount(element);
 	cleanups.push(() => { app.unmount(); element.remove(); });
@@ -41,8 +45,51 @@ async function setDisclosure(details: HTMLDetailsElement, open: boolean) {
 	await nextTick();
 }
 
+function timelineGlassBackgrounds(article: Element): string[] {
+	const backgrounds: string[] = [];
+	const styles = parse(noteSource).descriptor.styles.filter(style => !style.module && !style.scoped);
+	for (const { content } of styles) {
+		parseCss(content).walkDecls('background', declaration => {
+			const rule = declaration.parent;
+			if (rule?.type !== 'rule' || !declaration.value.includes('--htk-glass-card-opacity')) return;
+			if (article.matches(rule.selector)) backgrounds.push(declaration.value);
+		});
+	}
+	return backgrounds;
+}
+
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
 afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
+
+test.each([['dark', 18], ['light', 8]] as const)('the %s timeline glass background leaves the welcome note untouched', (scheme, tint) => {
+	const { document } = window;
+	const html = document.documentElement;
+	const glassUi = html.classList.contains('hataGlassUi');
+	const previousScheme = html.getAttribute('data-color-scheme');
+	html.classList.add('hataGlassUi');
+	html.setAttribute('data-color-scheme', scheme);
+
+	const timeline = document.createElement('section');
+	timeline.setAttribute('data-streaming-notes', '');
+	const timelineNote = document.createElement('article');
+	timeline.append(timelineNote);
+	const welcome = document.createElement('main');
+	welcome.setAttribute('data-welcome-peek', '');
+	document.body.append(timeline, welcome);
+	const { element } = mount(note(), welcome);
+	cleanups.push(() => {
+		timeline.remove();
+		welcome.remove();
+		html.classList.toggle('hataGlassUi', glassUi);
+		if (previousScheme === null) html.removeAttribute('data-color-scheme');
+		else html.setAttribute('data-color-scheme', previousScheme);
+	});
+
+	const welcomeNote = element.querySelector('article[data-note-id]');
+	if (!welcomeNote) throw new Error('WelcomeNote must render a note article');
+	expect(timelineGlassBackgrounds(timelineNote).at(-1)).toContain(`var(--MI_THEME-accent) ${tint}%`);
+	expect(timelineGlassBackgrounds(welcomeNote)).toEqual([]);
+});
 
 describe('Welcome public note content boundaries', () => {
 	test('an empty CW still hides text and attachment sources until explicitly expanded', async () => {

@@ -5,12 +5,10 @@
 		<canvas ref="cvD" width="1280" height="800" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true"></canvas>
 
 		<div ref="vpD" class="peek-timeline" :inert="!!page" tabindex="0" :aria-label="language === 'ja' ? '公開ノート' : 'Public notes'" :style="`opacity:${v.hx.op};transform:${v.hx.down};transition:transform 560ms cubic-bezier(.22,1,.36,1),opacity 380ms ease;position:absolute;left:var(--peek-feed-left);top:0;bottom:0;width:var(--peek-feed-width);overflow-y:auto;scrollbar-width:none;padding:92px 0 230px`" @scroll.passive="v.onDeskScroll">
-			<div ref="listD" style="position:relative;display:flex;flex-direction:column;gap:12px">
+			<div ref="listD" class="peek-feed">
 				<p v-if="feedStatus !== 'ready'" class="peek-feed-status" role="status">{{ feedMessage }}</p>
-				<template v-for="(n, nIndex) in v.notes" :key="n.id ?? nIndex">
-					<div data-flow-item="1" style="transform-origin:50% 100%;will-change:transform,opacity"><WelcomeNote :note="n" :lang="language" @signin="signin"></WelcomeNote></div>
-				</template>
-				<div v-if="feedEnabled && previewMode === 'recent'" data-flow-item="1" style="transform-origin:50% 100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:var(--hk-glass);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 0 0 1px var(--hk-divider) inset">
+				<WelcomeNote v-for="note in v.notes" :key="note.id" class="peek-note-card" data-flow-item="1" :note="note" :lang="language" @signin="signin"/>
+				<div v-if="feedEnabled && previewMode === 'recent'" class="peek-age-gate" data-flow-item="1" style="transform-origin:50% 100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:var(--hk-glass);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 0 0 1px var(--hk-divider) inset">
 					<i class="ti ti-lock" style="display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:999px;background:var(--hk-accentBg);color:var(--hk-accentInk);font-size:20px"></i>
 					<span style="flex:1;min-width:0;font-size:.88rem;color:var(--hk-fgStrong)">{{ v.L.gate }}</span>
 					<button type="button" style="flex:none;min-height:40px;padding:6px 16px;border:0;border-radius:999px;background:var(--hk-accentFill);color:var(--hk-onAccent);font:inherit;font-weight:700;cursor:pointer" @click="v.openDLogin">{{ v.L.login }}</button>
@@ -119,11 +117,13 @@
 		<canvas ref="cvM" width="390" height="844" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true"></canvas>
 
 		<div ref="vpM" class="peek-timeline" :inert="!!page" tabindex="0" :aria-label="language === 'ja' ? '公開ノート' : 'Public notes'" :style="`opacity:${v.hxM.op};transform:${v.hxM.down};transition:transform 560ms cubic-bezier(.22,1,.36,1),opacity 380ms ease;position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:calc(88px + env(safe-area-inset-top)) 12px calc(308px + var(--peek-mobile-rail-bottom))`" @scroll.passive="v.onMobScroll">
-			<div ref="listM" class="peek-mobile-feed" style="position:relative;display:flex;flex-direction:column;gap:10px">
+			<div ref="listM" class="peek-feed peek-mobile-feed">
 				<p v-if="feedStatus !== 'ready'" class="peek-feed-status" role="status">{{ feedMessage }}</p>
-				<template v-for="(n, nIndex) in v.notes" :key="n.id ?? nIndex">
-					<div data-flow-item="1" style="transform-origin:50% 100%;will-change:transform,opacity"><WelcomeNote :note="n" :compact="true" :lang="language" @signin="signin"></WelcomeNote></div>
-				</template>
+				<div v-if="v.notes.length" class="peek-note-list">
+					<div v-for="(n, nIndex) in v.notes" :key="n.id ?? nIndex" class="peek-note-row" data-flow-item="1">
+						<WelcomeNote :note="n" :compact="true" :lang="language" @signin="signin"/>
+					</div>
+				</div>
 			</div>
 		</div>
 
@@ -223,7 +223,8 @@ import { sanitizeServerDescription } from '@/utility/sanitize-server-description
 import { registrationDocument } from '@/utility/registration-consent.js';
 import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
 
-type AppId = 'hatagoes' | 'hatask' | 'hatady' | 'hatafeed';
+// 旗鯖fork(2026-11-19): HataGoes は Hatask に統合したので、紹介するアプリは3つ
+type AppId = 'hatask' | 'hatady' | 'hatafeed';
 type PageId = AppId | 'fedi';
 type Popup = 'menu' | 'lang' | 'tools' | 'documents';
 const root = ref<HTMLElement>();
@@ -466,7 +467,12 @@ watch(() => notes.value[0]?.id, async (id, old) => {
 	if (list && first && typeof list.animate === 'function') {
 		animations.forEach(animation => animation.cancel());
 		const options = { duration: 1300, easing: 'cubic-bezier(.22,1,.36,1)' };
-		animations = [list.animate([{ transform: `translateY(${-first.offsetHeight - (mobile.value ? 10 : 12)}px)` }, { transform: 'translateY(0)' }], options), first.animate([{ opacity: 0, transform: 'translateY(-28px) scale(.95)' }, { opacity: 1, transform: 'none' }], options)];
+		const next = first.nextElementSibling;
+		const distance = next instanceof HTMLElement ? next.offsetTop - first.offsetTop : first.offsetHeight;
+		animations = [
+			list.animate([{ transform: `translateY(${-distance}px)` }, { transform: 'translateY(0)' }], options),
+			first.animate([{ opacity: 0, transform: 'translateY(-28px) scale(.95)' }, { opacity: 1, transform: 'none' }], options),
+		];
 	}
 });
 
@@ -499,7 +505,7 @@ const v = computed(() => {
 	} : {
 		login: 'ログイン', join: instance.registrationClosed ? '新規受付停止中' : '参加する', tools: 'Hataskey Appsを見てみる', toTop: '一番上へ戻る', gate: '6時間より前のノートはログインすると読めます', language: '言語', chooseLang: '言語を選択', github: 'GitHubでHataskeyを見る', about: 'Hataskeyと連合について', serverMenu: 'サーバーメニュー', federated: '連合しているサーバー', active: 'アクティブ人数(7日平均)', members: 'サーバー人数', unit: '人',
 	};
-	const apps = ([['hatagoes', 'HataGoes'], ['hatask', 'Hatask'], ['hatady', 'Hatady'], ['hatafeed', 'HataFeed']] as const).map(([id, name]) => ({ id, name, openD: (event: MouseEvent) => openPage(id, event), openM: (event: MouseEvent) => openPage(id, event) }));
+	const apps = ([['hatask', 'Hatask'], ['hatady', 'Hatady'], ['hatafeed', 'HataFeed']] as const).map(([id, name]) => ({ id, name, openD: (event: MouseEvent) => openPage(id, event), openM: (event: MouseEvent) => openPage(id, event) }));
 	const pg = { op: page.value ? 1 : 0, pe: page.value ? 'auto' : 'none', clip: page.value ? 'inset(0px 0px 0px 0px round 0px)' : origin.value,
 														tr: !motion.value ? 'none' : page.value ? 'clip-path 560ms cubic-bezier(.22,1,.36,1),opacity 140ms ease' : snap.value ? 'none' : 'clip-path 460ms cubic-bezier(.4,0,.2,1),opacity 180ms ease 300ms',
 														fedi: lastPage.value === 'fedi', fediOn: page.value === 'fedi', appOn: !!page.value && page.value !== 'fedi', isApp: !!lastPage.value && lastPage.value !== 'fedi', app: (lastPage.value && lastPage.value !== 'fedi' ? lastPage.value : 'hatask') as AppId,
@@ -514,7 +520,7 @@ const v = computed(() => {
 	const back = item('back', 'arrow-left', '戻る', 'Back', () => togglePopup('menu'));
 	let menu = [route('info', 'info-circle', 'サーバー情報', 'Server info', '/about'), route('emojis', 'icons', 'カスタム絵文字', 'Custom emoji', '/about#emojis'), route('charts', 'chart-line', 'チャート', 'Charts', '/about#charts'), divider('d1'), route('ads', 'ad', '広告', 'Ads', '/ads'), item('tools', 'tool', 'ツール', 'Tools', () => togglePopup('tools'), true), divider('d2'), route('contact', 'help-circle', 'お問い合わせ', 'Contact', '/contact'), divider('d3'), item('documents', 'bulb', 'ドキュメント', 'Documents', () => togglePopup('documents'), true), route('about', 'info-square-rounded', 'Hataskeyについて', 'About Hataskey', '/about-misskey')];
 	if (lastPopup.value === 'tools') menu = [back, route('scratchpad', 'terminal-2', 'スクラッチパッド', 'Scratchpad', '/scratchpad'), route('api', 'terminal-2', 'API Console', 'API Console', '/api-console'), route('cookies', 'cookie', '🍪👈', '🍪👈', '/clicker')];
-	if (lastPopup.value === 'documents') menu = [back, route('docs', 'bulb', 'ドキュメント', 'Documentation', '/hata-docs'), route('mfc', 'help-circle', 'MFCチートシート', 'MFC cheat sheet', '/mfc-cheat-sheet'), route('shortcuts', 'keyboard', 'ショートカット一覧', 'Keyboard shortcuts', '/keyboard-shortcuts')];
+	if (lastPopup.value === 'documents') menu = [back, route('mfc', 'help-circle', 'MFCチートシート', 'MFC cheat sheet', '/mfc-cheat-sheet'), route('shortcuts', 'keyboard', 'ショートカット一覧', 'Keyboard shortcuts', '/keyboard-shortcuts')];
 	if (lastPopup.value === 'menu') {
 		const links = [
 			{ id: 'terms', url: instance.tosUrl, label: i18n.ts.termsOfService, icon: 'notebook' },

@@ -8,14 +8,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<template v-if="v.showTile">
 		<span :style="`display:inline-block;flex:none;width:${v.px};height:${v.px};border-radius:25%;overflow:hidden;background:${v.tile}`">
 			<svg aria-hidden="true" viewBox="0 0 100 100" width="100%" height="100%" style="display:block">
-				<template v-if="v.isGoes">
-					<g>
-						<rect x="19" y="16" width="8" height="70" rx="4" fill="#fff7f2"></rect>
-						<polygon points="31,21 58.414,36 31,36" fill="#fff7f2" stroke="#fff7f2" stroke-width="3" stroke-linejoin="round"></polygon>
-						<polygon points="31,43 71.207,43 84,50 71.207,57 31,57" fill="#f2a04b" stroke="#f2a04b" stroke-width="3" stroke-linejoin="round"></polygon>
-						<polygon points="31,64 58.414,64 31,79" fill="#fff7f2" stroke="#fff7f2" stroke-width="3" stroke-linejoin="round"></polygon>
-					</g>
-				</template>
 				<template v-if="v.isTask">
 					<g>
 						<rect x="20" y="18" width="7" height="66" rx="3.5" fill="#2b1f2c"></rect>
@@ -64,21 +56,21 @@ const props = withDefaults(defineProps<{
 	showName?: boolean;
 	fontSize?: number;
 	dark?: boolean;
-}>(), { app: 'hatagoes', size: 36, showName: false, dark: false });
+}>(), { app: 'hatask', size: 36, showName: false, dark: false });
 const names = {
-	hatagoes: ['Hata', 'Goes', '#c23a62'],
 	hatask: ['Ha', 'task', '#8a6200'],
 	hatady: ['Ha', 'tady', '#1d7457'],
 	hatafeed: ['Hata', 'Feed', '#2c64a0'],
 } as const;
-const tiles = { hatagoes: '#e0567a', hatask: '#f6cf4a', hatady: '#9fdcc4', hatafeed: '#b9d7f2' };
+// 旗鯖fork(2026-11-19): HataGoes は Hatask に統合したのでマークを外した
+const tiles = { hatask: '#f6cf4a', hatady: '#9fdcc4', hatafeed: '#b9d7f2' };
 const v = computed(() => {
-	const app = Object.hasOwn(names, props.app) ? props.app as WelcomeAppId : 'hatagoes';
+	const app = Object.hasOwn(names, props.app) ? props.app as WelcomeAppId : 'hatask';
 	const name = names[app];
 	return {
 		px: `${props.size}px`, showTile: props.size > 0,
 		fontPx: `${Math.round(props.fontSize ?? props.size * 0.62)}px`, tile: tiles[app],
-		isGoes: app === 'hatagoes', isTask: app === 'hatask', isDy: app === 'hatady', isFeed: app === 'hatafeed',
+		isTask: app === 'hatask', isDy: app === 'hatady', isFeed: app === 'hatafeed',
 		showName: props.showName, head: name[0], tail: name[1],
 		headColor: props.dark ? '#ffffff' : '#2b1f2c', tailColor: props.dark ? '#ffffff' : name[2],
 	};

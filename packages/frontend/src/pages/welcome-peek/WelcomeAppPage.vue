@@ -17,12 +17,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<div ref="mockWrap" class="previewStage">
 		<small style="flex:none;display:flex;align-items:center;gap:6px;color:var(--hk-muted)"><i class="ti ti-hand-click" style="font-size:16px"></i>{{ v.L.hint }}</small>
-		<div ref="previewFrame" class="previewPalette" :data-home="v.isHome" :data-hatask-theme="v.isHome ? v.homeTheme : undefined" :data-hatask-mode="v.isHome ? v.dark ? 'dark' : 'light' : undefined" :style="v.palette">
+		<div ref="previewFrame" class="previewPalette" :data-home="v.isHome" :data-hatask-theme="v.isHome ? v.homeTheme : undefined" :data-hatask-mode="v.isHome ? v.sampleDark ? 'dark' : 'light' : undefined" :style="v.palette">
 			<div :style="`zoom:${v.zoom};width:${v.m.inner};height:${v.m.height};position:relative;display:flex;flex-direction:column;background:var(--bg-image,none),var(--bg);color:var(--fg);font-size:14px;line-height:1.55;transition:background 300ms ease,color 300ms ease`">
 				<header class="previewShellHeader" :data-home="v.isHome" :data-narrow="v.narrow" :data-tablet="v.homeTablet" :style="`flex:none;display:grid;grid-template-columns:${v.m.headCols};align-items:center;gap:8px;padding:${v.m.headPad}`">
 					<div style="display:flex;align-items:center;gap:4px;min-width:0">
-						<button type="button" aria-label="終了" title="HataGoesを終了" style="flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--f2);font-size:20px;cursor:pointer" @click="v.back"><i class="ti ti-x"></i></button>
-						<button type="button" :style="`display:flex;align-items:center;gap:7px;min-height:44px;padding:0;border:0;background:transparent;color:var(--fg);font-family:'HkBrand',Righteous,sans-serif;font-size:${v.m.brandSize};white-space:nowrap;cursor:pointer`" @click="v.goHome"><HataAppLogo :app="v.brandApp" :size="v.narrow ? 28 : 24" :monochrome="v.dark"/><HataAppWordmark :app="v.brandApp" :onDark="v.dark"/></button>
+						<button type="button" aria-label="終了" title="Hataskを閉じる" style="flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--f2);font-size:20px;cursor:pointer" @click="v.back"><i class="ti ti-x"></i></button>
+						<button type="button" :style="`display:flex;align-items:center;gap:7px;min-height:44px;padding:0;border:0;background:transparent;color:var(--fg);font-family:'HkBrand',Righteous,sans-serif;font-size:${v.m.brandSize};white-space:nowrap;cursor:pointer`" @click="v.goHome"><HataAppLogo :app="v.brandApp" :size="v.narrow ? 28 : 24" :monochrome="v.sampleDark"/><HataAppWordmark :app="v.brandApp" :onDark="v.sampleDark"/></button>
 					</div>
 					<template v-if="v.wide">
 						<nav style="display:flex;align-items:center;gap:4px;padding:5px;border:1px solid var(--rule);border-radius:min(var(--kr),30px);background:var(--sf);box-shadow:var(--sh)">
@@ -41,7 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div :style="`flex:none;display:grid;grid-template-rows:${v.settingsRows};transition:grid-template-rows 360ms cubic-bezier(.22,1,.36,1)`">
 					<div :inert="!v.settingsOpen || v.isHatady || v.isHatafeed" style="min-height:0;overflow:hidden">
 						<div :style="`display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:${v.m.setMargin};padding:10px 14px;border:1px solid var(--rule);border-radius:var(--cr);background:var(--sf)`">
-							<strong style="margin-right:6px;font-size:12px">{{ v.isHome ? 'ホーム専用テーマ' : 'Hataskのテーマ' }}</strong>
+							<strong style="margin-right:6px;font-size:12px">Hataskのテーマ</strong>
 							<template v-for="(tm, tmIndex) in v.themes" :key="tmIndex"><button type="button" :aria-pressed="tm.on" :style="`display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 8px;border:1.5px solid ${tm.border};border-radius:999px;background:transparent;color:var(--fg);font:inherit;font-size:12px;font-weight:700;cursor:pointer`" @click="tm.pick"><span :style="`width:16px;height:16px;border-radius:999px;background:${tm.color}`"></span>{{ tm.name }}</button></template>
 						</div>
 					</div>
@@ -217,7 +217,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<template v-if="v.narrow">
 					<nav class="previewMobileNav" :data-home="v.isHome" :style="`position:${v.isHome ? 'relative' : 'absolute'};left:${v.isHome ? 'auto' : '12px'};right:${v.isHome ? 'auto' : '12px'};bottom:${v.isHome ? 'auto' : '12px'};margin:${v.isHome ? '8px 12px 10px' : '0'};flex:none;display:flex;align-items:center;justify-content:space-around;gap:4px;padding:5px;border:1px solid var(--rule);border-radius:min(var(--kr),30px);background:var(--sf);box-shadow:var(--sh)`">
-						<template v-for="(bn, bnIndex) in v.bottomNav" :key="bnIndex"><button type="button" :aria-label="bn.label" :aria-pressed="bn.on" :style="`flex:1;display:grid;place-items:center;min-height:48px;padding:0;border:0;border-radius:min(var(--kr),999px);background:${bn.bg};color:${bn.fg};font-size:22px;cursor:pointer;transition:background-color 260ms cubic-bezier(.22,1,.36,1)`" @click="bn.pick"><template v-if="bn.isApp"><HataAppLogo bare :app="bn.mark" :size="v.isHome || bn.on ? 28 : 32"/><span v-if="v.isHome || bn.on" class="previewDockLabel"><template v-if="bn.mark === 'hatagoes'">ホーム</template><HataAppWordmark v-else :app="bn.mark" inheritColor/></span></template><template v-if="bn.isPlus"><span style="display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--ac);color:var(--oa)"><i class="ti ti-plus"></i></span></template></button></template>
+						<template v-for="(bn, bnIndex) in v.bottomNav" :key="bnIndex"><button type="button" :aria-label="bn.label" :aria-pressed="bn.on" :style="`flex:1;display:grid;place-items:center;min-height:48px;padding:0;border:0;border-radius:min(var(--kr),999px);background:${bn.bg};color:${bn.fg};font-size:22px;cursor:pointer;transition:background-color 260ms cubic-bezier(.22,1,.36,1)`" @click="bn.pick"><template v-if="bn.isApp"><HataAppLogo bare :app="bn.mark" :size="v.isHome || bn.on ? 28 : 32"/><span v-if="v.isHome || bn.on" class="previewDockLabel"><template v-if="bn.text">{{ bn.text }}</template><HataAppWordmark v-else :app="bn.mark" inheritColor/></span></template><template v-if="bn.isIcon"><i :class="bn.icon" aria-hidden="true"></i><span v-if="v.isHome || bn.on" class="previewDockLabel">{{ bn.label }}</span></template><template v-if="bn.isPlus"><span style="display:grid;place-items:center;width:40px;height:40px;border-radius:999px;background:var(--ac);color:var(--oa)"><i class="ti ti-plus"></i></span></template></button></template>
 					</nav>
 				</template>
 			</div>
@@ -282,19 +282,6 @@ const { model: v, root, heading, mockWrap, previewFrame, scroller } = useWelcome
 	--sh: var(--shadow);
 	--fh: var(--htk-font-head, 'HkHead', sans-serif);
 }
-/* HataGoes owns its Akatsuki palette; Hatask's independent preview stays unchanged. */
-.previewPalette[data-home="true"][data-hatask-theme="akatsuki"] {
-	--bg: #fff3ec; --bg-image: linear-gradient(135deg, #ffede2, #f4effc);
-	--surface: #fffaf7; --fg: #2b1f2c; --rule: #ead8df;
-	--accent: #b02e56; --accent-ink: #b02e56; --fg-2: #66525d; --fg-3: #806c75;
-	--on-accent: #fff; --card-radius: 24px; --case-radius: 999px; --control-radius: 999px;
-	--shadow: 0 20px 40px -28px #5a32468c;
-}
-.previewPalette[data-home="true"][data-hatask-theme="akatsuki"][data-hatask-mode="dark"] {
-	--bg: #211825; --bg-image: linear-gradient(135deg, #35212c, #211825);
-	--surface: #302035; --fg: #f6ecf3; --fg-2: #d8c0d0; --fg-3: #bda3b4;
-	--rule: #654052; --accent: #ff7fa3; --accent-ink: #ff7fa3; --on-accent: #211825;
-}
 .previewShellHeader[data-home="true"][data-tablet="true"] > nav { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
 .previewShellHeader[data-home="true"][data-tablet="true"] > div:last-child { grid-column: 2; grid-row: 1; }
 .previewShellHeader[data-home="true"][data-narrow="true"] > div:first-child { gap: 2px !important; }
@@ -316,6 +303,11 @@ const { model: v, root, heading, mockWrap, previewFrame, scroller } = useWelcome
 	max-width: 1180px;
 	margin: 0 auto;
 	color: var(--hk-fg);
+}
+/* 旗鯖fork(2026-11-19 利用者の指摘): iPhone の Safari（ツールバーで画面が低い）では見本が 256px まで縮んで、ほぼ操作できなかった。
+   スマホの幅では見本に見える高さの 76%（480〜720px）を取り、ページを縦にスクロールする */
+@media (max-width: 700px) {
+	.welcomeAppPreview { height: auto; min-height: 100%; grid-template-rows: auto auto minmax(clamp(480px, 76svh, 720px), 1fr) auto; }
 }
 .previewStage {
 	display: flex;

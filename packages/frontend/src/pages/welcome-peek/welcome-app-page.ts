@@ -6,18 +6,25 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import type { HatagoesHomeData } from '@/utility/hatagoes-home.js';
+import { fallbackHataLook, HATA_LOOK_BLENDS, HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
 
-export type WelcomeAppId = 'hatagoes' | 'hatask' | 'hatady' | 'hatafeed';
-type PreviewView = 'home' | Exclude<WelcomeAppId, 'hatagoes'>;
+// 旗鯖fork(2026-11-19): HataGoes は Hatask に統合したので、紹介するアプリは3つ。Hatask の見本は Today のホーム（view 'home'）から始まり、
+// Apps からカレンダー・ToDo などの画面（view 'hatask'）へ進む
+export type WelcomeAppId = 'hatask' | 'hatady' | 'hatafeed';
+type PreviewView = 'home' | WelcomeAppId;
 type PaneId = 'calendar' | 'todo' | 'mood' | 'meal' | 'flower';
 type RitualId = 'mood' | 'meal' | 'todo' | 'water' | 'reading';
+// 見本で選べるテーマ（夜・昼・墨・苔・ラテ・ソーダの6つ）
+const SAMPLE_LOOKS: readonly HataLookTheme[] = ['night', 'day', 'sumi', 'koke', 'latte', 'soda'];
 type PreviewPalette = {
 	bg: string; surface: string; fg: string; fg2: string; rule: string;
 	accent: string; accentInk: string; onAccent: string; accent2: string;
 	shadow: string; cardR: string; caseR: string; fontHead: string;
 };
 type PreviewState = {
-	view: PreviewView | null; theme: number; homeTheme: number; settings: boolean;
+	// theme: SAMPLE_LOOKS の何番目か。null は「まだ選んでいない」（ページの明暗に合わせて昼・夜）
+	view: PreviewView | null; theme: number | null; settings: boolean;
 	done: Record<number, boolean>; mood: number; meals: Record<number, boolean>;
 	watered: boolean; readOnce: boolean; open: RitualId | null;
 	taskTab: number; focus: PaneId | null; hyTab: number; feedTab: number;
@@ -30,7 +37,7 @@ type PreviewProps = {
 // The supplied interactive sample is isolated from account data and never writes to an API.
 export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () => void) {
 	const state = reactive<PreviewState>({
-		view: null, theme: 0, homeTheme: 0, settings: false, done: { 2: true }, mood: 0,
+		view: null, theme: null, settings: false, done: { 2: true }, mood: 0,
 		meals: { 0: true }, watered: false, readOnce: false, open: null,
 		taskTab: 0, focus: null, hyTab: 0, feedTab: 0, rec: 0, added: 0, agreed: {}, w: 0, previewHeight: 0, contentWidth: 0, contentHeight: 0,
 	});
@@ -168,32 +175,34 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 
 	const model = computed(() => {
 		const s = state, dark = !!props.dark, en = (props.lang ?? 'ja') === 'en';
-		const pApp = props.app ?? 'hatagoes';
-		const view = s.view ?? (pApp === 'hatagoes' ? 'home' : pApp);
+		const pApp = props.app ?? 'hatask';
+		const view = s.view ?? (pApp === 'hatask' ? 'home' : pApp);
 		const isHome = view === 'home';
-		const brandApp: WelcomeAppId = view === 'home' ? 'hatagoes' : view;
-		const names = { hatagoes: 'HataGoes', hatask: 'Hatask', hatady: 'Hatady', hatafeed: 'HataFeed' };
+		const brandApp: WelcomeAppId = view === 'home' ? 'hatask' : view;
+		const names = { hatask: 'Hatask', hatady: 'Hatady', hatafeed: 'HataFeed' };
 		const F = (icon, title, body) => ({ icon: 'ti ti-' + icon, title, body });
 		const C = en ? {
-			hatagoes: { ver: '', title: 'Every Hataskey app starts here', lead: 'Access Hatask, Hatady, HataFeed and every other Hataskey app. Check your plans and records, then open the app you need',
-															feats: [F('home', 'Home', '“Today’s log” shows five daily records: mood, meals, to-dos, watering and reading.'), F('apps', 'All apps and the + menu', 'Find any screen under “All App” and pin up to eight items to the + menu.'), F('search', 'Search across apps', 'Look up plans, to-dos, books, records and issues in one search.'), F('settings', 'Settings', 'Choose a home theme and which cards appear, and in what order.')] },
-			hatask: { ver: 'v3.1', title: 'Plans and daily logs, from one home.', lead: 'Schedule, to-dos, mood, meals and flowers. Keep your usual layout and tidy your day in the theme you like.',
-													feats: [F('calendar-event', 'Schedule & to-dos', 'Today’s plans and tasks sit side by side.'), F('mood-smile', 'Mood & meals', 'Log how you feel and what you ate: morning, noon and night.'), F('flower', 'Flowers', 'Water your flower and watch it grow.'), F('palette', 'Six themes', 'Switch the look of the whole app in one tap.')] },
+			hatask: { ver: 'v3.1', title: 'Plans, daily logs and every app, from one home.', lead: 'See your schedule, to-dos, mood, meals and flowers on the Today home. Hatady, HataFeed and every other Hataskey app open from here too.',
+				feats: [F('home', 'Today', '“Today’s log” shows five daily records: mood, meals, to-dos, watering and reading.'), F('calendar-event', 'Schedule & to-dos', 'Today’s plans and tasks sit side by side.'), F('mood-smile', 'Mood, meals & flowers', 'Log how you feel and what you ate, and water your flower.'), F('apps', 'Apps and the + menu', 'Find any screen under “Apps” and pin the ones you use to the + menu.')] },
+			// 旗鯖fork(2026-11-19 利用者の指摘): Apps のタブ（カレンダー・ToDo などの画面）に切り替えたときの説明
+			apps: { ver: '', title: 'Every Hatask screen, from Apps.', lead: 'Calendar, to-dos, mood, meals and flowers. Open a screen from Apps to plan and log in detail.',
+				feats: [F('calendar', 'Calendar', 'See the month, week or day and add plans.'), F('checkbox', 'To-dos', 'Sort tasks by folder and tick them off.'), F('mood-smile', 'Mood & meals', 'Look back on your mood and meals by day.'), F('flower', 'Flowers', 'Water your flower and collect the ones that bloom.')] },
 			hatady: { ver: 'v2', title: 'Study, hobbies, everyday things. Kept at your own pace.', lead: 'Study and reading, films, games, exercise, work. Look back at records and collections from the home.',
 													feats: [F('clock', 'Records', 'Log what you did in minutes, by category.'), F('books', 'Collections', 'Shelve books and titles as “reading” or “finished”.'), F('home', 'Home', 'Recent records and collections on one screen.'), F('users', 'Community', 'See what other members logged today.')] },
 			hatafeed: { ver: 'v3', title: 'Watch what you reported get fixed.', lead: 'Bugs, requests and emoji applications. Check planned improvements, results and issue threads.',
 															feats: [F('message-report', 'Bugs & requests', 'Post an issue and agree with others’.'), F('route', 'Roadmap', 'Each issue shows its status: in progress, planned or solved.'), F('mood-plus', 'Emoji applications', 'See the result and how many you have left.'), F('messages', 'Threads', 'Talk with the admin inside the issue.')] },
 		} : {
-			hatagoes: { ver: '', title: 'すべてのHataskeyアプリへ、ここから', lead: 'Hatask・Hatady・HataFeedをはじめ、Hataskeyのアプリ群にアクセスできます。予定や記録を確認し、使いたいアプリへ進めます',
-															feats: [F('home', 'ホーム', '「きょうの記録」で、\n各種記録状況が分かります'), F('apps', 'アプリ一覧と＋メニュー', '「すべての App」から画面を探せます。よく使う項目は＋メニューに8件まで追加できます。'), F('search', '横断検索', '予定やToDo、本、記録、イシューなどをまとめて検索できます。'), F('settings', '設定', 'ホームのテーマと、\nカードの表示・並び順を選べます。')] },
-			hatask: { ver: 'v3.1', title: '予定も、日々の記録も。ひとつのホームから。', lead: '予定・ToDo・きもち・ごはん・おはな。いつもの配置のまま、好きなテーマで一日を整えます。',
-													feats: [F('calendar-event', '予定とToDo', '今日の予定とやることが、並んで表示されます。'), F('mood-smile', 'きもち・ごはん', 'その日の気分と、朝・昼・夜の食事を記録できます。'), F('flower', 'おはな', '水をあげて、おはなの育ち具合を確認できます。'), F('palette', '6つのテーマ', '暁・苔・季・花信・刷・ハタキュ。ワンタップで切り替え。')] },
+			hatask: { ver: 'v3.1', title: '予定も、日々の記録も、アプリへの入口も。ひとつのホームから。', lead: 'Today のホームで、予定・ToDo・きもち・ごはん・おはなを見渡せます。Hatady・HataFeed や Hataskey のアプリへも、ここから進めます。',
+				feats: [F('home', 'Today', '「きょうの記録」で、\n各種記録状況が分かります'), F('calendar-event', '予定とToDo', '今日の予定とやることが、並んで表示されます。'), F('mood-smile', 'きもち・ごはん・おはな', 'その日の気分と食事を記録して、おはなを育てられます。'), F('apps', 'Apps と＋メニュー', '「Apps」から画面を探せます。よく使う項目は＋メニューに追加できます。')] },
+			apps: { ver: '', title: 'Apps から、いつもの画面へ。', lead: 'カレンダー・ToDo・きもち・ごはん・おはな。Apps から画面を開いて、予定や記録をくわしく整えられます。',
+				feats: [F('calendar', 'カレンダー', '月・週・日で予定を見て、そのまま追加できます。'), F('checkbox', 'ToDo', 'フォルダで分けて、終わったらチェック。'), F('mood-smile', 'きもち・ごはん', 'その日の気分と食事を、日ごとに振り返れます。'), F('flower', 'おはな', '水をあげて、咲いたおはなを集められます。')] },
 			hatady: { ver: 'v2', title: '学びも、趣味も、日々のことも。自分のペースで、残していく。', lead: '勉強・読書、映画、ゲーム、運動、作業。ホームから、記録やコレクションを振り返れます。',
 													feats: [F('clock', '記録', 'やったことを、種類ごとに分単位で残せます。'), F('books', 'コレクション', '本や作品を「読書中」「読了」などで整理できます。'), F('home', 'ホーム', '最近の記録とコレクションを1画面で振り返れます。'), F('users', 'コミュニティ', 'ほかの人の今日の記録が見えます。')] },
 			hatafeed: { ver: 'v3', title: '言ったことが、直っていくのが見える。', lead: '不具合も要望も絵文字申請も。改善予定、申請の結果、イシューの会話を確認できます。',
 															feats: [F('message-report', '不具合・要望', 'イシューを投稿し、ほかの人の要望に賛成できます。'), F('route', '改善予定', '「対応中」「予定」「解決」の状態がイシューごとに分かります。'), F('mood-plus', '絵文字申請', '申請の結果と、残り回数を確認できます。'), F('messages', 'イシューの会話', '管理者とのやり取りは、そのイシューの中で。')] },
 		};
-		const c = C[brandApp];
+		const copyKey = view === 'hatask' ? 'apps' : brandApp;
+		const c = C[copyKey];
 		const segs = (text: string) => en ? (text.match(/\S+\s*|\s+/g) ?? [text]) : (text.match(/[^、。]+[、。]?/g) ?? [text]);
 
 		const narrow = s.w > 0 && (isHome ? s.w <= 850 : s.w < 700), wide = !narrow;
@@ -220,53 +229,66 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 		const homeWidth = Math.max(0, (s.contentWidth || s.w || 1100) - 24);
 		const homeHeight = Math.max(0, (s.contentHeight || outerH - (narrow ? 56 + 78 : homeTablet ? 132 : 78)) - 24);
 
-		const SHORT = { hatagoes: ['すべてのHataskeyアプリへ', 'ここから、使いたいアプリにアクセスできます'], hatask: ['予定も記録も、ひとつで。', '予定・ToDo・きもち・ごはん・おはな。'], hatady: ['学びも趣味も、マイペースに。', '記録とコレクションを振り返れます。'], hatafeed: ['直っていくのが、見える。', '不具合・要望・絵文字申請をまとめて。'] };
-		const short = narrow && !en ? SHORT[brandApp] : null;
+		const SHORT = { hatask: ['予定も記録も、ここから。', 'Today・ToDo・きもち・ごはん・おはな。'], apps: ['Apps から、いつもの画面へ。', 'カレンダー・ToDo・きもち・ごはん・おはな。'], hatady: ['学びも趣味も、マイペースに。', '記録とコレクションを振り返れます。'], hatafeed: ['直っていくのが、見える。', '不具合・要望・絵文字申請をまとめて。'] };
+		const short = narrow && !en ? SHORT[copyKey] : null;
 		const title = (short ? short[0] : c.title).replace(/[。.]+$/, '');
 		const lead = (short ? short[1] : c.lead).replace(/[。.]+$/, '');
 		const titleMotion = brandApp === 'hatady' ? 'stretch' : brandApp === 'hatafeed' ? 'scatter' : 'wipe';
-		const maru = '\'Zen Maru Gothic\',\'HkHead\',sans-serif';
-		const T: Array<[string, string, PreviewPalette, Partial<PreviewPalette>]> = [
-			['暁', '#b02e56', { bg: '#fff3ec', surface: '#fff7f2', fg: '#2b1f2c', fg2: '#6b5560', rule: '#e9d4d8', accent: '#b02e56', accentInk: '#b02e56', onAccent: '#ffffff', accent2: '#ffb36b', shadow: '0 2px 6px #50324618', cardR: '24px', caseR: '28px', fontHead: maru },
-				{ bg: 'linear-gradient(135deg,#4e2836,#1b1424,#291c33)', surface: '#302035', fg: '#f6ecf3', fg2: '#c8b5c6', rule: 'rgba(255,255,255,.18)', accent: '#ff7fa3', accentInk: '#ff7fa3', onAccent: '#26101c', shadow: '0 20px 40px -28px rgba(0,0,0,.8)' }],
-			['苔', '#486642', { bg: '#e7eee2', surface: '#f8fbf4', fg: '#203326', fg2: '#4c6149', rule: '#c6d3bd', accent: '#486642', accentInk: '#486642', onAccent: '#ffffff', accent2: '#d5dfba', shadow: '0 2px 8px #30432a08,0 12px 32px -20px #30432a24', cardR: '24px', caseR: '999px', fontHead: maru },
-				{ bg: '#142018', surface: '#213025', fg: '#edf3e7', fg2: '#c0ceba', rule: '#425640', accent: '#accb99', accentInk: '#b9d8a6', onAccent: '#172513', accent2: '#c1cc96', shadow: '0 2px 8px #0002,0 12px 32px -20px #0006' }],
-			['季', '#8a3d1f', { bg: '#f4f1ea', surface: '#fffdf8', fg: '#211d18', fg2: '#5f574c', rule: '#d7cfbf', accent: '#8a3d1f', accentInk: '#8a3d1f', onAccent: '#ffffff', accent2: '#e8cd9e', shadow: '0 2px 0 #d8cfbf55,0 12px 32px -28px #4936214d', cardR: '6px', caseR: '8px', fontHead: '\'Shippori Mincho B1\',\'Hiragino Mincho ProN\',serif' },
-				{ bg: '#17140f', surface: '#242018', fg: '#f1ece1', fg2: '#c3b9a8', rule: '#463e31', accent: '#e0966a', accentInk: '#e8aa83', onAccent: '#21170f', accent2: '#d4bc8b', shadow: '0 2px 0 #0004,0 12px 30px -26px #0008' }],
-			['花信', '#ff6b4a', { bg: '#fff5e6', surface: '#fffdf7', fg: '#25201c', fg2: '#5f574c', rule: '#dacaba', accent: '#ff6b4a', accentInk: '#a3331d', onAccent: '#25201c', accent2: '#ffc23c', shadow: 'inset 0 0 0 1px #25201c,3px 4px 0 #25201c1f', cardR: '22px', caseR: '24px', fontHead: maru },
-				{ bg: '#1b1726', surface: '#292231', fg: '#fbf3e6', fg2: '#c7bcd2', rule: '#534252', accent: '#ff9274', accentInk: '#ffad94', onAccent: '#241621', accent2: '#ffcf5c', shadow: 'inset 0 0 0 1px #bca3a0,3px 4px 0 #0005' }],
-			['刷', '#2a52c0', { bg: '#efe7d4', surface: '#fffdf6', fg: '#1a1a2e', fg2: '#4a4a5a', rule: '#b8afa2', accent: '#2a52c0', accentInk: '#2a52c0', onAccent: '#ffffff', accent2: '#ffd851', shadow: 'inset 0 0 0 1px #1a1a2e,3px 3px 0 #f17eac', cardR: '0px', caseR: '0px', fontHead: '\'Zen Kaku Gothic Antique\',\'HkHead\',sans-serif' },
-				{ bg: '#14141f', surface: '#20202f', fg: '#ece7dc', fg2: '#bfb9cc', rule: '#5d566a', accent: '#96acff', accentInk: '#a7b9ff', onAccent: '#14141f', accent2: '#ffe14f', shadow: 'inset 0 0 0 1px #c3b8d0,3px 3px 0 #c85a92' }],
-			['ハタキュ', '#1466c9', { bg: '#c9975f', surface: '#fdf6e6', fg: '#3b2a1c', fg2: '#685538', rule: '#d5bd90', accent: '#1466c9', accentInk: '#145fb8', onAccent: '#ffffff', accent2: '#f4d68f', shadow: '0 2px 2px #65441c17,0 12px 20px -14px #4c2a11b3,inset 0 1px 0 #fff9', cardR: '3px', caseR: '5px', fontHead: maru },
-				{ bg: '#4a3a2b', surface: '#332b22', fg: '#f4ece0', fg2: '#d3c5ab', rule: '#665039', accent: '#80b3ff', accentInk: '#94bfff', onAccent: '#152233', accent2: '#e8b96b', shadow: '0 2px 2px #0003,0 14px 24px -15px #000b,inset 0 1px 0 #f4ece015' }],
-		];
+		// 旗鯖fork(2026-11-20 利用者の指示「全部」): 見本のテーマを旧 Hatask の6種（暁・苔・季・花信・刷・ハタキュ）から、
+		// 今のテーマ（utility/hata-look.ts の18種）のうち6つ（夜・昼・墨・苔・ラテ・ソーダ）にした。
+		// 今のテーマはそれぞれ明るい・暗いが決まっているので、選んだあとはページの明暗に合わせて変わらない。選ぶまでは明暗に合わせて昼・夜
+		const look: HataLookTheme = s.theme == null ? fallbackHataLook(dark) : SAMPLE_LOOKS[s.theme];
+		const lookDark = !isLightHataLook(look);
+		const lt = HATA_LOOK_TOKENS[look];
+		// 形・影・見出しの字は hatask-themes.scss の look と同じ
+		const lookPalette: PreviewPalette = {
+			bg: lt.bg, surface: lt.panel, fg: lt.text, fg2: lt.sub, rule: lt.line,
+			accent: lt.accent, accentInk: lt.accent, onAccent: lt.onAccent, accent2: lt.accentSoft,
+			shadow: '0 2px 8px #0000000d, 0 12px 32px -22px #00000040', cardR: '20px', caseR: '999px', fontHead: '\'Zen Kaku Gothic New\',system-ui,sans-serif',
+		};
 		// Hatady / HataFeed keep their own palette inside the shell (hatady-ui.css)
 		const HY = dark ? { bg: '#192321', surface: '#25312d', fg: '#e7eeea', fg2: '#b0c1b8', rule: '#40504a', accent: '#a9d8bd', accentInk: '#a9d8bd', onAccent: '#14211b', accent2: '#c9b98a', shadow: 'none', cardR: '24px', caseR: '28px', fontHead: '\'HkHead\',sans-serif' }
 			: { bg: '#eef2f3', surface: '#ffffff', fg: '#263b35', fg2: '#596b62', rule: '#e0e7e3', accent: '#357359', accentInk: '#357359', onAccent: '#ffffff', accent2: '#e2cf9c', shadow: 'none', cardR: '24px', caseR: '28px', fontHead: '\'HkHead\',sans-serif' };
 		const hyApp = view === 'hatady' || view === 'hatafeed';
-		const selectedTheme = isHome ? s.homeTheme : s.theme;
-		const k = hyApp ? HY : (dark ? { ...T[selectedTheme][2], ...T[selectedTheme][3] } : T[selectedTheme][2]);
-		const homeTheme = ['akatsuki', 'koke', 'kisetsu', 'kashin', 'suri', 'hatakyu'][s.homeTheme];
-		const themes = T.map(([name, color], i) => ({ name, color, on: i === selectedTheme, border: i === selectedTheme ? 'var(--ac)' : 'var(--rule)', pick: () => update(isHome ? { homeTheme: i } : { theme: i }) }));
-		const palette = isHome ? { colorScheme: dark ? 'dark' : 'light' } : {
-			colorScheme: dark ? 'dark' : 'light', '--bg-image': 'none',
+		// ホーム専用テーマは段階⑦で撤去した。ホームも画面も同じ Hatask のテーマ
+		const k = hyApp ? HY : lookPalette;
+		// 見本の中の明暗（Hatady・HataFeed はページの明暗、Hatask は選んだテーマの明暗）
+		const sampleDark = hyApp ? dark : lookDark;
+		// ホームの見本は Hatask の画面と同じく data-hatask-theme="look" ＋ --hl-* で色を取る（hatask-themes.scss）
+		const homeTheme = 'look';
+		const themes = SAMPLE_LOOKS.map((id, i) => {
+			const on = id === look;
+			return { name: HATA_LOOK_NAMES[id][en ? 'en' : 'ja'], color: HATA_LOOK_TOKENS[id].accent, on, border: on ? 'var(--ac)' : 'var(--rule)', pick: () => update({ theme: i }) };
+		});
+		const palette = isHome ? { colorScheme: sampleDark ? 'dark' : 'light', ...hataLookVars(look) } : {
+			colorScheme: sampleDark ? 'dark' : 'light', '--bg-image': hyApp ? 'none' : HATA_LOOK_BLENDS[look]?.bgImage ?? 'none',
 			'--bg': k.bg, '--sf': k.surface, '--fg': k.fg, '--f2': k.fg2, '--rule': k.rule,
 			'--ac': k.accent, '--ai': k.accentInk, '--oa': k.onAccent, '--a2': k.accent2,
 			'--cr': k.cardR, '--kr': k.caseR, '--sh': k.shadow, '--fh': k.fontHead,
 		};
 		const act = on => ({ bg: on ? 'var(--ac)' : 'transparent', fg: on ? 'var(--oa)' : 'var(--f2)' });
 		const brand = '\'HkBrand\',Righteous,sans-serif';
-		const shellDefs: Array<[PreviewView, WelcomeAppId, string]> = [['home', 'hatagoes', 'ホーム'], ['hatask', 'hatask', 'Hatask'], ['hatady', 'hatady', 'Hatady'], ['hatafeed', 'hatafeed', 'HataFeed']];
+		// 見出しの切り替えは統合後のシェルと同じ Hatask・Hatady・HataFeed（Hatask は Today のホームでも画面でも選ばれている）
+		const shellDefs: Array<[PreviewView, WelcomeAppId, string]> = [['home', 'hatask', 'Hatask'], ['hatady', 'hatady', 'Hatady'], ['hatafeed', 'hatafeed', 'HataFeed']];
 		const shellApps = shellDefs.map(([id, mark, label]) => {
-			const on = view === id; return { mark, label, on, ...act(on), fg: on ? 'var(--oa)' : 'var(--fg)', font: id === 'home' ? 'inherit' : brand, size: id === 'home' ? '13px' : '15px', weight: id === 'home' ? 800 : 400, pick: () => go(id) };
+			const on = id === 'home' ? isHome || view === 'hatask' : view === id; return { mark, label, on, ...act(on), fg: on ? 'var(--oa)' : 'var(--fg)', font: brand, size: '15px', weight: 400, pick: () => go(id) };
 		});
-		const bottomDefs: Array<[PreviewView | null, WelcomeAppId | null, string]> = [['home', 'hatagoes', 'ホーム'], ['hatask', 'hatask', 'Hatask'], [null, null, '作成'], ['hatady', 'hatady', 'Hatady'], ['hatafeed', 'hatafeed', 'HataFeed']];
-		const bottomNav = bottomDefs.map(([id, mark, label]) => {
-			const on = !!id && view === id; return { mark: mark || 'hatagoes', label, on, isApp: !!id, isPlus: !id, bg: on ? 'var(--ac)' : 'transparent', fg: on ? 'var(--oa)' : 'var(--fg)', pick: id ? () => go(id) : () => {} };
+		// 下のナビも統合後のシェルと同じ Today・Apps・＋・Hatady・HataFeed
+		type BottomDef = { id: PreviewView | null; mark?: WelcomeAppId; icon?: string; text?: string; label: string; pick?: () => void };
+		const bottomDefs: BottomDef[] = [
+			{ id: 'home', mark: 'hatask', text: 'Today', label: 'Today' },
+			{ id: 'hatask', icon: 'ti ti-layout-grid', label: 'Apps', pick: () => go('hatask', { taskTab: 1 }) },
+			{ id: null, label: '作成' },
+			{ id: 'hatady', mark: 'hatady', label: 'Hatady' },
+			{ id: 'hatafeed', mark: 'hatafeed', label: 'HataFeed' },
+		];
+		const bottomNav = bottomDefs.map(({ id, mark, icon, text, label, pick }) => {
+			const on = !!id && view === id; return { mark: mark ?? 'hatask', icon: icon ?? null, text: text ?? null, label, on, isApp: !!mark, isIcon: !!icon, isPlus: !id, bg: on ? 'var(--ac)' : 'transparent', fg: on ? 'var(--oa)' : 'var(--fg)', pick: pick ?? (id ? () => go(id) : () => {}) };
 		});
 		const scr = (defs: string[][], cur: number, key: 'taskTab' | 'hyTab' | 'feedTab') => defs.map(([icon, label], i) => { const on = i === cur; return { icon: 'ti ti-' + icon, label, on, show: on || wide, ...act(on), pick: () => go(view, { [key]: i }) }; });
 		const taskDefs = [['home', 'きょう'], ['calendar', 'カレンダー'], ['checkbox', 'ToDo'], ['mood-smile', 'きもち'], ['bowl', 'ごはん'], ['flower', 'おはな']];
-		const screens = view === 'hatask' ? scr(taskDefs, s.taskTab, 'taskTab')
+		// 旧 Hatask の「きょう」は Today のホームと重なるので出さない（画面はカレンダーから）
+		const screens = view === 'hatask' ? scr(taskDefs, s.taskTab, 'taskTab').slice(1)
 			: view === 'hatady' ? scr([['home', 'ホーム'], ['notebook', '記録'], ['books', 'コレクション'], ['user', 'じぶん']], s.hyTab, 'hyTab')
 			: view === 'hatafeed' ? scr([['home', 'ホーム'], ['message-report', 'イシュー'], ['map', 'ロードマップ']], s.feedTab, 'feedTab') : [];
 
@@ -316,11 +338,11 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 		const lau = (icon: string, label: string, action?: () => void) => ({ icon: 'ti ti-' + icon, label, go: action ?? (() => {}) });
 		const launcherAll = [lau('calendar', 'カレンダー', toTask(1)), lau('checkbox', 'ToDo', toTask(2)), lau('mood-smile', 'きもち', toTask(3)), lau('bowl', 'ごはん', toTask(4)), lau('flower', 'おはな', toTask(5)),
 																							lau('notebook', '記録', () => go('hatady', { hyTab: 1 })), lau('books', 'コレクション', () => go('hatady', { hyTab: 2 })), lau('message-report', 'イシュー', () => go('hatafeed', { feedTab: 1 })),
-																							lau('map', 'ロードマップ', () => go('hatafeed', { feedTab: 2 })), lau('book', 'HataIntro'), lau('scan', 'HATAlyze')];
+																							lau('map', 'ロードマップ', () => go('hatafeed', { feedTab: 2 })), lau('scan', 'HATAlyze')];
 		const launcher = narrow ? [...launcherAll.slice(0, 7), lau('layout-grid', 'すべて')] : launcherAll;
 		const homeDestinations: Array<[string, 'hatask' | 'hatady' | 'hatafeed', string, string, () => void]> = [
 			['hatady.home', 'hatady', 'Hatady ホーム', 'home', () => go('hatady', { hyTab: 0 })],
-			['hatask.today', 'hatask', 'きょう', 'home', toTask(0)],
+			['hatask.today', 'hatask', 'Today', 'home', () => go('home')],
 			['hatady.collection', 'hatady', 'Hatady コレクション', 'books', () => go('hatady', { hyTab: 2 })],
 			['hatafeed.home', 'hatafeed', 'HataFeed ホーム', 'home', () => go('hatafeed', { feedTab: 0 })],
 			['hatady.records', 'hatady', 'Hatady 記録', 'notebook', () => go('hatady', { hyTab: 1 })],
@@ -402,7 +424,7 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 
 		return { L: { back: en ? 'Back' : '戻る', hint: en ? 'A sample you can operate: switch apps, tick to-dos, log mood and meals, water the flower.' : '操作できる見本です' },
 											dark, c, hasVer: !!c.ver, title, titleMotion, titleSegs: segs(title), leadSegs: en ? [lead] : segs(lead), brandApp, brandName: names[brandApp],
-											zoom, m, wide, narrow, k, themes, palette, homeTheme, homeTablet, homeWidth, homeHeight,
+											zoom, m, wide, narrow, k, themes, palette, homeTheme, sampleDark, homeTablet, homeWidth, homeHeight,
 											homeDaily, homeRituals, homeMoodChoices, homeLauncher, homeTodoData, homeNavigate,
 											toggleHomeTodo: (id: string) => todos.find(todo => todo.id === id)?.toggle(),
 											homeCards: [{ id: 'schedule', label: 'いま', summary: '午後の読書', detail: '14:00–15:00', icon: 'ti ti-calendar-event', path: 'schedule', order: 1 }, { id: 'issues', label: 'イシュー', summary: issueDefs[1][1], detail: `#${issueDefs[1][0]} · ${ST[issueDefs[1][2]][0]}`, icon: 'ti ti-message-report', path: 'issues', order: 2 }],

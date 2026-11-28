@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, nextTick, ref } from 'vue';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import WelcomePeek from './WelcomePeek.vue';
 import type { Ref } from 'vue';
 import type { WelcomePublicNote } from '@/utility/welcome-public-notes.js';
@@ -205,7 +207,7 @@ describe('welcome entrance integration', () => {
 		vi.spyOn(window.document, 'hidden', 'get').mockReturnValue(false);
 		const page = await mount(initialWidth);
 		await selectEntrancePanel(page.root, 'apps');
-		button(page.root, 'HataGoes').click(); await flush(); await frame();
+		button(page.root, 'Hatask').click(); await flush(); await frame();
 		const preview = page.root.querySelector<HTMLElement>('[data-app-detail]');
 		expect(preview?.dataset.dark).toBe('false');
 		await vi.advanceTimersByTimeAsync(60_000); await flush();
@@ -268,7 +270,7 @@ describe('welcome entrance integration', () => {
 		expect(page.root.dataset.motion).toBe('false');
 		expect(mocks.waves.mock.calls.at(-1)![1].motion()).toBe(false);
 		await selectEntrancePanel(page.root, 'apps');
-		button(page.root, 'HataGoes').click(); await flush(); await frame(); await frame();
+		button(page.root, 'Hatask').click(); await flush(); await frame(); await frame();
 		expect(page.root.querySelector<HTMLElement>('[data-app-detail]')?.dataset.motion).toBe('false');
 		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await flush();
 		button(page.root, 'アニメーションを再開').click(); await flush(); await frame();
@@ -376,7 +378,7 @@ describe('welcome entrance integration', () => {
 		expect(detail.querySelector('[data-federation-detail]')).not.toBeNull();
 		expect(page.root.querySelector<HTMLElement>('.peek-timeline')!.inert).toBe(true);
 		expect(page.root.querySelector('.peek-credit')?.getAttribute('aria-hidden')).toBe('true');
-		expect(button(page.root, 'HataGoes').closest('[inert]')).not.toBeNull();
+		expect(button(page.root, 'Hatask').closest('[inert]')).not.toBeNull();
 		expect(button(page.root, 'ログイン').closest('[inert]')).not.toBeNull();
 		expect(window.document.activeElement).toBe(detail);
 		button(detail, '戻る').click();
@@ -385,14 +387,16 @@ describe('welcome entrance integration', () => {
 		expect(detail.getAttribute('aria-hidden')).toBe('true');
 		expect(page.root.querySelector<HTMLElement>('.peek-timeline')!.inert).toBe(false);
 		expect(page.root.querySelector('.peek-credit')?.getAttribute('aria-hidden')).toBe('false');
-		expect(button(page.root, 'HataGoes').closest('[inert]')).toBeNull();
+		expect(button(page.root, 'Hatask').closest('[inert]')).toBeNull();
 		expect(window.document.activeElement).toBe(help);
 	});
 
 	test('opens each app from the desktop launcher without routing to authenticated app data', async () => {
 		const page = await mount();
 		await selectEntrancePanel(page.root, 'apps');
-		for (const [label, id] of [['HataGoes', 'hatagoes'], ['Hatask', 'hatask'], ['Hatady', 'hatady'], ['HataFeed', 'hatafeed']]) {
+		// 旗鯖fork(2026-11-19): HataGoes は Hatask に統合したので、紹介するアプリは3つ
+		expect([...page.root.querySelectorAll('button')].some(item => item.textContent?.trim() === 'HataGoes' || item.getAttribute('aria-label') === 'HataGoes')).toBe(false);
+		for (const [label, id] of [['Hatask', 'hatask'], ['Hatady', 'hatady'], ['HataFeed', 'hatafeed']]) {
 			button(page.root, label).click();
 			await flush(); await frame(); await frame();
 			const detail = page.root.querySelector<HTMLElement>('.peek-detail')!;
@@ -417,7 +421,7 @@ describe('welcome entrance integration', () => {
 		expect(entrancePanel(page.root, 'apps').getAttribute('aria-hidden')).toBe('false');
 		expect(entrancePanel(page.root, 'login').inert).toBe(true);
 		expect(entrancePanel(page.root, 'login').getAttribute('aria-hidden')).toBe('true');
-		const app = button(entrancePanel(page.root, 'apps'), 'HataGoes');
+		const app = button(entrancePanel(page.root, 'apps'), 'Hatask');
 		expect(app.closest('[inert]')).toBeNull();
 		app.focus(); app.click(); await flush(); await frame(); await frame();
 		const detail = page.root.querySelector<HTMLElement>('.peek-detail');
@@ -477,7 +481,7 @@ describe('welcome entrance integration', () => {
 		expect(japanese.closest('[inert]')).not.toBeNull();
 		expect(language.getAttribute('aria-expanded')).toBe('false');
 		expect(mocks.setItem).toHaveBeenCalledWith('lang', 'ja-JP');
-		const app = button(page.root, 'HataGoes');
+		const app = button(page.root, 'Hatask');
 		expect(app.closest('[inert]')).not.toBeNull();
 		await selectEntrancePanel(page.root, 'apps');
 		expect(app.closest('[inert]')).toBeNull();
@@ -527,6 +531,44 @@ describe('welcome entrance integration', () => {
 		expect(window.document.activeElement).toBe(languageTrigger);
 		// Moving focus within the menu does not redraw or read back the canvas.
 		expect(controllers[0].refresh).not.toHaveBeenCalled();
+	});
+
+	test.each([[390, 0], [1280, 12]])('respects the gap between notes when a new one arrives at %ipx', async (initialWidth, gap) => {
+		const note = (id: string): WelcomePublicNote => ({
+			id, createdAt: '2026-11-11T00:00:00Z', text: id, cw: null,
+			user: { id: 'user', name: 'User', username: 'user', avatarUrl: null }, files: [], reactions: [],
+		});
+		mocks.data.status.value = 'ready';
+		mocks.data.notes.value = [note('first')];
+		const page = await mount(initialWidth);
+		const feed = page.root.querySelector('.peek-feed')!;
+		const sheet = window.document.createElement('style');
+		sheet.textContent = readFileSync(resolve(process.cwd(), 'src/pages/welcome-peek/welcome-peek.css'), 'utf8');
+		window.document.head.append(sheet);
+		onTestFinished(() => sheet.remove());
+		const animate = vi.spyOn(HTMLElement.prototype, 'animate').mockReturnValue({ cancel() {} } as Animation);
+		vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
+		// The test DOM has no layout engine. Give the previous card its layout position.
+		const previous = feed.querySelector<HTMLElement>('[data-flow-item]')!;
+		Object.defineProperty(previous, 'offsetTop', { value: 120 + gap });
+
+		mocks.data.notes.value = [note('new'), note('first')];
+		await flush();
+
+		page.root.style.setProperty('--hk-glass', 'rgb(11, 22, 33)');
+		expect(animate.mock.contexts[0]).toBe(feed);
+		expect(animate.mock.calls[0]?.[0]).toEqual([{ transform: `translateY(-${120 + gap}px)` }, { transform: 'translateY(0)' }]);
+		const cards = feed.querySelectorAll<HTMLElement>('[data-flow-item]');
+		const container = cards[0].parentElement!;
+		expect(cards[1].parentElement).toBe(container);
+		expect(parseFloat(getComputedStyle(container).rowGap) || 0).toBe(gap);
+		const surface = gap ? cards[0] : container;
+		expect(getComputedStyle(surface).backgroundColor).toBe(page.root.style.getPropertyValue('--hk-glass'));
+
+		mocks.data.notes.value = [];
+		await flush();
+		expect(feed.querySelector('.peek-note-list')).toBeNull();
+		expect(feed.querySelector('[data-note-id]')).toBeNull();
 	});
 
 	test('keeps offscreen notes inert and restores them when scrolled into view', async () => {

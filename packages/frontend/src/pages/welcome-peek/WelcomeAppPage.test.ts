@@ -104,7 +104,7 @@ afterEach(() => {
 });
 
 function mount(props: { app?: WelcomeAppId; active?: boolean; motion?: boolean; dark?: boolean; lang?: 'ja' | 'en' } = {}, width = 1100) {
-	const state = reactive({ app: 'hatagoes' as WelcomeAppId, active: true, motion: false, dark: false, lang: 'ja' as 'ja' | 'en', ...props });
+	const state = reactive({ app: 'hatask' as WelcomeAppId, active: true, motion: false, dark: false, lang: 'ja' as 'ja' | 'en', ...props });
 	const back = vi.fn();
 	const element = window.document.createElement('div');
 	window.document.body.append(element);
@@ -148,6 +148,13 @@ async function switchApp(element: HTMLElement, name: string) {
 	await flush();
 }
 
+// 旗鯖fork(2026-11-19): HataGoes は Hatask に統合した。見出しの Hatask は Today のホームで、カレンダー・ToDo などの画面へは、ホームの「いま」のカードから進む
+async function openTaskScreens(element: HTMLElement) {
+	await switchApp(element, 'Hatask');
+	element.querySelector<HTMLButtonElement>('[data-card="schedule"] button')!.click();
+	await flush();
+}
+
 function screenNav(element: HTMLElement): HTMLElement {
 	const nav = [...element.querySelectorAll('nav')].find(item => !item.closest('header'));
 	if (!(nav instanceof HTMLElement)) throw new Error('The app screen switcher must mount.');
@@ -155,13 +162,20 @@ function screenNav(element: HTMLElement): HTMLElement {
 }
 
 describe('Welcome app preview interactions', () => {
-	test('all four app entries and their screen tabs work without navigating or persisting', async () => {
+	test('all three app entries and their screen tabs work without navigating or persisting', async () => {
 		const { element } = mount();
 		await flush();
-		expect(element.querySelector('h2')?.textContent).toContain('すべてのHataskeyアプリへ、ここから');
-		await switchApp(element, 'Hatask');
-		expect(element.querySelector('h2')?.textContent).toContain('予定も、日々の記録も');
-		for (const name of ['カレンダー', 'ToDo', 'きもち', 'ごはん', 'おはな', 'きょう']) {
+		expect([...shellNav(element).querySelectorAll('button')].map(item => item.textContent?.trim())).toEqual(['Hatask', 'Hatady', 'HataFeed']);
+		expect(element.querySelector('h2')?.textContent).toContain('予定も、日々の記録も、アプリへの入口も');
+		expect(button(shellNav(element), 'Hatask').getAttribute('aria-pressed')).toBe('true');
+		await openTaskScreens(element);
+		// 旗鯖fork(2026-11-19 利用者の指摘): Apps のタブ（画面）に切り替えたときは、その説明に変わる
+		expect(element.querySelector('h2')?.textContent).toContain('Apps から、いつもの画面へ');
+		expect(element.querySelector('.previewFeatures')?.textContent).toContain('カレンダー');
+		expect(button(shellNav(element), 'Hatask').getAttribute('aria-pressed')).toBe('true');
+		// 旧 Hatask の「きょう」は Today のホームと重なるので、画面の切り替えには無い
+		expect([...screenNav(element).querySelectorAll('button')].some(item => item.textContent?.trim() === 'きょう')).toBe(false);
+		for (const name of ['ToDo', 'きもち', 'ごはん', 'おはな', 'カレンダー']) {
 			button(screenNav(element), name).click();
 			await flush();
 			expect(button(screenNav(element), name).getAttribute('aria-pressed')).toBe('true');
@@ -181,7 +195,7 @@ describe('Welcome app preview interactions', () => {
 		await flush();
 		expect(element.textContent).toContain('対応中');
 		expect(element.textContent).toContain('解決');
-		await switchApp(element, 'ホーム');
+		await switchApp(element, 'Hatask');
 		expect(element.textContent).toContain('Favorite App');
 	});
 
@@ -205,7 +219,7 @@ describe('Welcome app preview interactions', () => {
 		expect(home.textContent).toContain('きょうの記録がそろいました。');
 		expect(home.textContent).toContain('成長 76%');
 		expect(home.querySelectorAll('[data-selected-ritual]')).toHaveLength(2);
-		await switchApp(element, 'Hatask');
+		await openTaskScreens(element);
 		button(screenNav(element), 'ToDo').click();
 		await flush();
 		expect(button(element, '読みかけの本を返す', false).querySelector('.ti-square-check-filled')).not.toBeNull();
@@ -218,14 +232,14 @@ describe('Welcome app preview interactions', () => {
 		button(screenNav(element), 'おはな').click();
 		await flush();
 		expect(element.textContent).toContain('成長 76%');
-		await switchApp(element, 'ホーム');
+		await switchApp(element, 'Hatask');
 		expect(button(home, '水やり済み').disabled).toBe(true);
 		home.querySelector<HTMLButtonElement>('[data-ritual="reading"]')!.click();
 		await flush();
 		expect(home.textContent).toContain('96/240 ページ');
 	});
 
-	test('mobile home uses the same two operation slots and preserves all four navigation entries', async () => {
+	test('mobile home uses the same two operation slots and the merged bottom navigation', async () => {
 		const { element, observer } = mount({}, 360);
 		await flush();
 		const home = element.querySelector<HTMLElement>('[data-welcome-goes-home]')!;
@@ -236,52 +250,71 @@ describe('Welcome app preview interactions', () => {
 		button(home, 'きもちをいいで記録').click();
 		await flush();
 		expect(mood.getAttribute('aria-label')).toContain('「いい」で記録');
-		for (const label of ['Hatask', 'Hatady', 'HataFeed', 'ホーム']) {
+		for (const label of ['Apps', 'Hatady', 'HataFeed', 'Today']) {
 			element.querySelector<HTMLButtonElement>(`.previewMobileNav button[aria-label="${label}"]`)!.click();
 			await flush();
 			expect(element.querySelector(`.previewMobileNav button[aria-label="${label}"]`)?.getAttribute('aria-pressed')).toBe('true');
 		}
 		observer.measure(1100);
 		await flush();
-		expect(button(shellNav(element), 'ホーム').getAttribute('aria-pressed')).toBe('true');
+		expect(button(shellNav(element), 'Hatask').getAttribute('aria-pressed')).toBe('true');
 		expect(home.querySelector('[data-ritual="mood"]')?.getAttribute('aria-label')).toContain('「いい」で記録');
 	});
 
-	test('HataGoes themes remain separate from Hatask and the Hatady palette', async () => {
+	// 旗鯖fork(2026-11-20): 見本のテーマを今の18種のうち6つ（夜・昼・墨・苔・ラテ・ソーダ）にした。ホームも画面も同じテーマ、Hatady は自分の配色。
+	// 今のテーマは明るい・暗いが決まっているので、選んだあとはページの明暗に合わせて変わらない。選ぶまではページの明暗に合わせて昼・夜
+	test('before a theme is picked the sample follows the page as Day or Night', async () => {
 		const { element, state } = mount();
 		await flush();
-		button(element, '設定').click();
-		await flush();
-		button(element, '苔').click();
-		await flush();
-		expect(button(element, '苔').getAttribute('aria-pressed')).toBe('true');
 		const palette = () => element.querySelector<HTMLElement>('.previewPalette')!;
-		expect(palette().dataset.hataskTheme).toBe('koke');
-		state.dark = true;
-		await flush();
-		expect(palette().dataset.hataskMode).toBe('dark');
-		await switchApp(element, 'Hatask');
-		expect(palette().hasAttribute('data-hatask-theme')).toBe(false);
+		expect(palette().dataset.hataskTheme).toBe('look');
+		for (const dark of [false, true, false]) {
+			state.dark = dark; await flush();
+			expect(palette().style.getPropertyValue('--hl-bg')).toBe(dark ? '#0E1117' : '#F3F1EC');
+			expect(palette().dataset.hataskMode).toBe(dark ? 'dark' : 'light');
+		}
 		button(element, '設定').click(); await flush();
-		expect(button(element, '暁').getAttribute('aria-pressed')).toBe('true');
-		button(element, '刷').click(); await flush();
+		expect(button(element, '昼').getAttribute('aria-pressed')).toBe('true');
+		expect(element.textContent).not.toContain('暁');
+		expect(element.textContent).not.toContain('ハタキュ');
+	});
+
+	test('the Today home and the Hatask screens share one theme while Hatady keeps its palette', async () => {
+		const { element, state } = mount();
+		await flush();
+		button(element, '設定').click(); await flush();
+		expect(element.textContent).toContain('Hataskのテーマ');
+		expect(element.textContent).not.toContain('ホーム専用テーマ');
+		for (const name of ['夜', '昼', '墨', '苔', 'ラテ', 'ソーダ']) expect(button(element, name).getAttribute('aria-pressed')).toBe(name === '昼' ? 'true' : 'false');
+		button(element, '苔').click(); await flush();
+		const palette = () => element.querySelector<HTMLElement>('.previewPalette')!;
+		expect(palette().dataset.hataskTheme).toBe('look');
+		expect(palette().style.getPropertyValue('--hl-accent')).toBe('#8FD19E');
+		expect(palette().dataset.hataskMode).toBe('dark');
+		await openTaskScreens(element);
+		expect(palette().hasAttribute('data-hatask-theme')).toBe(false);
+		expect(palette().style.getPropertyValue('--bg')).toBe('#0F1612');
+		button(element, '設定').click(); await flush();
+		expect(button(element, '苔').getAttribute('aria-pressed')).toBe('true');
+		button(element, 'ソーダ').click(); await flush();
+		state.dark = true; await flush();
 		await switchApp(element, 'Hatady');
 		expect(palette().style.getPropertyValue('--bg')).toBe('#192321');
-		await switchApp(element, 'ホーム');
-		expect(palette().dataset.hataskTheme).toBe('koke');
 		await switchApp(element, 'Hatask');
-		button(element, '設定').click(); await flush();
-		expect(button(element, '刷').getAttribute('aria-pressed')).toBe('true');
+		expect(palette().dataset.hataskTheme).toBe('look');
+		expect(palette().style.getPropertyValue('--hl-accent')).toBe('#D42A66');
+		// ソーダは明るいテーマなので、ページが暗くても見本は明るいまま
+		expect(palette().dataset.hataskMode).toBe('light');
 	});
 
 	test.each([
-		['暁', 'akatsuki', '#fff3ec', '#211825', '#2b1f2c', '#f6ecf3'],
-		['苔', 'koke', '#e7eee2', '#142018', '#203326', '#edf3e7'],
-		['季', 'kisetsu', '#f4f1ea', '#17140f', '#211d18', '#f1ece1'],
-		['花信', 'kashin', '#fff5e6', '#1b1726', '#25201c', '#fbf3e6'],
-		['刷', 'suri', '#efe7d4', '#14141f', '#1a1a2e', '#ece7dc'],
-		['ハタキュ', 'hatakyu', '#c9975f', '#4a3a2b', '#3b2a1c', '#f4ece0'],
-	])('HataGoes %s follows light-dark-light without remounting its sample or resetting the selected theme', async (name, id, lightBg, darkBg, lightFg, darkFg) => {
+		['夜', '#0E1117', '#EEF0F4', true],
+		['昼', '#F3F1EC', '#1C1F26', false],
+		['墨', '#0B0B0C', '#F5F5F5', true],
+		['苔', '#0F1612', '#EAF2EC', true],
+		['ラテ', '#F4ECE3', '#2B1E16', false],
+		['ソーダ', '#F2F6FF', '#141A33', false],
+	] as const)('The Today home %s keeps its colors through light-dark-light without remounting its sample', async (name, bg, fg, themeDark) => {
 		installPaletteCss();
 		const { element, state } = mount();
 		await flush();
@@ -296,13 +329,12 @@ describe('Welcome app preview interactions', () => {
 			state.dark = dark; await flush();
 			expect(element.querySelector('.previewPalette')).toBe(palette);
 			expect(element.querySelector('[data-welcome-goes-home]')).toBe(home);
-			expect(palette.dataset.hataskTheme).toBe(id);
-			expect(palette.dataset.hataskMode).toBe(dark ? 'dark' : 'light');
-			expect(palette.style.colorScheme).toBe(dark ? 'dark' : 'light');
-			expect(window.getComputedStyle(palette).getPropertyValue('--bg').trim()).toBe(dark ? darkBg : lightBg);
-			// Happy DOM resolves inherited variables in color but does not expose
-			// them through the descendant's custom-property getter.
-			expect(window.getComputedStyle(home).color).toBe(dark ? darkFg : lightFg);
+			expect(palette.dataset.hataskTheme).toBe('look');
+			expect(palette.dataset.hataskMode).toBe(themeDark ? 'dark' : 'light');
+			expect(palette.style.colorScheme).toBe(themeDark ? 'dark' : 'light');
+			expect(palette.style.getPropertyValue('--hl-bg')).toBe(bg);
+			// hatask-themes.scss の look が --fg を --hl-text から取る（Happy DOM は継承した変数を color で解決する）
+			expect(window.getComputedStyle(home).color.toLowerCase()).toBe(fg.toLowerCase());
 			expect(button(element, name).getAttribute('aria-pressed')).toBe('true');
 			expect(button(home, 'きもちをいいで記録').getAttribute('aria-pressed')).toBe('true');
 			expect(button(home, '水やり済み').disabled).toBe(true);
@@ -312,15 +344,16 @@ describe('Welcome app preview interactions', () => {
 	});
 
 	test.each([
-		['暁', '#fff3ec', 'linear-gradient(135deg,#4e2836,#1b1424,#291c33)'],
-		['苔', '#e7eee2', '#142018'],
-		['季', '#f4f1ea', '#17140f'],
-		['花信', '#fff5e6', '#1b1726'],
-		['刷', '#efe7d4', '#14141f'],
-		['ハタキュ', '#c9975f', '#4a3a2b'],
-	])('Hatask %s follows light-dark-light while preserving its selected screen and recorded ToDo', async (name, lightBg, darkBg) => {
+		['夜', '#0E1117', true],
+		['昼', '#F3F1EC', false],
+		['墨', '#0B0B0C', true],
+		['苔', '#0F1612', true],
+		['ラテ', '#F4ECE3', false],
+		['ソーダ', '#F2F6FF', false],
+	] as const)('Hatask %s keeps its colors through light-dark-light while preserving its selected screen and recorded ToDo', async (name, bg, themeDark) => {
 		const { element, state } = mount({ app: 'hatask' });
 		await flush();
+		await openTaskScreens(element);
 		button(screenNav(element), 'ToDo').click(); await flush();
 		const todo = button(element, '読みかけの本を返す', false);
 		todo.click();
@@ -331,8 +364,8 @@ describe('Welcome app preview interactions', () => {
 		for (const dark of [false, true, false]) {
 			state.dark = dark; await flush();
 			expect(element.querySelector('.previewPalette')).toBe(palette);
-			expect(palette.style.colorScheme).toBe(dark ? 'dark' : 'light');
-			expect(palette.style.getPropertyValue('--bg')).toBe(dark ? darkBg : lightBg);
+			expect(palette.style.colorScheme).toBe(themeDark ? 'dark' : 'light');
+			expect(palette.style.getPropertyValue('--bg')).toBe(bg);
 			expect(palette.style.getPropertyValue('--bg-image')).toBe('none');
 			expect(button(element, name).getAttribute('aria-pressed')).toBe('true');
 			expect(button(screenNav(element), 'ToDo').getAttribute('aria-pressed')).toBe('true');
@@ -359,7 +392,7 @@ describe('Welcome app preview interactions', () => {
 		}
 	});
 
-	test.each(['hatagoes', 'hatask', 'hatady', 'hatafeed'] as const)('%s fills the measured preview width on both sides of the mobile layout boundary', async appId => {
+	test.each(['hatask', 'hatady', 'hatafeed'] as const)('%s fills the measured preview width on both sides of the mobile layout boundary', async appId => {
 		const { element, observer } = mount({ app: appId, dark: true }, 320);
 		await flush();
 		const palette = element.querySelector<HTMLElement>('.previewPalette');
@@ -403,7 +436,7 @@ describe('Welcome app preview interactions', () => {
 		// Width scaling remains unchanged; every app now receives the measured
 		// remaining height instead of a fixed 660/680/820px screen.
 		observer.measure(358, 200, 340); await flush();
-		for (const name of ['Hatask', 'Hatady', 'HataFeed', 'ホーム']) {
+		for (const name of ['Apps', 'Hatady', 'HataFeed', 'Today']) {
 			element.querySelector<HTMLButtonElement>(`.previewMobileNav button[aria-label="${name}"]`)!.click();
 			await flush();
 			const shell = palette.firstElementChild as HTMLElement;
@@ -420,13 +453,13 @@ describe('Welcome app preview interactions', () => {
 		const { element } = mount(); await flush();
 		element.querySelector<HTMLButtonElement>('[data-card="schedule"] button')!.click(); await flush();
 		expect(button(screenNav(element), 'カレンダー').getAttribute('aria-pressed')).toBe('true');
-		await switchApp(element, 'ホーム');
+		await switchApp(element, 'Hatask');
 		element.querySelector<HTMLButtonElement>('[data-card="issues"] button')!.click(); await flush();
 		expect(button(screenNav(element), 'イシュー').getAttribute('aria-pressed')).toBe('true');
-		await switchApp(element, 'ホーム');
+		await switchApp(element, 'Hatask');
 		button(element.querySelector('[aria-label="Favorite App"]')!, 'Hatady コレクション').click(); await flush();
 		expect(button(screenNav(element), 'コレクション').getAttribute('aria-pressed')).toBe('true');
-		await switchApp(element, 'ホーム');
+		await switchApp(element, 'Hatask');
 		button(element.querySelector('[aria-label="Favorite App"]')!, 'すべての App').click(); await flush();
 		button(element.querySelector('.previewDirectory')!, 'ロードマップ').click(); await flush();
 		expect(button(screenNav(element), 'ロードマップ').getAttribute('aria-pressed')).toBe('true');
@@ -457,9 +490,9 @@ describe('Welcome app preview interactions', () => {
 		expect(workspace.querySelector('[role="timer"]')?.textContent).toBe('44:58');
 		button(workspace, '一時停止').click(); await flush();
 		button(workspace, '再開').click(); await flush();
-		await switchApp(element, 'Hatask');
+		await switchApp(element, 'Hatady');
 		await vi.advanceTimersByTimeAsync(1000); await flush();
-		await switchApp(element, 'ホーム');
+		await switchApp(element, 'Hatask');
 		expect(workspace.querySelector('[role="timer"]')?.textContent).toBe('44:57');
 		button(workspace, '休憩').click(); await flush();
 		expect(workspace.querySelector('[role="timer"]')?.textContent).toBe('12:00');
@@ -527,7 +560,7 @@ describe('Welcome app preview interactions', () => {
 		state.motion = false;
 		await flush();
 		for (const effect of running) expect(effect.cancel).toHaveBeenCalledOnce();
-		await switchApp(element, 'Hatask');
+		await switchApp(element, 'HataFeed');
 		expect(effects).toHaveLength(running.length);
 		state.motion = true;
 		await switchApp(element, 'Hatady');
@@ -569,12 +602,11 @@ describe('Welcome app preview interactions', () => {
 		const { element, state, unmount } = mount({ motion: true });
 		await flush();
 		for (const [name, mode, pose] of [
-			['ホーム', 'wipe', 'translate3d(0,88px,0) rotate(5deg)'],
 			['Hatask', 'wipe', 'translate3d(0,88px,0) rotate(5deg)'],
 			['Hatady', 'stretch', 'translate3d(0,26px,0) scale(2.1,.58)'],
 			['HataFeed', 'scatter', 'scale(.65)'],
 		]) {
-			if (name !== 'ホーム') await switchApp(element, name);
+			if (name !== 'Hatask') await switchApp(element, name);
 			const heading = element.querySelector<HTMLHeadingElement>('h2[data-title-motion]')!;
 			const characters = [...heading.querySelectorAll<HTMLElement>('[data-title-char]')];
 			const reveals = effects.filter(effect => characters.includes(effect.element) && effect.cancel.mock.calls.length === 0);
@@ -605,35 +637,34 @@ describe('Welcome app preview interactions', () => {
 		await flush();
 		for (const lang of ['ja', 'en'] as const) {
 			state.lang = lang;
-			for (const app of ['hatagoes', 'hatask', 'hatady', 'hatafeed'] as const) {
+			for (const app of ['hatask', 'hatady', 'hatafeed'] as const) {
 				state.app = app;
 				await flush();
 				const heading = element.querySelector<HTMLHeadingElement>('h2[data-title-motion]')!;
 				const introduction = heading.nextElementSibling!;
 				expect(heading.textContent).not.toMatch(/[。.]$/);
 				expect(introduction.textContent).not.toMatch(/[。.]$/);
-				if (app === 'hatagoes') {
-					expect(heading.textContent).toContain(lang === 'ja' ? 'すべてのHataskeyアプリ' : 'Every Hataskey app');
-					expect(introduction.textContent).toContain(lang === 'ja' ? 'アプリ群にアクセスできます。' : 'every other Hataskey app.');
+				if (app === 'hatask') {
+					expect(introduction.textContent).toContain(lang === 'ja' ? 'Hataskey のアプリへも、ここから' : 'every other Hataskey app open from here');
 				}
 				if (app === 'hatask' && lang === 'ja') {
-					expect(heading.textContent).toBe('予定も、日々の記録も。ひとつのホームから');
-					expect([...heading.children].map(segment => segment.textContent)).toEqual(['予定も、', '日々の記録も。', 'ひとつのホームから']);
+					expect(heading.textContent).toBe('予定も、日々の記録も、アプリへの入口も。ひとつのホームから');
+					expect([...heading.children].map(segment => segment.textContent)).toEqual(['予定も、', '日々の記録も、', 'アプリへの入口も。', 'ひとつのホームから']);
 				}
 			}
 		}
 		state.lang = 'ja';
-		state.app = 'hatagoes';
+		state.app = 'hatask';
 		observer.measure(360);
 		await flush();
 		const heading = element.querySelector<HTMLHeadingElement>('h2[data-title-motion]')!;
-		expect(heading.textContent).toBe('すべてのHataskeyアプリへ');
-		expect(heading.nextElementSibling?.textContent).toBe('ここから、使いたいアプリにアクセスできます');
+		expect(heading.textContent).toBe('予定も記録も、ここから');
+		expect(heading.nextElementSibling?.textContent).toBe('Today・ToDo・きもち・ごはん・おはな');
 	});
 });
 
 describe('Welcome app marks', () => {
-	test.each(['hatagoes', 'hatask', 'hatady', 'hatafeed'] as const)('%s keeps its vector, wordmark and dark treatment', async appId => {
+	test.each(['hatask', 'hatady', 'hatafeed'] as const)('%s keeps its vector, wordmark and dark treatment', async appId => {
 		const element = window.document.createElement('div');
 		const state = reactive({ app: appId, size: 32, showName: true, dark: false });
 		const app = createApp(defineComponent({ setup: () => () => h(WelcomeAppMark, state) }));

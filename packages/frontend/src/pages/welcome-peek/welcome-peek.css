@@ -39,6 +39,34 @@
 .peek-stat { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-block: 8px; text-align: center; }
 .peek-feed-status { padding: 24px 16px; border-radius: 20px; background: var(--hk-glass); color: var(--hk-fgStrong); text-align: center; backdrop-filter: blur(22px) saturate(1.6); }
 .peek-timeline { overscroll-behavior: contain; }
+.peek-feed {
+	--peek-feed-gap: 12px;
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	row-gap: var(--peek-feed-gap);
+}
+.peek-note-card,
+.peek-note-list {
+	border-radius: 20px;
+	background-color: var(--hk-glass);
+	box-shadow: 0 0 0 1px var(--hk-divider) inset;
+}
+.peek-note-card,
+.peek-note-row {
+	position: relative;
+	transform-origin: 50% 100%;
+	will-change: transform, opacity;
+}
+.peek-note-row + .peek-note-row::before {
+	content: '';
+	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 16px;
+	block-size: 1px;
+	background: var(--hk-divider);
+	pointer-events: none;
+}
 .peek-desktop-sidebar {
 	position: absolute;
 	left: max(0px, calc(var(--peek-left) - 72px));
@@ -113,7 +141,7 @@
 .welcome-peek[data-mobile="true"] .peek-detail[data-app="true"] { padding: calc(clamp(10px, 2cqh, 16px) + env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); }
 .peek-detail:focus { outline: none; }
 .peek-mobile-rail { max-width: 660px; margin-inline: auto; }
-.peek-mobile-feed { max-width: 660px; margin-inline: auto; }
+.peek-mobile-feed { --peek-feed-gap: 10px; max-width: 660px; margin-inline: auto; }
 .peek-mobile-apps {
 	display: flex;
 	flex-direction: column;
@@ -126,7 +154,8 @@
 .peek-apps-heading { flex: 1; min-width: max-content; font-family: HkBrand, HkBody, system-ui, sans-serif; font-size: .74rem; font-weight: 400; font-synthesis: none; line-height: 1.35; white-space: nowrap; color: var(--hk-fgStrong); }
 .peek-apps > .peek-apps-heading { flex: none; padding: 0 10px 8px; font-size: .84rem; }
 .peek-mobile-apps > .peek-apps-heading { flex: none; min-width: 0; max-width: 100%; font-size: 1.125rem; line-height: 1.5; text-align: center; white-space: normal; text-wrap: balance; }
-.peek-mobile-app-buttons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; gap: 8px; width: 100%; max-width: 280px; }
+/* 旗鯖fork(2026-11-19): HataGoes を Hatask に統合してアプリが3つになったので、並べる数に合わせて真ん中に寄せる（4列のままだと左に寄っていた） */
+.peek-mobile-app-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 56px; justify-content: center; justify-items: center; gap: 16px; width: 100%; max-width: 280px; }
 .peek-mobile-app-button { display: grid; place-items: center; width: 56px; max-width: 100%; height: 56px; padding: 0; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
 button:disabled { opacity: .5; cursor: not-allowed !important; }
 [data-auth-action="signup"]:disabled { filter: grayscale(1); }
