@@ -52,6 +52,9 @@ const SHARED_CUSTOM_PATHS = [
 	'_achievements._types._hataSideStudioPioneer.flavor',
 	'_achievements._types._hatacordingUiTutorial.title',
 	'_achievements._types._hatacordingUiTutorial.description',
+	// 旗鯖fork(2026-11-26): Hatask の犬の隠しゲームでマッハまで逃げ切った
+	'_achievements._types._hataskDogMach.title',
+	'_achievements._types._hataskDogMach.description',
 	'_achievements._types._setNameToHatacha.title',
 	'_achievements._types._setNameToHatacha.description',
 	'_widgets.externalNotifications',

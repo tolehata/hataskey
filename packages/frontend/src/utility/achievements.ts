@@ -92,6 +92,8 @@ export const ACHIEVEMENT_TYPES = [
 	'welcomeToHatady',
 	'hataSideStudioPioneer',
 	'hatacordingUiTutorial',
+	// 旗鯖fork(2026-11-26): Hatask の犬の隠しゲームでマッハまで逃げ切った
+	'hataskDogMach',
 	'utageSuccess10',
 	'utageSuccess20',
 	'utageSuccess30',
@@ -557,6 +559,12 @@ export const ACHIEVEMENT_BADGES = {
 	'hatacordingUiTutorial': {
 		img: '/fluent-emoji/1f4bb.png',
 		bg: 'linear-gradient(0deg, rgb(72 103 191), rgb(111 198 179))',
+		frame: 'silver',
+	},
+	// 旗鯖fork(2026-11-26): Hatask の犬の隠しゲームでマッハまで逃げ切った
+	'hataskDogMach': {
+		img: '/fluent-emoji/1f415.png',
+		bg: 'linear-gradient(0deg, rgb(229 72 77), rgb(242 182 99))',
 		frame: 'silver',
 	},
 	'utageSuccess10': {

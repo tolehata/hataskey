@@ -516,6 +516,8 @@ export const ACHIEVEMENT_TYPES = [
 	'welcomeToHatady',
 	'hataSideStudioPioneer',
 	'hatacordingUiTutorial',
+	// 旗鯖fork(2026-11-26): Hatask の犬の隠しゲームでマッハまで逃げ切った（利用者が解除する種類）
+	'hataskDogMach',
 	'utageSuccess10',
 	'utageSuccess20',
 	'utageSuccess30',
