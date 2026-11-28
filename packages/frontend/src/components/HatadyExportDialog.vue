@@ -69,6 +69,9 @@ import HyDialog from '@/components/HyDialog.vue';
 import HyCapsule from '@/components/HyCapsule.vue';
 import { i18n } from '@/i18n.js';
 import { readAllHatadyArchive, prepareHatadyExport, downloadPreparedHatadyExport } from '@/utility/hatady-export.js';
+import type { HatadyAiGoal, HatadyAiStats } from '@/utility/hatady-export-ai.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
 import { HATADY_ACTIVITY_CHOICES, hatadyNotify } from '@/utility/hatady-ui.js';
 import { localDateKey } from '@/utility/hatady-home.js';
 const emit = defineEmits<{ (e: 'closed'): void }>();
@@ -86,6 +89,8 @@ const kinds = [{ value: 'all', label: copy.mediaKindAll, icon: 'ti ti-notebook' 
 const formats = [
 	{ value: 'json', label: 'JSON', icon: 'ti ti-braces' },
 	{ value: 'txt', label: copy.text, icon: 'ti ti-file-text' },
+	// 旗鯖fork(2026-11-26 利用者の裁定): AI に渡す Markdown（本文とタグ・本や作品や作業・目標と統計・自分のみの記録も）
+	{ value: 'ai', label: 'AI 向け（Markdown）', icon: 'ti ti-sparkles' },
 ];
 const presets = [
 	{ value: 'all', label: copy.all },
@@ -128,14 +133,19 @@ async function prepare() {
 	busy.value = true;
 	error.value = '';
 	const seq = ++request;
-	const selectedFormat = format.value as 'json' | 'txt';
+	const selectedFormat = format.value as 'json' | 'txt' | 'ai';
 	try {
-		const archive = await readAllHatadyArchive({
-			kinds: kind.value === 'all' ? [] : [kind.value as HatadyLogKind],
-			since: since.value ? new Date(`${since.value}T00:00:00`).getTime() : null,
-			until: until.value ? new Date(`${until.value}T00:00:00`).getTime() : null,
-		});
-		if (seq === request) prepared.value = prepareHatadyExport(archive, selectedFormat);
+		const [archive, goals, stats] = await Promise.all([
+			readAllHatadyArchive({
+				kinds: kind.value === 'all' ? [] : [kind.value as HatadyLogKind],
+				since: since.value ? new Date(`${since.value}T00:00:00`).getTime() : null,
+				until: until.value ? new Date(`${until.value}T00:00:00`).getTime() : null,
+			}),
+			// AI 向けだけ、目標と統計のまとめも読む
+			selectedFormat === 'ai' ? misskeyApi('hata/hatady/goals' as never, {} as never) as Promise<HatadyAiGoal[]> : Promise.resolve([]),
+			selectedFormat === 'ai' ? misskeyApi('hata/hatady/stats' as never, { tzOffset: hatadyTzOffset() } as never) as Promise<HatadyAiStats> : Promise.resolve(null),
+		]);
+		if (seq === request) prepared.value = prepareHatadyExport(archive, selectedFormat, { goals: Array.isArray(goals) ? goals : [], stats, since: since.value, until: until.value, kindLabel: kinds.find(item => item.value === kind.value)?.label ?? kind.value });
 	} catch {
 		error.value = copy.loadFailed;
 	} finally {

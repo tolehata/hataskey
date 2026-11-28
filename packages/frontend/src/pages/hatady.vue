@@ -2,14 +2,61 @@
 SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <MkStickyContainer>
-	<div :class="[$style.root, 'hatady-scope']" :data-hatady-theme="hatadyTheme" :data-hatady-lang="versatileLang">
+	<div :class="[$style.root, 'hatady-scope']" v-bind="rootTheme" :data-hatady-lang="versatileLang" :data-look-wide="lookWide || undefined" :data-look-narrow="lookNarrow || undefined">
+		<!-- 旗鯖fork(2026-11-27 段階8g): スマホの見出し（キャンバス HatadyMobile）。1段目の右（横断検索・設定か「…」・じぶん）と2段目（3タブ・通知・＋）をシェルの置き場に差し込む -->
+		<HatadyLookMobileHeader
+			v-if="lookNarrow && paneActive && hataGoesHost?.active.value"
+			:actionsTarget="lookActionsTarget" :row2Target="lookRow2Target" :current="activeTab" :staff="canModerate"
+			:avatarUrl="$i?.avatarUrl ?? null" :initial="lookInitial" :unread="unread" :createLabel="headerCreateLabel"
+			@search="openFullSearch('')" @menu="openLookMenu" @settings="openSettings()" @profile="openLookProfile" @tab="setTab($event, true)" @notifications="openNotifications" @create="openHeaderCreate"
+		/>
+		<!-- 旗鯖fork(2026-11-27 段階8g): スマホの じぶん・管理 は画面全体に開く（キャンバス HatadyMobile。タブはそのまま）。中身は今の「じぶん」「内容の確認」 -->
+		<HatadyLookFullView v-if="lookNarrow && lookView && paneActive && hataGoesHost?.active.value" :target="lookOverlayTarget" :title="lookView === 'profile' ? pageCopy.myself : pageCopy.moderation" @back="lookView = null">
+			<template #default="{ actionsTarget }">
+				<HatadyProfile
+					v-if="lookView === 'profile'"
+					:key="revision"
+					inline
+					look
+					:active="true"
+					:headerActionsTarget="actionsTarget"
+					@changed="refresh"
+					@openLog="openConversation"
+					@openBook="openBookDetail"
+					@openMedia="openMediaDetailById"
+					@openProfile="openProfile"
+				/>
+				<HatadyModeration v-else-if="canModerate"/>
+			</template>
+		</HatadyLookFullView>
+		<!-- 旗鯖fork(2026-11-26 段階8): PC はシェルの融合型の見出し（キャンバス HatadyPC）。右の先頭に ＋（活動を記録／コレクションでは作品を登録）と横断検索を差し込む -->
+		<Teleport v-if="lookWide && paneActive && hataGoesHost?.active.value && lookActionsTarget" :to="lookActionsTarget">
+			<button type="button" :class="[$style.lookHeaderButton, $style.lookHeaderCreate]" :aria-label="headerCreateLabel" :title="headerCreateLabel" @click="openHeaderCreate"><HatadyIcon name="plus" :size="20" :stroke="2.2"/></button>
+			<button type="button" :class="$style.lookHeaderButton" aria-label="横断検索（ログ・本・メモ）" title="横断検索" @click="openFullSearch('')"><HatadyIcon name="search" :size="20" :stroke="1.8"/></button>
+		</Teleport>
+		<!-- 旗鯖fork(2026-11-26 段階8c): ナビのカプセルの2段目（タイムライン・コレクション・管理）。入れ物はタブをまたいで置き、開くときに下へ伸びる -->
+		<Teleport v-if="lookWide && paneActive && hataGoesHost?.active.value && lookRow2Target" :to="lookRow2Target">
+			<HatadyLookNavRow :open="lookCtxTab">
+				<HatadyLookTimelineNav
+					v-if="activeTab === 'records'"
+					v-model:sinceDraft="sinceDraft" v-model:untilDraft="untilDraft" v-model:jumpDraft="jumpDraft"
+					:scope="recordScope" :scopeOptions="scopeOptions" :kind="recordKind" :periodActive="periodActive" :periodText="periodText" :periodError="recordsError === pageCopy.invalidDateRange ? recordsError : ''" :popTarget="lookPopTarget"
+					@update:scope="setRecordScope" @update:kind="setRecordKind" @applyPeriod="applyPeriod(true)" @clearPeriod="clearPeriod" @presetPeriod="presetPeriod" @jump="jumpToDate"
+				/>
+				<HatadyLookCollectionNav
+					v-else-if="activeTab === 'collection'"
+					:scope="collectionScope" :scopeOptions="scopeOptions" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :favorites="favoritesOnly" :recommended="recommendedOnly" :sort="collectionSort" :asc="sortAsc" :query="collectionQuery" :filters="mediaFiltersDraft" :sessionKinds="lookSessionKinds" :popTarget="lookPopTarget"
+					@update:scope="setCollectionScope" @update:kind="setCollectionKind" @pickStatus="pickCollectionStatus" @update:favorites="favoritesOnly = $event" @update:recommended="recommendedOnly = $event" @update:sort="collectionSort = $event" @update:asc="sortAsc = $event" @update:query="collectionQuery = $event" @update:filters="mediaFiltersDraft = $event" @applyFilters="applyMediaFilters" @resetFilters="resetMediaFilters"
+				/>
+			</HatadyLookNavRow>
+		</Teleport>
 		<Teleport v-if="hostedHeader && paneActive && hataGoesHost?.active.value && headerActionsTarget" :to="headerActionsTarget">
 			<button type="button" :class="[$style.hostedRecord, 'hy-primary']" :aria-label="headerCreateLabel" :title="headerCreateLabel" @click="openHeaderCreate">
 				<i class="ti ti-plus" aria-hidden="true"></i>
 			</button>
 		</Teleport>
 		<header v-if="!embedded" :class="$style.header" :data-staff-nav="canModerate">
-			<button :class="$style.brand" aria-label="Hatady ホーム" @click="brandTapSequence++; setTab('home')"><HataAppLogo app="hatady" :size="26" :motion="activeTab === 'records' && recordsLoading || activeTab === 'collection' && collectionLoading ? 'loading' : 'startup'" :monochrome="hatadyTheme === 'dark' || hatadyTheme === 'espresso' || hatadyTheme === 'hataskey' && store.r.darkMode.value" :active="!embedded || paneActive" :tapSequence="brandTapSequence"/><HataAppWordmark app="hatady" :onDark="hatadyTheme === 'dark' || hatadyTheme === 'espresso' || hatadyTheme === 'hataskey' && store.r.darkMode.value"/></button>
+			<button :class="$style.brand" aria-label="Hatady ホーム" @click="brandTapSequence++; setTab('home')"><HataAppLogo app="hatady" :size="26" :motion="activeTab === 'records' && recordsLoading || activeTab === 'collection' && collectionLoading ? 'loading' : 'startup'" :monochrome="pageOnDark" :active="!embedded || paneActive" :tapSequence="brandTapSequence"/><HataAppWordmark app="hatady" :onDark="pageOnDark"/></button>
 			<button :class="[$style.mobileExit, 'hy-icon-button']" type="button" :aria-label="pageCopy.exit" :title="pageCopy.exit" @click="exitHatady">
 				<i class="ti ti-logout-2" aria-hidden="true"></i>
 			</button>
@@ -28,20 +75,50 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					<span v-if="unread" :class="$style.badge">{{ unread > 99 ? '99+' : unread }}</span>
 				</button>
 				<button class="hy-icon-button" :aria-label="copy.settings" @click="openSettings()">
-					<HataFeatureIcon feature="hatady-settings" :size="20" :mode="hatadyTheme === 'dark' || hatadyTheme === 'espresso' || hatadyTheme === 'hataskey' && store.r.darkMode.value ? 'mono-dark' : 'color'"/>
+					<HataFeatureIcon feature="hatady-settings" :size="20" :mode="pageOnDark ? 'mono-dark' : 'color'"/>
 				</button>
 			</div>
 			<button ref="menu" :class="[$style.mobileMenu, 'hy-secondary']" :aria-label="copy.settings" @click="openMenu">
 				<i class="ti ti-dots" aria-hidden="true"></i>
 			</button>
 		</header>
-		<main ref="mainEl" :class="$style.main" :data-home-fit="hostedHeader && activeTab === 'home'" @scroll.passive="onPageScroll">
+		<main ref="mainEl" :class="$style.main" :data-home-fit="hostedHeader && activeTab === 'home'" :data-look-tab="lookAny ? activeTab : undefined" @scroll.passive="onPageScroll">
+			<!-- 旗鯖fork(2026-11-26 段階8b): PC のホーム（キャンバス HatadyPC）。右の列のタイムラインは「記録」と同じ状態（範囲・種類・期間）
+			     2026-11-27 段階8g：スマホの「記録」タブも同じ部品（1列。右の列のタイムラインは無し。キャンバス HatadyMobile の isRecord） -->
+			<HatadyLookHome
+				v-if="activeTab === 'home' && lookAny"
+				:layout="lookNarrow ? 'mobile' : 'desktop'"
+				:active="paneActive"
+				:revision="revision"
+				@record="openActivityComposer"
+				@recordBook="recordBook"
+				@recordWork="recordWork"
+				@recordMedia="recordMedia"
+				@addCollection="addCollectionWork($event, 'all')"
+				@addTask="addCollectionWork(undefined, 'work')"
+				@addGoal="addGoal"
+				@stats="openStatsDetail"
+				@search="openFullSearch('')"
+				@activity="openActivity"
+				@openMine="showRecords()"
+				@ready="playListEntrance()"
+			>
+				<template v-if="lookWide" #timeline>
+					<HatadyLookFeedColumn
+						v-model:sinceDraft="sinceDraft" v-model:untilDraft="untilDraft" v-model:jumpDraft="jumpDraft"
+						:activities="activities" :loading="recordsLoading" :switching="recordsSwitching" :hasMore="hasMore" :error="recordsError" :scope="recordScope" :scopeOptions="scopeOptions" :kind="recordKind"
+						:periodActive="periodActive" :periodText="periodText" :periodError="recordsError === pageCopy.invalidDateRange ? recordsError : ''"
+						@update:scope="setRecordScope" @update:kind="setRecordKind" @applyPeriod="applyPeriod(true)" @clearPeriod="clearPeriod" @presetPeriod="presetPeriod" @jump="jumpToDate" @loadMore="loadRecords(true)"
+						@openLog="openConversation" @openBook="openBookDetail" @openMedia="openMediaDetailById" @openSession="openSession" @openProfile="openProfile" @edit="editActivity" @deleted="onActivityDeleted" @menu="openActivityMenu"
+					/>
+				</template>
+			</HatadyLookHome>
 			<HatadyHome
-				v-if="activeTab === 'home'"
+				v-else-if="activeTab === 'home'"
 				:active="!embedded || paneActive"
 				:headerDateTarget="headerDateTarget"
 				:headerActionsTarget="headerOverviewTarget"
-				:monochrome="hatadyTheme === 'dark' || hatadyTheme === 'espresso' || hatadyTheme === 'hataskey' && store.r.darkMode.value"
+				:monochrome="pageOnDark"
 				:revision="revision"
 				:stats="stats"
 				@record="openActivityComposer"
@@ -68,6 +145,42 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					</div>
 				</template>
 			</HatadyHome>
+			<!-- 旗鯖fork(2026-11-26 段階8c): PC のタイムライン（キャンバス HatadyPC の isTimeline）。範囲・種類・期間・ジャンプはナビの2段目。本文は投稿だけ -->
+			<!-- 旗鯖fork(2026-11-27 段階8g): スマホのタイムライン（キャンバス HatadyMobile の isTimeline）。上の段＝期間・ジャンプ｜記録の範囲｜活動の種類（下に開く）、本文＝活動カード → さらに読み込む -->
+			<div v-else-if="activeTab === 'records' && lookNarrow" class="hatafeed-look-scope" :class="$style.lookMobileStack">
+				<HatadyLookTimelineMobileBar
+					v-model:sinceDraft="sinceDraft" v-model:untilDraft="untilDraft" v-model:jumpDraft="jumpDraft"
+					:scope="recordScope" :scopeOptions="scopeOptions" :kind="recordKind" :periodActive="periodActive" :periodText="periodText" :periodError="recordsError === pageCopy.invalidDateRange ? recordsError : ''"
+					@update:scope="setRecordScope" @update:kind="setRecordKind" @applyPeriod="applyPeriod(true)" @clearPeriod="clearPeriod" @presetPeriod="presetPeriod" @jump="jumpToDate"
+				/>
+				<section aria-label="日々の記録" :class="$style.lookMobileStack" data-hy-records-list :data-switching="recordsSwitching || undefined" :aria-busy="recordsSwitching || undefined">
+					<div v-if="recordsLoading && !activities.length && !recordsError" :class="$style.lookLoading"><HataAppLoading app="hatady" :size="32" :monochrome="pageOnDark" :active="!embedded || paneActive" :label="copy.loading"/></div>
+					<p v-if="recordsError" role="alert" :class="$style.lookEmpty">{{ recordsError }}</p>
+					<p v-else-if="!recordsLoading && !activities.length" role="status" :class="$style.lookEmpty">{{ periodActive ? 'この期間の記録はありません' : recordKind !== 'all' ? '条件に合う記録はありません' : 'まだ活動がありません。最初の活動を記録しましょう' }}</p>
+					<HatadyLookActivityCard
+						v-for="activity in activities" :key="activity.id" :activity="activity" :showAuthor="recordScope !== 'mine'" :showKindChip="recordScope !== 'mine'" :data-hy-entrance="activityKind(activity)"
+						@openLog="openConversation" @openBook="openBookDetail" @openMedia="openMediaDetailById" @openSession="openSession" @openProfile="openProfile" @edit="editActivity" @deleted="onActivityDeleted(activity)" @menu="openActivityMenu"
+					/>
+					<button v-if="hasMore" type="button" class="hfl-press" :class="$style.lookMore" :disabled="recordsLoading" @click="loadRecords(true)">さらに読み込む</button>
+				</section>
+			</div>
+			<div v-else-if="activeTab === 'records' && lookWide" class="hatafeed-look-scope" :class="$style.lookTimelineWrap">
+				<section aria-label="日々の記録" class="hfl-rise" :class="$style.lookTimeline">
+					<div :class="$style.lookTimelineInner" data-hy-records-list :data-switching="recordsSwitching || undefined" :aria-busy="recordsSwitching || undefined">
+						<div :class="$style.lookTimelineTop">
+							<p v-if="periodActive" :class="$style.lookPeriodChip"><HatadyIcon name="calendar" :size="14" :stroke="2"/>{{ periodText }}<button type="button" class="hfl-press" aria-label="期間を解除" @click="clearPeriod"><HatadyIcon name="close" :size="14" :stroke="2.2"/></button></p>
+						</div>
+						<div v-if="recordsLoading && !activities.length && !recordsError" :class="$style.lookLoading"><HataAppLoading app="hatady" :size="32" :monochrome="pageOnDark" :active="!embedded || paneActive" :label="copy.loading"/></div>
+						<p v-if="recordsError" role="alert" :class="$style.lookEmpty">{{ recordsError }}</p>
+						<p v-else-if="!recordsLoading && !activities.length" role="status" :class="$style.lookEmpty">{{ periodActive ? 'この期間の記録はありません' : recordKind !== 'all' ? '条件に合う記録はありません' : 'まだ活動がありません。最初の活動を記録しましょう' }}</p>
+						<HatadyLookActivityCard
+							v-for="activity in activities" :key="activity.id" :activity="activity" :showAuthor="recordScope !== 'mine'" :showKindChip="recordScope !== 'mine'" :data-hy-entrance="activityKind(activity)"
+							@openLog="openConversation" @openBook="openBookDetail" @openMedia="openMediaDetailById" @openSession="openSession" @openProfile="openProfile" @edit="editActivity" @deleted="onActivityDeleted(activity)" @menu="openActivityMenu"
+						/>
+						<button v-if="hasMore" type="button" class="hfl-press" :class="$style.lookMore" :disabled="recordsLoading" @click="loadRecords(true)">さらに読み込む</button>
+					</div>
+				</section>
+			</div>
 			<component
 				:is="prefer.r.enablePullToRefresh.value ? MkPullToRefresh : 'section'"
 				v-else-if="activeTab === 'records'"
@@ -177,8 +290,9 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					{{ recordsError }}
 					<button class="hy-secondary" @click="loadRecords()">{{ pageCopy.reload }}</button>
 				</div>
-				<div v-if="recordsLoading && !activities.length" class="hy-empty"><HataAppLoading app="hatady" :size="32" :monochrome="hatadyTheme === 'dark' || hatadyTheme === 'espresso' || hatadyTheme === 'hataskey' && store.r.darkMode.value" :active="!embedded || paneActive" :label="copy.loading"/></div>
-				<div v-else :class="$style.entries" :aria-busy="recordsLoading">
+				<!-- 旗鯖fork(2026-11-26 利用者の指摘): 読み込み中のマークは本文の残りの真ん中（前は上の方に出ていた） -->
+				<div v-if="recordsLoading && !activities.length" class="hy-empty" :class="$style.loadingFill"><HataAppLoading app="hatady" :size="32" :monochrome="pageOnDark" :active="!embedded || paneActive" :label="copy.loading"/></div>
+				<div v-else :class="$style.entries" data-hy-records-list :data-switching="recordsSwitching || undefined" :aria-busy="recordsLoading">
 					<HatadyActivityCard
 						v-for="activity in activities"
 						:key="activity.id"
@@ -201,6 +315,24 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					</button>
 				</div>
 			</component>
+			<!-- 旗鯖fork(2026-11-27 段階8g): スマホのコレクション（キャンバス HatadyMobile の isCollection）。種類と＋、種類を選ぶと状態（件数つき）、件数の文、表紙の3列 -->
+			<div v-else-if="activeTab === 'collection' && lookNarrow" class="hatafeed-look-scope" :class="$style.lookMobileStack">
+				<HatadyLookCollectionMobileBar
+					:kinds="collectionKinds" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :statuses="lookMobileStatuses" :allCount="collectionWorks.length" :addLabel="headerCreateLabel"
+					@update:kind="setCollectionKind" @pickStatus="pickCollectionStatus(collectionKind, $event)" @add="addCollectionWork($event)"
+				/>
+				<HatadyLookCollection
+					layout="mobile" :works="filteredWorks" :loading="collectionLoading" :error="collectionError" :scope="collectionScope" :scopeLabel="scopeOptions.find(option => option.value === collectionScope)?.label ?? ''" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :favorites="favoritesOnly" :recommended="recommendedOnly" :filtered="!!collectionQuery.trim()" :dark="pageOnDark"
+					@open="openWork" @clear="clearCollectionFilter" @reload="loadCollection"
+				/>
+			</div>
+			<!-- 旗鯖fork(2026-11-26 段階8d): PC のコレクション（キャンバス HatadyPC の isCollection）。範囲・種類・状態・絞り込みと並び順はナビの2段目 -->
+			<div v-else-if="activeTab === 'collection' && lookWide" class="hatafeed-look-scope" :class="$style.lookTimelineWrap">
+				<HatadyLookCollection
+					:works="filteredWorks" :loading="collectionLoading" :error="collectionError" :scope="collectionScope" :scopeLabel="scopeOptions.find(option => option.value === collectionScope)?.label ?? ''" :kind="collectionKind" :status="collectionStatus.includes(':') ? '' : collectionStatus" :favorites="favoritesOnly" :recommended="recommendedOnly" :filtered="!!collectionQuery.trim()" :dark="pageOnDark"
+					@open="openWork" @clear="clearCollectionFilter" @reload="loadCollection"
+				/>
+			</div>
 			<section v-else-if="activeTab === 'collection'" :class="$style.page">
 				<div v-if="!hostedHeader" :class="$style.pageTitle"><h1>{{ pageCopy.collection }}</h1></div>
 				<div :class="mobileHatady ? $style.mobileFilterRow : $style.collectionTabs" data-hy-page-controls>
@@ -403,7 +535,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					{{ collectionError }}
 					<button class="hy-secondary" @click="loadCollection">{{ pageCopy.reload }}</button>
 				</div>
-				<div v-if="collectionLoading && !collectionWorks.length" class="hy-empty"><HataAppLoading app="hatady" :size="32" :monochrome="hatadyTheme === 'dark' || hatadyTheme === 'espresso' || hatadyTheme === 'hataskey' && store.r.darkMode.value" :active="!embedded || paneActive" :label="copy.loading"/></div>
+				<div v-if="collectionLoading && !collectionWorks.length" class="hy-empty" :class="$style.loadingFill"><HataAppLoading app="hatady" :size="32" :monochrome="pageOnDark" :active="!embedded || paneActive" :label="copy.loading"/></div>
 				<div v-else :class="[$style.gallery, { [$style.embeddedGallery]: embedded }]" :data-kind="collectionKind" :aria-busy="collectionLoading">
 					<button
 						v-for="work in filteredWorks"
@@ -544,7 +676,7 @@ import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
 import { hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import HataAppLoading from '@/components/HataAppLoading.vue';
-import type { HatadyActivity, HatadyMediaAdvancedFilters, HatadyMediaKind } from '@/utility/hatady-media.js';
+import type { HatadyActivity, HatadyMediaAdvancedFilters, HatadyMediaKind, HatadyMediaWork } from '@/utility/hatady-media.js';
 import type { HatadyHomeWork } from '@/utility/hatady-home.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { HATAGOES_CATALOG } from '@/utility/hatagoes-catalog.js';
@@ -559,7 +691,8 @@ import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { versatileLang } from '@/utility/intl-const.js';
-import { captureHatadyPageTurn } from '@/utility/hatady-motion.js';
+// 旗鯖fork(2026-11-26 利用者の指示): 本の見開きの動きをやめ、左右に滑るフェードで入れ替える
+import { captureHatadyPageSlide } from '@/utility/hatady-page-slide.js';
 import { createHatadyListEntrance } from '@/utility/hatady-list-motion.js';
 import HyNav from '@/components/HyNav.vue';
 import HyCapsule from '@/components/HyCapsule.vue';
@@ -570,16 +703,31 @@ import HatadyHome from '@/components/HatadyHome.vue';
 import HatadyActivityCard from '@/components/HatadyActivityCard.vue';
 import HatadyProfile from '@/components/HatadyProfile.vue';
 import HatadyModeration from '@/components/HatadyModeration.vue';
+import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
+import HatadyLookHome from '@/components/hatady/HatadyLookHome.vue';
+import HatadyLookFeedColumn from '@/components/hatady/HatadyLookFeedColumn.vue';
+import HatadyLookActivityCard from '@/components/hatady/HatadyLookActivityCard.vue';
+import HatadyLookNavRow from '@/components/hatady/HatadyLookNavRow.vue';
+import HatadyLookTimelineNav from '@/components/hatady/HatadyLookTimelineNav.vue';
+import HatadyLookCollectionNav from '@/components/hatady/HatadyLookCollectionNav.vue';
+import HatadyLookCollection from '@/components/hatady/HatadyLookCollection.vue';
+import HatadyLookMobileHeader from '@/components/hatady/HatadyLookMobileHeader.vue';
+import HatadyLookCollectionMobileBar from '@/components/hatady/HatadyLookCollectionMobileBar.vue';
+import HatadyLookTimelineMobileBar from '@/components/hatady/HatadyLookTimelineMobileBar.vue';
+import HatadyLookFullView from '@/components/hatady/HatadyLookFullView.vue';
+import type { HatadyLookCollectionFilter } from '@/components/hatady/HatadyLookCollection.vue';
+import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import HatagoesFilterSurface from '@/components/hatagoes/HatagoesFilterSurface.vue';
 import MkPullToRefresh from '@/components/MkPullToRefresh.vue';
 import { hyBookmarkColor } from '@/utility/hatady.js';
 import { loadHySubjects } from '@/utility/hatady-subjects.js';
 import {
-	hatadyTheme,
+	hatadyTheme as savedHatadyTheme,
 	hatadyTzOffset,
 	loadHatadyDisplay,
 } from '@/utility/hatady-prefs.js';
 import { showHatadyTutorial } from '@/utility/hatady-tutorial-launcher.js';
+import { hataDarkSyncedTheme } from '@/utility/hatask-home-layout.js';
 import {
 	hatadyMediaCopy,
 	mediaSessionTypes,
@@ -607,11 +755,31 @@ const props = withDefaults(defineProps<{ embedded?: boolean; requestedTab?: stri
 useHataMascotSuppression(computed(() => !props.embedded || props.paneActive));
 const emit = defineEmits<{ exit: []; tabChange: [tab: string]; scopeChange: [scope: string]; appearanceChange: [appearance: { theme: string; cssVars?: Record<string, string> }] }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
+// 旗鯖fork: Hatask 統合の段階⑥。Hatask のテーマが暗い系でダーク連動がオンなら、表示だけ暗くする（保存したテーマは変えない）
+const hatadyTheme = computed(() => hataDarkSyncedTheme(savedHatadyTheme.value, props.embedded && hataGoesHost?.darkSync?.value === true));
 const mobileHatady = computed(() => props.embedded && hataGoesHost?.wide?.value === false);
 const headerDateTarget = computed(() => props.embedded ? hataGoesHost?.hatadyHeader?.date?.value ?? null : null);
 const headerActionsTarget = computed(() => props.embedded ? hataGoesHost?.hatadyHeader?.actions.value ?? null : null);
 const headerOverviewTarget = computed(() => props.embedded ? hataGoesHost?.hatadyHeader?.overview?.value ?? headerActionsTarget.value : null);
-const hostedHeader = computed(() => !!headerActionsTarget.value);
+// 旗鯖fork(2026-11-26 段階8): PC の新しいデザイン（シェルの融合型の見出し・Hatask のテーマ）。スマホは新しい見出しができるまで今のまま
+// シェルが新しい見出しの置き場（hatadyLook）を渡したときだけ。置き場を渡さない入れ物（旧い見出し）では今までどおり
+const lookWide = computed(() => props.embedded && hataGoesHost?.wide?.value === true && !!hataGoesHost.hatadyLook);
+// 旗鯖fork(2026-11-27 段階8g): スマホの新しいデザイン（キャンバス HatadyMobile）。シェルが置き場（hatadyLook）を渡したときだけ
+const lookNarrow = computed(() => props.embedded && hataGoesHost?.wide?.value === false && !!hataGoesHost.hatadyLook);
+/** PC かスマホの新しいデザイン（Hatask のテーマ） */
+const lookAny = computed(() => lookWide.value || lookNarrow.value);
+/** スマホの見出しのじぶん（アイコンが無いとき）の頭文字 */
+const lookInitial = computed(() => Array.from(($i?.name || $i?.username || '?').trim())[0] ?? '?');
+const lookActionsTarget = computed(() => lookAny.value ? hataGoesHost?.hatadyLook?.actions.value ?? null : null);
+const lookRow2Target = computed(() => lookAny.value ? hataGoesHost?.hatadyLook?.row2.value ?? null : null);
+/** スマホの画面全体の面（じぶん・管理）を出す、シェルの重ねる面 */
+const lookOverlayTarget = computed(() => lookNarrow.value ? hataGoesHost?.hatadyLook?.overlay?.value ?? null : null);
+const lookPopTarget = computed(() => lookWide.value ? hataGoesHost?.hatadyLook?.pop.value ?? null : null);
+const dyScope = useHataFeedScope();
+const pageOnDark = computed(() => lookAny.value ? !dyScope.light.value : hatadyTheme.value === 'dark' || hatadyTheme.value === 'espresso' || hatadyTheme.value === 'hataskey' && store.r.darkMode.value);
+const rootTheme = computed(() => lookAny.value ? dyScope.attrs.value : { 'data-hatady-theme': hatadyTheme.value });
+/** 見出しの操作（＋・題名）をシェルが持つ。PC の新しいデザインでも同じ */
+const hostedHeader = computed(() => !!headerActionsTarget.value || lookWide.value);
 const dialogs = useHataGoesDialogs();
 const router = useRouter(),
 	mainEl = useTemplateRef('mainEl'),
@@ -671,6 +839,15 @@ watch(activeTab, tab => {
 }, { immediate: true });
 // Keep review-note drafts when visiting another Hatady tab; discard the private
 // component immediately if the viewer no longer has the staff role.
+// 旗鯖fork(2026-11-27 段階8g): スマホの じぶん・管理 は画面全体の面（タブではない）。住所や PC から じぶん・管理 で開かれたときも面で開き、下のタブは記録にする
+const lookView = ref<'profile' | 'moderation' | null>(null);
+watch([lookNarrow, activeTab], ([narrow, tab]) => {
+	if (!narrow || (tab !== 'profile' && tab !== 'moderation')) return;
+	if (tab === 'moderation' && !canModerate.value) return;
+	lookView.value = tab;
+	activeTab.value = 'home';
+}, { immediate: true });
+watch(lookNarrow, narrow => { if (!narrow) lookView.value = null; });
 const moderationVisited = ref(activeTab.value === 'moderation');
 watch(activeTab, value => {
 	if (value === 'moderation') moderationVisited.value = true;
@@ -742,6 +919,8 @@ const scopeOptions = computed(() => [
 ]);
 const activities = ref<HatadyActivity[]>([]),
 	recordsLoading = ref(false),
+	/** 範囲・種別を切り替えて、新しい一覧を待っている間（前の一覧を薄くして残す） */
+	recordsSwitching = ref(false),
 	recordsError = ref(''),
 	cursor = ref<string | null>(null),
 	hasMore = ref(false);
@@ -754,6 +933,18 @@ const periodOpen = ref(false),
 	untilDraft = ref(''),
 	jumpDraft = ref('');
 const periodActive = computed(() => !!(since.value || until.value));
+
+/** 期間の札（「11月1日 〜 11月23日」） */
+function periodDay(value: string): string {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
+	return match ? `${Number(match[2])}月${Number(match[3])}日` : '…';
+}
+
+const periodText = computed(() => `${since.value ? periodDay(since.value) : '…'} 〜 ${until.value ? periodDay(until.value) : '…'}`);
+// 旗鯖fork(2026-11-26 段階8b): PC のホームの右の列にも記録（タイムライン）を出す
+/** ナビのカプセルが2段になるタブ（キャンバス HatadyPC の hasCtx。コレクション・管理は段階8d・8f で足す） */
+const lookCtxTab = computed(() => lookWide.value && (activeTab.value === 'records' || activeTab.value === 'collection'));
+const recordsShown = computed(() => activeTab.value === 'records' || lookWide.value && activeTab.value === 'home');
 watch(() => mobileHatady.value && props.paneActive && activeTab.value === 'records', () => {
 	periodOpen.value = false;
 });
@@ -764,7 +955,7 @@ let recordsRequest = 0,
 	motionRevision = 0,
 	recordsQuery = '',
 	collectionRequestQuery = '',
-	activeMotion: ReturnType<typeof captureHatadyPageTurn> | undefined,
+	activeMotion: ReturnType<typeof captureHatadyPageSlide> | undefined,
 	listEntrance: ReturnType<typeof createHatadyListEntrance> | undefined;
 const scrollPositions = new Map<string, number>();
 
@@ -787,9 +978,9 @@ function cancelPageMotion(): void {
 	listEntrance?.finish();
 }
 
-function preparePageMotion(direction = 1): void {
+function preparePageMotion(direction = 1, container: HTMLElement | null = mainEl.value, entrance = true): void {
 	cancelPageMotion();
-	const current = captureHatadyPageTurn(mainEl.value, direction),
+	const current = captureHatadyPageSlide(container, direction),
 		revision = motionRevision;
 	motionPending = true;
 	// Restore the destination's scroll position before mounting the decorative leaf.
@@ -808,7 +999,7 @@ function preparePageMotion(direction = 1): void {
 			activeMotion = current;
 			const start = window.document.timeline.currentTime;
 			current.play(start);
-			playListEntrance(start);
+			if (entrance) playListEntrance(start);
 		});
 	});
 }
@@ -826,28 +1017,42 @@ async function setTab(value: string, animate = false): Promise<void> {
 	else cancelPageMotion();
 	activeTab.value = value;
 	remember('hatadyActiveTab', value);
-	if (value === 'records') loadRecords();
+	if (value === 'records' || lookWide.value && value === 'home') loadRecords();
 	if (value === 'collection') loadCollection();
 	await nextTick();
 	if (mainEl.value) mainEl.value.scrollTop = scrollPositions.get(value) || 0;
 }
 
+/*
+旗鯖fork(2026-11-26 利用者の指摘): 範囲・種別を切り替えるたびに画面全体を読み直したように見えていた
+（一覧を空にして読み込みの印に差し替え、ページ全体の写しを横に滑らせていた）。
+前の一覧は薄くして残し、新しい一覧が届いたところで、一覧の入れ物（data-hy-records-list）だけを横に滑らせて差し替える。
+*/
 function setRecordScope(value: string): void {
 	if (value === recordScope.value) return;
-	preparePageMotion(scopeOptions.value.findIndex(option => option.value === value) > scopeOptions.value.findIndex(option => option.value === recordScope.value) ? 1 : -1);
+	const direction = scopeOptions.value.findIndex(option => option.value === value) > scopeOptions.value.findIndex(option => option.value === recordScope.value) ? 1 : -1;
 	recordScope.value = value;
-	loadRecords();
+	switchRecords(direction);
 }
 
 function setRecordKind(value: string): void {
 	if (value === recordKind.value) return;
-	preparePageMotion(recordKinds.value.findIndex(option => option.value === value) > recordKinds.value.findIndex(option => option.value === recordKind.value) ? 1 : -1);
+	const direction = recordKinds.value.findIndex(option => option.value === value) > recordKinds.value.findIndex(option => option.value === recordKind.value) ? 1 : -1;
 	recordKind.value = value;
 	remember(
 		'hatadyLogKinds',
 		JSON.stringify(value === 'all' ? HATADY_ACTIVITY_CHOICES.map((item) => item.value) : [value]),
 	);
-	loadRecords();
+	switchRecords(direction);
+}
+
+function recordsListElement(): HTMLElement | null {
+	return mainEl.value?.querySelector<HTMLElement>('[data-hy-records-list]') ?? null;
+}
+
+function switchRecords(direction: number): void {
+	cancelPageMotion();
+	void loadRecords(false, direction);
 }
 
 function epoch(value: string, end = false): number | undefined {
@@ -855,25 +1060,30 @@ function epoch(value: string, end = false): number | undefined {
 }
 
 async function refreshRecords(): Promise<void> {
-	if (activeTab.value !== 'records' || recordsLoading.value) return;
+	if (!recordsShown.value || recordsLoading.value) return;
 	cancelPageMotion();
 	await loadRecords();
 }
 
-async function loadRecords(append = false): Promise<void> {
+/** switchDirection を渡すと、範囲・種別の切り替え：前の一覧を残して読み、届いたら一覧だけを滑らせて差し替える */
+async function loadRecords(append = false, switchDirection?: number): Promise<void> {
 	if (append && recordsLoading.value) return;
 	const query = JSON.stringify([recordScope.value, recordKind.value, since.value, until.value]);
+	const keep = switchDirection != null && activities.value.length > 0;
 	if (recordsQuery !== query) {
-		activities.value = [];
+		if (!keep) activities.value = [];
 		cursor.value = null;
 		hasMore.value = false;
 		recordsQuery = query;
 	}
 	const request = ++recordsRequest;
 	recordsLoading.value = true;
+	recordsSwitching.value = keep;
 	recordsError.value = '';
 	if (recordKind.value === 'saved' && previousKinds.length === 0) {
 		recordsLoading.value = false;
+		recordsSwitching.value = false;
+		activities.value = [];
 		return;
 	}
 	try {
@@ -893,14 +1103,23 @@ async function loadRecords(append = false): Promise<void> {
 			),
 		);
 		if (request !== recordsRequest) return;
+		// 切り替え：前の一覧の写しを取ってから差し替え、一覧の入れ物だけを滑らせる（ページ全体は動かさない）
+		if (switchDirection != null) preparePageMotion(switchDirection, recordsListElement(), false);
 		const previous = append ? activities.value : [];
 		activities.value = [...new Map([...previous, ...page.items].map((row) => [row.id, row])).values()];
 		cursor.value = page.nextCursor;
 		hasMore.value = page.hasMore && !!page.nextCursor;
 	} catch {
-		if (request === recordsRequest) recordsError.value = pageCopy.recordsLoadFailed;
+		if (request === recordsRequest) {
+			// 残していた一覧は前の条件のもの。見せずに空にする
+			if (keep) activities.value = [];
+			recordsError.value = pageCopy.recordsLoadFailed;
+		}
 	} finally {
-		if (request === recordsRequest) recordsLoading.value = false;
+		if (request === recordsRequest) {
+			recordsLoading.value = false;
+			recordsSwitching.value = false;
+		}
 	}
 }
 
@@ -997,7 +1216,8 @@ const collectionFiltersOpen = ref(false),
 	sortAsc = ref(false);
 const collectionFilterTrigger = useTemplateRef('collectionFilterTrigger');
 const collectionFilterId = useId();
-const collectionHeaderCreate = computed(() => mobileHatady.value && activeTab.value === 'collection');
+// PC の新しいデザインでも、コレクションでは見出しの＋が「作品を登録／作業を登録」になる（キャンバス HatadyPC の createLabel）
+const collectionHeaderCreate = computed(() => (mobileHatady.value || lookWide.value) && activeTab.value === 'collection');
 const headerCreateLabel = computed(() => collectionHeaderCreate.value
 	? collectionKind.value === 'work' ? pageCopy.addWork : pageCopy.addMedia
 	: copy.recordActivity);
@@ -1008,6 +1228,9 @@ watch(() => mobileHatady.value && props.paneActive && hataGoesHost?.active.value
 function statusesFor(kind: string): string[] {
 	return kind === 'book' ? ['want', 'reading', 'finished', 'tsundoku'] : mediaStatusOptions(kind as HatadyMediaKind);
 }
+
+/** 旗鯖fork(2026-11-27 段階8g): スマホのコレクションの状態のチップ（種類を選んだときだけ。件数は読み込んだ一覧から数える） */
+const lookMobileStatuses = computed(() => collectionKind.value === 'all' ? [] : statusesFor(collectionKind.value).map(status => ({ value: status, label: statusLabel(status), n: collectionWorks.value.filter(work => work.status === status).length })));
 
 const collectionStatuses = computed(() => collectionKind.value === 'all'
 	? collectionKinds.filter(kind => kind.value !== 'all').flatMap(kind => statusesFor(kind.value).map(status => ({
@@ -1102,6 +1325,20 @@ function setCollectionKind(value: string): void {
 	loadCollection();
 }
 
+/** 状態（キャンバス HatadyPC）：すべてのときに選ぶと、種類もその種類に切り替わる。空は「すべての状態」 */
+function pickCollectionStatus(kind: string, status: string): void {
+	if (status && kind !== collectionKind.value) setCollectionKind(kind);
+	collectionStatus.value = status ? collectionKind.value === 'all' ? `${kind}:${status}` : status : '';
+}
+
+function clearCollectionFilter(filter: HatadyLookCollectionFilter): void {
+	if (filter === 'status') collectionStatus.value = '';
+	else if (filter === 'favorites') favoritesOnly.value = false;
+	else recommendedOnly.value = false;
+}
+
+const lookSessionKinds = computed(() => mediaGameSessionTypes.map(type => ({ value: type, label: String((mediaCopy.session.types as Record<string, string>)[type] ?? type) })));
+
 function setCollectionScope(value: string): void {
 	if (value === collectionScope.value) return;
 	preparePageMotion(scopeOptions.value.findIndex(option => option.value === value) > scopeOptions.value.findIndex(option => option.value === collectionScope.value) ? 1 : -1);
@@ -1142,7 +1379,7 @@ async function refresh(): Promise<void> {
 	if (props.embedded) hataGoesHost?.changed();
 	loadStats();
 	loadUnread();
-	if (activeTab.value === 'records') loadRecords();
+	if (recordsShown.value) loadRecords();
 	if (activeTab.value === 'collection') loadCollection();
 }
 
@@ -1264,10 +1501,31 @@ async function openNotifications(event?: MouseEvent): Promise<void> {
 	);
 }
 
+/** 記録状況「続きを記録」：本の記録（Hatask のホームの読書と同じ窓） */
+async function recordBook(bookId: string): Promise<void> {
+	const { dispose } = popup((await import('@/components/HatadyActivityRecordChooser.vue')).default, { initialKind: 'study', initialBookId: bookId, variant: 'hatady' }, { done: refresh, closed: () => dispose() });
+}
+
+/** 記録状況「進みを記録」：その作業の記録 */
+async function recordWork(work: HatadyMediaWork): Promise<void> {
+	const { dispose } = popup((await import('@/components/HatadyComposer.vue')).default, { kind: 'work', work }, { done: refresh, closed: () => dispose() });
+}
+
+/** 記録状況「観たら記録・遊んだら記録」：その作品の鑑賞・プレイの記録 */
+async function recordMedia(work: HatadyMediaWork): Promise<void> {
+	const { dispose } = popup((await import('@/components/HatadyMediaSessionForm.vue')).default, { work }, { done: refresh, closed: () => dispose() });
+}
+
+/** やれること「目標を立てる」・軌跡の「目標を追加」 */
+async function addGoal(): Promise<void> {
+	const { dispose } = popup((await import('@/components/HatadyGoalEditor.vue')).default, {}, { done: refresh, closed: () => dispose() });
+}
+
 async function openFullSearch(initialQuery = ''): Promise<void> {
 	const { dispose } = popup(
 		(await import('@/components/HatadySearch.vue')).default,
-		{ initialQuery },
+		// 旗鯖fork(2026-11-27 段階8g-5): スマホの新しいデザインでは、キャンバス HatadyMobile の横断検索の見た目（全画面に ← と検索窓・チップ・種類ごとの結果）
+		{ initialQuery, look: lookNarrow.value },
 		{
 			jumpLog: (date: string) => {
 				recordScope.value = 'mine';
@@ -1321,6 +1579,22 @@ function exitHatady(): void {
 	router.push('/');
 }
 
+/** 旗鯖fork(2026-11-27 段階8g): スマホの見出しの「…」（モデレーターだけ。設定・管理。ほかの入口があるものは置かない＝キャンバス HatadyMobile の menuDefs） */
+function openLookMenu(event: MouseEvent): void {
+	popupMenu(
+		[
+			{ text: copy.settings, icon: 'ti ti-settings', action: () => openSettings() },
+			{ text: pageCopy.moderation, icon: 'ti ti-shield', action: () => { lookView.value = 'moderation'; } },
+		],
+		event.currentTarget as HTMLElement,
+	);
+}
+
+/** 旗鯖fork(2026-11-27 段階8g): スマホの見出しのじぶん（自分のアイコン） */
+function openLookProfile(): void {
+	lookView.value = 'profile';
+}
+
 function openMenu(event: MouseEvent): void {
 	popupMenu(
 		[
@@ -1369,7 +1643,7 @@ onMounted(() => {
 	loadHySubjects().catch(() => {});
 	loadStats();
 	loadUnread();
-	if (activeTab.value === 'records') loadRecords();
+	if (recordsShown.value) loadRecords();
 	if (activeTab.value === 'collection') loadCollection();
 	unreadTimer = window.setInterval(() => {
 		if (!window.document.hidden && (!props.embedded || props.paneActive)) loadUnread();
@@ -1395,7 +1669,7 @@ watch(() => props.requestedScope, scope => {
 });
 watch(recordScope, scope => { if (props.embedded && props.paneActive && scope !== props.requestedScope) emit('scopeChange', scope); });
 watch(activeTab, tab => { if (props.embedded && props.paneActive && tab !== (props.requestedTab ?? 'home')) emit('tabChange', tab); });
-watch(hatadyTheme, theme => { if (props.embedded) emit('appearanceChange', { theme }); }, { immediate: true });
+watch([hatadyTheme, lookWide], ([theme, look]) => { if (props.embedded) emit('appearanceChange', { theme: look ? 'look' : theme }); }, { immediate: true });
 watch(() => props.paneActive, active => {
 	if (!props.embedded) return;
 	tutorialActive = active;
@@ -1471,6 +1745,46 @@ definePage(() => ({ title: 'Hatady', icon: 'ti ti-book-2', hataApp: 'hatady' }))
 </script>
 
 <style lang="scss" module>
+/* 旗鯖fork(2026-11-26 段階8): PC の新しいデザイン（キャンバス HatadyPC）。地はシェルの地、字は Hatask のテーマ */
+/* 高さは今までどおり（.root の 100cqh。親の入れ物には高さが無いので 100% にしない） */
+.root[data-look-wide='true'] { background: transparent; color: var(--hl-text); font-size: 14px; line-height: 1.5; word-break: auto-phrase; line-break: strict; }
+/* 見出しの右の ＋・横断検索（キャンバスの 44px の丸。＋はアクセントの地） */
+.lookHeaderButton { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); cursor: pointer; transition: transform 0.18s cubic-bezier(0.2, 0.75, 0.2, 1), opacity 0.25s; }
+.lookHeaderButton:hover { opacity: 0.92; }
+.lookHeaderButton:active { transform: scale(0.95); }
+.lookHeaderButton:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+.lookHeaderCreate { background: var(--hl-accent); color: var(--hl-on-accent); }
+:global([data-motion='false']) .lookHeaderButton { transition: none; }
+@media (prefers-reduced-motion: reduce) { .lookHeaderButton { transition: none; } }
+/* PC の本文（キャンバスの main）：見出しの下 14px、左右 28px、下 16px。ホームは高さいっぱい（小さい窓では 760px まで） */
+.root[data-look-wide='true'] .main[data-look-tab] { box-sizing: border-box; display: flex; flex-direction: column; padding: 14px 28px calc(16px + var(--MI-page-bottom-inset, 0px)); }
+.root[data-look-wide='true'] .main[data-look-tab='home'] > * { min-height: 730px; }
+/* 旗鯖fork(2026-11-27 段階8g): スマホの本文（キャンバス HatadyMobile の main）：上 6px・左右 12px・下 24px、カードの間 12px。スクロールバーは出さない */
+.root[data-look-narrow='true'] .main[data-look-tab] { box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 6px 12px calc(24px + var(--MI-page-bottom-inset, 0px)); scrollbar-width: none; }
+.root[data-look-narrow='true'] .main[data-look-tab]::-webkit-scrollbar { display: none; }
+.root[data-look-narrow='true'] .main[data-look-tab] > :not([data-hy-page-leaf]) { max-width: none; margin-inline: 0; }
+/* 今の Hatady の本文の最大幅（1280px・中央寄せ）は当てない。キャンバスは左右 28px の全幅 */
+.root[data-look-wide='true'] .main[data-look-tab] > :not([data-hy-page-leaf]) { max-width: none; margin-inline: 0; }
+/* タイムラインの本文：投稿だけ・幅は 720px まで（キャンバス HatadyPC の isTimeline） */
+.lookTimelineWrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* 旗鯖fork(2026-11-27 段階8g): スマホの本文のまとまり（コレクション・タイムライン）。カードの間 12px（キャンバス HatadyMobile の main の gap） */
+.lookMobileStack { flex: none; display: flex; flex-direction: column; gap: 12px; }
+.lookTimeline { flex: 1; min-height: 0; display: flex; justify-content: center; overflow-y: auto; scrollbar-width: none; }
+.lookTimeline::-webkit-scrollbar { display: none; }
+/* 読み込み中のマーク（旗鯖fork 2026-11-26 利用者の指摘：真ん中に） */
+.lookLoading { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 240px; }
+.lookTimelineInner { box-sizing: border-box; min-height: 100%; width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 10px; padding: 6px 4px 24px; }
+/* 旗鯖fork(2026-11-26): 範囲・種別の切り替え。一覧の写しはこの入れ物の中に重ねる。新しい一覧を待つ間は前の一覧を薄く・触れないように */
+[data-hy-records-list] { position: relative; transition: opacity .25s ease; }
+[data-hy-records-list][data-switching] { opacity: .45; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { [data-hy-records-list] { transition: none; } }
+.lookTimelineTop { flex: none; min-height: 40px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.lookPeriodChip { margin: 0; display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 2px 0 12px; border-radius: 999px; background: var(--hl-accent-soft); color: var(--hl-accent); font-size: 12px; font-weight: 700; }
+.lookPeriodChip > button { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+.lookEmpty { flex: none; margin: 0; padding: 26px 14px; border: 1px dashed var(--hl-line2); border-radius: 18px; background: var(--hl-panel); text-align: center; font-size: 13px; color: var(--hl-muted); }
+.lookMore { flex: none; min-height: 44px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; font-size: 13px; cursor: pointer; }
+.lookMore:disabled { opacity: .6; cursor: default; }
+:is(.lookPeriodChip > button, .lookMore):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
 .root {
 	--hy-header-height: 72px;
 	display: flex;
@@ -1568,6 +1882,11 @@ definePage(() => ({ title: 'Hatady', icon: 'ti ti-book-2', hataApp: 'hatady' }))
 .page {
 	min-height: 100%;
 }
+/* 読み込み中のマークは本文の残りの真ん中（記録・コレクション。旗鯖fork 2026-11-26 利用者の指摘）。
+   入れ物が引っ張って更新の部品のときは縦に並べられないので、窓の高さからの目安でも高さを取る */
+.page:has(> .loadingFill) { display: flex; flex-direction: column; }
+.loadingFill { box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: calc(100cqh - 160px); }
+.page > .loadingFill { flex: 1; }
 .pageTitle {
 	display: flex;
 	align-items: center;

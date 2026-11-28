@@ -55,8 +55,10 @@ function measure(): void {
 
 onMounted(() => {
 	measure();
-	observer = new ResizeObserver(measure);
-	if (root.value?.lastElementChild) observer.observe(root.value.lastElementChild);
+	if (typeof ResizeObserver === 'function' && root.value?.lastElementChild) {
+		observer = new ResizeObserver(measure);
+		observer.observe(root.value.lastElementChild);
+	}
 });
 watch(
 	() => props.options,

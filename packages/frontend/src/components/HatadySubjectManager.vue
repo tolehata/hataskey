@@ -49,6 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, useTemplateRef, onMounted } from 'vue';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import type { HySubjectRow } from '@/utility/hatady-subjects.js';
 import HyDialog from '@/components/HyDialog.vue';
 import { hatadyNotify } from '@/utility/hatady-ui.js';
@@ -57,14 +58,14 @@ import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { hySubjectPalette } from '@/utility/hatady.js';
 import { hySubjects, loadHySubjects, deleteHySubject } from '@/utility/hatady-subjects.js';
-import { hatadyTheme } from '@/utility/hatady-prefs.js';
 
 const dialogs = useHataGoesDialogs();
 const popup = useHataGoesPopup();
 
 const emit = defineEmits<{ (ev: 'changed'): void; (ev: 'closed'): void }>();
 const dialog = useTemplateRef('dialog');
-const theme = hatadyTheme;
+// 旗鯖fork(2026-11-26): HataGoes の PC から開いたときは Hatask のテーマ（utility/hatady-surface-theme.ts）
+const theme = useHatadySurfaceTheme();
 const copy = i18n.ts._hata._hatady._subjectManager;
 
 const subjects = hySubjects;

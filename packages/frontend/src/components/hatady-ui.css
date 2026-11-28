@@ -104,27 +104,53 @@
 	--hy-lilac: color-mix(in srgb, var(--MI_THEME-accent) 18%, var(--MI_THEME-panel));
 	color-scheme: normal;
 }
-.hatady-scope *,
-.hatady-scope *::before,
-.hatady-scope *::after {
+/* 旗鯖fork(2026-11-25): Hatask のテーマ（hata-look の18種）で表示する。--hl-* はルート（シェル・utility/hatafeed-scope.ts）が付ける。明暗（color-scheme）も同じルートで決める */
+.hatady-scope[data-hatady-theme='look'] {
+	--hy-bg: var(--hl-bg);
+	--hy-surface: var(--hl-panel);
+	--hy-ink: var(--hl-text);
+	--hy-accent: var(--hl-accent);
+	--hy-border: var(--hl-line2);
+	--hy-muted: var(--hl-muted);
+	--hy-soft: var(--hl-panel2);
+	--hy-on-accent: var(--hl-on-accent);
+	--hy-warm: color-mix(in srgb, var(--hl-accent) 12%, var(--hl-panel));
+	--hy-cool: var(--hl-panel2);
+	--hy-lilac: color-mix(in srgb, var(--hl-accent) 18%, var(--hl-panel));
+	--hy-shadow: 0 12px 32px -24px rgb(0 0 0 / 45%);
+	color-scheme: inherit;
+	/* 旗鯖fork(2026-11-25): 書体はシェルと同じ（本体の設定の書体）。--hy-heading: inherit は変数そのものの継承になるので、見出しは下で個別に決める */
+	font-family: inherit;
+}
+/* 旗鯖fork(2026-11-25): HataFeed の新しい画面（.hatafeed-look-scope）は、字・輪・無効の見た目・寸法を自分で持つ。
+   下の要素への指定はタグの分だけ強く、部品のクラス1つに勝つ（ボタンの字が太字でなくなる、入力欄の中に四角い輪が出る）ので、当てない。
+   その中に開いた Hatady の窓（.hatady-scope）には当てる。:where なので、ほかの画面での強さは変わらない。 */
+.hatady-scope :where(:not(.hatafeed-look-scope, .hatafeed-look-scope *), .hatafeed-look-scope .hatady-scope *),
+.hatady-scope :where(:not(.hatafeed-look-scope, .hatafeed-look-scope *), .hatafeed-look-scope .hatady-scope *)::before,
+.hatady-scope :where(:not(.hatafeed-look-scope, .hatafeed-look-scope *), .hatafeed-look-scope .hatady-scope *)::after {
 	box-sizing: border-box;
 }
 .hatady-scope :is(button, input, select, textarea) {
-	font: inherit;
 	touch-action: manipulation;
 }
-.hatady-scope :is(button, a, input, select, textarea):focus-visible {
+.hatady-scope :is(button, input, select, textarea):where(:not(.hatafeed-look-scope, .hatafeed-look-scope *), .hatafeed-look-scope .hatady-scope *) {
+	font: inherit;
+}
+.hatady-scope :is(button, a, input, select, textarea):where(:not(.hatafeed-look-scope, .hatafeed-look-scope *), .hatafeed-look-scope .hatady-scope *):focus-visible {
 	outline: 3px solid var(--hy-accent);
 	outline-offset: 3px;
 }
 .hatady-scope :is(input, textarea) {
 	caret-color: auto;
 }
-.hatady-scope :is(h1, h2, h3, h4) {
+.hatady-scope :is(h1, h2, h3, h4):where(:not(.hatafeed-look-scope, .hatafeed-look-scope *), .hatafeed-look-scope .hatady-scope *) {
 	font-family: var(--hy-heading);
 	line-height: 1.45;
 }
-.hatady-scope button:disabled {
+.hatady-scope[data-hatady-theme='look'] :is(h1, h2, h3, h4) {
+	font-family: inherit;
+}
+.hatady-scope button:where(:not(.hatafeed-look-scope, .hatafeed-look-scope *), .hatafeed-look-scope .hatady-scope *):disabled {
 	opacity: 0.45;
 	cursor: default;
 }

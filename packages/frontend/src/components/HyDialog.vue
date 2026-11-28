@@ -77,17 +77,20 @@ import type { HatadyTheme } from '@/utility/hatady-prefs.js';
 import type { HatadySurfaceVariant } from '@/utility/hatady-record-launcher.js';
 import { i18n } from '@/i18n.js';
 import MkModal from '@/components/MkModal.vue';
-import { hatadyTheme as theme } from '@/utility/hatady-prefs.js';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import { registerHatadySurface } from '@/utility/hatady-ui.js';
 import '@/components/hatady-ui.css';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 
 const hataGoes = inject(HATA_GOES_HOST, null);
+// 旗鯖fork(2026-11-26 利用者の指摘): 呼び出し側が決めないときは、HataGoes の PC から開いたら Hatask のテーマ（前は保存されている Hatady のテーマを付け直していた）
+const theme = useHatadySurfaceTheme();
 
 const props = withDefaults(
 	defineProps<{
 		title?: string;
-		theme?: HatadyTheme;
+		// 'look' は Hatask のテーマ（hata-look の --hl-*）で表示する（HataFeed）
+		theme?: HatadyTheme | 'look';
 		variant?: HatadySurfaceVariant;
 		centerTitle?: boolean;
 		back?: boolean;

@@ -13,7 +13,7 @@
 	<div class="guide" :data-kind="kind" :data-hatagoes="goesMotion">
 		<header class="head">
 			<slot name="headerAction"><span></span></slot>
-			<h2>{{ title }}</h2>
+			<h2><slot name="title">{{ title }}</slot></h2>
 			<button type="button" class="hy-icon-button" :aria-label="i18n.ts.close" @click="requestClose">
 				<i class="ti ti-x" aria-hidden="true"></i>
 			</button>
@@ -37,13 +37,13 @@
 			<section ref="view" class="page" :aria-labelledby="pageTitleId" :data-page="page.id">
 				<figure class="preview" :aria-label="page.figure" :data-caption="!!page.caption">
 					<div class="previewStage" aria-hidden="true">
-						<div class="previewScene"><slot name="example" :page="page"/></div>
+						<div class="previewScene" :data-fit="previewFit"><slot name="example" :page="page"/></div>
 					</div>
 					<figcaption v-if="page.caption">{{ page.caption }}</figcaption>
 				</figure>
 				<div class="copy">
 					<div class="eyebrow"><i :class="page.icon" aria-hidden="true"></i>{{ page.label }}</div>
-					<h3 :id="pageTitleId" ref="heading" tabindex="-1">{{ page.title }}</h3>
+					<h3 :id="pageTitleId" ref="heading" tabindex="-1"><slot name="pageTitle" :page="page">{{ page.title }}</slot></h3>
 					<p>
 						<template v-for="(part, number) in phrases(page.description)" :key="number">
 							<br v-if="number"/><span class="phrase">{{ part }}</span>
@@ -89,10 +89,12 @@ const props = withDefaults(defineProps<{
 	title: string;
 	finishLabel: string;
 	completeOnDismiss?: boolean;
-	theme?: HatadyTheme;
+	theme?: HatadyTheme | 'look';
 	anchorElement?: HTMLElement | null;
 	cancelSignal?: AbortSignal;
-}>(), { completeOnDismiss: false, theme: undefined, anchorElement: null });
+	/** 絵の幅。stage＝枠の幅、content＝絵が自分で決めた幅（枠より大きければ縮める） */
+	previewFit?: 'stage' | 'content';
+}>(), { completeOnDismiss: false, theme: undefined, anchorElement: null, previewFit: 'stage' });
 const emit = defineEmits<{ (event: 'done'): void; (event: 'closed'): void; (event: 'closing'): void }>();
 const dialog = useTemplateRef('dialog');
 const view = useTemplateRef('view');
@@ -491,6 +493,9 @@ onUnmounted(() => {
 	width: max(100%, 260px);
 	transform: translate(-50%, -50%) scale(var(--preview-scale, 1));
 	transform-origin: center;
+}
+.previewScene[data-fit='content'] {
+	width: max-content;
 }
 .preview figcaption {
 	text-align: center;
