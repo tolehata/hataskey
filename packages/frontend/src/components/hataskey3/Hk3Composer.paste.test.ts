@@ -56,6 +56,8 @@ vi.mock('@/preferences.js', async () => {
 		s: { animation: false, defaultNoteVisibility: 'public', defaultNoteLocalOnly: false, showNoAltTextWarning: true },
 		r: {
 			animation: ref(false), 'postFormVisibilityBorder.enabled': ref(false),
+			'postFormVisibilityBorder.width': ref(3), 'postFormVisibilityBorder.color.public': ref('#ff0080'), 'postFormVisibilityBorder.color.home': ref('#00a0ff'),
+			'postFormVisibilityBorder.color.followers': ref('#30c060'), 'postFormVisibilityBorder.color.specified': ref('#f0a000'),
 			hataskeyUi3ComposerPosition: ref('bottom'),
 			hataskeyUi3ComposerEmojiPosition: ref('afterShortcuts'),
 			hataskeyUi3ComposerShortcut1: ref('full'), hataskeyUi3ComposerShortcut2: ref('none'),
@@ -78,10 +80,6 @@ vi.mock('@/components/MkPostFormAttaches.vue', () => ({ default: {
 	template: '<div data-attaches><span v-for="file in modelValue" :key="file.id" :data-file-id="file.id">{{ file.name }}<button data-detach-file @click="$emit(\'detach\', file.id)">Remove</button></span></div>',
 } }));
 vi.mock('@/components/MkEventEditor.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/components/MkHataPostDelayStatus.vue', () => ({ default: {
-	emits: ['sendNow', 'cancel'],
-	template: '<button data-send-now @click="$emit(\'sendNow\')">Send now</button>',
-} }));
 vi.mock('./Hk3ShortcutGuide.vue', () => ({ default: { render: () => null } }));
 vi.mock('./Hk3ComposerEmojiPicker.vue', async () => {
 	const { defineComponent, h, ref } = await import('vue');
@@ -98,6 +96,7 @@ vi.mock('./Hk3ComposerEmojiPicker.vue', async () => {
 
 const cleanups: (() => void)[] = [];
 type Composer = {
+	ring: { color: string; width: number } | null;
 	adopt: (request: PostFormProps) => boolean;
 	focus: () => void;
 	openConfirmation: (request: NoteActionConfirmation) => boolean;
@@ -107,7 +106,7 @@ type Composer = {
 	collapseBlocked: boolean;
 };
 
-function mount(draftId = 'uiS:composer:main', options: { postContext?: Hk3PostContext; deck?: boolean; compact?: boolean; emojiHost?: boolean } = {}) {
+function mount(draftId = 'uiS:composer:main', options: { postContext?: Hk3PostContext; deck?: boolean; compact?: boolean; emojiHost?: boolean; caseRing?: boolean } = {}) {
 	const composer = shallowRef<Composer>();
 	const compact = shallowRef(options.compact ?? true);
 	const posted = vi.fn();
@@ -121,7 +120,7 @@ function mount(draftId = 'uiS:composer:main', options: { postContext?: Hk3PostCo
 	const hostEnabled = ref(true);
 	const hostRef = shallowRef<HTMLElement | null>(hostTarget);
 	const hostOpen = ref(false);
-	const app = createApp({ render: () => h(Hk3Composer, { ref: composer, compact: compact.value, draftId, deck: options.deck, onPosted: posted }) });
+	const app = createApp({ render: () => h(Hk3Composer, { ref: composer, compact: compact.value, draftId, deck: options.deck, caseRing: options.caseRing, onPosted: posted }) });
 	if (options.emojiHost) app.provide(hk3ComposerEmojiHostKey, { target: hostRef, enabled: computed(() => hostEnabled.value), open: hostOpen });
 	if (options.postContext) app.provide(hk3PostContextKey, options.postContext);
 	for (const name of ['MkAvatar', 'MkUserName']) app.component(name, { render: () => null });
@@ -143,6 +142,8 @@ function mount(draftId = 'uiS:composer:main', options: { postContext?: Hk3PostCo
 		collapseBlocked: () => composer.value!.collapseBlocked,
 		setCompact: (value: boolean) => { compact.value = value; },
 		focus: () => composer.value!.focus(),
+		ring: () => composer.value!.ring,
+		innerRing: () => [...target.querySelectorAll<HTMLElement>('div')].some(element => element.style.getPropertyValue('--hk3-composer-ring-color') !== ''),
 		input: () => target.querySelector<HTMLTextAreaElement>('textarea')!,
 		send: () => target.querySelector<HTMLButtonElement>('[data-hk3-send]')!,
 		ids: () => [...target.querySelectorAll('[data-file-id]')].map(el => el.getAttribute('data-file-id')),
@@ -324,7 +325,7 @@ describe('UI S composer post context receipts', () => {
 		expect(view.posted).toHaveBeenCalledOnce();
 	});
 
-	it('cancels the post delay without beginning a receipt or calling the API', async () => {
+	it('cancels the post delay with the ✕ beside the send button, without beginning a receipt or calling the API', async () => {
 		const context = postContext();
 		postSendDelayEnabled.value = true;
 		const view = mount('uiS:composer:main', { postContext: context });
@@ -334,9 +335,12 @@ describe('UI S composer post context receipts', () => {
 		expect(view.send().dataset.state).toBe('countdown');
 		expect(view.collapseBlocked()).toBe(true);
 		expect(context.begin).not.toHaveBeenCalled();
-		view.send().click();
+		const cancel = view.target.querySelector<HTMLButtonElement>('[data-hk3-delay-cancel]');
+		expect(cancel).not.toBeNull();
+		cancel!.click();
 		await settle();
 		await vi.advanceTimersByTimeAsync(10000);
+		expect(view.target.querySelector('[data-hk3-delay-cancel]')).toBeNull();
 		expect(view.send().dataset.state).toBe('idle');
 		expect(view.input().value).toBe('draft');
 		expect(mocks.api).not.toHaveBeenCalled();
@@ -454,7 +458,9 @@ describe('UI S composer in-flight draft ownership', () => {
 		plugin.resolve({ text: 'sent', visibility: 'public' });
 		await settle();
 		setText(view, 'new during delay');
-		view.target.querySelector<HTMLButtonElement>('[data-send-now]')!.click();
+		// 数えているあいだに送るボタンを押すと、待たずにすぐ投稿する
+		expect(view.send().getAttribute('aria-disabled')).toBe('false');
+		view.send().click();
 		await settle();
 		expect(mocks.api).toHaveBeenCalledWith('notes/create', expect.objectContaining({ text: 'sent' }));
 		sending.resolve({ createdNote: null });
@@ -594,16 +600,17 @@ describe('UI S composer clipboard attachment integration', () => {
 		pasteFile(view);
 		await settle();
 		expect(view.collapseBlocked()).toBe(true);
-		expect(view.send().disabled).toBe(true);
+		// 旗鯖fork(2026-11-19): 送るボタンは長押しでメニューを開けるよう disabled ではなく aria-disabled（押しても送らない）
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(true);
 		keyboardSubmit(view);
 		expect(mocks.api).not.toHaveBeenCalled();
 		first.resolve([driveFile('one')]);
 		await settle();
-		expect(view.send().disabled).toBe(true);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(true);
 		second.resolve([driveFile('two')]);
 		await settle();
 		expect(view.collapseBlocked()).toBe(false);
-		expect(view.send().disabled).toBe(false);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(false);
 		keyboardSubmit(view);
 		await settle();
 		expect(mocks.api).toHaveBeenCalledWith('notes/create', expect.objectContaining({ fileIds: ['one', 'two'] }));
@@ -617,7 +624,7 @@ describe('UI S composer clipboard attachment integration', () => {
 		if (outcome === 'reject') upload.reject(new Error('load failed'));
 		else if (outcome === 'cancel') upload.resolve([]);
 		await settle();
-		expect(view.send().disabled).toBe(false);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(false);
 		expect(view.ids()).toEqual([]);
 	});
 	it('blocks collapse while a file chooser is pending even when posting remains enabled', async () => {
@@ -627,7 +634,7 @@ describe('UI S composer clipboard attachment integration', () => {
 		setText(view);
 		await (await attachmentAction(view, 0))();
 		expect(view.collapseBlocked()).toBe(true);
-		expect(view.send().disabled).toBe(false);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(false);
 		picking.resolve([]);
 		await settle();
 		expect(view.collapseBlocked()).toBe(false);
@@ -658,11 +665,11 @@ describe('UI S composer clipboard attachment integration', () => {
 		old.resolve([driveFile('stale')]);
 		await settle();
 		expect(view.ids()).toEqual([]);
-		expect(view.send().disabled).toBe(true);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(true);
 		current.resolve([driveFile('current')]);
 		await settle();
 		expect(view.ids()).toEqual(['current']);
-		expect(view.send().disabled).toBe(false);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(false);
 	});
 	it('ignores a late result after clear via cancel editing', async () => {
 		const upload = deferred<Misskey.entities.DriveFile[]>();
@@ -676,7 +683,7 @@ describe('UI S composer clipboard attachment integration', () => {
 		upload.resolve([driveFile('stale')]);
 		await settle();
 		expect(view.ids()).toEqual([]);
-		expect(view.send().disabled).toBe(false);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(false);
 	});
 	it('ignores late results after unmount and cannot start saved menu actions', async () => {
 		const upload = deferred<Misskey.entities.DriveFile[]>();
@@ -703,12 +710,12 @@ describe('UI S composer clipboard attachment integration', () => {
 		setText(view);
 		await (await attachmentAction(view, index))();
 		await settle();
-		expect(view.send().disabled).toBe(false);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(false);
 		view.adopt({ channel: null });
 		upload.resolve([driveFile('old-menu')]);
 		await settle();
 		expect(view.ids()).toEqual([]);
-		expect(view.send().disabled).toBe(false);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(false);
 	});
 	it.each([0, 1, 2])('can submit when cancelled menu entry %s never settles', async index => {
 		const neverSettles = new Promise<never>(() => {});
@@ -719,7 +726,7 @@ describe('UI S composer clipboard attachment integration', () => {
 		setText(view);
 		await (await attachmentAction(view, index))();
 		await settle();
-		expect(view.send().disabled).toBe(false);
+		expect(view.send().getAttribute('aria-disabled') === 'true').toBe(false);
 		keyboardSubmit(view);
 		await settle();
 		expect(mocks.api).toHaveBeenCalledWith('notes/create', expect.objectContaining({ text: 'draft' }));
@@ -767,7 +774,9 @@ describe('UI S composer clipboard attachment integration', () => {
 		pasteFile(view);
 		expect(mocks.upload).not.toHaveBeenCalled();
 		expect(mocks.api).not.toHaveBeenCalled();
-		view.target.querySelector<HTMLButtonElement>('[data-send-now]')!.click();
+		// 数えているあいだに送るボタンを押すと、待たずにすぐ投稿する
+		expect(view.send().getAttribute('aria-disabled')).toBe('false');
+		view.send().click();
 		await settle();
 		expect(mocks.api).toHaveBeenCalledWith('notes/create', expect.objectContaining({ fileIds: ['captured'] }));
 	});
@@ -1825,5 +1834,26 @@ describe('UI S automatic renote integration', () => {
 		await settle();
 		expect(mocks.postDirect.mock.calls.at(-1)![0].initialAutoRenote).toEqual(options);
 		expect(view.target.textContent).toContain('Automatic renotes after posting');
+	});
+});
+
+// 旗鯖fork(2026-11-20): スマホの下のナビとつながるケースでは、公開範囲の枠色をケースの縁に描く（投稿欄の中の光は描かない）
+describe('visibility ring hosted by the case', () => {
+	it('caseRing hands the color to the host; without it the ring stays inside the composer', async () => {
+		prefer.r['postFormVisibilityBorder.enabled'].value = true;
+		try {
+			const hosted = mount('uiS:composer:ring-hosted', { caseRing: true });
+			await nextTick();
+			expect(hosted.ring()).toEqual({ color: '#ff0080', width: 3 });
+			expect(hosted.innerRing()).toBe(false);
+			const inside = mount('uiS:composer:ring-inside');
+			await nextTick();
+			expect(inside.innerRing()).toBe(true);
+		} finally {
+			prefer.r['postFormVisibilityBorder.enabled'].value = false;
+		}
+		const off = mount('uiS:composer:ring-off', { caseRing: true });
+		await nextTick();
+		expect(off.ring()).toBeNull();
 	});
 });

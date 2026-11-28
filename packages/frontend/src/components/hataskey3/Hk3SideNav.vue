@@ -100,6 +100,7 @@ import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { instance } from '@/instance.js';
+import { hatagoesCurrentApp } from '@/utility/hatagoes-navigation.js';
 import { mainRouter } from '@/router.js';
 import { pushAcceptedSidePage } from './use-hk3-side-page.js';
 import { navbarItemDef } from '@/navbar.js';
@@ -149,6 +150,8 @@ const instanceName = computed(() => instance.name || fallbackInstanceName);
 const profile = computed(() => getActiveHataSideProfile(hataSideStudioStore.value));
 const isAdmin = computed(() => $i != null && ($i.isAdmin || $i.isModerator));
 const path = computed(() => mainRouter.currentRoute.value.path);
+// 旗鯖fork(2026-11-25 段階7): HataFeed は Hatask（シェル）の中で開く
+const feedOpen = computed(() => path.value === '/hatagoes' && hatagoesCurrentApp(mainRouter.currentRef.value._parsedRoute.fullPath) === 'hatafeed');
 const adminActive = computed(() => path.value.startsWith('/admin'));
 const studioActive = computed(() => path.value.startsWith('/hata-side-studio'));
 const settingsActive = computed(() => path.value.startsWith('/settings'));
@@ -221,6 +224,8 @@ function menuActive(menuId: string): boolean {
 	const target = MENU_PATHS[menuId] ?? navbarFallback(menuId)?.to;
 	if (typeof target !== 'string') return false;
 	if (target === '/') return path.value === '/';
+	if (target === '/hatafeed') return feedOpen.value;
+	if (target === '/hatagoes') return path.value === '/hatagoes' && !feedOpen.value;
 	return path.value.startsWith(target);
 }
 

@@ -77,7 +77,7 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 			</MkA>
 			<div v-if="appearNote.cw != null" :class="$style.cw">
 				<EyeOff :size="15" :class="$style.muted700"/>
-				<Mfm v-if="appearNote.cw !== ''" :text="appearNote.cw" :author="appearNote.user" :nyaize="prefer.r.disableNyaize.value || noNyaize ? false : 'respect'" :class="$style.cwText"/>
+				<Mfm v-if="appearNote.cw !== ''" :text="appearNote.cw" :emojiUrls="appearNote.emojis" :author="appearNote.user" :nyaize="prefer.r.disableNyaize.value || noNyaize ? false : 'respect'" :class="$style.cwText"/>
 				<button type="button" :class="$style.cwButton" :title="copy.toggleContent" :aria-pressed="showContent" @click="showContent = !showContent"><component :is="showContent ? EyeOff : Eye" :size="16"/></button>
 			</div>
 			<Hk3NoteContent v-if="(appearNote.cw == null || showContent) && (appearNote.text || appearNote.isHidden || viewTextSource || (appearNote.files?.length ?? 0) > 0 || appearNote.poll || quoted)" :collapsible="autoCollapseContent" :animationEnabled="prefer.r.animation?.value ?? prefer.s.animation">
@@ -180,9 +180,9 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
 import * as Misskey from 'cherrypick-js';
-import { ArrowDown, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Ellipsis, Eye, EyeOff, House, Lock, Mail, MessageCircle, Quote, Repeat2, Reply, GlobeLock, SmilePlus, Tv, X } from '@lucide/vue';
+import { ArrowDown, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Ellipsis, Eye, EyeOff, House, Lock, Mail, MessageCircle, Quote, Repeat2, Reply, GlobeLock, SmilePlus, Tv, X } from '@lucide/vue';
 import type { Component } from 'vue';
 import MkMediaList from '@/components/MkMediaList.vue';
 import MkPoll from '@/components/MkPoll.vue';
@@ -207,6 +207,7 @@ import { globalEvents } from '@/events.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { buildVisibilityCopyRequest } from '@/utility/note-visibility-copy.js';
 import { reactionPicker } from '@/utility/reaction-picker.js';
 import { getAbuseNoteMenu, getCopyNoteLinkMenu, getNoteMenu, getRenoteMenu } from '@/utility/get-note-menu.js';
 import { requestNoteActionConfirmation } from '@/utility/note-action-confirmation.js';
@@ -245,7 +246,7 @@ const props = withDefaults(defineProps<{
 });
 
 const copy = i18n.ts._hata._hataskeyUi3;
-const note = props.note;
+const note = reactive(props.note);
 const isRenote = Misskey.note.isPureRenote(note);
 const isMyRenote = isRenote && $i?.id === note.userId;
 const appearNote = getAppearNote(note) ?? note;
@@ -268,6 +269,8 @@ const unrenoteButtonEl = shallowRef<HTMLButtonElement | null>(null);
 const unrenoteCancelEl = shallowRef<HTMLButtonElement | null>(null);
 const showContent = ref(false);
 const showMuted = ref(false);
+watch(() => appearNote.cw, () => { showContent.value = false; });
+watch([() => appearNote.text, () => appearNote.cw], () => { showMuted.value = false; });
 const rxOpen = ref(false);
 const sideRows = ref(2);
 const sideMaxCols = ref(2);
@@ -314,13 +317,13 @@ watch(mediaEl, element => {
 	}, { geometry: { relativeTo: articleEl.value, apply: geometry => { imageTintGeometry.value = geometry; } } }) : undefined;
 }, { flush: 'post' });
 const quoted = computed(() => (!isRenote && appearNote.renote) ? appearNote.renote : null);
-const noteUrls = appearNote.text ? extractUrlFromMfm(parseMfmCached(appearNote.text))
-	.filter(url => appearNote.renote?.url !== url && appearNote.renote?.uri !== url) : [];
-const longContent = shouldCollapsed(appearNote, noteUrls);
-const mfmContent = shouldMfmCollapsed(appearNote);
+const noteUrls = computed(() => appearNote.text ? extractUrlFromMfm(parseMfmCached(appearNote.text))
+	.filter(url => appearNote.renote?.url !== url && appearNote.renote?.uri !== url) : []);
+const longContent = computed(() => shouldCollapsed(appearNote, noteUrls.value));
+const mfmContent = computed(() => shouldMfmCollapsed(appearNote));
 const autoCollapseContent = computed(() => !!(appearNote.cw == null && (
-	(longContent && (prefer.r.collapseLongNoteContent?.value ?? prefer.s.collapseLongNoteContent)) ||
-	(mfmContent && (prefer.r.collapseDefault?.value ?? prefer.s.collapseDefault)) ||
+	(longContent.value && (prefer.r.collapseLongNoteContent?.value ?? prefer.s.collapseLongNoteContent)) ||
+	(mfmContent.value && (prefer.r.collapseDefault?.value ?? prefer.s.collapseDefault)) ||
 	((appearNote.files?.length ?? 0) > 0 && (prefer.r.allMediaNoteCollapse?.value ?? prefer.s.allMediaNoteCollapse))
 )));
 const hasThread = computed(() => !props.threadReply && (appearNote.repliesCount ?? 0) > 0);
@@ -456,8 +459,15 @@ const actions = computed<Action[]>(() => {
 	const reactInBar = sideReactions.value ? sideOverflow.value && canAddReaction.value : reactions.value.length === 0;
 	if (reactInBar) list.push({ id: 'react', label: copy.addReaction, icon: SmilePlus, run: ev => react(ev) });
 	list.push({ id: 'more', label: i18n.ts.more, icon: Ellipsis, run: ev => showMenu(ev) });
+	// 旗鯖fork(2026-11-27 利用者の指示): 設定「公開範囲のコピー」をオンにすると、操作バーの右端に出す
+	if ($i && prefer.r.showCopyVisibilityButtonInNoteFooter.value) list.push({ id: 'copyVisibility', label: i18n.ts._hata._copyVisibility.title, icon: Copy, run: () => copyVisibility() });
 	return list;
 });
+
+// 旗鯖fork(2026-11-27): 「…」メニューの項目と同じく、表示中のノートの公開範囲で投稿を始める
+function copyVisibility() {
+	void os.post(buildVisibilityCopyRequest(appearNote));
+}
 
 function onFocusOut(ev: FocusEvent) {
 	if (!rootEl.value?.contains(ev.relatedTarget as Node | null)) hover.value = false;

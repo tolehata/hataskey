@@ -81,10 +81,10 @@ describe('UI S mobile search parent integration', () => {
 		expect(view.closeSearch).toHaveBeenLastCalledWith(false);
 	});
 
-	it('suspends the dock only on Hatask and Hata Docs routes, including nested paths', async () => {
+	it('suspends the dock only on Hatask and HataGoes routes, including nested paths', async () => {
 		const view = await mount();
 		view.state.mobileMenuOpen.value = true;
-		for (const route of ['/hatask', '/hatask/', '/hatask/task/1', '/hata-docs', '/hata-docs/guide']) {
+		for (const route of ['/hatask', '/hatask/', '/hatask/task/1', '/hatagoes', '/hatagoes/settings']) {
 			view.path.value = route; await nextTick();
 			expect(view.state.mobileDockSuspended.value).toBe(true);
 			expect(view.state.mobileDockExpanded.value).toBe(false);

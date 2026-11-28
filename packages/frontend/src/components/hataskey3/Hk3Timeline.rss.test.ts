@@ -5,6 +5,7 @@ import type { Component } from 'vue';
 import Hk3Timeline from './Hk3Timeline.vue';
 import { hk3Toasts, hk3PostedNote, setHk3ToastsPaused } from './hk3-state.js';
 import { prefer } from '@/preferences.js';
+import { welcomeBackState } from '@/utility/welcome-back-display.js';
 import { tabSwipeEnabled } from '@/utility/hatasaba-device-prefs.js';
 import { setMobileMascotRestore } from '@/utility/mascot-restore.js';
 import { hk3PostContextKey } from './hk3-post-context.js';
@@ -1256,6 +1257,17 @@ describe('UI S mobile capsule navbar', () => {
 		expect(emojiHost?.enabled.value).toBe(false);
 	});
 
+	it('旧上部ナビのソーシャルとグローバルを純正アイコンで表示する', async () => {
+		prefer.r['simpleUi.topNav'].value = [
+			{ id: 'mixed', icon: 'ti ti-universe', label: 'Global', visible: true },
+			{ id: 'social', icon: 'ti ti-users', label: 'Social', visible: true },
+		];
+		const host = await mount(true);
+		expect(choice(host, 'mixed').querySelector('.ti-whirl')).not.toBeNull();
+		expect(choice(host, 'social').querySelector('.ti-universe')).not.toBeNull();
+		expect(prefer.r['simpleUi.topNav'].value.map(item => item.icon)).toEqual(['ti ti-universe', 'ti ti-users']);
+	});
+
 	it('reverses the lower Home menu order while preserving its order and availability after updates', async () => {
 		prefer.r['simpleUi.topNav'].value = [
 			{ id: 'mixed', icon: 'ti ti-moon', label: 'Global', visible: true },
@@ -1507,6 +1519,18 @@ describe('UI S new notes shared content', () => {
 		expect(show).toHaveBeenCalledOnce();
 		expect(host.querySelector('[data-kind="queue"]')).toBeNull();
 	});
+});
+
+it('only gives a welcome banner priority while the timeline is visible', async () => {
+	const props = reactive({ active: true });
+	const host = await mount(false, undefined, props);
+	hk3Toasts.value = [{ id: 'welcome', icon: 'check', text: 'おかえりなさい', welcome: true }];
+	await settle();
+	expect(host.querySelector('[data-kind="toast"]')?.textContent).toContain('おかえりなさい');
+	expect(welcomeBackState.value).toBe('showing');
+	props.active = false;
+	await settle();
+	expect(welcomeBackState.value).toBe('idle');
 });
 
 describe('UI S navbar pull refresh', () => {

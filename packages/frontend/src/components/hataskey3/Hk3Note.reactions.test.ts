@@ -10,11 +10,11 @@ import { prefer } from '@/preferences.js';
 const mocks = vi.hoisted(() => ({
 	me: { id: 'me' } as { id: string } | null,
 	api: vi.fn(), dialog: vi.fn(), emit: vi.fn(), picker: vi.fn(), confirm: vi.fn(),
-	login: vi.fn(), sound: vi.fn(), remoteEnabled: true,
+	login: vi.fn(), sound: vi.fn(), remoteEnabled: true, post: vi.fn(),
 	emojis: new Map<string, unknown>(), callbacks: new Map<string, (emoji: string) => void>(),
 }));
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
-vi.mock('@/os.js', () => ({ apiWithDialog: mocks.dialog, confirm: mocks.confirm }));
+vi.mock('@/os.js', () => ({ apiWithDialog: mocks.dialog, confirm: mocks.confirm, post: mocks.post }));
 vi.mock('@/custom-emojis.js', () => ({ customEmojisMap: mocks.emojis }));
 vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
@@ -27,6 +27,7 @@ vi.mock('@/preferences.js', async () => {
 			'postFormVisibilityBorder.color.home': ref('#228855'),
 			'postFormVisibilityBorder.color.followers': ref('#aa7711'),
 			'postFormVisibilityBorder.color.specified': ref('#bb4455'),
+			showCopyVisibilityButtonInNoteFooter: ref(false),
 		},
 	} };
 });
@@ -40,7 +41,7 @@ vi.mock('@/events.js', () => ({ globalEvents: { emit: vi.fn() } }));
 vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 	renote: 'Renote', quote: 'Quote', more: 'More', ok: 'OK', cancel: 'Cancel',
 	changeReactionConfirm: 'Change reaction?', cancelReactionConfirm: 'Remove reaction?',
-	_hata: { _hataskeyUi3: { reply: 'Reply', addReaction: 'React', conversation: 'Conversation' } },
+	_hata: { _hataskeyUi3: { reply: 'Reply', addReaction: 'React', conversation: 'Conversation' }, _copyVisibility: { title: '公開範囲のコピー' } },
 } } }));
 vi.mock('@/composables/use-note-capture.js', () => ({
 	noteEvents: { emit: mocks.emit },
@@ -120,6 +121,7 @@ function chip(host: Element, reaction: string) {
 
 beforeEach(() => {
 	vi.clearAllMocks(); mocks.me = { id: 'me' }; mocks.remoteEnabled = true;
+	prefer.r.showCopyVisibilityButtonInNoteFooter.value = false;
 	prefer.r['postFormVisibilityBorder.enabled'].value = false;
 	prefer.r['postFormVisibilityBorder.color.public'].value = '#336699';
 	prefer.r['postFormVisibilityBorder.color.home'].value = '#228855';
@@ -177,6 +179,40 @@ describe('UI S visibility rail', () => {
 		expect(externalNoteSource).toContain('<Hk3VisibilityRail v-if="ui === \'hataskey3\' && !embedded" :visibility="appearNote.visibility"/>');
 		expect(externalNoteSource).toContain('.root:has(> [data-hk3-visibility-rail]) {');
 		expect(externalNoteSource).toContain(': resolveExternalNotePresentation(props.note));');
+	});
+});
+
+// 旗鯖fork(2026-11-27 利用者の指示): 設定「公開範囲のコピー」をオンにすると、操作バーの右端にコピーボタンを出す
+describe('UI S visibility copy button', () => {
+	function actionLabels(host: Element) {
+		const more = [...host.querySelectorAll<HTMLButtonElement>('button[aria-label]')].find(button => button.getAttribute('aria-label') === 'More');
+		expect(more).toBeDefined();
+		return [...more!.parentElement!.querySelectorAll<HTMLButtonElement>(':scope > button[aria-label]')].map(button => button.getAttribute('aria-label'));
+	}
+
+	it('is absent while the setting is off', async () => {
+		const host = mount(note('copy-off'));
+		await settle();
+		expect(actionLabels(host)).not.toContain('公開範囲のコピー');
+	});
+
+	it('is the rightmost action when the setting is on and posts the copy request', async () => {
+		prefer.r.showCopyVisibilityButtonInNoteFooter.value = true;
+		const current = { ...note('copy-on'), visibility: 'followers', localOnly: true } as unknown as entities.Note;
+		const host = mount(current);
+		await settle();
+		const labels = actionLabels(host);
+		expect(labels[labels.length - 1]).toBe('公開範囲のコピー');
+		host.querySelector<HTMLButtonElement>('button[aria-label="公開範囲のコピー"]')!.click();
+		expect(mocks.post).toHaveBeenCalledExactlyOnceWith({ initialVisibility: 'followers', initialLocalOnly: true, visibilityCopy: true });
+	});
+
+	it('is absent for signed-out viewers even when the setting is on', async () => {
+		prefer.r.showCopyVisibilityButtonInNoteFooter.value = true;
+		mocks.me = null;
+		const host = mount(note('copy-guest'));
+		await settle();
+		expect(actionLabels(host)).not.toContain('公開範囲のコピー');
 	});
 });
 

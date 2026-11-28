@@ -6,6 +6,7 @@
 import { ref } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import type { PostFormProps } from '@/types/post-form.js';
+import { isVisibilityCopyRequest } from '@/utility/note-visibility-copy.js';
 
 // Hataskey UI 3 の画面内で共有する状態。UI3 は同時に1つしか表示されないため、
 // コンポーネント間の受け渡しをモジュール単位の ref にまとめる。
@@ -80,6 +81,8 @@ export function dismissHk3Toast(id: string): void {
 /** UI3の投稿欄で受け取れる投稿要求か。外部アカウント・文脈なしの新規投稿は通常の投稿フォームへ回す。 */
 export function hk3CanAdoptPostForm(request: PostFormProps): boolean {
 	if (request.externalReply || request.externalRenote || request.initialUseExternalAccount) return false;
+	// 旗鯖fork(2026-11-26): ノートメニューの「公開範囲のコピー」は、表示中の投稿欄に公開範囲だけ当てる
+	if (isVisibilityCopyRequest(request)) return true;
 	// The standard form inherits direct-reply recipients, including asynchronous
 	// user lookup. Do not accept the request here with an incomplete audience.
 	if (request.reply?.visibility === 'specified') return false;

@@ -60,7 +60,6 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 
 	<MkEventEditor v-if="event" v-model="event" @destroyed="event = null"/>
 	<XPostFormAttaches v-model="draftFiles" @detach="removeDraftFile" @changeSensitive="updateDraftFileSensitive" @changeName="updateDraftFileName"/>
-	<MkHataPostDelayStatus v-if="postDelay.active.value" :class="$style.delay" :pattern="i18n.ts._hata._postDelay.countdown" :seconds="postDelay.remainingSeconds.value" :progress="postDelay.progress.value" :cancelLabel="i18n.ts._hata._postDelay.cancel" :sendNowLabel="i18n.ts._hata._postDelay.sendNow" @cancel="cancelPostDelay" @sendNow="postDelay.sendNow()"/>
 
 	<div :class="$style.previewWrap" :data-open="previewVisible ? 'true' : undefined" :data-reduced-motion="reducedMotion ? 'true' : undefined" :inert="!previewVisible" :aria-hidden="!previewVisible">
 		<div :class="$style.previewClip">
@@ -125,15 +124,22 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 					<span v-for="(d, i) in odometer" :key="i" :class="$style.odoDigit" :style="{ opacity: d.visible ? 1 : 0 }"><span :class="$style.odoReel" :style="{ transform: `translateY(${-d.value * 14}px)`, transitionDelay: `${(odometer.length - 1 - i) * 40}ms` }"><span v-for="g in 10" :key="g">{{ g - 1 }}</span></span></span>
 				</span>
 			</div>
-			<button type="button" data-hk3-send :class="$style.send" :data-state="sendState" :title="postDelay.active.value ? copy.cancelWait : copy.post" :disabled="!postDelay.active.value && !canSubmit" @click="postDelay.active.value ? cancelPostDelay() : submit()">
-				<LoaderCircle v-if="sendState === 'sending'" :size="19" :class="$style.spin"/>
+			<!-- 旗鯖fork(2026-11-19 利用者の指示): 送るボタンは「↑」（送ると ✔）。スマホ・タッチの端末では長押しで投稿ツールのメニューを開く（初めの1回だけ吹き出しで案内）。
+			     「にゃん」の設定のときはネコ（送るあいだはノートを蹴る）。投稿できないあいだも長押しできるよう、disabled ではなく aria-disabled -->
+			<span :class="$style.sendWrap">
+			<button ref="sendButtonEl" type="button" data-hk3-send :class="$style.send" :data-state="sendState" :title="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : menuByLongPress ? `${copy.post}（長押しで投稿ツール）` : copy.post" :aria-label="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : copy.post" :aria-disabled="!postDelay.active.value && !canSubmit" @pointerdown="sendLongPress.onPointerDown" @pointermove="sendLongPress.onPointerMove" @pointerup="sendLongPress.onPointerUp" @pointercancel="sendLongPress.onPointerCancel" @contextmenu="onSendContextMenu" @click="onSendClick">
+				<MkHataPostCat v-if="sendState === 'sending' && catMode" kicking :motion="!reducedMotion"/>
+				<LoaderCircle v-else-if="sendState === 'sending'" :size="19" :class="$style.spin"/>
 				<Check v-else-if="sendState === 'success'" :size="19"/>
 				<span v-else-if="sendState === 'countdown'" :class="$style.sendCount" :style="{ '--hk3-delay-progress': postDelay.progress.value }">
 					<Transition :name="reducedMotion ? '' : 'hk3-count'"><span :key="postDelay.remainingSeconds.value" :class="$style.sendDigit">{{ postDelay.remainingSeconds.value }}</span></Transition>
-					<X :size="17" :class="$style.sendCancel"/>
 				</span>
-				<SendHorizontal v-else :size="19"/>
+				<MkHataPostCat v-else-if="catMode" :motion="!reducedMotion"/>
+				<ArrowUp v-else :size="20" :stroke-width="2.2"/>
 			</button>
+			<Transition :name="reducedMotion ? '' : 'hk3-send-cancel'"><button v-if="postDelay.active.value" type="button" data-hk3-delay-cancel :class="$style.sendCancelButton" :title="i18n.ts._hata._postDelay.cancel" :aria-label="i18n.ts._hata._postDelay.cancel" @click="cancelPostDelay"><X :size="16"/></button></Transition>
+			<MkHataPostLongPressTip v-if="menuByLongPress && !postLongPressTipSeen" :anchor="sendButtonEl" placement="above" examples="アンケート・ハッシュタグ・イベントなど" @dismiss="markPostLongPressTipSeen"/>
+			</span>
 		</div>
 	</div>
 	<Teleport :to="emojiHost?.target.value ?? 'body'" :disabled="!hostedEmojiPanel">
@@ -170,19 +176,22 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { AtSign, CalendarPlus, ChartBar, Check, ChevronLeft, ChevronUp, Code, Eye, EyeOff, Globe, Hash, House, LayoutGrid, LoaderCircle, Lock, Mail, Maximize2, Paperclip, Pencil, Plus, Quote, Reply, Rocket, GlobeLock, SendHorizontal, Smile, Heart, Tv, X } from '@lucide/vue';
+import { AtSign, CalendarPlus, ChartBar, Check, ChevronLeft, ChevronUp, Code, Eye, EyeOff, Globe, Hash, House, LayoutGrid, LoaderCircle, Lock, Mail, Maximize2, Paperclip, Pencil, Plus, Quote, Reply, Rocket, GlobeLock, Smile, Heart, Tv, X, ArrowUp } from '@lucide/vue';
 import type * as Misskey from 'cherrypick-js';
 import type { Component } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
 import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
 import MkEventEditor from '@/components/MkEventEditor.vue';
-import MkHataPostDelayStatus from '@/components/MkHataPostDelayStatus.vue';
 import * as os from '@/os.js';
 import { $i, incNotesCount, notesCount } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { instance } from '@/instance.js';
 import { prefer } from '@/preferences.js';
+import MkHataPostCat from '@/components/MkHataPostCat.vue';
+import MkHataPostLongPressTip from '@/components/MkHataPostLongPressTip.vue';
+import { markPostLongPressTipSeen, postLongPressTipSeen, postMenuByLongPress, usePostLongPress } from '@/utility/hata-post-submit.js';
+import { hataPostErrorDialog } from '@/utility/hata-post-error.js';
 import { store } from '@/store.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { editAutoRenote, registerPostedAutoRenote, autoRenoteSummary } from '@/utility/auto-renote.js';
@@ -201,6 +210,7 @@ import { getPluginHandlers } from '@/plugin.js';
 import { globalEvents } from '@/events.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { hk3CanAdoptPostForm, hk3ComposerLink, hk3PostedNote, pushHk3Toast } from './hk3-state.js';
+import { createVisibilityCopySession, isVisibilityCopyRequest } from '@/utility/note-visibility-copy.js';
 import { HK3_COMPOSER_TOOL_IDS, hk3ComposerToolLabel, normalizeHk3ComposerShortcuts } from './hk3-composer-tools.js';
 import type { Hk3ComposerToolId } from './hk3-composer-tools.js';
 import Hk3ShortcutGuide from './Hk3ShortcutGuide.vue';
@@ -218,11 +228,14 @@ const props = withDefaults(defineProps<{
 	draftId?: string;
 	// デッキの投稿窓・カラムでは上に開くと枠からはみ出すため、メニューを下へ開く。
 	menuPlacement?: 'up' | 'down';
+	/** 旗鯖fork(2026-11-20): 公開範囲の枠色を、投稿欄の中ではなく入れ物（スマホの下のナビとつながるケース）の縁に描かせる。色と幅は ring で渡す */
+	caseRing?: boolean;
 }>(), {
 	compact: false,
 	deck: false,
 	draftId: 'uiS:composer:main',
 	menuPlacement: 'up',
+	caseRing: false,
 });
 const emit = defineEmits<{ posted: [] }>();
 
@@ -253,6 +266,23 @@ const cwTriggerEl = shallowRef<HTMLButtonElement | null>(null);
 const inlineMenuEl = shallowRef<HTMLElement | null>(null);
 const inlineMenuPanelEl = shallowRef<HTMLElement | null>(null);
 const toolsTriggerEl = shallowRef<HTMLButtonElement | null>(null);
+// 旗鯖fork(2026-11-19 利用者の指示): 「にゃん」の設定のときの送るボタンのネコ／スマホ・タッチでの長押し
+const catMode = computed(() => prefer.s.renameTheButtonInPostFormToNya);
+const menuByLongPress = postMenuByLongPress();
+const sendButtonEl = shallowRef<HTMLElement | null>(null);
+const sendLongPress = usePostLongPress(() => { if (menuByLongPress && !(inlineMenuOpen.value && inlineMenuKind.value === 'tools')) toggleInlineMenu('tools', { detail: 1 } as MouseEvent); });
+
+function onSendClick(): void {
+	if (sendLongPress.consumeClick()) return;
+	// 旗鯖fork(2026-11-20 利用者の指示): 数えているあいだに押すと、待たずにすぐ投稿する（取り消しは右の ✕）
+	if (postDelay.active.value) { postDelay.sendNow(); return; }
+	if (!canSubmit.value) return;
+	void submit();
+}
+
+function onSendContextMenu(ev: MouseEvent): void {
+	if (menuByLongPress) ev.preventDefault();
+}
 const attachTriggerEl = shallowRef<HTMLButtonElement | null>(null);
 const emojiTriggerEl = shallowRef<HTMLButtonElement | null>(null);
 const visTriggerEl = shallowRef<HTMLButtonElement | null>(null);
@@ -271,6 +301,8 @@ const event = ref<any | null>(null);
 const reactionAcceptance = ref<Misskey.entities.Note['reactionAcceptance']>(null);
 const visibility = ref<Visibility>((prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility) as Visibility);
 const localOnly = ref<boolean>(prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly);
+// 旗鯖fork(2026-11-26): 「公開範囲のコピー」で当てた公開範囲を、1回投稿したら写す前へ戻す
+const visibilityCopy = createVisibilityCopySession({ visibility, localOnly });
 const visibleUsers = ref<Misskey.entities.UserLite[]>([]);
 const context = ref<ComposerContext | null>(null);
 // 「編集」で開いたときの元ノート。送信は新規投稿ではなく、このノートの更新になる。
@@ -383,8 +415,16 @@ watch(cwEnabled, enabled => {
 });
 
 // 公開範囲の色設定を共有し、標準表示は輪郭を淡くぼかした光、デッキは内側の枠で描く。送信待ちの間は進捗表示に譲る。
+const visibilityRing = computed<{ color: string; width: number } | null>(() => {
+	if (postDelay.active.value || !prefer.r['postFormVisibilityBorder.enabled'].value) return null;
+	const width = Math.max(0, prefer.r['postFormVisibilityBorder.width'].value);
+	if (width <= 0) return null;
+	const colorKey = composerChannel.value ? 'public' : visibility.value;
+	return { color: prefer.r[`postFormVisibilityBorder.color.${colorKey}`].value, width };
+});
 const pillStyle = computed(() => {
-	if (postDelay.active.value || !prefer.r['postFormVisibilityBorder.enabled'].value) return undefined;
+	// 入れ物の縁に描くとき（caseRing）は、投稿欄の中の光は描かない
+	if (props.caseRing || postDelay.active.value || !prefer.r['postFormVisibilityBorder.enabled'].value) return undefined;
 	const width = prefer.r['postFormVisibilityBorder.width'].value;
 	const colorKey = composerChannel.value ? 'public' : visibility.value;
 	const color = prefer.r[`postFormVisibilityBorder.color.${colorKey}`].value;
@@ -1077,7 +1117,8 @@ async function submitDraft() {
 			cancelPostReceipt();
 		}
 		if (unmounted || generation !== draftGeneration) return;
-		persistRememberedVisibility();
+		// 旗鯖fork(2026-11-26): 「公開範囲のコピー」で当てたままの公開範囲は、記憶する公開範囲に書き込まない
+		if (!visibilityCopy.isUntouched()) persistRememberedVisibility();
 		incNotesCount();
 		if (notesCount === 1) claimAchievement('notes1');
 		const posted = String(postData.text ?? '').toLowerCase();
@@ -1095,13 +1136,17 @@ async function submitDraft() {
 			clearComposer();
 			emit('posted');
 		}
+		// 下書きの revision を変えないよう、本文を消す判定の後で写す前の公開範囲へ戻す
+		visibilityCopy.restoreAfterPost();
 		await wait(900);
 	} catch (error) {
 		cancelPostReceipt();
 		if (unmounted || generation !== draftGeneration) return;
 		console.error('Hataskey UI 3 post failed', error);
 		sendState.value = 'failure';
-		await os.alert({ type: 'error', text: copy.postFailed });
+		// 旗鯖fork(2026-11-19 利用者の指示): 「投稿できませんでした」の1行だけをやめ、見出し・本文・小さくエラーコード（本体の投稿フォームと同じ hata-post-error.ts）
+		const dialog = hataPostErrorDialog(error);
+		await os.alert({ type: 'error', title: dialog.title || undefined, text: dialog.text, caption: dialog.caption });
 	}
 }
 
@@ -1112,6 +1157,15 @@ function adopt(request: PostFormProps): boolean {
 	if (confirmationActive.value) focusAfterConfirmation = true;
 	if (request.initialNote) clearComposer();
 	else invalidateDraft();
+
+	// 旗鯖fork(2026-11-26): 「公開範囲のコピー」は公開範囲と連合なしだけを当てる。本文・返信・引用は残し、
+	// 公開範囲を選べないチャンネルの文脈だけ外す。宛先は写さない
+	if (isVisibilityCopyRequest(request)) {
+		if (context.value?.kind === 'channel') context.value = null;
+		visibilityCopy.apply(request);
+		focus();
+		return true;
+	}
 
 	const channel = (request.channel !== undefined ? request.channel : request.reply?.channel ?? null) as Channel | null;
 	if (request.reply) context.value = { kind: 'reply', note: request.reply, channel };
@@ -1427,7 +1481,7 @@ const hasContent = computed(() => draftText.value.trim() !== '' || draftFiles.va
 
 function discard(): void { clearComposer(); }
 
-defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationActive, canConfirm, collapseBlocked, hasContent, discard });
+defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationActive, canConfirm, collapseBlocked, hasContent, discard, ring: visibilityRing });
 </script>
 
 <style lang="scss" module>
@@ -2157,6 +2211,8 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	span { display: block; height: 14px; text-align: center; }
 }
 
+.sendWrap { position: relative; display: flex; flex: none; align-items: center; gap: 6px; }
+
 .send {
 	position: relative;
 	--hk3-composer-control-tint: color-mix(in srgb, var(--hk3-accent) var(--hk3-glass-control-tint-alpha, 12%), transparent);
@@ -2195,9 +2251,9 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 		--hk3-composer-control-tint: color-mix(in srgb, var(--MI_THEME-error, var(--hk3-accent)) var(--hk3-glass-control-tint-alpha, 12%), transparent);
 		color: color-mix(in srgb, var(--MI_THEME-error, var(--hk3-accent)) 35%, var(--hk3-text));
 	}
-	&:hover:not(:disabled) { box-shadow: inset 0 0 12px color-mix(in srgb, currentColor 12%, transparent); }
-	&:disabled { opacity: 0.45; cursor: default; }
-	&[data-state="sending"]:disabled { opacity: 0.85; }
+	&:hover:not(:disabled):not([aria-disabled='true']) { box-shadow: inset 0 0 12px color-mix(in srgb, currentColor 12%, transparent); }
+	&:disabled, &[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+	&[data-state="sending"]:is(:disabled, [aria-disabled='true']) { opacity: 0.85; }
 }
 
 .spin { animation: hk3Spin 0.8s linear infinite; }
@@ -2216,7 +2272,7 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	> b { flex: 1; min-width: 0; }
 }
 
-// 送信待ち: ボタンに残り秒数と進み具合の輪、ホバーで取り消しの×を出す。
+// 送信待ち: ボタンに残り秒数を 5→4→3→2→1 と数字で出し、進み具合の輪を添える。押すとすぐ投稿、取り消しは右の ✕。
 .sendCount {
 	position: relative;
 	display: grid;
@@ -2237,7 +2293,7 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	}
 }
 
-.sendDigit, .sendCancel {
+.sendDigit {
 	position: relative;
 	grid-area: 1 / 1;
 	font-size: calc(13px * var(--hk3-ui-scale, 1));
@@ -2246,13 +2302,30 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	line-height: 1;
 }
 
-.sendCancel { opacity: 0; transition: opacity 140ms ease; }
-.send:hover .sendCancel, .send:focus-visible .sendCancel { opacity: 1; }
-.send:hover .sendDigit, .send:focus-visible .sendDigit { opacity: 0; }
+.sendCancelButton {
+	display: grid;
+	flex: none;
+	width: 34px;
+	height: 34px;
+	place-items: center;
+	border: 1px solid color-mix(in srgb, var(--hk3-text) 18%, transparent);
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--hk3-text) 6%, transparent);
+	color: var(--hk3-text);
+	cursor: pointer;
+	overflow: hidden;
 
-:global(.hk3-count-enter-active), :global(.hk3-count-leave-active) { transition: opacity 160ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
-:global(.hk3-count-enter-from) { opacity: 0; transform: translateY(70%); }
-:global(.hk3-count-leave-to) { opacity: 0; transform: translateY(-70%); }
+	&:hover { background: color-mix(in srgb, var(--hk3-text) 12%, transparent); }
+	&:focus-visible { outline: 2px solid var(--hk3-accent); outline-offset: 2px; }
+}
+
+:global(.hk3-send-cancel-enter-active), :global(.hk3-send-cancel-leave-active) { transition: width 220ms cubic-bezier(0.16, 1, 0.3, 1), margin 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+:global(.hk3-send-cancel-enter-from), :global(.hk3-send-cancel-leave-to) { width: 0; margin-left: -6px; opacity: 0; transform: scale(0.5); }
+
+:global(.hk3-count-enter-active) { transition: opacity 180ms ease, transform 320ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+:global(.hk3-count-leave-active) { transition: opacity 200ms ease, transform 240ms cubic-bezier(0.4, 0, 1, 1); }
+:global(.hk3-count-enter-from) { opacity: 0; transform: scale(1.9); }
+:global(.hk3-count-leave-to) { opacity: 0; transform: scale(0.4); }
 
 .pill { position: relative; }
 
@@ -2277,17 +2350,6 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	}
 }
 
-// 送信待ちの案内は UI3 の角のない面に揃える。
-.delay {
-	padding: calc(8px * var(--hk3-ui-scale, 1)) calc(10px * var(--hk3-ui-scale, 1)) calc(8px * var(--hk3-ui-scale, 1)) calc(12px * var(--hk3-ui-scale, 1));
-	border: 1px solid var(--hk3-accent);
-	background: var(--hk3-surface);
-	color: var(--hk3-text);
-	font-size: calc(13px * var(--hk3-ui-scale, 1));
-
-	:global(button) { border-radius: 0 !important; }
-}
-
 @keyframes hk3Spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2296,7 +2358,7 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	.ctxWrap, .ctx, .cwWrap, .inlineMenuPanel, .inlineMenu, .odoReel, .odoDigit { transition: none !important; }
 	.inlineMenuItems { animation: none; }
 	.spin { animation: none; }
-	.delayRail > span, .sendCancel { transition: none; }
+	.delayRail > span { transition: none; }
 }
 
 .root[data-reduced-motion] {

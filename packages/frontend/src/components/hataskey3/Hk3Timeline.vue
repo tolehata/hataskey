@@ -25,6 +25,8 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 					</div>
 				</Transition>
 			</div>
+			<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUISMobile): Hatady のタブのときは、タブの帯の下に絞り込みの2段目をくっつける -->
+			<HatadyTimelineFilterBar v-if="compact && isHatadyTab" :filter="hatadyFilter" variant="uis" layout="row" labels="short" :class="$style.hatadyMobileBar"/>
 			<Teleport :to="desktopRailEl ?? 'body'" :disabled="!desktopRailActive">
 				<div v-if="!compact" ref="navEl" :class="$style.nav" role="navigation" :aria-label="i18n.ts.timeline" @click="onNavClick">
 					<div v-if="!compact" :class="$style.navSpacer"></div>
@@ -92,6 +94,8 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 					<a :class="$style.collectionPickerItem" :href="pickerKind === 'list' ? '/my/lists' : '/my/antennas'" data-collection-manage @click.prevent="openCollectionSettings(pickerKind, true)"><i class="ti ti-settings" aria-hidden="true"></i><span>{{ pickerKind === 'list' ? collectionCopy.configureList : collectionCopy.configureAntenna }}</span></a>
 				</div>
 			</Teleport>
+			<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUISPC): PC の Hatady のタブは、タイムラインの見出しの帯（Hatady の名前の下に絞り込みの2段目） -->
+			<HatadyTimelineFilterBar v-if="!compact && isHatadyTab" :filter="hatadyFilter" variant="uis" layout="band" labels="full" refresh :class="$style.hatadyBand" @refresh="hatadyTimelineRef?.reloadTimeline()"/>
 			<div data-hata-collapse-part data-timeline-tab-gesture-ignore :class="$style.bannerStack" :data-rss="rssEnabled ? 'true' : undefined">
 				<Hk3RssReader v-if="rssEnabled" :interrupted="bannerOn" :paused="rssEffectPaused" :compact="compact" :motion="motionEnabled" :composerPickerOpen="compact && emojiHostOpen" @settings="openRssSettings" @readerOpen="rssReaderOpen = $event"/>
 				<button v-if="bannerShown" ref="bannerEl" type="button" :class="$style.banner" :data-kind="bannerToast ? 'toast' : 'queue'" :tabindex="bannerOn ? undefined : -1" :inert="!bannerOn" :aria-hidden="!bannerOn || undefined" :aria-label="bannerToast ? undefined : bannerQueueLabel" @click="onBannerClick">
@@ -136,7 +140,7 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 				<ConcrntTimeline v-if="concrntMounted" v-show="isConcrntTab" ref="concrntTimelineRef" embedded hataskeyUi :active="active && isConcrntTab && !highlightsOpen && !confirmationActive" :class="$style.external"/>
 				<MkExternalTimeline v-if="isExternalTab && externalHost && externalToken" :key="tab" ref="externalTimelineRef" :src="tab === 'ohtl' ? 'ohtl' : 'oltl'" :newNotesNavbarKey="`hk3:${tab}`" :host="externalHost" :token="externalToken" :sound="active && !highlightsOpen" :simpleUi="true" :hataskeyUi="true" :class="$style.external"/>
 
-				<MkHatadyTimeline v-else-if="isHatadyTab" ref="hatadyTimelineRef" variant="uis" :active="active && !highlightsOpen && !confirmationActive" newNotesNavbarKey="hk3:hatady"/>
+				<MkHatadyTimeline v-else-if="isHatadyTab" ref="hatadyTimelineRef" variant="uis" :filter="hatadyFilter" :active="active && !highlightsOpen && !confirmationActive" newNotesNavbarKey="hk3:hatady"/>
 				<component :is="prefer.r.enablePullToRefresh.value ? MkPullToRefresh : 'div'" v-else-if="!isConcrntTab" :refresher="refreshFromPull">
 					<div v-if="isCollectionTab && !activeCollection" :class="$style.state">
 						<MkLoading v-if="loading || activeCollectionState === 'loading'"/>
@@ -196,6 +200,8 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 <script lang="ts" setup>
 import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue';
 import MkHatadyTimeline from '@/components/MkHatadyTimeline.vue';
+import HatadyTimelineFilterBar from '@/components/hatady/HatadyTimelineFilterBar.vue';
+import { createHatadyTimelineFilter } from '@/utility/hatady-timeline-filter.js';
 import MkMascotRestoreButton from '@/components/MkMascotRestoreButton.vue';
 import { AtSign, Ellipsis, Bell, ChartBar, Check, Clock, Paperclip, Pencil, SmilePlus, Star, Trash2, Eye, Filter, Heart, Image, Moon, Quote, Repeat2, Reply, Rss, SendHorizontal, Sun, UserPlus, Zap, ZapOff } from '@lucide/vue';
 import * as Misskey from 'cherrypick-js';
@@ -203,6 +209,7 @@ import Hk3Note from './Hk3Note.vue';
 import Hk3PostSuccess from './Hk3PostSuccess.vue';
 import Hk3RssReader from './Hk3RssReader.vue';
 import Hk3WelcomeText from './Hk3WelcomeText.vue';
+import { useWelcomeBackDisplay } from '@/utility/welcome-back-display.js';
 import { hk3PostContextKey } from './hk3-post-context.js';
 import { hk3ComposerEmojiHostKey } from './hk3-composer-emoji-host.js';
 import { animateHk3PostEntrance } from './hk3-post-entrance.js';
@@ -248,6 +255,7 @@ import { miLocalStorage } from '@/local-storage.js';
 import { getExternalEmojiUrlMapForHost } from '@/utility/external-api.js';
 import { useGlobalEvent } from '@/events.js';
 import { useNoteRemoval } from '@/composables/use-note-removal.js';
+import { basicTimelineIconClass, normalizeTopNavIcons } from '@/utility/timeline-icons.js';
 import { isHataskeyTimelineAllowed } from '@/utility/hataskey-timeline-availability.js';
 import { mainRouter } from '@/router.js';
 import { userListsCache, antennasCache } from '@/cache.js';
@@ -297,11 +305,11 @@ const externalToken = computed(() => prefer.r['external.token'].value || '');
 const BASE_TABS: Record<'following' | 'local' | 'social' | 'mixed', { label: string; icon: string }> = {
 	following: { label: copy.tabHome, icon: 'ti ti-home' },
 	local: { label: copy.tabLocal, icon: 'ti ti-planet' },
-	social: { label: copy.tabSocial, icon: 'ti ti-users' },
-	mixed: { label: copy.tabGlobal, icon: 'ti ti-universe' },
+	social: { label: copy.tabSocial, icon: basicTimelineIconClass('social') },
+	mixed: { label: copy.tabGlobal, icon: basicTimelineIconClass('global') },
 };
-const configuredTabs = computed(() => (prefer.r['simpleUi.topNav'].value as { id: string; icon?: string; visible?: boolean }[])
-	.filter((item): item is { id: keyof typeof BASE_TABS; icon?: string; visible?: boolean } => item.visible !== false && item.id in BASE_TABS)
+const configuredTabs = computed(() => normalizeTopNavIcons(prefer.r['simpleUi.topNav'].value)
+	.filter((item): item is typeof item & { id: keyof typeof BASE_TABS } => item.visible !== false && item.id in BASE_TABS)
 	.map(item => ({ id: item.id as TabId, label: BASE_TABS[item.id].label, icon: item.icon || BASE_TABS[item.id].icon })));
 const allTabs = computed<{ id: TabId; label: string; icon: string; external?: boolean }[]>(() => [
 	...configuredTabs.value,
@@ -518,6 +526,8 @@ function syncTimelineAtTop() {
 
 const externalTimelineRef = shallowRef<InstanceType<typeof MkExternalTimeline> | null>(null);
 const hatadyTimelineRef = shallowRef<InstanceType<typeof MkHatadyTimeline> | null>(null);
+// 旗鯖fork(2026-11-26): Hatady のタブの絞り込み（範囲・種類・期間）。ナビの2段目と一覧が同じものを見る
+const hatadyFilter = createHatadyTimelineFilter();
 const listEl = shallowRef<HTMLElement | null>(null);
 const removal = useNoteRemoval(() => listEl.value);
 const sentinelEl = shallowRef<HTMLElement | null>(null);
@@ -695,6 +705,7 @@ watch(queue, notes => {
 	if (currentToast.value == null) lastKind.value = 'queue';
 }, { immediate: true });
 const bannerToast = computed(() => currentToast.value ?? (bannerOn.value || lastKind.value !== 'toast' ? null : lastToast.value));
+useWelcomeBackDisplay(() => props.active && bannerShown.value && bannerToast.value?.welcome === true);
 const bannerNoteAction = computed<'favorite' | 'clip' | 'edit' | 'delete' | null>(() => {
 	switch (bannerToast.value?.icon) {
 		case 'star': return 'favorite';
@@ -2682,6 +2693,16 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 }
 
 .nativeTimeline { display: contents; }
+
+/* 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUIS*): Hatady のタブの絞り込みの2段目 */
+/* 下のカードと左右の端をそろえる（スクロールの溝 10px＋カードの余白 15px） */
+.hatadyBand {
+	margin: 8px 25px 6px;
+}
+/* ⚠️--hk3-banner-edge はスマホで 46.8px になり左右が空きすぎる。カードの余白と同じ 15px に固定 */
+.hatadyMobileBar {
+	margin: 6px 15px 2px;
+}
 
 .highlightHost {
 	max-width: var(--hk3-timeline-note-width);

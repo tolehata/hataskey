@@ -105,6 +105,7 @@ import { store } from '@/store.js';
 import { prefer } from '@/preferences.js';
 import { getInitialPrefValue } from '@/preferences/manager.js';
 import { normalizeUiSBottomNav, resolveUiSBottomNav } from '@/utility/hatasaba-navigation.js';
+import { hatagoesCurrentApp } from '@/utility/hatagoes-navigation.js';
 import { mainRouter } from '@/router.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { createHataskeyNotificationToasts, getToastDuration, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
@@ -162,9 +163,11 @@ const width = ref(window.innerWidth);
 const isMobile = computed(() => width.value <= MOBILE_MAX);
 const path = computed(() => mainRouter.currentRoute.value.path);
 const isHataGoesPage = computed(() => path.value === '/hatagoes');
-const mobileDockSuspended = computed(() => ['/hatask', '/hata-docs', '/hatagoes']
+// 旗鯖fork(2026-11-25 段階7): HataFeed は Hatask（シェル）の中で開く。下のナビの選択中の印はこちらで決める
+const isHataFeedOpen = computed(() => isHataGoesPage.value && hatagoesCurrentApp(mainRouter.currentRef.value._parsedRoute.fullPath) === 'hatafeed');
+const mobileDockSuspended = computed(() => ['/hatask', '/hatagoes']
 	.some(root => path.value === root || path.value.startsWith(`${root}/`)));
-const preservePageNavigation = computed(() => ['/hatask', '/hatady', '/hatafeed', '/hata-side-studio', '/hata-docs', '/hatagoes']
+const preservePageNavigation = computed(() => ['/hatask', '/hatady', '/hatafeed', '/hata-side-studio', '/hatagoes']
 	.some(root => path.value === root || path.value.startsWith(`${root}/`)));
 const showRightPane = computed(() => width.value >= RIGHT_PANE_MIN && path.value !== '/hata-side-studio');
 const isHome = computed(() => path.value === '/');
@@ -595,7 +598,7 @@ const mobileNav = computed(() => {
 		home: { path: '/', label: copy.tabHome, icon: House, badge: null },
 		search: { path: '/search', label: i18n.ts.search, icon: Search, badge: null },
 		notifications: { path: '/my/notifications', label: i18n.ts.notifications, icon: Bell, badge: unread > 0 ? (unread > 99 ? '99+' : String(unread)) : null },
-		hatagoes: { path: '/hatagoes', label: 'HataGoes', icon: Sparkles, badge: null, brand: true },
+		hatagoes: { path: '/hatagoes', label: 'Hatask', icon: Sparkles, badge: null, brand: true },
 		widgets: { path: '/widgets', label: copy.paneWidgets, icon: LayoutGrid, badge: null },
 		hatafeed: { path: '/hatafeed', label: 'HataFeed', icon: MessageSquareWarning, badge: null, brand: true },
 	};
@@ -603,7 +606,7 @@ const mobileNav = computed(() => {
 		.map(item => catalog[item.id])
 		.map(item => ({ ...item, active: item.path === '/hatask' && mobilePane.value === 'hatask'
 			|| item.path === '/widgets' && mobilePane.value === 'widgets'
-			|| mobilePane.value == null && (item.path === '/' ? isHome.value : path.value.startsWith(item.path)) }));
+			|| mobilePane.value == null && (item.path === '/' ? isHome.value : item.path === '/hatafeed' ? isHataFeedOpen.value : item.path === '/hatagoes' ? isHataGoesPage.value && !isHataFeedOpen.value : path.value.startsWith(item.path)) }));
 });
 
 function dismissMobileGuide() {
