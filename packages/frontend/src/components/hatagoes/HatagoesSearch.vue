@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <section :class="$style.search" role="dialog" aria-modal="true" aria-labelledby="hatagoes-search-heading">
-	<header :class="$style.heading"><div><h1 id="hatagoes-search-heading">横断検索</h1><p>3つのアプリからまとめて探します。</p></div><button type="button" :class="$style.close" aria-label="検索を閉じる" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button></header>
+	<header :class="$style.heading"><div><h1 id="hatagoes-search-heading">横断検索</h1><p>{{ scopeNote }}</p></div><button type="button" :class="$style.close" aria-label="検索を閉じる" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button></header>
 	<form :class="$style.form" @submit.prevent="search(false)">
-		<i class="ti ti-search" aria-hidden="true"></i><input ref="input" v-model="query" type="search" maxlength="100" placeholder="記録・作品・イシューを検索" aria-label="検索語"/>
+		<i class="ti ti-search" aria-hidden="true"></i><input ref="input" v-model="query" type="search" maxlength="100" :placeholder="placeholders[app]" aria-label="検索語"/>
 		<button v-if="query" type="button" :class="$style.clear" aria-label="検索語を消す" @click="query = ''; input?.focus()"><i class="ti ti-x" aria-hidden="true"></i></button>
 		<button type="submit" :class="$style.submit" :disabled="!query.trim()" aria-label="検索"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
 	</form>
@@ -42,16 +42,20 @@ type SearchResult = Endpoints['hata/hatagoes/search']['res'];
 type SearchItem = SearchResult['items'][number];
 type SearchApp = 'all' | 'hatask' | 'hatady' | 'hatafeed';
 const emit = defineEmits<{ open: [item: SearchItem]; close: [] }>();
-const props = withDefaults(defineProps<{ active?: boolean; revision?: number; monochrome?: boolean }>(), { active: true, revision: 0, monochrome: false });
+// 旗鯖fork(2026-11-20 利用者の指示): scope は検索ボタンを押したときに開いていたアプリ。開くたびにその絞り込みから始める（ホームなどでは「すべて」）
+// seed: 旗鯖fork(2026-11-24)。HataFeed のスマホの見出しの検索で打った言葉。渡されるたびに（nonce が変わるたびに）その言葉で探す
+const props = withDefaults(defineProps<{ active?: boolean; revision?: number; monochrome?: boolean; scope?: SearchApp; seed?: { text: string; nonce: number } | null }>(), { active: true, revision: 0, monochrome: false, scope: 'all', seed: null });
 const input = ref<HTMLInputElement>();
 const query = ref('');
-const app = ref<SearchApp>('all');
+const app = ref<SearchApp>(props.scope);
 const result = ref<SearchResult>();
 const items = ref<SearchItem[]>([]);
 const loading = ref(false);
 const error = ref(false);
 const failedMore = ref(false);
 const filters = [{ id: 'all', label: 'すべて', icon: 'ti ti-search' }, { id: 'hatask', label: 'Hatask', icon: '' }, { id: 'hatady', label: 'Hatady', icon: '' }, { id: 'hatafeed', label: 'HataFeed', icon: '' }] as const;
+const placeholders: Record<SearchApp, string> = { all: '記録・作品・イシューを検索', hatask: '予定・ToDo・記録を検索', hatady: '本・読書メモ・作品を検索', hatafeed: 'イシュー・コメントを検索' };
+const scopeNote = computed(() => app.value === 'all' ? '3つのアプリからまとめて探します。' : `${filters.find(filter => filter.id === app.value)?.label ?? ''} の中から探します。下で切り替えられます。`);
 const groups = computed(() => filters.filter(filter => filter.id !== 'all').map(filter => ({ ...filter, items: items.value.filter(item => item.app === filter.id) })).filter(group => group.items.length));
 const kindNames: Record<string, string> = { event: '予定', todo: 'ToDo', mood: 'きもち', meal: 'ごはん', recipe: 'レシピ', cookingRecord: '料理の記録', flower: 'おはな', log: '記録', book: '本', bookMemo: '読書メモ', bookmark: 'リンク', work: '作品', session: '鑑賞記録', mediaWork: '作品', mediaSession: '鑑賞記録', issue: 'イシュー', comment: 'コメント', project: 'プロジェクト', emojiRequest: '絵文字申請', emojiChangeRequest: '絵文字変更申請' };
 let timer: number | undefined;
@@ -66,9 +70,17 @@ function openResult(event: MouseEvent, item: SearchItem) {
 
 async function focusSearch() { await nextTick(); if (props.active) input.value?.focus({ preventScroll: true }); }
 
-onMounted(focusSearch);
+// 旗鯖fork(2026-11-24): 見出しの検索で打った言葉を受け取ったら、その言葉で探す（言葉を変えたときの検索の流れに乗せる）
+function applySeed() { if (props.seed) query.value = props.seed.text; }
+
+watch(() => props.seed?.nonce, applySeed);
+onMounted(() => { applySeed(); void focusSearch(); });
 watch(() => props.active, active => {
-	if (active) { void focusSearch(); if (query.value.trim() && !result.value) void search(false); } else { request++; window.clearTimeout(timer); controller?.abort(); loading.value = false; }
+	if (active) {
+		void focusSearch();
+		if (app.value !== props.scope) { app.value = props.scope; return; }
+		if (query.value.trim() && !result.value) void search(false);
+	} else { request++; window.clearTimeout(timer); controller?.abort(); loading.value = false; }
 });
 watch(() => props.revision, () => { if (props.active && query.value.trim()) void search(false); });
 

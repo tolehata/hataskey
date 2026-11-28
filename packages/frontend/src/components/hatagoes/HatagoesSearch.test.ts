@@ -21,17 +21,18 @@ async function settle() { await Promise.resolve(); await nextTick(); await nextT
 
 let cleanup: (() => void) | undefined;
 
-function mount() {
+function mount(initialScope: 'all' | 'hatask' | 'hatady' | 'hatafeed' = 'all') {
 	const active = ref(true);
+	const scope = ref(initialScope);
 	const close = vi.fn();
 	const open = vi.fn();
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(HatagoesSearch, { active: active.value, onClose: close, onOpen: open }) });
+	const app = createApp({ render: () => h(HatagoesSearch, { active: active.value, scope: scope.value, onClose: close, onOpen: open }) });
 	app.mount(target);
 	cleanup = () => { app.unmount(); target.remove(); };
 	const input = target.querySelector('input[type=search]') as HTMLInputElement;
-	return { target, input, active, close, open, async query(value: string) {
+	return { target, input, active, scope, close, open, async query(value: string) {
 		input.value = value;
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		await settle();
@@ -105,5 +106,43 @@ describe('HataGoes search requests', () => {
 		expect(view.open).not.toHaveBeenCalled();
 		link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 		expect(view.open).toHaveBeenCalledOnce();
+	});
+	// 2026-11-20 利用者の指示: 検索ボタンは開いているアプリの中から探すところから始める
+	test('starts from the app that was open, and switches again each time it is opened', async () => {
+		api.mockResolvedValue(result([]));
+		const view = mount('hatady');
+		const pressed = () => view.target.querySelector('[role="group"][aria-label="検索対象"] [aria-pressed="true"]')?.getAttribute('aria-label');
+		expect(pressed()).toBe('Hatady');
+		expect(view.input.placeholder).toBe('本・読書メモ・作品を検索');
+		expect(view.target.textContent).toContain('Hatady の中から探します');
+		await view.query('本');
+		expect(api.mock.calls.at(-1)?.[1]).toEqual(expect.objectContaining({ query: '本', app: 'hatady' }));
+
+		view.active.value = false;
+		await settle();
+		view.scope.value = 'hatafeed';
+		view.active.value = true;
+		await settle();
+		await vi.advanceTimersByTimeAsync(300);
+		await settle();
+		expect(pressed()).toBe('HataFeed');
+		expect(view.input.value).toBe('本');
+		expect(api.mock.calls.at(-1)?.[1]).toEqual(expect.objectContaining({ query: '本', app: 'hatafeed' }));
+
+		// 開いたあとで自分で切り替えるのは自由
+		[...view.target.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="検索対象"] button')].find(button => button.getAttribute('aria-label') === 'すべて')!.click();
+		await settle();
+		await vi.advanceTimersByTimeAsync(300);
+		await settle();
+		expect(pressed()).toBe('すべて');
+		expect(view.target.textContent).toContain('3つのアプリからまとめて探します');
+		expect(api.mock.calls.at(-1)?.[1]).toEqual(expect.objectContaining({ app: 'all' }));
+	});
+
+	test('searches every app when opened outside an app', async () => {
+		api.mockResolvedValue(result([]));
+		const view = mount();
+		await view.query('記録');
+		expect(api.mock.calls.at(-1)?.[1]).toEqual(expect.objectContaining({ app: 'all' }));
 	});
 });
