@@ -7,7 +7,7 @@ vi.mock('@/i18n.js', () => {
 });
 
 import type { HatadyMediaWork } from '@/utility/hatady-media.js';
-import { hatadyAgo, hatadyLookBookTrail, hatadyLookRecordTrail, hatadyLookShortAction, hatadyLookTodos } from '@/utility/hatady-look.js';
+import { hatadyAgo, hatadyLookBookTrail, hatadyLookGrass, hatadyLookRecordTrail, hatadyLookShortAction, hatadyLookTodos } from '@/utility/hatady-look.js';
 
 const now = new Date(2026, 10, 26, 12, 0, 0);
 const work = (value: Partial<HatadyMediaWork> & { activity?: unknown }) => ({ id: 'w', createdAt: '', updatedAt: '2026-11-20T00:00:00.000Z', userId: 'me', kind: 'work', title: '発表資料づくり', status: 'in_progress', visibility: 'public', ...value }) as HatadyMediaWork;
@@ -78,6 +78,70 @@ describe('Hatady の新しいデザインの小物', () => {
 		expect(trail.segments.map(segment => segment.width)).toEqual([12.5, 56.25, 31.25]);
 		expect(trail.barLabel).toBe('本 16冊のうち、読書中 2冊・読了 9冊・積読 5冊');
 		expect(hatadyLookBookTrail([])).toMatchObject({ segments: [], barLabel: '本はまだありません' });
+	});
+});
+
+// 旗鯖fork(2026-11-28 利用者の指示): 軌跡の「記録の草」。日曜始まりの週の列に並べる。数は stats の daily（全期間）、今日は heatmap（140日・古い順）の最後の日
+describe('軌跡の記録の草', () => {
+	/** 2026-07-09〜2026-11-25（水）の140日。11月の日はその日の数だけ記録がある */
+	const heatmap = Array.from({ length: 140 }, (_, index) => {
+		const date = new Date(Date.UTC(2026, 10, 25) - (139 - index) * 86400000).toISOString().slice(0, 10);
+		return { date, count: date.startsWith('2026-11-') ? Number(date.slice(8)) % 6 : 0 };
+	});
+
+	test('新しい週が右。最後の列は今日（水）まで、木〜土は空き。最初の列は19週前の日曜', () => {
+		const grass = hatadyLookGrass({ heatmap }, 20);
+		expect(grass.weeks).toHaveLength(20);
+		const last = grass.weeks[19].cells;
+		expect(last.map(cell => cell?.date ?? null)).toEqual(['2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', null, null, null]);
+		expect(grass.weeks[0].cells[0]?.date).toBe('2026-07-12');
+		expect(grass.weeks.every(week => week.cells.length === 7)).toBe(true);
+	});
+
+	test('濃さは記録の数で5段階（0・1・2・3・4件以上）。マスの名前と、まとめの読み上げ', () => {
+		const grass = hatadyLookGrass({ heatmap }, 20);
+		const cells = grass.weeks.flatMap(week => week.cells).filter(cell => cell != null);
+		const at = (date: string) => cells.find(cell => cell.date === date)!;
+		expect(['2026-11-06', '2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'].map(date => at(date).level)).toEqual([0, 1, 2, 3, 4, 4]);
+		expect(at('2026-11-03').label).toBe('11月3日 記録3件');
+		expect(at('2026-07-12').label).toBe('7月12日 記録なし');
+		// 11月1〜25日のうち、6で割り切れる日（6・12・18・24日）を除く21日
+		expect(grass.recordedDays).toBe(21);
+		expect(grass.label).toBe('直近20週で記録した日 21日');
+	});
+
+	test('月の名前は、その月の1日を含む列に付ける', () => {
+		const grass = hatadyLookGrass({ heatmap }, 20);
+		const months = grass.weeks.map((week, index) => [index, week.month]).filter(([, month]) => month != null);
+		expect(months).toEqual([[2, '8月'], [7, '9月'], [11, '10月'], [16, '11月']]);
+	});
+
+	test('週の数は1〜53（1年）に収める。幅が狭いときは新しい週から残す', () => {
+		expect(hatadyLookGrass({ heatmap }, 80).weeks).toHaveLength(53);
+		expect(hatadyLookGrass({ heatmap }, 0).weeks).toHaveLength(1);
+		const narrow = hatadyLookGrass({ heatmap }, 4);
+		expect(narrow.weeks[0].cells[0]?.date).toBe('2026-11-01');
+		expect(narrow.label).toBe('直近4週で記録した日 21日');
+	});
+
+	test('数は daily（全期間）を使い、140日より前の週も出せる。今日は heatmap の最後の日', () => {
+		// daily には今日（11/25）が無く、heatmap より前の 2026-05-04 がある
+		const daily = [{ date: '2026-05-04', count: 2 }, { date: '2026-11-03', count: 1 }];
+		const grass = hatadyLookGrass({ daily, heatmap }, 40);
+		const cells = grass.weeks.flatMap(week => week.cells).filter(cell => cell != null);
+		expect(grass.weeks).toHaveLength(40);
+		expect(cells.at(-1)?.date).toBe('2026-11-25');
+		expect(cells.find(cell => cell.date === '2026-05-04')?.level).toBe(2);
+		// heatmap の数（11/3 は3件）より daily（1件）が勝つ
+		expect(cells.find(cell => cell.date === '2026-11-03')?.level).toBe(1);
+		expect(grass.label).toBe('直近40週で記録した日 2日');
+	});
+
+	test('heatmap が無いとき（古い API・読み込み前）は、今日を端にした空の草', () => {
+		const grass = hatadyLookGrass(undefined, 2, new Date(2026, 10, 28, 9));
+		expect(grass.weeks[1].cells.map(cell => cell?.date ?? null)).toEqual(['2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28']);
+		expect(grass.recordedDays).toBe(0);
+		expect(grass.label).toBe('直近2週で記録した日 0日');
 	});
 });
 

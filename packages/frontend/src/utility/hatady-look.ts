@@ -167,6 +167,45 @@ export function hatadyLookBookTrail(books: HatadyLookBook[]) {
 	};
 }
 
+/** 記録の草の1マス。null は今週の今日より後（まだ来ていない日） */
+export type HatadyLookGrassCell = { date: string; count: number; level: 0 | 1 | 2 | 3 | 4; label: string } | null;
+export type HatadyLookGrass = { weeks: { cells: HatadyLookGrassCell[]; month: string | null }[]; recordedDays: number; label: string };
+/** 記録の草が見せる週の数の上限（1年） */
+export const HATADY_LOOK_GRASS_WEEKS = 53;
+const DAY_MS = 86400000;
+type GrassDay = { date: string; count: number };
+
+/**
+ * 旗鯖fork(2026-11-28 利用者の指示): 軌跡の「記録の草」。日曜始まりの週の列に並べる（新しい週が右）。
+ * 数は stats の daily（全期間・その人のタイムゾーンの日ごと。「今月の記録日」と同じ数え方）、無いときは heatmap（140日）。
+ * 今日は heatmap の最後の日（その人の今日）、無いときは端末の今日。濃さはその日の記録の数で 0・1・2・3・4件以上 の5段階。
+ * 日付は文字列のまま UTC の暦として数える（端末のタイムゾーンで1日ずれないように）
+ */
+export function hatadyLookGrass(stats: { daily?: GrassDay[]; heatmap?: GrassDay[] } | null | undefined, weeks: number, now = new Date()): HatadyLookGrass {
+	const columns = Math.max(1, Math.min(HATADY_LOOK_GRASS_WEEKS, Math.floor(weeks) || 0));
+	const heatmap = stats?.heatmap ?? [];
+	const counts = new Map((stats?.daily ?? heatmap).map(row => [row.date, row.count]));
+	const lastDate = heatmap.length ? heatmap[heatmap.length - 1].date : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+	const todayMs = Date.parse(`${lastDate}T00:00:00Z`);
+	const firstMs = todayMs - (new Date(todayMs).getUTCDay() + (columns - 1) * 7) * DAY_MS;
+	let recordedDays = 0;
+	const result = Array.from({ length: columns }, (_, column) => {
+		let month: string | null = null;
+		const cells = Array.from({ length: 7 }, (_day, row): HatadyLookGrassCell => {
+			const at = new Date(firstMs + (column * 7 + row) * DAY_MS);
+			if (at.getTime() > todayMs) return null;
+			const date = at.toISOString().slice(0, 10);
+			const count = Math.max(0, counts.get(date) ?? 0);
+			if (count > 0) recordedDays++;
+			if (at.getUTCDate() === 1) month = `${at.getUTCMonth() + 1}月`;
+			const name = `${at.getUTCMonth() + 1}月${at.getUTCDate()}日`;
+			return { date, count, level: Math.min(4, count) as 0 | 1 | 2 | 3 | 4, label: count ? `${name} 記録${count}件` : `${name} 記録なし` };
+		});
+		return { cells, month };
+	});
+	return { weeks: result, recordedDays, label: `直近${columns}週で記録した日 ${recordedDays}日` };
+}
+
 /** コレクションの状態（ボードの CL_STATUS。名前は今の Hatady と同じ） */
 export const HATADY_LOOK_COLLECTION_STATUS: Record<string, readonly { value: string; label: string }[]> = {
 	book: [{ value: 'want', label: '読みたい' }, { value: 'reading', label: '読書中' }, { value: 'finished', label: '読了' }, { value: 'tsundoku', label: '積読' }],

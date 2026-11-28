@@ -60,6 +60,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<div :class="$style.goalRow"><span role="img" :aria-label="goal.aria" :class="$style.goalBar"><span :data-achieved="goal.achieved" :style="{ width: `${goal.percent}%` }"></span></span><span :class="$style.goalProgress">{{ goal.progressText }}</span></div>
 							</div>
 						</div>
+						<!-- 旗鯖fork(2026-11-28 利用者の指示): 記録の草。PC は軌跡の残りの高さを埋め（マスの大きさを空きに合わせる）、スマホは幅に合わせる -->
+						<div :class="[$style.trailRow, $style.grassRow]" data-grass>
+							<div :class="$style.goalHead">
+								<h3><HatadyIcon name="flame" :size="18" :stroke="2"/>記録の草</h3>
+								<span :class="$style.grassLegend" aria-hidden="true">少<svg v-for="level in 5" :key="level" width="10" height="10" viewBox="0 0 10 10"><rect width="10" height="10" rx="2" :data-level="level - 1"/></svg>多</span>
+							</div>
+							<div ref="grassBox" :class="$style.grassBox" :style="mobile ? { height: `${grassSize.height}px` } : undefined">
+								<svg role="img" :aria-label="grass.label" :class="$style.grassSvg" :width="grassSize.width" :height="grassSize.height" :viewBox="`0 0 ${grassSize.width} ${grassSize.height}`">
+									<text v-for="(label, row) in GRASS_DAYS" :key="`d${row}`" :x="0" :y="GRASS_MONTH_H + (row * 2 + 1) * (grassFit.cell + GRASS_GAP) + grassFit.cell / 2" dominant-baseline="central">{{ label }}</text>
+									<g v-for="(week, column) in grass.weeks" :key="column" :transform="`translate(${GRASS_LABEL_W + column * (grassFit.cell + GRASS_GAP)} 0)`">
+										<text v-if="week.month" :x="0" :y="GRASS_MONTH_H / 2" dominant-baseline="central">{{ week.month }}</text>
+										<template v-for="(cell, row) in week.cells" :key="row">
+											<rect v-if="cell" :y="GRASS_MONTH_H + row * (grassFit.cell + GRASS_GAP)" :width="grassFit.cell" :height="grassFit.cell" rx="2" :data-level="cell.level"><title>{{ cell.label }}</title></rect>
+										</template>
+									</g>
+								</svg>
+							</div>
+						</div>
 					</div>
 				</section>
 			</div>
@@ -91,13 +109,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
 import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
 import type { HatadyActivity, HatadyMediaWork } from '@/utility/hatady-media.js';
 import { normalizeMediaWorks, requireHatadyActivityPage } from '@/utility/hatady-media.js';
 import { collectWorkPages } from '@/utility/hatady-home.js';
-import { hatadyDoneRow, hatadyLookBookTrail, hatadyLookRecordTrail, hatadyLookShortAction, hatadyLookTodos } from '@/utility/hatady-look.js';
+import { HATADY_LOOK_GRASS_WEEKS, hatadyDoneRow, hatadyLookBookTrail, hatadyLookGrass, hatadyLookRecordTrail, hatadyLookShortAction, hatadyLookTodos } from '@/utility/hatady-look.js';
 import type { HatadyLookBook, HatadyLookTodo } from '@/utility/hatady-look.js';
 import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
 import { hatadyDuration } from '@/utility/hatady-ui.js';
@@ -106,11 +124,13 @@ import { i18n } from '@/i18n.js';
 import '@/components/hatafeed/hatafeed-look.css';
 
 type Goal = { id: string; title: string; termType: 'short' | 'long'; targetDate: string | null; metricType: 'minutes' | 'logs' | 'books' | null; done: boolean; progress: { current: number; target: number | null; percent: number | null } };
-type Stats = { streakDays?: number; recordedToday?: boolean; totalSeconds?: number; totalLogs?: number; totalBooks?: number; daily?: { date: string; count: number }[]; activityKinds?: { kind: string; count: number }[] };
+type Stats = { streakDays?: number; recordedToday?: boolean; totalSeconds?: number; totalLogs?: number; totalBooks?: number; daily?: { date: string; count: number }[]; activityKinds?: { kind: string; count: number }[]; heatmap?: { date: string; count: number }[] };
 export type HatadyLookCanAction = 'record' | 'collection' | 'task' | 'goal' | 'stats' | 'search';
+/** 旗鯖fork(2026-11-28): ログイン画面のアプリ紹介の見本。渡すと API を読まず、これを出す（やったことは1ページだけ） */
+export type HatadyLookHomePreview = { stats: Stats; books: HatadyLookBook[]; works: HatadyMediaWork[]; goals: Goal[]; activities: HatadyActivity[] };
 
 // 旗鯖fork(2026-11-27 段階8g): layout="mobile" はスマホの「記録」タブ（キャンバス HatadyMobile の isRecord）。並びは 記録状況 → やれること → やったこと → 軌跡（目標つき）
-const props = withDefaults(defineProps<{ active: boolean; revision: number; layout?: 'desktop' | 'mobile' }>(), { layout: 'desktop' });
+const props = withDefaults(defineProps<{ active: boolean; revision: number; layout?: 'desktop' | 'mobile'; preview?: HatadyLookHomePreview | null }>(), { layout: 'desktop', preview: null });
 const emit = defineEmits<{
 	record: [];
 	recordBook: [bookId: string];
@@ -172,6 +192,46 @@ const trail = computed(() => [
 	{ label: '記録', icon: 'pencil' as const, ...hatadyLookRecordTrail(stats.value, now.value) },
 	{ label: '本', icon: 'study' as const, ...hatadyLookBookTrail(books.value) },
 ]);
+
+// 旗鯖fork(2026-11-28 利用者の指示): 軌跡の「記録の草」。PC は軌跡が窓や隣の列に合わせて伸びたぶんの空きを、マスを大きくして埋める（横は幅に入るだけ週を並べる）
+const GRASS_DAYS = ['月', '水', '金'] as const;
+/** 左の曜日の幅・上の月の名前の高さ・マスの間（px） */
+const GRASS_LABEL_W = 18;
+const GRASS_MONTH_H = 14;
+const GRASS_GAP = 3;
+/** マスの大きさ。PC は残りの高さで 9〜20px、スマホは 12px */
+const GRASS_CELL_MIN = 9;
+const GRASS_CELL_MAX = 20;
+const GRASS_CELL_MOBILE = 12;
+const grassBox = ref<HTMLElement | null>(null);
+/** 測る前（と jsdom）は20週・11px */
+const grassFit = ref({ weeks: 20, cell: 11 });
+const grass = computed(() => hatadyLookGrass(stats.value, grassFit.value.weeks, now.value));
+const grassSize = computed(() => ({
+	width: GRASS_LABEL_W + grass.value.weeks.length * (grassFit.value.cell + GRASS_GAP) - GRASS_GAP,
+	height: GRASS_MONTH_H + 7 * (grassFit.value.cell + GRASS_GAP) - GRASS_GAP,
+}));
+
+/** マスの大きさは PC は残りの高さ（7段が入るいちばん大きいマス）、スマホは決まった大きさ。週は幅に入るだけ（最大1年）新しい週から並べる */
+function fitGrass(): void {
+	const box = grassBox.value;
+	if (!box) return;
+	const width = box.clientWidth;
+	if (width <= 0) return;
+	const byHeight = (box.clientHeight - GRASS_MONTH_H + GRASS_GAP) / 7 - GRASS_GAP;
+	const cell = mobile.value ? GRASS_CELL_MOBILE : Math.floor(Math.max(GRASS_CELL_MIN, Math.min(GRASS_CELL_MAX, byHeight)));
+	const weeks = Math.max(1, Math.min(HATADY_LOOK_GRASS_WEEKS, Math.floor((width - GRASS_LABEL_W + GRASS_GAP) / (cell + GRASS_GAP))));
+	if (cell !== grassFit.value.cell || weeks !== grassFit.value.weeks) grassFit.value = { weeks, cell };
+}
+
+let grassObserver: ResizeObserver | null = null;
+onMounted(() => {
+	if (typeof ResizeObserver === 'undefined' || !grassBox.value) return;
+	grassObserver = new ResizeObserver(() => fitGrass());
+	grassObserver.observe(grassBox.value);
+});
+onBeforeUnmount(() => { grassObserver?.disconnect(); grassObserver = null; });
+watch(mobile, () => fitGrass(), { flush: 'post' });
 
 const goalCopy = i18n.ts._hata._hatady._goals;
 
@@ -266,7 +326,21 @@ function openDone(id: string): void {
 	if (activity) emit('activity', activity);
 }
 
+function applyPreview(preview: HatadyLookHomePreview): void {
+	stats.value = preview.stats;
+	books.value = preview.books;
+	works.value = preview.works;
+	goalRows.value = preview.goals;
+	doneCursors.value = [null];
+	applyDonePage(0, { items: preview.activities.slice(0, DONE_PAGE), nextCursor: null, hasMore: false });
+	now.value = new Date();
+	error.value = '';
+	loading.value = false;
+	loaded.value = true;
+}
+
 async function load(): Promise<void> {
+	if (props.preview) { applyPreview(props.preview); return; }
 	const request = ++generation;
 	doneGeneration++;
 	doneLoading.value = false;
@@ -381,6 +455,23 @@ defineExpose({ reload: load });
 .goalBar > span { display: block; height: 100%; border-radius: 999px; background: var(--hl-accent); }
 .goalBar > span[data-achieved='true'] { background: var(--hl-sub); }
 .goalProgress { flex: none; font-size: 12px; color: var(--hl-sub); }
+/* 旗鯖fork(2026-11-28 利用者の指示): 記録の草。PC は軌跡の残りの高さをこの段が引き受け、草は空きのまん中に置く（マスの大きさと週の数は fitGrass が決める）。
+   最小の高さは 9px のマス7段＋月の名前（14 + 7×9 + 6×3 = 95px） */
+/* カードの直下の見出し（やれること・軌跡）は伸ばさない。.h2 の flex: 1 は横並びの見出し行のためのもので、縦に伸びるカードでは余った高さを見出しが吸っていた */
+.card > .h2 { flex: none; }
+.trailList { flex: 1 0 auto; }
+.grassRow { flex: 1 0 auto; }
+.grassBox { flex: 1 0 auto; position: relative; min-height: 95px; }
+.grassSvg { position: absolute; inset: 0; margin: auto; overflow: visible; }
+.grassSvg text { font-size: 10px; fill: var(--hl-muted); }
+.grassLegend { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--hl-muted); }
+.grassLegend > svg:first-of-type { margin-left: 3px; }
+.grassLegend > svg:last-of-type { margin-right: 3px; }
+:is(.grassSvg, .grassLegend) rect[data-level='0'] { fill: var(--hl-line); }
+:is(.grassSvg, .grassLegend) rect[data-level='1'] { fill: var(--hl-accent); fill-opacity: .3; }
+:is(.grassSvg, .grassLegend) rect[data-level='2'] { fill: var(--hl-accent); fill-opacity: .55; }
+:is(.grassSvg, .grassLegend) rect[data-level='3'] { fill: var(--hl-accent); fill-opacity: .8; }
+:is(.grassSvg, .grassLegend) rect[data-level='4'] { fill: var(--hl-accent); }
 .empty { margin-bottom: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px 26px; border: 1px dashed var(--hl-line2); border-radius: 18px; background: var(--hl-panel2); color: var(--hl-muted); font-size: 13px; text-align: center; }
 .emptyEn { font-family: Righteous, sans-serif; font-size: 15px; letter-spacing: .04em; }
 .doneList { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
@@ -434,6 +525,9 @@ defineExpose({ reload: load });
 .home[data-layout='mobile'] .trailStats dd > b { font-size: 22px; }
 .home[data-layout='mobile'] .trailStats dd > span { font-size: 11px; }
 .home[data-layout='mobile'] .goals { padding: 10px 12px 12px; }
+/* スマホの記録の草は伸ばさず、箱の高さを草の高さにする（草は PC と同じく絶対配置。流れに置くと草の幅が箱を押し広げ、測るたびに週が増える） */
+.home[data-layout='mobile'] :is(.trailList, .grassRow, .grassBox) { flex: none; }
+.home[data-layout='mobile'] .grassBox { min-height: 0; }
 .home[data-layout='mobile'] .doneList { overflow: visible; }
 .home[data-layout='mobile'] .doneRow { gap: 10px; }
 .home[data-layout='mobile'] .doneText > span:first-child { font-size: 13px; }

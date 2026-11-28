@@ -112,6 +112,28 @@ describe('Hatady の PC のホーム（キャンバス HatadyPC）', () => {
 		expect(done.querySelector('button[aria-label="次のページ"]')).toBeNull();
 	});
 
+	// 旗鯖fork(2026-11-28 利用者の指示): 軌跡の空きに「記録の草」（stats の heatmap。最後がその人の今日）
+	test('軌跡の目標の下に記録の草：濃さは記録の数、マスに日付と件数、まとめを読み上げる', async () => {
+		const key = (days: number) => { const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
+		respond({ stats: { streakDays: 2, recordedToday: true, totalSeconds: 0, totalLogs: 7, heatmap: [{ date: key(2), count: 0 }, { date: key(1), count: 5 }, { date: key(0), count: 2 }] } });
+		const { target } = await mount();
+		const trail = section(target, '軌跡');
+		const grass = trail.querySelector('[data-grass]')!;
+		// 目標の段より後ろ
+		expect(grass.previousElementSibling?.textContent).toContain('目標');
+		expect(grass.querySelector('h3')?.textContent).toBe('記録の草');
+		const svg = grass.querySelector('svg[role="img"]')!;
+		expect(svg.getAttribute('aria-label')).toBe('直近20週で記録した日 2日');
+		// 測る前は20週（列）・日〜今日のマス
+		expect(svg.querySelectorAll('g')).toHaveLength(20);
+		const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+		const rects = [...svg.querySelectorAll('rect')];
+		expect(rects.at(-1)?.getAttribute('data-level')).toBe('2');
+		expect(rects.at(-2)?.getAttribute('data-level')).toBe('4');
+		expect(rects.at(-2)?.querySelector('title')?.textContent).toBe(`${yesterday.getMonth() + 1}月${yesterday.getDate()}日 記録5件`);
+		expect(rects.filter(rect => rect.getAttribute('data-level') !== '0')).toHaveLength(2);
+	});
+
 	test('はじめて使う人：最初の記録・本や作品の追加、Nothing here yet、まだ目標がありません', async () => {
 		respond({ stats: { streakDays: 0, recordedToday: false, totalSeconds: 0, totalLogs: 0 } });
 		const { target } = await mount();
@@ -193,6 +215,8 @@ describe('Hatady のスマホの記録タブ', () => {
 		expect(events.at(-1)).toEqual(['recordBook', ['b1']]);
 		const all = section(target, 'やったこと').querySelector<HTMLButtonElement>('button[aria-label=自分の記録をすべて見る]')!;
 		expect(all.textContent?.trim()).toBe('すべて見る');
+		// 利用者の指示（2026-11-28）：スマホの軌跡にも記録の草
+		expect(section(target, '軌跡').querySelector('[data-grass] svg[role="img"]')?.getAttribute('aria-label')).toBe('直近20週で記録した日 0日');
 	});
 
 	test('PC（layout を渡さない）は今までどおり：やれることは6つ、ボタンは元の名前で aria-label は付けない', async () => {
@@ -203,5 +227,26 @@ describe('Hatady のスマホの記録タブ', () => {
 		const action = section(target, '記録状況').querySelector<HTMLButtonElement>('[data-hidden] button')!;
 		expect(action.textContent?.trim()).toBe('記録する');
 		expect(action.hasAttribute('aria-label')).toBe(false);
+	});
+});
+
+// 旗鯖fork(2026-11-28): ログイン画面のアプリ紹介の見本は preview を渡す。API は読まない
+describe('Hatady のホームの見本（preview）', () => {
+	test('preview を渡すと API を読まずにそれを出し、やったことは1ページだけ', async () => {
+		const { welcomeHatady } = await import('@/pages/welcome-peek/welcome-look-samples.js');
+		const sample = welcomeHatady(today);
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(HatadyLookHome, { active: false, revision: 0, preview: sample.home }) });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		await settle();
+		expect(api.call).not.toHaveBeenCalled();
+		expect(section(target, '記録状況').textContent).toContain('『日々を編む』を読書中');
+		expect(section(target, '軌跡').textContent).toContain('英単語を毎日');
+		const done = section(target, 'やったこと');
+		expect(done.querySelectorAll('button.hfl-row')).toHaveLength(sample.home.activities.length);
+		expect(done.textContent).toContain('川沿いを散歩');
+		expect(done.querySelector('[aria-label="次のページ"]')).toBeNull();
 	});
 });
