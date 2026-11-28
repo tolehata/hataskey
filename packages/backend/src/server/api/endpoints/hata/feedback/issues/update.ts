@@ -28,7 +28,7 @@ export const paramDef = {
 	properties: {
 		issueId: { type: 'string', format: 'misskey:id' },
 		status: { type: 'string', enum: ['open', 'planned', 'nextFixConfirmed', 'nextFixPlanned', 'inProgress', 'monitoring', 'resolved', 'wontfix', 'unknown'] },
-		category: { type: 'string', enum: ['bug', 'improvement', 'unresolved', 'featureRequest', 'adoptionRequest', 'security', 'other'] },
+		category: { type: 'string', enum: ['bug', 'improvement', 'unresolved', 'featureRequest', 'adoptionRequest', 'security', 'betaFeature', 'other'] },
 		priority: { type: 'string', enum: ['low', 'normal', 'high'] },
 		pinned: { type: 'boolean' },
 		resolutionNote: { type: 'string', maxLength: 4096, nullable: true },
