@@ -56,6 +56,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			// 旗鯖fork(#38): id指定があれば該当1件のみ(非スタッフは自分の申請のみ、上で適用)
 			if (ps.id != null) query.andWhere('req.id = :rid', { rid: ps.id });
+			// 旗鯖fork(2026-11-24): 再申請に置き換わった（保留中だった）申請は一覧に出さない
+			else query.andWhere('NOT (req.status = \'cancelled\' AND EXISTS (SELECT 1 FROM feedback_emoji_request next WHERE next."resubmitOfId" = req.id))');
 			// 非スタッフ、または mine 指定時は自分の申請のみ。
 			if (!isStaff || ps.mine) {
 				query.andWhere('req.requestedById = :me', { me: me.id });

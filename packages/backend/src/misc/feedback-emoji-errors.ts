@@ -6,5 +6,6 @@ export const feedbackEmojiErrors = {
 	targetChanged: { message: 'The registered emoji was changed or removed. Submit a new request.', code: 'HATAFEED_EMOJI_TARGET_CHANGED', id: 'd1b11200-6d44-49a7-8959-132e3cdb0004' },
 	activeRequest: { message: 'This emoji already has a pending or held change request.', code: 'HATAFEED_EMOJI_CHANGE_PENDING', id: 'd1b11200-6d44-49a7-8959-132e3cdb0005' },
 	invalidImage: { message: 'Select your own locally stored PNG, JPEG, GIF or WebP image (up to 5 MiB).', code: 'HATAFEED_EMOJI_INVALID_IMAGE', id: 'd1b11200-6d44-49a7-8959-132e3cdb0006' },
+	alreadyResubmitted: { message: 'This request has already been resubmitted once.', code: 'HATAFEED_EMOJI_ALREADY_RESUBMITTED', id: 'd1b11200-6d44-49a7-8959-132e3cdb0008' },
 	reasonRequired: { message: 'A reason is required.', code: 'HATAFEED_EMOJI_REASON_REQUIRED', id: 'd1b11200-6d44-49a7-8959-132e3cdb0007' },
 } as const;

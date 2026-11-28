@@ -9,6 +9,7 @@ import type { FeedbackEmojiRequestsRepository } from '@/models/_.js';
 import { FeedbackEntityService } from '@/core/entities/FeedbackEntityService.js';
 import { FeedbackService } from '@/core/FeedbackService.js';
 import { DI } from '@/di-symbols.js';
+import { feedbackEmojiErrors } from '@/misc/feedback-emoji-errors.js';
 import { ApiError } from '@/server/api/error.js';
 import { feedbackAttachmentErrors } from '@/misc/feedback-attachments.js';
 import { emojiRequestTermsErrors } from '@/misc/feedback-emoji-terms.js';
@@ -21,6 +22,9 @@ export const meta = {
 	res: { type: 'object', optional: false, nullable: false },
 	errors: {
 		...emojiRequestTermsErrors,
+		noSuchRequest: feedbackEmojiErrors.noSuchRequest,
+		invalidState: feedbackEmojiErrors.invalidState,
+		alreadyResubmitted: feedbackEmojiErrors.alreadyResubmitted,
 		invalidAttachment: feedbackAttachmentErrors.invalidAttachment,
 		accessDenied: { message: 'HataFeed is not available for your account.', code: 'HATAFEED_ACCESS_DENIED', id: '2e4d5f60-4a33-4bed-47f9-364758697081' },
 		noImage: { message: 'No image source (fileId for image / originalUrl for remote).', code: 'NO_IMAGE_SOURCE', id: '3f5e6071-5b44-4cfe-58fa-475869708192' },
@@ -45,6 +49,8 @@ export const paramDef = {
 		originalUrl: { type: 'string', maxLength: 512, nullable: true },
 		remoteHost: { type: 'string', maxLength: 512, nullable: true },
 		fileId: { type: 'string', format: 'misskey:id', nullable: true },
+		// 旗鯖fork(2026-11-24): 修正して再申請するときの、元の申請。申請枠は使わない（1件につき1回まで）
+		resubmitOf: { type: 'string', format: 'misskey:id', nullable: true },
 	},
 	required: ['name', 'sourceType'],
 } as const;
@@ -76,7 +82,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const quota = await this.feedbackService.getEmojiRequestQuota(me.id);
 			const staff = await this.feedbackService.isStaff(me.id);
 			if (ps.sourceType === 'remote' && !quota.canRemote) throw new ApiError(meta.errors.remoteNotAllowed);
-			if (!staff && quota.remaining <= 0) throw new ApiError(meta.errors.quotaExceeded);
+			if (!staff && ps.resubmitOf == null && quota.remaining <= 0) throw new ApiError(meta.errors.quotaExceeded);
 
 			const id = await this.feedbackService.createEmojiRequest(me, {
 				name: ps.name,
@@ -91,6 +97,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				originalUrl: ps.originalUrl ?? null,
 				remoteHost: ps.remoteHost ?? null,
 				fileId: ps.fileId ?? null,
+				resubmitOf: ps.resubmitOf ?? null,
 			});
 
 			const req = await this.feedbackEmojiRequestsRepository.findOneByOrFail({ id });

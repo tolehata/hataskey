@@ -162,6 +162,20 @@ export class MiFeedbackEmojiRequest {
 	@Column('timestamp with time zone', { nullable: true })
 	public cancelledAt: Date | null;
 
+	// 旗鯖fork(2026-11-24 利用者の裁定): 修正して再申請したときの、元の申請。申請枠は使わない。1件につき1回まで（一意）。
+	// 保留中の申請から再申請すると、元の申請は「取り消し」になり、この申請に置き換わる。
+	@Index('IDX_feedback_emoji_request_resubmit', { unique: true })
+	@Column({
+		...id(),
+		nullable: true,
+		comment: 'The original request this request resubmits (does not use the weekly quota).',
+	})
+	public resubmitOfId: MiFeedbackEmojiRequest['id'] | null;
+
+	@ManyToOne(() => MiFeedbackEmojiRequest, { onDelete: 'SET NULL' })
+	@JoinColumn({ foreignKeyConstraintName: 'FK_feedback_emoji_request_resubmit' })
+	public resubmitOf: MiFeedbackEmojiRequest | null;
+
 	@Column('varchar', { length: 1024, nullable: true })
 	public cancellationReason: string | null;
 }
