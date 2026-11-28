@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[$style.root, { '_forceShrinkSpacer': deviceKind === 'smartphone' }]" :data-note-charm-lane="noteCharmShellAvailable ? 'on' : undefined" :style="{ '--note-charm-rail-width': `${CHARM_RAIL_WIDTH}px` }">
+<div :class="[$style.root, { '_forceShrinkSpacer': deviceKind === 'smartphone' }]" :data-note-charm-lane="noteCharmShellAvailable && isNoteCharmLanePage ? 'on' : undefined" :style="{ '--note-charm-rail-width': `${CHARM_RAIL_WIDTH}px` }">
 	<XTitlebar v-if="prefer.r.showTitlebar.value" style="flex-shrink: 0;"/>
 
 	<div :class="$style.nonTitlebarArea">
@@ -61,6 +61,7 @@ import { rightWidgetsCollapsed as savedRightWidgetsCollapsed, setRightWidgetsCol
 import { useHatagoesBarCollapse } from '@/utility/hatagoes-bar-collapse.js';
 import { useNoteCharmAvailability } from '@/composables/use-note-charm-context.js';
 import { CHARM_RAIL_WIDTH } from '@/utility/note-charm-physics.js';
+import { isNoteCharmLanePath } from '@/utility/note-charm-lane-routes.js';
 
 const XWidgets = defineAsyncComponent(() => import('./_common_/widgets.vue'));
 const XStatusBars = defineAsyncComponent(() => import('@/ui/_common_/statusbars.vue'));
@@ -68,6 +69,11 @@ const XAnnouncements = defineAsyncComponent(() => import('@/ui/_common_/announce
 
 const isRoot = computed(() => mainRouter.currentRoute.value.name === 'index');
 const isHataGoesPage = computed(() => mainRouter.currentRoute.value.path === '/hatagoes');
+// 旗鯖fork(2026-11-19 利用者の指摘): ノートチャームの帯は、ノートを出す画面だけで取る（HatasabaUI と同じ一覧。utility/note-charm-lane-routes.ts）
+const isNoteCharmLanePage = computed(() => {
+	const route = mainRouter.currentRoute.value;
+	return route != null && isNoteCharmLanePath(mainRouter.getCurrentFullPath());
+});
 const sidebarCollapsed = useHatagoesBarCollapse(isHataGoesPage, () => false);
 const rightWidgetsCollapsed = useHatagoesBarCollapse(isHataGoesPage, () => savedRightWidgetsCollapsed.value, setRightWidgetsCollapsed);
 const noteCharmShellAvailable = useNoteCharmAvailability();
@@ -217,9 +223,11 @@ $widgets-hide-threshold: 1090px;
 	background: var(--MI_THEME-bg);
 	transition: width .28s cubic-bezier(.22,1,.36,1);
 
+	// 旗鯖fork(2026-11-19 利用者の指示): 隠しているあいだは帯を取らず、展開ボタンだけを右端の真ん中に出す
 	&[data-collapsed='true'] {
-		width: 64px;
+		width: 0;
 		border-left: 0;
+		overflow: visible;
 	}
 
 	@media (max-width: $widgets-hide-threshold) {
@@ -240,8 +248,13 @@ $widgets-hide-threshold: 1090px;
 	transition: padding .28s cubic-bezier(.22,1,.36,1);
 }
 .widgets[data-collapsed='true'] .widgetsInner {
-	padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 0;
-	overflow: hidden;
+	top: 50%;
+	z-index: 20;
+	width: auto;
+	height: auto;
+	padding: 0;
+	overflow: visible;
+	transform: translateY(-50%);
 }
 .widgets[data-motion='false'], .widgets[data-motion='false'] .widgetsInner { transition: none; }
 @media (prefers-reduced-motion: reduce) {

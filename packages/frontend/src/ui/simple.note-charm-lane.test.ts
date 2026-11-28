@@ -7,6 +7,7 @@ import * as ts from 'typescript';
 import * as Vue from 'vue';
 import { afterEach, beforeAll, expect, test } from 'vitest';
 import { hatagoesUrl } from '@/utility/hatagoes-navigation.js';
+import { isNoteCharmLanePath } from '@/utility/note-charm-lane-routes.js';
 
 const filename = resolve(process.cwd(), 'src/ui/simple.vue');
 const descriptor = parse(readFileSync(filename, 'utf8'), { filename }).descriptor;
@@ -22,8 +23,16 @@ if (!routeCondition) throw new Error('Missing production HataGoes route conditio
 const routeCode = ts.transpileModule(`${routeCondition.getText(setup)}\nreturn isHataGoesPage;`, {
 	compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
 }).outputText;
+// 旗鯖fork(2026-11-19): チャームの帯は、ノートを出す画面だけ（utility/note-charm-lane-routes.ts の一覧）
+const laneCondition = setup.statements.find(statement => ts.isVariableStatement(statement)
+	&& statement.declarationList.declarations.some(declaration => ts.isIdentifier(declaration.name) && declaration.name.text === 'isNoteCharmLanePage'));
+if (!laneCondition) throw new Error('Missing production note charm lane route condition');
+const laneCode = ts.transpileModule(`${laneCondition.getText(setup)}\nreturn isNoteCharmLanePage;`, {
+	compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+}).outputText;
 
-let classes: Record<string, string>;
+let classes
+: Record<string, string>;
 let css: string;
 let render: Vue.RenderFunction;
 let backgroundRender: Vue.RenderFunction;
@@ -95,6 +104,7 @@ function mount(fullPath: string, options: { available?: boolean; desktop?: boole
 	const host = window.document.createElement('div'); window.document.body.append(host);
 	const app = Vue.createApp({ render, setup: () => ({
 		isHataGoesPage: new Function('computed', 'mainRouter', routeCode)(Vue.computed, { currentRoute: route }),
+		isNoteCharmLanePage: new Function('computed', 'mainRouter', 'isNoteCharmLanePath', laneCode)(Vue.computed, { currentRoute: route, getCurrentFullPath: () => route.value.path }, isNoteCharmLanePath),
 		noteCharmShellAvailable: options.available ?? true, isDesktop: options.desktop ?? true, deckActive: options.deck ?? false,
 	}) });
 	app.mount(host);
@@ -116,6 +126,12 @@ test.each(['/', '/@alice', '/notes/note-id'])('the note surface %s retains its o
 	const shell = mount(path);
 	expect(shell.root.getAttribute('data-note-charm-lane')).toBe('on');
 	expect(shell.padding()).toBe(110);
+});
+
+test.each(['/settings', '/settings/note-charm', '/settings/profile', '/earthquake', '/my/drive', '/about', '/@alice/following'])('the page without notes %s uses the full content column without a charm lane', path => {
+	const shell = mount(path);
+	expect(shell.root.hasAttribute('data-note-charm-lane')).toBe(false);
+	expect(shell.padding()).toBe(0);
 });
 
 test('navigating into HataGoes and back toggles the existing lane without remounting the shell', async () => {
