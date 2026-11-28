@@ -8,7 +8,7 @@ export type HataWhatsNewGroup = {
 };
 export type HataWhatsNewStory = HataWhatsNewGroup & { id: string };
 export const HATA_WHATS_NEW: { version: string; groups: HataWhatsNewGroup[] } = {
-	version: '2026.11.0-hata.13.2',
+	version: '2026.11.0-hata.14.0',
 	groups: [
 		// 旗鯖fork: Hataskey 14.0 のリリースフィルム（components/hata-whats-new/ReleaseFilm.vue）。「14.0」は映像の中だけ。
 		{
@@ -21,7 +21,7 @@ export const HATA_WHATS_NEW: { version: string; groups: HataWhatsNewGroup[] } = 
 		},
 		{
 			label: 'リリースノート', title: '今回の更新は大量の改善や仕様変更を含んでいます。詳しい変更はリリースノートをご確認ください', cards: [
-				{ id: 'release-notes', label: 'リリースノート', icon: 'ti ti-notes', title: '今回の更新は大量の改善や仕様変更を含んでいます。詳しい変更はリリースノートをご確認ください', link: { label: 'リリースノートを開く', url: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-132' } },
+				{ id: 'release-notes', label: 'リリースノート', icon: 'ti ti-notes', title: '今回の更新は大量の改善や仕様変更を含んでいます。詳しい変更はリリースノートをご確認ください', link: { label: 'リリースノートを開く', url: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-140' } },
 			],
 		},
 	] satisfies HataWhatsNewGroup[],

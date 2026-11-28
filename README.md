@@ -4,8 +4,8 @@
 
 ## 概要
 
-- **ベースバージョン**: Misskey 2026.10.1（CherryPick ベース）
-- **最新バージョン**: [hata-13.2](./HATA-CHANGELOG.md#hata-132)
+- **ベースバージョン**: Misskey 2026.11.0（CherryPick ベース）
+- **最新バージョン**: [hata-14.0](./HATA-CHANGELOG.md#hata-140)
 - **チェンジログ**: [HATA-CHANGELOG.md](./HATA-CHANGELOG.md)
 
 ## Hataskeyが使用されているインスタンス
