@@ -180,8 +180,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- ヘルプ -->
 			<div :class="$style.card" data-hatagoes-setting="help">
 				<div :class="$style.label">{{ copy.help }}</div>
-				<div :class="$style.row"><span>{{ copy.showTutorialAgain }}</span><MkButton rounded small @click="reopenTutorial">{{ copy.show }}</MkButton></div>
-				<div :class="$style.desc">{{ copy.tutorialDescription }}</div>
+				<!-- 旗鯖fork(2026-11-28): シェルの設定画面（inline）では Hatady・HataFeed と同じく「使い方」「新しいところ」の2つ。外の旧い画面では今までどおり -->
+				<template v-if="inline">
+					<div :class="$style.row" data-hatagoes-setting="tutorials">
+						<span>{{ tutorialCopy.section }}</span>
+						<span :class="$style.tutorialButtons">
+							<MkButton rounded small :title="tutorialCopy.howToUse" data-hatask-tutorial="initial" @click="rerunTutorial('initial')"><i class="ti ti-book"></i> {{ tutorialCopy.howToUseShort }}</MkButton>
+							<MkButton rounded small :title="tutorialCopy.whatIsNew" data-hatask-tutorial="update" @click="rerunTutorial('update')"><i class="ti ti-sparkles"></i> {{ tutorialCopy.whatIsNewShort }}</MkButton>
+						</span>
+					</div>
+					<div :class="$style.desc">{{ tutorialCopy.settingsDescription }}</div>
+				</template>
+				<template v-else>
+					<div :class="$style.row"><span>{{ copy.showTutorialAgain }}</span><MkButton rounded small @click="reopenTutorial()">{{ copy.show }}</MkButton></div>
+					<div :class="$style.desc">{{ copy.tutorialDescription }}</div>
+				</template>
 			</div>
 
 			<div :class="$style.note" role="status">{{ settingsSaving ? plannerCopy.saving : copy.savedNote }}</div>
@@ -192,6 +205,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, shallowRef, computed, nextTick, onMounted, inject, watch } from 'vue';
+import type { HataskTutorialKind } from '@/utility/hatask-tutorial-content.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { revealHatagoesSetting } from '@/utility/hatagoes-setting-section.js';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
@@ -217,7 +231,7 @@ import { acquireHataskRecordOperation, downloadHataskRecords, exportHataskRecord
 import { markHataskExported, readHataskExportReminderOff, setHataskExportReminderOff } from '@/utility/hatask-export-reminder.js';
 
 const dialogs = useHataGoesDialogs();
-const emit = defineEmits<{ (ev:'closed'):void; (ev:'reopenTutorial'):void; (ev:'changed', settings:any):void }>();
+const emit = defineEmits<{ (ev:'closed'):void; (ev:'reopenTutorial', kind?: HataskTutorialKind):void; (ev:'changed', settings:any):void }>();
 /**
  * 旗鯖fork: 窓と埋め込みのどちらでも通る参照の型。
  * ⚠️片方の窓の型に固定すると、埋め込みへ差し替えたときに型が合わなくなる。
@@ -575,11 +589,19 @@ function onWeekStart(ev:Event) {
 	if (value === 'mon' || value === 'sun') void saveSettings({ weekStart: value });
 }
 
+// 旗鯖fork(2026-11-28): シェルの設定画面（inline）では「使い方」「新しいところ」の2つ。どちらを押したかを渡し、
+//   シェルが Hatask の面に移ってから Hatask が案内を開く（案内は Hatask の面のもの。テーマ・閉じ方・書き出しのお知らせとの兼ね合いもそちらで持つ）。
+const tutorialCopy = i18n.ts._hata._hatask._tutorial;
+
+function rerunTutorial(kind: HataskTutorialKind) {
+	reopenTutorial(kind);
+}
+
 // 旗鯖fork(#37): チュートリアル再表示。
 //   Hatask本体内で開いた場合は親(hatask.vue)が emit を受けて reopenTutorial を実行する。
 //   旗鯖独自設定から開いた場合は Hatask へ遷移してから手動で再表示してもらう必要がある。
-function reopenTutorial() {
-	emit('reopenTutorial');
+function reopenTutorial(kind?: HataskTutorialKind) {
+	emit('reopenTutorial', kind);
 	dialog.value?.close();
 	// Hatask以外のページから開いた場合は遷移する(イベントを誰も拾わない場合のフォールバック)
 	if (!router.currentRoute.value.path.startsWith('/hatask')) {
@@ -684,6 +706,7 @@ async function revealFocusedSetting(): Promise<void> {
 .hiddenInput { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 .backupMeta { display:flex; align-items:flex-start; justify-content:center; gap:6px; margin-top:10px; color:var(--MI_THEME-fg); font-size:.78rem; line-height:1.55; text-align:center; overflow-wrap:anywhere; }
 .row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; font-size:.9rem; }
+.tutorialButtons { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 .value { font-size:.82rem; opacity:.8; text-align:right; overflow-wrap:anywhere; }
 .subLabel { font-size:.85rem; font-weight:600; margin-top:12px; }
 .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }

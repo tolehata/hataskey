@@ -10,8 +10,8 @@ export type HataGoesBridge = {
 	openSettings: (section?: string) => void | Promise<void>;
 	/** 旗鯖fork(統合): シェルの設定画面で変えた設定を、開いている画面へすぐ映す（Hatask）。 */
 	applySettings?: (settings: Record<string, unknown>) => void;
-	/** 旗鯖fork(統合): シェルの設定画面の「チュートリアルをもう一度」（Hatask）。 */
-	reopenTutorial?: () => void;
+	/** 旗鯖fork(統合): シェルの設定画面の「チュートリアルをもう一度」（Hatask）。2026-11-28: 使い方（initial）か新しいところ（update）か。省くと使い方 */
+	reopenTutorial?: (kind?: 'initial' | 'update') => void;
 	openProjectSwitch?: (event: MouseEvent) => void | Promise<void>;
 	/** 旗鯖fork(2026-11-24): 見出しの、今いるタブをもう一度押したとき（HataFeed の狭い窓の詳細を閉じる） */
 	reselect?: () => void;
@@ -51,6 +51,11 @@ export type HataGoesHost = {
 	openAllApps?: () => void;
 	/** 旗鯖fork: 新デザインのテーマの名前。HataGoes の中では必ず渡る。渡されない（null）ときだけ各アプリは旧ホームのまま。 */
 	newLook?: Readonly<Ref<HataLookTheme | null>>;
+	/**
+	 * 旗鯖fork(2026-11-28): 新デザインのテーマ（look）を選び終えたか。false のあいだは最初のテーマ選択（HataLookWelcome）が全面に出ている（出る）ので、
+	 * アプリの案内（Hatask のチュートリアル）はその上に重ねず、選び終えるまで待つ。渡されないときは待たない。
+	 */
+	lookChosen?: Readonly<Ref<boolean>>;
 	/**
 	 * 旗鯖fork: Hatask 統合の段階①b。PC のホーム（HataskNewHome）が、ほかのアプリの画面・作成・通知の画面を開くのに使う。
 	 * navigate はアプリの外の住所（ノート・ユーザーなど）も受け取り、シェルが振り分ける。

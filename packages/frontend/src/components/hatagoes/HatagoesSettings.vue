@@ -46,7 +46,7 @@
 		<!-- 旗鯖fork(統合): Hatask の設定はポップアップを開かず、この画面の中に並べる（pages/HataskSettings.vue を inline で） -->
 		<section v-if="hataskShown" key="hatask" :class="$style.panel" aria-label="Hatask の項目" data-hatagoes-setting="hatask" data-hatask-settings-section>
 			<div :class="$style.panelHeader"><div><h2><HataAppWordmark app="hatask" :onDark="monochrome"/> の項目</h2><p>カレンダー・きもちの通知・記録の書き出しなど。</p></div><i class="ti ti-adjustments" aria-hidden="true"></i></div>
-			<div :class="$style.hataskBody"><HataskSettings inline :inlineMode="isLightHataLook(look) ? 'light' : 'dark'" :initialSection="hataskSection" :revealNonce="hataskRevealNonce" @changed="emit('hataskChanged', $event)" @reopenTutorial="emit('hataskTutorial')"/></div>
+			<div :class="$style.hataskBody"><HataskSettings inline :inlineMode="isLightHataLook(look) ? 'light' : 'dark'" :initialSection="hataskSection" :revealNonce="hataskRevealNonce" @changed="emit('hataskChanged', $event)" @reopenTutorial="emit('hataskTutorial', $event)"/></div>
 		</section>
 		<section v-if="visibleSettingsApps.length" key="app-settings" :class="$style.panel"><h2>各アプリの設定</h2><div :class="$style.rows"><button v-for="app in visibleSettingsApps" :key="app" type="button" :class="$style.navRow" @click="emit('appSettings', app)"><span :class="$style.appWordmark"><HataAppLogo :app="app" :size="16" :monochrome="monochrome"/><HataAppWordmark :app="app" :onDark="monochrome"/></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
 		<section v-if="matches('アカウント', 'プロフィール', 'account', 'profile')" key="account" :class="$style.panel"><h2>アカウント</h2><div :class="$style.rows"><button type="button" :class="$style.navRow" @click="emit('navigate', '/settings/profile')"><span>プロフィールとアカウント設定を開く</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
@@ -81,7 +81,7 @@ const themeSwatchStyle = computed(() => ({ background: `linear-gradient(135deg, 
 // 窓は body に出るので、今のテーマの色を窓の中に置く
 const themeModalStyle = computed(() => hataLookVars(props.look));
 
-const emit = defineEmits<{ saveLook: [theme: HataLookTheme]; retry: []; appSettings: [app: HatagoesApp, section?: string]; editAppPins: []; navigate: [path: string]; hataskChanged: [settings: Record<string, unknown>]; hataskTutorial: []; saveHomeLayout: [layout: HataskHomeLayout]; editHomeLayout: [] }>();
+const emit = defineEmits<{ saveLook: [theme: HataLookTheme]; retry: []; appSettings: [app: HatagoesApp, section?: string]; editAppPins: []; navigate: [path: string]; hataskChanged: [settings: Record<string, unknown>]; hataskTutorial: [kind?: 'initial' | 'update']; saveHomeLayout: [layout: HataskHomeLayout]; editHomeLayout: [] }>();
 const appNames = { hatask: 'Hatask', hatady: 'Hatady', hatafeed: 'HataFeed' };
 const settingsEl = ref<HTMLElement | null>(null);
 // 段階⑥：ホームの配置。読み込み前・壊れた値は既定（全部表示・時計とメモ・ダーク連動オン）

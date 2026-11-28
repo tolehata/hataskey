@@ -26,7 +26,7 @@ describe('お知らせのつなぎ目', () => {
 		const page = read('pages/hatask.vue');
 		const line = page.split('\n').find(text => text.startsWith('const exportReminderReady = computed('));
 		expect(line).toBeDefined();
-		for (const condition of ['dataLoaded.value', "activeTab.value === 'home'", '(!props.embedded || props.paneActive)', '!showTutorial.value', '!showTutTheme.value', 'newTour.value == null']) {
+		for (const condition of ['dataLoaded.value', 'activeTab.value === \'home\'', '(!props.embedded || props.paneActive)', '!showTutorial.value', '!showTutTheme.value', '!hataskGuideOpen.value']) {
 			expect(line).toContain(condition);
 		}
 		expect(page).toContain("openExport: () => openHataskSettings(undefined, 'dataSafety')");

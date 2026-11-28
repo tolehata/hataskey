@@ -691,8 +691,6 @@
 <Teleport to="body"><div v-if="showFlowerInfo && (!embedded || paneActive || captureKind !== null)" class="htk-modal-ov" :data-theme="plannerTheme" :data-mode="themeMode" @click.self="showFlowerInfo=false"><div class="htk-lg htk-modal-c htk-flower-info"><div class="htk-gc" style="padding:28px"><div style="text-align:center;font-size:2rem;margin-bottom:8px;text-shadow:none;color:var(--accent)"><i class="ti ti-plant-2"></i></div><div style="text-align:center;font-size:.92rem;font-weight:700;margin-bottom:10px">{{copy.howToGrowFlowers}}</div><div class="htk-popup-b">{{copy.flowerInfoGrowth}}<br><br>{{copy.flowerInfoTime}}<br><br>{{copy.flowerInfoNaming}}<br><br>{{copy.flowerInfoVariety}}</div><div style="text-align:center;margin-top:14px"><button class="htk-btn htk-primary" @click="showFlowerInfo=false">{{copy.understoodExcited}}</button></div></div></div></div></Teleport>
 
 <!-- 旗鯖fork(v2 §14): テーマ選択(設計 .tpickwrap を忠実移植)。picker自身の light/dark トグルを持つ。 -->
-<!-- 旗鯖fork: 新デザインの Hatask チュートリアル（旧チュートリアルは段階7で撤去）。 -->
-<Teleport to="body"><HataskTour v-if="newTour && newHomeTheme && (!embedded || paneActive)" :theme="newHomeTheme" :migrating="newTour === 'migrating'" @done="finishNewTour"/></Teleport>
 <Teleport to="body"><div v-if="showTutTheme && (!embedded || paneActive || captureKind !== null)" class="htk-tut-ov htk-tpick-ov">
   <div class="tpickwrap" :data-mode="themeMode">
     <div class="tpick-cap">{{copy.welcomeTo}}</div>
@@ -814,6 +812,7 @@
 
 <script lang="ts" setup>
 import { ref, shallowRef, computed, inject, onMounted, onUnmounted, onBeforeUnmount, onActivated, onDeactivated, nextTick, watch, defineAsyncComponent } from 'vue';
+import type { HataskTutorialKind } from '@/utility/hatask-tutorial-content.js';
 import { registerHataskRecordSync } from '@/utility/hatask-record-transfer.js';
 import { maybeShowHataskExportReminder } from '@/utility/hatask-export-reminder-show.js';
 import PageWithHeader from '@/components/global/PageWithHeader.vue';
@@ -881,9 +880,9 @@ import HataskAkatsukiApps from '@/components/hatask/HataskAkatsukiApps.vue';
 import type { HataskAkatsukiAction, HataskAkatsukiFavoriteId, HataskAkatsukiTab } from '@/components/hatask/hatask-akatsuki-types.js';
 import { buildHataskAkatsukiModel } from '@/utility/hatask-akatsuki.js';
 import HataskNewHome from '@/components/hatask/HataskNewHome.vue';
-import HataskTour from '@/components/hatask/HataskTour.vue';
 import type { HataskNewHomeActions, HataskNewHomeFlower, HataskNewHomeRsvp } from '@/utility/hatask-new-home.js';
-import { htnDateKey, htnParseKey, htnToolApps, htnTourMode } from '@/utility/hatask-new-home.js';
+import { htnDateKey, htnParseKey, htnToolApps } from '@/utility/hatask-new-home.js';
+import { showHataskTutorial } from '@/utility/hatask-tutorial-launcher.js';
 import { normalizeHataskAkatsukiFavorites } from '@/utility/hatask-akatsuki-favorites.js';
 import { readAkatsukiUsage, recordAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
 import HataskQuickCapture from '@/components/hatask/HataskQuickCapture.vue';
@@ -1241,11 +1240,13 @@ function acceptLoadedHataskSettings(value: unknown): boolean {
 
 function showHataskIntroduction(): void {
 	if (!hataskPageActive || !hataskIntroductionReady || !loadedKeys.has('settings')) return;
-	if (showTutorial.value || showTutTheme.value || newTour.value) return;
-	// 旗鯖fork: 新デザイン（HataGoes の中）では新しいチュートリアル。はじめての人は全部、
-	// 旧チュートリアルを見終えた人（前のバージョンから来た人）には NEW LOOK を1回だけ。
+	if (showTutorial.value || showTutTheme.value || hataskGuideOpen.value) return;
+	// 旗鯖fork(2026-11-28): 新デザイン（HataGoes の中）では Hatady・HataFeed と同じ案内（HyTutorial）。
+	// はじめての人には使い方、前に案内を見た人（旧チュートリアル・HataskTour）には新しいところを1回だけ。判定は launcher。
+	// 最初のテーマ選択（HataLookWelcome）が出ているあいだは重ねない。選び終えたら下の watch がもう一度呼ぶ。
 	if (newHomeTheme.value) {
-		newTour.value = htnTourMode(settings.value);
+		if (hataGoesHost?.lookChosen?.value === false) return;
+		void openHataskGuide();
 		return;
 	}
 	if (!settings.value.tutorialDone) {
@@ -1253,15 +1254,41 @@ function showHataskIntroduction(): void {
 	}
 }
 
-const newTour = ref<'fresh' | 'migrating' | null>(null);
+// 旗鯖fork(2026-11-28): Hatask の案内（使い方／新しいところ）が開いているか。書き出しのお知らせと二重に出さないために見る。
+const hataskGuideOpen = ref(false);
+let stopHataskGuide: (() => void) | undefined;
+/** 設定から見直しを頼まれたが、まだ Hatask の面が見えていない（シェルが面を切り替えている途中）。見えたら開く */
+let pendingGuideReplay: HataskTutorialKind | null = null;
 
-async function finishNewTour(): Promise<void> {
-	newTour.value = null;
-	settings.value.tutorialDone = true;
-	settings.value.newLookTourDone = true;
-	// 保存できなくても使い続けられる（次に開いたときにもう一度出るだけ）。
-	try { await saveSettings(); } catch { /* noop */ }
+function openPendingGuideReplay(): void {
+	if (!pendingGuideReplay || !hataskPageActive) return;
+	const kind = pendingGuideReplay;
+	pendingGuideReplay = null;
+	void openHataskGuide({ kind });
 }
+
+async function openHataskGuide(replay?: { kind: HataskTutorialKind }): Promise<void> {
+	// 開く前に閉じた（シェルが既に閉じていて、窓がすぐ閉じた）ときに、開いている印を立てたままにしない。
+	const progress = { closed: false };
+	const stop = await showHataskTutorial({
+		isActive: () => hataskPageActive,
+		...(replay ? { replay: true, kind: replay.kind } : {}),
+		legacy: settings.value,
+		popup,
+		onCompleted: () => {
+			// 旧い道（HataGoes の外）から二重に出さないよう、旧チュートリアルの印も立てる。保存できなくても使い続けられる。
+			if (settings.value.tutorialDone === true) return;
+			settings.value.tutorialDone = true;
+			void saveSettings().catch(() => { /* noop */ });
+		},
+		onClosed: () => { progress.closed = true; hataskGuideOpen.value = false; stopHataskGuide = undefined; },
+	});
+	if (!stop || progress.closed) return;
+	hataskGuideOpen.value = true;
+	stopHataskGuide = stop;
+}
+
+watch(() => hataGoesHost?.lookChosen?.value, chosen => { if (chosen) showHataskIntroduction(); });
 
 const showTutorial=ref(false);const tutStep=ref(0);const tutTotalSteps=10;
 // ===== Spotlight tutorial system =====
@@ -1348,10 +1375,12 @@ function prevSpotlightStep(){if(tutStep.value>1)goToStep(tutStep.value-1)}
 function skipTutorial(){showTutorial.value=false;settings.value.tutorialDone=true;saveSettings()}
 function finishTutorial(){showTutorial.value=false;settings.value.tutorialDone=true;saveSettings();activeTab.value='home';os.toast(copy.welcomeToHatask)}
 
-// 旗鯖fork: 設定からの再表示はテーマ選択から始める。新デザインでは新しいチュートリアルを最初から。
-function reopenTutorial(): void {
+// 旗鯖fork: 設定からの再表示はテーマ選択から始める。新デザインでは案内（使い方／新しいところ）を見直しとして開く（2026-11-28）。
+function reopenTutorial(kind: HataskTutorialKind = 'initial'): void {
 	if (newHomeTheme.value) {
-		newTour.value = 'fresh';
+		// シェルの設定から来たときは、シェルが Hatask の面に切り替えている途中のことがある。見えてから開く。
+		pendingGuideReplay = kind;
+		openPendingGuideReplay();
 		return;
 	}
 	showTutTheme.value = true;
@@ -1379,6 +1408,9 @@ function startTutFromTheme(){
 
 function cleanupHataskState(preserveInput = props.embedded) {
 	hataskPageActive = false;
+	// 旗鯖fork(2026-11-28): Hatask を離れたら、開いている案内を閉じる（記録はしない）。
+	stopHataskGuide?.();
+	hataskGuideOpen.value = false;
 	if (!preserveInput) {
   closeFlowerDetail();
   closeFlowerCollection();
@@ -1448,7 +1480,7 @@ function openHataskSettings(focus?: 'moodReminder', initialSection?: string){
   }
   const { dispose } = popup(defineAsyncComponent(()=>import('@/pages/HataskSettings.vue')), { focus: focus === 'moodReminder' ? focus : undefined, initialSection }, {
     closed: () => dispose(),
-    reopenTutorial: () => { setTimeout(reopenTutorial, 250); },
+		reopenTutorial: (kind?: HataskTutorialKind) => { window.setTimeout(() => reopenTutorial(kind), 250); },
     // 旗鯖fork(v2): 設定変更を即時反映(theme/darkMode/animations 等 → data-theme/data-anim/themeMode が反応)。
     changed: (s:any) => { if (s && typeof s === 'object') { settings.value = { ...settings.value, ...s }; } },
 	  });
@@ -4643,7 +4675,7 @@ watch([plannerTheme, themeMode, dataLoaded], async () => {
 }, { immediate: true });
 // 旗鯖fork(2026-11-26 キャンバス HataskExportReminder*): ホームを開いたとき、しばらく書き出していない人に書き出しのお知らせ（1日に1回まで）。
 // チュートリアルの間・ほかのタブ・見えていない窓では出さない。
-const exportReminderReady = computed(() => dataLoaded.value && activeTab.value === 'home' && (!props.embedded || props.paneActive) && !showTutorial.value && !showTutTheme.value && newTour.value == null);
+const exportReminderReady = computed(() => dataLoaded.value && activeTab.value === 'home' && (!props.embedded || props.paneActive) && !showTutorial.value && !showTutTheme.value && !hataskGuideOpen.value);
 watch(exportReminderReady, ready => {
 	if (!ready) return;
 	void maybeShowHataskExportReminder({ stillHome: () => exportReminderReady.value, openExport: () => openHataskSettings(undefined, 'dataSafety') });
@@ -4653,6 +4685,8 @@ watch(() => props.paneActive, active => {
 	hataskPageActive = active;
 	if (!active) cleanupHataskState(true);
 	else {
+		// 設定から頼まれた見直しを先に（自動の案内とは launcher が同時に1つしか開かない）
+		openPendingGuideReplay();
 		showHataskIntroduction();
 		refreshSharedEventAccess(); invalidateCommunityFlowers();
 		if (!hfTimer && canAccessHataFeed.value) { void loadHfNotifs(); hfTimer = window.setInterval(loadHfNotifs, 30_000); }
@@ -4714,7 +4748,7 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatask', {
 	openSettings: section => openHataskSettings(undefined, section),
 	// 旗鯖fork(統合 2026-11-18): シェルの設定画面で変えた値を映す（ポップアップの changed と同じ扱い）。
 	applySettings: s => { if (s && typeof s === 'object') settings.value = { ...settings.value, ...s }; },
-	reopenTutorial: () => reopenTutorial(),
+	reopenTutorial: kind => reopenTutorial(kind),
 	async recordMood(level) {
 		if (!await waitForGoesOwner() || !journalWritable('moods')) throw new Error('Hatask mood journal unavailable');
 		const { date, time } = journalLocalDateTime();

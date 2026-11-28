@@ -34,7 +34,7 @@ import { $i } from '@/i.js';
 import { readHatagoesDeviceCache, writeHatagoesDeviceCache } from '@/utility/hatasaba-device-prefs.js';
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 
-const props = defineProps<{ app: HatagoesApp; path: string; active: boolean; monochrome?: boolean; appearance?: HataGoesAppearance; launcherApps?: readonly HatagoesCatalogEntry[]; wide?: boolean; hatadyHeaderDate?: HTMLElement | null; hatadyHeaderActions?: HTMLElement | null; hatadyHeaderOverview?: HTMLElement | null; newLook?: HataLookTheme | null; windowed?: boolean; homeLayout?: HataskHomeLayout; saveHomeLayout?: (layout: HataskHomeLayout) => Promise<void>; homeEditing?: boolean; darkSync?: boolean; feedHeader?: HTMLElement | null; feedCase?: HTMLElement | null; feedOverlay?: HTMLElement | null; hatadyLookActions?: HTMLElement | null; hatadyLookRow2?: HTMLElement | null; hatadyLookPop?: HTMLElement | null }>();
+const props = defineProps<{ app: HatagoesApp; path: string; active: boolean; monochrome?: boolean; appearance?: HataGoesAppearance; launcherApps?: readonly HatagoesCatalogEntry[]; wide?: boolean; hatadyHeaderDate?: HTMLElement | null; hatadyHeaderActions?: HTMLElement | null; hatadyHeaderOverview?: HTMLElement | null; newLook?: HataLookTheme | null; lookChosen?: boolean; windowed?: boolean; homeLayout?: HataskHomeLayout; saveHomeLayout?: (layout: HataskHomeLayout) => Promise<void>; homeEditing?: boolean; darkSync?: boolean; feedHeader?: HTMLElement | null; feedCase?: HTMLElement | null; feedOverlay?: HTMLElement | null; hatadyLookActions?: HTMLElement | null; hatadyLookRow2?: HTMLElement | null; hatadyLookPop?: HTMLElement | null }>();
 const emit = defineEmits<{
 	navigate: [path: string, replace?: boolean];
 	register: [app: HatagoesApp, bridge: HataGoesBridge];
@@ -102,6 +102,8 @@ provide(HATA_GOES_HOST, {
 	openLauncherScreen: id => emit('openLauncherScreen', id),
 	openAllApps: () => emit('openAllApps'),
 	newLook: computed(() => props.newLook ?? null),
+	// 旗鯖fork(2026-11-28): 最初のテーマ選択が済むまで、アプリの案内を出さない（渡されないときは済んだ扱い）
+	lookChosen: computed(() => props.lookChosen !== false),
 	windowed: computed(() => props.windowed === true),
 	feed: {
 		header: computed(() => props.app === 'hatafeed' ? props.feedHeader ?? null : null),

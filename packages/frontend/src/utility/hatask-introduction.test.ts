@@ -16,7 +16,6 @@ vi.mock('@/utility/hatagoes-home.js', () => ({ loadHatagoesPlanner: vi.fn(), loa
 vi.mock('@/utility/hatagoes-home-v3.js', () => ({ loadHatagoesDaily: vi.fn(), loadHatagoesJournalV3: vi.fn() }));
 vi.mock('@/utility/hata-home-notices.js', () => ({ loadHataHomeNotices: vi.fn(), loadHataHomeUnread: vi.fn() }));
 vi.mock('@/utility/hata-carousel.js', () => ({ loadHataCarousel: vi.fn() }));
-import { htnTourMode } from '@/utility/hatask-new-home.js';
 
 const filename = 'src/pages/hatask.vue';
 const descriptor = parse(readFileSync(resolve(process.cwd(), filename), 'utf8'), { filename }).descriptor;
@@ -75,7 +74,7 @@ const mountSettingsStatements = [
 ];
 
 function sourceFunctions(removeReadGuard = false): string {
-	return ['registryGet', 'registrySet', 'saveSettings', 'acceptLoadedHataskSettings', 'showHataskIntroduction', 'startTutFromTheme', 'skipTutorial', 'reopenTutorial', 'cleanupHataskState'].map(name => {
+	return ['registryGet', 'registrySet', 'saveSettings', 'acceptLoadedHataskSettings', 'showHataskIntroduction', 'openHataskGuide', 'openPendingGuideReplay', 'startTutFromTheme', 'skipTutorial', 'reopenTutorial', 'cleanupHataskState'].map(name => {
 		const node = functionNode(name);
 		if (!removeReadGuard || name !== 'showHataskIntroduction') return node.getText(page);
 		const guard = node.body.statements[0];
@@ -95,7 +94,7 @@ type State = {
 	showTutTheme: Ref<boolean>;
 	tutStep: Ref<number>;
 	tutThemes: ComputedRef<Array<{ id: string }>>;
-	newTour: Ref<'fresh' | 'migrating' | null>;
+	hataskGuideOpen: Ref<boolean>;
 	active: boolean;
 	ready: boolean;
 	loadFromMount: () => Promise<void>;
@@ -117,7 +116,7 @@ function deferred<T>() {
 	return { promise, succeed, fail };
 }
 
-function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embedded?: boolean; paneActive?: boolean; newLook?: string | null } = {}) {
+function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embedded?: boolean; paneActive?: boolean; newLook?: string | null; lookChosen?: boolean } = {}) {
 	const saved = { theme: 'kisetsu', tutorialDone: true, v2Onboarded: true, animations: true, akatsukiNoticeShown: false, hatakyuNoticeShown: false, customPreference: { keep: ['saved'] } };
 	const readSettings = vi.fn(async (): Promise<unknown> => Object.hasOwn(options, 'settings') ? options.settings : saved);
 	const writeSettings = vi.fn(async (_value: unknown): Promise<void> => undefined);
@@ -127,8 +126,14 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 		throw new Error(`Unexpected API: ${endpoint}/${params.key}`);
 	});
 	const popup = vi.fn();
+	// 旗鯖fork(2026-11-28): 新デザインの案内（HyTutorial）を開く係。開いたら stop を返し、閉じたら onClosed を呼ぶ。
+	const guidePopup = vi.fn();
+	const guideStop = vi.fn();
+	type GuideOptions = { isActive: () => boolean; replay?: boolean; kind?: string; legacy?: unknown; popup?: unknown; onCompleted?: () => void; onClosed?: () => void };
+	const showHataskTutorial = vi.fn(async (_options: GuideOptions): Promise<(() => void) | undefined> => guideStop);
+	const lookChosenRef = ref(options.lookChosen ?? true);
 	const nextTick = vi.fn((callback: () => unknown) => Promise.resolve(callback()));
-	const variables = ['SCOPE', 'loadedKeys', 'settings', 'hataskPageActive', 'hataskIntroductionReady', 'showTutorial', 'showTutTheme', 'tutStep', 'tutThemes', 'newTour'].map(name => declaration(name)).join('\n');
+	const variables = ['SCOPE', 'loadedKeys', 'settings', 'hataskPageActive', 'hataskIntroductionReady', 'showTutorial', 'showTutTheme', 'tutStep', 'tutThemes', 'hataskGuideOpen', 'stopHataskGuide', 'pendingGuideReplay'].map(name => declaration(name)).join('\n');
 	// Execute the actual relevant mount/activation statements, leaving unrelated clocks, flowers and network subscriptions outside this fixture.
 	const activation = [/^hataskPageActive = !props\.embedded \|\| props\.paneActive;/u, /^showHataskIntroduction\(\);$/u].map(pattern => statementMatching(lifecycle('onActivated').statements, pattern).getText(page)).join('\n');
 	const paneActivation = paneActiveWatcher().getText(page);
@@ -138,7 +143,7 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 	function setPaneActive(active) { props.paneActive = active; ${paneActivation} }
 	function deactivate() { ${statementMatching(lifecycle('onDeactivated').statements, /^cleanupHataskState\(\);$/u).getText(page)} }
 	function unmount() { ${statementMatching(lifecycle('onBeforeUnmount').statements, /^cleanupHataskState\(\);$/u).getText(page)} }
-	({ settings, loadedKeys, showTutorial, showTutTheme, tutStep, tutThemes, newTour,
+	({ settings, loadedKeys, showTutorial, showTutTheme, tutStep, tutThemes, hataskGuideOpen,
 		get active() { return hataskPageActive; }, get ready() { return hataskIntroductionReady; },
 		loadFromMount, activate, setPaneActive, deactivate, unmount, acceptLoadedHataskSettings, showHataskIntroduction, startTutFromTheme, skipTutorial, reopenTutorial });`;
 
@@ -148,7 +153,9 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 		props: { embedded: options.embedded ?? false, paneActive: options.paneActive ?? true },
 		ref, computed, nextTick, misskeyApi,
 		// 旗鯖fork: 新デザイン（HataGoes の中）かどうか。null なら旧チュートリアル。
-		newHomeTheme: ref(options.newLook ?? null), htnTourMode,
+		newHomeTheme: ref(options.newLook ?? null), showHataskTutorial, popup: guidePopup,
+		// 旗鯖fork(2026-11-28): シェル。lookChosen が false のあいだは最初のテーマ選択が出ている
+		hataGoesHost: options.lookChosen === undefined ? null : { lookChosen: lookChosenRef },
 		isPlannerCollectionKey: () => false, defaultFlower: {}, HATASK_MEAL_TEMPLATE_KEY: 'meal-templates',
 		copy: {},
 		i18n: { ts: { _hata: { _hatask: { _settings: {} } } } },
@@ -162,35 +169,110 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 		window: { document: documentFixture },
 	}, { timeout: 1000 }) as State;
 
-	return { state, readSettings, writeSettings, misskeyApi, popup };
+	return { state, readSettings, writeSettings, misskeyApi, popup, guidePopup, guideStop, showHataskTutorial, lookChosenRef };
 }
 
 describe('Hataskの初回導入と設定読込', () => {
-	// 旗鯖fork: 新デザイン（HataGoes の中）では、旧チュートリアル（テーマ選択と照らす案内）の代わりに新しいチュートリアルを出す。
-	test('新デザインでは、はじめての人に新しいチュートリアルを出し、旧チュートリアルは出さない', async () => {
-		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, newLook: 'night' });
-		await current.state.loadFromMount();
-		expect(current.state.newTour.value).toBe('fresh');
+	// 旗鯖fork(2026-11-28): 新デザイン（HataGoes の中）では、旧チュートリアル（テーマ選択と照らす案内）の代わりに HyTutorial の案内を出す。
+	// 使い方か新しいところかの判定は launcher（hatask-tutorial.ts）。ここでは読み込んだ設定を旧い印として渡すことを確かめる。
+	const settle = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+
+	test('新デザインでは、読み込んだ設定を旧い印として渡して案内を開き、旧チュートリアルは出さない', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: true, newLookTourDone: true }, newLook: 'night' });
+		await current.state.loadFromMount(); await settle();
+		expect(current.showHataskTutorial).toHaveBeenCalledOnce();
+		const options = current.showHataskTutorial.mock.calls[0][0];
+		expect(options).toMatchObject({ legacy: { tutorialDone: true, newLookTourDone: true }, popup: current.guidePopup });
+		expect(options.replay).toBeUndefined();
+		expect(options.isActive()).toBe(true);
+		expect(current.state.hataskGuideOpen.value).toBe(true);
 		expect(current.state.showTutTheme.value).toBe(false);
 		expect(current.state.showTutorial.value).toBe(false);
+		// 閉じたら開いている印を下げる
+		options.onClosed?.();
+		expect(current.state.hataskGuideOpen.value).toBe(false);
 	});
 
-	test('新デザインでは、旧チュートリアルを見終えた人に NEW LOOK を1回だけ出す', async () => {
-		const once = fixture({ settings: { theme: 'akatsuki', tutorialDone: true }, newLook: 'night' });
-		await once.state.loadFromMount();
-		expect(once.state.newTour.value).toBe('migrating');
-		const seen = fixture({ settings: { theme: 'akatsuki', tutorialDone: true, newLookTourDone: true }, newLook: 'night' });
-		await seen.state.loadFromMount();
-		expect(seen.state.newTour.value).toBeNull();
-		expect(seen.state.showTutTheme.value).toBe(false);
+	test('新デザインでは、案内が開いているあいだは二重に開かない。見終えた人（launcher が開かない）には印を立てない', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, newLook: 'night' });
+		await current.state.loadFromMount(); await settle();
+		current.state.showHataskIntroduction(); await settle();
+		expect(current.showHataskTutorial).toHaveBeenCalledOnce();
+		const seen = fixture({ settings: { theme: 'akatsuki', tutorialDone: true }, newLook: 'night' });
+		seen.showHataskTutorial.mockResolvedValue(undefined);
+		await seen.state.loadFromMount(); await settle();
+		expect(seen.state.hataskGuideOpen.value).toBe(false);
 	});
 
-	test('新デザインでは、設定からの再表示も新しいチュートリアルを最初から出す', async () => {
-		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: true, newLookTourDone: true }, newLook: 'night' });
-		await current.state.loadFromMount();
-		current.state.reopenTutorial();
-		expect(current.state.newTour.value).toBe('fresh');
+	test('新デザインでは、完了したら旧チュートリアルの印も立てて保存する（済みなら書かない）', async () => {
+		const fresh = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, newLook: 'night' });
+		await fresh.state.loadFromMount(); await settle();
+		fresh.showHataskTutorial.mock.calls[0][0].onCompleted?.(); await settle();
+		expect(fresh.state.settings.value.tutorialDone).toBe(true);
+		expect(fresh.writeSettings).toHaveBeenCalledOnce();
+		const done = fixture({ settings: { theme: 'akatsuki', tutorialDone: true }, newLook: 'night' });
+		await done.state.loadFromMount(); await settle();
+		done.showHataskTutorial.mock.calls[0][0].onCompleted?.(); await settle();
+		expect(done.writeSettings).not.toHaveBeenCalled();
+	});
+
+	test.each([[undefined, 'initial'], ['initial', 'initial'], ['update', 'update']] as const)('新デザインでは、設定からの再表示（%s）は %s を見直しとして開く', async (kind, expected) => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: true }, newLook: 'night' });
+		current.showHataskTutorial.mockResolvedValueOnce(undefined);
+		await current.state.loadFromMount(); await settle();
+		(current.state.reopenTutorial as (kind?: string) => void)(kind); await settle();
+		expect(current.showHataskTutorial).toHaveBeenCalledTimes(2);
+		expect(current.showHataskTutorial.mock.calls[1][0]).toMatchObject({ replay: true, kind: expected });
 		expect(current.state.showTutTheme.value).toBe(false);
+	});
+
+	test('新デザインでは、シェルが Hatask の面へ切り替える途中に頼まれた見直しは、面が見えてから開く', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: true }, newLook: 'night', embedded: true, paneActive: false });
+		await current.state.loadFromMount(); await settle();
+		(current.state.reopenTutorial as (kind?: string) => void)('update'); await settle();
+		expect(current.showHataskTutorial).not.toHaveBeenCalled();
+		current.showHataskTutorial.mockResolvedValueOnce(current.guideStop);
+		current.state.setPaneActive(true); await settle();
+		expect(current.showHataskTutorial.mock.calls[0][0]).toMatchObject({ replay: true, kind: 'update' });
+		// 1回きり：もう一度見えても、また開かない
+		current.state.setPaneActive(false); current.state.setPaneActive(true); await settle();
+		expect(current.showHataskTutorial.mock.calls.filter(([options]) => options.replay)).toHaveLength(1);
+	});
+
+	test('新デザインでは、最初のテーマ選択が出ているあいだは案内を重ねず、選び終えてから出す', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, newLook: 'night', lookChosen: false });
+		await current.state.loadFromMount(); await settle();
+		expect(current.showHataskTutorial).not.toHaveBeenCalled();
+		// 選び終えたら、watch がもう一度呼ぶ（ここでは同じ関数を呼んで確かめる）
+		current.lookChosenRef.value = true;
+		current.state.showHataskIntroduction(); await settle();
+		expect(current.showHataskTutorial).toHaveBeenCalledOnce();
+		// その watch が本当にあること
+		expect(page.text).toMatch(/watch\(\(\) => hataGoesHost\?\.lookChosen\?\.value, chosen => \{ if \(chosen\) showHataskIntroduction\(\); \}\);/u);
+	});
+
+	test('窓が開く前に閉じた（シェルがすぐ閉じた）ときは、開いている印を立てたままにしない', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, newLook: 'night' });
+		current.showHataskTutorial.mockImplementationOnce(async options => { options.onClosed?.(); return current.guideStop; });
+		await current.state.loadFromMount(); await settle();
+		expect(current.showHataskTutorial).toHaveBeenCalledOnce();
+		expect(current.state.hataskGuideOpen.value).toBe(false);
+	});
+
+	test('新デザインでは、Hatask を離れたら開いている案内を止める', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, newLook: 'night', embedded: true, paneActive: true });
+		await current.state.loadFromMount(); await settle();
+		expect(current.state.hataskGuideOpen.value).toBe(true);
+		current.state.setPaneActive(false);
+		expect(current.guideStop).toHaveBeenCalledOnce();
+		expect(current.showHataskTutorial.mock.calls[0][0].isActive()).toBe(false);
+	});
+
+	test('旧い画面（新デザインの外）では、新しい案内を開かない', async () => {
+		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false } });
+		await current.state.loadFromMount(); await settle();
+		expect(current.showHataskTutorial).not.toHaveBeenCalled();
+		expect(current.state.showTutTheme.value).toBe(true);
 	});
 	test('HataGoesで非表示のまま先読みした未完了案内は、初めてペインを開いた時に始まる', async () => {
 		const current = fixture({ settings: { theme: 'akatsuki', tutorialDone: false }, embedded: true, paneActive: false });
