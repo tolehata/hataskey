@@ -80,6 +80,8 @@ vi.mock('@/components/MkPostFormAttaches.vue', () => ({ default: {
 	template: '<div data-attaches><span v-for="file in modelValue" :key="file.id" :data-file-id="file.id">{{ file.name }}<button data-detach-file @click="$emit(\'detach\', file.id)">Remove</button></span></div>',
 } }));
 vi.mock('@/components/MkEventEditor.vue', () => ({ default: { render: () => null } }));
+// 旗鯖fork: 言葉から絵文字を提案する部品は専用のテスト（Hk3Composer.emoji-word-suggest.test.ts ほか）で見る
+vi.mock('@/components/MkEmojiWordSuggestHost.vue', () => ({ default: { render: () => null } }));
 vi.mock('./Hk3ShortcutGuide.vue', () => ({ default: { render: () => null } }));
 vi.mock('./Hk3ComposerEmojiPicker.vue', async () => {
 	const { defineComponent, h, ref } = await import('vue');
