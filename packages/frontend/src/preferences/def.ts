@@ -16,6 +16,7 @@ import type { DeviceKind } from '@/utility/device-kind.js';
 import type { DeckProfile } from '@/deck.js';
 import type { WatermarkPreset } from '@/utility/watermark.js';
 import type { NotificationFilterDetails } from '@/utility/notification-filter.js';
+import { basicTimelineIconClass } from '@/utility/timeline-icons.js';
 import { genId } from '@/utility/id.js';
 import { DEFAULT_DEVICE_KIND } from '@/utility/device-kind.js';
 import { deepEqual } from '@/utility/deep-equal.js';
@@ -305,6 +306,10 @@ export const PREF_DEF = definePreferences({
 		default: false,
 	},
 	showClipButtonInNoteFooter: {
+		default: false,
+	},
+	// 旗鯖fork(2026-11-26): ノートのボタン列の右端に「公開範囲のコピー」のボタンを出す（初期はオフ。「…」メニューの項目はいつも出る）
+	showCopyVisibilityButtonInNoteFooter: {
 		default: false,
 	},
 	reactionsDisplaySize: {
@@ -870,8 +875,8 @@ export const PREF_DEF = definePreferences({
 		default: [
 			{ id: 'following', icon: 'ti ti-home', label: 'ホーム', visible: true },
 			{ id: 'local', icon: 'ti ti-planet', label: 'ローカル', visible: true },
-			{ id: 'social', icon: 'ti ti-users', label: 'ソーシャル', visible: false },
-			{ id: 'mixed', icon: 'ti ti-universe', label: 'グローバル', visible: true },
+			{ id: 'social', icon: basicTimelineIconClass('social'), label: 'ソーシャル', visible: false },
+			{ id: 'mixed', icon: basicTimelineIconClass('global'), label: 'グローバル', visible: true },
 		] as { id: string; icon: string; label: string; visible: boolean }[],
 	},
 	'simpleUi.bottomNav': {
@@ -879,7 +884,7 @@ export const PREF_DEF = definePreferences({
 			{ id: 'search', icon: 'ti ti-search', label: '検索', visible: true },
 			{ id: 'home', icon: 'ti ti-home', label: 'ホーム', visible: true },
 			{ id: 'notifications', icon: 'ti ti-bell', label: '通知', visible: true },
-			{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', visible: true },
+			{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', visible: true },
 			{ id: 'widgets', icon: 'ti ti-apps', label: 'ウィジェット', visible: false },
 		] as { id: string; icon: string; label: string; visible: boolean }[],
 	},
@@ -899,7 +904,7 @@ export const PREF_DEF = definePreferences({
 			{ id: 'drive', icon: 'ti ti-cloud', label: 'ドライブ', group: 'basic' },
 			{ id: 'favorites', icon: 'ti ti-star', label: 'お気に入り', group: 'basic' },
 			// グループ2: 旗鯖独自
-			{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', group: 'hata' },
+			{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', group: 'hata' },
 			{ id: 'earthquake', icon: 'ti ti-activity', label: '地震・津波情報', group: 'hata' },
 			// グループ3: 発見・交流
 			{ id: 'uiSetup', icon: 'ti ti-wand', label: 'UI切り替え', group: 'discover' },
