@@ -33,7 +33,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		super(meta, paramDef, async (ps) => {
 			// 旗鯖fork: 段階④。Apps のカルーセルと支援の欄は省略でき、省略したときは今の値を残す。
 			const current = normalizeHatagoesCarousel((await this.metaService.fetch(true)).hatagoesCarousel);
-			const merged = { ...ps.config, apps: ps.config.apps ?? current.apps, support: ps.config.support ?? current.support };
+			// 旗鯖fork(2026-11-29): 選んだ人たち（userIds）も省略でき、省略したときは「誰も選んでいない」
+			const merged = { ...ps.config, slides: ps.config.slides.map(slide => ({ ...slide, userIds: slide.userIds ?? [] })), apps: ps.config.apps ?? current.apps, support: ps.config.support ?? current.support };
 			if (hatagoesCarouselProblem(merged)) throw new ApiError(meta.errors.invalidCarousel);
 			const config = normalizeHatagoesCarousel(merged);
 			await this.metaService.update({ hatagoesCarousel: config });

@@ -13370,7 +13370,8 @@ export interface operations {
                             end: string | null;
                             on: boolean;
                             /** @enum {string} */
-                            audience: 'all' | 'new';
+                            audience: 'all' | 'new' | 'notNew' | 'supporter' | 'notSupporter' | 'users' | 'notUsers';
+                            userIds: string[];
                         }[];
                         apps: {
                             id: string;
@@ -13485,7 +13486,8 @@ export interface operations {
                             end: string | null;
                             on: boolean;
                             /** @enum {string} */
-                            audience: 'all' | 'new';
+                            audience: 'all' | 'new' | 'notNew' | 'supporter' | 'notSupporter' | 'users' | 'notUsers';
+                            userIds?: string[];
                         }[];
                         apps?: {
                             id: string;
@@ -13557,7 +13559,8 @@ export interface operations {
                             end: string | null;
                             on: boolean;
                             /** @enum {string} */
-                            audience: 'all' | 'new';
+                            audience: 'all' | 'new' | 'notNew' | 'supporter' | 'notSupporter' | 'users' | 'notUsers';
+                            userIds: string[];
                         }[];
                         apps: {
                             id: string;

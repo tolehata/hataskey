@@ -5,7 +5,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import {
-	defaultHatagoesCarousel, hatagoesCarouselProblem, HATAGOES_CAROUSEL_MAX_SLIDES, normalizeHatagoesCarousel,
+	defaultHatagoesCarousel, hatagoesCarouselNeedsSupporter, hatagoesCarouselProblem, HATAGOES_CAROUSEL_MAX_SLIDES, normalizeHatagoesCarousel,
 	safeHatagoesCarouselUrl, visibleHatagoesCarousel,
 } from '@/core/hatagoes-carousel.js';
 import PublicShow, { meta as publicMeta } from '@/server/api/endpoints/hata/hatagoes/carousel/show.js';
@@ -15,13 +15,19 @@ import type { HatagoesCarouselConfig, HatagoesCarouselSlide } from '@/core/hatag
 import type { MetaService } from '@/core/MetaService.js';
 import type { IdService } from '@/core/IdService.js';
 import type { MiLocalUser } from '@/models/User.js';
+import type { UsersRepository } from '@/models/_.js';
 import { HatagoesCarousel1794800217102 } from '../../migration/1794800217102-hatagoes-carousel.js';
 
 const me = { id: 'admin', host: null } as MiLocalUser;
 const slide = (fields: Partial<HatagoesCarouselSlide> = {}): HatagoesCarouselSlide => ({
 	id: 'a', on: true, kind: 'info', kicker: 'INFORMATION', title: 'メンテナンスします。', button: 'くわしく', link: '/announcements',
-	bg: 'solid', image: null, color: '#22304A', pos: 'left', blur: 0, start: null, end: null, audience: 'all', ...fields,
+	bg: 'solid', image: null, color: '#22304A', pos: 'left', blur: 0, start: null, end: null, audience: 'all', userIds: [], ...fields,
 });
+/** 支援者の登録を引く先の代わり（supporters に入っている人だけが支援者） */
+const usersRepository = (supporters: string[] = []) => {
+	const findOne = vi.fn(async ({ where }: { where: { id: string } }) => ({ id: where.id, hataskSupporter: supporters.includes(where.id) }));
+	return { findOne } as unknown as UsersRepository & { findOne: typeof findOne };
+};
 const config = (slides: HatagoesCarouselSlide[] = [slide()]): HatagoesCarouselConfig => ({ ...defaultHatagoesCarousel(), slides });
 
 function metaService(stored: unknown) {
@@ -91,6 +97,45 @@ describe('HataGoes carousel settings', () => {
 		expect(visibleHatagoesCarousel(all, now, newUser).slides[0]).not.toHaveProperty('on');
 		expect(visibleHatagoesCarousel(all, now, newUser).slides[0]).not.toHaveProperty('audience');
 	});
+
+	// 旗鯖fork(2026-11-29 利用者の指示): 見せる人の出し分け（新規・支援者・選んだ人たち、それぞれ「だけ」と「以外」）
+	test('audiences: new or not, supporter or not, chosen users only or everyone but them', () => {
+		const now = new Date('2026-11-16T03:00:00.000Z');
+		const oldUser = new Date('2026-01-01T00:00:00.000Z');
+		const newUser = new Date('2026-11-01T00:00:00.000Z');
+		const all = config([
+			slide({ id: 'all' }),
+			slide({ id: 'new', audience: 'new' }), slide({ id: 'notNew', audience: 'notNew' }),
+			slide({ id: 'supporter', audience: 'supporter' }), slide({ id: 'notSupporter', audience: 'notSupporter' }),
+			slide({ id: 'users', audience: 'users', userIds: ['aoi', 'nagisa'] }), slide({ id: 'notUsers', audience: 'notUsers', userIds: ['aoi', 'nagisa'] }),
+			// 見せる人が「全員」なら、残っている人の一覧は使わない
+			slide({ id: 'kept', audience: 'all', userIds: ['aoi'] }),
+		]);
+		const ids = (registeredAt: Date, id: string, isSupporter: boolean) => visibleHatagoesCarousel(all, now, registeredAt, { id, isSupporter }).slides.map(s => s.id);
+		expect(ids(oldUser, 'minato', false)).toEqual(['all', 'notNew', 'notSupporter', 'notUsers', 'kept']);
+		expect(ids(newUser, 'minato', false)).toEqual(['all', 'new', 'notSupporter', 'notUsers', 'kept']);
+		expect(ids(oldUser, 'minato', true)).toEqual(['all', 'notNew', 'supporter', 'notUsers', 'kept']);
+		expect(ids(oldUser, 'aoi', false)).toEqual(['all', 'notNew', 'notSupporter', 'users', 'kept']);
+		expect(ids(newUser, 'nagisa', true)).toEqual(['all', 'new', 'supporter', 'users', 'kept']);
+		// 選んだ人たちの一覧は、利用者には渡さない
+		expect(visibleHatagoesCarousel(all, now, oldUser, { id: 'aoi', isSupporter: false }).slides.find(s => s.id === 'users')).not.toHaveProperty('userIds');
+		expect(hatagoesCarouselNeedsSupporter(all)).toBe(true);
+		expect(hatagoesCarouselNeedsSupporter(config([slide({ audience: 'new' }), slide({ id: 'b', audience: 'supporter', on: false })]))).toBe(false);
+	});
+
+	test('chosen users: old saved slides have none, broken or repeated ids are dropped, and "only these users" needs someone', () => {
+		const stored = { ...slide(), id: 'old' } as Partial<HatagoesCarouselSlide>;
+		delete stored.userIds;
+		expect(normalizeHatagoesCarousel({ slides: [stored] }).slides[0]).toMatchObject({ audience: 'all', userIds: [] });
+		const messy = normalizeHatagoesCarousel({ slides: [{ ...slide(), audience: 'notUsers', userIds: ['aoi', 'aoi', '../x', 5, 'nagisa', ...Array.from({ length: 60 }, (_, i) => `u${i}`)] }] });
+		expect(messy.slides[0].userIds.slice(0, 3)).toEqual(['aoi', 'nagisa', 'u0']);
+		expect(messy.slides[0].userIds).toHaveLength(50);
+		expect(normalizeHatagoesCarousel({ slides: [{ ...slide(), audience: 'everyone' }] }).slides[0].audience).toBe('all');
+		expect(hatagoesCarouselProblem(config([slide({ audience: 'users', userIds: [] })]))).toBe('no users: a');
+		expect(hatagoesCarouselProblem(config([slide({ audience: 'users', userIds: ['aoi'] })]))).toBeNull();
+		// 「選んだ人たち以外」で誰も選んでいないのは、全員に見せるのと同じなので止めない
+		expect(hatagoesCarouselProblem(config([slide({ audience: 'notUsers', userIds: [] })]))).toBeNull();
+	});
 });
 
 describe('HataGoes carousel API', () => {
@@ -118,9 +163,37 @@ describe('HataGoes carousel API', () => {
 	test('the home endpoint hides drafts and uses the registration date from the user id', async () => {
 		const meta = metaService(config([slide({ id: 'shown' }), slide({ id: 'draft', on: false }), slide({ id: 'welcome', audience: 'new' })]));
 		const ids = { parse: vi.fn(() => ({ date: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) })) } as unknown as IdService;
-		const result = await new PublicShow(meta.service, ids).exec({}, { id: 'someone', host: null } as MiLocalUser, null, null);
+		const result = await new PublicShow(meta.service, ids, usersRepository()).exec({}, { id: 'someone', host: null } as MiLocalUser, null, null);
 		expect(ids.parse).toHaveBeenCalledWith('someone');
 		expect(result.slides.map((s: { id: string }) => s.id)).toEqual(['shown']);
+	});
+
+	// 旗鯖fork(2026-11-29): 支援者・選んだ人たちの出し分け。支援者かどうかは、その出し分けがあるときだけ、いまの登録を調べる
+	test('the home endpoint looks up the supporter flag only when a slide needs it, and filters by the signed-in user', async () => {
+		const ids = { parse: vi.fn(() => ({ date: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) })) } as unknown as IdService;
+		const slides = [slide({ id: 'thanks', audience: 'supporter' }), slide({ id: 'ask', audience: 'notSupporter' }), slide({ id: 'hidden', audience: 'notUsers', userIds: ['aoi'] })];
+		const users = usersRepository(['aoi']);
+		const show = (id: string) => new PublicShow(metaService(config(slides)).service, ids, users).exec({}, { id, host: null } as MiLocalUser, null, null);
+		expect((await show('aoi')).slides.map((s: { id: string }) => s.id)).toEqual(['thanks']);
+		expect((await show('minato')).slides.map((s: { id: string }) => s.id)).toEqual(['ask', 'hidden']);
+		expect(users.findOne).toHaveBeenCalledTimes(2);
+		expect((await show('aoi')).slides[0]).not.toHaveProperty('userIds');
+
+		const plain = usersRepository();
+		await new PublicShow(metaService(config([slide({ id: 'welcome', audience: 'new' })])).service, ids, plain).exec({}, { id: 'aoi', host: null } as MiLocalUser, null, null);
+		expect(plain.findOne).not.toHaveBeenCalled();
+	});
+
+	test('update keeps the chosen users, treats a missing list as empty, and refuses "only these users" with nobody', async () => {
+		const meta = metaService({});
+		const saved = await new AdminUpdate(meta.service).exec({ config: config([slide({ audience: 'notUsers', userIds: ['aoi', 'nagisa'] })]) }, me, null, null);
+		expect(saved.slides[0]).toMatchObject({ audience: 'notUsers', userIds: ['aoi', 'nagisa'] });
+		const { userIds: _userIds, ...withoutUsers } = slide({ id: 'old' });
+		const legacy = await new AdminUpdate(meta.service).exec({ config: { ...config(), slides: [withoutUsers] } }, me, null, null);
+		expect(legacy.slides[0].userIds).toEqual([]);
+		await expect(new AdminUpdate(meta.service).exec({ config: config([slide({ audience: 'users' })]) }, me, null, null)).rejects.toMatchObject({ code: 'INVALID_HATAGOES_CAROUSEL' });
+		await expect(new AdminUpdate(meta.service).exec({ config: config([slide({ audience: 'notUsers', userIds: ['../x'] })]) }, me, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
+		await expect(new AdminUpdate(meta.service).exec({ config: config([slide({ audience: 'everyone' as never })]) }, me, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
 	});
 
 	// 旗鯖fork: Hatask 統合の段階④。同じ列に、Apps タブのカルーセルと統合ホームの支援の欄を持つ（マイグレーションは足さない）。
@@ -183,10 +256,10 @@ describe('HataGoes carousel API', () => {
 		const apps = [{ id: 'r', app: 'hatask.recipe', text: '今夜のごはん。', color: 'green', shape: 'circle' }];
 		const ids = { parse: vi.fn(() => ({ date: new Date(Date.now() - 40 * 24 * 60 * 60 * 1000) })) } as unknown as IdService;
 		const someone = { id: 'someone', host: null } as MiLocalUser;
-		const shown = await new PublicShow(metaService({ ...config(), apps, support: { visible: true, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: false, benefitsButton: true } }).service, ids).exec({}, someone, null, null);
+		const shown = await new PublicShow(metaService({ ...config(), apps, support: { visible: true, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: false, benefitsButton: true } }).service, ids, usersRepository()).exec({}, someone, null, null);
 		expect(shown.apps).toEqual(apps);
 		expect(shown.support).toEqual({ visible: true, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: false, benefitsButton: true });
-		const hidden = await new PublicShow(metaService({ ...config(), support: { visible: false, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: true, benefitsButton: true } }).service, ids).exec({}, someone, null, null);
+		const hidden = await new PublicShow(metaService({ ...config(), support: { visible: false, community: [{ label: 'Discord', url: 'https://discord.gg/abc' }], showStatus: true, benefitsButton: true } }).service, ids, usersRepository()).exec({}, someone, null, null);
 		expect(hidden.support).toEqual({ visible: false, community: [], showStatus: true, benefitsButton: true });
 	});
 

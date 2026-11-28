@@ -8,7 +8,7 @@
 import {
 	HATAGOES_APPS_CAROUSEL_APPS, HATAGOES_APPS_CAROUSEL_COLORS, HATAGOES_APPS_CAROUSEL_MAX, HATAGOES_APPS_CAROUSEL_SHAPES,
 	HATAGOES_CAROUSEL_AUDIENCES, HATAGOES_CAROUSEL_BGS, HATAGOES_CAROUSEL_KINDS, HATAGOES_CAROUSEL_LIMITS,
-	HATAGOES_CAROUSEL_MAX_SLIDES, HATAGOES_CAROUSEL_POSITIONS, HATAGOES_CAROUSEL_TRANSITIONS, HATAGOES_SUPPORT_COMMUNITY_MAX,
+	HATAGOES_CAROUSEL_MAX_SLIDES, HATAGOES_CAROUSEL_MAX_USERS, HATAGOES_CAROUSEL_POSITIONS, HATAGOES_CAROUSEL_TRANSITIONS, HATAGOES_SUPPORT_COMMUNITY_MAX,
 } from '@/core/hatagoes-carousel.js';
 
 const bool = { type: 'boolean', nullable: false } as const;
@@ -61,6 +61,8 @@ export const hatagoesCarouselSlideSchema = {
 		...publicSlideProperties,
 		on: bool,
 		audience: { type: 'string', nullable: false, enum: HATAGOES_CAROUSEL_AUDIENCES },
+		// 旗鯖fork(2026-11-29): 見せる人が users・notUsers のときに使う、選んだ人たち。省略できる（前からある管理画面・保存値には無い）
+		userIds: { type: 'array', nullable: false, maxItems: HATAGOES_CAROUSEL_MAX_USERS, items: { type: 'string', nullable: false, pattern: '^[a-zA-Z0-9]{1,32}$' } },
 	},
 	required: [...publicSlideRequired, 'on', 'audience'],
 	additionalProperties: false,

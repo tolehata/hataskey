@@ -15,7 +15,13 @@ export const HATAGOES_CAROUSEL_NEW_USER_DAYS = 30;
 export const HATAGOES_CAROUSEL_BGS = ['tree', 'image', 'solid'] as const;
 export const HATAGOES_CAROUSEL_POSITIONS = ['left', 'center', 'right'] as const;
 export const HATAGOES_CAROUSEL_KINDS = ['info', 'image', 'link'] as const;
-export const HATAGOES_CAROUSEL_AUDIENCES = ['all', 'new'] as const;
+// 旗鯖fork(2026-11-29 利用者の指示): 見せる人を出し分ける。
+//   all = 全員 / new・notNew = 登録から30日以内の人だけ・その人たち以外 / supporter・notSupporter = 支援者だけ・支援者以外
+//   users・notUsers = 選んだ人たち（userIds）だけ・選んだ人たち以外
+export const HATAGOES_CAROUSEL_AUDIENCES = ['all', 'new', 'notNew', 'supporter', 'notSupporter', 'users', 'notUsers'] as const;
+/** 1枚のスライドで選べる人数 */
+export const HATAGOES_CAROUSEL_MAX_USERS = 50;
+export const HATAGOES_CAROUSEL_USER_ID = /^[a-zA-Z0-9]{1,32}$/;
 export const HATAGOES_CAROUSEL_TRANSITIONS = ['slide', 'fade'] as const;
 
 export type HatagoesCarouselBg = typeof HATAGOES_CAROUSEL_BGS[number];
@@ -60,6 +66,14 @@ export interface HatagoesCarouselSlide extends HatagoesCarouselLook {
 	start: string | null;
 	end: string | null;
 	audience: HatagoesCarouselAudience;
+	/** 見せる人が users・notUsers のときに使う、選んだ人たち（ほかのときも消さずに残す） */
+	userIds: string[];
+}
+
+/** 見る人。支援者かどうかは、スライドに支援者の出し分けがあるときだけ調べる */
+export interface HatagoesCarouselViewer {
+	id: string;
+	isSupporter: boolean;
 }
 
 /**
@@ -110,7 +124,7 @@ export interface HatagoesCarouselConfig {
 }
 
 /** 利用者に渡すスライド。見せるかどうか・見せる人はサーバーで判定済みなので含めない。 */
-export type HatagoesCarouselPublicSlide = Omit<HatagoesCarouselSlide, 'on' | 'audience'>;
+export type HatagoesCarouselPublicSlide = Omit<HatagoesCarouselSlide, 'on' | 'audience' | 'userIds'>;
 
 export const HATAGOES_CAROUSEL_LIMITS = { kicker: 32, title: 120, button: 20, link: 2048, image: 2048, id: 32, appText: 80, communityLabel: 24 } as const;
 export const HATAGOES_CAROUSEL_ID = /^[A-Za-z0-9_-]{1,32}$/;
@@ -162,6 +176,8 @@ export function hatagoesCarouselProblem(config: HatagoesCarouselConfig): string 
 		if (slide.title.trim() === '') return `empty title: ${slide.id}`;
 		if (!validTime(slide.start) || !validTime(slide.end)) return `invalid time: ${slide.id}`;
 		if (slide.start && slide.end && Date.parse(slide.end) <= Date.parse(slide.start)) return `end before start: ${slide.id}`;
+		// 「選んだ人たちだけ」で誰も選んでいないと、誰にも出ない。保存の前に止める
+		if (slide.audience === 'users' && normalizeUserIds(slide.userIds).length === 0) return `no users: ${slide.id}`;
 		urls.push(slide.link, slide.image ?? '');
 	}
 	const appIds = new Set<string>();
@@ -187,6 +203,12 @@ const int = (v: unknown, min: number, max: number, fallback: number): number => 
 const str = (v: unknown, max: number): string => typeof v === 'string' ? v.slice(0, max) : '';
 const url = (v: unknown, max: number): string => { const s = str(v, max).trim(); return safeHatagoesCarouselUrl(s) ? s : ''; };
 const time = (v: unknown): string | null => typeof v === 'string' && validTime(v) ? new Date(v).toISOString() : null;
+
+/** 選んだ人たちの ID。形の合わないもの・重なりを除き、多すぎる分は切る（古い保存値には項目が無い＝誰も選んでいない） */
+function normalizeUserIds(value: unknown): string[] {
+	const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && HATAGOES_CAROUSEL_USER_ID.test(id)) : [];
+	return [...new Set(ids)].slice(0, HATAGOES_CAROUSEL_MAX_USERS);
+}
 
 function normalizeLook(raw: Record<string, unknown>, fallback: HatagoesCarouselLook): HatagoesCarouselLook {
 	return {
@@ -226,7 +248,7 @@ export function normalizeHatagoesCarousel(value: unknown): HatagoesCarouselConfi
 			id, on: bool(v.on, false), kind: pick(v.kind, HATAGOES_CAROUSEL_KINDS, 'info'),
 			kicker: str(v.kicker, HATAGOES_CAROUSEL_LIMITS.kicker), title,
 			button: str(v.button, HATAGOES_CAROUSEL_LIMITS.button), link: url(v.link, HATAGOES_CAROUSEL_LIMITS.link),
-			start, end, audience: pick(v.audience, HATAGOES_CAROUSEL_AUDIENCES, 'all'),
+			start, end, audience: pick(v.audience, HATAGOES_CAROUSEL_AUDIENCES, 'all'), userIds: normalizeUserIds(v.userIds),
 		});
 	}
 	const apps: HatagoesAppsSlide[] = [];
@@ -260,16 +282,35 @@ export function normalizeHatagoesCarousel(value: unknown): HatagoesCarouselConfi
 	return { settings, greeting, slides, apps, support };
 }
 
+/** 支援者かどうかで出し分けるスライドがあるか（あるときだけ、見る人が支援者かを調べる） */
+export function hatagoesCarouselNeedsSupporter(config: HatagoesCarouselConfig): boolean {
+	return config.slides.some(slide => slide.on && (slide.audience === 'supporter' || slide.audience === 'notSupporter'));
+}
+
+/** このスライドを、この人に見せるか */
+function audienceMatches(slide: HatagoesCarouselSlide, isNew: boolean, viewer: HatagoesCarouselViewer): boolean {
+	switch (slide.audience) {
+		case 'all': return true;
+		case 'new': return isNew;
+		case 'notNew': return !isNew;
+		case 'supporter': return viewer.isSupporter;
+		case 'notSupporter': return !viewer.isSupporter;
+		case 'users': return slide.userIds.includes(viewer.id);
+		case 'notUsers': return !slide.userIds.includes(viewer.id);
+	}
+}
+
 /** いま、この人に見せるスライドだけを残す（下書き・期間外・見せる人の外は渡さない）。 */
-export function visibleHatagoesCarousel(config: HatagoesCarouselConfig, now: Date, registeredAt: Date): { settings: HatagoesCarouselSettings; greeting: HatagoesCarouselGreeting; slides: HatagoesCarouselPublicSlide[]; apps: HatagoesAppsSlide[]; support: HatagoesSupportColumn } {
+export function visibleHatagoesCarousel(config: HatagoesCarouselConfig, now: Date, registeredAt: Date, viewer: HatagoesCarouselViewer = { id: '', isSupporter: false }): { settings: HatagoesCarouselSettings; greeting: HatagoesCarouselGreeting; slides: HatagoesCarouselPublicSlide[]; apps: HatagoesAppsSlide[]; support: HatagoesSupportColumn } {
 	const t = now.getTime();
 	const isNew = t - registeredAt.getTime() < HATAGOES_CAROUSEL_NEW_USER_DAYS * 24 * 60 * 60 * 1000;
 	const slides = config.slides
 		.filter(slide => slide.on
 			&& (slide.start === null || Date.parse(slide.start) <= t)
 			&& (slide.end === null || t < Date.parse(slide.end))
-			&& (slide.audience === 'all' || isNew))
-		.map(({ on: _on, audience: _audience, ...slide }) => slide);
+			&& audienceMatches(slide, isNew, viewer))
+		// 見せる人・選んだ人たちの ID は、利用者には渡さない
+		.map(({ on: _on, audience: _audience, userIds: _userIds, ...slide }) => slide);
 	// 支援の欄を出さない設定のときは、リンクも渡さない。
 	const support = config.support.visible ? config.support : { ...defaultHatagoesSupportColumn(), visible: false };
 	return { settings: config.settings, greeting: config.greeting, slides, apps: config.apps, support };

@@ -9,9 +9,9 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { App } from 'vue';
 
-const { api, confirm, alert, choose, preview } = vi.hoisted(() => ({ api: vi.fn(), confirm: vi.fn(), alert: vi.fn(), choose: vi.fn(), preview: { goTo: vi.fn(), last: null as unknown } }));
+const { api, confirm, alert, choose, selectUser, preview } = vi.hoisted(() => ({ api: vi.fn(), confirm: vi.fn(), alert: vi.fn(), choose: vi.fn(), selectUser: vi.fn(), preview: { goTo: vi.fn(), last: null as unknown } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
-vi.mock('@/os.js', () => ({ confirm, alert }));
+vi.mock('@/os.js', () => ({ confirm, alert, selectUser }));
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
 vi.mock('@/utility/drive.js', () => ({ chooseDriveFile: choose }));
 vi.mock('@/components/MkButton.vue', () => ({ default: defineComponent({ emits: ['click'], setup: (_, { emit, slots }) => () => h('button', { type: 'button', onClick: () => emit('click') }, slots.default?.()) }) }));
@@ -63,7 +63,75 @@ beforeEach(() => {
 
 afterEach(() => {
 	for (const { app, container } of mounts.splice(0)) { app.unmount(); container.remove(); }
-	api.mockReset(); confirm.mockReset(); alert.mockReset(); choose.mockReset();
+	api.mockReset(); confirm.mockReset(); alert.mockReset(); choose.mockReset(); selectUser.mockReset();
+});
+
+// 旗鯖fork(2026-11-29 利用者の指示): 見せる人の出し分け（新規・支援者・選んだ人たち、それぞれ「だけ」と「以外」）
+describe('control panel: HataGoes carousel audiences', () => {
+	const audience = (root: Element) => root.querySelector<HTMLSelectElement>('#hgc-audience')!;
+
+	async function pickAudience(root: Element, value: string) { audience(root).value = value; audience(root).dispatchEvent(new Event('change')); await settle(); }
+
+	const sent = () => (api.mock.calls.find(([endpoint]) => endpoint === 'admin/hatagoes/carousel/update')![1] as { config: { slides: { id: string; audience: string; userIds: string[] }[] } }).config.slides;
+
+	test('offers every audience; the supporter ones need no user list', async () => {
+		const root = await mount();
+		rowButton(root, 1).click();
+		await settle();
+		expect([...audience(root).options].map(option => [option.value, option.textContent])).toEqual([
+			['all', '全員'], ['new', '登録から30日以内の人'], ['notNew', '登録から30日以内の人以外'],
+			['supporter', '支援者のみ'], ['notSupporter', '支援者以外'], ['users', '選んだ人たちだけ'], ['notUsers', '選んだ人たち以外'],
+		]);
+		expect(root.querySelector('[data-audience-users]')).toBeNull();
+		await pickAudience(root, 'notSupporter');
+		expect(root.querySelector('[data-audience-users]')).toBeNull();
+		expect(root.querySelector('[data-fact-audience]')?.textContent).toBe('支援者以外');
+		saveButton(root).click();
+		await settle();
+		expect(sent().map(s => [s.id, s.audience, s.userIds])).toEqual([['maint', 'notSupporter', []], ['emoji', 'all', []]]);
+	});
+
+	test('"everyone but the chosen users": users are picked, shown by name, removable, and saved as ids', async () => {
+		const root = await mount();
+		rowButton(root, 1).click();
+		await settle();
+		await pickAudience(root, 'notUsers');
+		const users = () => [...root.querySelectorAll<HTMLElement>('[data-audience-users] [data-user]')].map(el => el.textContent?.trim());
+		expect(root.querySelector('[data-audience-users]')?.textContent).toContain('見せない人たち（0 / 50人）');
+		expect(root.querySelector('[data-audience-users]')?.textContent).toContain('全員に見せます');
+		selectUser.mockResolvedValueOnce({ id: 'u1', username: 'aoi' }).mockResolvedValueOnce({ id: 'u2', username: 'nagisa' }).mockResolvedValueOnce({ id: 'u1', username: 'aoi' });
+		for (let i = 0; i < 3; i++) { root.querySelector<HTMLButtonElement>('[data-action="add-audience-user"]')!.click(); await settle(); }
+		expect(selectUser).toHaveBeenCalledWith({ includeSelf: true, localOnly: true });
+		expect(users()).toEqual(['@aoi', '@nagisa']); // 同じ人は2回入らない
+		expect(root.querySelector('[data-fact-audience]')?.textContent).toBe('選んだ人たち以外（2人）');
+		root.querySelector<HTMLButtonElement>('[data-user="u1"] button')!.click();
+		await settle();
+		expect(users()).toEqual(['@nagisa']);
+		saveButton(root).click();
+		await settle();
+		expect(sent()[0]).toMatchObject({ id: 'maint', audience: 'notUsers', userIds: ['u2'] });
+	});
+
+	test('"only the chosen users" with nobody chosen is stopped before saving; saved users are shown by name', async () => {
+		api.mockImplementation(async (endpoint: string, params: { config?: unknown; userIds?: string[] }) => {
+			if (endpoint === 'admin/hatagoes/carousel/update') return params.config;
+			if (endpoint === 'users/show') return (params.userIds ?? []).filter(id => id === 'u9').map(id => ({ id, username: 'minato' }));
+			const config = stored();
+			return { ...config, slides: [{ ...config.slides[0], audience: 'users', userIds: ['u9', 'gone'] }, config.slides[1]] };
+		});
+		const root = await mount();
+		expect(api).toHaveBeenCalledWith('users/show', { userIds: ['u9', 'gone'] });
+		rowButton(root, 1).click();
+		await settle();
+		// 名前を引けた人は名前で、引けなかった人（消えたアカウントなど）は ID のまま出す
+		expect([...root.querySelectorAll<HTMLElement>('[data-audience-users] [data-user]')].map(el => el.textContent?.trim())).toEqual(['@minato', 'gone']);
+		for (const id of ['u9', 'gone']) { root.querySelector<HTMLButtonElement>(`[data-user="${id}"] button`)!.click(); await settle(); }
+		expect(root.querySelector('[data-audience-users]')?.textContent).toContain('このままでは保存できません');
+		saveButton(root).click();
+		await settle();
+		expect(alert).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('1人も選ばれていません') }));
+		expect(api.mock.calls.some(([endpoint]) => endpoint === 'admin/hatagoes/carousel/update')).toBe(false);
+	});
 });
 
 describe('control panel: HataGoes carousel', () => {

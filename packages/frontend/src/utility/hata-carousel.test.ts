@@ -4,7 +4,7 @@ import { describe, expect, test, vi } from 'vitest';
 const api = vi.hoisted(() => ({ misskeyApi: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => api);
 import {
-	defaultHataCarousel, hataCarouselConfigProblem, hataCarouselHasButton, hataCarouselShowing, hataCarouselTimeLabel,
+	defaultHataCarousel, HATA_CAROUSEL_AUDIENCE_NAMES, HATA_CAROUSEL_AUDIENCES, hataCarouselAudienceUsesUsers, hataCarouselConfigProblem, hataCarouselHasButton, hataCarouselShowing, hataCarouselTimeLabel,
 	hataIsoFromLocalInput, hataLocalInputValue, loadHataCarousel, newHataCarouselSlide, normalizeHataCarousel, normalizeHataCarouselConfig,
 } from './hata-carousel.js';
 import type { HataCarouselAdminSlide } from './hata-carousel.js';
@@ -82,5 +82,28 @@ describe('control panel helpers', () => {
 		expect(hataCarouselConfigProblem({ ...config, slides: [{ ...config.slides[0], title: ' ' }] })).toBe('2枚目の見出しが空です');
 		expect(hataCarouselConfigProblem({ ...config, slides: [{ ...config.slides[0], link: 'javascript:alert(1)' }] })).toContain('ボタンのリンク');
 		expect(hataCarouselConfigProblem({ ...config, slides: [{ ...config.slides[0], start: '2026-11-20T00:00:00.000Z', end: '2026-11-19T00:00:00.000Z' }] })).toContain('見せおわり');
+	});
+
+	// 旗鯖fork(2026-11-29 利用者の指示): 見せる人の出し分け（新規・支援者・選んだ人たち、それぞれ「だけ」と「以外」）
+	test('audiences and chosen users survive the control panel round trip, and never reach the visitor form', () => {
+		expect(HATA_CAROUSEL_AUDIENCES).toEqual(['all', 'new', 'notNew', 'supporter', 'notSupporter', 'users', 'notUsers']);
+		expect(Object.keys(HATA_CAROUSEL_AUDIENCE_NAMES)).toEqual([...HATA_CAROUSEL_AUDIENCES]);
+		for (const audience of HATA_CAROUSEL_AUDIENCES) {
+			expect(normalizeHataCarouselConfig({ slides: [raw({ audience, userIds: ['aoi', 'nagisa'] })] }).slides[0]).toMatchObject({ audience, userIds: ['aoi', 'nagisa'] });
+		}
+		// 古い保存値には人の一覧が無い。知らない見せる人は「全員」に、形の崩れた ID・重なりは捨てる
+		expect(normalizeHataCarouselConfig({ slides: [raw()] }).slides[0].userIds).toEqual([]);
+		expect(normalizeHataCarouselConfig({ slides: [raw({ audience: 'everyone', userIds: ['aoi', 'aoi', '../x', 5] })] }).slides[0]).toMatchObject({ audience: 'all', userIds: ['aoi'] });
+		expect(normalizeHataCarousel({ slides: [raw({ audience: 'users', userIds: ['aoi'] })] }).slides[0]).not.toHaveProperty('userIds');
+		expect(newHataCarouselSlide([])).toMatchObject({ audience: 'all', userIds: [] });
+		expect([hataCarouselAudienceUsesUsers('users'), hataCarouselAudienceUsesUsers('notUsers'), hataCarouselAudienceUsesUsers('supporter')]).toEqual([true, true, false]);
+	});
+
+	test('"only the chosen users" needs at least one user before saving', () => {
+		const config = normalizeHataCarouselConfig({ slides: [raw({ audience: 'users' })] });
+		expect(hataCarouselConfigProblem(config)).toContain('1人も選ばれていません');
+		expect(hataCarouselConfigProblem(normalizeHataCarouselConfig({ slides: [raw({ audience: 'users', userIds: ['aoi'] })] }))).toBeNull();
+		// 「選んだ人たち以外」で誰も選んでいないのは、全員に見せるのと同じなので止めない
+		expect(hataCarouselConfigProblem(normalizeHataCarouselConfig({ slides: [raw({ audience: 'notUsers' })] }))).toBeNull();
 	});
 });

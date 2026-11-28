@@ -106,8 +106,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="$style.field"><label for="hgc-kicker" :class="$style.label">ラベル</label><input id="hgc-kicker" v-model="current.kicker" :class="$style.input" :maxlength="HATA_CAROUSEL_LIMITS.kicker"></div>
 							<div :class="$style.field">
 								<label for="hgc-audience" :class="$style.label">見せる人</label>
-								<select id="hgc-audience" v-model="current.audience" :class="$style.input"><option value="all">全員</option><option value="new">登録から30日以内の人</option></select>
+								<select id="hgc-audience" v-model="current.audience" :class="$style.input"><option v-for="audience in HATA_CAROUSEL_AUDIENCES" :key="audience" :value="audience">{{ HATA_CAROUSEL_AUDIENCE_NAMES[audience] }}</option></select>
 							</div>
+						</div>
+						<!-- 旗鯖fork(2026-11-29 利用者の指示): 見せる人を「選んだ人たちだけ／選んだ人たち以外」にしたときの、人の一覧 -->
+						<div v-if="hataCarouselAudienceUsesUsers(current.audience)" :class="$style.field" data-audience-users>
+							<span id="hgc-users" :class="$style.label">{{ current.audience === 'users' ? '見せる人たち' : '見せない人たち' }}（{{ current.userIds.length }} / {{ HATA_CAROUSEL_MAX_USERS }}人）</span>
+							<ul v-if="current.userIds.length" :class="$style.users" aria-labelledby="hgc-users">
+								<li v-for="id in current.userIds" :key="id" :class="$style.user" :data-user="id">
+									<span>{{ userLabel(id) }}</span>
+									<button type="button" :class="$style.userRemove" :aria-label="`${userLabel(id)} を外す`" title="外す" @click="removeAudienceUser(id)"><i class="ti ti-x" aria-hidden="true"></i></button>
+								</li>
+							</ul>
+							<p v-else :class="$style.usersEmpty">{{ current.audience === 'users' ? 'まだ誰も選んでいません（このままでは保存できません）。' : 'まだ誰も選んでいません（全員に見せます）。' }}</p>
+							<div><MkButton small :disabled="current.userIds.length >= HATA_CAROUSEL_MAX_USERS" data-action="add-audience-user" @click="addAudienceUser"><i class="ti ti-user-plus" aria-hidden="true"></i> 人を追加</MkButton></div>
 						</div>
 						<div :class="$style.field">
 							<label for="hgc-title" :class="$style.label">見出し</label>
@@ -181,7 +193,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<dl :class="$style.facts">
 						<dt>見せる期間</dt><dd>{{ period }}</dd>
-						<dt>見せる人</dt><dd>{{ current?.audience === 'new' ? '登録から30日以内の人' : '全員' }}</dd>
+						<dt>見せる人</dt><dd data-fact-audience>{{ audienceSummary }}</dd>
 						<dt>順番</dt><dd>{{ selected + 1 }} / {{ 1 + draft.slides.length }}{{ current && !current.on ? '（いまは見せていない）' : '' }}</dd>
 					</dl>
 				</section>
@@ -201,7 +213,8 @@ import { definePage } from '@/page.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { chooseDriveFile } from '@/utility/drive.js';
 import {
-	HATA_CAROUSEL_LIMITS, HATA_CAROUSEL_MAX_SLIDES, HATA_CAROUSEL_SWATCHES, hataCarouselConfigProblem, hataCarouselTimeLabel,
+	HATA_CAROUSEL_AUDIENCE_NAMES, HATA_CAROUSEL_AUDIENCES, HATA_CAROUSEL_LIMITS, HATA_CAROUSEL_MAX_SLIDES, HATA_CAROUSEL_MAX_USERS, HATA_CAROUSEL_SWATCHES,
+	hataCarouselAudienceUsesUsers, hataCarouselConfigProblem, hataCarouselTimeLabel,
 	hataIsoFromLocalInput, hataLocalInputValue, newHataCarouselSlide, normalizeHataCarouselConfig,
 } from '@/utility/hata-carousel.js';
 
@@ -347,10 +360,47 @@ async function chooseImage(): Promise<void> {
 	look.value.image = file.url;
 }
 
+// ---- 旗鯖fork(2026-11-29 利用者の指示): 見せる人を「選んだ人たちだけ／選んだ人たち以外」にしたときの、人の一覧 ----
+/** 保存するのは ID だけ。画面に出す名前は、ここに覚えておく（読めなかった人は ID のまま出す） */
+const audienceUsers = ref<Record<string, string>>({});
+const userLabel = (id: string): string => audienceUsers.value[id] ?? id;
+const audienceSummary = computed(() => {
+	const s = current.value;
+	if (!s) return HATA_CAROUSEL_AUDIENCE_NAMES.all;
+	return hataCarouselAudienceUsesUsers(s.audience) ? `${HATA_CAROUSEL_AUDIENCE_NAMES[s.audience]}（${s.userIds.length}人）` : HATA_CAROUSEL_AUDIENCE_NAMES[s.audience];
+});
+
+/** まだ名前を知らない人を、まとめて引く */
+async function loadAudienceUsers(config: HataCarouselConfig): Promise<void> {
+	const unknown = [...new Set(config.slides.flatMap(s => s.userIds))].filter(id => !(id in audienceUsers.value));
+	if (unknown.length === 0) return;
+	try {
+		const users = await misskeyApi('users/show', { userIds: unknown });
+		audienceUsers.value = { ...audienceUsers.value, ...Object.fromEntries(users.map(user => [user.id, `@${user.username}`])) };
+	} catch {
+		// 名前を引けなくても、ID のまま出して編集は続けられる
+	}
+}
+
+async function addAudienceUser(): Promise<void> {
+	const s = current.value;
+	if (!s || s.userIds.length >= HATA_CAROUSEL_MAX_USERS) return;
+	const user = await os.selectUser({ includeSelf: true, localOnly: true });
+	audienceUsers.value = { ...audienceUsers.value, [user.id]: `@${user.username}` };
+	// 選んでいるあいだに別のスライドへ移っても、選びはじめたスライドに足す
+	if (!s.userIds.includes(user.id) && s.userIds.length < HATA_CAROUSEL_MAX_USERS) s.userIds = [...s.userIds, user.id];
+}
+
+function removeAudienceUser(id: string): void {
+	const s = current.value;
+	if (s) s.userIds = s.userIds.filter(value => value !== id);
+}
+
 async function load(): Promise<void> {
 	loading.value = true;
 	try {
 		const config = normalizeHataCarouselConfig(await misskeyApi('admin/hatagoes/carousel/show', {}));
+		void loadAudienceUsers(config);
 		draft.value = config;
 		savedJson.value = JSON.stringify(config);
 		selected.value = Math.min(selected.value, config.slides.length);
@@ -623,6 +673,14 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 
 .label, .rangeLabel { font-size: 13px; color: var(--MI_THEME-fgTransparentWeak); }
+
+// 旗鯖fork(2026-11-29): 見せる人を「選んだ人たちだけ／以外」にしたときの、人の一覧
+.users { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.user { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; padding: 4px 4px 4px 12px; border-radius: 999px; border: 1px solid var(--MI_THEME-divider); background: var(--MI_THEME-panel); font-size: 13px; }
+.user > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.userRemove { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--MI_THEME-fgTransparentWeak); cursor: pointer; }
+.userRemove:hover, .userRemove:focus-visible { background: var(--MI_THEME-buttonBg); color: var(--MI_THEME-fg); }
+.usersEmpty { margin: 0; font-size: 13px; color: var(--MI_THEME-fgTransparentWeak); }
 
 .rangeLabel {
 	display: flex;

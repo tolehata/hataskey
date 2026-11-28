@@ -12,7 +12,24 @@ import { safeHataTodayHref } from '@/utility/hata-today-window.js';
 export type HataCarouselBg = 'tree' | 'image' | 'solid';
 export type HataCarouselPosition = 'left' | 'center' | 'right';
 export type HataCarouselKind = 'info' | 'image' | 'link';
-export type HataCarouselAudience = 'all' | 'new';
+// 旗鯖fork(2026-11-29 利用者の指示): 見せる人の出し分け（backend: HATAGOES_CAROUSEL_AUDIENCES と同じ並び）
+export const HATA_CAROUSEL_AUDIENCES = ['all', 'new', 'notNew', 'supporter', 'notSupporter', 'users', 'notUsers'] as const;
+export type HataCarouselAudience = typeof HATA_CAROUSEL_AUDIENCES[number];
+export const HATA_CAROUSEL_AUDIENCE_NAMES: Record<HataCarouselAudience, string> = {
+	all: '全員',
+	new: '登録から30日以内の人',
+	notNew: '登録から30日以内の人以外',
+	supporter: '支援者のみ',
+	notSupporter: '支援者以外',
+	users: '選んだ人たちだけ',
+	notUsers: '選んだ人たち以外',
+};
+/** 1枚のスライドで選べる人数 */
+export const HATA_CAROUSEL_MAX_USERS = 50;
+/** 人を選んで出し分ける設定か */
+export function hataCarouselAudienceUsesUsers(audience: HataCarouselAudience): boolean {
+	return audience === 'users' || audience === 'notUsers';
+}
 export type HataCarouselTransition = 'slide' | 'fade';
 
 export type HataCarouselSettings = {
@@ -51,7 +68,7 @@ export type HataTodaySlide = HataCarouselLook & {
 };
 
 /** コントロールパネルで扱う形（下書き・見せる人を含む）。 */
-export type HataCarouselAdminSlide = HataTodaySlide & { on: boolean; audience: HataCarouselAudience };
+export type HataCarouselAdminSlide = HataTodaySlide & { on: boolean; audience: HataCarouselAudience; /** 見せる人が「選んだ人たちだけ／以外」のときに使う */ userIds: string[] };
 
 export type HataCarousel = { settings: HataCarouselSettings; greeting: HataCarouselGreeting; slides: HataTodaySlide[] };
 export type HataCarouselConfig = { settings: HataCarouselSettings; greeting: HataCarouselGreeting; slides: HataCarouselAdminSlide[] };
@@ -104,8 +121,14 @@ function slide(raw: unknown): HataCarouselAdminSlide | null {
 		kicker: str(v.kicker, HATA_CAROUSEL_LIMITS.kicker), title,
 		button: str(v.button, HATA_CAROUSEL_LIMITS.button), link: safeHataTodayHref(v.link) ?? '',
 		start: time(v.start), end: time(v.end),
-		on: bool(v.on, false), audience: pick(v.audience, ['all', 'new'] as const, 'all'),
+		on: bool(v.on, false), audience: pick(v.audience, HATA_CAROUSEL_AUDIENCES, 'all'), userIds: userIds(v.userIds),
 	};
+}
+
+/** 選んだ人たちの ID（形の合わないもの・重なりを除く。古い保存値には項目が無い＝誰も選んでいない） */
+function userIds(value: unknown): string[] {
+	const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string' && /^[a-zA-Z0-9]{1,32}$/.test(id)) : [];
+	return [...new Set(ids)].slice(0, HATA_CAROUSEL_MAX_USERS);
 }
 
 function base(value: unknown): Omit<HataCarousel, 'slides'> & { raw: unknown[] } {
@@ -131,7 +154,7 @@ export function normalizeHataCarousel(value: unknown): HataCarousel {
 	for (const item of raw) {
 		const s = slide(item);
 		if (!s || slides.some(x => x.id === s.id) || slides.length >= HATA_CAROUSEL_MAX_SLIDES) continue;
-		const { on: _on, audience: _audience, ...visible } = s;
+		const { on: _on, audience: _audience, userIds: _userIds, ...visible } = s;
 		slides.push(visible);
 	}
 	return { ...rest, slides };
@@ -195,7 +218,7 @@ export function newHataCarouselSlide(existing: readonly { id: string }[]): HataC
 	do id = `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`; while (existing.some(s => s.id === id));
 	return {
 		id, on: false, kind: 'info', kicker: 'INFORMATION', title: '新しいお知らせ', button: '', link: '',
-		bg: 'solid', image: null, color: '#2B3A2E', pos: 'left', blur: 0, start: null, end: null, audience: 'all',
+		bg: 'solid', image: null, color: '#2B3A2E', pos: 'left', blur: 0, start: null, end: null, audience: 'all', userIds: [],
 	};
 }
 
@@ -206,6 +229,7 @@ export function hataCarouselConfigProblem(config: HataCarouselConfig): string | 
 		if (s.title.trim() === '') return `${name}の見出しが空です`;
 		if (s.link !== '' && !safeHataTodayHref(s.link)) return `${name}のボタンのリンクは「/」から始まるパスか https:// の URL にしてください`;
 		if (s.start && s.end && Date.parse(s.end) <= Date.parse(s.start)) return `${name}の見せおわりが見せはじめより前です`;
+		if (s.audience === 'users' && s.userIds.length === 0) return `${name}の「選んだ人たちだけ」に、見せる人が1人も選ばれていません`;
 	}
 	return null;
 }
