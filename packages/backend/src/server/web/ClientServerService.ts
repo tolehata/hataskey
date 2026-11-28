@@ -231,7 +231,9 @@ export class ClientServerService {
 		}
 
 		return {
-			instanceName: meta.name ?? 'CherryPick',
+			instanceName: meta.name ?? 'Hataskey',
+			// 旗鯖fork: サーバー名が未設定かどうか。フロントはこれを見てホスト名に切り替える（og:site_name の属性として渡す）
+			hasInstanceName: !!meta.name,
 			icon: resolveAppIconUrl(meta, 192, this.config.url),
 			appleTouchIcon: resolveAppIconUrl(meta, 512, this.config.url),
 			themeColor: meta.themeColor,
@@ -481,7 +483,7 @@ export class ClientServerService {
 
 		// OpenSearch XML
 		fastify.get('/opensearch.xml', async (request, reply) => {
-			const name = this.meta.name ?? 'CherryPick';
+			const name = this.meta.name ?? 'Hataskey';
 			let content = '';
 			content += '<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">';
 			content += `<ShortName>${name}</ShortName>`;
@@ -502,7 +504,7 @@ export class ClientServerService {
 			return await reply.view('base', {
 				img: this.meta.bannerUrl,
 				url: this.config.url,
-				title: this.meta.name ?? 'CherryPick',
+				title: this.meta.name ?? 'Hataskey',
 				// 上流 2026.10.1: サーバーの紹介にHTMLを使ってもリンクプレビューの説明文にタグを出さない
 				desc: this.meta.description == null ? undefined : htmlToPlainText(this.meta.description),
 				...await this.generateCommonPugData(this.meta),
@@ -884,7 +886,7 @@ export class ClientServerService {
 
 			reply.header('Cache-Control', 'public, max-age=3600');
 			return await reply.view('base-embed', {
-				title: this.meta.name ?? 'CherryPick',
+				title: this.meta.name ?? 'Hataskey',
 				...await this.generateCommonPugData(this.meta),
 				embedCtx: htmlSafeJsonStringify({
 					user: _user,
@@ -914,7 +916,7 @@ export class ClientServerService {
 
 			reply.header('Cache-Control', 'public, max-age=3600');
 			return await reply.view('base-embed', {
-				title: this.meta.name ?? 'CherryPick',
+				title: this.meta.name ?? 'Hataskey',
 				...await this.generateCommonPugData(this.meta),
 				embedCtx: htmlSafeJsonStringify({
 					note: _note,
@@ -927,6 +929,8 @@ export class ClientServerService {
 
 			const clip = await this.clipsRepository.findOneBy({
 				id: request.params.clip,
+				// 上流 2026.11.1: 非公開クリップを埋め込みで見せない
+				isPublic: true,
 			});
 
 			if (clip == null) return;
@@ -935,7 +939,7 @@ export class ClientServerService {
 
 			reply.header('Cache-Control', 'public, max-age=3600');
 			return await reply.view('base-embed', {
-				title: this.meta.name ?? 'CherryPick',
+				title: this.meta.name ?? 'Hataskey',
 				...await this.generateCommonPugData(this.meta),
 				embedCtx: htmlSafeJsonStringify({
 					clip: _clip,
@@ -948,7 +952,7 @@ export class ClientServerService {
 
 			reply.header('Cache-Control', 'public, max-age=3600');
 			return await reply.view('base-embed', {
-				title: this.meta.name ?? 'CherryPick',
+				title: this.meta.name ?? 'Hataskey',
 				...await this.generateCommonPugData(this.meta),
 			});
 		});
@@ -988,13 +992,28 @@ export class ClientServerService {
 			let sendHeader = true;
 
 			if (request.headers['origin']) {
-				const originURL = new URL(request.headers['origin']);
-				if (originURL.protocol !== 'https:') { // Clear-Site-Data only supports https
+				try {
+					const originURL = new URL(request.headers['origin']);
+					if (originURL.protocol !== 'https:') { // Clear-Site-Data only supports https
+						sendHeader = false;
+					}
+					if (originURL.host !== configUrl.host) {
+						sendHeader = false;
+					}
+				} catch {
+					// `Origin: null` など
 					sendHeader = false;
 				}
-				if (originURL.host !== configUrl.host) {
-					sendHeader = false;
-				}
+			}
+
+			// 上流 2026.11.1: このページがサブリソースとして（画像や fetch など経由で）読み込まれた場合には送出しない
+			const secFetchDest = request.headers['sec-fetch-dest'];
+			if (secFetchDest != null && secFetchDest !== 'document') {
+				sendHeader = false;
+			}
+			const secFetchMode = request.headers['sec-fetch-mode'];
+			if (secFetchMode != null && secFetchMode !== 'navigate') {
+				sendHeader = false;
 			}
 
 			if (sendHeader) {
