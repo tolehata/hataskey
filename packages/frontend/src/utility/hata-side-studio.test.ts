@@ -136,6 +136,10 @@ describe('HataSideStudio', () => {
 		expect(getHataSideStudioMenuDisplayLabel('externalNotifications', storedButtons[1].label)).toBe('External notifications');
 		expect(getHataSideStudioMenuDisplayLabel('earthquake', storedButtons[2].label)).toBe('地震・津波情報');
 		expect(getHataSideStudioMenuDisplayLabel('custom-menu', storedButtons[3].label)).toBe('My menu');
+		// 旗鯖fork(2026-11-19): 統合前の決まった名前「HataGoes」で保存された項目は今の名前（Hatask）で出す。利用者が付けた名前はそのまま
+		expect(getHataSideStudioMenuDisplayLabel('hatagoes', 'HataGoes')).toBe(getHataSideStudioMenuDisplayLabel('hatagoes', 'Hatask'));
+		expect(getHataSideStudioMenuDisplayLabel('hatagoes', 'HataGoes')).not.toBe('HataGoes');
+		expect(getHataSideStudioMenuDisplayLabel('hatagoes', 'My home')).toBe('My home');
 		expect(getHataSideWidgetDisplayLabel(widget.kind, widget.label)).toBe('Clock');
 		expect(getHataSideWidgetDisplayLabel(legacyFlowers.kind, legacyFlowers.label)).toBe('Hatask flowers');
 		expect(getHataSideWidgetDisplayLabel(customWidget.kind, customWidget.label)).toBe('My clock');
@@ -430,11 +434,11 @@ describe('HataSideStudio', () => {
 		expect(b.expanded.nodes.filter(node => node.type !== 'button' || node.menuId !== 'externalNotifications').map(node => node.id)).toEqual([empty.id, 'first-old']);
 		expect(b.expanded.nodes.find(node => node.id === empty.id)).toMatchObject({ type: 'group', children: [] });
 		const converted = b.expanded.nodes.find(node => node.id === 'first-old');
-		expect(converted).toMatchObject({ menuId: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', background: '#123456' });
+		expect(converted).toMatchObject({ menuId: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', background: '#123456' });
 		expect(converted).not.toHaveProperty('targetId');
 		expect(b.collapsed.buttons.filter(button => button.menuId !== 'externalNotifications').map(button => button.id)).toEqual(['collapsed-first']);
 		const convertedCollapsed = b.collapsed.buttons.find(button => button.id === 'collapsed-first');
-		expect(convertedCollapsed).toMatchObject({ menuId: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes' });
+		expect(convertedCollapsed).toMatchObject({ menuId: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask' });
 		expect(convertedCollapsed).not.toHaveProperty('targetId');
 		expect(c.expanded.nodes.map(node => node.type)).toEqual(['button', 'widget']);
 		expect(c.expanded.nodes.some(node => node.type === 'button' && node.menuId === 'hatagoes')).toBe(false);
@@ -452,8 +456,8 @@ describe('HataSideStudio', () => {
 		expect(catalog.sidebar.map(item => item.id)).toEqual(['hatagoes']);
 		expect(catalog.sidebar[0]).toMatchObject({ icon: 'ti ti-heart', label: '私の入口', group: 'custom', visible: false });
 		const oldOnly = createHataSideStudioSourceCatalog([], [{ id: 'hatady', icon: 'ti ti-book-2', label: 'Hatady', external: true, url: 'https://example.com' }]);
-		expect(oldOnly.more).toEqual([{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes', group: 'more' }]);
-		expect(createButton({ id: 'hatask', icon: 'ti ti-eye', label: 'Hatask' })).toMatchObject({ menuId: 'hatagoes', icon: 'ti ti-sparkles', label: 'HataGoes' });
+		expect(oldOnly.more).toEqual([{ id: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask', group: 'more' }]);
+		expect(createButton({ id: 'hatask', icon: 'ti ti-eye', label: 'Hatask' })).toMatchObject({ menuId: 'hatagoes', icon: 'ti ti-sparkles', label: 'Hatask' });
 	});
 
 	test('読み込み・保存・別ウィンドウ同期で旧メニューが再流入しても統合する', () => {

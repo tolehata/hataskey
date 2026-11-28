@@ -206,7 +206,7 @@ const HATA_SIDE_STUDIO_MENU_STORAGE_LABELS: Readonly<Record<string, string>> = {
 	hatask: 'Hatask',
 	hatafeed: 'HataFeed',
 	hatady: 'Hatady',
-	hatagoes: 'HataGoes',
+	hatagoes: 'Hatask',
 	earthquake: '地震・津波情報',
 	uiSetup: 'UI切り替え',
 	explore: 'みつける',
@@ -261,9 +261,13 @@ function utilityCopy(): HataSideStudioUtilityCopy {
 }
 
 /** 既知のメニュー名を表示時だけ翻訳し、利用者が付けた名前は保持する。 */
-export function getHataSideStudioMenuDisplayLabel(menuId: string, storedLabel?: string): string {
+// 旗鯖fork(2026-11-19): 以前の決まった名前で保存された項目（利用者が付けた名前ではない）は、今の名前で出す。HataGoes は Hatask に統合した
+const LEGACY_HATA_SIDE_STUDIO_MENU_STORAGE_LABELS: Partial<Record<string, readonly string[]>> = { hatagoes: ['HataGoes'] };
+
+export function getHataSideStudioMenuDisplayLabel(menuId: string, savedLabel?: string): string {
 	const normalizedId = normalizeHataSideStudioMenuId(menuId);
 	const canonicalLabel = HATA_SIDE_STUDIO_MENU_STORAGE_LABELS[normalizedId];
+	const storedLabel = savedLabel != null && LEGACY_HATA_SIDE_STUDIO_MENU_STORAGE_LABELS[normalizedId]?.includes(savedLabel) ? canonicalLabel : savedLabel;
 	const fallback = typeof storedLabel === 'string' && storedLabel.length > 0 ? storedLabel : canonicalLabel ?? normalizedId;
 	if (normalizedId === 'earthquake' || canonicalLabel == null) return fallback;
 	if (typeof storedLabel === 'string' && storedLabel.length > 0 && storedLabel !== canonicalLabel) return storedLabel;
