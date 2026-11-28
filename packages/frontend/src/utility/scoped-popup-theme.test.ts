@@ -64,6 +64,8 @@ vi.mock('@/components/MkRegistrationRules.vue', () => ({ default: defineComponen
 }) }));
 vi.mock('@/instance.js', async () => ({ instance: (await import('vue')).reactive({
 	registrationClosed: false, disableRegistration: true, enableEmail: true, emailRequiredForSignup: false,
+	// 申請はルール等が無いと同意の段を飛ばすので、同意の段を通る流れを見るためにルールを1つ置く
+	serverRules: ['規則'], tosUrl: null, privacyPolicyUrl: null,
 }), fetchInstance: vi.fn() }));
 
 const helpDirective = tooltipDirective as {
@@ -187,7 +189,14 @@ describe('scoped authentication popup themes', () => {
 		expect(rules).toBeTruthy();
 		rules.click();
 		await settle();
-		const field = [...view.container.querySelectorAll<HTMLInputElement>('input')].find(element => {
+		if (branch === 'application') {
+			// 申請は同意の次が関係の2択なので、選んで理由の段へ進めてから入力欄を使う
+			view.container.querySelector<HTMLElement>('[data-relation="new"]')!.click();
+			await settle();
+			view.container.querySelector<HTMLFormElement>('form[data-step="relation"]')!.dispatchEvent(new Event('submit', { cancelable: true }));
+			await settle();
+		}
+		const field = [...view.container.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea')].find(element => {
 			let parent: HTMLElement | null = element;
 			while (parent) { if (parent.style.display === 'none') return false; parent = parent.parentElement; }
 			return true;
