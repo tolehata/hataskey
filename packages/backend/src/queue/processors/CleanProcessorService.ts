@@ -4,9 +4,9 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { In, LessThan } from 'typeorm';
+import { In, LessThan, LessThanOrEqual } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { AntennasRepository, HatadyNotificationsRepository, RegistrationApplicationsRepository, RoleAssignmentsRepository, UserIpsRepository } from '@/models/_.js';
+import type { AntennasRepository, HataigoChatMessagesRepository, HatadyNotificationsRepository, RegistrationApplicationsRepository, RoleAssignmentsRepository, UserIpsRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
@@ -37,6 +37,9 @@ export class CleanProcessorService {
 
 		@Inject(DI.hatadyNotificationsRepository)
 		private hatadyNotificationsRepository: HatadyNotificationsRepository,
+
+		@Inject(DI.hataigoChatMessagesRepository)
+		private hataigoChatMessagesRepository: HataigoChatMessagesRepository,
 
 		private queueLoggerService: QueueLoggerService,
 		private reversiService: ReversiService,
@@ -85,6 +88,10 @@ export class CleanProcessorService {
 		// Hatady 独自通知は表示用途のみ。90日を過ぎた既読・未読を定期掃除して単調増加を防ぐ。
 		await this.hatadyNotificationsRepository.delete({
 			createdAt: LessThan(new Date(Date.now() - 1000 * 60 * 60 * 24 * 90)),
+		});
+		// 廃止した HataIgo のチャット。投稿時に約束した期限を過ぎたものだけを消す（対局の記録は残す）。
+		await this.hataigoChatMessagesRepository.delete({
+			expiresAt: LessThanOrEqual(new Date(Date.now())),
 		});
 		// rejected: 90日経過で削除
 		this.registrationApplicationsRepository.delete({

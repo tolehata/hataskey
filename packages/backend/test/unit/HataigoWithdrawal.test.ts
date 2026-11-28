@@ -5,9 +5,6 @@
 
 import { afterEach, expect, test, vi } from 'vitest';
 import { HataigoWithdrawalService } from '@/core/HataigoWithdrawalService.js';
-import { HataigoService } from '@/core/HataigoService.js';
-import { HataigoGameEntityService } from '@/core/entities/HataigoGameEntityService.js';
-import { HataigoChatService } from '@/core/HataigoChatService.js';
 import { MiHataigoGame } from '@/models/HataigoGame.js';
 import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
 import { MiUser } from '@/models/User.js';
@@ -16,10 +13,6 @@ import { createClock } from '@/misc/hataigo/clock.js';
 import type { EntityManager } from 'typeorm';
 
 vi.mock('@/core/GlobalEventService.js', () => ({ GlobalEventService: class {} }));
-vi.mock('@/core/IdService.js', () => ({ IdService: class {} }));
-vi.mock('@/core/NoteCreateService.js', () => ({ NoteCreateService: class {} }));
-vi.mock('@/core/RoleService.js', () => ({ RoleService: class {} }));
-vi.mock('@/core/entities/UserEntityService.js', () => ({ UserEntityService: class {} }));
 
 const NOW = 10000000;
 const alice = { id: 'alice', host: null, isDeleted: false, isSuspended: false } as MiUser;
@@ -69,10 +62,7 @@ function fixture() {
 	const redis = { set: vi.fn(async (key: string, value: string) => { if (values.has(key)) return null; values.set(key, value); return 'OK'; }), get: vi.fn(async (key: string) => values.get(key) ?? null), del: vi.fn(async (...keys: string[]) => { keys.forEach(key => values.delete(key)); return 1; }), zrem: vi.fn(async () => 1), eval: vi.fn(async (_script: string, _n: number, key: string, token: string) => { if (values.get(key) === token) values.delete(key); return 1; }) };
 	const events = { publishHataigoGameStream: vi.fn() };
 	const withdrawal = new HataigoWithdrawalService(db as never, redis as never, games as never, messages as never, events as never);
-	const service = new HataigoService(db as never, redis as never, games as never, users as never, {} as never, { findOne: async () => null } as never, { find: async () => [] } as never, {} as never, events as never, {} as never, {} as never, {} as never);
-	const packer = new HataigoGameEntityService(service, { pack: async (person: MiUser) => ({ id: person.id }) } as never);
-	const chatService = new HataigoChatService(db as never, messages as never, users as never, service, {} as never, events as never, {} as never, { pack: async (person: MiUser) => ({ id: person.id }) } as never, { retentionDays: 30, disclosureVersion: 'test' });
-	return { withdrawal, service, packer, chatService, rows, chat, people, games, messages, values, events };
+	return { withdrawal, rows, chat, people, games, messages, values, events };
 }
 
 test.each(['soft', 'hard'] as const)('%s withdrawal anonymizes retained shared records, closes uncompleted games without a winner, and stops all public access', async mode => {
@@ -90,14 +80,10 @@ test.each(['soft', 'hard'] as const)('%s withdrawal anonymizes retained shared r
 		if (id === 'ended') expect(row.result).toEqual({ reason: 'resign', winner: 'black' });
 		else expect(row.result).toBeNull();
 		if (row.clockState) expect(row.clockState).toMatchObject({ runningColor: null, turnStartedAtMs: null });
-		for (const outsider of [carol, null]) await expect(f.service.get(id, outsider)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-		const packed = await f.packer.packDetail(id, bob);
-		expect(packed.user1).toBeNull(); expect(packed.user2).toEqual({ id: bob.id });
 	}
 	expect(f.rows.size).toBe(5); expect(f.rows.get('unrelated')?.allowSpectate).toBe(true);
 	expect(f.chat.get('message')).toMatchObject({ userId: null, deletedById: null, text: 'public chat', expiresAt: new Date(NOW + 30 * 86400000) });
-	await expect(f.chatService.getPacked('message', bob)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-	expect(await f.chatService.getPacked('spectator', null)).toMatchObject({ userId: null, user: null });
+	expect(f.chat.get('spectator')).toMatchObject({ userId: null, text: 'spectator post', expiresAt: new Date(NOW + 30 * 86400000) });
 	expect(f.values.has('hataigo:queue-user:alice') || f.values.has('hataigo:queue-options:alice')).toBe(false);
 });
 
@@ -107,16 +93,4 @@ test('duplicate cleanup preserves original end time/results and does not repeat 
 	const calls = f.games.save.mock.calls.length; const events = f.events.publishHataigoGameStream.mock.calls.length;
 	await f.withdrawal.cleanup(alice.id);
 	expect([...f.rows.values()]).toEqual(before); expect(f.games.save.mock.calls).toHaveLength(calls); expect(f.events.publishHataigoGameStream.mock.calls).toHaveLength(events);
-});
-
-test('remaining participant cannot re-enable publication or announcements after counterpart withdrawal', async () => {
-	const f = fixture(); await f.withdrawal.cleanup(alice.id);
-	const current = f.rows.get('ended');
-	if (!current) throw new Error('Missing ended game');
-	// Redis quota is irrelevant to the retained record authorization; stub only that counter.
-	vi.spyOn(f.service, 'rateLimit').mockResolvedValue();
-	const changed = await f.service.updateSettings(current.id, bob, { allowSpectate: true, allowSpectatorChat: true, publicAfterEnd: true }, current.revision);
-	expect(changed.allowSpectate || changed.allowSpectatorChat || changed.publicAfterEnd).toBe(false);
-	await expect(f.service.get(current.id, null)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-	await expect(f.service.updateSettings(current.id, bob, { announcement: { enabled: true } }, changed.revision)).rejects.toMatchObject({ code: 'INVALID_STATE' });
 });
