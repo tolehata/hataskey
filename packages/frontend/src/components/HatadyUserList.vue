@@ -43,6 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import HyDialog from '@/components/HyDialog.vue';
 import HyCapsule from '@/components/HyCapsule.vue';
 import { i18n } from '@/i18n.js';
@@ -53,7 +54,6 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { userPage } from '@/filters/user.js';
 import { $i } from '@/i.js';
 import { hatadyNotify } from '@/utility/hatady-ui.js';
-import { hatadyTheme } from '@/utility/hatady-prefs.js';
 
 const dialogs = useHataGoesDialogs();
 const popupMenu = useHataGoesPopupMenu();
@@ -61,7 +61,8 @@ const popupMenu = useHataGoesPopupMenu();
 const props = defineProps<{ userId?: string | null; type: 'following' | 'followers' }>();
 const emit = defineEmits<{ (ev: 'openProfile', userId: string): void; (ev: 'changed'): void; (ev: 'closed'): void }>();
 const dialog = ref<any>(null);
-const theme = hatadyTheme;
+// 旗鯖fork(2026-11-26): HataGoes の PC から開いたときは Hatask のテーマ（utility/hatady-surface-theme.ts）
+const theme = useHatadySurfaceTheme();
 const copy = i18n.ts._hata._hatady._userList;
 const copyx = i18n.tsx._hata._hatady._userList;
 

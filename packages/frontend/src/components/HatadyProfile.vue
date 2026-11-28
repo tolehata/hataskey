@@ -15,11 +15,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@close="dialog?.close()"
 	@closed="onClosed"
 >
-	<div class="hatady-scope" :data-hatady-theme="theme" :class="$style.surface" :style="designStyle">
+	<!-- 旗鯖fork(2026-11-27 段階8g-6): look はスマホの Hatady の じぶん（キャンバス HatadyMobile の me.open）。データと動きはそのまま、見た目だけボードの形。利用者のデザイン（色・角・並び順）は look でも効く -->
+	<div class="hatady-scope" :data-hatady-theme="theme" :class="$style.surface" :style="designStyle" :data-look="look || undefined">
 		<div v-if="!previewData" :class="$style.toolbar" :data-hosted="hostedHeader">
 			<h1 v-if="!hostedHeader">{{ copy.title }}</h1>
 			<Teleport :to="headerActionsTarget ?? 'body'" :disabled="!hostedHeader">
-				<button v-if="profile?.isMe && (!hostedHeader || active)" type="button" class="hy-secondary" :class="$style.designButton" :data-hosted="hostedHeader" :aria-label="profileCopy.editDesign" :title="profileCopy.editDesign" @click="designOpen = true">
+				<button v-if="profile?.isMe && (!hostedHeader || active)" type="button" class="hy-secondary" :class="$style.designButton" :data-hosted="hostedHeader" :data-look="look || undefined" :aria-label="profileCopy.editDesign" :title="profileCopy.editDesign" @click="designOpen = true">
 					<i class="ti ti-palette" aria-hidden="true"></i>
 				</button>
 			</Teleport>
@@ -33,6 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<MkAvatar :class="$style.profileAvatar" :user="profile.user"/>
 						<div :data-editable="profile.isMe && !previewData">
 							<h2><MkUserName :user="profile.user" :nowrap="false"/></h2>
+							<p v-if="look" :class="$style.handle" data-handle>@{{ profile.user?.username }}</p>
 							<div v-if="profile.user?.description" :class="$style.biography">
 								<div
 									:id="biographyId"
@@ -94,7 +96,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:data-section="key"
 				>
 					<h3>
-						<i :class="['ti', sectionLabels[key].icon]"></i>
+						<span v-if="look" :class="$style.sectionIcon" data-section-icon><i :class="['ti', sectionLabels[key].icon]" aria-hidden="true"></i></span>
+						<i v-else :class="['ti', sectionLabels[key].icon]"></i>
 						{{ sectionLabels[key].label }}
 					</h3>
 					<template v-if="key === 'stats'">
@@ -114,7 +117,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							>
 								<small>{{ day.weekday }}</small>
 								<strong>{{ day.day }}</strong>
-								<i class="ti ti-book"></i>
+								<i v-if="!look" class="ti ti-book"></i>
 								<small>{{ day.logs.length || '—' }}</small>
 							</button>
 						</div>
@@ -164,7 +167,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									:title="book.title"
 									:author="book.author"
 									:colorIndex="book.coverColorIndex"
-									:width="86"
+									:width="look ? 80 : 86"
 									showTitle
 								/>
 								<strong>{{ book.title }}</strong>
@@ -176,7 +179,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									:title="work.title"
 									:subtitle="work.creator"
 									:colorIndex="work.coverColorIndex"
-									:width="86"
+									:width="look ? 80 : 86"
 								/>
 								<strong>{{ work.title }}</strong>
 							</button>
@@ -194,8 +197,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 					<template v-else-if="key === 'recent'">
 						<div v-if="recent.length" :class="$style.recent">
+							<template v-if="look">
+								<HatadyLookActivityCard
+									v-for="activity in recent.slice(0, 3)"
+									:key="activity.id"
+									:activity="activity"
+									:showAuthor="false"
+									showKindChip
+									@openLog="openLog($event)"
+									@openBook="openBook($event)"
+									@openMedia="openMedia($event)"
+									@openSession="openMediaSession"
+									@edit="editActivity"
+									@deleted="onActivityDeleted(activity)"
+									@openProfile="openProfile($event)"
+									@menu="activityMenu"
+								/>
+							</template>
 							<HatadyActivityCard
-								v-for="activity in recent.slice(0, 3)"
+								v-for="activity in look ? [] : recent.slice(0, 3)"
 								:key="activity.id"
 								:activity="activity"
 								:variant="variant"
@@ -258,11 +278,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted, onUnmounted, nextTick, useId, watch, defineAsyncComponent } from 'vue';
+import { ref, computed, inject, onMounted, onUnmounted, nextTick, useId, watch, defineAsyncComponent } from 'vue';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import type { HatadyActivity } from '@/utility/hatady-media.js';
 import HyDialog from '@/components/HyDialog.vue';
 import HatadyProfileDesign from '@/components/HatadyProfileDesign.vue';
 import HatadyActivityCard from '@/components/HatadyActivityCard.vue';
+import HatadyLookActivityCard from '@/components/hatady/HatadyLookActivityCard.vue';
+import { HATA_GOES_THEME } from '@/utility/hatagoes-context.js';
 import {
 	hatadyDuration as duration,
 	hatadyNotify,
@@ -278,7 +301,7 @@ import { useHataGoesPopup, useHataGoesPopupMenu } from '@/utility/hatagoes-popup
 import { confirmHatadyAction } from '@/utility/hatady-record-delete.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { HY_BANNER_PRESETS } from '@/utility/hatady.js';
-import { hatadyTheme, hatadyTzOffset } from '@/utility/hatady-prefs.js';
+import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
 import { isOwnHatadyProfile, openOwnHatadyProfileIfNeeded, useHatadyActivityActions } from '@/utility/hatady-activity-actions.js';
 
 const popup = useHataGoesPopup();
@@ -292,7 +315,11 @@ const props = withDefaults(defineProps<{
 	headerActionsTarget?: HTMLElement | null;
 	previewData?: any;
 	previewDesign?: Record<string, any>;
+	/** 旗鯖fork(2026-11-27 段階8g-6): スマホの Hatady の じぶん（キャンバス HatadyMobile）の見た目 */
+	look?: boolean;
 }>(), { active: true });
+// look のときの明暗は、シェルが窓に渡す新しいテーマ（color-scheme）で決める（保存された Hatady のテーマではない）
+const goesTheme = inject(HATA_GOES_THEME, null);
 const hostedHeader = computed(() => props.inline && !props.previewData && !!props.headerActionsTarget);
 const timelineActions = useHatadyActivityActions({
 	variant: props.variant,
@@ -308,7 +335,8 @@ const emit = defineEmits<{
 	(ev: 'closed'): void;
 }>();
 const dialog = ref<any>(null);
-const theme = hatadyTheme;
+// 旗鯖fork(2026-11-26): HataGoes の PC から開いたときは Hatask のテーマ（utility/hatady-surface-theme.ts）
+const theme = useHatadySurfaceTheme();
 const copy = i18n.ts._hata._hatady._profile;
 const copyx = i18n.tsx._hata._hatady._profile;
 const profileCopy = i18n.ts._hata._hatady._profileView;
@@ -573,7 +601,7 @@ const shownSections = computed(
 	() => design.value.order.filter((k: string) => sectionLabels[k] && !design.value.hidden.includes(k)) as string[],
 );
 const designStyle = computed(() => {
-	const dark = theme.value === 'dark' || theme.value === 'espresso';
+	const dark = props.look ? goesTheme?.value.style?.['color-scheme'] === 'dark' : theme.value === 'dark' || theme.value === 'espresso';
 	const palettes: Record<string, { accent: string; wash: string }> = {
 		leaf: { accent: dark ? '#a9d8bd' : '#326946', wash: dark ? '#293f34' : '#e6eee6' },
 		violet: { accent: dark ? '#cdbbee' : '#665285', wash: dark ? '#3d354e' : '#ebe5f4' },
@@ -582,7 +610,16 @@ const designStyle = computed(() => {
 	const palette = palettes[design.value.palette];
 	const hasPalette = Boolean(props.previewDesign?.palette || profile.value?.design?.palette);
 	const legacyAccent = HY_BANNER_PRESETS.find(preset => preset.key === bannerColor.value)?.from;
-	const accent = palette?.accent || (!hasPalette && legacyAccent) || 'var(--hy-accent)';
+	const accent = palette?.accent || (!hasPalette && legacyAccent) || (props.look ? 'var(--hl-accent)' : 'var(--hy-accent)');
+	if (props.look) {
+		// ボードの値：角 22px（整えた角は 14px）・カードの間 12px。色の既定は Hatask のテーマ
+		return {
+			'--profile-accent': accent,
+			'--profile-wash': palette?.wash || (!hasPalette && legacyAccent ? `color-mix(in srgb, ${legacyAccent} 18%, var(--hl-panel))` : 'var(--hl-accent-soft)'),
+			'--profile-radius': design.value.corners === 'neat' ? '14px' : '22px',
+			'--profile-gap': '12px',
+		};
+	}
 	return {
 		'--profile-accent': accent,
 		'--profile-wash': palette?.wash || (!hasPalette && legacyAccent ? `color-mix(in srgb, ${legacyAccent} 18%, var(--hy-surface))` : 'var(--hy-soft)'),
@@ -1162,5 +1199,348 @@ onUnmounted(() => {
 .shelfFilters button[aria-pressed='true'] {
 	background: var(--hy-accent);
 	color: var(--hy-on-accent, #fff);
+}
+/* ── 旗鯖fork(2026-11-27 段階8g-6): look＝スマホの Hatady の じぶん（キャンバス HatadyMobile の me.open）。色は Hatask のテーマ（--hl-*）と利用者のデザイン（--profile-*） ── */
+.surface[data-look] {
+	--profile-panel-gap: 12px;
+	background: transparent;
+	color: var(--hl-text);
+	font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
+}
+.surface[data-look] .sections {
+	gap: 12px;
+}
+.surface[data-look] .identityCard,
+.surface[data-look] .sectionCard {
+	box-sizing: border-box;
+	border: 1px solid var(--hl-line);
+	border-radius: var(--profile-radius);
+	background: var(--hl-panel);
+	color: var(--hl-text);
+	box-shadow: none;
+}
+.surface[data-look] .identityCard {
+	overflow: hidden;
+	padding: 0;
+}
+.surface[data-look] .colorCover {
+	height: 76px;
+	border-radius: 0;
+	background: linear-gradient(120deg, var(--profile-accent), var(--profile-wash));
+}
+/* 名前の札：アイコン（カバーに重なる）・名前とハンドル・編集を1行に、自己紹介はその下に全幅（キャンバスの margin-top:-32px の行）。
+   名前の列の入れ物は display: contents にして、中の名前・ハンドル・自己紹介・編集を grid に並べる（2026-11-27 16:45 の実機でアイコンが「もっと見る」の横にずれた） */
+.surface[data-look] .identityRow {
+	display: grid;
+	grid-template-columns: 68px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 6px 12px;
+	margin-top: 0;
+	padding: 0 16px;
+}
+.surface[data-look] .identityRow > div { display: contents; }
+.surface[data-look] .profileAvatar {
+	grid-column: 1;
+	grid-row: 1 / span 2;
+	align-self: start;
+	width: 68px;
+	height: 68px;
+	margin-top: -32px;
+	border: 0;
+	border-radius: 999px;
+	box-shadow: 0 0 0 4px var(--hl-panel);
+}
+.surface[data-look] .identityRow h2 {
+	grid-column: 2;
+	grid-row: 1;
+	align-self: end;
+	margin: 0;
+	padding: 8px 0 0;
+	font-size: 18px;
+	font-weight: 700;
+	color: var(--hl-text);
+}
+.handle {
+	grid-column: 2;
+	grid-row: 2;
+	align-self: start;
+	margin: 0;
+	font-size: 12px;
+	color: var(--hl-muted);
+}
+.surface[data-look] .biography {
+	grid-column: 1 / -1;
+	margin: 4px 0 0;
+}
+.surface[data-look] .biography p {
+	font-size: 13px;
+	line-height: 1.7;
+	color: var(--hl-sub);
+}
+.surface[data-look] .profileEdit {
+	position: static;
+	grid-column: 3;
+	grid-row: 1 / span 2;
+	align-self: center;
+	width: 44px;
+	height: 44px;
+	border: 1px solid var(--hl-line);
+	border-radius: 999px;
+	background: var(--hl-panel);
+	color: var(--hl-text);
+}
+.surface[data-look] .socialRow {
+	margin: 0;
+	padding: 10px 16px 16px;
+}
+.surface[data-look] .socialRow button {
+	min-height: 36px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 14px 0 11px;
+	border: 1px solid var(--hl-line2);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--hl-text);
+	font-size: 13px;
+}
+.surface[data-look] .sectionCard {
+	gap: 12px;
+	padding: 14px 16px;
+}
+.surface[data-look] .sectionCard > h3 {
+	margin: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 15px;
+	font-weight: 700;
+	color: var(--hl-text);
+}
+.sectionIcon {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 10px;
+	background: var(--profile-wash);
+	color: var(--profile-accent);
+	font-size: 17px;
+}
+.surface[data-look] .weekHeading span {
+	font-size: 12px;
+	color: var(--hl-muted);
+}
+.surface[data-look] .weekHeading strong {
+	font-size: 14px;
+	color: var(--hl-text);
+}
+.surface[data-look] .week {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+}
+.surface[data-look] .week button {
+	min-width: 0;
+	height: 64px;
+	box-sizing: border-box;
+	justify-content: center;
+	gap: 1px;
+	padding: 0;
+	border: 1px dashed var(--hl-line2);
+	border-radius: 12px;
+	background: transparent;
+	color: var(--hl-text);
+}
+.surface[data-look] .week button[data-recorded='true'] {
+	border: 1px solid var(--hl-line);
+	background: var(--hl-panel2);
+}
+.surface[data-look] .week button[aria-current='date'] {
+	border: 1px solid var(--hl-accent);
+	background: var(--hl-accent-soft);
+}
+.surface[data-look] .week button small {
+	font-size: 10px;
+	color: var(--hl-muted);
+}
+.surface[data-look] .week button small:last-child {
+	font-size: 11px;
+	font-weight: 700;
+}
+.surface[data-look] .week button[data-recorded='true'] small:last-child {
+	color: var(--hl-accent);
+}
+.surface[data-look] .week strong {
+	font-size: 14px;
+	line-height: 1.2;
+}
+.surface[data-look] .numbers {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px;
+}
+.surface[data-look] .numbers > div {
+	min-width: 0;
+	padding: 10px 8px;
+	border-radius: 14px;
+	background: var(--hl-panel2);
+	align-items: center;
+	text-align: center;
+}
+.surface[data-look] .numbers > div + div {
+	border-left: 0;
+}
+.surface[data-look] .numbers strong {
+	font-size: 17px;
+	line-height: 1.3;
+	color: var(--hl-text);
+}
+.surface[data-look] .numbers span {
+	font-size: 11px;
+	color: var(--hl-muted);
+}
+.surface[data-look] .traitGrid {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+.surface[data-look] .traitGrid h4 {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--hl-muted);
+}
+.surface[data-look] .traitGrid strong {
+	font-size: 13px;
+	color: var(--hl-text);
+}
+.surface[data-look] .trait {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 9px 2px 7px;
+	border: 1px solid var(--hl-line2);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--hl-sub);
+	font-size: 12px;
+}
+.surface[data-look] .shelfFilters {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 6px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.surface[data-look] .shelfFilters::-webkit-scrollbar {
+	display: none;
+}
+.surface[data-look] .shelfFilters button {
+	flex: none;
+	height: 36px;
+	padding: 0 14px;
+	border: 1px solid var(--hl-line);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--hl-sub);
+	font-size: 13px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+.surface[data-look] .shelfFilters button[aria-pressed='true'] {
+	border-color: var(--hl-accent-soft);
+	background: var(--hl-accent-soft);
+	color: var(--hl-accent);
+}
+.surface[data-look] .collectionGrid {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px 10px;
+}
+.surface[data-look] .collectionGrid button {
+	min-width: 0;
+	align-items: center;
+	gap: 4px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--hl-text);
+}
+.surface[data-look] .collectionGrid strong {
+	align-self: stretch;
+	font-size: 12px;
+	line-height: 1.35;
+}
+.surface[data-look] .collectionGrid small {
+	align-self: stretch;
+	font-size: 11px;
+	color: var(--hl-muted);
+}
+.surface[data-look] .sectionCard[data-section='shelf'] > button.hy-secondary {
+	min-height: 40px;
+	border: 1px solid var(--hl-line2);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--hl-text);
+	font-size: 13px;
+}
+.surface[data-look] .recent {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.surface[data-look] .project {
+	width: 100%;
+	min-height: 52px;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border: 0;
+	border-radius: 14px;
+	background: var(--hl-panel2);
+	color: var(--hl-text);
+	text-align: left;
+}
+.surface[data-look] .project > i {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+	background: var(--hl-accent-soft);
+	color: var(--hl-accent);
+}
+.surface[data-look] .project strong {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: 14px;
+}
+.surface[data-look] .project small {
+	flex: none;
+	font-size: 12px;
+	color: var(--hl-muted);
+}
+.surface[data-look] :global(.hy-empty) {
+	font-size: 12px;
+	color: var(--hl-muted);
+}
+.designButton[data-look] {
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	border: 1px solid var(--hl-line);
+	border-radius: 999px;
+	background: var(--hl-panel);
+	color: var(--hl-text);
 }
 </style>

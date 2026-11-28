@@ -33,15 +33,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed } from 'vue';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import type * as Misskey from 'cherrypick-js';
 import { getEmojiName } from '@@/js/emojilist.js';
 import MkTooltip from '@/components/MkTooltip.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
-import { hatadyTheme } from '@/utility/hatady-prefs.js';
 import { i18n } from '@/i18n.js';
 import type { HatadySurfaceVariant } from '@/utility/hatady-record-launcher.js';
 
-const theme = hatadyTheme;
+// 旗鯖fork(2026-11-26): HataGoes の PC から開いたときは Hatask のテーマ（utility/hatady-surface-theme.ts）
+const theme = useHatadySurfaceTheme();
 const props = defineProps<{
 	showing: boolean;
 	anchorElement: HTMLElement;
