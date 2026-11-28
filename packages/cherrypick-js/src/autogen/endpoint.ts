@@ -96,6 +96,9 @@ import type {
 	AdminHatagoesCarouselShowResponse,
 	AdminHatagoesCarouselUpdateRequest,
 	AdminHatagoesCarouselUpdateResponse,
+	AdminHataskFlowersFestivalShowResponse,
+	AdminHataskFlowersFestivalUpdateBoostRequest,
+	AdminHataskFlowersFestivalUpdateBoostResponse,
 	AdminHataskRecordsListRequest,
 	AdminHataskRecordsListResponse,
 	AdminHataskRecordsReviewRequest,
@@ -485,6 +488,14 @@ import type {
 	HataEarthquakeNotificationSettingsUpdateResponse,
 	HataEarthquakeTsunamiRequest,
 	HataEarthquakeTsunamiResponse,
+	HataEmojiPortalImportRequest,
+	HataEmojiPortalImportResponse,
+	HataEmojiPortalRemoteHostsRequest,
+	HataEmojiPortalRemoteHostsResponse,
+	HataEmojiPortalZipOpenRequest,
+	HataEmojiPortalZipOpenResponse,
+	HataEmojiPortalZipUploadRequest,
+	HataEmojiPortalZipUploadResponse,
 	HataFeedbackAgreeRequest,
 	HataFeedbackAgreeResponse,
 	HataFeedbackAvailableResponse,
@@ -514,6 +525,8 @@ import type {
 	HataFeedbackEmojiRequestsCreateResponse,
 	HataFeedbackEmojiRequestsHoldRequest,
 	HataFeedbackEmojiRequestsRejectRequest,
+	HataFeedbackEmojiReviewsRequest,
+	HataFeedbackEmojiReviewsResponse,
 	HataFeedbackIssuesRequest,
 	HataFeedbackIssuesResponse,
 	HataFeedbackIssuesCloseRequest,
@@ -522,6 +535,8 @@ import type {
 	HataFeedbackIssuesDeleteRequest,
 	HataFeedbackIssuesExportRequest,
 	HataFeedbackIssuesExportResponse,
+	HataFeedbackIssuesExportCountRequest,
+	HataFeedbackIssuesExportCountResponse,
 	HataFeedbackIssuesShowRequest,
 	HataFeedbackIssuesShowResponse,
 	HataFeedbackIssuesStatusCountsRequest,
@@ -1135,6 +1150,8 @@ export type Endpoints = {
 	'admin/hata/consent-list': { req: AdminHataConsentListRequest; res: AdminHataConsentListResponse };
 	'admin/hatagoes/carousel/show': { req: EmptyRequest; res: AdminHatagoesCarouselShowResponse };
 	'admin/hatagoes/carousel/update': { req: AdminHatagoesCarouselUpdateRequest; res: AdminHatagoesCarouselUpdateResponse };
+	'admin/hatask/flowers/festival/show': { req: EmptyRequest; res: AdminHataskFlowersFestivalShowResponse };
+	'admin/hatask/flowers/festival/update-boost': { req: AdminHataskFlowersFestivalUpdateBoostRequest; res: AdminHataskFlowersFestivalUpdateBoostResponse };
 	'admin/hatask/records/list': { req: AdminHataskRecordsListRequest; res: AdminHataskRecordsListResponse };
 	'admin/hatask/records/review': { req: AdminHataskRecordsReviewRequest; res: AdminHataskRecordsReviewResponse };
 	'admin/hatask/records/show': { req: AdminHataskRecordsShowRequest; res: AdminHataskRecordsShowResponse };
@@ -1376,6 +1393,10 @@ export type Endpoints = {
 	'hata/earthquake/notification-settings': { req: EmptyRequest; res: HataEarthquakeNotificationSettingsResponse };
 	'hata/earthquake/notification-settings-update': { req: HataEarthquakeNotificationSettingsUpdateRequest; res: HataEarthquakeNotificationSettingsUpdateResponse };
 	'hata/earthquake/tsunami': { req: HataEarthquakeTsunamiRequest; res: HataEarthquakeTsunamiResponse };
+	'hata/emoji-portal/import': { req: HataEmojiPortalImportRequest; res: HataEmojiPortalImportResponse };
+	'hata/emoji-portal/remote-hosts': { req: HataEmojiPortalRemoteHostsRequest; res: HataEmojiPortalRemoteHostsResponse };
+	'hata/emoji-portal/zip-open': { req: HataEmojiPortalZipOpenRequest; res: HataEmojiPortalZipOpenResponse };
+	'hata/emoji-portal/zip-upload': { req: HataEmojiPortalZipUploadRequest; res: HataEmojiPortalZipUploadResponse };
 	'hata/feedback/agree': { req: HataFeedbackAgreeRequest; res: HataFeedbackAgreeResponse };
 	'hata/feedback/available': { req: EmptyRequest; res: HataFeedbackAvailableResponse };
 	'hata/feedback/comments': { req: HataFeedbackCommentsRequest; res: HataFeedbackCommentsResponse };
@@ -1396,11 +1417,13 @@ export type Endpoints = {
 	'hata/feedback/emoji-requests/create': { req: HataFeedbackEmojiRequestsCreateRequest; res: HataFeedbackEmojiRequestsCreateResponse };
 	'hata/feedback/emoji-requests/hold': { req: HataFeedbackEmojiRequestsHoldRequest; res: EmptyResponse };
 	'hata/feedback/emoji-requests/reject': { req: HataFeedbackEmojiRequestsRejectRequest; res: EmptyResponse };
+	'hata/feedback/emoji-reviews': { req: HataFeedbackEmojiReviewsRequest; res: HataFeedbackEmojiReviewsResponse };
 	'hata/feedback/issues': { req: HataFeedbackIssuesRequest; res: HataFeedbackIssuesResponse };
 	'hata/feedback/issues/close': { req: HataFeedbackIssuesCloseRequest; res: EmptyResponse };
 	'hata/feedback/issues/create': { req: HataFeedbackIssuesCreateRequest; res: HataFeedbackIssuesCreateResponse };
 	'hata/feedback/issues/delete': { req: HataFeedbackIssuesDeleteRequest; res: EmptyResponse };
 	'hata/feedback/issues/export': { req: HataFeedbackIssuesExportRequest; res: HataFeedbackIssuesExportResponse };
+	'hata/feedback/issues/export-count': { req: HataFeedbackIssuesExportCountRequest; res: HataFeedbackIssuesExportCountResponse };
 	'hata/feedback/issues/show': { req: HataFeedbackIssuesShowRequest; res: HataFeedbackIssuesShowResponse };
 	'hata/feedback/issues/status-counts': { req: HataFeedbackIssuesStatusCountsRequest; res: HataFeedbackIssuesStatusCountsResponse };
 	'hata/feedback/issues/update': { req: HataFeedbackIssuesUpdateRequest; res: HataFeedbackIssuesUpdateResponse };
@@ -1758,4 +1781,5 @@ export type Endpoints = {
  */
 export const endpointReqTypes = {
 	'drive/files/create': 'multipart/form-data',
+	'hata/emoji-portal/zip-upload': 'multipart/form-data',
 } as const satisfies { [K in keyof Endpoints]?: 'multipart/form-data'; };

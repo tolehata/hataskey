@@ -4,7 +4,7 @@
 
 ```ts
 
-import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+import type { AuthenticationResponseJSON as AuthenticationResponseJSON_2 } from '@simplewebauthn/server';
 import { EventEmitter } from 'eventemitter3';
 import { Options } from 'reconnecting-websocket';
 import type { PublicKeyCredentialRequestOptionsJSON as PublicKeyCredentialRequestOptionsJSON_2 } from '@simplewebauthn/server';
@@ -148,6 +148,18 @@ type AdminApproveRegistrationRequest = operations['admin___approve-registration'
 
 // @public (undocumented)
 type AdminApproveRegistrationResponse = operations['admin___approve-registration']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminAutoRenoteCancelRequest = operations['admin___auto-renote___cancel']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminAutoRenoteCancelResponse = operations['admin___auto-renote___cancel']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminAutoRenoteListRequest = operations['admin___auto-renote___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminAutoRenoteListResponse = operations['admin___auto-renote___list']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type AdminAvatarDecorationsCopyRequest = operations['admin___avatar-decorations___copy']['requestBody']['content']['application/json'];
@@ -304,6 +316,24 @@ type AdminHataConsentListRequest = operations['admin___hata___consent-list']['re
 
 // @public (undocumented)
 type AdminHataConsentListResponse = operations['admin___hata___consent-list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHatagoesCarouselShowResponse = operations['admin___hatagoes___carousel___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHatagoesCarouselUpdateRequest = operations['admin___hatagoes___carousel___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHatagoesCarouselUpdateResponse = operations['admin___hatagoes___carousel___update']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataskFlowersFestivalShowResponse = operations['admin___hatask___flowers___festival___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataskFlowersFestivalUpdateBoostRequest = operations['admin___hatask___flowers___festival___update-boost']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataskFlowersFestivalUpdateBoostResponse = operations['admin___hatask___flowers___festival___update-boost']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type AdminHataskRecordsListRequest = operations['admin___hatask___records___list']['requestBody']['content']['application/json'];
@@ -1848,6 +1878,10 @@ declare namespace entities {
         AdminAnnouncementsUpdateRequest,
         AdminApproveRegistrationRequest,
         AdminApproveRegistrationResponse,
+        AdminAutoRenoteCancelRequest,
+        AdminAutoRenoteCancelResponse,
+        AdminAutoRenoteListRequest,
+        AdminAutoRenoteListResponse,
         AdminAvatarDecorationsCopyRequest,
         AdminAvatarDecorationsCopyResponse,
         AdminAvatarDecorationsCreateRequest,
@@ -1900,6 +1934,12 @@ declare namespace entities {
         AdminGetUserIpsResponse,
         AdminHataConsentListRequest,
         AdminHataConsentListResponse,
+        AdminHatagoesCarouselShowResponse,
+        AdminHatagoesCarouselUpdateRequest,
+        AdminHatagoesCarouselUpdateResponse,
+        AdminHataskFlowersFestivalShowResponse,
+        AdminHataskFlowersFestivalUpdateBoostRequest,
+        AdminHataskFlowersFestivalUpdateBoostResponse,
         AdminHataskRecordsListRequest,
         AdminHataskRecordsListResponse,
         AdminHataskRecordsReviewRequest,
@@ -2278,6 +2318,7 @@ declare namespace entities {
         HashtagsTrendResponse,
         HashtagsUsersRequest,
         HashtagsUsersResponse,
+        HataConsentGetRequest,
         HataConsentGetResponse,
         HataConsentUpdateRequest,
         HataConsentUpdateResponse,
@@ -2288,10 +2329,14 @@ declare namespace entities {
         HataEarthquakeNotificationSettingsUpdateResponse,
         HataEarthquakeTsunamiRequest,
         HataEarthquakeTsunamiResponse,
-        HataEmojiVoteShowRequest,
-        HataEmojiVoteShowResponse,
-        HataEmojiVoteVoteRequest,
-        HataEmojiVoteVoteResponse,
+        HataEmojiPortalImportRequest,
+        HataEmojiPortalImportResponse,
+        HataEmojiPortalRemoteHostsRequest,
+        HataEmojiPortalRemoteHostsResponse,
+        HataEmojiPortalZipOpenRequest,
+        HataEmojiPortalZipOpenResponse,
+        HataEmojiPortalZipUploadRequest,
+        HataEmojiPortalZipUploadResponse,
         HataFeedbackAgreeRequest,
         HataFeedbackAgreeResponse,
         HataFeedbackAvailableResponse,
@@ -2321,6 +2366,8 @@ declare namespace entities {
         HataFeedbackEmojiRequestsCreateResponse,
         HataFeedbackEmojiRequestsHoldRequest,
         HataFeedbackEmojiRequestsRejectRequest,
+        HataFeedbackEmojiReviewsRequest,
+        HataFeedbackEmojiReviewsResponse,
         HataFeedbackIssuesRequest,
         HataFeedbackIssuesResponse,
         HataFeedbackIssuesCloseRequest,
@@ -2329,6 +2376,8 @@ declare namespace entities {
         HataFeedbackIssuesDeleteRequest,
         HataFeedbackIssuesExportRequest,
         HataFeedbackIssuesExportResponse,
+        HataFeedbackIssuesExportCountRequest,
+        HataFeedbackIssuesExportCountResponse,
         HataFeedbackIssuesShowRequest,
         HataFeedbackIssuesShowResponse,
         HataFeedbackIssuesStatusCountsRequest,
@@ -2463,9 +2512,14 @@ declare namespace entities {
         HataHatadyTimelineResponse,
         HataHatadyUsersShowRequest,
         HataHatadyUsersShowResponse,
+        HataHatagoesCarouselShowResponse,
         HataHatagoesHomeDailyRequest,
         HataHatagoesHomeDailyResponse,
         HataHatagoesHomeIssuesResponse,
+        HataHatagoesNotificationsListRequest,
+        HataHatagoesNotificationsListResponse,
+        HataHatagoesNotificationsMarkAllAsReadRequest,
+        HataHatagoesNotificationsMarkAllAsReadResponse,
         HataHatagoesNotificationsUnreadCountResponse,
         HataHatagoesSearchRequest,
         HataHatagoesSearchResponse,
@@ -2484,36 +2538,6 @@ declare namespace entities {
         HataMascotUpdateRequest,
         HataMascotUpdateResponse,
         HataUiSAnnouncementClaimResponse,
-        HataigoActionRequest,
-        HataigoActionResponse,
-        HataigoCancelGameRequest,
-        HataigoCancelGameResponse,
-        HataigoChatCapabilityResponse,
-        HataigoChatDeleteRequest,
-        HataigoChatMessagesRequest,
-        HataigoChatMessagesResponse,
-        HataigoChatPostRequest,
-        HataigoChatPostResponse,
-        HataigoClaimTimeoutRequest,
-        HataigoClaimTimeoutResponse,
-        HataigoGamesRequest,
-        HataigoGamesResponse,
-        HataigoInvitationsResponse,
-        HataigoMatchRequest,
-        HataigoMatchResponse,
-        HataigoMyStatsResponse,
-        HataigoReadyRequest,
-        HataigoReadyResponse,
-        HataigoRespondInviteRequest,
-        HataigoRespondInviteResponse,
-        HataigoSettingsRequest,
-        HataigoSettingsResponse,
-        HataigoShowGameRequest,
-        HataigoShowGameResponse,
-        HataigoSurrenderRequest,
-        HataigoSurrenderResponse,
-        HataigoVerifyRequest,
-        HataigoVerifyResponse,
         HataskEventsCloseRequest,
         HataskEventsCreateRequest,
         HataskEventsCreateResponse,
@@ -2677,6 +2701,18 @@ declare namespace entities {
         MyAppsResponse,
         NotesRequest,
         NotesResponse,
+        NotesAutoRenoteCancelRequest,
+        NotesAutoRenoteCancelResponse,
+        NotesAutoRenoteCreateRequest,
+        NotesAutoRenoteCreateResponse,
+        NotesAutoRenoteListRequest,
+        NotesAutoRenoteListResponse,
+        NotesAutoRenotePauseRequest,
+        NotesAutoRenotePauseResponse,
+        NotesAutoRenoteResumeRequest,
+        NotesAutoRenoteResumeResponse,
+        NotesAutoRenoteUpdateRequest,
+        NotesAutoRenoteUpdateResponse,
         NotesBubbleTimelineRequest,
         NotesBubbleTimelineResponse,
         NotesChildrenRequest,
@@ -3256,6 +3292,9 @@ type HashtagsUsersRequest = operations['hashtags___users']['requestBody']['conte
 type HashtagsUsersResponse = operations['hashtags___users']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type HataConsentGetRequest = operations['hata___consent___get']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
 type HataConsentGetResponse = operations['hata___consent___get']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
@@ -3448,16 +3487,28 @@ type HataEarthquakeTsunamiRequest = operations['hata___earthquake___tsunami']['r
 type HataEarthquakeTsunamiResponse = operations['hata___earthquake___tsunami']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
-type HataEmojiVoteShowRequest = operations['hata___emoji-vote___show']['requestBody']['content']['application/json'];
+type HataEmojiPortalImportRequest = operations['hata___emoji-portal___import']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
-type HataEmojiVoteShowResponse = operations['hata___emoji-vote___show']['responses']['200']['content']['application/json'];
+type HataEmojiPortalImportResponse = operations['hata___emoji-portal___import']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
-type HataEmojiVoteVoteRequest = operations['hata___emoji-vote___vote']['requestBody']['content']['application/json'];
+type HataEmojiPortalRemoteHostsRequest = operations['hata___emoji-portal___remote-hosts']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
-type HataEmojiVoteVoteResponse = operations['hata___emoji-vote___vote']['responses']['200']['content']['application/json'];
+type HataEmojiPortalRemoteHostsResponse = operations['hata___emoji-portal___remote-hosts']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataEmojiPortalZipOpenRequest = operations['hata___emoji-portal___zip-open']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataEmojiPortalZipOpenResponse = operations['hata___emoji-portal___zip-open']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataEmojiPortalZipUploadRequest = operations['hata___emoji-portal___zip-upload']['requestBody']['content']['multipart/form-data'];
+
+// @public (undocumented)
+type HataEmojiPortalZipUploadResponse = operations['hata___emoji-portal___zip-upload']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type HataFeedbackAgreeRequest = operations['hata___feedback___agree']['requestBody']['content']['application/json'];
@@ -3547,6 +3598,12 @@ type HataFeedbackEmojiRequestsRequest = operations['hata___feedback___emoji-requ
 type HataFeedbackEmojiRequestsResponse = operations['hata___feedback___emoji-requests']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type HataFeedbackEmojiReviewsRequest = operations['hata___feedback___emoji-reviews']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataFeedbackEmojiReviewsResponse = operations['hata___feedback___emoji-reviews']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type HataFeedbackIssuesCloseRequest = operations['hata___feedback___issues___close']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -3557,6 +3614,12 @@ type HataFeedbackIssuesCreateResponse = operations['hata___feedback___issues___c
 
 // @public (undocumented)
 type HataFeedbackIssuesDeleteRequest = operations['hata___feedback___issues___delete']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataFeedbackIssuesExportCountRequest = operations['hata___feedback___issues___export-count']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataFeedbackIssuesExportCountResponse = operations['hata___feedback___issues___export-count']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type HataFeedbackIssuesExportRequest = operations['hata___feedback___issues___export']['requestBody']['content']['application/json'];
@@ -3973,6 +4036,9 @@ type HataHatadyUsersShowRequest = operations['hata___hatady___users___show']['re
 type HataHatadyUsersShowResponse = operations['hata___hatady___users___show']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type HataHatagoesCarouselShowResponse = operations['hata___hatagoes___carousel___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type HataHatagoesHomeDailyRequest = operations['hata___hatagoes___home___daily']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -3980,6 +4046,18 @@ type HataHatagoesHomeDailyResponse = operations['hata___hatagoes___home___daily'
 
 // @public (undocumented)
 type HataHatagoesHomeIssuesResponse = operations['hata___hatagoes___home___issues']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataHatagoesNotificationsListRequest = operations['hata___hatagoes___notifications___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataHatagoesNotificationsListResponse = operations['hata___hatagoes___notifications___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataHatagoesNotificationsMarkAllAsReadRequest = operations['hata___hatagoes___notifications___mark-all-as-read']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataHatagoesNotificationsMarkAllAsReadResponse = operations['hata___hatagoes___notifications___mark-all-as-read']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type HataHatagoesNotificationsUnreadCountResponse = operations['hata___hatagoes___notifications___unread-count']['responses']['200']['content']['application/json'];
@@ -4021,100 +4099,10 @@ type HataHataskEmotionAnalysisShowRequest = operations['hata___hatask___emotion-
 type HataHataskEmotionAnalysisShowResponse = operations['hata___hatask___emotion-analysis___show']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
-type HataigoActionRequest = operations['hataigo___action']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoActionResponse = operations['hataigo___action']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoCancelGameRequest = operations['hataigo___cancel-game']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoCancelGameResponse = operations['hataigo___cancel-game']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoChatCapabilityResponse = operations['hataigo___chat-capability']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoChatDeleteRequest = operations['hataigo___chat-delete']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
 type HataigoChatMessage = components['schemas']['HataigoChatMessage'];
 
 // @public (undocumented)
-type HataigoChatMessagesRequest = operations['hataigo___chat-messages']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoChatMessagesResponse = operations['hataigo___chat-messages']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoChatPostRequest = operations['hataigo___chat-post']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoChatPostResponse = operations['hataigo___chat-post']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoClaimTimeoutRequest = operations['hataigo___claim-timeout']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoClaimTimeoutResponse = operations['hataigo___claim-timeout']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
 type HataigoGameDetailed = components['schemas']['HataigoGameDetailed'];
-
-// @public (undocumented)
-type HataigoGamesRequest = operations['hataigo___games']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoGamesResponse = operations['hataigo___games']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoInvitationsResponse = operations['hataigo___invitations']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoMatchRequest = operations['hataigo___match']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoMatchResponse = operations['hataigo___match']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoMyStatsResponse = operations['hataigo___my-stats']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoReadyRequest = operations['hataigo___ready']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoReadyResponse = operations['hataigo___ready']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoRespondInviteRequest = operations['hataigo___respond-invite']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoRespondInviteResponse = operations['hataigo___respond-invite']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoSettingsRequest = operations['hataigo___settings']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoSettingsResponse = operations['hataigo___settings']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoShowGameRequest = operations['hataigo___show-game']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoShowGameResponse = operations['hataigo___show-game']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoSurrenderRequest = operations['hataigo___surrender']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoSurrenderResponse = operations['hataigo___surrender']['responses']['200']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoVerifyRequest = operations['hataigo___verify']['requestBody']['content']['application/json'];
-
-// @public (undocumented)
-type HataigoVerifyResponse = operations['hataigo___verify']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type HataLoginRankingResponse = operations['hata___login-ranking']['responses']['200']['content']['application/json'];
@@ -4926,6 +4914,42 @@ type NoteReaction = components['schemas']['NoteReaction'];
 type NoteReactionWithNote = components['schemas']['NoteReactionWithNote'];
 
 // @public (undocumented)
+type NotesAutoRenoteCancelRequest = operations['notes___auto-renote___cancel']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteCancelResponse = operations['notes___auto-renote___cancel']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteCreateRequest = operations['notes___auto-renote___create']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteCreateResponse = operations['notes___auto-renote___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteListRequest = operations['notes___auto-renote___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteListResponse = operations['notes___auto-renote___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenotePauseRequest = operations['notes___auto-renote___pause']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenotePauseResponse = operations['notes___auto-renote___pause']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteResumeRequest = operations['notes___auto-renote___resume']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteResumeResponse = operations['notes___auto-renote___resume']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteUpdateRequest = operations['notes___auto-renote___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type NotesAutoRenoteUpdateResponse = operations['notes___auto-renote___update']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type NotesBubbleTimelineRequest = operations['notes___bubble-timeline']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -5184,7 +5208,7 @@ type NotificationsShowResponse = operations['notifications___show']['responses']
 type NotificationsUnreadCountResponse = operations['notifications___unread-count']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
-export const notificationTypes: readonly ["note", "follow", "mention", "reply", "renote", "quote", "reaction", "pollEnded", "scheduledNotePosted", "scheduledNotePostFailed", "receiveFollowRequest", "followRequestAccepted", "groupInvited", "app", "hataFeed", "hatady", "hataskFlowerReady", "hataskFlowerBloomed", "hataskZukanUpdated", "hataskFestivalBloomed", "hataskDecorationUnlocked", "earthquake", "addedToPrivateChannel", "removedFromPrivateChannel", "roleAssigned", "chatRoomInvitationReceived", "achievementEarned", "exportCompleted", "test", "login", "createToken"];
+export const notificationTypes: readonly ["note", "follow", "mention", "reply", "renote", "quote", "reaction", "pollEnded", "scheduledNotePosted", "scheduledNotePostFailed", "autoRenoteStopped", "receiveFollowRequest", "followRequestAccepted", "groupInvited", "app", "hataFeed", "hatady", "hataskFlowerReady", "hataskFlowerBloomed", "hataskZukanUpdated", "hataskFestivalBloomed", "hataskDecorationUnlocked", "earthquake", "addedToPrivateChannel", "removedFromPrivateChannel", "roleAssigned", "chatRoomInvitationReceived", "achievementEarned", "exportCompleted", "test", "login", "createToken"];
 
 // @public (undocumented)
 export function nyaize(text: string): string;
@@ -5247,7 +5271,7 @@ type PartialRolePolicyOverride = Partial<{
 }>;
 
 // @public (undocumented)
-export const permissions: readonly ["read:account", "write:account", "read:blocks", "write:blocks", "read:drive", "write:drive", "read:favorites", "write:favorites", "read:following", "write:following", "read:messaging", "write:messaging", "read:mutes", "write:mutes", "write:notes", "read:notifications", "write:notifications", "read:reactions", "write:reactions", "write:votes", "read:pages", "write:pages", "write:page-likes", "read:page-likes", "read:user-groups", "write:user-groups", "read:channels", "write:channels", "read:gallery", "write:gallery", "read:gallery-likes", "write:gallery-likes", "read:flash", "write:flash", "read:flash-likes", "write:flash-likes", "read:admin:abuse-user-reports", "read:admin:channels", "write:admin:delete-account", "write:admin:delete-all-files-of-a-user", "read:admin:index-stats", "read:admin:table-stats", "read:admin:user-ips", "read:admin:meta", "write:admin:reset-password", "write:admin:resolve-abuse-user-report", "write:admin:send-email", "read:admin:server-info", "read:admin:show-moderation-log", "read:admin:show-user", "write:admin:suspend-user", "write:admin:unset-mfa", "write:admin:unset-user-avatar", "write:admin:unset-user-banner", "write:admin:unsuspend-user", "write:admin:meta", "write:admin:user-note", "write:admin:roles", "read:admin:roles", "write:admin:relays", "read:admin:relays", "write:admin:invite-codes", "read:admin:invite-codes", "write:admin:announcements", "read:admin:announcements", "write:admin:avatar-decorations", "read:admin:avatar-decorations", "write:admin:federation", "write:admin:account", "read:admin:account", "write:admin:emoji", "read:admin:emoji", "write:admin:queue", "read:admin:queue", "write:admin:promo", "write:admin:drive", "read:admin:drive", "write:admin:ad", "read:admin:ad", "write:invite-codes", "read:invite-codes", "write:clip-favorite", "read:clip-favorite", "read:federation", "write:report-abuse", "write:chat", "read:chat"];
+export const permissions: readonly ["read:account", "write:account", "read:blocks", "write:blocks", "read:drive", "write:drive", "read:favorites", "write:favorites", "read:following", "write:following", "read:messaging", "write:messaging", "read:mutes", "write:mutes", "write:notes", "read:notifications", "write:notifications", "read:reactions", "write:reactions", "write:votes", "read:pages", "write:pages", "write:page-likes", "read:page-likes", "read:user-groups", "write:user-groups", "read:channels", "write:channels", "read:gallery", "write:gallery", "read:gallery-likes", "write:gallery-likes", "read:flash", "write:flash", "read:flash-likes", "write:flash-likes", "read:admin:abuse-user-reports", "read:admin:channels", "write:admin:delete-account", "write:admin:delete-all-files-of-a-user", "read:admin:index-stats", "read:admin:table-stats", "read:admin:user-ips", "read:admin:meta", "write:admin:reset-password", "write:admin:resolve-abuse-user-report", "write:admin:send-email", "read:admin:server-info", "read:admin:show-moderation-log", "read:admin:show-user", "write:admin:suspend-user", "write:admin:unset-mfa", "write:admin:unset-user-avatar", "write:admin:unset-user-banner", "write:admin:unsuspend-user", "write:admin:meta", "write:admin:user-note", "write:admin:roles", "read:admin:roles", "read:admin:auto-renote", "write:admin:auto-renote", "write:admin:relays", "read:admin:relays", "write:admin:invite-codes", "read:admin:invite-codes", "write:admin:announcements", "read:admin:announcements", "write:admin:avatar-decorations", "read:admin:avatar-decorations", "write:admin:federation", "write:admin:account", "read:admin:account", "write:admin:emoji", "read:admin:emoji", "write:admin:queue", "read:admin:queue", "write:admin:promo", "write:admin:drive", "read:admin:drive", "write:admin:ad", "read:admin:ad", "write:invite-codes", "read:invite-codes", "write:clip-favorite", "read:clip-favorite", "read:federation", "write:report-abuse", "write:chat", "read:chat"];
 
 // @public (undocumented)
 type PingResponse = operations['ping']['responses']['200']['content']['application/json'];
@@ -5297,7 +5321,7 @@ type QueueStats = {
 type QueueStatsLog = QueueStats[];
 
 // @public (undocumented)
-export const queueTypes: readonly ["system", "endedPollNotification", "postScheduledNote", "deliver", "inbox", "db", "relationship", "objectStorage", "userWebhookDeliver", "systemWebhookDeliver", "utageResolve"];
+export const queueTypes: readonly ["system", "endedPollNotification", "postScheduledNote", "deliver", "inbox", "db", "relationship", "objectStorage", "userWebhookDeliver", "systemWebhookDeliver", "utageResolve", "hataskReminder"];
 
 // @public (undocumented)
 type RegistrationApplyRequest = operations['registration___apply']['requestBody']['content']['application/json'];
@@ -5405,7 +5429,7 @@ type RoleLite = components['schemas']['RoleLite'];
 type RolePolicies = components['schemas']['RolePolicies'];
 
 // @public (undocumented)
-export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseMascot", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
+export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseNoteCharm", "canUseMascot", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
 
 // @public (undocumented)
 type RolesListResponse = operations['roles___list']['responses']['200']['content']['application/json'];
@@ -5459,7 +5483,7 @@ type SigninFlowRequest = {
     username: string;
     password?: string;
     token?: string;
-    credential?: AuthenticationResponseJSON;
+    credential?: AuthenticationResponseJSON_2;
     'hcaptcha-response'?: string | null;
     'g-recaptcha-response'?: string | null;
     'turnstile-response'?: string | null;
@@ -5489,7 +5513,7 @@ type SigninWithPasskeyInitResponse = {
 
 // @public (undocumented)
 type SigninWithPasskeyRequest = {
-    credential?: AuthenticationResponseJSON;
+    credential?: AuthenticationResponseJSON_2;
     context?: string;
 };
 

@@ -380,8 +380,10 @@ export type NoteUpdatedEvent = { id: Note['id'] } & ({
 } | {
 	type: 'updated';
 	body: {
-		cw: string | null;
-		text: string;
+		cw: Note['cw'];
+		text: Note['text'];
+		updatedAt?: Note['updatedAt'];
+		emojis?: Note['emojis'];
 	};
 } | {
 	type: 'pollVoted';

@@ -604,6 +604,26 @@ export type paths = {
          */
         post: operations['admin___hatagoes___carousel___update'];
     };
+    '/admin/hatask/flowers/festival/show': {
+        /**
+         * admin/hatask/flowers/festival/show
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *read:admin:meta*
+         */
+        post: operations['admin___hatask___flowers___festival___show'];
+    };
+    '/admin/hatask/flowers/festival/update-boost': {
+        /**
+         * admin/hatask/flowers/festival/update-boost
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *write:admin:meta*
+         */
+        post: operations['admin___hatask___flowers___festival___update-boost'];
+    };
     '/admin/hatask/records/list': {
         /**
          * admin/hatask/records/list
@@ -2807,6 +2827,42 @@ export type paths = {
          */
         post: operations['hata___earthquake___tsunami'];
     };
+    '/hata/emoji-portal/import': {
+        /**
+         * hata/emoji-portal/import
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *write:admin:emoji*
+         */
+        post: operations['hata___emoji-portal___import'];
+    };
+    '/hata/emoji-portal/remote-hosts': {
+        /**
+         * hata/emoji-portal/remote-hosts
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:admin:emoji*
+         */
+        post: operations['hata___emoji-portal___remote-hosts'];
+    };
+    '/hata/emoji-portal/zip-open': {
+        /**
+         * hata/emoji-portal/zip-open
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *write:admin:emoji*
+         */
+        post: operations['hata___emoji-portal___zip-open'];
+    };
+    '/hata/emoji-portal/zip-upload': {
+        /**
+         * hata/emoji-portal/zip-upload
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *write:admin:emoji*
+         */
+        post: operations['hata___emoji-portal___zip-upload'];
+    };
     '/hata/feedback/agree': {
         /**
          * hata/feedback/agree
@@ -2993,6 +3049,16 @@ export type paths = {
          */
         post: operations['hata___feedback___emoji-requests___reject'];
     };
+    '/hata/feedback/emoji-reviews': {
+        /**
+         * hata/feedback/emoji-reviews
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *write:admin*
+         */
+        post: operations['hata___feedback___emoji-reviews'];
+    };
     '/hata/feedback/issues': {
         /**
          * hata/feedback/issues
@@ -3038,6 +3104,15 @@ export type paths = {
          *     **Credential required**: *Yes* / **Permission**: *read:account*
          */
         post: operations['hata___feedback___issues___export'];
+    };
+    '/hata/feedback/issues/export-count': {
+        /**
+         * hata/feedback/issues/export-count
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:account*
+         */
+        post: operations['hata___feedback___issues___export-count'];
     };
     '/hata/feedback/issues/show': {
         /**
@@ -3127,7 +3202,8 @@ export type paths = {
          * hata/feedback/projects/delete
          * @description No description provided.
          *
-         *     **Credential required**: *Yes* / **Permission**: *write:account*
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *write:admin*
          */
         post: operations['hata___feedback___projects___delete'];
     };
@@ -3136,7 +3212,8 @@ export type paths = {
          * hata/feedback/projects/update
          * @description No description provided.
          *
-         *     **Credential required**: *Yes* / **Permission**: *write:account*
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *write:admin*
          */
         post: operations['hata___feedback___projects___update'];
     };
@@ -6732,7 +6809,7 @@ export type components = {
             unlockedAt: number;
         };
         /** @enum {string} */
-        AchievementName: 'notes1' | 'notes10' | 'notes100' | 'notes500' | 'notes1000' | 'notes5000' | 'notes10000' | 'notes20000' | 'notes30000' | 'notes40000' | 'notes50000' | 'notes60000' | 'notes70000' | 'notes80000' | 'notes90000' | 'notes100000' | 'login3' | 'login7' | 'login15' | 'login30' | 'login60' | 'login100' | 'login200' | 'login300' | 'login400' | 'login500' | 'login600' | 'login700' | 'login800' | 'login900' | 'login1000' | 'passedSinceAccountCreated1' | 'passedSinceAccountCreated2' | 'passedSinceAccountCreated3' | 'loggedInOnBirthday' | 'loggedInOnNewYearsDay' | 'noteClipped1' | 'noteFavorited1' | 'myNoteFavorited1' | 'profileFilled' | 'markedAsCat' | 'following1' | 'following10' | 'following50' | 'following100' | 'following300' | 'followers1' | 'followers10' | 'followers50' | 'followers100' | 'followers300' | 'followers500' | 'followers1000' | 'collectAchievements30' | 'viewAchievements3min' | 'iLoveCherryPick' | 'foundTreasure' | 'client30min' | 'client60min' | 'noteDeletedWithin1min' | 'postedAtLateNight' | 'postedAt0min0sec' | 'selfQuote' | 'htl20npm' | 'viewInstanceChart' | 'outputHelloWorldOnScratchpad' | 'open3windows' | 'driveFolderCircularReference' | 'reactWithoutRead' | 'clickedClickHere' | 'justPlainLucky' | 'setNameToSyuilo' | 'setNameToNoriDev' | 'setNameToHatacha' | 'cookieClicked' | 'brainDiver' | 'smashTestNotificationButton' | 'tutorialCompleted' | 'bubbleGameExplodingHead' | 'bubbleGameDoubleExplodingHead' | 'hatasabaDeckTutorial' | 'welcomeToHatask' | 'welcomeToHatady' | 'hataSideStudioPioneer' | 'hatacordingUiTutorial' | 'utageSuccess10' | 'utageSuccess20' | 'utageSuccess30' | 'utageSuccess40' | 'utageSuccess50' | 'utageSuccess60' | 'utageSuccess70' | 'utageSuccess80' | 'utageSuccess90' | 'utageSuccess100' | 'utageInterruption10' | 'utageInterruption20' | 'utageInterruption30' | 'utageInterruption40' | 'utageInterruption50' | 'utageInterruption60' | 'utageInterruption70' | 'utageInterruption80' | 'utageInterruption90' | 'utageInterruption100' | 'utageInterruptionWithin5Seconds' | 'emojiRequested' | 'noteCharmSet' | 'ltlPunchVictory' | 'ltlPunchDefeat';
+        AchievementName: 'notes1' | 'notes10' | 'notes100' | 'notes500' | 'notes1000' | 'notes5000' | 'notes10000' | 'notes20000' | 'notes30000' | 'notes40000' | 'notes50000' | 'notes60000' | 'notes70000' | 'notes80000' | 'notes90000' | 'notes100000' | 'login3' | 'login7' | 'login15' | 'login30' | 'login60' | 'login100' | 'login200' | 'login300' | 'login400' | 'login500' | 'login600' | 'login700' | 'login800' | 'login900' | 'login1000' | 'passedSinceAccountCreated1' | 'passedSinceAccountCreated2' | 'passedSinceAccountCreated3' | 'loggedInOnBirthday' | 'loggedInOnNewYearsDay' | 'noteClipped1' | 'noteFavorited1' | 'myNoteFavorited1' | 'profileFilled' | 'markedAsCat' | 'following1' | 'following10' | 'following50' | 'following100' | 'following300' | 'followers1' | 'followers10' | 'followers50' | 'followers100' | 'followers300' | 'followers500' | 'followers1000' | 'collectAchievements30' | 'viewAchievements3min' | 'iLoveCherryPick' | 'foundTreasure' | 'client30min' | 'client60min' | 'noteDeletedWithin1min' | 'postedAtLateNight' | 'postedAt0min0sec' | 'selfQuote' | 'htl20npm' | 'viewInstanceChart' | 'outputHelloWorldOnScratchpad' | 'open3windows' | 'driveFolderCircularReference' | 'reactWithoutRead' | 'clickedClickHere' | 'justPlainLucky' | 'setNameToSyuilo' | 'setNameToNoriDev' | 'setNameToHatacha' | 'cookieClicked' | 'brainDiver' | 'smashTestNotificationButton' | 'tutorialCompleted' | 'bubbleGameExplodingHead' | 'bubbleGameDoubleExplodingHead' | 'hatasabaDeckTutorial' | 'welcomeToHatask' | 'welcomeToHatady' | 'hataSideStudioPioneer' | 'hatacordingUiTutorial' | 'hataskDogMach' | 'utageSuccess10' | 'utageSuccess20' | 'utageSuccess30' | 'utageSuccess40' | 'utageSuccess50' | 'utageSuccess60' | 'utageSuccess70' | 'utageSuccess80' | 'utageSuccess90' | 'utageSuccess100' | 'utageInterruption10' | 'utageInterruption20' | 'utageInterruption30' | 'utageInterruption40' | 'utageInterruption50' | 'utageInterruption60' | 'utageInterruption70' | 'utageInterruption80' | 'utageInterruption90' | 'utageInterruption100' | 'utageInterruptionWithin5Seconds' | 'emojiRequested' | 'noteCharmSet' | 'ltlPunchVictory' | 'ltlPunchDefeat';
         Ad: {
             /**
              * Format: id
@@ -13285,6 +13362,25 @@ export interface operations {
                             /** @enum {string} */
                             audience: 'all' | 'new';
                         }[];
+                        apps: {
+                            id: string;
+                            /** @enum {string} */
+                            app: 'hatask.todo' | 'hatask.cal' | 'hatask.mood' | 'hatask.meal' | 'hatask.garden' | 'hatask.recipe' | 'hatask.emotion-analysis' | 'hatask.earthquake' | 'hatask.mascot' | 'hatask.side-studio' | 'hatady.home' | 'hatafeed.home';
+                            text: string;
+                            /** @enum {string} */
+                            color: 'green' | 'purple' | 'red' | 'blue' | 'brown' | 'ink';
+                            /** @enum {string} */
+                            shape: 'circle' | 'rounded' | 'triangle' | 'wave';
+                        }[];
+                        support: {
+                            visible: boolean;
+                            community: {
+                                label: string;
+                                url: string;
+                            }[];
+                            showStatus: boolean;
+                            benefitsButton: boolean;
+                        };
                     };
                 };
             };
@@ -13381,6 +13477,25 @@ export interface operations {
                             /** @enum {string} */
                             audience: 'all' | 'new';
                         }[];
+                        apps?: {
+                            id: string;
+                            /** @enum {string} */
+                            app: 'hatask.todo' | 'hatask.cal' | 'hatask.mood' | 'hatask.meal' | 'hatask.garden' | 'hatask.recipe' | 'hatask.emotion-analysis' | 'hatask.earthquake' | 'hatask.mascot' | 'hatask.side-studio' | 'hatady.home' | 'hatafeed.home';
+                            text: string;
+                            /** @enum {string} */
+                            color: 'green' | 'purple' | 'red' | 'blue' | 'brown' | 'ink';
+                            /** @enum {string} */
+                            shape: 'circle' | 'rounded' | 'triangle' | 'wave';
+                        }[];
+                        support?: {
+                            visible: boolean;
+                            community: {
+                                label: string;
+                                url: string;
+                            }[];
+                            showStatus: boolean;
+                            benefitsButton: boolean;
+                        };
                     };
                 };
             };
@@ -13434,6 +13549,205 @@ export interface operations {
                             /** @enum {string} */
                             audience: 'all' | 'new';
                         }[];
+                        apps: {
+                            id: string;
+                            /** @enum {string} */
+                            app: 'hatask.todo' | 'hatask.cal' | 'hatask.mood' | 'hatask.meal' | 'hatask.garden' | 'hatask.recipe' | 'hatask.emotion-analysis' | 'hatask.earthquake' | 'hatask.mascot' | 'hatask.side-studio' | 'hatady.home' | 'hatafeed.home';
+                            text: string;
+                            /** @enum {string} */
+                            color: 'green' | 'purple' | 'red' | 'blue' | 'brown' | 'ink';
+                            /** @enum {string} */
+                            shape: 'circle' | 'rounded' | 'triangle' | 'wave';
+                        }[];
+                        support: {
+                            visible: boolean;
+                            community: {
+                                label: string;
+                                url: string;
+                            }[];
+                            showStatus: boolean;
+                            benefitsButton: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    admin___hatask___flowers___festival___show: {
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        id: string;
+                        /** @enum {string} */
+                        season: 'spring' | 'summer' | 'autumn' | 'winter';
+                        goal: number;
+                        total: number;
+                        /** Format: date-time */
+                        startsAt: string;
+                        /** Format: date-time */
+                        endsAt: string;
+                        /** Format: date-time */
+                        bloomedAt: string | null;
+                        boost: {
+                            multiplier: number;
+                            startsAt: string;
+                            endsAt: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'admin___hatask___flowers___festival___update-boost': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    festivalId: string;
+                    boost: {
+                        multiplier: number;
+                        startsAt: string;
+                        endsAt: string;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        id: string;
+                        /** @enum {string} */
+                        season: 'spring' | 'summer' | 'autumn' | 'winter';
+                        goal: number;
+                        total: number;
+                        /** Format: date-time */
+                        startsAt: string;
+                        /** Format: date-time */
+                        endsAt: string;
+                        /** Format: date-time */
+                        bloomedAt: string | null;
+                        boost: {
+                            multiplier: number;
+                            startsAt: string;
+                            endsAt: string;
+                        } | null;
                     };
                 };
             };
@@ -14951,7 +15265,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                     /** @enum {string} */
                     state: '*' | 'completed' | 'wait' | 'active' | 'paused' | 'prioritized' | 'delayed' | 'failed';
                 };
@@ -15138,7 +15452,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                     state: ('active' | 'wait' | 'delayed' | 'completed' | 'failed')[];
                     search?: string;
                 };
@@ -15206,7 +15520,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                 };
             };
         };
@@ -15269,7 +15583,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                 };
             };
         };
@@ -15332,7 +15646,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                 };
             };
         };
@@ -15345,7 +15659,7 @@ export interface operations {
                 content: {
                     'application/json': {
                         /** @enum {string} */
-                        name: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                        name: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                         qualifiedName: string;
                         counts: {
                             [key: string]: number;
@@ -15435,7 +15749,7 @@ export interface operations {
                 content: {
                     'application/json': {
                         /** @enum {string} */
-                        name: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                        name: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                         counts: {
                             [key: string]: number;
                         };
@@ -15499,7 +15813,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                     jobId: string;
                 };
             };
@@ -15563,7 +15877,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                 };
             };
         };
@@ -15626,7 +15940,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                     jobId: string;
                 };
             };
@@ -15690,7 +16004,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                     jobId: string;
                 };
             };
@@ -15757,7 +16071,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve';
+                    queue: 'system' | 'endedPollNotification' | 'postScheduledNote' | 'deliver' | 'inbox' | 'db' | 'relationship' | 'objectStorage' | 'userWebhookDeliver' | 'systemWebhookDeliver' | 'utageResolve' | 'hataskReminder';
                     jobId: string;
                 };
             };
@@ -31601,6 +31915,388 @@ export interface operations {
             };
         };
     };
+    'hata___emoji-portal___import': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** @default null */
+                    token?: string | null;
+                    items: {
+                        key: string;
+                        zipPath?: string | null;
+                        /** Format: misskey:id */
+                        remoteEmojiId?: string | null;
+                        /** Format: misskey:id */
+                        fileId?: string | null;
+                        name: string;
+                        /** @default null */
+                        category?: string | null;
+                        /** @default [] */
+                        aliases?: string[];
+                        /** @default null */
+                        license?: string | null;
+                        /** @default false */
+                        isSensitive?: boolean;
+                        /** @default false */
+                        localOnly?: boolean;
+                        /** @default [] */
+                        roleIdsThatCanBeUsedThisEmojiAsReaction?: string[];
+                        /** @default false */
+                        overwrite?: boolean;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        key: string;
+                        ok: boolean;
+                        emojiId: string | null;
+                        error: string | null;
+                    }[];
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'hata___emoji-portal___remote-hosts': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** @default null */
+                    query?: string | null;
+                    /** @default 30 */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        host: string;
+                        count: number;
+                    }[];
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'hata___emoji-portal___zip-open': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** Format: misskey:id */
+                    fileId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        token: string;
+                        hasMeta: boolean;
+                        entries: {
+                            path: string;
+                            fileName: string;
+                            folder: string | null;
+                            image: boolean;
+                            tooLarge: boolean;
+                            type: string | null;
+                            size: number;
+                            width: number | null;
+                            height: number | null;
+                            animated: boolean;
+                            preview: string | null;
+                            hasMeta: boolean;
+                            name: string;
+                            category: string | null;
+                            aliases: string[];
+                            license: string | null;
+                            isSensitive: boolean;
+                            localOnly: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'hata___emoji-portal___zip-upload': {
+        requestBody: {
+            content: {
+                'multipart/form-data': {
+                    /**
+                     * Format: binary
+                     * @description The file contents.
+                     */
+                    file: Blob;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        token: string;
+                        hasMeta: boolean;
+                        entries: {
+                            path: string;
+                            fileName: string;
+                            folder: string | null;
+                            image: boolean;
+                            tooLarge: boolean;
+                            type: string | null;
+                            size: number;
+                            width: number | null;
+                            height: number | null;
+                            animated: boolean;
+                            preview: string | null;
+                            hasMeta: boolean;
+                            name: string;
+                            category: string | null;
+                            aliases: string[];
+                            license: string | null;
+                            isSensitive: boolean;
+                            localOnly: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
     hata___feedback___agree: {
         requestBody: {
             content: {
@@ -32898,6 +33594,8 @@ export interface operations {
                     remoteHost?: string | null;
                     /** Format: misskey:id */
                     fileId?: string | null;
+                    /** Format: misskey:id */
+                    resubmitOf?: string | null;
                 };
             };
         };
@@ -33119,6 +33817,91 @@ export interface operations {
             };
         };
     };
+    'hata___feedback___emoji-reviews': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** @enum {string|null} */
+                    result?: 'approved' | 'held' | 'rejected' | null;
+                    /** @enum {string|null} */
+                    kind?: 'add' | 'updateImage' | 'withdraw' | null;
+                    /** Format: misskey:id */
+                    reviewerId?: string | null;
+                    since?: string | null;
+                    query?: string | null;
+                    /** @default 0 */
+                    offset?: number;
+                    /** @default 30 */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': Record<string, never>;
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
     hata___feedback___issues: {
         requestBody: {
             content: {
@@ -33137,6 +33920,15 @@ export interface operations {
                      * @enum {string}
                      */
                     order?: 'pinned' | 'recent';
+                    /** @enum {string} */
+                    sort?: 'new' | 'old' | 'updated' | 'agreements' | 'comments';
+                    /** @default 0 */
+                    offset?: number;
+                    statuses?: string[];
+                    /** @enum {string|null} */
+                    assignment?: 'unassigned' | null;
+                    /** @default false */
+                    answered?: boolean;
                     /** @default 20 */
                     limit?: number;
                     /** Format: misskey:id */
@@ -33458,6 +34250,8 @@ export interface operations {
                     statuses?: ('open' | 'planned' | 'nextFixConfirmed' | 'nextFixPlanned' | 'inProgress' | 'monitoring' | 'resolved' | 'wontfix' | 'unknown' | 'closed')[];
                     categories?: ('bug' | 'improvement' | 'unresolved' | 'featureRequest' | 'adoptionRequest' | 'security' | 'betaFeature' | 'other')[];
                     /** @default true */
+                    includeClosed?: boolean;
+                    /** @default true */
                     includeDescription?: boolean;
                     /** @default true */
                     includeComments?: boolean;
@@ -33469,6 +34263,92 @@ export interface operations {
                     includeAuthors?: boolean;
                     /** @default true */
                     includeStats?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': Record<string, never>;
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'hata___feedback___issues___export-count': {
+        requestBody: {
+            content: {
+                'application/json': {
+                    /** Format: misskey:id */
+                    projectId?: string | null;
+                    numberFrom?: number;
+                    numberTo?: number;
+                    createdFrom?: string;
+                    createdTo?: string;
+                    /**
+                     * @default all
+                     * @enum {string}
+                     */
+                    closedState?: 'all' | 'open' | 'closed';
+                    statuses?: ('open' | 'planned' | 'nextFixConfirmed' | 'nextFixPlanned' | 'inProgress' | 'monitoring' | 'resolved' | 'wontfix' | 'unknown' | 'closed')[];
+                    categories?: ('bug' | 'improvement' | 'unresolved' | 'featureRequest' | 'adoptionRequest' | 'security' | 'betaFeature' | 'other')[];
                     /** @default true */
                     includeClosed?: boolean;
                 };
@@ -33481,7 +34361,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    'application/json': Record<string, never>;
+                    'application/json': {
+                        count: number;
+                    };
                 };
             };
             /** @description Client error */
@@ -33560,6 +34442,7 @@ export interface operations {
                     'application/json': {
                         issue: Record<string, never>;
                         canManage: boolean;
+                        canAssign: boolean;
                         moderators: Record<string, never>[];
                         participants: Record<string, never>[];
                     };
@@ -33631,6 +34514,10 @@ export interface operations {
                     /** Format: misskey:id */
                     createdById?: string | null;
                     query?: string | null;
+                    /** @enum {string|null} */
+                    assignment?: 'unassigned' | null;
+                    /** @default false */
+                    answered?: boolean;
                     /** @default false */
                     includeClosed?: boolean;
                 };
@@ -33714,7 +34601,7 @@ export interface operations {
                     /** @enum {string} */
                     status?: 'open' | 'planned' | 'nextFixConfirmed' | 'nextFixPlanned' | 'inProgress' | 'monitoring' | 'resolved' | 'wontfix' | 'unknown';
                     /** @enum {string} */
-                    category?: 'bug' | 'improvement' | 'unresolved' | 'featureRequest' | 'adoptionRequest' | 'security' | 'other';
+                    category?: 'bug' | 'improvement' | 'unresolved' | 'featureRequest' | 'adoptionRequest' | 'security' | 'betaFeature' | 'other';
                     /** @enum {string} */
                     priority?: 'low' | 'normal' | 'high';
                     pinned?: boolean;
@@ -34316,6 +35203,8 @@ export interface operations {
                     color?: string | null;
                     genre?: string | null;
                     suspended?: boolean;
+                    /** @enum {string} */
+                    assignPermission?: 'admin' | 'moderator';
                 };
             };
         };
@@ -40837,6 +41726,25 @@ export interface operations {
                             start: string | null;
                             end: string | null;
                         }[];
+                        apps: {
+                            id: string;
+                            /** @enum {string} */
+                            app: 'hatask.todo' | 'hatask.cal' | 'hatask.mood' | 'hatask.meal' | 'hatask.garden' | 'hatask.recipe' | 'hatask.emotion-analysis' | 'hatask.earthquake' | 'hatask.mascot' | 'hatask.side-studio' | 'hatady.home' | 'hatafeed.home';
+                            text: string;
+                            /** @enum {string} */
+                            color: 'green' | 'purple' | 'red' | 'blue' | 'brown' | 'ink';
+                            /** @enum {string} */
+                            shape: 'circle' | 'rounded' | 'triangle' | 'wave';
+                        }[];
+                        support: {
+                            visible: boolean;
+                            community: {
+                                label: string;
+                                url: string;
+                            }[];
+                            showStatus: boolean;
+                            benefitsButton: boolean;
+                        };
                     };
                 };
             };
@@ -42810,6 +43718,7 @@ export interface operations {
                     target: 'self' | 'festival';
                     requestId: string;
                     timezone?: string;
+                    festivalId?: string;
                 };
             };
         };
@@ -45201,6 +46110,7 @@ export interface operations {
                                 emoji?: string;
                                 reasons?: string[];
                                 level: number;
+                                tags?: ('sleep' | 'work' | 'study' | 'family' | 'friends' | 'health' | 'weather' | 'hobby' | 'exercise' | 'outing' | 'rest' | 'sns')[];
                             }[];
                             meals: {
                                 id: string;
@@ -45300,6 +46210,7 @@ export interface operations {
                             emoji?: string;
                             reasons?: string[];
                             level: number;
+                            tags?: ('sleep' | 'work' | 'study' | 'family' | 'friends' | 'health' | 'weather' | 'hobby' | 'exercise' | 'outing' | 'rest' | 'sns')[];
                         }[];
                         meals: {
                             id: string;
@@ -46510,7 +47421,7 @@ export interface operations {
             content: {
                 'application/json': {
                     /** @enum {string} */
-                    name: 'notes1' | 'notes10' | 'notes100' | 'notes500' | 'notes1000' | 'notes5000' | 'notes10000' | 'notes20000' | 'notes30000' | 'notes40000' | 'notes50000' | 'notes60000' | 'notes70000' | 'notes80000' | 'notes90000' | 'notes100000' | 'login3' | 'login7' | 'login15' | 'login30' | 'login60' | 'login100' | 'login200' | 'login300' | 'login400' | 'login500' | 'login600' | 'login700' | 'login800' | 'login900' | 'login1000' | 'passedSinceAccountCreated1' | 'passedSinceAccountCreated2' | 'passedSinceAccountCreated3' | 'loggedInOnBirthday' | 'loggedInOnNewYearsDay' | 'noteClipped1' | 'noteFavorited1' | 'myNoteFavorited1' | 'profileFilled' | 'markedAsCat' | 'following1' | 'following10' | 'following50' | 'following100' | 'following300' | 'followers1' | 'followers10' | 'followers50' | 'followers100' | 'followers300' | 'followers500' | 'followers1000' | 'collectAchievements30' | 'viewAchievements3min' | 'iLoveCherryPick' | 'foundTreasure' | 'client30min' | 'client60min' | 'noteDeletedWithin1min' | 'postedAtLateNight' | 'postedAt0min0sec' | 'selfQuote' | 'htl20npm' | 'viewInstanceChart' | 'outputHelloWorldOnScratchpad' | 'open3windows' | 'driveFolderCircularReference' | 'reactWithoutRead' | 'clickedClickHere' | 'justPlainLucky' | 'setNameToSyuilo' | 'setNameToNoriDev' | 'setNameToHatacha' | 'cookieClicked' | 'brainDiver' | 'smashTestNotificationButton' | 'tutorialCompleted' | 'bubbleGameExplodingHead' | 'bubbleGameDoubleExplodingHead' | 'hatasabaDeckTutorial' | 'welcomeToHatask' | 'welcomeToHatady' | 'hataSideStudioPioneer' | 'hatacordingUiTutorial';
+                    name: 'notes1' | 'notes10' | 'notes100' | 'notes500' | 'notes1000' | 'notes5000' | 'notes10000' | 'notes20000' | 'notes30000' | 'notes40000' | 'notes50000' | 'notes60000' | 'notes70000' | 'notes80000' | 'notes90000' | 'notes100000' | 'login3' | 'login7' | 'login15' | 'login30' | 'login60' | 'login100' | 'login200' | 'login300' | 'login400' | 'login500' | 'login600' | 'login700' | 'login800' | 'login900' | 'login1000' | 'passedSinceAccountCreated1' | 'passedSinceAccountCreated2' | 'passedSinceAccountCreated3' | 'loggedInOnBirthday' | 'loggedInOnNewYearsDay' | 'noteClipped1' | 'noteFavorited1' | 'myNoteFavorited1' | 'profileFilled' | 'markedAsCat' | 'following1' | 'following10' | 'following50' | 'following100' | 'following300' | 'followers1' | 'followers10' | 'followers50' | 'followers100' | 'followers300' | 'followers500' | 'followers1000' | 'collectAchievements30' | 'viewAchievements3min' | 'iLoveCherryPick' | 'foundTreasure' | 'client30min' | 'client60min' | 'noteDeletedWithin1min' | 'postedAtLateNight' | 'postedAt0min0sec' | 'selfQuote' | 'htl20npm' | 'viewInstanceChart' | 'outputHelloWorldOnScratchpad' | 'open3windows' | 'driveFolderCircularReference' | 'reactWithoutRead' | 'clickedClickHere' | 'justPlainLucky' | 'setNameToSyuilo' | 'setNameToNoriDev' | 'setNameToHatacha' | 'cookieClicked' | 'brainDiver' | 'smashTestNotificationButton' | 'tutorialCompleted' | 'bubbleGameExplodingHead' | 'bubbleGameDoubleExplodingHead' | 'hatasabaDeckTutorial' | 'welcomeToHatask' | 'welcomeToHatady' | 'hataSideStudioPioneer' | 'hatacordingUiTutorial' | 'hataskDogMach';
                 };
             };
         };

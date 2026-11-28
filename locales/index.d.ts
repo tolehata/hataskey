@@ -482,7 +482,7 @@ export interface Locale extends ILocale {
      */
     "renoteConfirm": string;
     /**
-     * この設定は「設定 → Hataskey」で変更できます。
+     * この設定は「設定 → タイムラインとノート」で変更できます。
      */
     "renoteConfirmDescription": string;
     /**
@@ -7924,6 +7924,72 @@ export interface Locale extends ILocale {
         "performers": string;
     };
     "_serverSettings": {
+        "_hataskFestivalBoost": {
+            /**
+             * 花壇の進み具合　{total} / {goal}しずく
+             */
+            "progress": ParameterizedString<"total" | "goal">;
+            /**
+             * 今季の花まつりブースト
+             */
+            "title": string;
+            /**
+             * 指定した期間中は、しずく1つで花壇の合計が倍率ぶん進みます。使うしずくは1つです。日時はこの端末の現地時間です。
+             */
+            "description": string;
+            /**
+             * 今季の開催期間　{start} ～ {end}
+             */
+            "seasonPeriod": ParameterizedString<"start" | "end">;
+            /**
+             * 設定済みのブースト　{multiplier}倍（{start} ～ {end}）
+             */
+            "schedule": ParameterizedString<"multiplier" | "start" | "end">;
+            /**
+             * 今季のブーストは未設定です。
+             */
+            "unset": string;
+            /**
+             * この花まつりの受付は終了しました。
+             */
+            "closed": string;
+            /**
+             * 倍率（2～100,000の整数）
+             */
+            "multiplier": string;
+            /**
+             * 開始日時
+             */
+            "start": string;
+            /**
+             * 終了日時
+             */
+            "end": string;
+            /**
+             * 開始日時を今にする
+             */
+            "now": string;
+            /**
+             * ブーストを解除
+             */
+            "clear": string;
+            /**
+             * 今季の設定を読み込めませんでした。
+             */
+            "loadFailed": string;
+            /**
+             * ブーストを保存できませんでした。入力内容を確認して再試行してください。
+             */
+            "saveFailed": string;
+            /**
+             * 開始と終了は今季の開催期間内に設定してください。終了は開始より後の、これからの日時を指定してください。
+             */
+            "invalidPeriod": string;
+            /**
+             * 倍率は2～100,000の整数で指定してください。
+             */
+            "invalidMultiplier": string;
+        };
         /**
          * Hataskのおはなルール
          */
@@ -8171,7 +8237,7 @@ export interface Locale extends ILocale {
          * フォロワーの移行は自動ですが、フォローの移行は手動で行う必要があります。移行前にこのアカウントでフォローエクスポートし、移行後すぐに移行先アカウントでインポートを行なってください。
          * リスト・ミュート・ブロックについても同様ですので、手動で移行する必要があります。
          *
-         * （この説明はこのサーバー（CherryPick v13.12.0以降）の仕様です。Mastodonなどの他のActivityPubソフトウェアでは挙動が異なる場合があります。）
+         * （この説明はこのサーバーの仕様です。Mastodonなどの他のActivityPubソフトウェアでは挙動が異なる場合があります。）
          */
         "moveAccountDescription": string;
         /**
@@ -9148,6 +9214,16 @@ export interface Locale extends ILocale {
                 "title": string;
                 /**
                  * 玄人仕様のUIです
+                 */
+                "description": string;
+            };
+            "_hataskDogMach": {
+                /**
+                 * 音速の犬
+                 */
+                "title": string;
+                /**
+                 * 犬がマッハになるまで逃げ切った
                  */
                 "description": string;
             };
@@ -10251,7 +10327,7 @@ export interface Locale extends ILocale {
          */
         "cheatSheet": string;
         /**
-         * MFCは、CherryPick内の様々な場所で使用できる専用のマークアップ言語です。ここでは、MFCで使用可能な構文一覧が確認できます。
+         * MFCは、Hataskey内の様々な場所で使用できる専用のマークアップ言語です。ここでは、MFCで使用可能な構文一覧が確認できます。
          */
         "intro": string;
         /**
@@ -14413,7 +14489,7 @@ export interface Locale extends ILocale {
          */
         "pleaseSelectUser": string;
         /**
-         * 例: cherrypick.example.com
+         * 例: hataskey.example.com
          */
         "serverHostPlaceholder": string;
         /**
@@ -15430,7 +15506,7 @@ export interface Locale extends ILocale {
              */
             "toggleLocalOnly": string;
             /**
-             * この機能は「設定 → Hataskey」から該当の機能を有効にすることで利用できます。
+             * この機能は「設定 → 投稿と絵文字」から該当の機能を有効にすることで利用できます。
              */
             "featureWarn": string;
             /**
@@ -15789,6 +15865,16 @@ export interface Locale extends ILocale {
                  */
                 "pageTitle": string;
             };
+        };
+        "_copyVisibility": {
+            /**
+             * 公開範囲のコピー
+             */
+            "title": string;
+            /**
+             * ノートのボタン（返信・リノート・＋など）の右端に、そのノートと同じ公開範囲・連合の有無で投稿を始めるボタンを出します。UI Sやタイムラインの投稿欄が表示されているときは、その投稿欄に反映します。「…」メニューの「公開範囲のコピー」はこの設定に関係なく使えます。
+             */
+            "settingCaption": string;
         };
         "_favoriteFolders": {
             /**
@@ -25749,7 +25835,385 @@ export interface Locale extends ILocale {
             };
         };
         "_hatask": {
+            "_moodReview": {
+                /**
+                 * 記録後にふりかえりを開く
+                 */
+                "reviewAfterSave": string;
+                /**
+                 * 時間分析の表示
+                 */
+                "timeDisplay": string;
+                /**
+                 * 月で見る
+                 */
+                "viewMonth": string;
+                /**
+                 * 年で見る
+                 */
+                "viewYear": string;
+                /**
+                 * 3件未満
+                 */
+                "fewerThanThree": string;
+                /**
+                 * 直近7日間
+                 */
+                "quickSevenDays": string;
+                /**
+                 * 日ごとの変化
+                 */
+                "quickDailyChanges": string;
+                /**
+                 * 記録
+                 */
+                "quickEntry": string;
+                /**
+                 * 記録した日 {count}日
+                 */
+                "quickRecordedDays": ParameterizedString<"count">;
+                /**
+                 * 時刻不明 {count}件
+                 */
+                "quickUntimed": ParameterizedString<"count">;
+                /**
+                 * 最多
+                 */
+                "quickTopTags": string;
+                /**
+                 * 睡眠
+                 */
+                "sleep": string;
+                /**
+                 * 仕事
+                 */
+                "work": string;
+                /**
+                 * 学校・勉強
+                 */
+                "study": string;
+                /**
+                 * 家族
+                 */
+                "family": string;
+                /**
+                 * 友だち
+                 */
+                "friends": string;
+                /**
+                 * 体調
+                 */
+                "health": string;
+                /**
+                 * 天気
+                 */
+                "weather": string;
+                /**
+                 * 趣味
+                 */
+                "hobby": string;
+                /**
+                 * 運動
+                 */
+                "exercise": string;
+                /**
+                 * 外出
+                 */
+                "outing": string;
+                /**
+                 * 休み
+                 */
+                "rest": string;
+                /**
+                 * SNS
+                 */
+                "sns": string;
+                /**
+                 * 週
+                 */
+                "week": string;
+                /**
+                 * 月
+                 */
+                "month": string;
+                /**
+                 * 年
+                 */
+                "year": string;
+                /**
+                 * 前の期間
+                 */
+                "previous": string;
+                /**
+                 * 次の期間
+                 */
+                "next": string;
+                /**
+                 * ふりかえりの期間
+                 */
+                "period": string;
+                /**
+                 * まとめ
+                 */
+                "summary": string;
+                /**
+                 * 推移
+                 */
+                "trend": string;
+                /**
+                 * いつ
+                 */
+                "when": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * ふりかえり
+                 */
+                "review": string;
+                /**
+                 * この期間のきもち
+                 */
+                "summaryTitle": string;
+                /**
+                 * きもちの内訳
+                 */
+                "distribution": string;
+                /**
+                 * {count}件の記録 · {days}日に記録
+                 */
+                "meta": ParameterizedString<"count" | "days">;
+                /**
+                 * {count}件
+                 */
+                "count": ParameterizedString<"count">;
+                /**
+                 * {count}日
+                 */
+                "days": ParameterizedString<"count">;
+                /**
+                 * 平均スコア
+                 */
+                "average": string;
+                /**
+                 * 平均スコアと傾向の言葉を表示する
+                 */
+                "scores": string;
+                /**
+                 * オフにすると、割合・件数・気づきでふりかえれます。
+                 */
+                "scoresHint": string;
+                /**
+                 * 表示の見本
+                 */
+                "preview": string;
+                /**
+                 * 前の期間より、「いい感じ」「最高！」の割合が増えました。
+                 */
+                "moreHigh": string;
+                /**
+                 * 前の期間より、「いい感じ」「最高！」の割合が少なめでした。
+                 */
+                "lessHigh": string;
+                /**
+                 * 「いい感じ」「最高！」の割合は前の期間と近い値でした。
+                 */
+                "similar": string;
+                /**
+                 * 前の期間は{count}件
+                 */
+                "comparisonSample": ParameterizedString<"count">;
+                /**
+                 * しんどい気持ちの記録が多めでした
+                 */
+                "soft1": string;
+                /**
+                 * もやもやする記録が少し多めでした
+                 */
+                "soft2": string;
+                /**
+                 * おだやかな記録が多めでした
+                 */
+                "soft3": string;
+                /**
+                 * どちらかといえば、いい感じの記録が多めでした
+                 */
+                "soft4": string;
+                /**
+                 * いい感じの記録が多めでした
+                 */
+                "soft5": string;
+                /**
+                 * 気づき
+                 */
+                "insights": string;
+                /**
+                 * 記録が少ないので、まだ傾向は出せません。
+                 */
+                "few": string;
+                /**
+                 * この期間に表示できる気づきはまだありません。
+                 */
+                "noInsights": string;
+                /**
+                 * この期間の記録はまだありません
+                 */
+                "empty": string;
+                /**
+                 * きもちを記録する
+                 */
+                "record": string;
+                /**
+                 * 時間帯
+                 */
+                "slot": string;
+                /**
+                 * 曜日
+                 */
+                "weekday": string;
+                /**
+                 * 組み合わせ
+                 */
+                "heat": string;
+                /**
+                 * 振れ幅
+                 */
+                "swing": string;
+                /**
+                 * 朝
+                 */
+                "am": string;
+                /**
+                 * 昼
+                 */
+                "midday": string;
+                /**
+                 * 夜
+                 */
+                "pm": string;
+                /**
+                 * 深夜
+                 */
+                "late": string;
+                /**
+                 * 月か年に切り替えると、曜日と時間帯の組み合わせを見られます。
+                 */
+                "heatHint": string;
+                /**
+                 * データ不足
+                 */
+                "insufficient": string;
+                /**
+                 * 曜日 × 時間帯 · 斜線は3件未満
+                 */
+                "heatCaption": string;
+                /**
+                 * 変化なし
+                 */
+                "stable": string;
+                /**
+                 * 1段階
+                 */
+                "oneStep": string;
+                /**
+                 * 2段階
+                 */
+                "twoSteps": string;
+                /**
+                 * 3段階以上
+                 */
+                "threeSteps": string;
+                /**
+                 * 1日に2件以上記録した{count}日
+                 */
+                "swingSample": ParameterizedString<"count">;
+                /**
+                 * タグ付きの記録すべて
+                 */
+                "tagBaseline": string;
+                /**
+                 * タグごとの気分
+                 */
+                "tagTitle": string;
+                /**
+                 * タグなし · {count}件
+                 */
+                "untagged": ParameterizedString<"count">;
+                /**
+                 * タグ付きの記録全体と比べています。複数タグの記録は各タグに1回ずつ含まれます。
+                 */
+                "tagExplanation": string;
+                /**
+                 * 高めの傾向
+                 */
+                "higher": string;
+                /**
+                 * 低めの傾向
+                 */
+                "lower": string;
+                /**
+                 * 差は小さめ
+                 */
+                "near": string;
+                /**
+                 * 前の期間より増加
+                 */
+                "up": string;
+                /**
+                 * 前の期間より減少
+                 */
+                "down": string;
+                /**
+                 * {high}は{low}より「いい感じ」「最高！」の割合が多めでした。
+                 */
+                "slotInsight": ParameterizedString<"high" | "low">;
+                /**
+                 * 〈{tag}〉の記録は、タグ付き全体より高めの傾向でした。
+                 */
+                "tagInsight": ParameterizedString<"tag">;
+                /**
+                 * {day}の{slot}は、「つらい」「もやもや」の割合がやや多めでした。
+                 */
+                "cellInsight": ParameterizedString<"day" | "slot">;
+                /**
+                 * 前の期間より、記録した日が{count}日増えました。
+                 */
+                "daysInsight": ParameterizedString<"count">;
+            };
             "_journal": {
+                /**
+                 * 記録の詳細を開く
+                 */
+                "openMoodDetails": string;
+                /**
+                 * 記録に戻る
+                 */
+                "backToMoodRecords": string;
+                /**
+                 * 今の気分は？
+                 */
+                "moodPrompt": string;
+                /**
+                 * きっかけタグ
+                 */
+                "moodTags": string;
+                /**
+                 * 何があった？
+                 */
+                "moodTagsPrompt": string;
+                /**
+                 * 任意・複数選べます
+                 */
+                "moodTagsHint": string;
+                /**
+                 * 前回と同じタグ
+                 */
+                "reuseMoodTags": string;
+                /**
+                 * ひとこと・きもち・タグを検索
+                 */
+                "searchMoodRecords": string;
                 /**
                  * いまのきもちを、ひと息で残そう
                  */
@@ -26845,6 +27309,92 @@ export interface Locale extends ILocale {
                  */
                 "archiveMore": string;
             };
+            "_moodTrend": {
+                /**
+                 * グラフの凡例
+                 */
+                "chartLegend": string;
+                /**
+                 * 日ごとの記録
+                 */
+                "dailyRecords": string;
+                /**
+                 * {count}件の記録から
+                 */
+                "records": ParameterizedString<"count">;
+                /**
+                 * 顔を選ぶと、時刻やひとことを読めます。
+                 */
+                "weekHint": string;
+                /**
+                 * 線は記録した日の平均を結んでいます。
+                 */
+                "weekLine": string;
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * 日付を選ぶと、その日の記録が開きます。
+                 */
+                "dayHint": string;
+                /**
+                 * 気分の流れ
+                 */
+                "flow": string;
+                /**
+                 * その日の平均
+                 */
+                "dailyAverage": string;
+                /**
+                 * 7日間の移動平均
+                 */
+                "rollingAverage": string;
+                /**
+                 * 点はその日の平均、線は当日までの7日間に記録したきもちの平均です。
+                 */
+                "lineHint": string;
+                /**
+                 * 記録が少ないので、まだ傾向は出せません。
+                 */
+                "fewRecords": string;
+                /**
+                 * 1年の色
+                 */
+                "yearColors": string;
+                /**
+                 * 月を選ぶと、その月のふりかえりへ移ります。
+                 */
+                "monthHint": string;
+                /**
+                 * 月ごとの割合
+                 */
+                "monthShares": string;
+                /**
+                 * 表で見る
+                 */
+                "table": string;
+                /**
+                 * 日付
+                 */
+                "day": string;
+                /**
+                 * 件数
+                 */
+                "count": string;
+                /**
+                 * 「{level}」付近
+                 */
+                "near": ParameterizedString<"level">;
+                /**
+                 * 記録なし
+                 */
+                "noEntry": string;
+                /**
+                 * 月
+                 */
+                "month": string;
+            };
             "_settings": {
                 /**
                  * Hatask の設定
@@ -26950,6 +27500,36 @@ export interface Locale extends ILocale {
                  * リマインド通知
                  */
                 "reminderNotification": string;
+                /**
+                 * 予定とToDoの通知
+                 */
+                "planReminder": string;
+                /**
+                 * 予定の通知は、予定ごとに選んだタイミングで届きます。
+                 * Hataskを開いていなくても届きます。
+                 */
+                "planReminderDescription": string;
+                /**
+                 * ToDoの期日を通知する
+                 */
+                "todoReminderToggle": string;
+                /**
+                 * 時刻のあるToDoはその時刻に、時刻のないToDoは当日の朝9時にまとめて通知します。
+                 */
+                "todoReminderDescription": string;
+                /**
+                 * 参加する共有予定を通知する
+                 */
+                "rsvpReminderToggle": string;
+                /**
+                 * 「参加」と答えた予定を、1日前と30分前に通知します。時刻は主催者の地域が基準です。
+                 * 終日の予定は、前日の9時と当日の8時30分に届きます。
+                 */
+                "rsvpReminderDescription": string;
+                /**
+                 * この地域の時刻をもとに通知します。きもち記録のリマインドと共通です。
+                 */
+                "planReminderTimeZoneDescription": string;
                 /**
                  * 選んだ時刻になっても、その日のきもちをまだ記録していなければ通知します。
                  * 3日ほど記録がないと、最後のお知らせを送って通知を休止します。きもちを記録すると再開します。
@@ -28997,9 +29577,41 @@ export interface Locale extends ILocale {
                  */
                 "rsvpSummary": ParameterizedString<"going" | "maybe" | "declined">;
                 /**
-                 * {timing}です（{start}〜{end}）
+                 * {start}〜{end}
                  */
-                "eventReminderBody": ParameterizedString<"timing" | "start" | "end">;
+                "reminderTimeRange": ParameterizedString<"start" | "end">;
+                /**
+                 * {timing}です（{range}）
+                 */
+                "reminderEvent": ParameterizedString<"timing" | "range">;
+                /**
+                 * {date}（{range}）の予定です
+                 */
+                "reminderEventLate": ParameterizedString<"date" | "range">;
+                /**
+                 * 予定の通知が{n}件あります
+                 */
+                "reminderEventBatchTitle": ParameterizedString<"n">;
+                /**
+                 * Hataskのカレンダーで確認できます
+                 */
+                "reminderEventBatchBody": string;
+                /**
+                 * ToDoの期日です（{time}）
+                 */
+                "reminderTodo": ParameterizedString<"time">;
+                /**
+                 * 今日が期日のToDoが{n}件あります
+                 */
+                "reminderTodoDayTitle": ParameterizedString<"n">;
+                /**
+                 * ToDoの通知が{n}件あります
+                 */
+                "reminderTodoBatchTitle": ParameterizedString<"n">;
+                /**
+                 * HataskのToDoで確認できます
+                 */
+                "reminderTodoBatchBody": string;
                 /**
                  * 📩 **参加確認のお知らせ**
                  *
@@ -29224,6 +29836,46 @@ export interface Locale extends ILocale {
                  */
                 "label": string;
                 /**
+                 * 花まつりのしくみ
+                 */
+                "help": string;
+                /**
+                 * 満開にするには
+                 */
+                "goalHeading": string;
+                /**
+                 * じょうろで「みんなの花壇」を選んで注ぎます。{date}の締切までに、みんなで合計{goal}しずくに達すると満開です。ブースト期間中は、花壇に注いだ分だけ表示の倍率で数えます。
+                 */
+                "goalHelp": ParameterizedString<"date" | "goal">;
+                /**
+                 * 満開の特典
+                 */
+                "rewardHeading": string;
+                /**
+                 * その回の花壇に1しずく以上注いだ人は、限定の「月見草」の種を1つもらえます。今のお花を収穫すると、受け取った順に育ちます。
+                 */
+                "rewardHelp": string;
+                /**
+                 * 目標に届かなかったら
+                 */
+                "carryHeading": string;
+                /**
+                 * その回の種はもらえません。花壇に注いだしずくは戻らず、次の季節は0から始まります。手元のしずくと獲得済みの種は残ります。
+                 */
+                "carryHelp": string;
+                /**
+                 * {multiplier}倍ブースト予定 · {start}から{end}まで
+                 */
+                "boostScheduled": ParameterizedString<"multiplier" | "start" | "end">;
+                /**
+                 * ブースト中 · {end}まで、花壇に注いだ1しずくを{multiplier}しずく分として数えます。
+                 */
+                "boostActive": ParameterizedString<"end" | "multiplier">;
+                /**
+                 * ブースト中 · 手持ちの1しずくで花壇は最大{multiplier}しずく分進みます。目標に届くと満開です。
+                 */
+                "waterBoost": ParameterizedString<"multiplier">;
+                /**
                  * 満開になりました
                  */
                 "fullBloom": string;
@@ -29317,6 +29969,10 @@ export interface Locale extends ILocale {
                  * みんなの花壇にしずくを注ぎました
                  */
                 "wateredGarden": string;
+                /**
+                 * この花まつりの受付は終了しました。手持ちのしずくはそのままです。
+                 */
+                "festivalClosed": string;
                 /**
                  * 水やりを確認できませんでした · もう一度お試しください
                  */
@@ -32416,6 +33072,10 @@ export interface Locale extends ILocale {
                  */
                 "noProjectDescription": string;
                 /**
+                 * プロジェクトがありません
+                 */
+                "noProjects": string;
+                /**
                  * プロジェクトを削除
                  */
                 "deleteProjectTitle": string;
@@ -33439,7 +34099,7 @@ export interface Locale extends ILocale {
                  */
                 "header": string;
                 /**
-                 * 「近々の修正・改善予定」として一覧の上部とサイドバーに掲示されます。
+                 * 「近々の修正・改善予定」としてロードマップに掲示されます。
                  */
                 "lead": string;
                 /**
@@ -33833,9 +34493,17 @@ export interface Locale extends ILocale {
                  */
                 "howToUse": string;
                 /**
+                 * 使い方
+                 */
+                "howToUseShort": string;
+                /**
                  * 新しくなったHataFeed
                  */
                 "whatIsNew": string;
+                /**
+                 * 新しいところ
+                 */
+                "whatIsNewShort": string;
                 /**
                  * ライト
                  */
@@ -34384,70 +35052,51 @@ export interface Locale extends ILocale {
                 "refreshed": string;
             };
             "_tutorial": {
+                /**
+                 * HataFeed v3 の使い方
+                 */
+                "title": string;
+                /**
+                 * 新しくなった HataFeed v3
+                 */
+                "updatedTitle": string;
+                /**
+                 * HataFeed を使う
+                 */
+                "finish": string;
+                /**
+                 * HataFeed v3 を使う
+                 */
+                "updatedFinish": string;
                 "initial": {
-                    "settings": {
-                        /**
-                         * 設定
-                         */
-                        "label": string;
-                        /**
-                         * 使い方は、設定からいつでも
-                         */
-                        "title": string;
-                        /**
-                         * 右上の歯車から、テーマや背景を変更できます
-                         */
-                        "description": string;
-                        /**
-                         * この案内も、設定の「チュートリアル」から見直せます
-                         */
-                        "note": string;
-                        /**
-                         * HataFeedの設定。テーマ、プロジェクト、チュートリアルの入口が並ぶ見本
-                         */
-                        "figure": string;
-                    };
-                    "admin": {
-                        /**
-                         * 申請管理
-                         */
-                        "label": string;
-                        /**
-                         * 申請を、一件ずつ確認
-                         */
-                        "title": string;
-                        /**
-                         * 「申請管理」では、画像やライセンスを確認して承認・保留・リジェクトを選びます
-                         */
-                        "description": string;
-                        /**
-                         * 「未処理を連続確認」から、次の申請へ進めます
-                         */
-                        "note": string;
-                        /**
-                         * スタッフ向けの申請管理。未処理の申請を選び、保留、リジェクト、承認を選ぶ見本
-                         */
-                        "figure": string;
-                    };
                     "home": {
                         /**
                          * ホーム
                          */
                         "label": string;
                         /**
-                         * 不具合の報告や、機能の要望に
+                         * HataFeed v3 へ
+                         * ようこそ
                          */
                         "title": string;
                         /**
-                         * HataFeedでは、不具合や要望をイシューとして投稿できます
+                         * 不具合や要望を伝えたり、使いたい絵文字を申請したりできます
                          */
                         "description": string;
                         /**
-                         * ホームには、改善予定や自分の絵文字申請の状況がまとまっています
+                         * 不具合や要望を伝えたり、カスタム絵文字を追加したりできます
+                         */
+                        "descriptionManage": string;
+                        /**
+                         * 対応が必要なことや最近の動きは、ホームに並びます
                          */
                         "note": string;
                         /**
-                         * HataFeedのホーム。改善予定、自分の絵文字申請、最近の動きとイシューが並ぶ見本
+                         * 上の2つのタブで、イシューと絵文字を切り替えます
+                         */
+                        "notePhone": string;
+                        /**
+                         * HataFeed のホームの見本。対応が必要なこと、やれること、軌跡、イシュー、最近の動きが並ぶ
                          */
                         "figure": string;
                     };
@@ -34457,19 +35106,27 @@ export interface Locale extends ILocale {
                          */
                         "label": string;
                         /**
-                         * 作成は、上の「＋」から
+                         * はじめるときは「＋」から
                          */
                         "title": string;
                         /**
-                         * 「＋」を押すと、絵文字申請とイシュー作成を選べます
+                         * 不具合や要望の報告も、絵文字の申請もここから選べます
                          */
                         "description": string;
                         /**
-                         * 隣のプロジェクトを確認してから、報告先を選びましょう
+                         * 不具合や要望の報告も、絵文字の追加もここから選べます
+                         */
+                        "descriptionManage": string;
+                        /**
+                         * 送り先のプロジェクトは、左上の旗から切り替えます
                          */
                         "note": string;
                         /**
-                         * 上部のプラスを開いたメニュー。絵文字申請と新規イシューが並び、隣にプロジェクトがある見本
+                         * 送り先のプロジェクトは、上の「HataFeed」を押して切り替えます
+                         */
+                        "notePhone": string;
+                        /**
+                         * 「＋」を開いたメニューの見本。報告や絵文字の項目と、ほかのアプリへの入口が並ぶ
                          */
                         "figure": string;
                     };
@@ -34479,26 +35136,26 @@ export interface Locale extends ILocale {
                          */
                         "label": string;
                         /**
-                         * 同じ報告があるか、探してみよう
+                         * 同じ報告があるか、
+                         * 探してみよう
                          */
                         "title": string;
                         /**
-                         * 「イシュー」で検索すると、投稿や会話を探せます
+                         * 状態やカテゴリ、言葉でしぼり込めます
                          */
                         "description": string;
                         /**
-                         * 既にある報告にはコメントを追加できます
-                         * 詳細から一覧へは「←」で戻れます
+                         * 見つかったら、いいねやコメントで参加できます
                          */
                         "note": string;
                         /**
-                         * イシュー一覧の検索と詳細の見本。検索欄、対応状況、コメントと一覧に戻る矢印がある
+                         * イシューを言葉で探した見本。見つかった一覧と、選んだイシューの進みぐあいが出る
                          */
                         "figure": string;
                     };
                     "emoji": {
                         /**
-                         * 絵文字申請
+                         * 絵文字
                          */
                         "label": string;
                         /**
@@ -34506,445 +35163,338 @@ export interface Locale extends ILocale {
                          */
                         "title": string;
                         /**
-                         * 自分の画像か、ほかのサーバーの絵文字を選び、名前やライセンスを入力します
+                         * 画像を選び、名前と出典を書いて送ります
                          */
                         "description": string;
                         /**
-                         * 結果とスタッフからのコメントは、ホームの申請履歴で確認できます
+                         * 確認中や登録済みなどのようすは、絵文字のタブで見られます
                          */
                         "note": string;
                         /**
-                         * 絵文字申請の見本。自分の画像とリモート絵文字の入口、名前とライセンス、申請状況がある
+                         * 絵文字の申請の見本。選択、名前と分類、出典、最終確認の順に進む
                          */
                         "figure": string;
                     };
-                    "roadmap": {
+                    "emojiManage": {
                         /**
-                         * 改善予定とベータ
+                         * 絵文字
                          */
                         "label": string;
                         /**
-                         * これからの予定も、ここで
+                         * 絵文字の追加も管理も、
+                         * ポータルで
                          */
                         "title": string;
                         /**
-                         * 「ロードマップ」には、修正や改善の予定が並びます
+                         * 画像や ZIP から、申請なしで追加できます
                          */
                         "description": string;
                         /**
-                         * 試験中の機能は「ベータ」タブから使えます
+                         * 登録済みの絵文字は、絵文字のタブの「ポータル」で直せます
                          */
                         "note": string;
                         /**
-                         * ロードマップの改善予定と、ベータ機能へのタブの見本
+                         * 登録済みの絵文字は、絵文字のタブの「カスタム絵文字ポータル」で直せます
+                         */
+                        "notePhone": string;
+                        /**
+                         * カスタム絵文字ポータルの見本。カテゴリ、絵文字の一覧、編集の欄が並ぶ
                          */
                         "figure": string;
                     };
-                };
-                "update": {
-                    "home": {
+                    "news": {
                         /**
-                         * 新しいホーム
+                         * お知らせと予定
                          */
                         "label": string;
                         /**
-                         * 状況をまとめて
-                         * 見られるホームに
+                         * 返事も予定も、
+                         * 見のがさない
                          */
                         "title": string;
                         /**
-                         * 改善予定、絵文字申請、最近の動きがホームにまとまりました
+                         * 届いた返事は、ベルの「HataFeed」にまとまります
                          */
                         "description": string;
                         /**
-                         * イシューの全件表示や検索は、上の「イシュー」タブへ
+                         * これからの予定は「ロードマップ」、試せる機能は「ベータ」へ
                          */
                         "note": string;
                         /**
-                         * 刷新されたHataFeedのホーム。概要のカードと上部のタブで画面を切り替える見本
-                         */
-                        "figure": string;
-                    };
-                    "create": {
-                        /**
-                         * 作成と下書き
-                         */
-                        "label": string;
-                        /**
-                         * 作成ボタンは「＋」にまとまりました
-                         */
-                        "title": string;
-                        /**
-                         * 「＋」から、イシュー作成と絵文字申請を選びます
-                         * 隣のプロジェクトは、全タブ共通です
-                         */
-                        "description": string;
-                        /**
-                         * 入力途中で閉じるときは、端末に下書きを残すか選べます
-                         */
-                        "note": string;
-                        /**
-                         * プラスの作成メニューと下書き保存確認の見本。保存して閉じる、保存せず閉じる、編集に戻るを選べる
-                         */
-                        "figure": string;
-                    };
-                    "notifications": {
-                        /**
-                         * 通知
-                         */
-                        "label": string;
-                        /**
-                         * 通知と操作の結果は、上部に
-                         */
-                        "title": string;
-                        /**
-                         * HataFeedの通知一覧はベルから開きます
-                         * 既読ボタンの隣で、種類を絞り込めます
-                         */
-                        "description": string;
-                        /**
-                         * 保存や更新の結果は、上部のナビバーに表示されます
-                         */
-                        "note": string;
-                        /**
-                         * 上部ナビバーの更新メッセージとHataFeedの通知一覧。既読とフィルターボタンが隣り合う見本
-                         */
-                        "figure": string;
-                    };
-                    "emoji": {
-                        /**
-                         * 申請の結果は、ホームから
-                         */
-                        "title": string;
-                        /**
-                         * 「あなたの絵文字申請」から、申請の状態やスタッフのコメントを確認できます
-                         */
-                        "description": string;
-                        /**
-                         * 新しい申請は「＋」へ
-                         * 画像の選択から、順番に進めます
-                         */
-                        "note": string;
-                        /**
-                         * 新しい絵文字申請画面と、ホームに表示された申請履歴の見本
+                         * HataFeed の通知と、ロードマップの予定の見本
                          */
                         "figure": string;
                     };
                     "settings": {
                         /**
-                         * テーマも、プロジェクトも設定へ
+                         * 設定
+                         */
+                        "label": string;
+                        /**
+                         * 色は、Hatask とおそろい
                          */
                         "title": string;
                         /**
-                         * 設定は、右上の歯車から開きます
-                         * テーマ、プロジェクトの編集、エクスポートをここにまとめました
+                         * テーマは、Hatask の設定で選びます
                          */
                         "description": string;
                         /**
-                         * 編集やエクスポートは、権限がある場合に表示されます
-                         * チュートリアルもここから見直せます
+                         * この案内は、HataFeed の設定からいつでも見直せます
                          */
                         "note": string;
+                        /**
+                         * HataFeed の設定の見本。テーマ、プロジェクト、チュートリアルが並ぶ
+                         */
+                        "figure": string;
+                    };
+                    "admin": {
+                        /**
+                         * モデレーター
+                         */
+                        "label": string;
+                        /**
+                         * 審査も管理も、
+                         * 「＋」から
+                         */
+                        "title": string;
+                        /**
+                         * 絵文字の審査とイシューの管理は、「＋」から開きます
+                         */
+                        "description": string;
+                        /**
+                         * 保留にすると、直した内容を残したまま次へ進めます
+                         */
+                        "note": string;
+                        /**
+                         * 絵文字の審査の見本。明るい背景と暗い背景で絵文字を見比べて、承認・保留・リジェクトを選ぶ
+                         */
+                        "figure": string;
                     };
                 };
-                /**
-                 * HataFeedの使い方
-                 */
-                "title": string;
-                /**
-                 * 新しくなったHataFeed
-                 */
-                "updatedTitle": string;
-                /**
-                 * HataFeedを使う
-                 */
-                "finish": string;
-            };
-            "_tutorialExample": {
-                /**
-                 * 絵文字申請
-                 */
-                "emojiRequest": string;
-                /**
-                 * 新規イシュー
-                 */
-                "newIssue": string;
-                /**
-                 * ホーム
-                 */
-                "home": string;
-                /**
-                 * イシュー
-                 */
-                "issues": string;
-                /**
-                 * ロードマップ
-                 */
-                "roadmap": string;
-                /**
-                 * 申請管理
-                 */
-                "requestManagement": string;
-                /**
-                 * 更新しました
-                 */
-                "updated": string;
-                /**
-                 * 近々の修正・改善予定
-                 */
-                "upcomingPlans": string;
-                /**
-                 * カレンダーの予定を見やすく
-                 */
-                "calendarImprovement": string;
-                /**
-                 * 対応中
-                 */
-                "inProgress": string;
-                /**
-                 * イシュー検索の改善
-                 */
-                "issueSearchImprovement": string;
-                /**
-                 * 対応予定
-                 */
-                "planned": string;
-                /**
-                 * あなたの絵文字申請
-                 */
-                "yourEmojiRequests": string;
-                /**
-                 * 未処理
-                 */
-                "pending": string;
-                /**
-                 * 承認済み
-                 */
-                "approved": string;
-                /**
-                 * 一覧を見る →
-                 */
-                "viewList": string;
-                /**
-                 * 予定が重なって表示される
-                 */
-                "overlapIssue": string;
-                /**
-                 * 不具合 · 対応中
-                 */
-                "bugInProgress": string;
-                /**
-                 * 本棚の絞り込み条件を覚えてほしい
-                 */
-                "rememberBookFilters": string;
-                /**
-                 * 機能要望 · 受付中
-                 */
-                "featureOpen": string;
-                /**
-                 * ① 種類 · ② 内容 · ③ 確認
-                 */
-                "issueSteps": string;
-                /**
-                 * 不具合
-                 */
-                "bug": string;
-                /**
-                 * 機能要望
-                 */
-                "featureRequest": string;
-                /**
-                 * 未解決
-                 */
-                "unresolved": string;
-                /**
-                 * その他
-                 */
-                "other": string;
-                /**
-                 * 入力した内容をどうする？
-                 */
-                "draftQuestion": string;
-                /**
-                 * 編集中の内容は、このウィンドウに残っています
-                 */
-                "draftHint": string;
-                /**
-                 * 端末に下書きを保存して閉じる
-                 */
-                "saveDraft": string;
-                /**
-                 * 保存せず閉じる
-                 */
-                "discardDraft": string;
-                /**
-                 * 編集に戻る
-                 */
-                "returnToEdit": string;
-                /**
-                 * カレンダー
-                 */
-                "calendar": string;
-                /**
-                 * 受付中
-                 */
-                "open": string;
-                /**
-                 * カテゴリ⌄
-                 */
-                "category": string;
-                /**
-                 * ステータス⌄
-                 */
-                "status": string;
-                /**
-                 * 小さなウィンドウで予定が重なります
-                 */
-                "overlapDetail": string;
-                /**
-                 * 私の端末でも同じ状態でした
-                 */
-                "overlapComment": string;
-                /**
-                 * 絵文字を申請
-                 */
-                "requestEmoji": string;
-                /**
-                 * ① 画像 ·  ② 申請内容
-                 */
-                "emojiSteps": string;
-                /**
-                 * 自分の画像から
-                 */
-                "ownImage": string;
-                /**
-                 * リモート絵文字から
-                 */
-                "remoteEmoji": string;
-                /**
-                 * 絵文字名
-                 */
-                "emojiName": string;
-                /**
-                 * ライセンス
-                 */
-                "license": string;
-                /**
-                 * 自作・再配布可
-                 */
-                "selfMadeLicense": string;
-                /**
-                 * 利用条件を確認しました
-                 */
-                "licenseChecked": string;
-                /**
-                 * ベータ機能
-                 */
-                "betaFeatures": string;
-                /**
-                 * 投稿前カウントダウン
-                 */
-                "postCountdown": string;
-                /**
-                 * 通知
-                 */
-                "notifications": string;
-                /**
-                 * イシューにコメントが届きました
-                 */
-                "commentReceived": string;
-                /**
-                 * 確認できました
-                 */
-                "confirmed": string;
-                /**
-                 * 絵文字が承認されました
-                 */
-                "emojiApproved": string;
-                /**
-                 * 絵文字の申請管理
-                 */
-                "emojiManagement": string;
-                /**
-                 * 保留中
-                 */
-                "held": string;
-                /**
-                 * 確認
-                 */
-                "review": string;
-                /**
-                 * 絵文字の申請を確認
-                 */
-                "reviewEmoji": string;
-                /**
-                 * ライセンス：自作・再配布可
-                 */
-                "licenseSample": string;
-                /**
-                 * 保留
-                 */
-                "hold": string;
-                /**
-                 * リジェクト
-                 */
-                "reject": string;
-                /**
-                 * 承認して次へ
-                 */
-                "approveNext": string;
-                /**
-                 * HataFeed の設定
-                 */
-                "settings": string;
-                /**
-                 * テーマ
-                 */
-                "theme": string;
-                /**
-                 * ライト
-                 */
-                "light": string;
-                /**
-                 * ダーク
-                 */
-                "dark": string;
-                /**
-                 * ペーパー
-                 */
-                "paper": string;
-                /**
-                 * エスプレッソ
-                 */
-                "espresso": string;
-                /**
-                 * プロジェクト
-                 */
-                "project": string;
-                /**
-                 * エクスポート
-                 */
-                "export": string;
-                /**
-                 * プロジェクトを編集
-                 */
-                "editProject": string;
-                /**
-                 * 権限がある場合に表示
-                 */
-                "permissionOnly": string;
-                /**
-                 * チュートリアル
-                 */
-                "tutorial": string;
-                /**
-                 * HataFeedの使い方
-                 */
-                "howToUse": string;
-                /**
-                 * 新しくなったHataFeed
-                 */
-                "whatIsNew": string;
+                "update": {
+                    "design": {
+                        /**
+                         * 全体のデザイン
+                         */
+                        "label": string;
+                        /**
+                         * HataFeed は、v3 へ
+                         */
+                        "title": string;
+                        /**
+                         * 画面のすべてを、新しいデザインに作り直しました
+                         */
+                        "description": string;
+                        /**
+                         * Hatask の中で、Hatask と同じ色で開きます
+                         */
+                        "note": string;
+                        /**
+                         * 新しい HataFeed の PC とスマホの画面の見本。テーマの色が順に替わる
+                         */
+                        "figure": string;
+                    };
+                    "home": {
+                        /**
+                         * ホーム
+                         */
+                        "label": string;
+                        /**
+                         * 必要なことが、
+                         * いちばん上に
+                         */
+                        "title": string;
+                        /**
+                         * やれることも軌跡もイシューも、ひとつの画面に並びます
+                         */
+                        "description": string;
+                        /**
+                         * 最近の動きは、右のアクティビティへ
+                         */
+                        "note": string;
+                        /**
+                         * 2つのタブで、
+                         * 迷わない
+                         */
+                        "titlePhone": string;
+                        /**
+                         * イシューと絵文字を、上のタブで切り替えます
+                         */
+                        "descriptionPhone": string;
+                        /**
+                         * 対応が必要なときは「アクションが必要です」が開きます
+                         */
+                        "notePhone": string;
+                        /**
+                         * 新しいホームの見本。対応が必要なこと、やれること、軌跡、イシュー、最近の動きが並ぶ
+                         */
+                        "figure": string;
+                    };
+                    "nav": {
+                        /**
+                         * ナビと＋
+                         */
+                        "label": string;
+                        /**
+                         * 移動も作成も、
+                         * ひとつのナビで
+                         */
+                        "title": string;
+                        /**
+                         * Hatask・Hatady への移動と、HataFeed の画面が1段にまとまりました
+                         */
+                        "description": string;
+                        /**
+                         * 不具合や要望、絵文字の申請は「＋」から直接選べます
+                         */
+                        "note": string;
+                        /**
+                         * 不具合や要望、絵文字の追加は「＋」から直接選べます
+                         */
+                        "noteManage": string;
+                        /**
+                         * 移動は下のナビ、
+                         * 作成は「＋」
+                         */
+                        "titlePhone": string;
+                        /**
+                         * Hatask・Hatady へは、下のナビからそのまま移れます
+                         */
+                        "descriptionPhone": string;
+                        /**
+                         * ナビと、「＋」を開いたメニューの見本
+                         */
+                        "figure": string;
+                    };
+                    "issues": {
+                        /**
+                         * イシュー
+                         */
+                        "label": string;
+                        /**
+                         * 一覧と中身を、
+                         * 並べて見る
+                         */
+                        "title": string;
+                        /**
+                         * 選んだイシューが右に開き、進みぐあいがひと目で分かります
+                         */
+                        "description": string;
+                        /**
+                         * コメント欄は、書いたぶんだけ広がります
+                         */
+                        "note": string;
+                        /**
+                         * 選ぶと、
+                         * すっと開く
+                         */
+                        "titlePhone": string;
+                        /**
+                         * 選んだイシューが横から滑り込み、進みぐあいがひと目で分かります
+                         */
+                        "descriptionPhone": string;
+                        /**
+                         * イシューの一覧と、選んだイシューの詳細の見本。進みぐあいとコメント欄がある
+                         */
+                        "figure": string;
+                    };
+                    "emoji": {
+                        /**
+                         * 絵文字
+                         */
+                        "label": string;
+                        /**
+                         * 申請のようすが、
+                         * ひと目で
+                         */
+                        "title": string;
+                        /**
+                         * 申請から登録までの流れを、絵文字のタブで見られます
+                         */
+                        "description": string;
+                        /**
+                         * リジェクトされた申請は、申請枠を使わずに1回まで出し直せます
+                         */
+                        "note": string;
+                        /**
+                         * 自分の絵文字の申請の見本。状態の一覧と、出し直しのボタンがある
+                         */
+                        "figure": string;
+                    };
+                    "emojiManage": {
+                        /**
+                         * 絵文字
+                         */
+                        "label": string;
+                        /**
+                         * 絵文字の管理は、
+                         * ポータルへ
+                         */
+                        "title": string;
+                        /**
+                         * 登録済みの絵文字を、グリッドや表でまとめて直せます
+                         */
+                        "description": string;
+                        /**
+                         * 登録済みの絵文字を、選んでまとめて直せます
+                         */
+                        "descriptionPhone": string;
+                        /**
+                         * ZIP は、中身を表で確かめてから追加できます
+                         */
+                        "note": string;
+                        /**
+                         * カスタム絵文字ポータルの見本。カテゴリ、絵文字の一覧、編集の欄が並ぶ
+                         */
+                        "figure": string;
+                    };
+                    "settings": {
+                        /**
+                         * 設定と通知
+                         */
+                        "label": string;
+                        /**
+                         * テーマは、
+                         * Hatask といっしょに
+                         */
+                        "title": string;
+                        /**
+                         * HataFeed だけのテーマと若葉の動きは、v3 で終わりました
+                         */
+                        "description": string;
+                        /**
+                         * 通知は、ベルの「HataFeed」にまとまります
+                         */
+                        "note": string;
+                        /**
+                         * HataFeed の設定の見本。テーマ、プロジェクト、チュートリアルが並ぶ
+                         */
+                        "figure": string;
+                    };
+                    "admin": {
+                        /**
+                         * モデレーター
+                         */
+                        "label": string;
+                        /**
+                         * 審査も管理も、
+                         * 見比べながら
+                         */
+                        "title": string;
+                        /**
+                         * 絵文字は、明るい背景と暗い背景で見比べて審査できます
+                         */
+                        "description": string;
+                        /**
+                         * 状態・優先度・担当は、「イシューの管理」でまとめて変えられます
+                         */
+                        "note": string;
+                        /**
+                         * 絵文字の審査の見本。明るい背景と暗い背景で絵文字を見比べて、承認・保留・リジェクトを選ぶ
+                         */
+                        "figure": string;
+                    };
+                };
             };
         };
         "_profileBadges": {
@@ -37142,6 +37692,22 @@ export interface Locale extends ILocale {
              * 今すぐ投稿
              */
             "sendNow": string;
+            /**
+             * 投稿前カウントダウン
+             */
+            "setting": string;
+            /**
+             * 投稿ボタンを押すと、ボタンが数字で数えてから送ります。数えているあいだにもう一度押すとすぐ投稿、右の ✕ で取り消せます。通常投稿・返信・引用が対象で、編集・予約投稿・下書き・外部アカウントでの投稿には使いません。この端末だけに保存されます。
+             */
+            "settingCaption": string;
+            /**
+             * しない
+             */
+            "off": string;
+            /**
+             * {count}秒
+             */
+            "seconds": ParameterizedString<"count">;
         };
         "_postFormMotion": {
             /**
@@ -37320,6 +37886,250 @@ export interface Locale extends ILocale {
                  * 同意事項に戻る
                  */
                 "backToAgreements": string;
+                /**
+                 * サーバー管理者とのご関係を教えてください
+                 */
+                "relationTitle": string;
+                /**
+                 * 答えによって、次にお聞きすることが変わります。
+                 */
+                "relationDescription": string;
+                /**
+                 * はじめまして
+                 */
+                "relationNew": string;
+                /**
+                 * 登録したい理由をお聞きします
+                 */
+                "relationNewDescription": string;
+                /**
+                 * フォロワー・知り合いです
+                 */
+                "relationKnown": string;
+                /**
+                 * 管理者があなたを確認できる連絡先をお聞きします
+                 */
+                "relationKnownDescription": string;
+                /**
+                 * このサーバーに登録したい理由を教えてください
+                 */
+                "reasonTitle": string;
+                /**
+                 * 審査の参考にします。\nうまくまとまっていなくても大丈夫です。
+                 */
+                "reasonDescription": string;
+                /**
+                 * すでにお使いのSNS
+                 */
+                "snsLabel": string;
+                /**
+                 * 審査の参考にします。審査が終わると削除します。
+                 */
+                "snsHint": string;
+                /**
+                 * 管理者があなたを確認できる連絡先を教えてください
+                 */
+                "contactsTitle": string;
+                /**
+                 * お知り合いかどうかを管理者が確かめるために使います。\n理由の入力は要りません。
+                 */
+                "contactsDescription": string;
+                /**
+                 * SNSのアカウント名やプロフィールURL
+                 */
+                "contactsFieldLabel": string;
+                /**
+                 * 審査の間だけ保管し、承認・見送りが決まった時点で削除します。
+                 */
+                "contactsKeptHint": string;
+                /**
+                 * ユーザーIDを決めてください
+                 */
+                "usernameTitle": string;
+                /**
+                 * プロフィールのURLやメンションに使われる名前です。\n表示名は登録後に自由に変えられます。
+                 */
+                "usernameDescription": string;
+                /**
+                 * パスワードを設定してください
+                 */
+                "passwordTitle": string;
+                /**
+                 * 8〜64文字。\n英字・数字・記号を混ぜると強くなります。
+                 */
+                "passwordDescription": string;
+                /**
+                 * もう一度入力
+                 */
+                "passwordRetypeLabel": string;
+                /**
+                 * 結果をお知らせするメールアドレス
+                 */
+                "emailTitle": string;
+                /**
+                 * 承認・見送りの結果をこのアドレスにお送りします。
+                 */
+                "emailDescription": string;
+                /**
+                 * 承認されたあとは、ログインに関する連絡やセキュリティ通知にも使います。
+                 */
+                "emailUsageHint": string;
+                /**
+                 * 変更
+                 */
+                "edit": string;
+                /**
+                 * この内容で申請します
+                 */
+                "applicationReviewTitle": string;
+                /**
+                 * 直したい項目は「変更」から戻れます。
+                 */
+                "applicationReviewDescription": string;
+                /**
+                 * 設定済み（表示しません）
+                 */
+                "passwordSetHidden": string;
+                /**
+                 * 確認に戻る
+                 */
+                "backToReview": string;
+                /**
+                 * 関係
+                 */
+                "reviewRelation": string;
+                /**
+                 * 理由
+                 */
+                "reviewReason": string;
+                /**
+                 * SNS
+                 */
+                "reviewSns": string;
+                /**
+                 * 連絡先
+                 */
+                "reviewContacts": string;
+                /**
+                 * どちらかを選んでください
+                 */
+                "errRelation": string;
+                /**
+                 * 登録したい理由を入力してください
+                 */
+                "errReason": string;
+                /**
+                 * 管理者があなたを確認できる連絡先を入力してください
+                 */
+                "errContacts": string;
+                /**
+                 * 連絡先は1024文字以内で入力してください
+                 */
+                "errContactsTooLong": string;
+                /**
+                 * 使えるか確認しています。少し待ってください
+                 */
+                "errUsernameChecking": string;
+                /**
+                 * 確認用のパスワードが一致していません
+                 */
+                "errPasswordMismatch": string;
+                /**
+                 * メールアドレスの形式を確認してください
+                 */
+                "errEmail": string;
+                /**
+                 * ロボットでないことの確認を完了してください
+                 */
+                "errCaptcha": string;
+                /**
+                 * 送信の前に：申請情報の扱い
+                 */
+                "noticeTitle": string;
+                /**
+                 * 審査の結果がどちらになっても、あなたの情報は次のように扱います。
+                 */
+                "noticeLead": string;
+                /**
+                 * 審査中
+                 */
+                "noticePendingTitle": string;
+                /**
+                 * パスワードは暗号化（ハッシュ化）して保存します。運営を含め、誰も元の文字列を見ることはできません。
+                 */
+                "noticePending1": string;
+                /**
+                 * 申請内容を見られるのは、このサーバーの審査担当者だけです。
+                 */
+                "noticePending2": string;
+                /**
+                 * SNSなどの連絡先は、審査の間だけ保管します。
+                 */
+                "noticePending3": string;
+                /**
+                 * 申請日から30日たっても審査が終わらなかった申請は、自動的に削除します。
+                 */
+                "noticePending4": string;
+                /**
+                 * 承認されたとき
+                 */
+                "noticeApprovedTitle": string;
+                /**
+                 * 入力したユーザーIDとパスワードでアカウントが作られ、承認のメールが届きます。そのままログインできます。
+                 */
+                "noticeApproved1": string;
+                /**
+                 * SNSなどの連絡先は申請データから削除します。
+                 */
+                "noticeApproved2": string;
+                /**
+                 * メールアドレスは、ログインに関する連絡やセキュリティ通知に使います。
+                 */
+                "noticeApproved3": string;
+                /**
+                 * 登録したい理由などの申請の記録は、承認後もサーバーの記録として保管します。
+                 */
+                "noticeApproved4": string;
+                /**
+                 * 見送りのとき
+                 */
+                "noticeRejectedTitle": string;
+                /**
+                 * ユーザーID・パスワード・連絡先は、その時点で削除します。
+                 */
+                "noticeRejected1": string;
+                /**
+                 * 結果はメールでお知らせします。個別の理由はお伝えしていません。
+                 */
+                "noticeRejected2": string;
+                /**
+                 * メールアドレスと登録したい理由は、申請日から90日たったあとの定期削除まで保管します。メールアドレスは連続申請を防ぐために使います。
+                 */
+                "noticeRejected3": string;
+                /**
+                 * そのあと
+                 */
+                "noticeAfterTitle": string;
+                /**
+                 * メールアドレスが保管されている間は、同じアドレスで再申請できません。
+                 */
+                "noticeAfter1": string;
+                /**
+                 * 審査にかかる時間は、サーバーの運営状況によって異なります。
+                 */
+                "noticeAfter2": string;
+                /**
+                 * 申請を受け付けました
+                 */
+                "completeTitle": string;
+                /**
+                 * 審査の結果は {email} にお送りします。
+                 */
+                "resultMailTo": ParameterizedString<"email">;
+                /**
+                 * メールが届かないと思ったときは、\n迷惑メールフォルダや受信設定をご確認ください。
+                 */
+                "mailNotArrived": string;
             };
             "_notification": {
                 /**
