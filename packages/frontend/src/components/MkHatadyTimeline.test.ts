@@ -3,14 +3,17 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { computed, createApp, h, nextTick, reactive, ref } from 'vue';
 import MkHatadyTimeline from './MkHatadyTimeline.vue';
 import { HK3_THEME_CONTEXT } from './hataskey3/hk3-theme.js';
+import { createHatadyTimelineFilter, updateHatadyTimelineFilter } from '@/utility/hatady-timeline-filter.js';
 
 const fixture = vi.hoisted(() => ({
+	slide: vi.fn(() => ({ play: vi.fn(), cancel: vi.fn() })),
 	api: vi.fn(),
 	channels: [] as Array<{ events: Map<string, (payload: any) => void>; send: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
 	listeners: new Map<string, Set<() => void>>(),
 }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: (...args: unknown[]) => fixture.api(...args) }));
-vi.mock('@/components/HatadyActivityCard.vue', () => ({ default: { props: ['activity'], render(this: { activity: any }) { return h('article', { 'data-record': this.activity.id }, this.activity.study?.title ?? this.activity.media?.session?.note); } } }));
+vi.mock('@/components/hatady/HatadyLookActivityCard.vue', () => ({ default: { props: ['activity', 'showAuthor', 'showKindChip', 'tag'], render(this: { activity: any; showAuthor: boolean; tag?: string }) { return h('article', { 'data-record': this.activity.id, 'data-author': String(this.showAuthor), 'data-tag': this.tag }, this.activity.study?.title ?? this.activity.media?.session?.note); } } }));
+vi.mock('@/utility/hatady-page-slide.js', () => ({ captureHatadyPageSlide: fixture.slide }));
 vi.mock('@/components/MkPullToRefresh.vue', () => ({ default: { render(this: { $slots: { default?: () => any } }) { return h('div', this.$slots.default?.()); } } }));
 vi.mock('@/utility/hatady-activity-actions.js', () => ({ useHatadyActivityActions: () => ({ openConversation: vi.fn(), openSession: vi.fn(), openBookDetail: vi.fn(), openMediaDetailById: vi.fn(), openProfile: vi.fn(), editActivity: vi.fn(), openActivityMenu: vi.fn() }) }));
 vi.mock('@/utility/hataskey-timeline-new-notes.js', () => ({ useHataskeyTimelineNewNotes: () => false }));
@@ -44,11 +47,11 @@ let component: ReturnType<typeof ref<any>>;
 
 async function settle() { await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick(); }
 
-function mount(active = true, variant: 'ui' | 'uis' = 'ui') {
+function mount(active = true, variant: 'ui' | 'uis' = 'ui', filter?: ReturnType<typeof createHatadyTimelineFilter>) {
 	host = window.document.createElement('div'); window.document.body.append(host);
 	component = ref<any>();
 	const props = reactive({ variant, active });
-	app = createApp({ render: () => h(MkHatadyTimeline, { ...props, ref: component }) });
+	app = createApp({ render: () => h(MkHatadyTimeline, { ...props, ...(filter ? { filter } : {}), ref: component }) });
 	app.provide(HK3_THEME_CONTEXT, computed(() => ({ '--hk3-text': '#123456', '--hk3-surface': '#abcdef', '--hk3-accent': '#fedcba' })));
 	app.mount(host);
 	return props;
@@ -172,6 +175,82 @@ test('manual mode retries an interrupted first load for a new filter', async () 
 	expect(fixture.api).toHaveBeenLastCalledWith('hata/hatady/activities', expect.objectContaining({ scope: 'mine' }));
 	expect(host.querySelector('[data-record="current"]')).not.toBeNull();
 	expect(host.querySelector('[data-record="stale"]')).toBeNull();
+});
+
+// 旗鯖fork(2026-11-26 利用者の指摘): 種別・範囲を切り替えるたびに一覧を空にして、画面全体を読み直したように見えていた
+test('switching the filter keeps the previous list dimmed until the new one arrives, and drops it if that fails', async () => {
+	const next = deferred<ReturnType<typeof page>>();
+	const failing = deferred<ReturnType<typeof page>>();
+	fixture.api.mockResolvedValueOnce(page([record('old', 'old')])).mockReturnValueOnce(next.promise).mockReturnValueOnce(failing.promise);
+	mount(); await settle();
+	const scopeButton = (label: string) => Array.from(host.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')).find(button => button.textContent === label)!;
+	scopeButton('自分').click(); await settle();
+	expect(host.querySelector('[data-record="old"]')).not.toBeNull();
+	expect(host.querySelector('[data-switching]')).not.toBeNull();
+	next.resolve(page([record('new', 'new')])); await settle();
+	expect(host.querySelector('[data-record="old"]')).toBeNull();
+	expect(host.querySelector('[data-record="new"]')).not.toBeNull();
+	expect(host.querySelector('[data-switching]')).toBeNull();
+	scopeButton('フォロー中').click(); await settle();
+	expect(host.querySelector('[data-record="new"]')).not.toBeNull();
+	failing.reject(new Error('offline')); await settle();
+	expect(host.querySelector('[data-record="new"]')).toBeNull();
+	expect(host.querySelector('[data-switching]')).toBeNull();
+});
+
+// 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUIS* / UI*): 絞り込みは上のナビの2段目から渡す
+test('with a filter from the navbar, the inline filters are hidden and a change keeps the previous list until the new one slides in', async () => {
+	const filter = createHatadyTimelineFilter();
+	const next = deferred<ReturnType<typeof page>>();
+	fixture.api.mockResolvedValueOnce(page([record('old', 'old')])).mockReturnValueOnce(next.promise);
+	fixture.slide.mockClear();
+	mount(true, 'uis', filter); await settle();
+	expect(host.querySelector('[aria-label="表示範囲"]')).toBeNull();
+	expect(host.querySelector('[data-record="old"]')?.getAttribute('data-author')).toBe('true');
+	// UI S はカードの外側を article のまま
+	expect(host.querySelector('[data-record="old"]')?.getAttribute('data-tag')).toBe('article');
+	updateHatadyTimelineFilter(filter, { scope: 'mine' }); await settle();
+	expect(fixture.api).toHaveBeenLastCalledWith('hata/hatady/activities', expect.objectContaining({ scope: 'mine' }));
+	expect(host.querySelector('[data-record="old"]')).not.toBeNull();
+	expect(host.querySelector('[data-switching]')).not.toBeNull();
+	expect(fixture.slide).not.toHaveBeenCalled();
+	next.resolve(page([record('mine', 'mine')])); await settle();
+	expect(host.querySelector('[data-record="mine"]')?.getAttribute('data-author')).toBe('false');
+	// 写しは一覧の入れ物の中だけ。自分の記録へは左（前）へ戻る向き
+	expect(fixture.slide).toHaveBeenCalledTimes(1);
+	const [container, direction] = fixture.slide.mock.calls[0] as unknown as [HTMLElement, number];
+	expect(container.querySelector('[data-record]')).not.toBeNull();
+	expect(direction).toBe(-1);
+});
+
+test('the period asks only for its days and drops live records outside them', async () => {
+	const filter = createHatadyTimelineFilter();
+	fixture.api.mockResolvedValueOnce(page([record('a', 'all')])).mockResolvedValueOnce(page([record('b', 'in range')]));
+	mount(true, 'ui', filter); await settle();
+	updateHatadyTimelineFilter(filter, { period: { preset: 'custom', since: '2026-09-01', until: '2026-09-30' } }); await settle();
+	expect(fixture.api).toHaveBeenLastCalledWith('hata/hatady/activities', expect.objectContaining({ sinceDate: new Date(2026, 8, 1).getTime(), untilDate: new Date(2026, 8, 30, 23, 59, 59, 999).getTime() }));
+	expect(host.querySelector('[data-record="b"]')).not.toBeNull();
+	// UI はすりガラスが article を上書きするので、カードの外側を div で出す
+	expect(host.querySelector('[data-record="b"]')?.getAttribute('data-tag')).toBe('div');
+	// 選んだ期間は一覧の上に札で出る
+	const chip = host.querySelector<HTMLButtonElement>('button[aria-label="期間を解除"]');
+	expect(chip?.parentElement?.textContent).toContain('9月1日〜9月30日');
+	emit('activity', { seq: 1, key: 'log:late', activity: { ...record('late', 'late'), occurredAt: '2026-11-20T00:00:00.000Z' } }); await settle();
+	expect(host.querySelector('[data-record="late"]')).toBeNull();
+	emit('activity', { seq: 2, key: 'log:inside', activity: { ...record('inside', 'inside'), occurredAt: '2026-09-20T03:00:00.000Z' } }); await settle();
+	expect(host.querySelector('[data-record="inside"]')).not.toBeNull();
+	// × で期間を外すと、すべての期間に戻る
+	fixture.api.mockResolvedValueOnce(page([]));
+	host.querySelector<HTMLButtonElement>('button[aria-label="期間を解除"]')!.click(); await settle();
+	expect(filter.period).toEqual({ preset: 'all' });
+	expect(host.querySelector('button[aria-label="期間を解除"]')).toBeNull();
+});
+
+test('an empty list under a filter says nothing matched; without a filter it keeps the usual words', async () => {
+	const filter = createHatadyTimelineFilter({ kind: 'movie' });
+	fixture.api.mockResolvedValueOnce(page([]));
+	mount(true, 'ui', filter); await settle();
+	expect(host.innerHTML).toContain('条件に合う記録はありません');
 });
 
 test('switching to manual mode retries an interrupted initial load', async () => {

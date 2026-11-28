@@ -1443,7 +1443,9 @@ export class HatadyService {
 			.limit(cap).getMany() : [];
 
 		const mediaWorks = want('mediaWorks') || want('books') ? await this.hatadyLogsRepository.manager.getRepository(MiHatadyMediaWork).createQueryBuilder('work').where('work.userId = :uid', { uid: userId }).andWhere('(work.title ILIKE :q OR work.creator ILIKE :q OR work.synopsis ILIKE :q OR work.review ILIKE :q OR work.details::text ILIKE :q)', { q }).orderBy('work.id', 'DESC').take(cap).getMany() : [];
-		const mediaSessions = want('mediaSessions') || want('logs') ? await this.hatadyMediaSessionsRepository.createQueryBuilder('session').where('session.userId = :uid', { uid: userId }).andWhere('(session.note ILIKE :q OR session.details::text ILIKE :q OR session.workSnapshot::text ILIKE :q)', { q }).orderBy('session.id', 'DESC').take(cap).getMany() : [];
+		// 旗鯖fork(2026-11-27): TypeORM は「別名.プロパティ名」の直後が `::` だと列名に置き換えないので、camelCase の workSnapshot は引用符つきで書く
+		// （引用符が無いと Postgres が小文字の worksnapshot として探して 500 になっていた）
+		const mediaSessions = want('mediaSessions') || want('logs') ? await this.hatadyMediaSessionsRepository.createQueryBuilder('session').where('session.userId = :uid', { uid: userId }).andWhere('(session.note ILIKE :q OR session.details::text ILIKE :q OR "session"."workSnapshot"::text ILIKE :q)', { q }).orderBy('session.id', 'DESC').take(cap).getMany() : [];
 		const files = await this.hatadyAttachmentService.packRecords([...logs, ...mediaSessions]);
 		const attach = <T extends { id: string; fileIds?: string[] }>(record: T) => ({ ...record, fileIds: record.fileIds ?? [], files: files.get(record.id) ?? [] });
 		return { logs: logs.map(attach), books, bookMemos, bookmarks, mediaWorks, mediaSessions: mediaSessions.map(attach) };

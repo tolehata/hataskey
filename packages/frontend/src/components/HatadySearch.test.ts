@@ -2,13 +2,15 @@
  * SPDX-FileCopyrightText: Tolehata and hatasaba-project
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 
 const fixtures = vi.hoisted(() => ({ api: vi.fn(), popup: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixtures.api }));
-vi.mock('@/os.js', () => ({ popup: fixtures.popup }));
+vi.mock('@/os.js', () => ({ popup: fixtures.popup, claimZIndex: () => 3000000 }));
 vi.mock('@/utility/check-permissions.js', () => ({ usersSearchAvailable: true }));
 vi.mock('@/components/HatadyProfile.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/HatadyBookDetail.vue', () => ({ default: { render: () => null } }));
@@ -30,7 +32,7 @@ vi.mock('@/components/HyDialog.vue', async () => {
 		emits: ['close', 'closed'],
 		setup(props, { slots, emit, expose }) {
 			expose({ close: () => emit('closed') });
-			return () => render('section', { 'aria-label': props.title }, slots.default?.());
+			return () => render('section', { 'aria-label': props.title, 'data-hy-dialog': '' }, slots.default?.());
 		},
 	}) };
 });
@@ -59,10 +61,10 @@ async function settle() {
 	await nextTick();
 }
 
-async function mountSearch(goes = false) {
+async function mountSearch(goes = false, props: Record<string, unknown> = {}) {
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(HatadySearch) });
+	const app = createApp({ render: () => h(HatadySearch, props) });
 	if (goes) app.provide(HATA_GOES_HOST, { active: { value: true }, register: () => () => {}, changed: () => {} } as any);
 	app.mount(target);
 	cleanups.push(() => { app.unmount(); target.remove(); });
@@ -255,7 +257,8 @@ describe('HataGoes user search', () => {
 			: Promise.resolve(response('残る記録')));
 		view.target.querySelector<HTMLButtonElement>('section[aria-label="ユーザー"] [role="alert"] button')!.click();
 		await settle();
-		view.target.querySelector<HTMLButtonElement>('section[aria-label="ユーザー"] button:last-child')!.click();
+		// 「もっと見る」はまとまりの直下の最後のボタン（2026-11-27 から行は入れ物 [data-rows] の中）
+		view.target.querySelector<HTMLButtonElement>('section[aria-label="ユーザー"] > button:last-child')!.click();
 		await settle();
 		expect(fixtures.api).toHaveBeenCalledWith('users/search', { query: '次の検索', offset: 20, limit: 20, origin: 'combined', detail: false });
 		expect(view.target.querySelectorAll('section[aria-label="ユーザー"] button')).toHaveLength(21);
@@ -317,5 +320,83 @@ describe('Hatady search deletion propagation', () => {
 		expect(view.target.textContent).toContain('残す学習記録');
 		expect(fixtures.api).toHaveBeenCalledTimes(4);
 		expect(fixtures.api).toHaveBeenLastCalledWith('hata/hatady/search', { query: '検索', types: null, limit: 20 });
+	});
+});
+
+// 旗鯖fork(2026-11-27 段階8g-5): スマホの Hatady の横断検索（キャンバス HatadyMobile の find.open）。検索の動きは今のまま、見た目だけボードの形
+describe('Hatady search look (phone)', () => {
+	test('opens as a full-screen dialog with back, the query box and the hint (not the dialog frame)', async () => {
+		fixtures.api.mockResolvedValue(response());
+		const closed = vi.fn();
+		const view = await mountSearch(false, { look: true, onClosed: closed });
+		const root = view.target.querySelector<HTMLElement>('section[role="dialog"][aria-modal="true"][aria-label="横断検索"]')!;
+		expect(root).not.toBeNull();
+		expect(root.hasAttribute('data-hy-search-look')).toBe(true);
+		// 窓の枠（HyDialog）は使わない
+		expect(view.target.querySelector('[data-hy-dialog]')).toBeNull();
+		const head = root.querySelector<HTMLElement>('[data-search-head]')!;
+		expect(head.querySelector('button[aria-label="戻る"]')).not.toBeNull();
+		expect(head.contains(view.input)).toBe(true);
+		expect(head.querySelector('button[aria-label="クリア"]')).toBeNull();
+		expect(root.querySelector('[role="status"]')?.textContent).toContain('2文字以上で一致する記録を横断的に探せます。');
+		await view.enter('統計');
+		expect(head.querySelector('button[aria-label="クリア"]')).not.toBeNull();
+		expect(root.textContent).not.toContain('2文字以上で一致する記録を横断的に探せます。');
+		head.querySelector<HTMLButtonElement>('button[aria-label="戻る"]')!.click();
+		expect(closed).toHaveBeenCalledTimes(1);
+		root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		expect(closed).toHaveBeenCalledTimes(2);
+	});
+
+	test('search scope is a row of chips (radios) that submits only the selected type', async () => {
+		fixtures.api.mockResolvedValue(response());
+		const view = await mountSearch(false, { look: true });
+		const chips = view.target.querySelector<HTMLElement>('[role="radiogroup"][aria-label="検索対象"]')!;
+		const radios = Array.from(chips.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
+		expect(radios.map(radio => radio.textContent?.trim())).toEqual(['すべて', 'ログ', '本', '内容メモ', 'しおり', '作品・作業', '映画・ゲームの記録']);
+		expect(radios.map(radio => radio.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false']);
+		await view.enter('統計');
+		radios[2].click();
+		await settle();
+		expect(fixtures.api).toHaveBeenLastCalledWith('hata/hatady/search', { query: '統計', types: ['books'], limit: 20 });
+		expect(radios[2].getAttribute('aria-checked')).toBe('true');
+		expect(radios[0].getAttribute('aria-checked')).toBe('false');
+	});
+
+	test('results are grouped by kind: heading with the count, rows in one panel with the match marked; a log jumps and closes', async () => {
+		fixtures.api.mockResolvedValue(response('統計の小テスト'));
+		const closed = vi.fn(), jump = vi.fn();
+		const view = await mountSearch(false, { look: true, onClosed: closed, onJumpLog: jump });
+		await view.enter('統計');
+		await vi.advanceTimersByTimeAsync(300);
+		await settle();
+		const group = view.target.querySelector<HTMLElement>('section[aria-label="ログ"]')!;
+		expect(group).not.toBeNull();
+		expect(group.querySelector('h3')?.textContent?.replace(/\s+/g, '')).toBe('ログ1');
+		const rows = group.querySelector<HTMLElement>('[data-rows]')!;
+		expect(rows.querySelectorAll('button')).toHaveLength(1);
+		expect(rows.querySelector('mark')?.textContent).toBe('統計');
+		rows.querySelector<HTMLButtonElement>('button')!.click();
+		expect(jump).toHaveBeenCalledWith('2026-09-10T12:00:00Z');
+		expect(closed).toHaveBeenCalledTimes(1);
+	});
+
+	test('the dialog (PC and outside the shell) keeps its frame and the capsule of scopes', async () => {
+		fixtures.api.mockResolvedValue(response());
+		const view = await mountSearch();
+		expect(view.target.querySelector('[data-hy-search-look]')).toBeNull();
+		expect(view.target.querySelector('[data-hy-dialog]')).not.toBeNull();
+		expect(view.target.querySelector('[role="group"][aria-label="検索対象"]')).not.toBeNull();
+		expect(view.target.querySelector('[role="radiogroup"][aria-label="検索対象"]')).toBeNull();
+	});
+});
+
+// 旗鯖fork(2026-11-27 利用者の指摘「入力欄のハイライトが枠に沿っていない」): Hatady 全体の CSS（hatady-ui.css）の、入力欄のフォーカスの
+// 四角い輪（3px・3px 外。詳細度 0,2,1）が、検索窓の入力欄の outline: none（0,1,0）に勝ち、丸い検索窓の輪と二重に出ていた
+describe('スマホの横断検索の検索窓のフォーカス', () => {
+	test('入力欄には四角い輪を出さず、丸い検索窓の輪だけ（入力欄の指定を Hatady 全体の CSS より強くする）', () => {
+		const source = readFileSync(resolve(process.cwd(), 'src/components/HatadySearch.vue'), 'utf8');
+		expect(source).toContain('.lookBox > .lookInput:focus-visible { outline: none; }');
+		expect(source).toMatch(/\.lookBox:focus-within \{\s*box-shadow: 0 0 0 2px var\(--hl-accent\);/u);
 	});
 });

@@ -7,10 +7,32 @@ SPDX-License-Identifier: AGPL-3.0-only
   結果クリックで対応する本の詳細を開く(本/メモ/しおり)か、その日のマイログへジャンプ(ログ)。
 -->
 <template>
-<HyDialog ref="dialog" :title="copy.title" @close="dialog?.close()" @closed="emit('closed')">
-	<div class="hatady-scope" :data-hatady-theme="theme" :class="$style.body">
+<!-- 旗鯖fork(2026-11-27 段階8g-5): look はスマホの Hatady の横断検索（キャンバス HatadyMobile の find.open）。全画面に ← と検索窓・検索対象のチップ・種類ごとの結果。検索の動きは窓（PC・シェルの外）と同じ -->
+<component
+	:is="look ? 'section' : HyDialog"
+	ref="dialog"
+	:title="look ? undefined : copy.title"
+	:role="look ? 'dialog' : undefined"
+	:aria-modal="look ? 'true' : undefined"
+	:aria-label="look ? copy.title : undefined"
+	:class="look ? $style.lookRoot : undefined"
+	:style="look ? { zIndex: lookZIndex } : undefined"
+	:data-hy-search-look="look || undefined"
+	@close="dialog?.close()"
+	@closed="emit('closed')"
+	@keydown.esc="onLookEscape"
+>
+	<div class="hatady-scope" :data-hatady-theme="theme" :class="$style.body" :data-look="look || undefined">
+		<div v-if="look" :class="$style.lookHead" data-search-head>
+			<button type="button" :class="$style.lookBack" aria-label="戻る" title="戻る" @click="closeView"><HatadyIcon name="back" :size="20" :stroke="2"/></button>
+			<div :class="$style.lookBox">
+				<HatadyIcon :class="$style.lookBoxIcon" name="search" :size="18" :stroke="2"/>
+				<input ref="inputEl" v-model="query" type="search" :class="$style.lookInput" :aria-label="copy.title" :placeholder="copy.placeholder" @input="onInput" @keydown.enter.prevent="runSearch(true)"/>
+				<button v-if="query" type="button" :class="$style.lookClear" :aria-label="copy.clear" :title="copy.clear" @click="clearSearch"><HatadyIcon name="close" :size="16" :stroke="2"/></button>
+			</div>
+		</div>
 		<!-- 検索入力と対象カテゴリはそれぞれのカプセルに収める。 -->
-		<div :class="$style.capsule">
+		<div v-else :class="$style.capsule">
 			<input
 				ref="inputEl"
 				v-model="query"
@@ -34,7 +56,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-search"></i>
 			</button>
 		</div>
-		<HyCapsule v-model="scope" :class="$style.scopes" :options="scopeOptions" :label="copy.scope" @update:modelValue="runSearch(true)"/>
+		<div v-if="look" role="radiogroup" :aria-label="copy.scope" :class="$style.lookChips">
+			<button v-for="option in scopeOptions" :key="option.value" type="button" role="radio" :class="$style.lookChip" :aria-checked="scope === option.value" @click="pickScope(option.value)"><HatadyIcon :name="LOOK_SCOPE_ICONS[option.value] ?? 'search'" :size="16" :stroke="1.9"/>{{ option.label }}</button>
+		</div>
+		<HyCapsule v-else v-model="scope" :class="$style.scopes" :options="scopeOptions" :label="copy.scope" @update:modelValue="runSearch(true)"/>
+		<p v-if="look && query.trim().length < 2" role="status" :class="$style.lookNote"><HatadyIcon name="search" :size="36" :stroke="1.5"/>{{ copy.hint }}</p>
 
 		<!-- 結果 -->
 		<div v-if="query.trim().length >= 2" :class="$style.results">
@@ -46,173 +72,190 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<template v-else>
 				<section v-if="inHataGoes && searchesUsers" :class="$style.group" aria-label="ユーザー">
-					<div :class="$style.groupHead"><i class="ti ti-users"></i>ユーザー<span :class="$style.groupCount">{{ users.length }}</span></div>
+					<h3 :class="$style.groupHead"><i class="ti ti-users"></i>ユーザー<span :class="$style.groupCount">{{ users.length }}</span></h3>
 					<p v-if="userLoading && users.length === 0" :class="$style.userState">{{ copy.loading }}</p>
 					<p v-if="userError" role="alert" :class="$style.userState">{{ userError }} <button type="button" @click="loadUsers(query.trim(), seq)">再試行</button></p>
-					<button v-for="user in users" :key="user.id" type="button" :class="$style.row" @click="openProfile(user.id)">
-						<img v-if="user.avatarUrl" :src="user.avatarUrl" alt="" :class="$style.avatar"/>
-						<span v-else :class="$style.avatar"><i class="ti ti-user"></i></span>
-						<span :class="$style.rowMain"><strong :class="$style.rowTitle">{{ user.name || user.username }}</strong><small :class="$style.rowSub">@{{ user.username }}{{ user.host ? `@${user.host}` : '' }}</small></span>
-						<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
-					</button>
+					<div v-if="users.length" :class="$style.rows" data-rows>
+						<button v-for="user in users" :key="user.id" type="button" :class="$style.row" @click="openProfile(user.id)">
+							<img v-if="user.avatarUrl" :src="user.avatarUrl" alt="" :class="$style.avatar"/>
+							<span v-else :class="$style.avatar"><i class="ti ti-user"></i></span>
+							<span :class="$style.rowMain"><strong :class="$style.rowTitle">{{ user.name || user.username }}</strong><small :class="$style.rowSub">@{{ user.username }}{{ user.host ? `@${user.host}` : '' }}</small></span>
+							<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
+						</button>
+					</div>
 					<button v-if="userHasMore" type="button" :class="$style.more" :disabled="userLoading" @click="loadUsers(query.trim(), seq)">{{ userLoading ? copy.loading : 'もっと見る' }}</button>
 				</section>
 				<!-- ログ -->
-				<section v-if="results && results.logs.length" :class="$style.group">
-					<div :class="$style.groupHead">
+				<section v-if="results && results.logs.length" :class="$style.group" :aria-label="copy.logs">
+					<h3 :class="$style.groupHead">
 						<i class="ti ti-notebook"></i>
 						{{ copy.logs }}
 						<span :class="$style.groupCount">{{ results.logs.length }}</span>
-					</div>
-					<button v-for="log in results.logs" :key="log.id" :class="$style.row" @click="jumpToLog(log)">
-						<span :class="$style.rowIcon" :style="{ background: '#eadfce' }"><i class="ti ti-pencil"></i></span>
-						<span :class="$style.rowMain">
-							<span :class="$style.rowTitle" v-html="hl(log.title || copy.untitled)"></span>
-							<span :class="$style.rowSub">
-								<span v-if="log.subject" :class="$style.rowTag" v-html="hl(log.subject)"></span>
-								{{ fmtDate(log.studiedAt) }}
-								<span v-if="log.body && !log.details?.spoiler">·</span>
-								<span v-if="log.body && !log.details?.spoiler" v-html="hl(snippet(log.body))"></span>
+					</h3>
+					<div :class="$style.rows" data-rows>
+						<button v-for="log in results.logs" :key="log.id" :class="$style.row" @click="jumpToLog(log)">
+							<span :class="$style.rowIcon" :style="{ background: '#eadfce' }"><i class="ti ti-pencil"></i></span>
+							<span :class="$style.rowMain">
+								<span :class="$style.rowTitle" v-html="hl(log.title || copy.untitled)"></span>
+								<span :class="$style.rowSub">
+									<span v-if="log.subject" :class="$style.rowTag" v-html="hl(log.subject)"></span>
+									{{ fmtDate(log.studiedAt) }}
+									<span v-if="log.body && !log.details?.spoiler">·</span>
+									<span v-if="log.body && !log.details?.spoiler" v-html="hl(snippet(log.body))"></span>
+								</span>
 							</span>
-						</span>
-						<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
-					</button>
+							<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
+						</button>
+					</div>
 				</section>
 
 				<!-- 本 -->
-				<section v-if="results && results.books.length" :class="$style.group">
-					<div :class="$style.groupHead">
+				<section v-if="results && results.books.length" :class="$style.group" :aria-label="copy.books">
+					<h3 :class="$style.groupHead">
 						<i class="ti ti-book"></i>
 						{{ copy.books }}
 						<span :class="$style.groupCount">{{ results.books.length }}</span>
-					</div>
-					<button v-for="b in results.books" :key="b.id" :class="$style.row" @click="openBook(b.id)">
-						<HyBookCover :title="b.title" :author="b.author" :width="30"/>
-						<span :class="$style.rowMain">
-							<span :class="$style.rowTitle" v-html="hl(b.title)"></span>
-							<span :class="$style.rowSub">
-								<span v-if="b.author" v-html="hl(b.author)"></span>
-								<span v-if="b.status" :class="$style.statusPill">{{ statusLabel(b.status) }}</span>
+					</h3>
+					<div :class="$style.rows" data-rows>
+						<button v-for="b in results.books" :key="b.id" :class="$style.row" @click="openBook(b.id)">
+							<HyBookCover :title="b.title" :author="b.author" :width="30"/>
+							<span :class="$style.rowMain">
+								<span :class="$style.rowTitle" v-html="hl(b.title)"></span>
+								<span :class="$style.rowSub">
+									<span v-if="b.author" v-html="hl(b.author)"></span>
+									<span v-if="b.status" :class="$style.statusPill">{{ statusLabel(b.status) }}</span>
+								</span>
 							</span>
-						</span>
-						<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
-					</button>
+							<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
+						</button>
+					</div>
 				</section>
 
 				<!-- 本の内容メモ -->
-				<section v-if="results && results.bookMemos.length" :class="$style.group">
-					<div :class="$style.groupHead">
+				<section v-if="results && results.bookMemos.length" :class="$style.group" :aria-label="copy.bookMemos">
+					<h3 :class="$style.groupHead">
 						<i class="ti ti-note"></i>
 						{{ copy.bookMemos }}
 						<span :class="$style.groupCount">{{ results.bookMemos.length }}</span>
-					</div>
-					<button v-for="m in results.bookMemos" :key="m.id" :class="$style.row" @click="openBook(m.bookId)">
-						<span :class="$style.rowIcon" :style="{ background: '#e5ecd8' }"><i class="ti ti-note"></i></span>
-						<span :class="$style.rowMain">
-							<span :class="$style.rowTitle" v-html="hl(snippet(m.text, 60))"></span>
-							<span :class="$style.rowSub">
-								<i class="ti ti-book-2"></i>
-								{{ m.book?.title || copy.inBook }}
-								<span v-if="m.page != null">
-									· {{ i18n.tsx._hata._hatady._search.pageNumber({ page: m.page.toString() }) }}
+					</h3>
+					<div :class="$style.rows" data-rows>
+						<button v-for="m in results.bookMemos" :key="m.id" :class="$style.row" @click="openBook(m.bookId)">
+							<span :class="$style.rowIcon" :style="{ background: '#e5ecd8' }"><i class="ti ti-note"></i></span>
+							<span :class="$style.rowMain">
+								<span :class="$style.rowTitle" v-html="hl(snippet(m.text, 60))"></span>
+								<span :class="$style.rowSub">
+									<i class="ti ti-book-2"></i>
+									{{ m.book?.title || copy.inBook }}
+									<span v-if="m.page != null">
+										· {{ i18n.tsx._hata._hatady._search.pageNumber({ page: m.page.toString() }) }}
+									</span>
 								</span>
 							</span>
-						</span>
-						<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
-					</button>
+							<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
+						</button>
+					</div>
 				</section>
 
 				<!-- しおりメモ -->
-				<section v-if="results && results.bookmarks.length" :class="$style.group">
-					<div :class="$style.groupHead">
+				<section v-if="results && results.bookmarks.length" :class="$style.group" :aria-label="copy.bookmarks">
+					<h3 :class="$style.groupHead">
 						<i class="ti ti-bookmark"></i>
 						{{ copy.bookmarks }}
 						<span :class="$style.groupCount">{{ results.bookmarks.length }}</span>
-					</div>
-					<button v-for="bm in results.bookmarks" :key="bm.id" :class="$style.row" @click="openBook(bm.bookId)">
-						<span :class="$style.rowIcon" :style="{ background: bmColor(bm.color) }">
-							<i class="ti ti-bookmark-filled"></i>
-						</span>
-						<span :class="$style.rowMain">
-							<span
-								:class="$style.rowTitle"
-								v-html="hl(bm.name || snippet(bm.memo || '', 60) || copy.untitled)"
-							></span>
-							<span :class="$style.rowSub">
-								<i class="ti ti-book-2"></i>
-								{{ bm.book?.title || copy.inBookmark }}
-								<span v-if="bm.memo && bm.name">·</span>
-								<span v-if="bm.memo && bm.name" v-html="hl(snippet(bm.memo, 40))"></span>
-								<span v-if="bm.page != null">
-									· {{ i18n.tsx._hata._hatady._search.pageNumber({ page: bm.page.toString() }) }}
+					</h3>
+					<div :class="$style.rows" data-rows>
+						<button v-for="bm in results.bookmarks" :key="bm.id" :class="$style.row" @click="openBook(bm.bookId)">
+							<span :class="$style.rowIcon" :style="{ background: bmColor(bm.color) }">
+								<i class="ti ti-bookmark-filled"></i>
+							</span>
+							<span :class="$style.rowMain">
+								<span
+									:class="$style.rowTitle"
+									v-html="hl(bm.name || snippet(bm.memo || '', 60) || copy.untitled)"
+								></span>
+								<span :class="$style.rowSub">
+									<i class="ti ti-book-2"></i>
+									{{ bm.book?.title || copy.inBookmark }}
+									<span v-if="bm.memo && bm.name">·</span>
+									<span v-if="bm.memo && bm.name" v-html="hl(snippet(bm.memo, 40))"></span>
+									<span v-if="bm.page != null">
+										· {{ i18n.tsx._hata._hatady._search.pageNumber({ page: bm.page.toString() }) }}
+									</span>
 								</span>
 							</span>
-						</span>
-						<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
-					</button>
+							<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
+						</button>
+					</div>
 				</section>
-				<section v-if="results?.mediaWorks?.length" :class="$style.group">
-					<div :class="$style.groupHead">
+				<section v-if="results?.mediaWorks?.length" :class="$style.group" :aria-label="copy.mediaWorks">
+					<h3 :class="$style.groupHead">
 						<i class="ti ti-books"></i>
 						{{ copy.mediaWorks }}
-						<span>{{ results.mediaWorks.length }}</span>
+						<span :class="$style.groupCount">{{ results.mediaWorks.length }}</span>
+					</h3>
+					<div :class="$style.rows" data-rows>
+						<button v-for="work in results.mediaWorks" :key="work.id" :class="$style.row" @click="openMedia(work.id)">
+							<span :class="$style.rowIcon">
+								<i
+									:class="
+										work.kind === 'movie'
+											? 'ti ti-movie'
+											: work.kind === 'work'
+												? 'ti ti-briefcase'
+												: 'ti ti-device-gamepad-2'
+									"
+								></i>
+							</span>
+							<span :class="$style.rowMain">
+								<strong :class="$style.rowTitle" v-html="hl(work.title)"></strong>
+								<small>{{ work.creator || work.details?.genre }}</small>
+							</span>
+							<i class="ti ti-chevron-right"></i>
+						</button>
 					</div>
-					<button v-for="work in results.mediaWorks" :key="work.id" :class="$style.row" @click="openMedia(work.id)">
-						<span :class="$style.rowIcon">
-							<i
-								:class="
-									work.kind === 'movie'
-										? 'ti ti-movie'
-										: work.kind === 'work'
-											? 'ti ti-briefcase'
-											: 'ti ti-device-gamepad-2'
-								"
-							></i>
-						</span>
-						<span :class="$style.rowMain">
-							<strong :class="$style.rowTitle" v-html="hl(work.title)"></strong>
-							<small>{{ work.creator || work.details?.genre }}</small>
-						</span>
-						<i class="ti ti-chevron-right"></i>
-					</button>
 				</section>
-				<section v-if="results?.mediaSessions?.length" :class="$style.group">
-					<div :class="$style.groupHead">
+				<section v-if="results?.mediaSessions?.length" :class="$style.group" :aria-label="copy.mediaSessions">
+					<h3 :class="$style.groupHead">
 						<i class="ti ti-notebook"></i>
 						{{ copy.mediaSessions }}
-						<span>{{ results.mediaSessions.length }}</span>
+						<span :class="$style.groupCount">{{ results.mediaSessions.length }}</span>
+					</h3>
+					<div :class="$style.rows" data-rows>
+						<button
+							v-for="session in results.mediaSessions"
+							:key="session.id"
+							:class="$style.row"
+							@click="openSession(session)"
+						>
+							<span :class="$style.rowMain">
+								<strong
+									:class="$style.rowTitle"
+									v-html="hl(session.work?.title || session.workSnapshot?.title || copy.records)"
+								></strong>
+								<small v-if="!session.noteSpoiler" v-html="hl(snippet(session.note || ''))"></small>
+								<small v-else>{{ copy.spoilerContent }}</small>
+							</span>
+							<i class="ti ti-chevron-right"></i>
+						</button>
 					</div>
-					<button
-						v-for="session in results.mediaSessions"
-						:key="session.id"
-						:class="$style.row"
-						@click="openSession(session)"
-					>
-						<span :class="$style.rowMain">
-							<strong
-								:class="$style.rowTitle"
-								v-html="hl(session.work?.title || session.workSnapshot?.title || copy.records)"
-							></strong>
-							<small v-if="!session.noteSpoiler" v-html="hl(snippet(session.note || ''))"></small>
-							<small v-else>{{ copy.spoilerContent }}</small>
-						</span>
-						<i class="ti ti-chevron-right"></i>
-					</button>
 				</section>
 			</template>
 		</div>
 	</div>
-</HyDialog>
+</component>
 </template>
 
 <script lang="ts" setup>
 import { ref, computed, inject, onMounted, nextTick, onUnmounted } from 'vue';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import type { HatadyActivity } from '@/utility/hatady-media.js';
 import HyDialog from '@/components/HyDialog.vue';
 import HyCapsule from '@/components/HyCapsule.vue';
 import HyBookCover from '@/components/HyBookCover.vue';
+import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
+import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
+import { claimZIndex } from '@/os.js';
 import { i18n } from '@/i18n.js';
-import { hatadyTheme } from '@/utility/hatady-prefs.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
@@ -223,10 +266,12 @@ import type * as Misskey from 'cherrypick-js';
 const popup = useHataGoesPopup();
 const inHataGoes = inject(HATA_GOES_HOST, null) != null;
 
-const props = defineProps<{ initialQuery?: string }>();
+// 旗鯖fork(2026-11-27 段階8g-5): look＝スマホの Hatady の横断検索の見た目（キャンバス HatadyMobile）
+const props = defineProps<{ initialQuery?: string; look?: boolean }>();
 const emit = defineEmits<{ (ev: 'closed'): void; (ev: 'jumpLog', studiedAt: string): void }>();
 const dialog = ref<any>(null);
-const theme = hatadyTheme;
+// 旗鯖fork(2026-11-26): HataGoes の PC から開いたときは Hatask のテーマ（utility/hatady-surface-theme.ts）
+const theme = useHatadySurfaceTheme();
 const copy = i18n.ts._hata._hatady._search;
 const dateFormatter = new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: 'short', day: 'numeric' });
 
@@ -289,6 +334,28 @@ const scopeOptions = computed(() => [
 	...TYPES.map((t) => ({ value: t.key, label: typeLabel(t.key), icon: `ti ${t.icon}` })),
 	...(inHataGoes ? [{ value: 'users', label: 'ユーザー', icon: 'ti ti-users' }] : []),
 ]);
+/** look の検索対象のチップの絵（キャンバス HatadyMobile の FIND_TYPES） */
+const LOOK_SCOPE_ICONS: Record<string, HatadyIconName> = { all: 'search', logs: 'records', books: 'book', bookMemos: 'note', bookmarks: 'bookmark', mediaWorks: 'collection', mediaSessions: 'movie', users: 'users' };
+const lookZIndex = props.look ? claimZIndex('high') : undefined;
+
+/** 閉じる（look は ← ・Esc・ログへ移るとき。窓は今までどおり HyDialog の閉じる動き） */
+function closeView(): void {
+	if (props.look) emit('closed');
+	else dialog.value?.close?.();
+}
+
+function onLookEscape(event: KeyboardEvent): void {
+	if (!props.look) return;
+	event.stopPropagation();
+	closeView();
+}
+
+function pickScope(value: string): void {
+	if (scope.value === value) return;
+	scope.value = value;
+	void runSearch(true);
+}
+
 let debounceId: number | undefined;
 let seq = 0;
 let disposed = false;
@@ -441,7 +508,7 @@ async function openProfile(userId: string) {
 
 function jumpToLog(log: any) {
 	emit('jumpLog', log.studiedAt);
-	dialog.value?.close?.();
+	closeView();
 }
 
 // 検索語ハイライト(HTMLエスケープ後に <mark> を挿入)。
@@ -686,7 +753,7 @@ onMounted(async () => {
 	font-weight: 800;
 	font-size: 12.5px;
 	color: var(--hy-ink);
-	margin-bottom: 8px;
+	margin: 0 0 8px;
 }
 .groupHead i {
 	color: var(--hy-accent);
@@ -848,5 +915,277 @@ onMounted(async () => {
 }
 .rowSub {
 	font-size: 12px;
+}
+/* 旗鯖fork(2026-11-27 段階8g-5): 行の入れ物。窓（PC・シェルの外）では今までどおり行を並べるだけ */
+.rows {
+	display: contents;
+}
+
+/* ── look：スマホの Hatady の横断検索（キャンバス HatadyMobile の find.open）。色は Hatask のテーマ（--hl-*） ── */
+.lookRoot {
+	position: fixed;
+	inset: 0;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	background: var(--hl-bg);
+	color: var(--hl-text);
+	animation: hyLookSearchIn 0.42s cubic-bezier(0.2, 0.75, 0.2, 1) both;
+}
+@keyframes hyLookSearchIn {
+	from { opacity: 0; transform: translateX(18px); }
+	to { opacity: 1; transform: none; }
+}
+.body[data-look] {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+	background: transparent;
+	color: var(--hl-text);
+	font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
+}
+.lookHead {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: max(10px, env(safe-area-inset-top)) 12px 8px;
+}
+.lookBack {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	box-sizing: border-box;
+	border: 1px solid var(--hl-line);
+	border-radius: 999px;
+	background: var(--hl-panel);
+	color: var(--hl-text);
+	cursor: pointer;
+}
+.lookBox {
+	flex: 1;
+	min-width: 0;
+	height: 44px;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0 4px 0 14px;
+	border: 1px solid var(--hl-line2);
+	border-radius: 999px;
+	background: var(--hl-panel);
+}
+.lookBox:focus-within {
+	box-shadow: 0 0 0 2px var(--hl-accent);
+}
+/* 旗鯖fork(2026-11-27 利用者の指摘「入力欄のハイライトが枠に沿っていない」): フォーカスは丸い検索窓の輪（上）で見せる。
+   Hatady 全体の CSS（hatady-ui.css）の入力欄の四角い輪（3px・3px 外。詳細度 0,2,1）が .lookInput の outline: none（0,1,0）に勝って二重に出ていたので、ここで強く消す（0,3,0） */
+.lookBox > .lookInput:focus-visible { outline: none; }
+.lookBoxIcon {
+	flex: none;
+	color: var(--hl-muted);
+}
+.lookInput {
+	flex: 1;
+	min-width: 0;
+	height: 40px;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--hl-text);
+	font: inherit;
+	font-size: 15px;
+	outline: none;
+	appearance: none;
+}
+.lookInput::-webkit-search-cancel-button {
+	display: none;
+}
+.lookClear {
+	flex: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--hl-muted);
+	cursor: pointer;
+}
+.lookChips {
+	flex: none;
+	display: flex;
+	gap: 6px;
+	padding: 2px 12px 10px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.lookChips::-webkit-scrollbar {
+	display: none;
+}
+.lookChip {
+	flex: none;
+	height: 38px;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 14px 0 11px;
+	border: 1px solid var(--hl-line);
+	border-radius: 999px;
+	background: var(--hl-panel);
+	color: var(--hl-sub);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+}
+.lookChip[aria-checked='true'] {
+	border-color: var(--hl-accent-soft);
+	background: var(--hl-accent-soft);
+	color: var(--hl-accent);
+}
+.lookNote,
+.body[data-look] .empty {
+	flex: none;
+	margin: 2px 12px 0;
+	padding: 36px 16px;
+	border: 1px dashed var(--hl-line2);
+	border-radius: 20px;
+	background: var(--hl-panel);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 10px;
+	color: var(--hl-muted);
+	font-size: 13px;
+	text-align: center;
+}
+.body[data-look] .empty {
+	margin: 0;
+}
+.body[data-look] .results {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: none;
+	box-sizing: border-box;
+	padding: 2px 12px 24px;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+.body[data-look] .results::-webkit-scrollbar {
+	display: none;
+}
+.body[data-look] .loading {
+	color: var(--hl-muted);
+}
+.body[data-look] .group {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.body[data-look] .groupHead {
+	margin: 0 4px;
+	gap: 6px;
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--hl-sub);
+}
+.body[data-look] .groupHead i {
+	color: var(--hl-accent);
+}
+.body[data-look] .groupCount {
+	margin-left: 2px;
+	min-width: 20px;
+	box-sizing: border-box;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 999px;
+	background: var(--hl-panel2);
+	color: var(--hl-muted);
+	font-size: 11px;
+	text-align: center;
+}
+.body[data-look] .rows {
+	display: flex;
+	flex-direction: column;
+	padding: 4px;
+	border: 1px solid var(--hl-line);
+	border-radius: 18px;
+	background: var(--hl-panel);
+}
+.body[data-look] .row {
+	width: 100%;
+	min-height: 56px;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border: 0;
+	border-radius: 14px;
+	background: transparent;
+	color: var(--hl-text);
+	text-align: left;
+	cursor: pointer;
+}
+.body[data-look] .row:hover,
+.body[data-look] .row:active {
+	background: var(--hl-panel2);
+}
+.body[data-look] .rowIcon {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	color: #14161c;
+}
+.body[data-look] .rowTitle {
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--hl-text);
+}
+.body[data-look] .rowSub,
+.body[data-look] .rowMain > small {
+	font-size: 12px;
+	color: var(--hl-muted);
+}
+.body[data-look] .rowGo {
+	color: var(--hl-muted);
+}
+.body[data-look] .rowTitle :global(mark),
+.body[data-look] .rowSub :global(mark),
+.body[data-look] .rowMain :global(mark) {
+	background: var(--hl-accent-soft);
+	color: var(--hl-accent);
+	border-radius: 4px;
+	padding: 0 1px;
+}
+.body[data-look] .more {
+	color: var(--hl-text);
+}
+:is(.lookBack, .lookClear, .lookChip, .body[data-look] .row):focus-visible {
+	outline: 2px solid var(--hl-accent);
+	outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.lookRoot { animation: none; }
+	.lookChip { transition: none; }
+}
+:global([data-motion='false']) .lookRoot {
+	animation: none;
 }
 </style>

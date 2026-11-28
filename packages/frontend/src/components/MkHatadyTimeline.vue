@@ -2,7 +2,8 @@
 <template>
 <component :is="prefer.s.enablePullToRefresh ? MkPullToRefresh : 'div'" :refresher="refreshFromPull">
 	<section ref="root" :class="$style.timeline" :data-variant="variant">
-		<div :class="$style.filters">
+		<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUIS* / UI*): Hataskey UI S・UI では絞り込みを上のナビの2段目（HatadyTimelineFilterBar）に出すので、ここには出さない -->
+		<div v-if="!filter" :class="$style.filters">
 			<div :class="$style.scopes" role="group" aria-label="表示範囲">
 				<button v-for="option in scopes" :key="option.value" type="button" :aria-pressed="scope === option.value" @click="selectScope(option.value)">{{ option.label }}</button>
 			</div>
@@ -15,13 +16,16 @@
 				</div>
 			</Teleport>
 		</div>
+		<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUIS* / UI*): 選んだ期間は一覧の上に札で出し、× で外せる -->
+		<div v-if="filter && period.preset !== 'all'" :class="$style.periodRow"><span :class="$style.periodChip"><i class="ti ti-calendar" aria-hidden="true"></i>{{ hatadyTimelinePeriodLabel(period) }}<button type="button" aria-label="期間を解除" title="期間を解除" @click="clearPeriod"><i class="ti ti-x" aria-hidden="true"></i></button></span></div>
 		<MkLoading v-if="loading && activities.length === 0"/>
 		<MkError v-else-if="error && activities.length === 0" @retry="reloadTimeline"/>
 		<template v-else>
 			<button v-if="queuedCount > 0 && !newNotesInNavbar && ['default', 'count'].includes(prefer.s.newNoteReceivedNotificationBehavior)" type="button" :class="$style.queue" @click="releaseQueue"><i class="ti ti-arrow-up"></i>{{ prefer.s.newNoteReceivedNotificationBehavior === 'count' ? i18n.tsx.newNoteRecivedCount({ n: String(queuedCount) }) : i18n.ts.newNoteRecived }}</button>
-			<MkResult v-if="activities.length === 0" type="empty" :text="i18n.ts.noNotes"/>
-			<div v-else :class="$style.cards">
-				<HatadyActivityCard v-for="activity in activities" :key="hatadyTimelineKey(activity)" :activity="activity" :variant="variant" @openLog="actions.openConversation" @openSession="actions.openSession" @openBook="actions.openBookDetail" @openMedia="actions.openMediaDetailById" @openProfile="actions.openProfile" @edit="actions.editActivity" @deleted="onDeleted(activity)" @menu="actions.openActivityMenu"/>
+			<MkResult v-if="activities.length === 0" type="empty" :text="emptyText"/>
+			<!-- 旗鯖fork(2026-11-26): カードは Hatady の新しいデザインのカード（色はこの UI のテーマに合わせて --hl-* に置き換える） -->
+			<div v-else ref="cardsEl" class="hatafeed-look-scope" :class="$style.cards" :data-switching="switching || undefined" :aria-busy="switching || undefined">
+				<HatadyLookActivityCard v-for="activity in activities" :key="hatadyTimelineKey(activity)" :activity="activity" :tag="variant === 'ui' ? 'div' : 'article'" :showAuthor="scope !== 'mine'" :showKindChip="scope !== 'mine'" @openLog="actions.openConversation" @openSession="actions.openSession" @openBook="actions.openBookDetail" @openMedia="actions.openMediaDetailById" @openProfile="actions.openProfile" @edit="actions.editActivity" @deleted="onDeleted(activity)" @menu="actions.openActivityMenu"/>
 			</div>
 			<button v-if="hasMore" v-appear="prefer.s.enableInfiniteScroll ? loadMore : null" type="button" :class="$style.more" :disabled="loadingMore" @click="loadMore">{{ loadingMore ? '読み込み中…' : i18n.ts.loadMore }}</button>
 			<button v-if="error" type="button" :class="$style.more" @click="reloadTimeline">{{ i18n.ts.retry }}</button>
@@ -46,16 +50,26 @@ import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { useStream } from '@/stream.js';
 import MkPullToRefresh from '@/components/MkPullToRefresh.vue';
-import HatadyActivityCard from '@/components/HatadyActivityCard.vue';
+import HatadyLookActivityCard from '@/components/hatady/HatadyLookActivityCard.vue';
+import { captureHatadyPageSlide } from '@/utility/hatady-page-slide.js';
+import { hatadyTimelineDirection, hatadyTimelineFilterKey, hatadyTimelineInRange, hatadyTimelinePeriodLabel, hatadyTimelinePeriodRange, updateHatadyTimelineFilter } from '@/utility/hatady-timeline-filter.js';
+import type { HatadyTimelineFilter, HatadyTimelinePeriod } from '@/utility/hatady-timeline-filter.js';
 import '@/components/hatady-ui.css';
 
-const props = withDefaults(defineProps<{ variant: 'ui' | 'uis'; active?: boolean; live?: boolean; newNotesNavbarKey?: string }>(), { active: true, live: true });
+const props = withDefaults(defineProps<{
+	variant: 'ui' | 'uis';
+	active?: boolean;
+	live?: boolean;
+	newNotesNavbarKey?: string;
+	/** 旗鯖fork(2026-11-26): ナビの2段目の絞り込み（範囲・種類・期間）。渡されたら一覧の上の絞り込みは出さない */
+	filter?: HatadyTimelineFilter;
+}>(), { active: true, live: true, filter: undefined });
 const root = ref<HTMLElement | null>(null);
 const hk3ThemeContext = inject(HK3_THEME_CONTEXT, null);
 const kindMenuTheme = computed(() => props.variant === 'uis' ? hk3ThemeContext?.value ?? {} : {});
 const navbarPull = inject(navbarPullRefreshKey, null);
-const scope = ref<HatadyTimelineScope>('recent');
-const kind = ref<HatadyTimelineKind>('all');
+const scope = ref<HatadyTimelineScope>(props.filter?.scope ?? 'recent');
+const kind = ref<HatadyTimelineKind>(props.filter?.kind ?? 'all');
 const kindMenuOpen = ref(false);
 const kindMenuId = useId();
 const kindAnchor = ref<HTMLElement | null>(null);
@@ -68,6 +82,20 @@ const kindMenuMaxWidth = ref(180);
 const activities = shallowRef<HatadyActivity[]>([]);
 const queued = shallowRef<HatadyActivity[]>([]);
 const loading = ref(false), loadingMore = ref(false), error = ref(false), hasMore = ref(false);
+/** 種別・範囲を切り替えて、新しい一覧を待っている間（前の一覧を薄くして残す） */
+const switching = ref(false);
+/** 期間（ナビの2段目からだけ変わる） */
+const period = ref<HatadyTimelinePeriod>(props.filter ? { ...props.filter.period } : { preset: 'all' });
+const cardsEl = ref<HTMLElement | null>(null);
+/** 空のとき。絞り込んでいれば「条件に合う記録はありません」 */
+const emptyText = computed(() => !props.filter ? i18n.ts.noNotes : props.filter.kind !== 'all' || period.value.preset !== 'all' ? '条件に合う記録はありません' : 'まだ記録がありません');
+
+function clearPeriod(): void {
+	if (props.filter) updateHatadyTimelineFilter(props.filter, { period: { preset: 'all' } });
+}
+
+/** 切り替えの向き。新しい一覧が届いたら、一覧だけをこの向きに滑らせて差し替える */
+let switchDirection: 1 | -1 | null = null;
 const cursor = ref<string | null>(null);
 const active = ref(false);
 const atTop = ref(true);
@@ -130,6 +158,12 @@ function applyEvent(event: { seq: number; kind: 'activity' | 'removed'; key: str
 	}
 	const activity = event.activity;
 	if (!activity || hatadyTimelineKey(activity) !== event.key) return;
+	// 旗鯖fork(2026-11-26): 期間を選んでいるときは、期間の外の記録を足さない（表示中のものが期間の外へ動いたら外す）
+	if (!hatadyTimelineInRange(activity.occurredAt, hatadyTimelinePeriodRange(period.value))) {
+		activities.value = removeHatadyTimelineActivity(activities.value, event.key);
+		queued.value = removeHatadyTimelineActivity(queued.value, event.key);
+		return;
+	}
 	const displayed = activities.value.some(item => hatadyTimelineKey(item) === event.key);
 	const waiting = queued.value.some(item => hatadyTimelineKey(item) === event.key);
 	if (displayed) activities.value = upsertHatadyTimelineActivity(activities.value, activity);
@@ -241,11 +275,14 @@ async function loadPage(append = false): Promise<void> {
 		const page = requireHatadyActivityPage(await misskeyApi('hata/hatady/activities' as never, {
 			scope: scope.value, limit: 50,
 			...(kind.value === 'all' ? {} : { kinds: [kind.value] }),
+			...hatadyTimelinePeriodRange(period.value),
 			...(requestCursor ? { cursor: requestCursor } : {}),
 		} as never));
 		if (!active.value || !requestGeneration.current(generation)) return;
 		if (append) activities.value = sortHatadyTimelineActivities([...activities.value, ...page.items]);
 		else {
+			// 切り替え：前の一覧の写しを取ってから差し替え、一覧だけを滑らせる（ページ全体は動かさない）
+			if (switching.value && switchDirection != null) playListSlide(switchDirection);
 			activities.value = sortHatadyTimelineActivities(page.items);
 			queued.value = queued.value.filter(item => !activities.value.some(row => hatadyTimelineKey(row) === hatadyTimelineKey(item)));
 		}
@@ -260,6 +297,8 @@ async function loadPage(append = false): Promise<void> {
 		committed = true;
 	} catch {
 		if (active.value && requestGeneration.current(generation)) {
+			// 切り替えの途中なら、残していた一覧は前の条件のもの。見せずに空にする
+			if (!append && switching.value) activities.value = [];
 			for (const event of [...pendingEvents.values()].filter(event => event.seq > seenThrough).sort((a, b) => a.seq - b.seq)) applyEvent(event);
 			// Retained rows still need access checks on the new channel even if REST failed.
 			snapshotReady = snapshotReady || activities.value.length > 0 || queued.value.length > 0;
@@ -271,7 +310,7 @@ async function loadPage(append = false): Promise<void> {
 			// An invalidated first request still needs a replacement in manual mode.
 			if (!append) initialLoadSettled = true;
 			if (append) loadingMore.value = false;
-			else loading.value = false;
+			else { loading.value = false; switching.value = false; }
 			loadingSnapshot = false;
 			pendingEvents.clear();
 			if (committed) sync();
@@ -291,7 +330,7 @@ function releaseQueue(): void {
 	root.value?.scrollIntoView({ block: 'start', behavior: prefer.s.animation ? 'smooth' : 'instant' });
 }
 
-function selectScope(value: HatadyTimelineScope): void { if (scope.value === value) return; scope.value = value; resetFilter(); }
+function selectScope(value: HatadyTimelineScope): void { if (scope.value === value) return; const before = scopes.value.findIndex(option => option.value === scope.value); scope.value = value; resetFilter(scopes.value.findIndex(option => option.value === value) > before ? 1 : -1); }
 
 function kindMenuVisibleBounds(): { top: number; bottom: number; left: number; right: number } {
 	const bounds = { top: 8, bottom: window.innerHeight - 8, left: 8, right: window.innerWidth - 8 };
@@ -369,13 +408,38 @@ function onKindMenuKeydown(event: KeyboardEvent): void {
 	buttons[next]?.focus();
 }
 
-function selectKind(value: HatadyTimelineKind): void { closeKindMenu(true); if (kind.value === value) return; kind.value = value; resetFilter(); }
+function selectKind(value: HatadyTimelineKind): void { closeKindMenu(true); if (kind.value === value) return; const before = kinds.value.findIndex(option => option.value === kind.value); kind.value = value; resetFilter(kinds.value.findIndex(option => option.value === value) > before ? 1 : -1); }
 
-function resetFilter(): void {
-	disconnect(); activities.value = []; queued.value = []; cursor.value = null; hasMore.value = false;
+/*
+旗鯖fork(2026-11-26 利用者の指摘): 種別・範囲を切り替えるたびに、一覧を空にして読み込みの印に差し替えていたので、
+画面全体を読み直したように見えていた。前の一覧は薄くして残し、新しい一覧が届いたところで差し替える。
+⚠️前の一覧は前の条件のもの。読み込みに失敗したら残さずに空にする（条件に合わない記録を見せない）。
+*/
+function resetFilter(direction: 1 | -1 = 1): void {
+	disconnect(); queued.value = []; cursor.value = null; hasMore.value = false;
+	switching.value = activities.value.length > 0;
+	switchDirection = direction;
 	initialLoadSettled = false;
 	connect(); void reloadTimeline();
 }
+
+/** 一覧の入れ物だけを左右に滑らせて差し替える（写しは入れ物の中に重ねる） */
+function playListSlide(direction: 1 | -1): void {
+	const slide = captureHatadyPageSlide(cardsEl.value, direction);
+	void nextTick(() => window.requestAnimationFrame(() => slide.play(window.document.timeline.currentTime)));
+}
+
+// 旗鯖fork(2026-11-26): ナビの2段目で絞り込みを変えたら、一覧を読み直す（前の一覧は薄く残す）
+watch(() => props.filter ? hatadyTimelineFilterKey(props.filter) : null, (key, previous) => {
+	if (!props.filter || key == null || key === previous) return;
+	const before = { scope: scope.value, kind: kind.value, period: period.value };
+	scope.value = props.filter.scope;
+	kind.value = props.filter.kind;
+	period.value = { ...props.filter.period };
+	// 見えていない間に変わったら、次に見えたときに新しい条件で読み直す（前の条件の一覧は残さない）
+	if (!active.value) { activities.value = []; queued.value = []; initialLoadSettled = false; return; }
+	resetFilter(hatadyTimelineDirection(before, props.filter));
+});
 
 function measureTop(): void { atTop.value = (root.value?.getBoundingClientRect().top ?? 0) >= -50; }
 
@@ -416,7 +480,31 @@ defineExpose({ reloadTimeline, refreshFromPull, loadMore, releaseQueue, queuedCo
 .kindMenu[data-variant='uis'] { --timeline-ink: var(--hk3-text, var(--MI_THEME-fg)); --timeline-panel: var(--hk3-surface, var(--MI_THEME-panel)); --timeline-border: color-mix(in srgb, var(--timeline-ink) 15%, transparent); --timeline-accent: var(--hk3-accent, var(--MI_THEME-accent)); }
 .kindMenu button { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; color: inherit; text-align: left; padding: 9px 12px; border-radius: 9px; cursor: pointer; }
 .kindMenu button:hover, .kindMenu button[aria-checked='true'] { background: color-mix(in srgb, var(--timeline-accent) 14%, transparent); }
-.cards { display: grid; gap: 10px; padding: 0 10px; }
+/* 旗鯖fork(2026-11-26): 新しいデザインのカード（HatadyLookActivityCard）の色を、この UI のテーマの色に置き換える */
+.timeline {
+	--hl-panel: var(--timeline-panel);
+	--hl-panel2: color-mix(in srgb, var(--timeline-ink) 5%, var(--timeline-panel));
+	--hl-line: var(--timeline-border);
+	--hl-line2: color-mix(in srgb, var(--timeline-ink) 22%, transparent);
+	--hl-text: var(--timeline-ink);
+	--hl-sub: color-mix(in srgb, var(--timeline-ink) 78%, var(--timeline-panel));
+	--hl-muted: color-mix(in srgb, var(--timeline-ink) 60%, var(--timeline-panel));
+	--hl-accent: var(--timeline-accent);
+	--hl-accent-soft: color-mix(in srgb, var(--timeline-accent) 14%, transparent);
+	--hl-on-accent: var(--MI_THEME-fgOnAccent, #FFFFFF);
+}
+/* Hataskey UI のすりガラス表示では、カードの地もノートと同じすりガラスの色 */
+:global([data-glass-bg='on']) .timeline[data-variant='ui'] { --hl-panel: color-mix(in srgb, color-mix(in srgb, var(--MI_THEME-accent) 18%, var(--MI_THEME-panel)) var(--htk-glass-card-opacity, 55%), transparent); }
+:global(html[data-color-scheme='light']) :global([data-glass-bg='on']) .timeline[data-variant='ui'] { --hl-panel: color-mix(in srgb, color-mix(in srgb, var(--MI_THEME-accent) 8%, var(--MI_THEME-panel)) var(--htk-glass-card-opacity, 55%), transparent); }
+.periodRow { display: flex; padding: 0 10px 8px; }
+.timeline[data-variant='uis'] .periodRow { padding: 0 15px 10px; }
+.periodChip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--timeline-accent) 14%, transparent); color: var(--timeline-accent); font-size: 12px; font-weight: 700; }
+.periodChip button { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
+.periodChip button:focus-visible { outline: 2px solid var(--timeline-accent); outline-offset: 1px; }
+.cards { position: relative; display: grid; gap: 10px; padding: 0 10px; transition: opacity .25s ease; }
+/* 旗鯖fork(2026-11-26): 切り替えて新しい一覧を待つ間は、前の一覧を薄くして触れないようにする */
+.cards[data-switching] { opacity: .45; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .cards { transition: none; } }
 .queue { display: flex; align-items: center; justify-content: center; gap: 8px; width: max-content; margin: 8px auto 14px; border: 0; border-radius: 999px; padding: 9px 17px; background: var(--timeline-accent); color: var(--MI_THEME-fgOnAccent, white); cursor: pointer; }
 .more { display: block; width: 100%; padding: 18px; border: 0; background: transparent; color: var(--timeline-accent); cursor: pointer; }
 .timeline[data-variant='uis'] .cards { gap: 14px; padding: 0 15px; }
