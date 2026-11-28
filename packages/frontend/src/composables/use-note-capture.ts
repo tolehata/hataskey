@@ -4,12 +4,12 @@
  */
 
 import { inject, onUnmounted, reactive, unref, watch } from 'vue';
-import { applyUtage, pickUtage, type UtageSnapshot, type UtageEvent } from '@/utility/utage.js';
-import type * as Misskey from 'cherrypick-js';
 import { EventEmitter } from 'eventemitter3';
 import { createVisibilityAwareInterval } from '@@/js/interval.js';
-import type { Reactive } from 'vue';
-import type { MaybeRef } from 'vue';
+import type * as Misskey from 'cherrypick-js';
+import type { MaybeRef, Reactive } from 'vue';
+import { applyUtage, pickUtage } from '@/utility/utage.js';
+import type { UtageEvent, UtageSnapshot } from '@/utility/utage.js';
 import { useStream } from '@/stream.js';
 import { $i } from '@/i.js';
 import { store } from '@/store.js';
@@ -121,10 +121,11 @@ function pollingSubscribe(props: {
 }
 
 function realtimeSubscribe(props: {
-	note: Pick<Misskey.entities.Note, 'id' | 'createdAt' | 'updatedAt' | 'cw' | 'text'>;
+	note: Pick<Misskey.entities.Note, 'id' | 'createdAt' | 'updatedAt' | 'cw' | 'text' | 'emojis'>;
 }): void {
 	const note = props.note;
 	const connection = useStream();
+	let lastServerEdit = note.updatedAt;
 
 	function onStreamNoteUpdated(noteData): void {
 		const { type, id, body } = noteData;
@@ -159,7 +160,12 @@ function realtimeSubscribe(props: {
 			}
 
 			case 'updated': {
-				note.updatedAt = new Date().toISOString();
+				if (body.updatedAt != null) {
+					if (lastServerEdit != null && Date.parse(body.updatedAt) < Date.parse(lastServerEdit)) break;
+					lastServerEdit = body.updatedAt;
+				}
+				note.updatedAt = body.updatedAt ?? new Date().toISOString();
+				if (body.emojis != null) note.emojis = body.emojis;
 				note.cw = body.cw;
 				note.text = body.text;
 				break;
@@ -215,6 +221,7 @@ const noReaction = Symbol();
 // A note can appear in several columns. Share only an in-flight request;
 // each mounted note owns its subscriptions and applies the returned revision.
 const utageRequests = new Map<string, Promise<Misskey.entities.Note>>();
+
 function fetchUtage(noteId: string) {
 	const existing = utageRequests.get(noteId);
 	if (existing) return existing;
@@ -258,6 +265,7 @@ export function useNoteCapture(props: {
 	let utageDisposed = false;
 	let utageLoading = false;
 	let utageLastFetch = 0;
+
 	async function refreshUtage(force = false) {
 		if (mock || utageDisposed || utageLoading || window.document.hidden || !['running', 'reviving'].includes($note.utageStatus ?? '')) return;
 		const delay = $note.utageStatus === 'reviving' ? 5000 : 30000;
@@ -267,9 +275,13 @@ export function useNoteCapture(props: {
 		try {
 			const fresh = await fetchUtage(note.id);
 			if (!utageDisposed) { applyUtage($note, fresh, true); applyUtage(note, fresh, true); }
-		} catch { /* Retry on the next visible tick; the server owns the final result. */ }
-		finally { utageLoading = false; }
+		} catch {
+			// Retry on the next visible tick; the server owns the final result.
+		} finally {
+			utageLoading = false;
+		}
 	}
+
 	const utageVisibility = () => { if (!window.document.hidden) void refreshUtage(true); };
 	watch(() => $note.utageStatus, (status, _, cleanup) => {
 		if (mock || (status !== 'running' && status !== 'reviving')) return;

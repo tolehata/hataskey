@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import * as mfm from 'mfc-js';
+import * as mfm from 'mfm-js';
 import { describe, expect, test } from 'vitest';
 import { isUtageEligible } from '@/misc/utage.js';
 
@@ -39,6 +39,7 @@ const concealedTexts = [
 describe('宴の可視文字判定', () => {
 	test.each([
 		['漢字', '今日は宴だ'],
+		['通常の本文として表示する韓国語の検索表記', '宴 [검색]'],
 		['ひらがな', 'うたげ'],
 		['小書きのひらがな', 'ぅたげ'],
 		['大文字混在', 'UtAgE'],
@@ -81,6 +82,8 @@ describe('宴の可視文字判定', () => {
 		['コードブロックの言語指定だけが宴', '```utage\n日常\n```'],
 		['コードブロックの中だけが宴', '```\n宴\n```'],
 		['検索欄の中だけが宴', '宴 [検索]'],
+		['括弧なしの検索欄', '宴 検索'],
+		['英語の検索欄', '宴 Search'],
 		['宴ワードなし', ':kyattukya:'],
 		['空文字', ''],
 	])('%sは対象にならない', (_label, text) => {

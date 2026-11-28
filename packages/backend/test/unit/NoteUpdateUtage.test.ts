@@ -69,6 +69,7 @@ describe('宴の編集判定と保存の原子性', () => {
 			{ write: vi.fn() } as never,
 			noteHistoryService as never,
 			utageService as never,
+			{} as never,
 		);
 		services.push(sut);
 		const text = ':kyattukya:$[fg.color=0000 宴]';
