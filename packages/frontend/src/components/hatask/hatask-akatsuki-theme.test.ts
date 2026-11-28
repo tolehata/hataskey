@@ -11,7 +11,8 @@ import { describe, expect, test } from 'vitest';
 import type { HataskPlannerTheme } from './hatask-planner-types.js';
 
 const directory = resolve(process.cwd(), 'src/components/hatask');
-const themes: HataskPlannerTheme[] = ['akatsuki', 'koke', 'kisetsu', 'kashin', 'suri', 'hatakyu', 'halloween'];
+// 旗鯖fork(2026-11-19): 'look' は Hatask のシェルの中で使う新しいテーマ（18種）
+const themes: HataskPlannerTheme[] = ['akatsuki', 'koke', 'kisetsu', 'kashin', 'suri', 'hatakyu', 'halloween', 'look'];
 
 function component(name: string) { return parse(readFileSync(resolve(directory, `${name}.vue`), 'utf8')); }
 

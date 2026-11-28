@@ -11,6 +11,8 @@ import * as ts from 'typescript';
 import { computed, effectScope, nextTick, ref, watch } from 'vue';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { ComputedRef } from 'vue';
+import { HATA_LOOK_THEMES, isLightHataLook } from '@/utility/hata-look.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
 
 const filename = resolve(process.cwd(), 'src/pages/hatask.vue');
 const descriptor = parse(readFileSync(filename, 'utf8'), { filename }).descriptor;
@@ -59,7 +61,7 @@ function modeExpression(legacyControl: boolean): string {
 
 type Mode = 'dark' | 'light';
 type Settings = { theme?: string | null; autoTheme?: boolean; darkMode?: boolean };
-type Options = { settings?: Settings; osDark?: boolean; appDark?: boolean; detected?: Mode; legacyControl?: boolean };
+type Options = { settings?: Settings; osDark?: boolean; appDark?: boolean; detected?: Mode; legacyControl?: boolean; embedded?: boolean; look?: HataLookTheme | null };
 
 function fixture(options: Options = {}) {
 	const settings = ref<Settings>({ theme: 'akatsuki', autoTheme: true, darkMode: false, ...options.settings });
@@ -67,17 +69,21 @@ function fixture(options: Options = {}) {
 	const misskeyTheme = ref<Mode>(options.detected ?? 'light');
 	const appDark = ref(options.appDark ?? false);
 	const store = { r: { darkMode: appDark } };
+	// 旗鯖fork(統合 2026-11-18): シェルの中（embedded）では新しいテーマ（hataGoesHost.newLook）の明暗を使う
+	const look = ref<HataLookTheme | null>(options.look ?? null);
+	const props = { embedded: options.embedded ?? false };
+	const hataGoesHost = options.look === undefined ? null : { newLook: look };
 	const code = [
 		`const isAkatsuki = ${initializer('isAkatsuki').getText(page)};`,
 		`const themeMode = ${modeExpression(options.legacyControl ?? false)};`,
 		'({ isAkatsuki, themeMode });',
 	].join('\n');
 	const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } });
-	const modes = runInNewContext(compiled.outputText, { computed, settings, prefersDark, misskeyTheme, store }, { timeout: 1000 }) as {
+	const modes = runInNewContext(compiled.outputText, { computed, settings, prefersDark, misskeyTheme, store, props, hataGoesHost, isLightHataLook }, { timeout: 1000 }) as {
 		isAkatsuki: ComputedRef<boolean>;
 		themeMode: ComputedRef<Mode>;
 	};
-	return { ...modes, settings, prefersDark, misskeyTheme, appDark };
+	return { ...modes, settings, prefersDark, misskeyTheme, appDark, look };
 }
 
 // Keep all eight signal combinations explicit; legacy expectations are independent of the page's OR expression.
@@ -169,20 +175,43 @@ describe('Hatask暁の自動配色と本体テーマの接続', () => {
 		}
 	});
 
-	test.each(['akatsuki', 'koke', 'halloween', ...legacyThemes, undefined])('autoを切った%sテーマは手動値を優先し、autoへ戻しても手動値を失わない', theme => {
-		const current = fixture({ settings: { theme, autoTheme: false, darkMode: false }, osDark: true, appDark: true, detected: 'dark' });
+	// 統合（2026-11-18）：「外観を自動／ダークモード」のスイッチは外した。保存済みの autoTheme=false・darkMode は読まず、いつも自動の判定を使う
+	test.each(['akatsuki', 'koke', 'halloween', ...legacyThemes, undefined])('autoを切った旧保存値が残っていても%sテーマは自動の判定を使い、保存値は書き換えない', theme => {
+		const current = fixture({ settings: { theme, autoTheme: false, darkMode: true }, osDark: false, appDark: false, detected: 'light' });
 		expect(current.themeMode.value).toBe('light');
-		current.settings.value.darkMode = true;
-		expect(current.themeMode.value).toBe('dark');
-		current.appDark.value = false;
-		current.prefersDark.value = false;
-		current.misskeyTheme.value = 'light';
-		expect(current.themeMode.value).toBe('dark');
-		current.settings.value.autoTheme = true;
+		current.settings.value.darkMode = false;
 		expect(current.themeMode.value).toBe('light');
-		expect(current.settings.value.darkMode).toBe(true);
-		current.settings.value.autoTheme = false;
-		expect(current.themeMode.value).toBe('dark');
+		current.appDark.value = true;
+		current.prefersDark.value = true;
+		current.misskeyTheme.value = 'dark';
+		expect(current.themeMode.value).toBe('dark'); // 陽性対照: 判定そのものは生きている
+		expect(current.settings.value.autoTheme).toBe(false);
+	});
+
+	test('シェルの中では新しいテーマの明暗だけを使い、本体・OS・旧保存値に左右されない', () => {
+		for (const look of HATA_LOOK_THEMES) {
+			const expected: Mode = isLightHataLook(look) ? 'light' : 'dark';
+			for (const signal of signals) {
+				const current = fixture({ ...signal, embedded: true, look, settings: { theme: 'kisetsu', autoTheme: false, darkMode: expected === 'light' } });
+				expect(current.themeMode.value).toBe(expected);
+			}
+		}
+		// 陽性対照: 明るい系と暗い系の両方がある（どちらか一方に偏った判定なら上の検査が素通りしうる）
+		expect(HATA_LOOK_THEMES.some(isLightHataLook)).toBe(true);
+		expect(HATA_LOOK_THEMES.some(look => !isLightHataLook(look))).toBe(true);
+	});
+
+	test('シェルの中でテーマを替えるとすぐ追従し、シェルの外（embedded=false）では新しいテーマを読まない', () => {
+		const inside = fixture({ embedded: true, look: 'night', appDark: false });
+		expect(inside.themeMode.value).toBe('dark');
+		inside.look.value = 'opal';
+		expect(inside.themeMode.value).toBe('light');
+		inside.look.value = null;
+		expect(inside.themeMode.value).toBe('light'); // テーマが無ければ今までの自動（暁=本体の明暗）
+		inside.appDark.value = true;
+		expect(inside.themeMode.value).toBe('dark');
+		const outside = fixture({ embedded: false, look: 'night', appDark: false });
+		expect(outside.themeMode.value).toBe('light');
 	});
 
 	test.each([undefined, null, ''])('theme=%sの旧保存値は暁へフォールバックし、本体配色を使う', theme => {

@@ -10,9 +10,9 @@
 
 <script setup lang="ts">
 import type { HataskPlannerTheme } from './hatask-planner-types.js';
-import type { HatagoesTheme } from '@/utility/hatagoes-preferences.js';
 import { getHataskHatakyuStyle } from '@/utility/hatask-theme.js';
-withDefaults(defineProps<{ theme: HataskPlannerTheme | HatagoesTheme; mode: 'light' | 'dark'; app?: 'hatask' | 'hatagoes' }>(), { app: 'hatask' });
+// 段階⑦：旧 HataGoes ホームのテーマの型（hatagoes-preferences の HatagoesTheme）は撤去した。プレビューに渡りうるのは Hatask の旧テーマとクリスマスだけ
+withDefaults(defineProps<{ theme: HataskPlannerTheme | 'christmas'; mode: 'light' | 'dark'; app?: 'hatask' | 'hatagoes' }>(), { app: 'hatask' });
 </script>
 
 <style lang="scss" src="./hatask-themes.scss"></style>
