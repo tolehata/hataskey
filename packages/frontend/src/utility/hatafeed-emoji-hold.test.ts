@@ -28,9 +28,13 @@ describe('絵文字申請の保留', () => {
 	const approveEndpoint = readRepoFile('packages/backend/src/server/api/endpoints/hata/feedback/emoji-requests/approve.ts');
 	const listEndpoint = readRepoFile('packages/backend/src/server/api/endpoints/hata/feedback/emoji-requests.ts');
 	const endpointList = readRepoFile('packages/backend/src/server/api/endpoint-list.ts');
-	const approveUi = readRepoFile('packages/frontend/src/components/HataFeedEmojiApprove.vue');
-	const wizardUi = readRepoFile('packages/frontend/src/components/HataFeedEmojiWizard.vue');
-	const feedPage = readRepoFile('packages/frontend/src/pages/hatafeed.vue');
+	// 旗鯖fork(2026-11-25): 旧い審査・申請の画面は撤去した。今の審査は use-hatafeed-emoji-review.ts、申請は use-hatafeed-emoji-request.ts
+	const review = readRepoFile('packages/frontend/src/utility/use-hatafeed-emoji-review.ts');
+	const reviewLook = readRepoFile('packages/frontend/src/utility/hatafeed-emoji-review.ts');
+	const reviewAdd = readRepoFile('packages/frontend/src/components/hatafeed/HataFeedEmojiReviewAdd.vue');
+	const reviewMobile = readRepoFile('packages/frontend/src/components/hatafeed/HataFeedEmojiReviewMobile.vue');
+	const requestForm = readRepoFile('packages/frontend/src/utility/use-hatafeed-emoji-request.ts');
+	const requestDialog = readRepoFile('packages/frontend/src/components/hatafeed/HataFeedEmojiRequestDialog.vue');
 	const feedEntity = readRepoFile('packages/backend/src/core/entities/FeedbackEntityService.ts');
 
 	test('保留中の申請を承認・却下できる（詰まらせない）', () => {
@@ -45,7 +49,7 @@ describe('絵文字申請の保留', () => {
 
 	test('承認画面の再確認も保留中を通す', () => {
 		// ⚠️ここが pending だけだと「もう処理済みです」と誤判定して操作を弾く。
-		expect(approveUi).toContain("latest[0]?.status === 'pending' || latest[0]?.status === 'held'");
+		expect(review).toContain("if (latest[0]?.status === 'pending' || latest[0]?.status === 'held') return true;");
 	});
 
 	test('保留は入力値を保存する（承認と同じ項目を受け取る）', () => {
@@ -60,8 +64,8 @@ describe('絵文字申請の保留', () => {
 
 	test('保留して次へ、が保存せず送るだけの実装に戻っていない', () => {
 		// ⚠️当初は次の申請へ送るだけで何も保存していなかった。その形に戻さない。
-		expect(approveUi).toContain("misskeyApi('hata/feedback/emoji-requests/hold'");
-		expect(approveUi).toMatch(/async function holdAndNext\(\): Promise<void>/);
+		expect(review).toContain("misskeyApi('hata/feedback/emoji-requests/hold', { requestId: request.id, comment: reason || null, name: value.name.trim() || undefined, ...registration })");
+		for (const field of ['category', 'aliases', 'license', 'localOnly', 'isSensitive']) expect(review.slice(review.indexOf('const registration = {'))).toMatch(new RegExp(`^\\s+${field}: value\\.`, 'mu'));
 	});
 
 	test('保留がスタッフ専用で、一覧の絞り込みと通知に載っている', () => {
@@ -79,40 +83,37 @@ describe('絵文字申請の保留', () => {
 	});
 	test('保留中がHataFeedの表示・絞り込み・色分けに揃っている', () => {
 		const feed = readRepoFile('packages/frontend/src/utility/hatafeed.ts');
-		const feedPage = readRepoFile('packages/frontend/src/pages/hatafeed.vue');
 		// ⚠️型・ラベル・アイコン・絞り込み・色のどれかが欠けると
 		//   「一覧には出るが絞り込めない」「未処理と見分けられない」になる。
 		expect(feed).toContain("'pending' | 'held' | 'approved' | 'rejected'");
 		expect(feed).toContain('held: copy.emojiHeld,');
-		expect(feed).toContain("held: 'ti-player-pause',");
-		expect(feedPage).toContain("{ value: 'held', label: emojiStatusLabel.held },");
-		expect(feedPage).toContain('.hfEstIcon[data-est="held"]');
+		expect(reviewLook).toContain("{ id: 'held', label: '保留中', icon: 'pause' },");
+		expect(reviewLook).toContain("held: { label: '保留中', icon: 'pause' },");
+		expect(readRepoFile('packages/frontend/src/components/hatafeed/HataFeedEmojiReviewPill.vue')).toMatch(/\[data-[a-z]+='held'\]/u);
 	});
 
 	test('連続確認のキューに保留中も並ぶ', () => {
 		// ⚠️ここを pending だけにすると、保留した申請が誰の目にも触れなくなる。
-		expect(approveUi).toContain("item.status === 'pending' || item.status === 'held'");
+		expect(review).toContain("(['pending', 'held'] as const).map(async status =>");
+		expect(reviewLook).toMatch(/export function isOpenReview\([^)]*\)[^{]*\{ return status === 'pending' \|\| status === 'held'; \}/u);
 	});
 
-	test('保留も現在項目をキューから外し、同じ申請を無限巡回しない', () => {
-		const holdBody = approveUi.slice(approveUi.indexOf('async function holdAndNext'), approveUi.indexOf('function showNext'));
-		expect(holdBody).toContain('heldCount.value++;');
-		expect(holdBody).toContain('removeCurrent();');
-		expect(holdBody).not.toContain('currentIndex.value = (currentIndex.value + 1) % queue.value.length');
-		expect(approveUi).toContain('held: heldCount.toString()');
-		expect(approveUi).toContain('approved: approvedCount.toString()');
-		expect(approveUi).toContain('rejected: rejectedCount.toString()');
+	test('保留したあとは、ほかの申請へ進む（同じ申請を開いたままにしない）。承認・保留・リジェクトを数える', () => {
+		const body = review.slice(review.indexOf('async function resolve('), review.indexOf('// ---- 更新・取り下げ'));
+		expect(body).toContain('const rest = open.value.filter(item => item.id !== request.id);');
+		expect(body).toContain('selectedId.value = (rest[at] ?? rest[0] ?? open.value[0])?.id ?? null;');
+		expect(body).toContain('tally.value = { ...tally.value, [result]: tally.value[result] + 1 };');
 	});
 
 	test('管理一覧でリジェクト・保留理由を表示し、保留中を再確認できる', () => {
 		expect(feedEntity).toContain('resolvedComment: src.resolvedComment');
-		expect(feedPage).toContain('v-if="r.resolvedComment"');
-		expect(feedPage).toContain("r.status === 'pending' || r.status === 'held'");
+		for (const source of [reviewAdd, reviewMobile]) expect(source).toContain('v-if="current.resolvedComment"');
+		expect(review).toContain('const inQueue = computed(() => current.value != null && isOpenReview(current.value.status));');
 	});
 
-	test('申請後にウィザードを閉じず次の絵文字へ進める', () => {
-		expect(wizardUi).toContain('@click="submit(false)"');
-		expect(wizardUi).toContain('function resetForNextRequest()');
-		expect(wizardUi).toContain("misskeyApi('hata/feedback/emoji-quota'");
+	test('申請後に札を閉じず次の絵文字へ進める', () => {
+		expect(requestDialog).toContain('@click="state.restart()"');
+		expect(requestForm).toMatch(/\n\t(?:async )?function restart\(\)/u);
+		expect(requestForm).toContain("misskeyApi('hata/feedback/emoji-quota'");
 	});
 });
