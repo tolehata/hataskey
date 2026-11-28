@@ -335,6 +335,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref, computed, onMounted } from 'vue';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import HyDialog from '@/components/HyDialog.vue';
 import HatadyDraftPrompt from '@/components/HatadyDraftPrompt.vue';
 import { useHataFormDraft } from '@/utility/hata-form-draft.js';
@@ -350,7 +351,6 @@ import { openRecordModeration } from '@/utility/record-moderation.js';
 import { isOwnHatadyProfile, openOwnHatadyProfileIfNeeded, useHatadyActivityActions } from '@/utility/hatady-activity-actions.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { HY_BOOKMARK_COLORS, hyBookmarkColor } from '@/utility/hatady.js';
-import { hatadyTheme } from '@/utility/hatady-prefs.js';
 
 const popup = useHataGoesPopup();
 
@@ -362,7 +362,8 @@ const timelineActions = useHatadyActivityActions({
 });
 const emit = defineEmits<{ (ev: 'changed'): void; (ev: 'deleted'): void; (ev: 'openLog', logId: string): void; (ev: 'closed'): void }>();
 const dialog = ref<any>(null);
-const theme = hatadyTheme;
+// 旗鯖fork(2026-11-26): HataGoes の PC から開いたときは Hatask のテーマ（utility/hatady-surface-theme.ts）
+const theme = useHatadySurfaceTheme();
 const copy = i18n.ts._hata._hatady._bookDetail;
 const bookExtra = i18n.ts._hata._hatady._bookDetailExtra;
 const homeCopy = i18n.ts._hata._hatady._home;

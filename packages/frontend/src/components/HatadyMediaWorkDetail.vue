@@ -530,6 +530,7 @@ Hatady の映画・ゲーム作品詳細。作品本文は一覧へ出さず、�
 
 <script lang="ts" setup>
 import { useHataGoesEmojiPickers } from '@/utility/hatagoes-emoji-pickers.js';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import {
 	computed,
 	nextTick,
@@ -562,7 +563,6 @@ import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { confirmHatadyAction } from '@/utility/hatady-record-delete.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { invalidateHatadyReactionUsers } from '@/utility/hatady-reaction-details.js';
-import { hatadyTheme } from '@/utility/hatady-prefs.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { $i } from '@/i.js';
 import { isOwnHatadyProfile, openOwnHatadyProfileIfNeeded, useHatadyActivityActions } from '@/utility/hatady-activity-actions.js';
@@ -597,7 +597,8 @@ const emit = defineEmits<{
 }>();
 const dialog = useTemplateRef('dialog');
 const reactionAdd = useTemplateRef('reactionAdd');
-const theme = hatadyTheme;
+// 旗鯖fork(2026-11-26): HataGoes の PC から開いたときは Hatask のテーマ（utility/hatady-surface-theme.ts）
+const theme = useHatadySurfaceTheme();
 const copy = hatadyMediaCopy();
 const detailCopy = i18n.ts._hata._hatady._mediaWorkDetail;
 const styles = useCssModule();
