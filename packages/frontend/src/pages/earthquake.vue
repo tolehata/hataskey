@@ -22,7 +22,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<i class="ti ti-wave-sine"></i> 津波情報
 					<span v-if="tsunamiRows.length" :class="$style.tsunamiCount">{{ tsunamiRows.length }}地域</span>
 				</div>
-				<div v-if="tsunamiRows.length === 0" :class="$style.empty">現在、発表中の津波情報はありません。</div>
+				<!-- 旗鯖fork: 取得失敗を「発表なし」と見せない(誤って安心させない)。 -->
+				<div v-if="tsunamiRows.length === 0 && loadFailed" :class="[$style.empty, $style.loadFailedMsg]">津波情報を取得できませんでした。しばらくしてから更新してください。</div>
+				<div v-else-if="tsunamiRows.length === 0" :class="$style.empty">現在、発表中の津波情報はありません。</div>
 				<template v-else>
 					<div :class="$style.tsunamiBox" :style="{ borderColor: tsunamiGradeColor(tsunamiMaxGrade) }">
 						<div :class="$style.tsunamiHead" :style="{ background: tsunamiGradeColor(tsunamiMaxGrade) }">{{ tsunamiGradeLabel(tsunamiMaxGrade) }}</div>
@@ -48,6 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkButton small inline @click="openSettings"><i class="ti ti-settings"></i> 都道府県を設定</MkButton>
 					<p :class="$style.privacy">※ お住いの都道府県は<b>この端末にのみ保存</b>され、サーバーには送信されません。</p>
 				</div>
+				<div v-else-if="quakes.length === 0 && loadFailed" :class="[$style.empty, $style.loadFailedMsg]">地震情報を取得できませんでした。</div>
 				<div v-else-if="nearbyQuakes.length === 0" :class="$style.empty">{{ myPref }}で最近観測された地震はありません。</div>
 				<div v-for="q in nearbyQuakes" v-else :key="q._key" :class="$style.nearbyItem" @click="selectQuake(q)">
 					<span :class="$style.miniBadge" :style="{ background: scaleToColor(maxScaleInPref(q, myPref)), color: scaleTextColor(maxScaleInPref(q, myPref)) }">{{ scaleToLabel(maxScaleInPref(q, myPref)) }}</span>
@@ -77,10 +80,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<section :class="[$style.cell, $style.cellList]">
 				<div :class="$style.cellHead">
 					<i class="ti ti-list"></i> 地震情報
-					<span v-if="lastLoadedAt" :class="$style.lastUpdate">最終取得 {{ lastLoadedAt }}</span>
+					<span v-if="loadFailed" :class="[$style.lastUpdate, $style.loadFailedMsg]">取得できませんでした{{ lastLoadedAt ? `（最終取得 ${lastLoadedAt}）` : '' }}</span>
+					<span v-else-if="lastLoadedAt" :class="$style.lastUpdate">最終取得 {{ lastLoadedAt }}</span>
 					<button :class="$style.headBtn" :disabled="loading" v-tooltip="'今すぐ更新'" @click="load"><i :class="['ti ti-refresh', loading ? $style.spin : '']"></i></button>
 				</div>
 				<div v-if="loading && quakes.length === 0" :class="$style.empty">読み込み中…</div>
+				<div v-else-if="quakes.length === 0 && loadFailed" :class="[$style.empty, $style.loadFailedMsg]">地震情報を取得できませんでした。しばらくしてから更新してください。</div>
 				<div v-else-if="quakes.length === 0" :class="$style.empty">最近の地震情報はありません。</div>
 				<TransitionGroup tag="div" :class="$style.list" name="hfEqList">
 					<div
@@ -164,6 +169,8 @@ const itemRefs = new Map<string, HTMLElement>();
 let pollTimer = 0;
 // 最終取得時刻(ヘッダー表示用)。
 const lastLoadedAt = ref<string>('');
+// 旗鯖fork: 直近の取得が失敗したか。失敗中は最終取得時刻を進めず、「ありません」の代わりに失敗を表示する。
+const loadFailed = ref(false);
 
 const myPref = computed(() => earthquakePref.value);
 
@@ -191,8 +198,13 @@ async function load() {
 		rawQuakes.value = pruneOld((eq as any[]) ?? []);
 		tsunami.value = pruneOld((ts as any[]) ?? []);
 		lastLoadedAt.value = new Date().toLocaleTimeString('ja-JP');
+		loadFailed.value = false;
 		setActivity('データを更新しました');
-	} catch { /* 取得失敗時は既存表示を維持 */ } finally {
+	} catch {
+		// 取得失敗時は既存表示を維持する。最終取得時刻は進めない。
+		loadFailed.value = true;
+		setActivity('取得できませんでした');
+	} finally {
 		loading.value = false;
 	}
 }
@@ -420,6 +432,8 @@ definePage(() => ({ title: '地震・津波情報', icon: 'ti ti-activity' }));
 .cell { background: var(--MI_THEME-panel); border: 1px solid color-mix(in srgb, var(--MI_THEME-fg) 7%, transparent); border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
 .cellHead { font-weight: 700; font-size: .82em; margin-bottom: 11px; display: flex; align-items: center; gap: 7px; letter-spacing: .03em; opacity: .9; }
 .lastUpdate { margin-left: auto; font-size: .85em; font-weight: 600; opacity: .55; font-variant-numeric: tabular-nums; }
+/* 旗鯖fork: 取得失敗の表示。薄くせず、注意色で出す。 */
+.loadFailedMsg { color: var(--MI_THEME-warn); opacity: 1; }
 .headBtn { width: 26px; height: 26px; border-radius: 7px; border: none; background: transparent; color: var(--MI_THEME-fg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 1em; }
 .settingsHeadBtn { margin-left: auto; }
 .headBtn:hover:not(:disabled) { background: var(--MI_THEME-buttonHoverBg); color: var(--MI_THEME-accent); }

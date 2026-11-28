@@ -4,7 +4,8 @@
  */
 import { Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import { EarthquakeService } from '@/core/EarthquakeService.js';
+import { EarthquakeService, EarthquakeSourceUnavailableError } from '@/core/EarthquakeService.js';
+import { ApiError } from '@/server/api/error.js';
 
 export const meta = {
 	tags: ['hata'],
@@ -14,6 +15,13 @@ export const meta = {
 		type: 'array',
 		optional: false, nullable: false,
 		items: { type: 'object', optional: false, nullable: false },
+	},
+	errors: {
+		sourceUnavailable: {
+			message: 'Could not fetch earthquake information from the source.',
+			code: 'EARTHQUAKE_SOURCE_UNAVAILABLE',
+			id: '752017fb-0cba-43b6-9acd-5739a2b13b71',
+		},
 	},
 } as const;
 
@@ -31,7 +39,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private earthquakeService: EarthquakeService,
 	) {
 		super(meta, paramDef, async (ps) => {
-			return await this.earthquakeService.getRecent(ps.limit) as Record<string, unknown>[];
+			try {
+				return await this.earthquakeService.getRecent(ps.limit) as Record<string, unknown>[];
+			} catch (err) {
+				if (err instanceof EarthquakeSourceUnavailableError) throw new ApiError(meta.errors.sourceUnavailable);
+				throw err;
+			}
 		});
 	}
 }

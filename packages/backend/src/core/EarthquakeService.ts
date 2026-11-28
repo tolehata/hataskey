@@ -29,6 +29,14 @@ const DEFAULT_THRESHOLD = 40;
 
 interface CodeCache { at: number; limit: number; data: unknown[]; }
 
+// 旗鯖fork: P2PQuake から取得できなかったことを表す。エンドポイントで ApiError に変える。
+export class EarthquakeSourceUnavailableError extends Error {
+	constructor(public readonly code: number) {
+		super(`P2PQuake is unavailable (code ${code})`);
+		this.name = 'EarthquakeSourceUnavailableError';
+	}
+}
+
 // scale(P2PQuake) → 震度ラベル。
 function scaleLabel(scale: number): string {
 	switch (scale) {
@@ -95,7 +103,14 @@ export class EarthquakeService implements OnApplicationBootstrap, OnApplicationS
 			return cache.data.slice(0, lim);
 		}
 		const existing = this.inflights.get(code);
-		if (existing != null) return (await existing).slice(0, lim);
+		if (existing != null) {
+			try {
+				return (await existing).slice(0, lim);
+			} catch {
+				// 失敗の記録は取得を始めた側が1回だけ書く。
+				throw new EarthquakeSourceUnavailableError(code);
+			}
+		}
 
 		const p = this.fetchFromP2PQuake(code, Math.max(lim, 20));
 		this.inflights.set(code, p);
@@ -104,9 +119,11 @@ export class EarthquakeService implements OnApplicationBootstrap, OnApplicationS
 			this.caches.set(code, { at: Date.now(), limit: Math.max(lim, 20), data });
 			return data.slice(0, lim);
 		} catch (err) {
+			// 旗鯖fork: 期限切れのキャッシュを「成功」として返さない。
+			//   返すと画面側が新しいデータと区別できず、「最終取得」時刻を進めてしまう。
+			//   さらにキャッシュが空だと [] になり「最近の地震はありません」と誤って安心させる。
 			this.logger.warn(`failed to fetch P2PQuake (code ${code}): ` + String(err));
-			const stale = this.caches.get(code);
-			return stale != null ? stale.data.slice(0, lim) : [];
+			throw new EarthquakeSourceUnavailableError(code);
 		} finally {
 			this.inflights.delete(code);
 		}

@@ -7,7 +7,7 @@ HataSideStudio のサイドメニュー専用。履歴一覧を持たず、最�
 <button type="button" :class="$style.root" :data-size="props.size" @click="router.push('/earthquake')">
 	<div v-if="activeTsunami.length" :class="$style.tsunami" :style="{ background: tsunamiGradeColor(tsunamiMaxGrade) }"><i class="ti ti-wave-sine"></i>{{ tsunamiGradeLabel(tsunamiMaxGrade) }}発表中</div>
 	<MkEarthquakeTicker v-if="rawQuakes.length" :quakes="rawQuakes" :tsunami="tsunami" mode="compact" :class="$style.ticker"/>
-	<div v-else :class="$style.empty"><i class="ti ti-activity-heartbeat"></i><span><b>地震・津波情報</b><small>{{ loading ? '最新情報を確認中…' : '現在表示する情報はありません' }}</small></span></div>
+	<div v-else :class="$style.empty"><i class="ti ti-activity-heartbeat"></i><span><b>地震・津波情報</b><small>{{ loading ? '最新情報を確認中…' : loadFailed ? '情報を取得できませんでした' : '現在表示する情報はありません' }}</small></span></div>
 </button>
 </template>
 
@@ -25,6 +25,8 @@ const stream = useStream();
 const rawQuakes = ref<any[]>([]);
 const tsunami = ref<any[]>([]);
 const loading = ref(true);
+// 旗鯖fork: 取得失敗を「情報はありません」と見せないための印。
+const loadFailed = ref(false);
 let pollTimer: number | null = null;
 const activeTsunami = computed(() => {
 	const latest = [...tsunami.value].filter(item => Array.isArray(item?.areas)).sort((a, b) => String(b.time ?? '').localeCompare(String(a.time ?? '')))[0];
@@ -41,8 +43,10 @@ async function load() {
 		]);
 		rawQuakes.value = pruneOld((quakes as any[]) ?? []);
 		tsunami.value = pruneOld((waves as any[]) ?? []);
+		loadFailed.value = false;
 	} catch {
 		// 前回値を保つ。
+		loadFailed.value = true;
 	} finally {
 		loading.value = false;
 	}

@@ -30,6 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div>歯車から<b>お住いの都道府県</b>を設定すると表示します。</div>
 				<div :class="$style.privacy">※ 端末にのみ保存・サーバー非送信</div>
 			</div>
+			<div v-else-if="quakes.length === 0 && loadFailed" :class="[$style.empty, $style.loadFailedMsg]">地震情報を取得できませんでした。</div>
 			<div v-else-if="nearbyQuakes.length === 0" :class="$style.empty">最近の地震はありません。</div>
 			<div v-for="q in nearbyQuakes" v-else :key="q._key" :class="$style.row">
 				<span :class="$style.badge" :style="{ background: scaleToColor(maxScaleInPref(q, myPref)), color: scaleTextColor(maxScaleInPref(q, myPref)) }">{{ scaleToLabel(maxScaleInPref(q, myPref)) }}</span>
@@ -41,6 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<section :class="$style.sec">
 			<div :class="$style.secHead"><i class="ti ti-list"></i> 直近の地震</div>
 			<div v-if="loading && quakes.length === 0" :class="$style.empty">読み込み中…</div>
+			<div v-else-if="quakes.length === 0 && loadFailed" :class="[$style.empty, $style.loadFailedMsg]">地震情報を取得できませんでした。</div>
 			<div v-else-if="quakes.length === 0" :class="$style.empty">最近の地震情報はありません。</div>
 			<div v-for="q in quakes.slice(0, 20)" v-else :key="q._key" :class="$style.row">
 				<span :class="$style.badge" :style="{ background: scaleToColor(q.earthquake?.maxScale ?? -1), color: scaleTextColor(q.earthquake?.maxScale ?? -1) }">{{ scaleToLabel(q.earthquake?.maxScale ?? -1) }}</span>
@@ -74,6 +76,8 @@ const stream = useStream();
 const rawQuakes = ref<any[]>([]);
 const tsunami = ref<any[]>([]);
 const loading = ref(true);
+// 旗鯖fork: 取得失敗を「ありません」と見せないための印。
+const loadFailed = ref(false);
 let pollTimer = 0;
 
 // 旗鯖fork(#34): サーバーWS→ストリーミングで新着を即時反映。
@@ -111,7 +115,8 @@ async function load() {
 		]);
 		rawQuakes.value = (eq as any[]) ?? [];
 		tsunami.value = (ts as any[]) ?? [];
-	} catch { /* keep */ } finally { loading.value = false; }
+		loadFailed.value = false;
+	} catch { loadFailed.value = true; /* 表示中のものは残す */ } finally { loading.value = false; }
 }
 
 function openSettings() {
@@ -142,6 +147,8 @@ defineExpose({ reload: load, openSettings });
 .secHead { font-weight: 700; font-size: .85em; opacity: .85; display: flex; align-items: center; gap: 5px; }
 .prefTag { margin-left: auto; font-size: .82em; font-weight: 700; background: var(--MI_THEME-accentedBg); color: var(--MI_THEME-accent); padding: 0 7px; border-radius: 7px; }
 .empty { opacity: .5; font-size: .82em; padding: 4px 0; }
+/* 旗鯖fork: 取得失敗の表示。薄くせず、注意色で出す。 */
+.loadFailedMsg { color: var(--MI_THEME-warn); opacity: 1; }
 .notice { font-size: .82em; opacity: .8; line-height: 1.6; }
 .privacy { opacity: .6; font-size: .92em; }
 

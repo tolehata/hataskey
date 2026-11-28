@@ -19,6 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 
 		<div v-if="loading && shownQuakes.length === 0" :class="$style.empty">読み込み中…</div>
+		<div v-else-if="rawQuakes.length === 0 && loadFailed" :class="[$style.empty, $style.loadFailedMsg]">地震情報を取得できませんでした。</div>
 		<div v-else-if="shownQuakes.length === 0" :class="$style.empty">
 			{{ widgetProps.filterPref ? `${widgetProps.filterPref}で最近の地震はありません。` : '最近の地震情報はありません。' }}
 		</div>
@@ -81,6 +82,8 @@ const stream = useStream();
 const rawQuakes = ref<any[]>([]);
 const tsunami = ref<any[]>([]);
 const loading = ref(true);
+// 旗鯖fork: 取得失敗を「ありません」と見せないための印。
+const loadFailed = ref(false);
 let pollTimer = 0;
 
 const quakes = computed(() => dedupeQuakes(rawQuakes.value));
@@ -119,7 +122,8 @@ async function load() {
 		]);
 		rawQuakes.value = pruneOld((eq as any[]) ?? []);
 		tsunami.value = pruneOld((ts as any[]) ?? []);
-	} catch { /* keep */ } finally { loading.value = false; }
+		loadFailed.value = false;
+	} catch { loadFailed.value = true; /* 表示中のものは残す */ } finally { loading.value = false; }
 }
 function onEqEvent(ev: { code: number; item: any }) {
 	if (ev.code === 551) rawQuakes.value = pruneOld([ev.item, ...rawQuakes.value]).slice(0, 60);
@@ -151,6 +155,8 @@ defineExpose<WidgetComponentExpose>({
 .root { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
 .tsunami { color: #fff; font-weight: 800; padding: 5px 10px; border-radius: 8px; font-size: .88em; text-shadow: 0 1px 2px rgba(0,0,0,.25); display: flex; align-items: center; gap: 5px; }
 .empty { opacity: .55; font-size: .85em; padding: 8px 0; text-align: center; }
+/* 旗鯖fork: 取得失敗の表示。薄くせず、注意色で出す。 */
+.loadFailedMsg { color: var(--MI_THEME-warn); opacity: 1; }
 .row { display: flex; gap: 9px; align-items: center; padding: 4px 2px; border-radius: 7px; cursor: pointer; }
 .row:hover { background: var(--MI_THEME-buttonHoverBg); }
 .badge { flex-shrink: 0; width: 30px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: .92em; }
