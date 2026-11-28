@@ -406,6 +406,10 @@ export class MiUserProfile {
 			charBirthdayMonth?: number | null;
 			charBirthdayDay?: number | null;
 			charBirthdayExpression?: { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: string; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: string; textColor?: string | null } | null;
+			// 旗鯖fork(マスコットのパワーアップ): どれも省略可能。表情・専用表情の bubbleShape、表情の eye は
+			//   hata/mascot/update が付ける(既存のデータには無い＝今と同じ動き)。
+			bubbleStyle?: { borderWidth: number; borderColor: string | null; bgColor: string | null; shadow: boolean; enter: string; exit: string; speed: string } | null;
+			postFormDeco?: { url: string | null; driveFileId: string | null; enter: string; pc: { x: number; y: number; size: number; layer: string; flip: boolean }; sp: { x: number; y: number; size: number; layer: string; flip: boolean } } | null;
 		}[];
 		activeCharacterId?: string | null;
 		showName?: boolean;

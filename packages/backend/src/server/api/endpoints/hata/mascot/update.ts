@@ -45,6 +45,58 @@ function normalizeBubbleTail(value: unknown): 'left' | 'right' | 'top' | 'bottom
 	return value === 'right' || value === 'top' || value === 'bottom' ? value : 'left';
 }
 
+// 旗鯖fork(マスコットのパワーアップ): 新しい項目はすべて省略可能。無い・不正なら「今と同じ動き」の既定値に読み替える。
+//   既存の項目の詰め直しは一切変えず、新しい項目を足すだけ(既存のマスコット設定を壊さない)。
+//   値の範囲・既定値は docs/superpowers/specs/2026-11-28-mascot-powerup-design.md の 4 章が正本。
+const BUBBLE_SHAPES = ['round', 'oval', 'square', 'cloud', 'burst', 'wavy'] as const;
+const BUBBLE_ENTERS = ['none', 'fade', 'pop', 'rise', 'stretch', 'type'] as const;
+const BUBBLE_EXITS = ['none', 'fade', 'shrink', 'float'] as const;
+const BUBBLE_SPEEDS = ['slow', 'normal', 'fast'] as const;
+const DECO_ENTERS = ['none', 'peek', 'pop'] as const;
+type Placement = { x: number; y: number; size: number; layer: 'front' | 'clip'; flip: boolean };
+const DECO_DEFAULTS: Record<'pc' | 'sp', Placement> = {
+	pc: { x: -2, y: 8, size: 84, layer: 'front', flip: false },
+	sp: { x: 3, y: 6, size: 56, layer: 'front', flip: false },
+};
+const DECO_LIMITS: Record<'pc' | 'sp', { x: [number, number]; y: [number, number]; size: [number, number] }> = {
+	pc: { x: [-32, 520], y: [-20, 70], size: [40, 160] },
+	sp: { x: [-16, 260], y: [-20, 50], size: [32, 100] },
+};
+
+function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+	return allowed.includes(value as T) ? value as T : fallback;
+}
+
+function normalizeBubbleShape(value: unknown): typeof BUBBLE_SHAPES[number] {
+	return pick(value, BUBBLE_SHAPES, 'round');
+}
+
+function normalizePlacement(value: unknown, device: 'pc' | 'sp'): Placement {
+	const v = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+	const d = DECO_DEFAULTS[device];
+	const l = DECO_LIMITS[device];
+	return {
+		x: Math.round(clampRange(v.x, l.x[0], l.x[1], d.x)),
+		y: Math.round(clampRange(v.y, l.y[0], l.y[1], d.y)),
+		size: Math.round(clampRange(v.size, l.size[0], l.size[1], d.size)),
+		layer: pick(v.layer, ['front', 'clip'] as const, d.layer),
+		flip: v.flip === true,
+	};
+}
+
+const bubbleShapeParam = { type: 'string', nullable: true, enum: [...BUBBLE_SHAPES, null] } as const;
+const placementParam = {
+	type: 'object',
+	nullable: true,
+	properties: {
+		x: { type: 'number', nullable: true },
+		y: { type: 'number', nullable: true },
+		size: { type: 'number', nullable: true },
+		layer: { type: 'string', nullable: true, enum: ['front', 'clip', null] },
+		flip: { type: 'boolean', nullable: true },
+	},
+} as const;
+
 export const meta = {
 	tags: ['hata'],
 
@@ -156,6 +208,46 @@ export const paramDef = {
 								qBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 								textColor: { type: 'string', nullable: true },
 								qTextColor: { type: 'string', nullable: true },
+								// 旗鯖fork(マスコットのパワーアップ): 吹き出しの形と、目の追従(瞳の画像)
+								bubbleShape: bubbleShapeParam,
+								eye: {
+									type: 'object',
+									nullable: true,
+									properties: {
+										url: { type: 'string', nullable: true },
+										driveFileId: { type: 'string', nullable: true },
+										order: { type: 'string', nullable: true, enum: ['front', 'back', null] },
+										rangeX: { type: 'number', nullable: true },
+										rangeY: { type: 'number', nullable: true },
+										cx: { type: 'number', nullable: true },
+										cy: { type: 'number', nullable: true },
+										smooth: { type: 'number', nullable: true },
+										// 旗鯖fork(マスコットの瞳を増やす): 瞳ごとに位置・大きさ・可動域を持つ新しい形(最大4つ。超えた分は詰め直しで捨てる)
+										pupils: {
+											type: 'array',
+											nullable: true,
+											maxItems: 16,
+											items: {
+												type: 'object',
+												nullable: true,
+												properties: {
+													url: { type: 'string', nullable: true },
+													driveFileId: { type: 'string', nullable: true },
+													x: { type: 'number', nullable: true },
+													y: { type: 'number', nullable: true },
+													size: { type: 'number', nullable: true },
+													flip: { type: 'boolean', nullable: true },
+													order: { type: 'string', nullable: true, enum: ['front', 'back', null] },
+													rangeX: { type: 'number', nullable: true },
+													rangeY: { type: 'number', nullable: true },
+													smooth: { type: 'number', nullable: true },
+													gx: { type: 'number', nullable: true },
+													gy: { type: 'number', nullable: true },
+												},
+											},
+										},
+									},
+								},
 							},
 							required: ['id', 'label', 'url'],
 						},
@@ -193,6 +285,7 @@ export const paramDef = {
 							eBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							textColor: { type: 'string', nullable: true },
 							eTextColor: { type: 'string', nullable: true },
+							bubbleShape: bubbleShapeParam,
 						},
 					},
 					notifyExpression2: {
@@ -216,6 +309,7 @@ export const paramDef = {
 							eBubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							textColor: { type: 'string', nullable: true },
 							eTextColor: { type: 'string', nullable: true },
+							bubbleShape: bubbleShapeParam,
 						},
 					},
 					birthdayExpression: {
@@ -233,6 +327,32 @@ export const paramDef = {
 							bubbleScale: { type: 'number', nullable: true },
 							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							textColor: { type: 'string', nullable: true },
+							bubbleShape: bubbleShapeParam,
+						},
+					},
+					// 旗鯖fork(マスコットのパワーアップ): 吹き出しの見た目(キャラ共通)と、投稿フォーム用の装飾
+					bubbleStyle: {
+						type: 'object',
+						nullable: true,
+						properties: {
+							borderWidth: { type: 'number', nullable: true },
+							borderColor: { type: 'string', nullable: true },
+							bgColor: { type: 'string', nullable: true },
+							shadow: { type: 'boolean', nullable: true },
+							enter: { type: 'string', nullable: true, enum: [...BUBBLE_ENTERS, null] },
+							exit: { type: 'string', nullable: true, enum: [...BUBBLE_EXITS, null] },
+							speed: { type: 'string', nullable: true, enum: [...BUBBLE_SPEEDS, null] },
+						},
+					},
+					postFormDeco: {
+						type: 'object',
+						nullable: true,
+						properties: {
+							url: { type: 'string', nullable: true },
+							driveFileId: { type: 'string', nullable: true },
+							enter: { type: 'string', nullable: true, enum: [...DECO_ENTERS, null] },
+							pc: placementParam,
+							sp: placementParam,
 						},
 					},
 					charBirthdayEnabled: { type: 'boolean', nullable: true },
@@ -253,6 +373,7 @@ export const paramDef = {
 							bubbleScale: { type: 'number', nullable: true },
 							bubbleTail: { type: 'string', nullable: true, enum: ['left', 'right', 'top', 'bottom', null] },
 							textColor: { type: 'string', nullable: true },
+							bubbleShape: bubbleShapeParam,
 						},
 					},
 				},
@@ -344,6 +465,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						qBubbleTail: normalizeBubbleTail(e.qBubbleTail),
 						textColor: this.sanitizeColor((e as Record<string, any>).textColor),
 						qTextColor: this.sanitizeColor((e as Record<string, any>).qTextColor),
+						// 旗鯖fork(マスコットのパワーアップ): ここから下は新しい項目(省略時は今と同じ動き)
+						bubbleShape: normalizeBubbleShape(e.bubbleShape),
+						eye: this.normalizeEye(e.eye),
 					};
 				});
 
@@ -380,6 +504,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						eBubbleTail: normalizeBubbleTail(nx.eBubbleTail),
 						textColor: this.sanitizeColor(nx.textColor),
 						eTextColor: this.sanitizeColor(nx.eTextColor),
+						bubbleShape: normalizeBubbleShape(nx.bubbleShape),
 					};
 				}
 
@@ -409,6 +534,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						eBubbleTail: normalizeBubbleTail(nx2.eBubbleTail),
 						textColor: this.sanitizeColor(nx2.textColor),
 						eTextColor: this.sanitizeColor(nx2.eTextColor),
+						bubbleShape: normalizeBubbleShape(nx2.bubbleShape),
 					};
 				}
 
@@ -432,6 +558,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						bubbleScale: clampRange(bx.bubbleScale, 0.6, 1.6, 1),
 						bubbleTail: normalizeBubbleTail(bx.bubbleTail),
 						textColor: this.sanitizeColor(bx.textColor),
+						bubbleShape: normalizeBubbleShape(bx.bubbleShape),
 					};
 				}
 
@@ -455,6 +582,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						bubbleScale: clampRange(cbx.bubbleScale, 0.6, 1.6, 1),
 						bubbleTail: normalizeBubbleTail(cbx.bubbleTail),
 						textColor: this.sanitizeColor(cbx.textColor),
+						bubbleShape: normalizeBubbleShape(cbx.bubbleShape),
 					};
 				}
 				const cbMonthRaw = (c as Record<string, any>).charBirthdayMonth;
@@ -474,6 +602,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					charBirthdayMonth,
 					charBirthdayDay,
 					charBirthdayExpression: cleanCharBirthday,
+					// 旗鯖fork(マスコットのパワーアップ)
+					bubbleStyle: this.normalizeBubbleStyle((c as Record<string, any>).bubbleStyle),
+					postFormDeco: this.normalizePostFormDeco((c as Record<string, any>).postFormDeco),
 				};
 			});
 
@@ -492,6 +623,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					(c.notifyExpression2 as Record<string, any> | null)?.driveFileId ?? null,
 					(c.birthdayExpression as Record<string, any> | null)?.driveFileId ?? null,
 					(c.charBirthdayExpression as Record<string, any> | null)?.driveFileId ?? null,
+					// 旗鯖fork(マスコットのパワーアップ): 瞳の画像・投稿フォーム用の装飾も同じ検証に掛ける
+					// 旗鯖fork(マスコットの瞳を増やす): 瞳ごとの画像も同じ検証に掛ける
+					...c.expressions.flatMap(e => !e.eye ? [] : 'pupils' in e.eye ? (e.eye.pupils ?? []).map(p => p.driveFileId) : [e.eye.driveFileId]),
+					c.postFormDeco?.driveFileId ?? null,
 				].filter((x): x is string => !!x)),
 			));
 			if (driveFileIds.length > 0) {
@@ -527,6 +662,91 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			return { ok: true, updatedAt };
 		});
+	}
+
+	// 旗鯖fork(マスコットのパワーアップ): 画像の参照(瞳・投稿フォーム用の装飾)。
+	//   url も driveFileId も無ければ null(＝その機能を使わない)。driveFileId があれば後段の DB 検証、
+	//   無ければ URL を自サーバーのドメインに限る(表情と同じ規則)。
+	@bindThis
+	private imageRef(v: Record<string, any>): { url: string | null; driveFileId: string | null } | null {
+		const url = typeof v.url === 'string' && v.url !== '' ? v.url : null;
+		const driveFileId = typeof v.driveFileId === 'string' && v.driveFileId !== '' ? v.driveFileId : null;
+		if (!url && !driveFileId) return null;
+		if (!driveFileId && url && !this.isAllowedImageUrl(url)) throw new ApiError(meta.errors.invalidImageUrl);
+		return { url, driveFileId };
+	}
+
+	// 旗鯖fork(マスコットの瞳を増やす): 瞳1つ。値の範囲・既定値は frontend の mascot-options.ts の normalizePupil と同じ。
+	@bindThis
+	private normalizePupil(v: unknown) {
+		if (!v || typeof v !== 'object') return null;
+		const p = v as Record<string, any>;
+		const ref = this.imageRef(p);
+		if (!ref) return null;
+		const nullableUnit = (n: unknown) => typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
+		return {
+			...ref,
+			x: clamp01(p.x, 0.42),
+			y: clamp01(p.y, 0.44),
+			size: clampRange(p.size, 0.02, 1, 0.14),
+			flip: p.flip === true,
+			order: pick(p.order, ['front', 'back'] as const, 'front'),
+			rangeX: clampRange(p.rangeX, 0, 0.15, 0.035),
+			rangeY: clampRange(p.rangeY, 0, 0.15, 0.03),
+			smooth: clamp01(p.smooth, 0.5),
+			gx: nullableUnit(p.gx),
+			gy: nullableUnit(p.gy),
+		};
+	}
+
+	@bindThis
+	private normalizeEye(v: unknown) {
+		if (!v || typeof v !== 'object') return null;
+		const e = v as Record<string, any>;
+		// 旗鯖fork(マスコットの瞳を増やす): pupils があれば新しい形(最大4つ)。無ければ今までの1枚重ねの形のまま。
+		if (Array.isArray(e.pupils)) {
+			const pupils = e.pupils.map(this.normalizePupil).filter((p): p is NonNullable<typeof p> => p != null).slice(0, 4);
+			return pupils.length > 0 ? { pupils } : null;
+		}
+		const ref = this.imageRef(e);
+		if (!ref) return null;
+		return {
+			...ref,
+			order: pick(e.order, ['front', 'back'] as const, 'front'),
+			rangeX: clampRange(e.rangeX, 0, 0.15, 0.035),
+			rangeY: clampRange(e.rangeY, 0, 0.15, 0.03),
+			cx: clamp01(e.cx, 0.5),
+			cy: clamp01(e.cy, 0.44),
+			smooth: clamp01(e.smooth, 0.5),
+		};
+	}
+
+	@bindThis
+	private normalizeBubbleStyle(v: unknown) {
+		const s = (v && typeof v === 'object' ? v : {}) as Record<string, any>;
+		return {
+			borderWidth: clampRange(s.borderWidth, 0, 4, 1),
+			borderColor: this.sanitizeColor(s.borderColor),
+			bgColor: this.sanitizeColor(s.bgColor),
+			shadow: s.shadow !== false,
+			enter: pick(s.enter, BUBBLE_ENTERS, 'none'),
+			exit: pick(s.exit, BUBBLE_EXITS, 'none'),
+			speed: pick(s.speed, BUBBLE_SPEEDS, 'normal'),
+		};
+	}
+
+	@bindThis
+	private normalizePostFormDeco(v: unknown) {
+		if (!v || typeof v !== 'object') return null;
+		const d = v as Record<string, any>;
+		const ref = this.imageRef(d);
+		if (!ref) return null;
+		return {
+			...ref,
+			enter: d.enter === undefined || d.enter === null ? 'peek' : pick(d.enter, DECO_ENTERS, 'none'),
+			pc: normalizePlacement(d.pc, 'pc'),
+			sp: normalizePlacement(d.sp, 'sp'),
+		};
 	}
 
 	// 文字色のサニタイズ: #rgb / #rrggbb 形式のみ許可。それ以外(空含む)は null(テーマ既定色)。
