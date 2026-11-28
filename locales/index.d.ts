@@ -32438,6 +32438,366 @@ export interface Locale extends ILocale {
                  */
                 "todayMeals": string;
             };
+            "_tutorial": {
+                /**
+                 * Hatask の使い方
+                 */
+                "title": string;
+                /**
+                 * 新しくなった Hatask
+                 */
+                "updatedTitle": string;
+                /**
+                 * Hatask を使う
+                 */
+                "finish": string;
+                /**
+                 * チュートリアル
+                 */
+                "section": string;
+                /**
+                 * Hatask の使い方
+                 */
+                "howToUse": string;
+                /**
+                 * 使い方
+                 */
+                "howToUseShort": string;
+                /**
+                 * 新しくなった Hatask
+                 */
+                "whatIsNew": string;
+                /**
+                 * 新しいところ
+                 */
+                "whatIsNewShort": string;
+                /**
+                 * 案内の確認状況を保存できませんでした
+                 */
+                "saveFailed": string;
+                /**
+                 * チュートリアルを開けませんでした
+                 */
+                "openFailed": string;
+                /**
+                 * Hatask の使い方と、新しくなったところを、見本の絵つきで案内します。
+                 */
+                "settingsDescription": string;
+                "initial": {
+                    "today": {
+                        /**
+                         * Today
+                         */
+                        "label": string;
+                        /**
+                         * 今日のことは、
+                         * ホームでひと目に
+                         */
+                        "title": string;
+                        /**
+                         * 今日と今週の予定・ToDo・きもちやごはんの記録が並びます
+                         */
+                        "description": string;
+                        /**
+                         * ToDo の完了やお花の水やりも、その場でできます
+                         */
+                        "note": string;
+                        /**
+                         * Hatask のホームの見本。日付のカード、つぎの予定、ToDo、きもち、お花が並ぶ
+                         */
+                        "figure": string;
+                    };
+                    "todo": {
+                        /**
+                         * ToDo
+                         */
+                        "label": string;
+                        /**
+                         * やることを書いて、
+                         * 終わったらチェック
+                         */
+                        "title": string;
+                        /**
+                         * 期日や優先度、繰り返しを付けられます
+                         */
+                        "description": string;
+                        /**
+                         * フォルダに分けると、用事ごとに見やすくなります
+                         */
+                        "note": string;
+                        /**
+                         * ToDo の一覧の見本。3件のうち1件が完了していて、期日とフォルダの札が付いている
+                         */
+                        "figure": string;
+                    };
+                    "calendar": {
+                        /**
+                         * カレンダー
+                         */
+                        "label": string;
+                        /**
+                         * 予定は、
+                         * カレンダーに
+                         */
+                        "title": string;
+                        /**
+                         * 日時と繰り返しを決めて、予定を作れます
+                         */
+                        "description": string;
+                        /**
+                         * 公開範囲・通知・参加確認も、同じ欄で決められます
+                         */
+                        "note": string;
+                        /**
+                         * カレンダーの見本。月の格子に予定の印があり、選んだ予定の公開範囲・通知・参加確認が見える
+                         */
+                        "figure": string;
+                    };
+                    "records": {
+                        /**
+                         * きもち・ごはん
+                         */
+                        "label": string;
+                        /**
+                         * きもちとごはんを、
+                         * 1タップで残す
+                         */
+                        "title": string;
+                        /**
+                         * 顔のアイコンを選ぶだけで、いまのきもちを記録できます
+                         */
+                        "description": string;
+                        /**
+                         * 「きもちの波」で、1週間のようすを振り返れます
+                         */
+                        "note": string;
+                        /**
+                         * きもちの記録の見本。5つの顔と1週間の帯、ごはんの3つの枠が並ぶ
+                         */
+                        "figure": string;
+                    };
+                    "garden": {
+                        /**
+                         * おはな
+                         */
+                        "label": string;
+                        /**
+                         * ToDo を終えると、
+                         * お花が育つ
+                         */
+                        "title": string;
+                        /**
+                         * ToDo を終えると花しずくがたまり、水をあげるとお花が育ちます
+                         */
+                        "description": string;
+                        /**
+                         * 咲いたお花は、図鑑に集まります
+                         */
+                        "note": string;
+                        /**
+                         * お花の見本。育ちぐあいのリングと、水やりのボタン
+                         */
+                        "figure": string;
+                    };
+                    "apps": {
+                        /**
+                         * アプリとさがす
+                         */
+                        "label": string;
+                        /**
+                         * ほかの画面へは、
+                         * Apps から
+                         */
+                        "title": string;
+                        /**
+                         * カレンダーやごはん、レシピは Apps から開けます。上のタブで Hatady・HataFeed にも移れます
+                         */
+                        "description": string;
+                        /**
+                         * カレンダーやごはん、レシピは Apps から開けます。下のナビで Hatady・HataFeed にも移れます
+                         */
+                        "descriptionPhone": string;
+                        /**
+                         * 「さがす」では、予定・ToDo や記録をまとめて探せます
+                         */
+                        "note": string;
+                        /**
+                         * Apps の見本。カレンダー・ToDo・きもちなどのアイコンと、さがすの欄が並ぶ
+                         */
+                        "figure": string;
+                    };
+                    "settings": {
+                        /**
+                         * 設定
+                         */
+                        "label": string;
+                        /**
+                         * 見た目や通知は、
+                         * 歯車から
+                         */
+                        "title": string;
+                        /**
+                         * テーマ・ホームのカード・予定と ToDo の通知を変えられます
+                         */
+                        "description": string;
+                        /**
+                         * 記録の書き出しも設定からできます。この案内は、設定のチュートリアルからもう一度見られます
+                         */
+                        "note": string;
+                        /**
+                         * 設定の見本。テーマ、ホーム、通知、データの安全の項目が並ぶ
+                         */
+                        "figure": string;
+                    };
+                };
+                "update": {
+                    "design": {
+                        /**
+                         * デザイン
+                         */
+                        "label": string;
+                        /**
+                         * Hatask が、
+                         * 新しくなりました
+                         */
+                        "title": string;
+                        /**
+                         * HataGoes と一つになり、入口は Hatask になりました。テーマは9系統20種から選べます
+                         */
+                        "description": string;
+                        /**
+                         * ToDo や予定・記録は、そのまま引き継がれています
+                         */
+                        "note": string;
+                        /**
+                         * 新しい Hatask のロゴと、テーマが移り変わるホームの見本
+                         */
+                        "figure": string;
+                    };
+                    "home": {
+                        /**
+                         * ホーム
+                         */
+                        "label": string;
+                        /**
+                         * 新しいホーム「Today」
+                         */
+                        "title": string;
+                        /**
+                         * PC では列に分けて、予定・ToDo・記録・お花をいっぺんに見渡せます
+                         */
+                        "description": string;
+                        /**
+                         * Today では、予定・ToDo・記録・お花を1列で見渡せます
+                         */
+                        "descriptionPhone": string;
+                        /**
+                         * 集中タイマーの Focus や、よく使う画面の Frequent もここにあります
+                         */
+                        "note": string;
+                        /**
+                         * 新しいホームの見本。日付のカード、つぎの予定、ToDo、Focus が並ぶ
+                         */
+                        "figure": string;
+                    };
+                    "nav": {
+                        /**
+                         * 移動と通知
+                         */
+                        "label": string;
+                        /**
+                         * Hatady・HataFeed へも、
+                         * すぐに
+                         */
+                        "title": string;
+                        /**
+                         * 上のタブで Hatask・Hatady・HataFeed を切り替えられます
+                         */
+                        "description": string;
+                        /**
+                         * 下のナビで Today・Apps・Hatady・HataFeed を切り替え、「＋」から作れます
+                         */
+                        "descriptionPhone": string;
+                        /**
+                         * 通知はアプリごとに分かれ、「さがす」は3つのアプリをまとめて探せます
+                         */
+                        "note": string;
+                        /**
+                         * アプリの切り替えの見本。Hatask・Hatady・HataFeed のタブと、通知のしるし、さがすの欄
+                         */
+                        "figure": string;
+                    };
+                    "plans": {
+                        /**
+                         * 予定と ToDo
+                         */
+                        "label": string;
+                        /**
+                         * 予定の作成と通知が、
+                         * 新しくなりました
+                         */
+                        "title": string;
+                        /**
+                         * 予定と ToDo の作成欄を新しくしました。予定の通知は、Hatask を閉じていても届きます
+                         */
+                        "description": string;
+                        /**
+                         * ToDo の期日の通知は、設定の「予定と ToDo の通知」でオンにできます
+                         */
+                        "note": string;
+                        /**
+                         * 予定の作成欄の見本。日時、公開範囲、通知、参加確認の項目と、届いた通知
+                         */
+                        "figure": string;
+                    };
+                    "feelings": {
+                        /**
+                         * きもちとおはな
+                         */
+                        "label": string;
+                        /**
+                         * きもちの波と、
+                         * お花の新しい絵
+                         */
+                        "title": string;
+                        /**
+                         * きもちの波は週ごとの一覧になり、毎日の記録が時刻順に並びます
+                         */
+                        "description": string;
+                        /**
+                         * お花は、植物の形を描いた絵になりました
+                         */
+                        "note": string;
+                        /**
+                         * 週ごとのきもちの波の見本と、新しいお花の絵
+                         */
+                        "figure": string;
+                    };
+                    "settings": {
+                        /**
+                         * 設定
+                         */
+                        "label": string;
+                        /**
+                         * 設定は、
+                         * 歯車ひとつに
+                         */
+                        "title": string;
+                        /**
+                         * テーマ・ホーム・通知・データの安全を、一つの画面で変えられます
+                         */
+                        "description": string;
+                        /**
+                         * この案内は、設定のチュートリアルからもう一度見られます
+                         */
+                        "note": string;
+                        /**
+                         * まとまった設定の見本。テーマ、ホーム、通知、データの安全の項目が並ぶ
+                         */
+                        "figure": string;
+                    };
+                };
+            };
         };
         "_hatafeed": {
             "_emojiTerms": {
@@ -37031,6 +37391,426 @@ export interface Locale extends ILocale {
              * 画像を取り込んでいます…
              */
             "importing": string;
+            /**
+             * 吹き出しの形
+             */
+            "bubbleShape": string;
+            /**
+             * 角丸
+             */
+            "shapeRound": string;
+            /**
+             * まる
+             */
+            "shapeOval": string;
+            /**
+             * 四角
+             */
+            "shapeSquare": string;
+            /**
+             * もこもこ
+             */
+            "shapeCloud": string;
+            /**
+             * ギザギザ
+             */
+            "shapeBurst": string;
+            /**
+             * ふるえ
+             */
+            "shapeWavy": string;
+            /**
+             * この形をすべての表情に使う
+             */
+            "applyShapeToAll": string;
+            /**
+             * 目の追従
+             */
+            "eyeFollow": string;
+            /**
+             * 瞳の画像
+             */
+            "eyeImage": string;
+            /**
+             * ドライブから選ぶ
+             */
+            "chooseFromDrive": string;
+            /**
+             * 重ね順
+             */
+            "eyeOrder": string;
+            /**
+             * 立ち絵の上
+             */
+            "eyeOrderFront": string;
+            /**
+             * 立ち絵の下
+             */
+            "eyeOrderBack": string;
+            /**
+             * 瞳なしで描いた立ち絵の上に、瞳をそのまま重ねます。準備がいちばん簡単です。まぶたや前髪より手前に出るので、可動域は小さめにしてください。
+             */
+            "eyeOrderFrontHint": string;
+            /**
+             * 立ち絵の目を透明にくり抜いておき、瞳の画像（白目も一緒に描く）を下に敷きます。まぶたや前髪に自然に隠れます。
+             */
+            "eyeOrderBackHint": string;
+            /**
+             * 左右の可動域
+             */
+            "eyeRangeX": string;
+            /**
+             * 上下の可動域
+             */
+            "eyeRangeY": string;
+            /**
+             * 動きのなめらかさ
+             */
+            "eyeSmooth": string;
+            /**
+             * すぐ
+             */
+            "eyeSmoothFast": string;
+            /**
+             * ふつう
+             */
+            "eyeSmoothNormal": string;
+            /**
+             * ゆったり
+             */
+            "eyeSmoothSlow": string;
+            /**
+             * 可動域を表示
+             */
+            "eyeShowGuide": string;
+            /**
+             * 点線の輪が瞳の動ける範囲です。真ん中の ＋ は目の中心で、ここからポインターの向きを決めます。＋ はドラッグで動かせます。瞳の画像は立ち絵と同じ大きさの透過画像（500KB以下）にしてください。両目まとめて動きます。
+             */
+            "eyeGuideHint": string;
+            /**
+             * 瞳の画像を設定した表情で、ポインターやタップした位置を目で追います。瞳の画像と可動域は、プレビューで表情ごとに設定します。
+             */
+            "eyeFollowCardDescription": string;
+            /**
+             * ポインターを目で追う(デスクトップ)
+             */
+            "eyeFollowDesktop": string;
+            /**
+             * タップした位置を見る(モバイル)
+             */
+            "eyeFollowMobile": string;
+            /**
+             * タップのあと正面に戻るまで
+             */
+            "eyeReturn": string;
+            /**
+             * 端末の「動きを減らす」がオンのとき、またはアニメーションをオフにしているときは追わず、正面を向いたままにします。
+             */
+            "eyeReducedMotionNote": string;
+            /**
+             * 立ち絵のくっきり縁の太さ
+             */
+            "outlineWidth": string;
+            /**
+             * 立ち絵のくっきり縁の色
+             */
+            "outlineColor": string;
+            /**
+             * 立ち絵の形に沿って、にじまない縁を付けます（ステッカーのような白フチなど）。太さを0にすると無効になります。ぼかし背景と一緒に使えます。
+             */
+            "outlineDescription": string;
+            /**
+             * 吹き出しの見た目
+             */
+            "bubbleLook": string;
+            /**
+             * このキャラの吹き出しすべてに使います。形はプレビューで表情ごとに選べます。
+             */
+            "bubbleLookDescription": string;
+            /**
+             * 動きを再生
+             */
+            "replayMotion": string;
+            /**
+             * 縁の太さ
+             */
+            "bubbleBorderWidth": string;
+            /**
+             * 縁の色
+             */
+            "bubbleBorderColor": string;
+            /**
+             * 背景の色
+             */
+            "bubbleBgColor": string;
+            /**
+             * テーマに合わせる
+             */
+            "followTheme": string;
+            /**
+             * 影を付ける
+             */
+            "bubbleShadow": string;
+            /**
+             * 登場の動き
+             */
+            "bubbleEnter": string;
+            /**
+             * 退場の動き
+             */
+            "bubbleExit": string;
+            /**
+             * 動きの速さ
+             */
+            "bubbleSpeed": string;
+            /**
+             * なし
+             */
+            "motionNoneShort": string;
+            /**
+             * フェード
+             */
+            "enterFade": string;
+            /**
+             * ポップ
+             */
+            "enterPop": string;
+            /**
+             * ふわっ
+             */
+            "enterRise": string;
+            /**
+             * 口からのびる
+             */
+            "enterStretch": string;
+            /**
+             * 一文字ずつ
+             */
+            "enterType": string;
+            /**
+             * フェード
+             */
+            "exitFade": string;
+            /**
+             * しぼむ
+             */
+            "exitShrink": string;
+            /**
+             * 上へ消える
+             */
+            "exitFloat": string;
+            /**
+             * ゆっくり
+             */
+            "speedSlow": string;
+            /**
+             * ふつう
+             */
+            "speedNormal": string;
+            /**
+             * はやい
+             */
+            "speedFast": string;
+            /**
+             * 文言が入れ替わるたびに、退場 → 登場の順で動きます。端末の「動きを減らす」がオンのとき、またはアニメーションをオフにしているときは動きを付けません。
+             */
+            "bubbleMotionDescription": string;
+            /**
+             * 投稿フォーム用の装飾
+             */
+            "postFormDeco": string;
+            /**
+             * Hataskey UI の投稿フォームの右上に出す、このキャラ専用の絵です。画像はドライブから選びます（500KB以下・JPEG/PNG/WebP/GIF）。Hataskey UI S とデッキ表示には出ません。
+             */
+            "postFormDecoDescription": string;
+            /**
+             * 装飾の絵を選ぶ
+             */
+            "choosePostFormDeco": string;
+            /**
+             * デスクトップで表示
+             */
+            "postFormDecoDesktop": string;
+            /**
+             * モバイルで表示
+             */
+            "postFormDecoMobile": string;
+            /**
+             * ひょこっ
+             */
+            "decoEnterPeek": string;
+            /**
+             * ぽんっ
+             */
+            "decoEnterPop": string;
+            /**
+             * PC
+             */
+            "decoPc": string;
+            /**
+             * スマホ
+             */
+            "decoSp": string;
+            /**
+             * 高さ {size}px・右端から {x}px・重なり {y}px・{layer}
+             */
+            "decoReadout": ParameterizedString<"size" | "x" | "y" | "layer">;
+            /**
+             * ・反転
+             */
+            "decoReadoutFlip": string;
+            /**
+             * 手前
+             */
+            "decoLayerFront": string;
+            /**
+             * 縁で切る
+             */
+            "decoLayerClip": string;
+            /**
+             * 投稿フォームを開いて位置を調整
+             */
+            "adjustOnPostForm": string;
+            /**
+             * 位置と大きさは、実際の投稿フォームを開いてその上で合わせます。PC とスマホでフォームの形が違うので、いま使っている端末の分を調整します（もう一方は、その端末で開いて合わせます）。
+             */
+            "adjustOnPostFormDescription": string;
+            /**
+             * 投稿フォームの装飾は、Hataskey UI の通常表示でだけ位置を調整できます。
+             */
+            "adjustOnlyHataskeyUi": string;
+            /**
+             * 絵をドラッグで移動・左上の丸で大きさ・矢印キーで1px（Shiftで10px）
+             */
+            "decoAdjustHint": string;
+            /**
+             * 大きさ
+             */
+            "decoSize": string;
+            /**
+             * 左右
+             */
+            "decoHorizontal": string;
+            /**
+             * 上下
+             */
+            "decoVertical": string;
+            /**
+             * 反転
+             */
+            "decoFlip": string;
+            /**
+             * 初期位置
+             */
+            "decoReset": string;
+            /**
+             * やめる
+             */
+            "decoCancel": string;
+            /**
+             * 保存
+             */
+            "decoSave": string;
+            /**
+             * 小さく
+             */
+            "decoSmaller": string;
+            /**
+             * 大きく
+             */
+            "decoLarger": string;
+            /**
+             * 左へ
+             */
+            "decoLeft": string;
+            /**
+             * 右へ
+             */
+            "decoRight": string;
+            /**
+             * 上へ
+             */
+            "decoUp": string;
+            /**
+             * 下へ
+             */
+            "decoDown": string;
+            /**
+             * 投稿ボタン（↑）に被るので、ここで止めました
+             */
+            "decoBlocked": string;
+            /**
+             * 位置を設定に戻しました。マスコットの設定を保存すると反映されます。
+             */
+            "decoSavedToSettings": string;
+            /**
+             * 大きく開いて調整
+             */
+            "bubbleAdjustOpen": string;
+            /**
+             * 吹き出しの位置を調整
+             */
+            "bubbleAdjustTitle": string;
+            /**
+             * 吹き出しをドラッグして位置を合わせます。大きさ・口の向き・形もこの窓の中で変えられます。
+             */
+            "bubbleAdjustHint": string;
+            /**
+             * やめる
+             */
+            "bubbleAdjustCancel": string;
+            /**
+             * 決定
+             */
+            "bubbleAdjustDone": string;
+            /**
+             * 瞳
+             */
+            "pupilList": string;
+            /**
+             * 瞳 {n}
+             */
+            "pupilNumber": ParameterizedString<"n">;
+            /**
+             * そのままコピー
+             */
+            "pupilCopyPlain": string;
+            /**
+             * 左右反転してコピー
+             */
+            "pupilCopyMirror": string;
+            /**
+             * 別の絵で瞳を足す
+             */
+            "pupilAdd": string;
+            /**
+             * この瞳を消す
+             */
+            "pupilRemove": string;
+            /**
+             * 瞳は {max} つまで置けます。下の操作は選んでいる瞳だけに効きます。
+             */
+            "pupilLimitHint": ParameterizedString<"max">;
+            /**
+             * 瞳の大きさ
+             */
+            "pupilSize": string;
+            /**
+             * 左右反転
+             */
+            "pupilFlip": string;
+            /**
+             * プレビューの＋をドラッグすると、その瞳を目の位置へ動かせます。点線の四角が瞳の大きさ、青い輪が動く範囲です。
+             */
+            "pupilGuideHint": string;
+            /**
+             * 再生
+             */
+            "previewPlay": string;
+            /**
+             * 一時停止
+             */
+            "previewPause": string;
         };
         "_whatsNew": {
             "_window": {
@@ -37989,7 +38769,8 @@ export interface Locale extends ILocale {
                  */
                 "reasonTitle": string;
                 /**
-                 * 審査の参考にします。\nうまくまとまっていなくても大丈夫です。
+                 * 審査の参考にします。
+                 * うまくまとまっていなくても大丈夫です。
                  */
                 "reasonDescription": string;
                 /**
@@ -38005,7 +38786,8 @@ export interface Locale extends ILocale {
                  */
                 "contactsTitle": string;
                 /**
-                 * お知り合いかどうかを管理者が確かめるために使います。\n理由の入力は要りません。
+                 * お知り合いかどうかを管理者が確かめるために使います。
+                 * 理由の入力は要りません。
                  */
                 "contactsDescription": string;
                 /**
@@ -38021,7 +38803,8 @@ export interface Locale extends ILocale {
                  */
                 "usernameTitle": string;
                 /**
-                 * プロフィールのURLやメンションに使われる名前です。\n表示名は登録後に自由に変えられます。
+                 * プロフィールのURLやメンションに使われる名前です。
+                 * 表示名は登録後に自由に変えられます。
                  */
                 "usernameDescription": string;
                 /**
@@ -38029,7 +38812,8 @@ export interface Locale extends ILocale {
                  */
                 "passwordTitle": string;
                 /**
-                 * 8〜64文字。\n英字・数字・記号を混ぜると強くなります。
+                 * 8〜64文字。
+                 * 英字・数字・記号を混ぜると強くなります。
                  */
                 "passwordDescription": string;
                 /**
@@ -38201,7 +38985,8 @@ export interface Locale extends ILocale {
                  */
                 "resultMailTo": ParameterizedString<"email">;
                 /**
-                 * メールが届かないと思ったときは、\n迷惑メールフォルダや受信設定をご確認ください。
+                 * メールが届かないと思ったときは、
+                 * 迷惑メールフォルダや受信設定をご確認ください。
                  */
                 "mailNotArrived": string;
             };
