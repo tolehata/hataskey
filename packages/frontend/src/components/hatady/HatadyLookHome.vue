@@ -1,0 +1,442 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+旗鯖fork(2026-11-26 段階8b): Hatady の PC のホーム（キャンバス HatadyPC の isHome）。
+左の列＝記録状況（1段に2枚・入りきらないときは「あと◯件」で伸ばす）→ やれること（6つ）＋軌跡（記録・本・目標）→ やったこと。右の列＝タイムライン（slot）。
+寸法・色・動きはボードの値をそのまま写した。共通の動き（hfl-rise・hfl-can など）は HataFeed の hatafeed-look.css を使い回す。
+-->
+<template>
+<div class="hatafeed-look-scope" :class="$style.home" :data-layout="layout">
+	<div :class="$style.left">
+		<p v-if="error" role="alert" :class="$style.error">{{ error }}<button type="button" class="hfl-press" :disabled="loading" @click="load">再読み込み</button></p>
+		<section class="hfl-rise" :class="[$style.card, $style.todoCard]" :aria-labelledby="`${uid}-todo`" data-part="todo">
+			<div :class="$style.headRow">
+				<h2 :id="`${uid}-todo`" :class="$style.h2"><span :class="$style.h2Icon"><HatadyIcon name="calendar" :size="18" :stroke="2"/></span>記録状況<span :class="$style.circ">{{ todos.length }}</span></h2>
+				<button v-if="todoMore" type="button" class="hfl-press" :class="$style.ghostButton" :aria-expanded="todoOpen" :aria-controls="`${uid}-todo-list`" @click="todoOpen = !todoOpen">{{ todoOpen ? '閉じる' : `あと${todos.length - TODO_PER}件` }}<svg :class="$style.chevron" :data-open="todoOpen" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+			</div>
+			<div :id="`${uid}-todo-list`" :class="$style.todoWrap" :style="{ maxHeight: `${todoMaxHeight}px` }">
+				<div v-for="(item, index) in todos" :key="item.key" :class="$style.todo" :data-hidden="!todoOpen && index >= TODO_PER">
+					<span :class="$style.todoIcon"><HatadyIcon :name="item.icon" :size="22"/></span>
+					<span :class="$style.todoText"><b class="hfl-ell">{{ item.title }}</b><span class="hfl-ell">{{ item.sub }}</span></span>
+					<button type="button" class="hfl-press" :class="$style.todoAction" :aria-label="mobile ? `${item.title}：${item.action}` : undefined" :tabindex="!todoOpen && index >= TODO_PER ? -1 : undefined" @click="runTodo(item, $event)"><HatadyIcon name="plus" :size="15" :stroke="2.2"/>{{ mobile ? hatadyLookShortAction(item.action) : item.action }}</button>
+				</div>
+			</div>
+		</section>
+
+		<div :class="$style.mid">
+			<div :class="$style.midLeft">
+				<section class="hfl-rise" :class="[$style.card, $style.canCard]" style="animation-delay: .06s" :aria-labelledby="`${uid}-can`" data-part="can">
+					<h2 :id="`${uid}-can`" :class="$style.h2"><span :class="$style.h2Icon"><HatadyIcon name="sparkles" :size="18" :stroke="2"/></span>やれること</h2>
+					<div :class="$style.canGrid">
+						<button v-for="item in canItems" :key="item.id" type="button" class="hfl-press hfl-card hfl-can" :class="$style.can" @click="runCan(item.id, $event)">
+							<span class="hfl-can-glow" :class="$style.canGlow" aria-hidden="true"></span>
+							<span class="hfl-can-bg" :class="$style.canBg" aria-hidden="true"><span class="hfl-can-float"><HatadyIcon :name="item.icon" :size="150" :stroke="1.1"/></span></span>
+							<span lang="en" :class="$style.canEn">{{ item.en }}</span>
+							<span :class="$style.canLabel"><b>{{ item.label }}</b><span class="hfl-can-go" :class="$style.canGo" aria-hidden="true"><HatadyIcon name="arrow" :size="15" :stroke="2.4"/></span></span>
+						</button>
+					</div>
+				</section>
+				<section class="hfl-rise" :class="[$style.card, $style.canCard]" style="animation-delay: .08s" :aria-labelledby="`${uid}-trail`" data-part="trail">
+					<h2 :id="`${uid}-trail`" :class="$style.h2"><span :class="$style.h2Icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4zM11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg></span>軌跡</h2>
+					<div :class="$style.trailList">
+						<div v-for="row in trail" :key="row.label" :class="$style.trailRow">
+							<div :class="$style.trailHead">
+								<span :class="$style.trailLabel"><HatadyIcon :name="row.icon" :size="18" :stroke="2"/>{{ row.label }}</span>
+								<dl :class="$style.trailStats">
+									<div v-for="stat in row.stats" :key="stat.label"><dt class="hfl-ell">{{ stat.label }}</dt><dd><b>{{ stat.n }}</b><span>{{ stat.unit }}</span></dd></div>
+								</dl>
+							</div>
+							<span role="img" :aria-label="row.barLabel" :class="$style.bar"><span v-for="(segment, index) in row.segments" :key="index" :data-tone="segment.tone" :style="{ width: `${segment.width}%` }"></span></span>
+						</div>
+						<div :class="[$style.trailRow, $style.goals]">
+							<div :class="$style.goalHead">
+								<h3><HatadyIcon name="target" :size="18" :stroke="2"/>目標</h3>
+								<button type="button" class="hfl-press" :class="$style.goalAdd" @click="emit('addGoal')"><HatadyIcon name="plus" :size="14" :stroke="2.2"/>目標を追加</button>
+							</div>
+							<!-- 旗鯖fork(2026-11-26 利用者の指示): たとえばの文言（「統計を10時間」「今月は本を2冊」）は出さない -->
+							<p v-if="!goals.length" :class="$style.goalEmpty">まだ目標がありません</p>
+							<div v-for="goal in goals" :key="goal.id" :class="$style.goal">
+								<div :class="$style.goalRow"><span :class="$style.term" :data-term="goal.termType">{{ goal.termType === 'long' ? '長期' : '短期' }}</span><b class="hfl-ell">{{ goal.title }}</b><span :class="$style.due" :data-achieved="goal.achieved">{{ goal.due }}</span></div>
+								<div :class="$style.goalRow"><span role="img" :aria-label="goal.aria" :class="$style.goalBar"><span :data-achieved="goal.achieved" :style="{ width: `${goal.percent}%` }"></span></span><span :class="$style.goalProgress">{{ goal.progressText }}</span></div>
+							</div>
+						</div>
+					</div>
+				</section>
+			</div>
+
+			<section class="hfl-rise" :class="[$style.card, $style.doneCard]" style="animation-delay: .1s" :aria-labelledby="`${uid}-done`" data-part="done">
+				<div :class="$style.headRow">
+					<h2 :id="`${uid}-done`" :class="$style.h2"><span :class="$style.h2Icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4M3 16v-5h5"/></svg></span>やったこと</h2>
+					<button type="button" class="hfl-press" :class="$style.ghostButton" aria-label="自分の記録をすべて見る" @click="emit('openMine')">{{ mobile ? 'すべて見る' : 'すべて' }}<HatadyIcon name="chevronRight" :size="14" :stroke="2"/></button>
+				</div>
+				<div v-if="loaded && !error && !done.length" role="status" :class="$style.empty"><HatadyIcon name="ghost" :size="46" :stroke="1.5"/><span lang="en" :class="$style.emptyEn">Nothing here yet</span><span>まだ活動がありません<br>最初の活動を記録しましょう</span></div>
+				<div :class="$style.doneList">
+					<button v-for="row in done" :key="row.id" type="button" class="hfl-press hfl-row" :class="$style.doneRow" @click="openDone(row.id)">
+						<span :class="$style.pill"><HatadyIcon :name="row.kind.icon" :size="13" :stroke="2.2"/>{{ row.kind.label }}</span>
+						<span :class="$style.doneText"><span class="hfl-ell">{{ row.title }}</span><span class="hfl-ell">{{ row.meta }}</span></span>
+						<HatadyIcon v-if="mobile" :class="$style.doneChevron" name="chevronRight" :size="16" :stroke="2"/><span v-else :class="$style.doneCounts"><span><span role="img" aria-label="返信" :class="$style.countIcon"><HatadyIcon name="message" :size="14" :stroke="2"/></span>{{ row.comments }}</span><span><span role="img" aria-label="リアクション" :class="$style.countIcon"><HatadyIcon name="heart" :size="14" :stroke="2"/></span>{{ row.reactions }}</span></span>
+					</button>
+				</div>
+				<!-- 旗鯖fork(2026-11-26 利用者の指示): HataFeed のイシューと同じ ◁ 番号 ▷ のページ送り -->
+				<div v-if="donePage > 0 || doneHasNext" :class="$style.pager">
+					<button type="button" class="hfl-press" :class="$style.pageButton" aria-label="前のページ" :disabled="doneLoading || donePage === 0" @click="showDonePage(donePage - 1)"><HatadyIcon name="chevronLeft" :size="16" :stroke="2"/></button>
+					<span :class="$style.pageNo" aria-live="polite">{{ donePage + 1 }}</span>
+					<button type="button" class="hfl-press" :class="$style.pageButton" aria-label="次のページ" :disabled="doneLoading || !doneHasNext" @click="showDonePage(donePage + 1)"><HatadyIcon name="chevronRight" :size="16" :stroke="2"/></button>
+				</div>
+			</section>
+		</div>
+	</div>
+	<slot name="timeline"/>
+</div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, useId, watch } from 'vue';
+import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
+import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
+import type { HatadyActivity, HatadyMediaWork } from '@/utility/hatady-media.js';
+import { normalizeMediaWorks, requireHatadyActivityPage } from '@/utility/hatady-media.js';
+import { collectWorkPages } from '@/utility/hatady-home.js';
+import { hatadyDoneRow, hatadyLookBookTrail, hatadyLookRecordTrail, hatadyLookShortAction, hatadyLookTodos } from '@/utility/hatady-look.js';
+import type { HatadyLookBook, HatadyLookTodo } from '@/utility/hatady-look.js';
+import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
+import { hatadyDuration } from '@/utility/hatady-ui.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+import '@/components/hatafeed/hatafeed-look.css';
+
+type Goal = { id: string; title: string; termType: 'short' | 'long'; targetDate: string | null; metricType: 'minutes' | 'logs' | 'books' | null; done: boolean; progress: { current: number; target: number | null; percent: number | null } };
+type Stats = { streakDays?: number; recordedToday?: boolean; totalSeconds?: number; totalLogs?: number; totalBooks?: number; daily?: { date: string; count: number }[]; activityKinds?: { kind: string; count: number }[] };
+export type HatadyLookCanAction = 'record' | 'collection' | 'task' | 'goal' | 'stats' | 'search';
+
+// 旗鯖fork(2026-11-27 段階8g): layout="mobile" はスマホの「記録」タブ（キャンバス HatadyMobile の isRecord）。並びは 記録状況 → やれること → やったこと → 軌跡（目標つき）
+const props = withDefaults(defineProps<{ active: boolean; revision: number; layout?: 'desktop' | 'mobile' }>(), { layout: 'desktop' });
+const emit = defineEmits<{
+	record: [];
+	recordBook: [bookId: string];
+	recordWork: [work: HatadyMediaWork];
+	recordMedia: [work: HatadyMediaWork];
+	addCollection: [event: MouseEvent];
+	addTask: [];
+	addGoal: [];
+	stats: [];
+	search: [];
+	activity: [activity: HatadyActivity];
+	openMine: [];
+	ready: [];
+}>();
+
+const uid = useId();
+/** 記録状況は1段に2枚（ボードの per） */
+const TODO_PER = 2;
+/** やれること（ボードの HD_CAN）。スマホは上の4つ */
+const CAN_DO: readonly { id: HatadyLookCanAction; en: string; label: string; icon: HatadyIconName }[] = [
+	{ id: 'record', en: 'RECORD', label: '活動を記録', icon: 'pencil' },
+	{ id: 'collection', en: 'COLLECTION', label: '本・作品を追加', icon: 'bookPlus' },
+	{ id: 'task', en: 'TASK', label: '作業を登録', icon: 'work' },
+	{ id: 'goal', en: 'GOAL', label: '目標を立てる', icon: 'target' },
+	{ id: 'stats', en: 'STATS', label: '統計を見る', icon: 'chart' },
+	{ id: 'search', en: 'SEARCH', label: '記録をさがす', icon: 'search' },
+];
+
+const mobile = computed(() => props.layout === 'mobile');
+/** スマホは上の4つ（統計・記録をさがすは、ほかの入口がある） */
+const canItems = computed(() => mobile.value ? CAN_DO.slice(0, 4) : CAN_DO);
+
+const stats = ref<Stats | null>(null);
+const books = ref<HatadyLookBook[]>([]);
+const works = ref<HatadyMediaWork[]>([]);
+const goalRows = ref<Goal[]>([]);
+const recent = ref<HatadyActivity[]>([]);
+const loaded = ref(false);
+const loading = ref(false);
+/** 読み込みに失敗したとき（前に読めた中身はそのまま残す） */
+const error = ref('');
+const todoOpen = ref(false);
+const now = ref(new Date());
+let generation = 0;
+
+const fresh = computed(() => loaded.value && !(stats.value?.totalLogs) && !books.value.length && !works.value.length);
+const todos = computed<HatadyLookTodo[]>(() => loaded.value && !error.value ? hatadyLookTodos({ fresh: fresh.value, recordedToday: stats.value?.recordedToday === true, streakDays: stats.value?.streakDays ?? 0, books: books.value, works: works.value }, now.value) : []);
+const todoMore = computed(() => todos.value.length > TODO_PER);
+const todoRows = computed(() => Math.max(1, Math.ceil(todos.value.length / TODO_PER)));
+/** 記録状況の高さ。PC は1段に2枚（76px・間 10px）で閉じると1段、スマホは1段に1枚（64px・間 8px）で閉じると2枚 */
+const todoMaxHeight = computed(() => {
+	if (!mobile.value) return todoOpen.value ? todoRows.value * 76 + (todoRows.value - 1) * 10 : 76;
+	const shown = Math.max(1, todoOpen.value ? todos.value.length : Math.min(TODO_PER, todos.value.length));
+	return shown * 64 + (shown - 1) * 8;
+});
+watch(todoMore, more => { if (!more) todoOpen.value = false; });
+
+const trail = computed(() => [
+	{ label: '記録', icon: 'pencil' as const, ...hatadyLookRecordTrail(stats.value, now.value) },
+	{ label: '本', icon: 'study' as const, ...hatadyLookBookTrail(books.value) },
+]);
+
+const goalCopy = i18n.ts._hata._hatady._goals;
+
+function daysLeft(iso: string): number {
+	const target = new Date(iso);
+	target.setHours(23, 59, 59, 999);
+	const today = new Date(now.value);
+	today.setHours(0, 0, 0, 0);
+	return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+function metricText(metric: Goal['metricType'], value: number): string {
+	if (metric === 'minutes') return hatadyDuration(Math.round(value * 60));
+	if (metric === 'logs') return i18n.tsx._hata._hatady._goals.logCount({ count: String(value) });
+	if (metric === 'books') return i18n.tsx._hata._hatady._goals.bookCount({ count: String(value) });
+	return String(value);
+}
+
+/** 目標（今の Hatady の目標と同じ項目：短期／長期・指標・目標値・期限）。進み具合の帯、あと◯日・期限なし・達成 */
+const goals = computed(() => goalRows.value.map(goal => {
+	const achieved = goal.done;
+	const measured = goal.metricType != null && goal.progress.target != null;
+	const percent = achieved ? 100 : measured ? Math.max(0, Math.min(100, goal.progress.percent ?? 0)) : 0;
+	const progressText = achieved ? '達成' : measured ? `${metricText(goal.metricType, goal.progress.current)} / ${metricText(goal.metricType, goal.progress.target!)}` : '未達成';
+	let due = '期限なし';
+	if (achieved) due = '達成';
+	else if (goal.targetDate) {
+		const left = daysLeft(goal.targetDate);
+		due = left < 0 ? i18n.tsx._hata._hatady._goals.overdue({ days: String(-left) }) : left === 0 ? goalCopy.dueToday : `あと${left}日`;
+	}
+	return { id: goal.id, title: goal.title, termType: goal.termType, achieved, percent, progressText, due, aria: `${goal.title}：${achieved ? '達成' : measured ? `${progressText}（${percent}%）` : progressText}` };
+}));
+
+const done = computed(() => recent.value.map(activity => hatadyDoneRow(activity, now.value)));
+
+function runTodo(item: HatadyLookTodo, event: MouseEvent): void {
+	switch (item.type) {
+		case 'today': case 'first': emit('record'); return;
+		case 'add': emit('addCollection', event); return;
+		case 'book': emit('recordBook', item.bookId); return;
+		case 'work': emit('recordWork', item.work); return;
+		case 'media': emit('recordMedia', item.work); return;
+	}
+}
+
+function runCan(id: HatadyLookCanAction, event: MouseEvent): void {
+	if (id === 'record') emit('record');
+	else if (id === 'collection') emit('addCollection', event);
+	else if (id === 'task') emit('addTask');
+	else if (id === 'goal') emit('addGoal');
+	else if (id === 'stats') emit('stats');
+	else emit('search');
+}
+
+/** やったことの1ページの件数（2026-11-26 利用者の指示：HataFeed のイシューと同じ ◁▷ のページ送り） */
+const DONE_PAGE = 8;
+const donePage = ref(0);
+/** そのページを読むときの続きの印（0ページ目は無し）。分かっているページの分だけ持つ */
+const doneCursors = ref<(string | null)[]>([null]);
+const doneHasNext = ref(false);
+const doneLoading = ref(false);
+let doneGeneration = 0;
+
+function doneParams(cursor: string | null) {
+	return { scope: 'mine', limit: DONE_PAGE, ...(cursor ? { cursor } : {}) };
+}
+
+function applyDonePage(index: number, page: { items: HatadyActivity[]; nextCursor: string | null; hasMore: boolean }): void {
+	recent.value = page.items;
+	donePage.value = index;
+	doneHasNext.value = page.hasMore && !!page.nextCursor;
+	doneCursors.value = [...doneCursors.value.slice(0, index + 1), ...(doneHasNext.value ? [page.nextCursor] : [])];
+}
+
+async function showDonePage(index: number): Promise<void> {
+	const cursor = doneCursors.value[index];
+	if (index < 0 || cursor === undefined || doneLoading.value) return;
+	const request = ++doneGeneration;
+	doneLoading.value = true;
+	try {
+		const page = requireHatadyActivityPage(await misskeyApi('hata/hatady/activities' as never, doneParams(cursor) as never));
+		if (request === doneGeneration) applyDonePage(index, page);
+	} catch {
+		if (request === doneGeneration) error.value = i18n.ts._hata._hatady._homeDashboard.loadFailed;
+	} finally {
+		if (request === doneGeneration) doneLoading.value = false;
+	}
+}
+
+function openDone(id: string): void {
+	const activity = recent.value.find(row => row.id === id);
+	if (activity) emit('activity', activity);
+}
+
+async function load(): Promise<void> {
+	const request = ++generation;
+	doneGeneration++;
+	doneLoading.value = false;
+	loading.value = true;
+	try {
+		const [statsValue, bookRows, workRows, goalList, page] = await Promise.all([
+			misskeyApi('hata/hatady/stats' as never, { tzOffset: hatadyTzOffset() } as never) as Promise<Stats>,
+			collectWorkPages<HatadyLookBook>(async untilId => await misskeyApi('hata/hatady/books' as never, { scope: 'mine', limit: 100, ...(untilId ? { untilId } : {}) } as never) as HatadyLookBook[]),
+			collectWorkPages<HatadyMediaWork>(async untilId => normalizeMediaWorks(await misskeyApi('hata/hatady/media/works/list' as never, { scope: 'mine', limit: 100, ...(untilId ? { untilId } : {}) } as never))),
+			misskeyApi('hata/hatady/goals' as never, {} as never) as Promise<Goal[]>,
+			misskeyApi('hata/hatady/activities' as never, doneParams(null) as never),
+		]);
+		if (request !== generation) return;
+		stats.value = statsValue;
+		books.value = bookRows;
+		works.value = workRows;
+		goalRows.value = Array.isArray(goalList) ? goalList : [];
+		doneCursors.value = [null];
+		applyDonePage(0, requireHatadyActivityPage(page));
+		now.value = new Date();
+		error.value = '';
+		loaded.value = true;
+	} catch {
+		if (request !== generation) return;
+		error.value = i18n.ts._hata._hatady._homeDashboard.loadFailed;
+		loaded.value = true;
+	} finally {
+		if (request === generation) loading.value = false;
+	}
+}
+
+watch(loaded, value => { if (value) emit('ready'); }, { flush: 'post' });
+watch(() => props.revision, () => { void load(); });
+watch(() => props.active, active => { if (active && loaded.value) void load(); });
+onMounted(() => { void load(); });
+defineExpose({ reload: load });
+</script>
+
+<style module>
+/* 旗鯖fork(2026-11-26 利用者の指示): 右の列（タイムライン）の下の端を、左の2列（やれること・軌跡／やったこと）の下の端にそろえる。
+   ホームはひとつにスクロールし（本文の入れ物）、右の列は行の高さに合わせて中だけスクロールする。左が画面より短いときは軌跡とやったことが伸びて下まで埋める */
+.home { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; }
+.error { flex: none; margin: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 18px; border: 1px dashed var(--hl-line2); border-radius: 18px; background: var(--hl-panel); color: var(--hl-muted); font-size: 13px; }
+.error > button { flex: none; height: 36px; padding: 0 14px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; font-size: 13px; cursor: pointer; }
+.error > button:disabled { opacity: .6; cursor: default; }
+.error > button:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+.left { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+/* 右の列は行の高さを決めない（左の中身で決まる行の高さいっぱいに伸びる） */
+.home > :not(.left) { height: 0; min-height: 100%; }
+.card { box-sizing: border-box; flex: none; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--hl-line); border-radius: 22px; background: var(--hl-panel); color: var(--hl-text); }
+.todoCard { padding: 16px 18px; }
+.canCard { padding: 14px 18px; }
+.doneCard { flex: initial; min-height: 0; gap: 8px; padding: 16px 18px 8px; }
+.headRow { display: flex; align-items: center; gap: 10px; }
+.h2 { margin: 0; flex: 1; display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; line-height: 1.5; }
+.h2Icon { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 10px; background: var(--hl-accent-soft); color: var(--hl-accent); }
+/* 記録状況の件数は輪郭だけの丸（せかす印象を避ける） */
+.circ { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 5px; border: 1.5px solid var(--hl-line2); border-radius: 999px; color: var(--hl-sub); font-family: Righteous, sans-serif; font-size: 12px; font-weight: 400; line-height: 1; }
+.ghostButton { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 36px; padding: 0 10px 0 14px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; font-size: 13px; cursor: pointer; }
+.chevron { transition: transform .45s cubic-bezier(.2, .75, .2, 1); }
+.chevron[data-open='true'] { transform: rotate(180deg); }
+.todoWrap { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 76px; gap: 10px; overflow: hidden; transition: max-height .5s cubic-bezier(.2, .75, .2, 1); }
+.todo { visibility: visible; transition: visibility 0s 0s; min-width: 0; display: flex; align-items: center; gap: 12px; box-sizing: border-box; height: 76px; padding: 12px 12px 12px 14px; border: 1px solid var(--hl-line); border-radius: 16px; background: var(--hl-panel2); }
+.todo[data-hidden='true'] { visibility: hidden; transition: visibility 0s .5s; }
+.todoIcon { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; background: var(--hl-accent-soft); color: var(--hl-accent); }
+.todoText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.todoText > b { font-size: 14px; }
+.todoText > span { font-size: 12px; color: var(--hl-sub); }
+.todoAction { flex: none; display: flex; align-items: center; gap: 5px; height: 38px; padding: 0 14px 0 11px; border: 0; border-radius: 999px; background: var(--hl-accent); color: var(--hl-on-accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.mid { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr); gap: 14px; }
+.midLeft { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.midLeft > section:last-child { flex: 1 0 auto; }
+.canGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(92px, auto); gap: 10px; }
+.can { --hfl-can-line: var(--hl-line2); box-sizing: border-box; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 16px 16px 14px 18px; border: 1px solid var(--hl-line); border-radius: 18px; background: var(--hl-panel2); color: var(--hl-text); font: inherit; text-align: left; cursor: pointer; }
+.canGlow { background: radial-gradient(130% 110% at 100% 100%, var(--hl-accent-soft), transparent 62%); }
+.canBg { color: var(--hl-accent); }
+.canBg svg { display: block; }
+.canEn { font-family: Righteous, sans-serif; font-size: 12px; letter-spacing: .08em; color: var(--hl-muted); }
+.canLabel { display: flex; align-items: flex-end; gap: 8px; }
+.canLabel > b { flex: 1; min-width: 0; font-size: 15px; line-height: 1.4; }
+.canGo { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 999px; background: var(--hl-accent); color: var(--hl-on-accent); }
+.trailList { display: flex; flex-direction: column; gap: 8px; }
+.trailRow { display: flex; flex-direction: column; gap: 8px; padding: 8px 14px 10px; border-radius: 16px; background: var(--hl-panel2); }
+.trailHead { display: flex; align-items: center; gap: 10px; }
+.trailLabel { flex: none; display: flex; align-items: center; gap: 6px; width: 64px; font-size: 13px; font-weight: 700; }
+.trailLabel > svg { flex: none; color: var(--hl-accent); }
+.trailStats { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.trailStats > div { min-width: 0; display: flex; flex-direction: column-reverse; gap: 1px; }
+.trailStats dt { font-size: 12px; color: var(--hl-muted); }
+.trailStats dd { margin: 0; display: flex; align-items: baseline; gap: 2px; color: var(--hl-text); }
+.trailStats dd > b { font-family: Righteous, sans-serif; font-size: 24px; font-weight: 400; line-height: 1.1; }
+.trailStats dd > span { font-size: 12px; }
+.bar { display: flex; height: 6px; overflow: hidden; border-radius: 999px; background: var(--hl-accent-soft); }
+.bar > [data-tone='accent'] { background: var(--hl-accent); }
+.bar > [data-tone='sub'] { background: var(--hl-sub); }
+.bar > [data-tone='muted'] { background: var(--hl-muted); }
+.bar > [data-tone='line'] { background: var(--hl-line2); }
+.goals { padding: 10px 14px 12px; }
+.goalHead { display: flex; align-items: center; gap: 8px; }
+.goalHead > h3 { margin: 0; flex: 1; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; line-height: 1.5; }
+.goalHead > h3 > svg { flex: none; color: var(--hl-accent); }
+.goalAdd { flex: none; display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 36px; padding: 0 12px 0 9px; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); font: inherit; font-size: 12px; cursor: pointer; }
+.goalEmpty { margin: 0; padding: 8px 0 4px; font-size: 12px; line-height: 1.7; color: var(--hl-muted); }
+.goal { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--hl-line); }
+.goalRow { min-width: 0; display: flex; align-items: center; gap: 8px; }
+.goalRow > b { flex: 1; min-width: 0; font-size: 13px; }
+.term { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--hl-sub); border: 1px solid var(--hl-line2); }
+.term[data-term='short'] { border: 0; background: var(--hl-accent-soft); color: var(--hl-accent); }
+.due { flex: none; font-size: 11px; color: var(--hl-muted); }
+.due[data-achieved='true'] { font-weight: 700; color: var(--hl-accent); }
+.goalBar { flex: 1; height: 6px; overflow: hidden; border-radius: 999px; background: var(--hl-accent-soft); }
+.goalBar > span { display: block; height: 100%; border-radius: 999px; background: var(--hl-accent); }
+.goalBar > span[data-achieved='true'] { background: var(--hl-sub); }
+.goalProgress { flex: none; font-size: 12px; color: var(--hl-sub); }
+.empty { margin-bottom: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 16px 26px; border: 1px dashed var(--hl-line2); border-radius: 18px; background: var(--hl-panel2); color: var(--hl-muted); font-size: 13px; text-align: center; }
+.emptyEn { font-family: Righteous, sans-serif; font-size: 15px; letter-spacing: .04em; }
+.doneList { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+.doneList::-webkit-scrollbar { display: none; }
+/* ページ送り（HataFeed のイシューの .pager と同じ寸法） */
+.pager { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 2px 2px; border-top: 1px solid var(--hl-line); }
+.pageButton { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--hl-line2); border-radius: 999px; background: transparent; color: var(--hl-text); cursor: pointer; }
+.pageButton:disabled { border-color: var(--hl-line); color: var(--hl-muted); opacity: .5; cursor: default; }
+.pageButton:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+.pageNo { min-width: 28px; text-align: center; font-family: Righteous, sans-serif; font-synthesis: none; font-size: 14px; }
+.doneRow { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 2px; border: 0; border-top: 1px solid var(--hl-line); background: transparent; color: var(--hl-text); font: inherit; text-align: left; cursor: pointer; }
+.pill { flex: none; display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; width: max-content; padding: 2px 9px 2px 7px; border-radius: 999px; background: var(--hl-accent-soft); color: var(--hl-accent); font-size: 11px; font-weight: 700; }
+.doneText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.doneText > span:first-child { font-size: 14px; font-weight: 500; }
+.doneText > span:last-child { font-size: 12px; color: var(--hl-muted); }
+.doneCounts { flex: none; display: flex; gap: 12px; font-family: Righteous, sans-serif; font-size: 13px; color: var(--hl-sub); }
+.doneCounts > span { display: flex; align-items: center; gap: 3px; }
+.countIcon { display: inline-flex; }
+:is(.ghostButton, .todoAction, .can, .goalAdd, .doneRow):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+:global([data-motion='false']) :is(.chevron, .todoWrap, .todo) { transition: none; }
+@media (prefers-reduced-motion: reduce) { :is(.chevron, .todoWrap, .todo) { transition: none; } }
+/* 旗鯖fork(2026-11-27 段階8g): スマホの「記録」タブ（キャンバス HatadyMobile の isRecord）。1列に 記録状況 → やれること → やったこと → 軌跡（目標つき）。
+   PC の入れ物（左の列・まん中の2列）は崩して、カードを並び替える（読み上げの順は 記録状況・やれること・軌跡・やったこと のまま） */
+.home[data-layout='mobile'] { display: flex; flex-direction: column; gap: 12px; }
+.home[data-layout='mobile'] :is(.left, .mid, .midLeft) { display: contents; }
+.home[data-layout='mobile'] .error { order: 0; }
+.home[data-layout='mobile'] [data-part] { flex: none; }
+.home[data-layout='mobile'] [data-part='todo'] { order: 1; }
+.home[data-layout='mobile'] [data-part='can'] { order: 2; }
+.home[data-layout='mobile'] [data-part='done'] { order: 3; }
+.home[data-layout='mobile'] [data-part='trail'] { order: 4; }
+.home[data-layout='mobile'] .card { gap: 10px; padding: 14px; }
+.home[data-layout='mobile'] .doneCard { gap: 6px; padding: 14px 14px 6px; }
+.home[data-layout='mobile'] .h2 { gap: 8px; font-size: 16px; }
+.home[data-layout='mobile'] .h2Icon { width: 30px; height: 30px; }
+.home[data-layout='mobile'] .todoWrap { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 64px; gap: 8px; }
+.home[data-layout='mobile'] .todo { height: 64px; gap: 10px; padding: 0 8px 0 10px; }
+.home[data-layout='mobile'] .todoIcon { width: 40px; height: 40px; border-radius: 13px; }
+.home[data-layout='mobile'] .todoText > b { font-size: 13px; }
+.home[data-layout='mobile'] .todoAction { gap: 4px; height: 44px; padding: 0 12px 0 10px; font-size: 12px; }
+.home[data-layout='mobile'] .canGrid { grid-auto-rows: minmax(84px, auto); gap: 8px; }
+.home[data-layout='mobile'] .can { padding: 12px 12px 12px 14px; border-radius: 16px; }
+.home[data-layout='mobile'] .canEn { font-size: 11px; }
+.home[data-layout='mobile'] .canLabel > b { font-size: 14px; line-height: 1.35; }
+.home[data-layout='mobile'] .canGo { display: none; }
+.home[data-layout='mobile'] .trailRow { gap: 6px; padding: 8px 12px 10px; }
+.home[data-layout='mobile'] .trailHead { flex-direction: column; align-items: stretch; gap: 6px; }
+.home[data-layout='mobile'] .trailLabel { width: auto; }
+.home[data-layout='mobile'] .trailStats { gap: 6px; }
+.home[data-layout='mobile'] .trailStats dt { font-size: 11px; }
+.home[data-layout='mobile'] .trailStats dd > b { font-size: 22px; }
+.home[data-layout='mobile'] .trailStats dd > span { font-size: 11px; }
+.home[data-layout='mobile'] .goals { padding: 10px 12px 12px; }
+.home[data-layout='mobile'] .doneList { overflow: visible; }
+.home[data-layout='mobile'] .doneRow { gap: 10px; }
+.home[data-layout='mobile'] .doneText > span:first-child { font-size: 13px; }
+.home[data-layout='mobile'] .doneText > span:last-child { font-size: 11px; }
+.doneChevron { flex: none; color: var(--hl-muted); }
+</style>

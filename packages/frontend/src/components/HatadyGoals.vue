@@ -86,9 +86,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { ref } from 'vue';
+import { useHatadySurfaceTheme } from '@/utility/hatady-surface-theme.js';
 import HyDialog from '@/components/HyDialog.vue';
 import { i18n } from '@/i18n.js';
-import { hatadyTheme } from '@/utility/hatady-prefs.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hatadyDuration } from '@/utility/hatady-ui.js';
@@ -101,7 +101,8 @@ const popupMenu = useHataGoesPopupMenu();
 
 const emit = defineEmits<{ (ev: 'closed'): void; (ev: 'changed'): void }>();
 const dialog = ref<any>(null);
-const theme = hatadyTheme;
+// 旗鯖fork(2026-11-26): HataGoes の PC から開いたときは Hatask のテーマ（utility/hatady-surface-theme.ts）
+const theme = useHatadySurfaceTheme();
 const copy = i18n.ts._hata._hatady._goals;
 const dateFormatter = new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: 'short', day: 'numeric' });
 

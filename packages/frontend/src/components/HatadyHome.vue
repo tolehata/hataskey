@@ -46,7 +46,8 @@
 		{{ error }}
 		<button class="hy-secondary" @click="load">{{ dashboardCopy.reload }}</button>
 	</div>
-	<div v-if="loading && !loaded" class="hy-empty"><HataAppLoading app="hatady" :size="32" :monochrome="monochrome" :active="active && hataGoesHost?.active.value !== false && hataGoesSession?.active.value !== false" :label="copy.loading"/></div>
+	<!-- 旗鯖fork(2026-11-26 利用者の指摘): 読み込み中のマークは窓の真ん中あたり（あいさつの下の残りの高さの目安） -->
+	<div v-if="loading && !loaded" class="hy-empty" :class="$style.loadingFill"><HataAppLoading app="hatady" :size="32" :monochrome="monochrome" :active="active && hataGoesHost?.active.value !== false && hataGoesSession?.active.value !== false" :label="copy.loading"/></div>
 	<div v-else-if="loaded" :class="$style.bento">
 		<section :class="$style.hero" data-hy-entrance="home">
 			<header :class="$style.head">
@@ -950,6 +951,7 @@ onUnmounted(() => {
 		font-weight: 400;
 	}
 }
+.loadingFill { box-sizing: border-box; display: flex; align-items: center; justify-content: center; min-height: calc(100cqh - 200px); }
 .bento {
 	display: grid;
 	grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -1519,8 +1521,11 @@ onUnmounted(() => {
 	gap: 8px;
 }
 .home[data-fit-viewport='true'] .tools {
-	flex: none;
+	// 旗鯖fork(2026-11-20 利用者の指摘): flex: none だとボタン3つが1行のまま右へはみ出し、画面が横にもスクロールしていた。幅いっぱいまでで折り返す
+	flex: 0 1 auto;
+	max-width: 100%;
 	padding: 2px;
+	box-sizing: border-box;
 }
 .home[data-fit-viewport='true'] :global(.hy-empty) {
 	margin: 6px 0;
