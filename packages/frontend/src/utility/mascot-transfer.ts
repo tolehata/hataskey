@@ -11,12 +11,16 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as co
 type ImageType = typeof IMAGE_TYPES[number];
 
 export type MascotTransferImage = { url?: string | null; driveFileId?: string | null; label?: string };
+// 旗鯖fork(マスコットのパワーアップ): 表情の瞳(eye)と投稿フォーム用の装飾(postFormDeco)も画像の置き場所。
+//   画像(url か driveFileId)が無いものは置き場所にしない。.hmtk は v2 のまま(古い版は使われない画像を無視する)。
 export type MascotTransferCharacter = {
-	expressions?: MascotTransferImage[];
+	// 旗鯖fork(マスコットの瞳を増やす): 瞳ごとの画像(eye.pupils[])も置き場所
+	expressions?: (MascotTransferImage & { eye?: (MascotTransferImage & { pupils?: (MascotTransferImage | null)[] }) | null })[];
 	notifyExpression?: MascotTransferImage | null;
 	notifyExpression2?: MascotTransferImage | null;
 	birthdayExpression?: MascotTransferImage | null;
 	charBirthdayExpression?: MascotTransferImage | null;
+	postFormDeco?: MascotTransferImage | null;
 };
 export type MascotTransferAsset = {
 	mimeType: ImageType;
@@ -83,10 +87,24 @@ function slots<T extends MascotTransferCharacter>(character: T): { character: T;
 		images.push({ image, slot, label: typeof image.label === 'string' ? image.label.slice(0, 100) : '' });
 	}
 
+	// 画像の参照を持つものだけ(瞳・装飾は「画像なし＝使わない」があり得る)
+	const hasImage = (image: MascotTransferImage | null | undefined): image is MascotTransferImage =>
+		!!image && typeof image === 'object' && !Array.isArray(image) && (!!image.url || !!image.driveFileId);
+
 	for (const [index, image] of (clone.expressions ?? []).entries()) add(image, `expressions[${index}]`);
 	for (const name of ['notifyExpression', 'notifyExpression2', 'birthdayExpression', 'charBirthdayExpression'] as const) {
 		if (clone[name] != null) add(clone[name], name);
 	}
+	for (const [index, image] of (clone.expressions ?? []).entries()) {
+		if (image && typeof image === 'object' && hasImage(image.eye)) add(image.eye, `expressions[${index}].eye`);
+		const pupils = image && typeof image === 'object' && image.eye && typeof image.eye === 'object' ? image.eye.pupils : null;
+		if (Array.isArray(pupils)) {
+			for (const [pupilIndex, pupil] of pupils.entries()) {
+				if (hasImage(pupil)) add(pupil, `expressions[${index}].eye.pupils[${pupilIndex}]`);
+			}
+		}
+	}
+	if (hasImage(clone.postFormDeco)) add(clone.postFormDeco, 'postFormDeco');
 	if (images.length > MAX_IMAGES) fail('TOTAL_TOO_LARGE');
 	return { character: clone, slots: images };
 }

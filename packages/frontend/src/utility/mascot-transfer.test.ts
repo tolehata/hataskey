@@ -304,6 +304,44 @@ describe('portable mascot images', () => {
 	});
 });
 
+// 旗鯖fork(マスコットのパワーアップ): 瞳と投稿フォーム用の装飾の画像も .hmtk で運ぶ。v2 のまま。
+describe('eye and post form decoration images', () => {
+	test('exports and imports eye and decoration images', async () => {
+		const eye = { ...image('eye'), order: 'back', rangeX: 0.05 };
+		const deco = { ...image('deco'), enter: 'pop', pc: { x: -2, y: 8, size: 84, layer: 'front', flip: false } };
+		const original = { expressions: [{ ...image(), eye }], postFormDeco: deco };
+		const exported = await exportMascotImages(original, dependencies());
+		expect(exported.assets[0].references.map(r => r.driveFileId)).toEqual(['portrait', 'eye', 'deco']);
+		expect(exported.character).toEqual(original);
+
+		const deps = dependencies();
+		const restored = await importMascotImages(original, exported.assets, deps);
+		expect(restored.expressions[0].eye).toMatchObject({ driveFileId: 'uploaded', url: file('uploaded').url, order: 'back', rangeX: 0.05 });
+		expect(restored.postFormDeco).toMatchObject({ driveFileId: 'uploaded', enter: 'pop', pc: { size: 84 } });
+		expect(original.expressions[0].eye.driveFileId).toBe('eye');
+	});
+
+	test('imports a legacy archive without eye or decoration as before', async () => {
+		const legacy = { expressions: [image()], notifyExpression: image('notice') };
+		const restored = await importMascotImages(legacy, [asset([image(), image('notice')])], dependencies());
+		expect(restored).toEqual({ expressions: [{ ...image(), url: file('uploaded').url, driveFileId: 'uploaded' }], notifyExpression: { ...image('notice'), url: file('uploaded').url, driveFileId: 'uploaded' } });
+		expect('postFormDeco' in restored).toBe(false);
+	});
+
+	test('ignores an eye or decoration without an image', async () => {
+		const eyeWithoutImage = { label: '', order: 'front' };
+		const original = { expressions: [{ ...image(), eye: eyeWithoutImage }], postFormDeco: null };
+		const exported = await exportMascotImages(original, dependencies());
+		expect(exported.assets[0].references).toEqual([{ url: image().url, driveFileId: 'portrait' }]);
+		expect(exported.character.expressions![0].eye).toEqual({ label: '', order: 'front' });
+	});
+
+	test('names the eye slot when its image cannot be fetched', async () => {
+		const deps = dependencies({ fetchImage: vi.fn(async (url: string) => url.includes('eye') ? Promise.reject(new Error('gone')) : png()) });
+		await expect(importMascotImages({ expressions: [{ ...image(), eye: image('eye') }] }, undefined, deps)).rejects.toMatchObject({ code: 'IMAGE_FETCH_FAILED', slot: 'expressions[0].eye', label: 'eye' });
+	});
+});
+
 describe('mascot transfer browser dependencies', () => {
 	test('retries a CORS failure through the origin proxy without static conversion or dummy fallback', async () => {
 		const source = 'https://drive.example/portrait.png';
@@ -351,5 +389,34 @@ describe('mascot transfer browser dependencies', () => {
 		controller.abort();
 		expect(abort).toHaveBeenCalledTimes(1);
 		await rejection;
+	});
+});
+
+// 旗鯖fork(マスコットの瞳を増やす): 瞳ごとの画像も .hmtk で運ぶ。
+describe('pupil images', () => {
+	test('exports and imports every pupil image', async () => {
+		const pupils = [{ ...image('left'), x: 0.4, size: 0.12 }, { ...image('right'), x: 0.6, size: 0.12, flip: true }];
+		const original = { expressions: [{ ...image(), eye: { pupils } }] };
+		const exported = await exportMascotImages(original, dependencies());
+		expect(exported.assets[0].references.map(r => r.driveFileId)).toEqual(['portrait', 'left', 'right']);
+		expect(exported.character).toEqual(original);
+
+		const restored = await importMascotImages(original, exported.assets, dependencies());
+		expect(restored.expressions[0].eye).toMatchObject({ pupils: [
+			{ driveFileId: 'uploaded', url: file('uploaded').url, x: 0.4, size: 0.12 },
+			{ driveFileId: 'uploaded', url: file('uploaded').url, x: 0.6, size: 0.12, flip: true },
+		] });
+		expect(original.expressions[0].eye.pupils[0].driveFileId).toBe('left');
+	});
+
+	test('skips a pupil without an image', async () => {
+		const original = { expressions: [{ ...image(), eye: { pupils: [{ label: '', x: 0.4 }] } }] };
+		const exported = await exportMascotImages(original, dependencies());
+		expect(exported.assets[0].references).toEqual([{ url: image().url, driveFileId: 'portrait' }]);
+	});
+
+	test('names the pupil slot when its image cannot be fetched', async () => {
+		const deps = dependencies({ fetchImage: vi.fn(async (url: string) => url.includes('right') ? Promise.reject(new Error('gone')) : png()) });
+		await expect(importMascotImages({ expressions: [{ ...image(), eye: { pupils: [image('left'), image('right')] } }] }, undefined, deps)).rejects.toMatchObject({ code: 'IMAGE_FETCH_FAILED', slot: 'expressions[0].eye.pupils[1]', label: 'right' });
 	});
 });

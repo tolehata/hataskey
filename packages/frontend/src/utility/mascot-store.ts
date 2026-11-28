@@ -16,16 +16,20 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { getMascotDevicePosition, normalizeMascotDevicePosition, setMascotDevicePosition } from '@/utility/hatasaba-device-prefs.js';
-import type { MascotBubbleTail } from '@/utility/mascot-bubble.js';
+import { eyePupils, normalizeBubbleStyle, normalizeEye, normalizePostFormDeco } from '@/utility/mascot-options.js';
+import type { MascotBubbleShape, MascotBubbleTail } from '@/utility/mascot-bubble.js';
+import type { MascotBubbleStyle, MascotEye, MascotLegacyEye, MascotPostFormDeco, MascotPupil } from '@/utility/mascot-options.js';
 
 const mascotSettingsCopy = i18n.ts._hata._mascotSettings;
 const mascotSettingsCopyx = i18n.tsx._hata._mascotSettings;
 
-export type MascotExpression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: MascotBubbleTail; textColor?: string | null; qTextColor?: string | null };
+// 旗鯖fork(マスコットのパワーアップ): bubbleShape / eye / bubbleStyle / postFormDeco は省略可能。
+//   既存のデータには無いので、読むときは mascot-options.ts の正規化を通す(無い＝今と同じ動き)。
+export type MascotExpression = { id: string; label: string; url: string; driveFileId: string | null; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; questionEnabled?: boolean; qBubbleX?: number; qBubbleY?: number; qBubbleScale?: number; qBubbleTail?: MascotBubbleTail; textColor?: string | null; qTextColor?: string | null; bubbleShape?: MascotBubbleShape; eye?: MascotEye | null };
 export type MascotPhrase = { id: string; text: string; expressionId: string | null };
-export type MascotNotifyExpression = { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: MascotBubbleTail; textColor?: string | null; eTextColor?: string | null };
-export type MascotBirthdayExpression = { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; textColor?: string | null };
-export type MascotCharacter = { id: string; name: string; expressions: MascotExpression[]; phrases: MascotPhrase[]; notifyExpression?: MascotNotifyExpression | null; notifyExpression2?: MascotNotifyExpression | null; birthdayExpression?: MascotBirthdayExpression | null; charBirthdayEnabled?: boolean; charBirthdayMonth?: number | null; charBirthdayDay?: number | null; charBirthdayExpression?: MascotBirthdayExpression | null };
+export type MascotNotifyExpression = { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; exclaimEnabled?: boolean; eBubbleX?: number; eBubbleY?: number; eBubbleScale?: number; eBubbleTail?: MascotBubbleTail; textColor?: string | null; eTextColor?: string | null; bubbleShape?: MascotBubbleShape };
+export type MascotBirthdayExpression = { url?: string | null; driveFileId?: string | null; label?: string; text?: string; motion?: 'none' | 'bounce' | 'shake' | 'sway' | 'spin'; motionIntensity?: number; bubbleX?: number; bubbleY?: number; bubbleScale?: number; bubbleTail?: MascotBubbleTail; textColor?: string | null; bubbleShape?: MascotBubbleShape };
+export type MascotCharacter = { id: string; name: string; expressions: MascotExpression[]; phrases: MascotPhrase[]; notifyExpression?: MascotNotifyExpression | null; notifyExpression2?: MascotNotifyExpression | null; birthdayExpression?: MascotBirthdayExpression | null; charBirthdayEnabled?: boolean; charBirthdayMonth?: number | null; charBirthdayDay?: number | null; charBirthdayExpression?: MascotBirthdayExpression | null; bubbleStyle?: MascotBubbleStyle | null; postFormDeco?: MascotPostFormDeco | null };
 export type MascotData = {
 	characters: MascotCharacter[];
 	activeCharacterId: string | null;
@@ -52,7 +56,10 @@ export function escapeText(s: string): string {
 		.replace(/'/g, '&#39;');
 }
 
-function imgCacheKey(e: MascotExpression): string {
+// 画像の参照(表情・瞳・投稿フォーム用の装飾で共通)。キャッシュのキーは driveFileId(なければ url)。
+type MascotImageRef = { url: string; driveFileId: string | null };
+
+function imgCacheKey(e: MascotImageRef): string {
 	return IMG_CACHE_PREFIX + (e.driveFileId ?? e.url);
 }
 
@@ -69,7 +76,7 @@ function replaceObjectUrl(memoKey: string, next: string) {
 }
 
 // 1枚の画像を取得(キャッシュ優先)。dataのupdatedAtが変わっていれば作り直す。
-async function resolveImage(e: MascotExpression, dataUpdatedAt: number): Promise<void> {
+async function resolveImage(e: MascotImageRef, dataUpdatedAt: number): Promise<void> {
 	const key = imgCacheKey(e);
 	const memoKey = e.driveFileId ?? e.url;
 	try {
@@ -95,6 +102,22 @@ export function expressionDisplayUrl(e: MascotExpression | null | undefined): st
 	if (!e) return '';
 	const memoKey = e.driveFileId ?? e.url;
 	return imageObjectUrls.value[memoKey] ?? e.url;
+}
+
+// 旗鯖fork(マスコットのパワーアップ): 瞳・投稿フォーム用の装飾の表示用URL(ObjectURL優先)。画像が無ければ ''。
+function refDisplayUrl(ref: { url?: string | null; driveFileId?: string | null } | null | undefined): string {
+	if (!ref) return '';
+	const memoKey = ref.driveFileId ?? ref.url;
+	if (!memoKey) return '';
+	return imageObjectUrls.value[memoKey] ?? ref.url ?? '';
+}
+
+/** 瞳(今までの1枚重ね、または瞳1つ)の画像の表示用 URL。 */
+export function eyeDisplayUrl(eye: MascotLegacyEye | MascotPupil | null | undefined): string {
+	return refDisplayUrl(eye);
+}
+export function decoDisplayUrl(deco: MascotPostFormDeco | null | undefined): string {
+	return refDisplayUrl(deco);
 }
 
 // 旧ObjectURLを解放
@@ -159,7 +182,13 @@ async function resolveImagesFor(data: MascotData): Promise<void> {
 	for (const c of data.characters) {
 		for (const e of c.expressions) {
 			tasks.push(resolveImage(e, data.updatedAt));
+			// 旗鯖fork(マスコットのパワーアップ): 瞳の画像も同じキャッシュに載せる(瞳を増やした形では瞳ごと)
+			for (const pupil of eyePupils(normalizeEye(e.eye))) {
+				if (pupil.url) tasks.push(resolveImage({ url: pupil.url, driveFileId: pupil.driveFileId }, data.updatedAt));
+			}
 		}
+		const deco = normalizePostFormDeco(c.postFormDeco);
+		if (deco?.url) tasks.push(resolveImage({ url: deco.url, driveFileId: deco.driveFileId }, data.updatedAt));
 	}
 	await Promise.allSettled(tasks);
 }
@@ -176,6 +205,10 @@ export const activeCharacter = computed<MascotCharacter | null>(() => {
 	if (!d) return null;
 	return d.characters.find(c => c.id === d.activeCharacterId) ?? d.characters[0] ?? null;
 });
+
+// 旗鯖fork(マスコットのパワーアップ): アクティブキャラの吹き出しの見た目と投稿フォーム用の装飾(正規化済み)。
+export const activeBubbleStyle = computed<MascotBubbleStyle>(() => normalizeBubbleStyle(activeCharacter.value?.bubbleStyle));
+export const activePostFormDeco = computed<MascotPostFormDeco | null>(() => normalizePostFormDeco(activeCharacter.value?.postFormDeco));
 
 // 旗鯖fork(タスク8): Hatask のホーム画面でマスコットカードを表示している間 true。
 // フローティングマスコット(MkMascotFloating)はこれが true の間は表示を抑制し、
@@ -270,6 +303,7 @@ function notifyToExpression(n: NonNullable<MascotCharacter['notifyExpression']>)
 		motion: n.motion, motionIntensity: n.motionIntensity,
 		questionEnabled: n.exclaimEnabled, qBubbleX: n.eBubbleX, qBubbleY: n.eBubbleY, qBubbleScale: n.eBubbleScale, qBubbleTail: n.eBubbleTail,
 		textColor: n.textColor, qTextColor: n.eTextColor,
+		bubbleShape: n.bubbleShape,
 	} as MascotExpression;
 }
 function birthdayToExpression(b: NonNullable<MascotCharacter['birthdayExpression']>): MascotExpression {
@@ -278,6 +312,7 @@ function birthdayToExpression(b: NonNullable<MascotCharacter['birthdayExpression
 		bubbleX: b.bubbleX, bubbleY: b.bubbleY, bubbleScale: b.bubbleScale, bubbleTail: b.bubbleTail,
 		motion: b.motion, motionIntensity: b.motionIntensity,
 		textColor: b.textColor,
+		bubbleShape: b.bubbleShape,
 	} as MascotExpression;
 }
 
@@ -328,6 +363,21 @@ export type MascotDisplaySettings = {
 	floatingMinimizeCorner: 'left' | 'right'; // 最小化時に小ボタンを出す位置(左下/右下)
 	idleMinSec: number;               // 表情/文言の自動切替の最短間隔(秒)
 	idleMaxSec: number;               // 表情/文言の自動切替の最長間隔(秒)
+	// 旗鯖fork(マスコットのパワーアップ): 既定値はどれも「今と同じ動き」。
+	/** 立ち絵のくっきり縁の太さ(0〜6px、0で無し) */
+	floatingOutlineWidth: number;
+	/** 立ち絵のくっきり縁の色(#rrggbb) */
+	floatingOutlineColor: string;
+	/** デスクトップでポインターを目で追う */
+	eyeFollowDesktop: boolean;
+	/** モバイルでタップした位置を見る */
+	eyeFollowMobile: boolean;
+	/** タップのあと正面に戻るまで(1〜30秒) */
+	eyeReturnSec: number;
+	/** デスクトップで投稿フォーム用の装飾を出す */
+	postFormDecoDesktop: boolean;
+	/** モバイルで投稿フォーム用の装飾を出す */
+	postFormDecoMobile: boolean;
 };
 
 export const defaultDisplaySettings: MascotDisplaySettings = {
@@ -349,6 +399,13 @@ export const defaultDisplaySettings: MascotDisplaySettings = {
 	floatingMinimizeCorner: 'right',
 	idleMinSec: 5,
 	idleMaxSec: 12,
+	floatingOutlineWidth: 0,
+	floatingOutlineColor: '#ffffff',
+	eyeFollowDesktop: true,
+	eyeFollowMobile: true,
+	eyeReturnSec: 3,
+	postFormDecoDesktop: true,
+	postFormDecoMobile: false,
 };
 
 const defaultFloatingPosition = { floatingX: -1, floatingY: -1 };
