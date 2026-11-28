@@ -11,7 +11,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@closed="onModalClosed()"
 	@esc="onEsc"
 >
-	<div :class="$style.shell">
+	<div :class="$style.shell" :style="mascotDecoPush > 0 ? { marginTop: `${mascotDecoPush}px` } : undefined">
+		<!-- 旗鯖fork(マスコットのパワーアップ): 投稿フォーム用の装飾。Hataskey UI のときだけ読み込む。
+		     フォーム本体は contain: content で外に描けないので、フォームの外・この枠の中に置く。 -->
+		<MkMascotPostFormDeco v-if="mascotDecoAvailable" @push="mascotDecoPush = $event" @done="_close()"/>
 		<MkPostForm
 			ref="form"
 			:class="$style.form"
@@ -27,10 +30,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { useTemplateRef } from 'vue';
+import { defineAsyncComponent, ref, useTemplateRef } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
 import MkModal from '@/components/MkModal.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
+import { miLocalStorage } from '@/local-storage.js';
+
+// 旗鯖fork(マスコットのパワーアップ): 装飾は Hataskey UI(ui === 'simple')のときだけ読み込む。
+//   デッキ表示かどうか・絵や表示設定の有無は部品の中で見る(出さないときは何も描かない)。
+const MkMascotPostFormDeco = defineAsyncComponent(() => import('@/components/MkMascotPostFormDeco.vue'));
+const mascotDecoAvailable = miLocalStorage.getItem('ui') === 'simple';
+const mascotDecoPush = ref(0);
 
 const props = withDefaults(defineProps<PostFormProps & {
 	instant?: boolean;
@@ -79,6 +89,8 @@ function onModalClosed() {
 
 <style lang="scss" module>
 .shell {
+	// 旗鯖fork(マスコットのパワーアップ): 装飾と位置調整のバーの基準。ずらしは無いので並びは変わらない
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	width: 100%;
