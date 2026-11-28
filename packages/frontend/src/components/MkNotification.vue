@@ -20,6 +20,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-else-if="notification.type === 'app' && notification.id === NOTIFICATION_FILTER_POLICY_NOTICE_ID" :class="[$style.icon, $style.icon_filterPolicy]"><i class="ti ti-filter-cog"></i></div>
 		<div v-else-if="notification.type === 'app' && notification.link === '/admin/registration-applications' && notification.icon == null" :class="[$style.icon, $style.icon_registrationApplication]"><i class="ti ti-user-plus" aria-hidden="true"></i></div>
 		<!-- 旗鯖fork: Hatask 通知は言語非依存の link subtype で判別。旧通知向けに日本語 header 判定も残す。 -->
+		<div v-else-if="notification.type === 'app' && !notification.icon && (notification.link?.includes('notice=todo') ?? false)" :class="[$style.icon, $style.icon_hataskCalendar]"><i class="ti ti-checkbox"></i></div>
 		<div v-else-if="notification.type === 'app' && !notification.icon && ((notification.link?.includes('notice=calendar') ?? false) || (notification.header != null && /カレンダー|イベント|スケジュール|予定/.test(notification.header)))" :class="[$style.icon, $style.icon_hataskCalendar]"><i class="ti ti-calendar-event"></i></div>
 		<div v-else-if="notification.type === 'app' && !notification.icon && ((notification.link?.includes('notice=mood') ?? false) || (notification.header != null && /きもち|感情|気分|ムード|記録/.test(notification.header)))" :class="[$style.icon, $style.icon_hataskHeart]"><i class="ti ti-mood-smile"></i></div>
 		<HataAppLogo v-else-if="notification.type === 'app' && !notification.icon && notification.header === 'Hatask'" app="hatask" :size="toast ? 32 : 42" :monochrome="store.r.darkMode.value" :class="$style.icon"/>
@@ -126,36 +127,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:withTooltip="true"
 				/>
 			</span>
-			<MkA v-if="notification.type === 'reaction' || notification.type === 'reaction:grouped'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
+			<MkA v-if="notification.type === 'reaction' || notification.type === 'reaction:grouped'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
 				<i class="ti ti-quote" :class="$style.quote"></i>
-				<Mfm :punctuationWrap="toast" :text="getNoteSummary(notification.note)" :plain="true" :nowrap="!toast" :author="notification.note.user" :emojiUrls="notification.note.emojis"/>
-				<i class="ti ti-quote" :class="$style.quote"></i>
-			</MkA>
-			<MkA v-else-if="notification.type === 'renote' || notification.type === 'renote:grouped'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note.renote)">
-				<i class="ti ti-quote" :class="$style.quote"></i>
-				<Mfm :punctuationWrap="toast" :text="getNoteSummary(notification.note.renote)" :plain="true" :nowrap="!toast" :author="notification.note.renote?.user" :emojiUrls="notification.note.renote?.emojis"/>
+				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 				<i class="ti ti-quote" :class="$style.quote"></i>
 			</MkA>
-			<MkA v-else-if="notification.type === 'reply'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
-				<Mfm :punctuationWrap="toast" :text="getNoteSummary(notification.note)" :plain="true" :nowrap="!toast" :author="notification.note.user" :emojiUrls="notification.note.emojis"/>
-			</MkA>
-			<MkA v-else-if="notification.type === 'mention'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
-				<Mfm :punctuationWrap="toast" :text="getNoteSummary(notification.note)" :plain="true" :nowrap="!toast" :author="notification.note.user" :emojiUrls="notification.note.emojis"/>
-			</MkA>
-			<MkA v-else-if="notification.type === 'quote'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
-				<Mfm :punctuationWrap="toast" :text="getNoteSummary(notification.note)" :plain="true" :nowrap="!toast" :author="notification.note.user" :emojiUrls="notification.note.emojis"/>
-			</MkA>
-			<MkA v-else-if="notification.type === 'note'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
-				<Mfm :punctuationWrap="toast" :text="getNoteSummary(notification.note)" :plain="true" :nowrap="!toast" :author="notification.note.user" :emojiUrls="notification.note.emojis"/>
-			</MkA>
-			<MkA v-else-if="notification.type === 'pollEnded'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
+			<MkA v-else-if="notification.type === 'renote' || notification.type === 'renote:grouped'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(renoteSummaryTarget)">
 				<i class="ti ti-quote" :class="$style.quote"></i>
-				<Mfm :punctuationWrap="toast" :text="getNoteSummary(notification.note)" :plain="true" :nowrap="!toast" :author="notification.note.user" :emojiUrls="notification.note.emojis"/>
+				<MkNoteSummary hideReferencesUnderCw :note="renoteSummaryTarget" :nowrap="!toast" :punctuationWrap="toast"/>
 				<i class="ti ti-quote" :class="$style.quote"></i>
 			</MkA>
-			<MkA v-else-if="notification.type === 'scheduledNotePosted'" :class="$style.text" :to="notePage(notification.note)" :title="getNoteSummary(notification.note)">
+			<MkA v-else-if="notification.type === 'reply'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
+				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+			</MkA>
+			<MkA v-else-if="notification.type === 'mention'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
+				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+			</MkA>
+			<MkA v-else-if="notification.type === 'quote'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
+				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+			</MkA>
+			<MkA v-else-if="notification.type === 'note'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
+				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+			</MkA>
+			<MkA v-else-if="notification.type === 'pollEnded'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
 				<i class="ti ti-quote" :class="$style.quote"></i>
-				<Mfm :punctuationWrap="toast" :text="getNoteSummary(notification.note)" :plain="true" :nowrap="!toast" :author="notification.note.user" :emojiUrls="notification.note.emojis"/>
+				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
+				<i class="ti ti-quote" :class="$style.quote"></i>
+			</MkA>
+			<MkA v-else-if="notification.type === 'scheduledNotePosted'" :class="$style.text" :to="notePage(notification.note)" :title="getNotificationSummary(notification.note)">
+				<i class="ti ti-quote" :class="$style.quote"></i>
+				<MkNoteSummary hideReferencesUnderCw :note="notification.note" :nowrap="!toast" :punctuationWrap="toast"/>
 				<i class="ti ti-quote" :class="$style.quote"></i>
 			</MkA>
 			<MkA v-else-if="notification.type === 'autoRenoteStopped'" :class="$style.text" to="/my/auto-renote" data-notification-body>
@@ -253,7 +254,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<!-- 旗鯖fork: 同じユーザーから複数ノートへのリアクションをコンパクトに一覧表示 -->
 			<div v-else-if="notification.type === 'reaction:groupedByUser'" :class="$style.groupedByUserList">
-				<MkA v-for="(reaction, idx) of notification.reactions" :key="reaction.note.id + idx" :class="$style.groupedByUserItem" :to="notePage(reaction.note)" :title="getNoteSummary(reaction.note)">
+				<MkA v-for="(reaction, idx) of notification.reactions" :key="reaction.note.id + idx" :class="$style.groupedByUserItem" :to="notePage(reaction.note)" :title="getNotificationSummary(reaction.note)">
 					<div :class="$style.groupedByUserReactionWrap">
 						<MkReactionIcon
 							:withTooltip="true"
@@ -263,7 +264,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						/>
 					</div>
 					<span :class="$style.groupedByUserNoteSummary">
-						<Mfm :punctuationWrap="toast" :text="getNoteSummary(reaction.note)" :plain="true" :nowrap="!toast" :author="reaction.note.user" :emojiUrls="reaction.note.emojis"/>
+						<MkNoteSummary hideReferencesUnderCw :note="reaction.note" :nowrap="!toast" :punctuationWrap="toast"/>
 					</span>
 				</MkA>
 			</div>
@@ -285,6 +286,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import MkNotificationText from '@/components/MkNotificationText.js';
+import MkNoteSummary from '@/components/MkNoteSummary.vue';
 import * as Misskey from 'cherrypick-js';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
 import MkFollowButton from '@/components/MkFollowButton.vue';
@@ -332,6 +334,16 @@ const props = withDefaults(defineProps<{
 
 type HatadyNotification = Extract<Misskey.entities.Notification, { type: 'hatady' }>;
 const brand = computed(() => notificationBrand(props.notification));
+
+function getNotificationSummary(note?: Misskey.entities.Note | null): string {
+	return getNoteSummary(note, { hideReferencesUnderCw: true });
+}
+
+const renoteSummaryTarget = computed(() => {
+	const n = props.notification;
+	if (n.type !== 'renote' && n.type !== 'renote:grouped') return null;
+	return n.note.isHidden || n.note.deletedAt || n.note.cw != null ? n.note : n.note.renote;
+});
 const currentUi = miLocalStorage.getItem('ui');
 const hatadyVariant: HatadySurfaceVariant = currentUi === 'hataskey3' ? 'uis' : currentUi === 'simple' ? 'ui' : 'hatady';
 const hatadyActions = useHatadyActivityActions({ variant: hatadyVariant });
