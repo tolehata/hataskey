@@ -23,7 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				{{ i18n.tsx.thereIsSchedulePost({ n: schedulePostList }) }}
 			</button>
 		</MkInfo>
-		<MkPostForm v-if="prefer.r.showFixedPostForm.value" v-show="src !== 'ctl'" :inert="src === 'ctl'" :class="$style.postForm" class="_panel" fixed :autofocus="false" style="margin-bottom: var(--MI-margin);"/>
+		<MkPostForm v-if="prefer.r.showFixedPostForm.value" v-show="src !== 'ctl'" :inert="src === 'ctl'" :class="$style.postForm" class="_panel" fixed acceptVisibilityCopy :autofocus="false" style="margin-bottom: var(--MI-margin);"/>
 		<ConcrntTimeline v-if="concrntMounted" v-show="src === 'ctl'" ref="concrntTlComponent" embedded :active="pageActive && src === 'ctl'" :class="$style.tl"/>
 		
 		<!-- 外部タイムライン -->
@@ -483,12 +483,12 @@ const headerActions = computed(() => {
 					}, {
 						type: 'switch',
 						text: i18n.ts._timelines.social,
-						icon: 'ti ti-universe',
+						icon: basicTimelineIconClass('social'),
 						ref: enableSocialTimeline,
 					}, {
 						type: 'switch',
 						text: i18n.ts._timelines.global,
-						icon: 'ti ti-world',
+						icon: basicTimelineIconClass('global'),
 						ref: enableGlobalTimeline,
 					}, {
 						type: 'switch',
