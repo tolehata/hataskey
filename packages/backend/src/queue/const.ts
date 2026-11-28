@@ -14,6 +14,7 @@ export const QUEUE = {
 	SYSTEM: 'system',
 	ENDED_POLL_NOTIFICATION: 'endedPollNotification',
 	UTAGE_RESOLVE: 'utageResolve',
+	HATASK_REMINDER: 'hataskReminder',
 	POST_SCHEDULED_NOTE: 'postScheduledNote',
 	DB: 'db',
 	RELATIONSHIP: 'relationship',

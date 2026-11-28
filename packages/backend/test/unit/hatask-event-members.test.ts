@@ -27,7 +27,7 @@ describe('Hatask selected member access', () => {
 		expect(canViewHataskEvent(stored, id)).toBe(allowed);
 		const writes = vi.fn();
 		const rsvps = { findOneBy: vi.fn().mockResolvedValue(null), insert: writes };
-		const db = { transaction: async (fn: (manager: unknown) => unknown) => fn({ getRepository: (entity: unknown) => entity === MiHataskRsvp ? rsvps : { findOne: vi.fn().mockResolvedValue(stored) } }) };
+		const db = { transaction: async (fn: (manager: unknown) => unknown) => fn({ query: async () => [], getRepository: (entity: unknown) => entity === MiHataskRsvp ? rsvps : { findOne: vi.fn().mockResolvedValue(stored) } }) };
 		const endpoint = new RsvpEndpoint(db as never, { gen: () => 'rsvpa' } as never);
 		const action = endpoint.exec({ eventId: 'eventa', status: 'going' }, me(id), null, null);
 		if (allowed) { await action; expect(writes).toHaveBeenCalledOnce(); } else { await expect(action).rejects.toMatchObject({ code: 'NO_SUCH_EVENT' }); expect(rsvps.findOneBy).not.toHaveBeenCalled(); expect(writes).not.toHaveBeenCalled(); }
@@ -86,7 +86,7 @@ describe('Hatask selected member access', () => {
 	test('only the owner can change an audience, and ordinary edits preserve it', async () => {
 		const stored = event();
 		const update = vi.fn();
-		const db = { transaction: async (fn: (manager: unknown) => unknown) => fn({ getRepository: () => ({ findOne: vi.fn().mockResolvedValue(stored), update }) }) };
+		const db = { transaction: async (fn: (manager: unknown) => unknown) => fn({ query: async () => [], getRepository: () => ({ findOne: vi.fn().mockResolvedValue(stored), update }) }) };
 		const endpoint = new UpdateEndpoint(db as never, { find: vi.fn().mockResolvedValue([]) } as never, { findOneBy: vi.fn().mockResolvedValue({ username: 'owner' }), countBy: vi.fn().mockResolvedValue(1) } as never);
 		await expect(endpoint.exec({ eventId: stored.id, expectedRevision: hashHataskEvent(stored), visibleUserIds: ['replacement'] }, me('member'), null, null)).rejects.toMatchObject({ code: 'NOT_OWNER' });
 		await expect(endpoint.exec({ eventId: stored.id, expectedRevision: hashHataskEvent(stored), visibleUserIds: ['outsider'] }, me('outsider'), null, null)).rejects.toMatchObject({ code: 'NO_SUCH_EVENT' });

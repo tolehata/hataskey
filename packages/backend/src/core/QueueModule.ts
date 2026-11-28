@@ -26,6 +26,7 @@ import type { Provider } from '@nestjs/common';
 export type SystemQueue = Bull.Queue<Record<string, unknown>>;
 export type EndedPollNotificationQueue = Bull.Queue<EndedPollNotificationJobData>;
 export type UtageResolveQueue = Bull.Queue<UtageResolveJobData>;
+export type HataskReminderQueue = Bull.Queue<Record<string, never>>;
 export type PostScheduledNoteQueue = Bull.Queue<PostScheduledNoteJobData>;
 export type DeliverQueue = Bull.Queue<DeliverJobData>;
 export type InboxQueue = Bull.Queue<InboxJobData>;
@@ -51,6 +52,12 @@ const $endedPollNotification: Provider = {
 const $utageResolve: Provider = {
 	provide: 'queue:utageResolve',
 	useFactory: (config: Config, redisForJobQueue: Redis.Redis) => new Bull.Queue(QUEUE.UTAGE_RESOLVE, baseQueueOptions(config, QUEUE.UTAGE_RESOLVE, redisForJobQueue)),
+	inject: [DI.config, DI.redisForJobQueue],
+};
+
+const $hataskReminder: Provider = {
+	provide: 'queue:hataskReminder',
+	useFactory: (config: Config, redisForJobQueue: Redis.Redis) => new Bull.Queue(QUEUE.HATASK_REMINDER, baseQueueOptions(config, QUEUE.HATASK_REMINDER, redisForJobQueue)),
 	inject: [DI.config, DI.redisForJobQueue],
 };
 
@@ -115,6 +122,7 @@ const $scheduledNoteDelete: Provider = {
 		$system,
 		$endedPollNotification,
 		$utageResolve,
+		$hataskReminder,
 		$postScheduledNote,
 		$deliver,
 		$inbox,
@@ -129,6 +137,7 @@ const $scheduledNoteDelete: Provider = {
 		$system,
 		$endedPollNotification,
 		$utageResolve,
+		$hataskReminder,
 		$postScheduledNote,
 		$deliver,
 		$inbox,
@@ -145,6 +154,7 @@ export class QueueModule implements OnApplicationShutdown {
 		@Inject('queue:system') public systemQueue: SystemQueue,
 		@Inject('queue:endedPollNotification') public endedPollNotificationQueue: EndedPollNotificationQueue,
 		@Inject('queue:utageResolve') public utageResolveQueue: UtageResolveQueue,
+		@Inject('queue:hataskReminder') public hataskReminderQueue: HataskReminderQueue,
 		@Inject('queue:postScheduledNote') public postScheduledNoteQueue: PostScheduledNoteQueue,
 		@Inject('queue:deliver') public deliverQueue: DeliverQueue,
 		@Inject('queue:inbox') public inboxQueue: InboxQueue,
@@ -164,6 +174,7 @@ export class QueueModule implements OnApplicationShutdown {
 			this.systemQueue.close(),
 			this.endedPollNotificationQueue.close(),
 			this.utageResolveQueue.close(),
+			this.hataskReminderQueue.close(),
 			this.postScheduledNoteQueue.close(),
 			this.deliverQueue.close(),
 			this.inboxQueue.close(),

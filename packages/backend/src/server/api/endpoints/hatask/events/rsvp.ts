@@ -4,6 +4,7 @@ import { DI } from '@/di-symbols.js';
 import { MiHataskEvent } from '@/models/HataskEvent.js';
 import { MiHataskRsvp } from '@/models/HataskRsvp.js';
 import { IdService } from '@/core/IdService.js';
+import { touchHataskRsvpCursors } from '@/core/hatask-reminder-cursor.js';
 import { ApiError } from '../../../error.js';
 import { canViewHataskEvent } from './_visibility.js';
 import type { DataSource } from 'typeorm';
@@ -56,6 +57,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				if (!event.rsvp) throw new ApiError(meta.errors.rsvpDisabled);
 				if (event.rsvpClosed) throw new ApiError(meta.errors.eventClosed);
 
+				// 参加をやめたときは、通知の直前に回答を読み直すので何もしない
+				if (ps.status === 'going') await touchHataskRsvpCursors(manager, [me.id]);
 				const existing = await rsvpRepository.findOneBy({ eventId: ps.eventId, userId: me.id });
 				if (existing) {
 					await rsvpRepository.update(existing.id, { status: ps.status, respondedAt: new Date() });

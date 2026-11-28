@@ -257,7 +257,7 @@ describe('Hatask planner loss prevention', () => {
 			update: vi.fn().mockResolvedValue(undefined),
 		};
 		const manager = {
-			query: vi.fn().mockResolvedValue(undefined),
+			query: vi.fn().mockResolvedValue([]),
 			getRepository: vi.fn().mockReturnValue(transactionalRepository),
 		};
 		const ordinaryQuery = {

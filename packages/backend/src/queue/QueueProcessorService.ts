@@ -20,6 +20,7 @@ import { UserWebhookDeliverProcessorService } from './processors/UserWebhookDeli
 import { SystemWebhookDeliverProcessorService } from './processors/SystemWebhookDeliverProcessorService.js';
 import { EndedPollNotificationProcessorService } from './processors/EndedPollNotificationProcessorService.js';
 import { UtageResolveProcessorService } from './processors/UtageResolveProcessorService.js';
+import { HataskReminderProcessorService } from './processors/HataskReminderProcessorService.js';
 import { PostScheduledNoteProcessorService } from './processors/PostScheduledNoteProcessorService.js';
 import { DeliverProcessorService } from './processors/DeliverProcessorService.js';
 import { InboxProcessorService } from './processors/InboxProcessorService.js';
@@ -103,6 +104,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 	private objectStorageQueueWorker: Bull.Worker;
 	private endedPollNotificationQueueWorker: Bull.Worker;
 	private utageResolveQueueWorker: Bull.Worker;
+	private hataskReminderQueueWorker: Bull.Worker;
 	private postScheduledNoteQueueWorker: Bull.Worker;
 	private scheduledNoteDeleteQueueWorker: Bull.Worker;
 
@@ -119,6 +121,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		private systemWebhookDeliverProcessorService: SystemWebhookDeliverProcessorService,
 		private endedPollNotificationProcessorService: EndedPollNotificationProcessorService,
 		private utageResolveProcessorService: UtageResolveProcessorService,
+		private hataskReminderProcessorService: HataskReminderProcessorService,
 		private postScheduledNoteProcessorService: PostScheduledNoteProcessorService,
 		private deliverProcessorService: DeliverProcessorService,
 		private inboxProcessorService: InboxProcessorService,
@@ -585,6 +588,28 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		}
 		//#endregion
 
+		//#region hatask reminder (旗鯖fork)
+		{
+			const logger = this.logger.createSubLogger('hatask-reminder');
+
+			this.hataskReminderQueueWorker = new Bull.Worker(QUEUE.HATASK_REMINDER, () => {
+				return runQueueJob(
+					this.telemetryService,
+					'Queue: HataskReminder',
+					() => this.hataskReminderProcessorService.process(),
+					err => {
+						// SQL の引数に予定の内容が入りうるので、失敗の種類だけを記録する
+						logger.error(`failed(${err.name})`);
+						this.telemetryService.captureMessage(`Queue: HataskReminder: ${err.name}`, { level: 'error' });
+					},
+				);
+			}, {
+				...baseWorkerOptions(this.config, QUEUE.HATASK_REMINDER, this.redisForJobQueue),
+				autorun: false,
+			});
+		}
+		//#endregion
+
 		//#region post scheduled note
 		{
 			const logger = this.logger.createSubLogger('post-scheduled-note');
@@ -647,6 +672,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			this.objectStorageQueueWorker.run(),
 			this.endedPollNotificationQueueWorker.run(),
 			this.utageResolveQueueWorker.run(),
+			this.hataskReminderQueueWorker.run(),
 			this.postScheduledNoteQueueWorker.run(),
 			this.scheduledNoteDeleteQueueWorker.run(),
 		]);
@@ -665,6 +691,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			this.objectStorageQueueWorker.close(),
 			this.endedPollNotificationQueueWorker.close(),
 			this.utageResolveQueueWorker.close(),
+			this.hataskReminderQueueWorker.close(),
 			this.postScheduledNoteQueueWorker.close(),
 			this.scheduledNoteDeleteQueueWorker.close(),
 		]);

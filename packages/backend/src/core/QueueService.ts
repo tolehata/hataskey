@@ -35,6 +35,7 @@ import type {
 	DeliverQueue,
 	EndedPollNotificationQueue,
 	UtageResolveQueue,
+	HataskReminderQueue,
 	PostScheduledNoteQueue,
 	InboxQueue,
 	ObjectStorageQueue,
@@ -60,6 +61,8 @@ export const QUEUE_TYPES = [
 	'systemWebhookDeliver',
 	// 旗鯖fork: 宴(utage)セッション解決ジョブ
 	'utageResolve',
+	// 旗鯖fork: Hatask の予定・ToDo の通知
+	'hataskReminder',
 ] as const;
 
 const REPEATABLE_SYSTEM_JOB_DEF = [{
@@ -115,6 +118,7 @@ export class QueueService implements OnModuleInit {
 		@Inject('queue:system') public systemQueue: SystemQueue,
 		@Inject('queue:endedPollNotification') public endedPollNotificationQueue: EndedPollNotificationQueue,
 		@Inject('queue:utageResolve') public utageResolveQueue: UtageResolveQueue,
+		@Inject('queue:hataskReminder') public hataskReminderQueue: HataskReminderQueue,
 		@Inject('queue:postScheduledNote') public postScheduledNoteQueue: PostScheduledNoteQueue,
 		@Inject('queue:deliver') public deliverQueue: DeliverQueue,
 		@Inject('queue:inbox') public inboxQueue: InboxQueue,
@@ -831,6 +835,7 @@ export class QueueService implements OnModuleInit {
 			case 'system': return this.systemQueue;
 			case 'endedPollNotification': return this.endedPollNotificationQueue;
 			case 'utageResolve': return this.utageResolveQueue;
+			case 'hataskReminder': return this.hataskReminderQueue;
 			case 'postScheduledNote': return this.postScheduledNoteQueue;
 			case 'deliver': return this.deliverQueue;
 			case 'inbox': return this.inboxQueue;

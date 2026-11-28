@@ -4,6 +4,7 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { ApiError } from '@/server/api/error.js';
 import { DI } from '@/di-symbols.js';
 import { MiHataskEvent } from '@/models/HataskEvent.js';
+import { touchHataskEventParticipants } from '@/core/hatask-reminder-cursor.js';
 import type { HataskRsvpsRepository, UsersRepository } from '@/models/_.js';
 import { HATASK_EVENT_AUDIENCE_ERROR, canViewHataskEvent, hataskEventAudienceProperties, validateHataskEventAudience } from './_visibility.js';
 import {
@@ -101,6 +102,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				if (!isValidHataskEventSchedule(next)) throw new ApiError(meta.errors.invalidSchedule);
 				// RSVP responses live in hatask_rsvp and are deliberately not rewritten.
 				await repository.update(event.id, updates);
+				if (next.date !== event.date || next.timeStart !== event.timeStart || next.allDay !== event.allDay) await touchHataskEventParticipants(manager, event.id);
 				return next;
 			});
 			return await packHataskEvent(updatedEvent, me.id, this.hataskRsvpsRepository, this.usersRepository);

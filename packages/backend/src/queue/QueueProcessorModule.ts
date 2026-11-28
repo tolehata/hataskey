@@ -11,6 +11,7 @@ import { QueueProcessorService } from './QueueProcessorService.js';
 import { DeliverProcessorService } from './processors/DeliverProcessorService.js';
 import { EndedPollNotificationProcessorService } from './processors/EndedPollNotificationProcessorService.js';
 import { UtageResolveProcessorService } from './processors/UtageResolveProcessorService.js';
+import { HataskReminderProcessorService } from './processors/HataskReminderProcessorService.js';
 import { PostScheduledNoteProcessorService } from './processors/PostScheduledNoteProcessorService.js';
 import { InboxProcessorService } from './processors/InboxProcessorService.js';
 import { UserWebhookDeliverProcessorService } from './processors/UserWebhookDeliverProcessorService.js';
@@ -95,6 +96,7 @@ import { RebuildTrendingProcessorService } from './processors/RebuildTrendingPro
 		SystemWebhookDeliverProcessorService,
 		EndedPollNotificationProcessorService,
 		UtageResolveProcessorService,
+		HataskReminderProcessorService,
 		PostScheduledNoteProcessorService,
 		DeliverProcessorService,
 		InboxProcessorService,

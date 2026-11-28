@@ -48,13 +48,14 @@ function event(overrides: Record<string, unknown> = {}) {
 }
 
 function database(repository: Record<string, unknown>) {
-	return { transaction: async (callback: (manager: { getRepository: () => Record<string, unknown> }) => unknown) => await callback({ getRepository: () => repository }) };
+	return { transaction: async (callback: (manager: { getRepository: () => Record<string, unknown>; query: () => Promise<unknown[]> }) => unknown) => await callback({ getRepository: () => repository, query: async () => [] }) };
 }
 
 function eventDatabase(eventRepository: Record<string, unknown>, rsvpRepository: Record<string, unknown> = {}) {
 	return {
-		transaction: async (callback: (manager: { getRepository: (entity: unknown) => Record<string, unknown> }) => unknown) => await callback({
+		transaction: async (callback: (manager: { getRepository: (entity: unknown) => Record<string, unknown>; query: () => Promise<unknown[]> }) => unknown) => await callback({
 			getRepository: entity => entity === MiHataskRsvp ? rsvpRepository : eventRepository,
+			query: async () => [],
 		}),
 	};
 }

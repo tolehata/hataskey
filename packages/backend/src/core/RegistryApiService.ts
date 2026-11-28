@@ -8,6 +8,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import { lockHataskFlowerWallet } from '@/core/hatask-flower-v2.js';
 import type { RegistryItemsRepository } from '@/models/_.js';
+import { isHataskReminderSettingsChanged, lockHataskReminderCollections, refreshHataskReminderForCollection, refreshHataskReminderForSettings, touchHataskRsvpForSettings } from '@/core/hatask-reminder-cursor.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
 import type { MiUser } from '@/models/User.js';
 import { flowerDay } from './hatask-flower-v2.js';
@@ -118,6 +119,7 @@ export class RegistryApiService {
 				} else {
 					await repo.update(collectionRows.map(row => row.id), { updatedAt: now, value });
 				}
+				await refreshHataskReminderForCollection(manager, userId, collection, value);
 				if (collection === 'todos') await this.flowerService.onTodosCommitted(manager, userId, previous, value);
 			});
 			return;
@@ -136,6 +138,23 @@ export class RegistryApiService {
 				if (rows.length) await repo.update(rows.map(row => row.id), { updatedAt: now, value });
 				else await repo.insert({ id: this.idService.gen(now.getTime()), updatedAt: now, userId, domain: null, scope, key, value });
 				if (Array.isArray(value) && value.some(row => validTodayJournalRow(row, kind, today) && !previouslyValidIds.has(row.id))) await this.flowerService.onJournalCommitted(manager, userId, kind, now);
+			});
+			this.globalEventService.publishMainStream(userId, 'registryUpdated', { scope, key, value });
+			return;
+		}
+
+		if (isNativeHataskPlannerScope && key === 'settings') {
+			await this.registryItemsRepository.manager.transaction(async manager => {
+				// 予定・ToDo の保存と入れ違いになると、古い内容で次の通知の時刻を上書きしてしまう
+				await lockHataskReminderCollections(manager, userId);
+				const repo = manager.getRepository(MiRegistryItem);
+				const rows = await findPlannerRows(manager, userId, [key], true);
+				const now = new Date();
+				if (rows.length > 0) await repo.update(rows.map(row => row.id), { updatedAt: now, value });
+				else await repo.insert({ id: this.idService.gen(now.getTime()), updatedAt: now, userId, domain: null, scope, key, value });
+				const previous: unknown = latestPlannerRow(rows)?.value;
+				if (isHataskReminderSettingsChanged(previous, value)) await refreshHataskReminderForSettings(manager, userId, value);
+				await touchHataskRsvpForSettings(manager, userId, previous, value);
 			});
 			this.globalEventService.publishMainStream(userId, 'registryUpdated', { scope, key, value });
 			return;

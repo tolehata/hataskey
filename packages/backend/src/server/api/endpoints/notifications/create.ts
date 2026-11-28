@@ -63,11 +63,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			// Old native Hatask tabs can retain their browser timers after an upgrade.
-			// Mood reminders now belong to the server job, including its record/mute
-			// checks and deduplication. Other apps and calendar notifications are unchanged.
+			// Mood, calendar and todo reminders now belong to the server jobs, including
+			// their record/mute checks and deduplication. Other apps are unchanged.
 			if (token == null && validLink != null) {
 				const link = new URL(validLink, 'https://local.invalid');
-				if (link.pathname === '/hatask' && link.searchParams.get('notice') === 'mood') return;
+				if (link.pathname === '/hatask' && ['mood', 'calendar', 'todo'].includes(link.searchParams.get('notice') ?? '')) return;
 			}
 
 			this.notificationService.createNotification(user.id, 'app', {

@@ -7,6 +7,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { lockHataskFlowerWallet } from '@/core/hatask-flower-v2.js';
+import { refreshHataskReminderForCollection } from '@/core/hatask-reminder-cursor.js';
 import { HataskFlowerV2Service } from '@/core/HataskFlowerV2Service.js';
 import { IdService } from '@/core/IdService.js';
 import { MiRegistryItem } from '@/models/RegistryItem.js';
@@ -177,6 +178,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						count: change.value.length,
 						backupCreated: change.latest != null,
 					};
+				}
+				// 設定の保存（lockHataskReminderCollections）と同じ順番で更新する
+				for (const change of prepared.toSorted((a, b) => a.collection < b.collection ? -1 : 1)) {
+					await refreshHataskReminderForCollection(manager, me.id, change.collection, change.value);
 				}
 				return { version: 1, collections: result };
 			}).catch(rethrowHataskModerationError);

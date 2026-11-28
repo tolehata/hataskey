@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import { lockHataskFlowerWallet } from '@/core/hatask-flower-v2.js';
+import { refreshHataskReminderForCollection } from '@/core/hatask-reminder-cursor.js';
 import { HataskFlowerV2Service } from '@/core/HataskFlowerV2Service.js';
 import { IdService } from '@/core/IdService.js';
 import { MiRegistryItem } from '@/models/RegistryItem.js';
@@ -160,6 +161,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					await repo.update(collectionRows.map(row => row.id), { updatedAt: now, value: ps.value });
 				}
 
+				await refreshHataskReminderForCollection(manager, me.id, collection, ps.value);
 				const flowerRewards = collection === 'todos' ? await this.flowerService.onTodosCommitted(manager, me.id, previous, ps.value) : {};
 				return {
 					flowerRewards,

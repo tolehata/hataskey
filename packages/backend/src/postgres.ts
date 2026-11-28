@@ -51,6 +51,7 @@ import { MiNoteFavorite } from '@/models/NoteFavorite.js';
 import { MiNoteFavoriteFolder } from '@/models/NoteFavoriteFolder.js';
 import { MiNoteReaction } from '@/models/NoteReaction.js';
 import { MiNoteThreadMuting } from '@/models/NoteThreadMuting.js';
+import { MiHataskReminderCursor } from '@/models/HataskReminderCursor.js';
 import { MiAutoRenoteSchedule, MiAutoRenoteUsage, MiAutoRenoteAttempt } from '@/models/AutoRenote.js';
 import { MiNoteDraft } from '@/models/NoteDraft.js';
 import { MiPage } from '@/models/Page.js';
@@ -314,6 +315,7 @@ export const entities = [
 	MiAutoRenoteSchedule,
 	MiAutoRenoteUsage,
 	MiAutoRenoteAttempt,
+	MiHataskReminderCursor,
 	MiPage,
 	MiPageLike,
 	MiGalleryPost,
