@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<section v-else-if="current === 'newlook'" :class="$style.center">
 				<span :class="$style.badge">NEW LOOK</span>
 				<h1 :id="titleId" :class="$style.minchoTitle"><span>Hataskが、</span><span>新しくなりました。</span></h1>
-				<p :class="$style.lead"><span>これまでのテーマは終わり、</span><span>新しい8つのテーマに</span><span>生まれ変わりました。</span></p>
+				<p :class="$style.lead"><span>これまでのテーマは終わり、</span><span>新しい20のテーマに</span><span>生まれ変わりました。</span></p>
 				<p :class="$style.note"><span>ToDoや記録は、</span><span>そのまま引き継がれています。</span></p>
 			</section>
 
@@ -166,7 +166,10 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	inset: 0;
 	z-index: 9000;
 	overflow-y: auto;
-	background: var(--hl-bg);
+	background-color: var(--hl-bg);
+	background-image: var(--hl-bg-image, none);
+	// 段階⑤: オーロラ系統のにじみは画面に固定する（入れ子の面どうしで継ぎ目が出ない）
+	background-attachment: fixed;
 	color: var(--hl-text);
 	font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
 	word-break: auto-phrase;

@@ -2,26 +2,230 @@
 SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork: Hatask リデザインの新しいホーム。PC は4カラムを1画面に収め、スマホは1列。
+Hatask 統合の段階①b: HataGoes のシェルの中の PC では、これが統合ホーム。カルーセル（1枚目が日付カード）・定番5アプリ・Frequent・
+HataFeed・ログイン日数・Hatady・通知・タイムラインを足して5列にする（キャンバス MergedPC）。足したカードの行き先はシェルに任せる。
 見た目の正本はキャンバス「HataGoes ホーム リデザイン」（HataskPC / HataskHome）。
 記録の保存・画面の移動は親（pages/hatask.vue）が actions で受け持つ。上の見出しとタブの入れ物はシェル（段階6.5）。
 -->
 <template>
-<div ref="rootEl" :class="$style.root" class="hg-new-home" :data-layout="layout" :data-motion="String(motion)" :style="rootStyle">
-	<div :class="layout === 'desktop' ? $style.main : $style.stack">
+<div ref="rootEl" :class="$style.root" class="hg-new-home" :data-layout="layout" :data-fit="shellHome || undefined" :data-motion="String(motion)" :style="rootStyle">
+	<!-- 旗鯖fork(2026-11-26 利用者の指摘): 列がスクロールしないように、RSS の記事を下から隠す CSS（件数は utility/hatask-home-fit.ts が測って決める） -->
+	<component :is="'style'" v-if="rssLimitCss" data-hatask-rss-limit>{{ rssLimitCss }}</component>
+	<!-- 段階②・③: シェルの中のスマホの Today（キャンバス MergedMobile、1列）と、デッキ UI の窓（キャンバス MergedDeck、2列）。
+	     どちらも同じカードを名前で並べる。スマホの Timeline のタブはシェルが別に出す。デッキは後ろの列で通知もタイムラインも見えているので出さない -->
+	<div v-if="shellMobile || shellDeck" :class="shellDeck ? $style.deckGrid : $style.stack" :data-shell-mobile="shellMobile || undefined" :data-shell-deck="shellDeck || undefined">
+		<div v-for="(column, columnIndex) in compactColumns" :key="columnIndex" :class="$style.col">
+			<template v-for="(id, index) in column" :key="id">
+				<HatagoesTodayWindow v-if="id === 'carousel'" :class="$style.rise" :theme="theme" :layout="shellDeck ? 'desktop' : 'mobile'" :userName="$i ? $i.name || $i.username : null" :carousel="homeData.carousel.data" @navigate="href => host?.home?.navigate(href)">
+					<template v-if="mascotUrl" #mascot><span :class="$style.ring"><img :class="$style.mascot" :src="mascotUrl" alt="マスコット" decoding="async" @error="onMascotError"></span></template>
+				</HatagoesTodayWindow>
+
+				<nav v-else-if="id === 'quick'" :class="[$style.card, $style.rise, $style.quick]" :style="delay(index + columnIndex)" aria-label="Hatask のアプリ">
+					<button v-for="app in quickApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :title="app.label" @click="actions.openApp(app.id)">
+						<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="shellDeck ? 34 : 40" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
+						<span :class="$style.tileLabel">{{ app.label }}</span>
+					</button>
+				</nav>
+
+				<HataskHomeExtra v-else-if="id === 'login'" kind="login" :class="$style.rise" :style="delay(index + columnIndex)" :active="homeActive"/>
+
+				<template v-else-if="id === 'quake'">
+					<button v-if="quake" type="button" :class="[$style.quake, $style.rise, $style.press]" :style="delay(index + columnIndex)" aria-label="地震・津波の情報をひらく" @click="actions.openEarthquake()">
+						<span :class="$style.quakeBadge" :style="{ background: quake.color }" aria-hidden="true">{{ quake.badge }}</span>
+						<span :class="$style.quakeCopy"><small>地震・津波 ・ <span :class="$style.num">{{ quake.time }}</span></small><b>{{ quake.title }} <span v-if="quake.magnitude" :class="$style.num">{{ quake.magnitude }}</span></b></span>
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+					</button>
+				</template>
+
+				<div v-else-if="id === 'weekly'" :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Weekly Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+					<p v-if="!known.moods && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
+					<!-- 段階⑥：今週まだ記録が無いときは「Nothing」 -->
+					<HataskHomeEmpty v-else-if="known.moods && !loading && !moodWeek.some(day => day.color)" label="Nothing felt yet"/>
+					<div v-else :class="$style.week">
+						<div v-for="day in moodWeek" :key="day.key" :class="$style.day"><span :class="$style.bar" :data-empty="!day.color" :style="day.color ? { background: day.color } : undefined" :title="day.title"></span><span>{{ day.label }}</span></div>
+					</div>
+				</div>
+
+				<div v-else-if="id === 'feeling'" :class="[$style.card, $style.rise, $style.feeling]" :style="delay(index + columnIndex)">
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Now Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+					<p v-if="!known.moods && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
+					<div :class="$style.moods">
+						<button v-for="mood in HATA_MOODS" :key="mood.level" type="button" :class="[$style.mood, $style.press]" :aria-label="`きもちを${mood.label}で記録`" :title="mood.label" :aria-pressed="todayMood === mood.level" :disabled="readOnly || !known.moods || moodBusy" @click="recordMood(mood.level)">
+							<svg width="22" height="22" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="14" cy="14" r="11"/><circle cx="10" cy="11.5" r="0.9" fill="currentColor"/><circle cx="18" cy="11.5" r="0.9" fill="currentColor"/><path :d="mood.mouth"/></svg>
+							<span>{{ mood.label }}</span>
+						</button>
+					</div>
+				</div>
+
+				<div v-else-if="id === 'meal'" :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Meal<span :class="$style.circ">{{ known.meals ? mealCount : '—' }}</span></h2><span :class="[$style.num, $style.muted]">/ 3</span><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ごはんを記録する" title="ごはんを記録する" :disabled="readOnly" @click="recordMealFromHome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+					<p v-if="!known.meals && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
+					<HataskHomeEmpty v-else-if="mealEmpty" label="Nothing eaten yet"/>
+					<button v-for="meal in mealEmpty ? [] : mealRows" :key="meal.slot" type="button" :class="[$style.mealRow, $style.press]" :aria-pressed="meal.recorded" :disabled="readOnly || !known.meals" @click="actions.recordMeal(meal.slot)">
+						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="MEAL_ICONS[meal.slot]"/></svg>
+						<span :class="$style.mealEn">{{ meal.en }}</span>
+						<span :class="$style.mealNote">{{ meal.recorded ? meal.note : 'のこす' }}</span>
+					</button>
+				</div>
+
+				<template v-else-if="id === 'rsvp'">
+					<div v-if="rsvpRows.length" :class="[$style.card, $style.rise, $style.list]" :style="delay(index + columnIndex)">
+						<h2 :class="$style.title">Invitations<span :class="[$style.circ, $style.circAccent]">{{ rsvpPending }}</span></h2>
+						<div v-for="row in rsvpRows" :key="row.eventId" :class="$style.collapse" :data-open="row.phase !== 'leaving'">
+							<div>
+								<div v-if="row.phase" :class="$style.thanks" role="status"><svg :class="$style.popIcon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19zm-1.2 13.2l-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4z"/></svg>Thanks!</div>
+								<div v-else :class="$style.rsvp">
+									<div :class="$style.rsvpHead"><b>{{ row.title }}</b><span :class="$style.num">{{ row.dateLabel }}</span></div>
+									<div role="group" :aria-label="`${row.title}への返事`" :class="$style.rsvpChoices">
+										<button v-for="choice in RSVP_CHOICES" :key="choice.id" type="button" :class="[$style.choice, $style.press]" :data-kind="choice.id" :aria-pressed="row.myStatus === choice.id" :disabled="readOnly || rsvpBusy.includes(row.eventId)" @click="answerRsvp(row, choice.id)">{{ choice.label }}</button>
+									</div>
+								</div>
+							</div>
+						</div>
+					</div>
+				</template>
+
+				<div v-else-if="id === 'next'" :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+					<div :class="$style.mobileNext">
+						<div :class="$style.nextCopy">
+							<h2 :class="$style.title">Next Task</h2>
+							<button v-if="next" type="button" :class="$style.nextEvent" @click="actions.openEvent(next.id)"><small>{{ next.time ? `${next.time} ・ ${next.until}` : next.until }}</small><span>{{ next.title }}</span></button>
+							<p v-else-if="!showEvents || !known.planner || loading" :class="$style.mincho">{{ showEvents ? loading ? '今日はまっさら。' : '読み込めませんでした。' : '予定は表示しない設定です。' }}</p>
+						</div>
+						<button v-if="showEvents" type="button" :class="[$style.softButton, $style.press]" aria-label="予定を入れる" title="予定を入れる" :disabled="readOnly" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+					</div>
+					<!-- 段階⑥：次の予定が無いときは「Nothing」 -->
+					<HataskNextDog v-if="!next && showEvents && known.planner && !loading" :class="$style.nextDogCard" :motion="motion" :playable="dogPlayable" @play="openDogGame"/>
+				</div>
+
+				<div v-else-if="id === 'stats'" :class="[$style.card, $style.rise, $style.stats]" :style="delay(index + columnIndex)">
+					<h2 :class="$style.title">This Week</h2>
+					<div :class="$style.statGrid">
+						<button v-for="stat in stats" :key="stat.id" type="button" :class="[$style.stat, $style.press]" @click="actions.navigate(STAT_TABS[stat.id])"><span :class="$style.statValue">{{ stat.value }}</span><span :class="$style.statUnit">{{ stat.unit }}</span><span :class="$style.statLabel">{{ stat.label }}</span></button>
+					</div>
+				</div>
+
+				<template v-else-if="id === 'plan'">
+					<!-- 旗鯖fork(2026-11-26 利用者の指摘): 予定が無いときは「今日はまっさら。」を見出しの右に1行で出す（下の段に置かない） -->
+					<div v-if="showEvents" :class="[$style.card, $style.rise, $style.list]" :style="delay(index + columnIndex)" :data-plan-empty="planEmptyInline || undefined">
+						<div :class="$style.head"><h2 :class="[$style.title, !planEmptyInline && $style.fill]">Today's Plan<span :class="$style.circ">{{ known.planner ? plan.count : '—' }}</span></h2><p v-if="planEmptyInline" :class="[$style.mincho, $style.headEmpty]" data-plan-empty-text>今日はまっさら。</p><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="予定を足す" title="予定を足す" :disabled="readOnly" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+						<p v-if="!known.planner && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
+						<button v-for="event in plan.allDay" :key="event.id" type="button" :class="[$style.planRow, $style.press]" @click="actions.openEvent(event.id)"><span :class="$style.planDot" aria-hidden="true"></span><span :class="$style.num">ALL DAY</span><b>{{ event.title }}</b></button>
+						<button v-for="item in plan.items" :key="item.id" type="button" :class="[$style.planRow, $style.press]" :data-state="item.state" @click="actions.openEvent(item.id)"><span :class="$style.planDot" aria-hidden="true"></span><span :class="$style.num">{{ item.time }}</span><b>{{ item.title }}</b></button>
+					</div>
+				</template>
+
+				<template v-else-if="id === 'focus'">
+					<div :class="[$style.card, $style.rise, $style.focus]" :style="delay(index + columnIndex)">
+						<div :class="$style.timerRing">
+							<svg width="104" height="104" viewBox="0 0 104 104" fill="none" aria-hidden="true"><circle cx="52" cy="52" r="46" stroke="var(--hl-line)" stroke-width="6"/><circle cx="52" cy="52" r="46" stroke="var(--hl-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" :stroke-dashoffset="timerOffset" transform="rotate(-90 52 52)" :class="$style.timerArc"/></svg>
+							<span role="timer" aria-live="off">{{ timerText }}</span>
+						</div>
+						<div :class="$style.focusBody">
+							<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Focus</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="集中する時間を変える" title="時間を変える" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
+							<div v-if="focusSettingsOpen" role="group" aria-label="集中する時間" :class="$style.focusLengths">
+								<button v-for="minutes in FOCUS_LENGTHS" :key="minutes" type="button" :class="$style.mode" :aria-pressed="timerView.durationsMinutes.focus === minutes" :disabled="timerView.status === 'running'" @click="setFocusMinutes(minutes)">{{ minutes }}分</button>
+							</div>
+							<div role="group" aria-label="モード" :class="$style.modes">
+								<button type="button" :class="$style.mode" :aria-pressed="timer.mode === 'focus'" @click="chooseTimerMode('focus')">集中</button>
+								<button type="button" :class="$style.mode" :aria-pressed="timer.mode === 'break'" @click="chooseTimerMode('break')">休憩</button>
+							</div>
+							<button type="button" :class="[$style.primary, $style.press]" @click="toggleTimer">{{ timerAction }}</button>
+						</div>
+					</div>
+					<div v-if="focusDone != null" :class="[$style.card, $style.focusDone, $style.settle]" role="status">
+						<p :class="$style.focusDoneTitle">{{ focusDone }}分の集中、おつかれさま。</p>
+						<p :class="$style.focusDoneAsk">Hatady に記録しますか？</p>
+						<div :class="$style.focusDoneActions"><button type="button" :class="[$style.primary, $style.press]" @click="recordFocusToHatady">記録する</button><button type="button" :class="[$style.secondary, $style.press]" @click="focusDone = null">あとで</button></div>
+					</div>
+				</template>
+
+				<HataskHomeWidgets v-else-if="id === 'widgets'" :class="$style.rise" :layout="homeLayout" :save="host?.saveHomeLayout"/>
+
+				<div v-else-if="id === 'todo'" :class="[$style.card, $style.rise, $style.todoCard]" :style="delay(index + columnIndex)">
+					<div :class="$style.head">
+						<h2 :class="[$style.title, $style.fill]">Hatask ToDo<span :class="$style.circ">{{ known.planner ? openCount : '—' }}</span></h2>
+						<button type="button" :class="[$style.all, $style.press]" @click="actions.navigate('todo')">ALL</button>
+						<button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ToDoを足す" title="ToDoを足す" :disabled="readOnly" @click="host?.home?.create('hatask', 'todo')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+					</div>
+					<p v-if="!known.planner && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
+					<HataskHomeEmpty v-else-if="todoEmpty" label="Nothing to do"/>
+					<div v-for="row in todoEmpty ? [] : mobileTodos" :key="row.id" :class="[$style.todoRow, $style.fadeIn]">
+						<button type="button" role="checkbox" :class="[$style.check, $style.press]" :aria-checked="row.done" :aria-label="row.title" :disabled="readOnly || busyTodos.includes(row.id)" @click="toggleTodo(row)"><span :class="$style.box" :data-done="row.done"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span></button>
+						<span :class="$style.todoText" :data-done="row.done">{{ row.title }}</span>
+						<span :class="[$style.due, $style.num]" :data-overdue="row.overdue">{{ row.due }}</span>
+					</div>
+					<div v-if="undoCount > 0" :class="[$style.undo, $style.dropIn]" role="status">
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 1 0 0 19a9.5 9.5 0 0 0 0-19zm-1.2 13.2l-3.5-3.5 1.4-1.4 2.1 2.1 4.9-4.9 1.4 1.4z"/></svg>
+						<span>{{ undoCount }}件完了</span>
+						<button type="button" :class="[$style.restore, $style.press]" :disabled="readOnly || undoing" @click="undo">復元</button>
+					</div>
+				</div>
+
+				<div v-else-if="id === 'pair'" :class="$style.pair" :data-single="!shown('flowers') || !shown('reading') || undefined">
+					<div v-if="shown('flowers')" :class="[$style.card, $style.rise, $style.mini, $style.center]" :style="delay(index + columnIndex)">
+						<h2 :class="[$style.title, $style.small, $style.start]">Flowers</h2>
+						<template v-if="flower">
+							<button type="button" :class="[$style.flowerRing, $style.flowerRingLarge]" :style="{ '--progress': `${flower.progress}%` }" :aria-label="`${flower.name} ${flower.progress}%`" @click="actions.navigate('garden')"><span><HataskFlowerImage :flower="flower"/></span></button>
+							<p :class="$style.flowerName">{{ flower.name }} <span :class="[$style.num, $style.muted]">{{ flower.progress }}%</span></p>
+							<button v-if="flower.progress >= 100" type="button" :class="[$style.water, $style.press, $style.wide, $style.harvest]" @click="actions.navigate('garden')"><HataShellIcon name="harvest" :size="15"/>Harvest</button>
+							<button v-else type="button" :class="[$style.water, $style.press, $style.wide]" :disabled="readOnly || !flower.canWater || watering" @click="water"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/></svg>Water</button>
+						</template>
+						<p v-else-if="!known.flower && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
+						<button v-else type="button" :class="[$style.water, $style.press, $style.wide]" @click="actions.navigate('garden')">おはなを開く</button>
+					</div>
+					<HataskHomeExtra v-if="shown('reading')" kind="reading" :class="$style.rise" :style="delay(index + columnIndex)" :active="homeActive"/>
+				</div>
+
+				<HataskHomeExtra v-else-if="id === 'feed'" kind="feed" :class="$style.rise" :style="delay(index + columnIndex)" :active="homeActive"/>
+				<HataskHomeExtra v-else-if="id === 'support'" kind="support" :class="$style.rise" :style="delay(index + columnIndex)" :active="homeActive"/>
+				<HataskHomeExtra v-else-if="id === 'notices'" kind="notices" :class="$style.rise" :style="delay(index + columnIndex)" :active="homeActive"/>
+
+				<div v-else-if="id === 'frequent'" :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Frequent</h2><button type="button" :class="[$style.all, $style.press]" @click="host?.openAllApps?.()">ALL</button></div>
+					<div :class="$style.frequentGrid">
+						<button v-for="app in frequentApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :aria-label="app.label" :title="app.label" @click="host?.openLauncherScreen?.(app.id)">
+							<span :class="$style.tileIcon"><HataFeatureIcon v-if="hataFeatureForScreen(app.id)" :feature="hataFeatureForScreen(app.id)!" :size="34" mode="theme"/><i v-else :class="app.icon" aria-hidden="true"></i></span>
+							<span :class="$style.tileLabel">{{ app.label }}</span>
+						</button>
+					</div>
+				</div>
+
+				<div v-else-if="id === 'tools'" :class="[$style.card, $style.rise, $style.apps]" :style="delay(index + columnIndex)">
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Hataskey App<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="actions.navigate('apps')">ALL</button></div>
+					<div :class="$style.appGrid">
+						<button v-for="app in shownTools" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="actions.openApp(app.id)">
+							<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="48" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
+							<span :class="$style.tileLabel">{{ app.label }}</span>
+						</button>
+					</div>
+					<div v-if="toolApps.length > 12" :class="$style.more"><button type="button" :class="[$style.moreButton, $style.press]" :aria-expanded="toolsOpen" :aria-label="toolsOpen ? 'たたむ' : 'ぜんぶ見る'" :title="toolsOpen ? 'たたむ' : 'ぜんぶ見る'" @click="toolsOpen = !toolsOpen"><svg :class="$style.chev" :data-open="toolsOpen" style="transform-origin: center" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+				</div>
+			</template>
+		</div>
+	</div>
+	<div v-else ref="mainEl" :class="layout === 'desktop' ? $style.main : $style.stack" :data-cols="shellHome ? 5 : 4" :data-editing="editing || undefined" data-hatask-home-main>
+		<!-- 段階⑥：列はホームの配置の順に並べる（シェルの外・スマホは今までの順）。並べ替え中は列ごとドラッグで入れ替える -->
+		<template v-for="column in columnOrder" :key="column">
 		<!-- PC 1列目・スマホの先頭: 日付カード -->
-		<section :class="$style.col" aria-label="Today">
-			<div :class="[$style.today, $style.rise]">
-				<div :class="$style.todayBg" aria-hidden="true">
-					<img v-if="headerUrl" :class="$style.todayImg" :src="headerUrl" alt="" decoding="async">
-					<template v-else><span :class="$style.blobA"></span><span :class="$style.blobB"></span></template>
-					<span :class="$style.todayVeil"></span>
+		<section v-if="column === 'today'" :class="$style.col" aria-label="Today" v-bind="columnAttrs('today')">
+			<HataskHomeColumnBar v-if="editing" :label="columnLabel('today')" :first="columnOrder[0] === 'today'" :last="columnOrder[columnOrder.length - 1] === 'today'" @move="delta => moveColumn('today', delta)"/>
+			<!-- 段階①b: シェルの中の PC では、日付カードをカルーセルの1枚目にする。2枚目からは管理者のお知らせ -->
+			<component :is="shellHome ? HatagoesTodayWindow : 'div'" v-if="shown('carousel')" :class="shellHome ? [$style.rise, $style.window] : $style.contents" v-bind="shellHome ? windowProps : {}">
+			<div :class="[$style.today, !shellHome && $style.rise]" :data-in-window="shellHome">
+				<!-- 旗鯖fork(2026-11-27 利用者の指示): 背景はバナー画像をやめ、さわやかな草原と季節の木を日替わりで（草原は明るいテーマのときだけ） -->
+				<div :class="$style.todayBg" aria-hidden="true" :data-backdrop="backdrop">
+					<HataTodayMeadow v-if="backdrop === 'meadow'" :class="$style.todayArt" :animated="motion"/>
+					<MkSeasonalTree v-else :class="$style.todayArt" fit="cover" :animated="motion" :showCaption="false"/>
+					<span :class="$style.todayVeil" :data-backdrop="backdrop"></span>
 				</div>
 				<div :class="$style.todayHead">
 					<div :class="$style.todayDate">
 						<p><span :class="$style.dateNum">{{ header.date }}</span><span :class="$style.dow">{{ header.dow }}</span></p>
 						<span :class="$style.clock">{{ header.clock }}</span>
 					</div>
-					<span v-if="mascotUrl" :class="$style.ring"><img :class="$style.mascot" :src="mascotUrl" alt="マスコット" decoding="async"></span>
+					<span v-if="mascotUrl" :class="$style.ring"><img :class="$style.mascot" :src="mascotUrl" alt="マスコット" decoding="async" @error="onMascotError"></span>
 				</div>
 				<template v-if="layout === 'desktop'">
 					<button v-if="next" type="button" :class="[$style.nextRow, $style.press]" @click="actions.openEvent(next.id)">
@@ -29,7 +233,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<span :class="$style.until">{{ next.until }}</span>
 					</button>
 					<div v-else :class="[$style.nextRow, $style.nextEmpty]">
-						<span :class="$style.nextCopy"><span :class="$style.kicker">Next Task</span><span :class="$style.mincho">{{ showEvents ? known.planner || loading ? '今日はまっさら。' : '読み込めませんでした。' : '予定は表示しない設定です。' }}</span></span>
+						<span :class="$style.nextCopy"><span :class="$style.kicker">Next Task</span><HataskNextDog v-if="showEvents && known.planner && shellHome && !loading" :class="$style.nextDog" :motion="motion" :playable="dogPlayable" @play="openDogGame"/><span v-else :class="$style.mincho">{{ showEvents ? known.planner || loading ? '今日はまっさら。' : '読み込めませんでした。' : '予定は表示しない設定です。' }}</span></span>
 						<button v-if="showEvents" type="button" :class="[$style.softButton, $style.press]" aria-label="予定を入れる" title="予定を入れる" :disabled="readOnly" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 					</div>
 				</template>
@@ -45,6 +249,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</template>
 			</div>
+			</component>
 
 			<template v-if="layout === 'mobile'">
 				<div v-if="rsvpRows.length" :class="[$style.card, $style.rise, $style.list]" :style="delay(1)">
@@ -83,7 +288,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 
 			<template v-else>
-				<div :class="[$style.card, $style.rise, $style.month]" :style="delay(1)">
+				<nav v-if="shellHome && shown('quick')" :class="[$style.card, $style.rise, $style.quick]" :style="delay(1)" aria-label="Hatask のアプリ">
+					<button v-for="app in quickApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :title="app.label" @click="actions.openApp(app.id)">
+						<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="34" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
+						<span :class="$style.tileLabel">{{ app.label }}</span>
+					</button>
+				</nav>
+				<div v-if="shown('calendar')" :class="[$style.card, $style.rise, $style.month]" :style="delay(1)">
 					<div :class="$style.head">
 						<h2 :class="[$style.title, $style.small]">{{ month.title }}</h2>
 						<span :class="$style.monthNav">
@@ -102,7 +313,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<button v-for="stat in stats" :key="stat.id" type="button" :class="[$style.stat, $style.press]" @click="actions.navigate(STAT_TABS[stat.id])"><span :class="$style.statValue">{{ stat.value }}</span><span :class="$style.statUnit">{{ stat.unit }}</span><span :class="$style.statLabel">{{ stat.label }}</span></button>
 					</div>
 				</div>
-				<div :class="[$style.card, $style.rise, $style.apps, $style.grow]" :style="delay(3)">
+				<div v-if="shellHome" :class="[$style.card, $style.rise]" :style="delay(3)">
+					<div :class="$style.head"><h2 :class="[$style.title, $style.small]">Frequent</h2><button type="button" :class="[$style.all, $style.press]" @click="host?.openAllApps?.()">ALL</button></div>
+					<div :class="$style.frequentGrid">
+						<button v-for="app in frequentApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :aria-label="app.label" :title="app.label" @click="host?.openLauncherScreen?.(app.id)">
+							<span :class="$style.tileIcon"><HataFeatureIcon v-if="hataFeatureForScreen(app.id)" :feature="hataFeatureForScreen(app.id)!" :size="34" mode="theme"/><i v-else :class="app.icon" aria-hidden="true"></i></span>
+							<span :class="$style.tileLabel">{{ app.label }}</span>
+						</button>
+					</div>
+				</div>
+				<div v-else :class="[$style.card, $style.rise, $style.apps, $style.grow]" :style="delay(3)">
 					<div :class="$style.appHead">
 						<div role="group" aria-label="アプリの種類" :class="$style.segment">
 							<span :class="$style.segmentPill" :data-tab="appTab" aria-hidden="true"></span>
@@ -124,8 +344,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</section>
 
 		<!-- PC 2列目: 今日の時間割・参加確認・集中 -->
-		<section v-if="layout === 'desktop'" :class="$style.col" aria-label="今日の時間割">
-			<div :class="[$style.card, $style.rise, $style.grow, $style.plan]" :style="delay(1)">
+		<section v-else-if="column === 'plan' && layout === 'desktop'" :class="$style.col" aria-label="今日の時間割" v-bind="columnAttrs('plan')">
+			<HataskHomeColumnBar v-if="editing" :label="columnLabel('plan')" :first="columnOrder[0] === 'plan'" :last="columnOrder[columnOrder.length - 1] === 'plan'" @move="delta => moveColumn('plan', delta)"/>
+			<div v-if="shown('plan')" :class="[$style.card, $style.rise, $style.grow, $style.plan]" :style="delay(1)">
 				<div :class="$style.head"><h2 :class="[$style.title, $style.large]">Today's Plan<span :class="$style.circ">{{ known.planner ? plan.count : '—' }}</span></h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="予定を足す" title="予定を足す" :disabled="readOnly || !showEvents" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 				<p v-if="!showEvents" :class="$style.state">予定は表示しない設定です。</p>
 				<p v-else-if="!known.planner && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
@@ -156,13 +377,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<div :class="[$style.card, $style.rise, $style.focus]" :style="delay(3)">
+			<div v-if="shown('focus')" :class="[$style.card, $style.rise, $style.focus]" :style="delay(3)">
 				<div :class="$style.timerRing">
 					<svg width="104" height="104" viewBox="0 0 104 104" fill="none" aria-hidden="true"><circle cx="52" cy="52" r="46" stroke="var(--hl-line)" stroke-width="6"/><circle cx="52" cy="52" r="46" stroke="var(--hl-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" :stroke-dashoffset="timerOffset" transform="rotate(-90 52 52)" :class="$style.timerArc"/></svg>
 					<span role="timer" aria-live="off">{{ timerText }}</span>
 				</div>
 				<div :class="$style.focusBody">
-					<h2 :class="[$style.title, $style.large]">Focus</h2>
+					<div :class="$style.head"><h2 :class="[$style.title, $style.large, $style.fill]">Focus</h2><button v-if="shellHome" type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="集中する時間を変える" title="時間を変える" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
+					<div v-if="shellHome && focusSettingsOpen" role="group" aria-label="集中する時間" :class="$style.focusLengths">
+						<button v-for="minutes in FOCUS_LENGTHS" :key="minutes" type="button" :class="$style.mode" :aria-pressed="timerView.durationsMinutes.focus === minutes" :disabled="timerView.status === 'running'" @click="setFocusMinutes(minutes)">{{ minutes }}分</button>
+					</div>
 					<div role="group" aria-label="モード" :class="$style.modes">
 						<button type="button" :class="$style.mode" :aria-pressed="timer.mode === 'focus'" @click="chooseTimerMode('focus')">集中</button>
 						<button type="button" :class="$style.mode" :aria-pressed="timer.mode === 'break'" @click="chooseTimerMode('break')">休憩</button>
@@ -170,11 +394,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button type="button" :class="[$style.primary, $style.press]" @click="toggleTimer">{{ timerAction }}</button>
 				</div>
 			</div>
+			<!-- 段階⑥：集中が終わったら、Hatady に記録するかをカラムの中で聞く（キャンバス MergedPC「Focus が終わったとき」） -->
+			<div v-if="shellHome && focusDone != null" :class="[$style.card, $style.focusDone, $style.settle]" role="status">
+				<p :class="$style.focusDoneTitle">{{ focusDone }}分の集中、おつかれさま。</p>
+				<p :class="$style.focusDoneAsk">Hatady に記録しますか？</p>
+				<div :class="$style.focusDoneActions"><button type="button" :class="[$style.primary, $style.press]" @click="recordFocusToHatady">記録する</button><button type="button" :class="[$style.secondary, $style.press]" @click="focusDone = null">あとで</button></div>
+			</div>
+			<HataskHomeWidgets v-if="shellHome" :class="$style.rise" :layout="homeLayout" :save="host?.saveHomeLayout"/>
 		</section>
 
 		<!-- PC 3列目・スマホの中ほど: ToDo -->
-		<section :class="$style.col" aria-label="Hatask ToDo">
-			<div :class="[$style.card, $style.rise, $style.todoCard, layout === 'desktop' ? $style.grow : undefined]" :style="delay(layout === 'desktop' ? 1 : 5)">
+		<section v-else-if="column === 'todo'" :class="$style.col" aria-label="Hatask ToDo" v-bind="columnAttrs('todo')">
+			<HataskHomeColumnBar v-if="editing" :label="columnLabel('todo')" :first="columnOrder[0] === 'todo'" :last="columnOrder[columnOrder.length - 1] === 'todo'" @move="delta => moveColumn('todo', delta)"/>
+			<div v-if="shown('todo')" :class="[$style.card, $style.rise, $style.todoCard, layout === 'desktop' ? $style.grow : undefined]" :style="delay(layout === 'desktop' ? 1 : 5)">
 				<div :class="$style.head">
 					<h2 :class="[$style.title, layout === 'desktop' ? $style.large : undefined, $style.fill]">Hatask ToDo<span :class="$style.circ">{{ known.planner ? openCount : '—' }}</span></h2>
 					<span v-if="layout === 'desktop' && known.planner" :class="$style.todayRing" role="img" :aria-label="`今日のToDo ${progress.total}件のうち${progress.done}件完了`"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="8.5" stroke="var(--hl-line)" stroke-width="3"/><circle cx="11" cy="11" r="8.5" stroke="var(--hl-accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="53.4" :stroke-dashoffset="Math.round(53.4 * (1 - (progress.total ? progress.done / progress.total : 0)))" transform="rotate(-90 11 11)"/></svg>{{ progress.done }}/{{ progress.total }}</span>
@@ -189,7 +421,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="folderChips.length > 1" role="group" aria-label="フォルダ" :class="$style.folders">
 					<button v-for="chip in folderChips" :key="chip.id" type="button" :class="[$style.folder, $style.press]" :aria-pressed="folder === chip.id" @click="folder = chip.id">{{ chip.label }}<span v-if="layout === 'desktop'" :class="$style.num">{{ chip.count }}</span></button>
 				</div>
-				<div v-if="layout === 'desktop'" :class="[$style.scroll, $style.sections]">
+				<HataskHomeEmpty v-if="layout === 'desktop' && todoEmpty" label="Nothing to do"/>
+				<div v-if="layout === 'desktop' && !todoEmpty" :class="[$style.scroll, $style.sections]">
 					<div v-for="section in sections" :key="section.id" :class="$style.section">
 						<button type="button" :class="[$style.sectionHead, $style.press]" :aria-expanded="openSections[section.id]" @click="openSections[section.id] = !openSections[section.id]">
 							<svg :class="$style.chev" :data-open="openSections[section.id]" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>{{ section.title }}<span :class="$style.sectionCount">{{ section.items.length }}</span><span :class="$style.sectionRule"></span>
@@ -219,15 +452,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button type="button" :class="[$style.restore, $style.press]" :disabled="readOnly || undoing" @click="undo">復元</button>
 				</div>
 			</div>
+			<HataskHomeExtra v-if="shellHome && shown('feed')" kind="feed" :class="$style.rise" :style="delay(2)" :active="homeActive"/>
+			<HataskHomeExtra v-if="shellHome && shown('support')" kind="support" :class="$style.rise" :style="delay(3)" :active="homeActive"/>
 		</section>
 
 		<!-- PC 4列目・スマホの後半: きろく -->
-		<section :class="$style.col" aria-label="きろく">
-			<div :class="[$style.card, $style.rise, $style.feeling]" :style="delay(layout === 'desktop' ? 1 : 6)">
+		<section v-else-if="column === 'kiroku'" :class="$style.col" aria-label="きろく" v-bind="columnAttrs('kiroku')">
+			<HataskHomeColumnBar v-if="editing" :label="columnLabel('kiroku')" :first="columnOrder[0] === 'kiroku'" :last="columnOrder[columnOrder.length - 1] === 'kiroku'" @move="delta => moveColumn('kiroku', delta)"/>
+			<HataskHomeExtra v-if="shellHome && shown('login')" kind="login" :class="$style.rise" :active="homeActive"/>
+			<div v-if="shown('feeling')" :class="[$style.card, $style.rise, $style.feeling]" :style="delay(layout === 'desktop' ? 1 : 6)">
 				<div :class="$style.head"><h2 :class="[$style.title, layout === 'desktop' ? $style.small : undefined]">Now Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
 				<p v-if="!known.moods && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
 				<div :class="$style.moods">
-					<button v-for="mood in HATA_MOODS" :key="mood.level" type="button" :class="[$style.mood, $style.press]" :aria-label="`きもちを${mood.label}で記録`" :aria-pressed="todayMood === mood.level" :disabled="readOnly || !known.moods || moodBusy" @click="recordMood(mood.level)">
+					<button v-for="mood in HATA_MOODS" :key="mood.level" type="button" :class="[$style.mood, $style.press]" :aria-label="`きもちを${mood.label}で記録`" :title="mood.label" :aria-pressed="todayMood === mood.level" :disabled="readOnly || !known.moods || moodBusy" @click="recordMood(mood.level)">
 						<svg :width="layout === 'desktop' ? 22 : 24" :height="layout === 'desktop' ? 22 : 24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="14" cy="14" r="11"/><circle cx="10" cy="11.5" r="0.9" fill="currentColor"/><circle cx="18" cy="11.5" r="0.9" fill="currentColor"/><path :d="mood.mouth"/></svg>
 						<span>{{ mood.label }}</span>
 					</button>
@@ -241,7 +478,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</template>
 			</div>
 
-			<div v-if="layout === 'desktop'" :class="[$style.card, $style.rise, $style.flowerCard]" :style="delay(2)">
+			<div v-if="layout === 'desktop' && shown('flowers')" :class="[$style.card, $style.rise, $style.flowerCard]" :style="delay(2)">
 				<template v-if="flower">
 					<button type="button" :class="$style.flowerRing" :style="{ '--progress': `${flower.progress}%` }" :aria-label="`${flower.name} ${flower.progress}%`" @click="actions.navigate('garden')"><span><HataskFlowerImage :flower="flower"/></span></button>
 					<div :class="$style.flowerBody">
@@ -269,10 +506,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
 			</button>
 
-			<div v-if="layout === 'desktop'" :class="[$style.card, $style.rise, $style.grow, $style.mealCard]" :style="delay(4)">
-				<div :class="$style.head"><h2 :class="[$style.title, $style.small]">Meal<span :class="$style.circ">{{ known.meals ? mealCount : '—' }}</span></h2><span :class="[$style.num, $style.muted]">/ 3</span></div>
+			<div v-if="layout === 'desktop' && shown('meal')" :class="[$style.card, $style.rise, $style.grow, $style.mealCard]" :style="delay(4)">
+				<div :class="$style.head"><h2 :class="[$style.title, $style.small, $style.fill]">Meal<span :class="$style.circ">{{ known.meals ? mealCount : '—' }}</span></h2><span :class="[$style.num, $style.muted]">/ 3</span><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ごはんを記録する" title="ごはんを記録する" :disabled="readOnly" @click="recordMealFromHome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 				<p v-if="!known.meals && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
-				<button v-for="meal in mealRows" :key="meal.slot" type="button" :class="[$style.mealRow, $style.press]" :aria-pressed="meal.recorded" :disabled="readOnly || !known.meals" @click="actions.recordMeal(meal.slot)">
+				<HataskHomeEmpty v-else-if="mealEmpty" label="Nothing eaten yet"/>
+				<button v-for="meal in mealEmpty ? [] : mealRows" :key="meal.slot" type="button" :class="[$style.mealRow, $style.press]" :aria-pressed="meal.recorded" :disabled="readOnly || !known.meals" @click="actions.recordMeal(meal.slot)">
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="MEAL_ICONS[meal.slot]"/></svg>
 					<span :class="$style.mealEn">{{ meal.en }}</span>
 					<span :class="$style.mealNote">{{ meal.recorded ? meal.note : 'のこす' }}</span>
@@ -283,6 +521,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-if="recipe.minutes" :class="[$style.num, $style.muted]">{{ recipe.minutes }}min</span>
 				</button>
 			</div>
+
+			<HataskHomeExtra v-if="shellHome && shown('reading')" kind="reading" :class="$style.rise" :style="delay(5)" :active="homeActive"/>
 
 			<template v-if="layout === 'mobile'">
 				<div :class="$style.pair">
@@ -314,12 +554,24 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</template>
 		</section>
+
+		<!-- 段階①b: PC 5列目（シェルの中だけ）: 通知とタイムライン -->
+		<section v-else-if="column === 'social' && shellHome" :class="$style.col" aria-label="通知とタイムライン" v-bind="columnAttrs('social')">
+			<HataskHomeColumnBar v-if="editing" :label="columnLabel('social')" :first="columnOrder[0] === 'social'" :last="columnOrder[columnOrder.length - 1] === 'social'" @move="delta => moveColumn('social', delta)"/>
+			<HataskHomeExtra v-if="shown('notices')" kind="notices" :class="$style.rise" :style="delay(1)" :active="homeActive"/>
+			<div v-if="shown('timeline')" :class="[$style.card, $style.rise, $style.grow, $style.timeline]" :style="[delay(2), hk3Style]">
+				<HatagoesTimelineCard ref="timelineRef" layout="desktop" @navigate="path => host?.home?.navigate(path)"/>
+			</div>
+		</section>
+		</template>
 	</div>
+	<!-- 段階⑥：並べ替え中の案内（キャンバス MergedPC）。完了で終える -->
+	<div v-if="editing" :class="$style.editBar" role="status"><span>並べ替え中：カラムをドラッグして入れ替えます</span><button type="button" :class="[$style.primary, $style.press]" @click="host?.endHomeEdit?.()">完了</button></div>
 </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { HataFeature } from '@/utility/hata-feature-icon.js';
 import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
@@ -329,11 +581,33 @@ import type { HataskNewHomeActions, HataskNewHomeFlower, HataskNewHomeRsvp, HtnE
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
 import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import HataShellIcon from '@/components/hatagoes/HataShellIcon.vue';
+import HatagoesTodayWindow from '@/components/hatagoes/HatagoesTodayWindow.vue';
+import HatagoesTimelineCard from '@/components/hatagoes/HatagoesTimelineCard.vue';
+import HataskHomeExtra from '@/components/hatask/HataskHomeExtra.vue';
+import HataskHomeEmpty from '@/components/hatask/HataskHomeEmpty.vue';
+import HataskNextDog from '@/components/hatask/HataskNextDog.vue';
+import HataskDogGame from '@/components/hatask/dog-game/HataskDogGame.vue';
+import HataskHomeWidgets from '@/components/hatask/HataskHomeWidgets.vue';
+import { hataskRssLimitCss, useHataskHomeFit } from '@/utility/hatask-home-fit.js';
+import HataskHomeColumnBar from '@/components/hatask/HataskHomeColumnBar.vue';
+import { HATASK_HOME_COLUMNS, HATASK_HOME_DEFAULT_COLUMNS, defaultHataskHomeLayout, hataskCompactCards, isHataskHomeCardShown, moveHataskHomeColumn, swapHataskHomeColumns } from '@/utility/hatask-home-layout.js';
+import type { HataskCompactCard, HataskHomeCardId, HataskHomeColumnId, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import type { PostFormProps } from '@/types/post-form.js';
+import { HK3_THEME_CONTEXT } from '@/components/hataskey3/hk3-theme.js';
+import { hk3CanAdoptPostForm } from '@/components/hataskey3/hk3-state.js';
+import * as os from '@/os.js';
+import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+import { hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
+import { useHataHomeData } from '@/utility/hata-home-data.js';
+import { hataHk3Style } from '@/utility/hata-hk3-bridge.js';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
-import { hataLookVars } from '@/utility/hata-look.js';
+import { hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import { hataTodayBackdrop } from '@/utility/hata-today-window.js';
+import MkSeasonalTree from '@/components/MkSeasonalTree.vue';
+import HataTodayMeadow from '@/components/hatagoes/HataTodayMeadow.vue';
 import { HATA_MOODS } from '@/utility/hata-home-data.js';
-import { createHatagoesFocusTimer, normalizeHatagoesFocusTimer, pauseHatagoesFocusTimer, readHatagoesFocusTimer, resetHatagoesFocusTimer, startHatagoesFocusTimer, writeHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
+import { configureHatagoesFocusTimer, createHatagoesFocusTimer, normalizeHatagoesFocusTimer, pauseHatagoesFocusTimer, readHatagoesFocusTimer, resetHatagoesFocusTimer, startHatagoesFocusTimer, writeHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
 import { HTN_HATASK_APPS, HTN_HOUR_PX, htnFolderChips, htnMeals, htnMonthGrid, htnMoodWeek, htnNextEvent, htnPlan, htnQuakeBand, htnTodayHeader, htnTodayMood, htnTodayProgress, htnTodoList, htnTodoSections, htnWeekStats, htnWeekStrip, loadHtnRecipe } from '@/utility/hatask-new-home.js';
 import { currentExpression, expressionDisplayUrl, loadMascot } from '@/utility/mascot-store.js';
 
@@ -392,15 +666,123 @@ const MEAL_ICONS = {
 // キャンバスの短い名前。アイコンは既存の HataFeatureIcon の形（キャンバスのアイコン集はこれを写したもの）。
 const APP_LABELS: Record<string, string> = {
 	cal: 'カレンダー', todo: 'ToDo', mood: 'きもち', meal: 'ごはん', recipe: 'レシピ', garden: 'おはな', ranking: 'ランキング', settings: '見た目',
-	feed: 'HataFeed', hatady: 'Hatady', analyze: 'HATAlyze', studio: 'HataSideStudio', earthquake: '地震・津波', mascot: 'マスコット', games: 'ゲーム', intro: 'HataIntro', whatsnew: '更新内容', hatasettings: 'Hataskey設定',
+	feed: 'HataFeed', hatady: 'Hatady', analyze: 'HATAlyze', studio: 'HataSideStudio', earthquake: '地震・津波', mascot: 'マスコット', games: 'ゲーム', whatsnew: '更新内容', hatasettings: 'Hataskey設定',
 };
 const APP_FEATURES: Record<string, HataFeature> = {
 	cal: 'cal', todo: 'todo', mood: 'mood', meal: 'meal', recipe: 'recipe', garden: 'garden', ranking: 'ranking', settings: 'settings',
-	feed: 'hatafeed-home', hatady: 'hatady-home', analyze: 'analyze', studio: 'studio', earthquake: 'earthquake', mascot: 'mascot', games: 'games', intro: 'intro', whatsnew: 'whatsnew', hatasettings: 'hatady-settings',
+	feed: 'hatafeed-home', hatady: 'hatady-home', analyze: 'analyze', studio: 'studio', earthquake: 'earthquake', mascot: 'mascot', games: 'games', whatsnew: 'whatsnew', hatasettings: 'hatady-settings',
 };
 
 const rootEl = shallowRef<HTMLElement | null>(null);
+// 旗鯖fork(2026-11-26 設計 docs/superpowers/specs/2026-11-26-hatask-dog-game-design.md): Next Task の犬の隠しゲーム。PC（細かく指せて乗せられる道具）の統合ホームだけ
+const dogPlayable = computed(() => shellHome.value && (window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches ?? false));
+
+function openDogGame(origin: { x: number; y: number }): void {
+	const home = rootEl.value;
+	if (!home) return;
+	const { dispose } = os.popup(HataskDogGame, { home, origin }, { closed: () => dispose() });
+}
+
 const planScrollEl = shallowRef<HTMLElement | null>(null);
+
+// 旗鯖fork: Hatask 統合の段階①b。シェルの中の PC だけ、HataGoes のカードを足して5列の統合ホームにする（キャンバス MergedPC）。
+const host = inject(HATA_GOES_HOST, null);
+/** 段階③: デッキ UI の窓の中のシェル。キャンバス MergedDeck の2列（通知とタイムラインは後ろの列で見えているので出さない） */
+// 旗鯖fork(2026-11-19 利用者の指摘): 窓を最大化するなど広い（960px 以上）ときは、2列ではなく PC と同じ5列の統合ホームにする
+const windowWide = ref(false);
+const shellDeck = computed(() => !!host?.home && host.windowed?.value === true && !windowWide.value);
+const HTN_DECK_WIDE_PX = 960;
+let windowResize: ResizeObserver | null = null;
+const shellHome = computed(() => props.layout === 'desktop' && !!host?.home && !shellDeck.value);
+/** 段階②: シェルの中のスマホ。Today をキャンバス MergedMobile の並びの1列にする */
+const shellMobile = computed(() => props.layout === 'mobile' && !!host?.home && !shellDeck.value);
+const homeActive = computed(() => (shellHome.value || shellMobile.value || shellDeck.value) && host?.active.value === true);
+// 段階⑥：ウィジェット（widgets）は Focus のすぐ下。PC と同じ。
+const HTN_COMPACT_MOBILE: HataskCompactCard[] = ['carousel', 'quick', 'login', 'quake', 'weekly', 'meal', 'rsvp', 'next', 'stats', 'plan', 'focus', 'widgets', 'todo', 'pair', 'support', 'feed', 'notices', 'tools'];
+// デッキはキャンバスの並び。地震と参加確認は、あるときだけ出るカードなのでデッキでも出す（見落とすと困るもの）。
+const HTN_COMPACT_DECK: HataskCompactCard[][] = [
+	['carousel', 'quick', 'login', 'quake', 'feeling', 'meal', 'pair'],
+	['todo', 'next', 'rsvp', 'plan', 'focus', 'widgets', 'feed', 'support', 'frequent'],
+];
+// 段階⑥：ホームの配置（表示・非表示と列の並び）。シェルが registry から読み、ここでは読むだけ。保存もシェルに任せる。
+const homeLayout = computed<HataskHomeLayout>(() => host?.homeLayout?.value ?? defaultHataskHomeLayout());
+const inShell = computed(() => shellHome.value || shellMobile.value || shellDeck.value);
+
+/** シェルの外（旧デッキの列など）では今までどおり全部出す */
+function shown(id: HataskHomeCardId): boolean {
+	return !inShell.value || isHataskHomeCardShown(homeLayout.value, id);
+}
+
+const compactColumns = computed(() => (shellDeck.value ? HTN_COMPACT_DECK : [HTN_COMPACT_MOBILE]).map(column => hataskCompactCards(column, homeLayout.value)));
+/** PC の5列の並び。シェルの外・スマホは今までの順 */
+const columnOrder = computed<readonly HataskHomeColumnId[]>(() => shellHome.value ? homeLayout.value.columns : HATASK_HOME_DEFAULT_COLUMNS);
+const editing = computed(() => shellHome.value && host?.homeEditing?.value === true);
+// 旗鯖fork(2026-11-26 利用者の指摘): 3列表示（段組み）の下の端をそろえ、画面に収める表示では RSS を列がスクロールしない件数にする。並べ替え中はしない
+const mainEl = shallowRef<HTMLElement | null>(null);
+const homeFitActive = computed(() => shellHome.value && !editing.value);
+const { rssLimit } = useHataskHomeFit(mainEl, { flat: homeFitActive, rss: homeFitActive });
+const rssLimitCss = computed(() => hataskRssLimitCss(rssLimit.value));
+const dragColumn = ref<HataskHomeColumnId | null>(null);
+const dropColumn = ref<HataskHomeColumnId | null>(null);
+
+function columnLabel(id: HataskHomeColumnId): string {
+	return HATASK_HOME_COLUMNS.find(column => column.id === id)?.label ?? id;
+}
+
+function saveLayout(next: HataskHomeLayout): void {
+	if (next === homeLayout.value) return;
+	// 保存に失敗したときの知らせはシェルが出す。並びは保存できた値のまま
+	void host?.saveHomeLayout?.(next).catch(() => {});
+}
+
+function moveColumn(id: HataskHomeColumnId, delta: -1 | 1): void {
+	saveLayout(moveHataskHomeColumn(homeLayout.value, id, delta));
+}
+
+/** 並べ替え中だけ、列そのものをドラッグできる。落とした列と位置を入れ替える（キャンバスと同じ） */
+function columnAttrs(id: HataskHomeColumnId): Record<string, unknown> {
+	if (!editing.value) return {};
+	return {
+		draggable: 'true',
+		'data-drop-target': dropColumn.value === id && dragColumn.value !== id ? '' : undefined,
+		onDragstart: (event: DragEvent) => {
+			dragColumn.value = id;
+			event.dataTransfer?.setData('text/plain', id);
+			if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+		},
+		onDragover: (event: DragEvent) => { event.preventDefault(); dropColumn.value = id; },
+		onDragleave: () => { if (dropColumn.value === id) dropColumn.value = null; },
+		onDrop: (event: DragEvent) => {
+			event.preventDefault();
+			const from = dragColumn.value;
+			dragColumn.value = null;
+			dropColumn.value = null;
+			if (from && from !== id) saveLayout(swapHataskHomeColumns(homeLayout.value, from, id));
+		},
+		onDragend: () => { dragColumn.value = null; dropColumn.value = null; },
+	};
+}
+
+const homeData = useHataHomeData();
+watch(homeActive, active => { if (active) void homeData.loaders.carousel(); }, { immediate: true });
+const windowProps = computed(() => ({ theme: props.theme, layout: 'desktop', carousel: homeData.carousel.data, onNavigate: (href: string) => host?.home?.navigate(href) }));
+// UI S のタイムライン・投稿欄に渡す色。body に出るポップアップ（絵文字ピッカーなど）にも届くよう provide もする。
+const hk3Style = computed(() => hataHk3Style(props.theme));
+provide(HK3_THEME_CONTEXT, hk3Style);
+const timelineRef = ref<InstanceType<typeof HatagoesTimelineCard> | null>(null);
+// 定番5アプリ（キャンバスの並び）。Frequent はよく使う順で、定番5つと Hatask の入口は除く。
+const QUICK_APPS = ['cal', 'todo', 'meal', 'mood', 'garden'] as const;
+const FREQUENT_SKIP = new Set(['hatask.today', 'hatask.cal', 'hatask.todo', 'hatask.meal', 'hatask.mood', 'hatask.garden', 'hatask.apps', 'hatask.tools']);
+const frequentApps = computed(() => (host?.launcherApps?.value ?? []).filter(screen => !FREQUENT_SKIP.has(screen.id) && !screen.action).slice(0, 5));
+
+// ノートの返信・引用（os.post）を、統合ホームが見えている間はタイムラインの投稿欄で受け取る。受け取れないものは通常の投稿フォームへ。
+function interceptPostForm(request: PostFormProps): boolean {
+	const root = rootEl.value;
+	if (!homeActive.value || !root || root.offsetParent === null || !hk3CanAdoptPostForm(request)) return false;
+	return timelineRef.value?.adopt(request) ?? false;
+}
+
+let releaseInterceptor: (() => void) | undefined;
 const systemReduced = ref(false);
 let media: MediaQueryList | undefined;
 
@@ -413,8 +795,14 @@ function delay(index: number): CSSProperties {
 
 // 日付カード。ヘッダー画像（無ければアイコン）を大きくぼかして敷く。
 const header = computed(() => htnTodayHeader(props.now));
-const headerUrl = computed(() => $i?.bannerUrl || $i?.avatarUrl || null);
-const mascotUrl = computed(() => expressionDisplayUrl(currentExpression.value) || null);
+// 旗鯖fork(2026-11-27 利用者の指示): 日付カードの背景。日本時間の日付で決まるので、その日のあいだは同じ
+const backdrop = computed(() => hataTodayBackdrop(props.now, isLightHataLook(props.theme)));
+const mascotSource = computed(() => expressionDisplayUrl(currentExpression.value) || null);
+// 旗鯖fork(2026-11-19 利用者の指示): マスコットが無いときは丸い枠ごと出さない。設定はあっても画像が読めない（消したファイルなど）ときも、空の枠を残さない
+const mascotFailedUrl = ref<string | null>(null);
+const mascotUrl = computed(() => mascotSource.value && mascotSource.value !== mascotFailedUrl.value ? mascotSource.value : null);
+
+function onMascotError(): void { mascotFailedUrl.value = mascotSource.value; }
 const next = computed(() => props.showEvents && props.known.planner ? htnNextEvent(props.events, props.now) : null);
 
 // PC 1列目
@@ -438,11 +826,14 @@ function appCount(id: string): number {
 }
 
 const hataskApps = computed(() => HTN_HATASK_APPS.map(id => ({ id, label: APP_LABELS[id], feature: APP_FEATURES[id], count: appCount(id), isNew: id === 'recipe' })));
+const quickApps = computed(() => QUICK_APPS.map(id => ({ id, label: APP_LABELS[id], feature: APP_FEATURES[id], count: appCount(id) })));
 const toolApps = computed(() => props.tools.filter(id => APP_FEATURES[id]).map(id => ({ id, label: APP_LABELS[id], feature: APP_FEATURES[id], count: appCount(id), isNew: false })));
 const shownTools = computed(() => toolsOpen.value ? toolApps.value : toolApps.value.slice(0, 12));
 
 // PC 2列目
 const plan = computed(() => htnPlan(props.showEvents ? props.events : [], props.now));
+/** 予定の札が空のとき（読み込めなかったときは除く）。「今日はまっさら。」を見出しの右に出す */
+const planEmptyInline = computed(() => (props.known.planner || props.loading) && !plan.value.allDay.length && !plan.value.items.length);
 
 type RsvpStatus = 'going' | 'maybe' | 'declined';
 type RsvpView = HataskNewHomeRsvp & { phase?: 'thanks' | 'leaving' };
@@ -503,10 +894,33 @@ function chooseTimerMode(mode: HatagoesFocusMode): void {
 	saveTimer(resetHatagoesFocusTimer(timerView.value, mode));
 }
 
+// 段階⑥：Focus の歯車で集中する時間を選ぶ（キャンバス MergedPC の 15・25・45・60分）。休憩の長さはそのまま
+const FOCUS_LENGTHS = [15, 25, 45, 60] as const;
+const focusSettingsOpen = ref(false);
+/** 終わった集中の分数。出ているあいだ「Hatady に記録しますか？」を出す */
+const focusDone = ref<number | null>(null);
+
+function setFocusMinutes(minutes: number): void {
+	if (timerView.value.status === 'running') return;
+	saveTimer(configureHatagoesFocusTimer(timerView.value, { ...timerView.value.durationsMinutes, focus: minutes }, Date.now()));
+}
+
+watch(() => timerView.value.status, (status, previous) => {
+	if (status === 'finished' && previous === 'running' && timerView.value.mode === 'focus' && inShell.value) focusDone.value = timerView.value.durationsMinutes.focus;
+});
+
+/** Hatady の記録の画面を開く（分数はまだ記録の画面へ渡せないので、開くところまで） */
+function recordFocusToHatady(): void {
+	focusDone.value = null;
+	host?.home?.create('hatady', 'activity');
+}
+
 function syncTick(): void {
 	const running = timerView.value.status === 'running';
-	if (running && timerTick === undefined && props.layout === 'desktop') timerTick = window.setInterval(() => { clockNow.value = Date.now(); if (timerView.value.status !== 'running') syncTick(); }, 1000);
-	if ((!running || props.layout !== 'desktop') && timerTick !== undefined) { window.clearInterval(timerTick); timerTick = undefined; }
+	// Focus を出すのは PC と、シェルの中のスマホ（段階②）。
+	const shown = props.layout === 'desktop' || shellMobile.value || shellDeck.value;
+	if (running && timerTick === undefined && shown) timerTick = window.setInterval(() => { clockNow.value = Date.now(); if (timerView.value.status !== 'running') syncTick(); }, 1000);
+	if ((!running || !shown) && timerTick !== undefined) { window.clearInterval(timerTick); timerTick = undefined; }
 }
 
 // ToDo
@@ -525,6 +939,7 @@ const openCount = computed(() => props.todos.filter(todo => !todo.done && !todo.
 const progress = computed(() => htnTodayProgress(props.todos, props.now));
 const sections = computed(() => htnTodoSections(props.todos, props.folders, folder.value, props.now, justDone.value));
 const mobileTodos = computed(() => htnTodoList(props.todos, props.folders, folder.value, props.now, justDone.value));
+const todoEmpty = computed(() => inShell.value && props.known.planner && !props.loading && openCount.value === 0 && justDone.value.length === 0 && props.undoCount === 0);
 
 async function toggleTodo(row: HtnTodoRow): Promise<void> {
 	if (props.readOnly || busyTodos.value.includes(row.id)) return;
@@ -576,6 +991,14 @@ async function recordMood(level: HataMoodLevel): Promise<void> {
 }
 
 const mealRows = computed(() => htnMeals(props.meals, props.now));
+// 段階⑥：空のときの表示（キャンバス MergedPC「空のとき（Nothing）」）。シェルの中だけ
+const mealEmpty = computed(() => inShell.value && props.known.meals && !props.loading && mealRows.value.every(meal => !meal.recorded));
+
+/** Meal の＋。シェルの中ではごはんの記録の画面へ、外では Hatask のごはんの画面へ */
+function recordMealFromHome(): void {
+	if (host?.home) host.home.create('hatask', 'meal');
+	else props.actions.navigate('meal');
+}
 const mealCount = computed(() => mealRows.value.filter(meal => meal.recorded).length);
 const watering = ref(false);
 
@@ -613,6 +1036,12 @@ onMounted(() => {
 	if (($i?.policies as Record<string, unknown> | undefined)?.canUseMascot !== false) void loadMascot().catch(() => { /* マスコットが読めなくてもホームは出す */ });
 	// 時間割はいまの1時間前から見せる。
 	void nextTick(() => { if (planScrollEl.value) planScrollEl.value.scrollTop = Math.max(0, plan.value.nowTop - HTN_HOUR_PX - 8); });
+	releaseInterceptor = os.registerPostFormInterceptor(interceptPostForm);
+	if (host?.windowed?.value === true && rootEl.value && typeof ResizeObserver !== 'undefined') {
+		// 窓の幅で決める（中身の並びを変えても root の幅は窓が決めるので、行ったり来たりしない）
+		windowResize = new ResizeObserver(entries => { windowWide.value = (entries[0]?.contentRect.width ?? 0) >= HTN_DECK_WIDE_PX; });
+		windowResize.observe(rootEl.value);
+	}
 });
 
 watch(() => props.layout, () => syncTick());
@@ -621,6 +1050,8 @@ onBeforeUnmount(() => {
 	media?.removeEventListener?.('change', onMediaChange);
 	if (timerTick !== undefined) window.clearInterval(timerTick);
 	for (const id of rsvpTimers) window.clearTimeout(id);
+	releaseInterceptor?.();
+	windowResize?.disconnect();
 });
 </script>
 
@@ -638,7 +1069,10 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	width: 100%;
 	min-height: 100%;
 	padding: 14px 28px 16px;
-	background: var(--hl-bg);
+	background-color: var(--hl-bg);
+	background-image: var(--hl-bg-image, none);
+	// 段階⑤: オーロラ系統のにじみは画面に固定する（入れ子の面どうしで継ぎ目が出ない）
+	background-attachment: fixed;
 	color: var(--hl-text);
 	font-family: 'Zen Kaku Gothic New', system-ui, sans-serif;
 	font-size: 14px;
@@ -663,6 +1097,215 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	display: grid;
 	grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1.12fr) 330px;
 	gap: 14px;
+}
+
+// 旗鯖fork: Hatask 統合の段階①b。シェルの中の5列。高さは中身なりにして、ホーム全体を縦にスクロールする。
+.main[data-cols='5'] {
+	height: auto;
+	min-height: 100%;
+	// 5列とも同じ幅にそろえる（利用者の指摘 2026-11-18）
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+// 伸びるカード（時間割・ToDo・タイムライン）は中身で行の高さを決めず、いちばん高い列にそろえて残りを埋める。
+.main[data-cols='5'] .grow { flex: 1 1 0px; min-height: 320px; }
+
+// 2026-11-18 利用者の指示：PC の統合ホームはスクロールせずに画面の高さに収める。960〜1480px も5列のまま（下の fit）にし、段組みは 959px 以下だけ（1280×720 の実機で中身の幅が 1095px だった）
+@container htn (max-width: 959px) {
+	.main[data-cols='5'] { display: block; columns: 280px 3; column-gap: 14px; }
+	.main[data-cols='5'] > .col { break-inside: avoid; margin-bottom: 14px; }
+	// 旗鯖fork(2026-11-26 利用者の指摘・裁定「カード単位で詰め直す」): まとまり（Today・時間割…）のまま流すと段の高さが大きく食い違うので、
+	// 並べ替え中でなければまとまりを崩してカード1枚ずつ段に流す。残った差は utility/hatask-home-fit.ts が段の最後のカードで埋める
+	.main[data-cols='5']:not([data-editing]) > .col { display: contents; }
+	.main[data-cols='5']:not([data-editing]) > .col > * { break-inside: avoid; margin-bottom: 14px; }
+	.main[data-cols='5'] .grow { flex: none !important; }
+	.main[data-cols='5'] .timeline { height: 640px; }
+	// 段組みのときは時間割を伸ばしきらず、中でスクロールする（実機で確認 2026-11-17）
+	.main[data-cols='5'] .plan { height: 560px; }
+}
+
+// 2026-11-18 利用者の指示：PC の統合ホーム（シェルの中の5列）は、ページをスクロールせずに画面の高さに収める。
+// 列は画面の高さいっぱい。伸びるカード（時間割・ToDo・Meal・タイムライン）とカレンダーが残りの高さを分け合って伸び縮みし、
+// それでも入らない短い画面のときだけ、その列の中でスクロールする（ページ全体は動かない）。
+@container htn (min-width: 960px) {
+	// 旧 PC ホーム向けの「1180px 以下は2段組み」（display: block・columns・.grow の flex: none !important・.scroll の max-height）を打ち消す
+	.root[data-fit] .main[data-cols='5'] { display: grid; columns: auto; height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+	.root[data-fit] .main[data-cols='5'] .scroll { max-height: none; }
+	.root[data-fit] .main[data-cols='5'] > .col {
+		min-height: 0;
+		// カードが浮く動きと影が列の縁で切れないよう、少しだけ内側に余白を取って外へ戻す
+		margin: -6px;
+		padding: 6px;
+		overflow-x: hidden;
+		overflow-y: auto;
+		scrollbar-width: thin;
+	}
+	// 下から浮かび上がる入りの動き（16px）は、その間だけ列からはみ出してスクロールバーが一瞬出るので、収めるときはフェードだけにする
+	.root[data-fit][data-motion='true'] .main[data-cols='5'] .rise { animation-name: hgFade; }
+	// 並べ替え中は列の点線の枠を切らない
+	.root[data-fit] .main[data-cols='5'][data-editing] > .col { overflow: visible; }
+	// 縮んだカードの中身が下のカードに重ならないよう、カードの中で切る（中の一覧は自分でスクロールする。1280×720 の実機で重なっていた）
+	.root[data-fit] .main[data-cols='5'] .grow { flex: 1 1 0px !important; min-height: 120px; overflow: hidden; }
+	.root[data-fit] .main[data-cols='5'] .month { flex: 1 1 0px; min-height: 196px; }
+	.root[data-fit] .main[data-cols='5'] .monthGrid { flex: 1; min-height: 0; grid-template-rows: auto; grid-auto-rows: minmax(0, 1fr); }
+	.root[data-fit] .main[data-cols='5'] .monthCell { height: auto; min-height: 22px; }
+}
+// 画面が低い（ブラウザの高さ 960px 以下）ときは、カードの間隔と上下の余白、空の表示（犬）を少し詰めて列に収める（1440×900 の実機で「きろく」が 36px はみ出していた 2026-11-18）
+@container htn (min-width: 960px) {
+	@media (max-height: 960px) {
+		.root[data-fit] .main[data-cols='5'] > .col { gap: 8px; }
+		// デッキの窓を最大化したときは窓の枠の分だけ低い（1440×900 の窓で「きろく」が 5px はみ出していた）。伸びるカードの下限を少し下げる
+		.root[data-fit] .main[data-cols='5'] .grow { min-height: 104px; }
+		.root[data-fit] .main[data-cols='5'] .card { padding-top: 10px; padding-bottom: 10px; }
+		.root[data-fit] .main[data-cols='5'] .grow :global([data-home-empty]) { min-height: 0; gap: 4px; }
+		.root[data-fit] .main[data-cols='5'] .grow :global([data-home-empty] > span:first-child) { width: 36px; height: 36px; font-size: 20px; }
+	}
+}
+
+// 960〜1480px は列が細い（1列 170〜270px）。大きな文字を折り返さないよう、日付と Focus の輪を少し小さくする（実機で確認 2026-11-18）
+@container htn (min-width: 960px) and (max-width: 1480px) {
+	.root[data-fit] .todayDate p { flex-wrap: nowrap; white-space: nowrap; }
+	.root[data-fit] .dateNum { font-size: 38px; }
+	.root[data-fit] .focus { gap: 10px; padding: 12px; }
+	.root[data-fit] .timerRing { width: 84px; height: 84px; }
+	.root[data-fit] .timerRing svg { width: 84px; height: 84px; }
+	.root[data-fit] .timerRing span { font-size: 20px; }
+	// 見出しは折り返さない。大きい見出しは少し小さく（「Hat／ask／ToD／o」と折り返していた）
+	// 件数の丸まで切れないよう、切らずに1行のまま。細い列では ToDo の進み具合の輪を省いて場所を空ける
+	.root[data-fit] .title { white-space: nowrap; }
+	.root[data-fit] .todayRing { display: none; }
+	.root[data-fit] .title.large { font-size: 16px; }
+	// 2026-11-19 利用者の指摘：左上の日付のカードは、幅の比率で高さが決まるので細い列では低くなりすぎ、Next Task が下にはみ出していた（1180px 幅の実機で 57px）。
+	// 高さの下限を決めて、中の文字・余白を小さくする
+	.root[data-fit] .main[data-cols='5'] .window { min-height: 132px; }
+	.root[data-fit] .main[data-cols='5'] .today[data-in-window='true'] { gap: 6px; padding: 12px 12px; }
+	.root[data-fit] .main[data-cols='5'] .dateNum { font-size: 30px; }
+	.root[data-fit] .main[data-cols='5'] .dow { font-size: 13px; }
+	.root[data-fit] .main[data-cols='5'] .clock { font-size: 14px; }
+	.root[data-fit] .main[data-cols='5'] .ring { width: 46px; height: 46px; }
+	.root[data-fit] .main[data-cols='5'] .nextRow { gap: 6px; padding: 6px 8px 6px 10px; border-radius: 12px; }
+	.root[data-fit] .main[data-cols='5'] .nextRow b { font-size: 13px; }
+	.root[data-fit] .main[data-cols='5'] .nextRow .kicker { font-size: 10.5px; }
+	.root[data-fit] .main[data-cols='5'] .nextRow .mincho { font-size: 13px; }
+	.root[data-fit] .main[data-cols='5'] .nextRow .softButton { width: 30px; height: 30px; }
+}
+// さらに細い（1列 200px 未満）ときは、日付が右へはみ出さないようマスコットの丸を省く（1180px 幅の実機で 16〜21px はみ出していた）
+@container htn (min-width: 960px) and (max-width: 1180px) {
+	.root[data-fit] .main[data-cols='5'] .ring { display: none; }
+}
+// 2026-11-19 利用者の指示：細い列で「ALL」が「AL／L」、Focus の「集中／休憩」が1文字ずつ縦に折り返していた（1180px 幅の実機）。
+// ALL は縮めない。Focus は輪を小さくして、モードのボタンの文字を1行に
+@container htn (min-width: 960px) {
+	.root[data-fit] .main[data-cols='5'] .all { flex: none; white-space: nowrap; }
+}
+@container htn (min-width: 960px) and (max-width: 1280px) {
+	.root[data-fit] .main[data-cols='5'] .focus { gap: 8px; padding-left: 10px; padding-right: 10px; }
+	.root[data-fit] .main[data-cols='5'] .timerRing, .root[data-fit] .main[data-cols='5'] .timerRing svg { width: 66px; height: 66px; }
+	.root[data-fit] .main[data-cols='5'] .timerRing span { font-size: 16px; }
+	.root[data-fit] .main[data-cols='5'] .mode { padding: 0 2px; white-space: nowrap; font-size: 11px; }
+}
+
+// 2026-11-19 利用者の選択「中身を縮めて収める」：さらに低い画面（ブラウザの高さ 800px 以下。1280×720 など）では、
+// カードは減らさずに、絵・アイコン・行の高さを小さくして5列を1画面に収める（1280×720 の実機で Today が約100px、きろくが約170px はみ出していた）
+@mixin htnCompact {
+	.root[data-fit] .main[data-cols='5'] > .col { gap: 5px; }
+	.root[data-fit] .main[data-cols='5'] .card { padding-top: 7px; padding-bottom: 7px; }
+	.root[data-fit] .main[data-cols='5'] .grow { min-height: 84px; }
+	// Today：カルーセルは横長の比率をやめて低くする。アプリのアイコンは少し小さく
+	.root[data-fit] .main[data-cols='5'] .window { aspect-ratio: auto; height: 116px; min-height: 0; }
+	.root[data-fit] .main[data-cols='5'] .today[data-in-window='true'] { gap: 4px; padding: 8px 12px; }
+	.root[data-fit] .main[data-cols='5'] .card.quick { padding-top: 6px; padding-bottom: 6px; }
+	.root[data-fit] .main[data-cols='5'] .quickTile { gap: 2px; }
+	.root[data-fit] .main[data-cols='5'] .tileIcon { zoom: 0.8; }
+	.root[data-fit] .main[data-cols='5'] .month { min-height: 146px; }
+	.root[data-fit] .main[data-cols='5'] .monthCell { min-height: 14px; }
+	// 「This Week」は数字・単位・名前を1行に（細い列で2行目が折り返していた）
+	.root[data-fit] .main[data-cols='5'] .statGrid { gap: 4px; }
+	.root[data-fit] .main[data-cols='5'] .stat { flex-wrap: nowrap; gap: 4px; min-width: 0; padding: 4px 8px; }
+	.root[data-fit] .main[data-cols='5'] .statLabel { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; }
+	.root[data-fit] .main[data-cols='5'] .statValue { font-size: 18px; }
+	// きろく：きもち・おはな・ごはん
+	.root[data-fit] .main[data-cols='5'] .feeling { gap: 6px; }
+	.root[data-fit] .main[data-cols='5'] .head .iconButton { width: 32px; height: 32px; }
+	.root[data-fit] .main[data-cols='5'] .mood { height: 36px; gap: 1px; }
+	.root[data-fit] .main[data-cols='5'] .mood svg { width: 16px; height: 16px; }
+	.root[data-fit] .main[data-cols='5'] .mood span { font-size: 9px; }
+	.root[data-fit] .main[data-cols='5'] .inputSmall { height: 28px; }
+	.root[data-fit] .main[data-cols='5'] .day { gap: 2px; font-size: 9px; }
+	.root[data-fit] .main[data-cols='5'] .bar { height: 10px; border-radius: 4px; }
+	.root[data-fit] .main[data-cols='5'] .flowerRing { width: 64px; height: 64px; padding: 4px; }
+	.root[data-fit] .main[data-cols='5'] .flowerBody { gap: 3px; }
+	.root[data-fit] .main[data-cols='5'] .flowerName { font-size: 14px; }
+	// 花しずく・咲かせた花の数は、おはなの画面で見られるので省く
+	.root[data-fit] .main[data-cols='5'] .flowerFacts { display: none; }
+	.root[data-fit] .main[data-cols='5'] .water { height: 28px; }
+	// 地震・津波は2行に（細い列で「地震・津波 ・ 時刻」が2行に折り返していた）
+	.root[data-fit] .main[data-cols='5'] .quake { padding-top: 6px; padding-bottom: 6px; }
+	.root[data-fit] .main[data-cols='5'] .quakeCopy small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}
+@container htn (min-width: 960px) {
+	@media (max-height: 800px) { @include htnCompact; }
+}
+// 2026-11-19：列が細い（1280px 以下）と文字の折り返しで背が伸びるので、高さ 960px 以下でも同じように詰める（1180×820 の実機で Today 82px・きろく 189px はみ出していた）
+@container htn (min-width: 960px) and (max-width: 1280px) {
+	@media (max-height: 960px) { @include htnCompact; }
+}
+
+.contents { display: contents; }
+.window { width: 100%; }
+.today[data-in-window='true'] { height: 100%; box-sizing: border-box; justify-content: space-between; padding: 18px 16px; }
+.today[data-in-window='true'] .todayBg { border-radius: 0; }
+
+// .card（後ろで display: flex）より強くする。実機で縦一列になっていた（2026-11-17）
+.card.quick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 10px 6px; }
+.frequentGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; }
+// 旗鯖fork(2026-11-26 利用者の指摘): PC の Frequent はアイコンだけ（名前は「Hata…」と切れていた）。名前は aria-label と title に残す
+.root[data-layout='desktop'] .frequentGrid .tileLabel { display: none; }
+
+.quickTile {
+	min-width: 0;
+	padding: 2px 0;
+	border: 0;
+	background: transparent;
+	color: var(--hl-text);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+}
+
+.card.timeline { padding: 0; overflow: hidden; }
+
+// 段階②: スマホの Today's Plan（時刻つきの一覧。キャンバス MergedMobile）
+.planRow {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	padding: 0 2px;
+	border: 0;
+	border-top: 1px solid var(--hl-line);
+	background: transparent;
+	color: var(--hl-text);
+	text-align: left;
+	cursor: pointer;
+
+	.num { flex: none; width: 52px; color: var(--hl-muted); font-size: 12px; }
+	b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+	&[data-state='past'] { opacity: 0.55; }
+}
+
+.planDot { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--hl-accent); }
+
+// 段階③: デッキ UI の窓（キャンバス MergedDeck の2列）
+.deckGrid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	align-items: start;
+
+	@container htn (max-width: 520px) { grid-template-columns: minmax(0, 1fr); }
 }
 
 // 狭い PC 窓では2列にして、高さは中身なりにする。
@@ -841,6 +1484,20 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	font-weight: 500;
 }
 
+// 旗鯖fork(2026-11-26 利用者の指摘): 予定が無いときは見出しの右に1行（狭いときは … で切る）。札の下の余白も上とそろえる
+.headEmpty {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-size: 16px;
+	line-height: 1.4;
+}
+
+.list[data-plan-empty],
+.root[data-layout='mobile'] .list[data-plan-empty] { padding-bottom: 12px; }
+
 .scroll {
 	flex: 1;
 	min-height: 0;
@@ -890,41 +1547,23 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	-webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 20%, #000 74%, transparent 100%);
 }
 
-.todayImg {
+// 草原（HataTodayMeadow）か季節の木（MkSeasonalTree）。カードいっぱいに敷く
+.todayArt {
 	position: absolute;
-	left: -40px;
-	top: -40px;
-	width: calc(100% + 80px);
-	height: calc(100% + 80px);
-	object-fit: cover;
-	filter: blur(22px) saturate(1.2);
+	inset: 0;
+	width: 100%;
+	height: 100%;
 }
 
-.blobA {
+// 文字（テーマの文字色）を読めるようにテーマの地の色を重ねる。草原は明るいテーマ専用で空が明るいので、薄めにして色を残す
+.todayVeil {
 	position: absolute;
-	left: 50%;
-	top: 50%;
-	width: 280px;
-	height: 280px;
-	margin: -140px 0 0 -140px;
-	border-radius: 999px;
-	background: #3B5A7A;
-	filter: blur(34px);
-}
+	inset: 0;
+	background: var(--hl-bg);
+	opacity: 0.5;
 
-.blobB {
-	position: absolute;
-	left: 12%;
-	top: 10%;
-	width: 150px;
-	height: 150px;
-	border-radius: 999px;
-	background: #F3D9A8;
-	opacity: 0.75;
-	filter: blur(36px);
+	&[data-backdrop='meadow'] { opacity: 0.4; }
 }
-
-.todayVeil { position: absolute; inset: 0; background: var(--hl-bg); opacity: 0.5; }
 
 .todayHead {
 	display: flex;
@@ -1006,6 +1645,10 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .nextEmpty { cursor: default; padding: 8px 8px 8px 12px; }
 
 .nextCopy { flex: 1; min-width: 0; }
+// 旗鯖fork(2026-11-19): 予定が無いときの走り回る犬（Next Task の下の行の代わり）
+.nextCopy > .nextDog { width: auto; max-width: none; height: 20px; margin-top: 0; }
+.nextCopy > .nextDog svg { width: auto; height: 100%; } // 文字の1行と同じ高さ（日付のカードからはみ出さない。1180×820 の実機で 13px はみ出していた）
+.card > .nextDogCard { margin: 8px auto 4px; }
 
 .kicker {
 	display: block;
@@ -1557,6 +2200,64 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	cursor: pointer;
 }
 
+// 段階⑥：Focus の時間（15・25・45・60分）と、集中が終わったときの「Hatady に記録しますか？」
+.focusLengths {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 4px;
+	padding: 3px;
+	border-radius: 12px;
+	background: var(--hl-bg);
+
+	.mode:disabled { opacity: 0.45; cursor: default; }
+}
+
+.focusDone { gap: 8px; border-color: var(--hl-accent); }
+.focusDoneTitle { margin: 0; font-size: 14px; font-weight: 700; }
+.focusDoneAsk { margin: 0; font-size: 13px; color: var(--hl-sub); }
+.focusDoneActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.focusDoneActions .primary { border-radius: 999px; font-family: inherit !important; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+
+.secondary {
+	height: 40px;
+	border: 1px solid var(--hl-line2);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--hl-text);
+	font-size: 13px;
+	cursor: pointer;
+}
+
+// 段階⑥：画面で並べ替える（列ごと）。並べ替え中は列に点線の枠、ドラッグ先は塗りで示す
+.main[data-editing] > .col {
+	outline: 2px dashed var(--hl-accent);
+	outline-offset: 4px;
+	border-radius: 22px;
+	cursor: grab;
+}
+
+.main[data-editing] > .col[data-drop-target] { outline-style: solid; background: var(--hl-accent-soft); }
+
+.editBar {
+	position: sticky;
+	bottom: 22px;
+	z-index: 5;
+	width: fit-content;
+	max-width: calc(100% - 32px);
+	margin: 18px auto 0;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 8px 8px 8px 20px;
+	border-radius: 999px;
+	background: var(--hl-panel);
+	border: 1px solid var(--hl-accent);
+	box-shadow: 0 16px 40px rgb(0 0 0 / 35%);
+	font-size: 14px;
+
+	.primary { padding: 0 18px; border-radius: 999px; font-family: inherit !important; font-size: 14px; font-weight: 700; letter-spacing: 0; }
+}
+
 // ToDo
 .todoCard { gap: 10px; padding: 14px 16px 6px; }
 
@@ -1772,11 +2473,22 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .root[data-layout='mobile'] .feeling { gap: 10px; padding: 12px 14px 14px; }
 
 .moods {
+	// 旗鯖fork(2026-11-26 利用者の指摘): 左右が狭いと「とてもつらい」などの文字が隣の札にはみ出す。列の幅を見て、狭いときは絵だけにする
+	container: hatask-moods / inline-size;
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
 	gap: 5px;
 
 	.root[data-layout='mobile'] & { gap: 6px; }
+}
+
+// 「とてもつらい」（6文字）が札に収まる幅：PC は 10px の字で 1枚 64px → 列 340px、スマホの並びは 10.5px で 1枚 69px → 列 370px
+@container hatask-moods (max-width: 339px) {
+	.mood span { display: none; }
+}
+
+@container hatask-moods (max-width: 369px) {
+	.root[data-layout='mobile'] .mood span { display: none; }
 }
 
 .mood {
@@ -1999,6 +2711,9 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 12px;
+
+	// 段階⑥：片方を非表示にしたときは1枚を幅いっぱいに
+	&[data-single] { grid-template-columns: minmax(0, 1fr); }
 }
 
 .mini { gap: 8px; padding: 14px; }
@@ -2023,6 +2738,7 @@ button.press:disabled { opacity: 0.5; cursor: default; }
 	.ring { animation: hgRing 0.6s $ease both; }
 	.popIcon { animation: hgPop 0.38s $ease; }
 	.thanks { animation: hgSettle 0.45s $ease both; }
+	.settle { animation: hgSettle 0.45s $ease both; }
 	.mood[aria-pressed='true'], .choice[aria-pressed='true'] { animation: hgPop 0.38s $ease; }
 }
 

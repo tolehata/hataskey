@@ -113,15 +113,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</template>
 						<div class="hak-home-panes" :data-two-panes="manualHome === 'favorites' && homePanes.length === 2">
 							<div v-for="pane in homePanes" :key="pane.id" class="hak-focus-panel" :data-home-panel="pane.id">
-								<header v-if="pane.id !== 'intro'" class="hak-focus-head"><h2 class="hak-round"><i :class="pane.icon" aria-hidden="true"></i>{{ pane.label }}</h2><span>{{ pane.reason }}</span></header>
-								<div v-if="model.loading && pane.id !== 'intro'" class="hak-empty"><HataAppLoading app="hatask" :size="28" :monochrome="mode === 'dark'" :label="copy.loadingRecords"/>{{ copy.loadingRecords }}</div>
+								<header class="hak-focus-head"><h2 class="hak-round"><i :class="pane.icon" aria-hidden="true"></i>{{ pane.label }}</h2><span>{{ pane.reason }}</span></header>
+								<div v-if="model.loading" class="hak-empty"><HataAppLoading app="hatask" :size="28" :monochrome="mode === 'dark'" :label="copy.loadingRecords"/>{{ copy.loadingRecords }}</div>
 								<template v-else>
-									<div v-if="pane.id === 'intro'" class="hak-intro-feature">
-										<div class="hak-intro-copy"><p class="hak-intro-kicker">{{ copy.introReason }}</p><h2 class="hak-intro-brand">HataIntro</h2><p class="hak-intro-description">{{ copy.introLedeFirst }}<br>{{ copy.introLedeSecond }}</p></div>
-										<button type="button" class="hak-intro-open" data-home-intro :aria-label="copy.introOpenAria" @click="dispatch({ type: 'open-app', id: 'intro' })"><i class="ti ti-book" aria-hidden="true"></i><span>{{ copy.introOpen }}</span><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
-										<i class="ti ti-book hak-intro-mark" aria-hidden="true"></i>
-									</div>
-									<div v-else-if="pane.id === 'calendar'" class="hak-focus-calendar" :data-empty="!model.next && !model.later?.length && !model.loading && !model.scheduleUnavailable">
+									<div v-if="pane.id === 'calendar'" class="hak-focus-calendar" :data-empty="!model.next && !model.later?.length && !model.loading && !model.scheduleUnavailable">
 										<p v-if="model.showEvents === false" class="hak-empty">{{ copy.eventsHidden }}</p>
 										<div v-if="model.showEvents !== false" class="hak-next">
 											<p v-if="model.scheduleUnavailable && !model.loading" role="status">{{ copy.eventsLoadFailed }}</p>
@@ -292,7 +287,6 @@ const favoriteDraft = ref<HataskAkatsukiFavoriteId[]>([]);
 const favoritesChanged = computed(() => favoriteDraft.value.join(',') !== favorites.value.join(','));
 const homeHovered = ref(false);
 const homeFocused = ref(false);
-const heldIntro = ref<HataskAkatsukiHomeSection>();
 const homeSections = computed<HataskAkatsukiHomeSection[]>(() => {
 	const sections: HataskAkatsukiHomeSection[] = props.model.home?.sections ?? [
 		...(props.model.showEvents !== false ? [{ id: 'calendar' as const, label: copy.events, icon: 'ti ti-calendar-event', summary: '', reason: copy.eventsLater, priority: 1 }] : []),
@@ -300,9 +294,7 @@ const homeSections = computed<HataskAkatsukiHomeSection[]>(() => {
 		...(props.model.meals?.length ? [{ id: 'meal' as const, label: copy.meals, icon: 'ti ti-soup', summary: '', reason: copy.todayMeals, priority: 0 }] : []),
 		{ id: 'tools', label: copy.tools, icon: 'ti ti-apps', summary: '', reason: copy.toolsIntro, priority: 0 },
 	];
-	const visible = isMobile.value ? sections : sections.filter(section => section.id !== 'tools');
-	return heldIntro.value && (homeHovered.value || homeFocused.value) && !visible.some(section => section.id === 'intro')
-		? [...visible, heldIntro.value] : visible;
+	return isMobile.value ? sections : sections.filter(section => section.id !== 'tools');
 });
 const recommendedHome = computed<HataskAkatsukiHomeSectionId>(() => homeSections.value.find(section => section.id === props.model.home?.recommended)?.id
 	?? [...homeSections.value].sort((a, b) => b.priority - a.priority)[0]?.id ?? 'calendar');
@@ -323,13 +315,7 @@ watch(() => favorites.value.join(','), () => {
 	favoritesEditing.value = false;
 	favoriteDraft.value = [...favorites.value];
 }, { immediate: true });
-// Only defer the introductory recommendation's expiry; revoked data sections still disappear immediately.
-watch(() => props.model.home?.sections.find(section => section.id === 'intro'), (section, previous) => {
-	if (!section && previous && (manualHome.value ?? autoHome.value) === 'intro' && (homeHovered.value || homeFocused.value)) heldIntro.value = previous;
-	else heldIntro.value = undefined;
-}, { flush: 'sync' });
 watch([recommendedHome, () => homeSections.value.map(section => section.id).join(','), homeHovered, homeFocused, () => props.activeTab], () => {
-	if (!homeHovered.value && !homeFocused.value) heldIntro.value = undefined;
 	if (manualHome.value && manualHome.value !== 'favorites' && !homeSections.value.some(section => section.id === manualHome.value)) manualHome.value = null;
 	// Keep content stable while someone reads or operates it; manual choices last until Auto is selected.
 	if (!homeHovered.value && !homeFocused.value) autoHome.value = recommendedHome.value;
@@ -369,7 +355,6 @@ function onHomeFocusOut(event: FocusEvent): void {
 function resetHomeInteraction(): void {
 	homeHovered.value = false;
 	homeFocused.value = false;
-	heldIntro.value = undefined;
 }
 
 const railExpanded = ref<boolean | null>(null);
@@ -483,8 +468,7 @@ function animateTab() {
 }
 
 function dispatch(action: HataskAkatsukiAction) {
-	// The guide does not depend on planner data or mutate an unfinished record.
-	if (!props.model.loading || action.type === 'exit' || (action.type === 'open-app' && action.id === 'intro')) emit('action', action);
+	if (!props.model.loading || action.type === 'exit') emit('action', action);
 }
 
 function openEvent(event: HataskAkatsukiEvent) {
@@ -818,22 +802,6 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 .hak-favorites-choices input { accent-color: var(--accent-ink); }
 .hak-favorites-editor .hak-actions { margin-top: 12px; }
 .hak-focus-panel { min-width: 0; min-height: 238px; padding: 18px 20px; border: var(--card-border); border-radius: var(--card-radius); background: var(--masthead); box-shadow: var(--card-shadow); }
-.hak-focus-panel[data-home-panel='intro'] { container: hak-intro-recommendation / inline-size; min-height: 0; padding: 0; overflow: hidden; background: var(--fg); color: var(--bg); }
-.hak-intro-feature { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px 20px; min-width: 0; min-height: 160px; padding: 18px 20px; }
-.hak-intro-copy { min-width: 0; }
-.hak-intro-kicker { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
-.hak-intro-brand { margin: 0; font: 400 32px/1.2 Righteous, var(--ak-font-num, Archivo), system-ui, sans-serif; font-synthesis: none; letter-spacing: .01em; }
-.hak-intro-description { margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
-.htk-akatsuki-layout .hak-intro-open { display: inline-flex; align-items: center; justify-content: center; justify-self: start; gap: 8px; min-width: 0; max-width: 100%; min-height: 44px; padding: 10px 16px; border-radius: 999px; background: var(--bg); color: var(--fg); font-size: 14px; font-weight: 700; line-height: 1.5; }
-.hak-intro-open > span { min-width: 0; }
-.hak-intro-open > .ti { flex: 0 0 auto; }
-.htk-akatsuki-layout .hak-intro-open:hover { background: color-mix(in srgb, var(--bg) 88%, var(--fg)); }
-.htk-akatsuki-layout .hak-intro-open:focus-visible { outline: 2px solid var(--bg); outline-offset: 3px; }
-.htk-akatsuki-layout .hak-intro-mark { position: absolute; z-index: -1; right: 12px; bottom: -24px; font-size: 148px; line-height: 1; opacity: .1; pointer-events: none; }
-@container hak-intro-recommendation (max-width: 520px) {
-	.hak-intro-feature { grid-template-columns: minmax(0, 1fr); padding: 16px; }
-	.hak-intro-brand { font-size: 30px; }
-}
 .hak-focus-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 16px; }
 .hak-focus-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; }
 .hak-focus-head > span { color: var(--fg-2); font-size: 12px; }
@@ -896,6 +864,8 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 .hak-later-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; }
 .hak-later-row > .ti { color: var(--fg-2); font-size: 15px; }
 .hak-empty { margin: 16px 0; color: var(--fg-2); font-size: 13px; }
+/* 旗鯖fork(2026-11-26 利用者の指摘): 読み込み中のマークと文字は欄の中の真ん中（前は左寄せ） */
+.hak-empty:has(> [role='status']) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1; text-align: center; }
 .hak-stats { grid-area: stats; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; overflow: hidden; margin-top: 32px; border: 1px solid var(--rule2); border-radius: 28px; background: var(--rule2); }
 .htk-akatsuki-layout .hak-stat { padding: 16px 18px; background: var(--surface); }
 .hak-stat-label { display: block; color: var(--fg-2); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
@@ -913,6 +883,10 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 /* Fade only the surface and divider, never text, controls, or their focus rings. */
 .hak-side::before { content: ''; position: absolute; z-index: -1; inset: 0 0 0 -1px; border-left: 1px solid var(--rule2); background: var(--menu-right-bg); mask-image: linear-gradient(to bottom, transparent, #000 48px, #000 calc(100% - 88px), transparent); pointer-events: none; }
 [data-hide-aside='true'] .hak-side { display: none; }
+.htk-akatsuki-layout[data-tab='mood'] .hak-body:has([data-journal-view='review']) > .hak-side { display: none; }
+@container hatask-akatsuki (min-width: 760px) {
+	.htk-akatsuki-layout[data-tab='mood'] .hak-center:has([data-journal-view='review']) { padding-block: 10px; }
+}
 .hak-side-heading { margin: 0; padding-bottom: 12px; font-size: 12px; font-weight: 800; letter-spacing: .08em; }
 .hak-week { display: flex; justify-content: space-between; gap: 4px; }
 .htk-akatsuki-layout .hak-week-day { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; flex-direction: column; gap: 6px; color: var(--accent-ink); }
@@ -1144,9 +1118,6 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 	min-height: 0;
 	padding: clamp(10px, 2cqh, 16px);
 }
-.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-panel[data-home-panel='intro'] {
-	padding: 0;
-}
 .htk-akatsuki-layout[data-home-fit='true'] .hak-focus-head {
 	margin-bottom: 8px;
 }
@@ -1218,7 +1189,7 @@ onBeforeUnmount(() => releaseNotificationSurface?.());
 		gap: 6px;
 		grid-auto-rows: minmax(min-content, auto);
 	}
-	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-panel:not([data-home-panel='intro']) {
+	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-panel {
 		padding: clamp(8px, 1.5cqh, 12px);
 	}
 	.htk-akatsuki-layout[data-home-fit='true'] .hak-focus-head {

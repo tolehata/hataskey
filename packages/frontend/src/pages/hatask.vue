@@ -127,9 +127,73 @@
 					</Teleport>
 <HataskRanking v-if="activeTab === 'ranking'" :theme="plannerTheme" :mode="themeMode" :showAchievementNotice="dataLoaded && loadedKeys.has('settings') && settings.showRankingAchievementNotice !== false"/>
 
-<!-- ========== CALENDAR ========== -->
+<!-- ========== 作成の面に出す欄（新しいデザイン） ========== -->
+					<!-- 旗鯖fork(2026-11-21 利用者の指示): 新しいデザインでは、下のナビの＋のケース（作成の面）には作成欄だけを出す。
+					     前は画面（カレンダー）ごとケースへ移していて、ケースが開いているあいだ後ろの画面が消えていた -->
 					<Teleport :to="captureDestination" :disabled="captureKind !== 'cal'">
-						<div v-if="activeTab==='cal' || captureKind === 'cal'" class="htk-tabpage htk-calendar-page htk-panels">
+						<HataskEventComposer
+							v-if="plannerTheme === 'look' && captureKind === 'cal'"
+							ref="eventComposerRef"
+							v-model:expanded="eventComposerOpen"
+							:draft="newEvent"
+							:labels="eventComposerLabels"
+							:dateLabel="eventComposerDateLabel"
+							:editing="editingEvent != null"
+							:state="eventCaptureState"
+							:readOnly="plannerReadOnly"
+							:collapsible="false"
+							:showDismissButton="!externalCaptureTarget || hataGoesHost?.wide?.value !== false"
+							:colors="eventColors"
+							:emojis="eventEmojis"
+							:timings="notifyTimings"
+							:timingLabel="notifyTimingLabel"
+							:membersCount="newEvent.visibleUserIds.length"
+							:templatesDisabled="!plannerTemplatesLoaded"
+							@title="updateEventCapture"
+							@set="patchEventDraft"
+							@date="(which, value) => which === 'start' ? setEventStartDate(value) : setEventEndDate(value)"
+							@time="(which, value) => which === 'start' ? setEventStartTime(value) : setEventEndTime(value)"
+							@length="setEventLength"
+							@visibility="setEventVisibility"
+							@timing="toggleNotifyTiming"
+							@saveTemplate="saveEventCaptureAsTemplate"
+							@submit="submitEventCapture"
+							@dismiss="closeEventComposer"
+						>
+							<template #members><HataskEventMembers v-model="newEvent.visibleUserIds" :disabled="plannerReadOnly" :templatesReady="plannerTemplatesLoaded" :templates="plannerTemplates" :save="saveEventMemberTemplate" :remove="removeEventMemberTemplate"/></template>
+							<template #templates><HataskTemplateLibrary :theme="plannerTheme" :templates="plannerTemplates.filter(template => template.kind !== 'members')" kind="event" :showKindFilter="false" :labels="plannerTemplateLabels" :readOnly="plannerReadOnly" @use="usePlannerTemplate" @duplicate="duplicatePlannerTemplate" @archive="archivePlannerTemplate" @move="movePlannerTemplate"/></template>
+						</HataskEventComposer>
+					</Teleport>
+					<Teleport :to="captureDestination" :disabled="captureKind !== 'todo'">
+						<HataskTodoComposer
+							v-if="plannerTheme === 'look' && captureKind === 'todo'"
+							ref="todoComposerRef"
+							:draft="todoComposerDraft"
+							:labels="todoComposerLabels"
+							:folders="todoComposerFolders"
+							:folderColors="folderColors"
+							:dueLabel="formatDue"
+							:editing="editingTodoId != null"
+							:state="todoCaptureState"
+							:readOnly="plannerReadOnly"
+							:templatesDisabled="!plannerTemplatesLoaded"
+							@title="updateTodoCapture"
+							@set="patchTodoDraft"
+							@subtask="patchTodoSubtask"
+							@addSubtask="addTodoSubtaskText"
+							@removeSubtask="removeTodoSubtask"
+							@createFolder="createTodoComposerFolder"
+							@saveTemplate="saveTodoCaptureAsTemplate"
+							@submit="submitTodoCapture"
+							@dismiss="closeTodoComposer"
+						>
+							<template #templates><HataskTemplateLibrary :theme="plannerTheme" :templates="plannerTemplates.filter(template => template.kind !== 'members')" kind="todo" :showKindFilter="false" :labels="plannerTemplateLabels" :readOnly="plannerReadOnly" @use="usePlannerTemplate" @duplicate="duplicatePlannerTemplate" @archive="archivePlannerTemplate" @move="movePlannerTemplate"/></template>
+						</HataskTodoComposer>
+					</Teleport>
+
+<!-- ========== CALENDAR ========== -->
+					<Teleport :to="captureDestination" :disabled="captureKind !== 'cal' || plannerTheme === 'look'">
+						<div v-if="activeTab==='cal' || (captureKind === 'cal' && plannerTheme !== 'look')" class="htk-tabpage htk-calendar-page htk-panels">
   <div class="htk-planner-shell htk-anim">
     <div v-if="plannerStorageState==='loading'||plannerStorageState==='saving'||plannerStorageState==='blocked'||plannerStorageState==='conflict'" class="htk-planner-status" :data-state="plannerStorageState" role="status" aria-live="polite">
       <i :class="plannerStorageState==='loading'||plannerStorageState==='saving'?'ti ti-loader-2':'ti ti-shield-exclamation'" aria-hidden="true"></i>
@@ -137,6 +201,40 @@
       <button v-if="plannerReadOnly" type="button" class="htk-btn htk-xs" @click="retryPlannerStorage">{{plannerCopy.retry}}</button>
     </div>
     <Teleport :to="calendarInlineCaptureTarget ?? 'body'" :disabled="!embedded || captureKind !== null || !calendarInlineCaptureTarget">
+    <!-- 旗鯖fork(2026-11-20 利用者の指示): 新しいデザイン（look）では「予定を作成」の欄を HataskEventComposer に。
+         ここは PC のカレンダーの右のパネルの上（閉じると「＋ 予定を作成」）。スマホの下のナビのケース（作成の面＝captureKind）の分は、上の「作成の面に出す欄」 -->
+    <HataskEventComposer
+      v-if="plannerTheme === 'look' && captureKind === null && calendarInlineCaptureTarget"
+      ref="eventComposerRef"
+      v-model:expanded="eventComposerOpen"
+      :draft="newEvent"
+      :labels="eventComposerLabels"
+      :dateLabel="eventComposerDateLabel"
+      :editing="editingEvent != null"
+      :state="eventCaptureState"
+      :readOnly="plannerReadOnly"
+      collapsible
+      :colors="eventColors"
+      :emojis="eventEmojis"
+      :timings="notifyTimings"
+      :timingLabel="notifyTimingLabel"
+      :membersCount="newEvent.visibleUserIds.length"
+      :templatesDisabled="!plannerTemplatesLoaded"
+      @title="updateEventCapture"
+      @set="patchEventDraft"
+      @date="(which, value) => which === 'start' ? setEventStartDate(value) : setEventEndDate(value)"
+      @time="(which, value) => which === 'start' ? setEventStartTime(value) : setEventEndTime(value)"
+      @length="setEventLength"
+      @visibility="setEventVisibility"
+      @timing="toggleNotifyTiming"
+      @saveTemplate="saveEventCaptureAsTemplate"
+      @submit="submitEventCapture"
+      @dismiss="closeEventComposer"
+    >
+      <template #members><HataskEventMembers v-model="newEvent.visibleUserIds" :disabled="plannerReadOnly" :templatesReady="plannerTemplatesLoaded" :templates="plannerTemplates" :save="saveEventMemberTemplate" :remove="removeEventMemberTemplate"/></template>
+      <template #templates><HataskTemplateLibrary :theme="plannerTheme" :templates="plannerTemplates.filter(template => template.kind !== 'members')" kind="event" :showKindFilter="false" :labels="plannerTemplateLabels" :readOnly="plannerReadOnly" @use="usePlannerTemplate" @duplicate="duplicatePlannerTemplate" @archive="archivePlannerTemplate" @move="movePlannerTemplate"/></template>
+    </HataskEventComposer>
+    <template v-if="plannerTheme !== 'look'">
     <HataskQuickCapture
     :theme="plannerTheme"
       ref="eventCaptureRef"
@@ -200,6 +298,7 @@
         />
       </div>
     </Transition>
+    </template>
     </Teleport>
     <HataskCalendarPlanner
       :embedded="embedded"
@@ -330,8 +429,8 @@
 
 					</Teleport>
 <!-- ========== TODO ========== -->
-					<Teleport :to="captureDestination" :disabled="captureKind !== 'todo'">
-						<div v-if="activeTab==='todo' || captureKind === 'todo'" class="htk-tabpage htk-todo-page" :class="tabDir==='fwd'?'htk-tab-fwd':'htk-tab-back'">
+					<Teleport :to="captureDestination" :disabled="captureKind !== 'todo' || plannerTheme === 'look'">
+						<div v-if="activeTab==='todo' || (captureKind === 'todo' && plannerTheme !== 'look')" class="htk-tabpage htk-todo-page" :class="tabDir==='fwd'?'htk-tab-fwd':'htk-tab-back'">
 	<div class="htk-planner-shell htk-anim">
 	  <div v-if="plannerStorageState==='loading'||plannerStorageState==='saving'||plannerStorageState==='blocked'||plannerStorageState==='conflict'" class="htk-planner-status" :data-state="plannerStorageState" role="status" aria-live="polite"><i :class="plannerStorageState==='loading'||plannerStorageState==='saving'?'ti ti-loader-2':'ti ti-shield-exclamation'" aria-hidden="true"></i><span>{{plannerStorageState==='loading'?plannerCopy.loading:plannerStorageState==='saving'?plannerCopy.saving:plannerStorageDetail||plannerCopy.readOnly}}</span><button v-if="plannerReadOnly" type="button" class="htk-btn htk-xs" @click="retryPlannerStorage">{{plannerCopy.retry}}</button></div>
 						<Teleport :to="todoInlineCaptureTarget ?? 'body'" :disabled="!embedded || captureKind !== null || !todoInlineCaptureTarget">
@@ -348,6 +447,7 @@
 								:tools="todoCaptureTools"
 								:templateLabel="plannerCopy.templateLibrary"
 								:templateDisabled="!plannerTemplatesLoaded"
+								:search="todoDesktopSearch"
 								:detailOpen="showTodoExtra||todoCaptureEditor!=null"
 								:disabled="plannerReadOnly"
 								:state="todoCaptureState"
@@ -356,6 +456,8 @@
 								:removeChipLabel="label=>plannerCopyx.removeCaptureChip({label})"
 								:hint="embedded ? undefined : plannerCopy.todoCaptureHint"
 								@update:modelValue="updateTodoCapture"
+								@update:searchOpen="setTodoSearchOpen"
+								@update:searchQuery="plannerTodoSearch=$event"
 								@submit="submitTodoCapture"
 								@tool="handleTodoCaptureTool"
 								@template="openPlannerCaptureTemplates('todo', $event)"
@@ -365,7 +467,7 @@
 							/>
 						</div>
 	  <Transition name="htk-capture-detail">
-	    <fieldset v-if="todoCaptureEditor==='schedule'" class="htk-capture-detail htk-pill-editor" :disabled="plannerReadOnly">
+	    <fieldset v-if="todoCaptureEditor==='schedule'" v-show="!todoSearchVisible" class="htk-capture-detail htk-pill-editor" :disabled="plannerReadOnly">
 	      <legend class="htk-sr-only">{{copy.dateAndTime}}</legend>
 	      <header class="htk-pill-editor-head"><strong><i class="ti ti-calendar-time" aria-hidden="true"></i>{{copy.dateAndTime}}</strong><button type="button" class="htk-icon-btn" :aria-label="copy.cancel" @click="todoCaptureEditor=null"><i class="ti ti-x" aria-hidden="true"></i></button></header>
 	      <div class="htk-capture-grid">
@@ -376,7 +478,7 @@
 	    </fieldset>
 	  </Transition>
 	  <Transition name="htk-capture-detail">
-	    <fieldset v-if="showTodoExtra" id="hatask-todo-details" :disabled="plannerReadOnly" class="htk-capture-detail">
+	    <fieldset v-if="showTodoExtra" v-show="!todoSearchVisible" id="hatask-todo-details" :disabled="plannerReadOnly" class="htk-capture-detail">
 	      <div class="htk-capture-grid">
 	        <label><span>{{copy.dueDate}}</span><input v-model="newTodoDue" class="htk-inp" type="date"></label>
 	        <label><span>{{copy.time}}</span><input v-model="newTodoTime" class="htk-inp" type="time"></label>
@@ -427,6 +529,7 @@
 	    :labels="plannerTodoLabels"
 	    :filters="plannerTodoFilters"
 	    :searchQuery="plannerTodoSearch"
+	    :inlineSearch="todoDesktopSearch != null"
 	    :viewCounts="plannerTodoViewCounts"
 	    :mobileTabOrder="plannerTodoMobileTabOrder"
 	    :sort="currentTodoSort"
@@ -450,6 +553,7 @@
 	    @drop-target="handleTodoDropTarget"
 	    @bulk-action="handleTodoBulkAction"
 	    @captureTarget="todoInlineCaptureTarget=$event"
+	    @compactLayout="todoPlannerCompact = $event"
 	  >
 	    <template #templates>
 	      <HataskTemplateLibrary
@@ -479,17 +583,21 @@
     ref="akatsukiMoodJournal"
     :theme="plannerTheme"
     kind="mood"
+    :weekStart="settings.weekStart === 'sun' ? 'sun' : 'mon'"
+    :showScores="settings.showMoodScores !== false"
+    :reviewAfterSave="settings.moodReviewAfterSave !== false"
     :entries="moodJournalRows"
     :writable="journalWritable('moods')"
     :loading="!dataLoaded"
 								:active="captureKind === 'mood' || (activeTab==='mood' && paneActive)"
-    :motion="embedded || (settings.animations!==false && prefer.r.animation.value)"
+    :motion="settings.animations!==false && prefer.r.animation.value"
     :captureOnly="captureKind === 'mood'"
     :showCaptureHint="!embedded"
     :save="saveMoodEntry"
     :remove="deleteMoodEntry"
     @info="showMoodDisclaimer=true"
     @reminders="openHataskSettings('moodReminder')"
+    @reviewSettings="openHataskSettings(undefined, 'moodReview')"
   />
 </div>
 
@@ -707,8 +815,11 @@
 <script lang="ts" setup>
 import { ref, shallowRef, computed, inject, onMounted, onUnmounted, onBeforeUnmount, onActivated, onDeactivated, nextTick, watch, defineAsyncComponent } from 'vue';
 import { registerHataskRecordSync } from '@/utility/hatask-record-transfer.js';
+import { maybeShowHataskExportReminder } from '@/utility/hatask-export-reminder-show.js';
 import PageWithHeader from '@/components/global/PageWithHeader.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+import { hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import type * as Misskey from 'cherrypick-js';
 import type { HataskGrowingFlower } from '@/utility/hatask-flower-growth.js';
@@ -721,6 +832,7 @@ import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { useHataGoesPopup, useHataGoesPopupMenu } from '@/utility/hatagoes-popup.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { getUnsavedHataskReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
 import { createHatadyCookingReturnPrompt } from '@/utility/hatady-cooking-return.js';
 import { $i } from '@/i.js';
 import { useRouter } from '@/router.js';
@@ -775,6 +887,10 @@ import { htnDateKey, htnParseKey, htnToolApps, htnTourMode } from '@/utility/hat
 import { normalizeHataskAkatsukiFavorites } from '@/utility/hatask-akatsuki-favorites.js';
 import { readAkatsukiUsage, recordAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
 import HataskQuickCapture from '@/components/hatask/HataskQuickCapture.vue';
+import HataskEventComposer from '@/components/hatask/HataskEventComposer.vue';
+import type { HataskEventComposerDraft, HataskEventComposerLabels } from '@/components/hatask/hatask-event-composer.js';
+import HataskTodoComposer from '@/components/hatask/HataskTodoComposer.vue';
+import type { HataskTodoComposerDraft, HataskTodoComposerFolder, HataskTodoComposerLabels, HataskTodoComposerSubtask } from '@/components/hatask/hatask-todo-composer.js';
 import HataskJournal from '@/components/hatask/HataskJournal.vue';
 import { HATASK_MEAL_TEMPLATE_KEY, isJournalEntry, journalLocalDateTime, persistJournalChange } from '@/utility/hatask-journal.js';
 import type { HataskJournalChange, HataskJournalEntry, HataskMealTemplate } from '@/utility/hatask-journal.js';
@@ -1030,7 +1146,6 @@ async function retryPlannerStorage(): Promise<void> {
 		todos.value = nextTodos;
 		folders.value = nextFolders;
 		events.value = nextEvents;
-		scheduleEventNotifications();
 		await loadSharedEvents();
 	} catch (error) {
 		plannerMigrationReady = false;
@@ -1104,7 +1219,10 @@ function playBoot(){
     bootTimer=setTimeout(()=>{showBoot.value=false;bootTimer=null;},1300);
   });
 }
-const isHatakyu = computed(() => settings.value.theme === 'hatakyu');
+
+// 旗鯖fork(2026-11-19 利用者の選択「まず新テーマの色を当てる」): シェルの中では新しいテーマ（18種）の色を使う。旧テーマの飾り（ハタキュの紙の模様など）も使わない
+const shellLook = computed<HataLookTheme | null>(() => props.embedded ? hataGoesHost?.newLook?.value ?? null : null);
+const isHatakyu = computed(() => !shellLook.value && settings.value.theme === 'hatakyu');
 const isAkatsuki = computed(() => (settings.value.theme || 'akatsuki') === 'akatsuki');
 const hatakyuThemeStyle = computed(() => isHatakyu.value ? getHataskHatakyuStyle() : undefined);
 
@@ -1286,11 +1404,6 @@ function cleanupHataskState(preserveInput = props.embedded) {
 }
 function openHataSettings(){cleanupHataskState();routeRouter.push('/settings/hata-custom')}
 
-function openHataIntro() {
-	cleanupHataskState();
-	routeRouter.push('/hatask/intro');
-}
-
 function openHataSideStudio(){cleanupHataskState();routeRouter.push('/hata-side-studio')}
 function openHataWhatsNew(){
   const {dispose}=popup(defineAsyncComponent(()=>import('@/components/MkHataWhatsNew.vue')),{}, {closed:()=>dispose()});
@@ -1304,7 +1417,6 @@ const homeApps=computed(()=>{
 	{ id: 'studio', label: 'HataSideStudio', short: 'SideStudio', icon: 'ti ti-layout-sidebar-left-expand', color: '#8b7cf6', fn: openHataSideStudio },
 	{ id: 'whatsnew', label: copy.appWhatsNew, short: copy.appWhatsNewShort, icon: 'ti ti-news', color: '#5b8fd6', fn: openHataWhatsNew },
     { id: 'hatasettings', label: copy.appHataSettings, short: copy.appHataSettingsShort, icon: 'ti ti-flag', color: '#f472b6', fn: openHataSettings },
-    { id: 'intro', label: 'HataIntro', short: 'HataIntro', icon: 'ti ti-book', color: '#60a5fa', fn: openHataIntro },
     { id: 'analyze', label: emotionCopy.title, short: emotionCopy.title, icon: 'ti ti-mood-search', color: '#f59e0b', fn: openHatalyze },
   ];
   if (canAccessHataFeed.value)a.push({ id: 'feed', label: 'HataFeed', short: 'HataFeed', icon: 'ti ti-message-report', color: '#34d399', fn: openHataFeed });
@@ -1329,6 +1441,11 @@ function eventDateRangeLabel(ev:any):string {
 function openHataskSettings(focus?: 'moodReminder', initialSection?: string){
   // focus: きもち画面のリマインドボタンなど、開いた直後に見せたい設定項目。
   // イベントハンドラとして直接渡される箇所があるため、引数は既知の値だけ通す。
+  // 旗鯖fork(統合 2026-11-18): シェルの中ではポップアップを開かず、シェルの設定画面（Hatask の項目）へ移る。
+  if (props.embedded && hataGoesHost?.openSettings) {
+    hataGoesHost.openSettings('hatask', focus === 'moodReminder' ? focus : typeof initialSection === 'string' ? initialSection : undefined);
+    return;
+  }
   const { dispose } = popup(defineAsyncComponent(()=>import('@/pages/HataskSettings.vue')), { focus: focus === 'moodReminder' ? focus : undefined, initialSection }, {
     closed: () => dispose(),
     reopenTutorial: () => { setTimeout(reopenTutorial, 250); },
@@ -1436,43 +1553,15 @@ cleanupHataskState();
 routeRouter.push('/');
 }
 
-// ========== NOTIFICATION SYSTEM (Misskey API) ==========
-// 予定通知は従来のタイマーを維持する。気持ちリマインダーはサーバーが毎日送信する。
-const eventTimerIds:number[]=[];
-// 旗鯖fork: 第4引数 link でクリック先パスを指定可能(デフォルト '/hatask' = 全hatask通知をhataskページに飛ばす)。
-// 呼び出し側で別のパスに飛ばしたい場合のみ link を明示すればよい。
-async function sendNotification(header:string,body:string,icon?:string,link:string='/hatask'){
-try{await misskeyApi('notifications/create',{body,header:header||null,icon:icon||null,link:link||null});return true}catch(e){console.warn('Hatask notification error:',e);return false}
-}
-
-function scheduleEventNotifications(){
-	// ブラウザの setTimeout 上限より手前までを張り、12時間ごとに次の窓を補充する。
-	// 旧実装の24時間制限では、Hataskを毎日開かない利用者の通知が欠落していた。
-	eventTimerIds.forEach(id=>window.clearTimeout(id));eventTimerIds.length=0;
-	const now=Date.now();
-	const timerWindowMs=21*24*60*60*1000;
-	const rangeEnd=new Date(now+timerWindowMs+2*24*60*60*1000);
-	const occurrences=expandHataskEventOccurrences(events.value,localDateKey(),localDateKey(rangeEnd),2000);
-	for(const ev of occurrences){
-		if(!ev.notify||!ev.notifyTimings?.length)continue;
-		const eventTime=new Date(`${ev.date}T${ev.allDay?'09:00':ev.timeStart||'09:00'}`).getTime();
-		if(!Number.isFinite(eventTime)||eventTime<now)continue;
-		for(const timing of ev.notifyTimings){
-			let msAhead=0;
-			if(timing==='15分前')msAhead=15*60*1000;
-			else if(timing==='30分前')msAhead=30*60*1000;
-			else if(timing==='1時間前')msAhead=60*60*1000;
-			else if(timing==='1日前')msAhead=24*60*60*1000;
-			const delay=eventTime-msAhead-now;
-			if(delay<=0||delay>timerWindowMs)continue;
-			const tid=window.setTimeout(()=>{
-				sendNotification(ev.title,copyx.eventReminderBody({ timing: notifyTimingLabel(timing), start: ev.timeStart||copy.allDay, end: ev.timeEnd||copy.allDay }),undefined,'/hatask?notice=calendar');
-			},delay);
-			eventTimerIds.push(tid);
-		}
-	}
-	const refreshTimer=window.setTimeout(scheduleEventNotifications,12*60*60*1000);
-	eventTimerIds.push(refreshTimer);
+// ========== NOTIFICATION SYSTEM ==========
+// 予定・ToDo・気持ちの通知はサーバーが送る（backend の HataskReminderProcessorService など）。
+// 予定の時刻はタイムゾーンを持たないので、通知のある予定を初めて扱った端末の地域を一度だけ記録する。
+async function ensureReminderTimeZone(){
+	if(!loadedKeys.has('settings'))return;
+	const moodRemindTimeZone=getUnsavedHataskReminderTimeZone(settings.value,events.value);
+	if(moodRemindTimeZone==null)return;
+	const next={...settings.value,moodRemindTimeZone};
+	try{await registrySet('settings',next);settings.value={...settings.value,moodRemindTimeZone}}catch(error){console.warn('Hatask reminder time zone was not saved:',error)}
 }
 const currentTime=ref('');const currentDate=ref('');const eyePhrase=ref(getDefaultPhrase());const editingEvent=ref<any>(null);let eyeTimer:ReturnType<typeof setInterval>|null=null;
 // 旗鯖fork(v2): テーマ別の時計まわり日付パーツ(季=1月9日/金曜日, 刷=2026.01.09/FRIDAY)。
@@ -1825,7 +1914,7 @@ const offerHatadyReturn = createHatadyCookingReturnPrompt(
 	options => dialogs.confirm(options),
 	() => { if (hataskPageActive) { cleanupHataskState(); routeRouter.push('/hatady'); } },
 );
-// 旗鯖fork: HataSideStudio・Hatask通知・HataIntroから、許可したタブへ直接移動する。
+// 旗鯖fork: HataSideStudio・Hatask通知から、許可したタブへ直接移動する。
 // 明示的な tab を優先し、保存済み通知の notice は対応するタブへ読み替える。
 // すべてのテーマで共通のタブへ戻る。
 watch([
@@ -1833,7 +1922,7 @@ watch([
 	() => routeRouter.currentRef.value.props.get('notice'),
 ], ([explicitTab, notice]) => {
 	if (props.embedded) return;
-	const requestedTab = explicitTab ?? (notice === 'mood' ? 'mood' : notice === 'calendar' ? 'cal' : undefined);
+	const requestedTab = explicitTab ?? (notice === 'mood' ? 'mood' : notice === 'calendar' ? 'cal' : notice === 'todo' ? 'todo' : undefined);
 	activeTab.value = typeof requestedTab === 'string' && (tabs.value.some(tab => tab.id === requestedTab)
 		|| requestedTab === 'hataskapps') ? requestedTab : 'home';
 }, { immediate: true });
@@ -1853,12 +1942,13 @@ function detectMisskeyTheme():'dark'|'light'{
 }
 const misskeyTheme=ref(detectMisskeyTheme());
 const themeMode = computed(() => {
-	// 暁・苔・ハロウィンの自動配色は、設定プレビューと同じ本体テーマに追従する。
-	if (settings.value.autoTheme) {
-		if (isAkatsuki.value || settings.value.theme === 'koke' || settings.value.theme === 'halloween') return store.r.darkMode.value ? 'dark' : 'light';
-		return (prefersDark.value || misskeyTheme.value === 'dark') ? 'dark' : 'light';
-	}
-	return settings.value.darkMode ? 'dark' : 'light';
+	// 旗鯖fork(統合 2026-11-18): 「外観を自動／ダークモード」のスイッチは外した（保存済みの autoTheme・darkMode は読まない）。
+	//   シェルの中では新しいテーマ（18種）の明暗に、シェルの外では今までの「自動」と同じく本体の明暗に合わせる。
+	const look = shellLook.value;
+	if (look) return isLightHataLook(look) ? 'light' : 'dark';
+	// 暁・苔・ハロウィンの自動配色は、本体テーマに追従する。
+	if (isAkatsuki.value || settings.value.theme === 'koke' || settings.value.theme === 'halloween') return store.r.darkMode.value ? 'dark' : 'light';
+	return (prefersDark.value || misskeyTheme.value === 'dark') ? 'dark' : 'light';
 });
 function onMediaChange(e:MediaQueryListEvent){prefersDark.value=e.matches;misskeyTheme.value=detectMisskeyTheme()}
 let htk_themeObserver:MutationObserver|null=null;
@@ -1928,7 +2018,9 @@ function startEditEvent(ev:any){
 	};
 	editingEvent.value=source;
 	newEvent.value = { title: source.title, emoji: source.emoji || '⭐', date: source.date, timeStart: source.timeStart || '14:00', dateEnd: source.dateEnd || source.date, timeEnd: source.timeEnd || '15:00', color: source.color || '#e27d60', visibility: source.visibility || 'private', visibleUserIds: [...(source.visibleUserIds ?? [])], rsvp: source.rsvp || false, notify: source.notify || false, notifyTimings: source.notifyTimings ? [...source.notifyTimings] : ['15分前'], allDay: source.allDay || false, recurrence: { ...(source.recurrence || { frequency: 'none', interval: 1 }) } };
-	openEventDetailsModal();
+	// 旗鯖fork(2026-11-20): 新しいデザイン（look）では、編集も「予定を作成」の欄（HataskEventComposer）で
+	if (plannerTheme.value === 'look') openEventComposerForEdit();
+	else openEventDetailsModal();
 }
 async function deleteEventById(id:string,options:{skipConfirm?:boolean}={}){
 	if(plannerReadOnly.value)return;
@@ -1962,7 +2054,6 @@ async function deleteEventById(id:string,options:{skipConfirm?:boolean}={}){
 		if(editingEvent.value?.id===local?.id)editingEvent.value=null;
 		viewingEvent.value=null;
 		await loadSharedEvents();
-		scheduleEventNotifications();
 			const remainingState=local?String(events.value.find(event=>event.id===local.id)?.publicSyncState||''):'';
 			os.toast(remainingState==='conflict'?plannerCopy.publicSyncConflict:remainingState==='unlinked'?plannerCopy.publicSyncUnlinked:remainingState?plannerCopy.publicSyncPending:copy.eventDeleted);
 	}catch(error){
@@ -1980,6 +2071,59 @@ const eventCaptureState=ref<'idle'|'saving'|'success'|'error'>('idle');
 const showEventDetails=ref(false);
 const showEventTemplates=ref(false);
 const eventCaptureEditor=ref<'date'|'time'|null>(null);
+// 旗鯖fork(2026-11-20 利用者の指示): 新しいデザイン（look）の「予定を作成」の欄（HataskEventComposer）。中身の検証・保存は下の今までの関数をそのまま使う
+const eventComposerRef = ref<{ focus: () => void } | null>(null);
+const eventComposerOpen = ref(false);
+const eventComposerLabels = computed<HataskEventComposerLabels>(() => ({
+	create: '予定を作成', edit: copy.editEvent, titlePlaceholder: copy.eventTitlePlaceholder, dismiss: copy.close, settings: '予定の設定',
+	time: copy.dateAndTime, allDay: copy.allDayFull, startDate: plannerCopy.eventStartDate, endDate: plannerCopy.eventEndDate, startTime: plannerCopy.eventStartTime, endTime: plannerCopy.eventEndTime,
+	length: '予定の長さ', lengthHint: '予定の長さ（終了の時刻をこの長さに合わせる）',
+	visibility: copy.visibility, private: copy.private, public: copy.public, members: plannerCopy.memberVisibility,
+	privateHint: '自分だけが見られる', publicHint: '誰でも見られる', membersHint: '選んだ人にだけ見せる',
+	rsvp: copy.rsvp, rsvpHint: '参加・未定・不参加で返事をもらう',
+	repeat: plannerCopy.recurrence, repeatNone: plannerCopy.recurrenceNone, daily: plannerCopy.recurrenceDaily, weekly: plannerCopy.recurrenceWeekly, monthly: plannerCopy.recurrenceMonthly, yearly: plannerCopy.recurrenceYearly,
+	repeatPrivateOnly: 'くり返しは「自分のみ」の予定で使えます。', intervalDown: '間隔をへらす', intervalUp: '間隔をふやす',
+	interval: (frequency, interval) => { const value = String(interval); return frequency === 'daily' ? plannerCopyx.recurrenceDailyInterval({ interval: value }) : frequency === 'weekly' ? plannerCopyx.recurrenceWeeklyInterval({ interval: value }) : frequency === 'monthly' ? plannerCopyx.recurrenceMonthlyInterval({ interval: value }) : plannerCopyx.recurrenceYearlyInterval({ interval: value }); },
+	notify: copy.notifications, notifyOff: '通知なし', notifyTiming: copy.notificationTiming, moreTimings: count => `ほか${count}`,
+	style: '絵文字と色', color: copy.color, emoji: copy.emoji, templates: plannerCopy.templateLibrary, saveTemplate: plannerCopy.saveTemplate,
+	submit: copy.add, update: copy.update, saving: plannerCopy.saving, saved: '保存しました', failed: '保存できませんでした',
+	minutes: count => `${count}分`, hours: count => `${count}時間`,
+}));
+const eventComposerDateLabel = computed(() => { const date = parseIsoDate(newEvent.value.date); return Number.isFinite(date.getTime()) ? `${date.getMonth() + 1}/${date.getDate()}（${weekdayShortFormatter.format(date)}）` : newEvent.value.date; });
+
+function patchEventDraft(patch: Partial<HataskEventComposerDraft>): void { Object.assign(newEvent.value, patch); }
+
+// 予定の長さ（30分・1時間・2時間）：終了の時刻を開始＋長さにする（日をまたぐときは終わりの日を次の日に）
+function setEventLength(minutes: number): void { newEvent.value.allDay = false; newEvent.value.dateEnd = newEvent.value.date; setEventEndTime(clockPlusMinutes(newEvent.value.timeStart, minutes)); }
+
+function closeEventComposer(): void {
+	if (editingEvent.value) resetEventEditor();
+	if (captureKind.value !== null) { closeGoesCapture(); hataGoesHost?.home?.closeCreate?.(); }
+}
+
+function openEventComposerForEdit(): void {
+	if (captureKind.value === null && calendarInlineCaptureTarget.value) { eventComposerOpen.value = true; void nextTick(() => eventComposerRef.value?.focus()); return; }
+	if (captureKind.value !== null) { void nextTick(() => eventComposerRef.value?.focus()); return; }
+	// スマホ：下のナビのケース（作成の面）を開く。下書き（編集中の予定）はそのまま引き継がれる
+	hataGoesHost?.home?.create('hatask', 'event');
+}
+
+// 保存できたら ✔ を見せてから閉じる（PC はピルに戻す・スマホは作成の面を閉じる）
+
+let eventComposerCloseTimer: number | undefined;
+watch(eventCaptureState, state => {
+	if (state !== 'success' || plannerTheme.value !== 'look') return;
+	window.clearTimeout(eventComposerCloseTimer);
+	eventComposerCloseTimer = window.setTimeout(() => {
+		if (captureKind.value === 'cal') { closeGoesCapture(); hataGoesHost?.home?.closeCreate?.(); } else eventComposerOpen.value = false;
+	}, 700);
+});
+
+// 選んでいる日が変わったら、まだ何も書いていない新しい予定の日付もその日にする
+watch(selectedDateStr, date => {
+	if (plannerTheme.value !== 'look' || editingEvent.value || newEvent.value.title.trim() || !date) return;
+	newEvent.value.date = date; newEvent.value.dateEnd = date;
+});
 const eventDetailsCloseRef = ref<HTMLButtonElement | null>(null);
 const eventDetailsTitleRef = ref<HTMLInputElement | null>(null);
 const eventDetailsZIndex = ref<number>();
@@ -2187,7 +2331,7 @@ async function addEvent():Promise<boolean>{
 		await registrySet('events',nextEvents);
 		events.value=nextEvents;
 		resetEventEditor();
-		scheduleEventNotifications();
+		void ensureReminderTimeZone();
 		await processPublicEventOutbox();
 		const saved=events.value.find(event=>event.id===nextEvent.id);
 		const publicSyncState=String(saved?.publicSyncState||'');
@@ -2236,6 +2380,90 @@ function applyTodoCaptureSyntax(value:string,force=false):void{
 	if(parsed.priority)newTodoPriority.value=parsed.priority;
 }
 function updateTodoCapture(value:string):void{applyTodoCaptureSyntax(value)}
+
+// 旗鯖fork(2026-11-21 利用者の指示): 新しいデザイン（look）のスマホの「ToDo を作成」の欄（HataskTodoComposer）。
+//   下のナビの＋のケースに開く。書き方の読み取り（「明日」「#フォルダ」など）・保存・テンプレートは今までの関数をそのまま使う
+const todoComposerRef = ref<{ focus: () => void } | null>(null);
+// 「フォルダなし」を選んだ印。今までの保存は、フォルダが空なら絞り込み中のフォルダへ入れるので、選んだときはそれをしない
+const todoFolderCleared = ref(false);
+const todoComposerDraft = computed<HataskTodoComposerDraft>(() => ({
+	title: newTodo.value, due: newTodoDue.value, time: newTodoTime.value, folder: newTodoFolder.value,
+	priority: newTodoPriority.value, recurrence: newTodoRecurrence.value, comment: newTodoComment.value, subtasks: newTodoSubtasks.value,
+}));
+const todoComposerFolders = computed<HataskTodoComposerFolder[]>(() => activeFolders.value.map(folder => ({ id: folder.id, name: folder.name, emoji: folder.emoji, color: folder.color })));
+const todoComposerLabels = computed<HataskTodoComposerLabels>(() => ({
+	create: 'ToDoを作成', edit: copy.editTask, titlePlaceholder: copy.newTaskPlaceholder, dismiss: copy.close, settings: 'ToDoの設定',
+	due: copy.dueDate, dueNone: '期日なし', dueDate: copy.dueDate, dueTime: copy.time, clearDue: '期日をなくす', clearTime: '時刻をなくす', dueTimeNeedsDate: '時刻は、期日を決めると入れられます。',
+	folder: copy.folder, folderNone: copy.noFolder, folderEmpty: 'フォルダはまだありません。下の「新しいフォルダ」から作れます。',
+	newFolder: '新しいフォルダ', folderName: 'フォルダの名前', folderNamePlaceholder: copy.folderNamePlaceholder, folderColor: copy.color, folderColorNone: '色なし', addFolder: plannerCopy.addFolder, cancelFolder: copy.cancel,
+	priority: plannerCopy.priority, priorityNone: plannerCopy.priorityNone, priorityLow: plannerCopy.priorityLow, priorityMedium: plannerCopy.priorityMedium, priorityHigh: plannerCopy.priorityHigh,
+	priorityNoneHint: '旗を付けない', priorityLowHint: '急がない', priorityMediumHint: 'なるべく早く', priorityHighHint: 'いちばん先に',
+	repeat: plannerCopy.recurrence, repeatNone: plannerCopy.recurrenceNone, daily: plannerCopy.recurrenceDaily, weekly: plannerCopy.recurrenceWeekly, monthly: plannerCopy.recurrenceMonthly, yearly: plannerCopy.recurrenceYearly,
+	repeatHint: '完了にすると、次の期日の ToDo をもう1つ作ります。期日がないときは、完了した日から数えます。',
+	details: 'メモとサブタスク', comment: copy.comment, commentPlaceholder: copy.memoPlaceholder, subtasks: plannerCopy.subtasks, subtaskPlaceholder: 'サブタスクを追加', addSubtask: 'サブタスクを追加',
+	removeSubtask: text => `${plannerCopyx.subtaskLabel({ title: text || plannerCopy.subtasks })}を消す`, subtaskDone: text => `${plannerCopyx.subtaskLabel({ title: text || plannerCopy.subtasks })}を完了`,
+	templates: plannerCopy.templateLibrary, saveTemplate: plannerCopy.saveTemplate,
+	submit: copy.add, update: copy.update, saving: plannerCopy.saving, saved: '保存しました', failed: '保存できませんでした',
+}));
+
+function patchTodoDraft(patch: Partial<Pick<HataskTodoComposerDraft, 'due' | 'time' | 'folder' | 'priority' | 'recurrence' | 'comment'>>): void {
+	if (patch.due !== undefined) newTodoDue.value = patch.due;
+	if (patch.time !== undefined) newTodoTime.value = patch.time;
+	if (patch.folder !== undefined) { newTodoFolder.value = patch.folder; todoFolderCleared.value = patch.folder === ''; }
+	if (patch.priority !== undefined) newTodoPriority.value = patch.priority;
+	if (patch.recurrence !== undefined) newTodoRecurrence.value = patch.recurrence;
+	if (patch.comment !== undefined) newTodoComment.value = patch.comment;
+}
+
+function patchTodoSubtask(id: string, patch: Partial<Pick<HataskTodoComposerSubtask, 'text' | 'done'>>): void {
+	const subtask = newTodoSubtasks.value.find(item => item.id === id);
+	if (subtask) Object.assign(subtask, patch);
+}
+
+function addTodoSubtaskText(text: string): void { newTodoSubtasks.value.push({ id: generateId(), text, done: false }); }
+
+// 作成欄で作ったフォルダは、今までのフォルダの作成（addFolder）で保存し、そのまま選ぶ
+async function createTodoComposerFolder(folder: { name: string; color: string }): Promise<void> {
+	if (plannerReadOnly.value) return;
+	const before = new Set(folders.value.map(item => item.id));
+	newFolderName.value = folder.name;
+	newFolderColor.value = folder.color;
+	newFolderEmoji.value = '📁';
+	await addFolder();
+	const created = folders.value.find(item => !before.has(item.id));
+	if (created) { newTodoFolder.value = created.id; todoFolderCleared.value = false; }
+}
+
+function closeTodoComposer(): void {
+	todoFolderCleared.value = false;
+	if (editingTodoId.value) resetTodoEditor();
+	if (captureKind.value !== null) { closeGoesCapture(); hataGoesHost?.home?.closeCreate?.(); }
+}
+
+// スマホ（画面の ToDo の入力欄が隠れている）なら、作るのも直すのも下のナビの＋のケースで
+function todoComposerInCase(): boolean {
+	if (plannerTheme.value !== 'look' || !props.embedded) return false;
+	const pageInput = rootEl.value?.querySelector<HTMLElement>('.htk-todo-capture-row [data-mode="todo"]');
+	return pageInput == null || pageInput.getClientRects().length === 0;
+}
+
+function openTodoComposerInCase(): void {
+	if (captureKind.value === 'todo') { void nextTick(() => todoComposerRef.value?.focus()); return; }
+	// 下書き（直している ToDo）はそのまま引き継がれる
+	hataGoesHost?.home?.create('hatask', 'todo');
+}
+
+// 保存できたら ✔ を見せてから閉じる
+let todoComposerCloseTimer: number | undefined;
+watch(todoCaptureState, state => {
+	// 保存が済んだら「フォルダなし」の印は外す（次の ToDo には持ち越さない）
+	if (state === 'success') todoFolderCleared.value = false;
+	if (state !== 'success' || plannerTheme.value !== 'look' || captureKind.value !== 'todo') return;
+	window.clearTimeout(todoComposerCloseTimer);
+	todoComposerCloseTimer = window.setTimeout(() => {
+		if (captureKind.value === 'todo') { closeGoesCapture(); hataGoesHost?.home?.closeCreate?.(); }
+	}, 700);
+});
 const todoCaptureChips=computed<HataskCaptureChip[]>(()=>{
 	const chips:HataskCaptureChip[]=[];
 	if(newTodoDue.value){const label=formatDue(newTodoDue.value);chips.push({id:'date',label,icon:'ti ti-calendar-event',actionLabel:`${copy.dueDate}: ${label}`,actionIcon:'ti ti-pencil'})}
@@ -2347,7 +2575,7 @@ function loadTodoTemplate(template:HataskPlannerTemplate):void{
 	newTodoRecurrence.value=recurrence?.frequency==='daily'||recurrence?.frequency==='weekly'||recurrence?.frequency==='monthly'||recurrence?.frequency==='yearly'?recurrence.frequency:'none';
 	newTodoSubtasks.value=Array.isArray(payload.subtasks)?payload.subtasks.flatMap(raw=>raw!=null&&typeof raw==='object'&&typeof (raw as {text?:unknown}).text==='string'?[{id:generateId(),text:(raw as {text:string}).text,done:false}]:[]):[];
 	showTodoExtra.value=Boolean(newTodoDue.value||newTodoTime.value||newTodoFolder.value||newTodoComment.value||newTodoPriority.value!=='none'||newTodoRecurrence.value!=='none'||newTodoSubtasks.value.length);
-	nextTick(()=>todoCaptureRef.value?.focus());
+	focusTodoEditor();
 }
 function loadEventTemplate(template:HataskPlannerTemplate):void{
 	const payload=template.payload;activeTab.value='cal';resetEventEditor();
@@ -2381,9 +2609,19 @@ async function movePlannerTemplate(template:HataskPlannerTemplate,direction:-1|1
 
 // ===== Calendar / Todo redesign controlled models =====
 const plannerTheme=computed<HataskPlannerTheme>(()=>{
+	if (shellLook.value) return 'look';
 	const theme = settings.value.theme || 'akatsuki';
 	return theme === 'akatsuki' || theme === 'koke' ? theme : theme === 'kashin' || theme === 'suri' || theme === 'hatakyu' || theme === 'halloween' ? theme : 'kisetsu';
 });
+// 旗鯖fork(2026-11-19): 新しいテーマのトークン（--hl-*）を全体の style に書く。予定の詳細などの窓は body に出るので、シェルの style を受け継がないため
+const HATASK_LOOK_STYLE_ID = 'hatask-look-tokens';
+watch(shellLook, look => {
+	if (!look) return;
+	let element = window.document.getElementById(HATASK_LOOK_STYLE_ID) as HTMLStyleElement | null;
+	if (!element) { element = window.document.createElement('style'); element.id = HATASK_LOOK_STYLE_ID; window.document.head.append(element); }
+	const tokens = Object.entries(hataLookVars(look)).map(([name, value]) => `${name}: ${String(value)}`).join('; ');
+	element.textContent = `:is(.htk-root, .htk-modal-ov, .htk-event-details-theme, .htk-theme-preview, .htk-theme-action, [data-hatask-support], [data-hatask-ranking])[data-theme='look'], [data-hatask-theme='look'] { ${tokens}; }`;
+}, { immediate: true });
 const plannerReadOnly=computed(()=>plannerStorageState.value!=='ready'&&plannerStorageState.value!=='saved');
 const plannerCalendarView=ref<HataskCalendarView>('month');
 const plannerCalendarFilterIds=ref<Array<'private'|'public'|'shared'>>(['private','public','shared']);
@@ -2440,6 +2678,7 @@ function plannerCalendarEvent(event:any):HataskCalendarEvent{
 		statusLabel:syncStatus||(event.rsvpClosed?copy.closed:undefined),
 		isAllDay:event.allDay,
 		isShared:plannerEventSource(event)!=='private',
+		source: plannerEventSource(event),
 		readOnly:event.readOnly===true,
 		draggable:hasLocalSource&&event.isRecurrenceOccurrence!==true,
 		date:event.date,
@@ -2776,7 +3015,7 @@ async function applyCalendarReschedule(action:PendingCalendarAction,choice:'move
 	if(choice==='copy'){
 		const duplicate:HataskPlannerEvent = { ...source, ...schedule, id: generateId(), clientEventId: undefined, serverEventId: undefined, serverEventRevision: undefined, publicSyncState: undefined, pendingVisibility: undefined, visibility: 'private', visibleUserIds: [], rsvp: false, recurrence: { frequency: 'none', interval: 1 }, createdAt: now, updatedAt: now, archivedAt: null };
 		duplicate.clientEventId=duplicate.id;
-		const next=[duplicate,...events.value];await registrySet('events',next);events.value=next;scheduleEventNotifications();setPlannerAnchor(parseIsoDate(action.targetDate));os.toast(plannerCopy.eventCopied);return true;
+		const next=[duplicate,...events.value];await registrySet('events',next);events.value=next;setPlannerAnchor(parseIsoDate(action.targetDate));os.toast(plannerCopy.eventCopied);return true;
 	}
 	let moved:HataskPlannerEvent={...source,...schedule,updatedAt:now};
 	if (isSharedHataskEvent(source)) {
@@ -2785,7 +3024,7 @@ async function applyCalendarReschedule(action:PendingCalendarAction,choice:'move
 		if(!serverEventId||!serverEventRevision){os.toast(plannerCopy.publicSyncUnlinked);return false}
 		moved={...moved,serverEventId,serverEventRevision,publicSyncState:'updating'};
 	}
-	const next=events.value.map(event=>event.id===source.id?moved:event);await registrySet('events',next);events.value=next;scheduleEventNotifications();setPlannerAnchor(parseIsoDate(action.targetDate));
+	const next=events.value.map(event=>event.id===source.id?moved:event);await registrySet('events',next);events.value=next;setPlannerAnchor(parseIsoDate(action.targetDate));
 	if (isSharedHataskEvent(source)) {
 		await processPublicEventOutbox();await loadSharedEvents();
 		const syncState=events.value.find(event=>event.id===source.id)?.publicSyncState;
@@ -2805,6 +3044,26 @@ async function resolveCalendarAction(choice:'move'|'copy'|'trash'|'cancel'):Prom
 // 配列そのものや手動順を並べ替えて保存しない。
 const plannerTodoView=ref<HataskTodoView>('all');
 const plannerTodoSearch=ref('');
+const todoPlannerCompact = ref(true);
+const todoSearchOpen = ref(false);
+const todoSearchAvailable = computed(() => !todoPlannerCompact.value && captureKind.value === null);
+const todoSearchVisible = computed(() => todoSearchAvailable.value && todoSearchOpen.value);
+const todoDesktopSearch = computed(() => todoSearchAvailable.value ? {
+	active: todoSearchVisible.value,
+	query: plannerTodoSearch.value,
+	label: plannerTodoLabels.value.search,
+	placeholder: plannerTodoLabels.value.searchPlaceholder,
+	closeLabel: i18n.ts.close,
+} : undefined);
+
+watch(todoSearchAvailable, available => {
+	if (available && plannerTodoSearch.value.length > 0) todoSearchOpen.value = true;
+});
+
+function setTodoSearchOpen(searchOpen: boolean): void {
+	todoSearchOpen.value = searchOpen;
+	if (!searchOpen) plannerTodoSearch.value = '';
+}
 
 const plannerTodoMobileTabOrder = computed(() => normalizeHataskTodoMobileTabs(settings.value.todoMobileTabOrder));
 
@@ -2882,7 +3141,9 @@ const plannerTodoFilters=computed<HataskPlannerFilter[]>(()=>[
 ]);
 const plannerTodoLabels=computed<HataskTodoLabels>(()=>({
 		todo:plannerCopy.todo,viewSelector:plannerCopy.organizeTodo,views:{today:plannerCopy.todoToday,upcoming:plannerCopy.todoUpcoming,overdue:plannerCopy.todoOverdue,priority:plannerCopy.todoPriority,all:plannerCopy.todoAll,completed:plannerCopy.todoCompleted,templates:plannerCopy.todoTemplates},
-	search:plannerCopy.search,searchPlaceholder:copy.newTaskPlaceholder,addTask:plannerCopy.add,filters:plannerCopy.filter,loading:plannerCopy.loading,empty:copy.noTasks,readOnly:plannerStorageDetail.value||plannerCopy.readOnly,
+	// 旗鯖fork(2026-11-21 利用者の指摘): 検索欄の例が「新しいタスクを追加...」（追加の欄の文言）になっていた
+	search: plannerCopy.search, searchPlaceholder: 'ToDoを検索', addTask: plannerCopy.add, filters: plannerCopy.filter, loading: plannerCopy.loading, empty: copy.noTasks,
+	readOnly: plannerStorageDetail.value || plannerCopy.readOnly,
 	priorities:{none:plannerCopy.priorityNone,low:plannerCopy.priorityLow,medium:plannerCopy.priorityMedium,high:plannerCopy.priorityHigh},
 		completeTask:title=>plannerCopyx.completeTaskLabel({title}),reopenTask:title=>plannerCopyx.reopenTaskLabel({title}),editTask:title=>plannerCopyx.editTaskLabel({title}),
 		archiveTask:title=>plannerCopyx.archiveTaskLabel({title}),restoreTask:title=>plannerCopyx.restoreTaskLabel({title}),deleteTask:title=>plannerCopyx.deleteTaskLabel({title}),
@@ -2897,7 +3158,13 @@ const plannerTodoLabels=computed<HataskTodoLabels>(()=>({
 	hideView: name => plannerCopyx.hideTodoTabLabel({ name }),
 	}));
 function recurrenceLabel(frequency:HataskRecurrenceFrequency):string{return frequency==='daily'?plannerCopy.recurrenceDaily:frequency==='weekly'?plannerCopy.recurrenceWeekly:frequency==='monthly'?plannerCopy.recurrenceMonthly:frequency==='yearly'?plannerCopy.recurrenceYearly:plannerCopy.recurrenceNone}
-function focusTodoEditor():void{if(plannerReadOnly.value)return;todoCaptureRef.value?.focus()}
+
+function focusTodoEditor(): void {
+	if (plannerReadOnly.value) return;
+	if (todoSearchVisible.value) setTodoSearchOpen(false);
+	void nextTick(() => todoCaptureRef.value?.focus());
+}
+
 function togglePlannerTodoFilter(filterId:string):void{
 	if(filterId.startsWith('folder:')){const folderId=filterId.slice(7);activeFolder.value=activeFolder.value===folderId?'all':folderId;return}
 }
@@ -3317,7 +3584,14 @@ async function addTodo(){
 		return;
 	}
 	const minPosition=todos.value.reduce((minimum,todo)=>Math.min(minimum,todo.position??0),0);
-	const next=[{id:generateId(),text:newTodo.value.trim(),done:false,due:newTodoDue.value,time:newTodoTime.value,folder:newTodoFolder.value||(activeFolder.value!=='all'?activeFolder.value:''),comment:newTodoComment.value,createdAt:Date.now(),priority:newTodoPriority.value,subtasks:newTodoSubtasks.value.map(subtask=>({...subtask})),recurrence:{frequency:newTodoRecurrence.value,interval:1,...(newTodoDue.value?{anchorDate:newTodoDue.value}:{})},position:minPosition-1,archivedAt:null},...todos.value] satisfies HataskPlannerTodo[];
+	// 旗鯖fork(2026-11-21): フォルダが空なら絞り込み中のフォルダへ入れる（今までどおり）。ただし作成欄で「フォルダなし」を選んだときは入れない
+	const folder = newTodoFolder.value || (!todoFolderCleared.value && activeFolder.value !== 'all' ? activeFolder.value : '');
+	const next = [{
+		id: generateId(), text: newTodo.value.trim(), done: false, due: newTodoDue.value, time: newTodoTime.value, folder, comment: newTodoComment.value,
+		createdAt: Date.now(), priority: newTodoPriority.value, subtasks: newTodoSubtasks.value.map(subtask => ({ ...subtask })),
+		recurrence: { frequency: newTodoRecurrence.value, interval: 1, ...(newTodoDue.value ? { anchorDate: newTodoDue.value } : {}) },
+		position: minPosition - 1, archivedAt: null,
+	}, ...todos.value] satisfies HataskPlannerTodo[];
 	await registrySet('todos',next);
 	todos.value=next;
 	resetTodoEditor();
@@ -3345,7 +3619,24 @@ async function toggleTodo(id:string,done?:boolean):Promise<CompletedTodoUndoItem
 	return[];
 }
 async function deleteTodo(id:string){if(plannerReadOnly.value)return;const{canceled}=await dialogs.confirm({type:'warning',text:copy.confirmDeleteTodo});if(canceled)return;const next=todos.value.filter(t=>t.id!==id);await registrySet('todos',next);todos.value=next}
-async function editTodo(id:string){const t=todos.value.find(t=>t.id===id);if(!t)return;editingTodoId.value=id;newTodo.value=t.text;newTodoDue.value=t.due||'';newTodoTime.value=t.time||'';newTodoFolder.value=t.folder||'';newTodoComment.value=t.comment||'';newTodoPriority.value=t.priority||'none';newTodoRecurrence.value=t.recurrence?.frequency||'none';newTodoSubtasks.value=(t.subtasks||[]).map(subtask=>({...subtask}));showTodoExtra.value=true;focusTodoEditor()}
+
+async function editTodo(id: string): Promise<void> {
+	const t = todos.value.find(item => item.id === id);
+	if (!t) return;
+	editingTodoId.value = id;
+	newTodo.value = t.text;
+	newTodoDue.value = t.due || '';
+	newTodoTime.value = t.time || '';
+	newTodoFolder.value = t.folder || '';
+	newTodoComment.value = t.comment || '';
+	newTodoPriority.value = t.priority || 'none';
+	newTodoRecurrence.value = t.recurrence?.frequency || 'none';
+	newTodoSubtasks.value = (t.subtasks || []).map(subtask => ({ ...subtask }));
+	// 旗鯖fork(2026-11-21): 新しいデザインのスマホでは、直すのも下のナビの＋のケース（ToDo の作成欄）で
+	if (todoComposerInCase()) { openTodoComposerInCase(); return; }
+	showTodoExtra.value = true;
+	focusTodoEditor();
+}
 function cancelEditTodo(){resetTodoEditor()}
 async function archiveTodo(id:string):Promise<void>{if(plannerReadOnly.value)return;const index=todos.value.findIndex(item=>item.id===id);if(index<0)return;const next=[...todos.value];next.splice(index,1,{...todos.value[index],archivedAt:new Date().toISOString()});await registrySet('todos',next);todos.value=next;lastArchivedTodoId.value=id;if(archiveUndoTimer)window.clearTimeout(archiveUndoTimer);archiveUndoTimer=window.setTimeout(()=>{lastArchivedTodoId.value=null;archiveUndoTimer=null},8000)}
 async function restoreTodo(id:string):Promise<void>{if(plannerReadOnly.value)return;const index=todos.value.findIndex(item=>item.id===id);if(index<0)return;const next=[...todos.value];next.splice(index,1,{...todos.value[index],archivedAt:null});await registrySet('todos',next);todos.value=next;lastArchivedTodoId.value=null}
@@ -3500,7 +3791,9 @@ async function saveMoodEntry(entry: HataskJournalEntry, existingId?: string): Pr
 async function deleteMoodEntry(id: string): Promise<void> { await commitJournalChange('moods', { type: 'delete', id }); }
 
 async function saveMealEntry(entry: HataskJournalEntry, existingId?: string): Promise<void> {
+	const session = captureKind.value === 'meal' && hataGoesHost?.wide?.value === false ? clearGoesCaptureAbort : undefined;
 	await commitJournalChange('meals', { type: 'save', value: entry, existingId });
+	if (session && session === clearGoesCaptureAbort) hataGoesHost?.home?.closeCreate?.();
 }
 
 async function deleteMealEntry(id: string): Promise<void> { await commitJournalChange('meals', { type: 'delete', id }); }
@@ -3765,7 +4058,6 @@ const akatsukiSnapshot = computed(() => buildHataskAkatsukiModel({
   moods: moods.value,
   meals: meals.value,
   flower: { name: currentFlowerDisplayName.value, speciesId: getHataskFlowerImageId(flower.value) ?? flower.value.speciesId, emoji: flower.value.emoji, progress: flower.value.progress, remaining: estimateRemaining.value },
-  accountCreatedAt: $i?.createdAt,
   loginDays: loginDays.value,
   loginRanking: loginRanking.value,
   eyePhrase: eyePhrase.value,
@@ -3914,7 +4206,6 @@ function openAkatsukiApp(id: string): void {
     studio: openHataSideStudio,
     whatsnew: openHataWhatsNew,
     hatasettings: openHataSettings,
-    intro: openHataIntro,
     analyze: openHatalyze,
     feed: () => { if (canAccessHataFeed.value) openHataFeed(); },
     hatady: openHatady,
@@ -4181,8 +4472,7 @@ checkClosedRsvps();
 hataskIntroductionReady = true;
 showHataskIntroduction();
 // 旗鯖fork(ハタキュ): 設定を読み終えた時点でテーマが確定するので、ここから風を回し始める。
-// Schedule notifications
-scheduleEventNotifications();
+void ensureReminderTimeZone();
 // Fetch login ranking
 fetchLoginRanking();
 // Eye phrase
@@ -4218,7 +4508,6 @@ if (!props.embedded) playBoot();
 // 旗鯖fork: keep-alive復帰やウィンドウ遷移で onMounted が走らない場合に備え、
 // onActivated でも実績を解除する(claimAchievementは冪等)。
 claimAchievement('welcomeToHatask');
-scheduleEventNotifications();
 	showMobileNav.value = !props.embedded;
 	if (props.embedded) return;
 document.body.dataset.hataskActive = '1';
@@ -4273,7 +4562,6 @@ if (eyeTimer) clearInterval(eyeTimer);
 	window.removeEventListener(HATASK_FLOWER_STATE_EVENT, onFlowerState);
 if (mediaQuery) mediaQuery.removeEventListener('change', onMediaChange);
 stopHtkThemeWatch();
-eventTimerIds.forEach(id => clearTimeout(id));
 });
 
 let clearGoesCaptureAbort: (() => void) | undefined;
@@ -4308,12 +4596,18 @@ async function openGoesCapture(kind: string, signal?: AbortSignal, surface?: HTM
 	signal?.addEventListener('abort', closeGoesCapture, { once: true });
 	clearGoesCaptureAbort = () => signal?.removeEventListener('abort', closeGoesCapture);
 	externalCaptureTarget.value = surface;
+	// 旗鯖fork(2026-11-21): 新しいデザインの ToDo の作成欄では、絞り込み中のフォルダを最初から選んでおく（保存先と表示を食い違わせない）
+	if (target === 'todo' && plannerTheme.value === 'look' && !editingTodoId.value && !newTodoFolder.value && !todoFolderCleared.value && activeFolder.value !== 'all' && getFolder(activeFolder.value)) newTodoFolder.value = activeFolder.value;
 	captureKind.value = target;
 	await nextTick();
 	if (signal?.aborted) return;
 	if (kind === 'cooking') recipeView.value?.openRecord();
 	else if (kind === 'recipe') recipeView.value?.openCreate();
-	if (surface) surface.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
+	// 旗鯖fork(2026-11-20): 新しいデザインの予定の作成欄は、絵文字のボタンではなくタイトルにフォーカスする
+	if (surface && target === 'cal' && plannerTheme.value === 'look' && eventComposerRef.value) eventComposerRef.value.focus();
+	else if (surface && target === 'todo' && plannerTheme.value === 'look' && todoComposerRef.value) todoComposerRef.value.focus();
+	else if (surface && target === 'meal') akatsukiMealJournal.value?.focusFromHome();
+	else if (surface) surface.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
 	else captureCloseButton.value?.focus();
 }
 
@@ -4346,6 +4640,13 @@ watch([plannerTheme, themeMode, dataLoaded], async () => {
 		if (value) cssVars[key] = value;
 	}
 	emit('appearanceChange', { theme: plannerTheme.value, cssVars });
+}, { immediate: true });
+// 旗鯖fork(2026-11-26 キャンバス HataskExportReminder*): ホームを開いたとき、しばらく書き出していない人に書き出しのお知らせ（1日に1回まで）。
+// チュートリアルの間・ほかのタブ・見えていない窓では出さない。
+const exportReminderReady = computed(() => dataLoaded.value && activeTab.value === 'home' && (!props.embedded || props.paneActive) && !showTutorial.value && !showTutTheme.value && newTour.value == null);
+watch(exportReminderReady, ready => {
+	if (!ready) return;
+	void maybeShowHataskExportReminder({ stillHome: () => exportReminderReady.value, openExport: () => openHataskSettings(undefined, 'dataSafety') });
 }, { immediate: true });
 watch(() => props.paneActive, active => {
 	if (!props.embedded) return;
@@ -4411,6 +4712,9 @@ async function openGoesServerRecord(kind: 'event' | 'flower' | 'cookingRecord', 
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- The owner registration is fixed for this mounted pane.
 const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatask', {
 	openSettings: section => openHataskSettings(undefined, section),
+	// 旗鯖fork(統合 2026-11-18): シェルの設定画面で変えた値を映す（ポップアップの changed と同じ扱い）。
+	applySettings: s => { if (s && typeof s === 'object') settings.value = { ...settings.value, ...s }; },
+	reopenTutorial: () => reopenTutorial(),
 	async recordMood(level) {
 		if (!await waitForGoesOwner() || !journalWritable('moods')) throw new Error('Hatask mood journal unavailable');
 		const { date, time } = journalLocalDateTime();
@@ -4512,6 +4816,12 @@ onUnmounted(() => unregisterHataGoes?.());
 .htk-root.htk-goes-inline { position: relative; inset: auto; width: 100%; min-height: 0; height: auto; padding: 0; background: transparent; }
 .htk-goes-inline [data-hatask-component='calendar'], .htk-goes-inline [data-hatask-component='todo'] { display: none; }
 .htk-goes-inline .htk-tabpage { margin: 0; padding: 0; }
+/* 旗鯖fork(2026-11-21 利用者の指示): 新しいデザインのスマホ（ToDo の一覧が 760px 以下の幅）では、ToDo は下のナビの＋のケースで作る。
+   画面の入力欄と、その詳細（期日・詳細）の欄は出さない。フォルダの管理と、完了・アーカイブの取り消しのお知らせは残す */
+@container (max-width: 760px) {
+	.htk-root[data-theme='look'][data-embedded='true'] [data-hatagoes-inline-capture='todo'] > .htk-todo-capture-row,
+	.htk-root[data-theme='look'][data-embedded='true'] [data-hatagoes-inline-capture='todo'] > .htk-capture-detail:not(.htk-folder-manager) { display: none; }
+}
 </style>
 <style lang="scss" src="../components/hatask/hatask-hatakyu.scss"></style>
 
@@ -4794,7 +5104,8 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 .htk-clr-o{width:44px;height:44px;border-radius:50%;cursor:pointer;border:8px solid var(--surface);outline:2px solid transparent;transition:transform .2s,outline-color .2s;box-shadow:0 0 0 1px var(--rule)}
 .htk-clr-o:hover{transform:scale(1.15)}.htk-clr-o.on{border-color:var(--text-1);box-shadow:0 0 8px rgba(128,128,128,.3)}
 .htk-vis-row{display:flex;gap:6px}
-.htk-vis-o{flex:1;padding:10px;text-align:center;border-radius:var(--radius-xs);cursor:pointer;border:1px solid var(--btn-border);background:var(--btn-bg);transition:all .2s;font-size:.78rem;backdrop-filter:blur(4px)}
+/* 旗鯖fork(2026-11-21 利用者の指摘): 文字色の指定が無く、ブラウザ既定のボタン色（本体が暗いテーマだと白）になって、明るいテーマの背景で読めなかった。まわりの文字色を使う */
+.htk-vis-o{flex:1;padding:10px;text-align:center;border-radius:var(--radius-xs);cursor:pointer;border:1px solid var(--btn-border);background:var(--btn-bg);color:inherit;font:inherit;font-size:.78rem;transition:all .2s;backdrop-filter:blur(4px)}
 .htk-vis-o:hover{background:var(--btn-hover)}.htk-vis-o.on{background:rgba(232,168,124,.18);border-color:rgba(232,168,124,.35)}
 .htk-vi{font-size:1.1rem;display:block;margin-bottom:2px;text-shadow:none}
 .htk-tg-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--divider)}
@@ -4875,7 +5186,7 @@ select.htk-inp{appearance:none;cursor:pointer;padding-right:36px}
 }
 /* ========== LOGIN DAYS CARD ========== */
 /* ========== APPS GRID ========== */
-.htk-root :is([data-app-wordmark='hatadint'],[data-app-wordmark='hataintro']){font-family:'Righteous',system-ui,sans-serif;font-weight:400;font-synthesis:none;letter-spacing:.01em}
+.htk-root [data-app-wordmark='hatadint']{font-family:'Righteous',system-ui,sans-serif;font-weight:400;font-synthesis:none;letter-spacing:.01em}
 /* Dark mode overrides */
 .htk-root[data-mode="dark"] .htk-danger{color:#ffa0b0}
 .htk-root[data-mode="dark"] .htk-cal-wk-d.sun{color:#ffa0b0}

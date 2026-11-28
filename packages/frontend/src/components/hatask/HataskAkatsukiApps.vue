@@ -53,7 +53,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
-import { Activity, BookOpen, BookOpenCheck, CalendarDays, ChefHat, ChevronLeft, ChevronRight, Flag, Flower2, Gamepad2, MessageSquareWarning, Newspaper, Palette, PanelLeft, Pause, Play, ScanFace, SlidersHorizontal, Smile, Soup, SquareCheckBig, Trophy, Wrench } from '@lucide/vue';
+import { Activity, BookOpen, CalendarDays, ChefHat, ChevronLeft, ChevronRight, Flag, Flower2, Gamepad2, MessageSquareWarning, Newspaper, Palette, PanelLeft, Pause, Play, ScanFace, SlidersHorizontal, Smile, Soup, SquareCheckBig, Trophy, Wrench } from '@lucide/vue';
 import type { Component } from 'vue';
 import { i18n } from '@/i18n.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';
@@ -102,7 +102,6 @@ const toolApps: readonly AppItem[] = [
 	{ id: 'earthquake', label: copy.appEarthquake, icon: Activity, description: copy.appEarthquakeDescription },
 	{ id: 'mascot', label: copy.appMascot, icon: Smile, description: copy.appMascotDescription },
 	{ id: 'games', label: copy.appGames, icon: Gamepad2, description: copy.appGamesDescription },
-	{ id: 'intro', label: 'HataIntro', icon: BookOpenCheck, brand: true, description: copy.appIntroDescription },
 	{ id: 'whatsnew', label: copy.appWhatsNew, icon: Newspaper, description: copy.appWhatsNewDescription },
 	{ id: 'hatasettings', label: copy.appHataskeySettings, icon: Flag, description: copy.appHataskeySettingsDescription },
 ];
@@ -113,7 +112,7 @@ const groupSpecs = [
 	{ id: 'records', label: copy.groupRecords, icon: MessageSquareWarning, apps: ['feed', 'hatady'] },
 	{ id: 'information', label: copy.groupInformation, icon: Activity, apps: ['earthquake'] },
 	{ id: 'play', label: copy.groupPlay, icon: Gamepad2, apps: ['mascot', 'games'] },
-	{ id: 'settings', label: copy.groupSettings, icon: SlidersHorizontal, apps: ['studio', 'intro', 'whatsnew', 'hatasettings'] },
+	{ id: 'settings', label: copy.groupSettings, icon: SlidersHorizontal, apps: ['studio', 'whatsnew', 'hatasettings'] },
 ];
 const groups = computed(() => props.kind === 'hatask'
 	? [{ id: 'hatask', label: '', icon: null, apps: hataskApps }]
@@ -129,7 +128,6 @@ const features = computed<Feature[]>(() => props.kind === 'hatask' ? [
 	{ id: 'analyze', label: copy.appAnalyze, icon: ScanFace, kicker: copy.featureAnalyzeKicker, lines: [copy.featureAnalyzeLine, copy.featureAnalyzeNext], tone: 'accent', brand: true },
 	{ id: 'hatady', label: 'Hatady', icon: BookOpen, kicker: copy.featureHatadyKicker, lines: [copy.featureHatadyLine, copy.featureHatadyNext], tone: 'ink', brand: true },
 	{ id: 'studio', label: 'HataSideStudio', icon: PanelLeft, kicker: copy.featureStudioKicker, lines: [copy.featureStudioLine, copy.featureStudioNext], tone: 'ink', brand: true },
-	{ id: 'intro', label: 'HataIntro', icon: BookOpenCheck, kicker: copy.featureIntroKicker, lines: [copy.featureIntroLine, copy.featureIntroNext], tone: 'accent2', brand: true },
 ]);
 
 const rootEl = ref<HTMLElement | null>(null);

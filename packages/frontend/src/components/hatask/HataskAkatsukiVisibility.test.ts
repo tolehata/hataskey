@@ -52,7 +52,8 @@ function attribute(node: ElementNode, name: string): string | undefined {
 }
 
 function tabNode(tab: typeof tabs[number]): ElementNode {
-	const matches = elements(parsed.descriptor.template?.ast?.children ?? []).filter(node => node.props.some(prop => prop.type === 7 && prop.name === 'if' && prop.exp?.type === 4 && prop.exp.content.replace(/\s/gu, '') === `activeTab==='${tab}'||captureKind==='${tab}'`));
+	const matches = elements(parsed.descriptor.template?.ast?.children ?? []).filter(node => node.props.some(prop => prop.type === 7 && prop.name === 'if' && prop.exp?.type === 4 && [`activeTab==='${tab}'||captureKind==='${tab}'`, `activeTab==='${tab}'||(captureKind==='${tab}'&&plannerTheme!=='look')`].includes(prop.exp.content.replace(/\s/gu, ''))));
+	// 2026-11-21: 新しいデザインでは、カレンダーと ToDo の画面は作成の面へ移さない（作成欄だけを移す）。ほかの画面（お庭）は今までどおり
 	expect(matches, `${tab} の実テンプレート分岐`).toHaveLength(1);
 	expect(attribute(matches[0], 'class')).toContain('htk-tabpage');
 	return matches[0];
@@ -369,6 +370,9 @@ describe('暁のメニュー・カプセルケース・検索開閉の CSS 契�
 		expect(declarations('.hak-search-disclosure-clip').get('overflow')).toBe('hidden');
 		expect(declarations('.hak-search-results').get('transform')).toBe('translateY(-12px)');
 		expect(declarations('.hak-search-disclosure[data-open=true] .hak-search-results').get('transform')).toBe('translateY(0)');
-		expect(declarations('.htk-akatsuki-layout[data-motion=off] *').get('transition')).toBe('none');
+		// 動きオフでは検索の開閉も止める。アプリのロゴ（data-hata-app-logo）は自前で動きを扱うので除く（2026-10-03 の統合ホームで追加された例外）
+		const motionOff = declarations('.htk-akatsuki-layout[data-motion=off] *:not([data-hata-app-logo], [data-hata-app-logo] *)');
+		expect(motionOff.get('transition')).toBe('none');
+		expect(motionOff.get('animation')).toBe('none');
 	});
 });

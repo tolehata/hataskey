@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick, reactive } from 'vue';
+import { createApp, h, nextTick, provide, reactive, ref } from 'vue';
 
 const api = vi.hoisted(() => vi.fn());
 const device = vi.hoisted(() => new Map<string, string>());
@@ -18,8 +18,25 @@ vi.mock('@/i.js', () => ({ $i: { id: 'me', bannerUrl: 'https://example.invalid/b
 vi.mock('@/utility/mascot-store.js', async () => { const { ref: vueRef } = await import('vue'); return { currentExpression: vueRef(null), expressionDisplayUrl: () => '', loadMascot: vi.fn(async () => {}) }; });
 vi.mock('@/components/HataFeatureIcon.vue', () => ({ default: { props: ['feature', 'size', 'mode'], render(this: { feature: string; mode: string }) { return h('i', { 'data-feature': this.feature, 'data-mode': this.mode }); } } }));
 vi.mock('@/components/hatask/HataskFlowerImage.vue', () => ({ default: { render: () => h('i', { 'data-flower': '' }) } }));
+// 段階①b：シェルの中の PC で足すカード。中身はそれぞれの部品とシェルのテストで見る。
+const osMocks = vi.hoisted(() => ({ popup: vi.fn(() => ({ dispose: () => {} })) }));
+vi.mock('@/os.js', () => ({ registerPostFormInterceptor: vi.fn(() => () => {}), popup: osMocks.popup }));
+vi.mock('@/components/hataskey3/hk3-state.js', () => ({ hk3CanAdoptPostForm: () => true }));
+vi.mock('@/components/hatagoes/HatagoesTimelineCard.vue', () => ({ default: { setup: (_: unknown, { expose }: { expose: (value: object) => void }) => { expose({ adopt: () => false }); return () => h('div', { 'data-timeline-card': '' }); } } }));
+vi.mock('@/components/hatagoes/HatagoesTodayWindow.vue', () => ({ default: { props: ['theme', 'layout', 'carousel'], emits: ['navigate'], setup: (_: unknown, { slots }: { slots: { default?: () => unknown } }) => () => h('section', { 'data-today-window': '' }, slots.default?.() as never) } }));
+// 旗鯖fork(2026-11-27): 日付カードの背景の季節の木は、描かずに目印だけ（草原は本物を描く）
+vi.mock('@/components/MkSeasonalTree.vue', () => ({ default: { props: ['fit', 'animated', 'showCaption'], render: () => h('figure', { 'data-seasonal-tree': '' }) } }));
+vi.mock('@/components/hatask/HataskHomeWidgets.vue', () => ({ default: { props: ['layout', 'save'], render(this: { layout: { widgets: string[] } }) { return this.layout.widgets.length ? h('div', { 'data-home-widgets': '', 'data-widgets': this.layout.widgets.join(',') }) : null; } } }));
+vi.mock('@/components/hatask/HataskHomeExtra.vue', () => ({ default: { props: ['kind', 'active'], render(this: { kind: string; active: boolean }) { return h('div', { 'data-home-extra': this.kind, 'data-active': String(this.active) }); } } }));
 import HataskNewHome from './HataskNewHome.vue';
+import HataskDogGame from '@/components/hatask/dog-game/HataskDogGame.vue';
 import type { HataskNewHomeActions, HtnTodo } from '@/utility/hatask-new-home.js';
+import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+import { getHatagoesScreen } from '@/utility/hatagoes-catalog.js';
+import { defaultHataskHomeLayout, swapHataskHomeColumns } from '@/utility/hatask-home-layout.js';
+import { hataTodayBackdrop } from '@/utility/hata-today-window.js';
+import type { HataskHomeCardId, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 
 const now = new Date(2026, 10, 15, 14, 1);
 const today = '2026-11-15';
@@ -55,7 +72,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
 		quakes: [{ time: '2026/11/15 13:42:10', earthquake: { time: '2026/11/15 13:42:00', maxScale: 20, hypocenter: { name: '千葉県北西部', magnitude: 3.8 } } }],
 		counts: { calendar: 2, todo: 2, meal: 1, feedback: 3 },
 		countsKnown: true,
-		tools: ['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'intro', 'whatsnew'],
+		tools: ['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'whatsnew'],
 		undoCount: 0,
 		...overrides,
 	});
@@ -84,9 +101,231 @@ async function mount(props: ReturnType<typeof baseProps>) {
 const text = (root: Element, selector: string) => [...root.querySelectorAll(selector)].map(el => el.textContent?.replace(/\s+/g, ' ').trim());
 const button = (root: Element, label: string) => [...root.querySelectorAll<HTMLButtonElement>('button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)!;
 
+describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', () => {
+	function shellHost() {
+		const launcher = ['hatask.cal', 'hatask.recipe', 'hatady.records', 'hatask.earthquake', 'hatask.apps', 'hatask.emotion-analysis', 'hatask.mascot', 'hatask.side-studio'].map(id => getHatagoesScreen(id)!) as HatagoesCatalogEntry[];
+		return {
+			active: ref(true), register: vi.fn(() => () => {}), changed: vi.fn(), launcherApps: ref(launcher), openLauncherScreen: vi.fn(), openAllApps: vi.fn(),
+			home: { navigate: vi.fn(), create: vi.fn(), notifications: vi.fn() },
+		};
+	}
+
+	async function mountInShell(props: ReturnType<typeof baseProps>, host: ReturnType<typeof shellHost>) {
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ setup: () => { provide(HATA_GOES_HOST, host as never); return () => h(HataskNewHome, props as never); } });
+		app.mount(target);
+		cleanup = () => { app.unmount(); target.remove(); };
+		await flush();
+		return target;
+	}
+
+	test('becomes the five-column merged home with the carousel, quick apps, Frequent and the HataGoes cards', async () => {
+		const host = shellHost();
+		const props = baseProps();
+		const root = await mountInShell(props, host);
+		expect([...root.querySelectorAll('section[aria-label]')].map(el => el.getAttribute('aria-label'))).toEqual(['Today', '今日の時間割', 'Hatask ToDo', 'きろく', '通知とタイムライン']);
+		expect(root.querySelector('[data-cols]')?.getAttribute('data-cols')).toBe('5');
+		// 2026-11-18：シェルの中の PC は画面の高さに収める（data-fit）。シェルの外の旧 PC ホームは今までどおり
+		expect(root.querySelector('.hg-new-home')?.hasAttribute('data-fit')).toBe(true);
+		// 日付カードはカルーセルの1枚目
+		expect(root.querySelector('[data-today-window] [data-in-window="true"]')?.textContent).toContain('11.15');
+		const quick = root.querySelector<HTMLElement>('nav[aria-label="Hatask のアプリ"]')!;
+		// 件数の丸はアイコンの右上（文字の並びではアイコン側が先）
+		expect(text(quick, 'button')).toEqual(['2カレンダー', '2ToDo', '1ごはん', 'きもち', 'おはな']);
+		button(quick, '2カレンダー').click();
+		expect(props.actions.openApp).toHaveBeenCalledWith('cal');
+		// Frequent はよく使う順の5つ。定番5アプリと Hatask の入口は除く
+		const frequent = [...root.querySelectorAll('h2')].find(el => el.textContent === 'Frequent')!.closest('div')!.parentElement!;
+		const tiles = [...frequent.querySelectorAll<HTMLButtonElement>('button[title]')];
+		expect(tiles.map(el => el.title)).toEqual(['hatask.recipe', 'hatady.records', 'hatask.earthquake', 'hatask.emotion-analysis', 'hatask.mascot'].map(id => getHatagoesScreen(id)!.label));
+		tiles[1].click();
+		expect(host.openLauncherScreen).toHaveBeenCalledWith('hatady.records');
+		button(frequent, 'ALL').click();
+		expect(host.openAllApps).toHaveBeenCalledOnce();
+		// 旧 PC の Hatask App / Hataskey App の切り替えは無い
+		expect(root.querySelector('[aria-label="アプリの種類"]')).toBeNull();
+		// 段階④：Server Support の欄は HataFeed の下
+		expect([...root.querySelectorAll('[data-home-extra]')].map(el => el.getAttribute('data-home-extra'))).toEqual(['feed', 'support', 'login', 'reading', 'notices']);
+		expect([...root.querySelectorAll('[data-home-extra]')].every(el => el.getAttribute('data-active') === 'true')).toBe(true);
+		expect(root.querySelector('section[aria-label="Hatask ToDo"] [data-home-extra="feed"]')).not.toBeNull();
+		expect(root.querySelector('section[aria-label="通知とタイムライン"] [data-timeline-card]')).not.toBeNull();
+		host.active.value = false;
+		await flush();
+		expect(root.querySelector('[data-home-extra="notices"]')?.getAttribute('data-active')).toBe('false');
+	});
+
+	// 段階②：シェルの中のスマホの Today は、キャンバス MergedMobile の並びの1列（PC と同じだけのことが分かる）。
+	test('lays out the phone Today in the canvas order inside the shell', async () => {
+		const host = shellHost();
+		const props = baseProps({ layout: 'mobile' });
+		const root = await mountInShell(props, host);
+		const stack = root.querySelector<HTMLElement>('[data-shell-mobile]')!;
+		expect(stack).not.toBeNull();
+		expect(root.querySelector('section[aria-label]')).toBeNull();
+		expect(stack.firstElementChild?.firstElementChild?.hasAttribute('data-today-window')).toBe(true);
+		expect(text(stack, 'h2')).toEqual(['Weekly Feeling', 'Meal1', 'Invitations1', 'Next Task', 'This Week', "Today's Plan2", 'Focus', 'Hatask ToDo2', 'Flowers', 'Hataskey App6']);
+		expect([...stack.querySelectorAll('[data-home-extra]')].map(el => el.getAttribute('data-home-extra'))).toEqual(['login', 'reading', 'support', 'feed', 'notices']);
+		expect(text(stack.querySelector('nav[aria-label="Hatask のアプリ"]')!, 'button')).toEqual(['2カレンダー', '2ToDo', '1ごはん', 'きもち', 'おはな']);
+		expect(stack.querySelector('[aria-label="地震・津波の情報をひらく"]')).not.toBeNull();
+		expect(text(stack, 'button[data-state]').map(value => value?.replace(/\s/g, ''))).toEqual(['09:00朝のさんぽ', '15:30歯医者']);
+		button(stack, 'ToDoを足す').click();
+		expect(host.home.create).toHaveBeenCalledWith('hatask', 'todo');
+		expect(stack.querySelector('[role="timer"]')?.textContent).toBe('25:00');
+	});
+
+	// 段階③：デッキ UI の窓の中は、キャンバス MergedDeck の2列。通知とタイムライン（後ろの列で見えている）と、カレンダー・This Week は出さない。
+	test('becomes the two-column deck home inside a deck window', async () => {
+		const host = { ...shellHost(), windowed: ref(true) };
+		const props = baseProps();
+		const root = await mountInShell(props, host as never);
+		const deck = root.querySelector<HTMLElement>('[data-shell-deck]')!;
+		expect(deck).not.toBeNull();
+		expect(root.querySelector('[data-cols]')).toBeNull();
+		const columns = [...deck.children];
+		expect(columns).toHaveLength(2);
+		expect(text(columns[0], 'h2')).toEqual(['Now Feeling', 'Meal1', 'Flowers']);
+		expect(text(columns[1], 'h2')).toEqual(['Hatask ToDo2', 'Next Task', 'Invitations1', "Today's Plan2", 'Focus', 'Frequent']);
+		expect(columns[0].firstElementChild?.hasAttribute('data-today-window')).toBe(true);
+		expect([...deck.querySelectorAll('[data-home-extra]')].map(el => el.getAttribute('data-home-extra'))).toEqual(['login', 'reading', 'feed', 'support']);
+		expect(deck.querySelector('[data-timeline-card]')).toBeNull();
+		expect(deck.querySelector('[aria-label="地震・津波の情報をひらく"]')).not.toBeNull();
+		button(deck, 'きもちをとてもいいで記録').click();
+		await flush();
+		expect(props.actions.recordMood).toHaveBeenCalledWith(5, '');
+	});
+
+	// 段階⑥：ホームの配置（表示・非表示・列の並び・並べ替え中）。保存はシェルに任せ、ここは新しい値を渡すだけ
+	test('hides cards, orders the five columns and swaps columns while editing', async () => {
+		const layout = ref({ ...defaultHataskHomeLayout(), hidden: ['meal', 'timeline', 'support'] as HataskHomeCardId[] });
+		const editing = ref(false);
+		const saveHomeLayout = vi.fn(async (next: HataskHomeLayout) => { layout.value = next; });
+		const endHomeEdit = vi.fn();
+		const host = { ...shellHost(), homeLayout: layout, saveHomeLayout, homeEditing: editing, endHomeEdit };
+		const root = await mountInShell(baseProps(), host as never);
+		expect(text(root, 'h2')).not.toContain('Meal1');
+		expect(root.querySelector('[data-timeline-card]')).toBeNull();
+		expect([...root.querySelectorAll('[data-home-extra]')].map(el => el.getAttribute('data-home-extra'))).toEqual(['feed', 'login', 'reading', 'notices']);
+		// 陽性対照：表示に戻すと出る
+		layout.value = { ...layout.value, hidden: [] };
+		await flush();
+		expect(text(root, 'h2')).toContain('Meal1');
+		expect(root.querySelector('[data-timeline-card]')).not.toBeNull();
+		layout.value = swapHataskHomeColumns(layout.value, 'today', 'social');
+		await flush();
+		expect([...root.querySelectorAll('section[aria-label]')].map(el => el.getAttribute('aria-label'))).toEqual(['通知とタイムライン', '今日の時間割', 'Hatask ToDo', 'きろく', 'Today']);
+		expect(root.querySelector('[data-editing]')).toBeNull();
+		editing.value = true;
+		await flush();
+		expect(root.querySelector('[data-editing]')).not.toBeNull();
+		expect(root.textContent).toContain('並べ替え中：カラムをドラッグして入れ替えます');
+		button(root, "Today's Planを左へ").click();
+		expect(saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ columns: ['plan', 'social', 'todo', 'kiroku', 'today'] }));
+		await flush();
+		expect(button(root, "Today's Planを左へ").disabled).toBe(true);
+		// ドラッグ：「きろく」を「今日の時間割」に落とすと入れ替わる
+		const sections = () => [...root.querySelectorAll<HTMLElement>('section[aria-label]')];
+		const from = sections().find(el => el.getAttribute('aria-label') === 'きろく')!;
+		const to = sections().find(el => el.getAttribute('aria-label') === '今日の時間割')!;
+		expect(from.getAttribute('draggable')).toBe('true');
+		from.dispatchEvent(new Event('dragstart', { bubbles: true }));
+		to.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+		to.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true }));
+		expect(saveHomeLayout).toHaveBeenLastCalledWith(expect.objectContaining({ columns: ['kiroku', 'social', 'todo', 'plan', 'today'] }));
+		button(root, '完了').click();
+		expect(endHomeEdit).toHaveBeenCalledOnce();
+	});
+
+	// 2026-11-26 利用者の指摘：予定が無いときは「今日はまっさら。」を Today's Plan の見出しの右に1行で出す（下の段に置かない）
+	test('an empty Today\'s Plan card says 今日はまっさら。 on the heading line', async () => {
+		const host = shellHost();
+		const root = await mountInShell(baseProps({ layout: 'mobile', events: [] }), host);
+		const title = [...root.querySelectorAll('h2')].find(h2 => h2.textContent?.startsWith('Today\'s Plan'))!;
+		const head = title.parentElement!;
+		expect(head.querySelector('[data-plan-empty-text]')?.textContent).toBe('今日はまっさら。');
+		expect(title.nextElementSibling?.hasAttribute('data-plan-empty-text')).toBe(true);
+		const card = head.parentElement!;
+		expect(card.hasAttribute('data-plan-empty')).toBe(true);
+		expect([...card.children].filter(child => child !== head && child.textContent?.includes('今日はまっさら。'))).toHaveLength(0);
+	});
+
+	test('shows the dog for empty ToDo, Meal and Next Task, and the Meal ＋ opens the meal record', async () => {
+		const host = shellHost();
+		const root = await mountInShell(baseProps({ todos: [], meals: [], events: [] }), host);
+		expect(text(root, '[data-home-empty]')).toEqual(['Nothing to do', 'Nothing eaten yet']);
+		expect(root.querySelector('[data-home-empty] .ti-dog')).not.toBeNull();
+		// 旗鯖fork(2026-11-19 利用者の指示): Next Task に予定が無いときは、文字の代わりに走り回る犬（読み上げは「次の予定はありません」）
+		expect(root.textContent).not.toContain('Nothing next');
+		expect(root.querySelector('[data-next-dog]')?.getAttribute('aria-label')).toBe('次の予定はありません');
+		button(root, 'ごはんを記録する').click();
+		expect(host.home.create).toHaveBeenCalledWith('hatask', 'meal');
+	});
+
+	// 2026-11-26 設計 docs/superpowers/specs/2026-11-26-hatask-dog-game-design.md：PC の犬を押すと隠しゲームの遊び場を開く。スマホの犬は押しても何も起きない
+	test('the PC dog opens the hidden dog game on its own home; the phone dog does not', async () => {
+		vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('pointer: fine'), media: query, addEventListener() {}, removeEventListener() {} }));
+		// このファイルは動きを切った設定（animation: false）で動かしているので、この試験だけ動きありにする（切っていると犬は「また今度ね」）
+		const settings = (await import('@/preferences.js')).prefer.s as { animation: boolean };
+		const animationBefore = settings.animation;
+		settings.animation = true;
+		try {
+			osMocks.popup.mockClear();
+			const root = await mountInShell(baseProps({ events: [] }), shellHost());
+			const dog = root.querySelector<HTMLElement>('[data-next-dog]')!;
+			dog.click();
+			expect(osMocks.popup).toHaveBeenCalledTimes(1);
+			expect(osMocks.popup).toHaveBeenCalledWith(HataskDogGame, expect.objectContaining({ home: dog.closest('.hg-new-home'), origin: { x: expect.any(Number), y: expect.any(Number) } }), expect.objectContaining({ closed: expect.any(Function) }));
+			osMocks.popup.mockClear();
+			const phone = await mountInShell(baseProps({ layout: 'mobile', events: [] }), shellHost());
+			phone.querySelector<HTMLElement>('[data-shell-mobile] [data-next-dog]')!.click();
+			expect(osMocks.popup).not.toHaveBeenCalled();
+		} finally {
+			settings.animation = animationBefore;
+			vi.unstubAllGlobals();
+		}
+	});
+
+	test('the phone Today also shows the dog, the widgets and hides cards', async () => {
+		const layout = ref({ ...defaultHataskHomeLayout(), hidden: ['flowers'] as HataskHomeCardId[] });
+		const host = { ...shellHost(), homeLayout: layout, saveHomeLayout: vi.fn(async () => {}) };
+		const root = await mountInShell(baseProps({ layout: 'mobile', todos: [], moods: [], events: [] }), host as never);
+		const stack = root.querySelector<HTMLElement>('[data-shell-mobile]')!;
+		expect(text(stack, '[data-home-empty]')).toEqual(['Nothing felt yet', 'Nothing to do']);
+		expect(stack.querySelector('[data-next-dog]')).not.toBeNull();
+		expect(stack.querySelector('[data-home-widgets]')?.getAttribute('data-widgets')).toBe('digitalClock,memo');
+		expect(text(stack, 'h2')).not.toContain('Flowers');
+		expect(stack.querySelector('[data-home-extra="reading"]')).not.toBeNull(); // 組の片方（Hatady）は残る
+	});
+
+	test('the Focus gear changes the length and a finished focus asks to record it in Hatady', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		vi.setSystemTime(now);
+		const host = shellHost();
+		const root = await mountInShell(baseProps(), host);
+		const focus = root.querySelector<HTMLElement>('section[aria-label="今日の時間割"]')!;
+		expect(focus.querySelector('[aria-label="集中する時間"]')).toBeNull();
+		button(focus, '集中する時間を変える').click();
+		await flush();
+		button(focus, '15分').click();
+		await flush();
+		expect(focus.querySelector('[role="timer"]')?.textContent).toBe('15:00');
+		button(focus, 'Start').click();
+		await flush();
+		expect(button(focus, '25分').disabled).toBe(true); // 動いているあいだは変えられない
+		vi.advanceTimersByTime(15 * 60_000 + 1_000);
+		await flush();
+		expect(focus.textContent).toContain('15分の集中、おつかれさま。');
+		button(focus, '記録する').click();
+		await flush();
+		expect(host.home.create).toHaveBeenCalledWith('hatady', 'activity');
+		expect(focus.textContent).not.toContain('おつかれさま');
+	});
+});
+
 describe('Hatask new home (PC)', () => {
 	test('four columns like the canvas, painted with the new theme', async () => {
 		const root = await mount(baseProps());
+		expect(root.querySelector('.hg-new-home')?.hasAttribute('data-fit')).toBe(false);
 		expect([...root.querySelectorAll('section[aria-label]')].map(el => el.getAttribute('aria-label'))).toEqual(['Today', '今日の時間割', 'Hatask ToDo', 'きろく']);
 		const style = root.querySelector<HTMLElement>('.hg-new-home')!.getAttribute('style') ?? '';
 		expect(style).toContain('--hl-bg: #0E1117');
@@ -96,8 +335,34 @@ describe('Hatask new home (PC)', () => {
 		expect(root.textContent).toContain('15:30 歯医者');
 		expect(root.textContent).toContain('1h 29m');
 		expect(text(root, 'h2')).toEqual(expect.arrayContaining(['November', 'This Week', "Today's Plan2", 'Invitations1', 'Focus', 'Hatask ToDo2', 'Now Feeling', 'Flowers', 'Meal1']));
-		expect(root.querySelector<HTMLImageElement>('img')?.getAttribute('src')).toBe('https://example.invalid/banner.webp');
+		// 2026-11-27：日付カードの背景はバナー画像ではなく、草原か季節の木。暗いテーマ（night）はいつも季節の木
+		expect(root.querySelector('img[src="https://example.invalid/banner.webp"]')).toBeNull();
+		expect(root.querySelector('section[aria-label="Today"] [data-seasonal-tree]')).not.toBeNull();
+		expect(root.querySelector('[data-today-meadow]')).toBeNull();
 		expect(root.querySelector('[role="timer"]')?.textContent).toBe('25:00');
+	});
+
+	// 旗鯖fork(2026-11-27 利用者の指示): 明るいテーマでは、草原と季節の木を日替わりで出す
+	test('the date card shows the meadow or the seasonal tree by the day, the meadow only on light themes', async () => {
+		const day = (offset: number) => new Date(2026, 10, 15 + offset, 14, 1);
+		const offsets = Array.from({ length: 30 }, (_, i) => i);
+		const meadowDay = day(offsets.find(i => hataTodayBackdrop(day(i), true) === 'meadow')!);
+		const treeDay = day(offsets.find(i => hataTodayBackdrop(day(i), true) === 'tree')!);
+		const props = baseProps({ theme: 'sprout', now: meadowDay });
+		const root = await mount(props);
+		const card = root.querySelector('section[aria-label="Today"]')!;
+		expect(card.querySelector('[data-today-meadow]')).not.toBeNull();
+		expect(card.querySelector('[data-seasonal-tree]')).toBeNull();
+		props.now = treeDay;
+		await flush();
+		expect(card.querySelector('[data-today-meadow]')).toBeNull();
+		expect(card.querySelector('[data-seasonal-tree]')).not.toBeNull();
+		// 草原の日でも、暗いテーマなら季節の木
+		props.now = meadowDay;
+		props.theme = 'firefly';
+		await flush();
+		expect(card.querySelector('[data-today-meadow]')).toBeNull();
+		expect(card.querySelector('[data-seasonal-tree]')).not.toBeNull();
 	});
 
 	test('the date card offers the ＋ when nothing is planned', async () => {
@@ -136,7 +401,7 @@ describe('Hatask new home (PC)', () => {
 		expect(root.querySelector('[data-feature="settings"]')?.getAttribute('data-mode')).toBe('theme');
 		button(root, 'Hataskey App').click();
 		await flush();
-		expect(labels()).toEqual(['3HataFeed', 'Hatady', 'HATAlyze', 'HataSideStudio', '地震・津波', 'HataIntro', '更新内容']);
+		expect(labels()).toEqual(['3HataFeed', 'Hatady', 'HATAlyze', 'HataSideStudio', '地震・津波', '更新内容']);
 		button(root, 'HATAlyze').click();
 		expect(props.actions.openApp).toHaveBeenCalledWith('analyze');
 		props.countsKnown = false;
@@ -276,7 +541,7 @@ describe('Hatask new home (PC)', () => {
 describe('Hatask new home (phone)', () => {
 	test('one column in the canvas order, without the PC-only cards', async () => {
 		const root = await mount(baseProps({ layout: 'mobile' }));
-		expect(text(root, 'h2')).toEqual(['Next Task', 'Invitations1', 'Hatask App', 'Hatask ToDo2', 'Now Feeling', 'Flowers', 'Meal', 'Hataskey App7']);
+		expect(text(root, 'h2')).toEqual(['Next Task', 'Invitations1', 'Hatask App', 'Hatask ToDo2', 'Now Feeling', 'Flowers', 'Meal', 'Hataskey App6']);
 		expect(root.querySelector('[aria-label="今週"]')).not.toBeNull();
 		expect(root.querySelector('[aria-label="地震・津波の情報をひらく"]')).not.toBeNull();
 		expect(root.querySelector('[role="timer"]')).toBeNull();

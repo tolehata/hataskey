@@ -10,7 +10,7 @@ import { parse } from '@vue/compiler-sfc';
 import * as ts from 'typescript';
 import { computed, effectScope, nextTick, ref, watch } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { hatagoesUrl, isHatagoesIntroPath } from './hatagoes-navigation.js';
+import { hatagoesUrl } from './hatagoes-navigation.js';
 
 function source(path: string): string { return readFileSync(resolve(process.cwd(), path), 'utf8'); }
 
@@ -154,116 +154,6 @@ describe('Hataskの明示終了と従来の戻る操作', () => {
 	});
 });
 
-describe('HataIntroのアプリ入口と現在のルーターへの接続', () => {
-	test.each([false, true])('暁と旧テーマでは重複入口を外し、HataIntroをcleanup後に現在の画面で開く（window=%s）', inWindow => {
-		const operations: string[] = [];
-		const mainRouter = { push: vi.fn((path: string) => { operations.push(`push:${path}`); }) };
-		const windowRouter = { push: vi.fn((path: string) => { operations.push(`push:${path}`); }) };
-		const currentRouter = inWindow ? windowRouter : mainRouter;
-		const closePageWindow = vi.fn();
-		const activeTab = { value: 'home' };
-		const launchers = evaluate<{
-			homeApps: { value: Array<{ id: string; label: string; short: string; fn: () => void }> };
-			openAkatsukiApp: (id: string) => void;
-		}>([
-					`const ${declaration(page, 'routeRouter').getText(page)};`,
-					functionNode(page, 'openHataIntro').getText(page),
-					functionNode(page, 'openAkatsukiApp').getText(page),
-					`const ${declaration(page, 'homeApps').getText(page)};`,
-					'({ homeApps, openAkatsukiApp });',
-				].join('\n'), {
-					useRouter: () => currentRouter,
-					mainRouter,
-					closePageWindow,
-					cleanupHataskState: () => { operations.push('cleanup'); },
-					computed: <T>(getter: () => T) => ({ value: getter() }),
-					copy: {},
-					emotionCopy: { title: 'HATAlyze' },
-					tabs: { value: [{ id: 'home' }] },
-					activeTab,
-					canAccessHataFeed: { value: false },
-					canUseMascot: { value: false },
-					trackAkatsukiTool: (id: string) => { operations.push(`track:${id}`); },
-					...Object.fromEntries([
-						'openHataskSettings', 'openDrawingTool', 'openHataCard', 'openHataSideStudio',
-						'openHataWhatsNew', 'openHataSettings', 'openHatalyze', 'openHataFeed',
-						'openHatady', 'openEarthquake', 'goToMascotSettings',
-					].map(name => [name, vi.fn()])),
-				});
-		const intro = launchers.homeApps.value.find(app => app.id === 'intro');
-		if (!intro) throw new Error('Missing HataIntro app');
-		const hasGuide = (apps: { id: string }[]) => apps.some(app => app.id === 'guide');
-		expect(hasGuide([...launchers.homeApps.value, { id: 'guide' }])).toBe(true);
-		expect(hasGuide(launchers.homeApps.value)).toBe(false);
-		expect(intro.label).toBe('HataIntro');
-		expect(intro.short).toBe('HataIntro');
-		intro.fn();
-		expect(operations).toEqual(['cleanup', 'push:/hatask/intro']);
-		operations.splice(0);
-		launchers.openAkatsukiApp('intro');
-		expect(operations).toEqual(['track:intro', 'cleanup', 'push:/hatask/intro']);
-		operations.splice(0);
-		launchers.openAkatsukiApp('guide');
-		expect(operations).toEqual([]);
-		expect(activeTab.value).toBe('home');
-		expect(closePageWindow).not.toHaveBeenCalled();
-		expect(currentRouter.push).toHaveBeenCalledTimes(2);
-		expect((inWindow ? mainRouter : windowRouter).push).not.toHaveBeenCalled();
-	});
-
-	test('もっとのヘルプにある機能解説は、通常の内部リンクでHataIntroトップへ開く', () => {
-		function checkHelpLink(code: string): void {
-			const navbar = ts.createSourceFile('navbar.ts', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-			const links: Map<string, string>[] = [];
-
-			function visit(node: ts.Node): void {
-				if (ts.isObjectLiteralExpression(node)) {
-					const properties = new Map(node.properties.flatMap<[string, string]>(property => ts.isPropertyAssignment(property) ? [[property.name.getText(navbar), property.initializer.getText(navbar)]] : []));
-					if (properties.get('text') === 'i18n.ts._hata._common.featureGuide') links.push(properties);
-				}
-				ts.forEachChild(node, visit);
-			}
-
-			visit(navbar);
-			expect(links).toHaveLength(1);
-			expect(Object.fromEntries(links[0])).toEqual({
-				type: '\'link\'', text: 'i18n.ts._hata._common.featureGuide', icon: '\'ti ti-book\'', to: '\'/hatask/intro\'',
-			});
-		}
-
-		const navbar = source('src/navbar.ts');
-		expect(() => checkHelpLink(navbar.replace('to: \'/hatask/intro\'', 'to: \'/hata-docs\''))).toThrow();
-		checkHelpLink(navbar);
-	});
-
-	test('統合ガイドもHatask配下は認証付き、旧機能解説URLは公開のまま保つ', () => {
-		const routes = ts.createSourceFile('router.definition.ts', source('src/router.definition.ts'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
-		const definitions: ts.ObjectLiteralExpression[] = [];
-
-		function visit(node: ts.Node): void {
-			if (ts.isObjectLiteralExpression(node)) definitions.push(node);
-			ts.forEachChild(node, visit);
-		}
-
-		visit(routes);
-
-		function properties(path: string): Map<string, string> {
-			const matching = definitions.filter(node => node.properties.some(property => ts.isPropertyAssignment(property)
-				&& property.name.getText(routes) === 'path'
-				&& ts.isStringLiteral(property.initializer) && property.initializer.text === path));
-			expect(matching).toHaveLength(1);
-			return new Map(matching[0].properties.flatMap<[string, string]>(property => ts.isPropertyAssignment(property) ? [[property.name.getText(routes), property.initializer.getText(routes)]] : []));
-		}
-
-		const intro = properties('/hatask/intro');
-		expect(intro.get('component')).toBe('page(() => import(\'@/pages/hata-intro.vue\'))');
-		expect(intro.get('loginRequired')).toBe('true');
-		const guide = properties('/hata-docs');
-		expect(guide.get('component')).toBe('page(() => import(\'@/pages/hata-docs.vue\'))');
-		expect(guide.get('loginRequired')).toBe('false');
-	});
-});
-
 function routeQueryWatch(): ts.ExpressionStatement {
 	const statement = page.statements.find(item => ts.isExpressionStatement(item)
 		&& ts.isCallExpression(item.expression) && item.expression.expression.getText(page) === 'watch'
@@ -299,7 +189,7 @@ function introReturnFixture(options: { inWindow?: boolean; theme?: string; tab?:
 	return { activeTab, settings, currentRouter, otherRouter };
 }
 
-describe('HataIntroからHatask Appへ戻るquery', () => {
+describe('Hatask Appへ戻るquery', () => {
 	test('即時query監視はsettings宣言後に置き、現在のルーター宣言の位置を変えない', () => {
 		const queryWatch = routeQueryWatch();
 		expect(queryWatch.getStart(page)).toBeGreaterThan(declaration(page, 'settings').getStart(page));
@@ -355,26 +245,20 @@ describe('HataIntroからHatask Appへ戻るquery', () => {
 });
 
 describe('MkPageWindowからの終了ハンドラー注入と閉鎖ライフサイクル', () => {
-	test('HataGoes内のIntroだけ外枠の戻るを隠し、同じwindowの画面切替で復帰する', () => {
+	// 旗鯖fork(2026-11-27): 機能紹介のガイドを撤去したので、ガイドの間だけ外枠の戻るを隠す分岐も外した
+	test('外枠の戻るは、同じwindowに前の画面があるときだけ出す', () => {
 		const currentRef = ref({ _parsedRoute: { fullPath: hatagoesUrl('/hatask?tab=todo') } });
 		const windowHistory = ref([{ path: '/hatagoes' }, { path: currentRef.value._parsedRoute.fullPath }]);
 		const back = vi.fn();
 		const buttons = evaluate<{ value: Array<{ onClick: () => void }> }>(`const ${declaration(frame, 'buttonsLeft').getText(frame)}; buttonsLeft;`, {
-			computed, windowRouter: { currentRef }, _history_: windowHistory, isHatagoesIntroPath, i18n: { ts: { goBack: '戻る' } }, back,
+			computed, windowRouter: { currentRef }, _history_: windowHistory, i18n: { ts: { goBack: '戻る' } }, back,
 		});
 		expect(buttons.value).toHaveLength(1);
-		for (const path of ['/hatask/intro?from=hataskapps#guide', '/hata-docs']) {
-			currentRef.value = { _parsedRoute: { fullPath: hatagoesUrl(path) } };
-			expect(buttons.value).toHaveLength(0);
-			currentRef.value = { _parsedRoute: { fullPath: hatagoesUrl('notifications') } };
-			expect(buttons.value).toHaveLength(1);
-		}
-		currentRef.value = { _parsedRoute: { fullPath: '/hatask/intro' } };
+		currentRef.value = { _parsedRoute: { fullPath: hatagoesUrl('notifications') } };
 		expect(buttons.value).toHaveLength(1);
 		buttons.value[0].onClick();
 		expect(back).toHaveBeenCalledOnce();
-		expect(windowHistory.value).toHaveLength(2);
-		windowHistory.value = [{ path: '/hatask/intro' }];
+		windowHistory.value = [{ path: '/hatagoes' }];
 		expect(buttons.value).toHaveLength(0);
 	});
 

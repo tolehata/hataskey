@@ -25,7 +25,7 @@ describe('Hatask deck window layout contract', () => {
 	test('PCのカレンダーは親の全列を使い、ハタキュToDoにも共通レイアウトを使う', () => {
 		const source = frontendSource('src/pages/hatask.vue');
 		expect(source).toContain('.htk-calendar-page > .htk-planner-shell{grid-column:1/-1;grid-row:1}');
-		const todo = source.match(/<div v-if="activeTab==='todo' \|\| captureKind === 'todo'"[^>]+>/u)?.[0];
+		const todo = source.match(/<div v-if="activeTab==='todo' \|\| \(captureKind === 'todo' && plannerTheme !== 'look'\)"[^>]+>/u)?.[0];
 		expect(todo).toContain('class="htk-tabpage htk-todo-page"');
 		const legacyGrid = /hk-panels|htk-panels/u;
 		expect(legacyGrid.test('<div class="hk-panels">')).toBe(true);
@@ -39,7 +39,8 @@ describe('Hatask deck window layout contract', () => {
 		expect(todo).toMatch(/\.mobileTabs\{[^}]*flex-wrap:wrap[^}]*border-radius:999px/u);
 		expect(todo).toContain('await popupMenu(');
 		expect(calendar).toContain('@container (max-width: 720px)');
-		expect(calendar).toContain('.filters button[data-active="false"] .filterText { display: none; }');
+		expect(calendar).toMatch(/\.root\[data-mobile-calendar='true'\] \{\s*\.header \{[^}]*\}\s*\.periodBar \{[^}]*flex-wrap: nowrap;/u);
+		expect(calendar).not.toMatch(/\.title \{[^}]*flex-basis: 100%/u);
 	});
 
 	test('きもち・ごはんは狭幅の従来配置を保ち、PCだけ見出しと入力を一体化する', () => {
@@ -63,7 +64,7 @@ describe('Hatask deck window layout contract', () => {
 
 	test('小窓では標準ページ見出しを重ねず、Hatask自身の幅で一列化する', () => {
 		const source = frontendSource('src/pages/hatask.vue');
-		expect(source).toContain('<PageWithHeader :hideHeader="true">');
+		expect(source).toContain('<component :is="embedded ? \'div\' : PageWithHeader" :hideHeader="true"');
 		expect(source).toContain('container-name:hatask-root');
 		expect(source).toMatch(/@container hatask-root \(max-width:900px\)\{[\s\S]*?\.htk-panels\{grid-template-columns:minmax\(0,1fr\)\}/u);
 		expect(frontendSource('src/components/hatask/HataskAkatsukiLayout.vue')).toContain('@container hatask-akatsuki (max-width: 599px)');

@@ -5,7 +5,7 @@
 
 export type HataskAkatsukiTab = 'home' | 'cal' | 'todo' | 'mood' | 'meal' | 'recipe' | 'garden' | 'support' | 'ranking' | 'hataskapps' | 'apps' | 'review';
 
-export type HataskAkatsukiHomeSectionId = 'tools' | 'intro' | 'calendar' | 'todo' | 'feedback' | 'meal';
+export type HataskAkatsukiHomeSectionId = 'tools' | 'calendar' | 'todo' | 'feedback' | 'meal';
 export type HataskAkatsukiFavoriteId = 'calendar' | 'todo' | 'meal' | 'flower';
 export interface HataskAkatsukiHomeSection {
 	id: HataskAkatsukiHomeSectionId;

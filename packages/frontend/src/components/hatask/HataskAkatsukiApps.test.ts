@@ -254,7 +254,7 @@ describe('HataskAkatsukiApps', () => {
 		const hataskRows = [...hatask.container.querySelectorAll('[data-app-layout="desktop"] [data-app-id]')];
 		const toolRows = [...tools.container.querySelectorAll('[data-app-layout="desktop"] [data-app-id]')];
 		expect(hataskRows).toHaveLength(8);
-		expect(toolRows).toHaveLength(10);
+		expect(toolRows).toHaveLength(9);
 		for (const row of [...hataskRows, ...toolRows]) expect(row.className).toBe(hataskRows[0].className);
 	});
 
@@ -314,46 +314,33 @@ describe('HataskAkatsukiApps', () => {
 		expect(open.mock.calls.map(args => args[0])).toEqual([...ids, ...ids, 'todo']);
 	});
 
-	test('Hataskey Appの両一覧は重複する機能解説を外し、HataIntroの書体・説明・起動通知を保つ', async () => {
-		const { container, props, open } = mountApps({ kind: 'tools' });
+	// 旗鯖fork(2026-11-27): 機能紹介のガイドは撤去した（一覧からの不在は 機能紹介の撤去の試験でも見る）
+	test('Hataskey Appの両一覧は重複する機能解説と、撤去したガイドを出さない', async () => {
+		const { container, props } = mountApps({ kind: 'tools' });
 		const control = window.document.createElement('div');
-		control.innerHTML = '<div data-app-layout="mobile"><article data-app-id="guide">Hataskey 機能解説</article></div><div data-app-layout="desktop"><article data-app-id="guide">Hataskey 機能解説</article></div>';
+		control.innerHTML = '<div data-app-layout="mobile"><article data-app-id="guide">Hataskey 機能解説</article></div><div data-app-layout="desktop"><article data-app-id="intro">ガイド</article></div>';
+		// 陽性対照：appIds は両方の並びから拾える
+		expect(appIds(control, 'mobile')).toContain('guide');
+		expect(appIds(control, 'desktop')).toContain('intro');
 		for (const layout of ['mobile', 'desktop'] as const) {
-			expect(appIds(control, layout)).toContain('guide');
 			expect(appIds(container, layout)).not.toContain('guide');
+			expect(appIds(container, layout)).not.toContain('intro');
 			expect(container.querySelector(`[data-app-layout="${layout}"]`)?.textContent).not.toContain('Hataskey 機能解説');
-			const row = container.querySelector(`[data-app-layout="${layout}"] [data-app-id="intro"]`);
-			const nameSelector = layout === 'mobile' ? '[class*=appName]' : 'strong';
-			const name = row?.querySelector(nameSelector);
-			const cardName = container.querySelector(`[data-app-layout="${layout}"] [data-app-id="analyze"] ${nameSelector}`);
-			expect(name?.textContent).toBe('HataIntro');
-			expect(name?.getAttribute('class')).toBe(cardName?.getAttribute('class'));
-			expect(row?.querySelector('p')?.textContent).toBe('画面の見方や操作手順を、図と一緒にひとつずつ確認できるはじめてガイド');
-			expect(row?.querySelector('button')?.getAttribute('aria-label')).toBe('HataIntroを開く');
-			row?.querySelector<HTMLButtonElement>('button')?.click();
 		}
-		expect(open.mock.calls.map(args => args[0])).toEqual(['intro', 'intro']);
-		expect(container.querySelector('[data-app-layout="desktop"] [data-app-id="intro"]')?.parentElement?.querySelector('h3')?.textContent).toBe('設定と案内');
 		expect(container.querySelector('[data-app-id="guide"]')).toBeNull();
 		props.kind = 'hatask';
 		await nextTick();
 		expect(container.querySelector('[data-app-id="intro"]')).toBeNull();
-		props.kind = 'tools';
-		await nextTick();
-		for (const layout of ['mobile', 'desktop'] as const) {
-			expect(appIds(container, layout).filter(id => id === 'intro')).toEqual(['intro']);
-			expect(appIds(container, layout)).not.toContain('guide');
-		}
 	});
 
-	test('HataIntroと既存のHataskey入口、4特集をPCの5分類へ配置する', () => {
+	test('既存のHataskey入口と3特集をPCの5分類へ配置する', () => {
 		const { container, open } = mountApps({ kind: 'tools' });
-		expect(appIds(container, 'mobile')).toEqual(['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'intro', 'whatsnew', 'hatasettings']);
-		expect(appIds(container, 'desktop')).toEqual(['analyze', 'feed', 'hatady', 'earthquake', 'mascot', 'games', 'studio', 'intro', 'whatsnew', 'hatasettings']);
+		expect(appIds(container, 'mobile')).toEqual(['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings']);
+		expect(appIds(container, 'desktop')).toEqual(['analyze', 'feed', 'hatady', 'earthquake', 'mascot', 'games', 'studio', 'whatsnew', 'hatasettings']);
 		expect(container.querySelectorAll('[data-app-layout="desktop"] h3')).toHaveLength(5);
-		expect([...container.querySelectorAll<HTMLElement>('[data-feature-id]')].map(item => item.dataset.featureId)).toEqual(['analyze', 'hatady', 'studio', 'intro']);
+		expect([...container.querySelectorAll<HTMLElement>('[data-feature-id]')].map(item => item.dataset.featureId)).toEqual(['analyze', 'hatady', 'studio']);
 		for (const button of container.querySelectorAll<HTMLButtonElement>('[data-feature-open]')) button.click();
-		expect(open.mock.calls.map(args => args[0])).toEqual(['analyze', 'hatady', 'studio', 'intro']);
+		expect(open.mock.calls.map(args => args[0])).toEqual(['analyze', 'hatady', 'studio']);
 		expect(container.textContent).toContain('映画・ゲーム・学びの記録');
 		expect(container.textContent).not.toContain('Hatadint');
 		expect(container.textContent).not.toContain('HataCardMaker');
@@ -366,17 +353,17 @@ describe('HataskAkatsukiApps', () => {
 		props.canAccessHataFeed = false;
 		props.canUseMascot = false;
 		await nextTick();
-		expect(appIds(container, 'mobile')).toHaveLength(8);
-		expect(appIds(container, 'desktop')).toHaveLength(8);
+		expect(appIds(container, 'mobile')).toHaveLength(7);
+		expect(appIds(container, 'desktop')).toHaveLength(7);
 		expect(container.querySelector('[data-app-id="feed"]')).toBeNull();
 		expect(container.querySelector('[data-app-id="mascot"]')).toBeNull();
-		expect(container.querySelectorAll('[data-app-id="intro"]')).toHaveLength(2);
+		expect(container.querySelectorAll('[data-app-id="studio"]')).toHaveLength(2);
 		expect(container.querySelector('[data-app-id="guide"]')).toBeNull();
 		props.canAccessHataFeed = true;
 		props.canUseMascot = true;
 		await nextTick();
-		expect(appIds(container, 'mobile')).toHaveLength(10);
-		expect(appIds(container, 'desktop')).toHaveLength(10);
+		expect(appIds(container, 'mobile')).toHaveLength(9);
+		expect(appIds(container, 'desktop')).toHaveLength(9);
 		expect(container.querySelector('[data-app-id="guide"]')).toBeNull();
 	});
 
@@ -437,7 +424,7 @@ describe('HataskAkatsukiApps', () => {
 		expect(controls.parentElement).toBe(feature);
 		expect(track.parentElement).toBe(feature);
 		expect(feature.querySelectorAll('[data-feature-controls]')).toHaveLength(1);
-		expect(buttons).toHaveLength(kind === 'hatask' ? 9 : 7);
+		expect(buttons).toHaveLength(kind === 'hatask' ? 9 : 6);
 		expect(track.contains(controls)).toBe(false);
 		expect(track.querySelector('[data-carousel-action]')).toBeNull();
 		expect(track.style.transform).toBe('translateX(-0%)');
@@ -583,7 +570,6 @@ describe('HataskAkatsukiApps', () => {
 			{ id: 'analyze', title: '自分の言葉から、気分の波を読む。', label: 'HATAlyze（感情分析）' },
 			{ id: 'hatady', title: '映画もゲームも、学びもひとつに。', label: 'Hatady' },
 			{ id: 'studio', title: 'いつもの道具を、使いやすい場所へ。', label: 'HataSideStudio' },
-			{ id: 'intro', title: 'はじめての操作を、図と一緒にたどる。', label: 'HataIntro' },
 		];
 		for (const item of expected) {
 			const slide = activeSlide(container);

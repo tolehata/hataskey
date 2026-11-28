@@ -26,7 +26,6 @@ export interface HataskAkatsukiSource {
 	moods: readonly MoodRow[];
 	meals: readonly MealRow[];
 	flower: { speciesId?: string; name: string; emoji: string; progress: number; remaining: string };
-	accountCreatedAt?: string | null;
 	loginDays: number;
 	loginRanking: number;
 	eyePhrase: string;
@@ -110,12 +109,6 @@ export function buildHataskAkatsukiModel(source: HataskAkatsukiSource): { model:
 	const sections: HataskAkatsukiHomeSection[] = [
 		{ id: 'tools', label: copy.tools, icon: 'ti ti-apps', summary: hasUsage ? apps[0]?.label ?? copy.openTools : copy.toolsIntro, reason: hasUsage ? copy.frequentTools : copy.startHere, priority: 40 + (hasUsage ? 12 : 0) },
 	];
-	const joinedAt = typeof source.accountCreatedAt === 'string' ? Date.parse(source.accountCreatedAt) : NaN;
-	const accountAge = now.getTime() - joinedAt;
-	if (Number.isFinite(accountAge) && accountAge >= 0 && accountAge <= 14 * 24 * 60 * 60 * 1000) sections.push({
-		id: 'intro', label: 'HataIntro', icon: 'ti ti-book', summary: copy.introSummary,
-		reason: copy.introReason, priority: 200,
-	});
 	if (settings.showEvents !== false) sections.push({
 		id: 'calendar', label: copy.events, icon: 'ti ti-calendar-event', count: known.planner ? todayEvents.length : undefined,
 		summary: known.planner ? nextEvent?.title ?? copy.noUpcoming : copy.eventsLoadFailed,

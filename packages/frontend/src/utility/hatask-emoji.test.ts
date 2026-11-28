@@ -54,7 +54,7 @@ describe('hataskEmojiSources', () => {
 
 	test.each([
 		'src/components/hatask/HataskAkatsukiLayout.vue',
-		'src/components/hatagoes/HatagoesHome.vue',
+		// 段階⑦：旧 HataGoes ホーム（HatagoesHome.vue）は撤去した
 	])('%s の花も画像で描画し、本文中の文字へ戻さない', file => {
 		const source = readFrontendFile(file);
 		// These shells also contain journal text; inspect the flower data only.

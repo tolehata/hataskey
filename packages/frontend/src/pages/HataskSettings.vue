@@ -10,7 +10,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 旗鯖fork: 設定画面の右ペインへ埋め込むときは、窓そのものを枠なしへ差し替える。
      ⚠️窓は position: fixed の重ね表示なので、CSSでペインの中へは収められない。
      ⚠️受け口(#header / 本体 / close())は同じ形なので、中身には手を触れない。 -->
-<component :is="embedded ? SettingsEmbeddedWindow : MkModalWindow"
+<!-- 旗鯖fork(統合): inline なら Hatask の設定画面の一節として、枠も見出しも持たずに中身だけを描く。 -->
+<component :is="inline ? HataskSettingsInlineFrame : embedded ? SettingsEmbeddedWindow : MkModalWindow"
 	ref="dialog"
 	:width="650"
 	:height="900"
@@ -18,14 +19,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:panelClass="embedded ? $style.settingsPalette : $style.settingsWindow"
 	:panelTheme="settings.theme || 'akatsuki'"
 	:panelMode="previewMode"
-	v-bind="embedded ? {} : { fullScreenOnMobile: !!hataGoesHost }"
+	v-bind="embedded || inline ? {} : { fullScreenOnMobile: !!hataGoesHost }"
 	@close="dialog?.close()"
 	@esc="dialog?.close()"
 	@closed="emit('closed')"
 >
 	<template #header><span class="settingsBrandText">{{ copy.title }}</span></template>
 
-	<div ref="settingsRoot" :class="$style.root" :data-hatask-theme="settings.theme || 'akatsuki'" :data-hatask-mode="previewMode" :aria-busy="loading || settingsSaving">
+	<!-- inline のときは旧テーマの配色を当てず、外側（新しいテーマ）の色をそのまま受け継ぐ。 -->
+	<div ref="settingsRoot" :class="$style.root" :data-inline="inline || undefined" :data-hatask-theme="inline ? undefined : settings.theme || 'akatsuki'" :data-hatask-mode="inline ? undefined : previewMode" :aria-busy="loading || settingsSaving">
 		<div v-if="loading" :class="$style.loading">{{ copy.loading }}</div>
 		<div v-else-if="!settingsLoaded" :class="$style.loadError">
 			<p role="alert">{{ plannerCopy.readFailure }}</p>
@@ -33,38 +35,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<template v-else>
 			<p v-if="settingsError" :class="$style.settingsError" role="alert">{{ settingsError }}</p>
-			<!-- デザインテーマから始め、ほかの設定も同じ画面で続ける。 -->
-			<div :class="$style.themePanel" data-hatagoes-setting="theme">
-				<div :class="$style.label" style="font-size:1.05rem">{{ copy.designTheme }}</div>
-				<div :class="$style.desc" style="margin-bottom:12px">{{ copy.designThemeDescription }}</div>
-				<!-- v2: 左右スライドで選択(選択中=中央 / 前後=フェードで両脇) -->
-				<div :class="$style.themeCarousel">
-					<button type="button" :class="$style.carArrow" :disabled="settingsSaving || themeIndex<=0" @click="slideTheme(-1)" :aria-label="copy.previousTheme"><i class="ti ti-chevron-left"></i></button>
-					<div :class="$style.carViewport" data-theme-carousel @touchstart.passive="onThemeTouchStart" @touchend.passive="onThemeTouchEnd">
-						<button v-for="(t,i) in v2Themes" :key="t.id" type="button" :class="[$style.themeCard, settings.theme===t.id && $style.themeCardOn]" :style="themeCardStyle(i)" :data-theme-card="t.id" :disabled="settingsSaving" :tabindex="Math.abs(i-themeIndex)>1 ? -1 : 0" :aria-pressed="settings.theme===t.id" @click="setV2Theme(t.id)">
-							<HataskThemePreview :theme="t.id" :mode="previewMode"/>
-							<div :class="$style.themeName" :style="{ fontFamily:t.head }">{{ t.name }}</div>
-							<div :class="$style.themeJp" :data-theme-description="t.id">{{ t.cardDescription ?? t.description }}</div>
-							<div :class="[$style.themeCheck, settings.theme===t.id && $style.themeCheckOn]"><i :class="settings.theme===t.id ? 'ti ti-check' : 'ti ti-circle'"></i> {{ settings.theme===t.id ? copy.selected : copy.select }}</div>
-						</button>
-					</div>
-					<button type="button" :class="$style.carArrow" :disabled="settingsSaving || themeIndex>=v2Themes.length-1" @click="slideTheme(1)" :aria-label="copy.nextTheme"><i class="ti ti-chevron-right"></i></button>
-				</div>
-				<div :class="$style.carDots">
-					<button v-for="t in v2Themes" :key="t.id" type="button" :class="[$style.carDot, settings.theme===t.id && $style.carDotOn]" :disabled="settingsSaving" :aria-pressed="settings.theme===t.id" @click="setV2Theme(t.id)" :aria-label="t.name"></button>
-				</div>
-				<!-- 外観(ライト/ダーク) -->
-				<div :class="$style.card" data-hatagoes-setting="appearance">
-					<div :class="$style.label">{{ copy.appearance }}</div>
-					<div :class="$style.row"><span>{{ autoAppearanceLabel }}</span><button type="button" :class="[$style.sw, settings.autoTheme && $style.swOn]" :disabled="settingsSaving" role="switch" :aria-label="autoAppearanceLabel" :aria-checked="settings.autoTheme" @click="toggle('autoTheme')"></button></div>
-					<div v-if="!settings.autoTheme" :class="$style.row"><span>{{ copy.darkMode }}</span><button type="button" :class="[$style.sw, settings.darkMode && $style.swOn]" :disabled="settingsSaving" role="switch" :aria-label="copy.darkMode" :aria-checked="settings.darkMode" @click="toggle('darkMode')"></button></div>
-				</div>
-				<!-- アニメーション -->
-				<div :class="$style.card" data-hatagoes-setting="animation">
-					<div :class="$style.label">{{ copy.animation }}</div>
-					<div :class="$style.row"><span>{{ copy.animationMotion }}</span><button type="button" :class="[$style.sw, settings.animations!==false && $style.swOn]" :disabled="settingsSaving" role="switch" :aria-label="copy.animationMotion" :aria-checked="settings.animations!==false" @click="toggle('animations')"></button></div>
-					<div :class="$style.desc">{{ copy.animationDescription }}</div>
-				</div>
+			<!-- 旗鯖fork(統合 2026-11-18): 旧テーマ（暁・苔・季節…）の選択と「外観を自動／ダークモード」は外した。
+			     色は Hatask の設定画面の「テーマ」（新デザインの18種）で選び、まだ作り直していない画面は
+			     そのテーマの明暗に合わせて描く（pages/hatask.vue の themeMode）。旧テーマのコードは段階⑦で撤去する。 -->
+			<!-- アニメーション -->
+			<div :class="$style.card" data-hatagoes-setting="animation">
+				<div :class="$style.label">{{ copy.animation }}</div>
+				<div :class="$style.row"><span>{{ copy.animationMotion }}</span><button type="button" :class="[$style.sw, settings.animations!==false && $style.swOn]" :disabled="settingsSaving" role="switch" :aria-label="copy.animationMotion" :aria-checked="settings.animations!==false" @click="toggle('animations')"></button></div>
+				<div :class="$style.desc">{{ copy.animationDescription }}</div>
 			</div>
 
 			<!-- カレンダー -->
@@ -75,9 +53,36 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
+			<!-- 予定とToDoの通知。時刻の基準は、きもち記録のリマインドと共用する -->
+			<div :class="$style.card" data-hatagoes-setting="planReminder">
+				<div :class="$style.label">{{ copy.planReminder }}</div>
+				<div :class="[$style.desc, $style.lines]">{{ copy.planReminderDescription }}</div>
+				<div :class="$style.row"><span>{{ copy.todoReminderToggle }}</span><button type="button" :class="[$style.sw, settings.todoRemind === true && $style.swOn]" :disabled="settingsSaving" role="switch" :aria-label="copy.todoReminderToggle" :aria-checked="settings.todoRemind === true" @click="saveSettings({ todoRemind: settings.todoRemind !== true })"></button></div>
+				<div :class="$style.desc">{{ copy.todoReminderDescription }}</div>
+				<div :class="$style.row"><span>{{ copy.rsvpReminderToggle }}</span><button type="button" :class="[$style.sw, settings.rsvpRemind !== false && $style.swOn]" :disabled="settingsSaving" role="switch" :aria-label="copy.rsvpReminderToggle" :aria-checked="settings.rsvpRemind !== false" @click="saveSettings({ rsvpRemind: settings.rsvpRemind === false })"></button></div>
+				<div :class="[$style.desc, $style.lines]">{{ copy.rsvpReminderDescription }}</div>
+				<div :class="$style.row"><span>{{ copy.moodReminderTimeZone }}</span><span :class="$style.value">{{ formatHataskTimeZone(moodRemindTimeZone) }}</span></div>
+				<div :class="$style.desc">{{ copy.planReminderTimeZoneDescription }}</div>
+				<template v-if="deviceTimeZone !== moodRemindTimeZone">
+					<div :class="[$style.desc, $style.lines]">{{ tx.moodReminderTimeZoneMismatch({ zone: formatHataskTimeZone(deviceTimeZone) }) }}</div>
+					<div :class="$style.safetyActions">
+						<MkButton rounded small :disabled="settingsSaving" @click="saveSettings({ moodRemindTimeZone: deviceTimeZone })"><i class="ti ti-world" aria-hidden="true"></i> {{ copy.moodReminderUseDeviceTimeZone }}</MkButton>
+					</div>
+				</template>
+				<div v-if="appNotificationsOff" :class="$style.warn" role="status">
+					<i class="ti ti-bell-off" aria-hidden="true"></i>
+					<div :class="$style.lines">{{ copy.moodReminderAppNotificationsOff }}<br><MkA to="/settings/notifications" :class="$style.link">{{ copy.openNotificationSettings }}</MkA></div>
+				</div>
+				<div :class="[$style.desc, $style.lines]">{{ tx.moodReminderDelivery({ name: serverName }) }}</div>
+			</div>
+
 			<!-- きもち記録 -->
 			<div ref="moodReminderCard" data-hatagoes-setting="moodReminder" :class="[$style.card, moodReminderHighlight && $style.cardHighlight]">
 				<div :class="$style.label">{{ copy.moodLog }}</div>
+				<div :class="$style.row" data-hatagoes-setting="moodReview">
+					<span>{{ moodCopy.reviewAfterSave }}</span>
+					<button type="button" :class="$style.sw" :disabled="settingsSaving" role="switch" :aria-label="moodCopy.reviewAfterSave" :aria-checked="settings.moodReviewAfterSave !== false" @click="saveSettings({ moodReviewAfterSave: settings.moodReviewAfterSave === false })"></button>
+				</div>
 				<div :class="$style.row"><span>{{ copy.moodReminderToggle }}</span><button ref="moodReminderSwitch" type="button" :class="[$style.sw, settings.moodRemind && $style.swOn]" :disabled="settingsSaving" role="switch" :aria-label="copy.moodReminderToggle" :aria-checked="!!settings.moodRemind" @click="toggle('moodRemind')"></button></div>
 				<div :class="[$style.desc, $style.lines]">{{ copy.moodReminderDescription }}</div>
 				<template v-if="settings.moodRemind">
@@ -100,6 +105,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<div :class="[$style.desc, $style.lines]">{{ tx.moodReminderDelivery({ name: serverName }) }}</div>
 				</template>
+				<div :class="$style.row">
+					<strong>{{ moodCopy.scores }}</strong>
+					<button type="button" :class="[$style.sw, settings.showMoodScores !== false && $style.swOn]" :disabled="settingsSaving" role="switch" :aria-label="moodCopy.scores" :aria-checked="settings.showMoodScores !== false" @click="saveSettings({ showMoodScores: settings.showMoodScores === false })"></button>
+				</div>
+				<div :class="$style.desc">{{ moodCopy.scoresHint }}</div>
+				<div data-mood-palette :data-theme="inline ? 'look' : settings.theme" :data-mode="inlineMode ?? previewMode" :class="$style.scorePreview">
+					<strong>{{ moodCopy.preview }}</strong>
+					<HataskMoodBand :dist="scoreExample"/>
+					<span>{{ i18n.tsx._hata._hatask._moodReview.meta({ count: 38, days: 21 }) }}</span>
+					<span v-if="settings.showMoodScores !== false">{{ moodCopy.average }} 3.3 / 5 · {{ moodCopy.soft3 }}</span>
+				</div>
 			</div>
 
 			<!-- データ同期 -->
@@ -120,6 +136,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<div v-if="plannerLastBackup" :class="$style.backupMeta"><i class="ti ti-shield-check" aria-hidden="true"></i>{{ plannerTx.lastBackup({ date: plannerLastBackup }) }}</div>
 				<div v-if="plannerSafetyMessage" :class="$style.backupMeta" role="status" aria-live="polite">{{ plannerSafetyMessage }}</div>
+				<!-- 旗鯖fork(2026-11-26 キャンバス HataskExportReminder*): 「定期的なお知らせをやめる」をここで戻せる -->
+				<div :class="$style.row" data-hatask-export-reminder><span>{{ EXPORT_REMINDER_LABEL }}</span><button type="button" :class="[$style.sw, exportReminderOn && $style.swOn]" :disabled="settingsSaving || exportReminderBusy || !exportReminderLoaded" role="switch" :aria-label="EXPORT_REMINDER_LABEL" :aria-checked="exportReminderOn" @click="toggleExportReminder"></button></div>
+				<div :class="$style.desc">しばらく書き出していないとき（最後の書き出しから30日）、Hatask のホームでお知らせします。</div>
 			</div>
 
 			<div :class="$style.card" data-hatagoes-setting="recordTransfer">
@@ -175,9 +194,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { ref, shallowRef, computed, nextTick, onMounted, inject, watch } from 'vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { revealHatagoesSetting } from '@/utility/hatagoes-setting-section.js';
-import type { HataskPlannerTheme } from '@/components/hatask/hatask-planner-types.js';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
+import HataskMoodBand from '@/components/hatask/HataskMoodBand.vue';
+import HataskSettingsInlineFrame from '@/components/hatask/HataskSettingsInlineFrame.vue';
 import MkButton from '@/components/MkButton.vue';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
@@ -193,8 +213,8 @@ import { $i } from '@/i.js';
 import { instance } from '@/instance.js';
 import { host } from '@@/js/config.js';
 import { store } from '@/store.js';
-import HataskThemePreview from '@/components/hatask/HataskThemePreview.vue';
 import { acquireHataskRecordOperation, downloadHataskRecords, exportHataskRecords, finishHataskRecordImport, importHataskRecords, markHataskRecordViewsUnsafe, parseHataskRecordsFile, refreshHataskRecordViews, waitForHataskRecordWrites, HATASK_RECORD_MAX_BYTES } from '@/utility/hatask-record-transfer.js';
+import { markHataskExported, readHataskExportReminderOff, setHataskExportReminderOff } from '@/utility/hatask-export-reminder.js';
 
 const dialogs = useHataGoesDialogs();
 const emit = defineEmits<{ (ev:'closed'):void; (ev:'reopenTutorial'):void; (ev:'changed', settings:any):void }>();
@@ -208,6 +228,8 @@ const dialog = shallowRef<SettingsWindowHandle>();
 const router = useRouter();
 const copy = i18n.ts._hata._hatask._settings;
 const tx = i18n.tsx._hata._hatask._settings;
+const scoreExample = { counts: [2, 6, 14, 11, 5] };
+const moodCopy = i18n.ts._hata._hatask._moodReview;
 const plannerCopy = i18n.ts._hata._hatask._planner;
 const plannerTx = i18n.tsx._hata._hatask._planner;
 const recordCopy = i18n.ts._hata._hatask._records;
@@ -219,22 +241,14 @@ const defaultSettings: any = {
 	darkMode: false,
 	autoTheme: true,
 	weekStart: 'mon',
+	showMoodScores: true,
+	moodReviewAfterSave: true,
 	moodRemind: false,
+	todoRemind: false,
 	theme: 'akatsuki',
 	animations: true,
 };
 
-// 共通レイアウトの配色と見出しフォントをテーマのプレビューにも使う。
-const v2Themes = computed(() => [
-	{ id: 'akatsuki', name: copy.themeAkatsuki, description: copy.themeAkatsukiDescription, cardDescription: copy.themeAkatsukiDescription.replace(/^(朝焼けのグラデーションと、)(?=軽やかな3ペイン$)/u, '$1\n'), head: "'Zen Maru Gothic',sans-serif" },
-	{ id: 'koke', name: copy.themeKoke, description: copy.themeKokeDescription, head: "'Zen Maru Gothic',sans-serif" },
-	{ id:'kisetsu', name:copy.themeKisetsu, description:copy.themeKisetsuDescription, head:"'Shippori Mincho B1','Zen Kaku Gothic New',serif" },
-	{ id:'kashin', name:copy.themeKashin, description:copy.themeKashinDescription, head:"'Zen Maru Gothic',sans-serif" },
-	{ id:'suri', name:copy.themeSuri, description:copy.themeSuriDescription, head:"'Zen Kaku Gothic Antique',sans-serif" },
-	// 旗鯖fork(ハタキュ): プレビューの地色はコルク、紙はクリーム、アクセントは紙に載る青。
-	{ id:'hatakyu', name:copy.themeHatakyu, description:copy.themeHatakyuDescription, head:"'Zen Maru Gothic',sans-serif" },
-	{ id: 'halloween', name: 'ハロウィン', description: '月明かりと、おばけたちの秋の夜', cardDescription: new Date().getMonth() === 9 ? '10月のおすすめ\n月明かりと、おばけたちの秋の夜' : undefined, head: "'Zen Maru Gothic',sans-serif" },
-] satisfies { id: HataskPlannerTheme; name: string; description: string; cardDescription?: string; head: string }[]);
 const syncItems = computed(() => [
 	{ id: 'schedule', label: copy.syncSchedule },
 	{ id: 'mood', label: copy.syncMood },
@@ -248,10 +262,8 @@ const settingsLoaded = ref(false);
 const settingsSaving = ref(false);
 const settingsError = ref('');
 const settings = ref<any>({ ...defaultSettings });
-// Match Hatask's active theme, including its display-only fallback for empty legacy values.
-const isAkatsuki = computed(() => !settings.value.theme || settings.value.theme === 'akatsuki');
-const previewMode = computed<'light' | 'dark'>(() => (settings.value.autoTheme ? store.r.darkMode.value : settings.value.darkMode) ? 'dark' : 'light');
-const autoAppearanceLabel = computed(() => isAkatsuki.value || settings.value.theme === 'koke' || settings.value.theme === 'halloween' ? copy.autoAppearanceTheme : copy.autoAppearance);
+// 旗鯖fork(統合): 明暗スイッチを外したので、窓の配色は本体のダークモードに合わせる。
+const previewMode = computed<'light' | 'dark'>(() => store.r.darkMode.value ? 'dark' : 'light');
 const plannerImportInput = ref<HTMLInputElement|null>(null);
 const plannerSafetyBusy = ref(false);
 const plannerSafetyMessage = ref('');
@@ -259,6 +271,40 @@ const plannerLastBackup = ref('');
 const recordImportInput = ref<HTMLInputElement | null>(null);
 const recordBusy = ref(false);
 const recordMessage = ref('');
+// 旗鯖fork(2026-11-26): 書き出しのお知らせ（Hatask のホーム）。記録はアカウントごと
+const EXPORT_REMINDER_LABEL = '書き出しの定期的なお知らせ';
+const exportReminderOn = ref(true);
+const exportReminderLoaded = ref(false);
+const exportReminderBusy = ref(false);
+
+async function loadExportReminderSetting(): Promise<void> {
+	try {
+		exportReminderOn.value = !await readHataskExportReminderOff(misskeyApi);
+		exportReminderLoaded.value = true;
+	} catch (error) {
+		// 読めないときはスイッチを触れなくする（既定値で上書きしない）
+		console.warn('Hatask export reminder setting is unavailable:', error);
+	}
+}
+
+async function toggleExportReminder(): Promise<void> {
+	if (settingsSaving.value || exportReminderBusy.value || !exportReminderLoaded.value) return;
+	const next = !exportReminderOn.value;
+	exportReminderBusy.value = true;
+	try {
+		await setHataskExportReminderOff(misskeyApi, !next);
+		exportReminderOn.value = next;
+	} catch (error) {
+		console.error('Hatask export reminder setting was not saved:', error);
+	} finally {
+		exportReminderBusy.value = false;
+	}
+}
+
+/** 書き出しが済んだ印。次のお知らせは30日後（失敗しても書き出しそのものは成功のまま） */
+function noteHataskExported(): void {
+	void markHataskExported(misskeyApi).catch(error => { console.warn('Hatask export date was not saved:', error); });
+}
 
 async function exportRecordData(): Promise<void> {
 	if (recordBusy.value) return;
@@ -269,6 +315,7 @@ async function exportRecordData(): Promise<void> {
 		await waitForHataskRecordWrites(token);
 		downloadHataskRecords(await exportHataskRecords());
 		recordMessage.value = recordCopy.exported;
+		noteHataskExported();
 	} catch (error) {
 		console.error('Hatask records export failed:', error);
 		recordMessage.value = recordCopy.exportFailed;
@@ -312,25 +359,6 @@ async function importRecordData(event: Event): Promise<void> {
 		recordBusy.value = false;
 	}
 }
-function setV2Theme(id:string) { if (v2Themes.value.some(theme => theme.id === id)) void saveSettings({ theme: id }); }
-
-// 旗鯖fork(v2): テーマ選択カルーセル(左右スライド)。選択中を中央・前後をフェードで両脇に。
-const themeIndex = computed(() => { const i = v2Themes.value.findIndex(t => t.id === (settings.value.theme || 'akatsuki')); return i < 0 ? 0 : i; });
-function themeCardStyle(i:number) {
-	const off = i - themeIndex.value;
-	const abs = Math.abs(off);
-	return {
-		transform: `translateX(${off * 76}%) scale(${off === 0 ? 1 : 0.8})`,
-		opacity: abs > 1 ? 0 : (off === 0 ? 1 : 0.4),
-		zIndex: String(off === 0 ? 3 : 2 - abs),
-		pointerEvents: (abs > 1 ? 'none' : 'auto') as any,
-		filter: off === 0 ? 'none' : 'saturate(.7)',
-	};
-}
-function slideTheme(dir:number) { const n = themeIndex.value + dir; if (n >= 0 && n < v2Themes.value.length) setV2Theme(v2Themes.value[n].id); }
-let _themeTouchX = 0;
-function onThemeTouchStart(e:TouchEvent) { _themeTouchX = e.changedTouches[0].clientX; }
-function onThemeTouchEnd(e:TouchEvent) { const dx = e.changedTouches[0].clientX - _themeTouchX; if (Math.abs(dx) > 40) slideTheme(dx < 0 ? 1 : -1); }
 
 async function loadSettings(): Promise<void> {
 	loading.value = true;
@@ -356,6 +384,7 @@ onMounted(async () => {
 	const [, plannerSnapshot] = await Promise.all([
 		loadSettings(),
 		loadPlannerSnapshot().catch(() => null),
+		loadExportReminderSetting(),
 	]);
 	void revealFocusedSetting();
 	if(plannerSnapshot){
@@ -421,6 +450,7 @@ async function exportPlannerData():Promise<void>{
 			server: { version:snapshot.version, collections:Object.fromEntries(plannerCollectionEntries(snapshot).map(([key,value])=>[key,{updatedAt:value.updatedAt,hash:value.hash,backupCount:value.backupCount,latestBackupAt:value.latestBackupAt}])) },
 		});
 		plannerSafetyMessage.value=plannerCopy.dataExported;
+		noteHataskExported();
 	}catch(error){
 		console.error('Hatask planner export failed:',error);
 		plannerSafetyMessage.value=plannerCopy.dataExportFailed;
@@ -569,10 +599,15 @@ const props = defineProps<{
 	/** 開いた直後に表示・強調する設定項目(きもち画面のリマインドボタンから)。 */
 	focus?: 'moodReminder';
 	initialSection?: string;
+	/** 旗鯖fork(統合): true なら Hatask の設定画面（components/hatagoes/HatagoesSettings.vue）の一節として描く。 */
+	inline?: boolean;
+	inlineMode?: 'light' | 'dark';
+	/** 同じ項目へもう一度移るとき（initialSection が変わらないとき）に増やす。 */
+	revealNonce?: number;
 }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
 const settingsRoot = ref<HTMLElement>();
-watch([() => props.initialSection, settingsLoaded], async ([section, loaded]) => {
+watch([() => props.initialSection, settingsLoaded, () => props.revealNonce], async ([section, loaded]) => {
 	if (!section || !loaded) return;
 	await nextTick();
 	revealHatagoesSetting(settingsRoot.value, section);
@@ -669,10 +704,11 @@ async function revealFocusedSetting(): Promise<void> {
 .bgLabel { font-size:.72rem; opacity:.7; margin-top:4px; }
 /* トグルスイッチ。見た目は24px、操作領域は44pxを確保する。 */
 .sw { width:48px; height:44px; padding:0; background:transparent; border:0; border-radius:22px; cursor:pointer; position:relative; flex-shrink:0; }
+.scorePreview { display: grid; gap: 8px; margin-top: 12px; padding: 12px; border: 1px dashed var(--MI_THEME-divider); border-radius: 8px; font-size: .8rem; }
 .sw::before { content:''; position:absolute; width:44px; height:24px; top:10px; left:2px; box-sizing:border-box; background:var(--MI_THEME-divider); border:1px solid var(--MI_THEME-divider); border-radius:12px; transition:background .2s,border-color .2s; }
 .sw::after { content:''; position:absolute; width:18px; height:18px; background:#fff; border-radius:50%; top:13px; left:5px; transition:left .2s cubic-bezier(0.34,1.56,0.64,1); box-shadow:0 1px 3px rgba(0,0,0,.2); }
-.swOn::before { background:var(--MI_THEME-accent); border-color:var(--MI_THEME-accent); }
-.swOn::after { left:25px; }
+.swOn::before, .sw[aria-checked='true']::before { background:var(--MI_THEME-accent); border-color:var(--MI_THEME-accent); }
+.swOn::after, .sw[aria-checked='true']::after { left:25px; }
 .sw:not(button) { cursor:default; }
 .sw:focus-visible { outline:3px solid var(--MI_THEME-accent); outline-offset:2px; }
 /* 旗鯖fork(#37): レートリミット表 */
@@ -686,31 +722,28 @@ async function revealFocusedSetting(): Promise<void> {
 /* 旗鯖fork(v2): デザインテーマ */
 .subLabel { font-size:.78rem; font-weight:700; opacity:.6; margin:14px 0 8px; }
 
-/* デザインテーマ選択パネル */
-.themePanel { display:flex; flex-direction:column; gap:14px; }
-/* v2: テーマ選択カルーセル(左右スライド) */
-.themeCarousel { display:flex; align-items:center; gap:6px; margin:2px 0; }
-/* All cards share one grid cell: translated cards still reserve their content height. */
-.carViewport { position:relative; flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr); align-items:start; justify-items:center; padding:8px; overflow:hidden; touch-action:pan-y; }
-.carArrow { flex:0 0 auto; width:38px; height:38px; border-radius:999px; border:1px solid var(--MI_THEME-divider); background: var(--MI_THEME-buttonBg); color: var(--MI_THEME-fg); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:1.25rem; transition:all .15s; &:hover:not(:disabled){ background: var(--MI_THEME-buttonHoverBg); border-color: var(--MI_THEME-accent); } &:disabled{ opacity:.32; cursor:not-allowed; } }
-.themeCard { grid-area:1 / 1; box-sizing:border-box; width:min(200px,100%); min-width:0; margin:0; display:flex; flex-direction:column; align-items:stretch; gap:6px; padding:10px 10px 12px; background: var(--MI_THEME-panel); border:2px solid var(--MI_THEME-divider); border-radius:14px; cursor:pointer; font-family:inherit; text-align:center; transition:transform .38s cubic-bezier(.4,0,.2,1), opacity .38s, filter .38s, border-color .2s; will-change:transform,opacity; }
-.themeCardOn { border-color: var(--MI_THEME-accent); box-shadow:0 0 0 3px color-mix(in srgb, var(--MI_THEME-accent) 22%, transparent); }
-.carDots { display:flex; justify-content:center; flex-wrap:wrap; gap:0; margin-top:0; }
-.carDot { width:44px; height:44px; display:grid; place-items:center; border-radius:999px; border:none; background:transparent; cursor:pointer; padding:0; }
-.carDot::after { content:''; width:8px; height:8px; border-radius:999px; background:var(--MI_THEME-divider); transition:width .25s,background-color .25s; }
-.carDotOn::after { background:var(--MI_THEME-accent); width:22px; }
-.carDot:focus-visible, .themeCard:focus-visible { outline:3px solid var(--MI_THEME-accent); outline-offset:2px; }
-.themeName { font-size:1.15rem; font-weight:800; margin-top:2px; }
-.themeJp { font-size:.72rem; line-height:1.6; opacity:.65; white-space:pre-line; overflow-wrap:anywhere; }
-.themeCheck { display:inline-flex; align-items:center; justify-content:center; gap:4px; font-size:.76rem; font-weight:700; opacity:.6; margin-top:2px; > i { font-size:1em; } }
-.themeCheckOn { opacity:1; color: var(--MI_THEME-accent); }
-
-@container (max-width:520px) {
-	.themeCard { width:min(192px,100%); }
-	.carArrow { width:34px; height:34px; }
+/* 旗鯖fork(統合 2026-11-18): Hatask の設定画面の一節として描くとき。枠・地・余白を外し、新しいテーマの色を受け継ぐ。 */
+.root[data-inline] {
+	--MI_THEME-bg: var(--hl-panel, var(--bg));
+	--MI_THEME-panel: var(--hl-panel2, var(--surface));
+	--MI_THEME-fg: var(--hl-text, var(--fg));
+	--MI_THEME-fgMuted: var(--hl-muted, var(--fg-2));
+	--MI_THEME-divider: var(--hl-line, var(--rule));
+	--MI_THEME-accent: var(--hl-accent, var(--accent));
+	--MI_THEME-fgOnAccent: var(--hl-on-accent, #fff);
+	--MI_THEME-buttonBg: var(--hl-panel, var(--surface));
+	--MI_THEME-buttonHoverBg: color-mix(in srgb, var(--hl-accent, var(--accent)) 10%, var(--hl-panel, var(--surface)));
+	gap: 10px;
+	padding: 0;
+	color: inherit;
+	background: transparent;
 }
+/* 外側の .settings button { color: inherit }（詳細度 0,1,1）に、選択中のチップの文字色が負けないようにする。 */
+.root[data-inline] .chipOn { color: var(--MI_THEME-fgOnAccent); }
+.root[data-inline] .note { display: none; }
+
 @media (prefers-reduced-motion:reduce) {
-	.themeCard, .carArrow, .carDot::after, .sw::before, .sw::after { transition:none; }
+	.sw::before, .sw::after { transition:none; }
 }
 </style>
 <style lang="scss" src="../components/hatask/hatask-themes.scss"></style>

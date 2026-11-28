@@ -344,7 +344,7 @@ export function htnQuakeBand(quakes: readonly any[], tsunami: readonly any[] = [
 
 /** アプリの一覧（キャンバスの Hatask App / Hataskey App と、既存の HataskAkatsukiApps の並び）。 */
 export const HTN_HATASK_APPS = ['cal', 'todo', 'mood', 'meal', 'recipe', 'garden', 'ranking', 'settings'] as const;
-export const HTN_TOOL_APPS = ['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'intro', 'whatsnew', 'hatasettings'] as const;
+export const HTN_TOOL_APPS = ['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings'] as const;
 
 export function htnToolApps(options: { canAccessHataFeed: boolean; canUseMascot: boolean; embedded: boolean }): string[] {
 	return HTN_TOOL_APPS.filter(id => (id !== 'feed' || options.canAccessHataFeed) && (id !== 'mascot' || options.canUseMascot) && (!options.embedded || (id !== 'games' && id !== 'hatasettings')));
@@ -378,4 +378,18 @@ export function htnTourMode(settings: { tutorialDone?: unknown; newLookTourDone?
 
 export function htnParseKey(key: string): Date {
 	return parseKey(key);
+}
+
+/** ログイン日数の実績（achievements.ts の login3〜login1000）の区切り。 */
+const HTN_LOGIN_MILESTONES = [3, 7, 15, 30, 60, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000] as const;
+
+/**
+ * 旗鯖fork: Hatask 統合の段階①b。統合ホームのログイン日数カード（キャンバス MergedPC）。次の実績までの残りと、前の区切りからの進み具合。
+ * 1000日を超えたら次は無い。サーバー内の順位はサーバーの集計が要るので出さない。
+ */
+export function hataLoginProgress(days: number): { days: number; next: { at: number; left: number; ratio: number } | null } {
+	const at = HTN_LOGIN_MILESTONES.find(milestone => milestone > days);
+	if (at === undefined) return { days, next: null };
+	const from = [...HTN_LOGIN_MILESTONES].reverse().find(milestone => milestone <= days) ?? 0;
+	return { days, next: { at, left: at - days, ratio: (days - from) / (at - from) } };
 }

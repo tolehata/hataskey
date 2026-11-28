@@ -11,7 +11,19 @@ import { scaleToColor, scaleToLabel } from './earthquake.js';
 import {
 	HTN_HOUR_PX, htnDueLabel, htnFolderChips, htnFolderColor, htnMeals, htnMonthGrid, htnMoodWeek, htnNextEvent, htnPlan, htnQuakeBand,
 	htnTodayHeader, htnTodayMood, htnTodayProgress, htnTodoList, htnTodoSections, htnToolApps, htnUntil, htnWeekStats, htnWeekStrip, loadHtnRecipe,
+	hataLoginProgress,
 } from './hatask-new-home.js';
+
+describe('login days', () => {
+	test('measures the way to the next login achievement from the previous one', () => {
+		expect(hataLoginProgress(1)).toEqual({ days: 1, next: { at: 3, left: 2, ratio: 1 / 3 } });
+		expect(hataLoginProgress(129)).toEqual({ days: 129, next: { at: 200, left: 71, ratio: 29 / 100 } });
+		expect(hataLoginProgress(200).next).toEqual({ at: 300, left: 100, ratio: 0 });
+		expect(hataLoginProgress(999).next?.left).toBe(1);
+		expect(hataLoginProgress(1000)).toEqual({ days: 1000, next: null });
+		expect(hataLoginProgress(1500).next).toBeNull();
+	});
+});
 import type { HtnTodo } from './hatask-new-home.js';
 
 // 2026-11-15（日）14:01。端末のタイムゾーンに関係なく、ローカルの日時として扱う。
@@ -186,8 +198,8 @@ describe('records', () => {
 
 describe('apps and recipe', () => {
 	test('tools follow the same rules as the app directory', () => {
-		expect(htnToolApps({ canAccessHataFeed: true, canUseMascot: true, embedded: false })).toEqual(['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'intro', 'whatsnew', 'hatasettings']);
-		expect(htnToolApps({ canAccessHataFeed: false, canUseMascot: false, embedded: true })).toEqual(['hatady', 'analyze', 'studio', 'earthquake', 'intro', 'whatsnew']);
+		expect(htnToolApps({ canAccessHataFeed: true, canUseMascot: true, embedded: false })).toEqual(['feed', 'hatady', 'analyze', 'studio', 'earthquake', 'mascot', 'games', 'whatsnew', 'hatasettings']);
+		expect(htnToolApps({ canAccessHataFeed: false, canUseMascot: false, embedded: true })).toEqual(['hatady', 'analyze', 'studio', 'earthquake', 'whatsnew']);
 	});
 
 	describe("TODAY'S RECIPE", () => {
