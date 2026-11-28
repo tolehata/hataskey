@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <MkWindow
 	ref="dialog" class="hatady-scope hatafeed-scope"
 	data-hatafeed-window
-	:data-hatady-theme="hataFeedTheme"
+	v-bind="feedScope"
 	centerTitle
 	:initialWidth="640"
 	:initialHeight="720"
@@ -115,7 +115,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref, useTemplateRef } from 'vue';
 import type { HataFeedStatus } from '@/utility/hatafeed.js';
 import MkWindow from '@/components/MkWindow.vue';
-import { hataFeedTheme } from '@/utility/hatasaba-device-prefs.js';
+import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import '@/components/hatafeed-ui.css';
 import MkButton from '@/components/MkButton.vue';
@@ -127,6 +127,8 @@ import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { categoryKeys, categoryLabel, statusKeys, statusLabel } from '@/utility/hatafeed.js';
 import { downloadHataFeedJson, localDayEndIso, localDayStartIso, validateHataFeedExportRange } from '@/utility/hatafeed-export.js';
+
+const { attrs: feedScope } = useHataFeedScope();
 
 const dialogs = useHataGoesDialogs();
 const props = defineProps<{ projectId: string | null; projectName: string }>();

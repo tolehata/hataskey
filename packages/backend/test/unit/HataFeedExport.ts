@@ -61,18 +61,14 @@ function makeEndpoint(options: { includeComments?: boolean; staff?: boolean; all
 			{ id: 'commenter1', username: 'commenter', host: 'example.test' },
 		]),
 	};
-	const projectsRepository = {
-		findOneBy: vi.fn(async () => ({ id: 'project1', name: 'Project', description: '', url: null })),
-	};
 	const feedbackService = {
 		canAccess: vi.fn(async () => options.allowed !== false),
-		canExport: vi.fn(async () => options.allowed !== false),
+		findIssueProject: vi.fn(async () => ({ id: 'project1', name: 'Project', ownerId: 'owner', description: '', url: null })),
 		isStaff: vi.fn(async () => options.staff === true),
 	};
 	const endpoint = new HataFeedExportEndpoint(
 		{ createQueryBuilder: vi.fn(() => issues.query) } as never,
 		{ createQueryBuilder: vi.fn(() => comments.query) } as never,
-		projectsRepository as never,
 		usersRepository as never,
 		feedbackService as never,
 	);
@@ -144,5 +140,16 @@ describe('hata/feedback/issues/export', () => {
 		const { endpoint } = makeEndpoint({ allowed: false });
 		await expect(endpoint.exec({}, { id: 'someone' } as never, null, null))
 			.rejects.toMatchObject({ code: 'HATAFEED_ACCESS_DENIED' });
+		const { endpoint: accessible } = makeEndpoint();
+		await expect(accessible.exec({ projectId: null }, { id: 'someone' } as never, null, null))
+			.rejects.toMatchObject({ code: 'HATAFEED_EXPORT_DENIED' });
+	});
+
+	test('旧クライアントの projectId:null を実際のプロジェクトに解決する', async () => {
+		const { endpoint, issues, feedbackService } = makeEndpoint({ staff: true });
+		const result = await endpoint.exec({ projectId: null }, { id: 'staff' } as never, null, null);
+		expect(issues.query.where).toHaveBeenCalledWith('issue.projectId = :projectId', { projectId: 'project1' });
+		expect(result.project).toMatchObject({ id: 'project1', name: 'Project' });
+		expect(feedbackService.findIssueProject).toHaveBeenCalledExactlyOnceWith(null);
 	});
 });

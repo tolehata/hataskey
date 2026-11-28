@@ -7,9 +7,10 @@ import ms from 'ms';
 import { Inject, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import type { FeedbackIssuesRepository, FeedbackCommentsRepository, FeedbackProjectsRepository, UsersRepository } from '@/models/_.js';
+import type { FeedbackIssuesRepository, FeedbackCommentsRepository, UsersRepository } from '@/models/_.js';
 import { FeedbackService } from '@/core/FeedbackService.js';
 import { DI } from '@/di-symbols.js';
+import { applyFeedbackExportFilter, feedbackExportRangeParams, parseFeedbackExportRange } from '@/misc/feedback-export-filter.js';
 import { ApiError } from '@/server/api/error.js';
 
 export const meta = {
@@ -28,35 +29,13 @@ export const meta = {
 export const paramDef = {
 	type: 'object',
 	properties: {
-		// null/未指定 = 公式(インスタンス本体)のフィードバック。鯖缶のみエクスポート可。
-		projectId: { type: 'string', format: 'misskey:id', nullable: true },
-		numberFrom: { type: 'integer', minimum: 1 },
-		numberTo: { type: 'integer', minimum: 1 },
-		createdFrom: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T', maxLength: 64 },
-		createdTo: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}T', maxLength: 64 },
-		closedState: { type: 'string', enum: ['all', 'open', 'closed'], default: 'all' },
-		statuses: {
-			type: 'array',
-			items: { type: 'string', enum: ['open', 'planned', 'nextFixConfirmed', 'nextFixPlanned', 'inProgress', 'monitoring', 'resolved', 'wontfix', 'unknown', 'closed'] },
-			minItems: 1,
-			maxItems: 10,
-			uniqueItems: true,
-		},
-		categories: {
-			type: 'array',
-			items: { type: 'string', enum: ['bug', 'improvement', 'unresolved', 'featureRequest', 'adoptionRequest', 'security', 'betaFeature', 'other'] },
-			minItems: 1,
-			maxItems: 8,
-			uniqueItems: true,
-		},
+		...feedbackExportRangeParams,
 		includeDescription: { type: 'boolean', default: true },
 		includeComments: { type: 'boolean', default: true },
 		includeCode: { type: 'boolean', default: true },
 		includeResolution: { type: 'boolean', default: true },
 		includeAuthors: { type: 'boolean', default: true },
 		includeStats: { type: 'boolean', default: true },
-		// v1 クライアントとの互換用。新UIは closedState を使用する。
-		includeClosed: { type: 'boolean', default: true },
 	},
 	required: [],
 } as const;
@@ -68,8 +47,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private feedbackIssuesRepository: FeedbackIssuesRepository,
 		@Inject(DI.feedbackCommentsRepository)
 		private feedbackCommentsRepository: FeedbackCommentsRepository,
-		@Inject(DI.feedbackProjectsRepository)
-		private feedbackProjectsRepository: FeedbackProjectsRepository,
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
 
@@ -78,27 +55,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		super(meta, paramDef, async (ps, me) => {
 			if (!await this.feedbackService.canAccess(me.id)) throw new ApiError(meta.errors.accessDenied);
 
-			const projectId = ps.projectId ?? null;
-			if (!await this.feedbackService.canExport(me.id, projectId)) throw new ApiError(meta.errors.exportDenied);
-			if (ps.numberFrom != null && ps.numberTo != null && ps.numberFrom > ps.numberTo) throw new ApiError(meta.errors.invalidRange);
-			const createdFrom = ps.createdFrom != null ? new Date(ps.createdFrom) : null;
-			const createdTo = ps.createdTo != null ? new Date(ps.createdTo) : null;
-			if ((createdFrom != null && !Number.isFinite(createdFrom.getTime())) || (createdTo != null && !Number.isFinite(createdTo.getTime()))) throw new ApiError(meta.errors.invalidRange);
-			if (createdFrom != null && createdTo != null && createdFrom.getTime() > createdTo.getTime()) throw new ApiError(meta.errors.invalidRange);
+			const project = await this.feedbackService.findIssueProject(ps.projectId);
+			const isStaff = await this.feedbackService.isStaff(me.id);
+			if (project == null || (!isStaff && project.ownerId !== me.id)) throw new ApiError(meta.errors.exportDenied);
+			const dates = parseFeedbackExportRange(ps);
+			if (dates == null) throw new ApiError(meta.errors.invalidRange);
 
 			// 対象イシュー(番号順)。
-			const issueQuery = this.feedbackIssuesRepository.createQueryBuilder('issue')
-				.where(projectId != null ? 'issue.projectId = :projectId' : 'issue.projectId IS NULL', { projectId });
-			if (ps.numberFrom != null) issueQuery.andWhere('issue.number >= :numberFrom', { numberFrom: ps.numberFrom });
-			if (ps.numberTo != null) issueQuery.andWhere('issue.number <= :numberTo', { numberTo: ps.numberTo });
-			if (createdFrom != null) issueQuery.andWhere('issue.createdAt >= :createdFrom', { createdFrom });
-			if (createdTo != null) issueQuery.andWhere('issue.createdAt <= :createdTo', { createdTo });
-			if (ps.closedState === 'open' || (ps.closedState === 'all' && !ps.includeClosed)) issueQuery.andWhere('issue.closed = FALSE');
-			if (ps.closedState === 'closed') issueQuery.andWhere('issue.closed = TRUE');
-			if (ps.statuses != null) issueQuery.andWhere('issue.status IN (:...statuses)', { statuses: ps.statuses });
-			if (ps.categories != null) issueQuery.andWhere('issue.category IN (:...categories)', { categories: ps.categories });
-			// セキュリティ対応カテゴリは一覧・詳細と同様、非スタッフには存在ごと返さない。
-			if (!await this.feedbackService.isStaff(me.id)) issueQuery.andWhere('issue.category != :securityCategory', { securityCategory: 'security' });
+			const issueQuery = applyFeedbackExportFilter(this.feedbackIssuesRepository.createQueryBuilder('issue'), project.id, ps, dates, isStaff);
 			const issues = await issueQuery.orderBy('issue.number', 'ASC').getMany();
 
 			// 会話を含める場合だけ一括取得する。不要なエクスポートでは本文量とDB負荷を抑える。
@@ -126,14 +90,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				commentsByIssue.set(c.feedbackId, arr);
 			}
 
-			const project = projectId != null ? await this.feedbackProjectsRepository.findOneBy({ id: projectId }) : null;
-
 			return {
 				schema: 'hatafeed-issues-export/v2',
 				exportedAt: new Date().toISOString(),
-				project: project != null
-					? { id: project.id, name: project.name, description: project.description, url: project.url }
-					: { id: null, name: '公式フィードバック (Hataskey)', description: '', url: null },
+				project: { id: project.id, name: project.name, description: project.description, url: project.url },
 				issueCount: issues.length,
 				selection: {
 					numberFrom: ps.numberFrom ?? null,
