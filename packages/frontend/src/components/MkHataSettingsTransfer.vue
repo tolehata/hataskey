@@ -163,7 +163,6 @@ function closeWindow() {
 type HataFeedProject = {
 	id: string;
 	name: string;
-	isOfficial?: boolean;
 };
 
 const importableCategories = computed(() => {
@@ -224,11 +223,7 @@ async function openHataFeedExport() {
 			mine: !availability.isStaff,
 			limit: 100,
 		}) as unknown as HataFeedProject[];
-		const exportableProjects = projects.filter(project => !project.isOfficial);
-		const items = [
-			...(availability.isStaff ? [{ value: '__official__', label: copy.hataskeyOfficial }] : []),
-			...exportableProjects.map(project => ({ value: project.id, label: project.name })),
-		];
+		const items = projects.map(project => ({ value: project.id, label: project.name }));
 
 		if (items.length === 0) {
 			await os.alert({
@@ -248,20 +243,14 @@ async function openHataFeedExport() {
 			});
 		if (selection.canceled) return;
 
-		const project = exportableProjects.find(candidate => candidate.id === selection.result) ?? null;
-		if (selection.result !== '__official__' && project == null) {
-			await os.alert({ type: 'error', title: copy.exportTargetMissingTitle, text: copy.reloadHatafeedAndRetry });
-			return;
-		}
-		const projectId = selection.result === '__official__' ? null : (project?.id ?? null);
-		const projectName = selection.result === '__official__' ? 'Hataskey' : project?.name;
-		if (projectName == null || (selection.result !== '__official__' && projectId == null)) {
+		const project = projects.find(candidate => candidate.id === selection.result);
+		if (!project) {
 			await os.alert({ type: 'error', title: copy.exportTargetMissingTitle, text: copy.reloadHatafeedAndRetry });
 			return;
 		}
 		const { dispose } = os.popup((await import('@/components/HataFeedExportWindow.vue')).default, {
-			projectId,
-			projectName,
+			projectId: project.id,
+			projectName: project.name,
 		}, {
 			closed: () => dispose(),
 		});

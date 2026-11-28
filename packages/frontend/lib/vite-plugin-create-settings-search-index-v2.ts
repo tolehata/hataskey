@@ -825,6 +825,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'絵文字投票の設定UIとタイムライン実装を削除済み。保存済みプロファイルとの互換定義だけを残す', ['src/preferences/def.ts']);
 	add('preference', keys('showDrawingButtonInPostForm'), 'deprecated',
 		'描画ツールの設定UIと投稿ボタンを削除済み。旧プロファイルと設定移送の互換値として保持する', ['src/preferences/def.ts', 'src/utility/hata-settings-transfer.ts']);
+	// 旗鯖fork(2026-11-25): HataFeed の若葉のアニメーションは設定ごとやめた
+	add('preference', keys('hatafeed.leaves'), 'deprecated',
+		'HataFeedの若葉アニメーションの設定UIと表示を廃止。保存済みプロファイルと設定移送の互換値として保持する', ['src/preferences/def.ts', 'src/utility/hata-settings-transfer.ts']);
 	add('preference', keys('aiChanMode useSimpleTL simpleTLLastListId'), 'deprecated',
 		'現行UI・runtimeに接続しない旧互換 preference 定義', ['src/preferences/def.ts']);
 	add('preference', keys('hata.mutedReactionsNoticeShown'), 'deprecated',
@@ -926,12 +929,21 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'廃止ポータルの保存メニュー移行をアカウント・プロファイルごとに記録する完了印', ['src/utility/retired-portal-migration.ts']);
 	add('local', ['hata_external_notifications_sidebar_migrated:' + dynamicKey], 'migration',
 		'外部通知を保存サイドバー項目へ移行したことをアカウント・プロファイルごとに記録する完了印', ['src/utility/external-notifications-sidebar-migration.ts']);
+	// 旗鯖fork(2026-11-25): HataFeed 専用のテーマは廃止（Hatask のテーマで表示する）
+	add('local', ['hatafeedTheme'], 'deprecated',
+		'HataFeed専用テーマの旧端末保存値。読みも書きもしない', ['src/local-storage.ts']);
+	// 旗鯖fork(2026-11-27): Hatady の設定はテーマを選ばなくなった（Hatask のテーマで表示する）。保存値は書き換えずに残す
+	add('local', ['hatadyTheme'], 'cache',
+		'Hatady専用テーマの端末キャッシュ（正本はclient/hatady:display）。設定画面では選ばない。シェルの外の旧画面とチュートリアルが読み書きする', ['src/utility/hatady-prefs.ts']);
 	add('local', ['fontSize', 'hatadyLang', 'miux:' + dynamicKey, 'themes:' + dynamicKey, 'lastEmojisFetchedAt', 'emojis'], 'deprecated',
 		'旧端末UI保存値。現行の正本または互換経路へ置換済み', ['src/local-storage.ts', 'src/pages/settings/preferences.vue']);
-	add('local', keys('hataPostDelayEnabled hataPostDelaySeconds hataSideStudio hataSideStudioUiS'), 'runtime',
+	// 旗鯖fork(2026-11-20): hataPostDelayEnabled / hataPostDelaySeconds は正式な設定（hata-custom の投稿前カウントダウン）になったので runtime から外した
+	add('local', keys('hataSideStudio hataSideStudioUiS'), 'runtime',
 		'独立feature内の実行時設定で、settings catalog target外', ['src/local-storage.ts']);
 	add('local', [...keys('hataskeyUi3Tab hataskeyUi3Live hataskeyUi3DeckMode hataskeyUi3PaneTab hataskeyUi3MobileOrder'), 'hataskeyUi3MobileGuideShown:' + dynamicKey], 'runtime',
 		'Hataskey UI S の画面内操作(タブ・LIVE・デッキ表示・右ペイン・モバイルTLの並びと初回案内)が更新する端末ローカルの表示状態', ['src/components/hataskey3/Hk3Timeline.vue', 'src/components/hataskey3/Hk3App.vue', 'src/components/hataskey3/Hk3RightPane.vue']);
+	add('local', ['hataPostLongPressTipSeen'], 'runtime',
+		'投稿ボタンの長押しの案内（吹き出し）を見たかを保持する端末ローカルの表示状態', ['src/utility/hata-post-submit.ts']);
 	add('local', ['hataRightWidgetsCollapsed'], 'runtime',
 		'右ウィジェットバーの開閉操作が更新する端末ローカルの表示状態', ['src/utility/hatasaba-device-prefs.ts']);
 	add('local', ['hataNotificationView'], 'runtime',
@@ -980,6 +992,7 @@ const REDESIGNED_PREFERENCE_AUDIT_SOURCE_FILES_V2 = [
 	'src/pages/settings-redesign/HataskeyUiSRssSettings.vue',
 	'src/pages/settings-redesign/HataskeyUiSBottomNavSettings.vue',
 	'src/utility/hatasaba-device-prefs.ts',
+	'src/utility/post-send-delay.ts',
 ] as const;
 
 /** These controls are owned by the redesigned surface, so they have no legacy
@@ -1006,10 +1019,14 @@ function redesignedPreferenceAuditDescriptorsV2(
 		hataskeyUi3RssAutoSwitch: 'hataskey-ui-s',
 		hataskeyUi3RssReadSeconds: 'hataskey-ui-s',
 		hataskeyUi3RssReadMode: 'hataskey-ui-s',
+		// 旗鯖fork(2026-11-27): ノートのフッターの「公開範囲のコピー」（新しい設定画面にだけある。settings-preferences-catalog の行き先と同じ）
+		// キー名は showCopyVisibilityInNoteMenu から改名済み（def.ts / catalog と揃える）
+		showCopyVisibilityButtonInNoteFooter: 'timeline-note-display',
 	};
 	const keys = Object.keys(destinations).filter(key => registered.has(key));
 	const hasUiSDisplaySize = localStorageKeysForAuditV2(input.localStorageDefinition).includes('hataskeyUiSDisplaySize');
-	if (keys.length === 0 && !hasUiSDisplaySize) return [];
+	const hasPostSendDelay = localStorageKeysForAuditV2(input.localStorageDefinition).includes('hataPostDelayEnabled');
+	if (keys.length === 0 && !hasUiSDisplaySize && !hasPostSendDelay) return [];
 	const evidenceFiles = new Set<string>(REDESIGNED_PREFERENCE_AUDIT_SOURCE_FILES_V2);
 	const sources = new Map([...input.settingsSources, ...input.runtimeSources]
 		.filter(source => evidenceFiles.has(source.file))
@@ -1021,6 +1038,7 @@ function redesignedPreferenceAuditDescriptorsV2(
 	const rssSurface = sources.get(REDESIGNED_PREFERENCE_AUDIT_SOURCE_FILES_V2[4]) ?? '';
 	const bottomNavSurface = sources.get(REDESIGNED_PREFERENCE_AUDIT_SOURCE_FILES_V2[5]) ?? '';
 	const devicePrefs = sources.get(REDESIGNED_PREFERENCE_AUDIT_SOURCE_FILES_V2[6]) ?? '';
+	const postSendDelaySource = sources.get(REDESIGNED_PREFERENCE_AUDIT_SOURCE_FILES_V2[7]) ?? '';
 	const uiSDisplaySizeDescriptor = (() => {
 		if (!hasUiSDisplaySize) return [];
 		const connected = /:data-settings-search-id="uiSDisplaySizeSearchId"/u.test(surface)
@@ -1032,6 +1050,19 @@ function redesignedPreferenceAuditDescriptorsV2(
 			&& /stableId:\s*uiSDisplaySizeSearchId/u.test(search);
 		if (!connected) throw new Error('settings key audit: UI S display size has invalid device control evidence');
 		return [{ stableId: 'settings.control.device.hataskey-ui-s-display-size', searchable: true, preferenceKeys: [], storageRefs: [{ kind: 'local' as const, key: 'hataskeyUiSDisplaySize' }] }];
+	})();
+	// 旗鯖fork(2026-11-20): 投稿前カウントダウンは新しい設定画面の投稿フォーム欄に置く端末ごとの設定
+	const postSendDelayDescriptor = (() => {
+		if (!hasPostSendDelay) return [];
+		const connected = /:data-settings-search-id="postSendDelaySearchId"/u.test(surface)
+			&& /:modelValue="postSendDelayChoice"/u.test(surface)
+			&& /@update:modelValue="setPostSendDelayChoice\(\$event\)"/u.test(surface)
+			&& /miLocalStorage\.setItem\('hataPostDelayEnabled'/u.test(postSendDelaySource)
+			&& /miLocalStorage\.setItem\('hataPostDelaySeconds'/u.test(postSendDelaySource)
+			&& /storageRefs:\s*\[\{ kind: 'local', key: 'hataPostDelayEnabled' \}, \{ kind: 'local', key: 'hataPostDelaySeconds' \}\]/u.test(search)
+			&& /stableId:\s*postSendDelaySearchId/u.test(search);
+		if (!connected) throw new Error('settings key audit: post send delay has invalid device control evidence');
+		return [{ stableId: 'settings.control.device.post-send-delay', searchable: true, preferenceKeys: [], storageRefs: [{ kind: 'local' as const, key: 'hataPostDelayEnabled' }, { kind: 'local' as const, key: 'hataPostDelaySeconds' }] }];
 	})();
 	const inventory = /export\s+const\s+preferenceContainerKeys\s*=\s*\[([\s\S]*?)\]\s*as\s+const/u.exec(catalog)?.[1] ?? '';
 	const mountedControl = (/v-for="control in visibleMountedControls"/u.test(surface)
@@ -1047,7 +1078,7 @@ function redesignedPreferenceAuditDescriptorsV2(
 		&& /preferenceControls\.map\(control\s*=>/u.test(search)
 		&& /const\s+stableId\s*=\s*generatedPreferenceSearchId\(entry\.key\)/u.test(search)
 		&& /preferenceKeys:\s*\[entry\.key\]/u.test(search);
-	return [...uiSDisplaySizeDescriptor, ...keys.map(key => {
+	return [...uiSDisplaySizeDescriptor, ...postSendDelayDescriptor, ...keys.map(key => {
 		if (key === 'hataskeyUi3BottomNav') {
 			const mounted = /<HataskeyUiSBottomNavSettings\s+v-if="destination\.id === 'hataskey-ui-s'(?: \|\| categoryId === 'appearance')?"/u.test(surface);
 			const connected = /<MkPreferenceContainer\s+k="hataskeyUi3BottomNav"/u.test(bottomNavSurface)
@@ -2428,7 +2459,6 @@ function localStorageRefsForSourceV2(
 		if (modelExpression === 'prefModel') return [{ kind: 'local', key: 'hataEarthquakePref' }];
 		if (modelExpression === 'pollModel') return [{ kind: 'local', key: 'hataEarthquakePollSec' }];
 	}
-	if (sourceFile === 'src/components/HatadyDisplaySettings.vue') return [{ kind: 'local', key: 'hatadyTheme' }];
 	return [];
 }
 
@@ -2493,15 +2523,6 @@ const EXPLICIT_CONTROL_STORAGE_BINDINGS_V2: Readonly<Record<string, Readonly<Rec
 		"change:onTimelineChange('external.enableOLTL',$event)": { refs: [{ kind: 'pref', key: 'external.enableOLTL' }], evidence: 'onTimelineChange() は引数の external.enableOLTL を prefer.commit で更新する' },
 		'change:onNotificationChange': { refs: [{ kind: 'pref', key: 'external.disableNotificationToast' }], evidence: 'onNotificationChange() は external.disableNotificationToast を prefer.commit で更新する' },
 	},
-	'src/components/HataFeedDisplaySettings.vue': {
-		'click:choose(theme.value)': { refs: [{ kind: 'local', key: 'hatafeedTheme' }], evidence: 'choose() は setHataFeedTheme を通じて端末の hatafeedTheme を即時更新する' },
-	},
-	'src/components/HatadyDisplaySettings.vue': {
-		// The carousel keeps the same buffered theme value as the former inline
-		// editTheme assignment. Index its option row once; arrows remain alternate
-		// carousel affordances represented by the static display-settings group.
-		'click:choose(opt.value)': { refs: [{ kind: 'registry', scope: ['client', 'hatady'], key: 'display' }], evidence: 'choose() は editTheme を編集し、save() が saveHatadyDisplay で client/hatady:display へ明示保存する' },
-	},
 	'src/pages/settings/index.vue': {
 		'click:enableAutoBackup': {
 			refs: [{ kind: 'pizzax', store: 'base', key: 'enablePreferencesAutoCloudBackup', scope: 'device' }],
@@ -2533,6 +2554,7 @@ const EXPLICIT_CONTROL_STORAGE_BINDINGS_V2: Readonly<Record<string, Readonly<Rec
 	'src/pages/settings/hata-custom.vue': {
 		'model:hideMutedReactions': { refs: [{ kind: 'local', key: 'hataHideMutedReactions' }], evidence: 'setHideMutedReactionsLocal() はこの端末の hataHideMutedReactions を更新する' },
 		'model:foldableLayout': { refs: [{ kind: 'local', key: 'hataFoldableLayout' }], evidence: 'setFoldableLayoutMode() はこの端末の hataFoldableLayout を更新する' },
+		'model:postDelayChoiceModel': { refs: [{ kind: 'local', key: 'hataPostDelayEnabled' }, { kind: 'local', key: 'hataPostDelaySeconds' }], evidence: 'postDelayChoiceModel の setter は setPostSendDelayChoice() を通じ、この端末の hataPostDelayEnabled と hataPostDelaySeconds（3・5・10秒）を更新する' },
 		'model:classicNoteSpacingDisplay': { refs: [{ kind: 'pref', key: 'simpleUi.classicNoteSpacing' }], evidence: 'classicNoteSpacingDisplay の setter は simpleUi.classicNoteSpacing を更新する' },
 		'click:addBotAllowlistUser': { refs: [{ kind: 'pref', key: 'simpleUi.botAllowlist' }], evidence: 'addBotAllowlistUser() は simpleUi.botAllowlist を更新する' },
 		'click:onFontChange(preset.id)': { refs: [{ kind: 'pref', key: 'hataFont.id' }], evidence: 'onFontChange() は hataFont.id を更新する' },
@@ -2674,7 +2696,6 @@ function uniqueStorageRefsV2(refs: readonly SettingsStorageRefV2[]): SettingsSto
 
 function registryRefsForSourceV2(sourceFile: string): SettingsStorageRefV2[] {
 	if (sourceFile === 'src/pages/HataskSettings.vue') return [{ kind: 'registry', scope: ['client', 'hatask'], key: 'settings' }];
-	if (sourceFile === 'src/components/HatadyDisplaySettings.vue') return [{ kind: 'registry', scope: ['client', 'hatady'], key: 'display' }];
 	if (sourceFile === 'src/pages/MkMascotSettings.vue') return [{ kind: 'registry', scope: ['client', 'hataMascot'], key: 'displaySettings' }];
 	return [];
 }
@@ -2723,17 +2744,15 @@ function deriveSettingsMetadataV2(
 	const hasProfile = storageRefs.some(ref => ref.kind === 'pref');
 	const hasDevice = storageRefs.some(ref => ref.kind === 'local' || ref.kind === 'indexeddb' || (ref.kind === 'pizzax' && ref.scope !== 'account'));
 	const hasAccount = storageRefs.some(ref => ref.kind === 'registry' || ref.kind === 'api' || (ref.kind === 'pizzax' && ref.scope === 'account'));
-	// Hatady deliberately keeps a device cache for an account-registry source of
-	// truth. That is not a mixed user choice, but it must be named explicitly.
-	const accountWithDeviceCache = sourceFile === 'src/components/HatadyDisplaySettings.vue' && hasAccount && hasDevice;
-	if ((hasProfile && hasDevice) || (hasProfile && hasAccount) || (hasAccount && hasDevice && !accountWithDeviceCache)) {
+	// 旗鯖fork(2026-11-27): Hatady の設定はテーマを選ばなくなったので、端末キャッシュつきの例外（HatadyDisplaySettings）は外した
+	if ((hasProfile && hasDevice) || (hasProfile && hasAccount) || (hasAccount && hasDevice)) {
 		throw new Error(`settings V2 mixed persistence requires an explicit semantic split: ${sourceFile}:${node.loc.start.line}`);
 	}
 	let persistence: SettingsPersistenceV2;
 	let persistenceEvidence: string;
 	if (hasAccount) {
 		persistence = 'account';
-		persistenceEvidence = `アカウントAPI/Registry: ${storageRefs.filter(ref => ref.kind === 'api' || ref.kind === 'registry').map(ref => ref.kind === 'api' ? ref.endpoint : `${ref.scope.join('/')}:${ref.key}`).join(', ')}${accountWithDeviceCache ? '（miLocalStorageは初期表示用キャッシュ）' : ''}`;
+		persistenceEvidence = `アカウントAPI/Registry: ${storageRefs.filter(ref => ref.kind === 'api' || ref.kind === 'registry').map(ref => ref.kind === 'api' ? ref.endpoint : `${ref.scope.join('/')}:${ref.key}`).join(', ')}`;
 	} else if (hasDevice) {
 		persistence = 'device';
 		persistenceEvidence = `端末保存値: ${storageRefs.filter(ref => ref.kind === 'local' || ref.kind === 'indexeddb' || ref.kind === 'pizzax').map(ref => storageRefIdentityV2(ref)).join(', ')}`;
@@ -3258,13 +3277,12 @@ const STATIC_REACHABILITY_GROUP_SPECS_V2: readonly StaticReachabilityGroupSpecV2
 		stableId: 'settings.group.hatady-display-settings',
 		sourceFile: 'src/components/HatadyDisplaySettings.vue',
 		labelExpression: 'Hatady表示設定',
-		aliases: ['Hatady', 'テーマ', '表示設定'],
+		aliases: ['Hatady', 'テーマ', '表示設定', '分野', '書き出し', 'チュートリアル', '端末間の同期'],
 		sourceSemanticGroupId: 'settings.semantic.feature.hatady-display-settings',
-		// Native content survives both popup and embedded HyDialog rendering.
-		// A component-root attribute could otherwise land on MkModal's teleport
-		// wrapper instead of a focusable element in the settings surface.
-		matches: node => isSettingsWindowRoot(node, 'MkWindow')
-			|| (node.tag === 'div' && staticAttributeValue(node, 'data-settings-search-group-id') === 'settings.group.hatady-display-settings'),
+		// Native content survives both the popup window and the embedded section.
+		// 旗鯖fork(2026-11-27): 根は `<component :is="embedded ? 'section' : MkWindow">`（HataFeed と同じ）。
+		// 根も数えると同じグループが2つになるので、中身の div の印だけで拾う。
+		matches: node => node.tag === 'div' && staticAttributeValue(node, 'data-settings-search-group-id') === 'settings.group.hatady-display-settings',
 	},
 ];
 
@@ -3626,7 +3644,7 @@ function explicitFeatureSemanticGroupV2(
 		if (/_font\.(?:resetDefault|uiFontSelection)/u.test(identity)) return 'settings.semantic.feature.font-customization';
 		if (/\b(?:foldableLayout|hataBranding\.useHatakyu)\b/u.test(identity)) return 'settings.semantic.feature.hatasaba-ui2';
 		if (/\bsimpleUi\.showTimelineDateOnMobile\b/u.test(identity)) return 'settings.semantic.feature.timeline-display';
-		if (/\b(?:hatafeed\.leaves|weatherEffect\.)\b/u.test(identity)) return 'settings.semantic.feature.seasonal-display-effects';
+		if (/\bweatherEffect\.\b/u.test(identity)) return 'settings.semantic.feature.seasonal-display-effects';
 		if (/hatady|ハタディ/iu.test(identity)) return 'settings.semantic.feature.hatady-display-settings';
 		if (/\bsimpleUi\.(?:widgetBorder|glassEffect|deckNoBannerBg|showPageHeader)\b/u.test(identity)) return 'settings.semantic.feature.hatasaba-ui-surface';
 	}
@@ -3741,14 +3759,15 @@ function staticGroupMetadataOverrideV2(
  */
 const STATIC_GROUP_METADATA_OVERRIDES_V2: Readonly<Record<string, StaticGroupMetadataOverrideV2>> = {
 	'settings.group.hatafeed-theme': staticGroupMetadataOverrideV2(
-		'device', 'immediate', 'all', 'hatasaba', 'all',
-		'HataFeedのテーマは setHataFeedTheme が miLocalStorage の hatafeedTheme へ即時保存する',
-		[{ kind: 'local', key: 'hatafeedTheme' }],
+		'account', 'immediate', 'all', 'hatasaba', 'all',
+		'HataFeedはHataskのテーマ(client/hatagoes:look)で表示する。この欄は今のテーマの表示と、Hataskの設定への入口',
+		[{ kind: 'registry', scope: ['client', 'hatagoes'], key: 'look' }],
 	),
+	// 旗鯖fork(2026-11-27): Hatady も HataFeed と同じく Hatask のテーマで表示する。この画面は今のテーマの表示と、Hatask の設定・分野・書き出し・チュートリアルへの入口
 	'settings.group.hatady-display-settings': staticGroupMetadataOverrideV2(
-		'account', 'buffered', 'all', 'hatasaba', 'all',
-		'Hatadyのテーマを明示保存する設定グループ。client/hatady:display が正本で、hatadyTheme は初期表示用の端末キャッシュ',
-		[{ kind: 'registry', scope: ['client', 'hatady'], key: 'display' }, { kind: 'local', key: 'hatadyTheme' }],
+		'account', 'immediate', 'all', 'hatasaba', 'all',
+		'HatadyはHataskのテーマ(client/hatagoes:look)で表示する。この画面は今のテーマの表示と、Hataskの設定・分野の管理・書き出し・チュートリアルへの入口',
+		[{ kind: 'registry', scope: ['client', 'hatagoes'], key: 'look' }],
 	),
 	// This is a category landing rather than a value itself. Its children are
 	// intentionally mixed device/profile controls, so it cannot inherit one

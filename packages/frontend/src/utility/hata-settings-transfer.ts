@@ -125,8 +125,9 @@ export const HATA_SETTINGS_CATEGORIES: readonly CategoryDefinition[] = [
 			fields: {
 				darkMode: isBoolean, autoTheme: isBoolean, weekStart: value => value === 'mon' || value === 'sun',
 				showClock: isBoolean, showEvents: isBoolean, showFlower: isBoolean, showMoodSummary: isBoolean,
+				showMoodScores: isBoolean, moodReviewAfterSave: isBoolean,
 				showMealSection: isBoolean, showFeedbackNotif: isBoolean, showEarthquake: isBoolean,
-				moodRemind: isBoolean, moodRemindTimes: isStringArray, moodRemindTimeZone: isHataskMoodReminderTimeZone,
+				moodRemind: isBoolean, moodRemindTimes: isStringArray, moodRemindTimeZone: isHataskMoodReminderTimeZone, todoRemind: isBoolean, rsvpRemind: isBoolean,
 				showMealSummary: isBoolean, theme: isString, animations: isBoolean,
 			},
 		}],

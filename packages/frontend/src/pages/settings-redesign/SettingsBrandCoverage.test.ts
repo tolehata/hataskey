@@ -27,10 +27,10 @@ describe('settings brand coverage', () => {
 		expect(hataFeedSource).toContain('<HataFeedDisplaySettings embedded/>');
 		expect(hataSabaSource).toContain('settingsBrand');
 		expect(hataskSource).toContain('<span class="settingsBrandText">{{ copy.title }}</span>');
-		// Hatady の表示設定は独自のブランド書体と共通ダイアログへ移行した。
-		expect(hatadySource).toContain(':title="copy.title"');
-		expect(hatadySource).toContain('<h2 v-if="embedded" :class="$style.embeddedTitle">{{ copy.title }}</h2>');
-		expect(hatadySource).toContain("font-family: 'Hatady Brand', sans-serif;");
+		// 旗鯖fork(2026-11-27): Hatady の設定は HataFeed の設定と同じ形にした。題は窓の見出し、設定の画面に埋め込むときは中の見出しが受け持つ。
+		expect(hatadySource).toContain('<template v-if="!embedded" #header>{{ title }}</template>');
+		expect(hatadySource).toContain('<h2 v-if="embedded" :class="$style.embeddedTitle">{{ title }}</h2>');
+		expect(hatadySource).toContain("const title = 'Hatady の設定';");
 		expect(previewSource).toContain('<span v-if="previewTitle.brand" class="settingsBrand">{{ previewTitle.brand }}</span>');
 		// 旗鯖fork: ⚠️モックの中には文言を置かない（訳の無い言語で空欄になるため）。
 		//   ブランド表記は窓の見出しが受け持つ。

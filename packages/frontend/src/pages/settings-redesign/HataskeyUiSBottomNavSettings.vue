@@ -63,7 +63,7 @@ function isVisibleInUiS(item: HatasabaNavItem): boolean { return item.id === 'ho
 const visibleCount = computed(() => currentItems().filter(isVisibleInUiS).length);
 const labelById: Record<string, string> = {
 	search: labels.navSearch, home: labels.navHome, notifications: labels.navNotifications,
-	hatagoes: 'HataGoes', hatafeed: labels.navHataFeed, widgets: labels.navWidgets,
+	hatagoes: 'Hatask', hatafeed: labels.navHataFeed, widgets: labels.navWidgets,
 };
 
 function displayLabel(item: HatasabaNavItem): string { return labelById[item.id] ?? item.label ?? item.id; }

@@ -9,10 +9,28 @@ vi.mock('@/i18n.js', async () => {
 	return { i18n: new I18n(locale as never) };
 });
 import { assertBentoPreferenceInventory, bentoCategoryForDestination, bentoDestinationLinkSections, bentoPreferenceCategory, bentoPreferencePlacements, bentoSectionIds, bentoSectionLabel, parseSettingsBentoCategory, settingsBentoCategories } from './settings-bento-catalog.js';
-import { settingsInventoryKeys } from './settings-preferences-catalog.js';
+import { destinationForPreferenceKey, preferenceControls, settingsInventoryKeys } from './settings-preferences-catalog.js';
 import { settingsDestinations } from './settings-destinations.js';
 
 describe('settings presentation category contract', () => {
+	// 旗鯖fork(2026-11-27 利用者の指示): 「ノートのボタンと操作」のトグルは、ボタン列の右端のコピーボタンを出す
+	test('places the visibility copy button switch under note buttons and actions', () => {
+		expect(bentoPreferencePlacements.showCopyVisibilityButtonInNoteFooter).toBe('timeline.section3');
+		expect(destinationForPreferenceKey('showCopyVisibilityButtonInNoteFooter')).toBe('timeline-note-display');
+		const control = preferenceControls.find(item => item.key === 'showCopyVisibilityButtonInNoteFooter');
+		expect(control?.kind).toBe('switch');
+		expect(control?.label).toBe('公開範囲のコピー');
+		expect(control?.caption).toHaveLength(1);
+		expect(control?.caption[0]).toMatch(/右端/u);
+	});
+	test('keeps the visibility copy button off until the user turns it on', async () => {
+		// def.ts を import すると preferences.ts との循環で落ちるため、定義の文字列で既定値を確かめる
+		const fs = await import('node:fs');
+		const path = await import('node:path');
+		const def = fs.readFileSync(path.resolve(process.cwd(), 'src/preferences/def.ts'), 'utf8');
+		expect(def).toMatch(/\n\tshowCopyVisibilityButtonInNoteFooter: \{\n\t\tdefault: false,\n\t\},\n/u);
+	});
+
 	test('preserves every current preference and rejects missing, unknown, and unplaced keys', () => {
 		expect(Object.keys(bentoPreferencePlacements).sort()).toEqual([...settingsInventoryKeys].sort());
 		expect(() => assertBentoPreferenceInventory(bentoPreferencePlacements)).not.toThrow();

@@ -166,6 +166,8 @@ export function createSettingsPreferenceModels(): SettingsPreferenceModels {
 		showAvailableReactionsFirstInNote: unknownRef(prefer.model('showAvailableReactionsFirstInNote')),
 		showAvatarDecorations: unknownRef(prefer.model('showAvatarDecorations')),
 		showClipButtonInNoteFooter: unknownRef(prefer.model('showClipButtonInNoteFooter')),
+		// 旗鯖fork(2026-11-26): ボタン列の「公開範囲のコピー」。他のボタンと同じく、変えたらタイムラインを読み直す（下の watch）
+		showCopyVisibilityButtonInNoteFooter: unknownRef(prefer.model('showCopyVisibilityButtonInNoteFooter')),
 		showDoReactionButtonInNoteFooter: unknownRef(prefer.model('showDoReactionButtonInNoteFooter')),
 		showFixedPostForm: unknownRef(prefer.model('showFixedPostForm')),
 		showFixedPostFormInChannel: unknownRef(prefer.model('showFixedPostFormInChannel')),
@@ -298,6 +300,7 @@ export function createSettingsPreferenceModels(): SettingsPreferenceModels {
 		controls.showDoReactionButtonInNoteFooter,
 		controls.showQuoteButtonInNoteFooter,
 		controls.showMoreButtonInNoteFooter,
+		controls.showCopyVisibilityButtonInNoteFooter,
 	], () => {
 		globalEvents.emit('reloadTimeline');
 		globalEvents.emit('reloadNotification');

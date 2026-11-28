@@ -40,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.links">
 				<MkA v-if="section.sectionId === 'apps.section0'" :class="$style.link" to="/hatagoes?view=settings" data-settings-destination-id="hatagoes-settings">
 					<HataAppNavIcon app="hatagoes" :size="24" :monochrome="store.r.darkMode.value"/>
-					<span :class="$style.linkLabel" data-brand="HataGoes"><HataAppWordmark app="hatagoes" :onDark="store.r.darkMode.value"/></span>
+					<span :class="$style.linkLabel" data-brand="Hatask"><HataAppWordmark app="hatask" :onDark="store.r.darkMode.value"/></span>
 					<i class="ti ti-chevron-right" aria-hidden="true"></i>
 				</MkA>
 				<button v-for="destination in section.destinations" :key="destination.id" type="button" :class="$style.link" :data-settings-destination-id="destination.id" @click="emit('openDestination', destination.id, $event)">

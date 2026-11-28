@@ -12,6 +12,8 @@ import { HK3_COMPOSER_EMOJI_POSITIONS, HK3_COMPOSER_SHORTCUT_OPTIONS } from '@/c
 
 const preferencesRoute = '/settings/preferences';
 export const uiSDisplaySizeSearchId = 'settings.control.device.hataskey-ui-s-display-size';
+// 旗鯖fork(2026-11-20): 投稿前カウントダウン（端末ごと。miLocalStorage の hataPostDelayEnabled / hataPostDelaySeconds）
+export const postSendDelaySearchId = 'settings.control.device.post-send-delay';
 
 function manifestDestination(id: string): SettingsDestination {
 	const item = destinationForId(id);
@@ -46,7 +48,7 @@ export const preferenceContainerKeys = [
 	'notificationStackAxis', 'nsfw', 'nsfwOpenBehavior', 'numberOfPageCache', 'pollingInterval', 'reactionsDisplaySize',
 	'rememberNoteVisibility', 'removeModalBgColorForBlur', 'renoteQuoteButtonSeparation', 'renoteVisibilitySelection',
 	'requireRefreshBehavior', 'selectReaction', 'serverDisconnectedBehavior', 'setFederationAvatarShape',
-	'showAvailableReactionsFirstInNote', 'showAvatarDecorations', 'showClipButtonInNoteFooter',
+	'showAvailableReactionsFirstInNote', 'showAvatarDecorations', 'showClipButtonInNoteFooter', 'showCopyVisibilityButtonInNoteFooter',
 	'showDoReactionButtonInNoteFooter', 'showFixedPostForm', 'showFixedPostFormInChannel', 'showFixedPostFormInReplies',
 	'showGapBetweenNotesInTimeline', 'showGapBodyOfTheNote', 'showMoreButtonInNoteFooter', 'showNoAltTextWarning',
 	'showNoteActionsOnlyHover', 'showPageTabBarBottom', 'showPreview', 'showProfilePreview', 'showQuoteButtonInNoteFooter',
@@ -143,6 +145,7 @@ const placements: Readonly<Record<PreferenceContainerKey, Placement>> = {
 	selectReaction: { destinationId: 'cherrypick-display' }, serverDisconnectedBehavior: { destinationId: 'cherrypick-display' },
 	setFederationAvatarShape: { destinationId: 'cherrypick-display' }, showAvailableReactionsFirstInNote: { destinationId: 'timeline-note-display' },
 	showAvatarDecorations: { destinationId: 'display-preferences' }, showClipButtonInNoteFooter: { destinationId: 'timeline-note-display' },
+	showCopyVisibilityButtonInNoteFooter: { destinationId: 'timeline-note-display' },
 	showDoReactionButtonInNoteFooter: { destinationId: 'cherrypick-display' }, showFixedPostForm: { destinationId: 'timeline-post-form' },
 	showFixedPostFormInChannel: { destinationId: 'timeline-post-form' }, showFixedPostFormInReplies: { destinationId: 'cherrypick-display' },
 	showGapBetweenNotesInTimeline: { destinationId: 'timeline-note-display' }, showGapBodyOfTheNote: { destinationId: 'cherrypick-display' },
@@ -284,6 +287,7 @@ const labelValues: Readonly<Record<PreferenceContainerKey, string>> = {
 	showAvailableReactionsFirstInNote: i18n.ts._settings.showAvailableReactionsFirstInNote,
 	showAvatarDecorations: i18n.ts.showAvatarDecorations,
 	showClipButtonInNoteFooter: i18n.ts.showClipButtonInNoteFooter,
+	showCopyVisibilityButtonInNoteFooter: i18n.ts._hata._copyVisibility.title,
 	showDoReactionButtonInNoteFooter: i18n.ts.doReaction,
 	showFixedPostForm: i18n.ts.showFixedPostForm,
 	showFixedPostFormInChannel: i18n.ts.showFixedPostFormInChannel,
@@ -345,6 +349,7 @@ const captionValues: Readonly<Partial<Record<PreferenceContainerKey, readonly st
 	collapseReplies: [i18n.ts.collapseRepliesDescription],
 	showSubNoteFooterButton: [i18n.ts.showSubNoteFooterButtonDescription],
 	infoButtonForNoteActionsEnabled: [i18n.ts.infoButtonForNoteActionsDescription],
+	showCopyVisibilityButtonInNoteFooter: [i18n.ts._hata._copyVisibility.settingCaption],
 	showNoAltTextWarning: [i18n.ts.showNoAltWarningDescription],
 	disableShowingAnimatedImages: [i18n.ts.disableShowingAnimatedImagesDescription, i18n.ts.disableShowingAnimatedImages_caption],
 	showingAnimatedImages: [i18n.ts.showingAnimatedImagesDescription],
@@ -442,11 +447,13 @@ export function canonicalSearchIdForPreferenceKey(key: string, _descriptors: rea
 }
 export function canonicalSearchIdForDescriptor(descriptor: { stableId: string; preferenceKeys: readonly string[] }, descriptors: readonly { stableId: string; preferenceKeys: readonly string[] }[]): string | null {
 	if (descriptor.stableId === uiSDisplaySizeSearchId) return uiSDisplaySizeSearchId;
+	if (descriptor.stableId === postSendDelaySearchId) return postSendDelaySearchId;
 	const key = descriptor.preferenceKeys.find(value => destinationForPreferenceKey(value) != null);
 	return key == null ? null : canonicalSearchIdForPreferenceKey(key, descriptors);
 }
 export function destinationForSearchDescriptor(descriptor: { stableId?: string; preferenceKeys: readonly string[] }): string | null {
 	if (descriptor.stableId === uiSDisplaySizeSearchId) return 'hataskey-ui-s';
+	if (descriptor.stableId === postSendDelaySearchId) return 'timeline-post-form';
 	const destinations = [...new Set(descriptor.preferenceKeys.map(destinationForPreferenceKey).filter((value): value is string => value != null))];
 	return destinations.length === 1 ? destinations[0] : null;
 }

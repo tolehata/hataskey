@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<SearchMarker :keywords="['enable', 'social']">
 					<MkPreferenceContainer k="enableSocialTimeline">
 						<MkSwitch v-model="enableSocialTimeline">
-							<template #label><i class="ti ti-universe"></i> <SearchLabel>{{ i18n.ts._timelines.social }}</SearchLabel></template>
+							<template #label><i :class="basicTimelineIconClass('social')"></i> <SearchLabel>{{ i18n.ts._timelines.social }}</SearchLabel></template>
 						</MkSwitch>
 					</MkPreferenceContainer>
 				</SearchMarker>
@@ -36,7 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<SearchMarker :keywords="['enable', 'global']">
 					<MkPreferenceContainer k="enableGlobalTimeline">
 						<MkSwitch v-model="enableGlobalTimeline">
-							<template #label><i class="ti ti-world"></i> <SearchLabel>{{ i18n.ts._timelines.global }}</SearchLabel></template>
+							<template #label><i :class="basicTimelineIconClass('global')"></i> <SearchLabel>{{ i18n.ts._timelines.global }}</SearchLabel></template>
 						</MkSwitch>
 					</MkPreferenceContainer>
 				</SearchMarker>
@@ -98,6 +98,7 @@ import MkSwitch from '@/components/MkSwitch.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkPreferenceContainer from '@/components/MkPreferenceContainer.vue';
 import FormSection from '@/components/form/section.vue';
+import { basicTimelineIconClass } from '@/utility/timeline-icons.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';

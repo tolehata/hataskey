@@ -207,14 +207,15 @@ describe('redesigned preferences search index', () => {
 		}
 	});
 	test('legacy and new preference controls are each materialized exactly once', () => {
-		expect(preferenceControls).toHaveLength(122);
+		expect(preferenceControls).toHaveLength(123);
 		expect(preferenceAuxiliaryControls).toHaveLength(18);
-		expect(settingsInventoryKeys).toHaveLength(140);
+		expect(settingsInventoryKeys).toHaveLength(141);
 		const merged = mergeRedesignedPreferenceSearchItems(generatedLegacyControls());
 		const preferenceDescriptors = merged.filter(item => item.route === '/settings/preferences');
-		expect(preferenceDescriptors).toHaveLength(settingsInventoryKeys.length + 2);
+		// +3: UI S の下のナビ・UI S の表示サイズ・投稿前カウントダウン（2026-11-20）。端末設定の2つは preference key を持たないので、key の種類は +2
+		expect(preferenceDescriptors).toHaveLength(settingsInventoryKeys.length + 3);
 		expect(new Set(preferenceDescriptors.map(item => item.preferenceKeys[0])).size).toBe(settingsInventoryKeys.length + 2);
-		expect(new Set(preferenceDescriptors.map(item => item.stableId)).size).toBe(settingsInventoryKeys.length + 2);
+		expect(new Set(preferenceDescriptors.map(item => item.stableId)).size).toBe(settingsInventoryKeys.length + 3);
 		for (const key of settingsInventoryKeys) {
 			const descriptor = preferenceDescriptors.find(item => item.preferenceKeys[0] === key);
 			expect(descriptor?.stableId, key).toBe(generatedPreferenceSearchId(key));
@@ -351,7 +352,7 @@ describe('redesigned preferences search index', () => {
 
 	test('the legacy page generator cannot make a dynamic new-surface setting disappear', () => {
 		const merged = mergeRedesignedPreferenceSearchItems([]);
-		expect(merged).toHaveLength(settingsInventoryKeys.length + 2);
+		expect(merged).toHaveLength(settingsInventoryKeys.length + 3);
 		const catalog = buildSettingsCatalogV2([], merged, undefined, settingsDestinationCatalogItemsV2());
 		for (const key of settingsInventoryKeys) {
 			const stableId = generatedPreferenceSearchId(key);
@@ -427,7 +428,7 @@ describe('redesigned preferences search index', () => {
 		source.relatedIds = source.related.map(relation => relation.stableId);
 		source.relatedTotal = beforeTotal + 1;
 		suppressLegacyPreferenceSearchMarkers(catalog);
-		expect(markers).toHaveLength(140);
+		expect(markers).toHaveLength(141);
 		for (const descriptor of markers) {
 			expect(descriptor.searchable).toBe(false);
 			expect(descriptor.related).toEqual([]);

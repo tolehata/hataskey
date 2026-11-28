@@ -38,7 +38,9 @@ const ui3ComposerKeys = ['hataskeyUi3ComposerShortcut1', 'hataskeyUi3ComposerSho
 const ui3RssKeys = ['hataskeyUi3RssEnabled', 'hataskeyUi3RssFeeds', 'hataskeyUi3RssAutoSwitch', 'hataskeyUi3RssReadSeconds', 'hataskeyUi3RssReadMode'];
 const ui3BackgroundKeys = ['hataskeyUi3TimelineBackground', 'hataskeyUi3SideMenuBackground', 'hataskeyUi3RightPaneBackground', 'hataskeyUi3GlassDensity'];
 const visibilityBorderKeys = ['postFormVisibilityBorder.enabled', 'postFormVisibilityBorder.width', 'postFormVisibilityBorder.color.public', 'postFormVisibilityBorder.color.home', 'postFormVisibilityBorder.color.followers', 'postFormVisibilityBorder.color.specified'];
-const newKeys = [...navbarKeys, ...ui3BackgroundKeys, ...ui3ComposerKeys, ...visibilityBorderKeys, ...ui3RssKeys];
+// 旗鯖fork(2026-11-26): 公開範囲のコピーのボタンは新しい設定画面にだけある
+const noteFooterKeys = ['showCopyVisibilityButtonInNoteFooter'];
+const newKeys = [...navbarKeys, ...ui3BackgroundKeys, ...ui3ComposerKeys, ...visibilityBorderKeys, ...ui3RssKeys, ...noteFooterKeys];
 
 describe('redesigned preferences inventory', () => {
 	it.each([
@@ -101,7 +103,7 @@ describe('redesigned preferences inventory', () => {
 
 	it('retains every legacy container alongside the new-settings-only navbar switches and UI3 composer options', () => {
 		expect(oldContainers).toHaveLength(101);
-		expect(preferenceContainerKeys).toHaveLength(122);
+		expect(preferenceContainerKeys).toHaveLength(123);
 		expect(new Set(preferenceContainerKeys.filter(key => !newKeys.includes(key)))).toEqual(new Set(oldContainers));
 		for (const key of newKeys) {
 			expect(oldContainers).not.toContain(key);
@@ -133,8 +135,8 @@ describe('redesigned preferences inventory', () => {
 	});
 
 	it('has one manifest destination for all settings and auxiliary controls', () => {
-		expect(preferenceControls).toHaveLength(122);
-		expect(settingsInventoryKeys).toHaveLength(140);
+		expect(preferenceControls).toHaveLength(123);
+		expect(settingsInventoryKeys).toHaveLength(141);
 		assertPreferenceInventory(preferenceControls, preferenceAuxiliaryControls);
 		for (const item of [...preferenceControls, ...preferenceAuxiliaryControls]) expect(preferenceDestinationIds).toContain(item.destinationId);
 	});

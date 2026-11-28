@@ -131,6 +131,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<MkColorInput v-model="pfvbSpecified"><template #label>{{ generalCopy.direct }}</template></MkColorInput>
 				</template>
 			</FormSection>
+			<!-- 旗鯖fork(2026-11-20 利用者の指示): 投稿前カウントダウンをベータから正式な設定へ移した（端末ごとの設定） -->
+			<FormSection v-show="presentationCategory == null">
+				<template #label>投稿前カウントダウン</template>
+				<MkRadios v-model="postDelayChoiceModel">
+					<template #label>投稿前にカウントダウンする</template>
+					<template #caption>投稿ボタンを押すと、ボタンが数字で数えてから送ります。数えているあいだにもう一度押すとすぐ投稿、右の ✕ で取り消せます。通常投稿・返信・引用が対象で、編集・予約投稿・下書き・外部アカウントでの投稿には使いません。この端末だけに保存されます。</template>
+					<option :value="0">しない</option>
+					<option :value="3">3秒</option>
+					<option :value="5">5秒</option>
+					<option :value="10">10秒</option>
+				</MkRadios>
+			</FormSection>
 		</template>
 
 		<!-- ===== フォント ===== -->
@@ -410,6 +422,7 @@ import { brandedIconUrl } from '@/utility/hatakyu-assets.js';
 import MkHatakyuIllustration from '@/components/MkHatakyuIllustration.vue';
 import { useHatakyuBranding } from '@/utility/hatakyu-assets.js';
 import { i18n } from '@/i18n.js';
+import { postSendDelayChoice, setPostSendDelayChoice } from '@/utility/post-send-delay.js';
 import * as os from '@/os.js';
 import { ensureSignin } from '@/i.js';
 import { useRouter } from '@/router.js';
@@ -795,6 +808,8 @@ const foldableLayout = computed({
 
 // 旗鯖fork: 天気エフェクト(weatherEffect)
 const weatherEffectEnabled = prefer.model('weatherEffect.enabled');
+// 旗鯖fork: 投稿前カウントダウン（端末ごと。miLocalStorage）
+const postDelayChoiceModel = computed({ get: () => postSendDelayChoice.value, set: setPostSendDelayChoice });
 // 旗鯖fork: 投稿範囲ごとの投稿フォーム枠色
 const pfvbEnabled = prefer.model('postFormVisibilityBorder.enabled');
 const pfvbWidth = prefer.model('postFormVisibilityBorder.width');
