@@ -35,10 +35,12 @@ import { initHataFontWatcher } from '@/scripts/hata-font-manager.js';
 import { fetchMutedUsers, refreshMutedUsers } from '@/utility/muted-users.js';
 import { hideMutedReactionsLocal } from '@/utility/hatasaba-device-prefs.js';
 import { enqueueHataDialog } from '@/utility/hata-dialog-queue.js';
+import { startHataPwaSuggest } from '@/utility/hata-pwa-suggest-boot.js';
 import { HATA_WHATS_NEW } from '@/utility/hata-whats-new.js';
 import { startHataskFlowerGrowthTracker } from '@/utility/hatask-flower-growth.js';
 import { acceptNotificationUnreadState } from '@/utility/notification-unread-state.js';
 import { migrateWelcomeBackToast } from '@/utility/welcome-back-toast-migration.js';
+import { welcomeBackRequest } from '@/utility/welcome-back-display.js';
 import { startAutoRenoteActivityTracker } from '@/utility/auto-renote-activity.js';
 
 export async function mainBoot() {
@@ -69,6 +71,12 @@ export async function mainBoot() {
 		fetchMutedUsers();
 	}
 
+	const connectedAt = Date.now();
+	const lastUsed = $i ? miLocalStorage.getItem('lastUsed') : null;
+	const welcomeDue = lastUsed != null && connectedAt - parseInt(lastUsed, 10) > 1000 * 60 * 60 * 2;
+	if ($i) miLocalStorage.setItem('lastUsed', connectedAt.toString());
+	// /hatask への直接アクセスでも、初回の描画前に本体の歓迎がありうることを知らせる。
+	if (welcomeDue) welcomeBackRequest.value = 'checking';
 	const { isClientUpdated, isClientMigrated } = await common(async () => {
 		let uiStyle = ui;
 		const searchParams = new URLSearchParams(window.location.search);
@@ -360,25 +368,20 @@ export async function mainBoot() {
 			}, 1000 * 60 * 60);
 		}
 
-		const lastUsed = miLocalStorage.getItem('lastUsed');
 		const welcomeUser = $i;
-		const connectedAt = Date.now();
 		// 同期・移行後の値で今回の歓迎表示を判定する。アプリの起動は待たせない。
 		void migrateWelcomeBackToast(prefer, miLocalStorage).catch(() => {
 			console.warn('Welcome-back preference migration failed; retry on next boot.');
 		}).then(() => {
-			if (lastUsed) {
-				const lastUsedDate = parseInt(lastUsed, 10);
-				// 二時間以上前なら
-				if (prefer.s.welcomeBackToast && connectedAt - lastUsedDate > 1000 * 60 * 60 * 2) {
-					toast(i18n.tsx.welcomeBackWithName({
-						name: userName(welcomeUser),
-					}), undefined, true);
-				}
+			if (welcomeDue && prefer.s.welcomeBackToast) {
+				welcomeBackRequest.value = 'showing';
+				toast(i18n.tsx.welcomeBackWithName({
+					name: userName(welcomeUser),
+				}), undefined, true);
+			} else {
+				welcomeBackRequest.value = 'idle';
 			}
 		});
-		miLocalStorage.setItem('lastUsed', connectedAt.toString());
-
 		const latestDonationInfoShownAt = miLocalStorage.getItem('latestDonationInfoShownAt');
 		const neverShowDonationInfo = miLocalStorage.getItem('neverShowDonationInfo');
 		if (neverShowDonationInfo !== 'true' && (createdAt.getTime() < (Date.now() - (1000 * 60 * 60 * 24 * 3))) && !window.location.pathname.startsWith('/miauth')) {
@@ -398,6 +401,9 @@ export async function mainBoot() {
 				closed: () => dispose(),
 			});
 		}
+
+		// 旗鯖fork(2026-11-26 キャンバス PwaSuggest*): PWA で開いていない人に、画面が落ち着いてから PWA をすすめる（端末ごとに覚える）
+		startHataPwaSuggest();
 
 		if ('Notification' in window) {
 			// 許可を得ていなかったらリクエスト

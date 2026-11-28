@@ -13,6 +13,7 @@ import { mainRouter } from '@/router.js';
 import { popups } from '@/os.js';
 import MkHataskeyNotificationToasts from '@/components/MkHataskeyNotificationToasts.vue';
 import MkToast from '@/components/MkToast.vue';
+import { welcomeBackState } from '@/utility/welcome-back-display.js';
 import MkTimelineNewNotesContent from '@/components/MkTimelineNewNotesContent.vue';
 import { createHataskeyTimelineNewNotes, useRetainedHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
 import { i18n } from '@/i18n.js';
@@ -25,6 +26,12 @@ vi.mock('@/preferences.js', async () => {
 });
 vi.mock('@/os.js', async () => ({ popups: (await import('vue')).ref([]), claimZIndex: () => 1000 }));
 vi.mock('@/i.js', () => ({ $i: { id: 'self', username: 'self', name: '旗茶', avatarUrl: '/avatar.webp' } }));
+vi.mock('@/utility/misskey-api.js', () => ({
+	misskeyApi: vi.fn(async (endpoint: string, params: { scope?: string[] }) => {
+		if (endpoint === 'i/registry/get-all' && params.scope?.join('/') === 'client/base') return {};
+		throw new Error(`Unexpected toast test API call: ${endpoint}`);
+	}),
+}));
 vi.mock('@/router.js', () => ({ mainRouter: { push: vi.fn() } }));
 vi.mock('@/utility/external-api.js', () => ({ getExternalEmojiUrlMapForHost: () => ({}) }));
 vi.mock('@/components/MkReactionIcon.vue', () => ({ default: { template: '<span>reaction</span>' } }));
@@ -305,11 +312,13 @@ describe('Hataskey notification host', () => {
 			expect(bar.querySelector('article')?.textContent).toContain(message);
 			popupApp.unmount();
 			// Disposing the original popup must leave ownership with the shared host.
+			expect(welcomeBackState.value).toBe('showing');
 			vi.mocked(performance.now).mockReturnValue(5000);
 			await vi.advanceTimersByTimeAsync(250);
 			await nextTick();
 			expect(context.items.value).toHaveLength(0);
 			expect(bar.querySelector('article')).toBeNull();
+			expect(welcomeBackState.value).toBe('idle');
 		} finally {
 			if (root.hasChildNodes()) popupApp.unmount();
 		}
@@ -321,6 +330,23 @@ describe('Hataskey notification host', () => {
 		app.mount(root);
 		await nextTick();
 		expect(root.textContent).toContain('表示メッセージ');
+		expect(welcomeBackState.value).toBe(welcome ? 'showing' : 'idle');
+	});
+	it('gives the outgoing welcome priority until it finishes leaving', async () => {
+		if (!$i) throw new Error('Missing test account');
+		prefer.r.animation.value = true;
+		const { context, target } = mount(true);
+		context.enqueueStatus('おかえりなさい', 0, $i);
+		await nextTick();
+		context.enqueueStatus('保存しました', 25);
+		await nextTick();
+		expect(context.items.value).toHaveLength(1);
+		expect(target.querySelector('[data-site-welcome]')).not.toBeNull();
+		expect(welcomeBackState.value).toBe('showing');
+		vi.advanceTimersByTime(400);
+		await nextTick();
+		expect(target.querySelector('[data-site-welcome]')).toBeNull();
+		expect(welcomeBackState.value).toBe('idle');
 	});
 	it('keeps welcome in the shared queue even before its navbar target mounts', async () => {
 		const context = createHataskeyNotificationToasts(computed(() => false), computed(() => false));

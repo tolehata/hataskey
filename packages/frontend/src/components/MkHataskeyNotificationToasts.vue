@@ -10,6 +10,7 @@
 	>
 		<MkHataskeyNotificationToast
 			v-for="item in context.items.value" :key="item.id" :item="item" :integrated="integrated" :motion="motion"
+			:data-site-welcome="item.source === 'status' && !!item.welcomeUser || undefined"
 			@close="context.dismiss(item.id)" @pause="pause(item.id, $event)" @resize="resize(item.id, $event)"
 		/>
 	</TransitionGroup>
@@ -18,7 +19,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, shallowReactive, useTemplateRef, watch } from 'vue';
 import type { entities } from 'cherrypick-js';
 import type { HataskeyNotificationToasts } from '@/utility/hataskey-notification-toast.js';
 import type { ConcrntNotification } from '@/utility/concrnt/types.js';
@@ -27,6 +28,7 @@ import { getNotificationPageContext, getToastDuration, hataskeyToastMotionEnable
 import MkHataskeyNotificationToast from '@/components/MkHataskeyNotificationToast.vue';
 import MkNotificationToastRing from '@/components/MkNotificationToastRing.vue';
 import { notificationToastsSuppressed } from '@/utility/notification-toast-suppression.js';
+import { useWelcomeBackDisplay } from '@/utility/welcome-back-display.js';
 import { isOutsideActiveFocusTrap } from '@/utility/focus-trap.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
@@ -56,10 +58,13 @@ const heights = new Map<number, number>();
 let frame = 0;
 let clockTimer: number | undefined;
 const leaveTimers = new Map<Element, number>();
+const leavingWelcomes = shallowReactive(new Set<Element>());
+useWelcomeBackDisplay(() => leavingWelcomes.size > 0 || context.items.value.some(item => item.source === 'status' && !!item.welcomeUser));
 
 function clearLeaveTimer(el: Element) {
 	window.clearTimeout(leaveTimers.get(el));
 	leaveTimers.delete(el);
+	leavingWelcomes.delete(el);
 }
 
 function onLeave(el: Element, done: () => void) {
@@ -67,6 +72,7 @@ function onLeave(el: Element, done: () => void) {
 	// Vue's CSS leave completion starts after two rAF callbacks. Bound removal
 	// independently so suspending a PWA cannot strand an outgoing notification.
 	if (!motion.value) { done(); return; }
+	if (el.hasAttribute('data-site-welcome')) leavingWelcomes.add(el);
 	leaveTimers.set(el, window.setTimeout(done, 350));
 }
 
