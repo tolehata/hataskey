@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<component :is="prefer.s.enablePullToRefresh ? MkPullToRefresh : 'div'" :refresher="() => reload()">
+<component :is="prefer.s.enablePullToRefresh && pullToRefresh ? MkPullToRefresh : 'div'" :refresher="reload">
 	<MkLoading v-if="paginator.fetching.value"/>
 
 	<MkError v-else-if="paginator.error.value" @retry="paginator.init()"/>
@@ -70,7 +70,7 @@ import type { HataNotificationBrand, HataNotificationCategory } from '@/utility/
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { refreshNotificationUnreadState } from '@/utility/notification-unread-sync.js';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	excludeTypes?: typeof notificationTypes[number][] | null;
 	excludeBots?: boolean;
 	brand?: HataNotificationBrand;
@@ -81,7 +81,10 @@ const props = defineProps<{
 	active?: boolean;
 	notUseGrouped?: boolean;
 	showFilterPolicyNotice?: boolean;
-}>();
+	pullToRefresh?: boolean;
+}>(), {
+	pullToRefresh: true,
+});
 
 const rootEl = useTemplateRef('rootEl');
 const shouldGroupHataFeed = computed(() => prefer.s.useGroupedNotifications && !props.notUseGrouped);
@@ -461,7 +464,7 @@ onMounted(() => {
 			}
 		}, { threshold: 0.01 });
 	}
-	watch(displayNotifications, refreshObservedRows, { flush: 'post' });
+	watch([displayNotifications, rootEl], refreshObservedRows, { flush: 'post' });
 	watch(() => props.active, refreshObservedRows);
 	watch(() => [paginator.fetching.value, paginator.fetchingOlder.value, paginator.fetchingNewer.value], reconcileAfterListFetch, { flush: 'post' });
 

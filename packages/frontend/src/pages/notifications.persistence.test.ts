@@ -5,11 +5,15 @@ import { notificationTypes } from 'cherrypick-js';
 import Notifications from './notifications.vue';
 import { hataNotificationView, readHataNotificationView, setHataNotificationView } from '@/utility/hatasaba-device-prefs.js';
 import { miLocalStorage } from '@/local-storage.js';
-import { createNavbarPullRefresh, navbarPullRefreshKey } from '@/utility/navbar-pull-refresh.js';
+import { createNavbarPullRefresh, navbarPullRefreshKey, notificationNavbarPullKey } from '@/utility/navbar-pull-refresh.js';
 import { prefer } from '@/preferences.js';
-import type { App, PropType, WritableComputedRef } from 'vue';
+import type { App, PropType, Ref, WritableComputedRef } from 'vue';
 
-const mocks = vi.hoisted(() => ({ popupMenu: vi.fn(), apiWithDialog: vi.fn(), refreshUnread: vi.fn(), brandReload: vi.fn().mockResolvedValue(undefined), notesReload: vi.fn().mockResolvedValue(undefined), navbarReload: vi.fn().mockResolvedValue(undefined) }));
+const mocks = vi.hoisted(() => ({
+	popupMenu: vi.fn(), apiWithDialog: vi.fn(), refreshUnread: vi.fn(),
+	brandReload: vi.fn(), notesReload: vi.fn().mockResolvedValue(undefined), navbarReload: vi.fn().mockResolvedValue(undefined),
+	concrntEnabled: false, concrntReload: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 	filter: 'filter', reload: 'reload', markAllAsRead: 'markAllAsRead', notifications: 'notifications',
 	pullDownToRefresh: 'Pull to refresh', releaseToRefresh: 'Release to refresh', refreshing: 'Refreshing',
@@ -24,7 +28,7 @@ vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 vi.mock('@/os.js', () => ({ popupMenu: mocks.popupMenu, apiWithDialog: mocks.apiWithDialog }));
 vi.mock('@/i.js', () => ({ $i: { id: 'owner-a' } }));
 vi.mock('@/utility/notification-unread-sync.js', () => ({ refreshNotificationUnreadState: mocks.refreshUnread }));
-vi.mock('@/preferences.js', async () => { const { ref } = await import('vue'); return { prefer: { r: { notificationExcludeBots: ref(false) }, s: { enablePullToRefresh: true } } }; });
+vi.mock('@/preferences.js', async () => { const { ref } = await import('vue'); return { prefer: { r: { notificationExcludeBots: ref(false), enablePullToRefresh: ref(true) }, s: { enablePullToRefresh: true } } }; });
 vi.mock('@/utility/touch.js', async () => ({ isHorizontalSwipeSwiping: (await import('vue')).ref(false) }));
 vi.mock('@/utility/haptic.js', () => ({ haptic: vi.fn() }));
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
@@ -33,40 +37,56 @@ vi.mock('@/utility/paginator.js', () => ({ Paginator: class {
 	constructor(public endpoint: string, public options: { limit: number; params?: { visibility: string } }) {}
 	reload() { return mocks.notesReload(this.endpoint, this.options.params?.visibility); }
 } }));
+vi.mock('@/utility/concrnt/runtime.js', () => ({ concrntState: {
+	get connection() { return mocks.concrntEnabled ? {} : null; },
+	settings: { get enabled() { return mocks.concrntEnabled; } },
+} }));
+vi.mock('@/components/concrnt/ConcrntNotificationList.vue', () => ({
+	__esModule: true,
+	default: defineComponent({
+		setup(_props, { expose }) {
+			expose({ reload: mocks.concrntReload });
+			return () => h('div', { 'data-concrnt-list': '' });
+		},
+	}),
+}));
 vi.mock('@/components/MkStreamingNotificationsTimeline.vue', async () => {
 	const { default: MkPullToRefresh } = await import('@/components/MkPullToRefresh.vue');
 	const { prefer } = await import('@/preferences.js');
 	return { default: defineComponent({
-	props: ['brand', 'includeBrands', 'includeHataskApp', 'excludeBots', 'excludeTypes', 'includeHatadySubtypes'],
-	setup(props) {
-		const content = () => h('div', {
-			'data-timeline': '', 'data-brand': props.brand, 'data-bots': String(props.excludeBots),
-			'data-brands': JSON.stringify(props.includeBrands), 'data-hatask-app': String(props.includeHataskApp),
-			'data-exclude-types': JSON.stringify(props.excludeTypes),
-			'data-hatady-subtypes': JSON.stringify(props.includeHatadySubtypes),
-		});
-		return () => prefer.s.enablePullToRefresh
-			? h(MkPullToRefresh, { refresher: mocks.brandReload }, { default: content })
-			: h('div', [content()]);
-	},
-}) }; });
+		props: ['brand', 'includeBrands', 'includeHataskApp', 'excludeBots', 'excludeTypes', 'includeHatadySubtypes', 'pullToRefresh'],
+		setup(props, { expose }) {
+			expose({ reload: mocks.brandReload });
+			const content = () => h('div', {
+				'data-timeline': '', 'data-brand': props.brand, 'data-bots': String(props.excludeBots),
+				'data-brands': JSON.stringify(props.includeBrands), 'data-hatask-app': String(props.includeHataskApp),
+				'data-exclude-types': JSON.stringify(props.excludeTypes),
+				'data-hatady-subtypes': JSON.stringify(props.includeHatadySubtypes),
+			});
+			return () => prefer.s.enablePullToRefresh && props.pullToRefresh !== false
+				? h(MkPullToRefresh, { refresher: mocks.brandReload, 'data-inline-pull': '' }, { default: content })
+				: h('div', [content()]);
+		},
+	}) };
+});
 vi.mock('@/components/MkNotesTimeline.vue', async () => {
 	const { default: MkPullToRefresh } = await import('@/components/MkPullToRefresh.vue');
 	const { prefer } = await import('@/preferences.js');
 	return { default: defineComponent({
-	props: ['paginator', 'notification'],
-	setup(props) {
-		const content = () => h('div', {
-			'data-notes-timeline': '', 'data-endpoint': props.paginator.endpoint,
-			'data-limit': String(props.paginator.options.limit),
-			'data-visibility': props.paginator.options.params?.visibility ?? '',
-			'data-notification': String(props.notification),
-		});
-		return () => prefer.s.enablePullToRefresh
-			? h(MkPullToRefresh, { refresher: () => props.paginator.reload() }, { default: content })
-			: h('div', [content()]);
-	},
-}) }; });
+		props: ['paginator', 'notification', 'pullToRefresh'],
+		setup(props) {
+			const content = () => h('div', {
+				'data-notes-timeline': '', 'data-endpoint': props.paginator.endpoint,
+				'data-limit': String(props.paginator.options.limit),
+				'data-visibility': props.paginator.options.params?.visibility ?? '',
+				'data-notification': String(props.notification),
+			});
+			return () => prefer.s.enablePullToRefresh && props.pullToRefresh !== false
+				? h(MkPullToRefresh, { refresher: () => props.paginator.reload() }, { default: content })
+				: h('div', [content()]);
+		},
+	}) };
+});
 
 type HeaderAction = { text: string; handler: (ev: MouseEvent) => void };
 type FilterItem = { text?: string; type?: string; ref?: WritableComputedRef<boolean>; action?: () => void };
@@ -81,10 +101,11 @@ const PageWithHeader = defineComponent({
 });
 const mounted: Array<{ app: App; container: HTMLDivElement }> = [];
 
-function mountPage() {
+function mountPage(mobile?: Ref<boolean>) {
 	const app = createApp({ setup() {
 		const navbarPull = createNavbarPullRefresh(ref(false), ref(false), { refresher: mocks.navbarReload });
 		provide(navbarPullRefreshKey, navbarPull);
+		if (mobile) provide(notificationNavbarPullKey, { mobile, motion: ref(false) });
 		onUnmounted(navbarPull.dispose);
 		return () => h(Notifications, { disableRefreshButton: true });
 	} });
@@ -97,6 +118,7 @@ function mountPage() {
 	mounted.push({ app, container });
 	return {
 		container,
+		get capsule() { return container.querySelector<HTMLElement>('[data-notification-capsule]'); },
 		get timeline() { return container.querySelector<HTMLElement>('[data-timeline]')!; },
 		get notesTimeline() { return container.querySelector<HTMLElement>('[data-notes-timeline]'); },
 		get tabs() { return [...container.querySelectorAll<HTMLButtonElement>('button[aria-label]')]; },
@@ -114,7 +136,10 @@ function switchFor(page: ReturnType<typeof mountPage>, text: string) {
 beforeEach(() => {
 	mocks.apiWithDialog.mockReset().mockResolvedValue(undefined);
 	mocks.refreshUnread.mockReset().mockResolvedValue(undefined);
+	mocks.brandReload.mockReset().mockResolvedValue(undefined);
+	mocks.concrntEnabled = false;
 	prefer.s.enablePullToRefresh = true;
+	prefer.r.enablePullToRefresh.value = true;
 	setHataNotificationView({ brand: 'all', includeBrands: null, includeTypes: null, includeHatadySubtypes: null, includeHataskApp: true, excludeBots: false });
 });
 
@@ -142,7 +167,7 @@ afterEach(() => {
 });
 
 function touch(target: EventTarget, type: string, y: number) {
-	const event = new Event(type, { bubbles: true });
+	const event = new Event(type, { bubbles: true, cancelable: true });
 	Object.defineProperty(event, 'touches', { value: type === 'touchend' ? [] : [{ screenX: 0, screenY: y, identifier: 1 }] });
 	target.dispatchEvent(event);
 }
@@ -153,6 +178,93 @@ async function pull(root: HTMLElement) {
 	touch(window, 'touchend', 220);
 	await vi.advanceTimersByTimeAsync(250);
 }
+
+test('a mobile Hataskey UI pull stretches the notification capsule and reloads the selected list once', async () => {
+	vi.useFakeTimers();
+	let finish!: () => void;
+	mocks.brandReload.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+	const page = mountPage(ref(true));
+	page.tabs[4].click(); await nextTick();
+
+	touch(page.timeline, 'touchstart', 0);
+	touch(window, 'touchmove', 40);
+	await nextTick();
+	expect(page.capsule?.dataset.pullPhase).toBe('pulling');
+	expect(parseFloat(page.capsule!.style.getPropertyValue('--navbar-pull-height'))).toBeGreaterThan(0);
+	expect(page.capsule?.querySelector('[role="status"]')?.textContent).toBe('Pull to refresh');
+	expect(page.container.querySelector('[data-inline-pull]')).toBeNull();
+
+	touch(window, 'touchmove', 140);
+	await nextTick();
+	expect(page.capsule?.dataset.pullPhase).toBe('ready');
+	expect(page.capsule?.querySelector('[role="status"]')?.textContent).toBe('Release to refresh');
+	expect(page.capsule?.querySelector('nav')?.inert).toBe(true);
+	touch(window, 'touchend', 140);
+	await vi.advanceTimersByTimeAsync(250);
+	expect(page.capsule?.dataset.pullPhase).toBe('refreshing');
+	expect(page.capsule?.querySelector('[role="status"]')?.textContent).toBe('Refreshing');
+	expect(page.capsule?.style.getPropertyValue('--navbar-pull-height')).toBe('0px');
+	expect(page.capsule?.querySelector('nav')?.inert).toBe(false);
+	expect(mocks.brandReload).toHaveBeenCalledOnce();
+
+	await pull(page.timeline);
+	expect(mocks.brandReload).toHaveBeenCalledOnce();
+	expect(mocks.navbarReload).not.toHaveBeenCalled();
+	finish();
+	await vi.advanceTimersByTimeAsync(1);
+	expect(page.capsule?.dataset.pullPhase).toBeUndefined();
+	expect(page.timeline.dataset.brand).toBe('hatady');
+});
+
+test('scrolling and short pulls do not refresh, and switching to desktop restores the list gesture', async () => {
+	vi.useFakeTimers();
+	const mobile = ref(true);
+	const page = mountPage(mobile);
+	page.container.scrollTop = 24;
+	await pull(page.timeline);
+	expect(page.capsule?.dataset.pullPhase).toBeUndefined();
+	expect(mocks.brandReload).not.toHaveBeenCalled();
+	page.container.scrollTop = 0;
+
+	touch(page.timeline, 'touchstart', 0);
+	touch(window, 'touchmove', 70);
+	await nextTick();
+	expect(page.capsule?.dataset.pullPhase).toBe('pulling');
+	touch(window, 'touchend', 70);
+	await vi.advanceTimersByTimeAsync(250);
+	expect(page.capsule?.dataset.pullPhase).toBeUndefined();
+	expect(mocks.brandReload).not.toHaveBeenCalled();
+
+	mobile.value = false;
+	await nextTick();
+	expect(page.container.querySelector('[data-inline-pull]')).not.toBeNull();
+	await pull(page.timeline);
+	expect(mocks.brandReload).toHaveBeenCalledOnce();
+	expect(page.capsule?.dataset.pullPhase).toBeUndefined();
+});
+
+test.each([['Mentions', undefined], ['Direct notes', 'specified']])('the mobile capsule reloads the %s paginator', async (label, visibility) => {
+	vi.useFakeTimers();
+	const page = mountPage(ref(true));
+	page.tabs.find(button => button.getAttribute('aria-label') === label)!.click();
+	await nextTick();
+	await pull(page.notesTimeline!);
+	expect(mocks.notesReload).toHaveBeenCalledExactlyOnceWith('notes/mentions', visibility);
+	expect(mocks.brandReload).not.toHaveBeenCalled();
+});
+
+test('the mobile capsule reloads the Concrnt list when that tab is selected', async () => {
+	mocks.concrntEnabled = true;
+	const page = mountPage(ref(true));
+	page.tabs.at(-1)!.click();
+	await nextTick();
+	await vi.dynamicImportSettled();
+	vi.useFakeTimers();
+	await pull(page.container.querySelector<HTMLElement>('[data-concrnt-list]')!);
+	expect(mocks.concrntReload).toHaveBeenCalledOnce();
+	expect(mocks.brandReload).not.toHaveBeenCalled();
+	expect(mocks.notesReload).not.toHaveBeenCalled();
+});
 
 test('a branded notification pull refreshes once through the page timeline and preserves its filters', async () => {
 	vi.useFakeTimers();
@@ -187,16 +299,18 @@ test.each([['Mentions', ''], ['Direct notes', 'specified']])('%s pull refreshes 
 	expect(mocks.navbarReload).not.toHaveBeenCalled();
 });
 
-test('disabling pull refresh leaves notification and note timelines inert', async () => {
+test.each([false, true])('disabling pull refresh leaves both lists inert (mobile Hataskey UI: %s)', async mobile => {
 	vi.useFakeTimers();
 	prefer.s.enablePullToRefresh = false;
-	const page = mountPage();
+	prefer.r.enablePullToRefresh.value = false;
+	const page = mountPage(ref(mobile));
 	await pull(page.timeline.parentElement!);
 	page.tabs[1].click(); await nextTick();
 	await pull(page.notesTimeline!.parentElement!);
 	expect(mocks.brandReload).not.toHaveBeenCalled();
 	expect(mocks.notesReload).not.toHaveBeenCalled();
 	expect(mocks.navbarReload).not.toHaveBeenCalled();
+	expect(page.capsule?.dataset.pullPhase).toBeUndefined();
 });
 
 test('seven capsules show only the selected label and persist the selected brand on this device', async () => {
