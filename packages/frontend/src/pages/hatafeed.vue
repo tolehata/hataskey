@@ -41,7 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 		</main>
 	</div>
 	<!-- 旗鯖fork(2026-11-24): 絵文字の申請・修正して再申請・画像の更新・取り下げ・取り消し（キャンバス HataFeedEmojiRequest*・HataFeedEmojiPC の modal）。シェルの重ねる面に出す -->
-	<HataFeedEmojiRequestDialog v-if="lookEmojiRequest" :key="lookEmojiRequest.key" :isStaff="isStaff" :manage="canManage" :remotes="lookEmojiRequest.remotes" :resubmit="lookEmojiRequest.resubmit" :phone="lookNarrow" :to="lookOverlay" @close="lookEmojiRequest = null" @done="onEmojiChanged" @own="showOwnEmoji" @portal="showPortal" @imported="onPortalImported"/>
+	<HataFeedEmojiRequestDialog v-if="lookEmojiRequest" :key="lookEmojiRequest.key" :isStaff="isStaff" :manage="canManage" :remotes="lookEmojiRequest.remotes" :resubmit="lookEmojiRequest.resubmit" :phone="lookNarrow" :to="lookEmojiRequestTo" @close="lookEmojiRequest = null" @done="onEmojiChanged" @own="showOwnEmoji" @portal="showPortal" @imported="onPortalImported"/>
 	<HataFeedEmojiChangeDialog v-if="lookEmojiChange" :key="`${lookEmojiChange.request.id}-${lookEmojiChange.kind}`" :request="lookEmojiChange.request" :kind="lookEmojiChange.kind" :phone="lookNarrow" :to="lookOverlay" @close="lookEmojiChange = null" @done="onEmojiChanged"/>
 </div>
 </template>
@@ -120,6 +120,9 @@ const lookPortalOpen = ref(false);
 const lookMobileHosts = computed(() => ({ header: hataGoesHost?.feed?.header.value ?? null, caseHost: hataGoesHost?.feed?.caseHost.value ?? null, overlay: hataGoesHost?.feed?.overlay.value ?? null }));
 /** 絵文字の申請の札を出す先（見えていないときは出さない） */
 const lookOverlay = computed(() => props.paneActive ? lookMobileHosts.value.overlay : null);
+// 旗鯖fork(2026-11-28 利用者の報告): Hatask や Hatady の画面を見ているときに＋メニューから「絵文字を追加／絵文字申請」を選ぶと、
+// この画面（HataFeed）は見えていないので札の出し先が無く、何も起きなかった。ほかの画面の上で開いた札（anywhere）は、見えていなくても出す
+const lookEmojiRequestTo = computed(() => lookEmojiRequest.value?.anywhere ? lookMobileHosts.value.overlay : lookOverlay.value);
 const lookHome = useTemplateRef('lookHome');
 const lookIssues = useTemplateRef('lookIssues');
 const lookRoadmap = useTemplateRef('lookRoadmap');
@@ -140,7 +143,7 @@ const lookEmojiKind = ref<EmojiReviewKind>('add');
 const lookEmojiFocusOwn = ref<string | null>(null);
 const lookEmojiFocusReview = ref<{ id: string; change: boolean } | null>(null);
 /** 開いている申請の札（修正して再申請なら、元の申請）と、変更の申請の札 */
-const lookEmojiRequest = ref<{ key: number; resubmit: HataFeedEmojiRequest | null; remotes: PortalRemoteEmoji[] | null } | null>(null);
+const lookEmojiRequest = ref<{ key: number; resubmit: HataFeedEmojiRequest | null; remotes: PortalRemoteEmoji[] | null; /** ほかのアプリの画面の上で開いた（＋メニューから） */ anywhere: boolean } | null>(null);
 const lookEmojiChange = ref<{ request: HataFeedEmojiRequest; kind: 'updateImage' | 'withdraw' | 'cancel' } | null>(null);
 
 const canAccess = ref(false);
@@ -339,9 +342,9 @@ function requestEmoji() { openLookEmojiRequest(null); }
 // 旗鯖fork(2026-11-24): 新しいデザインの申請の札。＋メニューから開いたときは、閉じるように言われたら閉じる
 let lookEmojiRequestKey = 0;
 
-function openLookEmojiRequest(resubmit: HataFeedEmojiRequest | null, signal?: AbortSignal, remotes: PortalRemoteEmoji[] | null = null) {
+function openLookEmojiRequest(resubmit: HataFeedEmojiRequest | null, signal?: AbortSignal, remotes: PortalRemoteEmoji[] | null = null, anywhere = false) {
 	const key = ++lookEmojiRequestKey;
-	lookEmojiRequest.value = { key, resubmit, remotes };
+	lookEmojiRequest.value = { key, resubmit, remotes, anywhere };
 	signal?.addEventListener('abort', () => { if (lookEmojiRequest.value?.key === key) lookEmojiRequest.value = null; }, { once: true });
 }
 
@@ -362,12 +365,19 @@ function onEmojiChanged() {
 function showOwnEmoji() {
 	lookEmojiRequest.value = null;
 	openLookOwnEmoji();
+	showEmojiTabInShell();
 }
 
 /** 追加のあとの「カスタム絵文字で見る」 */
 function showPortal() {
 	lookEmojiRequest.value = null;
 	openLookPortal();
+	showEmojiTabInShell();
+}
+
+/** ほかのアプリの画面の上で開いた札から来たときは、シェルの表示も HataFeed の絵文字タブへ移す（見えていないと、移った先が見えない） */
+function showEmojiTabInShell() {
+	if (props.embedded && !props.paneActive) hataGoesHost?.home?.navigate('/hatafeed?tab=emoji');
 }
 
 /** 表で確認して追加したあと。ポータルの「追加済み」の印と一覧に反映する */
@@ -665,7 +675,8 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatafeed', {
 	},
 	async create(kind, signal?: AbortSignal) {
 		if (signal?.aborted || !await waitForGoesOwner(signal) || signal?.aborted) return;
-		if (kind === 'emoji') openLookEmojiRequest(null, signal);
+		// 旗鯖fork(2026-11-28): ほかのアプリの画面を見ているとき（この画面は見えていない）も、その画面の上に札を出す
+		if (kind === 'emoji') openLookEmojiRequest(null, signal, null, !props.paneActive);
 		// 旗鯖fork(2026-11-24): 新しいデザインの＋メニューから
 		else if (kind === 'ownEmoji') openLookOwnEmoji();
 		else if (kind === 'portal') openLookPortal();

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import type { HataGoesBridge } from '@/utility/hatagoes-context.js';
 
-const fixture = vi.hoisted(() => ({ api: vi.fn(), popup: vi.fn(), push: vi.fn(), pushByPath: vi.fn(), replaceByPath: vi.fn(), notification: vi.fn(), staff: true, alert: vi.fn(async () => {}), requests: [] as Record<string, unknown>[], changes: [] as Record<string, unknown>[], reload: vi.fn(async () => {}), me: { id: 'me' } as Record<string, unknown>, imported: vi.fn() }));
+const fixture = vi.hoisted(() => ({ api: vi.fn(), popup: vi.fn(), push: vi.fn(), pushByPath: vi.fn(), replaceByPath: vi.fn(), notification: vi.fn(), staff: true, alert: vi.fn(async () => {}), requests: [] as Record<string, unknown>[], changes: [] as Record<string, unknown>[], reload: vi.fn(async () => {}), me: { id: 'me' } as Record<string, unknown>, imported: vi.fn(), shellNavigate: vi.fn() }));
 vi.mock('@/router.js', () => ({ useRouter: () => ({ push: fixture.push, pushByPath: fixture.pushByPath, replace: vi.fn(), replaceByPath: fixture.replaceByPath }) }));
 vi.mock('@/utility/hatafeed-tutorial-launcher.js', () => ({ showHataFeedTutorial: vi.fn(async () => vi.fn()) }));
 vi.mock('@/utility/hatafeed-emoji-notification.js', () => ({ openHataFeedEmojiNotification: fixture.notification }));
@@ -56,7 +56,7 @@ vi.mock('@/components/hatafeed/HataFeedMobile.vue', async () => {
 });
 vi.mock('@/components/hatafeed/HataFeedEmojiRequestDialog.vue', async () => {
 	const { defineComponent: define, h: hh } = await import('vue');
-	return { default: define({ props: ['isStaff', 'manage', 'remotes', 'resubmit', 'phone', 'to'], emits: ['close', 'done', 'own', 'portal', 'imported'], setup: (props, { emit }) => () => hh('div', { 'data-request': props.resubmit?.id ?? 'new', 'data-phone': String(props.phone), 'data-manage': String(props.manage), 'data-remotes': (props.remotes ?? []).map((item: { id: string }) => item.id).join() }, [hh('button', { 'data-to-portal': '', onClick: () => emit('portal') }), hh('button', { 'data-imported': '', onClick: () => emit('imported', { r1: 'yatta' }) }), hh('button', { 'data-close': '', onClick: () => emit('close') }), hh('button', { 'data-done': '', onClick: () => emit('done') }), hh('button', { 'data-to-own': '', onClick: () => emit('own') })]) }) };
+	return { default: define({ props: ['isStaff', 'manage', 'remotes', 'resubmit', 'phone', 'to'], emits: ['close', 'done', 'own', 'portal', 'imported'], setup: (props, { emit }) => () => hh('div', { 'data-request': props.resubmit?.id ?? 'new', 'data-to': props.to ? 'overlay' : 'none', 'data-phone': String(props.phone), 'data-manage': String(props.manage), 'data-remotes': (props.remotes ?? []).map((item: { id: string }) => item.id).join() }, [hh('button', { 'data-to-portal': '', onClick: () => emit('portal') }), hh('button', { 'data-imported': '', onClick: () => emit('imported', { r1: 'yatta' }) }), hh('button', { 'data-close': '', onClick: () => emit('close') }), hh('button', { 'data-done': '', onClick: () => emit('done') }), hh('button', { 'data-to-own': '', onClick: () => emit('own') })]) }) };
 });
 vi.mock('@/components/hatafeed/HataFeedEmojiChangeDialog.vue', async () => {
 	const { defineComponent: define, h: hh } = await import('vue');
@@ -76,7 +76,7 @@ beforeEach(() => {
 	fixture.imported.mockReset();
 	fixture.requests = [];
 	fixture.changes = [];
-	for (const mock of [fixture.push, fixture.pushByPath, fixture.replaceByPath, fixture.notification, fixture.reload, fixture.alert]) mock.mockReset();
+	for (const mock of [fixture.push, fixture.pushByPath, fixture.replaceByPath, fixture.notification, fixture.reload, fixture.alert, fixture.shellNavigate]) mock.mockReset();
 	fixture.reload.mockResolvedValue(undefined);
 	hataFeedProjectId.value = null;
 	hataFeedTab.value = 'home';
@@ -102,14 +102,16 @@ afterEach(() => {
 
 async function settle() { for (let i = 0; i < 16; i++) { await Promise.resolve(); await nextTick(); } }
 
-async function mount(options: { wide?: boolean; tab?: string; issueId?: string; portal?: string } = {}) {
+async function mount(options: { wide?: boolean; tab?: string; issueId?: string; portal?: string; paneActive?: boolean } = {}) {
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
 	const requestedTab = ref(options.tab ?? 'home');
 	const portal = ref(options.portal);
+	/** シェルでこの画面（HataFeed）を見ているか。false は、Hatask や Hatady の画面を見ているとき */
+	const paneActive = ref(options.paneActive ?? true);
 	let bridge: HataGoesBridge | undefined;
-	const app = createApp(defineComponent({ setup: () => () => h(HataFeed, { embedded: true, paneActive: true, requestedTab: requestedTab.value, issueId: options.issueId, portal: portal.value, onTabChange: (tab: string) => { requestedTab.value = tab; } }) }));
-	app.provide(HATA_GOES_HOST, { active: ref(true), newLook: ref('night'), wide: ref(options.wide ?? true), windowed: ref(false), changed: vi.fn(), feed: { header: ref(null), caseHost: ref(null), overlay: ref(window.document.createElement('div')) }, register: (_app: string, value: HataGoesBridge) => { bridge = value; return () => {}; } } as never);
+	const app = createApp(defineComponent({ setup: () => () => h(HataFeed, { embedded: true, paneActive: paneActive.value, requestedTab: requestedTab.value, issueId: options.issueId, portal: portal.value, onTabChange: (tab: string) => { requestedTab.value = tab; } }) }));
+	app.provide(HATA_GOES_HOST, { active: paneActive, newLook: ref('night'), wide: ref(options.wide ?? true), windowed: ref(false), changed: vi.fn(), feed: { header: ref(null), caseHost: ref(null), overlay: ref(window.document.createElement('div')) }, home: { navigate: fixture.shellNavigate, create: vi.fn(), notifications: vi.fn() }, register: (_app: string, value: HataGoesBridge) => { bridge = value; return () => {}; } } as never);
 	app.component('MkTime', { template: '<time/>' });
 	app.component('MkUserName', { template: '<span/>' });
 	app.mount(target);
@@ -117,7 +119,7 @@ async function mount(options: { wide?: boolean; tab?: string; issueId?: string; 
 	await settle();
 	await vi.waitFor(() => expect(target.querySelector('[data-home], [data-desk], [data-mobile], [class*="lookFull"]')).not.toBeNull());
 	await settle();
-	return { target, requestedTab, portal, bridge: () => bridge! };
+	return { target, requestedTab, portal, paneActive, bridge: () => bridge! };
 }
 
 const desk = (target: HTMLElement) => target.querySelector<HTMLElement>('[data-desk]');
@@ -179,6 +181,42 @@ describe('HataFeed の絵文字（新しいデザイン）', () => {
 		await bridge().create!('ownEmoji');
 		await settle();
 		expect(desk(target)?.dataset.desk).toBe('own');
+	});
+
+	// 旗鯖fork(2026-11-28 利用者の報告): Hatask の＋メニュー →「絵文字を追加」を押しても何も起きなかった。
+	// HataFeed の画面が見えていないと札の出し先が無かったのが原因。ほかのアプリの画面の上にも出す。
+	test('＋メニュー：ほかのアプリの画面を見ているとき（この画面は見えていない）も、申請の札を重ねる面に出す', async () => {
+		const { target, bridge } = await mount({ paneActive: false });
+		await bridge().create!('emoji');
+		await settle();
+		const dialog = () => target.querySelector<HTMLElement>('[data-request]');
+		expect([dialog()?.dataset.request, dialog()?.dataset.to]).toEqual(['new', 'overlay']);
+		// 「申請の状況を確認する」は、シェルの表示も HataFeed の絵文字タブへ移す
+		await press(target, '[data-to-own]');
+		expect(dialog()).toBeNull();
+		expect(fixture.shellNavigate.mock.calls).toEqual([['/hatafeed?tab=emoji']]);
+	});
+
+	test('＋メニュー：スマホでも、ほかのアプリの画面の上に出す', async () => {
+		const { target, bridge } = await mount({ wide: false, paneActive: false });
+		await bridge().create!('emoji');
+		await settle();
+		const dialog = target.querySelector<HTMLElement>('[data-request]');
+		expect([dialog?.dataset.to, dialog?.dataset.phone]).toEqual(['overlay', 'true']);
+	});
+
+	test('この画面の中で開いた札は、見えていないあいだは出さない。見ているときは今までどおりで、シェルは動かさない（陽性対照）', async () => {
+		const { target, paneActive } = await mount({ tab: 'emoji' });
+		await press(target, '[data-request-emoji]');
+		const dialog = () => target.querySelector<HTMLElement>('[data-request]');
+		expect(dialog()?.dataset.to).toBe('overlay');
+		paneActive.value = false;
+		await settle();
+		expect(dialog()?.dataset.to).toBe('none');
+		paneActive.value = true;
+		await settle();
+		await press(target, '[data-to-own]');
+		expect(fixture.shellNavigate).not.toHaveBeenCalled();
 	});
 
 	test('修正して再申請・変更の申請の札。処理のあとは出している画面を読み直す', async () => {
