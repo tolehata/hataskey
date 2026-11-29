@@ -225,6 +225,7 @@ import type { HataskPlannerTheme } from './hatask-planner-types.js';
 import type { HataskJournalEntry, HataskJournalKind, HataskMealTemplate } from '@/utility/hatask-journal.js';
 import type { MoodTagId } from '@/utility/hatask-mood-tags.js';
 import HataskEmoji from '@/components/HataskEmoji.vue';
+import { editableFocusOptions, focusEditable } from '@/utility/focus-editable.js';
 import { isJournalEntry, isJournalDate, isJournalTime, isMealTemplate, journalLocalDateTime, mealTemplateFromEntry, selectJournalEntries } from '@/utility/hatask-journal.js';
 import { MOOD_TAGS, moodTags } from '@/utility/hatask-mood-tags.js';
 import { i18n } from '@/i18n.js';
@@ -372,7 +373,7 @@ async function toggleDetail(id: string): Promise<void> {
 	if (!props.writable || busy.value || !['date', 'time', 'slot', 'emoji', 'reasons', 'tags'].includes(id)) return;
 	detail.value = detail.value === id ? null : id as Detail;
 	await nextTick();
-	detailEl.value?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+	focusEditable(detailEl.value?.querySelector<HTMLInputElement>('input'));
 }
 
 function tagOptions(value: unknown) {
@@ -555,8 +556,8 @@ function focusComposer(): void {
 	}
 	void nextTick(() => {
 		composerEl.value?.scrollIntoView({ block: 'nearest', behavior: props.motion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
-		if (props.kind === 'mood') moodInput.value?.focus({ preventScroll: true });
-		else capture.value?.focus({ preventScroll: true });
+		if (props.kind === 'mood') focusEditable(moodInput.value);
+		else capture.value?.focus(editableFocusOptions());
 	});
 }
 

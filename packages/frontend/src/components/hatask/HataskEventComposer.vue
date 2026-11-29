@@ -157,6 +157,7 @@ PC はカレンダーの右のパネルの上で、閉じているあいだは�
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import type { HataskEventComposerDraft, HataskEventComposerLabels, HataskEventComposerVisibility } from './hatask-event-composer.js';
 import HataskEmoji from '@/components/HataskEmoji.vue';
+import { focusEditable } from '@/utility/focus-editable.js';
 
 const MAX_INTERVAL = 30;
 
@@ -270,7 +271,7 @@ function stepInterval(delta: number): void {
 
 function expand(): void {
 	emit('update:expanded', true);
-	void nextTick(() => titleEl.value?.focus({ preventScroll: true }));
+	void nextTick(() => focusEditable(titleEl.value));
 }
 
 function dismiss(): void {
@@ -292,7 +293,7 @@ watch(() => props.state, state => {
 });
 
 defineExpose({
-	focus: () => titleEl.value?.focus({ preventScroll: true }),
+	focus: () => focusEditable(titleEl.value),
 	openEditor: (id: EditorId) => { editor.value = id; },
 });
 </script>

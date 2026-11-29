@@ -11,6 +11,7 @@ import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import MkModal from '@/components/MkModal.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { generateFlowerNickname } from '@/utility/hatask-flora.js';
+import { focusEditable } from '@/utility/focus-editable.js';
 export type BloomFlower = { id?: string; speciesId?: string; name: string; emoji: string; meaning?: string; variety?: string; rare?: boolean; rank?: number | null; memory?: string[]; nickname?: string };
 const props = withDefaults(defineProps<{ flower: BloomFlower; source: HTMLElement; theme?: string; mode?: 'light' | 'dark'; busy?: boolean; animations?: boolean }>(), { busy: false, animations: true, mode: 'light' });
 const hataGoesHost = inject(HATA_GOES_HOST, null);
@@ -27,10 +28,10 @@ const tokens = ['--bg','--surface','--masthead','--fg','--fg-2','--fg-3','--acce
 function inheritTheme() { const styles = window.getComputedStyle(props.source); const inherited: Record<string, string> = { fontFamily: styles.fontFamily }; for (const token of tokens) { const value = styles.getPropertyValue(token).trim(); if (value) inherited[token] = value; } themeStyle.value = inherited; }
 function close() { if (closing.value || props.busy) return; closing.value = true; modal.value?.close(); }
 function onEscape(event: KeyboardEvent) { event.preventDefault(); event.stopPropagation(); close(); }
-function onOpened() { void nextTick(() => nameInput.value?.focus({ preventScroll: true })); }
+function onOpened() { void nextTick(() => focusEditable(nameInput.value)); }
 function onClosed() { if (didClose) return; didClose = true; emit('closed'); }
 // 旗鯖fork: 自動で入った名前が気に入らなければ、上フレーズだけを引き直せる。
-function rerollName() { nickname.value = generateFlowerNickname(props.flower.name, Math.random, nickname.value); nameInput.value?.focus({ preventScroll: true }); }
+function rerollName() { nickname.value = generateFlowerNickname(props.flower.name, Math.random, nickname.value); focusEditable(nameInput.value); }
 onMounted(inheritTheme);
 watch(() => props.flower.id, () => { nickname.value = props.flower.nickname ?? ''; });
 defineExpose({ close });

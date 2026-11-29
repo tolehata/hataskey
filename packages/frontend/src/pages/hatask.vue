@@ -913,6 +913,7 @@ import { parseHataskCapture } from '@/utility/hatask-capture-parser.js';
 import { expandHataskEventOccurrences } from '@/utility/hatask-planner-recurrence.js';
 import { completeHataskTodos } from '@/utility/hatask-todo-completion.js';
 import { hatakMascotActive } from '@/utility/mascot-store.js';
+import { focusEditableOrQuiet } from '@/utility/focus-editable.js';
 
 const popup = useHataGoesPopup();
 const dialogs = useHataGoesDialogs();
@@ -4639,7 +4640,7 @@ async function openGoesCapture(kind: string, signal?: AbortSignal, surface?: HTM
 	if (surface && target === 'cal' && plannerTheme.value === 'look' && eventComposerRef.value) eventComposerRef.value.focus();
 	else if (surface && target === 'todo' && plannerTheme.value === 'look' && todoComposerRef.value) todoComposerRef.value.focus();
 	else if (surface && target === 'meal') akatsukiMealJournal.value?.focusFromHome();
-	else if (surface) surface.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
+	else if (surface) focusEditableOrQuiet(surface.querySelector<HTMLElement>('input:not(:disabled), textarea:not(:disabled), button:not(:disabled)'));
 	else captureCloseButton.value?.focus();
 }
 

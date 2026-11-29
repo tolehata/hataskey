@@ -73,6 +73,7 @@ import type { HataskEventDetailsLabels } from './hatask-event-details-types.js';
 import HataskEmoji from '@/components/HataskEmoji.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
+import { focusEditableOrQuiet } from '@/utility/focus-editable.js';
 const goesMotion = !!inject(HATA_GOES_HOST, null);
 const content = ref<HTMLElement>();
 let stepMotion: ReturnType<typeof captureHatagoesPageTurn> | undefined;
@@ -173,7 +174,7 @@ let focusCycle = 0;
 
 function focusAfterUpdate(target: () => HTMLElement | null): void {
 	const cycle = ++focusCycle;
-	void nextTick(() => { if (cycle === focusCycle && !blocked.value) target()?.focus({ preventScroll: true }); });
+	void nextTick(() => { if (cycle === focusCycle && !blocked.value) focusEditableOrQuiet(target()); });
 }
 
 function reset(): void {

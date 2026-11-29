@@ -128,6 +128,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, nextTick, ref, useId, watch } from 'vue';
 import type { HataskTodoComposerDraft, HataskTodoComposerFolder, HataskTodoComposerFolderColor, HataskTodoComposerFrequency, HataskTodoComposerLabels, HataskTodoComposerPriority, HataskTodoComposerSubtask } from './hatask-todo-composer.js';
+import { focusEditable } from '@/utility/focus-editable.js';
 
 // 優先度の色は ToDo の一覧（HataskTodoPlanner の .priority）と同じ
 const PRIORITY_COLORS: Record<HataskTodoComposerPriority, string | null> = { none: null, low: 'var(--htc-accent)', medium: '#d28a22', high: 'var(--error, #d9485f)' };
@@ -217,7 +218,7 @@ function startFolder(): void {
 	creatingFolder.value = true;
 	folderName.value = '';
 	folderColor.value = '';
-	void nextTick(() => folderNameEl.value?.focus({ preventScroll: true }));
+	void nextTick(() => focusEditable(folderNameEl.value));
 }
 
 function createFolder(): void {
@@ -252,7 +253,7 @@ watch(() => props.state, state => {
 });
 
 defineExpose({
-	focus: () => titleEl.value?.focus({ preventScroll: true }),
+	focus: () => focusEditable(titleEl.value),
 	openEditor: (id: EditorId) => { editor.value = id; },
 });
 </script>
