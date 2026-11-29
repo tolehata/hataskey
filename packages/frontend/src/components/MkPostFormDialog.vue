@@ -30,11 +30,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, ref, useTemplateRef } from 'vue';
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
 import MkModal from '@/components/MkModal.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
 import { miLocalStorage } from '@/local-storage.js';
+import { attachKeyboardPanGuard } from '@/utility/keyboard-pan-guard.js';
 
 // 旗鯖fork(マスコットのパワーアップ): 装飾は Hataskey UI(ui === 'simple')のときだけ読み込む。
 //   デッキ表示かどうか・絵や表示設定の有無は部品の中で見る(出さないときは何も描かない)。
@@ -59,6 +60,12 @@ const emit = defineEmits<{
 
 const modal = useTemplateRef('modal');
 const form = useTemplateRef('form');
+
+// Hataskey fork(2026-11-29 利用者の報告): iPhone・Android でキーボードが出ている間、スクロールしない所をなぞると
+// 文書ごとキーボードの高さ分ずれてフォームが上下に粗ぶる。開いている間だけ、その抜けを止める
+let detachPanGuard: (() => void) | null = null;
+onMounted(() => { detachPanGuard = attachKeyboardPanGuard(); });
+onBeforeUnmount(() => { detachPanGuard?.(); detachPanGuard = null; });
 
 function onPosted() {
 	emit('posted');
