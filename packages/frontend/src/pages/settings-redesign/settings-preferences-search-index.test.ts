@@ -207,9 +207,10 @@ describe('redesigned preferences search index', () => {
 		}
 	});
 	test('legacy and new preference controls are each materialized exactly once', () => {
-		expect(preferenceControls).toHaveLength(123);
+		// 2026-11-29: 投稿ボタンの文字（hataPostButtonLabel）で +1
+		expect(preferenceControls).toHaveLength(124);
 		expect(preferenceAuxiliaryControls).toHaveLength(18);
-		expect(settingsInventoryKeys).toHaveLength(141);
+		expect(settingsInventoryKeys).toHaveLength(142);
 		const merged = mergeRedesignedPreferenceSearchItems(generatedLegacyControls());
 		const preferenceDescriptors = merged.filter(item => item.route === '/settings/preferences');
 		// +3: UI S の下のナビ・UI S の表示サイズ・投稿前カウントダウン（2026-11-20）。端末設定の2つは preference key を持たないので、key の種類は +2
@@ -428,7 +429,7 @@ describe('redesigned preferences search index', () => {
 		source.relatedIds = source.related.map(relation => relation.stableId);
 		source.relatedTotal = beforeTotal + 1;
 		suppressLegacyPreferenceSearchMarkers(catalog);
-		expect(markers).toHaveLength(141);
+		expect(markers).toHaveLength(142);
 		for (const descriptor of markers) {
 			expect(descriptor.searchable).toBe(false);
 			expect(descriptor.related).toEqual([]);

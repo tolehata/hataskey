@@ -191,7 +191,8 @@ export const settingsControlSearchIndexV2 = {
 	// 旗鯖fork(2026-11-28): マスコットの設定に吹き出しの形・見た目・目の追従・くっきり縁・投稿フォーム用の装飾を足して 540 → 560（増えた20件はすべて MkMascotSettings.vue）。
 	// 旗鯖fork(2026-11-28): マスコットの瞳を増やせるように（瞳ごとの大きさのスライダー）して 560 → 561（MkMascotSettings.vue）。
 	// 旗鯖fork(2026-11-28): マスコットの設定のプレビューに再生/一時停止のボタンを足して 561 → 562（MkMascotSettings.vue）。
-	expectedControlCount: 562,
+	// 旗鯖fork(2026-11-29): 旗鯖カスタムの投稿フォーム欄に「投稿ボタンに文字を表示する」スイッチを足して 562 → 563（hata-custom.vue）。
+	expectedControlCount: 563,
 	manualDescriptors: [
 		{ stableId: 'settings.shell.clear-cache', route: '/settings', sourceFile: 'settings-shell', sourceLine: 0, component: 'SettingsShellAction', label: '', labelExpression: '${i18n.ts.clearCache}', labelI18nKeys: ['i18n.ts.clearCache'], preferenceKeys: [], legacyMarkerAncestorIds: [], conditions: [], searchable: true, destructive: true, persistence: 'device', saveMode: 'immediate', availability: 'all', owner: 'hatasaba', applicableUi: 'all', metadataEvidence: { persistence: '端末キャッシュを消去する既存shell操作', saveMode: '既存確認後に即時実行', availability: 'shell操作は端末幅を問わない', owner: 'settings shell', applicableUi: '全UIで表示するshell操作' }, relatedHostId: 'settings.shell.clear-cache' },
 		{ stableId: 'settings.shell.logout', route: '/settings', sourceFile: 'settings-shell', sourceLine: 0, component: 'SettingsShellAction', label: '', labelExpression: '${i18n.ts.logout}', labelI18nKeys: ['i18n.ts.logout'], preferenceKeys: [], legacyMarkerAncestorIds: [], conditions: [], searchable: true, destructive: true, persistence: 'account', saveMode: 'immediate', availability: 'all', owner: 'hatasaba', applicableUi: 'all', metadataEvidence: { persistence: '現在のアカウントsessionを終了する既存shell操作', saveMode: '既存確認後に即時実行', availability: 'shell操作は端末幅を問わない', owner: 'settings shell', applicableUi: '全UIで表示するshell操作' }, relatedHostId: 'settings.shell.logout' },

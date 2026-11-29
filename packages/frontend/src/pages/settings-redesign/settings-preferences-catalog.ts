@@ -63,6 +63,8 @@ export const preferenceContainerKeys = [
 	'hataskeyUi3ComposerShortcut1', 'hataskeyUi3ComposerShortcut2', 'hataskeyUi3ComposerEmojiPosition', 'hataskeyUi3ComposerPosition',
 	'postFormVisibilityBorder.enabled', 'postFormVisibilityBorder.width', 'postFormVisibilityBorder.color.public', 'postFormVisibilityBorder.color.home', 'postFormVisibilityBorder.color.followers', 'postFormVisibilityBorder.color.specified',
 	'hataskeyUi3RssEnabled', 'hataskeyUi3RssFeeds', 'hataskeyUi3RssAutoSwitch', 'hataskeyUi3RssReadSeconds', 'hataskeyUi3RssReadMode',
+	// 旗鯖fork(2026-11-29): 投稿ボタンに「投稿」の文字を出す
+	'hataPostButtonLabel',
 ] as const;
 export type PreferenceContainerKey = typeof preferenceContainerKeys[number];
 
@@ -122,6 +124,7 @@ const placements: Readonly<Record<PreferenceContainerKey, Placement>> = {
 	hataskeyUi3ComposerShortcut1: { destinationId: 'hataskey-ui-s' }, hataskeyUi3ComposerShortcut2: { destinationId: 'hataskey-ui-s' },
 	hataskeyUi3ComposerEmojiPosition: { destinationId: 'hataskey-ui-s' },
 	hataskeyUi3ComposerPosition: { destinationId: 'hataskey-ui-s' },
+	hataPostButtonLabel: { destinationId: 'timeline-post-form' },
 	'postFormVisibilityBorder.enabled': { destinationId: 'hataskey-ui-s' },
 	'postFormVisibilityBorder.width': { destinationId: 'hataskey-ui-s' },
 	'postFormVisibilityBorder.color.public': { destinationId: 'hataskey-ui-s' },
@@ -248,6 +251,7 @@ const labelValues: Readonly<Record<PreferenceContainerKey, string>> = {
 	hataskeyUi3ComposerShortcut2: i18n.ts._hata._customSettings._general.ui3ComposerShortcut2,
 	hataskeyUi3ComposerEmojiPosition: i18n.ts._hata._customSettings._general.ui3ComposerEmojiPosition,
 	hataskeyUi3ComposerPosition: i18n.ts._hata._customSettings._general.ui3ComposerPosition,
+	hataPostButtonLabel: i18n.ts._hata._postButtonLabel.setting,
 	'postFormVisibilityBorder.enabled': i18n.ts._hata._customSettings._general.colorByVisibility,
 	'postFormVisibilityBorder.width': i18n.ts._hata._customSettings._general.borderWidth,
 	'postFormVisibilityBorder.color.public': i18n.ts._hata._customSettings._general.public,
@@ -323,6 +327,7 @@ const labelValues: Readonly<Record<PreferenceContainerKey, string>> = {
 };
 
 const captionValues: Readonly<Partial<Record<PreferenceContainerKey, readonly string[]>>> = {
+	hataPostButtonLabel: [i18n.ts._hata._postButtonLabel.settingCaption],
 	'postFormVisibilityBorder.enabled': [i18n.ts._hata._customSettings._general.colorByVisibilityCaption],
 	'postFormVisibilityBorder.width': [i18n.ts._hata._customSettings._general.postFormBorder],
 	'postFormVisibilityBorder.color.public': [i18n.ts._hata._customSettings._general.postFormBorder],

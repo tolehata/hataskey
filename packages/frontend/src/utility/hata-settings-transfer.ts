@@ -87,6 +87,7 @@ const generalPreferenceKeys = [
 	'showHashtagButtonInPostForm', 'showDrawingButtonInPostForm', 'showLoginBonusPopup', 'timelineAnimationDirection',
 	'postFormVisibilityBorder.enabled', 'postFormVisibilityBorder.width', 'postFormVisibilityBorder.color.public',
 	'postFormVisibilityBorder.color.home', 'postFormVisibilityBorder.color.followers', 'postFormVisibilityBorder.color.specified',
+	'hataPostButtonLabel',
 	'weatherEffect.enabled', 'weatherEffect.scope', 'weatherEffect.duration', 'weatherEffect.intensity', 'weatherEffect.respectReducedMotion',
 	'hataFont.id', 'hataFont.customUrl', 'hataFont.customName', 'hataFont.customFontConsent',
 ] as const satisfies readonly PreferenceKey[];

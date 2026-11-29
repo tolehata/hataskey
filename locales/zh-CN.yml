@@ -9117,6 +9117,10 @@ _hata:
     sending: "发送中"
     success: "发送完成"
     failure: "发送失败"
+  _postButtonLabel:
+    post: "发帖"
+    setting: "在发帖按钮上显示文字"
+    settingCaption: "在发帖框的发帖按钮上，于箭头图标旁显示“发帖”文字。回复、引用、定时发帖或保存草稿时，显示相应的名称。"
   _postFormCustom:
     externalReplyTo: "回复 {account}"
     externalAccountNotLinked: "尚未连接外部账户。"

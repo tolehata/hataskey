@@ -225,7 +225,7 @@ async function buildRealCatalogFromVirtualModule() {
 		targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 		mainVirtualModule: 'search-index-v2:settings-real-catalog',
 		routerDefinitionPath: 'src/router.definition.ts',
-		expectedControlCount: 559,
+		expectedControlCount: 560,
 	});
 	const load = typeof plugin.load === 'function' ? plugin.load : undefined;
 	if (load == null) throw new Error('settings V2 plugin did not expose virtual loader');
@@ -545,7 +545,7 @@ describe('settings control search index V2', () => {
 		expect(parseSfc(injected.code).errors).toHaveLength(0);
 	});
 
-	test('実設定51ファイルの主要フォーム359項目を漏れなく分類する', async () => {
+	test('実設定51ファイルの主要フォーム360項目を漏れなく分類する', async () => {
 		const [routerSource, files] = await Promise.all([
 			fs.readFile('src/router.definition.ts', 'utf8'),
 			glob('src/pages/settings/*.vue'),
@@ -557,9 +557,10 @@ describe('settings control search index V2', () => {
 		expect(files).toHaveLength(51);
 		// The measured settings-page population includes the URL preview autoplay switch;
 		// retired vote/drawing controls are absent. Extension targets are counted separately.
-		expect(entries).toHaveLength(359);
-		validateSettingsControlDescriptorsV2(entries, 359);
-		expect(entries.filter(entry => entry.searchable || entry.intentionallyExcluded).length).toBe(359);
+		// 2026-11-29: hata-custom.vue の投稿ボタンの文字のスイッチで 359 → 360
+		expect(entries).toHaveLength(360);
+		validateSettingsControlDescriptorsV2(entries, 360);
+		expect(entries.filter(entry => entry.searchable || entry.intentionallyExcluded).length).toBe(360);
 		const excluded = entries.filter(entry => entry.intentionallyExcluded);
 		expect(excluded.length).toBeGreaterThan(0);
 		expect(Object.fromEntries([...new Set(excluded.map(entry => entry.exclusionReason))].map(reason => [reason, excluded.filter(entry => entry.exclusionReason === reason).length]))).toEqual({
@@ -605,10 +606,12 @@ describe('settings control search index V2', () => {
 		// 2026-11-28: マスコットの設定に吹き出しの調整窓（大きく開いて調整・やめる・決定）を足して +3（MkMascotSettings.vue だけ。設定 +1・移動 +1・保存/取消 +1）
 		// 2026-11-28: マスコットの瞳を増やせるように（瞳の切り替え・そのままコピー・反転コピー・追加・削除・大きさ・左右反転）して +7（MkMascotSettings.vue だけ。設定 +1・移動 +6）
 		// 2026-11-28: マスコットの設定のプレビューに再生/一時停止のボタンを足して +1（MkMascotSettings.vue。設定 +1）
-		expect(inventory.items).toHaveLength(758);
+		// 2026-11-28: Hatask のチュートリアルを Hatady・HataFeed と同じ案内にして +2（HataskSettings.vue。移動 +2。6f460baeed で数え直し漏れ）
+		// 2026-11-29: 旗鯖カスタムの投稿フォーム欄に「投稿ボタンに文字を表示する」スイッチを足して +1（hata-custom.vue。設定 +1）
+		expect(inventory.items).toHaveLength(761);
 		expect(Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.classification === classification).length]))).toEqual({
-			'user-facing-setting': 473,
-			'navigation-action': 178,
+			'user-facing-setting': 474,
+			'navigation-action': 180,
 			'save-cancel': 37,
 			'disabled-display-only': 19,
 			'runtime-collection': 50,
@@ -620,9 +623,9 @@ describe('settings control search index V2', () => {
 			'src/components/HataFeedDisplaySettings.vue': { 'user-facing-setting': 0, 'navigation-action': 3, 'save-cancel': 0, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/components/HatadyDisplaySettings.vue': { 'user-facing-setting': 0, 'navigation-action': 5, 'save-cancel': 0, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/components/MkUISetup.vue': { 'user-facing-setting': 4, 'navigation-action': 1, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
-			'src/pages/HataskSettings.vue': { 'user-facing-setting': 5, 'navigation-action': 9, 'save-cancel': 7, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
+			'src/pages/HataskSettings.vue': { 'user-facing-setting': 5, 'navigation-action': 11, 'save-cancel': 7, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/pages/MkMascotSettings.vue': { 'user-facing-setting': 95, 'navigation-action': 26, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 14, destructive: 0 },
-			'src/pages/settings/hata-custom.vue': { 'user-facing-setting': 33, 'navigation-action': 13, 'save-cancel': 1, 'disabled-display-only': 0, 'runtime-collection': 1, destructive: 0 },
+			'src/pages/settings/hata-custom.vue': { 'user-facing-setting': 34, 'navigation-action': 13, 'save-cancel': 1, 'disabled-display-only': 0, 'runtime-collection': 1, destructive: 0 },
 		});
 		expect(inventory.items.filter(item => item.sourceFile === 'src/components/HatasabaUi2SettingsBody.vue')).toHaveLength(28);
 		expect(inventory.items.every(item => item.reason.length > 0)).toBe(true);
@@ -630,7 +633,7 @@ describe('settings control search index V2', () => {
 		expect(inventory.items.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		// Carousel arrows and dots remain in the raw inventory even when a
 		// static theme group owns their search destination.
-		expect(resolved).toHaveLength(758);
+		expect(resolved).toHaveLength(761);
 		expect(resolved.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		const descriptorIds = new Set(controls.descriptors.filter(descriptor => descriptor.searchable).map(descriptor => descriptor.stableId));
 		expect(resolved.filter(item => item.descriptorStableId != null).every(item => descriptorIds.has(item.descriptorStableId!))).toBe(true);
@@ -751,7 +754,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 295, pizzax: 105, local: 105 });
+		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 105 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -814,7 +817,8 @@ describe('settings control search index V2', () => {
 		}
 		// 2026-11-27: 設定キー showCopyVisibilityInNoteMenu（公開範囲のコピー。新しい設定画面の項目＝catalog-control）の分 501 → 502・catalog-control 225 → 226
 		// 2026-11-28: 絵文字の提案（emojiWordSuggest.enabled・emojiWordSuggest.mutedWords・端末の hataEmojiWordSuggestTouch）の分 502 → 505
-		expect(audit.items).toHaveLength(505);
+		// 2026-11-29: 投稿ボタンの文字（hataPostButtonLabel）の分 505 → 506
+		expect(audit.items).toHaveLength(506);
 		expect(audit.items.every(item => item.reason.length > 0)).toBe(true);
 		expect(audit.items.every(item => item.descriptorStableIds.length > 0
 			? item.disposition === 'catalog-control' || item.disposition === 'catalog-group'
@@ -822,7 +826,7 @@ describe('settings control search index V2', () => {
 		const dispositionCounts = Object.fromEntries([...new Set(audit.items.map(item => `${item.kind}:${item.disposition}`))]
 			.map(identity => [identity, audit.items.filter(item => `${item.kind}:${item.disposition}` === identity).length]));
 		expect(dispositionCounts).toEqual({
-			'preference:catalog-control': 228, 'preference:catalog-group': 5, 'preference:runtime': 23,
+			'preference:catalog-control': 229, 'preference:catalog-group': 5, 'preference:runtime': 23,
 			'preference:migration': 6, 'preference:deprecated': 21, 'preference:internal': 12,
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 9,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
@@ -882,7 +886,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 295, pizzax: 105, local: 105 });
+		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 105 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',
@@ -1177,7 +1181,7 @@ describe('settings control search index V2', () => {
 		const payload = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		if (payload == null) throw new Error('virtual catalog missing');
 		const descriptors = JSON.parse(payload);
-		expect(descriptors).toHaveLength(562);
+		expect(descriptors).toHaveLength(563);
 		const input = await collectStorageAuditInput();
 		const audit = collectSettingsStorageKeyAuditV2(input);
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'noteCharmDisplay')).toMatchObject({ disposition: 'catalog-control', descriptorStableIds: expect.any(Array) });
@@ -1465,7 +1469,7 @@ describe('settings control search index V2', () => {
 		expect(settingsFiles).toHaveLength(51);
 		expect(inventory.files).toHaveLength(63);
 		expect(legacy).toHaveLength(284);
-		validateSettingsControlDescriptorsV2(inventory.descriptors, 559);
+		validateSettingsControlDescriptorsV2(inventory.descriptors, 560);
 		expect(inventory.descriptors.filter(entry => entry.activation?.kind === 'popup' && entry.route === '/settings/hata-custom').length).toBeGreaterThan(15);
 		expect(inventory.results.reduce((count, result) => count + (result.injected.code.match(/data-settings-search-id=/gu)?.length ?? 0), 0)).toBeGreaterThan(0);
 		expect(inventory.results.flatMap(result => parseSfc(result.injected.code).errors)).toHaveLength(0);
@@ -1506,7 +1510,7 @@ describe('settings control search index V2', () => {
 			targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 			mainVirtualModule: 'search-index-v2:settings',
 			routerDefinitionPath: 'src/router.definition.ts',
-			expectedControlCount: 559,
+			expectedControlCount: 560,
 			modulesToHmrOnUpdate: ['src/pages/settings-redesign/index.vue'],
 		});
 		const load = typeof plugin.load === 'function' ? plugin.load : undefined;
@@ -1517,7 +1521,7 @@ describe('settings control search index V2', () => {
 		const inventoryJson = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		expect(inventoryJson).toBeDefined();
 		const inventory = JSON.parse(inventoryJson!) as Array<{ sourceFile: string; route: string; activation?: { kind: string; popup?: string } }>;
-		expect(inventory).toHaveLength(559);
+		expect(inventory).toHaveLength(560);
 		// Safe `editor.copy` controls stay individual; only the three dynamic
 		// runtime/value areas become semantic groups.
 		expect(inventory.filter(entry => entry.sourceFile === 'src/components/HatasabaUi2SettingsBody.vue' && entry.activation?.popup === 'hatasaba-ui2')).toHaveLength(16);
@@ -1766,7 +1770,7 @@ describe('settings control search index V2', () => {
 		}
 		expect(relationSuspects).toHaveLength(0);
 		expect(labelAuditIssues).toHaveLength(0);
-		expect(descriptors).toHaveLength(559);
+		expect(descriptors).toHaveLength(560);
 		expect(legacy).toHaveLength(284);
 		expect(catalog.byLegacyId.size).toBe(284);
 		expect(controls).toHaveLength(descriptors.filter((descriptor: { searchable: boolean }) => descriptor.searchable).length);

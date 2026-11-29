@@ -127,6 +127,7 @@ export function createSettingsPreferenceModels(): SettingsPreferenceModels {
 		hataskeyUi3ComposerShortcut2: unknownRef(prefer.model('hataskeyUi3ComposerShortcut2')),
 		hataskeyUi3ComposerEmojiPosition: unknownRef(prefer.model('hataskeyUi3ComposerEmojiPosition')),
 		hataskeyUi3ComposerPosition: unknownRef(prefer.model('hataskeyUi3ComposerPosition')),
+		hataPostButtonLabel: unknownRef(prefer.model('hataPostButtonLabel')),
 		'postFormVisibilityBorder.enabled': unknownRef(prefer.model('postFormVisibilityBorder.enabled')),
 		'postFormVisibilityBorder.width': unknownRef(prefer.model('postFormVisibilityBorder.width')),
 		'postFormVisibilityBorder.color.public': unknownRef(prefer.model('postFormVisibilityBorder.color.public')),

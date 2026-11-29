@@ -322,6 +322,7 @@ export const bentoPreferencePlacements = {
 	'hataskeyUi3ComposerShortcut2': 'post.section2',
 	'hataskeyUi3ComposerEmojiPosition': 'post.section2',
 	'hataskeyUi3ComposerPosition': 'post.section0',
+	'hataPostButtonLabel': 'post.section0',
 	'postFormVisibilityBorder.enabled': 'post.section3',
 	'postFormVisibilityBorder.width': 'post.section3',
 	'postFormVisibilityBorder.color.public': 'post.section3',

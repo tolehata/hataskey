@@ -40,7 +40,9 @@ const ui3BackgroundKeys = ['hataskeyUi3TimelineBackground', 'hataskeyUi3SideMenu
 const visibilityBorderKeys = ['postFormVisibilityBorder.enabled', 'postFormVisibilityBorder.width', 'postFormVisibilityBorder.color.public', 'postFormVisibilityBorder.color.home', 'postFormVisibilityBorder.color.followers', 'postFormVisibilityBorder.color.specified'];
 // 旗鯖fork(2026-11-26): 公開範囲のコピーのボタンは新しい設定画面にだけある
 const noteFooterKeys = ['showCopyVisibilityButtonInNoteFooter'];
-const newKeys = [...navbarKeys, ...ui3BackgroundKeys, ...ui3ComposerKeys, ...visibilityBorderKeys, ...ui3RssKeys, ...noteFooterKeys];
+// 旗鯖fork(2026-11-29): 投稿ボタンに「投稿」の文字を出す設定も、旧画面では旗鯖カスタム側にだけある
+const postButtonKeys = ['hataPostButtonLabel'];
+const newKeys = [...navbarKeys, ...ui3BackgroundKeys, ...ui3ComposerKeys, ...visibilityBorderKeys, ...ui3RssKeys, ...noteFooterKeys, ...postButtonKeys];
 
 describe('redesigned preferences inventory', () => {
 	it.each([
@@ -103,7 +105,7 @@ describe('redesigned preferences inventory', () => {
 
 	it('retains every legacy container alongside the new-settings-only navbar switches and UI3 composer options', () => {
 		expect(oldContainers).toHaveLength(101);
-		expect(preferenceContainerKeys).toHaveLength(123);
+		expect(preferenceContainerKeys).toHaveLength(124);
 		expect(new Set(preferenceContainerKeys.filter(key => !newKeys.includes(key)))).toEqual(new Set(oldContainers));
 		for (const key of newKeys) {
 			expect(oldContainers).not.toContain(key);
@@ -135,8 +137,8 @@ describe('redesigned preferences inventory', () => {
 	});
 
 	it('has one manifest destination for all settings and auxiliary controls', () => {
-		expect(preferenceControls).toHaveLength(123);
-		expect(settingsInventoryKeys).toHaveLength(141);
+		expect(preferenceControls).toHaveLength(124);
+		expect(settingsInventoryKeys).toHaveLength(142);
 		assertPreferenceInventory(preferenceControls, preferenceAuxiliaryControls);
 		for (const item of [...preferenceControls, ...preferenceAuxiliaryControls]) expect(preferenceDestinationIds).toContain(item.destinationId);
 	});
