@@ -231,6 +231,7 @@ import type { HataskAkatsukiAction, HataskAkatsukiEvent, HataskAkatsukiFavoriteI
 import { normalizeHataskAkatsukiMobileTabs } from '@/utility/hatask-akatsuki-navigation.js';
 import { HATASK_AKATSUKI_FAVORITES, normalizeHataskAkatsukiFavorites } from '@/utility/hatask-akatsuki-favorites.js';
 import { getHataskDaylightStyle } from '@/utility/hatask-daylight.js';
+import { focusEditable, focusEditableOrQuiet } from '@/utility/focus-editable.js';
 import { globalEvents } from '@/events.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
@@ -493,12 +494,13 @@ async function toggleSearch() {
 	searching.value = !searching.value;
 	if (!searching.value) emit('closeSearch');
 	await nextTick();
-	(searching.value ? mobileSearchEl.value : searchToggleEl.value)?.focus({ preventScroll: true });
+	// Hataskey fork(2026-11-30): スマホでは入力欄を画面に寄せさせる（preventScroll だとキーボードが検索欄に被る）
+	focusEditableOrQuiet(searching.value ? mobileSearchEl.value : searchToggleEl.value);
 }
 
 function closeSearchResults() {
 	emit('closeSearch');
-	(isMobile.value ? mobileSearchEl.value : desktopSearchEl.value)?.focus({ preventScroll: true });
+	focusEditable(isMobile.value ? mobileSearchEl.value : desktopSearchEl.value);
 }
 
 function restoreNav() {

@@ -1232,6 +1232,22 @@ describe('HataskAkatsukiLayout', () => {
 		expect(window.document.activeElement).toBe(required(container, '.hak-search-toggle'));
 	});
 
+	test.each([
+		['iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15', false],
+		['Android', 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36', false],
+		['PC', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36', true],
+	])('%s: 検索欄を開いたフォーカスは、ソフトウェアキーボードの端末では入力欄を画面に寄せさせる（preventScroll: %s）', async (_name, userAgent, preventScroll) => {
+		size = { width: 390, height: 790 };
+		vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+		const { container } = await mountLayout();
+		const input = required<HTMLInputElement>(container, '.hak-mobile-search input');
+		const focus = vi.spyOn(input, 'focus');
+		click(container, '.hak-search-toggle');
+		await nextTick();
+		await nextTick();
+		expect(focus).toHaveBeenCalledWith({ preventScroll });
+	});
+
 	test('検索結果だけを表示し、元の入力欄と共有クエリを維持する', async () => {
 		const { container, liveProps, handlers } = await mountLayout();
 		const input = required<HTMLInputElement>(container, '.hak-desktop-search input');
