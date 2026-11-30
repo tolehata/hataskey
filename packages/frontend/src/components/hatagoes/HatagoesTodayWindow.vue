@@ -43,8 +43,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkSeasonalTree v-if="greetingBackdrop === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
 				<HataTodayMeadow v-else-if="greetingBackdrop === 'meadow'" :class="$style.tree" :animated="motion"/>
 				<img v-else-if="greeting.bg === 'image' && greeting.image" :class="$style.cover" :src="greeting.image" alt="" decoding="async">
+				<div v-if="greeting.blur > 0" :class="$style.blurLayer" data-today-blur :style="blurStyle(greeting.blur)" aria-hidden="true"></div>
 				<div v-if="greetingBackdrop === 'meadow'" :class="$style.meadowShade" :data-pos="greeting.pos" aria-hidden="true" data-meadow-shade></div>
-				<div v-if="greeting.blur > 0 || greetingBackdrop === 'meadow'" :class="$style.veil" :data-pos="greeting.pos" :data-backdrop="greetingBackdrop ?? undefined" :style="veilStyle(greeting.blur)" aria-hidden="true"></div>
+				<div v-if="greeting.blur > 0 || greetingBackdrop === 'meadow'" :class="$style.veil" :data-pos="greeting.pos" :data-backdrop="greetingBackdrop ?? undefined" aria-hidden="true"></div>
 				<div :class="$style.greeting" :data-pos="greeting.pos">
 					<p :class="$style.date">{{ dateLabel }}</p>
 					<h1 :class="$style.hello"><span v-for="line in greetingLines" :key="line">{{ line }}</span></h1>
@@ -66,7 +67,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		>
 			<MkSeasonalTree v-if="slide.bg === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
 			<img v-else-if="slide.bg === 'image' && slide.image" :class="$style.cover" :src="slide.image" alt="" loading="lazy" decoding="async">
-			<div v-if="slide.blur > 0" :class="$style.veil" :data-pos="slide.pos" :style="veilStyle(slide.blur)" aria-hidden="true"></div>
+			<div v-if="slide.blur > 0" :class="$style.blurLayer" data-today-blur :style="blurStyle(slide.blur)" aria-hidden="true"></div>
+			<div v-if="slide.blur > 0" :class="$style.veil" :data-pos="slide.pos" aria-hidden="true"></div>
 			<div :class="$style.notice" :data-pos="slide.pos">
 				<p v-if="slide.kicker" :class="$style.kicker">{{ slide.kicker }}</p>
 				<h2 :class="$style.noticeTitle"><span v-for="(line, lineIndex) in titleLines(slide.title)" :key="lineIndex">{{ line }}</span></h2>
@@ -184,7 +186,7 @@ function backgroundStyle(look: HataCarouselLook): Record<string, string> | undef
 	return undefined;
 }
 
-function veilStyle(blur: number): Record<string, string> {
+function blurStyle(blur: number): Record<string, string> {
 	return { '--hg-veil-blur': `${blur}px` };
 }
 
@@ -368,15 +370,23 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	&[data-pos='center'] { background: linear-gradient(to top, rgba(10, 34, 24, 0.66) 0%, rgba(10, 34, 24, 0.56) 50%, transparent 85%); }
 }
 
-// 文字の後ろだけを暗くぼかし、背景そのものは全体が見えるようにする。強さはスライドごと（0〜24px）。
+// Hataskey fork(2026-11-30 利用者の裁定「全体を同じ強さで」): ぼかしはスライドの絵の全体に同じ強さでかける（強さはスライドごと 0〜24px）。
+// 以前は文字の側の膜（.veil）だけをぼかして上へ消していたので、下半分だけぼかしが強く見えて不自然だった（スマホで特に）。
+.blurLayer {
+	position: absolute;
+	inset: 0;
+	-webkit-backdrop-filter: blur(var(--hg-veil-blur, 14px));
+	backdrop-filter: blur(var(--hg-veil-blur, 14px));
+	pointer-events: none;
+}
+
+// 文字の後ろだけを暗くして読みやすくする（ぼかしは .blurLayer が全体に）。
 .veil {
 	position: absolute;
 	bottom: 0;
 	width: 70%;
 	height: 82%;
 	background: rgba(8, 10, 16, 0.5);
-	-webkit-backdrop-filter: blur(var(--hg-veil-blur, 14px));
-	backdrop-filter: blur(var(--hg-veil-blur, 14px));
 	pointer-events: none;
 
 	// 旗鯖fork(2026-11-27): 草原の日は、文字の側の影（.meadowShade）と同じ深い緑に

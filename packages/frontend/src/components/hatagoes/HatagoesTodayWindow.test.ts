@@ -113,13 +113,16 @@ describe('HataGoes today window', () => {
 		expect(target.querySelector('[data-tree]')).toBeNull();
 		expect(['#4a3a24', 'rgb(74, 58, 36)']).toContain(greeting.style.background.toLowerCase());
 		expect(greeting.querySelector('[data-pos][aria-hidden="true"]')).toBeNull();
+		expect(greeting.querySelector('[data-today-blur]')).toBeNull();
 		expect(greeting.querySelector('h1')!.parentElement!.getAttribute('data-pos')).toBe('right');
 		// 文字を右に置いたときはマスコットを左へよける
 		expect(target.querySelector('[data-mascot]')!.parentElement!.getAttribute('data-pos')).toBe('right');
 		state.value = { carousel: carousel({ greeting: { blur: 20, mascot: false } }) };
 		await nextTick();
-		const veil = target.querySelector<HTMLElement>('[data-today-slide="greeting"] [aria-hidden="true"][data-pos]')!;
-		expect(veil.style.getPropertyValue('--hg-veil-blur')).toBe('20px');
+		// 2026-11-30 利用者の裁定: ぼかしは絵の全体に同じ強さで（文字の側の暗い膜とは別の層）
+		const blur = target.querySelector<HTMLElement>('[data-today-slide="greeting"] [data-today-blur]')!;
+		expect(blur.style.getPropertyValue('--hg-veil-blur')).toBe('20px');
+		expect(target.querySelector('[data-today-slide="greeting"] [aria-hidden="true"][data-pos]')).not.toBeNull();
 		expect(target.querySelector('[data-mascot]')).toBeNull();
 	});
 
@@ -135,7 +138,9 @@ describe('HataGoes today window', () => {
 		expect(greeting(target).querySelector('[data-tree]')).toBeNull();
 		// 管理者がぼかしを0にしていても、明るい草原の上の白い文字のために、文字の後ろのベールと文字の側の影は敷く
 		// 2026-11-27：灰色だとくすむので、草原の日のベールは影と同じ深い緑（data-backdrop="meadow" で色を変える）
-		expect(greeting(target).querySelector('[data-pos][aria-hidden="true"][style]')?.getAttribute('data-backdrop')).toBe('meadow');
+		expect(greeting(target).querySelector('[data-pos][aria-hidden="true"][data-backdrop]')?.getAttribute('data-backdrop')).toBe('meadow');
+		// ぼかしが0なら、絵をぼかす層は敷かない
+		expect(greeting(target).querySelector('[data-today-blur]')).toBeNull();
 		expect(greeting(target).querySelector('[data-meadow-shade]')?.getAttribute('data-pos')).toBe('left');
 		state.value = { theme: 'sprout', now: treeDay, carousel: carousel({ greeting: { bg: 'tree', blur: 0 }, slides: [] }) };
 		await nextTick();
