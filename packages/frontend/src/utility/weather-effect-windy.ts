@@ -105,7 +105,8 @@ export class WindyEffect {
 
 		// 旗鯖fork: 葉が引っかかる対象(サイドメニュー/下部バー/投稿フォーム)の位置を定期取得。
 		this.updateTargetRects();
-		this.rectTimer = window.setInterval(() => this.updateTargetRects(), 500);
+		// Hataskey fork(2026-11-30 軽量化): タブが見えない間は当たり判定を測らない（描画も止まっているので見た目は変わらない）
+		this.rectTimer = window.setInterval(() => { if (!window.document.hidden) this.updateTargetRects(); }, 500);
 
 		this.reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
 

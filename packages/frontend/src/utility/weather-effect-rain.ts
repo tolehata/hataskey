@@ -115,7 +115,8 @@ export class RainEffect {
 		// 旗鯖fork: ノートボタンの位置を定期取得(スクロール/レイアウト変化に追従)。
 		// 重い getBoundingClientRect を毎フレームやらず、500msごとに更新する。
 		this.updateNoteBtnRect();
-		this.rectTimer = window.setInterval(() => this.updateNoteBtnRect(), 500);
+		// Hataskey fork(2026-11-30 軽量化): タブが見えない間は当たり判定を測らない（描画も止まっているので見た目は変わらない）
+		this.rectTimer = window.setInterval(() => { if (!window.document.hidden) this.updateNoteBtnRect(); }, 500);
 
 		this.reducedMotionMql = window.matchMedia('(prefers-reduced-motion: reduce)');
 

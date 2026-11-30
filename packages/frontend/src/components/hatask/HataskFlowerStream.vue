@@ -120,6 +120,9 @@ const renderedRows = computed(() => itemRows.value.map(row => ({
 })));
 let lanes: Lane[] = [];
 let active = false;
+// Hataskey fork(2026-11-30 軽量化): 画面の外へスクロールして見えない間は流さない（戻ったら止まった所から流れる。帯は同じ並びのくり返しなので見た目は変わらない）
+let onScreen = true;
+let intersectionObserver: IntersectionObserver | null = null;
 let layingOut = false;
 let hovered = false;
 let frame: number | null = null;
@@ -156,7 +159,7 @@ function stop(): void {
 }
 
 function allowed(): boolean {
-	return active && !layingOut && props.animations && !props.paused && !window.document.hidden && !reduced?.matches && !hovered && !pointers.size &&
+	return active && onScreen && !layingOut && props.animations && !props.paused && !window.document.hidden && !reduced?.matches && !hovered && !pointers.size &&
 		!host.value?.contains(window.document.activeElement) && window.performance.now() >= quietUntil;
 }
 
@@ -355,6 +358,15 @@ function activate(): void {
 		resizeObserver = new ResizeObserver(requestLayout);
 		if (host.value) resizeObserver.observe(host.value);
 	} else window.addEventListener('resize', requestLayout);
+	if (typeof IntersectionObserver === 'function' && host.value) {
+		intersectionObserver = new IntersectionObserver(entries => {
+			const entry = entries[entries.length - 1];
+			if (!entry || onScreen === entry.isIntersecting) return;
+			onScreen = entry.isIntersecting;
+			syncMotion();
+		});
+		intersectionObserver.observe(host.value);
+	}
 	requestLayout();
 }
 
@@ -370,6 +382,9 @@ function deactivate(): void {
 	hovered = false;
 	resizeObserver?.disconnect();
 	resizeObserver = null;
+	intersectionObserver?.disconnect();
+	intersectionObserver = null;
+	onScreen = true;
 	reduced?.removeEventListener('change', syncMotion);
 	window.document.removeEventListener('visibilitychange', onVisibilityChange);
 	window.removeEventListener('pointerup', releasePointer);

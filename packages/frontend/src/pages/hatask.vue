@@ -1991,6 +1991,16 @@ function startHtkThemeWatch(){
   htk_themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-color-mode','class','style']});
 }
 function stopHtkThemeWatch(){htk_themeObserver?.disconnect();htk_themeObserver=null}
+// Hataskey fork(2026-11-30 軽量化): Misskey の下の帯（ui/_common_/mobile-footer-menu.vue）を隠す。
+// 以前は5列のグリッドを探して、ページ中の要素を全部 getComputedStyle で調べていた（Hataskey UI には帯が無いので毎回最後まで走っていた）。
+// 帯に付けた目印で1回だけ引く。隠し方（display: none !important・data-htask-hidden）は前と同じ
+function hideMisskeyMobileFooter(): boolean {
+  const el = document.querySelector<HTMLElement>('[data-mobile-footer-menu]');
+  if (!el || el.closest('.htk-root')) return false;
+  el.dataset.htaskHidden = '1';
+  el.style.setProperty('display', 'none', 'important');
+  return true;
+}
 async function saveSettings(){await registrySet('settings',settings.value)}
 function toggleNotifyTiming(t:string){const i=newEvent.value.notifyTimings.indexOf(t);if(i>=0)newEvent.value.notifyTimings.splice(i,1);else newEvent.value.notifyTimings.push(t)}
 
@@ -4326,9 +4336,8 @@ mediaQuery.addEventListener('change', onMediaChange);
 startHtkThemeWatch();
 // Delayed re-detect for late CSS loading (fixes initial black text on all backgrounds)
 setTimeout(()=>{misskeyTheme.value=detectMisskeyTheme()},500);
-// Watch for Misskey theme changes via MutationObserver
-const themeObs=new MutationObserver(()=>{misskeyTheme.value=detectMisskeyTheme()});
-themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-color-mode','class','style']});
+// Hataskey fork(2026-11-30 軽量化): テーマの変化は startHtkThemeWatch（上・外すときに解除される）が見ている。
+// ここにあった同じ監視は解除されず、Hatask を開き直すたびに溜まっていたので外した
 // Protect mobile nav from Misskey's modal system (inert, pointer-events, etc.)
 nextTick(() => {
 		if (props.embedded) return;
@@ -4354,18 +4363,8 @@ nextTick(() => {
           nav.style.display = 'flex';
         }
         // Misskey標準フッターが再表示されていたら再非表示（リサイズ/UI変更対策）
-        if (document.body.dataset.hataskActive === '1') {
-          const candidates = document.querySelectorAll<HTMLElement>('div > div > div');
-          for (const el of candidates) {
-            if (el.closest('.htk-root') || el.closest('.htk-nav-mobile') || el.dataset.htaskHidden) continue;
-            const cs = getComputedStyle(el);
-            if (cs.display === 'grid' && cs.gridTemplateColumns.split(' ').length === 5 && cs.borderTopStyle !== 'none' && cs.position === 'relative') {
-              el.dataset.htaskHidden = '1';
-              el.style.setProperty('display', 'none', 'important');
-              break;
-            }
-          }
-        }
+        // Hataskey fork(2026-11-30 軽量化): 全要素を調べず、帯の目印で1回だけ引く
+        if (document.body.dataset.hataskActive === '1') hideMisskeyMobileFooter();
       }, 500);
     }
   } catch {}
@@ -4396,33 +4395,7 @@ nextTick(() => {
     });
 
     document.body.dataset.hataskActive = '1';
-    // 方法1: Misskey の mobile-footer-menu を直接探す
-    // 特徴: grid 5列, position:relative, z-index:1, border-top あり, body直下のUI内
-    const hideFooter = () => {
-      const candidates = document.querySelectorAll<HTMLElement>('div > div > div');
-      for (const el of candidates) {
-        if (el.closest('.htk-root') || el.closest('.htk-nav-mobile')) continue;
-        const cs = getComputedStyle(el);
-        const cols = cs.gridTemplateColumns.split(' ').length;
-        if (cs.display === 'grid' && cols === 5 && cs.borderTopStyle !== 'none' && cs.position === 'relative') {
-          el.dataset.htaskHidden = '1';
-          el.style.setProperty('display', 'none', 'important');
-          return true;
-        }
-      }
-      // 方法2: フォールバック - 1fr 5列を持つ要素
-      const allEls = document.querySelectorAll<HTMLElement>('body > div *');
-      for (const el of allEls) {
-        if (el.closest('.htk-root') || el.closest('.htk-nav-mobile')) continue;
-        const cs = getComputedStyle(el);
-        if (cs.display === 'grid' && cs.gridTemplateColumns.includes('1fr 1fr 1fr 1fr 1fr')) {
-          el.dataset.htaskHidden = '1';
-          el.style.setProperty('display', 'none', 'important');
-          return true;
-        }
-      }
-      return false;
-    };
+    const hideFooter = hideMisskeyMobileFooter;
     if (!hideFooter()) {
       // リトライ: 遷移アニメーション完了後に再試行
       setTimeout(() => { hideFooter(); }, 300);
@@ -4546,30 +4519,7 @@ claimAchievement('welcomeToHatask');
 document.body.dataset.hataskActive = '1';
 // KeepAlive復帰時にMisskeyフッターを再非表示
 nextTick(() => {
-  const hideMkFooter = () => {
-    const candidates = document.querySelectorAll<HTMLElement>('div > div > div');
-    for (const el of candidates) {
-      if (el.closest('.htk-root') || el.closest('.htk-nav-mobile')) continue;
-      const cs = getComputedStyle(el);
-      const cols = cs.gridTemplateColumns.split(' ').length;
-      if (cs.display === 'grid' && cols === 5 && cs.borderTopStyle !== 'none' && cs.position === 'relative') {
-        el.dataset.htaskHidden = '1';
-        el.style.setProperty('display', 'none', 'important');
-        return true;
-      }
-    }
-    const allEls = document.querySelectorAll<HTMLElement>('body > div *');
-    for (const el of allEls) {
-      if (el.closest('.htk-root') || el.closest('.htk-nav-mobile')) continue;
-      const cs = getComputedStyle(el);
-      if (cs.display === 'grid' && cs.gridTemplateColumns.includes('1fr 1fr 1fr 1fr 1fr')) {
-        el.dataset.htaskHidden = '1';
-        el.style.setProperty('display', 'none', 'important');
-        return true;
-      }
-    }
-    return false;
-  };
+  const hideMkFooter = hideMisskeyMobileFooter;
   if (!hideMkFooter()) {
     setTimeout(() => { hideMkFooter(); }, 300);
   }
@@ -5005,7 +4955,9 @@ onUnmounted(() => unregisterHataGoes?.());
 /* アプリアイコン名・見出し脇のキッカー等は fg 系で可読性確保(remap 済) */
 .htk-lg{position:relative;border-radius:var(--radius-lg);isolation:isolate;box-shadow:var(--outer-glow);transition:box-shadow .3s,transform .3s var(--ease-spring);margin-bottom:16px}
 .htk-lg::before{content:'';position:absolute;inset:0;z-index:0;border-radius:inherit;box-shadow:var(--inner-glow);background:var(--tint-bg);pointer-events:none}
-.htk-lg::after{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;backdrop-filter:blur(var(--blur-amount));-webkit-backdrop-filter:blur(var(--blur-amount));isolation:isolate;pointer-events:none}
+/* Hataskey fork(2026-11-30 軽量化): --blur-amount はどのテーマでも 0px で、blur(0px) は見た目を変えないのに背景を読む合成の層を作っていた。
+   カード・ボタン・入力欄から backdrop-filter を外す（ボタン・入力欄は重なり順を保つため isolation: isolate）。ぼかすテーマを足すときはテーマ側で付ける */
+.htk-lg::after{content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;isolation:isolate;pointer-events:none}
 .htk-lg:hover{box-shadow:var(--outer-glow),0 8px 32px -4px rgba(0,0,0,.08);transform:translateY(-1px)}
 .htk-gc{position:relative;z-index:10;padding:22px}
 /* 旗鯖fork(v2): 上部ナビ一本化。フラット・テーマ配色・横溢れ時は横スクロール(§11)。 */
@@ -5025,13 +4977,13 @@ onUnmounted(() => unregisterHataGoes?.());
 /* 旗鯖fork(タスク2): マスコットカード(ミニ版)。
    フローティング(MkMascotFloating)の .stage / .img / .bubble と同じ比率・座標系にして bubbleX/Y を一致させる。
    枠は4:3、画像は max-width:55% で中央配置。motionクラス(htkFloatMotion*)はグローバル定義済みのものを流用する。 */
-.htk-btn{background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--text-1,rgba(255,255,255,.95));text-shadow:var(--text-shadow,none);padding:10px 20px;border-radius:14px;font-family:inherit;font-size:.86rem;font-weight:700;cursor:pointer;backdrop-filter:blur(var(--blur-amount));transition:all .2s}
+.htk-btn{background:var(--btn-bg);border:1px solid var(--btn-border);color:var(--text-1,rgba(255,255,255,.95));text-shadow:var(--text-shadow,none);padding:10px 20px;border-radius:14px;font-family:inherit;font-size:.86rem;font-weight:700;cursor:pointer;isolation:isolate;transition:all .2s}
 .htk-btn:hover{background:var(--btn-hover)}.htk-btn:active{transform:scale(.97)}.htk-btn:disabled{opacity:.4;cursor:not-allowed}
 .htk-primary{background:rgba(232,168,124,.2);border-color:rgba(232,168,124,.35)}.htk-primary:hover{background:rgba(232,168,124,.35)}
 .htk-danger{background:rgba(224,85,112,.15);border-color:rgba(224,85,112,.25);color:#c03050}.htk-danger:hover{background:rgba(224,85,112,.28)}
 .htk-sm{padding:6px 14px;font-size:.78rem;border-radius:12px}.htk-xs{padding:4px 10px;font-size:.72rem;border-radius:10px}
 .htk-sb-on{background:var(--active-bg) !important}
-.htk-inp{background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-1,rgba(255,255,255,.95));text-shadow:var(--text-shadow,none);padding:10px 16px;border-radius:14px;font-family:inherit;font-size:.86rem;width:100%;outline:none;transition:all .25s;backdrop-filter:blur(var(--blur-amount));-webkit-appearance:none;-moz-appearance:none;appearance:none;box-sizing:border-box}
+.htk-inp{background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-1,rgba(255,255,255,.95));text-shadow:var(--text-shadow,none);padding:10px 16px;border-radius:14px;font-family:inherit;font-size:.86rem;width:100%;outline:none;transition:all .25s;isolation:isolate;-webkit-appearance:none;-moz-appearance:none;appearance:none;box-sizing:border-box}
 .htk-inp:focus{border-color:var(--input-focus);box-shadow:0 0 0 3px rgba(232,168,124,.12)}
 .htk-inp::placeholder{color:var(--text-3);text-shadow:none}
 textarea.htk-inp{min-height:76px;resize:vertical}
