@@ -11,11 +11,22 @@
 // その抜けだけを止める：なぞった所から上へたどって、その向きにスクロールできる要素が1つも無いときに
 // touchmove を preventDefault する。スクロールできる要素（候補の一覧・はみ出した入力欄など）はそのまま動く。
 // 入力欄（textarea・input・contenteditable）の上では止めない（文字の選択・カーソル移動の指の動きを壊さない）。
+//
+// 2026-11-30 レビューを受けて、止める場面を「粗ぶりが起きる場面」だけに絞った（利用者の裁定）：
+// - 文字を打つ入力欄にフォーカスがある間だけ（＝キーボードが出ている見込み）。閉じた後・外付けキーボードで
+//   指だけ動かすときは止めない。visualViewport の高さでの推定は回転・Fold の開閉・拡大と取り違えるのでしない
+// - 拡大している間（visualViewport.scale > 1）は止めない（拡大した画面を1本指で動かせなくなる）
+// - 縦のなぞりだけ止める（粗ぶりは縦。横のなぞりは触らない）
+// - 渡された範囲（投稿フォームのダイアログ）の中のなぞりだけ見る。上に開いた別のメニュー・モーダルには干渉しない
 
 import { usesSoftKeyboard } from './soft-keyboard-device.js';
 import type { SoftKeyboardDevice } from './soft-keyboard-device.js';
 
 const EDITABLE = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+/** フォーカスするとソフトウェアキーボードが出る要素 */
+const TYPES_TEXT = 'textarea, [contenteditable]:not([contenteditable="false"]), input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"], [type="color"], [type="file"], [type="image"], [type="hidden"])';
+/** 拡大とみなす倍率（丸めの誤差を除く） */
+const ZOOMED = 1.01;
 /** はみ出しの誤差（px） */
 const SLACK = 1;
 
@@ -43,8 +54,21 @@ export function gestureHasScroller(target: EventTarget | null, axis: Axis, delta
 	return false;
 }
 
-/** 付けている間だけ、iPhone・Android でなぞりが文書へ抜けるのを止める。外すための関数を返す */
-export function attachKeyboardPanGuard(device: SoftKeyboardDevice = navigator): () => void {
+/** 文字を打つ入力欄にフォーカスがある（＝ソフトウェアキーボードが出ている見込み） */
+function typingFocused(doc: Document): boolean {
+	const active = doc.activeElement;
+	return active instanceof Element && active.matches(TYPES_TEXT);
+}
+
+function zoomed(): boolean {
+	return (window.visualViewport?.scale ?? 1) > ZOOMED;
+}
+
+/**
+ * 付けている間だけ、iPhone・Android でなぞりが文書へ抜けるのを止める。外すための関数を返す。
+ * root はなぞりを見る範囲（その外の要素は触らない）。
+ */
+export function attachKeyboardPanGuard(root: () => Element | null | undefined, device: SoftKeyboardDevice = navigator): () => void {
 	if (!usesSoftKeyboard(device)) return () => {};
 	const doc = window.document;
 	let last: { x: number; y: number } | null = null;
@@ -60,9 +84,12 @@ export function attachKeyboardPanGuard(device: SoftKeyboardDevice = navigator): 
 		const dx = touch.clientX - last.x;
 		const dy = touch.clientY - last.y;
 		last = { x: touch.clientX, y: touch.clientY };
-		if (dx === 0 && dy === 0) return;
-		const axis: Axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x';
-		if (gestureHasScroller(ev.target, axis, axis === 'y' ? dy : dx)) return;
+		// 横のなぞり・動いていないときは触らない
+		if (dy === 0 || Math.abs(dx) > Math.abs(dy)) return;
+		if (!typingFocused(doc) || zoomed()) return;
+		const scope = root();
+		if (scope == null || !(ev.target instanceof Node) || !scope.contains(ev.target)) return;
+		if (gestureHasScroller(ev.target, 'y', dy)) return;
 		ev.preventDefault();
 	}
 
