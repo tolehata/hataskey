@@ -8,7 +8,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 記録の保存・画面の移動は親（pages/hatask.vue）が actions で受け持つ。上の見出しとタブの入れ物はシェル（段階6.5）。
 -->
 <template>
-<div ref="rootEl" :class="$style.root" class="hg-new-home" :data-layout="layout" :data-fit="shellHome || undefined" :data-motion="String(motion)" :style="rootStyle">
+<div ref="rootEl" :class="$style.root" class="hg-new-home" :data-layout="layout" :data-fit="(shellHome && !lowNarrow) || undefined" :data-flow="(shellHome && lowNarrow) || undefined" :data-motion="String(motion)" :style="rootStyle">
 	<!-- 旗鯖fork(2026-11-26 利用者の指摘): 列がスクロールしないように、RSS の記事を下から隠す CSS（件数は utility/hatask-home-fit.ts が測って決める） -->
 	<component :is="'style'" v-if="rssLimitCss" data-hatask-rss-limit>{{ rssLimitCss }}</component>
 	<!-- 段階②・③: シェルの中のスマホの Today（キャンバス MergedMobile、1列）と、デッキ UI の窓（キャンバス MergedDeck、2列）。
@@ -198,7 +198,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 
 				<div v-else-if="id === 'tools'" :class="[$style.card, $style.rise, $style.apps]" :style="delay(index + columnIndex)">
-					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Hataskey App<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="actions.navigate('apps')">ALL</button></div>
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Hataskey App<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf('hataskey')">ALL</button></div>
 					<div :class="$style.appGrid">
 						<button v-for="app in shownTools" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="actions.openApp(app.id)">
 							<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="48" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
@@ -284,7 +284,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</button>
 				</div>
 				<div :class="[$style.card, $style.rise, $style.apps]" :style="delay(4)">
-					<div :class="$style.head"><h2 :class="$style.title">Hatask App</h2><button type="button" :class="[$style.all, $style.press]" @click="actions.navigate('hataskapps')">ALL</button></div>
+					<div :class="$style.head"><h2 :class="$style.title">Hatask App</h2><button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf('hatask')">ALL</button></div>
 					<div :class="$style.appGrid">
 						<button v-for="app in hataskApps" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="actions.openApp(app.id)">
 							<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="48" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span><span v-if="app.isNew" :class="[$style.badge, $style.newBadge]">NEW</span></span>
@@ -344,7 +344,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 							<button type="button" :class="$style.segmentButton" :aria-pressed="appTab === 'hatask'" @click="appTab = 'hatask'">Hatask App</button>
 							<button type="button" :class="$style.segmentButton" :aria-pressed="appTab === 'tools'" @click="appTab = 'tools'">Hataskey App</button>
 						</div>
-						<button type="button" :class="[$style.all, $style.press]" @click="actions.navigate(appTab === 'hatask' ? 'hataskapps' : 'apps')">ALL</button>
+						<button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf(appTab === 'hatask' ? 'hatask' : 'hataskey')">ALL</button>
 					</div>
 					<div :class="$style.scroll">
 						<div :class="$style.appGrid">
@@ -590,7 +590,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</div>
 				<div :class="[$style.card, $style.rise, $style.apps]" :style="delay(9)">
-					<div :class="$style.head"><h2 :class="$style.title">Hataskey App<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="actions.navigate('apps')">ALL</button></div>
+					<div :class="$style.head"><h2 :class="$style.title">Hataskey App<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf('hataskey')">ALL</button></div>
 					<div :class="$style.appGrid">
 						<button v-for="app in shownTools" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="actions.openApp(app.id)">
 							<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="48" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
@@ -740,6 +740,14 @@ const planScrollEl = shallowRef<HTMLElement | null>(null);
 
 // 旗鯖fork: Hatask 統合の段階①b。シェルの中の PC だけ、HataGoes のカードを足して5列の統合ホームにする（キャンバス MergedPC）。
 const host = inject(HATA_GOES_HOST, null);
+
+// Hataskey fork(2026-11-30 利用者の指示): 「Hataskey App」「Hatask App」の列の ALL は、Hatask の中の古いアプリ一覧（?tab=apps / hataskapps）ではなく
+// シェルの Apps タブの、その種類のほうを開く。古い一覧はもう使わない。シェルの外（単独の Hatask・見本）だけ今までどおり
+function openAllAppsOf(kind: 'hatask' | 'hataskey'): void {
+	if (host?.openAllApps) { host.openAllApps(kind); return; }
+	props.actions.navigate(kind === 'hatask' ? 'hataskapps' : 'apps');
+}
+
 /** 段階③: デッキ UI の窓の中のシェル。キャンバス MergedDeck の2列（通知とタイムラインは後ろの列で見えているので出さない） */
 // 旗鯖fork(2026-11-19 利用者の指摘): 窓を最大化するなど広い（960px 以上）ときは、2列ではなく PC と同じ5列の統合ホームにする
 const windowWide = ref(false);
@@ -747,6 +755,19 @@ const shellDeck = computed(() => !!host?.home && host.windowed?.value === true &
 const HTN_DECK_WIDE_PX = 960;
 let windowResize: ResizeObserver | null = null;
 const shellHome = computed(() => props.layout === 'desktop' && !!host?.home && !shellDeck.value);
+// Hataskey fork(2026-11-30 利用者の裁定「低い画面は縦にスクロール」): 幅が狭く（1280px 以下）高さも低い（800px 以下）画面
+// （iPad mini の横向き 1133×744 など）は、5列を1画面に押し込むとカードが重なって崩れていた。
+// そのときは1画面に収めず、カードを今の大きさのまま段組みに並べてホームを縦にスクロールする（data-flow）
+const HTN_FLOW_MAX_WIDTH = 1280;
+const HTN_FLOW_MAX_HEIGHT = 800;
+const lowNarrow = ref(false);
+
+function measureLowNarrow(): void {
+	const width = rootEl.value?.clientWidth ?? 0;
+	lowNarrow.value = width > 0 && width <= HTN_FLOW_MAX_WIDTH && window.innerHeight <= HTN_FLOW_MAX_HEIGHT;
+}
+
+let flowResize: ResizeObserver | null = null;
 /** 段階②: シェルの中のスマホ。Today をキャンバス MergedMobile の並びの1列にする */
 const shellMobile = computed(() => props.layout === 'mobile' && !!host?.home && !shellDeck.value);
 const homeActive = computed(() => (shellHome.value || shellMobile.value || shellDeck.value) && host?.active.value === true);
@@ -1239,11 +1260,20 @@ onMounted(() => {
 		windowResize = new ResizeObserver(entries => { windowWide.value = (entries[0]?.contentRect.width ?? 0) >= HTN_DECK_WIDE_PX; });
 		windowResize.observe(rootEl.value);
 	}
+	measureLowNarrow();
+	window.addEventListener('resize', measureLowNarrow, { passive: true });
+	if (rootEl.value && typeof ResizeObserver !== 'undefined') {
+		flowResize = new ResizeObserver(measureLowNarrow);
+		flowResize.observe(rootEl.value);
+	}
 });
 
 watch(() => props.layout, () => syncTick());
 
 onBeforeUnmount(() => {
+	window.removeEventListener('resize', measureLowNarrow);
+	flowResize?.disconnect();
+	flowResize = null;
 	media?.removeEventListener?.('change', onMediaChange);
 	if (timerTick !== undefined) window.clearInterval(timerTick);
 	for (const id of rsvpTimers) window.clearTimeout(id);
@@ -1321,6 +1351,19 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	.main[data-cols='5'] .timeline { height: 640px; }
 	// 段組みのときは時間割を伸ばしきらず、中でスクロールする（実機で確認 2026-11-17）
 	.main[data-cols='5'] .plan { height: 560px; }
+}
+
+// Hataskey fork(2026-11-30 利用者の裁定): 幅 1280px 以下・高さ 800px 以下（iPad mini の横向きなど）は、
+// 959px 以下と同じ段組みにしてカードの大きさを保ち、ホームを縦にスクロールする（data-flow は script の measureLowNarrow が付ける）
+@container htn (min-width: 960px) {
+	.root[data-flow] .main[data-cols='5'] { display: block; columns: 280px 3; column-gap: 14px; }
+	.root[data-flow] .main[data-cols='5'] > .col { break-inside: avoid; margin-bottom: 14px; }
+	.root[data-flow] .main[data-cols='5']:not([data-editing]) > .col { display: contents; }
+	.root[data-flow] .main[data-cols='5']:not([data-editing]) > .col > *, .root[data-flow] .main[data-cols='5']:not([data-editing]) .slotBody > * { break-inside: avoid; margin-bottom: 14px; }
+	.root[data-flow] .main[data-cols='5'][data-editing] > .col { display: flex; }
+	.root[data-flow] .main[data-cols='5'] .grow { flex: none !important; }
+	.root[data-flow] .main[data-cols='5'] .timeline { height: 640px; }
+	.root[data-flow] .main[data-cols='5'] .plan { height: 560px; }
 }
 
 // 2026-11-18 利用者の指示：PC の統合ホーム（シェルの中の5列）は、ページをスクロールせずに画面の高さに収める。

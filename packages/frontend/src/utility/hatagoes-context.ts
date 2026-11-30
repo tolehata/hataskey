@@ -4,6 +4,7 @@ import type { HatagoesApp } from './hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from './hatagoes-catalog.js';
 import type { HataLookTheme } from './hata-look.js';
 import type { HataskHomeLayout } from './hatask-home-layout.js';
+import type { HataShellAppsKind } from './hata-shell.js';
 
 /** The mounted application remains the sole owner of its existing save logic. */
 export type HataGoesBridge = {
@@ -48,7 +49,8 @@ export type HataGoesHost = {
 	launcherApps?: Readonly<Ref<readonly HatagoesCatalogEntry[]>>;
 	wide?: Readonly<Ref<boolean>>;
 	openLauncherScreen?: (id: string) => void;
-	openAllApps?: () => void;
+	/** Hataskey fork(2026-11-30): シェルの Apps タブを開く。kind を渡すと「Hatask App」「Hataskey App」のどちらを開くか決める */
+	openAllApps?: (kind?: HataShellAppsKind) => void;
 	/** 旗鯖fork: 新デザインのテーマの名前。HataGoes の中では必ず渡る。渡されない（null）ときだけ各アプリは旧ホームのまま。 */
 	newLook?: Readonly<Ref<HataLookTheme | null>>;
 	/**

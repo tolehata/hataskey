@@ -1024,12 +1024,21 @@ async function refresh() {
 	} catch { message.value = '再読み込みできませんでした。もう一度お試しください。'; } finally { refreshing.value = false; }
 }
 
-function openDirectory() {
-	directoryApp.value = location.value.view === 'app' ? location.value.app : null;
-	common('screens');
+// Hataskey fork(2026-11-30 利用者の指示): 「すべてのアプリ」・ALL は、古いアプリ一覧（screens のダイアログ）ではなく
+// Apps タブへ。古い一覧はもう使わない。見ていたアプリが Hatask 以外なら「Hataskey App」側を開く
+function openAppsOf(kind: HataShellAppsKind) {
+	appsKind.value = kind;
+	openApps();
 }
 
-function openAllDirectory() { directoryApp.value = null; common('screens'); }
+// アプリの画面（Hatask のホームの ALL など）から種類を指定されたらそちらを開く。ボタンから直接呼ばれたとき（引数はクリックのイベント）は見ていたアプリで決める
+function openDirectory(kind?: unknown) {
+	if (kind === 'hatask' || kind === 'hataskey') { openAppsOf(kind); return; }
+	openAppsOf(location.value.view === 'app' && location.value.app !== 'hatask' ? 'hataskey' : 'hatask');
+}
+
+// ホームの「Hataskey App」の列の ALL
+function openAllDirectory() { openAppsOf('hataskey'); }
 
 function openHomeLauncherScreen(screenId: string) {
 	const screen = screens.value.find(candidate => candidate.id === screenId);

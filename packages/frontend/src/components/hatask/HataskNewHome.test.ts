@@ -80,7 +80,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
 }
 
 let cleanup: (() => void) | undefined;
-afterEach(() => { cleanup?.(); cleanup = undefined; vi.useRealTimers(); });
+afterEach(() => { cleanup?.(); cleanup = undefined; vi.useRealTimers(); vi.restoreAllMocks(); });
 beforeEach(() => {
 	api.mockReset();
 	api.mockResolvedValue({ items: [{ id: 'rc1', title: '白菜と豚の重ね蒸し', minutes: 15, visibility: 'followers', isDraft: false, user: { name: 'みなと', username: 'minato' } }] });
@@ -120,6 +120,20 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		await flush();
 		return target;
 	}
+
+	// 2026-11-30 利用者の裁定「低い画面は縦にスクロール」: 幅 1280px 以下・高さ 800px 以下（iPad mini の横向きなど）は1画面に収めない
+	test.each([
+		[1060, 680, false],
+		[1060, 900, true],
+		[1400, 680, true],
+	])('幅 %ipx・高さ %ipx のとき、1画面に収めるのは %s（収めないときは段組みで縦にスクロール）', async (width, height, fit) => {
+		vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
+		vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(height);
+		const root = await mountInShell(baseProps(), shellHost());
+		const home = root.querySelector('.hg-new-home')!;
+		expect(home.hasAttribute('data-fit')).toBe(fit);
+		expect(home.hasAttribute('data-flow')).toBe(!fit);
+	});
 
 	test('becomes the five-column merged home with the carousel, quick apps, Frequent and the HataGoes cards', async () => {
 		const host = shellHost();
@@ -173,6 +187,11 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		button(stack, 'ToDoを足す').click();
 		expect(host.home.create).toHaveBeenCalledWith('hatask', 'todo');
 		expect(stack.querySelector('[role="timer"]')?.textContent).toBe('25:00');
+		// 2026-11-30 利用者の指示: 「Hataskey App」の ALL は古いアプリ一覧（?tab=apps）ではなく、シェルの Apps タブの Hataskey App
+		const apps = [...stack.querySelectorAll('h2')].find(el => el.textContent?.startsWith('Hataskey App'))!.parentElement!;
+		button(apps, 'ALL').click();
+		expect(host.openAllApps).toHaveBeenCalledWith('hataskey');
+		expect(props.actions.navigate).not.toHaveBeenCalledWith('apps');
 	});
 
 	// 段階③：デッキ UI の窓の中は、キャンバス MergedDeck の2列。通知とタイムライン（後ろの列で見えている）と、カレンダー・This Week は出さない。

@@ -26,6 +26,7 @@ import { hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
 import { hatadyTheme } from '@/utility/hatady-prefs.js';
 import { defaultHataskHomeLayout, hataDarkSyncedTheme } from '@/utility/hatask-home-layout.js';
 import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import type { HataShellAppsKind } from '@/utility/hata-shell.js';
 import { hatagoesAppForPath, hatagoesPageKey, hatagoesPaneKey, hatagoesTab, withHatagoesTab } from '@/utility/hatagoes-navigation.js';
 import { createRouter } from '@/router.js';
 import { page } from '@/router.definition.js';
@@ -45,7 +46,7 @@ const emit = defineEmits<{
 	exit: [];
 	leave: [path: string];
 	openLauncherScreen: [id: string];
-	openAllApps: [];
+	openAllApps: [kind?: HataShellAppsKind];
 	/** 旗鯖fork: Hatask 統合の段階①b。PC のホーム（HataskNewHome）から、シェルの移動・作成・通知の画面を使う */
 	shellNavigate: [path: string];
 	create: [app: HatagoesApp, kind: string];
@@ -100,7 +101,7 @@ provide(HATA_GOES_HOST, {
 	launcherApps: computed(() => props.launcherApps ?? []),
 	wide: computed(() => props.wide === true),
 	openLauncherScreen: id => emit('openLauncherScreen', id),
-	openAllApps: () => emit('openAllApps'),
+	openAllApps: kind => emit('openAllApps', kind),
 	newLook: computed(() => props.newLook ?? null),
 	// 旗鯖fork(2026-11-28): 最初のテーマ選択が済むまで、アプリの案内を出さない（渡されないときは済んだ扱い）
 	lookChosen: computed(() => props.lookChosen !== false),
