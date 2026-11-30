@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span :class="$style.titleLabel">{{ headingLabel }}</span>
 				<input ref="titleEl" :value="draft.title" type="text" :placeholder="labels.titlePlaceholder" :disabled="readOnly" maxlength="300" @input="emit('title', ($event.target as HTMLInputElement).value)" @keydown.enter.exact.prevent="submit" @keydown.esc.stop="dismiss">
 			</label>
-			<button type="button" :class="$style.close" :aria-label="labels.dismiss" @click="dismiss"><i class="ti ti-x" aria-hidden="true"></i></button>
+			<!-- Hataskey fork(2026-11-30 利用者の指示): 右上の ✕ は置かない。閉じるのはケースの下の ✕（開いているあいだの＋）・Esc・外側 -->
 		</header>
 
 		<div :class="$style.pills" role="group" :aria-label="labels.settings">
@@ -334,20 +334,6 @@ defineExpose({
 	font-size: 11px;
 	font-weight: 700;
 	color: var(--htc-sub);
-}
-
-.close {
-	flex: none;
-	display: grid;
-	place-items: center;
-	width: 40px;
-	height: 40px;
-	border: 0;
-	border-radius: 999px;
-	background: var(--htc-panel2);
-	color: var(--htc-text);
-	font-size: 18px;
-	cursor: pointer;
 }
 
 .pills {

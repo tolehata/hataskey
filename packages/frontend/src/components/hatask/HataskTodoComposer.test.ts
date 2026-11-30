@@ -163,7 +163,7 @@ describe('HataskTodoComposer', () => {
 		expect(handlers.subtask).toHaveBeenLastCalledWith('s1', { done: true });
 	});
 
-	test('send needs a title (an edit may keep the old one), Enter sends, ✕ dismisses, and the template tool shows the library', async () => {
+	test('send needs a title (an edit may keep the old one), Enter sends, Esc dismisses, and the template tool shows the library', async () => {
 		const { container, state, handlers } = mount();
 		const submit = must(container.querySelector<HTMLButtonElement>('button[aria-label="追加"]'), 'submit');
 		expect(submit.getAttribute('aria-disabled')).toBe('true');
@@ -183,7 +183,10 @@ describe('HataskTodoComposer', () => {
 		must(container.querySelector<HTMLButtonElement>('button[aria-label="テンプレート"]'), 'templates').click();
 		await nextTick();
 		expect(container.querySelector('[data-templates-slot]')).not.toBeNull();
-		must(container.querySelector<HTMLButtonElement>('button[aria-label="閉じる"]'), 'close').click();
+		// 2026-11-30 利用者の指示: 右上の ✕ は無い（閉じるのはケースの下の ✕）。Esc では閉じる
+		expect(container.querySelector('button[aria-label="閉じる"]')).toBeNull();
+		expect(container.querySelector('header button')).toBeNull();
+		title.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 		expect(handlers.dismiss).toHaveBeenCalledTimes(1);
 	});
 	// 2026-11-21 利用者の指示: ToDo の作成欄の中でフォルダも作れる
