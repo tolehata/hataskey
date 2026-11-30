@@ -754,7 +754,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 105 });
+		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 106 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -818,7 +818,8 @@ describe('settings control search index V2', () => {
 		// 2026-11-27: 設定キー showCopyVisibilityInNoteMenu（公開範囲のコピー。新しい設定画面の項目＝catalog-control）の分 501 → 502・catalog-control 225 → 226
 		// 2026-11-28: 絵文字の提案（emojiWordSuggest.enabled・emojiWordSuggest.mutedWords・端末の hataEmojiWordSuggestTouch）の分 502 → 505
 		// 2026-11-29: 投稿ボタンの文字（hataPostButtonLabel）の分 505 → 506
-		expect(audit.items).toHaveLength(506);
+		// 2026-11-30: 新しい版の適用のあとに出すお祝いの目印（hataUpdateCelebrate）の分 506 → 507
+		expect(audit.items).toHaveLength(507);
 		expect(audit.items.every(item => item.reason.length > 0)).toBe(true);
 		expect(audit.items.every(item => item.descriptorStableIds.length > 0
 			? item.disposition === 'catalog-control' || item.disposition === 'catalog-group'
@@ -831,7 +832,7 @@ describe('settings control search index V2', () => {
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 9,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
 			'local:catalog-control': 17, 'local:runtime': 12, 'local:migration': 23,
-			'local:cache': 27, 'local:deprecated': 7, 'local:internal': 19,
+			'local:cache': 27, 'local:deprecated': 7, 'local:internal': 20,
 		});
 		expect(audit.items.filter(item => item.kind === 'pizzax' && item.disposition === 'catalog-control')
 			.map(item => item.key).sort()).toEqual([
@@ -886,7 +887,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 105 });
+		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 106 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',

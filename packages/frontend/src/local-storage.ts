@@ -73,7 +73,8 @@ export type Keys = (
 	'hataEarthquakePref' | // 旗鯖fork(#34): 地震情報のお住いの都道府県(端末ローカルのみ・サーバー非送信)
 	'hataEarthquakePollSec' | // 旗鯖fork(#34): 地震情報の取得間隔(秒・端末ローカル)
 	'hata_muted_reactions_local_migrated' | // 旗鯖fork(#31): 旧設定→端末ローカルへの移行済みフラグ
-	'hataWhatsNewShownVersion' | // 旗鯖fork: 「今回の更新内容」を出した旗鯖の版(端末ごと。版が上がると再表示)
+	'hataWhatsNewShownVersion' |
+	'hataUpdateCelebrate' | // Hataskey fork: 新しい版を適用（キャッシュを消して再読み込み）したあとに出す更新のお祝いの目印（JSON。閉じたら消す） // 旗鯖fork: 「今回の更新内容」を出した旗鯖の版(端末ごと。版が上がると再表示)
 	'hata_hask_tiles_v1_migrated' | // 旗鯖fork(#36): Haskホームの新タイル(feedbackNotif/earthquake)を既存ユーザーに追加済みか
 	'hata_sidebar_v7_migrated' | // 旗鯖fork: サイドバーへ「キャッシュをクリア」を追加済みか
 	`hata_external_notifications_sidebar_migrated:${string}` | // 旗鯖fork: 外部通知を並び替え可能な保存項目へ移行済みか（アカウント・プロファイルごと）
