@@ -462,16 +462,20 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	flex-wrap: wrap;
 }
 
+// Hataskey fork(2026-11-30 利用者の指摘): 英字と日本語を横に並べると、狭い幅で「Carousel」の横に日本語が
+// 1〜2文字ずつ縦に折り返して崩れていた。「Apps のカルーセル」の画面と同じく、英字の下に日本語を置く
 .h1 {
 	margin: 0;
 	flex: 1;
+	min-width: 0;
 	display: flex;
-	align-items: baseline;
-	gap: 12px;
-	font-size: 22px;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 14px;
 	font-weight: 700;
+	color: var(--MI_THEME-fgTransparentWeak);
 
-	.latin { font-size: 24px; letter-spacing: 0.02em; }
+	.latin { font-size: 26px; letter-spacing: 0.02em; color: var(--MI_THEME-fg); }
 }
 
 .saveState { font-size: 13px; color: var(--MI_THEME-fgTransparentWeak); }
