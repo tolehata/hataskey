@@ -13,7 +13,7 @@ Hataskey UI 3: 左メニュー。HataSideStudio の有効プロファイル(拡�
 		<ChevronRight v-if="collapsed" :size="20" aria-hidden="true"/><ChevronLeft v-else :size="20" aria-hidden="true"/>
 	</button>
 
-	<div :class="$style.scroll">
+	<div ref="scrollEl" :class="$style.scroll" :style="alignPadTop || alignPadBottom ? { paddingTop: `${alignPadTop}px`, paddingBottom: `${alignPadBottom}px` } : undefined">
 		<template v-if="!collapsed">
 			<div v-for="block in blocks" :key="block.id" :class="$style.block" :data-group="block.group ? 'true' : undefined">
 				<span v-if="block.name" :class="$style.blockName">{{ block.name }}</span>
@@ -26,6 +26,7 @@ Hataskey UI 3: 左メニュー。HataSideStudio の有効プロファイル(拡�
 							:class="$style.item"
 							:data-size="item.size"
 							:data-menu-id="item.menuId"
+							:data-target-id="item.targetId || undefined"
 							:data-icon-only="item.showLabel && item.size !== 'small' ? undefined : 'true'"
 							:data-brand="BRAND_MENUS.has(item.menuId) ? 'true' : undefined"
 														:data-active="menuActive(item.menuId) ? 'true' : undefined"
@@ -55,6 +56,7 @@ Hataskey UI 3: 左メニュー。HataSideStudio の有効プロファイル(拡�
 				type="button"
 				:class="$style.railItem"
 				:data-menu-id="item.menuId"
+				:data-target-id="item.targetId || undefined"
 				:data-active="menuActive(item.menuId) ? 'true' : undefined"
 				:title="buttonLabel(item)"
 				@click="onItemClick(item, $event)"
@@ -88,7 +90,7 @@ Hataskey UI 3: 左メニュー。HataSideStudio の有効プロファイル(拡�
 </template>
 
 <script lang="ts" setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { ChevronLeft, ChevronRight, Columns3, Gauge, Moon, PanelsTopLeft, PawPrint, Pencil, RectangleVertical, Settings, Sun, X } from '@lucide/vue';
 import { instanceName as fallbackInstanceName } from '@@/js/config.js';
 import type { HataSideButton, HataSideWidget } from '@/utility/hata-side-studio.js';
@@ -114,6 +116,8 @@ import { getHataSideWidgetDisplayLabel, HATA_SIDE_WIDGET_REGISTRY } from '@/util
 import HataAppNavIcon from '@/components/HataAppNavIcon.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { hataAppForMenuIcon, hataAppForMenuLabel } from '@/utility/hata-app-brand.js';
+import { computeSideNavAlignment, SIDE_NAV_ANCHOR_TTL_MS } from './hk3-side-nav-anchor.js';
+import type { SideNavRailAnchor } from './hk3-side-nav-anchor.js';
 
 const props = withDefaults(defineProps<{
 	collapsed?: boolean;
@@ -266,6 +270,65 @@ function go(to: string) {
 	const actual = pushAcceptedSidePage(mainRouter, to);
 	if (actual !== undefined) emit('navigate', actual);
 }
+
+// ポインタを乗せて開いたとき、乗せていた項目を開いた後も同じ高さに揃える。
+const scrollEl = ref<HTMLElement | null>(null);
+const alignPadTop = ref(0);
+const alignPadBottom = ref(0);
+let railAnchor: SideNavRailAnchor | null = null;
+
+/** 開く直前（たたんだ表示が残っているうち）に、ポインタの下の項目を記録する。 */
+function anchorRailItemAt(x: number, y: number) {
+	railAnchor = null;
+	if (!props.collapsed || scrollEl.value == null) return;
+	const hit = window.document.elementFromPoint(x, y)?.closest<HTMLElement>('button[data-menu-id]');
+	if (hit == null || !scrollEl.value.contains(hit)) return;
+	const rect = hit.getBoundingClientRect();
+	railAnchor = { menuId: hit.dataset.menuId ?? '', targetId: hit.dataset.targetId ?? '', center: rect.top + rect.height / 2, railScrollTop: scrollEl.value.scrollTop, at: Date.now() };
+}
+
+async function alignToRailAnchor(anchor: SideNavRailAnchor) {
+	const list = scrollEl.value;
+	if (list == null) return;
+	const target = Array.from(list.querySelectorAll<HTMLElement>('button[data-menu-id]'))
+		.find(button => button.dataset.menuId === anchor.menuId && (button.dataset.targetId ?? '') === anchor.targetId && button.getClientRects().length > 0);
+	if (target == null) return;
+	const rect = target.getBoundingClientRect();
+	const alignment = computeSideNavAlignment(list.scrollTop, list.scrollHeight - list.clientHeight, rect.top + rect.height / 2 - anchor.center);
+	alignPadTop.value = alignment.padTop;
+	alignPadBottom.value = alignment.padBottom;
+	await nextTick();
+	list.scrollTop = alignment.scrollTop;
+	// 中身が枠より短いと scrollHeight は枠の高さで止まり、足りない分を少なく見積もる。届かなかった分を足し直す。
+	const short = alignment.scrollTop - list.scrollTop;
+	if (short > 0) {
+		alignPadBottom.value += short;
+		await nextTick();
+		list.scrollTop = alignment.scrollTop;
+	}
+}
+
+// 揃えるためにスクロールした場合、閉じたらたたんだ表示のスクロール位置へ戻す（両方の表示でスクロール枠を共有している）。
+let restoreRailScrollTop: number | null = null;
+
+watch(() => props.collapsed, collapsed => {
+	const anchor = railAnchor;
+	railAnchor = null;
+	if (collapsed) {
+		alignPadTop.value = 0;
+		alignPadBottom.value = 0;
+		const restore = restoreRailScrollTop;
+		restoreRailScrollTop = null;
+		if (restore != null && scrollEl.value != null) scrollEl.value.scrollTop = restore;
+		return;
+	}
+	if (anchor != null && Date.now() - anchor.at <= SIDE_NAV_ANCHOR_TTL_MS) {
+		restoreRailScrollTop = anchor.railScrollTop;
+		void alignToRailAnchor(anchor);
+	}
+}, { flush: 'post' });
+
+defineExpose({ anchorRailItemAt });
 
 const launchPadOpen = ref(false);
 const instanceMenuOpen = ref(false);

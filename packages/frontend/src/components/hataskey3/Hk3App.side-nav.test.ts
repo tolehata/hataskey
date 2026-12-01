@@ -226,4 +226,38 @@ describe('UI S side nav input modality', () => {
 		expect(script).toContain("window.document.removeEventListener('keydown', onDocumentKeyDown, true)");
 		expect(descriptor.template!.content).toContain('@keyup="onSideNavKeyUp"');
 	});
+
+	it('lays out the expanded menu at its final width while the cell widens, clipped by the cell', () => {
+		type El = { type: number; tag?: string; props?: Array<{ name: string; arg?: { content: string }; exp?: { content: string } }>; children?: El[] };
+		const find = (node: El, test: (el: El) => boolean): El | null => {
+			if (node.type === 1 && test(node)) return node;
+			for (const child of node.children ?? []) {
+				const hit = find(child, test);
+				if (hit) return hit;
+			}
+			return null;
+		};
+		const bound = (el: El, name: string) => el.props?.find(p => p.name === 'bind' && p.arg?.content === name)?.exp?.content;
+		const ast = descriptor.template!.ast as unknown as El;
+		const cell = find(ast, el => bound(el, 'class') === '$style.navCell')!;
+		const clip = cell.children!.find(el => el.type === 1)!;
+		expect(bound(clip, 'class')).toBe('$style.navClip');
+		const nav = clip.children!.find(el => el.type === 1)!;
+		expect(nav.tag).toBe('Hk3SideNav');
+		// 開いているときは、セルが広がり終える前から最終の幅で並べる（狭い幅で2列に組み直さない）。
+		expect(bound(nav, 'style')).toBe('sideNavExpanded ? { width: `${navWidth}px` } : undefined');
+		const style = descriptor.styles.map(s => s.content).join('\n');
+		expect(style).toMatch(/\.navClip \{[^}]*overflow: hidden;/);
+	});
+
+	it('records the rail item under the pointer before a hover expansion re-renders the menu', () => {
+		const template = descriptor.template!.content;
+		expect(template).toContain('@pointerenter="onSideNavPointerEnter"');
+		expect(template).toContain('<Hk3SideNav ref="sideNavEl"');
+		expect(script).toMatch(/function onSideNavPointerEnter\(event: PointerEvent\) \{\n\tif \(!sideNavExpanded\.value && !isHataGoesPage\.value[^\n]*\n\t\tsideNavEl\.value\?\.anchorRailItemAt\(event\.clientX, event\.clientY\);\n\t\}\n\tonSideNavEnter\(event\);/);
+		const sideNav = readFileSync(resolve(process.cwd(), 'src/components/hataskey3/Hk3SideNav.vue'), 'utf8');
+		expect(sideNav).toContain('defineExpose({ anchorRailItemAt })');
+		// たたんだ時と開いた後の同じ項目を、メニューの種類と対象（リスト・アンテナ）で突き合わせる。
+		expect(sideNav.match(/:data-target-id="item\.targetId \|\| undefined"/g)).toHaveLength(2);
+	});
 });

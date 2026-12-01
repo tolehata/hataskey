@@ -11,8 +11,11 @@ Hataskey UI 3 Beta の画面全体。デスクトップは「メニュー | タ�
 	<div :class="$style.busy" :data-on="busyShown ? 'true' : undefined" aria-hidden="true"><span></span></div>
 	<!-- ===== デスクトップ ===== -->
 	<div v-if="!isMobile" :class="$style.desktop" :style="{ gridTemplateColumns: desktopColumns }">
-		<div data-hata-collapse-part :inert="confirmationActive" :class="$style.navCell" :style="{ width: `${sideNavExpanded ? navWidth : 64}px` }" :data-glass-seam="sideNavSeamless ? 'true' : undefined" :data-deck-seam="sideNavSeamless && deckActive ? 'true' : undefined" @pointerenter="onSideNavEnter" @pointerleave="sideNavHovered = false" @focusin="onSideNavFocus" @focusout="onSideNavBlur" @keydown.esc="closeSideNav" @keyup="onSideNavKeyUp">
-			<Hk3SideNav :collapsed="!sideNavExpanded" :collapsible="isHataGoesPage" :seamless="sideNavSeamless" :isDeck="deckActive" :deckAvailable="isHome" :postOpen="composeWindowOpen" :dark="themeMode === 'dark'" @post="isHatadyTimeline ? launchHatadyRecord() : toggleComposeWindow()" @toggleTheme="toggleTheme" @mode="switchMode" @navigate="onSideNavigate" @launchPadOpen="sideNavLaunchPadOpen = $event" @instanceMenuOpen="sideNavInstanceMenuOpen = $event" @toggleCollapse="sideNavCollapsed = !sideNavCollapsed"/>
+		<div data-hata-collapse-part :inert="confirmationActive" :class="$style.navCell" :style="{ width: `${sideNavExpanded ? navWidth : 64}px` }" :data-glass-seam="sideNavSeamless ? 'true' : undefined" :data-deck-seam="sideNavSeamless && deckActive ? 'true' : undefined" @pointerenter="onSideNavPointerEnter" @pointerleave="sideNavHovered = false" @focusin="onSideNavFocus" @focusout="onSideNavBlur" @keydown.esc="closeSideNav" @keyup="onSideNavKeyUp">
+			<!-- 開くあいだも開いた幅で並べ、外枠だけを広げる。狭い幅で並べ直すと、項目の位置とラベルの折り返しがずれる。 -->
+			<div :class="$style.navClip">
+				<Hk3SideNav ref="sideNavEl" :style="sideNavExpanded ? { width: `${navWidth}px` } : undefined" :collapsed="!sideNavExpanded" :collapsible="isHataGoesPage" :seamless="sideNavSeamless" :isDeck="deckActive" :deckAvailable="isHome" :postOpen="composeWindowOpen" :dark="themeMode === 'dark'" @post="isHatadyTimeline ? launchHatadyRecord() : toggleComposeWindow()" @toggleTheme="toggleTheme" @mode="switchMode" @navigate="onSideNavigate" @launchPadOpen="sideNavLaunchPadOpen = $event" @instanceMenuOpen="sideNavInstanceMenuOpen = $event" @toggleCollapse="sideNavCollapsed = !sideNavCollapsed"/>
+			</div>
 		</div>
 
 		<template v-if="deckActive">
@@ -256,6 +259,16 @@ function onDocumentKeyDown(event: KeyboardEvent) {
 
 function onSideNavEnter(event: PointerEvent) {
 	if (event.pointerType === 'mouse' || event.pointerType === 'pen') sideNavHovered.value = true;
+}
+
+const sideNavEl = shallowRef<InstanceType<typeof Hk3SideNav> | null>(null);
+
+// ホバーで開くときだけ、開く前（たたんだ表示が残っているうち）にポインタの下の項目を記録させる。
+function onSideNavPointerEnter(event: PointerEvent) {
+	if (!sideNavExpanded.value && !isHataGoesPage.value && (event.pointerType === 'mouse' || event.pointerType === 'pen')) {
+		sideNavEl.value?.anchorRailItemAt(event.clientX, event.clientY);
+	}
+	onSideNavEnter(event);
 }
 
 async function onSideNavFocus(event: FocusEvent) {
@@ -1017,6 +1030,13 @@ onBeforeUnmount(() => {
 		&::before { background: transparent; }
 		&::after { background: var(--hk3-glass-pane); }
 	}
+}
+
+// ガラスの縁のため navCell が overflow: visible のときも、メニューの中身はセルの幅で切る。
+.navClip {
+	width: 100%;
+	height: 100%;
+	overflow: hidden;
 }
 
 .main {
