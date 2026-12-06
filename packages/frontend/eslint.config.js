@@ -8,9 +8,9 @@ import sharedConfig from '../shared/eslint.config.js';
 export default [
 	...sharedConfig,
 	{
-		// モックから移した JS（Hataskey UI V の景色と決まりごと）は、そのまま使うので検査の対象にしない。
+		// モックから移した JS（Hataskey UI V の景色と決まりごと。world.js はモックの main.js を移したもの）は、そのまま使うので検査の対象にしない。
 		// 移したテストは tsconfig から外してあるので（型を付けずに移した）、型つきの検査もできない
-		ignores: ['src/ui/virtual/{scene,logic,audio,world}/**/*.js', 'src/ui/virtual/**/__tests__/**'],
+		ignores: ['src/ui/virtual/{scene,logic,audio,world}/**/*.js', 'src/ui/virtual/world.js', 'src/ui/virtual/**/__tests__/**'],
 	},
 	{
 		files: ['src/**/*.vue'],
