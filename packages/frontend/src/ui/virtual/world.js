@@ -74,7 +74,6 @@ import { createGlassPages } from './scene/glass-pages.js';
 import { normalizeRing, ringYawStep, pageName, openTemp, closeTemp, savedRing, ringAnchor } from './logic/page-ring.js';
 import { createBootProgress } from './logic/boot-progress.js';
 import { createBootSequence } from './logic/boot-sequence.js';
-import { attachSwipe } from './world/swipe.js';
 import { isLightTap } from './logic/tap-hide.js';
 import { createLeaveWatch } from './logic/page-leave.js';
 import { CapsuleQueue } from './logic/capsules.js';
@@ -83,6 +82,9 @@ import { capsulePose } from './logic/capsule-path.js';
 import { keepInView, easeZoom } from './logic/capsule-hover.js';
 import { createEmitter } from './world-events.ts';
 import { createPageNearGate } from './page-near.ts';
+import { attachSwipeTracked } from './swipe-tracked.ts';
+import { diffPeople, applyPeopleDiff } from './people-diff.ts';
+import { createCapsuleIntake } from './capsule-intake.ts';
 
 /** @typedef {import('./world-types').VWorld} VWorld */
 /** @typedef {import('./world-types').VWorldEvents} VWorldEvents */
@@ -260,25 +262,6 @@ function createBootRunner({ reduceMotion, floor, onFrame, onProgress }) {
 }
 
 /**
- * なぞりの受け手を付ける。world/swipe.js は外す口を持たない（中身は変えない決まり）ので、付けるときの addEventListener を控えておき、
- * 片付けのときに外す
- */
-function attachSwipeTracked(opts) {
-	const added = [];
-	const real = globalThis.addEventListener;
-	globalThis.addEventListener = (type, fn, o) => {
-		added.push([type, fn, o]);
-		return real.call(globalThis, type, fn, o);
-	};
-	try {
-		const swipe = attachSwipe(opts);
-		return { swipe, detach: () => { for (const [t, f, o] of added) globalThis.removeEventListener(t, f, o); } };
-	} finally {
-		globalThis.addEventListener = real;
-	}
-}
-
-/**
  * @returns {VWorld}
  */
 export function createWorld() {
@@ -307,9 +290,15 @@ export function createWorld() {
 	const studyRoom = new PresenceRoom({ seats: 8 });
 	const seatById = new Map();
 	const studySeatById = new Map();
+	/** 座っている人の id と、当ててあるミュート（階ごと。people-diff.ts の diffPeople に渡す） */
+	const seatedMutedOf = { 1: new Map(), 2: new Map() };
 	const muted = new Set();
 	// 火から立ちのぼる投稿の待ちの列（モック main.js の capsuleQueue。作り物の投稿の代わりに emitCapsule が入れる）
 	const capsuleQueue = new CapsuleQueue({ maxVisible: CAPSULE_MAX_VISIBLE });
+	/** 出ているカプセル（start で軌道を回す） */
+	const caps = [];
+	// 待っている・出ている id は入れない（同じ要素を二つのカプセルが取り合わないように。capsule-intake.ts）
+	const capsuleIntake = createCapsuleIntake(capsuleQueue, { isShown: id => caps.some(c => c.id === id) });
 	let capsuleTimelineId = null;
 	let mascotArt; // undefined は「まだ渡されていない」
 	let pendingQuality; // undefined は「選ばれていない」（null は推奨を選んだ）
@@ -554,39 +543,43 @@ export function createWorld() {
 		// ── 一緒に火を囲む人（本物はストリームの集まり。来た順の人を Vue が setPeople で渡す。設計 6.7.2） ──
 		/** 2F に着いてから最初に渡された書斎の人は、もう座っている（instant）。フロアの設計 5.7 */
 		let studyFresh = false;
-		/** その階の集まりを、渡された人の並びにそろえる。帰った人を先に外し、来た人を来た順に空いている前の席へ */
+		/** その階の集まりを、渡された人の並びにそろえる。帰った人を先に外し、来た人を来た順に空いている前の席へ（差分は people-diff.ts） */
 		function syncPeople(n) {
 			const isStudy = n === 2;
 			if (isStudy && (!study || floor !== 2)) return;
 			const r = isStudy ? studyRoom : room;
 			const seats = isStudy ? studySeatById : seatById;
+			const seatedMuted = seatedMutedOf[n];
 			const people = isStudy ? study.people : presence;
-			const list = peopleOf[n];
-			const want = new Map(list.map(p => [p.id, p]));
 			const instant = isStudy && studyFresh;
 			if (isStudy) studyFresh = false;
 			let changed = false;
-			for (const [id, seat] of [...seats]) {
-				if (want.has(id)) continue;
-				r.leave(id);
-				seats.delete(id);
-				people.leave(seat);
-				changed = true;
-			}
-			for (const p of list) {
-				const had = seats.get(p.id);
-				if (had != null) {
-					people.setMuted(had, !!p.muted);
-					continue;
-				}
-				const seat = r.join(p);
-				if (seat == null) continue;
-				seats.set(p.id, seat);
-				if (isStudy) people.join(p, seat, { instant });
-				else people.join(p, seat);
-				if (p.muted) people.setMuted(seat, true);
-				changed = true;
-			}
+			applyPeopleDiff(diffPeople(seatedMuted, peopleOf[n]), {
+				leave(id) {
+					const seat = seats.get(id);
+					r.leave(id);
+					seats.delete(id);
+					seatedMuted.delete(id);
+					if (seat != null) people.leave(seat);
+					changed = true;
+				},
+				mute(id, on) {
+					seatedMuted.set(id, on);
+					const seat = seats.get(id);
+					if (seat != null) people.setMuted(seat, on);
+				},
+				join(p) {
+					// 満員なら座らない（別の火に入る）。次にそろえるとき、空いていれば座る
+					const seat = r.join(p);
+					if (seat == null) return;
+					seats.set(p.id, seat);
+					seatedMuted.set(p.id, !!p.muted);
+					if (isStudy) people.join(p, seat, { instant });
+					else people.join(p, seat);
+					if (p.muted) people.setMuted(seat, true);
+					changed = true;
+				},
+			});
 			muted.clear();
 			for (const k of [1, 2]) for (const p of peopleOf[k]) if (p.muted) muted.add(p.id);
 			if (changed) shadowSchedule.markDirty();
@@ -606,6 +599,7 @@ export function createWorld() {
 		function leaveStudy() {
 			for (const m of studyRoom.members) studyRoom.leave(m.user.id);
 			studySeatById.clear();
+			seatedMutedOf[2].clear();
 			peopleOf[2] = [];
 			study?.people.clear();
 		}
@@ -962,7 +956,6 @@ export function createWorld() {
 		}
 
 		// ── 火から立ちのぼる投稿のカプセル（モック ui/capsules-ui.js の軌道。要素は Vue が描く） ──
-		const caps = [];
 		let openCapId = null;
 		// 流れの速さ（1 でふつう、0 で止まる）。どれかを広げて読んでいる間は、ほかのカプセルもそろってなめらかに止まる
 		// （1 つだけ止めると、後ろのカプセルが追いついて重なったまま昇ってしまうため）
@@ -1524,7 +1517,7 @@ export function createWorld() {
 			capsuleClock += dt * flow;
 			// 2F の書斎では投稿のカプセルを立てない
 			if (!capsPaused && floor === 1) {
-				const n = capsuleQueue.next(capsuleClock, caps.length);
+				const n = capsuleIntake.next(capsuleClock, caps.length);
 				if (n) {
 					spawnCapsule(n, { own: !!n.own });
 					if (n.own) fire.pop(0.8);
@@ -1830,10 +1823,10 @@ export function createWorld() {
 		emitCapsule(note) {
 			// 自分の投稿は、待ちの列を飛ばして、すぐ光のカプセルになって火から立ちのぼる（2F の書斎では上げない）
 			if (note.mine) {
-				if (floor === 1) capsuleQueue.pushOwn({ ...note, own: true });
+				if (floor === 1) capsuleIntake.pushOwn({ ...note, own: true });
 				return;
 			}
-			capsuleQueue.push({ ...note });
+			capsuleIntake.push({ ...note });
 		},
 		setCapsuleTimeline(id) {
 			const pace = CAPSULE_PACE[id];
@@ -1841,7 +1834,7 @@ export function createWorld() {
 			capsuleTimelineId = id;
 			// 切り替えたとき：待っている投稿を捨て、出ているカプセルはそっと消し、新しいタイムラインの 1 件をすぐ立ちのぼらせる
 			capsuleQueue.minIntervalMs = pace.riseMs;
-			capsuleQueue.clear();
+			capsuleIntake.clear();
 			live?.releaseCapsules?.();
 			capsuleQueue.allowNow();
 		},
