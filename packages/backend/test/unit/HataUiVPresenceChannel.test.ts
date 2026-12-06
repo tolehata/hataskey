@@ -131,7 +131,7 @@ test('uses a server generated connId and routes ping to the service with it', as
 	const a = await connect('a', 'client-chosen-id');
 	await a.channel.onMessage('join', { floor: 1, hidden: false, connId: 'evil' });
 	await a.channel.onMessage('ping', null);
-	expect(join).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'conn1', { floor: 1, hidden: false });
+	expect(join).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'conn1', { floor: 1, hidden: false }, expect.objectContaining({ onCommitted: expect.any(Function) }));
 	expect(ping).toHaveBeenCalledWith('a', 'conn1');
 });
 
@@ -264,4 +264,56 @@ test('dispose detaches every listener', async () => {
 	expect(a.subscriber.listenerCount('hataUiVUser:a')).toBe(0);
 	expect(a.subscriber.listenerCount(`hataUiVRoom:${roomId}`)).toBe(0);
 	void before;
+});
+
+test('does not lose a room event published while the member list is being packed', async () => {
+	const { f, connect } = setup();
+	const a = await connect('a');
+	const b = await connect('b');
+	const gate = Promise.withResolvers<void>();
+	const entity = (f.service as unknown as { userEntityService: { packMany: (...args: unknown[]) => Promise<unknown> } }).userEntityService;
+	const realPackMany = entity.packMany.bind(entity);
+	let calls = 0;
+	entity.packMany = async (...args: unknown[]) => {
+		if (++calls === 1) await gate.promise; // A の最初の組み立てだけ止める
+		return realPackMany(...args);
+	};
+	const joiningA = a.channel.onMessage('join', { floor: 1, hidden: false });
+	await vi.waitFor(() => expect(calls).toBe(1));
+	await b.channel.onMessage('join', { floor: 1, hidden: false }); // 止めている間に B が入りきる
+	gate.resolve();
+	await joiningA;
+	expect(a.types()).toEqual(['room', 'joined']);
+	expect(a.received()[0].body.members.map((m: any) => m.id)).toEqual(['a']);
+	expect(a.received()[1].body.user.id).toBe('b');
+});
+
+test('roleDeleted and roleCreated revoke 2F when the policy is gone', async () => {
+	for (const type of ['roleDeleted', 'roleCreated']) {
+		const { f, connect } = setup();
+		f.upper.add('a');
+		const a = await connect('a');
+		await a.channel.onMessage('join', { floor: 2, hidden: false });
+		f.upper.delete('a');
+		a.subscriber.emit('internal', { type, body: { id: 'r' } });
+		await vi.waitFor(() => expect(a.types()).toContain('floorRevoked'));
+		expect(await f.service.getPlace('a')).toBeNull();
+	}
+});
+
+test('a ping re-reads the policy on 2F and revokes without any event', async () => {
+	const { f, connect } = setup();
+	f.upper.add('a');
+	const a = await connect('a');
+	const c = await connect('c');
+	await a.channel.onMessage('join', { floor: 2, hidden: false });
+	await c.channel.onMessage('join', { floor: 1, hidden: false });
+	await c.channel.onMessage('ping', null);
+	await a.channel.onMessage('ping', null);
+	expect(a.types()).toEqual(['room']); // 方針があるあいだは何も起きない
+	f.upper.delete('a');
+	await c.channel.onMessage('ping', null);
+	expect(c.types()).toEqual(['room']); // 1F の画面は読み直さない
+	await a.channel.onMessage('ping', null);
+	await vi.waitFor(() => expect(a.types()).toContain('floorRevoked'));
 });

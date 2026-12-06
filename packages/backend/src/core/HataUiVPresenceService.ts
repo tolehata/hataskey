@@ -189,7 +189,7 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 	 * 凍結・削除された人は UiVJoinDeniedError。
 	 */
 	@bindThis
-	public async join(user: MiUser, connId: string, req: { floor: UiVFloor; hidden: boolean }): Promise<{ roomId: string; floor: UiVFloor; members: Packed<'UserLite'>[]; revoked: boolean }> {
+	public async join(user: MiUser, connId: string, req: { floor: UiVFloor; hidden: boolean }, opts?: { onCommitted?: (roomId: string) => void }): Promise<{ roomId: string; floor: UiVFloor; members: Packed<'UserLite'>[]; revoked: boolean }> {
 		if (user.isSuspended || user.isDeleted) throw new UiVJoinDeniedError(user.id);
 
 		const revoked = req.floor === 2 && !(await this.roleService.getUserPolicies(user.id)).canUseHatabonfireUpperFloor;
@@ -210,6 +210,10 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 			// 書いたときの集まりの人（来た順）。形はロックの外で作る
 			return { roomId, memberIds: d.rooms.get(roomId)?.members ?? [] };
 		});
+
+		// ロックを放した直後（間に await を入れない）に知らせる。呼び手はここで集まりの購読を始め、
+		// 人の形を作っている間（DB を読む）に届く入退室を取りこぼさない
+		opts?.onCommitted?.(joined.roomId);
 
 		return { roomId: joined.roomId, floor, members: await this.packMembers(joined.memberIds), revoked };
 	}

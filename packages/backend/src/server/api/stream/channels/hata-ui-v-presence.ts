@@ -33,6 +33,8 @@ class HataUiVPresenceChannel extends Channel {
 	private roomId: string | null = null;
 	// この画面の最後の join が 2F だったか（方針の読み直しと floorRevoked の要るか）
 	private onUpper = false;
+	// join の返事（room）を送るまでに届いた集まりの知らせ。room のあとに順に送る
+	private pending: RoomEvent[] | null = null;
 
 	constructor(
 		private presenceService: HataUiVPresenceService,
@@ -73,6 +75,8 @@ class HataUiVPresenceChannel extends Channel {
 				return this.run('ping', async () => {
 					if (this.disposed || !this.user) return;
 					await this.presenceService.ping(this.user.id, this.connId);
+					// 役割の期限切れや条件つきの役割の変化は知らせが出ないので、2F にいる間は ping のたびに読み直す
+					await this.revokeIfLost();
 				});
 			default:
 				return;
@@ -89,19 +93,29 @@ class HataUiVPresenceChannel extends Channel {
 		if (this.disposed || !this.user) return;
 		let result;
 		try {
-			result = await this.presenceService.join(this.user, this.connId, req);
+			// 席を書いた直後（人の形を作る前）に集まりを購読し、room を送るまでの知らせはためておく
+			result = await this.presenceService.join(this.user, this.connId, req, {
+				onCommitted: roomId => {
+					if (this.disposed) return;
+					this.pending = [];
+					this.watchRoom(roomId);
+				},
+			});
 		} catch (error) {
+			this.flushPending();
 			// 凍結・削除された人には何も送らない
 			if (error instanceof UiVJoinDeniedError) return;
 			throw error;
 		}
 		// 待っている間に閉じられたら何も送らない（席は dispose の leave が外す）
-		if (this.disposed) return;
+		if (this.disposed) {
+			this.pending = null;
+			return;
+		}
 
-		// 知らせを取りこぼさないよう、戻ってすぐ（同じ tick で）見る集まりを付け替えてから room を送る
-		this.watchRoom(result.roomId);
 		this.onUpper = result.floor === 2;
 		this.send('room', { roomId: result.roomId, floor: result.floor, members: result.members as unknown as JsonValue });
+		this.flushPending();
 
 		// 2F を求めたが方針がなく 1F に入れた。floorRevoked はサービスが送らないのでここから送る
 		if (result.revoked) {
@@ -119,9 +133,19 @@ class HataUiVPresenceChannel extends Channel {
 		this.subscriber.on(`hataUiVRoom:${roomId}`, this.onRoomEvent);
 	}
 
+	private flushPending() {
+		const events = this.pending ?? [];
+		this.pending = null;
+		for (const e of events) this.onRoomEvent(e);
+	}
+
 	@bindThis
 	private onRoomEvent(data: RoomEvent) {
 		if (this.disposed || data.body.roomId !== this.roomId) return;
+		if (this.pending) {
+			this.pending.push(data);
+			return;
+		}
 		switch (data.type) {
 			case 'joined': this.send('joined', { user: data.body.user as unknown as JsonValue }); break;
 			case 'left': this.send('left', { userId: data.body.userId }); break;
@@ -148,6 +172,8 @@ class HataUiVPresenceChannel extends Channel {
 				break;
 			case 'policiesUpdated':
 			case 'roleUpdated':
+			case 'roleDeleted':
+			case 'roleCreated':
 				break;
 			default:
 				return;
