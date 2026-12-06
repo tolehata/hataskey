@@ -170,7 +170,7 @@ const isHataGoesPage = computed(() => path.value === '/hatagoes');
 const isHataFeedOpen = computed(() => isHataGoesPage.value && hatagoesCurrentApp(mainRouter.currentRef.value._parsedRoute.fullPath) === 'hatafeed');
 const mobileDockSuspended = computed(() => ['/hatask', '/hatagoes']
 	.some(root => path.value === root || path.value.startsWith(`${root}/`)));
-const preservePageNavigation = computed(() => ['/hatask', '/hatady', '/hatafeed', '/hata-side-studio', '/hatagoes']
+const preservePageNavigation = computed(() => ['/hatask', '/hatafeed', '/hata-side-studio', '/hatagoes']
 	.some(root => path.value === root || path.value.startsWith(`${root}/`)));
 const showRightPane = computed(() => width.value >= RIGHT_PANE_MIN && path.value !== '/hata-side-studio');
 const isHome = computed(() => path.value === '/');

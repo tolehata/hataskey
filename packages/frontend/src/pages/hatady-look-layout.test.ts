@@ -18,7 +18,7 @@ describe('Hatady の PC の本文の寸法（キャンバス HatadyPC）', () =>
 	});
 
 	test('本文は左右 28px の全幅（今の本文の最大幅 1280px と中央寄せは当てない）', () => {
-		// 陽性対照：今の本文の最大幅の決まりは残っている（スマホとシェルの外の画面で使う）
+		// 陽性対照：今の本文の最大幅の決まりは残っている
 		expect(rule('.main > :not([data-hy-page-leaf])')).toContain('max-width: 1280px;');
 		expect(rule(".root[data-look-wide='true'] .main[data-look-tab] > :not([data-hy-page-leaf])")).toContain('max-width: none; margin-inline: 0;');
 		expect(rule(".root[data-look-wide='true'] .main[data-look-tab]")).toContain('padding: 14px 28px');

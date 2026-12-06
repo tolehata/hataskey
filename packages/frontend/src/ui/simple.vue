@@ -918,6 +918,8 @@ const isNotifPage = computed(() => mainRouter.currentRoute.value.path === '/my/n
 const isHataskPage = computed(() => mainRouter.currentRoute.value.path === '/hatask');
 // 旗鯖fork(2026-11-25 段階7): HataFeed は Hatask（シェル）の中で開く
 const isHataFeedPage = computed(() => hatagoesCurrentApp(mainRouter.currentRef.value._parsedRoute.fullPath) === 'hatafeed');
+// 旗鯖fork(2026-12-04): Hatady も単独の画面はやめて Hatask（シェル）の中で開く。左メニューの選択中の印はこちらで決める
+const isHatadyPage = computed(() => hatagoesCurrentApp(mainRouter.currentRef.value._parsedRoute.fullPath) === 'hatady');
 const isListTimelinePage = computed(() => isListTimelinePath(mainRouter.currentRoute.value.path));
 const isListPage = computed(() => mainRouter.currentRoute.value.path.startsWith('/my/lists') || isListTimelinePage.value);
 const isChannelPage = computed(() => mainRouter.currentRoute.value.path.startsWith('/channels'));
@@ -2209,7 +2211,7 @@ function sidebarItemActive(id: string): boolean {
 		timeline: isHomeTL.value && !isPageView.value,
 		notifications: isNotifPage.value, search: isSearchPage.value,
 		chat: isChatPage.value,
-		hatagoes: isHataGoesPage.value && !isHataFeedPage.value,
+		hatagoes: isHataGoesPage.value && !isHataFeedPage.value && !isHatadyPage.value,
 		hatask: isHataskPage.value, lists: isListPage.value,
 		channels: isChannelPage.value, antennas: isAntennaPage.value,
 		drive: isDrivePage.value,
@@ -2219,7 +2221,7 @@ function sidebarItemActive(id: string): boolean {
 		explore: mainRouter.currentRoute.value.path.startsWith('/explore'),
 		followRequests: mainRouter.currentRoute.value.path.startsWith('/my/follow-requests'),
 		hatafeed: isHataFeedPage.value,
-		hatady: mainRouter.currentRoute.value.path.startsWith('/hatady'),
+		hatady: isHatadyPage.value,
 		earthquake: mainRouter.currentRoute.value.path.startsWith('/earthquake'),
 		// 旗鯖fork: 外部通知ページのアクティブ判定
 		externalNotifications: mainRouter.currentRoute.value.path.startsWith('/my/external-notifications'),

@@ -193,6 +193,7 @@ import { computed, ref, watch, onMounted, onUnmounted, nextTick, defineAsyncComp
 import type { NotificationFilterDetails } from '@/utility/notification-filter.js';
 import * as os from '@/os.js';
 import { mainRouter } from '@/router.js';
+import { hatagoesCurrentApp } from '@/utility/hatagoes-navigation.js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
 import { prefer } from '@/preferences.js';
 import { basicTimelineIconClass } from '@/utility/timeline-icons.js';
@@ -304,7 +305,8 @@ onMounted(() => {
 	prevNavHook = mainRouter.navHook;
 	mainRouter.navHook = (path, flag): boolean => {
 		// 旗鯖fork(Hatady): デッキ表示中でも常に全画面で開く。
-		if (path === '/hatady' || path.startsWith('/hatady/')) {
+		//   2026-12-04: /hatady は Hatask（シェル）の中の Hatady の住所に読み替わって届くので、開いているアプリで見分ける
+		if (hatagoesCurrentApp(path) === 'hatady') {
 			os.pageWindow(path, { fullscreen: true });
 			return true;
 		}

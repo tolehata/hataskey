@@ -53,7 +53,7 @@ mainRouter.addListener('change', ctx => {
 	const routePath = ctx.fullPath.split(/[?#]/u, 1)[0];
 	// These apps restore their actual internal tab after routing; their own tab
 	// watchers account for it. Count only independent tool routes here.
-	if ($i && !isHatagoesPath(ctx.fullPath) && !['/hatask', '/hatady', '/hatafeed', '/hatafeed/beta'].includes(routePath)) {
+	if ($i && !isHatagoesPath(ctx.fullPath) && !['/hatask', '/hatafeed', '/hatafeed/beta'].includes(routePath)) {
 		const allowedScreens = hatagoesUsageScreensForViewer({ isAdmin: $i.isAdmin, isModerator: $i.isModerator, policies: $i.policies as Record<string, unknown> });
 		const screen = hatagoesUsageScreenForPath(ctx.fullPath, allowedScreens);
 		if (screen) recordHatagoesScreenUsage($i.id, screen.id, allowedScreens);

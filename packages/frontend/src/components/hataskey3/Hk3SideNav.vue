@@ -156,6 +156,8 @@ const isAdmin = computed(() => $i != null && ($i.isAdmin || $i.isModerator));
 const path = computed(() => mainRouter.currentRoute.value.path);
 // 旗鯖fork(2026-11-25 段階7): HataFeed は Hatask（シェル）の中で開く
 const feedOpen = computed(() => path.value === '/hatagoes' && hatagoesCurrentApp(mainRouter.currentRef.value._parsedRoute.fullPath) === 'hatafeed');
+// 旗鯖fork(2026-12-04): Hatady も Hatask（シェル）の中で開く
+const hatadyOpen = computed(() => path.value === '/hatagoes' && hatagoesCurrentApp(mainRouter.currentRef.value._parsedRoute.fullPath) === 'hatady');
 const adminActive = computed(() => path.value.startsWith('/admin'));
 const studioActive = computed(() => path.value.startsWith('/hata-side-studio'));
 const settingsActive = computed(() => path.value.startsWith('/settings'));
@@ -229,7 +231,8 @@ function menuActive(menuId: string): boolean {
 	if (typeof target !== 'string') return false;
 	if (target === '/') return path.value === '/';
 	if (target === '/hatafeed') return feedOpen.value;
-	if (target === '/hatagoes') return path.value === '/hatagoes' && !feedOpen.value;
+	if (target === '/hatady') return hatadyOpen.value;
+	if (target === '/hatagoes') return path.value === '/hatagoes' && !feedOpen.value && !hatadyOpen.value;
 	return path.value.startsWith(target);
 }
 

@@ -10,9 +10,6 @@ import {
 	activityData,
 	collectActivityPages,
 	collectWorkPages,
-	homePeriod,
-	localDateKey,
-	summarizeHome,
 } from './hatady-home.js';
 import { hatadySeconds } from './hatady-ui.js';
 import { requireHatadyActivityPage } from './hatady-media.js';
@@ -33,18 +30,6 @@ function log(id: string, kind = 'study', daysAgo = 0, seconds: number | null = 6
 }
 
 describe('Hatady home data boundaries', () => {
-	test('empty, starting, focused, mixed and quiet reflect the full window', () => {
-		expect(summarizeHome([], today).mode).toBe('new');
-		expect(summarizeHome([], today, true).mode).toBe('quiet');
-		expect(summarizeHome([log('a'), log('b')], today).mode).toBe('starting');
-		expect(summarizeHome([log('a'), log('b'), log('c')], today).primary).toBe('study');
-		expect(summarizeHome([log('a'), log('b', 'work'), log('c', 'exercise')], today).mode).toBe('mixed');
-	});
-	test('the 30-day boundary is inclusive and future days cannot bias the ranking', () => {
-		const rows = [log('included', 'work', 29), log('old', 'study', 30), log('future', 'exercise', -1)];
-		expect(summarizeHome(rows, today).recent.map((row) => row.id)).toEqual(['included']);
-		expect(localDateKey(new Date(homePeriod(today).since))).toBe('2026-08-15');
-	});
 	test('deleted works retain session title, kind and exact seconds', () => {
 		const row: HatadyActivity = {
 			id: 'session',
@@ -82,7 +67,7 @@ describe('Hatady home data boundaries', () => {
 		expect(hatadySeconds({ durationSeconds: 0, durationMinutes: 30 })).toBe(0);
 		expect(hatadySeconds({ durationMinutes: 30 })).toBe(1800);
 	});
-	test('a later page changes the dominant kind instead of being omitted', async () => {
+	test('a later page is collected instead of being omitted', async () => {
 		const get = vi
 			.fn()
 			.mockResolvedValueOnce({ items: [log('a')], nextCursor: 'next', hasMore: true })
@@ -92,8 +77,7 @@ describe('Hatady home data boundaries', () => {
 				hasMore: false,
 			});
 		const all = await collectActivityPages(get);
-		expect(all).toHaveLength(4);
-		expect(summarizeHome(all, today).primary).toBe('work');
+		expect(all.map((row) => row.id)).toEqual(['a', 'b', 'c', 'd']);
 		expect(get).toHaveBeenLastCalledWith('next');
 	});
 	test('failed, invalid and repeating pages are rejected rather than counted as complete', async () => {

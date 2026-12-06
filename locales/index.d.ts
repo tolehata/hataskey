@@ -20359,10 +20359,6 @@ export interface Locale extends ILocale {
                  */
                 "settings": string;
                 /**
-                 * 通知
-                 */
-                "notifications": string;
-                /**
                  * 戻る
                  */
                 "back": string;
@@ -20555,49 +20551,13 @@ export interface Locale extends ILocale {
                  */
                 "loading": string;
                 /**
-                 * まだ活動がありません。最初の活動を記録しましょう。
-                 */
-                "emptyLog": string;
-                /**
-                 * この期間の記録はありません。
-                 */
-                "emptyFiltered": string;
-                /**
-                 * 期間・ジャンプ
-                 */
-                "period": string;
-                /**
                  * 期間で絞り込む
                  */
                 "periodRange": string;
                 /**
-                 * 適用
-                 */
-                "apply": string;
-                /**
-                 * 今月
-                 */
-                "thisMonth": string;
-                /**
-                 * 先月
-                 */
-                "lastMonth": string;
-                /**
-                 * 過去30日
-                 */
-                "last30": string;
-                /**
-                 * 解除
-                 */
-                "clearPeriod": string;
-                /**
                  * すべて表示
                  */
                 "showAll": string;
-                /**
-                 * 日付へジャンプ
-                 */
-                "jumpTo": string;
                 /**
                  * ジャンプ
                  */
@@ -20623,25 +20583,9 @@ export interface Locale extends ILocale {
                  */
                 "viewShelf": string;
                 /**
-                 * 横断検索（ログ・本・メモ）
-                 */
-                "searchAll": string;
-                /**
                  * 記録ツール
                  */
                 "toolsTitle": string;
-                /**
-                 * 目標
-                 */
-                "toolGoals": string;
-                /**
-                 * 統計
-                 */
-                "toolStats": string;
-                /**
-                 * 連続履歴
-                 */
-                "toolStreaks": string;
                 /**
                  * 検索
                  */
@@ -20747,10 +20691,6 @@ export interface Locale extends ILocale {
                  */
                 "addBook": string;
                 /**
-                 * まだ本がありません。本を追加しましょう。
-                 */
-                "emptyShelf": string;
-                /**
                  * すべて
                  */
                 "filterAll": string;
@@ -20766,10 +20706,6 @@ export interface Locale extends ILocale {
                  * 名前
                  */
                 "sortName": string;
-                /**
-                 * 読了日
-                 */
-                "sortFinished": string;
                 /**
                  * 昇順/降順
                  */
@@ -23061,330 +22997,6 @@ export interface Locale extends ILocale {
             };
             "_homeDashboard": {
                 /**
-                 * 再読み込み
-                 */
-                "reload": string;
-                /**
-                 * 今日のひとつから、
-                 */
-                "newGreetingFirst": string;
-                /**
-                 * 今日も、
-                 */
-                "returnGreetingFirst": string;
-                /**
-                 * はじめよう。
-                 */
-                "newGreetingSecond": string;
-                /**
-                 * 自分のペースで。
-                 */
-                "returnGreetingSecond": string;
-                /**
-                 * いろいろな日々
-                 */
-                "mixedDays": string;
-                /**
-                 * {focus}の記録を見る
-                 */
-                "viewFocusRecords": ParameterizedString<"focus">;
-                /**
-                 * 次のおすすめ
-                 */
-                "nextRecommendation": string;
-                /**
-                 * 記録をひらく
-                 */
-                "openRecord": string;
-                /**
-                 * 自分の作品をひらく
-                 */
-                "openOwnWork": string;
-                /**
-                 * 公開コレクションをひらく
-                 */
-                "openPublicCollection": string;
-                /**
-                 * 気になる作品が見つかったら、ここに。
-                 */
-                "recommendationEmpty": string;
-                /**
-                 * 最近30日
-                 */
-                "recentThirtyDays": string;
-                /**
-                 * 詳しい統計を見る
-                 */
-                "viewStats": string;
-                /**
-                 * 作品 · {count}記録
-                 */
-                "workRecordCount": ParameterizedString<"count">;
-                /**
-                 * 記録 · {days}日
-                 */
-                "recordDays": ParameterizedString<"days">;
-                /**
-                 * 直近7日の記録数：{records}
-                 */
-                "lastSevenRecordCount": ParameterizedString<"records">;
-                /**
-                 * {date} {count}件
-                 */
-                "dayRecordCount": ParameterizedString<"date" | "count">;
-                /**
-                 * 直近7日
-                 */
-                "lastSevenDays": string;
-                /**
-                 * {count}件 継続中
-                 */
-                "inProgressCount": ParameterizedString<"count">;
-                /**
-                 * 時間の入力なし
-                 */
-                "noTime": string;
-                /**
-                 * まずはひとつから
-                 */
-                "startWithOne": string;
-                /**
-                 * みんなの一歩
-                 */
-                "communityTitle": string;
-                /**
-                 * 人が今日記録
-                 */
-                "peopleRecordedToday": string;
-                /**
-                 * 人が今日記録
-                 */
-                "personRecordedToday": string;
-                /**
-                 * {name}のプロフィール
-                 */
-                "userProfile": ParameterizedString<"name">;
-                /**
-                 * それぞれのペースで。
-                 */
-                "communityFirst": string;
-                /**
-                 * 今日も記録が届いているよ。
-                 */
-                "communitySecond": string;
-                /**
-                 * 近況をのぞく
-                 */
-                "browseCommunity": string;
-                /**
-                 * 自分の記録をすべて見る
-                 */
-                "viewAllOwnRecords": string;
-                /**
-                 * 最近30日の記録はありません
-                 */
-                "noRecentThirty": string;
-                /**
-                 * 作業の状況
-                 */
-                "workStatus": string;
-                /**
-                 * 運動の種類
-                 */
-                "exerciseTypes": string;
-                /**
-                 * コレクション
-                 */
-                "collection": string;
-                /**
-                 * 自動スクロールを再開
-                 */
-                "resumeScroll": string;
-                /**
-                 * 自動スクロールを一時停止
-                 */
-                "pauseScroll": string;
-                /**
-                 * すべて見る
-                 */
-                "viewAll": string;
-                /**
-                 * {count}回 · {duration}
-                 */
-                "timesDuration": ParameterizedString<"count" | "duration">;
-                /**
-                 * 入力済み {calories} kcal
-                 */
-                "caloriesEntered": ParameterizedString<"calories">;
-                /**
-                 * カロリー未入力
-                 */
-                "caloriesMissing": string;
-                /**
-                 * {done}/{total}記録
-                 */
-                "exerciseRecordCount": ParameterizedString<"done" | "total">;
-                /**
-                 * {active}件 継続中 · {done}件 全体の完了
-                 */
-                "workProgressSummary": ParameterizedString<"active" | "done">;
-                /**
-                 * 好きな作品を、少しずつ。
-                 */
-                "shelfEmpty": string;
-                /**
-                 * {count}作品
-                 */
-                "worksCount": ParameterizedString<"count">;
-                /**
-                 * 自分のコレクション
-                 */
-                "ownCollection": string;
-                /**
-                 * {focus}の積み重ね
-                 */
-                "focusProgress": ParameterizedString<"focus">;
-                /**
-                 * 自分のペースで
-                 */
-                "ownPace": string;
-                /**
-                 * 活動の振り返り
-                 */
-                "reviewChanges": string;
-                /**
-                 * {count}日、記録が続いているよ
-                 */
-                "streakDays": ParameterizedString<"count">;
-                /**
-                 * 短い記録も、今日のひとつに。
-                 */
-                "shortRecord": string;
-                /**
-                 * ホームの傾向
-                 */
-                "overviewTitle": string;
-                /**
-                 * 最近は{kind}
-                 */
-                "emergingKind": ParameterizedString<"kind">;
-                /**
-                 * {kind}中心
-                 */
-                "primaryKind": ParameterizedString<"kind">;
-                /**
-                 * 自分の記録
-                 */
-                "ownRecords": string;
-                /**
-                 * 30日
-                 */
-                "thirtyDays": string;
-                /**
-                 * 7日
-                 */
-                "sevenDays": string;
-                /**
-                 * 最近の学び
-                 */
-                "recentStudy": string;
-                /**
-                 * 鑑賞のメモ
-                 */
-                "recentMovie": string;
-                /**
-                 * 最近のプレイ
-                 */
-                "recentGame": string;
-                /**
-                 * 運動の記録
-                 */
-                "recentExercise": string;
-                /**
-                 * 作業の歩み
-                 */
-                "recentWork": string;
-                /**
-                 * 最近の記録
-                 */
-                "recentRecords": string;
-                /**
-                 * 次に観たい
-                 */
-                "nextMovie": string;
-                /**
-                 * 次に遊びたい
-                 */
-                "nextGame": string;
-                /**
-                 * 次に読みたい
-                 */
-                "nextBook": string;
-                /**
-                 * 次の楽しみ
-                 */
-                "nextFun": string;
-                /**
-                 * 全体の完了
-                 */
-                "workDone": string;
-                /**
-                 * 躓いている
-                 */
-                "workBlocked": string;
-                /**
-                 * 見てほしい
-                 */
-                "workReview": string;
-                /**
-                 * 今日の完了
-                 */
-                "workDoneToday": string;
-                /**
-                 * 継続中
-                 */
-                "workInProgress": string;
-                /**
-                 * かたちになった作業
-                 */
-                "heroWorkDone": string;
-                /**
-                 * 立ち止まっていること
-                 */
-                "heroWorkPaused": string;
-                /**
-                 * 見てほしい作業
-                 */
-                "heroWorkReview": string;
-                /**
-                 * 作業の続き
-                 */
-                "heroWorkContinue": string;
-                /**
-                 * からだを動かした日
-                 */
-                "heroExercise": string;
-                /**
-                 * 学びの続き
-                 */
-                "heroStudy": string;
-                /**
-                 * {genre}への興味から
-                 */
-                "interestReason": ParameterizedString<"genre">;
-                /**
-                 * あなたのコレクションから
-                 */
-                "ownCollectionReason": string;
-                /**
-                 * みんなの公開記録から
-                 */
-                "publicRecordsReason": string;
-                /**
-                 * 公開コレクションから
-                 */
-                "publicCollectionReason": string;
-                /**
                  * ホームを読み込めませんでした
                  */
                 "loadFailed": string;
@@ -25067,77 +24679,9 @@ export interface Locale extends ILocale {
                  */
                 "myself": string;
                 /**
-                 * Hatadyを終了
-                 */
-                "exit": string;
-                /**
-                 * 日々の記録
-                 */
-                "recordsTitle": string;
-                /**
-                 * 記録の範囲
-                 */
-                "recordScope": string;
-                /**
-                 * 活動の種類
-                 */
-                "activityKind": string;
-                /**
-                 * 記録の日付
-                 */
-                "recordDate": string;
-                /**
-                 * 表示する期間
-                 */
-                "displayPeriod": string;
-                /**
-                 * 開始
-                 */
-                "start": string;
-                /**
-                 * 開始日
-                 */
-                "startDate": string;
-                /**
-                 * 終了
-                 */
-                "end": string;
-                /**
-                 * 終了日
-                 */
-                "endDate": string;
-                /**
-                 * 期間の候補
-                 */
-                "periodPresets": string;
-                /**
-                 * 期間を選ぶ
-                 */
-                "choosePeriod": string;
-                /**
-                 * 日付へ
-                 */
-                "toDate": string;
-                /**
-                 * 再読み込み
-                 */
-                "reload": string;
-                /**
                  * コレクション
                  */
                 "collection": string;
-                /**
-                 * コレクションの範囲
-                 */
-                "collectionScope": string;
-                /**
-                 * 作品の種類
-                 */
-                "workKind": string;
-                /**
-                 * {count}件
-                 */
-                "itemCount": ParameterizedString<"count">;
                 /**
                  * 作業を登録
                  */
@@ -25146,30 +24690,6 @@ export interface Locale extends ILocale {
                  * 作品を登録
                  */
                 "addMedia": string;
-                /**
-                 * 並び順
-                 */
-                "sortOrder": string;
-                /**
-                 * 昇順
-                 */
-                "ascending": string;
-                /**
-                 * 降順
-                 */
-                "descending": string;
-                /**
-                 * {count}件の記録
-                 */
-                "recordCount": ParameterizedString<"count">;
-                /**
-                 * まだ作品・作業がありません
-                 */
-                "emptyCollection": string;
-                /**
-                 * まだ作業がありません
-                 */
-                "emptyWorks": string;
                 /**
                  * 管理
                  */
@@ -25218,10 +24738,6 @@ export interface Locale extends ILocale {
                  * 保留
                  */
                 "workOnHold": string;
-                /**
-                 * フォロワーのみ
-                 */
-                "followersOnly": string;
                 /**
                  * {kind}を登録
                  */

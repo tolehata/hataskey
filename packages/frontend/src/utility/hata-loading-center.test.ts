@@ -24,16 +24,11 @@ describe('読み込み中のマークの置き場', () => {
 		expect(css).toMatch(centered);
 	});
 
-	test('Hatady の記録・コレクション・ホームは本文の残りの真ん中、PC の新しいタイムラインとコレクションも真ん中', () => {
+	// 2026-12-04: 単独の画面（/hatady）はやめたので、見るのは Hatask の中の新しい見た目（スマホ・PC のタイムラインとコレクション）だけ
+	test('Hatady のタイムラインとコレクションは本文の真ん中', () => {
 		const page = read('pages/hatady.vue');
-		expect(page.match(/class="hy-empty" :class="\$style\.loadingFill"><HataAppLoading /gu)).toHaveLength(2);
-		expect(rule(page, '.loadingFill')).toMatch(centered);
-		expect(page).toMatch(/\.page:has\(> \.loadingFill\) \{ display: flex; flex-direction: column; \}/u);
-		expect(page).toMatch(/<div v-if="recordsLoading && !activities\.length && !recordsError" :class="\$style\.lookLoading"><HataAppLoading /u);
+		expect(page.match(/<div v-if="recordsLoading && !activities\.length && !recordsError" :class="\$style\.lookLoading"><HataAppLoading /gu)).toHaveLength(2);
 		expect(rule(page, '.lookLoading')).toMatch(centered);
-		const home = read('components/HatadyHome.vue');
-		expect(home).toMatch(/<div v-if="loading && !loaded" class="hy-empty" :class="\$style\.loadingFill">/u);
-		expect(rule(home, '.loadingFill')).toMatch(centered);
 		const collection = read('components/hatady/HatadyLookCollection.vue');
 		expect(collection).toMatch(/<div v-if="loading && !works\.length && !error" :class="\$style\.loading"><HataAppLoading /u);
 		expect(rule(collection, '.loading')).toMatch(centered);

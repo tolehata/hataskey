@@ -76,6 +76,7 @@ function splitHash(fullPath: string): [string, string] {
  *   /hatask?view=…          → 共通の画面（通知・さがす・設定・Apps）か、Hatady・HataFeed などの画面
  *   /hatask?tab=…（ほか）   → Hatask の画面。タブや記録の指定はそのまま
  *   /hatafeed・/hatafeed/…  → HataFeed の画面（2026-11-25 段階7。単独の画面はやめて、Hatask の中の HataFeed で開く）
+ *   /hatady                 → Hatady の画面（2026-12-04。単独の画面はやめて、Hatask の中の Hatady で開く。タブ・通知の指定はそのまま）
  * /hatask/emotion-analysis などの下位画面はそれぞれ独立した画面なので対象にしない。
  */
 export function hatagoesInternalPath(address: string): string | null {
@@ -84,6 +85,7 @@ export function hatagoesInternalPath(address: string): string | null {
 	const pathname = queryIndex < 0 ? beforeHash : beforeHash.slice(0, queryIndex);
 	// 廃止した旧 UI の入口（/hatafeed/hatacording-ui）は、ルートの定義で「/」へ送る
 	if (/^\/hatafeed(?:\/|$)/u.test(pathname) && pathname !== '/hatafeed/hatacording-ui') return hatagoesAppForPath(beforeHash) === 'hatafeed' ? `${hatagoesUrl(beforeHash)}${hash}` : null;
+	if (pathname === '/hatady') return `${hatagoesUrl(beforeHash)}${hash}`;
 	if (pathname !== '/hatask') return null;
 	const search = queryIndex < 0 ? '' : beforeHash.slice(queryIndex + 1);
 	const query = new URLSearchParams(search);

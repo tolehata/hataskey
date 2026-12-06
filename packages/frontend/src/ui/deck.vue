@@ -111,6 +111,7 @@ import XChatColumn from '@/ui/deck/chat-column.vue';
 import XEarthquakeColumn from '@/ui/deck/earthquake-column.vue';
 import XExternalNotificationsColumn from '@/ui/deck/external-notifications-column.vue';
 import { mainRouter } from '@/router.js';
+import { hatagoesCurrentApp } from '@/utility/hatagoes-navigation.js';
 import { columns, layout, columnTypes, switchProfileMenu, addColumn as addColumnToStore, deleteProfile as deleteProfile_ } from '@/deck.js';
 import { shouldSuggestRestoreBackup } from '@/preferences/utility.js';
 import { shouldSuggestReload } from '@/utility/reload-suggest.js';
@@ -138,7 +139,8 @@ const columnComponents = {
 
 mainRouter.navHook = (path, flag): boolean => {
 	// 旗鯖fork(Hatady): デッキUIでも常に全画面で開く(ウィンドウ表示にせず最大化ウィンドウ)。
-	if (path === '/hatady' || path.startsWith('/hatady/')) {
+	//   2026-12-04: 単独の画面はやめたので、/hatady は Hatask（シェル）の中の Hatady の住所に読み替わって届く。開いているアプリで見分ける
+	if (hatagoesCurrentApp(path) === 'hatady') {
 		os.pageWindow(path, { fullscreen: true });
 		return true;
 	}

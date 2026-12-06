@@ -63,7 +63,7 @@ function mountPage(width = 1920) {
 	main.id = 'original-main';
 	main.className = classes.main;
 	main.style.width = `${width}px`;
-	main.innerHTML = `<section class="${classes.page}"><article data-hy-entrance="movie" data-card="above"><button id="old-offscreen">Above viewport</button></article><article data-hy-entrance="work" data-card="visible"><div data-nested-scroll><label for="record-title">Title</label><input id="record-title" name="title" value="Saved title"><div data-inner-scroll>Nested content</div></div></article><article data-hy-entrance="game" data-card="below"><button>Below viewport</button></article></section>`;
+	main.innerHTML = `<section><article data-hy-entrance="movie" data-card="above"><button id="old-offscreen">Above viewport</button></article><article data-hy-entrance="work" data-card="visible"><div data-nested-scroll><label for="record-title">Title</label><input id="record-title" name="title" value="Saved title"><div data-inner-scroll>Nested content</div></div></article><article data-hy-entrance="game" data-card="below"><button>Below viewport</button></article></section>`;
 	window.document.body.append(main);
 	Object.defineProperties(main, { clientWidth: { value: width }, clientHeight: { value: 600 } });
 	vi.spyOn(main, 'getBoundingClientRect').mockReturnValue({ left: 0, right: width, top: 100, bottom: 700, width, height: 600 } as DOMRect);

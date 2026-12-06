@@ -74,6 +74,22 @@ describe('HataGoes navigation', () => {
 		for (const path of ['/hatafeed/hatacording-ui', '/hatafeedx', '/settings/hatafeed', '/hatafeed/../admin']) expect(hatagoesInternalPath(path)).toBeNull();
 	});
 
+	// 2026-12-04：Hatady の単独の画面はやめて、Hatask（シェル）の中の Hatady で開く。タブ・通知・記録の指定はそのまま
+	test('opens every Hatady address inside the shell and reads it back', () => {
+		for (const path of ['/hatady', '/hatady?tab=records', '/hatady?tab=collection&hgKind=book&hgId=b1', '/hatady?notificationId=n1', '/hatady?tab=records&hgScope=recent']) {
+			const internal = hatagoesInternalPath(path);
+			expect(internal).toBe(hatagoesUrl(path));
+			expect(readHatagoesLocation(internal!)).toEqual({ view: 'app', app: 'hatady', path });
+			// アドレスバーの住所から読み戻しても同じ場所
+			const address = hatagoesAddress(internal!);
+			expect(address).toBe(`/hatask?${new URLSearchParams({ view: path })}`);
+			expect(readHatagoesLocation(hatagoesInternalPath(address)!)).toEqual({ view: 'app', app: 'hatady', path });
+		}
+		expect(hatagoesInternalPath('/hatady?tab=records#top')).toBe(`${hatagoesUrl('/hatady?tab=records')}#top`);
+		// 似た住所・ない下位の住所は対象にしない（今まで通り見つからない）
+		for (const path of ['/hatadyx', '/hatady/abc', '/settings/hatady']) expect(hatagoesInternalPath(path)).toBeNull();
+	});
+
 	test('tells which app is open from either address', () => {
 		expect(hatagoesCurrentApp(hatagoesUrl('/hatafeed?tab=issues'))).toBe('hatafeed');
 		expect(hatagoesCurrentApp('/hatafeed/abc')).toBe('hatafeed');
@@ -101,7 +117,7 @@ describe('HataGoes navigation', () => {
 		expect(hatagoesInternalPath('/hatask?tab=garden')).toBe(hatagoesUrl('/hatask?tab=garden'));
 		expect(readHatagoesLocation(hatagoesInternalPath('/hatask?tab=meal&meal=2') ?? '')).toEqual({ view: 'app', path: '/hatask?tab=meal&meal=2', app: 'hatask' });
 		expect(readHatagoesLocation(hatagoesInternalPath('/hatask?notice=calendar') ?? '')).toEqual({ view: 'app', path: '/hatask?notice=calendar', app: 'hatask' });
-		for (const path of ['/hatask/emotion-analysis', '/hatagoes', hatagoesUrl('/hatask'), '/hatasky', '/', '/hatady']) {
+		for (const path of ['/hatask/emotion-analysis', '/hatagoes', hatagoesUrl('/hatask'), '/hatasky', '/']) {
 			expect(hatagoesInternalPath(path)).toBeNull();
 		}
 	});

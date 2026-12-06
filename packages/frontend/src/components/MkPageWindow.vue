@@ -65,7 +65,7 @@ const emit = defineEmits<{
 }>();
 
 const windowRouter = createRouter(props.initialPath);
-// 旗鯖fork(2026-11-25 段階7): 窓の中のリンクから /hatask・/hatafeed へ移るときも、統合した Hatask（シェル）で開く（はじめの住所は os.pageWindow が読み替える）
+// 旗鯖fork(2026-11-25 段階7): 窓の中のリンクから /hatask・/hatafeed・/hatady へ移るときも、統合した Hatask（シェル）で開く（はじめの住所は os.pageWindow が読み替える）
 const pushWindowByPath = windowRouter.pushByPath.bind(windowRouter);
 const replaceWindowByPath = windowRouter.replaceByPath.bind(windowRouter);
 windowRouter.pushByPath = (fullPath, flag) => pushWindowByPath(hatagoesInternalPath(fullPath) ?? fullPath, flag);
