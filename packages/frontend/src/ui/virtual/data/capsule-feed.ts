@@ -10,7 +10,7 @@
 //   social → hybridTimeline、global → globalTimeline）。切り替えたら前のチャンネルを閉じて、新しいほうを開く。
 // - つなぎ直しは cherrypick-js の Stream がチャンネルごとやってくれるので、ここでは何もしない。
 // - 出さない投稿：自分の投稿（自分のカプセルは送信のときに Task 23 が mine で上げる）・ミュートした人の投稿（リノート元も）・
-//   ワードミュートに当たる投稿（リノート元も。本体の判定 checkWordMute）・logic/capsules.js の isEligible に落ちる投稿
+//   ワードミュートに当たる投稿・ハードミュートの言葉に当たる投稿（リノート元・返信元も。本体の判定 checkNoteTreeWordMute）・logic/capsules.js の isEligible に落ちる投稿
 //   （本文のないリノート・返信）・見せる文字がない投稿（画像だけなど）。paused の間（タイムラインのページを開いている間）に届いた投稿は、
 //   出さず、あとに回しもしない。
 // - カプセルの文字：CW があれば CW だけ（隠した本文は見せない）。なければ本文。前後の空白は落とす。
@@ -18,7 +18,7 @@
 
 import { watch } from 'vue';
 import { detectGreeting, isEligible } from '../logic/capsules.js';
-import { checkWordMute } from '@/utility/check-word-mute.js';
+import { checkNoteTreeWordMute } from '@/utility/check-note-tree-word-mute.js';
 import type * as Misskey from 'cherrypick-js';
 import type { Ref } from 'vue';
 import type { VCapsuleNote, VCapsuleTimeline } from '../world-types.js';
@@ -43,10 +43,10 @@ export function createCapsuleFeed(o: {
 	let disposed = false;
 	let conn: { dispose(): void } | null = null;
 
+	/** ミュートの言葉・ハードミュートの言葉（読むたびに最新の値）を、リノート元・返信元まで含めて本体と同じ判定で見る */
 	function wordMuted(note: Misskey.entities.Note): boolean {
-		const words = o.me.mutedWords ?? [];
-		if (checkWordMute(note, o.me, words)) return true;
-		return note.renote != null && !!checkWordMute(note.renote, o.me, words);
+		return checkNoteTreeWordMute(note, o.me, o.me.mutedWords ?? [])
+			|| checkNoteTreeWordMute(note, o.me, o.me.hardMutedWords ?? []);
 	}
 
 	function toCapsule(note: Misskey.entities.Note): VCapsuleNote | null {

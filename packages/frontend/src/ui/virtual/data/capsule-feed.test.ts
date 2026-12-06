@@ -57,7 +57,7 @@ class FakeStream extends EventEmitter<Misskey.StreamEvents> {
 	}
 }
 
-const ME = { id: 'me', mutedWords: [] as Array<string | string[]> };
+const ME = { id: 'me', mutedWords: [] as Array<string | string[]>, hardMutedWords: [] as Array<string | string[]> };
 
 function note(id: string, o: Record<string, unknown> = {}): Misskey.entities.Note {
 	return { id, userId: `u-${id}`, user: { id: `u-${id}`, username: id }, text: `text ${id}`, cw: null, renoteId: null, replyId: null, fileIds: [], ...o } as unknown as Misskey.entities.Note;
@@ -65,7 +65,7 @@ function note(id: string, o: Record<string, unknown> = {}): Misskey.entities.Not
 
 const made: Array<{ dispose(): void }> = [];
 
-function setup(o: { timeline?: VCapsuleTimeline; paused?: boolean; muted?: (id: string) => boolean; mutedWords?: Array<string | string[]> } = {}) {
+function setup(o: { timeline?: VCapsuleTimeline; paused?: boolean; muted?: (id: string) => boolean; mutedWords?: Array<string | string[]>; hardMutedWords?: Array<string | string[]> } = {}) {
 	const stream = new FakeStream();
 	const timeline = ref<VCapsuleTimeline>(o.timeline ?? 'local');
 	const paused = ref(o.paused ?? false);
@@ -74,7 +74,7 @@ function setup(o: { timeline?: VCapsuleTimeline; paused?: boolean; muted?: (id: 
 	const feed = createCapsuleFeed({
 		stream: stream as unknown as Misskey.IStream,
 		timeline,
-		me: { ...ME, mutedWords: o.mutedWords ?? [] } as unknown as Misskey.entities.MeDetailed,
+		me: { ...ME, mutedWords: o.mutedWords ?? [], hardMutedWords: o.hardMutedWords ?? [] } as unknown as Misskey.entities.MeDetailed,
 		paused,
 		muted: o.muted ?? (() => false),
 		onCapsule: (n, r) => { got.push(n); raw.push(r); },
@@ -181,6 +181,27 @@ describe('createCapsuleFeed', () => {
 		stream.deliver('localTimeline', note('d', { cw: 'わさび', text: 'x' }));
 		stream.deliver('localTimeline', note('e', { text: 'りんごだけ' }));
 		expect(got.map(n => n.id)).toEqual(['e']);
+	});
+
+	test('hard-muted words drop a note (plain, quote renote source, cw)', () => {
+		const { stream, got } = setup({ hardMutedWords: [['ひみつ']] });
+		stream.deliver('localTimeline', note('a', { text: 'ひみつの話' }));
+		stream.deliver('localTimeline', note('b', { renoteId: 'x', renote: note('x', { text: 'ひみつ' }), text: '引用' }));
+		stream.deliver('localTimeline', note('c', { cw: 'ひみつ', text: 'x' }));
+		stream.deliver('localTimeline', note('d', { text: 'ふつう' }));
+		expect(got.map(n => n.id)).toEqual(['d']);
+	});
+
+	test('a quote renote whose only word-mute match is in the renote source is dropped', () => {
+		const { stream, got } = setup({ mutedWords: [['わさび']] });
+		stream.deliver('localTimeline', note('a', { renoteId: 'x', renote: note('x', { text: 'わさび' }), text: '引用' }));
+		expect(got).toEqual([]);
+	});
+
+	test('an own renote is dropped', () => {
+		const { stream, got } = setup();
+		stream.deliver('localTimeline', note('a', { userId: 'me', user: { id: 'me', username: 'me' }, renoteId: 'x', renote: note('x'), text: '引用' }));
+		expect(got).toEqual([]);
 	});
 
 	test('nothing is emitted while paused, and nothing is kept for later', () => {
