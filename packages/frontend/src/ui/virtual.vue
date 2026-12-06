@@ -1,0 +1,182 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<!--
+Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI か ?ui= が virtual のときに開く。
+景色（virtual/world.js）を作って配り（V_WORLD）、部品どうしの呼び合いの口（V_ACTIONS）を配り、景色を始める。
+景色の層の置き場所（#v-scene・#v-css3d・#v-capsules・#v-chrome）はモック index.html の #scene・#css3d・#capsules・#chrome の写し。
+本物のデータと景色のつなぎ（人・マスコット・2F のロール・メニューの選択・ページの輪）は、それぞれの課題がここに足す。
+共通の層（XCommon）は景色の層の外に置く（ポップアップを UI V の字と色で包まず、窓が景色の層を押せなくしても押せるように）。
+-->
+
+<template>
+<div :class="$style.root">
+	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
+	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
+	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
+	<div id="v-chrome" :class="[$style.layer, $style.chrome]"></div>
+	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
+	<VRendererFailed v-if="failure" :message="failure.message"/>
+</div>
+<XCommon/>
+</template>
+
+<script lang="ts" setup>
+import { onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { instanceName } from '@@/js/config.js';
+import XCommon from './_common_/common.vue';
+import { createWorld } from './virtual/world.js';
+import { DEFAULT_PREFS } from './virtual/logic/prefs.js';
+import { V_ACTIONS, V_WORLD, createVActions } from './virtual/inject.js';
+import VBootScreen from './virtual/chrome/VBootScreen.vue';
+import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
+import type { PageMetadata } from '@/page.js';
+import type { VFloor, VPrefs, VWorldEvents } from './virtual/world-types.js';
+import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
+import { mainRouter } from '@/router.js';
+import { DI } from '@/di.js';
+import { i18n } from '@/i18n.js';
+
+// ── 景色と、部品どうしの呼び合いの口（ずっと同じ物を配る。中身は各部品が registerActions で入れる） ──
+const world = createWorld();
+const actions = createVActions(world);
+provide(V_WORLD, world);
+provide(V_ACTIONS, actions);
+
+// ── ページの見出し（UI S の hataskey3.vue と同じ） ──
+const pageMetadata = ref<PageMetadata | null>(null);
+
+function restoreHomeMetadata() {
+	pageMetadata.value = { title: instanceName, icon: 'ti ti-home' };
+	window.document.title = instanceName;
+}
+
+watch(() => mainRouter.currentRoute.value.path, path => {
+	if (path === '/') restoreHomeMetadata();
+}, { immediate: true, flush: 'post' });
+
+provide(DI.router, mainRouter);
+provideMetadataReceiver((metadataGetter) => {
+	if (mainRouter.currentRoute.value.path === '/') {
+		restoreHomeMetadata();
+		return;
+	}
+	pageMetadata.value = metadataGetter();
+	if (pageMetadata.value) {
+		window.document.title = `${pageMetadata.value.title} | ${instanceName}`;
+	}
+});
+provideReactiveMetadata(pageMetadata);
+
+// ── 起動 ──
+/** 端末に覚えたメニューの選択と、最後にいた階。Task 10 で vStorage の loadPrefs と startFloor につなぐ（それまでは既定の値と 1F） */
+function loadBootPrefs(): { prefs: VPrefs; floor: VFloor } {
+	return { prefs: DEFAULT_PREFS, floor: 1 };
+}
+
+/**
+ * 前に低スペックの警告を出した端末なら、描き手を立ち上げて景色を組む前に、読み込みの画面のまま警告を出し、選ぶまで待つ
+ * （設計 4.8。モック main.js の lowSpecAtBoot）。出したら true を返す（その回は二度と出さず、見直しだけする）。
+ * 警告の窓（VLowSpecDialog）と覚えの読み書きは Task 31 がここに入れる
+ */
+async function askLowSpecAtBoot(): Promise<boolean> {
+	return false;
+}
+
+const boot = loadBootPrefs();
+const bootDone = ref(false);
+const failure = shallowRef<VWorldEvents['rendererFailed'] | null>(null);
+world.events.on('rendererFailed', f => { failure.value = f; });
+
+const sceneEl = useTemplateRef<HTMLCanvasElement>('sceneEl');
+const css3dEl = useTemplateRef<HTMLElement>('css3dEl');
+const capsulesEl = useTemplateRef<HTMLElement>('capsulesEl');
+let disposed = false;
+
+async function start() {
+	const lowSpecRecheck = await askLowSpecAtBoot();
+	const canvas = sceneEl.value;
+	const css3d = css3dEl.value;
+	const capsuleLayer = capsulesEl.value;
+	if (disposed || !canvas || !css3d || !capsuleLayer) return;
+	// 失敗しても投げない（rendererFailed で知らせる）
+	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, lowSpecRecheck });
+}
+
+onMounted(() => {
+	window.document.documentElement.dataset.vUi = 'true';
+	void start();
+});
+onBeforeUnmount(() => {
+	disposed = true;
+	world.dispose();
+	delete window.document.documentElement.dataset.vUi;
+});
+</script>
+
+<style lang="scss" module>
+/* UI V の字と色（モック index.html の html・body の写し。html に掛かるものは下の :global の所）。
+   本物の画面のポップアップ（共通の層）は、この外に出るので、いつもの字と色のまま */
+.root {
+	color: var(--ink);
+	font-family: var(--font);
+	/* Righteous には太字がない。英字を作り物の太字にしない（日本語は今どおり太字） */
+	font-synthesis-weight: none;
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+.scene { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; }
+.layer { position: fixed; inset: 0; pointer-events: none; }
+.layer > * { pointer-events: auto; }
+/* 火から立ちのぼる投稿のカプセル（--day は景色が書く） */
+.capsules { z-index: 6; --day: 0; }
+/* ガラスの板と、空間のお知らせ（CSS3D） */
+.css3d { z-index: 8; }
+/* 景色の上のまわり（右上・左上・ページの点など） */
+.chrome { z-index: 20; }
+</style>
+
+<style lang="scss">
+/* UI V の色と字（モック index.html の :root）。テーマカラーは、本物のテーマが置く --MI_THEME-accent をそのまま使う */
+html[data-v-ui] {
+	--bg: #05080f;
+	--ink: #f4efe8;
+	--ink-dim: rgba(244, 239, 232, .62);
+	--glass: rgba(10, 16, 28, .55);
+	--glass-edge: rgba(200, 244, 255, .35);
+	--warm: #ffcf8a;
+	--cool: #9fe8ff;
+	--theme-accent: var(--MI_THEME-accent);
+	/* 人が書いた文（投稿・名前・入力）の字。アプリが出す英数字は Righteous（--font） */
+	--font-content: system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+	--font: 'Camp Righteous', var(--font-content);
+	overflow: hidden;
+	background: var(--bg);
+}
+
+/* 起動の間は、景色の上のまわりを隠す（扉が開き始めてから出す。モックの :root.booting）。
+   人・カード・トースト・浮かぶ通知の層は、それを作る課題がここに足す */
+html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules) {
+	opacity: 0 !important;
+	pointer-events: none !important;
+}
+
+/* 共通の読み込み表示（右上の回転アイコン）は、右上のカプセルと景色に重なるので、UI V では出さない（UI S の html[data-hk3-ui] #wait と同じ） */
+html[data-v-ui] #wait {
+	display: none;
+}
+
+/* Righteous（OFL、assets/CREDITS.md）。英数字と記号だけに割り当て、日本語は --font-content の字に戻る。
+   字はリポジトリの assets/Righteous-Regular.woff2（モックの fonts/Righteous-Regular.woff2 と同じ物）。扉の数字（scene/elevator-doors.js）もこの名前で読む */
+@font-face {
+	font-family: 'Camp Righteous';
+	src: url('/client-assets/Righteous-Regular.woff2') format('woff2');
+	font-weight: 400;
+	font-display: swap;
+	unicode-range: U+0020-007E, U+00A0-00FF;
+}
+</style>

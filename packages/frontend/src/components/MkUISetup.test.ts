@@ -23,7 +23,8 @@ vi.mock('@/i18n.js', () => ({ i18n: {
 		close: '閉じる', recommended: '推奨', inUse: '使用中', goBack: '戻る',
 		_hata: { _uiSetup: {
 			title: 'UIを切り替える', hint: '使いたいUIを選んで切り替え', standardDescription: 'HataskeyのデフォルトUIで、使う楽しさを追求します',
-			ui3Description: '美しさと利便性を追求、S(Special)な体験を', otherUis: 'その他のUI', conflictNote: '競合する場合があります',
+			ui3Description: '美しさと利便性を追求、S(Special)な体験を', uiVDescription: '焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を',
+			otherUis: 'その他のUI', conflictNote: '競合する場合があります',
 			notRecommended: '非推奨', legacyDeck: '従来のデッキUI', deprecatedWarning: 'このUIは非推奨です。',
 			switchAction: '切り替える',
 		} },
@@ -119,6 +120,39 @@ describe('UI切り替えモーダル', () => {
 		expect(assign).toHaveBeenCalledExactlyOnceWith('/');
 		button('Hataskey UI S').click();
 		expect(assign).toHaveBeenCalledTimes(1);
+	});
+
+	test('lists Hataskey UI V after UI S and saves virtual', async () => {
+		await mount();
+		const cards = [...host.querySelectorAll('[data-ui]')].map(el => el.getAttribute('data-ui'));
+		expect(cards.slice(0, 3)).toEqual(['simple', 'hataskey3', 'virtual']);
+		const card = host.querySelector<HTMLButtonElement>('[data-ui="virtual"]')!;
+		expect(card.textContent).toContain('Hataskey UI V');
+		expect(card.textContent).toContain('焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を');
+		expect(card.getAttribute('aria-pressed')).toBe('false');
+		card.click();
+		// 既存の choose の流れどおり、退出の動きが終わってから保存する
+		expect(state.storage.get('ui')).toBe('simple');
+		finishExit();
+		await settle();
+		expect(state.storage.get('ui')).toBe('virtual');
+		expect(state.storage.get('ui_setup_completed')).toBe('true');
+		// 焚き火から始める（今いた住所で開くと、その画面を臨時のページで開いた状態から始まるため）
+		expect(assign).toHaveBeenCalledExactlyOnceWith('/');
+		expect(reload).not.toHaveBeenCalled();
+	});
+
+	test('保存した UI が virtual なら Hataskey UI V を使用中にする', async () => {
+		state.storage.set('ui', 'virtual');
+		await mount();
+		const card = host.querySelector<HTMLButtonElement>('[data-ui="virtual"]')!;
+		expect(card.getAttribute('aria-pressed')).toBe('true');
+		expect(card.textContent).toContain('使用中');
+		expect(host.querySelector('[data-ui="simple"]')?.getAttribute('aria-pressed')).toBe('false');
+		card.click();
+		await settle();
+		expect(animate).not.toHaveBeenCalled();
+		expect(closed).toHaveBeenCalledTimes(1);
 	});
 
 	test('ガラス表示はぼかし設定に従い、背景のぼかしは共通モーダルへ任せる', async () => {

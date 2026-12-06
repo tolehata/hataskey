@@ -109,6 +109,9 @@ export async function mainBoot() {
 			case 'hataskey3':
 				rootComponent = await import('@/ui/hataskey3.vue').then(x => x.default);
 				break;
+			case 'virtual':
+				rootComponent = await import('@/ui/virtual.vue').then(x => x.default);
+				break;
 			case 'simple':
 				rootComponent = await import('@/ui/simple.vue').then(x => x.default);
 				break;

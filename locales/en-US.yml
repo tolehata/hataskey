@@ -4822,6 +4822,7 @@ _hata:
     hint: "Choose the UI you want to use"
     standardDescription: "Hataskey's default UI, designed to make every interaction enjoyable"
     ui3Description: "Beauty and ease of use, for an S (Special) experience"
+    uiVDescription: "Unwind by the campfire on a balcony, for a V (Virtual) experience"
     otherUis: "Other UIs"
     conflictNote: "May conflict with Hataskey customizations"
     switchAction: "Switch"
@@ -4860,6 +4861,16 @@ _hata:
     deprecatedWarning: "This interface is not recommended. It may conflict with Hataskey customizations and behave unexpectedly. You can return to Hataskey UI later."
     beta: "Beta"
     ui3SettingsDescription: "A simple, playful UI that keeps what you love about Hataskey UI."
+  _uiV:
+    sceneLabel: "A balcony with a campfire"
+    switchUi: "Switch to another UI"
+    boot:
+      label: "Loading Hataskey UI V"
+      lounge: "Lighting the fire…"
+      study: "Lighting the lamp…"
+    rendererFailed:
+      title: "This device couldn't display it"
+      detail: "({message})"
   _hatady:
     _media:
       collection: "Collection"

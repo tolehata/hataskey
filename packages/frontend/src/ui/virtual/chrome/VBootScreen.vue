@@ -1,0 +1,251 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<!--
+扉の起動画面（フロアの設計 5.5）。モック ui/boot-screen.js の DOM と描き方、index.html の #boot の CSS の写し。
+最後にいた階の、閉じた扉から始まる。字（Hataskey UI V）は出さない。ここが受け持つのは DOM だけ：描き手が立ち上がるまでの暗い地、
+1.5 秒たっても暗いときの細い線の階数計、扉の下の小さな字（1F「火を起こしています…」・2F「ランプを灯しています…」）、
+まぐさの階数計の外縁に左から伸びる細い暖かい線（進み）。扉とかご（3D）と起動の順番（logic/boot-sequence.js・boot-progress.js）は景色（world.js）が回し、
+毎コマ bootFrame で知らせる。ここはそれを描くだけで、自分では進みを回さない。'done' のコマで done を出し、外してもらう。
+起動の間は、景色の上のまわりを隠す（html.booting。隠す層は ui/virtual.vue の CSS）。
+モックとの違い：起動できなかったときの文は、ここの字ではなく、低スペックの警告と同じ形の窓（VRendererFailed）が出す（設計 6.2）。
+ここは地（扉を描く前なら暗いまま、描いたあとなら透けたまま）だけを残し、進みの読み上げをやめる。
+-->
+
+<template>
+<div
+	id="v-boot"
+	ref="rootEl"
+	:class="[$style.boot, { [$style.error]: failure != null, [$style['over-doors']]: failure?.overDoors === true }]"
+	:role="failure ? undefined : 'progressbar'"
+	:aria-valuemin="failure ? undefined : 0"
+	:aria-valuemax="failure ? undefined : 100"
+	:aria-label="failure ? undefined : i18n.ts._hata._uiV.boot.label"
+	:aria-hidden="failure ? 'true' : undefined"
+>
+	<div ref="groundEl" :class="$style['boot-bg']"></div>
+	<svg ref="svgEl" :class="$style['boot-dial']" aria-hidden="true">
+		<g ref="fbEl" :class="$style['bd-fallback']">
+			<path ref="fbArcEl" :class="$style['bd-line']"/>
+			<line ref="fbBaseEl" :class="$style['bd-line']"/>
+			<text ref="fbNum1El" :class="$style['bd-num']" text-anchor="middle">1</text>
+			<text ref="fbNum2El" :class="$style['bd-num']" text-anchor="middle">2</text>
+			<line ref="fbNeedleEl" :class="$style['bd-needle']"/>
+			<circle ref="fbHubEl" :class="$style['bd-line']"/>
+		</g>
+		<path ref="arcEl" :class="$style['bd-arc']" pathLength="1" stroke-dasharray="1 1"/>
+	</svg>
+	<p ref="noteEl" :class="$style['boot-note']">{{ noteText }}</p>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { doorwayFit } from '../logic/doorway.js';
+import { V_WORLD } from '../inject.js';
+import type { VBootFrame, VFloor } from '../world-types.js';
+import { i18n } from '@/i18n.js';
+
+const props = defineProps<{
+	/** 起動の階（最後にいた階）。bootFrame が来るまでの字に使う */
+	floor: VFloor;
+	/** 起動できなかった（rendererFailed）。overDoors は扉を描けたあとの失敗 */
+	failure: { overDoors: boolean } | null;
+}>();
+const emit = defineEmits<{
+	/** 起動の順番が 'done' になった（扉が開き終えた）。起動画面を外す合図 */
+	(ev: 'done'): void;
+}>();
+
+/** 進みの線の半径（文字盤の半径に対して。真鍮の縁は 1.07 まで。そのすぐ外） */
+const ARC_R = 1.17;
+/** 針の振れ（1F は左、2F は右。扉の階数計・操作盤と同じ） */
+const NEEDLE_DEG = 50;
+/** 文字盤の、扉の面からの手前への出（出入口の幅に対して。elevator-doors.js のまぐさの厚みと文字盤の浮き） */
+const DIAL_Z = 0.0268;
+/** 字・線・細い階数計が出る・消える速さ（ms） */
+const EASE_MS = 220;
+
+const world = inject(V_WORLD);
+const rootEl = useTemplateRef<HTMLElement>('rootEl');
+const groundEl = useTemplateRef<HTMLElement>('groundEl');
+const svgEl = useTemplateRef<SVGSVGElement>('svgEl');
+const fbEl = useTemplateRef<SVGGElement>('fbEl');
+const fbArcEl = useTemplateRef<SVGPathElement>('fbArcEl');
+const fbBaseEl = useTemplateRef<SVGLineElement>('fbBaseEl');
+const fbNum1El = useTemplateRef<SVGTextElement>('fbNum1El');
+const fbNum2El = useTemplateRef<SVGTextElement>('fbNum2El');
+const fbNeedleEl = useTemplateRef<SVGLineElement>('fbNeedleEl');
+const fbHubEl = useTemplateRef<SVGCircleElement>('fbHubEl');
+const arcEl = useTemplateRef<SVGPathElement>('arcEl');
+const noteEl = useTemplateRef<HTMLElement>('noteEl');
+
+// 最後にいた階（2F を組めず 1F で始めるときは、bootFrame の floor が 1 に変わる）
+const frameFloor = ref<VFloor | null>(null);
+const floor = computed<VFloor>(() => frameFloor.value ?? props.floor);
+const noteText = computed(() => (floor.value === 2 ? i18n.ts._hata._uiV.boot.study : i18n.ts._hata._uiV.boot.lounge));
+
+// ── 細い線の階数計（描き手が遅いとき）と進みの線 ──
+/** 景色が渡した 3D の階数計の位置。まだなければ（描き手が立ち上がる前）扉の寸法の式から出す */
+let fromDoors: { x: number; y: number; r: number } | null = null;
+
+function fallbackGeom() {
+	const W = window.innerWidth;
+	const H = window.innerHeight;
+	const a = W / H;
+	const fit = doorwayFit({ aspect: a });
+	const yt = H / W / 2 - fit.wallAbove - fit.lintelH;
+	const yd = yt + fit.lintelH * 0.17;
+	// 文字盤は扉の面より DIAL_Z 手前にあるので、遠近の分だけ画面の真ん中から離れて大きく見える
+	// （画角はカメラの組み立て camera-rig.js と同じ：横長 50°・縦長 62°）
+	const port = Math.min(1, Math.max(0, (1.3 - a) / 0.7));
+	const fov = (50 + 12 * port * port * (3 - 2 * port)) * Math.PI / 180;
+	const k = 1 / (1 - 2 * DIAL_Z * Math.tan(fov / 2) * a);
+	return { x: W / 2, y: H / 2 - yd * W * k, r: fit.lintelH * 0.6 * W * k };
+}
+
+let laidOut = '';
+
+function layout() {
+	const svg = svgEl.value;
+	const fbArc = fbArcEl.value;
+	const fbBase = fbBaseEl.value;
+	const fbNeedle = fbNeedleEl.value;
+	const fbHub = fbHubEl.value;
+	const arc = arcEl.value;
+	const fbNums = [fbNum1El.value, fbNum2El.value];
+	if (!svg || !fbArc || !fbBase || !fbNeedle || !fbHub || !arc) return;
+	const g = fromDoors ?? fallbackGeom();
+	const key = `${window.innerWidth}|${window.innerHeight}|${g.x.toFixed(1)}|${g.y.toFixed(1)}|${g.r.toFixed(1)}|${floor.value}`;
+	if (key === laidOut) return;
+	laidOut = key;
+	svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
+	const { x, y, r } = g;
+	const semi = (rr: number) => `M${(x - rr).toFixed(1)} ${y.toFixed(1)} A${rr.toFixed(1)} ${rr.toFixed(1)} 0 0 1 ${(x + rr).toFixed(1)} ${y.toFixed(1)}`;
+	fbArc.setAttribute('d', semi(r));
+	fbBase.setAttribute('x1', (x - r * 1.07).toFixed(1));
+	fbBase.setAttribute('x2', (x + r * 1.07).toFixed(1));
+	fbBase.setAttribute('y1', y.toFixed(1));
+	fbBase.setAttribute('y2', y.toFixed(1));
+	fbNums.forEach((t, i) => {
+		if (!t) return;
+		const a = ((i === 0 ? -64 : 64) * Math.PI) / 180;
+		t.setAttribute('x', (x + Math.sin(a) * r * 0.6).toFixed(1));
+		t.setAttribute('y', (y - Math.cos(a) * r * 0.6 + r * 0.13).toFixed(1));
+		t.setAttribute('font-size', (r * 0.36).toFixed(1));
+	});
+	const na = (((floor.value === 2 ? 1 : -1) * NEEDLE_DEG) * Math.PI) / 180;
+	fbNeedle.setAttribute('x1', x.toFixed(1));
+	fbNeedle.setAttribute('y1', y.toFixed(1));
+	fbNeedle.setAttribute('x2', (x + Math.sin(na) * r * 0.74).toFixed(1));
+	fbNeedle.setAttribute('y2', (y - Math.cos(na) * r * 0.74).toFixed(1));
+	fbHub.setAttribute('cx', x.toFixed(1));
+	fbHub.setAttribute('cy', y.toFixed(1));
+	fbHub.setAttribute('r', (r * 0.075).toFixed(1));
+	arc.setAttribute('d', semi(r * ARC_R));
+}
+
+function onResize() {
+	fromDoors = null;
+}
+
+// ── 毎コマ：景色が回した順番の様子を、地・字・線に映す ──
+let lastT = performance.now();
+let noteK = 0;
+let fbK = 0;
+let arcK = 0;
+let ended = false;
+const approach = (v: number, target: number, dt: number) => v + (target - v) * (1 - Math.exp(-dt / EASE_MS));
+
+function onFrame(f: VBootFrame) {
+	if (ended || props.failure) return;
+	const now = performance.now();
+	const dt = Math.min(100, Math.max(0, now - lastT));
+	lastT = now;
+	// 3D の階数計の画面の位置（描き手が立ち上がったあと、毎コマ来る）と、起動の階
+	if (f.dial && Number.isFinite(f.dial.x) && Number.isFinite(f.dial.y) && f.dial.r > 0) fromDoors = f.dial;
+	frameFloor.value = f.floor;
+	if (f.phase === 'done') {
+		ended = true;
+		emit('done');
+		return;
+	}
+	if (f.phase === 'failed') return;
+	draw(f, dt);
+}
+
+function draw(st: VBootFrame, dt: number) {
+	const root = rootEl.value;
+	const ground = groundEl.value;
+	const note = noteEl.value;
+	const fb = fbEl.value;
+	const arc = arcEl.value;
+	if (!root || !ground || !note || !fb || !arc) return;
+	layout();
+	// 扉が開く間は fade の間に薄れる。動きを減らす設定では、地が濃くなりきる（扉を外す）までに消す（景色の上に線と字を残さない）
+	const leaving = st.phase === 'fading' || st.phase === 'done' ? Math.max(0, 1 - st.fade * 2) : 1 - st.fade;
+	const lit = st.phase !== 'dark';
+	noteK = approach(noteK, lit || st.fallbackDial ? 1 : 0, dt);
+	fbK = approach(fbK, st.fallbackDial ? 1 : 0, dt);
+	// 進みの線は、細い階数計か、点いていく灯りと一緒に出る
+	arcK = approach(arcK, st.fallbackDial ? 1 : 0, dt);
+	const arcOn = Math.max(arcK, lit ? st.light : 0);
+	note.style.opacity = (noteK * leaving).toFixed(3);
+	fb.style.opacity = fbK.toFixed(3);
+	arc.style.opacity = (arcOn * leaving).toFixed(3);
+	arc.setAttribute('stroke-dashoffset', (1 - st.shown).toFixed(4));
+	// 地：描き手が立ち上がるまでは暗いまま。そのあとは扉（3D）が見える。動きを減らす設定では、一度濃くしてまた薄くする
+	ground.style.opacity = st.phase === 'dark' ? '1' : st.phase === 'fading' ? Math.sin(Math.PI * st.fade).toFixed(3) : '0';
+	root.setAttribute('aria-valuenow', String(Math.round(st.shown * 100)));
+}
+
+/** 止まる。扉が描けていれば扉は閉じたまま（地は透けたまま）、描き手が立ち上がれなかったときは暗い地のまま。理由の文は VRendererFailed が出す */
+function applyFailure(f: { overDoors: boolean }) {
+	const root = rootEl.value;
+	const ground = groundEl.value;
+	const note = noteEl.value;
+	const arc = arcEl.value;
+	if (!root || !ground || !note || !arc) return;
+	root.removeAttribute('aria-valuenow');
+	ground.style.opacity = f.overDoors ? '0' : '1';
+	note.style.opacity = '0';
+	arc.style.opacity = '0';
+}
+
+watch(() => props.failure, f => {
+	if (f) applyFailure(f);
+}, { flush: 'post' });
+
+let offFrame: (() => void) | null = null;
+onMounted(() => {
+	window.document.documentElement.classList.add('booting');
+	rootEl.value?.setAttribute('aria-valuenow', '0');
+	layout();
+	window.addEventListener('resize', onResize);
+	offFrame = world?.events.on('bootFrame', onFrame) ?? null;
+	if (props.failure) applyFailure(props.failure);
+});
+onBeforeUnmount(() => {
+	offFrame?.();
+	offFrame = null;
+	window.removeEventListener('resize', onResize);
+	window.document.documentElement.classList.remove('booting');
+});
+</script>
+
+<style lang="scss" module>
+/* 扉の起動画面（フロアの設計 5.5。動きは world.js の起動の順番、扉は 3D）。描き手が立ち上がるまでは暗い地、そのあとは地が透けて扉が見える。
+   この上に出すのは、扉の下の小さな字と、まぐさの階数計の外縁の細い暖かい線（進み）と、描き手が遅いときの細い線の階数計だけ。光の輪・粒・閃光は使わない */
+.boot { position: fixed; inset: 0; z-index: 50; color: var(--ink-dim); }
+.boot > .boot-bg { position: absolute; inset: 0; background: #060608; }
+.boot > .boot-dial { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.boot .bd-fallback { opacity: 0; }
+.boot .bd-line { fill: none; stroke: rgba(236, 226, 210, .34); stroke-width: 1px; }
+.boot .bd-needle { stroke: rgba(236, 226, 210, .5); stroke-width: 1.2px; stroke-linecap: round; }
+.boot .bd-num { font-family: 'Camp Righteous', var(--font-content); fill: rgba(236, 226, 210, .32); }
+.boot .bd-arc { fill: none; stroke: #e9a466; stroke-opacity: .82; stroke-width: 1.5px; stroke-linecap: round; opacity: 0; }
+.boot .boot-note { position: absolute; left: 0; right: 0; top: 63%; margin: 0; text-align: center; font-size: 12px; letter-spacing: .14em; color: rgba(240, 224, 190, .82); text-shadow: 0 1px 3px rgba(0, 0, 0, .75); opacity: 0; }
+.boot.error .boot-dial { display: none; }
+</style>

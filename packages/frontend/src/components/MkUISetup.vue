@@ -45,6 +45,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<span :class="$style.optionEnd"><span v-if="currentUi === 'hataskey3'">{{ i18n.ts.inUse }}</span><ChevronRight v-else :size="16" aria-hidden="true"/></span>
 					</span>
 				</button>
+				<button type="button" data-ui="virtual" :class="[$style.card, { [$style.selected]: currentUi === 'virtual' }]" :aria-pressed="currentUi === 'virtual'" :disabled="busy" @click="choose('virtual')">
+					<span :class="$style.stage" aria-hidden="true">
+						<span :class="$style.balcony">
+							<span :class="$style.horizon"></span>
+							<span :class="$style.railing"></span>
+							<span :class="[$style.capsule, $style.capsuleFar]"><span :class="$style.capsuleFace"></span><span :class="$style.capsuleText" style="width: 52%"></span></span>
+							<span :class="$style.capsule"><span :class="$style.capsuleFace"></span><span :class="$style.capsuleText" style="width: 64%"></span><span :class="$style.capsuleTail"></span></span>
+							<span :class="$style.fire"><span :class="$style.flame"></span><span :class="$style.ember"></span><span :class="$style.log"></span><span :class="[$style.log, $style.logAlt]"></span></span>
+						</span>
+						<span v-if="currentUi === 'virtual'" :class="$style.check"><Check :size="14"/></span>
+					</span>
+					<span :class="$style.meta">
+						<span :class="$style.nameRow"><FlameKindling :size="18" aria-hidden="true" :class="$style.optionIcon"/><span :class="$style.brandName">Hataskey UI V</span></span>
+						<span :class="$style.description">{{ copy.uiVDescription }}</span>
+						<span :class="$style.optionEnd"><span v-if="currentUi === 'virtual'">{{ i18n.ts.inUse }}</span><ChevronRight v-else :size="16" aria-hidden="true"/></span>
+					</span>
+				</button>
 			</div>
 			<details :class="$style.legacy" :open="legacyOpen" @toggle="legacyOpen = ($event.target as HTMLDetailsElement).open">
 				<summary :class="$style.legacySummary" @click="busy && $event.preventDefault()"><ChevronDown :size="16" aria-hidden="true"/>{{ copy.otherUis }}<span :class="$style.deprecatedBadge">{{ copy.notRecommended }}</span></summary>
@@ -75,21 +92,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, ref } from 'vue';
-import { Check, ChevronsLeftRight, ChevronDown, ChevronRight, LayoutTemplate, PanelsTopLeft, LayoutList, Columns3, X } from '@lucide/vue';
+import { Check, ChevronsLeftRight, ChevronDown, ChevronRight, FlameKindling, LayoutTemplate, PanelsTopLeft, LayoutList, Columns3, X } from '@lucide/vue';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import MkModal from '@/components/MkModal.vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 
-type Ui = 'simple' | 'hataskey3' | 'default' | 'deck';
+type Ui = 'simple' | 'hataskey3' | 'virtual' | 'default' | 'deck';
 const props = defineProps<{ embedded?: boolean }>();
 const emit = defineEmits<{ (e: 'closed'): void }>();
 const modal = ref<{ close: () => void } | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const copy = i18n.ts._hata._uiSetup;
 const storedUi = miLocalStorage.getItem('ui');
-const currentUi: Ui = storedUi === 'hataskey3' || storedUi === 'default' || storedUi === 'deck' ? storedUi : 'simple';
+const currentUi: Ui = storedUi === 'hataskey3' || storedUi === 'virtual' || storedUi === 'default' || storedUi === 'deck' ? storedUi : 'simple';
 const legacyOpen = ref(currentUi === 'default' || currentUi === 'deck');
 const pending = ref<'default' | 'deck' | null>(null);
 const busy = ref(false);
@@ -163,7 +180,8 @@ async function choose(type: Ui) {
 		miLocalStorage.setItem('ui', type);
 		miLocalStorage.setItem('ui_setup_completed', 'true');
 		navigating = true;
-		if (type === 'hataskey3') window.location.assign('/');
+		// UI V は焚き火から始める（今の住所のまま開くと、その画面を臨時のページで開いた状態から始まるため。設計 6.5.6）
+		if (type === 'hataskey3' || type === 'virtual') window.location.assign('/');
 		else window.location.reload();
 	} catch (error) {
 		navigating = false;
@@ -245,7 +263,7 @@ onBeforeUnmount(() => {
 .optionName { position: relative; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .brandName { font-family: 'Righteous', system-ui, sans-serif; font-size: 18px; font-weight: 400; line-height: 1.2; }
 .recommended { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; white-space: nowrap; }
-.description { color: var(--muted); font-size: 12px; line-height: 1.6; line-break: strict; text-wrap: pretty; }
+.description { color: var(--muted); font-size: 12px; line-height: 1.6; word-break: auto-phrase; line-break: strict; text-wrap: pretty; }
 .optionEnd { display: inline-flex; align-items: center; justify-self: start; min-height: 26px; margin-top: 2px; padding: 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--muted); font-size: 12px; }
 .card .optionEnd { justify-self: end; }
 .selected .optionEnd { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 700; }
@@ -275,6 +293,23 @@ onBeforeUnmount(() => {
 .widget { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 5px; border-radius: 10px; background: rgba(255, 255, 255, .63); }
 .widget .line { align-self: stretch; }
 .bloom { width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(var(--accent) 0 68%, color-mix(in srgb, var(--accent) 18%, #fff) 0); }
+
+/* ===== Hataskey UI V の見本（焚き火のバルコニーと、火から立ちのぼるガラスのカプセル） =====
+   光は火床の一点だけ。海・手すり・薪・炎・カプセルは細い線で描き、塗りと外光は使わない。 */
+.balcony { position: relative; width: 196px; height: 124px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .2); border-radius: 16px; background: linear-gradient(180deg, #0d1322, #0a0e18); box-shadow: 0 14px 30px rgba(15, 22, 45, .4), inset 0 1px 0 rgba(255, 255, 255, .1); }
+.horizon { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(236, 226, 210, .16); }
+.railing { position: absolute; left: 10px; right: 10px; top: 63%; height: 13px; border-top: 1px solid rgba(236, 226, 210, .3); border-bottom: 1px solid rgba(236, 226, 210, .14); background: repeating-linear-gradient(90deg, transparent 0 7px, rgba(236, 226, 210, .1) 7px 8px, transparent 8px 15px); }
+.capsule { position: absolute; left: 100px; top: 24px; display: flex; align-items: center; gap: 5px; width: 60px; height: 18px; padding: 0 7px 0 4px; border: 1px solid rgba(255, 224, 176, .55); border-radius: 999px; background: rgba(255, 255, 255, .04); }
+.capsuleFar { left: 50px; top: 8px; width: 42px; height: 14px; padding: 0 6px 0 3px; gap: 4px; opacity: .45; }
+.capsuleFace { width: 10px; height: 10px; flex: none; border: 1px solid rgba(255, 236, 210, .6); border-radius: 50%; }
+.capsuleFar .capsuleFace { width: 7px; height: 7px; }
+.capsuleText { display: block; height: 3px; border-radius: 2px; background: rgba(244, 239, 232, .42); }
+.capsuleTail { position: absolute; left: 50%; top: 100%; width: 1px; height: 12px; background: linear-gradient(rgba(255, 214, 170, .3), rgba(255, 214, 170, 0)); }
+.fire { position: absolute; left: 50%; bottom: 9px; width: 34px; height: 30px; transform: translateX(-50%); }
+.log { position: absolute; left: 3px; bottom: 4px; width: 28px; height: 1.5px; border-radius: 1px; background: rgba(236, 226, 210, .6); transform: rotate(14deg); }
+.logAlt { transform: rotate(-14deg); }
+.flame { position: absolute; left: 50%; bottom: 11px; width: 12px; height: 12px; border: 1.3px solid #e9a466; border-radius: 50% 0 50% 50%; transform: translateX(-50%) rotate(-45deg); }
+.ember { position: absolute; left: 50%; bottom: 8px; width: 3.5px; height: 3.5px; border-radius: 50%; background: #ffcf8a; box-shadow: 0 0 6px 1px rgba(255, 180, 110, .5); transform: translateX(-50%); }
 
 .option { display: flex; width: 100%; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 999px; background: transparent; text-align: left; }
 .option:hover:not(:disabled), .option.selected { background: var(--soft); }

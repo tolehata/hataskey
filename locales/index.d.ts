@@ -18662,6 +18662,10 @@ export interface Locale extends ILocale {
              */
             "ui3Description": string;
             /**
+             * 焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を
+             */
+            "uiVDescription": string;
+            /**
              * その他のUI
              */
             "otherUis": string;
@@ -18813,6 +18817,40 @@ export interface Locale extends ILocale {
              * Hataskey UIの良さはそのまま、シンプルで遊び心のあるUIです。
              */
             "ui3SettingsDescription": string;
+        };
+        "_uiV": {
+            /**
+             * 焚き火のあるバルコニーの景色
+             */
+            "sceneLabel": string;
+            /**
+             * ほかの UI に切り替える
+             */
+            "switchUi": string;
+            "boot": {
+                /**
+                 * Hataskey UI V を読み込んでいます
+                 */
+                "label": string;
+                /**
+                 * 火を起こしています…
+                 */
+                "lounge": string;
+                /**
+                 * ランプを灯しています…
+                 */
+                "study": string;
+            };
+            "rendererFailed": {
+                /**
+                 * この端末では表示できませんでした
+                 */
+                "title": string;
+                /**
+                 * （{message}）
+                 */
+                "detail": ParameterizedString<"message">;
+            };
         };
         "_hatady": {
             "_media": {
