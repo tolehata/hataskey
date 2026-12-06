@@ -55,7 +55,7 @@ export const paramDef = {
 
 // Hataskey UI V の「オンライン」の一覧。最近使った人（Hataskey）と、UI V にいる人（いる所）を最近使った順に 50 人まで返す。
 // 出さない人: 自分、ブロックの関係がある人（どちら向きでも）、hideOnlineStatus の人（UI V にいても。設計 6.7.5）、凍結・削除された人、
-// 呼んだ人と同じ集まりにいる人（「この火を囲んでいる人」の節に出るため）。姿を見せない UI V の画面は listUiVPlaces に入らないので、Hataskey の人として出る。
+// 呼んだ人と同じ集まりにいる人（「この火を囲んでいる人」の節に出るため）。姿を見せない UI V の人（listUiVHiddenUserIds）は、Hataskey の人としても出さない。
 // 場所は呼んだ人から見て決める（R15）。呼んだ人が姿を見せなくても、その人の階と集まりを使う。
 // getPlace が null（呼んだ人が UI V にいない）のときは、1F で集まりなしとして扱う（1F の人は other-fire、2F の人は upper）。
 // モックの online-roster.js は並べ方を名前順と決めているが、本物は最近使った順で上限があるため、全員を lastActiveDate の新しい順に並べる。
@@ -70,8 +70,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private userEntityService: UserEntityService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
-			const [places, myPlace, blocking, blocked] = await Promise.all([
+			const [places, hiddenIds, myPlace, blocking, blocked] = await Promise.all([
 				this.hataUiVPresenceService.listUiVPlaces(),
+				this.hataUiVPresenceService.listUiVHiddenUserIds(),
 				this.hataUiVPresenceService.getPlace(me.id),
 				this.cacheService.userBlockingCache.fetch(me.id),
 				this.cacheService.userBlockedCache.fetch(me.id),
@@ -93,6 +94,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				// SQL の条件に頼らず、ここでも確かめる
 				if (user.id === me.id || user.isSuspended || user.isDeleted || user.hideOnlineStatus) continue;
 				if (blocking.has(user.id) || blocked.has(user.id)) continue;
+				// 姿を見せない設定の UI V の画面を開いている人は、最近使っていても出さない（設計 6.7.5）
+				if (hiddenIds.has(user.id)) continue;
 				const where = places.get(user.id);
 				if (where == null) {
 					if (user.lastActiveDate == null || user.lastActiveDate.getTime() <= Date.now() - USER_ONLINE_THRESHOLD) continue;

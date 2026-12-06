@@ -20,10 +20,12 @@ function fixture(opts: {
 	myPlace?: { floor: 1 | 2; roomId: string; hidden: boolean } | null;
 	blocking?: string[];
 	blocked?: string[];
+	hidden?: string[];
 }) {
 	const usersRepository = { find: vi.fn().mockResolvedValue(opts.users) };
 	const presence = {
 		listUiVPlaces: vi.fn().mockResolvedValue(new Map(Object.entries(opts.places ?? {}))),
+		listUiVHiddenUserIds: vi.fn().mockResolvedValue(new Set(opts.hidden ?? [])),
 		getPlace: vi.fn().mockResolvedValue(opts.myPlace ?? null),
 	};
 	const cacheService = {
@@ -138,9 +140,9 @@ describe('hata/ui-v/online-users', () => {
 		await expect(f.run()).resolves.toEqual([['c', 'hataskey']]);
 	});
 
-	test('people hidden in UI V (absent from the place list) show as hataskey, not as a UI V place', async () => {
-		const f = fixture({ users: [user('a', recent(1))], places: {} });
-		await expect(f.run()).resolves.toEqual([['a', 'hataskey']]);
+	test('a hidden UI V user who is also recently active does not appear at all', async () => {
+		const f = fixture({ users: [user('a', recent(1)), user('b', recent(2))], places: {}, hidden: ['a'] });
+		await expect(f.run()).resolves.toEqual([['b', 'hataskey']]);
 	});
 
 	test('most recently active first, up to 50', async () => {

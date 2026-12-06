@@ -39,6 +39,8 @@ export interface PresenceStore {
 	getRoom(roomId: string): Promise<StoredUiVRoom | null>;
 	/** その人の開いている画面。 */
 	listSessions(userId: string): Promise<UiVSession[]>;
+	/** すべての人の開いている画面（オンラインの一覧が、姿を見せない人を外すために一度に読む）。 */
+	listAllSessions(): Promise<UiVSession[]>;
 	/** lastPing が before 以下の画面。 */
 	staleSessions(before: number): Promise<{ userId: string; connId: string }[]>;
 	commit(change: PresenceChange): Promise<void>;
@@ -95,6 +97,10 @@ export class MemoryPresenceStore implements PresenceStore {
 			if (s.userId === userId) out.push({ ...s, lastPing: this.pings.get(key) ?? 0 });
 		}
 		return out.sort(byOrder);
+	}
+
+	public async listAllSessions(): Promise<UiVSession[]> {
+		return [...this.sessions].map(([key, s]) => ({ ...s, lastPing: this.pings.get(key) ?? 0 })).sort(byOrder);
 	}
 
 	public async staleSessions(before: number): Promise<{ userId: string; connId: string }[]> {
@@ -206,6 +212,23 @@ export class RedisPresenceStore implements PresenceStore {
 		return connIds
 			.map((c, i) => ({ ...JSON.parse(all[c]) as Omit<UiVSession, 'lastPing'>, lastPing: Number(scores[i] ?? 0) }))
 			.sort(byOrder);
+	}
+
+	public async listAllSessions(): Promise<UiVSession[]> {
+		// 画面ごとに ping の記録があるので、その鍵を一覧に使う
+		const pings = await this.redis.zrange(this.key('pings'), 0, -1, 'WITHSCORES');
+		const keys: { userId: string; connId: string; lastPing: number }[] = [];
+		for (let i = 0; i < pings.length; i += 2) keys.push({ ...parseSessionKey(pings[i]), lastPing: Number(pings[i + 1]) });
+		if (keys.length === 0) return [];
+		const pipeline = this.redis.pipeline();
+		for (const k of keys) pipeline.hget(this.key(`session:${k.userId}`), k.connId);
+		const raws = await pipeline.exec() ?? [];
+		const out: UiVSession[] = [];
+		keys.forEach((k, i) => {
+			const raw = raws[i]?.[1];
+			if (typeof raw === 'string') out.push({ ...JSON.parse(raw) as Omit<UiVSession, 'lastPing'>, lastPing: k.lastPing });
+		});
+		return out.sort(byOrder);
 	}
 
 	public async staleSessions(before: number): Promise<{ userId: string; connId: string }[]> {

@@ -321,6 +321,21 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 	}
 
 	/**
+	 * 姿を見せない設定の人（居場所を決めている一番新しい画面が hidden の人）の id。
+	 * 古い画面が hidden でも、一番新しい画面が見える設定ならこの人は入らない（最後に join した画面が勝つ）。
+	 * 席が満員で見るだけになっている人（姿を見せる設定のまま）は入らない。listUiVPlaces の中身は変えない。
+	 */
+	@bindThis
+	public async listUiVHiddenUserIds(): Promise<Set<string>> {
+		const latest = new Map<string, UiVSession>();
+		for (const s of await this.store.listAllSessions()) {
+			const cur = latest.get(s.userId);
+			if (cur == null || s.order > cur.order) latest.set(s.userId, s);
+		}
+		return new Set([...latest.values()].filter(s => s.hidden).map(s => s.userId));
+	}
+
+	/**
 	 * その人の居場所（居場所を決めている画面の階と、見ている集まり）。UI V を開いていなければ null。
 	 * hidden は、ほかの人から見えていない（姿を見せない・席がなく見るだけ）とき true。
 	 * listUiVPlaces に出ない人も、自分の階と集まりはここで分かる。

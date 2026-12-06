@@ -313,3 +313,20 @@ test('sweeps every 15 seconds from start and stops on shutdown', async () => {
 	expect(sweep).toHaveBeenCalledTimes(2);
 	expect(f.subscriber.listenerCount('message')).toBe(0);
 });
+
+test('listUiVHiddenUserIds lists users whose latest screen is hidden (latest join wins)', async () => {
+	const f = fixture();
+	await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	await f.service.join(user('h'), 'h1', { floor: 1, hidden: true });
+	// 古い画面が hidden でも、一番新しい画面が見える設定なら hidden ではない
+	await f.service.join(user('x'), 'x1', { floor: 1, hidden: true });
+	await f.service.join(user('x'), 'x2', { floor: 1, hidden: false });
+	// 古い画面が見えていても、一番新しい画面が hidden なら hidden
+	await f.service.join(user('y'), 'y1', { floor: 1, hidden: false });
+	await f.service.join(user('y'), 'y2', { floor: 1, hidden: true });
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['h', 'y']));
+	const places = await f.service.listUiVPlaces();
+	expect([...places.keys()].sort()).toEqual(['a', 'x']); // listUiVPlaces は変えない
+	await f.service.leave('h', 'h1');
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['y']));
+});
