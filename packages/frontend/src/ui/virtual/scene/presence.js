@@ -1,0 +1,275 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// 一緒に火を囲む人の姿。座面に丸いアイコンが座り、ゆっくり呼吸するように上下する。
+// 来たとき：床に光の輪が広がり、椅子が下から伸び、アイコンがふわっと座る（約 1.2 秒）。帰るときは逆の順。
+// 手を振ると、アイコンが左右に揺れ、手の絵が浮かぶ。
+
+import * as THREE from 'three/webgpu';
+import { Fn, uniform, uv, length, smoothstep, float, vec3, color, texture, mix, clamp, pow, abs } from 'three/tsl';
+import { SEATS, seatYaw } from '../logic/seats.js';
+import { makeChair } from './chair.js';
+
+const ARRIVE_MS = 1200;
+const AVATAR_SIZE = 0.3;
+const smooth = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const seg = (t, a, b) => smooth((t - a) / (b - a));
+
+/** アバターの絵（本物では本人のアバターを丸く切り抜く。モックでは色と模様から作る） */
+export function drawAvatar(person, size = 256, canvas = null) {
+	const c = canvas ?? document.createElement('canvas');
+	c.width = c.height = size;
+	const g = c.getContext('2d');
+	g.clearRect(0, 0, size, size);
+	const r = size / 2;
+	g.save();
+	g.beginPath();
+	g.arc(r, r, r - 6, 0, Math.PI * 2);
+	g.clip();
+	const bg = g.createLinearGradient(0, 0, size, size);
+	bg.addColorStop(0, `hsl(${person.hue} 70% 68%)`);
+	bg.addColorStop(1, `hsl(${(person.hue + 40) % 360} 55% 38%)`);
+	g.fillStyle = bg;
+	g.fillRect(0, 0, size, size);
+	g.fillStyle = 'rgba(255,255,255,.9)';
+	g.strokeStyle = 'rgba(255,255,255,.9)';
+	g.lineCap = 'round';
+	g.lineWidth = size * 0.035;
+	switch (person.motif) {
+		case 0: // やわらかい顔
+			g.beginPath(); g.arc(r - size * 0.12, r - size * 0.04, size * 0.035, 0, Math.PI * 2); g.fill();
+			g.beginPath(); g.arc(r + size * 0.12, r - size * 0.04, size * 0.035, 0, Math.PI * 2); g.fill();
+			g.beginPath(); g.arc(r, r + size * 0.06, size * 0.12, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+			break;
+		case 1: // 夕日と波
+			g.beginPath(); g.arc(r, r + size * 0.04, size * 0.18, Math.PI, 0); g.fill();
+			for (let i = 0; i < 3; i++) {
+				g.beginPath();
+				g.moveTo(r - size * 0.3, r + size * (0.12 + i * 0.09));
+				g.bezierCurveTo(r - size * 0.1, r + size * (0.07 + i * 0.09), r + size * 0.1, r + size * (0.17 + i * 0.09), r + size * 0.3, r + size * (0.12 + i * 0.09));
+				g.stroke();
+			}
+			break;
+		case 2: // 葉
+			g.beginPath();
+			g.moveTo(r - size * 0.2, r + size * 0.2);
+			g.quadraticCurveTo(r - size * 0.2, r - size * 0.22, r + size * 0.22, r - size * 0.22);
+			g.quadraticCurveTo(r + size * 0.22, r + size * 0.2, r - size * 0.2, r + size * 0.2);
+			g.fill();
+			g.strokeStyle = `hsl(${person.hue} 55% 40%)`;
+			g.beginPath(); g.moveTo(r - size * 0.16, r + size * 0.16); g.lineTo(r + size * 0.14, r - size * 0.14); g.stroke();
+			break;
+		default: // ねこ
+			g.beginPath();
+			g.moveTo(r - size * 0.22, r - size * 0.02);
+			g.lineTo(r - size * 0.17, r - size * 0.26);
+			g.lineTo(r - size * 0.04, r - size * 0.12);
+			g.lineTo(r + size * 0.04, r - size * 0.12);
+			g.lineTo(r + size * 0.17, r - size * 0.26);
+			g.lineTo(r + size * 0.22, r - size * 0.02);
+			g.arc(r, r + size * 0.02, size * 0.22, 0, Math.PI);
+			g.closePath();
+			g.fill();
+			g.fillStyle = `hsl(${person.hue} 50% 30%)`;
+			g.beginPath(); g.arc(r - size * 0.08, r, size * 0.025, 0, Math.PI * 2); g.fill();
+			g.beginPath(); g.arc(r + size * 0.08, r, size * 0.025, 0, Math.PI * 2); g.fill();
+	}
+	// ガラスの球のような光沢
+	const hl = g.createRadialGradient(r * 0.7, r * 0.5, 0, r * 0.7, r * 0.5, r * 0.9);
+	hl.addColorStop(0, 'rgba(255,255,255,.35)');
+	hl.addColorStop(1, 'rgba(255,255,255,0)');
+	g.fillStyle = hl;
+	g.fillRect(0, 0, size, size);
+	g.restore();
+	// 縁
+	g.beginPath();
+	g.arc(r, r, r - 6, 0, Math.PI * 2);
+	g.lineWidth = 7;
+	g.strokeStyle = 'rgba(255,240,220,.85)';
+	g.stroke();
+	return c;
+}
+
+function emojiTexture(ch) {
+	const c = document.createElement('canvas');
+	c.width = c.height = 128;
+	const g = c.getContext('2d');
+	g.font = '96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+	g.textAlign = 'center';
+	g.textBaseline = 'middle';
+	g.fillText(ch, 64, 70);
+	const t = new THREE.CanvasTexture(c);
+	t.colorSpace = THREE.SRGBColorSpace;
+	return t;
+}
+
+export function createPresence(scene, { fixedChairs }) {
+	const uDim = uniform(1);
+	const uWarm = uniform(0);
+	const handTex = emojiTexture('👋');
+
+	const slots = SEATS.map((seat, i) => {
+		const fixed = fixedChairs.find(f => f.seat.id === seat.id);
+		let chair;
+		if (fixed) chair = fixed.chair;
+		else {
+			chair = makeChair({ lowBack: seat.lowBack, pillow: i });
+			chair.group.position.set(seat.x, 0, seat.z);
+			chair.group.rotation.y = seatYaw(seat);
+			chair.setGrow(0);
+			scene.add(chair.group);
+		}
+		// 床に広がる光の輪
+		const uRing = uniform(0);
+		const uRingR = uniform(0.2);
+		const ringMat = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+		ringMat.colorNode = mix(color('#9fe8ff'), color('#ffcf8a'), float(0.45)).mul(2.2);
+		ringMat.opacityNode = Fn(() => {
+			const d = length(uv().sub(0.5)).mul(2);
+			const band = smoothstep(0.1, 0.0, abs(d.sub(uRingR))).mul(0.9).add(smoothstep(uRingR, 0.0, d).mul(0.18));
+			return clamp(band, 0, 1).mul(uRing);
+		})();
+		const ring = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), ringMat);
+		ring.rotation.x = -Math.PI / 2;
+		ring.position.set(seat.x, 0.03, seat.z);
+		ring.renderOrder = 2;
+		ring.visible = false;
+		scene.add(ring);
+
+		// アイコン
+		const uAlpha = uniform(0);
+		const uMuted = uniform(0);
+		const avMat = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
+		const avCanvas = document.createElement('canvas');
+		avCanvas.width = avCanvas.height = 256;
+		const avTex = new THREE.CanvasTexture(avCanvas);
+		avTex.colorSpace = THREE.SRGBColorSpace;
+		const tex = texture(avTex);
+		avMat.colorNode = Fn(() => {
+			// 夜は火の色にほんのり染まり、景色より明るくなりすぎないように
+			const c = tex.rgb.mul(uDim).mul(mix(vec3(1, 1, 1), vec3(1.12, 0.9, 0.72), uWarm));
+			return mix(c, vec3(c.dot(vec3(0.3, 0.59, 0.11))), uMuted.mul(0.7));
+		})();
+		avMat.opacityNode = tex.a.mul(uAlpha).mul(mix(float(1), float(0.4), uMuted));
+		const avatar = new THREE.Sprite(avMat);
+		avatar.scale.setScalar(AVATAR_SIZE);
+		avatar.renderOrder = 10;
+		avatar.visible = false;
+		avatar.userData.seatIndex = i;
+		scene.add(avatar);
+
+		// 手の絵
+		const handMat = new THREE.SpriteNodeMaterial({ map: handTex, transparent: true, depthWrite: false });
+		const uHand = uniform(0);
+		handMat.opacityNode = texture(handTex).a.mul(uHand);
+		const hand = new THREE.Sprite(handMat);
+		hand.scale.setScalar(0.18);
+		hand.renderOrder = 11;
+		hand.visible = false;
+		scene.add(hand);
+
+		const seatWorld = chair.seatTop.clone().applyMatrix4(new THREE.Matrix4().makeRotationY(seatYaw(seat))).add(new THREE.Vector3(seat.x, 0, seat.z));
+		return {
+			seat, chair, fixed: !!fixed, ring, uRing, uRingR, avatar, avMat, avTex, avCanvas, uAlpha, uMuted, hand, uHand,
+			seatWorld, state: 'empty', t: 0, waveT: -1, phase: Math.random() * 6, person: null,
+		};
+	});
+
+	const tmp = new THREE.Vector3();
+
+	return {
+		/** 来る・帰る途中の席がある（椅子が伸び縮みして、影の形が変わっている） */
+		get moving() { return slots.some(s => s.state === 'arriving' || s.state === 'leaving'); },
+		/** 押せるアイコン */
+		get pickTargets() {
+			return slots.filter(s => s.state === 'here' || s.state === 'arriving').map(s => s.avatar);
+		},
+		join(person, index) {
+			const s = slots[index];
+			s.person = person;
+			drawAvatar(person, 256, s.avCanvas);
+			s.avTex.needsUpdate = true;
+			s.state = 'arriving';
+			s.t = 0;
+			s.uMuted.value = 0;
+		},
+		leave(index) {
+			const s = slots[index];
+			if (s.state === 'empty') return;
+			s.state = 'leaving';
+			s.t = ARRIVE_MS;
+		},
+		wave(index) {
+			const s = slots[index];
+			if (s.state === 'here') s.waveT = 0;
+		},
+		setMuted(index, muted) {
+			slots[index].uMuted.value = muted ? 1 : 0;
+		},
+		personAt(index) {
+			return slots[index].person;
+		},
+		/** ふきだしを出す位置（アイコンの頭の上、世界の座標） */
+		anchor(index, out) {
+			const s = slots[index];
+			return out.copy(s.avatar.position).add(tmp.set(0, AVATAR_SIZE * 0.62, 0));
+		},
+		isVisible(index) {
+			const s = slots[index];
+			return s.state === 'here' || s.state === 'arriving';
+		},
+		update(dtMs, ctx) {
+			const night = 1 - ctx.sky.capsuleDay;
+			uDim.value = 0.62 + 0.38 * ctx.sky.capsuleDay + 0.12 * night * (ctx.sky.fireGlow ?? 0);
+			uWarm.value = night * 0.6;
+			for (const s of slots) {
+				if (s.state === 'empty') continue;
+				if (s.state === 'arriving') {
+					s.t += dtMs;
+					if (s.t >= ARRIVE_MS) {
+						s.t = ARRIVE_MS;
+						s.state = 'here';
+					}
+				} else if (s.state === 'leaving') {
+					s.t -= dtMs;
+					if (s.t <= 0) {
+						s.t = 0;
+						s.state = 'empty';
+						s.person = null;
+					}
+				}
+				const t = s.t / ARRIVE_MS;
+				// 光の輪 → 椅子 → アイコンの順に
+				const ringP = seg(t, 0, 0.45);
+				s.uRingR.value = 0.15 + 0.75 * ringP;
+				s.uRing.value = Math.sin(Math.min(1, t / 0.75) * Math.PI) * 0.9;
+				s.ring.visible = s.uRing.value > 0.01;
+				if (!s.fixed) s.chair.setGrow(seg(t, 0.12, 0.7));
+				const av = seg(t, 0.5, 1);
+				s.uAlpha.value = av;
+				s.avatar.visible = av > 0.001;
+				const bob = Math.sin(ctx.timeSec * 1.05 + s.phase) * 0.008;
+				s.avatar.position.copy(s.seatWorld).add(tmp.set(0, AVATAR_SIZE * 0.5 + 0.01 + (1 - av) * 0.22 + bob, 0));
+				s.avatar.scale.setScalar(AVATAR_SIZE * (0.7 + 0.3 * av));
+				// 手を振る
+				if (s.waveT >= 0) {
+					s.waveT += dtMs;
+					const w = s.waveT / 1600;
+					s.avMat.rotation = Math.sin(w * Math.PI * 2 * 2.5) * 0.22 * (1 - w);
+					s.hand.visible = true;
+					s.uHand.value = Math.sin(Math.min(1, w) * Math.PI);
+					s.hand.position.copy(s.avatar.position).add(tmp.set(0.16, 0.16 + w * 0.22, 0));
+					s.hand.material.rotation = Math.sin(w * Math.PI * 2 * 3) * 0.35;
+					if (w >= 1) {
+						s.waveT = -1;
+						s.avMat.rotation = 0;
+						s.hand.visible = false;
+					}
+				}
+			}
+		},
+		setQuality() {},
+	};
+}

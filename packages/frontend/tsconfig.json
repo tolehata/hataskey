@@ -58,6 +58,8 @@
 	],
 	"exclude": [
 		"./src/**/*.stories.ts",
+		// モックから移したテスト（Hataskey UI V）は型を付けずに移したので、型の検査から外す
+		"./src/ui/virtual/**/__tests__/**",
 		"./test/e2e/**"
 	]
 }
