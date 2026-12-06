@@ -142,13 +142,13 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		active: currentPage.value?.route.name === 'theme',
 	}, {
 		icon: 'ti ti-mood-happy',
-		hatakyuAsset: 'heartHands',
+		hatakyuAsset: 'choosingEmoji',
 		text: i18n.ts.emojiPalette,
 		to: '/settings/emoji-palette',
 		active: currentPage.value?.route.name === 'emoji-palette',
 	}, {
 		icon: 'ti ti-music',
-		hatakyuAsset: 'chatting',
+		hatakyuAsset: 'listeningMusic',
 		text: i18n.ts.sounds,
 		to: '/settings/sounds',
 		active: currentPage.value?.route.name === 'sounds',

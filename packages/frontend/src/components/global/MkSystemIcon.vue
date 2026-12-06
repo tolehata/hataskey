@@ -55,7 +55,8 @@ const HATAKYU_BY_TYPE = {
 	question: 'questioning',
 	success: 'treasureFound',
 	warn: 'surprised',
-	error: 'overwhelmed',
+	// 2026-12-02: 第2弾アセットの「顔がバツ」へ。従来の記号が ✕ なので、意味をそのまま引き継げる
+	error: 'faceCrossed',
 	blocked: 'refusing',
 } as const satisfies Partial<Record<typeof props.type, HatakyuAssetKey>>;
 

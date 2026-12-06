@@ -62,6 +62,8 @@ async function create() {
 	const ticket = await misskeyApi('invite/create');
 	os.alert({
 		type: 'success',
+		// Hataskey fork: 招待コードを配るハタキュ（ハタキュ表示OFFなら従来の success の記号に戻る）
+		hatakyuAsset: 'handingInviteCode',
 		title: i18n.ts.inviteCodeCreated,
 		text: ticket.code,
 	});
