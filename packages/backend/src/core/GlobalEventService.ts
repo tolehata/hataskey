@@ -270,6 +270,29 @@ export interface ReversiGameEventTypes {
 		reaction: string;
 	};
 }
+
+// 旗鯖fork: Hataskey UI V で同じ火を囲む人の集まりへの知らせ（HataUiVPresenceService が送る）。
+export interface HataUiVRoomEventTypes {
+	joined: {
+		roomId: string;
+		user: Packed<'UserLite'>;
+	};
+	left: {
+		roomId: string;
+		userId: MiUser['id'];
+	};
+	waved: {
+		roomId: string;
+		userId: MiUser['id'];
+	};
+}
+
+// 旗鯖fork: Hataskey UI V で、その人の画面すべてへの知らせ。
+export interface HataUiVUserEventTypes {
+	floorRevoked: {
+		userId: MiUser['id'];
+	};
+}
 //#endregion
 
 // 辞書(interface or type)から{ type, body }ユニオンを定義
@@ -405,6 +428,14 @@ export type GlobalEvents = {
 	reversiGame: {
 		name: `reversiGameStream:${MiReversiGame['id']}`;
 		payload: EventTypesToEventPayload<ReversiGameEventTypes>;
+	};
+	hataUiVRoom: {
+		name: `hataUiVRoom:${string}`;
+		payload: EventTypesToEventPayload<HataUiVRoomEventTypes>;
+	};
+	hataUiVUser: {
+		name: `hataUiVUser:${MiUser['id']}`;
+		payload: EventTypesToEventPayload<HataUiVUserEventTypes>;
 	};
 };
 
@@ -549,5 +580,17 @@ export class GlobalEventService {
 
 	public publishReversiGameStream<K extends keyof ReversiGameEventTypes>(gameId: MiReversiGame['id'], type: K, value?: ReversiGameEventTypes[K]): void {
 		this.publish(`reversiGameStream:${gameId}`, type, typeof value === 'undefined' ? null : value);
+	}
+
+	// 旗鯖fork: Hataskey UI V の集まりへの知らせ。送り終わるまで待てるように Promise を返す
+	@bindThis
+	public publishHataUiVRoomStream<K extends keyof HataUiVRoomEventTypes>(roomId: string, type: K, value: HataUiVRoomEventTypes[K]): Promise<number> {
+		return this.publish(`hataUiVRoom:${roomId}`, type, value);
+	}
+
+	// 旗鯖fork: Hataskey UI V で、その人の画面すべてへの知らせ
+	@bindThis
+	public publishHataUiVUserStream<K extends keyof HataUiVUserEventTypes>(userId: MiUser['id'], type: K, value: HataUiVUserEventTypes[K]): Promise<number> {
+		return this.publish(`hataUiVUser:${userId}`, type, value);
 	}
 }

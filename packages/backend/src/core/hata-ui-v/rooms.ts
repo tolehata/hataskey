@@ -22,6 +22,7 @@ export function chooseRoom(
 	rooms: readonly UiVRoom[],
 	floor: UiVFloor,
 	userId: string,
+	// 二人がブロックの関係にあるか。どちら向きのブロックでも真になる対称な判定を渡す（引数の順を問わない）
 	isBlockedPair: (a: string, b: string) => boolean,
 ): { roomId: string | null } {
 	const room = rooms.find((r) =>
