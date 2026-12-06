@@ -28,7 +28,9 @@ import { onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, w
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
-import { DEFAULT_PREFS } from './virtual/logic/prefs.js';
+import { loadPrefs } from './virtual/logic/prefs.js';
+import { startFloor } from './virtual/logic/floors.js';
+import { vStorage } from './virtual/data/prefs.js';
 import { V_ACTIONS, V_WORLD, createVActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
@@ -38,6 +40,7 @@ import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
+import { $i } from '@/i.js';
 
 // ── 景色と、部品どうしの呼び合いの口（ずっと同じ物を配る。中身は各部品が registerActions で入れる） ──
 const world = createWorld();
@@ -71,9 +74,12 @@ provideMetadataReceiver((metadataGetter) => {
 provideReactiveMetadata(pageMetadata);
 
 // ── 起動 ──
-/** 端末に覚えたメニューの選択と、最後にいた階。Task 10 で vStorage の loadPrefs と startFloor につなぐ（それまでは既定の値と 1F） */
+/** 端末に覚えたメニューの選択（vStorage）と、始める階。最後にいた階は 2F に入れるロールがあるときだけ 2F（なければ 1F から） */
 function loadBootPrefs(): { prefs: VPrefs; floor: VFloor } {
-	return { prefs: DEFAULT_PREFS, floor: 1 };
+	// loadPrefs は normalize 済み（形は VPrefs と同じ。JS の推論が緩いので型だけ合わせる）
+	const prefs = loadPrefs(vStorage) as VPrefs;
+	const upperRole = !!$i?.policies.canUseHatabonfireUpperFloor;
+	return { prefs, floor: startFloor(prefs.floor, { upperRole }) };
 }
 
 /**
@@ -102,7 +108,7 @@ async function start() {
 	const capsuleLayer = capsulesEl.value;
 	if (disposed || !canvas || !css3d || !capsuleLayer) return;
 	// 失敗しても投げない（rendererFailed で知らせる）
-	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, lowSpecRecheck });
+	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, storage: vStorage, lowSpecRecheck });
 }
 
 onMounted(() => {

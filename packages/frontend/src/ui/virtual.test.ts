@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
 	injected: null as { world: unknown; actions: unknown } | null,
 	receiver: null as ((getter: () => PageMetadata) => void) | null,
 	metadata: null as Ref<PageMetadata | null> | null,
+	me: { policies: { canUseHatabonfireUpperFloor: false } } as { policies: { canUseHatabonfireUpperFloor: boolean } } | null,
 }));
 
 // 景色は描き手を立ち上げずに、知らせの入れ物だけを持つ偽物にする
@@ -49,6 +50,7 @@ vi.mock('./virtual/world.js', async () => {
 		},
 	};
 });
+vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
 vi.mock('@/components/MkUISetup.vue', () => ({ default: { name: 'MkUISetupStub', render: () => null } }));
 vi.mock('@@/js/config.js', async importOriginal => ({ ...await importOriginal<typeof import('@@/js/config.js')>(), instanceName: 'Test instance' }));
@@ -104,6 +106,8 @@ beforeEach(() => {
 	mocks.receiver = null;
 	mocks.metadata = null;
 	mocks.popup.mockClear();
+	mocks.me = { policies: { canUseHatabonfireUpperFloor: false } };
+	window.localStorage.clear();
 });
 afterEach(() => {
 	unmount();
@@ -231,6 +235,9 @@ describe('Hataskey UI V の入口', () => {
 		expect(host.querySelector('#v-chrome')).not.toBeNull();
 		expect(o.prefs).toEqual(DEFAULT_PREFS);
 		expect(o.floor).toBe(1);
+		// 画質・低スペックの覚えも端末に（hataUiV: の頭が付く）
+		o.storage.setItem('k', '1');
+		expect(window.localStorage.getItem('hataUiV:k')).toBe('1');
 		// 前に低スペックの警告を出した端末か（Task 31 が埋める。今は出していない）
 		expect(o.lowSpecRecheck).toBe(false);
 		expect(mocks.injected?.world).toBe(world);
@@ -239,6 +246,31 @@ describe('Hataskey UI V の入口', () => {
 		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
 		unmount();
 		expect(world.dispose).toHaveBeenCalledTimes(1);
+	});
+
+	test('端末に覚えた階は、2F に入れるロールがあるときだけ 2F で始める（なければ 1F）', async () => {
+		window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 2, sound: false }));
+		mocks.me = { policies: { canUseHatabonfireUpperFloor: true } };
+		let world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		expect(world.start.mock.calls[0][0].floor).toBe(2);
+		// 選択も端末から読む
+		expect(world.start.mock.calls[0][0].prefs.sound).toBe(false);
+		unmount();
+		host.remove();
+
+		mocks.me = { policies: { canUseHatabonfireUpperFloor: false } };
+		world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		expect(world.start.mock.calls[0][0].floor).toBe(1);
+		unmount();
+		host.remove();
+
+		// ログインしていない（ロール不明）ときも 1F
+		mocks.me = null;
+		world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		expect(world.start.mock.calls[0][0].floor).toBe(1);
 	});
 
 	test('ページの見出しを受け取り、ホームではサーバーの名前に戻す（UI S と同じ）', async () => {
