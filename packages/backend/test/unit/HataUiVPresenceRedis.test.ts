@@ -91,6 +91,11 @@ describe.skipIf(!socket)('Hataskey UI V presence against isolated Redis', () => 
 		vi.setSystemTime(T0 + 61_000);
 		await step('join a 2F again', () => f.service.join(user('a'), 'a3', { floor: 2, hidden: false }));
 		await step('revoke a', () => f.service.revokeUpper('a'));
+		// 座ったあとのブロック。同じ集まりの二人は、ブロックした側が別の集まりへ移る
+		await step('join p and q', async () => [await f.service.join(user('p'), 'p1', { floor: 1, hidden: false }), await f.service.join(user('q'), 'q1', { floor: 1, hidden: false })]);
+		f.blocks.push(['p', 'q']);
+		await step('separate p from q', () => f.service.separateBlockedPair('p', 'q'));
+		await step('place of p, q after separate', () => placeOf('p', 'q'));
 		await step('remove b', () => f.service.removeUser('b'));
 		await step('final places', places);
 		await step('final place of a, b', () => placeOf('a', 'b'));

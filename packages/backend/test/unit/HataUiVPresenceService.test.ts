@@ -330,3 +330,90 @@ test('listUiVHiddenUserIds lists users whose latest screen is hidden (latest joi
 	await f.service.leave('h', 'h1');
 	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['y']));
 });
+
+test('blocking someone you already sit with moves the blocker to another room', async () => {
+	const f = fixture();
+	const a = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	await f.service.join(user('b'), 'b1', { floor: 1, hidden: false });
+	const before = f.published.length;
+
+	f.blocks.push(['a', 'b']); // a が b をブロックした
+	f.internal('blockingCreated', { blockerId: 'a', blockeeId: 'b' });
+	await flush();
+
+	const place = await f.service.getPlace('a');
+	expect(place?.roomId).not.toBe(a.roomId);
+	expect(place?.hidden).toBe(false);
+	const sent = f.published.slice(before);
+	expect(sent).toEqual([
+		{ channel: `hataUiVRoom:${a.roomId}`, type: 'left', body: { roomId: a.roomId, userId: 'a' } },
+		{ channel: `hataUiVRoom:${place?.roomId}`, type: 'joined', body: { roomId: place?.roomId, user: lite('a') } },
+	]);
+	// される人は動かず、何も知らされない
+	expect((await f.service.getPlace('b'))?.roomId).toBe(a.roomId);
+	// 後の ping・leave でも新しい集まりのまま、元の集まりに戻らない
+	await f.service.ping('a', 'a1');
+	await f.service.leave('a', 'a1');
+	expect(f.of('left').at(-1)?.body).toEqual({ roomId: place?.roomId, userId: 'a' });
+	expect([...(await f.service.listUiVPlaces()).keys()]).toEqual(['b']);
+});
+
+test('blocking works even when the block cache has not caught up', async () => {
+	const f = fixture();
+	const a = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	await f.service.join(user('b'), 'b1', { floor: 1, hidden: false });
+	f.internal('blockingCreated', { blockerId: 'a', blockeeId: 'b' }); // blocks は空のまま
+	await flush();
+	expect((await f.service.getPlace('a'))?.roomId).not.toBe(a.roomId);
+});
+
+test('blocking someone in another room does nothing', async () => {
+	const f = fixture();
+	const a = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	f.blocks.push(['c', 'a']);
+	const c = await f.service.join(user('c'), 'c1', { floor: 1, hidden: false });
+	expect(c.roomId).not.toBe(a.roomId);
+	const before = f.published.length;
+	f.blocks.push(['a', 'c']);
+	f.internal('blockingCreated', { blockerId: 'a', blockeeId: 'c' });
+	await flush();
+	expect(f.published.length).toBe(before);
+	expect((await f.service.getPlace('a'))?.roomId).toBe(a.roomId);
+});
+
+test('blocking does nothing when either side only watches or is on another floor', async () => {
+	const f = fixture();
+	f.upper.add('u');
+	const a = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	await f.service.join(user('h'), 'h1', { floor: 1, hidden: true });
+	await f.service.join(user('u'), 'u1', { floor: 2, hidden: false });
+	const before = f.published.length;
+	for (const [blockerId, blockeeId] of [['a', 'h'], ['h', 'a'], ['a', 'u'], ['u', 'a']]) {
+		f.internal('blockingCreated', { blockerId, blockeeId });
+	}
+	await flush();
+	expect(f.published.length).toBe(before);
+	expect((await f.service.getPlace('a'))?.roomId).toBe(a.roomId);
+	expect((await f.service.getPlace('h'))?.roomId).toBe(a.roomId);
+});
+
+test('the new room never holds someone else in a block relation, and blockingDeleted does nothing', async () => {
+	const f = fixture();
+	const a = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	await f.service.join(user('b'), 'b1', { floor: 1, hidden: false });
+	// a と c は別の集まり（c は a をブロックしている）。a が b をブロックすると、a は c の集まりには入れない
+	f.blocks.push(['c', 'a']);
+	const c = await f.service.join(user('c'), 'c1', { floor: 1, hidden: false });
+	expect(c.roomId).not.toBe(a.roomId);
+	f.blocks.push(['a', 'b']);
+	f.internal('blockingCreated', { blockerId: 'a', blockeeId: 'b' });
+	await flush();
+	const roomA = (await f.service.getPlace('a'))?.roomId;
+	expect(roomA).not.toBe(a.roomId);
+	expect(roomA).not.toBe(c.roomId);
+
+	const before = f.published.length;
+	f.internal('blockingDeleted', { blockerId: 'a', blockeeId: 'b' });
+	await flush();
+	expect(f.published.length).toBe(before);
+});

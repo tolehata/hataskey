@@ -299,6 +299,30 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 		});
 	}
 
+	/**
+	 * 座ったあとに blocker が blockee をブロックしたとき、二人が同じ集まりに座っていれば blocker を別の集まりへ移す。
+	 * blockee には何も起きない（ブロックに気づかせない）。見るだけ・姿を見せない・別の集まり・別の階なら何もしない。
+	 */
+	@bindThis
+	public async separateBlockedPair(blockerId: string, blockeeId: string): Promise<void> {
+		// キャッシュがまだ新しいブロックを知らなくても、この二人は分ける
+		const base = await this.blockedPairOf(blockerId);
+		const isBlockedPair: BlockedPair = (a, b) => (a === blockerId && b === blockeeId) || (a === blockeeId && b === blockerId) || base(a, b);
+		await this.store.withLock(async () => {
+			const d = await this.load(blockerId);
+			const seat = d.seat;
+			const active = d.active;
+			if (seat == null || active == null || active.hidden || !seat.members.includes(blockeeId)) return;
+			const roomId = chooseRoom([...d.rooms.values()], seat.floor, blockerId, isBlockedPair).roomId
+				?? d.createRoom(this.idService.gen(Date.now()), seat.floor, await this.store.nextOrder()).id;
+			// 勝っている画面の roomId も移す（getPlace・あとの ping や leave・settle が元の集まりに戻さないように）
+			d.putSession({ ...active, roomId });
+			d.stand(seat.id);
+			d.sit(roomId);
+			await this.save(d);
+		});
+	}
+
 	/** 凍結・削除された人を、期限を待たずにすべての画面ごと外す。 */
 	@bindThis
 	public async removeUser(userId: string): Promise<void> {
@@ -437,6 +461,10 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 		if ((type === 'userChangeSuspendedState' && body.isSuspended) || (type === 'userChangeDeletedState' && body.isDeleted)) {
 			this.removeUser(body.id).catch(err => {
 				this.logger.warn(`failed to remove ${body.id} from Hataskey UI V: ${String(err)}`);
+			});
+		} else if (type === 'blockingCreated') {
+			this.separateBlockedPair(body.blockerId, body.blockeeId).catch(err => {
+				this.logger.warn(`failed to separate ${body.blockerId} from ${body.blockeeId} in Hataskey UI V: ${String(err)}`);
 			});
 		}
 	}
