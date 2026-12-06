@@ -9,9 +9,13 @@ import assert from 'node:assert/strict';
 import { statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SOUNDS, SOUND_VERSION, TOTAL_BYTES } from '../sound-manifest.js';
+import { SOUNDS, SOUND_VERSION, TOTAL_BYTES, SOUND_BASE } from '../sound-manifest.js';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+// 配る音のファイルの置き場所（packages/frontend/assets/ui-v/sounds/）
+const soundsDir = join(dirname(fileURLToPath(import.meta.url)), '../../../../../assets/ui-v/sounds');
+
+// マニフェストの全部の音の住所を集める
+const allSoundUrls = () => SOUNDS.map(s => SOUND_BASE + s.file);
 const LOOP_IDS = ['fire-a', 'fire-b', 'wave', 'rain-light', 'rain-heavy', 'wind', 'dawn', 'morning', 'day-spring', 'day-autumn', 'night', 'night-crickets', 'midnight'];
 // 元が 93 秒より短いので、元の長さのまま使うループと、その元の長さ（秒）
 const SHORT_SOURCES = { 'fire-a': 76.07, 'fire-b': 79.14, 'rain-light': 31.24, 'night-crickets': 66.5 };
@@ -50,9 +54,15 @@ test('there are 10 to 16 pops and 5 to 8 gull calls, and short sounds do not loo
 	for (const id of ['horn', 'frog', 'insect-a', 'insect-b']) assert.ok(SOUNDS.some(s => s.id === id), id);
 });
 
-// Task 2 で音のファイルを移したら戻す
-test.skip('every listed file is in the mock and has the listed size', () => {
-	for (const s of SOUNDS) assert.equal(statSync(join(root, s.file)).size, s.bytes, s.file);
+test('every listed file is in the mock and has the listed size', () => {
+	for (const s of SOUNDS) assert.equal(statSync(join(soundsDir, s.file)).size, s.bytes, s.file);
+});
+
+test('every sound is served from client-assets', () => {
+	const urls = allSoundUrls();
+	assert.equal(urls.length, SOUNDS.length);
+	assert.equal(urls.length, 38);
+	for (const u of urls) assert.ok(u.startsWith('/client-assets/ui-v/sounds/'), u);
 });
 
 test('the version is eight hex digits', () => {

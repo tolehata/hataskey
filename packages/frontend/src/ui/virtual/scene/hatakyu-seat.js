@@ -88,7 +88,7 @@ export function createHatakyuSeat(scene, { fireLight, loadImage }) {
 	let checkIn = 0;
 
 	function load() {
-		loading ??= Promise.all(HATAKYU_POSES.map(p => loadImage(`assets/mascot/hatakyu-${p}.png`))).then(imgs => art.setArt(imgs));
+		loading ??= Promise.all(HATAKYU_POSES.map(p => loadImage(`/client-assets/hatakyu/${p}.png`))).then(imgs => art.setArt(imgs));
 		return loading;
 	}
 	const poseIndex = name => HATAKYU_POSES.indexOf(name);
