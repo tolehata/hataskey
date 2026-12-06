@@ -29,8 +29,9 @@ export function loadAvatarImage(person: Pick<VPerson, 'avatarUrl'>): Promise<HTM
 			img.addEventListener('load', () => done(img));
 			img.addEventListener('error', () => done(null));
 			timer = window.setTimeout(() => done(null), AVATAR_LOAD_TIMEOUT_MS);
-			// mustOrigin：外の画像サーバーではなく、この鯖のプロキシ（同じオリジン）から
-			img.src = getProxiedImageUrl(avatarUrl, 'avatar', true);
+			// mustOrigin：外の画像サーバーではなく、この鯖のプロキシ（同じオリジン）から。noFallback：fallback=1 が付くと、読めない絵にも
+			// サーバーが代わりの絵を 200 で返し、error が起きず作った顔に戻れない
+			img.src = getProxiedImageUrl(avatarUrl, 'avatar', true, true);
 		} catch {
 			resolve(null);
 		}

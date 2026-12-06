@@ -43,7 +43,7 @@ describe('loadAvatarImage', () => {
 	test('同じオリジンのプロキシの住所で、crossOrigin=anonymous で読み、load で絵を返す', async () => {
 		const p = loadAvatarImage(person());
 		const img = FakeImage.all[0]!;
-		expect(mocks.proxied).toHaveBeenCalledWith('https://remote.example/a.png', 'avatar', true);
+		expect(mocks.proxied).toHaveBeenCalledWith('https://remote.example/a.png', 'avatar', true, true);
 		expect(img.src).toBe('https://local.example/proxy/avatar.webp?url=https%3A%2F%2Fremote.example%2Fa.png');
 		expect(img.crossOrigin).toBe('anonymous');
 		img.fire('load');
