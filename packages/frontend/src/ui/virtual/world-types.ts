@@ -21,6 +21,8 @@ export type VPerson = {
 	hue: number;
 	/** 作った顔の形（0 顔・1 夕日と波・2 葉・3 ねこ。scene/presence.js の drawAvatar の switch と同じ数） */
 	motif: number;
+	/** 本人のアバターの絵（読めたとき。Vue が data/avatar.ts で読んで渡す。無ければ作った顔を描く） */
+	image?: HTMLImageElement | null;
 };
 
 /** 火から立ちのぼる投稿（Vue が本物の投稿を絞り込んでから渡す）。mine は自分の投稿（待たずにすぐ上がる） */

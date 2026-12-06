@@ -32,12 +32,14 @@ import { loadPrefs } from './virtual/logic/prefs.js';
 import { startFloor } from './virtual/logic/floors.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { initialHidden, usePresence } from './virtual/data/presence.js';
+import { loadAvatarImage } from './virtual/data/avatar.js';
+import { loadMascotArt } from './virtual/data/mascot.js';
 import { Throttle } from './virtual/logic/presence.js';
 import { V_ACTIONS, V_WORLD, createVActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
 import type { PageMetadata } from '@/page.js';
-import type { VFloor, VPrefs, VWorldEvents } from './virtual/world-types.js';
+import type { VFloor, VPerson, VPrefs, VWorldEvents } from './virtual/world-types.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
@@ -101,7 +103,7 @@ const failure = shallowRef<VWorldEvents['rendererFailed'] | null>(null);
 world.events.on('rendererFailed', f => { failure.value = f; });
 
 // ── 一緒に火を囲む人（設計 6.7） ──
-// ストリームの集まりの人を、景色の椅子（setPeople）に渡す。顔の絵は Task 12 が足す（今は avatarUrl をそのまま渡す）。
+// ストリームの集まりの人を、景色の椅子（setPeople）に渡す。顔の絵は loadAvatarImage で読み、届いたら image を付けてもう一度渡す（読めない人は作った顔のまま）。
 // ミュートの一覧は起動のときに読む（本体と同じ utility/muted-users.ts。mute/list を 100 件ずつ 500 件まで。
 // 読めなければ空のまま）。一覧は反応する値なので、届いたら・あとでミュートを変えたら others が作り直される。
 /** この画面の居場所の階と「姿を見せずに過ごす」（最初は hideOnlineStatus から。保存しない）。変えるのは操作盤・メニューの課題 */
@@ -112,12 +114,37 @@ if ($i) void fetchMutedUsers();
 if (presence) {
 	/** 最後に人を渡した階。集まりの階が変わったら（階を移った・2F に入れなくなった）、前の階の椅子を空ける */
 	let peopleFloor: VFloor | null = null;
-	watch([presence.others, presence.roomFloor], ([others, floor]) => {
+	/** 読んだ（読んでいる）顔の絵。人の id ごとに、読んだときの avatarUrl と一緒に覚える（同じものは読み直さない） */
+	const avatars = new Map<string, { url: string | null; image: HTMLImageElement | null }>();
+
+	/** いまの人の並びに、読めた顔の絵を付けて景色に渡す。いなくなった人の分は捨てる */
+	function publishPeople() {
+		const floor = presence!.roomFloor.value;
 		if (floor == null) return;
+		const others = presence!.others.value;
+		const ids = new Set(others.map(p => p.id));
+		for (const id of avatars.keys()) if (!ids.has(id)) avatars.delete(id);
+		const next: VPerson[] = others.map(p => {
+			let entry = avatars.get(p.id);
+			if (entry == null || entry.url !== p.avatarUrl) {
+				const mine = { url: p.avatarUrl, image: null as HTMLImageElement | null };
+				entry = mine;
+				avatars.set(p.id, mine);
+				loadAvatarImage(p).then(image => {
+					// 読んでいる間に帰った・絵が替わった・画面を閉じたなら、使わない
+					if (disposed || image == null || avatars.get(p.id) !== mine) return;
+					mine.image = image;
+					publishPeople();
+				}).catch(() => {});
+			}
+			return entry.image ? { ...p, image: entry.image } : p;
+		});
 		if (peopleFloor != null && peopleFloor !== floor) world.setPeople(peopleFloor, []);
 		peopleFloor = floor;
-		world.setPeople(floor, others);
-	});
+		world.setPeople(floor, next);
+	}
+
+	watch([presence.others, presence.roomFloor], publishPeople);
 	presence.waves.on('waved', ({ userId }) => world.wave(userId));
 }
 
@@ -140,6 +167,8 @@ async function start() {
 	const capsuleLayer = capsulesEl.value;
 	if (disposed || !canvas || !css3d || !capsuleLayer) return;
 	// 失敗しても投げない（rendererFailed で知らせる）
+	// マスコットの立ち絵（使えない人・決めていない人・読めないときは null で椅子を出さない）。景色の起動を待たせない
+	void loadMascotArt().catch(() => null).then(art => { if (!disposed) world.setMascot(art); });
 	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, storage: vStorage, lowSpecRecheck });
 }
 

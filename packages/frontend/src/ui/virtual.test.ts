@@ -27,6 +27,7 @@ type FakeWorld = {
 	dispose: ReturnType<typeof vi.fn>;
 	goToPage: ReturnType<typeof vi.fn>;
 	setPeople: ReturnType<typeof vi.fn>;
+	setMascot: ReturnType<typeof vi.fn>;
 	wave: ReturnType<typeof vi.fn>;
 };
 
@@ -42,6 +43,8 @@ const mocks = vi.hoisted(() => ({
 	stream: null as FakeStream | null,
 	useStream: vi.fn(),
 	api: vi.fn(),
+	loadAvatar: vi.fn(),
+	loadMascotArt: vi.fn(),
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -84,6 +87,7 @@ vi.mock('./virtual/world.js', async () => {
 				dispose: vi.fn(),
 				goToPage: vi.fn(() => true),
 				setPeople: vi.fn(),
+				setMascot: vi.fn(),
 				wave: vi.fn(),
 			};
 			mocks.world = world;
@@ -93,6 +97,8 @@ vi.mock('./virtual/world.js', async () => {
 });
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
 vi.mock('@/stream.js', () => ({ useStream: mocks.useStream }));
+vi.mock('./virtual/data/avatar.js', () => ({ loadAvatarImage: mocks.loadAvatar }));
+vi.mock('./virtual/data/mascot.js', () => ({ loadMascotArt: mocks.loadMascotArt }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
 vi.mock('@/components/MkUISetup.vue', () => ({ default: { name: 'MkUISetupStub', render: () => null } }));
@@ -156,6 +162,8 @@ beforeEach(() => {
 	mocks.stream = stream;
 	mocks.useStream.mockReset().mockImplementation(() => mocks.stream);
 	mocks.api.mockReset().mockResolvedValue([]);
+	mocks.loadAvatar.mockReset().mockResolvedValue(null);
+	mocks.loadMascotArt.mockReset().mockResolvedValue(null);
 	invalidateMutedUsers();
 	window.localStorage.clear();
 });
@@ -352,6 +360,54 @@ function presenceChannel(): FakeChannel {
 	const list = stream.channels.filter(c => c.channel === 'hataUiVPresence');
 	return list[list.length - 1];
 }
+
+describe('椅子の顔の絵とマスコット', () => {
+	const img = (name: string) => ({ name }) as unknown as HTMLImageElement;
+
+	test('起動のとき、マスコットの立ち絵を読んで setMascot に渡す（読めなければ null）', async () => {
+		const art = [img('wave')];
+		mocks.loadMascotArt.mockResolvedValue(art);
+		const world = mount();
+		await vi.waitFor(() => expect(world.setMascot).toHaveBeenCalledExactlyOnceWith(art));
+		unmount();
+		mocks.loadMascotArt.mockRejectedValue(new Error('x'));
+		const world2 = mount();
+		await vi.waitFor(() => expect(world2.setMascot).toHaveBeenCalledExactlyOnceWith(null));
+	});
+
+	test('届いた人のアバターを読み、絵が届いたら image を付けてもう一度 setPeople する（読めない人は作った顔のまま）', async () => {
+		const a = img('a');
+		mocks.loadAvatar.mockImplementation(async (p: { avatarUrl: string | null }) => p.avatarUrl?.includes('/a.') ? a : null);
+		const world = mount();
+		const ch = presenceChannel();
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a'), user('b')] });
+		await vi.waitFor(() => expect(world.setPeople).toHaveBeenLastCalledWith(1, [
+			expect.objectContaining({ id: 'a', image: a }),
+			expect.not.objectContaining({ image: expect.anything() }),
+		]));
+		expect(world.setPeople.mock.calls[0][1].every((p: { image?: unknown }) => p.image == null)).toBe(true);
+	});
+
+	test('同じ人・同じ avatarUrl は読み直さない。帰った人の分は捨て、また来たら読む。avatarUrl が変われば読み直す', async () => {
+		mocks.loadAvatar.mockResolvedValue(img('x'));
+		mount();
+		const ch = presenceChannel();
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a')] });
+		await nextTick();
+		ch.emit('joined', { user: user('b') });
+		await nextTick();
+		await vi.waitFor(() => expect(mocks.loadAvatar).toHaveBeenCalledTimes(2));
+		ch.emit('left', { userId: 'b' });
+		await nextTick();
+		ch.emit('joined', { user: user('b') });
+		await nextTick();
+		await vi.waitFor(() => expect(mocks.loadAvatar).toHaveBeenCalledTimes(3));
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a', { avatarUrl: 'https://example.test/a2.webp' }), user('b')] });
+		await nextTick();
+		await vi.waitFor(() => expect(mocks.loadAvatar).toHaveBeenCalledTimes(4));
+		expect(mocks.loadAvatar.mock.calls[3][0]).toMatchObject({ id: 'a', avatarUrl: 'https://example.test/a2.webp' });
+	});
+});
 
 describe('一緒に火を囲む人（usePresence と景色のつなぎ）', () => {
 	test('起動の階と hideOnlineStatus で入り、届いた人を集まりの階の setPeople で景色に渡す（ミュートの人は薄く）', async () => {

@@ -76,6 +76,15 @@ export function drawAvatar(person, size = 256, canvas = null) {
 			g.beginPath(); g.arc(r - size * 0.08, r, size * 0.025, 0, Math.PI * 2); g.fill();
 			g.beginPath(); g.arc(r + size * 0.08, r, size * 0.025, 0, Math.PI * 2); g.fill();
 	}
+	// 本物のアバターの絵があれば、同じ丸の中に、短い辺に合わせて真ん中を切り抜いて描く（無ければ上の作った顔のまま）
+	if (person.image) {
+		const im = person.image;
+		const k = size / Math.min(im.naturalWidth || size, im.naturalHeight || size);
+		const w = (im.naturalWidth || size) * k;
+		const h = (im.naturalHeight || size) * k;
+		g.clearRect(0, 0, size, size);
+		g.drawImage(im, (size - w) / 2, (size - h) / 2, w, h);
+	}
 	// ガラスの球のような光沢
 	const hl = g.createRadialGradient(r * 0.7, r * 0.5, 0, r * 0.7, r * 0.5, r * 0.9);
 	hl.addColorStop(0, 'rgba(255,255,255,.35)');
@@ -194,6 +203,14 @@ export function createPresence(scene, { fixedChairs }) {
 			s.state = 'arriving';
 			s.t = 0;
 			s.uMuted.value = 0;
+		},
+		/** 座っている人の顔を描き直す（あとから本物のアバターの絵が届いたとき。来る動きは繰り返さない） */
+		refresh(index, person) {
+			const s = slots[index];
+			if (s.state === 'empty' || s.state === 'leaving') return;
+			s.person = person;
+			drawAvatar(person, 256, s.avCanvas);
+			s.avTex.needsUpdate = true;
 		},
 		leave(index) {
 			const s = slots[index];
