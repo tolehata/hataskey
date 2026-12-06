@@ -292,6 +292,11 @@ export interface HataUiVUserEventTypes {
 	floorRevoked: {
 		userId: MiUser['id'];
 	};
+	// サーバーの内側だけの知らせ（サービス → チャンネル）。connId の画面が別の集まりへ移されたので、join し直させる。クライアントには送らない
+	reseated: {
+		userId: MiUser['id'];
+		connId: string;
+	};
 }
 //#endregion
 

@@ -317,3 +317,31 @@ test('a ping re-reads the policy on 2F and revokes without any event', async () 
 	await a.channel.onMessage('ping', null);
 	await vi.waitFor(() => expect(a.types()).toContain('floorRevoked'));
 });
+
+test('a reseated notice for this screen re-joins: sends the new room, drops the old room and follows the new one', async () => {
+	const { f, connect } = setup();
+	const a = await connect('a');
+	const b = await connect('b');
+	await a.channel.onMessage('join', { floor: 1, hidden: false });
+	await b.channel.onMessage('join', { floor: 1, hidden: false });
+	const old = a.received()[0].body.roomId;
+	f.blocks.push(['a', 'b']);
+	f.internal('blockingCreated', { blockerId: 'a', blockeeId: 'b' });
+	await vi.waitFor(() => expect(a.received().filter(m => m.type === 'room')).toHaveLength(2));
+	const fresh = a.received().filter(m => m.type === 'room')[1].body;
+	expect(fresh.roomId).not.toBe(old);
+	expect(fresh.members.map((m: any) => m.id)).toEqual(['a']); // される人はいない
+	expect(a.subscriber.listenerCount(`hataUiVRoom:${old}`)).toBe(0);
+	expect(a.subscriber.listenerCount(`hataUiVRoom:${fresh.roomId}`)).toBe(1);
+
+	const n = a.received().length;
+	a.subscriber.emit(`hataUiVRoom:${old}`, { type: 'left', body: { roomId: old, userId: 'b' } });
+	expect(a.received()).toHaveLength(n); // 古い集まりの知らせは捨てる
+	a.subscriber.emit(`hataUiVRoom:${fresh.roomId}`, { type: 'joined', body: { roomId: fresh.roomId, user: { id: 'z' } } });
+	expect(a.received().at(-1)).toMatchObject({ type: 'joined' });
+	// 別の画面の reseated には動かない
+	const m = a.received().length;
+	a.subscriber.emit('hataUiVUser:a', { type: 'reseated', body: { userId: 'a', connId: 'other' } });
+	await new Promise(r => setImmediate(r));
+	expect(a.received()).toHaveLength(m);
+});

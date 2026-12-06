@@ -35,6 +35,8 @@ class HataUiVPresenceChannel extends Channel {
 	private onUpper = false;
 	// join の返事（room）を送るまでに届いた集まりの知らせ。room のあとに順に送る
 	private pending: RoomEvent[] | null = null;
+	// この画面の最後の join の求め（別の集まりへ移されたときの join し直しに使う）
+	private lastReq: { floor: 1 | 2; hidden: boolean } | null = null;
 
 	constructor(
 		private presenceService: HataUiVPresenceService,
@@ -91,6 +93,7 @@ class HataUiVPresenceChannel extends Channel {
 
 	private async join(req: { floor: 1 | 2; hidden: boolean }) {
 		if (this.disposed || !this.user) return;
+		this.lastReq = req;
 		let result;
 		try {
 			// 席を書いた直後（人の形を作る前）に集まりを購読し、room を送るまでの知らせはためておく
@@ -155,7 +158,14 @@ class HataUiVPresenceChannel extends Channel {
 
 	@bindThis
 	private onUserEvent(data: UserEvent) {
-		if (this.disposed || data.type !== 'floorRevoked') return;
+		if (this.disposed) return;
+		// ブロックで別の集まりへ移された。同じ階の席に座っているので、join し直すと新しい集まりのまま購読し直し、room を送る
+		if (data.type === 'reseated') {
+			const req = this.lastReq;
+			if (data.body.connId === this.connId && req) void this.run('rejoin', () => this.join(req));
+			return;
+		}
+		if (data.type !== 'floorRevoked') return;
 		// 2F にいない画面は何もしなくてよい
 		if (!this.onUpper) return;
 		this.onUpper = false;

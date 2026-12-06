@@ -37,7 +37,8 @@ export type UiVRoomEvent =
 	| { type: 'joined'; roomId: string; user: Packed<'UserLite'> }
 	| { type: 'left'; roomId: string; userId: string }
 	| { type: 'waved'; roomId: string; userId: string }
-	| { type: 'floorRevoked'; userId: string };
+	| { type: 'floorRevoked'; userId: string }
+	| { type: 'reseated'; userId: string; connId: string };
 
 /** 凍結・削除された人は入れない。 */
 export class UiVJoinDeniedError extends Error {
@@ -316,9 +317,12 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 			const roomId = chooseRoom([...d.rooms.values()], seat.floor, blockerId, isBlockedPair).roomId
 				?? d.createRoom(this.idService.gen(Date.now()), seat.floor, await this.store.nextOrder()).id;
 			// 勝っている画面の roomId も移す（getPlace・あとの ping や leave・settle が元の集まりに戻さないように）
-			d.putSession({ ...active, roomId });
+			// 古い画面（見るだけ）も新しい集まりへ。残すと、勝つ画面を閉じたとき settle が元の集まりへ戻しうる
+			for (const s of d.sessions) if (s.roomId === seat.id) d.putSession({ ...s, roomId });
 			d.stand(seat.id);
 			d.sit(roomId);
+			// 勝っている画面には、新しい集まりを見直させる（チャンネルが join し直す）
+			d.events.push({ type: 'reseated', userId: blockerId, connId: active.connId });
 			await this.save(d);
 		});
 	}
@@ -432,6 +436,9 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 				break;
 			case 'floorRevoked':
 				await this.globalEventService.publishHataUiVUserStream(event.userId, 'floorRevoked', { userId: event.userId });
+				break;
+			case 'reseated':
+				await this.globalEventService.publishHataUiVUserStream(event.userId, 'reseated', { userId: event.userId, connId: event.connId });
 				break;
 		}
 	}

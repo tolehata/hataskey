@@ -348,6 +348,7 @@ test('blocking someone you already sit with moves the blocker to another room', 
 	expect(sent).toEqual([
 		{ channel: `hataUiVRoom:${a.roomId}`, type: 'left', body: { roomId: a.roomId, userId: 'a' } },
 		{ channel: `hataUiVRoom:${place?.roomId}`, type: 'joined', body: { roomId: place?.roomId, user: lite('a') } },
+		{ channel: 'hataUiVUser:a', type: 'reseated', body: { userId: 'a', connId: 'a1' } },
 	]);
 	// される人は動かず、何も知らされない
 	expect((await f.service.getPlace('b'))?.roomId).toBe(a.roomId);
@@ -416,4 +417,22 @@ test('the new room never holds someone else in a block relation, and blockingDel
 	f.internal('blockingDeleted', { blockerId: 'a', blockeeId: 'b' });
 	await flush();
 	expect(f.published.length).toBe(before);
+});
+
+test('older screens of the blocker follow to the new room, so closing the newest one keeps the blocker apart', async () => {
+	const f = fixture();
+	const first = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	await f.service.join(user('a'), 'a2', { floor: 1, hidden: false }); // 新しい画面。a1 は見るだけ
+	await f.service.join(user('b'), 'b1', { floor: 1, hidden: false });
+	f.blocks.push(['a', 'b']);
+	f.internal('blockingCreated', { blockerId: 'a', blockeeId: 'b' });
+	await flush();
+	const moved = (await f.service.getPlace('a'))?.roomId;
+	expect(moved).not.toBe(first.roomId);
+	expect(f.of('reseated')).toEqual([{ channel: 'hataUiVUser:a', type: 'reseated', body: { userId: 'a', connId: 'a2' } }]);
+
+	f.blocks.length = 0; // 別のプロセスのキャッシュが古い場合を真似る
+	await f.service.leave('a', 'a2');
+	expect(await f.service.getPlace('a')).toEqual({ floor: 1, roomId: moved, hidden: false });
+	expect((await f.service.listUiVPlaces()).get('b')?.roomId).toBe(first.roomId);
 });
