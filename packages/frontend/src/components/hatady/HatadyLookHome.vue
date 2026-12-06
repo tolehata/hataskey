@@ -388,6 +388,8 @@ defineExpose({ reload: load });
 .error > button:disabled { opacity: .6; cursor: default; }
 .error > button:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
 .left { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+/* 旗鯖fork(2026-12-04): 左の列の幅で中の並べ方を変える（下の @container hatady-look-left）。スマホは左の列を display: contents で崩すので入れ物にしない */
+.home[data-layout='desktop'] > .left { container: hatady-look-left / inline-size; }
 /* 右の列は行の高さを決めない（左の中身で決まる行の高さいっぱいに伸びる） */
 .home > :not(.left) { height: 0; min-height: 100%; }
 .card { box-sizing: border-box; flex: none; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--hl-line); border-radius: 22px; background: var(--hl-panel); color: var(--hl-text); }
@@ -410,10 +412,10 @@ defineExpose({ reload: load });
 .todoText > b { font-size: 14px; }
 .todoText > span { font-size: 12px; color: var(--hl-sub); }
 .todoAction { flex: none; display: flex; align-items: center; gap: 5px; height: 38px; padding: 0 14px 0 11px; border: 0; border-radius: 999px; background: var(--hl-accent); color: var(--hl-on-accent); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.mid { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr); gap: 14px; }
+.mid { flex: 1 0 auto; display: grid; grid-template-columns: minmax(380px, .95fr) minmax(0, 1.25fr); gap: 14px; }
 .midLeft { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .midLeft > section:last-child { flex: 1 0 auto; }
-.canGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(92px, auto); gap: 10px; }
+.canGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(92px, 1fr); gap: 10px; }
 .can { --hfl-can-line: var(--hl-line2); box-sizing: border-box; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; padding: 16px 16px 14px 18px; border: 1px solid var(--hl-line); border-radius: 18px; background: var(--hl-panel2); color: var(--hl-text); font: inherit; text-align: left; cursor: pointer; }
 .canGlow { background: radial-gradient(130% 110% at 100% 100%, var(--hl-accent-soft), transparent 62%); }
 .canBg { color: var(--hl-accent); }
@@ -493,6 +495,30 @@ defineExpose({ reload: load });
 :is(.ghostButton, .todoAction, .can, .goalAdd, .doneRow):focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
 :global([data-motion='false']) :is(.chevron, .todoWrap, .todo) { transition: none; }
 @media (prefers-reduced-motion: reduce) { :is(.chevron, .todoWrap, .todo) { transition: none; } }
+/* 旗鯖fork(2026-12-04 窓 1000px で見つけた崩れ): キャンバス（1440px）の左の列は 965px。狭い PC ではまん中の2列が縮み、
+   やれることのタイルが 100px（名前が1字ずつ縦に折れる）、軌跡の数字の見出しが「今…」に切れていた。左の列の幅で並べ方を変える：
+   - 894px 未満：やれること・軌跡の列は 380px より狭くしない（軌跡の「今月の記録日」72px が3つ並び、タイルの名前は 本・作品を追加 のほかは1行）。やったことは残り（714px で 320px）
+   - 714px 未満：やれること → 軌跡 → やったこと を1列に積む。タイルは1段に3枚（キャンバスのタイルに近い幅）
+   - タイルの段の高さはそろえる（.canGrid の 1fr。名前が2行のタイルがある段だけ高くならない）
+   - 520px 未満：タイルは1段に2枚／400px 未満：軌跡の見出しを数字の上に／360px 未満：タイルの矢印を外す／290px 未満：タイルは1段に1枚
+   読み上げの順（記録状況・やれること・軌跡・やったこと）は変わらない */
+@container hatady-look-left (max-width: 713px) {
+	.mid { grid-template-columns: minmax(0, 1fr); }
+	.canGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container hatady-look-left (max-width: 519px) {
+	.canGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container hatady-look-left (max-width: 399px) {
+	.trailHead { flex-direction: column; align-items: stretch; gap: 6px; }
+	.trailLabel { width: auto; }
+}
+@container hatady-look-left (max-width: 359px) {
+	.canGo { display: none; }
+}
+@container hatady-look-left (max-width: 289px) {
+	.canGrid { grid-template-columns: minmax(0, 1fr); }
+}
 /* 旗鯖fork(2026-11-27 段階8g): スマホの「記録」タブ（キャンバス HatadyMobile の isRecord）。1列に 記録状況 → やれること → やったこと → 軌跡（目標つき）。
    PC の入れ物（左の列・まん中の2列）は崩して、カードを並び替える（読み上げの順は 記録状況・やれること・軌跡・やったこと のまま） */
 .home[data-layout='mobile'] { display: flex; flex-direction: column; gap: 12px; }
