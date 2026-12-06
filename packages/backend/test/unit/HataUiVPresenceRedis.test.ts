@@ -55,6 +55,7 @@ describe.skipIf(!socket)('Hataskey UI V presence against isolated Redis', () => 
 			log.push([name, await fn()]);
 		};
 		const places = async () => [...await f.service.listUiVPlaces()];
+		const hiddenIds = async () => [...await f.service.listUiVHiddenUserIds()].sort();
 		const placeOf = (...userIds: string[]) => Promise.all(userIds.map(id => f.service.getPlace(id)));
 
 		await step('join b', () => f.service.join(user('b'), 'b1', { floor: 1, hidden: false }));
@@ -63,7 +64,13 @@ describe.skipIf(!socket)('Hataskey UI V presence against isolated Redis', () => 
 		await step('join c who blocks b', () => f.service.join(user('c'), 'c1', { floor: 1, hidden: false }));
 		await step('join h hidden', () => f.service.join(user('h'), 'h1', { floor: 1, hidden: true }));
 		await step('join x 2F without the policy', () => f.service.join(user('x'), 'x1', { floor: 2, hidden: false }));
+		// 古い画面が見えていて、一番新しい画面が hidden の人（hidden）と、その逆の人（r）
+		await step('join y visible then hidden', () => f.service.join(user('y'), 'y1', { floor: 1, hidden: false }));
+		await step('join y hidden on a newer screen', () => f.service.join(user('y'), 'y2', { floor: 1, hidden: true }));
+		await step('join r hidden then visible', () => f.service.join(user('r'), 'r1', { floor: 1, hidden: true }));
+		await step('join r visible on a newer screen', () => f.service.join(user('r'), 'r2', { floor: 1, hidden: false }));
 		await step('places after joins', places);
+		await step('hidden ids after joins', hiddenIds);
 		await step('wave b', () => f.service.wave('b', 'b1'));
 		vi.setSystemTime(T0 + 1_000);
 		await step('wave b within 4 seconds', () => f.service.wave('b', 'b1'));
@@ -74,10 +81,12 @@ describe.skipIf(!socket)('Hataskey UI V presence against isolated Redis', () => 
 		await step('ping a2', () => f.service.ping('a', 'a2'));
 		await step('leave the winning screen a2', () => f.service.leave('a', 'a2'));
 		await step('places after leave', places);
+		await step('hidden ids after leave', hiddenIds);
 		await step('sweep before 60 seconds', () => f.service.sweep(T0 + 59_999));
 		await step('sweep at 60 seconds', () => f.service.sweep(T0 + 60_000));
 		await step('ping a swept screen', () => f.service.ping('a', 'a1'));
 		await step('places after sweep', places);
+		await step('hidden ids after sweep', hiddenIds);
 		await step('place of a, b, h', () => placeOf('a', 'b', 'h'));
 		vi.setSystemTime(T0 + 61_000);
 		await step('join a 2F again', () => f.service.join(user('a'), 'a3', { floor: 2, hidden: false }));

@@ -22,7 +22,17 @@ function fixture(opts: {
 	blocked?: string[];
 	hidden?: string[];
 }) {
-	const usersRepository = { find: vi.fn().mockResolvedValue(opts.users) };
+	// 最近使った人の問い合わせ（lastActiveDate の条件つき）と、UI V の人の問い合わせ（id）を、実際の問い合わせの形で分けて返す
+	const placeIds = new Set(Object.keys(opts.places ?? {}));
+	const usersRepository = {
+		find: vi.fn(async (q: { where: { lastActiveDate?: unknown }; take: number }) => {
+			const sorted = [...opts.users].sort((a, b) => (b.lastActiveDate?.getTime() ?? 0) - (a.lastActiveDate?.getTime() ?? 0));
+			const rows = q.where.lastActiveDate != null
+				? sorted.filter(u => u.lastActiveDate != null && u.lastActiveDate.getTime() > NOW - USER_ONLINE_THRESHOLD)
+				: sorted.filter(u => placeIds.has(u.id));
+			return rows.slice(0, q.take);
+		}),
+	};
 	const presence = {
 		listUiVPlaces: vi.fn().mockResolvedValue(new Map(Object.entries(opts.places ?? {}))),
 		listUiVHiddenUserIds: vi.fn().mockResolvedValue(new Set(opts.hidden ?? [])),
@@ -32,7 +42,7 @@ function fixture(opts: {
 		userBlockingCache: { fetch: vi.fn().mockResolvedValue(new Set(opts.blocking ?? [])) },
 		userBlockedCache: { fetch: vi.fn().mockResolvedValue(new Set(opts.blocked ?? [])) },
 	};
-	const userEntityService = { packMany: vi.fn(async (us: { id: string }[]) => us.map(u => ({ id: u.id }))) };
+	const userEntityService = { packMany: vi.fn(async (us: string[]) => [...us].reverse().map(id => ({ id }))) };
 	const endpoint = new OnlineUsersEndpoint(usersRepository as never, presence as never, cacheService as never, userEntityService as never);
 	const run = async () => {
 		const res = await endpoint.exec({}, { id: 'me' } as never, null, null);
@@ -100,9 +110,47 @@ describe('hata/ui-v/online-users', () => {
 			myPlace: { floor: 1, roomId: 'r1', hidden: false },
 		});
 		await expect(f.run()).resolves.toEqual([['a', 'other-fire'], ['b', 'other-fire']]);
-		// 候補の取り方: 最近使った人、または UI V にいる人
-		const where = f.usersRepository.find.mock.calls[0][0].where as Record<string, unknown>[];
-		expect(where).toHaveLength(2);
+	});
+
+	test('the repository calls are bounded: select, order and take, and UI V people are fetched by id separately', async () => {
+		const f = fixture({
+			users: [user('a', recent(1)), user('b', old)],
+			places: { b: { floor: 1, roomId: 'r2' } },
+			myPlace: { floor: 1, roomId: 'r1', hidden: false },
+			blocking: ['z'], hidden: ['h'],
+		});
+		await f.run();
+		expect(f.usersRepository.find).toHaveBeenCalledTimes(2);
+		for (const [q] of f.usersRepository.find.mock.calls) {
+			expect(q).toMatchObject({ take: 50, order: { lastActiveDate: { direction: 'DESC', nulls: 'LAST' } } });
+			expect(Object.keys((q as { select: object }).select).sort()).toEqual(['hideOnlineStatus', 'id', 'isDeleted', 'isSuspended', 'lastActiveDate']);
+		}
+		const [recentQ, uiVQ] = f.usersRepository.find.mock.calls.map(c => c[0] as { where: Record<string, { value?: unknown; type?: string; child?: { value?: unknown } }> });
+		expect(recentQ.where.lastActiveDate).toBeDefined();
+		// 自分・ブロック・姿を見せない人は SQL で外す
+		const notIn = (recentQ.where.id as { child?: { value?: string[] } }).child?.value ?? [];
+		expect([...notIn].sort()).toEqual(['h', 'me', 'z']);
+		expect(uiVQ.where.lastActiveDate).toBeUndefined();
+		expect((uiVQ.where.id as { value?: string[] }).value).toEqual(['b']);
+	});
+
+	test('UI V people are not cut by the recent-user take; with 49 recent users an old UI V person is still the 50th', async () => {
+		const recents = Array.from({ length: 49 }, (_, i) => user(`u${i}`, new Date(NOW - 1000 * (i + 1))));
+		const f = fixture({
+			users: [...recents, user('old', old)],
+			places: { old: { floor: 1, roomId: 'r2' } },
+			myPlace: { floor: 1, roomId: 'r1', hidden: false },
+		});
+		const res = await f.run();
+		expect(res).toHaveLength(50);
+		expect(res[49]).toEqual(['old', 'other-fire']);
+		// 最近使った人が 50 人以上いるときは、並びのとおり古い UI V の人が 50 人目より後ろになる（lastActiveDate の新しい順の 50 人まで）
+		const f2 = fixture({
+			users: [...Array.from({ length: 60 }, (_, i) => user(`v${i}`, new Date(NOW - 1000 * (i + 1)))), user('old', old)],
+			places: { old: { floor: 1, roomId: 'r2' } },
+		});
+		expect(await f2.run()).toHaveLength(50);
+		expect(f2.usersRepository.find.mock.calls[1][0]).toMatchObject({ where: { id: expect.anything() } });
 	});
 
 	test('a person who is not in UI V and not recently active is left out', async () => {

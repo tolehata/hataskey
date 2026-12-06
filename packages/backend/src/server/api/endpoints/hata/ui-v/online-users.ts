@@ -4,7 +4,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { In, MoreThan } from 'typeorm';
+import { In, MoreThan, Not } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import { USER_ONLINE_THRESHOLD } from '@/const.js';
@@ -80,14 +80,29 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const myFloor = myPlace?.floor ?? 1;
 			const myRoomId = myPlace?.roomId ?? null;
 
-			// 候補は、最近使った人か UI V にいる人。UI V にいる人は、最近使っていなくてもここにいる（presence の ping が証拠）
+			// 候補は、最近使った人か UI V にいる人。UI V にいる人は、最近使っていなくてもここにいる（presence の ping が証拠）。
+			// 出さない人は問い合わせの前に分かっている（自分・ブロック・姿を見せない人・同じ集まりの人）ので、SQL で外す。
+			// 全員の全列は読まない。必要な列だけを、新しい順に 50 人までにする。UI V の人は時間の条件で切られないよう、別に id で引く。
+			// 合わせたあとの並びは lastActiveDate の新しい順の 50 人まで。最近使った人が 50 人以上いるとき、古い UI V の人は 50 人目より後ろになりうる。
+			const excluded = new Set<string>([me.id, ...blocking, ...blocked, ...hiddenIds]);
+			const ownRoomMembers = myRoomId == null ? [] : [...places].filter(([, w]) => w.roomId === myRoomId).map(([id]) => id);
+			for (const id of ownRoomMembers) excluded.add(id);
+			const notExcluded = excluded.size > 0 ? { id: Not(In([...excluded])) } : {};
 			const alive = { isSuspended: false, isDeleted: false, hideOnlineStatus: false } as const;
-			const candidates = await this.usersRepository.find({
-				where: [
-					{ ...alive, lastActiveDate: MoreThan(new Date(Date.now() - USER_ONLINE_THRESHOLD)) },
-					{ ...alive, id: In([...places.keys()]) },
-				],
-			});
+			const select = { id: true, lastActiveDate: true, isSuspended: true, isDeleted: true, hideOnlineStatus: true } as const;
+			const order = { lastActiveDate: { direction: 'DESC', nulls: 'LAST' } } as const;
+			const uiVIds = [...places.keys()].filter(id => !excluded.has(id));
+			const [recent, inUiV] = await Promise.all([
+				this.usersRepository.find({
+					select, order, take: LIMIT,
+					where: { ...alive, ...notExcluded, lastActiveDate: MoreThan(new Date(Date.now() - USER_ONLINE_THRESHOLD)) },
+				}),
+				uiVIds.length === 0 ? [] : this.usersRepository.find({
+					select, order, take: LIMIT,
+					where: { ...alive, id: In(uiVIds) },
+				}),
+			]);
+			const candidates = [...new Map([...recent, ...inUiV].map(u => [u.id, u])).values()];
 
 			const rows: { user: typeof candidates[number]; place: Place }[] = [];
 			for (const user of candidates) {
@@ -111,8 +126,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			rows.sort((a, b) => (b.user.lastActiveDate?.getTime() ?? 0) - (a.user.lastActiveDate?.getTime() ?? 0));
 			const top = rows.slice(0, LIMIT);
-			const packed = await this.userEntityService.packMany(top.map(r => r.user), me, { schema: 'UserLite' });
-			return { users: top.map((r, i) => ({ user: packed[i], place: r.place })) };
+			// 返す 50 人だけを、全列つきで読んで包む
+			const packed = await this.userEntityService.packMany(top.map(r => r.user.id), me, { schema: 'UserLite' });
+			// id から読んだ包みは順番が保たれないので、id で引いて並びを戻す
+			const packedById = new Map(packed.map(u => [u.id, u]));
+			return { users: top.flatMap(r => { const user = packedById.get(r.user.id); return user ? [{ user, place: r.place }] : []; }) };
 		});
 	}
 }
