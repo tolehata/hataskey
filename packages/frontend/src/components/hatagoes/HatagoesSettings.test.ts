@@ -91,8 +91,8 @@ describe('HataGoes settings categories', () => {
 		expect(view.target.querySelector('[data-theme-modal]')).not.toBeNull();
 		expect(view.target.querySelector('[data-theme-modal]')?.textContent).not.toContain('押すとすぐに変わります');
 		const radios = [...view.target.querySelectorAll<HTMLButtonElement>('[role="radio"][data-theme]')];
-		// 段階⑤：18種（系統ごと）。2026-11-27：芽吹き（Sprout・Firefly）を足して20種
-		expect(radios.map(radio => radio.dataset.theme)).toEqual(['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata', 'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal', 'sprout', 'firefly']);
+		// 段階⑤：18種（系統ごと）。2026-11-27：芽吹き（Sprout・Firefly）を足して20種。2026-12-02：ハタキュを足して22種
+		expect(radios.map(radio => radio.dataset.theme)).toEqual(['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata', 'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal', 'sprout', 'firefly', 'rakugaki', 'yofukashi']);
 		expect(radios[0].getAttribute('aria-checked')).toBe('true');
 		radios[5].click();
 		expect(view.saveLook).toHaveBeenLastCalledWith('koke');
@@ -115,8 +115,8 @@ describe('HataGoes settings categories', () => {
 		group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 		expect(view.saveLook).toHaveBeenLastCalledWith('day');
 		group.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-		// 先頭から左は最後のテーマ（2026-11-27 に20種になり、最後は芽吹きの蛍）
-		expect(view.saveLook).toHaveBeenLastCalledWith('firefly');
+		// 先頭から左は最後のテーマ（2026-12-02 に22種になり、最後はハタキュのよふかし）
+		expect(view.saveLook).toHaveBeenLastCalledWith('yofukashi');
 		view.props.lookSaving = true;
 		await nextTick();
 		const count = view.saveLook.mock.calls.length;

@@ -1,0 +1,173 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * 旗鯖fork(2026-12-02): ハタキュテーマの、色より先の見た目（HataKyuLayer.vue が読み込む）。
+ * シェル（pages/hatagoes.vue）の根に data-kyu="rakugaki|yofukashi" が付いている間だけ効く。色と地は hata-look.ts のトークン。
+ *
+ * - 昼「らくがき」: 方眼のらくがき帳に、ハタキュと同じ青いマーカーで線を引いた画面
+ * - 夜「よふかし」: 紺のノートに、白いふちのシールとしてハタキュを貼った画面
+ *
+ * 部品の側は、決まった data 属性を付けるだけ:
+ *   data-kyu-card="after|before|border"  カード。線を ::after / ::before のどちらに描くか（部品が両方とも使っていれば border を太くする）
+ *   data-kyu-static                      カードが position を持っていない（線とシールの基準にするため relative にする）
+ *   data-kyu-heading                     見出し（日本語だけ丸ゴシック）
+ *   data-kyu-mark                        見出しの記号（32px の角丸）
+ *   data-kyu-count                       件数（data-tone="fill" なら塗り）
+ *   data-kyu-tile / data-kyu-tile-bg     やれることのタイル（HataFeed・Hatady の .hfl-can / .hfl-can-bg は付けなくても効く）
+ *   data-kyu-pill                        上のピルの、滑る地
+ *   data-kyu-dim                         夜に沈める写真・草原（今日の窓）
+ * 正本はモック docs/superpowers/mocks/2026-12-02-hatakyu-theme/kyu-theme.css。
+ */
+
+/* 同梱の Zen Maru Gothic。見出しの日本語だけ丸ゴシックにする（英字は元の書体のまま） */
+@font-face {
+	font-family: 'HataKyu Maru';
+	font-weight: 700;
+	font-display: swap;
+	src: url('/client-assets/fonts/zmg-jp-700.woff2') format('woff2');
+	unicode-range: U+3000-30FF, U+3400-9FFF, U+FF00-FFEF;
+}
+
+@font-face {
+	font-family: 'HataKyu Maru';
+	font-weight: 900;
+	font-display: swap;
+	src: url('/client-assets/fonts/zmg-jp-900.woff2') format('woff2');
+	unicode-range: U+3000-30FF, U+3400-9FFF, U+FF00-FFEF;
+}
+
+/* ---------- ハタキュ系統だけが持つ色。マーカーは線と図形だけ（文字には使わない。白地で 3.6:1） ---------- */
+[data-kyu='rakugaki'] {
+	--kyu-marker: #0F7BFF;
+	--kyu-marker-deep: #0A4FAD;
+	--kyu-cream: #FADB94;
+	--kyu-orange: #F0A833;
+	--kyu-ink-on-cream: #2B1C00;
+	--kyu-tile: #EEF8F7;
+	--kyu-sticker-edge: drop-shadow(0 2px 0 rgba(13, 35, 64, 0.08));
+}
+
+[data-kyu='yofukashi'] {
+	--kyu-marker: #35A8EF;
+	--kyu-marker-deep: #35A8EF;
+	--kyu-cream: #FADB94;
+	--kyu-orange: #F0A833;
+	--kyu-ink-on-cream: #2B1C00;
+	--kyu-tile: #16304F;
+	--kyu-tab-ring: #2B1C00;
+	/* シールの白いふち（drop-shadow を重ねて型抜きの縁にする） */
+	--kyu-sticker-edge: drop-shadow(1.5px 0 0 #EEFAFA) drop-shadow(-1.5px 0 0 #EEFAFA) drop-shadow(0 1.5px 0 #EEFAFA) drop-shadow(0 -1.5px 0 #EEFAFA) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
+}
+
+/* ---------- 見出し ---------- */
+[data-kyu] [data-kyu-heading] {
+	font-family: 'HataKyu Maru', var(--kyu-heading-latin, 'LINE Seed JP'), sans-serif;
+	font-weight: 900;
+	letter-spacing: 0.02em;
+}
+
+/* ---------- カードと、上のピル ---------- */
+[data-kyu='rakugaki'] [data-kyu-card] {
+	border-color: transparent !important;
+	border-radius: 22px 26px 20px 27px / 25px 20px 27px 22px !important;
+	box-shadow: 3px 4px 0 rgba(15, 123, 255, 0.09) !important;
+}
+
+[data-kyu] [data-kyu-card][data-kyu-static] {
+	position: relative;
+}
+
+[data-kyu='rakugaki'] [data-kyu-card='after']::after,
+[data-kyu='rakugaki'] [data-kyu-card='before']::before {
+	content: '';
+	position: absolute;
+	/* ゆらぎは線を最大 1px ずらす。はみ出しを隠すカード（今日の窓・ウィジェット・お知らせの絵）で線が欠けないよう、1px 内側に描く */
+	inset: 1px;
+	border: 2.25px solid var(--kyu-marker);
+	border-radius: inherit;
+	pointer-events: none;
+	z-index: 3;
+	/* 手描きのゆらぎ（HataKyuLayer の SVG フィルター）。線だけにかけ、中身はゆらさない */
+	filter: url(#hata-kyu-wobble);
+}
+
+[data-kyu='rakugaki'] [data-kyu-card='border'] {
+	border: 2.25px solid var(--kyu-marker) !important;
+}
+
+[data-kyu='yofukashi'] [data-kyu-card] {
+	border-color: var(--hl-line) !important;
+	box-shadow: inset 0 1px 0 rgba(238, 250, 250, 0.06), 0 10px 24px -14px rgba(0, 0, 0, 0.6) !important;
+}
+
+[data-kyu='rakugaki'] [data-kyu-pill] {
+	box-shadow: inset 0 0 0 2px var(--kyu-marker-deep);
+}
+
+/* ---------- 見出しの記号（HataFeed・Hatady の 32px の角丸）。昼はマーカーの丸、夜はクリームのシール ---------- */
+[data-kyu='rakugaki'] [data-kyu-mark] {
+	background: transparent !important;
+	color: var(--kyu-marker-deep) !important;
+	box-shadow: inset 0 0 0 2px var(--kyu-marker);
+	border-radius: 48% 52% 46% 54% / 52% 46% 54% 48% !important;
+}
+
+[data-kyu='yofukashi'] [data-kyu-mark] {
+	background: var(--kyu-cream) !important;
+	color: var(--kyu-ink-on-cream) !important;
+	border-radius: 11px !important;
+	transform: rotate(-4deg);
+	box-shadow: 0 0 0 2px #EEFAFA, 0 3px 6px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- 件数はオレンジ（ハタキュの耳の色）。塗りのときの数字は濃い茶で 4.5:1 を保つ ---------- */
+[data-kyu] [data-kyu-count] {
+	border-color: var(--kyu-orange) !important;
+}
+
+[data-kyu] [data-kyu-count][data-tone='fill'] {
+	background: var(--kyu-orange) !important;
+	color: var(--kyu-ink-on-cream) !important;
+}
+
+/* ---------- やれること：薄い線画のかわりに、そのことをしているハタキュが角からのぞく ---------- */
+[data-kyu] :is(.hfl-can, [data-kyu-tile]) {
+	background: var(--kyu-tile) !important;
+}
+
+[data-kyu='rakugaki'] :is(.hfl-can, [data-kyu-tile]) {
+	border: 1.75px solid var(--kyu-marker) !important;
+	border-radius: 17px 20px 16px 21px / 20px 16px 21px 17px !important;
+}
+
+[data-kyu='yofukashi'] :is(.hfl-can, [data-kyu-tile]) {
+	border-color: var(--hl-line2) !important;
+}
+
+/* 絵が入っているときだけ、元の線画を消して絵を角へ寄せる（ハタキュ表示がオフなら線画のまま） */
+[data-kyu] :is(.hfl-can-bg, [data-kyu-tile-bg]):has(> [data-kyu-art]) {
+	opacity: 1 !important;
+	inset: auto -8px -14px auto !important;
+	width: auto !important;
+	height: auto !important;
+	color: inherit !important;
+}
+
+[data-kyu] .hfl-can .hfl-can-glow {
+	opacity: 0.35;
+}
+
+/* 名前は絵より手前に。地の色でふちどって、絵に食われないようにする */
+[data-kyu] :is(.hfl-can, [data-kyu-tile]) > :not(.hfl-can-bg, [data-kyu-tile-bg], .hfl-can-glow) {
+	position: relative;
+	z-index: 1;
+	text-shadow: 0 0 2px var(--kyu-tile), 0 0 4px var(--kyu-tile), 0 0 7px var(--kyu-tile), 0 0 10px var(--kyu-tile);
+}
+
+/* ---------- 夜は、今日の窓の草原や写真を夜の色に沈める（上に乗る日付は明るい文字になるので） ---------- */
+[data-kyu='yofukashi'] [data-kyu-dim] {
+	filter: brightness(0.46) saturate(0.7) contrast(1.06);
+}

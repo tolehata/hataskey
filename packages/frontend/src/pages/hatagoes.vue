@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<div ref="shellRoot" data-hatagoes-root :data-active="shellActive" :data-narrow="narrowShell" :class="[$style.shell, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :data-motion="lookMotion" :data-exiting="exiting" :data-window="inWindow || undefined" :style="shellStyle">
+<div ref="shellRoot" data-hatagoes-root :data-kyu="kyuLook ?? undefined" :data-active="shellActive" :data-narrow="narrowShell" :class="[$style.shell, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :data-motion="lookMotion" :data-exiting="exiting" :data-window="inWindow || undefined" :style="shellStyle">
 	<!-- 旗鯖fork: 段階6.5。HataGoes の画面と Hatask はキャンバスの見出し。Hatady・HataFeed は利用者の裁定でモックができるまで下の2段のまま。
 	     Hatask 統合の段階①a: 住所は /hatask。PC の見出しで Hatask・Apps・Hatady・HataFeed を切り替える。
 	     スマホは × ・題名（Hatask / Apps）・さがす・歯車、下のナビは Today・Apps・＋・Hatady・HataFeed（キャンバス MergedMobile）。
@@ -32,7 +32,7 @@
 		     2026-11-27 段階8g：スマホの Hatady も同じロゴ。押すと記録（＝ホーム）へ（キャンバス HatadyMobile） -->
 		<h1 v-if="narrowShell" :class="[$style.lookTitle, brandLabel === 'Hatask' && $style.lookTitleBrand]" :aria-label="brandLabel === 'Hatask' ? brandLabel : undefined"><template v-if="brandLabel === 'Hatask'"><HataAppLogo app="hatask" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" :tapSequence="logoTapSequence.hatask" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatask" :onDark="brandOnDark" aria-hidden="true"/></template><button v-else-if="shellMode === 'hatafeed'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" :aria-label="`HataFeed（プロジェクトを切り替え。現在：${feedProjectName}）`" @click="openProjectSwitch"><HataAppLogo app="hatafeed" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatafeed" :onDark="brandOnDark" aria-hidden="true"/></button><button v-else-if="shellMode === 'hatady'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" aria-label="Hatady の記録へ" @click="openHatadyRecord"><HataAppLogo app="hatady" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatady" :onDark="brandOnDark" aria-hidden="true"/></button><template v-else>{{ brandLabel }}</template></h1>
 		<div v-else :class="$style.lookCenter">
-			<div ref="appsCapsule" :class="$style.lookCase" :data-app="shellMode === 'hatafeed' || shellMode === 'hatady' ? shellMode : undefined" :data-welcome="caseMode === 'welcome'" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+			<div ref="appsCapsule" :class="$style.lookCase" data-kyu-card="after" :data-app="shellMode === 'hatafeed' || shellMode === 'hatady' ? shellMode : undefined" :data-welcome="caseMode === 'welcome'" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 				<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 				<span v-if="caseMode === 'welcome'" role="status" :class="$style.lookWelcome"><HataShellIcon :class="$style.lookHand" name="hand" :size="22"/><span>{{ welcomeText }}</span></span>
 				<!-- 旗鯖fork(2026-11-24): HataFeed の PC は融合型のナビ（キャンバス HataFeedPC）。他のアプリ（Hatask・Hatady）｜HataFeed のロゴ｜画面タブ。
@@ -41,7 +41,7 @@
 					<button v-for="app in feedOtherApps" :key="app.id" type="button" :class="$style.feedApp" :aria-label="app.label" :title="app.label" @click="openApp(app.id)"><HataAppMark :app="app.id" :size="24" cut="var(--hl-panel)"/></button>
 					<span :class="$style.feedDivider" aria-hidden="true"></span>
 					<span role="img" aria-label="HataFeed" :class="$style.feedLogo"><HataAppMark app="hatafeed" :size="24" cut="var(--hl-panel)"/></span>
-					<button v-for="tab in feedTabs" :key="tab.screen.id" type="button" :class="$style.feedTab" :aria-label="tab.label" :title="tab.label" :aria-current="tab.current ? 'page' : undefined" @click="openScreen(tab.screen)"><HataFeedIcon :name="tab.icon" :size="21" :stroke="1.9"/><HataTabLabel :on="tab.current">{{ tab.label }}</HataTabLabel></button>
+					<button v-for="tab in feedTabs" :key="tab.screen.id" type="button" :class="$style.feedTab" :aria-label="tab.label" :title="tab.label" :aria-current="tab.current ? 'page' : undefined" @click="openScreen(tab.screen)"><HataKyuArt name="waving" spot="tab" :when="tab.current"><HataFeedIcon :name="tab.icon" :size="21" :stroke="1.9"/></HataKyuArt><HataTabLabel :on="tab.current">{{ tab.label }}</HataTabLabel></button>
 				</nav>
 				<!-- 旗鯖fork(2026-11-26 段階8): Hatady の PC も融合型のナビ（キャンバス HatadyPC）。他のアプリ（Hatask・HataFeed）｜Hatady のロゴ｜画面タブ。Hatask はホームへ（ボードの行き先は MergedPC）。
 				     タイムライン・コレクション・管理では、2段目（絞り込み）を Hatady の画面が差し込み、カプセルが下へ伸びる。メニューはカプセルの下に開く（置き場はカプセルの箱が基準） -->
@@ -50,14 +50,14 @@
 						<button v-for="app in dyOtherApps" :key="app.id" type="button" :class="$style.feedApp" :aria-label="app.label" :title="app.label" @click="app.id === 'hatask' ? switchToHataskHome() : openApp(app.id)"><HataAppMark :app="app.id" :size="24" cut="var(--hl-panel)"/></button>
 						<span :class="$style.feedDivider" aria-hidden="true"></span>
 						<span role="img" aria-label="Hatady" :class="$style.feedLogo"><HataAppMark app="hatady" :size="24" cut="var(--hl-panel)"/></span>
-						<button v-for="tab in dyTabs" :key="tab.screen.id" type="button" :class="$style.feedTab" :aria-label="tab.label" :title="tab.label" :aria-current="tab.current ? 'page' : undefined" @click="openScreen(tab.screen)"><HatadyIcon :name="tab.icon" :size="21"/><HataTabLabel :on="tab.current">{{ tab.label }}</HataTabLabel></button>
+						<button v-for="tab in dyTabs" :key="tab.screen.id" type="button" :class="$style.feedTab" :aria-label="tab.label" :title="tab.label" :aria-current="tab.current ? 'page' : undefined" @click="openScreen(tab.screen)"><HataKyuArt name="waving" spot="tab" :when="tab.current"><HatadyIcon :name="tab.icon" :size="21"/></HataKyuArt><HataTabLabel :on="tab.current">{{ tab.label }}</HataTabLabel></button>
 					</nav>
 					<div v-show="caseMode !== 'welcome'" ref="hatadyLookRow2" :class="$style.dyRow2"></div>
 					<div ref="hatadyLookPop" :class="$style.dyPop"></div>
 				</template>
 				<!-- Hatask はホーム、Apps は利用できるアプリの一覧へ。名前はロゴと同じ Righteous（キャンバス MergedPC。15px） -->
 				<nav v-else v-show="caseMode !== 'welcome'" ref="desktopAppTabs" :class="$style.lookTabs" :data-pill-ready="appsPillStyle.opacity === '1'" aria-label="アプリ">
-					<span :class="$style.activePill" :style="appsPillStyle" aria-hidden="true"></span>
+					<span :class="$style.activePill" data-kyu-pill :style="appsPillStyle" aria-hidden="true"></span>
 					<button type="button" :class="$style.lookTab" aria-label="Hatask" title="Hatask" :aria-current="hataskCurrent ? 'page' : undefined" @click="switchToHataskHome"><HataAppMark app="hatask" :size="24" :cut="hataskCurrent ? 'var(--hl-accent)' : 'var(--hl-panel)'"/><span :class="$style.lookWord">Hatask</span></button>
 					<button type="button" :class="$style.lookTab" aria-label="Apps" title="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="openApps"><HataShellIcon name="apps" viewBox="2.4 2.4 19.2 19.2" :size="24" :stroke="1.9"/><span :class="$style.lookWord">Apps</span></button>
 					<button v-for="app in otherApps" :key="app.id" type="button" :class="$style.lookTab" :aria-label="app.label" :title="app.label" @click="openApp(app.id)"><HataAppMark :app="app.id" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">{{ app.label }}</span></button>
@@ -108,7 +108,7 @@
 	<!-- 段階④: スマホの Apps の画面は、見出しと入れ物のあいだにアプリ紹介のカルーセル（キャンバス MergedMobile。中身はコントロールパネル「Apps のカルーセル」） -->
 	<div v-if="narrowShell && location.view === 'apps' && appsSlides.length" :class="$style.appsCarouselRow"><HatagoesAppsCarousel :slides="appsSlides" @open="openHomeLauncherScreen"/></div>
 	<div v-if="mobileCase" ref="screenNav" data-shell-case :class="$style.lookCaseRow" :data-feed="shellMode === 'hatafeed' || undefined" :data-hatady="shellMode === 'hatady' || undefined">
-		<div ref="mobileNoticeSurface" :class="$style.lookMobileCase" :data-mode="caseMode" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+		<div ref="mobileNoticeSurface" :class="$style.lookMobileCase" data-kyu-card="after" :data-mode="caseMode" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<div v-if="caseMode === 'welcome'" role="status" :class="$style.lookWelcome"><HataShellIcon :class="$style.lookHand" name="hand" :size="22"/><span>{{ welcomeText }}</span></div>
 			<div v-else-if="caseMode === 'confirm'" role="alertdialog" :aria-label="`${closingAppName}を閉じる？`" :class="$style.lookConfirm" @keydown.esc.stop="cancelCaseClose">
@@ -149,7 +149,7 @@
 			<button type="button" aria-label="Hatask" title="Hatask" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatask'); switchToHataskHome()"><HataAppLogo bare app="hatask" :size="20" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><HataAppWordmark app="hatask" :onDark="brandOnDark" :inheritColor="location.view === 'home'"/></button>
 			<button v-if="!narrowShell" type="button" aria-label="Apps" title="Apps" @click="openApps"><HataShellIcon name="apps" viewBox="2.4 2.4 19.2 19.2" :size="20" :stroke="1.9"/><span :class="$style.wordmark">Apps</span></button>
 			<button v-for="app in otherApps" :key="app.id" type="button" :aria-label="app.label" :title="app.label" :aria-pressed="location.view === 'app' && location.app === app.id" @click="tapLogo(app.id); openApp(app.id)"><HataAppLogo bare :app="app.id" :size="20" :active="shellActive" :tapSequence="logoTapSequence[app.id]"/><HataAppWordmark :app="app.id" :onDark="brandOnDark" :inheritColor="location.view === 'app' && location.app === app.id"/></button>
-			<span :class="$style.activePill" :style="appsPillStyle" aria-hidden="true"></span>
+			<span :class="$style.activePill" data-kyu-pill :style="appsPillStyle" aria-hidden="true"></span>
 			<div ref="desktopNoticeHost" :class="$style.noticeHost" :style="noticeHostStyle"></div>
 		</nav></div>
 		<div :class="$style.actions">
@@ -171,7 +171,7 @@
 			<template v-if="location.view === 'app'">
 				<button v-for="screen in appCapsuleScreens" :key="screen.id" type="button" :class="{ [$style.temporaryScreen]: isTemporaryScreen(screen) }" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare :feature="hataFeatureForScreen(screen.id)!" :size="20"/><i v-else :class="screen.icon" aria-hidden="true"></i><Transition :enterActiveClass="$style.navEnter" :leaveActiveClass="$style.navLeave" :enterFromClass="$style.navHidden" :leaveToClass="$style.navHidden"><span v-if="isCurrent(screen)" :class="screen.id === 'hatask.apps' || screen.id === 'hatask.tools' ? $style.wordmark : undefined">{{ screenLabel(screen) }}</span></Transition></button>
 			</template>
-				<span :class="$style.activePill" :style="screensPillStyle" aria-hidden="true"></span>
+				<span :class="$style.activePill" data-kyu-pill :style="screensPillStyle" aria-hidden="true"></span>
 			</div>
 			<div ref="mobileNoticeHost" :class="$style.mobileNoticeHost" :style="noticeHostStyle"></div>
 		</div></div>
@@ -251,13 +251,13 @@
 		<button type="button" aria-label="Hatady" :aria-current="location.view === 'app' && location.app === 'hatady' ? 'page' : undefined" @click="openApp('hatady')"><HataAppMark app="hatady" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">Hatady</span></button>
 		<button v-if="canFeed" type="button" aria-label="HataFeed" :aria-current="location.view === 'app' && location.app === 'hatafeed' ? 'page' : undefined" @click="openApp('hatafeed')"><HataAppMark app="hatafeed" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">HataFeed</span></button>
 	</nav>
-	<nav v-else ref="mobileCapsule" :class="$style.mobileNav" aria-label="モバイルアプリ">
+	<nav v-else ref="mobileCapsule" :class="$style.mobileNav" data-kyu-card="after" aria-label="モバイルアプリ">
 		<button type="button" aria-label="Today" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatask'); switchToHataskHome()"><HataAppLogo bare app="hatask" :size="location.view === 'home' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><span v-if="location.view === 'home'">Today</span></button>
 		<button type="button" aria-label="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="common('apps')"><HataShellIcon name="apps" :size="location.view === 'apps' ? 26 : 30" :stroke="1.9"/><span v-if="location.view === 'apps'">Apps</span></button>
 		<button ref="mobileCreateButton" type="button" :class="$style.mobileCreate" :data-open="createOpen || mobileComposeOpen" :aria-label="createOpen ? '作成を閉じる' : mobileComposeOpen ? '投稿欄を閉じる' : location.view === 'home' && homeTab === 'timeline' ? '投稿する' : mobileCapture?.label ?? '作成'" :aria-expanded="createOpen || mobileComposeOpen" :title="location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus" aria-hidden="true"></i></button>
 		<button type="button" aria-label="Hatady" :aria-current="location.view === 'app' && location.app === 'hatady' ? 'page' : undefined" @click="tapLogo('hatady'); openApp('hatady')"><HataAppLogo bare app="hatady" :size="location.view === 'app' && location.app === 'hatady' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatady"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatady'" app="hatady" :inheritColor="true"/></button>
 		<button v-if="canFeed" type="button" aria-label="HataFeed" :aria-current="location.view === 'app' && location.app === 'hatafeed' ? 'page' : undefined" @click="tapLogo('hatafeed'); openApp('hatafeed')"><HataAppLogo bare app="hatafeed" :size="location.view === 'app' && location.app === 'hatafeed' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatafeed"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatafeed'" app="hatafeed" :inheritColor="true"/></button>
-		<span :class="$style.activePill" :style="mobilePillStyle" aria-hidden="true"></span>
+		<span :class="$style.activePill" data-kyu-pill :style="mobilePillStyle" aria-hidden="true"></span>
 	</nav>
 	</div>
 	<!-- 旗鯖fork(2026-11-24): HataFeed のスマホの詳細・下のシートを重ねる面（見出しと下のナビも覆う）。中身は HataFeed の画面が差し込む -->
@@ -299,6 +299,8 @@
 			</div>
 		</HatagoesDialog>
 	</Teleport>
+	<!-- 旗鯖fork(2026-12-02): ハタキュテーマの手描きの線のフィルターと、data-kyu で効く見た目 -->
+	<HataKyuLayer v-if="kyuLook"/>
 	<!-- 旗鯖fork: 新デザインのテーマ（look）をまだ選んでいない人に、最初のテーマ選択を全面で出す。 -->
 	<Teleport to="body">
 		<HataLookWelcome v-if="lookWelcome" :migrating="lookMigrating === true" :initial="look.theme()" :saving="look.saving.value" :error="lookError" @start="startLook"/>
@@ -367,6 +369,11 @@ import type { HataLookTheme } from '@/utility/hata-look.js';
 import { hataDarkSyncedTheme, hataskHomeDarkSync } from '@/utility/hatask-home-layout.js';
 import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import HataLookWelcome from '@/components/hatagoes/HataLookWelcome.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import HataKyuLayer from '@/components/hatakyu/HataKyuLayer.vue';
+import { provideHataKyuLook } from '@/utility/hata-kyu-look.js';
+import { markHatakyuLookNoticeSeen, maybeShowHatakyuLookNotice } from '@/utility/hatakyu-look-notice.js';
+import { useHatakyuBranding } from '@/utility/hatakyu-assets.js';
 import HatagoesSearch from '@/components/hatagoes/HatagoesSearch.vue';
 // 旗鯖fork: 新デザインの通知ページ（旧 HatagoesNotifications は段階7で撤去）。
 import HataNotifications from '@/components/hatagoes/HataNotifications.vue';
@@ -404,7 +411,11 @@ watch(() => look.ready.value && look.choice.value === null, async needed => {
 
 async function startLook(theme: HataLookTheme) {
 	lookError.value = null;
-	try { await look.save(theme); } catch { lookError.value = '保存できませんでした。もう一度お試しください。'; }
+	try {
+		await look.save(theme);
+		// 旗鯖fork(2026-12-02): この一覧にはハタキュも並ぶので、ハタキュテーマの告知は案内済みにする（「さっき見たのに」と二度手間にしない）
+		markHatakyuLookNoticeSeen();
+	} catch { lookError.value = '保存できませんでした。もう一度お試しください。'; }
 }
 
 async function saveLook(theme: HataLookTheme) {
@@ -1542,6 +1553,19 @@ const activeTheme = computed(() => noticeThemed.value ? noticeHyTheme.value ?? u
 // Hatady・HataFeed の見出しは、そのアプリのテーマ（ダーク連動の差し替えを含む）が暗いときに白抜き
 const brandOnDark = computed(() => !noticeThemed.value && lookShell.value ? !isLightHataLook(look.theme()) : activeTheme.value === 'dark' || activeTheme.value === 'espresso' || (activeTheme.value === 'hataskey' && store.r.darkMode.value));
 const themeClasses = computed(() => !lookShell.value || noticeThemed.value ? 'hatady-scope' : '');
+// 旗鯖fork(2026-12-02): ハタキュテーマ（らくがき・よふかし）のとき、根に data-kyu を付け、中の画面へ「絵を出してよい」を配る。
+// Hatady・HataFeed の色で開いた通知の画面と、旧い2段の見出しのときは付けない（そこはハタキュテーマの色ではないため）
+const kyuLook = provideHataKyuLook(() => lookShell.value && !noticeThemed.value ? look.theme() : null, {
+	art: () => useHatakyuBranding(),
+	motion: () => prefer.r.animation.value,
+});
+// Hatask を開いたとき（ホーム・Hatask の画面）に、ハタキュテーマが使えるようになったことを1回だけ知らせる。
+// 最初のテーマ選択（HataLookWelcome）が出ている人・テーマを読めなかった人には出さない
+const kyuNoticeReady = computed(() => shellActive.value && welcomeShell.value && look.ready.value && look.choice.value !== null && !lookWelcome.value);
+watch(kyuNoticeReady, ready => {
+	if (!ready) return;
+	void maybeShowHatakyuLookNotice({ stillOpen: () => kyuNoticeReady.value, current: () => look.theme(), apply: theme => look.save(theme) });
+}, { immediate: true });
 const shellStyle = computed(() => {
 	if (noticeThemed.value) return HY_AS_LOOK_VARS;
 	if (lookShell.value) return hataLookVars(look.theme());

@@ -6,12 +6,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.empty" role="status" data-home-empty>
-	<span :class="$style.icon" aria-hidden="true"><i class="ti ti-dog"></i></span>
+	<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、犬の記号のかわりに前足を上げるハタキュ -->
+	<HataKyuArt name="dogPawUp" spot="empty" size="76px"><span :class="$style.icon" aria-hidden="true"><i class="ti ti-dog"></i></span></HataKyuArt>
 	<span :class="$style.label">{{ label }}</span>
 </div>
 </template>
 
 <script lang="ts" setup>
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+
 defineProps<{ label: string }>();
 </script>
 

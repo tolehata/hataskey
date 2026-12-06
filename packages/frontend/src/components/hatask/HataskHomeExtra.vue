@@ -6,7 +6,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 行き先・作成・通知の画面はシェル（HATA_GOES_HOST の home）に任せる。シェルの外では何も出さない。
 -->
 <template>
-<div v-if="kind === 'feed' && host?.home && feedVisible" :class="[$style.card, $style.list]" data-home-extra="feed">
+<div v-if="kind === 'feed' && host?.home && feedVisible" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.list]" data-home-extra="feed">
 	<div :class="$style.head">
 		<h2 :class="[$style.title, $style.fill]">HataFeed<span v-if="data.issues.status === 'ready'" :class="$style.circ">{{ issueViews.length }}</span></h2>
 		<button type="button" :class="[$style.all, $style.press]" @click="go(HATAGOES_HOME_PATHS.issues)">ALL</button>
@@ -29,7 +29,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 	</button>
 </div>
 
-<div v-else-if="kind === 'notices' && host?.home" :class="[$style.card, $style.list, $style.flush]" data-home-extra="notices">
+<div v-else-if="kind === 'notices' && host?.home" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.list, $style.flush]" data-home-extra="notices">
 	<div :class="[$style.head, $style.flushHead]">
 		<h2 :class="[$style.title, $style.fill]">Notifications<span v-if="data.unread.value" :class="[$style.circ, $style.circAccent]">{{ data.unread.value > 99 ? '99+' : data.unread.value }}</span></h2>
 		<button type="button" :class="[$style.all, $style.press]" @click="host.home.notifications()">ALL</button>
@@ -44,7 +44,9 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 	</button>
 </div>
 
-<div v-else-if="kind === 'reading' && host?.home" :class="$style.card" data-home-extra="reading">
+<div v-else-if="kind === 'reading' && host?.home" data-kyu-card="after" data-kyu-static :class="$style.card" data-home-extra="reading">
+	<!-- 旗鯖fork(2026-12-02): ハタキュテーマの PC では、右下で本を読むハタキュ -->
+	<HataKyuArt :class="$style.kyuWide" name="readingBook" spot="sticker" size="54px" bottom="4px" right="50px"/>
 	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Hatady</h2><button type="button" :class="[$style.iconButton, $style.press]" aria-label="Hatadyに記録する" title="記録する" @click="host.home.create('hatady', 'activity')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 	<p v-if="data.reading.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.reading()">再試行</button></p>
 	<template v-else-if="book">
@@ -57,7 +59,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 	<button v-else-if="data.reading.status === 'ready'" type="button" :class="[$style.chip, $style.press]" @click="go(HATAGOES_HOME_PATHS.reading)">本棚を開く</button>
 </div>
 
-<div v-else-if="kind === 'support' && host?.home && support?.visible" :class="$style.card" data-home-extra="support">
+<div v-else-if="kind === 'support' && host?.home && support?.visible" data-kyu-card="after" data-kyu-static :class="$style.card" data-home-extra="support">
 	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Server Support</h2><span v-if="support.showStatus && supporter" :class="$style.pill">支援中</span></div>
 	<div :class="$style.supportRow">
 		<a v-for="link in support.community" :key="link.url" :class="[$style.community, $style.press]" :href="link.url" target="_blank" rel="noopener noreferrer" :aria-label="link.label" :title="link.label"><i :class="hataCommunityIcon(link.url)" aria-hidden="true"></i></a>
@@ -66,7 +68,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 	</div>
 </div>
 
-<button v-else-if="kind === 'login' && host?.home && login" type="button" :class="[$style.card, $style.login, $style.press]" :aria-label="`ログイン日数 ${login.days}日`" data-home-extra="login" @click="go('/my/achievements')">
+<button v-else-if="kind === 'login' && host?.home && login" type="button" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.login, $style.press]" :aria-label="`ログイン日数 ${login.days}日`" data-home-extra="login" @click="go('/my/achievements')">
 	<span :class="$style.loginIcon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></span>
 	<span :class="$style.loginBody">
 		<span :class="$style.loginLine"><span :class="[$style.loginDays, $style.num]">{{ login.days }}</span><span>日ログイン<template v-if="loginRank"> ・ サーバー内{{ loginRank }}位</template></span></span>
@@ -79,6 +81,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { HataHomeNotice } from '@/utility/hata-home-notices.js';
 import HyBookCover from '@/components/HyBookCover.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import HataskHomeEmpty from '@/components/hatask/HataskHomeEmpty.vue';
 import { $i } from '@/i.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
@@ -186,6 +189,11 @@ onBeforeUnmount(() => { window.clearInterval(clockTimer); });
 <style lang="scss" module>
 // HataskNewHome のカードと同じ寸法・色（--hl-*）。
 $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+
+/* 旗鯖fork(2026-12-02): ハタキュの絵のうち、PC の広いカードにだけ置くもの（スマホの細いカードではボタンに重なる） */
+@media (max-width: 699px) {
+	.kyuWide { display: none !important; }
+}
 
 .card {
 	box-sizing: border-box;

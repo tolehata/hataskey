@@ -9,7 +9,8 @@ PC は高さ92px・右下に矢印。デッキの窓（compact）は高さ96px�
 	<div :class="$style.grid" :data-compact="compact || undefined">
 		<button v-for="item in items" :key="item.label" type="button" class="hfl-press hfl-card hfl-can" :class="$style.can" @click="item.run()">
 			<span class="hfl-can-glow" :class="$style.canGlow" aria-hidden="true"></span>
-			<span class="hfl-can-bg" :class="$style.canBg" aria-hidden="true"><span class="hfl-can-float"><HataFeedIcon :name="item.icon" :size="150" :stroke="1.1"/></span></span>
+			<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、薄い線画のかわりにそのことをしているハタキュが角からのぞく -->
+			<span class="hfl-can-bg" :class="$style.canBg" aria-hidden="true"><HataKyuArt :name="hataKyuTileArt(item.en) ?? 'searching'" :when="hataKyuTileArt(item.en) != null" spot="tile" :size="compact ? '84px' : '88px'"><span class="hfl-can-float"><HataFeedIcon :name="item.icon" :size="150" :stroke="1.1"/></span></HataKyuArt></span>
 			<span :class="$style.canEn">{{ item.en }}</span>
 			<span :class="$style.canRow"><b>{{ item.label }}</b><span v-if="!compact" class="hfl-can-go" :class="$style.canGo" aria-hidden="true"><HataFeedIcon name="arrowRight" :size="15" :stroke="2.4"/></span></span>
 		</button>
@@ -21,6 +22,8 @@ PC は高さ92px・右下に矢印。デッキの窓（compact）は高さ96px�
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import HataFeedHomeCard from '@/components/hatafeed/HataFeedHomeCard.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import { hataKyuTileArt } from '@/utility/hata-kyu-look.js';
 
 defineProps<{
 	labelId: string;

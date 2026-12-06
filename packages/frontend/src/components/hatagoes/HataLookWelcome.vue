@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template v-if="migrating">
 				<span :class="$style.badge">NEW LOOK</span>
 				<h1 :id="titleId" :class="$style.mincho"><span>デザインが、</span><span>新しくなりました。</span></h1>
-				<p :class="$style.lead"><span>これまでのテーマは終わり、</span><span>新しい20のテーマに生まれ変わりました。</span><span>お気に入りを、ひとつえらんでください。</span></p>
+				<p :class="$style.lead"><span>これまでのテーマは終わり、</span><span>新しい22のテーマに生まれ変わりました。</span><span>お気に入りを、ひとつえらんでください。</span></p>
 			</template>
 			<template v-else>
 				<h1 :id="titleId" :class="$style.display">Choose Your Theme</h1>

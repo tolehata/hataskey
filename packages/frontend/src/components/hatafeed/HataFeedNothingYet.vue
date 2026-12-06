@@ -3,14 +3,17 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork(2026-11-24): HataFeed の新しいデザインのスマホで、何も無いときの表示（キャンバス HataFeedMobile。犬のアイコンと英字）。
 -->
+<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、犬のアイコンのかわりにハタキュ（ふだんは走る犬、イシューの一覧は抱きしめる子） -->
 <template>
-<div role="status" :class="$style.box"><HataFeedIcon name="dog" :size="46" :stroke="1.5"/><span lang="en">{{ label }}</span></div>
+<div role="status" :class="$style.box"><HataKyuArt :name="kyu" spot="empty" size="96px"><HataFeedIcon name="dog" :size="46" :stroke="1.5"/></HataKyuArt><span lang="en">{{ label }}</span></div>
 </template>
 
 <script setup lang="ts">
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import type { HatakyuAssetKey } from '@/utility/hatakyu-assets.js';
 
-defineProps<{ label: string }>();
+withDefaults(defineProps<{ label: string; kyu?: HatakyuAssetKey }>(), { kyu: 'dogRunning' });
 </script>
 
 <style module>

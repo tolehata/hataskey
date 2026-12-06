@@ -12052,6 +12052,20 @@ _hata:
     announcementNoVotes: "集計が完了しました。今回は投票がありませんでした。"
     voteFailed: "投票を送信できませんでした もう一度選んでください"
     verifyingVote: "投票を確認できませんでした 再確認しています"
+  _hatakyuLookNotice:
+    title: "ハタキュのテーマが登場しました"
+    lead: "ハタキュが Hatask・Hatady・HataFeed のあちこちに顔を出します。昼と夜の2つから選べます。"
+    chooseLabel: "ハタキュのテーマ"
+    day: "昼"
+    night: "夜"
+    rakugakiNote: "方眼のらくがき帳に、青いマーカーの手描きの線"
+    yofukashiNote: "紺のノートに、白いふちのシールのハタキュ"
+    apply: "{name}にする"
+    later: "あとで"
+    saving: "保存しています"
+    saveError: "テーマを保存できませんでした。もう一度お試しください。"
+    applied: "テーマを「{name}」にしました"
+    note: "テーマは、あとから設定でいつでも変えられます。"
 
 _hataskDecoration:
   achievement: "今の季節のお花を全種類そろえると解禁"

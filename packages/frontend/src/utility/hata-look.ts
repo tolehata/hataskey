@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 旗鯖fork: HataGoes / Hatask リデザインの共通テーマ（20種・9系統）。
+// 旗鯖fork: HataGoes / Hatask リデザインの共通テーマ（22種・10系統。2026-12-02 にハタキュ系統の2種を足した）。
 // 正本はキャンバス「HataGoes ホーム リデザイン」の HG_THEMES とテーマ一覧（MergedThemes）。旧テーマ（akatsuki 等）とは独立していて、
 // 新しい画面だけがこれを読む。旧テーマは新画面が揃ってから一括撤去する（hatagoes-redesign/REDESIGN-PLAN.md）。
 // Hatask 統合の段階⑤: 今の8種に、コーヒー・ポップ・ライト・アンティーク（明暗の2つずつ）と、
@@ -18,6 +18,9 @@ export const HATA_LOOK_THEMES = [
 	'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal',
 	// 2026-11-27: Hataskey 14.0 のリリースフィルムの黄緑×青（components/hata-whats-new/film/scenes/look.ts）を「芽吹き」として逆輸入
 	'sprout', 'firefly',
+	// 2026-12-02: ハタキュ系統。昼「らくがき」（方眼のらくがき帳に青いマーカー）と夜「よふかし」（紺のノートに白いふちのシール）。
+	// 色と地はここ、ハタキュの絵・手描きの線・丸ゴシックの見出しは utility/hata-kyu-look.ts と components/hatakyu/ が足す。
+	'rakugaki', 'yofukashi',
 ] as const;
 export type HataLookTheme = (typeof HATA_LOOK_THEMES)[number];
 
@@ -58,6 +61,10 @@ export const HATA_LOOK_TOKENS: Record<HataLookTheme, HataLookTokens> = {
 	// 芽吹き：昼は白い面に青のアクセント（映像の #2F7BEA だと白文字が 4.5:1 に届かないので一段濃い #1E63C8）、夜は濃紺に黄緑のアクセント
 	sprout: { bg: '#EEF4F2', panel: '#FFFFFF', panel2: '#F1F7EC', line: '#DCE6DE', line2: '#C5D3C8', text: '#15212B', sub: '#3A4954', muted: '#5E6E77', accent: '#1E63C8', onAccent: '#FFFFFF', accentSoft: 'rgba(30,99,200,0.10)' },
 	firefly: { bg: '#091322', panel: '#111C2F', panel2: '#17253C', line: '#22324B', line2: '#2E4163', text: '#EEF4FF', sub: '#C6D3E8', muted: '#93A5C2', accent: '#B5E853', onAccent: '#102006', accentSoft: 'rgba(181,232,83,0.14)' },
+	// ハタキュ：昼は青緑がかった方眼紙に紺の文字とハタキュの青（マーカーの #0F7BFF は白文字が 4.5:1 に届かないので、アクセントは一段濃い #0A66DB）。
+	// 夜は紺のノートに、ハタキュのお腹のクリーム色のアクセント
+	rakugaki: { bg: '#E4EFEA', panel: '#F8FDFC', panel2: '#EAF5F3', line: '#C9DDE6', line2: '#9FC3D6', text: '#0D2340', sub: '#2A4466', muted: '#4D6684', accent: '#0A66DB', onAccent: '#FFFFFF', accentSoft: 'rgba(15,123,255,0.12)' },
+	yofukashi: { bg: '#0A1A30', panel: '#10243F', panel2: '#16304F', line: '#24446B', line2: '#3A6390', text: '#EEFAFA', sub: '#C8DDEA', muted: '#9AB6CC', accent: '#FADB94', onAccent: '#2B1C00', accentSoft: 'rgba(250,219,148,0.14)' },
 };
 
 /**
@@ -83,6 +90,16 @@ export const HATA_LOOK_BLENDS: Partial<Record<HataLookTheme, { bgImage: string; 
 		bgImage: 'radial-gradient(120% 90% at 0% 0%, rgba(181,232,83,0.20), transparent 55%), radial-gradient(110% 90% at 100% 10%, rgba(58,134,255,0.24), transparent 55%), radial-gradient(120% 100% at 50% 110%, rgba(92,242,208,0.16), transparent 60%)',
 		fill: 'linear-gradient(120deg, #B5E853, #7FD6C2 52%, #8DB8FF)',
 	},
+	// ハタキュ：にじみのかわりに、昼は 22px の方眼、夜は 26px の罫線とところどころの星。どちらも repeating / 点なので background-size なしで敷き詰まる。
+	// ピルはアクセントの単色
+	rakugaki: {
+		bgImage: 'repeating-linear-gradient(0deg, rgba(15,123,255,0.075) 0 1px, transparent 1px 22px), repeating-linear-gradient(90deg, rgba(15,123,255,0.075) 0 1px, transparent 1px 22px)',
+		fill: '#0A66DB',
+	},
+	yofukashi: {
+		bgImage: 'radial-gradient(1.4px 1.4px at 12% 18%, rgba(250,219,148,0.55), transparent 60%), radial-gradient(1.2px 1.2px at 78% 9%, rgba(238,250,250,0.5), transparent 60%), radial-gradient(1.6px 1.6px at 64% 72%, rgba(250,219,148,0.35), transparent 60%), radial-gradient(1.1px 1.1px at 30% 86%, rgba(238,250,250,0.4), transparent 60%), repeating-linear-gradient(0deg, rgba(53,168,239,0.07) 0 1px, transparent 1px 26px)',
+		fill: '#FADB94',
+	},
 };
 
 /** テーマを選ぶ画面の系統（キャンバスのテーマ一覧の並び）。 */
@@ -96,6 +113,7 @@ export const HATA_LOOK_FAMILIES: readonly { id: string; label: string; themes: r
 	{ id: 'antique', label: 'アンティーク', themes: ['parchment', 'walnut'] },
 	{ id: 'aurora', label: 'オーロラ', themes: ['nebula', 'opal'] },
 	{ id: 'sprout', label: '芽吹き', themes: ['sprout', 'firefly'] },
+	{ id: 'hatakyu', label: 'ハタキュ', themes: ['rakugaki', 'yofukashi'] },
 ];
 
 export const HATA_LOOK_NAMES: Record<HataLookTheme, { en: string; ja: string }> = {
@@ -119,9 +137,11 @@ export const HATA_LOOK_NAMES: Record<HataLookTheme, { en: string; ja: string }> 
 	opal: { en: 'Opal', ja: 'オパール' },
 	sprout: { en: 'Sprout', ja: '芽吹き' },
 	firefly: { en: 'Firefly', ja: '蛍' },
+	rakugaki: { en: 'Rakugaki', ja: 'らくがき' },
+	yofukashi: { en: 'Yofukashi', ja: 'よふかし' },
 };
 
-const LIGHT_THEMES: ReadonlySet<HataLookTheme> = new Set(['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout']);
+const LIGHT_THEMES: ReadonlySet<HataLookTheme> = new Set(['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout', 'rakugaki']);
 
 export function isHataLookTheme(value: unknown): value is HataLookTheme {
 	return typeof value === 'string' && (HATA_LOOK_THEMES as readonly string[]).includes(value);
@@ -199,7 +219,8 @@ export async function loadHataLookMigrating(): Promise<boolean> {
 		misskeyApi('i/registry/get-all', { scope }),
 		misskeyApi('i/registry/get-all', { scope: ['client', 'hatask'] }),
 	]);
-	const goesKeys = Object.keys(object(goes)).filter(name => name !== 'theme' && name !== key);
+	// ハタキュテーマの告知の印（kyuNotice）も、テーマを選んだあとにしか書かないので数えない
+	const goesKeys = Object.keys(object(goes)).filter(name => name !== 'theme' && name !== key && name !== 'kyuNotice');
 	return goesKeys.length > 0 || object(hatask).settings != null;
 }
 

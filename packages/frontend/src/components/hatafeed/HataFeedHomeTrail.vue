@@ -6,6 +6,8 @@ PC は名前の右に件数、デッキの窓（compact）は名前の下に件�
 -->
 <template>
 <HataFeedHomeCard :labelId="labelId" title="軌跡" icon="route" kind="tight" delay=".08s">
+	<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、見出しの右に集計を眺めるハタキュ（カードの角に貼る） -->
+	<HataKyuArt name="rankingView" spot="sticker" :size="compact ? '56px' : '62px'" :top="compact ? '4px' : '6px'" :right="compact ? '12px' : '14px'"/>
 	<div :class="$style.trail">
 		<div v-for="group in groups" :key="group.label" :class="$style.box">
 			<div :class="$style.row" :data-compact="compact || undefined">
@@ -22,6 +24,7 @@ PC は名前の右に件数、デッキの窓（compact）は名前の下に件�
 import type { HataFeedTrailGroup } from '@/utility/hatafeed-home-data.js';
 import HataFeedHomeCard from '@/components/hatafeed/HataFeedHomeCard.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 
 defineProps<{ labelId: string; groups: HataFeedTrailGroup[]; compact: boolean }>();
 </script>

@@ -9,8 +9,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<section class="hfl-rise" :class="$style.section" :aria-labelledby="ids.can">
 		<h2 :id="ids.can" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="sparkles" :size="18" :stroke="2"/>やれること</h2>
 		<div :class="$style.canGrid">
-			<button v-for="item in canDo" :key="item.label" type="button" class="hfl-press" :class="$style.can" @click="item.run()">
-				<span :class="$style.canBg" aria-hidden="true"><HataFeedIcon :name="item.icon" :size="84" :stroke="1.2"/></span>
+			<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、薄い線画のかわりにそのことをしているハタキュ（data-kyu-tile は hata-kyu-look.scss の印） -->
+			<button v-for="item in canDo" :key="item.label" type="button" class="hfl-press" :class="$style.can" data-kyu-tile @click="item.run()">
+				<span :class="$style.canBg" data-kyu-tile-bg aria-hidden="true"><HataKyuArt :name="hataKyuTileArt(item.en) ?? 'searching'" :when="hataKyuTileArt(item.en) != null" spot="tile" size="84px"><HataFeedIcon :name="item.icon" :size="84" :stroke="1.2"/></HataKyuArt></span>
 				<span lang="en" :class="$style.canEn">{{ item.en }}</span>
 				<span :class="$style.canLabel">{{ item.label }}</span>
 			</button>
@@ -86,6 +87,8 @@ import HataFeedBottomSheet from '@/components/hatafeed/HataFeedBottomSheet.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataFeedMobilePager from '@/components/hatafeed/HataFeedMobilePager.vue';
 import HataFeedNothingYet from '@/components/hatafeed/HataFeedNothingYet.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import { hataKyuTileArt } from '@/utility/hata-kyu-look.js';
 import HataFeedStatusPill from '@/components/hatafeed/HataFeedStatusPill.vue';
 import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import HfAvatar from '@/components/HfAvatar.vue';

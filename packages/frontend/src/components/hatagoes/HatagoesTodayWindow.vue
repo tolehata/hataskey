@@ -7,6 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <section
 	:class="$style.root"
+	data-kyu-card="after"
 	:data-layout="layout"
 	:data-transition="settings.transition"
 	aria-roledescription="カルーセル"
@@ -42,7 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<!-- 旗鯖fork(2026-11-27 利用者の指示): 季節の木（既定）のときは、明るいテーマなら草原と日替わり。草原の日は白い文字のためにベールを必ず敷く -->
 				<MkSeasonalTree v-if="greetingBackdrop === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
 				<HataTodayMeadow v-else-if="greetingBackdrop === 'meadow'" :class="$style.tree" :animated="motion"/>
-				<img v-else-if="greeting.bg === 'image' && greeting.image" :class="$style.cover" :src="greeting.image" alt="" decoding="async">
+				<img v-else-if="greeting.bg === 'image' && greeting.image" :class="$style.cover" :src="greeting.image" alt="" decoding="async" data-kyu-dim>
 				<div v-if="greeting.blur > 0" :class="$style.blurLayer" data-today-blur :style="blurStyle(greeting.blur)" aria-hidden="true"></div>
 				<div v-if="greetingBackdrop === 'meadow'" :class="$style.meadowShade" :data-pos="greeting.pos" aria-hidden="true" data-meadow-shade></div>
 				<div v-if="greeting.blur > 0 || greetingBackdrop === 'meadow'" :class="$style.veil" :data-pos="greeting.pos" :data-backdrop="greetingBackdrop ?? undefined" aria-hidden="true"></div>
@@ -52,6 +53,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<p v-if="message" :class="$style.message">{{ message }}</p>
 				</div>
 				<div v-if="greeting.mascot && $slots.mascot" :class="$style.mascot" :data-pos="greeting.pos"><slot name="mascot"/></div>
+				<!-- 旗鯖fork(2026-12-02): ハタキュテーマのスマホでは、あいさつの右下で手を振るハタキュ（夜は星を見る）。マスコットを出しているとき・文字が右寄りのときは重なるので出さない -->
+				<HataKyuArt v-else-if="layout === 'mobile' && greeting.pos === 'left'" name="waving" night="stargazing" spot="hero" size="138px" bottom="14px" right="6px"/>
 			</template>
 		</div>
 		<div
@@ -66,7 +69,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:style="backgroundStyle(slide)"
 		>
 			<MkSeasonalTree v-if="slide.bg === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
-			<img v-else-if="slide.bg === 'image' && slide.image" :class="$style.cover" :src="slide.image" alt="" loading="lazy" decoding="async">
+			<img v-else-if="slide.bg === 'image' && slide.image" :class="$style.cover" :src="slide.image" alt="" loading="lazy" decoding="async" data-kyu-dim>
 			<div v-if="slide.blur > 0" :class="$style.blurLayer" data-today-blur :style="blurStyle(slide.blur)" aria-hidden="true"></div>
 			<div v-if="slide.blur > 0" :class="$style.veil" :data-pos="slide.pos" aria-hidden="true"></div>
 			<div :class="$style.notice" :data-pos="slide.pos">
@@ -112,6 +115,7 @@ import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.j
 import type { HataCarousel, HataCarouselLook, HataTodaySlide } from '@/utility/hata-carousel.js';
 import MkSeasonalTree from '@/components/MkSeasonalTree.vue';
 import HataTodayMeadow from '@/components/hatagoes/HataTodayMeadow.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import { prefer } from '@/preferences.js';
 import { hataTodayWindowMask, isLightHataLook } from '@/utility/hata-look.js';
 import { hataTodayBackdrop, hataTodayGreeting, hataTodayDateLabel, splitJapaneseLines } from '@/utility/hata-today-window.js';

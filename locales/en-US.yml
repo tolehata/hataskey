@@ -11875,6 +11875,20 @@ _hata:
     announcementNoVotes: "Counting is complete. There were no votes this time."
     voteFailed: "Could not send your vote. Please choose again."
     verifyingVote: "Could not confirm your vote. Checking again."
+  _hatakyuLookNotice:
+    title: "Meet the Hatakyu themes"
+    lead: "Hatakyu now pops up all over Hatask, Hatady and HataFeed. Choose a day or night look."
+    chooseLabel: "Hatakyu themes"
+    day: "Day"
+    night: "Night"
+    rakugakiNote: "A grid notebook with hand-drawn blue marker lines"
+    yofukashiNote: "A navy notebook with white-edged Hatakyu stickers"
+    apply: "Use {name}"
+    later: "Later"
+    saving: "Saving"
+    saveError: "Couldn't save the theme. Please try again."
+    applied: "Theme set to {name}"
+    note: "You can change the theme in Settings at any time."
 
 _noteCharm:
   consentAgreed: "Agreed"

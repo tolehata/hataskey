@@ -9,9 +9,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div class="hatafeed-look-scope" :class="$style.home" :data-layout="layout">
 	<div :class="$style.left">
 		<p v-if="error" role="alert" :class="$style.error">{{ error }}<button type="button" class="hfl-press" :disabled="loading" @click="load">再読み込み</button></p>
-		<section class="hfl-rise" :class="[$style.card, $style.todoCard]" :aria-labelledby="`${uid}-todo`" data-part="todo">
+		<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.todoCard]" :aria-labelledby="`${uid}-todo`" data-part="todo">
 			<div :class="$style.headRow">
-				<h2 :id="`${uid}-todo`" :class="$style.h2"><span :class="$style.h2Icon"><HatadyIcon name="calendar" :size="18" :stroke="2"/></span>記録状況<span :class="$style.circ">{{ todos.length }}</span></h2>
+				<h2 :id="`${uid}-todo`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="calendar" :size="18" :stroke="2"/></span>記録状況<span :class="$style.circ" data-kyu-count>{{ todos.length }}</span></h2>
+				<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、記録状況に Hatady を使っているハタキュ、軌跡に音楽を聴くハタキュを貼る（data-kyu-* は hata-kyu-look.scss の印） -->
+				<HataKyuArt name="usingHatady" spot="sticker" :size="mobile ? '62px' : '74px'" top="2px" :right="mobile ? '10px' : '16px'"/>
 				<button v-if="todoMore" type="button" class="hfl-press" :class="$style.ghostButton" :aria-expanded="todoOpen" :aria-controls="`${uid}-todo-list`" @click="todoOpen = !todoOpen">{{ todoOpen ? '閉じる' : `あと${todos.length - TODO_PER}件` }}<svg :class="$style.chevron" :data-open="todoOpen" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 			</div>
 			<div :id="`${uid}-todo-list`" :class="$style.todoWrap" :style="{ maxHeight: `${todoMaxHeight}px` }">
@@ -25,19 +27,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 		<div :class="$style.mid">
 			<div :class="$style.midLeft">
-				<section class="hfl-rise" :class="[$style.card, $style.canCard]" style="animation-delay: .06s" :aria-labelledby="`${uid}-can`" data-part="can">
-					<h2 :id="`${uid}-can`" :class="$style.h2"><span :class="$style.h2Icon"><HatadyIcon name="sparkles" :size="18" :stroke="2"/></span>やれること</h2>
+				<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.canCard]" style="animation-delay: .06s" :aria-labelledby="`${uid}-can`" data-part="can">
+					<h2 :id="`${uid}-can`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="sparkles" :size="18" :stroke="2"/></span>やれること</h2>
 					<div :class="$style.canGrid">
 						<button v-for="item in canItems" :key="item.id" type="button" class="hfl-press hfl-card hfl-can" :class="$style.can" @click="runCan(item.id, $event)">
 							<span class="hfl-can-glow" :class="$style.canGlow" aria-hidden="true"></span>
-							<span class="hfl-can-bg" :class="$style.canBg" aria-hidden="true"><span class="hfl-can-float"><HatadyIcon :name="item.icon" :size="150" :stroke="1.1"/></span></span>
+							<span class="hfl-can-bg" :class="$style.canBg" aria-hidden="true"><HataKyuArt :name="hataKyuTileArt(item.en) ?? 'searching'" :when="hataKyuTileArt(item.en) != null" spot="tile" :size="mobile ? '84px' : '88px'"><span class="hfl-can-float"><HatadyIcon :name="item.icon" :size="150" :stroke="1.1"/></span></HataKyuArt></span>
 							<span lang="en" :class="$style.canEn">{{ item.en }}</span>
 							<span :class="$style.canLabel"><b>{{ item.label }}</b><span class="hfl-can-go" :class="$style.canGo" aria-hidden="true"><HatadyIcon name="arrow" :size="15" :stroke="2.4"/></span></span>
 						</button>
 					</div>
 				</section>
-				<section class="hfl-rise" :class="[$style.card, $style.canCard]" style="animation-delay: .08s" :aria-labelledby="`${uid}-trail`" data-part="trail">
-					<h2 :id="`${uid}-trail`" :class="$style.h2"><span :class="$style.h2Icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4zM11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg></span>軌跡</h2>
+				<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.canCard]" style="animation-delay: .08s" :aria-labelledby="`${uid}-trail`" data-part="trail">
+					<h2 :id="`${uid}-trail`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4zM11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg></span>軌跡</h2>
+					<HataKyuArt name="listeningMusic" spot="sticker" :size="mobile ? '56px' : '64px'" top="4px" :right="mobile ? '12px' : '14px'"/>
 					<div :class="$style.trailList">
 						<div v-for="row in trail" :key="row.label" :class="$style.trailRow">
 							<div :class="$style.trailHead">
@@ -82,12 +85,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</section>
 			</div>
 
-			<section class="hfl-rise" :class="[$style.card, $style.doneCard]" style="animation-delay: .1s" :aria-labelledby="`${uid}-done`" data-part="done">
+			<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card,$style.doneCard]" style="animation-delay: .1s" :aria-labelledby="`${uid}-done`" data-part="done">
 				<div :class="$style.headRow">
-					<h2 :id="`${uid}-done`" :class="$style.h2"><span :class="$style.h2Icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4M3 16v-5h5"/></svg></span>やったこと</h2>
+					<h2 :id="`${uid}-done`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4M3 16v-5h5"/></svg></span>やったこと</h2>
 					<button type="button" class="hfl-press" :class="$style.ghostButton" aria-label="自分の記録をすべて見る" @click="emit('openMine')">{{ mobile ? 'すべて見る' : 'すべて' }}<HatadyIcon name="chevronRight" :size="14" :stroke="2"/></button>
 				</div>
-				<div v-if="loaded && !error && !done.length" role="status" :class="$style.empty"><HatadyIcon name="ghost" :size="46" :stroke="1.5"/><span lang="en" :class="$style.emptyEn">Nothing here yet</span><span>まだ活動がありません<br>最初の活動を記録しましょう</span></div>
+				<div v-if="loaded && !error && !done.length" role="status" :class="$style.empty"><HataKyuArt name="dogRunning" spot="empty" :size="mobile ? '96px' : '116px'"><HatadyIcon name="ghost" :size="46" :stroke="1.5"/></HataKyuArt><span lang="en" :class="$style.emptyEn">Nothing here yet</span><span>まだ活動がありません<br>最初の活動を記録しましょう</span></div>
 				<div :class="$style.doneList">
 					<button v-for="row in done" :key="row.id" type="button" class="hfl-press hfl-row" :class="$style.doneRow" @click="openDone(row.id)">
 						<span :class="$style.pill"><HatadyIcon :name="row.kind.icon" :size="13" :stroke="2.2"/>{{ row.kind.label }}</span>
@@ -111,6 +114,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import { hataKyuTileArt } from '@/utility/hata-kyu-look.js';
 import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
 import type { HatadyActivity, HatadyMediaWork } from '@/utility/hatady-media.js';
 import { normalizeMediaWorks, requireHatadyActivityPage } from '@/utility/hatady-media.js';

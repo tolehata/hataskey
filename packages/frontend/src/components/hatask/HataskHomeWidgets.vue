@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div v-if="widgets.length" :class="$style.root" role="group" aria-label="ウィジェット" :data-count="widgets.length" :data-tile="widgets.includes('onlineUsers') || undefined" data-home-widgets>
-	<div v-for="id in widgets" :key="id" :class="$style.slot" :data-widget="id">
+	<div v-for="id in widgets" :key="id" data-kyu-card="after" data-kyu-static :class="$style.slot" :data-widget="id">
 		<!-- 旗鯖fork(2026-11-26 利用者の指摘): オンラインユーザーは、横長の帯に小さい文だけだったので、ホームの札の形（大きな数字）にする -->
 		<HataskHomeOnlineUsers v-if="id === 'onlineUsers'"/>
 		<component :is="`widget-${id}`" v-else :widget="{ id: `hatask-home-${id}`, name: id, data: layout.widgetData[id] ?? {} }" @updateProps="data => saveData(id, data)"/>

@@ -20,7 +20,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					<template v-if="mascotUrl" #mascot><span :class="$style.ring"><img :class="$style.mascot" :src="mascotUrl" alt="マスコット" decoding="async" @error="onMascotError"></span></template>
 				</HatagoesTodayWindow>
 
-				<nav v-else-if="id === 'quick'" :class="[$style.card, $style.rise, $style.quick]" :style="delay(index + columnIndex)" aria-label="Hatask のアプリ">
+				<nav v-else-if="id === 'quick'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.quick]" :style="delay(index + columnIndex)" aria-label="Hatask のアプリ">
 					<button v-for="app in quickApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :title="app.label" @click="actions.openApp(app.id)">
 						<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="shellDeck ? 34 : 40" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
 						<span :class="$style.tileLabel">{{ app.label }}</span>
@@ -37,7 +37,9 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</button>
 				</template>
 
-				<div v-else-if="id === 'weekly'" :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+				<div v-else-if="id === 'weekly'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+					<!-- 旗鯖fork(2026-12-02): ハタキュテーマのスマホでは、見出しの右にハートを抱くハタキュ -->
+					<HataKyuArt name="heartHug" spot="sticker" size="54px" top="-6px" right="48px" :when="shellMobile"/>
 					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Weekly Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
 					<p v-if="!known.moods && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
 					<!-- 段階⑥：今週まだ記録が無いときは「Nothing」 -->
@@ -47,7 +49,8 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</div>
 
-				<div v-else-if="id === 'feeling'" :class="[$style.card, $style.rise, $style.feeling]" :style="delay(index + columnIndex)">
+				<div v-else-if="id === 'feeling'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.feeling]" :style="delay(index + columnIndex)">
+					<HataKyuArt name="heartHug" spot="sticker" size="50px" top="-4px" right="44px"/>
 					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Now Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
 					<p v-if="!known.moods && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
 					<div :class="$style.moods">
@@ -58,7 +61,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</div>
 
-				<div v-else-if="id === 'meal'" :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+				<div v-else-if="id === 'meal'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
 					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Meal<span :class="$style.circ">{{ known.meals ? mealCount : '—' }}</span></h2><span :class="[$style.num, $style.muted]">/ 3</span><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ごはんを記録する" title="ごはんを記録する" :disabled="readOnly" @click="recordMealFromHome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 					<p v-if="!known.meals && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
 					<HataskHomeEmpty v-else-if="mealEmpty" label="Nothing eaten yet"/>
@@ -70,7 +73,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 
 				<template v-else-if="id === 'rsvp'">
-					<div v-if="rsvpRows.length" :class="[$style.card, $style.rise, $style.list]" :style="delay(index + columnIndex)">
+					<div v-if="rsvpRows.length" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list]" :style="delay(index + columnIndex)">
 						<h2 :class="$style.title">Invitations<span :class="[$style.circ, $style.circAccent]">{{ rsvpPending }}</span></h2>
 						<div v-for="row in rsvpRows" :key="row.eventId" :class="$style.collapse" :data-open="row.phase !== 'leaving'">
 							<div>
@@ -86,7 +89,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</template>
 
-				<div v-else-if="id === 'next'" :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+				<div v-else-if="id === 'next'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
 					<div :class="$style.mobileNext">
 						<div :class="$style.nextCopy">
 							<h2 :class="$style.title">Next Task</h2>
@@ -99,7 +102,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					<HataskNextDog v-if="!next && showEvents && known.planner && !loading" :class="$style.nextDogCard" :motion="motion" :playable="dogPlayable" @play="openDogGame"/>
 				</div>
 
-				<div v-else-if="id === 'stats'" :class="[$style.card, $style.rise, $style.stats]" :style="delay(index + columnIndex)">
+				<div v-else-if="id === 'stats'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.stats]" :style="delay(index + columnIndex)">
 					<h2 :class="$style.title">This Week</h2>
 					<div :class="$style.statGrid">
 						<button v-for="stat in stats" :key="stat.id" type="button" :class="[$style.stat, $style.press]" @click="actions.navigate(STAT_TABS[stat.id])"><span :class="$style.statValue">{{ stat.value }}</span><span :class="$style.statUnit">{{ stat.unit }}</span><span :class="$style.statLabel">{{ stat.label }}</span></button>
@@ -108,7 +111,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 
 				<template v-else-if="id === 'plan'">
 					<!-- 旗鯖fork(2026-11-26 利用者の指摘): 予定が無いときは「今日はまっさら。」を見出しの右に1行で出す（下の段に置かない） -->
-					<div v-if="showEvents" :class="[$style.card, $style.rise, $style.list]" :style="delay(index + columnIndex)" :data-plan-empty="planEmptyInline || undefined">
+					<div v-if="showEvents" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list]" :style="delay(index + columnIndex)" :data-plan-empty="planEmptyInline || undefined">
 						<div :class="$style.head"><h2 :class="[$style.title, !planEmptyInline && $style.fill]">Today's Plan<span :class="$style.circ">{{ known.planner ? plan.count : '—' }}</span></h2><p v-if="planEmptyInline" :class="[$style.mincho, $style.headEmpty]" data-plan-empty-text>今日はまっさら。</p><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="予定を足す" title="予定を足す" :disabled="readOnly" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 						<p v-if="!known.planner && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
 						<button v-for="event in plan.allDay" :key="event.id" type="button" :class="[$style.planRow, $style.press]" @click="actions.openEvent(event.id)"><span :class="$style.planDot" aria-hidden="true"></span><span :class="$style.num">ALL DAY</span><b>{{ event.title }}</b></button>
@@ -117,7 +120,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</template>
 
 				<template v-else-if="id === 'focus'">
-					<div :class="[$style.card, $style.rise, $style.focus]" :style="delay(index + columnIndex)">
+					<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.focus]" :style="delay(index + columnIndex)">
 						<div :class="$style.timerRing">
 							<svg width="104" height="104" viewBox="0 0 104 104" fill="none" aria-hidden="true"><circle cx="52" cy="52" r="46" stroke="var(--hl-line)" stroke-width="6"/><circle cx="52" cy="52" r="46" stroke="var(--hl-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" :stroke-dashoffset="timerOffset" transform="rotate(-90 52 52)" :class="$style.timerArc"/></svg>
 							<span role="timer" aria-live="off">{{ timerText }}</span>
@@ -139,7 +142,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 							<button type="button" :class="[$style.primary, $style.press]" @click="toggleTimer">{{ timerAction }}</button>
 						</div>
 					</div>
-					<div v-if="focusDone != null" :class="[$style.card, $style.focusDone, $style.settle]" role="status">
+					<div v-if="focusDone != null" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.focusDone, $style.settle]" role="status">
 						<p :class="$style.focusDoneTitle">{{ focusDone }}分の集中、おつかれさま。</p>
 						<p :class="$style.focusDoneAsk">Hatady に記録しますか？</p>
 						<div :class="$style.focusDoneActions"><button type="button" :class="[$style.primary, $style.press]" @click="recordFocusToHatady">記録する</button><button type="button" :class="[$style.secondary, $style.press]" @click="focusDone = null">あとで</button></div>
@@ -148,7 +151,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 
 				<HataskHomeWidgets v-else-if="id === 'widgets'" :class="$style.rise" :layout="homeLayout" :save="host?.saveHomeLayout"/>
 
-				<div v-else-if="id === 'todo'" :class="[$style.card, $style.rise, $style.todoCard]" :style="delay(index + columnIndex)">
+				<div v-else-if="id === 'todo'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.todoCard]" :style="delay(index + columnIndex)">
 					<div :class="$style.head">
 						<h2 :class="[$style.title, $style.fill]">Hatask ToDo<span :class="$style.circ">{{ known.planner ? openCount : '—' }}</span></h2>
 						<button type="button" :class="[$style.all, $style.press]" @click="actions.navigate('todo')">ALL</button>
@@ -169,7 +172,8 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 
 				<div v-else-if="id === 'pair'" :class="$style.pair" :data-single="!shown('flowers') || !shown('reading') || undefined">
-					<div v-if="shown('flowers')" :class="[$style.card, $style.rise, $style.mini, $style.center]" :style="delay(index + columnIndex)">
+					<div v-if="shown('flowers')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.mini, $style.center]" :style="delay(index + columnIndex)">
+						<HataKyuArt name="wateringFlower" spot="sticker" size="58px" top="-10px" right="6px"/>
 						<h2 :class="[$style.title, $style.small, $style.start]">Flowers</h2>
 						<template v-if="flower">
 							<button type="button" :class="[$style.flowerRing, $style.flowerRingLarge]" :style="{ '--progress': `${flower.progress}%` }" :aria-label="`${flower.name} ${flower.progress}%`" @click="actions.navigate('garden')"><span><HataskFlowerImage :flower="flower"/></span></button>
@@ -187,7 +191,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				<HataskHomeExtra v-else-if="id === 'support'" kind="support" :class="$style.rise" :style="delay(index + columnIndex)" :active="homeActive"/>
 				<HataskHomeExtra v-else-if="id === 'notices'" kind="notices" :class="$style.rise" :style="delay(index + columnIndex)" :active="homeActive"/>
 
-				<div v-else-if="id === 'frequent'" :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
+				<div v-else-if="id === 'frequent'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
 					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Frequent</h2><button type="button" :class="[$style.all, $style.press]" @click="host?.openAllApps?.()">ALL</button></div>
 					<div :class="$style.frequentGrid">
 						<button v-for="app in frequentApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :aria-label="app.label" :title="app.label" @click="host?.openLauncherScreen?.(app.id)">
@@ -197,7 +201,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</div>
 
-				<div v-else-if="id === 'tools'" :class="[$style.card, $style.rise, $style.apps]" :style="delay(index + columnIndex)">
+				<div v-else-if="id === 'tools'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.apps]" :style="delay(index + columnIndex)">
 					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Hataskey App<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf('hataskey')">ALL</button></div>
 					<div :class="$style.appGrid">
 						<button v-for="app in shownTools" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="actions.openApp(app.id)">
@@ -220,6 +224,8 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			<!-- 段階①b: シェルの中の PC では、日付カードをカルーセルの1枚目にする。2枚目からは管理者のお知らせ -->
 			<component :is="shellHome ? HatagoesTodayWindow : 'div'" v-if="shown('carousel')" :class="shellHome ? [$style.rise, $style.window] : $style.contents" v-bind="shellHome ? windowProps : {}" data-home-carousel>
 			<div :class="[$style.today, !shellHome && $style.rise]" :data-in-window="shellHome">
+				<!-- 旗鯖fork(2026-12-02): ハタキュテーマの PC では、日付の右で手を振るハタキュ（夜は星を見る） -->
+				<HataKyuArt name="waving" night="stargazing" spot="hero" size="82px" top="12px" right="6px" :when="layout === 'desktop' && !mascotUrl"/>
 				<!-- 旗鯖fork(2026-11-27 利用者の指示): 背景はバナー画像をやめ、さわやかな草原と季節の木を日替わりで（草原は明るいテーマのときだけ） -->
 				<div :class="$style.todayBg" aria-hidden="true" :data-backdrop="backdrop">
 					<HataTodayMeadow v-if="backdrop === 'meadow'" :class="$style.todayArt" :animated="motion"/>
@@ -259,7 +265,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			<HataskHomeSlot v-for="id in shownPlacement[0]" :key="id" v-bind="slotAttrs(id)" @ready="slotReady(id, $event)" @gone="slotGone(id, $event)"><template v-if="editing"><HataskHomeCardBar :label="slotLabel(id)" :can="slotMoves(id)" :moved="slotMoved(id)" @move="nudgeCard(id, $event)"/><p v-if="!slotPresent(id)" :class="$style.slotPlaceholder">{{ SLOT_PLACEHOLDERS[id] ?? '表示するものがあるときだけ出ます' }}</p></template></HataskHomeSlot>
 
 			<template v-if="layout === 'mobile'">
-				<div v-if="rsvpRows.length" :class="[$style.card, $style.rise, $style.list]" :style="delay(1)">
+				<div v-if="rsvpRows.length" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list]" :style="delay(1)">
 					<h2 :class="$style.title">Invitations<span :class="[$style.circ, $style.circAccent]">{{ rsvpPending }}</span></h2>
 					<div v-for="row in rsvpRows" :key="row.eventId" :class="$style.collapse" :data-open="row.phase !== 'leaving'">
 						<div>
@@ -278,12 +284,12 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					<span :class="$style.quakeCopy"><small>地震・津波 ・ <span :class="$style.num">{{ quake.time }}</span></small><b>{{ quake.title }} <span v-if="quake.magnitude" :class="$style.num">{{ quake.magnitude }}</span></b></span>
 					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
 				</button>
-				<div v-if="showEvents" :class="[$style.card, $style.rise, $style.weekStrip]" :style="delay(3)" role="group" aria-label="今週">
+				<div v-if="showEvents" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.weekStrip]" :style="delay(3)" role="group" aria-label="今週">
 					<button v-for="day in weekStrip" :key="day.key" type="button" :class="[$style.weekDay, $style.press]" :aria-current="day.today ? 'date' : undefined" :aria-label="`${day.num}日を開く`" @click="actions.openDate(day.key)">
 						<span :class="$style.weekDow">{{ day.dow }}</span><span :class="$style.weekNum">{{ day.num }}</span><span :class="$style.weekDot" :data-on="day.hasEvent"></span>
 					</button>
 				</div>
-				<div :class="[$style.card, $style.rise, $style.apps]" :style="delay(4)">
+				<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.apps]" :style="delay(4)">
 					<div :class="$style.head"><h2 :class="$style.title">Hatask App</h2><button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf('hatask')">ALL</button></div>
 					<div :class="$style.appGrid">
 						<button v-for="app in hataskApps" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="actions.openApp(app.id)">
@@ -296,7 +302,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 
 			<template v-else>
 				<Teleport :to="slotEls.quick" :disabled="!slotEls.quick"><div :class="$style.slotBody">
-				<nav v-if="shellHome && shown('quick')" :class="[$style.card, $style.rise, $style.quick]" :style="delay(1)" aria-label="Hatask のアプリ">
+				<nav v-if="shellHome && shown('quick')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.quick]" :style="delay(1)" aria-label="Hatask のアプリ">
 					<button v-for="app in quickApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :title="app.label" @click="actions.openApp(app.id)">
 						<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="34" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
 						<span :class="$style.tileLabel">{{ app.label }}</span>
@@ -304,7 +310,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</nav>
 				</div></Teleport>
 				<Teleport :to="slotEls.calendar" :disabled="!slotEls.calendar"><div :class="$style.slotBody">
-				<div v-if="shown('calendar')" :class="[$style.card, $style.rise, $style.month]" :style="delay(1)">
+				<div v-if="shown('calendar')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.month]" :style="delay(1)">
 					<div :class="$style.head">
 						<h2 :class="[$style.title, $style.small]">{{ month.title }}</h2>
 						<span :class="$style.monthNav">
@@ -319,7 +325,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 				</div></Teleport>
 				<Teleport :to="slotEls.stats" :disabled="!slotEls.stats"><div :class="$style.slotBody">
-				<div :class="[$style.card, $style.rise, $style.stats]" :style="delay(2)">
+				<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.stats]" :style="delay(2)">
 					<h2 :class="[$style.title, $style.small]">This Week</h2>
 					<div :class="$style.statGrid">
 						<button v-for="stat in stats" :key="stat.id" type="button" :class="[$style.stat, $style.press]" @click="actions.navigate(STAT_TABS[stat.id])"><span :class="$style.statValue">{{ stat.value }}</span><span :class="$style.statUnit">{{ stat.unit }}</span><span :class="$style.statLabel">{{ stat.label }}</span></button>
@@ -327,7 +333,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 				</div></Teleport>
 				<Teleport :to="slotEls.frequent" :disabled="!slotEls.frequent"><div :class="$style.slotBody">
-				<div v-if="shellHome" :class="[$style.card, $style.rise]" :style="delay(3)">
+				<div v-if="shellHome" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(3)">
 					<div :class="$style.head"><h2 :class="[$style.title, $style.small]">Frequent</h2><button type="button" :class="[$style.all, $style.press]" @click="host?.openAllApps?.()">ALL</button></div>
 					<div :class="$style.frequentGrid">
 						<button v-for="app in frequentApps" :key="app.id" type="button" :class="[$style.quickTile, $style.press]" :aria-label="app.label" :title="app.label" @click="host?.openLauncherScreen?.(app.id)">
@@ -337,7 +343,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 					</div>
 				</div>
 				</div></Teleport>
-				<div v-if="!shellHome" :class="[$style.card, $style.rise, $style.apps, $style.grow]" :style="delay(3)">
+				<div v-if="!shellHome" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.apps, $style.grow]" :style="delay(3)">
 					<div :class="$style.appHead">
 						<div role="group" aria-label="アプリの種類" :class="$style.segment">
 							<span :class="$style.segmentPill" :data-tab="appTab" aria-hidden="true"></span>
@@ -362,7 +368,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 		<section v-else-if="column === 'plan' && layout === 'desktop'" :class="$style.col" :aria-label="columnName('plan', '今日の時間割')" v-bind="columnAttrs(1)">
 			<HataskHomeSlot v-for="id in shownPlacement[1]" :key="id" v-bind="slotAttrs(id)" @ready="slotReady(id, $event)" @gone="slotGone(id, $event)"><template v-if="editing"><HataskHomeCardBar :label="slotLabel(id)" :can="slotMoves(id)" :moved="slotMoved(id)" @move="nudgeCard(id, $event)"/><p v-if="!slotPresent(id)" :class="$style.slotPlaceholder">{{ SLOT_PLACEHOLDERS[id] ?? '表示するものがあるときだけ出ます' }}</p></template></HataskHomeSlot>
 			<Teleport :to="slotEls.plan" :disabled="!slotEls.plan"><div :class="$style.slotBody">
-			<div v-if="shown('plan')" :class="[$style.card, $style.rise, $style.grow, $style.plan]" :style="delay(1)">
+			<div v-if="shown('plan')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.grow, $style.plan]" :style="delay(1)">
 				<div :class="$style.head"><h2 :class="[$style.title, $style.large]">Today's Plan<span :class="$style.circ">{{ known.planner ? plan.count : '—' }}</span></h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="予定を足す" title="予定を足す" :disabled="readOnly || !showEvents" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 				<p v-if="!showEvents" :class="$style.state">予定は表示しない設定です。</p>
 				<p v-else-if="!known.planner && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
@@ -380,7 +386,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			</div></Teleport>
 
 			<Teleport :to="slotEls.rsvp" :disabled="!slotEls.rsvp"><div :class="$style.slotBody">
-			<div v-if="rsvpRows.length" :class="[$style.card, $style.rise, $style.list]" :style="delay(2)">
+			<div v-if="rsvpRows.length" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list]" :style="delay(2)">
 				<h2 :class="$style.title">Invitations<span :class="[$style.circ, $style.circAccent]">{{ rsvpPending }}</span></h2>
 				<div v-for="row in rsvpRows" :key="row.eventId" :class="$style.collapse" :data-open="row.phase !== 'leaving'">
 					<div>
@@ -398,7 +404,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 
 			<!-- Focus と、集中が終わったときの「Hatady に記録しますか？」は、まとめて1枚として動かす -->
 			<Teleport :to="slotEls.focus" :disabled="!slotEls.focus"><div :class="$style.slotBody">
-			<div v-if="shown('focus')" :class="[$style.card, $style.rise, $style.focus]" :style="delay(3)">
+			<div v-if="shown('focus')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.focus]" :style="delay(3)">
 				<div :class="$style.timerRing">
 					<svg width="104" height="104" viewBox="0 0 104 104" fill="none" aria-hidden="true"><circle cx="52" cy="52" r="46" stroke="var(--hl-line)" stroke-width="6"/><circle cx="52" cy="52" r="46" stroke="var(--hl-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="289" :stroke-dashoffset="timerOffset" transform="rotate(-90 52 52)" :class="$style.timerArc"/></svg>
 					<span role="timer" aria-live="off">{{ timerText }}</span>
@@ -421,7 +427,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 			</div>
 			<!-- 段階⑥：集中が終わったら、Hatady に記録するかをカラムの中で聞く（キャンバス MergedPC「Focus が終わったとき」） -->
-			<div v-if="shellHome && focusDone != null" :class="[$style.card, $style.focusDone, $style.settle]" role="status">
+			<div v-if="shellHome && focusDone != null" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.focusDone, $style.settle]" role="status">
 				<p :class="$style.focusDoneTitle">{{ focusDone }}分の集中、おつかれさま。</p>
 				<p :class="$style.focusDoneAsk">Hatady に記録しますか？</p>
 				<div :class="$style.focusDoneActions"><button type="button" :class="[$style.primary, $style.press]" @click="recordFocusToHatady">記録する</button><button type="button" :class="[$style.secondary, $style.press]" @click="focusDone = null">あとで</button></div>
@@ -436,7 +442,9 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 		<section v-else-if="column === 'todo'" :class="$style.col" :aria-label="columnName('todo', 'Hatask ToDo')" v-bind="columnAttrs(2)">
 			<HataskHomeSlot v-for="id in shownPlacement[2]" :key="id" v-bind="slotAttrs(id)" @ready="slotReady(id, $event)" @gone="slotGone(id, $event)"><template v-if="editing"><HataskHomeCardBar :label="slotLabel(id)" :can="slotMoves(id)" :moved="slotMoved(id)" @move="nudgeCard(id, $event)"/><p v-if="!slotPresent(id)" :class="$style.slotPlaceholder">{{ SLOT_PLACEHOLDERS[id] ?? '表示するものがあるときだけ出ます' }}</p></template></HataskHomeSlot>
 			<Teleport :to="slotEls.todo" :disabled="!slotEls.todo"><div :class="$style.slotBody">
-			<div v-if="shown('todo')" :class="[$style.card, $style.rise, $style.todoCard, layout === 'desktop' ? $style.grow : undefined]" :style="delay(layout === 'desktop' ? 1 : 5)">
+			<div v-if="shown('todo')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.todoCard, layout === 'desktop' ? $style.grow : undefined]" :style="delay(layout === 'desktop' ? 1 : 5)">
+				<!-- 旗鯖fork(2026-12-02): ハタキュテーマの PC で、やることが無いときは下の空いた所でくつろぐハタキュ（夜は寝ころぶ） -->
+				<HataKyuArt name="vacation" night="lyingDown" spot="sticker" size="150px" bottom="18px" left="calc(50% - 75px)" :when="layout === 'desktop' && todoEmpty"/>
 				<div :class="$style.head">
 					<h2 :class="[$style.title, layout === 'desktop' ? $style.large : undefined, $style.fill]">Hatask ToDo<span :class="$style.circ">{{ known.planner ? openCount : '—' }}</span></h2>
 					<span v-if="layout === 'desktop' && known.planner" :class="$style.todayRing" role="img" :aria-label="`今日のToDo ${progress.total}件のうち${progress.done}件完了`"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="8.5" stroke="var(--hl-line)" stroke-width="3"/><circle cx="11" cy="11" r="8.5" stroke="var(--hl-accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="53.4" :stroke-dashoffset="Math.round(53.4 * (1 - (progress.total ? progress.done / progress.total : 0)))" transform="rotate(-90 11 11)"/></svg>{{ progress.done }}/{{ progress.total }}</span>
@@ -498,7 +506,9 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			<HataskHomeExtra v-if="shellHome && shown('login')" kind="login" :class="$style.rise" :active="homeActive"/>
 			</div></Teleport>
 			<Teleport :to="slotEls.feeling" :disabled="!slotEls.feeling"><div :class="$style.slotBody">
-			<div v-if="shown('feeling')" :class="[$style.card, $style.rise, $style.feeling]" :style="delay(layout === 'desktop' ? 1 : 6)">
+			<div v-if="shown('feeling')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.feeling]" :style="delay(layout === 'desktop' ? 1 : 6)">
+				<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、見出しの右にハートを抱くハタキュ -->
+				<HataKyuArt name="heartHug" spot="sticker" size="50px" top="-4px" right="44px"/>
 				<div :class="$style.head"><h2 :class="[$style.title, layout === 'desktop' ? $style.small : undefined]">Now Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
 				<p v-if="!known.moods && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
 				<div :class="$style.moods">
@@ -518,7 +528,8 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			</div></Teleport>
 
 			<Teleport :to="slotEls.flowers" :disabled="!slotEls.flowers"><div :class="$style.slotBody">
-			<div v-if="layout === 'desktop' && shown('flowers')" :class="[$style.card, $style.rise, $style.flowerCard]" :style="delay(2)">
+			<div v-if="layout === 'desktop' && shown('flowers')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.flowerCard]" :style="delay(2)">
+				<HataKyuArt name="wateringFlower" spot="sticker" size="58px" top="-10px" right="6px"/>
 				<template v-if="flower">
 					<button type="button" :class="$style.flowerRing" :style="{ '--progress': `${flower.progress}%` }" :aria-label="`${flower.name} ${flower.progress}%`" @click="actions.navigate('garden')"><span><HataskFlowerImage :flower="flower"/></span></button>
 					<div :class="$style.flowerBody">
@@ -550,7 +561,9 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			</div></Teleport>
 
 			<Teleport :to="slotEls.meal" :disabled="!slotEls.meal"><div :class="$style.slotBody">
-			<div v-if="layout === 'desktop' && shown('meal')" :class="[$style.card, $style.rise, $style.grow, $style.mealCard]" :style="delay(4)">
+			<div v-if="layout === 'desktop' && shown('meal')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.grow, $style.mealCard]" :style="delay(4)">
+				<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、右下で料理するハタキュ（夜はおやつ）。まだ食べていないときは真ん中の「Nothing eaten yet」に重なるので出さない -->
+				<HataKyuArt name="chefCooking" night="eatingSnack" spot="sticker" size="96px" bottom="6px" right="8px" :when="!mealEmpty"/>
 				<div :class="$style.head"><h2 :class="[$style.title, $style.small, $style.fill]">Meal<span :class="$style.circ">{{ known.meals ? mealCount : '—' }}</span></h2><span :class="[$style.num, $style.muted]">/ 3</span><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ごはんを記録する" title="ごはんを記録する" :disabled="readOnly" @click="recordMealFromHome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 				<p v-if="!known.meals && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
 				<HataskHomeEmpty v-else-if="mealEmpty" label="Nothing eaten yet"/>
@@ -573,7 +586,8 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 
 			<template v-if="layout === 'mobile'">
 				<div :class="$style.pair">
-					<div :class="[$style.card, $style.rise, $style.mini, $style.center]" :style="delay(7)">
+					<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.mini, $style.center]" :style="delay(7)">
+						<HataKyuArt name="wateringFlower" spot="sticker" size="58px" top="-10px" right="6px"/>
 						<h2 :class="[$style.title, $style.small, $style.start]">Flowers</h2>
 						<template v-if="flower">
 							<button type="button" :class="[$style.flowerRing, $style.flowerRingLarge]" :style="{ '--progress': `${flower.progress}%` }" :aria-label="`${flower.name} ${flower.progress}%`" @click="actions.navigate('garden')"><span><HataskFlowerImage :flower="flower"/></span></button>
@@ -584,12 +598,12 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 						<p v-else-if="!known.flower && !loading" :class="$style.state" role="alert">読み込めませんでした。</p>
 						<button v-else type="button" :class="[$style.water, $style.press, $style.wide]" @click="actions.navigate('garden')">おはなを開く</button>
 					</div>
-					<div :class="[$style.card, $style.rise, $style.mini]" :style="delay(8)">
+					<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.mini]" :style="delay(8)">
 						<h2 :class="[$style.title, $style.small]">Meal</h2>
 						<button v-for="meal in mealRows" :key="meal.slot" type="button" :class="[$style.mealRow, $style.mealRowMobile, $style.press]" :aria-pressed="meal.recorded" :disabled="readOnly || !known.meals" @click="actions.recordMeal(meal.slot)"><span :class="$style.mealEn">{{ meal.en }}</span><span :class="$style.mealNote">{{ meal.recorded ? meal.note : '—' }}</span></button>
 					</div>
 				</div>
-				<div :class="[$style.card, $style.rise, $style.apps]" :style="delay(9)">
+				<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.apps]" :style="delay(9)">
 					<div :class="$style.head"><h2 :class="$style.title">Hataskey App<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf('hataskey')">ALL</button></div>
 					<div :class="$style.appGrid">
 						<button v-for="app in shownTools" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="actions.openApp(app.id)">
@@ -609,7 +623,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 			<HataskHomeExtra v-if="shown('notices')" kind="notices" :class="$style.rise" :style="delay(1)" :active="homeActive"/>
 			</div></Teleport>
 			<Teleport :to="slotEls.timeline" :disabled="!slotEls.timeline"><div :class="$style.slotBody">
-			<div v-if="shown('timeline')" :class="[$style.card, $style.rise, $style.grow, $style.timeline]" :style="[delay(2), hk3Style]">
+			<div v-if="shown('timeline')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.grow, $style.timeline]" :style="[delay(2), hk3Style]">
 				<HatagoesTimelineCard ref="timelineRef" layout="desktop" @navigate="path => host?.home?.navigate(path)"/>
 			</div>
 			</div></Teleport>
@@ -630,6 +644,7 @@ import type { HataMoodLevel } from '@/utility/hata-home-data.js';
 import type { HatagoesFocusMode, HatagoesFocusTimerState } from '@/utility/hatagoes-focus-timer.js';
 import type { HataskNewHomeActions, HataskNewHomeFlower, HataskNewHomeRsvp, HtnEvent, HtnFolder, HtnMeal, HtnMood, HtnRecipe, HtnTodo, HtnTodoRow, HtnWeekStart } from '@/utility/hatask-new-home.js';
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import HataShellIcon from '@/components/hatagoes/HataShellIcon.vue';
 import HatagoesTodayWindow from '@/components/hatagoes/HatagoesTodayWindow.vue';

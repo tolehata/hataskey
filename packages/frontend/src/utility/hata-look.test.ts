@@ -24,14 +24,17 @@ beforeEach(() => { api.mockReset(); });
 describe('HataLook tokens', () => {
 	// Hatask 統合の段階⑤：今の8種に、コーヒー・ポップ・ライト・アンティーク・オーロラ（明暗の2つずつ）を足した18種。
 	// 2026-11-27：14.0 のリリースフィルムの黄緑×青を「芽吹き」（Sprout・Firefly）として足して20種。
-	test('has exactly the twenty redesign themes, each with a name and every token', () => {
+	// 2026-12-02：ハタキュの昼「らくがき」・夜「よふかし」を足して22種。
+	test('has exactly the twenty-two redesign themes, each with a name and every token', () => {
 		expect(HATA_LOOK_THEMES).toEqual([
 			'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
 			'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal',
-			'sprout', 'firefly',
+			'sprout', 'firefly', 'rakugaki', 'yofukashi',
 		]);
 		expect(HATA_LOOK_NAMES.sprout).toEqual({ en: 'Sprout', ja: '芽吹き' });
 		expect(HATA_LOOK_NAMES.firefly).toEqual({ en: 'Firefly', ja: '蛍' });
+		expect(HATA_LOOK_NAMES.rakugaki).toEqual({ en: 'Rakugaki', ja: 'らくがき' });
+		expect(HATA_LOOK_NAMES.yofukashi).toEqual({ en: 'Yofukashi', ja: 'よふかし' });
 		const keys = ['bg', 'panel', 'panel2', 'line', 'line2', 'text', 'sub', 'muted', 'accent', 'onAccent', 'accentSoft'];
 		for (const theme of HATA_LOOK_THEMES) {
 			expect(Object.keys(HATA_LOOK_TOKENS[theme]).sort()).toEqual([...keys].sort());
@@ -62,14 +65,14 @@ describe('HataLook tokens', () => {
 	});
 
 	test('the light themes are the bright half of each family', () => {
-		expect(HATA_LOOK_THEMES.filter(isLightHataLook)).toEqual(['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout']);
+		expect(HATA_LOOK_THEMES.filter(isLightHataLook)).toEqual(['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout', 'rakugaki']);
 	});
 
 	test('the families list every theme exactly once, in the theme order', () => {
-		expect(HATA_LOOK_FAMILIES.map(family => family.label)).toEqual(['定番', '和', '季節', 'コーヒー', 'ポップ', 'ライト', 'アンティーク', 'オーロラ', '芽吹き']);
+		expect(HATA_LOOK_FAMILIES.map(family => family.label)).toEqual(['定番', '和', '季節', 'コーヒー', 'ポップ', 'ライト', 'アンティーク', 'オーロラ', '芽吹き', 'ハタキュ']);
 		expect(HATA_LOOK_FAMILIES.flatMap(family => family.themes)).toEqual([...HATA_LOOK_THEMES]);
-		// にじみとグラデーションのピルを持つのは、オーロラと芽吹き（黄緑と青がにじむ）
-		expect(Object.keys(HATA_LOOK_BLENDS)).toEqual(['nebula', 'opal', 'sprout', 'firefly']);
+		// にじみとグラデーションのピルを持つのは、オーロラと芽吹き（黄緑と青がにじむ）。地の模様はハタキュ（方眼・星と罫線）も持つ
+		expect(Object.keys(HATA_LOOK_BLENDS)).toEqual(['nebula', 'opal', 'sprout', 'firefly', 'rakugaki', 'yofukashi']);
 	});
 
 	test('every text color reads at 4.5:1 or more on its grounds, including over the aurora gradients', () => {

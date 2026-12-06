@@ -6,9 +6,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 範囲・種類・期間・読み込みは、ページの「記録」（タイムラインのタブ）と同じ状態を使う（ボードでも共通）。
 -->
 <template>
-<section class="hfl-rise hatafeed-look-scope" :class="$style.column" style="animation-delay: .14s" :aria-labelledby="`${uid}-tl`">
+<!-- 旗鯖fork(2026-12-02): data-kyu-* はハタキュテーマの手描きの線・丸ゴシックの見出し・記号の印（components/hatakyu/hata-kyu-look.scss） -->
+<section class="hfl-rise hatafeed-look-scope" :class="$style.column" data-kyu-card="after" data-kyu-static style="animation-delay: .14s" :aria-labelledby="`${uid}-tl`">
 	<div :class="$style.head">
-		<h2 :id="`${uid}-tl`" :class="$style.h2"><span :class="$style.h2Icon"><HatadyIcon name="timeline" :size="18" :stroke="2"/></span>タイムライン</h2>
+		<h2 :id="`${uid}-tl`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="timeline" :size="18" :stroke="2"/></span>タイムライン</h2>
 		<button type="button" class="hfl-press" :class="$style.filter" :data-on="periodActive || panel === 'period'" aria-label="期間・ジャンプ" title="期間・ジャンプ" :aria-expanded="panel === 'period'" @click="toggle('period')"><HatadyIcon name="calendar" :size="20"/></button>
 		<button type="button" class="hfl-press" :class="$style.filter" :data-on="kind !== 'all' || panel === 'kind'" :aria-label="`活動の種類：${kindDef.label}`" :title="`活動の種類：${kindDef.label}`" :aria-expanded="panel === 'kind'" @click="toggle('kind')"><HatadyIcon :name="kindDef.icon" :size="20"/></button>
 	</div>
@@ -26,7 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<p v-if="periodActive" :class="$style.periodChip"><HatadyIcon name="calendar" :size="14" :stroke="2"/>{{ periodText }}<button type="button" class="hfl-press" aria-label="期間を解除" @click="emit('clearPeriod')"><HatadyIcon name="close" :size="14" :stroke="2.2"/></button></p>
 		<p v-if="error" role="alert" :class="$style.empty">{{ error }}</p>
-		<p v-else-if="!loading && !activities.length" role="status" :class="$style.empty">{{ emptyText }}</p>
+		<p v-else-if="!loading && !activities.length" role="status" :class="$style.empty"><HataKyuArt name="dogSidewalk" night="stargazing" spot="empty" size="104px"/>{{ emptyText }}</p>
 		<HatadyLookActivityCard
 			v-for="activity in activities" :key="activity.id" :activity="activity" :showAuthor="scope !== 'mine'" :showKindChip="scope !== 'mine'"
 			@openLog="emit('openLog', $event)" @openBook="emit('openBook', $event)" @openMedia="emit('openMedia', $event)" @openSession="(id, work) => emit('openSession', id, work)" @openProfile="emit('openProfile', $event)" @edit="emit('edit', $event)" @deleted="emit('deleted', activity)" @menu="(value, event) => emit('menu', value, event)"
@@ -42,6 +43,7 @@ import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
 import HatadyLookActivityCard from '@/components/hatady/HatadyLookActivityCard.vue';
 import HatadyLookPeriodForm from '@/components/hatady/HatadyLookPeriodForm.vue';
 import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import type { HatadyActivity } from '@/utility/hatady-media.js';
 import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
 import { HATADY_LOOK_KINDS } from '@/utility/hatady-look.js';

@@ -5,16 +5,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div :class="[$style.root, { [$style.inline]: inline, [$style.colored]: colored, [$style.mini]: mini, [$style.em]: em }]">
-	<div :class="$style.container">
-		<svg :class="[$style.spinner]" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
-			<circle :class="[$style.path]" cx="25" cy="25" r="20" fill="none" stroke-width="6px" style="fill: none; stroke: currentColor; stroke-width: 6px;"></circle>
-		</svg>
-	</div>
+	<!-- 旗鯖fork(2026-12-02): ハタキュテーマ（Hatask・Hatady・HataFeed の中）では、ふつうの大きさの読み込み中だけスピナーのかわりに待っているハタキュ。
+	     行の中・小さいもの・文字の大きさのものはスピナーのまま -->
+	<HataKyuArt name="loadingWait" spot="loading" :when="!inline && !mini && !em">
+		<div :class="$style.container">
+			<svg :class="[$style.spinner]" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+				<circle :class="[$style.path]" cx="25" cy="25" r="20" fill="none" stroke-width="6px" style="fill: none; stroke: currentColor; stroke-width: 6px;"></circle>
+			</svg>
+		</div>
+	</HataKyuArt>
 </div>
 </template>
 
 <script lang="ts" setup>
 import { } from 'vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 
 const props = withDefaults(defineProps<{
 	static?: boolean;

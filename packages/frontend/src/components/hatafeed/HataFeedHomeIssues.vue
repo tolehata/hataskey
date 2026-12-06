@@ -9,7 +9,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button type="button" class="hfl-press" :class="$style.all" @click="emit('all')">すべて<HataFeedIcon name="chevronRight" :size="14" :stroke="2"/></button>
 	</template>
 	<div class="hfl-scroll" :class="$style.list">
-		<p v-if="!issues.length" :class="$style.empty">{{ loading ? '読み込み中' : 'イシューがありません' }}</p>
+		<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、イシューが無いときにハートを抱くハタキュ -->
+		<p v-if="!issues.length" :class="$style.empty"><HataKyuArt name="heartHug" spot="empty" size="128px" :when="!loading"/>{{ loading ? '読み込み中' : 'イシューがありません' }}</p>
 		<button v-for="issue in issues" :key="issue.id" type="button" class="hfl-press hfl-row" :class="$style.row" @click="emit('open', issue.id)">
 			<HataFeedStatusPill :status="issue.status"/>
 			<span :class="$style.text"><span class="hfl-ell">{{ issue.title }}</span><span class="hfl-ell" :class="$style.meta"><span :class="$style.no">#{{ issue.number }}</span> ・ {{ categoryLabel[issue.category] }} ・ <MkTime :time="issue.createdAt" mode="relative"/></span></span>
@@ -24,6 +25,7 @@ import type { HataFeedHomeIssue } from '@/utility/hatafeed-home.js';
 import HataFeedHomeCard from '@/components/hatafeed/HataFeedHomeCard.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataFeedStatusPill from '@/components/hatafeed/HataFeedStatusPill.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import { categoryLabel } from '@/utility/hatafeed.js';
 
 defineProps<{

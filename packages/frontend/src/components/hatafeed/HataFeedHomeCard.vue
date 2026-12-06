@@ -5,9 +5,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 余白はキャンバス HataFeedPC / HataFeedDeck のセクションごとの値（kind）。
 -->
 <template>
-<section class="hfl-rise" :class="$style.card" :data-kind="kind" :style="delay ? { animationDelay: delay } : undefined" :aria-labelledby="labelId">
+<!-- 旗鯖fork(2026-12-02): data-kyu-* はハタキュテーマの手描きの線・丸ゴシックの見出し・記号・件数の印（components/hatakyu/hata-kyu-look.scss） -->
+<section class="hfl-rise" :class="$style.card" data-kyu-card="after" data-kyu-static :data-kind="kind" :style="delay ? { animationDelay: delay } : undefined" :aria-labelledby="labelId">
 	<div :class="$style.head">
-		<h2 :id="labelId" :class="$style.title"><span :class="$style.mark" :data-accent="accent || undefined"><HataFeedIcon :name="icon" :size="18" :stroke="2"/></span>{{ title }}<span v-if="count != null" :class="$style.count" :data-tone="countTone">{{ count }}</span></h2>
+		<h2 :id="labelId" :class="$style.title" data-kyu-heading><span :class="$style.mark" data-kyu-mark :data-accent="accent || undefined"><HataFeedIcon :name="icon" :size="18" :stroke="2"/></span>{{ title }}<span v-if="count != null" :class="$style.count" data-kyu-count :data-tone="countTone">{{ count }}</span></h2>
 		<slot name="actions"></slot>
 	</div>
 	<slot></slot>

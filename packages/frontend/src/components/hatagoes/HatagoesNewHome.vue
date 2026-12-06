@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</template>
 					</HatagoesTodayWindow>
 
-					<div v-else-if="id === 'feeling'" :class="[$style.card, $style.rise]" :style="delay(index, columnIndex)">
+					<div v-else-if="id === 'feeling'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index, columnIndex)">
 						<h2 :class="$style.title">Now Feeling</h2>
 						<p v-if="data.journal.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.journal()">再試行</button></p>
 						<template v-else>
@@ -78,7 +78,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</template>
 					</div>
 
-					<div v-else-if="id === 'weekly'" :class="[$style.card, $style.rise, $style.compact]" :style="delay(index, columnIndex)">
+					<div v-else-if="id === 'weekly'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.compact]" :style="delay(index, columnIndex)">
 						<div :class="$style.head"><h2 :class="$style.title">Weekly Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="emit('navigate', HATAGOES_HOME_PATHS.mood)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
 						<p v-if="data.journal.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.journal()">再試行</button></p>
 						<div v-else :class="$style.week">
@@ -86,7 +86,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 
-					<div v-else-if="id === 'apps'" :class="[$style.card, $style.rise, $style.apps, layout === 'desktop' ? $style.grow : undefined]" :style="delay(index, columnIndex)">
+					<div v-else-if="id === 'apps'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.apps, layout === 'desktop' ? $style.grow : undefined]" :style="delay(index, columnIndex)">
 						<div :class="$style.head"><h2 :class="$style.title">Hataskey App<span :class="$style.circ">{{ launcherApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="emit('allApps')">ALL</button></div>
 						<div :class="$style.scroll">
 							<div :class="$style.appGrid">
@@ -99,7 +99,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 
-					<div v-else-if="id === 'next'" :class="[$style.card, $style.rise, $style.next]" :style="delay(index, columnIndex)">
+					<div v-else-if="id === 'next'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.next]" :style="delay(index, columnIndex)">
 						<div :class="$style.nextCopy">
 							<h2 :class="$style.title">Next Task</h2>
 							<p v-if="data.planner.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.planner()">再試行</button></p>
@@ -109,7 +109,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<button type="button" :class="[$style.softButton, $style.press]" aria-label="予定を入れる" title="予定を入れる" @click="emit('create', 'hatask', 'event')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 					</div>
 
-					<div v-else-if="id === 'todo'" :class="[$style.card, $style.rise, $style.list, !feedVisible && layout === 'desktop' ? $style.grow : undefined]" :style="delay(index, columnIndex)">
+					<div v-else-if="id === 'todo'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list, !feedVisible && layout === 'desktop' ? $style.grow : undefined]" :style="delay(index, columnIndex)">
 						<div :class="$style.head"><h2 :class="$style.title">Hatask ToDo<span v-if="data.planner.status === 'ready'" :class="$style.circ">{{ todoTotal }}</span></h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ToDoを足す" title="ToDoを足す" @click="emit('create', 'hatask', 'todo')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 						<p v-if="data.planner.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.planner()">再試行</button></p>
 						<div v-for="todo in todos" :key="todo.id" :class="$style.todo">
@@ -119,7 +119,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 
-					<div v-else-if="id === 'feed' && feedVisible" :class="[$style.card, $style.rise, $style.list, $style.feed, layout === 'desktop' ? $style.grow : undefined]" :style="delay(index, columnIndex)">
+					<div v-else-if="id === 'feed' && feedVisible" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list, $style.feed, layout === 'desktop' ? $style.grow : undefined]" :style="delay(index, columnIndex)">
 						<div :class="$style.head">
 							<h2 :class="[$style.title, $style.fill]">HataFeed<span v-if="data.issues.status === 'ready'" :class="$style.circ">{{ issueViews.length }}</span></h2>
 							<button type="button" :class="[$style.all, $style.press]" @click="emit('navigate', HATAGOES_HOME_PATHS.issues)">ALL</button>
@@ -144,7 +144,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 
 					<div v-else-if="id === 'pair'" :class="$style.pair">
-						<div :class="[$style.card, $style.rise, $style.mini]" :style="delay(index, columnIndex)">
+						<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.mini]" :style="delay(index, columnIndex)">
 							<h2 :class="[$style.title, $style.small]">Flowers</h2>
 							<p v-if="data.flower.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.daily()">再試行</button></p>
 							<template v-else-if="flower">
@@ -162,7 +162,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</template>
 							<button v-else-if="data.flower.status === 'ready'" type="button" :class="[$style.water, $style.press]" @click="emit('navigate', HATAGOES_HOME_PATHS.flower)">おはなを開く</button>
 						</div>
-						<div :class="[$style.card, $style.rise, $style.mini]" :style="delay(index + 1, columnIndex)">
+						<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.mini]" :style="delay(index + 1, columnIndex)">
 							<div :class="$style.head"><h2 :class="[$style.title, $style.small]">Hatady</h2><button type="button" :class="[$style.iconButton, $style.corner, $style.press]" aria-label="Hatadyに記録する" title="記録する" @click="emit('create', 'hatady', 'activity')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 							<p v-if="data.reading.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.reading()">再試行</button></p>
 							<template v-else-if="book">
@@ -177,7 +177,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 
-					<div v-else-if="id === 'notices'" :class="[$style.card, $style.rise, $style.list, $style.flush]" :style="delay(index, columnIndex)">
+					<div v-else-if="id === 'notices'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list, $style.flush]" :style="delay(index, columnIndex)">
 						<div :class="[$style.head, $style.flushHead]">
 							<h2 :class="[$style.title, $style.fill]">Notifications<span v-if="data.unread.value != null" :class="[$style.circ, $style.circAccent]">{{ data.unread.value > 99 ? '99+' : data.unread.value }}</span></h2>
 							<button v-if="layout === 'desktop'" type="button" :class="[$style.iconButton, $style.press]" aria-label="通知を更新" title="更新" :disabled="data.notices.status === 'loading'" @click="data.loaders.notices()"><svg :class="$style.spin" :data-spinning="data.notices.status === 'loading'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
@@ -193,7 +193,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</button>
 					</div>
 
-					<div v-else-if="id === 'timeline'" :class="[$style.card, $style.rise, $style.flush, layout === 'desktop' ? $style.grow : undefined]" :style="[delay(index, columnIndex), hk3Style]">
+					<div v-else-if="id === 'timeline'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.flush, layout === 'desktop' ? $style.grow : undefined]" :style="[delay(index, columnIndex), hk3Style]">
 						<HatagoesTimelineCard :ref="setTimelineRef" :layout="layout" @navigate="path => emit('navigate', path)"/>
 					</div>
 				</template>

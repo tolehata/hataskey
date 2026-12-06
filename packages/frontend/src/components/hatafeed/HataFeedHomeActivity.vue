@@ -10,7 +10,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button type="button" class="hfl-press" :class="$style.iconButton" aria-label="通知をすべて表示" title="通知をすべて表示" @click="emit('all')"><HataFeedIcon name="chevronRight" :size="18" :stroke="2"/></button>
 	</template>
 	<div class="hfl-scroll" :class="$style.list">
-		<p v-if="!items.length" :class="$style.empty">{{ loading ? '読み込み中' : '通知はまだありません' }}</p>
+		<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、まだ何も無いときに時計を見るハタキュ（夜は星を見る） -->
+		<p v-if="!items.length" :class="$style.empty"><HataKyuArt name="checkingTime" night="stargazing" spot="empty" size="112px" :when="!loading"/>{{ loading ? '読み込み中' : '通知はまだありません' }}</p>
 		<button v-for="item in items" :key="item.key" type="button" class="hfl-press hfl-row" :class="$style.row" @click="emit('open', item)">
 			<span :class="$style.badge" :data-unread="item.unread"><HataFeedIcon :name="item.icon" :size="16" :stroke="2"/></span>
 			<span :class="$style.text"><span><b><template v-if="item.user"><MkUserName :user="item.user as never"/></template><template v-else>{{ item.lead }}</template></b>{{ item.verb }}</span><span v-if="item.what" class="hfl-ell" :class="$style.what">{{ item.what }}</span></span>
@@ -24,6 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import type { HataFeedActivityItem } from '@/utility/hatafeed-activity.js';
 import HataFeedHomeCard from '@/components/hatafeed/HataFeedHomeCard.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 
 defineProps<{ labelId: string; items: HataFeedActivityItem[]; unread: number; loading: boolean }>();
 

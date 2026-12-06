@@ -46556,6 +46556,60 @@ export interface Locale extends ILocale {
              */
             "verifyingVote": string;
         };
+        "_hatakyuLookNotice": {
+            /**
+             * ハタキュのテーマが登場しました
+             */
+            "title": string;
+            /**
+             * ハタキュが Hatask・Hatady・HataFeed のあちこちに顔を出します。昼と夜の2つから選べます。
+             */
+            "lead": string;
+            /**
+             * ハタキュのテーマ
+             */
+            "chooseLabel": string;
+            /**
+             * 昼
+             */
+            "day": string;
+            /**
+             * 夜
+             */
+            "night": string;
+            /**
+             * 方眼のらくがき帳に、青いマーカーの手描きの線
+             */
+            "rakugakiNote": string;
+            /**
+             * 紺のノートに、白いふちのシールのハタキュ
+             */
+            "yofukashiNote": string;
+            /**
+             * {name}にする
+             */
+            "apply": ParameterizedString<"name">;
+            /**
+             * あとで
+             */
+            "later": string;
+            /**
+             * 保存しています
+             */
+            "saving": string;
+            /**
+             * テーマを保存できませんでした。もう一度お試しください。
+             */
+            "saveError": string;
+            /**
+             * テーマを「{name}」にしました
+             */
+            "applied": ParameterizedString<"name">;
+            /**
+             * テーマは、あとから設定でいつでも変えられます。
+             */
+            "note": string;
+        };
     };
     "_hataskDecoration": {
         /**
