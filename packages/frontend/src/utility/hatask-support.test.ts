@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { describe, expect, test, vi } from 'vitest';
-import { SUPPORT_POLICIES, formatSupportSnapshot, supportBenefitHeading, supportDisclosureHeights, supportHttpsUrl, supportPolicyDisplay, supportSnapshotCondition, supportTextWidthBudget } from './hatask-support.js';
+import { SUPPORT_DEFAULT_BANNER_MESSAGE, SUPPORT_POLICIES, formatSupportSnapshot, supportBannerMessage, supportBenefitHeading, supportDisclosureHeights, supportHttpsUrl, supportPolicyDisplay, supportSnapshotCondition, supportTextWidthBudget } from './hatask-support.js';
 import type { SupportSnapshot } from './hatask-support.js';
 
 vi.mock('@/i18n.js', async () => ({ i18n: (await import('./hatask-test-i18n.js')).createTestHataskI18n() }));
@@ -22,6 +22,10 @@ describe('Hatask support display projections', () => {
 		if (!policy) throw new Error('Missing favoriteFolderLimit support policy');
 		expect(supportPolicyDisplay(policy.key, policy.name, policy.description)).toEqual({ title: policy.name, description: policy.description });
 		expect(supportPolicyDisplay(policy.key, 'Custom title', 'Custom description')).toEqual({ title: 'Custom title', description: 'Custom description' });
+	});
+	test('replaces only the server default thank-you message with the localized default', () => {
+		expect(supportBannerMessage(SUPPORT_DEFAULT_BANNER_MESSAGE)).toBe(SUPPORT_DEFAULT_BANNER_MESSAGE);
+		expect(supportBannerMessage('いつもありがとう')).toBe('いつもありがとう');
 	});
 	test.each([
 		['driveCapacityMb', snapshot(100), '100 MB'], ['driveCapacityMb', snapshot(5120), '5 GB'],

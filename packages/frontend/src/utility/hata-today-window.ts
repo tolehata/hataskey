@@ -3,19 +3,23 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { i18n } from '@/i18n.js';
+import { versatileLang } from '@/utility/intl-const.js';
+
 // 旗鯖fork: HataGoes の「今日の窓」の文言。スライドの形と読み込みは utility/hata-carousel.ts。
 
 /** 時間帯のあいさつ。文末の「、」で行を分ける（デザインの「文は、と。で改行」）。 */
 export function hataTodayGreeting(now: Date, userName?: string | null): string[] {
 	const hour = now.getHours();
-	const hello = hour >= 5 && hour < 11 ? 'おはようございます' : hour >= 11 && hour < 18 ? 'こんにちは' : 'こんばんは';
+	const copy = i18n.ts._hata._hatask._todayGreeting;
+	const hello = hour >= 5 && hour < 11 ? copy.morning : hour >= 11 && hour < 18 ? copy.afternoon : copy.evening;
 	const name = userName?.trim();
-	return name ? [`${hello}、`, `${name}さん`] : [hello];
+	return name ? [i18n.tsx._hata._hatask._todayGreeting.helloLine({ hello }), i18n.tsx._hata._hatask._todayGreeting.nameLine({ name })] : [hello];
 }
 
-const dayFormatter = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric' });
-const weekdayFormatter = new Intl.DateTimeFormat('ja-JP', { weekday: 'long' });
-const timeFormatter = new Intl.DateTimeFormat('ja-JP', { hour: '2-digit', minute: '2-digit' });
+const dayFormatter = new Intl.DateTimeFormat(versatileLang, { month: 'long', day: 'numeric' });
+const weekdayFormatter = new Intl.DateTimeFormat(versatileLang, { weekday: 'long' });
+const timeFormatter = new Intl.DateTimeFormat(versatileLang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /** 「11月15日 日曜日 ・ 14:01」。スマホは時刻を出さない（デザインどおり）。 */
 export function hataTodayDateLabel(now: Date, withTime = true): string {

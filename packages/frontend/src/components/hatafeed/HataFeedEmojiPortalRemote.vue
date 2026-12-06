@@ -7,8 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.remote">
 	<div class="hfp-rows">
-		<div><HataFeedIcon name="globe" :size="17" :stroke="1.9"/><span class="hfp-grow hfl-ell">{{ emoji.host }}</span><a :href="`https://${emoji.host}`" target="_blank" rel="noopener noreferrer" :class="$style.link">サーバーを開く<HataFeedIcon name="external" :size="14" :stroke="2"/></a></div>
-		<div><HataFeedIcon name="license" :size="17" :stroke="1.9"/><span class="hfp-grow" :class="$style.license">{{ emoji.license?.trim() || '記載がありません' }}</span><span v-if="!emoji.license?.trim()" class="hfp-chip" data-tone="bad">確認が必要</span></div>
+		<div><HataFeedIcon name="globe" :size="17" :stroke="1.9"/><span class="hfp-grow hfl-ell">{{ emoji.host }}</span><a :href="`https://${emoji.host}`" target="_blank" rel="noopener noreferrer" :class="$style.link">{{ remoteCopy.openServer }}<HataFeedIcon name="external" :size="14" :stroke="2"/></a></div>
+		<div><HataFeedIcon name="license" :size="17" :stroke="1.9"/><span class="hfp-grow" :class="$style.license">{{ emoji.license?.trim() || remoteCopy.notStated }}</span><span v-if="!emoji.license?.trim()" class="hfp-chip" data-tone="bad">{{ remoteCopy.needsChecking }}</span></div>
 	</div>
 	<HataFeedEmojiPortalFields remote :values="state.remoteValues(emoji)" :categories="state.categories" :nameError="nameError" :fixName="nameError && same ? state.remoteNameFix(emoji) : ''" :phone="phone" @patch="state.patchRemote(emoji, $event)"/>
 </div>
@@ -21,6 +21,8 @@ import type { PortalRemoteEmoji } from '@/utility/hatafeed-emoji-portal.js';
 import type { HataFeedEmojiPortalState } from '@/utility/use-hatafeed-emoji-portal.js';
 import HataFeedEmojiPortalFields from '@/components/hatafeed/HataFeedEmojiPortalFields.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const remoteCopy = i18n.ts._hata._hatafeed._portalRemote;
 
 const props = withDefaults(defineProps<{ state: HataFeedEmojiPortalState; emoji: PortalRemoteEmoji; phone?: boolean }>(), { phone: false });
 

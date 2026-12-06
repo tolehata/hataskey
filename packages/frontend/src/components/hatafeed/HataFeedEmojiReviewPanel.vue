@@ -7,13 +7,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="hatafeed-look-scope" :class="$style.root">
 	<header :class="$style.head">
-		<div :class="$style.side"><button type="button" class="hfl-press" data-panel-back :class="$style.round" aria-label="絵文字へ戻る" @click="emit('close')"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2"/></button></div>
-		<h1 :class="$style.title"><span lang="en" aria-hidden="true">Review</span><span :class="$style.sr">絵文字の審査</span></h1>
+		<div :class="$style.side"><button type="button" class="hfl-press" data-panel-back :class="$style.round" :aria-label="rPanelCopy.backEmoji" @click="emit('close')"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2"/></button></div>
+		<h1 :class="$style.title"><span lang="en" aria-hidden="true">Review</span><span :class="$style.sr">{{ rPanelCopy.emojiReview }}</span></h1>
 		<div></div>
 	</header>
-	<div role="tablist" aria-label="申請の種類" :class="$style.tabs" :data-kind="state.kind">
+	<div role="tablist" :aria-label="rPanelCopy.requestType" :class="$style.tabs" :data-kind="state.kind">
 		<span :class="$style.pill" aria-hidden="true"></span>
-		<button v-for="item in EMOJI_REVIEW_KINDS" :key="item.id" type="button" role="tab" :class="$style.tab" :aria-selected="state.kind === item.id" :aria-label="item.id === 'log' ? item.label : `${item.label} ${countOf(item.id)}件`" @click="state.setKind(item.id)"><HataFeedIcon :key="String(state.kind === item.id)" :class="state.kind === item.id ? $style.icon : undefined" :name="item.icon" :size="17" :stroke="2.1"/><HataTabLabel :on="state.kind === item.id" :gap="5">{{ item.label }}</HataTabLabel><span v-if="item.id !== 'log'" :class="$style.count">{{ countOf(item.id) }}</span></button>
+		<button v-for="item in EMOJI_REVIEW_KINDS" :key="item.id" type="button" role="tab" :class="$style.tab" :aria-selected="state.kind === item.id" :aria-label="item.id === 'log' ? item.label : rPanelCopyX.tabCount({ label: item.label, p: countOf(item.id) })" @click="state.setKind(item.id)"><HataFeedIcon :key="String(state.kind === item.id)" :class="state.kind === item.id ? $style.icon : undefined" :name="item.icon" :size="17" :stroke="2.1"/><HataTabLabel :on="state.kind === item.id" :gap="5">{{ item.label }}</HataTabLabel><span v-if="item.id !== 'log'" :class="$style.count">{{ countOf(item.id) }}</span></button>
 	</div>
 	<HataFeedEmojiReviewMobile :state="state" :log="log" :overlay="overlay"/>
 </div>
@@ -29,6 +29,9 @@ import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import { EMOJI_REVIEW_KINDS } from '@/utility/hatafeed-emoji-review.js';
 import { useHataFeedEmojiReview } from '@/utility/use-hatafeed-emoji-review.js';
 import { useHataFeedEmojiReviewLog } from '@/utility/use-hatafeed-emoji-review-log.js';
+import { i18n } from '@/i18n.js';
+const rPanelCopy = i18n.ts._hata._hatafeed._reviewPanel;
+const rPanelCopyX = i18n.tsx._hata._hatafeed._reviewPanel;
 
 const props = withDefaults(defineProps<{
 	kind?: EmojiReviewKind;

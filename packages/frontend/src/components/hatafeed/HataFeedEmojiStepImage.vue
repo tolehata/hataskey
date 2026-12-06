@@ -6,53 +6,53 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.step" :data-phone="phone || undefined">
-	<div v-if="state.quotaEmpty" role="note" :class="$style.notice"><HataFeedIcon name="alertCircle" :size="17" :stroke="2"/><span>今週の申請枠を使い切りました<template v-if="state.quota?.resetAt">。{{ formatEmojiDay(state.quota.resetAt) }} に1件分が復活します</template></span></div>
-	<div role="radiogroup" aria-label="画像の取得元" :class="$style.sources" :data-three="state.adding || undefined">
-		<button type="button" role="radio" class="hfl-press" :class="$style.source" :aria-checked="!state.zipMode && state.form.source === 'image'" @click="state.setSource('image')"><span :class="$style.tile"><HataFeedIcon name="imageUp" :size="22" :stroke="1.9"/></span><b>自分の画像</b></button>
-		<button type="button" role="radio" class="hfl-press" :class="$style.source" :aria-checked="!state.zipMode && state.form.source === 'remote'" :disabled="state.quotaLoaded && !state.canRemote" @click="state.setSource('remote')"><span :class="$style.tile"><HataFeedIcon name="globe" :size="22" :stroke="1.9"/></span><b>{{ phone || state.adding ? '他サーバー' : '他サーバーの絵文字' }}</b><span v-if="state.quotaLoaded && !state.canRemote" :class="$style.role"><HataFeedIcon v-if="!phone" name="lock" :size="11" :stroke="2.4"/>要ロール</span></button>
-		<button v-if="state.adding" type="button" role="radio" class="hfl-press" :class="$style.source" :aria-checked="state.zipMode" @click="state.setSource('zip')"><span :class="$style.tile"><HataFeedIcon name="archive" :size="22" :stroke="1.9"/></span><b>{{ phone ? 'ZIP' : 'ZIP でまとめて' }}</b></button>
+	<div v-if="state.quotaEmpty" role="note" :class="$style.notice"><HataFeedIcon name="alertCircle" :size="17" :stroke="2"/><span>{{ stepImageCopy.quotaUsed }}<template v-if="state.quota?.resetAt">{{ stepImageCopyX.quotaReset({ p: formatEmojiDay(state.quota.resetAt) }) }}</template></span></div>
+	<div role="radiogroup" :aria-label="stepImageCopy.imageSource" :class="$style.sources" :data-three="state.adding || undefined">
+		<button type="button" role="radio" class="hfl-press" :class="$style.source" :aria-checked="!state.zipMode && state.form.source === 'image'" @click="state.setSource('image')"><span :class="$style.tile"><HataFeedIcon name="imageUp" :size="22" :stroke="1.9"/></span><b>{{ stepImageCopy.ownImage }}</b></button>
+		<button type="button" role="radio" class="hfl-press" :class="$style.source" :aria-checked="!state.zipMode && state.form.source === 'remote'" :disabled="state.quotaLoaded && !state.canRemote" @click="state.setSource('remote')"><span :class="$style.tile"><HataFeedIcon name="globe" :size="22" :stroke="1.9"/></span><b>{{ phone || state.adding ? stepImageCopy.otherServer : stepImageCopy.remoteEmoji }}</b><span v-if="state.quotaLoaded && !state.canRemote" :class="$style.role"><HataFeedIcon v-if="!phone" name="lock" :size="11" :stroke="2.4"/>{{ stepImageCopy.roleRequired }}</span></button>
+		<button v-if="state.adding" type="button" role="radio" class="hfl-press" :class="$style.source" :aria-checked="state.zipMode" @click="state.setSource('zip')"><span :class="$style.tile"><HataFeedIcon name="archive" :size="22" :stroke="1.9"/></span><b>{{ phone ? 'ZIP' : stepImageCopy.zipBulk }}</b></button>
 	</div>
 
 	<HataFeedEmojiZipPick v-if="state.zipMode && importer" :state="importer" :phone="phone"/>
 	<template v-else-if="state.form.source === 'image'">
 		<div v-if="!state.form.file" :class="$style.drop" :data-over="over" @dragenter.prevent="over = true" @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="onDrop">
-			<template v-if="!phone"><span :class="$style.dropMark"><HataFeedIcon name="cloudUp" :size="30" :stroke="1.8"/></span><b>ここにドロップ</b></template>
+			<template v-if="!phone"><span :class="$style.dropMark"><HataFeedIcon name="cloudUp" :size="30" :stroke="1.8"/></span><b>{{ stepImageCopy.dropHere }}</b></template>
 			<div :class="$style.dropButtons">
-				<button type="button" class="hfl-press" :class="$style.upload" :disabled="state.quotaEmpty || state.uploading" @click="state.chooseAndUpload()"><HataFeedIcon name="upload" :size="19" :stroke="2"/>{{ state.uploading ? 'アップロードしています' : '画像をアップロード' }}</button>
+				<button type="button" class="hfl-press" :class="$style.upload" :disabled="state.quotaEmpty || state.uploading" @click="state.chooseAndUpload()"><HataFeedIcon name="upload" :size="19" :stroke="2"/>{{ state.uploading ? stepImageCopy.uploading : stepImageCopy.uploadImage }}</button>
 				<div :class="$style.or" aria-hidden="true"><span></span><span lang="en">or</span><span></span></div>
-				<button type="button" class="hfl-press" :class="$style.drive" :disabled="state.quotaEmpty || state.uploading" @click="state.pickDrive()"><HataFeedIcon name="cloud" :size="19" :stroke="1.9"/>ドライブから選択</button>
+				<button type="button" class="hfl-press" :class="$style.drive" :disabled="state.quotaEmpty || state.uploading" @click="state.pickDrive()"><HataFeedIcon name="cloud" :size="19" :stroke="1.9"/>{{ stepImageCopy.chooseFromDrive }}</button>
 			</div>
-			<span v-if="state.adding" :class="$style.many"><HataFeedIcon name="table" :size="14" :stroke="2"/>2枚以上は表でまとめて確認</span>
+			<span v-if="state.adding" :class="$style.many"><HataFeedIcon name="table" :size="14" :stroke="2"/>{{ stepImageCopy.multiInTable }}</span>
 		</div>
 		<div v-else :class="$style.picked">
 			<span :class="$style.thumb"><img :src="state.form.file.url" alt=""></span>
-			<span :class="$style.pickedText"><b class="hfl-ell">{{ state.form.file.name || '前回の画像' }}</b><span>{{ formatEmojiFile(state.form.file) }}</span></span>
-			<button type="button" class="hfl-press" :class="$style.change" aria-label="画像を変更" title="画像を変更" @click="state.unpick()"><HataFeedIcon name="refresh" :size="18" :stroke="2"/></button>
+			<span :class="$style.pickedText"><b class="hfl-ell">{{ state.form.file.name || stepImageCopy.previousImage }}</b><span>{{ formatEmojiFile(state.form.file) }}</span></span>
+			<button type="button" class="hfl-press" :class="$style.change" :aria-label="stepImageCopy.changeImage" :title="stepImageCopy.changeImage" @click="state.unpick()"><HataFeedIcon name="refresh" :size="18" :stroke="2"/></button>
 		</div>
 	</template>
 
 	<template v-else>
 		<div :class="$style.remoteHead">
-			<b>{{ state.remoteQuery.trim() || state.remoteHost.trim() ? '検索結果' : '他サーバーの絵文字' }}</b>
+			<b>{{ state.remoteQuery.trim() || state.remoteHost.trim() ? stepImageCopy.searchResults : stepImageCopy.remoteEmoji }}</b>
 			<form role="search" :class="$style.search" :data-open="state.remoteOpen" @submit.prevent="state.searchRemote(true)" @focusout="onFocusOut">
-				<button type="button" class="hfl-press" :class="$style.searchButton" :aria-label="state.remoteOpen ? '検索を閉じる' : '検索'" :aria-expanded="state.remoteOpen" @mousedown.prevent @click="toggleSearch"><HataFeedIcon name="search" :size="18" :stroke="2"/></button>
+				<button type="button" class="hfl-press" :class="$style.searchButton" :aria-label="state.remoteOpen ? stepImageCopy.closeSearch : stepImageCopy.search" :aria-expanded="state.remoteOpen" @mousedown.prevent @click="toggleSearch"><HataFeedIcon name="search" :size="18" :stroke="2"/></button>
 				<template v-if="state.remoteOpen">
-					<input ref="input" v-model="remoteQuery" type="search" enterkeyhint="search" :class="$style.searchInput" aria-label="絵文字の名前" placeholder="名前">
+					<input ref="input" v-model="remoteQuery" type="search" enterkeyhint="search" :class="$style.searchInput" :aria-label="stepImageCopy.emojiName" :placeholder="stepImageCopy.name">
 					<span :class="$style.searchLine" aria-hidden="true"></span>
-					<input v-model="remoteHost" type="text" enterkeyhint="search" autocapitalize="none" spellcheck="false" :class="[$style.searchInput, $style.searchHost]" aria-label="サーバー" placeholder="サーバー">
-					<button type="submit" :class="$style.sr">この条件で検索</button>
+					<input v-model="remoteHost" type="text" enterkeyhint="search" autocapitalize="none" spellcheck="false" :class="[$style.searchInput, $style.searchHost]" :aria-label="stepImageCopy.server" :placeholder="stepImageCopy.server">
+					<button type="submit" :class="$style.sr">{{ stepImageCopy.searchTheseConditions }}</button>
 				</template>
 			</form>
 		</div>
-		<p v-if="state.remoteLoading && !state.remotePageRows.length" :class="$style.empty">検索しています</p>
-		<p v-else-if="!state.remotePageRows.length" :class="$style.empty">見つかりませんでした</p>
-		<div v-else role="listbox" aria-label="他サーバーの絵文字" :class="$style.remotes">
+		<p v-if="state.remoteLoading && !state.remotePageRows.length" :class="$style.empty">{{ stepImageCopy.searching }}</p>
+		<p v-else-if="!state.remotePageRows.length" :class="$style.empty">{{ stepImageCopy.nothingFound }}</p>
+		<div v-else role="listbox" :aria-label="stepImageCopy.remoteEmoji" :class="$style.remotes">
 			<button v-for="row in state.remotePageRows" :key="row.id" type="button" role="option" class="hfl-press" :class="$style.remote" :aria-selected="state.form.remote?.url === row.url" :disabled="state.quotaEmpty" @click="state.pickRemote(row)"><img :src="row.url" alt="" loading="lazy"><b class="hfl-ell">:{{ row.name }}:</b><span class="hfl-ell">{{ row.host }}</span></button>
 		</div>
 		<div v-if="state.remotePage > 0 || state.remoteCanNext" :class="$style.pager">
-			<button type="button" class="hfl-press" aria-label="前のページ" :disabled="state.remoteLoading || state.remotePage === 0" @click="state.previousRemote()"><HataFeedIcon name="chevronLeft" :size="16" :stroke="2"/></button>
+			<button type="button" class="hfl-press" :aria-label="stepImageCopy.previousPage" :disabled="state.remoteLoading || state.remotePage === 0" @click="state.previousRemote()"><HataFeedIcon name="chevronLeft" :size="16" :stroke="2"/></button>
 			<span role="status">{{ state.remotePage + 1 }}</span>
-			<button type="button" class="hfl-press" aria-label="次のページ" :disabled="state.remoteLoading || !state.remoteCanNext" @click="state.nextRemote()"><HataFeedIcon name="chevronRight" :size="16" :stroke="2"/></button>
+			<button type="button" class="hfl-press" :aria-label="stepImageCopy.nextPage" :disabled="state.remoteLoading || !state.remoteCanNext" @click="state.nextRemote()"><HataFeedIcon name="chevronRight" :size="16" :stroke="2"/></button>
 		</div>
 	</template>
 </div>
@@ -66,6 +66,9 @@ import type { HataFeedEmojiImportState } from '@/utility/use-hatafeed-emoji-impo
 import HataFeedEmojiZipPick from '@/components/hatafeed/HataFeedEmojiZipPick.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { formatEmojiDay, formatEmojiFile } from '@/utility/hatafeed-emoji-format.js';
+import { i18n } from '@/i18n.js';
+const stepImageCopy = i18n.ts._hata._hatafeed._emojiStepImage;
+const stepImageCopyX = i18n.tsx._hata._hatafeed._emojiStepImage;
 
 const props = withDefaults(defineProps<{ state: HataFeedEmojiRequestState; phone?: boolean; /** まとめて追加（直接の追加だけ） */ importer?: HataFeedEmojiImportState | null }>(), { phone: false, importer: null });
 

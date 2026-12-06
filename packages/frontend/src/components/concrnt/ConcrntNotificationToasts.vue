@@ -10,10 +10,10 @@ Hataskey UI では MkHataskeyNotificationToasts が同じイベントを受け�
 
 <template>
 <Teleport to="body">
-	<div v-if="!notificationToastsSuppressed && toasts.length" :class="$style.root" aria-live="polite" aria-label="コンカレントの通知">
+	<div v-if="!notificationToastsSuppressed && toasts.length" :class="$style.root" aria-live="polite" :aria-label="toastsCopy.title">
 		<div v-for="toast in toasts" :key="toast.id" :class="$style.item">
 			<ConcrntNotificationToast :notification="toast.notification" :embedded="false" @close="remove(toast.id)"/>
-			<button class="_button" :class="$style.close" aria-label="通知を閉じる" @click="remove(toast.id)"><i class="ti ti-x"></i></button>
+			<button class="_button" :class="$style.close" :aria-label="toastsCopy.close" @click="remove(toast.id)"><i class="ti ti-x"></i></button>
 		</div>
 	</div>
 </Teleport>
@@ -26,6 +26,8 @@ import ConcrntNotificationToast from '@/components/concrnt/ConcrntNotificationTo
 import { CONCRNT_NOTIFICATION_EVENT } from '@/utility/concrnt/events.js';
 import { getNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
 import { notificationToastsSuppressed, shouldSuppressNotificationToasts } from '@/utility/notification-toast-suppression.js';
+import { i18n } from '@/i18n.js';
+const toastsCopy = i18n.ts._hata._concrnt._toasts;
 
 const toasts = ref<{ id: number; notification: ConcrntNotification }[]>([]);
 const timers = new Map<number, number>();

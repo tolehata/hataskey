@@ -7,26 +7,26 @@ ZIP を選ぶと中身を読み、件数（新規・同じ名前・直すとこ�
 <template>
 <div :class="$style.zip" :data-phone="phone || undefined">
 	<div v-if="!state.zipName" :class="$style.drop" :data-over="over" @dragenter.prevent="over = true" @dragover.prevent="over = true" @dragleave.self="over = false" @drop.prevent="onDrop">
-		<template v-if="!phone"><span :class="$style.mark"><HataFeedIcon name="archive" :size="30" :stroke="1.7"/></span><b>ZIP をドロップ</b></template>
+		<template v-if="!phone"><span :class="$style.mark"><HataFeedIcon name="archive" :size="30" :stroke="1.7"/></span><b>{{ zipCopy.dropZip }}</b></template>
 		<div :class="$style.buttons">
-			<button type="button" class="hfl-press hfp-pri" @click="choose"><HataFeedIcon name="upload" :size="19" :stroke="2"/>ZIP をアップロード</button>
+			<button type="button" class="hfl-press hfp-pri" @click="choose"><HataFeedIcon name="upload" :size="19" :stroke="2"/>{{ zipCopy.uploadZip }}</button>
 			<div :class="$style.or" aria-hidden="true"><span></span><span lang="en">or</span><span></span></div>
-			<button type="button" class="hfl-press hfp-sec" @click="fromDrive"><HataFeedIcon name="cloud" :size="19" :stroke="1.9"/>ドライブから選択</button>
+			<button type="button" class="hfl-press hfp-sec" @click="fromDrive"><HataFeedIcon name="cloud" :size="19" :stroke="1.9"/>{{ zipCopy.chooseFromDrive }}</button>
 		</div>
 	</div>
 	<template v-else>
 		<div class="hfl-rise" :class="$style.file">
 			<span :class="$style.tile"><HataFeedIcon name="archive" :size="28" :stroke="1.7"/></span>
 			<span :class="$style.fileText"><b class="hfl-ell">{{ state.zipName }}</b>
-				<template v-if="state.zipReading"><span>{{ state.zipProgress < 1 ? '送っています' : '読み取っています' }}</span><span role="progressbar" aria-label="ZIP の読み取り" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(state.zipProgress * 100)" :class="$style.progress" :data-busy="state.zipProgress >= 1 || state.zipProgress === 0"><span :style="{ width: `${state.zipProgress * 100}%` }"></span></span></template>
-				<span v-else-if="state.zip">{{ state.zipStats.total }}件{{ sizeText ? ` ・ ${sizeText}` : '' }}{{ state.zip.hasMeta ? ' ・ meta.json あり' : '' }}</span>
+				<template v-if="state.zipReading"><span>{{ state.zipProgress < 1 ? zipCopy.sending : zipCopy.reading }}</span><span role="progressbar" :aria-label="zipCopy.readingZip" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(state.zipProgress * 100)" :class="$style.progress" :data-busy="state.zipProgress >= 1 || state.zipProgress === 0"><span :style="{ width: `${state.zipProgress * 100}%` }"></span></span></template>
+				<span v-else-if="state.zip">{{ zipCopyX.total({ total: state.zipStats.total }) }}{{ sizeText ? ` ・ ${sizeText}` : '' }}{{ state.zip.hasMeta ? zipCopy.hasMeta : '' }}</span>
 			</span>
-			<button type="button" class="hfl-press hfp-icon" aria-label="ZIP を変更" title="ZIP を変更" @click="state.clearZip()"><HataFeedIcon name="refresh" :size="18" :stroke="2"/></button>
+			<button type="button" class="hfl-press hfp-icon" :aria-label="zipCopy.changeZip" :title="zipCopy.changeZip" @click="state.clearZip()"><HataFeedIcon name="refresh" :size="18" :stroke="2"/></button>
 		</div>
 		<div v-if="state.zip" class="hfl-rise" :class="$style.stats"><span v-for="item in stats" :key="item.label"><HataFeedIcon :name="item.icon" :size="17" :stroke="2"/><b class="hfp-latin">{{ item.count }}</b>{{ item.label }}</span></div>
 	</template>
 	<span v-if="state.zipError" role="alert" class="hfp-error"><HataFeedIcon name="alertCircle" :size="15" :stroke="2.2"/>{{ state.zipError }}</span>
-	<div class="hfp-rows"><div><HataFeedIcon name="folder" :size="17" :stroke="1.9"/><span class="hfp-grow">フォルダの名前をカテゴリにする</span><HataFeedEmojiToggle :on="state.folderCategory" label="フォルダの名前をカテゴリにする" :phone="phone" @toggle="toggleFolder"/></div></div>
+	<div class="hfp-rows"><div><HataFeedIcon name="folder" :size="17" :stroke="1.9"/><span class="hfp-grow">{{ zipCopy.useFolderNamesAs }}</span><HataFeedEmojiToggle :on="state.folderCategory" :label="zipCopy.useFolderNamesAs" :phone="phone" @toggle="toggleFolder"/></div></div>
 	<span v-if="phone && state.zip" class="hfp-thumbs"><span v-for="(entry, index) in previews.slice(0, 48)" :key="`${entry.path}-${index}`" class="hfp-popin" :style="{ '--hfp-d': `${Math.min(index, 24) * 0.02}s` }"><img :src="entry.preview!" :alt="`:${entry.name}:`" loading="lazy"></span></span>
 </div>
 </template>
@@ -41,6 +41,9 @@ import HataFeedEmojiToggle from '@/components/hatafeed/HataFeedEmojiToggle.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
+import { i18n } from '@/i18n.js';
+const zipCopy = i18n.ts._hata._hatafeed._zipPick;
+const zipCopyX = i18n.tsx._hata._hatafeed._zipPick;
 
 const props = withDefaults(defineProps<{ state: HataFeedEmojiImportState; phone?: boolean }>(), { phone: false });
 
@@ -49,7 +52,7 @@ const over = ref(false);
 
 const previews = computed(() => props.state.zip?.entries.filter(entry => entry.preview != null) ?? []);
 const stats = computed<{ label: string; count: number; icon: HataFeedIconName }[]>(() => [
-	{ label: '新規', count: props.state.zipStats.fresh, icon: 'sparkle' }, { label: '同じ名前', count: props.state.zipStats.dup, icon: 'copy' }, { label: '直すところ', count: props.state.zipStats.bad, icon: 'alertCircle' }, { label: '画像ではない', count: props.state.zipStats.off, icon: 'ban' },
+	{ label: zipCopy.new, count: props.state.zipStats.fresh, icon: 'sparkle' }, { label: zipCopy.sameName, count: props.state.zipStats.dup, icon: 'copy' }, { label: zipCopy.needsFixing, count: props.state.zipStats.bad, icon: 'alertCircle' }, { label: zipCopy.notImage, count: props.state.zipStats.off, icon: 'ban' },
 ]);
 const sizeText = computed(() => props.state.zipSize == null ? '' : props.state.zipSize >= 1024 * 1024 ? `${Math.round(props.state.zipSize / 1024 / 1024 * 10) / 10}MB` : `${Math.max(1, Math.round(props.state.zipSize / 1024))}KB`);
 
@@ -57,7 +60,7 @@ const isZip = (name: string, type: string): boolean => /\.zip$/iu.test(name) || 
 
 function take(file: File | undefined): void {
 	if (!file) return;
-	if (!isZip(file.name, file.type)) { hataFeedNotify('ZIP のファイルを選んでください'); return; }
+	if (!isZip(file.name, file.type)) { hataFeedNotify(zipCopy.pleaseChooseZipFile); return; }
 	void props.state.pickZip(file);
 }
 
@@ -71,7 +74,7 @@ async function fromDrive(): Promise<void> {
 	const [file] = await pickers.selectDriveFiles({ multiple: false }).catch(() => []);
 	// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- 選ばずに閉じると空
 	if (!file) return;
-	if (!isZip(file.name, file.type)) { hataFeedNotify('ZIP のファイルを選んでください'); return; }
+	if (!isZip(file.name, file.type)) { hataFeedNotify(zipCopy.pleaseChooseZipFile); return; }
 	void props.state.pickDriveZip(file);
 }
 

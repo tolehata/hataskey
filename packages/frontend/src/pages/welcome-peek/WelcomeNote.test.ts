@@ -8,7 +8,7 @@ import WelcomeNote from './WelcomeNote.vue';
 import type { WelcomePublicNote } from '@/utility/welcome-public-notes.js';
 import noteSource from '@/components/MkNote.vue?raw';
 
-vi.mock('@@/js/config.js', () => ({ url: 'https://server.test' }));
+vi.mock('@@/js/config.js', () => ({ url: 'https://server.test', lang: 'ja-JP', version: 'test' }));
 vi.mock('@/components/global/MkMfm.js', async () => {
 	const { defineComponent: component, h: element } = await import('vue');
 	return { default: component({ props: { text: String, plain: Boolean }, setup: props => () => element('span', { 'data-mfm-plain': props.plain }, props.text) }) };

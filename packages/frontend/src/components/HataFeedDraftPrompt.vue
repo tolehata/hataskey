@@ -2,9 +2,9 @@
 <template>
 <MkModal ref="modal" preferType="dialog" :returnFocusTo="returnFocusTo" @click="finish(false)" @esc="finish(false)" @closed="emit('closed')">
 	<section class="hatady-scope hatafeed-scope" v-bind="feedScope" :class="$style.prompt" role="alertdialog" aria-modal="true" :aria-labelledby="titleId" :aria-describedby="descriptionId">
-		<h2 :id="titleId">入力した内容をどうする？</h2><p :id="descriptionId">編集中の内容は、このウィンドウに残っています</p>
+		<h2 :id="titleId">{{ draftCopy.title }}</h2><p :id="descriptionId">{{ draftCopy.note }}</p>
 		<p v-if="error" role="alert">{{ error }}</p>
-		<div :class="$style.actions"><button type="button" class="hy-primary" @click="leave(true)">端末に下書きを保存して閉じる</button><button type="button" class="hy-secondary" @click="leave(false)">保存せず閉じる</button><button type="button" class="hy-secondary" @click="finish(false)">編集に戻る</button></div>
+		<div :class="$style.actions"><button type="button" class="hy-primary" @click="leave(true)">{{ draftCopy.saveAndClose }}</button><button type="button" class="hy-secondary" @click="leave(false)">{{ draftCopy.closeWithoutSaving }}</button><button type="button" class="hy-secondary" @click="finish(false)">{{ draftCopy.backEditing }}</button></div>
 	</section>
 </MkModal>
 </template>
@@ -13,6 +13,8 @@ import { ref, useId, useTemplateRef } from 'vue';
 import MkModal from '@/components/MkModal.vue';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import '@/components/hatafeed-ui.css';
+import { i18n } from '@/i18n.js';
+const draftCopy = i18n.ts._hata._hatafeed._draftPrompt;
 
 const { attrs: feedScope } = useHataFeedScope();
 
@@ -28,9 +30,9 @@ function finish(leave: boolean) { if (finished) return; finished = true; emit('d
 
 function leave(save: boolean) {
 	try {
-		if (!(save ? props.save() : props.discard())) { error.value = '下書きを保存・削除できませんでした。編集に戻って再試行してください'; return; }
+		if (!(save ? props.save() : props.discard())) { error.value = draftCopy.draftFailed; return; }
 		finish(true);
-	} catch { error.value = '下書きを更新できませんでした'; }
+	} catch { error.value = draftCopy.couldNotUpdateDraft; }
 }
 </script>
 <style module>

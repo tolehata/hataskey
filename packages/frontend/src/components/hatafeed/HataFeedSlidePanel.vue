@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <Teleport v-if="to" :to="to">
 	<section ref="panel" class="hatafeed-look-scope" :class="$style.panel" :data-open="open" :aria-label="label" :aria-hidden="!open" :inert="!open" @keydown.esc.stop="emit('close')" @transitionend="onTransitionEnd">
 		<header v-if="!bare" :class="$style.head">
-			<button ref="backButton" type="button" class="hfl-press" :class="$style.back" aria-label="戻る" @click="emit('close')"><HataFeedIcon name="chevronLeft" :size="20" :stroke="2"/></button>
+			<button ref="backButton" type="button" class="hfl-press" :class="$style.back" :aria-label="slideCopy.back" @click="emit('close')"><HataFeedIcon name="chevronLeft" :size="20" :stroke="2"/></button>
 			<span :class="[$style.title, latin && $style.latin]">{{ title }}</span>
 			<slot name="actions"></slot>
 		</header>
@@ -26,6 +26,8 @@ import '@/components/hatafeed/hatafeed-look.css';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataFeedNoticeSlot from '@/components/hatafeed/HataFeedNoticeSlot.vue';
 import { registerHatadySurface } from '@/utility/hatady-ui.js';
+import { i18n } from '@/i18n.js';
+const slideCopy = i18n.ts._hata._hatafeed._slidePanel;
 
 const props = withDefaults(defineProps<{
 	open: boolean;

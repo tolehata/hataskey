@@ -6,7 +6,7 @@ PC は 32px をまとめた枠、スマホは 38px を1つずつ（横に送れ�
 -->
 <template>
 <div role="tablist" :aria-label="label" :class="$style.group" :data-phone="phone || undefined">
-	<button v-for="item in items" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.chip" :aria-selected="modelValue === item.id" :aria-label="item.count == null ? item.label : `${item.label} ${item.count}件`" :title="item.label" @click="emit('update:modelValue', item.id)"><HataFeedIcon :name="item.icon" :size="phone ? 18 : 17" :stroke="2"/><HataTabLabel :on="modelValue === item.id" :gap="5">{{ item.label }}<template v-if="counts && item.count != null">{{ ' ' }}<span :class="$style.count">{{ item.count }}</span></template></HataTabLabel></button>
+	<button v-for="item in items" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.chip" :aria-selected="modelValue === item.id" :aria-label="item.count == null ? item.label : chipsCopyX.chipCount({ label: item.label, count: item.count })" :title="item.label" @click="emit('update:modelValue', item.id)"><HataFeedIcon :name="item.icon" :size="phone ? 18 : 17" :stroke="2"/><HataTabLabel :on="modelValue === item.id" :gap="5">{{ item.label }}<template v-if="counts && item.count != null">{{ ' ' }}<span :class="$style.count">{{ item.count }}</span></template></HataTabLabel></button>
 </div>
 </template>
 
@@ -15,6 +15,8 @@ import '@/components/hatafeed/hatafeed-look.css';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
+import { i18n } from '@/i18n.js';
+const chipsCopyX = i18n.tsx._hata._hatafeed._reviewChips;
 
 withDefaults(defineProps<{
 	modelValue: T;

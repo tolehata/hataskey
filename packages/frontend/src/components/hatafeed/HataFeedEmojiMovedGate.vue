@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <slot v-if="!gated"></slot>
 <PageWithHeader v-else-if="!old" key="notice"><HataFeedEmojiMoved :beta="beta" @portal="openPortal" @old="old = true"/></PageWithHeader>
 <div v-else key="old" :class="$style.old">
-	<div role="note" :class="$style.bar"><i class="ti ti-sparkles" aria-hidden="true"></i><b>従来の管理画面</b><button type="button" class="_button" :class="$style.go" @click="openPortal">ポータルを開く<i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
+	<div role="note" :class="$style.bar"><i class="ti ti-sparkles" aria-hidden="true"></i><b>{{ gateCopy.oldAdminScreen }}</b><button type="button" class="_button" :class="$style.go" @click="openPortal">{{ gateCopy.openPortal }}<i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
 	<div class="_pageContainer" :class="$style.body"><slot></slot></div>
 </div>
 </template>
@@ -19,6 +19,8 @@ import { ref } from 'vue';
 import HataFeedEmojiMoved from '@/components/hatafeed/HataFeedEmojiMoved.vue';
 import { mainRouter } from '@/router.js';
 import { HATAFEED_PORTAL_PATH, canManageEmoji, canOpenHataFeed } from '@/utility/hatafeed-emoji-portal.js';
+import { i18n } from '@/i18n.js';
+const gateCopy = i18n.ts._hata._hatafeed._movedGate;
 
 withDefaults(defineProps<{ beta?: boolean }>(), { beta: false });
 

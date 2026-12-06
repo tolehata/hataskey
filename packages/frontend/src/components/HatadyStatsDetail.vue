@@ -159,7 +159,7 @@ import { HATADY_ACTIVITY_CHOICES, hatadyDuration as duration, hatadySeconds } fr
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 const copy = i18n.ts._hata._hatady._statsView;
-const formatMonth = (month: string) => month ? versatileLang.startsWith('ja') ? `${month.slice(0, 4)}年${month.slice(5, 7)}月` : new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: 'long' }).format(new Date(`${month}-01T12:00:00`)) : '';
+const formatMonth = (month: string) => month ? new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: 'long' }).format(new Date(`${month}-01T12:00:00`)) : '';
 const shortMonth = (month: string) => new Intl.DateTimeFormat(versatileLang, { month: 'short' }).format(new Date(`${month}-01T12:00:00`));
 const props = defineProps<{ initialKind?: string }>();
 const emit = defineEmits<{ (e: 'closed'): void }>();

@@ -10,7 +10,7 @@ import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 vi.mock('cherrypick-js', () => ({}));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
 vi.mock('@/preferences.js', () => ({ prefer: {} }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: {} } }));
+vi.mock('@/i18n.js', async importOriginal => (await import('../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: {} } }))().i18n));
 vi.mock('@/components/MkPostFormDialog.vue', () => ({ default: {} }));
 vi.mock('@/components/MkWaitingDialog.vue', () => ({ default: {} }));
 vi.mock('@/components/MkPageWindow.vue', () => ({ default: {} }));

@@ -3,21 +3,24 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 	<div class="watering">
 		<div class="can">
-			<div class="heading"><strong>じょうろ</strong><button type="button" aria-label="育て方" title="育て方" :aria-expanded="infoOpen" @click="infoOpen = !infoOpen"><i class="ti ti-info-circle" aria-hidden="true"></i></button></div>
-			<div class="controls" :aria-label="`しずく ${drops}こ`"><span class="drop"><i class="ti ti-droplet-filled" aria-hidden="true"></i></span><span class="count">{{ drops }}</span><span class="store">/{{ store }}</span><button class="pour" type="button" :disabled="busy || drops <= 0 || (target === 'self' && bloomed)" @click="emit('pour', target)"><i class="ti ti-droplet" aria-hidden="true"></i><span>{{ target === 'self' && bloomed ? '咲いています' : drops <= 0 ? 'しずくがありません' : target === 'festival' ? '花壇に注ぐ' : '水をあげる' }}</span></button></div>
+			<div class="heading"><strong>{{ canCopy.wateringCan }}</strong><button type="button" :aria-label="canCopy.howGrow" :title="canCopy.howGrow" :aria-expanded="infoOpen" @click="infoOpen = !infoOpen"><i class="ti ti-info-circle" aria-hidden="true"></i></button></div>
+			<div class="controls" :aria-label="canCopyX.drops({ drops })"><span class="drop"><i class="ti ti-droplet-filled" aria-hidden="true"></i></span><span class="count">{{ drops }}</span><span class="store">/{{ store }}</span><button class="pour" type="button" :disabled="busy || drops <= 0 || (target === 'self' && bloomed)" @click="emit('pour', target)"><i class="ti ti-droplet" aria-hidden="true"></i><span>{{ target === 'self' && bloomed ? canCopy.bloom : drops <= 0 ? canCopy.noDrops : target === 'festival' ? canCopy.pourOnBed : canCopy.water }}</span></button></div>
 		</div>
-		<div v-if="festivalAvailable" class="targets" role="group" aria-label="注ぎ先"><button type="button" :aria-pressed="target === 'self'" @click="emit('update:modelValue', 'self')"><i class="ti ti-plant-2" aria-hidden="true"></i>自分のお花</button><button type="button" :aria-pressed="target === 'festival'" @click="emit('update:modelValue', 'festival')"><i class="ti ti-users" aria-hidden="true"></i>みんなの花壇</button></div>
+		<div v-if="festivalAvailable" class="targets" role="group" :aria-label="canCopy.pourInto"><button type="button" :aria-pressed="target === 'self'" @click="emit('update:modelValue', 'self')"><i class="ti ti-plant-2" aria-hidden="true"></i>{{ canCopy.myFlower }}</button><button type="button" :aria-pressed="target === 'festival'" @click="emit('update:modelValue', 'festival')"><i class="ti ti-users" aria-hidden="true"></i>{{ canCopy.everyonesFlowerBed }}</button></div>
 		<small v-if="target === 'festival' && festivalBoostLabel" class="boostLabel">{{ festivalBoostLabel }}</small>
-		<div v-if="infoOpen" class="info" role="note"><ul><li><i class="ti ti-heart" aria-hidden="true"></i>あげなくても時間で育ち、枯れません</li><li><i class="ti ti-droplet" aria-hidden="true"></i>1しずく=約{{ pourDuration }}はやく咲く</li><li v-if="festivalAvailable"><i class="ti ti-users" aria-hidden="true"></i>花壇に注いだ分は花まつりの合計に</li></ul><button type="button" aria-label="閉じる" title="閉じる" @click="infoOpen = false"><i class="ti ti-x" aria-hidden="true"></i></button></div>
+		<div v-if="infoOpen" class="info" role="note"><ul><li><i class="ti ti-heart" aria-hidden="true"></i>{{ canCopy.growsWithoutWater }}</li><li><i class="ti ti-droplet" aria-hidden="true"></i>{{ canCopyX.dropEffect({ pourDuration }) }}</li><li v-if="festivalAvailable"><i class="ti ti-users" aria-hidden="true"></i>{{ canCopy.festivalNote }}</li></ul><button type="button" :aria-label="canCopy.close" :title="canCopy.close" @click="infoOpen = false"><i class="ti ti-x" aria-hidden="true"></i></button></div>
 	</div>
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { i18n } from '@/i18n.js';
+const canCopy = i18n.ts._hata._hatask._wateringCan;
+const canCopyX = i18n.tsx._hata._hatask._wateringCan;
 const props = withDefaults(defineProps<{ drops: number; store?: number; pourMinutes?: number; bloomed?: boolean; busy?: boolean; festivalAvailable?: boolean; festivalBoostLabel?: string; modelValue?: 'self' | 'festival'; animations?: boolean }>(), { store: 20, pourMinutes: 120, modelValue: 'self', bloomed: false, busy: false, festivalAvailable: true, animations: true });
 const emit = defineEmits<{ 'update:modelValue': [value: 'self' | 'festival']; pour: [destination: 'self' | 'festival'] }>();
 const infoOpen = ref(false);
 const target = computed(() => props.festivalAvailable ? props.modelValue : 'self');
-const pourDuration = computed(() => { const minutes = Math.max(0, Math.ceil(props.pourMinutes)); return minutes < 60 ? `${minutes}分` : `${Math.floor(minutes / 60)}時間${minutes % 60 ? `${minutes % 60}分` : ''}`; });
+const pourDuration = computed(() => { const minutes = Math.max(0, Math.ceil(props.pourMinutes)); return minutes < 60 ? canCopyX.minutes({ minutes }) : canCopyX.hoursMinutes({ p: Math.floor(minutes / 60), p2: minutes % 60 ? canCopyX.minutesPart({ p: minutes % 60 }) : '' }); });
 </script>
 <style scoped>
 .boostLabel { flex-basis: 100%; color: var(--accent-ink); font-weight: 700; }

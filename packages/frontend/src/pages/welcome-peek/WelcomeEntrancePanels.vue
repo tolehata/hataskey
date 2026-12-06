@@ -17,7 +17,7 @@
 		@touchcancel.passive="onTouchEnd"
 		@wheel.passive="interruptForNativeScroll"
 	>
-		<section ref="loginPanel" class="entrance-panel" data-entrance-panel="login" :inert="modelValue !== 0" :aria-hidden="modelValue !== 0" :aria-label="lang === 'ja' ? 'ログイン' : 'Login'">
+		<section ref="loginPanel" class="entrance-panel" data-entrance-panel="login" :inert="modelValue !== 0" :aria-hidden="modelValue !== 0" :aria-label="lang === 'ja' ? entranceCopy.log : 'Login'">
 			<slot name="login"></slot>
 		</section>
 		<section ref="appsPanel" class="entrance-panel" data-entrance-panel="apps" :inert="modelValue !== 1" :aria-hidden="modelValue !== 1" aria-label="Hataskey Apps">
@@ -27,7 +27,7 @@
 	<button v-if="!mobile" type="button" class="entrance-arrow" data-entrance-arrow :aria-label="label(modelValue === 0 ? 1 : 0)" @click="select(modelValue === 0 ? 1 : 0)">
 		<i :class="modelValue === 0 ? 'ti ti-chevron-right' : 'ti ti-chevron-left'" aria-hidden="true"></i>
 	</button>
-	<div v-else class="entrance-dots" role="group" :aria-label="lang === 'ja' ? '表示する面' : 'Choose a panel'">
+	<div v-else class="entrance-dots" role="group" :aria-label="lang === 'ja' ? entranceCopy.choosePanel : 'Choose a panel'">
 		<button type="button" class="entrance-dot" data-entrance-dot="0" :aria-label="label(0)" :aria-pressed="modelValue === 0" @click="select(0)"><span aria-hidden="true"></span></button>
 		<button type="button" class="entrance-dot" data-entrance-dot="1" :aria-label="label(1)" :aria-pressed="modelValue === 1" @click="select(1)"><span aria-hidden="true"></span></button>
 	</div>
@@ -36,6 +36,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { i18n } from '@/i18n.js';
+const entranceCopy = i18n.ts._hata._welcome._entrance;
 
 const props = defineProps<{ modelValue: 0 | 1; mobile: boolean; motion: boolean; lang: 'ja' | 'en' }>();
 const emit = defineEmits<{ 'update:modelValue': [value: 0 | 1] }>();
@@ -61,8 +63,8 @@ const heightEase = ref(false);
 let heightEaseTimer: number | undefined;
 
 function label(index: 0 | 1) {
-	if (index === 1) return props.lang === 'ja' ? 'Hataskey Appsを表示' : 'Show Hataskey Apps';
-	return props.lang === 'ja' ? 'ログインを表示' : 'Show login';
+	if (index === 1) return props.lang === 'ja' ? entranceCopy.showHataskeyApps : 'Show Hataskey Apps';
+	return props.lang === 'ja' ? entranceCopy.showLogin : 'Show login';
 }
 
 function clearSettleTimer() {

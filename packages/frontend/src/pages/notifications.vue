@@ -267,7 +267,7 @@ const headerTabs = computed(() => ([
 	{ key: 'hatask', icon: 'ti ti-flower' },
 	{ key: 'hataFeed', icon: 'ti ti-message-report' },
 ] as const).map((item): { key: HataNotificationBrand | NoteTab; icon: string; title: string } => ({ ...item, title: item.key === 'mentions' ? i18n.ts.mentions : item.key === 'directNotes' ? i18n.ts.directNotes : i18n.ts._hata._notificationBrands[item.key] }))
-	.concat(showConcrnt.value ? [{ key: 'concrnt', icon: 'concrnt-icon', title: 'コンカレント（外部）' }] : []));
+	.concat(showConcrnt.value ? [{ key: 'concrnt', icon: 'concrnt-icon', title: i18n.ts._hata._concrnt.notificationsTab }] : []));
 
 definePage(() => !props.notification ? {
 	title: i18n.ts.notifications,

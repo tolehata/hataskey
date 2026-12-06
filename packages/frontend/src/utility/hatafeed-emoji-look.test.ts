@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const store = vi.hoisted(() => new Map<string, unknown>());
 vi.mock('@/i.js', () => ({ $i: { id: 'me' } }));
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const text = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
 	return { i18n: { ts: { _hata: { _hatafeed: { _shared: text, _emojiChangeCommon: text, _emojiTerms: text } } }, tsx: { _hata: { _hatafeed: { _shared: {} } } } } };
-});
+})().i18n));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: { getItemAsJson: (key: string) => store.get(key), setItemAsJson: (key: string, value: unknown) => { store.set(key, JSON.parse(JSON.stringify(value))); }, getItem: () => null, setItem: () => {} } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));

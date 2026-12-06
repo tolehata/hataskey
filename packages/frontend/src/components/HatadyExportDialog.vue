@@ -74,6 +74,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
 import { HATADY_ACTIVITY_CHOICES, hatadyNotify } from '@/utility/hatady-ui.js';
 import { localDateKey } from '@/utility/hatady-home.js';
+const exDlgCopy = i18n.ts._hata._hatady._exportDialog;
 const emit = defineEmits<{ (e: 'closed'): void }>();
 const dialog = ref<any>(),
 	kind = ref('all'),
@@ -90,7 +91,7 @@ const formats = [
 	{ value: 'json', label: 'JSON', icon: 'ti ti-braces' },
 	{ value: 'txt', label: copy.text, icon: 'ti ti-file-text' },
 	// 旗鯖fork(2026-11-26 利用者の裁定): AI に渡す Markdown（本文とタグ・本や作品や作業・目標と統計・自分のみの記録も）
-	{ value: 'ai', label: 'AI 向け（Markdown）', icon: 'ti ti-sparkles' },
+	{ value: 'ai', label: exDlgCopy.aiMarkdown, icon: 'ti ti-sparkles' },
 ];
 const presets = [
 	{ value: 'all', label: copy.all },

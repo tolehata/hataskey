@@ -7,79 +7,79 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div class="hatafeed-look-scope" :class="$style.portal" data-phone="true">
-	<header v-if="heading" :class="$style.head"><div><button type="button" class="hfl-press hfp-icon" data-bare="true" data-panel-back aria-label="絵文字へ戻る" @click="emit('close')"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2.2"/></button></div><h1 lang="en">Emoji Portal</h1><div :class="$style.headRight"><button type="button" class="hfl-press hfp-icon" data-bare="true" aria-label="そのほか" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen"><HataFeedIcon name="dots" :size="22" :stroke="2.6"/></button></div></header>
-	<div v-if="menuOpen" role="menu" class="hfl-drop" :class="$style.menu" @keydown.esc.stop="menuOpen = false"><button type="button" role="menuitem" @click="runMenu('pick')"><HataFeedIcon name="select" :size="19" :stroke="2"/>選択</button><button type="button" role="menuitem" @click="runMenu('export')"><HataFeedIcon name="download" :size="19" :stroke="2"/>ZIP で書き出し</button><button type="button" role="menuitem" @click="runMenu('log')"><HataFeedIcon name="history" :size="19" :stroke="2"/>操作の記録</button></div>
+	<header v-if="heading" :class="$style.head"><div><button type="button" class="hfl-press hfp-icon" data-bare="true" data-panel-back :aria-label="mPortalCopy.backEmoji" @click="emit('close')"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2.2"/></button></div><h1 lang="en">Emoji Portal</h1><div :class="$style.headRight"><button type="button" class="hfl-press hfp-icon" data-bare="true" :aria-label="mPortalCopy.more" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen"><HataFeedIcon name="dots" :size="22" :stroke="2.6"/></button></div></header>
+	<div v-if="menuOpen" role="menu" class="hfl-drop" :class="$style.menu" @keydown.esc.stop="menuOpen = false"><button type="button" role="menuitem" @click="runMenu('pick')"><HataFeedIcon name="select" :size="19" :stroke="2"/>{{ mPortalCopy.select }}</button><button type="button" role="menuitem" @click="runMenu('export')"><HataFeedIcon name="download" :size="19" :stroke="2"/>{{ mPortalCopy.exportAsZip }}</button><button type="button" role="menuitem" @click="runMenu('log')"><HataFeedIcon name="history" :size="19" :stroke="2"/>{{ mPortalCopy.activityLog }}</button></div>
 
-	<HataFeedNoticeCase v-if="heading" :class="$style.case"><div role="tablist" aria-label="絵文字の種類" :class="$style.tabs"><button v-for="item in TABS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.tab" :aria-selected="state.source === item.id" :aria-label="item.label" @click="setSource(item.id)"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/><HataTabLabel :on="state.source === item.id" :gap="7">{{ item.label }}</HataTabLabel><span v-if="countOf(item.id) != null" :class="$style.tabCount" aria-hidden="true">{{ countOf(item.id) }}</span></button></div></HataFeedNoticeCase>
+	<HataFeedNoticeCase v-if="heading" :class="$style.case"><div role="tablist" :aria-label="mPortalCopy.emojiType" :class="$style.tabs"><button v-for="item in TABS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.tab" :aria-selected="state.source === item.id" :aria-label="item.label" @click="setSource(item.id)"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/><HataTabLabel :on="state.source === item.id" :gap="7">{{ item.label }}</HataTabLabel><span v-if="countOf(item.id) != null" :class="$style.tabCount" aria-hidden="true">{{ countOf(item.id) }}</span></button></div></HataFeedNoticeCase>
 
 	<div :class="$style.tools">
-		<HataFeedExpandSearch v-if="isLocal" key="local" :modelValue="state.filter.query" label="名前・タグ・出典で探す" placeholder="名前・タグ・出典" :delay="120" @update:modelValue="state.setFilter({ query: $event })"/>
-		<HataFeedExpandSearch v-else key="remote" :modelValue="state.remoteQuery" label="名前で探す" placeholder="名前" @update:modelValue="setRemoteQuery"/>
+		<HataFeedExpandSearch v-if="isLocal" key="local" :modelValue="state.filter.query" :label="mPortalCopy.searchLocalLabel" :placeholder="mPortalCopy.searchLocalPlaceholder" :delay="120" @update:modelValue="state.setFilter({ query: $event })"/>
+		<HataFeedExpandSearch v-else key="remote" :modelValue="state.remoteQuery" :label="mPortalCopy.searchName" :placeholder="mPortalCopy.name" @update:modelValue="setRemoteQuery"/>
 		<span class="hfp-latin" :class="$style.count" role="status">{{ isLocal ? `${state.filtered.length} / ${state.total}` : state.remoteRows.length }}</span>
 		<span class="hfp-grow"></span>
-		<button type="button" class="hfl-press hfp-icon" :data-on="isLocal ? state.filtering : state.onlyNew || state.onlyLicensed" aria-label="並べ方としぼり込み" aria-haspopup="dialog" @click="sheet = 'filter'"><HataFeedIcon name="filter" :size="19" :stroke="2"/></button>
-		<button type="button" class="hfl-press hfp-icon" :data-on="state.picking" :aria-pressed="state.picking" :aria-label="state.picking ? '選択をやめる' : '選択'" @click="togglePicking"><HataFeedIcon name="select" :size="20" :stroke="2"/></button>
+		<button type="button" class="hfl-press hfp-icon" :data-on="isLocal ? state.filtering : state.onlyNew || state.onlyLicensed" :aria-label="mPortalCopy.sortFilter" aria-haspopup="dialog" @click="sheet = 'filter'"><HataFeedIcon name="filter" :size="19" :stroke="2"/></button>
+		<button type="button" class="hfl-press hfp-icon" :data-on="state.picking" :aria-pressed="state.picking" :aria-label="state.picking ? mPortalCopy.stopSelecting : mPortalCopy.select" @click="togglePicking"><HataFeedIcon name="select" :size="20" :stroke="2"/></button>
 	</div>
-	<div v-if="isLocal" key="cats" role="group" aria-label="カテゴリ" :class="$style.chips"><button v-for="item in state.categoryRows" :key="item.id" type="button" class="hfl-press" :aria-pressed="state.filter.category === item.id" @click="state.setFilter({ category: item.id })">{{ item.label }}<span class="hfp-latin">{{ item.count }}</span></button></div>
-	<div v-else key="hosts" role="group" aria-label="サーバー" :class="$style.chips"><button type="button" class="hfl-press" :aria-pressed="state.remoteHost == null" @click="setHost(null)">すべて</button><button v-for="item in state.hosts" :key="item.host" type="button" class="hfl-press" :aria-pressed="state.remoteHost === item.host" @click="setHost(item.host)">{{ item.host }}<span class="hfp-latin">{{ item.count }}</span></button></div>
+	<div v-if="isLocal" key="cats" role="group" :aria-label="mPortalCopy.category" :class="$style.chips"><button v-for="item in state.categoryRows" :key="item.id" type="button" class="hfl-press" :aria-pressed="state.filter.category === item.id" @click="state.setFilter({ category: item.id })">{{ item.label }}<span class="hfp-latin">{{ item.count }}</span></button></div>
+	<div v-else key="hosts" role="group" :aria-label="mPortalCopy.server" :class="$style.chips"><button type="button" class="hfl-press" :aria-pressed="state.remoteHost == null" @click="setHost(null)">{{ mPortalCopy.all }}</button><button v-for="item in state.hosts" :key="item.host" type="button" class="hfl-press" :aria-pressed="state.remoteHost === item.host" @click="setHost(item.host)">{{ item.host }}<span class="hfp-latin">{{ item.count }}</span></button></div>
 
 	<div :class="$style.body">
-		<div v-if="isLocal && state.failed && !state.ready || !isLocal && state.remoteFailed && !state.remoteRows.length" class="hfp-none" role="alert">読み込めませんでした<button type="button" class="hfl-press hfp-sec" @click="isLocal ? state.load() : state.loadRemote(false)"><HataFeedIcon name="refresh" :size="16" :stroke="2"/>再読み込み</button></div>
-		<div v-else-if="isLocal ? !state.ready : !state.remoteReady" class="hfp-none" role="status">読み込んでいます</div>
-		<div v-else-if="isLocal ? !state.filtered.length : !state.remoteRows.length && !state.remoteLoading" class="hfp-none"><HataFeedIcon name="search" :size="30" :stroke="1.6"/>見つかりませんでした</div>
+		<div v-if="isLocal && state.failed && !state.ready || !isLocal && state.remoteFailed && !state.remoteRows.length" class="hfp-none" role="alert">{{ mPortalCopy.couldNotLoad }}<button type="button" class="hfl-press hfp-sec" @click="isLocal ? state.load() : state.loadRemote(false)"><HataFeedIcon name="refresh" :size="16" :stroke="2"/>{{ mPortalCopy.reload }}</button></div>
+		<div v-else-if="isLocal ? !state.ready : !state.remoteReady" class="hfp-none" role="status">{{ mPortalCopy.loading }}</div>
+		<div v-else-if="isLocal ? !state.filtered.length : !state.remoteRows.length && !state.remoteLoading" class="hfp-none"><HataFeedIcon name="search" :size="30" :stroke="1.6"/>{{ mPortalCopy.nothingFound }}</div>
 		<HataFeedEmojiPortalGrid v-else :key="state.source" phone :state="state" @open="open"/>
 	</div>
 
-	<div v-if="!state.picking && heading" class="hfp-up" :class="$style.add"><button type="button" class="hfl-press hfp-pri" @click="emit('add')"><HataFeedIcon name="plus" :size="20" :stroke="2.4"/>絵文字を追加</button></div>
-	<div v-else-if="pickedCount" role="toolbar" aria-label="選んだ絵文字" class="hfp-up" :class="$style.bar">
-		<b><span class="hfp-latin">{{ pickedCount }}</span> 件</b>
-		<template v-if="isLocal"><button type="button" class="hfl-press" data-accent="true" @click="sheet = 'bulk'"><HataFeedIcon name="pen" :size="18" :stroke="2"/>編集</button><button type="button" class="hfl-press" data-danger="true" @click="ask(state.picked)"><HataFeedIcon name="trash" :size="18" :stroke="2"/>削除</button></template>
-		<button v-else type="button" class="hfl-press" data-fill="true" @click="emit('importRemote', [...state.remotePickedEmojis])"><HataFeedIcon name="table" :size="18" :stroke="2"/>表で確認</button>
-		<button type="button" class="hfl-press" aria-label="選択を解除" @click="state.stopPicking()"><HataFeedIcon name="x" :size="18" :stroke="2.2"/></button>
+	<div v-if="!state.picking && heading" class="hfp-up" :class="$style.add"><button type="button" class="hfl-press hfp-pri" @click="emit('add')"><HataFeedIcon name="plus" :size="20" :stroke="2.4"/>{{ mPortalCopy.addEmoji }}</button></div>
+	<div v-else-if="pickedCount" role="toolbar" :aria-label="mPortalCopy.selectedEmoji" class="hfp-up" :class="$style.bar">
+		<b><span class="hfp-latin">{{ pickedCount }}</span> {{ mPortalCopy.selectedUnit }}</b>
+		<template v-if="isLocal"><button type="button" class="hfl-press" data-accent="true" @click="sheet = 'bulk'"><HataFeedIcon name="pen" :size="18" :stroke="2"/>{{ mPortalCopy.edit }}</button><button type="button" class="hfl-press" data-danger="true" @click="ask(state.picked)"><HataFeedIcon name="trash" :size="18" :stroke="2"/>{{ mPortalCopy.delete }}</button></template>
+		<button v-else type="button" class="hfl-press" data-fill="true" @click="emit('importRemote', [...state.remotePickedEmojis])"><HataFeedIcon name="table" :size="18" :stroke="2"/>{{ mPortalCopy.reviewTable }}</button>
+		<button type="button" class="hfl-press" :aria-label="mPortalCopy.clearSelection" @click="state.stopPicking()"><HataFeedIcon name="x" :size="18" :stroke="2.2"/></button>
 	</div>
 
-	<HataFeedBottomSheet :open="sheet === 'edit' && state.current != null" label="絵文字を編集" :to="overlay" @close="sheet = ''">
+	<HataFeedBottomSheet :open="sheet === 'edit' && state.current != null" :label="mPortalCopy.editEmoji" :to="overlay" @close="sheet = ''">
 		<div v-if="state.current" :class="$style.sheet" data-phone="true">
 			<h2 class="hfl-ell">:{{ state.valuesOf(state.current).name }}:</h2>
 			<HataFeedEmojiPair :url="urlOf(state.current)" :alt="`:${state.current.name}:`" :height="112" :image="64" :radius="16"/>
-			<div class="hfp-band"><button type="button" :disabled="state.busy" @click="swap(state.current.id)"><HataFeedIcon name="swap" :size="16" :stroke="2"/>画像を差し替え</button><button type="button" @click="copyUrl(urlOf(state.current))"><HataFeedIcon name="link" :size="16" :stroke="2"/>URL をコピー</button></div>
+			<div class="hfp-band"><button type="button" :disabled="state.busy" @click="swap(state.current.id)"><HataFeedIcon name="swap" :size="16" :stroke="2"/>{{ mPortalCopy.replaceImage }}</button><button type="button" @click="copyUrl(urlOf(state.current))"><HataFeedIcon name="link" :size="16" :stroke="2"/>{{ mPortalCopy.copyUrl }}</button></div>
 			<HataFeedEmojiPortalFields phone :values="state.valuesOf(state.current)" :categories="state.categories" :nameError="state.nameErrorOf(state.current)" @patch="state.patch(state.current.id, $event)"/>
 			<span v-if="state.current.id in state.failures" role="alert" class="hfp-error"><HataFeedIcon name="alertCircle" :size="14" :stroke="2.2"/>{{ state.failures[state.current.id] }}</span>
-			<div :class="$style.foot"><button type="button" class="hfl-press hfp-del" :disabled="state.busy" @click="ask([state.current.id])"><HataFeedIcon name="trash" :size="18" :stroke="2"/>削除</button><button type="button" class="hfl-press hfp-pri" :disabled="state.busy || !state.isDirty(state.current.id) || state.nameErrorOf(state.current) !== ''" @click="saveCurrent"><HataFeedIcon name="check" :size="18" :stroke="2.6"/>保存</button></div>
+			<div :class="$style.foot"><button type="button" class="hfl-press hfp-del" :disabled="state.busy" @click="ask([state.current.id])"><HataFeedIcon name="trash" :size="18" :stroke="2"/>{{ mPortalCopy.delete }}</button><button type="button" class="hfl-press hfp-pri" :disabled="state.busy || !state.isDirty(state.current.id) || state.nameErrorOf(state.current) !== ''" @click="saveCurrent"><HataFeedIcon name="check" :size="18" :stroke="2.6"/>{{ mPortalCopy.save }}</button></div>
 		</div>
 	</HataFeedBottomSheet>
-	<HataFeedBottomSheet :open="sheet === 'remote' && state.remoteCurrent != null" label="リモートの絵文字" :to="overlay" @close="sheet = ''">
+	<HataFeedBottomSheet :open="sheet === 'remote' && state.remoteCurrent != null" :label="mPortalCopy.remoteEmoji" :to="overlay" @close="sheet = ''">
 		<div v-if="state.remoteCurrent" :class="$style.sheet" data-phone="true">
 			<h2 class="hfl-ell">:{{ state.remoteCurrent.name }}:</h2>
 			<HataFeedEmojiPair :url="getProxiedImageUrl(state.remoteCurrent.url, 'emoji')" :alt="`:${state.remoteCurrent.name}:`" :height="110" :image="60" :radius="16"/>
 			<HataFeedEmojiPortalRemote phone :state="state" :emoji="state.remoteCurrent"/>
-			<div :class="$style.foot"><button v-if="state.remoteCurrent.id in state.added" type="button" class="hfl-press hfp-sec" @click="showAdded(state.added[state.remoteCurrent.id])"><HataFeedIcon name="smile" :size="18" :stroke="2"/>カスタム絵文字で見る</button><button v-else type="button" class="hfl-press hfp-pri" :disabled="!state.canAddRemote(state.remoteCurrent)" @click="addCurrent"><HataFeedIcon name="plus" :size="19" :stroke="2.4"/>このサーバーに追加</button></div>
+			<div :class="$style.foot"><button v-if="state.remoteCurrent.id in state.added" type="button" class="hfl-press hfp-sec" @click="showAdded(state.added[state.remoteCurrent.id])"><HataFeedIcon name="smile" :size="18" :stroke="2"/>{{ mPortalCopy.viewInCustom }}</button><button v-else type="button" class="hfl-press hfp-pri" :disabled="!state.canAddRemote(state.remoteCurrent)" @click="addCurrent"><HataFeedIcon name="plus" :size="19" :stroke="2.4"/>{{ mPortalCopy.addServer }}</button></div>
 		</div>
 	</HataFeedBottomSheet>
-	<HataFeedBottomSheet :open="sheet === 'bulk' && state.picked.length > 0" label="まとめて編集" :to="overlay" @close="sheet = ''">
+	<HataFeedBottomSheet :open="sheet === 'bulk' && state.picked.length > 0" :label="mPortalCopy.editTogether" :to="overlay" @close="sheet = ''">
 		<div :class="$style.sheet" data-phone="true">
-			<h2><span class="hfp-latin" :class="$style.big">{{ state.picked.length }}</span> 件をまとめて編集</h2>
+			<h2><span class="hfp-latin" :class="$style.big">{{ state.picked.length }}</span> {{ mPortalCopy.bulkEditSuffix }}</h2>
 			<HataFeedEmojiPortalBulk :state="state"/>
-			<div :class="$style.foot"><button type="button" class="hfl-press hfp-pri" :disabled="state.busy || !state.bulkReady" @click="applyBulk"><HataFeedIcon name="checks" :size="19" :stroke="2.2"/>まとめて変更</button></div>
+			<div :class="$style.foot"><button type="button" class="hfl-press hfp-pri" :disabled="state.busy || !state.bulkReady" @click="applyBulk"><HataFeedIcon name="checks" :size="19" :stroke="2.2"/>{{ mPortalCopy.changeTogether }}</button></div>
 		</div>
 	</HataFeedBottomSheet>
-	<HataFeedBottomSheet :open="sheet === 'filter'" label="並べ方としぼり込み" :to="overlay" @close="sheet = ''">
+	<HataFeedBottomSheet :open="sheet === 'filter'" :label="mPortalCopy.sortFilter" :to="overlay" @close="sheet = ''">
 		<div :class="$style.sheet" data-phone="true">
-			<h2>並べ方としぼり込み</h2>
+			<h2>{{ mPortalCopy.sortFilter }}</h2>
 			<template v-if="isLocal">
-				<label class="hfp-field">並べ方<span class="hfp-select"><select :value="state.filter.sort" @change="state.setFilter({ sort: ($event.target as HTMLSelectElement).value as PortalSort })"><option v-for="item in PORTAL_SORTS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="14" :stroke="2"/></span></label>
-				<div class="hfp-field"><span>カテゴリ</span><HataFeedEmojiPortalCategories phone :state="state"/></div>
+				<label class="hfp-field">{{ mPortalCopy.sort }}<span class="hfp-select"><select :value="state.filter.sort" @change="state.setFilter({ sort: ($event.target as HTMLSelectElement).value as PortalSort })"><option v-for="item in PORTAL_SORTS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="14" :stroke="2"/></span></label>
+				<div class="hfp-field"><span>{{ mPortalCopy.category }}</span><HataFeedEmojiPortalCategories phone :state="state"/></div>
 				<div class="hfp-list"><button v-for="item in state.flagRows" :key="item.id" type="button" class="hfl-press hfp-item" data-phone="true" :aria-pressed="state.filter.flag === item.id" @click="state.setFilter({ flag: state.filter.flag === item.id ? '' : item.id })"><HataFeedIcon :name="item.icon" :size="20" :stroke="1.9"/><span class="hfp-grow">{{ item.label }}</span><span class="hfp-latin">{{ item.count }}</span></button></div>
 				<HataFeedEmojiPortalNarrow :state="state"/>
 			</template>
 			<template v-else>
-				<label class="hfp-field">サーバーを探す<input v-model="hostQuery" class="hfp-in" type="search" autocapitalize="none" spellcheck="false" placeholder="サーバー"></label>
-				<div class="hfp-list"><button type="button" class="hfl-press hfp-item" data-phone="true" :aria-pressed="state.onlyNew" @click="toggle('onlyNew')"><HataFeedIcon name="plus" :size="20" :stroke="2"/><span class="hfp-grow">まだ追加していない</span></button><button type="button" class="hfl-press hfp-item" data-phone="true" :aria-pressed="state.onlyLicensed" @click="toggle('onlyLicensed')"><HataFeedIcon name="license" :size="20" :stroke="1.9"/><span class="hfp-grow">出典あり</span></button></div>
+				<label class="hfp-field">{{ mPortalCopy.findServer }}<input v-model="hostQuery" class="hfp-in" type="search" autocapitalize="none" spellcheck="false" :placeholder="mPortalCopy.server"></label>
+				<div class="hfp-list"><button type="button" class="hfl-press hfp-item" data-phone="true" :aria-pressed="state.onlyNew" @click="toggle('onlyNew')"><HataFeedIcon name="plus" :size="20" :stroke="2"/><span class="hfp-grow">{{ mPortalCopy.notAddedYet }}</span></button><button type="button" class="hfl-press hfp-item" data-phone="true" :aria-pressed="state.onlyLicensed" @click="toggle('onlyLicensed')"><HataFeedIcon name="license" :size="20" :stroke="1.9"/><span class="hfp-grow">{{ mPortalCopy.hasSource }}</span></button></div>
 			</template>
 		</div>
 	</HataFeedBottomSheet>
-	<HataFeedBottomSheet :open="sheet === 'log'" label="操作の記録" :to="overlay" @close="sheet = ''"><div :class="$style.sheet" data-phone="true"><h2>操作の記録</h2><HataFeedEmojiPortalLogs :state="state"/></div></HataFeedBottomSheet>
-	<HataFeedAdminConfirm phone :open="asking.length > 0" :title="askTitle" body="使われているノートやリアクションは :名前: の文字になります。元に戻せません" :to="overlay" :busy="state.busy" @cancel="asking = []" @confirm="confirmRemove"/>
+	<HataFeedBottomSheet :open="sheet === 'log'" :label="mPortalCopy.activityLog" :to="overlay" @close="sheet = ''"><div :class="$style.sheet" data-phone="true"><h2>{{ mPortalCopy.activityLog }}</h2><HataFeedEmojiPortalLogs :state="state"/></div></HataFeedBottomSheet>
+	<HataFeedAdminConfirm phone :open="asking.length > 0" :title="askTitle" :body="mPortalCopy.deleteBody" :to="overlay" :busy="state.busy" @cancel="asking = []" @confirm="confirmRemove"/>
 </div>
 </template>
 
@@ -107,8 +107,11 @@ import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import { PORTAL_SORTS } from '@/utility/hatafeed-emoji-portal.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 import { useEmojiPortalActions } from '@/utility/use-emoji-portal-actions.js';
+import { i18n } from '@/i18n.js';
+const mPortalCopy = i18n.ts._hata._hatafeed._emojiPortalMobile;
+const mPortalCopyX = i18n.tsx._hata._hatafeed._emojiPortalMobile;
 
-const TABS: readonly { id: 'local' | 'remote'; label: string; icon: HataFeedIconName }[] = [{ id: 'local', label: 'カスタム絵文字', icon: 'smile' }, { id: 'remote', label: 'リモート', icon: 'globe' }];
+const TABS: readonly { id: 'local' | 'remote'; label: string; icon: HataFeedIconName }[] = [{ id: 'local', label: mPortalCopy.customEmoji, icon: 'smile' }, { id: 'remote', label: mPortalCopy.remote, icon: 'globe' }];
 
 const props = withDefaults(defineProps<{
 	state: HataFeedEmojiPortalState;
@@ -180,7 +183,7 @@ function showAdded(name: string): void {
 
 // ---- 削除の確認
 const asking = ref<string[]>([]);
-const askTitle = computed(() => asking.value.length > 1 ? `${asking.value.length}件を削除しますか？` : `:${props.state.list.find(emoji => emoji.id === asking.value[0])?.name ?? ''}: を削除しますか？`);
+const askTitle = computed(() => asking.value.length > 1 ? mPortalCopyX.deleteMany({ valueCount: asking.value.length }) : mPortalCopyX.deleteOne({ p: props.state.list.find(emoji => emoji.id === asking.value[0])?.name ?? '' }));
 
 function ask(ids: readonly string[]): void {
 	asking.value = [...ids];

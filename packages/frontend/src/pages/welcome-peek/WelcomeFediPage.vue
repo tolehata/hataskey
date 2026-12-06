@@ -47,6 +47,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
+import { i18n } from '@/i18n.js';
+const fediCopy = i18n.ts._hata._welcome._fedi;
 
 const props = withDefaults(defineProps<{
 	lang?: 'ja' | 'en';
@@ -82,15 +84,15 @@ const copy = computed(() => props.lang === 'en' ? {
 	creditsTitle: 'Acknowledgements',
 	credits: 'Hataskey is a fork of CherryPick, and CherryPick is a fork of Misskey. We are deeply grateful to both projects.\nThis implementation builds on their work.',
 } : {
-	back: '戻る', aria: 'Hataskeyから、サーバーの向こうへ', t1: 'から、', t2: 'サーバーの向こうへ',
-	lead: 'は、Misskeyから生まれたCherryPickをベースに、\n使いやすさを重ねたSNSソフトウェアです',
-	note: '※ サーバー同士でやり取りする共通の仕組み「ActivityPub」に対応しています',
-	other: '別のサーバー', yours: 'あなたのサーバー', any: 'もちろん、ActivityPubに対応したサーバーであれば相互につながりあえます',
-	what: '連合って？', mail: '例えると、連合はメールに似ています',
-	p1: 'メールは、使うサービスが違っても送り合えますよね。\nSNSでも、みんなが同じサーバーに集まらなくても会話できる。\nそんなつながり方が「連合」です',
-	p2: 'サーバーは、集まる人やルールがそれぞれ違う居場所。\nActivityPubは、その間で投稿や返信を届け合うための共通の仕組みです。\nこうしてつながる世界全体を「Fediverse（フェディバース）」と呼びます',
-	creditsTitle: '謝辞',
-	credits: 'HataskeyはCherryPickのフォークで、CherryPickはMisskeyのフォークです。両プロジェクトへ深く感謝します。\nこの実装はそのうえに立っています',
+	back: fediCopy.back, aria: fediCopy.aria, t1: fediCopy.t1, t2: fediCopy.t2,
+	lead: fediCopy.lead,
+	note: fediCopy.note,
+	other: fediCopy.other, yours: fediCopy.yours, any: fediCopy.any,
+	what: fediCopy.what, mail: fediCopy.mail,
+	p1: fediCopy.p1,
+	p2: fediCopy.p2,
+	creditsTitle: fediCopy.creditsTitle,
+	credits: fediCopy.credits,
 });
 
 // Keep natural word boundaries while the decorative letters move independently.

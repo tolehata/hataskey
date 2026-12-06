@@ -80,6 +80,8 @@ import HataShellIcon from '@/components/hatagoes/HataShellIcon.vue';
 import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const shellCopy = i18n.ts._hata._welcome._lookShell;
 
 export type WelcomeLookView = 'home' | 'apps' | 'hatady' | 'hatafeed';
 
@@ -101,10 +103,10 @@ const emit = defineEmits<{
 
 // 本物（pages/hatagoes.vue の DY_TAB_DEFS・FEED_TAB_DEFS）と同じ並び・名前・アイコン。管理（モデレーターだけ）は出さない
 const DY_TABS: readonly { label: string; icon: HatadyIconName }[] = [
-	{ label: 'ホーム', icon: 'home' }, { label: 'コレクション', icon: 'collection' }, { label: 'タイムライン', icon: 'timeline' }, { label: 'じぶん', icon: 'profile' },
+	{ label: shellCopy.home, icon: 'home' }, { label: shellCopy.collection, icon: 'collection' }, { label: shellCopy.timeline, icon: 'timeline' }, { label: shellCopy.me, icon: 'profile' },
 ];
 const FEED_TABS: readonly { label: string; icon: HataFeedIconName }[] = [
-	{ label: 'ホーム', icon: 'home' }, { label: 'イシュー', icon: 'issue' }, { label: 'ロードマップ', icon: 'map' }, { label: '絵文字', icon: 'smile' }, { label: 'ベータ', icon: 'flask' },
+	{ label: shellCopy.home, icon: 'home' }, { label: shellCopy.issues, icon: 'issue' }, { label: shellCopy.roadmap, icon: 'map' }, { label: shellCopy.emoji, icon: 'smile' }, { label: shellCopy.beta, icon: 'flask' },
 ];
 
 const mobile = computed(() => props.layout === 'mobile');
@@ -117,7 +119,7 @@ const otherApps = computed(() => ([
 ] as const).filter(app => app.id !== mode.value));
 const L = computed(() => props.lang === 'en'
 	? { close: 'Close the sample', apps: 'Apps', create: 'Create', search: 'Search', notifications: 'Notifications', theme: 'Theme' }
-	: { close: '見本を閉じる', apps: 'アプリ', create: '作成', search: 'さがす', notifications: '通知', theme: 'テーマ' });
+	: { close: shellCopy.closeSample, apps: shellCopy.apps, create: shellCopy.create, search: shellCopy.search, notifications: shellCopy.notifications, theme: shellCopy.theme });
 </script>
 
 <style module>

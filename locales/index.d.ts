@@ -20148,6 +20148,10 @@ export interface Locale extends ILocale {
                  * ファイルを書き出せませんでした
                  */
                 "failed": string;
+                /**
+                 * AI 向け（Markdown）
+                 */
+                "aiMarkdown": string;
             };
             "_mediaExportText": {
                 /**
@@ -20336,6 +20340,18 @@ export interface Locale extends ILocale {
                  * 　本: {book}
                  */
                 "bookLine": ParameterizedString<"book">;
+                /**
+                 * {rowsCount}記録 · {p}作品
+                 */
+                "summary": ParameterizedString<"rowsCount" | "p">;
+                /**
+                 * [ネタバレ]
+                 */
+                "spoilerPrefix": string;
+                /**
+                 * コレクション・しおり・内容メモ
+                 */
+                "collectionHeading": string;
             };
             "_home": {
                 /**
@@ -20884,6 +20900,58 @@ export interface Locale extends ILocale {
                  * 変更を保存するには、ページ下部の「保存」ボタンを押してください。保存せずに閉じますか？
                  */
                 "unsavedText": string;
+                /**
+                 * Hatask のテーマ
+                 */
+                "hataskTheme": string;
+                /**
+                 * Hatask の設定
+                 */
+                "hataskSettings": string;
+                /**
+                 * 記録
+                 */
+                "records": string;
+                /**
+                 * 記録の操作
+                 */
+                "recordActions": string;
+                /**
+                 * 分野
+                 */
+                "fields": string;
+                /**
+                 * 書き出し
+                 */
+                "export": string;
+                /**
+                 * チュートリアル
+                 */
+                "tutorial": string;
+                /**
+                 * Hatadyの使い方
+                 */
+                "howUseHatady": string;
+                /**
+                 * 使い方
+                 */
+                "howUse": string;
+                /**
+                 * 新しくなったHatady
+                 */
+                "newHatady": string;
+                /**
+                 * 新しいところ
+                 */
+                "whatsNew": string;
+                /**
+                 * 同期する記録
+                 */
+                "recordsSync": string;
+                /**
+                 * Hatady の設定
+                 */
+                "hatadySettings": string;
             };
             "_tutorial": {
                 /**
@@ -22838,6 +22906,38 @@ export interface Locale extends ILocale {
                  * 連続記録を読み込めませんでした
                  */
                 "loadFailed": string;
+                /**
+                 * 記録カレンダー
+                 */
+                "recordCalendar": string;
+                /**
+                 * 前の月
+                 */
+                "previousMonth": string;
+                /**
+                 * 次の月
+                 */
+                "nextMonth": string;
+                /**
+                 * 記録あり
+                 */
+                "recorded": string;
+                /**
+                 * 記録なし
+                 */
+                "notRecorded": string;
+                /**
+                 * {p}の記録
+                 */
+                "recordsFor": ParameterizedString<"p">;
+                /**
+                 * この日の記録 · {p}
+                 */
+                "dayRecords": ParameterizedString<"p">;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
             };
             "_imageAttachments": {
                 /**
@@ -23132,6 +23232,26 @@ export interface Locale extends ILocale {
                  * 通報を送信できませんでした。入力内容は残っています
                  */
                 "sendFailed": string;
+                /**
+                 * 詳しい内容（任意）
+                 */
+                "detailsOptional": string;
+                /**
+                 * スパム
+                 */
+                "spam": string;
+                /**
+                 * 不快な内容
+                 */
+                "offensiveContent": string;
+                /**
+                 * ネタバレの指定がない
+                 */
+                "spoilersNotMarked": string;
+                /**
+                 * その他
+                 */
+                "other": string;
             };
             "_activityKinds": {
                 /**
@@ -24228,6 +24348,26 @@ export interface Locale extends ILocale {
                  * 進み具合
                  */
                 "progress": string;
+                /**
+                 * {authorName}のプロフィール
+                 */
+                "profileOf": ParameterizedString<"authorName">;
+                /**
+                 * 記録と返信を開く（返信 {comments}件）
+                 */
+                "openWithReplies": ParameterizedString<"comments">;
+                /**
+                 * 記録を編集
+                 */
+                "editRecord": string;
+                /**
+                 * 記録を削除
+                 */
+                "deleteRecord": string;
+                /**
+                 * 通報
+                 */
+                "report": string;
             };
             "_conversationView": {
                 /**
@@ -25492,6 +25632,2072 @@ export interface Locale extends ILocale {
                  * 次に続けられるよう、端末に下書きを残せます。
                  */
                 "draftDescription": string;
+            };
+            "_aiExport": {
+                /**
+                 * # Hatady の記録
+                 */
+                "title": string;
+                /**
+                 * > このファイルは Hatady（学習・読書・映画・ゲーム・運動・作業・料理の記録）から書き出したものです。AI に読ませるときは、そのまま貼り付けてください。
+                 */
+                "intro": string;
+                /**
+                 * > 書き出した日時：{exportedAt}（{timeZone}）／記録の期間：{period}／活動の種類：{kinds}
+                 */
+                "exportedLine": ParameterizedString<"exportedAt" | "timeZone" | "period" | "kinds">;
+                /**
+                 * > 公開範囲が「自分のみ」の記録も含みます。時刻は書き出した人の時間帯。「目標」と「統計」は期間に関係なく、書き出した時点の全体の値です。
+                 */
+                "privateNote": string;
+                /**
+                 * > 構成：まとめ → 目標 → 本 → 映画・ゲーム・作業 → 記録（月ごと・古い順）。記録の「タグ」は本人がつけた札です。
+                 */
+                "structureNote": string;
+                /**
+                 * ## まとめ
+                 */
+                "summaryHeading": string;
+                /**
+                 * - この期間の記録：{count}件{breakdown}
+                 */
+                "periodRecords": ParameterizedString<"count" | "breakdown">;
+                /**
+                 * - この期間の合計時間：{total}／記録した日：{days}日
+                 */
+                "periodTotal": ParameterizedString<"total" | "days">;
+                /**
+                 * - 全体：記録した日 {days}日・合計 {total}・今の連続 {streak}日
+                 */
+                "overall": ParameterizedString<"days" | "total" | "streak">;
+                /**
+                 * - 全体の種類ごと：{list}
+                 */
+                "overallKinds": ParameterizedString<"list">;
+                /**
+                 * {kind} {count}件
+                 */
+                "kindCount": ParameterizedString<"kind" | "count">;
+                /**
+                 * - 本：{count}冊（{breakdown}）
+                 */
+                "books": ParameterizedString<"count" | "breakdown">;
+                /**
+                 * - 作品・作業：{list}
+                 */
+                "works": ParameterizedString<"list">;
+                /**
+                 * ## 目標
+                 */
+                "goalsHeading": string;
+                /**
+                 * - まだ目標がありません
+                 */
+                "noGoals": string;
+                /**
+                 * ## 本
+                 */
+                "booksHeading": string;
+                /**
+                 * | 題 | 著者 | 状態 | 読んだページ | お気に入り |
+                 */
+                "booksTable": string;
+                /**
+                 * ### 内容メモ
+                 */
+                "memosHeading": string;
+                /**
+                 * - {title}{page}：{body}
+                 */
+                "memoLine": ParameterizedString<"title" | "page" | "body">;
+                /**
+                 * - まだ本がありません
+                 */
+                "noBooks": string;
+                /**
+                 * ## 映画・ゲーム・作業
+                 */
+                "worksHeading": string;
+                /**
+                 * | 題 | 種類 | 状態 | おすすめ度 | ジャンル・制作 | 感想 |
+                 */
+                "worksTable": string;
+                /**
+                 * [ネタバレのため省略]
+                 */
+                "spoilerOmitted": string;
+                /**
+                 * - まだ作品・作業がありません
+                 */
+                "noWorks": string;
+                /**
+                 * ## 記録
+                 */
+                "recordsHeading": string;
+                /**
+                 * - この期間の記録はありません
+                 */
+                "noRecords": string;
+                /**
+                 * 公開範囲：{v}
+                 */
+                "visibilityFact": ParameterizedString<"v">;
+                /**
+                 * - タグ：{tags}
+                 */
+                "tagsLine": ParameterizedString<"tags">;
+                /**
+                 * [ネタバレ]
+                 */
+                "spoilerPrefix": string;
+                /**
+                 * 分野：{v}
+                 */
+                "subjectFact": ParameterizedString<"v">;
+                /**
+                 * 本：{v}
+                 */
+                "bookFact": ParameterizedString<"v">;
+                /**
+                 * 作業：{v}
+                 */
+                "workFact": ParameterizedString<"v">;
+                /**
+                 * 次にやること：{v}
+                 */
+                "nextStepFact": ParameterizedString<"v">;
+                /**
+                 * 記録の種類：{v}
+                 */
+                "sessionKindFact": ParameterizedString<"v">;
+                /**
+                 * 結果：{v}
+                 */
+                "resultFact": ParameterizedString<"v">;
+                /**
+                 * 武器・装備：{v}
+                 */
+                "weaponFact": ParameterizedString<"v">;
+                /**
+                 * ランク：{v}
+                 */
+                "rankFact": ParameterizedString<"v">;
+                /**
+                 * ルート：{v}
+                 */
+                "routeFact": ParameterizedString<"v">;
+                /**
+                 * 長期
+                 */
+                "termLong": string;
+                /**
+                 * 短期
+                 */
+                "termShort": string;
+                /**
+                 * {value}冊
+                 */
+                "booksUnit": ParameterizedString<"value">;
+                /**
+                 * {value}件
+                 */
+                "logsUnit": ParameterizedString<"value">;
+                /**
+                 * 達成
+                 */
+                "achieved": string;
+                /**
+                 * 未達成
+                 */
+                "notAchieved": string;
+                /**
+                 * ・期限 {date}
+                 */
+                "due": ParameterizedString<"date">;
+                /**
+                 * ・期限なし
+                 */
+                "noDue": string;
+                /**
+                 * 最初
+                 */
+                "periodFrom": string;
+                /**
+                 * 今日
+                 */
+                "periodTo": string;
+                /**
+                 * すべての期間
+                 */
+                "allPeriods": string;
+                /**
+                 * {since} 〜 {until}
+                 */
+                "periodRange": ParameterizedString<"since" | "until">;
+                /**
+                 * （{text}）
+                 */
+                "paren": ParameterizedString<"text">;
+                /**
+                 * ・
+                 */
+                "listSep": string;
+                /**
+                 *  ／
+                 */
+                "metaSep": string;
+                /**
+                 * 、
+                 */
+                "tagSep": string;
+                /**
+                 * 『{title}』
+                 */
+                "bookTitle": ParameterizedString<"title">;
+                /**
+                 * 「{title}」
+                 */
+                "quoted": ParameterizedString<"title">;
+                /**
+                 * {date}（{weekday}）
+                 */
+                "dayWithWeekday": ParameterizedString<"date" | "weekday">;
+                /**
+                 * {hours}時間{minutes}分
+                 */
+                "durationHM": ParameterizedString<"hours" | "minutes">;
+                /**
+                 * {hours}時間
+                 */
+                "durationH": ParameterizedString<"hours">;
+                /**
+                 * {minutes}分
+                 */
+                "durationM": ParameterizedString<"minutes">;
+                "_weekdayShort": {
+                    /**
+                     * 日
+                     */
+                    "sun": string;
+                    /**
+                     * 月
+                     */
+                    "mon": string;
+                    /**
+                     * 火
+                     */
+                    "tue": string;
+                    /**
+                     * 水
+                     */
+                    "wed": string;
+                    /**
+                     * 木
+                     */
+                    "thu": string;
+                    /**
+                     * 金
+                     */
+                    "fri": string;
+                    /**
+                     * 土
+                     */
+                    "sat": string;
+                };
+                "_kinds": {
+                    /**
+                     * 学習
+                     */
+                    "study": string;
+                    /**
+                     * 映画
+                     */
+                    "movie": string;
+                    /**
+                     * ゲーム
+                     */
+                    "game": string;
+                    /**
+                     * 運動
+                     */
+                    "exercise": string;
+                    /**
+                     * 作業
+                     */
+                    "work": string;
+                    /**
+                     * 料理
+                     */
+                    "cooking": string;
+                    /**
+                     * 本
+                     */
+                    "book": string;
+                };
+                "_visibility": {
+                    /**
+                     * 公開
+                     */
+                    "public": string;
+                    /**
+                     * フォロワー
+                     */
+                    "followers": string;
+                    /**
+                     * 自分のみ
+                     */
+                    "private": string;
+                };
+                "_tags": {
+                    /**
+                     * 得意
+                     */
+                    "strength": string;
+                    /**
+                     * 苦手
+                     */
+                    "weak": string;
+                    /**
+                     * 興味
+                     */
+                    "interest": string;
+                    /**
+                     * がんばった
+                     */
+                    "effort": string;
+                    /**
+                     * おすすめ
+                     */
+                    "recommend": string;
+                    /**
+                     * 進捗
+                     */
+                    "progress": string;
+                    /**
+                     * 順調
+                     */
+                    "smooth": string;
+                    /**
+                     * 躓いている
+                     */
+                    "blocked": string;
+                    /**
+                     * 見てほしい
+                     */
+                    "review": string;
+                    /**
+                     * 今日の完了
+                     */
+                    "doneDay": string;
+                    /**
+                     * 全体の完了
+                     */
+                    "doneAll": string;
+                    /**
+                     * 映画
+                     */
+                    "movie": string;
+                    /**
+                     * ゲーム
+                     */
+                    "game": string;
+                };
+                "_bookStatus": {
+                    /**
+                     * 読みたい
+                     */
+                    "want": string;
+                    /**
+                     * 読書中
+                     */
+                    "reading": string;
+                    /**
+                     * 読了
+                     */
+                    "finished": string;
+                    /**
+                     * 積読
+                     */
+                    "tsundoku": string;
+                };
+                "_movieStatus": {
+                    /**
+                     * これから
+                     */
+                    "planned": string;
+                    /**
+                     * 鑑賞中
+                     */
+                    "in_progress": string;
+                    /**
+                     * 鑑賞済み
+                     */
+                    "completed": string;
+                    /**
+                     * 一時休止
+                     */
+                    "on_hold": string;
+                    /**
+                     * 中断
+                     */
+                    "dropped": string;
+                };
+                "_gameStatus": {
+                    /**
+                     * これから
+                     */
+                    "planned": string;
+                    /**
+                     * プレイ中
+                     */
+                    "in_progress": string;
+                    /**
+                     * クリア済み
+                     */
+                    "completed": string;
+                    /**
+                     * 完全達成
+                     */
+                    "mastered": string;
+                    /**
+                     * 一時休止
+                     */
+                    "on_hold": string;
+                    /**
+                     * 中断
+                     */
+                    "dropped": string;
+                };
+                "_workStatus": {
+                    /**
+                     * 進行中
+                     */
+                    "in_progress": string;
+                    /**
+                     * 完了
+                     */
+                    "completed": string;
+                    /**
+                     * 保留
+                     */
+                    "on_hold": string;
+                };
+                "_session": {
+                    /**
+                     * 鑑賞
+                     */
+                    "movie_viewing": string;
+                    /**
+                     * 通常プレイ
+                     */
+                    "game_play": string;
+                    /**
+                     * 対戦
+                     */
+                    "game_match": string;
+                    /**
+                     * 協力プレイ
+                     */
+                    "game_pve": string;
+                    /**
+                     * ローグライク
+                     */
+                    "game_roguelike": string;
+                };
+                /**
+                 * 「{title}」
+                 */
+                "headTitle": ParameterizedString<"title">;
+            };
+            "_sessionForm": {
+                /**
+                 * プレイ
+                 */
+                "play": string;
+                /**
+                 * 対戦
+                 */
+                "match": string;
+                /**
+                 * 協力・PvE
+                 */
+                "coOpPve": string;
+                /**
+                 * ローグライク
+                 */
+                "roguelike": string;
+                /**
+                 * 未設定
+                 */
+                "notSet": string;
+                /**
+                 * マッチング
+                 */
+                "matchmaking": string;
+                /**
+                 * ランダム
+                 */
+                "random": string;
+                /**
+                 * ソロ
+                 */
+                "solo": string;
+                /**
+                 * パーティー
+                 */
+                "party": string;
+                /**
+                 * 指定した相手
+                 */
+                "chosenOpponent": string;
+                /**
+                 * 今日の調子
+                 */
+                "todaysCondition": string;
+                /**
+                 * とてもよい
+                 */
+                "great": string;
+                /**
+                 * よい
+                 */
+                "good": string;
+                /**
+                 * ふつう
+                 */
+                "okay": string;
+                /**
+                 * 疲れた
+                 */
+                "tired": string;
+                /**
+                 * くやしい
+                 */
+                "frustrated": string;
+                /**
+                 * 結果
+                 */
+                "result": string;
+                /**
+                 * 勝ち
+                 */
+                "win": string;
+                /**
+                 * 負け
+                 */
+                "loss": string;
+                /**
+                 * 引き分け
+                 */
+                "draw": string;
+                /**
+                 * クリア
+                 */
+                "cleared": string;
+                /**
+                 * 失敗
+                 */
+                "failed": string;
+                /**
+                 * 途中で終了
+                 */
+                "quitMidway": string;
+                /**
+                 * 鑑賞した場所と形式
+                 */
+                "whereHowWatched": string;
+                /**
+                 * 映画館・鑑賞した場所
+                 */
+                "theaterPlaceWatched": string;
+                /**
+                 * 上映形式
+                 */
+                "screeningFormat": string;
+                /**
+                 * 音声・字幕
+                 */
+                "audioSubtitles": string;
+                /**
+                 * オリジナル
+                 */
+                "original": string;
+                /**
+                 * 字幕
+                 */
+                "subtitled": string;
+                /**
+                 * 吹替
+                 */
+                "dubbed": string;
+                /**
+                 * 誰と、何回目？
+                 */
+                "whomHowManyTimes": string;
+                /**
+                 * 一緒に観た人
+                 */
+                "watched": string;
+                /**
+                 * 再鑑賞
+                 */
+                "rewatch": string;
+                /**
+                 * 遊び方と進み具合
+                 */
+                "howPlayedProgress": string;
+                /**
+                 * 遊び方
+                 */
+                "howPlayed": string;
+                /**
+                 * シングル
+                 */
+                "single": string;
+                /**
+                 * マルチ
+                 */
+                "multiplayer": string;
+                /**
+                 * 進み具合
+                 */
+                "progress": string;
+                /**
+                 * 結果を残す
+                 */
+                "recordResult": string;
+                /**
+                 * 終了した理由
+                 */
+                "whyEnded": string;
+                /**
+                 * 結果の理由
+                 */
+                "reasonResult": string;
+                /**
+                 * スコア
+                 */
+                "score": string;
+                /**
+                 * 対戦相手
+                 */
+                "opponent": string;
+                /**
+                 * 対戦相手の種類
+                 */
+                "opponentType": string;
+                /**
+                 * 人
+                 */
+                "human": string;
+                /**
+                 * チーム
+                 */
+                "team": string;
+                /**
+                 * その他
+                 */
+                "other": string;
+                /**
+                 * 人数とラウンド
+                 */
+                "playersRounds": string;
+                /**
+                 * 味方の人数
+                 */
+                "teammates": string;
+                /**
+                 * 相手の人数
+                 */
+                "opponents": string;
+                /**
+                 * 最大ラウンド数
+                 */
+                "best": string;
+                /**
+                 * ラウンドごとの結果
+                 */
+                "roundResults": string;
+                /**
+                 * 延長戦
+                 */
+                "overtime": string;
+                /**
+                 * ランクとレート
+                 */
+                "rankRating": string;
+                /**
+                 * ランク
+                 */
+                "rank": string;
+                /**
+                 * 開始時のレート
+                 */
+                "ratingStart": string;
+                /**
+                 * 終了時のレート
+                 */
+                "ratingEnd": string;
+                /**
+                 * 協力プレイと敵
+                 */
+                "coOpEnemies": string;
+                /**
+                 * 参加人数
+                 */
+                "players": string;
+                /**
+                 * ウェーブ数
+                 */
+                "waves": string;
+                /**
+                 * 敵の数
+                 */
+                "enemyCount": string;
+                /**
+                 * 敵の種類
+                 */
+                "enemyTypes": string;
+                /**
+                 * ボス
+                 */
+                "boss": string;
+                /**
+                 * モードとステージ
+                 */
+                "modeStage": string;
+                /**
+                 * モード
+                 */
+                "mode": string;
+                /**
+                 * マップ
+                 */
+                "map": string;
+                /**
+                 * 武器ごとの成績
+                 */
+                "statsWeapon": string;
+                /**
+                 * 使った武器と成績
+                 */
+                "weaponsUsedStats": string;
+                /**
+                 * 今回の挑戦
+                 */
+                "run": string;
+                /**
+                 * シード
+                 */
+                "seed": string;
+                /**
+                 * 挑戦回数
+                 */
+                "runNumber": string;
+                /**
+                 * 到達階層
+                 */
+                "floorReached": string;
+                /**
+                 * ルート
+                 */
+                "route": string;
+                /**
+                 * 選んだ分岐
+                 */
+                "branchesChosen": string;
+                /**
+                 * ビルド
+                 */
+                "build": string;
+                /**
+                 * キャラクターと装備
+                 */
+                "characterGear": string;
+                /**
+                 * キャラクター
+                 */
+                "character": string;
+                /**
+                 * 主な武器
+                 */
+                "mainWeapon": string;
+                /**
+                 * 武器・装備の順番
+                 */
+                "weaponGearOrder": string;
+                /**
+                 * 達成したこと
+                 */
+                "achievements": string;
+                /**
+                 * 実績・達成したこと
+                 */
+                "achievementsGoalsReached": string;
+                /**
+                 * 環境と調子
+                 */
+                "setupCondition": string;
+                /**
+                 * 難易度
+                 */
+                "difficulty": string;
+                /**
+                 * プレイした機器
+                 */
+                "devicePlayed": string;
+                /**
+                 * レート
+                 */
+                "rating": string;
+            };
+            "_look": {
+                /**
+                 * 学習
+                 */
+                "study": string;
+                /**
+                 * 映画
+                 */
+                "movie": string;
+                /**
+                 * ゲーム
+                 */
+                "game": string;
+                /**
+                 * 運動
+                 */
+                "exercise": string;
+                /**
+                 * 作業
+                 */
+                "work": string;
+                /**
+                 * 料理
+                 */
+                "cooking": string;
+                /**
+                 * 公開
+                 */
+                "public": string;
+                /**
+                 * フォロワー
+                 */
+                "followers": string;
+                /**
+                 * 自分のみ
+                 */
+                "onlyMe": string;
+                /**
+                 * たった今
+                 */
+                "justNow": string;
+                /**
+                 * {minutes}分前
+                 */
+                "minutesAgo": ParameterizedString<"minutes">;
+                /**
+                 * {hours}時間前
+                 */
+                "hoursAgo": ParameterizedString<"hours">;
+                /**
+                 * 昨日
+                 */
+                "yesterday": string;
+                /**
+                 * {days}日前
+                 */
+                "daysAgo": ParameterizedString<"days">;
+                /**
+                 * 記録する
+                 */
+                "actionRecord": string;
+                /**
+                 * 記録
+                 */
+                "shortRecord": string;
+                /**
+                 * 続きを記録
+                 */
+                "actionContinue": string;
+                /**
+                 * 続き
+                 */
+                "shortContinue": string;
+                /**
+                 * 進みを記録
+                 */
+                "actionProgress": string;
+                /**
+                 * 進み
+                 */
+                "shortProgress": string;
+                /**
+                 * 観たら記録
+                 */
+                "actionWatched": string;
+                /**
+                 * 遊んだら記録
+                 */
+                "actionPlayed": string;
+                /**
+                 * 追加する
+                 */
+                "actionAdd": string;
+                /**
+                 * 追加
+                 */
+                "shortAdd": string;
+                /**
+                 * 最初の記録をつけてみよう
+                 */
+                "tryMakingFirstRecord": string;
+                /**
+                 * 短い記録も、今日のひとつに
+                 */
+                "shortCounts": string;
+                /**
+                 * 読んでいる本や作品を追加
+                 */
+                "addBookTitleYoure": string;
+                /**
+                 * 追加すると、続きがここに出ます
+                 */
+                "onceAddedWhatsNext": string;
+                /**
+                 * 今日の記録はまだです
+                 */
+                "noRecordYetToday": string;
+                /**
+                 * {streakDays}日、記録が続いているよ
+                 */
+                "streak": ParameterizedString<"streakDays">;
+                /**
+                 * {p} / {totalPages}ページ
+                 */
+                "pagesOf": ParameterizedString<"p" | "totalPages">;
+                /**
+                 * {currentPage}ページまで
+                 */
+                "upToPage": ParameterizedString<"currentPage">;
+                /**
+                 * 読書中
+                 */
+                "reading": string;
+                /**
+                 * 『{title}』を読書中
+                 */
+                "readingTitle": ParameterizedString<"title">;
+                /**
+                 *  ・ 今日から
+                 */
+                "sinceToday": string;
+                /**
+                 *  ・ {days}日前から
+                 */
+                "sinceDays": ParameterizedString<"days">;
+                /**
+                 * 作業 ・ {p}{since}
+                 */
+                "workSub": ParameterizedString<"p" | "since">;
+                /**
+                 * 躓いている
+                 */
+                "stuck": string;
+                /**
+                 * 一時休止
+                 */
+                "hold": string;
+                /**
+                 * {p} ・ コレクションから
+                 */
+                "fromCollection": ParameterizedString<"p">;
+                /**
+                 * 今月の記録日
+                 */
+                "daysRecordedMonth": string;
+                /**
+                 * 日
+                 */
+                "daysUnit": string;
+                /**
+                 * 連続
+                 */
+                "streak2": string;
+                /**
+                 * 合計
+                 */
+                "total": string;
+                /**
+                 * 時間
+                 */
+                "hoursUnit": string;
+                /**
+                 * 記録の内訳：{p}
+                 */
+                "breakdown": ParameterizedString<"p">;
+                /**
+                 * 記録はまだありません
+                 */
+                "noRecordsYet": string;
+                /**
+                 * 冊
+                 */
+                "booksUnit": string;
+                /**
+                 * 読了
+                 */
+                "finished": string;
+                /**
+                 * 積読
+                 */
+                "backlog": string;
+                /**
+                 * 本 {total}冊のうち、読書中 {reading}冊・読了 {finished}冊・積読 {tsundoku}冊
+                 */
+                "bookBar": ParameterizedString<"total" | "reading" | "finished" | "tsundoku">;
+                /**
+                 * 本はまだありません
+                 */
+                "noBooksYet": string;
+                /**
+                 * {name} 記録{count}件
+                 */
+                "grassCount": ParameterizedString<"name" | "count">;
+                /**
+                 * {name} 記録なし
+                 */
+                "grassNone": ParameterizedString<"name">;
+                /**
+                 * 直近{columns}週で記録した日 {recordedDays}日
+                 */
+                "grassLabel": ParameterizedString<"columns" | "recordedDays">;
+                /**
+                 * 読みたい
+                 */
+                "wantRead": string;
+                /**
+                 * これから
+                 */
+                "planned": string;
+                /**
+                 * 鑑賞中
+                 */
+                "watching": string;
+                /**
+                 * 鑑賞済み
+                 */
+                "watched": string;
+                /**
+                 * 中断
+                 */
+                "dropped": string;
+                /**
+                 * プレイ中
+                 */
+                "playing": string;
+                /**
+                 * クリア済み
+                 */
+                "cleared": string;
+                /**
+                 * 完全達成
+                 */
+                "mastered": string;
+                /**
+                 * 進行中
+                 */
+                "progress": string;
+                /**
+                 * 完了
+                 */
+                "done": string;
+                /**
+                 * 保留
+                 */
+                "holdStatus": string;
+                /**
+                 * 「{title}」
+                 */
+                "quotedTitle": ParameterizedString<"title">;
+                /**
+                 * 次に観たい「{title}」
+                 */
+                "nextWatch": ParameterizedString<"title">;
+                /**
+                 * 次に遊びたい「{title}」
+                 */
+                "nextPlay": ParameterizedString<"title">;
+                /**
+                 * ・
+                 */
+                "listSep": string;
+            };
+            "_collectionNav": {
+                /**
+                 * コレクションの範囲：{label}
+                 */
+                "scopeWith": ParameterizedString<"label">;
+                /**
+                 * コレクションの範囲
+                 */
+                "collectionScope": string;
+                /**
+                 * 作品の種類
+                 */
+                "titleType": string;
+                /**
+                 * 状態：{p}
+                 */
+                "statusWith": ParameterizedString<"p">;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * 絞り込みと並び順
+                 */
+                "filterSort": string;
+                /**
+                 * すべての状態
+                 */
+                "allStatuses": string;
+                /**
+                 * {label}の状態
+                 */
+                "groupStatus": ParameterizedString<"label">;
+                /**
+                 * 検索
+                 */
+                "search": string;
+                /**
+                 * タイトルや制作者を検索
+                 */
+                "searchTitlesCreators": string;
+                /**
+                 * 絞り込み
+                 */
+                "filter": string;
+                /**
+                 * お気に入り
+                 */
+                "favorites": string;
+                /**
+                 * おすすめ
+                 */
+                "recommended": string;
+                /**
+                 * 並び順
+                 */
+                "sort": string;
+                /**
+                 * 並びの向き
+                 */
+                "sortDirection": string;
+                /**
+                 * 詳細な絞り込み
+                 */
+                "detailedFilters": string;
+                /**
+                 * 洋画・邦画
+                 */
+                "domesticForeign": string;
+                /**
+                 * 邦画
+                 */
+                "domestic": string;
+                /**
+                 * 洋画
+                 */
+                "foreign": string;
+                /**
+                 * 共同製作
+                 */
+                "coProduction": string;
+                /**
+                 * その他
+                 */
+                "other": string;
+                /**
+                 * 鑑賞方法
+                 */
+                "howWatched": string;
+                /**
+                 * オリジナル音声
+                 */
+                "originalAudio": string;
+                /**
+                 * 字幕
+                 */
+                "subtitled": string;
+                /**
+                 * 吹替
+                 */
+                "dubbed": string;
+                /**
+                 * おすすめに表示
+                 */
+                "shownAsRecommended": string;
+                /**
+                 * おすすめのみ
+                 */
+                "recommendedOnly": string;
+                /**
+                 * おすすめ以外
+                 */
+                "notRecommended": string;
+                /**
+                 * おすすめ度の下限
+                 */
+                "minimumRecommendation": string;
+                /**
+                 * 記録の種類
+                 */
+                "recordType": string;
+                /**
+                 * 結果
+                 */
+                "result": string;
+                /**
+                 * 勝ち
+                 */
+                "win": string;
+                /**
+                 * 負け
+                 */
+                "loss": string;
+                /**
+                 * 引き分け
+                 */
+                "draw": string;
+                /**
+                 * クリア
+                 */
+                "cleared": string;
+                /**
+                 * 失敗
+                 */
+                "failed": string;
+                /**
+                 * 中断
+                 */
+                "quit": string;
+                /**
+                 * 武器・装備
+                 */
+                "weaponGear": string;
+                /**
+                 * ランク
+                 */
+                "rank": string;
+                /**
+                 * ルート
+                 */
+                "route": string;
+                /**
+                 * 記録日（開始）
+                 */
+                "recordedFrom": string;
+                /**
+                 * 記録日（終了）
+                 */
+                "recordedUntil": string;
+                /**
+                 * 条件を解除
+                 */
+                "clearFilters": string;
+                /**
+                 * 条件を適用
+                 */
+                "applyFilters": string;
+                /**
+                 * 本
+                 */
+                "books": string;
+                /**
+                 * 映画
+                 */
+                "movies": string;
+                /**
+                 * ゲーム
+                 */
+                "games": string;
+                /**
+                 * 作業
+                 */
+                "work": string;
+                /**
+                 * 降順
+                 */
+                "descending": string;
+                /**
+                 * 昇順
+                 */
+                "ascending": string;
+                /**
+                 * 最近更新
+                 */
+                "recentlyUpdated": string;
+                /**
+                 * タイトル
+                 */
+                "title": string;
+                /**
+                 * 読了日
+                 */
+                "dateFinished": string;
+                /**
+                 * 公開・発売日
+                 */
+                "releaseDate": string;
+                /**
+                 * おすすめ度
+                 */
+                "recommendation": string;
+            };
+            "_lookHome": {
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 記録状況
+                 */
+                "progress": string;
+                /**
+                 * 閉じる
+                 */
+                "collapse": string;
+                /**
+                 * あと{p}件
+                 */
+                "more": ParameterizedString<"p">;
+                /**
+                 * やれること
+                 */
+                "whatCanDo": string;
+                /**
+                 * 軌跡
+                 */
+                "trail": string;
+                /**
+                 * 目標
+                 */
+                "goals": string;
+                /**
+                 * 目標を追加
+                 */
+                "addGoal": string;
+                /**
+                 * まだ目標がありません
+                 */
+                "noGoalsYet": string;
+                /**
+                 * 長期
+                 */
+                "longTerm": string;
+                /**
+                 * 短期
+                 */
+                "shortTerm": string;
+                /**
+                 * 記録の草
+                 */
+                "recordGrass": string;
+                /**
+                 * 少
+                 */
+                "less": string;
+                /**
+                 * 多
+                 */
+                "more2": string;
+                /**
+                 * やったこと
+                 */
+                "whatYouveDone": string;
+                /**
+                 * 自分の記録をすべて見る
+                 */
+                "seeAllRecords": string;
+                /**
+                 * すべて見る
+                 */
+                "seeAll": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * まだ活動がありません
+                 */
+                "noActivityYet": string;
+                /**
+                 * 最初の活動を記録しましょう
+                 */
+                "letsRecordFirstActivity": string;
+                /**
+                 * 返信
+                 */
+                "replies": string;
+                /**
+                 * リアクション
+                 */
+                "reactions": string;
+                /**
+                 * 前のページ
+                 */
+                "previousPage": string;
+                /**
+                 * 次のページ
+                 */
+                "nextPage": string;
+                /**
+                 * 活動を記録
+                 */
+                "recordActivity": string;
+                /**
+                 * 本・作品を追加
+                 */
+                "addBookTitle": string;
+                /**
+                 * 作業を登録
+                 */
+                "registerTask": string;
+                /**
+                 * 目標を立てる
+                 */
+                "setGoal": string;
+                /**
+                 * 統計を見る
+                 */
+                "seeStats": string;
+                /**
+                 * 記録をさがす
+                 */
+                "findRecords": string;
+                /**
+                 * 記録
+                 */
+                "records": string;
+                /**
+                 * 本
+                 */
+                "books": string;
+                /**
+                 * 月
+                 */
+                "mon": string;
+                /**
+                 * 水
+                 */
+                "wed": string;
+                /**
+                 * 金
+                 */
+                "fri": string;
+                /**
+                 * 達成
+                 */
+                "achieved": string;
+                /**
+                 * 未達成
+                 */
+                "notYetAchieved": string;
+                /**
+                 * 期限なし
+                 */
+                "noDueDate": string;
+                /**
+                 * あと{left}日
+                 */
+                "daysLeft": ParameterizedString<"left">;
+                /**
+                 * {title}：{status}
+                 */
+                "goalAria": ParameterizedString<"title" | "status">;
+                /**
+                 * {progress}（{percent}%）
+                 */
+                "progressPercent": ParameterizedString<"progress" | "percent">;
+            };
+            "_lookCollection": {
+                /**
+                 * コレクション
+                 */
+                "collection": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * お気に入り
+                 */
+                "favorite": string;
+                /**
+                 * 読み進めた割合 {p}%
+                 */
+                "readPercent": ParameterizedString<"p">;
+                /**
+                 * おすすめ
+                 */
+                "recommended": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 本
+                 */
+                "books": string;
+                /**
+                 * 映画
+                 */
+                "movies": string;
+                /**
+                 * ゲーム
+                 */
+                "games": string;
+                /**
+                 * 作業
+                 */
+                "work": string;
+                /**
+                 * まだ作品・作業がありません
+                 */
+                "noTitlesWorkYet": string;
+                /**
+                 * まだ本がありません。本を追加しましょう。
+                 */
+                "noBooksYetLets": string;
+                /**
+                 * 映画はまだありません
+                 */
+                "noMoviesYet": string;
+                /**
+                 * ゲームはまだありません
+                 */
+                "noGamesYet": string;
+                /**
+                 * まだ作業がありません
+                 */
+                "noWorkYet": string;
+                /**
+                 * 状態：{p}
+                 */
+                "statusWith": ParameterizedString<"p">;
+                /**
+                 * 状態の絞り込みを解除
+                 */
+                "clearStatusFilter": string;
+                /**
+                 * お気に入りの絞り込みを解除
+                 */
+                "clearFavoritesFilter": string;
+                /**
+                 * おすすめの絞り込みを解除
+                 */
+                "clearRecommendedFilter": string;
+                /**
+                 * {scopeLabel} ・ {p} ・ {worksCount}件
+                 */
+                "heading": ParameterizedString<"scopeLabel" | "p" | "worksCount">;
+                /**
+                 * 条件に合う作品がありません
+                 */
+                "noTitlesMatchFilters": string;
+                /**
+                 * あなた
+                 */
+                "you": string;
+                /**
+                 * {count}件の記録 · {p}
+                 */
+                "recordsWithTime": ParameterizedString<"count" | "p">;
+                /**
+                 * {count}件の記録
+                 */
+                "records": ParameterizedString<"count">;
+            };
+            "_timelineFilter": {
+                /**
+                 * Hatady の絞り込み
+                 */
+                "hatadyFilters": string;
+                /**
+                 * 記録の範囲
+                 */
+                "recordScope": string;
+                /**
+                 * 活動の種類：{label}
+                 */
+                "kindWith": ParameterizedString<"label">;
+                /**
+                 * 期間：{periodLabel}
+                 */
+                "periodWith": ParameterizedString<"periodLabel">;
+                /**
+                 * タイムラインを更新
+                 */
+                "refreshTimeline": string;
+                /**
+                 * 活動の種類
+                 */
+                "activityType": string;
+                /**
+                 * 期間
+                 */
+                "period": string;
+                /**
+                 * 開始日
+                 */
+                "startDate": string;
+                /**
+                 * 終了日
+                 */
+                "endDate": string;
+                /**
+                 * この期間で見る
+                 */
+                "viewPeriod": string;
+                /**
+                 * 自分
+                 */
+                "me": string;
+                /**
+                 * 自分の記録
+                 */
+                "myRecords": string;
+                /**
+                 * みんな
+                 */
+                "everyone": string;
+                /**
+                 * フォロー
+                 */
+                "following": string;
+                /**
+                 * フォロー中
+                 */
+                "followingLabel": string;
+                /**
+                 * 勉強・読書
+                 */
+                "studyReading": string;
+                /**
+                 * 映画
+                 */
+                "movies": string;
+                /**
+                 * ゲーム
+                 */
+                "games": string;
+                /**
+                 * 運動
+                 */
+                "exercise": string;
+                /**
+                 * 作業
+                 */
+                "work": string;
+                /**
+                 * 料理
+                 */
+                "cooking": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+            };
+            "_periodForm": {
+                /**
+                 * 記録の日付
+                 */
+                "recordDates": string;
+                /**
+                 * 表示する期間
+                 */
+                "periodShow": string;
+                /**
+                 * 開始
+                 */
+                "start": string;
+                /**
+                 * 開始日
+                 */
+                "startDate": string;
+                /**
+                 * 終了
+                 */
+                "end": string;
+                /**
+                 * 終了日
+                 */
+                "endDate": string;
+                /**
+                 * 期間の候補
+                 */
+                "periodPresets": string;
+                /**
+                 * 期間を選ぶ
+                 */
+                "choosePeriod": string;
+                /**
+                 * 今月
+                 */
+                "month": string;
+                /**
+                 * 先月
+                 */
+                "lastMonth": string;
+                /**
+                 * 過去30日
+                 */
+                "last30Days": string;
+                /**
+                 * 適用
+                 */
+                "apply": string;
+                /**
+                 * 日付へ
+                 */
+                "goDate": string;
+                /**
+                 * 日付へジャンプ
+                 */
+                "jumpDate": string;
+                /**
+                 * 期間を解除
+                 */
+                "clearPeriod": string;
+            };
+            "_feedColumn": {
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * 期間・ジャンプ
+                 */
+                "periodJump": string;
+                /**
+                 * 活動の種類：{label}
+                 */
+                "kindWith": ParameterizedString<"label">;
+                /**
+                 * 記録の範囲
+                 */
+                "recordScope": string;
+                /**
+                 * 解除
+                 */
+                "clear": string;
+                /**
+                 * 活動の種類
+                 */
+                "activityType": string;
+                /**
+                 * 期間を解除
+                 */
+                "clearPeriod": string;
+                /**
+                 * さらに読み込む
+                 */
+                "loadMore": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 保存した絞り込み
+                 */
+                "savedFilter": string;
+                /**
+                 * この期間の記録はありません
+                 */
+                "noRecordsPeriod": string;
+                /**
+                 * 条件に合う記録はありません
+                 */
+                "noRecordsMatchFilters": string;
+                /**
+                 * まだ活動がありません。最初の活動を記録しましょう
+                 */
+                "noActivity": string;
+            };
+            "_lookPage": {
+                /**
+                 * 横断検索（ログ・本・メモ）
+                 */
+                "searchAllAria": string;
+                /**
+                 * 横断検索
+                 */
+                "searchEverywhere": string;
+                /**
+                 * Hatady ホーム
+                 */
+                "hatadyHome": string;
+                /**
+                 * 日々の記録
+                 */
+                "dailyRecords": string;
+                /**
+                 * この期間の記録はありません
+                 */
+                "noRecordsPeriod": string;
+                /**
+                 * 条件に合う記録はありません
+                 */
+                "noRecordsMatchFilters": string;
+                /**
+                 * まだ活動がありません。最初の活動を記録しましょう
+                 */
+                "noActivity": string;
+                /**
+                 * さらに読み込む
+                 */
+                "loadMore": string;
+                /**
+                 * 期間を解除
+                 */
+                "clearPeriod": string;
+                /**
+                 * この検索結果の詳細を表示できません。
+                 */
+                "searchDetailFailed": string;
+            };
+            "_mobileHeader": {
+                /**
+                 * 横断検索
+                 */
+                "searchEverywhere": string;
+                /**
+                 * メニュー
+                 */
+                "menu": string;
+                /**
+                 * 設定
+                 */
+                "settings": string;
+                /**
+                 * じぶん
+                 */
+                "me": string;
+                /**
+                 * Hatady の表示
+                 */
+                "hatadyView": string;
+                /**
+                 * 通知（未読{unread}件）
+                 */
+                "notificationsUnread": ParameterizedString<"unread">;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+                /**
+                 * 記録
+                 */
+                "records": string;
+                /**
+                 * コレクション
+                 */
+                "collection": string;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+            };
+            "_timelineNav": {
+                /**
+                 * 活動の種類：{label}
+                 */
+                "kindWith": ParameterizedString<"label">;
+                /**
+                 * 活動の種類
+                 */
+                "activityType": string;
+                /**
+                 * 記録の範囲
+                 */
+                "recordScope": string;
+                /**
+                 * 期間・ジャンプ
+                 */
+                "periodJump": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 保存した絞り込み
+                 */
+                "savedFilter": string;
+                /**
+                 * 期間・ジャンプ（{p}）
+                 */
+                "periodJumpWith": ParameterizedString<"p">;
+            };
+            "_timelineMobileBar": {
+                /**
+                 * 期間・ジャンプ
+                 */
+                "periodJump": string;
+                /**
+                 * 記録の範囲
+                 */
+                "recordScope": string;
+                /**
+                 * 活動の種類：{label}
+                 */
+                "kindWith": ParameterizedString<"label">;
+                /**
+                 * 活動の種類
+                 */
+                "activityType": string;
+                /**
+                 * 期間を解除
+                 */
+                "clearPeriod": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 保存した絞り込み
+                 */
+                "savedFilter": string;
+            };
+            "_timelinePeriod": {
+                /**
+                 * すべての期間
+                 */
+                "allTime": string;
+                /**
+                 * 今日
+                 */
+                "today": string;
+                /**
+                 * 今週
+                 */
+                "week": string;
+                /**
+                 * 今月
+                 */
+                "month": string;
+            };
+            "_collectionMobileBar": {
+                /**
+                 * 作品の種類
+                 */
+                "titleType": string;
+                /**
+                 * {kindLabel}の状態
+                 */
+                "statusOf": ParameterizedString<"kindLabel">;
+                /**
+                 * すべて（{allCount}件）
+                 */
+                "allWithCount": ParameterizedString<"allCount">;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * {label}（{n}件）
+                 */
+                "labelWithCount": ParameterizedString<"label" | "n">;
+            };
+            "_timelineList": {
+                /**
+                 * 表示範囲
+                 */
+                "scope": string;
+                /**
+                 * 期間を解除
+                 */
+                "clearPeriod": string;
+                /**
+                 * 読み込み中…
+                 */
+                "loading": string;
+                /**
+                 * 条件に合う記録はありません
+                 */
+                "noRecordsMatchFilters": string;
+                /**
+                 * まだ記録がありません
+                 */
+                "noRecordsYet": string;
+            };
+            "_searchView": {
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * ユーザー
+                 */
+                "users": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * もっと見る
+                 */
+                "showMore": string;
+            };
+            "_cookingReturn": {
+                /**
+                 * Hatadyへ戻りますか
+                 */
+                "goBackHatady": string;
+                /**
+                 * Hatadyへ戻る
+                 */
+                "backHatady": string;
+                /**
+                 * Hataskに残る
+                 */
+                "stayHatask": string;
+            };
+            "_composerDefaults": {
+                /**
+                 * 運動
+                 */
+                "exercise": string;
+                /**
+                 * 作業
+                 */
+                "work": string;
+            };
+            "_tutorialLauncher": {
+                /**
+                 * 案内の確認状況を保存できませんでした
+                 */
+                "couldNotSaveYouve": string;
+            };
+            "_fullView": {
+                /**
+                 * 戻る
+                 */
+                "back": string;
+            };
+            "_reactionSheet": {
+                /**
+                 * リアクションを読み込めませんでした
+                 */
+                "couldNotLoadReactions": string;
             };
         };
         "_hatask": {
@@ -30493,6 +32699,13 @@ export interface Locale extends ILocale {
                         "description": string;
                     };
                 };
+                /**
+                 * みなさんのご支援が、
+                 * サーバーの運営を支えています。
+                 * いつもこの場所を大切にしてくださり、
+                 * ありがとうございます
+                 */
+                "defaultBannerMessage": string;
             };
             "_akatsukiApps": {
                 /**
@@ -32384,6 +34597,3766 @@ export interface Locale extends ILocale {
                     };
                 };
             };
+            "_newHome": {
+                /**
+                 * マスコット
+                 */
+                "mascot": string;
+                /**
+                 * Hatask のアプリ
+                 */
+                "hataskApps": string;
+                /**
+                 * ふり返る
+                 */
+                "review": string;
+                /**
+                 * 読み込めませんでした。
+                 */
+                "couldNotLoad": string;
+                /**
+                 * きもちを{label}で記録
+                 */
+                "recordMoodAs": ParameterizedString<"label">;
+                /**
+                 * ごはんを記録する
+                 */
+                "recordMeal": string;
+                /**
+                 * のこす
+                 */
+                "logMeal": string;
+                /**
+                 * {title}への返事
+                 */
+                "response": ParameterizedString<"title">;
+                /**
+                 * 今日はまっさら。
+                 */
+                "dayWideOpen": string;
+                /**
+                 * 予定は表示しない設定です。
+                 */
+                "eventsHiddenSettings": string;
+                /**
+                 * 予定を入れる
+                 */
+                "addEvent": string;
+                /**
+                 * 予定を足す
+                 */
+                "addEventShort": string;
+                /**
+                 * 集中と休憩の時間を変える
+                 */
+                "changeFocusBreakLengths": string;
+                /**
+                 * 時間を変える
+                 */
+                "changeLengths": string;
+                /**
+                 * {minutes}分
+                 */
+                "min": ParameterizedString<"minutes">;
+                /**
+                 * モード
+                 */
+                "mode": string;
+                /**
+                 * 集中
+                 */
+                "focus": string;
+                /**
+                 * 休憩
+                 */
+                "break": string;
+                /**
+                 * {focusDone}分の集中、おつかれさま。
+                 */
+                "niceWorkMinutesFocus": ParameterizedString<"focusDone">;
+                /**
+                 * Hatady に記録しますか？
+                 */
+                "recordHatady": string;
+                /**
+                 * 記録する
+                 */
+                "record": string;
+                /**
+                 * あとで
+                 */
+                "later": string;
+                /**
+                 * ToDoを足す
+                 */
+                "addTodo": string;
+                /**
+                 * {undoCount}件完了
+                 */
+                "completed": ParameterizedString<"undoCount">;
+                /**
+                 * 復元
+                 */
+                "restore": string;
+                /**
+                 * おはなを開く
+                 */
+                "openFlowers": string;
+                /**
+                 * たたむ
+                 */
+                "collapse": string;
+                /**
+                 * ぜんぶ見る
+                 */
+                "showAll": string;
+                /**
+                 * 表示するものがあるときだけ出ます
+                 */
+                "appearsOnlyWhenThere": string;
+                /**
+                 * 今週
+                 */
+                "week": string;
+                /**
+                 * {num}日を開く
+                 */
+                "openDay": ParameterizedString<"num">;
+                /**
+                 * 前の月
+                 */
+                "previousMonth": string;
+                /**
+                 * 次の月
+                 */
+                "nextMonth": string;
+                /**
+                 * {key}を開く
+                 */
+                "open": ParameterizedString<"key">;
+                /**
+                 * アプリの種類
+                 */
+                "appType": string;
+                /**
+                 * 今日の時間割
+                 */
+                "todaysSchedule": string;
+                /**
+                 * いま {clock}
+                 */
+                "now": ParameterizedString<"clock">;
+                /**
+                 * 今日のToDo {total}件のうち{done}件完了
+                 */
+                "dosDoneToday": ParameterizedString<"total" | "done">;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * フォルダ
+                 */
+                "folders": string;
+                /**
+                 * 大事
+                 */
+                "important": string;
+                /**
+                 * きろく
+                 */
+                "records": string;
+                /**
+                 * きもちのひとこと
+                 */
+                "moodNote": string;
+                /**
+                 * ひとこと
+                 */
+                "addNote": string;
+                /**
+                 * 花しずく
+                 */
+                "drops": string;
+                /**
+                 * 咲かせた花
+                 */
+                "flowersGrown": string;
+                /**
+                 * 通知とタイムライン
+                 */
+                "notificationsTimeline": string;
+                /**
+                 * 並べ替え中：カードをつかんで、好きな列の好きな位置へ動かせます（左上のカルーセルは動きません）
+                 */
+                "rearrangingHint": string;
+                /**
+                 * はじめの並びに戻す
+                 */
+                "restoreOriginalLayout": string;
+                /**
+                 * 完了
+                 */
+                "done": string;
+                /**
+                 * 行く
+                 */
+                "going": string;
+                /**
+                 * 検討
+                 */
+                "maybe": string;
+                /**
+                 * 辞退
+                 */
+                "decline": string;
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * レシピ
+                 */
+                "recipes": string;
+                /**
+                 * おはな
+                 */
+                "flowers": string;
+                /**
+                 * ランキング
+                 */
+                "rankings": string;
+                /**
+                 * 見た目
+                 */
+                "appearance": string;
+                /**
+                 * ゲーム
+                 */
+                "games": string;
+                /**
+                 * 更新内容
+                 */
+                "whatsNew": string;
+                /**
+                 * Hataskey設定
+                 */
+                "hataskeySettings": string;
+                /**
+                 * 予定の参加確認が届いたときだけ出ます
+                 */
+                "appearsOnlyWhenEvent": string;
+                /**
+                 * {p}列目
+                 */
+                "column": ParameterizedString<"p">;
+                /**
+                 * 集中する時間
+                 */
+                "focusLength": string;
+                /**
+                 * 休憩する時間
+                 */
+                "breakLength": string;
+            };
+            "_shell": {
+                /**
+                 * HataFeedを閉じる
+                 */
+                "closeHatafeed": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * プロジェクトを切り替え（現在：{feedProjectName}）
+                 */
+                "switchProjectCurrent": ParameterizedString<"feedProjectName">;
+                /**
+                 * Hatadyを閉じる
+                 */
+                "closeHatady": string;
+                /**
+                 * Hataskを閉じる
+                 */
+                "closeHatask": string;
+                /**
+                 * もどる
+                 */
+                "back": string;
+                /**
+                 * HataFeed（プロジェクトを切り替え。現在：{feedProjectName}）
+                 */
+                "hataFeedSwitchProject": ParameterizedString<"feedProjectName">;
+                /**
+                 * Hatady の記録へ
+                 */
+                "goHatadyRecords": string;
+                /**
+                 * アプリ
+                 */
+                "apps": string;
+                /**
+                 * 通知の設定
+                 */
+                "notificationSettings": string;
+                /**
+                 * 通知（未読{unread}件）
+                 */
+                "notificationsUnread": ParameterizedString<"unread">;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+                /**
+                 * HataFeedの設定
+                 */
+                "hatafeedSettings": string;
+                /**
+                 * 設定
+                 */
+                "settings": string;
+                /**
+                 * HataFeedを検索
+                 */
+                "searchHatafeed": string;
+                /**
+                 * イシュー・絵文字・#番号
+                 */
+                "feedSearchPlaceholder": string;
+                /**
+                 * 検索を閉じる
+                 */
+                "closeSearch": string;
+                /**
+                 * 検索
+                 */
+                "search": string;
+                /**
+                 * 作成メニューを閉じる
+                 */
+                "closeCreateMenu": string;
+                /**
+                 * 作成
+                 */
+                "create": string;
+                /**
+                 * Hatadyの設定
+                 */
+                "hatadySettings": string;
+                /**
+                 * さがす
+                 */
+                "find": string;
+                /**
+                 * Hataskの設定
+                 */
+                "hataskSettings": string;
+                /**
+                 * {closingAppName}を閉じる？
+                 */
+                "closeAppQuestion": ParameterizedString<"closingAppName">;
+                /**
+                 * キャンセル
+                 */
+                "cancel": string;
+                /**
+                 * 表示
+                 */
+                "view": string;
+                /**
+                 * アプリの種類
+                 */
+                "appType": string;
+                /**
+                 * 画面一覧
+                 */
+                "screens": string;
+                /**
+                 * 終了
+                 */
+                "exit": string;
+                /**
+                 * 戻る
+                 */
+                "goBack": string;
+                /**
+                 * 横断検索
+                 */
+                "searchEverywhere": string;
+                /**
+                 * 3アプリの通知
+                 */
+                "threeAppNotifications": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 全てのアプリ
+                 */
+                "allApps": string;
+                /**
+                 * プロジェクト切替: {p}
+                 */
+                "switchProjectTo": ParameterizedString<"p">;
+                /**
+                 * 現在のプロジェクト
+                 */
+                "currentProject": string;
+                /**
+                 * プロジェクト切替
+                 */
+                "switchProject": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * 作成画面を開いています…
+                 */
+                "openingEditor": string;
+                /**
+                 * 最近使った作成
+                 */
+                "recentlyCreated": string;
+                /**
+                 * ＋メニューに表示する項目
+                 */
+                "plusMenuItems": string;
+                /**
+                 * ＋メニューに表示する項目を編集
+                 */
+                "editPlusMenuItems": string;
+                /**
+                 * 編集
+                 */
+                "edit": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * {p} · 作成と移動
+                 */
+                "createAndGo": ParameterizedString<"p">;
+                /**
+                 * ほかのアプリ
+                 */
+                "otherApps": string;
+                /**
+                 * モバイルアプリ
+                 */
+                "appNavigation": string;
+                /**
+                 * 作成を閉じる
+                 */
+                "closeCreate": string;
+                /**
+                 * 投稿欄を閉じる
+                 */
+                "closePostForm": string;
+                /**
+                 * 投稿する
+                 */
+                "post": string;
+                /**
+                 * 設定の選択
+                 */
+                "chooseSettings": string;
+                /**
+                 * {p}設定に移動しますか？
+                 */
+                "goToAppSettings": ParameterizedString<"p">;
+                /**
+                 * {p} の設定
+                 */
+                "appSettings": ParameterizedString<"p">;
+                /**
+                 * 共通設定
+                 */
+                "generalSettings": string;
+                /**
+                 * {closingAppName}の終了確認
+                 */
+                "confirmExitApp": ParameterizedString<"closingAppName">;
+                /**
+                 * {closingAppName}を終了しますか？
+                 */
+                "exitAppQuestion": ParameterizedString<"closingAppName">;
+                /**
+                 * 終了する
+                 */
+                "exitConfirm": string;
+                /**
+                 * {p} の全てのアプリ
+                 */
+                "allAppsOf": ParameterizedString<"p">;
+                /**
+                 * Hataskのナビに表示するアプリ
+                 */
+                "appsShownHataskNavigation": string;
+                /**
+                 * ナビに表示するアプリ
+                 */
+                "appsShownNavigation": string;
+                /**
+                 * 保存できませんでした。もう一度お試しください。
+                 */
+                "couldNotSavePlease": string;
+                /**
+                 * テーマを保存できませんでした。保存済みのテーマを維持しています。
+                 */
+                "couldNotSaveTheme": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * ベータ
+                 */
+                "beta": string;
+                /**
+                 * コレクション
+                 */
+                "collection": string;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * じぶん
+                 */
+                "me": string;
+                /**
+                 * 管理
+                 */
+                "moderation": string;
+                /**
+                 * プロジェクト
+                 */
+                "project": string;
+                /**
+                 * 再読み込みできませんでした。もう一度お試しください。
+                 */
+                "couldNotReloadPlease": string;
+                /**
+                 * この画面を開けませんでした。
+                 */
+                "couldNotOpenScreen": string;
+                /**
+                 * 指定された情報を開けませんでした。画面を再読み込みしてお試しください。
+                 */
+                "couldNotOpenRequested": string;
+                /**
+                 * きもちを記録できませんでした。保存状態を確認して、もう一度お試しください。
+                 */
+                "couldNotRecordMood": string;
+                /**
+                 * 水やりできませんでした。花しずくとおはなの状態を確認してください。
+                 */
+                "couldNotWaterCheck": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * ごはんの記録画面を開けませんでした。
+                 */
+                "couldNotOpenMeal": string;
+                /**
+                 * ToDoを更新できませんでした。保存状態を確認して、もう一度お試しください。
+                 */
+                "couldNotUpdateTodo": string;
+                /**
+                 * プロジェクトを切り替えられませんでした。
+                 */
+                "couldNotSwitchProjects": string;
+                /**
+                 * ホームの設定を保存できませんでした。保存済みの設定を維持しています。
+                 */
+                "couldNotSaveHome": string;
+                /**
+                 * アプリの設定を開けませんでした。
+                 */
+                "couldNotOpenApp": string;
+                /**
+                 * チュートリアルを開けませんでした。
+                 */
+                "couldNotOpenTutorial": string;
+                /**
+                 * 設定を保存できませんでした。保存済みの設定を維持しています。
+                 */
+                "couldNotSaveSettings": string;
+                /**
+                 * 予定
+                 */
+                "event": string;
+                /**
+                 * きもちを開く
+                 */
+                "openMood": string;
+                /**
+                 * ごはんを記録
+                 */
+                "recordMeal": string;
+                /**
+                 * ごはんを開く
+                 */
+                "openMeals": string;
+                /**
+                 * 水やり
+                 */
+                "water": string;
+                /**
+                 * レシピ
+                 */
+                "recipe": string;
+                /**
+                 * 記録
+                 */
+                "record": string;
+                /**
+                 * 本
+                 */
+                "book": string;
+                /**
+                 * 映像作品
+                 */
+                "video": string;
+                /**
+                 * ゲーム
+                 */
+                "game": string;
+                /**
+                 * 作業
+                 */
+                "work": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 絵文字申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * 活動を記録
+                 */
+                "recordActivity": string;
+                /**
+                 * 予定を作成
+                 */
+                "createEvent": string;
+                /**
+                 * ToDoを作成
+                 */
+                "createTodo": string;
+                /**
+                 * 作成画面を開けませんでした。もう一度お試しください。
+                 */
+                "couldNotOpenEditor": string;
+                /**
+                 * 入力中の内容は破棄されます。移動しますか？
+                 */
+                "unsavedInputWillDiscarded": string;
+                /**
+                 * 破棄して移動
+                 */
+                "discardLeave": string;
+            };
+            "_page": {
+                /**
+                 * Hatask の記録
+                 */
+                "captureTitle": string;
+                /**
+                 * Hatask の記録 · 入力中の内容を引き継ぎます
+                 */
+                "captureHeading": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * よく使う App
+                 */
+                "frequentApps": string;
+                /**
+                 * すべての App
+                 */
+                "allApps": string;
+                /**
+                 * 運営により削除された記録が含まれています。再読み込みして最新の記録を取得してください。
+                 */
+                "moderatedRecordsRemoved": string;
+                /**
+                 * PCでは左のメニュー、スマホでは下のタブから移動できます
+                 */
+                "tutorialNavigationBody": string;
+                /**
+                 * Hatask Appに、カレンダー・ToDo・きもち・ごはんなどをまとめています
+                 */
+                "tutorialNavigationApps": string;
+                /**
+                 * 検索欄に入力すると、ToDo・きもち・予定をまとめて検索できます
+                 */
+                "tutorialHeaderSearch": string;
+                /**
+                 * つぎの予定と今日の時間帯、ToDoや記録の状況を見渡せます
+                 */
+                "tutorialHomeBody": string;
+                /**
+                 * 「つぎの一件」から予定を開いて、内容を確認できます
+                 */
+                "tutorialHomeNext": string;
+                /**
+                 * ハロウィン
+                 */
+                "halloween": string;
+                /**
+                 * 10月のおすすめ · 月明かりと秋の夜
+                 */
+                "halloweenDescOctober": string;
+                /**
+                 * 月明かりと、おばけたちの秋の夜
+                 */
+                "halloweenDesc": string;
+                /**
+                 * 予定を作成
+                 */
+                "createEvent": string;
+                /**
+                 * 予定の設定
+                 */
+                "eventSettings": string;
+                /**
+                 * 予定の長さ
+                 */
+                "eventLength": string;
+                /**
+                 * 予定の長さ（終了の時刻をこの長さに合わせる）
+                 */
+                "eventLengthHint": string;
+                /**
+                 * 自分だけが見られる
+                 */
+                "privateHint": string;
+                /**
+                 * 誰でも見られる
+                 */
+                "publicHint": string;
+                /**
+                 * 選んだ人にだけ見せる
+                 */
+                "membersHint": string;
+                /**
+                 * 参加・未定・不参加で返事をもらう
+                 */
+                "rsvpHint": string;
+                /**
+                 * くり返しは「自分のみ」の予定で使えます。
+                 */
+                "repeatPrivateOnly": string;
+                /**
+                 * 間隔をへらす
+                 */
+                "intervalDown": string;
+                /**
+                 * 間隔をふやす
+                 */
+                "intervalUp": string;
+                /**
+                 * 通知なし
+                 */
+                "notifyOff": string;
+                /**
+                 * ほか{count}
+                 */
+                "moreTimings": ParameterizedString<"count">;
+                /**
+                 * 絵文字と色
+                 */
+                "emojiColor": string;
+                /**
+                 * 保存しました
+                 */
+                "saved": string;
+                /**
+                 * 保存できませんでした
+                 */
+                "couldNotSave": string;
+                /**
+                 * {count}分
+                 */
+                "minutes": ParameterizedString<"count">;
+                /**
+                 * {count}時間
+                 */
+                "hours": ParameterizedString<"count">;
+                /**
+                 * ToDoを作成
+                 */
+                "createTodo": string;
+                /**
+                 * ToDoの設定
+                 */
+                "todoSettings": string;
+                /**
+                 * 期日なし
+                 */
+                "noDueDate": string;
+                /**
+                 * 期日をなくす
+                 */
+                "removeDueDate": string;
+                /**
+                 * 時刻をなくす
+                 */
+                "removeTime": string;
+                /**
+                 * 時刻は、期日を決めると入れられます。
+                 */
+                "dueTimeNeedsDate": string;
+                /**
+                 * フォルダはまだありません。下の「新しいフォルダ」から作れます。
+                 */
+                "folderEmpty": string;
+                /**
+                 * 新しいフォルダ
+                 */
+                "newFolder": string;
+                /**
+                 * フォルダの名前
+                 */
+                "folderName": string;
+                /**
+                 * 色なし
+                 */
+                "noColor": string;
+                /**
+                 * 旗を付けない
+                 */
+                "priorityNoneHint": string;
+                /**
+                 * 急がない
+                 */
+                "priorityLowHint": string;
+                /**
+                 * なるべく早く
+                 */
+                "priorityMediumHint": string;
+                /**
+                 * いちばん先に
+                 */
+                "priorityHighHint": string;
+                /**
+                 * 完了にすると、次の期日の ToDo をもう1つ作ります。期日がないときは、完了した日から数えます。
+                 */
+                "todoRepeatHint": string;
+                /**
+                 * メモとサブタスク
+                 */
+                "notesSubtasks": string;
+                /**
+                 * サブタスクを追加
+                 */
+                "addSubtask": string;
+                /**
+                 * {p}を消す
+                 */
+                "removeSubtask": ParameterizedString<"p">;
+                /**
+                 * {p}を完了
+                 */
+                "subtaskDone": ParameterizedString<"p">;
+                /**
+                 * ToDoを検索
+                 */
+                "searchTodos": string;
+                /**
+                 * マスコット
+                 */
+                "mascot": string;
+                /**
+                 * ゲーム
+                 */
+                "games": string;
+                /**
+                 * 水やりできませんでした。花しずくとおはなの状態を確認してください。
+                 */
+                "waterFailed": string;
+                /**
+                 * レシピを開けませんでした。
+                 */
+                "couldNotOpenRecipe": string;
+                /**
+                 * お気に入りを保存できませんでした。もう一度お試しください。
+                 */
+                "couldNotSaveFavorites": string;
+                /**
+                 * この記録は見つからないか、表示できません。
+                 */
+                "recordUnavailable": string;
+            };
+            "_goesSettings": {
+                /**
+                 * Hatask の設定
+                 */
+                "title": string;
+                /**
+                 * 設定を読み込んでいます。
+                 */
+                "loadingSettings": string;
+                /**
+                 * 設定を取得・保存できませんでした。
+                 */
+                "couldNotLoadSave": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * テーマ
+                 */
+                "theme": string;
+                /**
+                 * 変える
+                 */
+                "change": string;
+                /**
+                 * テーマを選ぶ
+                 */
+                "chooseTheme": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 新デザインのテーマ
+                 */
+                "newDesignTheme": string;
+                /**
+                 * 設定を検索
+                 */
+                "searchSettings": string;
+                /**
+                 * 設定やアプリ名で検索
+                 */
+                "searchSettingAppName": string;
+                /**
+                 * 設定の検索結果
+                 */
+                "settingsSearchResults": string;
+                /**
+                 * 各アプリの設定項目
+                 */
+                "settingsEachApp": string;
+                /**
+                 * 一致する設定はありません。
+                 */
+                "noMatchingSettings": string;
+                /**
+                 * ＋メニューに表示する項目（最大8件）
+                 */
+                "plusMenuTitle": string;
+                /**
+                 * ＋ボタンから開く記録・アプリのショートカットを選びます。
+                 */
+                "plusMenuDescription": string;
+                /**
+                 * ＋メニューの項目を編集
+                 */
+                "editPlusMenu": string;
+                /**
+                 * {appPinsCount}/8 件
+                 */
+                "appPinsCount": ParameterizedString<"appPinsCount">;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * ホームに出すカードとウィジェット、Hatady・HataFeed の明るさを選びます。
+                 */
+                "homeDescription": string;
+                /**
+                 * 画面で並べ替える
+                 */
+                "rearrangeScreen": string;
+                /**
+                 * 表示するカラム
+                 */
+                "columnsShow": string;
+                /**
+                 * {label}を表示
+                 */
+                "show": ParameterizedString<"label">;
+                /**
+                 * ウィジェット（既存のウィジェットから{HATASK_HOME_WIDGET_LIMIT}つまで）
+                 */
+                "widgetsTitle": ParameterizedString<"HATASK_HOME_WIDGET_LIMIT">;
+                /**
+                 * ウィジェット
+                 */
+                "widgets": string;
+                /**
+                 * ダークテーマのときは Hatady・HataFeed もダークにする
+                 */
+                "darkSyncTitle": string;
+                /**
+                 * Hatask のテーマが暗い系のとき、Hatady・HataFeed も暗い表示にします。各アプリで選んだテーマは変わりません。
+                 */
+                "darkSyncDescription": string;
+                /**
+                 * Hatady・HataFeed もダークにする
+                 */
+                "darkSyncLabel": string;
+                /**
+                 * Hatask の項目
+                 */
+                "hataskItems": string;
+                /**
+                 * の項目
+                 */
+                "itemsSuffix": string;
+                /**
+                 * カレンダー・きもちの通知・記録の書き出しなど。
+                 */
+                "hataskItemsDescription": string;
+                /**
+                 * 各アプリの設定
+                 */
+                "appSettingsTitle": string;
+                /**
+                 * アカウント
+                 */
+                "account": string;
+                /**
+                 * プロフィールとアカウント設定を開く
+                 */
+                "openProfileAccountSettings": string;
+                /**
+                 * 通知設定
+                 */
+                "notificationSettings": string;
+                /**
+                 * きもち通知の時間
+                 */
+                "moodReminderTimes": string;
+                /**
+                 * 実績・テスト通知
+                 */
+                "achievementTestNotifications": string;
+                /**
+                 * アカウント全体の通知配信設定を開く
+                 */
+                "openAccountNotifications": string;
+                /**
+                 * の通知一覧は各アプリから確認できます。
+                 */
+                "notificationsInEachApp": string;
+                /**
+                 * 変更は自動で保存されます
+                 */
+                "changesSavedAutomatically": string;
+            };
+            "_recordReview": {
+                /**
+                 * 運営用
+                 */
+                "moderation": string;
+                /**
+                 * 管理者
+                 */
+                "administrator": string;
+                /**
+                 * モデレーター
+                 */
+                "moderator": string;
+                /**
+                 * 記録確認
+                 */
+                "title": string;
+                /**
+                 * 非公開・指定メンバー限定を含む
+                 */
+                "includesPrivate": string;
+                /**
+                 * 記録の絞り込み
+                 */
+                "filterRecords": string;
+                /**
+                 * 記録の内容を検索
+                 */
+                "searchRecordContents": string;
+                /**
+                 * 内容・ユーザー・記録IDで検索
+                 */
+                "searchPlaceholder": string;
+                /**
+                 * 絞り込み条件
+                 */
+                "filters": string;
+                /**
+                 * 記録の種類
+                 */
+                "recordType": string;
+                /**
+                 * ユーザー
+                 */
+                "user": string;
+                /**
+                 * 全ユーザー
+                 */
+                "allUsers": string;
+                /**
+                 * 指定を解除
+                 */
+                "clearOwner": string;
+                /**
+                 * 公開範囲
+                 */
+                "visibility": string;
+                /**
+                 * すべての公開範囲
+                 */
+                "allVisibilities": string;
+                /**
+                 * 記録の日付・開始
+                 */
+                "dateFrom": string;
+                /**
+                 * 終了
+                 */
+                "dateTo": string;
+                /**
+                 * 終了日は開始日以降にしてください。
+                 */
+                "invalidPeriod": string;
+                /**
+                 * 条件をリセット
+                 */
+                "resetFilters": string;
+                /**
+                 * 確認状態
+                 */
+                "reviewStatus": string;
+                /**
+                 * {total}件の記録
+                 */
+                "recordCount": ParameterizedString<"total">;
+                /**
+                 * 記録一覧
+                 */
+                "recordList": string;
+                /**
+                 * 並び順
+                 */
+                "sortOrder": string;
+                /**
+                 * 記録日が新しい順
+                 */
+                "sortNewest": string;
+                /**
+                 * 記録日が古い順
+                 */
+                "sortOldest": string;
+                /**
+                 * 記録を読み込んでいます
+                 */
+                "loadingRecords": string;
+                /**
+                 * もう一度読み込む
+                 */
+                "loadAgain": string;
+                /**
+                 * 条件に合う記録がありません
+                 */
+                "noMatches": string;
+                /**
+                 * キーワードや絞り込み条件を変えてみてください。
+                 */
+                "noMatchesHint": string;
+                /**
+                 * すべての記録
+                 */
+                "allRecords": string;
+                /**
+                 * 読み込み中…
+                 */
+                "loading": string;
+                /**
+                 * 続きを読み込む
+                 */
+                "loadMore": string;
+                /**
+                 * {rowsCount}件すべてを表示しています
+                 */
+                "showingAll": ParameterizedString<"rowsCount">;
+                /**
+                 * 一覧へ
+                 */
+                "backList": string;
+                /**
+                 * 記録の詳細
+                 */
+                "recordDetails": string;
+                /**
+                 * このユーザーの記録で絞り込む
+                 */
+                "filterByUser": string;
+                /**
+                 * このユーザーの記録
+                 */
+                "usersRecords": string;
+                /**
+                 * 保存の日付
+                 */
+                "savedDate": string;
+                /**
+                 * 記録の日付
+                 */
+                "recordDate": string;
+                /**
+                 * 指定メンバー：{p}
+                 */
+                "audience": ParameterizedString<"p">;
+                /**
+                 * 記録ID
+                 */
+                "recordId": string;
+                /**
+                 * 前回の確認後に内容が変わっています。
+                 */
+                "staleNote": string;
+                /**
+                 * この記録の確認状態
+                 */
+                "recordState": string;
+                /**
+                 * 記録を表示できません
+                 */
+                "cannotShow": string;
+                /**
+                 * 記録を選ぶと、内容を詳しく確認できます。
+                 */
+                "selectHint": string;
+                /**
+                 * 記録確認の権限がありません。
+                 */
+                "noPermission": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 予定
+                 */
+                "events": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * おはな
+                 */
+                "flowers": string;
+                /**
+                 * 未確認
+                 */
+                "unreviewed": string;
+                /**
+                 * 要確認
+                 */
+                "needsReview": string;
+                /**
+                 * 確認済み
+                 */
+                "reviewed": string;
+                /**
+                 * 非公開
+                 */
+                "private": string;
+                /**
+                 * 指定メンバー
+                 */
+                "selectedMembers": string;
+                /**
+                 * 公開
+                 */
+                "public": string;
+                /**
+                 * フォロワー
+                 */
+                "followers": string;
+                /**
+                 * 記録を読み込めませんでした
+                 */
+                "couldNotLoadRecords": string;
+                /**
+                 * 記録が削除されたか、読み込みに失敗しました。
+                 */
+                "detailFailed": string;
+                /**
+                 * 内容が変わったため、未確認に戻しました。
+                 */
+                "resetToUnread": string;
+                /**
+                 * 「{p}」にしました。
+                 */
+                "setTo": ParameterizedString<"p">;
+                /**
+                 * 内容や確認状態が更新されました。最新の内容を確認してから、もう一度選んでください。
+                 */
+                "conflict": string;
+                /**
+                 * 確認状態を保存できませんでした。もう一度お試しください。
+                 */
+                "saveFailed": string;
+            };
+            "_goesHome": {
+                /**
+                 * 表示
+                 */
+                "view": string;
+                /**
+                 * マスコット
+                 */
+                "mascot": string;
+                /**
+                 * 読み込めませんでした。
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * きもちを{label}で記録
+                 */
+                "recordMoodAs": ParameterizedString<"label">;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * ふり返る
+                 */
+                "review": string;
+                /**
+                 * たたむ
+                 */
+                "collapse": string;
+                /**
+                 * ぜんぶ見る
+                 */
+                "showAll": string;
+                /**
+                 * 今日はまっさら。
+                 */
+                "dayWideOpen": string;
+                /**
+                 * 予定を入れる
+                 */
+                "addEvent": string;
+                /**
+                 * ToDoを足す
+                 */
+                "addTodo": string;
+                /**
+                 * {title}を完了にする
+                 */
+                "complete": ParameterizedString<"title">;
+                /**
+                 * HataFeedに出す
+                 */
+                "postHatafeed": string;
+                /**
+                 * 出す
+                 */
+                "post": string;
+                /**
+                 * イシュー
+                 */
+                "issue": string;
+                /**
+                 * 絵文字申請
+                 */
+                "emojiRequest": string;
+                /**
+                 * 水やり済み
+                 */
+                "watered": string;
+                /**
+                 * 水をあげる
+                 */
+                "water": string;
+                /**
+                 * おはなを開く
+                 */
+                "openFlowers": string;
+                /**
+                 * Hatadyに記録する
+                 */
+                "recordHatady": string;
+                /**
+                 * 記録する
+                 */
+                "record": string;
+                /**
+                 * {progress}%まで読んだ
+                 */
+                "readUp": ParameterizedString<"progress">;
+                /**
+                 * 本棚を開く
+                 */
+                "openBookshelf": string;
+                /**
+                 * 通知を更新
+                 */
+                "refreshNotifications": string;
+                /**
+                 * 更新
+                 */
+                "refresh": string;
+                /**
+                 * 新しい通知はありません。
+                 */
+                "noNewNotifications": string;
+                /**
+                 * ノートを書く
+                 */
+                "writeNote": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 今日のこと
+                 */
+                "todayThings": string;
+                /**
+                 * 通知とタイムライン
+                 */
+                "notificationsTimeline": string;
+                /**
+                 * 今日
+                 */
+                "today": string;
+                /**
+                 * 記録なし
+                 */
+                "noRecord": string;
+                /**
+                 * 終日
+                 */
+                "allDay": string;
+                /**
+                 * いま ・ {time}
+                 */
+                "now": ParameterizedString<"time">;
+                /**
+                 * {label}：{mood}
+                 */
+                "dayMood": ParameterizedString<"label" | "mood">;
+            };
+            "_goesWorkspace": {
+                /**
+                 * ToDoと集中タイマー
+                 */
+                "todosFocusTimer": string;
+                /**
+                 * 作業のToDo
+                 */
+                "workTodos": string;
+                /**
+                 * 残り {p}件
+                 */
+                "remaining": ParameterizedString<"p">;
+                /**
+                 * ToDoを開く
+                 */
+                "openTodos": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 読み込めませんでした。
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * ToDoを利用できません。
+                 */
+                "todosUnavailable": string;
+                /**
+                 * {title}を完了にする
+                 */
+                "complete": ParameterizedString<"title">;
+                /**
+                 * 未完了のToDoはありません。
+                 */
+                "noOpenTodos": string;
+                /**
+                 * 集中タイマー
+                 */
+                "focusTimer": string;
+                /**
+                 * 時間の設定
+                 */
+                "timeSettings": string;
+                /**
+                 * 次回から
+                 */
+                "fromNextTime": string;
+                /**
+                 * 集中（分）
+                 */
+                "focusMin": string;
+                /**
+                 * 1〜1440分、1分刻み
+                 */
+                "minutesRange": string;
+                /**
+                 * 休憩（分）
+                 */
+                "breakMin": string;
+                /**
+                 * キャンセル
+                 */
+                "cancel": string;
+                /**
+                 * 適用
+                 */
+                "apply": string;
+                /**
+                 * タイマー
+                 */
+                "timer": string;
+                /**
+                 * タイマーの種類
+                 */
+                "timerType": string;
+                /**
+                 * 集中 {focus}分
+                 */
+                "focusMin2": ParameterizedString<"focus">;
+                /**
+                 * 集中
+                 */
+                "focus": string;
+                /**
+                 * 休憩 {break}分
+                 */
+                "breakMin2": ParameterizedString<"break">;
+                /**
+                 * 休憩
+                 */
+                "break": string;
+                /**
+                 * タイマーの時間を設定
+                 */
+                "setTimerLength": string;
+                /**
+                 * 時間を設定
+                 */
+                "setLength": string;
+                /**
+                 * 残り時間
+                 */
+                "timeLeft": string;
+                /**
+                 * 一時停止
+                 */
+                "pause": string;
+                /**
+                 * 再開
+                 */
+                "resume": string;
+                /**
+                 * もう一度
+                 */
+                "again": string;
+                /**
+                 * 開始
+                 */
+                "start": string;
+                /**
+                 * タイマーをリセット
+                 */
+                "resetTimer": string;
+                /**
+                 * リセット
+                 */
+                "reset": string;
+                /**
+                 * 高
+                 */
+                "high": string;
+                /**
+                 * 中
+                 */
+                "medium": string;
+                /**
+                 * 低
+                 */
+                "low": string;
+                /**
+                 * 集中が終わりました
+                 */
+                "focusOver": string;
+                /**
+                 * 休憩が終わりました
+                 */
+                "breakOver": string;
+                /**
+                 * 一時停止中
+                 */
+                "paused": string;
+                /**
+                 * 集中時間
+                 */
+                "focusTime": string;
+                /**
+                 * 休憩時間
+                 */
+                "breakTime": string;
+            };
+            "_goesSearch": {
+                /**
+                 * 横断検索
+                 */
+                "title": string;
+                /**
+                 * 検索を閉じる
+                 */
+                "closeSearch": string;
+                /**
+                 * 検索語
+                 */
+                "searchTerms": string;
+                /**
+                 * 検索語を消す
+                 */
+                "clearSearchTerms": string;
+                /**
+                 * 検索
+                 */
+                "search": string;
+                /**
+                 * 検索対象
+                 */
+                "searchIn": string;
+                /**
+                 * 名称や本文から検索できます。
+                 */
+                "emptyHint": string;
+                /**
+                 * 検索しています…
+                 */
+                "searching": string;
+                /**
+                 * 検索できませんでした。
+                 */
+                "couldNotSearch": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * {total}件の検索結果
+                 */
+                "resultCount": ParameterizedString<"total">;
+                /**
+                 * {p}件
+                 */
+                "groupCount": ParameterizedString<"p">;
+                /**
+                 * 名称なし
+                 */
+                "untitled": string;
+                /**
+                 * 一致する情報がありません。
+                 */
+                "noMatches": string;
+                /**
+                 * さらに表示
+                 */
+                "showMore": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 記録・作品・イシューを検索
+                 */
+                "placeholderAll": string;
+                /**
+                 * 予定・ToDo・記録を検索
+                 */
+                "placeholderHatask": string;
+                /**
+                 * 本・読書メモ・作品を検索
+                 */
+                "placeholderHatady": string;
+                /**
+                 * イシュー・コメントを検索
+                 */
+                "placeholderHatafeed": string;
+                /**
+                 * 3つのアプリからまとめて探します。
+                 */
+                "scopeAll": string;
+                /**
+                 * {p} の中から探します。下で切り替えられます。
+                 */
+                "scopeApp": ParameterizedString<"p">;
+                /**
+                 * 予定
+                 */
+                "event": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * ごはん
+                 */
+                "meal": string;
+                /**
+                 * レシピ
+                 */
+                "recipe": string;
+                /**
+                 * 料理の記録
+                 */
+                "cookingRecord": string;
+                /**
+                 * おはな
+                 */
+                "flower": string;
+                /**
+                 * 記録
+                 */
+                "record": string;
+                /**
+                 * 本
+                 */
+                "book": string;
+                /**
+                 * 読書メモ
+                 */
+                "readingNote": string;
+                /**
+                 * リンク
+                 */
+                "link": string;
+                /**
+                 * 作品
+                 */
+                "work": string;
+                /**
+                 * 鑑賞記録
+                 */
+                "viewingRecord": string;
+                /**
+                 * イシュー
+                 */
+                "issue": string;
+                /**
+                 * コメント
+                 */
+                "comment": string;
+                /**
+                 * プロジェクト
+                 */
+                "project": string;
+                /**
+                 * 絵文字申請
+                 */
+                "emojiRequest": string;
+                /**
+                 * 絵文字変更申請
+                 */
+                "emojiChangeRequest": string;
+            };
+            "_catalog": {
+                /**
+                 * きょう
+                 */
+                "today": string;
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * レシピ
+                 */
+                "recipes": string;
+                /**
+                 * おはな
+                 */
+                "flowers": string;
+                /**
+                 * 支援情報
+                 */
+                "supportInfo": string;
+                /**
+                 * ランキング
+                 */
+                "rankings": string;
+                /**
+                 * Hatask モデレーション
+                 */
+                "hataskModeration": string;
+                /**
+                 * Hatask の設定
+                 */
+                "hataskSettings": string;
+                /**
+                 * 新着情報
+                 */
+                "whatsNew": string;
+                /**
+                 * Hatady ホーム
+                 */
+                "hatadyHome": string;
+                /**
+                 * Hatady 記録
+                 */
+                "hatadyRecords": string;
+                /**
+                 * Hatady コレクション
+                 */
+                "hatadyCollection": string;
+                /**
+                 * Hatady じぶん
+                 */
+                "hatadyMe": string;
+                /**
+                 * Hatady 管理
+                 */
+                "hatadyModeration": string;
+                /**
+                 * Hatady の設定
+                 */
+                "hatadySettings": string;
+                /**
+                 * HataFeed ホーム
+                 */
+                "hatafeedHome": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * ベータ
+                 */
+                "beta": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * HataFeed の設定
+                 */
+                "hatafeedDisplaySettings": string;
+                /**
+                 * HataFeed 設定
+                 */
+                "hatafeedSettings": string;
+                /**
+                 * マスコット
+                 */
+                "mascot": string;
+                /**
+                 * ゲーム
+                 */
+                "games": string;
+                /**
+                 * バブルゲーム
+                 */
+                "bubbleGame": string;
+                /**
+                 * リバーシ
+                 */
+                "reversi": string;
+                /**
+                 * クリッカー
+                 */
+                "clicker": string;
+                /**
+                 * QRコード
+                 */
+                "qrCode": string;
+                /**
+                 * スクラッチパッド
+                 */
+                "scratchpad": string;
+                /**
+                 * APIコンソール
+                 */
+                "apiConsole": string;
+                /**
+                 * ページ
+                 */
+                "pages": string;
+                /**
+                 * ギャラリー
+                 */
+                "gallery": string;
+                /**
+                 * Hataskey 全体の設定
+                 */
+                "hataskeySettings": string;
+                /**
+                 * 支援管理
+                 */
+                "supportManagement": string;
+            };
+            "_screenPicker": {
+                /**
+                 * ピンの編集を完了
+                 */
+                "finishEditingPins": string;
+                /**
+                 * ピンを編集
+                 */
+                "editPins": string;
+                /**
+                 * 一覧を閉じる
+                 */
+                "closeList": string;
+                /**
+                 * アプリをさがす
+                 */
+                "findApp": string;
+                /**
+                 * ピン留め中
+                 */
+                "pinned": string;
+                /**
+                 * 利用できない画面
+                 */
+                "unavailableScreen": string;
+                /**
+                 * 固定
+                 */
+                "fixed": string;
+                /**
+                 * {p}を上へ
+                 */
+                "moveUp": ParameterizedString<"p">;
+                /**
+                 * {p}を下へ
+                 */
+                "moveDown": ParameterizedString<"p">;
+                /**
+                 * Hatask のナビに表示する項目を選び、順番を変更できます。
+                 */
+                "reorderHint": string;
+                /**
+                 * ピンを押すとナビに追加・解除できます。
+                 */
+                "pinHint": string;
+                /**
+                 * 一致するアプリがありません
+                 */
+                "noMatchingApps": string;
+                /**
+                 * {pinLabel}から外す
+                 */
+                "removeFrom": ParameterizedString<"pinLabel">;
+                /**
+                 * {pinLabel}に追加
+                 */
+                "addTo": ParameterizedString<"pinLabel">;
+                /**
+                 * 解除
+                 */
+                "remove": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * 固定ピン
+                 */
+                "fixedPin": string;
+                /**
+                 * ＋に固定
+                 */
+                "pinnedToPlus": string;
+                /**
+                 * ナビの並べ替えと設定
+                 */
+                "navSettings": string;
+                /**
+                 * {label}の操作
+                 */
+                "actionsFor": ParameterizedString<"label">;
+                /**
+                 * ＋の固定から外す
+                 */
+                "unpinFromPlus": string;
+                /**
+                 * ＋にピン留め
+                 */
+                "pinToPlus": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 全てのアプリ
+                 */
+                "allApps": string;
+                /**
+                 * ナビ
+                 */
+                "navigation": string;
+                /**
+                 * {pinLabel}は{pinLimit}画面までです
+                 */
+                "pinLimitReached": ParameterizedString<"pinLabel" | "pinLimit">;
+                /**
+                 * ＋に固定するAppは8つまでです
+                 */
+                "plusLimitReached": string;
+                /**
+                 * {label}を{pinLabel}から外す
+                 */
+                "removeScreenFrom": ParameterizedString<"label" | "pinLabel">;
+                /**
+                 * {label}を{pinLabel}に追加
+                 */
+                "addScreenTo": ParameterizedString<"label" | "pinLabel">;
+            };
+            "_recordDetail": {
+                /**
+                 * 参加回答
+                 */
+                "rsvp": string;
+                /**
+                 * レシピを開く
+                 */
+                "openRecipe": string;
+                /**
+                 * Hatady の記録を開く
+                 */
+                "openHatadyRecord": string;
+                /**
+                 * 参加
+                 */
+                "going": string;
+                /**
+                 * 不参加
+                 */
+                "notGoing": string;
+                /**
+                 * 未定
+                 */
+                "maybe": string;
+                /**
+                 * 花ことば
+                 */
+                "flowerMeaning": string;
+                /**
+                 * 収穫日時
+                 */
+                "harvested": string;
+                /**
+                 * 日付
+                 */
+                "date": string;
+                /**
+                 * 時刻
+                 */
+                "time": string;
+                /**
+                 * 終日
+                 */
+                "allDay": string;
+                /**
+                 * 作成者
+                 */
+                "created": string;
+                /**
+                 * 受付終了
+                 */
+                "closed": string;
+                /**
+                 * 受付中
+                 */
+                "rsvpOpen": string;
+                /**
+                 * なし
+                 */
+                "none": string;
+                /**
+                 * 調理日時
+                 */
+                "cookedAt": string;
+                /**
+                 * 食事
+                 */
+                "meal": string;
+                /**
+                 * 朝食
+                 */
+                "breakfast": string;
+                /**
+                 * 昼食
+                 */
+                "lunch": string;
+                /**
+                 * 夕食
+                 */
+                "dinner": string;
+                /**
+                 * 間食
+                 */
+                "snack": string;
+                /**
+                 * 調理時間
+                 */
+                "cookingTime": string;
+                /**
+                 * {p} 分
+                 */
+                "minutes": ParameterizedString<"p">;
+                /**
+                 * 人数
+                 */
+                "servings": string;
+                /**
+                 * 費用
+                 */
+                "cost": string;
+                /**
+                 * メモ
+                 */
+                "notes": string;
+                /**
+                 * 記録日時
+                 */
+                "recordedAt": string;
+                /**
+                 * 公開範囲
+                 */
+                "visibility": string;
+                /**
+                 * 公開
+                 */
+                "public": string;
+                /**
+                 * フォロワー
+                 */
+                "followers": string;
+                /**
+                 * 指定した相手
+                 */
+                "selectedPeople": string;
+                /**
+                 * 自分のみ
+                 */
+                "onlyMe": string;
+            };
+            "_goesHomeData": {
+                /**
+                 * 受付中
+                 */
+                "statusOpen": string;
+                /**
+                 * 対応予定
+                 */
+                "planned": string;
+                /**
+                 * 対応中
+                 */
+                "progress": string;
+                /**
+                 * 次回修正確定
+                 */
+                "nextFixConfirmed": string;
+                /**
+                 * 次回修正予定
+                 */
+                "nextFixPlanned": string;
+                /**
+                 * 修正監視中
+                 */
+                "monitoring": string;
+                /**
+                 * 解決済み
+                 */
+                "resolved": string;
+                /**
+                 * 対応見送り
+                 */
+                "wontfix": string;
+                /**
+                 * 確認中
+                 */
+                "checking": string;
+                /**
+                 * 終了
+                 */
+                "closed": string;
+                /**
+                 * 不具合
+                 */
+                "bug": string;
+                /**
+                 * 改善
+                 */
+                "improvement": string;
+                /**
+                 * 質問
+                 */
+                "question": string;
+                /**
+                 * 要望
+                 */
+                "featureRequest": string;
+                /**
+                 * 採用依頼
+                 */
+                "adoptionRequest": string;
+                /**
+                 * セキュリティ
+                 */
+                "security": string;
+                /**
+                 * ベータ機能
+                 */
+                "betaFeature": string;
+                /**
+                 * その他
+                 */
+                "other": string;
+                /**
+                 * 今日
+                 */
+                "today": string;
+                /**
+                 *  · 終日
+                 */
+                "allDaySuffix": string;
+                /**
+                 * 期限切れ · {due}
+                 */
+                "overdue": ParameterizedString<"due">;
+                /**
+                 * 今日まで
+                 */
+                "dueToday": string;
+                /**
+                 * {due} まで
+                 */
+                "dueBy": ParameterizedString<"due">;
+                /**
+                 * きもちの記録
+                 */
+                "moodRecord": string;
+                /**
+                 * 食事の記録
+                 */
+                "mealRecord": string;
+                /**
+                 * HataFeed を利用できるアカウントで表示されます。
+                 */
+                "hatafeedOnly": string;
+                /**
+                 * あなたのイシュー
+                 */
+                "issues": string;
+                /**
+                 * 新しいイシュー
+                 */
+                "newIssues": string;
+                /**
+                 * 記録
+                 */
+                "record": string;
+            };
+            "_appPins": {
+                /**
+                 * ＋メニューに表示する項目
+                 */
+                "title": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 設定を読み込んでいます。
+                 */
+                "loadingSettings": string;
+                /**
+                 * 保存または読込に失敗しました。内容を確認してもう一度保存してください。
+                 */
+                "saveFailed": string;
+                /**
+                 * 初期に戻す
+                 */
+                "resetDefault": string;
+                /**
+                 * 保存中…
+                 */
+                "saving": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * Appの分類
+                 */
+                "appCategories": string;
+                /**
+                 * ＋メニューに表示中
+                 */
+                "shownInPlus": string;
+                /**
+                 * 並べ替え
+                 */
+                "reorder": string;
+                /**
+                 * 利用できないApp
+                 */
+                "unavailableApp": string;
+                /**
+                 * {p}を上へ
+                 */
+                "moveUp": ParameterizedString<"p">;
+                /**
+                 * {p}を下へ
+                 */
+                "moveDown": ParameterizedString<"p">;
+                /**
+                 * {p}を＋メニューから外す
+                 */
+                "removeFromPlus": ParameterizedString<"p">;
+                /**
+                 * ＋メニューに表示する項目を選んでください。
+                 */
+                "chooseHint": string;
+                /**
+                 * 表示中
+                 */
+                "shown": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * 記録の作成やアプリを開く項目を8つまで選べます。上の一覧で順番を変えられます。
+                 */
+                "note": string;
+                /**
+                 * 未保存の変更があります
+                 */
+                "haveUnsavedChanges": string;
+                /**
+                 * 保存せずに閉じると、変更した内容は失われます。
+                 */
+                "discardDescription": string;
+                /**
+                 * 編集を続ける
+                 */
+                "keepEditing": string;
+                /**
+                 * 保存せず閉じる
+                 */
+                "closeWithoutSaving": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * {label}を＋メニューから外す
+                 */
+                "removeItem": ParameterizedString<"label">;
+                /**
+                 * {label}を＋メニューに追加
+                 */
+                "addItem": ParameterizedString<"label">;
+            };
+            "_homeExtra": {
+                /**
+                 * HataFeedに出す
+                 */
+                "postHatafeed": string;
+                /**
+                 * 出す
+                 */
+                "post": string;
+                /**
+                 * イシュー
+                 */
+                "issue": string;
+                /**
+                 * 絵文字申請
+                 */
+                "emojiRequest": string;
+                /**
+                 * 申請の状況
+                 */
+                "requestStatus": string;
+                /**
+                 * 申請を確認（管理）
+                 */
+                "reviewRequests": string;
+                /**
+                 * 読み込めませんでした。
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * 新しい通知はありません。
+                 */
+                "noNewNotifications": string;
+                /**
+                 * Hatadyに記録する
+                 */
+                "recordHatady": string;
+                /**
+                 * 記録する
+                 */
+                "record": string;
+                /**
+                 * {progress}%まで読んだ
+                 */
+                "readUp": ParameterizedString<"progress">;
+                /**
+                 * 本棚を開く
+                 */
+                "openBookshelf": string;
+                /**
+                 * 支援中
+                 */
+                "supporting": string;
+                /**
+                 * 支援特典
+                 */
+                "supporterPerks": string;
+                /**
+                 * ログイン日数 {days}日
+                 */
+                "loginDays": ParameterizedString<"days">;
+                /**
+                 * 日ログイン
+                 */
+                "loginDaysSuffix": string;
+                /**
+                 * ・ サーバー内{loginRank}位
+                 */
+                "loginRank": ParameterizedString<"loginRank">;
+                /**
+                 * 次の実績まであと{left}日
+                 */
+                "nextAchievement": ParameterizedString<"left">;
+            };
+            "_newHomeData": {
+                /**
+                 * 終日
+                 */
+                "allDay": string;
+                /**
+                 * 件
+                 */
+                "eventsUnit": string;
+                /**
+                 * 予定
+                 */
+                "events": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * 回
+                 */
+                "mealsUnit": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 今日
+                 */
+                "today": string;
+                /**
+                 * 記録なし
+                 */
+                "noRecord": string;
+                /**
+                 * 食べなかった
+                 */
+                "didNotEat": string;
+                /**
+                 * 少しだけ
+                 */
+                "aLittle": string;
+                /**
+                 * 記録あり
+                 */
+                "recorded": string;
+                /**
+                 * 日
+                 */
+                "daysUnit": string;
+                /**
+                 * {label}：{mood}
+                 */
+                "dayMood": ParameterizedString<"label" | "mood">;
+            };
+            "_timelineCard": {
+                /**
+                 * 自分のプロフィール
+                 */
+                "myProfile": string;
+                /**
+                 * プロフィール
+                 */
+                "profile": string;
+                /**
+                 * タイムラインの種類
+                 */
+                "timelineType": string;
+                /**
+                 * タイムラインの種類：{currentLabel}
+                 */
+                "timelineTypeIs": ParameterizedString<"currentLabel">;
+                /**
+                 * タイムラインを更新
+                 */
+                "refreshTimeline": string;
+                /**
+                 * 更新
+                 */
+                "refresh": string;
+                /**
+                 * 投稿する
+                 */
+                "post": string;
+                /**
+                 * タイムラインを選ぶ
+                 */
+                "chooseTimeline": string;
+                /**
+                 * 読み込んでいます…
+                 */
+                "loading": string;
+                /**
+                 * 読み込めませんでした。
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * ローカル
+                 */
+                "local": string;
+                /**
+                 * ソーシャル
+                 */
+                "social": string;
+                /**
+                 * グローバル
+                 */
+                "global": string;
+                /**
+                 * リスト
+                 */
+                "list": string;
+                /**
+                 * アンテナ
+                 */
+                "antenna": string;
+                /**
+                 * チャンネル
+                 */
+                "channel": string;
+                /**
+                 * リスト・アンテナ・チャンネル
+                 */
+                "extras": string;
+                /**
+                 * {kind}：{name}
+                 */
+                "extraSelected": ParameterizedString<"kind" | "name">;
+            };
+            "_notifications": {
+                /**
+                 * Hatask の通知
+                 */
+                "title": string;
+                /**
+                 * すべて既読
+                 */
+                "markAllAsRead": string;
+                /**
+                 * 通知を更新
+                 */
+                "refreshNotifications": string;
+                /**
+                 * 更新
+                 */
+                "refresh": string;
+                /**
+                 * 通知の設定
+                 */
+                "notificationSettings": string;
+                /**
+                 * 通知のアプリ
+                 */
+                "notificationApps": string;
+                /**
+                 * 未読だけ
+                 */
+                "unreadOnly": string;
+                /**
+                 * 通知の一覧
+                 */
+                "list": string;
+                /**
+                 * 読み込めませんでした。
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * 既読
+                 */
+                "read": string;
+                /**
+                 * 未読
+                 */
+                "unread": string;
+                /**
+                 * もっと見る
+                 */
+                "showMore": string;
+                /**
+                 * ぜんぶ読みました。
+                 */
+                "allRead": string;
+            };
+            "_homeLayout": {
+                /**
+                 * Today（カルーセル）
+                 */
+                "carousel": string;
+                /**
+                 * よく使うアプリ
+                 */
+                "quickApps": string;
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * ログイン日数
+                 */
+                "loginDays": string;
+                /**
+                 * きろく
+                 */
+                "kiroku": string;
+                /**
+                 * 通知とタイムライン
+                 */
+                "notificationsTimeline": string;
+                /**
+                 * ウィジェット
+                 */
+                "widgets": string;
+                /**
+                 * 時計
+                 */
+                "clock": string;
+                /**
+                 * メモ
+                 */
+                "memo": string;
+                /**
+                 * オンラインユーザー
+                 */
+                "onlineUsers": string;
+                /**
+                 * トレンド
+                 */
+                "trends": string;
+                /**
+                 * フォトギャラリー
+                 */
+                "photoGallery": string;
+                /**
+                 * 誕生日
+                 */
+                "birthdays": string;
+                /**
+                 * サーバー情報
+                 */
+                "serverInfo": string;
+            };
+            "_todayCarousel": {
+                /**
+                 * 全員
+                 */
+                "everyone": string;
+                /**
+                 * 登録から30日以内の人
+                 */
+                "audienceNew": string;
+                /**
+                 * 登録から30日以内の人以外
+                 */
+                "audienceNotNew": string;
+                /**
+                 * 支援者のみ
+                 */
+                "supportersOnly": string;
+                /**
+                 * 支援者以外
+                 */
+                "audienceNotSupporter": string;
+                /**
+                 * 選んだ人たちだけ
+                 */
+                "audienceUsers": string;
+                /**
+                 * 選んだ人たち以外
+                 */
+                "audienceNotUsers": string;
+                /**
+                 * 藍
+                 */
+                "indigo": string;
+                /**
+                 * 葡萄
+                 */
+                "grape": string;
+                /**
+                 * 深緑
+                 */
+                "deepGreen": string;
+                /**
+                 * 琥珀
+                 */
+                "amber": string;
+                /**
+                 * 新しいお知らせ
+                 */
+                "newNotice": string;
+                /**
+                 * {p}枚目
+                 */
+                "slideName": ParameterizedString<"p">;
+                /**
+                 * {name}の見出しが空です
+                 */
+                "emptyTitle": ParameterizedString<"name">;
+                /**
+                 * {name}のボタンのリンクは「/」から始まるパスか https:// の URL にしてください
+                 */
+                "invalidLink": ParameterizedString<"name">;
+                /**
+                 * {name}の見せおわりが見せはじめより前です
+                 */
+                "endBeforeStart": ParameterizedString<"name">;
+                /**
+                 * {name}の「選んだ人たちだけ」に、見せる人が1人も選ばれていません
+                 */
+                "noUsersSelected": ParameterizedString<"name">;
+            };
+            "_appsCarousel": {
+                /**
+                 * 緑
+                 */
+                "green": string;
+                /**
+                 * 紫
+                 */
+                "purple": string;
+                /**
+                 * 赤
+                 */
+                "red": string;
+                /**
+                 * 青
+                 */
+                "blue": string;
+                /**
+                 * 茶
+                 */
+                "brown": string;
+                /**
+                 * 墨
+                 */
+                "ink": string;
+                /**
+                 * 円
+                 */
+                "circle": string;
+                /**
+                 * 角丸
+                 */
+                "rounded": string;
+                /**
+                 * 三角
+                 */
+                "triangle": string;
+                /**
+                 * 波
+                 */
+                "wave": string;
+                /**
+                 * 今日やることを、ひとつずつ。
+                 */
+                "defaultText": string;
+                /**
+                 * スライドは{HATA_APPS_CAROUSEL_MAX}枚までです。
+                 */
+                "tooManySlides": ParameterizedString<"HATA_APPS_CAROUSEL_MAX">;
+                /**
+                 * 紹介文が空のスライドがあります。
+                 */
+                "emptySlideText": string;
+                /**
+                 * コミュニティは{HATA_SUPPORT_COMMUNITY_MAX}つまでです。
+                 */
+                "tooManyCommunities": ParameterizedString<"HATA_SUPPORT_COMMUNITY_MAX">;
+                /**
+                 * コミュニティの名前が空です。
+                 */
+                "emptyCommunityName": string;
+                /**
+                 * コミュニティのアドレスは http(s) で始まるものにしてください。
+                 */
+                "invalidCommunityUrl": string;
+            };
+            "_tutorialSamples": {
+                /**
+                 * 朝のさんぽ
+                 */
+                "morningWalk": string;
+                /**
+                 * 歯医者
+                 */
+                "dentist": string;
+                /**
+                 * あおいと夕食
+                 */
+                "dinnerWithAoi": string;
+                /**
+                 * 図書館の返却日
+                 */
+                "libraryDue": string;
+                /**
+                 * 町内会の打ち合わせ
+                 */
+                "neighborhoodMeeting": string;
+                /**
+                 * 年賀状の住所を確認する
+                 */
+                "checkCardAddresses": string;
+                /**
+                 * 冬用タイヤの予約
+                 */
+                "winterTires": string;
+                /**
+                 * 企画書のたたき台
+                 */
+                "proposalDraft": string;
+                /**
+                 * 図書館に本を返す
+                 */
+                "returnBooks": string;
+                /**
+                 * くらし
+                 */
+                "life": string;
+                /**
+                 * しごと
+                 */
+                "work": string;
+                /**
+                 * おにぎりとみそ汁
+                 */
+                "breakfastNote": string;
+                /**
+                 * サザンカ
+                 */
+                "sasanqua": string;
+                /**
+                 * 旗鯖オフ会・忘年会
+                 */
+                "meetup": string;
+                /**
+                 * 今日
+                 */
+                "today": string;
+                /**
+                 * ToDoを検索
+                 */
+                "searchTodos": string;
+                /**
+                 * よく眠れた
+                 */
+                "sleptWell": string;
+                /**
+                 * 友だちと話せた
+                 */
+                "talkedWithFriends": string;
+            };
+            "_tutorialExample": {
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * おはな
+                 */
+                "flowers": string;
+                /**
+                 * 咲くまで あと 2時間10分
+                 */
+                "bloomsIn": string;
+                /**
+                 * 成長 {progress}% / 累計 5時間40分
+                 */
+                "growth": ParameterizedString<"progress">;
+                /**
+                 * Hatask の設定
+                 */
+                "hataskSettings": string;
+                /**
+                 * テーマ
+                 */
+                "theme": string;
+                /**
+                 * 変える
+                 */
+                "change": string;
+                /**
+                 * 設定やアプリ名で検索
+                 */
+                "searchSettingAppName": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * ホームに出すカードとウィジェット、Hatady・HataFeed の明るさを選びます。
+                 */
+                "homeDescription": string;
+                /**
+                 * 画面で並べ替える
+                 */
+                "rearrangeScreen": string;
+                /**
+                 * 表示するカラム
+                 */
+                "columnsShow": string;
+                /**
+                 * Today（カルーセル）
+                 */
+                "carousel": string;
+                /**
+                 * よく使うアプリ
+                 */
+                "quickApps": string;
+            };
+            "_wateringCan": {
+                /**
+                 * じょうろ
+                 */
+                "wateringCan": string;
+                /**
+                 * 育て方
+                 */
+                "howGrow": string;
+                /**
+                 * しずく {drops}こ
+                 */
+                "drops": ParameterizedString<"drops">;
+                /**
+                 * 咲いています
+                 */
+                "bloom": string;
+                /**
+                 * しずくがありません
+                 */
+                "noDrops": string;
+                /**
+                 * 花壇に注ぐ
+                 */
+                "pourOnBed": string;
+                /**
+                 * 水をあげる
+                 */
+                "water": string;
+                /**
+                 * 注ぎ先
+                 */
+                "pourInto": string;
+                /**
+                 * 自分のお花
+                 */
+                "myFlower": string;
+                /**
+                 * みんなの花壇
+                 */
+                "everyonesFlowerBed": string;
+                /**
+                 * あげなくても時間で育ち、枯れません
+                 */
+                "growsWithoutWater": string;
+                /**
+                 * 1しずく=約{pourDuration}はやく咲く
+                 */
+                "dropEffect": ParameterizedString<"pourDuration">;
+                /**
+                 * 花壇に注いだ分は花まつりの合計に
+                 */
+                "festivalNote": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * {minutes}分
+                 */
+                "minutes": ParameterizedString<"minutes">;
+                /**
+                 * {p}時間{p2}
+                 */
+                "hoursMinutes": ParameterizedString<"p" | "p2">;
+                /**
+                 * {p}分
+                 */
+                "minutesPart": ParameterizedString<"p">;
+            };
+            "_dogGame": {
+                /**
+                 * やめる（Esc）
+                 */
+                "quitEsc": string;
+                /**
+                 * ここを押す！
+                 */
+                "pressHere": string;
+                /**
+                 * 犬、音の壁をこえる
+                 */
+                "machSub": string;
+                /**
+                 * 犬の隠しゲームの結果
+                 */
+                "resultLabel": string;
+                /**
+                 * つかまった！
+                 */
+                "caught": string;
+                /**
+                 * おつかれさま
+                 */
+                "niceWork": string;
+                /**
+                 * こ押せた
+                 */
+                "presses": string;
+                /**
+                 * おわる
+                 */
+                "finish": string;
+                /**
+                 * もう一回
+                 */
+                "oneMoreTime": string;
+                /**
+                 * マッハ {p} · マッハ到達！
+                 */
+                "machReached": ParameterizedString<"p">;
+                /**
+                 * 時速 {p}km · マッハまで あと {p2}秒
+                 */
+                "speed": ParameterizedString<"p" | "p2">;
+                /**
+                 * 自己ベスト {best}
+                 */
+                "personalBest": ParameterizedString<"best">;
+                /**
+                 * （更新！）
+                 */
+                "bestUpdated": string;
+                /**
+                 *  · マッハまで逃げ切った
+                 */
+                "escapedToMach": string;
+            };
+            "_homeData": {
+                /**
+                 * とてもつらい
+                 */
+                "veryRough": string;
+                /**
+                 * つらい
+                 */
+                "rough": string;
+                /**
+                 * ふつう
+                 */
+                "okay": string;
+                /**
+                 * いい
+                 */
+                "good": string;
+                /**
+                 * とてもいい
+                 */
+                "veryGood": string;
+                /**
+                 * 朝
+                 */
+                "morning": string;
+                /**
+                 * 昼
+                 */
+                "noon": string;
+                /**
+                 * 夜
+                 */
+                "night": string;
+                /**
+                 * 受付
+                 */
+                "received": string;
+                /**
+                 * 確認
+                 */
+                "checked": string;
+                /**
+                 * 対応
+                 */
+                "progress": string;
+                /**
+                 * 完了
+                 */
+                "done": string;
+                /**
+                 * 進み具合：{p}
+                 */
+                "progress2": ParameterizedString<"p">;
+            };
+            "_homeNotices": {
+                /**
+                 * がフォロー
+                 */
+                "followed": string;
+                /**
+                 * がコメント
+                 */
+                "commented": string;
+                /**
+                 * が返信
+                 */
+                "replied": string;
+                /**
+                 * がリアクション
+                 */
+                "reacted": string;
+                /**
+                 * 連続記録が更新されました。
+                 */
+                "streakUpdated": string;
+                /**
+                 * 目標を達成しました。
+                 */
+                "goalDone": string;
+                /**
+                 * 新しいお知らせがあります。
+                 */
+                "newNotice": string;
+                /**
+                 * 今
+                 */
+                "now": string;
+                /**
+                 * {minutes}分
+                 */
+                "minutes": ParameterizedString<"minutes">;
+                /**
+                 * {hours}時間
+                 */
+                "hours": ParameterizedString<"hours">;
+                /**
+                 * {p}日
+                 */
+                "days": ParameterizedString<"p">;
+            };
+            "_bloomDialog": {
+                /**
+                 * レアなお花
+                 */
+                "rareFlower": string;
+                /**
+                 * 咲きました
+                 */
+                "bloomed": string;
+                /**
+                 * 花言葉「{meaning}」
+                 */
+                "meaning": ParameterizedString<"meaning">;
+                /**
+                 * はたすきーで{rank}人目の{name}
+                 */
+                "rank": ParameterizedString<"rank" | "name">;
+                /**
+                 * この花を育てていたあいだに終えたこと
+                 */
+                "memories": string;
+                /**
+                 * 名前をつける
+                 */
+                "giveName": string;
+                /**
+                 * 別の名前にする
+                 */
+                "pickAnotherName": string;
+                /**
+                 * 収穫して図鑑にのせる
+                 */
+                "harvest": string;
+                /**
+                 * あとで
+                 */
+                "later": string;
+            };
+            "_dropReward": {
+                /**
+                 * しずくが1つたまりました
+                 */
+                "granted": string;
+                /**
+                 * つくってから{p}分後から対象{p2}
+                 */
+                "young": ParameterizedString<"p" | "p2">;
+                /**
+                 *  · あと{left}分
+                 */
+                "minutesLeft": ParameterizedString<"left">;
+                /**
+                 * 短すぎるToDoは対象外
+                 */
+                "short": string;
+                /**
+                 * 同じ内容はきょう1回まで
+                 */
+                "dup": string;
+                /**
+                 * このToDoは受けとり済み
+                 */
+                "rewarded": string;
+                /**
+                 * きょう届く分は受けとり済み · 00:00にリセット
+                 */
+                "cap": string;
+                /**
+                 * 続けての記録は{p}分あけると対象
+                 */
+                "gap": ParameterizedString<"p">;
+                /**
+                 * じょうろがいっぱいです
+                 */
+                "full": string;
+                /**
+                 * このToDoはしずくの対象外です
+                 */
+                "notEligible": string;
+            };
+            "_exportReminder": {
+                /**
+                 * データを書き出しておきませんか？
+                 */
+                "title": string;
+                /**
+                 * 端末の故障やアカウントのトラブルに備えて、記録を手元に残しておくと安心です。書き出したファイルは、引き継ぎや見返しにも使えます。
+                 */
+                "body": string;
+                /**
+                 * 最後の書き出し
+                 */
+                "lastExport": string;
+                /**
+                 * 書き出す記録
+                 */
+                "recordsExport": string;
+                /**
+                 * 「あとで」は7日後に、書き出すと30日後にもう一度お知らせします
+                 */
+                "note": string;
+                /**
+                 * あとで
+                 */
+                "later": string;
+                /**
+                 * 書き出す
+                 */
+                "export": string;
+                /**
+                 * 定期的なお知らせをやめる
+                 */
+                "stopRegularReminders": string;
+                /**
+                 * Hatask の記録をまだ一度も書き出していません。
+                 */
+                "neverExported": string;
+                /**
+                 * 最後に書き出してから {days}日 たちました。
+                 */
+                "daysSince": ParameterizedString<"days">;
+                /**
+                 * まだ書き出していません
+                 */
+                "notExportedYet": string;
+                /**
+                 * {p}（{days}日前）
+                 */
+                "lastExport2": ParameterizedString<"p" | "days">;
+            };
+            "_settingsExport": {
+                /**
+                 * しばらく書き出していないとき（最後の書き出しから30日）、Hatask のホームでお知らせします。
+                 */
+                "description": string;
+                /**
+                 * 書き出しの定期的なお知らせ
+                 */
+                "label": string;
+            };
+            "_lookWelcome": {
+                /**
+                 * デザインが、
+                 */
+                "titleFirst": string;
+                /**
+                 * 新しくなりました。
+                 */
+                "titleSecond": string;
+                /**
+                 * これまでのテーマは終わり、
+                 */
+                "leadRetired": string;
+                /**
+                 * 新しい22のテーマに生まれ変わりました。
+                 */
+                "leadReborn": string;
+                /**
+                 * お気に入りを、ひとつえらんでください。
+                 */
+                "leadChoose": string;
+                /**
+                 * ようこそ。
+                 */
+                "welcome": string;
+                /**
+                 * まずは、お気に入りのテーマをえらんでください。
+                 */
+                "leadChooseFirst": string;
+                /**
+                 * テーマは、あとから設定でいつでも変えられます。
+                 */
+                "note": string;
+            };
+            "_appsCarouselView": {
+                /**
+                 * カルーセル
+                 */
+                "carousel": string;
+                /**
+                 * アプリの紹介
+                 */
+                "appIntroductions": string;
+                /**
+                 * スライド
+                 */
+                "slide": string;
+                /**
+                 * {p}を開く
+                 */
+                "open": ParameterizedString<"p">;
+                /**
+                 * 開く
+                 */
+                "open2": string;
+                /**
+                 * スライドを選ぶ
+                 */
+                "chooseSlide": string;
+                /**
+                 * {i}枚目
+                 */
+                "slide2": ParameterizedString<"i">;
+                /**
+                 * 自動送りを再開
+                 */
+                "resumeAutoAdvance": string;
+                /**
+                 * 自動送りを停止
+                 */
+                "stopAutoAdvance": string;
+            };
+            "_todayWindow": {
+                /**
+                 * カルーセル
+                 */
+                "carousel": string;
+                /**
+                 * お知らせとあいさつ
+                 */
+                "noticesGreetings": string;
+                /**
+                 * スライド
+                 */
+                "slide": string;
+                /**
+                 * 前へ
+                 */
+                "previous": string;
+                /**
+                 * 次へ
+                 */
+                "next": string;
+                /**
+                 * スライドを選ぶ
+                 */
+                "chooseSlide": string;
+                /**
+                 * {i}枚目
+                 */
+                "slide2": ParameterizedString<"i">;
+            };
+            "_profilePanel": {
+                /**
+                 * プロフィール
+                 */
+                "profile": string;
+                /**
+                 * Timelineにもどる
+                 */
+                "backTimeline": string;
+                /**
+                 * もどる
+                 */
+                "back": string;
+                /**
+                 * 読み込んでいます。
+                 */
+                "loading": string;
+                /**
+                 * 読み込めませんでした。
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * プロフィールの画面を開く
+                 */
+                "openProfilePage": string;
+            };
+            "_mergeMotion": {
+                /**
+                 * 予定・ToDo・きもち
+                 */
+                "hataskSub": string;
+                /**
+                 * 学び・読書
+                 */
+                "hatadySub": string;
+                /**
+                 * 声・改善
+                 */
+                "hatafeedSub": string;
+                /**
+                 * 三つが、ひとつに。そして、進む。
+                 */
+                "line": string;
+            };
+            "_homeCardBar": {
+                /**
+                 * 入りきらないため、ふだんは隣の列に出ます
+                 */
+                "moved": string;
+                /**
+                 * {label}を{label2}へ
+                 */
+                "moveCard": ParameterizedString<"label" | "label2">;
+                /**
+                 * {label}へ
+                 */
+                "moveTo": ParameterizedString<"label">;
+                /**
+                 * 左の列
+                 */
+                "left": string;
+                /**
+                 * 上
+                 */
+                "up": string;
+                /**
+                 * 下
+                 */
+                "down": string;
+                /**
+                 * 右の列
+                 */
+                "right": string;
+            };
+            "_todayGreeting": {
+                /**
+                 * おはようございます
+                 */
+                "morning": string;
+                /**
+                 * こんにちは
+                 */
+                "afternoon": string;
+                /**
+                 * こんばんは
+                 */
+                "evening": string;
+                /**
+                 * {hello}、
+                 */
+                "helloLine": ParameterizedString<"hello">;
+                /**
+                 * {name}さん
+                 */
+                "nameLine": ParameterizedString<"name">;
+            };
+            "_exportItems": {
+                /**
+                 * 予定
+                 */
+                "events": string;
+                /**
+                 * テンプレート
+                 */
+                "templates": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * お花
+                 */
+                "flowers": string;
+            };
+            "_misc": {
+                /**
+                 * 支援情報
+                 */
+                "supportInfo": string;
+                /**
+                 * テーマ
+                 */
+                "theme": string;
+                /**
+                 * アプリの種類
+                 */
+                "appType": string;
+                /**
+                 * ひらけるアプリはまだありません。
+                 */
+                "noApps": string;
+                /**
+                 * ウィジェット
+                 */
+                "widgets": string;
+                /**
+                 * 閉じる（あとで）
+                 */
+                "closeLater": string;
+            };
+            "_onlineUsers": {
+                /**
+                 * オンラインの人数を読み込んでいます
+                 */
+                "loading": string;
+                /**
+                 * {count}人がオンライン
+                 */
+                "count": ParameterizedString<"count">;
+                /**
+                 * 人がオンライン
+                 */
+                "suffix": string;
+            };
+            "_nextDog": {
+                /**
+                 * また今度ね（動きを減らす設定がオン）
+                 */
+                "refused": string;
+                /**
+                 * 次の予定はありません
+                 */
+                "noNextEvent": string;
+            };
+            "_tutorialShell": {
+                /**
+                 * 設定
+                 */
+                "settings": string;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+            };
+            "_akatsukiFavorites": {
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * おはな
+                 */
+                "flowers": string;
+            };
+            "_settingsSearch": {
+                /**
+                 * アニメーション
+                 */
+                "animation": string;
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * 予定とToDoの通知
+                 */
+                "planReminder": string;
+                /**
+                 * きもち記録
+                 */
+                "moodReminder": string;
+                /**
+                 * データ同期
+                 */
+                "dataSync": string;
+                /**
+                 * データの安全性
+                 */
+                "dataSafety": string;
+                /**
+                 * きもち・ごはん・お花の記録
+                 */
+                "recordTransfer": string;
+                /**
+                 * Hataskの通知
+                 */
+                "hataskNotifications": string;
+                /**
+                 * 利用制限
+                 */
+                "usageLimits": string;
+                /**
+                 * ヘルプ
+                 */
+                "help": string;
+                /**
+                 * Hatadyのテーマ
+                 */
+                "hatadyTheme": string;
+                /**
+                 * Hatadyの管理
+                 */
+                "hatadyManagement": string;
+                /**
+                 * Hatadyの同期
+                 */
+                "hatadySync": string;
+                /**
+                 * HataFeedのテーマ
+                 */
+                "hatafeedTheme": string;
+                /**
+                 * プロジェクト設定
+                 */
+                "projectSettings": string;
+                /**
+                 * HataFeedの使い方
+                 */
+                "hatafeedHowTo": string;
+            };
         };
         "_hatafeed": {
             "_emojiTerms": {
@@ -33147,6 +39120,30 @@ export interface Locale extends ILocale {
                  * ＋ 新しいカテゴリを作成
                  */
                 "createNewCategory": string;
+                /**
+                 * 新しいカテゴリの名前
+                 */
+                "newCategoryName2": string;
+                /**
+                 * 新しいカテゴリ
+                 */
+                "newCategory": string;
+                /**
+                 * 今のカテゴリから選ぶ
+                 */
+                "chooseFromCurrentCategories": string;
+                /**
+                 * そのまま
+                 */
+                "keepAs": string;
+                /**
+                 * カテゴリなし
+                 */
+                "noCategory": string;
+                /**
+                 * ＋ 新しいカテゴリ
+                 */
+                "newCategoryOption": string;
             };
             "_notifications": {
                 /**
@@ -34166,6 +40163,50 @@ export interface Locale extends ILocale {
                  * 対応中
                  */
                 "inProgress": string;
+                /**
+                 * 端末に保存した下書きがあります
+                 */
+                "haveDraftSavedDevice": string;
+                /**
+                 * 続きから編集
+                 */
+                "continueEditing": string;
+                /**
+                 * 公開済みの内容は保持されています。状態の保存だけを再試行します。
+                 */
+                "retryStatusOnly": string;
+                /**
+                 * 作成手順
+                 */
+                "steps": string;
+                /**
+                 * 確認
+                 */
+                "confirm": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * 次へ
+                 */
+                "next": string;
+                /**
+                 * 公開済みですが、端末の下書きを保存できませんでした
+                 */
+                "draftSaveFailed": string;
+                /**
+                 * 保存しました
+                 */
+                "saved": string;
+                /**
+                 * 状態を保存できませんでした。もう一度お試しください。
+                 */
+                "statusSaveFailed": string;
+                /**
+                 * 公開できませんでした。もう一度お試しください。
+                 */
+                "publishFailed": string;
             };
             "_exportRange": {
                 /**
@@ -34544,6 +40585,14 @@ export interface Locale extends ILocale {
                  * テーマを保存できませんでした
                  */
                 "saveFailed": string;
+                /**
+                 * Hatask のテーマ
+                 */
+                "hataskTheme": string;
+                /**
+                 * Hatask の設定
+                 */
+                "hataskSettings": string;
             };
             "_emojiHistory": {
                 /**
@@ -35070,6 +41119,18 @@ export interface Locale extends ILocale {
                  * 更新しました
                  */
                 "refreshed": string;
+                /**
+                 * プロジェクト
+                 */
+                "project": string;
+                /**
+                 * このプロジェクトは見つからないか、表示できません。
+                 */
+                "projectNotFound": string;
+                /**
+                 * この検索結果の詳細を表示できません。
+                 */
+                "searchDetailFailed": string;
             };
             "_tutorial": {
                 /**
@@ -35515,6 +41576,6176 @@ export interface Locale extends ILocale {
                         "figure": string;
                     };
                 };
+            };
+            "_guideSamples": {
+                /**
+                 * 受付中
+                 */
+                "statusOpen": string;
+                /**
+                 * 対応予定
+                 */
+                "planned": string;
+                /**
+                 * 対応中
+                 */
+                "progress": string;
+                /**
+                 * 次回修正
+                 */
+                "nextFix": string;
+                /**
+                 * 解決済み
+                 */
+                "resolved": string;
+                /**
+                 * 確認中
+                 */
+                "checking": string;
+                /**
+                 * 登録済み
+                 */
+                "registered": string;
+                /**
+                 * リジェクト
+                 */
+                "rejected": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * ベータ
+                 */
+                "beta": string;
+                /**
+                 * イシューを作成
+                 */
+                "createIssue": string;
+                /**
+                 * イシューを見る
+                 */
+                "viewIssues": string;
+                /**
+                 * ベータ機能
+                 */
+                "betaFeatures": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 絵文字申請
+                 */
+                "emojiRequest": string;
+                /**
+                 * カスタム絵文字
+                 */
+                "customEmoji": string;
+                /**
+                 * 申請した絵文字
+                 */
+                "myEmoji": string;
+                /**
+                 * 絵文字を申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * 不具合を報告
+                 */
+                "reportBug": string;
+                /**
+                 * 機能要望を送信
+                 */
+                "sendFeatureRequest": string;
+                /**
+                 * 取り入れ要望を送信
+                 */
+                "sendAdoptionRequest": string;
+                /**
+                 * 申請
+                 */
+                "requested": string;
+                /**
+                 * 承認
+                 */
+                "approved": string;
+                /**
+                 * 作成
+                 */
+                "created": string;
+                /**
+                 * 解決
+                 */
+                "resolvedCount": string;
+                /**
+                 * 下書きが消えることがある
+                 */
+                "sampleDraftsDisappear": string;
+                /**
+                 * 不具合
+                 */
+                "bug": string;
+                /**
+                 * カレンダーを週で見たい
+                 */
+                "sampleWeeklyCalendar": string;
+                /**
+                 * 機能要望
+                 */
+                "featureRequest": string;
+                /**
+                 * 通知の既読がそろわない
+                 */
+                "sampleReadStatus": string;
+                /**
+                 * 投稿前の秒数を選びたい
+                 */
+                "samplePostDelay": string;
+                /**
+                 * リアクション一覧を見たい
+                 */
+                "sampleReactionList": string;
+                /**
+                 * 取入要望
+                 */
+                "adoptionRequest": string;
+                /**
+                 * 絵文字の検索が重い
+                 */
+                "sampleEmojiSearchSlow": string;
+                /**
+                 * 画像の向きが変わる
+                 */
+                "sampleImageOrientation": string;
+                /**
+                 * 未解決
+                 */
+                "unresolved": string;
+                /**
+                 * 予定を週ごとに色分けしたい
+                 */
+                "sampleColorByWeek": string;
+                /**
+                 * がコメント
+                 */
+                "verbCommented": string;
+                /**
+                 * 5分前
+                 */
+                "n5MinAgo": string;
+                /**
+                 * が対応予定に
+                 */
+                "verbPlanned": string;
+                /**
+                 * 1時間前
+                 */
+                "n1HourAgo": string;
+                /**
+                 * を登録
+                 */
+                "verbRegistered": string;
+                /**
+                 * 絵文字の申請
+                 */
+                "whatEmojiRequest": string;
+                /**
+                 * 昨日
+                 */
+                "yesterday": string;
+                /**
+                 * がいいね
+                 */
+                "verbLiked": string;
+                /**
+                 * から質問
+                 */
+                "verbAsked": string;
+                /**
+                 * 2日前
+                 */
+                "n2DaysAgo": string;
+                /**
+                 * が解決
+                 */
+                "verbResolved": string;
+                /**
+                 * 3日前
+                 */
+                "n3DaysAgo": string;
+                /**
+                 * 4日前
+                 */
+                "n4DaysAgo": string;
+                /**
+                 * 受付
+                 */
+                "received": string;
+                /**
+                 * 確認
+                 */
+                "checked": string;
+                /**
+                 * 選択
+                 */
+                "select": string;
+                /**
+                 * 名前と分類
+                 */
+                "nameCategory": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * 最終確認
+                 */
+                "finalCheck": string;
+                /**
+                 * 確認待ち
+                 */
+                "awaitingReview": string;
+                /**
+                 * 見送り
+                 */
+                "declined": string;
+                /**
+                 * 絵文字の検索を速くする
+                 */
+                "sampleFasterEmojiSearch": string;
+                /**
+                 * 通知のまとめ方を見直す
+                 */
+                "sampleNotificationGrouping": string;
+                /**
+                 * カレンダーの週の表示
+                 */
+                "sampleWeekView": string;
+                /**
+                 * 書き出し
+                 */
+                "export": string;
+                /**
+                 * 編集
+                 */
+                "edit": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * 停止
+                 */
+                "pause": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * たべもの
+                 */
+                "food": string;
+                /**
+                 * ことば
+                 */
+                "words": string;
+            };
+            "_emojiRequest": {
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * {rowsCount}件
+                 */
+                "rowsCount": ParameterizedString<"rowsCount">;
+                /**
+                 * 読み込んでいます
+                 */
+                "loading": string;
+                /**
+                 * 書きかけの絵文字があります
+                 */
+                "draftAdd": string;
+                /**
+                 * 書きかけの申請があります
+                 */
+                "draftRequest": string;
+                /**
+                 * 名前はまだ
+                 */
+                "noNameYet": string;
+                /**
+                 * {p} にこの端末に保存
+                 */
+                "savedOnDevice": ParameterizedString<"p">;
+                /**
+                 * 続きから再開
+                 */
+                "resume": string;
+                /**
+                 * 破棄して新しく追加
+                 */
+                "discardAdd": string;
+                /**
+                 * 破棄して新しく申請
+                 */
+                "discardRequest": string;
+                /**
+                 * すぐに使えます
+                 */
+                "readyNow": string;
+                /**
+                 * 審査をお待ちください
+                 */
+                "waitReview": string;
+                /**
+                 * 申請枠を使いません
+                 */
+                "noQuota": string;
+                /**
+                 * 続けて追加する
+                 */
+                "addAnother": string;
+                /**
+                 * 続けて申請する
+                 */
+                "requestAnother": string;
+                /**
+                 * カスタム絵文字で見る
+                 */
+                "viewInCustom": string;
+                /**
+                 * 申請の状況を確認する
+                 */
+                "checkStatus": string;
+                /**
+                 * 追加の手順
+                 */
+                "addSteps": string;
+                /**
+                 * 申請の手順
+                 */
+                "requestSteps": string;
+                /**
+                 * 保留の理由
+                 */
+                "heldReason": string;
+                /**
+                 * 見送りの理由
+                 */
+                "declinedReason": string;
+                /**
+                 * 理由は書かれていません
+                 */
+                "noReasonGiven": string;
+                /**
+                 * プレビュー
+                 */
+                "preview": string;
+                /**
+                 * 審査なしで追加
+                 */
+                "addWithoutReview": string;
+                /**
+                 * モデレーターは枠なし
+                 */
+                "moderatorNoQuota": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * キャンセル
+                 */
+                "cancel": string;
+                /**
+                 * 画像
+                 */
+                "image": string;
+                /**
+                 * 名前と分類
+                 */
+                "nameCategory": string;
+                /**
+                 * 出典と公開範囲
+                 */
+                "sourceVisibility": string;
+                /**
+                 * 最終確認
+                 */
+                "finalCheck": string;
+                /**
+                 * ZIP を選択
+                 */
+                "chooseZip": string;
+                /**
+                 * 表で確認
+                 */
+                "reviewTable": string;
+                /**
+                 * 取り込み
+                 */
+                "import": string;
+                /**
+                 * 画像を選択
+                 */
+                "chooseImage": string;
+                /**
+                 * 申請の最終確認
+                 */
+                "finalCheckRequest": string;
+                /**
+                 * 取り込みの結果
+                 */
+                "importResults": string;
+                /**
+                 * ZIP の内容を確認
+                 */
+                "checkZip": string;
+                /**
+                 * 追加する内容を確認
+                 */
+                "checkAdd": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 絵文字を再申請
+                 */
+                "resubmitEmoji": string;
+                /**
+                 * 絵文字を申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * 追加の最終確認
+                 */
+                "finalCheckAdd": string;
+                /**
+                 * 次へ
+                 */
+                "next": string;
+                /**
+                 * 追加して次へ
+                 */
+                "addAndNext": string;
+                /**
+                 * 申請して次を追加
+                 */
+                "requestAndNext": string;
+                /**
+                 * 送信しています
+                 */
+                "sending": string;
+                /**
+                 * 追加する
+                 */
+                "submitAdd": string;
+                /**
+                 * 再申請する
+                 */
+                "submitResubmit": string;
+                /**
+                 * 申請する
+                 */
+                "submitRequest": string;
+                /**
+                 * 保留中の申請と置き換わります（1回まで）
+                 */
+                "replacesHeld": string;
+                /**
+                 * 再申請は1件につき1回まで
+                 */
+                "resubmitOnce": string;
+                /**
+                 * {p}まで入力済み（手順 {step}/4）
+                 */
+                "progress": ParameterizedString<"p" | "step">;
+                /**
+                 * :{name}: を追加しました
+                 */
+                "doneAdded": ParameterizedString<"name">;
+                /**
+                 * :{name}: を再申請しました
+                 */
+                "doneResubmitted": ParameterizedString<"name">;
+                /**
+                 * :{name}: を申請しました
+                 */
+                "doneRequested": ParameterizedString<"name">;
+                /**
+                 * 追加の手順 {step} {label}
+                 */
+                "addStepProgress": ParameterizedString<"step" | "label">;
+                /**
+                 * 申請の手順 {step} {label}
+                 */
+                "requestStepProgress": ParameterizedString<"step" | "label">;
+            };
+            "_guideDesk": {
+                /**
+                 * 対応が必要
+                 */
+                "needsAction": string;
+                /**
+                 * #147 に質問
+                 */
+                "questionOn147": string;
+                /**
+                 * あおいさんから
+                 */
+                "fromAoi": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * :hmm: が保留に
+                 */
+                "hmmHeld": string;
+                /**
+                 * 理由を確認
+                 */
+                "checkReason": string;
+                /**
+                 * 見る
+                 */
+                "view": string;
+                /**
+                 * やれること
+                 */
+                "canDo": string;
+                /**
+                 * 軌跡
+                 */
+                "history": string;
+                /**
+                 * 件
+                 */
+                "countUnit": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * アクティビティ
+                 */
+                "activity": string;
+                /**
+                 * すべて 7
+                 */
+                "all7": string;
+                /**
+                 * すべて 2
+                 */
+                "all2": string;
+                /**
+                 * 週で見たい
+                 */
+                "searchSample": string;
+                /**
+                 * 絵文字を申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * HataFeed の設定
+                 */
+                "hatafeedSettings": string;
+                /**
+                 * すべて 4
+                 */
+                "all4": string;
+                /**
+                 * 背景を透過にして、もう一度お願いします
+                 */
+                "commentSample": string;
+                /**
+                 * 修正して再申請
+                 */
+                "fixResubmit": string;
+                /**
+                 * ポータル
+                 */
+                "portal": string;
+                /**
+                 * カスタム絵文字
+                 */
+                "customEmoji": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * やった
+                 */
+                "tagYay": string;
+                /**
+                 * うれしい
+                 */
+                "tagHappy": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+                /**
+                 * 標準
+                 */
+                "standard": string;
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * ベータ
+                 */
+                "beta": string;
+                /**
+                 * 試せる機能は、フラスコのタブに
+                 */
+                "betaHint": string;
+                /**
+                 * 審査
+                 */
+                "review": string;
+                /**
+                 * 新しい絵文字
+                 */
+                "newEmoji": string;
+                /**
+                 * いいね！
+                 */
+                "loveIt": string;
+                /**
+                 * です
+                 */
+                "isGreat": string;
+                /**
+                 * 自分で描いたもの
+                 */
+                "drewMyself": string;
+                /**
+                 * 登録内容
+                 */
+                "submittedDetails": string;
+                /**
+                 * やった うれしい
+                 */
+                "tagsValue": string;
+                /**
+                 * このサーバーのみ
+                 */
+                "serverOnly": string;
+                /**
+                 * 保留
+                 */
+                "hold": string;
+                /**
+                 * リジェクト
+                 */
+                "reject": string;
+                /**
+                 * 承認して次へ
+                 */
+                "approveNext": string;
+            };
+            "_guidePhone": {
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * アクションが必要です
+                 */
+                "actionNeeded": string;
+                /**
+                 * #147 に質問があります
+                 */
+                "questionOn147": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * やったこと
+                 */
+                "done": string;
+                /**
+                 * やれること
+                 */
+                "canDo": string;
+                /**
+                 * カレンダーを週で見たい
+                 */
+                "sampleWeeklyCalendar": string;
+                /**
+                 * 投稿前の秒数を選びたい
+                 */
+                "samplePostDelay": string;
+                /**
+                 * 背景を透過にして、もう一度お願いします
+                 */
+                "commentSample": string;
+                /**
+                 * 修正して再申請
+                 */
+                "fixResubmit": string;
+                /**
+                 * 週で見たい
+                 */
+                "searchSample": string;
+                /**
+                 * すべて 2
+                 */
+                "all2": string;
+                /**
+                 * 絵文字を申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * カスタム絵文字
+                 */
+                "customEmoji": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 標準
+                 */
+                "standard": string;
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * HataFeed の設定
+                 */
+                "hatafeedSettings": string;
+                /**
+                 * 新しい絵文字
+                 */
+                "newEmoji": string;
+                /**
+                 * いいね！
+                 */
+                "loveIt": string;
+                /**
+                 * です
+                 */
+                "isGreat": string;
+                /**
+                 * 申請者
+                 */
+                "requester": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * 自分で描いたもの
+                 */
+                "drewMyself": string;
+                /**
+                 * 保留
+                 */
+                "hold": string;
+                /**
+                 * リジェクト
+                 */
+                "reject": string;
+                /**
+                 * 承認
+                 */
+                "approve": string;
+            };
+            "_emojiPortal": {
+                /**
+                 * しぼり込み
+                 */
+                "filters": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * サーバー
+                 */
+                "server": string;
+                /**
+                 * サーバーを探す
+                 */
+                "findServer": string;
+                /**
+                 * まだ追加していない
+                 */
+                "notAddedYet": string;
+                /**
+                 * 出典あり
+                 */
+                "hasSource": string;
+                /**
+                 * 絵文字の一覧
+                 */
+                "emojiList": string;
+                /**
+                 * 名前・タグ・出典で探す
+                 */
+                "searchLocalLabel": string;
+                /**
+                 * 名前・タグ・出典
+                 */
+                "searchLocalPlaceholder": string;
+                /**
+                 * 名前で探す
+                 */
+                "searchName": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * すべてのカテゴリ
+                 */
+                "allCategories": string;
+                /**
+                 * 並べ方
+                 */
+                "sort": string;
+                /**
+                 * すべて選ぶ
+                 */
+                "selectAll": string;
+                /**
+                 * 選択をやめる
+                 */
+                "stopSelecting": string;
+                /**
+                 * 選択
+                 */
+                "select": string;
+                /**
+                 * 見せ方
+                 */
+                "view": string;
+                /**
+                 * グリッド
+                 */
+                "grid": string;
+                /**
+                 * 表
+                 */
+                "table": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 読み込んでいます
+                 */
+                "loading": string;
+                /**
+                 * 見つかりませんでした
+                 */
+                "nothingFound": string;
+                /**
+                 * 変更
+                 */
+                "changes": string;
+                /**
+                 * 件
+                 */
+                "itemsUnit": string;
+                /**
+                 * 直すところが {badIdsCount} 件
+                 */
+                "toFix": ParameterizedString<"badIdsCount">;
+                /**
+                 * 元に戻す
+                 */
+                "undo": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * 選んだ絵文字
+                 */
+                "selectedEmoji": string;
+                /**
+                 * 件を選択中
+                 */
+                "selectedSuffix": string;
+                /**
+                 * まとめて編集
+                 */
+                "editTogether": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * 選択を解除
+                 */
+                "clearSelection": string;
+                /**
+                 * 編集
+                 */
+                "edit": string;
+                /**
+                 * 件をまとめて編集
+                 */
+                "bulkEditSuffix": string;
+                /**
+                 * まとめて変更
+                 */
+                "changeTogether": string;
+                /**
+                 * 画像を差し替え
+                 */
+                "replaceImage": string;
+                /**
+                 * URL をコピー
+                 */
+                "copyUrl": string;
+                /**
+                 * 更新：
+                 */
+                "updated": string;
+                /**
+                 * 表で確認して追加
+                 */
+                "reviewAndAdd": string;
+                /**
+                 * 追加済み
+                 */
+                "added": string;
+                /**
+                 * カスタム絵文字で見る
+                 */
+                "viewInCustom": string;
+                /**
+                 * このサーバーに追加
+                 */
+                "addServer": string;
+                /**
+                 * 操作の記録
+                 */
+                "activityLog": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 使われているノートやリアクションは :名前: の文字になります。元に戻せません
+                 */
+                "deleteBody": string;
+                /**
+                 * すべてのサーバー
+                 */
+                "allServers": string;
+                /**
+                 * {valueCount}件を削除しますか？
+                 */
+                "deleteMany": ParameterizedString<"valueCount">;
+                /**
+                 * :{p}: を削除しますか？
+                 */
+                "deleteOne": ParameterizedString<"p">;
+            };
+            "_emojiPortalMobile": {
+                /**
+                 * 絵文字へ戻る
+                 */
+                "backEmoji": string;
+                /**
+                 * そのほか
+                 */
+                "more": string;
+                /**
+                 * 選択
+                 */
+                "select": string;
+                /**
+                 * ZIP で書き出し
+                 */
+                "exportAsZip": string;
+                /**
+                 * 操作の記録
+                 */
+                "activityLog": string;
+                /**
+                 * 絵文字の種類
+                 */
+                "emojiType": string;
+                /**
+                 * 名前・タグ・出典で探す
+                 */
+                "searchLocalLabel": string;
+                /**
+                 * 名前・タグ・出典
+                 */
+                "searchLocalPlaceholder": string;
+                /**
+                 * 名前で探す
+                 */
+                "searchName": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * 並べ方としぼり込み
+                 */
+                "sortFilter": string;
+                /**
+                 * 選択をやめる
+                 */
+                "stopSelecting": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * サーバー
+                 */
+                "server": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 読み込んでいます
+                 */
+                "loading": string;
+                /**
+                 * 見つかりませんでした
+                 */
+                "nothingFound": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 選んだ絵文字
+                 */
+                "selectedEmoji": string;
+                /**
+                 * 件
+                 */
+                "selectedUnit": string;
+                /**
+                 * 編集
+                 */
+                "edit": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * 表で確認
+                 */
+                "reviewTable": string;
+                /**
+                 * 選択を解除
+                 */
+                "clearSelection": string;
+                /**
+                 * 絵文字を編集
+                 */
+                "editEmoji": string;
+                /**
+                 * 画像を差し替え
+                 */
+                "replaceImage": string;
+                /**
+                 * URL をコピー
+                 */
+                "copyUrl": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * リモートの絵文字
+                 */
+                "remoteEmoji": string;
+                /**
+                 * カスタム絵文字で見る
+                 */
+                "viewInCustom": string;
+                /**
+                 * このサーバーに追加
+                 */
+                "addServer": string;
+                /**
+                 * まとめて編集
+                 */
+                "editTogether": string;
+                /**
+                 * 件をまとめて編集
+                 */
+                "bulkEditSuffix": string;
+                /**
+                 * まとめて変更
+                 */
+                "changeTogether": string;
+                /**
+                 * 並べ方
+                 */
+                "sort": string;
+                /**
+                 * サーバーを探す
+                 */
+                "findServer": string;
+                /**
+                 * まだ追加していない
+                 */
+                "notAddedYet": string;
+                /**
+                 * 出典あり
+                 */
+                "hasSource": string;
+                /**
+                 * 使われているノートやリアクションは :名前: の文字になります。元に戻せません
+                 */
+                "deleteBody": string;
+                /**
+                 * カスタム絵文字
+                 */
+                "customEmoji": string;
+                /**
+                 * リモート
+                 */
+                "remote": string;
+                /**
+                 * {valueCount}件を削除しますか？
+                 */
+                "deleteMany": ParameterizedString<"valueCount">;
+                /**
+                 * :{p}: を削除しますか？
+                 */
+                "deleteOne": ParameterizedString<"p">;
+            };
+            "_emojiRequestForm": {
+                /**
+                 * 選択
+                 */
+                "select": string;
+                /**
+                 * 名前と分類
+                 */
+                "nameCategory": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * 最終確認
+                 */
+                "finalCheck": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * 絵文字を呼び出すときの名前です。半角の英小文字・数字・_ だけ使えます。何の絵文字かわかる、短い英語かローマ字にしてください。
+                 */
+                "nameHelp": string;
+                /**
+                 * 例 hata_wave（旗を振る）・neko_nod（うなずく猫）
+                 */
+                "nameExample": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * 絵文字を選ぶ画面で、同じ仲間がまとまって並ぶ見出しです。いちばん近いものを選んでください。合うものが無ければ「＋ 新しいカテゴリを作成」から提案できます。
+                 */
+                "categoryHelp": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * 検索で見つけやすくするための言葉です。名前に入っていない呼び方を足してください。日本語も使えます。入力して Enter で追加、10個まで。
+                 */
+                "tagsHelp": string;
+                /**
+                 * 例 ねこ・うなずき・了解
+                 */
+                "tagsExample": string;
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "licenseLabel": string;
+                /**
+                 * だれが作った画像か、どこから来た画像かを書きます。自分で描いたなら「自分で描いたもの」で大丈夫です。ほかの人の作品なら、作者の名前・元の場所（URL）・使ってよい条件を書いてください。
+                 */
+                "licenseHelp": string;
+                /**
+                 * このサーバーのみで使用
+                 */
+                "localLabel": string;
+                /**
+                 * オンにすると、この絵文字はこのサーバーの中だけで表示され、ほかのサーバーには届きません。作者が配る範囲を限っているときなどに使います。
+                 */
+                "localHelp": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * 見る人によっては不快に感じる絵柄（肌の露出・流血など）なら、オンにしてください。
+                 */
+                "sensitiveHelp": string;
+                /**
+                 * 半角英小文字・数字・_ のみ
+                 */
+                "nameRule": string;
+                /**
+                 * 画像
+                 */
+                "image": string;
+                /**
+                 * 選んだ画像
+                 */
+                "selectedImage": string;
+                /**
+                 * カテゴリ・タグ
+                 */
+                "categoryTags": string;
+                /**
+                 * カテゴリなし
+                 */
+                "noCategory": string;
+                /**
+                 * （新規）
+                 */
+                "newCategory": string;
+                /**
+                 * 未記入
+                 */
+                "notFilled": string;
+                /**
+                 * 公開範囲
+                 */
+                "visibility": string;
+                /**
+                 * このサーバーのみ
+                 */
+                "serverOnly": string;
+                /**
+                 * 連合あり
+                 */
+                "federated": string;
+                /**
+                 * ・センシティブ
+                 */
+                "sensitiveSuffix": string;
+                /**
+                 * 使えるロール
+                 */
+                "rolesCanUse": string;
+                /**
+                 * 全員
+                 */
+                "everyone": string;
+                /**
+                 * 利用規約
+                 */
+                "termsUse": string;
+                /**
+                 * 設定なし
+                 */
+                "notSet": string;
+                /**
+                 * 同意済み
+                 */
+                "agreed": string;
+                /**
+                 * 未同意
+                 */
+                "notAgreed": string;
+                /**
+                 * 書きかけをこの端末に保存しました
+                 */
+                "draftSaved": string;
+                /**
+                 * 画像のファイルを選んでください
+                 */
+                "chooseImageFile": string;
+                /**
+                 * アップロードできませんでした
+                 */
+                "couldNotUpload": string;
+                /**
+                 * :{name}: を追加しました
+                 */
+                "added": ParameterizedString<"name">;
+                /**
+                 * 追加できませんでした
+                 */
+                "couldNotAdd": string;
+                /**
+                 * :{name}: を申請しました
+                 */
+                "requested": ParameterizedString<"name">;
+                /**
+                 * 今週の申請枠を使い切りました
+                 */
+                "quotaUsed": string;
+                /**
+                 * この申請の再申請は済んでいます
+                 */
+                "alreadyResubmitted": string;
+            };
+            "_emojiReviewMobile": {
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 確認待ちはありません
+                 */
+                "nothingWaiting": string;
+                /**
+                 * 保留 {held}件・承認 {approved}件・リジェクト {rejected}件
+                 */
+                "tally": ParameterizedString<"held" | "approved" | "rejected">;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 確認待ちの申請
+                 */
+                "requestsAwaitingReview": string;
+                /**
+                 * :{name}: を確認
+                 */
+                "reviewName": ParameterizedString<"name">;
+                /**
+                 * 保留
+                 */
+                "hold": string;
+                /**
+                 * 明るい背景
+                 */
+                "lightBackground": string;
+                /**
+                 * 暗い背景
+                 */
+                "darkBackground": string;
+                /**
+                 * ノートでは
+                 */
+                "inNotes": string;
+                /**
+                 * 申請者
+                 */
+                "requester": string;
+                /**
+                 * さん ・
+                 */
+                "requesterSeparator": string;
+                /**
+                 * 画像
+                 */
+                "image": string;
+                /**
+                 * 他サーバー
+                 */
+                "otherServer": string;
+                /**
+                 * 自分の画像
+                 */
+                "ownImage": string;
+                /**
+                 * 元の画像
+                 */
+                "originalImage": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * 出典の記載なし
+                 */
+                "noSourceGiven": string;
+                /**
+                 * 利用規約
+                 */
+                "termsUse": string;
+                /**
+                 * 開く ↗
+                 */
+                "open": string;
+                /**
+                 * 過去のコメント
+                 */
+                "pastComments": string;
+                /**
+                 * 登録内容を編集
+                 */
+                "editDetails": string;
+                /**
+                 * コメント
+                 */
+                "comment": string;
+                /**
+                 * 保留・リジェクトの理由
+                 */
+                "commentPlaceholder": string;
+                /**
+                 * リジェクト
+                 */
+                "reject": string;
+                /**
+                 * 承認して次へ
+                 */
+                "approveNext": string;
+                /**
+                 * 変更の申請
+                 */
+                "changeRequests": string;
+                /**
+                 * :{name}: の{p}
+                 */
+                "changeTitle": ParameterizedString<"name" | "p">;
+                /**
+                 * さんが申請（
+                 */
+                "requestedOpen": string;
+                /**
+                 * 名前・カテゴリ・タグはそのまま
+                 */
+                "keepsMeta": string;
+                /**
+                 * 画像と利用条件が新しくなります
+                 */
+                "updatesImage": string;
+                /**
+                 * 現在の :{name}:
+                 */
+                "currentAlt": ParameterizedString<"name">;
+                /**
+                 * 現在
+                 */
+                "current": string;
+                /**
+                 * 新しい :{name}:
+                 */
+                "newAlt": ParameterizedString<"name">;
+                /**
+                 * 新しい画像
+                 */
+                "newImage": string;
+                /**
+                 * 削除
+                 */
+                "deleted": string;
+                /**
+                 * 理由
+                 */
+                "reason": string;
+                /**
+                 * 取り下げには不要
+                 */
+                "notNeededForWithdraw": string;
+                /**
+                 * 新しい画像と利用条件を確認
+                 */
+                "checkNewImage": string;
+                /**
+                 * 削除されることを確認
+                 */
+                "checkDeleted": string;
+                /**
+                 * 承認する
+                 */
+                "approve": string;
+                /**
+                 * ）・
+                 */
+                "requestedClose": string;
+            };
+            "_ownEmoji": {
+                /**
+                 * 申請する
+                 */
+                "request": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 絵文字を申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * 申請の集計
+                 */
+                "requestSummary": string;
+                /**
+                 * 申請の一覧
+                 */
+                "requests": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * {label} {p}件
+                 */
+                "tabLabel": ParameterizedString<"label" | "p">;
+                /**
+                 * 絵文字の名前で検索
+                 */
+                "searchEmojiName": string;
+                /**
+                 * 絵文字の名前
+                 */
+                "emojiName": string;
+                /**
+                 * {p} 登録
+                 */
+                "registeredOn": ParameterizedString<"p">;
+                /**
+                 * :{p}: の操作
+                 */
+                "actionsFor": ParameterizedString<"p">;
+                /**
+                 * 申請の詳細
+                 */
+                "requestDetails": string;
+                /**
+                 * 一覧に戻る
+                 */
+                "backList": string;
+                /**
+                 * 申請を選ぶと、ここに詳細が表示されます
+                 */
+                "chooseHint": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 進捗
+                 */
+                "progress": string;
+                /**
+                 * モデレーター
+                 */
+                "moderator": string;
+                /**
+                 * 修正して再申請できます
+                 */
+                "canResubmit": string;
+                /**
+                 * 申請枠を使いません・1件につき1回まで
+                 */
+                "resubmitNote": string;
+                /**
+                 * 修正して再申請
+                 */
+                "fixResubmit": string;
+                /**
+                 * 再申請は済んでいます
+                 */
+                "alreadyResubmitted": string;
+                /**
+                 * 再度申請する場合は、新しい申請として申請枠を使います
+                 */
+                "resubmitUsedNote": string;
+                /**
+                 * 新しく申請
+                 */
+                "newRequest": string;
+                /**
+                 * カテゴリとタグ
+                 */
+                "categoryTags": string;
+                /**
+                 * カテゴリなし
+                 */
+                "noCategory": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * 未記入
+                 */
+                "notFilled": string;
+                /**
+                 * 公開範囲
+                 */
+                "visibility": string;
+                /**
+                 * このサーバーのみ
+                 */
+                "serverOnly": string;
+                /**
+                 * 連合あり
+                 */
+                "federated": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * 利用規約
+                 */
+                "termsUse": string;
+                /**
+                 * 確認待ち
+                 */
+                "awaitingReview": string;
+                /**
+                 * 登録済み
+                 */
+                "registered": string;
+                /**
+                 * 見送り
+                 */
+                "declined": string;
+                /**
+                 * 登録先の絵文字が見つかりません
+                 */
+                "missing": string;
+                /**
+                 * 取り下げを保留中
+                 */
+                "withdrawHeld": string;
+                /**
+                 * 取り下げを確認中
+                 */
+                "withdrawPending": string;
+                /**
+                 * 画像の更新を保留中
+                 */
+                "imageUpdateHeld": string;
+                /**
+                 * 画像の更新を確認中
+                 */
+                "imageUpdatePending": string;
+            };
+            "_emojiImport": {
+                /**
+                 * 取り込み
+                 */
+                "import": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * {label} {count}件
+                 */
+                "tabLabel": ParameterizedString<"label" | "count">;
+                /**
+                 * 名前・タグ・出典で探す
+                 */
+                "searchLabel": string;
+                /**
+                 * 名前・タグ・出典
+                 */
+                "searchPlaceholder": string;
+                /**
+                 * 画像の背景
+                 */
+                "imageBackground": string;
+                /**
+                 * 取り込む絵文字
+                 */
+                "emojiImport": string;
+                /**
+                 * 表示中をすべて選ぶ
+                 */
+                "selectAllShown": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * {p}をまとめて設定
+                 */
+                "setColumnForAll": ParameterizedString<"p">;
+                /**
+                 * :{name}: を選ぶ
+                 */
+                "selectName": ParameterizedString<"name">;
+                /**
+                 * 出典なし
+                 */
+                "noSource": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * このサーバーのみで使用
+                 */
+                "localOnly": string;
+                /**
+                 * 画像
+                 */
+                "image": string;
+                /**
+                 * まとめて設定
+                 */
+                "setForAll": string;
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "licenseLabel": string;
+                /**
+                 * ありません
+                 */
+                "none": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * 選んだ絵文字
+                 */
+                "selectedEmoji": string;
+                /**
+                 * 件
+                 */
+                "selectedUnit": string;
+                /**
+                 * 取り込む
+                 */
+                "importAction": string;
+                /**
+                 * 外す
+                 */
+                "exclude": string;
+                /**
+                 * 選択を解除
+                 */
+                "clearSelection": string;
+                /**
+                 * 選んだ行
+                 */
+                "selectedRow": string;
+                /**
+                 * 取り込み中
+                 */
+                "importing": string;
+                /**
+                 * 新規
+                 */
+                "new": string;
+                /**
+                 * 上書き
+                 */
+                "overwrite": string;
+                /**
+                 * 直す {badCount}
+                 */
+                "toFix": ParameterizedString<"badCount">;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * {readyCount}件を取り込む
+                 */
+                "importCount": ParameterizedString<"readyCount">;
+                /**
+                 * 取り込まない
+                 */
+                "notImported": string;
+                /**
+                 * 直すところ {badCount}件
+                 */
+                "toFixCount": ParameterizedString<"badCount">;
+                /**
+                 * 1件の内容
+                 */
+                "oneItem": string;
+                /**
+                 * 決定
+                 */
+                "done": string;
+                /**
+                 * 両方
+                 */
+                "both": string;
+                /**
+                 * 明るい背景
+                 */
+                "lightBackground": string;
+                /**
+                 * 暗い背景
+                 */
+                "darkBackground": string;
+            };
+            "_issueDetail": {
+                /**
+                 * イシューの詳細
+                 */
+                "issueDetails": string;
+                /**
+                 * 一覧に戻る
+                 */
+                "backList": string;
+                /**
+                 * イシューを選ぶと、ここに詳細が表示されます
+                 */
+                "chooseHint": string;
+                /**
+                 * 固定
+                 */
+                "pinned": string;
+                /**
+                 * 題名をコピー
+                 */
+                "copyTitle": string;
+                /**
+                 * 全画面で表示
+                 */
+                "showFullScreen": string;
+                /**
+                 * 担当
+                 */
+                "assignee": string;
+                /**
+                 * ほか{p}人
+                 */
+                "moreModerators": ParameterizedString<"p">;
+                /**
+                 * いいね
+                 */
+                "like": string;
+                /**
+                 * 参加者 {participantsCount}人
+                 */
+                "participants": ParameterizedString<"participantsCount">;
+                /**
+                 * モデレーター操作
+                 */
+                "moderatorActions": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * 優先度
+                 */
+                "priority": string;
+                /**
+                 * 優先度 {label}
+                 */
+                "priorityLabel": ParameterizedString<"label">;
+                /**
+                 * 担当する
+                 */
+                "assignMe": string;
+                /**
+                 * 固定を外す
+                 */
+                "unpin": string;
+                /**
+                 * 受付を再開
+                 */
+                "reopen": string;
+                /**
+                 * 受付を終了
+                 */
+                "closeIssue": string;
+                /**
+                 * 管理画面で開く
+                 */
+                "openAdminScreen": string;
+                /**
+                 * コメント
+                 */
+                "comments": string;
+                /**
+                 * モデレーター
+                 */
+                "moderator": string;
+                /**
+                 * 重要
+                 */
+                "important": string;
+                /**
+                 * 質問
+                 */
+                "question": string;
+                /**
+                 * コメントの操作
+                 */
+                "commentActions": string;
+                /**
+                 * {emoji} {count}件
+                 */
+                "reactionCount": ParameterizedString<"emoji" | "count">;
+                /**
+                 * リアクション
+                 */
+                "reaction": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * 受付終了
+                 */
+                "closed": string;
+                /**
+                 * 返信をキャンセル
+                 */
+                "cancelReply": string;
+                /**
+                 * 画像{p}を削除
+                 */
+                "removeImage": ParameterizedString<"p">;
+                /**
+                 * プレビュー
+                 */
+                "preview": string;
+                /**
+                 * コメントを入力
+                 */
+                "writeComment": string;
+                /**
+                 * {p} へ返信
+                 */
+                "replyTo": ParameterizedString<"p">;
+                /**
+                 * 絵文字を挿入
+                 */
+                "insertEmoji": string;
+                /**
+                 * 画像を添付
+                 */
+                "attachImage": string;
+                /**
+                 * 送信
+                 */
+                "send": string;
+                /**
+                 * {user} へ返信
+                 */
+                "replyingTo": ParameterizedString<"user">;
+            };
+            "_emojiChange": {
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 審査をお待ちください
+                 */
+                "waitReview": string;
+                /**
+                 * 新しい画像を選び直す
+                 */
+                "chooseNewImageAgain": string;
+                /**
+                 * 新しい画像を選択
+                 */
+                "chooseNewImage": string;
+                /**
+                 * 理由
+                 */
+                "reason": string;
+                /**
+                 * 必須
+                 */
+                "required": string;
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "licenseLabel": string;
+                /**
+                 * 利用規約の設定を読み込めませんでした
+                 */
+                "termsLoadFailed": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 利用規約を開く
+                 */
+                "openTermsUse": string;
+                /**
+                 * 利用規約に同意する
+                 */
+                "agreeTerms": string;
+                /**
+                 * 対象
+                 */
+                "target": string;
+                /**
+                 * なし
+                 */
+                "none": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * キャンセル
+                 */
+                "cancel": string;
+                /**
+                 * 取り消す
+                 */
+                "cancelIt": string;
+                /**
+                 * 確認へ
+                 */
+                "toConfirm": string;
+                /**
+                 * 申請する
+                 */
+                "submit": string;
+                /**
+                 * 画像を更新
+                 */
+                "updateImage": string;
+                /**
+                 * 名前・カテゴリ・タグはそのまま
+                 */
+                "keepsMeta": string;
+                /**
+                 * 申請枠は使いません
+                 */
+                "noQuota": string;
+                /**
+                 * 新しい画像の権利と利用条件を確認
+                 */
+                "ackUpdate": string;
+                /**
+                 * 画像の更新を申請しました
+                 */
+                "doneUpdate": string;
+                /**
+                 * 取り下げを申請
+                 */
+                "requestWithdrawal": string;
+                /**
+                 * 承認されると、この絵文字は削除されます
+                 */
+                "withdrawDeleted": string;
+                /**
+                 * 過去のノートやリアクションの表示も変わります
+                 */
+                "withdrawPast": string;
+                /**
+                 * 申請枠は増えません
+                 */
+                "withdrawNoQuota": string;
+                /**
+                 * 削除されることを確認
+                 */
+                "ackWithdraw": string;
+                /**
+                 * 取り下げを申請しました
+                 */
+                "doneWithdraw": string;
+                /**
+                 * 申請を取り消す
+                 */
+                "cancelRequest": string;
+                /**
+                 * 取り消した記録は残ります
+                 */
+                "cancelRecord": string;
+                /**
+                 * 申請枠は戻りません
+                 */
+                "cancelNoQuota": string;
+                /**
+                 * 申請を取り消しました
+                 */
+                "doneCancel": string;
+            };
+            "_portalData": {
+                /**
+                 * 使えるのは半角の英数字と _ です
+                 */
+                "nameInvalid": string;
+                /**
+                 * 名前が長すぎます
+                 */
+                "nameTooLong": string;
+                /**
+                 * 同じ名前の絵文字があります
+                 */
+                "nameTaken": string;
+                /**
+                 * {license}（{host} より）
+                 */
+                "licenseFrom": ParameterizedString<"license" | "host">;
+                /**
+                 * 出典なし
+                 */
+                "noSource": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * このサーバーのみ
+                 */
+                "serverOnly": string;
+                /**
+                 * ロール限定
+                 */
+                "roleLimited": string;
+                /**
+                 * 追加が新しい順
+                 */
+                "sortNew": string;
+                /**
+                 * 更新が新しい順
+                 */
+                "sortUpdated": string;
+                /**
+                 * 名前順
+                 */
+                "sortName": string;
+                /**
+                 * カテゴリ順
+                 */
+                "sortCategory": string;
+                /**
+                 * 出典順
+                 */
+                "sortLicense": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * この1週間
+                 */
+                "pastWeek": string;
+                /**
+                 * この1か月
+                 */
+                "pastMonth": string;
+                /**
+                 * それより前
+                 */
+                "older": string;
+                /**
+                 * 不明
+                 */
+                "unknown": string;
+                /**
+                 * 使えない形式の画像です
+                 */
+                "unsupportedType": string;
+                /**
+                 * 画像が大きすぎます
+                 */
+                "tooLarge": string;
+                /**
+                 * 画像が見つかりません
+                 */
+                "notFound": string;
+                /**
+                 * この絵文字はもうありません
+                 */
+                "noSuchEmoji": string;
+                /**
+                 * 画像を取得できませんでした
+                 */
+                "downloadFailed": string;
+                /**
+                 * ZIP を読めませんでした
+                 */
+                "invalidZip": string;
+                /**
+                 * ZIP の中身が多すぎます（500件まで）
+                 */
+                "tooManyEntries": string;
+                /**
+                 * ZIP に画像がありません
+                 */
+                "noImage": string;
+                /**
+                 * ZIP をもう一度選んでください
+                 */
+                "zipExpired": string;
+                /**
+                 * カスタム絵文字の管理の権限がありません
+                 */
+                "permissionDenied": string;
+                /**
+                 * 時間をおいて、もう一度試してください
+                 */
+                "rateLimited": string;
+                /**
+                 * うまくいきませんでした
+                 */
+                "failed": string;
+            };
+            "_issueDetailMobile": {
+                /**
+                 * 固定
+                 */
+                "pinned": string;
+                /**
+                 * 担当
+                 */
+                "assignee": string;
+                /**
+                 * ほか{p}人
+                 */
+                "moreModerators": ParameterizedString<"p">;
+                /**
+                 * いいね
+                 */
+                "like": string;
+                /**
+                 * コメント
+                 */
+                "comments": string;
+                /**
+                 * モデレーター
+                 */
+                "moderator": string;
+                /**
+                 * 重要
+                 */
+                "important": string;
+                /**
+                 * 質問
+                 */
+                "question": string;
+                /**
+                 * コメントの操作
+                 */
+                "commentActions": string;
+                /**
+                 * {emoji} {count}件
+                 */
+                "reactionCount": ParameterizedString<"emoji" | "count">;
+                /**
+                 * リアクション
+                 */
+                "reaction": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * 受付終了
+                 */
+                "closed": string;
+                /**
+                 * 返信をキャンセル
+                 */
+                "cancelReply": string;
+                /**
+                 * 画像{p}を削除
+                 */
+                "removeImage": ParameterizedString<"p">;
+                /**
+                 * プレビュー
+                 */
+                "preview": string;
+                /**
+                 * コメントを入力
+                 */
+                "writeComment": string;
+                /**
+                 * {p} へ返信
+                 */
+                "replyTo": ParameterizedString<"p">;
+                /**
+                 * 絵文字を挿入
+                 */
+                "insertEmoji": string;
+                /**
+                 * 画像を添付
+                 */
+                "attachImage": string;
+                /**
+                 * 送信
+                 */
+                "send": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * 優先度
+                 */
+                "priority": string;
+                /**
+                 * 固定を外す
+                 */
+                "unpin": string;
+                /**
+                 * 受付を再開
+                 */
+                "reopen": string;
+                /**
+                 * 受付を終了
+                 */
+                "closeIssue": string;
+                /**
+                 * 担当する
+                 */
+                "assignMe": string;
+                /**
+                 * 管理画面で開く
+                 */
+                "openAdminScreen": string;
+                /**
+                 * {user} へ返信
+                 */
+                "replyingTo": ParameterizedString<"user">;
+            };
+            "_portalActions": {
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * カテゴリなし
+                 */
+                "noCategory": string;
+                /**
+                 * 保存できませんでした
+                 */
+                "couldNotSave": string;
+                /**
+                 * :{name}: を更新
+                 */
+                "logUpdated": ParameterizedString<"name">;
+                /**
+                 * :{name}: を保存しました
+                 */
+                "savedOne": ParameterizedString<"name">;
+                /**
+                 * {done}件を保存しました
+                 */
+                "savedMany": ParameterizedString<"done">;
+                /**
+                 * {p}件を保存できませんでした
+                 */
+                "saveFailedCount": ParameterizedString<"p">;
+                /**
+                 * {idsCount}件をまとめて変更しました
+                 */
+                "bulkChanged": ParameterizedString<"idsCount">;
+                /**
+                 * まとめて変更できませんでした
+                 */
+                "bulkFailed": string;
+                /**
+                 * {idsCount}件をまとめて変更
+                 */
+                "logBulk": ParameterizedString<"idsCount">;
+                /**
+                 * :{name}: を削除しました
+                 */
+                "deletedOne": ParameterizedString<"name">;
+                /**
+                 * {idsCount}件を削除しました
+                 */
+                "deletedMany": ParameterizedString<"idsCount">;
+                /**
+                 * 削除できませんでした
+                 */
+                "couldNotDelete": string;
+                /**
+                 * :{name}: を削除
+                 */
+                "logDeleteOne": ParameterizedString<"name">;
+                /**
+                 * {idsCount}件を削除
+                 */
+                "logDeleteMany": ParameterizedString<"idsCount">;
+                /**
+                 * :{name}: の画像を差し替えました
+                 */
+                "replaced": ParameterizedString<"name">;
+                /**
+                 * 画像を差し替えられませんでした
+                 */
+                "couldNotReplaceImage": string;
+                /**
+                 * :{name}: の画像を差し替え
+                 */
+                "logReplace": ParameterizedString<"name">;
+                /**
+                 * 書き出しを始めました。終わったら通知でお知らせします
+                 */
+                "exportStarted": string;
+                /**
+                 * 書き出しを始められませんでした
+                 */
+                "exportFailed": string;
+                /**
+                 * :{name}: を追加しました
+                 */
+                "added": ParameterizedString<"name">;
+                /**
+                 * 追加できませんでした
+                 */
+                "couldNotAdd": string;
+                /**
+                 * :{name}: をリモートから追加
+                 */
+                "logAddRemote": ParameterizedString<"name">;
+                /**
+                 * この画面
+                 */
+                "screen": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * {label} を追加
+                 */
+                "logAdd": ParameterizedString<"label">;
+                /**
+                 * {label} を削除
+                 */
+                "logDelete": ParameterizedString<"label">;
+                /**
+                 * {label} を更新
+                 */
+                "logUpdate": ParameterizedString<"label">;
+            };
+            "_emojiReviewAdd": {
+                /**
+                 * 申請の一覧
+                 */
+                "requests": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * 申請を検索
+                 */
+                "searchRequests": string;
+                /**
+                 * 名前・タグ
+                 */
+                "nameTag": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "couldNotLoad": string;
+                /**
+                 * ありません
+                 */
+                "none": string;
+                /**
+                 * 再申請
+                 */
+                "resubmitted": string;
+                /**
+                 * さらに表示
+                 */
+                "showMore": string;
+                /**
+                 * 審査の結果
+                 */
+                "reviewResults": string;
+                /**
+                 * 確認待ちはありません
+                 */
+                "nothingWaiting": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * プレビュー
+                 */
+                "preview": string;
+                /**
+                 * 前の申請
+                 */
+                "previousRequest": string;
+                /**
+                 * 次の申請
+                 */
+                "nextRequest": string;
+                /**
+                 * 確認待ち
+                 */
+                "awaitingReview": string;
+                /**
+                 * :{name}: を確認
+                 */
+                "reviewName": ParameterizedString<"name">;
+                /**
+                 * 他サーバー
+                 */
+                "otherServer": string;
+                /**
+                 * 自分の画像
+                 */
+                "ownImage": string;
+                /**
+                 * 元の画像
+                 */
+                "originalImage": string;
+                /**
+                 * 利用規約を開く
+                 */
+                "openTermsUse": string;
+                /**
+                 * 登録内容
+                 */
+                "submittedDetails": string;
+                /**
+                 * 処理済み
+                 */
+                "processed": string;
+                /**
+                 * コメント
+                 */
+                "comment": string;
+                /**
+                 * 保留・リジェクトの理由
+                 */
+                "commentPlaceholder": string;
+                /**
+                 * 保留
+                 */
+                "hold": string;
+                /**
+                 * リジェクト
+                 */
+                "reject": string;
+                /**
+                 * 承認して次へ
+                 */
+                "approveNext": string;
+            };
+            "_importData": {
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 新規
+                 */
+                "new": string;
+                /**
+                 * 同じ名前
+                 */
+                "sameName": string;
+                /**
+                 * 直すところ
+                 */
+                "toFix": string;
+                /**
+                 * 出典なし
+                 */
+                "noSource": string;
+                /**
+                 * 取り込まない
+                 */
+                "notImported": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * サーバーのみ
+                 */
+                "serverOnly": string;
+                /**
+                 * ロール
+                 */
+                "roles": string;
+                /**
+                 * 大きすぎます
+                 */
+                "tooLarge": string;
+                /**
+                 * ZIP が大きすぎます
+                 */
+                "zipTooBig": string;
+                /**
+                 * ZIP を読めませんでした
+                 */
+                "invalidZip": string;
+                /**
+                 * リモート {emojisCount}件
+                 */
+                "remoteLabel": ParameterizedString<"emojisCount">;
+                /**
+                 * 画像 {filesCount}枚
+                 */
+                "filesLabel": ParameterizedString<"filesCount">;
+                /**
+                 * 今の絵文字を読み込めませんでした。もう一度「上書きする」を選んでください
+                 */
+                "loadCurrentFailed": string;
+                /**
+                 * 画像ではない
+                 */
+                "notImage": string;
+                /**
+                 * 名前を直す
+                 */
+                "fixName": string;
+                /**
+                 * 半角の英数字と _ だけ使えます
+                 */
+                "nameRule": string;
+                /**
+                 * 名前の重なり
+                 */
+                "duplicateName": string;
+                /**
+                 * 同じ名前がもう1つあります
+                 */
+                "duplicateInImport": string;
+                /**
+                 * 上書き
+                 */
+                "overwrite": string;
+                /**
+                 * 同じ名前の絵文字があります
+                 */
+                "nameTaken": string;
+                /**
+                 * {targetCount}件の{p}をまとめて設定しました
+                 */
+                "bulkSet": ParameterizedString<"targetCount" | "p">;
+                /**
+                 * 追加できませんでした
+                 */
+                "couldNotAdd": string;
+            };
+            "_mobilePager": {
+                /**
+                 * {label}表示件数
+                 */
+                "perPage": ParameterizedString<"label">;
+                /**
+                 * {item}件
+                 */
+                "perPageItem": ParameterizedString<"item">;
+                /**
+                 * {label}ページ
+                 */
+                "pages": ParameterizedString<"label">;
+                /**
+                 * 前のページ
+                 */
+                "previousPage": string;
+                /**
+                 * {pages}ページ中 {p}ページ目
+                 */
+                "pageOf": ParameterizedString<"pages" | "p">;
+                /**
+                 * 次のページ
+                 */
+                "nextPage": string;
+            };
+            "_mobileIssues": {
+                /**
+                 * やれること
+                 */
+                "canDo": string;
+                /**
+                 * やったこと
+                 */
+                "done": string;
+                /**
+                 * 新しい返信 {p}
+                 */
+                "newReplies": ParameterizedString<"p">;
+                /**
+                 * やったことの
+                 */
+                "pagerLabel": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * {label} {p}件
+                 */
+                "tabLabel": ParameterizedString<"label" | "p">;
+                /**
+                 * 並べ替え（{label}）
+                 */
+                "sortWith": ParameterizedString<"label">;
+                /**
+                 * カテゴリ（{p}）
+                 */
+                "categoryWith": ParameterizedString<"p">;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * 「担当未定」の絞り込みを外す
+                 */
+                "clearUnassigned": string;
+                /**
+                 * 担当未定
+                 */
+                "unassigned": string;
+                /**
+                 * 固定
+                 */
+                "pinned": string;
+                /**
+                 * コメント
+                 */
+                "comments": string;
+                /**
+                 * いいね
+                 */
+                "likes": string;
+                /**
+                 * 軌跡
+                 */
+                "history": string;
+                /**
+                 * 件
+                 */
+                "countUnit": string;
+                /**
+                 * 終了も表示
+                 */
+                "showClosed": string;
+                /**
+                 * {total}件を表示
+                 */
+                "showTotal": ParameterizedString<"total">;
+                /**
+                 * 並べ替え
+                 */
+                "sort": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * イシューを作成
+                 */
+                "createIssue": string;
+                /**
+                 * イシューを見る
+                 */
+                "viewIssues": string;
+                /**
+                 * ロードマップを確認
+                 */
+                "checkRoadmap": string;
+                /**
+                 * ベータ機能を試用
+                 */
+                "tryBetaFeatures": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "couldNotLoad": string;
+            };
+            "_emojiStepImage": {
+                /**
+                 * 今週の申請枠を使い切りました
+                 */
+                "quotaUsed": string;
+                /**
+                 * 。{p} に1件分が復活します
+                 */
+                "quotaReset": ParameterizedString<"p">;
+                /**
+                 * 画像の取得元
+                 */
+                "imageSource": string;
+                /**
+                 * 自分の画像
+                 */
+                "ownImage": string;
+                /**
+                 * 他サーバー
+                 */
+                "otherServer": string;
+                /**
+                 * 他サーバーの絵文字
+                 */
+                "remoteEmoji": string;
+                /**
+                 * 要ロール
+                 */
+                "roleRequired": string;
+                /**
+                 * ZIP でまとめて
+                 */
+                "zipBulk": string;
+                /**
+                 * ここにドロップ
+                 */
+                "dropHere": string;
+                /**
+                 * アップロードしています
+                 */
+                "uploading": string;
+                /**
+                 * 画像をアップロード
+                 */
+                "uploadImage": string;
+                /**
+                 * ドライブから選択
+                 */
+                "chooseFromDrive": string;
+                /**
+                 * 2枚以上は表でまとめて確認
+                 */
+                "multiInTable": string;
+                /**
+                 * 前回の画像
+                 */
+                "previousImage": string;
+                /**
+                 * 画像を変更
+                 */
+                "changeImage": string;
+                /**
+                 * 検索結果
+                 */
+                "searchResults": string;
+                /**
+                 * 検索を閉じる
+                 */
+                "closeSearch": string;
+                /**
+                 * 検索
+                 */
+                "search": string;
+                /**
+                 * 絵文字の名前
+                 */
+                "emojiName": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * サーバー
+                 */
+                "server": string;
+                /**
+                 * この条件で検索
+                 */
+                "searchTheseConditions": string;
+                /**
+                 * 検索しています
+                 */
+                "searching": string;
+                /**
+                 * 見つかりませんでした
+                 */
+                "nothingFound": string;
+                /**
+                 * 前のページ
+                 */
+                "previousPage": string;
+                /**
+                 * 次のページ
+                 */
+                "nextPage": string;
+            };
+            "_emojiReviewChange": {
+                /**
+                 * 変更の申請の一覧
+                 */
+                "changeRequests": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "couldNotLoad": string;
+                /**
+                 * ありません
+                 */
+                "none": string;
+                /**
+                 * さらに表示
+                 */
+                "showMore": string;
+                /**
+                 * 変更の申請の確認
+                 */
+                "reviewChangeRequest": string;
+                /**
+                 * 確認待ちはありません
+                 */
+                "nothingWaiting": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 現在
+                 */
+                "current": string;
+                /**
+                 * 現在の :{name}:
+                 */
+                "currentAlt": ParameterizedString<"name">;
+                /**
+                 * 新しい画像
+                 */
+                "newImage": string;
+                /**
+                 * 承認後
+                 */
+                "afterApproval": string;
+                /**
+                 * 新しい :{name}:
+                 */
+                "newAlt": ParameterizedString<"name">;
+                /**
+                 * 削除
+                 */
+                "deleted": string;
+                /**
+                 * 出典の記載なし
+                 */
+                "noSourceGiven": string;
+                /**
+                 * 取り下げには不要
+                 */
+                "notNeededForWithdraw": string;
+                /**
+                 * 利用規約を開く
+                 */
+                "openTermsUse": string;
+                /**
+                 * コメント
+                 */
+                "comment": string;
+                /**
+                 * 保留・リジェクトの理由
+                 */
+                "commentPlaceholder": string;
+                /**
+                 * 新しい画像と利用条件を確認
+                 */
+                "checkNewImage": string;
+                /**
+                 * 削除されることを確認
+                 */
+                "checkDeleted": string;
+                /**
+                 * 保留
+                 */
+                "hold": string;
+                /**
+                 * リジェクト
+                 */
+                "reject": string;
+                /**
+                 * 承認
+                 */
+                "approve": string;
+                /**
+                 * 履歴
+                 */
+                "history": string;
+                /**
+                 * 申請
+                 */
+                "requested": string;
+            };
+            "_ownEmojiData": {
+                /**
+                 * 保留中
+                 */
+                "held": string;
+                /**
+                 * 確認中
+                 */
+                "reviewing": string;
+                /**
+                 * 確認待ち
+                 */
+                "awaiting": string;
+                /**
+                 * 登録済み
+                 */
+                "added": string;
+                /**
+                 * リジェクト
+                 */
+                "rejected": string;
+                /**
+                 * 取り下げ済み
+                 */
+                "withdrawn": string;
+                /**
+                 * 見つかりません
+                 */
+                "missing": string;
+                /**
+                 * 取り消し済み
+                 */
+                "cancelled": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 画像を更新
+                 */
+                "updateImage": string;
+                /**
+                 * 取り下げを申請
+                 */
+                "requestWithdrawal": string;
+                /**
+                 * 申請を取り消す
+                 */
+                "cancelRequest": string;
+                /**
+                 * 修正して再申請
+                 */
+                "editResubmit": string;
+                /**
+                 * 変更の履歴
+                 */
+                "changeHistory": string;
+                /**
+                 * 保留
+                 */
+                "holdStep": string;
+                /**
+                 * 取り消し
+                 */
+                "cancelStep": string;
+                /**
+                 * 確認
+                 */
+                "reviewStep": string;
+                /**
+                 * 登録
+                 */
+                "addStep": string;
+                /**
+                 * 申請
+                 */
+                "requestStep": string;
+                /**
+                 * 同意済み {p}
+                 */
+                "agreedAt": ParameterizedString<"p">;
+                /**
+                 * 申請時は規約URLが未設定
+                 */
+                "noTermsUrl": string;
+                /**
+                 * 同意の記録なし
+                 */
+                "noAgreement": string;
+            };
+            "_homeData": {
+                /**
+                 * {label} {count}件
+                 */
+                "partCount": ParameterizedString<"label" | "count">;
+                /**
+                 * {restLabel} {rest}件
+                 */
+                "restCount": ParameterizedString<"restLabel" | "rest">;
+                /**
+                 * {totalLabel} {total}件のうち、{named}
+                 */
+                "barLabel": ParameterizedString<"totalLabel" | "total" | "named">;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * 申請
+                 */
+                "requested": string;
+                /**
+                 * 承認
+                 */
+                "approved": string;
+                /**
+                 * リジェクト
+                 */
+                "rejected": string;
+                /**
+                 * 審査中など
+                 */
+                "inReviewEtc": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * 作成
+                 */
+                "created": string;
+                /**
+                 * 解決済み
+                 */
+                "resolved": string;
+                /**
+                 * 未解決
+                 */
+                "unresolved": string;
+                /**
+                 * そのほか
+                 */
+                "other": string;
+                /**
+                 * モデレーターから質問
+                 */
+                "modQuestion": string;
+                /**
+                 * #{number} にモデレーターから質問
+                 */
+                "modQuestionOn": ParameterizedString<"number">;
+                /**
+                 * 回答
+                 */
+                "answer": string;
+                /**
+                 * :{p}: が保留になりました
+                 */
+                "emojiHeld": ParameterizedString<"p">;
+                /**
+                 * 理由は書かれていません
+                 */
+                "noReason": string;
+                /**
+                 * 確認
+                 */
+                "check": string;
+                /**
+                 * #{number} に新しい返信 {count}件
+                 */
+                "newReplies": ParameterizedString<"number" | "count">;
+                /**
+                 * 絵文字の審査 {pending}件
+                 */
+                "emojiReviews": ParameterizedString<"pending">;
+                /**
+                 * 画像の更新・取り下げ {pendingChangesCount}件
+                 */
+                "changeReviews": ParameterizedString<"pendingChangesCount">;
+                /**
+                 * 新しい絵文字
+                 */
+                "newEmoji": string;
+                /**
+                 * 審査
+                 */
+                "review": string;
+                /**
+                 * 担当未定のイシュー {count}件
+                 */
+                "unassignedIssues": ParameterizedString<"count">;
+                /**
+                 * ・
+                 */
+                "listSeparator": string;
+            };
+            "_lookIssues": {
+                /**
+                 * イシューの一覧
+                 */
+                "issueList": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * {label} {p}件
+                 */
+                "tabCount": ParameterizedString<"label" | "p">;
+                /**
+                 * 「担当未定」の絞り込みを外す
+                 */
+                "clearUnassigned": string;
+                /**
+                 * 担当未定
+                 */
+                "unassigned": string;
+                /**
+                 * イシューを検索
+                 */
+                "searchIssues": string;
+                /**
+                 * タイトル・本文・#番号
+                 */
+                "searchPlaceholder": string;
+                /**
+                 * 並べ替え（{label}）
+                 */
+                "sortWith": ParameterizedString<"label">;
+                /**
+                 * 並べ替え
+                 */
+                "sort": string;
+                /**
+                 * カテゴリ（{p}）
+                 */
+                "categoryWith": ParameterizedString<"p">;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * 終了も表示
+                 */
+                "showClosedToo": string;
+                /**
+                 * 作成者（{authorLabel}）
+                 */
+                "authorWith": ParameterizedString<"authorLabel">;
+                /**
+                 * 作成者
+                 */
+                "author": string;
+                /**
+                 * すべてのユーザー
+                 */
+                "allUsers": string;
+                /**
+                 * 自分
+                 */
+                "me": string;
+                /**
+                 * ユーザーを指定
+                 */
+                "chooseUser": string;
+                /**
+                 * 固定
+                 */
+                "pinned": string;
+                /**
+                 * コメント
+                 */
+                "comments": string;
+                /**
+                 * いいね
+                 */
+                "likes": string;
+                /**
+                 * 前のページ
+                 */
+                "previousPage": string;
+                /**
+                 * 次のページ
+                 */
+                "nextPage": string;
+                /**
+                 * 1ページの件数
+                 */
+                "itemsPerPage": string;
+                /**
+                 * {size}件
+                 */
+                "sizeOption": ParameterizedString<"size">;
+                /**
+                 * すべてのカテゴリ
+                 */
+                "allCategories": string;
+            };
+            "_activity": {
+                /**
+                 * 絵文字の申請
+                 */
+                "emojiRequest": string;
+                /**
+                 * 誰か
+                 */
+                "someone": string;
+                /**
+                 *  ほか{p}人が{p2}にコメント
+                 */
+                "commentedMany": ParameterizedString<"p" | "p2">;
+                /**
+                 *  が{p}に{count}件コメント
+                 */
+                "commentedCount": ParameterizedString<"p" | "count">;
+                /**
+                 *  が{p}にコメント
+                 */
+                "commented": ParameterizedString<"p">;
+                /**
+                 *  が{p}で質問
+                 */
+                "asked": ParameterizedString<"p">;
+                /**
+                 *  が{p}であなたをメンション
+                 */
+                "mentioned": ParameterizedString<"p">;
+                /**
+                 *  があなたのコメントにリアクション
+                 */
+                "reacted": string;
+                /**
+                 *  にいいねが{count}件
+                 */
+                "liked": ParameterizedString<"count">;
+                /**
+                 *  の状態が「{p}」に変更
+                 */
+                "statusChanged": ParameterizedString<"p">;
+                /**
+                 * 変更
+                 */
+                "changed": string;
+                /**
+                 *  が解決済みになりました
+                 */
+                "resolved": string;
+                /**
+                 *  が受付終了になりました
+                 */
+                "closed": string;
+                /**
+                 *  が再開されました
+                 */
+                "reopened": string;
+                /**
+                 *  の担当に設定されました
+                 */
+                "assigned": string;
+                /**
+                 * 新しいイシュー
+                 */
+                "newIssues": string;
+                /**
+                 *  が{count}件
+                 */
+                "groupCount": ParameterizedString<"count">;
+                /**
+                 *  が投稿されました
+                 */
+                "posted": string;
+                /**
+                 *  が絵文字を申請
+                 */
+                "requestedEmoji": string;
+                /**
+                 *  が登録されました
+                 */
+                "emojiAdded": string;
+                /**
+                 *  が見送りになりました
+                 */
+                "emojiDeclined": string;
+                /**
+                 *  が保留になりました
+                 */
+                "emojiHeld": string;
+                /**
+                 * イシュー
+                 */
+                "issueLead": string;
+                /**
+                 * イシュー
+                 */
+                "issueInline": string;
+                /**
+                 *  #{number}
+                 */
+                "issueRefInline": ParameterizedString<"number">;
+                /**
+                 * 絵文字の申請
+                 */
+                "emojiRequests": string;
+            };
+            "_adminExport": {
+                /**
+                 * 書き出す範囲
+                 */
+                "exportRange": string;
+                /**
+                 * 番号の範囲
+                 */
+                "numberRange": string;
+                /**
+                 * 番号（から）
+                 */
+                "numberFrom": string;
+                /**
+                 * 番号（まで）
+                 */
+                "number": string;
+                /**
+                 * 最新
+                 */
+                "latest": string;
+                /**
+                 * 作成日の範囲
+                 */
+                "creationDateRange": string;
+                /**
+                 * 作成日（から）
+                 */
+                "createdFrom": string;
+                /**
+                 * 作成日（まで）
+                 */
+                "created": string;
+                /**
+                 * 受付
+                 */
+                "accepting": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * 選んだ状態だけ
+                 */
+                "selectedStatusesOnly": string;
+                /**
+                 * すべての状態
+                 */
+                "allStatuses": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * 選んだカテゴリだけ
+                 */
+                "selectedCategoriesOnly": string;
+                /**
+                 * すべてのカテゴリ
+                 */
+                "allCategories": string;
+                /**
+                 * 含める内容
+                 */
+                "whatInclude": string;
+                /**
+                 * 最近の書き出し
+                 */
+                "recentExports": string;
+                /**
+                 * 件
+                 */
+                "unit": string;
+                /**
+                 * 書き出し
+                 */
+                "exportLabel": string;
+                /**
+                 * 該当するイシュー
+                 */
+                "matchingIssues": string;
+                /**
+                 * JSON（AIが読みやすい形）
+                 */
+                "jsonEasyAiRead": string;
+                /**
+                 * 書き出す
+                 */
+                "run": string;
+                /**
+                 * 1時間に10回まで
+                 */
+                "up10TimesHour": string;
+                /**
+                 * 該当
+                 */
+                "matching": string;
+                /**
+                 * JSONで書き出す
+                 */
+                "exportAsJson": string;
+            };
+            "_adminProjects": {
+                /**
+                 * プロジェクトの一覧
+                 */
+                "projectList": string;
+                /**
+                 * 新しいプロジェクト
+                 */
+                "newProject": string;
+                /**
+                 * プロジェクトを読み込めませんでした
+                 */
+                "couldNotLoadProjects": string;
+                /**
+                 * 名前のないプロジェクト
+                 */
+                "untitledProject": string;
+                /**
+                 * {p} ・ イシュー {p2}件
+                 */
+                "rowMeta": ParameterizedString<"p" | "p2">;
+                /**
+                 * 既定
+                 */
+                "default": string;
+                /**
+                 * 停止中
+                 */
+                "suspended": string;
+                /**
+                 * プロジェクトの設定
+                 */
+                "projectSettings": string;
+                /**
+                 * プロジェクトの一覧へ戻る
+                 */
+                "backProjectList": string;
+                /**
+                 * アイコンを選ぶ
+                 */
+                "chooseIcon": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * プロジェクトの名前
+                 */
+                "projectName": string;
+                /**
+                 * ジャンル
+                 */
+                "genre": string;
+                /**
+                 * SNS・暮らし など
+                 */
+                "genrePlaceholder": string;
+                /**
+                 * 説明
+                 */
+                "description": string;
+                /**
+                 * 色
+                 */
+                "color": string;
+                /**
+                 * 担当者を決められる人
+                 */
+                "whoCanAssign": string;
+                /**
+                 * 変えられるのは管理者だけです
+                 */
+                "adminOnly": string;
+                /**
+                 * 利用者には見せない（停止）
+                 */
+                "suspendLabel": string;
+                /**
+                 * 停止中は、作成者とモデレーターだけがプロジェクトとイシューを見られます
+                 */
+                "suspendHint": string;
+                /**
+                 * 既定のプロジェクトは削除できません
+                 */
+                "cantDeleteDefault": string;
+                /**
+                 * プロジェクトを削除
+                 */
+                "deleteProject": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * ジャンル未設定
+                 */
+                "noGenre": string;
+            };
+            "_emojiReviewData": {
+                /**
+                 * 新しい絵文字
+                 */
+                "newEmoji": string;
+                /**
+                 * 更新・取り下げ
+                 */
+                "changes": string;
+                /**
+                 * 審査一覧
+                 */
+                "log": string;
+                /**
+                 * 未処理
+                 */
+                "pending": string;
+                /**
+                 * 保留中
+                 */
+                "held": string;
+                /**
+                 * 承認済み
+                 */
+                "approved": string;
+                /**
+                 * リジェクト
+                 */
+                "rejected": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 取り消し
+                 */
+                "cancelled": string;
+                /**
+                 * 承認
+                 */
+                "approve": string;
+                /**
+                 * 保留
+                 */
+                "hold": string;
+                /**
+                 * 画像の更新
+                 */
+                "updateImage": string;
+                /**
+                 * 取り下げ
+                 */
+                "withdraw": string;
+                /**
+                 * 今週
+                 */
+                "week": string;
+                /**
+                 * 今月
+                 */
+                "month": string;
+                /**
+                 * すべての期間
+                 */
+                "allTime": string;
+                /**
+                 * 取り下げのため対象外
+                 */
+                "notApplicableWithdraw": string;
+                /**
+                 * 出典の記載なし
+                 */
+                "noSource": string;
+                /**
+                 * 申請
+                 */
+                "requested": string;
+                /**
+                 * 承認すると画像と利用条件が新しくなります
+                 */
+                "updateLine1": string;
+                /**
+                 * 名前・カテゴリ・タグはそのまま
+                 */
+                "updateLine2": string;
+                /**
+                 * 承認すると、この絵文字は削除されます
+                 */
+                "withdrawLine1": string;
+                /**
+                 * 過去のノートやリアクションの表示も変わります
+                 */
+                "withdrawLine2": string;
+            };
+            "_mobileEmoji": {
+                /**
+                 * やれること
+                 */
+                "whatCanDo": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 絵文字を申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * 今週の申請枠 {limit}件のうち{p}件を使用
+                 */
+                "quotaUsedOf": ParameterizedString<"limit" | "p">;
+                /**
+                 * あと{remaining}件
+                 */
+                "remaining": ParameterizedString<"remaining">;
+                /**
+                 * {quotaReset} 復活
+                 */
+                "quotaBack": ParameterizedString<"quotaReset">;
+                /**
+                 * カスタム絵文字ポータル
+                 */
+                "customEmojiPortal": string;
+                /**
+                 * 申請した絵文字を見る
+                 */
+                "seeEmojiRequested": string;
+                /**
+                 * 絵文字の審査
+                 */
+                "emojiReview": string;
+                /**
+                 * 絵文字の審査履歴
+                 */
+                "emojiReviewHistory": string;
+                /**
+                 * 今週 承認 {approved}・保留 {held}・リジェクト {rejected}
+                 */
+                "weekReviews": ParameterizedString<"approved" | "held" | "rejected">;
+                /**
+                 * やったこと
+                 */
+                "whatYouveDone": string;
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * {label} {p}件
+                 */
+                "tabCount": ParameterizedString<"label" | "p">;
+                /**
+                 * {p} 登録
+                 */
+                "addedOn": ParameterizedString<"p">;
+                /**
+                 * :{p}: の操作
+                 */
+                "actionsFor": ParameterizedString<"p">;
+                /**
+                 * やったことの
+                 */
+                "pagerLabel": string;
+                /**
+                 * 絵文字の操作
+                 */
+                "emojiActions": string;
+                /**
+                 * {label}（申請枠は無消費）
+                 */
+                "noQuotaUse": ParameterizedString<"label">;
+                /**
+                 * 利用できる操作はありません
+                 */
+                "noActionsAvailable": string;
+            };
+            "_emojiReviewLog": {
+                /**
+                 * 審査一覧
+                 */
+                "reviewLog": string;
+                /**
+                 * 結果
+                 */
+                "result": string;
+                /**
+                 * 種類
+                 */
+                "type": string;
+                /**
+                 * 期間
+                 */
+                "period": string;
+                /**
+                 * 審査一覧を検索
+                 */
+                "searchReviewLog": string;
+                /**
+                 * 名前・申請者・理由
+                 */
+                "searchPlaceholder": string;
+                /**
+                 * 検索を閉じる
+                 */
+                "closeSearch": string;
+                /**
+                 * 審査した人
+                 */
+                "reviewer": string;
+                /**
+                 * すべての審査者
+                 */
+                "allReviewers": string;
+                /**
+                 * 時刻
+                 */
+                "time": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * 申請者
+                 */
+                "requester": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "couldNotLoad": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 該当する審査はありません
+                 */
+                "noMatchingReviews": string;
+                /**
+                 * さらに表示（あと{p}件）
+                 */
+                "showMore": ParameterizedString<"p">;
+                /**
+                 * 審査の詳細
+                 */
+                "reviewDetails": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * すべての種類
+                 */
+                "allTypes": string;
+                /**
+                 * 不明
+                 */
+                "unknown": string;
+            };
+            "_createMenu": {
+                /**
+                 * 作成
+                 */
+                "create": string;
+                /**
+                 * HataFeed ・ 作成と移動
+                 */
+                "hatafeedCreateGo": string;
+                /**
+                 * 他のアプリ
+                 */
+                "otherApps": string;
+                /**
+                 * 不具合を報告
+                 */
+                "reportBug": string;
+                /**
+                 * 機能要望を送信
+                 */
+                "sendFeatureRequest": string;
+                /**
+                 * 取り入れ要望を送信
+                 */
+                "sendAdoptionRequest": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 絵文字を申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * カスタム絵文字
+                 */
+                "customEmoji": string;
+                /**
+                 * 申請した絵文字
+                 */
+                "emojiRequested": string;
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * 予定を追加
+                 */
+                "addPlan": string;
+                /**
+                 * 絵文字の審査
+                 */
+                "emojiReview": string;
+                /**
+                 * イシューの管理
+                 */
+                "manageIssues": string;
+                /**
+                 * 予定
+                 */
+                "event": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * 記録
+                 */
+                "record": string;
+                /**
+                 * 目標
+                 */
+                "goal": string;
+                /**
+                 * 積読
+                 */
+                "backlog": string;
+            };
+            "_adminFields": {
+                /**
+                 * 状態
+                 */
+                "status": string;
+                /**
+                 * 解決メモ
+                 */
+                "resolutionNote": string;
+                /**
+                 * 見送る理由
+                 */
+                "reasonDeclining": string;
+                /**
+                 * 対応した内容
+                 */
+                "whatWasDone": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * 優先度
+                 */
+                "priority": string;
+                /**
+                 * 一覧の先頭に固定
+                 */
+                "pinTopList": string;
+                /**
+                 * 担当者
+                 */
+                "assignees": string;
+                /**
+                 * {p}を担当から外す
+                 */
+                "removeAssignee": ParameterizedString<"p">;
+                /**
+                 * 担当から外す
+                 */
+                "removeFromAssignees": string;
+                /**
+                 * 担当未定
+                 */
+                "unassigned": string;
+                /**
+                 * 担当に追加するユーザー
+                 */
+                "userAssign": string;
+                /**
+                 * @ユーザー名
+                 */
+                "username": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * このプロジェクトの担当者は、管理者が決めます
+                 */
+                "adminsChooseAssigneesProject": string;
+                /**
+                 * そのユーザーは見つかりません
+                 */
+                "userWasntFound": string;
+                /**
+                 * 低
+                 */
+                "low": string;
+                /**
+                 * 通常
+                 */
+                "normal": string;
+                /**
+                 * 高
+                 */
+                "high": string;
+            };
+            "_guideWizard": {
+                /**
+                 * 自分の画像
+                 */
+                "ownImage": string;
+                /**
+                 * ほかのサーバー
+                 */
+                "otherServer": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * きもち
+                 */
+                "sampleCategory": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * やった
+                 */
+                "sampleTag1": string;
+                /**
+                 * うれしい
+                 */
+                "sampleTag2": string;
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "authorSourceTerms": string;
+                /**
+                 * 自分で描いたもの
+                 */
+                "sampleSource": string;
+                /**
+                 * このサーバーのみで使用
+                 */
+                "useServerOnly": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * きもち ・ やった うれしい
+                 */
+                "sampleMeta": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * 公開範囲
+                 */
+                "visibility": string;
+                /**
+                 * 連合あり
+                 */
+                "sampleFederated": string;
+                /**
+                 * もどる
+                 */
+                "back": string;
+                /**
+                 * 次へ
+                 */
+                "next": string;
+            };
+            "_projectSettings": {
+                /**
+                 * プロジェクト設定
+                 */
+                "projectSettings": string;
+                /**
+                 * プロジェクト
+                 */
+                "project": string;
+                /**
+                 * 読み込んでいます
+                 */
+                "loading": string;
+                /**
+                 * HataFeed を利用できません
+                 */
+                "hatafeedIsntAvailable": string;
+                /**
+                 * 対象のプロジェクト
+                 */
+                "targetProject": string;
+                /**
+                 * プロジェクトの操作
+                 */
+                "projectActions": string;
+                /**
+                 * 書き出し（エクスポート）
+                 */
+                "exportAria": string;
+                /**
+                 * エクスポート
+                 */
+                "exportTitle": string;
+                /**
+                 * 書き出し
+                 */
+                "exportLabel": string;
+                /**
+                 * 編集
+                 */
+                "edit": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * 再開
+                 */
+                "resume": string;
+                /**
+                 * 停止
+                 */
+                "suspend": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * プロジェクトを読み込めませんでした
+                 */
+                "couldNotLoadProjects": string;
+                /**
+                 * プロジェクトを更新できませんでした
+                 */
+                "couldNotUpdateProject": string;
+                /**
+                 * プロジェクトを更新しました
+                 */
+                "projectUpdated": string;
+            };
+            "_issueAdminData": {
+                /**
+                 * 新着
+                 */
+                "new": string;
+                /**
+                 * 担当未定
+                 */
+                "unassigned": string;
+                /**
+                 * 回答あり
+                 */
+                "answered": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * #{number} の変更を保存しました
+                 */
+                "saved": ParameterizedString<"number">;
+                /**
+                 * 変更を保存できませんでした
+                 */
+                "couldNotSaveChanges": string;
+                /**
+                 * 受付を変えられませんでした
+                 */
+                "closeFailed": string;
+                /**
+                 * #{number} を削除しました
+                 */
+                "deleted": ParameterizedString<"number">;
+                /**
+                 * イシューを削除できませんでした
+                 */
+                "couldNotDeleteIssue": string;
+                /**
+                 * {p}を担当に追加しました
+                 */
+                "assigneeAdded": ParameterizedString<"p">;
+                /**
+                 * 担当に追加できませんでした
+                 */
+                "couldNotAddAssignee": string;
+                /**
+                 * {p}を担当から外しました
+                 */
+                "assigneeRemoved": ParameterizedString<"p">;
+                /**
+                 * 担当から外せませんでした
+                 */
+                "couldNotRemoveAssignee": string;
+                /**
+                 * 印を変えられませんでした
+                 */
+                "couldNotChangeMark": string;
+                /**
+                 * #{number} の受付を終了しました
+                 */
+                "closedFlash": ParameterizedString<"number">;
+                /**
+                 * #{number} の受付を再開しました
+                 */
+                "reopenedFlash": ParameterizedString<"number">;
+            };
+            "_issueAdmin": {
+                /**
+                 * イシューの管理
+                 */
+                "manageIssues": string;
+                /**
+                 * 管理の画面
+                 */
+                "adminScreens": string;
+                /**
+                 * {label}（新着{newCount}件）
+                 */
+                "tabNew": ParameterizedString<"label" | "newCount">;
+                /**
+                 * イシューの画面へ
+                 */
+                "issueScreen": string;
+                /**
+                 * イシューの本文
+                 */
+                "issueBody": string;
+                /**
+                 * 一覧へ戻る
+                 */
+                "backList": string;
+                /**
+                 * #{number} の管理
+                 */
+                "manageNumber": ParameterizedString<"number">;
+                /**
+                 * 管理
+                 */
+                "manage": string;
+                /**
+                 * 受付を再開
+                 */
+                "reopen": string;
+                /**
+                 * 受付を終了
+                 */
+                "closeIssue": string;
+                /**
+                 * イシューを削除
+                 */
+                "deleteIssue": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * 変更を元に戻す
+                 */
+                "undoChanges": string;
+                /**
+                 * 元に戻す
+                 */
+                "undo": string;
+                /**
+                 * 変更を保存
+                 */
+                "saveChanges": string;
+            };
+            "_portalBulk": {
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * スペースで区切る
+                 */
+                "separateSpaces": string;
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "authorSourceTerms": string;
+                /**
+                 * そのまま
+                 */
+                "keep": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * このサーバーのみで使用
+                 */
+                "useServerOnly": string;
+                /**
+                 * リアクションに使えるロール
+                 */
+                "rolesCanReact": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * 外す
+                 */
+                "remove": string;
+                /**
+                 * 置換
+                 */
+                "replace": string;
+                /**
+                 * オン
+                 */
+                "on": string;
+                /**
+                 * オフ
+                 */
+                "off": string;
+                /**
+                 * 全員
+                 */
+                "everyone": string;
+                /**
+                 * ロールを選ぶ
+                 */
+                "chooseRoles": string;
+            };
+            "_emojiDesk": {
+                /**
+                 * 絵文字の画面
+                 */
+                "emojiScreens": string;
+                /**
+                 * 自分の申請
+                 */
+                "myRequests": string;
+                /**
+                 * 審査（{openTotal}件）
+                 */
+                "reviewCount": ParameterizedString<"openTotal">;
+                /**
+                 * 審査
+                 */
+                "review": string;
+                /**
+                 * カスタム絵文字ポータル
+                 */
+                "customEmojiPortal": string;
+                /**
+                 * ポータル
+                 */
+                "portal": string;
+                /**
+                 * 申請の種類
+                 */
+                "requestType": string;
+                /**
+                 * {label} {p}件
+                 */
+                "tabCount": ParameterizedString<"label" | "p">;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 自分用に申請
+                 */
+                "requestYourself": string;
+                /**
+                 * 絵文字の種類
+                 */
+                "emojiType": string;
+                /**
+                 * 操作の記録
+                 */
+                "activityLog": string;
+                /**
+                 * ZIP で書き出し
+                 */
+                "exportAsZip": string;
+                /**
+                 * カスタム絵文字
+                 */
+                "customEmoji": string;
+                /**
+                 * リモート
+                 */
+                "remote": string;
+            };
+            "_adminBody": {
+                /**
+                 * イシューを選ぶと、ここに本文が表示されます
+                 */
+                "chooseIssueSeeIts": string;
+                /**
+                 * 固定
+                 */
+                "pinned": string;
+                /**
+                 * #{number} をイシューの画面で開く
+                 */
+                "openNumber": ParameterizedString<"number">;
+                /**
+                 * イシューの画面で開く
+                 */
+                "openIssueScreen": string;
+                /**
+                 * いいね {agreementsCount}
+                 */
+                "likes": ParameterizedString<"agreementsCount">;
+                /**
+                 * コメント {commentsCount}
+                 */
+                "comments": ParameterizedString<"commentsCount">;
+                /**
+                 * 最近のコメント
+                 */
+                "recentComments": string;
+                /**
+                 * コメントはまだありません
+                 */
+                "noCommentsYet": string;
+                /**
+                 * モデレーター
+                 */
+                "moderator": string;
+                /**
+                 * 重要
+                 */
+                "important": string;
+                /**
+                 * 質問
+                 */
+                "question": string;
+                /**
+                 * 印
+                 */
+                "marks": string;
+                /**
+                 * 重要の印（{p}のコメント）
+                 */
+                "importantMark": ParameterizedString<"p">;
+                /**
+                 * 質問の印（{p}のコメント）
+                 */
+                "questionMark": ParameterizedString<"p">;
+                /**
+                 * 退会した人
+                 */
+                "deletedUser": string;
+            };
+            "_mobile": {
+                /**
+                 * アクションが必要です
+                 */
+                "actionNeeded": string;
+                /**
+                 * HataFeedの表示
+                 */
+                "hatafeedView": string;
+                /**
+                 * 確認待ちあり
+                 */
+                "awaitingReview": string;
+                /**
+                 * 折りたたむ
+                 */
+                "collapse": string;
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * 予定を追加
+                 */
+                "addPlan": string;
+                /**
+                 * ベータ機能
+                 */
+                "betaFeatures": string;
+                /**
+                 * 絵文字の審査
+                 */
+                "emojiReview": string;
+                /**
+                 * カスタム絵文字ポータル
+                 */
+                "customEmojiPortal": string;
+                /**
+                 * イシューの中身
+                 */
+                "issueContents": string;
+                /**
+                 * その他の操作
+                 */
+                "moreActions": string;
+                /**
+                 * イシューの管理
+                 */
+                "manageIssues": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+            };
+            "_zipPick": {
+                /**
+                 * ZIP をドロップ
+                 */
+                "dropZip": string;
+                /**
+                 * ZIP をアップロード
+                 */
+                "uploadZip": string;
+                /**
+                 * ドライブから選択
+                 */
+                "chooseFromDrive": string;
+                /**
+                 * 送っています
+                 */
+                "sending": string;
+                /**
+                 * 読み取っています
+                 */
+                "reading": string;
+                /**
+                 * ZIP の読み取り
+                 */
+                "readingZip": string;
+                /**
+                 * ZIP を変更
+                 */
+                "changeZip": string;
+                /**
+                 * フォルダの名前をカテゴリにする
+                 */
+                "useFolderNamesAs": string;
+                /**
+                 * 新規
+                 */
+                "new": string;
+                /**
+                 * 同じ名前
+                 */
+                "sameName": string;
+                /**
+                 * 直すところ
+                 */
+                "needsFixing": string;
+                /**
+                 * 画像ではない
+                 */
+                "notImage": string;
+                /**
+                 * ZIP のファイルを選んでください
+                 */
+                "pleaseChooseZipFile": string;
+                /**
+                 * {total}件
+                 */
+                "total": ParameterizedString<"total">;
+                /**
+                 *  ・ meta.json あり
+                 */
+                "hasMeta": string;
+            };
+            "_portalTable": {
+                /**
+                 * カスタム絵文字の表
+                 */
+                "customEmojiTable": string;
+                /**
+                 * すべて選ぶ
+                 */
+                "selectAll": string;
+                /**
+                 * :{name}: を選ぶ
+                 */
+                "selectOne": ParameterizedString<"name">;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "authorSourceTerms": string;
+                /**
+                 * 出典なし
+                 */
+                "noSource": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * このサーバーのみで使用
+                 */
+                "useServerOnly": string;
+                /**
+                 * 画像
+                 */
+                "image": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * サーバーのみ
+                 */
+                "serverOnly": string;
+                /**
+                 * ロール
+                 */
+                "roles": string;
+                /**
+                 * 更新
+                 */
+                "updated": string;
+            };
+            "_importColumn": {
+                /**
+                 * {p}をまとめて設定
+                 */
+                "bulkSet": ParameterizedString<"p">;
+                /**
+                 * タグの変え方
+                 */
+                "howChangeTags": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * 置き換え
+                 */
+                "replace": string;
+                /**
+                 * スペースで区切る
+                 */
+                "separateSpaces": string;
+                /**
+                 * 例：自分で描いたもの・自由に使えます
+                 */
+                "licenseExample": string;
+                /**
+                 * オン
+                 */
+                "on": string;
+                /**
+                 * オフ
+                 */
+                "off": string;
+                /**
+                 * 設定する範囲
+                 */
+                "apply": string;
+                /**
+                 * やめる
+                 */
+                "cancel": string;
+                /**
+                 * {count}件に設定
+                 */
+                "setFor": ParameterizedString<"count">;
+                /**
+                 * 表示中 {shownImagesCount}
+                 */
+                "shown": ParameterizedString<"shownImagesCount">;
+                /**
+                 * 空のところ
+                 */
+                "emptyOnes": string;
+                /**
+                 * 選択 {pickedCount}
+                 */
+                "picked": ParameterizedString<"pickedCount">;
+            };
+            "_adminExportData": {
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 受付中のみ
+                 */
+                "acceptingOnly": string;
+                /**
+                 * 終了のみ
+                 */
+                "closedOnly": string;
+                /**
+                 * 本文
+                 */
+                "body": string;
+                /**
+                 * 会話
+                 */
+                "conversation": string;
+                /**
+                 * コード
+                 */
+                "code": string;
+                /**
+                 * 解決メモ
+                 */
+                "resolutionNote": string;
+                /**
+                 * 投稿者
+                 */
+                "authors": string;
+                /**
+                 * 統計
+                 */
+                "stats": string;
+                /**
+                 * 番号は数字で入力してください
+                 */
+                "enterNumbersAsDigits": string;
+                /**
+                 * {issueCount}件を書き出しました
+                 */
+                "exported": ParameterizedString<"issueCount">;
+                /**
+                 * 1時間に書き出せる回数を超えました
+                 */
+                "youveReachedHourlyExport": string;
+                /**
+                 * 書き出せませんでした
+                 */
+                "couldNotExport": string;
+            };
+            "_stepSource": {
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "authorSourceTerms": string;
+                /**
+                 * 必須
+                 */
+                "required": string;
+                /**
+                 * 例 自分で描いたもの
+                 */
+                "eGDrewMyself": string;
+                /**
+                 * 元サーバーの利用条件を確認
+                 */
+                "checkOriginalServersTerms": string;
+                /**
+                 * このサーバーのみで使用
+                 */
+                "useServerOnly": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * リアクションに使えるロール
+                 */
+                "rolesCanReact": string;
+                /**
+                 * 登録されると、アップロードした画像はドライブから消えます
+                 */
+                "onceAddedUploadedImage": string;
+                /**
+                 * 絵文字はサーバーに写されるので、表示には影響しません
+                 */
+                "emojiCopiedServerSo": string;
+                /**
+                 * 利用規約の設定を読み込めませんでした
+                 */
+                "couldNotLoadTerms": string;
+                /**
+                 * 再読み込み
+                 */
+                "reload": string;
+                /**
+                 * 利用規約を開く
+                 */
+                "openTermsUse": string;
+                /**
+                 * 利用規約に同意する
+                 */
+                "agreeTermsUse": string;
+            };
+            "_issueAdminMobile": {
+                /**
+                 * イシューへ戻る
+                 */
+                "backIssue": string;
+                /**
+                 * イシューの管理
+                 */
+                "manageIssues": string;
+                /**
+                 * イシューを検索
+                 */
+                "searchIssues": string;
+                /**
+                 * タイトル・#番号
+                 */
+                "searchPlaceholder": string;
+                /**
+                 * 管理の画面
+                 */
+                "adminScreens": string;
+                /**
+                 * {label}（新着{newCount}件）
+                 */
+                "tabNew": ParameterizedString<"label" | "newCount">;
+                /**
+                 * 一覧へ戻る
+                 */
+                "backList": string;
+                /**
+                 * #{number} をイシューの画面で開く
+                 */
+                "openNumber": ParameterizedString<"number">;
+                /**
+                 * 受付を再開
+                 */
+                "reopen": string;
+                /**
+                 * 受付を終了
+                 */
+                "closeIssue": string;
+                /**
+                 * イシューを削除
+                 */
+                "deleteIssue": string;
+                /**
+                 * 変更を保存
+                 */
+                "saveChanges": string;
+            };
+            "_stepName": {
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * 必須
+                 */
+                "required": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * カテゴリなし
+                 */
+                "noCategory": string;
+                /**
+                 * ＋ 新しいカテゴリを作成
+                 */
+                "createCategory": string;
+                /**
+                 * 新しいカテゴリの名前
+                 */
+                "newCategoryName": string;
+                /**
+                 * 既存のカテゴリから選ぶ
+                 */
+                "chooseExistingCategory": string;
+                /**
+                 * 追加したときに作成されます
+                 */
+                "createdOnAdd": string;
+                /**
+                 * 承認されたときに作成されます
+                 */
+                "createdOnApprove": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * {tag} を削除
+                 */
+                "removeTag": ParameterizedString<"tag">;
+                /**
+                 * タグを追加
+                 */
+                "addTag": string;
+            };
+            "_reviewFields": {
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * ＋ 新しいカテゴリ
+                 */
+                "newCategory": string;
+                /**
+                 * ＋ 新しいカテゴリを作成
+                 */
+                "createCategory": string;
+                /**
+                 * 新しいカテゴリの名前
+                 */
+                "newCategoryName": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "authorSourceTerms": string;
+                /**
+                 * 他サーバーの画像。利用条件を確認
+                 */
+                "remoteImage": string;
+                /**
+                 * このサーバーのみで使用
+                 */
+                "useServerOnly": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * カテゴリなし
+                 */
+                "noCategory": string;
+                /**
+                 * {value}（新規）
+                 */
+                "newValue": ParameterizedString<"value">;
+            };
+            "_adminList": {
+                /**
+                 * イシューの一覧
+                 */
+                "issueList": string;
+                /**
+                 * 絞り込み
+                 */
+                "filter": string;
+                /**
+                 * {label} {p}件
+                 */
+                "tabCount": ParameterizedString<"label" | "p">;
+                /**
+                 * イシューを検索
+                 */
+                "searchIssues": string;
+                /**
+                 * タイトル・#番号
+                 */
+                "searchPlaceholder": string;
+                /**
+                 * 該当するイシューはありません
+                 */
+                "noMatchingIssues": string;
+                /**
+                 * 固定
+                 */
+                "pinned": string;
+                /**
+                 * 優先度 高
+                 */
+                "highPriority": string;
+                /**
+                 * 高
+                 */
+                "high": string;
+                /**
+                 * 担当 {p}
+                 */
+                "assignee": ParameterizedString<"p">;
+                /**
+                 * 担当未定
+                 */
+                "unassigned": string;
+                /**
+                 * さらに表示
+                 */
+                "showMore": string;
+            };
+            "_lookRoadmap": {
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * ロードマップを検索
+                 */
+                "searchRoadmap": string;
+                /**
+                 * 予定を追加
+                 */
+                "addPlan": string;
+                /**
+                 * 見つかりませんでした
+                 */
+                "nothingFound": string;
+                /**
+                 * 公開中の予定はまだありません
+                 */
+                "noPublishedPlansYet": string;
+                /**
+                 * {itemsCount}件
+                 */
+                "itemsCount": ParameterizedString<"itemsCount">;
+                /**
+                 * いいね
+                 */
+                "likes": string;
+                /**
+                 * 次のアップデート
+                 */
+                "nextUpdate": string;
+                /**
+                 * 対応中
+                 */
+                "progress": string;
+                /**
+                 * 今後の予定
+                 */
+                "planned": string;
+                /**
+                 * 完了
+                 */
+                "done": string;
+            };
+            "_importAct": {
+                /**
+                 * 同じ名前の絵文字をどうするか
+                 */
+                "whatDoEmojiSame": string;
+                /**
+                 * 選んでください
+                 */
+                "chooseOne": string;
+                /**
+                 * 上書きする
+                 */
+                "overwrite": string;
+                /**
+                 * 取り込まない
+                 */
+                "skip": string;
+                /**
+                 * :{p}: にする
+                 */
+                "renameTo": ParameterizedString<"p">;
+                /**
+                 * 取り込むか
+                 */
+                "importNot": string;
+                /**
+                 * 新規
+                 */
+                "new": string;
+                /**
+                 * 追加済み
+                 */
+                "added": string;
+                /**
+                 * 失敗
+                 */
+                "failed": string;
+                /**
+                 * 取り込み中
+                 */
+                "importing": string;
+                /**
+                 * 待機
+                 */
+                "waiting": string;
+            };
+            "_changeHistory": {
+                /**
+                 * 変更の履歴
+                 */
+                "changeHistory": string;
+                /**
+                 * 履歴を読み込めませんでした
+                 */
+                "couldNotLoadHistory": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 変更の履歴はありません
+                 */
+                "noChangeHistory": string;
+                /**
+                 * 取り下げ
+                 */
+                "withdrawal": string;
+                /**
+                 * 画像の更新
+                 */
+                "imageUpdate": string;
+                /**
+                 * 申請
+                 */
+                "requested": string;
+                /**
+                 * 確認待ち
+                 */
+                "awaitingReview": string;
+                /**
+                 * 保留
+                 */
+                "hold": string;
+                /**
+                 * 承認
+                 */
+                "approved": string;
+                /**
+                 * リジェクト
+                 */
+                "rejected": string;
+            };
+            "_adminScreen": {
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * 書き出し
+                 */
+                "export": string;
+                /**
+                 * プロジェクト
+                 */
+                "projects": string;
+                /**
+                 * #{p} を削除しますか
+                 */
+                "deleteIssue": ParameterizedString<"p">;
+                /**
+                 * {p} を削除しますか
+                 */
+                "deleteProject": ParameterizedString<"p">;
+                /**
+                 * このプロジェクト
+                 */
+                "thisProject": string;
+                /**
+                 * コメントと添付もまとめて削除され、元に戻せません
+                 */
+                "issueDeleteNote": string;
+                /**
+                 * まだ保存していない内容は消えます
+                 */
+                "unsavedLost": string;
+                /**
+                 * プロジェクトのイシューもまとめて削除され、元に戻せません
+                 */
+                "projectDeleteNote": string;
+                /**
+                 * プロジェクトのイシュー {count}件もまとめて削除され、元に戻せません
+                 */
+                "projectDeleteNoteCount": ParameterizedString<"count">;
+            };
+            "_portalFields": {
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * :{fixName}: にする
+                 */
+                "renameTo": ParameterizedString<"fixName">;
+                /**
+                 * カテゴリ
+                 */
+                "category": string;
+                /**
+                 * タグ
+                 */
+                "tags": string;
+                /**
+                 * スペースで区切る
+                 */
+                "separateSpaces": string;
+                /**
+                 * 作者・出典・利用条件
+                 */
+                "authorSourceTerms": string;
+                /**
+                 * 作者と利用条件を確かめて書く
+                 */
+                "remotePlaceholder": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * このサーバーのみで使用
+                 */
+                "useServerOnly": string;
+                /**
+                 * リアクションに使えるロール
+                 */
+                "rolesCanReact": string;
+            };
+            "_emojiMoved": {
+                /**
+                 * カスタム絵文字
+                 */
+                "customEmoji": string;
+                /**
+                 * 新しいカスタム絵文字ポータルに
+                 */
+                "titleLine1": string;
+                /**
+                 * 移動しました
+                 */
+                "titleLine2": string;
+                /**
+                 * グリッドと表
+                 */
+                "gridTable": string;
+                /**
+                 * まとめて編集
+                 */
+                "bulkEdit": string;
+                /**
+                 * リモート
+                 */
+                "remote": string;
+                /**
+                 * ZIP インポート
+                 */
+                "zipImport": string;
+                /**
+                 * ポータルを開く
+                 */
+                "openPortal": string;
+                /**
+                 * 従来の管理画面（beta）を開く
+                 */
+                "openOldAdminScreen": string;
+                /**
+                 * 従来の管理画面を開く
+                 */
+                "openOldAdminScreen2": string;
+            };
+            "_guideDetail": {
+                /**
+                 * カレンダーを週で見たい
+                 */
+                "sampleTitle": string;
+                /**
+                 * 5時間前
+                 */
+                "sampleTime": string;
+                /**
+                 * 月の表示だけなので、1週間をまとめて見られる表示がほしいです
+                 */
+                "sampleBody": string;
+                /**
+                 * いいね
+                 */
+                "likes": string;
+                /**
+                 * モデレーター
+                 */
+                "moderator": string;
+                /**
+                 * カレンダーの作り直しにあわせて入れます
+                 */
+                "sampleReply": string;
+            };
+            "_lookData": {
+                /**
+                 * 受付
+                 */
+                "accepted": string;
+                /**
+                 * 対応予定
+                 */
+                "planned": string;
+                /**
+                 * 対応中
+                 */
+                "progress": string;
+                /**
+                 * 解決
+                 */
+                "resolvedStage": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 受付中
+                 */
+                "open": string;
+                /**
+                 * 解決済み
+                 */
+                "resolved": string;
+            };
+            "_guideSettings": {
+                /**
+                 * テーマ
+                 */
+                "theme": string;
+                /**
+                 * Hatask のテーマ
+                 */
+                "hataskTheme": string;
+                /**
+                 * Hatask の設定
+                 */
+                "hataskSettings": string;
+                /**
+                 * プロジェクト
+                 */
+                "project": string;
+                /**
+                 * チュートリアル
+                 */
+                "tutorial": string;
+                /**
+                 * 使い方
+                 */
+                "howUse": string;
+                /**
+                 * 新しいところ
+                 */
+                "whatsNew": string;
+            };
+            "_homeActivity": {
+                /**
+                 * アクティビティ
+                 */
+                "activity": string;
+                /**
+                 * すべて既読にする
+                 */
+                "markAllAsRead": string;
+                /**
+                 * すべて既読
+                 */
+                "markAllShort": string;
+                /**
+                 * 通知をすべて表示
+                 */
+                "showAllNotifications": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 通知はまだありません
+                 */
+                "noNotificationsYet": string;
+                /**
+                 * 未読
+                 */
+                "unread": string;
+            };
+            "_draftPrompt": {
+                /**
+                 * 入力した内容をどうする？
+                 */
+                "title": string;
+                /**
+                 * 編集中の内容は、このウィンドウに残っています
+                 */
+                "note": string;
+                /**
+                 * 端末に下書きを保存して閉じる
+                 */
+                "saveAndClose": string;
+                /**
+                 * 保存せず閉じる
+                 */
+                "closeWithoutSaving": string;
+                /**
+                 * 編集に戻る
+                 */
+                "backEditing": string;
+                /**
+                 * 下書きを保存・削除できませんでした。編集に戻って再試行してください
+                 */
+                "draftFailed": string;
+                /**
+                 * 下書きを更新できませんでした
+                 */
+                "couldNotUpdateDraft": string;
+            };
+            "_emojiReviewActions": {
+                /**
+                 * 処理できませんでした。入力内容を残しています
+                 */
+                "failed": string;
+                /**
+                 * 保留・リジェクトには、コメントが必要です
+                 */
+                "commentRequired": string;
+            };
+            "_emojiReviewDone": {
+                /**
+                 * :{name}: を承認しました
+                 */
+                "approved": ParameterizedString<"name">;
+                /**
+                 * :{name}: を保留しました
+                 */
+                "held": ParameterizedString<"name">;
+                /**
+                 * :{name}: をリジェクトしました
+                 */
+                "rejected": ParameterizedString<"name">;
+                /**
+                 * :{name}: の取り下げを承認しました
+                 */
+                "withdrawApproved": ParameterizedString<"name">;
+                /**
+                 * :{name}: の取り下げを保留しました
+                 */
+                "withdrawHeld": ParameterizedString<"name">;
+                /**
+                 * :{name}: の取り下げをリジェクトしました
+                 */
+                "withdrawRejected": ParameterizedString<"name">;
+                /**
+                 * :{name}: の画像の更新を承認しました
+                 */
+                "updateApproved": ParameterizedString<"name">;
+                /**
+                 * :{name}: の画像の更新を保留しました
+                 */
+                "updateHeld": ParameterizedString<"name">;
+                /**
+                 * :{name}: の画像の更新をリジェクトしました
+                 */
+                "updateRejected": ParameterizedString<"name">;
+            };
+            "_adminProjectsData": {
+                /**
+                 * 管理者のみ
+                 */
+                "adminsOnly": string;
+                /**
+                 * モデレーター
+                 */
+                "moderators": string;
+                /**
+                 * {p}を保存しました
+                 */
+                "saved": ParameterizedString<"p">;
+                /**
+                 * プロジェクトを保存できませんでした
+                 */
+                "couldNotSaveProject": string;
+                /**
+                 * {name}を削除しました
+                 */
+                "deleted": ParameterizedString<"name">;
+                /**
+                 * プロジェクトを削除できませんでした
+                 */
+                "couldNotDeleteProject": string;
+            };
+            "_homeTodo": {
+                /**
+                 * 対応が必要
+                 */
+                "needsAction": string;
+                /**
+                 * 対応が必要な項目を折りたたむ
+                 */
+                "collapseAria": string;
+                /**
+                 * 対応が必要な項目をすべて表示（あと{p}件）
+                 */
+                "expandAria": ParameterizedString<"p">;
+                /**
+                 * 折りたたむ
+                 */
+                "collapse": string;
+                /**
+                 * あと{p}件
+                 */
+                "more": ParameterizedString<"p">;
+                /**
+                 * 対応が必要な項目はありません
+                 */
+                "nothingNeedsAction": string;
+            };
+            "_homeIssues": {
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * イシューがありません
+                 */
+                "noIssues": string;
+                /**
+                 * コメント
+                 */
+                "comments": string;
+                /**
+                 * いいね
+                 */
+                "likes": string;
+            };
+            "_importNotes": {
+                /**
+                 * 同じ名前の絵文字があります
+                 */
+                "emojiSameNameExists": string;
+                /**
+                 * 出典が書かれていません
+                 */
+                "noSourceGiven": string;
+                /**
+                 * 今の値のまま：{kept}
+                 */
+                "keepCurrent": ParameterizedString<"kept">;
+                /**
+                 * :{p}: にする
+                 */
+                "renameTo": ParameterizedString<"p">;
+                /**
+                 * 今
+                 */
+                "now": string;
+                /**
+                 * 新しい絵
+                 */
+                "newImage": string;
+            };
+            "_issueSort": {
+                /**
+                 * 新しい順
+                 */
+                "newest": string;
+                /**
+                 * 古い順
+                 */
+                "oldest": string;
+                /**
+                 * 更新順
+                 */
+                "recentlyUpdated": string;
+                /**
+                 * いいねの多い順
+                 */
+                "mostLiked": string;
+                /**
+                 * コメントの多い順
+                 */
+                "mostComments": string;
+            };
+            "_quotaCard": {
+                /**
+                 * 今週の申請枠
+                 */
+                "weeksRequestQuota": string;
+                /**
+                 * {limit}件のうち{used}件を使用
+                 */
+                "usedOf": ParameterizedString<"limit" | "used">;
+                /**
+                 * {p} 復活
+                 */
+                "backOn": ParameterizedString<"p">;
+                /**
+                 * あと{n}件
+                 */
+                "left": ParameterizedString<"n">;
+            };
+            "_importResult": {
+                /**
+                 * 追加できませんでした
+                 */
+                "couldNotAdd": string;
+                /**
+                 * 表に戻す
+                 */
+                "backTable": string;
+                /**
+                 * 続けて追加する
+                 */
+                "addMore": string;
+                /**
+                 * カスタム絵文字で見る
+                 */
+                "viewCustomEmoji": string;
+                /**
+                 * {n} 件を追加しました
+                 */
+                "added": ParameterizedString<"n">;
+            };
+            "_reviewPanel": {
+                /**
+                 * 絵文字へ戻る
+                 */
+                "backEmoji": string;
+                /**
+                 * 絵文字の審査
+                 */
+                "emojiReview": string;
+                /**
+                 * 申請の種類
+                 */
+                "requestType": string;
+                /**
+                 * {label} {p}件
+                 */
+                "tabCount": ParameterizedString<"label" | "p">;
+            };
+            "_portalList": {
+                /**
+                 * {label}を折りたたむ
+                 */
+                "collapseLabel": ParameterizedString<"label">;
+                /**
+                 * {label}をすべて表示（あと{restCount}件）
+                 */
+                "expandLabel": ParameterizedString<"label" | "restCount">;
+                /**
+                 * 折りたたむ
+                 */
+                "collapse": string;
+                /**
+                 * あと{restCount}件
+                 */
+                "more": ParameterizedString<"restCount">;
+            };
+            "_draft": {
+                /**
+                 * 下書きを保存できませんでした
+                 */
+                "couldNotSaveDraft": string;
+                /**
+                 * 送信は完了しましたが、端末の下書きを削除できませんでした
+                 */
+                "clearFailed": string;
+                /**
+                 * 端末に下書きを保存しました
+                 */
+                "draftSavedDevice": string;
+            };
+            "_guideCreate": {
+                /**
+                 * 作成
+                 */
+                "create": string;
+                /**
+                 * HataFeed ・ 作成と移動
+                 */
+                "hatafeedCreateGo": string;
+                /**
+                 * 他のアプリ
+                 */
+                "otherApps": string;
+            };
+            "_lookBeta": {
+                /**
+                 * ベータ機能
+                 */
+                "betaFeatures": string;
+                /**
+                 * 開く
+                 */
+                "open": string;
+                /**
+                 * フィードバック
+                 */
+                "feedback": string;
+            };
+            "_stepConfirm": {
+                /**
+                 * カテゴリなし
+                 */
+                "noCategory": string;
+                /**
+                 * {label}を編集
+                 */
+                "editLabel": ParameterizedString<"label">;
+                /**
+                 * 編集
+                 */
+                "edit": string;
+            };
+            "_roleButton": {
+                /**
+                 * リアクションに使えるロール：{label}
+                 */
+                "rolesLabel": ParameterizedString<"label">;
+                /**
+                 * {label}（ロールを選べるのはモデレーターだけです）
+                 */
+                "moderatorOnly": ParameterizedString<"label">;
+                /**
+                 * 全員
+                 */
+                "everyone": string;
+            };
+            "_portalRemote": {
+                /**
+                 * サーバーを開く
+                 */
+                "openServer": string;
+                /**
+                 * 記載がありません
+                 */
+                "notStated": string;
+                /**
+                 * 確認が必要
+                 */
+                "needsChecking": string;
+            };
+            "_portalNarrow": {
+                /**
+                 * 形式
+                 */
+                "format": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * 更新日
+                 */
+                "updated": string;
+            };
+            "_portalCategories": {
+                /**
+                 * カテゴリを探す
+                 */
+                "findCategory": string;
+                /**
+                 * カテゴリ
+                 */
+                "categories": string;
+                /**
+                 * 見つかりませんでした
+                 */
+                "nothingFound": string;
+            };
+            "_tutorialLauncher": {
+                /**
+                 * 案内の確認状況を保存できませんでした
+                 */
+                "couldNotSaveYouve": string;
+                /**
+                 * チュートリアルを開けませんでした
+                 */
+                "couldNotOpenTutorial": string;
+            };
+            "_emojiFormat": {
+                /**
+                 * 今日 {day}
+                 */
+                "today": ParameterizedString<"day">;
+                /**
+                 * 昨日 {day}
+                 */
+                "yesterday": ParameterizedString<"day">;
+            };
+            "_guideComposer": {
+                /**
+                 * わたしも週で見たいです
+                 */
+                "sample1": string;
+                /**
+                 * 月曜はじまりだとうれしいです
+                 */
+                "sample2": string;
+            };
+            "_ownEmojiMenu": {
+                /**
+                 * 操作
+                 */
+                "actions": string;
+                /**
+                 * 利用できる操作はありません
+                 */
+                "noActionsAvailable": string;
+            };
+            "_portalLogs": {
+                /**
+                 * 読み込んでいます
+                 */
+                "loading": string;
+                /**
+                 * 記録はありません
+                 */
+                "noRecords": string;
+            };
+            "_movedGate": {
+                /**
+                 * 従来の管理画面
+                 */
+                "oldAdminScreen": string;
+                /**
+                 * ポータルを開く
+                 */
+                "openPortal": string;
+            };
+            "_helpField": {
+                /**
+                 * {label}の書き方
+                 */
+                "howTo": ParameterizedString<"label">;
+                /**
+                 * 説明を閉じる
+                 */
+                "closeExplanation": string;
+            };
+            "_adminConfirm": {
+                /**
+                 * キャンセル
+                 */
+                "cancel": string;
+                /**
+                 * 削除する
+                 */
+                "delete": string;
+            };
+            "_issueData": {
+                /**
+                 * 保存しました
+                 */
+                "saved": string;
+            };
+            "_settingsSurface": {
+                /**
+                 * HataFeed の設定
+                 */
+                "hatafeedSettings": string;
+            };
+            "_steps": {
+                /**
+                 * 進捗 {p}
+                 */
+                "progress": ParameterizedString<"p">;
+            };
+            "_slidePanel": {
+                /**
+                 * 戻る
+                 */
+                "back": string;
+            };
+            "_homeCan": {
+                /**
+                 * やれること
+                 */
+                "whatCanDo": string;
+            };
+            "_expandSearch": {
+                /**
+                 * 検索を閉じる
+                 */
+                "closeSearch": string;
+            };
+            "_reviewChips": {
+                /**
+                 * {label} {count}件
+                 */
+                "chipCount": ParameterizedString<"label" | "count">;
+            };
+            "_adminSearch": {
+                /**
+                 * 検索を閉じる
+                 */
+                "closeSearch": string;
+            };
+            "_emojiNote": {
+                /**
+                 * いいね！
+                 */
+                "before": string;
+                /**
+                 * です
+                 */
+                "after": string;
+            };
+            "_reviewBefore": {
+                /**
+                 * 再申請
+                 */
+                "resubmission": string;
+                /**
+                 * 前回 {day} に保留
+                 */
+                "heldOn": ParameterizedString<"day">;
+                /**
+                 * 前回 {day} に見送り
+                 */
+                "declinedOn": ParameterizedString<"day">;
+                /**
+                 * 前回 保留
+                 */
+                "held": string;
+                /**
+                 * 前回 見送り
+                 */
+                "declined": string;
+            };
+            "_homeTrail": {
+                /**
+                 * 軌跡
+                 */
+                "title": string;
+                /**
+                 * 件
+                 */
+                "unit": string;
+            };
+            "_lookHome": {
+                /**
+                 * イシューを作成
+                 */
+                "createIssue": string;
+                /**
+                 * イシューを見る
+                 */
+                "viewIssues": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * 絵文字申請
+                 */
+                "requestEmoji": string;
+                /**
+                 * カスタム絵文字ポータル
+                 */
+                "customEmojiPortal": string;
+                /**
+                 * 申請した絵文字を見る
+                 */
+                "seeEmojiRequested": string;
+                /**
+                 * ロードマップを確認
+                 */
+                "checkRoadmap": string;
+                /**
+                 * ベータ機能を試用
+                 */
+                "tryBetaFeatures": string;
+            };
+            "_reviewLogDetail": {
+                /**
+                 * 種類
+                 */
+                "type": string;
+                /**
+                 * 申請者
+                 */
+                "requester": string;
+                /**
+                 * 不明
+                 */
+                "unknown": string;
+                /**
+                 * 審査した人
+                 */
+                "reviewer": string;
+                /**
+                 * 日時
+                 */
+                "dateTime": string;
+                /**
+                 * 出典
+                 */
+                "source": string;
+                /**
+                 * 理由
+                 */
+                "reason": string;
+                /**
+                 * 経過
+                 */
+                "timeline": string;
+            };
+            "_portalGrid": {
+                /**
+                 * :{name}: を選ぶ
+                 */
+                "selectOne": ParameterizedString<"name">;
+                /**
+                 * 出典なし
+                 */
+                "noSource": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * このサーバーのみ
+                 */
+                "serverOnly": string;
+                /**
+                 * ロール限定
+                 */
+                "roleLimited": string;
+                /**
+                 *  追加済み
+                 */
+                "addedSuffix": string;
+                /**
+                 * 追加済み
+                 */
+                "added": string;
+                /**
+                 * 同名あり
+                 */
+                "sameNameExists": string;
             };
         };
         "_profileBadges": {
@@ -36123,6 +48354,62 @@ export interface Locale extends ILocale {
              * 連携の完了に失敗しました
              */
             "completeFailed": string;
+            /**
+             * 一時停止中
+             */
+            "paused": string;
+            /**
+             * 連携情報を残したまま、表示・投稿への利用を切り替えます。通知は別に設定できます。
+             */
+            "enableNote": string;
+            /**
+             * 連携先について
+             */
+            "aboutDestination": string;
+            /**
+             * MiAuthで連携した外部アカウントです。
+             */
+            "destinationNote": string;
+            /**
+             * 接続先を変更するときは、現在の連携を解除してから連携し直します。コンカレント連携は独立した設定です。
+             */
+            "changeServerNote": string;
+            /**
+             * オンにすると、ポップアップ・リアルタイム接続・通知バッジの更新を停止します。コンカレントの通知設定とは別に管理します。
+             */
+            "muteNote": string;
+            /**
+             * 外部通知を開く
+             */
+            "openNotifications": string;
+            /**
+             * {emoji}をお気に入りから削除
+             */
+            "removeFavorite": ParameterizedString<"emoji">;
+            /**
+             * アカウントの連携を有効にすると、この設定を利用できます。
+             */
+            "linkToUse": string;
+            /**
+             * アカウント設定へ
+             */
+            "goToAccount": string;
+            /**
+             * アカウント
+             */
+            "tabAccount": string;
+            /**
+             * 表示・投稿
+             */
+            "tabDisplay": string;
+            /**
+             * 通知
+             */
+            "tabNotifications": string;
+            /**
+             * 絵文字・データ
+             */
+            "tabData": string;
         };
         "_externalNotifications": {
             /**
@@ -37478,6 +49765,24 @@ export interface Locale extends ILocale {
                  * リリースノートを見る
                  */
                 "footerLink": string;
+            };
+            "_dialog": {
+                /**
+                 * 更新内容の本文
+                 */
+                "contentRegion": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * 次へ
+                 */
+                "next": string;
+                /**
+                 * 新しい Hataskey を30秒でひと巡りする映像です。Hatask のホームから HataFeed、Hatady へ移り、投稿フォームの「↑」ボタンで投稿します。サイドメニューからログアウトすると「史上最大のアップデート」と書かれたログイン画面が現れ、ログインすると Hatask に戻ります。
+                 */
+                "filmSummary": string;
             };
         };
         "_common": {
@@ -43601,6 +55906,38 @@ export interface Locale extends ILocale {
                  */
                 "safetyNote": string;
             };
+            /**
+             * 投稿前カウントダウン
+             */
+            "countdownTitle": string;
+            /**
+             * 投稿前にカウントダウンする
+             */
+            "countdownLabel": string;
+            /**
+             * 投稿ボタンを押すと、ボタンが数字で数えてから送ります。数えているあいだにもう一度押すとすぐ投稿、右の ✕ で取り消せます。通常投稿・返信・引用が対象で、編集・予約投稿・下書き・外部アカウントでの投稿には使いません。この端末だけに保存されます。
+             */
+            "countdownCaption": string;
+            /**
+             * しない
+             */
+            "countdownOff": string;
+            /**
+             * 3秒
+             */
+            "countdown3": string;
+            /**
+             * 5秒
+             */
+            "countdown5": string;
+            /**
+             * 10秒
+             */
+            "countdown10": string;
+            /**
+             * 投稿ボタン
+             */
+            "postButton": string;
         };
         "_settingsBento": {
             "sectionExplainer": {
@@ -46409,6 +58746,26 @@ export interface Locale extends ILocale {
              * 対象に付随しない記録と、添付画像のファイル自体は削除しません。
              */
             "retainedOther": string;
+            /**
+             * {label}：{value}
+             */
+            "logLine": ParameterizedString<"label" | "value">;
+            /**
+             * Hatadyの記録を削除
+             */
+            "logTypeDeleteHatady": string;
+            /**
+             * Hataskの記録を削除
+             */
+            "logTypeDeleteHatask": string;
+            /**
+             * Hatadyの利用者へ警告
+             */
+            "logTypeWarnHatady": string;
+            /**
+             * Hataskの利用者へ警告
+             */
+            "logTypeWarnHatask": string;
         };
         "_ltlEmojiVote": {
             /**
@@ -46556,6 +58913,140 @@ export interface Locale extends ILocale {
              */
             "verifyingVote": string;
         };
+        "_look": {
+            "_families": {
+                /**
+                 * 定番
+                 */
+                "basic": string;
+                /**
+                 * 和
+                 */
+                "wa": string;
+                /**
+                 * 季節
+                 */
+                "season": string;
+                /**
+                 * コーヒー
+                 */
+                "coffee": string;
+                /**
+                 * ポップ
+                 */
+                "pop": string;
+                /**
+                 * ライト
+                 */
+                "light": string;
+                /**
+                 * アンティーク
+                 */
+                "antique": string;
+                /**
+                 * オーロラ
+                 */
+                "aurora": string;
+                /**
+                 * 芽吹き
+                 */
+                "sprout": string;
+                /**
+                 * ハタキュ
+                 */
+                "hatakyu": string;
+            };
+            "_names": {
+                /**
+                 * 夜
+                 */
+                "night": string;
+                /**
+                 * 昼
+                 */
+                "day": string;
+                /**
+                 * 墨
+                 */
+                "sumi": string;
+                /**
+                 * 雪
+                 */
+                "yuki": string;
+                /**
+                 * 桜
+                 */
+                "sakura": string;
+                /**
+                 * 苔
+                 */
+                "koke": string;
+                /**
+                 * 聖夜
+                 */
+                "noel": string;
+                /**
+                 * 陽だまり
+                 */
+                "hinata": string;
+                /**
+                 * ラテ
+                 */
+                "latte": string;
+                /**
+                 * エスプレッソ
+                 */
+                "espresso": string;
+                /**
+                 * ソーダ
+                 */
+                "soda": string;
+                /**
+                 * ネオン
+                 */
+                "neon": string;
+                /**
+                 * ペーパー
+                 */
+                "paper": string;
+                /**
+                 * スレート
+                 */
+                "slate": string;
+                /**
+                 * 羊皮紙
+                 */
+                "parchment": string;
+                /**
+                 * ウォルナット
+                 */
+                "walnut": string;
+                /**
+                 * 星雲
+                 */
+                "nebula": string;
+                /**
+                 * オパール
+                 */
+                "opal": string;
+                /**
+                 * 芽吹き
+                 */
+                "sprout": string;
+                /**
+                 * 蛍
+                 */
+                "firefly": string;
+                /**
+                 * らくがき
+                 */
+                "rakugaki": string;
+                /**
+                 * よふかし
+                 */
+                "yofukashi": string;
+            };
+        };
         "_hatakyuLookNotice": {
             /**
              * ハタキュのテーマが登場しました
@@ -46609,6 +59100,5175 @@ export interface Locale extends ILocale {
              * テーマは、あとから設定でいつでも変えられます。
              */
             "note": string;
+        };
+        "_pwaSuggest": {
+            /**
+             * ホーム画面に追加
+             */
+            "addHomeScreen": string;
+            /**
+             * アプリとして使う
+             */
+            "useAsApp": string;
+            /**
+             * 手順を閉じる
+             */
+            "hideSteps": string;
+            /**
+             * 手順を見る
+             */
+            "showSteps": string;
+            /**
+             * インストールする
+             */
+            "install": string;
+            /**
+             * わかった
+             */
+            "got": string;
+            /**
+             * 既にPWAをご利用中ですか？
+             */
+            "already": string;
+            /**
+             * 今後この案内を表示しない
+             */
+            "never": string;
+            /**
+             * PWAでご利用いただきありがとうございます
+             */
+            "thanks": string;
+            /**
+             * アドレスバーの右にある「インストール」のマークを押す
+             */
+            "desktopStep1": string;
+            /**
+             * 出てきた窓で「インストール」を押す
+             */
+            "desktopStep2": string;
+            /**
+             * デスクトップやスタートメニューから開けます
+             */
+            "desktopStep3": string;
+            /**
+             * 画面の下の「共有」ボタンを押す
+             */
+            "iosStep1": string;
+            /**
+             * 「ホーム画面に追加」を選ぶ
+             */
+            "iosStep2": string;
+            /**
+             * 右上の「追加」を押すと、ホーム画面にアイコンが出ます
+             */
+            "iosStep3": string;
+            /**
+             * 「インストールする」を押す
+             */
+            "androidStep1": string;
+            /**
+             * 出てきた案内で「インストール」を押す
+             */
+            "androidStep2": string;
+            /**
+             * ホーム画面のアイコンから開けます
+             */
+            "androidStep3": string;
+            /**
+             * {serverName} をアプリとして使いませんか？
+             */
+            "titleDesktop": ParameterizedString<"serverName">;
+            /**
+             * ホーム画面に追加しませんか？
+             */
+            "titleMobile": string;
+            /**
+             * 通知が届く
+             */
+            "getNotifications": string;
+            /**
+             * ブラウザを閉じていても、返信やリアクションが分かります
+             */
+            "notificationsSub": string;
+            /**
+             * 画面を広く使える
+             */
+            "wideTitle": string;
+            /**
+             * アドレスバーが無くなり、タイムラインが広くなります
+             */
+            "wideSub": string;
+            /**
+             * すぐ開ける
+             */
+            "quickTitle": string;
+            /**
+             * タスクバーやスタートメニューから1回で
+             */
+            "quickSubDesktop": string;
+            /**
+             * ホーム画面のアイコンから1回で
+             */
+            "quickSubMobile": string;
+            /**
+             * iPhone・iPad の Safari の場合
+             */
+            "noteIos": string;
+            /**
+             * Android の Chrome の場合
+             */
+            "noteAndroid": string;
+            /**
+             * Chrome・Edge の場合
+             */
+            "noteDesktop": string;
+        };
+        "_welcome": {
+            "_peek": {
+                /**
+                 * 公開ノート
+                 */
+                "publicNotes": string;
+                /**
+                 * サーバー紹介
+                 */
+                "aboutServer": string;
+                /**
+                 * このサーバーは現在未開放です
+                 */
+                "serverCurrentlyClosedRegistration": string;
+                /**
+                 * 招待コードをお持ちでない方も、
+                 * 参加申請を行うことでサーバーに登録できます
+                 */
+                "applicationNote": string;
+                /**
+                 * 読み込み中…
+                 */
+                "loading": string;
+                /**
+                 * 公開タイムラインは表示されていません
+                 */
+                "publicTimelineUnavailable": string;
+                /**
+                 * ノートを読み込めませんでした
+                 */
+                "couldNotLoadNotes": string;
+                /**
+                 * 表示できる公開ノートはありません
+                 */
+                "noPublicNotesAvailable": string;
+                /**
+                 * ログイン
+                 */
+                "log": string;
+                /**
+                 * 新規受付停止中
+                 */
+                "registrationClosed": string;
+                /**
+                 * 参加する
+                 */
+                "join": string;
+                /**
+                 * Hataskey Appsを見てみる
+                 */
+                "exploreHataskeyApps": string;
+                /**
+                 * 一番上へ戻る
+                 */
+                "backTop": string;
+                /**
+                 * 6時間より前のノートはログインすると読めます
+                 */
+                "logReadNotesOlder": string;
+                /**
+                 * 言語
+                 */
+                "language": string;
+                /**
+                 * 言語を選択
+                 */
+                "chooseLanguage": string;
+                /**
+                 * GitHubでHataskeyを見る
+                 */
+                "viewHataskeyGithub": string;
+                /**
+                 * Hataskeyと連合について
+                 */
+                "aboutHataskeyFederation": string;
+                /**
+                 * サーバーメニュー
+                 */
+                "serverMenu": string;
+                /**
+                 * 連合しているサーバー
+                 */
+                "federatedServers": string;
+                /**
+                 * アクティブ人数(7日平均)
+                 */
+                "activeUsers7Day": string;
+                /**
+                 * サーバー人数
+                 */
+                "members": string;
+                /**
+                 * 人
+                 */
+                "peopleUnit": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * サーバー情報
+                 */
+                "serverInfo": string;
+                /**
+                 * カスタム絵文字
+                 */
+                "customEmoji": string;
+                /**
+                 * チャート
+                 */
+                "charts": string;
+                /**
+                 * 広告
+                 */
+                "ads": string;
+                /**
+                 * ツール
+                 */
+                "tools": string;
+                /**
+                 * お問い合わせ
+                 */
+                "contact": string;
+                /**
+                 * ドキュメント
+                 */
+                "documents": string;
+                /**
+                 * Hataskeyについて
+                 */
+                "aboutHataskey": string;
+                /**
+                 * スクラッチパッド
+                 */
+                "scratchpad": string;
+                /**
+                 * MFCチートシート
+                 */
+                "mfcCheatSheet": string;
+                /**
+                 * ショートカット一覧
+                 */
+                "keyboardShortcuts": string;
+                /**
+                 * アニメーションを停止
+                 */
+                "pauseAnimation": string;
+                /**
+                 * アニメーションを再開
+                 */
+                "resumeAnimation": string;
+            };
+            "_appPage": {
+                /**
+                 * 予定も、日々の記録も、アプリへの入口も。ひとつのホームから。
+                 */
+                "hataskTitle": string;
+                /**
+                 * ホームで、今日の予定・ToDo・Focus・きもち・ごはん・おはなを見渡せます。Hatady・HataFeed へも、上のタブから切り替えられます。
+                 */
+                "hataskLead": string;
+                /**
+                 * ホーム
+                 */
+                "hataskF1": string;
+                /**
+                 * 予定・ToDo・きもちなどを、列に並べて見渡せます。
+                 */
+                "hataskF1Body": string;
+                /**
+                 * 予定とToDo
+                 */
+                "hataskF2": string;
+                /**
+                 * 今日の時間割と ToDo を、その場で完了できます。
+                 */
+                "hataskF2Body": string;
+                /**
+                 * 集中と休憩を切り替えるタイマーです。
+                 */
+                "hataskF3Body": string;
+                /**
+                 * カレンダーやごはんなどの画面と、サーバーのツールを探せます。
+                 */
+                "hataskF4Body": string;
+                /**
+                 * Apps から、いつもの画面へ。
+                 */
+                "appsTitle": string;
+                /**
+                 * カレンダー・ToDo などの「Hatask App」と、サーバーのツールをまとめた「Hataskey App」を切り替えられます。
+                 */
+                "appsLead": string;
+                /**
+                 * カレンダー
+                 */
+                "appsF1": string;
+                /**
+                 * 月・週・日で予定を見て、そのまま追加できます。
+                 */
+                "appsF1Body": string;
+                /**
+                 * フォルダで分けて、終わったらチェック。
+                 */
+                "appsF2Body": string;
+                /**
+                 * きもち・ごはん
+                 */
+                "appsF3": string;
+                /**
+                 * その日の気分と食事を、日ごとに振り返れます。
+                 */
+                "appsF3Body": string;
+                /**
+                 * サーバーのツールを、ひとつの一覧にまとめています。
+                 */
+                "appsF4Body": string;
+                /**
+                 * 学びも、趣味も、日々のことも。自分のペースで、残していく。
+                 */
+                "hatadyTitle": string;
+                /**
+                 * 記録状況・やれること・軌跡・やったことを、ホームにまとめました。右の列では、タイムラインを見られます。
+                 */
+                "hatadyLead": string;
+                /**
+                 * 記録状況
+                 */
+                "hatadyF1": string;
+                /**
+                 * 今日の記録や読書中の本など、続きがひと目で分かります。
+                 */
+                "hatadyF1Body": string;
+                /**
+                 * やれること
+                 */
+                "hatadyF2": string;
+                /**
+                 * 記録・本や作品の追加・目標などへ、すぐ進めます。
+                 */
+                "hatadyF2Body": string;
+                /**
+                 * 軌跡
+                 */
+                "hatadyF3": string;
+                /**
+                 * 合計時間・今月の記録日・目標の進み具合を振り返れます。
+                 */
+                "hatadyF3Body": string;
+                /**
+                 * タイムライン
+                 */
+                "hatadyF4": string;
+                /**
+                 * 範囲・種類・期間で絞り込めます。
+                 */
+                "hatadyF4Body": string;
+                /**
+                 * 言ったことが、直っていくのが見える。
+                 */
+                "hatafeedTitle": string;
+                /**
+                 * 対応が必要なこと・軌跡・イシュー・アクティビティを、ホームにまとめました。
+                 */
+                "hatafeedLead": string;
+                /**
+                 * 対応が必要
+                 */
+                "hatafeedF1": string;
+                /**
+                 * 質問への回答や、保留になった申請の確認がひと目で。
+                 */
+                "hatafeedF1Body": string;
+                /**
+                 * イシュー
+                 */
+                "hatafeedF2": string;
+                /**
+                 * 不具合や要望を投稿し、ほかの人の要望に賛成できます。
+                 */
+                "hatafeedF2Body": string;
+                /**
+                 * 絵文字申請
+                 */
+                "hatafeedF3": string;
+                /**
+                 * 申請の結果と、保留の理由を確認できます。
+                 */
+                "hatafeedF3Body": string;
+                /**
+                 * アクティビティ
+                 */
+                "hatafeedF4": string;
+                /**
+                 * 状態の変更や返信が、新しい順に並びます。
+                 */
+                "hatafeedF4Body": string;
+                /**
+                 * 予定も記録も、ここから。
+                 */
+                "hataskShortTitle": string;
+                /**
+                 * 予定・ToDo・Focus・きもち・おはな。
+                 */
+                "hataskShortLead": string;
+                /**
+                 * Hatask App と Hataskey App。
+                 */
+                "appsShortLead": string;
+                /**
+                 * 学びも趣味も、マイペースに。
+                 */
+                "hatadyShortTitle": string;
+                /**
+                 * 記録状況と軌跡を、ホームで。
+                 */
+                "hatadyShortLead": string;
+                /**
+                 * 直っていくのが、見える。
+                 */
+                "hatafeedShortTitle": string;
+                /**
+                 * 対応が必要なことを、ひと目で。
+                 */
+                "hatafeedShortLead": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * 操作できる見本です
+                 */
+                "hint": string;
+            };
+            "_fedi": {
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * Hataskeyから、サーバーの向こうへ
+                 */
+                "aria": string;
+                /**
+                 * から、
+                 */
+                "t1": string;
+                /**
+                 * サーバーの向こうへ
+                 */
+                "t2": string;
+                /**
+                 * は、Misskeyから生まれたCherryPickをベースに、
+                 * 使いやすさを重ねたSNSソフトウェアです
+                 */
+                "lead": string;
+                /**
+                 * ※ サーバー同士でやり取りする共通の仕組み「ActivityPub」に対応しています
+                 */
+                "note": string;
+                /**
+                 * 別のサーバー
+                 */
+                "other": string;
+                /**
+                 * あなたのサーバー
+                 */
+                "yours": string;
+                /**
+                 * もちろん、ActivityPubに対応したサーバーであれば相互につながりあえます
+                 */
+                "any": string;
+                /**
+                 * 連合って？
+                 */
+                "what": string;
+                /**
+                 * 例えると、連合はメールに似ています
+                 */
+                "mail": string;
+                /**
+                 * メールは、使うサービスが違っても送り合えますよね。
+                 * SNSでも、みんなが同じサーバーに集まらなくても会話できる。
+                 * そんなつながり方が「連合」です
+                 */
+                "p1": string;
+                /**
+                 * サーバーは、集まる人やルールがそれぞれ違う居場所。
+                 * ActivityPubは、その間で投稿や返信を届け合うための共通の仕組みです。
+                 * こうしてつながる世界全体を「Fediverse（フェディバース）」と呼びます
+                 */
+                "p2": string;
+                /**
+                 * 謝辞
+                 */
+                "creditsTitle": string;
+                /**
+                 * HataskeyはCherryPickのフォークで、CherryPickはMisskeyのフォークです。両プロジェクトへ深く感謝します。
+                 * この実装はそのうえに立っています
+                 */
+                "credits": string;
+            };
+            "_lookShell": {
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * コレクション
+                 */
+                "collection": string;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * じぶん
+                 */
+                "me": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * ロードマップ
+                 */
+                "roadmap": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * ベータ
+                 */
+                "beta": string;
+                /**
+                 * 見本を閉じる
+                 */
+                "closeSample": string;
+                /**
+                 * アプリ
+                 */
+                "apps": string;
+                /**
+                 * 作成
+                 */
+                "create": string;
+                /**
+                 * さがす
+                 */
+                "search": string;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+                /**
+                 * テーマ
+                 */
+                "theme": string;
+            };
+            "_note": {
+                /**
+                 * 内容の注意書き
+                 */
+                "contentWarning": string;
+                /**
+                 * 閲覧注意のファイル
+                 */
+                "sensitiveFile": string;
+                /**
+                 * リアクション
+                 */
+                "reactions": string;
+                /**
+                 * 返信するにはログイン
+                 */
+                "logReply": string;
+                /**
+                 * リノートするにはログイン
+                 */
+                "logRenote": string;
+                /**
+                 * リアクションするにはログイン
+                 */
+                "logReact": string;
+                /**
+                 * ノートを開く
+                 */
+                "openNote": string;
+                /**
+                 * いま
+                 */
+                "now": string;
+                /**
+                 * 分
+                 */
+                "minuteUnit": string;
+                /**
+                 * 時間
+                 */
+                "hourUnit": string;
+            };
+            "_lookMock": {
+                /**
+                 * テーマ
+                 */
+                "theme": string;
+                /**
+                 * 自分の記録
+                 */
+                "myRecords": string;
+                /**
+                 * みんな
+                 */
+                "everyone": string;
+                /**
+                 * フォロー
+                 */
+                "following": string;
+            };
+            "_entrance": {
+                /**
+                 * ログイン
+                 */
+                "log": string;
+                /**
+                 * 表示する面
+                 */
+                "choosePanel": string;
+                /**
+                 * Hataskey Appsを表示
+                 */
+                "showHataskeyApps": string;
+                /**
+                 * ログインを表示
+                 */
+                "showLogin": string;
+            };
+            "_samples": {
+                /**
+                 * 日々を編む
+                 */
+                "bookHibi": string;
+                /**
+                 * 風の便り
+                 */
+                "bookKaze": string;
+                /**
+                 * 余白のつくり方
+                 */
+                "bookYohaku": string;
+                /**
+                 * 小さな旅の手帖
+                 */
+                "bookTabi": string;
+                /**
+                 * 雨あがりの街
+                 */
+                "movieAme": string;
+                /**
+                 * 星めぐりの庭
+                 */
+                "gameHoshi": string;
+                /**
+                 * 読書
+                 */
+                "reading": string;
+                /**
+                 * 第4章まで。朝の習慣の話がよかった。
+                 */
+                "readingBody": string;
+                /**
+                 * 川沿いを散歩
+                 */
+                "walkTitle": string;
+                /**
+                 * 散歩
+                 */
+                "walk": string;
+                /**
+                 * ことばのノート
+                 */
+                "wordsTitle": string;
+                /**
+                 * 英語
+                 */
+                "english": string;
+                /**
+                 * 雨の止んだ一日を追う、静かな群像劇。
+                 */
+                "movieBody": string;
+                /**
+                 * 日々のスケッチ
+                 */
+                "sketchTitle": string;
+                /**
+                 * 絵
+                 */
+                "drawing": string;
+                /**
+                 * ストレッチ
+                 */
+                "stretch": string;
+                /**
+                 * 運動
+                 */
+                "exercise": string;
+                /**
+                 * 英単語を毎日
+                 */
+                "goalWords": string;
+                /**
+                 * 冬のあいだに3冊
+                 */
+                "goalBooks": string;
+                /**
+                 * 輪郭をもう少し太くすると、小さく表示したときも見やすくなります
+                 */
+                "emojiHeldReason": string;
+                /**
+                 * 記録を一覧で振り返りたい
+                 */
+                "issue36": string;
+                /**
+                 * 予定をもっと見つけやすくしたい
+                 */
+                "issue35": string;
+                /**
+                 * 小さい画面でメニューが重なる
+                 */
+                "issue34": string;
+                /**
+                 * ご意見・不具合報告はこちらへ
+                 */
+                "issue33": string;
+                /**
+                 * 一覧は月ごとの区切りがあると使いやすそうですか？
+                 */
+                "question36": string;
+                /**
+                 * 直っていました、ありがとうございます！
+                 */
+                "thanks34": string;
+            };
+        };
+        "_concrnt": {
+            "_settings": {
+                /**
+                 * コンカレント連携(BETA)
+                 */
+                "title": string;
+                /**
+                 * コンカレント連携(BETA)の設定
+                 */
+                "settingsTitle": string;
+                /**
+                 * 連携情報を確認しています…
+                 */
+                "checking": string;
+                /**
+                 * 連携の手順
+                 */
+                "steps": string;
+                /**
+                 * 接続先
+                 */
+                "stepServer": string;
+                /**
+                 * 認証
+                 */
+                "stepAuth": string;
+                /**
+                 * 確認
+                 */
+                "stepConfirm": string;
+                /**
+                 * 接続するドメインを確認
+                 */
+                "domainHeading": string;
+                /**
+                 * 利用しているConcrnt v2のドメインを指定してください。
+                 */
+                "domainLead": string;
+                /**
+                 * 接続先ドメイン
+                 */
+                "domainLabel": string;
+                /**
+                 * 接続先へアクセスして、v2と必要な機能への対応を確認します。接続先の利用規約・プライバシーポリシーも確認してください。
+                 */
+                "domainNote": string;
+                /**
+                 * 戻る
+                 */
+                "back": string;
+                /**
+                 * 確認中…
+                 */
+                "checkingShort": string;
+                /**
+                 * 接続先を確認
+                 */
+                "checkServer": string;
+                /**
+                 * サブキーで連携
+                 */
+                "subkeyHeading": string;
+                /**
+                 * Concrntの公式クライアントで連携用サブキーを作成し、「サブキーのコピー」で得た文字列全体を貼り付けてください。主鍵・ニーモニックは入力しないでください。サブキーには広い操作権限があるため、この連携専用のものを使用してください。
+                 */
+                "subkeyNote": string;
+                /**
+                 * コピーしたサブキー
+                 */
+                "subkeyLabel": string;
+                /**
+                 * 接続情報の保存方法
+                 */
+                "saveHeading": string;
+                /**
+                 * この端末に保存（既定）
+                 */
+                "saveDeviceDefault": string;
+                /**
+                 * このブラウザで連携を続けて使います。
+                 */
+                "saveDeviceNote": string;
+                /**
+                 * 端末に保存しない
+                 */
+                "saveSession": string;
+                /**
+                 * 接続情報は今回の利用中だけ保持します。
+                 */
+                "saveSessionNote": string;
+                /**
+                 * 接続情報はこの{localInstanceName}アカウントに対応付けます。ほかの端末との同期や、設定バックアップには含めません。
+                 */
+                "saveScopeNote": ParameterizedString<"localInstanceName">;
+                /**
+                 * 接続先へ戻る
+                 */
+                "backToServer": string;
+                /**
+                 * キャンセル
+                 */
+                "cancel": string;
+                /**
+                 * 認証を確認中…
+                 */
+                "checkingAuth": string;
+                /**
+                 * このサブキーで連携
+                 */
+                "linkWithSubkey": string;
+                /**
+                 * アカウントを連携しました
+                 */
+                "linked": string;
+                /**
+                 * アカウントID
+                 */
+                "accountId": string;
+                /**
+                 * 設定へ進む
+                 */
+                "goToSettings": string;
+                /**
+                 * サブキーを入れ直す
+                 */
+                "reenterSubkey": string;
+                /**
+                 * もう一度確認
+                 */
+                "checkAgain": string;
+                /**
+                 * コンカレントを連携する
+                 */
+                "linkHeading": string;
+                /**
+                 * Concrnt v2のタイムライン閲覧・投稿・画像・返信・引用・リアクション・通知を利用できます。外部アカウント連携と一緒に使えます。
+                 */
+                "linkLead": string;
+                /**
+                 * この{localInstanceName}アカウントに、1つのConcrntアカウントを連携できます。
+                 */
+                "linkLimit": ParameterizedString<"localInstanceName">;
+                /**
+                 * 連携を始める
+                 */
+                "startLink": string;
+                /**
+                 * コンカレント連携を利用する
+                 */
+                "enable": string;
+                /**
+                 * オフの間は取得・送信を止め、接続情報を残します。
+                 */
+                "enableNote": string;
+                /**
+                 * 一時停止中です。オンに戻しても、保留中の投稿を自動送信しません。
+                 */
+                "pausedNote": string;
+                /**
+                 * 接続を確認
+                 */
+                "checkConnection": string;
+                /**
+                 * この端末の連携を解除
+                 */
+                "unlinkDevice": string;
+                /**
+                 * この端末の連携を解除しますか？
+                 */
+                "unlinkQuestion": string;
+                /**
+                 * この{localInstanceName}アカウントに対応する連携情報を端末から外します。Concrnt側のアカウントや投稿は削除しません。使用したサブキーの失効は、Concrnt側で別途行ってください。
+                 */
+                "unlinkNote": ParameterizedString<"localInstanceName">;
+                /**
+                 * やめておく
+                 */
+                "keep": string;
+                /**
+                 * 連携を解除
+                 */
+                "unlink": string;
+                /**
+                 * 接続と保存
+                 */
+                "connectionHeading": string;
+                /**
+                 * この端末に保存
+                 */
+                "saveDevice": string;
+                /**
+                 * ほかの端末との同期や、{localInstanceName}の設定バックアップには含めません。
+                 */
+                "notBackedUp": ParameterizedString<"localInstanceName">;
+                /**
+                 * 利用するプロフィール
+                 */
+                "profileHeading": string;
+                /**
+                 * 連携するアカウントは1つです。
+                 */
+                "profileLead": string;
+                /**
+                 * プロフィール
+                 */
+                "profile": string;
+                /**
+                 * プロフィールを取得できていません
+                 */
+                "profileUnavailable": string;
+                /**
+                 * 同じConcrntアカウント内のプロフィールです。閲覧・投稿・通知の対象を切り替えます。
+                 */
+                "profileNote": string;
+                /**
+                 * この連携で利用する機能
+                 */
+                "featuresHeading": string;
+                /**
+                 * タイムライン
+                 */
+                "featureTimeline": string;
+                /**
+                 * 閲覧
+                 */
+                "featureTimelineNote": string;
+                /**
+                 * 投稿
+                 */
+                "featurePost": string;
+                /**
+                 * 画像・返信・引用
+                 */
+                "featurePostNote": string;
+                /**
+                 * リアクション
+                 */
+                "featureReactions": string;
+                /**
+                 * 追加・取り消し
+                 */
+                "featureReactionsNote": string;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+                /**
+                 * 選択したプロフィール
+                 */
+                "featureNotificationsNote": string;
+                /**
+                 * 引用の表示について
+                 */
+                "quoteHeading": string;
+                /**
+                 * コメントと元投稿へのリンクを投稿し、元投稿のリルートに関連付けます。件数や通知はリルートとして扱われます。
+                 */
+                "quoteNote": string;
+                /**
+                 * コンカレントを開く
+                 */
+                "open": string;
+                /**
+                 * コンカレントの通知
+                 */
+                "notificationsHeading": string;
+                /**
+                 * 通知の対象
+                 */
+                "notificationTarget": string;
+                /**
+                 * コンカレントの通知を表示
+                 */
+                "showNotifications": string;
+                /**
+                 * {localInstanceName}を開いている間、選択したプロフィールの通知を取得します。
+                 */
+                "showNotificationsNote": ParameterizedString<"localInstanceName">;
+                /**
+                 * ポップアップで知らせる
+                 */
+                "popup": string;
+                /**
+                 * 新着通知を画面内で知らせます。
+                 */
+                "popupNote": string;
+                /**
+                 * 既読の記録はこの端末内で管理します。ブラウザを閉じている間のプッシュ通知は、この設定の対象外です。
+                 */
+                "readNote": string;
+                /**
+                 * コンカレント連携の一時停止中は、通知の取得も止まります。
+                 */
+                "pausedNotificationsNote": string;
+                /**
+                 * この端末に保存するデータ
+                 */
+                "dataHeading": string;
+                /**
+                 * 接続情報
+                 */
+                "connectionInfo": string;
+                /**
+                 * ほかの端末には同期しません。
+                 */
+                "notSynced": string;
+                /**
+                 * 未連携
+                 */
+                "statusUnlinked": string;
+                /**
+                 * 既読の記録
+                 */
+                "readStatus": string;
+                /**
+                 * コンカレントの通知だけに使います。
+                 */
+                "readStatusNote": string;
+                /**
+                 * この端末内
+                 */
+                "onThisDevice": string;
+                /**
+                 * 送信結果の確認情報
+                 */
+                "sendResults": string;
+                /**
+                 * 結果が不明な投稿を重複送信しないために使います。
+                 */
+                "sendResultsNote": string;
+                /**
+                 * 必要な間だけ保持
+                 */
+                "keptWhileNeeded": string;
+                /**
+                 * {localInstanceName}の設定バックアップには含めません。
+                 */
+                "notInBackups": ParameterizedString<"localInstanceName">;
+                /**
+                 * 表示キャッシュ
+                 */
+                "cacheHeading": string;
+                /**
+                 * 表示が古いときなどに、取得済みデータを読み直します。
+                 */
+                "cacheLead": string;
+                /**
+                 * 表示キャッシュを消去
+                 */
+                "clearCache": string;
+                /**
+                 * 表示用の一時データだけが対象です。連携情報・既読の記録・送信結果の確認情報は残ります。
+                 */
+                "clearCacheNote": string;
+                /**
+                 * 表示キャッシュを消去しますか？
+                 */
+                "clearCacheQuestion": string;
+                /**
+                 * 取得済みの表示データを消去します。次に開いたときに再取得します。
+                 */
+                "clearCacheConfirmNote": string;
+                /**
+                 * キャッシュを消去
+                 */
+                "clearCacheConfirm": string;
+                /**
+                 * アカウントを連携すると、この設定を利用できます。
+                 */
+                "linkToUse": string;
+                /**
+                 * アカウント
+                 */
+                "tabAccount": string;
+                /**
+                 * 表示・投稿
+                 */
+                "tabDisplay": string;
+                /**
+                 * 絵文字・データ
+                 */
+                "tabData": string;
+                /**
+                 * 連携済み
+                 */
+                "statusConnected": string;
+                /**
+                 * 一時停止中
+                 */
+                "statusPaused": string;
+                /**
+                 * 確認が必要
+                 */
+                "statusOffline": string;
+                /**
+                 * 再認証が必要
+                 */
+                "statusReauth": string;
+                /**
+                 * 認証の確認待ち
+                 */
+                "statusUnknownAuth": string;
+                /**
+                 * 接続状態を確認できません。連携情報を保持したまま、もう一度確認できます。
+                 */
+                "offlineNote": string;
+                /**
+                 * 認証の失効は確認できていません。連携情報はそのまま残しています。
+                 */
+                "unknownAuthNote": string;
+                /**
+                 * 連携情報と表示設定は保持されています。連携用サブキーを確認してください。
+                 */
+                "reauthNote": string;
+                /**
+                 * 「サブキーのコピー」で得た、「concrnt-subkey」で始まる文字列全体を入力してください。主鍵やニーモニックは使用できません。
+                 */
+                "subkeyInvalid": string;
+                /**
+                 * コンカレントのアカウントを連携しました。
+                 */
+                "linkedNotice": string;
+                /**
+                 * 連携できませんでした。サブキーと接続先を確認して、もう一度入力してください。
+                 */
+                "linkFailed": string;
+                /**
+                 * 操作を完了できませんでした。もう一度お試しください。
+                 */
+                "actionFailed": string;
+                /**
+                 * 設定を保存しました。
+                 */
+                "saved": string;
+                /**
+                 * 接続情報の保存方法を変更しました。
+                 */
+                "saveChanged": string;
+                /**
+                 * 利用するプロフィールを変更しました。
+                 */
+                "profileChanged": string;
+                /**
+                 * 接続情報を確認しました。
+                 */
+                "checked": string;
+                /**
+                 * この端末のコンカレント連携を解除しました。
+                 */
+                "unlinked": string;
+                /**
+                 * 表示キャッシュを消去しました。
+                 */
+                "cacheCleared": string;
+                /**
+                 * 連携情報を読み込めませんでした。
+                 */
+                "loadFailed": string;
+            };
+            "_service": {
+                /**
+                 * プロフィールの識別子が不正です。
+                 */
+                "invalidProfileId": string;
+                /**
+                 * コンカレントのリソースURIが不正です。
+                 */
+                "invalidResourceUri": string;
+                /**
+                 * コンカレントの文書形式が不正です。
+                 */
+                "invalidDocument": string;
+                /**
+                 * 処理を中断しました。送信済みの処理は、結果を確認するまで再送できません。
+                 */
+                "interrupted": string;
+                /**
+                 * 処理を完了できませんでした。結果を確認してから続行してください。
+                 */
+                "incomplete": string;
+                /**
+                 * 投稿日時を読み取れません。
+                 */
+                "invalidDate": string;
+                /**
+                 * 匿名確認には独立したクライアントとキャッシュが必要です。
+                 */
+                "anonymousNeedsClient": string;
+                /**
+                 * ユーザーの識別子が不正です。
+                 */
+                "invalidUserId": string;
+                /**
+                 * リアクションの画像URLが不正です。
+                 */
+                "invalidReactionImage": string;
+                /**
+                 * 絵文字一覧を取得できませんでした。
+                 */
+                "emojiListFailed": string;
+                /**
+                 * 絵文字パックの取得先が安全ではありません。
+                 */
+                "emojiPackInsecure": string;
+                /**
+                 * 絵文字パックを読み取れません。
+                 */
+                "emojiPackUnreadable": string;
+                /**
+                 * 絵文字パックが大きすぎます。
+                 */
+                "emojiPackTooLarge": string;
+                /**
+                 * 絵文字パックの形式を読み取れません。
+                 */
+                "emojiPackFormat": string;
+                /**
+                 * 絵文字パック
+                 */
+                "emojiPack": string;
+                /**
+                 * {p}のホーム
+                 */
+                "homeOf": ParameterizedString<"p">;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * リストの所有者を確認できません。
+                 */
+                "listOwnerUnknown": string;
+                /**
+                 * 選択したリストが見つかりません。
+                 */
+                "listNotFound": string;
+                /**
+                 * 同じ時刻の投稿が多いため、続きを取得できませんでした。
+                 */
+                "tooManySameTime": string;
+                /**
+                 * 公開範囲を匿名で確認できないため送信できません。
+                 */
+                "visibilityUncheckable": string;
+                /**
+                 * 公開範囲を確認できない設定があるため、公開投稿として送信できません。
+                 */
+                "visibilityBlocked": string;
+                /**
+                 * この連携からは、公開範囲を確認できた投稿先だけへ投稿できます。
+                 */
+                "publicOnly": string;
+                /**
+                 * 返信元の投稿先を確認できないため返信できません。
+                 */
+                "replyDestinationUnknown": string;
+                /**
+                 * 投稿先を選択してください。
+                 */
+                "chooseDestination": string;
+                /**
+                 * 元投稿の識別子を確認できません。
+                 */
+                "sourceIdUnknown": string;
+                /**
+                 * 送信記録の保存先がないため送信できません。
+                 */
+                "noOperationStore": string;
+                /**
+                 * 返信と引用を同時には指定できません。
+                 */
+                "replyAndQuote": string;
+                /**
+                 * 対応していない画像URLまたは形式です。
+                 */
+                "unsupportedImage": string;
+                /**
+                 * 返信・引用の画像には閲覧注意フラグを引き継げません。通常の画像投稿を使用してください。
+                 */
+                "sensitiveInReply": string;
+                /**
+                 * 返信・引用の画像説明には ] と改行を使用できません。
+                 */
+                "altCharacters": string;
+                /**
+                 * 本文または画像を入力してください。
+                 */
+                "emptyPost": string;
+                /**
+                 * この処理は実行中です。
+                 */
+                "alreadyRunning": string;
+                /**
+                 * 送信結果が不明なため、結果を確認するまで再送できません。
+                 */
+                "resultUnknown": string;
+                /**
+                 * 送信結果を文書と照合できません。
+                 */
+                "receiptMismatch": string;
+                /**
+                 * このアカウントの送信記録ではありません。
+                 */
+                "notOwnOperation": string;
+                /**
+                 * 送信記録の所有者が一致しません。
+                 */
+                "operationOwnerMismatch": string;
+                /**
+                 * この処理は実行中です。送信結果を待ってください。
+                 */
+                "alreadyRunningWait": string;
+                /**
+                 * 投稿の送信記録を確認できません。
+                 */
+                "postRecordUnknown": string;
+                /**
+                 * 返信元の投稿先が変わっています。結果を確認してください。
+                 */
+                "replyDestinationChanged": string;
+                /**
+                 * 元投稿の接続先が変わっています。結果を確認してください。
+                 */
+                "sourceServerChanged": string;
+                /**
+                 * リアクションの画像と名前を確認してください。
+                 */
+                "checkReaction": string;
+                /**
+                 * このリアクションはすでに送信されています。
+                 */
+                "reactionAlreadySent": string;
+                /**
+                 * 解除するリアクションの識別子が不正です。
+                 */
+                "invalidReactionToRemove": string;
+                /**
+                 * 自分のリアクションだけ解除できます。
+                 */
+                "removeOwnOnly": string;
+                /**
+                 * 対応する画像ファイルを選択してください。
+                 */
+                "chooseImage": string;
+                /**
+                 * 画像の送信先を確認できません。
+                 */
+                "uploadTargetUnknown": string;
+                /**
+                 * 画像の送信準備をやり直してください。
+                 */
+                "uploadRetry": string;
+                /**
+                 * 画像をアップロードできませんでした。
+                 */
+                "uploadFailed": string;
+            };
+            "_connection": {
+                /**
+                 * サブキーを読み取れませんでした。「サブキーのコピー」で得た文字列全体を貼り付けてください。
+                 */
+                "inputExportFormat": string;
+                /**
+                 * コピーした文字列内のアカウントIDを確認できませんでした。公式クライアントの「サブキーのコピー」でコピーし直してください。
+                 */
+                "inputOwnerId": string;
+                /**
+                 * コピーした文字列内のサブキーが有効な形式ではありません。公式クライアントの「サブキーのコピー」でコピーし直してください。
+                 */
+                "inputPrivateKey": string;
+                /**
+                 * 接続先ドメインの形式を確認できませんでした。パスやポートを含まない、Concrnt v2のサーバードメインを指定してください。
+                 */
+                "inputDomain": string;
+                /**
+                 * 入力した接続先と、コピーした文字列に含まれるドメインが一致しません。サブキーを発行したアカウントの接続先を確認してください。
+                 */
+                "inputDomainMismatch": string;
+                /**
+                 * 主鍵は連携に使用できません。公式クライアントで、この連携専用のサブキーを作成し、「サブキーのコピー」でコピーしてください。
+                 */
+                "inputMasterKey": string;
+                /**
+                 * このブラウザでサブキーの識別情報を計算できませんでした。画面を再読み込みして、もう一度試してください。
+                 */
+                "inputKeyDerivation": string;
+                /**
+                 * 公開サーバー情報
+                 */
+                "labelServer": string;
+                /**
+                 * アカウント情報
+                 */
+                "labelIdentity": string;
+                /**
+                 * サブキーの登録情報
+                 */
+                "labelSubkey": string;
+                /**
+                 * 利用登録
+                 */
+                "labelRegistration": string;
+                /**
+                 * プロフィール
+                 */
+                "labelProfiles": string;
+                /**
+                 * 端末の保存情報
+                 */
+                "labelStorage": string;
+                /**
+                 * 接続
+                 */
+                "labelConnection": string;
+                /**
+                 * 接続の確認を中止しました。もう一度操作してください。
+                 */
+                "aborted": string;
+                /**
+                 * このブラウザの保存領域を利用できませんでした。保存領域の設定と空き容量を確認してください。
+                 */
+                "storage": string;
+                /**
+                 * 接続先ドメインと、コピーしたサブキーの文字列全体が入力されているか確認してください。
+                 */
+                "invalidInput": string;
+                /**
+                 * 接続先の公開サーバー情報へのアクセスが拒否されました（HTTP {status}）。サーバー側のアクセス制限を確認してください。この段階ではサブキーを送信していません。
+                 */
+                "serverDenied": ParameterizedString<"status">;
+                /**
+                 * 接続先のConcrnt v2対応と必要な機能を確認できませんでした。Concrnt v2のサーバードメインを指定してください。
+                 */
+                "serverCapability": string;
+                /**
+                 * 接続先の公開サーバー情報を取得できませんでした（HTTP {status}）。接続先サーバーの状態を確認してください。
+                 */
+                "serverStatus": ParameterizedString<"status">;
+                /**
+                 * 接続先の公開サーバー情報を取得できませんでした。通信環境に加え、接続先のアクセス制限やブラウザからの通信許可（CORS）を確認してください。この段階ではサブキーを送信していません。
+                 */
+                "serverUnreachable": string;
+                /**
+                 * {label}の確認が許可されませんでした（HTTP {status}）。鍵の失効とは限らないため、接続情報は保持しています。
+                 */
+                "phaseDenied": ParameterizedString<"label" | "status">;
+                /**
+                 * {label}を確認できません。コンカレント側でサブキーを確認して、再連携してください。
+                 */
+                "phaseAuth": ParameterizedString<"label">;
+                /**
+                 * {label}の応答が対応するConcrnt v2の形式と一致しませんでした。接続先サーバーの対応状況を確認してください。
+                 */
+                "phaseCapability": ParameterizedString<"label">;
+                /**
+                 * {label}を確認できませんでした。通信環境と接続先を確認して、もう一度試してください。
+                 */
+                "phaseFailed": ParameterizedString<"label">;
+                /**
+                 * {label}を確認できませんでした（HTTP {status}）。通信環境と接続先を確認して、もう一度試してください。
+                 */
+                "phaseFailedStatus": ParameterizedString<"label" | "status">;
+            };
+            "_postForm": {
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * {profileName}（コンカレント）から投稿
+                 */
+                "postAs": ParameterizedString<"profileName">;
+                /**
+                 * 投稿するプロフィール：{profileName}
+                 */
+                "postingProfile": ParameterizedString<"profileName">;
+                /**
+                 * 投稿先：{concrntDestinationLabel}
+                 */
+                "destination": ParameterizedString<"concrntDestinationLabel">;
+                /**
+                 * 処理中…
+                 */
+                "working": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * 投稿
+                 */
+                "post": string;
+                /**
+                 * 返信先
+                 */
+                "replyingTo": string;
+                /**
+                 * 引用元
+                 */
+                "quoting": string;
+                /**
+                 * 返信・引用を解除
+                 */
+                "removeTarget": string;
+                /**
+                 * 一覧を更新
+                 */
+                "refreshList": string;
+                /**
+                 * 送信結果を確認できませんでした。同じ内容の自動再送は行いません。
+                 */
+                "resultUnknown": string;
+                /**
+                 * 送信履歴を開く
+                 */
+                "openHistory": string;
+                /**
+                 * 新しい投稿を書く
+                 */
+                "newPost": string;
+                /**
+                 * 返信を書く
+                 */
+                "replyPlaceholder": string;
+                /**
+                 * いま、どうしてる？
+                 */
+                "placeholder": string;
+                /**
+                 * 投稿本文
+                 */
+                "body": string;
+                /**
+                 * 添付画像{p}の操作
+                 */
+                "attachmentMenu": ParameterizedString<"p">;
+                /**
+                 * 閲覧注意
+                 */
+                "sensitive": string;
+                /**
+                 * 画像は追加時に公開ストレージへ送信されます。添付を外してもアップロード済みの画像は削除されません。
+                 */
+                "uploadNote": string;
+                /**
+                 * 画像を追加
+                 */
+                "addImage": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * 処理を完了できませんでした。
+                 */
+                "failed": string;
+                /**
+                 * コンカレントに投稿しました
+                 */
+                "posted": string;
+                /**
+                 * 画像の説明を編集
+                 */
+                "editAlt": string;
+                /**
+                 * 画像の説明
+                 */
+                "alt": string;
+                /**
+                 * 閲覧注意にする
+                 */
+                "markSensitive": string;
+                /**
+                 * 添付から外す
+                 */
+                "removeAttachment": string;
+            };
+            "_note": {
+                /**
+                 * 元の投稿を読み込んでいます…
+                 */
+                "loadingOriginal": string;
+                /**
+                 * 元の投稿を表示できません。
+                 */
+                "originalUnavailable": string;
+                /**
+                 * {authorName}のプロフィール
+                 */
+                "profileOf": ParameterizedString<"authorName">;
+                /**
+                 * 公開範囲が限定されています
+                 */
+                "restricted": string;
+                /**
+                 * この投稿形式はまだ表示できません。
+                 */
+                "unsupported": string;
+                /**
+                 * 引用元を読み込んでいます…
+                 */
+                "loadingQuote": string;
+                /**
+                 * 引用元を開く
+                 */
+                "openQuote": string;
+                /**
+                 * リアクション
+                 */
+                "reaction": string;
+                /**
+                 * リアクションを追加
+                 */
+                "addReaction": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * 引用
+                 */
+                "quote": string;
+                /**
+                 * その他
+                 */
+                "more": string;
+                /**
+                 * 読み込み中…
+                 */
+                "loading": string;
+                /**
+                 * 取得できませんでした
+                 */
+                "loadFailed": string;
+                /**
+                 * ほか{p}人
+                 */
+                "othersCount": ParameterizedString<"p">;
+                /**
+                 * {p} への返信
+                 */
+                "replyTo": ParameterizedString<"p">;
+                /**
+                 * 送信結果を確認できませんでした。同じ操作の自動再送は行いません。送信履歴で結果を確認してください。
+                 */
+                "resultUnknown": string;
+                /**
+                 * 送信履歴を開く
+                 */
+                "openHistory": string;
+                /**
+                 * 処理を完了できませんでした。
+                 */
+                "failed": string;
+                /**
+                 * このリアクションを取り消しますか？
+                 */
+                "removeReaction": string;
+                /**
+                 * 詳細
+                 */
+                "details": string;
+                /**
+                 * リンクをコピー
+                 */
+                "copyLink": string;
+                /**
+                 * リンクをコピーしました
+                 */
+                "linkCopied": string;
+                /**
+                 * コンカレントで開く
+                 */
+                "openInConcrnt": string;
+                /**
+                 * {name}がリルート
+                 */
+                "reroutedBy": ParameterizedString<"name">;
+            };
+            "_history": {
+                /**
+                 * 送信履歴
+                 */
+                "title": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 途中で通信が切れた処理は結果を確認してください。「未送信の処理を続ける」は、送信していない段階だけを進めます。
+                 */
+                "description": string;
+                /**
+                 * 結果を確認
+                 */
+                "checkResult": string;
+                /**
+                 * 未送信の処理を続ける
+                 */
+                "continueUnsent": string;
+                /**
+                 * 送信履歴はありません。
+                 */
+                "empty": string;
+                /**
+                 * 投稿
+                 */
+                "post": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * 引用
+                 */
+                "quote": string;
+                /**
+                 * リアクション
+                 */
+                "reaction": string;
+                /**
+                 * リアクション解除
+                 */
+                "deleteReaction": string;
+                /**
+                 * 送信準備済み
+                 */
+                "prepared": string;
+                /**
+                 * 完了
+                 */
+                "complete": string;
+                /**
+                 * 一部完了
+                 */
+                "partial": string;
+                /**
+                 * 結果不明
+                 */
+                "unknown": string;
+                /**
+                 * 中断
+                 */
+                "cancelled": string;
+                /**
+                 * 送信前に停止
+                 */
+                "failed": string;
+                /**
+                 * 処理を完了できませんでした。
+                 */
+                "actionFailed": string;
+            };
+            "_notification": {
+                /**
+                 * 名前未設定のユーザー
+                 */
+                "unnamedUser": string;
+                /**
+                 * がリアクションしました
+                 */
+                "reaction": string;
+                /**
+                 * がいいねしました
+                 */
+                "like": string;
+                /**
+                 * が返信しました
+                 */
+                "reply": string;
+                /**
+                 * がリルートしました
+                 */
+                "reroute": string;
+                /**
+                 * があなたにメンションしました
+                 */
+                "mention": string;
+                /**
+                 * がフォローしました
+                 */
+                "follow": string;
+                /**
+                 * から通知が届きました
+                 */
+                "other": string;
+                /**
+                 * コンカレント：{name}{action}
+                 */
+                "toast": ParameterizedString<"name" | "action">;
+            };
+            "_emojiPicker": {
+                /**
+                 * 絵文字を挿入
+                 */
+                "insert": string;
+                /**
+                 * リアクションを選ぶ
+                 */
+                "chooseReaction": string;
+                /**
+                 * 絵文字名で検索
+                 */
+                "search": string;
+                /**
+                 * 検索語を消す
+                 */
+                "clearSearch": string;
+                /**
+                 * 絵文字パック
+                 */
+                "packs": string;
+                /**
+                 * 絵文字を読み込んでいます…
+                 */
+                "loading": string;
+                /**
+                 * 見つかりませんでした
+                 */
+                "notFound": string;
+                /**
+                 * まだ使った絵文字はありません
+                 */
+                "noRecent": string;
+                /**
+                 * 絵文字がありません
+                 */
+                "empty": string;
+                /**
+                 * さらに表示
+                 */
+                "more": string;
+                /**
+                 * 最近
+                 */
+                "recent": string;
+                /**
+                 * 旗鯖の絵文字
+                 */
+                "local": string;
+                /**
+                 * コンカレントの絵文字パックを取得できませんでした。旗鯖の絵文字は選べます。
+                 */
+                "loadFailed": string;
+            };
+            "_destinationPicker": {
+                /**
+                 * 投稿先を選ぶ
+                 */
+                "title": string;
+                /**
+                 * 投稿するプロフィール
+                 */
+                "profile": string;
+                /**
+                 * 鍵（閲覧できる人が限られます）
+                 */
+                "locked": string;
+                /**
+                 * 投稿先
+                 */
+                "destination": string;
+                /**
+                 * 自分のホーム
+                 */
+                "myHome": string;
+                /**
+                 * {p} のホームTL
+                 */
+                "homeOf": ParameterizedString<"p">;
+                /**
+                 * 名前を取得できないタイムライン
+                 */
+                "unknownName": string;
+                /**
+                 * 読み込み中…
+                 */
+                "loading": string;
+                /**
+                 * 閲覧できる人が限られるタイムライン
+                 */
+                "restrictedTimeline": string;
+                /**
+                 * リストに登録したコミュニティがここに出ます。
+                 */
+                "emptyNote": string;
+                /**
+                 * 読める人は、選んだプロフィールとタイムラインの設定で決まります。
+                 */
+                "readersNote": string;
+                /**
+                 * リストの既定に戻す
+                 */
+                "resetToList": string;
+                /**
+                 * 完了
+                 */
+                "done": string;
+            };
+            "_timeline": {
+                /**
+                 * 接続を確認してください
+                 */
+                "checkConnection": string;
+                /**
+                 * コンカレントを連携する
+                 */
+                "link": string;
+                /**
+                 * Concrnt v2のアカウントでタイムラインや投稿を利用できます。
+                 */
+                "linkLead": string;
+                /**
+                 * 連携設定を開く
+                 */
+                "openSettings": string;
+                /**
+                 * 更新
+                 */
+                "refresh": string;
+                /**
+                 * 送信履歴
+                 */
+                "history": string;
+                /**
+                 * コンカレントに投稿
+                 */
+                "post": string;
+                /**
+                 * {unavailable}件の投稿を取得できませんでした。権限や通信状態をご確認ください。
+                 */
+                "unavailable": ParameterizedString<"unavailable">;
+                /**
+                 * 表示できる投稿がありません。
+                 */
+                "empty": string;
+                /**
+                 * もっと見る
+                 */
+                "more": string;
+                /**
+                 * 処理を完了できませんでした。
+                 */
+                "failed": string;
+                /**
+                 * 選択したリストが見つかりません。リストを選び直してください。
+                 */
+                "listNotFound": string;
+            };
+            "_runtime": {
+                /**
+                 * コンカレントの保存データを消去できませんでした。再接続すると消去を再試行します。
+                 */
+                "purgeFailed": string;
+                /**
+                 * 接続状態が変わったため中断しました。
+                 */
+                "aborted": string;
+                /**
+                 * 通知を取得できませんでした。次の更新で再確認します。
+                 */
+                "notificationsFailed": string;
+                /**
+                 * 保存情報が一致しません。
+                 */
+                "storedMismatch": string;
+                /**
+                 * 接続状態を確認してから、もう一度試してください。
+                 */
+                "checkFirst": string;
+                /**
+                 * 連携できませんでした。ドメイン、サブキー、保存先の利用可否を確認してください。
+                 */
+                "linkFailed": string;
+                /**
+                 * 接続処理の完了後に変更してください。
+                 */
+                "waitForConnect": string;
+                /**
+                 * 設定画面でコンカレントとの接続を確認してください。
+                 */
+                "checkInSettings": string;
+                /**
+                 * この投稿やプロフィールを読む権限がないか、相手のサーバーが応答を拒否しました。
+                 */
+                "forbidden": string;
+            };
+            "_composer": {
+                /**
+                 * 確認中
+                 */
+                "checking": string;
+                /**
+                 * 選択した投稿先を保存しています。
+                 */
+                "saving": string;
+                /**
+                 * 投稿先を確認できるまで、投稿と画像の追加はできません。一覧を更新してください。
+                 */
+                "notReady": string;
+                /**
+                 * 選択したリストが見つかりません。リストを選び直すか、投稿先を直接選んでください。
+                 */
+                "listNotFound": string;
+                /**
+                 * 投稿先がありません。自分のホームか、投稿するタイムラインを選んでください。
+                 */
+                "noDestination": string;
+                /**
+                 * リストを取得できませんでした。
+                 */
+                "listsFailed": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * ホーム＋{count}件
+                 */
+                "homeAndCount": ParameterizedString<"count">;
+                /**
+                 * {count}件
+                 */
+                "count": ParameterizedString<"count">;
+                /**
+                 * 未選択
+                 */
+                "unselected": string;
+            };
+            "_notificationList": {
+                /**
+                 * コンカレントとの接続を確認してください。
+                 */
+                "checkConnection": string;
+                /**
+                 * コンカレントは連携されていません。
+                 */
+                "notLinked": string;
+                /**
+                 * 連携設定を開く
+                 */
+                "openSettings": string;
+                /**
+                 * コンカレントの通知の受信は、連携設定で停止されています。
+                 */
+                "disabled": string;
+                /**
+                 * {unavailable}件の通知を取得できませんでした。
+                 */
+                "unavailable": ParameterizedString<"unavailable">;
+                /**
+                 * 通知はありません
+                 */
+                "empty": string;
+                /**
+                 * もっと見る
+                 */
+                "more": string;
+                /**
+                 * 通知を取得できませんでした。
+                 */
+                "failed": string;
+            };
+            "_protocol": {
+                /**
+                 * 認証または操作の許可を確認できませんでした。
+                 */
+                "auth": string;
+                /**
+                 * Concrntとの通信を完了できませんでした。
+                 */
+                "network": string;
+                /**
+                 * 必要なConcrnt v2の機能を確認できませんでした。
+                 */
+                "capability": string;
+                /**
+                 * 接続情報の形式を確認してください。
+                 */
+                "invalidInput": string;
+                /**
+                 * Concrntとの通信を中止しました。
+                 */
+                "aborted": string;
+            };
+            "_listPicker": {
+                /**
+                 * CTLのリストを選択
+                 */
+                "choose": string;
+                /**
+                 * リストを取得しています…
+                 */
+                "loading": string;
+                /**
+                 * もう一度取得する
+                 */
+                "retry": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * 先頭のピン留めリストを使用
+                 */
+                "homeNote": string;
+                /**
+                 * （未設定時は自分のホーム）
+                 */
+                "homeFallback": string;
+                /**
+                 * 選択できるリストがありません。
+                 */
+                "empty": string;
+                /**
+                 * ピン留め
+                 */
+                "pinned": string;
+                /**
+                 * 一覧を更新
+                 */
+                "refresh": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * {count}件のタイムライン
+                 */
+                "timelineCount": ParameterizedString<"count">;
+                /**
+                 * {count}件のタイムライン・自分のホームを除く
+                 */
+                "timelineCountExcludingHome": ParameterizedString<"count">;
+                /**
+                 * 選択したリストを確認してください
+                 */
+                "checkSelected": string;
+            };
+            "_userPopup": {
+                /**
+                 * {displayName}のプロフィール
+                 */
+                "profileOf": ParameterizedString<"displayName">;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * コンカレント
+                 */
+                "source": string;
+                /**
+                 * プロフィールを取得できませんでした。
+                 */
+                "failed": string;
+                /**
+                 * 自己紹介はありません
+                 */
+                "noDescription": string;
+                /**
+                 * コンカレントIDをコピー
+                 */
+                "copyId": string;
+                /**
+                 * コンカレントIDをコピーしました
+                 */
+                "copied": string;
+            };
+            "_noteDialog": {
+                /**
+                 * コンカレントの投稿
+                 */
+                "title": string;
+                /**
+                 * 投稿
+                 */
+                "heading": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 投稿を取得できませんでした。削除されたか、閲覧できない投稿です。
+                 */
+                "failed": string;
+            };
+            "_toasts": {
+                /**
+                 * コンカレントの通知
+                 */
+                "title": string;
+                /**
+                 * 通知を閉じる
+                 */
+                "close": string;
+            };
+            "_toast": {
+                /**
+                 * · コンカレント
+                 */
+                "source": string;
+            };
+            "_storage": {
+                /**
+                 * 接続情報の保存先を確認できません。
+                 */
+                "ownerUnknown": string;
+                /**
+                 * 保存した接続情報の形式を確認できません。
+                 */
+                "formatUnknown": string;
+                /**
+                 * 保存した接続情報を読み取れません。再連携してください。
+                 */
+                "unreadable": string;
+                /**
+                 * 送信記録が変更されています。履歴を読み直してください。
+                 */
+                "changed": string;
+                /**
+                 * 送信記録の内容が一致しません。
+                 */
+                "mismatch": string;
+                /**
+                 * この段階は別の処理が開始しています。結果を確認してください。
+                 */
+                "claimed": string;
+                /**
+                 * 送信記録がありません。履歴を読み直してください。
+                 */
+                "missing": string;
+            };
+            /**
+             * CTL（コンカレント）
+             */
+            "ctlLabel": string;
+            /**
+             * コンカレント（外部）
+             */
+            "notificationsTab": string;
+        };
+        "_postError": {
+            /**
+             * 投稿できない言葉が含まれています
+             */
+            "prohibitedWords": string;
+            /**
+             * 言葉を変えてから投稿してください。
+             */
+            "changeWords": string;
+            /**
+             * メンションが多すぎます
+             */
+            "tooManyMentions": string;
+            /**
+             * @ の数を減らしてから投稿してください。
+             */
+            "fewerMentions": string;
+            /**
+             * 返信先のノートが見つかりません
+             */
+            "noReplyTarget": string;
+            /**
+             * 削除されたか、見られなくなった可能性があります。
+             */
+            "deletedOrHidden": string;
+            /**
+             * このノートには返信できません
+             */
+            "cannotReplyInvisible": string;
+            /**
+             * 返信先のノートを見る権限がありません。
+             */
+            "noPermissionToView": string;
+            /**
+             * リノートには返信できません
+             */
+            "cannotReplyRenote": string;
+            /**
+             * 元のノートに返信してください。
+             */
+            "replyToOriginal": string;
+            /**
+             * 公開範囲を広げて返信することはできません
+             */
+            "cannotExtendVisibility": string;
+            /**
+             * 公開範囲を「指名」にしてから返信してください。
+             */
+            "useSpecified": string;
+            /**
+             * 引用するノートが見つかりません
+             */
+            "noRenoteTarget": string;
+            /**
+             * リノートは引用できません
+             */
+            "cannotQuoteRenote": string;
+            /**
+             * 元のノートを引用してください。
+             */
+            "quoteOriginal": string;
+            /**
+             * このノートは引用できません
+             */
+            "cannotQuoteVisibility": string;
+            /**
+             * 引用できるのは、公開・ホームのノートだけです。
+             */
+            "quotePublicOnly": string;
+            /**
+             * チャンネルの外へは引用できません
+             */
+            "cannotQuoteOutsideChannel": string;
+            /**
+             * 同じチャンネルの中で引用してください。
+             */
+            "quoteInChannel": string;
+            /**
+             * チャンネルが見つかりません
+             */
+            "noChannel": string;
+            /**
+             * 削除されたか、投稿できなくなった可能性があります。
+             */
+            "channelGone": string;
+            /**
+             * チャンネルには「公開」でのみ投稿できます
+             */
+            "channelPublicOnly": string;
+            /**
+             * 公開範囲を「公開」にしてから投稿してください。
+             */
+            "usePublic": string;
+            /**
+             * この相手には返信・引用できません
+             */
+            "blocked": string;
+            /**
+             * 相手の設定により制限されています。
+             */
+            "blockedByUser": string;
+            /**
+             * 添付ファイルが見つかりません
+             */
+            "noFile": string;
+            /**
+             * 添付し直してから投稿してください。
+             */
+            "reattach": string;
+            /**
+             * アンケートの締め切りが過ぎています
+             */
+            "pollExpired": string;
+            /**
+             * 締め切りを今より後にしてください。
+             */
+            "pollLater": string;
+            /**
+             * イベントの日時が過ぎています
+             */
+            "eventExpired": string;
+            /**
+             * 日時を今より後にしてください。
+             */
+            "dateLater": string;
+            /**
+             * 自動削除の日時が過ぎています
+             */
+            "scheduledDeleteExpired": string;
+            /**
+             * 短時間に投稿しすぎています
+             */
+            "rateLimit": string;
+            /**
+             * 少し時間をおいてから投稿してください。
+             */
+            "waitAndRetry": string;
+            /**
+             * 現在このアカウントでは投稿できません
+             */
+            "roleDenied": string;
+            /**
+             * ロールにより制限されています。詳しくは管理者にお問い合わせください。
+             */
+            "roleDeniedText": string;
+            /**
+             * この操作をする権限がありません
+             */
+            "permissionDenied": string;
+            /**
+             * ログインし直すと解決することがあります。
+             */
+            "relogin": string;
+            /**
+             * ログインの有効期限が切れました
+             */
+            "credentialExpired": string;
+            /**
+             * もう一度ログインしてください。
+             */
+            "loginAgain": string;
+            /**
+             * アカウントが凍結されています
+             */
+            "suspended": string;
+            /**
+             * 凍結中は投稿できません。
+             */
+            "suspendedText": string;
+            /**
+             * このアカウントは引っ越し済みです
+             */
+            "moved": string;
+            /**
+             * 引っ越し先のアカウントから投稿してください。
+             */
+            "movedText": string;
+            /**
+             * 投稿を受け付けられませんでした
+             */
+            "accessDenied": string;
+            /**
+             * 続く場合は HataFeed でお知らせください。
+             */
+            "reportOnFeed": string;
+            /**
+             * 送信できない内容が含まれています
+             */
+            "invalidParam": string;
+            /**
+             * 文字数やアンケートの選択肢などを確認してください。
+             */
+            "checkContent": string;
+            /**
+             * サーバーでエラーが発生しました
+             */
+            "internalError": string;
+            /**
+             * サーバーに接続できませんでした
+             */
+            "network": string;
+            /**
+             * 通信状況を確認してから投稿してください。
+             */
+            "checkNetwork": string;
+            /**
+             * 投稿できませんでした
+             */
+            "other": string;
+            /**
+             * 続く場合は、エラーコードを添えて HataFeed でお知らせください。
+             */
+            "reportWithCode": string;
+            /**
+             * エラーコード：<plain>{code}</plain>
+             */
+            "errorCode": ParameterizedString<"code">;
+        };
+        "_whatsNewData": {
+            /**
+             * Hataskeyで
+             */
+            "filmTitle": string;
+            /**
+             * 読書を記録する
+             */
+            "filmReading": string;
+            /**
+             * 作業を記録する
+             */
+            "filmWork": string;
+            /**
+             * 毎日を見守る
+             */
+            "filmDaily": string;
+            /**
+             * あなたらしく過ごす
+             */
+            "filmYourself": string;
+            /**
+             * リリースノート
+             */
+            "releaseNotes": string;
+            /**
+             * 今回の更新は大量の改善や仕様変更を含んでいます。詳しい変更はリリースノートをご確認ください
+             */
+            "releaseNotesTitle": string;
+            /**
+             * リリースノートを開く
+             */
+            "openReleaseNotes": string;
+        };
+        "_postLongPressTip": {
+            /**
+             * 投稿に関する操作が必要ですか？
+             */
+            "title": string;
+            /**
+             * Hataskey では、このボタンを長押しすると投稿のメニュー（{examples}）を開けます。
+             */
+            "text": ParameterizedString<"examples">;
+            /**
+             * わかった
+             */
+            "dismiss": string;
+            /**
+             * 下書き・予約投稿など
+             */
+            "examples": string;
+        };
+        "_noticeTime": {
+            /**
+             * 今
+             */
+            "now": string;
+            /**
+             * {n}分
+             */
+            "minutes": ParameterizedString<"n">;
+            /**
+             * {n}時間
+             */
+            "hours": ParameterizedString<"n">;
+        };
+        "_sideStudio": {
+            /**
+             * 機能をさがす
+             */
+            "findFeature": string;
+            /**
+             * 一致する機能はありません
+             */
+            "noMatch": string;
+            /**
+             * UI Sでは配色と形をテーマに統一します
+             */
+            "uiSAppearanceNote": string;
+            /**
+             * プロファイル {p}
+             */
+            "profileN": ParameterizedString<"p">;
+        };
+        "_hk3Composer": {
+            /**
+             * {post}（長押しで投稿ツール）
+             */
+            "postWithTools": ParameterizedString<"post">;
+            /**
+             * アンケート・ハッシュタグ・イベントなど
+             */
+            "longPressExamples": string;
+        };
+        "_emojiPortal": {
+            /**
+             * 画像の URL をコピーしました
+             */
+            "imageUrlCopied": string;
+        };
+        "_applyUpdate": {
+            /**
+             * 現在新バージョンを適用中です。お待ちください
+             */
+            "applying": string;
+        };
+        "_hk3MobileDock": {
+            /**
+             * CTLに投稿
+             */
+            "postToCtl": string;
+        };
+        "_postFormButton": {
+            /**
+             * {submitButtonText}（長押しで投稿のメニュー）
+             */
+            "withMenu": ParameterizedString<"submitButtonText">;
+        };
+        "_noteCharmPreview": {
+            /**
+             * サンプルユーザー
+             */
+            "sampleUser": string;
+        };
+        "_hatadint": {
+            /**
+             * 作品名を変更
+             */
+            "rename": string;
+            /**
+             * 作品名
+             */
+            "artworkName": string;
+            /**
+             * 無題のキャンバス
+             */
+            "untitled": string;
+            /**
+             * 直前のツールに戻る
+             */
+            "returnTool": string;
+            /**
+             * 制作パネル
+             */
+            "panels": string;
+            /**
+             * 書き出す
+             */
+            "export": string;
+            /**
+             * キャンバス
+             */
+            "canvas": string;
+            /**
+             * ツールを変更
+             */
+            "changeTool": string;
+            /**
+             * 描く
+             */
+            "draw": string;
+            /**
+             * 図形
+             */
+            "shapes": string;
+            /**
+             * 編集
+             */
+            "edit": string;
+            /**
+             * 表示
+             */
+            "view": string;
+            /**
+             * 全体プレビュー
+             */
+            "preview": string;
+            /**
+             * 表示範囲。ドラッグまたは矢印キーで視点を移動
+             */
+            "moveView": string;
+            /**
+             * 縮小
+             */
+            "zoomOut": string;
+            /**
+             * 拡大
+             */
+            "zoomIn": string;
+            /**
+             * 全体を表示
+             */
+            "fit": string;
+            /**
+             * 手ぶれ補正
+             */
+            "smoothing": string;
+            /**
+             * 筆圧で太さを変える
+             */
+            "pressure": string;
+            /**
+             * ペンだけで描く
+             */
+            "penOnly": string;
+            /**
+             * ペンの入力を待っています
+             */
+            "pressureWaiting": string;
+            /**
+             * 筆圧値なし（一定の太さ）
+             */
+            "pressureUnavailable": string;
+            /**
+             * 色の平面と色相をロック
+             */
+            "lockColor": string;
+            /**
+             * 彩度と明るさ。左右で彩度、上下で明るさを調整
+             */
+            "saturation": string;
+            /**
+             * 色相
+             */
+            "hue": string;
+            /**
+             * 直接操作をロック中。色コードとパレットは使えます。
+             */
+            "colorLocked": string;
+            /**
+             * 丸を動かして色を調整。矢印キーでも動かせます。
+             */
+            "colorDrag": string;
+            /**
+             * 色コード
+             */
+            "colorCode": string;
+            /**
+             * #に続けて6桁の色コードを入力してください。
+             */
+            "invalidColor": string;
+            /**
+             * スポイト
+             */
+            "eyedropper": string;
+            /**
+             * 変形
+             */
+            "transform": string;
+            /**
+             * レイヤーを追加
+             */
+            "addLayer": string;
+            /**
+             * レイヤーを隠す
+             */
+            "hideLayer": string;
+            /**
+             * レイヤーを表示
+             */
+            "showLayer": string;
+            /**
+             * レイヤー名
+             */
+            "layerName": string;
+            /**
+             * 合成モード
+             */
+            "blend": string;
+            /**
+             * レイヤーを複製
+             */
+            "copyLayer": string;
+            /**
+             * 白
+             */
+            "white": string;
+            /**
+             * 黒
+             */
+            "black": string;
+            /**
+             * 透明
+             */
+            "transparent": string;
+            /**
+             * 端末の下書きを復元
+             */
+            "restoreDraft": string;
+            /**
+             * その他
+             */
+            "more": string;
+            /**
+             * 数値で指定
+             */
+            "value": string;
+            /**
+             * 画像の大きさを変更
+             */
+            "resizeImage": string;
+            /**
+             * 端末に保存
+             */
+            "saveDevice": string;
+            /**
+             * ドライブに保存
+             */
+            "saveDrive": string;
+            /**
+             * 投稿に添付
+             */
+            "attachNote": string;
+            /**
+             * 端末の画像
+             */
+            "fromDevice": string;
+            /**
+             * ドライブの画像
+             */
+            "fromDrive": string;
+            /**
+             * 利用規約に違反するイラスト（イラストに追加した画像などを含む）を、投稿したりサーバーのドライブに保存したりすることはできません。
+             */
+            "terms": string;
+            /**
+             * サーバーの利用規約を確認
+             */
+            "readTerms": string;
+            /**
+             * 上記を確認し、利用規約を守って投稿・ドライブ保存することに同意します。
+             */
+            "agree": string;
+            /**
+             * 同意確認は1アカウントにつき初回の1回だけです。ドライブ保存・投稿添付で共用し、同意日時をコンパネの同意管理に記録します。
+             */
+            "once": string;
+            /**
+             * 処理中…
+             */
+            "working": string;
+            /**
+             * 同意して進む
+             */
+            "agreeContinue": string;
+            /**
+             * 保存・投稿の前に
+             */
+            "consentTitle": string;
+            /**
+             * 同意を確認・記録できませんでした。少し待ってもう一度お試しください。
+             */
+            "consentFailed": string;
+            /**
+             * ドライブ保存・投稿にはログインが必要です。
+             */
+            "loginRequired": string;
+            /**
+             * アカウントが切り替わりました。元のアカウントで開き直してください。
+             */
+            "accountChanged": string;
+            /**
+             * PC・タブレットでは左右の制作パネル、スマホでは下部のボタンから設定します。2本指で拡大・移動できます。閉じる際に保存を選ぶと、このブラウザ内にアカウント別の下書きを保存します。キャンバス設定から復元できます。
+             */
+            "help": string;
+            /**
+             * 下書きを保存しますか？
+             */
+            "draftTitle": string;
+            /**
+             * 下書きはこの端末のブラウザ内に保存します。ドライブやサーバーには送信しません。
+             */
+            "draftLocalOnly": string;
+            /**
+             * 保存すると、このアカウントで以前保存した下書きを置き換えます。保存せず閉じる場合は、以前の下書きが残ります。
+             */
+            "replaceDraft": string;
+            /**
+             * 端末に下書きを保存して閉じる
+             */
+            "saveDraftAndClose": string;
+            /**
+             * 保存せず閉じる
+             */
+            "closeWithoutSaving": string;
+            /**
+             * 編集に戻る
+             */
+            "continueEditing": string;
+            /**
+             * このアカウントの下書きはありません。
+             */
+            "noDraft": string;
+            /**
+             * 端末に保存した下書きを開きます。現在の作品は「元に戻す」で戻せます。
+             */
+            "restoreWarning": string;
+            /**
+             * 端末に下書きを保存できませんでした。編集に戻ってPNGを書き出すこともできます。
+             */
+            "draftFailed": string;
+            /**
+             * 下書きを読み込めませんでした。現在の作品は保持しています。
+             */
+            "restoreFailed": string;
+            /**
+             * 端末に下書き保存済み
+             */
+            "draftSaved": string;
+            /**
+             * 未保存
+             */
+            "unsaved": string;
+            /**
+             * ドライブに保存しました。
+             */
+            "savedDrive": string;
+            /**
+             * PNGのダウンロードを開始しました。
+             */
+            "downloaded": string;
+            /**
+             * 表示中のレイヤーを選んでください。
+             */
+            "hiddenLayer": string;
+            /**
+             * 選択範囲や画像の配置を確定・キャンセルしてから操作してください。
+             */
+            "finishEdit": string;
+            /**
+             * レイヤーは32枚までです。
+             */
+            "layerLimit": string;
+            /**
+             * 画像は20MB以下のPNG・JPEG・WebPを選んでください。
+             */
+            "tooLarge": string;
+            /**
+             * ペン
+             */
+            "pen": string;
+            /**
+             * 鉛筆
+             */
+            "pencil": string;
+            /**
+             * マーカー
+             */
+            "marker": string;
+            /**
+             * エアブラシ
+             */
+            "airbrush": string;
+        };
+        "_admin": {
+            "_support": {
+                /**
+                 * 支援管理
+                 */
+                "title": string;
+                /**
+                 * 支援情報
+                 */
+                "information": string;
+                /**
+                 * Hataskの支援情報タブに表示する内容と、支援者を管理します
+                 */
+                "description": string;
+                /**
+                 * ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「Apps のカルーセル」で設定します。支援中と出す相手は、ここで登録した支援者です。
+                 */
+                "homeColumnNote": string;
+                /**
+                 * Apps のカルーセルを開く
+                 */
+                "homeColumnLink": string;
+                /**
+                 * 支援情報を表示する
+                 */
+                "enabled": string;
+                /**
+                 * OFFの間も設定・支援者の登録は保持されます。
+                 * 変更は保存後に反映されます
+                 */
+                "enabledCaption": string;
+                /**
+                 * Hatask上部ナビに支援情報を表示
+                 */
+                "navButtonVisible": string;
+                /**
+                 * 支援先
+                 */
+                "destination": string;
+                /**
+                 * 支援先の名前
+                 */
+                "platform": string;
+                /**
+                 * 支援のURL
+                 */
+                "url": string;
+                /**
+                 * HTTPSのURLを指定します。
+                 * 空欄の場合は、支援情報が未設定の案内だけを表示します
+                 */
+                "urlCaption": string;
+                /**
+                 * 停止・変更の案内URL
+                 */
+                "manageUrl": string;
+                /**
+                 * 未設定の場合は、支援のURLを案内します
+                 */
+                "manageUrlCaption": string;
+                /**
+                 * 支援の説明
+                 */
+                "intro": string;
+                /**
+                 * 改行もそのまま表示します
+                 */
+                "lineBreakCaption": string;
+                /**
+                 * 感謝のバナー
+                 */
+                "banner": string;
+                /**
+                 * 感謝のバナーを表示する
+                 */
+                "bannerVisible": string;
+                /**
+                 * バナーの見出し
+                 */
+                "bannerTitle": string;
+                /**
+                 * 感謝のメッセージ
+                 */
+                "bannerMessage": string;
+                /**
+                 * 案内する特典
+                 */
+                "benefits": string;
+                /**
+                 * 項目ごとに表示・非表示、名前、説明、参照するロールを指定できます。
+                 * ロールを付与する操作ではありません
+                 */
+                "benefitsCaption": string;
+                /**
+                 * 表示
+                 */
+                "visible": string;
+                /**
+                 * 非表示
+                 */
+                "hidden": string;
+                /**
+                 * この特典を案内に表示する
+                 */
+                "benefitVisible": string;
+                /**
+                 * 支援なしの利用内容も表示する
+                 */
+                "showBaseline": string;
+                /**
+                 * 表示名
+                 */
+                "benefitTitle": string;
+                /**
+                 * 説明文
+                 */
+                "benefitDescription": string;
+                /**
+                 * 説明に使う参照ロール
+                 */
+                "role": string;
+                /**
+                 * 参照ロールを選択してください
+                 */
+                "selectRole": string;
+                /**
+                 * 参照できないロール（選び直してください）
+                 */
+                "missingRole": string;
+                /**
+                 * 支援特典（参照ロール）
+                 */
+                "offered": string;
+                /**
+                 * 支援なし（サーバー標準）
+                 */
+                "baseline": string;
+                /**
+                 * 設定値そのものは既存のロール管理で変更します
+                 */
+                "policyCaption": string;
+                /**
+                 * 読み込み中…
+                 */
+                "loading": string;
+                /**
+                 * 参照ロールの設定を読み込めませんでした
+                 */
+                "previewFailed": string;
+                /**
+                 * 支援情報の設定を読み込めませんでした
+                 */
+                "loadFailed": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * 支援者の登録
+                 */
+                "supporters": string;
+                /**
+                 * 支援を確認したローカルユーザーを登録します。
+                 * 登録した全員が支援者一覧に掲載されます。ロールの付与・解除は行いません
+                 */
+                "supportersCaption": string;
+                /**
+                 * ローカルユーザーを追加
+                 */
+                "addSupporter": string;
+                /**
+                 * 登録を外す
+                 */
+                "removeSupporter": string;
+                /**
+                 * {name}さんの支援者登録を外す
+                 */
+                "removeUserLabel": ParameterizedString<"name">;
+                /**
+                 * 登録したユーザーを検索
+                 */
+                "search": string;
+                /**
+                 * 該当する支援者
+                 */
+                "matchingUsers": string;
+                /**
+                 * 登録された支援者はいません
+                 */
+                "noSupporters": string;
+                /**
+                 * 該当する支援者はいません
+                 */
+                "noMatchingUsers": string;
+                /**
+                 * 支援者一覧を読み込めませんでした
+                 */
+                "usersFailed": string;
+                /**
+                 * もっと読み込む
+                 */
+                "loadMore": string;
+                /**
+                 * このサーバーのローカルユーザーだけを登録できます
+                 */
+                "localOnly": string;
+                /**
+                 * このユーザーは登録済みです
+                 */
+                "alreadyRegistered": string;
+                /**
+                 * 支援者に登録しました。ロール・利用権限は変更していません
+                 */
+                "registered": string;
+                /**
+                 * 登録できませんでした。ユーザーの状態を確認して、もう一度お試しください
+                 */
+                "registerFailed": string;
+                /**
+                 * 登録を外せませんでした。もう一度お試しください
+                 */
+                "removeFailed": string;
+                /**
+                 * 支援者の登録を外しますか？
+                 */
+                "removeTitle": string;
+                /**
+                 * 支払いの停止や、ロール・利用権限の変更は行いません
+                 */
+                "removeCaption": string;
+                /**
+                 * 支援者の登録を外しました。支払い・ロール・利用権限は変更していません
+                 */
+                "removed": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * 未保存の変更があります
+                 */
+                "unsaved": string;
+                /**
+                 * 設定を保存しました
+                 */
+                "saved": string;
+                /**
+                 * 設定を保存しました。その後の変更は未保存です
+                 */
+                "savedWithChanges": string;
+                /**
+                 * 保存できませんでした。入力内容は保持しています。もう一度お試しください
+                 */
+                "saveFailed": string;
+                /**
+                 * 支援先と停止・変更のURLには、認証情報を含まないHTTPSのURLを指定してください
+                 */
+                "invalidUrl": string;
+                /**
+                 * 感謝のバナーを表示する場合は、見出しを入力してください
+                 */
+                "emptyBanner": string;
+                /**
+                 * Hataskでの表示プレビュー
+                 */
+                "preview": string;
+                /**
+                 * 編集中の内容の見本です。
+                 * 配色は本体のテーマに従います
+                 */
+                "previewCaption": string;
+                /**
+                 * 感謝のバナーは非表示になります
+                 */
+                "bannerHidden": string;
+                /**
+                 * このサーバーでは支援情報がありません。
+                 * また、後ほどご確認ください
+                 */
+                "unconfigured": string;
+                /**
+                 * 有効
+                 */
+                "on": string;
+                /**
+                 * 無効
+                 */
+                "off": string;
+                /**
+                 * 設定あり
+                 */
+                "configured": string;
+                /**
+                 * 設定なし
+                 */
+                "notConfigured": string;
+                /**
+                 * 表示する特典
+                 */
+                "visibleBenefits": string;
+                /**
+                 * 掲載する支援者
+                 */
+                "supporterCount": string;
+                /**
+                 * 検索に一致した支援者
+                 */
+                "matchingSupporters": string;
+                /**
+                 * 未取得
+                 */
+                "notLoaded": string;
+                /**
+                 * ロールの自動変更
+                 */
+                "automaticRoles": string;
+                /**
+                 * しません
+                 */
+                "never": string;
+                /**
+                 * 保存済みの支援情報を開く
+                 */
+                "openSaved": string;
+                /**
+                 * {n}件
+                 */
+                "itemCount": ParameterizedString<"n">;
+                /**
+                 * {n}人
+                 */
+                "peopleCount": ParameterizedString<"n">;
+            };
+            "_carousel": {
+                /**
+                 * ドラッグで並べ替え
+                 */
+                "dragToReorder": string;
+                /**
+                 * 〜{time}
+                 */
+                "until": ParameterizedString<"time">;
+                /**
+                 * ずっと
+                 */
+                "always": string;
+                /**
+                 * いま
+                 */
+                "now": string;
+                /**
+                 * {start} 〜 {end}
+                 */
+                "period": ParameterizedString<"start" | "end">;
+                /**
+                 * 見せる人たち（{n} / {max}人）
+                 */
+                "shownUsersCount": ParameterizedString<"n" | "max">;
+                /**
+                 * 見せない人たち（{n} / {max}人）
+                 */
+                "hiddenUsersCount": ParameterizedString<"n" | "max">;
+                /**
+                 * {audience}（{n}人）
+                 */
+                "audienceWithCount": ParameterizedString<"audience" | "n">;
+                /**
+                 * 読み込めませんでした。
+                 */
+                "loadFailed": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * Hatask ホームのカルーセル
+                 */
+                "title": string;
+                /**
+                 * 保存しています…
+                 */
+                "saving": string;
+                /**
+                 * 保存していない変更があります
+                 */
+                "dirty": string;
+                /**
+                 * 保存しました
+                 */
+                "saved": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * スライドと全体の設定
+                 */
+                "listRegion": string;
+                /**
+                 * スライド
+                 */
+                "slides": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * 1. あいさつ（{p}）
+                 */
+                "greetingRow": ParameterizedString<"p">;
+                /**
+                 * あいさつ ・ いつも先頭
+                 */
+                "greetingMeta": string;
+                /**
+                 * 1. あいさつ は、いつも見せます
+                 */
+                "greetingAlwaysShown": string;
+                /**
+                 * {p} の順番（上下の矢印キーで動かす）
+                 */
+                "orderOf": ParameterizedString<"p">;
+                /**
+                 * {p} を見せる
+                 */
+                "showSlide": ParameterizedString<"p">;
+                /**
+                 * 全体の設定
+                 */
+                "overall": string;
+                /**
+                 * 送る間隔
+                 */
+                "interval": string;
+                /**
+                 * 切り替え
+                 */
+                "transition": string;
+                /**
+                 * スライドの編集
+                 */
+                "editRegion": string;
+                /**
+                 * {p}枚目
+                 */
+                "slideN": ParameterizedString<"p">;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * いつも先頭
+                 */
+                "alwaysFirst": string;
+                /**
+                 * 種類
+                 */
+                "kind": string;
+                /**
+                 * あいさつ
+                 */
+                "greeting": string;
+                /**
+                 * ラベル
+                 */
+                "kicker": string;
+                /**
+                 * 見せる人
+                 */
+                "audience": string;
+                /**
+                 * {p} を外す
+                 */
+                "removeUser": ParameterizedString<"p">;
+                /**
+                 * 外す
+                 */
+                "remove": string;
+                /**
+                 * まだ誰も選んでいません（このままでは保存できません）。
+                 */
+                "noUsersRequired": string;
+                /**
+                 * まだ誰も選んでいません（全員に見せます）。
+                 */
+                "noUsersAll": string;
+                /**
+                 * 人を追加
+                 */
+                "addUser": string;
+                /**
+                 * 見出し
+                 */
+                "heading": string;
+                /**
+                 * ボタンの文字
+                 */
+                "buttonText": string;
+                /**
+                 * ボタンのリンク
+                 */
+                "buttonLink": string;
+                /**
+                 * 見出しは時間帯と名前から作ります（例：こんにちは、◯◯さん）。あいさつはいつも先頭で、いつも見せます。
+                 */
+                "greetingNote": string;
+                /**
+                 * 背景
+                 */
+                "bg": string;
+                /**
+                 * 背景の色
+                 */
+                "bgColor": string;
+                /**
+                 * 背景の色：{name}
+                 */
+                "bgColorNamed": ParameterizedString<"name">;
+                /**
+                 * 別の画像にする
+                 */
+                "changeImage": string;
+                /**
+                 * 画像をえらぶ（ドライブから）
+                 */
+                "chooseImage": string;
+                /**
+                 * 文字の位置
+                 */
+                "position": string;
+                /**
+                 * 文字の後ろのぼかし
+                 */
+                "blur": string;
+                /**
+                 * 見せはじめ
+                 */
+                "start": string;
+                /**
+                 * 見せおわり
+                 */
+                "end": string;
+                /**
+                 * マスコットの○を出す
+                 */
+                "mascot": string;
+                /**
+                 * プレビュー
+                 */
+                "preview": string;
+                /**
+                 * 見え方
+                 */
+                "device": string;
+                /**
+                 * スマホ
+                 */
+                "mobile": string;
+                /**
+                 * 見せる期間
+                 */
+                "period2": string;
+                /**
+                 * 順番
+                 */
+                "order": string;
+                /**
+                 * （いまは見せていない）
+                 */
+                "notShownNow": string;
+                /**
+                 * お知らせ
+                 */
+                "kindInfo": string;
+                /**
+                 * 画像
+                 */
+                "image": string;
+                /**
+                 * リンク
+                 */
+                "kindLink": string;
+                /**
+                 * 季節の木
+                 */
+                "bgTree": string;
+                /**
+                 * 単色
+                 */
+                "bgSolid": string;
+                /**
+                 * 左下
+                 */
+                "posLeft": string;
+                /**
+                 * 中央
+                 */
+                "posCenter": string;
+                /**
+                 * 右下
+                 */
+                "posRight": string;
+                /**
+                 * フェード
+                 */
+                "fade": string;
+                /**
+                 * 自動で送る
+                 */
+                "optAuto": string;
+                /**
+                 * 最後まで来たら最初へ
+                 */
+                "optLoop": string;
+                /**
+                 * 矢印（PC）
+                 */
+                "optArrows": string;
+                /**
+                 * 点
+                 */
+                "optDots": string;
+                /**
+                 * マウスを乗せたら止める
+                 */
+                "optPauseHover": string;
+                /**
+                 * 「{p}」を削除しますか？（保存するまでは元に戻せます）
+                 */
+                "deleteConfirm": ParameterizedString<"p">;
+                /**
+                 * 画像のファイルをえらんでください。
+                 */
+                "chooseImageFile": string;
+                /**
+                 * 保存できませんでした
+                 */
+                "saveFailed": string;
+            };
+            "_hatask": {
+                /**
+                 * 保存すると、「{name}」を着用している人のうちお花図鑑を達成していない人から、すぐにデコが外れます。外れたデコは自動では戻りません。
+                 */
+                "removeWarningReward": ParameterizedString<"name">;
+                /**
+                 * 保存すると、「{name}」を着用している人のうち期間外になる全員から、すぐにデコが外れます。外れたデコは自動では戻りません。
+                 */
+                "removeWarningPeriod": ParameterizedString<"name">;
+                /**
+                 * 保存すると、「{name}」を着用している人のうちお花図鑑を達成していない人、および期間外になる全員から、すぐにデコが外れます。外れたデコは自動では戻りません。
+                 */
+                "removeWarningBoth": ParameterizedString<"name">;
+                /**
+                 * Hatask管理
+                 */
+                "title": string;
+                /**
+                 * 期間限定
+                 */
+                "limited": string;
+                /**
+                 * お花の図鑑の達成特典
+                 */
+                "rewardHeading": string;
+                /**
+                 * 今の季節のお花を全種類そろえると使えるアイコンデコを設定します。すでに達成している人も対象です。
+                 */
+                "rewardDescription": string;
+                /**
+                 * アイコンデコを読み込めませんでした。
+                 */
+                "loadFailed": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * アイコンデコが登録されていません。
+                 */
+                "noDecorations": string;
+                /**
+                 * アイコンデコを登録する
+                 */
+                "registerDecorations": string;
+                /**
+                 * アイコンデコを選ぶ
+                 */
+                "chooseDecoration": string;
+                /**
+                 * デコの登録・管理
+                 */
+                "manageDecorations": string;
+                /**
+                 * 達成特典
+                 */
+                "reward": string;
+                /**
+                 * 通常
+                 */
+                "regular": string;
+                /**
+                 * 選択中
+                 */
+                "selected": string;
+                /**
+                 * 「{name}」から変更
+                 */
+                "changeFrom": ParameterizedString<"name">;
+                /**
+                 * 変更をやめる
+                 */
+                "cancelChange": string;
+                /**
+                 * 変更先を選び、下の設定を保存してください。変更前のデコは通常の一覧に残り、元の期間・ロール制限を維持します。
+                 */
+                "changeNote": string;
+                /**
+                 * 変更先
+                 */
+                "changeTo": string;
+                /**
+                 * 別のデコに変更
+                 */
+                "changeDecoration": string;
+                /**
+                 * 特典から解除
+                 */
+                "removeReward": string;
+                /**
+                 * お花の図鑑の達成特典にする
+                 */
+                "makeReward": string;
+                /**
+                 * 未達成の人にも一覧に表示されますが、選択はできません。解禁後は季節が変わっても使えます。既存のロール制限も適用されます。
+                 */
+                "makeRewardCaption": string;
+                /**
+                 * 着用できる期間を限定する
+                 */
+                "limitPeriod": string;
+                /**
+                 * 期間が終わると、装着中のデコも自動で外れます。
+                 */
+                "limitPeriodCaption": string;
+                /**
+                 * 開始日時（任意）
+                 */
+                "startAt": string;
+                /**
+                 * 空欄の場合は、保存後から着用できます。
+                 */
+                "startAtCaption": string;
+                /**
+                 * 終了日時
+                 */
+                "endAt": string;
+                /**
+                 * 日時はこの端末のタイムゾーン（{timeZone}）で指定します。
+                 */
+                "timeZoneNote": ParameterizedString<"timeZone">;
+                /**
+                 * デコを変更して保存
+                 */
+                "saveReplacement": string;
+                /**
+                 * 設定を保存
+                 */
+                "save": string;
+                /**
+                 * 未保存の変更があります
+                 */
+                "unsaved": string;
+                /**
+                 * 終了日時を入力してください。
+                 */
+                "endRequired": string;
+                /**
+                 * 開始日時を正しく入力してください。
+                 */
+                "startInvalid": string;
+                /**
+                 * 終了日時は開始日時より後にしてください。
+                 */
+                "endBeforeStart": string;
+                /**
+                 * 着用中の人からデコが外れます
+                 */
+                "removeWarningTitle": string;
+                /**
+                 * 保存する
+                 */
+                "saveConfirm": string;
+                /**
+                 * 特典のアイコンデコを変更しました。
+                 */
+                "replaced": string;
+                /**
+                 * 設定を保存しました。
+                 */
+                "saved": string;
+                /**
+                 * 別の操作で特典の指定が変わっています。入力内容を控えてからページを再読み込みしてください。
+                 */
+                "conflict": string;
+                /**
+                 * 保存できませんでした。入力内容は保持しています。もう一度お試しください。
+                 */
+                "saveFailed": string;
+                /**
+                 * 特典から解除しますか？
+                 */
+                "removeRewardTitle": string;
+                /**
+                 * 「{name}」を通常のアイコンデコに戻します。デコ自体は削除されず、期間・ロール制限はそのまま残ります。
+                 */
+                "removeRewardText": ParameterizedString<"name">;
+                /**
+                 * 特典から解除しました。アイコンデコは通常の一覧に残っています。
+                 */
+                "rewardRemoved": string;
+                /**
+                 * 解除を確認できませんでした。入力内容は保持しています。もう一度お試しください。
+                 */
+                "removeFailed": string;
+            };
+            "_appsCarousel": {
+                /**
+                 * 読み込めませんでした。
+                 */
+                "loadFailed": string;
+                /**
+                 * 再試行
+                 */
+                "retry": string;
+                /**
+                 * スマホの Apps タブのカルーセル
+                 */
+                "heading": string;
+                /**
+                 * 保存しています…
+                 */
+                "saving": string;
+                /**
+                 * 保存していない変更があります
+                 */
+                "dirty": string;
+                /**
+                 * 保存しました
+                 */
+                "saved": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * スライド
+                 */
+                "slides": string;
+                /**
+                 * スライド（表示順）
+                 */
+                "slidesOrder": string;
+                /**
+                 * 追加
+                 */
+                "add": string;
+                /**
+                 * スライドがありません。追加すると Apps タブの上に出ます。
+                 */
+                "empty": string;
+                /**
+                 * 上へ
+                 */
+                "moveUp": string;
+                /**
+                 * 下へ
+                 */
+                "moveDown": string;
+                /**
+                 * スライドの中身
+                 */
+                "content": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * アプリ
+                 */
+                "app": string;
+                /**
+                 * 紹介文（「、」「。」で改行）
+                 */
+                "description": string;
+                /**
+                 * 色合い
+                 */
+                "tone": string;
+                /**
+                 * 図形
+                 */
+                "shape": string;
+                /**
+                 * プレビュー（スマホの幅）
+                 */
+                "preview": string;
+                /**
+                 * ホームの支援情報カラム
+                 */
+                "supportColumn": string;
+                /**
+                 * ホームに支援情報カラムを出す
+                 */
+                "supportColumnShow": string;
+                /**
+                 * 統合ホームの Hatask ToDo（スマホは Flowers と Hatady）の下に出ます。
+                 */
+                "supportColumnCaption": string;
+                /**
+                 * コミュニティ（アイコンで並ぶ。{HATA_SUPPORT_COMMUNITY_MAX}つまで）
+                 */
+                "communities": ParameterizedString<"HATA_SUPPORT_COMMUNITY_MAX">;
+                /**
+                 * {p}つ目の名前
+                 */
+                "communityName": ParameterizedString<"p">;
+                /**
+                 * {p}つ目のアドレス
+                 */
+                "communityUrl": ParameterizedString<"p">;
+                /**
+                 * {p}つ目を外す
+                 */
+                "communityRemove": ParameterizedString<"p">;
+                /**
+                 * コミュニティを足す
+                 */
+                "addCommunity": string;
+                /**
+                 * 支援状況を表示する
+                 */
+                "showStatus": string;
+                /**
+                 * 支援している人には「支援中」と出ます（支援者の登録は「支援管理」）。
+                 */
+                "showStatusCaption": string;
+                /**
+                 * 支援特典へのボタン
+                 */
+                "perksButton": string;
+                /**
+                 * 「{p}」のスライドを削除しますか？（保存するまでは元に戻せます）
+                 */
+                "deleteConfirm": ParameterizedString<"p">;
+                /**
+                 * 保存できませんでした
+                 */
+                "saveFailed": string;
+                /**
+                 * Apps のカルーセル
+                 */
+                "title": string;
+            };
+        };
+        "_film": {
+            "_pc": {
+                /**
+                 * 土
+                 */
+                "weekSat": string;
+                /**
+                 * 日
+                 */
+                "weekSun": string;
+                /**
+                 * 月
+                 */
+                "weekMon": string;
+                /**
+                 * 火
+                 */
+                "weekTue": string;
+                /**
+                 * 水
+                 */
+                "weekWed": string;
+                /**
+                 * 木
+                 */
+                "weekThu": string;
+                /**
+                 * あ
+                 */
+                "avatarInitial": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * 15:30 読書会
+                 */
+                "nextEvent": string;
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * おはな
+                 */
+                "flowers": string;
+                /**
+                 * 件
+                 */
+                "unitItems": string;
+                /**
+                 * 予定
+                 */
+                "events": string;
+                /**
+                 * 日
+                 */
+                "unitDays": string;
+                /**
+                 * 回
+                 */
+                "unitTimes": string;
+                /**
+                 * デザインの相談
+                 */
+                "designChat": string;
+                /**
+                 * 集中
+                 */
+                "focus": string;
+                /**
+                 * 休憩
+                 */
+                "break": string;
+                /**
+                 * 人がオンライン
+                 */
+                "online": string;
+                /**
+                 * 旗鯖だより：冬のイベントのお知らせ
+                 */
+                "news1": string;
+                /**
+                 * 今週のおすすめノートまとめ
+                 */
+                "news2": string;
+                /**
+                 * みんなのFocus記録、今月の傾向
+                 */
+                "news3": string;
+                /**
+                 * 絵文字申請の受付時間について
+                 */
+                "news4": string;
+                /**
+                 * ハイライトの使い方ガイド
+                 */
+                "news5": string;
+                /**
+                 * 新しいテーマの紹介：Nebula と Opal
+                 */
+                "news6": string;
+                /**
+                 * Hatadyで読書を続けるコツ
+                 */
+                "news7": string;
+                /**
+                 * メンテナンスのお知らせ（完了）
+                 */
+                "news8": string;
+                /**
+                 * サーバーの近況：連合先が増えました
+                 */
+                "news9": string;
+                /**
+                 * 季節の木が冬の姿になりました
+                 */
+                "news10": string;
+                /**
+                 * ToDoの通知を試してみよう
+                 */
+                "news11": string;
+                /**
+                 * 予定の参加確認が便利に
+                 */
+                "news12": string;
+                /**
+                 * 買い出しのメモを作る
+                 */
+                "todo1": string;
+                /**
+                 * Hatadyに読書を記録
+                 */
+                "todo2": string;
+                /**
+                 * 絵文字を申請する
+                 */
+                "todo3": string;
+                /**
+                 * お花に水をやる
+                 */
+                "todo4": string;
+                /**
+                 * ToDoを足す
+                 */
+                "addTodo": string;
+                /**
+                 * すべて {p}
+                 */
+                "allCount": ParameterizedString<"p">;
+                /**
+                 * くらし
+                 */
+                "life": string;
+                /**
+                 * 1件完了
+                 */
+                "oneCompleted": string;
+                /**
+                 * 復元
+                 */
+                "restore": string;
+                /**
+                 * 受付中
+                 */
+                "statusOpen": string;
+                /**
+                 * 取入要望
+                 */
+                "request": string;
+                /**
+                 * 小さな画面でも予定を見やすく
+                 */
+                "issue1": string;
+                /**
+                 * 解決済み
+                 */
+                "statusResolved": string;
+                /**
+                 * 質問
+                 */
+                "question": string;
+                /**
+                 * イシュー検索を使いやすく
+                 */
+                "issue2": string;
+                /**
+                 * 支援特典
+                 */
+                "perks": string;
+                /**
+                 * 日ログイン ・ サーバー内3位
+                 */
+                "loginStreak": string;
+                /**
+                 * きもちのひとこと
+                 */
+                "moodNote": string;
+                /**
+                 * リンドウ
+                 */
+                "flowerName": string;
+                /**
+                 * 朝 ・ トーストとスープ
+                 */
+                "mealLog": string;
+                /**
+                 * あと2回
+                 */
+                "twoMore": string;
+                /**
+                 * 『星の地図』
+                 */
+                "bookTitle": string;
+                /**
+                 * Hataskのお花
+                 */
+                "hataskFlowers": string;
+                /**
+                 * お花が咲きました
+                 */
+                "flowerBloomed": string;
+                /**
+                 * 2時間
+                 */
+                "ago2h": string;
+                /**
+                 * なぎさが「読書会」に参加します
+                 */
+                "rsvp": string;
+                /**
+                 * 5時間
+                 */
+                "ago5h": string;
+                /**
+                 * イシュー #42 にいいねが付きました
+                 */
+                "issueLiked": string;
+                /**
+                 * 1日
+                 */
+                "ago1d": string;
+                /**
+                 * 新しいテーマ、オーロラにしてみた
+                 */
+                "post1": string;
+                /**
+                 * Focusで25分だけ集中する
+                 */
+                "post2": string;
+                /**
+                 * 今日のごはんはオムライス
+                 */
+                "post3": string;
+                /**
+                 * 読書会を予定に入れた
+                 */
+                "post4": string;
+                /**
+                 * {p}時間
+                 */
+                "agoHours": ParameterizedString<"p">;
+                /**
+                 * 小さな画面でも、予定を見やすく
+                 */
+                "issue1Full": string;
+                /**
+                 * #42 ・ 取入要望 ・ 2日前
+                 */
+                "issueMeta42": string;
+                /**
+                 * 対応中
+                 */
+                "statusInProgress": string;
+                /**
+                 * 本棚の絞り込み条件を覚えてほしい
+                 */
+                "issue41": string;
+                /**
+                 * #41 ・ 改善 ・ 5日前
+                 */
+                "issueMeta41": string;
+                /**
+                 * #38 ・ 質問 ・ 2週間前
+                 */
+                "issueMeta38": string;
+                /**
+                 * 通知の並び順を選べるように
+                 */
+                "issue37": string;
+                /**
+                 * #37 ・ 取入要望 ・ 3週間前
+                 */
+                "issueMeta37": string;
+                /**
+                 * :hata_yay: が保留になりました
+                 */
+                "emojiHeld": string;
+                /**
+                 * 絵文字の申請
+                 */
+                "emojiRequest": string;
+                /**
+                 * #42 の担当に設定されました
+                 */
+                "assigned": string;
+                /**
+                 * 3日
+                 */
+                "ago3d": string;
+                /**
+                 * 新しいイシューが2件
+                 */
+                "newIssues": string;
+                /**
+                 * 本棚の絞り込み
+                 */
+                "bookshelfFilters": string;
+                /**
+                 * 4日
+                 */
+                "ago4d": string;
+                /**
+                 * 絵文字の申請が5件
+                 */
+                "emojiRequests": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * :hatakyu: が登録されました
+                 */
+                "emojiAdded1": string;
+                /**
+                 * 5日
+                 */
+                "ago5d": string;
+                /**
+                 * こまちが #41 にコメント
+                 */
+                "commented": string;
+                /**
+                 * 1週間
+                 */
+                "ago1w": string;
+                /**
+                 * :hata_wave: が登録されました
+                 */
+                "emojiAdded2": string;
+                /**
+                 * 2週間
+                 */
+                "ago2w": string;
+                /**
+                 * 対応が必要
+                 */
+                "needsAction": string;
+                /**
+                 * 理由は書かれていません
+                 */
+                "noReason": string;
+                /**
+                 * 確認
+                 */
+                "check": string;
+                /**
+                 * 絵文字の審査 1件
+                 */
+                "emojiReviewCount": string;
+                /**
+                 * 新しい絵文字
+                 */
+                "newEmoji": string;
+                /**
+                 * 審査
+                 */
+                "review": string;
+                /**
+                 * やれること
+                 */
+                "actions": string;
+                /**
+                 * イシューを作成
+                 */
+                "createIssue": string;
+                /**
+                 * イシューを見る
+                 */
+                "viewIssues": string;
+                /**
+                 * 絵文字を追加
+                 */
+                "addEmoji": string;
+                /**
+                 * カスタム絵文字ポータル
+                 */
+                "emojiPortal": string;
+                /**
+                 * ロードマップを確認
+                 */
+                "roadmap": string;
+                /**
+                 * ベータ機能を試用
+                 */
+                "beta": string;
+                /**
+                 * 軌跡
+                 */
+                "trail": string;
+                /**
+                 * 申請
+                 */
+                "requested": string;
+                /**
+                 * 承認
+                 */
+                "approved": string;
+                /**
+                 * リジェクト
+                 */
+                "rejected": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * 作成
+                 */
+                "created": string;
+                /**
+                 * 未解決
+                 */
+                "unresolved": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * アクティビティ
+                 */
+                "activity": string;
+                /**
+                 * 学習
+                 */
+                "study": string;
+                /**
+                 * 英単語 30語
+                 */
+                "words30": string;
+                /**
+                 * 今日
+                 */
+                "today": string;
+                /**
+                 * 読書
+                 */
+                "reading": string;
+                /**
+                 * 『星の地図』 48ページ
+                 */
+                "reading48": string;
+                /**
+                 * ゲーム
+                 */
+                "games": string;
+                /**
+                 * パズルを1面
+                 */
+                "puzzle": string;
+                /**
+                 * 昨日
+                 */
+                "yesterday": string;
+                /**
+                 * 数学の復習
+                 */
+                "math": string;
+                /**
+                 * 運動
+                 */
+                "exercise": string;
+                /**
+                 * ジョギング 3km
+                 */
+                "jog": string;
+                /**
+                 * 11月25日
+                 */
+                "date25": string;
+                /**
+                 * 作業
+                 */
+                "work": string;
+                /**
+                 * イラストの線画
+                 */
+                "lineArt": string;
+                /**
+                 * 11月24日
+                 */
+                "date24": string;
+                /**
+                 * 『雨の街』 読了
+                 */
+                "finishedBook": string;
+                /**
+                 * 11月23日
+                 */
+                "date23": string;
+                /**
+                 * 料理
+                 */
+                "cooking": string;
+                /**
+                 * オムライス
+                 */
+                "omurice": string;
+                /**
+                 * 11月22日
+                 */
+                "date22": string;
+                /**
+                 * 記録状況
+                 */
+                "recordStatus": string;
+                /**
+                 * あと3件
+                 */
+                "threeMore": string;
+                /**
+                 * 今日の記録はまだです
+                 */
+                "noRecordToday": string;
+                /**
+                 * 短い記録も、今日のひとつに
+                 */
+                "shortRecord": string;
+                /**
+                 * 記録する
+                 */
+                "record": string;
+                /**
+                 * 『星の地図』を読書中
+                 */
+                "readingNow": string;
+                /**
+                 * 168 / 230ページ
+                 */
+                "pages": string;
+                /**
+                 * 続きを記録
+                 */
+                "logProgress": string;
+                /**
+                 * 活動を記録
+                 */
+                "recordActivity": string;
+                /**
+                 * 本・作品を追加
+                 */
+                "addWork": string;
+                /**
+                 * 作業を登録
+                 */
+                "addTask": string;
+                /**
+                 * 目標を立てる
+                 */
+                "setGoal": string;
+                /**
+                 * 統計を見る
+                 */
+                "stats": string;
+                /**
+                 * 記録をさがす
+                 */
+                "findRecords": string;
+                /**
+                 * 記録
+                 */
+                "records": string;
+                /**
+                 * 今月の記録日
+                 */
+                "daysThisMonth": string;
+                /**
+                 * 連続
+                 */
+                "streak": string;
+                /**
+                 * 合計
+                 */
+                "total": string;
+                /**
+                 * 時間
+                 */
+                "unitHours": string;
+                /**
+                 * 本
+                 */
+                "books": string;
+                /**
+                 * 読書中
+                 */
+                "booksReading": string;
+                /**
+                 * 冊
+                 */
+                "unitBooks": string;
+                /**
+                 * 読了
+                 */
+                "booksFinished": string;
+                /**
+                 * 積読
+                 */
+                "booksToRead": string;
+                /**
+                 * やったこと
+                 */
+                "whatIDid": string;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * 自分の記録
+                 */
+                "myRecords": string;
+                /**
+                 * 英語
+                 */
+                "english": string;
+                /**
+                 * 48ページ
+                 */
+                "pages48": string;
+                /**
+                 * 11月27日
+                 */
+                "date27": string;
+                /**
+                 * 今日は、何をした？
+                 */
+                "whatToday": string;
+                /**
+                 * 勉強・読書
+                 */
+                "kindStudy": string;
+                /**
+                 * 学んだこと、読んだ本
+                 */
+                "kindStudyNote": string;
+                /**
+                 * 映画
+                 */
+                "kindMovie": string;
+                /**
+                 * 観た作品と感想
+                 */
+                "kindMovieNote": string;
+                /**
+                 * 遊んだ時間やできごと
+                 */
+                "kindGameNote": string;
+                /**
+                 * 運動の種類と時間
+                 */
+                "kindExerciseNote": string;
+                /**
+                 * 同じ作業に、日々の記録を
+                 */
+                "kindWorkNote": string;
+                /**
+                 * Hataskで作った料理を記録
+                 */
+                "kindCookingNote": string;
+                /**
+                 * 今日もいい一日になりそう
+                 */
+                "goodDay": string;
+                /**
+                 * ノート
+                 */
+                "note": string;
+                /**
+                 * パブリック
+                 */
+                "public": string;
+                /**
+                 * [パブリック] ここに書いてください
+                 */
+                "placeholder": string;
+                /**
+                 * ここは
+                 */
+                "thisIs": string;
+                /**
+                 * 基本機能
+                 */
+                "groupBasic": string;
+                /**
+                 * 検索
+                 */
+                "search": string;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+                /**
+                 * メッセージ
+                 */
+                "messages": string;
+                /**
+                 * お知らせ
+                 */
+                "announcements": string;
+                /**
+                 * ドライブ
+                 */
+                "drive": string;
+                /**
+                 * お気に入り
+                 */
+                "favorites": string;
+                /**
+                 * Hataskey独自
+                 */
+                "groupHata": string;
+                /**
+                 * 発見・交流
+                 */
+                "groupDiscover": string;
+                /**
+                 * UI切り替え
+                 */
+                "switchUi": string;
+                /**
+                 * みつける
+                 */
+                "explore": string;
+                /**
+                 * フォロー申請
+                 */
+                "followRequests": string;
+                /**
+                 * チャンネル
+                 */
+                "channels": string;
+                /**
+                 * その他
+                 */
+                "more": string;
+                /**
+                 * プロフィール
+                 */
+                "profile": string;
+                /**
+                 * アカウントを追加
+                 */
+                "addAccount": string;
+                /**
+                 * アカウントを管理
+                 */
+                "manageAccounts": string;
+                /**
+                 * ログアウト
+                 */
+                "signOut": string;
+            };
+            "_mobile": {
+                /**
+                 * 今日もいい一日になりそう
+                 */
+                "goodDay": string;
+                /**
+                 * あ
+                 */
+                "avatarInitial": string;
+                /**
+                 * こんにちは、
+                 */
+                "hello": string;
+                /**
+                 * あおいさん
+                 */
+                "helloName": string;
+                /**
+                 * カレンダー
+                 */
+                "calendar": string;
+                /**
+                 * ごはん
+                 */
+                "meals": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * おはな
+                 */
+                "flowers": string;
+                /**
+                 * 日ログイン ・ サーバー内3位
+                 */
+                "loginStreak": string;
+                /**
+                 * イシュー
+                 */
+                "issues": string;
+                /**
+                 * 絵文字
+                 */
+                "emoji": string;
+                /**
+                 * アクションが必要です
+                 */
+                "actionNeeded": string;
+                /**
+                 * :hata_yay: が保留に…
+                 */
+                "emojiHeld": string;
+                /**
+                 * 確認
+                 */
+                "check": string;
+                /**
+                 * 絵文字の審査 1件
+                 */
+                "emojiReviewCount": string;
+                /**
+                 * 審査
+                 */
+                "review": string;
+                /**
+                 * やれること
+                 */
+                "actions": string;
+                /**
+                 * イシューを作成
+                 */
+                "createIssue": string;
+                /**
+                 * イシューを見る
+                 */
+                "viewIssues": string;
+                /**
+                 * ロードマップを確認
+                 */
+                "roadmap": string;
+                /**
+                 * ベータ機能を試用
+                 */
+                "beta": string;
+                /**
+                 * やったこと
+                 */
+                "whatIDid": string;
+                /**
+                 * 小さな画面でも、予定を見やすく
+                 */
+                "issue1": string;
+                /**
+                 * 受付中
+                 */
+                "statusOpen": string;
+                /**
+                 * 本棚の絞り込み条件を覚えてほしい
+                 */
+                "issue41": string;
+                /**
+                 * 対応中
+                 */
+                "statusInProgress": string;
+                /**
+                 * イシュー検索を使いやすく
+                 */
+                "issue2": string;
+                /**
+                 * 解決済み
+                 */
+                "statusResolved": string;
+                /**
+                 * 記録
+                 */
+                "records": string;
+                /**
+                 * 記録状況
+                 */
+                "recordStatus": string;
+                /**
+                 * あと3件
+                 */
+                "threeMore": string;
+                /**
+                 * 今日の記録はまだです
+                 */
+                "noRecordToday": string;
+                /**
+                 * 短い記録も、今日のひとつに
+                 */
+                "shortRecord": string;
+                /**
+                 * 『星の地図』を読書中
+                 */
+                "readingNow": string;
+                /**
+                 * 168 / 230ページ
+                 */
+                "pages": string;
+                /**
+                 * 続き
+                 */
+                "continue": string;
+                /**
+                 * 活動を記録
+                 */
+                "recordActivity": string;
+                /**
+                 * 本・作品を追加
+                 */
+                "addWork": string;
+                /**
+                 * 作業を登録
+                 */
+                "addTask": string;
+                /**
+                 * 目標を立てる
+                 */
+                "setGoal": string;
+                /**
+                 * すべて見る
+                 */
+                "seeAll": string;
+                /**
+                 * 学習
+                 */
+                "study": string;
+                /**
+                 * 英単語 30語
+                 */
+                "words30": string;
+                /**
+                 * 今日
+                 */
+                "today": string;
+                /**
+                 * 読書
+                 */
+                "reading": string;
+                /**
+                 * 『星の地図』 48ページ
+                 */
+                "reading48": string;
+                /**
+                 * ゲーム
+                 */
+                "games": string;
+                /**
+                 * パズルを1面
+                 */
+                "puzzle": string;
+                /**
+                 * 昨日
+                 */
+                "yesterday": string;
+                /**
+                 * 今日は、何をした？
+                 */
+                "whatToday": string;
+                /**
+                 * 勉強・読書
+                 */
+                "kindStudy": string;
+                /**
+                 * 学んだこと、読んだ本
+                 */
+                "kindStudyNote": string;
+                /**
+                 * 映画
+                 */
+                "kindMovie": string;
+                /**
+                 * 観た作品と感想
+                 */
+                "kindMovieNote": string;
+                /**
+                 * 遊んだ時間やできごと
+                 */
+                "kindGameNote": string;
+                /**
+                 * 運動
+                 */
+                "exercise": string;
+                /**
+                 * 運動の種類と時間
+                 */
+                "kindExerciseNote": string;
+                /**
+                 * 作業
+                 */
+                "work": string;
+                /**
+                 * 同じ作業に、日々の記録を
+                 */
+                "kindWorkNote": string;
+                /**
+                 * 料理
+                 */
+                "cooking": string;
+                /**
+                 * Hataskで作った料理を記録
+                 */
+                "kindCookingNote": string;
+                /**
+                 * 新しいテーマ、オーロラにしてみた
+                 */
+                "post1": string;
+                /**
+                 * 1時間
+                 */
+                "ago1h": string;
+                /**
+                 * Focusで25分だけ集中する
+                 */
+                "post2": string;
+                /**
+                 * 3時間
+                 */
+                "ago3h": string;
+                /**
+                 * 今日のごはんはオムライス
+                 */
+                "post3": string;
+                /**
+                 * 5時間
+                 */
+                "ago5h": string;
+                /**
+                 * 読書会を予定に入れた
+                 */
+                "post4": string;
+                /**
+                 * 6時間
+                 */
+                "ago6h": string;
+                /**
+                 * ハイライトで話題の流れを追ってる
+                 */
+                "post5": string;
+                /**
+                 * 8時間
+                 */
+                "ago8h": string;
+                /**
+                 * たった今
+                 */
+                "justNow": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * [パブリック] 何をお考えですか？
+                 */
+                "placeholder": string;
+                /**
+                 * ここは
+                 */
+                "thisIs": string;
+                /**
+                 * 基本機能
+                 */
+                "groupBasic": string;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * 検索
+                 */
+                "search": string;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+                /**
+                 * メッセージ
+                 */
+                "messages": string;
+                /**
+                 * お知らせ
+                 */
+                "announcements": string;
+                /**
+                 * ドライブ
+                 */
+                "drive": string;
+                /**
+                 * お気に入り
+                 */
+                "favorites": string;
+                /**
+                 * Hataskey独自
+                 */
+                "groupHata": string;
+                /**
+                 * 発見・交流
+                 */
+                "groupDiscover": string;
+                /**
+                 * UI切り替え
+                 */
+                "switchUi": string;
+                /**
+                 * みつける
+                 */
+                "explore": string;
+                /**
+                 * フォロー申請
+                 */
+                "followRequests": string;
+                /**
+                 * チャンネル
+                 */
+                "channels": string;
+                /**
+                 * ノート
+                 */
+                "note": string;
+                /**
+                 * プロフィール
+                 */
+                "profile": string;
+                /**
+                 * アカウントを追加
+                 */
+                "addAccount": string;
+                /**
+                 * アカウントを管理
+                 */
+                "manageAccounts": string;
+                /**
+                 * ログアウト
+                 */
+                "signOut": string;
+            };
+            "_login": {
+                /**
+                 * 朝の空、きれいな青だった
+                 */
+                "post1": string;
+                /**
+                 * 新しいテーマ、オーロラにしてみた
+                 */
+                "post2": string;
+                /**
+                 * Focusで25分だけ集中する
+                 */
+                "post3": string;
+                /**
+                 * 今日のごはんはオムライス
+                 */
+                "post4": string;
+                /**
+                 * 読書会を予定に入れた
+                 */
+                "post5": string;
+                /**
+                 * ハイライトで話題の流れを追ってる
+                 */
+                "post6": string;
+                /**
+                 * おやすみなさい、また明日
+                 */
+                "post7": string;
+                /**
+                 * 史上最大のアップデート
+                 */
+                "biggestUpdate": string;
+                /**
+                 * {p}分
+                 */
+                "agoMinutes": ParameterizedString<"p">;
+                /**
+                 * アクティブ人数(7日平均)
+                 */
+                "active": string;
+                /**
+                 * サーバー人数
+                 */
+                "members": string;
+                /**
+                 * 人
+                 */
+                "unitPeople": string;
+                /**
+                 * ログイン
+                 */
+                "signIn": string;
+                /**
+                 * 参加する
+                 */
+                "join": string;
+                /**
+                 * 予定も、記録も、声も。
+                 */
+                "tagline1": string;
+                /**
+                 * ひとつのサーバーで、ゆっくり。
+                 */
+                "tagline2": string;
+            };
         };
     };
     "_hataskDecoration": {

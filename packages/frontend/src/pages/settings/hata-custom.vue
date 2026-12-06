@@ -154,19 +154,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</FormSection>
 			<!-- 旗鯖fork(2026-11-20 利用者の指示): 投稿前カウントダウンをベータから正式な設定へ移した（端末ごとの設定） -->
 			<FormSection v-show="presentationCategory == null">
-				<template #label>投稿前カウントダウン</template>
+				<template #label>{{ customCopy.countdownTitle }}</template>
 				<MkRadios v-model="postDelayChoiceModel">
-					<template #label>投稿前にカウントダウンする</template>
-					<template #caption>投稿ボタンを押すと、ボタンが数字で数えてから送ります。数えているあいだにもう一度押すとすぐ投稿、右の ✕ で取り消せます。通常投稿・返信・引用が対象で、編集・予約投稿・下書き・外部アカウントでの投稿には使いません。この端末だけに保存されます。</template>
-					<option :value="0">しない</option>
-					<option :value="3">3秒</option>
-					<option :value="5">5秒</option>
-					<option :value="10">10秒</option>
+					<template #label>{{ customCopy.countdownLabel }}</template>
+					<template #caption>{{ customCopy.countdownCaption }}</template>
+					<option :value="0">{{ customCopy.countdownOff }}</option>
+					<option :value="3">{{ customCopy.countdown3 }}</option>
+					<option :value="5">{{ customCopy.countdown5 }}</option>
+					<option :value="10">{{ customCopy.countdown10 }}</option>
 				</MkRadios>
 			</FormSection>
 			<!-- 旗鯖fork(2026-11-29 利用者の指示): 投稿ボタン（「↑」だけ）に「投稿」の文字を出す -->
 			<FormSection v-show="presentationCategory == null">
-				<template #label>投稿ボタン</template>
+				<template #label>{{ customCopy.postButton }}</template>
 				<MkSwitch v-model="postButtonLabelModel" data-hata-post-button-label-setting>
 					<template #label>{{ i18n.ts._hata._postButtonLabel.setting }}</template>
 					<template #caption>{{ i18n.ts._hata._postButtonLabel.settingCaption }}</template>
@@ -471,6 +471,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import HataAppNavIcon from '@/components/HataAppNavIcon.vue';
 import { hataAppForMenuIcon } from '@/utility/hata-app-brand.js';
 import { store } from '@/store.js';
+const customCopy = i18n.ts._hata._customSettings;
 // 旗鯖fork: applySidebarIconOverride も同上 (サイドバー編集はモーダル側で完結)。
 const router = useRouter();
 ensureSignin();

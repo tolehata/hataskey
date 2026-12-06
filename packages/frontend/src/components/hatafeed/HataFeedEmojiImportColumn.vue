@@ -5,15 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 入れる値と、範囲（表示中／空のところ／選択）を選んで入れる。
 -->
 <template>
-<h3><HataFeedIcon :name="IMPORT_COLUMNS[column].icon" :size="17" :stroke="2"/><span>{{ IMPORT_COLUMNS[column].label }}をまとめて設定</span></h3>
+<h3><HataFeedIcon :name="IMPORT_COLUMNS[column].icon" :size="17" :stroke="2"/><span>{{ columnCopyX.bulkSet({ p: IMPORT_COLUMNS[column].label }) }}</span></h3>
 <HataFeedEmojiCategorySelect v-if="column === 'category'" v-model="text" :categories="categories"/>
 <template v-else-if="column === 'tags' || column === 'license'">
-	<div v-if="column === 'tags'" role="group" aria-label="タグの変え方" class="hfp-seg"><button type="button" :aria-pressed="mode === 'add'" @click="mode = 'add'">追加</button><button type="button" :aria-pressed="mode === 'set'" @click="mode = 'set'">置き換え</button></div>
-	<input ref="input" v-model="text" class="hfp-in" type="text" maxlength="1024" :aria-label="IMPORT_COLUMNS[column].label" :placeholder="column === 'tags' ? 'スペースで区切る' : '例：自分で描いたもの・自由に使えます'" @keydown.enter.prevent="apply">
+	<div v-if="column === 'tags'" role="group" :aria-label="columnCopy.howChangeTags" class="hfp-seg"><button type="button" :aria-pressed="mode === 'add'" @click="mode = 'add'">{{ columnCopy.add }}</button><button type="button" :aria-pressed="mode === 'set'" @click="mode = 'set'">{{ columnCopy.replace }}</button></div>
+	<input ref="input" v-model="text" class="hfp-in" type="text" maxlength="1024" :aria-label="IMPORT_COLUMNS[column].label" :placeholder="column === 'tags' ? columnCopy.separateSpaces : columnCopy.licenseExample" @keydown.enter.prevent="apply">
 </template>
-<div v-else role="group" :aria-label="IMPORT_COLUMNS[column].label" class="hfp-seg"><button type="button" :aria-pressed="on" @click="on = true">オン</button><button type="button" :aria-pressed="!on" @click="on = false">オフ</button></div>
-<div role="group" aria-label="設定する範囲" class="hfp-seg"><button v-for="item in scopes" :key="item.id" type="button" :aria-pressed="scope === item.id" @click="scope = item.id">{{ item.label }}</button></div>
-<div :class="$style.buttons"><button type="button" class="hfl-press hfp-sec" @click="emit('close')">やめる</button><button type="button" class="hfl-press hfp-pri" :class="$style.apply" :disabled="!ready" @click="apply"><HataFeedIcon name="fill" :size="17" :stroke="2.2"/>{{ count }}件に設定</button></div>
+<div v-else role="group" :aria-label="IMPORT_COLUMNS[column].label" class="hfp-seg"><button type="button" :aria-pressed="on" @click="on = true">{{ columnCopy.on }}</button><button type="button" :aria-pressed="!on" @click="on = false">{{ columnCopy.off }}</button></div>
+<div role="group" :aria-label="columnCopy.apply" class="hfp-seg"><button v-for="item in scopes" :key="item.id" type="button" :aria-pressed="scope === item.id" @click="scope = item.id">{{ item.label }}</button></div>
+<div :class="$style.buttons"><button type="button" class="hfl-press hfp-sec" @click="emit('close')">{{ columnCopy.cancel }}</button><button type="button" class="hfl-press hfp-pri" :class="$style.apply" :disabled="!ready" @click="apply"><HataFeedIcon name="fill" :size="17" :stroke="2.2"/>{{ columnCopyX.setFor({ count }) }}</button></div>
 </template>
 
 <script setup lang="ts">
@@ -23,6 +23,9 @@ import type { HataFeedEmojiImportState, ImportColumn, ImportScope } from '@/util
 import HataFeedEmojiCategorySelect from '@/components/hatafeed/HataFeedEmojiCategorySelect.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { IMPORT_COLUMNS } from '@/utility/use-hatafeed-emoji-import.js';
+import { i18n } from '@/i18n.js';
+const columnCopy = i18n.ts._hata._hatafeed._importColumn;
+const columnCopyX = i18n.tsx._hata._hatafeed._importColumn;
 
 const props = defineProps<{ state: HataFeedEmojiImportState; column: ImportColumn; categories: readonly string[]; initialScope: ImportScope }>();
 const emit = defineEmits<{ close: [] }>();
@@ -35,9 +38,9 @@ const on = ref(true);
 const scope = ref<ImportScope>(props.initialScope);
 
 const scopes = computed<{ id: ImportScope; label: string }[]>(() => [
-	{ id: 'shown', label: `表示中 ${props.state.shownImages.length}` },
-	...(props.column === 'sensitive' || props.column === 'local' ? [] : [{ id: 'empty' as const, label: '空のところ' }]),
-	{ id: 'picked', label: `選択 ${props.state.picked.length}` },
+	{ id: 'shown', label: columnCopyX.shown({ shownImagesCount: props.state.shownImages.length }) },
+	...(props.column === 'sensitive' || props.column === 'local' ? [] : [{ id: 'empty' as const, label: columnCopy.emptyOnes }]),
+	{ id: 'picked', label: columnCopyX.picked({ pickedCount: props.state.picked.length }) },
 ]);
 const count = computed(() => props.state.scopeRows(props.column, scope.value).length);
 const ready = computed(() => count.value > 0 && (props.column === 'tags' || props.column === 'license' ? text.value.trim() !== '' : true));

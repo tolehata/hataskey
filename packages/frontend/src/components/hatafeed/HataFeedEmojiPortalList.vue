@@ -12,7 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :id="uid" :class="$style.fold" :data-open="open" :inert="!open">
 			<div :class="$style.foldInner"><button v-for="item in rest" :key="item.id" type="button" class="hfl-press hfp-item" :data-phone="phone || undefined" :aria-pressed="selected === item.id" :title="item.label" @click="emit('select', item.id)"><HataFeedIcon :name="item.icon" :size="17" :stroke="1.9"/><span class="hfp-grow hfl-ell">{{ item.label }}</span><span v-if="item.count != null" class="hfp-latin">{{ item.count }}</span></button></div>
 		</div>
-		<button type="button" class="hfl-press" :class="$style.more" :data-phone="phone || undefined" :aria-expanded="open" :aria-controls="uid" :aria-label="open ? `${label}を折りたたむ` : `${label}をすべて表示（あと${rest.length}件）`" @click="open = !open"><HataFeedIcon :class="$style.arrow" :data-open="open" name="down" :size="16" :stroke="2.2"/>{{ open ? '折りたたむ' : `あと${rest.length}件` }}</button>
+		<button type="button" class="hfl-press" :class="$style.more" :data-phone="phone || undefined" :aria-expanded="open" :aria-controls="uid" :aria-label="open ? pListCopyX.collapseLabel({ label }) : pListCopyX.expandLabel({ label, restCount: rest.length })" @click="open = !open"><HataFeedIcon :class="$style.arrow" :data-open="open" name="down" :size="16" :stroke="2.2"/>{{ open ? pListCopy.collapse : pListCopyX.more({ restCount: rest.length }) }}</button>
 	</template>
 </div>
 </template>
@@ -24,6 +24,9 @@ import '@/components/hatafeed/hatafeed-emoji-portal.css';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { PORTAL_LIST_SHOW } from '@/utility/hatafeed-emoji-portal.js';
+import { i18n } from '@/i18n.js';
+const pListCopy = i18n.ts._hata._hatafeed._portalList;
+const pListCopyX = i18n.tsx._hata._hatafeed._portalList;
 
 export type PortalListItem = { id: string; label: string; icon: HataFeedIconName; count?: number };
 

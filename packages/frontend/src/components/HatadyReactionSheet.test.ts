@@ -5,7 +5,7 @@ import type * as Misskey from 'cherrypick-js';
 
 const fixture = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('@/utility/hatady-reaction-details.js', () => ({ listHatadyReactionPage: fixture.list }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { reactionsList: 'リアクション一覧', all: 'すべて', noUsers: 'ユーザーはいません', retry: '再試行', loadMore: 'もっと見る', _hata: { _hatady: { _userList: { loading: '読み込み中' } } } } } }));
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { reactionsList: 'リアクション一覧', all: 'すべて', noUsers: 'ユーザーはいません', retry: '再試行', loadMore: 'もっと見る', _hata: { _hatady: { _userList: { loading: '読み込み中' } } } } } }))().i18n));
 vi.mock('@/components/HyDialog.vue', () => ({ default: defineComponent({
 	setup(_, { slots, emit, expose }) {
 		expose({ close: () => emit('closed') });

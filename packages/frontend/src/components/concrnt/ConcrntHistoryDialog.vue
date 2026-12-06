@@ -10,13 +10,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <MkModal ref="modal" :preferType="'dialog'" @click="close()" @closed="emit('closed')" @esc="close()">
-	<div :class="['_popup', $style.root]" role="dialog" aria-label="送信履歴" @click.stop>
+	<div :class="['_popup', $style.root]" role="dialog" :aria-label="historyCopy.title" @click.stop>
 		<header :class="$style.header">
-			<i class="ti ti-history" aria-hidden="true"></i><span>送信履歴</span>
-			<button class="_button" :class="$style.close" aria-label="閉じる" @click="close()"><i class="ti ti-x"></i></button>
+			<i class="ti ti-history" aria-hidden="true"></i><span>{{ historyCopy.title }}</span>
+			<button class="_button" :class="$style.close" :aria-label="historyCopy.close" @click="close()"><i class="ti ti-x"></i></button>
 		</header>
 		<div :class="$style.body">
-			<p :class="$style.description">途中で通信が切れた処理は結果を確認してください。「未送信の処理を続ける」は、送信していない段階だけを進めます。</p>
+			<p :class="$style.description">{{ historyCopy.description }}</p>
 			<MkInfo v-if="error" warn role="alert">{{ error }}</MkInfo>
 			<p v-if="notice" :class="$style.notice" role="status">{{ notice }}</p>
 			<div v-for="operation in concrntState.operations" :key="operation.id" :class="$style.operation" :data-status="operation.status">
@@ -27,11 +27,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<p v-if="operation.error" :class="$style.operationError">{{ operation.error }}</p>
 				<div v-if="operation.status !== 'complete'" :class="$style.actions">
-					<MkButton small :disabled="busy" @click="resolve(operation, false)">結果を確認</MkButton>
-					<MkButton v-if="retryable(operation)" small primary :disabled="busy" @click="resolve(operation, true)">未送信の処理を続ける</MkButton>
+					<MkButton small :disabled="busy" @click="resolve(operation, false)">{{ historyCopy.checkResult }}</MkButton>
+					<MkButton v-if="retryable(operation)" small primary :disabled="busy" @click="resolve(operation, true)">{{ historyCopy.continueUnsent }}</MkButton>
 				</div>
 			</div>
-			<p v-if="!concrntState.operations.length" :class="$style.empty">送信履歴はありません。</p>
+			<p v-if="!concrntState.operations.length" :class="$style.empty">{{ historyCopy.empty }}</p>
 		</div>
 	</div>
 </MkModal>
@@ -44,14 +44,16 @@ import MkModal from '@/components/MkModal.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
+import { i18n } from '@/i18n.js';
+const historyCopy = i18n.ts._hata._concrnt._history;
 
 const emit = defineEmits<{ closed: [] }>();
 const modal = useTemplateRef('modal');
 const busy = ref(false);
 const error = ref('');
 const notice = ref('');
-const operationLabels = { post: '投稿', reply: '返信', quote: '引用', reaction: 'リアクション', 'delete-reaction': 'リアクション解除' };
-const statusLabels = { prepared: '送信準備済み', complete: '完了', partial: '一部完了', unknown: '結果不明', cancelled: '中断', failed: '送信前に停止' };
+const operationLabels = { post: historyCopy.post, reply: historyCopy.reply, quote: historyCopy.quote, reaction: historyCopy.reaction, 'delete-reaction': historyCopy.deleteReaction };
+const statusLabels = { prepared: historyCopy.prepared, complete: historyCopy.complete, partial: historyCopy.partial, unknown: historyCopy.unknown, cancelled: historyCopy.cancelled, failed: historyCopy.failed };
 
 function close(): void { modal.value?.close(); }
 
@@ -69,7 +71,7 @@ async function resolve(operation: ConcrntOperation, retry: boolean): Promise<voi
 		const result = await runConcrntAction(client => retry ? client.retryOperation(copy) : client.resolveOperation(copy));
 		notice.value = `${operationLabels[operation.type]}：${statusLabels[result.status]}`;
 	} catch (failure) {
-		error.value = failure instanceof Error ? failure.message : '処理を完了できませんでした。';
+		error.value = failure instanceof Error ? failure.message : historyCopy.actionFailed;
 	} finally {
 		busy.value = false;
 	}

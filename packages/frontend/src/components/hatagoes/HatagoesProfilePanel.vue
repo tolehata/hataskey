@@ -5,17 +5,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 左上の ← で Timeline にもどる。中身は本体のユーザー情報（MkUserInfo）を統合ホームの色で描く。全部見るときはプロフィールの画面へ。
 -->
 <template>
-<div :class="$style.root" role="region" aria-label="プロフィール" data-home-profile>
+<div :class="$style.root" role="region" :aria-label="profileCopy.profile" data-home-profile>
 	<div :class="$style.head">
-		<button ref="backEl" type="button" :class="$style.back" aria-label="Timelineにもどる" title="もどる" @click="emit('close')"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+		<button ref="backEl" type="button" :class="$style.back" :aria-label="profileCopy.backTimeline" :title="profileCopy.back" @click="emit('close')"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 		<h2 :class="$style.title">Profile</h2>
 	</div>
 	<div :class="$style.body">
-		<p v-if="state === 'loading'" :class="$style.state">読み込んでいます。</p>
-		<p v-else-if="state === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="load">再試行</button></p>
+		<p v-if="state === 'loading'" :class="$style.state">{{ profileCopy.loading }}</p>
+		<p v-else-if="state === 'error'" :class="$style.state" role="alert">{{ profileCopy.couldNotLoad }}<button type="button" @click="load">{{ profileCopy.retry }}</button></p>
 		<template v-else-if="user">
 			<MkUserInfo :class="$style.info" :user="user"/>
-			<button type="button" :class="$style.open" @click="emit('navigate', userPage(user))">プロフィールの画面を開く</button>
+			<button type="button" :class="$style.open" @click="emit('navigate', userPage(user))">{{ profileCopy.openProfilePage }}</button>
 		</template>
 	</div>
 </div>
@@ -27,6 +27,8 @@ import * as Misskey from 'cherrypick-js';
 import MkUserInfo from '@/components/MkUserInfo.vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { userPage } from '@/filters/user.js';
+import { i18n } from '@/i18n.js';
+const profileCopy = i18n.ts._hata._hatask._profilePanel;
 
 /** acct は「user」または「user@host」。null なら自分 */
 const props = defineProps<{ acct: string | null; selfId: string | null }>();

@@ -5,6 +5,8 @@
 
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import type { WelcomeLookView } from './WelcomeLookShell.vue';
+import { i18n } from '@/i18n.js';
+const appPageCopy = i18n.ts._hata._welcome._appPage;
 
 // 旗鯖fork(2026-11-19): HataGoes は Hatask に統合したので、紹介するアプリは3つ。
 // 旗鯖fork(2026-11-28): 見本は今の Hatask（統合後のシェル・ホーム・Hatady v4・HataFeed v3）を本物の部品で描く（WelcomeLookMock.vue）。
@@ -32,23 +34,23 @@ const COPY: Record<'ja' | 'en', Record<CopyKey, Copy>> = {
 			feats: [F('alert-circle', 'Needs action', 'Questions to answer and held requests, at a glance.'), F('message-report', 'Issues', 'Post bugs and requests and agree with others’.'), F('mood-plus', 'Emoji applications', 'See the result and why one was held.'), F('activity', 'Activity', 'Status changes and replies, newest first.')] },
 	},
 	ja: {
-		hatask: { ver: 'v3.1', title: '予定も、日々の記録も、アプリへの入口も。ひとつのホームから。', lead: 'ホームで、今日の予定・ToDo・Focus・きもち・ごはん・おはなを見渡せます。Hatady・HataFeed へも、上のタブから切り替えられます。',
-			feats: [F('layout-dashboard', 'ホーム', '予定・ToDo・きもちなどを、列に並べて見渡せます。'), F('calendar-event', '予定とToDo', '今日の時間割と ToDo を、その場で完了できます。'), F('clock', 'Focus', '集中と休憩を切り替えるタイマーです。'), F('apps', 'Apps', 'カレンダーやごはんなどの画面と、サーバーのツールを探せます。')] },
-		apps: { ver: '', title: 'Apps から、いつもの画面へ。', lead: 'カレンダー・ToDo などの「Hatask App」と、サーバーのツールをまとめた「Hataskey App」を切り替えられます。',
-			feats: [F('calendar', 'カレンダー', '月・週・日で予定を見て、そのまま追加できます。'), F('checkbox', 'ToDo', 'フォルダで分けて、終わったらチェック。'), F('mood-smile', 'きもち・ごはん', 'その日の気分と食事を、日ごとに振り返れます。'), F('tools', 'Hataskey App', 'サーバーのツールを、ひとつの一覧にまとめています。')] },
-		hatady: { ver: 'v4', title: '学びも、趣味も、日々のことも。自分のペースで、残していく。', lead: '記録状況・やれること・軌跡・やったことを、ホームにまとめました。右の列では、タイムラインを見られます。',
-			feats: [F('list-check', '記録状況', '今日の記録や読書中の本など、続きがひと目で分かります。'), F('sparkles', 'やれること', '記録・本や作品の追加・目標などへ、すぐ進めます。'), F('route', '軌跡', '合計時間・今月の記録日・目標の進み具合を振り返れます。'), F('timeline', 'タイムライン', '範囲・種類・期間で絞り込めます。')] },
-		hatafeed: { ver: 'v3', title: '言ったことが、直っていくのが見える。', lead: '対応が必要なこと・軌跡・イシュー・アクティビティを、ホームにまとめました。',
-			feats: [F('alert-circle', '対応が必要', '質問への回答や、保留になった申請の確認がひと目で。'), F('message-report', 'イシュー', '不具合や要望を投稿し、ほかの人の要望に賛成できます。'), F('mood-plus', '絵文字申請', '申請の結果と、保留の理由を確認できます。'), F('activity', 'アクティビティ', '状態の変更や返信が、新しい順に並びます。')] },
+		hatask: { ver: 'v3.1', title: appPageCopy.hataskTitle, lead: appPageCopy.hataskLead,
+			feats: [F('layout-dashboard', appPageCopy.hataskF1, appPageCopy.hataskF1Body), F('calendar-event', appPageCopy.hataskF2, appPageCopy.hataskF2Body), F('clock', 'Focus', appPageCopy.hataskF3Body), F('apps', 'Apps', appPageCopy.hataskF4Body)] },
+		apps: { ver: '', title: appPageCopy.appsTitle, lead: appPageCopy.appsLead,
+			feats: [F('calendar', appPageCopy.appsF1, appPageCopy.appsF1Body), F('checkbox', 'ToDo', appPageCopy.appsF2Body), F('mood-smile', appPageCopy.appsF3, appPageCopy.appsF3Body), F('tools', 'Hataskey App', appPageCopy.appsF4Body)] },
+		hatady: { ver: 'v4', title: appPageCopy.hatadyTitle, lead: appPageCopy.hatadyLead,
+			feats: [F('list-check', appPageCopy.hatadyF1, appPageCopy.hatadyF1Body), F('sparkles', appPageCopy.hatadyF2, appPageCopy.hatadyF2Body), F('route', appPageCopy.hatadyF3, appPageCopy.hatadyF3Body), F('timeline', appPageCopy.hatadyF4, appPageCopy.hatadyF4Body)] },
+		hatafeed: { ver: 'v3', title: appPageCopy.hatafeedTitle, lead: appPageCopy.hatafeedLead,
+			feats: [F('alert-circle', appPageCopy.hatafeedF1, appPageCopy.hatafeedF1Body), F('message-report', appPageCopy.hatafeedF2, appPageCopy.hatafeedF2Body), F('mood-plus', appPageCopy.hatafeedF3, appPageCopy.hatafeedF3Body), F('activity', appPageCopy.hatafeedF4, appPageCopy.hatafeedF4Body)] },
 	},
 };
 
 // 狭い幅（スマホ）の日本語の見出しと説明は短くする
 const SHORT: Record<CopyKey, [string, string]> = {
-	hatask: ['予定も記録も、ここから。', '予定・ToDo・Focus・きもち・おはな。'],
-	apps: ['Apps から、いつもの画面へ。', 'Hatask App と Hataskey App。'],
-	hatady: ['学びも趣味も、マイペースに。', '記録状況と軌跡を、ホームで。'],
-	hatafeed: ['直っていくのが、見える。', '対応が必要なことを、ひと目で。'],
+	hatask: [appPageCopy.hataskShortTitle, appPageCopy.hataskShortLead],
+	apps: [appPageCopy.appsTitle, appPageCopy.appsShortLead],
+	hatady: [appPageCopy.hatadyShortTitle, appPageCopy.hatadyShortLead],
+	hatafeed: [appPageCopy.hatafeedShortTitle, appPageCopy.hatafeedShortLead],
 };
 
 /** 見出しと説明の幅がこれ以下なら、狭い幅の短い文にする（見本の中の画面がスマホになる幅と同じ） */
@@ -129,14 +131,14 @@ export function useWelcomeAppPreview(props: Readonly<PreviewProps>, onBack: () =
 		const brandApp: WelcomeAppId = view === 'home' || view === 'apps' ? 'hatask' : view;
 		const copyKey: CopyKey = view === 'apps' ? 'apps' : brandApp;
 		const c = COPY[en ? 'en' : 'ja'][copyKey];
-		const segs = (text: string) => en ? (text.match(/\S+\s*|\s+/g) ?? [text]) : (text.match(/[^、。]+[、。]?/g) ?? [text]);
+		const segs = (text: string) => en ? (text.match(/\S+\s*|\s+/g) ?? [text]) : (text.match(/[^、。，]+[、。，]?/g) ?? [text]);
 		const narrow = state.w > 0 && state.w < NARROW;
 		const short = narrow && !en ? SHORT[copyKey] : null;
 		const title = (short ? short[0] : c.title).replace(/[。.]+$/, '');
 		const lead = (short ? short[1] : c.lead).replace(/[。.]+$/, '');
 		const titleMotion = brandApp === 'hatady' ? 'stretch' : brandApp === 'hatafeed' ? 'scatter' : 'wipe';
 		return {
-			L: { back: en ? 'Back' : '戻る', hint: en ? 'A sample you can operate: switch apps, tick to-dos, log your mood, water the flower and change the theme.' : '操作できる見本です' },
+			L: { back: en ? 'Back' : appPageCopy.back, hint: en ? 'A sample you can operate: switch apps, tick to-dos, log your mood, water the flower and change the theme.' : appPageCopy.hint },
 			dark: props.dark, c, hasVer: !!c.ver, title, titleMotion, titleSegs: segs(title), leadSegs: en ? [lead] : segs(lead), brandApp, narrow,
 			setView: (next: WelcomeLookView) => { state.view = next; },
 			back: onBack,

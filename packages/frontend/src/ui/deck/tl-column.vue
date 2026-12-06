@@ -221,7 +221,7 @@ async function setType() {
 		}
 	}
 
-	if (concrntState.connection && concrntState.settings.enabled) items.push({ value: 'ctl', label: 'CTL（コンカレント）' });
+	if (concrntState.connection && concrntState.settings.enabled) items.push({ value: 'ctl', label: i18n.ts._hata._concrnt.ctlLabel });
 
 	const { canceled, result: src } = await os.select({
 		title: i18n.ts.timeline,
@@ -249,7 +249,7 @@ const menu = computed<MenuItem[]>(() => {
 		action: setType,
 	});
 	if (props.column.tl === 'ctl') {
-		menuItems.push({ type: 'link', text: 'コンカレント連携(BETA)の設定', icon: 'concrnt-icon', to: '/settings/concrnt' });
+		menuItems.push({ type: 'link', text: i18n.ts._hata._concrnt._settings.settingsTitle, icon: 'concrnt-icon', to: '/settings/concrnt' });
 		return menuItems;
 	}
 

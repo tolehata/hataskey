@@ -1,0 +1,362 @@
+{
+	"boot/common.ts": {
+		"count": 11,
+		"reason": "サイドメニューの保存名（移行で既存の設定へ足す値。表示は言語ファイルで出す）と、開発者向けのログ"
+	},
+	"components/HataFeedIssueWizard.vue": {
+		"count": 4,
+		"reason": "イシュー本文に保存する使用環境の見出し。運営が読む本文の書式として日本語で残す"
+	},
+	"components/HataSideStudioEarthquake.vue": {
+		"count": 5,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"components/MkAutocomplete.stories.impl.ts": {
+		"count": 4,
+		"reason": "上流（Misskey）の Storybook 用の見本。画面には出ない"
+	},
+	"components/MkDrawingTool.vue": {
+		"count": 1,
+		"reason": "開発協力者の名前（クレジット）"
+	},
+	"components/MkEarthquakeColumn.vue": {
+		"count": 18,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"components/MkEarthquakeMap.vue": {
+		"count": 2,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"components/MkEarthquakePicker.vue": {
+		"count": 5,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"components/MkEarthquakeSettings.vue": {
+		"count": 54,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"components/MkEarthquakeTicker.vue": {
+		"count": 4,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"components/MkSignupDialog.rules.stories.impl.ts": {
+		"count": 1,
+		"reason": "上流（Misskey）の Storybook 用の見本。画面には出ない"
+	},
+	"components/MkTutorialDialog.Note.vue": {
+		"count": 1,
+		"reason": "上流（Misskey）のチュートリアルにある藍（マスコット）の名前"
+	},
+	"components/MkTutorialDialog.PostNote.vue": {
+		"count": 1,
+		"reason": "上流（Misskey）のチュートリアルにある藍（マスコット）の名前"
+	},
+	"components/global/MkUrl.stories.impl.ts": {
+		"count": 1,
+		"reason": "上流（Misskey）の Storybook 用の見本。画面には出ない"
+	},
+	"components/hata-whats-new/film/gl-composite.ts": {
+		"count": 1,
+		"reason": "シェーダーの中のコメント（文字列の中なので数えられる）"
+	},
+	"components/hata-whats-new/film/scenes/login.ts": {
+		"count": 7,
+		"reason": "見本の人の名前（日本のサーバーの利用者として描く）"
+	},
+	"components/hata-whats-new/film/scenes/mobile.ts": {
+		"count": 9,
+		"reason": "見本の人の名前（日本のサーバーの利用者として描く）と、地震・津波（方針で訳さない）"
+	},
+	"components/hata-whats-new/film/scenes/pc.ts": {
+		"count": 8,
+		"reason": "見本の人の名前（日本のサーバーの利用者として描く）と、地震・津波（方針で訳さない）"
+	},
+	"components/hatafeed/guide/HataFeedGuideDesk.vue": {
+		"count": 5,
+		"reason": "使い方ガイドの見本の人の名前（日本のサーバーの利用者として描く）"
+	},
+	"components/hatafeed/guide/HataFeedGuideDetail.vue": {
+		"count": 4,
+		"reason": "使い方ガイドの見本の人の名前（日本のサーバーの利用者として描く）"
+	},
+	"components/hatafeed/guide/HataFeedGuidePhone.vue": {
+		"count": 4,
+		"reason": "使い方ガイドの見本の人の名前（日本のサーバーの利用者として描く）"
+	},
+	"components/hatagoes/HatagoesSettings.vue": {
+		"count": 38,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+	},
+	"components/hatask/HataskAkatsukiLayout.vue": {
+		"count": 1,
+		"reason": "日本語の食事のまとめ文（「〜は、」）の区切りで改行するための照合"
+	},
+	"components/hatask/HataskJournal.vue": {
+		"count": 9,
+		"reason": "保存値（食べなかった理由・「ひとことなし」の印）。表示は言語ファイルで出す"
+	},
+	"components/hatask/HataskMoodTrend.vue": {
+		"count": 1,
+		"reason": "保存値（「ひとことなし」の印）との照合"
+	},
+	"components/hatask/HataskNewHome.vue": {
+		"count": 8,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"components/hataskey3/Hk3SideNav.vue": {
+		"count": 2,
+		"reason": "保存されたグループ名（その他）との照合"
+	},
+	"navbar.ts": {
+		"count": 1,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"pages/HataskSettings.vue": {
+		"count": 6,
+		"reason": "保存値（きもちのリマインド時刻）。表示は言語ファイルで出す"
+	},
+	"pages/about-misskey.vue": {
+		"count": 78,
+		"reason": "上流（Misskey）のクレジット。人名などの固有名詞"
+	},
+	"pages/admin/abuse-report/notification-recipient.item.vue": {
+		"count": 1,
+		"reason": "上流（Misskey）のコード。独自機能ではないので手を入れない"
+	},
+	"pages/admin/hatask.vue": {
+		"count": 4,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+	},
+	"pages/admin/performance.vue": {
+		"count": 1,
+		"reason": "上流（Misskey）のコード。独自機能ではないので手を入れない"
+	},
+	"pages/admin/support.vue": {
+		"count": 3,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+	},
+	"pages/announcements.vue": {
+		"count": 3,
+		"reason": "開発者向けのログ（コンソールにだけ出る）"
+	},
+	"pages/drop-and-fusion.game.vue": {
+		"count": 1,
+		"reason": "上流（Misskey）のコード。独自機能ではないので手を入れない（ゲーム）"
+	},
+	"pages/drop-and-fusion.vue": {
+		"count": 2,
+		"reason": "上流（Misskey）のコード。独自機能ではないので手を入れない（ゲーム）"
+	},
+	"pages/earthquake.vue": {
+		"count": 54,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"pages/flash/flash-edit.vue": {
+		"count": 4,
+		"reason": "上流（Misskey）の Play の見本コード"
+	},
+	"pages/hatask.vue": {
+		"count": 25,
+		"reason": "保存値（通知のタイミング・「ひとことなし」の印・最初の花の名前・リマインド時刻）と、地震・津波（方針で訳さない）"
+	},
+	"pages/mfc-cheat-sheet.vue": {
+		"count": 1,
+		"reason": "上流（Misskey）の MFM の見本"
+	},
+	"pages/settings-redesign/SettingsPreferencesSurface.vue": {
+		"count": 1,
+		"reason": "絵文字辞書の言語名。言語名はその言語の文字で書く（ひらがな）"
+	},
+	"pages/settings-redesign/SettingsSectionExplainer.vue": {
+		"count": 1,
+		"reason": "文字の見た目の見本（あ）"
+	},
+	"pages/settings-redesign/settings-preferences-search-index.ts": {
+		"count": 67,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+	},
+	"pages/settings/concrnt.vue": {
+		"count": 2,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+	},
+	"pages/settings/external-account.vue": {
+		"count": 4,
+		"reason": "連携先サーバーの名前（固有名詞）"
+	},
+	"pages/settings/hata-custom.vue": {
+		"count": 8,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"pages/settings/note-charm.vue": {
+		"count": 1,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+	},
+	"pages/settings/preferences.vue": {
+		"count": 1,
+		"reason": "絵文字辞書の言語名。言語名はその言語の文字で書く（ひらがな）"
+	},
+	"pages/settings/profile.vue": {
+		"count": 2,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする。ほかに上流の実績の判定（名前の照合）"
+	},
+	"pages/welcome-peek/WelcomePeek.vue": {
+		"count": 6,
+		"reason": "言語名。言語名はその言語の文字で書く"
+	},
+	"pages/welcome-peek/welcome-look-samples.ts": {
+		"count": 3,
+		"reason": "見本の人の名前（日本のサーバーの利用者として描く）と、サーバーが日本語で送る通知文の見本（表示のときに言語ごとの文へ置き換わる）"
+	},
+	"preferences/def.ts": {
+		"count": 24,
+		"reason": "メニューの既定の保存名。表示は言語ファイルで出す"
+	},
+	"scripts/hata-font-manager.ts": {
+		"count": 10,
+		"reason": "フォントの名前（固有名詞）と、文字の見本"
+	},
+	"ui/_common_/hatasaba-deck.vue": {
+		"count": 9,
+		"reason": "保存されたプロファイル名（デフォルト）と、地震・津波（方針で訳さない）"
+	},
+	"ui/simple.vue": {
+		"count": 22,
+		"reason": "保存されたメニュー名と、言語ファイルの文言との対応表"
+	},
+	"utility/earthquake.ts": {
+		"count": 74,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"utility/external-notifications-sidebar-migration.ts": {
+		"count": 1,
+		"reason": "メニューの保存名。表示は言語ファイルで出す"
+	},
+	"utility/hata-emotion-analysis.ts": {
+		"count": 27,
+		"reason": "日本語の文を解析するための語（HATAlyze）"
+	},
+	"utility/hata-emotion-lexicon.ts": {
+		"count": 910,
+		"reason": "日本語の感情辞書（HATAlyze）"
+	},
+	"utility/hata-look.ts": {
+		"count": 22,
+		"reason": "テーマの日本語名。言語ファイルに無いときの予備"
+	},
+	"utility/hata-settings-transfer.ts": {
+		"count": 2,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"utility/hata-side-studio-widgets.ts": {
+		"count": 41,
+		"reason": "ウィジェットの既定の保存名。表示は言語ファイルで出す"
+	},
+	"utility/hata-side-studio.ts": {
+		"count": 24,
+		"reason": "メニュー・グループの保存名。表示は言語ファイルで出す"
+	},
+	"utility/hatafeed-activity.ts": {
+		"count": 10,
+		"reason": "サーバーが日本語で送る状態名。表示する言語の状態名へ置き換えるための照合"
+	},
+	"utility/hatafeed-bell-group.ts": {
+		"count": 15,
+		"reason": "サーバーが日本語で送る通知文。表示する言語の文へ置き換えるための照合"
+	},
+	"utility/hatafeed-guide-samples.ts": {
+		"count": 10,
+		"reason": "使い方ガイドの見本の人の名前（日本のサーバーの利用者として描く）"
+	},
+	"utility/hatagoes-catalog.ts": {
+		"count": 1,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"utility/hatagoes-home-v3.ts": {
+		"count": 1,
+		"reason": "画面に出ない内部の例外メッセージ"
+	},
+	"utility/hatagoes-home.ts": {
+		"count": 8,
+		"reason": "画面に出ない内部の例外メッセージ"
+	},
+	"utility/hatagoes-settings-search.ts": {
+		"count": 69,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+	},
+	"utility/hatask-capture-parser.ts": {
+		"count": 8,
+		"reason": "日本語の入力（今日・午後3時・!高 など）を読み取るための語"
+	},
+	"utility/hatask-flora-i18n.ts": {
+		"count": 932,
+		"reason": "花の名前・花言葉の日本語の原文（訳と対にして持つ）"
+	},
+	"utility/hatask-flora.ts": {
+		"count": 466,
+		"reason": "花の図鑑のデータ（保存値と日本語の原文）"
+	},
+	"utility/hatask-flower-growth.ts": {
+		"count": 2,
+		"reason": "保存される花の既定の名前（わかば）"
+	},
+	"utility/hatask-flower-image.ts": {
+		"count": 142,
+		"reason": "保存された花の名前から画像を探すための対応表"
+	},
+	"utility/hatask-flower-widget.ts": {
+		"count": 3,
+		"reason": "保存される花の既定の名前（わかば・名前のない花）"
+	},
+	"utility/hatask-home-layout.ts": {
+		"count": 1,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"utility/hatask-mood-reminder.ts": {
+		"count": 6,
+		"reason": "サーバーが受け付けるリマインド時刻の保存値"
+	},
+	"utility/hatask-new-home.ts": {
+		"count": 4,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	},
+	"utility/hatask-phrases-i18n.ts": {
+		"count": 3554,
+		"reason": "Hatask の声かけの日本語の原文（訳と対にして持つ）"
+	},
+	"utility/hatask-phrases.ts": {
+		"count": 1782,
+		"reason": "Hatask の声かけの日本語の原文"
+	},
+	"utility/hatask-support.ts": {
+		"count": 61,
+		"reason": "サーバーに保存される既定の特典名と、感謝バナーの既定の見出し・本文。表示は言語ファイルで出す"
+	},
+	"utility/langmap.ts": {
+		"count": 9,
+		"reason": "言語名。言語名はその言語の文字で書く"
+	},
+	"utility/mascot-store.ts": {
+		"count": 21,
+		"reason": "表情の名前から種類を見分けるための語（日本語の名前にも合わせる）"
+	},
+	"utility/notification-brand.ts": {
+		"count": 1,
+		"reason": "サーバーが送る通知の見出し（Hataskのお花）との照合"
+	},
+	"utility/record-moderation-display.ts": {
+		"count": 14,
+		"reason": "サーバーが日本語で送る項目名。表示する言語の文へ置き換えるための照合"
+	},
+	"utility/settings-search-v2.ts": {
+		"count": 125,
+		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+	},
+	"utility/timeline-highlight-moments.ts": {
+		"count": 71,
+		"reason": "日本語の投稿から話題の語を拾うための語"
+	},
+	"widgets/WidgetEarthquake.vue": {
+		"count": 15,
+		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
+	}
+}

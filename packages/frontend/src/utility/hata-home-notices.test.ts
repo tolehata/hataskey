@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import locales from '../../../../locales/index.js';
+import { updateI18n } from '@/i18n.js';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
@@ -10,6 +12,7 @@ const n = (value: Record<string, unknown>) => ({ id: 'n1', createdAt: '2026-11-1
 const user = { id: 'u1', username: 'minato', name: 'みなと', avatarUrl: 'https://example.com/a.png' };
 
 beforeEach(() => { api.mockReset(); });
+afterEach(() => { updateI18n(locales['ja-JP']); });
 
 describe('home notice rows', () => {
 	test('a Hatady reaction shows who did what, with the record title', () => {
@@ -27,6 +30,14 @@ describe('home notice rows', () => {
 		expect(hatask).toMatchObject({ brand: 'hatask', name: 'Hatask', snippet: '花が咲きました', path: '/hatask?tab=garden' });
 		const feed = hataHomeNotice(n({ type: 'hataFeed', header: null, body: 'イシューが更新されました', icon: 'javascript:alert(1)', link: 'https://evil.example/' }));
 		expect(feed).toMatchObject({ brand: 'hataFeed', name: 'HataFeed', path: null, avatarUrl: null });
+	});
+
+	test('Hatask flower notices use the displayed language, not the Japanese text the server stored', () => {
+		const stored = { header: 'Hataskのお花', body: 'お花が咲きました。収穫できます。', icon: null, link: '/hatask?tab=garden' };
+		expect(hataHomeNotice(n({ type: 'hataskFlowerBloomed', ...stored }))).toMatchObject({ brand: 'hatask', name: 'お花が咲きました', snippet: 'お花が咲きました。Hataskの「おはな」で収穫できます。', path: '/hatask?tab=garden' });
+		updateI18n(locales['en-US']);
+		expect(hataHomeNotice(n({ type: 'hataskFlowerBloomed', ...stored }))).toMatchObject({ name: locales['en-US']._notification._types.hataskFlowerBloomed, snippet: locales['en-US']._hata._customNotifications.flowerBloomed });
+		expect(hataHomeNotice(n({ type: 'hataskZukanUpdated', ...stored, body: 'お花の図鑑が増えました。' }))).toMatchObject({ name: locales['en-US']._notification._types.hataskZukanUpdated, snippet: locales['en-US']._hata._customNotifications.zukanUpdated });
 	});
 
 	test('ordinary notifications are not part of the card', () => {

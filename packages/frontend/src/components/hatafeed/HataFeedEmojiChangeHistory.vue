@@ -5,14 +5,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.history">
-	<b :class="$style.title"><HataFeedIcon name="history" :size="15" :stroke="2"/>変更の履歴</b>
-	<p v-if="failed" role="alert" :class="$style.empty">履歴を読み込めませんでした</p>
-	<p v-else-if="!changes" :class="$style.empty">読み込み中</p>
-	<p v-else-if="!changes.length" :class="$style.empty">変更の履歴はありません</p>
+	<b :class="$style.title"><HataFeedIcon name="history" :size="15" :stroke="2"/>{{ historyCopy.changeHistory }}</b>
+	<p v-if="failed" role="alert" :class="$style.empty">{{ historyCopy.couldNotLoadHistory }}</p>
+	<p v-else-if="!changes" :class="$style.empty">{{ historyCopy.loading }}</p>
+	<p v-else-if="!changes.length" :class="$style.empty">{{ historyCopy.noChangeHistory }}</p>
 	<div v-for="change in changes ?? []" :key="change.id" :class="$style.change">
-		<div :class="$style.head"><b>{{ change.kind === 'withdraw' ? '取り下げ' : '画像の更新' }}</b><span :class="$style.state">{{ LABEL[change.status] }}</span></div>
+		<div :class="$style.head"><b>{{ change.kind === 'withdraw' ? historyCopy.withdrawal : historyCopy.imageUpdate }}</b><span :class="$style.state">{{ LABEL[change.status] }}</span></div>
 		<p :class="$style.reason">{{ change.reason }}</p>
-		<div v-for="(event, index) in change.events" :key="index" :class="$style.event"><b>{{ index === 0 ? '申請' : LABEL[event.status] }}</b><span>{{ formatEmojiTime(event.at) }}</span><p v-if="event.comment">{{ event.comment }}</p></div>
+		<div v-for="(event, index) in change.events" :key="index" :class="$style.event"><b>{{ index === 0 ? historyCopy.requested : LABEL[event.status] }}</b><span>{{ formatEmojiTime(event.at) }}</span><p v-if="event.comment">{{ event.comment }}</p></div>
 	</div>
 </div>
 </template>
@@ -23,8 +23,10 @@ import type { HataFeedEmojiChangeRequest } from '@/utility/hatafeed.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { formatEmojiTime } from '@/utility/hatafeed-emoji-format.js';
+import { i18n } from '@/i18n.js';
+const historyCopy = i18n.ts._hata._hatafeed._changeHistory;
 
-const LABEL: Record<HataFeedEmojiChangeRequest['status'], string> = { pending: '確認待ち', held: '保留', approved: '承認', rejected: 'リジェクト' };
+const LABEL: Record<HataFeedEmojiChangeRequest['status'], string> = { pending: historyCopy.awaitingReview, held: historyCopy.hold, approved: historyCopy.approved, rejected: historyCopy.rejected };
 
 const props = defineProps<{ requestId: string }>();
 const changes = ref<HataFeedEmojiChangeRequest[] | null>(null);

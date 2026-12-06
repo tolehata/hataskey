@@ -9,6 +9,10 @@
 import type * as Misskey from 'cherrypick-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { notificationBrand } from '@/utility/notification-brand.js';
+import { hataFeedNotificationDisplayBody } from '@/utility/hatafeed-bell-group.js';
+import { i18n } from '@/i18n.js';
+const homeNoticeCopy = i18n.ts._hata._hatask._homeNotices;
+const homeNoticeCopyX = i18n.tsx._hata._hatask._homeNotices;
 
 export type HataHomeNotice = {
 	id: string;
@@ -29,13 +33,30 @@ export type HataHomeNotice = {
 const BRAND_LABEL = { hatask: 'Hatask', hatady: 'Hatady', hataFeed: 'HataFeed' } as const;
 
 const HATADY_WHAT: Record<string, string> = {
-	follow: 'がフォロー',
-	comment: 'がコメント',
-	mediaComment: 'がコメント',
-	mediaReply: 'が返信',
-	reaction: 'がリアクション',
-	mediaReaction: 'がリアクション',
+	follow: homeNoticeCopy.followed,
+	comment: homeNoticeCopy.commented,
+	mediaComment: homeNoticeCopy.commented,
+	mediaReply: homeNoticeCopy.replied,
+	reaction: homeNoticeCopy.reacted,
+	mediaReaction: homeNoticeCopy.reacted,
 };
+
+// サーバーは Hatask のお花の通知を日本語の見出し・本文で送る。通知ページ（MkNotification）と同じく、種類から表示する言語の文を出す。
+const FLOWER_BODY_KEYS = {
+	hataskFlowerReady: 'flowerReady',
+	hataskFlowerBloomed: 'flowerBloomed',
+	hataskZukanUpdated: 'zukanUpdated',
+	hataskFestivalBloomed: 'festivalBloomed',
+} as const;
+
+function flowerNoticeCopy(type: string): { name: string; snippet: string } | null {
+	if (!Object.hasOwn(FLOWER_BODY_KEYS, type)) return null;
+	const flowerType = type as keyof typeof FLOWER_BODY_KEYS;
+	return {
+		name: i18n.ts._notification._types[flowerType],
+		snippet: i18n.ts._hata._customNotifications[FLOWER_BODY_KEYS[flowerType]],
+	};
+}
 
 function appPath(value: unknown): string | null {
 	return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//') && !value.includes('\\') ? value : null;
@@ -61,7 +82,7 @@ export function hataHomeNotice(notification: Misskey.entities.Notification): Hat
 		const what = HATADY_WHAT[n.subtype] as string | undefined;
 		const title = n.title?.trim();
 		const name = user && what ? userName : BRAND_LABEL.hatady;
-		const fallback = n.subtype === 'milestone' ? '連続記録が更新されました。' : n.subtype === 'goalDone' ? '目標を達成しました。' : '新しいお知らせがあります。';
+		const fallback = n.subtype === 'milestone' ? homeNoticeCopy.streakUpdated : n.subtype === 'goalDone' ? homeNoticeCopy.goalDone : homeNoticeCopy.newNotice;
 		return {
 			...base,
 			name,
@@ -72,13 +93,16 @@ export function hataHomeNotice(notification: Misskey.entities.Notification): Hat
 			path: `/hatady?notificationId=${encodeURIComponent(n.id)}`,
 		};
 	}
+	const flower = flowerNoticeCopy(n.type);
 	const header = (n.header ?? '').trim();
-	const name = header || BRAND_LABEL[brand];
+	const name = flower?.name ?? (header || BRAND_LABEL[brand]);
+	const body = (n.body ?? '').trim();
+	const isHataFeed = n.type === 'hataFeed' || (n.type === 'app' && header === 'HataFeed');
 	return {
 		...base,
 		name,
 		what: '',
-		snippet: (n.body ?? '').trim(),
+		snippet: flower?.snippet ?? (isHataFeed && body ? hataFeedNotificationDisplayBody(body) : body),
 		avatarUrl: imageUrl(n.icon),
 		initial: firstChar(name),
 		path: appPath(n.link),
@@ -90,11 +114,11 @@ export function hataNoticeAge(createdAt: string, now = new Date()): string {
 	const at = Date.parse(createdAt);
 	if (!Number.isFinite(at)) return '';
 	const minutes = Math.floor((now.getTime() - at) / 60_000);
-	if (minutes < 1) return '今';
-	if (minutes < 60) return `${minutes}分`;
+	if (minutes < 1) return homeNoticeCopy.now;
+	if (minutes < 60) return homeNoticeCopyX.minutes({ minutes });
 	const hours = Math.floor(minutes / 60);
-	if (hours < 24) return `${hours}時間`;
-	return `${Math.floor(hours / 24)}日`;
+	if (hours < 24) return homeNoticeCopyX.hours({ hours });
+	return homeNoticeCopyX.days({ p: Math.floor(hours / 24) });
 }
 
 export async function loadHataHomeNotices(limit = 3): Promise<HataHomeNotice[]> {

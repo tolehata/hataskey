@@ -8,39 +8,39 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.projects" :data-phone="phone || undefined" :data-stack="stacked || undefined">
-	<section :class="[$style.list, phone ? undefined : 'hfl-rise']" aria-label="プロジェクトの一覧" :inert="stacked && editing ? true : undefined">
-		<button type="button" class="hfl-press" :class="$style.create" @click="create"><HataFeedIcon name="plus" :size="17" :stroke="2.4"/>新しいプロジェクト</button>
+	<section :class="[$style.list, phone ? undefined : 'hfl-rise']" :aria-label="projectsCopy.projectList" :inert="stacked && editing ? true : undefined">
+		<button type="button" class="hfl-press" :class="$style.create" @click="create"><HataFeedIcon name="plus" :size="17" :stroke="2.4"/>{{ projectsCopy.newProject }}</button>
 		<div :class="[$style.rows, phone ? undefined : 'hfl-scroll']" :aria-busy="state.loading">
-			<p v-if="state.loadError" role="alert" :class="$style.empty">プロジェクトを読み込めませんでした</p>
+			<p v-if="state.loadError" role="alert" :class="$style.empty">{{ projectsCopy.couldNotLoadProjects }}</p>
 			<button v-for="row in state.rows" :key="row.id" type="button" class="hfl-press hfl-row" :class="$style.row" :aria-current="!stacked && state.selectedId === row.id ? 'true' : undefined" :data-on="!stacked && state.selectedId === row.id" :data-project="row.id" @click="open(row.id)">
 				<span :class="$style.dot" :style="dotStyle(row)" aria-hidden="true"><img v-if="row.iconUrl" :src="row.iconUrl" alt=""><b v-else>{{ hataFeedProjectInitial(row.name) }}</b></span>
-				<span :class="$style.rowText"><span class="hfl-ell" :class="$style.rowName">{{ row.name || '名前のないプロジェクト' }}</span><span class="hfl-ell" :class="$style.rowMeta">{{ row.genre || 'ジャンル未設定' }} ・ イシュー {{ row.count ?? '—' }}件</span></span>
-				<span v-if="row.isOfficial" :class="$style.official">既定</span>
-				<span v-if="row.suspended" :class="$style.suspended">停止中</span>
+				<span :class="$style.rowText"><span class="hfl-ell" :class="$style.rowName">{{ row.name || projectsCopy.untitledProject }}</span><span class="hfl-ell" :class="$style.rowMeta">{{ projectsCopyX.rowMeta({ p: row.genre || projectsCopy.noGenre, p2: row.count ?? '—' }) }}</span></span>
+				<span v-if="row.isOfficial" :class="$style.official">{{ projectsCopy.default }}</span>
+				<span v-if="row.suspended" :class="$style.suspended">{{ projectsCopy.suspended }}</span>
 				<HataFeedIcon v-if="phone" :class="$style.chevron" name="chevronRight" :size="18" :stroke="2"/>
 			</button>
 		</div>
 	</section>
 
-	<section ref="form" :class="[$style.settings, stacked ? undefined : 'hfl-rise']" :style="stacked ? undefined : { animationDelay: '.05s' }" :role="stacked ? 'dialog' : undefined" aria-label="プロジェクトの設定" :data-open="stacked ? editing : undefined" :aria-hidden="stacked && !editing ? true : undefined" :inert="stacked && !editing ? true : undefined" :tabindex="stacked ? -1 : undefined" @keydown.esc.stop="closeForm">
-		<div v-if="stacked" :class="$style.head"><button type="button" class="hfl-press" :class="$style.back" aria-label="プロジェクトの一覧へ戻る" @click="closeForm"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2.2"/></button><span class="hfl-ell" :class="$style.headTitle">{{ draft?.name }}</span></div>
+	<section ref="form" :class="[$style.settings, stacked ? undefined : 'hfl-rise']" :style="stacked ? undefined : { animationDelay: '.05s' }" :role="stacked ? 'dialog' : undefined" :aria-label="projectsCopy.projectSettings" :data-open="stacked ? editing : undefined" :aria-hidden="stacked && !editing ? true : undefined" :inert="stacked && !editing ? true : undefined" :tabindex="stacked ? -1 : undefined" @keydown.esc.stop="closeForm">
+		<div v-if="stacked" :class="$style.head"><button type="button" class="hfl-press" :class="$style.back" :aria-label="projectsCopy.backProjectList" @click="closeForm"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2.2"/></button><span class="hfl-ell" :class="$style.headTitle">{{ draft?.name }}</span></div>
 		<template v-if="draft">
 			<div :class="[$style.form, phone ? undefined : 'hfl-scroll']">
-				<div :class="[$style.wide, $style.iconRow]"><span :class="$style.icon" :style="dotStyle(draft)" aria-hidden="true"><img v-if="draft.iconUrl" :src="draft.iconUrl" alt=""><template v-else>{{ hataFeedProjectInitial(draft.name) }}</template></span><button type="button" class="hfl-press" :class="$style.pick" @click="pickIcon"><HataFeedIcon name="cloud" :size="17" :stroke="1.9"/>アイコンを選ぶ</button></div>
-				<label :class="$style.block"><span :class="$style.legend">名前</span><input :class="$style.field" :value="draft.name" maxlength="128" placeholder="プロジェクトの名前" @input="set('name', $event)"></label>
-				<label :class="$style.block"><span :class="$style.legend">ジャンル</span><input :class="$style.field" :value="draft.genre" maxlength="128" placeholder="SNS・暮らし など" @input="set('genre', $event)"></label>
-				<label :class="[$style.block, $style.wide]"><span :class="$style.legend">説明</span><textarea rows="3" maxlength="4096" :class="$style.area" :value="draft.description" @input="set('description', $event)"></textarea></label>
+				<div :class="[$style.wide, $style.iconRow]"><span :class="$style.icon" :style="dotStyle(draft)" aria-hidden="true"><img v-if="draft.iconUrl" :src="draft.iconUrl" alt=""><template v-else>{{ hataFeedProjectInitial(draft.name) }}</template></span><button type="button" class="hfl-press" :class="$style.pick" @click="pickIcon"><HataFeedIcon name="cloud" :size="17" :stroke="1.9"/>{{ projectsCopy.chooseIcon }}</button></div>
+				<label :class="$style.block"><span :class="$style.legend">{{ projectsCopy.name }}</span><input :class="$style.field" :value="draft.name" maxlength="128" :placeholder="projectsCopy.projectName" @input="set('name', $event)"></label>
+				<label :class="$style.block"><span :class="$style.legend">{{ projectsCopy.genre }}</span><input :class="$style.field" :value="draft.genre" maxlength="128" :placeholder="projectsCopy.genrePlaceholder" @input="set('genre', $event)"></label>
+				<label :class="[$style.block, $style.wide]"><span :class="$style.legend">{{ projectsCopy.description }}</span><textarea rows="3" maxlength="4096" :class="$style.area" :value="draft.description" @input="set('description', $event)"></textarea></label>
 				<label :class="[$style.block, $style.wide]"><span :class="$style.legend">URL</span><input type="url" :class="$style.field" :value="draft.url" maxlength="512" placeholder="https://" @input="set('url', $event)"></label>
-				<div :class="[$style.block, $style.blockLoose]"><span :class="$style.legend" aria-hidden="true">色</span><div role="radiogroup" aria-label="色" :class="$style.swatches"><button v-for="color in hataFeedProjectColors(draft.color)" :key="color" type="button" role="radio" class="hfl-press" :class="$style.swatch" :style="{ background: color }" :aria-checked="draft.color === color" :aria-label="color" @click="state.setDraft({ color })"></button></div></div>
-				<div :class="[$style.block, $style.blockLoose]"><span :class="$style.legend">担当者を決められる人</span><HataFeedAdminSegments :modelValue="draft.assignPermission" :items="HATAFEED_ASSIGN_PERMISSIONS" label="担当者を決められる人" :phone="phone" :disabled="!isAdmin" @update:modelValue="state.setDraft({ assignPermission: $event })"/><span v-if="!isAdmin" :class="$style.hint">変えられるのは管理者だけです</span></div>
-				<div :class="$style.wide"><HataFeedAdminSwitch :on="draft.suspended" label="利用者には見せない（停止）" icon="pause" :phone="phone" @toggle="state.setDraft({ suspended: !draft.suspended })"/><p :class="$style.hint">停止中は、作成者とモデレーターだけがプロジェクトとイシューを見られます</p></div>
-				<p v-if="phone && draft.isOfficial" :class="$style.hint">既定のプロジェクトは削除できません</p>
+				<div :class="[$style.block, $style.blockLoose]"><span :class="$style.legend" aria-hidden="true">{{ projectsCopy.color }}</span><div role="radiogroup" :aria-label="projectsCopy.color" :class="$style.swatches"><button v-for="color in hataFeedProjectColors(draft.color)" :key="color" type="button" role="radio" class="hfl-press" :class="$style.swatch" :style="{ background: color }" :aria-checked="draft.color === color" :aria-label="color" @click="state.setDraft({ color })"></button></div></div>
+				<div :class="[$style.block, $style.blockLoose]"><span :class="$style.legend">{{ projectsCopy.whoCanAssign }}</span><HataFeedAdminSegments :modelValue="draft.assignPermission" :items="HATAFEED_ASSIGN_PERMISSIONS" :label="projectsCopy.whoCanAssign" :phone="phone" :disabled="!isAdmin" @update:modelValue="state.setDraft({ assignPermission: $event })"/><span v-if="!isAdmin" :class="$style.hint">{{ projectsCopy.adminOnly }}</span></div>
+				<div :class="$style.wide"><HataFeedAdminSwitch :on="draft.suspended" :label="projectsCopy.suspendLabel" icon="pause" :phone="phone" @toggle="state.setDraft({ suspended: !draft.suspended })"/><p :class="$style.hint">{{ projectsCopy.suspendHint }}</p></div>
+				<p v-if="phone && draft.isOfficial" :class="$style.hint">{{ projectsCopy.cantDeleteDefault }}</p>
 			</div>
 			<div :class="$style.foot">
-				<button v-if="!draft.isOfficial" type="button" class="hfl-press" :class="$style.remove" :aria-label="phone ? 'プロジェクトを削除' : undefined" :disabled="state.busy" @click="emit('remove')"><HataFeedIcon name="trash" :size="phone ? 19 : 16" :stroke="2"/><template v-if="!phone">削除</template></button>
-				<span v-else-if="!phone" :class="$style.hint">既定のプロジェクトは削除できません</span>
+				<button v-if="!draft.isOfficial" type="button" class="hfl-press" :class="$style.remove" :aria-label="phone ? projectsCopy.deleteProject : undefined" :disabled="state.busy" @click="emit('remove')"><HataFeedIcon name="trash" :size="phone ? 19 : 16" :stroke="2"/><template v-if="!phone">{{ projectsCopy.delete }}</template></button>
+				<span v-else-if="!phone" :class="$style.hint">{{ projectsCopy.cantDeleteDefault }}</span>
 				<span v-if="!phone" :class="$style.spring"></span>
-				<button type="button" class="hfl-press" :class="$style.save" :disabled="!state.canSave" @click="state.save()"><HataFeedIcon name="check" :size="16" :stroke="2.4"/>保存</button>
+				<button type="button" class="hfl-press" :class="$style.save" :disabled="!state.canSave" @click="state.save()"><HataFeedIcon name="check" :size="16" :stroke="2.4"/>{{ projectsCopy.save }}</button>
 			</div>
 		</template>
 	</section>
@@ -57,6 +57,9 @@ import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { HATAFEED_ASSIGN_PERMISSIONS, hataFeedProjectColors, hataFeedProjectInitial } from '@/utility/hatafeed-admin-projects.js';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+const projectsCopy = i18n.ts._hata._hatafeed._adminProjects;
+const projectsCopyX = i18n.tsx._hata._hatafeed._adminProjects;
 
 const props = withDefaults(defineProps<{ state: HataFeedAdminProjectsState; phone?: boolean; stack?: boolean }>(), { phone: false, stack: false });
 const emit = defineEmits<{ remove: [] }>();

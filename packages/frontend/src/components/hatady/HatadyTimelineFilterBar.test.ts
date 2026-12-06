@@ -11,7 +11,7 @@ vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
 	return { prefer: { r: { animation: ref(true) }, s: { animation: true } } };
 });
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { _hata: { _hatady: { _page: { myRecords: '自分の記録', everyone: 'みんな' }, _home: { tabFollowing: 'フォロー中', filterAll: 'すべて' } } } } } }));
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { _hata: { _hatady: { _page: { myRecords: '自分の記録', everyone: 'みんな' }, _home: { tabFollowing: 'フォロー中', filterAll: 'すべて' } } } } } }))().i18n));
 vi.mock('@/utility/hatady-ui.js', () => ({ HATADY_ACTIVITY_CHOICES: [{ value: 'study', label: '勉強・読書', icon: 'ti ti-book' }, { value: 'movie', label: '映画', icon: 'ti ti-movie' }] }));
 
 import HatadyTimelineFilterBar from '@/components/hatady/HatadyTimelineFilterBar.vue';

@@ -9,18 +9,20 @@
 
 import type { HataLookTheme } from './hata-look.js';
 import { isLightHataLook } from './hata-look.js';
+import { i18n } from '@/i18n.js';
+const layoutCopy = i18n.ts._hata._hatask._homeLayout;
 
 /** 設定の「表示するカラム」に並べるカード。並びはキャンバスどおり */
 export const HATASK_HOME_CARDS = [
-	{ id: 'carousel', label: 'Today（カルーセル）' },
-	{ id: 'quick', label: 'よく使うアプリ' },
-	{ id: 'calendar', label: 'カレンダー' },
+	{ id: 'carousel', label: layoutCopy.carousel },
+	{ id: 'quick', label: layoutCopy.quickApps },
+	{ id: 'calendar', label: layoutCopy.calendar },
 	{ id: 'plan', label: "Today's Plan" },
 	{ id: 'focus', label: 'Focus' },
 	{ id: 'todo', label: 'Hatask ToDo' },
 	{ id: 'feed', label: 'HataFeed' },
 	{ id: 'support', label: 'Server Support' },
-	{ id: 'login', label: 'ログイン日数' },
+	{ id: 'login', label: layoutCopy.loginDays },
 	{ id: 'feeling', label: 'Now Feeling' },
 	{ id: 'flowers', label: 'Flowers' },
 	{ id: 'meal', label: 'Meal' },
@@ -39,8 +41,8 @@ export const HATASK_HOME_COLUMNS = [
 	{ id: 'today', label: 'Today' },
 	{ id: 'plan', label: "Today's Plan" },
 	{ id: 'todo', label: 'ToDo' },
-	{ id: 'kiroku', label: 'きろく' },
-	{ id: 'social', label: '通知とタイムライン' },
+	{ id: 'kiroku', label: layoutCopy.kiroku },
+	{ id: 'social', label: layoutCopy.notificationsTimeline },
 ] as const;
 export type HataskHomeColumnId = (typeof HATASK_HOME_COLUMNS)[number]['id'];
 export const HATASK_HOME_DEFAULT_COLUMNS: readonly HataskHomeColumnId[] = HATASK_HOME_COLUMNS.map(column => column.id);
@@ -51,18 +53,18 @@ export const HATASK_HOME_DEFAULT_COLUMNS: readonly HataskHomeColumnId[] = HATASK
  * 参加確認（rsvp）・地震（quake）のように、あるときだけ出るカードも置き場所は持つ。ウィジェットは2つで1枚。
  */
 export const HATASK_HOME_SLOTS = [
-	{ id: 'quick', label: 'よく使うアプリ' },
-	{ id: 'calendar', label: 'カレンダー' },
+	{ id: 'quick', label: layoutCopy.quickApps },
+	{ id: 'calendar', label: layoutCopy.calendar },
 	{ id: 'stats', label: 'This Week' },
 	{ id: 'frequent', label: 'Frequent' },
 	{ id: 'plan', label: "Today's Plan" },
 	{ id: 'rsvp', label: 'Invitations' },
 	{ id: 'focus', label: 'Focus' },
-	{ id: 'widgets', label: 'ウィジェット' },
+	{ id: 'widgets', label: layoutCopy.widgets },
 	{ id: 'todo', label: 'Hatask ToDo' },
 	{ id: 'feed', label: 'HataFeed' },
 	{ id: 'support', label: 'Server Support' },
-	{ id: 'login', label: 'ログイン日数' },
+	{ id: 'login', label: layoutCopy.loginDays },
 	{ id: 'feeling', label: 'Now Feeling' },
 	{ id: 'flowers', label: 'Flowers' },
 	{ id: 'quake', label: '地震・津波' },
@@ -86,15 +88,15 @@ export const HATASK_HOME_COLUMN_COUNT = HATASK_HOME_COLUMNS.length;
 
 /** 既存のウィジェット（src/widgets）から選べるもの。キャンバスの9つ。id は `widget-${id}` の部品名 */
 export const HATASK_HOME_WIDGETS = [
-	{ id: 'digitalClock', label: '時計' },
-	{ id: 'memo', label: 'メモ' },
-	{ id: 'calendar', label: 'カレンダー' },
-	{ id: 'onlineUsers', label: 'オンラインユーザー' },
+	{ id: 'digitalClock', label: layoutCopy.clock },
+	{ id: 'memo', label: layoutCopy.memo },
+	{ id: 'calendar', label: layoutCopy.calendar },
+	{ id: 'onlineUsers', label: layoutCopy.onlineUsers },
 	{ id: 'rss', label: 'RSS' },
-	{ id: 'trends', label: 'トレンド' },
-	{ id: 'photos', label: 'フォトギャラリー' },
-	{ id: 'birthdayFollowings', label: '誕生日' },
-	{ id: 'instanceInfo', label: 'サーバー情報' },
+	{ id: 'trends', label: layoutCopy.trends },
+	{ id: 'photos', label: layoutCopy.photoGallery },
+	{ id: 'birthdayFollowings', label: layoutCopy.birthdays },
+	{ id: 'instanceInfo', label: layoutCopy.serverInfo },
 ] as const;
 export type HataskHomeWidgetId = (typeof HATASK_HOME_WIDGETS)[number]['id'];
 export const HATASK_HOME_WIDGET_LIMIT = 2;

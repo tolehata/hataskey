@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div class="hatafeed-look-scope" :class="$style.layer" :data-open="open" @keydown.esc.stop="emit('close')">
 		<div :class="$style.dim" aria-hidden="true" @click="emit('close')"></div>
 		<section ref="sheet" role="dialog" aria-modal="true" :aria-label="label" :aria-hidden="!open" :inert="!open" :class="$style.sheet">
-			<button type="button" :class="$style.grip" aria-label="閉じる" @click="emit('close')"><span aria-hidden="true"></span></button>
+			<button type="button" :class="$style.grip" data-sheet-grip :aria-label="i18n.ts.close" @click="emit('close')"><span aria-hidden="true"></span></button>
 			<slot></slot>
 		</section>
 	</div>
@@ -19,6 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue';
 import '@/components/hatafeed/hatafeed-look.css';
+import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
 	open: boolean;
@@ -35,7 +36,7 @@ watch(() => props.open, async shown => {
 	if (shown) {
 		returnFocus = window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null;
 		await nextTick();
-		sheet.value?.querySelector<HTMLElement>('[aria-checked="true"], [aria-pressed="true"], button:not([aria-label="閉じる"])')?.focus({ preventScroll: true });
+		sheet.value?.querySelector<HTMLElement>('[aria-checked="true"], [aria-pressed="true"], button:not([data-sheet-grip])')?.focus({ preventScroll: true });
 	} else {
 		returnFocus?.focus({ preventScroll: true });
 		returnFocus = null;

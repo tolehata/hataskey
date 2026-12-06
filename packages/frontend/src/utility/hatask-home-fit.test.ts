@@ -211,7 +211,7 @@ describe('Hatask の統合ホームの手直し（組み込み）', () => {
 		expect(source).toContain('container: hatask-moods / inline-size;');
 		expect(source).toMatch(/@container hatask-moods \(max-width: 339px\) \{\s*\.mood span \{ display: none; \}/);
 		expect(source).toMatch(/@container hatask-moods \(max-width: 369px\) \{\s*\.root\[data-layout='mobile'\] \.mood span \{ display: none; \}/);
-		expect(source.match(/:aria-label="`きもちを\$\{mood\.label\}で記録`" :title="mood\.label"/g)).toHaveLength(2);
+		expect(source.match(/:aria-label="homeCopyX\.recordMoodAs\(\{ label: mood\.label \}\)" :title="mood\.label"/g)).toHaveLength(2);
 		expect(source).toContain(".root[data-layout='desktop'] .frequentGrid .tileLabel { display: none; }");
 		expect(source.match(/:class="\[\$style\.quickTile, \$style\.press\]" :aria-label="app\.label" :title="app\.label" @click="host\?\.openLauncherScreen/g)).toHaveLength(2);
 	});

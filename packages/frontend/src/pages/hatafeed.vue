@@ -81,6 +81,7 @@ import { mainRouter, useRouter } from '@/router.js';
 import { creatableCategoryKeys, emojiChangeError, hataFeedUnreadCount } from '@/utility/hatafeed.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+const feedPageCopy = i18n.ts._hata._hatafeed._page;
 
 const popup = useHataGoesPopup();
 
@@ -264,7 +265,7 @@ async function openProjectSwitch() {
 	}));
 	const component = (await import('@/components/HataFeedProjectSheet.vue')).default;
 	const { dispose } = popup(component, {
-		title: 'プロジェクト', currentId: currentProjectId.value,
+		title: feedPageCopy.project, currentId: currentProjectId.value,
 		projects: projectItems,
 	}, { select: selectProject, overview: () => { void showProjectOverview(selected); }, closed: () => dispose() });
 }
@@ -696,10 +697,10 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatafeed', {
 			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- The active pane can change while refreshProjects awaits.
 			if (!props.paneActive) return;
 			const project = projects.value.find(item => item.id === id);
-			if (!project) { await dialogs.alert({ type: 'error', text: 'このプロジェクトは見つからないか、表示できません。' }); return; }
+			if (!project) { await dialogs.alert({ type: 'error', text: feedPageCopy.projectNotFound }); return; }
 			selectProject(project.id);
 			navigateTab('issues');
-		} else await dialogs.alert({ type: 'error', text: 'この検索結果の詳細を表示できません。' });
+		} else await dialogs.alert({ type: 'error', text: feedPageCopy.searchDetailFailed });
 	},
 }) : undefined;
 onUnmounted(() => unregisterHataGoes?.());

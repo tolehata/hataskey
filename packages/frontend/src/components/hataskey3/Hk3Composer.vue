@@ -129,7 +129,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 			<!-- 旗鯖fork(2026-11-19 利用者の指示): 送るボタンは「↑」（送ると ✔）。スマホ・タッチの端末では長押しで投稿ツールのメニューを開く（初めの1回だけ吹き出しで案内）。
 			     「にゃん」の設定のときはネコ（送るあいだはノートを蹴る）。投稿できないあいだも長押しできるよう、disabled ではなく aria-disabled -->
 			<span :class="$style.sendWrap">
-			<button ref="sendButtonEl" type="button" data-hk3-send :class="$style.send" :data-state="sendState" :title="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : menuByLongPress ? `${copy.post}（長押しで投稿ツール）` : copy.post" :aria-label="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : copy.post" :aria-disabled="!postDelay.active.value && !canSubmit" @pointerdown="sendLongPress.onPointerDown" @pointermove="sendLongPress.onPointerMove" @pointerup="sendLongPress.onPointerUp" @pointercancel="sendLongPress.onPointerCancel" @contextmenu="onSendContextMenu" @click="onSendClick">
+			<button ref="sendButtonEl" type="button" data-hk3-send :class="$style.send" :data-state="sendState" :title="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : menuByLongPress ? hk3ComposerCopyX.postWithTools({ post: copy.post }) : copy.post" :aria-label="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : copy.post" :aria-disabled="!postDelay.active.value && !canSubmit" @pointerdown="sendLongPress.onPointerDown" @pointermove="sendLongPress.onPointerMove" @pointerup="sendLongPress.onPointerUp" @pointercancel="sendLongPress.onPointerCancel" @contextmenu="onSendContextMenu" @click="onSendClick">
 				<MkHataPostCat v-if="sendState === 'sending' && catMode" kicking :motion="!reducedMotion"/>
 				<LoaderCircle v-else-if="sendState === 'sending'" :size="19" :class="$style.spin"/>
 				<Check v-else-if="sendState === 'success'" :size="19"/>
@@ -140,7 +140,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 				<ArrowUp v-else :size="20" :stroke-width="2.2"/>
 			</button>
 			<Transition :name="reducedMotion ? '' : 'hk3-send-cancel'"><button v-if="postDelay.active.value" type="button" data-hk3-delay-cancel :class="$style.sendCancelButton" :title="i18n.ts._hata._postDelay.cancel" :aria-label="i18n.ts._hata._postDelay.cancel" @click="cancelPostDelay"><X :size="16"/></button></Transition>
-			<MkHataPostLongPressTip v-if="menuByLongPress && !postLongPressTipSeen" :anchor="sendButtonEl" placement="above" examples="アンケート・ハッシュタグ・イベントなど" @dismiss="markPostLongPressTipSeen"/>
+			<MkHataPostLongPressTip v-if="menuByLongPress && !postLongPressTipSeen" :anchor="sendButtonEl" placement="above" :examples="hk3ComposerCopy.longPressExamples" @dismiss="markPostLongPressTipSeen"/>
 			</span>
 		</div>
 	</div>
@@ -224,6 +224,8 @@ import { registerHk3ComposerMenus, useHk3ComposerMenuReducedMotion } from './hk3
 import type { NoteActionConfirmation } from '@/utility/note-action-confirmation.js';
 import Hk3ComposerConfirmation from './Hk3ComposerConfirmation.vue';
 import { hk3ComposerEmojiHostKey } from './hk3-composer-emoji-host.js';
+const hk3ComposerCopy = i18n.ts._hata._hk3Composer;
+const hk3ComposerCopyX = i18n.tsx._hata._hk3Composer;
 
 const props = withDefaults(defineProps<{
 	compact?: boolean;

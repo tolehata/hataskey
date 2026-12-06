@@ -417,6 +417,8 @@ export function getConfig(): UserConfig {
 			// 旗鯖fork: Node 22+ の実験的 webstorage getter が happy-dom の localStorage を
 			// 覆い隠して読込時エラーになるのを防ぐ(詳細は test/vitest-setup.ts)。
 			setupFiles: ['./test/vitest-setup.ts'],
+			// 旗鯖fork: 言語データを1回だけ作ってテストへ渡す(詳細は test/vitest-global-setup.ts)。
+			globalSetup: ['./test/vitest-global-setup.ts'],
 			deps: {
 				optimizer: {
 					web: {

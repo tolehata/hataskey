@@ -18,6 +18,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import HatagoesDialog from './HatagoesDialog.vue';
+import { i18n } from '@/i18n.js';
 
 // motionStyle: 旗鯖fork(2026-11-24)。'feed' は HataFeed のスマホ。キャンバス HataFeedMobile の下のナビが伸びる動き
 //   （開く：すぐ伸び始め .52s、中身は .16s 遅れて浮かぶ。閉じる：中身が先に .14s で消え、.1s 遅れて縮む .42s）
@@ -40,7 +41,7 @@ function closed() {
 
 function onKeydown(event: KeyboardEvent) {
 	if (!hostMobile.value || !props.open) return;
-	if (event.target instanceof Element && event.target.closest('[data-modal-content], [role="dialog"]:not([aria-label="作成"])')) return;
+	if (event.target instanceof Element && event.target.closest('[data-modal-content], [role="dialog"]:not([data-hatagoes-create-menu])')) return;
 	if (event.key === 'Escape') { event.preventDefault(); emit('close'); return; }
 	if (event.key !== 'Tab' || !panel.value) return;
 	const focusable = [...panel.value.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), textarea:not(:disabled), select:not(:disabled), [tabindex]:not([tabindex="-1"])')].filter(element => element.getClientRects().length > 0);
@@ -55,7 +56,7 @@ watch(() => hostMobile.value && props.open, async active => {
 		window.addEventListener('keydown', onKeydown, true);
 		await nextTick();
 		if (!props.open || !hostMobile.value) return;
-		(panel.value?.querySelector<HTMLElement>('button[aria-label="閉じる"]') ?? panel.value?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
+		(panel.value?.querySelector<HTMLElement>(`button[aria-label="${CSS.escape(i18n.ts.close)}"]`) ?? panel.value?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
 		if (mobileScroll.value) mobileScroll.value.scrollTop = 0;
 	} else window.removeEventListener('keydown', onKeydown, true);
 }, { immediate: true });

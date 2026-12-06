@@ -179,7 +179,7 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		active: currentPage.value?.route.name === 'external-account',
 	}, {
 		icon: 'concrnt-icon',
-		text: 'コンカレント連携(BETA)',
+		text: i18n.ts._hata._concrnt._settings.title,
 		to: '/settings/concrnt',
 		active: currentPage.value?.route.name === 'concrnt-settings',
 	}, {

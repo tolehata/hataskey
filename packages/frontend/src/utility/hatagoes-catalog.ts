@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { i18n } from '@/i18n.js';
+const catalogCopy = () => i18n.ts._hata._hatask._catalog;
+
 /** A catalog entry is a destination in an existing screen, not a new route. */
 export type HatagoesApp = 'hatask' | 'hatady' | 'hatafeed';
 
@@ -30,52 +33,52 @@ export type HatagoesCatalogEntry = {
 // entries. HataGoes home and All Screens are permanent UI
 // slots, outside the five account-wide pins.
 export const HATAGOES_CATALOG = [
-	{ id: 'hatask.today', app: 'hatask', label: 'きょう', icon: 'ti ti-home', path: '/hatask' },
-	{ id: 'hatask.cal', app: 'hatask', label: 'カレンダー', icon: 'ti ti-calendar', path: '/hatask?tab=cal' },
+	{ id: 'hatask.today', app: 'hatask', get label() { return catalogCopy().today; }, icon: 'ti ti-home', path: '/hatask' },
+	{ id: 'hatask.cal', app: 'hatask', get label() { return catalogCopy().calendar; }, icon: 'ti ti-calendar', path: '/hatask?tab=cal' },
 	{ id: 'hatask.todo', app: 'hatask', label: 'ToDo', icon: 'ti ti-checkbox', path: '/hatask?tab=todo' },
-	{ id: 'hatask.mood', app: 'hatask', label: 'きもち', icon: 'ti ti-mood-smile', path: '/hatask?tab=mood' },
-	{ id: 'hatask.meal', app: 'hatask', label: 'ごはん', icon: 'ti ti-bowl', path: '/hatask?tab=meal' },
-	{ id: 'hatask.recipe', app: 'hatask', label: 'レシピ', icon: 'ti ti-chef-hat', path: '/hatask?tab=recipe' },
-	{ id: 'hatask.garden', app: 'hatask', label: 'おはな', icon: 'ti ti-flower', path: '/hatask?tab=garden' },
-	{ id: 'hatask.support', app: 'hatask', label: '支援情報', icon: 'ti ti-heart-handshake', path: '/hatask?tab=support' },
-	{ id: 'hatask.ranking', app: 'hatask', label: 'ランキング', icon: 'ti ti-trophy', path: '/hatask?tab=ranking' },
-	{ id: 'hatask.review', app: 'hatask', label: 'Hatask モデレーション', icon: 'ti ti-shield-search', path: '/hatask?tab=review', access: 'moderator' },
+	{ id: 'hatask.mood', app: 'hatask', get label() { return catalogCopy().mood; }, icon: 'ti ti-mood-smile', path: '/hatask?tab=mood' },
+	{ id: 'hatask.meal', app: 'hatask', get label() { return catalogCopy().meals; }, icon: 'ti ti-bowl', path: '/hatask?tab=meal' },
+	{ id: 'hatask.recipe', app: 'hatask', get label() { return catalogCopy().recipes; }, icon: 'ti ti-chef-hat', path: '/hatask?tab=recipe' },
+	{ id: 'hatask.garden', app: 'hatask', get label() { return catalogCopy().flowers; }, icon: 'ti ti-flower', path: '/hatask?tab=garden' },
+	{ id: 'hatask.support', app: 'hatask', get label() { return catalogCopy().supportInfo; }, icon: 'ti ti-heart-handshake', path: '/hatask?tab=support' },
+	{ id: 'hatask.ranking', app: 'hatask', get label() { return catalogCopy().rankings; }, icon: 'ti ti-trophy', path: '/hatask?tab=ranking' },
+	{ id: 'hatask.review', app: 'hatask', get label() { return catalogCopy().hataskModeration; }, icon: 'ti ti-shield-search', path: '/hatask?tab=review', access: 'moderator' },
 	{ id: 'hatask.apps', app: 'hatask', label: 'Hatask App', icon: 'ti ti-layout-grid', path: '/hatask?tab=hataskapps' },
 	{ id: 'hatask.tools', app: 'hatask', label: 'Hataskey App', icon: 'ti ti-apps', path: '/hatask?tab=apps' },
-	{ id: 'hatask.appearance', app: 'hatask', label: 'Hatask の設定', icon: 'ti ti-settings', path: '/hatask', action: 'settings' },
-	{ id: 'hatask.whats-new', app: 'hatask', label: '新着情報', icon: 'ti ti-news', path: '/hatask', action: 'whats-new' },
+	{ id: 'hatask.appearance', app: 'hatask', get label() { return catalogCopy().hataskSettings; }, icon: 'ti ti-settings', path: '/hatask', action: 'settings' },
+	{ id: 'hatask.whats-new', app: 'hatask', get label() { return catalogCopy().whatsNew; }, icon: 'ti ti-news', path: '/hatask', action: 'whats-new' },
 
-	{ id: 'hatady.home', app: 'hatady', label: 'Hatady ホーム', icon: 'ti ti-home', path: '/hatady', tab: 'home' },
-	{ id: 'hatady.records', app: 'hatady', label: 'Hatady 記録', icon: 'ti ti-notebook', path: '/hatady', tab: 'records' },
-	{ id: 'hatady.collection', app: 'hatady', label: 'Hatady コレクション', icon: 'ti ti-books', path: '/hatady', tab: 'collection' },
-	{ id: 'hatady.profile', app: 'hatady', label: 'Hatady じぶん', icon: 'ti ti-user', path: '/hatady', tab: 'profile' },
-	{ id: 'hatady.moderation', app: 'hatady', label: 'Hatady 管理', icon: 'ti ti-shield', path: '/hatady', tab: 'moderation', access: 'moderator' },
-	{ id: 'hatady.settings', app: 'hatady', label: 'Hatady の設定', icon: 'ti ti-settings', path: '/hatady', action: 'settings' },
+	{ id: 'hatady.home', app: 'hatady', get label() { return catalogCopy().hatadyHome; }, icon: 'ti ti-home', path: '/hatady', tab: 'home' },
+	{ id: 'hatady.records', app: 'hatady', get label() { return catalogCopy().hatadyRecords; }, icon: 'ti ti-notebook', path: '/hatady', tab: 'records' },
+	{ id: 'hatady.collection', app: 'hatady', get label() { return catalogCopy().hatadyCollection; }, icon: 'ti ti-books', path: '/hatady', tab: 'collection' },
+	{ id: 'hatady.profile', app: 'hatady', get label() { return catalogCopy().hatadyMe; }, icon: 'ti ti-user', path: '/hatady', tab: 'profile' },
+	{ id: 'hatady.moderation', app: 'hatady', get label() { return catalogCopy().hatadyModeration; }, icon: 'ti ti-shield', path: '/hatady', tab: 'moderation', access: 'moderator' },
+	{ id: 'hatady.settings', app: 'hatady', get label() { return catalogCopy().hatadySettings; }, icon: 'ti ti-settings', path: '/hatady', action: 'settings' },
 
-	{ id: 'hatafeed.home', app: 'hatafeed', label: 'HataFeed ホーム', icon: 'ti ti-home', path: '/hatafeed', tab: 'home', access: 'canAccessHataFeed' },
-	{ id: 'hatafeed.issues', app: 'hatafeed', label: 'イシュー', icon: 'ti ti-message-report', path: '/hatafeed', tab: 'issues', access: 'canAccessHataFeed' },
-	{ id: 'hatafeed.roadmap', app: 'hatafeed', label: 'ロードマップ', icon: 'ti ti-map', path: '/hatafeed', tab: 'roadmap', access: 'canAccessHataFeed' },
-	{ id: 'hatafeed.beta', app: 'hatafeed', label: 'ベータ', icon: 'ti ti-flask', path: '/hatafeed/beta', access: 'canAccessHataFeed' },
-	{ id: 'hatafeed.emoji', app: 'hatafeed', label: '絵文字', icon: 'ti ti-mood-smile', path: '/hatafeed', tab: 'emoji', access: 'canAccessHataFeed' },
-	{ id: 'hatafeed.display-settings', app: 'hatafeed', label: 'HataFeed の設定', icon: 'ti ti-settings', path: '/hatafeed', action: 'settings', access: 'canAccessHataFeed' },
-	{ id: 'hatafeed.settings', app: 'hatafeed', label: 'HataFeed 設定', icon: 'ti ti-settings', path: '/settings/hatafeed', access: 'canAccessHataFeed' },
+	{ id: 'hatafeed.home', app: 'hatafeed', get label() { return catalogCopy().hatafeedHome; }, icon: 'ti ti-home', path: '/hatafeed', tab: 'home', access: 'canAccessHataFeed' },
+	{ id: 'hatafeed.issues', app: 'hatafeed', get label() { return catalogCopy().issues; }, icon: 'ti ti-message-report', path: '/hatafeed', tab: 'issues', access: 'canAccessHataFeed' },
+	{ id: 'hatafeed.roadmap', app: 'hatafeed', get label() { return catalogCopy().roadmap; }, icon: 'ti ti-map', path: '/hatafeed', tab: 'roadmap', access: 'canAccessHataFeed' },
+	{ id: 'hatafeed.beta', app: 'hatafeed', get label() { return catalogCopy().beta; }, icon: 'ti ti-flask', path: '/hatafeed/beta', access: 'canAccessHataFeed' },
+	{ id: 'hatafeed.emoji', app: 'hatafeed', get label() { return catalogCopy().emoji; }, icon: 'ti ti-mood-smile', path: '/hatafeed', tab: 'emoji', access: 'canAccessHataFeed' },
+	{ id: 'hatafeed.display-settings', app: 'hatafeed', get label() { return catalogCopy().hatafeedDisplaySettings; }, icon: 'ti ti-settings', path: '/hatafeed', action: 'settings', access: 'canAccessHataFeed' },
+	{ id: 'hatafeed.settings', app: 'hatafeed', get label() { return catalogCopy().hatafeedSettings; }, icon: 'ti ti-settings', path: '/settings/hatafeed', access: 'canAccessHataFeed' },
 
 	{ id: 'hatask.emotion-analysis', app: 'hatask', label: 'HATAlyze', icon: 'ti ti-scan', path: '/hatask/emotion-analysis' },
 	{ id: 'hatask.side-studio', app: 'hatask', label: 'HataSideStudio', icon: 'ti ti-layout-sidebar', path: '/hata-side-studio' },
 	{ id: 'hatask.earthquake', app: 'hatask', label: '地震情報', icon: 'ti ti-activity', path: '/earthquake' },
-	{ id: 'hatask.mascot', app: 'hatask', label: 'マスコット', icon: 'ti ti-mood-smile', path: '/mascot', access: 'canUseMascot' },
-	{ id: 'hatask.games', app: 'hatask', label: 'ゲーム', icon: 'ti ti-device-gamepad', path: '/games' },
-	{ id: 'hatask.bubble-game', app: 'hatask', label: 'バブルゲーム', icon: 'ti ti-bubble', path: '/bubble-game' },
-	{ id: 'hatask.reversi', app: 'hatask', label: 'リバーシ', icon: 'ti ti-grid-dots', path: '/reversi' },
-	{ id: 'hatask.clicker', app: 'hatask', label: 'クリッカー', icon: 'ti ti-pointer', path: '/clicker' },
-	{ id: 'hatask.qr', app: 'hatask', label: 'QRコード', icon: 'ti ti-qrcode', path: '/qr' },
-	{ id: 'hatask.scratchpad', app: 'hatask', label: 'スクラッチパッド', icon: 'ti ti-pencil', path: '/scratchpad' },
-	{ id: 'hatask.api-console', app: 'hatask', label: 'APIコンソール', icon: 'ti ti-terminal', path: '/api-console' },
-	{ id: 'hatask.pages', app: 'hatask', label: 'ページ', icon: 'ti ti-news', path: '/pages' },
+	{ id: 'hatask.mascot', app: 'hatask', get label() { return catalogCopy().mascot; }, icon: 'ti ti-mood-smile', path: '/mascot', access: 'canUseMascot' },
+	{ id: 'hatask.games', app: 'hatask', get label() { return catalogCopy().games; }, icon: 'ti ti-device-gamepad', path: '/games' },
+	{ id: 'hatask.bubble-game', app: 'hatask', get label() { return catalogCopy().bubbleGame; }, icon: 'ti ti-bubble', path: '/bubble-game' },
+	{ id: 'hatask.reversi', app: 'hatask', get label() { return catalogCopy().reversi; }, icon: 'ti ti-grid-dots', path: '/reversi' },
+	{ id: 'hatask.clicker', app: 'hatask', get label() { return catalogCopy().clicker; }, icon: 'ti ti-pointer', path: '/clicker' },
+	{ id: 'hatask.qr', app: 'hatask', get label() { return catalogCopy().qrCode; }, icon: 'ti ti-qrcode', path: '/qr' },
+	{ id: 'hatask.scratchpad', app: 'hatask', get label() { return catalogCopy().scratchpad; }, icon: 'ti ti-pencil', path: '/scratchpad' },
+	{ id: 'hatask.api-console', app: 'hatask', get label() { return catalogCopy().apiConsole; }, icon: 'ti ti-terminal', path: '/api-console' },
+	{ id: 'hatask.pages', app: 'hatask', get label() { return catalogCopy().pages; }, icon: 'ti ti-news', path: '/pages' },
 	{ id: 'hatask.play', app: 'hatask', label: 'Play', icon: 'ti ti-player-play', path: '/play' },
-	{ id: 'hatask.gallery', app: 'hatask', label: 'ギャラリー', icon: 'ti ti-icons', path: '/gallery' },
-	{ id: 'hatask.settings', app: 'hatask', label: 'Hataskey 全体の設定', icon: 'ti ti-settings', path: '/settings/hata-custom' },
-	{ id: 'hatask.support-admin', app: 'hatask', label: '支援管理', icon: 'ti ti-shield', path: '/admin/support', access: 'admin' },
+	{ id: 'hatask.gallery', app: 'hatask', get label() { return catalogCopy().gallery; }, icon: 'ti ti-icons', path: '/gallery' },
+	{ id: 'hatask.settings', app: 'hatask', get label() { return catalogCopy().hataskeySettings; }, icon: 'ti ti-settings', path: '/settings/hata-custom' },
+	{ id: 'hatask.support-admin', app: 'hatask', get label() { return catalogCopy().supportManagement; }, icon: 'ti ti-shield', path: '/admin/support', access: 'admin' },
 ] as const satisfies readonly HatagoesCatalogEntry[];
 
 export type HatagoesScreenId = (typeof HATAGOES_CATALOG)[number]['id'];

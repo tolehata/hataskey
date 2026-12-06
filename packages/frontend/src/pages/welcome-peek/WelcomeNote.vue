@@ -5,24 +5,24 @@
 		<a class="avatar" :href="`${serverUrl}/@${encodeURIComponent(note.user.username)}`" :aria-label="note.user.name" target="_blank" rel="noopener noreferrer"><img v-if="note.user.avatarUrl && !avatarFailed" :src="note.user.avatarUrl" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="avatarFailed = true"><span v-else>{{ note.user.name.slice(0, 1) }}</span></a>
 		<div class="content">
 			<header><div class="identity"><b><Mfm :plain="true" :text="note.user.name"/></b><span>@{{ note.user.username }}</span></div><a class="time" :href="noteUrl" target="_blank" rel="noopener noreferrer"><time :datetime="note.createdAt" :title="note.createdAt">{{ dateLabel }}</time></a></header>
-			<details v-if="note.cw !== null" :open="contentOpen" @toggle="contentOpen = ($event.target as HTMLDetailsElement).open"><summary>{{ note.cw || (lang === 'ja' ? '内容の注意書き' : 'Content warning') }}</summary><div v-if="contentOpen" class="text"><Mfm :plain="true" :text="note.text"/></div></details>
+			<details v-if="note.cw !== null" :open="contentOpen" @toggle="contentOpen = ($event.target as HTMLDetailsElement).open"><summary>{{ note.cw || (lang === 'ja' ? noteCopy.contentWarning : 'Content warning') }}</summary><div v-if="contentOpen" class="text"><Mfm :plain="true" :text="note.text"/></div></details>
 			<div v-else-if="note.text" class="text"><Mfm :plain="true" :text="note.text"/></div>
 			<div v-if="note.files.length && (note.cw === null || contentOpen)" class="files">
 				<template v-for="file in note.files" :key="file.id">
-					<details v-if="file.isSensitive" :open="visibleFiles[file.id] === true" @toggle="visibleFiles[file.id] = ($event.target as HTMLDetailsElement).open"><summary><i class="ti ti-eye-off" aria-hidden="true"></i>{{ lang === 'ja' ? '閲覧注意のファイル' : 'Sensitive file' }}</summary><a v-if="visibleFiles[file.id]" :href="file.url" target="_blank" rel="noopener noreferrer"><img v-if="file.type.startsWith('image/')" :src="file.thumbnailUrl || file.url" :alt="file.comment || file.name" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span v-else>{{ file.name }}</span></a></details>
+					<details v-if="file.isSensitive" :open="visibleFiles[file.id] === true" @toggle="visibleFiles[file.id] = ($event.target as HTMLDetailsElement).open"><summary><i class="ti ti-eye-off" aria-hidden="true"></i>{{ lang === 'ja' ? noteCopy.sensitiveFile : 'Sensitive file' }}</summary><a v-if="visibleFiles[file.id]" :href="file.url" target="_blank" rel="noopener noreferrer"><img v-if="file.type.startsWith('image/')" :src="file.thumbnailUrl || file.url" :alt="file.comment || file.name" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span v-else>{{ file.name }}</span></a></details>
 					<a v-else :href="file.url" target="_blank" rel="noopener noreferrer"><img v-if="file.type.startsWith('image/') && !failedFiles[file.id]" :src="file.thumbnailUrl || file.url" :alt="file.comment || file.name" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="failedFiles[file.id] = true"><span v-else><i :class="file.type.startsWith('video/') ? 'ti ti-movie' : file.type.startsWith('audio/') ? 'ti ti-music' : 'ti ti-file'" aria-hidden="true"></i>{{ file.name }}</span></a>
 				</template>
 			</div>
 		</div>
 	</div>
-	<div v-if="note.reactions.length" class="reactions" :aria-label="lang === 'ja' ? 'リアクション' : 'Reactions'">
+	<div v-if="note.reactions.length" class="reactions" :aria-label="lang === 'ja' ? noteCopy.reactions : 'Reactions'">
 		<button v-for="reaction in note.reactions" :key="reaction.name" type="button" :aria-label="`${reaction.name} ${reaction.count}`" :title="reaction.name" @click="emit('signin')"><img v-if="reaction.image && !failedReactions[reaction.name]" :src="reaction.image" :alt="reaction.name" loading="lazy" decoding="async" referrerpolicy="no-referrer" @error="failedReactions[reaction.name] = true"><span v-else>{{ reaction.name }}</span><span>{{ reaction.count }}</span></button>
 	</div>
 	<footer>
-		<button type="button" :aria-label="lang === 'ja' ? '返信するにはログイン' : 'Log in to reply'" @click="emit('signin')"><i class="ti ti-arrow-back-up" aria-hidden="true"></i><span v-if="note.repliesCount" class="reply-count">{{ note.repliesCount }}</span></button>
-		<button type="button" :aria-label="lang === 'ja' ? 'リノートするにはログイン' : 'Log in to renote'" @click="emit('signin')"><i class="ti ti-repeat" aria-hidden="true"></i></button>
-		<button type="button" :aria-label="lang === 'ja' ? 'リアクションするにはログイン' : 'Log in to react'" @click="emit('signin')"><i class="ti ti-mood-plus" aria-hidden="true"></i></button>
-		<a :href="noteUrl" :aria-label="lang === 'ja' ? 'ノートを開く' : 'Open note'" target="_blank" rel="noopener noreferrer"><i class="ti ti-dots" aria-hidden="true"></i></a>
+		<button type="button" :aria-label="lang === 'ja' ? noteCopy.logReply : 'Log in to reply'" @click="emit('signin')"><i class="ti ti-arrow-back-up" aria-hidden="true"></i><span v-if="note.repliesCount" class="reply-count">{{ note.repliesCount }}</span></button>
+		<button type="button" :aria-label="lang === 'ja' ? noteCopy.logRenote : 'Log in to renote'" @click="emit('signin')"><i class="ti ti-repeat" aria-hidden="true"></i></button>
+		<button type="button" :aria-label="lang === 'ja' ? noteCopy.logReact : 'Log in to react'" @click="emit('signin')"><i class="ti ti-mood-plus" aria-hidden="true"></i></button>
+		<a :href="noteUrl" :aria-label="lang === 'ja' ? noteCopy.openNote : 'Open note'" target="_blank" rel="noopener noreferrer"><i class="ti ti-dots" aria-hidden="true"></i></a>
 	</footer>
 </article>
 </template>
@@ -31,6 +31,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { url as serverUrl } from '@@/js/config.js';
 import type { WelcomePublicNote } from '@/utility/welcome-public-notes.js';
 import Mfm from '@/components/global/MkMfm.js';
+import { i18n } from '@/i18n.js';
+const noteCopy = i18n.ts._hata._welcome._note;
 const props = withDefaults(defineProps<{ note: WelcomePublicNote & { repliesCount?: number }; compact?: boolean; lang: 'ja' | 'en' }>(), { compact: false });
 const emit = defineEmits<{ signin: [] }>();
 const contentOpen = ref(false), avatarFailed = ref(false);
@@ -50,9 +52,9 @@ onMounted(() => { timer = window.setInterval(() => { now.value = Date.now(); }, 
 onBeforeUnmount(() => window.clearInterval(timer));
 const dateLabel = computed(() => {
 	const minutes = Math.max(0, Math.floor((now.value - Date.parse(props.note.createdAt)) / 60_000));
-	if (minutes < 1) return props.lang === 'ja' ? 'いま' : 'now';
-	if (minutes < 60) return `${minutes}${props.lang === 'ja' ? '分' : 'm'}`;
-	return `${Math.floor(minutes / 60)}${props.lang === 'ja' ? '時間' : 'h'}`;
+	if (minutes < 1) return props.lang === 'ja' ? noteCopy.now : 'now';
+	if (minutes < 60) return `${minutes}${props.lang === 'ja' ? noteCopy.minuteUnit : 'm'}`;
+	return `${Math.floor(minutes / 60)}${props.lang === 'ja' ? noteCopy.hourUnit : 'h'}`;
 });
 </script>
 <style scoped>

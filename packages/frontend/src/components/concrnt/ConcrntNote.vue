@@ -20,17 +20,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<Hk3VisibilityRail v-if="ui === 'hataskey3' && !embedded" :visibility="message.visibility === 'restricted' ? 'followers' : 'public'"/>
 	<div v-if="isReroute" :class="$style.rerouteAttribution">
 		<i class="ti ti-repeat" aria-hidden="true"></i>
-		<button class="_button" :class="$style.rerouteName" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">{{ authorName }}</button>
-		<span>がリルート</span>
+		<I18n :src="noteCopy.reroutedBy" tag="span" :class="$style.rerouteText">
+			<template #name><button class="_button" :class="$style.rerouteName" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">{{ authorName }}</button></template>
+		</I18n>
 		<MkTime :time="message.createdAt"/>
 	</div>
 	<div v-if="isReroute" :class="$style.rerouteBody">
-		<div v-if="targetLoading" :class="$style.embedState" role="status">元の投稿を読み込んでいます…</div>
+		<div v-if="targetLoading" :class="$style.embedState" role="status">{{ noteCopy.loadingOriginal }}</div>
 		<ConcrntNote v-else-if="target" :message="target" :visualMode="visualMode" :glassBg="glassBg" :depth="depth + 1" @update="target = $event"/>
-		<div v-else :class="$style.embedState">元の投稿を表示できません。</div>
+		<div v-else :class="$style.embedState">{{ noteCopy.originalUnavailable }}</div>
 	</div>
 	<div v-else :class="$style.bubbleBody">
-		<button class="_button" :class="$style.avatar" :aria-label="`${authorName}のプロフィール`" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">
+		<button class="_button" :class="$style.avatar" :aria-label="noteCopyX.profileOf({ authorName })" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">
 			<img v-if="message.authorAvatarUrl" :class="$style.avatarImg" :src="message.authorAvatarUrl" alt="" loading="lazy" referrerpolicy="no-referrer"/>
 			<span v-else :class="[$style.avatarImg, $style.avatarFallback]" aria-hidden="true"><i class="ti ti-user"></i></span>
 		</button>
@@ -39,12 +40,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button class="_button" :class="$style.name" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">{{ authorName }}</button>
 				<span v-if="message.authorProfile !== 'main'" :class="$style.subprofile">{{ message.authorProfile }}</span>
 				<button class="_button" :class="$style.time" :title="new Date(message.createdAt).toLocaleString()" @click="openDetail(message.uri)"><MkTime :time="message.createdAt"/></button>
-				<span v-if="message.visibility === 'restricted'" :class="$style.badge" title="公開範囲が限定されています"><i class="ti ti-lock"></i></span>
+				<span v-if="message.visibility === 'restricted'" :class="$style.badge" :title="noteCopy.restricted"><i class="ti ti-lock"></i></span>
 			</header>
 			<button v-if="message.kind === 'reply' && message.targetUri" class="_button" :class="$style.replyContext" @click="openDetail(message.targetUri)">
 				<i class="ti ti-arrow-back-up" aria-hidden="true"></i><span>{{ replyLabel }}</span>
 			</button>
-			<p v-if="message.kind === 'unsupported'" :class="$style.unsupported">この投稿形式はまだ表示できません。</p>
+			<p v-if="message.kind === 'unsupported'" :class="$style.unsupported">{{ noteCopy.unsupported }}</p>
 			<div v-else-if="layout.parts.length" :class="$style.text">
 				<template v-for="(part, index) in layout.parts" :key="index">
 					<span v-if="part.type === 'text'">{{ part.text }}</span>
@@ -54,9 +55,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<MkMediaList v-if="mediaFiles.length" :class="$style.media" :mediaList="mediaFiles"/>
 			<div v-if="quoteUri && depth < 2" :class="$style.quote">
-				<div v-if="targetLoading" :class="$style.embedState" role="status">引用元を読み込んでいます…</div>
+				<div v-if="targetLoading" :class="$style.embedState" role="status">{{ noteCopy.loadingQuote }}</div>
 				<ConcrntNote v-else-if="target" :message="target" :visualMode="visualMode" :glassBg="glassBg" embedded :depth="depth + 1"/>
-				<button v-else class="_button" :class="$style.embedState" @click="openDetail(quoteUri)">引用元を開く</button>
+				<button v-else class="_button" :class="$style.embedState" @click="openDetail(quoteUri)">{{ noteCopy.openQuote }}</button>
 			</div>
 
 			<div v-if="!embedded && message.reactions.length" :class="$style.reactions">
@@ -64,7 +65,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					v-for="reaction in message.reactions" :key="reaction.imageUrl" class="_button"
 					:class="[$style.reaction, { [$style.myReaction]: reaction.ownAssociationUris.length > 0 }]"
 					:aria-pressed="reaction.ownAssociationUris.length > 0" :disabled="processing"
-					:aria-label="`${reaction.shortcode || 'リアクション'} ${reaction.count}`"
+					:aria-label="`${reaction.shortcode || noteCopy.reaction} ${reaction.count}`"
 					@click="toggleReaction(reaction)"
 					@mouseenter="onReactionEnter($event, reaction)" @mouseleave="hideReactionTip"
 					@touchstart.passive="onReactionTouch($event, reaction)" @touchend.passive="cancelReactionTip" @touchcancel.passive="cancelReactionTip"
@@ -73,14 +74,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<img :src="reaction.imageUrl" :alt="reaction.shortcode" :class="$style.reactionImg" referrerpolicy="no-referrer"/>
 					<span :class="$style.reactionCount">{{ formatCount(reaction.count) }}</span>
 				</button>
-				<button ref="reactionAddEl" class="_button" :class="$style.reactionAdd" aria-label="リアクションを追加" :disabled="processing" @click="openReactionPicker"><i class="ti ti-plus"></i></button>
+				<button ref="reactionAddEl" class="_button" :class="$style.reactionAdd" :aria-label="noteCopy.addReaction" :disabled="processing" @click="openReactionPicker"><i class="ti ti-plus"></i></button>
 			</div>
 
 			<footer v-if="!embedded" :class="$style.footer">
-				<button class="_button" :class="$style.footerButton" title="返信" aria-label="返信" :disabled="message.kind === 'unsupported'" @click="reply"><i class="ti ti-arrow-back-up"></i><span v-if="replyCount" :class="$style.footerCount">{{ formatCount(replyCount) }}</span></button>
-				<button class="_button" :class="$style.footerButton" title="引用" aria-label="引用" :disabled="message.kind === 'unsupported'" @click="quote"><i class="ti ti-quote"></i><span v-if="rerouteCount" :class="$style.footerCount">{{ formatCount(rerouteCount) }}</span></button>
-				<button ref="reactionBtnEl" class="_button" :class="[$style.footerButton, { [$style.reacted]: reacted }]" title="リアクション" aria-label="リアクション" :disabled="processing" @click="openReactionPicker"><i class="ti ti-mood-plus"></i><span v-if="totalReactions" :class="$style.footerCount">{{ formatCount(totalReactions) }}</span></button>
-				<button class="_button" :class="$style.footerButton" title="その他" aria-label="その他" @click="showMenu"><i class="ti ti-dots"></i></button>
+				<button class="_button" :class="$style.footerButton" :title="noteCopy.reply" :aria-label="noteCopy.reply" :disabled="message.kind === 'unsupported'" @click="reply"><i class="ti ti-arrow-back-up"></i><span v-if="replyCount" :class="$style.footerCount">{{ formatCount(replyCount) }}</span></button>
+				<button class="_button" :class="$style.footerButton" :title="noteCopy.quote" :aria-label="noteCopy.quote" :disabled="message.kind === 'unsupported'" @click="quote"><i class="ti ti-quote"></i><span v-if="rerouteCount" :class="$style.footerCount">{{ formatCount(rerouteCount) }}</span></button>
+				<button ref="reactionBtnEl" class="_button" :class="[$style.footerButton, { [$style.reacted]: reacted }]" :title="noteCopy.reaction" :aria-label="noteCopy.reaction" :disabled="processing" @click="openReactionPicker"><i class="ti ti-mood-plus"></i><span v-if="totalReactions" :class="$style.footerCount">{{ formatCount(totalReactions) }}</span></button>
+				<button class="_button" :class="$style.footerButton" :title="noteCopy.more" :aria-label="noteCopy.more" @click="showMenu"><i class="ti ti-dots"></i></button>
 			</footer>
 		</div>
 	</div>
@@ -91,14 +92,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="tip.shortcode" class="concrnt-reaction-tip-shortcode">:{{ tip.shortcode }}:</div>
 			</div>
 			<div class="concrnt-reaction-tip-users">
-				<div v-if="tip.loading" class="concrnt-reaction-tip-muted">読み込み中…</div>
-				<div v-else-if="tip.failed" class="concrnt-reaction-tip-muted">取得できませんでした</div>
+				<div v-if="tip.loading" class="concrnt-reaction-tip-muted">{{ noteCopy.loading }}</div>
+				<div v-else-if="tip.failed" class="concrnt-reaction-tip-muted">{{ noteCopy.loadFailed }}</div>
 				<div v-for="user in tip.users" :key="`${user.ccid}/${user.profile}`" class="concrnt-reaction-tip-user">
 					<img v-if="user.avatarUrl" :src="user.avatarUrl" alt="" class="concrnt-reaction-tip-avatar" referrerpolicy="no-referrer"/>
 					<span v-else class="concrnt-reaction-tip-avatar" aria-hidden="true"></span>
 					<span class="concrnt-reaction-tip-name">{{ concrntDisplayName(user.name) }}</span>
 				</div>
-				<div v-if="!tip.loading && tip.count > tip.users.length && tip.users.length" class="concrnt-reaction-tip-muted">ほか{{ formatCount(tip.count - tip.users.length) }}人</div>
+				<div v-if="!tip.loading && tip.count > tip.users.length && tip.users.length" class="concrnt-reaction-tip-muted">{{ noteCopyX.othersCount({ p: formatCount(tip.count - tip.users.length) }) }}</div>
 			</div>
 		</div>
 	</Teleport>
@@ -110,6 +111,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, w
 import type * as Misskey from 'cherrypick-js';
 import type { ConcrntEmoji, ConcrntMessage, ConcrntReaction, ConcrntReactionUser } from '@/utility/concrnt/types.js';
 import MkMediaList from '@/components/MkMediaList.vue';
+import I18n from '@/components/global/I18n.vue';
 import Hk3VisibilityRail from '@/components/hataskey3/Hk3VisibilityRail.vue';
 import * as os from '@/os.js';
 import { ui } from '@@/js/config.js';
@@ -119,6 +121,9 @@ import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntBodyLayout, concrntDisplayName, concrntQuoteOf } from '@/utility/concrnt/content.js';
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 import { openConcrntHistory, openConcrntMessage, openConcrntPostForm } from '@/utility/concrnt/composer.js';
+import { i18n } from '@/i18n.js';
+const noteCopy = i18n.ts._hata._concrnt._note;
+const noteCopyX = i18n.tsx._hata._concrnt._note;
 
 defineOptions({ name: 'ConcrntNote' });
 
@@ -179,7 +184,7 @@ const mediaFiles = computed<Misskey.entities.DriveFile[]>(() => {
 	}) as Misskey.entities.DriveFile);
 });
 
-const replyLabel = ref('返信');
+const replyLabel = ref(noteCopy.reply);
 const target = ref<ConcrntMessage | null>(null);
 const targetLoading = ref(false);
 
@@ -199,7 +204,7 @@ async function loadReplyLabel(): Promise<void> {
 	if (props.message.kind !== 'reply' || !props.message.targetUri || props.embedded) return;
 	try {
 		const parent = await fetchConcrntMessage(props.message.targetUri);
-		if (alive) replyLabel.value = `${concrntDisplayName(parent.authorName)} への返信`;
+		if (alive) replyLabel.value = noteCopyX.replyTo({ p: concrntDisplayName(parent.authorName) });
 	} catch { /* Keep the generic label. */ }
 }
 
@@ -226,7 +231,7 @@ async function refresh(): Promise<void> {
 
 async function settle(status: string): Promise<boolean> {
 	if (status === 'complete') return true;
-	const { canceled } = await os.confirm({ type: 'warning', text: '送信結果を確認できませんでした。同じ操作の自動再送は行いません。送信履歴で結果を確認してください。', okText: '送信履歴を開く' });
+	const { canceled } = await os.confirm({ type: 'warning', text: noteCopy.resultUnknown, okText: noteCopy.openHistory });
 	if (!canceled) void openConcrntHistory();
 	return false;
 }
@@ -237,7 +242,7 @@ async function run(work: () => Promise<void>): Promise<void> {
 	try {
 		await work();
 	} catch (error) {
-		if (alive) os.alert({ type: 'error', text: error instanceof Error ? error.message : '処理を完了できませんでした。' });
+		if (alive) os.alert({ type: 'error', text: error instanceof Error ? error.message : noteCopy.failed });
 	} finally {
 		if (alive) processing.value = false;
 	}
@@ -264,7 +269,7 @@ async function toggleReaction(reaction: ConcrntReaction): Promise<void> {
 	if (suppressClick) { suppressClick = false; return; }
 	hideReactionTip();
 	if (!reaction.ownAssociationUris.length) { await sendReaction(reaction); return; }
-	const { canceled } = await os.confirm({ type: 'warning', text: 'このリアクションを取り消しますか？' });
+	const { canceled } = await os.confirm({ type: 'warning', text: noteCopy.removeReaction });
 	if (canceled) return;
 	await run(async () => {
 		for (const uri of reaction.ownAssociationUris) {
@@ -277,10 +282,10 @@ async function toggleReaction(reaction: ConcrntReaction): Promise<void> {
 
 function showMenu(ev: MouseEvent): void {
 	os.popupMenu([
-		{ text: '詳細', icon: 'ti ti-info-circle', action: () => openDetail(props.message.uri) },
-		{ text: 'リンクをコピー', icon: 'ti ti-link', action: () => { copyToClipboard(props.message.webUrl); os.toast('リンクをコピーしました'); } },
+		{ text: noteCopy.details, icon: 'ti ti-info-circle', action: () => openDetail(props.message.uri) },
+		{ text: noteCopy.copyLink, icon: 'ti ti-link', action: () => { copyToClipboard(props.message.webUrl); os.toast(noteCopy.linkCopied); } },
 		{ type: 'divider' },
-		{ text: 'コンカレントで開く', icon: 'ti ti-external-link', action: () => { window.open(props.message.webUrl, '_blank', 'noopener,noreferrer'); } },
+		{ text: noteCopy.openInConcrnt, icon: 'ti ti-external-link', action: () => { window.open(props.message.webUrl, '_blank', 'noopener,noreferrer'); } },
 	], (ev.currentTarget ?? ev.target) as HTMLElement);
 }
 
@@ -546,6 +551,14 @@ onBeforeUnmount(() => { alive = false; hideReactionTip(); });
 	opacity: .75;
 
 	> :last-child { margin-left: auto; }
+}
+
+.rerouteText {
+	display: flex;
+	align-items: center;
+	gap: .3em;
+	min-width: 0;
+	white-space: nowrap;
 }
 
 .rerouteName {

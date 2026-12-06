@@ -12,25 +12,25 @@
 			<!-- 旗鯖fork(2026-11-24): HataFeed の PC はキャンバス HataFeedPC の見出し。左は × と、プロジェクトの切り替え（旗・名前・▼）。
 			     デッキの窓の中では × は窓の枠にあるので置かない（キャンバス HataFeedDeck） -->
 			<template v-if="shellMode === 'hatafeed'">
-				<button v-if="!inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, !narrowShell && $style.lookRing]" aria-label="HataFeedを閉じる" title="閉じる" :aria-expanded="narrowShell ? caseMode === 'confirm' : undefined" @click="requestExit"><HataFeedIcon name="x" :size="18" :stroke="2"/></button>
+				<button v-if="!inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, !narrowShell && $style.lookRing]" :aria-label="shellCopy.closeHatafeed" :title="shellCopy.close" :aria-expanded="narrowShell ? caseMode === 'confirm' : undefined" @click="requestExit"><HataFeedIcon name="x" :size="18" :stroke="2"/></button>
 				<!-- 旗鯖fork(2026-11-25 利用者の指示): スマホの「アクションが必要です」を畳んだときの「!」。右は通知・検索・設定で埋まるので、閉じるの隣（画面が差し込む） -->
 				<span v-if="narrowShell" ref="feedHeaderHost" :class="$style.feedHeaderHost"></span>
-				<button v-if="!narrowShell" type="button" :class="$style.feedProject" :aria-label="`プロジェクトを切り替え（現在：${feedProjectName}）`" :title="feedProjectName" @click="openProjectSwitch"><HataFeedIcon :class="$style.feedProjectFlag" name="flag" :size="17" :stroke="2"/><b>{{ feedProjectName }}</b><HataFeedIcon :class="$style.feedProjectChevron" name="chevronDown" :size="14" :stroke="2"/></button>
+				<button v-if="!narrowShell" type="button" :class="$style.feedProject" :aria-label="shellCopyX.switchProjectCurrent({ feedProjectName })" :title="feedProjectName" @click="openProjectSwitch"><HataFeedIcon :class="$style.feedProjectFlag" name="flag" :size="17" :stroke="2"/><b>{{ feedProjectName }}</b><HataFeedIcon :class="$style.feedProjectChevron" name="chevronDown" :size="14" :stroke="2"/></button>
 			</template>
 			<!-- 旗鯖fork(2026-11-26 段階8): Hatady の PC の左は × だけ（キャンバス HatadyPC。今の左上のロゴと「Hatady」の文字は、カプセルの中のロゴに置き換えた）。
 			     デッキの窓の中では × は窓の枠にあるので置かない -->
 			<template v-else-if="shellMode === 'hatady'">
-				<button v-if="!inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, $style.lookRing]" aria-label="Hatadyを閉じる" title="Hatadyを閉じる" @click="requestExit"><HataFeedIcon name="x" :size="18" :stroke="2"/></button>
+				<button v-if="!inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, $style.lookRing]" :aria-label="shellCopy.closeHatady" :title="shellCopy.closeHatady" @click="requestExit"><HataFeedIcon name="x" :size="18" :stroke="2"/></button>
 			</template>
 			<!-- 段階③: デッキの窓の中では、窓の枠に × があるので置かない（キャンバス MergedDeck） -->
-			<button v-else-if="(location.view === 'home' || location.view === 'apps' || pcHataskScreen) && !inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, $style.lookEdge]" aria-label="Hataskを閉じる" title="閉じる" :aria-expanded="narrowShell ? caseMode === 'confirm' : undefined" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
-			<button v-else-if="!(location.view === 'home' || location.view === 'apps' || pcHataskScreen)" type="button" :class="[$style.lookIcon, $style.lookEdge]" aria-label="もどる" title="もどる" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+			<button v-else-if="(location.view === 'home' || location.view === 'apps' || pcHataskScreen) && !inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, $style.lookEdge]" :aria-label="shellCopy.closeHatask" :title="shellCopy.close" :aria-expanded="narrowShell ? caseMode === 'confirm' : undefined" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
+			<button v-else-if="!(location.view === 'home' || location.view === 'apps' || pcHataskScreen)" type="button" :class="[$style.lookIcon, $style.lookEdge]" :aria-label="shellCopy.back" :title="shellCopy.back" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 			<!-- 旗鯖fork(2026-11-26 利用者の指摘): PC の左上の Hatask のロゴ（2026-11-18 に戻したもの）は要らない。ホームへは真ん中のピルの「Hatask」から -->
 		</div>
 		<!-- 旗鯖fork(2026-11-19 利用者の指摘): スマホの題名「Hatask」は、リデザイン前と同じくロゴの動き（開いたとき）とロゴの文字にする（文字だけになって動きが消えていた） -->
 		<!-- 旗鯖fork(2026-11-26 利用者の指摘): HataFeed の見出しも Hatask と同じロゴ（タイル＋2色の文字）にそろえる。押すとプロジェクトの切り替えのまま。
 		     2026-11-27 段階8g：スマホの Hatady も同じロゴ。押すと記録（＝ホーム）へ（キャンバス HatadyMobile） -->
-		<h1 v-if="narrowShell" :class="[$style.lookTitle, brandLabel === 'Hatask' && $style.lookTitleBrand]" :aria-label="brandLabel === 'Hatask' ? brandLabel : undefined"><template v-if="brandLabel === 'Hatask'"><HataAppLogo app="hatask" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" :tapSequence="logoTapSequence.hatask" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatask" :onDark="brandOnDark" aria-hidden="true"/></template><button v-else-if="shellMode === 'hatafeed'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" :aria-label="`HataFeed（プロジェクトを切り替え。現在：${feedProjectName}）`" @click="openProjectSwitch"><HataAppLogo app="hatafeed" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatafeed" :onDark="brandOnDark" aria-hidden="true"/></button><button v-else-if="shellMode === 'hatady'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" aria-label="Hatady の記録へ" @click="openHatadyRecord"><HataAppLogo app="hatady" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatady" :onDark="brandOnDark" aria-hidden="true"/></button><template v-else>{{ brandLabel }}</template></h1>
+		<h1 v-if="narrowShell" :class="[$style.lookTitle, brandLabel === 'Hatask' && $style.lookTitleBrand]" :aria-label="brandLabel === 'Hatask' ? brandLabel : undefined"><template v-if="brandLabel === 'Hatask'"><HataAppLogo app="hatask" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" :tapSequence="logoTapSequence.hatask" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatask" :onDark="brandOnDark" aria-hidden="true"/></template><button v-else-if="shellMode === 'hatafeed'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" :aria-label="shellCopyX.hataFeedSwitchProject({ feedProjectName })" @click="openProjectSwitch"><HataAppLogo app="hatafeed" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatafeed" :onDark="brandOnDark" aria-hidden="true"/></button><button v-else-if="shellMode === 'hatady'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" :aria-label="shellCopy.goHatadyRecords" @click="openHatadyRecord"><HataAppLogo app="hatady" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatady" :onDark="brandOnDark" aria-hidden="true"/></button><template v-else>{{ brandLabel }}</template></h1>
 		<div v-else :class="$style.lookCenter">
 			<div ref="appsCapsule" :class="$style.lookCase" data-kyu-card="after" :data-app="shellMode === 'hatafeed' || shellMode === 'hatady' ? shellMode : undefined" :data-welcome="caseMode === 'welcome'" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 				<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
@@ -56,7 +56,7 @@
 					<div ref="hatadyLookPop" :class="$style.dyPop"></div>
 				</template>
 				<!-- Hatask はホーム、Apps は利用できるアプリの一覧へ。名前はロゴと同じ Righteous（キャンバス MergedPC。15px） -->
-				<nav v-else v-show="caseMode !== 'welcome'" ref="desktopAppTabs" :class="$style.lookTabs" :data-pill-ready="appsPillStyle.opacity === '1'" aria-label="アプリ">
+				<nav v-else v-show="caseMode !== 'welcome'" ref="desktopAppTabs" :class="$style.lookTabs" :data-pill-ready="appsPillStyle.opacity === '1'" :aria-label="shellCopy.apps">
 					<span :class="$style.activePill" data-kyu-pill :style="appsPillStyle" aria-hidden="true"></span>
 					<button type="button" :class="$style.lookTab" aria-label="Hatask" title="Hatask" :aria-current="hataskCurrent ? 'page' : undefined" @click="switchToHataskHome"><HataAppMark app="hatask" :size="24" :cut="hataskCurrent ? 'var(--hl-accent)' : 'var(--hl-panel)'"/><span :class="$style.lookWord">Hatask</span></button>
 					<button type="button" :class="$style.lookTab" aria-label="Apps" title="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="openApps"><HataShellIcon name="apps" viewBox="2.4 2.4 19.2 19.2" :size="24" :stroke="1.9"/><span :class="$style.lookWord">Apps</span></button>
@@ -66,24 +66,24 @@
 			</div>
 		</div>
 		<div :class="$style.lookRight">
-			<button v-if="narrowShell && location.view === 'notifications'" type="button" :class="$style.lookIcon" aria-label="通知の設定" title="通知の設定" @click="navigate('/settings/notifications')"><i class="ti ti-settings" aria-hidden="true"></i></button>
+			<button v-if="narrowShell && location.view === 'notifications'" type="button" :class="$style.lookIcon" :aria-label="shellCopy.notificationSettings" :title="shellCopy.notificationSettings" @click="navigate('/settings/notifications')"><i class="ti ti-settings" aria-hidden="true"></i></button>
 			<!-- 旗鯖fork(2026-11-25 利用者の指示): HataFeed のスマホの右も、Hatask と同じ 通知・検索・設定の並びにする（キャンバス HataFeedMobile は検索・設定だけ）。
 			     検索は押すと見出しいっぱいに伸び、フォーカスが外れると閉じる。確定すると HataFeed の中の検索を開く -->
 			<template v-else-if="shellMode === 'hatafeed' && narrowShell">
-				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? `通知（未読${unread}件）` : '通知'" title="通知" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? shellCopyX.notificationsUnread({ unread }) : shellCopy.notifications" :title="shellCopy.notifications" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
 				<span :class="$style.feedSearchRoom" aria-hidden="true"></span>
-				<button type="button" :class="$style.lookIcon" data-header-action="settings" aria-label="HataFeedの設定" title="設定" @click="openAppSettings('hatafeed')"><HataFeedIcon name="settings" :size="20"/></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="settings" :aria-label="shellCopy.hatafeedSettings" :title="shellCopy.settings" @click="openAppSettings('hatafeed')"><HataFeedIcon name="settings" :size="20"/></button>
 				<form role="search" :class="$style.feedSearch" :data-open="feedSearchOpen" @submit.prevent="submitFeedSearch">
-					<input v-if="feedSearchOpen" ref="feedSearchInput" v-model="feedSearchText" type="search" enterkeyhint="search" aria-label="HataFeedを検索" placeholder="イシュー・絵文字・#番号" @blur="closeFeedSearchLater" @keydown.esc.stop="feedSearchOpen = false">
-					<button ref="searchButton" type="button" data-header-action="search" :aria-label="feedSearchOpen ? '検索を閉じる' : '検索'" :aria-expanded="feedSearchOpen" @mousedown.prevent @click="toggleFeedSearch"><HataFeedIcon name="search" :size="20"/></button>
+					<input v-if="feedSearchOpen" ref="feedSearchInput" v-model="feedSearchText" type="search" enterkeyhint="search" :aria-label="shellCopy.searchHatafeed" :placeholder="shellCopy.feedSearchPlaceholder" @blur="closeFeedSearchLater" @keydown.esc.stop="feedSearchOpen = false">
+					<button ref="searchButton" type="button" data-header-action="search" :aria-label="feedSearchOpen ? shellCopy.closeSearch : shellCopy.search" :aria-expanded="feedSearchOpen" @mousedown.prevent @click="toggleFeedSearch"><HataFeedIcon name="search" :size="20"/></button>
 				</form>
 			</template>
 			<!-- 旗鯖fork(2026-11-24): HataFeed の PC の右は ＋（開くと×に回る）・検索・通知・設定（キャンバス HataFeedPC）。設定は HataFeed の設定 -->
 			<template v-else-if="shellMode === 'hatafeed'">
-				<button ref="pcCreateButton" type="button" :class="[$style.lookIcon, $style.lookPcCreate]" :data-open="createOpen" :aria-label="createOpen ? '作成メニューを閉じる' : '作成'" title="作成" :aria-expanded="createOpen" aria-haspopup="menu" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><HataFeedIcon name="plus" :size="20" :stroke="2.2"/></button>
-				<button ref="searchButton" type="button" :class="$style.lookIcon" data-header-action="search" aria-label="HataFeedを検索" title="検索" @click="openSearch"><HataFeedIcon name="search" :size="20"/></button>
-				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? `通知（未読${unread}件）` : '通知'" title="通知" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
-				<button type="button" :class="$style.lookIcon" data-header-action="settings" aria-label="HataFeedの設定" title="設定" @click="openAppSettings('hatafeed')"><HataFeedIcon name="settings" :size="20"/></button>
+				<button ref="pcCreateButton" type="button" :class="[$style.lookIcon, $style.lookPcCreate]" :data-open="createOpen" :aria-label="createOpen ? shellCopy.closeCreateMenu : shellCopy.create" :title="shellCopy.create" :aria-expanded="createOpen" aria-haspopup="menu" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><HataFeedIcon name="plus" :size="20" :stroke="2.2"/></button>
+				<button ref="searchButton" type="button" :class="$style.lookIcon" data-header-action="search" :aria-label="shellCopy.searchHatafeed" :title="shellCopy.search" @click="openSearch"><HataFeedIcon name="search" :size="20"/></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? shellCopyX.notificationsUnread({ unread }) : shellCopy.notifications" :title="shellCopy.notifications" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="settings" :aria-label="shellCopy.hatafeedSettings" :title="shellCopy.settings" @click="openAppSettings('hatafeed')"><HataFeedIcon name="settings" :size="20"/></button>
 			</template>
 			<!-- 旗鯖fork(2026-11-26 段階8): Hatady の PC の右は（デザインを編集）・＋・横断検索・通知・設定（キャンバス HatadyPC）。
 			     ＋は「活動を記録」をすぐ開き（コレクションでは作品を登録）、横断検索は Hatady の検索。この3つは Hatady の画面が差し込む。設定は Hatady の設定 -->
@@ -91,16 +91,16 @@
 				<div ref="hatadyLookActions" :class="$style.dyActions"></div>
 				<!-- 2026-11-27 段階8g：スマホの右は Hatady が差し込むもの（横断検索・「…」か設定・じぶん）だけ。通知は2段目 -->
 				<template v-if="!narrowShell">
-				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? `通知（未読${unread}件）` : '通知'" title="通知" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
-				<button type="button" :class="$style.lookIcon" data-header-action="settings" aria-label="Hatadyの設定" title="設定" @click="openAppSettings('hatady')"><HataFeedIcon name="settings" :size="20"/></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="unread ? shellCopyX.notificationsUnread({ unread }) : shellCopy.notifications" :title="shellCopy.notifications" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><HataFeedIcon name="bell" :size="20"/><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="settings" :aria-label="shellCopy.hatadySettings" :title="shellCopy.settings" @click="openAppSettings('hatady')"><HataFeedIcon name="settings" :size="20"/></button>
 				</template>
 			</template>
 			<template v-else>
 				<!-- 旗鯖fork: 右は ＋ ・さがす・通知・歯車の順（キャンバス MergedPC）。＋の長押しは今までどおり最近使った作成。投稿はタイムラインの欄の＋から -->
-				<button v-if="!narrowShell" ref="pcCreateButton" type="button" :class="[$style.lookIcon, $style.lookPcCreate]" :data-open="createOpen" aria-label="作成" title="作成" :aria-expanded="createOpen" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus" aria-hidden="true"></i></button>
-				<button ref="searchButton" type="button" :class="$style.lookIcon" data-header-action="search" aria-label="さがす" title="さがす" @click="openSearch"><i class="ti ti-search" aria-hidden="true"></i></button>
-				<button type="button" :class="$style.lookIcon" data-header-action="notifications" aria-label="通知" title="通知" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><i class="ti ti-bell" aria-hidden="true"></i><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
-				<button v-if="currentScreen?.id !== 'hatask.support-admin'" type="button" :class="$style.lookIcon" data-header-action="settings" aria-label="Hataskの設定" title="設定" @click="openLookSettings"><i class="ti ti-settings" aria-hidden="true"></i></button>
+				<button v-if="!narrowShell" ref="pcCreateButton" type="button" :class="[$style.lookIcon, $style.lookPcCreate]" :data-open="createOpen" :aria-label="shellCopy.create" :title="shellCopy.create" :aria-expanded="createOpen" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus" aria-hidden="true"></i></button>
+				<button ref="searchButton" type="button" :class="$style.lookIcon" data-header-action="search" :aria-label="shellCopy.find" :title="shellCopy.find" @click="openSearch"><i class="ti ti-search" aria-hidden="true"></i></button>
+				<button type="button" :class="$style.lookIcon" data-header-action="notifications" :aria-label="shellCopy.notifications" :title="shellCopy.notifications" :aria-current="location.view === 'notifications' ? 'page' : undefined" @click="openNotifications"><i class="ti ti-bell" aria-hidden="true"></i><span v-if="unread" :class="$style.lookBadge">{{ unread > 99 ? '99+' : unread }}</span></button>
+				<button v-if="currentScreen?.id !== 'hatask.support-admin'" type="button" :class="$style.lookIcon" data-header-action="settings" :aria-label="shellCopy.hataskSettings" :title="shellCopy.settings" @click="openLookSettings"><i class="ti ti-settings" aria-hidden="true"></i></button>
 			</template>
 		</div>
 		<div ref="fallbackNoticeSurface" :class="$style.fallbackNoticeSurface" :data-notification="shellActive && narrowShell && !mobileCase && !dialogNoticeTarget && ownsNoticeSurface && noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut"><div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && narrowShell && !mobileCase && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div><div ref="fallbackNoticeHost" :class="$style.mobileNoticeHost" :style="noticeHostStyle"></div></div>
@@ -111,24 +111,24 @@
 		<div ref="mobileNoticeSurface" :class="$style.lookMobileCase" data-kyu-card="after" :data-mode="caseMode" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<div v-if="caseMode === 'welcome'" role="status" :class="$style.lookWelcome"><HataShellIcon :class="$style.lookHand" name="hand" :size="22"/><span>{{ welcomeText }}</span></div>
-			<div v-else-if="caseMode === 'confirm'" role="alertdialog" :aria-label="`${closingAppName}を閉じる？`" :class="$style.lookConfirm" @keydown.esc.stop="cancelCaseClose">
-				<p>{{ closingAppName }}を閉じる？</p>
-				<div><button ref="closeCancel" type="button" @click="cancelCaseClose">キャンセル</button><button type="button" :class="$style.lookConfirmPrimary" @click="confirmCaseClose">閉じる</button></div>
+			<div v-else-if="caseMode === 'confirm'" role="alertdialog" :aria-label="shellCopyX.closeAppQuestion({ closingAppName })" :class="$style.lookConfirm" @keydown.esc.stop="cancelCaseClose">
+				<p>{{ shellCopyX.closeAppQuestion({ closingAppName }) }}</p>
+				<div><button ref="closeCancel" type="button" @click="cancelCaseClose">{{ shellCopy.cancel }}</button><button type="button" :class="$style.lookConfirmPrimary" @click="confirmCaseClose">{{ shellCopy.close }}</button></div>
 			</div>
 			<div v-show="caseMode === 'tabs'" v-if="shellMode === 'hatafeed'" ref="feedCaseHost"></div>
 			<!-- 旗鯖fork(2026-11-27 段階8g): スマホの Hatady の2段目（3タブのカプセル・通知・＋）。中身は Hatady の画面が差し込む（キャンバス HatadyMobile） -->
 			<div v-show="caseMode === 'tabs'" v-else-if="shellMode === 'hatady'" ref="hatadyLookRow2" :class="$style.dyRowMobile"></div>
-			<div v-show="caseMode === 'tabs'" v-else-if="location.view === 'home' || location.view === 'search'" role="group" aria-label="表示" :class="$style.lookDayTabs">
+			<div v-show="caseMode === 'tabs'" v-else-if="location.view === 'home' || location.view === 'search'" role="group" :aria-label="shellCopy.view" :class="$style.lookDayTabs">
 				<span :class="$style.lookDayPill" :data-tab="homeTab" aria-hidden="true"></span>
 				<button type="button" :aria-pressed="homeTab === 'today'" @click="homeTab = 'today'"><span v-if="homeTab === 'today'" :class="$style.lookDayWord"><HataShellIcon :class="$style.lookIconPop" name="today" :stroke="2" style="opacity: 0"/><span :class="$style.lookWordIn">Today</span></span><span v-else>Today</span></button>
 				<button type="button" :aria-pressed="homeTab === 'timeline'" @click="homeTab = 'timeline'"><span v-if="homeTab === 'timeline'" :class="[$style.lookDayWord, $style.lookDayWide]"><HataShellIcon :class="$style.lookIconPop" name="timeline" :stroke="2" style="opacity: 0"/><span :class="$style.lookWordIn">Timeline</span></span><span v-else>Timeline</span></button>
 			</div>
-			<div v-show="caseMode === 'tabs'" v-else-if="location.view === 'apps'" role="group" aria-label="アプリの種類" :class="$style.lookDayTabs">
+			<div v-show="caseMode === 'tabs'" v-else-if="location.view === 'apps'" role="group" :aria-label="shellCopy.appType" :class="$style.lookDayTabs">
 				<span :class="$style.lookDayPill" :data-tab="appsKind" aria-hidden="true"></span>
 				<button type="button" :aria-pressed="appsKind === 'hatask'" @click="appsKind = 'hatask'">Hatask App</button>
 				<button type="button" :aria-pressed="appsKind === 'hataskey'" @click="appsKind = 'hataskey'">Hataskey App</button>
 			</div>
-			<nav v-show="caseMode === 'tabs'" v-else ref="screenCapsule" :class="$style.lookScreens" aria-label="画面一覧">
+			<nav v-show="caseMode === 'tabs'" v-else ref="screenCapsule" :class="$style.lookScreens" :aria-label="shellCopy.screens">
 				<button v-for="screen in appCapsuleScreens" :key="screen.id" type="button" :class="[$style.lookTab, isTemporaryScreen(screen) && $style.lookTemporary]" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare :feature="hataFeatureForScreen(screen.id)!" :size="isCurrent(screen) ? 22 : 26"/><i v-else :class="screen.icon" aria-hidden="true"></i><span v-if="isCurrent(screen)" :class="[$style.lookWord, $style.lookWordIn]">{{ screenLabel(screen) }}</span></button>
 				<HatagoesSupportButton bare :current="location.view === 'app' && currentScreen?.id === 'hatask.support'" :class="[$style.lookTab, $style.lookExtra]" @open="navigate('/hatask?tab=support')"/>
 				<button v-for="screen in activeStaffScreens" :key="screen.id" type="button" :class="[$style.lookTab, $style.lookExtra]" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare mode="theme" :feature="hataFeatureForScreen(screen.id)!" :size="20"/><i v-else :class="screen.icon" aria-hidden="true"></i></button>
@@ -140,11 +140,11 @@
 	<template v-else>
 	<header ref="shellHeader" :class="$style.header" :data-home="location.view === 'home'" :data-mobile-hatady="mobileHatady && hasScreenCapsule" :data-centered-brand="brandApp !== 'hatady' && !inWindow">
 		<div :class="$style.brandGroup">
-			<button ref="exitButton" type="button" :class="$style.iconButton" aria-label="終了" title="終了" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
-			<button v-if="mobileHatady && !hasScreenCapsule" type="button" :class="$style.navBack" aria-label="戻る" title="戻る" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+			<button ref="exitButton" type="button" :class="$style.iconButton" :aria-label="shellCopy.exit" :title="shellCopy.exit" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
+			<button v-if="mobileHatady && !hasScreenCapsule" type="button" :class="$style.navBack" :aria-label="shellCopy.goBack" :title="shellCopy.goBack" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 			<button v-if="!mobileHatady" type="button" :class="$style.brand" :aria-label="brandLabel" @click="openBrandHome"><HataAppLogo :key="brandApp" :monochrome="brandOnDark" :app="brandApp" :size="narrowShell ? 20 : 24" motion="startup" :active="shellActive" :tapSequence="logoTapSequence[brandApp]"/><Transition mode="out-in" :enterActiveClass="$style.brandEnter" :leaveActiveClass="$style.brandLeave" :enterFromClass="$style.brandHidden" :leaveToClass="$style.brandHidden"><HataAppWordmark :key="brandApp" :class="$style.brandText" :app="brandApp" :onDark="brandOnDark"/></Transition></button>
 		</div>
-		<div :class="$style.appsSlot"><nav ref="appsCapsule" :class="$style.apps" :style="{ '--hg-app-count': otherApps.length + (narrowShell ? 1 : 2) }" aria-label="アプリ" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+		<div :class="$style.appsSlot"><nav ref="appsCapsule" :class="$style.apps" :style="{ '--hg-app-count': otherApps.length + (narrowShell ? 1 : 2) }" :aria-label="shellCopy.apps" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && !narrowShell && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<button type="button" aria-label="Hatask" title="Hatask" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatask'); switchToHataskHome()"><HataAppLogo bare app="hatask" :size="20" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><HataAppWordmark app="hatask" :onDark="brandOnDark" :inheritColor="location.view === 'home'"/></button>
 			<button v-if="!narrowShell" type="button" aria-label="Apps" title="Apps" @click="openApps"><HataShellIcon name="apps" viewBox="2.4 2.4 19.2 19.2" :size="20" :stroke="1.9"/><span :class="$style.wordmark">Apps</span></button>
@@ -153,18 +153,18 @@
 			<div ref="desktopNoticeHost" :class="$style.noticeHost" :style="noticeHostStyle"></div>
 		</nav></div>
 		<div :class="$style.actions">
-			<button ref="legacyCreateButton" type="button" :class="$style.createButton" :data-open="createOpen" aria-label="作成" title="作成" :aria-expanded="createOpen" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus"></i></button>
-			<button ref="searchButton" type="button" data-header-action="search" aria-label="横断検索" title="横断検索" @click="openSearch"><i class="ti ti-search"></i></button>
-			<button type="button" data-header-action="notifications" aria-label="3アプリの通知" title="3アプリの通知" @click="openNotifications"><i class="ti ti-bell"></i><span v-if="unread" :class="$style.badge">{{ unread > 99 ? '99+' : unread }}</span></button>
+			<button ref="legacyCreateButton" type="button" :class="$style.createButton" :data-open="createOpen" :aria-label="shellCopy.create" :title="shellCopy.create" :aria-expanded="createOpen" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus"></i></button>
+			<button ref="searchButton" type="button" data-header-action="search" :aria-label="shellCopy.searchEverywhere" :title="shellCopy.searchEverywhere" @click="openSearch"><i class="ti ti-search"></i></button>
+			<button type="button" data-header-action="notifications" :aria-label="shellCopy.threeAppNotifications" :title="shellCopy.threeAppNotifications" @click="openNotifications"><i class="ti ti-bell"></i><span v-if="unread" :class="$style.badge">{{ unread > 99 ? '99+' : unread }}</span></button>
 			<div v-if="mobileHatady" v-show="hasScreenCapsule" ref="hatadyMobileDate" :class="$style.hatadyDate"></div>
-			<button v-if="currentScreen?.id !== 'hatask.support-admin'" type="button" data-header-action="settings" aria-label="設定" title="設定" @click="openShellSettings"><i class="ti ti-settings"></i></button>
-			<button type="button" data-header-action="refresh" aria-label="再読み込み" title="再読み込み" :disabled="refreshing" @click="refresh"><i class="ti ti-refresh" aria-hidden="true"></i></button>
-			<button v-if="mobileHatady && hasScreenCapsule" type="button" :class="$style.directoryButton" aria-label="全てのアプリ" title="全てのアプリ" @click="openDirectory"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
+			<button v-if="currentScreen?.id !== 'hatask.support-admin'" type="button" data-header-action="settings" :aria-label="shellCopy.settings" :title="shellCopy.settings" @click="openShellSettings"><i class="ti ti-settings"></i></button>
+			<button type="button" data-header-action="refresh" :aria-label="shellCopy.reload" :title="shellCopy.reload" :disabled="refreshing" @click="refresh"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+			<button v-if="mobileHatady && hasScreenCapsule" type="button" :class="$style.directoryButton" :aria-label="shellCopy.allApps" :title="shellCopy.allApps" @click="openDirectory"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
 		</div>
 	</header>
-	<nav ref="screenNav" :class="$style.screenNav" :data-home="location.view === 'home'" :data-hatady="hatadyHeaderVisible" :data-mobile-hatask="narrowShell && location.view === 'app' && location.app === 'hatask' && hasScreenCapsule" :data-notification="noticeGlowVisible" aria-label="画面一覧">
+	<nav ref="screenNav" :class="$style.screenNav" :data-home="location.view === 'home'" :data-hatady="hatadyHeaderVisible" :data-mobile-hatask="narrowShell && location.view === 'app' && location.app === 'hatask' && hasScreenCapsule" :data-notification="noticeGlowVisible" :aria-label="shellCopy.screens">
 		<div v-show="hatadyHeaderVisible && !narrowShell" ref="hatadyHeaderDate" :class="$style.hatadyDate"></div>
-		<button v-if="location.view !== 'home' && (!mobileHatady || hasScreenCapsule)" type="button" :class="$style.navBack" aria-label="戻る" title="戻る" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+		<button v-if="location.view !== 'home' && (!mobileHatady || hasScreenCapsule)" type="button" :class="$style.navBack" :aria-label="shellCopy.goBack" :title="shellCopy.goBack" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 		<div v-show="hasScreenCapsule" :class="$style.screenCapsuleSlot"><div ref="mobileNoticeSurface" :class="$style.mobileNoticeSurface" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && narrowShell && hasScreenCapsule && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<div ref="screenCapsule" :class="$style.screenCapsule">
@@ -178,22 +178,22 @@
 		<div v-show="hatadyHeaderVisible" ref="hatadyHeaderActions" :class="$style.hatadyActions">
 			<div v-if="narrowShell" ref="hatadyMobileOverview" :class="$style.hatadyOverview"></div>
 		</div>
-		<button v-if="!isDetail && (location.view === 'app' ? location.app === 'hatask' : narrowShell || location.view === 'home')" type="button" :class="$style.directoryButton" aria-label="全てのアプリ" title="全てのアプリ" :aria-current="location.view === 'screens' ? 'page' : undefined" @click="openDirectory"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
+		<button v-if="!isDetail && (location.view === 'app' ? location.app === 'hatask' : narrowShell || location.view === 'home')" type="button" :class="$style.directoryButton" :aria-label="shellCopy.allApps" :title="shellCopy.allApps" :aria-current="location.view === 'screens' ? 'page' : undefined" @click="openDirectory"><i class="ti ti-layout-grid" aria-hidden="true"></i></button>
 		<HatagoesSupportButton v-if="location.view === 'app' && location.app === 'hatask'" :monochrome="brandOnDark" :class="$style.staffButton" @open="navigate('/hatask?tab=support')"/>
 		<button v-for="screen in activeStaffScreens" :key="screen.id" type="button" :class="$style.staffButton" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" :feature="hataFeatureForScreen(screen.id)!" :size="24" :mode="brandOnDark ? 'mono-dark' : 'color'"/><i v-else :class="screen.icon" aria-hidden="true"></i></button>
-		<button v-if="location.view === 'app' && location.app === 'hatafeed'" type="button" :class="$style.projectButton" :aria-label="`プロジェクト切替: ${appearances.hatafeed?.projectName || '現在のプロジェクト'}`" :title="appearances.hatafeed?.projectName || 'プロジェクト切替'" @click="openProjectSwitch"><i class="ti ti-folders" aria-hidden="true"></i><span>{{ appearances.hatafeed?.projectName || 'プロジェクト切替' }}</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+		<button v-if="location.view === 'app' && location.app === 'hatafeed'" type="button" :class="$style.projectButton" :aria-label="shellCopyX.switchProjectTo({ p: appearances.hatafeed?.projectName || shellCopy.currentProject })" :title="appearances.hatafeed?.projectName || shellCopy.switchProject" @click="openProjectSwitch"><i class="ti ti-folders" aria-hidden="true"></i><span>{{ appearances.hatafeed?.projectName || shellCopy.switchProject }}</span><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
 		<div ref="fallbackNoticeSurface" :class="$style.fallbackNoticeSurface" :data-notification="shellActive && narrowShell && !hasScreenCapsule && !dialogNoticeTarget && ownsNoticeSurface && noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut"><div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && narrowShell && !hasScreenCapsule && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div><div ref="fallbackNoticeHost" :class="$style.mobileNoticeHost" :style="noticeHostStyle"></div></div>
 	</nav>
 	</template>
 	<div :class="$style.body">
 		<div ref="contentSurface" :class="$style.content" :data-panel="pcHataskScreen" @pointerdown.capture="rememberPanelOrigin">
-			<div v-if="message" :class="$style.message" role="alert">{{ message }} <button type="button" aria-label="閉じる" @click="message = ''">×</button></div>
+			<div v-if="message" :class="$style.message" role="alert">{{ message }} <button type="button" :aria-label="shellCopy.close" @click="message = ''">×</button></div>
 			<!-- 段階①b: PC で Hatask の画面を開いたときの帯（キャンバス MergedPC の、広がったパネルの上の ← ・ホーム・題名） -->
 			<!-- 旗鯖fork(2026-11-18 利用者の指示): 開いたアプリの題名は真ん中に。← とホームは左、右は同じ幅の空きで釣り合わせる -->
 			<div v-if="pcHataskScreen" :class="$style.panelBar">
 				<div :class="$style.panelActions">
-					<button type="button" :class="[$style.lookIcon, $style.lookRing]" aria-label="もどる" title="もどる" @click="back"><HataShellIcon name="back" :stroke="2"/></button>
-					<button type="button" :class="[$style.lookIcon, $style.lookRing]" aria-label="ホーム" title="ホーム" @click="common('home')"><HataShellIcon name="home"/></button>
+					<button type="button" :class="[$style.lookIcon, $style.lookRing]" :aria-label="shellCopy.back" :title="shellCopy.back" @click="back"><HataShellIcon name="back" :stroke="2"/></button>
+					<button type="button" :class="[$style.lookIcon, $style.lookRing]" :aria-label="shellCopy.home" :title="shellCopy.home" @click="common('home')"><HataShellIcon name="home"/></button>
 				</div>
 				<h2 :class="$style.panelTitle">{{ currentScreen ? screenLabel(currentScreen) : 'Hatask' }}</h2>
 				<span aria-hidden="true"></span>
@@ -211,30 +211,30 @@
 	<!-- 旗鯖fork(2026-11-19 利用者の指摘): スマホの Timeline の＋で開く投稿欄は、＋メニューと同じく下のナビの真上に出してナビとつなげる（前は下のナビの下に隠れていた）。中身は HatagoesNewHome が Teleport で入れる。＋メニュー（HatagoesCreateHost）と同時には開かない -->
 	<div ref="mobileComposeSlot" :class="$style.mobileComposeSlot"></div>
 	<HatagoesCreateHost :open="createOpen" :mobile="narrowShell" :look="lookShell" :motionStyle="shellMode === 'hatafeed' ? 'feed' : undefined" :anchor="narrowShell ? null : shellMode === 'legacy' ? legacyCreateButton : pcCreateButton" :maxHeight="mobileCreateMaxHeight" :returnFocus="mobileCreateButton" @close="closeCreate" @closed="clearCreate">
-		<section :class="[$style.createMenu, $style.overlayTheme, themeClasses]" :data-feed="feedCreateMenu || undefined" :data-window="inWindow || undefined" :data-mobile="narrowShell" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" aria-label="作成" :aria-modal="narrowShell ? 'true' : undefined">
+		<section :class="[$style.createMenu, $style.overlayTheme, themeClasses]" :data-feed="feedCreateMenu || undefined" :data-window="inWindow || undefined" :data-mobile="narrowShell" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" data-hatagoes-create-menu :aria-label="shellCopy.create" :aria-modal="narrowShell ? 'true' : undefined">
 			<!-- 旗鯖fork(2026-11-18 利用者の指示): 閉じるのは上の＋（開いているあいだは×）。メニューの中の×は置かない（Esc・外側を押しても閉じる） -->
 			<!-- 旗鯖fork(2026-11-20 利用者の指示): 新しいデザインで「予定」を選んだときは、ケースを予定の作成欄（HataskEventComposer）だけにする（見出しとメニューは隠す） -->
 			<!-- 旗鯖fork(2026-11-24): HataFeed の PC の＋は、キャンバス HataFeedPC の「Create」（作成と移動・他のアプリ） -->
 			<HataFeedCreateMenu v-if="feedCreateMenu" :isStaff="!!($i?.isAdmin || $i?.isModerator)" :canManage="canManageEmoji()" @pick="feedCreate" @other="feedOther"/>
-			<header v-if="!createComposerOnly && !feedCreateMenu"><h2>{{ inlineCreateLabel || '作成' }}</h2></header>
-			<p v-if="createLoading" role="status">作成画面を開いています…</p>
+			<header v-if="!createComposerOnly && !feedCreateMenu"><h2>{{ inlineCreateLabel || shellCopy.create }}</h2></header>
+			<p v-if="createLoading" role="status">{{ shellCopy.openingEditor }}</p>
 			<p v-if="message" role="alert">{{ message }}</p>
 			<div ref="createSurface" class="htk-root htk-goes-inline" :data-mode="appModes.hatask" :class="$style.createSurface" data-embedded="true" :data-theme="appearances.hatask?.theme" :style="appearances.hatask?.cssVars"></div>
 			<template v-if="!createComposerOnly && !feedCreateMenu">
 			<template v-if="location.view !== 'app' && recentCreates.length">
-				<h3>最近使った作成</h3><button v-for="item in recentCreates" :key="`${item.app}:${item.kind}`" type="button" @click="create(item.app, item.kind)">{{ appNames[item.app] }} · {{ item.label }}</button>
+				<h3>{{ shellCopy.recentlyCreated }}</h3><button v-for="item in recentCreates" :key="`${item.app}:${item.kind}`" type="button" @click="create(item.app, item.kind)">{{ appNames[item.app] }} · {{ item.label }}</button>
 			</template>
 			<section :class="$style.appPins">
 				<header>
-					<h3 v-if="appPinned.length">＋メニューに表示する項目</h3>
-					<h3 v-else :class="$style.appPinHeading"><button type="button" :class="$style.appDisclosure" :aria-expanded="emptyAppPinsExpanded" @click="emptyAppPinsExpanded = !emptyAppPinsExpanded">＋メニューに表示する項目<i class="ti ti-chevron-down" aria-hidden="true"></i></button></h3>
-					<button v-if="showAppPinActions" type="button" aria-label="＋メニューに表示する項目を編集" title="＋メニューに表示する項目を編集" @click="editAppPins"><i class="ti ti-pin" aria-hidden="true"></i>編集</button>
+					<h3 v-if="appPinned.length">{{ shellCopy.plusMenuItems }}</h3>
+					<h3 v-else :class="$style.appPinHeading"><button type="button" :class="$style.appDisclosure" :aria-expanded="emptyAppPinsExpanded" @click="emptyAppPinsExpanded = !emptyAppPinsExpanded">{{ shellCopy.plusMenuItems }}<i class="ti ti-chevron-down" aria-hidden="true"></i></button></h3>
+					<button v-if="showAppPinActions" type="button" :aria-label="shellCopy.editPlusMenuItems" :title="shellCopy.editPlusMenuItems" @click="editAppPins"><i class="ti ti-pin" aria-hidden="true"></i>{{ shellCopy.edit }}</button>
 				</header>
-				<div v-if="showAppPinActions" :class="$style.appPinGrid"><button v-for="screen in appPinned" :key="screen.id" type="button" :aria-label="screen.label" @pointerdown="startAppPinPress" @pointerup="cancelLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @contextmenu.prevent="editAppPins" @click="openAppPin(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" :feature="hataFeatureForScreen(screen.id)!" :size="28" :mode="brandOnDark ? 'mono-dark' : 'color'"/><i v-else :class="screen.icon" aria-hidden="true"></i>{{ screen.label }}</button><button type="button" @click="editAppPins"><i class="ti ti-plus" aria-hidden="true"></i>追加</button></div>
+				<div v-if="showAppPinActions" :class="$style.appPinGrid"><button v-for="screen in appPinned" :key="screen.id" type="button" :aria-label="screen.label" @pointerdown="startAppPinPress" @pointerup="cancelLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @contextmenu.prevent="editAppPins" @click="openAppPin(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" :feature="hataFeatureForScreen(screen.id)!" :size="28" :mode="brandOnDark ? 'mono-dark' : 'color'"/><i v-else :class="screen.icon" aria-hidden="true"></i>{{ screen.label }}</button><button type="button" @click="editAppPins"><i class="ti ti-plus" aria-hidden="true"></i>{{ shellCopy.add }}</button></div>
 			</section>
-			<section><h3>{{ appNames[createApp] }} · 作成と移動</h3><div :class="$style.quickGrid"><button v-for="item in contextualCreates(createApp)" :key="item.kind" type="button" @click="create(createApp, item.kind)"><i :class="item.icon" aria-hidden="true"></i>{{ item.label }}</button></div></section>
+			<section><h3>{{ shellCopyX.createAndGo({ p: appNames[createApp] }) }}</h3><div :class="$style.quickGrid"><button v-for="item in contextualCreates(createApp)" :key="item.kind" type="button" @click="create(createApp, item.kind)"><i :class="item.icon" aria-hidden="true"></i>{{ item.label }}</button></div></section>
 			<section :class="$style.otherApps">
-				<h3>ほかのアプリ</h3><div v-for="app in apps.filter(item => item.id !== createApp)" :key="app.id">
+				<h3>{{ shellCopy.otherApps }}</h3><div v-for="app in apps.filter(item => item.id !== createApp)" :key="app.id">
 					<button type="button" :class="$style.appDisclosure" :aria-expanded="expandedCreateApps.includes(app.id)" :aria-controls="`hg-create-${app.id}`" @click="toggleCreateApp(app.id)"><HataAppLogo :app="app.id" :size="18" :monochrome="brandOnDark"/><HataAppWordmark :app="app.id" :onDark="brandOnDark"/><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
 					<Transition :enterActiveClass="$style.disclosureActive" :leaveActiveClass="$style.disclosureActive" :enterFromClass="$style.disclosureClosed" :leaveToClass="$style.disclosureClosed"><div v-show="expandedCreateApps.includes(app.id)" :id="`hg-create-${app.id}`" :class="$style.createOptions"><div><div :class="$style.quickGrid"><button v-for="item in createKinds[app.id]" :key="item.kind" type="button" @click="create(app.id, item.kind)"><i :class="item.icon" aria-hidden="true"></i>{{ item.label }}</button></div></div></div></Transition>
 				</div>
@@ -244,17 +244,17 @@
 	</HatagoesCreateHost>
 	<div ref="mobileDock" :class="$style.mobileDock" :data-feed="shellMode === 'hatafeed' || undefined" :data-create-expanded="(createOpen || mobileComposeOpen) && narrowShell" :data-create-layer="mobileCreateExpanded || mobileComposeOpen" :data-compose-ring="mobileComposeRing ? 'true' : undefined" :style="mobileComposeRing ? { '--hg-compose-ring-color': mobileComposeRing.color, '--hg-compose-ring-width': `${mobileComposeRing.width}px` } : undefined">
 	<!-- 旗鯖fork: 段階6.5。下のナビはキャンバス（Mobile）どおり。Hatask の中でも出す（利用者の裁定。キャンバスの右下の＋はこの＋に置き換え）。 -->
-	<nav v-if="shellMode !== 'legacy'" ref="mobileCapsule" :class="$style.lookNav" aria-label="モバイルアプリ">
+	<nav v-if="shellMode !== 'legacy'" ref="mobileCapsule" :class="$style.lookNav" :aria-label="shellCopy.appNavigation">
 		<button type="button" aria-label="Today" :aria-current="location.view === 'home' ? 'page' : undefined" @click="common('home')"><HataAppMark app="hatask" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">Today</span></button>
 		<button type="button" aria-label="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="common('apps')"><HataShellIcon name="apps" :size="24" :stroke="1.9"/><span :class="$style.lookWord">Apps</span></button>
-		<div :class="$style.lookCreateSlot"><button ref="mobileCreateButton" type="button" :class="$style.lookCreate" :data-open="createOpen || mobileComposeOpen" :aria-label="createOpen ? '作成を閉じる' : mobileComposeOpen ? '投稿欄を閉じる' : location.view === 'home' && homeTab === 'timeline' ? '投稿する' : mobileCapture?.label ?? '作成'" :aria-expanded="createOpen || mobileComposeOpen" :title="location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><HataShellIcon name="plus" :size="22" :stroke="2.2"/></button></div>
+		<div :class="$style.lookCreateSlot"><button ref="mobileCreateButton" type="button" :class="$style.lookCreate" :data-open="createOpen || mobileComposeOpen" :aria-label="createOpen ? shellCopy.closeCreate : mobileComposeOpen ? shellCopy.closePostForm : location.view === 'home' && homeTab === 'timeline' ? shellCopy.post : mobileCapture?.label ?? shellCopy.create" :aria-expanded="createOpen || mobileComposeOpen" :title="location.view === 'home' && homeTab === 'timeline' ? shellCopy.post : shellCopy.create" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><HataShellIcon name="plus" :size="22" :stroke="2.2"/></button></div>
 		<button type="button" aria-label="Hatady" :aria-current="location.view === 'app' && location.app === 'hatady' ? 'page' : undefined" @click="openApp('hatady')"><HataAppMark app="hatady" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">Hatady</span></button>
 		<button v-if="canFeed" type="button" aria-label="HataFeed" :aria-current="location.view === 'app' && location.app === 'hatafeed' ? 'page' : undefined" @click="openApp('hatafeed')"><HataAppMark app="hatafeed" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">HataFeed</span></button>
 	</nav>
-	<nav v-else ref="mobileCapsule" :class="$style.mobileNav" data-kyu-card="after" aria-label="モバイルアプリ">
+	<nav v-else ref="mobileCapsule" :class="$style.mobileNav" data-kyu-card="after" :aria-label="shellCopy.appNavigation">
 		<button type="button" aria-label="Today" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatask'); switchToHataskHome()"><HataAppLogo bare app="hatask" :size="location.view === 'home' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><span v-if="location.view === 'home'">Today</span></button>
 		<button type="button" aria-label="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="common('apps')"><HataShellIcon name="apps" :size="location.view === 'apps' ? 26 : 30" :stroke="1.9"/><span v-if="location.view === 'apps'">Apps</span></button>
-		<button ref="mobileCreateButton" type="button" :class="$style.mobileCreate" :data-open="createOpen || mobileComposeOpen" :aria-label="createOpen ? '作成を閉じる' : mobileComposeOpen ? '投稿欄を閉じる' : location.view === 'home' && homeTab === 'timeline' ? '投稿する' : mobileCapture?.label ?? '作成'" :aria-expanded="createOpen || mobileComposeOpen" :title="location.view === 'home' && homeTab === 'timeline' ? '投稿する' : '作成'" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus" aria-hidden="true"></i></button>
+		<button ref="mobileCreateButton" type="button" :class="$style.mobileCreate" :data-open="createOpen || mobileComposeOpen" :aria-label="createOpen ? shellCopy.closeCreate : mobileComposeOpen ? shellCopy.closePostForm : location.view === 'home' && homeTab === 'timeline' ? shellCopy.post : mobileCapture?.label ?? shellCopy.create" :aria-expanded="createOpen || mobileComposeOpen" :title="location.view === 'home' && homeTab === 'timeline' ? shellCopy.post : shellCopy.create" @pointerdown="startLongPress" @pointerup="endLongPress" @pointerleave="cancelLongPress" @pointercancel="cancelLongPress" @click="showCreate"><i class="ti ti-plus" aria-hidden="true"></i></button>
 		<button type="button" aria-label="Hatady" :aria-current="location.view === 'app' && location.app === 'hatady' ? 'page' : undefined" @click="tapLogo('hatady'); openApp('hatady')"><HataAppLogo bare app="hatady" :size="location.view === 'app' && location.app === 'hatady' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatady"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatady'" app="hatady" :inheritColor="true"/></button>
 		<button v-if="canFeed" type="button" aria-label="HataFeed" :aria-current="location.view === 'app' && location.app === 'hatafeed' ? 'page' : undefined" @click="tapLogo('hatafeed'); openApp('hatafeed')"><HataAppLogo bare app="hatafeed" :size="location.view === 'app' && location.app === 'hatafeed' ? 28 : 32" :active="shellActive" :tapSequence="logoTapSequence.hatafeed"/><HataAppWordmark v-if="location.view === 'home' || location.view === 'app' && location.app === 'hatafeed'" app="hatafeed" :inheritColor="true"/></button>
 		<span :class="$style.activePill" data-kyu-pill :style="mobilePillStyle" aria-hidden="true"></span>
@@ -270,27 +270,27 @@
 			</div>
 		</HatagoesDialog>
 		<HatagoesDialog :open="settingsChoiceOpen" @close="settingsChoiceOpen = false">
-			<section :class="[$style.choiceMenu, $style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" aria-label="設定の選択">
-				<h2>{{ appNames[settingsChoiceApp] }}設定に移動しますか？</h2>
+			<section :class="[$style.choiceMenu, $style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" :aria-label="shellCopy.chooseSettings">
+				<h2>{{ shellCopyX.goToAppSettings({ p: appNames[settingsChoiceApp] }) }}</h2>
 				<div :class="$style.choiceActions">
-					<button type="button" :class="$style.choicePrimary" @click="chooseAppSettings"><i class="ti ti-settings" aria-hidden="true"></i><span>{{ appNames[settingsChoiceApp] }} の設定</span></button>
-					<button type="button" @click="chooseCommonSettings"><i class="ti ti-apps" aria-hidden="true"></i><span>共通設定</span></button>
-					<button type="button" :class="$style.choiceCancel" @click="settingsChoiceOpen = false"><i class="ti ti-x" aria-hidden="true"></i><span>キャンセル</span></button>
+					<button type="button" :class="$style.choicePrimary" @click="chooseAppSettings"><i class="ti ti-settings" aria-hidden="true"></i><span>{{ shellCopyX.appSettings({ p: appNames[settingsChoiceApp] }) }}</span></button>
+					<button type="button" @click="chooseCommonSettings"><i class="ti ti-apps" aria-hidden="true"></i><span>{{ shellCopy.generalSettings }}</span></button>
+					<button type="button" :class="$style.choiceCancel" @click="settingsChoiceOpen = false"><i class="ti ti-x" aria-hidden="true"></i><span>{{ shellCopy.cancel }}</span></button>
 				</div>
 			</section>
 		</HatagoesDialog>
 		<HatagoesDialog :open="exitConfirmOpen" preferType="dialog" @close="cancelExit" @closed="restoreExitFocus">
-			<section :class="[$style.choiceMenu, $style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" :aria-label="`${closingAppName}の終了確認`">
-				<h2 :class="$style.exitChoiceTitle"><i class="ti ti-logout-2" aria-hidden="true"></i>{{ closingAppName }}を終了しますか？</h2>
+			<section :class="[$style.choiceMenu, $style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle" role="dialog" :aria-label="shellCopyX.confirmExitApp({ closingAppName })">
+				<h2 :class="$style.exitChoiceTitle"><i class="ti ti-logout-2" aria-hidden="true"></i>{{ shellCopyX.exitAppQuestion({ closingAppName }) }}</h2>
 				<div :class="$style.choiceActions">
-					<button type="button" :class="$style.choicePrimary" @click="confirmExit"><i class="ti ti-logout-2" aria-hidden="true"></i><span>終了する</span></button>
-					<button type="button" :class="$style.choiceCancel" @click="cancelExit"><i class="ti ti-x" aria-hidden="true"></i><span>キャンセル</span></button>
+					<button type="button" :class="$style.choicePrimary" @click="confirmExit"><i class="ti ti-logout-2" aria-hidden="true"></i><span>{{ shellCopy.exitConfirm }}</span></button>
+					<button type="button" :class="$style.choiceCancel" @click="cancelExit"><i class="ti ti-x" aria-hidden="true"></i><span>{{ shellCopy.cancel }}</span></button>
 				</div>
 			</section>
 		</HatagoesDialog>
 		<HatagoesDialog :open="shellActive && location.view === 'screens'" responsiveSheet @close="closeScreens">
 			<div :class="[$style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
-				<HatagoesScreenPicker :title="directoryApp ? `${appNames[directoryApp]} の全てのアプリ` : '全てのアプリ'" :screens="directoryScreens" :pins="directoryApp === 'hatask' ? activeHataskPins : visiblePins" :appPins="visibleAppPins" :pinLimit="directoryApp === 'hatask' ? narrowShell ? 5 : 6 : undefined" :fixedPinIds="directoryApp === 'hatask' ? ['hatask.today'] : undefined" :pinnableIds="directoryApp === 'hatask' ? HATAGOES_HATASK_PIN_CANDIDATES : undefined" :pinLabel="directoryApp === 'hatask' ? 'Hataskのナビに表示するアプリ' : 'ナビに表示するアプリ'" :inlineReorder="directoryApp === 'hatask'" :showNavigationPins="directoryApp === 'hatask'" :monochrome="brandOnDark" :ready="prefs.ready.value" :saving="prefs.saving.value" @open="openPickerScreen" @close="closeScreens" @savePins="saveSetting(directoryApp === 'hatask' ? narrowShell ? 'hataskPins' : 'hataskPinsDesktop' : 'pins', $event)" @saveAppPins="saveSetting('appPins', $event)" @editPins="openPinSettings"/>
+				<HatagoesScreenPicker :title="directoryApp ? shellCopyX.allAppsOf({ p: appNames[directoryApp] }) : shellCopy.allApps" :screens="directoryScreens" :pins="directoryApp === 'hatask' ? activeHataskPins : visiblePins" :appPins="visibleAppPins" :pinLimit="directoryApp === 'hatask' ? narrowShell ? 5 : 6 : undefined" :fixedPinIds="directoryApp === 'hatask' ? ['hatask.today'] : undefined" :pinnableIds="directoryApp === 'hatask' ? HATAGOES_HATASK_PIN_CANDIDATES : undefined" :pinLabel="directoryApp === 'hatask' ? shellCopy.appsShownHataskNavigation : shellCopy.appsShownNavigation" :inlineReorder="directoryApp === 'hatask'" :showNavigationPins="directoryApp === 'hatask'" :monochrome="brandOnDark" :ready="prefs.ready.value" :saving="prefs.saving.value" @open="openPickerScreen" @close="closeScreens" @savePins="saveSetting(directoryApp === 'hatask' ? narrowShell ? 'hataskPins' : 'hataskPinsDesktop' : 'pins', $event)" @saveAppPins="saveSetting('appPins', $event)" @editPins="openPinSettings"/>
 			</div>
 		</HatagoesDialog>
 		<HatagoesDialog :open="appPinsOpen" responsiveSheet @close="appPinsEditor?.requestClose()">
@@ -385,6 +385,9 @@ import HatagoesSupportButton from '@/components/hatask/HatagoesSupportButton.vue
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import HatagoesDialog from '@/components/hatagoes/HatagoesDialog.vue';
 import HatagoesCreateHost from '@/components/hatagoes/HatagoesCreateHost.vue';
+import { i18n } from '@/i18n.js';
+const shellCopy = i18n.ts._hata._hatask._shell;
+const shellCopyX = i18n.tsx._hata._hatask._shell;
 
 const router = useRouter();
 const closeWindow = inject(DI.pageWindowClose, null);
@@ -415,11 +418,11 @@ async function startLook(theme: HataLookTheme) {
 		await look.save(theme);
 		// 旗鯖fork(2026-12-02): この一覧にはハタキュも並ぶので、ハタキュテーマの告知は案内済みにする（「さっき見たのに」と二度手間にしない）
 		markHatakyuLookNoticeSeen();
-	} catch { lookError.value = '保存できませんでした。もう一度お試しください。'; }
+	} catch { lookError.value = shellCopy.couldNotSavePlease; }
 }
 
 async function saveLook(theme: HataLookTheme) {
-	try { await look.save(theme); } catch { message.value = 'テーマを保存できませんでした。保存済みのテーマを維持しています。'; }
+	try { await look.save(theme); } catch { message.value = shellCopy.couldNotSaveTheme; }
 }
 
 const location = ref(readHatagoesLocation(router.getCurrentFullPath()));
@@ -644,11 +647,11 @@ const hasScreenCapsule = computed(() => !isDetail.value && location.value.view =
 // 絵文字は全員（自分の申請）。審査はその中で、モデレーターだけ。
 // イシューの詳細（/hatafeed/:id）を開いているあいだはイシューのタブを選んだままにする（キャンバスでは詳細はイシューのタブの中）
 const FEED_TAB_DEFS: readonly { screen: string; label: string; icon: HataFeedIconName }[] = [
-	{ screen: 'hatafeed.home', label: 'ホーム', icon: 'home' },
-	{ screen: 'hatafeed.issues', label: 'イシュー', icon: 'issue' },
-	{ screen: 'hatafeed.roadmap', label: 'ロードマップ', icon: 'map' },
-	{ screen: 'hatafeed.emoji', label: '絵文字', icon: 'smile' },
-	{ screen: 'hatafeed.beta', label: 'ベータ', icon: 'flask' },
+	{ screen: 'hatafeed.home', label: shellCopy.home, icon: 'home' },
+	{ screen: 'hatafeed.issues', label: shellCopy.issues, icon: 'issue' },
+	{ screen: 'hatafeed.roadmap', label: shellCopy.roadmap, icon: 'map' },
+	{ screen: 'hatafeed.emoji', label: shellCopy.emoji, icon: 'smile' },
+	{ screen: 'hatafeed.beta', label: shellCopy.beta, icon: 'flask' },
 ];
 const feedTabs = computed(() => FEED_TAB_DEFS.flatMap(def => {
 	const screen = screens.value.find(item => item.id === def.screen);
@@ -659,11 +662,11 @@ const feedOtherApps = computed(() => apps.value.filter(app => app.id !== 'hatafe
 // 旗鯖fork(2026-11-26 段階8): Hatady の PC の画面タブ。キャンバス HatadyPC の tabDefs と同じ並び・名前・アイコン（記録タブは外し、日々の記録＝タイムライン）。
 // 管理はモデレーターだけ（カタログの権限）。タイムラインは今の「記録」（hatady.records）
 const DY_TAB_DEFS: readonly { screen: string; label: string; icon: HatadyIconName }[] = [
-	{ screen: 'hatady.home', label: 'ホーム', icon: 'home' },
-	{ screen: 'hatady.collection', label: 'コレクション', icon: 'collection' },
-	{ screen: 'hatady.records', label: 'タイムライン', icon: 'timeline' },
-	{ screen: 'hatady.profile', label: 'じぶん', icon: 'profile' },
-	{ screen: 'hatady.moderation', label: '管理', icon: 'shield' },
+	{ screen: 'hatady.home', label: shellCopy.home, icon: 'home' },
+	{ screen: 'hatady.collection', label: shellCopy.collection, icon: 'collection' },
+	{ screen: 'hatady.records', label: shellCopy.timeline, icon: 'timeline' },
+	{ screen: 'hatady.profile', label: shellCopy.me, icon: 'profile' },
+	{ screen: 'hatady.moderation', label: shellCopy.moderation, icon: 'shield' },
 ];
 const dyTabs = computed(() => DY_TAB_DEFS.flatMap(def => {
 	const screen = screens.value.find(item => item.id === def.screen);
@@ -674,7 +677,7 @@ const dyOtherApps = computed(() => apps.value.filter(app => app.id !== 'hatady')
 const hatadyLookActions = shallowRef<HTMLElement | null>(null);
 const hatadyLookRow2 = shallowRef<HTMLElement | null>(null);
 const hatadyLookPop = shallowRef<HTMLElement | null>(null);
-const feedProjectName = computed(() => appearances.hatafeed?.projectName || 'プロジェクト');
+const feedProjectName = computed(() => appearances.hatafeed?.projectName || shellCopy.project);
 
 // 旗鯖fork(2026-11-24): HataFeed のスマホの見出しの検索（キャンバス HataFeedMobile の searchWrap）。押すと伸び、フォーカスが外れると .12 秒後に閉じる
 const feedSearchOpen = ref(false);
@@ -1032,7 +1035,7 @@ async function refresh() {
 		if (location.value.view === 'app') await (await ensureBridge(location.value.app)).refresh();
 		else if (location.value.view === 'settings') await prefs.load();
 		else revision.value++;
-	} catch { message.value = '再読み込みできませんでした。もう一度お試しください。'; } finally { refreshing.value = false; }
+	} catch { message.value = shellCopy.couldNotReloadPlease; } finally { refreshing.value = false; }
 }
 
 // Hataskey fork(2026-11-30 利用者の指示): 「すべてのアプリ」・ALL は、古いアプリ一覧（screens のダイアログ）ではなく
@@ -1138,7 +1141,7 @@ function switchToHataskHome(): void {
 async function openScreen(screen: HatagoesCatalogEntry) {
 	if (screen.action === 'settings') { await openAppSettings(screen.app); launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); return; }
 	if (screen.action) {
-		try { const bridge = await ensureBridge(screen.app); if (!shellActive.value) return; if (!bridge.openTool) throw new Error('tool'); await bridge.openTool(screen.action); launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); } catch { message.value = 'この画面を開けませんでした。'; }
+		try { const bridge = await ensureBridge(screen.app); if (!shellActive.value) return; if (!bridge.openTool) throw new Error('tool'); await bridge.openTool(screen.action); launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); } catch { message.value = shellCopy.couldNotOpenScreen; }
 		return;
 	}
 	// 旗鯖fork: HataIgo などは HataGoes の中で展開せず、独立した画面へ移る（アプリ内の openStandalone と同じ移り方）
@@ -1253,7 +1256,7 @@ async function openTarget(app: HatagoesApp, path: string) {
 		}
 	} catch {
 		if (request === targetRequest) {
-			message.value = '指定された情報を開けませんでした。画面を再読み込みしてお試しください。';
+			message.value = shellCopy.couldNotOpenRequested;
 			closed();
 		}
 	}
@@ -1284,9 +1287,9 @@ async function homeAction(key: HatagoesRitual, app: HatagoesApp, action: (bridge
 	} catch { message.value = error; } finally { busyActions.value = busyActions.value.filter(value => value !== key); }
 }
 
-function recordMood(level: 1 | 2 | 3 | 4 | 5) { return homeAction('mood', 'hatask', async bridge => { if (!bridge.recordMood) throw new Error('unavailable'); await bridge.recordMood(level); }, 'きもちを記録できませんでした。保存状態を確認して、もう一度お試しください。'); }
+function recordMood(level: 1 | 2 | 3 | 4 | 5) { return homeAction('mood', 'hatask', async bridge => { if (!bridge.recordMood) throw new Error('unavailable'); await bridge.recordMood(level); }, shellCopy.couldNotRecordMood); }
 
-function water(day: string) { return homeAction('water', 'hatask', async bridge => { if (!bridge.water) throw new Error('unavailable'); await bridge.water(day); newHomeRef.value?.markWatered(day); }, '水やりできませんでした。花しずくとおはなの状態を確認してください。'); }
+function water(day: string) { return homeAction('water', 'hatask', async bridge => { if (!bridge.water) throw new Error('unavailable'); await bridge.water(day); newHomeRef.value?.markWatered(day); }, shellCopy.couldNotWaterCheck); }
 
 async function recordMeal(slot?: 'breakfast' | 'lunch' | 'dinner') {
 	if (busyActions.value.includes('meal') || !shellActive.value) return;
@@ -1296,7 +1299,7 @@ async function recordMeal(slot?: 'breakfast' | 'lunch' | 'dinner') {
 	createController = controller;
 	createOpen.value = true;
 	if (narrowShell.value) mobileCreateExpanded.value = true;
-	inlineCreateLabel.value = 'ごはん';
+	inlineCreateLabel.value = shellCopy.meals;
 	inlineCreateKind.value = 'meal';
 	createLoading.value = true;
 	busyActions.value = [...busyActions.value, 'meal'];
@@ -1312,7 +1315,7 @@ async function recordMeal(slot?: 'breakfast' | 'lunch' | 'dinner') {
 			await bridge.create('meal', controller.signal, createSurface.value);
 		}
 		if (shellActive.value && !controller.signal.aborted) recordHatagoesHomeUsage(accountId, 'meal');
-	} catch { if (!controller.signal.aborted) { message.value = 'ごはんの記録画面を開けませんでした。'; closeCreate(); } } finally { if (createController === controller) createLoading.value = false; busyActions.value = busyActions.value.filter(value => value !== 'meal'); }
+	} catch { if (!controller.signal.aborted) { message.value = shellCopy.couldNotOpenMeal; closeCreate(); } } finally { if (createController === controller) createLoading.value = false; busyActions.value = busyActions.value.filter(value => value !== 'meal'); }
 }
 
 async function toggleTodo(id: string) {
@@ -1325,7 +1328,7 @@ async function toggleTodo(id: string) {
 		await bridge.toggleTodo(id);
 		if (shellActive.value) recordHatagoesHomeUsage(accountId, 'todo');
 		changed();
-	} catch { message.value = 'ToDoを更新できませんでした。保存状態を確認して、もう一度お試しください。'; } finally { busyTodoIds.value = busyTodoIds.value.filter(value => value !== id); }
+	} catch { message.value = shellCopy.couldNotUpdateTodo; } finally { busyTodoIds.value = busyTodoIds.value.filter(value => value !== id); }
 }
 
 /** 旗鯖fork(2026-11-27 段階8g): スマホの Hatady の見出しのロゴ。記録（＝ホーム）へ（キャンバス HatadyMobile の goRecord） */
@@ -1338,7 +1341,7 @@ async function openProjectSwitch(event: MouseEvent) {
 	try {
 		const bridge = await ensureBridge('hatafeed');
 		if (shellActive.value) await bridge.openProjectSwitch?.(event);
-	} catch { message.value = 'プロジェクトを切り替えられませんでした。'; }
+	} catch { message.value = shellCopy.couldNotSwitchProjects; }
 }
 
 // 旗鯖fork(統合 2026-11-18): Hatask の設定はポップアップではなく、この画面の設定（HatagoesSettings の「Hatask の項目」）で開く。
@@ -1349,7 +1352,7 @@ const homeEditing = ref(false);
 const darkSync = computed(() => hataskHomeDarkSync(prefs.homeLayout.value, look.theme()));
 
 async function saveHomeLayout(layout: HataskHomeLayout): Promise<void> {
-	try { await prefs.save('homeV4', layout); } catch (error) { message.value = 'ホームの設定を保存できませんでした。保存済みの設定を維持しています。'; throw error; }
+	try { await prefs.save('homeV4', layout); } catch (error) { message.value = shellCopy.couldNotSaveHome; throw error; }
 }
 
 /** 設定の「画面で並べ替える」。ホームへ戻ってから、列をドラッグで入れ替える状態にする（PC だけ） */
@@ -1368,7 +1371,7 @@ async function openAppSettings(app: HatagoesApp, section?: string) {
 		if (location.value.view !== 'settings') common('settings');
 		return;
 	}
-	try { const bridge = await ensureBridge(app); if (shellActive.value) await bridge.openSettings(section); } catch { message.value = 'アプリの設定を開けませんでした。'; }
+	try { const bridge = await ensureBridge(app); if (shellActive.value) await bridge.openSettings(section); } catch { message.value = shellCopy.couldNotOpenApp; }
 }
 
 /** 設定画面で変えた Hatask の設定を、開いている Hatask の画面へすぐ映す（古い値で上書き保存されないように）。 */
@@ -1379,15 +1382,15 @@ function applyHataskSettings(settings: Record<string, unknown>): void {
 // 旗鯖fork(2026-11-28): 設定の「使い方」「新しいところ」のどちらを押したかを Hatask へ渡す（Hatask の面に移ってから、Hatask が案内を開く）
 async function reopenHataskTutorial(kind?: 'initial' | 'update'): Promise<void> {
 	common('home');
-	try { const bridge = await ensureBridge('hatask'); if (shellActive.value) bridge.reopenTutorial?.(kind === 'update' ? 'update' : 'initial'); } catch { message.value = 'チュートリアルを開けませんでした。'; }
+	try { const bridge = await ensureBridge('hatask'); if (shellActive.value) bridge.reopenTutorial?.(kind === 'update' ? 'update' : 'initial'); } catch { message.value = shellCopy.couldNotOpenTutorial; }
 }
 
-async function saveSetting(key: HatagoesPreferenceKey, value: unknown) { try { await prefs.save(key, value); } catch { message.value = '設定を保存できませんでした。保存済みの設定を維持しています。'; } }
+async function saveSetting(key: HatagoesPreferenceKey, value: unknown) { try { await prefs.save(key, value); } catch { message.value = shellCopy.couldNotSaveSettings; } }
 
 const createKinds = {
-	hatask: [{ kind: 'event', label: '予定', icon: 'ti ti-calendar-plus' }, { kind: 'todo', label: 'ToDo', icon: 'ti ti-checkbox' }, { kind: 'mood', label: 'きもちを開く', icon: 'ti ti-mood-smile' }, { kind: 'meal', get label() { return narrowShell.value ? 'ごはんを記録' : 'ごはんを開く'; }, icon: 'ti ti-bowl' }, { kind: 'garden', label: '水やり', icon: 'ti ti-flower' }, { kind: 'recipe', label: 'レシピ', icon: 'ti ti-chef-hat' }],
-	hatady: [{ kind: 'activity', label: '記録', icon: 'ti ti-notebook' }, { kind: 'book', label: '本', icon: 'ti ti-book' }, { kind: 'movie', label: '映像作品', icon: 'ti ti-movie' }, { kind: 'game', label: 'ゲーム', icon: 'ti ti-device-gamepad' }, { kind: 'work', label: '作業', icon: 'ti ti-sparkles' }],
-	hatafeed: [{ kind: 'issue', label: 'イシュー', icon: 'ti ti-message-report' }, { kind: 'emoji', get label() { return canManageEmoji() ? '絵文字を追加' : '絵文字申請'; }, icon: 'ti ti-mood-smile' }],
+	hatask: [{ kind: 'event', label: shellCopy.event, icon: 'ti ti-calendar-plus' }, { kind: 'todo', label: 'ToDo', icon: 'ti ti-checkbox' }, { kind: 'mood', label: shellCopy.openMood, icon: 'ti ti-mood-smile' }, { kind: 'meal', get label() { return narrowShell.value ? shellCopy.recordMeal : shellCopy.openMeals; }, icon: 'ti ti-bowl' }, { kind: 'garden', label: shellCopy.water, icon: 'ti ti-flower' }, { kind: 'recipe', label: shellCopy.recipe, icon: 'ti ti-chef-hat' }],
+	hatady: [{ kind: 'activity', label: shellCopy.record, icon: 'ti ti-notebook' }, { kind: 'book', label: shellCopy.book, icon: 'ti ti-book' }, { kind: 'movie', label: shellCopy.video, icon: 'ti ti-movie' }, { kind: 'game', label: shellCopy.game, icon: 'ti ti-device-gamepad' }, { kind: 'work', label: shellCopy.work, icon: 'ti ti-sparkles' }],
+	hatafeed: [{ kind: 'issue', label: shellCopy.issues, icon: 'ti ti-message-report' }, { kind: 'emoji', get label() { return canManageEmoji() ? shellCopy.addEmoji : shellCopy.requestEmoji; }, icon: 'ti ti-mood-smile' }],
 };
 const createApp = computed(() => location.value.view === 'app' ? location.value.app : 'hatask');
 type RecentCreate = { app: HatagoesApp; kind: string; label: string };
@@ -1409,12 +1412,12 @@ function currentAppTab(): string | null {
 
 const mobileCapture = computed(() => {
 	// 旗鯖fork(2026-11-27 段階8g・裁定「HataFeed と同じナビを置く」): スマホの Hatady の下のナビの＋は「活動を記録」をすぐ開く
-	if (narrowShell.value && shellMode.value === 'hatady') return { app: 'hatady' as const, kind: 'activity', label: '活動を記録' };
+	if (narrowShell.value && shellMode.value === 'hatady') return { app: 'hatady' as const, kind: 'activity', label: shellCopy.recordActivity };
 	if (!narrowShell.value || location.value.view !== 'app' || location.value.app !== 'hatask') return null;
 	const tab = currentAppTab();
-	if (tab === 'meal') return { app: 'hatask' as const, kind: 'meal', label: 'ごはんを記録' };
-	if (lookShell.value && tab === 'cal') return { app: 'hatask' as const, kind: 'event', label: '予定を作成' };
-	if (lookShell.value && tab === 'todo') return { app: 'hatask' as const, kind: 'todo', label: 'ToDoを作成' };
+	if (tab === 'meal') return { app: 'hatask' as const, kind: 'meal', label: shellCopy.recordMeal };
+	if (lookShell.value && tab === 'cal') return { app: 'hatask' as const, kind: 'event', label: shellCopy.createEvent };
+	if (lookShell.value && tab === 'todo') return { app: 'hatask' as const, kind: 'todo', label: shellCopy.createTodo };
 	return null;
 });
 
@@ -1465,7 +1468,7 @@ async function create(app: HatagoesApp, kind: string) {
 	createController = controller;
 	createOpen.value = app === 'hatask';
 	if (createOpen.value && narrowShell.value) mobileCreateExpanded.value = true;
-	inlineCreateLabel.value = app === 'hatask' ? createKinds.hatask.find(item => item.kind === kind)?.label ?? '作成' : '';
+	inlineCreateLabel.value = app === 'hatask' ? createKinds.hatask.find(item => item.kind === kind)?.label ?? shellCopy.create : '';
 	inlineCreateKind.value = app === 'hatask' ? kind : '';
 	createLoading.value = app === 'hatask';
 	message.value = '';
@@ -1480,7 +1483,7 @@ async function create(app: HatagoesApp, kind: string) {
 			recentCreates.value = [{ app, ...item }, ...recentCreates.value.filter(v => v.app !== app || v.kind !== kind)].slice(0, 3);
 			writeHatagoesDeviceCache(recentKey, recentCreates.value);
 		}
-	} catch { if (!controller.signal.aborted) message.value = '作成画面を開けませんでした。もう一度お試しください。'; } finally { if (createController === controller) createLoading.value = false; }
+	} catch { if (!controller.signal.aborted) message.value = shellCopy.couldNotOpenEditor; } finally { if (createController === controller) createLoading.value = false; }
 }
 
 function closeCreate() { createController?.abort(); createOpen.value = false; createLoading.value = false; }
@@ -1529,7 +1532,7 @@ function leaveHome(run: () => void): void {
 	const home = newHomeRef.value;
 	if (location.value.view !== 'home' || !home?.composeSheetOpen?.()) { run(); return; }
 	if (!home.composeDirty?.()) { home.closeCompose?.(false); run(); return; }
-	void os.confirm({ type: 'warning', text: '入力中の内容は破棄されます。移動しますか？', okText: '破棄して移動', cancelText: 'キャンセル' }).then(({ canceled }) => {
+	void os.confirm({ type: 'warning', text: shellCopy.unsavedInputWillDiscarded, okText: shellCopy.discardLeave, cancelText: shellCopy.cancel }).then(({ canceled }) => {
 		if (canceled || !shellActive.value) return;
 		home.closeCompose?.(true);
 		run();

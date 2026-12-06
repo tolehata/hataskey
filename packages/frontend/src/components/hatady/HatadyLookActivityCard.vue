@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 旗鯖fork(2026-11-26): Hataskey UI のすりガラス表示はノート用に `article`・`article > div` を上書きするので、そこでは div（role=article）で出す -->
 <component :is="tag" :role="tag === 'article' ? undefined : 'article'" :class="$style.card">
 	<header :class="$style.head">
-		<button v-if="showAuthor && activity.user" type="button" class="hfl-press" :class="$style.author" :aria-label="`${authorName}のプロフィール`" @click="emit('openProfile', activity.user.id)">
+		<button v-if="showAuthor && activity.user" type="button" class="hfl-press" :class="$style.author" :aria-label="cardCopyX.profileOf({ authorName })" @click="emit('openProfile', activity.user.id)">
 			<MkAvatar :class="$style.avatar" :user="activity.user" aria-hidden="true"/>
 			<b class="hfl-ell"><MkUserName :user="activity.user"/></b>
 		</button>
@@ -31,12 +31,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<HatadyReactions :target="study ? { logId: study.id } : { sessionId: media?.session?.id || activity.id }" :reactions="reactions" :myReaction="source.myReaction ?? null"/>
 		</div>
 		<span :class="$style.spacer"></span>
-		<button type="button" class="hfl-press" :class="$style.iconButton" :aria-label="`記録と返信を開く（返信 ${comments}件）`" title="記録と返信を開く" @click="openRecord"><HatadyIcon name="message" :size="18"/>{{ comments }}</button>
+		<button type="button" class="hfl-press" :class="$style.iconButton" :aria-label="cardCopyX.openWithReplies({ comments })" :title="cardCopy.openReplies" @click="openRecord"><HatadyIcon name="message" :size="18"/>{{ comments }}</button>
 		<template v-if="activity.isMine">
-			<button type="button" class="hfl-press" :class="$style.iconButton" aria-label="記録を編集" title="記録を編集" :disabled="deleting" @click="emit('edit', activity)"><HatadyIcon name="pencil" :size="18"/></button>
-			<button type="button" class="hfl-press" :class="$style.iconButton" aria-label="記録を削除" title="記録を削除" :disabled="deleting" :aria-busy="deleting" @click="deleteRecord"><HatadyIcon name="trash" :size="18"/></button>
+			<button type="button" class="hfl-press" :class="$style.iconButton" :aria-label="cardCopy.editRecord" :title="cardCopy.editRecord" :disabled="deleting" @click="emit('edit', activity)"><HatadyIcon name="pencil" :size="18"/></button>
+			<button type="button" class="hfl-press" :class="$style.iconButton" :aria-label="cardCopy.deleteRecord" :title="cardCopy.deleteRecord" :disabled="deleting" :aria-busy="deleting" @click="deleteRecord"><HatadyIcon name="trash" :size="18"/></button>
 		</template>
-		<button v-else type="button" class="hfl-press" :class="$style.iconButton" aria-label="通報" title="通報" @click="emit('menu', activity, $event)"><HatadyIcon name="flag" :size="18"/></button>
+		<button v-else type="button" class="hfl-press" :class="$style.iconButton" :aria-label="cardCopy.report" :title="cardCopy.report" @click="emit('menu', activity, $event)"><HatadyIcon name="flag" :size="18"/></button>
 	</footer>
 </component>
 </template>
@@ -55,6 +55,8 @@ import { confirmHatadyRecordDeletion } from '@/utility/hatady-record-delete.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { i18n } from '@/i18n.js';
 import '@/components/hatafeed/hatafeed-look.css';
+const cardCopy = i18n.ts._hata._hatady._activityCard;
+const cardCopyX = i18n.tsx._hata._hatady._activityCard;
 
 const props = withDefaults(defineProps<{ activity: HatadyActivity; showAuthor?: boolean; showKindChip?: boolean; showActions?: boolean; tag?: 'article' | 'div' }>(), { showAuthor: true, showKindChip: true, showActions: true, tag: 'article' });
 const emit = defineEmits<{

@@ -6,43 +6,43 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div v-if="admin.detailError" :class="$style.center"><span :class="$style.centerMark"><HataFeedIcon name="lock" :size="24" :stroke="1.8"/></span><b>{{ copy.unavailableTitle }}</b><span>{{ copy.unavailableDescription }}</span></div>
-<div v-else-if="!admin.issue" :class="$style.center">{{ admin.detailLoading ? copy.loading : 'イシューを選ぶと、ここに本文が表示されます' }}</div>
+<div v-else-if="!admin.issue" :class="$style.center">{{ admin.detailLoading ? copy.loading : bodyCopy.chooseIssueSeeIts }}</div>
 <article v-else :class="$style.body" :data-phone="phone || undefined">
 	<div :class="$style.head">
 		<div :class="$style.chips">
 			<HataFeedStatusPill :status="shownStatus"/>
 			<span :class="$style.category"><HataFeedIcon :name="HATAFEED_CATEGORY_ICON[admin.issue.category as HataFeedCategory]" :size="13" :stroke="2"/>{{ categoryLabel[admin.issue.category] }}</span>
-			<span v-if="admin.issue.pinned && !phone" :class="$style.pinned"><HataFeedIcon name="pin" :size="13" :stroke="2"/>固定</span>
+			<span v-if="admin.issue.pinned && !phone" :class="$style.pinned"><HataFeedIcon name="pin" :size="13" :stroke="2"/>{{ bodyCopy.pinned }}</span>
 			<template v-if="!phone">
 				<span :class="$style.spring"></span>
-				<button type="button" class="hfl-press" :class="$style.open" :aria-label="`#${admin.issue.number} をイシューの画面で開く`" title="イシューの画面で開く" @click="emit('openIssue', admin.issue.id)"><HataFeedIcon name="external" :size="16" :stroke="2"/></button>
+				<button type="button" class="hfl-press" :class="$style.open" :aria-label="bodyCopyX.openNumber({ number: admin.issue.number })" :title="bodyCopy.openIssueScreen" @click="emit('openIssue', admin.issue.id)"><HataFeedIcon name="external" :size="16" :stroke="2"/></button>
 			</template>
 		</div>
 		<h2 :class="$style.title"><template v-if="!phone"><span :class="$style.no">#{{ admin.issue.number }}</span>{{ ' ' }}</template>{{ admin.issue.title }}</h2>
-		<div :class="$style.byline"><HfAvatar :user="admin.issue.createdBy" :size="22"/><b v-if="admin.issue.createdBy"><MkUserName :user="admin.issue.createdBy"/></b><MkTime :time="admin.issue.createdAt" mode="relative"/><template v-if="!phone"><span aria-hidden="true">・</span><span>いいね {{ admin.issue.agreementsCount }}</span></template><span aria-hidden="true">・</span><span>コメント {{ admin.issue.commentsCount }}</span></div>
+		<div :class="$style.byline"><HfAvatar :user="admin.issue.createdBy" :size="22"/><b v-if="admin.issue.createdBy"><MkUserName :user="admin.issue.createdBy"/></b><MkTime :time="admin.issue.createdAt" mode="relative"/><template v-if="!phone"><span aria-hidden="true">・</span><span>{{ bodyCopyX.likes({ agreementsCount: admin.issue.agreementsCount }) }}</span></template><span aria-hidden="true">・</span><span>{{ bodyCopyX.comments({ commentsCount: admin.issue.commentsCount }) }}</span></div>
 	</div>
 	<div :class="[$style.scroll, phone ? undefined : 'hfl-scroll']">
 		<div v-if="admin.issue.description" :class="$style.text"><Mfm :text="linkifyRefs(admin.issue.description)"/></div>
 		<MkMediaList v-if="admin.issue.files?.length" :mediaList="admin.issue.files"/>
 		<pre v-if="admin.issue.code" :class="$style.code" tabindex="0">{{ admin.issue.code }}</pre>
-		<h3 v-if="!phone" :class="$style.sectionTitle">最近のコメント</h3>
-		<div v-if="!admin.recentComments.length && !phone" :class="$style.noComments">コメントはまだありません</div>
+		<h3 v-if="!phone" :class="$style.sectionTitle">{{ bodyCopy.recentComments }}</h3>
+		<div v-if="!admin.recentComments.length && !phone" :class="$style.noComments">{{ bodyCopy.noCommentsYet }}</div>
 		<div v-if="admin.recentComments.length" :class="$style.comments">
 			<div v-for="comment in admin.recentComments" :key="comment.id" :class="$style.comment">
 				<HfAvatar :user="comment.user" :size="30"/>
 				<div :class="$style.commentMain">
 					<div :class="$style.commentHead">
 						<b v-if="comment.user"><MkUserName :user="comment.user"/></b>
-						<span v-if="isAssignee(comment.user?.id)" :class="$style.role">モデレーター</span>
-						<template v-if="!phone"><span v-if="comment.mark === 'important'" :class="[$style.mark, $style.markStrong]">重要</span><span v-else-if="comment.mark === 'question'" :class="$style.mark">質問</span></template>
+						<span v-if="isAssignee(comment.user?.id)" :class="$style.role">{{ bodyCopy.moderator }}</span>
+						<template v-if="!phone"><span v-if="comment.mark === 'important'" :class="[$style.mark, $style.markStrong]">{{ bodyCopy.important }}</span><span v-else-if="comment.mark === 'question'" :class="$style.mark">{{ bodyCopy.question }}</span></template>
 						<MkTime :time="comment.createdAt" mode="relative"/>
 					</div>
 					<div :class="$style.commentText"><Mfm :text="linkifyRefs(comment.text)"/></div>
 					<MkMediaList v-if="comment.files?.length" :mediaList="comment.files"/>
 				</div>
-				<div role="group" aria-label="印" :class="$style.marks">
-					<button type="button" class="hfl-press" :class="$style.markButton" :aria-pressed="comment.mark === 'important'" :aria-label="`重要の印（${nameOf(comment.user)}のコメント）`" title="重要" :disabled="!admin.canManage" @click="admin.toggleMark(comment, 'important')"><HataFeedIcon name="star" :size="16" :stroke="2"/></button>
-					<button type="button" class="hfl-press" :class="$style.markButton" :aria-pressed="comment.mark === 'question'" :aria-label="`質問の印（${nameOf(comment.user)}のコメント）`" title="質問" :disabled="!admin.canManage" @click="admin.toggleMark(comment, 'question')"><HataFeedIcon name="question" :size="16" :stroke="2"/></button>
+				<div role="group" :aria-label="bodyCopy.marks" :class="$style.marks">
+					<button type="button" class="hfl-press" :class="$style.markButton" :aria-pressed="comment.mark === 'important'" :aria-label="bodyCopyX.importantMark({ p: nameOf(comment.user) })" :title="bodyCopy.important" :disabled="!admin.canManage" @click="admin.toggleMark(comment, 'important')"><HataFeedIcon name="star" :size="16" :stroke="2"/></button>
+					<button type="button" class="hfl-press" :class="$style.markButton" :aria-pressed="comment.mark === 'question'" :aria-label="bodyCopyX.questionMark({ p: nameOf(comment.user) })" :title="bodyCopy.question" :disabled="!admin.canManage" @click="admin.toggleMark(comment, 'question')"><HataFeedIcon name="question" :size="16" :stroke="2"/></button>
 				</div>
 			</div>
 		</div>
@@ -63,6 +63,8 @@ import HataFeedStatusPill from '@/components/hatafeed/HataFeedStatusPill.vue';
 import { HATAFEED_CATEGORY_ICON } from '@/utility/hatafeed-look.js';
 import { categoryLabel } from '@/utility/hatafeed.js';
 import { i18n } from '@/i18n.js';
+const bodyCopy = i18n.ts._hata._hatafeed._adminBody;
+const bodyCopyX = i18n.tsx._hata._hatafeed._adminBody;
 
 const props = withDefaults(defineProps<{ admin: HataFeedIssueAdmin; phone?: boolean }>(), { phone: false });
 const emit = defineEmits<{ openIssue: [id: string] }>();
@@ -72,7 +74,7 @@ const shownStatus = computed<HataFeedStatus>(() => props.admin.issue?.closed ? '
 
 function isAssignee(id: string | undefined): boolean { return id != null && props.admin.assignees.some(user => user.id === id); }
 
-function nameOf(user: { name?: string | null; username: string } | null | undefined): string { return user ? user.name || user.username : '退会した人'; }
+function nameOf(user: { name?: string | null; username: string } | null | undefined): string { return user ? user.name || user.username : bodyCopy.deletedUser; }
 
 /** 「#番号」を該当イシューへのリンク(MFM)にする。数字だけなので安全 */
 function linkifyRefs(text: string): string { return text.replace(/#(\d+)/gu, `[#$1](${url}/hatafeed/n/$1)`); }

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, test, vi } from 'vitest';
 
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const text = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
 	return { i18n: { ts: { _hata: { _hatady: { _duration: text, _tags: text, _recordTags: text, _bookDetail: text } } }, tsx: { _hata: { _hatady: { _duration: { hours: ({ count }: { count: string }) => `${count}時間`, minutes: ({ count }: { count: string }) => `${count}分`, seconds: ({ count }: { count: string }) => `${count}秒` } } } } } };
-});
+})().i18n));
 
 import type { HatadyMediaWork } from '@/utility/hatady-media.js';
 import { hatadyAgo, hatadyLookBookTrail, hatadyLookGrass, hatadyLookRecordTrail, hatadyLookShortAction, hatadyLookTodos } from '@/utility/hatady-look.js';

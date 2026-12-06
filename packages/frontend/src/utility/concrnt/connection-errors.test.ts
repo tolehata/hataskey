@@ -1,9 +1,15 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
-import { describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import locales from '../../../../../locales/index.js';
 import { formatConcrntConnectionError, inConcrntConnectionPhase } from './connection-errors.js';
+import { updateI18n } from '@/i18n.js';
 
 describe('接続失敗の段階と原因の表示', () => {
+	// 案内文は表示のたびに言語ファイルから読むので、日本語で確かめる。
+	beforeAll(() => updateI18n(locales['ja-JP']));
+	afterAll(() => updateI18n(locales['en-US']));
+
 	test.each([
 		['export-format', '文字列全体を貼り付け'],
 		['owner-id', 'アカウントIDを確認'],
@@ -65,5 +71,12 @@ describe('接続失敗の段階と原因の表示', () => {
 		const result = await inConcrntConnectionPhase('storage', () => Promise.reject(error)).catch(value => value);
 		expect(result).toMatchObject({ phase: 'storage', code: undefined, status: undefined });
 		expect(`${String(result)}${JSON.stringify(result)}`).not.toContain(secret);
+	});
+});
+
+describe('English connection errors', () => {
+	test('phase labels fit inside the sentence', () => {
+		expect(formatConcrntConnectionError({ code: 'network', status: 502 }, 'profiles')).toBe('Couldn\'t check profiles (HTTP 502). Check your network and the server, then try again.');
+		expect(formatConcrntConnectionError({ code: 'auth', phase: 'subkey' })).toBe('Can\'t check subkey registration. Check the subkey on the Concrnt side and link again.');
 	});
 });

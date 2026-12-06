@@ -7,25 +7,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.step" :data-phone="phone || undefined">
 	<div :class="$style.field">
-		<HataFeedEmojiHelpField :state="state" name="name"><label :for="`${uid}-name`">名前<span :class="$style.required" aria-label="必須">*</span></label></HataFeedEmojiHelpField>
+		<HataFeedEmojiHelpField :state="state" name="name"><label :for="`${uid}-name`">{{ nameCopy.name }}<span :class="$style.required" :aria-label="nameCopy.required">*</span></label></HataFeedEmojiHelpField>
 		<div :class="$style.name" :data-bad="state.nameBad || undefined"><span aria-hidden="true">:</span><input :id="`${uid}-name`" :value="state.form.name" type="text" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="hata_wave" :aria-invalid="state.nameBad" :aria-describedby="state.nameBad ? `${uid}-bad` : undefined" @input="state.patch({ name: ($event.target as HTMLInputElement).value.trim() })"><span aria-hidden="true">:</span><HataFeedIcon v-if="state.nameOk" :class="$style.ok" name="check" :size="18" :stroke="2.4"/></div>
 		<span v-if="state.nameBad" :id="`${uid}-bad`" :class="$style.bad"><HataFeedIcon name="alertCircle" :size="14" :stroke="2.2"/>{{ state.nameMessage }}</span>
 	</div>
 
 	<div :class="$style.field">
-		<HataFeedEmojiHelpField :state="state" name="category"><label :for="`${uid}-category`">カテゴリ</label></HataFeedEmojiHelpField>
-		<span :class="$style.select"><select :id="`${uid}-category`" :value="state.form.newCategory != null ? NEW_CATEGORY : state.form.category" @change="setCategory"><option value="">カテゴリなし</option><option v-for="item in state.categories" :key="item" :value="item">{{ item }}</option><option :value="NEW_CATEGORY">＋ 新しいカテゴリを作成</option></select><HataFeedIcon name="chevronDown" :size="16" :stroke="2"/></span>
+		<HataFeedEmojiHelpField :state="state" name="category"><label :for="`${uid}-category`">{{ nameCopy.category }}</label></HataFeedEmojiHelpField>
+		<span :class="$style.select"><select :id="`${uid}-category`" :value="state.form.newCategory != null ? NEW_CATEGORY : state.form.category" @change="setCategory"><option value="">{{ nameCopy.noCategory }}</option><option v-for="item in state.categories" :key="item" :value="item">{{ item }}</option><option :value="NEW_CATEGORY">{{ nameCopy.createCategory }}</option></select><HataFeedIcon name="chevronDown" :size="16" :stroke="2"/></span>
 		<div v-if="state.form.newCategory != null" class="hfl-drop" :class="$style.newCategory">
-			<div :class="$style.newBox" :data-empty="!state.categoryOk || undefined"><HataFeedIcon name="folderPlus" :size="18" :stroke="2"/><input ref="newInput" :value="state.form.newCategory" type="text" maxlength="32" aria-label="新しいカテゴリの名前" placeholder="新しいカテゴリの名前" @input="state.patch({ newCategory: ($event.target as HTMLInputElement).value })"><button type="button" class="hfl-press" aria-label="既存のカテゴリから選ぶ" title="既存のカテゴリから選ぶ" @click="state.patch({ newCategory: null, category: '' })"><HataFeedIcon name="x" :size="15" :stroke="2"/></button></div>
-			<span :class="$style.hint"><HataFeedIcon name="info" :size="14" :stroke="2"/>{{ state.adding ? '追加したときに作成されます' : '承認されたときに作成されます' }}</span>
+			<div :class="$style.newBox" :data-empty="!state.categoryOk || undefined"><HataFeedIcon name="folderPlus" :size="18" :stroke="2"/><input ref="newInput" :value="state.form.newCategory" type="text" maxlength="32" :aria-label="nameCopy.newCategoryName" :placeholder="nameCopy.newCategoryName" @input="state.patch({ newCategory: ($event.target as HTMLInputElement).value })"><button type="button" class="hfl-press" :aria-label="nameCopy.chooseExistingCategory" :title="nameCopy.chooseExistingCategory" @click="state.patch({ newCategory: null, category: '' })"><HataFeedIcon name="x" :size="15" :stroke="2"/></button></div>
+			<span :class="$style.hint"><HataFeedIcon name="info" :size="14" :stroke="2"/>{{ state.adding ? nameCopy.createdOnAdd : nameCopy.createdOnApprove }}</span>
 		</div>
 	</div>
 
 	<div :class="$style.field">
-		<HataFeedEmojiHelpField :state="state" name="tags"><span :id="`${uid}-tags`">タグ</span><template #after><span :class="$style.count">{{ state.form.tags.length }} / 10</span></template></HataFeedEmojiHelpField>
+		<HataFeedEmojiHelpField :state="state" name="tags"><span :id="`${uid}-tags`">{{ nameCopy.tags }}</span><template #after><span :class="$style.count">{{ state.form.tags.length }} / 10</span></template></HataFeedEmojiHelpField>
 		<div :class="$style.tags">
-			<span v-for="tag in state.form.tags" :key="tag" :class="$style.tag">{{ tag }}<button type="button" :aria-label="`${tag} を削除`" @click="state.removeTag(tag)"><HataFeedIcon name="x" :size="13" :stroke="2.2"/></button></span>
-			<form v-if="state.form.tags.length < 10" :class="$style.tagForm" @submit.prevent="state.addTags()"><input v-model="tagDraft" type="text" enterkeyhint="done" autocapitalize="none" aria-label="タグを追加" placeholder="cat cute" @blur="state.addTags()"></form>
+			<span v-for="tag in state.form.tags" :key="tag" :class="$style.tag">{{ tag }}<button type="button" :aria-label="nameCopyX.removeTag({ tag })" @click="state.removeTag(tag)"><HataFeedIcon name="x" :size="13" :stroke="2.2"/></button></span>
+			<form v-if="state.form.tags.length < 10" :class="$style.tagForm" @submit.prevent="state.addTags()"><input v-model="tagDraft" type="text" enterkeyhint="done" autocapitalize="none" :aria-label="nameCopy.addTag" placeholder="cat cute" @blur="state.addTags()"></form>
 		</div>
 	</div>
 </div>
@@ -37,6 +37,9 @@ import '@/components/hatafeed/hatafeed-look.css';
 import type { HataFeedEmojiRequestState } from '@/utility/use-hatafeed-emoji-request.js';
 import HataFeedEmojiHelpField from '@/components/hatafeed/HataFeedEmojiHelpField.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const nameCopy = i18n.ts._hata._hatafeed._stepName;
+const nameCopyX = i18n.tsx._hata._hatafeed._stepName;
 
 /** 選択肢の値が本物のカテゴリの名前と重ならないようにする */
 const NEW_CATEGORY = '__hatafeed_new_category__';

@@ -5,9 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.card">
-	<div :class="$style.head"><span :class="$style.label">今週の申請枠</span><span :class="$style.left">あと<b>{{ quota.remaining }}</b>件</span></div>
-	<span role="img" :aria-label="`${quota.limit}件のうち${used}件を使用`" :class="$style.bars" :style="{ '--hfe-segments': segments.length }"><span v-for="(segment, index) in segments" :key="index" :class="$style.bar"><span :style="{ width: `${segment * 100}%` }"></span></span></span>
-	<span v-if="quota.resetAt" :class="$style.reset"><HataFeedIcon name="clock" :size="13" :stroke="2"/>{{ formatEmojiDay(quota.resetAt) }} 復活</span>
+	<div :class="$style.head"><span :class="$style.label">{{ quotaCopy.weeksRequestQuota }}</span><I18n :src="quotaCopy.left" tag="span" :class="$style.left"><template #n><b>{{ quota.remaining }}</b></template></I18n></div>
+	<span role="img" :aria-label="quotaCopyX.usedOf({ limit: quota.limit, used })" :class="$style.bars" :style="{ '--hfe-segments': segments.length }"><span v-for="(segment, index) in segments" :key="index" :class="$style.bar"><span :style="{ width: `${segment * 100}%` }"></span></span></span>
+	<span v-if="quota.resetAt" :class="$style.reset"><HataFeedIcon name="clock" :size="13" :stroke="2"/>{{ quotaCopyX.backOn({ p: formatEmojiDay(quota.resetAt) }) }}</span>
 </div>
 </template>
 
@@ -15,6 +15,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed } from 'vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { formatEmojiDay } from '@/utility/hatafeed-emoji-format.js';
+import { i18n } from '@/i18n.js';
+import I18n from '@/components/global/I18n.vue';
+const quotaCopy = i18n.ts._hata._hatafeed._quotaCard;
+const quotaCopyX = i18n.tsx._hata._hatafeed._quotaCard;
 
 /** これより多い枠は、1本のバーで割合を見せる */
 const MAX_SEGMENTS = 10;

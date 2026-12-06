@@ -18,11 +18,11 @@ vi.mock('@/components/MkInput.vue', () => ({ default: defineComponent({
 		onInput: (event: Event) => { const input = event.target as HTMLInputElement; emit('update:modelValue', props.type === 'number' ? input.valueAsNumber : input.value); },
 	})]),
 }) }));
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const messages = new Proxy({}, { get: (_, key) => String(key) });
 	const formatted = new Proxy({}, { get: (_, key) => (args: Record<string, unknown>) => [key, ...Object.values(args)].join(' ') });
 	return { i18n: { ts: { save: 'save', saved: 'saved', loading: 'loading', reload: 'reload', _serverSettings: { _hataskFestivalSchedule: messages } }, tsx: { _serverSettings: { _hataskFestivalSchedule: formatted } } } };
-});
+})().i18n));
 
 const show = 'admin/hatask/flowers/festival/show';
 const update = 'admin/hatask/flowers/festival/update';

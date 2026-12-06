@@ -47,7 +47,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- 旗鯖fork(2026-11-19 利用者の指示): 投稿ボタンは「↑」だけ（送ると ✔）。投稿のメニュー（▼）は離して置き、スマホでは出さずに「↑」の長押しで開く（初めの1回だけ吹き出しで案内）。
 			     投稿できないあいだも長押しでメニューを開けるよう、disabled ではなく aria-disabled にして、押しても投稿しない -->
 			<div :class="$style.submit">
-				<button ref="submitButtonEl" v-click-anime class="_button" :class="$style.submitButton" :aria-disabled="!canPost && !postDelay.active.value" :aria-label="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : submitButtonText" :title="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : menuByLongPress ? `${submitButtonText}（長押しで投稿のメニュー）` : submitButtonText" data-cy-open-post-form-submit @pointerdown="submitLongPress.onPointerDown" @pointermove="submitLongPress.onPointerMove" @pointerup="submitLongPress.onPointerUp" @pointercancel="submitLongPress.onPointerCancel" @contextmenu="onSubmitContextMenu" @click="onSubmitClick">
+				<button ref="submitButtonEl" v-click-anime class="_button" :class="$style.submitButton" :aria-disabled="!canPost && !postDelay.active.value" :aria-label="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : submitButtonText" :title="postDelay.active.value ? i18n.ts._hata._postDelay.sendNow : menuByLongPress ? postButtonCopyX.withMenu({ submitButtonText }) : submitButtonText" data-cy-open-post-form-submit @pointerdown="submitLongPress.onPointerDown" @pointermove="submitLongPress.onPointerMove" @pointerup="submitLongPress.onPointerUp" @pointercancel="submitLongPress.onPointerCancel" @contextmenu="onSubmitContextMenu" @click="onSubmitClick">
 					<!-- 旗鯖fork(2026-11-29 利用者の指示): 設定で「↑」の横に「投稿」の文字を出せる -->
 					<div :class="[$style.submitInner, { [$style.submitInnerLabeled]: submitLabeled }]" :data-hata-post-button-label="submitLabeled ? 'on' : undefined">
 						<MkHataPostSubmitVisual :state="submitMotionState" :idleText="submitButtonText" :idleIcon="submitIcon" :countdownSeconds="postDelay.remainingSeconds.value" :iconOnly="!submitLabeled" :cat="submitCat"/>
@@ -236,6 +236,7 @@ import { haptic } from '@/utility/haptic.js';
 import * as sound from '@/utility/sound.js';
 import MkDeliveryTargetEditor from '@/components/MkDeliveryTargetEditor.vue';
 import { createPostSendDelayController, postSendDelayEnabled, postSendDelaySeconds } from '@/utility/post-send-delay.js';
+const postButtonCopyX = i18n.tsx._hata._postFormButton;
 
 const $i = ensureSignin();
 

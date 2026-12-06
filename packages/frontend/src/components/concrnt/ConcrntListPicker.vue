@@ -1,18 +1,18 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <div class="concrnt-list-selector">
-	<button ref="trigger" class="list-trigger" type="button" :disabled="disabled" aria-haspopup="dialog" :aria-expanded="open" :aria-controls="open ? id : undefined" @click="toggle"><i class="ti ti-list" aria-hidden="true"></i><span><strong>{{ selectedName }}</strong><small>CTLのリストを選択</small></span><i class="ti ti-selector" aria-hidden="true"></i></button>
+	<button ref="trigger" class="list-trigger" type="button" :disabled="disabled" aria-haspopup="dialog" :aria-expanded="open" :aria-controls="open ? id : undefined" @click="toggle"><i class="ti ti-list" aria-hidden="true"></i><span><strong>{{ selectedName }}</strong><small>{{ listPickerCopy.choose }}</small></span><i class="ti ti-selector" aria-hidden="true"></i></button>
 	<Teleport to="body">
-		<div v-if="open" :id="id" ref="panel" class="concrnt-list-popup" :style="position" role="dialog" aria-label="CTLのリストを選択" :aria-busy="loading" tabindex="-1" @keydown="keydown">
-			<div v-if="loading" class="picker-state" role="status">リストを取得しています…</div>
-			<div v-else-if="error" class="picker-state" role="alert"><span>{{ error }}</span><button class="list-item" type="button" @click="emit('refresh')">もう一度取得する</button></div>
+		<div v-if="open" :id="id" ref="panel" class="concrnt-list-popup" :style="position" role="dialog" :aria-label="listPickerCopy.choose" :aria-busy="loading" tabindex="-1" @keydown="keydown">
+			<div v-if="loading" class="picker-state" role="status">{{ listPickerCopy.loading }}</div>
+			<div v-else-if="error" class="picker-state" role="alert"><span>{{ error }}</span><button class="list-item" type="button" @click="emit('refresh')">{{ listPickerCopy.retry }}</button></div>
 			<template v-else>
-				<button class="list-item" type="button" :aria-pressed="!modelValue" :data-active="!modelValue || undefined" @click="select('')"><i class="concrnt-icon"></i><span>ホーム<small>先頭のピン留めリストを使用<br>（未設定時は自分のホーム）</small></span><i v-if="!modelValue" class="ti ti-check"></i></button>
-				<p v-if="!lists.length" class="picker-state">選択できるリストがありません。</p>
-				<button v-for="list in lists" :key="list.uri" class="list-item" type="button" :data-active="modelValue === list.uri || undefined" :aria-pressed="modelValue === list.uri" @click="select(list.uri)"><i class="ti ti-list" aria-hidden="true"></i><span>{{ list.name }}<small>{{ list.timelines.length }}件のタイムライン{{ list.excludeSelf ? '・自分のホームを除く' : '' }}</small></span><i v-if="list.pinned" class="ti ti-pin" title="ピン留め"></i><i v-if="modelValue === list.uri" class="ti ti-check"></i></button>
-				<button class="list-item picker-manage" type="button" @click="emit('refresh')"><i class="ti ti-refresh"></i><span>一覧を更新</span></button>
+				<button class="list-item" type="button" :aria-pressed="!modelValue" :data-active="!modelValue || undefined" @click="select('')"><i class="concrnt-icon"></i><span>{{ listPickerCopy.home }}<small>{{ listPickerCopy.homeNote }}<br>{{ listPickerCopy.homeFallback }}</small></span><i v-if="!modelValue" class="ti ti-check"></i></button>
+				<p v-if="!lists.length" class="picker-state">{{ listPickerCopy.empty }}</p>
+				<button v-for="list in lists" :key="list.uri" class="list-item" type="button" :data-active="modelValue === list.uri || undefined" :aria-pressed="modelValue === list.uri" @click="select(list.uri)"><i class="ti ti-list" aria-hidden="true"></i><span>{{ list.name }}<small>{{ (list.excludeSelf ? listPickerCopyX.timelineCountExcludingHome : listPickerCopyX.timelineCount)({ count: list.timelines.length }) }}</small></span><i v-if="list.pinned" class="ti ti-pin" :title="listPickerCopy.pinned"></i><i v-if="modelValue === list.uri" class="ti ti-check"></i></button>
+				<button class="list-item picker-manage" type="button" @click="emit('refresh')"><i class="ti ti-refresh"></i><span>{{ listPickerCopy.refresh }}</span></button>
 			</template>
-			<button class="list-item" type="button" @click="close(true)"><i class="ti ti-x"></i><span>閉じる</span></button>
+			<button class="list-item" type="button" @click="close(true)"><i class="ti ti-x"></i><span>{{ listPickerCopy.close }}</span></button>
 		</div>
 	</Teleport>
 </div>
@@ -20,6 +20,9 @@
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import type { ConcrntList } from '@/utility/concrnt/types.js';
+import { i18n } from '@/i18n.js';
+const listPickerCopy = i18n.ts._hata._concrnt._listPicker;
+const listPickerCopyX = i18n.tsx._hata._concrnt._listPicker;
 const props = defineProps<{ modelValue: string; lists: ConcrntList[]; loading?: boolean; error?: string; disabled?: boolean }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string]; refresh: [] }>();
 const id = useId();
@@ -27,7 +30,7 @@ const trigger = ref<HTMLButtonElement>();
 const panel = ref<HTMLDivElement>();
 const open = ref(false);
 const position = ref<Record<string, string>>({});
-const selectedName = computed(() => props.modelValue ? props.lists.find(list => list.uri === props.modelValue)?.name ?? '選択したリストを確認してください' : 'ホーム');
+const selectedName = computed(() => props.modelValue ? props.lists.find(list => list.uri === props.modelValue)?.name ?? listPickerCopy.checkSelected : listPickerCopy.home);
 
 function place(): void {
 	const rect = trigger.value?.getBoundingClientRect();

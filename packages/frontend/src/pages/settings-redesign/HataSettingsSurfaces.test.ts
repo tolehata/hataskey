@@ -13,11 +13,11 @@ vi.mock('@/components/MkSwitch.vue', () => ({ default: defineComponent({
 	template: '<button type="button" data-leaves-switch @click="$emit(\'update:modelValue\', true)"><slot name="label"/><slot name="caption"/></button>',
 }) }));
 vi.mock('@/preferences.js', () => ({ prefer: { model: (key: string) => { if (key !== 'hatafeed.leaves') throw new Error(`unexpected preference: ${key}`); return fixture.leaves; } } }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { _hata: {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { _hata: {
 	_customSettings: {
 		_visual: { hatafeedLeaves: '若葉を舞わせる', hatafeedLeavesCaption: '背景に表示します' },
 	},
-} } } }));
+} } } }))().i18n));
 
 vi.mock('@/components/HataFeedDisplaySettings.vue', () => ({ default: defineComponent({ props: { embedded: Boolean }, template: '<section data-hatafeed-display :data-embedded="embedded" />' }) }));
 

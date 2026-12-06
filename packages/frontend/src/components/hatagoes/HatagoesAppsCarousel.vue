@@ -6,9 +6,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 旗鯖fork: Hatask 統合の段階④。Apps の画面の上のアプリ紹介カルーセル（キャンバス MergedMobile）。中身はコントロールパネル「Apps のカルーセル」で決める。
      見られないアプリ（HataFeed を使えない人の HataFeed など）は親が渡す一覧から外す。 -->
 <template>
-<section v-if="slides.length" :class="$style.root" :data-desktop="desktop" :data-motion="motion" aria-roledescription="カルーセル" aria-label="アプリの紹介">
+<section v-if="slides.length" :class="$style.root" :data-desktop="desktop" :data-motion="motion" :aria-roledescription="appsViewCopy.carousel" :aria-label="appsViewCopy.appIntroductions">
 	<div ref="trackEl" :class="$style.track" @scroll.passive="onScroll">
-		<div v-for="(slide, index) in slides" :key="slide.id" :class="$style.slide" aria-roledescription="スライド" :aria-label="`${index + 1} / ${slides.length}`" :style="{ background: colorOf(slide) }" :data-shape="slide.shape" :inert="index !== current">
+		<div v-for="(slide, index) in slides" :key="slide.id" :class="$style.slide" :aria-roledescription="appsViewCopy.slide" :aria-label="`${index + 1} / ${slides.length}`" :style="{ background: colorOf(slide) }" :data-shape="slide.shape" :inert="index !== current">
 			<svg :class="$style.shape" viewBox="0 0 358 144" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
 				<template v-if="slide.shape === 'circle'"><circle cx="320" cy="20" r="70"/><circle cx="290" cy="130" r="40" opacity="0.8"/></template>
 				<rect v-else-if="slide.shape === 'rounded'" x="250" y="-20" width="140" height="140" rx="36" transform="rotate(18 320 50)"/>
@@ -18,14 +18,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.body">
 				<span :class="$style.icon"><HataFeatureIcon v-if="hataFeatureForScreen(slide.app)" :feature="hataFeatureForScreen(slide.app)!" :size="desktop ? 62 : 56" mode="mono-dark"/></span>
 				<span :class="$style.copy"><span :class="$style.kicker">{{ HATA_APPS_CAROUSEL_KICKERS[slide.app] }}</span><span :class="$style.text"><span v-for="line in hataAppsTextLines(slide.text)" :key="line">{{ line }}</span></span></span>
-				<button type="button" :class="$style.open" :style="{ color: colorOf(slide) }" :aria-label="`${HATA_APPS_CAROUSEL_KICKERS[slide.app]}を開く`" @click="emit('open', slide.app)">開く</button>
+				<button type="button" :class="$style.open" :style="{ color: colorOf(slide) }" :aria-label="appsViewCopyX.open({ p: HATA_APPS_CAROUSEL_KICKERS[slide.app] })" @click="emit('open', slide.app)">{{ appsViewCopy.open2 }}</button>
 			</div>
 		</div>
 	</div>
-	<div v-if="slides.length > 1" :class="$style.dots" role="group" aria-label="スライドを選ぶ">
-		<button v-for="i in slides.length" :key="i" type="button" :class="$style.dot" :aria-label="`${i}枚目`" :aria-current="i - 1 === current ? 'true' : undefined" @click="goTo(i - 1)"></button>
+	<div v-if="slides.length > 1" :class="$style.dots" role="group" :aria-label="appsViewCopy.chooseSlide">
+		<button v-for="i in slides.length" :key="i" type="button" :class="$style.dot" :aria-label="appsViewCopyX.slide2({ i })" :aria-current="i - 1 === current ? 'true' : undefined" @click="goTo(i - 1)"></button>
 	</div>
-	<button v-if="motion && slides.length > 1" type="button" :class="$style.pause" :aria-label="paused ? '自動送りを再開' : '自動送りを停止'" @click="paused = !paused">
+	<button v-if="motion && slides.length > 1" type="button" :class="$style.pause" :aria-label="paused ? appsViewCopy.resumeAutoAdvance : appsViewCopy.stopAutoAdvance" @click="paused = !paused">
 		<i :class="paused ? 'ti ti-player-play' : 'ti ti-player-pause'" aria-hidden="true"></i>
 	</button>
 </section>
@@ -38,6 +38,9 @@ import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
 import { prefer } from '@/preferences.js';
 import { hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
 import { HATA_APPS_CAROUSEL_COLORS, HATA_APPS_CAROUSEL_KICKERS, hataAppsTextLines } from '@/utility/hata-apps-carousel.js';
+import { i18n } from '@/i18n.js';
+const appsViewCopy = i18n.ts._hata._hatask._appsCarouselView;
+const appsViewCopyX = i18n.tsx._hata._hatask._appsCarouselView;
 
 const props = defineProps<{ slides: readonly HataAppsSlide[]; desktop?: boolean }>();
 const emit = defineEmits<{ open: [screenId: string] }>();

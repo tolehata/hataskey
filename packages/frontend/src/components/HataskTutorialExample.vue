@@ -33,7 +33,7 @@ PC の絵は 1024×640、スマホの絵は 390×780 の「画面」として描
 		</HataskTutorialShell>
 	
 		<!-- カレンダー（使い方）・予定と ToDo（新しいところ） -->
-		<HataskTutorialShell v-else-if="scene === 'calendar' || scene === 'plans'" :layout="layout" view="screen" title="カレンダー" :unread="scene === 'plans' ? 1 : 0" :mark="scene === 'plans' ? 'bell' : null">
+		<HataskTutorialShell v-else-if="scene === 'calendar' || scene === 'plans'" :layout="layout" view="screen" :title="exampleCopy.calendar" :unread="scene === 'plans' ? 1 : 0" :mark="scene === 'plans' ? 'bell' : null">
 			<div :class="$style.screen">
 				<HataskCalendarPlanner
 					theme="look" :colorMode="colorMode" view="month" :title="calendarTitle" :weekdays="weekdays" :days="calendarDays" :labels="calendarLabels" :embedded="true"
@@ -42,27 +42,27 @@ PC の絵は 1024×640、スマホの絵は 390×780 の「画面」として描
 		</HataskTutorialShell>
 	
 		<!-- きもち・ごはん -->
-		<HataskTutorialShell v-else-if="scene === 'records'" :layout="layout" view="screen" title="きもち">
+		<HataskTutorialShell v-else-if="scene === 'records'" :layout="layout" view="screen" :title="exampleCopy.mood">
 			<div :class="$style.screen">
 				<HataskJournal theme="look" kind="mood" :entries="moodEntries" :writable="true" :motion="false" :showCaptureHint="false" :showScores="true" :save="noopSave" :remove="noopRemove"/>
 			</div>
 		</HataskTutorialShell>
 	
 		<!-- きもちとおはな（新しいところ）：週ごとのきもちの波 -->
-		<HataskTutorialShell v-else-if="scene === 'feelings'" :layout="layout" view="screen" title="きもち">
+		<HataskTutorialShell v-else-if="scene === 'feelings'" :layout="layout" view="screen" :title="exampleCopy.mood">
 			<div :class="$style.screen" data-hatask-theme="look" data-hatagoes="true">
 				<HataskMoodTrend period="week" :start="weekStart" :entries="moodEntries" :entryHistory="moodEntries" weekStart="mon" :showScores="true" :today="todayKey"/>
 			</div>
 		</HataskTutorialShell>
 	
 		<!-- おはな：上の段（育てているお花）は HataskFlowerCare の写し。じょうろと「きょう届く分」は本物 -->
-		<HataskTutorialShell v-else-if="scene === 'garden'" :layout="layout" view="screen" title="おはな">
+		<HataskTutorialShell v-else-if="scene === 'garden'" :layout="layout" view="screen" :title="exampleCopy.flowers">
 			<div :class="$style.screen" data-hatask-theme="look" data-hatagoes="true">
 				<section :class="$style.flowerCard">
 					<header :class="$style.flowerHeader"><h3>{{ flowerCopy.growingFlower }}</h3><span :class="$style.flowerHelp"><i class="ti ti-help"></i></span></header>
 					<div :class="$style.growing">
 						<div :class="$style.ring"><svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="70"/><circle :class="$style.progress" cx="80" cy="80" r="70" :stroke-dashoffset="440 - 440 * sample.flower.progress / 100"/></svg><HataskFlowerImage :flower="{ name: sample.flower.name, emoji: sample.flower.emoji }" :class="$style.flowerImage"/></div>
-						<div :class="$style.flowerCopy"><strong>{{ sample.flower.name }}</strong><p :class="$style.remaining">咲くまで あと 2時間10分</p><p>成長 {{ sample.flower.progress }}% / 累計 5時間40分</p></div>
+						<div :class="$style.flowerCopy"><strong>{{ sample.flower.name }}</strong><p :class="$style.remaining">{{ exampleCopy.bloomsIn }}</p><p>{{ exampleCopyX.growth({ progress: sample.flower.progress }) }}</p></div>
 					</div>
 					<div :class="$style.care">
 						<HataskWateringCan :drops="sample.flower.drops ?? 0" :store="20" :pourMinutes="120" :animations="false"/>
@@ -83,20 +83,20 @@ PC の絵は 1024×640、スマホの絵は 390×780 の「画面」として描
 		<HataskTutorialShell v-else :layout="layout" view="settings">
 			<div :class="$style.homeScroll">
 				<section :class="$style.settings">
-					<header :class="$style.settingsHeader"><h1>Hatask の設定</h1></header>
+					<header :class="$style.settingsHeader"><h1>{{ exampleCopy.hataskSettings }}</h1></header>
 					<section :class="$style.settingsPanel">
-						<div :class="$style.panelHeader"><div><h2>テーマ</h2></div><i class="ti ti-palette"></i></div>
+						<div :class="$style.panelHeader"><div><h2>{{ exampleCopy.theme }}</h2></div><i class="ti ti-palette"></i></div>
 						<span :class="$style.themeRow">
 							<span :class="$style.themeSwatch" :style="swatchStyle"></span>
-							<span :class="$style.themeName"><b>{{ HATA_LOOK_NAMES[look].ja }}</b><small>{{ HATA_LOOK_NAMES[look].en }}</small></span>
-							<span :class="$style.themeChange">変える<i class="ti ti-chevron-right"></i></span>
+							<span :class="$style.themeName"><b>{{ hataLookLocalName(look) }}</b><small v-if="hataLookShowsLocalName(look)">{{ HATA_LOOK_NAMES[look].en }}</small></span>
+							<span :class="$style.themeChange">{{ exampleCopy.change }}<i class="ti ti-chevron-right"></i></span>
 						</span>
 					</section>
-					<div :class="$style.searchBox"><i class="ti ti-search"></i><span>設定やアプリ名で検索</span></div>
+					<div :class="$style.searchBox"><i class="ti ti-search"></i><span>{{ exampleCopy.searchSettingAppName }}</span></div>
 					<section :class="$style.settingsPanel">
-						<div :class="$style.panelHeader"><div><h2>ホーム</h2><p>ホームに出すカードとウィジェット、Hatady・HataFeed の明るさを選びます。</p></div><i class="ti ti-layout-dashboard"></i></div>
-						<span v-if="!phone" :class="$style.primaryButton"><i class="ti ti-arrows-move"></i>画面で並べ替える</span>
-						<h3 :class="$style.groupTitle">表示するカラム</h3>
+						<div :class="$style.panelHeader"><div><h2>{{ exampleCopy.home }}</h2><p>{{ exampleCopy.homeDescription }}</p></div><i class="ti ti-layout-dashboard"></i></div>
+						<span v-if="!phone" :class="$style.primaryButton"><i class="ti ti-arrows-move"></i>{{ exampleCopy.rearrangeScreen }}</span>
+						<h3 :class="$style.groupTitle">{{ exampleCopy.columnsShow }}</h3>
 						<div :class="$style.rows">
 							<span v-for="card in SETTING_CARDS" :key="card" :class="$style.settingRow"><span><b>{{ card }}</b></span><span :class="$style.switch" data-on="true"></span></span>
 						</div>
@@ -106,7 +106,7 @@ PC の絵は 1024×640、スマホの絵は 390×780 の「画面」として描
 		</HataskTutorialShell>
 	</div>
 
-	<span v-if="scene === 'design'" :class="$style.lookName"><i class="ti ti-palette"></i>{{ HATA_LOOK_NAMES[look].ja }}</span>
+	<span v-if="scene === 'design'" :class="$style.lookName"><i class="ti ti-palette"></i>{{ hataLookLocalName(look) }}</span>
 </div>
 </template>
 
@@ -126,11 +126,13 @@ import HataskWateringCan from '@/components/hatask/HataskWateringCan.vue';
 import HataskDropSources from '@/components/hatask/HataskDropSources.vue';
 import HatagoesAppsView from '@/components/hatagoes/HatagoesAppsView.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookShowsLocalName, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { htsActions, htsCalendarDays, htsCalendarLabels, htsCalendarTitle, htsDateKey, htsHataskApps, htsHataskeyApps, htsHome, htsHomeLayout, htsMoodEntries, htsNow, htsTodoFilters, htsTodoItems, htsTodoLabels, htsWeekdays } from '@/utility/hatask-tutorial-samples.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
+const exampleCopy = i18n.ts._hata._hatask._tutorialExample;
+const exampleCopyX = i18n.tsx._hata._hatask._tutorialExample;
 
 const props = withDefaults(defineProps<{
 	scene: HataskTutorialScene;
@@ -189,7 +191,7 @@ const moodEntries = htsMoodEntries(sample.now);
 const hataskApps = htsHataskApps();
 const hataskeyApps = htsHataskeyApps();
 const flowerCopy = i18n.ts._hata._hatask._flowerCare;
-const SETTING_CARDS = ['Today（カルーセル）', 'よく使うアプリ', 'カレンダー', 'Today\'s Plan', 'Focus'] as const;
+const SETTING_CARDS = [exampleCopy.carousel, exampleCopy.quickApps, exampleCopy.calendar, 'Today\'s Plan', 'Focus'] as const;
 
 async function noopSave(): Promise<void> { /* 見本では保存しない */ }
 

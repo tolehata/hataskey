@@ -8,13 +8,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.root">
 	<div ref="head" :class="$style.head" :data-row="row || undefined">
 		<slot name="before"></slot>
-		<span :class="$style.label" :data-row="row || undefined"><slot></slot><button ref="button" type="button" class="hfl-press" :class="$style.button" :aria-label="`${item.label}の書き方`" :aria-expanded="open" :aria-controls="boxId" @click="state.toggleHelp(name)" @keydown.esc.stop="close"><span aria-hidden="true" lang="en">?</span></button><slot name="after"></slot></span>
+		<span :class="$style.label" :data-row="row || undefined"><slot></slot><button ref="button" type="button" class="hfl-press" :class="$style.button" :aria-label="helpCopyX.howTo({ label: item.label })" :aria-expanded="open" :aria-controls="boxId" @click="state.toggleHelp(name)" @keydown.esc.stop="close"><span aria-hidden="true" lang="en">?</span></button><slot name="after"></slot></span>
 		<slot name="end"></slot>
 	</div>
 	<div v-if="open" :id="boxId" role="note" class="hfl-drop" :class="$style.box" :data-row="row || undefined">
 		<span :class="$style.arrow" :style="{ left: `${arrow}px` }" aria-hidden="true"></span>
 		<span>{{ item.text }}</span><span v-if="item.example" :class="$style.example">{{ item.example }}</span>
-		<button type="button" class="hfl-press" :class="$style.close" aria-label="説明を閉じる" @click="close"><HataFeedIcon name="x" :size="14" :stroke="2.2"/></button>
+		<button type="button" class="hfl-press" :class="$style.close" :aria-label="helpCopy.closeExplanation" @click="close"><HataFeedIcon name="x" :size="14" :stroke="2.2"/></button>
 	</div>
 </div>
 </template>
@@ -25,6 +25,9 @@ import '@/components/hatafeed/hatafeed-look.css';
 import type { HataFeedEmojiHelp, HataFeedEmojiRequestState } from '@/utility/use-hatafeed-emoji-request.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { HATAFEED_EMOJI_HELP } from '@/utility/use-hatafeed-emoji-request.js';
+import { i18n } from '@/i18n.js';
+const helpCopy = i18n.ts._hata._hatafeed._helpField;
+const helpCopyX = i18n.tsx._hata._hatafeed._helpField;
 
 const props = withDefaults(defineProps<{
 	state: HataFeedEmojiRequestState;

@@ -4,17 +4,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork(2026-11-24): HataFeed の新しいデザインのホームの「イシュー」。状態の札・題名・番号・カテゴリ・時刻・返信といいねの数。
 -->
 <template>
-<HataFeedHomeCard :labelId="labelId" title="イシュー" icon="issue" kind="issues" delay=".1s" :count="total" countTone="line">
+<HataFeedHomeCard :labelId="labelId" :title="hIssuesCopy.issues" icon="issue" kind="issues" delay=".1s" :count="total" countTone="line">
 	<template #actions>
-		<button type="button" class="hfl-press" :class="$style.all" @click="emit('all')">すべて<HataFeedIcon name="chevronRight" :size="14" :stroke="2"/></button>
+		<button type="button" class="hfl-press" :class="$style.all" @click="emit('all')">{{ hIssuesCopy.all }}<HataFeedIcon name="chevronRight" :size="14" :stroke="2"/></button>
 	</template>
 	<div class="hfl-scroll" :class="$style.list">
 		<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、イシューが無いときにハートを抱くハタキュ -->
-		<p v-if="!issues.length" :class="$style.empty"><HataKyuArt name="heartHug" spot="empty" size="128px" :when="!loading"/>{{ loading ? '読み込み中' : 'イシューがありません' }}</p>
+		<p v-if="!issues.length" :class="$style.empty"><HataKyuArt name="heartHug" spot="empty" size="128px" :when="!loading"/>{{ loading ? hIssuesCopy.loading : hIssuesCopy.noIssues }}</p>
 		<button v-for="issue in issues" :key="issue.id" type="button" class="hfl-press hfl-row" :class="$style.row" @click="emit('open', issue.id)">
 			<HataFeedStatusPill :status="issue.status"/>
 			<span :class="$style.text"><span class="hfl-ell">{{ issue.title }}</span><span class="hfl-ell" :class="$style.meta"><span :class="$style.no">#{{ issue.number }}</span> ・ {{ categoryLabel[issue.category] }} ・ <MkTime :time="issue.createdAt" mode="relative"/></span></span>
-			<span :class="$style.side"><span><HataFeedIcon name="reply" :size="14" :stroke="2" role="img" aria-hidden="false" aria-label="コメント"/>{{ issue.commentsCount }}</span><span><HataFeedIcon name="heart" :size="14" :stroke="2" role="img" aria-hidden="false" aria-label="いいね"/>{{ issue.agreementsCount }}</span></span>
+			<span :class="$style.side"><span><HataFeedIcon name="reply" :size="14" :stroke="2" role="img" aria-hidden="false" :aria-label="hIssuesCopy.comments"/>{{ issue.commentsCount }}</span><span><HataFeedIcon name="heart" :size="14" :stroke="2" role="img" aria-hidden="false" :aria-label="hIssuesCopy.likes"/>{{ issue.agreementsCount }}</span></span>
 		</button>
 	</div>
 </HataFeedHomeCard>
@@ -27,6 +27,8 @@ import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataFeedStatusPill from '@/components/hatafeed/HataFeedStatusPill.vue';
 import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import { categoryLabel } from '@/utility/hatafeed.js';
+import { i18n } from '@/i18n.js';
+const hIssuesCopy = i18n.ts._hata._hatafeed._homeIssues;
 
 defineProps<{
 	labelId: string;

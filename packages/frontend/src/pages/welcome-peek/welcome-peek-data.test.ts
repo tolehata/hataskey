@@ -5,7 +5,7 @@ import { featuredWelcomeNotes, PEEK_WINDOW, recentWelcomeNotes, useWelcomePeekDa
 import { instance } from '@/instance.js';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), get: vi.fn() }));
-vi.mock('@@/js/config.js', () => ({ url: 'https://server.test' }));
+vi.mock('@@/js/config.js', () => ({ url: 'https://server.test', lang: 'ja-JP', version: 'test' }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api, misskeyApiGet: mocks.get }));
 vi.mock('@/instance.js', async () => {
 	const { reactive } = await import('vue');

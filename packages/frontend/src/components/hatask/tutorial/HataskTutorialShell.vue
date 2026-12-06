@@ -75,6 +75,8 @@ import HataAppMark from '@/components/hatagoes/HataAppMark.vue';
 import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import HataShellIcon from '@/components/hatagoes/HataShellIcon.vue';
+import { i18n } from '@/i18n.js';
+const shellTutorialCopy = i18n.ts._hata._hatask._tutorialShell;
 
 const props = withDefaults(defineProps<{
 	layout: 'desktop' | 'mobile';
@@ -89,7 +91,7 @@ const props = withDefaults(defineProps<{
 
 // 本物の hataskCurrent と同じく、ホームと Hatask の画面のときだけ「Hatask」のタブを選んだ形にする（設定・通知・Apps では選ばない）
 const hataskCurrent = computed(() => props.view === 'home' || props.view === 'screen');
-const mobileTitle = computed(() => props.view === 'apps' ? 'Apps' : props.view === 'settings' ? '設定' : props.view === 'notifications' ? '通知' : props.view === 'screen' && props.title ? props.title : 'Hatask');
+const mobileTitle = computed(() => props.view === 'apps' ? 'Apps' : props.view === 'settings' ? shellTutorialCopy.settings : props.view === 'notifications' ? shellTutorialCopy.notifications : props.view === 'screen' && props.title ? props.title : 'Hatask');
 </script>
 
 <style module>

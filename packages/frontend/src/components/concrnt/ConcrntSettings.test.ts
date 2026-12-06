@@ -31,8 +31,8 @@ vi.mock('@/instance.js', async () => {
 });
 vi.mock('@/store.js', () => ({ store: { r: { darkMode: { value: false } } } }));
 vi.mock('@/components/settings-redesign/SettingsControlRelated.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { settings: '設定' } } }));
-vi.mock('@@/js/config.js', () => ({ instanceName: 'fallback.example' }));
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { settings: '設定' } } }))().i18n));
+vi.mock('@@/js/config.js', () => ({ instanceName: 'fallback.example', lang: 'ja-JP', version: 'test' }));
 vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
 	return { prefer: { r: { animation: ref(false) } } };

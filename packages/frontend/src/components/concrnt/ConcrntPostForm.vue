@@ -16,8 +16,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 >
 	<header :class="$style.header">
 		<div :class="$style.headerLeft">
-			<button v-if="modal" class="_button" :class="$style.cancel" type="button" aria-label="閉じる" @click="emit('cancel')"><i class="ti ti-x"></i></button>
-			<button type="button" class="_button" :class="$style.account" :title="`${profileName}（コンカレント）から投稿`" :aria-label="`投稿するプロフィール：${profileName}`" :disabled="busy || draft.blocked" @click="openDestinationPicker">
+			<button v-if="modal" class="_button" :class="$style.cancel" type="button" :aria-label="postFormCopy.close" @click="emit('cancel')"><i class="ti ti-x"></i></button>
+			<button type="button" class="_button" :class="$style.account" :title="postFormCopyX.postAs({ profileName })" :aria-label="postFormCopyX.postingProfile({ profileName })" :disabled="busy || draft.blocked" @click="openDestinationPicker">
 				<img v-if="profileAvatar" :class="$style.avatar" :src="profileAvatar" alt="" referrerpolicy="no-referrer"/>
 				<span v-else :class="[$style.avatar, $style.avatarFallback]" aria-hidden="true"><i class="ti ti-user"></i></span>
 				<span :class="$style.accountBadge" aria-hidden="true"><i :class="profileRestricted ? 'ti ti-lock' : 'concrnt-icon'"></i></span>
@@ -27,13 +27,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button
 				ref="destinationButton" type="button" class="_button" :class="[$style.headerRightItem, $style.destination]"
 				:disabled="busy || draft.blocked || concrntListState.pending"
-				:aria-label="`投稿先：${concrntDestinationLabel}`" data-concrnt-destination @click="openDestinationPicker"
+				:aria-label="postFormCopyX.destination({ concrntDestinationLabel })" data-concrnt-destination @click="openDestinationPicker"
 			>
 				<i :class="restrictedSelection ? 'ti ti-lock' : 'ti ti-users'" aria-hidden="true"></i><span :class="$style.headerRightButtonText">{{ concrntDestinationLabel }}</span>
 			</button>
 			<div :class="$style.submit">
 				<button class="_button" :class="$style.submitButton" type="submit" :disabled="!canPost" data-concrnt-submit>
-					<div :class="$style.submitInner"><i :class="busy ? 'ti ti-loader-2' : 'concrnt-icon'" aria-hidden="true"></i><span>{{ busy ? '処理中…' : draft.target && draft.mode === 'reply' ? '返信' : '投稿' }}</span></div>
+					<div :class="$style.submitInner"><i :class="busy ? 'ti ti-loader-2' : 'concrnt-icon'" aria-hidden="true"></i><span>{{ busy ? postFormCopy.working : draft.target && draft.mode === 'reply' ? postFormCopy.reply : postFormCopy.post }}</span></div>
 				</button>
 			</div>
 		</div>
@@ -42,27 +42,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-if="draft.target" :class="$style.targetNote">
 		<div :class="$style.targetLabel">
 			<i :class="draft.mode === 'reply' ? 'ti ti-arrow-back-up' : 'ti ti-quote'" aria-hidden="true"></i>
-			<span>{{ draft.mode === 'reply' ? '返信先' : '引用元' }}</span>
-			<button type="button" class="_button" :class="$style.targetRemove" :disabled="busy || draft.blocked" aria-label="返信・引用を解除" @click="draft.target = null"><i class="ti ti-x"></i></button>
+			<span>{{ draft.mode === 'reply' ? postFormCopy.replyingTo : postFormCopy.quoting }}</span>
+			<button type="button" class="_button" :class="$style.targetRemove" :disabled="busy || draft.blocked" :aria-label="postFormCopy.removeTarget" @click="draft.target = null"><i class="ti ti-x"></i></button>
 		</div>
 		<ConcrntNote :message="draft.target" embedded :depth="2"/>
 	</div>
 
 	<MkInfo v-if="destinationProblem" :class="$style.notice" warn role="status">
 		{{ destinationProblem }}
-		<button v-if="concrntListState.error || !concrntListState.ready" type="button" class="_textButton" :disabled="concrntListState.loading" @click="refreshConcrntLists()">一覧を更新</button>
+		<button v-if="concrntListState.error || !concrntListState.ready" type="button" class="_textButton" :disabled="concrntListState.loading" @click="refreshConcrntLists()">{{ postFormCopy.refreshList }}</button>
 	</MkInfo>
 	<MkInfo v-if="draft.blocked" :class="$style.notice" warn role="alert">
-		送信結果を確認できませんでした。同じ内容の自動再送は行いません。
-		<button type="button" class="_textButton" @click="openConcrntHistory()">送信履歴を開く</button> ·
-		<button type="button" class="_textButton" @click="resetConcrntDraft()">新しい投稿を書く</button>
+		{{ postFormCopy.resultUnknown }}
+		<button type="button" class="_textButton" @click="openConcrntHistory()">{{ postFormCopy.openHistory }}</button> ·
+		<button type="button" class="_textButton" @click="resetConcrntDraft()">{{ postFormCopy.newPost }}</button>
 	</MkInfo>
 	<MkInfo v-if="error" :class="$style.notice" warn role="alert">{{ error }}</MkInfo>
 
 	<div :class="$style.textOuter">
 		<textarea
 			ref="textareaEl" v-model="draft.body" :class="$style.text" maxlength="20000" :disabled="busy" :readonly="draft.blocked"
-			:placeholder="draft.target && draft.mode === 'reply' ? '返信を書く' : 'いま、どうしてる？'" aria-label="投稿本文"
+			:placeholder="draft.target && draft.mode === 'reply' ? postFormCopy.replyPlaceholder : postFormCopy.placeholder" :aria-label="postFormCopy.body"
 			@keydown="onKeydown" @paste="onPaste"
 		></textarea>
 		<div v-if="20000 - draft.body.length < 100" :class="['_acrylic', $style.textCount]">{{ 20000 - draft.body.length }}</div>
@@ -70,19 +70,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<div v-if="draft.attachments.length" :class="$style.attaches">
 		<div v-for="(media, index) in draft.attachments" :key="media.url" :class="$style.attach">
-			<button type="button" class="_button" :class="$style.attachThumb" :aria-label="`添付画像${index + 1}の操作`" @click="showAttachMenu(index, $event)">
+			<button type="button" class="_button" :class="$style.attachThumb" :aria-label="postFormCopyX.attachmentMenu({ p: index + 1 })" @click="showAttachMenu(index, $event)">
 				<img :src="media.url" :alt="media.alt ?? ''" referrerpolicy="no-referrer"/>
-				<span v-if="media.flag" :class="$style.attachBadge" title="閲覧注意"><i class="ti ti-eye-exclamation"></i></span>
+				<span v-if="media.flag" :class="$style.attachBadge" :title="postFormCopy.sensitive"><i class="ti ti-eye-exclamation"></i></span>
 				<span v-if="media.alt" :class="[$style.attachBadge, $style.attachAlt]">ALT</span>
 			</button>
 		</div>
 	</div>
-	<p v-if="draft.attachments.length" :class="$style.caption">画像は追加時に公開ストレージへ送信されます。添付を外してもアップロード済みの画像は削除されません。</p>
+	<p v-if="draft.attachments.length" :class="$style.caption">{{ postFormCopy.uploadNote }}</p>
 
 	<footer :class="$style.footer">
 		<div :class="$style.footerLeft">
-			<button v-tooltip="'画像を追加'" type="button" class="_button" :class="$style.footerButton" aria-label="画像を追加" :disabled="!canAttach" @click="fileInput?.click()"><i class="ti ti-photo-plus"></i></button>
-			<button ref="emojiButton" v-tooltip="'絵文字'" type="button" class="_button" :class="$style.footerButton" aria-label="絵文字" :disabled="busy || draft.blocked" @click="insertEmoji"><i class="ti ti-mood-happy"></i></button>
+			<button v-tooltip="postFormCopy.addImage" type="button" class="_button" :class="$style.footerButton" :aria-label="postFormCopy.addImage" :disabled="!canAttach" @click="fileInput?.click()"><i class="ti ti-photo-plus"></i></button>
+			<button ref="emojiButton" v-tooltip="postFormCopy.emoji" type="button" class="_button" :class="$style.footerButton" :aria-label="postFormCopy.emoji" :disabled="busy || draft.blocked" @click="insertEmoji"><i class="ti ti-mood-happy"></i></button>
 		</div>
 		<input ref="fileInput" :class="$style.fileInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" :disabled="!canAttach" tabindex="-1" aria-hidden="true" @change="onFileChange"/>
 	</footer>
@@ -101,6 +101,9 @@ import {
 	concrntDestinationLabel, concrntDestinationProblem, concrntDestinations, concrntDraft as draft, concrntListState,
 	concrntPostHome, concrntPostProfile, concrntPostedRevision, openConcrntHistory, refreshConcrntLists, resetConcrntDraft,
 } from '@/utility/concrnt/composer.js';
+import { i18n } from '@/i18n.js';
+const postFormCopy = i18n.ts._hata._concrnt._postForm;
+const postFormCopyX = i18n.tsx._hata._concrnt._postForm;
 
 const ConcrntEmojiPicker = () => import('@/components/concrnt/ConcrntEmojiPicker.vue');
 const ConcrntDestinationPicker = () => import('@/components/concrnt/ConcrntDestinationPicker.vue');
@@ -129,7 +132,7 @@ const canPost = computed(() => !busy.value && !draft.blocked && postingReady.val
 const identity = () => JSON.stringify([concrntState.currentOwner, concrntState.connection?.ccid, concrntState.settings.profile]);
 
 function report(failure: unknown): void {
-	error.value = failure instanceof Error ? failure.message : '処理を完了できませんでした。';
+	error.value = failure instanceof Error ? failure.message : postFormCopy.failed;
 }
 
 async function action(work: () => Promise<void>): Promise<void> {
@@ -160,7 +163,7 @@ async function publish(): Promise<void> {
 		if (result.status === 'complete') {
 			resetConcrntDraft();
 			concrntPostedRevision.value++;
-			os.toast('コンカレントに投稿しました');
+			os.toast(postFormCopy.posted);
 			emit('posted');
 		} else {
 			draft.blocked = true;
@@ -214,13 +217,13 @@ function showAttachMenu(index: number, event: MouseEvent): void {
 	const media = draft.attachments[index];
 	if (!media) return;
 	os.popupMenu([
-		{ text: '画像の説明を編集', icon: 'ti ti-text-caption', action: async () => {
-			const { canceled, result } = await os.inputText({ title: '画像の説明', default: media.alt ?? '', maxLength: 1000 });
+		{ text: postFormCopy.editAlt, icon: 'ti ti-text-caption', action: async () => {
+			const { canceled, result } = await os.inputText({ title: postFormCopy.alt, default: media.alt ?? '', maxLength: 1000 });
 			if (!canceled) media.alt = result || undefined;
 		} },
-		{ type: 'switch', text: '閲覧注意にする', icon: 'ti ti-eye-exclamation', ref: computed({ get: () => media.flag === 'sensitive', set: value => { media.flag = value ? 'sensitive' : undefined; } }) },
+		{ type: 'switch', text: postFormCopy.markSensitive, icon: 'ti ti-eye-exclamation', ref: computed({ get: () => media.flag === 'sensitive', set: value => { media.flag = value ? 'sensitive' : undefined; } }) },
 		{ type: 'divider' },
-		{ text: '添付から外す', icon: 'ti ti-circle-x', danger: true, action: () => { draft.attachments.splice(index, 1); } },
+		{ text: postFormCopy.removeAttachment, icon: 'ti ti-circle-x', danger: true, action: () => { draft.attachments.splice(index, 1); } },
 	], (event.currentTarget ?? event.target) as HTMLElement);
 }
 

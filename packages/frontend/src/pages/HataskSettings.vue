@@ -138,7 +138,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="plannerSafetyMessage" :class="$style.backupMeta" role="status" aria-live="polite">{{ plannerSafetyMessage }}</div>
 				<!-- 旗鯖fork(2026-11-26 キャンバス HataskExportReminder*): 「定期的なお知らせをやめる」をここで戻せる -->
 				<div :class="$style.row" data-hatask-export-reminder><span>{{ EXPORT_REMINDER_LABEL }}</span><button type="button" :class="[$style.sw, exportReminderOn && $style.swOn]" :disabled="settingsSaving || exportReminderBusy || !exportReminderLoaded" role="switch" :aria-label="EXPORT_REMINDER_LABEL" :aria-checked="exportReminderOn" @click="toggleExportReminder"></button></div>
-				<div :class="$style.desc">しばらく書き出していないとき（最後の書き出しから30日）、Hatask のホームでお知らせします。</div>
+				<div :class="$style.desc">{{ exportSettingCopy.description }}</div>
 			</div>
 
 			<div :class="$style.card" data-hatagoes-setting="recordTransfer">
@@ -229,6 +229,7 @@ import { host } from '@@/js/config.js';
 import { store } from '@/store.js';
 import { acquireHataskRecordOperation, downloadHataskRecords, exportHataskRecords, finishHataskRecordImport, importHataskRecords, markHataskRecordViewsUnsafe, parseHataskRecordsFile, refreshHataskRecordViews, waitForHataskRecordWrites, HATASK_RECORD_MAX_BYTES } from '@/utility/hatask-record-transfer.js';
 import { markHataskExported, readHataskExportReminderOff, setHataskExportReminderOff } from '@/utility/hatask-export-reminder.js';
+const exportSettingCopy = i18n.ts._hata._hatask._settingsExport;
 
 const dialogs = useHataGoesDialogs();
 const emit = defineEmits<{ (ev:'closed'):void; (ev:'reopenTutorial', kind?: HataskTutorialKind):void; (ev:'changed', settings:any):void }>();
@@ -286,7 +287,7 @@ const recordImportInput = ref<HTMLInputElement | null>(null);
 const recordBusy = ref(false);
 const recordMessage = ref('');
 // 旗鯖fork(2026-11-26): 書き出しのお知らせ（Hatask のホーム）。記録はアカウントごと
-const EXPORT_REMINDER_LABEL = '書き出しの定期的なお知らせ';
+const EXPORT_REMINDER_LABEL = exportSettingCopy.label;
 const exportReminderOn = ref(true);
 const exportReminderLoaded = ref(false);
 const exportReminderBusy = ref(false);

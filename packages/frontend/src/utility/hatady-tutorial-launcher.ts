@@ -5,6 +5,8 @@ import * as os from '@/os.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { completeHatadyTutorial, loadHatadyTutorialKind } from '@/utility/hatady-tutorial.js';
 import { hatadyNotify } from '@/utility/hatady-ui.js';
+import { i18n } from '@/i18n.js';
+const hLauncherCopy = i18n.ts._hata._hatady._tutorialLauncher;
 
 let activeGuide: { isActive: () => boolean; stop: () => void } | null = null;
 
@@ -52,7 +54,7 @@ export async function showHatadyTutorial(options: {
 					await completeHatadyTutorial(kind);
 					if (kind === 'initial' && sameAccount()) await claimAchievement('welcomeToHatady');
 				} catch {
-					if (sameAccount()) hatadyNotify('案内の確認状況を保存できませんでした');
+					if (sameAccount()) hatadyNotify(hLauncherCopy.couldNotSaveYouve);
 				}
 			},
 			closed: onClosed,

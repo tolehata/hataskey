@@ -16,6 +16,7 @@ import { formField as f, formTimestamp, localDateTime, optionalPages, recordAtta
 import { hySubjects, loadHySubjects, saveHySubject } from '@/utility/hatady-subjects.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { i18n } from '@/i18n.js';
+const composerDefCopy = i18n.ts._hata._hatady._composerDefaults;
 
 const popup = useHataGoesPopup();
 const copy = i18n.ts._hata._hatady._wizardComposer;
@@ -91,7 +92,7 @@ async function save(data: HatadyFormValues) {
 	// 料理は Hatask のレシピから作られる種類なので、編集では kind を送らずサーバー側の値を保つ。
 	const payload = {
 		...recordAttachmentPatch(data.files, source),
-		...(isEdit ? { logId: source.id } : {}), ...(kind === 'cooking' ? {} : { kind }), title: data.title.trim(), subject: (kind === 'exercise' ? source?.subject || '運動' : data.subject).trim() || '作業',
+		...(isEdit ? { logId: source.id } : {}), ...(kind === 'cooking' ? {} : { kind }), title: data.title.trim(), subject: (kind === 'exercise' ? source?.subject || composerDefCopy.exercise : data.subject).trim() || composerDefCopy.work,
 		tags, tag: legacyTag, body: data.body.trim() || null, visibility: data.visibility, durationSeconds: data.durationSeconds, startedAt: data.startedAt || null,
 		studiedAt: formTimestamp(data.date, source?.studiedAt), bookId: kind === 'study' && data.bookId ? data.bookId : null, mediaWorkId: kind === 'work' && data.mediaWorkId ? data.mediaWorkId : null,
 		pageFrom: data.bookId && data.pageFrom !== '' && data.pageFrom != null ? Number(data.pageFrom) : null, pageTo: data.bookId && data.pageTo !== '' && data.pageTo != null ? Number(data.pageTo) : null,

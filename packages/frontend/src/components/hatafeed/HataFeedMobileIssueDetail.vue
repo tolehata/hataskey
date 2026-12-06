@@ -10,61 +10,61 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div v-else-if="!issue" :class="$style.center" role="status">{{ copy.loading }}</div>
 <template v-else>
 	<div ref="scroller" :class="$style.body" :aria-busy="loading">
-		<span :class="$style.chips"><HataFeedStatusPill :status="issue.status" big/><span :class="$style.chip">{{ categoryLabel[issue.category] }}</span><span v-if="issue.pinned" :class="$style.chip"><HataFeedIcon name="pin" :size="12" :stroke="2"/>固定</span></span>
+		<span :class="$style.chips"><HataFeedStatusPill :status="issue.status" big/><span :class="$style.chip">{{ categoryLabel[issue.category] }}</span><span v-if="issue.pinned" :class="$style.chip"><HataFeedIcon name="pin" :size="12" :stroke="2"/>{{ mDetailCopy.pinned }}</span></span>
 		<h3 :class="$style.title">{{ issue.title }}</h3>
 		<span :class="$style.byline">
 			<HfAvatar :user="issue.createdBy" :size="24"/>
 			<span><b v-if="issue.createdBy"><MkUserName :user="issue.createdBy"/></b> ・ <MkTime :time="issue.createdAt" mode="relative"/></span>
 			<span :class="$style.grow"></span>
-			<HataFeedIcon name="shield" :size="14" :stroke="2" role="img" aria-hidden="false" aria-label="担当"/>
-			<span v-if="moderators.length" class="hfl-ell"><MkUserName :user="moderators[0]"/><template v-if="moderators.length > 1"> ほか{{ moderators.length - 1 }}人</template></span><span v-else>{{ copy.unassigned }}</span>
+			<HataFeedIcon name="shield" :size="14" :stroke="2" role="img" aria-hidden="false" :aria-label="mDetailCopy.assignee"/>
+			<span v-if="moderators.length" class="hfl-ell"><MkUserName :user="moderators[0]"/><template v-if="moderators.length > 1">{{ ' ' + mDetailCopyX.moreModerators({ p: moderators.length - 1 }) }}</template></span><span v-else>{{ copy.unassigned }}</span>
 		</span>
 		<HataFeedSteps :status="issue.status" :class="$style.steps"/>
 		<div v-if="issue.description" :class="$style.text"><Mfm :text="linkifyRefs(issue.description)"/></div>
 		<MkMediaList v-if="issue.files?.length" :mediaList="issue.files"/>
 		<div v-if="issue.code" :class="$style.code"><div :class="$style.codeHead"><span><HataFeedIcon name="code" :size="15" :stroke="2"/>{{ copy.submittedCode }}</span><button type="button" class="hfl-press" :class="$style.codeCopy" @click="copyText(issue.code, copy.code)"><HataFeedIcon name="copy" :size="13" :stroke="2"/>{{ copy.copy }}</button></div><pre><code>{{ issue.code }}</code></pre></div>
-		<button type="button" class="hfl-press" :class="$style.like" :aria-pressed="issue.isAgreed" :data-on="issue.isAgreed" @click="toggleAgree"><svg width="18" height="18" viewBox="0 0 24 24" :fill="issue.isAgreed ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="HATAFEED_ICONS.heart"/></svg>いいね<span :class="$style.number">{{ issue.agreementsCount }}</span></button>
+		<button type="button" class="hfl-press" :class="$style.like" :aria-pressed="issue.isAgreed" :data-on="issue.isAgreed" @click="toggleAgree"><svg width="18" height="18" viewBox="0 0 24 24" :fill="issue.isAgreed ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="HATAFEED_ICONS.heart"/></svg>{{ mDetailCopy.like }}<span :class="$style.number">{{ issue.agreementsCount }}</span></button>
 
 		<div :class="$style.comments">
-			<h4>コメント<span :class="$style.count">{{ issue.commentsCount ?? comments.length }}</span></h4>
+			<h4>{{ mDetailCopy.comments }}<span :class="$style.count">{{ issue.commentsCount ?? comments.length }}</span></h4>
 			<article v-for="comment in comments" :key="comment.id" :ref="el => setCommentRef(comment.id, el as HTMLElement | null)" :class="$style.comment" :data-flash="flashCommentId === comment.id">
 				<HfAvatar :user="comment.user" :size="30"/>
 				<div :class="$style.commentMain">
 					<div :class="$style.commentHead">
 						<b><MkUserName :user="comment.user"/></b>
-						<span v-if="isModeratorUser(comment.user?.id)" :class="$style.roleStaff">モデレーター</span>
-						<span v-if="comment.mark === 'important'" :class="$style.roleMark"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path :d="HATAFEED_ICONS.warning"/></svg>重要</span>
-						<span v-if="comment.mark === 'question'" :class="$style.roleMark"><HataFeedIcon name="question" :size="11" :stroke="2.4"/>質問</span>
+						<span v-if="isModeratorUser(comment.user?.id)" :class="$style.roleStaff">{{ mDetailCopy.moderator }}</span>
+						<span v-if="comment.mark === 'important'" :class="$style.roleMark"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path :d="HATAFEED_ICONS.warning"/></svg>{{ mDetailCopy.important }}</span>
+						<span v-if="comment.mark === 'question'" :class="$style.roleMark"><HataFeedIcon name="question" :size="11" :stroke="2.4"/>{{ mDetailCopy.question }}</span>
 						<MkTime :time="comment.createdAt" mode="relative"/>
 						<span :class="$style.grow"></span>
-						<button type="button" class="hfl-press" :class="$style.mini" aria-label="コメントの操作" @click="openCommentMenu(comment, $event)"><HataFeedIcon name="dots" :size="16" :stroke="2.4"/></button>
+						<button type="button" class="hfl-press" :class="$style.mini" :aria-label="mDetailCopy.commentActions" @click="openCommentMenu(comment, $event)"><HataFeedIcon name="dots" :size="16" :stroke="2.4"/></button>
 					</div>
 					<button v-if="comment.replyTo" type="button" class="hfl-press" :class="$style.reply" @click="goReply(comment.replyTo.id)"><HataFeedIcon name="replyArrow" :size="12" :stroke="2"/><b><MkUserName :user="comment.replyTo.user"/></b><span class="hfl-ell">{{ comment.replyTo.text }}</span></button>
 					<div :class="$style.commentText"><Mfm :text="linkifyRefs(comment.text)" :author="comment.user"/></div>
 					<MkMediaList v-if="comment.files?.length" :mediaList="comment.files"/>
 					<div :class="$style.reactions">
-						<button v-for="(count, emoji) in comment.reactions" :key="emoji" type="button" class="hfl-press" :class="$style.reaction" :aria-pressed="comment.myReaction === String(emoji)" :data-on="comment.myReaction === String(emoji)" :aria-label="`${emoji} ${count}件`" @click="react(comment, String(emoji))"><MkReactionIcon :reaction="String(emoji)"/><span :class="$style.number">{{ count }}</span></button>
-						<button type="button" class="hfl-press" :class="$style.reactionAdd" aria-label="リアクション" @click="openReactionPicker($event, comment)"><HataFeedIcon name="emoji" :size="16" :stroke="1.9"/></button>
-						<button type="button" class="hfl-press" :class="$style.replyButton" aria-label="返信" @click="startReply(comment)"><HataFeedIcon name="replyArrow" :size="16" :stroke="2"/></button>
+						<button v-for="(count, emoji) in comment.reactions" :key="emoji" type="button" class="hfl-press" :class="$style.reaction" :aria-pressed="comment.myReaction === String(emoji)" :data-on="comment.myReaction === String(emoji)" :aria-label="mDetailCopyX.reactionCount({ emoji, count })" @click="react(comment, String(emoji))"><MkReactionIcon :reaction="String(emoji)"/><span :class="$style.number">{{ count }}</span></button>
+						<button type="button" class="hfl-press" :class="$style.reactionAdd" :aria-label="mDetailCopy.reaction" @click="openReactionPicker($event, comment)"><HataFeedIcon name="emoji" :size="16" :stroke="1.9"/></button>
+						<button type="button" class="hfl-press" :class="$style.replyButton" :aria-label="mDetailCopy.reply" @click="startReply(comment)"><HataFeedIcon name="replyArrow" :size="16" :stroke="2"/></button>
 					</div>
 				</div>
 			</article>
 		</div>
 	</div>
 
-	<div v-if="issue.closed" :class="$style.closed"><HataFeedIcon name="lock" :size="15" :stroke="2"/>受付終了</div>
+	<div v-if="issue.closed" :class="$style.closed"><HataFeedIcon name="lock" :size="15" :stroke="2"/>{{ mDetailCopy.closed }}</div>
 	<form v-else :class="$style.form" @submit.prevent="send">
 		<div :class="$style.composer" :data-focus="focused">
-			<div v-if="replyTarget" :class="$style.replyBar"><HataFeedIcon name="replyArrow" :size="13" :stroke="2"/><span :class="$style.grow"><b><MkUserName :user="replyTarget.user as never"/></b> へ返信</span><button type="button" class="hfl-press" :class="$style.mini" aria-label="返信をキャンセル" @click="cancelReply"><HataFeedIcon name="x" :size="14" :stroke="2"/></button></div>
-			<div v-if="files.length" :class="$style.files"><span v-for="(file, index) in files" :key="file.id" :class="$style.file"><img v-if="file.thumbnailUrl" :src="file.thumbnailUrl" alt=""><HataFeedIcon v-else name="image" :size="20" :stroke="1.6"/><button type="button" :aria-label="`画像${index + 1}を削除`" @click="removeFile(file.id)"><HataFeedIcon name="x" :size="12" :stroke="2.6"/></button></span></div>
-			<div v-if="preview" :class="$style.preview" aria-live="polite"><Mfm v-if="draft.trim()" :text="linkifyRefs(draft)"/><span v-else>プレビュー</span></div>
-			<label :class="$style.inputWrap"><span :class="$style.sr">コメントを入力</span><textarea ref="textarea" v-model="draft" rows="2" :placeholder="replyTarget ? `${hfPlainName(replyTarget.user)} へ返信` : 'コメントを入力'" @focus="focused = true" @blur="focused = false"></textarea></label>
+			<div v-if="replyTarget" :class="$style.replyBar"><HataFeedIcon name="replyArrow" :size="13" :stroke="2"/><I18n :src="mDetailCopy.replyingTo" tag="span" :class="$style.grow"><template #user><b><MkUserName :user="replyTarget.user as never"/></b></template></I18n><button type="button" class="hfl-press" :class="$style.mini" :aria-label="mDetailCopy.cancelReply" @click="cancelReply"><HataFeedIcon name="x" :size="14" :stroke="2"/></button></div>
+			<div v-if="files.length" :class="$style.files"><span v-for="(file, index) in files" :key="file.id" :class="$style.file"><img v-if="file.thumbnailUrl" :src="file.thumbnailUrl" alt=""><HataFeedIcon v-else name="image" :size="20" :stroke="1.6"/><button type="button" :aria-label="mDetailCopyX.removeImage({ p: index + 1 })" @click="removeFile(file.id)"><HataFeedIcon name="x" :size="12" :stroke="2.6"/></button></span></div>
+			<div v-if="preview" :class="$style.preview" aria-live="polite"><Mfm v-if="draft.trim()" :text="linkifyRefs(draft)"/><span v-else>{{ mDetailCopy.preview }}</span></div>
+			<label :class="$style.inputWrap"><span :class="$style.sr">{{ mDetailCopy.writeComment }}</span><textarea ref="textarea" v-model="draft" rows="2" :placeholder="replyTarget ? mDetailCopyX.replyTo({ p: hfPlainName(replyTarget.user) }) : mDetailCopy.writeComment" @focus="focused = true" @blur="focused = false"></textarea></label>
 			<div :class="$style.tools">
-				<button type="button" class="hfl-press" :class="$style.tool" aria-label="絵文字を挿入" @click="insertEmoji($event, textarea)"><HataFeedIcon name="smile" :size="21" :stroke="1.9"/></button>
-				<button type="button" class="hfl-press" :class="$style.tool" aria-label="画像を添付" @click="attachFiles"><HataFeedIcon name="photoPlus" :size="21" :stroke="1.9"/></button>
-				<button type="button" class="hfl-press" :class="$style.tool" aria-label="プレビュー" title="プレビュー" :aria-pressed="preview" :data-on="preview" @click="preview = !preview"><HataFeedIcon name="eye" :size="20" :stroke="1.9"/></button>
+				<button type="button" class="hfl-press" :class="$style.tool" :aria-label="mDetailCopy.insertEmoji" @click="insertEmoji($event, textarea)"><HataFeedIcon name="smile" :size="21" :stroke="1.9"/></button>
+				<button type="button" class="hfl-press" :class="$style.tool" :aria-label="mDetailCopy.attachImage" @click="attachFiles"><HataFeedIcon name="photoPlus" :size="21" :stroke="1.9"/></button>
+				<button type="button" class="hfl-press" :class="$style.tool" :aria-label="mDetailCopy.preview" :title="mDetailCopy.preview" :aria-pressed="preview" :data-on="preview" @click="preview = !preview"><HataFeedIcon name="eye" :size="20" :stroke="1.9"/></button>
 				<span :class="$style.grow"></span>
-				<button type="submit" class="hfl-press" :class="$style.send" aria-label="送信" :disabled="!draft.trim() || sending" :data-on="!!draft.trim()"><HataFeedIcon name="up" :size="20" :stroke="2.4"/></button>
+				<button type="submit" class="hfl-press" :class="$style.send" :aria-label="mDetailCopy.send" :disabled="!draft.trim() || sending" :data-on="!!draft.trim()"><HataFeedIcon name="up" :size="20" :stroke="2.4"/></button>
 			</div>
 		</div>
 	</form>
@@ -87,6 +87,9 @@ import { useGrowingTextarea } from '@/utility/use-growing-textarea.js';
 import { useHataFeedIssue } from '@/utility/use-hatafeed-issue.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
+import I18n from '@/components/global/I18n.vue';
+const mDetailCopy = i18n.ts._hata._hatafeed._issueDetailMobile;
+const mDetailCopyX = i18n.tsx._hata._hatafeed._issueDetailMobile;
 
 const props = defineProps<{ issueId: string | null; isStaff: boolean }>();
 const emit = defineEmits<{ changed: []; deleted: []; admin: [id: string]; number: [number: number | null] }>();
@@ -141,14 +144,14 @@ function openMenu(event: MouseEvent): void {
 	if (canManage.value) {
 		items.push(
 			{ type: 'divider' },
-			{ type: 'parent', text: '状態', icon: 'ti ti-progress', children: editableStatusKeys.map(status => ({ text: statusLabel[status], active: issue.value?.status === status, action: () => { void changeStatus(status); } })) },
-			{ type: 'parent', text: '優先度', icon: 'ti ti-flag', children: (['low', 'normal', 'high'] as const).map(key => ({ text: priorityLabel[key], active: (issue.value?.priority ?? 'normal') === key, action: () => { void changePriority(key); } })) },
-			{ text: issue.value.pinned ? '固定を外す' : '固定', icon: 'ti ti-pin', action: () => { void togglePin(); } },
-			{ text: issue.value.closed ? '受付を再開' : '受付を終了', icon: 'ti ti-lock', action: () => { void toggleClose(); } },
+			{ type: 'parent', text: mDetailCopy.status, icon: 'ti ti-progress', children: editableStatusKeys.map(status => ({ text: statusLabel[status], active: issue.value?.status === status, action: () => { void changeStatus(status); } })) },
+			{ type: 'parent', text: mDetailCopy.priority, icon: 'ti ti-flag', children: (['low', 'normal', 'high'] as const).map(key => ({ text: priorityLabel[key], active: (issue.value?.priority ?? 'normal') === key, action: () => { void changePriority(key); } })) },
+			{ text: issue.value.pinned ? mDetailCopy.unpin : mDetailCopy.pinned, icon: 'ti ti-pin', action: () => { void togglePin(); } },
+			{ text: issue.value.closed ? mDetailCopy.reopen : mDetailCopy.closeIssue, icon: 'ti ti-lock', action: () => { void toggleClose(); } },
 		);
 	}
-	if (canAssign.value && !isModeratorUser($i?.id)) items.push({ text: '担当する', icon: 'ti ti-shield-check', action: () => { void grant($i?.id ?? null); } });
-	if (props.isStaff) items.push({ type: 'divider' }, { text: '管理画面で開く', icon: 'ti ti-adjustments', action: () => { if (issue.value) emit('admin', issue.value.id); } });
+	if (canAssign.value && !isModeratorUser($i?.id)) items.push({ text: mDetailCopy.assignMe, icon: 'ti ti-shield-check', action: () => { void grant($i?.id ?? null); } });
+	if (props.isStaff) items.push({ type: 'divider' }, { text: mDetailCopy.openAdminScreen, icon: 'ti ti-adjustments', action: () => { if (issue.value) emit('admin', issue.value.id); } });
 	popupMenu(items, event.currentTarget as HTMLElement);
 }
 

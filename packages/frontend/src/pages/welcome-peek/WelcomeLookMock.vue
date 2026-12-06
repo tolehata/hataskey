@@ -17,8 +17,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template #top>
 				<div :class="$style.themes" :data-open="settingsOpen" :inert="!settingsOpen">
 					<div :class="$style.themesInner">
-						<div :class="$style.themeRow" :data-mobile="mobile" role="group" :aria-label="lang === 'en' ? 'Theme' : 'テーマ'">
-							<strong>{{ lang === 'en' ? 'Theme' : 'テーマ' }}</strong>
+						<div :class="$style.themeRow" :data-mobile="mobile" role="group" :aria-label="lang === 'en' ? 'Theme' : mockCopy.theme">
+							<strong>{{ lang === 'en' ? 'Theme' : mockCopy.theme }}</strong>
 							<button v-for="theme in themes" :key="theme.id" type="button" :class="$style.themeChip" :aria-pressed="theme.on" @click="pick(theme.index)"><span :class="$style.themeSwatch" :style="{ background: theme.swatch }"></span>{{ theme.name }}</button>
 						</div>
 					</div>
@@ -79,10 +79,12 @@ import HatadyLookHome from '@/components/hatady/HatadyLookHome.vue';
 import HatadyLookFeedColumn from '@/components/hatady/HatadyLookFeedColumn.vue';
 import HataFeedLookHome from '@/components/hatafeed/HataFeedLookHome.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { fallbackHataLook, HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import { fallbackHataLook, HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookVars, isLightHataLook, hataLookLocalName } from '@/utility/hata-look.js';
 import { activityKind } from '@/utility/hatady-home.js';
 import { htsDateKey, htsHataskApps, htsHataskeyApps, htsHome, htsHomeLayout } from '@/utility/hatask-tutorial-samples.js';
 import { welcomeHataFeed, welcomeHatady } from './welcome-look-samples.js';
+import { i18n } from '@/i18n.js';
+const mockCopy = i18n.ts._hata._welcome._lookMock;
 
 const props = withDefaults(defineProps<{
 	app: WelcomeAppId;
@@ -104,7 +106,7 @@ const MOBILE_MIN = 360;
 const NARROW = 700;
 // 見本で選べるテーマ（今のテーマ utility/hata-look.ts のうち、明るいもの・暗いものを3つずつ）
 const SAMPLE_LOOKS: readonly HataLookTheme[] = ['day', 'night', 'sakura', 'koke', 'latte', 'soda'];
-const SCOPE_OPTIONS = [{ value: 'mine', label: '自分の記録' }, { value: 'recent', label: 'みんな' }, { value: 'following', label: 'フォロー' }] as const;
+const SCOPE_OPTIONS = [{ value: 'mine', label: mockCopy.myRecords }, { value: 'recent', label: mockCopy.everyone }, { value: 'following', label: mockCopy.following }] as const;
 
 const frameEl = shallowRef<HTMLElement | null>(null);
 const size = reactive({ width: 0, height: 0 });
@@ -129,7 +131,7 @@ function pick(index: number): void { themeIndex.value = index; }
 
 const look = computed<HataLookTheme>(() => themeIndex.value == null ? fallbackHataLook(props.dark) : SAMPLE_LOOKS[themeIndex.value]);
 const light = computed(() => isLightHataLook(look.value));
-const themes = computed(() => SAMPLE_LOOKS.map((id, index) => ({ id, index, name: HATA_LOOK_NAMES[id][props.lang === 'en' ? 'en' : 'ja'], on: id === look.value, swatch: `linear-gradient(135deg, ${HATA_LOOK_TOKENS[id].bg} 0 50%, ${HATA_LOOK_TOKENS[id].accent} 50% 100%)` })));
+const themes = computed(() => SAMPLE_LOOKS.map((id, index) => ({ id, index, name: props.lang === 'en' ? HATA_LOOK_NAMES[id].en : hataLookLocalName(id), on: id === look.value, swatch: `linear-gradient(135deg, ${HATA_LOOK_TOKENS[id].bg} 0 50%, ${HATA_LOOK_TOKENS[id].accent} 50% 100%)` })));
 
 const mobile = computed(() => size.width > 0 && size.width < NARROW);
 const layout = computed(() => mobile.value ? 'mobile' as const : 'desktop' as const);

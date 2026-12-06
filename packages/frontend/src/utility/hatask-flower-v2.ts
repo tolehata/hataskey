@@ -5,6 +5,9 @@
 
 import type { HataskGrowingFlower } from '@/utility/hatask-flower-growth.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const dropCopy = i18n.ts._hata._hatask._dropReward;
+const dropCopyX = i18n.tsx._hata._hatask._dropReward;
 
 export type HataskFlowerSeason = 'spring' | 'summer' | 'autumn' | 'winter';
 export type HataskDropCounts = { todo: number; hatady: number; login: number };
@@ -129,16 +132,16 @@ export function renameHataskFlower(flowerId: string, nickname: string): Promise<
 }
 
 export function hataskDropRewardMessage(reward: HataskDropReward, rules?: HataskFlowerState['rules']): string {
-	if (reward.granted) return 'しずくが1つたまりました';
+	if (reward.granted) return dropCopy.granted;
 	switch (reward.why) {
-		case 'young': return `つくってから${rules?.todoMinAgeMinutes ?? 30}分後から対象${reward.left ? ` · あと${reward.left}分` : ''}`;
-		case 'short': return '短すぎるToDoは対象外';
-		case 'dup': return '同じ内容はきょう1回まで';
-		case 'rewarded': return 'このToDoは受けとり済み';
-		case 'cap': return 'きょう届く分は受けとり済み · 00:00にリセット';
-		case 'gap': return `続けての記録は${Math.ceil((rules?.hatadyGapSeconds ?? 60) / 60)}分あけると対象`;
+		case 'young': return dropCopyX.young({ p: rules?.todoMinAgeMinutes ?? 30, p2: reward.left ? dropCopyX.minutesLeft({ left: reward.left }) : '' });
+		case 'short': return dropCopy.short;
+		case 'dup': return dropCopy.dup;
+		case 'rewarded': return dropCopy.rewarded;
+		case 'cap': return dropCopy.cap;
+		case 'gap': return dropCopyX.gap({ p: Math.ceil((rules?.hatadyGapSeconds ?? 60) / 60) });
 		case 'store':
-		case 'full': return 'じょうろがいっぱいです';
-		default: return 'このToDoはしずくの対象外です';
+		case 'full': return dropCopy.full;
+		default: return dropCopy.notEligible;
 	}
 }

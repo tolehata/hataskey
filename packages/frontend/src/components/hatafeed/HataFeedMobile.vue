@@ -9,22 +9,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div class="hatafeed-look-scope" :class="$style.mobile">
 	<Teleport v-if="headerHost" :to="headerHost">
 		<!-- 旗鯖fork(2026-11-25 利用者の指示): 通知のベルと紛らわしいので「!」にする -->
-		<button v-if="actions.length && !actionOpen" type="button" :class="$style.alert" aria-label="アクションが必要です" title="アクションが必要です" @click="actionOpen = true"><HataFeedIcon name="alertCircle" :size="22" :stroke="2.2"/></button>
+		<button v-if="actions.length && !actionOpen" type="button" :class="$style.alert" :aria-label="mobileCopy.actionNeeded" :title="mobileCopy.actionNeeded" @click="actionOpen = true"><HataFeedIcon name="alertCircle" :size="22" :stroke="2.2"/></button>
 	</Teleport>
 	<Teleport v-if="caseHost" :to="caseHost">
 		<div class="hatafeed-look-scope" :data-feed-action="actions.length && actionOpen ? 'open' : undefined">
-			<div role="tablist" aria-label="HataFeedの表示" :class="$style.tabs">
+			<div role="tablist" :aria-label="mobileCopy.hatafeedView" :class="$style.tabs">
 				<span :class="$style.pill" :data-tab="tab" aria-hidden="true"></span>
 				<button v-for="item in TABS" :key="item.id" type="button" role="tab" :class="$style.tab" :aria-selected="tab === item.id" @click="selectTab(item.id)">
 					<!-- 選んだタブはアイコンが弾んで名前が入る（キャンバスの hf-tab-icon / hg-word-in） -->
 					<template v-if="tab === item.id"><span :class="$style.tabIcon"><HataFeedIcon :name="item.icon" :size="19" :stroke="2.1"/></span><span :class="$style.tabWord">{{ item.label }}</span></template>
-					<template v-else><HataFeedIcon :name="item.icon" :size="19" :stroke="2"/><span>{{ item.label }}</span><span v-if="item.id === 'emoji' && isStaff && pendingCount > 0" role="img" aria-label="確認待ちあり" :class="$style.tabDot"></span></template>
+					<template v-else><HataFeedIcon :name="item.icon" :size="19" :stroke="2"/><span>{{ item.label }}</span><span v-if="item.id === 'emoji' && isStaff && pendingCount > 0" role="img" :aria-label="mobileCopy.awaitingReview" :class="$style.tabDot"></span></template>
 				</button>
 			</div>
 			<div v-if="actions.length" :class="$style.fold" :data-open="actionOpen">
 				<div :class="$style.foldInner">
-					<div role="region" aria-label="アクションが必要です" :aria-hidden="!actionOpen" :inert="!actionOpen" :class="$style.region">
-						<div :class="$style.regionHead"><HataFeedIcon name="alertTriangle" :size="18" :stroke="2.2"/><b>アクションが必要です</b><button type="button" class="hfl-press" aria-label="折りたたむ" @click="actionOpen = false"><HataFeedIcon name="chevronUp" :size="18" :stroke="2.2"/></button></div>
+					<div role="region" :aria-label="mobileCopy.actionNeeded" :aria-hidden="!actionOpen" :inert="!actionOpen" :class="$style.region">
+						<div :class="$style.regionHead"><HataFeedIcon name="alertTriangle" :size="18" :stroke="2.2"/><b>{{ mobileCopy.actionNeeded }}</b><button type="button" class="hfl-press" :aria-label="mobileCopy.collapse" @click="actionOpen = false"><HataFeedIcon name="chevronUp" :size="18" :stroke="2.2"/></button></div>
 						<div :class="$style.regionList">
 							<div v-for="item in actions" :key="item.key" :class="$style.action">
 								<span :class="$style.actionMark"><img v-if="item.imageUrl" :src="item.imageUrl" alt=""><HataFeedIcon v-else :name="item.icon" :size="18" :stroke="2"/></span>
@@ -49,27 +49,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 		/>
 	</div>
 
-	<HataFeedSlidePanel :open="panel === 'roadmap'" label="ロードマップ" title="ロードマップ" :to="overlay" @close="emit('panel', null)">
-		<template v-if="canAddRoadmap" #actions><button type="button" class="hfl-press" :class="$style.headButton" aria-label="予定を追加" @click="emit('addRoadmap')"><HataFeedIcon name="plus" :size="20" :stroke="2.2"/></button></template>
+	<HataFeedSlidePanel :open="panel === 'roadmap'" :label="mobileCopy.roadmap" :title="mobileCopy.roadmap" :to="overlay" @close="emit('panel', null)">
+		<template v-if="canAddRoadmap" #actions><button type="button" class="hfl-press" :class="$style.headButton" :aria-label="mobileCopy.addPlan" @click="emit('addRoadmap')"><HataFeedIcon name="plus" :size="20" :stroke="2.2"/></button></template>
 		<HataFeedLookRoadmap ref="roadmapView" plain :projectId="projectId" :active="active" :canAdd="false" @issue="emit('issue', $event)"/>
 	</HataFeedSlidePanel>
-	<HataFeedSlidePanel :open="panel === 'beta'" label="ベータ機能" title="ベータ機能" :to="overlay" @close="emit('panel', null)">
+	<HataFeedSlidePanel :open="panel === 'beta'" :label="mobileCopy.betaFeatures" :title="mobileCopy.betaFeatures" :to="overlay" @close="emit('panel', null)">
 		<HataFeedLookBeta plain @open="emit('openBeta', $event)" @feedback="emit('create', 'issue')"/>
 	</HataFeedSlidePanel>
 	<!-- 絵文字の審査（キャンバス HataFeedEmojiAdminMobile）。モデレーターだけ -->
-	<HataFeedSlidePanel :open="panel === 'review'" label="絵文字の審査" title="絵文字の審査" bare :to="overlay" @close="emit('panel', null)">
+	<HataFeedSlidePanel :open="panel === 'review'" :label="mobileCopy.emojiReview" :title="mobileCopy.emojiReview" bare :to="overlay" @close="emit('panel', null)">
 		<HataFeedEmojiReviewPanel :kind="reviewKind" :focus="reviewFocus" :overlay="overlay" @close="emit('panel', null)" @kind="emit('reviewKind', $event)" @changed="emit('emojiChanged')"/>
 	</HataFeedSlidePanel>
 	<!-- カスタム絵文字ポータル（キャンバス HataFeedEmojiManageMobile）。カスタム絵文字の管理の権限がある人だけ -->
-	<HataFeedSlidePanel :open="panel === 'portal'" label="カスタム絵文字ポータル" title="カスタム絵文字ポータル" bare :to="overlay" @close="emit('panel', null)">
+	<HataFeedSlidePanel :open="panel === 'portal'" :label="mobileCopy.customEmojiPortal" :title="mobileCopy.customEmojiPortal" bare :to="overlay" @close="emit('panel', null)">
 		<HataFeedEmojiPortalPanel ref="portalView" :overlay="overlay" @close="emit('panel', null)" @add="emit('create', 'emoji')" @importRemote="emit('importRemote', $event)" @changed="emit('changed')"/>
 	</HataFeedSlidePanel>
-	<HataFeedSlidePanel :open="issueId != null" label="イシューの中身" :title="detailNumber != null ? `#${detailNumber}` : ''" latin :to="overlay" @close="emit('closeIssue')" @closed="onDetailClosed">
-		<template #actions><button type="button" class="hfl-press" :class="$style.headButton" aria-label="その他の操作" @click="detailView?.openMenu($event)"><HataFeedIcon name="dots" :size="20" :stroke="2.4"/></button></template>
+	<HataFeedSlidePanel :open="issueId != null" :label="mobileCopy.issueContents" :title="detailNumber != null ? `#${detailNumber}` : ''" latin :to="overlay" @close="emit('closeIssue')" @closed="onDetailClosed">
+		<template #actions><button type="button" class="hfl-press" :class="$style.headButton" :aria-label="mobileCopy.moreActions" @click="detailView?.openMenu($event)"><HataFeedIcon name="dots" :size="20" :stroke="2.4"/></button></template>
 		<HataFeedMobileIssueDetail ref="detailView" :issueId="shownIssueId" :isStaff="isStaff" @changed="onIssueChanged" @deleted="emit('closeIssue')" @number="detailNumber = $event" @admin="emit('openManage', $event)"/>
 	</HataFeedSlidePanel>
 	<!-- イシューの管理（モデレーター）。詳細の上にも重なるので、最後に置く -->
-	<HataFeedSlidePanel :open="manageOpen" label="イシューの管理" title="" bare :to="overlay" @close="emit('closeManage')">
+	<HataFeedSlidePanel :open="manageOpen" :label="mobileCopy.manageIssues" title="" bare :to="overlay" @close="emit('closeManage')">
 		<HataFeedIssueAdminMobile :projectId="projectId" :active="active" :issueId="manageIssueId" :overlay="overlay" @close="emit('closeManage')" @openIssue="openFromManage" @changed="onIssueChanged" @projectsChanged="emit('projectsChanged')"/>
 	</HataFeedSlidePanel>
 </div>
@@ -99,13 +99,15 @@ import { buildHataFeedTodo, emojiTrail, issueTrail, loadHataFeedHome, mobileHata
 import { emojiReviewSince } from '@/utility/hatafeed-emoji-review.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+const mobileCopy = i18n.ts._hata._hatafeed._mobile;
 
 export type HataFeedMobileTab = 'issues' | 'emoji';
 export type HataFeedMobilePanel = 'roadmap' | 'beta' | 'review' | 'portal';
 
 const TABS: readonly { id: HataFeedMobileTab; label: string; icon: HataFeedIconName }[] = [
-	{ id: 'issues', label: 'イシュー', icon: 'issue' },
-	{ id: 'emoji', label: '絵文字', icon: 'smile' },
+	{ id: 'issues', label: mobileCopy.issues, icon: 'issue' },
+	{ id: 'emoji', label: mobileCopy.emoji, icon: 'smile' },
 ];
 
 const props = withDefaults(defineProps<{

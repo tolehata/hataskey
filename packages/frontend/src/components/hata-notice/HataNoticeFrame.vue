@@ -29,6 +29,7 @@ import { hataLookVars } from '@/utility/hata-look.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import { HATA_NOTICE_MOTION, hataNoticeReducedMotion } from '@/utility/hata-notice.js';
 import './hata-notice.css';
+import { i18n } from '@/i18n.js';
 
 const props = withDefaults(defineProps<{
 	layout: 'dialog' | 'sheet';
@@ -36,7 +37,7 @@ const props = withDefaults(defineProps<{
 	theme: HataLookTheme;
 	width?: number;
 	closeLabel?: string;
-}>(), { width: 460, closeLabel: '閉じる（あとで）' });
+}>(), { width: 460, closeLabel: i18n.ts._hata._hatask._misc.closeLater });
 
 const emit = defineEmits<{
 	(ev: 'dismiss'): void;

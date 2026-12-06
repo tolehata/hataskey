@@ -5,51 +5,51 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.grid">
-	<section class="hfl-rise" :class="$style.list" aria-label="変更の申請の一覧">
-		<HataFeedEmojiReviewChips :class="$style.chips" :modelValue="state.chgFilter" :items="filters" label="状態" counts @update:modelValue="state.setChgFilter($event)"/>
+	<section class="hfl-rise" :class="$style.list" :aria-label="reviewChgCopy.changeRequests">
+		<HataFeedEmojiReviewChips :class="$style.chips" :modelValue="state.chgFilter" :items="filters" :label="reviewChgCopy.status" counts @update:modelValue="state.setChgFilter($event)"/>
 		<div class="hfl-scroll" :class="$style.rows" :aria-busy="state.chgClosedLoading">
-			<p v-if="state.chgClosedFailed" role="alert" :class="$style.empty">読み込めませんでした</p>
-			<p v-else-if="state.ready && !state.chgList.length && !state.chgClosedLoading" :class="$style.empty">ありません</p>
+			<p v-if="state.chgClosedFailed" role="alert" :class="$style.empty">{{ reviewChgCopy.couldNotLoad }}</p>
+			<p v-else-if="state.ready && !state.chgList.length && !state.chgClosedLoading" :class="$style.empty">{{ reviewChgCopy.none }}</p>
 			<button v-for="change in state.chgList" :key="change.id" type="button" class="hfl-press hfl-row" :class="$style.row" :aria-current="current?.id === change.id ? 'true' : undefined" :data-on="current?.id === change.id" @click="state.selectChg(change.id)">
 				<span :class="$style.pair"><img :src="change.previousImageUrl" alt="" loading="lazy"><HataFeedIcon name="arrowRight" :size="13" :stroke="2.2"/><img v-if="change.kind === 'updateImage' && change.imageUrl" :src="change.imageUrl" alt="" loading="lazy"><span v-else :class="$style.gone"><HataFeedIcon name="trash" :size="14" :stroke="2"/></span></span>
 				<span :class="$style.rowText"><span class="hfl-ell" :class="$style.name">:{{ change.name }}:</span><span class="hfl-ell" :class="$style.meta">{{ EMOJI_REVIEW_LOG_KIND[change.kind].label }} ・ <MkUserName v-if="change.requestedBy" :user="change.requestedBy"/> ・ <MkTime :time="change.createdAt" mode="relative"/></span></span>
 				<HataFeedEmojiReviewPill iconOnly :tone="change.status" :label="EMOJI_REVIEW_STATUS[change.status].label" :icon="EMOJI_REVIEW_STATUS[change.status].icon"/>
 			</button>
-			<button v-if="state.chgClosedFilter && state.chgClosedHasMore" type="button" class="hfl-press" :class="$style.more" :disabled="state.chgClosedLoading" @click="state.loadChgClosed(true)"><HataFeedIcon name="down" :size="16" :stroke="2.2"/>さらに表示</button>
+			<button v-if="state.chgClosedFilter && state.chgClosedHasMore" type="button" class="hfl-press" :class="$style.more" :disabled="state.chgClosedLoading" @click="state.loadChgClosed(true)"><HataFeedIcon name="down" :size="16" :stroke="2.2"/>{{ reviewChgCopy.showMore }}</button>
 		</div>
 	</section>
 
-	<section class="hfl-rise" :class="$style.detail" :style="{ animationDelay: '.05s' }" aria-label="変更の申請の確認">
-		<div v-if="!current" :class="$style.wait">{{ state.ready ? '確認待ちはありません' : '読み込み中' }}</div>
+	<section class="hfl-rise" :class="$style.detail" :style="{ animationDelay: '.05s' }" :aria-label="reviewChgCopy.reviewChangeRequest">
+		<div v-if="!current" :class="$style.wait">{{ state.ready ? reviewChgCopy.nothingWaiting : reviewChgCopy.loading }}</div>
 		<template v-else>
 			<div :class="$style.head"><span :class="$style.mark"><HataFeedIcon :name="current.kind === 'updateImage' ? 'photo' : 'trash'" :size="18" :stroke="1.9"/></span><h2 class="hfl-ell">:{{ current.name }}:</h2><HataFeedEmojiReviewPill :tone="current.status" :label="EMOJI_REVIEW_STATUS[current.status].label" :icon="EMOJI_REVIEW_STATUS[current.status].icon"/></div>
 			<div class="hfl-scroll" :class="$style.body">
 				<div :class="$style.column">
 					<div :class="$style.images">
-						<div><span>現在</span><HataFeedEmojiPair :url="current.previousImageUrl" :alt="`現在の :${current.name}:`" :height="88" :image="48" :radius="14"/></div>
+						<div><span>{{ reviewChgCopy.current }}</span><HataFeedEmojiPair :url="current.previousImageUrl" :alt="reviewChgCopyX.currentAlt({ name: current.name })" :height="88" :image="48" :radius="14"/></div>
 						<HataFeedIcon :class="$style.arrow" name="arrowRight" :size="20" :stroke="2"/>
-						<div><span>{{ current.kind === 'updateImage' ? '新しい画像' : '承認後' }}</span><HataFeedEmojiPair v-if="current.kind === 'updateImage'" :url="current.imageUrl" :alt="`新しい :${current.name}:`" :height="84" :image="48" :radius="14" strong/><span v-else :class="$style.removed"><HataFeedIcon name="trash" :size="24" :stroke="1.8" role="img" aria-hidden="false" aria-label="削除"/></span></div>
+						<div><span>{{ current.kind === 'updateImage' ? reviewChgCopy.newImage : reviewChgCopy.afterApproval }}</span><HataFeedEmojiPair v-if="current.kind === 'updateImage'" :url="current.imageUrl" :alt="reviewChgCopyX.newAlt({ name: current.name })" :height="84" :image="48" :radius="14" strong/><span v-else :class="$style.removed"><HataFeedIcon name="trash" :size="24" :stroke="1.8" role="img" aria-hidden="false" :aria-label="reviewChgCopy.deleted"/></span></div>
 					</div>
 					<div :class="$style.notice" :data-warn="current.kind === 'withdraw' || undefined"><HataFeedIcon :name="current.kind === 'withdraw' ? 'alertCircle' : 'refresh'" :size="18" :stroke="2"/><span><span v-for="line in emojiChangeLines(current.kind)" :key="line">{{ line }}</span></span></div>
 					<div :class="$style.card">
 						<div><HfAvatar :user="current.requestedBy" :size="26"/><b class="hfl-ell" :class="$style.flex"><MkUserName v-if="current.requestedBy" :user="current.requestedBy"/></b><span :class="$style.ago"><MkTime :time="current.createdAt" mode="relative"/></span></div>
 						<div><HataFeedIcon :class="$style.muted" name="reply" :size="17" :stroke="2"/><span :class="$style.flex">{{ current.reason }}</span></div>
-						<div v-if="current.kind === 'updateImage'"><HataFeedIcon :class="$style.muted" name="document" :size="17" :stroke="2"/><span :class="$style.flex">{{ current.license || '出典の記載なし' }}</span></div>
-						<div><HataFeedIcon :class="$style.muted" name="shield" :size="17" :stroke="2"/><span :class="$style.flex">{{ current.kind === 'withdraw' ? '取り下げには不要' : emojiTermsText(current, true) }}</span><a v-if="terms" :href="terms" target="_blank" rel="noopener noreferrer" aria-label="利用規約を開く" :class="$style.link"><HataFeedIcon name="external" :size="16" :stroke="2"/></a></div>
+						<div v-if="current.kind === 'updateImage'"><HataFeedIcon :class="$style.muted" name="document" :size="17" :stroke="2"/><span :class="$style.flex">{{ current.license || reviewChgCopy.noSourceGiven }}</span></div>
+						<div><HataFeedIcon :class="$style.muted" name="shield" :size="17" :stroke="2"/><span :class="$style.flex">{{ current.kind === 'withdraw' ? reviewChgCopy.notNeededForWithdraw : emojiTermsText(current, true) }}</span><a v-if="terms" :href="terms" target="_blank" rel="noopener noreferrer" :aria-label="reviewChgCopy.openTermsUse" :class="$style.link"><HataFeedIcon name="external" :size="16" :stroke="2"/></a></div>
 					</div>
 				</div>
 				<div :class="$style.column">
 					<template v-if="state.chgCanResolve">
-						<label :class="$style.reason">コメント<textarea v-model="comment" rows="3" maxlength="1024" placeholder="保留・リジェクトの理由" :disabled="state.chgBusy"></textarea></label>
-						<label :class="$style.ack" :data-on="state.chgAck"><input v-model="ack" type="checkbox" :disabled="state.chgBusy">{{ current.kind === 'updateImage' ? '新しい画像と利用条件を確認' : '削除されることを確認' }}</label>
+						<label :class="$style.reason">{{ reviewChgCopy.comment }}<textarea v-model="comment" rows="3" maxlength="1024" :placeholder="reviewChgCopy.commentPlaceholder" :disabled="state.chgBusy"></textarea></label>
+						<label :class="$style.ack" :data-on="state.chgAck"><input v-model="ack" type="checkbox" :disabled="state.chgBusy">{{ current.kind === 'updateImage' ? reviewChgCopy.checkNewImage : reviewChgCopy.checkDeleted }}</label>
 						<div :class="$style.actions">
-							<button type="button" class="hfl-press" :class="$style.second" :disabled="state.chgBusy" @click="state.resolveChg('held')"><HataFeedIcon name="pause" :size="16" :stroke="2"/>保留</button>
-							<button type="button" class="hfl-press" :class="$style.second" :disabled="state.chgBusy" @click="state.resolveChg('rejected')"><HataFeedIcon name="ban" :size="16" :stroke="2"/>リジェクト</button>
-							<button type="button" class="hfl-press" :class="$style.primary" :disabled="!state.chgAck || state.chgBusy" @click="state.resolveChg('approved')"><HataFeedIcon name="check" :size="17" :stroke="2.4"/>承認</button>
+							<button type="button" class="hfl-press" :class="$style.second" :disabled="state.chgBusy" @click="state.resolveChg('held')"><HataFeedIcon name="pause" :size="16" :stroke="2"/>{{ reviewChgCopy.hold }}</button>
+							<button type="button" class="hfl-press" :class="$style.second" :disabled="state.chgBusy" @click="state.resolveChg('rejected')"><HataFeedIcon name="ban" :size="16" :stroke="2"/>{{ reviewChgCopy.reject }}</button>
+							<button type="button" class="hfl-press" :class="$style.primary" :disabled="!state.chgAck || state.chgBusy" @click="state.resolveChg('approved')"><HataFeedIcon name="check" :size="17" :stroke="2.4"/>{{ reviewChgCopy.approve }}</button>
 						</div>
 					</template>
 					<p v-if="state.chgError" role="alert" :class="$style.error">{{ state.chgError }}</p>
-					<div :class="$style.history"><b><HataFeedIcon name="history" :size="15" :stroke="2"/>履歴</b><div v-for="(event, index) in current.events" :key="index"><b>{{ index === 0 ? '申請' : emojiReviewEventLabel(event.status) }}</b><span :class="$style.at">{{ formatEmojiTime(event.at) }}</span><p v-if="event.comment">{{ event.comment }}</p></div></div>
+					<div :class="$style.history"><b><HataFeedIcon name="history" :size="15" :stroke="2"/>{{ reviewChgCopy.history }}</b><div v-for="(event, index) in current.events" :key="index"><b>{{ index === 0 ? reviewChgCopy.requested : emojiReviewEventLabel(event.status) }}</b><span :class="$style.at">{{ formatEmojiTime(event.at) }}</span><p v-if="event.comment">{{ event.comment }}</p></div></div>
 				</div>
 			</div>
 		</template>
@@ -69,6 +69,9 @@ import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { EMOJI_REVIEW_FILTERS, EMOJI_REVIEW_LOG_KIND, EMOJI_REVIEW_STATUS, emojiChangeLines, emojiReviewEventLabel, safeReviewUrl } from '@/utility/hatafeed-emoji-review.js';
 import { formatEmojiTime } from '@/utility/hatafeed-emoji-format.js';
 import { emojiTermsText } from '@/utility/hatafeed-own-emoji.js';
+import { i18n } from '@/i18n.js';
+const reviewChgCopy = i18n.ts._hata._hatafeed._emojiReviewChange;
+const reviewChgCopyX = i18n.tsx._hata._hatafeed._emojiReviewChange;
 
 const props = defineProps<{ state: HataFeedEmojiReviewState }>();
 

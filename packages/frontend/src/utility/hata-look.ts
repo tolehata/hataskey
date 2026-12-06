@@ -12,6 +12,7 @@
 import { ref } from 'vue';
 import type { CSSProperties } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
 
 export const HATA_LOOK_THEMES = [
 	'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
@@ -102,18 +103,22 @@ export const HATA_LOOK_BLENDS: Partial<Record<HataLookTheme, { bgImage: string; 
 	},
 };
 
+function familyLabel(id: string): string {
+	return (i18n.ts._hata._look._families as Record<string, string>)[id] ?? id;
+}
+
 /** テーマを選ぶ画面の系統（キャンバスのテーマ一覧の並び）。 */
 export const HATA_LOOK_FAMILIES: readonly { id: string; label: string; themes: readonly HataLookTheme[] }[] = [
-	{ id: 'basic', label: '定番', themes: ['night', 'day'] },
-	{ id: 'wa', label: '和', themes: ['sumi', 'yuki', 'sakura', 'koke'] },
-	{ id: 'season', label: '季節', themes: ['noel', 'hinata'] },
-	{ id: 'coffee', label: 'コーヒー', themes: ['latte', 'espresso'] },
-	{ id: 'pop', label: 'ポップ', themes: ['soda', 'neon'] },
-	{ id: 'light', label: 'ライト', themes: ['paper', 'slate'] },
-	{ id: 'antique', label: 'アンティーク', themes: ['parchment', 'walnut'] },
-	{ id: 'aurora', label: 'オーロラ', themes: ['nebula', 'opal'] },
-	{ id: 'sprout', label: '芽吹き', themes: ['sprout', 'firefly'] },
-	{ id: 'hatakyu', label: 'ハタキュ', themes: ['rakugaki', 'yofukashi'] },
+	{ id: 'basic', get label() { return familyLabel('basic'); }, themes: ['night', 'day'] },
+	{ id: 'wa', get label() { return familyLabel('wa'); }, themes: ['sumi', 'yuki', 'sakura', 'koke'] },
+	{ id: 'season', get label() { return familyLabel('season'); }, themes: ['noel', 'hinata'] },
+	{ id: 'coffee', get label() { return familyLabel('coffee'); }, themes: ['latte', 'espresso'] },
+	{ id: 'pop', get label() { return familyLabel('pop'); }, themes: ['soda', 'neon'] },
+	{ id: 'light', get label() { return familyLabel('light'); }, themes: ['paper', 'slate'] },
+	{ id: 'antique', get label() { return familyLabel('antique'); }, themes: ['parchment', 'walnut'] },
+	{ id: 'aurora', get label() { return familyLabel('aurora'); }, themes: ['nebula', 'opal'] },
+	{ id: 'sprout', get label() { return familyLabel('sprout'); }, themes: ['sprout', 'firefly'] },
+	{ id: 'hatakyu', get label() { return familyLabel('hatakyu'); }, themes: ['rakugaki', 'yofukashi'] },
 ];
 
 export const HATA_LOOK_NAMES: Record<HataLookTheme, { en: string; ja: string }> = {
@@ -140,6 +145,16 @@ export const HATA_LOOK_NAMES: Record<HataLookTheme, { en: string; ja: string }> 
 	rakugaki: { en: 'Rakugaki', ja: 'らくがき' },
 	yofukashi: { en: 'Yofukashi', ja: 'よふかし' },
 };
+
+/** 表示言語でのテーマ名。英字名（HATA_LOOK_NAMES.en）は別に添えるので、同じになる言語では添え字を出さない。 */
+export function hataLookLocalName(theme: HataLookTheme): string {
+	return (i18n.ts._hata._look._names as Record<string, string | undefined>)[theme] ?? HATA_LOOK_NAMES[theme].ja;
+}
+
+/** 英字名と並べて出す意味があるか（英語表示では同じ名前が二度並ぶのを避ける）。 */
+export function hataLookShowsLocalName(theme: HataLookTheme): boolean {
+	return hataLookLocalName(theme) !== HATA_LOOK_NAMES[theme].en;
+}
 
 const LIGHT_THEMES: ReadonlySet<HataLookTheme> = new Set(['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout', 'rakugaki']);
 

@@ -6,7 +6,7 @@ import { createApp, h, nextTick, ref } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('@/components/MkNote.vue', () => ({ default: { props: ['note', 'mock', 'charmPreview'], template: '<article :data-note="JSON.stringify(note)" :data-mock="mock" :data-charm="JSON.stringify(charmPreview)"/>' } }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { _noteCharm: { sampleText: 'ノートのプレビュー' } } } }));
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { _noteCharm: { sampleText: 'ノートのプレビュー' } } } }))().i18n));
 import MkNoteCharmPreview from './MkNoteCharmPreview.vue';
 
 const cleanup: (() => void)[] = [];

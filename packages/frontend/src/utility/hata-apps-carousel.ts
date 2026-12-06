@@ -8,6 +8,9 @@
 // 値の正本はサーバー（backend/src/core/hatagoes-carousel.ts）。ここでは崩れた値で画面を壊さないように整えるだけ。
 
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const appsCarouselCopy = i18n.ts._hata._hatask._appsCarousel;
+const appsCarouselCopyX = i18n.tsx._hata._hatask._appsCarousel;
 
 export const HATA_APPS_CAROUSEL_APPS = [
 	'hatask.todo', 'hatask.cal', 'hatask.mood', 'hatask.meal', 'hatask.garden', 'hatask.recipe',
@@ -17,21 +20,21 @@ export type HataAppsCarouselApp = typeof HATA_APPS_CAROUSEL_APPS[number];
 
 /** 色合い（キャンバスの6色）。文字はどれも白で読める濃さ。 */
 export const HATA_APPS_CAROUSEL_COLORS = [
-	{ id: 'green', name: '緑', color: '#3F6B5C' },
-	{ id: 'purple', name: '紫', color: '#5A3B7A' },
-	{ id: 'red', name: '赤', color: '#7A3B4A' },
-	{ id: 'blue', name: '青', color: '#2E4E7A' },
-	{ id: 'brown', name: '茶', color: '#6F4A3A' },
-	{ id: 'ink', name: '墨', color: '#2A2A2D' },
+	{ id: 'green', name: appsCarouselCopy.green, color: '#3F6B5C' },
+	{ id: 'purple', name: appsCarouselCopy.purple, color: '#5A3B7A' },
+	{ id: 'red', name: appsCarouselCopy.red, color: '#7A3B4A' },
+	{ id: 'blue', name: appsCarouselCopy.blue, color: '#2E4E7A' },
+	{ id: 'brown', name: appsCarouselCopy.brown, color: '#6F4A3A' },
+	{ id: 'ink', name: appsCarouselCopy.ink, color: '#2A2A2D' },
 ] as const;
 export type HataAppsCarouselColor = typeof HATA_APPS_CAROUSEL_COLORS[number]['id'];
 
 /** 図形（キャンバスの4つ）。描き方は HatagoesAppsCarousel.vue。 */
 export const HATA_APPS_CAROUSEL_SHAPES = [
-	{ id: 'circle', name: '円' },
-	{ id: 'rounded', name: '角丸' },
-	{ id: 'triangle', name: '三角' },
-	{ id: 'wave', name: '波' },
+	{ id: 'circle', name: appsCarouselCopy.circle },
+	{ id: 'rounded', name: appsCarouselCopy.rounded },
+	{ id: 'triangle', name: appsCarouselCopy.triangle },
+	{ id: 'wave', name: appsCarouselCopy.wave },
 ] as const;
 export type HataAppsCarouselShape = typeof HATA_APPS_CAROUSEL_SHAPES[number]['id'];
 
@@ -110,16 +113,16 @@ export function hataAppsTextLines(text: string): string[] {
 export function newHataAppsSlide(existing: readonly { id: string }[]): HataAppsSlide {
 	let n = existing.length + 1;
 	while (existing.some(slide => slide.id === `app${n}`)) n++;
-	return { id: `app${n}`, app: 'hatask.todo', text: '今日やることを、ひとつずつ。', color: 'blue', shape: 'wave' };
+	return { id: `app${n}`, app: 'hatask.todo', text: appsCarouselCopy.defaultText, color: 'blue', shape: 'wave' };
 }
 
 /** 保存の前に確かめる（サーバーと同じ決まり）。問題が無ければ null。 */
 export function hataAppsExtrasProblem(extras: HataAppsExtras): string | null {
-	if (extras.apps.length > HATA_APPS_CAROUSEL_MAX) return `スライドは${HATA_APPS_CAROUSEL_MAX}枚までです。`;
-	if (extras.apps.some(slide => slide.text.trim() === '')) return '紹介文が空のスライドがあります。';
-	if (extras.support.community.length > HATA_SUPPORT_COMMUNITY_MAX) return `コミュニティは${HATA_SUPPORT_COMMUNITY_MAX}つまでです。`;
-	if (extras.support.community.some(link => link.label.trim() === '')) return 'コミュニティの名前が空です。';
-	if (extras.support.community.some(link => !safeHataCommunityUrl(link.url.trim()))) return 'コミュニティのアドレスは http(s) で始まるものにしてください。';
+	if (extras.apps.length > HATA_APPS_CAROUSEL_MAX) return appsCarouselCopyX.tooManySlides({ HATA_APPS_CAROUSEL_MAX });
+	if (extras.apps.some(slide => slide.text.trim() === '')) return appsCarouselCopy.emptySlideText;
+	if (extras.support.community.length > HATA_SUPPORT_COMMUNITY_MAX) return appsCarouselCopyX.tooManyCommunities({ HATA_SUPPORT_COMMUNITY_MAX });
+	if (extras.support.community.some(link => link.label.trim() === '')) return appsCarouselCopy.emptyCommunityName;
+	if (extras.support.community.some(link => !safeHataCommunityUrl(link.url.trim()))) return appsCarouselCopy.invalidCommunityUrl;
 	return null;
 }
 

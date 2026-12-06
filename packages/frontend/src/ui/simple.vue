@@ -241,7 +241,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 											<i class="ti ti-planet"></i>
 											<span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :class="$style.topTabLabel">{{ copy.externalLocal }}</span>
 										</button>
-										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" aria-label="CTL（コンカレント）" @click="playSimpleNavMotion($event, 'timeline:concrnt'); switchTab('ctl')">
+										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-label="i18n.ts._hata._concrnt.ctlLabel" @click="playSimpleNavMotion($event, 'timeline:concrnt'); switchTab('ctl')">
 											<i class="concrnt-icon" aria-hidden="true"></i><span v-if="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :class="$style.topTabLabel">CTL</span>
 										</button>
 										<div :class="$style.topTabDivider"></div>
@@ -1112,7 +1112,7 @@ const sidebarOrder = computed(() => normalizeHatagoesSidebar(prefer.r['simpleUi.
 ensureHataSideStudioInitialized(sidebarOrder.value);
 const studioProfile = computed(() => getActiveHataSideProfile(hataSideStudioStore.value));
 const studioPostButtonIcon = computed(() => studioProfile.value.postButton.icon === 'paw' ? 'ti ti-paw' : 'ti ti-pencil');
-const composeLabel = computed(() => !isPageView.value && !deckActive.value ? isConcrntTab.value ? 'コンカレントに投稿' : isHatadyTab.value ? copy.record : copy.note : copy.note);
+const composeLabel = computed(() => !isPageView.value && !deckActive.value ? isConcrntTab.value ? i18n.ts._hata._concrnt._timeline.post : isHatadyTab.value ? copy.record : copy.note : copy.note);
 const composeIcon = computed(() => !isPageView.value && !deckActive.value ? isConcrntTab.value ? 'concrnt-icon' : isHatadyTab.value ? 'ti ti-book-2' : studioPostButtonIcon.value : studioPostButtonIcon.value);
 const hatadyTimeline = ref<InstanceType<typeof MkHatadyTimeline> | null>(null);
 // 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUI*): Hatady のタブの絞り込み（範囲・種類・期間）。タブのピルの下の2段目と一覧が同じものを見る

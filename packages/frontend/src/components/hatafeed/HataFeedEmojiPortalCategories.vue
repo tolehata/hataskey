@@ -6,9 +6,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.categories">
-	<input v-if="searchable" v-model="query" class="hfp-in" :class="$style.search" :data-phone="phone || undefined" type="search" aria-label="カテゴリを探す" placeholder="カテゴリを探す" autocapitalize="none" spellcheck="false">
-	<HataFeedEmojiPortalList label="カテゴリ" :items="items" :selected="state.filter.category" :full="word !== ''" :phone="phone" @select="state.setFilter({ category: $event })"/>
-	<p v-if="word !== '' && items.length <= 1" role="status" :class="$style.none">見つかりませんでした</p>
+	<input v-if="searchable" v-model="query" class="hfp-in" :class="$style.search" :data-phone="phone || undefined" type="search" :aria-label="pCatCopy.findCategory" :placeholder="pCatCopy.findCategory" autocapitalize="none" spellcheck="false">
+	<HataFeedEmojiPortalList :label="pCatCopy.categories" :items="items" :selected="state.filter.category" :full="word !== ''" :phone="phone" @select="state.setFilter({ category: $event })"/>
+	<p v-if="word !== '' && items.length <= 1" role="status" :class="$style.none">{{ pCatCopy.nothingFound }}</p>
 </div>
 </template>
 
@@ -18,6 +18,8 @@ import '@/components/hatafeed/hatafeed-emoji-portal.css';
 import type { HataFeedEmojiPortalState } from '@/utility/use-hatafeed-emoji-portal.js';
 import HataFeedEmojiPortalList from '@/components/hatafeed/HataFeedEmojiPortalList.vue';
 import { PORTAL_LIST_SHOW } from '@/utility/hatafeed-emoji-portal.js';
+import { i18n } from '@/i18n.js';
+const pCatCopy = i18n.ts._hata._hatafeed._portalCategories;
 
 const props = withDefaults(defineProps<{ state: HataFeedEmojiPortalState; phone?: boolean }>(), { phone: false });
 

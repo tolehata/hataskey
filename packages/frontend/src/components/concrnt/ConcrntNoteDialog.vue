@@ -7,14 +7,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <MkModal ref="modal" :preferType="'dialog'" @click="close()" @closed="emit('closed')" @esc="close()">
-	<div :class="['_popup', $style.root]" role="dialog" aria-label="コンカレントの投稿" @click.stop>
+	<div :class="['_popup', $style.root]" role="dialog" :aria-label="noteDialogCopy.title" @click.stop>
 		<header :class="$style.header">
-			<i class="concrnt-icon" aria-hidden="true"></i><span>投稿</span>
-			<button class="_button" :class="$style.close" aria-label="閉じる" @click="close()"><i class="ti ti-x"></i></button>
+			<i class="concrnt-icon" aria-hidden="true"></i><span>{{ noteDialogCopy.heading }}</span>
+			<button class="_button" :class="$style.close" :aria-label="noteDialogCopy.close" @click="close()"><i class="ti ti-x"></i></button>
 		</header>
 		<div :class="$style.body">
 			<MkLoading v-if="loading"/>
-			<p v-else-if="failed" :class="$style.state" role="alert">投稿を取得できませんでした。削除されたか、閲覧できない投稿です。</p>
+			<p v-else-if="failed" :class="$style.state" role="alert">{{ noteDialogCopy.failed }}</p>
 			<template v-else-if="message">
 				<div v-if="parent" :class="$style.parent">
 					<ConcrntNote :message="parent" :visualMode="'hataskey-deck'" @update="parent = $event"/>
@@ -32,6 +32,8 @@ import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import MkModal from '@/components/MkModal.vue';
 import ConcrntNote from '@/components/concrnt/ConcrntNote.vue';
 import { fetchConcrntMessage } from '@/utility/concrnt/message-cache.js';
+import { i18n } from '@/i18n.js';
+const noteDialogCopy = i18n.ts._hata._concrnt._noteDialog;
 
 const props = defineProps<{ uri: string }>();
 const emit = defineEmits<{ closed: [] }>();

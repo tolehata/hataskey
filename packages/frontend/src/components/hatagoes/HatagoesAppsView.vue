@@ -7,14 +7,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 <section :class="$style.root" :data-layout="layout" :data-motion="motion" aria-label="Apps">
 	<!-- 段階④: PC ではアプリ紹介のカルーセルを画面の先頭に出す（スマホはシェルが見出しの下に出す） -->
 	<HatagoesAppsCarousel v-if="slides.length" :class="$style.carousel" :slides="slides" :desktop="layout === 'desktop'" @open="id => emit('open', id)"/>
-	<div v-if="!externalCase" role="group" aria-label="アプリの種類" :class="$style.kinds" :data-kind="kind">
+	<div v-if="!externalCase" role="group" :aria-label="miscCopy.appType" :class="$style.kinds" :data-kind="kind">
 		<span :class="$style.kindPill" aria-hidden="true"></span>
 		<button type="button" :aria-pressed="kind === 'hatask'" @click="kind = 'hatask'">Hatask App</button>
 		<button type="button" :aria-pressed="kind === 'hataskey'" @click="kind = 'hataskey'">Hataskey App</button>
 	</div>
 	<div :class="$style.gridStage" :data-kind="kind">
 		<Transition :css="motion" :enterActiveClass="$style.gridEnter" :enterFromClass="$style.gridEnterFrom" :leaveActiveClass="$style.gridLeave" :leaveToClass="$style.gridLeaveTo" @beforeLeave="el => el.setAttribute('inert', '')">
-			<p v-if="shown.length === 0" :key="`empty-${kind}`" :class="$style.empty">ひらけるアプリはまだありません。</p>
+			<p v-if="shown.length === 0" :key="`empty-${kind}`" :class="$style.empty">{{ miscCopy.noApps }}</p>
 			<div v-else :key="kind" :class="$style.grid" :aria-label="kind === 'hatask' ? 'Hatask App' : 'Hataskey App'" role="group">
 				<button v-for="app in shown" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="emit('open', app.id)">
 					<span :class="$style.icon"><HataFeatureIcon v-if="hataFeatureForScreen(app.id)" :feature="hataFeatureForScreen(app.id)!" :size="layout === 'desktop' ? 44 : 48" mode="theme"/><i v-else :class="app.icon" aria-hidden="true"></i></span>
@@ -34,6 +34,8 @@ import type { HataAppsSlide } from '@/utility/hata-apps-carousel.js';
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
 import HatagoesAppsCarousel from '@/components/hatagoes/HatagoesAppsCarousel.vue';
 import { hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
+import { i18n } from '@/i18n.js';
+const miscCopy = i18n.ts._hata._hatask._misc;
 
 const props = withDefaults(defineProps<{
 	hataskApps: readonly HatagoesCatalogEntry[];

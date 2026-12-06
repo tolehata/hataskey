@@ -9,17 +9,17 @@ PC は札にマウスを乗せると選ぶ印が出る。選択中は札を押�
 	<template v-if="state.source === 'local'">
 		<div v-for="emoji in state.rows" :key="emoji.id" :class="$style.tile" :data-on="state.picked.includes(emoji.id) || undefined" :data-current="!state.picking && state.currentId === emoji.id || undefined">
 			<button type="button" :class="$style.body" :aria-pressed="state.picking ? state.picked.includes(emoji.id) : undefined" :aria-current="!state.picking && state.currentId === emoji.id ? 'true' : undefined" :aria-label="`:${emoji.name}:`" @click="state.picking ? state.togglePick(emoji.id) : emit('open', emoji.id)"><img :src="emoji.publicUrl || emoji.originalUrl" alt="" loading="lazy" decoding="async" draggable="false"><span class="hfl-ell" :class="$style.name">:{{ emoji.name }}:</span></button>
-			<button type="button" :class="$style.pick" :aria-label="`:${emoji.name}: を選ぶ`" :aria-pressed="state.picked.includes(emoji.id)" @click="state.togglePick(emoji.id)"><span class="hfp-check" :data-on="state.picked.includes(emoji.id)"><HataFeedIcon name="check" :size="13" :stroke="3.2"/></span></button>
-			<span :class="$style.flags"><HataFeedIcon v-if="!emoji.license?.trim()" :class="$style.warn" name="license" :size="18" :stroke="2.2" role="img" aria-hidden="false" aria-label="出典なし"/><HataFeedIcon v-if="emoji.isSensitive" name="eyeOff" :size="18" :stroke="2" role="img" aria-hidden="false" aria-label="センシティブ"/><HataFeedIcon v-if="emoji.localOnly" name="homeSmall" :size="18" :stroke="2" role="img" aria-hidden="false" aria-label="このサーバーのみ"/><HataFeedIcon v-if="emoji.roleIdsThatCanBeUsedThisEmojiAsReaction.length" name="lock" :size="18" :stroke="2" role="img" aria-hidden="false" aria-label="ロール限定"/></span>
+			<button type="button" :class="$style.pick" :aria-label="gridCopyX.selectOne({ name: emoji.name })" :aria-pressed="state.picked.includes(emoji.id)" @click="state.togglePick(emoji.id)"><span class="hfp-check" :data-on="state.picked.includes(emoji.id)"><HataFeedIcon name="check" :size="13" :stroke="3.2"/></span></button>
+			<span :class="$style.flags"><HataFeedIcon v-if="!emoji.license?.trim()" :class="$style.warn" name="license" :size="18" :stroke="2.2" role="img" aria-hidden="false" :aria-label="gridCopy.noSource"/><HataFeedIcon v-if="emoji.isSensitive" name="eyeOff" :size="18" :stroke="2" role="img" aria-hidden="false" :aria-label="gridCopy.sensitive"/><HataFeedIcon v-if="emoji.localOnly" name="homeSmall" :size="18" :stroke="2" role="img" aria-hidden="false" :aria-label="gridCopy.serverOnly"/><HataFeedIcon v-if="emoji.roleIdsThatCanBeUsedThisEmojiAsReaction.length" name="lock" :size="18" :stroke="2" role="img" aria-hidden="false" :aria-label="gridCopy.roleLimited"/></span>
 		</div>
 	</template>
 	<template v-else>
 		<div v-for="emoji in state.remoteRows" :key="emoji.id" :class="$style.tile" :data-on="state.remotePicked.includes(emoji.id) || undefined" :data-current="!state.picking && state.remoteId === emoji.id || undefined">
-			<button type="button" :class="$style.body" :aria-pressed="state.picking ? state.remotePicked.includes(emoji.id) : undefined" :aria-current="!state.picking && state.remoteId === emoji.id ? 'true' : undefined" :aria-label="`:${emoji.name}:（${emoji.host}）${emoji.id in state.added ? ' 追加済み' : ''}`" @click="state.picking ? state.toggleRemotePick(emoji.id) : emit('open', emoji.id)"><img :src="getProxiedImageUrl(emoji.url, 'emoji')" alt="" loading="lazy" decoding="async" draggable="false"><span class="hfl-ell" :class="$style.name">:{{ emoji.name }}:</span><span class="hfl-ell" :class="$style.host">{{ emoji.host }}</span></button>
-			<span v-if="emoji.id in state.added" class="hfp-popin" :class="$style.got"><HataFeedIcon name="check" :size="11" :stroke="3.2"/>追加済み</span>
-			<span v-else-if="state.localNames.has(emoji.name) && !state.picking" :class="[$style.got, $style.same]">同名あり</span>
-			<button v-if="!(emoji.id in state.added)" type="button" :class="$style.pick" :aria-label="`:${emoji.name}: を選ぶ`" :aria-pressed="state.remotePicked.includes(emoji.id)" @click="state.toggleRemotePick(emoji.id)"><span class="hfp-check" :data-on="state.remotePicked.includes(emoji.id)"><HataFeedIcon name="check" :size="13" :stroke="3.2"/></span></button>
-			<span :class="$style.flags"><HataFeedIcon v-if="!emoji.license?.trim()" :class="$style.warn" name="license" :size="18" :stroke="2.2" role="img" aria-hidden="false" aria-label="出典なし"/></span>
+			<button type="button" :class="$style.body" :aria-pressed="state.picking ? state.remotePicked.includes(emoji.id) : undefined" :aria-current="!state.picking && state.remoteId === emoji.id ? 'true' : undefined" :aria-label="`:${emoji.name}:（${emoji.host}）${emoji.id in state.added ? gridCopy.addedSuffix : ''}`" @click="state.picking ? state.toggleRemotePick(emoji.id) : emit('open', emoji.id)"><img :src="getProxiedImageUrl(emoji.url, 'emoji')" alt="" loading="lazy" decoding="async" draggable="false"><span class="hfl-ell" :class="$style.name">:{{ emoji.name }}:</span><span class="hfl-ell" :class="$style.host">{{ emoji.host }}</span></button>
+			<span v-if="emoji.id in state.added" class="hfp-popin" :class="$style.got"><HataFeedIcon name="check" :size="11" :stroke="3.2"/>{{ gridCopy.added }}</span>
+			<span v-else-if="state.localNames.has(emoji.name) && !state.picking" :class="[$style.got, $style.same]">{{ gridCopy.sameNameExists }}</span>
+			<button v-if="!(emoji.id in state.added)" type="button" :class="$style.pick" :aria-label="gridCopyX.selectOne({ name: emoji.name })" :aria-pressed="state.remotePicked.includes(emoji.id)" @click="state.toggleRemotePick(emoji.id)"><span class="hfp-check" :data-on="state.remotePicked.includes(emoji.id)"><HataFeedIcon name="check" :size="13" :stroke="3.2"/></span></button>
+			<span :class="$style.flags"><HataFeedIcon v-if="!emoji.license?.trim()" :class="$style.warn" name="license" :size="18" :stroke="2.2" role="img" aria-hidden="false" :aria-label="gridCopy.noSource"/></span>
 		</div>
 	</template>
 	<div ref="sentinel" :class="$style.sentinel" aria-hidden="true"></div>
@@ -33,6 +33,9 @@ import '@/components/hatafeed/hatafeed-emoji-portal.css';
 import type { HataFeedEmojiPortalState } from '@/utility/use-hatafeed-emoji-portal.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
+import { i18n } from '@/i18n.js';
+const gridCopy = i18n.ts._hata._hatafeed._portalGrid;
+const gridCopyX = i18n.tsx._hata._hatafeed._portalGrid;
 
 const props = withDefaults(defineProps<{ state: HataFeedEmojiPortalState; phone?: boolean }>(), { phone: false });
 const emit = defineEmits<{ open: [id: string] }>();

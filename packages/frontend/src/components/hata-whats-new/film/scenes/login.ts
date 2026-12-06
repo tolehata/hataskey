@@ -9,15 +9,18 @@ import type { FilmIcon } from '../kit.js';
 import type { Rect } from '../layout.js';
 import type { FilmState } from '../timeline.js';
 import type { Kit } from './ui.js';
+import { i18n } from '@/i18n.js';
+const filmLoginCopy = i18n.ts._hata._film._login;
+const filmLoginCopyX = i18n.tsx._hata._film._login;
 
 const NOTES: [string, string, number, string, number][] = [
-	['あおい', 'aoi', 0, '朝の空、きれいな青だった', 3],
-	['なぎさ', 'nagisa', 4, '新しいテーマ、オーロラにしてみた', 5],
-	['みなと', 'minato', 2, 'Focusで25分だけ集中する', 2],
-	['こまち', 'komachi', 3, '今日のごはんはオムライス', 4],
-	['ゆずき', 'yuzuki', 5, '読書会を予定に入れた', 1],
-	['しのぶ', 'shinobu', 6, 'ハイライトで話題の流れを追ってる', 6],
-	['あおい', 'aoi', 0, 'おやすみなさい、また明日', 2],
+	['あおい', 'aoi', 0, filmLoginCopy.post1, 3],
+	['なぎさ', 'nagisa', 4, filmLoginCopy.post2, 5],
+	['みなと', 'minato', 2, filmLoginCopy.post3, 2],
+	['こまち', 'komachi', 3, filmLoginCopy.post4, 4],
+	['ゆずき', 'yuzuki', 5, filmLoginCopy.post5, 1],
+	['しのぶ', 'shinobu', 6, filmLoginCopy.post6, 6],
+	['あおい', 'aoi', 0, filmLoginCopy.post7, 2],
 ];
 const SERVERS = ['sora.example', 'umi.example', 'mori.example', 'hoshi.example', 'kaze.example', 'yuki.example', 'hana.example', 'tsuki.example'];
 const HERO_STOPS: [number, string][] = [[0, '#B5E853'], [0.36, '#5CF2D0'], [0.7, '#3A86FF'], [1, '#E58BD0']];
@@ -66,7 +69,7 @@ function hero(k: Kit, s: FilmState, x: number, align: 'left' | 'center', ys: [nu
 		cx += widths[i];
 	});
 	const a3 = ease.out(clamp01((s.heroIn - 0.45) / 0.55));
-	if (a3 > 0) { ctx.save(); ctx.globalAlpha *= a3; label(k, '史上最大のアップデート', x, y3 + (1 - a3) * 10, { size: s3, font: 'maru', align, spacing: s3 * 0.04 }); ctx.restore(); }
+	if (a3 > 0) { ctx.save(); ctx.globalAlpha *= a3; label(k, filmLoginCopy.biggestUpdate, x, y3 + (1 - a3) * 10, { size: s3, font: 'maru', align, spacing: s3 * 0.04 }); ctx.restore(); }
 }
 
 function note(k: Kit, r: Rect, i: number, compact: boolean): void {
@@ -78,7 +81,7 @@ function note(k: Kit, r: Rect, i: number, compact: boolean): void {
 	const tx = r.x + 16 + a * 2 + 12;
 	label(k, name, tx, r.y + 26, { size: compact ? 12.5 : 14 });
 	label(k, `@${handle}`, tx + measure(ctx, name, { size: compact ? 12.5 : 14 }) + 6, r.y + 26, { size: compact ? 10.5 : 12, color: look.muted });
-	label(k, `${2 + i * 3}分`, r.x + r.w - 16, r.y + 26, { size: compact ? 10.5 : 12, color: look.muted, align: 'right' });
+	label(k, filmLoginCopyX.agoMinutes({ p: 2 + i * 3 }), r.x + r.w - 16, r.y + 26, { size: compact ? 10.5 : 12, color: look.muted, align: 'right' });
 	label(k, body, tx, r.y + (compact ? 50 : 54), { size: compact ? 13 : 14.5, color: look.text, maxWidth: r.w - (tx - r.x) - 16 });
 	const ry = r.y + (compact ? 80 : 88);
 	for (let j = 0; j < 2; j++) {
@@ -106,14 +109,14 @@ function stats(k: Kit, x: number, y: number, w: number, compact: boolean): void 
 	const half = (w - 16) / 2;
 	// 文言は実物（pages/welcome-peek の active / members）に合わせる
 	const ls = compact ? 10.5 : 12;
-	([[x, 'activity', 'アクティブ人数(7日平均)', '128'], [x + half + 16, 'users', 'サーバー人数', '2,048']] as [number, FilmIcon, string, string][]).forEach(([sx, ic, name, n]) => {
+	([[x, 'activity', filmLoginCopy.active, '128'], [x + half + 16, 'users', filmLoginCopy.members, '2,048']] as [number, FilmIcon, string, string][]).forEach(([sx, ic, name, n]) => {
 		const cx = sx + half / 2;
 		const lw = measure(k.ctx, name, { size: ls }) + 20;
 		icon(k, ic, cx - lw / 2 + 7, y, ls + 3, k.look.muted);
 		label(k, name, cx - lw / 2 + 20, y, { size: ls, color: k.look.muted });
 		const nw = measure(k.ctx, n, { size: compact ? 20 : 24 });
 		label(k, n, cx - 6, y + (compact ? 26 : 32), { size: compact ? 20 : 24, align: 'center' });
-		label(k, '人', cx - 4 + nw / 2, y + (compact ? 29 : 35), { size: 11, color: k.look.sub });
+		label(k, filmLoginCopy.unitPeople, cx - 4 + nw / 2, y + (compact ? 29 : 35), { size: 11, color: k.look.sub });
 	});
 }
 
@@ -128,11 +131,11 @@ function buttons(k: Kit, s: FilmState, r: Rect): void {
 	if (hover > 0) { ctx.save(); ctx.globalAlpha *= hover; roundRect(ctx, { x: login.x - 4, y: login.y - 4, w: login.w + 8, h: login.h + 8 }, login.h / 2 + 4); ctx.lineWidth = 2.5; ctx.strokeStyle = look.accent2; ctx.stroke(); ctx.restore(); }
 	fillShape(ctx, login, login.h / 2, look.accent);
 	icon(k, 'login', cx - 30, cy, 16, look.onAccent);
-	label(k, 'ログイン', cx - 16, cy + 0.5, { size: 14, color: look.onAccent });
+	label(k, filmLoginCopy.signIn, cx - 16, cy + 0.5, { size: 14, color: look.onAccent });
 	ctx.restore();
 	fillShape(ctx, reg, reg.h / 2, look.alpha('accent', 0.16));
 	icon(k, 'userPlus', reg.x + reg.w / 2 - 36, cy, 16, look.text);
-	label(k, '参加する', reg.x + reg.w / 2 - 22, cy + 0.5, { size: 14 });
+	label(k, filmLoginCopy.join, reg.x + reg.w / 2 - 22, cy + 0.5, { size: 14 });
 }
 
 function federation(k: Kit, s: FilmState, r: Rect): void {
@@ -162,8 +165,8 @@ export function drawLogin(k: Kit, s: FilmState, orientation: 'landscape' | 'port
 		hero(k, s, 58, 'left', [228, 362, 486], [60, 196, 28]);
 		const card = { x: 58, y: 530, w: 403, h: 290 };
 		glass(k, card, 22);
-		label(k, '予定も、記録も、声も。', card.x + card.w / 2, card.y + 40, { size: 14, align: 'center' });
-		label(k, 'ひとつのサーバーで、ゆっくり。', card.x + card.w / 2, card.y + 64, { size: 14, align: 'center', color: look.sub });
+		label(k, filmLoginCopy.tagline1, card.x + card.w / 2, card.y + 40, { size: 14, align: 'center' });
+		label(k, filmLoginCopy.tagline2, card.x + card.w / 2, card.y + 64, { size: 14, align: 'center', color: look.sub });
 		stats(k, card.x + 24, card.y + 110, card.w - 48, false);
 		buttons(k, s, { x: card.x + 24, y: card.y + card.h - 72, w: card.w - 48, h: 48 });
 		feed(k, s, { x: 575, y: 40, w: 807, h: 780 }, 136, 12, 560, false);

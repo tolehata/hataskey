@@ -162,7 +162,7 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		active: currentPage.value?.route.name === 'auto-renote',
 	}, {
 		icon: 'ti ti-flower',
-		text: 'Hatask管理',
+		text: i18n.ts._hata._admin._hatask.title,
 		to: '/admin/hatask',
 		active: currentPage.value?.route.name === 'hatask',
 	}] : []), {
@@ -193,13 +193,13 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 	}, ...(iAmAdmin ? [{
 		// 旗鯖fork: HataGoes 新ホームの「今日の窓」
 		icon: 'ti ti-carousel-horizontal',
-		text: 'Hatask ホームのカルーセル',
+		text: i18n.ts._hata._admin._carousel.title,
 		to: '/admin/hatagoes-carousel',
 		active: currentPage.value?.route.name === 'hatagoes-carousel',
 	}, {
 		// 旗鯖fork: Hatask 統合の段階④。スマホの Apps タブのカルーセルと、統合ホームの支援の欄
 		icon: 'ti ti-apps',
-		text: 'Apps のカルーセル',
+		text: i18n.ts._hata._admin._appsCarousel.title,
 		to: '/admin/hatask-apps-carousel',
 		active: currentPage.value?.route.name === 'hatask-apps-carousel',
 	}] : []), {
@@ -297,7 +297,7 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		active: currentPage.value?.route.name === 'consent-manager',
 	}, ...(iAmAdmin ? [{
 		icon: 'ti ti-heart-handshake',
-		text: '支援管理',
+		text: i18n.ts._hata._admin._support.title,
 		to: '/admin/support',
 		active: currentPage.value?.route.name === 'support',
 	}] : [])],

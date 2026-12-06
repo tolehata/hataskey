@@ -8,21 +8,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.step" :data-phone="phone || undefined">
 	<a v-if="state.form.source === 'remote' && state.form.remote && !phone" :href="state.form.remote.url" target="_blank" rel="noopener noreferrer" class="hfl-press" :class="$style.origin"><HataFeedIcon name="globe" :size="16" :stroke="2"/><b>:{{ state.form.remote.name }}:</b><span>{{ state.form.remote.host }}</span><HataFeedIcon name="external" :size="14" :stroke="2"/></a>
 	<div :class="$style.field">
-		<HataFeedEmojiHelpField :state="state" name="license"><label :for="`${uid}-license`">作者・出典・利用条件<span v-if="state.adding" :class="$style.required" aria-label="必須">*</span></label></HataFeedEmojiHelpField>
-		<textarea :id="`${uid}-license`" rows="3" maxlength="1024" :class="$style.license" :data-remote="state.form.source === 'remote' || undefined" :value="state.form.license" placeholder="例 自分で描いたもの" @input="state.patch({ license: ($event.target as HTMLTextAreaElement).value })"></textarea>
-		<span v-if="state.form.source === 'remote'" :class="$style.warn"><HataFeedIcon name="alertTriangle" :size="14" :stroke="2.2"/>元サーバーの利用条件を確認</span>
+		<HataFeedEmojiHelpField :state="state" name="license"><label :for="`${uid}-license`">{{ sourceCopy.authorSourceTerms }}<span v-if="state.adding" :class="$style.required" :aria-label="sourceCopy.required">*</span></label></HataFeedEmojiHelpField>
+		<textarea :id="`${uid}-license`" rows="3" maxlength="1024" :class="$style.license" :data-remote="state.form.source === 'remote' || undefined" :value="state.form.license" :placeholder="sourceCopy.eGDrewMyself" @input="state.patch({ license: ($event.target as HTMLTextAreaElement).value })"></textarea>
+		<span v-if="state.form.source === 'remote'" :class="$style.warn"><HataFeedIcon name="alertTriangle" :size="14" :stroke="2.2"/>{{ sourceCopy.checkOriginalServersTerms }}</span>
 	</div>
 	<div :class="$style.switches">
-		<HataFeedEmojiHelpField :state="state" name="local" row><template v-if="!phone" #before><HataFeedIcon :class="$style.rowIcon" name="homeSmall" :size="18" :stroke="1.9"/></template><span>このサーバーのみで使用</span><template #end><HataFeedEmojiToggle :on="state.form.localOnly" label="このサーバーのみで使用" :phone="phone" @toggle="state.patch({ localOnly: !state.form.localOnly })"/></template></HataFeedEmojiHelpField>
-		<HataFeedEmojiHelpField :class="$style.second" :state="state" name="sensitive" row><template v-if="!phone" #before><HataFeedIcon :class="$style.rowIcon" name="eyeOff" :size="18" :stroke="1.9"/></template><span>センシティブ</span><template #end><HataFeedEmojiToggle :on="state.form.isSensitive" label="センシティブ" :phone="phone" @toggle="state.patch({ isSensitive: !state.form.isSensitive })"/></template></HataFeedEmojiHelpField>
-		<div v-if="state.adding" :class="[$style.second, $style.role]"><HataFeedIcon v-if="!phone" :class="$style.rowIcon" name="lock" :size="18" :stroke="1.9"/><span :class="$style.roleLabel">リアクションに使えるロール</span><HataFeedEmojiRoleButton :class="$style.roleButton" :roles="state.roles" @change="setRoles"/></div>
+		<HataFeedEmojiHelpField :state="state" name="local" row><template v-if="!phone" #before><HataFeedIcon :class="$style.rowIcon" name="homeSmall" :size="18" :stroke="1.9"/></template><span>{{ sourceCopy.useServerOnly }}</span><template #end><HataFeedEmojiToggle :on="state.form.localOnly" :label="sourceCopy.useServerOnly" :phone="phone" @toggle="state.patch({ localOnly: !state.form.localOnly })"/></template></HataFeedEmojiHelpField>
+		<HataFeedEmojiHelpField :class="$style.second" :state="state" name="sensitive" row><template v-if="!phone" #before><HataFeedIcon :class="$style.rowIcon" name="eyeOff" :size="18" :stroke="1.9"/></template><span>{{ sourceCopy.sensitive }}</span><template #end><HataFeedEmojiToggle :on="state.form.isSensitive" :label="sourceCopy.sensitive" :phone="phone" @toggle="state.patch({ isSensitive: !state.form.isSensitive })"/></template></HataFeedEmojiHelpField>
+		<div v-if="state.adding" :class="[$style.second, $style.role]"><HataFeedIcon v-if="!phone" :class="$style.rowIcon" name="lock" :size="18" :stroke="1.9"/><span :class="$style.roleLabel">{{ sourceCopy.rolesCanReact }}</span><HataFeedEmojiRoleButton :class="$style.roleButton" :roles="state.roles" @change="setRoles"/></div>
 	</div>
-	<div v-if="state.form.source === 'image'" :class="$style.notice"><HataFeedIcon name="info" :size="17" :stroke="1.9"/><span><span>登録されると、アップロードした画像はドライブから消えます</span><span>絵文字はサーバーに写されるので、表示には影響しません</span></span></div>
+	<div v-if="state.form.source === 'image'" :class="$style.notice"><HataFeedIcon name="info" :size="17" :stroke="1.9"/><span><span>{{ sourceCopy.onceAddedUploadedImage }}</span><span>{{ sourceCopy.emojiCopiedServerSo }}</span></span></div>
 	<template v-if="state.adding"></template>
-	<div v-else-if="state.quotaError" role="alert" :class="$style.terms"><span>利用規約の設定を読み込めませんでした</span><button type="button" class="hfl-press" :class="$style.termsOpen" @click="state.loadQuota()"><HataFeedIcon name="refresh" :size="15" :stroke="2"/>再読み込み</button></div>
+	<div v-else-if="state.quotaError" role="alert" :class="$style.terms"><span>{{ sourceCopy.couldNotLoadTerms }}</span><button type="button" class="hfl-press" :class="$style.termsOpen" @click="state.loadQuota()"><HataFeedIcon name="refresh" :size="15" :stroke="2"/>{{ sourceCopy.reload }}</button></div>
 	<div v-else-if="state.termsUrl" :class="$style.terms" :data-accepted="state.termsAccepted || undefined">
-		<a :href="state.termsUrl" target="_blank" rel="noopener noreferrer" class="hfl-press" :class="$style.termsOpen" @click="openTerms"><HataFeedIcon name="external" :size="15" :stroke="2"/>利用規約を開く</a>
-		<label :class="$style.accept" :data-locked="!state.termsOpened || undefined"><input v-model="accepted" type="checkbox" :disabled="!state.termsOpened">利用規約に同意する</label>
+		<a :href="state.termsUrl" target="_blank" rel="noopener noreferrer" class="hfl-press" :class="$style.termsOpen" @click="openTerms"><HataFeedIcon name="external" :size="15" :stroke="2"/>{{ sourceCopy.openTermsUse }}</a>
+		<label :class="$style.accept" :data-locked="!state.termsOpened || undefined"><input v-model="accepted" type="checkbox" :disabled="!state.termsOpened">{{ sourceCopy.agreeTermsUse }}</label>
 	</div>
 </div>
 </template>
@@ -36,6 +36,8 @@ import HataFeedEmojiHelpField from '@/components/hatafeed/HataFeedEmojiHelpField
 import HataFeedEmojiRoleButton from '@/components/hatafeed/HataFeedEmojiRoleButton.vue';
 import HataFeedEmojiToggle from '@/components/hatafeed/HataFeedEmojiToggle.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const sourceCopy = i18n.ts._hata._hatafeed._stepSource;
 
 const props = withDefaults(defineProps<{ state: HataFeedEmojiRequestState; phone?: boolean }>(), { phone: false });
 

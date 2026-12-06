@@ -16,6 +16,8 @@ import { hatadyTzOffset } from '@/utility/hatady-prefs.js';
 import { requireHatadyActivityPage } from '@/utility/hatady-media.js';
 import { collectActivityPages, collectWorkPages } from '@/utility/hatady-home.js';
 import { HATADY_ACTIVITY_CHOICES, hatadyDuration, hatadySeconds } from '@/utility/hatady-ui.js';
+const exportTextCopy = i18n.ts._hata._hatady._exportText;
+const exportTextCopyX = i18n.tsx._hata._hatady._exportText;
 
 const MAX_PAGES = 50; // 100件×50 = 上限5000件(暴走防止)
 
@@ -588,7 +590,7 @@ export async function readAllHatadyArchive(filter: HatadyArchiveFilter): Promise
 /** format が 'ai' のときは AI に渡す Markdown（旗鯖fork 2026-11-26。目標と統計は ai で渡す） */
 export function prepareHatadyExport(archive: HatadyFullArchive, format: 'json' | 'txt' | 'ai', ai?: HatadyAiExtras): HatadyPreparedExport {
 	let contents: string;
-	if (format === 'ai') contents = buildHatadyAiMarkdown(archive, ai ?? { goals: [], stats: null, since: '', until: '', kindLabel: 'すべて' });
+	if (format === 'ai') contents = buildHatadyAiMarkdown(archive, ai ?? { goals: [], stats: null, since: '', until: '', kindLabel: exportTextCopy.all });
 	else if (format === 'json') contents = JSON.stringify(archive, null, 2);
 	else {
 		const rows = [
@@ -614,7 +616,7 @@ export function prepareHatadyExport(archive: HatadyFullArchive, format: 'json' |
 		].sort((a, b) => a.at.localeCompare(b.at));
 		const lines = [
 			'Hatady',
-			`${rows.length}記録 · ${archive.books.length + archive.works.length}作品`,
+			exportTextCopyX.summary({ rowsCount: rows.length, p: archive.books.length + archive.works.length }),
 			archive.exportedAt,
 			'',
 		];
@@ -624,12 +626,12 @@ export function prepareHatadyExport(archive: HatadyFullArchive, format: 'json' |
 				row.title,
 				hatadyDuration(hatadySeconds(row.data)),
 			);
-			if (row.body) lines.push(`${asRecord(row.data.details)?.spoiler || row.data.noteSpoiler ? '[ネタバレ] ' : ''}${row.body}`);
+			if (row.body) lines.push(`${asRecord(row.data.details)?.spoiler || row.data.noteSpoiler ? exportTextCopy.spoilerPrefix : ''}${row.body}`);
 			// Keep every saved detail in the readable export, including unknown legacy fields.
 			lines.push(JSON.stringify(row.data, null, 2), '');
 		}
 		lines.push(
-			'コレクション・しおり・内容メモ',
+			exportTextCopy.collectionHeading,
 			JSON.stringify(
 				{ books: archive.books, works: archive.works, bookmarks: archive.bookmarks, bookMemos: archive.bookMemos },
 				null,

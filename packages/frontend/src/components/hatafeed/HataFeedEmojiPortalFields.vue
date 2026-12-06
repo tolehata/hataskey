@@ -6,15 +6,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.fields">
-	<label class="hfp-field">名前<span class="hfp-name" :data-bad="nameError !== ''"><span aria-hidden="true">:</span><input :value="values.name" type="text" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-invalid="nameError !== ''" @input="emit('patch', { name: ($event.target as HTMLInputElement).value.trim() })"><span aria-hidden="true">:</span></span></label>
-	<span v-if="nameError" role="alert" class="hfp-error"><HataFeedIcon name="alertCircle" :size="14" :stroke="2.2"/><span class="hfp-grow">{{ nameError }}</span><button v-if="fixName" type="button" class="hfl-press hfp-chip" data-tone="line" @click="emit('patch', { name: fixName })">:{{ fixName }}: にする</button></span>
-	<div class="hfp-field"><span>カテゴリ</span><HataFeedEmojiCategorySelect :modelValue="values.category" :categories="categories" @update:modelValue="emit('patch', { category: $event })"/></div>
-	<label class="hfp-field">タグ<input class="hfp-in" :value="values.tags" type="text" placeholder="スペースで区切る" autocapitalize="off" @input="emit('patch', { tags: ($event.target as HTMLInputElement).value })"></label>
-	<label class="hfp-field">作者・出典・利用条件<textarea class="hfp-in" rows="2" maxlength="1024" :value="values.license" :data-bad="values.license.trim() === ''" :placeholder="remote ? '作者と利用条件を確かめて書く' : ''" @input="emit('patch', { license: ($event.target as HTMLTextAreaElement).value })"></textarea></label>
+	<label class="hfp-field">{{ pFieldsCopy.name }}<span class="hfp-name" :data-bad="nameError !== ''"><span aria-hidden="true">:</span><input :value="values.name" type="text" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-invalid="nameError !== ''" @input="emit('patch', { name: ($event.target as HTMLInputElement).value.trim() })"><span aria-hidden="true">:</span></span></label>
+	<span v-if="nameError" role="alert" class="hfp-error"><HataFeedIcon name="alertCircle" :size="14" :stroke="2.2"/><span class="hfp-grow">{{ nameError }}</span><button v-if="fixName" type="button" class="hfl-press hfp-chip" data-tone="line" @click="emit('patch', { name: fixName })">{{ pFieldsCopyX.renameTo({ fixName }) }}</button></span>
+	<div class="hfp-field"><span>{{ pFieldsCopy.category }}</span><HataFeedEmojiCategorySelect :modelValue="values.category" :categories="categories" @update:modelValue="emit('patch', { category: $event })"/></div>
+	<label class="hfp-field">{{ pFieldsCopy.tags }}<input class="hfp-in" :value="values.tags" type="text" :placeholder="pFieldsCopy.separateSpaces" autocapitalize="off" @input="emit('patch', { tags: ($event.target as HTMLInputElement).value })"></label>
+	<label class="hfp-field">{{ pFieldsCopy.authorSourceTerms }}<textarea class="hfp-in" rows="2" maxlength="1024" :value="values.license" :data-bad="values.license.trim() === ''" :placeholder="remote ? pFieldsCopy.remotePlaceholder : ''" @input="emit('patch', { license: ($event.target as HTMLTextAreaElement).value })"></textarea></label>
 	<div class="hfp-rows">
-		<div><HataFeedIcon name="eyeOff" :size="17" :stroke="1.9"/><span class="hfp-grow">センシティブ</span><HataFeedEmojiToggle :on="values.isSensitive" label="センシティブ" :phone="phone" @toggle="emit('patch', { isSensitive: !values.isSensitive })"/></div>
-		<div><HataFeedIcon name="homeSmall" :size="17" :stroke="1.9"/><span class="hfp-grow">このサーバーのみで使用</span><HataFeedEmojiToggle :on="values.localOnly" label="このサーバーのみで使用" :phone="phone" @toggle="emit('patch', { localOnly: !values.localOnly })"/></div>
-		<div><HataFeedIcon name="lock" :size="17" :stroke="1.9"/><span class="hfp-grow">リアクションに使えるロール</span><HataFeedEmojiRoleButton :class="$style.role" :roles="values.roles" @change="emit('patch', { roles: $event })"/></div>
+		<div><HataFeedIcon name="eyeOff" :size="17" :stroke="1.9"/><span class="hfp-grow">{{ pFieldsCopy.sensitive }}</span><HataFeedEmojiToggle :on="values.isSensitive" :label="pFieldsCopy.sensitive" :phone="phone" @toggle="emit('patch', { isSensitive: !values.isSensitive })"/></div>
+		<div><HataFeedIcon name="homeSmall" :size="17" :stroke="1.9"/><span class="hfp-grow">{{ pFieldsCopy.useServerOnly }}</span><HataFeedEmojiToggle :on="values.localOnly" :label="pFieldsCopy.useServerOnly" :phone="phone" @toggle="emit('patch', { localOnly: !values.localOnly })"/></div>
+		<div><HataFeedIcon name="lock" :size="17" :stroke="1.9"/><span class="hfp-grow">{{ pFieldsCopy.rolesCanReact }}</span><HataFeedEmojiRoleButton :class="$style.role" :roles="values.roles" @change="emit('patch', { roles: $event })"/></div>
 	</div>
 </div>
 </template>
@@ -26,6 +26,9 @@ import HataFeedEmojiCategorySelect from '@/components/hatafeed/HataFeedEmojiCate
 import HataFeedEmojiRoleButton from '@/components/hatafeed/HataFeedEmojiRoleButton.vue';
 import HataFeedEmojiToggle from '@/components/hatafeed/HataFeedEmojiToggle.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const pFieldsCopy = i18n.ts._hata._hatafeed._portalFields;
+const pFieldsCopyX = i18n.tsx._hata._hatafeed._portalFields;
 
 withDefaults(defineProps<{
 	values: PortalValues;

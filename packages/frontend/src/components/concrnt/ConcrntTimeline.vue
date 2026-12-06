@@ -14,23 +14,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MkLoading v-if="!state.initialized"/>
 	<div v-else-if="state.status !== 'connected'" :class="$style.empty">
 		<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
-		<p :class="$style.emptyTitle">{{ state.connection ? '接続を確認してください' : 'コンカレントを連携する' }}</p>
-		<p :class="$style.emptyText">{{ state.error || 'Concrnt v2のアカウントでタイムラインや投稿を利用できます。' }}</p>
-		<MkButton link to="/settings/concrnt" primary rounded>連携設定を開く</MkButton>
+		<p :class="$style.emptyTitle">{{ state.connection ? timelineCopy.checkConnection : timelineCopy.link }}</p>
+		<p :class="$style.emptyText">{{ state.error || timelineCopy.linkLead }}</p>
+		<MkButton link to="/settings/concrnt" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
 	</div>
 	<template v-else>
 		<div :class="$style.toolbar">
 			<ConcrntListPicker :class="$style.listPicker" :modelValue="lists.uri" :lists="lists.items" :loading="lists.loading" :error="lists.error" :disabled="lists.pending || !active" @update:modelValue="selectList" @refresh="refreshConcrntLists"/>
-			<button v-tooltip="'更新'" class="_button" :class="$style.toolButton" aria-label="更新" :disabled="loading || lists.pending" @click="load(false)"><i class="ti ti-refresh"></i></button>
-			<button v-tooltip="'送信履歴'" class="_button" :class="$style.toolButton" aria-label="送信履歴" @click="openConcrntHistory()">
+			<button v-tooltip="timelineCopy.refresh" class="_button" :class="$style.toolButton" :aria-label="timelineCopy.refresh" :disabled="loading || lists.pending" @click="load(false)"><i class="ti ti-refresh"></i></button>
+			<button v-tooltip="timelineCopy.history" class="_button" :class="$style.toolButton" :aria-label="timelineCopy.history" @click="openConcrntHistory()">
 				<i class="ti ti-history"></i><span v-if="pendingOperations" :class="$style.toolBadge">{{ pendingOperations }}</span>
 			</button>
-			<button v-tooltip="'コンカレントに投稿'" class="_button" :class="[$style.toolButton, $style.compose]" aria-label="コンカレントに投稿" @click="focusComposer()"><i class="ti ti-pencil"></i></button>
+			<button v-tooltip="timelineCopy.post" class="_button" :class="[$style.toolButton, $style.compose]" :aria-label="timelineCopy.post" @click="focusComposer()"><i class="ti ti-pencil"></i></button>
 		</div>
 		<MkInfo v-if="error" :class="$style.info" warn role="alert">{{ error }}</MkInfo>
-		<MkInfo v-if="unavailable" :class="$style.info" role="status">{{ unavailable }}件の投稿を取得できませんでした。権限や通信状態をご確認ください。</MkInfo>
+		<MkInfo v-if="unavailable" :class="$style.info" role="status">{{ timelineCopyX.unavailable({ unavailable }) }}</MkInfo>
 		<MkLoading v-if="loading && !messages.length"/>
-		<div v-else-if="!messages.length && !error" :class="$style.empty"><p :class="$style.emptyText">表示できる投稿がありません。</p></div>
+		<div v-else-if="!messages.length && !error" :class="$style.empty"><p :class="$style.emptyText">{{ timelineCopy.empty }}</p></div>
 		<div
 			v-else :class="$style.notes"
 			:data-concrnt-timeline-ui="hataskeyUi ? 'hataskey' : undefined"
@@ -41,7 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<ConcrntNote v-for="message in messages" :key="message.uri" :class="$style.note" :message="message" :visualMode="visualMode" :glassBg="hataskeyUi && glassBg" @update="replace"/>
 		</div>
 		<button v-if="next && messages.length" v-appear="prefer.s.enableInfiniteScroll ? loadMore : null" class="_button" :class="$style.more" :disabled="loading" @click="loadMore">
-			<MkLoading v-if="loading" :inline="true"/><span v-else>もっと見る</span>
+			<MkLoading v-if="loading" :inline="true"/><span v-else>{{ timelineCopy.more }}</span>
 		</button>
 	</template>
 </div>
@@ -58,6 +58,9 @@ import { prefer } from '@/preferences.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntListState as lists, concrntPostedRevision, concrntSelectedList, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
+import { i18n } from '@/i18n.js';
+const timelineCopy = i18n.ts._hata._concrnt._timeline;
+const timelineCopyX = i18n.tsx._hata._concrnt._timeline;
 
 const props = withDefaults(defineProps<{
 	active?: boolean;
@@ -81,7 +84,7 @@ const pendingOperations = computed(() => state.operations.filter(operation => op
 let request = 0;
 let alive = true;
 
-function report(failure: unknown): void { error.value = failure instanceof Error ? failure.message : '処理を完了できませんでした。'; }
+function report(failure: unknown): void { error.value = failure instanceof Error ? failure.message : timelineCopy.failed; }
 
 async function load(more: boolean): Promise<void> {
 	if (!props.active) return;
@@ -94,7 +97,7 @@ async function load(more: boolean): Promise<void> {
 			return;
 		}
 		if (!alive || request !== id) return;
-		if (lists.uri && !concrntSelectedList.value) { error.value = '選択したリストが見つかりません。リストを選び直してください。'; return; }
+		if (lists.uri && !concrntSelectedList.value) { error.value = timelineCopy.listNotFound; return; }
 		const page = await runConcrntAction(client => client.getTimeline(state.settings.profile, lists.uri || undefined, more ? next.value ?? undefined : undefined));
 		if (!alive || request !== id) return;
 		for (const item of page.items) storeConcrntMessage(item);

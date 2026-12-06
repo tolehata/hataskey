@@ -58,6 +58,8 @@ import { hataFeedActivity, hataFeedTodoIssues } from '@/utility/hatafeed-activit
 import { buildHataFeedTodo, emojiTrail, issueTrail, loadHataFeedHome } from '@/utility/hatafeed-home-data.js';
 import { hataFeedUnreadCount, markHataFeedNotificationsRead } from '@/utility/hatafeed.js';
 import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+const lookHomeCopy = i18n.ts._hata._hatafeed._lookHome;
 
 export type HataFeedLookHomePreview = Pick<HataFeedHomeData, 'notifications' | 'issues' | 'openTotal' | 'trail' | 'unassigned'>;
 
@@ -118,13 +120,13 @@ const todo = computed<HataFeedTodo[]>(() => buildHataFeedTodo({
 }));
 
 const canDo = computed<{ label: string; en: string; icon: HataFeedIconName; run: () => void }[]>(() => [
-	{ label: 'イシューを作成', en: 'NEW ISSUE', icon: 'issuePlus', run: () => emit('create', 'issue') },
-	{ label: 'イシューを見る', en: 'ISSUES', icon: 'issue', run: () => emit('navigate', 'issues') },
+	{ label: lookHomeCopy.createIssue, en: 'NEW ISSUE', icon: 'issuePlus', run: () => emit('create', 'issue') },
+	{ label: lookHomeCopy.viewIssues, en: 'ISSUES', icon: 'issue', run: () => emit('navigate', 'issues') },
 	// 旗鯖fork(2026-11-25): カスタム絵文字の管理の権限がある人は、申請でなく追加
-	props.canManage ? { label: '絵文字を追加', en: 'ADD EMOJI', icon: 'emoji', run: () => emit('create', 'emoji') } : { label: '絵文字申請', en: 'EMOJI REQUEST', icon: 'emoji', run: () => emit('create', 'emoji') },
-	props.canManage ? { label: 'カスタム絵文字ポータル', en: 'CUSTOM EMOJI', icon: 'emojiCheck', run: () => emit('portal') } : { label: '申請した絵文字を見る', en: 'MY EMOJI', icon: 'emojiCheck', run: () => emit('ownEmoji', null) },
-	{ label: 'ロードマップを確認', en: 'ROADMAP', icon: 'map', run: () => emit('navigate', 'roadmap') },
-	{ label: 'ベータ機能を試用', en: 'BETA', icon: 'flask', run: () => emit('navigate', 'beta') },
+	props.canManage ? { label: lookHomeCopy.addEmoji, en: 'ADD EMOJI', icon: 'emoji', run: () => emit('create', 'emoji') } : { label: lookHomeCopy.requestEmoji, en: 'EMOJI REQUEST', icon: 'emoji', run: () => emit('create', 'emoji') },
+	props.canManage ? { label: lookHomeCopy.customEmojiPortal, en: 'CUSTOM EMOJI', icon: 'emojiCheck', run: () => emit('portal') } : { label: lookHomeCopy.seeEmojiRequested, en: 'MY EMOJI', icon: 'emojiCheck', run: () => emit('ownEmoji', null) },
+	{ label: lookHomeCopy.checkRoadmap, en: 'ROADMAP', icon: 'map', run: () => emit('navigate', 'roadmap') },
+	{ label: lookHomeCopy.tryBetaFeatures, en: 'BETA', icon: 'flask', run: () => emit('navigate', 'beta') },
 ]);
 
 async function reload(): Promise<void> {

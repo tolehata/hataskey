@@ -87,8 +87,9 @@ describe('絵文字申請の保留', () => {
 		//   「一覧には出るが絞り込めない」「未処理と見分けられない」になる。
 		expect(feed).toContain("'pending' | 'held' | 'approved' | 'rejected'");
 		expect(feed).toContain('held: copy.emojiHeld,');
-		expect(reviewLook).toContain("{ id: 'held', label: '保留中', icon: 'pause' },");
-		expect(reviewLook).toContain("held: { label: '保留中', icon: 'pause' },");
+		// 名前は言語ファイル（_hata._hatafeed._emojiReviewData.held）から出す
+		expect(reviewLook).toContain("{ id: 'held', get label() { return reviewDataCopy().held; }, icon: 'pause' },");
+		expect(reviewLook).toContain("held: { get label() { return reviewDataCopy().held; }, icon: 'pause' },");
 		expect(readRepoFile('packages/frontend/src/components/hatafeed/HataFeedEmojiReviewPill.vue')).toMatch(/\[data-[a-z]+='held'\]/u);
 	});
 

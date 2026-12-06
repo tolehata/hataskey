@@ -11,12 +11,14 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import type { HataFeedEmojiChangeRequest, HataFeedEmojiRequest } from '@/utility/hatafeed.js';
 import type { EmojiReviewFilter, EmojiReviewKind, EmojiReviewLogResponse, EmojiReviewResult, EmojiReviewStatus } from '@/utility/hatafeed-emoji-review.js';
 import { readDeviceDraft, removeEmojiDraft, writeDeviceDraft } from '@/utility/hatafeed-emoji-draft.js';
-import { EMOJI_REVIEW_RESULT, isOpenReview } from '@/utility/hatafeed-emoji-review.js';
+import { isOpenReview } from '@/utility/hatafeed-emoji-review.js';
 import { emojiChangeError } from '@/utility/hatafeed.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+const rActCopy = i18n.ts._hata._hatafeed._emojiReviewActions;
+const reviewDoneX = i18n.tsx._hata._hatafeed._emojiReviewDone;
 
 export type EmojiReviewFields = { name: string; license: string; category: string | null; tagsRaw: string; localOnly: boolean; isSensitive: boolean };
 
@@ -25,7 +27,7 @@ const PAGE = 100;
 const CLOSED_PAGE = 30;
 const MAX_PAGES = 20;
 const AUTOSAVE = 400;
-const FAILED = '処理できませんでした。入力内容を残しています';
+const FAILED = rActCopy.failed;
 
 type Counts = Partial<Record<EmojiReviewStatus, number>>;
 
@@ -244,7 +246,7 @@ export function useHataFeedEmojiReview(options: { kind: EmojiReviewKind; onChang
 			else await misskeyApi('hata/feedback/emoji-requests/reject', { requestId: request.id, comment: reason || null });
 			tally.value = { ...tally.value, [result]: tally.value[result] + 1 };
 			// 自分の申請は、サーバーからの知らせが同じ画面に出る
-			if (request.requestedBy?.id !== $i?.id) hataFeedNotify(`:${request.name}: を${EMOJI_REVIEW_RESULT[result].label}しました`);
+			if (request.requestedBy?.id !== $i?.id) hataFeedNotify(reviewDoneX[result]({ name: request.name }));
 			edits.delete(request.id);
 			comments.delete(request.id);
 			const at = position.value;
@@ -322,7 +324,7 @@ export function useHataFeedEmojiReview(options: { kind: EmojiReviewKind; onChang
 		const change = chgCurrent.value;
 		if (chgBusy.value || !change || !chgCanResolve.value || (result === 'approved' && !chgAck.value)) return;
 		const reason = (chgComments.get(change.id) ?? '').trim();
-		if (result !== 'approved' && !reason) { chgError.value = '保留・リジェクトには、コメントが必要です'; return; }
+		if (result !== 'approved' && !reason) { chgError.value = rActCopy.commentRequired; return; }
 		chgBusy.value = true;
 		chgError.value = '';
 		try {
@@ -330,7 +332,9 @@ export function useHataFeedEmojiReview(options: { kind: EmojiReviewKind; onChang
 			if (result === 'approved') await misskeyApi('hata/feedback/emoji-change-requests/approve', params);
 			else if (result === 'held') await misskeyApi('hata/feedback/emoji-change-requests/hold', params);
 			else await misskeyApi('hata/feedback/emoji-change-requests/reject', params);
-			if (change.requestedBy?.id !== $i?.id) hataFeedNotify(`:${change.name}: の${change.kind === 'withdraw' ? '取り下げ' : '画像の更新'}を${EMOJI_REVIEW_RESULT[result].label}しました`);
+			if (change.requestedBy?.id !== $i?.id) hataFeedNotify((change.kind === 'withdraw'
+				? { approved: reviewDoneX.withdrawApproved, held: reviewDoneX.withdrawHeld, rejected: reviewDoneX.withdrawRejected }
+				: { approved: reviewDoneX.updateApproved, held: reviewDoneX.updateHeld, rejected: reviewDoneX.updateRejected })[result]({ name: change.name }));
 			chgComments.delete(change.id);
 			chgAck.value = false;
 			const at = chgList.value.findIndex(item => item.id === change.id);

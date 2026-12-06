@@ -20,6 +20,7 @@ import { useHataGoesPopupMenu } from '@/utility/hatagoes-popup.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
+const issueDataCopy = i18n.ts._hata._hatafeed._issueData;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- HataFeed のイシュー・コメントは SDK の型が無い（今の画面と同じ扱い）
 export type HataFeedIssueDetail = any;
@@ -232,7 +233,7 @@ export function useHataFeedIssue(issueId: Readonly<Ref<string | null>>, options:
 		const id = userId ?? (await selectUser({ includeSelf: true }).catch(() => null))?.id;
 		if (!id) return;
 		await misskeyApi('hata/feedback/moderators/grant', { issueId: issue.value.id, userId: id });
-		hataFeedNotify('保存しました');
+		hataFeedNotify(issueDataCopy.saved);
 		await load();
 		options.onChanged();
 	}
@@ -242,7 +243,7 @@ export function useHataFeedIssue(issueId: Readonly<Ref<string | null>>, options:
 		const { canceled } = await dialogs.confirm({ type: 'warning', text: copy.deleteIssueConfirm });
 		if (canceled) return;
 		await misskeyApi('hata/feedback/issues/delete', { issueId: issue.value.id });
-		hataFeedNotify('保存しました');
+		hataFeedNotify(issueDataCopy.saved);
 		options.onDeleted();
 	}
 

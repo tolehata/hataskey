@@ -11,9 +11,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <MkModal ref="modal" v-slot="{ type, maxHeight }" :zPriority="'high'" :preferType="'popup'" :anchorElement="anchorElement" :transparentBg="true" @click="close()" @closed="emit('closed')">
-	<div :class="['_popup', $style.root, { [$style.drawer]: type === 'drawer' }]" :style="{ maxHeight: `${maxHeight ? Math.min(maxHeight, 520) : 520}px` }" role="dialog" aria-label="投稿先を選ぶ" @click.stop>
+	<div :class="['_popup', $style.root, { [$style.drawer]: type === 'drawer' }]" :style="{ maxHeight: `${maxHeight ? Math.min(maxHeight, 520) : 520}px` }" role="dialog" :aria-label="destCopy.title" @click.stop>
 		<section :class="$style.section">
-			<h3 :class="$style.heading">投稿するプロフィール</h3>
+			<h3 :class="$style.heading">{{ destCopy.profile }}</h3>
 			<button
 				v-for="profile in profiles" :key="profile.id" class="_button" :class="$style.row" role="radio"
 				:aria-checked="concrntPostProfile === profile.id" :data-active="concrntPostProfile === profile.id || undefined" @click="concrntDraft.profile = profile.id"
@@ -21,16 +21,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<img v-if="profile.avatarUrl" :class="$style.avatar" :src="profile.avatarUrl" alt="" referrerpolicy="no-referrer"/>
 				<span v-else :class="[$style.avatar, $style.fallback]" aria-hidden="true"><i class="ti ti-user"></i></span>
 				<span :class="$style.label">{{ profile.name || profile.id }}<small v-if="profile.id !== 'main'">{{ profile.id }}</small></span>
-				<i v-if="profile.visibility === 'restricted'" class="ti ti-lock" :class="$style.lock" title="鍵（閲覧できる人が限られます）"></i>
+				<i v-if="profile.visibility === 'restricted'" class="ti ti-lock" :class="$style.lock" :title="destCopy.locked"></i>
 				<i v-if="concrntPostProfile === profile.id" class="ti ti-check" :class="$style.check"></i>
 			</button>
 		</section>
 		<section :class="$style.section">
-			<h3 :class="$style.heading">投稿先</h3>
+			<h3 :class="$style.heading">{{ destCopy.destination }}</h3>
 			<button class="_button" :class="$style.row" role="checkbox" :aria-checked="concrntPostHome" :data-active="concrntPostHome || undefined" @click="concrntDraft.postHome = !concrntPostHome">
 				<span :class="[$style.avatar, $style.fallback]" aria-hidden="true"><i class="ti ti-home"></i></span>
-				<span :class="$style.label">自分のホーム<small>{{ currentProfile?.name || concrntPostProfile }} のホームTL</small></span>
-				<i v-if="currentProfile?.visibility === 'restricted'" class="ti ti-lock" :class="$style.lock" title="鍵（閲覧できる人が限られます）"></i>
+				<span :class="$style.label">{{ destCopy.myHome }}<small>{{ destCopyX.homeOf({ p: currentProfile?.name || concrntPostProfile }) }}</small></span>
+				<i v-if="currentProfile?.visibility === 'restricted'" class="ti ti-lock" :class="$style.lock" :title="destCopy.locked"></i>
 				<i :class="[concrntPostHome ? 'ti ti-square-check-filled' : 'ti ti-square', $style.check]"></i>
 			</button>
 			<button
@@ -39,16 +39,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 			>
 				<img v-if="info[uri]?.iconUrl" :class="$style.avatar" :src="info[uri]!.iconUrl" alt="" referrerpolicy="no-referrer"/>
 				<span v-else :class="[$style.avatar, $style.fallback]" aria-hidden="true"><i class="ti ti-hash"></i></span>
-				<span :class="$style.label">{{ info[uri]?.name ?? (failed.has(uri) ? '名前を取得できないタイムライン' : '読み込み中…') }}</span>
-				<i v-if="info[uri]?.restricted" class="ti ti-lock" :class="$style.lock" title="閲覧できる人が限られるタイムライン"></i>
+				<span :class="$style.label">{{ info[uri]?.name ?? (failed.has(uri) ? destCopy.unknownName : destCopy.loading) }}</span>
+				<i v-if="info[uri]?.restricted" class="ti ti-lock" :class="$style.lock" :title="destCopy.restrictedTimeline"></i>
 				<i :class="[concrntDestinations.includes(uri) ? 'ti ti-square-check-filled' : 'ti ti-square', $style.check]"></i>
 			</button>
-			<p v-if="!candidates.length" :class="$style.note">リストに登録したコミュニティがここに出ます。</p>
+			<p v-if="!candidates.length" :class="$style.note">{{ destCopy.emptyNote }}</p>
 		</section>
-		<p :class="$style.note"><i class="ti ti-info-circle"></i> 読める人は、選んだプロフィールとタイムラインの設定で決まります。</p>
+		<p :class="$style.note"><i class="ti ti-info-circle"></i> {{ destCopy.readersNote }}</p>
 		<div :class="$style.footer">
-			<button v-if="concrntDestinationsCustomized" class="_button" :class="$style.reset" @click="resetConcrntDestinations()"><i class="ti ti-arrow-back-up"></i>リストの既定に戻す</button>
-			<button class="_button" :class="$style.done" @click="close()">完了</button>
+			<button v-if="concrntDestinationsCustomized" class="_button" :class="$style.reset" @click="resetConcrntDestinations()"><i class="ti ti-arrow-back-up"></i>{{ destCopy.resetToList }}</button>
+			<button class="_button" :class="$style.done" @click="close()">{{ destCopy.done }}</button>
 		</div>
 	</div>
 </MkModal>
@@ -60,6 +60,9 @@ import type { ConcrntTimelineInfo } from '@/utility/concrnt/types.js';
 import MkModal from '@/components/MkModal.vue';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntDestinations, concrntDestinationsCustomized, concrntDraft, concrntKnownTimelines, concrntPostHome, concrntPostProfile, resetConcrntDestinations } from '@/utility/concrnt/composer.js';
+import { i18n } from '@/i18n.js';
+const destCopy = i18n.ts._hata._concrnt._destinationPicker;
+const destCopyX = i18n.tsx._hata._concrnt._destinationPicker;
 
 defineProps<{ anchorElement?: HTMLElement | null }>();
 const emit = defineEmits<{ closed: [] }>();

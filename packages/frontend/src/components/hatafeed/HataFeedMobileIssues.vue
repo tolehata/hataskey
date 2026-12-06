@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="hatafeed-look-scope" :class="$style.tab">
 	<section class="hfl-rise" :class="$style.section" :aria-labelledby="ids.can">
-		<h2 :id="ids.can" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="sparkles" :size="18" :stroke="2"/>やれること</h2>
+		<h2 :id="ids.can" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="sparkles" :size="18" :stroke="2"/>{{ mIssuesCopy.canDo }}</h2>
 		<div :class="$style.canGrid">
 			<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、薄い線画のかわりにそのことをしているハタキュ（data-kyu-tile は hata-kyu-look.scss の印） -->
 			<button v-for="item in canDo" :key="item.label" type="button" class="hfl-press" :class="$style.can" data-kyu-tile @click="item.run()">
@@ -19,57 +19,57 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</section>
 
 	<section class="hfl-rise" :class="$style.section" :style="{ animationDelay: '.05s' }" :aria-labelledby="ids.did">
-		<h2 :id="ids.did" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="user" :size="18" :stroke="2"/>やったこと<span :class="$style.count">{{ mine.total }}</span></h2>
+		<h2 :id="ids.did" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="user" :size="18" :stroke="2"/>{{ mIssuesCopy.done }}<span :class="$style.count">{{ mine.total }}</span></h2>
 		<HataFeedNothingYet v-if="!mineRows.length" :label="ready ? 'Nothing here yet' : '…'"/>
 		<div v-else :class="$style.box">
 			<button v-for="issue in mineRows" :key="issue.id" type="button" class="hfl-press" :class="$style.mineRow" @click="emit('issue', issue.id)">
 				<span :class="$style.mineText">
 					<span class="hfl-ell" :class="$style.mineTitle">{{ issue.title }}</span>
-					<span :class="$style.mineMeta"><HataFeedStatusPill :status="issue.status" small/><span v-if="news.get(issue.id)" :class="$style.mineNew"><HataFeedIcon name="reply" :size="12" :stroke="2.3"/>新しい返信 {{ news.get(issue.id) }}</span></span>
+					<span :class="$style.mineMeta"><HataFeedStatusPill :status="issue.status" small/><span v-if="news.get(issue.id)" :class="$style.mineNew"><HataFeedIcon name="reply" :size="12" :stroke="2.3"/>{{ mIssuesCopyX.newReplies({ p: news.get(issue.id) ?? 0 }) }}</span></span>
 				</span>
 				<HataFeedIcon :class="$style.chevron" name="chevronRight" :size="16" :stroke="2"/>
 			</button>
 		</div>
-		<HataFeedMobilePager v-if="mine.total > HATAFEED_MOBILE_PAGE_SIZES[0]" label="やったことの" :page="minePage" :pages="minePages" :size="mineSize" @page="changeMine($event, mineSize)" @size="changeMine(0, $event)"/>
+		<HataFeedMobilePager v-if="mine.total > HATAFEED_MOBILE_PAGE_SIZES[0]" :label="mIssuesCopy.pagerLabel" :page="minePage" :pages="minePages" :size="mineSize" @page="changeMine($event, mineSize)" @size="changeMine(0, $event)"/>
 	</section>
 
 	<section ref="listSection" class="hfl-rise" :class="$style.section" :style="{ animationDelay: '.1s' }" :aria-labelledby="ids.issues">
-		<h2 :id="ids.issues" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="issue" :size="18" :stroke="2"/>イシュー<span :class="$style.count">{{ total }}</span></h2>
+		<h2 :id="ids.issues" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="issue" :size="18" :stroke="2"/>{{ mIssuesCopy.issues }}<span :class="$style.count">{{ total }}</span></h2>
 		<div :class="$style.bar">
-			<div role="tablist" aria-label="状態" :class="$style.tabs">
-				<button v-for="item in HATAFEED_STATUS_TABS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.status" :aria-selected="query.tab === item.id" :aria-label="`${item.label} ${counts?.[item.id] ?? 0}件`" @click="setTab(item.id)"><HataFeedIcon :name="item.icon" :size="18" :stroke="2.1"/><HataTabLabel :on="query.tab === item.id" :gap="6"><span :class="$style.statusLabel">{{ item.label }}</span></HataTabLabel></button>
+			<div role="tablist" :aria-label="mIssuesCopy.status" :class="$style.tabs">
+				<button v-for="item in HATAFEED_STATUS_TABS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.status" :aria-selected="query.tab === item.id" :aria-label="mIssuesCopyX.tabLabel({ label: item.label, p: counts?.[item.id] ?? 0 })" @click="setTab(item.id)"><HataFeedIcon :name="item.icon" :size="18" :stroke="2.1"/><HataTabLabel :on="query.tab === item.id" :gap="6"><span :class="$style.statusLabel">{{ item.label }}</span></HataTabLabel></button>
 			</div>
-			<button type="button" class="hfl-press" :class="$style.round" :data-on="query.sort !== 'new'" :aria-label="`並べ替え（${currentSort.label}）`" aria-haspopup="dialog" @click="sheet = 'sort'"><HataFeedIcon name="sort" :size="19" :stroke="2"/></button>
-			<button type="button" class="hfl-press" :class="$style.round" :data-on="categoryActive" :aria-label="query.category ? `カテゴリ（${categoryLabel[query.category]}）` : 'カテゴリ'" aria-haspopup="dialog" @click="sheet = 'filter'"><HataFeedIcon name="tag" :size="19" :stroke="2"/><span v-if="categoryActive" :class="$style.dot" aria-hidden="true"></span></button>
+			<button type="button" class="hfl-press" :class="$style.round" :data-on="query.sort !== 'new'" :aria-label="mIssuesCopyX.sortWith({ label: currentSort.label })" aria-haspopup="dialog" @click="sheet = 'sort'"><HataFeedIcon name="sort" :size="19" :stroke="2"/></button>
+			<button type="button" class="hfl-press" :class="$style.round" :data-on="categoryActive" :aria-label="query.category ? mIssuesCopyX.categoryWith({ p: categoryLabel[query.category] }) : mIssuesCopy.category" aria-haspopup="dialog" @click="sheet = 'filter'"><HataFeedIcon name="tag" :size="19" :stroke="2"/><span v-if="categoryActive" :class="$style.dot" aria-hidden="true"></span></button>
 		</div>
 		<div v-if="query.unassigned" :class="$style.chips">
-			<button type="button" class="hfl-press" :class="$style.chip" aria-label="「担当未定」の絞り込みを外す" @click="clearUnassigned">担当未定<HataFeedIcon name="x" :size="13" :stroke="2.2"/></button>
+			<button type="button" class="hfl-press" :class="$style.chip" :aria-label="mIssuesCopy.clearUnassigned" @click="clearUnassigned">{{ mIssuesCopy.unassigned }}<HataFeedIcon name="x" :size="13" :stroke="2.2"/></button>
 		</div>
-		<HataFeedNothingYet v-if="!loading && !issues.length" label="Nothing reported"/>
+		<HataFeedNothingYet v-if="!loading && !issues.length" label="Nothing reported" kyu="heartHug"/>
 		<button v-for="issue in issues" :key="issue.id" type="button" class="hfl-press" :class="$style.card" :data-pinned="issue.pinned" @click="emit('issue', issue.id)">
-			<span :class="$style.cardTop"><HataFeedIcon v-if="issue.pinned" :class="$style.pin" name="pin" :size="14" :stroke="2" role="img" aria-hidden="false" aria-label="固定"/><HataFeedStatusPill :status="issue.status" small/><span class="hfl-ell">{{ categoryLabel[issue.category] }}</span><span :class="$style.grow"></span><span :class="$style.no">#{{ issue.number }}</span></span>
+			<span :class="$style.cardTop"><HataFeedIcon v-if="issue.pinned" :class="$style.pin" name="pin" :size="14" :stroke="2" role="img" aria-hidden="false" :aria-label="mIssuesCopy.pinned"/><HataFeedStatusPill :status="issue.status" small/><span class="hfl-ell">{{ categoryLabel[issue.category] }}</span><span :class="$style.grow"></span><span :class="$style.no">#{{ issue.number }}</span></span>
 			<span :class="$style.cardTitle" :data-closed="issue.closed">{{ issue.title }}</span>
-			<span :class="$style.cardFoot"><HfAvatar :user="issue.createdBy" :size="22"/><span class="hfl-ell" :class="$style.grow"><template v-if="issue.createdBy"><MkUserName :user="issue.createdBy"/> ・ </template><MkTime :time="issue.createdAt" mode="relative"/></span><span :class="$style.stat"><HataFeedIcon name="reply" :size="14" :stroke="2" role="img" aria-hidden="false" aria-label="コメント"/>{{ issue.commentsCount }}</span><span :class="$style.stat"><HataFeedIcon name="heart" :size="14" :stroke="2" role="img" aria-hidden="false" aria-label="いいね"/>{{ issue.agreementsCount }}</span></span>
+			<span :class="$style.cardFoot"><HfAvatar :user="issue.createdBy" :size="22"/><span class="hfl-ell" :class="$style.grow"><template v-if="issue.createdBy"><MkUserName :user="issue.createdBy"/> ・ </template><MkTime :time="issue.createdAt" mode="relative"/></span><span :class="$style.stat"><HataFeedIcon name="reply" :size="14" :stroke="2" role="img" aria-hidden="false" :aria-label="mIssuesCopy.comments"/>{{ issue.commentsCount }}</span><span :class="$style.stat"><HataFeedIcon name="heart" :size="14" :stroke="2" role="img" aria-hidden="false" :aria-label="mIssuesCopy.likes"/>{{ issue.agreementsCount }}</span></span>
 		</button>
 		<HataFeedMobilePager :page="query.page" :pages="pages" :size="query.pageSize" @page="change({ page: $event })" @size="change({ pageSize: $event })"/>
 	</section>
 
 	<section class="hfl-rise" :class="$style.section" :style="{ animationDelay: '.15s' }" :aria-labelledby="ids.trail">
-		<h2 :id="ids.trail" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="route" :size="18" :stroke="2"/>軌跡</h2>
+		<h2 :id="ids.trail" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="route" :size="18" :stroke="2"/>{{ mIssuesCopy.history }}</h2>
 		<div v-for="group in trail" :key="group.label" :class="$style.trail">
 			<span :class="$style.trailName"><HataFeedIcon :class="$style.titleIcon" :name="group.icon" :size="18" :stroke="2"/>{{ group.label }}</span>
-			<dl :class="$style.trailStats"><div v-for="stat in group.stats" :key="stat.label"><dt class="hfl-ell">{{ stat.label }}</dt><dd :data-tone="stat.tone"><b>{{ stat.count }}</b><span>件</span></dd></div></dl>
+			<dl :class="$style.trailStats"><div v-for="stat in group.stats" :key="stat.label"><dt class="hfl-ell">{{ stat.label }}</dt><dd :data-tone="stat.tone"><b>{{ stat.count }}</b><span>{{ mIssuesCopy.countUnit }}</span></dd></div></dl>
 			<span role="img" :aria-label="group.barLabel" :class="$style.barLine"><span v-for="(segment, index) in group.bar" :key="index" :data-tone="segment.tone" :style="{ width: `${segment.percent}%` }"></span></span>
 		</div>
 	</section>
 
-	<HataFeedBottomSheet :open="sheet === 'filter'" label="カテゴリ" :to="overlay" @close="sheet = null">
+	<HataFeedBottomSheet :open="sheet === 'filter'" :label="mIssuesCopy.category" :to="overlay" @close="sheet = null">
 		<div :class="$style.catGrid"><button v-for="item in categoryItems" :key="item.id ?? 'all'" type="button" class="hfl-press" :class="$style.cat" :aria-pressed="query.category === item.id" @click="change({ category: item.id })"><HataFeedIcon :name="item.icon" :size="18" :stroke="1.9"/><span>{{ item.label }}</span></button></div>
-		<button type="button" role="switch" :aria-checked="query.includeClosed" :class="$style.closedRow" @click="change({ includeClosed: !query.includeClosed })"><HataFeedIcon name="lock" :size="18" :stroke="1.9"/><span>終了も表示</span><span :class="$style.switch" :data-on="query.includeClosed" aria-hidden="true"><span></span></span></button>
-		<button type="button" class="hfl-press" :class="$style.apply" @click="sheet = null"><HataFeedIcon name="check" :size="18" :stroke="2.2"/>{{ total }}件を表示</button>
+		<button type="button" role="switch" :aria-checked="query.includeClosed" :class="$style.closedRow" @click="change({ includeClosed: !query.includeClosed })"><HataFeedIcon name="lock" :size="18" :stroke="1.9"/><span>{{ mIssuesCopy.showClosed }}</span><span :class="$style.switch" :data-on="query.includeClosed" aria-hidden="true"><span></span></span></button>
+		<button type="button" class="hfl-press" :class="$style.apply" @click="sheet = null"><HataFeedIcon name="check" :size="18" :stroke="2.2"/>{{ mIssuesCopyX.showTotal({ total }) }}</button>
 	</HataFeedBottomSheet>
-	<HataFeedBottomSheet :open="sheet === 'sort'" label="並べ替え" :to="overlay" @close="sheet = null">
-		<div role="radiogroup" aria-label="並べ替え" :class="$style.sortList"><button v-for="item in HATAFEED_ISSUE_SORTS" :key="item.id" type="button" role="radio" class="hfl-press" :class="$style.sort" :aria-checked="query.sort === item.id" @click="setSort(item.id)"><HataFeedIcon :name="item.icon" :size="19" :stroke="1.9"/><span>{{ item.label }}</span><HataFeedIcon v-if="query.sort === item.id" name="check" :size="18" :stroke="2.4"/></button></div>
+	<HataFeedBottomSheet :open="sheet === 'sort'" :label="mIssuesCopy.sort" :to="overlay" @close="sheet = null">
+		<div role="radiogroup" :aria-label="mIssuesCopy.sort" :class="$style.sortList"><button v-for="item in HATAFEED_ISSUE_SORTS" :key="item.id" type="button" role="radio" class="hfl-press" :class="$style.sort" :aria-checked="query.sort === item.id" @click="setSort(item.id)"><HataFeedIcon :name="item.icon" :size="19" :stroke="1.9"/><span>{{ item.label }}</span><HataFeedIcon v-if="query.sort === item.id" name="check" :size="18" :stroke="2.4"/></button></div>
 	</HataFeedBottomSheet>
 </div>
 </template>
@@ -97,6 +97,9 @@ import { HATAFEED_ISSUE_SORTS, HATAFEED_MOBILE_PAGE_SIZES, loadHataFeedIssueCoun
 import { categoryKeys, categoryLabel, staffOnlyCategoryKeys } from '@/utility/hatafeed.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+const mIssuesCopy = i18n.ts._hata._hatafeed._mobileIssues;
+const mIssuesCopyX = i18n.tsx._hata._hatafeed._mobileIssues;
 
 const props = defineProps<{
 	projectId: string | null;
@@ -136,15 +139,15 @@ const pages = computed(() => Math.max(1, Math.ceil(total.value / query.pageSize)
 const currentSort = computed(() => HATAFEED_ISSUE_SORTS.find(item => item.id === query.sort) ?? HATAFEED_ISSUE_SORTS[0]);
 const categoryActive = computed(() => query.category != null || query.includeClosed);
 const categoryItems = computed<{ id: HataFeedCategory | null; label: string; icon: HataFeedIconName }[]>(() => [
-	{ id: null, label: 'すべて', icon: 'list' },
+	{ id: null, label: mIssuesCopy.all, icon: 'list' },
 	...categoryKeys.filter(key => key !== 'improvement' && (props.isStaff || !(staffOnlyCategoryKeys as readonly string[]).includes(key))).map(key => ({ id: key, label: categoryLabel[key], icon: HATAFEED_CATEGORY_ICON[key] })),
 ]);
 
 const canDo: { label: string; en: string; icon: HataFeedIconName; run: () => void }[] = [
-	{ label: 'イシューを作成', en: 'NEW ISSUE', icon: 'issuePlus', run: () => emit('create') },
-	{ label: 'イシューを見る', en: 'ISSUES', icon: 'issue', run: () => scrollToList() },
-	{ label: 'ロードマップを確認', en: 'ROADMAP', icon: 'map', run: () => emit('panel', 'roadmap') },
-	{ label: 'ベータ機能を試用', en: 'BETA', icon: 'flask', run: () => emit('panel', 'beta') },
+	{ label: mIssuesCopy.createIssue, en: 'NEW ISSUE', icon: 'issuePlus', run: () => emit('create') },
+	{ label: mIssuesCopy.viewIssues, en: 'ISSUES', icon: 'issue', run: () => scrollToList() },
+	{ label: mIssuesCopy.checkRoadmap, en: 'ROADMAP', icon: 'map', run: () => emit('panel', 'roadmap') },
+	{ label: mIssuesCopy.tryBetaFeatures, en: 'BETA', icon: 'flask', run: () => emit('panel', 'beta') },
 ];
 
 function scrollToList(): void { listSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -195,7 +198,7 @@ async function changeMine(page: number, size: number): Promise<void> {
 			if (request !== mineGeneration) return;
 			mineLoaded.value = result.issues;
 		} catch {
-			if (request === mineGeneration) hataFeedNotify('読み込めませんでした');
+			if (request === mineGeneration) hataFeedNotify(mIssuesCopy.couldNotLoad);
 			return;
 		}
 	}

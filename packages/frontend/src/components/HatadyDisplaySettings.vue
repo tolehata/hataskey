@@ -15,21 +15,21 @@
 		<h2 v-if="embedded" :class="$style.embeddedTitle">{{ title }}</h2>
 		<section :class="$style.themeGroup" aria-labelledby="hatady-theme-label" data-hatagoes-setting="theme">
 			<h2 id="hatady-theme-label" :class="$style.title">{{ copy.theme }}</h2>
-			<button type="button" class="hy-secondary" :class="$style.themeRow" @click="openLook"><span :class="$style.swatch" :style="swatch" aria-hidden="true"></span><span :class="$style.themeName"><b>{{ HATA_LOOK_NAMES[theme].ja }}</b><small>Hatask のテーマ</small></span><span :class="$style.themeGo">Hatask の設定<i class="ti ti-chevron-right" aria-hidden="true"></i></span></button>
+			<button type="button" class="hy-secondary" :class="$style.themeRow" @click="openLook"><span :class="$style.swatch" :style="swatch" aria-hidden="true"></span><span :class="$style.themeName"><b>{{ hataLookLocalName(theme) }}</b><small>{{ hdDispCopy.hataskTheme }}</small></span><span :class="$style.themeGo">{{ hdDispCopy.hataskSettings }}<i class="ti ti-chevron-right" aria-hidden="true"></i></span></button>
 		</section>
 		<section :class="[$style.group, $style.divided]" aria-labelledby="hatady-records-label" data-hatagoes-setting="manage">
-			<h2 id="hatady-records-label" :class="$style.title">記録</h2>
+			<h2 id="hatady-records-label" :class="$style.title">{{ hdDispCopy.records }}</h2>
 			<!-- HataFeed のプロジェクトの操作と同じ1行の帯（アイコンと短い名前。正式な名前は読み上げとツールチップ） -->
-			<div role="group" aria-label="記録の操作" class="hf-band">
-				<button type="button" :aria-label="copy.manageSubjects" :title="copy.manageSubjects" @click="openSubjectManager"><i class="ti ti-palette" aria-hidden="true"></i><span>分野</span></button>
-				<button type="button" :aria-label="copy.exportAll" :title="copy.exportAll" @click="openExport"><i class="ti ti-download" aria-hidden="true"></i><span>書き出し</span></button>
+			<div role="group" :aria-label="hdDispCopy.recordActions" class="hf-band">
+				<button type="button" :aria-label="copy.manageSubjects" :title="copy.manageSubjects" @click="openSubjectManager"><i class="ti ti-palette" aria-hidden="true"></i><span>{{ hdDispCopy.fields }}</span></button>
+				<button type="button" :aria-label="copy.exportAll" :title="copy.exportAll" @click="openExport"><i class="ti ti-download" aria-hidden="true"></i><span>{{ hdDispCopy.export }}</span></button>
 			</div>
 		</section>
 		<section :class="$style.group" aria-labelledby="hatady-tutorial-label" data-hatagoes-setting="tutorials">
-			<h2 id="hatady-tutorial-label" :class="$style.title">チュートリアル</h2>
+			<h2 id="hatady-tutorial-label" :class="$style.title">{{ hdDispCopy.tutorial }}</h2>
 			<div class="hf-band">
-				<button type="button" title="Hatadyの使い方" @click="rerunTutorial($event, 'initial')"><i class="ti ti-book" aria-hidden="true"></i><span>使い方</span></button>
-				<button type="button" title="新しくなったHatady" @click="rerunTutorial($event, 'update')"><i class="ti ti-sparkles" aria-hidden="true"></i><span>新しいところ</span></button>
+				<button type="button" :title="hdDispCopy.howUseHatady" @click="rerunTutorial($event, 'initial')"><i class="ti ti-book" aria-hidden="true"></i><span>{{ hdDispCopy.howUse }}</span></button>
+				<button type="button" :title="hdDispCopy.newHatady" @click="rerunTutorial($event, 'update')"><i class="ti ti-sparkles" aria-hidden="true"></i><span>{{ hdDispCopy.whatsNew }}</span></button>
 			</div>
 		</section>
 		<!-- 端末間の同期は切り替えではなく、知らせるだけ（アカウントのポリシーで決まる） -->
@@ -42,7 +42,7 @@
 					<small>{{ canSync ? copy.syncShareAll : `${copy.syncBlockedTitle}。${copy.syncBlockedSub}` }}</small>
 				</span>
 			</div>
-			<ul v-if="canSync" :class="$style.syncItems" aria-label="同期する記録">
+			<ul v-if="canSync" :class="$style.syncItems" :aria-label="hdDispCopy.recordsSync">
 				<li v-for="item in syncItems" :key="item">{{ item }}</li>
 			</ul>
 		</section>
@@ -57,7 +57,7 @@ import MkWindow from '@/components/MkWindow.vue';
 import { revealHatagoesSetting } from '@/utility/hatagoes-setting-section.js';
 import { showHatadyTutorial } from '@/utility/hatady-tutorial-launcher.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS } from '@/utility/hata-look.js';
+import { HATA_LOOK_TOKENS, hataLookLocalName } from '@/utility/hata-look.js';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { useRouter } from '@/router.js';
@@ -65,10 +65,11 @@ import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import '@/components/hatafeed-ui.css';
+const hdDispCopy = i18n.ts._hata._hatady._displaySettings;
 
 const props = withDefaults(defineProps<{ embedded?: boolean; initialSection?: string }>(), { embedded: false });
 const emit = defineEmits<{ closed: [] }>();
-const title = 'Hatady の設定';
+const title = hdDispCopy.hatadySettings;
 const copy = i18n.ts._hata._hatady._displaySettings;
 const popup = useHataGoesPopup();
 const host = inject(HATA_GOES_HOST, null);

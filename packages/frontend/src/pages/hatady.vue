@@ -32,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 		<!-- 旗鯖fork(2026-11-26 段階8): PC はシェルの融合型の見出し（キャンバス HatadyPC）。右の先頭に ＋（活動を記録／コレクションでは作品を登録）と横断検索を差し込む -->
 		<Teleport v-if="lookWide && paneActive && hataGoesHost?.active.value && lookActionsTarget" :to="lookActionsTarget">
 			<button type="button" :class="[$style.lookHeaderButton, $style.lookHeaderCreate]" :aria-label="headerCreateLabel" :title="headerCreateLabel" @click="openHeaderCreate"><HatadyIcon name="plus" :size="20" :stroke="2.2"/></button>
-			<button type="button" :class="$style.lookHeaderButton" aria-label="横断検索（ログ・本・メモ）" title="横断検索" @click="openFullSearch('')"><HatadyIcon name="search" :size="20" :stroke="1.8"/></button>
+			<button type="button" :class="$style.lookHeaderButton" :aria-label="hPageCopy.searchAllAria" :title="hPageCopy.searchEverywhere" @click="openFullSearch('')"><HatadyIcon name="search" :size="20" :stroke="1.8"/></button>
 		</Teleport>
 		<!-- 旗鯖fork(2026-11-26 段階8c): ナビのカプセルの2段目（タイムライン・コレクション・管理）。入れ物はタブをまたいで置き、開くときに下へ伸びる -->
 		<Teleport v-if="lookWide && paneActive && hataGoesHost?.active.value && lookRow2Target" :to="lookRow2Target">
@@ -94,31 +94,31 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 					:scope="recordScope" :scopeOptions="scopeOptions" :kind="recordKind" :periodActive="periodActive" :periodText="periodText" :periodError="recordsError === pageCopy.invalidDateRange ? recordsError : ''"
 					@update:scope="setRecordScope" @update:kind="setRecordKind" @applyPeriod="applyPeriod()" @clearPeriod="clearPeriod" @presetPeriod="presetPeriod" @jump="jumpToDate"
 				/>
-				<section aria-label="日々の記録" :class="$style.lookMobileStack" data-hy-records-list :data-switching="recordsSwitching || undefined" :aria-busy="recordsSwitching || undefined">
-					<div v-if="recordsLoading && !activities.length && !recordsError" :class="$style.lookLoading"><HataAppLoading app="hatady" :size="32" :monochrome="pageOnDark" :active="!embedded || paneActive" :label="copy.loading"/></div>
+				<section :aria-label="hPageCopy.dailyRecords" :class="$style.lookMobileStack" data-hy-records-list :data-switching="recordsSwitching || undefined" :aria-busy="recordsSwitching || undefined">
+					<div v-if="recordsLoading && !activities.length && !recordsError" :class="$style.lookLoading"><HataAppLoading app="hatady" :size="32" :monochrome="pageOnDark" :active="paneActive" :label="copy.loading"/></div>
 					<p v-if="recordsError" role="alert" :class="$style.lookEmpty">{{ recordsError }}</p>
-					<p v-else-if="!recordsLoading && !activities.length" role="status" :class="$style.lookEmpty">{{ periodActive ? 'この期間の記録はありません' : recordKind !== 'all' ? '条件に合う記録はありません' : 'まだ活動がありません。最初の活動を記録しましょう' }}</p>
+					<p v-else-if="!recordsLoading && !activities.length" role="status" :class="$style.lookEmpty">{{ periodActive ? hPageCopy.noRecordsPeriod : recordKind !== 'all' ? hPageCopy.noRecordsMatchFilters : hPageCopy.noActivity }}</p>
 					<HatadyLookActivityCard
 						v-for="activity in activities" :key="activity.id" :activity="activity" :showAuthor="recordScope !== 'mine'" :showKindChip="recordScope !== 'mine'" :data-hy-entrance="activityKind(activity)"
 						@openLog="openConversation" @openBook="openBookDetail" @openMedia="openMediaDetailById" @openSession="openSession" @openProfile="openProfile" @edit="editActivity" @deleted="onActivityDeleted(activity)" @menu="openActivityMenu"
 					/>
-					<button v-if="hasMore" type="button" class="hfl-press" :class="$style.lookMore" :disabled="recordsLoading" @click="loadRecords(true)">さらに読み込む</button>
+					<button v-if="hasMore" type="button" class="hfl-press" :class="$style.lookMore" :disabled="recordsLoading" @click="loadRecords(true)">{{ hPageCopy.loadMore }}</button>
 				</section>
 			</div>
 			<div v-else-if="activeTab === 'records' && lookWide" class="hatafeed-look-scope" :class="$style.lookTimelineWrap">
-				<section aria-label="日々の記録" class="hfl-rise" :class="$style.lookTimeline">
+				<section :aria-label="hPageCopy.dailyRecords" class="hfl-rise" :class="$style.lookTimeline">
 					<div :class="$style.lookTimelineInner" data-hy-records-list :data-switching="recordsSwitching || undefined" :aria-busy="recordsSwitching || undefined">
 						<div :class="$style.lookTimelineTop">
-							<p v-if="periodActive" :class="$style.lookPeriodChip"><HatadyIcon name="calendar" :size="14" :stroke="2"/>{{ periodText }}<button type="button" class="hfl-press" aria-label="期間を解除" @click="clearPeriod"><HatadyIcon name="close" :size="14" :stroke="2.2"/></button></p>
+							<p v-if="periodActive" :class="$style.lookPeriodChip"><HatadyIcon name="calendar" :size="14" :stroke="2"/>{{ periodText }}<button type="button" class="hfl-press" :aria-label="hPageCopy.clearPeriod" @click="clearPeriod"><HatadyIcon name="close" :size="14" :stroke="2.2"/></button></p>
 						</div>
 						<div v-if="recordsLoading && !activities.length && !recordsError" :class="$style.lookLoading"><HataAppLoading app="hatady" :size="32" :monochrome="pageOnDark" :active="paneActive" :label="copy.loading"/></div>
 						<p v-if="recordsError" role="alert" :class="$style.lookEmpty">{{ recordsError }}</p>
-						<p v-else-if="!recordsLoading && !activities.length" role="status" :class="$style.lookEmpty">{{ periodActive ? 'この期間の記録はありません' : recordKind !== 'all' ? '条件に合う記録はありません' : 'まだ活動がありません。最初の活動を記録しましょう' }}</p>
+						<p v-else-if="!recordsLoading && !activities.length" role="status" :class="$style.lookEmpty">{{ periodActive ? hPageCopy.noRecordsPeriod : recordKind !== 'all' ? hPageCopy.noRecordsMatchFilters : hPageCopy.noActivity }}</p>
 						<HatadyLookActivityCard
 							v-for="activity in activities" :key="activity.id" :activity="activity" :showAuthor="recordScope !== 'mine'" :showKindChip="recordScope !== 'mine'" :data-hy-entrance="activityKind(activity)"
 							@openLog="openConversation" @openBook="openBookDetail" @openMedia="openMediaDetailById" @openSession="openSession" @openProfile="openProfile" @edit="editActivity" @deleted="onActivityDeleted(activity)" @menu="openActivityMenu"
 						/>
-						<button v-if="hasMore" type="button" class="hfl-press" :class="$style.lookMore" :disabled="recordsLoading" @click="loadRecords(true)">さらに読み込む</button>
+						<button v-if="hasMore" type="button" class="hfl-press" :class="$style.lookMore" :disabled="recordsLoading" @click="loadRecords(true)">{{ hPageCopy.loadMore }}</button>
 					</div>
 				</section>
 			</div>
@@ -217,6 +217,7 @@ import { openHatadyRecord } from '@/utility/hatady-record-launcher.js';
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import { HATADY_ACTIVITY_CHOICES, hatadyDialogSurfaces } from '@/utility/hatady-ui.js';
 import '@/components/hatady-ui.css';
+const hPageCopy = i18n.ts._hata._hatady._lookPage;
 
 const popup = useHataGoesPopup();
 const popupMenu = useHataGoesPopupMenu();
@@ -384,7 +385,7 @@ const periodActive = computed(() => !!(since.value || until.value));
 /** 期間の札（「11月1日 〜 11月23日」） */
 function periodDay(value: string): string {
 	const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
-	return match ? `${Number(match[2])}月${Number(match[3])}日` : '…';
+	return match ? new Intl.DateTimeFormat(versatileLang, { timeZone: 'UTC', month: 'long', day: 'numeric' }).format(new Date(`${value}T00:00:00Z`)) : '…';
 }
 
 const periodText = computed(() => `${since.value ? periodDay(since.value) : '…'} 〜 ${until.value ? periodDay(until.value) : '…'}`);
@@ -1066,7 +1067,7 @@ const unregisterHataGoes = hataGoesHost?.register('hatady', {
 		else if (kind === 'session' || kind === 'mediaSession') await activityActions.openSession(id, undefined, onClosed);
 		else if (kind === 'log') await activityActions.openConversation(id, onClosed);
 		else {
-			await dialogs.alert({ type: 'error', text: 'この検索結果の詳細を表示できません。' });
+			await dialogs.alert({ type: 'error', text: hPageCopy.searchDetailFailed });
 			onClosed?.();
 		}
 	},

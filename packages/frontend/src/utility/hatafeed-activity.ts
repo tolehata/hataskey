@@ -8,7 +8,10 @@
 
 import type { HataFeedNotif, HataFeedNotifActor, HataFeedNotifGroup } from '@/utility/hatafeed.js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
-import { groupHataFeedNotifications, notificationDisplayMessage } from '@/utility/hatafeed.js';
+import { groupHataFeedNotifications, notificationDisplayMessage, statusLabel } from '@/utility/hatafeed.js';
+import { i18n } from '@/i18n.js';
+const activityCopy = i18n.ts._hata._hatafeed._activity;
+const activityCopyX = i18n.tsx._hata._hatafeed._activity;
 
 export type HataFeedActivityItem = {
 	key: string;
@@ -48,8 +51,22 @@ export function statusInMessage(message: string): string | null {
 	return /状態が「([^」]+)」に変更/u.exec(message)?.[1] ?? null;
 }
 
+// サーバーの通知の文は日本語の状態名で届く（FeedbackService の STATUS_LABEL_JP）。表示する言語の状態名に置き換える。
+const SERVER_STATUS_KEYS: Record<string, string> = {
+	'受付中': 'open', '対応予定': 'planned', '次回修正確定': 'nextFixConfirmed', '次回修正予定': 'nextFixPlanned', '対応中': 'inProgress',
+	'修正監視中': 'monitoring', '解決済み': 'resolved', '見送り': 'wontfix', '用途不明': 'unknown', '受付終了': 'closed',
+};
+
+/** statusInMessage の状態名を、表示する言語の状態名にして返す。 */
+export function localStatusInMessage(message: string): string | null {
+	const status = statusInMessage(message);
+	if (status == null) return null;
+	const key = SERVER_STATUS_KEYS[status];
+	return (key ? statusLabel[key] : undefined) ?? status;
+}
+
 function issueRef(notification: HataFeedNotif): string {
-	return notification.issue ? ` #${notification.issue.number} ` : 'イシュー';
+	return notification.issue ? activityCopyX.issueRefInline({ number: notification.issue.number }) : activityCopy.issueInline;
 }
 
 /**
@@ -60,78 +77,78 @@ export function hataFeedActivityItem(group: HataFeedNotifGroup, emojiHints: Read
 	const latest = group.items[0];
 	const issue = latest.issue ?? null;
 	const title = issue?.title ?? notificationDisplayMessage(latest);
-	const ref = issue ? `#${issue.number}` : 'イシュー';
+	const ref = issue ? `#${issue.number}` : activityCopy.issueLead;
 	const hint = latest.emojiRequestId ? emojiHints.get(latest.emojiRequestId) : undefined;
 	const emojiName = hint?.name ?? emojiNameInMessage(latest.message);
-	const emojiLead = emojiName ? `:${emojiName}:` : '絵文字の申請';
+	const emojiLead = emojiName ? `:${emojiName}:` : activityCopy.emojiRequest;
 	const actor = latest.actor;
 	let user: HataFeedNotifActor | null = null;
 	let lead: string | null = null;
 	let verb = '';
 	let what = title;
 
-	const byActor = (text: string) => { if (actor) { user = actor; } else { lead = '誰か'; } verb = text; };
+	const byActor = (text: string) => { if (actor) { user = actor; } else { lead = activityCopy.someone; } verb = text; };
 
 	switch (group.type) {
 		case 'newComment':
-			byActor(group.actors.length > 1 ? ` ほか${group.actors.length - 1}人が${issueRef(latest)}にコメント` : group.count > 1 ? ` が${issueRef(latest)}に${group.count}件コメント` : ` が${issueRef(latest)}にコメント`);
+			byActor(group.actors.length > 1 ? activityCopyX.commentedMany({ p: group.actors.length - 1, p2: issueRef(latest) }) : group.count > 1 ? activityCopyX.commentedCount({ p: issueRef(latest), count: group.count }) : activityCopyX.commented({ p: issueRef(latest) }));
 			what = latest.commentText ?? title;
 			break;
 		case 'commentQuestion':
-			byActor(` が${issueRef(latest)}で質問`);
+			byActor(activityCopyX.asked({ p: issueRef(latest) }));
 			what = latest.commentText ?? title;
 			break;
 		case 'commentMention':
-			byActor(` が${issueRef(latest)}であなたをメンション`);
+			byActor(activityCopyX.mentioned({ p: issueRef(latest) }));
 			break;
 		case 'commentReaction':
-			byActor(' があなたのコメントにリアクション');
+			byActor(activityCopy.reacted);
 			what = issue ? `#${issue.number} ${issue.title}` : title;
 			break;
 		case 'issueAgreed':
 			lead = ref;
-			verb = ` にいいねが${group.count}件`;
+			verb = activityCopyX.liked({ count: group.count });
 			break;
 		case 'issueStatusChanged':
 			lead = ref;
-			verb = ` の状態が「${statusInMessage(latest.message) ?? '変更'}」に変更`;
+			verb = activityCopyX.statusChanged({ p: localStatusInMessage(latest.message) ?? activityCopy.changed });
 			break;
 		case 'issueResolved':
 			lead = ref;
-			verb = ' が解決済みになりました';
+			verb = activityCopy.resolved;
 			break;
 		case 'issueClosed':
 			lead = ref;
-			verb = ' が受付終了になりました';
+			verb = activityCopy.closed;
 			break;
 		case 'issueReopened':
 			lead = ref;
-			verb = ' が再開されました';
+			verb = activityCopy.reopened;
 			break;
 		case 'moderatorGranted':
 			lead = ref;
-			verb = ' の担当に設定されました';
+			verb = activityCopy.assigned;
 			break;
 		case 'newIssue':
-			if (group.count > 1) { lead = '新しいイシュー'; verb = ` が${group.count}件`; what = title; } else { lead = ref; verb = ' が投稿されました'; }
+			if (group.count > 1) { lead = activityCopy.newIssues; verb = activityCopyX.groupCount({ count: group.count }); what = title; } else { lead = ref; verb = activityCopy.posted; }
 			break;
 		case 'newEmojiRequest':
-			if (group.count > 1) { lead = '絵文字の申請'; verb = ` が${group.count}件`; what = ''; } else { byActor(' が絵文字を申請'); what = emojiName ? emojiLead : ''; }
+			if (group.count > 1) { lead = activityCopy.emojiRequests; verb = activityCopyX.groupCount({ count: group.count }); what = ''; } else { byActor(activityCopy.requestedEmoji); what = emojiName ? emojiLead : ''; }
 			break;
 		case 'emojiApproved':
 			lead = emojiLead;
-			verb = ' が登録されました';
-			what = '絵文字の申請';
+			verb = activityCopy.emojiAdded;
+			what = activityCopy.emojiRequest;
 			break;
 		case 'emojiRejected':
 			lead = emojiLead;
-			verb = ' が見送りになりました';
-			what = hint?.reason ?? '絵文字の申請';
+			verb = activityCopy.emojiDeclined;
+			what = hint?.reason ?? activityCopy.emojiRequest;
 			break;
 		case 'emojiHeld':
 			lead = emojiLead;
-			verb = ' が保留になりました';
-			what = hint?.reason ?? '絵文字の申請';
+			verb = activityCopy.emojiHeld;
+			what = hint?.reason ?? activityCopy.emojiRequest;
 			break;
 		default:
 			lead = '';

@@ -4,6 +4,8 @@ import { $i } from '@/i.js';
 import * as os from '@/os.js';
 import { completeHataFeedTutorial, loadHataFeedTutorialKind } from '@/utility/hatafeed-tutorial.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
+import { i18n } from '@/i18n.js';
+const launcherCopy = i18n.ts._hata._hatafeed._tutorialLauncher;
 
 let active: { isActive: () => boolean; stop: () => void } | null = null;
 // Skip/close should not repeatedly interrupt tab changes in the same session.
@@ -45,7 +47,7 @@ export async function showHataFeedTutorial(options: {
 			done: async () => {
 				if (completed || disposed || options.replay || !canOpen()) return;
 				completed = true;
-				try { await completeHataFeedTutorial(); } catch { if (sameAccount()) hataFeedNotify('案内の確認状況を保存できませんでした'); }
+				try { await completeHataFeedTutorial(); } catch { if (sameAccount()) hataFeedNotify(launcherCopy.couldNotSaveYouve); }
 			},
 			closed: () => {
 				if (disposed) return;
@@ -59,7 +61,7 @@ export async function showHataFeedTutorial(options: {
 		return stop;
 	} catch {
 		release();
-		if (options.replay && canOpen()) hataFeedNotify('チュートリアルを開けませんでした');
+		if (options.replay && canOpen()) hataFeedNotify(launcherCopy.couldNotOpenTutorial);
 		return;
 	}
 }

@@ -4,10 +4,10 @@
 	<div v-if="!mobile" data-screen-label="PC" class="peek-scene">
 		<canvas ref="cvD" width="1280" height="800" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true"></canvas>
 
-		<div ref="vpD" class="peek-timeline" :inert="!!page" tabindex="0" :aria-label="language === 'ja' ? '公開ノート' : 'Public notes'" :style="`opacity:${v.hx.op};transform:${v.hx.down};transition:transform 560ms cubic-bezier(.22,1,.36,1),opacity 380ms ease;position:absolute;left:var(--peek-feed-left);top:0;bottom:0;width:var(--peek-feed-width);overflow-y:auto;scrollbar-width:none;padding:92px 0 230px`" @scroll.passive="v.onDeskScroll">
+		<div ref="vpD" class="peek-timeline" :inert="!!page" tabindex="0" :aria-label="language !== 'en' ? peekCopy.publicNotes : 'Public notes'" :style="`opacity:${v.hx.op};transform:${v.hx.down};transition:transform 560ms cubic-bezier(.22,1,.36,1),opacity 380ms ease;position:absolute;left:var(--peek-feed-left);top:0;bottom:0;width:var(--peek-feed-width);overflow-y:auto;scrollbar-width:none;padding:92px 0 230px`" @scroll.passive="v.onDeskScroll">
 			<div ref="listD" class="peek-feed">
 				<p v-if="feedStatus !== 'ready'" class="peek-feed-status" role="status">{{ feedMessage }}</p>
-				<WelcomeNote v-for="note in v.notes" :key="note.id" class="peek-note-card" data-flow-item="1" :note="note" :lang="language" @signin="signin"/>
+				<WelcomeNote v-for="note in v.notes" :key="note.id" class="peek-note-card" data-flow-item="1" :note="note" :lang="styleLang" @signin="signin"/>
 				<div v-if="feedEnabled && previewMode === 'recent'" class="peek-age-gate" data-flow-item="1" style="transform-origin:50% 100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:var(--hk-glass);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 0 0 1px var(--hk-divider) inset">
 					<i class="ti ti-lock" style="display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:999px;background:var(--hk-accentBg);color:var(--hk-accentInk);font-size:20px"></i>
 					<span style="flex:1;min-width:0;font-size:.88rem;color:var(--hk-fgStrong)">{{ v.L.gate }}</span>
@@ -32,7 +32,7 @@
 
 		<div class="peek-desktop-sidebar" :inert="!!page" :style="{ transform: v.hx.left, opacity: v.hx.op }">
 			<div class="peek-desktop-sidebar-content">
-				<WelcomeEntrancePanels v-model="entrancePanel" :mobile="false" :motion="motion" :lang="language">
+				<WelcomeEntrancePanels v-model="entrancePanel" :mobile="false" :motion="motion" :lang="styleLang">
 					<template #login>
 						<aside class="peek-server-card" style="display:flex;flex-direction:column;gap:16px;padding:24px;border-radius:22px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 24px 48px -24px var(--hk-shadow)">
 							<div class="peek-server-heading">
@@ -116,12 +116,12 @@
 	<div v-else data-screen-label="Mobile" class="peek-scene">
 		<canvas ref="cvM" width="390" height="844" style="position:absolute;inset:0;width:100%;height:100%" aria-hidden="true"></canvas>
 
-		<div ref="vpM" class="peek-timeline" :inert="!!page" tabindex="0" :aria-label="language === 'ja' ? '公開ノート' : 'Public notes'" :style="`opacity:${v.hxM.op};transform:${v.hxM.down};transition:transform 560ms cubic-bezier(.22,1,.36,1),opacity 380ms ease;position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:calc(88px + env(safe-area-inset-top)) 12px calc(308px + var(--peek-mobile-rail-bottom))`" @scroll.passive="v.onMobScroll">
+		<div ref="vpM" class="peek-timeline" :inert="!!page" tabindex="0" :aria-label="language !== 'en' ? peekCopy.publicNotes : 'Public notes'" :style="`opacity:${v.hxM.op};transform:${v.hxM.down};transition:transform 560ms cubic-bezier(.22,1,.36,1),opacity 380ms ease;position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:calc(88px + env(safe-area-inset-top)) 12px calc(308px + var(--peek-mobile-rail-bottom))`" @scroll.passive="v.onMobScroll">
 			<div ref="listM" class="peek-feed peek-mobile-feed">
 				<p v-if="feedStatus !== 'ready'" class="peek-feed-status" role="status">{{ feedMessage }}</p>
 				<div v-if="v.notes.length" class="peek-note-list">
 					<div v-for="(n, nIndex) in v.notes" :key="n.id ?? nIndex" class="peek-note-row" data-flow-item="1">
-						<WelcomeNote :note="n" :compact="true" :lang="language" @signin="signin"/>
+						<WelcomeNote :note="n" :compact="true" :lang="styleLang" @signin="signin"/>
 					</div>
 				</div>
 			</div>
@@ -163,9 +163,9 @@
 		<button type="button" :tabindex="scrolled > 240 && !page ? 0 : -1" :aria-hidden="scrolled <= 240 || !!page" :aria-label="v.L.toTop" :title="v.L.toTop" :style="`position:absolute;right:14px;bottom:${v.topMBottom};z-index:5;display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:999px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 14px 30px -14px var(--hk-shadow);color:var(--hk-fgStrong);font-size:21px;cursor:pointer;opacity:${v.topM.op};transform:${v.topM.tf};pointer-events:${v.topM.pe};transition:opacity 320ms ease,transform 460ms cubic-bezier(.22,1,.36,1),bottom 420ms cubic-bezier(.22,1,.36,1),background-color 160ms ease`" class="peek-state-26" @click="v.jumpTopM"><i class="ti ti-arrow-up"></i></button>
 
 		<div ref="botM" :inert="chromeHidden" class="peek-mobile-rail peek-mobile-bottom-rail" :style="`position:absolute;left:12px;right:12px;bottom:var(--peek-mobile-rail-bottom);z-index:5;transform:${v.chromeBotT};opacity:${v.chromeOp};transition:transform 420ms cubic-bezier(.22,1,.36,1),opacity 300ms ease;display:flex;flex-direction:column;padding:4px 10px 10px;border-radius:32px;background:var(--hk-glass);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4);box-shadow:0 0 0 1px var(--hk-divider) inset,0 16px 40px -12px var(--hk-shadow)`">
-			<WelcomeEntrancePanels v-model="entrancePanel" :mobile="true" :motion="motion" :lang="language">
+			<WelcomeEntrancePanels v-model="entrancePanel" :mobile="true" :motion="motion" :lang="styleLang">
 				<template #login>
-					<button type="button" :aria-expanded="v.sheetOpen" aria-controls="peek-server-summary" :aria-label="language === 'ja' ? 'サーバー紹介' : 'Server introduction'" style="display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:44px;padding:4px 8px 10px;border:0;background:transparent;color:var(--hk-fgStrong);font:inherit;cursor:pointer" @click="v.toggleSheet">
+					<button type="button" :aria-expanded="v.sheetOpen" aria-controls="peek-server-summary" :aria-label="language !== 'en' ? peekCopy.aboutServer : 'Server introduction'" style="display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;min-height:44px;padding:4px 8px 10px;border:0;background:transparent;color:var(--hk-fgStrong);font:inherit;cursor:pointer" @click="v.toggleSheet">
 						<i class="ti ti-chevron-up" :style="`font-size:18px;color:var(--hk-muted);transition:transform 360ms cubic-bezier(.22,1,.36,1);transform:${v.sheetRot}`"></i>
 						<span style="font-size:.86rem;line-height:1.65;text-align:center;text-wrap:pretty;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ descriptionText }}</span>
 					</button>
@@ -222,6 +222,7 @@ import { publicAssetUrl } from '@/utility/welcome-public-notes.js';
 import { sanitizeServerDescription } from '@/utility/sanitize-server-description.js';
 import { registrationDocument } from '@/utility/registration-consent.js';
 import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
+const peekCopy = i18n.ts._hata._welcome._peek;
 
 // 旗鯖fork(2026-11-19): HataGoes は Hatask に統合したので、紹介するアプリは3つ
 type AppId = 'hatask' | 'hatady' | 'hatafeed';
@@ -234,7 +235,12 @@ const listD = ref<HTMLElement>(), listM = ref<HTMLElement>();
 const pillD = ref<HTMLElement>(), pillM = ref<HTMLElement>(), botM = ref<HTMLElement>();
 const fedTrack = ref<HTMLElement>(), based = ref<HTMLElement>(), detail = ref<HTMLElement>();
 const mobile = ref(false);
-const language = ref<'ja' | 'en'>(clientLang.startsWith('ja') ? 'ja' : 'en');
+// 旗鯖fork(2026-12-02): 日本語・英語に加えて簡体字・繁体字。言語を選ぶと読み込み直すので、文言は今の言語の locales から読む。
+// 子の見本に渡す lang は書き方（'ja' は詰めて書く中国語にも使う。'en' は単語で区切る）
+type WelcomeLang = 'ja' | 'en' | 'zh-CN' | 'zh-TW';
+const WELCOME_LOCALES: Record<WelcomeLang, string> = { ja: 'ja-JP', en: 'en-US', 'zh-CN': 'zh-CN', 'zh-TW': 'zh-TW' };
+const language = ref<WelcomeLang>(clientLang.startsWith('ja') ? 'ja' : clientLang === 'zh-TW' ? 'zh-TW' : clientLang.startsWith('zh') ? 'zh-CN' : 'en');
+const styleLang = computed<'ja' | 'en'>(() => language.value === 'en' ? 'en' : 'ja');
 // The entrance always starts animated; its playback button is local to this page.
 const paused = ref(false), dialogOpen = ref(false);
 const motion = computed(() => !paused.value);
@@ -263,17 +269,17 @@ const descriptionText = computed(() => {
 	return description.textContent?.trim() ?? '';
 });
 const registrationNotice = computed(() => {
-	const ja = language.value === 'ja';
-	if (instance.registrationClosed) return ja ? 'このサーバーは現在未開放です' : 'This server is currently closed to registration';
-	if (instance.disableRegistration === true) return ja ? '招待コードをお持ちでない方も、\n参加申請を行うことでサーバーに登録できます' : 'If you do not have an invitation code, you can still register by submitting a membership application.';
+	const ja = language.value !== 'en';
+	if (instance.registrationClosed) return ja ? peekCopy.serverCurrentlyClosedRegistration : 'This server is currently closed to registration';
+	if (instance.disableRegistration === true) return ja ? peekCopy.applicationNote : 'If you do not have an invitation code, you can still register by submitting a membership application.';
 	return '';
 });
 const feedMessage = computed(() => {
-	const ja = language.value === 'ja';
-	return feedStatus.value === 'loading' ? (ja ? '読み込み中…' : 'Loading…')
-		: feedStatus.value === 'disabled' ? (ja ? '公開タイムラインは表示されていません' : 'The public timeline is unavailable')
-		: feedStatus.value === 'error' ? (ja ? 'ノートを読み込めませんでした' : 'Could not load notes')
-		: (ja ? '表示できる公開ノートはありません' : 'No public notes are available');
+	const ja = language.value !== 'en';
+	return feedStatus.value === 'loading' ? (ja ? peekCopy.loading : 'Loading…')
+		: feedStatus.value === 'disabled' ? (ja ? peekCopy.publicTimelineUnavailable : 'The public timeline is unavailable')
+		: feedStatus.value === 'error' ? (ja ? peekCopy.couldNotLoadNotes : 'Could not load notes')
+		: (ja ? peekCopy.noPublicNotesAvailable : 'No public notes are available');
 });
 const origin = ref('inset(0px 0px 100% 100% round 26px)'), snap = ref(false);
 let pageTrigger: HTMLElement | null = null;
@@ -314,9 +320,9 @@ function signup() {
 	const { dispose } = authPopup(XSignupBranchDialog, { autoSet: true }, { closed: () => { dialogOpen.value = false; dispose(); restoreAuthFocus(trigger, 'signup'); } });
 }
 
-function selectLanguage(lang: 'ja' | 'en') {
+function selectLanguage(lang: WelcomeLang) {
 	language.value = lang; popup.value = null;
-	const locale = lang === 'ja' ? 'ja-JP' : 'en-US';
+	const locale = WELCOME_LOCALES[lang];
 	miLocalStorage.setItem('lang', locale);
 	if (clientLang !== locale) window.location.reload();
 }
@@ -503,7 +509,7 @@ const v = computed(() => {
 	const L = en ? {
 		login: 'Log in', join: instance.registrationClosed ? 'Registration closed' : 'Join', tools: 'Explore Hataskey Apps', toTop: 'Back to top', gate: 'Log in to read notes older than 6 hours', language: 'Language', chooseLang: 'Choose a language', github: 'View Hataskey on GitHub', about: 'About Hataskey and federation', serverMenu: 'Server menu', federated: 'Federated servers', active: 'Active users (7-day average)', members: 'Members', unit: '',
 	} : {
-		login: 'ログイン', join: instance.registrationClosed ? '新規受付停止中' : '参加する', tools: 'Hataskey Appsを見てみる', toTop: '一番上へ戻る', gate: '6時間より前のノートはログインすると読めます', language: '言語', chooseLang: '言語を選択', github: 'GitHubでHataskeyを見る', about: 'Hataskeyと連合について', serverMenu: 'サーバーメニュー', federated: '連合しているサーバー', active: 'アクティブ人数(7日平均)', members: 'サーバー人数', unit: '人',
+		login: peekCopy.log, join: instance.registrationClosed ? peekCopy.registrationClosed : peekCopy.join, tools: peekCopy.exploreHataskeyApps, toTop: peekCopy.backTop, gate: peekCopy.logReadNotesOlder, language: peekCopy.language, chooseLang: peekCopy.chooseLanguage, github: peekCopy.viewHataskeyGithub, about: peekCopy.aboutHataskeyFederation, serverMenu: peekCopy.serverMenu, federated: peekCopy.federatedServers, active: peekCopy.activeUsers7Day, members: peekCopy.members, unit: peekCopy.peopleUnit,
 	};
 	const apps = ([['hatask', 'Hatask'], ['hatady', 'Hatady'], ['hatafeed', 'HataFeed']] as const).map(([id, name]) => ({ id, name, openD: (event: MouseEvent) => openPage(id, event), openM: (event: MouseEvent) => openPage(id, event) }));
 	const pg = { op: page.value ? 1 : 0, pe: page.value ? 'auto' : 'none', clip: page.value ? 'inset(0px 0px 0px 0px round 0px)' : origin.value,
@@ -512,15 +518,17 @@ const v = computed(() => {
 	};
 	const hx = page.value ? { op: 0, left: 'translateX(-56px)', down: 'translateY(28px)', bottom: 'translateY(44px)' } : { op: 1, left: 'none', down: 'none', bottom: 'none' };
 	const pop = { bg: popup.value ? (dark.value ? 'rgba(11,13,22,.94)' : 'rgba(255,255,255,.94)') : 'var(--hk-glass)', lang: lastPopup.value === 'lang', menu: lastPopup.value !== 'lang' };
-	const langs = (['ja', 'en'] as const).map(id => ({ id, label: id === 'ja' ? '日本語' : 'English', symbol: id === 'ja' ? 'あ' : 'E', on: language.value === id, pick: () => selectLanguage(id) }));
+	// 言語の名前と記号は、その言語で書く（どの言語で見ても同じ）
+	const LANG_NAMES: Record<WelcomeLang, [string, string]> = { ja: ['日本語', 'あ'], en: ['English', 'E'], 'zh-CN': ['简体中文', '简'], 'zh-TW': ['繁體中文', '繁'] };
+	const langs = (['ja', 'en', 'zh-CN', 'zh-TW'] as const).map(id => ({ id, label: LANG_NAMES[id][0], symbol: LANG_NAMES[id][1], on: language.value === id, pick: () => selectLanguage(id) }));
 	type MenuItem = { id: string; isItem: boolean; isDivider: boolean; icon: string; label: string; more: boolean; act: () => void };
 	const item = (id: string, icon: string, ja: string, english: string, act: () => void, more = false): MenuItem => ({ id, isItem: true, isDivider: false, icon: `ti ti-${icon}`, label: en ? english : ja, act, more });
 	const divider = (id: string): MenuItem => ({ id, isItem: false, isDivider: true, icon: '', label: '', more: false, act: () => {} });
 	const route = (id: string, icon: string, ja: string, english: string, path: string) => item(id, icon, ja, english, () => navigate(path));
-	const back = item('back', 'arrow-left', '戻る', 'Back', () => togglePopup('menu'));
-	let menu = [route('info', 'info-circle', 'サーバー情報', 'Server info', '/about'), route('emojis', 'icons', 'カスタム絵文字', 'Custom emoji', '/about#emojis'), route('charts', 'chart-line', 'チャート', 'Charts', '/about#charts'), divider('d1'), route('ads', 'ad', '広告', 'Ads', '/ads'), item('tools', 'tool', 'ツール', 'Tools', () => togglePopup('tools'), true), divider('d2'), route('contact', 'help-circle', 'お問い合わせ', 'Contact', '/contact'), divider('d3'), item('documents', 'bulb', 'ドキュメント', 'Documents', () => togglePopup('documents'), true), route('about', 'info-square-rounded', 'Hataskeyについて', 'About Hataskey', '/about-misskey')];
-	if (lastPopup.value === 'tools') menu = [back, route('scratchpad', 'terminal-2', 'スクラッチパッド', 'Scratchpad', '/scratchpad'), route('api', 'terminal-2', 'API Console', 'API Console', '/api-console'), route('cookies', 'cookie', '🍪👈', '🍪👈', '/clicker')];
-	if (lastPopup.value === 'documents') menu = [back, route('mfc', 'help-circle', 'MFCチートシート', 'MFC cheat sheet', '/mfc-cheat-sheet'), route('shortcuts', 'keyboard', 'ショートカット一覧', 'Keyboard shortcuts', '/keyboard-shortcuts')];
+	const back = item('back', 'arrow-left', peekCopy.back, 'Back', () => togglePopup('menu'));
+	let menu = [route('info', 'info-circle', peekCopy.serverInfo, 'Server info', '/about'), route('emojis', 'icons', peekCopy.customEmoji, 'Custom emoji', '/about#emojis'), route('charts', 'chart-line', peekCopy.charts, 'Charts', '/about#charts'), divider('d1'), route('ads', 'ad', peekCopy.ads, 'Ads', '/ads'), item('tools', 'tool', peekCopy.tools, 'Tools', () => togglePopup('tools'), true), divider('d2'), route('contact', 'help-circle', peekCopy.contact, 'Contact', '/contact'), divider('d3'), item('documents', 'bulb', peekCopy.documents, 'Documents', () => togglePopup('documents'), true), route('about', 'info-square-rounded', peekCopy.aboutHataskey, 'About Hataskey', '/about-misskey')];
+	if (lastPopup.value === 'tools') menu = [back, route('scratchpad', 'terminal-2', peekCopy.scratchpad, 'Scratchpad', '/scratchpad'), route('api', 'terminal-2', 'API Console', 'API Console', '/api-console'), route('cookies', 'cookie', '🍪👈', '🍪👈', '/clicker')];
+	if (lastPopup.value === 'documents') menu = [back, route('mfc', 'help-circle', peekCopy.mfcCheatSheet, 'MFC cheat sheet', '/mfc-cheat-sheet'), route('shortcuts', 'keyboard', peekCopy.keyboardShortcuts, 'Keyboard shortcuts', '/keyboard-shortcuts')];
 	if (lastPopup.value === 'menu') {
 		const links = [
 			{ id: 'terms', url: instance.tosUrl, label: i18n.ts.termsOfService, icon: 'notebook' },
@@ -532,18 +540,18 @@ const v = computed(() => {
 		});
 		if (links.length) menu.push(divider('policies'), ...links);
 	}
-	const menuMobile = lastPopup.value === 'menu' ? [item('github', 'brand-github', 'GitHubでHataskeyを見る', 'Hataskey on GitHub', () => { window.open('https://github.com/tolehata/hataskey', '_blank', 'noopener,noreferrer'); popup.value = null; }), divider('github-d'), ...menu] : menu;
+	const menuMobile = lastPopup.value === 'menu' ? [item('github', 'brand-github', peekCopy.viewHataskeyGithub, 'Hataskey on GitHub', () => { window.open('https://github.com/tolehata/hataskey', '_blank', 'noopener,noreferrer'); popup.value = null; }), divider('github-d'), ...menu] : menu;
 	const fed = federation.value.map(server => ({ id: server.id, name: server.name?.trim() || server.host, host: server.name?.trim() ? `(${server.host})` : '', color: 'var(--hk-accentBg)', initial: (server.name || server.host).slice(0, 1).toUpperCase() }));
-	const fmt = (value: number | null | undefined) => value == null ? '—' : new Intl.NumberFormat(en ? 'en-US' : 'ja-JP', { maximumFractionDigits: 1 }).format(value);
+	const fmt = (value: number | null | undefined) => value == null ? '—' : new Intl.NumberFormat(WELCOME_LOCALES[language.value], { maximumFractionDigits: 1 }).format(value);
 	const top = scrolled.value > 240 && !page.value && !dialogOpen.value ? { op: 1, tf: 'none', pe: 'auto' } : { op: 0, tf: 'translateY(16px) scale(.86)', pe: 'none' };
 	return {
-		L, lang: language.value, isDark: dark.value, notes: notes.value, apps, langs, menuD: menu, menuM: menuMobile, fedLoop: [...fed.map(server => ({ ...server, id: `${server.id}-first` })), ...fed.map(server => ({ ...server, id: `${server.id}-copy` }))],
+		L, lang: styleLang.value, isDark: dark.value, notes: notes.value, apps, langs, menuD: menu, menuM: menuMobile, fedLoop: [...fed.map(server => ({ ...server, id: `${server.id}-first` })), ...fed.map(server => ({ ...server, id: `${server.id}-copy` }))],
 		serverName: serverName.value, serverInitial: serverName.value.slice(0, 1), activeAvg: fmt(activity.value?.average), members: fmt(members.value),
 		pgD: pg, pgM: pg, hx, hxM: hx, popD: pop, popM: pop,
 		openDLogin: signin, openMLogin: signin, openDJoin: signup, openMJoin: signup,
 		openDFedi: (event: MouseEvent) => openPage('fedi', event), openMFedi: (event: MouseEvent) => openPage('fedi', event), closePgD: closePage, closePgM: closePage, setPgD: switchPage, setPgM: switchPage,
 		toggleLangD: (event: MouseEvent) => togglePopup('lang', event), toggleLangM: (event: MouseEvent) => togglePopup('lang', event), toggleMenuD: (event: MouseEvent) => togglePopup('menu', event), toggleMenuM: (event: MouseEvent) => togglePopup('menu', event),
-		animIcon: motion.value ? 'ti ti-player-pause' : 'ti ti-player-play', animLabel: motion.value ? (en ? 'Pause animation' : 'アニメーションを停止') : (en ? 'Resume animation' : 'アニメーションを再開'), toggleAnim: () => { paused.value = !paused.value; },
+		animIcon: motion.value ? 'ti ti-player-pause' : 'ti ti-player-play', animLabel: motion.value ? (en ? 'Pause animation' : peekCopy.pauseAnimation) : (en ? 'Resume animation' : peekCopy.resumeAnimation), toggleAnim: () => { paused.value = !paused.value; },
 		sheetOpen: sheetOpen.value, sheetRot: sheetOpen.value ? 'rotate(180deg)' : 'none', toggleSheet: () => { sheetOpen.value = !sheetOpen.value; },
 		topD: top, topM: top, topMBottom: chromeHidden.value ? 'max(24px, env(safe-area-inset-bottom))' : `calc(var(--peek-mobile-rail-bottom) + ${bottomHeight.value + 12}px)`, jumpTopD: jumpTop, jumpTopM: jumpTop, onDeskScroll: onScroll, onMobScroll: onScroll,
 		basedInit: creditColor.value ?? (dark.value ? '#ffffff' : '#141414'), chromeTopT: chromeHidden.value ? 'translateY(-160%)' : 'none', chromeBotT: chromeHidden.value ? 'translateY(130%)' : 'none', chromeOp: chromeHidden.value ? 0 : 1,

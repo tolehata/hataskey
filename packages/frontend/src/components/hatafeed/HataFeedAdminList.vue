@@ -6,32 +6,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 検索は PC だけ絞り込みの右に置き、押すと伸びる（36px → 190px・.45 秒）。スマホの検索は見出しの中（親が持つ）。
 -->
 <template>
-<section :class="[$style.list, phone ? undefined : 'hfl-rise']" :data-phone="phone || undefined" aria-label="イシューの一覧">
+<section :class="[$style.list, phone ? undefined : 'hfl-rise']" :data-phone="phone || undefined" :aria-label="listCopy.issueList">
 	<div :class="$style.bar">
-		<div role="tablist" aria-label="絞り込み" :class="$style.chips">
-			<button v-for="item in HATAFEED_ADMIN_FILTERS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.chip" :aria-selected="admin.filter === item.id" :aria-label="`${item.label} ${admin.counts[item.id]}件`" :title="item.label" @click="admin.setFilter(item.id)"><HataFeedIcon :name="item.icon" :size="17" :stroke="2"/><HataTabLabel :on="admin.filter === item.id" :gap="5">{{ item.label }}</HataTabLabel></button>
+		<div role="tablist" :aria-label="listCopy.filter" :class="$style.chips">
+			<button v-for="item in HATAFEED_ADMIN_FILTERS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.chip" :aria-selected="admin.filter === item.id" :aria-label="listCopyX.tabCount({ label: item.label, p: admin.counts[item.id] })" :title="item.label" @click="admin.setFilter(item.id)"><HataFeedIcon :name="item.icon" :size="17" :stroke="2"/><HataTabLabel :on="admin.filter === item.id" :gap="5">{{ item.label }}</HataTabLabel></button>
 		</div>
 		<template v-if="!phone">
 			<span :class="$style.spring"></span>
-			<HataFeedAdminSearch v-model="search" label="イシューを検索" placeholder="タイトル・#番号"/>
+			<HataFeedAdminSearch v-model="search" :label="listCopy.searchIssues" :placeholder="listCopy.searchPlaceholder"/>
 		</template>
 	</div>
 	<div class="hfl-scroll" :class="$style.rows" :aria-busy="admin.loading">
-		<div v-if="!admin.loading && admin.rows.length === 0" role="status" :class="$style.empty"><HataFeedIcon name="done" :size="28" :stroke="1.8"/>該当するイシューはありません</div>
+		<div v-if="!admin.loading && admin.rows.length === 0" role="status" :class="$style.empty"><HataFeedIcon name="done" :size="28" :stroke="1.8"/>{{ listCopy.noMatchingIssues }}</div>
 		<div v-if="admin.rows.length > 0" :class="$style.card">
 			<button v-for="row in admin.rows" :key="row.id" type="button" class="hfl-press hfl-row" :class="$style.row" :aria-current="!phone && admin.selectedId === row.id ? 'true' : undefined" :data-on="!phone && admin.selectedId === row.id" :data-admin-issue="row.id" @click="emit('open', row.id)">
 				<span role="img" :aria-label="statusLabel[shownStatus(row)]" :class="$style.ring" :data-tone="hataFeedTone(shownStatus(row))"><HataFeedIcon :name="HATAFEED_ADMIN_STATUS_ICON[shownStatus(row)]" :size="16" :stroke="2.1"/></span>
 				<span :class="$style.text"><span class="hfl-ell" :class="$style.title">{{ row.title }}</span><span class="hfl-ell" :class="$style.meta"><span :class="$style.no">#{{ row.number }}</span> ・ {{ categoryLabel[row.category] }} ・ <MkTime :time="row.createdAt" mode="relative"/></span></span>
 				<span :class="$style.side">
-					<HataFeedIcon v-if="row.pinned" name="pin" :size="15" :stroke="2" role="img" aria-hidden="false" aria-label="固定" :class="$style.pin"/>
-					<span v-if="row.priority === 'high'" role="img" aria-label="優先度 高" :class="$style.high">高</span>
-					<template v-if="row.assignees?.length"><span role="img" :aria-label="`担当 ${row.assignees[0].name || row.assignees[0].username}`" :class="$style.lead"><HfAvatar :user="row.assignees[0]" :size="24" aria-hidden="true"/></span><span v-if="row.assignees.length > 1" :class="$style.more" aria-hidden="true">+{{ row.assignees.length - 1 }}</span></template>
-					<span v-else role="img" aria-label="担当未定" :class="$style.unassigned"><HataFeedIcon name="plus" :size="12" :stroke="2.4"/></span>
+					<HataFeedIcon v-if="row.pinned" name="pin" :size="15" :stroke="2" role="img" aria-hidden="false" :aria-label="listCopy.pinned" :class="$style.pin"/>
+					<span v-if="row.priority === 'high'" role="img" :aria-label="listCopy.highPriority" :class="$style.high">{{ listCopy.high }}</span>
+					<template v-if="row.assignees?.length"><span role="img" :aria-label="listCopyX.assignee({ p: row.assignees[0].name || row.assignees[0].username })" :class="$style.lead"><HfAvatar :user="row.assignees[0]" :size="24" aria-hidden="true"/></span><span v-if="row.assignees.length > 1" :class="$style.more" aria-hidden="true">+{{ row.assignees.length - 1 }}</span></template>
+					<span v-else role="img" :aria-label="listCopy.unassigned" :class="$style.unassigned"><HataFeedIcon name="plus" :size="12" :stroke="2.4"/></span>
 					<HataFeedIcon v-if="phone" :class="$style.chevron" name="chevronRight" :size="18" :stroke="2"/>
 				</span>
 			</button>
 		</div>
-		<button v-if="admin.hasMore" type="button" class="hfl-press" :class="$style.loadMore" :disabled="admin.loading" @click="admin.loadMore()"><HataFeedIcon name="down" :size="16" :stroke="2.2"/>さらに表示</button>
+		<button v-if="admin.hasMore" type="button" class="hfl-press" :class="$style.loadMore" :disabled="admin.loading" @click="admin.loadMore()"><HataFeedIcon name="down" :size="16" :stroke="2.2"/>{{ listCopy.showMore }}</button>
 	</div>
 </section>
 </template>
@@ -48,6 +48,9 @@ import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import { hataFeedTone } from '@/utility/hatafeed-look.js';
 import { HATAFEED_ADMIN_FILTERS, HATAFEED_ADMIN_STATUS_ICON } from '@/utility/hatafeed-issue-admin.js';
 import { categoryLabel, statusLabel } from '@/utility/hatafeed.js';
+import { i18n } from '@/i18n.js';
+const listCopy = i18n.ts._hata._hatafeed._adminList;
+const listCopyX = i18n.tsx._hata._hatafeed._adminList;
 
 const props = withDefaults(defineProps<{ admin: HataFeedIssueAdmin; phone?: boolean }>(), { phone: false });
 const emit = defineEmits<{ open: [id: string] }>();

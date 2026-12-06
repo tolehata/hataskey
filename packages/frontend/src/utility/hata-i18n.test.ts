@@ -57,6 +57,18 @@ const SHARED_CUSTOM_PATHS = [
 	'_achievements._types._hataskDogMach.description',
 	'_achievements._types._setNameToHatacha.title',
 	'_achievements._types._setNameToHatacha.description',
+	'_achievements._types._ltlPunchVictory.title',
+	'_achievements._types._ltlPunchVictory.description',
+	'_achievements._types._ltlPunchDefeat.title',
+	'_achievements._types._ltlPunchDefeat.description',
+	'_hataskDecoration.achievement',
+	'_hataskDecoration.unlocked',
+	'_hataskDecoration.role',
+	'_hataskDecoration.notStarted',
+	'_hataskDecoration.expired',
+	'_hataskDecoration.limited',
+	'_hataskDecoration.wearUntil',
+	'_hataskDecoration.loadFailed',
 	'_widgets.externalNotifications',
 	'_widgets.mascot',
 	'_widgets.hataskFlowers',
@@ -82,12 +94,14 @@ function asLocaleTree(value: unknown, source: string): LocaleTree {
 	return value as LocaleTree;
 }
 
-function readHataLocale(code: 'ja-JP' | 'en-US' | 'zh-CN'): LocaleTree {
+type HataLocaleCode = 'ja-JP' | 'en-US' | 'zh-CN' | 'zh-TW';
+
+function readHataLocale(code: HataLocaleCode): LocaleTree {
 	const locale = readLocale(code);
 	return asLocaleTree(locale._hata, code);
 }
 
-function readLocale(code: 'ja-JP' | 'en-US' | 'zh-CN'): Record<string, unknown> {
+function readLocale(code: HataLocaleCode): Record<string, unknown> {
 	const source = fs.readFileSync(path.resolve(process.cwd(), '../../locales', `${code}.yml`), 'utf8');
 	const locale = load(source) as Record<string, unknown>;
 	if (!isRecord(locale)) throw new TypeError(`${code} is not a locale object`);
@@ -113,8 +127,14 @@ function contaminatedPaths(entries: LeafEntry[], pattern: RegExp): string[] {
 	return entries.filter(([, value]) => pattern.test(value)).map(([key]) => key);
 }
 
+/**
+ * 空白そのものが訳になっているキー。英語の帯分数「1 1/2」の区切りは半角空白1つで、日本語の「と」に当たる。
+ * ⚠️ここに足すのは「空白が正しい訳」のときだけ。訳し忘れを隠すために足さない。
+ */
+const INTENTIONAL_WHITESPACE_PATHS = new Set(['_hatask._recipe.mixedFractionSeparator', '_hatafeed._homeTrail.unit', '_film._pc.unitItems']);
+
 function emptyPaths(entries: LeafEntry[]): string[] {
-	return entries.filter(([, value]) => value.trim() === '').map(([key]) => key);
+	return entries.filter(([key, value]) => value === '' || (value.trim() === '' && !INTENTIONAL_WHITESPACE_PATHS.has(key))).map(([key]) => key);
 }
 
 function excludedFeaturePaths(entries: LeafEntry[]): string[] {
@@ -373,33 +393,39 @@ describe('旗鯖独自機能の翻訳', () => {
 	const japanese = leafEntries(readHataLocale('ja-JP'));
 	const english = leafEntries(readHataLocale('en-US'));
 	const simplifiedChinese = leafEntries(readHataLocale('zh-CN'));
+	const traditionalChinese = leafEntries(readHataLocale('zh-TW'));
 	const expectedKeys = japanese.map(([key]) => key).sort();
 
-	test('英語と簡体字が日本語正本と同じ葉キーをすべて持つ', () => {
+	test('英語・簡体字・繁体字が日本語正本と同じ葉キーをすべて持つ', () => {
 		expect(english.map(([key]) => key).sort()).toEqual(expectedKeys);
 		expect(simplifiedChinese.map(([key]) => key).sort()).toEqual(expectedKeys);
+		expect(traditionalChinese.map(([key]) => key).sort()).toEqual(expectedKeys);
 	});
 
 	test('翻訳値が空ではない', () => {
 		expect(emptyPaths(japanese)).toEqual([]);
 		expect(emptyPaths(english)).toEqual([]);
 		expect(emptyPaths(simplifiedChinese)).toEqual([]);
+		expect(emptyPaths(traditionalChinese)).toEqual([]);
 	});
 
-	test('英語へCJK文字が混入せず、簡体字へ日本語かなが混入していない', () => {
+	test('英語へCJK文字が混入せず、簡体字・繁体字へ日本語かなが混入していない', () => {
 		expect(contaminatedPaths(english, ENGLISH_FORBIDDEN_SCRIPT)).toEqual([]);
 		expect(contaminatedPaths(simplifiedChinese, SIMPLIFIED_CHINESE_FORBIDDEN_SCRIPT)).toEqual([]);
+		expect(contaminatedPaths(traditionalChinese, SIMPLIFIED_CHINESE_FORBIDDEN_SCRIPT)).toEqual([]);
 	});
 
-	test('英語と簡体字のプレースホルダが日本語正本と一致する', () => {
+	test('英語・簡体字・繁体字のプレースホルダが日本語正本と一致する', () => {
 		expect(placeholderMismatches(japanese, english)).toEqual([]);
 		expect(placeholderMismatches(japanese, simplifiedChinese)).toEqual([]);
+		expect(placeholderMismatches(japanese, traditionalChinese)).toEqual([]);
 	});
 
 	test('翻訳対象外の機能を独自翻訳名前空間へ混在させない', () => {
 		expect(excludedFeaturePaths(japanese)).toEqual([]);
 		expect(excludedFeaturePaths(english)).toEqual([]);
 		expect(excludedFeaturePaths(simplifiedChinese)).toEqual([]);
+		expect(excludedFeaturePaths(traditionalChinese)).toEqual([]);
 	});
 
 	test('build後の全29言語で独自翻訳名前空間と全葉キーを参照できる', () => {
@@ -422,26 +448,32 @@ describe('旗鯖独自機能の翻訳', () => {
 		expect(missingAliasedSourceReferences(readHataLocale('ja-JP'))).toEqual([]);
 	}, 60000);
 
-	test('共通名前空間に置く独自機能の表示文も3言語で揃っている', () => {
+	test('共通名前空間に置く独自機能の表示文も4言語で揃っている', () => {
 		const ja = readLocale('ja-JP');
 		const en = readLocale('en-US');
 		const zh = readLocale('zh-CN');
+		const tw = readLocale('zh-TW');
 		for (const localePath of SHARED_CUSTOM_PATHS) {
 			const jaValue = localeValue(ja, localePath);
 			const enValue = localeValue(en, localePath);
 			const zhValue = localeValue(zh, localePath);
+			const twValue = localeValue(tw, localePath);
 			expect(jaValue, `ja-JP: ${localePath}`).toBeTypeOf('string');
 			expect(enValue, `en-US: ${localePath}`).toBeTypeOf('string');
 			expect(zhValue, `zh-CN: ${localePath}`).toBeTypeOf('string');
+			expect(twValue, `zh-TW: ${localePath}`).toBeTypeOf('string');
 			expect(placeholders(enValue ?? ''), `en-US: ${localePath}`).toEqual(placeholders(jaValue ?? ''));
 			expect(placeholders(zhValue ?? ''), `zh-CN: ${localePath}`).toEqual(placeholders(jaValue ?? ''));
+			expect(placeholders(twValue ?? ''), `zh-TW: ${localePath}`).toEqual(placeholders(jaValue ?? ''));
 			expect(ENGLISH_FORBIDDEN_SCRIPT.test(enValue ?? ''), `en-US: ${localePath}`).toBe(false);
 			expect(SIMPLIFIED_CHINESE_FORBIDDEN_SCRIPT.test(zhValue ?? ''), `zh-CN: ${localePath}`).toBe(false);
+			expect(SIMPLIFIED_CHINESE_FORBIDDEN_SCRIPT.test(twValue ?? ''), `zh-TW: ${localePath}`).toBe(false);
 		}
 	});
 
 	test('検出器の陽性対照が空文字・文字種混入・プレースホルダ不一致・対象外機能を検出する', () => {
 		expect(emptyPaths([['broken.empty', ' 　']])).toEqual(['broken.empty']);
+		expect(emptyPaths([['_hatask._recipe.mixedFractionSeparator', ' '], ['broken.blank', '']])).toEqual(['broken.blank']);
 		expect(contaminatedPaths([['broken.english', 'Open 設定']], ENGLISH_FORBIDDEN_SCRIPT)).toEqual(['broken.english']);
 		expect(contaminatedPaths([['broken.chinese', '打开セクション']], SIMPLIFIED_CHINESE_FORBIDDEN_SCRIPT)).toEqual(['broken.chinese']);
 		expect(placeholderMismatches(

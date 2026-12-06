@@ -8,13 +8,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="hatafeed-look-scope" :class="$style.home" :data-layout="layout">
 	<div :class="$style.left">
-		<p v-if="error" role="alert" :class="$style.error">{{ error }}<button type="button" class="hfl-press" :disabled="loading" @click="load">再読み込み</button></p>
-		<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.todoCard]" :aria-labelledby="`${uid}-todo`" data-part="todo">
+		<p v-if="error" role="alert" :class="$style.error">{{ error }}<button type="button" class="hfl-press" :disabled="loading" @click="load">{{ homeCopy.reload }}</button></p>
+		<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card,$style.todoCard]" :aria-labelledby="`${uid}-todo`" data-part="todo">
 			<div :class="$style.headRow">
-				<h2 :id="`${uid}-todo`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="calendar" :size="18" :stroke="2"/></span>記録状況<span :class="$style.circ" data-kyu-count>{{ todos.length }}</span></h2>
+				<h2 :id="`${uid}-todo`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="calendar" :size="18" :stroke="2"/></span>{{ homeCopy.progress }}<span :class="$style.circ" data-kyu-count>{{ todos.length }}</span></h2>
 				<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、記録状況に Hatady を使っているハタキュ、軌跡に音楽を聴くハタキュを貼る（data-kyu-* は hata-kyu-look.scss の印） -->
 				<HataKyuArt name="usingHatady" spot="sticker" :size="mobile ? '62px' : '74px'" top="2px" :right="mobile ? '10px' : '16px'"/>
-				<button v-if="todoMore" type="button" class="hfl-press" :class="$style.ghostButton" :aria-expanded="todoOpen" :aria-controls="`${uid}-todo-list`" @click="todoOpen = !todoOpen">{{ todoOpen ? '閉じる' : `あと${todos.length - TODO_PER}件` }}<svg :class="$style.chevron" :data-open="todoOpen" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+				<button v-if="todoMore" type="button" class="hfl-press" :class="$style.ghostButton" :aria-expanded="todoOpen" :aria-controls="`${uid}-todo-list`" @click="todoOpen = !todoOpen">{{ todoOpen ? homeCopy.collapse : homeCopyX.more({ p: todos.length - TODO_PER }) }}<svg :class="$style.chevron" :data-open="todoOpen" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
 			</div>
 			<div :id="`${uid}-todo-list`" :class="$style.todoWrap" :style="{ maxHeight: `${todoMaxHeight}px` }">
 				<div v-for="(item, index) in todos" :key="item.key" :class="$style.todo" :data-hidden="!todoOpen && index >= TODO_PER">
@@ -27,8 +27,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 		<div :class="$style.mid">
 			<div :class="$style.midLeft">
-				<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.canCard]" style="animation-delay: .06s" :aria-labelledby="`${uid}-can`" data-part="can">
-					<h2 :id="`${uid}-can`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="sparkles" :size="18" :stroke="2"/></span>やれること</h2>
+				<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card,$style.canCard]" style="animation-delay: .06s" :aria-labelledby="`${uid}-can`" data-part="can">
+					<h2 :id="`${uid}-can`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="sparkles" :size="18" :stroke="2"/></span>{{ homeCopy.whatCanDo }}</h2>
 					<div :class="$style.canGrid">
 						<button v-for="item in canItems" :key="item.id" type="button" class="hfl-press hfl-card hfl-can" :class="$style.can" @click="runCan(item.id, $event)">
 							<span class="hfl-can-glow" :class="$style.canGlow" aria-hidden="true"></span>
@@ -38,8 +38,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</button>
 					</div>
 				</section>
-				<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.canCard]" style="animation-delay: .08s" :aria-labelledby="`${uid}-trail`" data-part="trail">
-					<h2 :id="`${uid}-trail`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4zM11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg></span>軌跡</h2>
+				<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card,$style.canCard]" style="animation-delay: .08s" :aria-labelledby="`${uid}-trail`" data-part="trail">
+					<h2 :id="`${uid}-trail`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4zM11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.5"/></svg></span>{{ homeCopy.trail }}</h2>
 					<HataKyuArt name="listeningMusic" spot="sticker" :size="mobile ? '56px' : '64px'" top="4px" :right="mobile ? '12px' : '14px'"/>
 					<div :class="$style.trailList">
 						<div v-for="row in trail" :key="row.label" :class="$style.trailRow">
@@ -53,21 +53,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 						<div :class="[$style.trailRow, $style.goals]">
 							<div :class="$style.goalHead">
-								<h3><HatadyIcon name="target" :size="18" :stroke="2"/>目標</h3>
-								<button type="button" class="hfl-press" :class="$style.goalAdd" @click="emit('addGoal')"><HatadyIcon name="plus" :size="14" :stroke="2.2"/>目標を追加</button>
+								<h3><HatadyIcon name="target" :size="18" :stroke="2"/>{{ homeCopy.goals }}</h3>
+								<button type="button" class="hfl-press" :class="$style.goalAdd" @click="emit('addGoal')"><HatadyIcon name="plus" :size="14" :stroke="2.2"/>{{ homeCopy.addGoal }}</button>
 							</div>
 							<!-- 旗鯖fork(2026-11-26 利用者の指示): たとえばの文言（「統計を10時間」「今月は本を2冊」）は出さない -->
-							<p v-if="!goals.length" :class="$style.goalEmpty">まだ目標がありません</p>
+							<p v-if="!goals.length" :class="$style.goalEmpty">{{ homeCopy.noGoalsYet }}</p>
 							<div v-for="goal in goals" :key="goal.id" :class="$style.goal">
-								<div :class="$style.goalRow"><span :class="$style.term" :data-term="goal.termType">{{ goal.termType === 'long' ? '長期' : '短期' }}</span><b class="hfl-ell">{{ goal.title }}</b><span :class="$style.due" :data-achieved="goal.achieved">{{ goal.due }}</span></div>
+								<div :class="$style.goalRow"><span :class="$style.term" :data-term="goal.termType">{{ goal.termType === 'long' ? homeCopy.longTerm : homeCopy.shortTerm }}</span><b class="hfl-ell">{{ goal.title }}</b><span :class="$style.due" :data-achieved="goal.achieved">{{ goal.due }}</span></div>
 								<div :class="$style.goalRow"><span role="img" :aria-label="goal.aria" :class="$style.goalBar"><span :data-achieved="goal.achieved" :style="{ width: `${goal.percent}%` }"></span></span><span :class="$style.goalProgress">{{ goal.progressText }}</span></div>
 							</div>
 						</div>
 						<!-- 旗鯖fork(2026-11-28 利用者の指示): 記録の草。PC は軌跡の残りの高さを埋め（マスの大きさを空きに合わせる）、スマホは幅に合わせる -->
 						<div :class="[$style.trailRow, $style.grassRow]" data-grass>
 							<div :class="$style.goalHead">
-								<h3><HatadyIcon name="flame" :size="18" :stroke="2"/>記録の草</h3>
-								<span :class="$style.grassLegend" aria-hidden="true">少<svg v-for="level in 5" :key="level" width="10" height="10" viewBox="0 0 10 10"><rect width="10" height="10" rx="2" :data-level="level - 1"/></svg>多</span>
+								<h3><HatadyIcon name="flame" :size="18" :stroke="2"/>{{ homeCopy.recordGrass }}</h3>
+								<span :class="$style.grassLegend" aria-hidden="true">{{ homeCopy.less }}<svg v-for="level in 5" :key="level" width="10" height="10" viewBox="0 0 10 10"><rect width="10" height="10" rx="2" :data-level="level - 1"/></svg>{{ homeCopy.more2 }}</span>
 							</div>
 							<div ref="grassBox" :class="$style.grassBox" :style="mobile ? { height: `${grassSize.height}px` } : undefined">
 								<svg role="img" :aria-label="grass.label" :class="$style.grassSvg" :width="grassSize.width" :height="grassSize.height" :viewBox="`0 0 ${grassSize.width} ${grassSize.height}`">
@@ -87,22 +87,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<section class="hfl-rise" data-kyu-card="after" data-kyu-static :class="[$style.card,$style.doneCard]" style="animation-delay: .1s" :aria-labelledby="`${uid}-done`" data-part="done">
 				<div :class="$style.headRow">
-					<h2 :id="`${uid}-done`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4M3 16v-5h5"/></svg></span>やったこと</h2>
-					<button type="button" class="hfl-press" :class="$style.ghostButton" aria-label="自分の記録をすべて見る" @click="emit('openMine')">{{ mobile ? 'すべて見る' : 'すべて' }}<HatadyIcon name="chevronRight" :size="14" :stroke="2"/></button>
+					<h2 :id="`${uid}-done`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l2 2M3.05 11a9 9 0 1 1 .5 4M3 16v-5h5"/></svg></span>{{ homeCopy.whatYouveDone }}</h2>
+					<button type="button" class="hfl-press" :class="$style.ghostButton" :aria-label="homeCopy.seeAllRecords" @click="emit('openMine')">{{ mobile ? homeCopy.seeAll : homeCopy.all }}<HatadyIcon name="chevronRight" :size="14" :stroke="2"/></button>
 				</div>
-				<div v-if="loaded && !error && !done.length" role="status" :class="$style.empty"><HataKyuArt name="dogRunning" spot="empty" :size="mobile ? '96px' : '116px'"><HatadyIcon name="ghost" :size="46" :stroke="1.5"/></HataKyuArt><span lang="en" :class="$style.emptyEn">Nothing here yet</span><span>まだ活動がありません<br>最初の活動を記録しましょう</span></div>
+				<div v-if="loaded && !error && !done.length" role="status" :class="$style.empty"><HataKyuArt name="dogRunning" spot="empty" :size="mobile ? '96px' : '116px'"><HatadyIcon name="ghost" :size="46" :stroke="1.5"/></HataKyuArt><span lang="en" :class="$style.emptyEn">Nothing here yet</span><span>{{ homeCopy.noActivityYet }}<br>{{ homeCopy.letsRecordFirstActivity }}</span></div>
 				<div :class="$style.doneList">
 					<button v-for="row in done" :key="row.id" type="button" class="hfl-press hfl-row" :class="$style.doneRow" @click="openDone(row.id)">
 						<span :class="$style.pill"><HatadyIcon :name="row.kind.icon" :size="13" :stroke="2.2"/>{{ row.kind.label }}</span>
 						<span :class="$style.doneText"><span class="hfl-ell">{{ row.title }}</span><span class="hfl-ell">{{ row.meta }}</span></span>
-						<HatadyIcon v-if="mobile" :class="$style.doneChevron" name="chevronRight" :size="16" :stroke="2"/><span v-else :class="$style.doneCounts"><span><span role="img" aria-label="返信" :class="$style.countIcon"><HatadyIcon name="message" :size="14" :stroke="2"/></span>{{ row.comments }}</span><span><span role="img" aria-label="リアクション" :class="$style.countIcon"><HatadyIcon name="heart" :size="14" :stroke="2"/></span>{{ row.reactions }}</span></span>
+						<HatadyIcon v-if="mobile" :class="$style.doneChevron" name="chevronRight" :size="16" :stroke="2"/><span v-else :class="$style.doneCounts"><span><span role="img" :aria-label="homeCopy.replies" :class="$style.countIcon"><HatadyIcon name="message" :size="14" :stroke="2"/></span>{{ row.comments }}</span><span><span role="img" :aria-label="homeCopy.reactions" :class="$style.countIcon"><HatadyIcon name="heart" :size="14" :stroke="2"/></span>{{ row.reactions }}</span></span>
 					</button>
 				</div>
 				<!-- 旗鯖fork(2026-11-26 利用者の指示): HataFeed のイシューと同じ ◁ 番号 ▷ のページ送り -->
 				<div v-if="donePage > 0 || doneHasNext" :class="$style.pager">
-					<button type="button" class="hfl-press" :class="$style.pageButton" aria-label="前のページ" :disabled="doneLoading || donePage === 0" @click="showDonePage(donePage - 1)"><HatadyIcon name="chevronLeft" :size="16" :stroke="2"/></button>
+					<button type="button" class="hfl-press" :class="$style.pageButton" :aria-label="homeCopy.previousPage" :disabled="doneLoading || donePage === 0" @click="showDonePage(donePage - 1)"><HatadyIcon name="chevronLeft" :size="16" :stroke="2"/></button>
 					<span :class="$style.pageNo" aria-live="polite">{{ donePage + 1 }}</span>
-					<button type="button" class="hfl-press" :class="$style.pageButton" aria-label="次のページ" :disabled="doneLoading || !doneHasNext" @click="showDonePage(donePage + 1)"><HatadyIcon name="chevronRight" :size="16" :stroke="2"/></button>
+					<button type="button" class="hfl-press" :class="$style.pageButton" :aria-label="homeCopy.nextPage" :disabled="doneLoading || !doneHasNext" @click="showDonePage(donePage + 1)"><HatadyIcon name="chevronRight" :size="16" :stroke="2"/></button>
 				</div>
 			</section>
 		</div>
@@ -127,6 +127,8 @@ import { hatadyDuration } from '@/utility/hatady-ui.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import '@/components/hatafeed/hatafeed-look.css';
+const homeCopy = i18n.ts._hata._hatady._lookHome;
+const homeCopyX = i18n.tsx._hata._hatady._lookHome;
 
 type Goal = { id: string; title: string; termType: 'short' | 'long'; targetDate: string | null; metricType: 'minutes' | 'logs' | 'books' | null; done: boolean; progress: { current: number; target: number | null; percent: number | null } };
 type Stats = { streakDays?: number; recordedToday?: boolean; totalSeconds?: number; totalLogs?: number; totalBooks?: number; daily?: { date: string; count: number }[]; activityKinds?: { kind: string; count: number }[]; heatmap?: { date: string; count: number }[] };
@@ -156,12 +158,12 @@ const uid = useId();
 const TODO_PER = 2;
 /** やれること（ボードの HD_CAN）。スマホは上の4つ */
 const CAN_DO: readonly { id: HatadyLookCanAction; en: string; label: string; icon: HatadyIconName }[] = [
-	{ id: 'record', en: 'RECORD', label: '活動を記録', icon: 'pencil' },
-	{ id: 'collection', en: 'COLLECTION', label: '本・作品を追加', icon: 'bookPlus' },
-	{ id: 'task', en: 'TASK', label: '作業を登録', icon: 'work' },
-	{ id: 'goal', en: 'GOAL', label: '目標を立てる', icon: 'target' },
-	{ id: 'stats', en: 'STATS', label: '統計を見る', icon: 'chart' },
-	{ id: 'search', en: 'SEARCH', label: '記録をさがす', icon: 'search' },
+	{ id: 'record', en: 'RECORD', label: homeCopy.recordActivity, icon: 'pencil' },
+	{ id: 'collection', en: 'COLLECTION', label: homeCopy.addBookTitle, icon: 'bookPlus' },
+	{ id: 'task', en: 'TASK', label: homeCopy.registerTask, icon: 'work' },
+	{ id: 'goal', en: 'GOAL', label: homeCopy.setGoal, icon: 'target' },
+	{ id: 'stats', en: 'STATS', label: homeCopy.seeStats, icon: 'chart' },
+	{ id: 'search', en: 'SEARCH', label: homeCopy.findRecords, icon: 'search' },
 ];
 
 const mobile = computed(() => props.layout === 'mobile');
@@ -194,12 +196,12 @@ const todoMaxHeight = computed(() => {
 watch(todoMore, more => { if (!more) todoOpen.value = false; });
 
 const trail = computed(() => [
-	{ label: '記録', icon: 'pencil' as const, ...hatadyLookRecordTrail(stats.value, now.value) },
-	{ label: '本', icon: 'study' as const, ...hatadyLookBookTrail(books.value) },
+	{ label: homeCopy.records, icon: 'pencil' as const, ...hatadyLookRecordTrail(stats.value, now.value) },
+	{ label: homeCopy.books, icon: 'study' as const, ...hatadyLookBookTrail(books.value) },
 ]);
 
 // 旗鯖fork(2026-11-28 利用者の指示): 軌跡の「記録の草」。PC は軌跡が窓や隣の列に合わせて伸びたぶんの空きを、マスを大きくして埋める（横は幅に入るだけ週を並べる）
-const GRASS_DAYS = ['月', '水', '金'] as const;
+const GRASS_DAYS = [homeCopy.mon, homeCopy.wed, homeCopy.fri] as const;
 /** 左の曜日の幅・上の月の名前の高さ・マスの間（px） */
 const GRASS_LABEL_W = 18;
 const GRASS_MONTH_H = 14;
@@ -260,14 +262,14 @@ const goals = computed(() => goalRows.value.map(goal => {
 	const achieved = goal.done;
 	const measured = goal.metricType != null && goal.progress.target != null;
 	const percent = achieved ? 100 : measured ? Math.max(0, Math.min(100, goal.progress.percent ?? 0)) : 0;
-	const progressText = achieved ? '達成' : measured ? `${metricText(goal.metricType, goal.progress.current)} / ${metricText(goal.metricType, goal.progress.target!)}` : '未達成';
-	let due = '期限なし';
-	if (achieved) due = '達成';
+	const progressText = achieved ? homeCopy.achieved : measured ? `${metricText(goal.metricType, goal.progress.current)} / ${metricText(goal.metricType, goal.progress.target!)}` : homeCopy.notYetAchieved;
+	let due = homeCopy.noDueDate;
+	if (achieved) due = homeCopy.achieved;
 	else if (goal.targetDate) {
 		const left = daysLeft(goal.targetDate);
-		due = left < 0 ? i18n.tsx._hata._hatady._goals.overdue({ days: String(-left) }) : left === 0 ? goalCopy.dueToday : `あと${left}日`;
+		due = left < 0 ? i18n.tsx._hata._hatady._goals.overdue({ days: String(-left) }) : left === 0 ? goalCopy.dueToday : homeCopyX.daysLeft({ left });
 	}
-	return { id: goal.id, title: goal.title, termType: goal.termType, achieved, percent, progressText, due, aria: `${goal.title}：${achieved ? '達成' : measured ? `${progressText}（${percent}%）` : progressText}` };
+	return { id: goal.id, title: goal.title, termType: goal.termType, achieved, percent, progressText, due, aria: homeCopyX.goalAria({ title: goal.title, status: achieved ? homeCopy.achieved : measured ? homeCopyX.progressPercent({ progress: progressText, percent }) : progressText }) };
 }));
 
 const done = computed(() => recent.value.map(activity => hatadyDoneRow(activity, now.value)));

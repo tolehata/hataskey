@@ -12,6 +12,9 @@ import type {
 	ConcrntOperation, ConcrntPage, ConcrntPostInput, ConcrntProfile, ConcrntPublishResult,
 	ConcrntReactionUsers, ConcrntTimelineInfo, ConcrntUploadOptions, ConcrntUserProfile, ConcrntVisibility, ConcrntWriteStep,
 } from './types.js';
+import { i18n } from '@/i18n.js';
+const serviceCopy = i18n.ts._hata._concrnt._service;
+const serviceCopyX = i18n.tsx._hata._concrnt._service;
 
 /** world-app subscribes new accounts to this package (utils/emojiPackages.ts TWEMOJI_URL). */
 export const CONCRNT_DEFAULT_EMOJI_PACKAGE = 'https://gist.githubusercontent.com/totegamma/6e1a047f54960f6bb7b946064664d793/raw/twemoji.json';
@@ -79,7 +82,7 @@ function stringsOf(value: unknown): string[] {
 
 function profileName(name: string): string {
 	if (!name || name.length > 200 || /[/?#\\\s]/.test(name) || name === '.' || name === '..') {
-		throw new Error('プロフィールの識別子が不正です。');
+		throw new Error(serviceCopy.invalidProfileId);
 	}
 	return name;
 }
@@ -99,7 +102,7 @@ export function concrntWebUrl(uri: string): string {
 function resourceUri(uri: string): URL {
 	const parsed = new URL(uri);
 	if (!['cckv:', 'ccfs:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || parsed.port || parsed.search || parsed.hash) {
-		throw new Error('コンカレントのリソースURIが不正です。');
+		throw new Error(serviceCopy.invalidResourceUri);
 	}
 	return parsed;
 }
@@ -119,7 +122,7 @@ function publicHttps(value: unknown): string | undefined {
 function parseSigned(sd: SignedDocument): WireDocument {
 	const parsed: unknown = JSON.parse(sd.document);
 	const document = valueOf(parsed);
-	if (typeof document.author !== 'string' || typeof document.schema !== 'string' || typeof document.kind !== 'string') throw new Error('コンカレントの文書形式が不正です。');
+	if (typeof document.author !== 'string' || typeof document.schema !== 'string' || typeof document.kind !== 'string') throw new Error(serviceCopy.invalidDocument);
 	return parsed as WireDocument;
 }
 
@@ -170,13 +173,13 @@ function sameDocument(actual: WireDocument, expected: string): boolean {
 function errorMessage(error: unknown): string {
 	// Transport errors may include response bodies or URLs. Do not persist them in the journal.
 	return error instanceof DOMException && error.name === 'AbortError'
-		? '処理を中断しました。送信済みの処理は、結果を確認するまで再送できません。'
-		: '処理を完了できませんでした。結果を確認してから続行してください。';
+		? serviceCopy.interrupted
+		: serviceCopy.incomplete;
 }
 
 function iso(value: unknown): string {
 	const date = new Date(value as string);
-	if (!Number.isFinite(date.getTime())) throw new Error('投稿日時を読み取れません。');
+	if (!Number.isFinite(date.getTime())) throw new Error(serviceCopy.invalidDate);
 	return date.toISOString();
 }
 
@@ -255,7 +258,7 @@ export class ConcrntService {
 
 	constructor(readonly api: Api, readonly ccid: string, readonly domain: string, private readonly options: ConcrntServiceOptions = {}) {
 		if (options.anonymousApi === api || (options.anonymousApi && options.anonymousApi.cache === api.cache)) {
-			throw new Error('匿名確認には独立したクライアントとキャッシュが必要です。');
+			throw new Error(serviceCopy.anonymousNeedsClient);
 		}
 	}
 
@@ -343,7 +346,7 @@ export class ConcrntService {
 
 	/** Read-only display data for another user's subprofile. */
 	async getUserProfile(ccid: string, profile = 'main'): Promise<ConcrntUserProfile> {
-		if (!/^[a-zA-Z0-9]{1,100}$/.test(ccid)) throw new Error('ユーザーの識別子が不正です。');
+		if (!/^[a-zA-Z0-9]{1,100}$/.test(ccid)) throw new Error(serviceCopy.invalidUserId);
 		return { ...await this.profile(ccid, profileName(profile)), ccid };
 	}
 
@@ -351,7 +354,7 @@ export class ConcrntService {
 	async getReactionUsers(message: string, imageUrl: string, limit = 10): Promise<ConcrntReactionUsers> {
 		this.check();
 		resourceUri(message);
-		if (!publicHttps(imageUrl)) throw new Error('リアクションの画像URLが不正です。');
+		if (!publicHttps(imageUrl)) throw new Error(serviceCopy.invalidReactionImage);
 		const hint = await this.domainOf(message);
 		const page = await this.publicRead(api => api.getAssociations(message, { schema: CONCRNT_SCHEMAS.reaction, variant: imageUrl, limit: Math.max(1, Math.min(50, limit)) }, hint));
 		this.check();
@@ -417,7 +420,7 @@ export class ConcrntService {
 		const packages = await Promise.allSettled(selected.map(url => this.emojiPackage(url)));
 		this.check();
 		const loaded = packages.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
-		if (!loaded.length) throw new Error('絵文字一覧を取得できませんでした。');
+		if (!loaded.length) throw new Error(serviceCopy.emojiListFailed);
 		return loaded;
 	}
 
@@ -427,8 +430,8 @@ export class ConcrntService {
 		const signals = [this.options.signal, AbortSignal.timeout(10000)].filter((signal): signal is AbortSignal => Boolean(signal));
 		// Package hosts such as GitHub raw/gist answer through redirects; world-app follows them too.
 		const response = await (this.options.publicFetch ?? globalThis.fetch)(url, { credentials: 'omit', redirect: 'follow', cache: 'no-cache', referrerPolicy: 'no-referrer', signal: AbortSignal.any(signals) });
-		if (response.url && !publicHttps(response.url)) throw new Error('絵文字パックの取得先が安全ではありません。');
-		if (!response.ok || Number(response.headers.get('content-length') ?? 0) > 2 * 1024 * 1024) throw new Error('絵文字パックを読み取れません。');
+		if (response.url && !publicHttps(response.url)) throw new Error(serviceCopy.emojiPackInsecure);
+		if (!response.ok || Number(response.headers.get('content-length') ?? 0) > 2 * 1024 * 1024) throw new Error(serviceCopy.emojiPackUnreadable);
 		let text = '';
 		if (response.body) {
 			const reader = response.body.getReader();
@@ -439,18 +442,18 @@ export class ConcrntService {
 					const chunk = await reader.read();
 					if (chunk.done) break;
 					bytes += chunk.value.byteLength;
-					if (bytes > 2 * 1024 * 1024) throw new Error('絵文字パックが大きすぎます。');
+					if (bytes > 2 * 1024 * 1024) throw new Error(serviceCopy.emojiPackTooLarge);
 					text += decoder.decode(chunk.value, { stream: true });
 				}
 				text += decoder.decode();
 			} finally { await reader.cancel(); }
 		} else {
 			text = await response.text();
-			if (text.length > 2 * 1024 * 1024) throw new Error('絵文字パックが大きすぎます。');
+			if (text.length > 2 * 1024 * 1024) throw new Error(serviceCopy.emojiPackTooLarge);
 		}
 		this.check();
 		const pack = valueOf(JSON.parse(text));
-		if (!Array.isArray(pack.emojis)) throw new Error('絵文字パックの形式を読み取れません。');
+		if (!Array.isArray(pack.emojis)) throw new Error(serviceCopy.emojiPackFormat);
 		const emojis = new Map<string, ConcrntEmoji>();
 		for (const raw of pack.emojis.slice(0, 10000)) {
 			const emoji = valueOf(raw);
@@ -458,7 +461,7 @@ export class ConcrntService {
 			const imageUrl = publicHttps(emoji.imageURL);
 			if (shortcode && imageUrl) emojis.set(`${shortcode}\0${imageUrl}`, { shortcode, imageUrl });
 		}
-		return { url, name: stringOf(pack.name)?.slice(0, 100) || '絵文字パック', iconUrl: publicHttps(pack.iconURL), emojis: [...emojis.values()] };
+		return { url, name: stringOf(pack.name)?.slice(0, 100) || serviceCopy.emojiPack, iconUrl: publicHttps(pack.iconURL), emojis: [...emojis.values()] };
 	}
 
 	/** All subscribed emoji in one list (packages keep their own order). */
@@ -480,7 +483,7 @@ export class ConcrntService {
 			const value = valueOf(document.value);
 			const home = /\/concrnt\.world\/profiles\/([^/]+)\/home-timeline$/.exec(parsed.pathname);
 			const owner = home ? await this.profile(parsed.hostname, home[1]).catch(() => null) : null;
-			const name = stringOf(value.name) ?? (owner ? `${owner.name || owner.id}のホーム` : stringOf(value.shortname)) ?? 'タイムライン';
+			const name = stringOf(value.name) ?? (owner ? serviceCopyX.homeOf({ p: owner.name || owner.id }) : stringOf(value.shortname)) ?? serviceCopy.timeline;
 			return { uri, name: name.slice(0, 100), iconUrl: publicHttps(value.icon) ?? owner?.avatarUrl, restricted: restricted(document) || owner?.visibility === 'restricted' };
 		})();
 		this.timelineCache.set(uri, promise);
@@ -507,7 +510,7 @@ export class ConcrntService {
 		const lists = await Promise.all(docs.map(async sd => {
 			const doc = parseSigned(sd);
 			const uri = doc.key ?? sd.cckv;
-			if (!uri.startsWith(`${parent}/`) || doc.author !== this.ccid) throw new Error('リストの所有者を確認できません。');
+			if (!uri.startsWith(`${parent}/`) || doc.author !== this.ccid) throw new Error(serviceCopy.listOwnerUnknown);
 			const entries = await this.api.queryAll({ prefix: `${uri}/` }, this.domain, { cache: 'no-cache' });
 			this.check();
 			const references = entries.flatMap(entry => {
@@ -572,7 +575,7 @@ export class ConcrntService {
 		this.check();
 		const lists = await this.getLists(profile);
 		const list = listUri ? lists.find(item => item.uri === listUri) : lists.find(item => item.pinned);
-		if (listUri && !list) throw new Error('選択したリストが見つかりません。');
+		if (listUri && !list) throw new Error(serviceCopy.listNotFound);
 		const timelines = [...new Set([...(list?.excludeSelf ? [] : [concrntTimelineUri(this.ccid, profile, 'home')]), ...(list?.timelines ?? [])])];
 		if (!timelines.length) return { items: [], next: null, unavailable: 0 };
 		const before = cursor ? valueOf(JSON.parse(cursor)) : {};
@@ -581,7 +584,7 @@ export class ConcrntService {
 		const rows = await readWithRetry(() => this.api.getTimelineRanged(timelines, { limit, ...(before.until ? { until: new Date(iso(before.until)) } : {}) }, this.domain));
 		this.check();
 		const fresh = rows.filter(row => row.href && !seen.has(row.href));
-		if (rows.length >= limit && fresh.length === 0) throw new Error('同じ時刻の投稿が多いため、続きを取得できませんでした。');
+		if (rows.length >= limit && fresh.length === 0) throw new Error(serviceCopy.tooManySameTime);
 		const resolved = await settleLimited([...new Set(fresh.map(row => row.href!))], READ_CONCURRENCY, uri => this.getMessage(uri));
 		this.check();
 		const items = resolved.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
@@ -633,22 +636,22 @@ export class ConcrntService {
 	/** This is an observation at request time, not a complete policy evaluator. */
 	private async requireAnonymous(uri: string): Promise<WireDocument> {
 		this.check();
-		if (!this.options.anonymousApi) throw new Error('公開範囲を匿名で確認できないため送信できません。');
+		if (!this.options.anonymousApi) throw new Error(serviceCopy.visibilityUncheckable);
 		resourceUri(uri);
 		const document = await this.options.anonymousApi.getDocument<unknown>(uri, undefined, { cache: 'no-cache', auth: 'no-auth' });
 		this.check();
-		if (!permitsPublicObservation(document)) throw new Error('公開範囲を確認できない設定があるため、公開投稿として送信できません。');
+		if (!permitsPublicObservation(document)) throw new Error(serviceCopy.visibilityBlocked);
 		return document;
 	}
 
 	private async publicDestinations(input: Pick<ConcrntPostInput, 'profile' | 'postHome' | 'destinations' | 'visibility' | 'replyTo'>, replyTarget?: ConcrntTarget): Promise<string[]> {
 		if (input.visibility === 'inherit') return this.chosenDestinations(input);
-		if (input.visibility !== 'public') throw new Error('この連携からは、公開範囲を確認できた投稿先だけへ投稿できます。');
+		if (input.visibility !== 'public') throw new Error(serviceCopy.publicOnly);
 		const profile = concrntProfileUri(this.ccid, input.profile);
 		const source = input.replyTo ? replyTarget ?? await this.target(input.replyTo) : undefined;
 		const destinations = [...new Set(source ? source.document.distributes ?? [] : [...(input.postHome === false ? [] : [concrntTimelineUri(this.ccid, input.profile, 'home')]), ...(input.destinations ?? [])])];
-		if (source && !destinations.length) throw new Error('返信元の投稿先を確認できないため返信できません。');
-		if (!destinations.length) throw new Error('投稿先を選択してください。');
+		if (source && !destinations.length) throw new Error(serviceCopy.replyDestinationUnknown);
+		if (!destinations.length) throw new Error(serviceCopy.chooseDestination);
 		for (const uri of [profile, ...destinations]) await this.requireAnonymous(uri);
 		return destinations;
 	}
@@ -661,7 +664,7 @@ export class ConcrntService {
 	private chosenDestinations(input: Pick<ConcrntPostInput, 'profile' | 'postHome' | 'destinations'>): string[] {
 		profileName(input.profile);
 		const destinations = [...new Set([...(input.postHome === false ? [] : [concrntTimelineUri(this.ccid, input.profile, 'home')]), ...(input.destinations ?? [])])];
-		if (!destinations.length) throw new Error('投稿先を選択してください。');
+		if (!destinations.length) throw new Error(serviceCopy.chooseDestination);
 		for (const uri of destinations) resourceUri(uri);
 		return destinations;
 	}
@@ -670,7 +673,7 @@ export class ConcrntService {
 		// A restricted post can be answered by those who can read it; only the strict public mode re-reads anonymously.
 		const document = visibility === 'inherit' ? await this.readDocument(uri) : await this.requireAnonymous(uri);
 		const key = document.key ?? (uri.startsWith('cckv://') ? uri : undefined);
-		if (!key || document.kind !== 'record' || !key.startsWith(`cckv://${document.author}/concrnt.world/profiles/`) || !key.includes('/posts/')) throw new Error('元投稿の識別子を確認できません。');
+		if (!key || document.kind !== 'record' || !key.startsWith(`cckv://${document.author}/concrnt.world/profiles/`) || !key.includes('/posts/')) throw new Error(serviceCopy.sourceIdUnknown);
 		if (visibility !== 'inherit') {
 			await this.requireAnonymous(concrntProfileUri(document.author, profileOf(document.author, document)));
 			for (const timeline of document.distributes ?? []) await this.requireAnonymous(timeline);
@@ -689,7 +692,7 @@ export class ConcrntService {
 	}
 
 	private async save(operation: ConcrntOperation, options?: { create?: boolean; claimStep?: ConcrntWriteStep['id'] }): Promise<void> {
-		if (!this.options.onOperation) throw new Error('送信記録の保存先がないため送信できません。');
+		if (!this.options.onOperation) throw new Error(serviceCopy.noOperationStore);
 		await this.options.onOperation(structuredClone(operation), options);
 	}
 
@@ -701,25 +704,25 @@ export class ConcrntService {
 
 	async publish(input: ConcrntPostInput): Promise<ConcrntPublishResult> {
 		this.check();
-		if (input.replyTo && input.quoteOf) throw new Error('返信と引用を同時には指定できません。');
+		if (input.replyTo && input.quoteOf) throw new Error(serviceCopy.replyAndQuote);
 		const operation = this.operation(input.quoteOf ? 'quote' : input.replyTo ? 'reply' : 'post', input.profile, input.visibility);
 		const targetUri = input.replyTo ?? input.quoteOf;
 		const target = targetUri ? await this.target(targetUri, input.visibility) : undefined;
 		const distributes = await this.publicDestinations(input, input.replyTo ? target : undefined);
 		let body = input.body;
 		const medias = (input.media ?? []).map(media => {
-			if (!publicHttps(media.url) || !media.type.startsWith('image/')) throw new Error('対応していない画像URLまたは形式です。');
+			if (!publicHttps(media.url) || !media.type.startsWith('image/')) throw new Error(serviceCopy.unsupportedImage);
 			return media;
 		});
 		if (target && medias.length) {
-			if (medias.some(media => media.flag)) throw new Error('返信・引用の画像には閲覧注意フラグを引き継げません。通常の画像投稿を使用してください。');
+			if (medias.some(media => media.flag)) throw new Error(serviceCopy.sensitiveInReply);
 			// CFM 0.0.0 Image grammar: ![anything except ]](anything except )).
 			// Reject an unrepresentable alt instead of silently changing its meaning.
-			if (medias.some(media => /[\]\r\n]/.test(media.alt ?? ''))) throw new Error('返信・引用の画像説明には ] と改行を使用できません。');
+			if (medias.some(media => /[\]\r\n]/.test(media.alt ?? ''))) throw new Error(serviceCopy.altCharacters);
 			body += `\n\n${medias.map(media => `![${media.alt ?? ''}](${media.url.replace(/\)/g, '%29')})`).join('\n')}`;
 		}
 		if (input.quoteOf && target) body += `\n\n${concrntWebUrl(target.key)}`;
-		if (!body.trim() && !medias.length) throw new Error('本文または画像を入力してください。');
+		if (!body.trim() && !medias.length) throw new Error(serviceCopy.emptyPost);
 		const createdAt = new Date(operation.createdAt);
 		const key = `${concrntProfileUri(this.ccid, input.profile)}/posts/${CDID.newFromString(`${operation.id}:${body}`, createdAt).toString()}`;
 		const schema = input.replyTo ? CONCRNT_SCHEMAS.reply : medias.length && !target ? CONCRNT_SCHEMAS.media : CONCRNT_SCHEMAS.markdown;
@@ -738,8 +741,8 @@ export class ConcrntService {
 	private async execute(operation: ConcrntOperation, create = false): Promise<ConcrntPublishResult> {
 		this.check();
 		this.validateOperation(operation);
-		if (this.executing.has(operation.id)) throw new Error('この処理は実行中です。');
-		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error('送信結果が不明なため、結果を確認するまで再送できません。');
+		if (this.executing.has(operation.id)) throw new Error(serviceCopy.alreadyRunning);
+		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error(serviceCopy.resultUnknown);
 		this.executing.add(operation.id);
 		try {
 			await this.save(operation, { create });
@@ -761,7 +764,7 @@ export class ConcrntService {
 				}
 				try {
 					const receipt = await this.api.commit(JSON.parse(step.document) as WireDocument, step.domain);
-					if (!receipt?.ccfs || !sameDocument(parseSigned(receipt), step.document)) throw new Error('送信結果を文書と照合できません。');
+					if (!receipt?.ccfs || !sameDocument(parseSigned(receipt), step.document)) throw new Error(serviceCopy.receiptMismatch);
 					step.receipt = { cckv: receipt.cckv, ccfs: receipt.ccfs };
 					step.state = 'confirmed';
 					await this.save(operation);
@@ -786,10 +789,10 @@ export class ConcrntService {
 	}
 
 	private validateOperation(operation: ConcrntOperation): void {
-		if (operation.version !== 1 || operation.ccid !== this.ccid || operation.domain !== this.domain || !operation.steps.length) throw new Error('このアカウントの送信記録ではありません。');
+		if (operation.version !== 1 || operation.ccid !== this.ccid || operation.domain !== this.domain || !operation.steps.length) throw new Error(serviceCopy.notOwnOperation);
 		for (const step of operation.steps) {
 			const document = valueOf(JSON.parse(step.document));
-			if (document.author !== this.ccid) throw new Error('送信記録の所有者が一致しません。');
+			if (document.author !== this.ccid) throw new Error(serviceCopy.operationOwnerMismatch);
 		}
 	}
 
@@ -797,7 +800,7 @@ export class ConcrntService {
 	async resolveOperation(operation: ConcrntOperation): Promise<ConcrntPublishResult> {
 		this.check();
 		this.validateOperation(operation);
-		if (this.executing.has(operation.id)) throw new Error('この処理は実行中です。送信結果を待ってください。');
+		if (this.executing.has(operation.id)) throw new Error(serviceCopy.alreadyRunningWait);
 		for (const step of operation.steps) {
 			if (step.state !== 'unknown' && step.state !== 'submitting') continue;
 			const document = JSON.parse(step.document) as WireDocument;
@@ -826,23 +829,23 @@ export class ConcrntService {
 
 	async retryOperation(operation: ConcrntOperation): Promise<ConcrntPublishResult> {
 		this.validateOperation(operation);
-		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error('送信結果が不明なため、結果を確認するまで再送できません。');
+		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error(serviceCopy.resultUnknown);
 		if (['post', 'reply', 'quote'].includes(operation.type)) {
 			const recordStep = operation.steps.find(step => step.id === 'record');
 			const document = recordStep ? JSON.parse(recordStep.document) as WireDocument : undefined;
-			if (!document) throw new Error('投稿の送信記録を確認できません。');
+			if (!document) throw new Error(serviceCopy.postRecordUnknown);
 			// Records written before the visibility field existed were always strict public posts.
 			const visibility = operation.visibility ?? 'public';
 			if (operation.type === 'reply' && visibility === 'public') {
 				const original = stringOf(valueOf(document.value).targetURI);
 				const source = original ? await this.target(original) : undefined;
-				if (!source || stable([...(source.document.distributes ?? [])].sort()) !== stable([...(document.distributes ?? [])].sort())) throw new Error('返信元の投稿先が変わっています。結果を確認してください。');
+				if (!source || stable([...(source.document.distributes ?? [])].sort()) !== stable([...(document.distributes ?? [])].sort())) throw new Error(serviceCopy.replyDestinationChanged);
 			}
 			await this.publicDestinations({ profile: operation.profile, postHome: false, destinations: document.distributes, visibility });
 			const association = operation.steps.find(step => step.id === 'association' && step.state === 'prepared');
 			if (association) {
 				const targetUri = (JSON.parse(association.document) as WireDocument).associate;
-				if (!targetUri || (await this.target(targetUri, visibility)).domain !== association.domain) throw new Error('元投稿の接続先が変わっています。結果を確認してください。');
+				if (!targetUri || (await this.target(targetUri, visibility)).domain !== association.domain) throw new Error(serviceCopy.sourceServerChanged);
 			}
 		}
 		return this.execute(operation);
@@ -855,10 +858,10 @@ export class ConcrntService {
 		const document = await this.readDocument(uri);
 		// Counts carry only the image URL; reuse the name another reactor sent with it.
 		if (publicHttps(emoji.imageUrl) && !emoji.shortcode) emoji = { ...emoji, shortcode: (await this.getReactionUsers(uri, emoji.imageUrl, 1).catch(() => null))?.shortcode ?? '' };
-		if (!publicHttps(emoji.imageUrl) || !emoji.shortcode) throw new Error('リアクションの画像と名前を確認してください。');
+		if (!publicHttps(emoji.imageUrl) || !emoji.shortcode) throw new Error(serviceCopy.checkReaction);
 		const domain = await this.api.resolveDomain(resourceUri(uri).hostname);
 		const existing = await this.api.getAssociationsAll(uri, { author: this.ccid, schema: CONCRNT_SCHEMAS.reaction, variant: emoji.imageUrl }, domain);
-		if (existing.some(sd => valueOf(parseSigned(sd).value).imageUrl === emoji.imageUrl)) throw new Error('このリアクションはすでに送信されています。');
+		if (existing.some(sd => valueOf(parseSigned(sd).value).imageUrl === emoji.imageUrl)) throw new Error(serviceCopy.reactionAlreadySent);
 		const operation = this.operation('reaction', profile);
 		operation.steps.push(this.step('reaction', {
 			kind: 'association', schema: CONCRNT_SCHEMAS.reaction, author: this.ccid, associate: uri, associationVariant: emoji.imageUrl,
@@ -870,9 +873,9 @@ export class ConcrntService {
 
 	async removeReaction(associationUri: string): Promise<ConcrntPublishResult> {
 		this.check();
-		if (resourceUri(associationUri).protocol !== 'ccfs:') throw new Error('解除するリアクションの識別子が不正です。');
+		if (resourceUri(associationUri).protocol !== 'ccfs:') throw new Error(serviceCopy.invalidReactionToRemove);
 		const document = await this.api.getDocument<unknown>(associationUri, undefined, { cache: 'no-cache' });
-		if (document.author !== this.ccid || document.kind !== 'association' || document.schema !== CONCRNT_SCHEMAS.reaction) throw new Error('自分のリアクションだけ解除できます。');
+		if (document.author !== this.ccid || document.kind !== 'association' || document.schema !== CONCRNT_SCHEMAS.reaction) throw new Error(serviceCopy.removeOwnOnly);
 		const domain = await this.api.resolveDomain(resourceUri(associationUri).hostname);
 		const operation = this.operation('delete-reaction', profileOf(this.ccid, document));
 		operation.steps.push(this.step('delete', { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: associationUri, createdAt: new Date(operation.createdAt) }, domain));
@@ -881,7 +884,7 @@ export class ConcrntService {
 
 	async prepareImageUpload(file: File, options: ConcrntUploadOptions): Promise<ConcrntUploadTicket> {
 		this.check(options.signal);
-		if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || !file.size) throw new Error('対応する画像ファイルを選択してください。');
+		if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || !file.size) throw new Error(serviceCopy.chooseImage);
 		await this.publicDestinations(options);
 		const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
 		this.check(options.signal);
@@ -892,7 +895,7 @@ export class ConcrntService {
 		this.check(options.signal);
 		const uploadUrl = publicHttps(response.content?.url);
 		const fileUrl = publicHttps(response.content?.file?.url);
-		if (!uploadUrl || !fileUrl) throw new Error('画像の送信先を確認できません。');
+		if (!uploadUrl || !fileUrl) throw new Error(serviceCopy.uploadTargetUnknown);
 		const ticket = { uploadUrl, fileUrl, contentType: file.type, sha256, size: file.size };
 		this.uploadTickets.set(ticket, { file, snapshot: stable(ticket) });
 		return ticket;
@@ -901,7 +904,7 @@ export class ConcrntService {
 	async uploadPreparedImage(file: File, ticket: ConcrntUploadTicket, options: ConcrntUploadOptions): Promise<ConcrntMedia> {
 		this.check(options.signal);
 		const issued = this.uploadTickets.get(ticket);
-		if (!issued || issued.file !== file || issued.snapshot !== stable(ticket)) throw new Error('画像の送信準備をやり直してください。');
+		if (!issued || issued.file !== file || issued.snapshot !== stable(ticket)) throw new Error(serviceCopy.uploadRetry);
 		// A ticket is single use. An aborted PUT is not automatically retried.
 		this.uploadTickets.delete(ticket);
 		await this.publicDestinations(options);
@@ -913,7 +916,7 @@ export class ConcrntService {
 			credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
 		});
 		this.check(options.signal);
-		if (!response.ok) throw new Error('画像をアップロードできませんでした。');
+		if (!response.ok) throw new Error(serviceCopy.uploadFailed);
 		return { url: ticket.fileUrl, type: ticket.contentType, alt: file.name };
 	}
 

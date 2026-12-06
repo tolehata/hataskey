@@ -3,34 +3,34 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
-<section v-show="visible" :class="$style.workspace" :data-compact="compact" aria-label="ToDoと集中タイマー">
-	<section :class="$style.todos" data-workspace-todos aria-label="作業のToDo" :aria-busy="todoStatus === 'loading'">
-		<header :class="$style.header"><h2><i class="ti ti-checkbox" aria-hidden="true"></i>ToDo<small v-if="todoStatus === 'ready' && !todoData.unavailable">残り {{ todoData.total ?? todoData.rows.length }}件</small></h2><button type="button" aria-label="ToDoを開く" title="ToDoを開く" @click="emit('navigate', todoPath)"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></button></header>
-		<div v-if="todoStatus === 'loading'" :class="$style.empty" role="status">読み込み中</div>
-		<div v-else-if="todoStatus === 'error'" :class="$style.empty" role="alert"><span>読み込めませんでした。</span><button type="button" @click="emit('retryTodo')">再試行</button></div>
-		<div v-else-if="todoData.unavailable" :class="$style.empty">ToDoを利用できません。</div>
+<section v-show="visible" :class="$style.workspace" :data-compact="compact" :aria-label="workspaceCopy.todosFocusTimer">
+	<section :class="$style.todos" data-workspace-todos :aria-label="workspaceCopy.workTodos" :aria-busy="todoStatus === 'loading'">
+		<header :class="$style.header"><h2><i class="ti ti-checkbox" aria-hidden="true"></i>ToDo<small v-if="todoStatus === 'ready' && !todoData.unavailable">{{ workspaceCopyX.remaining({ p: todoData.total ?? todoData.rows.length }) }}</small></h2><button type="button" :aria-label="workspaceCopy.openTodos" :title="workspaceCopy.openTodos" @click="emit('navigate', todoPath)"><i class="ti ti-arrow-up-right" aria-hidden="true"></i></button></header>
+		<div v-if="todoStatus === 'loading'" :class="$style.empty" role="status">{{ workspaceCopy.loading }}</div>
+		<div v-else-if="todoStatus === 'error'" :class="$style.empty" role="alert"><span>{{ workspaceCopy.couldNotLoad }}</span><button type="button" @click="emit('retryTodo')">{{ workspaceCopy.retry }}</button></div>
+		<div v-else-if="todoData.unavailable" :class="$style.empty">{{ workspaceCopy.todosUnavailable }}</div>
 		<ul v-else-if="todoData.rows.length" :class="$style.todoList">
 			<li v-for="todo in todoData.rows.slice(0, 2)" :key="todo.id">
-				<button type="button" :disabled="busyTodoIds.includes(todo.id)" :aria-label="`${todo.title}を完了にする`" @click="emit('toggleTodo', todo.id)"><i :class="busyTodoIds.includes(todo.id) ? 'ti ti-hourglass' : 'ti ti-square'" aria-hidden="true"></i></button>
+				<button type="button" :disabled="busyTodoIds.includes(todo.id)" :aria-label="workspaceCopyX.complete({ title: todo.title })" @click="emit('toggleTodo', todo.id)"><i :class="busyTodoIds.includes(todo.id) ? 'ti ti-hourglass' : 'ti ti-square'" aria-hidden="true"></i></button>
 				<button type="button" :class="$style.todoCopy" :title="todo.title" @click="emit('navigate', todo.path)"><strong>{{ todo.title }}</strong><small v-if="todo.detail">{{ todo.detail }}</small></button>
 				<span v-if="todo.priority && todo.priority !== 'none'" :class="$style.priority" :data-priority="todo.priority">{{ priorityLabel[todo.priority] }}</span>
 			</li>
 		</ul>
-		<div v-else :class="$style.empty">未完了のToDoはありません。</div>
+		<div v-else :class="$style.empty">{{ workspaceCopy.noOpenTodos }}</div>
 	</section>
-	<section :class="$style.timer" aria-label="集中タイマー">
+	<section :class="$style.timer" :aria-label="workspaceCopy.focusTimer">
 		<form v-if="editingDurations" :class="$style.timerForm" @submit.prevent="applyDurations">
-			<header :class="$style.header"><h2>時間の設定<small v-if="timer.status === 'running' || timer.status === 'paused'">次回から</small></h2></header>
+			<header :class="$style.header"><h2>{{ workspaceCopy.timeSettings }}<small v-if="timer.status === 'running' || timer.status === 'paused'">{{ workspaceCopy.fromNextTime }}</small></h2></header>
 			<div :class="$style.durationFields">
-				<label><span>集中（分）</span><input ref="focusInput" v-model="focusMinutes" type="number" inputmode="numeric" :min="HATAGOES_FOCUS_MIN_MINUTES" :max="HATAGOES_FOCUS_MAX_MINUTES" step="1" required :aria-invalid="!validMinutes(focusMinutes)" title="1〜1440分、1分刻み"/></label>
-				<label><span>休憩（分）</span><input v-model="breakMinutes" type="number" inputmode="numeric" :min="HATAGOES_FOCUS_MIN_MINUTES" :max="HATAGOES_FOCUS_MAX_MINUTES" step="1" required :aria-invalid="!validMinutes(breakMinutes)" title="1〜1440分、1分刻み"/></label>
+				<label><span>{{ workspaceCopy.focusMin }}</span><input ref="focusInput" v-model="focusMinutes" type="number" inputmode="numeric" :min="HATAGOES_FOCUS_MIN_MINUTES" :max="HATAGOES_FOCUS_MAX_MINUTES" step="1" required :aria-invalid="!validMinutes(focusMinutes)" :title="workspaceCopy.minutesRange"/></label>
+				<label><span>{{ workspaceCopy.breakMin }}</span><input v-model="breakMinutes" type="number" inputmode="numeric" :min="HATAGOES_FOCUS_MIN_MINUTES" :max="HATAGOES_FOCUS_MAX_MINUTES" step="1" required :aria-invalid="!validMinutes(breakMinutes)" :title="workspaceCopy.minutesRange"/></label>
 			</div>
-			<div :class="$style.timerActions"><button type="button" @click="closeSettings">キャンセル</button><button type="submit" :class="$style.primary" :disabled="!validDurations">適用</button></div>
+			<div :class="$style.timerActions"><button type="button" @click="closeSettings">{{ workspaceCopy.cancel }}</button><button type="submit" :class="$style.primary" :disabled="!validDurations">{{ workspaceCopy.apply }}</button></div>
 		</form>
 		<template v-else>
-			<header :class="$style.header"><h2><i class="ti ti-hourglass" aria-hidden="true"></i>タイマー</h2><div :class="$style.timerOptions"><div :class="$style.modes" role="group" aria-label="タイマーの種類"><button type="button" :aria-pressed="timer.mode === 'focus'" :title="`集中 ${timer.durationsMinutes.focus}分`" @click="chooseMode('focus')">集中</button><button type="button" :aria-pressed="timer.mode === 'break'" :title="`休憩 ${timer.durationsMinutes.break}分`" @click="chooseMode('break')">休憩</button></div><button ref="settingsButton" type="button" :class="$style.settingsButton" aria-label="タイマーの時間を設定" title="時間を設定" @click="openSettings"><i class="ti ti-settings" aria-hidden="true"></i></button></div></header>
-			<div :class="$style.clock"><output :class="$style.time" role="timer" aria-live="off" aria-label="残り時間">{{ timerText }}</output><p :class="$style.timerStatus" role="status">{{ timerStatus }}</p></div>
-			<div :class="$style.timerActions"><button type="button" :class="$style.primary" @click="toggleTimer"><i :class="timer.status === 'running' ? 'ti ti-player-pause' : 'ti ti-player-play'" aria-hidden="true"></i>{{ timer.status === 'running' ? '一時停止' : timer.status === 'paused' ? '再開' : timer.status === 'finished' ? 'もう一度' : '開始' }}</button><button type="button" aria-label="タイマーをリセット" title="リセット" @click="resetTimer"><i class="ti ti-refresh" aria-hidden="true"></i></button></div>
+			<header :class="$style.header"><h2><i class="ti ti-hourglass" aria-hidden="true"></i>{{ workspaceCopy.timer }}</h2><div :class="$style.timerOptions"><div :class="$style.modes" role="group" :aria-label="workspaceCopy.timerType"><button type="button" :aria-pressed="timer.mode === 'focus'" :title="workspaceCopyX.focusMin2({ focus: timer.durationsMinutes.focus })" @click="chooseMode('focus')">{{ workspaceCopy.focus }}</button><button type="button" :aria-pressed="timer.mode === 'break'" :title="workspaceCopyX.breakMin2({ break: timer.durationsMinutes.break })" @click="chooseMode('break')">{{ workspaceCopy.break }}</button></div><button ref="settingsButton" type="button" :class="$style.settingsButton" :aria-label="workspaceCopy.setTimerLength" :title="workspaceCopy.setLength" @click="openSettings"><i class="ti ti-settings" aria-hidden="true"></i></button></div></header>
+			<div :class="$style.clock"><output :class="$style.time" role="timer" aria-live="off" :aria-label="workspaceCopy.timeLeft">{{ timerText }}</output><p :class="$style.timerStatus" role="status">{{ timerStatus }}</p></div>
+			<div :class="$style.timerActions"><button type="button" :class="$style.primary" @click="toggleTimer"><i :class="timer.status === 'running' ? 'ti ti-player-pause' : 'ti ti-player-play'" aria-hidden="true"></i>{{ timer.status === 'running' ? workspaceCopy.pause : timer.status === 'paused' ? workspaceCopy.resume : timer.status === 'finished' ? workspaceCopy.again : workspaceCopy.start }}</button><button type="button" :aria-label="workspaceCopy.resetTimer" :title="workspaceCopy.reset" @click="resetTimer"><i class="ti ti-refresh" aria-hidden="true"></i></button></div>
 		</template>
 	</section>
 </section>
@@ -41,10 +41,13 @@ import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted,
 import type { HatagoesHomeData } from '@/utility/hatagoes-home.js';
 import type { HatagoesFocusMode } from '@/utility/hatagoes-focus-timer.js';
 import { configureHatagoesFocusTimer, createHatagoesFocusTimer, HATAGOES_FOCUS_MAX_MINUTES, HATAGOES_FOCUS_MIN_MINUTES, hatagoesFocusTimerKey, normalizeHatagoesFocusTimer, pauseHatagoesFocusTimer, readHatagoesFocusTimer, resetHatagoesFocusTimer, startHatagoesFocusTimer, writeHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
+import { i18n } from '@/i18n.js';
+const workspaceCopy = i18n.ts._hata._hatask._goesWorkspace;
+const workspaceCopyX = i18n.tsx._hata._hatask._goesWorkspace;
 
 const props = withDefaults(defineProps<{ accountId?: string; active?: boolean; visible?: boolean; compact?: boolean; todoData: HatagoesHomeData; todoStatus: 'loading' | 'ready' | 'error'; busyTodoIds?: string[]; todoPath: string }>(), { accountId: undefined, active: true, visible: true, compact: false, busyTodoIds: () => [] });
 const emit = defineEmits<{ toggleTodo: [id: string]; navigate: [path: string]; retryTodo: [] }>();
-const priorityLabel = { high: '高', medium: '中', low: '低' };
+const priorityLabel = { high: workspaceCopy.high, medium: workspaceCopy.medium, low: workspaceCopy.low };
 const cachedActive = ref(true);
 const documentVisible = ref(!window.document.hidden);
 const runningView = computed(() => props.active && props.visible && cachedActive.value && documentVisible.value);
@@ -60,7 +63,7 @@ const timerText = computed(() => {
 	const seconds = Math.ceil(timer.value.remainingMs / 1000);
 	return `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
 });
-const timerStatus = computed(() => timer.value.status === 'finished' ? timer.value.mode === 'focus' ? '集中が終わりました' : '休憩が終わりました' : timer.value.status === 'paused' ? '一時停止中' : timer.value.mode === 'focus' ? '集中時間' : '休憩時間');
+const timerStatus = computed(() => timer.value.status === 'finished' ? timer.value.mode === 'focus' ? workspaceCopy.focusOver : workspaceCopy.breakOver : timer.value.status === 'paused' ? workspaceCopy.paused : timer.value.mode === 'focus' ? workspaceCopy.focusTime : workspaceCopy.breakTime);
 let interval: number | undefined;
 
 function refreshTimer(): void { timer.value = normalizeHatagoesFocusTimer(timer.value); }

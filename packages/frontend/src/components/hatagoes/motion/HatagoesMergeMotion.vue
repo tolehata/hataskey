@@ -2,6 +2,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { createHatagoesCompositionClock, HATAGOES_MERGE_CUES, HATAGOES_MERGE_DURATION, HATAGOES_MERGE_STILL_TIME } from '@/utility/hatagoes-composition.js';
+import { i18n } from '@/i18n.js';
+const mergeCopy = i18n.ts._hata._hatask._mergeMotion;
 
 const props = withDefaults(defineProps<{ active?: boolean; loop?: boolean }>(), { active: true, loop: true });
 const emit = defineEmits<{ complete: [] }>();
@@ -10,9 +12,9 @@ const scale = ref(1);
 const T = ref(0);
 const C = { bg: '#fff7f2', ink: '#2b1f2c', sub: '#6a5566', pink: '#e0567a', cream: '#fff7f2', orange: '#f2a04b' };
 const apps = [
-	{ head: 'Ha', tail: 'task', ink: '#8a6200', tile: '#f6cf4a', sub: '予定・ToDo・きもち', shape: 'task', cx: 520 },
-	{ head: 'Ha', tail: 'tady', ink: '#1d7457', tile: '#9fdcc4', sub: '学び・読書', shape: 'dy', cx: 960 },
-	{ head: 'Hata', tail: 'Feed', ink: '#2c64a0', tile: '#b9d7f2', sub: '声・改善', shape: 'feed', cx: 1400 },
+	{ head: 'Ha', tail: 'task', ink: '#8a6200', tile: '#f6cf4a', sub: mergeCopy.hataskSub, shape: 'task', cx: 520 },
+	{ head: 'Ha', tail: 'tady', ink: '#1d7457', tile: '#9fdcc4', sub: mergeCopy.hatadySub, shape: 'dy', cx: 960 },
+	{ head: 'Hata', tail: 'Feed', ink: '#2c64a0', tile: '#b9d7f2', sub: mergeCopy.hatafeedSub, shape: 'feed', cx: 1400 },
 ] as const;
 const fx = (v: number) => 31 + 53 * (v - 21) / 29;
 const bands = [
@@ -132,7 +134,7 @@ onBeforeUnmount(() => { observer?.disconnect(); window.document.removeEventListe
 					<div class="label" :style="[{ left: `${tile.app.cx - 260}px` }, tile.labelStyle]"><span class="app-name">{{ tile.app.head }}<span :style="{ color: tile.app.ink }">{{ tile.app.tail }}</span></span><span class="app-sub">{{ tile.app.sub }}</span></div>
 				</template>
 				<div class="wordmark"><span v-for="(item, k) in motion.letters" :key="k" :style="item.style">{{ item.letter }}</span></div>
-				<div class="line" :style="motion.lineStyle">三つが、ひとつに。そして、進む。</div>
+				<div class="line" :style="motion.lineStyle">{{ mergeCopy.line }}</div>
 				<div class="footer"><span v-for="(tile, i) in motion.tiles" :key="i" :style="tile.footStyle"><i :style="{ background: tile.app.tile }" />{{ tile.app.head + tile.app.tail }}</span></div>
 			</div>
 		</div>

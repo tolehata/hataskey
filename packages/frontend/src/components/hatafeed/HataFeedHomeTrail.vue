@@ -5,14 +5,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 PC は名前の右に件数、デッキの窓（compact）は名前の下に件数（キャンバス HataFeedDeck）。
 -->
 <template>
-<HataFeedHomeCard :labelId="labelId" title="軌跡" icon="route" kind="tight" delay=".08s">
+<HataFeedHomeCard :labelId="labelId" :title="i18n.ts._hata._hatafeed._homeTrail.title" icon="route" kind="tight" delay=".08s">
 	<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、見出しの右に集計を眺めるハタキュ（カードの角に貼る） -->
 	<HataKyuArt name="rankingView" spot="sticker" :size="compact ? '56px' : '62px'" :top="compact ? '4px' : '6px'" :right="compact ? '12px' : '14px'"/>
 	<div :class="$style.trail">
 		<div v-for="group in groups" :key="group.label" :class="$style.box">
 			<div :class="$style.row" :data-compact="compact || undefined">
 				<span :class="$style.name"><HataFeedIcon :class="$style.icon" :name="group.icon" :size="18" :stroke="2"/>{{ group.label }}</span>
-				<dl :class="$style.stats"><div v-for="stat in group.stats" :key="stat.label"><dt class="hfl-ell">{{ stat.label }}</dt><dd :data-tone="stat.tone"><b>{{ stat.count }}</b><span>件</span></dd></div></dl>
+				<dl :class="$style.stats"><div v-for="stat in group.stats" :key="stat.label"><dt class="hfl-ell">{{ stat.label }}</dt><dd :data-tone="stat.tone"><b>{{ stat.count }}</b><span v-if="i18n.ts._hata._hatafeed._homeTrail.unit.trim()">{{ i18n.ts._hata._hatafeed._homeTrail.unit }}</span></dd></div></dl>
 			</div>
 			<span role="img" :aria-label="group.barLabel" :class="$style.bar"><span v-for="(segment, index) in group.bar" :key="index" :data-tone="segment.tone" :style="{ width: `${segment.percent}%` }"></span></span>
 		</div>
@@ -25,6 +25,7 @@ import type { HataFeedTrailGroup } from '@/utility/hatafeed-home-data.js';
 import HataFeedHomeCard from '@/components/hatafeed/HataFeedHomeCard.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import { i18n } from '@/i18n.js';
 
 defineProps<{ labelId: string; groups: HataFeedTrailGroup[]; compact: boolean }>();
 </script>

@@ -10,6 +10,9 @@ import { computed, reactive, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import { concrntState, loadConcrntListSelection, runConcrntAction, saveConcrntListSelection } from './runtime.js';
 import type { ConcrntList, ConcrntMedia, ConcrntMessage } from './types.js';
+import { i18n } from '@/i18n.js';
+const composerCopy = i18n.ts._hata._concrnt._composer;
+const composerCopyX = i18n.tsx._hata._concrnt._composer;
 
 export const concrntListState = reactive({
 	items: [] as ConcrntList[],
@@ -75,15 +78,17 @@ export const concrntDestinationsCustomized = computed(() => concrntDraft.profile
 export const concrntKnownTimelines = computed(() => [...new Set(concrntListState.items.flatMap(list => [...(list.communities ?? []), ...list.defaultPostTimelines]))]);
 
 export const concrntDestinationLabel = computed(() => {
-	if (!concrntListState.selectionReady || !concrntListState.ready || concrntListState.pending) return '確認中';
-	return `${concrntPostHome.value ? 'ホーム' : ''}${concrntDestinations.value.length ? `${concrntPostHome.value ? '＋' : ''}${concrntDestinations.value.length}件` : ''}` || '未選択';
+	if (!concrntListState.selectionReady || !concrntListState.ready || concrntListState.pending) return composerCopy.checking;
+	const count = concrntDestinations.value.length;
+	if (concrntPostHome.value) return count ? composerCopyX.homeAndCount({ count }) : composerCopy.home;
+	return count ? composerCopyX.count({ count }) : composerCopy.unselected;
 });
 
 export const concrntDestinationProblem = computed(() => {
-	if (concrntListState.pending) return '選択した投稿先を保存しています。';
-	if (!concrntListState.selectionReady || !concrntListState.ready) return '投稿先を確認できるまで、投稿と画像の追加はできません。一覧を更新してください。';
-	if (concrntListState.uri && !concrntSelectedList.value && !concrntDestinationsCustomized.value) return '選択したリストが見つかりません。リストを選び直すか、投稿先を直接選んでください。';
-	if (!concrntPostHome.value && !concrntDestinations.value.length) return '投稿先がありません。自分のホームか、投稿するタイムラインを選んでください。';
+	if (concrntListState.pending) return composerCopy.saving;
+	if (!concrntListState.selectionReady || !concrntListState.ready) return composerCopy.notReady;
+	if (concrntListState.uri && !concrntSelectedList.value && !concrntDestinationsCustomized.value) return composerCopy.listNotFound;
+	if (!concrntPostHome.value && !concrntDestinations.value.length) return composerCopy.noDestination;
 	return '';
 });
 
@@ -121,7 +126,7 @@ async function fetchLists(): Promise<boolean> {
 		concrntListState.ready = true;
 		return true;
 	} catch {
-		if (current()) concrntListState.error = 'リストを取得できませんでした。';
+		if (current()) concrntListState.error = composerCopy.listsFailed;
 		return false;
 	} finally {
 		if (current()) concrntListState.loading = false;

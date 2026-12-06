@@ -10,6 +10,7 @@
 import type { HataFeature } from '@/utility/hata-feature-icon.js';
 import type { HataHomeNotice } from '@/utility/hata-home-notices.js';
 import { hataHomeNotice } from '@/utility/hata-home-notices.js';
+import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 
 export type HataNoticeBrand = 'hatask' | 'hatady' | 'hataFeed';
@@ -50,9 +51,9 @@ export function hataNoticeTime(createdAt: string, now = new Date()): string {
 	const group = hataNoticeGroup(createdAt, now);
 	if (group === 'today') {
 		const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000);
-		if (minutes < 1) return '今';
-		if (minutes < 60) return `${minutes}分`;
-		return `${Math.floor(minutes / 60)}時間`;
+		if (minutes < 1) return i18n.ts._hata._noticeTime.now;
+		if (minutes < 60) return i18n.tsx._hata._noticeTime.minutes({ n: minutes });
+		return i18n.tsx._hata._noticeTime.hours({ n: Math.floor(minutes / 60) });
 	}
 	if (group === 'yesterday') return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 	return `${at.getMonth() + 1}/${at.getDate()}`;

@@ -8,18 +8,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <Teleport to="body">
 	<div v-if="position" ref="rootEl" :class="$style.root" role="note" :data-placement="placement" :style="position" data-post-long-press-tip>
-		<p :class="$style.text"><b>投稿に関する操作が必要ですか？</b><span>Hataskey では、このボタンを長押しすると投稿のメニュー（{{ examples }}）を開けます。</span></p>
-		<button type="button" :class="$style.close" @click="emit('dismiss')">わかった</button>
+		<p :class="$style.text"><b>{{ tipCopy.title }}</b><span>{{ tipCopyX.text({ examples }) }}</span></p>
+		<button type="button" :class="$style.close" @click="emit('dismiss')">{{ tipCopy.dismiss }}</button>
 	</div>
 </Teleport>
 </template>
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { i18n } from '@/i18n.js';
+const tipCopy = i18n.ts._hata._postLongPressTip;
+const tipCopyX = i18n.tsx._hata._postLongPressTip;
 
 // placement: 吹き出しをボタンの下に出す（below・三角は上）か、上に出す（above・三角は下）か
 // examples: メニューで何ができるかの例（本体の投稿フォームと Hatask の投稿欄でメニューの中身がちがう）
-const props = withDefaults(defineProps<{ anchor: HTMLElement | null; placement?: 'below' | 'above'; examples?: string }>(), { placement: 'below', examples: '下書き・予約投稿など' });
+const props = withDefaults(defineProps<{ anchor: HTMLElement | null; placement?: 'below' | 'above'; examples?: string }>(), { placement: 'below', examples: i18n.ts._hata._postLongPressTip.examples });
 const emit = defineEmits<{ dismiss: [] }>();
 
 /** モーダルや窓の外（タイムラインの上の投稿欄・UI S の投稿欄）にあるときの z-index。今までの値 */

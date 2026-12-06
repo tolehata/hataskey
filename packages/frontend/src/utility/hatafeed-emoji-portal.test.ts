@@ -6,7 +6,7 @@ const me = vi.hoisted(() => ({ value: null as Record<string, unknown> | null }))
 vi.mock('@/i.js', () => ({ get $i() { return me.value; } }));
 const api = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api.call }));
-vi.mock('@@/js/config.js', () => ({ apiUrl: 'https://example.invalid/api' }));
+vi.mock('@@/js/config.js', () => ({ apiUrl: 'https://example.invalid/api', lang: 'ja-JP', version: 'test' }));
 
 import { canManageEmoji, canOpenHataFeed, emojiTypeLabel, fixEmojiName, hasPortalFlag, loadLocalEmojis, matchesPortal, portalChanges, portalErrorText, portalNameError, portalValues, remoteEmojiName, remoteLicense, sortPortal, splitTags, uploadEmojiZip } from './hatafeed-emoji-portal.js';
 

@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 上書きして溶け込ませる。ウィジェットの設定（updateProps）はホームの配置（homeV4 の widgetData）に保存する。
 -->
 <template>
-<div v-if="widgets.length" :class="$style.root" role="group" aria-label="ウィジェット" :data-count="widgets.length" :data-tile="widgets.includes('onlineUsers') || undefined" data-home-widgets>
+<div v-if="widgets.length" :class="$style.root" role="group" :aria-label="miscCopy.widgets" :data-count="widgets.length" :data-tile="widgets.includes('onlineUsers') || undefined" data-home-widgets>
 	<div v-for="id in widgets" :key="id" data-kyu-card="after" data-kyu-static :class="$style.slot" :data-widget="id">
 		<!-- 旗鯖fork(2026-11-26 利用者の指摘): オンラインユーザーは、横長の帯に小さい文だけだったので、ホームの札の形（大きな数字）にする -->
 		<HataskHomeOnlineUsers v-if="id === 'onlineUsers'"/>
@@ -19,6 +19,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed } from 'vue';
 import type { HataskHomeLayout, HataskHomeWidgetId } from '@/utility/hatask-home-layout.js';
 import HataskHomeOnlineUsers from '@/components/hatask/HataskHomeOnlineUsers.vue';
+import { i18n } from '@/i18n.js';
+const miscCopy = i18n.ts._hata._hatask._misc;
 
 const props = defineProps<{ layout: HataskHomeLayout; save?: (layout: HataskHomeLayout) => Promise<void> }>();
 const widgets = computed(() => props.layout.widgets);

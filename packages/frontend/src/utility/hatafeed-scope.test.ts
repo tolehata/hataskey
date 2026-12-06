@@ -6,10 +6,10 @@ import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 
 const api = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api.call }));
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const text = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
 	return { i18n: { ts: { _hata: { _hatafeed: { _shared: text, _emojiChangeCommon: text, _notificationGroup: text } } }, tsx: { _hata: { _hatafeed: { _shared: {}, _notificationGroup: {} } } } } };
-});
+})().i18n));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
 
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';

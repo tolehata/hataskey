@@ -3,6 +3,8 @@
 import { createStore, get, set, del, keys, clear, update } from 'idb-keyval';
 import type { ConcrntCredential } from './protocol.js';
 import type { ConcrntOperation } from './types.js';
+import { i18n } from '@/i18n.js';
+const storageCopy = i18n.ts._hata._concrnt._storage;
 
 export interface ConcrntSettings {
 	enabled: boolean;
@@ -70,7 +72,7 @@ export class ConcrntStorage {
 	constructor(private readonly backend: ConcrntStorageBackend) {}
 
 	private prefix(owner: string): string {
-		if (!owner || owner.length > 600) throw new Error('接続情報の保存先を確認できません。');
+		if (!owner || owner.length > 600) throw new Error(storageCopy.ownerUnknown);
 		return `${encodeURIComponent(owner)}:`;
 	}
 
@@ -111,17 +113,17 @@ export class ConcrntStorage {
 	}
 
 	private async decrypt(owner: string, record: ConnectionRecord | undefined): Promise<ConcrntCredential | null> {
-		if (record && record.version !== 1) throw new Error('保存した接続情報の形式を確認できません。');
+		if (record && record.version !== 1) throw new Error(storageCopy.formatUnknown);
 		if (record?.settings?.save === 'session') return null;
 		const stored = record?.credential;
 		if (!stored) return null;
-		if (stored.version !== 1 || !stored.key || !stored.iv || !stored.cipher) throw new Error('保存した接続情報を読み取れません。再連携してください。');
+		if (stored.version !== 1 || !stored.key || !stored.iv || !stored.cipher) throw new Error(storageCopy.unreadable);
 		const plain = await crypto.subtle.decrypt(
 			{ name: 'AES-GCM', iv: stored.iv, additionalData: new TextEncoder().encode(owner) }, stored.key, stored.cipher,
 		);
 		const value = JSON.parse(new TextDecoder().decode(plain)) as ConcrntCredential;
 		if (typeof value.secret !== 'string' || typeof value.ccid !== 'string' || typeof value.ckid !== 'string' || typeof value.domain !== 'string') {
-			throw new Error('保存した接続情報を読み取れません。再連携してください。');
+			throw new Error(storageCopy.unreadable);
 		}
 		return value;
 	}
@@ -144,7 +146,7 @@ export class ConcrntStorage {
 
 	async loadSettings(owner: string): Promise<ConcrntSettings> {
 		const record = await this.backend.get<ConnectionRecord>(`${this.prefix(owner)}connection`);
-		if (record && record.version !== 1) throw new Error('保存した接続情報の形式を確認できません。');
+		if (record && record.version !== 1) throw new Error(storageCopy.formatUnknown);
 		return normalizeConcrntSettings(record?.settings);
 	}
 
@@ -158,23 +160,23 @@ export class ConcrntStorage {
 	async saveOperation(owner: string, operation: ConcrntOperation, options: { create?: boolean; claimStep?: ConcrntOperation['steps'][number]['id'] } = {}): Promise<void> {
 		// One key per operation avoids lost updates between tabs and keeps unresolved writes until reviewed.
 		await this.mutate<ConcrntOperation>(`${this.prefix(owner)}operation:${operation.ccid}:${operation.id}`, previous => {
-			if (options.create ? Boolean(previous) : !previous) throw new Error('送信記録が変更されています。履歴を読み直してください。');
+			if (options.create ? Boolean(previous) : !previous) throw new Error(storageCopy.changed);
 			const merged = structuredClone(operation);
 			if (previous) {
 				if (previous.ccid !== operation.ccid || previous.domain !== operation.domain || previous.type !== operation.type || previous.profile !== operation.profile || previous.createdAt !== operation.createdAt || previous.steps.length !== operation.steps.length || previous.steps.some((step, index) => step.id !== operation.steps[index]?.id || step.document !== operation.steps[index]?.document || step.domain !== operation.steps[index]?.domain)) {
-					throw new Error('送信記録の内容が一致しません。');
+					throw new Error(storageCopy.mismatch);
 				}
 				if (options.claimStep) {
 					const before = previous.steps.find(step => step.id === options.claimStep);
 					const after = merged.steps.find(step => step.id === options.claimStep);
-					if (before?.state !== 'prepared' || after?.state !== 'submitting') throw new Error('この段階は別の処理が開始しています。結果を確認してください。');
+					if (before?.state !== 'prepared' || after?.state !== 'submitting') throw new Error(storageCopy.claimed);
 				}
 				// Do not let a stale tab turn an attempted write into a retryable, unsent write.
 				const rank = { prepared: 0, submitting: 1, unknown: 2, confirmed: 3 };
 				previous.steps.forEach((step, index) => {
 					if (rank[step.state] >= rank[merged.steps[index].state]) merged.steps[index] = structuredClone(step);
 				});
-			} else if (options.claimStep) throw new Error('送信記録がありません。履歴を読み直してください。');
+			} else if (options.claimStep) throw new Error(storageCopy.missing);
 			if (merged.steps.length && merged.steps.every(step => step.state === 'confirmed')) {
 				merged.status = 'complete';
 				delete merged.error;

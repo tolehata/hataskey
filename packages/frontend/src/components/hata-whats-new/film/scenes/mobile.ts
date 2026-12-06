@@ -10,6 +10,12 @@ import type { FilmIcon } from '../kit.js';
 import type { Rect } from '../layout.js';
 import type { FilmState } from '../timeline.js';
 import type { Kit } from './ui.js';
+import { versatileLang } from '@/utility/intl-const.js';
+import { i18n } from '@/i18n.js';
+const filmMobileCopy = i18n.ts._hata._film._mobile;
+
+// 旗鯖fork(2026-12-02): 日付は表示言語の書き方で（ja「12月2日水曜日」、en「Wednesday, December 2」）。
+const MOBILE_DATE = new Intl.DateTimeFormat(versatileLang, { month: 'long', day: 'numeric', weekday: 'long' });
 
 type Point = { x: number; y: number };
 
@@ -23,7 +29,7 @@ export const MOBILE_TARGETS: Point[] = [
 ];
 export const MOBILE_CLOSE: Point = { x: 28, y: 30 };
 
-const NOTE_TEXT = '今日もいい一日になりそう';
+const NOTE_TEXT = filmMobileCopy.goodDay;
 const rise = (k: Kit, a: number, draw: () => void) => { if (a <= 0) return; k.ctx.save(); k.ctx.globalAlpha *= a; k.ctx.translate(0, (1 - a) * 20); draw(); k.ctx.restore(); };
 const stagger = (base: number, i: number, step = 0.06) => ease.out(clamp01((base - i * step) / 0.6));
 
@@ -62,7 +68,7 @@ function header(k: Kit, s: FilmState): void {
 		icon(k, ic, x + 9, 30, 17, look.text);
 		label(k, name, x + 22, 31, { size: 19, font: 'brand' });
 		if (i === 2) {
-			icon(k, 'search', 243, 30, 19, look.text); icon(k, 'dots', 290, 30, 19, look.text); avatar(k.ctx, 343, 30, 15, 0, 'あ');
+			icon(k, 'search', 243, 30, 19, look.text); icon(k, 'dots', 290, 30, 19, look.text); avatar(k.ctx, 343, 30, 15, 0, filmMobileCopy.avatarInitial);
 		} else {
 			icon(k, 'search', 255, 30, 19, look.text); icon(k, 'bell', 300, 30, 19, look.text); badge(k, 310, 21, '1'); icon(k, 'settings', 343, 30, 19, look.text);
 		}
@@ -121,16 +127,16 @@ function todayWindow(k: Kit, s: FilmState): void {
 	fillShape(ctx, { x: 168, y: 148, w: 18, h: 6 }, 3, 'rgba(255,255,255,0.9)');
 	ctx.beginPath(); ctx.arc(194, 151, 3, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill();
 	const now = new Date();
-	label(k, `${now.getMonth() + 1}月${now.getDate()}日 ${'日月火水木金土'[now.getDay()]}曜日`, 37, 234, { size: 11, color: '#fff' });
-	label(k, 'こんにちは、', 36, 264, { size: 24, font: 'maru', color: '#fff' });
-	label(k, 'あおいさん', 36, 296, { size: 24, font: 'maru', color: '#fff' });
+	label(k, MOBILE_DATE.format(now), 37, 234, { size: 11, color: '#fff' });
+	label(k, filmMobileCopy.hello, 36, 264, { size: 24, font: 'maru', color: '#fff' });
+	label(k, filmMobileCopy.helloName, 36, 296, { size: 24, font: 'maru', color: '#fff' });
 	ctx.beginPath(); ctx.arc(312, 260, 24, 0, Math.PI * 2); ctx.fillStyle = '#F3D9A8'; ctx.fill();
 	icon(k, 'flower', 312, 260, 22, '#C2416A');
 }
 
 function quickApps(k: Kit, r: Rect): void {
 	card(k, r, 18);
-	const items: [string, FilmIcon][] = [['カレンダー', 'calendar'], ['ToDo', 'squareCheck'], ['ごはん', 'bowl'], ['きもち', 'mood'], ['おはな', 'flower']];
+	const items: [string, FilmIcon][] = [[filmMobileCopy.calendar, 'calendar'], ['ToDo', 'squareCheck'], [filmMobileCopy.meals, 'bowl'], [filmMobileCopy.mood, 'mood'], [filmMobileCopy.flowers, 'flower']];
 	items.forEach(([name, ic], i) => {
 		const x = r.x + 20 + i * 66 + 13;
 		fillShape(k.ctx, { x: x - 22, y: r.y + 14, w: 44, h: 44 }, 13, k.look.accentSoft);
@@ -149,7 +155,7 @@ function drawHatask(k: Kit, s: FilmState): void {
 		k.ctx.beginPath(); k.ctx.arc(51, 534, 20, 0, Math.PI * 2); k.ctx.fillStyle = k.look.accentSoft; k.ctx.fill();
 		icon(k, 'trophy', 51, 534, 19, k.look.accent);
 		label(k, '128', 82, 524, { size: 20, font: 'brand' });
-		label(k, '日ログイン ・ サーバー内3位', 120, 525, { size: 11, color: k.look.sub });
+		label(k, filmMobileCopy.loginStreak, 120, 525, { size: 11, color: k.look.sub });
 		bar(k, 82, 546, 260, 5, 0.62);
 	});
 	rise(k, stagger(s.hataskIn, 3), () => {
@@ -174,14 +180,14 @@ function drawHatask(k: Kit, s: FilmState): void {
 
 function drawFeed(k: Kit, s: FilmState): void {
 	const { ctx, look } = k;
-	segmented(k, ['イシュー', 'message'], ['絵文字', 'mood']);
+	segmented(k, [filmMobileCopy.issues, 'message'], [filmMobileCopy.emoji, 'mood']);
 	rise(k, stagger(s.feedIn, 0), () => {
 		const r = { x: 16, y: 122, w: 343, h: 112 };
 		fillShape(ctx, r, 18, look.accentSoft);
 		roundRect(ctx, r, 18); ctx.lineWidth = 1; ctx.strokeStyle = look.alpha('accent', 0.4); ctx.stroke();
 		icon(k, 'flag', 38, 145, 14, look.accent);
-		label(k, 'アクションが必要です', 52, 145, { size: 12.5 });
-		[[':hata_yay: が保留に…', '確認', 'eye'], ['絵文字の審査 1件', '審査', 'shield']].forEach(([t, btn, ic], i) => {
+		label(k, filmMobileCopy.actionNeeded, 52, 145, { size: 12.5 });
+		[[filmMobileCopy.emojiHeld, filmMobileCopy.check, 'eye'], [filmMobileCopy.emojiReviewCount, filmMobileCopy.review, 'shield']].forEach(([t, btn, ic], i) => {
 			const y = 178 + i * 36;
 			fillShape(ctx, { x: 28, y: y - 13, w: 26, h: 26 }, 8, look.panel);
 			icon(k, i === 0 ? 'mood' : 'shield', 41, y, 14, i === 0 ? rgbCss(CONCERTO[1]) : look.sub);
@@ -191,15 +197,15 @@ function drawFeed(k: Kit, s: FilmState): void {
 	});
 	rise(k, stagger(s.feedIn, 1), () => {
 		icon(k, 'sparkles', 26, 262, 14, look.accent);
-		label(k, 'やれること', 40, 262, { size: 14 });
-		([['NEW ISSUE', 'イシューを作成', 'message'], ['ISSUES', 'イシューを見る', 'list'], ['ROADMAP', 'ロードマップを確認', 'map'], ['BETA', 'ベータ機能を試用', 'flask']] as [string, string, FilmIcon][]).forEach(([en, ja, art], i) => tile(k, { x: i % 2 ? 193 : 16, y: 282 + Math.floor(i / 2) * 96, w: 166, h: 86 }, en, ja, art));
+		label(k, filmMobileCopy.actions, 40, 262, { size: 14 });
+		([['NEW ISSUE', filmMobileCopy.createIssue, 'message'], ['ISSUES', filmMobileCopy.viewIssues, 'list'], ['ROADMAP', filmMobileCopy.roadmap, 'map'], ['BETA', filmMobileCopy.beta, 'flask']] as [string, string, FilmIcon][]).forEach(([en, ja, art], i) => tile(k, { x: i % 2 ? 193 : 16, y: 282 + Math.floor(i / 2) * 96, w: 166, h: 86 }, en, ja, art));
 	});
 	rise(k, stagger(s.feedIn, 2), () => {
 		icon(k, 'user', 26, 498, 14, look.accent);
-		label(k, 'やったこと', 40, 498, { size: 14 });
+		label(k, filmMobileCopy.whatIDid, 40, 498, { size: 14 });
 		k.ctx.beginPath(); k.ctx.arc(116, 498, 9, 0, Math.PI * 2); k.ctx.lineWidth = 1.5; k.ctx.strokeStyle = look.muted; k.ctx.stroke();
 		label(k, '3', 116, 498.5, { size: 10, font: 'brand', align: 'center' });
-		[['小さな画面でも、予定を見やすく', '受付中', 8], ['本棚の絞り込み条件を覚えてほしい', '対応中', 5], ['イシュー検索を使いやすく', '解決済み', 4]].forEach(([t, st, likes], i) => {
+		[[filmMobileCopy.issue1, filmMobileCopy.statusOpen, 8], [filmMobileCopy.issue41, filmMobileCopy.statusInProgress, 5], [filmMobileCopy.issue2, filmMobileCopy.statusResolved, 4]].forEach(([t, st, likes], i) => {
 			const r = { x: 16, y: 518 + i * 66, w: 343, h: 58 };
 			const voted = i === 0 ? s.feedVote : 0;
 			card(k, r, 14);
@@ -217,7 +223,7 @@ function drawFeed(k: Kit, s: FilmState): void {
 function drawDady(k: Kit, s: FilmState): void {
 	const { ctx, look } = k;
 	fillShape(ctx, { x: 16, y: 62, w: 150, h: 44 }, 22, look.accent);
-	icon(k, 'notes', 62, 84, 15, look.onAccent); label(k, '記録', 76, 84, { size: 13, color: look.onAccent });
+	icon(k, 'notes', 62, 84, 15, look.onAccent); label(k, filmMobileCopy.records, 76, 84, { size: 13, color: look.onAccent });
 	icon(k, 'books', 196, 84, 17, look.sub); icon(k, 'list', 232, 84, 17, look.sub);
 	ctx.beginPath(); ctx.arc(298, 84, 20, 0, Math.PI * 2); ctx.fillStyle = look.panel; ctx.fill();
 	icon(k, 'bell', 298, 84, 17, look.sub);
@@ -227,9 +233,9 @@ function drawDady(k: Kit, s: FilmState): void {
 	rise(k, stagger(s.dadyIn, 0), () => {
 		const r = { x: 16, y: 120, w: 343, h: 190 };
 		card(k, r, 18);
-		heading(k, r, '記録状況', { count: 5, lead: 'calendar', size: 14 });
-		pill(k, { x: 262, y: 132, w: 82, h: 26 }, 'あと3件', { outline: true, size: 10.5 });
-		[['pencil', '今日の記録はまだです', '短い記録も、今日のひとつに', '記録'], ['book', '『星の地図』を読書中', '168 / 230ページ', '続き']].forEach(([ic, t, b, btn], i) => {
+		heading(k, r, filmMobileCopy.recordStatus, { count: 5, lead: 'calendar', size: 14 });
+		pill(k, { x: 262, y: 132, w: 82, h: 26 }, filmMobileCopy.threeMore, { outline: true, size: 10.5 });
+		[['pencil', filmMobileCopy.noRecordToday, filmMobileCopy.shortRecord, filmMobileCopy.records], ['book', filmMobileCopy.readingNow, filmMobileCopy.pages, filmMobileCopy.continue]].forEach(([ic, t, b, btn], i) => {
 			const it = { x: 28, y: 166 + i * 70, w: 319, h: 60 };
 			inner(k, it, 14);
 			fillShape(ctx, { x: it.x + 10, y: it.y + 14, w: 32, h: 32 }, 10, look.panel);
@@ -242,15 +248,15 @@ function drawDady(k: Kit, s: FilmState): void {
 	rise(k, stagger(s.dadyIn, 1), () => {
 		const r = { x: 16, y: 322, w: 343, h: 200 };
 		card(k, r, 18);
-		heading(k, r, 'やれること', { lead: 'sparkles', size: 14 });
-		([['RECORD', '活動を記録', 'pencil'], ['COLLECTION', '本・作品を追加', 'books'], ['TASK', '作業を登録', 'briefcase'], ['GOAL', '目標を立てる', 'target']] as [string, string, FilmIcon][]).forEach(([en, ja, art], i) => tile(k, { x: i % 2 ? 191 : 28, y: 360 + Math.floor(i / 2) * 78, w: 156, h: 70 }, en, ja, art));
+		heading(k, r, filmMobileCopy.actions, { lead: 'sparkles', size: 14 });
+		([['RECORD', filmMobileCopy.recordActivity, 'pencil'], ['COLLECTION', filmMobileCopy.addWork, 'books'], ['TASK', filmMobileCopy.addTask, 'briefcase'], ['GOAL', filmMobileCopy.setGoal, 'target']] as [string, string, FilmIcon][]).forEach(([en, ja, art], i) => tile(k, { x: i % 2 ? 191 : 28, y: 360 + Math.floor(i / 2) * 78, w: 156, h: 70 }, en, ja, art));
 	});
 	rise(k, stagger(s.dadyIn, 2), () => {
 		const r = { x: 16, y: 534, w: 343, h: 250 };
 		card(k, r, 18);
-		heading(k, r, 'やったこと', { lead: 'clock', size: 14 });
-		pill(k, { x: 262, y: 546, w: 82, h: 26 }, 'すべて見る', { outline: true, size: 10 });
-		[['学習', '英単語 30語', '今日'], ['読書', '『星の地図』 48ページ', '今日'], ['ゲーム', 'パズルを1面', '昨日']].forEach(([kind, t, d], i) => {
+		heading(k, r, filmMobileCopy.whatIDid, { lead: 'clock', size: 14 });
+		pill(k, { x: 262, y: 546, w: 82, h: 26 }, filmMobileCopy.seeAll, { outline: true, size: 10 });
+		[[filmMobileCopy.study, filmMobileCopy.words30, filmMobileCopy.today], [filmMobileCopy.reading, filmMobileCopy.reading48, filmMobileCopy.today], [filmMobileCopy.games, filmMobileCopy.puzzle, filmMobileCopy.yesterday]].forEach(([kind, t, d], i) => {
 			const y = 600 + i * 52;
 			chip(k, 30, y, kind, { size: 9.5, lead: 'book' });
 			label(k, t, 96, y - 7, { size: 12, maxWidth: 220 });
@@ -269,9 +275,9 @@ export function drawMobilePicker(k: Kit, s: FilmState): void {
 	ctx.translate((1 - ease.out(p)) * 375, 0);
 	fillShape(ctx, { x: 0, y: 0, w: 375, h: 812 }, 0, look.bg);
 	icon(k, 'chevronLeft', 26, 32, 20, look.text);
-	label(k, '今日は、何をした？', 50, 32, { size: 17 });
+	label(k, filmMobileCopy.whatToday, 50, 32, { size: 17 });
 	icon(k, 'x', 349, 32, 20, look.text);
-	([['勉強・読書', '学んだこと、読んだ本', 'book'], ['映画', '観た作品と感想', 'movie'], ['ゲーム', '遊んだ時間やできごと', 'gamepad'], ['運動', '運動の種類と時間', 'run'], ['作業', '同じ作業に、日々の記録を', 'briefcase'], ['料理', 'Hataskで作った料理を記録', 'chef']] as [string, string, FilmIcon][]).forEach(([t, b, ic], i) => {
+	([[filmMobileCopy.kindStudy, filmMobileCopy.kindStudyNote, 'book'], [filmMobileCopy.kindMovie, filmMobileCopy.kindMovieNote, 'movie'], [filmMobileCopy.games, filmMobileCopy.kindGameNote, 'gamepad'], [filmMobileCopy.exercise, filmMobileCopy.kindExerciseNote, 'run'], [filmMobileCopy.work, filmMobileCopy.kindWorkNote, 'briefcase'], [filmMobileCopy.cooking, filmMobileCopy.kindCookingNote, 'chef']] as [string, string, FilmIcon][]).forEach(([t, b, ic], i) => {
 		const it = { x: 16 + (i % 2) * 175, y: 80 + Math.floor(i / 2) * 108, w: 168, h: 98 };
 		roundRect(ctx, it, 18); ctx.lineWidth = 1.2; ctx.strokeStyle = look.alpha('muted', 0.35); ctx.stroke();
 		fillShape(ctx, { x: it.x + 12, y: it.y + 18, w: 34, h: 34 }, 10, look.panel2);
@@ -285,11 +291,11 @@ export function drawMobilePicker(k: Kit, s: FilmState): void {
 // ─────────────────────────── 本体の画面（Hatask を閉じた後。投稿とログアウトはここから）
 
 const MAIN_NOTES: [string, string, number, string, string][] = [
-	['なぎさ', 'nagisa', 4, '新しいテーマ、オーロラにしてみた', '1時間'],
-	['みなと', 'minato', 2, 'Focusで25分だけ集中する', '3時間'],
-	['こまち', 'komachi', 3, '今日のごはんはオムライス', '5時間'],
-	['ゆずき', 'yuzuki', 5, '読書会を予定に入れた', '6時間'],
-	['しのぶ', 'shinobu', 6, 'ハイライトで話題の流れを追ってる', '8時間'],
+	['なぎさ', 'nagisa', 4, filmMobileCopy.post1, filmMobileCopy.ago1h],
+	['みなと', 'minato', 2, filmMobileCopy.post2, filmMobileCopy.ago3h],
+	['こまち', 'komachi', 3, filmMobileCopy.post3, filmMobileCopy.ago5h],
+	['ゆずき', 'yuzuki', 5, filmMobileCopy.post4, filmMobileCopy.ago6h],
+	['しのぶ', 'shinobu', 6, filmMobileCopy.post5, filmMobileCopy.ago8h],
 ];
 
 function mainNote(k: Kit, y: number, name: string, handle: string, seed: number, body: string, time: string): void {
@@ -315,13 +321,13 @@ function drawMobileMain(k: Kit, s: FilmState): void {
 	ctx.restore();
 	if (posted > 0) {
 		ctx.save(); ctx.globalAlpha *= posted; ctx.translate(0, (1 - posted) * -20);
-		mainNote(k, 76, 'あおい', 'aoi', 0, NOTE_TEXT, 'たった今');
+		mainNote(k, 76, 'あおい', 'aoi', 0, NOTE_TEXT, filmMobileCopy.justNow);
 		ctx.restore();
 	}
 	// 上のタブ
 	fillShape(ctx, { x: 16, y: 12, w: 343, h: 50 }, 25, look.alpha('panel2', 0.92));
 	fillShape(ctx, { x: 22, y: 18, w: 84, h: 38 }, 19, look.accentSoft);
-	icon(k, 'home', 40, 37, 16, look.accent); label(k, 'ホーム', 54, 37, { size: 12.5, color: look.accent });
+	icon(k, 'home', 40, 37, 16, look.accent); label(k, filmMobileCopy.home, 54, 37, { size: 12.5, color: look.accent });
 	(['planet', 'antenna', 'flame', 'sparkles', 'book'] as FilmIcon[]).forEach((ic, i) => icon(k, ic, 130 + i * 46, 37, 17, look.sub));
 	// 下のバー（≡・まん中のまとまり・鉛筆）
 	const glassBtn = (cx: number, ic: FilmIcon) => { ctx.beginPath(); ctx.arc(cx, 776, 23, 0, Math.PI * 2); ctx.fillStyle = look.alpha('panel', 0.94); ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = look.line; ctx.stroke(); icon(k, ic, cx, 776, 19, look.text); };
@@ -350,11 +356,11 @@ export function drawMobileCompose(k: Kit, s: FilmState): void {
 	ctx.translate(0, (1 - shown) * -30);
 	card(k, { x: 16, y: 16, w: 343, h: 274 }, 20);
 	icon(k, 'x', 49, 45, 18, look.sub);
-	avatar(ctx, 86, 45, 14, 0, 'あ');
+	avatar(ctx, 86, 45, 14, 0, filmMobileCopy.avatarInitial);
 	icon(k, 'world', 210, 45, 16, look.sub); icon(k, 'rocket', 242, 45, 16, look.sub); icon(k, 'dots', 275, 45, 16, look.sub);
 	const typed = NOTE_TEXT.slice(0, Math.round(NOTE_TEXT.length * s.composeType));
 	if (typed) label(k, typed, 32, 94, { size: 15 });
-	else label(k, '[パブリック] 何をお考えですか？', 32, 94, { size: 14, color: look.muted });
+	else label(k, filmMobileCopy.placeholder, 32, 94, { size: 14, color: look.muted });
 	if (s.arrowMorph < 1 && typed) fillShape(ctx, { x: 34 + measure(ctx, typed, { size: 15 }), y: 84, w: 2, h: 20 }, 1, look.alpha('accent', 1 - s.arrowMorph));
 	(['photo', 'cloud', 'chart', 'eyeOff', 'hash', 'users', 'calendar'] as FilmIcon[]).forEach((ic, i) => icon(k, ic, 49 + i * 46.5, 216, 17, look.muted));
 	(['notes', 'mood'] as FilmIcon[]).forEach((ic, i) => icon(k, ic, 49 + i * 46.5, 260, 17, look.muted));
@@ -376,7 +382,7 @@ export function drawMobileMenu(k: Kit, s: FilmState): void {
 	ctx.shadowColor = 'transparent';
 	fillShape(ctx, { x: 14, y: 18, w: 40, h: 40 }, 12, themeGradient(ctx, 14, 54, 0, [[0, rgbCss(CONCERTO[2])], [1, look.accent]]));
 	icon(k, 'layoutGrid', 34, 38, 20, '#fff');
-	label(k, 'ここは', 64, 30, { size: 8.5, color: look.railInk });
+	label(k, filmMobileCopy.thisIs, 64, 30, { size: 8.5, color: look.railInk });
 	label(k, 'Hataskey', 64, 47, { size: 14, font: 'brand' });
 	icon(k, 'adjustments', 224, 38, 16, look.railInk);
 	const section = (y: number, title: string, items: [string, FilmIcon, boolean?][]) => {
@@ -388,13 +394,13 @@ export function drawMobileMenu(k: Kit, s: FilmState): void {
 			label(k, name, x + 46, yy + 44, { size: 9.5, color: look.railInk, align: 'center' });
 		});
 	};
-	section(102, '基本機能', [['タイムライン', 'home'], ['検索', 'search'], ['通知', 'bell'], ['メッセージ', 'messages'], ['お知らせ', 'speakerphone'], ['ドライブ', 'cloud'], ['お気に入り', 'star']]);
-	section(393, 'Hataskey独自', [['Hatask', 'flag', true], ['地震・津波情報', 'activity']]);
-	section(505, '発見・交流', [['UI切り替え', 'wand'], ['みつける', 'hash'], ['フォロー申請', 'userPlus'], ['チャンネル', 'tv']]);
+	section(102, filmMobileCopy.groupBasic, [[filmMobileCopy.timeline, 'home'], [filmMobileCopy.search, 'search'], [filmMobileCopy.notifications, 'bell'], [filmMobileCopy.messages, 'messages'], [filmMobileCopy.announcements, 'speakerphone'], [filmMobileCopy.drive, 'cloud'], [filmMobileCopy.favorites, 'star']]);
+	section(393, filmMobileCopy.groupHata, [['Hatask', 'flag', true], ['地震・津波情報', 'activity']]);
+	section(505, filmMobileCopy.groupDiscover, [[filmMobileCopy.switchUi, 'wand'], [filmMobileCopy.explore, 'hash'], [filmMobileCopy.followRequests, 'userPlus'], [filmMobileCopy.channels, 'tv']]);
 	fillShape(ctx, { x: 12, y: 706, w: 226, h: 40 }, 20, themeGradient(ctx, 12, 238, 0, [[0, '#F6B3C2'], [1, '#86B8F2']]));
-	icon(k, 'pencil', 108, 726, 15, '#fff'); label(k, 'ノート', 122, 726, { size: 12, color: '#fff' });
+	icon(k, 'pencil', 108, 726, 15, '#fff'); label(k, filmMobileCopy.note, 122, 726, { size: 12, color: '#fff' });
 	fillShape(ctx, { x: 12, y: 756, w: 226, h: 44 }, 12, look.alpha('railInk', 0.06 + 0.1 * near(s.cursorPath, 7)));
-	avatar(ctx, 36, 778, 14, 0, 'あ');
+	avatar(ctx, 36, 778, 14, 0, filmMobileCopy.avatarInitial);
 	label(k, '@aoi', 58, 778, { size: 11.5, color: look.railInk });
 	ctx.restore();
 	const m = s.accountMenu;
@@ -406,11 +412,11 @@ export function drawMobileMenu(k: Kit, s: FilmState): void {
 	ctx.shadowColor = 'rgba(6,12,24,0.3)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
 	fillShape(ctx, pr, 14, look.panel);
 	ctx.shadowColor = 'transparent';
-	([['プロフィール', null, false], ['アカウントを追加', 'plus', false], ['アカウントを管理', 'users', false], ['ログアウト', 'logout', true]] as [string, FilmIcon | null, boolean][]).forEach(([name, ic, danger], i) => {
+	([[filmMobileCopy.profile, null, false], [filmMobileCopy.addAccount, 'plus', false], [filmMobileCopy.manageAccounts, 'users', false], [filmMobileCopy.signOut, 'logout', true]] as [string, FilmIcon | null, boolean][]).forEach(([name, ic, danger], i) => {
 		const y = pr.y + 20 + i * 36;
 		if (danger) fillShape(ctx, { x: pr.x + 6, y: y - 15, w: pr.w - 12, h: 30 }, 9, look.alpha('danger', 0.1 * near(s.cursorPath, 8) + 0.22 * s.logoutPress));
 		if (ic) icon(k, ic, pr.x + 22, y, 14, danger ? look.danger : look.sub);
-		else avatar(ctx, pr.x + 22, y, 8, 0, 'あ');
+		else avatar(ctx, pr.x + 22, y, 8, 0, filmMobileCopy.avatarInitial);
 		label(k, name, pr.x + 40, y, { size: 12, color: danger ? look.danger : look.text });
 	});
 	ctx.restore();

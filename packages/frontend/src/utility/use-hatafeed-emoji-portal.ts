@@ -13,6 +13,9 @@ import { PORTAL_FLAGS, REMOTE_PAGE, emojiTypeLabel, hasPortalFlag, importEmojis,
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { iAmModerator } from '@/i.js';
+import { i18n } from '@/i18n.js';
+const portalActCopy = i18n.ts._hata._hatafeed._portalActions;
+const portalActCopyX = i18n.tsx._hata._hatafeed._portalActions;
 
 export type PortalBulk = { category: string; tagMode: 'keep' | 'add' | 'remove' | 'set'; tags: string; license: string; sensitive: 'keep' | 'on' | 'off'; local: 'keep' | 'on' | 'off'; roleMode: 'keep' | 'all' | 'pick'; roles: PortalRole[] };
 export type PortalLog = { key: string; text: string; who: string; at: string; ok: boolean; note: string };
@@ -56,7 +59,7 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 	const categoryRows = computed(() => {
 		const counts = new Map<string, number>();
 		for (const emoji of list.value) counts.set(emoji.category ?? '', (counts.get(emoji.category ?? '') ?? 0) + 1);
-		return [{ id: '*', label: 'すべて', count: list.value.length }, ...categories.value.map(name => ({ id: name, label: name, count: counts.get(name) ?? 0 })), { id: '', label: 'カテゴリなし', count: counts.get('') ?? 0 }];
+		return [{ id: '*', label: portalActCopy.all, count: list.value.length }, ...categories.value.map(name => ({ id: name, label: name, count: counts.get(name) ?? 0 })), { id: '', label: portalActCopy.noCategory, count: counts.get('') ?? 0 }];
 	});
 	const flagRows = computed(() => PORTAL_FLAGS.map(flag => ({ ...flag, count: list.value.filter(emoji => hasPortalFlag(emoji, flag.id)).length })));
 	const filtering = computed(() => filter.value.flag !== '' || filter.value.type !== '*' || filter.value.when !== '*');
@@ -158,9 +161,9 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 			try {
 				await misskeyApi('admin/emoji/update', { id, ...changes } as never);
 			} catch (failure) {
-				const note = portalErrorText(failure, '保存できませんでした');
+				const note = portalErrorText(failure, portalActCopy.couldNotSave);
 				failures.value = { ...failures.value, [id]: note };
-				record(`:${emoji.name}: を更新`, note);
+				record(portalActCopyX.logUpdated({ name: emoji.name }), note);
 				return false;
 			}
 			list.value = list.value.map(item => item.id !== id ? item : {
@@ -182,10 +185,10 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 		for (const id of ids) if (await saveOne(id)) done++;
 		busy.value = false;
 		if (done > 0) {
-			hataFeedNotify(done === 1 && ids.length === 1 ? `:${name}: を保存しました` : `${done}件を保存しました`);
+			hataFeedNotify(done === 1 && ids.length === 1 ? portalActCopyX.savedOne({ name }) : portalActCopyX.savedMany({ done }));
 			options.onChanged();
 		}
-		if (done < ids.length) hataFeedNotify(`${ids.length - done}件を保存できませんでした`);
+		if (done < ids.length) hataFeedNotify(portalActCopyX.saveFailedCount({ p: ids.length - done }));
 		return done === ids.length;
 	}
 
@@ -260,12 +263,12 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 			// まとめて変えたものの書きかけは、中身が古くなるので捨てる
 			revert(ids);
 			stopPicking();
-			hataFeedNotify(`${ids.length}件をまとめて変更しました`);
+			hataFeedNotify(portalActCopyX.bulkChanged({ idsCount: ids.length }));
 			options.onChanged();
 			return true;
 		} catch (failure) {
-			const note = portalErrorText(failure, 'まとめて変更できませんでした');
-			record(`${ids.length}件をまとめて変更`, note);
+			const note = portalErrorText(failure, portalActCopy.bulkFailed);
+			record(portalActCopyX.logBulk({ idsCount: ids.length }), note);
 			hataFeedNotify(note);
 			// 途中まで変わっているかもしれないので、読み直す
 			void load();
@@ -286,12 +289,12 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 			revert(ids);
 			stopPicking();
 			if (currentId.value != null && ids.includes(currentId.value)) currentId.value = null;
-			hataFeedNotify(ids.length === 1 ? `:${name}: を削除しました` : `${ids.length}件を削除しました`);
+			hataFeedNotify(ids.length === 1 ? portalActCopyX.deletedOne({ name }) : portalActCopyX.deletedMany({ idsCount: ids.length }));
 			options.onChanged();
 			return true;
 		} catch (failure) {
-			const note = portalErrorText(failure, '削除できませんでした');
-			record(ids.length === 1 ? `:${name}: を削除` : `${ids.length}件を削除`, note);
+			const note = portalErrorText(failure, portalActCopy.couldNotDelete);
+			record(ids.length === 1 ? portalActCopyX.logDeleteOne({ name }) : portalActCopyX.logDeleteMany({ idsCount: ids.length }), note);
 			hataFeedNotify(note);
 			return false;
 		} finally {
@@ -306,11 +309,11 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 		try {
 			await misskeyApi('admin/emoji/update', { id, fileId: file.id });
 			await refreshOne(id);
-			hataFeedNotify(`:${emoji.name}: の画像を差し替えました`);
+			hataFeedNotify(portalActCopyX.replaced({ name: emoji.name }));
 			options.onChanged();
 		} catch (failure) {
-			const note = portalErrorText(failure, '画像を差し替えられませんでした');
-			record(`:${emoji.name}: の画像を差し替え`, note);
+			const note = portalErrorText(failure, portalActCopy.couldNotReplaceImage);
+			record(portalActCopyX.logReplace({ name: emoji.name }), note);
 			hataFeedNotify(note);
 		} finally {
 			busy.value = false;
@@ -320,9 +323,9 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 	async function exportZip(): Promise<void> {
 		try {
 			await misskeyApi('export-custom-emojis', {});
-			hataFeedNotify('書き出しを始めました。終わったら通知でお知らせします');
+			hataFeedNotify(portalActCopy.exportStarted);
 		} catch (failure) {
-			hataFeedNotify(portalErrorText(failure, '書き出しを始められませんでした'));
+			hataFeedNotify(portalErrorText(failure, portalActCopy.exportFailed));
 		}
 	}
 
@@ -425,13 +428,13 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 			const [result] = await importEmojis(null, [{ key: emoji.id, remoteEmojiId: emoji.id, name: values.name, category: values.category.trim() || null, aliases: splitTags(values.tags), license: values.license.trim() || null, isSensitive: values.isSensitive, localOnly: values.localOnly, roleIdsThatCanBeUsedThisEmojiAsReaction: values.roles.map(role => role.id), overwrite: false }]);
 			if (!result.ok) throw portalFailure(result.error);
 			added.value = { ...added.value, [emoji.id]: values.name };
-			hataFeedNotify(`:${values.name}: を追加しました`);
+			hataFeedNotify(portalActCopyX.added({ name: values.name }));
 			await refreshNewest();
 			options.onChanged();
 			return true;
 		} catch (failure) {
-			const note = portalErrorText(failure, '追加できませんでした');
-			record(`:${emoji.name}: をリモートから追加`, note);
+			const note = portalErrorText(failure, portalActCopy.couldNotAdd);
+			record(portalActCopyX.logAddRemote({ name: emoji.name }), note);
 			hataFeedNotify(note);
 			return false;
 		} finally {
@@ -464,7 +467,7 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 
 	/** うまくいかなかった操作は、サーバーに残らないので、この画面で覚える */
 	function record(text: string, note: string): void {
-		sessionLogs.value = [{ key: `session-${sessionLogs.value.length}`, text, who: 'この画面', at: new Date().toISOString(), ok: false, note }, ...sessionLogs.value];
+		sessionLogs.value = [{ key: `session-${sessionLogs.value.length}`, text, who: portalActCopy.screen, at: new Date().toISOString(), ok: false, note }, ...sessionLogs.value];
 	}
 
 	const allLogs = computed(() => [...sessionLogs.value, ...logs.value].sort((a, b) => a.at < b.at ? 1 : -1));
@@ -478,8 +481,8 @@ export function useHataFeedEmojiPortal(options: { onChanged: () => void }) {
 			logs.value = parts.flat().map(log => {
 				const info = log.info as { emoji?: { name?: string }; after?: { name?: string } };
 				const name = info.emoji?.name ?? info.after?.name;
-				const label = name ? `:${name}:` : '絵文字';
-				return { key: log.id, text: log.type === 'addCustomEmoji' ? `${label} を追加` : log.type === 'deleteCustomEmoji' ? `${label} を削除` : `${label} を更新`, who: log.user.name ?? log.user.username, at: log.createdAt, ok: true, note: '' };
+				const label = name ? `:${name}:` : portalActCopy.emoji;
+				return { key: log.id, text: log.type === 'addCustomEmoji' ? portalActCopyX.logAdd({ label }) : log.type === 'deleteCustomEmoji' ? portalActCopyX.logDelete({ label }) : portalActCopyX.logUpdate({ label }), who: log.user.name ?? log.user.username, at: log.createdAt, ok: true, note: '' };
 			}).sort((a, b) => a.at < b.at ? 1 : -1).slice(0, LOGS * 2);
 		} catch {
 			// 読めなければ、この画面の記録だけを出す

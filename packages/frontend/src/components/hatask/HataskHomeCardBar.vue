@@ -8,22 +8,25 @@ moved は、並べ替え中は置いたとおりに出しているが、ふだ�
 <template>
 <div :class="$style.bar" data-home-card-bar>
 	<i class="ti ti-grip-vertical" aria-hidden="true"></i>
-	<span :class="$style.label">{{ label }}<small v-if="moved" :class="$style.moved" data-home-card-moved>入りきらないため、ふだんは隣の列に出ます</small></span>
-	<button v-for="item in MOVES" :key="item.direction" type="button" :class="$style.move" :aria-label="`${label}を${item.label}へ`" :title="`${item.label}へ`" :disabled="!can[item.direction]" :data-move="item.direction" @click.stop="emit('move', item.direction)"><i :class="item.icon" aria-hidden="true"></i></button>
+	<span :class="$style.label">{{ label }}<small v-if="moved" :class="$style.moved" data-home-card-moved>{{ cardBarCopy.moved }}</small></span>
+	<button v-for="item in MOVES" :key="item.direction" type="button" :class="$style.move" :aria-label="cardBarCopyX.moveCard({ label, label2: item.label })" :title="cardBarCopyX.moveTo({ label: item.label })" :disabled="!can[item.direction]" :data-move="item.direction" @click.stop="emit('move', item.direction)"><i :class="item.icon" aria-hidden="true"></i></button>
 </div>
 </template>
 
 <script lang="ts" setup>
+import { i18n } from '@/i18n.js';
+const cardBarCopy = i18n.ts._hata._hatask._homeCardBar;
+const cardBarCopyX = i18n.tsx._hata._hatask._homeCardBar;
 export type HataskHomeCardMove = 'up' | 'down' | 'left' | 'right';
 
 defineProps<{ label: string; can: Record<HataskHomeCardMove, boolean>; moved?: boolean }>();
 const emit = defineEmits<{ move: [direction: HataskHomeCardMove] }>();
 
 const MOVES: readonly { direction: HataskHomeCardMove; label: string; icon: string }[] = [
-	{ direction: 'left', label: '左の列', icon: 'ti ti-arrow-left' },
-	{ direction: 'up', label: '上', icon: 'ti ti-arrow-up' },
-	{ direction: 'down', label: '下', icon: 'ti ti-arrow-down' },
-	{ direction: 'right', label: '右の列', icon: 'ti ti-arrow-right' },
+	{ direction: 'left', label: cardBarCopy.left, icon: 'ti ti-arrow-left' },
+	{ direction: 'up', label: cardBarCopy.up, icon: 'ti ti-arrow-up' },
+	{ direction: 'down', label: cardBarCopy.down, icon: 'ti ti-arrow-down' },
+	{ direction: 'right', label: cardBarCopy.right, icon: 'ti ti-arrow-right' },
 ];
 </script>
 

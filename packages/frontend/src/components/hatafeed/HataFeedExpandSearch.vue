@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div ref="root" :class="$style.box" :data-open="expanded">
-	<button type="button" :class="$style.button" :aria-label="expanded ? '検索を閉じる' : label" :aria-expanded="expanded" @mousedown.prevent @click="toggle"><HataFeedIcon name="search" :size="18" :stroke="2"/></button>
+	<button type="button" :class="$style.button" :aria-label="expanded ? expandCopy.closeSearch : label" :aria-expanded="expanded" @mousedown.prevent @click="toggle"><HataFeedIcon name="search" :size="18" :stroke="2"/></button>
 	<input v-if="expanded" ref="input" v-model="text" type="search" :class="$style.input" :aria-label="label" :placeholder="placeholder" @blur="onBlur" @keydown.esc="collapse"/>
 </div>
 </template>
@@ -15,6 +15,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const expandCopy = i18n.ts._hata._hatafeed._expandSearch;
 
 const props = withDefaults(defineProps<{
 	modelValue: string;

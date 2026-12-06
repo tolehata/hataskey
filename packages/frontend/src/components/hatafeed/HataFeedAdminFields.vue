@@ -8,29 +8,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.fields" :data-phone="phone || undefined">
 	<fieldset :class="$style.set">
-		<legend :class="$style.legend">状態</legend>
-		<div role="radiogroup" aria-label="状態" :class="$style.statuses">
+		<legend :class="$style.legend">{{ fieldsCopy.status }}</legend>
+		<div role="radiogroup" :aria-label="fieldsCopy.status" :class="$style.statuses">
 			<button v-for="status in editableStatusKeys" :key="status" type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="draft.status === status" :disabled="!admin.canManage" @click="admin.setStatus(status)"><HataFeedIcon :name="HATAFEED_ADMIN_STATUS_ICON[status]" :size="17" :stroke="2"/><span>{{ statusLabel[status] }}</span></button>
 		</div>
-		<label v-if="hataFeedNeedsNote(draft.status)" class="hfl-drop" :class="$style.block"><span :class="$style.legend">解決メモ</span><textarea rows="3" maxlength="4096" :class="$style.note" :value="draft.note" :placeholder="draft.status === 'wontfix' ? '見送る理由' : '対応した内容'" :disabled="!admin.canManage" @input="admin.setDraft({ note: ($event.target as HTMLTextAreaElement).value })"></textarea></label>
+		<label v-if="hataFeedNeedsNote(draft.status)" class="hfl-drop" :class="$style.block"><span :class="$style.legend">{{ fieldsCopy.resolutionNote }}</span><textarea rows="3" maxlength="4096" :class="$style.note" :value="draft.note" :placeholder="draft.status === 'wontfix' ? fieldsCopy.reasonDeclining : fieldsCopy.whatWasDone" :disabled="!admin.canManage" @input="admin.setDraft({ note: ($event.target as HTMLTextAreaElement).value })"></textarea></label>
 	</fieldset>
 	<div :class="$style.pair">
-		<label :class="$style.block"><span :class="$style.legend">カテゴリ</span><select :class="$style.field" :value="draft.category" :disabled="!admin.canManage" @change="admin.setDraft({ category: ($event.target as HTMLSelectElement).value as HataFeedCategory })"><option v-for="key in categoryKeys" :key="key" :value="key">{{ categoryLabel[key] }}</option></select></label>
-		<div :class="$style.block"><span :class="$style.legend" aria-hidden="true">優先度</span><HataFeedAdminSegments :modelValue="draft.priority" :items="PRIORITIES" label="優先度" :phone="phone" :disabled="!admin.canManage" @update:modelValue="admin.setDraft({ priority: $event })"/></div>
+		<label :class="$style.block"><span :class="$style.legend">{{ fieldsCopy.category }}</span><select :class="$style.field" :value="draft.category" :disabled="!admin.canManage" @change="admin.setDraft({ category: ($event.target as HTMLSelectElement).value as HataFeedCategory })"><option v-for="key in categoryKeys" :key="key" :value="key">{{ categoryLabel[key] }}</option></select></label>
+		<div :class="$style.block"><span :class="$style.legend" aria-hidden="true">{{ fieldsCopy.priority }}</span><HataFeedAdminSegments :modelValue="draft.priority" :items="PRIORITIES" :label="fieldsCopy.priority" :phone="phone" :disabled="!admin.canManage" @update:modelValue="admin.setDraft({ priority: $event })"/></div>
 	</div>
-	<HataFeedAdminSwitch :on="draft.pinned" label="一覧の先頭に固定" icon="pin" :phone="phone" :disabled="!admin.canManage" @toggle="admin.setDraft({ pinned: !draft.pinned })"/>
+	<HataFeedAdminSwitch :on="draft.pinned" :label="fieldsCopy.pinTopList" icon="pin" :phone="phone" :disabled="!admin.canManage" @toggle="admin.setDraft({ pinned: !draft.pinned })"/>
 	<div :class="$style.assign">
-		<div :class="$style.assignHead"><span :id="`${uid}-assign`" :class="[$style.legend, $style.grow]">担当者</span><span :class="$style.count">{{ admin.assignees.length }}</span></div>
+		<div :class="$style.assignHead"><span :id="`${uid}-assign`" :class="[$style.legend, $style.grow]">{{ fieldsCopy.assignees }}</span><span :class="$style.count">{{ admin.assignees.length }}</span></div>
 		<ul v-if="admin.assignees.length" :aria-labelledby="`${uid}-assign`" :class="$style.people">
-			<li v-for="user in admin.assignees" :key="user.id" :class="$style.person"><HfAvatar :user="user" :size="28"/><span class="hfl-ell" :class="$style.personName"><MkUserName :user="user"/></span><button v-if="admin.canAssign" type="button" class="hfl-press" :class="$style.remove" :aria-label="`${user.name || user.username}を担当から外す`" title="担当から外す" :disabled="admin.busy" @click="admin.removeAssignee(user)"><HataFeedIcon name="x" :size="15" :stroke="2.2"/></button></li>
+			<li v-for="user in admin.assignees" :key="user.id" :class="$style.person"><HfAvatar :user="user" :size="28"/><span class="hfl-ell" :class="$style.personName"><MkUserName :user="user"/></span><button v-if="admin.canAssign" type="button" class="hfl-press" :class="$style.remove" :aria-label="fieldsCopyX.removeAssignee({ p: user.name || user.username })" :title="fieldsCopy.removeFromAssignees" :disabled="admin.busy" @click="admin.removeAssignee(user)"><HataFeedIcon name="x" :size="15" :stroke="2.2"/></button></li>
 		</ul>
-		<div v-else :class="$style.unassigned">担当未定</div>
+		<div v-else :class="$style.unassigned">{{ fieldsCopy.unassigned }}</div>
 		<form v-if="admin.canAssign" :class="$style.add" @submit.prevent="admin.addAssignee()">
-			<input v-model="assignText" :class="$style.field" aria-label="担当に追加するユーザー" placeholder="@ユーザー名" autocomplete="off" autocapitalize="none" spellcheck="false" :aria-invalid="admin.assignError" :aria-describedby="admin.assignError ? `${uid}-error` : undefined">
-			<button type="submit" class="hfl-press" :class="$style.addButton" :disabled="!assignText.trim() || admin.busy"><HataFeedIcon name="userPlus" :size="16" :stroke="2"/>追加</button>
+			<input v-model="assignText" :class="$style.field" :aria-label="fieldsCopy.userAssign" :placeholder="fieldsCopy.username" autocomplete="off" autocapitalize="none" spellcheck="false" :aria-invalid="admin.assignError" :aria-describedby="admin.assignError ? `${uid}-error` : undefined">
+			<button type="submit" class="hfl-press" :class="$style.addButton" :disabled="!assignText.trim() || admin.busy"><HataFeedIcon name="userPlus" :size="16" :stroke="2"/>{{ fieldsCopy.add }}</button>
 		</form>
-		<p v-else :class="$style.hint">このプロジェクトの担当者は、管理者が決めます</p>
-		<p v-if="admin.assignError" :id="`${uid}-error`" role="alert" :class="$style.error">そのユーザーは見つかりません</p>
+		<p v-else :class="$style.hint">{{ fieldsCopy.adminsChooseAssigneesProject }}</p>
+		<p v-if="admin.assignError" :id="`${uid}-error`" role="alert" :class="$style.error">{{ fieldsCopy.userWasntFound }}</p>
 	</div>
 </div>
 </template>
@@ -46,8 +46,11 @@ import HataFeedAdminSwitch from '@/components/hatafeed/HataFeedAdminSwitch.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { HATAFEED_ADMIN_STATUS_ICON, hataFeedNeedsNote } from '@/utility/hatafeed-issue-admin.js';
 import { categoryKeys, categoryLabel, editableStatusKeys, statusLabel } from '@/utility/hatafeed.js';
+import { i18n } from '@/i18n.js';
+const fieldsCopy = i18n.ts._hata._hatafeed._adminFields;
+const fieldsCopyX = i18n.tsx._hata._hatafeed._adminFields;
 
-const PRIORITIES: readonly { id: HataFeedPriority; label: string; strong?: boolean }[] = [{ id: 'low', label: '低' }, { id: 'normal', label: '通常' }, { id: 'high', label: '高', strong: true }];
+const PRIORITIES: readonly { id: HataFeedPriority; label: string; strong?: boolean }[] = [{ id: 'low', label: fieldsCopy.low }, { id: 'normal', label: fieldsCopy.normal }, { id: 'high', label: fieldsCopy.high, strong: true }];
 
 const props = withDefaults(defineProps<{ admin: HataFeedIssueAdmin; phone?: boolean }>(), { phone: false });
 

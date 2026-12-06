@@ -6,39 +6,39 @@ SPDX-License-Identifier: AGPL-3.0-only
 上の見出し（もどる・ロゴ）はシェル（段階6.5）。件数はシェルの通知のしるしにも使うので、ページを開いていないあいだも数える。
 -->
 <template>
-<section :class="$style.root" class="hg-new-home" :data-layout="layout" :data-motion="String(motion)" :style="rootStyle" aria-label="Hatask の通知">
+<section :class="$style.root" class="hg-new-home" :data-layout="layout" :data-motion="String(motion)" :style="rootStyle" :aria-label="noticeCopy.title">
 	<div :class="$style.head">
 		<h1 :class="$style.title">Notifications<span v-if="counts" :class="$style.circ">{{ counts.all > 99 ? '99+' : counts.all }}</span></h1>
 		<template v-if="layout === 'desktop'">
-			<button type="button" :class="[$style.readAll, $style.press]" :disabled="readingAll || !unreadInTab" @click="readAll"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5l4 4L15 8.5M10 16.5l1.5 1.5L21 8.5"/></svg>すべて既読</button>
-			<button type="button" :class="[$style.refresh, $style.press]" aria-label="通知を更新" title="更新" :disabled="loading" @click="refreshAll"><svg :class="$style.spin" :data-spinning="loading" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
-			<button type="button" :class="[$style.gear, $style.press]" aria-label="通知の設定" title="通知の設定" @click="emit('navigate', '/settings/notifications')"><HataFeatureIcon feature="hatady-settings" :size="20" mode="theme" :class="$style.gearIcon"/></button>
+			<button type="button" :class="[$style.readAll, $style.press]" :disabled="readingAll || !unreadInTab" @click="readAll"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5l4 4L15 8.5M10 16.5l1.5 1.5L21 8.5"/></svg>{{ noticeCopy.markAllAsRead }}</button>
+			<button type="button" :class="[$style.refresh, $style.press]" :aria-label="noticeCopy.refreshNotifications" :title="noticeCopy.refresh" :disabled="loading" @click="refreshAll"><svg :class="$style.spin" :data-spinning="loading" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
+			<button type="button" :class="[$style.gear, $style.press]" :aria-label="noticeCopy.notificationSettings" :title="noticeCopy.notificationSettings" @click="emit('navigate', '/settings/notifications')"><HataFeatureIcon feature="hatady-settings" :size="20" mode="theme" :class="$style.gearIcon"/></button>
 		</template>
 		<template v-else>
-			<button type="button" :class="[$style.roundButton, $style.press]" aria-label="すべて既読" title="すべて既読" :disabled="readingAll || !unreadInTab" @click="readAll"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5l4 4L15 8.5M10 16.5l1.5 1.5L21 8.5"/></svg></button>
-			<button type="button" :class="[$style.refresh, $style.small, $style.press]" aria-label="通知を更新" title="更新" :disabled="loading" @click="refreshAll"><svg :class="$style.spin" :data-spinning="loading" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
+			<button type="button" :class="[$style.roundButton, $style.press]" :aria-label="noticeCopy.markAllAsRead" :title="noticeCopy.markAllAsRead" :disabled="readingAll || !unreadInTab" @click="readAll"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12.5l4 4L15 8.5M10 16.5l1.5 1.5L21 8.5"/></svg></button>
+			<button type="button" :class="[$style.refresh, $style.small, $style.press]" :aria-label="noticeCopy.refreshNotifications" :title="noticeCopy.refresh" :disabled="loading" @click="refreshAll"><svg :class="$style.spin" :data-spinning="loading" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
 		</template>
 	</div>
 
 	<div :class="$style.main">
-		<nav v-if="layout === 'desktop'" aria-label="通知のアプリ" :class="[$style.side, $style.rise]">
+		<nav v-if="layout === 'desktop'" :aria-label="noticeCopy.notificationApps" :class="[$style.side, $style.rise]">
 			<button v-for="item in HATA_NOTICE_TABS" :key="item.id" type="button" :class="[$style.sideTab, $style.press]" :aria-pressed="tab === item.id" @click="tab = item.id">
 				<span :class="$style.tile" aria-hidden="true"><HataAppMark :app="markOf(item.id)" :size="24" :cut="tab === item.id ? 'var(--hl-accent)' : 'var(--hl-accent-soft)'" :mid="tab === item.id ? 'var(--hl-on-accent)' : 'var(--hl-accent)'"/></span>
 				<span :class="$style.sideLabel">{{ item.label }}</span>
 				<span :class="$style.badge" :data-on="countOf(item.id) > 0">{{ countOf(item.id) }}</span>
 			</button>
 			<div :class="$style.divider"></div>
-			<div :class="$style.switchRow"><span id="hgn-unread-only">未読だけ</span><button type="button" role="switch" :class="$style.switch" :aria-checked="unreadOnly" aria-labelledby="hgn-unread-only" @click="unreadOnly = !unreadOnly"><span></span></button></div>
+			<div :class="$style.switchRow"><span id="hgn-unread-only">{{ noticeCopy.unreadOnly }}</span><button type="button" role="switch" :class="$style.switch" :aria-checked="unreadOnly" aria-labelledby="hgn-unread-only" @click="unreadOnly = !unreadOnly"><span></span></button></div>
 		</nav>
-		<nav v-else aria-label="通知のアプリ" :class="$style.capsule">
+		<nav v-else :aria-label="noticeCopy.notificationApps" :class="$style.capsule">
 			<button v-for="item in HATA_NOTICE_TABS" :key="item.id" type="button" :class="$style.capTab" :aria-label="item.label" :aria-pressed="tab === item.id" @click="tab = item.id">
 				<span v-if="tab === item.id" :class="$style.capOn"><HataAppMark :class="$style.popIcon" :app="markOf(item.id)" :size="20" cut="var(--hl-accent)" mid="var(--hl-on-accent)"/><span :class="$style.wordIn">{{ item.label }}</span><span :class="$style.capCount">{{ countOf(item.id) }}</span></span>
 				<span v-else :class="$style.capIdle"><HataAppMark :app="markOf(item.id)" :size="22" cut="var(--hl-panel)" mid="var(--hl-muted)"/><span :class="$style.capDot" :data-on="countOf(item.id) > 0"></span></span>
 			</button>
 		</nav>
 
-		<section aria-label="通知の一覧" :class="$style.list">
-			<p v-if="error" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="reload">再試行</button></p>
+		<section :aria-label="noticeCopy.list" :class="$style.list">
+			<p v-if="error" :class="$style.state" role="alert">{{ noticeCopy.couldNotLoad }}<button type="button" @click="reload">{{ noticeCopy.retry }}</button></p>
 			<div v-for="(group, index) in groups" :key="group.id" :class="$style.rise" :style="{ animationDelay: `${0.06 + index * 0.08}s` }">
 				<h2 :class="$style.groupLabel">{{ HATA_NOTICE_GROUP_LABELS[group.id] }}</h2>
 				<div :class="$style.card">
@@ -50,14 +50,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span :class="$style.appBadge" aria-hidden="true"><HataAppMark :app="row.brand === 'hataFeed' ? 'hatafeed' : row.brand" :size="layout === 'desktop' ? 18 : 16" :class="$style.accentMark"/></span>
 						</span>
 						<span :class="$style.copy"><span :class="$style.line"><b>{{ row.name }}</b>{{ row.what ? ` ${row.what}` : '' }}</span><span v-if="row.snippet" :class="$style.snippet">{{ row.snippet }}</span></span>
-						<span :class="$style.meta"><span :class="$style.time">{{ hataNoticeTime(row.createdAt, now) }}</span><span :class="$style.dot" :data-on="!row.isRead" :aria-label="row.isRead ? '既読' : '未読'"></span></span>
+						<span :class="$style.meta"><span :class="$style.time">{{ hataNoticeTime(row.createdAt, now) }}</span><span :class="$style.dot" :data-on="!row.isRead" :aria-label="row.isRead ? noticeCopy.read : noticeCopy.unread"></span></span>
 					</button>
 				</div>
 			</div>
-			<div v-if="more && !error" :class="$style.moreRow"><button type="button" :class="[$style.more, $style.press]" :disabled="loadingMore" @click="loadMore">もっと見る</button></div>
+			<div v-if="more && !error" :class="$style.moreRow"><button type="button" :class="[$style.more, $style.press]" :disabled="loadingMore" @click="loadMore">{{ noticeCopy.showMore }}</button></div>
 			<div v-if="ready && !error && !groups.length" :class="[$style.empty, $style.rise]">
 				<HataFeatureIcon feature="todo" :size="layout === 'desktop' ? 64 : 60" mode="theme"/>
-				<p>ぜんぶ読みました。</p>
+				<p>{{ noticeCopy.allRead }}</p>
 			</div>
 		</section>
 	</div>
@@ -77,6 +77,8 @@ import {
 	HATA_NOTICE_GROUP_LABELS, HATA_NOTICE_TABS, hataNoticeAvatarColor, hataNoticeGroup, hataNoticeTime,
 	loadHataNoticeCounts, loadHataNotices, markHataNoticeRead, markHataNoticesRead,
 } from '@/utility/hata-notifications.js';
+import { i18n } from '@/i18n.js';
+const noticeCopy = i18n.ts._hata._hatask._notifications;
 
 const props = withDefaults(defineProps<{
 	/** 旗鯖fork(2026-11-19): null のときは新しいテーマの色を置かず、外側（呼び出し元のアプリの色）を受け継ぐ */

@@ -13,6 +13,8 @@ import type { HataFeedLookHomePreview } from '@/components/hatafeed/HataFeedLook
 import type { HataFeedEmojiRequest, HataFeedNotif } from '@/utility/hatafeed.js';
 import type { HataFeedHomeIssue } from '@/utility/hatafeed-home.js';
 import { emojiTrail, issueTrail } from '@/utility/hatafeed-home-data.js';
+import { i18n } from '@/i18n.js';
+const sampleCopy = i18n.ts._hata._welcome._samples;
 
 function pad(value: number): string { return String(value).padStart(2, '0'); }
 
@@ -62,30 +64,30 @@ export function welcomeHatady(now = new Date()): { home: HatadyLookHomePreview; 
 	// stats の heatmap と同じ140日・古い順・最後が今日
 	const heatmap = daily.slice(0, 140).reverse();
 	const books: HatadyLookBook[] = [
-		{ id: 'book-hibi', title: '日々を編む', status: 'reading', currentPage: 84, totalPages: 240, updatedAt: daysAgo(now, 1) },
-		{ id: 'book-kaze', title: '風の便り', status: 'finished', updatedAt: daysAgo(now, 9) },
-		{ id: 'book-yohaku', title: '余白のつくり方', status: 'finished', updatedAt: daysAgo(now, 20) },
-		{ id: 'book-tabi', title: '小さな旅の手帖', status: 'tsundoku', updatedAt: daysAgo(now, 30) },
+		{ id: 'book-hibi', title: sampleCopy.bookHibi, status: 'reading', currentPage: 84, totalPages: 240, updatedAt: daysAgo(now, 1) },
+		{ id: 'book-kaze', title: sampleCopy.bookKaze, status: 'finished', updatedAt: daysAgo(now, 9) },
+		{ id: 'book-yohaku', title: sampleCopy.bookYohaku, status: 'finished', updatedAt: daysAgo(now, 20) },
+		{ id: 'book-tabi', title: sampleCopy.bookTabi, status: 'tsundoku', updatedAt: daysAgo(now, 30) },
 	];
 	const works = [
-		work(now, 'movie-ame', 'movie', '雨あがりの街', 'planned', 2),
-		work(now, 'game-hoshi', 'game', '星めぐりの庭', 'planned', 4),
+		work(now, 'movie-ame', 'movie', sampleCopy.movieAme, 'planned', 2),
+		work(now, 'game-hoshi', 'game', sampleCopy.gameHoshi, 'planned', 4),
 	];
 	const activities: HatadyActivity[] = [
-		study(now, 'log-reading', 'study', '日々を編む', '読書', 30, 60 * 15, { body: '第4章まで。朝の習慣の話がよかった。', reactions: 3, comments: 1 }),
-		study(now, 'log-walk', 'exercise', '川沿いを散歩', '散歩', 25, 60 * 26, { reactions: 2 }),
-		study(now, 'log-words', 'study', 'ことばのノート', '英語', 20, 60 * 40, { tags: ['progress'] }),
-		movie(now, 'log-movie', '雨あがりの街', 112, 60 * 50, '雨の止んだ一日を追う、静かな群像劇。'),
-		study(now, 'log-sketch', 'study', '日々のスケッチ', '絵', 40, 60 * 74, { reactions: 1 }),
-		study(now, 'log-stretch', 'exercise', 'ストレッチ', '運動', 10, 60 * 98),
+		study(now, 'log-reading', 'study', sampleCopy.bookHibi, sampleCopy.reading, 30, 60 * 15, { body: sampleCopy.readingBody, reactions: 3, comments: 1 }),
+		study(now, 'log-walk', 'exercise', sampleCopy.walkTitle, sampleCopy.walk, 25, 60 * 26, { reactions: 2 }),
+		study(now, 'log-words', 'study', sampleCopy.wordsTitle, sampleCopy.english, 20, 60 * 40, { tags: ['progress'] }),
+		movie(now, 'log-movie', sampleCopy.movieAme, 112, 60 * 50, sampleCopy.movieBody),
+		study(now, 'log-sketch', 'study', sampleCopy.sketchTitle, sampleCopy.drawing, 40, 60 * 74, { reactions: 1 }),
+		study(now, 'log-stretch', 'exercise', sampleCopy.stretch, sampleCopy.exercise, 10, 60 * 98),
 	];
 	return {
 		home: {
 			stats: { streakDays: 6, recordedToday: false, totalSeconds: 3600 * 38 + 60 * 20, totalLogs: 64, totalBooks: books.length, daily, heatmap, activityKinds: [{ kind: 'study', count: 30 }, { kind: 'exercise', count: 16 }, { kind: 'movie', count: 11 }, { kind: 'game', count: 7 }] },
 			books, works,
 			goals: [
-				{ id: 'goal-words', title: '英単語を毎日', termType: 'short', targetDate: daysAgo(now, -12), metricType: 'logs', done: false, progress: { current: 18, target: 30, percent: 60 } },
-				{ id: 'goal-books', title: '冬のあいだに3冊', termType: 'long', targetDate: null, metricType: 'books', done: false, progress: { current: 2, target: 3, percent: 67 } },
+				{ id: 'goal-words', title: sampleCopy.goalWords, termType: 'short', targetDate: daysAgo(now, -12), metricType: 'logs', done: false, progress: { current: 18, target: 30, percent: 60 } },
+				{ id: 'goal-books', title: sampleCopy.goalBooks, termType: 'long', targetDate: null, metricType: 'books', done: false, progress: { current: 2, target: 3, percent: 67 } },
 			],
 			activities: activities.slice(0, 5),
 		},
@@ -116,26 +118,26 @@ function emoji(now: Date, id: string, name: string, status: HataFeedEmojiRequest
 export function welcomeHataFeed(now = new Date()): { home: HataFeedLookHomePreview; ownEmojiRequests: HataFeedEmojiRequest[] } {
 	const ownEmojiRequests = [
 		emoji(now, 'emoji-wave', 'hatakyu_wave', 'approved'),
-		emoji(now, 'emoji-heart', 'hatakyu_heart', 'held', '輪郭をもう少し太くすると、小さく表示したときも見やすくなります'),
+		emoji(now, 'emoji-heart', 'hatakyu_heart', 'held', sampleCopy.emojiHeldReason),
 		emoji(now, 'emoji-tea', 'ocha_break', 'approved'),
 		emoji(now, 'emoji-moon', 'tsukimi', 'pending'),
 	];
 	const issues = [
-		issue(now, 36, '記録を一覧で振り返りたい', 'planned', 'featureRequest', 3, 4, 7),
-		issue(now, 35, '予定をもっと見つけやすくしたい', 'inProgress', 'improvement', 6, 6, 12),
-		issue(now, 34, '小さい画面でメニューが重なる', 'resolved', 'bug', 9, 3, 9),
-		issue(now, 33, 'ご意見・不具合報告はこちらへ', 'open', 'other', 30, 12, 5),
+		issue(now, 36, sampleCopy.issue36, 'planned', 'featureRequest', 3, 4, 7),
+		issue(now, 35, sampleCopy.issue35, 'inProgress', 'improvement', 6, 6, 12),
+		issue(now, 34, sampleCopy.issue34, 'resolved', 'bug', 9, 3, 9),
+		issue(now, 33, sampleCopy.issue33, 'open', 'other', 30, 12, 5),
 	];
 	const nagisa = actor('nagisa', 'なぎさ', 'nagisa');
 	const koharu = actor('koharu', 'こはる', 'koharu');
 	const notifications: HataFeedNotif[] = [
-		notif(now, 'n-question', 'commentQuestion', 40, { isRead: false, actor: nagisa, feedbackId: 'issue-36', issue: { number: 36, title: '記録を一覧で振り返りたい' }, commentText: '一覧は月ごとの区切りがあると使いやすそうですか？' }),
+		notif(now, 'n-question', 'commentQuestion', 40, { isRead: false, actor: nagisa, feedbackId: 'issue-36', issue: { number: 36, title: sampleCopy.issue36 }, commentText: sampleCopy.question36 }),
 		notif(now, 'n-held', 'emojiHeld', 90, { isRead: false, emojiRequestId: 'emoji-heart', message: ':hatakyu_heart:' }),
-		notif(now, 'n-status', 'issueStatusChanged', 60 * 5, { feedbackId: 'issue-35', issue: { number: 35, title: '予定をもっと見つけやすくしたい' }, message: 'イシュー「予定をもっと見つけやすくしたい」の状態が「対応中」に変更されました。' }),
+		notif(now, 'n-status', 'issueStatusChanged', 60 * 5, { feedbackId: 'issue-35', issue: { number: 35, title: sampleCopy.issue35 }, message: 'イシュー「予定をもっと見つけやすくしたい」の状態が「対応中」に変更されました。' }),
 		notif(now, 'n-approved', 'emojiApproved', 60 * 26, { emojiRequestId: 'emoji-tea', message: ':ocha_break:' }),
-		notif(now, 'n-comment', 'newComment', 60 * 30, { actor: koharu, feedbackId: 'issue-34', issue: { number: 34, title: '小さい画面でメニューが重なる' }, commentText: '直っていました、ありがとうございます！' }),
-		notif(now, 'n-resolved', 'issueResolved', 60 * 32, { feedbackId: 'issue-34', issue: { number: 34, title: '小さい画面でメニューが重なる' } }),
-		notif(now, 'n-agreed', 'issueAgreed', 60 * 50, { feedbackId: 'issue-36', issue: { number: 36, title: '記録を一覧で振り返りたい' } }),
+		notif(now, 'n-comment', 'newComment', 60 * 30, { actor: koharu, feedbackId: 'issue-34', issue: { number: 34, title: sampleCopy.issue34 }, commentText: sampleCopy.thanks34 }),
+		notif(now, 'n-resolved', 'issueResolved', 60 * 32, { feedbackId: 'issue-34', issue: { number: 34, title: sampleCopy.issue34 } }),
+		notif(now, 'n-agreed', 'issueAgreed', 60 * 50, { feedbackId: 'issue-36', issue: { number: 36, title: sampleCopy.issue36 } }),
 	];
 	return {
 		home: {

@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</header>
 		<section v-if="data.settings.bannerVisible" :class="$style.hero" :aria-label="copy.thanksLabel" data-section="thanks-banner">
-			<div :class="$style.heroCopy"><div :class="$style.eyebrow">THANK YOU FOR YOUR SUPPORT</div><h3 :class="$style.heroTitle" :data-default-title="defaultBannerTitle"><template v-if="defaultBannerTitle"><span :class="$style.heroTitlePart">{{ copy.defaultBannerFirst }}</span><wbr><span :class="$style.heroTitlePart">{{ copy.defaultBannerSecond }}</span></template><template v-else>{{ data.settings.bannerTitle }}</template></h3><p :class="$style.heroMessage">{{ data.settings.bannerMessage }}</p></div>
+			<div :class="$style.heroCopy"><div :class="$style.eyebrow">THANK YOU FOR YOUR SUPPORT</div><h3 :class="$style.heroTitle" :data-default-title="defaultBannerTitle"><template v-if="defaultBannerTitle"><span :class="$style.heroTitlePart">{{ copy.defaultBannerFirst }}</span><wbr><span :class="$style.heroTitlePart">{{ copy.defaultBannerSecond }}</span></template><template v-else>{{ data.settings.bannerTitle }}</template></h3><p :class="$style.heroMessage">{{ supportBannerMessage(data.settings.bannerMessage) }}</p></div>
 			<div :class="$style.heroArt" aria-hidden="true"><img v-if="theme === 'hatakyu'" :src="heartHands" :class="$style.heroIllustration" alt="" width="168" height="168"><i v-else class="ti ti-heart-handshake" :class="$style.heroMark"></i></div>
 		</section>
 		<div :class="$style.supportGrid">
@@ -69,7 +69,7 @@ import type { Endpoints } from 'cherrypick-js';
 import { instance } from '@/instance.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-assets.js';
-import { formatSupportSnapshot, supportBenefitHeading, supportDisclosureHeights, supportHttpsUrl, supportPolicyDefinition, supportPolicyDisplay, supportSnapshotCondition, supportTextWidthBudget } from '@/utility/hatask-support.js';
+import { SUPPORT_DEFAULT_BANNER_TITLE, formatSupportSnapshot, supportBannerMessage, supportBenefitHeading, supportDisclosureHeights, supportHttpsUrl, supportPolicyDefinition, supportPolicyDisplay, supportSnapshotCondition, supportTextWidthBudget } from '@/utility/hatask-support.js';
 import { i18n } from '@/i18n.js';
 import MkAvatar from '@/components/global/MkAvatar.vue';
 import MkUserName from '@/components/global/MkUserName.vue';
@@ -103,7 +103,7 @@ const expanded = ref(false);
 const benefitHeight = ref<number | null>(null);
 const isExpanded = computed(() => !compact.value || expanded.value || benefits.value.length <= 3);
 const heartHands = computed(() => hatakyuAssetUrl('heartHands'));
-const defaultBannerTitle = computed(() => data.value?.settings?.bannerTitle === 'ご支援ありがとうございます！');
+const defaultBannerTitle = computed(() => data.value?.settings?.bannerTitle === SUPPORT_DEFAULT_BANNER_TITLE);
 const supportUrl = computed(() => supportHttpsUrl(data.value?.settings?.url));
 const manageUrl = computed(() => supportHttpsUrl(data.value?.settings?.manageUrl) ?? supportUrl.value);
 const benefits = computed(() => (data.value?.benefits ?? []).map(benefit => {

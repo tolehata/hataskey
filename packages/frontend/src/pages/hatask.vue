@@ -5,8 +5,8 @@
 	<div ref="rootEl" class="htk-root" :data-embedded="embedded" :data-mode="themeMode" :data-theme="plannerTheme" :data-window="inPageWindow?'true':'false'" :data-anim="embedded || settings.animations !== false ? 'on' : 'off'" :style="hatakyuThemeStyle">
 		<Teleport to="body">
 			<div v-if="embedded" v-show="captureKind !== null && !externalCaptureTarget" class="htk-goes-capture-overlay" @keydown.esc.stop="closeGoesCapture" @keydown.tab="trapGoesCaptureFocus">
-				<section class="htk-root htk-goes-capture" role="dialog" aria-modal="true" aria-label="Hatask の記録" data-embedded="true" :data-theme="plannerTheme" :data-mode="themeMode" :style="hatakyuThemeStyle">
-					<header class="htk-goes-capture-heading"><span>Hatask の記録 · 入力中の内容を引き継ぎます</span><button ref="captureCloseButton" type="button" class="htk-btn" @click="closeGoesCapture">閉じる</button></header>
+				<section class="htk-root htk-goes-capture" role="dialog" aria-modal="true" :aria-label="pageCopy.captureTitle" data-embedded="true" :data-theme="plannerTheme" :data-mode="themeMode" :style="hatakyuThemeStyle">
+					<header class="htk-goes-capture-heading"><span>{{ pageCopy.captureHeading }}</span><button ref="captureCloseButton" type="button" class="htk-btn" @click="closeGoesCapture">{{ pageCopy.close }}</button></header>
 					<div ref="captureTarget" class="htk-goes-capture-body"></div>
 				</section>
 			</div>
@@ -80,11 +80,11 @@
 	</button>
 </template>
 <template v-if="showGoesLauncher" #home-launcher>
-	<section class="htk-goes-launcher" aria-label="よく使う App">
+	<section class="htk-goes-launcher" :aria-label="pageCopy.frequentApps">
 		<div class="htk-goes-launcher-row">
-			<h2><i class="ti ti-apps" aria-hidden="true"></i>よく使う App</h2>
+			<h2><i class="ti ti-apps" aria-hidden="true"></i>{{ pageCopy.frequentApps }}</h2>
 			<div class="htk-goes-launcher-grid"><button v-for="app in goesHataskLauncherApps" :key="app.id" type="button" :title="app.label" @click="hataGoesHost?.openLauncherScreen?.(app.id)"><span><HataFeatureIcon v-if="hataFeatureForScreen(app.id)" :feature="hataFeatureForScreen(app.id)!" :size="40" :mode="themeMode === 'dark' ? 'mono-dark' : 'color'"/><i v-else :class="app.icon" aria-hidden="true"></i></span><small>{{ app.label }}</small></button></div>
-			<button type="button" class="htk-goes-launcher-all" @click="hataGoesHost?.openAllApps?.()"><i class="ti ti-layout-grid" aria-hidden="true"></i>すべての App</button>
+			<button type="button" class="htk-goes-launcher-all" @click="hataGoesHost?.openAllApps?.()"><i class="ti ti-layout-grid" aria-hidden="true"></i>{{ pageCopy.allApps }}</button>
 		</div>
 	</section>
 </template>
@@ -914,6 +914,8 @@ import { expandHataskEventOccurrences } from '@/utility/hatask-planner-recurrenc
 import { completeHataskTodos } from '@/utility/hatask-todo-completion.js';
 import { hatakMascotActive } from '@/utility/mascot-store.js';
 import { focusEditableOrQuiet } from '@/utility/focus-editable.js';
+const pageCopy = i18n.ts._hata._hatask._page;
+const pageCopyX = i18n.tsx._hata._hatask._page;
 
 const popup = useHataGoesPopup();
 const dialogs = useHataGoesDialogs();
@@ -1058,7 +1060,7 @@ async function registrySet(key:string,value:unknown):Promise<void>{
 			storePlannerRecoveryCopy(key, value);
 			if ((error as { code?: string } | null)?.code === 'HATASK_RECORD_MODERATED') {
 				plannerStorageState.value = 'blocked';
-				plannerStorageDetail.value = '運営により削除された記録が含まれています。再読み込みして最新の記録を取得してください。';
+				plannerStorageDetail.value = pageCopy.moderatedRecordsRemoved;
 			} else if ((error as { code?: string } | null)?.code === 'HATASK_PLANNER_CONFLICT') {
 				plannerStorageState.value = 'conflict';
 				plannerStorageDetail.value = plannerCopy.conflict;
@@ -1075,7 +1077,7 @@ async function registrySet(key:string,value:unknown):Promise<void>{
 	} catch (error) {
 		if ((error as { code?: string } | null)?.code === 'HATASK_RECORD_MODERATED') {
 			plannerStorageState.value = 'blocked';
-			plannerStorageDetail.value = '運営により削除された記録が含まれています。再読み込みして最新の記録を取得してください。';
+			plannerStorageDetail.value = pageCopy.moderatedRecordsRemoved;
 		}
 		throw error;
 	}
@@ -1299,15 +1301,15 @@ const tipSide=ref<'bottom'|'top'>('bottom');
 const tipPosition=ref<Record<string,string>>({});
 const tutSteps=computed(()=>[
   {emoji:'ti ti-sparkles',title:copy.welcome,body:'',tab:'home',selector:'',tips:[]},
-  { emoji: 'ti ti-layout-navbar', title: copy.tutorialNavigationTitle, body: 'PCでは左のメニュー、スマホでは下のタブから移動できます', tab: 'home', selector: '.hak-rail,.hak-bottom', tips: [
-    { icon: 'ti ti-device-mobile', text: 'Hatask Appに、カレンダー・ToDo・きもち・ごはんなどをまとめています' },
+  { emoji: 'ti ti-layout-navbar', title: copy.tutorialNavigationTitle, body: pageCopy.tutorialNavigationBody, tab: 'home', selector: '.hak-rail,.hak-bottom', tips: [
+    { icon: 'ti ti-device-mobile', text: pageCopy.tutorialNavigationApps },
   ]},
   { emoji: 'ti ti-search', title: copy.tutorialHeaderTitle, body: copy.tutorialHeaderBody, tab: 'home', selector: '.hak-desktop-top,.hak-mobile-head', tips: [
-    { icon: 'ti ti-search', text: '検索欄に入力すると、ToDo・きもち・予定をまとめて検索できます' },
+    { icon: 'ti ti-search', text: pageCopy.tutorialHeaderSearch },
     {icon:'ti ti-settings',text:copy.tutorialHeaderSettings},
   ]},
-  { emoji: 'ti ti-clock', title: copy.tutorialHomeTitle, body: 'つぎの予定と今日の時間帯、ToDoや記録の状況を見渡せます', tab: 'home', selector: '.hak-home', tips: [
-    { icon: 'ti ti-clock', text: '「つぎの一件」から予定を開いて、内容を確認できます' },
+  { emoji: 'ti ti-clock', title: copy.tutorialHomeTitle, body: pageCopy.tutorialHomeBody, tab: 'home', selector: '.hak-home', tips: [
+    { icon: 'ti ti-clock', text: pageCopy.tutorialHomeNext },
     {icon:'ti ti-flower',text:copy.tutorialHomeFlower},
     {icon:'ti ti-calendar-event',text:copy.tutorialHomeCards},
   ]},
@@ -1396,7 +1398,7 @@ const tutThemes=computed(() => [
   {id:'suri',jp:copy.themeSuri,desc:copy.themeSuriDescription},
   // 旗鯖fork(ハタキュ): コルク板の地色と、紙に載る青。
   {id:'hatakyu',jp:copy.themeHatakyu,desc:copy.themeHatakyuDescription},
-  { id: 'halloween', jp: 'ハロウィン', desc: new Date().getMonth() === 9 ? '10月のおすすめ · 月明かりと秋の夜' : '月明かりと、おばけたちの秋の夜' },
+  { id: 'halloween', jp: pageCopy.halloween, desc: new Date().getMonth() === 9 ? pageCopy.halloweenDescOctober : pageCopy.halloweenDesc },
 ] satisfies { id: HataskPlannerTheme; jp: string; desc: string }[]);
 function pickTutTheme(id:string){settings.value.theme=id;saveSettings()}
 function setTutMode(dark:boolean){settings.value.darkMode=dark;settings.value.autoTheme=false;saveSettings()}
@@ -2118,19 +2120,19 @@ const eventCaptureEditor=ref<'date'|'time'|null>(null);
 const eventComposerRef = ref<{ focus: () => void } | null>(null);
 const eventComposerOpen = ref(false);
 const eventComposerLabels = computed<HataskEventComposerLabels>(() => ({
-	create: '予定を作成', edit: copy.editEvent, titlePlaceholder: copy.eventTitlePlaceholder, dismiss: copy.close, settings: '予定の設定',
+	create: pageCopy.createEvent, edit: copy.editEvent, titlePlaceholder: copy.eventTitlePlaceholder, dismiss: copy.close, settings: pageCopy.eventSettings,
 	time: copy.dateAndTime, allDay: copy.allDayFull, startDate: plannerCopy.eventStartDate, endDate: plannerCopy.eventEndDate, startTime: plannerCopy.eventStartTime, endTime: plannerCopy.eventEndTime,
-	length: '予定の長さ', lengthHint: '予定の長さ（終了の時刻をこの長さに合わせる）',
+	length: pageCopy.eventLength, lengthHint: pageCopy.eventLengthHint,
 	visibility: copy.visibility, private: copy.private, public: copy.public, members: plannerCopy.memberVisibility,
-	privateHint: '自分だけが見られる', publicHint: '誰でも見られる', membersHint: '選んだ人にだけ見せる',
-	rsvp: copy.rsvp, rsvpHint: '参加・未定・不参加で返事をもらう',
+	privateHint: pageCopy.privateHint, publicHint: pageCopy.publicHint, membersHint: pageCopy.membersHint,
+	rsvp: copy.rsvp, rsvpHint: pageCopy.rsvpHint,
 	repeat: plannerCopy.recurrence, repeatNone: plannerCopy.recurrenceNone, daily: plannerCopy.recurrenceDaily, weekly: plannerCopy.recurrenceWeekly, monthly: plannerCopy.recurrenceMonthly, yearly: plannerCopy.recurrenceYearly,
-	repeatPrivateOnly: 'くり返しは「自分のみ」の予定で使えます。', intervalDown: '間隔をへらす', intervalUp: '間隔をふやす',
+	repeatPrivateOnly: pageCopy.repeatPrivateOnly, intervalDown: pageCopy.intervalDown, intervalUp: pageCopy.intervalUp,
 	interval: (frequency, interval) => { const value = String(interval); return frequency === 'daily' ? plannerCopyx.recurrenceDailyInterval({ interval: value }) : frequency === 'weekly' ? plannerCopyx.recurrenceWeeklyInterval({ interval: value }) : frequency === 'monthly' ? plannerCopyx.recurrenceMonthlyInterval({ interval: value }) : plannerCopyx.recurrenceYearlyInterval({ interval: value }); },
-	notify: copy.notifications, notifyOff: '通知なし', notifyTiming: copy.notificationTiming, moreTimings: count => `ほか${count}`,
-	style: '絵文字と色', color: copy.color, emoji: copy.emoji, templates: plannerCopy.templateLibrary, saveTemplate: plannerCopy.saveTemplate,
-	submit: copy.add, update: copy.update, saving: plannerCopy.saving, saved: '保存しました', failed: '保存できませんでした',
-	minutes: count => `${count}分`, hours: count => `${count}時間`,
+	notify: copy.notifications, notifyOff: pageCopy.notifyOff, notifyTiming: copy.notificationTiming, moreTimings: count => pageCopyX.moreTimings({ count }),
+	style: pageCopy.emojiColor, color: copy.color, emoji: copy.emoji, templates: plannerCopy.templateLibrary, saveTemplate: plannerCopy.saveTemplate,
+	submit: copy.add, update: copy.update, saving: plannerCopy.saving, saved: pageCopy.saved, failed: pageCopy.couldNotSave,
+	minutes: count => pageCopyX.minutes({ count }), hours: count => pageCopyX.hours({ count }),
 }));
 const eventComposerDateLabel = computed(() => { const date = parseIsoDate(newEvent.value.date); return Number.isFinite(date.getTime()) ? `${date.getMonth() + 1}/${date.getDate()}（${weekdayShortFormatter.format(date)}）` : newEvent.value.date; });
 
@@ -2435,18 +2437,18 @@ const todoComposerDraft = computed<HataskTodoComposerDraft>(() => ({
 }));
 const todoComposerFolders = computed<HataskTodoComposerFolder[]>(() => activeFolders.value.map(folder => ({ id: folder.id, name: folder.name, emoji: folder.emoji, color: folder.color })));
 const todoComposerLabels = computed<HataskTodoComposerLabels>(() => ({
-	create: 'ToDoを作成', edit: copy.editTask, titlePlaceholder: copy.newTaskPlaceholder, dismiss: copy.close, settings: 'ToDoの設定',
-	due: copy.dueDate, dueNone: '期日なし', dueDate: copy.dueDate, dueTime: copy.time, clearDue: '期日をなくす', clearTime: '時刻をなくす', dueTimeNeedsDate: '時刻は、期日を決めると入れられます。',
-	folder: copy.folder, folderNone: copy.noFolder, folderEmpty: 'フォルダはまだありません。下の「新しいフォルダ」から作れます。',
-	newFolder: '新しいフォルダ', folderName: 'フォルダの名前', folderNamePlaceholder: copy.folderNamePlaceholder, folderColor: copy.color, folderColorNone: '色なし', addFolder: plannerCopy.addFolder, cancelFolder: copy.cancel,
+	create: pageCopy.createTodo, edit: copy.editTask, titlePlaceholder: copy.newTaskPlaceholder, dismiss: copy.close, settings: pageCopy.todoSettings,
+	due: copy.dueDate, dueNone: pageCopy.noDueDate, dueDate: copy.dueDate, dueTime: copy.time, clearDue: pageCopy.removeDueDate, clearTime: pageCopy.removeTime, dueTimeNeedsDate: pageCopy.dueTimeNeedsDate,
+	folder: copy.folder, folderNone: copy.noFolder, folderEmpty: pageCopy.folderEmpty,
+	newFolder: pageCopy.newFolder, folderName: pageCopy.folderName, folderNamePlaceholder: copy.folderNamePlaceholder, folderColor: copy.color, folderColorNone: pageCopy.noColor, addFolder: plannerCopy.addFolder, cancelFolder: copy.cancel,
 	priority: plannerCopy.priority, priorityNone: plannerCopy.priorityNone, priorityLow: plannerCopy.priorityLow, priorityMedium: plannerCopy.priorityMedium, priorityHigh: plannerCopy.priorityHigh,
-	priorityNoneHint: '旗を付けない', priorityLowHint: '急がない', priorityMediumHint: 'なるべく早く', priorityHighHint: 'いちばん先に',
+	priorityNoneHint: pageCopy.priorityNoneHint, priorityLowHint: pageCopy.priorityLowHint, priorityMediumHint: pageCopy.priorityMediumHint, priorityHighHint: pageCopy.priorityHighHint,
 	repeat: plannerCopy.recurrence, repeatNone: plannerCopy.recurrenceNone, daily: plannerCopy.recurrenceDaily, weekly: plannerCopy.recurrenceWeekly, monthly: plannerCopy.recurrenceMonthly, yearly: plannerCopy.recurrenceYearly,
-	repeatHint: '完了にすると、次の期日の ToDo をもう1つ作ります。期日がないときは、完了した日から数えます。',
-	details: 'メモとサブタスク', comment: copy.comment, commentPlaceholder: copy.memoPlaceholder, subtasks: plannerCopy.subtasks, subtaskPlaceholder: 'サブタスクを追加', addSubtask: 'サブタスクを追加',
-	removeSubtask: text => `${plannerCopyx.subtaskLabel({ title: text || plannerCopy.subtasks })}を消す`, subtaskDone: text => `${plannerCopyx.subtaskLabel({ title: text || plannerCopy.subtasks })}を完了`,
+	repeatHint: pageCopy.todoRepeatHint,
+	details: pageCopy.notesSubtasks, comment: copy.comment, commentPlaceholder: copy.memoPlaceholder, subtasks: plannerCopy.subtasks, subtaskPlaceholder: pageCopy.addSubtask, addSubtask: pageCopy.addSubtask,
+	removeSubtask: text => pageCopyX.removeSubtask({ p: plannerCopyx.subtaskLabel({ title: text || plannerCopy.subtasks }) }), subtaskDone: text => pageCopyX.subtaskDone({ p: plannerCopyx.subtaskLabel({ title: text || plannerCopy.subtasks }) }),
 	templates: plannerCopy.templateLibrary, saveTemplate: plannerCopy.saveTemplate,
-	submit: copy.add, update: copy.update, saving: plannerCopy.saving, saved: '保存しました', failed: '保存できませんでした',
+	submit: copy.add, update: copy.update, saving: plannerCopy.saving, saved: pageCopy.saved, failed: pageCopy.couldNotSave,
 }));
 
 function patchTodoDraft(patch: Partial<Pick<HataskTodoComposerDraft, 'due' | 'time' | 'folder' | 'priority' | 'recurrence' | 'comment'>>): void {
@@ -3185,7 +3187,7 @@ const plannerTodoFilters=computed<HataskPlannerFilter[]>(()=>[
 const plannerTodoLabels=computed<HataskTodoLabels>(()=>({
 		todo:plannerCopy.todo,viewSelector:plannerCopy.organizeTodo,views:{today:plannerCopy.todoToday,upcoming:plannerCopy.todoUpcoming,overdue:plannerCopy.todoOverdue,priority:plannerCopy.todoPriority,all:plannerCopy.todoAll,completed:plannerCopy.todoCompleted,templates:plannerCopy.todoTemplates},
 	// 旗鯖fork(2026-11-21 利用者の指摘): 検索欄の例が「新しいタスクを追加...」（追加の欄の文言）になっていた
-	search: plannerCopy.search, searchPlaceholder: 'ToDoを検索', addTask: plannerCopy.add, filters: plannerCopy.filter, loading: plannerCopy.loading, empty: copy.noTasks,
+	search: plannerCopy.search, searchPlaceholder: pageCopy.searchTodos, addTask: plannerCopy.add, filters: plannerCopy.filter, loading: plannerCopy.loading, empty: copy.noTasks,
 	readOnly: plannerStorageDetail.value || plannerCopy.readOnly,
 	priorities:{none:plannerCopy.priorityNone,low:plannerCopy.priorityLow,medium:plannerCopy.priorityMedium,high:plannerCopy.priorityHigh},
 		completeTask:title=>plannerCopyx.completeTaskLabel({title}),reopenTask:title=>plannerCopyx.reopenTaskLabel({title}),editTask:title=>plannerCopyx.editTaskLabel({title}),
@@ -4066,8 +4068,8 @@ const akatsukiTools = computed(() => [
 	...tabs.value.filter(tab => tab.id !== 'home').map(tab => ({ id: tab.id, label: tab.label, icon: tab.icon })),
 	...homeApps.value.filter(app => !props.embedded || app.id !== 'hatasettings').map(app => ({ id: app.id, label: app.label, icon: app.icon })),
 	{ id: 'settings', label: copy.hataskSettings, icon: 'ti ti-palette' },
-	...(canUseMascot.value ? [{ id: 'mascot', label: 'マスコット', icon: 'ti ti-mood-smile' }] : []),
-	...(!props.embedded ? [{ id: 'games', label: 'ゲーム', icon: 'ti ti-device-gamepad-2' }] : []),
+	...(canUseMascot.value ? [{ id: 'mascot', label: pageCopy.mascot, icon: 'ti ti-mood-smile' }] : []),
+	...(!props.embedded ? [{ id: 'games', label: pageCopy.games, icon: 'ti ti-device-gamepad-2' }] : []),
 ]);
 const akatsukiFeedbackNotifications = computed(() => canAccessHataFeed.value && settings.value.showFeedbackNotif !== false
 	? [...hfNotifs.value].sort((a, b) => Number(a.isRead) - Number(b.isRead)).slice(0, 3) : []);
@@ -4198,7 +4200,7 @@ const newHomeActions: HataskNewHomeActions = {
 		try {
 			applyFlowerState(await pourHataskFlower('self'));
 		} catch (error) {
-			os.toast('水やりできませんでした。花しずくとおはなの状態を確認してください。');
+			os.toast(pageCopy.waterFailed);
 			throw error;
 		}
 	},
@@ -4209,7 +4211,7 @@ const newHomeActions: HataskNewHomeActions = {
 			navigateAkatsuki('recipe');
 			await nextTick();
 			await nextTick();
-			try { await recipeView.value?.openById(id); } catch { os.toast('レシピを開けませんでした。'); }
+			try { await recipeView.value?.openById(id); } catch { os.toast(pageCopy.couldNotOpenRecipe); }
 		})();
 	},
 };
@@ -4225,7 +4227,7 @@ async function saveAkatsukiFavorites(favorites: HataskAkatsukiFavoriteId[]): Pro
 		await registrySet('settings', { ...settings.value, ...patch });
 		settings.value = { ...settings.value, ...patch };
 	} catch {
-		akatsukiFavoritesError.value = 'お気に入りを保存できませんでした。もう一度お試しください。';
+		akatsukiFavoritesError.value = pageCopy.couldNotSaveFavorites;
 	} finally {
 		akatsukiFavoritesSaving.value = false;
 	}
@@ -4781,7 +4783,7 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatask', {
 			} else throw new Error('unavailable');
 		} catch {
 			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- The active pane can change across the awaited record lookup.
-			if (props.paneActive) await dialogs.alert({ type: 'error', text: 'この記録は見つからないか、表示できません。' });
+			if (props.paneActive) await dialogs.alert({ type: 'error', text: pageCopy.recordUnavailable });
 			onClosed?.();
 		}
 	},

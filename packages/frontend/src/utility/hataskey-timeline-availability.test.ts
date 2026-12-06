@@ -92,6 +92,7 @@ function deck(concrnt = false) {
 				genId: () => String(nextId++), externalReady: ref(true), concrntReady: ref(concrnt),
 				COLUMN_META: new Proxy({}, { get: (_target, key) => ({ title: String(key) }) }),
 				copy: { addColumn: 'add' }, os: { select },
+				i18n: { ts: { _hata: { _concrnt: { ctlLabel: 'CTL（コンカレント）' } } } },
 			});
 	return { ...state, profile, saved, select };
 }

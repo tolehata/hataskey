@@ -11,6 +11,9 @@ import { getHataskFlowerState } from '@/utility/hatask-flower-v2.js';
 import type { HataskPlannerTodo } from '@/utility/hatask-planner-storage.js';
 import type { HataskEventOccurrence } from '@/utility/hatask-planner-recurrence.js';
 import type { HatadyActivity } from '@/utility/hatady-media.js';
+import { i18n } from '@/i18n.js';
+const homeDataCopy = i18n.ts._hata._hatask._goesHomeData;
+const homeDataCopyX = i18n.tsx._hata._hatask._goesHomeData;
 
 export type HatagoesHomeCardId = 'schedule' | 'todo' | 'flower' | 'mood' | 'meal' | 'reading' | 'issues' | 'community' | 'roadmap';
 export type HatagoesHomeRow = { id: string; title: string; detail?: string; path: string; priority?: HataskPlannerTodo['priority']; due?: string; author?: string | null; currentPage?: number; totalPages?: number | null; progress?: number | null; coverColorIndex?: number | null; status?: string; category?: string; agreementsCount?: number; commentsCount?: number };
@@ -22,8 +25,8 @@ export const HATAGOES_HOME_PATHS: Record<HatagoesHomeCardId, string> = {
 };
 
 const scope = ['client', 'hatask'];
-const issueStatusLabel: Record<string, string> = { open: '受付中', planned: '対応予定', inProgress: '対応中', nextFixConfirmed: '次回修正確定', nextFixPlanned: '次回修正予定', monitoring: '修正監視中', resolved: '解決済み', wontfix: '対応見送り', unknown: '確認中', closed: '終了' };
-const issueCategoryLabel: Record<string, string> = { bug: '不具合', improvement: '改善', unresolved: '質問', featureRequest: '要望', adoptionRequest: '採用依頼', security: 'セキュリティ', betaFeature: 'ベータ機能', other: 'その他' };
+const issueStatusLabel: Record<string, string> = { open: homeDataCopy.statusOpen, planned: homeDataCopy.planned, inProgress: homeDataCopy.progress, nextFixConfirmed: homeDataCopy.nextFixConfirmed, nextFixPlanned: homeDataCopy.nextFixPlanned, monitoring: homeDataCopy.monitoring, resolved: homeDataCopy.resolved, wontfix: homeDataCopy.wontfix, unknown: homeDataCopy.checking, closed: homeDataCopy.closed };
+const issueCategoryLabel: Record<string, string> = { bug: homeDataCopy.bug, improvement: homeDataCopy.improvement, unresolved: homeDataCopy.question, featureRequest: homeDataCopy.featureRequest, adoptionRequest: homeDataCopy.adoptionRequest, security: homeDataCopy.security, betaFeature: homeDataCopy.betaFeature, other: homeDataCopy.other };
 type PlannerCollection = { exists: boolean; value?: unknown };
 type PlannerSnapshot = { collections: { events: PlannerCollection; todos: PlannerCollection } };
 type HomeIssuesResponse = Endpoints['hata/hatagoes/home/issues']['res'];
@@ -63,7 +66,7 @@ function eventView(event: HataskEventOccurrence): HatagoesHomeEvent {
 }
 
 function scheduleDetail(event: HatagoesHomeEvent, today: string): string {
-	return `${event.date === today ? '今日' : event.date}${event.allDay || !event.timeStart ? ' · 終日' : ` · ${event.timeStart}${event.timeEnd ? `–${event.timeEnd}` : ''}`}`;
+	return `${event.date === today ? homeDataCopy.today : event.date}${event.allDay || !event.timeStart ? homeDataCopy.allDaySuffix : ` · ${event.timeStart}${event.timeEnd ? `–${event.timeEnd}` : ''}`}`;
 }
 
 export function buildHatagoesPlannerHome(eventRows: unknown[], todoRows: unknown[], now = new Date()): { schedule: HatagoesHomeData; todo: HatagoesHomeData } {
@@ -83,7 +86,7 @@ export function buildHatagoesPlannerHome(eventRows: unknown[], todoRows: unknown
 		.sort((a, b) => (priority[a.priority] ?? 3) - (priority[b.priority] ?? 3) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.position - b.position);
 	const todo = activeTodos.slice(0, 4).map(item => ({
 		id: item.id, title: item.text, priority: item.priority, due: item.due,
-		detail: item.due ? item.due < today ? `期限切れ · ${item.due}` : item.due === today ? '今日まで' : `${item.due} まで` : undefined,
+		detail: item.due ? item.due < today ? homeDataCopyX.overdue({ due: item.due }) : item.due === today ? homeDataCopy.dueToday : homeDataCopyX.dueBy({ due: item.due }) : undefined,
 		path: `/hatask?tab=todo&hgKind=todo&hgId=${encodeURIComponent(item.id)}`,
 	}));
 	return { schedule: { rows: schedule, total: upcoming.length + (currentEvent ? 1 : 0), currentEvent, nextEvent: upcoming[0] }, todo: { rows: todo, total: activeTodos.length } };
@@ -116,7 +119,7 @@ export async function loadHatagoesJournal(kind: 'mood' | 'meal', now = new Date(
 	const todayEntries = entries.filter(entry => entry.date === toLocalDateKey(now));
 	const displayRows = entries.slice(0, 3).map(entry => ({
 		id: entry.id,
-		title: kind === 'mood' ? `${entry.emoji ?? '●'} ${entry.note?.trim() || 'きもちの記録'}` : `${entry.emoji ?? '●'} ${entry.note?.trim() || '食事の記録'}`,
+		title: kind === 'mood' ? `${entry.emoji ?? '●'} ${entry.note?.trim() || homeDataCopy.moodRecord}` : `${entry.emoji ?? '●'} ${entry.note?.trim() || homeDataCopy.mealRecord}`,
 		detail: `${entry.date} ${entry.time}`,
 		path: `${HATAGOES_HOME_PATHS[kind]}&hgKind=${kind}&hgId=${encodeURIComponent(entry.id)}`,
 	}));
@@ -134,12 +137,12 @@ export async function loadHatagoesReading(): Promise<HatagoesHomeData> {
 export async function loadHatagoesIssues(): Promise<HatagoesHomeData> {
 	let result: HomeIssuesResponse;
 	try { result = await misskeyApi('hata/hatagoes/home/issues', {}); } catch (error) {
-		if ((error as { code?: string } | null)?.code === 'HATAFEED_ACCESS_DENIED') return { rows: [], unavailable: true, summary: 'HataFeed を利用できるアカウントで表示されます。' };
+		if ((error as { code?: string } | null)?.code === 'HATAFEED_ACCESS_DENIED') return { rows: [], unavailable: true, summary: homeDataCopy.hatafeedOnly };
 		throw error;
 	}
 	const selected = issueRows(result.issues);
 	return {
-		summary: result.source === 'mine' ? 'あなたのイシュー' : '新しいイシュー', source: result.source,
+		summary: result.source === 'mine' ? homeDataCopy.issues : homeDataCopy.newIssues, source: result.source,
 		rows: selected.map(issue => ({
 			id: issue.id, title: issue.title, status: issue.status, category: issue.category, agreementsCount: issue.agreementsCount, commentsCount: issue.commentsCount,
 			detail: [`#${issue.number ?? '—'}`, issue.status ? issueStatusLabel[issue.status] ?? issue.status : null, issue.category ? issueCategoryLabel[issue.category] ?? issue.category : null].filter(Boolean).join(' · '), path: `/hatafeed/${encodeURIComponent(issue.id)}`,
@@ -168,7 +171,7 @@ export async function loadHatagoesCommunity(): Promise<HatagoesHomeData> {
 		const owner = activity.user?.name || activity.user?.username;
 		const title = activity.study?.title ?? activity.media?.work?.title ?? activity.media?.session.workSnapshot?.title;
 		const date = new Date(activity.occurredAt);
-		return { id: activity.id, title: typeof title === 'string' && title.trim() ? title : '記録', detail: [owner, Number.isFinite(date.getTime()) ? date.toLocaleDateString('ja-JP') : null].filter(Boolean).join(' · '), path: `/hatady?tab=records&hgKind=${kind}&hgId=${encodeURIComponent(targetId)}` };
+		return { id: activity.id, title: typeof title === 'string' && title.trim() ? title : homeDataCopy.record, detail: [owner, Number.isFinite(date.getTime()) ? date.toLocaleDateString('ja-JP') : null].filter(Boolean).join(' · '), path: `/hatady?tab=records&hgKind=${kind}&hgId=${encodeURIComponent(targetId)}` };
 	}) };
 }
 
@@ -182,7 +185,7 @@ export async function loadHatagoesRoadmap(): Promise<HatagoesHomeData> {
 		return { rows: issues
 			.map(issue => ({ id: issue.id, title: issue.title, status: issue.status, detail: [`#${issue.number ?? '—'}`, issue.status ? issueStatusLabel[issue.status] ?? issue.status : null].filter(Boolean).join(' · '), path: `/hatafeed/${encodeURIComponent(issue.id)}` })) };
 	} catch (error) {
-		if ((error as { code?: string } | null)?.code === 'HATAFEED_ACCESS_DENIED') return { rows: [], unavailable: true, summary: 'HataFeed を利用できるアカウントで表示されます。' };
+		if ((error as { code?: string } | null)?.code === 'HATAFEED_ACCESS_DENIED') return { rows: [], unavailable: true, summary: homeDataCopy.hatafeedOnly };
 		throw error;
 	}
 }

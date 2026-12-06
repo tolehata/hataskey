@@ -2,27 +2,27 @@
 <template>
 <section v-if="allowed" ref="reviewEl" class="review-page" :data-theme="theme" :data-mode="mode" :data-detail-open="detailOpen" :aria-labelledby="`${uid}-title`">
 	<header class="review-heading">
-		<div><div class="review-eyebrow"><i class="ti ti-shield-check" aria-hidden="true"></i>運営用<span>{{ $i?.isAdmin ? '管理者' : 'モデレーター' }}</span></div><h1 :id="`${uid}-title`">記録確認</h1></div>
-		<span class="scope-label"><i class="ti ti-lock-access" aria-hidden="true"></i>非公開・指定メンバー限定を含む</span>
+		<div><div class="review-eyebrow"><i class="ti ti-shield-check" aria-hidden="true"></i>{{ reviewCopy.moderation }}<span>{{ $i?.isAdmin ? reviewCopy.administrator : reviewCopy.moderator }}</span></div><h1 :id="`${uid}-title`">{{ reviewCopy.title }}</h1></div>
+		<span class="scope-label"><i class="ti ti-lock-access" aria-hidden="true"></i>{{ reviewCopy.includesPrivate }}</span>
 	</header>
 	<div class="review-workspace">
 		<div class="review-list-area">
-			<section class="review-filters" aria-label="記録の絞り込み">
-				<div class="review-search-row"><label class="review-search"><i class="ti ti-search" aria-hidden="true"></i><span class="sr-only">記録の内容を検索</span><input v-model="query" type="search" maxlength="200" placeholder="内容・ユーザー・記録IDで検索"></label><button class="review-icon" type="button" :aria-expanded="filtersOpen" :aria-controls="`${uid}-filters`" aria-label="絞り込み条件" title="絞り込み条件" @click="filtersOpen = !filtersOpen"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i><span v-if="extraFilterCount" class="filter-dot">{{ extraFilterCount }}</span></button></div>
-				<div class="kind-filters" role="group" aria-label="記録の種類"><button v-for="item in kinds" :key="item.id" class="kind-filter" type="button" :aria-pressed="kind === item.id" @click="kind = item.id"><i v-if="item.icon" :class="`ti ${item.icon}`" aria-hidden="true"></i>{{ item.label }}<span v-if="counts">{{ item.id === 'all' ? sum(counts.kinds) : counts.kinds[item.id] ?? 0 }}</span></button></div>
+			<section class="review-filters" :aria-label="reviewCopy.filterRecords">
+				<div class="review-search-row"><label class="review-search"><i class="ti ti-search" aria-hidden="true"></i><span class="sr-only">{{ reviewCopy.searchRecordContents }}</span><input v-model="query" type="search" maxlength="200" :placeholder="reviewCopy.searchPlaceholder"></label><button class="review-icon" type="button" :aria-expanded="filtersOpen" :aria-controls="`${uid}-filters`" :aria-label="reviewCopy.filters" :title="reviewCopy.filters" @click="filtersOpen = !filtersOpen"><i class="ti ti-adjustments-horizontal" aria-hidden="true"></i><span v-if="extraFilterCount" class="filter-dot">{{ extraFilterCount }}</span></button></div>
+				<div class="kind-filters" role="group" :aria-label="reviewCopy.recordType"><button v-for="item in kinds" :key="item.id" class="kind-filter" type="button" :aria-pressed="kind === item.id" @click="kind = item.id"><i v-if="item.icon" :class="`ti ${item.icon}`" aria-hidden="true"></i>{{ item.label }}<span v-if="counts">{{ item.id === 'all' ? sum(counts.kinds) : counts.kinds[item.id] ?? 0 }}</span></button></div>
 				<div v-if="filtersOpen" :id="`${uid}-filters`" class="extra-filters">
-					<div class="owner-filter"><span>ユーザー</span><button class="review-button" type="button" @click="selectOwner">{{ owner ? userName(owner) : '全ユーザー' }}</button><button v-if="owner" class="review-text-button" type="button" @click="owner = null">指定を解除</button></div>
-					<label>公開範囲<select v-model="visibility"><option value="all">すべての公開範囲</option><option v-for="item in visibilities" :key="item.id" :value="item.id">{{ item.label }}</option></select></label>
-					<label>記録の日付・開始<input v-model="dateFrom" type="date" :max="dateTo || undefined"></label><label>終了<input v-model="dateTo" type="date" :min="dateFrom || undefined"></label>
-					<p v-if="invalidPeriod" class="period-error" role="alert">終了日は開始日以降にしてください。</p><button class="review-text-button" type="button" @click="resetFilters">条件をリセット</button>
+					<div class="owner-filter"><span>{{ reviewCopy.user }}</span><button class="review-button" type="button" @click="selectOwner">{{ owner ? userName(owner) : reviewCopy.allUsers }}</button><button v-if="owner" class="review-text-button" type="button" @click="owner = null">{{ reviewCopy.clearOwner }}</button></div>
+					<label>{{ reviewCopy.visibility }}<select v-model="visibility"><option value="all">{{ reviewCopy.allVisibilities }}</option><option v-for="item in visibilities" :key="item.id" :value="item.id">{{ item.label }}</option></select></label>
+					<label>{{ reviewCopy.dateFrom }}<input v-model="dateFrom" type="date" :max="dateTo || undefined"></label><label>{{ reviewCopy.dateTo }}<input v-model="dateTo" type="date" :min="dateFrom || undefined"></label>
+					<p v-if="invalidPeriod" class="period-error" role="alert">{{ reviewCopy.invalidPeriod }}</p><button class="review-text-button" type="button" @click="resetFilters">{{ reviewCopy.resetFilters }}</button>
 				</div>
 			</section>
-			<div class="status-tabs" role="group" aria-label="確認状態"><button v-for="item in allStatuses" :key="item.id" type="button" :aria-pressed="state === item.id" @click="state = item.id">{{ item.label }}<span v-if="counts">{{ item.id === 'all' ? sum(counts.states) : counts.states[item.id] ?? 0 }}</span></button></div>
-			<div class="list-caption"><span role="status" aria-live="polite">{{ counts ? `${counts.total}件の記録` : '記録一覧' }}</span><label><span class="sr-only">並び順</span><select v-model="sort"><option value="newest">記録日が新しい順</option><option value="oldest">記録日が古い順</option></select></label></div>
-			<div v-if="loading && !rows.length" class="review-state" role="status" aria-busy="true"><i class="ti ti-hourglass" aria-hidden="true"></i><h2>記録を読み込んでいます</h2></div>
-			<div v-else-if="error && !rows.length" class="review-state" role="alert"><i class="ti ti-cloud-off" aria-hidden="true"></i><h2>{{ error }}</h2><button type="button" class="review-button" @click="loadList()">もう一度読み込む</button></div>
-			<div v-else-if="!rows.length" class="review-state"><i class="ti ti-search" aria-hidden="true"></i><h2>条件に合う記録がありません</h2><p>キーワードや絞り込み条件を変えてみてください。</p><button type="button" class="review-button" @click="resetFilters">条件をリセット</button></div>
-			<div v-else class="record-list" aria-label="すべての記録" :aria-busy="loading">
+			<div class="status-tabs" role="group" :aria-label="reviewCopy.reviewStatus"><button v-for="item in allStatuses" :key="item.id" type="button" :aria-pressed="state === item.id" @click="state = item.id">{{ item.label }}<span v-if="counts">{{ item.id === 'all' ? sum(counts.states) : counts.states[item.id] ?? 0 }}</span></button></div>
+			<div class="list-caption"><span role="status" aria-live="polite">{{ counts ? reviewCopyX.recordCount({ total: counts.total }) : reviewCopy.recordList }}</span><label><span class="sr-only">{{ reviewCopy.sortOrder }}</span><select v-model="sort"><option value="newest">{{ reviewCopy.sortNewest }}</option><option value="oldest">{{ reviewCopy.sortOldest }}</option></select></label></div>
+			<div v-if="loading && !rows.length" class="review-state" role="status" aria-busy="true"><i class="ti ti-hourglass" aria-hidden="true"></i><h2>{{ reviewCopy.loadingRecords }}</h2></div>
+			<div v-else-if="error && !rows.length" class="review-state" role="alert"><i class="ti ti-cloud-off" aria-hidden="true"></i><h2>{{ error }}</h2><button type="button" class="review-button" @click="loadList()">{{ reviewCopy.loadAgain }}</button></div>
+			<div v-else-if="!rows.length" class="review-state"><i class="ti ti-search" aria-hidden="true"></i><h2>{{ reviewCopy.noMatches }}</h2><p>{{ reviewCopy.noMatchesHint }}</p><button type="button" class="review-button" @click="resetFilters">{{ reviewCopy.resetFilters }}</button></div>
+			<div v-else class="record-list" :aria-label="reviewCopy.allRecords" :aria-busy="loading">
 				<div v-for="group in groups" :key="group.date" class="record-date-group">
 					<h2>{{ dateLabel(group.date) }}</h2><button v-for="record in group.rows" :key="record.id" type="button" class="record-row" :data-record="record.id" :data-selected="selectedId === record.id" :aria-pressed="selectedId === record.id" @click="openRecord(record.id)">
 						<div class="record-type" :data-kind="record.kind"><i :class="`ti ${kindInfo(record.kind).icon}`" aria-hidden="true"></i></div>
@@ -31,29 +31,29 @@
 				</div>
 			</div>
 			<p v-if="error && rows.length" role="alert" class="review-note">{{ error }}</p>
-			<div v-if="nextCursor" class="list-end"><button type="button" class="review-button" :disabled="loading" @click="loadList(true)">{{ loading ? '読み込み中…' : '続きを読み込む' }}</button></div><p v-else-if="rows.length && !loading" class="list-end">{{ rows.length }}件すべてを表示しています</p>
+			<div v-if="nextCursor" class="list-end"><button type="button" class="review-button" :disabled="loading" @click="loadList(true)">{{ loading ? reviewCopy.loading : reviewCopy.loadMore }}</button></div><p v-else-if="rows.length && !loading" class="list-end">{{ reviewCopyX.showingAll({ rowsCount: rows.length }) }}</p>
 		</div>
 		<section v-if="selectedId" class="record-detail" :aria-labelledby="`${uid}-detail`" :aria-busy="detailLoading">
-			<div class="detail-top"><button type="button" class="review-text-button detail-back" @click="closeDetail"><i class="ti ti-arrow-left" aria-hidden="true"></i>一覧へ</button><span class="detail-label">記録の詳細</span><span v-if="selected" class="review-status" :data-state="selected.state">{{ statusInfo(selected.state).label }}</span></div>
-			<h2 v-if="detailLoading" :id="`${uid}-detail`" ref="detailHeading" tabindex="-1" role="status">記録を読み込んでいます</h2>
+			<div class="detail-top"><button type="button" class="review-text-button detail-back" @click="closeDetail"><i class="ti ti-arrow-left" aria-hidden="true"></i>{{ reviewCopy.backList }}</button><span class="detail-label">{{ reviewCopy.recordDetails }}</span><span v-if="selected" class="review-status" :data-state="selected.state">{{ statusInfo(selected.state).label }}</span></div>
+			<h2 v-if="detailLoading" :id="`${uid}-detail`" ref="detailHeading" tabindex="-1" role="status">{{ reviewCopy.loadingRecords }}</h2>
 			<template v-else-if="selected && detail">
-				<div class="detail-author"><MkAvatar class="person-avatar" :user="selected.user" :link="false"/><div><strong>{{ userName(selected.user) }}</strong><span>@{{ selected.user.username }}</span></div><button type="button" class="review-icon" aria-label="このユーザーの記録で絞り込む" title="このユーザーの記録" @click="filterUser(selected.user)"><i class="ti ti-user-search" aria-hidden="true"></i></button></div>
+				<div class="detail-author"><MkAvatar class="person-avatar" :user="selected.user" :link="false"/><div><strong>{{ userName(selected.user) }}</strong><span>@{{ selected.user.username }}</span></div><button type="button" class="review-icon" :aria-label="reviewCopy.filterByUser" :title="reviewCopy.usersRecords" @click="filterUser(selected.user)"><i class="ti ti-user-search" aria-hidden="true"></i></button></div>
 				<div class="detail-metadata"><span><i :class="`ti ${kindInfo(selected.kind).icon}`" aria-hidden="true"></i>{{ kindInfo(selected.kind).label }}</span><span><i :class="`ti ${visibilityInfo(selected.visibility).icon}`" aria-hidden="true"></i>{{ visibilityInfo(selected.visibility).label }}</span></div>
-				<h2 :id="`${uid}-detail`" ref="detailHeading" tabindex="-1">{{ selected.title }}</h2><p class="detail-date">{{ selected.dateFallback ? '保存の日付' : '記録の日付' }} {{ dateLabel(selected.date) }} {{ selected.time }}</p>
+				<h2 :id="`${uid}-detail`" ref="detailHeading" tabindex="-1">{{ selected.title }}</h2><p class="detail-date">{{ selected.dateFallback ? reviewCopy.savedDate : reviewCopy.recordDate }} {{ dateLabel(selected.date) }} {{ selected.time }}</p>
 				<p v-if="selected.body" class="detail-body">{{ selected.body }}</p>
-				<p v-if="detail.audience.length" class="detail-body">指定メンバー：{{ detail.audience.map(userName).join('、') }}</p>
+				<p v-if="detail.audience.length" class="detail-body">{{ reviewCopyX.audience({ p: detail.audience.map(userName).join('、') }) }}</p>
 				<dl class="detail-fields"><div v-for="(field, index) in detail.fields" :key="index"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div></dl>
-				<details class="record-identifier"><summary>記録ID</summary><code>{{ selected.id }}</code></details>
-				<div class="review-actions"><h3>確認状態</h3><p v-if="selected.stale" class="review-note">前回の確認後に内容が変わっています。</p><div class="review-state-controls" role="group" aria-label="この記録の確認状態"><button v-for="item in statuses" :key="item.id" type="button" :data-set-state="item.id" :aria-pressed="selected.state === item.id" :disabled="saving" @click="setState(item.id)"><i :class="`ti ${item.icon}`" aria-hidden="true"></i>{{ item.label }}</button></div><p v-if="selected.reviewer && selected.reviewedAt" class="review-note">{{ userName(selected.reviewer) }} · {{ new Date(selected.reviewedAt).toLocaleString() }}</p></div>
+				<details class="record-identifier"><summary>{{ reviewCopy.recordId }}</summary><code>{{ selected.id }}</code></details>
+				<div class="review-actions"><h3>{{ reviewCopy.reviewStatus }}</h3><p v-if="selected.stale" class="review-note">{{ reviewCopy.staleNote }}</p><div class="review-state-controls" role="group" :aria-label="reviewCopy.recordState"><button v-for="item in statuses" :key="item.id" type="button" :data-set-state="item.id" :aria-pressed="selected.state === item.id" :disabled="saving" @click="setState(item.id)"><i :class="`ti ${item.icon}`" aria-hidden="true"></i>{{ item.label }}</button></div><p v-if="selected.reviewer && selected.reviewedAt" class="review-note">{{ userName(selected.reviewer) }} · {{ new Date(selected.reviewedAt).toLocaleString() }}</p></div>
 				<RecordModerationActions :target="{ product: 'hatask', targetType: 'record', targetId: selected.id }" :busy="saving" :mode="mode" @completed="onModerated"/>
 			</template>
-			<div v-else class="review-state"><h2 :id="`${uid}-detail`" ref="detailHeading" tabindex="-1">記録を表示できません</h2><button class="review-button" type="button" @click="openRecord(selectedId)">もう一度読み込む</button></div>
+			<div v-else class="review-state"><h2 :id="`${uid}-detail`" ref="detailHeading" tabindex="-1">{{ reviewCopy.cannotShow }}</h2><button class="review-button" type="button" @click="openRecord(selectedId)">{{ reviewCopy.loadAgain }}</button></div>
 			<p v-if="detailError" role="alert" class="review-note">{{ detailError }}</p><p v-if="notice" role="status" class="review-note">{{ notice }}</p>
 		</section>
-		<div v-else class="detail-placeholder"><i class="ti ti-file-search" aria-hidden="true"></i><p>記録を選ぶと、内容を詳しく確認できます。</p></div>
+		<div v-else class="detail-placeholder"><i class="ti ti-file-search" aria-hidden="true"></i><p>{{ reviewCopy.selectHint }}</p></div>
 	</div>
 </section>
-<p v-else-if="revoked" role="alert">記録確認の権限がありません。</p>
+<p v-else-if="revoked" role="alert">{{ reviewCopy.noPermission }}</p>
 </template>
 
 <script setup lang="ts">
@@ -64,6 +64,10 @@ import { $i } from '@/i.js';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import MkAvatar from '@/components/global/MkAvatar.vue';
 import RecordModerationActions from '@/components/RecordModerationActions.vue';
+import { i18n } from '@/i18n.js';
+import { versatileLang } from '@/utility/intl-const.js';
+const reviewCopy = i18n.ts._hata._hatask._recordReview;
+const reviewCopyX = i18n.tsx._hata._hatask._recordReview;
 
 type Page = Endpoints['admin/hatask/records/list']['res'];
 type Detail = Endpoints['admin/hatask/records/show']['res'];
@@ -75,15 +79,16 @@ const uid = useId(), reviewEl = ref<HTMLElement>(), detailHeading = ref<HTMLElem
 const { selectUser } = useHataGoesPickers();
 const revoked = ref(false);
 const allowed = computed(() => !revoked.value && !!$i && ($i.isAdmin || $i.isModerator));
-const kinds = [{ id: 'all', label: 'すべて', icon: '' }, { id: 'event', label: '予定', icon: 'ti-calendar-event' }, { id: 'todo', label: 'ToDo', icon: 'ti-checkbox' }, { id: 'mood', label: 'きもち', icon: 'ti-mood-smile' }, { id: 'meal', label: 'ごはん', icon: 'ti-soup' }, { id: 'flower', label: 'おはな', icon: 'ti-flower' }] as const;
-const statuses = [{ id: 'unread', label: '未確認', icon: 'ti-circle-dashed' }, { id: 'flagged', label: '要確認', icon: 'ti-flag' }, { id: 'reviewed', label: '確認済み', icon: 'ti-circle-check' }] as const;
-const allStatuses = [{ id: 'all', label: 'すべて' }, ...statuses] as const;
-const visibilities = [{ id: 'private', label: '非公開', icon: 'ti-lock' }, { id: 'specified', label: '指定メンバー', icon: 'ti-users' }, { id: 'public', label: '公開', icon: 'ti-world' }, { id: 'followers', label: 'フォロワー', icon: 'ti-user-check' }] as const;
+const kinds = [{ id: 'all', label: reviewCopy.all, icon: '' }, { id: 'event', label: reviewCopy.events, icon: 'ti-calendar-event' }, { id: 'todo', label: 'ToDo', icon: 'ti-checkbox' }, { id: 'mood', label: reviewCopy.mood, icon: 'ti-mood-smile' }, { id: 'meal', label: reviewCopy.meals, icon: 'ti-soup' }, { id: 'flower', label: reviewCopy.flowers, icon: 'ti-flower' }] as const;
+const statuses = [{ id: 'unread', label: reviewCopy.unreviewed, icon: 'ti-circle-dashed' }, { id: 'flagged', label: reviewCopy.needsReview, icon: 'ti-flag' }, { id: 'reviewed', label: reviewCopy.reviewed, icon: 'ti-circle-check' }] as const;
+const allStatuses = [{ id: 'all', label: reviewCopy.all }, ...statuses] as const;
+const visibilities = [{ id: 'private', label: reviewCopy.private, icon: 'ti-lock' }, { id: 'specified', label: reviewCopy.selectedMembers, icon: 'ti-users' }, { id: 'public', label: reviewCopy.public, icon: 'ti-world' }, { id: 'followers', label: reviewCopy.followers, icon: 'ti-user-check' }] as const;
 const kindInfo = (id: Item['kind']) => kinds.find(item => item.id === id)!;
 const statusInfo = (id: State) => statuses.find(item => item.id === id)!;
 const visibilityInfo = (id: Item['visibility']) => visibilities.find(item => item.id === id)!;
 const userName = (user: entities.UserLite) => user.name || user.username;
-const dateLabel = (date: string) => `${date.slice(0, 4)}年${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`;
+const dateFormat = new Intl.DateTimeFormat(versatileLang, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
+const dateLabel = (date: string) => dateFormat.format(new Date(`${date.slice(0, 10)}T00:00:00Z`));
 const sum = (values: object) => Object.values(values).reduce((total: number, value: number) => total + value, 0);
 const query = ref(''), kind = ref<NonNullable<Options['kind']>>('all'), state = ref<NonNullable<Options['state']>>('all'), visibility = ref<NonNullable<Options['visibility']>>('all');
 const owner = ref<entities.UserLite | null>(null), dateFrom = ref(''), dateTo = ref(''), sort = ref<'newest' | 'oldest'>('newest');
@@ -127,7 +132,7 @@ async function loadList(more = false) {
 		rows.value = more ? [...rows.value, ...page.items.filter(item => !rows.value.some(row => row.id === item.id))] : page.items;
 		counts.value = page; nextCursor.value = page.nextCursor;
 		if (!selectedId.value && rows.value[0]) void openRecord(rows.value[0].id, false);
-	} catch (err) { if (request === listRequest && valid(account) && !accessDenied(err)) error.value = '記録を読み込めませんでした'; } finally { if (request === listRequest && valid(account)) loading.value = false; }
+	} catch (err) { if (request === listRequest && valid(account) && !accessDenied(err)) error.value = reviewCopy.couldNotLoadRecords; } finally { if (request === listRequest && valid(account)) loading.value = false; }
 }
 
 async function openRecord(id: string, reveal = true) {
@@ -139,7 +144,7 @@ async function openRecord(id: string, reveal = true) {
 		const result = await misskeyApi('admin/hatask/records/show', { id });
 		if (request !== detailRequest || !valid(account)) return;
 		detail.value = result;
-	} catch (err) { if (request === detailRequest && valid(account) && !accessDenied(err)) detailError.value = '記録が削除されたか、読み込みに失敗しました。'; } finally {
+	} catch (err) { if (request === detailRequest && valid(account) && !accessDenied(err)) detailError.value = reviewCopy.detailFailed; } finally {
 		if (request === detailRequest && valid(account)) {
 			detailLoading.value = false;
 			if (reveal) { await nextTick(); detailHeading.value?.focus({ preventScroll: true }); if ((reviewEl.value?.clientWidth ?? 0) <= 800) reviewEl.value?.scrollIntoView({ block: 'start' }); }
@@ -174,15 +179,15 @@ async function setState(value: State) {
 	try {
 		const result = await misskeyApi('admin/hatask/records/review', { id: item.id, state: value, expectedRevision: item.revision, expectedContentVersion: item.contentVersion });
 		if (request !== saveRequest || !valid(account)) return;
-		if (opened === detailRequest) { detail.value = result; notice.value = result.item.stale ? '内容が変わったため、未確認に戻しました。' : `「${statusInfo(result.item.state).label}」にしました。`; }
+		if (opened === detailRequest) { detail.value = result; notice.value = result.item.stale ? reviewCopy.resetToUnread : reviewCopyX.setTo({ p: statusInfo(result.item.state).label }); }
 		await loadList();
 	} catch (err) {
 		if (request !== saveRequest || opened !== detailRequest || !valid(account)) return;
 		if (accessDenied(err)) return;
 		if ((err as { code?: string }).code === 'HATASK_REVIEW_CONFLICT') {
 			await openRecord(item.id, false);
-			if (request === saveRequest && selectedId.value === item.id && valid(account)) detailError.value = '内容や確認状態が更新されました。最新の内容を確認してから、もう一度選んでください。';
-		} else detailError.value = '確認状態を保存できませんでした。もう一度お試しください。';
+			if (request === saveRequest && selectedId.value === item.id && valid(account)) detailError.value = reviewCopy.conflict;
+		} else detailError.value = reviewCopy.saveFailed;
 	} finally { if (request === saveRequest && valid(account)) saving.value = false; }
 }
 

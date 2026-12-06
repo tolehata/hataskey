@@ -8,6 +8,8 @@
 
 import type { HataFeedCategory, HataFeedStatus } from '@/utility/hatafeed.js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
+import { i18n } from '@/i18n.js';
+const lookDataCopy = () => i18n.ts._hata._hatafeed._lookData;
 
 /** 進捗の段（受付→対応予定→対応中→解決）。0 は進捗に乗らない（見送り・用途不明・受付終了）。 */
 export const HATAFEED_STAGE: Record<HataFeedStatus, number> = {
@@ -16,10 +18,10 @@ export const HATAFEED_STAGE: Record<HataFeedStatus, number> = {
 
 /** 進捗の段の見出し（キャンバスの HF_STEPS）。 */
 export const HATAFEED_STEPS: readonly { label: string; icon: HataFeedIconName }[] = [
-	{ label: '受付', icon: 'inbox' },
-	{ label: '対応予定', icon: 'planned' },
-	{ label: '対応中', icon: 'progress' },
-	{ label: '解決', icon: 'done' },
+	{ get label() { return lookDataCopy().accepted; }, icon: 'inbox' },
+	{ get label() { return lookDataCopy().planned; }, icon: 'planned' },
+	{ get label() { return lookDataCopy().progress; }, icon: 'progress' },
+	{ get label() { return lookDataCopy().resolvedStage; }, icon: 'done' },
 ];
 
 export const HATAFEED_STATUS_ICON: Record<HataFeedStatus, HataFeedIconName> = {
@@ -42,9 +44,9 @@ export function hataFeedTone(status: HataFeedStatus): HataFeedTone {
 export type HataFeedStatusTab = 'all' | 'open' | 'planned' | 'inProgress' | 'resolved';
 
 export const HATAFEED_STATUS_TABS: readonly { id: HataFeedStatusTab; label: string; icon: HataFeedIconName; statuses: readonly HataFeedStatus[] }[] = [
-	{ id: 'all', label: 'すべて', icon: 'list', statuses: [] },
-	{ id: 'open', label: '受付中', icon: 'open', statuses: ['open'] },
-	{ id: 'planned', label: '対応予定', icon: 'planned', statuses: ['planned'] },
-	{ id: 'inProgress', label: '対応中', icon: 'progress', statuses: ['inProgress', 'nextFixConfirmed', 'nextFixPlanned', 'monitoring'] },
-	{ id: 'resolved', label: '解決済み', icon: 'done', statuses: ['resolved'] },
+	{ id: 'all', get label() { return lookDataCopy().all; }, icon: 'list', statuses: [] },
+	{ id: 'open', get label() { return lookDataCopy().open; }, icon: 'open', statuses: ['open'] },
+	{ id: 'planned', get label() { return lookDataCopy().planned; }, icon: 'planned', statuses: ['planned'] },
+	{ id: 'inProgress', get label() { return lookDataCopy().progress; }, icon: 'progress', statuses: ['inProgress', 'nextFixConfirmed', 'nextFixPlanned', 'monitoring'] },
+	{ id: 'resolved', get label() { return lookDataCopy().resolved; }, icon: 'done', statuses: ['resolved'] },
 ];

@@ -6,13 +6,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 表紙は今の Hatady の表紙（HyBookCover・HyMediaCover）を使う（利用者が選んだ表紙の色を守るため。ボードの淡い色は見本）。
 -->
 <template>
-<section aria-label="コレクション" class="hfl-rise" :class="$style.root" :data-layout="layout">
+<section :aria-label="collCopy.collection" class="hfl-rise" :class="$style.root" :data-layout="layout">
 	<div :class="$style.top">
 		<div v-if="active.length && !mobile" :class="$style.active"><span v-for="item in active" :key="item.key">{{ item.label }}<button type="button" class="hfl-press" :aria-label="item.clearLabel" @click="emit('clear', item.key)"><HatadyIcon name="close" :size="14" :stroke="2.2"/></button></span></div>
 		<p role="status" :class="$style.heading">{{ heading }}</p>
 	</div>
-	<div v-if="loading && !works.length && !error" :class="$style.loading"><HataAppLoading app="hatady" :size="32" :monochrome="dark" label="読み込み中"/></div>
-	<p v-if="error" role="alert" :class="$style.error">{{ error }}<button type="button" class="hfl-press" @click="emit('reload')">再読み込み</button></p>
+	<div v-if="loading && !works.length && !error" :class="$style.loading"><HataAppLoading app="hatady" :size="32" :monochrome="dark" :label="collCopy.loading"/></div>
+	<p v-if="error" role="alert" :class="$style.error">{{ error }}<button type="button" class="hfl-press" @click="emit('reload')">{{ collCopy.reload }}</button></p>
 	<div v-else-if="!loading && !works.length" role="status" :class="$style.empty"><HatadyIcon name="ghost" :size="46" :stroke="1.5"/><span lang="en" :class="$style.emptyEn">Nothing here yet</span><span>{{ emptyText }}</span></div>
 	<div :class="$style.grid" :data-kind="kind">
 		<article v-for="work in works" :key="work.id" :class="[$style.item, work.kind === 'work' ? $style.workItem : $style.mediaItem]" :data-span="work.kind === 'work' && kind === 'all'">
@@ -33,14 +33,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<HyMediaCover v-else :kind="mediaKind(work)" :title="work.title" :subtitle="work.creator" :width="coverWidth" :colorIndex="work.colorIndex"/>
 						<span v-for="(mark, index) in bookmarks(work)" :key="index" :class="$style.mark" :style="{ left: `${14 + index * 12}px`, background: mark }"></span>
 					</span>
-					<span v-if="work.raw.isFavorite" role="img" aria-label="お気に入り" title="お気に入り" :class="$style.fav"><HatadyIcon name="star" :size="18" fill/></span>
+					<span v-if="work.raw.isFavorite" role="img" :aria-label="collCopy.favorite" :title="collCopy.favorite" :class="$style.fav"><HatadyIcon name="star" :size="18" fill/></span>
 				</div>
 				<p v-if="!mobile" class="hfl-ell" :class="$style.genre">{{ genreLine(work) }}</p>
 				<h3 :class="$style.mediaTitle"><button type="button" :class="$style.stretch" @click="emit('open', work)">{{ work.title }}</button></h3>
 				<p v-if="!mobile" class="hfl-ell" :class="$style.creator">{{ work.creator }}</p>
 				<div :class="$style.mediaFoot"><span :class="$style.status" :data-strong="strong(work.status)">{{ statusName(work.kind, work.status) }}</span><span v-if="!mobile" :class="$style.extra">{{ extra(work) }}</span></div>
-				<span v-if="!mobile && progress(work) != null" role="img" :aria-label="`読み進めた割合 ${progress(work)}%`" :class="$style.progress"><span :style="{ width: `${progress(work)}%` }"></span></span>
-				<span v-if="!mobile && work.recommended" :class="$style.rec"><HatadyIcon name="thumbUp" :size="12" :stroke="2.2"/>おすすめ</span>
+				<span v-if="!mobile && progress(work) != null" role="img" :aria-label="collCopyX.readPercent({ p: progress(work) ?? 0 })" :class="$style.progress"><span :style="{ width: `${progress(work)}%` }"></span></span>
+				<span v-if="!mobile && work.recommended" :class="$style.rec"><HatadyIcon name="thumbUp" :size="12" :stroke="2.2"/>{{ collCopy.recommended }}</span>
 			</template>
 		</article>
 	</div>
@@ -58,6 +58,9 @@ import type { HatadyHomeWork } from '@/utility/hatady-home.js';
 import { HATADY_LOOK_VISIBILITY, hatadyLookStatusName } from '@/utility/hatady-look.js';
 import { HATADY_RECORD_TAGS, hatadyDuration } from '@/utility/hatady-ui.js';
 import { hyBookmarkColor } from '@/utility/hatady.js';
+import { i18n } from '@/i18n.js';
+const collCopy = i18n.ts._hata._hatady._lookCollection;
+const collCopyX = i18n.tsx._hata._hatady._lookCollection;
 
 export type HatadyLookCollectionFilter = 'status' | 'favorites' | 'recommended';
 
@@ -82,23 +85,23 @@ const mobile = computed(() => props.layout === 'mobile');
 const coverWidth = computed(() => mobile.value ? 92 : 112);
 const emit = defineEmits<{ open: [work: HatadyHomeWork]; clear: [filter: HatadyLookCollectionFilter]; reload: [] }>();
 
-const KIND_LABELS: Record<string, string> = { all: 'すべて', book: '本', movie: '映画', game: 'ゲーム', work: '作業' };
+const KIND_LABELS: Record<string, string> = { all: collCopy.all, book: collCopy.books, movie: collCopy.movies, game: collCopy.games, work: collCopy.work };
 const KIND_ICONS: Record<string, HatadyIconName> = { book: 'book', movie: 'movie', game: 'game', work: 'briefcase' };
-const EMPTY: Record<string, string> = { all: 'まだ作品・作業がありません', book: 'まだ本がありません。本を追加しましょう。', movie: '映画はまだありません', game: 'ゲームはまだありません', work: 'まだ作業がありません' };
+const EMPTY: Record<string, string> = { all: collCopy.noTitlesWorkYet, book: collCopy.noBooksYetLets, movie: collCopy.noMoviesYet, game: collCopy.noGamesYet, work: collCopy.noWorkYet };
 const statusName = hatadyLookStatusName;
 const active = computed(() => [
-	...(props.status ? [{ key: 'status' as const, label: `状態：${statusName(props.kind, props.status)}`, clearLabel: '状態の絞り込みを解除' }] : []),
-	...(props.favorites ? [{ key: 'favorites' as const, label: 'お気に入り', clearLabel: 'お気に入りの絞り込みを解除' }] : []),
-	...(props.recommended ? [{ key: 'recommended' as const, label: 'おすすめ', clearLabel: 'おすすめの絞り込みを解除' }] : []),
+	...(props.status ? [{ key: 'status' as const, label: collCopyX.statusWith({ p: statusName(props.kind, props.status) }), clearLabel: collCopy.clearStatusFilter }] : []),
+	...(props.favorites ? [{ key: 'favorites' as const, label: collCopy.favorite, clearLabel: collCopy.clearFavoritesFilter }] : []),
+	...(props.recommended ? [{ key: 'recommended' as const, label: collCopy.recommended, clearLabel: collCopy.clearRecommendedFilter }] : []),
 ]);
-const heading = computed(() => `${props.scopeLabel} ・ ${KIND_LABELS[props.kind] ?? props.kind} ・ ${props.works.length}件`);
-const emptyText = computed(() => active.value.length || props.filtered ? '条件に合う作品がありません' : EMPTY[props.kind] ?? EMPTY.all);
+const heading = computed(() => collCopyX.heading({ scopeLabel: props.scopeLabel, p: KIND_LABELS[props.kind] ?? props.kind, worksCount: props.works.length }));
+const emptyText = computed(() => active.value.length || props.filtered ? collCopy.noTitlesMatchFilters : EMPTY[props.kind] ?? EMPTY.all);
 
 function mediaKind(work: HatadyHomeWork): 'movie' | 'game' { return work.kind === 'movie' ? 'movie' : 'game'; }
 
 function strong(status: string): boolean { return status === 'reading' || status === 'in_progress'; }
 
-function ownerName(work: HatadyHomeWork): string { return work.mine ? 'あなた' : String(work.raw.user?.name || work.raw.user?.username || ''); }
+function ownerName(work: HatadyHomeWork): string { return work.mine ? collCopy.you : String(work.raw.user?.name || work.raw.user?.username || ''); }
 
 function visibilityOf(work: HatadyHomeWork) { return HATADY_LOOK_VISIBILITY[String(work.raw.visibility)] ?? HATADY_LOOK_VISIBILITY.public; }
 
@@ -126,7 +129,7 @@ function workTags(work: HatadyHomeWork) {
 function workFoot(work: HatadyHomeWork): string {
 	const count = Number(work.raw.activity?.count) || 0;
 	const seconds = Number(work.raw.activity?.seconds) || 0;
-	return seconds ? `${count}件の記録 · ${hatadyDuration(seconds)}` : `${count}件の記録`;
+	return seconds ? collCopyX.recordsWithTime({ count, p: hatadyDuration(seconds) }) : collCopyX.records({ count });
 }
 </script>
 

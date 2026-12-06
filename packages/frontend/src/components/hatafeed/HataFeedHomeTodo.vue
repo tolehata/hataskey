@@ -5,12 +5,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 たたんでいるときは2件。PC は1段に2枚（1段）、デッキの窓は1段に1枚（2段）。「あと◯件」で高さが滑らかに伸びる。
 -->
 <template>
-<HataFeedHomeCard :labelId="labelId" title="対応が必要" icon="todoList" kind="todo" accent :count="items.length">
+<HataFeedHomeCard :labelId="labelId" :title="todoCopy.needsAction" icon="todoList" kind="todo" accent :count="items.length">
 	<template #actions>
-		<button v-if="items.length > SHOW" type="button" class="hfl-press" :class="$style.more" :aria-expanded="open" :aria-controls="listId" :aria-label="open ? '対応が必要な項目を折りたたむ' : `対応が必要な項目をすべて表示（あと${items.length - SHOW}件）`" @click="open = !open">{{ open ? '折りたたむ' : `あと${items.length - SHOW}件` }}<HataFeedIcon :class="$style.chevron" :data-open="open" name="down" :size="16" :stroke="2.2"/></button>
+		<button v-if="items.length > SHOW" type="button" class="hfl-press" :class="$style.more" :aria-expanded="open" :aria-controls="listId" :aria-label="open ? todoCopy.collapseAria : todoCopyX.expandAria({ p: items.length - SHOW })" @click="open = !open">{{ open ? todoCopy.collapse : todoCopyX.more({ p: items.length - SHOW }) }}<HataFeedIcon :class="$style.chevron" :data-open="open" name="down" :size="16" :stroke="2.2"/></button>
 	</template>
 	<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、チェックのかわりに寝ころぶハタキュ -->
-	<p v-if="!items.length" :class="$style.empty"><HataKyuArt name="lyingDown" spot="inline" size="60px"><HataFeedIcon name="done" :size="20" :stroke="2"/></HataKyuArt>対応が必要な項目はありません</p>
+	<p v-if="!items.length" :class="$style.empty"><HataKyuArt name="lyingDown" spot="inline" size="60px"><HataFeedIcon name="done" :size="20" :stroke="2"/></HataKyuArt>{{ todoCopy.nothingNeedsAction }}</p>
 	<div v-else :id="listId" :class="$style.list" :style="{ '--hfl-todo-per': per, '--hfl-todo-rows': Math.ceil(shown / per) }">
 		<div v-for="(item, index) in items" :key="item.key" :class="$style.todo" :data-hidden="index >= shown">
 			<span :class="$style.mark"><img v-if="item.imageUrl" :src="item.imageUrl" alt=""><HataFeedIcon v-else :name="item.icon" :size="22" :stroke="1.9"/></span>
@@ -27,6 +27,9 @@ import type { HataFeedTodo } from '@/utility/hatafeed-home-data.js';
 import HataFeedHomeCard from '@/components/hatafeed/HataFeedHomeCard.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import { i18n } from '@/i18n.js';
+const todoCopy = i18n.ts._hata._hatafeed._homeTodo;
+const todoCopyX = i18n.tsx._hata._hatafeed._homeTodo;
 
 /** たたんでいるときに見せる数（キャンバスの todoShow）。 */
 const SHOW = 2;

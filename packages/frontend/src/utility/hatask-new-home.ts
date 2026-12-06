@@ -13,6 +13,10 @@ import type { HataMoodLevel } from '@/utility/hata-home-data.js';
 import { scaleToColor, scaleToLabel } from '@/utility/earthquake.js';
 import { hataMood } from '@/utility/hata-home-data.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+import { versatileLang } from '@/utility/intl-const.js';
+const homeDataCopy = i18n.ts._hata._hatask._newHomeData;
+const homeDataCopyX = i18n.tsx._hata._hatask._newHomeData;
 
 export type HataskNewHomeRsvp = { eventId: string; title: string; dateLabel: string; host: string; myStatus: 'going' | 'maybe' | 'declined' | null };
 export type HataskNewHomeFlower = { name: string; speciesId?: string; emoji?: string; progress: number; drops: number | null; collected: number | null; canWater: boolean };
@@ -43,7 +47,7 @@ export type HtnWeekStart = 'mon' | 'sun';
 
 const DOW_EN = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
 const DOW_SHORT = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const;
-const DOW_JA = ['日', '月', '火', '水', '木', '金', '土'] as const;
+const DOW_FORMAT = new Intl.DateTimeFormat(versatileLang, { weekday: 'short' });
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
 /** フォルダに色が無いときの色（キャンバスの くらし / しごと から続ける）。 */
 const FOLDER_COLORS = ['#7FB59A', '#8FA7D9', '#E0A86B', '#C99BD6', '#E58F8F', '#7FC4C4'] as const;
@@ -106,7 +110,7 @@ export function htnNextEvent(events: readonly HtnEvent[], now: Date): HtnNext | 
 	const event = timedToday ?? candidates[0];
 	if (!event) return null;
 	if (event.date > today) return { id: event.id, title: event.title, time: event.allDay ? '' : event.timeStart ?? '', until: shortDate(event.date) };
-	if (event.allDay || htnMinute(event.timeStart) === undefined) return { id: event.id, title: event.title, time: '', until: '終日' };
+	if (event.allDay || htnMinute(event.timeStart) === undefined) return { id: event.id, title: event.title, time: '', until: homeDataCopy.allDay };
 	const start = event.date < today ? 0 : htnMinute(event.timeStart)!;
 	return { id: event.id, title: event.title, time: event.date < today ? '' : event.timeStart!, until: htnUntil(start - nowMinute) };
 }
@@ -160,10 +164,10 @@ export function htnWeekStats(source: { events: readonly HtnEvent[]; todos: reado
 	const keys = weekDates(source.now, source.weekStart ?? 'mon').map(htnDateKey);
 	const todos = live(source.todos);
 	return [
-		{ id: 'events', value: source.known.planner ? live(source.events).filter(event => event.date <= keys[6] && (event.dateEnd || event.date) >= keys[0]).length : '—', unit: '件', label: '予定' },
+		{ id: 'events', value: source.known.planner ? live(source.events).filter(event => event.date <= keys[6] && (event.dateEnd || event.date) >= keys[0]).length : '—', unit: homeDataCopy.eventsUnit, label: homeDataCopy.events },
 		{ id: 'todo', value: source.known.planner ? todos.filter(todo => todo.done).length : '—', unit: source.known.planner ? `/ ${todos.length}` : '', label: 'ToDo' },
-		{ id: 'mood', value: source.known.moods ? new Set(source.moods.filter(mood => keys.includes(mood.date)).map(mood => mood.date)).size : '—', unit: '日', label: 'きもち' },
-		{ id: 'meal', value: source.known.meals ? source.meals.filter(meal => keys.includes(meal.date)).length : '—', unit: '回', label: 'ごはん' },
+		{ id: 'mood', value: source.known.moods ? new Set(source.moods.filter(mood => keys.includes(mood.date)).map(mood => mood.date)).size : '—', unit: homeDataCopy.daysUnit, label: homeDataCopy.mood },
+		{ id: 'meal', value: source.known.meals ? source.meals.filter(meal => keys.includes(meal.date)).length : '—', unit: homeDataCopy.mealsUnit, label: homeDataCopy.meals },
 	];
 }
 
@@ -216,7 +220,7 @@ export function htnFolderColor(folders: readonly HtnFolder[], id: string | undef
 export function htnFolderChips(todos: readonly HtnTodo[], folders: readonly HtnFolder[]): HtnFolderChip[] {
 	const left = live(todos).filter(todo => !todo.done);
 	return [
-		{ id: 'all', label: 'すべて', count: left.length },
+		{ id: 'all', label: homeDataCopy.all, count: left.length },
 		...live(folders).sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(folder => ({ id: folder.id, label: folder.name, count: left.filter(todo => todo.folder === folder.id).length })),
 	];
 }
@@ -284,10 +288,10 @@ export function htnMoodWeek(moods: readonly HtnMood[], now: Date): HtnMoodDay[] 
 	return Array.from({ length: 7 }, (_, i) => {
 		const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i, 12);
 		const key = htnDateKey(day);
-		const label = i === 6 ? '今日' : DOW_JA[day.getDay()];
+		const label = i === 6 ? homeDataCopy.today : DOW_FORMAT.format(day);
 		const last = moods.filter(mood => mood.date === key).sort((a, b) => (a.time || '').localeCompare(b.time || '')).at(-1);
 		const mood = hataMood(last?.level);
-		return { key, label, color: mood?.color ?? null, title: `${label}：${mood?.label ?? '記録なし'}` };
+		return { key, label, color: mood?.color ?? null, title: homeDataCopyX.dayMood({ label, mood: mood?.label ?? homeDataCopy.noRecord }) };
 	});
 }
 
@@ -305,7 +309,7 @@ export function htnMeals(meals: readonly HtnMeal[], now: Date): HtnMealRow[] {
 	const today = htnDateKey(now);
 	return ([['breakfast', 'Morning'], ['lunch', 'Noon'], ['dinner', 'Night']] as const).map(([slot, en]) => {
 		const entry = meals.filter(meal => meal.date === today && meal.slot === slot).sort((a, b) => (a.time || '').localeCompare(b.time || '')).at(-1);
-		const note = entry?.note?.trim() || (entry ? entry.level === 'none' ? '食べなかった' : entry.level === 'little' ? '少しだけ' : '記録あり' : '');
+		const note = entry?.note?.trim() || (entry ? entry.level === 'none' ? homeDataCopy.didNotEat : entry.level === 'little' ? homeDataCopy.aLittle : homeDataCopy.recorded : '');
 		return { slot, en, recorded: !!entry, note };
 	});
 }

@@ -4,14 +4,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork(2026-11-25): カスタム絵文字ポータルのカテゴリの選択欄。今のカテゴリから選ぶか、新しい名前を書く。表の中でも使う（cell）。
 -->
 <template>
-<span v-if="writing" class="hfp-name" :class="$style.write"><input ref="input" :value="modelValue" type="text" maxlength="128" aria-label="新しいカテゴリの名前" placeholder="新しいカテゴリ" @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" @keydown.esc.stop="stopWriting"><button type="button" class="hfl-press" :class="$style.close" aria-label="今のカテゴリから選ぶ" title="今のカテゴリから選ぶ" @click="stopWriting"><HataFeedIcon name="x" :size="14" :stroke="2.2"/></button></span>
-<span v-else :class="cell ? 'hfp-cell-select' : 'hfp-select'"><select :value="modelValue" :aria-label="label" :data-changed="changed || undefined" @change="onSelect"><option v-if="keep" value="*">そのまま</option><option value="">カテゴリなし</option><option v-for="item in options" :key="item" :value="item">{{ item }}</option><option :value="NEW_CATEGORY">＋ 新しいカテゴリ</option></select><HataFeedIcon name="chevronDown" :size="cell ? 13 : 14" :stroke="2"/></span>
+<span v-if="writing" class="hfp-name" :class="$style.write"><input ref="input" :value="modelValue" type="text" maxlength="128" :aria-label="catCopy.newCategoryName2" :placeholder="catCopy.newCategory" @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)" @keydown.esc.stop="stopWriting"><button type="button" class="hfl-press" :class="$style.close" :aria-label="catCopy.chooseFromCurrentCategories" :title="catCopy.chooseFromCurrentCategories" @click="stopWriting"><HataFeedIcon name="x" :size="14" :stroke="2.2"/></button></span>
+<span v-else :class="cell ? 'hfp-cell-select' : 'hfp-select'"><select :value="modelValue" :aria-label="label" :data-changed="changed || undefined" @change="onSelect"><option v-if="keep" value="*">{{ catCopy.keepAs }}</option><option value="">{{ catCopy.noCategory }}</option><option v-for="item in options" :key="item" :value="item">{{ item }}</option><option :value="NEW_CATEGORY">{{ catCopy.newCategoryOption }}</option></select><HataFeedIcon name="chevronDown" :size="cell ? 13 : 14" :stroke="2"/></span>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import '@/components/hatafeed/hatafeed-emoji-portal.css';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const catCopy = i18n.ts._hata._hatafeed._categorySelect;
 
 /** 選択肢の値が本物のカテゴリの名前と重ならないようにする */
 const NEW_CATEGORY = '__hatafeed_new_category__';
@@ -24,7 +26,7 @@ const props = withDefaults(defineProps<{
 	keep?: boolean;
 	cell?: boolean;
 	changed?: boolean;
-}>(), { label: 'カテゴリ', keep: false, cell: false, changed: false });
+}>(), { label: () => i18n.ts._hata._hatafeed._categorySelect.category, keep: false, cell: false, changed: false });
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
 const writing = ref(false);

@@ -8,14 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<HataFeedEmojiPair :url="row.imageUrl" :alt="`:${row.name}:`" :height="phone ? 104 : 130" :image="phone ? 56 : 72" :radius="18"/>
 	<div :class="$style.head"><h2 class="hfl-ell">:{{ row.name }}:</h2><HataFeedEmojiReviewPill accent :tone="row.result" :label="EMOJI_REVIEW_RESULT[row.result].label" :icon="EMOJI_REVIEW_RESULT[row.result].icon"/></div>
 	<dl :class="$style.list">
-		<div><dt>種類</dt><dd>{{ EMOJI_REVIEW_LOG_KIND[row.kind].label }}</dd></div>
-		<div><dt>申請者</dt><dd><MkUserName v-if="row.applicant" :user="row.applicant"/><template v-else>不明</template></dd></div>
-		<div><dt>審査した人</dt><dd><MkUserName v-if="row.reviewer" :user="row.reviewer"/><template v-else>不明</template></dd></div>
-		<div><dt>日時</dt><dd :class="$style.number">{{ formatEmojiDayHeading(row.at) }} {{ formatEmojiClock(row.at) }}</dd></div>
-		<div><dt>出典</dt><dd>{{ emojiReviewSource(row) }}</dd></div>
+		<div><dt>{{ logDetailCopy.type }}</dt><dd>{{ EMOJI_REVIEW_LOG_KIND[row.kind].label }}</dd></div>
+		<div><dt>{{ logDetailCopy.requester }}</dt><dd><MkUserName v-if="row.applicant" :user="row.applicant"/><template v-else>{{ logDetailCopy.unknown }}</template></dd></div>
+		<div><dt>{{ logDetailCopy.reviewer }}</dt><dd><MkUserName v-if="row.reviewer" :user="row.reviewer"/><template v-else>{{ logDetailCopy.unknown }}</template></dd></div>
+		<div><dt>{{ logDetailCopy.dateTime }}</dt><dd :class="$style.number">{{ formatEmojiDayHeading(row.at) }} {{ formatEmojiClock(row.at) }}</dd></div>
+		<div><dt>{{ logDetailCopy.source }}</dt><dd>{{ emojiReviewSource(row) }}</dd></div>
 	</dl>
-	<div v-if="row.reason" :class="$style.reason"><span>理由</span><span>{{ row.reason }}</span></div>
-	<h3>経過</h3>
+	<div v-if="row.reason" :class="$style.reason"><span>{{ logDetailCopy.reason }}</span><span>{{ row.reason }}</span></div>
+	<h3>{{ logDetailCopy.timeline }}</h3>
 	<ol :class="$style.events"><li v-for="(event, index) in row.events" :key="index" :data-last="index === row.events.length - 1 || undefined"><span :class="$style.dot" aria-hidden="true"></span><span><b>{{ emojiReviewEventLabel(event.status) }}</b><span :class="$style.who"><span :class="$style.number">{{ formatEmojiTime(event.at) }}</span><template v-if="event.actor"> ・ <MkUserName :user="event.actor"/></template></span></span></li></ol>
 </div>
 </template>
@@ -27,6 +27,8 @@ import HataFeedEmojiPair from '@/components/hatafeed/HataFeedEmojiPair.vue';
 import HataFeedEmojiReviewPill from '@/components/hatafeed/HataFeedEmojiReviewPill.vue';
 import { EMOJI_REVIEW_LOG_KIND, EMOJI_REVIEW_RESULT, emojiReviewEventLabel, emojiReviewSource } from '@/utility/hatafeed-emoji-review.js';
 import { formatEmojiClock, formatEmojiDayHeading, formatEmojiTime } from '@/utility/hatafeed-emoji-format.js';
+import { i18n } from '@/i18n.js';
+const logDetailCopy = i18n.ts._hata._hatafeed._reviewLogDetail;
 
 withDefaults(defineProps<{ row: EmojiReviewLogRow; phone?: boolean }>(), { phone: false });
 </script>

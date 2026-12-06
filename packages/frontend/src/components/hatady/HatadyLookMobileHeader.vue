@@ -8,12 +8,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <Teleport v-if="actionsTarget" :to="actionsTarget">
-	<button type="button" :class="$style.circle" aria-label="横断検索" title="横断検索" aria-haspopup="dialog" data-dy-mobile="search" @click="emit('search')"><HatadyIcon name="search" :size="20" :stroke="2"/></button>
-	<button v-if="staff" type="button" :class="$style.circle" aria-label="メニュー" title="メニュー" aria-haspopup="menu" data-dy-mobile="menu" @click="emit('menu', $event)">
+	<button type="button" :class="$style.circle" :aria-label="mHeadCopy.searchEverywhere" :title="mHeadCopy.searchEverywhere" aria-haspopup="dialog" data-dy-mobile="search" @click="emit('search')"><HatadyIcon name="search" :size="20" :stroke="2"/></button>
+	<button v-if="staff" type="button" :class="$style.circle" :aria-label="mHeadCopy.menu" :title="mHeadCopy.menu" aria-haspopup="menu" data-dy-mobile="menu" @click="emit('menu', $event)">
 		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/></svg>
 	</button>
-	<button v-else type="button" :class="$style.circle" aria-label="設定" title="設定" data-dy-mobile="settings" @click="emit('settings')"><HatadyIcon name="gear" :size="20" :stroke="1.9"/></button>
-	<button type="button" :class="$style.me" aria-label="じぶん" title="じぶん" aria-haspopup="dialog" data-dy-mobile="profile" @click="emit('profile')">
+	<button v-else type="button" :class="$style.circle" :aria-label="mHeadCopy.settings" :title="mHeadCopy.settings" data-dy-mobile="settings" @click="emit('settings')"><HatadyIcon name="gear" :size="20" :stroke="1.9"/></button>
+	<button type="button" :class="$style.me" :aria-label="mHeadCopy.me" :title="mHeadCopy.me" aria-haspopup="dialog" data-dy-mobile="profile" @click="emit('profile')">
 		<img v-if="avatarUrl" :src="avatarUrl" alt="" aria-hidden="true">
 		<span v-else aria-hidden="true">{{ initial }}</span>
 	</button>
@@ -21,11 +21,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 <Teleport v-if="row2Target" :to="row2Target">
 	<div :class="$style.row2" data-dy-mobile-row2>
 		<div :class="$style.tabsCase">
-			<div role="tablist" aria-label="Hatady の表示" :class="$style.tabs">
+			<div role="tablist" :aria-label="mHeadCopy.hatadyView" :class="$style.tabs">
 				<button v-for="tab in TABS" :key="tab.value" type="button" role="tab" :class="$style.tab" :aria-selected="tab.value === selected" :aria-label="tab.label" :title="tab.label" @click="emit('tab', tab.value)"><HatadyIcon :name="tab.icon" :size="24" :stroke="1.9"/><HataTabLabel :on="tab.value === selected" :gap="6">{{ tab.label }}</HataTabLabel></button>
 			</div>
 		</div>
-		<button type="button" :class="$style.circle" :aria-label="unread ? `通知（未読${unread}件）` : '通知'" title="通知" data-dy-mobile="notifications" @click="emit('notifications', $event)">
+		<button type="button" :class="$style.circle" :aria-label="unread ? mHeadCopyX.notificationsUnread({ unread }) : mHeadCopy.notifications" :title="mHeadCopy.notifications" data-dy-mobile="notifications" @click="emit('notifications', $event)">
 			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3H4a4 4 0 0 0 2-3v-3a7 7 0 0 1 4-6M9 17v1a3 3 0 0 0 6 0v-1"/></svg>
 			<span v-if="unread" :class="$style.badge" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
 		</button>
@@ -38,6 +38,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed } from 'vue';
 import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
 import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
+import { i18n } from '@/i18n.js';
+const mHeadCopy = i18n.ts._hata._hatady._mobileHeader;
+const mHeadCopyX = i18n.tsx._hata._hatady._mobileHeader;
 
 const props = defineProps<{
 	actionsTarget: HTMLElement | null;
@@ -57,9 +60,9 @@ const emit = defineEmits<{
 }>();
 
 const TABS = [
-	{ value: 'home', label: '記録', icon: 'records' },
-	{ value: 'collection', label: 'コレクション', icon: 'collection' },
-	{ value: 'records', label: 'タイムライン', icon: 'timeline' },
+	{ value: 'home', label: mHeadCopy.records, icon: 'records' },
+	{ value: 'collection', label: mHeadCopy.collection, icon: 'collection' },
+	{ value: 'records', label: mHeadCopy.timeline, icon: 'timeline' },
 ] as const;
 
 // じぶん・管理は画面全体に開くので、タブは「記録」のまま

@@ -1,33 +1,33 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <section :class="$style.search" role="dialog" aria-modal="true" aria-labelledby="hatagoes-search-heading">
-	<header :class="$style.heading"><div><h1 id="hatagoes-search-heading">横断検索</h1><p>{{ scopeNote }}</p></div><button type="button" :class="$style.close" aria-label="検索を閉じる" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button></header>
+	<header :class="$style.heading"><div><h1 id="hatagoes-search-heading">{{ searchCopy.title }}</h1><p>{{ scopeNote }}</p></div><button type="button" :class="$style.close" :aria-label="searchCopy.closeSearch" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button></header>
 	<form :class="$style.form" @submit.prevent="search(false)">
-		<i class="ti ti-search" aria-hidden="true"></i><input ref="input" v-model="query" type="search" maxlength="100" :placeholder="placeholders[app]" aria-label="検索語"/>
-		<button v-if="query" type="button" :class="$style.clear" aria-label="検索語を消す" @click="query = ''; input?.focus()"><i class="ti ti-x" aria-hidden="true"></i></button>
-		<button type="submit" :class="$style.submit" :disabled="!query.trim()" aria-label="検索"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+		<i class="ti ti-search" aria-hidden="true"></i><input ref="input" v-model="query" type="search" maxlength="100" :placeholder="placeholders[app]" :aria-label="searchCopy.searchTerms"/>
+		<button v-if="query" type="button" :class="$style.clear" :aria-label="searchCopy.clearSearchTerms" @click="query = ''; input?.focus()"><i class="ti ti-x" aria-hidden="true"></i></button>
+		<button type="submit" :class="$style.submit" :disabled="!query.trim()" :aria-label="searchCopy.search"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
 	</form>
-	<div :class="$style.filters" role="group" aria-label="検索対象">
+	<div :class="$style.filters" role="group" :aria-label="searchCopy.searchIn">
 		<button v-for="option in filters" :key="option.id" type="button" :aria-label="option.label" :title="option.label" :aria-pressed="app === option.id" @click="app = option.id">
 			<HataAppLogo v-if="option.id === 'hatask' || option.id === 'hatady' || option.id === 'hatafeed'" :app="option.id" :size="18" :monochrome="monochrome"/><i v-else :class="option.icon" aria-hidden="true"></i><HataAppWordmark v-if="app === option.id && (option.id === 'hatask' || option.id === 'hatady' || option.id === 'hatafeed')" :app="option.id" :inheritColor="true"/><span v-else-if="app === option.id">{{ option.label }}</span><span v-if="result"> {{ option.id === 'all' ? Object.values(result.counts).reduce((a, b) => a + b, 0) : result.counts[option.id] }}</span>
 		</button>
 	</div>
-	<p v-if="!query.trim()" :class="$style.state">名称や本文から検索できます。</p>
-	<p v-if="loading" :class="$style.state" role="status"><i class="ti ti-loader-2" aria-hidden="true"></i> 検索しています…</p>
-	<p v-if="error" :class="$style.state" role="alert">検索できませんでした。<button type="button" @click="search(failedMore)">再試行</button></p>
-	<p v-if="result && !loading" :class="$style.count" role="status">{{ result.total }}件の検索結果</p>
+	<p v-if="!query.trim()" :class="$style.state">{{ searchCopy.emptyHint }}</p>
+	<p v-if="loading" :class="$style.state" role="status"><i class="ti ti-loader-2" aria-hidden="true"></i> {{ searchCopy.searching }}</p>
+	<p v-if="error" :class="$style.state" role="alert">{{ searchCopy.couldNotSearch }}<button type="button" @click="search(failedMore)">{{ searchCopy.retry }}</button></p>
+	<p v-if="result && !loading" :class="$style.count" role="status">{{ searchCopyX.resultCount({ total: result.total }) }}</p>
 	<section v-for="group in groups" :key="group.id" :aria-label="group.label">
-		<h2 :class="$style.groupTitle">{{ group.label }} <small>{{ result?.counts[group.id] ?? group.items.length }}件</small></h2>
+		<h2 :class="$style.groupTitle">{{ group.label }} <small>{{ searchCopyX.groupCount({ p: result?.counts[group.id] ?? group.items.length }) }}</small></h2>
 		<ul :class="$style.results">
 			<li v-for="item in group.items" :key="item.id">
 				<a :href="hatagoesSearchResultUrl(item)" @click="openResult($event, item)">
-					<span :class="$style.resultIcon"><HataAppLogo :app="group.id" :size="18" :monochrome="monochrome"/></span><span :class="$style.resultCopy"><small>{{ kindNames[item.kind] ?? item.kind }}</small><strong>{{ item.title || '名称なし' }}</strong><span v-if="item.text" :class="$style.excerpt">{{ item.text }}</span></span><i class="ti ti-chevron-right" :class="$style.resultArrow" aria-hidden="true"></i>
+					<span :class="$style.resultIcon"><HataAppLogo :app="group.id" :size="18" :monochrome="monochrome"/></span><span :class="$style.resultCopy"><small>{{ kindNames[item.kind] ?? item.kind }}</small><strong>{{ item.title || searchCopy.untitled }}</strong><span v-if="item.text" :class="$style.excerpt">{{ item.text }}</span></span><i class="ti ti-chevron-right" :class="$style.resultArrow" aria-hidden="true"></i>
 				</a>
 			</li>
 		</ul>
 	</section>
-	<p v-if="result?.total === 0 && !loading" :class="$style.state"><i class="ti ti-mood-empty" aria-hidden="true"></i> 一致する情報がありません。</p>
-	<button v-if="result?.hasMore" type="button" :class="$style.more" :disabled="loading" @click="search(true)">さらに表示 <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+	<p v-if="result?.total === 0 && !loading" :class="$style.state"><i class="ti ti-mood-empty" aria-hidden="true"></i> {{ searchCopy.noMatches }}</p>
+	<button v-if="result?.hasMore" type="button" :class="$style.more" :disabled="loading" @click="search(true)">{{ searchCopy.showMore }} <i class="ti ti-chevron-down" aria-hidden="true"></i></button>
 </section>
 </template>
 
@@ -38,6 +38,9 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { hatagoesSearchResultUrl } from '@/utility/hatagoes-search.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
+import { i18n } from '@/i18n.js';
+const searchCopy = i18n.ts._hata._hatask._goesSearch;
+const searchCopyX = i18n.tsx._hata._hatask._goesSearch;
 type SearchResult = Endpoints['hata/hatagoes/search']['res'];
 type SearchItem = SearchResult['items'][number];
 type SearchApp = 'all' | 'hatask' | 'hatady' | 'hatafeed';
@@ -53,11 +56,11 @@ const items = ref<SearchItem[]>([]);
 const loading = ref(false);
 const error = ref(false);
 const failedMore = ref(false);
-const filters = [{ id: 'all', label: 'すべて', icon: 'ti ti-search' }, { id: 'hatask', label: 'Hatask', icon: '' }, { id: 'hatady', label: 'Hatady', icon: '' }, { id: 'hatafeed', label: 'HataFeed', icon: '' }] as const;
-const placeholders: Record<SearchApp, string> = { all: '記録・作品・イシューを検索', hatask: '予定・ToDo・記録を検索', hatady: '本・読書メモ・作品を検索', hatafeed: 'イシュー・コメントを検索' };
-const scopeNote = computed(() => app.value === 'all' ? '3つのアプリからまとめて探します。' : `${filters.find(filter => filter.id === app.value)?.label ?? ''} の中から探します。下で切り替えられます。`);
+const filters = [{ id: 'all', label: searchCopy.all, icon: 'ti ti-search' }, { id: 'hatask', label: 'Hatask', icon: '' }, { id: 'hatady', label: 'Hatady', icon: '' }, { id: 'hatafeed', label: 'HataFeed', icon: '' }] as const;
+const placeholders: Record<SearchApp, string> = { all: searchCopy.placeholderAll, hatask: searchCopy.placeholderHatask, hatady: searchCopy.placeholderHatady, hatafeed: searchCopy.placeholderHatafeed };
+const scopeNote = computed(() => app.value === 'all' ? searchCopy.scopeAll : searchCopyX.scopeApp({ p: filters.find(filter => filter.id === app.value)?.label ?? '' }));
 const groups = computed(() => filters.filter(filter => filter.id !== 'all').map(filter => ({ ...filter, items: items.value.filter(item => item.app === filter.id) })).filter(group => group.items.length));
-const kindNames: Record<string, string> = { event: '予定', todo: 'ToDo', mood: 'きもち', meal: 'ごはん', recipe: 'レシピ', cookingRecord: '料理の記録', flower: 'おはな', log: '記録', book: '本', bookMemo: '読書メモ', bookmark: 'リンク', work: '作品', session: '鑑賞記録', mediaWork: '作品', mediaSession: '鑑賞記録', issue: 'イシュー', comment: 'コメント', project: 'プロジェクト', emojiRequest: '絵文字申請', emojiChangeRequest: '絵文字変更申請' };
+const kindNames: Record<string, string> = { event: searchCopy.event, todo: 'ToDo', mood: searchCopy.mood, meal: searchCopy.meal, recipe: searchCopy.recipe, cookingRecord: searchCopy.cookingRecord, flower: searchCopy.flower, log: searchCopy.record, book: searchCopy.book, bookMemo: searchCopy.readingNote, bookmark: searchCopy.link, work: searchCopy.work, session: searchCopy.viewingRecord, mediaWork: searchCopy.work, mediaSession: searchCopy.viewingRecord, issue: searchCopy.issue, comment: searchCopy.comment, project: searchCopy.project, emojiRequest: searchCopy.emojiRequest, emojiChangeRequest: searchCopy.emojiChangeRequest };
 let timer: number | undefined;
 let request = 0;
 let controller: AbortController | undefined;

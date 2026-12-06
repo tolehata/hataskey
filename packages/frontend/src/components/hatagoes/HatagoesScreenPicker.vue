@@ -1,34 +1,34 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <section :class="$style.picker" role="dialog" aria-modal="true" aria-labelledby="hatagoes-screens-heading">
-	<header><div :class="$style.heading"><small><HataAppWordmark app="hatagoes" :onDark="monochrome"/></small><h1 id="hatagoes-screens-heading">{{ title }}</h1></div><div :class="$style.headerActions"><button v-if="inlineReorder" type="button" :aria-expanded="editingOrder" aria-controls="hatagoes-pin-order" :aria-label="editingOrder ? 'ピンの編集を完了' : 'ピンを編集'" :title="editingOrder ? 'ピンの編集を完了' : 'ピンを編集'" @click="editingOrder = !editingOrder"><i :class="editingOrder ? 'ti ti-check' : 'ti ti-pencil'" aria-hidden="true"></i></button><button type="button" aria-label="一覧を閉じる" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button></div></header>
-	<label :class="$style.search"><i class="ti ti-search" aria-hidden="true"></i><input v-model="query" type="search" placeholder="アプリをさがす" aria-label="アプリをさがす"/></label>
-	<section v-if="inlineReorder && editingOrder" id="hatagoes-pin-order" aria-label="ピン留め中" :class="$style.order"><h2>{{ pinLabel }} <small>{{ displayPins.length }}/{{ pinLimit }}</small></h2>
-		<ol><li v-for="(id, index) in displayPins" :key="id"><span>{{ screens.find(screen => screen.id === id)?.label ?? '利用できない画面' }}<small v-if="fixedPinIds.includes(id)">固定</small></span>
-			<button type="button" :disabled="!ready || saving || index === 0 || fixedPinIds.includes(id) || fixedPinIds.includes(displayPins[index - 1])" :aria-label="`${pinName(id)}を上へ`" @click="movePin(index, -1)"><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
-			<button type="button" :disabled="!ready || saving || index === displayPins.length - 1 || fixedPinIds.includes(id) || fixedPinIds.includes(displayPins[index + 1])" :aria-label="`${pinName(id)}を下へ`" @click="movePin(index, 1)"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+	<header><div :class="$style.heading"><small><HataAppWordmark app="hatagoes" :onDark="monochrome"/></small><h1 id="hatagoes-screens-heading">{{ title }}</h1></div><div :class="$style.headerActions"><button v-if="inlineReorder" type="button" :aria-expanded="editingOrder" aria-controls="hatagoes-pin-order" :aria-label="editingOrder ? pickerCopy.finishEditingPins : pickerCopy.editPins" :title="editingOrder ? pickerCopy.finishEditingPins : pickerCopy.editPins" @click="editingOrder = !editingOrder"><i :class="editingOrder ? 'ti ti-check' : 'ti ti-pencil'" aria-hidden="true"></i></button><button type="button" :aria-label="pickerCopy.closeList" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button></div></header>
+	<label :class="$style.search"><i class="ti ti-search" aria-hidden="true"></i><input v-model="query" type="search" :placeholder="pickerCopy.findApp" :aria-label="pickerCopy.findApp"/></label>
+	<section v-if="inlineReorder && editingOrder" id="hatagoes-pin-order" :aria-label="pickerCopy.pinned" :class="$style.order"><h2>{{ pinLabel }} <small>{{ displayPins.length }}/{{ pinLimit }}</small></h2>
+		<ol><li v-for="(id, index) in displayPins" :key="id"><span>{{ screens.find(screen => screen.id === id)?.label ?? pickerCopy.unavailableScreen }}<small v-if="fixedPinIds.includes(id)">{{ pickerCopy.fixed }}</small></span>
+			<button type="button" :disabled="!ready || saving || index === 0 || fixedPinIds.includes(id) || fixedPinIds.includes(displayPins[index - 1])" :aria-label="pickerCopyX.moveUp({ p: pinName(id) })" @click="movePin(index, -1)"><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
+			<button type="button" :disabled="!ready || saving || index === displayPins.length - 1 || fixedPinIds.includes(id) || fixedPinIds.includes(displayPins[index + 1])" :aria-label="pickerCopyX.moveDown({ p: pinName(id) })" @click="movePin(index, 1)"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
 		</li></ol>
 	</section>
-	<p v-if="showNavigationPins && (!inlineReorder || editingOrder)" :class="$style.hint">{{ inlineReorder ? 'Hatask のナビに表示する項目を選び、順番を変更できます。' : 'ピンを押すとナビに追加・解除できます。' }}</p>
+	<p v-if="showNavigationPins && (!inlineReorder || editingOrder)" :class="$style.hint">{{ inlineReorder ? pickerCopy.reorderHint : pickerCopy.pinHint }}</p>
 	<p v-if="message" role="status">{{ message }}</p>
-	<p v-if="!filtered.length" role="status">一致するアプリがありません</p>
+	<p v-if="!filtered.length" role="status">{{ pickerCopy.noMatchingApps }}</p>
 	<section v-for="app in applications" :key="app.id" :aria-label="app.label">
 		<h2 :class="app.id === 'hatask-app' || app.id === 'hataskey' ? $style.brandHeading : undefined"><HataAppLogo v-if="app.id === 'hatask' || app.id === 'hatady' || app.id === 'hatafeed'" :app="app.id" :size="18" :monochrome="monochrome"/><i v-else :class="app.icon" aria-hidden="true"></i><HataAppWordmark v-if="app.id === 'hatask' || app.id === 'hatady' || app.id === 'hatafeed'" :app="app.id" :onDark="monochrome"/><template v-else>{{ app.label }}</template></h2>
 		<div :class="$style.grid">
 			<div v-for="screen in filtered.filter(item => displayGroup(item) === app.id)" :key="screen.id" :class="$style.tile">
 				<button type="button" :class="$style.destination" :aria-label="screen.label" @pointerdown="startPress($event, screen)" @pointermove="movePress" @pointerup="cancelTimer" @pointercancel="cancelPress" @pointerleave="cancelTimer" @contextmenu.prevent="choose(screen)" @keydown.shift.f10.prevent="choose(screen)" @click="open(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" :feature="hataFeatureForScreen(screen.id)!" :size="60" :mode="monochrome ? 'mono-dark' : 'color'"/><i v-else :class="screen.icon" aria-hidden="true"></i><span>{{ screen.label }}</span></button>
-				<button v-if="(!inlineReorder || editingOrder) && canPin(screen.id) && !fixedPinIds.includes(screen.id)" type="button" :class="$style.pin" :disabled="!ready || saving || (!displayPins.includes(screen.id) && displayPins.length >= pinLimit)" :aria-pressed="displayPins.includes(screen.id)" :aria-label="`${screen.label}を${pinLabel}${displayPins.includes(screen.id) ? 'から外す' : 'に追加'}`" :title="displayPins.includes(screen.id) ? `${pinLabel}から外す` : `${pinLabel}に追加`" @click="togglePin(screen.id)"><i :class="displayPins.includes(screen.id) ? 'ti ti-pinned-filled' : 'ti ti-pin'" aria-hidden="true"></i><span>{{ displayPins.includes(screen.id) ? '解除' : '追加' }}</span></button><span v-else-if="(!inlineReorder || editingOrder) && fixedPinIds.includes(screen.id)" :class="$style.fixedPin" aria-label="固定ピン" title="固定ピン"><i class="ti ti-pinned-filled" aria-hidden="true"></i><span>固定</span></span>
-				<span v-if="displayAppPins.includes(screen.id)" :class="$style.appPin">＋に固定</span>
+				<button v-if="(!inlineReorder || editingOrder) && canPin(screen.id) && !fixedPinIds.includes(screen.id)" type="button" :class="$style.pin" :disabled="!ready || saving || (!displayPins.includes(screen.id) && displayPins.length >= pinLimit)" :aria-pressed="displayPins.includes(screen.id)" :aria-label="displayPins.includes(screen.id) ? pickerCopyX.removeScreenFrom({ label: screen.label, pinLabel }) : pickerCopyX.addScreenTo({ label: screen.label, pinLabel })" :title="displayPins.includes(screen.id) ? pickerCopyX.removeFrom({ pinLabel }) : pickerCopyX.addTo({ pinLabel })" @click="togglePin(screen.id)"><i :class="displayPins.includes(screen.id) ? 'ti ti-pinned-filled' : 'ti ti-pin'" aria-hidden="true"></i><span>{{ displayPins.includes(screen.id) ? pickerCopy.remove : pickerCopy.add }}</span></button><span v-else-if="(!inlineReorder || editingOrder) && fixedPinIds.includes(screen.id)" :class="$style.fixedPin" :aria-label="pickerCopy.fixedPin" :title="pickerCopy.fixedPin"><i class="ti ti-pinned-filled" aria-hidden="true"></i><span>{{ pickerCopy.fixed }}</span></span>
+				<span v-if="displayAppPins.includes(screen.id)" :class="$style.appPin">{{ pickerCopy.pinnedToPlus }}</span>
 			</div>
 		</div>
 	</section>
-	<footer v-if="showNavigationPins"><span>{{ pinLabel }} {{ displayPins.length }}/{{ pinLimit }}</span><button v-if="!inlineReorder" type="button" :class="$style.footerSettings" aria-label="ナビの並べ替えと設定" title="ナビの並べ替えと設定" @click="emit('editPins')"><i class="ti ti-arrows-sort" aria-hidden="true"></i></button></footer>
+	<footer v-if="showNavigationPins"><span>{{ pinLabel }} {{ displayPins.length }}/{{ pinLimit }}</span><button v-if="!inlineReorder" type="button" :class="$style.footerSettings" :aria-label="pickerCopy.navSettings" :title="pickerCopy.navSettings" @click="emit('editPins')"><i class="ti ti-arrows-sort" aria-hidden="true"></i></button></footer>
 	<Transition :enterActiveClass="$style.choiceEnter" :leaveActiveClass="$style.choiceLeave" :enterFromClass="$style.choiceHidden" :leaveToClass="$style.choiceHidden">
-	<div v-if="selected" :class="$style.choices" role="group" :aria-label="`${selected.label}の操作`" @keydown.esc.stop.prevent="selected = null">
+	<div v-if="selected" :class="$style.choices" role="group" :aria-label="pickerCopyX.actionsFor({ label: selected.label })" @keydown.esc.stop.prevent="selected = null">
 		<strong>{{ selected.label }}</strong>
-		<button v-if="(!inlineReorder || editingOrder) && canPin(selected.id)" type="button" :disabled="!ready || saving || fixedPinIds.includes(selected.id) || (!displayPins.includes(selected.id) && displayPins.length >= pinLimit)" @click="togglePin(selected.id); selected = null">{{ displayPins.includes(selected.id) ? `${pinLabel}から外す` : `${pinLabel}に追加` }}</button>
-		<button v-if="isApp(selected.id)" type="button" :disabled="!ready || saving || (!displayAppPins.includes(selected.id) && displayAppPins.length >= 8)" @click="toggleAppPin(selected.id)">{{ displayAppPins.includes(selected.id) ? '＋の固定から外す' : '＋にピン留め' }}</button>
-		<button type="button" @click="selected = null">閉じる</button>
+		<button v-if="(!inlineReorder || editingOrder) && canPin(selected.id)" type="button" :disabled="!ready || saving || fixedPinIds.includes(selected.id) || (!displayPins.includes(selected.id) && displayPins.length >= pinLimit)" @click="togglePin(selected.id); selected = null">{{ displayPins.includes(selected.id) ? pickerCopyX.removeFrom({ pinLabel }) : pickerCopyX.addTo({ pinLabel }) }}</button>
+		<button v-if="isApp(selected.id)" type="button" :disabled="!ready || saving || (!displayAppPins.includes(selected.id) && displayAppPins.length >= 8)" @click="toggleAppPin(selected.id)">{{ displayAppPins.includes(selected.id) ? pickerCopy.unpinFromPlus : pickerCopy.pinToPlus }}</button>
+		<button type="button" @click="selected = null">{{ pickerCopy.close }}</button>
 	</div>
 	</Transition>
 </section>
@@ -43,8 +43,11 @@ import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
 import { hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
+import { i18n } from '@/i18n.js';
+const pickerCopy = i18n.ts._hata._hatask._screenPicker;
+const pickerCopyX = i18n.tsx._hata._hatask._screenPicker;
 
-const props = withDefaults(defineProps<{ title?: string; screens: readonly HatagoesCatalogEntry[]; pins: readonly string[]; appPins?: readonly string[]; ready?: boolean; saving?: boolean; pinLimit?: number; pinLabel?: string; fixedPinIds?: readonly string[]; inlineReorder?: boolean; pinnableIds?: readonly string[]; showNavigationPins?: boolean; monochrome?: boolean }>(), { title: '全てのアプリ', appPins: () => [], ready: true, saving: false, pinLimit: 5, pinLabel: 'ナビ', fixedPinIds: () => [], inlineReorder: false, showNavigationPins: true, monochrome: false });
+const props = withDefaults(defineProps<{ title?: string; screens: readonly HatagoesCatalogEntry[]; pins: readonly string[]; appPins?: readonly string[]; ready?: boolean; saving?: boolean; pinLimit?: number; pinLabel?: string; fixedPinIds?: readonly string[]; inlineReorder?: boolean; pinnableIds?: readonly string[]; showNavigationPins?: boolean; monochrome?: boolean }>(), { title: i18n.ts._hata._hatask._screenPicker.allApps, appPins: () => [], ready: true, saving: false, pinLimit: 5, pinLabel: i18n.ts._hata._hatask._screenPicker.navigation, fixedPinIds: () => [], inlineReorder: false, showNavigationPins: true, monochrome: false });
 const emit = defineEmits<{ open: [screen: HatagoesCatalogEntry]; close: []; savePins: [pins: string[]]; saveAppPins: [pins: string[]]; editPins: [] }>();
 const query = ref('');
 const message = ref('');
@@ -77,7 +80,7 @@ function isApp(id: string) { return candidateIds.value.has(id); }
 
 function canPin(id: string) { return props.showNavigationPins && (!props.pinnableIds || props.pinnableIds.includes(id)); }
 
-function pinName(id: string) { return props.screens.find(screen => screen.id === id)?.label ?? getHatagoesScreen(id)?.label ?? '利用できない画面'; }
+function pinName(id: string) { return props.screens.find(screen => screen.id === id)?.label ?? getHatagoesScreen(id)?.label ?? pickerCopy.unavailableScreen; }
 
 function cancelTimer() { window.clearTimeout(timer); }
 
@@ -104,7 +107,7 @@ function open(screen: HatagoesCatalogEntry) {
 
 function togglePin(id: string) {
 	if (!props.ready || props.saving || props.fixedPinIds.includes(id) || !canPin(id)) return;
-	if (!displayPins.value.includes(id) && displayPins.value.length >= props.pinLimit) { message.value = `${props.pinLabel}は${props.pinLimit}画面までです`; return; }
+	if (!displayPins.value.includes(id) && displayPins.value.length >= props.pinLimit) { message.value = pickerCopyX.pinLimitReached({ pinLabel: props.pinLabel, pinLimit: props.pinLimit }); return; }
 	emit('savePins', displayPins.value.includes(id) ? displayPins.value.filter(value => value !== id) : [...displayPins.value, id]);
 }
 
@@ -120,7 +123,7 @@ function movePin(index: number, delta: number) {
 
 function toggleAppPin(id: string) {
 	if (!props.ready || props.saving || !isApp(id)) return;
-	if (!displayAppPins.value.includes(id) && displayAppPins.value.length >= 8) { message.value = '＋に固定するAppは8つまでです'; return; }
+	if (!displayAppPins.value.includes(id) && displayAppPins.value.length >= 8) { message.value = pickerCopy.plusLimitReached; return; }
 	emit('saveAppPins', displayAppPins.value.includes(id) ? displayAppPins.value.filter(value => value !== id) : [...displayAppPins.value, id]);
 	selected.value = null;
 }

@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 着いた段＝アクセントで塗る、今の段＝アクセントの輪、解決済みは全部 sub で塗る。
 -->
 <template>
-<ol :aria-label="`進捗 ${statusLabel[status]}`" :class="$style.steps">
+<ol :aria-label="stepsCopyX.progress({ p: statusLabel[status] })" :class="$style.steps">
 	<li v-for="(step, index) in HATAFEED_STEPS" :key="step.label" :data-state="stateOf(index)">
 		<span :class="[$style.line, $style.lineLeft]" :data-on="index > 0 && stage >= index + 1" :data-done="stage === 4" :data-edge="index === 0" aria-hidden="true"></span>
 		<span :class="[$style.line, $style.lineRight]" :data-on="index < 3 && stage > index + 1" :data-done="stage === 4" :data-edge="index === 3" aria-hidden="true"></span>
@@ -21,6 +21,8 @@ import type { HataFeedStatus } from '@/utility/hatafeed.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { HATAFEED_STAGE, HATAFEED_STEPS } from '@/utility/hatafeed-look.js';
 import { statusLabel } from '@/utility/hatafeed.js';
+import { i18n } from '@/i18n.js';
+const stepsCopyX = i18n.tsx._hata._hatafeed._steps;
 
 const props = defineProps<{ status: HataFeedStatus }>();
 

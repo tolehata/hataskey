@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
 	},
 }));
 
-vi.mock('@@/js/config.js', () => ({ instanceName: 'Hataskey', lang: 'ja-JP', url: 'https://hataskey.test' }));
+vi.mock('@@/js/config.js', () => ({ instanceName: 'Hataskey', lang: 'ja-JP', url: 'https://hataskey.test', version: 'test' }));
 vi.mock('./welcome-peek-data.js', () => ({ useWelcomePeekData: () => mocks.data }));
 vi.mock('./welcome-peek-motion.js', async importOriginal => ({
 	...await importOriginal<typeof import('./welcome-peek-motion.js')>(),
@@ -47,7 +47,7 @@ vi.mock('@/local-storage.js', () => ({ miLocalStorage: { setItem: mocks.setItem 
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: mocks.pushByPath } }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
 vi.mock('@/utility/scoped-popup-theme.js', () => ({ useScopedPopupTheme: (dark: Ref<boolean>) => { mocks.authTheme(dark); return mocks.popup; } }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { impressum: '運営者情報', termsOfService: '利用規約', privacyPolicy: 'プライバシーポリシー' } } }));
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { impressum: '運営者情報', termsOfService: '利用規約', privacyPolicy: 'プライバシーポリシー' } } }))().i18n));
 vi.mock('@/utility/welcome-public-notes.js', () => ({ publicAssetUrl: (value: unknown) => typeof value === 'string' ? value : null }));
 vi.mock('@/utility/sanitize-server-description.js', () => ({ sanitizeServerDescription: (value: string) => value }));
 vi.mock('@/components/MkSigninDialog.vue', () => ({ default: { name: 'ExistingSigninDialog', render: () => null } }));

@@ -13,15 +13,17 @@ import type { HataFeedStatusTab } from '@/utility/hatafeed-look.js';
 import { HATAFEED_ACTIVE_STATUSES } from '@/utility/hatafeed-home-data.js';
 import { HATAFEED_STATUS_TABS } from '@/utility/hatafeed-look.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const sortCopy = i18n.ts._hata._hatafeed._issueSort;
 
 export type HataFeedIssueSort = 'new' | 'old' | 'updated' | 'agreements' | 'comments';
 
 export const HATAFEED_ISSUE_SORTS: readonly { id: HataFeedIssueSort; label: string; icon: HataFeedIconName }[] = [
-	{ id: 'new', label: '新しい順', icon: 'down' },
-	{ id: 'old', label: '古い順', icon: 'up' },
-	{ id: 'updated', label: '更新順', icon: 'clock' },
-	{ id: 'agreements', label: 'いいねの多い順', icon: 'heart' },
-	{ id: 'comments', label: 'コメントの多い順', icon: 'reply' },
+	{ id: 'new', label: sortCopy.newest, icon: 'down' },
+	{ id: 'old', label: sortCopy.oldest, icon: 'up' },
+	{ id: 'updated', label: sortCopy.recentlyUpdated, icon: 'clock' },
+	{ id: 'agreements', label: sortCopy.mostLiked, icon: 'heart' },
+	{ id: 'comments', label: sortCopy.mostComments, icon: 'reply' },
 ];
 
 export const HATAFEED_ISSUE_PAGE_SIZES = [10, 50, 100] as const;

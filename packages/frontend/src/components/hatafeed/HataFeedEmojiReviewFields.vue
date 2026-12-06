@@ -6,20 +6,20 @@ PC はカテゴリを選択欄、スマホは丸い札で選ぶ。今までど�
 -->
 <template>
 <div v-if="fields" :class="$style.fields" :data-phone="phone || undefined">
-	<label :class="$style.field">名前<span :class="$style.name"><span aria-hidden="true">:</span><input :value="fields.name" type="text" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" :readonly="!editable" @input="state.patchFields({ name: ($event.target as HTMLInputElement).value })"><span aria-hidden="true">:</span></span></label>
+	<label :class="$style.field">{{ rFieldsCopy.name }}<span :class="$style.name"><span aria-hidden="true">:</span><input :value="fields.name" type="text" maxlength="128" autocapitalize="off" autocomplete="off" spellcheck="false" :readonly="!editable" @input="state.patchFields({ name: ($event.target as HTMLInputElement).value })"><span aria-hidden="true">:</span></span></label>
 
 	<div v-if="phone" :class="$style.field">
-		<span :id="`${uid}-category`">カテゴリ</span>
-		<div role="radiogroup" :aria-labelledby="`${uid}-category`" :class="$style.chips"><button v-for="item in options" :key="item.value" type="button" role="radio" class="hfl-press" :class="$style.chip" :aria-checked="!writing && (fields.category ?? '') === item.value" :disabled="!editable" @click="choose(item.value)">{{ item.label }}</button><button type="button" role="radio" class="hfl-press" :class="$style.chip" :aria-checked="writing" :disabled="!editable" @click="write">＋ 新しいカテゴリ</button></div>
+		<span :id="`${uid}-category`">{{ rFieldsCopy.category }}</span>
+		<div role="radiogroup" :aria-labelledby="`${uid}-category`" :class="$style.chips"><button v-for="item in options" :key="item.value" type="button" role="radio" class="hfl-press" :class="$style.chip" :aria-checked="!writing && (fields.category ?? '') === item.value" :disabled="!editable" @click="choose(item.value)">{{ item.label }}</button><button type="button" role="radio" class="hfl-press" :class="$style.chip" :aria-checked="writing" :disabled="!editable" @click="write">{{ rFieldsCopy.newCategory }}</button></div>
 	</div>
-	<label v-else :class="$style.field">カテゴリ<span :class="$style.select"><select :value="writing ? NEW_CATEGORY : fields.category ?? ''" :disabled="!editable" @change="onSelect"><option v-for="item in options" :key="item.value" :value="item.value">{{ item.label }}</option><option :value="NEW_CATEGORY">＋ 新しいカテゴリを作成</option></select><HataFeedIcon name="chevronDown" :size="16" :stroke="2"/></span></label>
-	<input v-if="writing" ref="newInput" class="hfl-drop" :class="$style.input" :value="fields.category ?? ''" type="text" maxlength="128" aria-label="新しいカテゴリの名前" placeholder="新しいカテゴリの名前" :readonly="!editable" @input="state.patchFields({ category: ($event.target as HTMLInputElement).value || null })">
+	<label v-else :class="$style.field">{{ rFieldsCopy.category }}<span :class="$style.select"><select :value="writing ? NEW_CATEGORY : fields.category ?? ''" :disabled="!editable" @change="onSelect"><option v-for="item in options" :key="item.value" :value="item.value">{{ item.label }}</option><option :value="NEW_CATEGORY">{{ rFieldsCopy.createCategory }}</option></select><HataFeedIcon name="chevronDown" :size="16" :stroke="2"/></span></label>
+	<input v-if="writing" ref="newInput" class="hfl-drop" :class="$style.input" :value="fields.category ?? ''" type="text" maxlength="128" :aria-label="rFieldsCopy.newCategoryName" :placeholder="rFieldsCopy.newCategoryName" :readonly="!editable" @input="state.patchFields({ category: ($event.target as HTMLInputElement).value || null })">
 
-	<label :class="$style.field">タグ<input :class="$style.input" :value="fields.tagsRaw" type="text" :readonly="!editable" @input="state.patchFields({ tagsRaw: ($event.target as HTMLInputElement).value })"></label>
-	<label :class="$style.field"><span :class="$style.license">作者・出典・利用条件<HataFeedIcon v-if="remote" name="alertCircle" :size="15" :stroke="2" role="img" aria-hidden="false" aria-label="他サーバーの画像。利用条件を確認"/></span><textarea :class="$style.area" :data-warn="remote || undefined" :value="fields.license" rows="2" maxlength="1024" :readonly="!editable" @input="state.patchFields({ license: ($event.target as HTMLTextAreaElement).value })"></textarea></label>
+	<label :class="$style.field">{{ rFieldsCopy.tags }}<input :class="$style.input" :value="fields.tagsRaw" type="text" :readonly="!editable" @input="state.patchFields({ tagsRaw: ($event.target as HTMLInputElement).value })"></label>
+	<label :class="$style.field"><span :class="$style.license">{{ rFieldsCopy.authorSourceTerms }}<HataFeedIcon v-if="remote" name="alertCircle" :size="15" :stroke="2" role="img" aria-hidden="false" :aria-label="rFieldsCopy.remoteImage"/></span><textarea :class="$style.area" :data-warn="remote || undefined" :value="fields.license" rows="2" maxlength="1024" :readonly="!editable" @input="state.patchFields({ license: ($event.target as HTMLTextAreaElement).value })"></textarea></label>
 	<div :class="$style.switches">
-		<div><span>このサーバーのみで使用</span><HataFeedEmojiToggle :phone="phone" :on="fields.localOnly" label="このサーバーのみで使用" :disabled="!editable" @toggle="state.patchFields({ localOnly: !fields.localOnly })"/></div>
-		<div><span>センシティブ</span><HataFeedEmojiToggle :phone="phone" :on="fields.isSensitive" label="センシティブ" :disabled="!editable" @toggle="state.patchFields({ isSensitive: !fields.isSensitive })"/></div>
+		<div><span>{{ rFieldsCopy.useServerOnly }}</span><HataFeedEmojiToggle :phone="phone" :on="fields.localOnly" :label="rFieldsCopy.useServerOnly" :disabled="!editable" @toggle="state.patchFields({ localOnly: !fields.localOnly })"/></div>
+		<div><span>{{ rFieldsCopy.sensitive }}</span><HataFeedEmojiToggle :phone="phone" :on="fields.isSensitive" :label="rFieldsCopy.sensitive" :disabled="!editable" @toggle="state.patchFields({ isSensitive: !fields.isSensitive })"/></div>
 	</div>
 </div>
 </template>
@@ -30,6 +30,9 @@ import '@/components/hatafeed/hatafeed-look.css';
 import type { HataFeedEmojiReviewState } from '@/utility/use-hatafeed-emoji-review.js';
 import HataFeedEmojiToggle from '@/components/hatafeed/HataFeedEmojiToggle.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const rFieldsCopy = i18n.ts._hata._hatafeed._reviewFields;
+const rFieldsCopyX = i18n.tsx._hata._hatafeed._reviewFields;
 
 /** 選択肢の値が本物のカテゴリの名前と重ならないようにする */
 const NEW_CATEGORY = '__hatafeed_new_category__';
@@ -46,9 +49,9 @@ const remote = computed(() => props.state.current?.sourceType === 'remote');
 // 申請者が提案した、まだ無いカテゴリも選べるようにする
 const proposed = computed(() => props.state.current?.category ?? null);
 const options = computed(() => [
-	{ value: '', label: 'カテゴリなし' },
+	{ value: '', label: rFieldsCopy.noCategory },
 	...props.state.categories.map(value => ({ value, label: value })),
-	...[...new Set([proposed.value, writing.value ? null : fields.value?.category ?? null])].flatMap(value => value && !props.state.categories.includes(value) ? [{ value, label: `${value}（新規）` }] : []),
+	...[...new Set([proposed.value, writing.value ? null : fields.value?.category ?? null])].flatMap(value => value && !props.state.categories.includes(value) ? [{ value, label: rFieldsCopyX.newValue({ value }) }] : []),
 ]);
 
 function choose(value: string): void {

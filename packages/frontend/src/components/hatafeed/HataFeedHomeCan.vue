@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 PC は高さ92px・右下に矢印。デッキの窓（compact）は高さ96px・名前 13.5px・矢印なし（キャンバス HataFeedDeck）。
 -->
 <template>
-<HataFeedHomeCard :labelId="labelId" title="やれること" icon="sparkles" kind="tight" delay=".06s">
+<HataFeedHomeCard :labelId="labelId" :title="canCopy.whatCanDo" icon="sparkles" kind="tight" delay=".06s">
 	<div :class="$style.grid" :data-compact="compact || undefined">
 		<button v-for="item in items" :key="item.label" type="button" class="hfl-press hfl-card hfl-can" :class="$style.can" @click="item.run()">
 			<span class="hfl-can-glow" :class="$style.canGlow" aria-hidden="true"></span>
@@ -24,6 +24,8 @@ import HataFeedHomeCard from '@/components/hatafeed/HataFeedHomeCard.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import { hataKyuTileArt } from '@/utility/hata-kyu-look.js';
+import { i18n } from '@/i18n.js';
+const canCopy = i18n.ts._hata._hatafeed._homeCan;
 
 defineProps<{
 	labelId: string;

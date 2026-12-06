@@ -9,12 +9,12 @@ import type { HatadyActivity, HatadyMediaSession } from './hatady-media.js';
 import { HATA_GOES_HOST } from './hatagoes-context.js';
 
 const fixture = vi.hoisted(() => ({ menu: vi.fn(), clipboard: vi.fn(), push: vi.fn(), popup: vi.fn(() => ({ dispose: vi.fn() })) }));
-vi.mock('@@/js/config.js', () => ({ url: 'https://example.test' }));
+vi.mock('@@/js/config.js', () => ({ url: 'https://example.test', lang: 'ja-JP', version: 'test' }));
 vi.mock('@/i.js', () => ({ $i: { id: 'me' } }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: {
 	copyLink: 'リンクをコピー', reactionsList: 'リアクション一覧',
 	_hata: { _hatady: { _home: { openInHatady: 'Hatadyで開く', edit: '編集', delete: '削除', report: '通報', hatadyProfile: 'プロフィール' } } },
-} } }));
+} } }))().i18n));
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: fixture.push }, useRouter: () => ({ pushByPath: fixture.push }) }));
 vi.mock('@/utility/hatady-home.js', () => ({ activityData: () => ({ title: '', body: '' }) }));
 vi.mock('@/utility/hatady-prefs.js', () => ({ loadHatadyDisplay: vi.fn() }));

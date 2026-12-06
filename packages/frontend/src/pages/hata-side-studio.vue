@@ -66,7 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="buttonPickerOpen" :class="$style.creationPicker">
 					<div :class="$style.pickerHead"><strong>{{ copy.createButton }}</strong><button class="_button" @click="buttonPickerOpen = false"><i class="ti ti-x"></i></button></div>
 					<label v-if="!inHataGoes">{{ copy.feature }}<select v-model="newButtonMenuId" :class="$style.select"><option v-for="item in availableMenuItems" :key="item.id" :value="item.id">{{ getHataSideStudioMenuDisplayLabel(item.id, item.label) }}</option></select></label>
-						<template v-else><label>{{ copy.feature }}<input v-model="buttonSearch" type="search" :class="$style.input" placeholder="機能をさがす"></label><div :class="$style.featureList" role="radiogroup" :aria-label="copy.feature"><button v-for="item in filteredMenuItems" :key="item.id" type="button" class="_button" role="radio" :aria-checked="newButtonMenuId === item.id" @click="newButtonMenuId = item.id"><HataAppNavIcon v-if="hataAppForMenuIcon(item.id, item.icon)" :app="hataAppForMenuIcon(item.id, item.icon)!" :size="22" :monochrome="studioDark"/><i v-else :class="item.icon"></i><span>{{ getHataSideStudioMenuDisplayLabel(item.id, item.label) }}</span><i v-if="newButtonMenuId === item.id" class="ti ti-check"></i></button><p v-if="!filteredMenuItems.length">一致する機能はありません</p></div></template>
+						<template v-else><label>{{ copy.feature }}<input v-model="buttonSearch" type="search" :class="$style.input" :placeholder="studioCopy.findFeature"></label><div :class="$style.featureList" role="radiogroup" :aria-label="copy.feature"><button v-for="item in filteredMenuItems" :key="item.id" type="button" class="_button" role="radio" :aria-checked="newButtonMenuId === item.id" @click="newButtonMenuId = item.id"><HataAppNavIcon v-if="hataAppForMenuIcon(item.id, item.icon)" :app="hataAppForMenuIcon(item.id, item.icon)!" :size="22" :monochrome="studioDark"/><i v-else :class="item.icon"></i><span>{{ getHataSideStudioMenuDisplayLabel(item.id, item.label) }}</span><i v-if="newButtonMenuId === item.id" class="ti ti-check"></i></button><p v-if="!filteredMenuItems.length">{{ studioCopy.noMatch }}</p></div></template>
 					<span v-if="!isUiS">{{ copy.buttonShape }}</span><div v-if="!isUiS" :class="$style.shapePicker"><button v-for="shape in buttonShapes" :key="shape.value" class="_button" :aria-pressed="newButtonShape === shape.value" @click="newButtonShape = shape.value"><span :data-shape="shape.value"></span><small>{{ shape.label }}</small></button></div>
 					<div :class="$style.pickerActions"><button class="_button" @click="buttonPickerOpen = false">{{ copy.cancel }}</button><button class="_buttonPrimary" :disabled="!newButtonMenuId || (inHataGoes && !filteredMenuItems.some(item => item.id === newButtonMenuId))" @click="confirmAddButton">{{ copy.add }}</button></div>
 				</div>
@@ -75,7 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="widgetPickerOpen" :class="$style.creationPicker">
 					<div :class="$style.pickerHead"><strong>{{ copy.createWidget }}</strong><button class="_button" @click="widgetPickerOpen = false"><i class="ti ti-x"></i></button></div>
 					<label v-if="!inHataGoes">{{ copy.type }}<select v-model="newWidgetKind" :class="$style.select"><option v-for="widget in availableWidgetChoices" :key="widget.kind" :value="widget.kind">{{ widget.label }}</option></select></label>
-					<template v-else><label>{{ copy.type }}<input v-model="widgetSearch" type="search" :class="$style.input" placeholder="機能をさがす"></label><div :class="$style.featureList" role="radiogroup" :aria-label="copy.type"><button v-for="widget in filteredWidgetChoices" :key="widget.kind" type="button" class="_button" role="radio" :aria-checked="newWidgetKind === widget.kind" @click="newWidgetKind = widget.kind"><i :class="widget.icon"></i><span>{{ widget.label }}</span><i v-if="newWidgetKind === widget.kind" class="ti ti-check"></i></button><p v-if="!filteredWidgetChoices.length">一致する機能はありません</p></div></template>
+					<template v-else><label>{{ copy.type }}<input v-model="widgetSearch" type="search" :class="$style.input" :placeholder="studioCopy.findFeature"></label><div :class="$style.featureList" role="radiogroup" :aria-label="copy.type"><button v-for="widget in filteredWidgetChoices" :key="widget.kind" type="button" class="_button" role="radio" :aria-checked="newWidgetKind === widget.kind" @click="newWidgetKind = widget.kind"><i :class="widget.icon"></i><span>{{ widget.label }}</span><i v-if="newWidgetKind === widget.kind" class="ti ti-check"></i></button><p v-if="!filteredWidgetChoices.length">{{ studioCopy.noMatch }}</p></div></template>
 					<div :class="$style.pickerActions"><button class="_button" @click="widgetPickerOpen = false">{{ copy.cancel }}</button><button class="_buttonPrimary" :disabled="inHataGoes && !filteredWidgetChoices.some(item => item.kind === newWidgetKind)" @click="confirmAddWidget">{{ copy.add }}</button></div>
 				</div>
 				</Transition>
@@ -330,6 +330,8 @@ import HataAppNavIcon from '@/components/HataAppNavIcon.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { hataAppForMenuIcon, hataAppForMenuLabel } from '@/utility/hata-app-brand.js';
 import { store } from '@/store.js';
+const studioCopy = i18n.ts._hata._sideStudio;
+const studioCopyX = i18n.tsx._hata._sideStudio;
 
 const copy = i18n.ts._hata._hataSideStudio._main;
 const copyx = i18n.tsx._hata._hataSideStudio._main;
@@ -344,7 +346,7 @@ const studioRouter = inHataGoes ? useRouter() : mainRouter;
 const isUiS = hk3ThemeContext != null;
 const uiSCopy = i18n.ts._hata._hataskeyUi3;
 const uiSPreviewDeck = ref(false);
-const uiSAppearanceNote = 'UI Sでは配色と形をテーマに統一します';
+const uiSAppearanceNote = studioCopy.uiSAppearanceNote;
 const isBrandMenu = (id: string): boolean => ['hatask', 'hatady', 'hatafeed'].includes(id);
 const isHatasabaDeckUi = computed(() => miLocalStorage.getItem('ui') === 'simple' && prefer.r['simpleUi.deckMode'].value === true);
 const studioDialogControl = ref<HTMLInputElement | HTMLSelectElement | null>(null);
@@ -1159,7 +1161,7 @@ async function chooseDirectTarget(button: HataSideButton) { const collection = b
 
 async function renameProfile() { const result = await askStudioPrompt(copy.profileName, copy.profileNameDescription, activeProfile.value.name); if (result) activeProfile.value.name = result.slice(0, 80); }
 
-async function addProfile() { if (draft.value.profiles.length >= profileLimit.value) { await openStudioDialog({ kind: 'confirm', title: copy.profileLimit, text: copyx.profileLimitDescription({ limit: profileLimit.value.toString() }), icon: 'ti ti-alert-circle', confirmLabel: copy.close, cancelLabel: '', value: '', options: [] }); return; } const profile = createDefaultProfile(prefer.r['simpleUi.sidebar'].value as any[], `プロファイル ${draft.value.profiles.length + 1}`); draft.value.profiles.push(profile); draft.value.activeProfileId = profile.id; selectedId.value = null; }
+async function addProfile() { if (draft.value.profiles.length >= profileLimit.value) { await openStudioDialog({ kind: 'confirm', title: copy.profileLimit, text: copyx.profileLimitDescription({ limit: profileLimit.value.toString() }), icon: 'ti ti-alert-circle', confirmLabel: copy.close, cancelLabel: '', value: '', options: [] }); return; } const profile = createDefaultProfile(prefer.r['simpleUi.sidebar'].value as any[], studioCopyX.profileN({ p: draft.value.profiles.length + 1 })); draft.value.profiles.push(profile); draft.value.activeProfileId = profile.id; selectedId.value = null; }
 
 async function removeProfile() { if (draft.value.profiles.length <= 1) return; if (!await askStudioConfirm(copy.deleteProfile, copyx.deleteProfileDescription({ name: profileDisplayName(activeProfile.value.name) }), copy.deleteAction, 'ti ti-trash')) return; const index = activeProfileIndex(); draft.value.profiles.splice(index, 1); draft.value.activeProfileId = draft.value.profiles[Math.max(0, index - 1)].id; selectedId.value = null; }
 

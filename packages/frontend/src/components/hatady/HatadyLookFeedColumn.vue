@@ -9,30 +9,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 旗鯖fork(2026-12-02): data-kyu-* はハタキュテーマの手描きの線・丸ゴシックの見出し・記号の印（components/hatakyu/hata-kyu-look.scss） -->
 <section class="hfl-rise hatafeed-look-scope" :class="$style.column" data-kyu-card="after" data-kyu-static style="animation-delay: .14s" :aria-labelledby="`${uid}-tl`">
 	<div :class="$style.head">
-		<h2 :id="`${uid}-tl`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="timeline" :size="18" :stroke="2"/></span>タイムライン</h2>
-		<button type="button" class="hfl-press" :class="$style.filter" :data-on="periodActive || panel === 'period'" aria-label="期間・ジャンプ" title="期間・ジャンプ" :aria-expanded="panel === 'period'" @click="toggle('period')"><HatadyIcon name="calendar" :size="20"/></button>
-		<button type="button" class="hfl-press" :class="$style.filter" :data-on="kind !== 'all' || panel === 'kind'" :aria-label="`活動の種類：${kindDef.label}`" :title="`活動の種類：${kindDef.label}`" :aria-expanded="panel === 'kind'" @click="toggle('kind')"><HatadyIcon :name="kindDef.icon" :size="20"/></button>
+		<h2 :id="`${uid}-tl`" :class="$style.h2" data-kyu-heading><span :class="$style.h2Icon" data-kyu-mark><HatadyIcon name="timeline" :size="18" :stroke="2"/></span>{{ feedColCopy.timeline }}</h2>
+		<button type="button" class="hfl-press" :class="$style.filter" :data-on="periodActive || panel === 'period'" :aria-label="feedColCopy.periodJump" :title="feedColCopy.periodJump" :aria-expanded="panel === 'period'" @click="toggle('period')"><HatadyIcon name="calendar" :size="20"/></button>
+		<button type="button" class="hfl-press" :class="$style.filter" :data-on="kind !== 'all' || panel === 'kind'" :aria-label="feedColCopyX.kindWith({ label: kindDef.label })" :title="feedColCopyX.kindWith({ label: kindDef.label })" :aria-expanded="panel === 'kind'" @click="toggle('kind')"><HatadyIcon :name="kindDef.icon" :size="20"/></button>
 	</div>
 	<div :class="$style.scopeRow">
-		<div role="radiogroup" aria-label="記録の範囲" :class="$style.scopes">
+		<div role="radiogroup" :aria-label="feedColCopy.recordScope" :class="$style.scopes">
 			<button v-for="option in scopes" :key="option.value" type="button" role="radio" class="hfl-press" :class="$style.scope" :aria-checked="option.value === scope" :aria-label="option.label" :title="option.label" @click="emit('update:scope', option.value)"><HatadyIcon :name="option.icon" :size="20"/><HataTabLabel :on="option.value === scope" :gap="5">{{ option.label }}</HataTabLabel></button>
 		</div>
 	</div>
 	<div :class="$style.feed" data-hy-records-list :data-switching="switching || undefined" :aria-busy="switching || undefined">
 		<div v-if="panel === 'period'" class="hfl-drop" :class="$style.panel">
-			<HatadyLookPeriodForm :since="sinceDraft" :until="untilDraft" :jump="jumpDraft" :error="periodError" clearLabel="解除" @update:since="emit('update:sinceDraft', $event)" @update:until="emit('update:untilDraft', $event)" @update:jump="emit('update:jumpDraft', $event)" @apply="panel = null; emit('applyPeriod')" @clear="panel = null; emit('clearPeriod')" @preset="panel = null; emit('presetPeriod', $event)" @jump="panel = null; emit('jump')"/>
+			<HatadyLookPeriodForm :since="sinceDraft" :until="untilDraft" :jump="jumpDraft" :error="periodError" :clearLabel="feedColCopy.clear" @update:since="emit('update:sinceDraft', $event)" @update:until="emit('update:untilDraft', $event)" @update:jump="emit('update:jumpDraft', $event)" @apply="panel = null; emit('applyPeriod')" @clear="panel = null; emit('clearPeriod')" @preset="panel = null; emit('presetPeriod', $event)" @jump="panel = null; emit('jump')"/>
 		</div>
-		<div v-if="panel === 'kind'" role="radiogroup" aria-label="活動の種類" class="hfl-drop" :class="[$style.panel, $style.kinds]">
+		<div v-if="panel === 'kind'" role="radiogroup" :aria-label="feedColCopy.activityType" class="hfl-drop" :class="[$style.panel, $style.kinds]">
 			<button v-for="item in kinds" :key="item.id" type="button" role="radio" class="hfl-press" :class="$style.kindChip" :aria-checked="item.id === kind" @click="panel = null; emit('update:kind', item.id)"><HatadyIcon :name="item.icon" :size="16" :stroke="2"/>{{ item.label }}</button>
 		</div>
-		<p v-if="periodActive" :class="$style.periodChip"><HatadyIcon name="calendar" :size="14" :stroke="2"/>{{ periodText }}<button type="button" class="hfl-press" aria-label="期間を解除" @click="emit('clearPeriod')"><HatadyIcon name="close" :size="14" :stroke="2.2"/></button></p>
+		<p v-if="periodActive" :class="$style.periodChip"><HatadyIcon name="calendar" :size="14" :stroke="2"/>{{ periodText }}<button type="button" class="hfl-press" :aria-label="feedColCopy.clearPeriod" @click="emit('clearPeriod')"><HatadyIcon name="close" :size="14" :stroke="2.2"/></button></p>
 		<p v-if="error" role="alert" :class="$style.empty">{{ error }}</p>
 		<p v-else-if="!loading && !activities.length" role="status" :class="$style.empty"><HataKyuArt name="dogSidewalk" night="stargazing" spot="empty" size="104px"/>{{ emptyText }}</p>
 		<HatadyLookActivityCard
 			v-for="activity in activities" :key="activity.id" :activity="activity" :showAuthor="scope !== 'mine'" :showKindChip="scope !== 'mine'"
 			@openLog="emit('openLog', $event)" @openBook="emit('openBook', $event)" @openMedia="emit('openMedia', $event)" @openSession="(id, work) => emit('openSession', id, work)" @openProfile="emit('openProfile', $event)" @edit="emit('edit', $event)" @deleted="emit('deleted', activity)" @menu="(value, event) => emit('menu', value, event)"
 		/>
-		<button v-if="hasMore" type="button" class="hfl-press" :class="$style.more" :disabled="loading" @click="emit('loadMore')">さらに読み込む</button>
+		<button v-if="hasMore" type="button" class="hfl-press" :class="$style.more" :disabled="loading" @click="emit('loadMore')">{{ feedColCopy.loadMore }}</button>
 	</div>
 </section>
 </template>
@@ -48,6 +48,9 @@ import type { HatadyActivity } from '@/utility/hatady-media.js';
 import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
 import { HATADY_LOOK_KINDS } from '@/utility/hatady-look.js';
 import '@/components/hatafeed/hatafeed-look.css';
+import { i18n } from '@/i18n.js';
+const feedColCopy = i18n.ts._hata._hatady._feedColumn;
+const feedColCopyX = i18n.tsx._hata._hatady._feedColumn;
 
 const props = defineProps<{
 	activities: HatadyActivity[];
@@ -93,9 +96,9 @@ const panel = ref<'period' | 'kind' | null>(null);
 const SCOPE_ICONS: Record<string, HatadyIconName> = { mine: 'profile', recent: 'users', following: 'userCheck', all: 'shield' };
 const scopes = computed(() => props.scopeOptions.map(option => ({ ...option, icon: SCOPE_ICONS[option.value] ?? 'records' })));
 /** 活動の種類（ボードの TL_KINDS。今の Hatady で複数を選んだまま残っているときは「保存した絞り込み」） */
-const kinds = computed(() => [{ id: 'all', label: 'すべて', icon: 'records' as HatadyIconName }, ...HATADY_LOOK_KINDS, ...(props.kind === 'saved' ? [{ id: 'saved', label: '保存した絞り込み', icon: 'filter' as HatadyIconName }] : [])]);
+const kinds = computed(() => [{ id: 'all', label: feedColCopy.all, icon: 'records' as HatadyIconName }, ...HATADY_LOOK_KINDS, ...(props.kind === 'saved' ? [{ id: 'saved', label: feedColCopy.savedFilter, icon: 'filter' as HatadyIconName }] : [])]);
 const kindDef = computed(() => kinds.value.find(item => item.id === props.kind) ?? kinds.value[0]);
-const emptyText = computed(() => props.periodActive ? 'この期間の記録はありません' : props.kind !== 'all' ? '条件に合う記録はありません' : 'まだ活動がありません。最初の活動を記録しましょう');
+const emptyText = computed(() => props.periodActive ? feedColCopy.noRecordsPeriod : props.kind !== 'all' ? feedColCopy.noRecordsMatchFilters : feedColCopy.noActivity);
 
 function toggle(next: 'period' | 'kind'): void {
 	panel.value = panel.value === next ? null : next;

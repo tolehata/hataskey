@@ -11,35 +11,35 @@ layout='band' は UI S の PC：タイムラインの上の帯（2026-11-26 利�
 -->
 <template>
 <div ref="rootEl" :class="$style.root" :data-variant="variant" :data-layout="layout" :data-tone="tone" :data-motion="motion" data-hatady-filter-bar @keydown.esc="open = null">
-	<div :class="$style.row" role="toolbar" aria-label="Hatady の絞り込み">
-		<div :class="$style.seg" role="radiogroup" aria-label="記録の範囲">
+	<div :class="$style.row" role="toolbar" :aria-label="tlFilterCopy.hatadyFilters">
+		<div :class="$style.seg" role="radiogroup" :aria-label="tlFilterCopy.recordScope">
 			<span :class="$style.pill" :style="{ transform: `translateX(${scopeIndex * 100}%)` }" aria-hidden="true"></span>
 			<button v-for="option in scopes" :key="option.value" type="button" role="radio" :class="$style.segButton" :aria-checked="option.value === filter.scope" :aria-label="option.label" :title="option.label" @click="pickScope(option.value)">
 				<!-- スマホ（短い名前）は幅が足りず名前が切れるので、札の絵は出さない -->
 				<i v-if="labels === 'full'" :class="option.icon" aria-hidden="true"></i><span>{{ labels === 'full' ? option.label : option.short }}</span>
 			</button>
 		</div>
-		<button type="button" :class="$style.kind" :data-on="filter.kind !== 'all' || undefined" :data-open="open === 'kind' || undefined" aria-haspopup="dialog" :aria-expanded="open === 'kind'" :aria-label="`活動の種類：${kind.label}`" :title="`活動の種類：${kind.label}`" @click="toggle('kind')">
+		<button type="button" :class="$style.kind" :data-on="filter.kind !== 'all' || undefined" :data-open="open === 'kind' || undefined" aria-haspopup="dialog" :aria-expanded="open === 'kind'" :aria-label="tlFilterCopyX.kindWith({ label: kind.label })" :title="tlFilterCopyX.kindWith({ label: kind.label })" @click="toggle('kind')">
 			<i :class="kind.icon" aria-hidden="true"></i><span v-if="labels === 'full'">{{ kind.label }}</span><i class="ti ti-chevron-down" :class="$style.chevron" aria-hidden="true"></i>
 		</button>
-		<button type="button" :class="$style.icon" :data-on="filter.period.preset !== 'all' || open === 'period' || undefined" aria-haspopup="dialog" :aria-expanded="open === 'period'" :aria-label="`期間：${periodLabel}`" :title="`期間：${periodLabel}`" @click="toggle('period')"><i class="ti ti-calendar" aria-hidden="true"></i></button>
-		<button v-if="refresh" type="button" :class="$style.icon" aria-label="タイムラインを更新" title="タイムラインを更新" @click="emit('refresh')"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+		<button type="button" :class="$style.icon" :data-on="filter.period.preset !== 'all' || open === 'period' || undefined" aria-haspopup="dialog" :aria-expanded="open === 'period'" :aria-label="tlFilterCopyX.periodWith({ periodLabel })" :title="tlFilterCopyX.periodWith({ periodLabel })" @click="toggle('period')"><i class="ti ti-calendar" aria-hidden="true"></i></button>
+		<button v-if="refresh" type="button" :class="$style.icon" :aria-label="tlFilterCopy.refreshTimeline" :title="tlFilterCopy.refreshTimeline" @click="emit('refresh')"><i class="ti ti-refresh" aria-hidden="true"></i></button>
 	</div>
-	<div v-if="open === 'kind'" :class="$style.pop" role="dialog" aria-label="活動の種類">
-		<p :class="$style.popTitle">活動の種類</p>
+	<div v-if="open === 'kind'" :class="$style.pop" role="dialog" :aria-label="tlFilterCopy.activityType">
+		<p :class="$style.popTitle">{{ tlFilterCopy.activityType }}</p>
 		<div :class="$style.chips">
 			<button v-for="option in kinds" :key="option.value" type="button" :class="$style.chip" :aria-pressed="option.value === filter.kind" @click="pickKind(option.value)"><i :class="option.icon" aria-hidden="true"></i>{{ option.label }}</button>
 		</div>
 	</div>
-	<div v-if="open === 'period'" :class="$style.pop" role="dialog" aria-label="期間">
-		<p :class="$style.popTitle">期間</p>
+	<div v-if="open === 'period'" :class="$style.pop" role="dialog" :aria-label="tlFilterCopy.period">
+		<p :class="$style.popTitle">{{ tlFilterCopy.period }}</p>
 		<div :class="$style.chips">
 			<button v-for="preset in presets" :key="preset" type="button" :class="$style.chip" :aria-pressed="filter.period.preset === preset" @click="pickPreset(preset)">{{ hatadyTimelinePresetLabel(preset) }}</button>
 		</div>
 		<form :class="$style.custom" @submit.prevent="applyCustom">
-			<label><span>開始日</span><input v-model="sinceDraft" type="date" aria-label="開始日"></label>
-			<label><span>終了日</span><input v-model="untilDraft" type="date" aria-label="終了日"></label>
-			<button type="submit" :class="$style.apply" :disabled="!customValid">この期間で見る</button>
+			<label><span>{{ tlFilterCopy.startDate }}</span><input v-model="sinceDraft" type="date" :aria-label="tlFilterCopy.startDate"></label>
+			<label><span>{{ tlFilterCopy.endDate }}</span><input v-model="untilDraft" type="date" :aria-label="tlFilterCopy.endDate"></label>
+			<button type="submit" :class="$style.apply" :disabled="!customValid">{{ tlFilterCopy.viewPeriod }}</button>
 		</form>
 	</div>
 </div>
@@ -60,6 +60,8 @@ import {
 } from '@/utility/hatady-timeline-filter.js';
 import type { HatadyTimelineFilter, HatadyTimelinePeriodPreset } from '@/utility/hatady-timeline-filter.js';
 import type { HatadyTimelineKind, HatadyTimelineScope } from '@/utility/hatady-timeline.js';
+const tlFilterCopy = i18n.ts._hata._hatady._timelineFilter;
+const tlFilterCopyX = i18n.tsx._hata._hatady._timelineFilter;
 
 const props = withDefaults(defineProps<{
 	filter: HatadyTimelineFilter;
@@ -78,11 +80,11 @@ function text(read: () => string | undefined, fallback: string): string {
 }
 
 const SCOPE_META: Record<HatadyTimelineScope, { icon: string; short: string; label: () => string }> = {
-	mine: { icon: 'ti ti-user', short: '自分', label: () => text(() => i18n.ts._hata._hatady._page.myRecords, '自分の記録') },
-	recent: { icon: 'ti ti-users', short: 'みんな', label: () => text(() => i18n.ts._hata._hatady._page.everyone, 'みんな') },
-	following: { icon: 'ti ti-user-check', short: 'フォロー', label: () => text(() => i18n.ts._hata._hatady._home.tabFollowing, 'フォロー中') },
+	mine: { icon: 'ti ti-user', short: tlFilterCopy.me, label: () => text(() => i18n.ts._hata._hatady._page.myRecords, tlFilterCopy.myRecords) },
+	recent: { icon: 'ti ti-users', short: tlFilterCopy.everyone, label: () => text(() => i18n.ts._hata._hatady._page.everyone, tlFilterCopy.everyone) },
+	following: { icon: 'ti ti-user-check', short: tlFilterCopy.following, label: () => text(() => i18n.ts._hata._hatady._home.tabFollowing, tlFilterCopy.followingLabel) },
 };
-const KIND_FALLBACK: Record<string, string> = { study: '勉強・読書', movie: '映画', game: 'ゲーム', exercise: '運動', work: '作業', cooking: '料理' };
+const KIND_FALLBACK: Record<string, string> = { study: tlFilterCopy.studyReading, movie: tlFilterCopy.movies, game: tlFilterCopy.games, exercise: tlFilterCopy.exercise, work: tlFilterCopy.work, cooking: tlFilterCopy.cooking };
 
 const rootEl = ref<HTMLElement | null>(null);
 const open = ref<'kind' | 'period' | null>(null);
@@ -90,7 +92,7 @@ const motion = computed(() => prefer.r.animation.value);
 const scopes = computed(() => HATADY_TIMELINE_SCOPES.map(value => ({ value, icon: SCOPE_META[value].icon, short: SCOPE_META[value].short, label: SCOPE_META[value].label() })));
 const scopeIndex = computed(() => Math.max(0, HATADY_TIMELINE_SCOPES.indexOf(props.filter.scope)));
 const kinds = computed(() => [
-	{ value: 'all' as const, label: text(() => i18n.ts._hata._hatady._home.filterAll, 'すべて'), icon: 'ti ti-notebook' },
+	{ value: 'all' as const, label: text(() => i18n.ts._hata._hatady._home.filterAll, tlFilterCopy.all), icon: 'ti ti-notebook' },
 	...HATADY_ACTIVITY_CHOICES.map(choice => ({ value: choice.value, label: text(() => choice.label, KIND_FALLBACK[choice.value] ?? choice.value), icon: choice.icon })),
 ]);
 const kind = computed(() => kinds.value.find(option => option.value === props.filter.kind) ?? kinds.value[0]);

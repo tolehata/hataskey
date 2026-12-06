@@ -1,24 +1,24 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<section :class="$style.section" aria-label="プロジェクト設定">
-	<h2 :class="$style.title">プロジェクト</h2>
-	<p v-if="loading" role="status">読み込んでいます</p>
-	<p v-else-if="!available && !error">HataFeed を利用できません</p>
+<section :class="$style.section" :aria-label="projSetCopy.projectSettings">
+	<h2 :class="$style.title">{{ projSetCopy.project }}</h2>
+	<p v-if="loading" role="status">{{ projSetCopy.loading }}</p>
+	<p v-else-if="!available && !error">{{ projSetCopy.hatafeedIsntAvailable }}</p>
 	<template v-else-if="available">
-		<label v-if="projects.length" :class="$style.selector"><span>対象のプロジェクト</span><select v-model="selectedId" :disabled="busy" aria-label="対象のプロジェクト"><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}{{ project.suspended ? copy.suspendedSuffix : '' }}</option></select></label>
+		<label v-if="projects.length" :class="$style.selector"><span>{{ projSetCopy.targetProject }}</span><select v-model="selectedId" :disabled="busy" :aria-label="projSetCopy.targetProject"><option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}{{ project.suspended ? copy.suspendedSuffix : '' }}</option></select></label>
 		<p v-else>{{ copy.noProjects }}</p>
 		<!-- 旗鯖fork(2026-11-25 利用者の指示): 操作は1行の帯にまとめる（アイコンと短い名前。正式な名前は読み上げとツールチップ） -->
-		<div v-if="canExport || isStaff" role="group" aria-label="プロジェクトの操作" class="hf-band">
-			<button v-if="canExport" type="button" aria-label="書き出し（エクスポート）" title="エクスポート" :disabled="exportOpen || busy" @click="openExport"><i class="ti ti-download" aria-hidden="true"></i><span>書き出し</span></button>
-			<button v-if="isStaff && currentProject" type="button" :aria-label="copy.editProject" :title="copy.editProject" :disabled="busy" @click="run(editProject)"><i class="ti ti-pencil" aria-hidden="true"></i><span>編集</span></button>
-			<button v-if="isStaff" type="button" :aria-label="copy.addProject" :title="copy.addProject" :disabled="busy" @click="run(createProject)"><i class="ti ti-plus" aria-hidden="true"></i><span>追加</span></button>
+		<div v-if="canExport || isStaff" role="group" :aria-label="projSetCopy.projectActions" class="hf-band">
+			<button v-if="canExport" type="button" :aria-label="projSetCopy.exportAria" :title="projSetCopy.exportTitle" :disabled="exportOpen || busy" @click="openExport"><i class="ti ti-download" aria-hidden="true"></i><span>{{ projSetCopy.exportLabel }}</span></button>
+			<button v-if="isStaff && currentProject" type="button" :aria-label="copy.editProject" :title="copy.editProject" :disabled="busy" @click="run(editProject)"><i class="ti ti-pencil" aria-hidden="true"></i><span>{{ projSetCopy.edit }}</span></button>
+			<button v-if="isStaff" type="button" :aria-label="copy.addProject" :title="copy.addProject" :disabled="busy" @click="run(createProject)"><i class="ti ti-plus" aria-hidden="true"></i><span>{{ projSetCopy.add }}</span></button>
 			<template v-if="isStaff && currentProject">
-				<button type="button" :aria-label="currentProject.suspended ? copy.resumeProject : copy.suspendProject" :title="currentProject.suspended ? copy.resumeProject : copy.suspendProject" :disabled="busy" @click="run(toggleSuspendProject)"><i :class="currentProject.suspended ? 'ti ti-player-play' : 'ti ti-player-pause'" aria-hidden="true"></i><span>{{ currentProject.suspended ? '再開' : '停止' }}</span></button>
-				<button type="button" data-danger :aria-label="copy.deleteProjectTitle" :title="copy.deleteProjectTitle" :disabled="busy" @click="run(removeProject)"><i class="ti ti-trash" aria-hidden="true"></i><span>削除</span></button>
+				<button type="button" :aria-label="currentProject.suspended ? copy.resumeProject : copy.suspendProject" :title="currentProject.suspended ? copy.resumeProject : copy.suspendProject" :disabled="busy" @click="run(toggleSuspendProject)"><i :class="currentProject.suspended ? 'ti ti-player-play' : 'ti ti-player-pause'" aria-hidden="true"></i><span>{{ currentProject.suspended ? projSetCopy.resume : projSetCopy.suspend }}</span></button>
+				<button type="button" data-danger :aria-label="copy.deleteProjectTitle" :title="copy.deleteProjectTitle" :disabled="busy" @click="run(removeProject)"><i class="ti ti-trash" aria-hidden="true"></i><span>{{ projSetCopy.delete }}</span></button>
 			</template>
 		</div>
 	</template>
-	<p v-if="error" role="alert">{{ error }}<button v-if="!available" type="button" class="hy-secondary" @click="load">再読み込み</button></p>
+	<p v-if="error" role="alert">{{ error }}<button v-if="!available" type="button" class="hy-secondary" @click="load">{{ projSetCopy.reload }}</button></p>
 </section>
 </template>
 
@@ -31,6 +31,7 @@ import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hataFeedNotify, hataFeedProjectId } from '@/utility/hatafeed-ui.js';
+const projSetCopy = i18n.ts._hata._hatafeed._projectSettings;
 
 const dialogs = useHataGoesDialogs();
 const popup = useHataGoesPopup();
@@ -74,7 +75,7 @@ async function load() {
 		if (access.available) await loadProjects();
 	} catch {
 		available.value = false;
-		error.value = 'プロジェクトを読み込めませんでした';
+		error.value = projSetCopy.couldNotLoadProjects;
 	} finally {
 		loading.value = false;
 	}
@@ -84,13 +85,13 @@ async function run(action: () => Promise<void>) {
 	if (!available.value || !isStaff.value || busy.value) return;
 	busy.value = true;
 	error.value = '';
-	try { await action(); } catch { error.value = 'プロジェクトを更新できませんでした'; } finally { busy.value = false; }
+	try { await action(); } catch { error.value = projSetCopy.couldNotUpdateProject; } finally { busy.value = false; }
 }
 
 async function edited() {
 	await loadProjects();
 	emit('changed');
-	hataFeedNotify('プロジェクトを更新しました');
+	hataFeedNotify(projSetCopy.projectUpdated);
 }
 
 async function createProject() {

@@ -26,7 +26,7 @@ import HataAppMark from '@/components/hatagoes/HataAppMark.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataFeedGuideDesk from '@/components/hatafeed/guide/HataFeedGuideDesk.vue';
 import HataFeedGuidePhone from '@/components/hatafeed/guide/HataFeedGuidePhone.vue';
-import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookVars } from '@/utility/hata-look.js';
+import { HATA_LOOK_TOKENS, hataLookLocalName, hataLookVars } from '@/utility/hata-look.js';
 import { prefer } from '@/preferences.js';
 
 /** テーマが移り変わる絵（全体のデザイン・設定）の、テーマの順と間（キャンバスの CYCLE） */
@@ -45,7 +45,7 @@ const reducedMotion = ref(reducedMotionQuery.matches);
 const motion = computed(() => prefer.r.animation.value && !reducedMotion.value);
 const cycle = ref(0);
 const look = computed(() => CYCLE[cycle.value]);
-const lookName = computed(() => HATA_LOOK_NAMES[look.value].ja);
+const lookName = computed(() => hataLookLocalName(look.value));
 const lookStyle = computed<CSSProperties>(() => ({ ...hataLookVars(look.value), background: HATA_LOOK_TOKENS[look.value].bg, color: HATA_LOOK_TOKENS[look.value].text }));
 
 watch([() => props.scene, motion], ([scene, animate], _, onCleanup) => {

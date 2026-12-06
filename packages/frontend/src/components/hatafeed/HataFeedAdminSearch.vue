@@ -8,13 +8,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <form role="search" :class="$style.box" :data-open="open" :data-phone="phone || undefined" @submit.prevent>
 	<input v-if="open" ref="input" v-model="text" type="search" :class="$style.input" :aria-label="label" :placeholder="placeholder" @blur="onBlur" @keydown.esc.stop="close">
-	<button type="button" class="hfl-press" :class="$style.button" :aria-label="open ? '検索を閉じる' : label" :aria-expanded="open" @mousedown.prevent @click="toggle"><HataFeedIcon :name="open ? 'x' : 'search'" :size="phone ? 20 : 18" :stroke="2"/></button>
+	<button type="button" class="hfl-press" :class="$style.button" :aria-label="open ? aSearchCopy.closeSearch : label" :aria-expanded="open" @mousedown.prevent @click="toggle"><HataFeedIcon :name="open ? 'x' : 'search'" :size="phone ? 20 : 18" :stroke="2"/></button>
 </form>
 </template>
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const aSearchCopy = i18n.ts._hata._hatafeed._adminSearch;
 
 const props = withDefaults(defineProps<{ modelValue: string; label: string; placeholder?: string; phone?: boolean; delay?: number }>(), { placeholder: '', phone: false, delay: 300 });
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();

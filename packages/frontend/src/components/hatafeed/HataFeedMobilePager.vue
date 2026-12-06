@@ -6,12 +6,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div class="hatafeed-look-scope" :class="$style.pager">
-	<div role="radiogroup" :aria-label="`${label}表示件数`" :class="$style.per"><button v-for="item in HATAFEED_MOBILE_PAGE_SIZES" :key="item" type="button" role="radio" class="hfl-press" :class="$style.perButton" :aria-checked="size === item" @click="emit('size', item)">{{ item }}件</button></div>
+	<div role="radiogroup" :aria-label="pagerCopyX.perPage({ label })" :class="$style.per"><button v-for="item in HATAFEED_MOBILE_PAGE_SIZES" :key="item" type="button" role="radio" class="hfl-press" :class="$style.perButton" :aria-checked="size === item" @click="emit('size', item)">{{ pagerCopyX.perPageItem({ item }) }}</button></div>
 	<span :class="$style.grow"></span>
-	<nav :aria-label="`${label}ページ`" :class="$style.pages">
-		<button type="button" class="hfl-press" :class="$style.page" aria-label="前のページ" :disabled="page <= 0" @click="emit('page', page - 1)"><HataFeedIcon name="chevronLeft" :size="18" :stroke="2"/></button>
-		<span role="status" :aria-label="`${pages}ページ中 ${page + 1}ページ目`" :class="$style.pageText">{{ page + 1 }} / {{ pages }}</span>
-		<button type="button" class="hfl-press" :class="$style.page" aria-label="次のページ" :disabled="page >= pages - 1" @click="emit('page', page + 1)"><HataFeedIcon name="chevronRight" :size="18" :stroke="2"/></button>
+	<nav :aria-label="pagerCopyX.pages({ label })" :class="$style.pages">
+		<button type="button" class="hfl-press" :class="$style.page" :aria-label="pagerCopy.previousPage" :disabled="page <= 0" @click="emit('page', page - 1)"><HataFeedIcon name="chevronLeft" :size="18" :stroke="2"/></button>
+		<span role="status" :aria-label="pagerCopyX.pageOf({ pages, p: page + 1 })" :class="$style.pageText">{{ page + 1 }} / {{ pages }}</span>
+		<button type="button" class="hfl-press" :class="$style.page" :aria-label="pagerCopy.nextPage" :disabled="page >= pages - 1" @click="emit('page', page + 1)"><HataFeedIcon name="chevronRight" :size="18" :stroke="2"/></button>
 	</nav>
 </div>
 </template>
@@ -20,6 +20,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 import '@/components/hatafeed/hatafeed-look.css';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { HATAFEED_MOBILE_PAGE_SIZES } from '@/utility/hatafeed-issue-list.js';
+import { i18n } from '@/i18n.js';
+const pagerCopy = i18n.ts._hata._hatafeed._mobilePager;
+const pagerCopyX = i18n.tsx._hata._hatafeed._mobilePager;
 
 withDefaults(defineProps<{
 	/** 0 から */

@@ -18,12 +18,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<template v-if="migrating">
 				<span :class="$style.badge">NEW LOOK</span>
-				<h1 :id="titleId" :class="$style.mincho"><span>デザインが、</span><span>新しくなりました。</span></h1>
-				<p :class="$style.lead"><span>これまでのテーマは終わり、</span><span>新しい22のテーマに生まれ変わりました。</span><span>お気に入りを、ひとつえらんでください。</span></p>
+				<h1 :id="titleId" :class="$style.mincho"><span>{{ welcomeLookCopy.titleFirst }}</span><span>{{ welcomeLookCopy.titleSecond }}</span></h1>
+				<p :class="$style.lead"><span>{{ welcomeLookCopy.leadRetired }}</span><span>{{ welcomeLookCopy.leadReborn }}</span><span>{{ welcomeLookCopy.leadChoose }}</span></p>
 			</template>
 			<template v-else>
 				<h1 :id="titleId" :class="$style.display">Choose Your Theme</h1>
-				<p :class="$style.lead"><span>ようこそ。</span><span>まずは、お気に入りのテーマをえらんでください。</span></p>
+				<p :class="$style.lead"><span>{{ welcomeLookCopy.welcome }}</span><span>{{ welcomeLookCopy.leadChooseFirst }}</span></p>
 			</template>
 		</div>
 
@@ -34,7 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button ref="startEl" type="button" :class="[$style.start, $style.press]" :disabled="saving" @click="emit('start', pick)">
 				{{ saving ? 'Saving' : 'Start' }}<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
 			</button>
-			<p :class="$style.note">テーマは、あとから設定でいつでも変えられます。</p>
+			<p :class="$style.note">{{ welcomeLookCopy.note }}</p>
 		</div>
 	</div>
 </div>
@@ -47,6 +47,8 @@ import HataLookPicker from '@/components/hatagoes/HataLookPicker.vue';
 import { claimZIndex } from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { hataLookVars } from '@/utility/hata-look.js';
+import { i18n } from '@/i18n.js';
+const welcomeLookCopy = i18n.ts._hata._hatask._lookWelcome;
 
 const props = withDefaults(defineProps<{
 	/** 前のバージョンを使っていた人か。true なら「NEW LOOK」の移行文言。 */

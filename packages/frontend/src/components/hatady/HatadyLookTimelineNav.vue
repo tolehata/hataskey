@@ -8,20 +8,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.ctx">
 	<div :class="$style.side">
-		<button type="button" data-hdl-pop-trigger :class="$style.ctxBtn" :data-on="pop.open.value === 'kind' || kind !== 'all'" :aria-label="`活動の種類：${kindDef.label}`" title="活動の種類" aria-haspopup="menu" :aria-expanded="pop.open.value === 'kind'" @click="pop.toggle('kind')"><HatadyIcon :name="kindDef.icon" :size="20"/><span v-if="kind !== 'all'" :class="$style.dot" aria-hidden="true"></span></button>
+		<button type="button" data-hdl-pop-trigger :class="$style.ctxBtn" :data-on="pop.open.value === 'kind' || kind !== 'all'" :aria-label="tlNavCopyX.kindWith({ label: kindDef.label })" :title="tlNavCopy.activityType" aria-haspopup="menu" :aria-expanded="pop.open.value === 'kind'" @click="pop.toggle('kind')"><HatadyIcon :name="kindDef.icon" :size="20"/><span v-if="kind !== 'all'" :class="$style.dot" aria-hidden="true"></span></button>
 	</div>
-	<div role="radiogroup" aria-label="記録の範囲" :class="$style.group">
+	<div role="radiogroup" :aria-label="tlNavCopy.recordScope" :class="$style.group">
 		<button v-for="option in scopes" :key="option.value" type="button" role="radio" :class="$style.seg" :aria-checked="option.value === scope" :aria-label="option.label" :title="option.label" @click="pop.close(); emit('update:scope', option.value)"><HatadyIcon :name="option.icon" :size="19"/><HataTabLabel :on="option.value === scope" :gap="6">{{ option.label }}</HataTabLabel></button>
 	</div>
 	<div :class="[$style.side, $style.sideRight]">
-		<button type="button" data-hdl-pop-trigger :class="$style.ctxBtn" :data-on="pop.open.value === 'period' || periodActive" :aria-label="`期間・ジャンプ${periodActive ? `（${periodText}）` : ''}`" title="期間・ジャンプ" aria-haspopup="dialog" :aria-expanded="pop.open.value === 'period'" @click="pop.toggle('period')"><HatadyIcon name="calendar" :size="20"/><span v-if="periodActive" :class="$style.dot" aria-hidden="true"></span></button>
+		<button type="button" data-hdl-pop-trigger :class="$style.ctxBtn" :data-on="pop.open.value === 'period' || periodActive" :aria-label="periodActive ? tlNavCopyX.periodJumpWith({ p: periodText }) : tlNavCopy.periodJump" :title="tlNavCopy.periodJump" aria-haspopup="dialog" :aria-expanded="pop.open.value === 'period'" @click="pop.toggle('period')"><HatadyIcon name="calendar" :size="20"/><span v-if="periodActive" :class="$style.dot" aria-hidden="true"></span></button>
 	</div>
 </div>
 <Teleport v-if="popTarget" :to="popTarget">
-	<div v-if="pop.open.value === 'kind'" data-hdl-pop role="menu" aria-label="活動の種類" :class="[$style.pop, $style.popLeft]" style="width: 220px">
+	<div v-if="pop.open.value === 'kind'" data-hdl-pop role="menu" :aria-label="tlNavCopy.activityType" :class="[$style.pop, $style.popLeft]" style="width: 220px">
 		<button v-for="item in kinds" :key="item.id" type="button" role="menuitemradio" :class="$style.menuRow" :aria-checked="item.id === kind" @click="pop.close(); emit('update:kind', item.id)"><HatadyIcon :name="item.icon" :size="17"/>{{ item.label }}<svg :class="$style.check" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></button>
 	</div>
-	<section v-if="pop.open.value === 'period'" data-hdl-pop role="dialog" aria-label="期間・ジャンプ" :class="[$style.pop, $style.popRight]" style="width: 340px; padding: 14px">
+	<section v-if="pop.open.value === 'period'" data-hdl-pop role="dialog" :aria-label="tlNavCopy.periodJump" :class="[$style.pop, $style.popRight]" style="width: 340px; padding: 14px">
 		<HatadyLookPeriodForm :since="sinceDraft" :until="untilDraft" :jump="jumpDraft" :error="periodError" @update:since="emit('update:sinceDraft', $event)" @update:until="emit('update:untilDraft', $event)" @update:jump="emit('update:jumpDraft', $event)" @apply="pop.close(); emit('applyPeriod')" @clear="pop.close(); emit('clearPeriod')" @preset="pop.close(); emit('presetPeriod', $event)" @jump="pop.close(); emit('jump')"/>
 	</section>
 </Teleport>
@@ -35,6 +35,9 @@ import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
 import { HATADY_LOOK_KINDS } from '@/utility/hatady-look.js';
 import { useHatadyLookPop } from '@/utility/hatady-look-pop.js';
+import { i18n } from '@/i18n.js';
+const tlNavCopy = i18n.ts._hata._hatady._timelineNav;
+const tlNavCopyX = i18n.tsx._hata._hatady._timelineNav;
 
 const props = defineProps<{
 	scope: string;
@@ -63,7 +66,7 @@ const emit = defineEmits<{
 const pop = useHatadyLookPop<'kind' | 'period'>();
 const SCOPE_ICONS: Record<string, HatadyIconName> = { mine: 'profile', recent: 'users', following: 'userCheck', all: 'shield' };
 const scopes = computed(() => props.scopeOptions.map(option => ({ ...option, icon: SCOPE_ICONS[option.value] ?? 'records' })));
-const kinds = computed(() => [{ id: 'all', label: 'すべて', icon: 'records' as HatadyIconName }, ...HATADY_LOOK_KINDS, ...(props.kind === 'saved' ? [{ id: 'saved', label: '保存した絞り込み', icon: 'filter' as HatadyIconName }] : [])]);
+const kinds = computed(() => [{ id: 'all', label: tlNavCopy.all, icon: 'records' as HatadyIconName }, ...HATADY_LOOK_KINDS, ...(props.kind === 'saved' ? [{ id: 'saved', label: tlNavCopy.savedFilter, icon: 'filter' as HatadyIconName }] : [])]);
 const kindDef = computed(() => kinds.value.find(item => item.id === props.kind) ?? kinds.value[0]);
 </script>
 

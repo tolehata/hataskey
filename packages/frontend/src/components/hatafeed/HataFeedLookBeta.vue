@@ -5,18 +5,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 試せる機能のカード（題・説明・開く／切り替え・フィードバック）。今は試せる機能が無いので、無いときの表示になる。
 -->
 <template>
-<section class="hatafeed-look-scope" :class="[$style.beta, !plain && 'hfl-rise']" :data-plain="plain || undefined" aria-label="ベータ機能">
-	<h2 v-if="!plain" :class="$style.title"><span :class="$style.mark"><HataFeedIcon name="flask" :size="18" :stroke="2"/></span>ベータ機能<span :class="$style.count">{{ hataBetaFeatures.length + hataBetaToggleFeatures.length }}</span></h2>
+<section class="hatafeed-look-scope" :class="[$style.beta, !plain && 'hfl-rise']" :data-plain="plain || undefined" :aria-label="betaCopy.betaFeatures">
+	<h2 v-if="!plain" :class="$style.title"><span :class="$style.mark"><HataFeedIcon name="flask" :size="18" :stroke="2"/></span>{{ betaCopy.betaFeatures }}<span :class="$style.count">{{ hataBetaFeatures.length + hataBetaToggleFeatures.length }}</span></h2>
 	<div v-if="!hataBetaFeatures.length && !hataBetaToggleFeatures.length" :class="$style.empty"><span :class="$style.emptyMark"><HataFeedIcon name="flask" :size="24" :stroke="1.6"/></span><b>{{ copy.empty }}</b><span>{{ copy.emptyDescription }}</span></div>
 	<div v-else class="hfl-scroll" :class="$style.grid">
 		<div v-for="feature in hataBetaFeatures" :key="feature.id" class="hfl-card" :class="$style.card">
-			<div :class="$style.cardHead"><span>{{ feature.title }}</span><button type="button" class="hfl-press" :class="$style.open" @click="emit('open', feature.route)">開く<HataFeedIcon name="arrowRight" :size="13" :stroke="2.2"/></button></div>
+			<div :class="$style.cardHead"><span>{{ feature.title }}</span><button type="button" class="hfl-press" :class="$style.open" @click="emit('open', feature.route)">{{ betaCopy.open }}<HataFeedIcon name="arrowRight" :size="13" :stroke="2.2"/></button></div>
 			<p>{{ feature.desc }}</p>
-			<div :class="$style.cardFoot"><span :class="$style.spring"></span><button type="button" class="hfl-press" :class="$style.feedback" @click="emit('feedback')"><HataFeedIcon name="issue" :size="13" :stroke="2"/>フィードバック</button></div>
+			<div :class="$style.cardFoot"><span :class="$style.spring"></span><button type="button" class="hfl-press" :class="$style.feedback" @click="emit('feedback')"><HataFeedIcon name="issue" :size="13" :stroke="2"/>{{ betaCopy.feedback }}</button></div>
 		</div>
 		<div v-for="feature in hataBetaToggleFeatures" :key="feature.id" class="hfl-card" :class="$style.card">
 			<div :class="$style.cardHead"><span>{{ feature.title }}</span></div>
-			<div :class="$style.cardFoot"><span :class="$style.spring"></span><button type="button" class="hfl-press" :class="$style.feedback" @click="emit('feedback')"><HataFeedIcon name="issue" :size="13" :stroke="2"/>フィードバック</button></div>
+			<div :class="$style.cardFoot"><span :class="$style.spring"></span><button type="button" class="hfl-press" :class="$style.feedback" @click="emit('feedback')"><HataFeedIcon name="issue" :size="13" :stroke="2"/>{{ betaCopy.feedback }}</button></div>
 		</div>
 	</div>
 </section>
@@ -27,6 +27,7 @@ import '@/components/hatafeed/hatafeed-look.css';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { hataBetaFeatures, hataBetaToggleFeatures } from '@/utility/hatafeed.js';
 import { i18n } from '@/i18n.js';
+const betaCopy = i18n.ts._hata._hatafeed._lookBeta;
 
 // plain: スマホの横から滑り込む面の中。見出しと枠は面が持つ
 withDefaults(defineProps<{ plain?: boolean }>(), { plain: false });

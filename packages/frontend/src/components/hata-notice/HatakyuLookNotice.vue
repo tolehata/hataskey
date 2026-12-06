@@ -67,7 +67,7 @@ import type { CSSProperties } from 'vue';
 import HataNoticeFrame from '@/components/hata-notice/HataNoticeFrame.vue';
 import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import HataKyuLayer from '@/components/hatakyu/HataKyuLayer.vue';
-import { HATA_LOOK_BLENDS, HATA_LOOK_NAMES, HATA_LOOK_TOKENS } from '@/utility/hata-look.js';
+import { HATA_LOOK_BLENDS, HATA_LOOK_TOKENS, hataLookLocalName } from '@/utility/hata-look.js';
 import { HATA_KYU_LOOKS, provideHataKyuLook } from '@/utility/hata-kyu-look.js';
 import type { HataKyuLook } from '@/utility/hata-kyu-look.js';
 import type { HatakyuLookNoticeChoice } from '@/utility/hatakyu-look-notice.js';
@@ -103,13 +103,13 @@ let chosen = false;
 // 窓の中の HataKyuArt に、いま選んでいるテーマを配る（窓は body の直下に出るので、シェルの配りものは届かない）
 provideHataKyuLook(() => pick.value, { art: () => useHatakyuBranding(), motion: () => prefer.r.animation.value });
 
-const pickName = computed(() => HATA_LOOK_NAMES[pick.value].ja);
+const pickName = computed(() => hataLookLocalName(pick.value));
 
 const options = computed(() => HATA_KYU_LOOKS.map(id => {
 	const t = HATA_LOOK_TOKENS[id];
 	return {
 		id,
-		name: HATA_LOOK_NAMES[id].ja,
+		name: hataLookLocalName(id),
 		time: id === 'rakugaki' ? copy.day : copy.night,
 		note: id === 'rakugaki' ? copy.rakugakiNote : copy.yofukashiNote,
 		art: hatakyuAssetUrl(id === 'rakugaki' ? 'waving' : 'stargazing'),
@@ -150,7 +150,7 @@ async function applyPick(): Promise<void> {
 	}
 	chosen = true;
 	emit('done', theme);
-	os.toast(copyX.applied({ name: HATA_LOOK_NAMES[theme].ja }));
+	os.toast(copyX.applied({ name: hataLookLocalName(theme) }));
 	void frame.value?.leave();
 }
 

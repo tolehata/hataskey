@@ -7,12 +7,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 <span class="hfg-wz">
 	<span class="hfg-wzs"><span v-for="(label, index) in GUIDE_WIZARD_STEPS" :key="label" class="hfg-wzd" :data-step="index" :style="{ '--k': index }"><i>{{ index + 1 }}</i><small>{{ label }}</small></span></span>
 	<span class="hfg-wzb">
-		<span class="hfg-wzp" data-step="0" :style="{ '--k': 0 }"><span class="hfg-2"><span class="hfg-pick" data-on="true"><HataFeedIcon name="photo" :size="20" :stroke="1.8"/><b>自分の画像</b></span><span class="hfg-pick"><HataFeedIcon name="globe" :size="20" :stroke="1.8"/><b>ほかのサーバー</b></span></span><span class="hfg-drop"><HataFeedGuideEmoji name="yatta" :size="phone ? 52 : 60"/><small>yatta.png</small></span></span>
-		<span class="hfg-wzp" data-step="1" :style="{ '--k': 1 }"><HataFeedGuideField label="名前" value=":yatta:"/><HataFeedGuideField label="カテゴリ" value="きもち"/><HataFeedGuideField label="タグ"><i class="hfg-tagx">やった</i><i class="hfg-tagx">うれしい</i></HataFeedGuideField></span>
-		<span class="hfg-wzp" data-step="2" :style="{ '--k': 2 }"><HataFeedGuideField label="作者・出典・利用条件" value="自分で描いたもの" tall/><HataFeedGuideSwitch label="このサーバーのみで使用"/><HataFeedGuideSwitch label="センシティブ"/></span>
-		<span class="hfg-wzp" data-step="3" :style="{ '--k': 3 }"><span class="hfg-sum"><HataFeedGuideEmoji name="yatta" :size="44"/><span class="hfg-rt"><b>:yatta:</b><small>きもち ・ やった うれしい</small></span></span><HataFeedGuideField label="出典" value="自分で描いたもの"/><HataFeedGuideField label="公開範囲" value="連合あり"/></span>
+		<span class="hfg-wzp" data-step="0" :style="{ '--k': 0 }"><span class="hfg-2"><span class="hfg-pick" data-on="true"><HataFeedIcon name="photo" :size="20" :stroke="1.8"/><b>{{ wizardCopy.ownImage }}</b></span><span class="hfg-pick"><HataFeedIcon name="globe" :size="20" :stroke="1.8"/><b>{{ wizardCopy.otherServer }}</b></span></span><span class="hfg-drop"><HataFeedGuideEmoji name="yatta" :size="phone ? 52 : 60"/><small>yatta.png</small></span></span>
+		<span class="hfg-wzp" data-step="1" :style="{ '--k': 1 }"><HataFeedGuideField :label="wizardCopy.name" value=":yatta:"/><HataFeedGuideField :label="wizardCopy.category" :value="wizardCopy.sampleCategory"/><HataFeedGuideField :label="wizardCopy.tags"><i class="hfg-tagx">{{ wizardCopy.sampleTag1 }}</i><i class="hfg-tagx">{{ wizardCopy.sampleTag2 }}</i></HataFeedGuideField></span>
+		<span class="hfg-wzp" data-step="2" :style="{ '--k': 2 }"><HataFeedGuideField :label="wizardCopy.authorSourceTerms" :value="wizardCopy.sampleSource" tall/><HataFeedGuideSwitch :label="wizardCopy.useServerOnly"/><HataFeedGuideSwitch :label="wizardCopy.sensitive"/></span>
+		<span class="hfg-wzp" data-step="3" :style="{ '--k': 3 }"><span class="hfg-sum"><HataFeedGuideEmoji name="yatta" :size="44"/><span class="hfg-rt"><b>:yatta:</b><small>{{ wizardCopy.sampleMeta }}</small></span></span><HataFeedGuideField :label="wizardCopy.source" :value="wizardCopy.sampleSource"/><HataFeedGuideField :label="wizardCopy.visibility" :value="wizardCopy.sampleFederated"/></span>
 	</span>
-	<span class="hfg-wzf"><span class="hfg-sec">もどる</span><span class="hfg-pri">次へ</span></span>
+	<span class="hfg-wzf"><span class="hfg-sec">{{ wizardCopy.back }}</span><span class="hfg-pri">{{ wizardCopy.next }}</span></span>
 </span>
 </template>
 
@@ -22,6 +22,8 @@ import HataFeedGuideField from '@/components/hatafeed/guide/HataFeedGuideField.v
 import HataFeedGuideSwitch from '@/components/hatafeed/guide/HataFeedGuideSwitch.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { GUIDE_WIZARD_STEPS } from '@/utility/hatafeed-guide-samples.js';
+import { i18n } from '@/i18n.js';
+const wizardCopy = i18n.ts._hata._hatafeed._guideWizard;
 
 withDefaults(defineProps<{ phone?: boolean }>(), { phone: false });
 </script>

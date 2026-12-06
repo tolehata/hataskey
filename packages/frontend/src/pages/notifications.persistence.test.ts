@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 	brandReload: vi.fn(), notesReload: vi.fn().mockResolvedValue(undefined), navbarReload: vi.fn().mockResolvedValue(undefined),
 	concrntEnabled: false, concrntReload: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: {
 	filter: 'filter', reload: 'reload', markAllAsRead: 'markAllAsRead', notifications: 'notifications',
 	pullDownToRefresh: 'Pull to refresh', releaseToRefresh: 'Release to refresh', refreshing: 'Refreshing',
 	mentions: 'Mentions', directNotes: 'Direct notes',
@@ -24,7 +24,7 @@ vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 		_hatady: { _notification: new Proxy({}, { get: (_, key) => String(key) }) },
 		_notificationFilter: { botNotifications: 'bots', types: 'types', hatadyTypes: 'hatadyTypes', otherHatask: 'otherHatask', selectAll: 'selectAll', clearSelection: 'clearSelection' },
 	},
-} } }));
+} } }))().i18n));
 vi.mock('@/os.js', () => ({ popupMenu: mocks.popupMenu, apiWithDialog: mocks.apiWithDialog }));
 vi.mock('@/i.js', () => ({ $i: { id: 'owner-a' } }));
 vi.mock('@/utility/notification-unread-sync.js', () => ({ refreshNotificationUnreadState: mocks.refreshUnread }));

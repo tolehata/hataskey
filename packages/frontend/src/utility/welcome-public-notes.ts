@@ -2,6 +2,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, provide, reactive, watch } from 'vue';
 import { url as instanceUrl } from '@@/js/config.js';
 import type { InjectionKey, Ref } from 'vue';
+import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 
@@ -49,7 +50,7 @@ export function normalizeWelcomeNotes(values: unknown, base = instanceUrl): Welc
 		seen.add(note.id);
 		const files = rawFiles.flatMap(value => {
 			const file = object(value), url = publicAssetUrl(file?.url, base);
-			return file && url && typeof file.id === 'string' ? [{ id: file.id, name: String(file.name ?? 'ファイル'), type: String(file.type ?? ''), url, thumbnailUrl: publicAssetUrl(file.thumbnailUrl, base), isSensitive: file.isSensitive === true, comment: typeof file.comment === 'string' ? file.comment : null }] : [];
+			return file && url && typeof file.id === 'string' ? [{ id: file.id, name: String(file.name ?? i18n.ts.file), type: String(file.type ?? ''), url, thumbnailUrl: publicAssetUrl(file.thumbnailUrl, base), isSensitive: file.isSensitive === true, comment: typeof file.comment === 'string' ? file.comment : null }] : [];
 		});
 		const emojis = object(note.reactionEmojis) ?? {};
 		const reactions = Object.entries(object(note.reactions) ?? {}).flatMap(([name, count]) => {

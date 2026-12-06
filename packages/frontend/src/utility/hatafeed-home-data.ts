@@ -11,6 +11,9 @@ import type { HataFeedHomeIssue } from '@/utility/hatafeed-home.js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import type { HataFeedTodoIssue } from '@/utility/hatafeed-activity.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const feedHomeCopy = i18n.ts._hata._hatafeed._homeData;
+const feedHomeCopyX = i18n.tsx._hata._hatafeed._homeData;
 
 /** まだ終わっていない状態（未解決・担当未定を数えるときに使う）。 */
 export const HATAFEED_ACTIVE_STATUSES = ['open', 'planned', 'inProgress', 'nextFixConfirmed', 'nextFixPlanned', 'monitoring'] as const;
@@ -40,29 +43,29 @@ export function trailGroup(label: string, icon: HataFeedIconName, totalLabel: st
 	const rest = Math.max(0, total - used);
 	const stats: HataFeedTrailStat[] = [{ label: totalLabel, count: total, tone: 'text' }, ...parts.map(part => ({ label: part.label, count: part.count, tone: part.tone }))];
 	if (stats.length < 3) stats.push({ label: restLabel, count: rest, tone: 'sub' });
-	const named = [...parts.map(part => `${part.label} ${part.count}件`), ...(rest > 0 ? [`${restLabel} ${rest}件`] : [])].join('・');
+	const named = [...parts.map(part => feedHomeCopyX.partCount({ label: part.label, count: part.count })), ...(rest > 0 ? [feedHomeCopyX.restCount({ restLabel, rest })] : [])].join(feedHomeCopy.listSeparator);
 	return {
 		label, icon, stats,
 		bar: parts.map(part => ({ percent: percent(part.count, total), tone: part.tone })),
-		barLabel: `${totalLabel} ${total}件のうち、${named}`,
+		barLabel: feedHomeCopyX.barLabel({ totalLabel, total, named }),
 	};
 }
 
 /** 絵文字の軌跡：申請・承認・リジェクト（審査中などは残り）。 */
 export function emojiTrail(requests: readonly { status: string }[]): HataFeedTrailGroup {
-	return trailGroup('絵文字', 'emoji', '申請', requests.length, [
-		{ label: '承認', count: requests.filter(request => request.status === 'approved').length, tone: 'accent' },
-		{ label: 'リジェクト', count: requests.filter(request => request.status === 'rejected').length, tone: 'sub' },
-	], '審査中など');
+	return trailGroup(feedHomeCopy.emoji, 'emoji', feedHomeCopy.requested, requests.length, [
+		{ label: feedHomeCopy.approved, count: requests.filter(request => request.status === 'approved').length, tone: 'accent' },
+		{ label: feedHomeCopy.rejected, count: requests.filter(request => request.status === 'rejected').length, tone: 'sub' },
+	], feedHomeCopy.inReviewEtc);
 }
 
 /** イシューの軌跡：作成・解決済み・未解決（見送り・用途不明・受付終了は残り）。 */
 export function issueTrail(counts: HataFeedCounts): HataFeedTrailGroup {
 	const unresolved = HATAFEED_ACTIVE_STATUSES.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
-	return trailGroup('イシュー', 'issue', '作成', counts.total, [
-		{ label: '解決済み', count: counts.resolved ?? 0, tone: 'accent' },
-		{ label: '未解決', count: unresolved, tone: 'sub' },
-	], 'そのほか');
+	return trailGroup(feedHomeCopy.issues, 'issue', feedHomeCopy.created, counts.total, [
+		{ label: feedHomeCopy.resolved, count: counts.resolved ?? 0, tone: 'accent' },
+		{ label: feedHomeCopy.unresolved, count: unresolved, tone: 'sub' },
+	], feedHomeCopy.other);
 }
 
 /** 自分の絵文字申請を全部読む（申請数の軌跡用）。1回100件ずつ・最大10回。 */
@@ -106,13 +109,13 @@ export function buildHataFeedTodo(input: {
 	unassigned: { count: number; numbers: number[] } | null;
 }): HataFeedTodo[] {
 	const items: HataFeedTodo[] = [];
-	for (const question of input.questions) items.push({ key: `q:${question.issueId}`, title: 'モデレーターから質問', sub: `#${question.number} ${question.title}`, short: `#${question.number} にモデレーターから質問`, action: '回答', actionIcon: 'reply', icon: 'question', imageUrl: null, go: { kind: 'issue', issueId: question.issueId } });
-	for (const request of input.heldEmoji) items.push({ key: `h:${request.id}`, title: `:${request.currentEmoji?.name ?? request.name}: が保留になりました`, sub: request.resolvedComment || '理由は書かれていません', short: `:${request.currentEmoji?.name ?? request.name}: が保留になりました`, action: '確認', actionIcon: 'eye', icon: 'pause', imageUrl: request.currentEmoji?.imageUrl || request.imageUrl || null, go: { kind: 'ownEmoji', requestId: request.id } });
-	for (const reply of input.replies) items.push({ key: `r:${reply.issueId}`, title: `#${reply.number} に新しい返信 ${reply.count}件`, sub: reply.title, short: `#${reply.number} に新しい返信 ${reply.count}件`, action: '確認', actionIcon: 'eye', icon: 'reply', imageUrl: null, go: { kind: 'issue', issueId: reply.issueId } });
+	for (const question of input.questions) items.push({ key: `q:${question.issueId}`, title: feedHomeCopy.modQuestion, sub: `#${question.number} ${question.title}`, short: feedHomeCopyX.modQuestionOn({ number: question.number }), action: feedHomeCopy.answer, actionIcon: 'reply', icon: 'question', imageUrl: null, go: { kind: 'issue', issueId: question.issueId } });
+	for (const request of input.heldEmoji) items.push({ key: `h:${request.id}`, title: feedHomeCopyX.emojiHeld({ p: request.currentEmoji?.name ?? request.name }), sub: request.resolvedComment || feedHomeCopy.noReason, short: feedHomeCopyX.emojiHeld({ p: request.currentEmoji?.name ?? request.name }), action: feedHomeCopy.check, actionIcon: 'eye', icon: 'pause', imageUrl: request.currentEmoji?.imageUrl || request.imageUrl || null, go: { kind: 'ownEmoji', requestId: request.id } });
+	for (const reply of input.replies) items.push({ key: `r:${reply.issueId}`, title: feedHomeCopyX.newReplies({ number: reply.number, count: reply.count }), sub: reply.title, short: feedHomeCopyX.newReplies({ number: reply.number, count: reply.count }), action: feedHomeCopy.check, actionIcon: 'eye', icon: 'reply', imageUrl: null, go: { kind: 'issue', issueId: reply.issueId } });
 	if (input.isStaff) {
 		const pending = input.pendingEmoji.length + input.pendingChanges.length;
-		if (pending > 0) items.push({ key: 'review', title: `絵文字の審査 ${pending}件`, sub: input.pendingChanges.length > 0 ? `画像の更新・取り下げ ${input.pendingChanges.length}件` : '新しい絵文字', short: `絵文字の審査 ${pending}件`, action: '審査', actionIcon: 'shield', icon: 'shield', imageUrl: null, go: { kind: 'review' } });
-		if (input.unassigned && input.unassigned.count > 0) items.push({ key: 'unassigned', title: `担当未定のイシュー ${input.unassigned.count}件`, sub: input.unassigned.numbers.slice(0, 2).map(number => `#${number}`).join('・'), short: `担当未定のイシュー ${input.unassigned.count}件`, action: '確認', actionIcon: 'eye', icon: 'inbox', imageUrl: null, go: { kind: 'unassigned' } });
+		if (pending > 0) items.push({ key: 'review', title: feedHomeCopyX.emojiReviews({ pending }), sub: input.pendingChanges.length > 0 ? feedHomeCopyX.changeReviews({ pendingChangesCount: input.pendingChanges.length }) : feedHomeCopy.newEmoji, short: feedHomeCopyX.emojiReviews({ pending }), action: feedHomeCopy.review, actionIcon: 'shield', icon: 'shield', imageUrl: null, go: { kind: 'review' } });
+		if (input.unassigned && input.unassigned.count > 0) items.push({ key: 'unassigned', title: feedHomeCopyX.unassignedIssues({ count: input.unassigned.count }), sub: input.unassigned.numbers.slice(0, 2).map(number => `#${number}`).join(feedHomeCopy.listSeparator), short: feedHomeCopyX.unassignedIssues({ count: input.unassigned.count }), action: feedHomeCopy.check, actionIcon: 'eye', icon: 'inbox', imageUrl: null, go: { kind: 'unassigned' } });
 	}
 	return items;
 }

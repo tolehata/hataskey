@@ -5,9 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.step" :data-phone="phone || undefined">
-	<div v-if="!phone" :class="$style.head"><HataFeedEmojiPair :class="$style.pair" :url="state.previewUrl" :height="76" :image="48" :radius="16"/><span :class="$style.headText"><b>:{{ state.form.name }}:</b><span>{{ state.categoryLabel || 'カテゴリなし' }}</span></span></div>
+	<div v-if="!phone" :class="$style.head"><HataFeedEmojiPair :class="$style.pair" :url="state.previewUrl" :height="76" :image="48" :radius="16"/><span :class="$style.headText"><b>:{{ state.form.name }}:</b><span>{{ state.categoryLabel || confirmCopy.noCategory }}</span></span></div>
 	<dl :class="$style.list">
-		<div v-for="item in state.summary" :key="item.label" :class="$style.row"><HataFeedIcon :class="$style.icon" :name="item.icon" :size="17" :stroke="2"/><dt>{{ item.label }}</dt><dd class="hfl-ell" :title="item.value">{{ item.value }}</dd><button type="button" class="hfl-press" :class="$style.edit" :aria-label="`${item.label}を編集`" title="編集" @click="state.go(item.step)"><HataFeedIcon name="pen" :size="16" :stroke="2"/></button></div>
+		<div v-for="item in state.summary" :key="item.label" :class="$style.row"><HataFeedIcon :class="$style.icon" :name="item.icon" :size="17" :stroke="2"/><dt>{{ item.label }}</dt><dd class="hfl-ell" :title="item.value">{{ item.value }}</dd><button type="button" class="hfl-press" :class="$style.edit" :aria-label="confirmCopyX.editLabel({ label: item.label })" :title="confirmCopy.edit" @click="state.go(item.step)"><HataFeedIcon name="pen" :size="16" :stroke="2"/></button></div>
 	</dl>
 </div>
 </template>
@@ -17,6 +17,9 @@ import '@/components/hatafeed/hatafeed-look.css';
 import type { HataFeedEmojiRequestState } from '@/utility/use-hatafeed-emoji-request.js';
 import HataFeedEmojiPair from '@/components/hatafeed/HataFeedEmojiPair.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const confirmCopy = i18n.ts._hata._hatafeed._stepConfirm;
+const confirmCopyX = i18n.tsx._hata._hatafeed._stepConfirm;
 
 withDefaults(defineProps<{ state: HataFeedEmojiRequestState; phone?: boolean }>(), { phone: false });
 </script>

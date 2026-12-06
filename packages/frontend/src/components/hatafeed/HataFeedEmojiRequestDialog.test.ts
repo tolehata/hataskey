@@ -9,10 +9,10 @@ const emojis = vi.hoisted(() => new Map<string, { name: string; url: string }>()
 vi.mock('@/custom-emojis.js', () => ({ customEmojisMap: emojis }));
 vi.mock('@/os.js', () => ({ selectRole: vi.fn(), chooseFileFromPc: vi.fn(async () => []) }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const text = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
 	return { i18n: { ts: { _hata: { _hatafeed: { _shared: text, _emojiChangeCommon: text, _emojiTerms: text } } }, tsx: { _hata: { _hatafeed: { _shared: {} } } } } };
-});
+})().i18n));
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: { getItemAsJson: (key: string) => store.get(key), setItemAsJson: (key: string, value: unknown) => { store.set(key, JSON.parse(JSON.stringify(value))); } } }));
 const api = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api.call }));

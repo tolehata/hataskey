@@ -23,11 +23,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<template #header><i class="ti ti-route"></i> {{ copy.header }}</template>
 
 	<div class="_spacer" style="--MI_SPACER-min: 20px; --MI_SPACER-max: 28px;">
-		<div v-if="hasDraft && !createdIssue" class="hf-draft-offer"><span>端末に保存した下書きがあります</span><button type="button" @click="resumeDraft"><i class="ti ti-pencil-plus" aria-hidden="true"></i>続きから編集</button></div>
+		<div v-if="hasDraft && !createdIssue" class="hf-draft-offer"><span>{{ rmWizCopy.haveDraftSavedDevice }}</span><button type="button" @click="resumeDraft"><i class="ti ti-pencil-plus" aria-hidden="true"></i>{{ rmWizCopy.continueEditing }}</button></div>
 		<p v-if="submitError" role="alert">{{ submitError }}</p>
-		<p v-if="createdIssue && submitError && hataGoesHost" role="status">公開済みの内容は保持されています。状態の保存だけを再試行します。</p>
+		<p v-if="createdIssue && submitError && hataGoesHost" role="status">{{ rmWizCopy.retryStatusOnly }}</p>
 		<div :class="$style.gaps" :data-host="!!hataGoesHost" :data-step="step">
-			<ol v-if="hataGoesHost" :class="$style.steps" aria-label="作成手順"><li v-for="(label, index) in stepLabels" :key="label" :aria-current="step === index ? 'step' : undefined">{{ label }}</li></ol>
+			<ol v-if="hataGoesHost" :class="$style.steps" :aria-label="rmWizCopy.steps"><li v-for="(label, index) in stepLabels" :key="label" :aria-current="step === index ? 'step' : undefined">{{ label }}</li></ol>
 			<div v-if="!hataGoesHost || step === 0" :class="$style.lead">{{ copy.lead }}</div>
 
 			<MkInput v-if="!hataGoesHost || step === 0" v-model="title" :placeholder="copy.titlePlaceholder">
@@ -64,11 +64,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<Transition name="hf-roadmap-step"><div v-if="hataGoesHost && step === 2" :class="$style.confirm" aria-label="確認"><strong>{{ title.trim() }}</strong><p>{{ description }}</p><span>{{ statusOptions.find(option => option.value === status)?.label }}</span><span>{{ copy.images }}: {{ files.length }}</span></div></Transition>
+			<Transition name="hf-roadmap-step"><div v-if="hataGoesHost && step === 2" :class="$style.confirm" :aria-label="rmWizCopy.confirm"><strong>{{ title.trim() }}</strong><p>{{ description }}</p><span>{{ statusOptions.find(option => option.value === status)?.label }}</span><span>{{ copy.images }}: {{ files.length }}</span></div></Transition>
 			<div :class="$style.navRow">
 				<MkButton v-if="!hataGoesHost || step === 0" rounded :disabled="submitting" @click="dialog?.close()">{{ copy.cancel }}</MkButton>
-				<MkButton v-if="hataGoesHost && step > 0 && !createdIssue" rounded :disabled="submitting" @click="step = step === 2 ? 1 : 0">戻る</MkButton>
-				<MkButton v-if="hataGoesHost && step < 2" rounded primary :disabled="submitting || (step === 0 && !title.trim())" @click="step = step === 0 ? 1 : 2">次へ</MkButton>
+				<MkButton v-if="hataGoesHost && step > 0 && !createdIssue" rounded :disabled="submitting" @click="step = step === 2 ? 1 : 0">{{ rmWizCopy.back }}</MkButton>
+				<MkButton v-if="hataGoesHost && step < 2" rounded primary :disabled="submitting || (step === 0 && !title.trim())" @click="step = step === 0 ? 1 : 2">{{ rmWizCopy.next }}</MkButton>
 				<MkButton v-if="!hataGoesHost || step === 2" rounded primary gradate :disabled="!title.trim() || submitting" @click="submit"><i class="ti ti-send"></i> {{ copy.publish }}</MkButton>
 			</div>
 		</div>
@@ -91,6 +91,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import type { HataFeedEditableStatus } from '@/utility/hatafeed.js';
 import { useHataFeedDraft } from '@/utility/hatafeed-draft.js';
+const rmWizCopy = i18n.ts._hata._hatafeed._roadmapWizard;
 
 const { attrs: feedScope } = useHataFeedScope();
 
@@ -110,7 +111,7 @@ const submitting = ref(false);
 const submitError = ref('');
 const createdIssue = shallowRef<any>(null);
 const step = ref<0 | 1 | 2>(0);
-const stepLabels = ['内容', '状態', '確認'] as const;
+const stepLabels = [rmWizCopy.content, rmWizCopy.status, rmWizCopy.confirm] as const;
 type RoadmapDraft = { title: string; description: string; status: 'planned' | 'inProgress'; files: any[]; createdIssueId?: string };
 const { saveDraft, finishSubmission, beforeClose, prompt, hasDraft, resumeDraft } = useHataFeedDraft<RoadmapDraft>({
 	id: props.projectId && !props.isInitialProject ? `hatafeed:roadmap:${props.projectId}` : 'hatafeed:roadmap',
@@ -158,16 +159,16 @@ async function submit() {
 		});
 		createdIssue.value = issue;
 		// The create operation is already committed; keep its ID for a later status retry in HataGoes.
-		if ((hataGoesHost || wasCreated) && !saveDraft()) hataFeedNotify('公開済みですが、端末の下書きを保存できませんでした');
+		if ((hataGoesHost || wasCreated) && !saveDraft()) hataFeedNotify(rmWizCopy.draftSaveFailed);
 		// 作成直後は open のため、選んだ掲示状態(planned/inProgress)へ更新する。
 		if (hataGoesHost) await misskeyApi('hata/feedback/issues/update', { issueId: issue.id, status: status.value });
 		else await misskeyApi('hata/feedback/issues/update', { issueId: issue.id, status: status.value }).catch(() => {});
-		hataFeedNotify('保存しました');
+		hataFeedNotify(rmWizCopy.saved);
 		finishSubmission();
 		emit('done', issue);
 		dialog.value?.close();
 	} catch {
-		submitError.value = createdIssue.value ? '状態を保存できませんでした。もう一度お試しください。' : '公開できませんでした。もう一度お試しください。';
+		submitError.value = createdIssue.value ? rmWizCopy.statusSaveFailed : rmWizCopy.publishFailed;
 	} finally {
 		submitting.value = false;
 	}

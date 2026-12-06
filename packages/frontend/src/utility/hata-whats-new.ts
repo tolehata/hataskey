@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { i18n } from '@/i18n.js';
+const whatsNewCopy = i18n.ts._hata._whatsNewData;
 // The version remains aligned with package.json; boot records it only on close.
 export type HataWhatsNewCard = { id: string; label: string; icon: string; title: string; preview?: 'note-actions' | 'emoji-changes'; text?: string[]; points?: string[]; link?: { label: string; url: string } };
 export type HataWhatsNewGroup = {
@@ -13,15 +15,15 @@ export const HATA_WHATS_NEW: { version: string; groups: HataWhatsNewGroup[] } = 
 		// 旗鯖fork: Hataskey 14.0 のリリースフィルム（components/hata-whats-new/ReleaseFilm.vue）。「14.0」は映像の中だけ。
 		{
 			// ラベルは空（映像のページには小見出しも下の段のラベルも出さない）
-			label: '', title: 'Hataskeyで', feature: 'release-film',
-			rotating: ['読書を記録する', '作業を記録する', '毎日を見守る', 'あなたらしく過ごす'],
+			label: '', title: whatsNewCopy.filmTitle, feature: 'release-film',
+			rotating: [whatsNewCopy.filmReading, whatsNewCopy.filmWork, whatsNewCopy.filmDaily, whatsNewCopy.filmYourself],
 			cards: [
-				{ id: 'release-film', label: '', icon: 'ti ti-sparkles', title: 'Hataskeyで' },
+				{ id: 'release-film', label: '', icon: 'ti ti-sparkles', title: whatsNewCopy.filmTitle },
 			],
 		},
 		{
-			label: 'リリースノート', title: '今回の更新は大量の改善や仕様変更を含んでいます。詳しい変更はリリースノートをご確認ください', cards: [
-				{ id: 'release-notes', label: 'リリースノート', icon: 'ti ti-notes', title: '今回の更新は大量の改善や仕様変更を含んでいます。詳しい変更はリリースノートをご確認ください', link: { label: 'リリースノートを開く', url: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-141' } },
+			label: whatsNewCopy.releaseNotes, title: whatsNewCopy.releaseNotesTitle, cards: [
+				{ id: 'release-notes', label: whatsNewCopy.releaseNotes, icon: 'ti ti-notes', title: whatsNewCopy.releaseNotesTitle, link: { label: whatsNewCopy.openReleaseNotes, url: 'https://github.com/tolehata/hataskey/blob/master/HATA-CHANGELOG.md#hata-141' } },
 			],
 		},
 	] satisfies HataWhatsNewGroup[],

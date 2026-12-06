@@ -31,7 +31,7 @@ Hatask 統合の段階⑤: 18種を系統ごと（定番・和・季節・コー
 					<span :class="$style.miniBar"></span>
 				</span>
 				<span :class="$style.foot">
-					<span :class="$style.name"><span :class="$style.en">{{ HATA_LOOK_NAMES[id].en }}</span><span :class="$style.ja">{{ HATA_LOOK_NAMES[id].ja }}</span></span>
+					<span :class="$style.name"><span :class="$style.en">{{ HATA_LOOK_NAMES[id].en }}</span><span v-if="hataLookShowsLocalName(id)" :class="$style.ja">{{ hataLookLocalName(id) }}</span></span>
 					<span :class="$style.radio"><span :class="$style.dot"></span></span>
 				</span>
 			</button>
@@ -45,7 +45,8 @@ import { computed, shallowRef } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import { $i } from '@/i.js';
-import { HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS } from '@/utility/hata-look.js';
+import { HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookShowsLocalName } from '@/utility/hata-look.js';
+import { i18n } from '@/i18n.js';
 
 const props = withDefaults(defineProps<{
 	modelValue: HataLookTheme;
@@ -54,7 +55,7 @@ const props = withDefaults(defineProps<{
 	disabled?: boolean;
 	/** アニメーションの設定。オフなら持ち上がり・切り替えの動きを止める。 */
 	motion?: boolean;
-}>(), { label: 'テーマ', compact: false, disabled: false, motion: true });
+}>(), { label: i18n.ts._hata._hatask._misc.theme, compact: false, disabled: false, motion: true });
 
 const emit = defineEmits<{ 'update:modelValue': [theme: HataLookTheme] }>();
 

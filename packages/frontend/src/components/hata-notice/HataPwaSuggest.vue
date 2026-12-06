@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 見出しの名前（PC）とアイコンはサーバーごとに差し込む。「既にPWAをご利用中ですか？」はお礼に変わってから閉じる。
 -->
 <template>
-<HataNoticeFrame ref="frame" :layout="layout" :label="layout === 'sheet' ? 'ホーム画面に追加' : 'アプリとして使う'" :theme="theme" :width="546" @dismiss="choose('later')" @closed="emit('closed')">
+<HataNoticeFrame ref="frame" :layout="layout" :label="layout === 'sheet' ? pwaCopy.addHomeScreen : pwaCopy.useAsApp" :theme="theme" :width="546" @dismiss="choose('later')" @closed="emit('closed')">
 	<div :class="$style.head" :data-layout="layout">
 		<span :class="$style.icon" data-pwa-server-icon>
 			<img v-if="!iconFailed" :src="serverIconUrl" alt="" :class="$style.iconImg" @error="iconFailed = true">
@@ -38,7 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<button v-if="stepsToggle" type="button" class="hn-press" :class="$style.toggle" :aria-expanded="stepsOpen" @click="stepsOpen = !stepsOpen">
-		{{ stepsOpen ? '手順を閉じる' : '手順を見る' }}
+		{{ stepsOpen ? pwaCopy.hideSteps : pwaCopy.showSteps }}
 		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" :class="$style.chevron" :data-open="stepsOpen || undefined"><path d="M6 9l6 6 6-6"/></svg>
 	</button>
 
@@ -46,19 +46,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.actions">
 		<button type="button" class="hn-press" :class="$style.primary" @click="choose('install')">
 			<svg v-if="canInstall" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 11l4 4l4-4M5 21h14"/></svg>
-			{{ canInstall ? 'インストールする' : 'わかった' }}
+			{{ canInstall ? pwaCopy.install : pwaCopy.got }}
 		</button>
 	</div>
 
 	<div :class="$style.minor">
-		<button type="button" class="hn-press" :class="$style.soft" @click="choose('already')">既にPWAをご利用中ですか？</button>
-		<button type="button" class="hn-press" :class="$style.soft" @click="choose('never')">今後この案内を表示しない</button>
+		<button type="button" class="hn-press" :class="$style.soft" @click="choose('already')">{{ pwaCopy.already }}</button>
+		<button type="button" class="hn-press" :class="$style.soft" @click="choose('never')">{{ pwaCopy.never }}</button>
 	</div>
 
 	<template #cover>
 		<div v-if="thanks" role="status" :class="$style.thanks" data-pwa-thanks>
 			<span :class="$style.badge"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :class="$style.check" d="M7.5 12.5l3 3l6-6"/></svg></span>
-			<b :class="$style.thanksText">PWAでご利用いただきありがとうございます</b>
+			<b :class="$style.thanksText">{{ pwaCopy.thanks }}</b>
 		</div>
 	</template>
 </HataNoticeFrame>
@@ -70,6 +70,9 @@ import HataNoticeFrame from '@/components/hata-notice/HataNoticeFrame.vue';
 import { HATA_NOTICE_MOTION } from '@/utility/hata-notice.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import type { HataPwaChoice, HataPwaPlatform } from '@/utility/hata-pwa-suggest.js';
+import { i18n } from '@/i18n.js';
+const pwaCopy = i18n.ts._hata._pwaSuggest;
+const pwaCopyX = i18n.tsx._hata._pwaSuggest;
 
 const props = defineProps<{
 	platform: HataPwaPlatform;
@@ -96,34 +99,34 @@ const ICON = {
 
 const STEPS: Record<HataPwaPlatform, { n: number; text: string; icon: string }[]> = {
 	desktop: [
-		{ n: 1, text: 'アドレスバーの右にある「インストール」のマークを押す', icon: ICON.install },
-		{ n: 2, text: '出てきた窓で「インストール」を押す', icon: ICON.tray },
-		{ n: 3, text: 'デスクトップやスタートメニューから開けます', icon: ICON.bolt },
+		{ n: 1, text: pwaCopy.desktopStep1, icon: ICON.install },
+		{ n: 2, text: pwaCopy.desktopStep2, icon: ICON.tray },
+		{ n: 3, text: pwaCopy.desktopStep3, icon: ICON.bolt },
 	],
 	ios: [
-		{ n: 1, text: '画面の下の「共有」ボタンを押す', icon: ICON.share },
-		{ n: 2, text: '「ホーム画面に追加」を選ぶ', icon: ICON.add },
-		{ n: 3, text: '右上の「追加」を押すと、ホーム画面にアイコンが出ます', icon: ICON.bolt },
+		{ n: 1, text: pwaCopy.iosStep1, icon: ICON.share },
+		{ n: 2, text: pwaCopy.iosStep2, icon: ICON.add },
+		{ n: 3, text: pwaCopy.iosStep3, icon: ICON.bolt },
 	],
 	android: [
-		{ n: 1, text: '「インストールする」を押す', icon: ICON.install },
-		{ n: 2, text: '出てきた案内で「インストール」を押す', icon: ICON.tray },
-		{ n: 3, text: 'ホーム画面のアイコンから開けます', icon: ICON.bolt },
+		{ n: 1, text: pwaCopy.androidStep1, icon: ICON.install },
+		{ n: 2, text: pwaCopy.androidStep2, icon: ICON.tray },
+		{ n: 3, text: pwaCopy.androidStep3, icon: ICON.bolt },
 	],
 };
 
 const frame = ref<InstanceType<typeof HataNoticeFrame> | null>(null);
 const layout = computed(() => props.platform === 'desktop' ? 'dialog' : 'sheet');
-const title = computed(() => props.platform === 'desktop' ? `${props.serverName} をアプリとして使いませんか？` : 'ホーム画面に追加しませんか？');
+const title = computed(() => props.platform === 'desktop' ? pwaCopyX.titleDesktop({ serverName: props.serverName }) : pwaCopy.titleMobile);
 const initial = computed(() => Array.from(props.serverName.trim())[0] ?? '?');
 const iconFailed = ref(false);
 const benefits = computed(() => [
-	{ icon: ICON.bell, title: '通知が届く', sub: 'ブラウザを閉じていても、返信やリアクションが分かります' },
-	{ icon: ICON.wide, title: '画面を広く使える', sub: 'アドレスバーが無くなり、タイムラインが広くなります' },
-	{ icon: ICON.bolt, title: 'すぐ開ける', sub: props.platform === 'desktop' ? 'タスクバーやスタートメニューから1回で' : 'ホーム画面のアイコンから1回で' },
+	{ icon: ICON.bell, title: pwaCopy.getNotifications, sub: pwaCopy.notificationsSub },
+	{ icon: ICON.wide, title: pwaCopy.wideTitle, sub: pwaCopy.wideSub },
+	{ icon: ICON.bolt, title: pwaCopy.quickTitle, sub: props.platform === 'desktop' ? pwaCopy.quickSubDesktop : pwaCopy.quickSubMobile },
 ]);
 const steps = computed(() => STEPS[props.platform]);
-const platformNote = computed(() => props.platform === 'ios' ? 'iPhone・iPad の Safari の場合' : props.platform === 'android' ? 'Android の Chrome の場合' : 'Chrome・Edge の場合');
+const platformNote = computed(() => props.platform === 'ios' ? pwaCopy.noteIos : props.platform === 'android' ? pwaCopy.noteAndroid : pwaCopy.noteDesktop);
 const stepsOpen = ref(false);
 // iPhone・iPad と、インストールを出せないブラウザは、手順をはじめから見せる（キャンバスのメモ「出せないときは手順だけ」）
 const showSteps = computed(() => props.platform === 'ios' || !props.canInstall || stepsOpen.value);

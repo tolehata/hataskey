@@ -11,8 +11,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.85"/></svg>
 		<span :class="$style.live"></span>
 	</span>
-	<span :class="$style.line" role="status" :aria-label="count == null ? 'オンラインの人数を読み込んでいます' : `${count}人がオンライン`">
-		<span :class="$style.count" data-online-count>{{ count == null ? '–' : number(count) }}</span><span>人がオンライン</span>
+	<span :class="$style.line" role="status" :aria-label="count == null ? onlineCopy.loading : onlineCopyX.count({ count })">
+		<span :class="$style.count" data-online-count>{{ count == null ? '–' : number(count) }}</span><span>{{ onlineCopy.suffix }}</span>
 	</span>
 </div>
 </template>
@@ -22,6 +22,9 @@ import { ref } from 'vue';
 import { useInterval } from '@@/js/use-interval.js';
 import { misskeyApiGet } from '@/utility/misskey-api.js';
 import number from '@/filters/number.js';
+import { i18n } from '@/i18n.js';
+const onlineCopy = i18n.ts._hata._hatask._onlineUsers;
+const onlineCopyX = i18n.tsx._hata._hatask._onlineUsers;
 
 const count = ref<number | null>(null);
 

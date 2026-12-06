@@ -12,13 +12,16 @@ import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import { useHataFeedAdminExport } from '@/utility/hatafeed-admin-export.js';
 import { useHataFeedAdminProjects } from '@/utility/hatafeed-admin-projects.js';
 import { useHataFeedAdminToast, useHataFeedIssueAdmin } from '@/utility/hatafeed-issue-admin.js';
+import { i18n } from '@/i18n.js';
+const screenCopy = i18n.ts._hata._hatafeed._adminScreen;
+const screenCopyX = i18n.tsx._hata._hatafeed._adminScreen;
 
 export type HataFeedAdminView = 'queue' | 'export' | 'projects';
 
 export const HATAFEED_ADMIN_VIEWS: readonly { id: HataFeedAdminView; label: string; icon: HataFeedIconName }[] = [
-	{ id: 'queue', label: 'イシュー', icon: 'issue' },
-	{ id: 'export', label: '書き出し', icon: 'download' },
-	{ id: 'projects', label: 'プロジェクト', icon: 'flag' },
+	{ id: 'queue', label: screenCopy.issues, icon: 'issue' },
+	{ id: 'export', label: screenCopy.export, icon: 'download' },
+	{ id: 'projects', label: screenCopy.projects, icon: 'flag' },
 ];
 
 export function useHataFeedAdminScreen(options: {
@@ -40,12 +43,12 @@ export function useHataFeedAdminScreen(options: {
 	const projects = useHataFeedAdminProjects({ flash, onChanged: options.onProjectsChanged });
 
 	const newCount = computed(() => admin.counts.new);
-	const confirmTitle = computed(() => confirming.value === 'issue' ? `#${admin.issue?.number ?? ''} を削除しますか` : `${projects.draft?.name.trim() || 'このプロジェクト'} を削除しますか`);
+	const confirmTitle = computed(() => confirming.value === 'issue' ? screenCopyX.deleteIssue({ p: admin.issue?.number ?? '' }) : screenCopyX.deleteProject({ p: projects.draft?.name.trim() || screenCopy.thisProject }));
 	const confirmBody = computed(() => {
-		if (confirming.value === 'issue') return 'コメントと添付もまとめて削除され、元に戻せません';
+		if (confirming.value === 'issue') return screenCopy.issueDeleteNote;
 		const count = projects.draft ? projects.counts[projects.draft.id] : undefined;
-		if (projects.draft?.isNew) return 'まだ保存していない内容は消えます';
-		return count == null ? 'プロジェクトのイシューもまとめて削除され、元に戻せません' : `プロジェクトのイシュー ${count}件もまとめて削除され、元に戻せません`;
+		if (projects.draft?.isNew) return screenCopy.unsavedLost;
+		return count == null ? screenCopy.projectDeleteNote : screenCopyX.projectDeleteNoteCount({ count });
 	});
 
 	function setView(next: HataFeedAdminView): void {

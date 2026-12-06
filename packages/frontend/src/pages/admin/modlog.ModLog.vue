@@ -144,13 +144,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 
 		<template v-if="isRecordModerationLog(log.type)">
-			<div>対象ユーザー：{{ recordInfo.targetName }} @{{ recordInfo.targetUsername }} ({{ recordInfo.targetUserId }})</div>
-			<div>実行者：{{ recordInfo.moderatorName }} @{{ recordInfo.moderatorUsername }} ({{ recordInfo.moderatorId }})</div>
-			<div>実行日時：{{ recordInfo.performedAt }}</div>
-			<div>対象：{{ recordInfo.title }} ({{ recordInfo.targetId }})</div>
-			<div>操作ID：{{ recordInfo.operationId }}</div>
-			<div style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ log.type.startsWith('delete') ? '削除理由' : '対応理由' }}：{{ recordInfo.reason }}</div>
-			<div>警告：{{ recordInfo.warningId ? '本人向けのお知らせに保存' : 'なし' }}</div>
+			<div>{{ recordLine(recordCopy.targetUser, `${recordInfo.targetName} @${recordInfo.targetUsername} (${recordInfo.targetUserId})`) }}</div>
+			<div>{{ recordLine(recordCopy.moderator, `${recordInfo.moderatorName} @${recordInfo.moderatorUsername} (${recordInfo.moderatorId})`) }}</div>
+			<div>{{ recordLine(recordCopy.performedAt, recordInfo.performedAt) }}</div>
+			<div>{{ recordLine(i18n.ts.target, `${recordInfo.title} (${recordInfo.targetId})`) }}</div>
+			<div>{{ recordLine(recordCopy.operationId, recordInfo.operationId) }}</div>
+			<div style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ recordLine(log.type.startsWith('delete') ? recordCopy.deletionReason : recordCopy.actionReason, recordInfo.reason) }}</div>
+			<div>{{ recordLine(recordCopy.warning, recordInfo.warningId ? recordCopy.savedForUser : recordCopy.none) }}</div>
 		</template>
 		<template v-else-if="log.isRedacted">
 			<p :class="$style.redactedNotice">{{ i18n.ts._hata._registrationApplications._review.moderationLogRedacted }}</p>
@@ -262,6 +262,8 @@ const props = defineProps<{
 }>();
 type RecordLogInfo = Extract<Misskey.entities.ModerationLog, { type: 'deleteHatadyRecord' | 'deleteHataskRecord' | 'warnHatadyUser' | 'warnHataskUser' }>['info'];
 const recordInfo = computed(() => props.log.info as RecordLogInfo);
+const recordCopy = i18n.ts._hata._recordModeration;
+const recordLine = (label: string, value: unknown): string => i18n.tsx._hata._recordModeration.logLine({ label, value: String(value ?? '') });
 
 const registrationChoice = computed(() => {
 	if (props.log.type !== 'voteRegistrationApplication') return null;

@@ -34,6 +34,7 @@ import { i18n } from '@/i18n.js';
 import { listHatadyReactionPage } from '@/utility/hatady-reaction-details.js';
 import type { HatadyReactionRow, HatadyReactionTarget } from '@/utility/hatady-reaction-details.js';
 import type { HatadySurfaceVariant } from '@/utility/hatady-record-launcher.js';
+const rSheetCopy = i18n.ts._hata._hatady._reactionSheet;
 
 const props = withDefaults(defineProps<{ target: HatadyReactionTarget; reactions: Record<string, number>; variant?: HatadySurfaceVariant }>(), { variant: 'hatady' });
 const emit = defineEmits<{ closed: [] }>();
@@ -86,7 +87,7 @@ async function loadPage(): Promise<void> {
 		rows.value = [...rows.value, ...page];
 		more.value = page.length === 100;
 	} catch {
-		if (current === generation) error.value = 'リアクションを読み込めませんでした';
+		if (current === generation) error.value = rSheetCopy.couldNotLoadReactions;
 	} finally {
 		if (current === generation) loading.value = false;
 	}

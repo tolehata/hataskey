@@ -7,14 +7,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.root">
 	<div :class="$style.kindRow">
-		<div role="radiogroup" aria-label="作品の種類" :class="$style.kinds">
+		<div role="radiogroup" :aria-label="cBarCopy.titleType" :class="$style.kinds">
 			<button v-for="item in kinds" :key="item.value" type="button" role="radio" class="hfl-press" :class="$style.kind" :aria-checked="item.value === kind" @click="emit('update:kind', item.value)">{{ item.label }}</button>
 		</div>
 		<button type="button" class="hfl-press" :class="$style.add" :aria-label="addLabel" :title="addLabel" @click="emit('add', $event)"><HatadyIcon name="plus" :size="20" :stroke="2.2"/></button>
 	</div>
-	<div v-if="statuses.length" role="radiogroup" :aria-label="`${kindLabel}の状態`" :class="$style.statuses" data-status-chips>
-		<button type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="!status" :aria-label="`すべて（${allCount}件）`" @click="emit('pickStatus', '')">すべて<span :class="$style.count">{{ allCount }}</span></button>
-		<button v-for="item in statuses" :key="item.value" type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="item.value === status" :aria-label="`${item.label}（${item.n}件）`" @click="emit('pickStatus', item.value)">{{ item.label }}<span :class="$style.count">{{ item.n }}</span></button>
+	<div v-if="statuses.length" role="radiogroup" :aria-label="cBarCopyX.statusOf({ kindLabel })" :class="$style.statuses" data-status-chips>
+		<button type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="!status" :aria-label="cBarCopyX.allWithCount({ allCount })" @click="emit('pickStatus', '')">{{ cBarCopy.all }}<span :class="$style.count">{{ allCount }}</span></button>
+		<button v-for="item in statuses" :key="item.value" type="button" role="radio" class="hfl-press" :class="$style.status" :aria-checked="item.value === status" :aria-label="cBarCopyX.labelWithCount({ label: item.label, n: item.n })" @click="emit('pickStatus', item.value)">{{ item.label }}<span :class="$style.count">{{ item.n }}</span></button>
 	</div>
 </div>
 </template>
@@ -22,6 +22,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script setup lang="ts">
 import { computed } from 'vue';
 import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
+import { i18n } from '@/i18n.js';
+const cBarCopy = i18n.ts._hata._hatady._collectionMobileBar;
+const cBarCopyX = i18n.tsx._hata._hatady._collectionMobileBar;
 
 const props = defineProps<{
 	kinds: readonly { value: string; label: string }[];

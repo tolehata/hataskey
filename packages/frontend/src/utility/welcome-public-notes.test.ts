@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createWelcomePublicNotes, isWelcomeGreeting, normalizeWelcomeNotes, publicAssetUrl } from './welcome-public-notes.js';
 
-vi.mock('@@/js/config.js', () => ({ url: 'https://server.test' }));
+vi.mock('@@/js/config.js', () => ({ url: 'https://server.test', lang: 'ja-JP', version: 'test' }));
 vi.mock('@/instance.js', () => ({ instance: {} }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
 

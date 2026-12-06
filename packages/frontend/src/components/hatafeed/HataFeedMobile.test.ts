@@ -4,15 +4,15 @@ import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 
 vi.mock('@/i.js', () => ({ $i: { id: 'me', username: 'me', name: 'なぎさ', isAdmin: false, isModerator: false }, iAmModerator: false }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const text = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
 	const tx = new Proxy<Record<string, (params: Record<string, unknown>) => string>>({}, { get: (_target, key) => (params: Record<string, unknown>) => `${String(key)}:${JSON.stringify(params)}` });
 	return { i18n: {
 		ts: { somethingHappened: 'error', copiedContent: 'copied', _hata: { _hatafeed: { _shared: text, _emojiChangeCommon: text, _notificationGroup: text, _issue: text, _beta: text }, _hatady: new Proxy({}, { get: () => text }) } },
 		tsx: { _hata: { _hatafeed: { _shared: tx, _notificationGroup: tx, _issue: tx } } },
 	} };
-});
-vi.mock('@@/js/config.js', () => ({ url: 'https://example.invalid' }));
+})().i18n));
+vi.mock('@@/js/config.js', () => ({ url: 'https://example.invalid', lang: 'ja-JP', version: 'test' }));
 const api = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api.call }));
 vi.mock('@/os.js', () => ({ apiWithDialog: (endpoint: string, params: unknown) => api.call(endpoint, params) }));

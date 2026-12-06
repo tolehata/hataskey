@@ -10,16 +10,16 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 	<div :class="$style.head">
 		<h2 :class="[$style.title, $style.fill]">HataFeed<span v-if="data.issues.status === 'ready'" :class="$style.circ">{{ issueViews.length }}</span></h2>
 		<button type="button" :class="[$style.all, $style.press]" @click="go(HATAGOES_HOME_PATHS.issues)">ALL</button>
-		<button type="button" :class="[$style.iconButton, $style.press]" aria-label="HataFeedに出す" title="出す" :aria-expanded="feedMenu" @click="toggleFeedMenu"><svg :class="$style.plus" :data-open="feedMenu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+		<button type="button" :class="[$style.iconButton, $style.press]" :aria-label="extraCopy.postHatafeed" :title="extraCopy.post" :aria-expanded="feedMenu" @click="toggleFeedMenu"><svg :class="$style.plus" :data-open="feedMenu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 	</div>
-	<div v-if="feedMenu" role="group" aria-label="HataFeedに出す" :class="$style.menu">
-		<button type="button" :class="[$style.chip, $style.press]" @click="feedMenu = false; host.home.create('hatafeed', 'issue')">イシュー</button>
-		<button type="button" :class="[$style.chip, $style.press]" @click="feedMenu = false; host.home.create('hatafeed', 'emoji')">絵文字申請</button>
+	<div v-if="feedMenu" role="group" :aria-label="extraCopy.postHatafeed" :class="$style.menu">
+		<button type="button" :class="[$style.chip, $style.press]" @click="feedMenu = false; host.home.create('hatafeed', 'issue')">{{ extraCopy.issue }}</button>
+		<button type="button" :class="[$style.chip, $style.press]" @click="feedMenu = false; host.home.create('hatafeed', 'emoji')">{{ extraCopy.emojiRequest }}</button>
 		<!-- 段階⑥（キャンバス MergedPC）：自分の絵文字申請の状況と、管理者・モデレーターの申請の確認 -->
-		<button type="button" :class="[$style.chip, $style.ghost, $style.press]" @click="openOwnEmoji">申請の状況<span v-if="emojiPending" :class="[$style.num, $style.count]">{{ emojiPending }}</span></button>
-		<button v-if="feedStaff" type="button" :class="[$style.chip, $style.ghost, $style.staff, $style.press]" @click="feedMenu = false; host.home.create('hatafeed', 'review')">申請を確認（管理）</button>
+		<button type="button" :class="[$style.chip, $style.ghost, $style.press]" @click="openOwnEmoji">{{ extraCopy.requestStatus }}<span v-if="emojiPending" :class="[$style.num, $style.count]">{{ emojiPending }}</span></button>
+		<button v-if="feedStaff" type="button" :class="[$style.chip, $style.ghost, $style.staff, $style.press]" @click="feedMenu = false; host.home.create('hatafeed', 'review')">{{ extraCopy.reviewRequests }}</button>
 	</div>
-	<p v-if="data.issues.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.issues()">再試行</button></p>
+	<p v-if="data.issues.status === 'error'" :class="$style.state" role="alert">{{ extraCopy.couldNotLoad }}<button type="button" @click="data.loaders.issues()">{{ extraCopy.retry }}</button></p>
 	<!-- 段階⑥：空のときは犬のアイコンと「Nothing」 -->
 	<HataskHomeEmpty v-else-if="data.issues.status === 'ready' && !issueViews.length" label="Nothing reported"/>
 	<button v-for="issue in issueViews" :key="issue.id" type="button" :class="[$style.issue, $style.press]" @click="go(issue.path)">
@@ -34,8 +34,8 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 		<h2 :class="[$style.title, $style.fill]">Notifications<span v-if="data.unread.value" :class="[$style.circ, $style.circAccent]">{{ data.unread.value > 99 ? '99+' : data.unread.value }}</span></h2>
 		<button type="button" :class="[$style.all, $style.press]" @click="host.home.notifications()">ALL</button>
 	</div>
-	<p v-if="data.notices.status === 'error'" :class="[$style.state, $style.pad]" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.notices()">再試行</button></p>
-	<p v-else-if="data.notices.status === 'ready' && !data.notices.data.length" :class="[$style.state, $style.pad]">新しい通知はありません。</p>
+	<p v-if="data.notices.status === 'error'" :class="[$style.state, $style.pad]" role="alert">{{ extraCopy.couldNotLoad }}<button type="button" @click="data.loaders.notices()">{{ extraCopy.retry }}</button></p>
+	<p v-else-if="data.notices.status === 'ready' && !data.notices.data.length" :class="[$style.state, $style.pad]">{{ extraCopy.noNewNotifications }}</p>
 	<button v-for="notice in data.notices.data" :key="notice.id" type="button" :class="[$style.notice, $style.press]" @click="openNotice(notice)">
 		<img v-if="notice.avatarUrl" :class="$style.avatar" :src="notice.avatarUrl" alt="" loading="lazy" decoding="async">
 		<span v-else :class="$style.avatar" aria-hidden="true">{{ notice.initial }}</span>
@@ -47,32 +47,32 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 <div v-else-if="kind === 'reading' && host?.home" data-kyu-card="after" data-kyu-static :class="$style.card" data-home-extra="reading">
 	<!-- 旗鯖fork(2026-12-02): ハタキュテーマの PC では、右下で本を読むハタキュ -->
 	<HataKyuArt :class="$style.kyuWide" name="readingBook" spot="sticker" size="54px" bottom="4px" right="50px"/>
-	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Hatady</h2><button type="button" :class="[$style.iconButton, $style.press]" aria-label="Hatadyに記録する" title="記録する" @click="host.home.create('hatady', 'activity')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-	<p v-if="data.reading.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.reading()">再試行</button></p>
+	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Hatady</h2><button type="button" :class="[$style.iconButton, $style.press]" :aria-label="extraCopy.recordHatady" :title="extraCopy.record" @click="host.home.create('hatady', 'activity')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+	<p v-if="data.reading.status === 'error'" :class="$style.state" role="alert">{{ extraCopy.couldNotLoad }}<button type="button" @click="data.loaders.reading()">{{ extraCopy.retry }}</button></p>
 	<template v-else-if="book">
 		<button type="button" :class="[$style.book, $style.press]" @click="go(book.path)">
 			<span :class="$style.cover" aria-hidden="true"><HyBookCover :title="book.title" :author="book.author" :colorIndex="book.coverColorIndex" :width="28" :showTitle="false"/></span>
 			<span :class="$style.bookCopy"><b>{{ book.title }}</b><small v-if="pageLabel" :class="$style.num">{{ pageLabel }}</small></span>
 		</button>
-		<div v-if="book.progress != null" :class="$style.progress" role="img" :aria-label="`${book.progress}%まで読んだ`"><div :style="{ width: `${book.progress}%` }"></div></div>
+		<div v-if="book.progress != null" :class="$style.progress" role="img" :aria-label="extraCopyX.readUp({ progress: book.progress })"><div :style="{ width: `${book.progress}%` }"></div></div>
 	</template>
-	<button v-else-if="data.reading.status === 'ready'" type="button" :class="[$style.chip, $style.press]" @click="go(HATAGOES_HOME_PATHS.reading)">本棚を開く</button>
+	<button v-else-if="data.reading.status === 'ready'" type="button" :class="[$style.chip, $style.press]" @click="go(HATAGOES_HOME_PATHS.reading)">{{ extraCopy.openBookshelf }}</button>
 </div>
 
 <div v-else-if="kind === 'support' && host?.home && support?.visible" data-kyu-card="after" data-kyu-static :class="$style.card" data-home-extra="support">
-	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Server Support</h2><span v-if="support.showStatus && supporter" :class="$style.pill">支援中</span></div>
+	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Server Support</h2><span v-if="support.showStatus && supporter" :class="$style.pill">{{ extraCopy.supporting }}</span></div>
 	<div :class="$style.supportRow">
 		<a v-for="link in support.community" :key="link.url" :class="[$style.community, $style.press]" :href="link.url" target="_blank" rel="noopener noreferrer" :aria-label="link.label" :title="link.label"><i :class="hataCommunityIcon(link.url)" aria-hidden="true"></i></a>
 		<span :class="$style.fill"></span>
-		<button v-if="support.benefitsButton" type="button" :class="[$style.chip, $style.press]" @click="go('/hatask?tab=support')">支援特典</button>
+		<button v-if="support.benefitsButton" type="button" :class="[$style.chip, $style.press]" @click="go('/hatask?tab=support')">{{ extraCopy.supporterPerks }}</button>
 	</div>
 </div>
 
-<button v-else-if="kind === 'login' && host?.home && login" type="button" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.login, $style.press]" :aria-label="`ログイン日数 ${login.days}日`" data-home-extra="login" @click="go('/my/achievements')">
+<button v-else-if="kind === 'login' && host?.home && login" type="button" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.login, $style.press]" :aria-label="extraCopyX.loginDays({ days: login.days })" data-home-extra="login" @click="go('/my/achievements')">
 	<span :class="$style.loginIcon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg></span>
 	<span :class="$style.loginBody">
-		<span :class="$style.loginLine"><span :class="[$style.loginDays, $style.num]">{{ login.days }}</span><span>日ログイン<template v-if="loginRank"> ・ サーバー内{{ loginRank }}位</template></span></span>
-		<span v-if="login.next" :class="$style.loginBar" role="img" :aria-label="`次の実績まであと${login.next.left}日`"><span :style="{ width: `${login.next.ratio * 100}%` }"></span></span>
+		<span :class="$style.loginLine"><span :class="[$style.loginDays, $style.num]">{{ login.days }}</span><span>{{ extraCopy.loginDaysSuffix }}<template v-if="loginRank">{{ ' ' + extraCopyX.loginRank({ loginRank }) }}</template></span></span>
+		<span v-if="login.next" :class="$style.loginBar" role="img" :aria-label="extraCopyX.nextAchievement({ left: login.next.left })"><span :style="{ width: `${login.next.ratio * 100}%` }"></span></span>
 	</span>
 </button>
 </template>
@@ -92,6 +92,9 @@ import { hataLoginProgress } from '@/utility/hatask-new-home.js';
 import { hataCommunityIcon, loadHataAppsExtras } from '@/utility/hata-apps-carousel.js';
 import type { HataSupportColumn } from '@/utility/hata-apps-carousel.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const extraCopy = i18n.ts._hata._hatask._homeExtra;
+const extraCopyX = i18n.tsx._hata._hatask._homeExtra;
 
 const props = withDefaults(defineProps<{
 	kind: 'feed' | 'notices' | 'reading' | 'login' | 'support';

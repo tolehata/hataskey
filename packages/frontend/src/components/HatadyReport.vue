@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</label>
 		</fieldset>
 		<label class="hy-field">
-			<span>{{ hataGoesHost ? '詳しい内容（任意）' : copy.reason }}</span>
+			<span>{{ hataGoesHost ? reportCopy.detailsOptional : copy.reason }}</span>
 			<span :class="$style.inputBox">
 				<textarea v-model="reason" class="hy-input" rows="5" :maxlength="maxReasonLength" :disabled="busy || sent" :required="!hataGoesHost" :placeholder="copy.reasonExample"></textarea>
 				<small :class="$style.counter">{{ reason.length }} / {{ maxReasonLength }}</small>
@@ -42,6 +42,7 @@ import { useHataFormDraft } from '@/utility/hata-form-draft.js';
 import { hatadyNotify } from '@/utility/hatady-ui.js';
 import { i18n } from '@/i18n.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+const reportCopy = i18n.ts._hata._hatady._report;
 
 const copy = i18n.ts._hata._hatady._report;
 
@@ -53,10 +54,10 @@ const reason = ref('');
 const category = ref('');
 const hataGoesHost = inject(HATA_GOES_HOST, null);
 const reasonOptions = [
-	{ value: 'spam', label: 'スパム' },
-	{ value: 'unpleasant', label: '不快な内容' },
-	{ value: 'spoiler', label: 'ネタバレの指定がない' },
-	{ value: 'other', label: 'その他' },
+	{ value: 'spam', label: reportCopy.spam },
+	{ value: 'unpleasant', label: reportCopy.offensiveContent },
+	{ value: 'spoiler', label: reportCopy.spoilersNotMarked },
+	{ value: 'other', label: reportCopy.other },
 ];
 const busy = ref(false);
 const sent = ref(false);

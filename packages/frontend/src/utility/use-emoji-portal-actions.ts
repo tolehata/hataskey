@@ -9,6 +9,8 @@ import type { HataFeedEmojiPortalState } from '@/utility/use-hatafeed-emoji-port
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
+import { i18n } from '@/i18n.js';
+const emojiPortalCopy = i18n.ts._hata._emojiPortal;
 
 export function useEmojiPortalActions(state: () => HataFeedEmojiPortalState) {
 	const pickers = useHataGoesPickers();
@@ -20,7 +22,7 @@ export function useEmojiPortalActions(state: () => HataFeedEmojiPortalState) {
 
 	function copyUrl(url: string): void {
 		copyToClipboard(url);
-		hataFeedNotify('画像の URL をコピーしました');
+		hataFeedNotify(emojiPortalCopy.imageUrlCopied);
 	}
 
 	return { swap, copyUrl };

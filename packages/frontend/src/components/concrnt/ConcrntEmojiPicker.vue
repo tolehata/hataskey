@@ -20,14 +20,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@click="close()"
 	@closed="emit('closed')"
 >
-	<div :class="[$style.root, isDark ? $style.rootDark : $style.rootLight, { [$style.drawer]: type === 'drawer' }]" :style="{ maxHeight: `${maxHeight ? Math.min(maxHeight, 360) : 360}px` }" role="dialog" :aria-label="mode === 'insert' ? '絵文字を挿入' : 'リアクションを選ぶ'" @click.stop>
+	<div :class="[$style.root, isDark ? $style.rootDark : $style.rootLight, { [$style.drawer]: type === 'drawer' }]" :style="{ maxHeight: `${maxHeight ? Math.min(maxHeight, 360) : 360}px` }" role="dialog" :aria-label="mode === 'insert' ? emojiPickerCopy.insert : emojiPickerCopy.chooseReaction" @click.stop>
 		<div :class="$style.searchBox">
 			<i class="ti ti-search" :class="$style.searchIcon" aria-hidden="true"></i>
-			<input ref="searchEl" v-model="search" :class="$style.searchInput" type="search" placeholder="絵文字名で検索" autocomplete="off" aria-label="絵文字名で検索"/>
-			<button v-if="search" class="_button" :class="$style.searchClear" aria-label="検索語を消す" @click="search = ''"><i class="ti ti-x"></i></button>
+			<input ref="searchEl" v-model="search" :class="$style.searchInput" type="search" :placeholder="emojiPickerCopy.search" autocomplete="off" :aria-label="emojiPickerCopy.search"/>
+			<button v-if="search" class="_button" :class="$style.searchClear" :aria-label="emojiPickerCopy.clearSearch" @click="search = ''"><i class="ti ti-x"></i></button>
 		</div>
 		<div v-if="!search" :class="$style.tabBar">
-			<div :class="$style.tabPill" role="tablist" aria-label="絵文字パック">
+			<div :class="$style.tabPill" role="tablist" :aria-label="emojiPickerCopy.packs">
 				<button v-for="item in tabs" :key="item.value" class="_button" role="tab" :aria-selected="tab === item.value" :aria-label="item.label" :title="item.label" :class="[$style.tabBtn, { [$style.tabActive]: tab === item.value }]" @click="tab = item.value">
 					<img v-if="item.iconUrl" :src="item.iconUrl" alt="" :class="$style.tabImg" referrerpolicy="no-referrer"/>
 					<i v-else :class="item.icon" aria-hidden="true"></i>
@@ -35,16 +35,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 		<div :class="$style.content">
-			<div v-if="loading && tab !== 'local' && tab !== 'recent'" :class="$style.empty" role="status">絵文字を読み込んでいます…</div>
+			<div v-if="loading && tab !== 'local' && tab !== 'recent'" :class="$style.empty" role="status">{{ emojiPickerCopy.loading }}</div>
 			<div v-else-if="loadError && tab !== 'local'" :class="$style.empty" role="alert">{{ loadError }}</div>
 			<div v-if="!search && currentPackage" :class="$style.packName">{{ currentPackage.name }}</div>
-			<div v-if="!visible.length && !loading" :class="$style.empty">{{ search ? '見つかりませんでした' : tab === 'recent' ? 'まだ使った絵文字はありません' : '絵文字がありません' }}</div>
+			<div v-if="!visible.length && !loading" :class="$style.empty">{{ search ? emojiPickerCopy.notFound : tab === 'recent' ? emojiPickerCopy.noRecent : emojiPickerCopy.empty }}</div>
 			<div :class="$style.emojiGrid">
 				<button v-for="emoji in visible" :key="`${emoji.shortcode}\0${emoji.imageUrl}`" class="_button" :class="$style.emojiBtn" :title="`:${emoji.shortcode}:`" :aria-label="emoji.shortcode" @click="choose(emoji)">
 					<img :src="emoji.imageUrl" :alt="emoji.shortcode" :class="$style.emojiImg" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
 				</button>
 			</div>
-			<button v-if="filtered.length > limit" class="_button" :class="$style.more" @click="limit += 240">さらに表示</button>
+			<button v-if="filtered.length > limit" class="_button" :class="$style.more" @click="limit += 240">{{ emojiPickerCopy.more }}</button>
 		</div>
 	</div>
 </MkModal>
@@ -58,6 +58,8 @@ import { customEmojis } from '@/custom-emojis.js';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
 import { concrntRecentEmojis, loadConcrntEmojiPacks, rememberConcrntEmoji } from '@/utility/concrnt/emoji-cache.js';
+import { i18n } from '@/i18n.js';
+const emojiPickerCopy = i18n.ts._hata._concrnt._emojiPicker;
 
 const props = withDefaults(defineProps<{
 	anchorElement?: HTMLElement | null;
@@ -75,9 +77,9 @@ const limit = ref(240);
 const packages = ref<ConcrntEmojiPackage[]>([]);
 // One tab per subscribed package, as in world-app; "recent" and this server's emoji around them.
 const tabs = computed(() => [
-	{ value: 'recent', label: '最近', icon: 'ti ti-clock', iconUrl: undefined as string | undefined },
+	{ value: 'recent', label: emojiPickerCopy.recent, icon: 'ti ti-clock', iconUrl: undefined as string | undefined },
 	...packages.value.map(pack => ({ value: `pack:${pack.url}`, label: pack.name, icon: 'concrnt-icon', iconUrl: pack.iconUrl })),
-	{ value: 'local', label: '旗鯖の絵文字', icon: 'ti ti-mood-smile', iconUrl: undefined },
+	{ value: 'local', label: emojiPickerCopy.local, icon: 'ti ti-mood-smile', iconUrl: undefined },
 ]);
 const tab = ref<string>(concrntRecentEmojis.value.length || props.extra.length ? 'recent' : '');
 const currentPackage = computed(() => packages.value.find(pack => `pack:${pack.url}` === tab.value));
@@ -136,7 +138,7 @@ onMounted(async () => {
 		packages.value = await loadConcrntEmojiPacks(() => runConcrntAction(client => client.getEmojiPackages()));
 		if (!tab.value) tab.value = packages.value[0] ? `pack:${packages.value[0].url}` : 'local';
 	} catch {
-		loadError.value = 'コンカレントの絵文字パックを取得できませんでした。旗鯖の絵文字は選べます。';
+		loadError.value = emojiPickerCopy.loadFailed;
 		if (!tab.value) tab.value = 'local';
 	} finally {
 		loading.value = false;

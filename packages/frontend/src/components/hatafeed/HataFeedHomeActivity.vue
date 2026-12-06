@@ -4,18 +4,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork(2026-11-24): HataFeed の新しいデザインのホームの「アクティビティ」（HataFeed の通知）。
 -->
 <template>
-<HataFeedHomeCard :labelId="labelId" title="アクティビティ" icon="monitoring" kind="activity" delay=".14s" :count="unread > 0 ? (unread > 99 ? '99+' : unread) : null">
+<HataFeedHomeCard :labelId="labelId" :title="hActCopy.activity" icon="monitoring" kind="activity" delay=".14s" :count="unread > 0 ? (unread > 99 ? '99+' : unread) : null">
 	<template #actions>
-		<button type="button" class="hfl-press" :class="$style.iconButton" aria-label="すべて既読にする" title="すべて既読" :disabled="unread === 0" @click="emit('readAll')"><HataFeedIcon name="checks" :size="18" :stroke="2"/></button>
-		<button type="button" class="hfl-press" :class="$style.iconButton" aria-label="通知をすべて表示" title="通知をすべて表示" @click="emit('all')"><HataFeedIcon name="chevronRight" :size="18" :stroke="2"/></button>
+		<button type="button" class="hfl-press" :class="$style.iconButton" :aria-label="hActCopy.markAllAsRead" :title="hActCopy.markAllShort" :disabled="unread === 0" @click="emit('readAll')"><HataFeedIcon name="checks" :size="18" :stroke="2"/></button>
+		<button type="button" class="hfl-press" :class="$style.iconButton" :aria-label="hActCopy.showAllNotifications" :title="hActCopy.showAllNotifications" @click="emit('all')"><HataFeedIcon name="chevronRight" :size="18" :stroke="2"/></button>
 	</template>
 	<div class="hfl-scroll" :class="$style.list">
 		<!-- 旗鯖fork(2026-12-02): ハタキュテーマでは、まだ何も無いときに時計を見るハタキュ（夜は星を見る） -->
-		<p v-if="!items.length" :class="$style.empty"><HataKyuArt name="checkingTime" night="stargazing" spot="empty" size="112px" :when="!loading"/>{{ loading ? '読み込み中' : '通知はまだありません' }}</p>
+		<p v-if="!items.length" :class="$style.empty"><HataKyuArt name="checkingTime" night="stargazing" spot="empty" size="112px" :when="!loading"/>{{ loading ? hActCopy.loading : hActCopy.noNotificationsYet }}</p>
 		<button v-for="item in items" :key="item.key" type="button" class="hfl-press hfl-row" :class="$style.row" @click="emit('open', item)">
 			<span :class="$style.badge" :data-unread="item.unread"><HataFeedIcon :name="item.icon" :size="16" :stroke="2"/></span>
 			<span :class="$style.text"><span><b><template v-if="item.user"><MkUserName :user="item.user as never"/></template><template v-else>{{ item.lead }}</template></b>{{ item.verb }}</span><span v-if="item.what" class="hfl-ell" :class="$style.what">{{ item.what }}</span></span>
-			<span :class="$style.side"><MkTime :time="item.time" mode="relative"/><span v-if="item.unread" role="img" aria-label="未読" :class="$style.unreadDot"></span></span>
+			<span :class="$style.side"><MkTime :time="item.time" mode="relative"/><span v-if="item.unread" role="img" :aria-label="hActCopy.unread" :class="$style.unreadDot"></span></span>
 		</button>
 	</div>
 </HataFeedHomeCard>
@@ -26,6 +26,8 @@ import type { HataFeedActivityItem } from '@/utility/hatafeed-activity.js';
 import HataFeedHomeCard from '@/components/hatafeed/HataFeedHomeCard.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
+import { i18n } from '@/i18n.js';
+const hActCopy = i18n.ts._hata._hatafeed._homeActivity;
 
 defineProps<{ labelId: string; items: HataFeedActivityItem[]; unread: number; loading: boolean }>();
 

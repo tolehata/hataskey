@@ -7,12 +7,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div class="hatafeed-look-scope" :class="$style.menu">
-	<h2 :class="$style.title">作成</h2>
-	<h3 :class="$style.section">HataFeed ・ 作成と移動</h3>
+	<h2 :class="$style.title">{{ createCopy.create }}</h2>
+	<h3 :class="$style.section">{{ createCopy.hatafeedCreateGo }}</h3>
 	<div :class="$style.grid">
 		<button v-for="item in feedItems" :key="item.kind" type="button" class="hfl-press" :class="$style.tile" @click="emit('pick', item.kind)"><HataFeedIcon :class="$style.tileIcon" :name="item.icon" :size="22" :stroke="1.8"/>{{ item.label }}</button>
 	</div>
-	<h3 :class="[$style.section, $style.sectionLater]">他のアプリ</h3>
+	<h3 :class="[$style.section, $style.sectionLater]">{{ createCopy.otherApps }}</h3>
 	<div :class="$style.apps">
 		<div v-for="app in otherApps" :key="app.id" :class="$style.app">
 			<button type="button" class="hfl-press" :class="$style.appButton" :aria-expanded="openApp === app.id" :aria-controls="`${uid}-${app.id}`" @click="openApp = openApp === app.id ? null : app.id">
@@ -36,6 +36,8 @@ import '@/components/hatafeed/hatafeed-look.css';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import HataAppMark from '@/components/hatagoes/HataAppMark.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const createCopy = i18n.ts._hata._hatafeed._createMenu;
 
 /** 選んだもの。issue:〜 はイシューのウィザードを種類を選んだ状態で開く */
 export type HataFeedCreateKind = 'issue:bug' | 'issue:featureRequest' | 'issue:adoptionRequest' | 'emoji' | 'ownEmoji' | 'roadmap' | 'addRoadmap' | 'review' | 'admin' | 'portal';
@@ -49,30 +51,30 @@ const uid = useId();
 const openApp = ref<'hatask' | 'hatady' | null>(null);
 
 const feedItems = computed<{ kind: HataFeedCreateKind; label: string; icon: HataFeedIconName }[]>(() => [
-	{ kind: 'issue:bug', label: '不具合を報告', icon: 'bug' },
-	{ kind: 'issue:featureRequest', label: '機能要望を送信', icon: 'bulb' },
-	{ kind: 'issue:adoptionRequest', label: '取り入れ要望を送信', icon: 'download' },
-	{ kind: 'emoji', label: props.canManage ? '絵文字を追加' : '絵文字を申請', icon: 'emoji' },
-	props.canManage ? { kind: 'portal', label: 'カスタム絵文字', icon: 'emojiCheck' } : { kind: 'ownEmoji', label: '申請した絵文字', icon: 'emojiCheck' },
-	{ kind: 'roadmap', label: 'ロードマップ', icon: 'map' },
+	{ kind: 'issue:bug', label: createCopy.reportBug, icon: 'bug' },
+	{ kind: 'issue:featureRequest', label: createCopy.sendFeatureRequest, icon: 'bulb' },
+	{ kind: 'issue:adoptionRequest', label: createCopy.sendAdoptionRequest, icon: 'download' },
+	{ kind: 'emoji', label: props.canManage ? createCopy.addEmoji : createCopy.requestEmoji, icon: 'emoji' },
+	props.canManage ? { kind: 'portal', label: createCopy.customEmoji, icon: 'emojiCheck' } : { kind: 'ownEmoji', label: createCopy.emojiRequested, icon: 'emojiCheck' },
+	{ kind: 'roadmap', label: createCopy.roadmap, icon: 'map' },
 	...(props.isStaff ? [
-		{ kind: 'addRoadmap' as const, label: '予定を追加', icon: 'planned' as const },
-		{ kind: 'review' as const, label: '絵文字の審査', icon: 'shield' as const },
-		{ kind: 'admin' as const, label: 'イシューの管理', icon: 'adjust' as const },
+		{ kind: 'addRoadmap' as const, label: createCopy.addPlan, icon: 'planned' as const },
+		{ kind: 'review' as const, label: createCopy.emojiReview, icon: 'shield' as const },
+		{ kind: 'admin' as const, label: createCopy.manageIssues, icon: 'adjust' as const },
 	] : []),
 ]);
 
 const otherApps: { id: 'hatask' | 'hatady'; name: string; items: { kind: HataFeedOtherKind; label: string; icon: HataFeedIconName }[] }[] = [
 	{ id: 'hatask', name: 'Hatask', items: [
-		{ kind: 'event', label: '予定', icon: 'planned' },
+		{ kind: 'event', label: createCopy.event, icon: 'planned' },
 		{ kind: 'todo', label: 'ToDo', icon: 'todoCheck' },
-		{ kind: 'mood', label: 'きもち', icon: 'mood' },
-		{ kind: 'meal', label: 'ごはん', icon: 'meal' },
+		{ kind: 'mood', label: createCopy.mood, icon: 'mood' },
+		{ kind: 'meal', label: createCopy.meals, icon: 'meal' },
 	] },
 	{ id: 'hatady', name: 'Hatady', items: [
-		{ kind: 'activity', label: '記録', icon: 'record' },
-		{ kind: 'goal', label: '目標', icon: 'goal' },
-		{ kind: 'book', label: '積読', icon: 'books' },
+		{ kind: 'activity', label: createCopy.record, icon: 'record' },
+		{ kind: 'goal', label: createCopy.goal, icon: 'goal' },
+		{ kind: 'book', label: createCopy.backlog, icon: 'books' },
 	] },
 ];
 </script>

@@ -7,56 +7,56 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div ref="rootEl" class="hatafeed-look-scope" :class="$style.own" :data-compact="compact || undefined">
-	<section class="hfl-rise" :class="$style.side" aria-label="申請する" :inert="covered">
+	<section class="hfl-rise" :class="$style.side" :aria-label="ownCopy.request" :inert="covered">
 		<div :class="$style.art" aria-hidden="true"><span :class="$style.artLeft"><img v-if="faces[0]" :src="faces[0]" alt=""><HataFeedIcon v-else name="smile" :size="34" :stroke="1.6"/></span><span :class="$style.artRight"><img v-if="faces[1]" :src="faces[1]" alt=""><HataFeedIcon v-else name="smile" :size="34" :stroke="1.6"/></span><span :class="$style.artMain"><HataFeedIcon name="emoji" :size="40" :stroke="1.8"/></span></div>
-		<button type="button" class="hfl-press" :class="$style.request" @click="emit('request')"><HataFeedIcon name="plus" :size="18" :stroke="2.2"/>{{ canManage ? '絵文字を追加' : '絵文字を申請' }}</button>
+		<button type="button" class="hfl-press" :class="$style.request" @click="emit('request')"><HataFeedIcon name="plus" :size="18" :stroke="2.2"/>{{ canManage ? ownCopy.addEmoji : ownCopy.requestEmoji }}</button>
 		<HataFeedEmojiQuotaCard v-if="quota && !isStaff && !canManage" :quota="quota"/>
-		<div role="list" aria-label="申請の集計" :class="$style.summary"><span v-for="item in summary" :key="item.label" role="listitem"><HataFeedIcon :name="item.icon" :size="17" :stroke="2"/><b>{{ item.count }}</b><span>{{ item.label }}</span></span></div>
+		<div role="list" :aria-label="ownCopy.requestSummary" :class="$style.summary"><span v-for="item in summary" :key="item.label" role="listitem"><HataFeedIcon :name="item.icon" :size="17" :stroke="2"/><b>{{ item.count }}</b><span>{{ item.label }}</span></span></div>
 	</section>
 
-	<section class="hfl-rise" :class="$style.list" :style="{ animationDelay: '.04s' }" aria-label="申請の一覧" :inert="covered">
+	<section class="hfl-rise" :class="$style.list" :style="{ animationDelay: '.04s' }" :aria-label="ownCopy.requests" :inert="covered">
 		<div :class="$style.bar">
-			<div role="tablist" aria-label="状態" :class="$style.tabs"><button v-for="item in OWN_EMOJI_FILTERS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.tab" :aria-selected="filter === item.id" :aria-label="`${item.label} ${countOf(item.id)}件`" :title="item.label" @click="filter = item.id"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/><HataTabLabel :on="filter === item.id" :gap="6">{{ item.label }} <span :class="$style.tabCount">{{ countOf(item.id) }}</span></HataTabLabel></button></div>
+			<div role="tablist" :aria-label="ownCopy.status" :class="$style.tabs"><button v-for="item in OWN_EMOJI_FILTERS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.tab" :aria-selected="filter === item.id" :aria-label="ownCopyX.tabLabel({ label: item.label, p: countOf(item.id) })" :title="item.label" @click="filter = item.id"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/><HataTabLabel :on="filter === item.id" :gap="6">{{ item.label }} <span :class="$style.tabCount">{{ countOf(item.id) }}</span></HataTabLabel></button></div>
 			<span :class="$style.grow"></span>
-			<HataFeedExpandSearch v-model="query" :class="$style.search" label="絵文字の名前で検索" placeholder="絵文字の名前" :delay="0"/>
+			<HataFeedExpandSearch v-model="query" :class="$style.search" :label="ownCopy.searchEmojiName" :placeholder="ownCopy.emojiName" :delay="0"/>
 		</div>
 		<div ref="rowsEl" class="hfl-scroll" :class="$style.rows">
 			<HataFeedNothingYet v-if="ready && !rows.length" label="Nothing here yet"/>
 			<div v-for="request in rows" :key="request.id" :class="$style.row" :data-on="selected?.id === request.id && (!compact || detailOpen)" :data-menu="menuFor === request.id || undefined" @keydown.esc="closeMenu">
 				<button type="button" class="hfl-press" :class="$style.open" :aria-current="selected?.id === request.id ? 'true' : undefined" :data-emoji="request.id" @click="select(request.id)">
 					<span :class="$style.thumb"><img v-if="imageOf(request)" :src="imageOf(request)!" alt="" loading="lazy" :data-dim="isOff(request) || undefined"></span>
-					<span :class="$style.rowText"><span class="hfl-ell" :class="$style.name">:{{ nameOf(request) }}:</span><span :class="$style.rowMeta"><span :class="$style.pill" :data-tone="ownEmojiState(request).tone"><HataFeedIcon :name="ownEmojiState(request).icon" :size="12" :stroke="2.2"/>{{ ownEmojiState(request).label }}</span><span :class="$style.when"><template v-if="emojiRequestDisplayStatus(request) === 'approved'">{{ formatEmojiDay(request.resolvedAt ?? request.createdAt) }} 登録</template><MkTime v-else :time="request.createdAt" mode="relative"/></span></span></span>
+					<span :class="$style.rowText"><span class="hfl-ell" :class="$style.name">:{{ nameOf(request) }}:</span><span :class="$style.rowMeta"><span :class="$style.pill" :data-tone="ownEmojiState(request).tone"><HataFeedIcon :name="ownEmojiState(request).icon" :size="12" :stroke="2.2"/>{{ ownEmojiState(request).label }}</span><span :class="$style.when"><template v-if="emojiRequestDisplayStatus(request) === 'approved'">{{ ownCopyX.registeredOn({ p: formatEmojiDay(request.resolvedAt ?? request.createdAt) }) }}</template><MkTime v-else :time="request.createdAt" mode="relative"/></span></span></span>
 				</button>
 				<div :class="$style.menuWrap">
-					<button type="button" class="hfl-press" :class="$style.menuButton" :aria-label="`:${nameOf(request)}: の操作`" aria-haspopup="menu" :aria-expanded="menuFor === request.id" @click="toggleMenu(request.id)"><HataFeedIcon name="dots" :size="18" :stroke="2.6"/></button>
+					<button type="button" class="hfl-press" :class="$style.menuButton" :aria-label="ownCopyX.actionsFor({ p: nameOf(request) })" aria-haspopup="menu" :aria-expanded="menuFor === request.id" @click="toggleMenu(request.id)"><HataFeedIcon name="dots" :size="18" :stroke="2.6"/></button>
 					<HataFeedOwnEmojiMenu v-if="menuFor === request.id" :request="request" @pick="run(request, $event)"/>
 				</div>
 			</div>
 		</div>
 	</section>
 
-	<section ref="detailEl" class="hfl-rise" :class="$style.detail" :style="{ animationDelay: '.08s' }" aria-label="申請の詳細" :data-open="compact ? detailOpen : undefined" :aria-hidden="compact && !detailOpen ? true : undefined" :inert="compact && !detailOpen ? true : undefined" :tabindex="compact ? -1 : undefined">
-		<button v-if="compact" type="button" class="hfl-press" :class="$style.backButton" aria-label="一覧に戻る" title="一覧に戻る" @click="detailOpen = false"><HataFeedIcon name="chevronLeft" :size="20" :stroke="2.2"/></button>
-		<div v-if="!selected" :class="$style.center">{{ ready ? '申請を選ぶと、ここに詳細が表示されます' : '読み込み中' }}</div>
+	<section ref="detailEl" class="hfl-rise" :class="$style.detail" :style="{ animationDelay: '.08s' }" :aria-label="ownCopy.requestDetails" :data-open="compact ? detailOpen : undefined" :aria-hidden="compact && !detailOpen ? true : undefined" :inert="compact && !detailOpen ? true : undefined" :tabindex="compact ? -1 : undefined">
+		<button v-if="compact" type="button" class="hfl-press" :class="$style.backButton" :aria-label="ownCopy.backList" :title="ownCopy.backList" @click="detailOpen = false"><HataFeedIcon name="chevronLeft" :size="20" :stroke="2.2"/></button>
+		<div v-if="!selected" :class="$style.center">{{ ready ? ownCopy.chooseHint : ownCopy.loading }}</div>
 		<div v-else class="hfl-scroll" :class="$style.body">
 			<HataFeedEmojiPair :url="imageOf(selected)" :alt="`:${nameOf(selected)}:`" :height="176" :image="96" :radius="20"/>
 			<div :class="$style.head">
 				<span :class="$style.headText"><b class="hfl-ell">:{{ nameOf(selected) }}:</b><span :class="[$style.pill, $style.pillBig]" :data-tone="ownEmojiState(selected).tone"><HataFeedIcon :name="ownEmojiState(selected).icon" :size="13" :stroke="2.2"/>{{ ownEmojiState(selected).label }}</span></span>
 				<div :class="$style.menuWrap" @keydown.esc="closeMenu">
-					<button type="button" class="hfl-press" :class="$style.menuRing" :aria-label="`:${nameOf(selected)}: の操作`" aria-haspopup="menu" :aria-expanded="menuFor === 'detail'" @click="toggleMenu('detail')"><HataFeedIcon name="dots" :size="18" :stroke="2.6"/></button>
+					<button type="button" class="hfl-press" :class="$style.menuRing" :aria-label="ownCopyX.actionsFor({ p: nameOf(selected) })" aria-haspopup="menu" :aria-expanded="menuFor === 'detail'" @click="toggleMenu('detail')"><HataFeedIcon name="dots" :size="18" :stroke="2.6"/></button>
 					<HataFeedOwnEmojiMenu v-if="menuFor === 'detail'" :request="selected" @pick="run(selected, $event)"/>
 				</div>
 			</div>
-			<ol aria-label="進捗" :class="$style.steps"><li v-for="(item, index) in progress" :key="item.label" :data-state="item.state"><span :class="[$style.line, $style.lineLeft]" :data-on="index > 0 && item.state !== 'later'" :data-none="index === 0 || undefined" aria-hidden="true"></span><span :class="[$style.line, $style.lineRight]" :data-on="index < progress.length - 1 && progress[index + 1].state !== 'later'" :data-none="index === progress.length - 1 || undefined" aria-hidden="true"></span><span :class="$style.dot"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/></span><b>{{ item.label }}</b><span>{{ item.at ? formatEmojiDay(item.at) : '—' }}</span></li></ol>
+			<ol :aria-label="ownCopy.progress" :class="$style.steps"><li v-for="(item, index) in progress" :key="item.label" :data-state="item.state"><span :class="[$style.line, $style.lineLeft]" :data-on="index > 0 && item.state !== 'later'" :data-none="index === 0 || undefined" aria-hidden="true"></span><span :class="[$style.line, $style.lineRight]" :data-on="index < progress.length - 1 && progress[index + 1].state !== 'later'" :data-none="index === progress.length - 1 || undefined" aria-hidden="true"></span><span :class="$style.dot"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/></span><b>{{ item.label }}</b><span>{{ item.at ? formatEmojiDay(item.at) : '—' }}</span></li></ol>
 			<div v-if="notice" :class="$style.notice"><HataFeedIcon :name="notice.icon" :size="16" :stroke="2.2"/>{{ notice.text }}</div>
-			<div v-if="selected.resolvedComment" :class="$style.comment"><HfAvatar :user="selected.resolvedBy ?? null" :size="32"/><div><span :class="$style.commentHead"><b v-if="selected.resolvedBy"><MkUserName :user="selected.resolvedBy"/></b><span :class="$style.role">モデレーター</span><span v-if="selected.resolvedAt">{{ formatEmojiTime(selected.resolvedAt) }}</span></span><span :class="$style.commentText">{{ selected.resolvedComment }}</span></div></div>
-			<div v-if="selected.canResubmit" :class="$style.resubmit"><span><b>修正して再申請できます</b><span>申請枠を使いません・1件につき1回まで</span></span><button type="button" class="hfl-press" :class="$style.resubmitButton" @click="emit('resubmit', selected)"><HataFeedIcon name="refresh" :size="16" :stroke="2"/>修正して再申請</button></div>
-			<div v-else-if="selected.status === 'rejected'" :class="[$style.resubmit, $style.resubmitUsed]"><span><b>再申請は済んでいます</b><span>再度申請する場合は、新しい申請として申請枠を使います</span></span><button type="button" class="hfl-press" :class="$style.newButton" @click="emit('request')"><HataFeedIcon name="plus" :size="16" :stroke="2"/>新しく申請</button></div>
+			<div v-if="selected.resolvedComment" :class="$style.comment"><HfAvatar :user="selected.resolvedBy ?? null" :size="32"/><div><span :class="$style.commentHead"><b v-if="selected.resolvedBy"><MkUserName :user="selected.resolvedBy"/></b><span :class="$style.role">{{ ownCopy.moderator }}</span><span v-if="selected.resolvedAt">{{ formatEmojiTime(selected.resolvedAt) }}</span></span><span :class="$style.commentText">{{ selected.resolvedComment }}</span></div></div>
+			<div v-if="selected.canResubmit" :class="$style.resubmit"><span><b>{{ ownCopy.canResubmit }}</b><span>{{ ownCopy.resubmitNote }}</span></span><button type="button" class="hfl-press" :class="$style.resubmitButton" @click="emit('resubmit', selected)"><HataFeedIcon name="refresh" :size="16" :stroke="2"/>{{ ownCopy.fixResubmit }}</button></div>
+			<div v-else-if="selected.status === 'rejected'" :class="[$style.resubmit, $style.resubmitUsed]"><span><b>{{ ownCopy.alreadyResubmitted }}</b><span>{{ ownCopy.resubmitUsedNote }}</span></span><button type="button" class="hfl-press" :class="$style.newButton" @click="emit('request')"><HataFeedIcon name="plus" :size="16" :stroke="2"/>{{ ownCopy.newRequest }}</button></div>
 			<div :class="$style.facts">
-				<div><HataFeedIcon name="tag" :size="17" :stroke="2" role="img" aria-hidden="false" aria-label="カテゴリとタグ"/><span><span :class="$style.chipStrong">{{ selected.category || 'カテゴリなし' }}</span><span v-for="tag in selected.aliases" :key="tag" :class="$style.chip">{{ tag }}</span></span></div>
-				<div><HataFeedIcon name="document" :size="17" :stroke="2" role="img" aria-hidden="false" aria-label="出典"/><span :class="$style.factText">{{ selected.license || '未記入' }}</span></div>
-				<div><HataFeedIcon name="globe" :size="17" :stroke="2" role="img" aria-hidden="false" aria-label="公開範囲"/><span><span :class="$style.chip">{{ selected.localOnly ? 'このサーバーのみ' : '連合あり' }}</span><span v-if="selected.isSensitive" :class="$style.chip">センシティブ</span></span></div>
-				<div><HataFeedIcon name="shield" :size="17" :stroke="2" role="img" aria-hidden="false" aria-label="利用規約"/><span :class="$style.factText">{{ emojiTermsText(selected) }}</span></div>
+				<div><HataFeedIcon name="tag" :size="17" :stroke="2" role="img" aria-hidden="false" :aria-label="ownCopy.categoryTags"/><span><span :class="$style.chipStrong">{{ selected.category || ownCopy.noCategory }}</span><span v-for="tag in selected.aliases" :key="tag" :class="$style.chip">{{ tag }}</span></span></div>
+				<div><HataFeedIcon name="document" :size="17" :stroke="2" role="img" aria-hidden="false" :aria-label="ownCopy.source"/><span :class="$style.factText">{{ selected.license || ownCopy.notFilled }}</span></div>
+				<div><HataFeedIcon name="globe" :size="17" :stroke="2" role="img" aria-hidden="false" :aria-label="ownCopy.visibility"/><span><span :class="$style.chip">{{ selected.localOnly ? ownCopy.serverOnly : ownCopy.federated }}</span><span v-if="selected.isSensitive" :class="$style.chip">{{ ownCopy.sensitive }}</span></span></div>
+				<div><HataFeedIcon name="shield" :size="17" :stroke="2" role="img" aria-hidden="false" :aria-label="ownCopy.termsUse"/><span :class="$style.factText">{{ emojiTermsText(selected) }}</span></div>
 			</div>
 			<HataFeedEmojiChangeHistory v-if="selected.latestChange" ref="historyEl" :key="`${selected.id}-${selected.latestChange.updatedAt}`" :requestId="selected.id"/>
 		</div>
@@ -82,6 +82,9 @@ import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import { OWN_EMOJI_FILTERS, emojiTermsText, matchesOwnEmoji, ownEmojiProgress, ownEmojiState } from '@/utility/hatafeed-own-emoji.js';
 import { activeEmojiChange, emojiRequestDisplayStatus } from '@/utility/hatafeed.js';
 import { formatEmojiDay, formatEmojiTime } from '@/utility/hatafeed-emoji-format.js';
+import { i18n } from '@/i18n.js';
+const ownCopy = i18n.ts._hata._hatafeed._ownEmoji;
+const ownCopyX = i18n.tsx._hata._hatafeed._ownEmoji;
 
 const props = withDefaults(defineProps<{
 	requests: HataFeedEmojiRequest[];
@@ -121,16 +124,16 @@ const selected = computed(() => props.requests.find(request => request.id === se
 const faces = computed(() => props.requests.filter(request => emojiRequestDisplayStatus(request) === 'approved').slice(0, 2).map(request => imageOf(request)));
 const progress = computed(() => selected.value ? ownEmojiProgress(selected.value) : []);
 const summary = computed<{ label: string; icon: HataFeedIconName; count: number }[]>(() => [
-	{ label: '確認待ち', icon: 'clock', count: countOf('waiting') },
-	{ label: '登録済み', icon: 'done', count: countOf('registered') },
-	{ label: '見送り', icon: 'minus', count: props.requests.filter(request => request.status === 'rejected' || request.status === 'cancelled').length },
+	{ label: ownCopy.awaitingReview, icon: 'clock', count: countOf('waiting') },
+	{ label: ownCopy.registered, icon: 'done', count: countOf('registered') },
+	{ label: ownCopy.declined, icon: 'minus', count: props.requests.filter(request => request.status === 'rejected' || request.status === 'cancelled').length },
 ]);
 const notice = computed<{ text: string; icon: HataFeedIconName } | null>(() => {
 	const request = selected.value;
 	if (!request) return null;
 	const change = activeEmojiChange(request);
-	if (change) return { text: `${change.kind === 'withdraw' ? '取り下げ' : '画像の更新'}を${change.status === 'held' ? '保留中' : '確認中'}`, icon: 'refresh' };
-	return emojiRequestDisplayStatus(request) === 'missing' ? { text: '登録先の絵文字が見つかりません', icon: 'alertCircle' } : null;
+	if (change) return { text: change.kind === 'withdraw' ? (change.status === 'held' ? ownCopy.withdrawHeld : ownCopy.withdrawPending) : (change.status === 'held' ? ownCopy.imageUpdateHeld : ownCopy.imageUpdatePending), icon: 'refresh' };
+	return emojiRequestDisplayStatus(request) === 'missing' ? { text: ownCopy.missing, icon: 'alertCircle' } : null;
 });
 
 function countOf(id: OwnEmojiFilter): number { return props.requests.filter(request => matchesOwnEmoji(request, id)).length; }

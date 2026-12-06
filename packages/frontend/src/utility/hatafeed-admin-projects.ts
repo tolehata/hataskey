@@ -9,6 +9,9 @@
 import { computed, reactive, ref } from 'vue';
 import type { HataFeedProject } from '@/utility/hatafeed-ui.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const projDataCopy = i18n.ts._hata._hatafeed._adminProjectsData;
+const projDataCopyX = i18n.tsx._hata._hatafeed._adminProjectsData;
 
 /** 色の見本（キャンバスの HF_SWATCH）。 */
 export const HATAFEED_SWATCHES = ['#F28C9E', '#E0A06B', '#D9C26B', '#8FD19E', '#79B8C4', '#8AB4F8', '#C98FB8', '#C9A15A'] as const;
@@ -16,8 +19,8 @@ export const HATAFEED_SWATCHES = ['#F28C9E', '#E0A06B', '#D9C26B', '#8FD19E', '#
 export type HataFeedAssignPermission = 'admin' | 'moderator';
 
 export const HATAFEED_ASSIGN_PERMISSIONS: readonly { id: HataFeedAssignPermission; label: string }[] = [
-	{ id: 'admin', label: '管理者のみ' },
-	{ id: 'moderator', label: 'モデレーター' },
+	{ id: 'admin', label: projDataCopy.adminsOnly },
+	{ id: 'moderator', label: projDataCopy.moderators },
 ];
 
 export type HataFeedAdminProject = HataFeedProject & { iconUrl?: string | null; assignPermission?: HataFeedAssignPermission };
@@ -152,12 +155,12 @@ export function useHataFeedAdminProjects(options: { flash: (text: string, error?
 				await misskeyApi('hata/feedback/projects/update', { projectId: id, ...patch.value } as never);
 				dropDraft(id);
 			}
-			options.flash(`${current.name.trim()}を保存しました`);
+			options.flash(projDataCopyX.saved({ p: current.name.trim() }));
 			selectedId.value = id;
 			options.onChanged();
 			await load(id);
 		} catch {
-			options.flash('プロジェクトを保存できませんでした', true);
+			options.flash(projDataCopy.couldNotSaveProject, true);
 			await load();
 		} finally {
 			busy.value = false;
@@ -178,11 +181,11 @@ export function useHataFeedAdminProjects(options: { flash: (text: string, error?
 			dropDraft(current.id);
 			projects.value = projects.value.filter(project => project.id !== current.id);
 			selectedId.value = projects.value[0]?.id ?? null;
-			options.flash(`${current.name}を削除しました`);
+			options.flash(projDataCopyX.deleted({ name: current.name }));
 			options.onChanged();
 			return true;
 		} catch {
-			options.flash('プロジェクトを削除できませんでした', true);
+			options.flash(projDataCopy.couldNotDeleteProject, true);
 			return false;
 		} finally {
 			busy.value = false;

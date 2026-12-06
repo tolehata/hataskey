@@ -6,11 +6,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.note">
 	<span v-if="face" :class="$style.face" aria-hidden="true"></span>
-	<span :class="$style.body"><span v-if="face && bar" :class="$style.bar" aria-hidden="true"></span><span :class="$style.text">いいね！<img v-if="url" :src="url" :alt="alt" :class="$style.image"><span v-else :class="$style.empty" aria-hidden="true"></span>です</span></span>
+	<span :class="$style.body"><span v-if="face && bar" :class="$style.bar" aria-hidden="true"></span><span :class="$style.text">{{ i18n.ts._hata._hatafeed._emojiNote.before }}<img v-if="url" :src="url" :alt="alt" :class="$style.image"><span v-else :class="$style.empty" aria-hidden="true"></span>{{ i18n.ts._hata._hatafeed._emojiNote.after }}</span></span>
 </div>
 </template>
 
 <script setup lang="ts">
+import { i18n } from '@/i18n.js';
 withDefaults(defineProps<{ url: string | null | undefined; alt?: string; face?: boolean; bar?: boolean }>(), { alt: '', face: true, bar: false });
 </script>
 

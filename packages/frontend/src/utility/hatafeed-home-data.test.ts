@@ -9,14 +9,14 @@ import type { HataFeedEmojiRequest } from '@/utility/hatafeed.js';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const shared = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
 	const sharedx = new Proxy<Record<string, (params: Record<string, unknown>) => string>>({}, { get: (_target, key) => (params: Record<string, unknown>) => `${String(key)}:${JSON.stringify(params)}` });
 	return { i18n: {
 		ts: { _hata: { _hatafeed: { _shared: shared, _emojiChangeCommon: shared, _notificationGroup: shared } } },
 		tsx: { _hata: { _hatafeed: { _shared: sharedx, _notificationGroup: sharedx } } },
 	} };
-});
+})().i18n));
 
 import { buildHataFeedTodo, emojiTrail, issueTrail, loadHataFeedHome, mobileHataFeedTodo } from '@/utility/hatafeed-home-data.js';
 

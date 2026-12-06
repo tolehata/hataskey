@@ -8,18 +8,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div ref="root" :class="$style.page" :data-phone="phone || undefined" :data-still="!prefer.r.animation.value || undefined">
 	<div :class="$style.fit"><div :class="$style.scene" aria-hidden="true">
-		<div :class="$style.old"><b><i class="ti ti-icons"></i>カスタム絵文字</b><span v-for="(emoji, index) in moving" :key="emoji.name" :class="$style.row" :style="{ '--i': index }"><img :src="emoji.url" alt=""><i></i></span></div>
+		<div :class="$style.old"><b><i class="ti ti-icons"></i>{{ movedCopy.customEmoji }}</b><span v-for="(emoji, index) in moving" :key="emoji.name" :class="$style.row" :style="{ '--i': index }"><img :src="emoji.url" alt=""><i></i></span></div>
 		<div :class="$style.next">
 			<span :class="$style.nextHead"><HataAppMark app="hatafeed" :size="24" cut="var(--MI_THEME-panel)"/><b lang="en">Emoji Portal</b><i class="ti ti-plus"></i></span>
-			<span :class="$style.tabs"><span><i class="ti ti-mood-smile"></i>カスタム絵文字</span><span><i class="ti ti-world"></i></span></span>
+			<span :class="$style.tabs"><span><i class="ti ti-mood-smile"></i>{{ movedCopy.customEmoji }}</span><span><i class="ti ti-world"></i></span></span>
 			<span :class="$style.grid"><span v-for="(tile, index) in tiles" :key="index" :data-hop="tile.hop >= 0" :style="{ '--i': Math.max(0, tile.hop) }"><img v-if="tile.url" :src="tile.url" alt=""></span></span>
 		</div>
 		<span v-for="(emoji, index) in moving" :key="emoji.name" :class="$style.hop" :style="{ '--i': index, offsetPath: pathOf(index) }"><img :src="emoji.url" alt=""></span>
 	</div></div>
 	<p :class="$style.eye" lang="en">CUSTOM EMOJI PORTAL</p>
-	<h2 :class="$style.title">新しいカスタム絵文字ポータルに<br>移動しました</h2>
-	<div :class="$style.can"><span><i class="ti ti-table"></i>グリッドと表</span><span><i class="ti ti-checks"></i>まとめて編集</span><span><i class="ti ti-world"></i>リモート</span><span><i class="ti ti-file-zip"></i>ZIP インポート</span></div>
-	<div :class="$style.buttons"><button type="button" class="_button" :class="$style.go" @click="emit('portal')"><i class="ti ti-sparkles"></i>ポータルを開く<i class="ti ti-arrow-right"></i></button><button type="button" class="_button" :class="$style.oldButton" @click="emit('old')"><i class="ti ti-history"></i>{{ beta ? '従来の管理画面（beta）を開く' : '従来の管理画面を開く' }}</button></div>
+	<h2 :class="$style.title">{{ movedCopy.titleLine1 }}<br>{{ movedCopy.titleLine2 }}</h2>
+	<div :class="$style.can"><span><i class="ti ti-table"></i>{{ movedCopy.gridTable }}</span><span><i class="ti ti-checks"></i>{{ movedCopy.bulkEdit }}</span><span><i class="ti ti-world"></i>{{ movedCopy.remote }}</span><span><i class="ti ti-file-zip"></i>{{ movedCopy.zipImport }}</span></div>
+	<div :class="$style.buttons"><button type="button" class="_button" :class="$style.go" @click="emit('portal')"><i class="ti ti-sparkles"></i>{{ movedCopy.openPortal }}<i class="ti ti-arrow-right"></i></button><button type="button" class="_button" :class="$style.oldButton" @click="emit('old')"><i class="ti ti-history"></i>{{ beta ? movedCopy.openOldAdminScreen : movedCopy.openOldAdminScreen2 }}</button></div>
 </div>
 </template>
 
@@ -28,6 +28,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import HataAppMark from '@/components/hatagoes/HataAppMark.vue';
 import { customEmojis } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
+import { i18n } from '@/i18n.js';
+const movedCopy = i18n.ts._hata._hatafeed._emojiMoved;
 
 withDefaults(defineProps<{ beta?: boolean }>(), { beta: false });
 const emit = defineEmits<{ portal: []; old: [] }>();

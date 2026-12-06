@@ -10,7 +10,7 @@
 		<!-- 旗鯖fork(2026-11-25 段階7): HataFeed 専用のテーマと若葉のアニメーションはやめた。テーマは Hatask の設定で選ぶ（設定の画面に埋め込むときは、その画面の色） -->
 		<section :class="$style.themeGroup" aria-labelledby="hatafeed-theme-label" data-settings-search-group-id="settings.group.hatafeed-theme" data-hatagoes-setting="theme">
 			<h2 id="hatafeed-theme-label" :class="$style.title">{{ displayCopy.theme }}</h2>
-			<button type="button" class="hy-secondary" :class="$style.themeRow" @click="openLook"><span :class="$style.swatch" :style="swatch" aria-hidden="true"></span><span :class="$style.themeName"><b>{{ HATA_LOOK_NAMES[theme].ja }}</b><small>Hatask のテーマ</small></span><span :class="$style.themeGo">Hatask の設定<i class="ti ti-chevron-right" aria-hidden="true"></i></span></button>
+			<button type="button" class="hy-secondary" :class="$style.themeRow" @click="openLook"><span :class="$style.swatch" :style="swatch" aria-hidden="true"></span><span :class="$style.themeName"><b>{{ hataLookLocalName(theme) }}</b><small>{{ dispCopy.hataskTheme }}</small></span><span :class="$style.themeGo">{{ dispCopy.hataskSettings }}<i class="ti ti-chevron-right" aria-hidden="true"></i></span></button>
 		</section>
 		<div data-hatagoes-setting="projects"><HataFeedProjectSettings @changed="emit('projectsChanged')"/></div>
 		<section :class="$style.tutorials" :aria-label="displayCopy.tutorial" data-hatagoes-setting="tutorials">
@@ -32,7 +32,7 @@ import type { HataFeedTutorialKind } from '@/utility/hatafeed-tutorial-content.j
 import MkWindow from '@/components/MkWindow.vue';
 import HataFeedProjectSettings from '@/components/HataFeedProjectSettings.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS } from '@/utility/hata-look.js';
+import { HATA_LOOK_TOKENS, hataLookLocalName } from '@/utility/hata-look.js';
 import { useHataFeedScope } from '@/utility/hatafeed-scope.js';
 import { useRouter } from '@/router.js';
 import { prefer } from '@/preferences.js';
@@ -42,6 +42,7 @@ import { canManageEmoji } from '@/utility/hatafeed-emoji-portal.js';
 import { showHataFeedTutorial } from '@/utility/hatafeed-tutorial-launcher.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import '@/components/hatafeed-ui.css';
+const dispCopy = i18n.ts._hata._hatafeed._displaySettings;
 
 const props = withDefaults(defineProps<{ embedded?: boolean; initialSection?: string }>(), { embedded: false });
 const popup = useHataGoesPopup();

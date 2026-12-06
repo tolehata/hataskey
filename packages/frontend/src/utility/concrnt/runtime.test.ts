@@ -22,7 +22,7 @@ const fixtures = vi.hoisted(() => ({
 }));
 
 vi.mock('@/i.js', () => ({ get $i() { return fixtures.user; } }));
-vi.mock('@@/js/config.js', () => ({ host: 'hataskey.example' }));
+vi.mock('@@/js/config.js', () => ({ host: 'hataskey.example', lang: 'ja-JP', version: 'test' }));
 vi.mock('./consent.js', () => ({ hasConcrntConsent: () => fixtures.consent }));
 vi.mock('./protocol.js', () => ({
 	parseConcrntSubkey: fixtures.parse, verifyConcrntCredential: fixtures.verify,

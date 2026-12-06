@@ -8,11 +8,11 @@
 		<img v-if="photoUrl" :src="photoUrl" :alt="title" :class="$style.photo">
 		<dl><template v-for="field in fields" :key="field.label"><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></template></dl>
 		<template v-if="kind === 'event' && responses.length">
-			<h3>参加回答</h3><ul><li v-for="(response, index) in responses" :key="index">@{{ response.username }} · {{ statusLabel(response.status) }}</li></ul>
+			<h3>{{ detailCopy.rsvp }}</h3><ul><li v-for="(response, index) in responses" :key="index">@{{ response.username }} · {{ statusLabel(response.status) }}</li></ul>
 		</template>
 		<div :class="$style.actions">
-			<button v-if="kind === 'cookingRecord' && text('recipeId')" type="button" @click="emit('related', 'recipe', text('recipeId'))">レシピを開く</button>
-			<button v-if="kind === 'cookingRecord' && text('hatadyLogId')" type="button" @click="emit('related', 'log', text('hatadyLogId'))">Hatady の記録を開く</button>
+			<button v-if="kind === 'cookingRecord' && text('recipeId')" type="button" @click="emit('related', 'recipe', text('recipeId'))">{{ detailCopy.openRecipe }}</button>
+			<button v-if="kind === 'cookingRecord' && text('hatadyLogId')" type="button" @click="emit('related', 'log', text('hatadyLogId'))">{{ detailCopy.openHatadyRecord }}</button>
 			<button type="button" @click="window?.close()">{{ i18n.ts.close }}</button>
 		</div>
 	</article>
@@ -24,6 +24,8 @@ import { computed, useTemplateRef } from 'vue';
 import MkWindow from '@/components/MkWindow.vue';
 import HataskFlowerImage from '@/components/hatask/HataskFlowerImage.vue';
 import { i18n } from '@/i18n.js';
+const detailCopy = i18n.ts._hata._hatask._recordDetail;
+const detailCopyX = i18n.tsx._hata._hatask._recordDetail;
 
 const props = defineProps<{ kind: 'event' | 'flower' | 'cookingRecord'; item: Record<string, unknown> }>();
 const emit = defineEmits<{ closed: []; related: [kind: 'recipe' | 'log', id: string] }>();
@@ -43,25 +45,25 @@ const photoUrl = computed(() => {
 });
 const responses = computed(() => Array.isArray(props.item.rsvpResponses) ? props.item.rsvpResponses as { username: string; status: string }[] : []);
 
-function statusLabel(status: string): string { return ({ yes: '参加', no: '不参加', maybe: '未定', going: '参加', declined: '不参加' } as Record<string, string>)[status] ?? status; }
+function statusLabel(status: string): string { return ({ yes: detailCopy.going, no: detailCopy.notGoing, maybe: detailCopy.maybe, going: detailCopy.going, declined: detailCopy.notGoing } as Record<string, string>)[status] ?? status; }
 
 const fields = computed(() => {
 	const rows: { label: string; value: string }[] = [];
 	const add = (label: string, value: unknown) => { if (value !== null && value !== undefined && value !== '') rows.push({ label, value: String(value) }); };
 	const date = (key: string) => { const value = text(key); const parsed = new Date(value); return value && Number.isFinite(parsed.getTime()) ? parsed.toLocaleString() : value; };
 	if (props.kind === 'flower') {
-		add('花ことば', text('hanakotoba')); add('収穫日時', date('harvestedAt'));
+		add(detailCopy.flowerMeaning, text('hanakotoba')); add(detailCopy.harvested, date('harvestedAt'));
 	} else if (props.kind === 'event') {
-		add('日付', [text('date'), text('dateEnd')].filter(Boolean).join(' ～ '));
-		add('時刻', props.item.allDay ? '終日' : [text('timeStart'), text('timeEnd')].filter(Boolean).join(' ～ '));
-		add('作成者', text('username') ? `@${text('username')}` : '');
-		add('参加回答', props.item.rsvp ? props.item.rsvpClosed ? '受付終了' : '受付中' : 'なし');
+		add(detailCopy.date, [text('date'), text('dateEnd')].filter(Boolean).join(' ～ '));
+		add(detailCopy.time, props.item.allDay ? detailCopy.allDay : [text('timeStart'), text('timeEnd')].filter(Boolean).join(' ～ '));
+		add(detailCopy.created, text('username') ? `@${text('username')}` : '');
+		add(detailCopy.rsvp, props.item.rsvp ? props.item.rsvpClosed ? detailCopy.closed : detailCopy.rsvpOpen : detailCopy.none);
 	} else {
-		add('調理日時', date('cookedAt')); add('食事', ({ breakfast: '朝食', lunch: '昼食', dinner: '夕食', snack: '間食' } as Record<string, string>)[text('mealSlot')] ?? text('mealSlot'));
-		add('調理時間', props.item.durationSeconds == null ? '' : `${Number(props.item.durationSeconds) / 60} 分`);
-		add('人数', props.item.servings); add('費用', props.item.cost); add('メモ', text('memo')); add('記録日時', date('createdAt'));
+		add(detailCopy.cookedAt, date('cookedAt')); add(detailCopy.meal, ({ breakfast: detailCopy.breakfast, lunch: detailCopy.lunch, dinner: detailCopy.dinner, snack: detailCopy.snack } as Record<string, string>)[text('mealSlot')] ?? text('mealSlot'));
+		add(detailCopy.cookingTime, props.item.durationSeconds == null ? '' : detailCopyX.minutes({ p: Number(props.item.durationSeconds) / 60 }));
+		add(detailCopy.servings, props.item.servings); add(detailCopy.cost, props.item.cost); add(detailCopy.notes, text('memo')); add(detailCopy.recordedAt, date('createdAt'));
 	}
-	add('公開範囲', ({ public: '公開', followers: 'フォロワー', specified: '指定した相手', private: '自分のみ' } as Record<string, string>)[text('visibility')] ?? text('visibility'));
+	add(detailCopy.visibility, ({ public: detailCopy.public, followers: detailCopy.followers, specified: detailCopy.selectedPeople, private: detailCopy.onlyMe } as Record<string, string>)[text('visibility')] ?? text('visibility'));
 	return rows;
 });
 </script>

@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork(2026-11-24): 再申請の前回の結果（キャンバス HataFeedEmojiAdmin* の role=note）。「再申請 前回 11/18 に見送り」と、そのときの理由。
 -->
 <template>
-<div v-if="request.isResubmission" role="note" :class="$style.note"><HataFeedIcon name="refresh" :size="17" :stroke="2"/><span :class="$style.text"><span><b>再申請</b><span v-if="before" :class="$style.when">前回 {{ before.at ? `${formatEmojiDay(before.at)} に` : '' }}{{ before.status === 'held' ? '保留' : '見送り' }}</span></span><span v-if="before?.comment" :class="$style.reason">{{ before.comment }}</span></span></div>
+<div v-if="request.isResubmission" role="note" :class="$style.note"><HataFeedIcon name="refresh" :size="17" :stroke="2"/><span :class="$style.text"><span><b>{{ i18n.ts._hata._hatafeed._reviewBefore.resubmission }}</b><span v-if="before" :class="$style.when">{{ before.at ? (before.status === 'held' ? i18n.tsx._hata._hatafeed._reviewBefore.heldOn : i18n.tsx._hata._hatafeed._reviewBefore.declinedOn)({ day: formatEmojiDay(before.at) }) : before.status === 'held' ? i18n.ts._hata._hatafeed._reviewBefore.held : i18n.ts._hata._hatafeed._reviewBefore.declined }}</span></span><span v-if="before?.comment" :class="$style.reason">{{ before.comment }}</span></span></div>
 </template>
 
 <script setup lang="ts">
@@ -12,6 +12,7 @@ import { computed } from 'vue';
 import type { HataFeedEmojiRequest } from '@/utility/hatafeed.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { formatEmojiDay } from '@/utility/hatafeed-emoji-format.js';
+import { i18n } from '@/i18n.js';
 
 const props = defineProps<{ request: HataFeedEmojiRequest }>();
 const before = computed(() => props.request.resubmitOf ?? null);

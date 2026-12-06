@@ -7,14 +7,14 @@ import { describe, expect, test, vi } from 'vitest';
 import type { HataFeedNotif } from '@/utility/hatafeed.js';
 
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const shared = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
 	const sharedx = new Proxy<Record<string, (params: Record<string, unknown>) => string>>({}, { get: (_target, key) => (params: Record<string, unknown>) => `${String(key)}:${JSON.stringify(params)}` });
 	return { i18n: {
-		ts: { _hata: { _hatafeed: { _shared: shared, _emojiChangeCommon: shared, _notificationGroup: shared } } },
+		ts: { _hata: { _hatafeed: { _emojiChangeCommon: shared, _notificationGroup: shared } } },
 		tsx: { _hata: { _hatafeed: { _shared: sharedx, _notificationGroup: sharedx } } },
 	} };
-});
+})().i18n));
 
 import { emojiNameInMessage, hataFeedActivity, hataFeedTodoIssues, statusInMessage } from '@/utility/hatafeed-activity.js';
 

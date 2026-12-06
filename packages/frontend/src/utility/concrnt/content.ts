@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { i18n } from '@/i18n.js';
+
 export type ConcrntContentPart = { type: 'text'; text: string } | { type: 'link' | 'image' | 'emoji'; text: string; url: string };
 
 export function safeConcrntMediaUrl(value: string): string | null {
@@ -39,7 +41,7 @@ export function concrntContentParts(body: string, emojis: Record<string, { image
 
 /** Never fall back to a CCID: identifiers are not display names. */
 export function concrntDisplayName(name: string | undefined | null): string {
-	return name?.trim() || '名前未設定のユーザー';
+	return name?.trim() || i18n.ts._hata._concrnt._notification.unnamedUser;
 }
 
 const QUOTE_LINK = /\n*https:\/\/concrnt\.world\/post\/([A-Za-z0-9%._~-]+)\s*$/;
@@ -73,7 +75,9 @@ export function concrntShortcode(value: string): string {
 	return value.replace(/^:|:$/g, '').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 100) || 'emoji';
 }
 
-export const concrntNotificationLabels = {
-	reaction: 'リアクションしました', like: 'いいねしました', reply: '返信しました', reroute: 'リルートしました',
-	mention: 'あなたにメンションしました', follow: 'フォローしました', other: '通知が届きました',
-};
+export type ConcrntNotificationKind = 'reaction' | 'like' | 'reply' | 'reroute' | 'mention' | 'follow' | 'other';
+
+// 旗鯖fork(2026-12-02): 名前のあとに続ける動作の文（ja「がリアクションしました」、en「 reacted」）。助詞や区切りも文に含める。
+export function concrntNotificationAction(type: ConcrntNotificationKind): string {
+	return i18n.ts._hata._concrnt._notification[type];
+}

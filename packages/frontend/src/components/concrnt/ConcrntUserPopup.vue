@@ -7,11 +7,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <MkModal ref="modal" :zPriority="'high'" @click="close()" @closed="emit('closed')">
-	<div :class="$style.root" role="dialog" :aria-label="`${displayName}のプロフィール`" @click.stop>
+	<div :class="$style.root" role="dialog" :aria-label="userPopupCopyX.profileOf({ displayName })" @click.stop>
 		<div v-if="loading" :class="$style.loading"><MkLoading/></div>
 		<div v-else :class="$style.content">
 			<div :class="$style.banner" :style="profile?.bannerUrl ? { backgroundImage: `url(${JSON.stringify(profile.bannerUrl)})` } : {}">
-				<button class="_button" :class="$style.closeBtn" aria-label="閉じる" @click="close()"><i class="ti ti-x"></i></button>
+				<button class="_button" :class="$style.closeBtn" :aria-label="userPopupCopy.close" @click="close()"><i class="ti ti-x"></i></button>
 			</div>
 			<div :class="$style.avatarArea">
 				<img v-if="avatarUrl" :class="$style.avatar" :src="avatarUrl" alt="" referrerpolicy="no-referrer"/>
@@ -19,9 +19,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div :class="$style.nameArea">
 				<div :class="$style.name">{{ displayName }}</div>
-				<div :class="$style.source"><i class="concrnt-icon" aria-hidden="true"></i>コンカレント<span v-if="profileId !== 'main'"> · {{ profileId }}</span></div>
+				<div :class="$style.source"><i class="concrnt-icon" aria-hidden="true"></i>{{ userPopupCopy.source }}<span v-if="profileId !== 'main'"> · {{ profileId }}</span></div>
 			</div>
-			<p v-if="failed" :class="$style.noDescription" role="alert">プロフィールを取得できませんでした。</p>
+			<p v-if="failed" :class="$style.noDescription" role="alert">{{ userPopupCopy.failed }}</p>
 			<div v-else-if="descriptionParts.length" :class="$style.description">
 				<template v-for="(part, index) in descriptionParts" :key="index">
 					<span v-if="part.type === 'text'">{{ part.text }}</span>
@@ -29,9 +29,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<img v-else-if="part.type === 'emoji'" :class="$style.emoji" :src="part.url" :alt="part.text" :title="part.text" referrerpolicy="no-referrer"/>
 				</template>
 			</div>
-			<div v-else :class="$style.noDescription">自己紹介はありません</div>
+			<div v-else :class="$style.noDescription">{{ userPopupCopy.noDescription }}</div>
 			<div :class="$style.actions">
-				<button class="_button" :class="$style.actionBtn" @click="copyId"><i class="ti ti-copy"></i><span>コンカレントIDをコピー</span></button>
+				<button class="_button" :class="$style.actionBtn" @click="copyId"><i class="ti ti-copy"></i><span>{{ userPopupCopy.copyId }}</span></button>
 			</div>
 		</div>
 	</div>
@@ -46,6 +46,9 @@ import * as os from '@/os.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntContentParts, concrntDisplayName } from '@/utility/concrnt/content.js';
+import { i18n } from '@/i18n.js';
+const userPopupCopy = i18n.ts._hata._concrnt._userPopup;
+const userPopupCopyX = i18n.tsx._hata._concrnt._userPopup;
 
 const props = defineProps<{
 	ccid: string;
@@ -71,7 +74,7 @@ function close(): void { modal.value?.close(); }
 
 function copyId(): void {
 	copyToClipboard(props.ccid);
-	os.toast('コンカレントIDをコピーしました');
+	os.toast(userPopupCopy.copied);
 }
 
 onMounted(async () => {

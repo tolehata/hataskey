@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <div :class="$style.list">
-	<p v-if="!state.allLogs.length" class="hfp-none">{{ state.logsLoading ? '読み込んでいます' : '記録はありません' }}</p>
+	<p v-if="!state.allLogs.length" class="hfp-none">{{ state.logsLoading ? logsCopy.loading : logsCopy.noRecords }}</p>
 	<div v-for="log in state.allLogs" :key="log.key" :class="$style.log">
 		<span :class="$style.mark" :data-ok="log.ok"><HataFeedIcon :name="log.ok ? 'check' : 'alertCircle'" :size="15" :stroke="2.4"/></span>
 		<span class="hfp-grow"><b>{{ log.text }}</b><span v-if="log.note" class="hfp-error">{{ log.note }}</span><small>{{ log.who }} ・ {{ formatEmojiTime(log.at) }}</small></span>
@@ -19,6 +19,8 @@ import '@/components/hatafeed/hatafeed-emoji-portal.css';
 import type { HataFeedEmojiPortalState } from '@/utility/use-hatafeed-emoji-portal.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { formatEmojiTime } from '@/utility/hatafeed-emoji-format.js';
+import { i18n } from '@/i18n.js';
+const logsCopy = i18n.ts._hata._hatafeed._portalLogs;
 
 defineProps<{ state: HataFeedEmojiPortalState }>();
 </script>

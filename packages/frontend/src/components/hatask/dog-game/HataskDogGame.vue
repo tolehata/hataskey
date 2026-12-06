@@ -22,20 +22,20 @@ Next Task の犬の隠しゲーム（PC だけ）。ホームの画面の上に�
 	<div v-if="phase === 'intro' || phase === 'play'" :class="$style.hud" data-dog-hud>
 		<b :class="$style.score" data-dog-score>{{ score }}</b>
 		<span :class="$style.bar" role="img" :aria-label="speedText" data-dog-meter><span :style="{ width: `${meterRatio * 100}%` }"></span></span>
-		<button type="button" :class="$style.esc" aria-label="やめる（Esc）" title="やめる（Esc）" @pointerdown.stop @click="endGame">Esc</button>
+		<button type="button" :class="$style.esc" :aria-label="dogCopy.quitEsc" :title="dogCopy.quitEsc" @pointerdown.stop @click="endGame">Esc</button>
 	</div>
 
 	<template v-if="phase === 'play' && ring">
 		<!-- 旗鯖fork(2026-11-27 利用者の指摘): 目印が次のボタンへ移るときの弧の跡。描き終わったら薄れて消える -->
 		<svg v-if="trail" :class="$style.trailLayer" aria-hidden="true"><path :key="trail.key" :class="$style.trail" :d="trail.d" pathLength="1" data-dog-trail/></svg>
 		<span data-dog-ring :class="$style.ring" :style="{ left: `${ring.left - 4}px`, top: `${ring.top - 4}px`, width: `${ring.width + 8}px`, height: `${ring.height + 8}px` }"></span>
-		<span :class="$style.ringTag" :style="{ left: `${ring.left + ring.width / 2}px`, top: `${ring.top + ring.height + 10}px` }">ここを押す！</span>
+		<span :class="$style.ringTag" :style="{ left: `${ring.left + ring.width / 2}px`, top: `${ring.top + ring.height + 10}px` }">{{ dogCopy.pressHere }}</span>
 	</template>
 
 	<template v-if="mach && phase === 'play'">
 		<span :class="$style.boom" :style="{ left: `${dog.x}px`, top: `${dog.y}px` }" aria-hidden="true"></span>
 		<span :class="$style.machTag" aria-hidden="true">MACH 1!!</span>
-		<span :class="$style.machSub" aria-hidden="true">犬、音の壁をこえる</span>
+		<span :class="$style.machSub" aria-hidden="true">{{ dogCopy.machSub }}</span>
 	</template>
 
 	<span v-if="phase !== 'result'" :class="[$style.dog, phase === 'restore' && $style.fixer]" :style="dogStyle" data-dog aria-hidden="true">
@@ -50,14 +50,14 @@ Next Task の犬の隠しゲーム（PC だけ）。ホームの画面の上に�
 		</svg>
 	</span>
 
-	<div v-if="phase === 'result'" :class="$style.result" role="dialog" aria-modal="true" aria-label="犬の隠しゲームの結果" @pointerdown.stop>
-		<h3>{{ outcome === 'caught' ? 'つかまった！' : 'おつかれさま' }}</h3>
+	<div v-if="phase === 'result'" :class="$style.result" role="dialog" aria-modal="true" :aria-label="dogCopy.resultLabel" @pointerdown.stop>
+		<h3>{{ outcome === 'caught' ? dogCopy.caught : dogCopy.niceWork }}</h3>
 		<span :class="$style.big">{{ score }}</span>
-		<span>こ押せた</span>
-		<span :class="$style.best">自己ベスト {{ record ? record.best : '—' }}{{ bestUpdated ? '（更新！）' : '' }}{{ machThisRound ? ' · マッハまで逃げ切った' : '' }}</span>
+		<span>{{ dogCopy.presses }}</span>
+		<span :class="$style.best">{{ dogCopyX.personalBest({ best: record ? record.best : '—' }) }}{{ bestUpdated ? dogCopy.bestUpdated : '' }}{{ machThisRound ? dogCopy.escapedToMach : '' }}</span>
 		<div :class="$style.buttons">
-			<button type="button" :class="$style.ghost" @click="close">おわる</button>
-			<button type="button" :class="$style.primary" @click="again">もう一回</button>
+			<button type="button" :class="$style.ghost" @click="close">{{ dogCopy.finish }}</button>
+			<button type="button" :class="$style.primary" @click="again">{{ dogCopy.oneMoreTime }}</button>
 		</div>
 	</div>
 </div>
@@ -70,6 +70,9 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { HATASK_DOG_GAME, displayKmh, dogRingColors, dogSpeed, glideEase, glidePath, glidePoint, isCaught, isTargetHit, nextDogGameRecord, nextScatter, pickTarget, readDogGameRecord, saveDogGameRecord, stepDog } from '@/utility/hatask-dog-game.js';
 import type { DogGameRecord, Point, Scatter, TargetCandidate } from '@/utility/hatask-dog-game.js';
+import { i18n } from '@/i18n.js';
+const dogCopy = i18n.ts._hata._hatask._dogGame;
+const dogCopyX = i18n.tsx._hata._hatask._dogGame;
 
 const props = defineProps<{ home: HTMLElement; origin: Point }>();
 const emit = defineEmits<{ (event: 'closed'): void }>();
@@ -122,8 +125,8 @@ const dogStyle = computed(() => phase.value === 'restore'
 const currentSpeed = computed(() => phase.value === 'play' ? dogSpeed(elapsed.value) : 0);
 const meterRatio = computed(() => Math.min(1, elapsed.value / HATASK_DOG_GAME.machAtSec));
 const speedText = computed(() => mach.value
-	? `マッハ ${(currentSpeed.value / HATASK_DOG_GAME.machSpeed).toFixed(1)} · マッハ到達！`
-	: `時速 ${displayKmh(currentSpeed.value)}km · マッハまで あと ${Math.max(0, Math.ceil(HATASK_DOG_GAME.machAtSec - elapsed.value))}秒`);
+	? dogCopyX.machReached({ p: (currentSpeed.value / HATASK_DOG_GAME.machSpeed).toFixed(1) })
+	: dogCopyX.speed({ p: displayKmh(currentSpeed.value), p2: Math.max(0, Math.ceil(HATASK_DOG_GAME.machAtSec - elapsed.value)) }));
 
 // ── 散らかすカード（元の transform・transition を覚えて、必ず戻す） ──
 type CardState = { el: HTMLElement; transform: string; transition: string; scatter: Scatter; lastAt: number; column: number };

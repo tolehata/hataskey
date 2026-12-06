@@ -20,7 +20,7 @@ vi.mock('@/utility/hataskey-timeline-new-notes.js', () => ({ useHataskeyTimeline
 vi.mock('@/utility/hatady-ui.js', () => ({ HATADY_ACTIVITY_CHOICES: [{ value: 'study', label: '学習', icon: 'ti ti-book' }] }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { enablePullToRefresh: false, enableInfiniteScroll: false, animation: false, newNoteReceivedNotificationBehavior: 'count' }, r: { newNoteReceivedNotificationBehavior: ref('count') } } }));
 vi.mock('@/store.js', () => ({ store: { s: { realtimeMode: true }, r: { realtimeMode: ref(true) } } }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { _hata: { _hatady: { _page: { myRecords: '自分', everyone: 'みんな' }, _home: { tabFollowing: 'フォロー中', filterAll: 'すべて' } } }, noNotes: '空', loadMore: 'もっと見る', retry: '再試行', newNoteRecived: '新着' }, tsx: { newNoteRecivedCount: ({ n }: { n: string }) => `新着 ${n}` } } }));
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { _hata: { _hatady: { _page: { myRecords: '自分', everyone: 'みんな' }, _home: { tabFollowing: 'フォロー中', filterAll: 'すべて' } } }, noNotes: '空', loadMore: 'もっと見る', retry: '再試行', newNoteRecived: '新着' }, tsx: { newNoteRecivedCount: ({ n }: { n: string }) => `新着 ${n}` } } }))().i18n));
 vi.mock('@/stream.js', () => ({ useStream: () => ({
 	state: 'connected',
 	useChannel: () => {

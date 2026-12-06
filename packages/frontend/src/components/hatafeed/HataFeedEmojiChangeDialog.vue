@@ -10,9 +10,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div class="hatafeed-look-scope" :class="$style.layer" :data-phone="phone || undefined" @keydown.esc.stop="close">
 		<div :class="$style.dim" aria-hidden="true" @click="close"></div>
 		<section ref="dialog" role="dialog" aria-modal="true" :aria-labelledby="`${uid}-title`" class="hfl-drop" :class="$style.dialog" tabindex="-1" @keydown.tab="trap">
-			<header :class="$style.header"><span :class="$style.mark"><HataFeedIcon :name="view.icon" :size="18" :stroke="1.9"/></span><h2 :id="`${uid}-title`">{{ view.title }}</h2><span v-if="kind !== 'cancel' && step < 3" :class="$style.stepText">{{ step }} / 2</span><button type="button" class="hfl-press" :class="$style.close" aria-label="閉じる" @click="close"><HataFeedIcon name="x" :size="18" :stroke="2"/></button></header>
+			<header :class="$style.header"><span :class="$style.mark"><HataFeedIcon :name="view.icon" :size="18" :stroke="1.9"/></span><h2 :id="`${uid}-title`">{{ view.title }}</h2><span v-if="kind !== 'cancel' && step < 3" :class="$style.stepText">{{ step }} / 2</span><button type="button" class="hfl-press" :class="$style.close" :aria-label="changeCopy.close" @click="close"><HataFeedIcon name="x" :size="18" :stroke="2"/></button></header>
 
-			<div v-if="step === 3" :class="$style.done"><span :class="$style.doneMark"><HataFeedIcon name="check" :size="28" :stroke="3"/></span><b>{{ view.done }}</b><span v-if="kind !== 'cancel'">審査をお待ちください</span><button type="button" class="hfl-press" :class="$style.primary" @click="close"><HataFeedIcon name="check" :size="16" :stroke="2.4"/>閉じる</button></div>
+			<div v-if="step === 3" :class="$style.done"><span :class="$style.doneMark"><HataFeedIcon name="check" :size="28" :stroke="3"/></span><b>{{ view.done }}</b><span v-if="kind !== 'cancel'">{{ changeCopy.waitReview }}</span><button type="button" class="hfl-press" :class="$style.primary" @click="close"><HataFeedIcon name="check" :size="16" :stroke="2.4"/>{{ changeCopy.close }}</button></div>
 
 			<template v-else>
 				<div class="hfl-scroll" :class="$style.body">
@@ -20,22 +20,22 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="kind === 'updateImage'" :class="$style.images">
 						<HataFeedEmojiPair :url="currentImage" :alt="`:${name}:`" :height="84" :image="48" :radius="14"/>
 						<HataFeedIcon name="arrowRight" :size="20" :stroke="2"/>
-						<button v-if="file" type="button" class="hfl-press" :class="$style.newImage" aria-label="新しい画像を選び直す" :disabled="step === 2" @click="pick"><HataFeedEmojiPair :url="file.url" :height="80" :image="48" :radius="14" strong/></button>
-						<button v-else type="button" class="hfl-press" :class="$style.pick" aria-label="新しい画像を選択" @click="pick"><HataFeedIcon name="upload" :size="26" :stroke="2"/></button>
+						<button v-if="file" type="button" class="hfl-press" :class="$style.newImage" :aria-label="changeCopy.chooseNewImageAgain" :disabled="step === 2" @click="pick"><HataFeedEmojiPair :url="file.url" :height="80" :image="48" :radius="14" strong/></button>
+						<button v-else type="button" class="hfl-press" :class="$style.pick" :aria-label="changeCopy.chooseNewImage" @click="pick"><HataFeedIcon name="upload" :size="26" :stroke="2"/></button>
 					</div>
 					<template v-if="step === 1">
-						<label :class="$style.field"><span>理由<span v-if="kind !== 'cancel'" :class="$style.required" aria-label="必須"> *</span></span><textarea v-model="reason" rows="3" maxlength="1024"></textarea></label>
-						<label v-if="kind === 'updateImage'" :class="$style.field"><span>作者・出典・利用条件<span :class="$style.required" aria-label="必須"> *</span></span><input v-model="license" type="text" maxlength="1024"></label>
+						<label :class="$style.field"><span>{{ changeCopy.reason }}<span v-if="kind !== 'cancel'" :class="$style.required" :aria-label="changeCopy.required"> *</span></span><textarea v-model="reason" rows="3" maxlength="1024"></textarea></label>
+						<label v-if="kind === 'updateImage'" :class="$style.field"><span>{{ changeCopy.licenseLabel }}<span :class="$style.required" :aria-label="changeCopy.required"> *</span></span><input v-model="license" type="text" maxlength="1024"></label>
 						<label v-if="kind !== 'cancel'" :class="$style.check"><input v-model="acknowledged" type="checkbox">{{ view.ack }}</label>
 						<template v-if="kind === 'updateImage'">
-							<div v-if="termsError" role="alert" :class="$style.terms"><span>利用規約の設定を読み込めませんでした</span><button type="button" class="hfl-press" :class="$style.termsOpen" @click="loadTerms"><HataFeedIcon name="refresh" :size="15" :stroke="2"/>再読み込み</button></div>
-							<div v-else-if="termsUrl" :class="$style.terms"><a :href="termsUrl" target="_blank" rel="noopener noreferrer" class="hfl-press" :class="$style.termsOpen" @click="termsOpened = true"><HataFeedIcon name="external" :size="15" :stroke="2"/>利用規約を開く</a><label :class="$style.check" :data-locked="!termsOpened || undefined"><input v-model="termsAccepted" type="checkbox" :disabled="!termsOpened">利用規約に同意する</label></div>
+							<div v-if="termsError" role="alert" :class="$style.terms"><span>{{ changeCopy.termsLoadFailed }}</span><button type="button" class="hfl-press" :class="$style.termsOpen" @click="loadTerms"><HataFeedIcon name="refresh" :size="15" :stroke="2"/>{{ changeCopy.reload }}</button></div>
+							<div v-else-if="termsUrl" :class="$style.terms"><a :href="termsUrl" target="_blank" rel="noopener noreferrer" class="hfl-press" :class="$style.termsOpen" @click="termsOpened = true"><HataFeedIcon name="external" :size="15" :stroke="2"/>{{ changeCopy.openTermsUse }}</a><label :class="$style.check" :data-locked="!termsOpened || undefined"><input v-model="termsAccepted" type="checkbox" :disabled="!termsOpened">{{ changeCopy.agreeTerms }}</label></div>
 						</template>
 					</template>
-					<dl v-else :class="$style.summary"><dt>対象</dt><dd>:{{ name }}:</dd><dt>理由</dt><dd>{{ reason.trim() || 'なし' }}</dd><template v-if="kind === 'updateImage'"><dt>出典</dt><dd>{{ license.trim() }}</dd></template></dl>
+					<dl v-else :class="$style.summary"><dt>{{ changeCopy.target }}</dt><dd>:{{ name }}:</dd><dt>{{ changeCopy.reason }}</dt><dd>{{ reason.trim() || changeCopy.none }}</dd><template v-if="kind === 'updateImage'"><dt>{{ changeCopy.source }}</dt><dd>{{ license.trim() }}</dd></template></dl>
 					<p v-if="error" role="alert" :class="$style.error">{{ error }}</p>
 				</div>
-				<footer :class="$style.footer"><button type="button" class="hfl-press" :class="$style.back" :disabled="busy" @click="back">{{ step === 2 ? '戻る' : 'キャンセル' }}</button><span :class="$style.grow"></span><button type="button" class="hfl-press" :class="$style.primary" :disabled="(step === 1 && !valid) || busy" @click="next">{{ kind === 'cancel' ? '取り消す' : step === 1 ? '確認へ' : '申請する' }}</button></footer>
+				<footer :class="$style.footer"><button type="button" class="hfl-press" :class="$style.back" :disabled="busy" @click="back">{{ step === 2 ? changeCopy.back : changeCopy.cancel }}</button><span :class="$style.grow"></span><button type="button" class="hfl-press" :class="$style.primary" :disabled="(step === 1 && !valid) || busy" @click="next">{{ kind === 'cancel' ? changeCopy.cancelIt : step === 1 ? changeCopy.toConfirm : changeCopy.submit }}</button></footer>
 			</template>
 		</section>
 	</div>
@@ -54,13 +54,14 @@ import { emojiChangeError } from '@/utility/hatafeed.js';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
+const changeCopy = i18n.ts._hata._hatafeed._emojiChange;
 
 type Kind = 'updateImage' | 'withdraw' | 'cancel';
 
 const VIEWS: Record<Kind, { title: string; icon: HataFeedIconName; lines: string[]; warn: boolean; ack: string; done: string }> = {
-	updateImage: { title: '画像を更新', icon: 'photo', lines: ['名前・カテゴリ・タグはそのまま', '申請枠は使いません'], warn: false, ack: '新しい画像の権利と利用条件を確認', done: '画像の更新を申請しました' },
-	withdraw: { title: '取り下げを申請', icon: 'trash', lines: ['承認されると、この絵文字は削除されます', '過去のノートやリアクションの表示も変わります', '申請枠は増えません'], warn: true, ack: '削除されることを確認', done: '取り下げを申請しました' },
-	cancel: { title: '申請を取り消す', icon: 'xCircle', lines: ['取り消した記録は残ります', '申請枠は戻りません'], warn: true, ack: '', done: '申請を取り消しました' },
+	updateImage: { title: changeCopy.updateImage, icon: 'photo', lines: [changeCopy.keepsMeta, changeCopy.noQuota], warn: false, ack: changeCopy.ackUpdate, done: changeCopy.doneUpdate },
+	withdraw: { title: changeCopy.requestWithdrawal, icon: 'trash', lines: [changeCopy.withdrawDeleted, changeCopy.withdrawPast, changeCopy.withdrawNoQuota], warn: true, ack: changeCopy.ackWithdraw, done: changeCopy.doneWithdraw },
+	cancel: { title: changeCopy.cancelRequest, icon: 'xCircle', lines: [changeCopy.cancelRecord, changeCopy.cancelNoQuota], warn: true, ack: '', done: changeCopy.doneCancel },
 };
 
 const props = withDefaults(defineProps<{ request: HataFeedEmojiRequest; kind: Kind; phone?: boolean; to: HTMLElement | null }>(), { phone: false });

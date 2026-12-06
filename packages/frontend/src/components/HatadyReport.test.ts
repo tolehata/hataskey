@@ -27,10 +27,10 @@ vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
 } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: fixtures.api }));
 vi.mock('@/utility/hatady-ui.js', () => ({ hatadyNotify: fixtures.notify }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { _hata: { _hatady: {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { _hata: { _hatady: {
 	_report: { title: '通報', reason: '通報の理由・詳細', reasonExample: '理由', closeSent: '端末の下書きを削除して閉じる', submit: '通報する', draftQuestion: '書きかけの通報をどうする？', draftDescription: '下書き', sentDraftCleanupFailed: '通報を送信しましたが、端末の下書きを削除できませんでした', draftUpdateFailed: '更新失敗', draftSaved: '下書きを保存しました', sent: '通報を送信しました', sendFailed: '通報を送信できませんでした。入力内容は残っています' },
 	_controls: { back: '戻る', draftTitle: '下書き', draftDescription: '下書き', draftSaveClose: '端末に下書きを保存して閉じる', draftDiscardClose: '下書きを破棄して閉じる', draftReturn: '編集に戻る' },
-} } }, tsx: { _hata: { _hatady: { _report: { personContent: ({ name }: { name: string }) => `${name}さんの内容` } } } } } }));
+} } }, tsx: { _hata: { _hatady: { _report: { personContent: ({ name }: { name: string }) => `${name}さんの内容` } } } } } }))().i18n));
 vi.mock('@/components/HyDialog.vue', async () => {
 	const { defineComponent, h: render } = await import('vue');
 	return { default: defineComponent({

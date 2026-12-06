@@ -5,7 +5,7 @@ import HatagoesRecordDetail from './HatagoesRecordDetail.vue';
 
 vi.mock('@/components/MkWindow.vue', () => ({ default: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }) }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'en-US' }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { close: 'Close' } } }));
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => ({ i18n: { ts: { close: 'Close' } } }))().i18n));
 
 const cleanups: (() => void)[] = [];
 afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); });

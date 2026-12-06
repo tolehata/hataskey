@@ -8,6 +8,9 @@
 
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { safeHataTodayHref } from '@/utility/hata-today-window.js';
+import { i18n } from '@/i18n.js';
+const carouselCopy = () => i18n.ts._hata._hatask._todayCarousel;
+const carouselCopyX = () => i18n.tsx._hata._hatask._todayCarousel;
 
 export type HataCarouselBg = 'tree' | 'image' | 'solid';
 export type HataCarouselPosition = 'left' | 'center' | 'right';
@@ -16,13 +19,13 @@ export type HataCarouselKind = 'info' | 'image' | 'link';
 export const HATA_CAROUSEL_AUDIENCES = ['all', 'new', 'notNew', 'supporter', 'notSupporter', 'users', 'notUsers'] as const;
 export type HataCarouselAudience = typeof HATA_CAROUSEL_AUDIENCES[number];
 export const HATA_CAROUSEL_AUDIENCE_NAMES: Record<HataCarouselAudience, string> = {
-	all: '全員',
-	new: '登録から30日以内の人',
-	notNew: '登録から30日以内の人以外',
-	supporter: '支援者のみ',
-	notSupporter: '支援者以外',
-	users: '選んだ人たちだけ',
-	notUsers: '選んだ人たち以外',
+	get all() { return carouselCopy().everyone; },
+	get new() { return carouselCopy().audienceNew; },
+	get notNew() { return carouselCopy().audienceNotNew; },
+	get supporter() { return carouselCopy().supportersOnly; },
+	get notSupporter() { return carouselCopy().audienceNotSupporter; },
+	get users() { return carouselCopy().audienceUsers; },
+	get notUsers() { return carouselCopy().audienceNotUsers; },
 };
 /** 1枚のスライドで選べる人数 */
 export const HATA_CAROUSEL_MAX_USERS = 50;
@@ -78,10 +81,10 @@ export const HATA_CAROUSEL_LIMITS = { kicker: 32, title: 120, button: 20, link: 
 
 /** 背景の色（デザインの4色）。 */
 export const HATA_CAROUSEL_SWATCHES: readonly { color: string; name: string }[] = [
-	{ color: '#22304A', name: '藍' },
-	{ color: '#3A2733', name: '葡萄' },
-	{ color: '#2B3A2E', name: '深緑' },
-	{ color: '#4A3A24', name: '琥珀' },
+	{ color: '#22304A', get name() { return carouselCopy().indigo; } },
+	{ color: '#3A2733', get name() { return carouselCopy().grape; } },
+	{ color: '#2B3A2E', get name() { return carouselCopy().deepGreen; } },
+	{ color: '#4A3A24', get name() { return carouselCopy().amber; } },
 ];
 
 export function defaultHataCarousel(): HataCarousel {
@@ -217,7 +220,7 @@ export function newHataCarouselSlide(existing: readonly { id: string }[]): HataC
 	let id = '';
 	do id = `s${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`; while (existing.some(s => s.id === id));
 	return {
-		id, on: false, kind: 'info', kicker: 'INFORMATION', title: '新しいお知らせ', button: '', link: '',
+		id, on: false, kind: 'info', kicker: 'INFORMATION', title: carouselCopy().newNotice, button: '', link: '',
 		bg: 'solid', image: null, color: '#2B3A2E', pos: 'left', blur: 0, start: null, end: null, audience: 'all', userIds: [],
 	};
 }
@@ -225,11 +228,11 @@ export function newHataCarouselSlide(existing: readonly { id: string }[]): HataC
 /** 保存前に、管理者に直してもらうところを返す（サーバーでも同じことを確かめる）。 */
 export function hataCarouselConfigProblem(config: HataCarouselConfig): string | null {
 	for (const [index, s] of config.slides.entries()) {
-		const name = `${index + 2}枚目`;
-		if (s.title.trim() === '') return `${name}の見出しが空です`;
-		if (s.link !== '' && !safeHataTodayHref(s.link)) return `${name}のボタンのリンクは「/」から始まるパスか https:// の URL にしてください`;
-		if (s.start && s.end && Date.parse(s.end) <= Date.parse(s.start)) return `${name}の見せおわりが見せはじめより前です`;
-		if (s.audience === 'users' && s.userIds.length === 0) return `${name}の「選んだ人たちだけ」に、見せる人が1人も選ばれていません`;
+		const name = carouselCopyX().slideName({ p: index + 2 });
+		if (s.title.trim() === '') return carouselCopyX().emptyTitle({ name });
+		if (s.link !== '' && !safeHataTodayHref(s.link)) return carouselCopyX().invalidLink({ name });
+		if (s.start && s.end && Date.parse(s.end) <= Date.parse(s.start)) return carouselCopyX().endBeforeStart({ name });
+		if (s.audience === 'users' && s.userIds.length === 0) return carouselCopyX().noUsersSelected({ name });
 	}
 	return null;
 }

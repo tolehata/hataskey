@@ -1,30 +1,30 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<section :class="$style.editor" role="dialog" aria-label="＋メニューに表示する項目">
+<section :class="$style.editor" role="dialog" :aria-label="appPinsCopy.title">
   <div :inert="showDiscardConfirm || undefined">
-  <header :class="$style.header"><span aria-hidden="true"></span><h2>＋メニューに表示する項目 <small>{{ draft.length }}/{{ HATAGOES_APP_PIN_LIMIT }}</small></h2><button ref="closeButton" type="button" aria-label="閉じる" :disabled="saving" @click="requestClose"><i class="ti ti-x" aria-hidden="true"></i></button></header>
-  <p v-if="!ready" role="status">設定を読み込んでいます。</p>
-  <p v-if="error" role="alert">保存または読込に失敗しました。内容を確認してもう一度保存してください。</p>
-  <div :class="$style.topActions"><button type="button" :disabled="!ready || saving || draft.length === 0" @click="resetDraft"><i class="ti ti-restore" aria-hidden="true"></i>初期に戻す</button><button type="button" :class="$style.saveButton" :disabled="!ready || saving || !changed" @click="emit('save', [...draft])"><i class="ti ti-device-floppy" aria-hidden="true"></i>{{ saving ? '保存中…' : '保存' }}</button></div>
-  <nav aria-label="Appの分類" :class="$style.filters"><button v-for="option in filters" :key="option.id" type="button" :class="option.id !== 'all' ? $style.brand : undefined" :aria-pressed="filter === option.id" @click="filter = option.id">{{ option.label }}</button></nav>
-  <section v-if="draft.length" aria-label="＋メニューに表示する項目" :class="$style.group"><h3>＋メニューに表示中 <small>並べ替え</small></h3>
+  <header :class="$style.header"><span aria-hidden="true"></span><h2>{{ appPinsCopy.title }} <small>{{ draft.length }}/{{ HATAGOES_APP_PIN_LIMIT }}</small></h2><button ref="closeButton" type="button" :aria-label="appPinsCopy.close" :disabled="saving" @click="requestClose"><i class="ti ti-x" aria-hidden="true"></i></button></header>
+  <p v-if="!ready" role="status">{{ appPinsCopy.loadingSettings }}</p>
+  <p v-if="error" role="alert">{{ appPinsCopy.saveFailed }}</p>
+  <div :class="$style.topActions"><button type="button" :disabled="!ready || saving || draft.length === 0" @click="resetDraft"><i class="ti ti-restore" aria-hidden="true"></i>{{ appPinsCopy.resetDefault }}</button><button type="button" :class="$style.saveButton" :disabled="!ready || saving || !changed" @click="emit('save', [...draft])"><i class="ti ti-device-floppy" aria-hidden="true"></i>{{ saving ? appPinsCopy.saving : appPinsCopy.save }}</button></div>
+  <nav :aria-label="appPinsCopy.appCategories" :class="$style.filters"><button v-for="option in filters" :key="option.id" type="button" :class="option.id !== 'all' ? $style.brand : undefined" :aria-pressed="filter === option.id" @click="filter = option.id">{{ option.label }}</button></nav>
+  <section v-if="draft.length" :aria-label="appPinsCopy.title" :class="$style.group"><h3>{{ appPinsCopy.shownInPlus }} <small>{{ appPinsCopy.reorder }}</small></h3>
     <TransitionGroup name="hg-app-pin" tag="ol" :class="$style.rows"><li v-for="(id, index) in draft" :key="id">
-      <HataFeatureIcon v-if="hataFeatureForScreen(id)" :feature="hataFeatureForScreen(id)!" :size="24" :mode="monochrome ? 'mono-dark' : 'color'"/><i v-else :class="candidates.find(item => item.id === id)?.icon ?? 'ti ti-apps'" aria-hidden="true"></i><span>{{ candidates.find(item => item.id === id)?.label ?? '利用できないApp' }}</span>
-      <button type="button" :disabled="!ready || saving || index === 0" :aria-label="`${pinName(id)}を上へ`" @click="move(index, -1)">↑</button>
-      <button type="button" :disabled="!ready || saving || index === draft.length - 1" :aria-label="`${pinName(id)}を下へ`" @click="move(index, 1)">↓</button>
-      <button type="button" :disabled="!ready || saving" :aria-label="`${pinName(id)}を＋メニューから外す`" @click="remove(id)">×</button>
+      <HataFeatureIcon v-if="hataFeatureForScreen(id)" :feature="hataFeatureForScreen(id)!" :size="24" :mode="monochrome ? 'mono-dark' : 'color'"/><i v-else :class="candidates.find(item => item.id === id)?.icon ?? 'ti ti-apps'" aria-hidden="true"></i><span>{{ candidates.find(item => item.id === id)?.label ?? appPinsCopy.unavailableApp }}</span>
+      <button type="button" :disabled="!ready || saving || index === 0" :aria-label="appPinsCopyX.moveUp({ p: pinName(id) })" @click="move(index, -1)">↑</button>
+      <button type="button" :disabled="!ready || saving || index === draft.length - 1" :aria-label="appPinsCopyX.moveDown({ p: pinName(id) })" @click="move(index, 1)">↓</button>
+      <button type="button" :disabled="!ready || saving" :aria-label="appPinsCopyX.removeFromPlus({ p: pinName(id) })" @click="remove(id)">×</button>
     </li></TransitionGroup>
   </section>
-  <p v-else :class="$style.note">＋メニューに表示する項目を選んでください。</p>
+  <p v-else :class="$style.note">{{ appPinsCopy.chooseHint }}</p>
   <section v-for="group in visibleGroups" :key="group.id" :aria-label="group.label" :class="$style.group"><h3 :class="$style.brand">{{ group.label }}</h3>
     <ul :class="$style.rows"><li v-for="item in group.items" :key="item.id">
       <HataFeatureIcon v-if="hataFeatureForScreen(item.id)" :feature="hataFeatureForScreen(item.id)!" :size="24" :mode="monochrome ? 'mono-dark' : 'color'"/><i v-else :class="item.icon" aria-hidden="true"></i><span :class="group.id === 'hataskey' ? $style.brand : undefined">{{ item.label }}</span>
-      <button type="button" :class="draft.includes(item.id) ? $style.active : undefined" :disabled="!ready || saving || (!draft.includes(item.id) && draft.length >= HATAGOES_APP_PIN_LIMIT)" :aria-pressed="draft.includes(item.id)" :aria-label="`${item.label}を＋メニュー${draft.includes(item.id) ? 'から外す' : 'に追加'}`" @click="toggle(item.id)">{{ draft.includes(item.id) ? '表示中' : '追加' }}</button>
+      <button type="button" :class="draft.includes(item.id) ? $style.active : undefined" :disabled="!ready || saving || (!draft.includes(item.id) && draft.length >= HATAGOES_APP_PIN_LIMIT)" :aria-pressed="draft.includes(item.id)" :aria-label="draft.includes(item.id) ? appPinsCopyX.removeItem({ label: item.label }) : appPinsCopyX.addItem({ label: item.label })" @click="toggle(item.id)">{{ draft.includes(item.id) ? appPinsCopy.shown : appPinsCopy.add }}</button>
     </li></ul>
   </section>
-  <p :class="$style.note">記録の作成やアプリを開く項目を8つまで選べます。上の一覧で順番を変えられます。</p>
+  <p :class="$style.note">{{ appPinsCopy.note }}</p>
   </div>
-  <div v-if="showDiscardConfirm" :class="$style.confirmBackdrop"><section :class="$style.confirm" role="alertdialog" aria-modal="true" aria-labelledby="app-pins-discard-title" aria-describedby="app-pins-discard-description" @keydown="onConfirmKeydown"><h3 id="app-pins-discard-title">未保存の変更があります</h3><p id="app-pins-discard-description">保存せずに閉じると、変更した内容は失われます。</p><div><button ref="continueButton" type="button" @click="showDiscardConfirm = false">編集を続ける</button><button ref="discardButton" type="button" :class="$style.discardButton" @click="discardAndClose">保存せず閉じる</button></div></section></div>
+  <div v-if="showDiscardConfirm" :class="$style.confirmBackdrop"><section :class="$style.confirm" role="alertdialog" aria-modal="true" aria-labelledby="app-pins-discard-title" aria-describedby="app-pins-discard-description" @keydown="onConfirmKeydown"><h3 id="app-pins-discard-title">{{ appPinsCopy.haveUnsavedChanges }}</h3><p id="app-pins-discard-description">{{ appPinsCopy.discardDescription }}</p><div><button ref="continueButton" type="button" @click="showDiscardConfirm = false">{{ appPinsCopy.keepEditing }}</button><button ref="discardButton" type="button" :class="$style.discardButton" @click="discardAndClose">{{ appPinsCopy.closeWithoutSaving }}</button></div></section></div>
 </section>
 </template>
 
@@ -35,6 +35,9 @@ import HataFeatureIcon from '@/components/HataFeatureIcon.vue';
 import { hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
 import { getHatagoesScreen, isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
 import { getHatagoesAppPinCandidates, HATAGOES_APP_PIN_LIMIT, normalizeHatagoesAppPins } from '@/utility/hatagoes-app-pins.js';
+import { i18n } from '@/i18n.js';
+const appPinsCopy = i18n.ts._hata._hatask._appPins;
+const appPinsCopyX = i18n.tsx._hata._hatask._appPins;
 
 const props = defineProps<{ monochrome?: boolean; pins: readonly string[]; screens: readonly HatagoesCatalogEntry[]; ready: boolean; saving: boolean; error: boolean }>();
 const emit = defineEmits<{ save: [pins: string[]]; close: [] }>();
@@ -50,7 +53,7 @@ const discardButton = ref<HTMLButtonElement>();
 const closeButton = ref<HTMLButtonElement>();
 const filter = ref<'all' | 'hatask' | 'hataskey'>('all');
 const filters = [
-  { id: 'all', label: 'すべて' }, { id: 'hatask', label: 'Hatask App' }, { id: 'hataskey', label: 'Hataskey App' },
+  { id: 'all', label: appPinsCopy.all }, { id: 'hatask', label: 'Hatask App' }, { id: 'hataskey', label: 'Hataskey App' },
 ] as const;
 const candidates = computed(() => getHatagoesAppPinCandidates(props.screens));
 const visibleGroups = computed(() => filters.filter(option => option.id !== 'all' && (filter.value === 'all' || filter.value === option.id)).map(option => ({ id: option.id, label: option.label, items: candidates.value.filter(item => item.group === option.id) })).filter(group => group.items.length));
@@ -89,7 +92,7 @@ function discardAndClose() { showDiscardConfirm.value = false; emit('close'); }
 
 function resetDraft() { draft.value = []; }
 
-function pinName(id: string) { return candidates.value.find(item => item.id === id)?.label ?? getHatagoesScreen(id)?.label ?? '利用できないApp'; }
+function pinName(id: string) { return candidates.value.find(item => item.id === id)?.label ?? getHatagoesScreen(id)?.label ?? appPinsCopy.unavailableApp; }
 
 function toggle(id: string) {
 	if (draft.value.includes(id)) remove(id);

@@ -8,6 +8,9 @@
 
 import { reactive } from 'vue';
 import type { HatadyTimelineKind, HatadyTimelineScope } from '@/utility/hatady-timeline.js';
+import { i18n } from '@/i18n.js';
+import { versatileLang } from '@/utility/intl-const.js';
+const tlPeriodCopy = () => i18n.ts._hata._hatady._timelinePeriod;
 
 export type HatadyTimelinePeriodPreset = 'all' | 'today' | 'week' | 'month' | 'custom';
 export type HatadyTimelinePeriod = { preset: HatadyTimelinePeriodPreset; since?: string; until?: string };
@@ -64,7 +67,7 @@ export function hatadyTimelineInRange(occurredAt: string, range: HatadyTimelineR
 	return true;
 }
 
-const PRESET_LABELS: Record<Exclude<HatadyTimelinePeriodPreset, 'custom'>, string> = { all: 'すべての期間', today: '今日', week: '今週', month: '今月' };
+const PRESET_LABELS: Record<Exclude<HatadyTimelinePeriodPreset, 'custom'>, string> = { get all() { return tlPeriodCopy().allTime; }, get today() { return tlPeriodCopy().today; }, get week() { return tlPeriodCopy().week; }, get month() { return tlPeriodCopy().month; } };
 
 export function hatadyTimelinePresetLabel(preset: Exclude<HatadyTimelinePeriodPreset, 'custom'>): string {
 	return PRESET_LABELS[preset];
@@ -72,8 +75,7 @@ export function hatadyTimelinePresetLabel(preset: Exclude<HatadyTimelinePeriodPr
 
 function shortDate(value: string | undefined): string {
 	if (!value || !DATE.test(value)) return '';
-	const [, month, day] = value.split('-').map(Number);
-	return `${month}月${day}日`;
+	return new Intl.DateTimeFormat(versatileLang, { timeZone: 'UTC', month: 'long', day: 'numeric' }).format(new Date(`${value}T00:00:00Z`));
 }
 
 export function hatadyTimelinePeriodLabel(period: HatadyTimelinePeriod): string {

@@ -10,15 +10,21 @@ import type { HatadyActivity, HatadyLogKind, HatadyMediaWork } from '@/utility/h
 import type { HatadyIconName } from '@/utility/hatady-look-icons.js';
 import { activityData, activityKind } from '@/utility/hatady-home.js';
 import { hatadyDuration } from '@/utility/hatady-ui.js';
+import { i18n } from '@/i18n.js';
+import { versatileLang } from '@/utility/intl-const.js';
+const lookCopy = () => i18n.ts._hata._hatady._look;
+const lookCopyX = () => i18n.tsx._hata._hatady._look;
+const GRASS_MONTH = new Intl.DateTimeFormat(versatileLang, { timeZone: 'UTC', month: 'short' });
+const GRASS_DAY = new Intl.DateTimeFormat(versatileLang, { timeZone: 'UTC', month: 'long', day: 'numeric' });
 
 /** 活動の種類（ボードの KIND・TL_KINDS と同じ並び・名前・アイコン） */
 export const HATADY_LOOK_KINDS: readonly { id: HatadyLogKind; label: string; icon: HatadyIconName }[] = [
-	{ id: 'study', label: '学習', icon: 'study' },
-	{ id: 'movie', label: '映画', icon: 'movie' },
-	{ id: 'game', label: 'ゲーム', icon: 'game' },
-	{ id: 'exercise', label: '運動', icon: 'exercise' },
-	{ id: 'work', label: '作業', icon: 'work' },
-	{ id: 'cooking', label: '料理', icon: 'cooking' },
+	{ id: 'study', get label() { return lookCopy().study; }, icon: 'study' },
+	{ id: 'movie', get label() { return lookCopy().movie; }, icon: 'movie' },
+	{ id: 'game', get label() { return lookCopy().game; }, icon: 'game' },
+	{ id: 'exercise', get label() { return lookCopy().exercise; }, icon: 'exercise' },
+	{ id: 'work', get label() { return lookCopy().work; }, icon: 'work' },
+	{ id: 'cooking', get label() { return lookCopy().cooking; }, icon: 'cooking' },
 ];
 
 export function hatadyLookKind(kind: HatadyLogKind): { id: HatadyLogKind; label: string; icon: HatadyIconName } {
@@ -27,9 +33,9 @@ export function hatadyLookKind(kind: HatadyLogKind): { id: HatadyLogKind; label:
 
 /** 記録の公開範囲（ボードの TL_VIS） */
 export const HATADY_LOOK_VISIBILITY: Record<string, { label: string; icon: HatadyIconName }> = {
-	public: { label: '公開', icon: 'world' },
-	followers: { label: 'フォロワー', icon: 'users' },
-	private: { label: '自分のみ', icon: 'lock' },
+	public: { get label() { return lookCopy().public; }, icon: 'world' },
+	followers: { get label() { return lookCopy().followers; }, icon: 'users' },
+	private: { get label() { return lookCopy().onlyMe; }, icon: 'lock' },
 };
 
 /** 「5分前」「2時間前」「昨日」「3日前」、それより前は日付（ボードの ago の書き方） */
@@ -38,15 +44,15 @@ export function hatadyAgo(value: string | number | Date, now = new Date()): stri
 	const time = at.getTime();
 	if (!Number.isFinite(time)) return '';
 	const minutes = Math.floor((now.getTime() - time) / 60000);
-	if (minutes < 1) return 'たった今';
-	if (minutes < 60) return `${minutes}分前`;
+	if (minutes < 1) return lookCopy().justNow;
+	if (minutes < 60) return lookCopyX().minutesAgo({ minutes });
 	const hours = Math.floor(minutes / 60);
 	const day = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 	const days = Math.round((day(now) - day(at)) / 86400000);
-	if (days <= 0) return `${hours}時間前`;
-	if (days === 1) return '昨日';
-	if (days < 7) return `${days}日前`;
-	return at.getFullYear() === now.getFullYear() ? `${at.getMonth() + 1}月${at.getDate()}日` : `${at.getFullYear()}年${at.getMonth() + 1}月${at.getDate()}日`;
+	if (days <= 0) return lookCopyX().hoursAgo({ hours });
+	if (days === 1) return lookCopy().yesterday;
+	if (days < 7) return lookCopyX().daysAgo({ days });
+	return new Intl.DateTimeFormat(versatileLang, at.getFullYear() === now.getFullYear() ? { month: 'long', day: 'numeric' } : { year: 'numeric', month: 'long', day: 'numeric' }).format(at);
 }
 
 /** 記録のリアクションの合計と返信の数（カード・やったことの右の数字） */
@@ -87,28 +93,35 @@ function daysSince(value: string | null | undefined, now: Date): number | null {
  * 今日の記録がまだ（今日もう記録していれば出さない）→ 読書中の本 → 止まっている作業（最後の記録が「躓いている」・一時休止）→ 次に観たい・遊びたい（これからの作品のうち最新の1つずつ）。
  * はじめて使う人（記録も本も作品もまだ無い）は「最初の記録」と「本や作品の追加」。
  */
-const SHORT_ACTIONS: Record<string, string> = { '記録する': '記録', '続きを記録': '続き', '進みを記録': '進み', '観たら記録': '記録', '遊んだら記録': '記録', '追加する': '追加' };
+const shortActions = (): Record<string, string> => ({
+	[lookCopy().actionRecord]: lookCopy().shortRecord,
+	[lookCopy().actionContinue]: lookCopy().shortContinue,
+	[lookCopy().actionProgress]: lookCopy().shortProgress,
+	[lookCopy().actionWatched]: lookCopy().shortRecord,
+	[lookCopy().actionPlayed]: lookCopy().shortRecord,
+	[lookCopy().actionAdd]: lookCopy().shortAdd,
+});
 
 /** 旗鯖fork(2026-11-27 段階8g): スマホの記録状況のボタンの短い名前（キャンバス HatadyMobile の HD_TODO）。読み上げは元の名前を使う */
 export function hatadyLookShortAction(action: string): string {
-	return SHORT_ACTIONS[action] ?? action;
+	return shortActions()[action] ?? action;
 }
 
 export function hatadyLookTodos(input: { fresh: boolean; recordedToday: boolean; streakDays: number; books: HatadyLookBook[]; works: HatadyMediaWork[] }, now = new Date()): HatadyLookTodo[] {
 	if (input.fresh) {
 		return [
-			{ key: 'first', type: 'first', icon: 'pencil', title: '最初の記録をつけてみよう', sub: '短い記録も、今日のひとつに', action: '記録する' },
-			{ key: 'add', type: 'add', icon: 'bookPlus', title: '読んでいる本や作品を追加', sub: '追加すると、続きがここに出ます', action: '追加する' },
+			{ key: 'first', type: 'first', icon: 'pencil', title: lookCopy().tryMakingFirstRecord, sub: lookCopy().shortCounts, action: lookCopy().actionRecord },
+			{ key: 'add', type: 'add', icon: 'bookPlus', title: lookCopy().addBookTitleYoure, sub: lookCopy().onceAddedWhatsNext, action: lookCopy().actionAdd },
 		];
 	}
 	const items: HatadyLookTodo[] = [];
 	if (!input.recordedToday) {
-		items.push({ key: 'today', type: 'today', icon: 'pencil', title: '今日の記録はまだです', sub: input.streakDays > 0 ? `${input.streakDays}日、記録が続いているよ` : '短い記録も、今日のひとつに', action: '記録する' });
+		items.push({ key: 'today', type: 'today', icon: 'pencil', title: lookCopy().noRecordYetToday, sub: input.streakDays > 0 ? lookCopyX().streak({ streakDays: input.streakDays }) : lookCopy().shortCounts, action: lookCopy().actionRecord });
 	}
 	const recent = (value: { updatedAt?: string | null; createdAt?: string | null }) => Date.parse(value.updatedAt ?? value.createdAt ?? '') || 0;
 	for (const book of input.books.filter(item => item.status === 'reading').sort((a, b) => recent(b) - recent(a))) {
-		const pages = book.totalPages ? `${book.currentPage ?? 0} / ${book.totalPages}ページ` : book.currentPage ? `${book.currentPage}ページまで` : '読書中';
-		items.push({ key: `book:${book.id}`, type: 'book', icon: 'study', title: `『${book.title}』を読書中`, sub: pages, action: '続きを記録', bookId: book.id });
+		const pages = book.totalPages ? lookCopyX().pagesOf({ p: book.currentPage ?? 0, totalPages: book.totalPages }) : book.currentPage ? lookCopyX().upToPage({ currentPage: book.currentPage }) : lookCopy().reading;
+		items.push({ key: `book:${book.id}`, type: 'book', icon: 'study', title: lookCopyX().readingTitle({ title: book.title }), sub: pages, action: lookCopy().actionContinue, bookId: book.id });
 	}
 	const ownWorks = input.works.filter(work => work.kind === 'work');
 	for (const work of ownWorks) {
@@ -118,13 +131,13 @@ export function hatadyLookTodos(input: { fresh: boolean; recordedToday: boolean;
 		const blocked = tags.includes('blocked');
 		if (!blocked && work.status !== 'on_hold') continue;
 		const days = daysSince(activity?.latest?.studiedAt, now);
-		const since = days == null ? '' : days === 0 ? ' ・ 今日から' : ` ・ ${days}日前から`;
-		items.push({ key: `work:${work.id}`, type: 'work', icon: 'work', title: `「${work.title}」`, sub: `作業 ・ ${blocked ? '躓いている' : '一時休止'}${since}`, action: '進みを記録', work });
+		const since = days == null ? '' : days === 0 ? lookCopy().sinceToday : lookCopyX().sinceDays({ days });
+		items.push({ key: `work:${work.id}`, type: 'work', icon: 'work', title: lookCopyX().quotedTitle({ title: work.title }), sub: lookCopyX().workSub({ p: blocked ? lookCopy().stuck : lookCopy().hold, since }), action: lookCopy().actionProgress, work });
 	}
 	for (const kind of ['movie', 'game'] as const) {
 		const next = input.works.filter(work => work.kind === kind && work.status === 'planned').sort((a, b) => recent(b) - recent(a))[0];
 		if (!next) continue;
-		items.push({ key: `media:${next.id}`, type: 'media', icon: kind, title: `${kind === 'movie' ? '次に観たい' : '次に遊びたい'}「${next.title}」`, sub: `${kind === 'movie' ? '映画' : 'ゲーム'} ・ コレクションから`, action: kind === 'movie' ? '観たら記録' : '遊んだら記録', work: next });
+		items.push({ key: `media:${next.id}`, type: 'media', icon: kind, title: (kind === 'movie' ? lookCopyX().nextWatch : lookCopyX().nextPlay)({ title: next.title }), sub: lookCopyX().fromCollection({ p: kind === 'movie' ? lookCopy().movie : lookCopy().game }), action: kind === 'movie' ? lookCopy().actionWatched : lookCopy().actionPlayed, work: next });
 	}
 	return items;
 }
@@ -142,12 +155,12 @@ export function hatadyLookRecordTrail(stats: { streakDays?: number; totalSeconds
 	const percent = (count: number) => total ? Math.round(count / total * 100) : 0;
 	return {
 		stats: [
-			{ label: '今月の記録日', n: days, unit: '日' },
-			{ label: '連続', n: stats?.streakDays ?? 0, unit: '日' },
-			{ label: '合計', n: Math.floor((stats?.totalSeconds ?? 0) / 3600), unit: '時間' },
+			{ label: lookCopy().daysRecordedMonth, n: days, unit: lookCopy().daysUnit },
+			{ label: lookCopy().streak2, n: stats?.streakDays ?? 0, unit: lookCopy().daysUnit },
+			{ label: lookCopy().total, n: Math.floor((stats?.totalSeconds ?? 0) / 3600), unit: lookCopy().hoursUnit },
 		],
 		segments: kinds.slice(0, 4).map((row, index): HatadyLookSegment => ({ width: total ? row.count / total * 100 : 0, tone: TONES[index] })),
-		barLabel: total ? `記録の内訳：${kinds.map(row => `${hatadyLookKind(row.kind as HatadyLogKind).label} ${percent(row.count)}%`).join('・')}` : '記録はまだありません',
+		barLabel: total ? lookCopyX().breakdown({ p: kinds.map(row => `${hatadyLookKind(row.kind as HatadyLogKind).label} ${percent(row.count)}%`).join(lookCopy().listSep) }) : lookCopy().noRecordsYet,
 	};
 }
 
@@ -158,12 +171,12 @@ export function hatadyLookBookTrail(books: HatadyLookBook[]) {
 	const total = reading + finished + tsundoku;
 	return {
 		stats: [
-			{ label: '読書中', n: reading, unit: '冊' },
-			{ label: '読了', n: finished, unit: '冊' },
-			{ label: '積読', n: tsundoku, unit: '冊' },
+			{ label: lookCopy().reading, n: reading, unit: lookCopy().booksUnit },
+			{ label: lookCopy().finished, n: finished, unit: lookCopy().booksUnit },
+			{ label: lookCopy().backlog, n: tsundoku, unit: lookCopy().booksUnit },
 		],
 		segments: total ? [reading, finished, tsundoku].map((n, index): HatadyLookSegment => ({ width: n / total * 100, tone: TONES[index] })) : [],
-		barLabel: total ? `本 ${total}冊のうち、読書中 ${reading}冊・読了 ${finished}冊・積読 ${tsundoku}冊` : '本はまだありません',
+		barLabel: total ? lookCopyX().bookBar({ total, reading, finished, tsundoku }) : lookCopy().noBooksYet,
 	};
 }
 
@@ -197,21 +210,21 @@ export function hatadyLookGrass(stats: { daily?: GrassDay[]; heatmap?: GrassDay[
 			const date = at.toISOString().slice(0, 10);
 			const count = Math.max(0, counts.get(date) ?? 0);
 			if (count > 0) recordedDays++;
-			if (at.getUTCDate() === 1) month = `${at.getUTCMonth() + 1}月`;
-			const name = `${at.getUTCMonth() + 1}月${at.getUTCDate()}日`;
-			return { date, count, level: Math.min(4, count) as 0 | 1 | 2 | 3 | 4, label: count ? `${name} 記録${count}件` : `${name} 記録なし` };
+			if (at.getUTCDate() === 1) month = GRASS_MONTH.format(at);
+			const name = GRASS_DAY.format(at);
+			return { date, count, level: Math.min(4, count) as 0 | 1 | 2 | 3 | 4, label: count ? lookCopyX().grassCount({ name, count }) : lookCopyX().grassNone({ name }) };
 		});
 		return { cells, month };
 	});
-	return { weeks: result, recordedDays, label: `直近${columns}週で記録した日 ${recordedDays}日` };
+	return { weeks: result, recordedDays, label: lookCopyX().grassLabel({ columns, recordedDays }) };
 }
 
 /** コレクションの状態（ボードの CL_STATUS。名前は今の Hatady と同じ） */
 export const HATADY_LOOK_COLLECTION_STATUS: Record<string, readonly { value: string; label: string }[]> = {
-	book: [{ value: 'want', label: '読みたい' }, { value: 'reading', label: '読書中' }, { value: 'finished', label: '読了' }, { value: 'tsundoku', label: '積読' }],
-	movie: [{ value: 'planned', label: 'これから' }, { value: 'in_progress', label: '鑑賞中' }, { value: 'completed', label: '鑑賞済み' }, { value: 'on_hold', label: '一時休止' }, { value: 'dropped', label: '中断' }],
-	game: [{ value: 'planned', label: 'これから' }, { value: 'in_progress', label: 'プレイ中' }, { value: 'completed', label: 'クリア済み' }, { value: 'mastered', label: '完全達成' }, { value: 'on_hold', label: '一時休止' }, { value: 'dropped', label: '中断' }],
-	work: [{ value: 'in_progress', label: '進行中' }, { value: 'completed', label: '完了' }, { value: 'on_hold', label: '保留' }],
+	book: [{ value: 'want', get label() { return lookCopy().wantRead; } }, { value: 'reading', get label() { return lookCopy().reading; } }, { value: 'finished', get label() { return lookCopy().finished; } }, { value: 'tsundoku', get label() { return lookCopy().backlog; } }],
+	movie: [{ value: 'planned', get label() { return lookCopy().planned; } }, { value: 'in_progress', get label() { return lookCopy().watching; } }, { value: 'completed', get label() { return lookCopy().watched; } }, { value: 'on_hold', get label() { return lookCopy().hold; } }, { value: 'dropped', get label() { return lookCopy().dropped; } }],
+	game: [{ value: 'planned', get label() { return lookCopy().planned; } }, { value: 'in_progress', get label() { return lookCopy().playing; } }, { value: 'completed', get label() { return lookCopy().cleared; } }, { value: 'mastered', get label() { return lookCopy().mastered; } }, { value: 'on_hold', get label() { return lookCopy().hold; } }, { value: 'dropped', get label() { return lookCopy().dropped; } }],
+	work: [{ value: 'in_progress', get label() { return lookCopy().progress; } }, { value: 'completed', get label() { return lookCopy().done; } }, { value: 'on_hold', get label() { return lookCopy().holdStatus; } }],
 };
 
 export function hatadyLookStatusName(kind: string, status: string): string {

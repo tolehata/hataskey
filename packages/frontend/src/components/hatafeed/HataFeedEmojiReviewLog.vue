@@ -7,31 +7,31 @@ PC＝絞り込み（結果・種類・審査した人・期間・検索）→ �
 -->
 <template>
 <div :class="$style.log" :data-phone="phone || undefined">
-	<section :class="[$style.main, phone ? undefined : 'hfl-rise']" aria-label="審査一覧">
+	<section :class="[$style.main, phone ? undefined : 'hfl-rise']" :aria-label="reviewLogCopy.reviewLog">
 		<template v-if="phone">
-			<HataFeedEmojiReviewChips v-model="result" phone :items="results" label="結果"/>
+			<HataFeedEmojiReviewChips v-model="result" phone :items="results" :label="reviewLogCopy.result"/>
 			<div :class="$style.phoneBar" :data-search="searching || undefined">
-				<label :class="$style.select"><span :class="$style.sr">種類</span><select v-model="kind"><option v-for="item in KINDS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="15" :stroke="2"/></label>
-				<label :class="$style.select"><span :class="$style.sr">期間</span><select v-model="period"><option v-for="item in EMOJI_REVIEW_PERIODS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="15" :stroke="2"/></label>
-				<form role="search" :class="$style.phoneSearch" @submit.prevent><input v-if="searching" ref="input" v-model="text" type="search" aria-label="審査一覧を検索" placeholder="名前・申請者・理由" @blur="onBlur" @keydown.esc.stop="toggleSearch"><button type="button" class="hfl-press" :aria-label="searching ? '検索を閉じる' : '審査一覧を検索'" :aria-expanded="searching" @mousedown.prevent @click="toggleSearch"><HataFeedIcon :name="searching ? 'x' : 'search'" :size="20" :stroke="2"/></button></form>
+				<label :class="$style.select"><span :class="$style.sr">{{ reviewLogCopy.type }}</span><select v-model="kind"><option v-for="item in KINDS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="15" :stroke="2"/></label>
+				<label :class="$style.select"><span :class="$style.sr">{{ reviewLogCopy.period }}</span><select v-model="period"><option v-for="item in EMOJI_REVIEW_PERIODS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="15" :stroke="2"/></label>
+				<form role="search" :class="$style.phoneSearch" @submit.prevent><input v-if="searching" ref="input" v-model="text" type="search" :aria-label="reviewLogCopy.searchReviewLog" :placeholder="reviewLogCopy.searchPlaceholder" @blur="onBlur" @keydown.esc.stop="toggleSearch"><button type="button" class="hfl-press" :aria-label="searching ? reviewLogCopy.closeSearch : reviewLogCopy.searchReviewLog" :aria-expanded="searching" @mousedown.prevent @click="toggleSearch"><HataFeedIcon :name="searching ? 'x' : 'search'" :size="20" :stroke="2"/></button></form>
 			</div>
 		</template>
 		<div v-else :class="$style.bar">
-			<HataFeedEmojiReviewChips v-model="result" :items="results" label="結果"/>
-			<label :class="$style.select" :style="{ width: '150px' }"><span :class="$style.sr">種類</span><select v-model="kind"><option v-for="item in KINDS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="14" :stroke="2"/></label>
-			<label :class="$style.select" :style="{ width: '150px' }"><span :class="$style.sr">審査した人</span><select v-model="reviewerId"><option value="all">すべての審査者</option><option v-for="user in log.reviewers" :key="user.id" :value="user.id">{{ hfPlainName(user) }}</option></select><HataFeedIcon name="chevronDown" :size="14" :stroke="2"/></label>
-			<label :class="$style.select" :style="{ width: '130px' }"><span :class="$style.sr">期間</span><select v-model="period"><option v-for="item in EMOJI_REVIEW_PERIODS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="14" :stroke="2"/></label>
+			<HataFeedEmojiReviewChips v-model="result" :items="results" :label="reviewLogCopy.result"/>
+			<label :class="$style.select" :style="{ width: '150px' }"><span :class="$style.sr">{{ reviewLogCopy.type }}</span><select v-model="kind"><option v-for="item in KINDS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="14" :stroke="2"/></label>
+			<label :class="$style.select" :style="{ width: '150px' }"><span :class="$style.sr">{{ reviewLogCopy.reviewer }}</span><select v-model="reviewerId"><option value="all">{{ reviewLogCopy.allReviewers }}</option><option v-for="user in log.reviewers" :key="user.id" :value="user.id">{{ hfPlainName(user) }}</option></select><HataFeedIcon name="chevronDown" :size="14" :stroke="2"/></label>
+			<label :class="$style.select" :style="{ width: '130px' }"><span :class="$style.sr">{{ reviewLogCopy.period }}</span><select v-model="period"><option v-for="item in EMOJI_REVIEW_PERIODS" :key="item.id" :value="item.id">{{ item.label }}</option></select><HataFeedIcon name="chevronDown" :size="14" :stroke="2"/></label>
 			<span :class="$style.grow"></span>
-			<HataFeedAdminSearch v-model="query" :class="$style.search" label="審査一覧を検索" placeholder="名前・申請者・理由"/>
+			<HataFeedAdminSearch v-model="query" :class="$style.search" :label="reviewLogCopy.searchReviewLog" :placeholder="reviewLogCopy.searchPlaceholder"/>
 		</div>
 
 		<div v-if="!phone" :class="$style.stats"><div v-for="item in EMOJI_REVIEW_TALLY" :key="item.id"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/><span>{{ item.label }}</span><b>{{ log.counts[item.id] }}</b></div></div>
-		<div v-if="!phone" :class="$style.columns" aria-hidden="true"><span>時刻</span><span>絵文字</span><span>種類</span><span>結果</span><span>審査した人</span><span>申請者</span></div>
+		<div v-if="!phone" :class="$style.columns" aria-hidden="true"><span>{{ reviewLogCopy.time }}</span><span>{{ reviewLogCopy.emoji }}</span><span>{{ reviewLogCopy.type }}</span><span>{{ reviewLogCopy.result }}</span><span>{{ reviewLogCopy.reviewer }}</span><span>{{ reviewLogCopy.requester }}</span></div>
 
 		<div class="hfl-scroll" :class="$style.rows" :aria-busy="log.loading">
 			<div v-if="phone" :class="$style.stats"><div v-for="item in EMOJI_REVIEW_TALLY" :key="item.id"><span><HataFeedIcon :name="item.icon" :size="13" :stroke="2"/>{{ item.label }}</span><b>{{ log.counts[item.id] }}</b></div></div>
-			<p v-if="log.failed" role="alert" :class="$style.empty">読み込めませんでした<button type="button" class="hfl-press" :class="$style.retry" @click="log.load()"><HataFeedIcon name="refresh" :size="15" :stroke="2"/>再読み込み</button></p>
-			<p v-else-if="log.ready && !log.rows.length" :class="$style.empty">該当する審査はありません</p>
+			<p v-if="log.failed" role="alert" :class="$style.empty">{{ reviewLogCopy.couldNotLoad }}<button type="button" class="hfl-press" :class="$style.retry" @click="log.load()"><HataFeedIcon name="refresh" :size="15" :stroke="2"/>{{ reviewLogCopy.reload }}</button></p>
+			<p v-else-if="log.ready && !log.rows.length" :class="$style.empty">{{ reviewLogCopy.noMatchingReviews }}</p>
 			<template v-for="item in log.groups" :key="item.row.id">
 				<h3 v-if="item.heading" :class="$style.day">{{ item.heading }}</h3>
 				<button type="button" class="hfl-press hfl-row" :class="$style.row" :aria-current="!phone && log.selected?.id === item.row.id ? 'true' : undefined" :aria-haspopup="phone ? 'dialog' : undefined" :aria-label="rowLabel(item.row)" :data-on="!phone && log.selected?.id === item.row.id" @click="open(item.row.id)">
@@ -50,15 +50,15 @@ PC＝絞り込み（結果・種類・審査した人・期間・検索）→ �
 					</template>
 				</button>
 			</template>
-			<button v-if="log.hasMore" type="button" class="hfl-press" :class="$style.more" :disabled="log.loading" @click="log.load(true)"><HataFeedIcon name="down" :size="16" :stroke="2.2"/>さらに表示（あと{{ log.total - log.rows.length }}件）</button>
+			<button v-if="log.hasMore" type="button" class="hfl-press" :class="$style.more" :disabled="log.loading" @click="log.load(true)"><HataFeedIcon name="down" :size="16" :stroke="2.2"/>{{ reviewLogCopyX.showMore({ p: log.total - log.rows.length }) }}</button>
 		</div>
 	</section>
 
-	<section v-if="!phone" class="hfl-rise" :class="$style.side" :style="{ animationDelay: '.05s' }" aria-label="審査の詳細">
+	<section v-if="!phone" class="hfl-rise" :class="$style.side" :style="{ animationDelay: '.05s' }" :aria-label="reviewLogCopy.reviewDetails">
 		<div v-if="log.selected" class="hfl-scroll" :class="$style.sideBody"><HataFeedEmojiReviewLogDetail :key="log.selected.id" :row="log.selected"/></div>
-		<div v-else :class="$style.wait">{{ log.ready ? '該当する審査はありません' : log.failed ? '読み込めませんでした' : '読み込み中' }}</div>
+		<div v-else :class="$style.wait">{{ log.ready ? reviewLogCopy.noMatchingReviews : log.failed ? reviewLogCopy.couldNotLoad : reviewLogCopy.loading }}</div>
 	</section>
-	<HataFeedBottomSheet v-else :open="sheet" label="審査の詳細" :to="overlay" @close="sheet = false"><HataFeedEmojiReviewLogDetail v-if="log.selected" phone :row="log.selected"/></HataFeedBottomSheet>
+	<HataFeedBottomSheet v-else :open="sheet" :label="reviewLogCopy.reviewDetails" :to="overlay" @close="sheet = false"><HataFeedEmojiReviewLogDetail v-if="log.selected" phone :row="log.selected"/></HataFeedBottomSheet>
 </div>
 </template>
 
@@ -77,8 +77,11 @@ import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { EMOJI_REVIEW_LOG_KIND, EMOJI_REVIEW_PERIODS, EMOJI_REVIEW_RESULT, EMOJI_REVIEW_RESULTS, EMOJI_REVIEW_TALLY } from '@/utility/hatafeed-emoji-review.js';
 import { formatEmojiClock, formatEmojiDayHeading } from '@/utility/hatafeed-emoji-format.js';
 import { hfPlainName } from '@/utility/hatafeed.js';
+import { i18n } from '@/i18n.js';
+const reviewLogCopy = i18n.ts._hata._hatafeed._emojiReviewLog;
+const reviewLogCopyX = i18n.tsx._hata._hatafeed._emojiReviewLog;
 
-const KINDS: readonly { id: EmojiReviewLogKind | 'all'; label: string }[] = [{ id: 'all', label: 'すべての種類' }, ...(['add', 'updateImage', 'withdraw'] as const).map(id => ({ id, label: EMOJI_REVIEW_LOG_KIND[id].label }))];
+const KINDS: readonly { id: EmojiReviewLogKind | 'all'; label: string }[] = [{ id: 'all', label: reviewLogCopy.allTypes }, ...(['add', 'updateImage', 'withdraw'] as const).map(id => ({ id, label: EMOJI_REVIEW_LOG_KIND[id].label }))];
 
 const props = withDefaults(defineProps<{ log: HataFeedEmojiReviewLogState; phone?: boolean; overlay?: HTMLElement | null }>(), { phone: false, overlay: null });
 
@@ -104,7 +107,7 @@ function open(id: string): void {
 }
 
 function rowLabel(row: EmojiReviewLogRow): string {
-	return `${formatEmojiDayHeading(row.at)} ${formatEmojiClock(row.at)} :${row.name}: ${EMOJI_REVIEW_LOG_KIND[row.kind].label} ${EMOJI_REVIEW_RESULT[row.result].label}（${row.reviewer?.name || row.reviewer?.username || '不明'}）`;
+	return `${formatEmojiDayHeading(row.at)} ${formatEmojiClock(row.at)} :${row.name}: ${EMOJI_REVIEW_LOG_KIND[row.kind].label} ${EMOJI_REVIEW_RESULT[row.result].label}（${row.reviewer?.name || row.reviewer?.username || reviewLogCopy.unknown}）`;
 }
 
 watch(text, value => {

@@ -24,7 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 >
 	<div class="hatady-scope" :data-hatady-theme="theme" :class="$style.body" :data-look="look || undefined">
 		<div v-if="look" :class="$style.lookHead" data-search-head>
-			<button type="button" :class="$style.lookBack" aria-label="戻る" title="戻る" @click="closeView"><HatadyIcon name="back" :size="20" :stroke="2"/></button>
+			<button type="button" :class="$style.lookBack" :aria-label="hSearchCopy.back" :title="hSearchCopy.back" @click="closeView"><HatadyIcon name="back" :size="20" :stroke="2"/></button>
 			<div :class="$style.lookBox">
 				<HatadyIcon :class="$style.lookBoxIcon" name="search" :size="18" :stroke="2"/>
 				<input ref="inputEl" v-model="query" type="search" :class="$style.lookInput" :aria-label="copy.title" :placeholder="copy.placeholder" @input="onInput" @keydown.enter.prevent="runSearch(true)"/>
@@ -71,10 +71,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div>{{ copy.noResults }}</div>
 			</div>
 			<template v-else>
-				<section v-if="inHataGoes && searchesUsers" :class="$style.group" aria-label="ユーザー">
-					<h3 :class="$style.groupHead"><i class="ti ti-users"></i>ユーザー<span :class="$style.groupCount">{{ users.length }}</span></h3>
+				<section v-if="inHataGoes && searchesUsers" :class="$style.group" :aria-label="hSearchCopy.users">
+					<h3 :class="$style.groupHead"><i class="ti ti-users"></i>{{ hSearchCopy.users }}<span :class="$style.groupCount">{{ users.length }}</span></h3>
 					<p v-if="userLoading && users.length === 0" :class="$style.userState">{{ copy.loading }}</p>
-					<p v-if="userError" role="alert" :class="$style.userState">{{ userError }} <button type="button" @click="loadUsers(query.trim(), seq)">再試行</button></p>
+					<p v-if="userError" role="alert" :class="$style.userState">{{ userError }} <button type="button" @click="loadUsers(query.trim(), seq)">{{ hSearchCopy.retry }}</button></p>
 					<div v-if="users.length" :class="$style.rows" data-rows>
 						<button v-for="user in users" :key="user.id" type="button" :class="$style.row" @click="openProfile(user.id)">
 							<img v-if="user.avatarUrl" :src="user.avatarUrl" alt="" :class="$style.avatar"/>
@@ -83,7 +83,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<i class="ti ti-chevron-right" :class="$style.rowGo"></i>
 						</button>
 					</div>
-					<button v-if="userHasMore" type="button" :class="$style.more" :disabled="userLoading" @click="loadUsers(query.trim(), seq)">{{ userLoading ? copy.loading : 'もっと見る' }}</button>
+					<button v-if="userHasMore" type="button" :class="$style.more" :disabled="userLoading" @click="loadUsers(query.trim(), seq)">{{ userLoading ? copy.loading : hSearchCopy.showMore }}</button>
 				</section>
 				<!-- ログ -->
 				<section v-if="results && results.logs.length" :class="$style.group" :aria-label="copy.logs">
@@ -262,6 +262,7 @@ import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { usersSearchAvailable } from '@/utility/check-permissions.js';
 import type * as Misskey from 'cherrypick-js';
+const hSearchCopy = i18n.ts._hata._hatady._searchView;
 
 const popup = useHataGoesPopup();
 const inHataGoes = inject(HATA_GOES_HOST, null) != null;
@@ -332,7 +333,7 @@ const typeLabel = (key: TypeKey): string =>
 const scopeOptions = computed(() => [
 	{ value: 'all', label: copy.scopeAll, icon: 'ti ti-search' },
 	...TYPES.map((t) => ({ value: t.key, label: typeLabel(t.key), icon: `ti ${t.icon}` })),
-	...(inHataGoes ? [{ value: 'users', label: 'ユーザー', icon: 'ti ti-users' }] : []),
+	...(inHataGoes ? [{ value: 'users', label: hSearchCopy.users, icon: 'ti ti-users' }] : []),
 ]);
 /** look の検索対象のチップの絵（キャンバス HatadyMobile の FIND_TYPES） */
 const LOOK_SCOPE_ICONS: Record<string, HatadyIconName> = { all: 'search', logs: 'records', books: 'book', bookMemos: 'note', bookmarks: 'bookmark', mediaWorks: 'collection', mediaSessions: 'movie', users: 'users' };

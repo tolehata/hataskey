@@ -13,6 +13,8 @@ import type {
 } from '@concrnt/client';
 import type { ConcrntConnectionPhase, ConcrntInputIssue } from './connection-errors.js';
 import { normalizeConcrntServerInfo } from './server-info.js';
+import { i18n } from '@/i18n.js';
+const protocolCopy = i18n.ts._hata._concrnt._protocol;
 
 export type ConcrntErrorCode = 'auth' | 'network' | 'capability' | 'invalid-input' | 'aborted';
 
@@ -20,11 +22,11 @@ export type ConcrntErrorCode = 'auth' | 'network' | 'capability' | 'invalid-inpu
 export class ConcrntProtocolError extends Error {
 	constructor(public readonly code: ConcrntErrorCode, public readonly status?: number, public readonly phase?: ConcrntConnectionPhase, public readonly inputIssue?: ConcrntInputIssue) {
 		const messages: Record<ConcrntErrorCode, string> = {
-			auth: '認証または操作の許可を確認できませんでした。',
-			network: 'Concrntとの通信を完了できませんでした。',
-			capability: '必要なConcrnt v2の機能を確認できませんでした。',
-			'invalid-input': '接続情報の形式を確認してください。',
-			aborted: 'Concrntとの通信を中止しました。',
+			auth: protocolCopy.auth,
+			network: protocolCopy.network,
+			capability: protocolCopy.capability,
+			'invalid-input': protocolCopy.invalidInput,
+			aborted: protocolCopy.aborted,
 		};
 		super(messages[code]);
 		this.name = 'ConcrntProtocolError';

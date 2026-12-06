@@ -17,14 +17,17 @@ import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import type { HataFeedIssueComment, HataFeedIssueDetail } from '@/utility/use-hatafeed-issue.js';
 import { HATAFEED_STATUS_ICON } from '@/utility/hatafeed-look.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const issueAdminCopy = i18n.ts._hata._hatafeed._issueAdminData;
+const issueAdminCopyX = i18n.tsx._hata._hatafeed._issueAdminData;
 
 export type HataFeedAdminFilter = 'new' | 'unassigned' | 'answered' | 'all';
 
 export const HATAFEED_ADMIN_FILTERS: readonly { id: HataFeedAdminFilter; label: string; icon: HataFeedIconName }[] = [
-	{ id: 'new', label: '新着', icon: 'sparkle' },
-	{ id: 'unassigned', label: '担当未定', icon: 'userQuestion' },
-	{ id: 'answered', label: '回答あり', icon: 'reply' },
-	{ id: 'all', label: 'すべて', icon: 'list' },
+	{ id: 'new', label: issueAdminCopy.new, icon: 'sparkle' },
+	{ id: 'unassigned', label: issueAdminCopy.unassigned, icon: 'userQuestion' },
+	{ id: 'answered', label: issueAdminCopy.answered, icon: 'reply' },
+	{ id: 'all', label: issueAdminCopy.all, icon: 'list' },
 ];
 
 /** 管理の画面では「次回修正予定」を別のアイコンで見分ける（キャンバスの HF_SICON） */
@@ -271,9 +274,9 @@ export function useHataFeedIssueAdmin(options: {
 			const updated = await misskeyApi('hata/feedback/issues/update', { issueId: target.id, ...values } as never) as unknown as HataFeedIssueDetail;
 			dropDraft(target.id);
 			if (issue.value?.id === target.id) Object.assign(issue.value, values, { resolutionNote: updated.resolutionNote ?? null });
-			options.flash(`#${target.number} の変更を保存しました`);
+			options.flash(issueAdminCopyX.saved({ number: target.number }));
 			changed();
-		}, '変更を保存できませんでした');
+		}, issueAdminCopy.couldNotSaveChanges);
 	}
 
 	async function toggleClose(): Promise<void> {
@@ -283,9 +286,9 @@ export function useHataFeedIssueAdmin(options: {
 			// 受付を終了すると状態は「受付終了」に、再開すると「受付中」になる（API の動き）。書きかけの状態はここで捨てる
 			dropDraft(target.id);
 			if (issue.value?.id === target.id) Object.assign(issue.value, { closed: close, status: close ? 'closed' : 'open' });
-			options.flash(`#${target.number} の受付を${close ? '終了' : '再開'}しました`);
+			options.flash((close ? issueAdminCopyX.closedFlash : issueAdminCopyX.reopenedFlash)({ number: target.number }));
 			changed();
-		}, '受付を変えられませんでした');
+		}, issueAdminCopy.closeFailed);
 	}
 
 	async function remove(): Promise<boolean> {
@@ -297,10 +300,10 @@ export function useHataFeedIssueAdmin(options: {
 			rows.value = rows.value.filter(row => row.id !== target.id);
 			fetched = Math.max(0, fetched - 1);
 			if (selectedId.value === target.id) selectedId.value = next?.id ?? null;
-			options.flash(`#${target.number} を削除しました`);
+			options.flash(issueAdminCopyX.deleted({ number: target.number }));
 			void loadCounts();
 			options.onChanged();
-		}, 'イシューを削除できませんでした');
+		}, issueAdminCopy.couldNotDeleteIssue);
 	}
 
 	async function addAssignee(): Promise<void> {
@@ -316,17 +319,17 @@ export function useHataFeedIssueAdmin(options: {
 			}
 			assignText.value = '';
 			assignError.value = false;
-			options.flash(`${hfPlainName(user)}を担当に追加しました`);
-		}, '担当に追加できませんでした');
+			options.flash(issueAdminCopyX.assigneeAdded({ p: hfPlainName(user) }));
+		}, issueAdminCopy.couldNotAddAssignee);
 	}
 
 	async function removeAssignee(user: Misskey.entities.UserLite): Promise<void> {
 		await run(async target => {
 			await misskeyApi('hata/feedback/moderators/revoke', { issueId: target.id, userId: user.id });
 			if (issue.value?.id === target.id) assignees.value = assignees.value.filter(item => item.id !== user.id);
-			options.flash(`${hfPlainName(user)}を担当から外しました`);
+			options.flash(issueAdminCopyX.assigneeRemoved({ p: hfPlainName(user) }));
 			changed();
-		}, '担当から外せませんでした');
+		}, issueAdminCopy.couldNotRemoveAssignee);
 	}
 
 	async function toggleMark(comment: HataFeedIssueComment, mark: 'important' | 'question'): Promise<void> {
@@ -335,7 +338,7 @@ export function useHataFeedIssueAdmin(options: {
 			comment.mark = updated.mark;
 			if (mark === 'question') void loadCounts();
 		} catch {
-			options.flash('印を変えられませんでした', true);
+			options.flash(issueAdminCopy.couldNotChangeMark, true);
 		}
 	}
 

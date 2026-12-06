@@ -21,12 +21,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<img v-if="externalAvatarUrl" :src="externalAvatarUrl" class="connection-avatar" alt=""/>
 						<span v-else class="connection-avatar"><i class="ti ti-user" aria-hidden="true"></i></span>
 						<div class="connection-identity-text"><strong>@{{ externalUsername }}</strong><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
-						<span class="connection-status" :data-muted="!externalEnabled">{{ externalEnabled ? accountCopy.linked : '一時停止中' }}</span>
+						<span class="connection-status" :data-muted="!externalEnabled">{{ externalEnabled ? accountCopy.linked : accountCopy.paused }}</span>
 					</div>
 					<h2 v-else><i class="ti ti-user" aria-hidden="true"></i>{{ accountCopy.linkSection }}</h2>
 					<p class="connection-description">{{ accountCopy.introduction }}</p>
 					<label class="connection-row">
-						<span><strong>{{ accountCopy.enable }}</strong><small>連携情報を残したまま、表示・投稿への利用を切り替えます。通知は別に設定できます。</small></span>
+						<span><strong>{{ accountCopy.enable }}</strong><small>{{ accountCopy.enableNote }}</small></span>
 						<span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.enable" :checked="externalEnabled" @change="onEnabledChange"/></span>
 					</label>
 					<template v-if="externalEnabled && !isLinked">
@@ -44,9 +44,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="isLinked" class="connection-actions"><button type="button" class="hy-secondary connection-danger" @click="unlinkAccount"><i class="ti ti-unlink" aria-hidden="true"></i>{{ accountCopy.unlink }}</button></div>
 				</section>
 				<section v-if="isLinked" class="connection-card">
-					<h2><i class="ti ti-server" aria-hidden="true"></i>連携先について</h2>
-					<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.destination }}</strong><small>MiAuthで連携した外部アカウントです。</small></span><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
-					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>接続先を変更するときは、現在の連携を解除してから連携し直します。コンカレント連携は独立した設定です。</span></p>
+					<h2><i class="ti ti-server" aria-hidden="true"></i>{{ accountCopy.aboutDestination }}</h2>
+					<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.destination }}</strong><small>{{ accountCopy.destinationNote }}</small></span><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
+					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.changeServerNote }}</span></p>
 				</section>
 			</template>
 
@@ -61,8 +61,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<section v-if="section === 'notifications' && externalEnabled && isLinked" class="connection-card">
 				<h2><i class="ti ti-bell" aria-hidden="true"></i>{{ i18n.ts._hata._common.externalNotifications }}</h2>
 				<label class="connection-row"><span><strong>{{ accountCopy.disableNotificationPopup }}</strong><small>{{ accountCopy.disableNotificationPopupDescription }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.disableNotificationPopup" :checked="disableNotificationToast" @change="onNotificationChange"/></span></label>
-				<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>オンにすると、ポップアップ・リアルタイム接続・通知バッジの更新を停止します。コンカレントの通知設定とは別に管理します。</span></p>
-				<div class="connection-actions"><MkA class="hy-secondary" to="/my/external-notifications"><i class="ti ti-bell" aria-hidden="true"></i>外部通知を開く</MkA></div>
+				<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.muteNote }}</span></p>
+				<div class="connection-actions"><MkA class="hy-secondary" to="/my/external-notifications"><i class="ti ti-bell" aria-hidden="true"></i>{{ accountCopy.openNotifications }}</MkA></div>
 			</section>
 
 			<template v-if="section === 'data' && externalEnabled">
@@ -73,7 +73,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div v-for="(emoji, idx) in extFavEmojis" :key="emoji + idx" class="connection-emoji">
 							<img v-if="emoji.startsWith(':') && getCustomEmojiUrl(emoji)" :src="getCustomEmojiUrl(emoji)" :alt="emoji"/>
 							<span v-else>{{ emoji }}</span>
-							<button type="button" :aria-label="`${emoji}をお気に入りから削除`" @click="removeExtFavEmoji(idx)"><i class="ti ti-x" aria-hidden="true"></i></button>
+							<button type="button" :aria-label="accountCopyX.removeFavorite({ emoji })" @click="removeExtFavEmoji(idx)"><i class="ti ti-x" aria-hidden="true"></i></button>
 						</div>
 					</div>
 					<p v-else class="connection-note">{{ accountCopy.noFavoriteEmoji }}</p>
@@ -99,8 +99,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			<section v-if="section !== 'account' && (!externalEnabled || (!isLinked && section !== 'data'))" class="connection-card connection-empty">
 				<i class="ti ti-link" aria-hidden="true"></i><h2>{{ accountCopy.linkSection }}</h2>
-				<p class="connection-description">アカウントの連携を有効にすると、この設定を利用できます。</p>
-				<div class="connection-actions"><button type="button" class="hy-primary" @click="section = 'account'">アカウント設定へ</button></div>
+				<p class="connection-description">{{ accountCopy.linkToUse }}</p>
+				<div class="connection-actions"><button type="button" class="hy-primary" @click="section = 'account'">{{ accountCopy.goToAccount }}</button></div>
 			</section>
 		</div>
 	</div>
@@ -124,6 +124,7 @@ import { hostname, instanceName } from '@@/js/config.js';
 import { getExternalFavoriteEmojis, setExternalFavoriteEmojis, removeExternalFavoriteEmoji, getExternalCustomEmojis, clearExternalEmojiCache, isAllowedExternalHost } from '@/utility/external-api.js';
 import type { ExternalCustomEmoji } from '@/utility/external-api.js';
 import { i18n } from '@/i18n.js';
+const accountCopyX = i18n.tsx._hata._externalAccount;
 
 const MkExternalReactionPicker = defineAsyncComponent(() => import('@/components/MkExternalReactionPicker.vue'));
 const accountCopy = i18n.ts._hata._externalAccount;
@@ -132,10 +133,10 @@ const externalAccountKeywords = ['external', 'ohtl', 'oltl', 'timeline', account
 const localInstanceName = computed(() => instance.name || instanceName);
 const section = ref('account');
 const sections = [
-	{ value: 'account', label: 'アカウント', icon: 'ti ti-user' },
-	{ value: 'display', label: '表示・投稿', icon: 'ti ti-layout-list' },
-	{ value: 'notifications', label: '通知', icon: 'ti ti-bell' },
-	{ value: 'data', label: '絵文字・データ', icon: 'ti ti-database' },
+	{ value: 'account', label: accountCopy.tabAccount, icon: 'ti ti-user' },
+	{ value: 'display', label: accountCopy.tabDisplay, icon: 'ti ti-layout-list' },
+	{ value: 'notifications', label: accountCopy.tabNotifications, icon: 'ti ti-bell' },
+	{ value: 'data', label: accountCopy.tabData, icon: 'ti ti-database' },
 ];
 
 function onEnabledChange(event: Event) {

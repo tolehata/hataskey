@@ -14,13 +14,7 @@ import type { WelcomeAppId } from './welcome-app-page.js';
 
 const io = vi.hoisted(() => ({ api: vi.fn(async () => { throw new Error('The welcome sample must not call the API'); }) }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: io.api }));
-vi.mock('@/i18n.js', () => {
-	const deep = (path: string): unknown => new Proxy(() => path, {
-		get: (_, key) => key === Symbol.toPrimitive ? () => path : typeof key === 'symbol' ? undefined : deep(`${path}.${String(key)}`),
-		apply: () => path,
-	});
-	return { i18n: { ts: deep('ts'), tsx: deep('tsx') } };
-});
+// 文言は本物の i18n（テストでは ja-JP、test/vitest-global-setup.ts）から出す
 
 type Seen = { name: string; props: Record<string, unknown>; host: unknown };
 const seen = vi.hoisted(() => [] as Seen[]);

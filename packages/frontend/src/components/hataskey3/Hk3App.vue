@@ -122,7 +122,7 @@ import { acceptNotificationUnreadState } from '@/utility/notification-unread-sta
 import { useHatagoesBarCollapse } from '@/utility/hatagoes-bar-collapse.js';
 import { concrntPagePostContextKey, interceptConcrntPostRequest } from '@/utility/concrnt/post-interceptor.js';
 import { CONCRNT_NOTIFICATION_EVENT } from '@/utility/concrnt/events.js';
-import { concrntDisplayName, concrntNotificationLabels } from '@/utility/concrnt/content.js';
+import { concrntDisplayName, concrntNotificationAction } from '@/utility/concrnt/content.js';
 import type { ConcrntNotification } from '@/utility/concrnt/types.js';
 
 const HatasabaDeck = defineAsyncComponent(() => import('@/ui/_common_/hatasaba-deck.vue'));
@@ -761,7 +761,7 @@ function concrntToast(notification: ConcrntNotification): Omit<Hk3Toast, 'id'> {
 	const uri = notification.type === 'reply' || notification.type === 'mention' ? notification.messageUri ?? notification.targetUri : notification.targetUri ?? notification.messageUri;
 	return {
 		icon: icons[notification.type], user: null, emojiUrl: notification.emoji?.imageUrl,
-		text: `コンカレント：${concrntDisplayName(notification.authorName)}が${concrntNotificationLabels[notification.type]}`,
+		text: i18n.tsx._hata._concrnt._notification.toast({ name: concrntDisplayName(notification.authorName), action: concrntNotificationAction(notification.type) }),
 		onClick: () => { if (uri) void import('@/utility/concrnt/composer.js').then(({ openConcrntMessage }) => openConcrntMessage(uri)); else mainRouter.pushByPath('/my/notifications?tab=concrnt'); },
 	};
 }

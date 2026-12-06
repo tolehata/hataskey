@@ -4,9 +4,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork(2026-11-24): 自分の申請の「…」のメニュー（キャンバス HataFeedEmojiPC の actionsFor）。状態ごとにできることだけを出す。
 -->
 <template>
-<div role="menu" aria-label="操作" class="hfl-drop" :class="$style.menu" data-own-emoji-menu="">
+<div role="menu" :aria-label="oMenuCopy.actions" class="hfl-drop" :class="$style.menu" data-own-emoji-menu="">
 	<button v-for="action in actions" :key="action.id" type="button" role="menuitem" class="hfl-press hfl-row" :class="$style.item" :data-danger="action.danger || undefined" @click="emit('pick', action.id)"><HataFeedIcon :name="action.icon" :size="17" :stroke="1.9"/>{{ action.label }}</button>
-	<span v-if="!actions.length" :class="$style.none">利用できる操作はありません</span>
+	<span v-if="!actions.length" :class="$style.none">{{ oMenuCopy.noActionsAvailable }}</span>
 </div>
 </template>
 
@@ -16,6 +16,8 @@ import type { HataFeedEmojiRequest } from '@/utility/hatafeed.js';
 import type { OwnEmojiAction } from '@/utility/hatafeed-own-emoji.js';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { ownEmojiActions } from '@/utility/hatafeed-own-emoji.js';
+import { i18n } from '@/i18n.js';
+const oMenuCopy = i18n.ts._hata._hatafeed._ownEmojiMenu;
 
 const props = defineProps<{ request: HataFeedEmojiRequest }>();
 const emit = defineEmits<{ pick: [action: OwnEmojiAction['id']] }>();

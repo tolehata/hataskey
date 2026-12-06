@@ -11,6 +11,7 @@ import * as ts from 'typescript';
 import { computed, ref } from 'vue';
 import { describe, expect, test, vi } from 'vitest';
 import type { ComputedRef, Ref } from 'vue';
+import { i18n as realI18n } from '@/i18n.js';
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
 vi.mock('@/utility/hatagoes-home.js', () => ({ loadHatagoesPlanner: vi.fn(), loadHatagoesFlower: vi.fn(), loadHatagoesReading: vi.fn(), loadHatagoesIssues: vi.fn() }));
 vi.mock('@/utility/hatagoes-home-v3.js', () => ({ loadHatagoesDaily: vi.fn(), loadHatagoesJournalV3: vi.fn() }));
@@ -158,6 +159,7 @@ function fixture(options: { settings?: unknown; removeReadGuard?: boolean; embed
 		hataGoesHost: options.lookChosen === undefined ? null : { lookChosen: lookChosenRef },
 		isPlannerCollectionKey: () => false, defaultFlower: {}, HATASK_MEAL_TEMPLATE_KEY: 'meal-templates',
 		copy: {},
+		pageCopy: realI18n.ts._hata._hatask._page, pageCopyX: realI18n.tsx._hata._hatask._page,
 		i18n: { ts: { _hata: { _hatask: { _settings: {} } } } },
 		os: { popup },
 		closeFlowerDetail: vi.fn(), closeFlowerCollection: vi.fn(), closeEventDetail: vi.fn(), closeBlankCalendarActions: vi.fn(), hatakMascotActive: ref(true), stopMascotCardRotation: vi.fn(),

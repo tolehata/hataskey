@@ -9,26 +9,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="hatafeed-look-scope" :class="$style.desk" :data-compact="compact || undefined">
 	<div v-if="isStaff || canManage" :class="$style.top">
-		<div role="tablist" aria-label="絵文字の画面" :class="$style.group">
-			<button type="button" role="tab" class="hfl-press" :class="$style.screen" :aria-selected="!reviewing && !portaling" aria-label="自分の申請" title="自分の申請" @click="emit('view', 'own')"><HataFeedIcon name="user" :size="18" :stroke="2"/><HataTabLabel :on="!reviewing && !portaling" :gap="6">自分の申請</HataTabLabel></button>
-			<button v-if="isStaff" type="button" role="tab" class="hfl-press" :class="$style.screen" :aria-selected="reviewing" :aria-label="openTotal ? `審査（${openTotal}件）` : '審査'" title="審査" @click="emit('view', 'review')"><HataFeedIcon name="shield" :size="18" :stroke="2"/><HataTabLabel :on="reviewing" :gap="6">審査</HataTabLabel><span v-if="reviewing && openTotal" :class="$style.badge" aria-hidden="true">{{ openTotal }}</span><span v-else-if="openTotal" :class="$style.dot" aria-hidden="true"></span></button>
-			<button v-if="canManage" type="button" role="tab" class="hfl-press" :class="$style.screen" :aria-selected="portaling" aria-label="カスタム絵文字ポータル" title="カスタム絵文字ポータル" @click="emit('view', 'portal')"><HataFeedIcon name="grid" :size="17" :stroke="2"/><HataTabLabel :on="portaling" :gap="6">ポータル</HataTabLabel></button>
+		<div role="tablist" :aria-label="deskCopy.emojiScreens" :class="$style.group">
+			<button type="button" role="tab" class="hfl-press" :class="$style.screen" :aria-selected="!reviewing && !portaling" :aria-label="deskCopy.myRequests" :title="deskCopy.myRequests" @click="emit('view', 'own')"><HataFeedIcon name="user" :size="18" :stroke="2"/><HataTabLabel :on="!reviewing && !portaling" :gap="6">{{ deskCopy.myRequests }}</HataTabLabel></button>
+			<button v-if="isStaff" type="button" role="tab" class="hfl-press" :class="$style.screen" :aria-selected="reviewing" :aria-label="openTotal ? deskCopyX.reviewCount({ openTotal }) : deskCopy.review" :title="deskCopy.review" @click="emit('view', 'review')"><HataFeedIcon name="shield" :size="18" :stroke="2"/><HataTabLabel :on="reviewing" :gap="6">{{ deskCopy.review }}</HataTabLabel><span v-if="reviewing && openTotal" :class="$style.badge" aria-hidden="true">{{ openTotal }}</span><span v-else-if="openTotal" :class="$style.dot" aria-hidden="true"></span></button>
+			<button v-if="canManage" type="button" role="tab" class="hfl-press" :class="$style.screen" :aria-selected="portaling" :aria-label="deskCopy.customEmojiPortal" :title="deskCopy.customEmojiPortal" @click="emit('view', 'portal')"><HataFeedIcon name="grid" :size="17" :stroke="2"/><HataTabLabel :on="portaling" :gap="6">{{ deskCopy.portal }}</HataTabLabel></button>
 		</div>
 		<template v-if="reviewing">
-			<div role="tablist" aria-label="申請の種類" class="hfl-fade" :class="$style.group">
-				<button v-for="item in EMOJI_REVIEW_KINDS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.kind" :aria-selected="review.kind === item.id" :aria-label="item.id === 'log' ? item.label : `${item.label} ${countOf(item.id)}件`" :title="item.label" @click="review.setKind(item.id)"><HataFeedIcon :name="item.icon" :size="17" :stroke="2"/><HataTabLabel :on="review.kind === item.id" :gap="6">{{ item.label }}</HataTabLabel><span v-if="countOf(item.id)" :class="$style.count" aria-hidden="true">{{ countOf(item.id) }}</span></button>
+			<div role="tablist" :aria-label="deskCopy.requestType" class="hfl-fade" :class="$style.group">
+				<button v-for="item in EMOJI_REVIEW_KINDS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.kind" :aria-selected="review.kind === item.id" :aria-label="item.id === 'log' ? item.label : deskCopyX.tabCount({ label: item.label, p: countOf(item.id) })" :title="item.label" @click="review.setKind(item.id)"><HataFeedIcon :name="item.icon" :size="17" :stroke="2"/><HataTabLabel :on="review.kind === item.id" :gap="6">{{ item.label }}</HataTabLabel><span v-if="countOf(item.id)" :class="$style.count" aria-hidden="true">{{ countOf(item.id) }}</span></button>
 			</div>
 			<span :class="$style.grow"></span>
-			<button type="button" class="hfl-press hfl-fade" :class="$style.own" :aria-label="canManage ? '絵文字を追加' : '自分用に申請'" :title="canManage ? '絵文字を追加' : '自分用に申請'" @click="emit('request')"><HataFeedIcon name="emoji" :size="20" :stroke="1.9"/></button>
+			<button type="button" class="hfl-press hfl-fade" :class="$style.own" :aria-label="canManage ? deskCopy.addEmoji : deskCopy.requestYourself" :title="canManage ? deskCopy.addEmoji : deskCopy.requestYourself" @click="emit('request')"><HataFeedIcon name="emoji" :size="20" :stroke="1.9"/></button>
 		</template>
 		<template v-else-if="portaling">
-			<div role="tablist" aria-label="絵文字の種類" class="hfl-fade" :class="$style.group">
+			<div role="tablist" :aria-label="deskCopy.emojiType" class="hfl-fade" :class="$style.group">
 				<button v-for="item in PORTAL_TABS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.kind" :aria-selected="portal.source === item.id" :aria-label="item.label" :title="item.label" @click="setPortalSource(item.id)"><HataFeedIcon :name="item.icon" :size="17" :stroke="2"/><HataTabLabel :on="portal.source === item.id" :gap="6">{{ item.label }}</HataTabLabel><span v-if="portalCount(item.id) != null" :class="$style.count" aria-hidden="true">{{ portalCount(item.id) }}</span></button>
 			</div>
 			<span :class="$style.grow"></span>
-			<button type="button" class="hfl-press hfl-fade" :class="$style.own" aria-label="操作の記録" title="操作の記録" :aria-expanded="logOpen" @click="toggleLogs"><HataFeedIcon name="history" :size="19" :stroke="1.9"/></button>
-			<button type="button" class="hfl-press hfl-fade" :class="$style.own" aria-label="ZIP で書き出し" title="ZIP で書き出し" @click="portal.exportZip()"><HataFeedIcon name="download" :size="19" :stroke="1.9"/></button>
-			<button type="button" class="hfl-press hfl-fade hfp-pri" @click="emit('request')"><HataFeedIcon name="plus" :size="18" :stroke="2.4"/>絵文字を追加</button>
+			<button type="button" class="hfl-press hfl-fade" :class="$style.own" :aria-label="deskCopy.activityLog" :title="deskCopy.activityLog" :aria-expanded="logOpen" @click="toggleLogs"><HataFeedIcon name="history" :size="19" :stroke="1.9"/></button>
+			<button type="button" class="hfl-press hfl-fade" :class="$style.own" :aria-label="deskCopy.exportAsZip" :title="deskCopy.exportAsZip" @click="portal.exportZip()"><HataFeedIcon name="download" :size="19" :stroke="1.9"/></button>
+			<button type="button" class="hfl-press hfl-fade hfp-pri" @click="emit('request')"><HataFeedIcon name="plus" :size="18" :stroke="2.4"/>{{ deskCopy.addEmoji }}</button>
 		</template>
 	</div>
 
@@ -67,6 +67,9 @@ import { loadAllOwnEmojiRequests } from '@/utility/hatafeed-home-data.js';
 import { useHataFeedEmojiPortal } from '@/utility/use-hatafeed-emoji-portal.js';
 import { useHataFeedEmojiReviewLog } from '@/utility/use-hatafeed-emoji-review-log.js';
 import { useHataFeedEmojiReview } from '@/utility/use-hatafeed-emoji-review.js';
+import { i18n } from '@/i18n.js';
+const deskCopy = i18n.ts._hata._hatafeed._emojiDesk;
+const deskCopyX = i18n.tsx._hata._hatafeed._emojiDesk;
 
 const props = withDefaults(defineProps<{
 	isStaff: boolean;
@@ -99,7 +102,7 @@ const emit = defineEmits<{
 	portalChanged: [];
 }>();
 
-const PORTAL_TABS: readonly { id: 'local' | 'remote'; label: string; icon: HataFeedIconName }[] = [{ id: 'local', label: 'カスタム絵文字', icon: 'smile' }, { id: 'remote', label: 'リモート', icon: 'globe' }];
+const PORTAL_TABS: readonly { id: 'local' | 'remote'; label: string; icon: HataFeedIconName }[] = [{ id: 'local', label: deskCopy.customEmoji, icon: 'smile' }, { id: 'remote', label: deskCopy.remote, icon: 'globe' }];
 
 const own = ref<HataFeedEmojiRequest[]>([]);
 const ownReady = ref(false);

@@ -5,26 +5,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 開始〜終了 → 期間の候補・適用・解除 → 日付へ。値と動きは今の Hatady の期間（ページが持つ）をそのまま使う。
 -->
 <template>
-<form aria-label="記録の日付" :class="$style.form" @submit.prevent="emit('apply')">
-	<div role="group" aria-label="表示する期間" :class="$style.range">
-		<label :class="$style.label">開始<input type="date" aria-label="開始日" :class="$style.field" :value="since" @input="emit('update:since', ($event.target as HTMLInputElement).value)"></label>
+<form :aria-label="periodCopy.recordDates" :class="$style.form" @submit.prevent="emit('apply')">
+	<div role="group" :aria-label="periodCopy.periodShow" :class="$style.range">
+		<label :class="$style.label">{{ periodCopy.start }}<input type="date" :aria-label="periodCopy.startDate" :class="$style.field" :value="since" @input="emit('update:since', ($event.target as HTMLInputElement).value)"></label>
 		<span aria-hidden="true" :class="$style.tilde">〜</span>
-		<label :class="$style.label">終了<input type="date" aria-label="終了日" :class="$style.field" :value="until" @input="emit('update:until', ($event.target as HTMLInputElement).value)"></label>
+		<label :class="$style.label">{{ periodCopy.end }}<input type="date" :aria-label="periodCopy.endDate" :class="$style.field" :value="until" @input="emit('update:until', ($event.target as HTMLInputElement).value)"></label>
 	</div>
 	<p v-if="error" role="alert" :class="$style.error">{{ error }}</p>
 	<div :class="$style.row">
-		<select aria-label="期間の候補" :class="$style.field" @change="pickPreset"><option value="">期間を選ぶ</option><option value="month">今月</option><option value="lastMonth">先月</option><option value="30days">過去30日</option></select>
-		<button type="submit" class="hfl-press" :class="$style.apply">適用</button>
+		<select :aria-label="periodCopy.periodPresets" :class="$style.field" @change="pickPreset"><option value="">{{ periodCopy.choosePeriod }}</option><option value="month">{{ periodCopy.month }}</option><option value="lastMonth">{{ periodCopy.lastMonth }}</option><option value="30days">{{ periodCopy.last30Days }}</option></select>
+		<button type="submit" class="hfl-press" :class="$style.apply">{{ periodCopy.apply }}</button>
 		<button type="button" class="hfl-press" :class="$style.clear" :aria-label="clearLabel" :title="clearLabel" @click="emit('clear')"><HatadyIcon name="close" :size="16" :stroke="2"/></button>
 	</div>
-	<label :class="$style.jump"><HatadyIcon name="calendarSearch" :size="18"/><span>日付へ</span><input type="date" aria-label="日付へジャンプ" :class="$style.field" :value="jump" @input="emit('update:jump', ($event.target as HTMLInputElement).value)" @change="emit('jump')"></label>
+	<label :class="$style.jump"><HatadyIcon name="calendarSearch" :size="18"/><span>{{ periodCopy.goDate }}</span><input type="date" :aria-label="periodCopy.jumpDate" :class="$style.field" :value="jump" @input="emit('update:jump', ($event.target as HTMLInputElement).value)" @change="emit('jump')"></label>
 </form>
 </template>
 
 <script setup lang="ts">
 import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
+import { i18n } from '@/i18n.js';
+const periodCopy = i18n.ts._hata._hatady._periodForm;
 
-withDefaults(defineProps<{ since: string; until: string; jump: string; error?: string; clearLabel?: string }>(), { error: '', clearLabel: '期間を解除' });
+withDefaults(defineProps<{ since: string; until: string; jump: string; error?: string; clearLabel?: string }>(), { error: '', clearLabel: i18n.ts._hata._hatady._periodForm.clearPeriod });
 const emit = defineEmits<{
 	'update:since': [value: string];
 	'update:until': [value: string];

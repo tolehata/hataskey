@@ -10,6 +10,7 @@ import { HATAGOES_CATALOG, getHatagoesCatalogGroup } from '@/utility/hatagoes-ca
 import { defaultHataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import { hataShellAppsRank } from '@/utility/hata-shell.js';
 import { i18n } from '@/i18n.js';
+const sampleCopy = i18n.ts._hata._hatask._tutorialSamples;
 
 function pad(value: number): string { return String(value).padStart(2, '0'); }
 
@@ -41,23 +42,23 @@ export function htsHome(now: Date): HataskTutorialHomeSample {
 	return {
 		now,
 		events: [
-			{ id: 'walk', title: '朝のさんぽ', date: today, timeStart: '07:30', timeEnd: '08:00' },
-			{ id: 'dentist', title: '歯医者', date: today, timeStart: '14:00', timeEnd: '15:00' },
-			{ id: 'dinner', title: 'あおいと夕食', date: today, timeStart: '19:30', timeEnd: '21:00' },
-			{ id: 'library', title: '図書館の返却日', date: day(2), allDay: true },
-			{ id: 'meeting', title: '町内会の打ち合わせ', date: day(4), timeStart: '10:00', timeEnd: '11:00' },
+			{ id: 'walk', title: sampleCopy.morningWalk, date: today, timeStart: '07:30', timeEnd: '08:00' },
+			{ id: 'dentist', title: sampleCopy.dentist, date: today, timeStart: '14:00', timeEnd: '15:00' },
+			{ id: 'dinner', title: sampleCopy.dinnerWithAoi, date: today, timeStart: '19:30', timeEnd: '21:00' },
+			{ id: 'library', title: sampleCopy.libraryDue, date: day(2), allDay: true },
+			{ id: 'meeting', title: sampleCopy.neighborhoodMeeting, date: day(4), timeStart: '10:00', timeEnd: '11:00' },
 		],
 		todos: [
-			{ id: 't1', text: '年賀状の住所を確認する', done: true, due: today, folder: 'life', doneAt: `${today}T08:20:00` },
-			{ id: 't2', text: '冬用タイヤの予約', done: false, due: today, folder: 'life', priority: 'high' },
-			{ id: 't3', text: '企画書のたたき台', done: false, due: day(3), folder: 'work', subtasks: [{ done: true }, { done: false }, { done: false }] },
-			{ id: 't4', text: '図書館に本を返す', done: false, due: day(2), folder: 'life' },
+			{ id: 't1', text: sampleCopy.checkCardAddresses, done: true, due: today, folder: 'life', doneAt: `${today}T08:20:00` },
+			{ id: 't2', text: sampleCopy.winterTires, done: false, due: today, folder: 'life', priority: 'high' },
+			{ id: 't3', text: sampleCopy.proposalDraft, done: false, due: day(3), folder: 'work', subtasks: [{ done: true }, { done: false }, { done: false }] },
+			{ id: 't4', text: sampleCopy.returnBooks, done: false, due: day(2), folder: 'life' },
 		],
-		folders: [{ id: 'life', name: 'くらし', position: 0 }, { id: 'work', name: 'しごと', position: 1 }],
+		folders: [{ id: 'life', name: sampleCopy.life, position: 0 }, { id: 'work', name: sampleCopy.work, position: 1 }],
 		moods: [{ date: today, time: '08:10', level: 4 }, { date: day(-1), time: '21:40', level: 3 }, { date: day(-2), time: '12:20', level: 5 }],
-		meals: [{ date: today, slot: 'breakfast', note: 'おにぎりとみそ汁' }],
-		flower: { name: 'サザンカ', speciesId: undefined, emoji: '🌺', progress: 64, drops: 6, collected: 12, canWater: true } as HataskNewHomeFlower,
-		rsvps: [{ eventId: 'r1', title: '旗鯖オフ会・忘年会', dateLabel: '12/20 19:00', host: '@nagisa', myStatus: null }],
+		meals: [{ date: today, slot: 'breakfast', note: sampleCopy.breakfastNote }],
+		flower: { name: sampleCopy.sasanqua, speciesId: undefined, emoji: '🌺', progress: 64, drops: 6, collected: 12, canWater: true } as HataskNewHomeFlower,
+		rsvps: [{ eventId: 'r1', title: sampleCopy.meetup, dateLabel: '12/20 19:00', host: '@nagisa', myStatus: null }],
 		counts: { calendar: 3, todo: 3, meal: 1, feedback: 0 },
 		tools: ['hatady', 'analyze', 'studio', 'earthquake', 'whatsnew'],
 	};
@@ -82,7 +83,7 @@ export function htsTodoItems(sample: HataskTutorialHomeSample): HataskTodoItem[]
 	const today = htsDateKey(sample.now);
 	return sample.todos.map((todo, index) => ({
 		id: todo.id, text: todo.text, done: todo.done, due: todo.due, time: todo.time,
-		dueLabel: todo.due ? (todo.due === today ? '今日' : formatter.format(new Date(`${todo.due}T12:00:00`))) : undefined,
+		dueLabel: todo.due ? (todo.due === today ? sampleCopy.today : formatter.format(new Date(`${todo.due}T12:00:00`))) : undefined,
 		folder: todo.folder, folderLabel: folder(todo.folder)?.name,
 		priority: (todo.priority ?? 'none') as HataskTodoItem['priority'],
 		recurrenceLabel: i18n.ts._hata._hatask._planner.recurrenceNone,
@@ -99,7 +100,7 @@ export function htsTodoLabels(): HataskTodoLabels {
 	return {
 		todo: plannerCopy.todo, viewSelector: plannerCopy.organizeTodo,
 		views: { today: plannerCopy.todoToday, upcoming: plannerCopy.todoUpcoming, overdue: plannerCopy.todoOverdue, priority: plannerCopy.todoPriority, all: plannerCopy.todoAll, completed: plannerCopy.todoCompleted, templates: plannerCopy.todoTemplates },
-		search: plannerCopy.search, searchPlaceholder: 'ToDoを検索', addTask: plannerCopy.add, filters: plannerCopy.filter, loading: plannerCopy.loading, empty: copy.noTasks,
+		search: plannerCopy.search, searchPlaceholder: sampleCopy.searchTodos, addTask: plannerCopy.add, filters: plannerCopy.filter, loading: plannerCopy.loading, empty: copy.noTasks,
 		readOnly: plannerCopy.readOnly,
 		priorities: { none: plannerCopy.priorityNone, low: plannerCopy.priorityLow, medium: plannerCopy.priorityMedium, high: plannerCopy.priorityHigh },
 		completeTask: title => plannerCopyx.completeTaskLabel({ title }), reopenTask: title => plannerCopyx.reopenTaskLabel({ title }), editTask: title => plannerCopyx.editTaskLabel({ title }),
@@ -176,7 +177,7 @@ export function htsCalendarLabels(): HataskCalendarLabels {
 
 export function htsMoodEntries(now: Date): HataskJournalEntry[] {
 	const rows: [number, string, number, string?][] = [
-		[0, '08:10', 4, 'よく眠れた'], [-1, '21:40', 3], [-1, '12:30', 4], [-2, '22:05', 5, '友だちと話せた'], [-2, '12:20', 4],
+		[0, '08:10', 4, sampleCopy.sleptWell], [-1, '21:40', 3], [-1, '12:30', 4], [-2, '22:05', 5, sampleCopy.talkedWithFriends], [-2, '12:20', 4],
 		[-3, '09:00', 2], [-4, '18:30', 4], [-5, '07:55', 3], [-6, '20:15', 5],
 	];
 	return rows.map(([offset, time, level, note], index) => ({ id: `mood-${index}`, date: htsDateKey(shift(now, offset)), time, level, note: note ?? '' }));

@@ -15,6 +15,9 @@ import { emojiTypeLabel, fixEmojiName, importEmojis, loadLocalEmojis, openEmojiZ
 import { customEmojisMap } from '@/custom-emojis.js';
 import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
+import { i18n } from '@/i18n.js';
+const importDataCopy = i18n.ts._hata._hatafeed._importData;
+const importDataCopyX = i18n.tsx._hata._hatafeed._importData;
 
 export type ImportAct = 'add' | 'over' | 'skip';
 export type ImportValues = { category: string; tags: string; license: string; isSensitive: boolean; localOnly: boolean; roles: PortalRole[] };
@@ -51,17 +54,17 @@ export type ImportScope = 'shown' | 'empty' | 'picked';
 export type ImportState = 'wait' | 'run' | 'done' | 'fail';
 
 export const IMPORT_FILTERS: readonly { id: ImportFilter; label: string; icon: HataFeedIconName }[] = [
-	{ id: 'all', label: 'すべて', icon: 'list' }, { id: 'new', label: '新規', icon: 'sparkle' }, { id: 'dup', label: '同じ名前', icon: 'copy' },
-	{ id: 'bad', label: '直すところ', icon: 'alertCircle' }, { id: 'nolic', label: '出典なし', icon: 'license' }, { id: 'skip', label: '取り込まない', icon: 'ban' },
+	{ id: 'all', label: importDataCopy.all, icon: 'list' }, { id: 'new', label: importDataCopy.new, icon: 'sparkle' }, { id: 'dup', label: importDataCopy.sameName, icon: 'copy' },
+	{ id: 'bad', label: importDataCopy.toFix, icon: 'alertCircle' }, { id: 'nolic', label: importDataCopy.noSource, icon: 'license' }, { id: 'skip', label: importDataCopy.notImported, icon: 'ban' },
 ];
 export const IMPORT_COLUMNS: Record<ImportColumn, { label: string; icon: HataFeedIconName }> = {
-	category: { label: 'カテゴリ', icon: 'folder' }, tags: { label: 'タグ', icon: 'tag' }, license: { label: '出典', icon: 'license' }, sensitive: { label: 'センシティブ', icon: 'eyeOff' }, local: { label: 'サーバーのみ', icon: 'homeSmall' },
+	category: { label: importDataCopy.category, icon: 'folder' }, tags: { label: importDataCopy.tags, icon: 'tag' }, license: { label: importDataCopy.source, icon: 'license' }, sensitive: { label: importDataCopy.sensitive, icon: 'eyeOff' }, local: { label: importDataCopy.serverOnly, icon: 'homeSmall' },
 };
 
 /** 1回に送る数。多いと、途中の様子が分からない */
 const CHUNK = 3;
 
-export const IMPORT_FIELDS: Record<ImportField, string> = { category: 'カテゴリ', tags: 'タグ', license: '出典', isSensitive: 'センシティブ', localOnly: 'サーバーのみ', roles: 'ロール' };
+export const IMPORT_FIELDS: Record<ImportField, string> = { category: importDataCopy.category, tags: importDataCopy.tags, license: importDataCopy.source, isSensitive: importDataCopy.sensitive, localOnly: importDataCopy.serverOnly, roles: importDataCopy.roles };
 const FIELDS = Object.keys(IMPORT_FIELDS) as ImportField[];
 
 const existing = (name: string): boolean => customEmojisMap.has(name);
@@ -81,7 +84,7 @@ export function zipRows(zip: PortalZip): ImportRow[] {
 		// meta.json には、オン・オフも書かれている（オフと書いてあれば、オフにする）
 		const given = FIELDS.filter(field => field !== 'roles' && (hasValue(values[field]) || (entry.hasMeta && (field === 'isSensitive' || field === 'localOnly'))));
 		return {
-			...baseRow(`zip-${index}`, entry.name, values, given), zipPath: entry.path, fileName: entry.fileName, folder: entry.folder, image: usable, url: entry.preview, typeLabel: entry.tooLarge ? '大きすぎます' : emojiTypeLabel(entry.type), size: entry.size, width: entry.width, height: entry.height,
+			...baseRow(`zip-${index}`, entry.name, values, given), zipPath: entry.path, fileName: entry.fileName, folder: entry.folder, image: usable, url: entry.preview, typeLabel: entry.tooLarge ? importDataCopy.tooLarge : emojiTypeLabel(entry.type), size: entry.size, width: entry.width, height: entry.height,
 			metaCategory: entry.category ?? '',
 			...(usable ? {} : { act: 'skip' as const }),
 		};
@@ -136,7 +139,7 @@ export function useHataFeedEmojiImport(options: { onImported: (remote: Record<st
 			zip.value = result;
 		} catch (failure) {
 			if (request !== zipGeneration) return;
-			zipError.value = (failure as { code?: string } | null)?.code === 'ZIP_TOO_BIG' ? 'ZIP が大きすぎます' : portalErrorText(failure, 'ZIP を読めませんでした');
+			zipError.value = (failure as { code?: string } | null)?.code === 'ZIP_TOO_BIG' ? importDataCopy.zipTooBig : portalErrorText(failure, importDataCopy.invalidZip);
 			zipName.value = '';
 			zipFile = null;
 			zipDriveId = null;
@@ -212,9 +215,9 @@ export function useHataFeedEmojiImport(options: { onImported: (remote: Record<st
 
 	function openTable(): void { if (zip.value) start(applyFolder(zipRows(zip.value)), 'zip', zipName.value); }
 
-	function openRemote(emojis: readonly PortalRemoteEmoji[], categories: readonly string[]): void { start(remoteImportRows(emojis, categories), 'remote', `リモート ${emojis.length}件`); }
+	function openRemote(emojis: readonly PortalRemoteEmoji[], categories: readonly string[]): void { start(remoteImportRows(emojis, categories), 'remote', importDataCopyX.remoteLabel({ emojisCount: emojis.length })); }
 
-	function openFiles(files: readonly Misskey.entities.DriveFile[]): void { start(fileImportRows(files), 'files', `画像 ${files.length}枚`); }
+	function openFiles(files: readonly Misskey.entities.DriveFile[]): void { start(fileImportRows(files), 'files', importDataCopyX.filesLabel({ filesCount: files.length })); }
 
 	function closeTable(): void { open.value = false; }
 
@@ -259,7 +262,7 @@ export function useHataFeedEmojiImport(options: { onImported: (remote: Record<st
 			// 今の値が分からないまま上書きすると消してしまうので、取り込まないに戻す
 			if (!rows.value.some(row => row.act === 'over')) return;
 			rows.value = rows.value.map(row => row.act === 'over' ? compose({ ...row, act: 'skip' }) : row);
-			hataFeedNotify('今の絵文字を読み込めませんでした。もう一度「上書きする」を選んでください');
+			hataFeedNotify(importDataCopy.loadCurrentFailed);
 		}
 	}
 
@@ -278,13 +281,13 @@ export function useHataFeedEmojiImport(options: { onImported: (remote: Record<st
 	const nameCounts = computed(() => countNames(rows.value));
 
 	function infoOf(row: ImportRow, taken: ReadonlyMap<string, number> = nameCounts.value): ImportInfo {
-		if (!row.image) return { kind: 'off', label: row.typeLabel === '大きすぎます' ? '大きすぎます' : '画像ではない', tone: 'off', message: '' };
-		if (row.act === 'skip') return { kind: 'skip', label: '取り込まない', tone: 'off', message: '' };
+		if (!row.image) return { kind: 'off', label: row.typeLabel === importDataCopy.tooLarge ? importDataCopy.tooLarge : importDataCopy.notImage, tone: 'off', message: '' };
+		if (row.act === 'skip') return { kind: 'skip', label: importDataCopy.notImported, tone: 'off', message: '' };
 		const bad = portalNameError(row.name, false);
-		if (bad) return { kind: 'bad', label: '名前を直す', tone: 'bad', message: '半角の英数字と _ だけ使えます' };
-		if ((taken.get(row.name) ?? 0) > 1) return { kind: 'bad', label: '名前の重なり', tone: 'bad', message: '同じ名前がもう1つあります' };
-		if (existing(row.name)) return row.act === 'over' ? { kind: 'over', label: '上書き', tone: 'line', message: '' } : { kind: 'bad', label: '名前の重なり', tone: 'bad', message: '同じ名前の絵文字があります' };
-		return { kind: 'new', label: '新規', tone: 'accent', message: '' };
+		if (bad) return { kind: 'bad', label: importDataCopy.fixName, tone: 'bad', message: importDataCopy.nameRule };
+		if ((taken.get(row.name) ?? 0) > 1) return { kind: 'bad', label: importDataCopy.duplicateName, tone: 'bad', message: importDataCopy.duplicateInImport };
+		if (existing(row.name)) return row.act === 'over' ? { kind: 'over', label: importDataCopy.overwrite, tone: 'line', message: '' } : { kind: 'bad', label: importDataCopy.duplicateName, tone: 'bad', message: importDataCopy.nameTaken };
+		return { kind: 'new', label: importDataCopy.new, tone: 'accent', message: '' };
 	}
 
 	function isDup(row: ImportRow): boolean { return row.image && existing(row.name); }
@@ -363,7 +366,7 @@ export function useHataFeedEmojiImport(options: { onImported: (remote: Record<st
 			if (column === 'local') return { localOnly: value.on === true };
 			return { tags: (value.mode === 'set' ? words : [...new Set([...splitTags(row.tags), ...words])]).join(' ') };
 		});
-		hataFeedNotify(`${target.length}件の${IMPORT_COLUMNS[column].label}をまとめて設定しました`);
+		hataFeedNotify(importDataCopyX.bulkSet({ targetCount: target.length, p: IMPORT_COLUMNS[column].label }));
 	}
 
 	// ---- 取り込む
@@ -411,7 +414,7 @@ export function useHataFeedEmojiImport(options: { onImported: (remote: Record<st
 			for (const row of chunk) {
 				const result = results.find(item => item.key === row.key);
 				next[row.key] = result?.ok ? 'done' : 'fail';
-				if (!result?.ok) notes[row.key] = portalErrorText(result?.error ?? null, '追加できませんでした');
+				if (!result?.ok) notes[row.key] = portalErrorText(result?.error ?? null, importDataCopy.couldNotAdd);
 			}
 			states.value = next;
 			errors.value = notes;

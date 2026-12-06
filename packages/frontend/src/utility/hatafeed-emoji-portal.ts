@@ -10,6 +10,9 @@ import type * as Misskey from 'cherrypick-js';
 import type { HataFeedIconName } from '@/utility/hatafeed-icons.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+const portalDataCopy = i18n.ts._hata._hatafeed._portalData;
+const portalDataCopyX = i18n.tsx._hata._hatafeed._portalData;
 
 /** ポータルの住所（シェルの中の HataFeed の絵文字タブ） */
 export const HATAFEED_PORTAL_PATH = '/hatafeed?tab=emoji&portal=1';
@@ -62,9 +65,9 @@ export function portalChanges(emoji: PortalEmoji, values: PortalValues): Record<
 
 /** 名前の誤り。空文字は誤りなし */
 export function portalNameError(name: string, taken: boolean): string {
-	if (!PORTAL_NAME.test(name)) return '使えるのは半角の英数字と _ です';
-	if (name.length > 128) return '名前が長すぎます';
-	return taken ? '同じ名前の絵文字があります' : '';
+	if (!PORTAL_NAME.test(name)) return portalDataCopy.nameInvalid;
+	if (name.length > 128) return portalDataCopy.nameTooLong;
+	return taken ? portalDataCopy.nameTaken : '';
 }
 
 /** 使える名前に直す（使えない文字は _ に。重なるときは番号を付ける） */
@@ -84,7 +87,7 @@ export function remoteEmojiName(emoji: { name: string; host: string | null }, ta
 /** リモートから追加するときの、はじめの出典 */
 export function remoteLicense(emoji: { license: string | null; host: string | null }): string {
 	const license = emoji.license?.trim() ?? '';
-	return license === '' ? '' : emoji.host ? `${license}（${emoji.host} より）` : license;
+	return license === '' ? '' : emoji.host ? portalDataCopyX.licenseFrom({ license, host: emoji.host }) : license;
 }
 
 // ---- 一覧のしぼり込み
@@ -94,16 +97,16 @@ export type PortalSort = 'new' | 'updated' | 'name' | 'cat' | 'lic';
 export type PortalWhen = '*' | 'week' | 'month' | 'old';
 
 export const PORTAL_FLAGS: readonly { id: PortalFlag; label: string; icon: HataFeedIconName }[] = [
-	{ id: 'nolic', label: '出典なし', icon: 'license' },
-	{ id: 'sens', label: 'センシティブ', icon: 'eyeOff' },
-	{ id: 'loc', label: 'このサーバーのみ', icon: 'homeSmall' },
-	{ id: 'role', label: 'ロール限定', icon: 'lock' },
+	{ id: 'nolic', label: portalDataCopy.noSource, icon: 'license' },
+	{ id: 'sens', label: portalDataCopy.sensitive, icon: 'eyeOff' },
+	{ id: 'loc', label: portalDataCopy.serverOnly, icon: 'homeSmall' },
+	{ id: 'role', label: portalDataCopy.roleLimited, icon: 'lock' },
 ];
 export const PORTAL_SORTS: readonly { id: PortalSort; label: string }[] = [
-	{ id: 'new', label: '追加が新しい順' }, { id: 'updated', label: '更新が新しい順' }, { id: 'name', label: '名前順' }, { id: 'cat', label: 'カテゴリ順' }, { id: 'lic', label: '出典順' },
+	{ id: 'new', label: portalDataCopy.sortNew }, { id: 'updated', label: portalDataCopy.sortUpdated }, { id: 'name', label: portalDataCopy.sortName }, { id: 'cat', label: portalDataCopy.sortCategory }, { id: 'lic', label: portalDataCopy.sortLicense },
 ];
 export const PORTAL_WHENS: readonly { id: PortalWhen; label: string }[] = [
-	{ id: '*', label: 'すべて' }, { id: 'week', label: 'この1週間' }, { id: 'month', label: 'この1か月' }, { id: 'old', label: 'それより前' },
+	{ id: '*', label: portalDataCopy.all }, { id: 'week', label: portalDataCopy.pastWeek }, { id: 'month', label: portalDataCopy.pastMonth }, { id: 'old', label: portalDataCopy.older },
 ];
 
 export function hasPortalFlag(emoji: PortalEmoji, flag: PortalFlag): boolean {
@@ -116,7 +119,7 @@ export function hasPortalFlag(emoji: PortalEmoji, flag: PortalFlag): boolean {
 /** 「PNG」「GIF」など */
 export function emojiTypeLabel(type: string | null): string {
 	const name = (type ?? '').split('/').pop() ?? '';
-	if (name === '') return '不明';
+	if (name === '') return portalDataCopy.unknown;
 	if (name === 'jpeg') return 'JPEG';
 	if (name === 'webp') return 'WebP';
 	return name === 'x-icon' ? 'ICO' : name.toUpperCase();
@@ -222,27 +225,27 @@ export async function importEmojis(token: string | null, items: PortalImportItem
 }
 
 const ERRORS: Record<string, string> = {
-	DUPLICATE_NAME: '同じ名前の絵文字があります',
-	SAME_NAME_EMOJI_EXISTS: '同じ名前の絵文字があります',
-	UNSUPPORTED_FILE_TYPE: '使えない形式の画像です',
-	TOO_LARGE: '画像が大きすぎます',
-	NOT_FOUND: '画像が見つかりません',
-	NO_SUCH_FILE: '画像が見つかりません',
-	NO_SUCH_EMOJI: 'この絵文字はもうありません',
-	DOWNLOAD_FAILED: '画像を取得できませんでした',
-	INVALID_ZIP: 'ZIP を読めませんでした',
-	TOO_MANY_ENTRIES: 'ZIP の中身が多すぎます（500件まで）',
-	NO_IMAGE: 'ZIP に画像がありません',
-	ZIP_EXPIRED: 'ZIP をもう一度選んでください',
-	ROLE_PERMISSION_DENIED: 'カスタム絵文字の管理の権限がありません',
-	RATE_LIMIT_EXCEEDED: '時間をおいて、もう一度試してください',
+	DUPLICATE_NAME: portalDataCopy.nameTaken,
+	SAME_NAME_EMOJI_EXISTS: portalDataCopy.nameTaken,
+	UNSUPPORTED_FILE_TYPE: portalDataCopy.unsupportedType,
+	TOO_LARGE: portalDataCopy.tooLarge,
+	NOT_FOUND: portalDataCopy.notFound,
+	NO_SUCH_FILE: portalDataCopy.notFound,
+	NO_SUCH_EMOJI: portalDataCopy.noSuchEmoji,
+	DOWNLOAD_FAILED: portalDataCopy.downloadFailed,
+	INVALID_ZIP: portalDataCopy.invalidZip,
+	TOO_MANY_ENTRIES: portalDataCopy.tooManyEntries,
+	NO_IMAGE: portalDataCopy.noImage,
+	ZIP_EXPIRED: portalDataCopy.zipExpired,
+	ROLE_PERMISSION_DENIED: portalDataCopy.permissionDenied,
+	RATE_LIMIT_EXCEEDED: portalDataCopy.rateLimited,
 };
 
 /** 1件ずつの結果の誤り（サーバーの誤りと同じ形にする） */
 export function portalFailure(code: string | null): Error { return Object.assign(new Error(code ?? 'FAILED'), { code }); }
 
 /** サーバーの誤りを、画面の言葉に */
-export function portalErrorText(failure: unknown, fallback = 'うまくいきませんでした'): string {
+export function portalErrorText(failure: unknown, fallback = portalDataCopy.failed): string {
 	const code = typeof failure === 'string' ? failure : (failure as { code?: string } | null)?.code;
 	return (code != null && ERRORS[code]) || fallback;
 }

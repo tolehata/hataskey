@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <PageWithHeader :tabs="headerTabs">
 	<div class="_spacer" style="--MI_SPACER-w: 700px; --MI_SPACER-min: 16px; --MI_SPACER-max: 32px;">
-		<SearchMarker path="/admin/support" label="支援管理" :keywords="['Hatask', '支援情報', '支援者', '特典']" icon="ti ti-heart-handshake">
+		<SearchMarker path="/admin/support" :label="i18n.ts._hata._admin._support.title" :keywords="['Hatask', '支援情報', '支援者', '特典']" icon="ti ti-heart-handshake">
 			<MkLoading v-if="loading"/>
 			<div v-else-if="!draft" class="_gaps_m">
 				<p role="alert">{{ copy.loadFailed }}</p>
@@ -71,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<p :class="$style.description">{{ copy.benefitsCaption }}</p>
 					<MkFolder v-for="benefit in draft.benefits" :key="benefit.key" :canPage="false" :data-support-benefit="benefit.key">
 						<template #icon><i class="ti" :class="`ti-${supportPolicyDefinition(benefit.key)?.icon ?? 'sparkles'}`" aria-hidden="true"></i></template>
-						<template #label>{{ benefit.title || supportPolicyDefinition(benefit.key)?.name }}</template>
+						<template #label>{{ benefitLabel(benefit) }}</template>
 						<template #suffix>{{ benefit.visible ? copy.visible : copy.hidden }}</template>
 						<div class="_gaps_m">
 							<MkSwitch v-model="benefit.visible" data-benefit-field="visible">
@@ -132,7 +132,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<MkUserName :user="user" :nowrap="false"/>
 								<span :class="$style.username">@{{ user.username }}</span>
 							</div>
-							<MkButton small :wait="removingUserId === user.id" :disabled="addingUser || removingUserId !== null" :aria-label="`${user.name || user.username}${copy.removeUserLabel}`" data-remove-supporter @click="removeSupporter(user)">{{ copy.removeSupporter }}</MkButton>
+							<MkButton small :wait="removingUserId === user.id" :disabled="addingUser || removingUserId !== null" :aria-label="copyX.removeUserLabel({ name: user.name || user.username })" data-remove-supporter @click="removeSupporter(user)">{{ copy.removeSupporter }}</MkButton>
 						</div>
 					</div>
 					<p v-else-if="!usersLoading && !usersError" :class="$style.caption">{{ query ? copy.noMatchingUsers : copy.noSupporters }}</p>
@@ -153,18 +153,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<i class="ti ti-heart-handshake" :class="$style.bannerIcon" aria-hidden="true"></i>
 							<div :class="$style.bannerCopy">
 								<h4 :class="$style.bannerTitle" data-preview-title>
-									<template v-if="draft.bannerTitle === 'ご支援ありがとうございます！'">ご支援<br>ありがとうございます！</template>
+									<template v-if="draft.bannerTitle === SUPPORT_DEFAULT_BANNER_TITLE">{{ supportCopy.defaultBannerFirst }}<br>{{ supportCopy.defaultBannerSecond }}</template>
 									<template v-else>{{ draft.bannerTitle }}</template>
 								</h4>
-								<p :class="$style.bannerMessage" data-preview-message>{{ draft.bannerMessage }}</p>
+								<p :class="$style.bannerMessage" data-preview-message>{{ supportBannerMessage(draft.bannerMessage) }}</p>
 							</div>
 						</div>
 						<p v-else :class="$style.caption">{{ copy.bannerHidden }}</p>
 						<dl :class="$style.summary">
 							<dt>{{ copy.information }}</dt><dd data-preview-enabled>{{ draft.enabled ? copy.on : copy.off }}</dd>
 							<dt>{{ copy.destination }}</dt><dd data-preview-url>{{ draft.url.trim() ? copy.configured : copy.notConfigured }}</dd>
-							<dt>{{ copy.visibleBenefits }}</dt><dd data-preview-benefits>{{ draft.benefits.filter(benefit => benefit.visible).length }}{{ copy.items }}</dd>
-							<dt>{{ query.trim() ? copy.matchingSupporters : copy.supporterCount }}</dt><dd data-preview-supporters>{{ usersLoading ? copy.loading : usersError ? copy.notLoaded : `${totalUsers}${copy.people}` }}</dd>
+							<dt>{{ copy.visibleBenefits }}</dt><dd data-preview-benefits>{{ copyX.itemCount({ n: draft.benefits.filter(benefit => benefit.visible).length }) }}</dd>
+							<dt>{{ query.trim() ? copy.matchingSupporters : copy.supporterCount }}</dt><dd data-preview-supporters>{{ usersLoading ? copy.loading : usersError ? copy.notLoaded : copyX.peopleCount({ n: totalUsers }) }}</dd>
 							<dt>{{ copy.automaticRoles }}</dt><dd>{{ copy.never }}</dd>
 						</dl>
 						<MkButton link to="/hatask?tab=support" data-open-saved-support>{{ copy.openSaved }}</MkButton>
@@ -199,43 +199,21 @@ import MkSelect from '@/components/MkSelect.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import * as os from '@/os.js';
+import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
-import { SUPPORT_POLICIES, formatSupportSnapshot, supportHttpsUrl, supportPolicyDefinition, supportSnapshotCondition } from '@/utility/hatask-support.js';
+import { SUPPORT_DEFAULT_BANNER_TITLE, SUPPORT_POLICIES, formatSupportSnapshot, supportBannerMessage, supportHttpsUrl, supportPolicyDefinition, supportPolicyDisplay, supportSnapshotCondition } from '@/utility/hatask-support.js';
 
 type SupportAdminResponse = Misskey.Endpoints['admin/hatask/support/show']['res'];
 type SupportSettings = SupportAdminResponse['settings'];
 type Benefit = SupportSettings['benefits'][number];
 type Supporter = Misskey.Endpoints['admin/hatask/support/supporters']['res']['users'][number];
 
-const copy = {
-	title: '支援管理', information: '支援情報', description: 'Hataskの支援情報タブに表示する内容と、支援者を管理します',
-	homeColumnNote: 'ホームの「Server Support」の欄（ホームに出すか・コミュニティのリンク・支援状況・支援特典ボタン）は、ここではなくコントロールパネルの「Apps のカルーセル」で設定します。支援中と出す相手は、ここで登録した支援者です。',
-	homeColumnLink: 'Apps のカルーセルを開く',
-	enabled: '支援情報を表示する', enabledCaption: 'OFFの間も設定・支援者の登録は保持されます。\n変更は保存後に反映されます',
-	navButtonVisible: 'Hatask上部ナビに支援情報を表示',
-	destination: '支援先', platform: '支援先の名前', url: '支援のURL', urlCaption: 'HTTPSのURLを指定します。\n空欄の場合は、支援情報が未設定の案内だけを表示します',
-	manageUrl: '停止・変更の案内URL', manageUrlCaption: '未設定の場合は、支援のURLを案内します', intro: '支援の説明', lineBreakCaption: '改行もそのまま表示します',
-	banner: '感謝のバナー', bannerVisible: '感謝のバナーを表示する', bannerTitle: 'バナーの見出し', bannerMessage: '感謝のメッセージ',
-	benefits: '案内する特典', benefitsCaption: '項目ごとに表示・非表示、名前、説明、参照するロールを指定できます。\nロールを付与する操作ではありません',
-	visible: '表示', hidden: '非表示', benefitVisible: 'この特典を案内に表示する', showBaseline: '支援なしの利用内容も表示する',
-	benefitTitle: '表示名', benefitDescription: '説明文', role: '説明に使う参照ロール', selectRole: '参照ロールを選択してください', missingRole: '参照できないロール（選び直してください）',
-	offered: '支援特典（参照ロール）', baseline: '支援なし（サーバー標準）', policyCaption: '設定値そのものは既存のロール管理で変更します',
-	loading: '読み込み中…', previewFailed: '参照ロールの設定を読み込めませんでした', loadFailed: '支援情報の設定を読み込めませんでした', retry: '再試行',
-	supporters: '支援者の登録', supportersCaption: '支援を確認したローカルユーザーを登録します。\n登録した全員が支援者一覧に掲載されます。ロールの付与・解除は行いません',
-	addSupporter: 'ローカルユーザーを追加', removeSupporter: '登録を外す', removeUserLabel: 'さんの支援者登録を外す', search: '登録したユーザーを検索',
-	matchingUsers: '該当する支援者', noSupporters: '登録された支援者はいません', noMatchingUsers: '該当する支援者はいません', usersFailed: '支援者一覧を読み込めませんでした', loadMore: 'もっと読み込む',
-	localOnly: 'このサーバーのローカルユーザーだけを登録できます', alreadyRegistered: 'このユーザーは登録済みです', registered: '支援者に登録しました。ロール・利用権限は変更していません',
-	registerFailed: '登録できませんでした。ユーザーの状態を確認して、もう一度お試しください', removeFailed: '登録を外せませんでした。もう一度お試しください',
-	removeTitle: '支援者の登録を外しますか？', removeCaption: '支払いの停止や、ロール・利用権限の変更は行いません', removed: '支援者の登録を外しました。支払い・ロール・利用権限は変更していません',
-	save: '保存', unsaved: '未保存の変更があります', saved: '設定を保存しました', savedWithChanges: '設定を保存しました。その後の変更は未保存です',
-	saveFailed: '保存できませんでした。入力内容は保持しています。もう一度お試しください', invalidUrl: '支援先と停止・変更のURLには、認証情報を含まないHTTPSのURLを指定してください',
-	emptyBanner: '感謝のバナーを表示する場合は、見出しを入力してください',
-	preview: 'Hataskでの表示プレビュー', previewCaption: '編集中の内容の見本です。\n配色は本体のテーマに従います', bannerHidden: '感謝のバナーは非表示になります',
-	unconfigured: 'このサーバーでは支援情報がありません。\nまた、後ほどご確認ください',
-	on: '有効', off: '無効', configured: '設定あり', notConfigured: '設定なし', visibleBenefits: '表示する特典', items: '件', supporterCount: '掲載する支援者',
-	matchingSupporters: '検索に一致した支援者', people: '人', notLoaded: '未取得', automaticRoles: 'ロールの自動変更', never: 'しません', openSaved: '保存済みの支援情報を開く',
-};
+const copy = i18n.ts._hata._admin._support;
+const supportCopy = i18n.ts._hata._hatask._support;
+// 特典の見出し。サーバーの既定の名前（日本語）のままなら表示する言語の名前にし、運営が付けた名前はそのまま出す。
+const benefitLabel = (benefit: Benefit): string => supportPolicyDisplay(benefit.key, benefit.title || (supportPolicyDefinition(benefit.key)?.name ?? ''), '').title;
+const copyX = i18n.tsx._hata._admin._support;
 
 const headerTabs = computed(() => []);
 const draft = ref<SupportSettings | null>(null);
@@ -443,7 +421,7 @@ async function addSupporter() {
 
 async function removeSupporter(user: Supporter) {
 	if (addingUser.value || removingUserId.value !== null || disposed) return;
-	const { canceled } = await os.confirm({ type: 'warning', title: copy.removeTitle, text: `${user.name || user.username}${copy.removeUserLabel}\n${copy.removeCaption}`, okText: copy.removeSupporter });
+	const { canceled } = await os.confirm({ type: 'warning', title: copy.removeTitle, text: `${copyX.removeUserLabel({ name: user.name || user.username })}\n${copy.removeCaption}`, okText: copy.removeSupporter });
 	if (canceled || disposed) return;
 	mutationError.value = '';
 	mutationNotice.value = '';

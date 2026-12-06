@@ -4,7 +4,7 @@
 	<section ref="root" :class="$style.timeline" :data-variant="variant">
 		<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUIS* / UI*): Hataskey UI S・UI では絞り込みを上のナビの2段目（HatadyTimelineFilterBar）に出すので、ここには出さない -->
 		<div v-if="!filter" :class="$style.filters">
-			<div :class="$style.scopes" role="group" aria-label="表示範囲">
+			<div :class="$style.scopes" role="group" :aria-label="tlListCopy.scope">
 				<button v-for="option in scopes" :key="option.value" type="button" :aria-pressed="scope === option.value" @click="selectScope(option.value)">{{ option.label }}</button>
 			</div>
 			<div ref="kindAnchor" :class="$style.kindAnchor">
@@ -17,7 +17,7 @@
 			</Teleport>
 		</div>
 		<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUIS* / UI*): 選んだ期間は一覧の上に札で出し、× で外せる -->
-		<div v-if="filter && period.preset !== 'all'" :class="$style.periodRow"><span :class="$style.periodChip"><i class="ti ti-calendar" aria-hidden="true"></i>{{ hatadyTimelinePeriodLabel(period) }}<button type="button" aria-label="期間を解除" title="期間を解除" @click="clearPeriod"><i class="ti ti-x" aria-hidden="true"></i></button></span></div>
+		<div v-if="filter && period.preset !== 'all'" :class="$style.periodRow"><span :class="$style.periodChip"><i class="ti ti-calendar" aria-hidden="true"></i>{{ hatadyTimelinePeriodLabel(period) }}<button type="button" :aria-label="tlListCopy.clearPeriod" :title="tlListCopy.clearPeriod" @click="clearPeriod"><i class="ti ti-x" aria-hidden="true"></i></button></span></div>
 		<MkLoading v-if="loading && activities.length === 0"/>
 		<MkError v-else-if="error && activities.length === 0" @retry="reloadTimeline"/>
 		<template v-else>
@@ -27,7 +27,7 @@
 			<div v-else ref="cardsEl" class="hatafeed-look-scope" :class="$style.cards" :data-switching="switching || undefined" :aria-busy="switching || undefined">
 				<HatadyLookActivityCard v-for="activity in activities" :key="hatadyTimelineKey(activity)" :activity="activity" :tag="variant === 'ui' ? 'div' : 'article'" :showAuthor="scope !== 'mine'" :showKindChip="scope !== 'mine'" @openLog="actions.openConversation" @openSession="actions.openSession" @openBook="actions.openBookDetail" @openMedia="actions.openMediaDetailById" @openProfile="actions.openProfile" @edit="actions.editActivity" @deleted="onDeleted(activity)" @menu="actions.openActivityMenu"/>
 			</div>
-			<button v-if="hasMore" v-appear="prefer.s.enableInfiniteScroll ? loadMore : null" type="button" :class="$style.more" :disabled="loadingMore" @click="loadMore">{{ loadingMore ? '読み込み中…' : i18n.ts.loadMore }}</button>
+			<button v-if="hasMore" v-appear="prefer.s.enableInfiniteScroll ? loadMore : null" type="button" :class="$style.more" :disabled="loadingMore" @click="loadMore">{{ loadingMore ? tlListCopy.loading : i18n.ts.loadMore }}</button>
 			<button v-if="error" type="button" :class="$style.more" @click="reloadTimeline">{{ i18n.ts.retry }}</button>
 		</template>
 	</section>
@@ -55,6 +55,7 @@ import { captureHatadyPageSlide } from '@/utility/hatady-page-slide.js';
 import { hatadyTimelineDirection, hatadyTimelineFilterKey, hatadyTimelineInRange, hatadyTimelinePeriodLabel, hatadyTimelinePeriodRange, updateHatadyTimelineFilter } from '@/utility/hatady-timeline-filter.js';
 import type { HatadyTimelineFilter, HatadyTimelinePeriod } from '@/utility/hatady-timeline-filter.js';
 import '@/components/hatady-ui.css';
+const tlListCopy = i18n.ts._hata._hatady._timelineList;
 
 const props = withDefaults(defineProps<{
 	variant: 'ui' | 'uis';
@@ -88,7 +89,7 @@ const switching = ref(false);
 const period = ref<HatadyTimelinePeriod>(props.filter ? { ...props.filter.period } : { preset: 'all' });
 const cardsEl = ref<HTMLElement | null>(null);
 /** 空のとき。絞り込んでいれば「条件に合う記録はありません」 */
-const emptyText = computed(() => !props.filter ? i18n.ts.noNotes : props.filter.kind !== 'all' || period.value.preset !== 'all' ? '条件に合う記録はありません' : 'まだ記録がありません');
+const emptyText = computed(() => !props.filter ? i18n.ts.noNotes : props.filter.kind !== 'all' || period.value.preset !== 'all' ? tlListCopy.noRecordsMatchFilters : tlListCopy.noRecordsYet);
 
 function clearPeriod(): void {
 	if (props.filter) updateHatadyTimelineFilter(props.filter, { period: { preset: 'all' } });

@@ -5,28 +5,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 縦の時系列：次のアップデート → 対応中 → 今後の予定 → 完了。中身は今と同じ「改善予定」のイシュー。
 -->
 <template>
-<section class="hatafeed-look-scope" :class="[$style.roadmap, !plain && 'hfl-rise']" :data-plain="plain || undefined" aria-label="ロードマップ">
+<section class="hatafeed-look-scope" :class="[$style.roadmap, !plain && 'hfl-rise']" :data-plain="plain || undefined" :aria-label="roadmapCopy.roadmap">
 	<div :class="$style.head">
 		<span v-if="plain" :class="$style.grow"></span>
-		<h2 v-else :class="$style.title"><span :class="$style.mark"><HataFeedIcon name="map" :size="18" :stroke="2"/></span>ロードマップ</h2>
-		<HataFeedExpandSearch v-model="search" label="ロードマップを検索" placeholder="ロードマップを検索"/>
-		<button v-if="canAdd" type="button" class="hfl-press" :class="$style.add" aria-label="予定を追加" title="予定を追加" @click="emit('add')"><HataFeedIcon name="plus" :size="18" :stroke="2.2"/></button>
+		<h2 v-else :class="$style.title"><span :class="$style.mark"><HataFeedIcon name="map" :size="18" :stroke="2"/></span>{{ roadmapCopy.roadmap }}</h2>
+		<HataFeedExpandSearch v-model="search" :label="roadmapCopy.searchRoadmap" :placeholder="roadmapCopy.searchRoadmap"/>
+		<button v-if="canAdd" type="button" class="hfl-press" :class="$style.add" :aria-label="roadmapCopy.addPlan" :title="roadmapCopy.addPlan" @click="emit('add')"><HataFeedIcon name="plus" :size="18" :stroke="2.2"/></button>
 	</div>
 	<div class="hfl-scroll" :class="$style.stages" :aria-busy="loading">
 		<div v-if="!loading && !plans.length" :class="$style.empty" role="status">
 			<!-- 旗鯖fork(2026-11-25 利用者の指示): 予定がまだ無いときは、犬と「?」（Tabler。Hatask のホームの空と同じ犬） -->
 			<span v-if="!search.trim()" :class="$style.emptyMark" aria-hidden="true"><i class="ti ti-dog"></i><i class="ti ti-question-mark"></i></span>
-			<span>{{ search.trim() ? '見つかりませんでした' : '公開中の予定はまだありません' }}</span>
+			<span>{{ search.trim() ? roadmapCopy.nothingFound : roadmapCopy.noPublishedPlansYet }}</span>
 		</div>
 		<div v-for="(stage, index) in shownStages" v-else :key="stage.label" :class="$style.stage">
 			<div :class="$style.side">
 				<span :class="$style.rail"><span :class="$style.node" :data-kind="stage.kind"><HataFeedIcon :name="stage.icon" :size="22" :stroke="2"/></span><span v-if="index < shownStages.length - 1" :class="$style.line"></span></span>
-				<span :class="$style.sideText"><b>{{ stage.label }}</b><span>{{ stage.items.length }}件</span></span>
+				<span :class="$style.sideText"><b>{{ stage.label }}</b><span>{{ roadmapCopyX.itemsCount({ itemsCount: stage.items.length }) }}</span></span>
 			</div>
 			<div :class="$style.cards">
 				<button v-for="plan in stage.items" :key="plan.id" type="button" class="hfl-press hfl-card" :class="$style.card" :data-kind="stage.kind" @click="emit('issue', plan.id)">
 					<span :class="$style.cardTitle">{{ plan.title }}</span>
-					<span :class="$style.cardMeta"><span :class="$style.chip">{{ categoryLabel[plan.category] }}</span><span :class="$style.no">#{{ plan.number }}</span><span :class="$style.spring"></span><span :class="$style.like"><HataFeedIcon name="heart" :size="13" :stroke="2" role="img" aria-hidden="false" aria-label="いいね"/>{{ plan.agreementsCount }}</span></span>
+					<span :class="$style.cardMeta"><span :class="$style.chip">{{ categoryLabel[plan.category] }}</span><span :class="$style.no">#{{ plan.number }}</span><span :class="$style.spring"></span><span :class="$style.like"><HataFeedIcon name="heart" :size="13" :stroke="2" role="img" aria-hidden="false" :aria-label="roadmapCopy.likes"/>{{ plan.agreementsCount }}</span></span>
 				</button>
 			</div>
 		</div>
@@ -44,6 +44,9 @@ import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataFeedExpandSearch from '@/components/hatafeed/HataFeedExpandSearch.vue';
 import { categoryLabel } from '@/utility/hatafeed.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const roadmapCopy = i18n.ts._hata._hatafeed._lookRoadmap;
+const roadmapCopyX = i18n.tsx._hata._hatafeed._lookRoadmap;
 
 const props = withDefaults(defineProps<{
 	projectId: string | null;
@@ -57,10 +60,10 @@ const emit = defineEmits<{ issue: [id: string]; add: [] }>();
 
 /** 段（キャンバスの HF_STAGES）。次のアップデートと対応中は強調、完了は控えめ。 */
 const STAGES: readonly { label: string; icon: HataFeedIconName; statuses: readonly HataFeedStatus[]; kind: 'hot' | 'plain' | 'done' }[] = [
-	{ label: '次のアップデート', icon: 'rocket', statuses: ['nextFixConfirmed', 'nextFixPlanned'], kind: 'hot' },
-	{ label: '対応中', icon: 'progress', statuses: ['inProgress', 'monitoring'], kind: 'hot' },
-	{ label: '今後の予定', icon: 'planned', statuses: ['open', 'planned'], kind: 'plain' },
-	{ label: '完了', icon: 'done', statuses: ['resolved'], kind: 'done' },
+	{ label: roadmapCopy.nextUpdate, icon: 'rocket', statuses: ['nextFixConfirmed', 'nextFixPlanned'], kind: 'hot' },
+	{ label: roadmapCopy.progress, icon: 'progress', statuses: ['inProgress', 'monitoring'], kind: 'hot' },
+	{ label: roadmapCopy.planned, icon: 'planned', statuses: ['open', 'planned'], kind: 'plain' },
+	{ label: roadmapCopy.done, icon: 'done', statuses: ['resolved'], kind: 'done' },
 ];
 
 const plans = ref<HataFeedHomeIssue[]>([]);

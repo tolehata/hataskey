@@ -14,15 +14,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<section ref="dialog" role="dialog" aria-modal="true" :aria-labelledby="`${uid}-title`" class="hfl-rise" :class="$style.dialog" :data-wide="tableShown || undefined" tabindex="-1" @keydown.tab="trap">
 			<header :class="$style.header">
 				<template v-if="phone">
-					<div><button type="button" class="hfl-press" :class="$style.round" aria-label="閉じる" :disabled="importer.phase === 'run'" @click="close"><HataFeedIcon name="x" :size="20" :stroke="2"/></button></div>
+					<div><button type="button" class="hfl-press" :class="$style.round" :aria-label="requestCopy.close" :disabled="importer.phase === 'run'" @click="close"><HataFeedIcon name="x" :size="20" :stroke="2"/></button></div>
 					<h1 :id="`${uid}-title`" :class="$style.title">{{ heading }}</h1>
 					<div :class="$style.stepText"><span v-if="!state.done && !state.offer">{{ stepText }}</span></div>
 				</template>
 				<template v-else>
 					<span :class="$style.mark"><HataFeedIcon name="emoji" :size="19" :stroke="1.9"/></span>
 					<h1 :id="`${uid}-title`" :class="[$style.title, tableShown && $style.titleShort]">{{ heading }}</h1>
-					<span v-if="tableShown" class="hfl-fade" :class="$style.origin"><HataFeedIcon :name="importer.origin === 'zip' ? 'archive' : importer.origin === 'remote' ? 'globe' : 'image'" :size="17" :stroke="1.8"/><b class="hfl-ell">{{ importer.label }}</b><small>{{ importer.rows.length }}件</small></span>
-					<button type="button" class="hfl-press" :class="$style.round" aria-label="閉じる" :disabled="importer.phase === 'run'" @click="close"><HataFeedIcon name="x" :size="18" :stroke="2"/></button>
+					<span v-if="tableShown" class="hfl-fade" :class="$style.origin"><HataFeedIcon :name="importer.origin === 'zip' ? 'archive' : importer.origin === 'remote' ? 'globe' : 'image'" :size="17" :stroke="1.8"/><b class="hfl-ell">{{ importer.label }}</b><small>{{ requestCopyX.rowsCount({ rowsCount: importer.rows.length }) }}</small></span>
+					<button type="button" class="hfl-press" :class="$style.round" :aria-label="requestCopy.close" :disabled="importer.phase === 'run'" @click="close"><HataFeedIcon name="x" :size="18" :stroke="2"/></button>
 				</template>
 			</header>
 			<HataFeedNoticeSlot ref="notice" :class="$style.notice"/>
@@ -32,43 +32,43 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<HataFeedEmojiImport v-else-if="importer.open" :state="importer" :categories="state.categories" :phone="phone" :sheetHost="sheetHost" @back="backFromTable"/>
 
 			<!-- リモートの絵文字から始めるとき。カテゴリを読み終えるまで -->
-			<div v-else-if="starting" class="hfp-none" role="status">読み込んでいます</div>
+			<div v-else-if="starting" class="hfp-none" role="status">{{ requestCopy.loading }}</div>
 
 			<!-- 書きかけの確認 -->
 			<div v-else-if="state.offer" class="hfl-rise" :class="$style.gate">
 				<span :class="$style.gateMark"><HataFeedIcon name="pen" :size="28" :stroke="2"/></span>
-				<h2>{{ adding ? '書きかけの絵文字があります' : '書きかけの申請があります' }}</h2>
+				<h2>{{ adding ? requestCopy.draftAdd : requestCopy.draftRequest }}</h2>
 				<div :class="$style.gateCard">
 					<HataFeedEmojiPair :class="$style.gatePair" :url="offerUrl" :height="phone ? 56 : 64" :image="phone ? 34 : 40" :radius="14"/>
-					<span :class="$style.gateText"><b class="hfl-ell">{{ state.offer.draft.name ? `:${state.offer.draft.name}:` : '名前はまだ' }}</b><span>{{ offerProgress }}</span><span :class="$style.gateSaved">{{ formatEmojiTime(state.offer.savedAt) }} にこの端末に保存</span></span>
+					<span :class="$style.gateText"><b class="hfl-ell">{{ state.offer.draft.name ? `:${state.offer.draft.name}:` : requestCopy.noNameYet }}</b><span>{{ offerProgress }}</span><span :class="$style.gateSaved">{{ requestCopyX.savedOnDevice({ p: formatEmojiTime(state.offer.savedAt) }) }}</span></span>
 				</div>
 				<div :class="$style.gateButtons">
-					<button type="button" class="hfl-press" :class="$style.primary" @click="resume"><HataFeedIcon name="pen" :size="17" :stroke="2"/>続きから再開</button>
-					<button type="button" class="hfl-press" :class="$style.secondary" @click="dismiss"><HataFeedIcon name="trash" :size="17" :stroke="2"/>{{ adding ? '破棄して新しく追加' : '破棄して新しく申請' }}</button>
+					<button type="button" class="hfl-press" :class="$style.primary" @click="resume"><HataFeedIcon name="pen" :size="17" :stroke="2"/>{{ requestCopy.resume }}</button>
+					<button type="button" class="hfl-press" :class="$style.secondary" @click="dismiss"><HataFeedIcon name="trash" :size="17" :stroke="2"/>{{ adding ? requestCopy.discardAdd : requestCopy.discardRequest }}</button>
 				</div>
 			</div>
 
 			<!-- 完了 -->
 			<div v-else-if="state.done" class="hfl-rise" :class="$style.done">
 				<span :class="$style.doneMark"><img v-if="state.previewUrl" :src="state.previewUrl" :alt="`:${state.form.name}:`"><span :class="$style.doneCheck"><HataFeedIcon name="check" :size="20" :stroke="3"/></span></span>
-				<h2>:{{ state.form.name }}: を{{ adding ? '追加' : state.resubmit ? '再申請' : '申請' }}しました</h2>
-				<p>{{ adding ? 'すぐに使えます' : '審査をお待ちください' }}</p>
-				<div v-if="state.resubmit" :class="$style.free"><b><HataFeedIcon name="refresh" :size="16" :stroke="2"/>申請枠を使いません</b><span>{{ resubmitRule }}</span></div>
+				<h2>{{ (adding ? requestCopyX.doneAdded : state.resubmit ? requestCopyX.doneResubmitted : requestCopyX.doneRequested)({ name: state.form.name }) }}</h2>
+				<p>{{ adding ? requestCopy.readyNow : requestCopy.waitReview }}</p>
+				<div v-if="state.resubmit" :class="$style.free"><b><HataFeedIcon name="refresh" :size="16" :stroke="2"/>{{ requestCopy.noQuota }}</b><span>{{ resubmitRule }}</span></div>
 				<HataFeedEmojiQuotaCard v-else-if="state.quota && !isStaff && !adding" :class="$style.doneQuota" :quota="state.quota"/>
 				<div :class="$style.doneButtons">
-					<button v-if="!state.resubmit" type="button" class="hfl-press" :class="$style.secondary" @click="state.restart()"><HataFeedIcon name="plus" :size="17" :stroke="2.2"/>{{ adding ? '続けて追加する' : '続けて申請する' }}</button>
-					<button v-if="adding" type="button" class="hfl-press" :class="$style.primary" @click="emit('portal')"><HataFeedIcon name="grid" :size="17" :stroke="2"/>カスタム絵文字で見る</button>
-					<button v-else type="button" class="hfl-press" :class="$style.primary" @click="emit('own')"><HataFeedIcon name="todoList" :size="17" :stroke="2"/>申請の状況を確認する</button>
+					<button v-if="!state.resubmit" type="button" class="hfl-press" :class="$style.secondary" @click="state.restart()"><HataFeedIcon name="plus" :size="17" :stroke="2.2"/>{{ adding ? requestCopy.addAnother : requestCopy.requestAnother }}</button>
+					<button v-if="adding" type="button" class="hfl-press" :class="$style.primary" @click="emit('portal')"><HataFeedIcon name="grid" :size="17" :stroke="2"/>{{ requestCopy.viewInCustom }}</button>
+					<button v-else type="button" class="hfl-press" :class="$style.primary" @click="emit('own')"><HataFeedIcon name="todoList" :size="17" :stroke="2"/>{{ requestCopy.checkStatus }}</button>
 				</div>
 			</div>
 
 			<template v-else>
-				<ol v-if="!phone" :aria-label="adding ? '追加の手順' : '申請の手順'" :class="$style.steps" :data-three="state.zipMode || undefined">
+				<ol v-if="!phone" :aria-label="adding ? requestCopy.addSteps : requestCopy.requestSteps" :class="$style.steps" :data-three="state.zipMode || undefined">
 					<li v-for="item in steps" :key="item.step"><button type="button" class="hfl-press" :class="$style.step" :data-state="stepState(item.step)" :aria-current="state.form.step === item.step ? 'step' : undefined" :disabled="item.step > state.form.step" @click="state.go(item.step)"><span :class="$style.stepNo"><HataFeedIcon v-if="state.form.step > item.step" name="check" :size="14" :stroke="3"/><template v-else>{{ item.step }}</template></span><span class="hfl-ell">{{ item.label }}</span></button><span :class="$style.stepBar" :data-on="state.form.step >= item.step" aria-hidden="true"></span></li>
 				</ol>
-				<div v-else role="progressbar" :aria-label="`${adding ? '追加' : '申請'}の手順 ${stepText} ${steps[state.form.step - 1].label}`" aria-valuemin="1" :aria-valuemax="steps.length" :aria-valuenow="state.form.step" :class="$style.progress" :data-three="state.zipMode || undefined"><span v-for="item in steps" :key="item.step" :class="$style.progressItem"><span :class="$style.progressBar" :data-on="state.form.step >= item.step"></span><span :class="$style.progressLabel" :data-on="state.form.step === item.step">{{ item.label }}</span></span></div>
+				<div v-else role="progressbar" :aria-label="(adding ? requestCopyX.addStepProgress : requestCopyX.requestStepProgress)({ step: stepText, label: steps[state.form.step - 1].label })" aria-valuemin="1" :aria-valuemax="steps.length" :aria-valuenow="state.form.step" :class="$style.progress" :data-three="state.zipMode || undefined"><span v-for="item in steps" :key="item.step" :class="$style.progressItem"><span :class="$style.progressBar" :data-on="state.form.step >= item.step"></span><span :class="$style.progressLabel" :data-on="state.form.step === item.step">{{ item.label }}</span></span></div>
 
-				<div v-if="state.resubmit" role="note" :class="$style.reason"><HataFeedIcon name="info" :size="18" :stroke="2"/><span><span><b>{{ state.resubmit.status === 'held' ? '保留の理由' : '見送りの理由' }}</b><span :class="$style.reasonMeta"><template v-if="state.resubmit.resolvedBy"><MkUserName :user="state.resubmit.resolvedBy"/>・</template>{{ state.resubmit.resolvedAt ? formatEmojiTime(state.resubmit.resolvedAt) : '' }}</span></span><span class="hfl-ell" :title="state.resubmit.resolvedComment ?? ''">{{ state.resubmit.resolvedComment || '理由は書かれていません' }}</span></span></div>
+				<div v-if="state.resubmit" role="note" :class="$style.reason"><HataFeedIcon name="info" :size="18" :stroke="2"/><span><span><b>{{ state.resubmit.status === 'held' ? requestCopy.heldReason : requestCopy.declinedReason }}</b><span :class="$style.reasonMeta"><template v-if="state.resubmit.resolvedBy"><MkUserName :user="state.resubmit.resolvedBy"/>・</template>{{ state.resubmit.resolvedAt ? formatEmojiTime(state.resubmit.resolvedAt) : '' }}</span></span><span class="hfl-ell" :title="state.resubmit.resolvedComment ?? ''">{{ state.resubmit.resolvedComment || requestCopy.noReasonGiven }}</span></span></div>
 				<div v-if="phone && state.previewUrl && state.form.step > 1" :class="$style.mini"><HataFeedEmojiPair :class="$style.miniPair" :url="state.previewUrl" :height="50" :image="30" :radius="12"/><HataFeedEmojiNote :url="state.previewUrl" :face="false"/></div>
 
 				<div :class="$style.main">
@@ -80,15 +80,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<HataFeedEmojiStepConfirm v-else :state="state" :phone="phone"/>
 						<p v-if="state.error" role="alert" :class="$style.error"><HataFeedIcon name="alertCircle" :size="15" :stroke="2.2"/>{{ state.error }}</p>
 					</div>
-					<aside v-if="!phone" aria-label="プレビュー" :class="$style.aside">
+					<aside v-if="!phone" :aria-label="requestCopy.preview" :class="$style.aside">
 						<template v-if="state.zipMode"><span class="hfp-thumbs" :class="$style.zipThumbs"><span v-for="(entry, index) in zipPreviews" :key="`${entry.path}-${index}`" class="hfp-popin" :style="{ '--hfp-d': `${Math.min(index, 30) * 0.02}s` }"><img :src="entry.preview!" :alt="`:${entry.name}:`" loading="lazy"></span></span></template>
 						<template v-else><HataFeedEmojiPair :url="state.previewUrl" :alt="state.form.name ? `:${state.form.name}:` : ''" :height="120" :image="64"/>
 						<div :class="$style.notePreview"><HataFeedEmojiNote :url="state.previewUrl" bar/></div></template>
 						<span :class="$style.grow"></span>
-						<div v-if="state.resubmit" :class="$style.free"><b><HataFeedIcon name="refresh" :size="16" :stroke="2"/>申請枠を使いません</b><span>{{ resubmitRule }}</span></div>
-						<span v-else-if="adding" :class="$style.direct"><HataFeedIcon name="shieldPlain" :size="16" :stroke="2"/>審査なしで追加</span>
+						<div v-if="state.resubmit" :class="$style.free"><b><HataFeedIcon name="refresh" :size="16" :stroke="2"/>{{ requestCopy.noQuota }}</b><span>{{ resubmitRule }}</span></div>
+						<span v-else-if="adding" :class="$style.direct"><HataFeedIcon name="shieldPlain" :size="16" :stroke="2"/>{{ requestCopy.addWithoutReview }}</span>
 						<HataFeedEmojiQuotaCard v-else-if="state.quota && !isStaff" :class="$style.quota" :quota="state.quota"/>
-						<span v-else-if="isStaff" :class="$style.staffNote"><HataFeedIcon name="shieldPlain" :size="14" :stroke="2"/>モデレーターは枠なし</span>
+						<span v-else-if="isStaff" :class="$style.staffNote"><HataFeedIcon name="shieldPlain" :size="14" :stroke="2"/>{{ requestCopy.moderatorNoQuota }}</span>
 					</aside>
 				</div>
 
@@ -96,14 +96,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template v-if="phone">
 						<button v-if="state.form.step === 4 && !state.resubmit" type="button" class="hfl-press" :class="$style.more" :disabled="!state.canSubmit" @click="state.submit(true)"><HataFeedIcon name="plus" :size="17" :stroke="2.2"/>{{ moreLabel }}</button>
 						<div :class="$style.footRow">
-							<button v-if="state.form.step > 1" type="button" class="hfl-press" :class="$style.backRound" aria-label="戻る" @click="state.back()"><HataFeedIcon name="chevronLeft" :size="20" :stroke="2.2"/></button>
+							<button v-if="state.form.step > 1" type="button" class="hfl-press" :class="$style.backRound" :aria-label="requestCopy.back" @click="state.back()"><HataFeedIcon name="chevronLeft" :size="20" :stroke="2.2"/></button>
 							<button v-if="state.form.step === 4" type="button" class="hfl-press" :class="[$style.next, $style.wide]" :disabled="!state.canSubmit" @click="state.submit(false)"><HataFeedIcon :name="adding ? 'check' : 'send'" :size="18" :stroke="2"/>{{ submitLabel }}</button>
 							<button v-else type="button" class="hfl-press" :class="[$style.next, $style.wide]" :disabled="nextLocked" @click="next">{{ nextLabel }}<HataFeedIcon name="chevronRight" :size="18" :stroke="2.2"/></button>
 						</div>
 					</template>
 					<template v-else>
-						<button v-if="state.form.step === 1" type="button" class="hfl-press" :class="$style.back" @click="close"><HataFeedIcon name="x" :size="16" :stroke="2.2"/>キャンセル</button>
-						<button v-else type="button" class="hfl-press" :class="$style.back" @click="state.back()"><HataFeedIcon name="chevronLeft" :size="16" :stroke="2.2"/>戻る</button>
+						<button v-if="state.form.step === 1" type="button" class="hfl-press" :class="$style.back" @click="close"><HataFeedIcon name="x" :size="16" :stroke="2.2"/>{{ requestCopy.cancel }}</button>
+						<button v-else type="button" class="hfl-press" :class="$style.back" @click="state.back()"><HataFeedIcon name="chevronLeft" :size="16" :stroke="2.2"/>{{ requestCopy.back }}</button>
 						<span :class="$style.grow"></span>
 						<template v-if="state.form.step === 4">
 							<button v-if="!state.resubmit" type="button" class="hfl-press" :class="$style.more" :disabled="!state.canSubmit" @click="state.submit(true)"><HataFeedIcon name="plus" :size="16" :stroke="2.2"/>{{ moreLabel }}</button>
@@ -141,10 +141,13 @@ import { HATAFEED_EMOJI_STEPS, useHataFeedEmojiRequest } from '@/utility/use-hat
 import { formatEmojiTime } from '@/utility/hatafeed-emoji-format.js';
 import { registerHatadySurface } from '@/utility/hatady-ui.js';
 import { useHataFeedEmojiImport } from '@/utility/use-hatafeed-emoji-import.js';
+import { i18n } from '@/i18n.js';
+const requestCopy = i18n.ts._hata._hatafeed._emojiRequest;
+const requestCopyX = i18n.tsx._hata._hatafeed._emojiRequest;
 
-const ADD_STEPS: readonly { step: HataFeedEmojiStep; label: string }[] = [{ step: 1, label: '画像' }, { step: 2, label: '名前と分類' }, { step: 3, label: '出典と公開範囲' }, { step: 4, label: '最終確認' }];
-const ZIP_STEPS: readonly { step: HataFeedEmojiStep; label: string }[] = [{ step: 1, label: 'ZIP を選択' }, { step: 2, label: '表で確認' }, { step: 3, label: '取り込み' }];
-const STEP_TITLES: Record<HataFeedEmojiStep, string> = { 1: '画像を選択', 2: '名前と分類', 3: '出典と公開範囲', 4: '申請の最終確認' };
+const ADD_STEPS: readonly { step: HataFeedEmojiStep; label: string }[] = [{ step: 1, label: requestCopy.image }, { step: 2, label: requestCopy.nameCategory }, { step: 3, label: requestCopy.sourceVisibility }, { step: 4, label: requestCopy.finalCheck }];
+const ZIP_STEPS: readonly { step: HataFeedEmojiStep; label: string }[] = [{ step: 1, label: requestCopy.chooseZip }, { step: 2, label: requestCopy.reviewTable }, { step: 3, label: requestCopy.import }];
+const STEP_TITLES: Record<HataFeedEmojiStep, string> = { 1: requestCopy.chooseImage, 2: requestCopy.nameCategory, 3: requestCopy.sourceVisibility, 4: requestCopy.finalCheckRequest };
 
 const props = withDefaults(defineProps<{
 	isStaff: boolean;
@@ -178,17 +181,17 @@ const adding = computed(() => state.adding);
 const tableShown = computed(() => importer.open && importer.phase !== 'result');
 
 const heading = computed(() => {
-	if (importer.open) return importer.phase === 'result' ? '取り込みの結果' : importer.origin === 'zip' ? 'ZIP の内容を確認' : '追加する内容を確認';
-	return adding.value ? '絵文字を追加' : props.resubmit ? '絵文字を再申請' : '絵文字を申請';
+	if (importer.open) return importer.phase === 'result' ? requestCopy.importResults : importer.origin === 'zip' ? requestCopy.checkZip : requestCopy.checkAdd;
+	return adding.value ? requestCopy.addEmoji : props.resubmit ? requestCopy.resubmitEmoji : requestCopy.requestEmoji;
 });
 const steps = computed<readonly { step: HataFeedEmojiStep; label: string }[]>(() => state.zipMode ? ZIP_STEPS : adding.value ? ADD_STEPS : HATAFEED_EMOJI_STEPS);
 const stepText = computed(() => importer.open ? `${importer.phase === 'table' ? 2 : 3} / 3` : `${state.form.step} / ${steps.value.length}`);
-const stepTitle = computed(() => state.zipMode ? 'ZIP を選択' : adding.value && state.form.step === 4 ? '追加の最終確認' : STEP_TITLES[state.form.step]);
+const stepTitle = computed(() => state.zipMode ? requestCopy.chooseZip : adding.value && state.form.step === 4 ? requestCopy.finalCheckAdd : STEP_TITLES[state.form.step]);
 const zipPreviews = computed(() => importer.zip?.entries.filter(entry => entry.preview != null) ?? []);
 const nextLocked = computed(() => state.zipMode ? importer.zip == null : state.nextLocked);
-const nextLabel = computed(() => state.zipMode ? '表で確認' : '次へ');
-const moreLabel = computed(() => adding.value ? '追加して次へ' : '申請して次を追加');
-const submitLabel = computed(() => state.submitting ? '送信しています' : adding.value ? '追加する' : props.resubmit ? '再申請する' : '申請する');
+const nextLabel = computed(() => state.zipMode ? requestCopy.reviewTable : requestCopy.next);
+const moreLabel = computed(() => adding.value ? requestCopy.addAndNext : requestCopy.requestAndNext);
+const submitLabel = computed(() => state.submitting ? requestCopy.sending : adding.value ? requestCopy.submitAdd : props.resubmit ? requestCopy.submitResubmit : requestCopy.submitRequest);
 
 function next(): void {
 	if (state.zipMode) importer.openTable();
@@ -209,11 +212,11 @@ function restartAll(): void {
 	state.restart();
 }
 
-const resubmitRule = computed(() => props.resubmit?.status === 'held' ? '保留中の申請と置き換わります（1回まで）' : '再申請は1件につき1回まで');
+const resubmitRule = computed(() => props.resubmit?.status === 'held' ? requestCopy.replacesHeld : requestCopy.resubmitOnce);
 const offerUrl = computed(() => state.offer ? state.offer.draft.source === 'remote' ? state.offer.draft.remote?.url ?? null : state.offer.draft.file?.url ?? null : null);
 const offerProgress = computed(() => {
 	const step = state.offer?.draft.step ?? 1;
-	return `${HATAFEED_EMOJI_STEPS[step - 1].label}まで入力済み（手順 ${step}/4）`;
+	return requestCopyX.progress({ p: HATAFEED_EMOJI_STEPS[step - 1].label, step });
 });
 
 function stepState(step: HataFeedEmojiStep): 'now' | 'done' | 'later' { return state.form.step === step ? 'now' : state.form.step > step ? 'done' : 'later'; }

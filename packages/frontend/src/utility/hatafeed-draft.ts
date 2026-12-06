@@ -4,6 +4,8 @@ import { useHataFormDraft } from '@/utility/hata-form-draft.js';
 import { hataFeedDraftPromptOpen, hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+import { i18n } from '@/i18n.js';
+const draftDataCopy = i18n.ts._hata._hatafeed._draft;
 
 let openPrompts = 0;
 export function useHataFeedDraft<T>(options: {
@@ -18,7 +20,7 @@ export function useHataFeedDraft<T>(options: {
 	const offered = shallowRef<T | null>(null);
 	const prompt = ref(false);
 	let completed = false;
-	const draft = useHataFormDraft<T>({ ...options, autoSave: false, restore: value => { offered.value = value; }, onPreserveFailure: () => hataFeedNotify('下書きを保存できませんでした') });
+	const draft = useHataFormDraft<T>({ ...options, autoSave: false, restore: value => { offered.value = value; }, onPreserveFailure: () => hataFeedNotify(draftDataCopy.couldNotSaveDraft) });
 
 	function resumeDraft() {
 		if (offered.value == null) return;
@@ -38,7 +40,7 @@ export function useHataFeedDraft<T>(options: {
 		completed = !finishOptions?.resume;
 		offered.value = null;
 		draft.resetBaseline();
-		if (!cleared) hataFeedNotify('送信は完了しましたが、端末の下書きを削除できませんでした');
+		if (!cleared) hataFeedNotify(draftDataCopy.clearFailed);
 	}
 
 	async function beforeClose(): Promise<boolean> {
@@ -55,7 +57,7 @@ export function useHataFeedDraft<T>(options: {
 			const result = await new Promise<boolean>(resolve => {
 				const { dispose } = popup(component, { save: () => {
 					const saved = draft.saveDraft();
-					if (saved) hataFeedNotify('端末に下書きを保存しました');
+					if (saved) hataFeedNotify(draftDataCopy.draftSavedDevice);
 					return saved;
 				}, discard: clearDraft, returnFocusTo: focus }, {
 					done: (leave: boolean) => resolve(leave),

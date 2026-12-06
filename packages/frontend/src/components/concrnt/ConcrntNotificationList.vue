@@ -10,20 +10,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MkLoading v-if="!state.initialized || (loading && !items.length)"/>
 	<div v-else-if="state.status !== 'connected'" :class="$style.empty">
 		<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
-		<div>{{ state.connection ? 'コンカレントとの接続を確認してください。' : 'コンカレントは連携されていません。' }}</div>
-		<MkButton link to="/settings/concrnt" rounded>連携設定を開く</MkButton>
+		<div>{{ state.connection ? notifListCopy.checkConnection : notifListCopy.notLinked }}</div>
+		<MkButton link to="/settings/concrnt" rounded>{{ notifListCopy.openSettings }}</MkButton>
 	</div>
 	<div v-else-if="!state.settings.notifications" :class="$style.empty">
 		<i class="ti ti-bell-off" :class="$style.emptyIcon" aria-hidden="true"></i>
-		<div>コンカレントの通知の受信は、連携設定で停止されています。</div>
-		<MkButton link to="/settings/concrnt" rounded>連携設定を開く</MkButton>
+		<div>{{ notifListCopy.disabled }}</div>
+		<MkButton link to="/settings/concrnt" rounded>{{ notifListCopy.openSettings }}</MkButton>
 	</div>
 	<template v-else>
 		<MkInfo v-if="error" warn role="alert">{{ error }}</MkInfo>
-		<MkInfo v-if="unavailable" role="status">{{ unavailable }}件の通知を取得できませんでした。</MkInfo>
+		<MkInfo v-if="unavailable" role="status">{{ notifListCopyX.unavailable({ unavailable }) }}</MkInfo>
 		<div v-if="!items.length && !error" :class="$style.empty">
 			<i class="ti ti-bell-off" :class="$style.emptyIcon" aria-hidden="true"></i>
-			<div>通知はありません</div>
+			<div>{{ notifListCopy.empty }}</div>
 		</div>
 		<div v-else :class="$style.list">
 			<div v-for="item in items" :key="item.uri" :class="$style.item" :data-unread="!state.read.includes(item.uri)" role="link" tabindex="0" @click="open(item)" @keydown.enter.prevent="open(item)">
@@ -34,7 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<div :class="$style.itemBody">
 					<div :class="$style.itemHeader">
-						<span :class="$style.itemTitle">{{ concrntDisplayName(item.authorName) }}<span :class="$style.itemAction">が{{ concrntNotificationLabels[item.type] }}</span></span>
+						<span :class="$style.itemTitle">{{ concrntDisplayName(item.authorName) }}<span :class="$style.itemAction">{{ concrntNotificationAction(item.type) }}</span></span>
 						<MkTime :class="$style.itemTime" :time="item.createdAt"/>
 					</div>
 					<div v-if="item.preview" :class="$style.itemText">{{ item.preview }}</div>
@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 		<button v-if="next" v-appear="prefer.s.enableInfiniteScroll ? loadMore : null" class="_button" :class="$style.more" :disabled="loading" @click="loadMore">
-			<MkLoading v-if="loading" :inline="true"/><span v-else>もっと見る</span>
+			<MkLoading v-if="loading" :inline="true"/><span v-else>{{ notifListCopy.more }}</span>
 		</button>
 	</template>
 </div>
@@ -55,8 +55,11 @@ import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import { prefer } from '@/preferences.js';
 import { concrntState as state, initializeConcrnt, markConcrntNotificationsRead, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntDisplayName, concrntNotificationLabels } from '@/utility/concrnt/content.js';
+import { concrntDisplayName, concrntNotificationAction } from '@/utility/concrnt/content.js';
 import { openConcrntMessage } from '@/utility/concrnt/composer.js';
+import { i18n } from '@/i18n.js';
+const notifListCopy = i18n.ts._hata._concrnt._notificationList;
+const notifListCopyX = i18n.tsx._hata._concrnt._notificationList;
 
 const items = ref<ConcrntNotification[]>([]);
 const next = ref<string | null>(null);
@@ -82,7 +85,7 @@ async function load(more = false): Promise<void> {
 		next.value = page.next;
 		unavailable.value = page.unavailable;
 	} catch (failure) {
-		if (alive && id === request) error.value = failure instanceof Error ? failure.message : '通知を取得できませんでした。';
+		if (alive && id === request) error.value = failure instanceof Error ? failure.message : notifListCopy.failed;
 	} finally {
 		if (alive && id === request) loading.value = false;
 	}

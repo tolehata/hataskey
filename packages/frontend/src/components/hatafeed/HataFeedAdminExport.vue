@@ -7,34 +7,34 @@ PC は左に範囲・右に書き出し（380px）、狭い窓は縦に積む。
 -->
 <template>
 <div :class="$style.export" :data-phone="phone || undefined" :data-stack="stack || undefined">
-	<section :class="[$style.range, phone ? undefined : 'hfl-rise']" aria-label="書き出す範囲">
+	<section :class="[$style.range, phone ? undefined : 'hfl-rise']" :aria-label="exportCopy.exportRange">
 		<div :class="[$style.form, phone ? undefined : 'hfl-scroll']">
-			<div :class="$style.block"><span :class="$style.legend" aria-hidden="true">番号の範囲</span><div role="group" aria-label="番号の範囲" :class="$style.between"><input v-model="state.numberFrom" inputmode="numeric" :class="$style.field" aria-label="番号（から）" placeholder="1"><span aria-hidden="true">〜</span><input v-model="state.numberTo" inputmode="numeric" :class="$style.field" aria-label="番号（まで）" placeholder="最新"></div></div>
-			<div :class="$style.block"><span :class="$style.legend" aria-hidden="true">作成日の範囲</span><div role="group" aria-label="作成日の範囲" :class="$style.between"><input v-model="state.createdFrom" type="date" :class="$style.field" aria-label="作成日（から）"><span aria-hidden="true">〜</span><input v-model="state.createdTo" type="date" :class="$style.field" aria-label="作成日（まで）"></div></div>
-			<div :class="[$style.block, $style.wide]"><span :class="$style.legend" aria-hidden="true">受付</span><HataFeedAdminSegments v-model="state.closedState" :class="$style.closed" :items="HATAFEED_EXPORT_CLOSED" label="受付" :phone="phone"/></div>
-			<div :class="[$style.block, $style.wide, $style.blockLoose]"><span :class="$style.legend">状態<span :class="$style.any">{{ state.statuses.length ? '選んだ状態だけ' : 'すべての状態' }}</span></span><div role="group" aria-label="状態" :class="$style.chips"><button v-for="key in editableStatusKeys" :key="key" type="button" class="hfl-press" :class="$style.chip" :aria-pressed="state.statuses.includes(key)" @click="state.toggleStatus(key)"><HataFeedIcon :name="HATAFEED_ADMIN_STATUS_ICON[key]" :size="15" :stroke="2"/>{{ statusLabel[key] }}</button></div></div>
-			<div :class="[$style.block, $style.wide, $style.blockLoose]"><span :class="$style.legend">カテゴリ<span :class="$style.any">{{ state.categories.length ? '選んだカテゴリだけ' : 'すべてのカテゴリ' }}</span></span><div role="group" aria-label="カテゴリ" :class="$style.chips"><button v-for="key in categoryKeys" :key="key" type="button" class="hfl-press" :class="$style.chip" :aria-pressed="state.categories.includes(key)" @click="state.toggleCategory(key)"><HataFeedIcon :name="HATAFEED_CATEGORY_ICON[key]" :size="15" :stroke="2"/>{{ categoryLabel[key] }}</button></div></div>
-			<div :class="[$style.block, $style.wide, $style.blockLoose]"><span :class="$style.legend" aria-hidden="true">含める内容</span><div role="group" aria-label="含める内容" :class="$style.includes"><HataFeedAdminSwitch v-for="item in HATAFEED_EXPORT_INCLUDES" :key="item.id" :on="state.includes[item.id]" :label="item.label" :phone="phone" @toggle="state.toggleInclude(item.id)"/></div></div>
-			<div v-if="phone && state.entries.length" :class="$style.block"><span :class="$style.legend">最近の書き出し</span><ul :class="$style.history"><li v-for="entry in state.entries" :key="entry.at"><HataFeedIcon name="clock" :size="16" :stroke="2"/><span :class="$style.when">{{ formatHataFeedExportTime(entry.at) }}</span><span :class="$style.entryCount">{{ entry.count }}</span><span>件</span></li></ul></div>
+			<div :class="$style.block"><span :class="$style.legend" aria-hidden="true">{{ exportCopy.numberRange }}</span><div role="group" :aria-label="exportCopy.numberRange" :class="$style.between"><input v-model="state.numberFrom" inputmode="numeric" :class="$style.field" :aria-label="exportCopy.numberFrom" placeholder="1"><span aria-hidden="true">〜</span><input v-model="state.numberTo" inputmode="numeric" :class="$style.field" :aria-label="exportCopy.number" :placeholder="exportCopy.latest"></div></div>
+			<div :class="$style.block"><span :class="$style.legend" aria-hidden="true">{{ exportCopy.creationDateRange }}</span><div role="group" :aria-label="exportCopy.creationDateRange" :class="$style.between"><input v-model="state.createdFrom" type="date" :class="$style.field" :aria-label="exportCopy.createdFrom"><span aria-hidden="true">〜</span><input v-model="state.createdTo" type="date" :class="$style.field" :aria-label="exportCopy.created"></div></div>
+			<div :class="[$style.block, $style.wide]"><span :class="$style.legend" aria-hidden="true">{{ exportCopy.accepting }}</span><HataFeedAdminSegments v-model="state.closedState" :class="$style.closed" :items="HATAFEED_EXPORT_CLOSED" :label="exportCopy.accepting" :phone="phone"/></div>
+			<div :class="[$style.block, $style.wide, $style.blockLoose]"><span :class="$style.legend">{{ exportCopy.status }}<span :class="$style.any">{{ state.statuses.length ? exportCopy.selectedStatusesOnly : exportCopy.allStatuses }}</span></span><div role="group" :aria-label="exportCopy.status" :class="$style.chips"><button v-for="key in editableStatusKeys" :key="key" type="button" class="hfl-press" :class="$style.chip" :aria-pressed="state.statuses.includes(key)" @click="state.toggleStatus(key)"><HataFeedIcon :name="HATAFEED_ADMIN_STATUS_ICON[key]" :size="15" :stroke="2"/>{{ statusLabel[key] }}</button></div></div>
+			<div :class="[$style.block, $style.wide, $style.blockLoose]"><span :class="$style.legend">{{ exportCopy.category }}<span :class="$style.any">{{ state.categories.length ? exportCopy.selectedCategoriesOnly : exportCopy.allCategories }}</span></span><div role="group" :aria-label="exportCopy.category" :class="$style.chips"><button v-for="key in categoryKeys" :key="key" type="button" class="hfl-press" :class="$style.chip" :aria-pressed="state.categories.includes(key)" @click="state.toggleCategory(key)"><HataFeedIcon :name="HATAFEED_CATEGORY_ICON[key]" :size="15" :stroke="2"/>{{ categoryLabel[key] }}</button></div></div>
+			<div :class="[$style.block, $style.wide, $style.blockLoose]"><span :class="$style.legend" aria-hidden="true">{{ exportCopy.whatInclude }}</span><div role="group" :aria-label="exportCopy.whatInclude" :class="$style.includes"><HataFeedAdminSwitch v-for="item in HATAFEED_EXPORT_INCLUDES" :key="item.id" :on="state.includes[item.id]" :label="item.label" :phone="phone" @toggle="state.toggleInclude(item.id)"/></div></div>
+			<div v-if="phone && state.entries.length" :class="$style.block"><span :class="$style.legend">{{ exportCopy.recentExports }}</span><ul :class="$style.history"><li v-for="entry in state.entries" :key="entry.at"><HataFeedIcon name="clock" :size="16" :stroke="2"/><span :class="$style.when">{{ formatHataFeedExportTime(entry.at) }}</span><span :class="$style.entryCount">{{ entry.count }}</span><span>{{ exportCopy.unit }}</span></li></ul></div>
 			<p v-if="phone && state.error" role="alert" :class="$style.error">{{ state.error }}</p>
 		</div>
 	</section>
 
-	<section v-if="!phone" class="hfl-rise" :class="$style.run" :style="{ animationDelay: '.06s' }" aria-label="書き出し">
-		<div :class="$style.summary"><span :class="$style.summaryMark"><HataFeedIcon name="download" :size="28" :stroke="1.9"/></span><div><span>該当するイシュー</span><b role="status" :class="$style.number">{{ state.count ?? '—' }}<span>件</span></b></div></div>
-		<div :class="$style.format"><HataFeedIcon name="braces" :size="16" :stroke="2"/>JSON（AIが読みやすい形）</div>
+	<section v-if="!phone" class="hfl-rise" :class="$style.run" :style="{ animationDelay: '.06s' }" :aria-label="exportCopy.exportLabel">
+		<div :class="$style.summary"><span :class="$style.summaryMark"><HataFeedIcon name="download" :size="28" :stroke="1.9"/></span><div><span>{{ exportCopy.matchingIssues }}</span><b role="status" :class="$style.number">{{ state.count ?? '—' }}<span>{{ exportCopy.unit }}</span></b></div></div>
+		<div :class="$style.format"><HataFeedIcon name="braces" :size="16" :stroke="2"/>{{ exportCopy.jsonEasyAiRead }}</div>
 		<p v-if="state.error" role="alert" :class="$style.error">{{ state.error }}</p>
-		<button type="button" class="hfl-press" :class="$style.button" :disabled="!state.canExport" @click="state.run()"><HataFeedIcon name="download" :size="18" :stroke="2.2"/>書き出す</button>
-		<span :class="$style.limit">1時間に10回まで</span>
+		<button type="button" class="hfl-press" :class="$style.button" :disabled="!state.canExport" @click="state.run()"><HataFeedIcon name="download" :size="18" :stroke="2.2"/>{{ exportCopy.run }}</button>
+		<span :class="$style.limit">{{ exportCopy.up10TimesHour }}</span>
 		<template v-if="state.entries.length">
-			<h3 :class="$style.historyTitle">最近の書き出し</h3>
-			<ul :class="$style.history"><li v-for="entry in state.entries" :key="entry.at"><HataFeedIcon name="clock" :size="16" :stroke="2"/><span :class="$style.when">{{ formatHataFeedExportTime(entry.at) }}</span><span :class="$style.entryCount">{{ entry.count }}</span><span>件</span></li></ul>
+			<h3 :class="$style.historyTitle">{{ exportCopy.recentExports }}</h3>
+			<ul :class="$style.history"><li v-for="entry in state.entries" :key="entry.at"><HataFeedIcon name="clock" :size="16" :stroke="2"/><span :class="$style.when">{{ formatHataFeedExportTime(entry.at) }}</span><span :class="$style.entryCount">{{ entry.count }}</span><span>{{ exportCopy.unit }}</span></li></ul>
 		</template>
 	</section>
 
 	<div v-else :class="$style.foot">
-		<div :class="$style.footCount"><span>該当</span><b role="status">{{ state.count ?? '—' }}<span>件</span></b></div>
-		<button type="button" class="hfl-press" :class="$style.button" :disabled="!state.canExport" @click="state.run()"><HataFeedIcon name="download" :size="18" :stroke="2.2"/>JSONで書き出す</button>
+		<div :class="$style.footCount"><span>{{ exportCopy.matching }}</span><b role="status">{{ state.count ?? '—' }}<span>{{ exportCopy.unit }}</span></b></div>
+		<button type="button" class="hfl-press" :class="$style.button" :disabled="!state.canExport" @click="state.run()"><HataFeedIcon name="download" :size="18" :stroke="2.2"/>{{ exportCopy.exportAsJson }}</button>
 	</div>
 </div>
 </template>
@@ -50,6 +50,8 @@ import { HATAFEED_EXPORT_CLOSED, HATAFEED_EXPORT_INCLUDES, formatHataFeedExportT
 import { HATAFEED_ADMIN_STATUS_ICON } from '@/utility/hatafeed-issue-admin.js';
 import { HATAFEED_CATEGORY_ICON } from '@/utility/hatafeed-look.js';
 import { categoryKeys, categoryLabel, editableStatusKeys, statusLabel } from '@/utility/hatafeed.js';
+import { i18n } from '@/i18n.js';
+const exportCopy = i18n.ts._hata._hatafeed._adminExport;
 
 const props = withDefaults(defineProps<{ state: HataFeedAdminExportState; phone?: boolean; stack?: boolean }>(), { phone: false, stack: false });
 

@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import locales from '../../../../locales/index.js';
 import { HATA_POST_ERROR_COPY, hataPostErrorDialog } from '@/utility/hata-post-error.js';
+import { i18n, updateI18n } from '@/i18n.js';
 
 // misskeyApi が投げるサーバーのエラー（body.error）の形
 function apiError(code: string, message = 'Some English message.') {
@@ -12,8 +14,11 @@ function apiError(code: string, message = 'Some English message.') {
 }
 
 describe('hataPostErrorDialog', () => {
+	beforeAll(() => updateI18n(locales['ja-JP']));
+	afterAll(() => updateI18n(locales['en-US']));
+
 	test('a known server code gets its headline, body and a small error code (no UUID)', () => {
-		const dialog = hataPostErrorDialog(apiError('RATE_LIMIT_EXCEEDED'), 'ja-JP');
+		const dialog = hataPostErrorDialog(apiError('RATE_LIMIT_EXCEEDED'));
 		expect(dialog).toEqual({
 			title: '短時間に投稿しすぎています',
 			text: '少し時間をおいてから投稿してください。',
@@ -34,16 +39,16 @@ describe('hataPostErrorDialog', () => {
 		];
 		expect(codes).toHaveLength(27);
 		for (const code of codes) {
-			const dialog = hataPostErrorDialog(apiError(code), 'ja-JP');
-			expect(dialog.title, code).toBe(HATA_POST_ERROR_COPY[code][0]);
+			const dialog = hataPostErrorDialog(apiError(code));
+			expect(dialog.title, code).toBe(i18n.ts._hata._postError[HATA_POST_ERROR_COPY[code][0]]);
 			expect(dialog.title, code).not.toBe('投稿できませんでした');
 		}
 		// 「見れば分かること」は書かない（旗茶くんの指示）
-		expect(Object.values(HATA_POST_ERROR_COPY).some(([, text]) => text.includes('残っています'))).toBe(false);
+		expect(Object.values(HATA_POST_ERROR_COPY).some(([, text]) => i18n.ts._hata._postError[text].includes('残っています'))).toBe(false);
 	});
 
 	test('a code not in the table falls back to the general wording, still showing the code', () => {
-		expect(hataPostErrorDialog(apiError('SOMETHING_NEW'), 'ja-JP')).toEqual({
+		expect(hataPostErrorDialog(apiError('SOMETHING_NEW'))).toEqual({
 			title: '投稿できませんでした',
 			text: '続く場合は、エラーコードを添えて HataFeed でお知らせください。',
 			caption: 'エラーコード：<plain>SOMETHING_NEW</plain>',
@@ -51,27 +56,29 @@ describe('hataPostErrorDialog', () => {
 	});
 
 	test('a failed fetch is a connection error; an unreadable response is a server error', () => {
-		const network = hataPostErrorDialog(new TypeError('Failed to fetch'), 'ja-JP');
+		const network = hataPostErrorDialog(new TypeError('Failed to fetch'));
 		expect(network.title).toBe('サーバーに接続できませんでした');
 		expect(network.caption).toBe('エラーコード：<plain>NETWORK_ERROR</plain>');
 
-		const badBody = hataPostErrorDialog(new SyntaxError('Unexpected token <'), 'ja-JP');
+		const badBody = hataPostErrorDialog(new SyntaxError('Unexpected token <'));
 		expect(badBody.title).toBe('サーバーでエラーが発生しました');
 		expect(badBody.caption).toBe('エラーコード：<plain>BAD_RESPONSE</plain>');
 
-		expect(hataPostErrorDialog(undefined, 'ja-JP').caption).toBe('エラーコード：<plain>UNKNOWN</plain>');
+		expect(hataPostErrorDialog(undefined).caption).toBe('エラーコード：<plain>UNKNOWN</plain>');
 	});
 
 	test('a code that is not plain upper-case letters is not put into the MFM caption', () => {
-		const dialog = hataPostErrorDialog({ code: 'X</plain>$[x2 BIG]' }, 'ja-JP');
+		const dialog = hataPostErrorDialog({ code: 'X</plain>$[x2 BIG]' });
 		expect(dialog.caption).toBe('エラーコード：<plain>UNKNOWN</plain>');
 		expect(dialog.title).toBe('投稿できませんでした');
 	});
+});
 
-	test('other languages keep the server message, with the code instead of the UUID', () => {
-		expect(hataPostErrorDialog(apiError('RATE_LIMIT_EXCEEDED', 'Rate limit exceeded. Please try again later.'), 'en-US')).toEqual({
-			title: '',
-			text: 'Rate limit exceeded. Please try again later.',
+describe('hataPostErrorDialog in English', () => {
+	test('uses the English wording with the code instead of the UUID', () => {
+		expect(hataPostErrorDialog(apiError('RATE_LIMIT_EXCEEDED', 'Rate limit exceeded. Please try again later.'))).toEqual({
+			title: "You're posting too often",
+			text: 'Wait a moment, then post again.',
 			caption: 'Error code: <plain>RATE_LIMIT_EXCEEDED</plain>',
 		});
 	});

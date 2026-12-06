@@ -1407,7 +1407,7 @@ function columnTypeMenu(anchor: HTMLElement, onPick: (partial: Partial<DeckTab> 
 		{ text: COLUMN_META.channel.title, icon: 'ti ti-device-tv', action: () => pickChannelId(anchor, (id, name) => onPick({ type: 'channel', sourceId: id, name })) },
 		{ text: COLUMN_META.clip.title, icon: 'ti ti-paperclip', action: () => pickClipId(anchor, (id, name) => onPick({ type: 'clip', sourceId: id, name })) },
 		{ text: COLUMN_META.favorites.title, icon: 'ti ti-star', action: () => onPick({ type: 'favorites' }) },
-		...(concrntReady.value ? [{ text: 'CTL（コンカレント）', icon: COLUMN_META.ctl.icon, action: () => onPick({ type: 'ctl' as const }) }] : []),
+		...(concrntReady.value ? [{ text: i18n.ts._hata._concrnt.ctlLabel, icon: COLUMN_META.ctl.icon, action: () => onPick({ type: 'ctl' as const }) }] : []),
 		...(externalReady.value ? [
 			{ type: 'divider' as const },
 			{ text: COLUMN_META.ohtl.title, icon: 'ti ti-home-link', action: () => onPick({ type: 'ohtl' as const }) },
@@ -1441,7 +1441,7 @@ async function addColumn(ev: MouseEvent) {
 		{ value: 'channel', label: COLUMN_META.channel.title },
 		{ value: 'clip', label: COLUMN_META.clip.title },
 		{ value: 'favorites', label: COLUMN_META.favorites.title },
-		...(concrntReady.value ? [{ value: 'ctl', label: 'CTL（コンカレント）' }] : []),
+		...(concrntReady.value ? [{ value: 'ctl', label: i18n.ts._hata._concrnt.ctlLabel }] : []),
 		...(ext ? [
 			{ value: 'ohtl', label: COLUMN_META.ohtl.title },
 			{ value: 'oltl', label: COLUMN_META.oltl.title },

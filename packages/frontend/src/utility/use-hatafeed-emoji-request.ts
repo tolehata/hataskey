@@ -21,6 +21,8 @@ import { hataFeedNotify } from '@/utility/hatafeed-ui.js';
 import { useHataGoesPickers } from '@/utility/hatagoes-pickers.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
+const formCopy = i18n.ts._hata._hatafeed._emojiRequestForm;
+const formCopyX = i18n.tsx._hata._hatafeed._emojiRequestForm;
 
 export type HataFeedEmojiQuota = { limit: number; used: number; remaining: number; canRemote: boolean; resetAt: string | null; termsUrl: string | null };
 export type HataFeedEmojiHelp = 'name' | 'category' | 'tags' | 'license' | 'local' | 'sensitive';
@@ -28,17 +30,17 @@ export type HataFeedRemoteEmoji = { id: string; name: string; host: string | nul
 export type HataFeedEmojiStep = 1 | 2 | 3 | 4;
 
 export const HATAFEED_EMOJI_STEPS: readonly { step: HataFeedEmojiStep; label: string }[] = [
-	{ step: 1, label: '選択' }, { step: 2, label: '名前と分類' }, { step: 3, label: '出典' }, { step: 4, label: '最終確認' },
+	{ step: 1, label: formCopy.select }, { step: 2, label: formCopy.nameCategory }, { step: 3, label: formCopy.source }, { step: 4, label: formCopy.finalCheck },
 ];
 
 /** 1項目の書き方（「？」の吹き出し）。文言はキャンバスのまま */
 export const HATAFEED_EMOJI_HELP: Record<HataFeedEmojiHelp, { label: string; text: string; example?: string }> = {
-	name: { label: '名前', text: '絵文字を呼び出すときの名前です。半角の英小文字・数字・_ だけ使えます。何の絵文字かわかる、短い英語かローマ字にしてください。', example: '例 hata_wave（旗を振る）・neko_nod（うなずく猫）' },
-	category: { label: 'カテゴリ', text: '絵文字を選ぶ画面で、同じ仲間がまとまって並ぶ見出しです。いちばん近いものを選んでください。合うものが無ければ「＋ 新しいカテゴリを作成」から提案できます。' },
-	tags: { label: 'タグ', text: '検索で見つけやすくするための言葉です。名前に入っていない呼び方を足してください。日本語も使えます。入力して Enter で追加、10個まで。', example: '例 ねこ・うなずき・了解' },
-	license: { label: '作者・出典・利用条件', text: 'だれが作った画像か、どこから来た画像かを書きます。自分で描いたなら「自分で描いたもの」で大丈夫です。ほかの人の作品なら、作者の名前・元の場所（URL）・使ってよい条件を書いてください。' },
-	local: { label: 'このサーバーのみで使用', text: 'オンにすると、この絵文字はこのサーバーの中だけで表示され、ほかのサーバーには届きません。作者が配る範囲を限っているときなどに使います。' },
-	sensitive: { label: 'センシティブ', text: '見る人によっては不快に感じる絵柄（肌の露出・流血など）なら、オンにしてください。' },
+	name: { label: formCopy.name, text: formCopy.nameHelp, example: formCopy.nameExample },
+	category: { label: formCopy.category, text: formCopy.categoryHelp },
+	tags: { label: formCopy.tags, text: formCopy.tagsHelp, example: formCopy.tagsExample },
+	license: { label: formCopy.licenseLabel, text: formCopy.licenseHelp },
+	local: { label: formCopy.localLabel, text: formCopy.localHelp },
+	sensitive: { label: formCopy.sensitive, text: formCopy.sensitiveHelp },
 };
 
 const NAME = /^[a-z0-9_]+$/u;
@@ -123,7 +125,7 @@ export function useHataFeedEmojiRequest(options: {
 
 	const previewUrl = computed(() => form.value.source === 'remote' ? form.value.remote?.url ?? null : form.value.file?.url ?? null);
 	const nameTaken = (name: string): boolean => customEmojisMap.has(name);
-	const nameMessage = computed(() => form.value.name === '' ? '' : adding ? portalNameError(form.value.name, nameTaken(form.value.name)) : isEmojiName(form.value.name) ? '' : '半角英小文字・数字・_ のみ');
+	const nameMessage = computed(() => form.value.name === '' ? '' : adding ? portalNameError(form.value.name, nameTaken(form.value.name)) : isEmojiName(form.value.name) ? '' : formCopy.nameRule);
 	const nameOk = computed(() => form.value.name !== '' && nameMessage.value === '');
 	const nameBad = computed(() => nameMessage.value !== '');
 	const categoryOk = computed(() => form.value.newCategory == null || form.value.newCategory.trim() !== '');
@@ -138,12 +140,12 @@ export function useHataFeedEmojiRequest(options: {
 	const remoteCanNext = computed(() => remoteHasMore.value || (remotePage.value + 1) * REMOTE_PAGE < remoteRows.value.length);
 
 	const summary = computed<{ label: string; icon: HataFeedIconName; value: string; step: HataFeedEmojiStep }[]>(() => [
-		{ label: '画像', icon: 'photo', value: form.value.source === 'remote' ? [form.value.remote ? `:${form.value.remote.name}:` : '', form.value.remote?.host ?? ''].filter(Boolean).join('・') : form.value.file?.name || '選んだ画像', step: 1 },
-		{ label: '名前', icon: 'letter', value: `:${form.value.name}:`, step: 2 },
-		{ label: 'カテゴリ・タグ', icon: 'tag', value: [`${categoryLabel.value || 'カテゴリなし'}${form.value.newCategory != null ? '（新規）' : ''}`, form.value.tags.join(' ')].filter(Boolean).join('・'), step: 2 },
-		{ label: '出典', icon: 'document', value: form.value.license.trim() || '未記入', step: 3 },
-		{ label: '公開範囲', icon: 'globe', value: `${form.value.localOnly ? 'このサーバーのみ' : '連合あり'}${form.value.isSensitive ? '・センシティブ' : ''}`, step: 3 },
-		adding ? { label: '使えるロール', icon: 'lock', value: roles.value.length ? roles.value.map(role => role.name).join('、') : '全員', step: 3 } : { label: '利用規約', icon: 'shield', value: termsUrl.value == null ? '設定なし' : termsAccepted.value ? '同意済み' : '未同意', step: 3 },
+		{ label: formCopy.image, icon: 'photo', value: form.value.source === 'remote' ? [form.value.remote ? `:${form.value.remote.name}:` : '', form.value.remote?.host ?? ''].filter(Boolean).join('・') : form.value.file?.name || formCopy.selectedImage, step: 1 },
+		{ label: formCopy.name, icon: 'letter', value: `:${form.value.name}:`, step: 2 },
+		{ label: formCopy.categoryTags, icon: 'tag', value: [`${categoryLabel.value || formCopy.noCategory}${form.value.newCategory != null ? formCopy.newCategory : ''}`, form.value.tags.join(' ')].filter(Boolean).join('・'), step: 2 },
+		{ label: formCopy.source, icon: 'document', value: form.value.license.trim() || formCopy.notFilled, step: 3 },
+		{ label: formCopy.visibility, icon: 'globe', value: `${form.value.localOnly ? formCopy.serverOnly : formCopy.federated}${form.value.isSensitive ? formCopy.sensitiveSuffix : ''}`, step: 3 },
+		adding ? { label: formCopy.rolesCanUse, icon: 'lock', value: roles.value.length ? roles.value.map(role => role.name).join('、') : formCopy.everyone, step: 3 } : { label: formCopy.termsUse, icon: 'shield', value: termsUrl.value == null ? formCopy.notSet : termsAccepted.value ? formCopy.agreed : formCopy.notAgreed, step: 3 },
 	]);
 
 	async function loadQuota(): Promise<void> {
@@ -216,7 +218,7 @@ export function useHataFeedEmojiRequest(options: {
 		if (left) return;
 		left = true;
 		saveNow();
-		if (!done.value && !offer.value && isMeaningfulEmojiDraft(form.value) && readEmojiDraft(draftId)) hataFeedNotify('書きかけをこの端末に保存しました');
+		if (!done.value && !offer.value && isMeaningfulEmojiDraft(form.value) && readEmojiDraft(draftId)) hataFeedNotify(formCopy.draftSaved);
 	}
 
 	// ---- 画像
@@ -243,7 +245,7 @@ export function useHataFeedEmojiRequest(options: {
 	async function upload(...files: File[]): Promise<void> {
 		if (quotaEmpty.value || uploading.value || files.length === 0) return;
 		const images = (adding ? files : files.slice(0, 1)).filter(file => file.type.startsWith('image/'));
-		if (images.length === 0) { error.value = '画像のファイルを選んでください'; return; }
+		if (images.length === 0) { error.value = formCopy.chooseImageFile; return; }
 		uploading.value = true;
 		error.value = '';
 		try {
@@ -252,7 +254,7 @@ export function useHataFeedEmojiRequest(options: {
 			for (const file of images) uploaded.push(await uploadFile(file, { name: file.name }).filePromise);
 			useFiles(uploaded);
 		} catch {
-			error.value = 'アップロードできませんでした';
+			error.value = formCopy.couldNotUpload;
 		} finally {
 			uploading.value = false;
 		}
@@ -368,14 +370,14 @@ export function useHataFeedEmojiRequest(options: {
 			options.onDone();
 			done.value = !more;
 			if (more) {
-				hataFeedNotify(`:${value.name}: を追加しました`);
+				hataFeedNotify(formCopyX.added({ name: value.name }));
 				restart();
 			}
 		} catch (failure) {
 			const code = (failure as { code?: string } | null)?.code;
 			if (code === 'DUPLICATE_NAME') patch({ step: 2 });
 			if (code === 'NO_SUCH_FILE' || code === 'NOT_FOUND') patch({ step: 1 });
-			error.value = portalErrorText(failure, '追加できませんでした');
+			error.value = portalErrorText(failure, formCopy.couldNotAdd);
 		} finally {
 			submitting.value = false;
 		}
@@ -409,7 +411,7 @@ export function useHataFeedEmojiRequest(options: {
 			done.value = !more;
 			void loadQuota();
 			if (more) {
-				hataFeedNotify(`:${value.name}: を申請しました`);
+				hataFeedNotify(formCopyX.requested({ name: value.name }));
 				restart();
 			}
 		} catch (failure) {
@@ -421,9 +423,9 @@ export function useHataFeedEmojiRequest(options: {
 				error.value = termsCopy.changed;
 			} else if (code === 'HATAFEED_EMOJI_QUOTA_EXCEEDED') {
 				await loadQuota();
-				error.value = '今週の申請枠を使い切りました';
+				error.value = formCopy.quotaUsed;
 			} else if (code === 'HATAFEED_EMOJI_ALREADY_RESUBMITTED') {
-				error.value = 'この申請の再申請は済んでいます';
+				error.value = formCopy.alreadyResubmitted;
 			} else {
 				error.value = emojiChangeError(failure);
 			}

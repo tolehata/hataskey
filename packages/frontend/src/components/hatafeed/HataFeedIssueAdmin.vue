@@ -9,31 +9,31 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="hatafeed-look-scope" :class="$style.admin" :data-compact="compact || undefined">
 	<div :class="$style.top">
-		<h1 :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="adjust" :size="20" :stroke="2"/>イシューの管理</h1>
-		<div role="tablist" aria-label="管理の画面" :class="$style.views">
-			<button v-for="item in VIEWS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.view" :aria-selected="view === item.id" :aria-label="item.id === 'queue' && newCount ? `${item.label}（新着${newCount}件）` : item.label" :title="item.label" @click="setView(item.id)"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/><HataTabLabel :on="view === item.id" :gap="6">{{ item.label }}</HataTabLabel><span v-if="item.id === 'queue' && newCount" :class="$style.badge" aria-hidden="true">{{ newCount }}</span></button>
+		<h1 :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="adjust" :size="20" :stroke="2"/>{{ adminCopy.manageIssues }}</h1>
+		<div role="tablist" :aria-label="adminCopy.adminScreens" :class="$style.views">
+			<button v-for="item in VIEWS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.view" :aria-selected="view === item.id" :aria-label="item.id === 'queue' && newCount ? adminCopyX.tabNew({ label: item.label, newCount }) : item.label" :title="item.label" @click="setView(item.id)"><HataFeedIcon :name="item.icon" :size="18" :stroke="2"/><HataTabLabel :on="view === item.id" :gap="6">{{ item.label }}</HataTabLabel><span v-if="item.id === 'queue' && newCount" :class="$style.badge" aria-hidden="true">{{ newCount }}</span></button>
 		</div>
 		<span :class="$style.spring"></span>
 		<span v-if="toast" role="status" class="hfl-drop" :class="$style.toast"><HataFeedIcon :name="toast.error ? 'alertTriangle' : 'check'" :size="16" :stroke="2.4"/>{{ toast.text }}</span>
-		<button type="button" class="hfl-press" :class="$style.leave" @click="emit('close')"><HataFeedIcon name="issue" :size="16" :stroke="2"/>イシューの画面へ</button>
+		<button type="button" class="hfl-press" :class="$style.leave" @click="emit('close')"><HataFeedIcon name="issue" :size="16" :stroke="2"/>{{ adminCopy.issueScreen }}</button>
 	</div>
 
 	<div v-if="view === 'queue'" :class="$style.queue">
 		<HataFeedAdminList :class="$style.list" :admin="admin" :inert="compact && detailOpen ? true : undefined" @open="openRow"/>
-		<div ref="detail" :class="$style.detail" :data-open="compact ? detailOpen : undefined" :role="compact ? 'dialog' : undefined" :aria-label="compact ? 'イシューの管理' : undefined" :aria-hidden="compact && !detailOpen ? true : undefined" :inert="compact && !detailOpen ? true : undefined" :tabindex="compact ? -1 : undefined" @keydown.esc="closeDetail">
-			<section class="hfl-rise" :class="$style.card" :style="{ animationDelay: '.05s' }" aria-label="イシューの本文">
-				<button v-if="compact" type="button" class="hfl-press" :class="$style.back" aria-label="一覧へ戻る" title="一覧へ戻る" @click="closeDetail"><HataFeedIcon name="chevronLeft" :size="20" :stroke="2.2"/></button>
+		<div ref="detail" :class="$style.detail" :data-open="compact ? detailOpen : undefined" :role="compact ? 'dialog' : undefined" :aria-label="compact ? adminCopy.manageIssues : undefined" :aria-hidden="compact && !detailOpen ? true : undefined" :inert="compact && !detailOpen ? true : undefined" :tabindex="compact ? -1 : undefined" @keydown.esc="closeDetail">
+			<section class="hfl-rise" :class="$style.card" :style="{ animationDelay: '.05s' }" :aria-label="adminCopy.issueBody">
+				<button v-if="compact" type="button" class="hfl-press" :class="$style.back" :aria-label="adminCopy.backList" :title="adminCopy.backList" @click="closeDetail"><HataFeedIcon name="chevronLeft" :size="20" :stroke="2.2"/></button>
 				<HataFeedAdminBody :admin="admin" @openIssue="emit('openIssue', $event)"/>
 			</section>
-			<section class="hfl-rise" :class="$style.card" :style="{ animationDelay: '.1s' }" :aria-label="admin.issue ? `#${admin.issue.number} の管理` : '管理'">
+			<section class="hfl-rise" :class="$style.card" :style="{ animationDelay: '.1s' }" :aria-label="admin.issue ? adminCopyX.manageNumber({ number: admin.issue.number }) : adminCopy.manage">
 				<template v-if="admin.issue && admin.draft">
 					<div class="hfl-scroll" :class="$style.fields"><HataFeedAdminFields :admin="admin"/></div>
 					<div :class="$style.foot">
-						<button type="button" class="hfl-press" :class="$style.close" :disabled="!admin.canManage || admin.busy" @click="admin.toggleClose()"><HataFeedIcon :name="admin.issue.closed ? 'unlock' : 'lock'" :size="16" :stroke="2"/>{{ admin.issue.closed ? '受付を再開' : '受付を終了' }}</button>
-						<button type="button" class="hfl-press" :class="$style.remove" aria-label="イシューを削除" title="削除" :disabled="admin.busy" @click="confirming = 'issue'"><HataFeedIcon name="trash" :size="17" :stroke="2"/></button>
+						<button type="button" class="hfl-press" :class="$style.close" :disabled="!admin.canManage || admin.busy" @click="admin.toggleClose()"><HataFeedIcon :name="admin.issue.closed ? 'unlock' : 'lock'" :size="16" :stroke="2"/>{{ admin.issue.closed ? adminCopy.reopen : adminCopy.closeIssue }}</button>
+						<button type="button" class="hfl-press" :class="$style.remove" :aria-label="adminCopy.deleteIssue" :title="adminCopy.delete" :disabled="admin.busy" @click="confirming = 'issue'"><HataFeedIcon name="trash" :size="17" :stroke="2"/></button>
 						<span :class="$style.spring"></span>
-						<button v-if="admin.dirty" type="button" class="hfl-press" :class="$style.revert" aria-label="変更を元に戻す" title="元に戻す" @click="admin.revert()"><HataFeedIcon name="undo" :size="17" :stroke="2"/></button>
-						<button type="button" class="hfl-press" :class="$style.save" :disabled="!admin.dirty || !admin.canManage || admin.busy" @click="admin.save()"><HataFeedIcon name="check" :size="16" :stroke="2.4"/>変更を保存</button>
+						<button v-if="admin.dirty" type="button" class="hfl-press" :class="$style.revert" :aria-label="adminCopy.undoChanges" :title="adminCopy.undo" @click="admin.revert()"><HataFeedIcon name="undo" :size="17" :stroke="2"/></button>
+						<button type="button" class="hfl-press" :class="$style.save" :disabled="!admin.dirty || !admin.canManage || admin.busy" @click="admin.save()"><HataFeedIcon name="check" :size="16" :stroke="2.4"/>{{ adminCopy.saveChanges }}</button>
 					</div>
 				</template>
 			</section>
@@ -58,6 +58,9 @@ import HataFeedAdminProjects from '@/components/hatafeed/HataFeedAdminProjects.v
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import { HATAFEED_ADMIN_VIEWS as VIEWS, useHataFeedAdminScreen } from '@/utility/use-hatafeed-admin-screen.js';
+import { i18n } from '@/i18n.js';
+const adminCopy = i18n.ts._hata._hatafeed._issueAdmin;
+const adminCopyX = i18n.tsx._hata._hatafeed._issueAdmin;
 
 const props = withDefaults(defineProps<{
 	projectId: string | null;

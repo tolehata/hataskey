@@ -15,22 +15,25 @@ import { loadHatagoesFlower, loadHatagoesIssues, loadHatagoesPlanner, loadHatago
 import { loadHatagoesDaily, loadHatagoesJournalV3 } from '@/utility/hatagoes-home-v3.js';
 import { loadHataHomeNotices, loadHataHomeUnread } from '@/utility/hata-home-notices.js';
 import { loadHataCarousel } from '@/utility/hata-carousel.js';
+import { i18n } from '@/i18n.js';
+const moodDataCopy = i18n.ts._hata._hatask._homeData;
+const moodDataCopyX = i18n.tsx._hata._hatask._homeData;
 
 export type HataHomeStatus = 'loading' | 'ready' | 'error';
 export type HataMoodLevel = 1 | 2 | 3 | 4 | 5;
 
 export const HATA_MOODS: readonly { level: HataMoodLevel; label: string; mouth: string; color: string }[] = [
-	{ level: 1, label: 'とてもつらい', mouth: 'M9 20c2.5-3.5 7.5-3.5 10 0', color: '#4A6FA5' },
-	{ level: 2, label: 'つらい', mouth: 'M10 19.5c2-2 6-2 8 0', color: '#7E9CC8' },
-	{ level: 3, label: 'ふつう', mouth: 'M10 18.5h8', color: '#B9C0CC' },
-	{ level: 4, label: 'いい', mouth: 'M10 17.5c2 2 6 2 8 0', color: '#F0C48A' },
-	{ level: 5, label: 'とてもいい', mouth: 'M9 17c2.5 3.5 7.5 3.5 10 0', color: '#F29E5C' },
+	{ level: 1, label: moodDataCopy.veryRough, mouth: 'M9 20c2.5-3.5 7.5-3.5 10 0', color: '#4A6FA5' },
+	{ level: 2, label: moodDataCopy.rough, mouth: 'M10 19.5c2-2 6-2 8 0', color: '#7E9CC8' },
+	{ level: 3, label: moodDataCopy.okay, mouth: 'M10 18.5h8', color: '#B9C0CC' },
+	{ level: 4, label: moodDataCopy.good, mouth: 'M10 17.5c2 2 6 2 8 0', color: '#F0C48A' },
+	{ level: 5, label: moodDataCopy.veryGood, mouth: 'M9 17c2.5 3.5 7.5 3.5 10 0', color: '#F29E5C' },
 ];
 
 export const HATA_MEALS = [
-	{ slot: 'breakfast', label: '朝' },
-	{ slot: 'lunch', label: '昼' },
-	{ slot: 'dinner', label: '夜' },
+	{ slot: 'breakfast', label: moodDataCopy.morning },
+	{ slot: 'lunch', label: moodDataCopy.noon },
+	{ slot: 'dinner', label: moodDataCopy.night },
 ] as const;
 
 export function hataMood(level: unknown): (typeof HATA_MOODS)[number] | undefined {
@@ -45,7 +48,7 @@ export function hataDueLabel(due: string | undefined, today: string): string {
 	return `${month}/${day}`;
 }
 
-const STEP_NAMES = ['受付', '確認', '対応', '完了'] as const;
+const STEP_NAMES = [moodDataCopy.received, moodDataCopy.checked, moodDataCopy.progress, moodDataCopy.done] as const;
 
 /** イシューの状態を4段（受付・確認・対応・完了）のどこまで進んだかにする。 */
 export function hataIssueReached(status: string | undefined): 1 | 2 | 3 | 4 {
@@ -63,7 +66,7 @@ export type HataIssueView = { id: string; no: string; status: string; kind: stri
 export function hataIssueView(row: HatagoesHomeRow): HataIssueView {
 	const [no = '', status = '', kind = ''] = (row.detail ?? '').split(' · ');
 	const reached = hataIssueReached(row.status);
-	return { id: row.id, no, status, kind, title: row.title, path: row.path, reached, stepsLabel: `進み具合：${STEP_NAMES[reached - 1]}` };
+	return { id: row.id, no, status, kind, title: row.title, path: row.path, reached, stepsLabel: moodDataCopyX.progress2({ p: STEP_NAMES[reached - 1] }) };
 }
 
 type Source<T> = { status: HataHomeStatus; data: T };

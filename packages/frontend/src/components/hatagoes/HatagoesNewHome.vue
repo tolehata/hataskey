@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div ref="rootEl" :class="$style.root" class="hg-new-home" :data-layout="layout" :data-motion="String(motion)" :style="rootStyle">
 	<div v-if="layout === 'mobile' && !externalCase" :class="$style.case">
-		<div role="group" aria-label="表示" :class="$style.tabs">
+		<div role="group" :aria-label="goesHomeCopy.view" :class="$style.tabs">
 			<span :class="$style.tabPill" :data-tab="tab" aria-hidden="true"></span>
 			<button type="button" :class="$style.tab" :aria-pressed="tab === 'today'" @click="tab = 'today'">
 				<span v-if="tab === 'today'" :class="$style.tabWord"><svg :class="$style.tabIcon" style="opacity: 0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></svg><span :class="$style.wordIn">Today</span></span>
@@ -38,13 +38,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 						@navigate="href => emit('navigate', href)"
 					>
 						<template v-if="mascotUrl" #mascot>
-							<span :class="$style.ring"><img :class="$style.mascot" :src="mascotUrl" alt="マスコット" decoding="async" @error="onMascotError"></span>
+							<span :class="$style.ring"><img :class="$style.mascot" :src="mascotUrl" :alt="goesHomeCopy.mascot" decoding="async" @error="onMascotError"></span>
 						</template>
 					</HatagoesTodayWindow>
 
 					<div v-else-if="id === 'feeling'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index, columnIndex)">
 						<h2 :class="$style.title">Now Feeling</h2>
-						<p v-if="data.journal.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.journal()">再試行</button></p>
+						<p v-if="data.journal.status === 'error'" :class="$style.state" role="alert">{{ goesHomeCopy.couldNotLoad }}<button type="button" @click="data.loaders.journal()">{{ goesHomeCopy.retry }}</button></p>
 						<template v-else>
 							<div :class="$style.moods">
 								<button
@@ -52,7 +52,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									:key="mood.level"
 									type="button"
 									:class="[$style.mood, $style.press]"
-									:aria-label="`きもちを${mood.label}で記録`"
+									:aria-label="goesHomeCopyX.recordMoodAs({ label: mood.label })"
 									:aria-pressed="currentMood === mood.level"
 									:disabled="busyActions.includes('mood') || data.journal.status !== 'ready'"
 									@click="emit('recordMood', mood.level)"
@@ -62,7 +62,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</button>
 							</div>
 							<div :class="$style.meals">
-								<h3>ごはん</h3>
+								<h3>{{ goesHomeCopy.meals }}</h3>
 								<button
 									v-for="meal in meals"
 									:key="meal.slot"
@@ -79,8 +79,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 
 					<div v-else-if="id === 'weekly'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.compact]" :style="delay(index, columnIndex)">
-						<div :class="$style.head"><h2 :class="$style.title">Weekly Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ふり返る" title="ふり返る" @click="emit('navigate', HATAGOES_HOME_PATHS.mood)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
-						<p v-if="data.journal.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.journal()">再試行</button></p>
+						<div :class="$style.head"><h2 :class="$style.title">Weekly Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="goesHomeCopy.review" :title="goesHomeCopy.review" @click="emit('navigate', HATAGOES_HOME_PATHS.mood)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+						<p v-if="data.journal.status === 'error'" :class="$style.state" role="alert">{{ goesHomeCopy.couldNotLoad }}<button type="button" @click="data.loaders.journal()">{{ goesHomeCopy.retry }}</button></p>
 						<div v-else :class="$style.week">
 							<div v-for="day in week" :key="day.date" :class="$style.day"><span :class="$style.bar" :data-empty="!day.color" :style="day.color ? { background: day.color } : undefined" :title="day.title"></span><span>{{ day.label }}</span></div>
 						</div>
@@ -95,25 +95,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<span :class="$style.tileLabel">{{ app.label }}</span>
 								</button>
 							</div>
-							<div v-if="layout === 'mobile' && launcherApps.length > appLimit" :class="$style.more"><button type="button" :class="[$style.moreButton, $style.press]" :aria-expanded="appsOpen" :aria-label="appsOpen ? 'たたむ' : 'ぜんぶ見る'" :title="appsOpen ? 'たたむ' : 'ぜんぶ見る'" @click="appsOpen = !appsOpen"><svg :class="$style.chevron" :data-open="appsOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
+							<div v-if="layout === 'mobile' && launcherApps.length > appLimit" :class="$style.more"><button type="button" :class="[$style.moreButton, $style.press]" :aria-expanded="appsOpen" :aria-label="appsOpen ? goesHomeCopy.collapse : goesHomeCopy.showAll" :title="appsOpen ? goesHomeCopy.collapse : goesHomeCopy.showAll" @click="appsOpen = !appsOpen"><svg :class="$style.chevron" :data-open="appsOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div>
 						</div>
 					</div>
 
 					<div v-else-if="id === 'next'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.next]" :style="delay(index, columnIndex)">
 						<div :class="$style.nextCopy">
 							<h2 :class="$style.title">Next Task</h2>
-							<p v-if="data.planner.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.planner()">再試行</button></p>
+							<p v-if="data.planner.status === 'error'" :class="$style.state" role="alert">{{ goesHomeCopy.couldNotLoad }}<button type="button" @click="data.loaders.planner()">{{ goesHomeCopy.retry }}</button></p>
 							<button v-else-if="nextEvent" type="button" :class="$style.nextEvent" @click="emit('navigate', nextEvent.path)"><small>{{ nextEventLabel }}</small><span>{{ nextEvent.title }}</span></button>
-							<p v-else-if="data.planner.status === 'ready'" :class="$style.mincho">今日はまっさら。</p>
+							<p v-else-if="data.planner.status === 'ready'" :class="$style.mincho">{{ goesHomeCopy.dayWideOpen }}</p>
 						</div>
-						<button type="button" :class="[$style.softButton, $style.press]" aria-label="予定を入れる" title="予定を入れる" @click="emit('create', 'hatask', 'event')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+						<button type="button" :class="[$style.softButton, $style.press]" :aria-label="goesHomeCopy.addEvent" :title="goesHomeCopy.addEvent" @click="emit('create', 'hatask', 'event')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 					</div>
 
 					<div v-else-if="id === 'todo'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list, !feedVisible && layout === 'desktop' ? $style.grow : undefined]" :style="delay(index, columnIndex)">
-						<div :class="$style.head"><h2 :class="$style.title">Hatask ToDo<span v-if="data.planner.status === 'ready'" :class="$style.circ">{{ todoTotal }}</span></h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" aria-label="ToDoを足す" title="ToDoを足す" @click="emit('create', 'hatask', 'todo')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-						<p v-if="data.planner.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.planner()">再試行</button></p>
+						<div :class="$style.head"><h2 :class="$style.title">Hatask ToDo<span v-if="data.planner.status === 'ready'" :class="$style.circ">{{ todoTotal }}</span></h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="goesHomeCopy.addTodo" :title="goesHomeCopy.addTodo" @click="emit('create', 'hatask', 'todo')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+						<p v-if="data.planner.status === 'error'" :class="$style.state" role="alert">{{ goesHomeCopy.couldNotLoad }}<button type="button" @click="data.loaders.planner()">{{ goesHomeCopy.retry }}</button></p>
 						<div v-for="todo in todos" :key="todo.id" :class="$style.todo">
-							<button type="button" :class="[$style.check, $style.press]" :aria-label="`${todo.title}を完了にする`" :disabled="busyTodoIds.includes(todo.id)" @click="emit('toggleTodo', todo.id)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/></svg></button>
+							<button type="button" :class="[$style.check, $style.press]" :aria-label="goesHomeCopyX.complete({ title: todo.title })" :disabled="busyTodoIds.includes(todo.id)" @click="emit('toggleTodo', todo.id)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5"/></svg></button>
 							<button type="button" :class="$style.todoTitle" @click="emit('navigate', todo.path)">{{ todo.title }}</button>
 							<span :class="$style.due" :data-overdue="todo.overdue">{{ todo.due }}</span>
 						</div>
@@ -123,17 +123,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div :class="$style.head">
 							<h2 :class="[$style.title, $style.fill]">HataFeed<span v-if="data.issues.status === 'ready'" :class="$style.circ">{{ issueViews.length }}</span></h2>
 							<button type="button" :class="[$style.all, $style.press]" @click="emit('navigate', HATAGOES_HOME_PATHS.issues)">ALL</button>
-							<button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :data-open="feedMenu" aria-label="HataFeedに出す" title="出す" :aria-expanded="feedMenu" @click="feedMenu = !feedMenu"><svg :class="$style.plus" :data-open="feedMenu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+							<button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :data-open="feedMenu" :aria-label="goesHomeCopy.postHatafeed" :title="goesHomeCopy.post" :aria-expanded="feedMenu" @click="feedMenu = !feedMenu"><svg :class="$style.plus" :data-open="feedMenu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 						</div>
 						<div :class="$style.collapse" :data-open="feedMenu">
 							<div>
 								<div :class="$style.feedMenu">
-									<button type="button" :class="[$style.feedAction, $style.press]" :tabindex="feedMenu ? undefined : -1" @click="feedMenu = false; emit('create', 'hatafeed', 'issue')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 16v.01"/></svg>イシュー</button>
-									<button type="button" :class="[$style.feedAction, $style.press]" :tabindex="feedMenu ? undefined : -1" @click="feedMenu = false; emit('create', 'hatafeed', 'emoji')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1.8 2 5.2 2 7 0"/><path d="M9.5 10v.01M14.5 10v.01"/></svg>絵文字申請</button>
+									<button type="button" :class="[$style.feedAction, $style.press]" :tabindex="feedMenu ? undefined : -1" @click="feedMenu = false; emit('create', 'hatafeed', 'issue')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 16v.01"/></svg>{{ goesHomeCopy.issue }}</button>
+									<button type="button" :class="[$style.feedAction, $style.press]" :tabindex="feedMenu ? undefined : -1" @click="feedMenu = false; emit('create', 'hatafeed', 'emoji')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1.8 2 5.2 2 7 0"/><path d="M9.5 10v.01M14.5 10v.01"/></svg>{{ goesHomeCopy.emojiRequest }}</button>
 								</div>
 							</div>
 						</div>
-						<p v-if="data.issues.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.issues()">再試行</button></p>
+						<p v-if="data.issues.status === 'error'" :class="$style.state" role="alert">{{ goesHomeCopy.couldNotLoad }}<button type="button" @click="data.loaders.issues()">{{ goesHomeCopy.retry }}</button></p>
 						<div :class="$style.scroll">
 							<button v-for="issue in issueViews" :key="issue.id" type="button" :class="[$style.issue, $style.press]" @click="emit('navigate', issue.path)">
 								<span :class="$style.issueMeta"><span :class="$style.issueNo">{{ issue.no }}</span><span v-if="issue.status" :class="$style.pill">{{ issue.status }}</span><span>{{ issue.kind }}</span></span>
@@ -146,7 +146,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-else-if="id === 'pair'" :class="$style.pair">
 						<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.mini]" :style="delay(index, columnIndex)">
 							<h2 :class="[$style.title, $style.small]">Flowers</h2>
-							<p v-if="data.flower.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.daily()">再試行</button></p>
+							<p v-if="data.flower.status === 'error'" :class="$style.state" role="alert">{{ goesHomeCopy.couldNotLoad }}<button type="button" @click="data.loaders.daily()">{{ goesHomeCopy.retry }}</button></p>
 							<template v-else-if="flower">
 								<button type="button" :class="$style.flower" @click="emit('navigate', HATAGOES_HOME_PATHS.flower)">
 									<span v-if="layout === 'desktop'" :class="$style.flowerRing" :style="{ '--progress': `${flower.progress}%` }" aria-hidden="true"><span><HataskFlowerImage :flower="flower"/></span></span>
@@ -154,37 +154,37 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</button>
 								<!-- 旗鯖fork: 咲ききったら（100%）水やりの代わりに「Harvest」。おはなの画面で収穫する -->
 								<button v-if="flower.progress >= 100" type="button" :class="[$style.water, $style.press, $style.harvest]" @click="emit('navigate', HATAGOES_HOME_PATHS.flower)"><HataShellIcon name="harvest" :size="15"/>Harvest</button>
-								<button v-else type="button" :class="[$style.water, $style.press]" :aria-label="data.waterDone.value ? '水やり済み' : '水をあげる'" :disabled="!data.canWater.value || busyActions.includes('water')" @click="requestWater">
+								<button v-else type="button" :class="[$style.water, $style.press]" :aria-label="data.waterDone.value ? goesHomeCopy.watered : goesHomeCopy.water" :disabled="!data.canWater.value || busyActions.includes('water')" @click="requestWater">
 									<svg v-if="data.waterDone.value" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
 									<svg v-else width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3 4 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-10z"/></svg>
 									{{ data.waterDone.value ? 'Watered' : 'Water' }}
 								</button>
 							</template>
-							<button v-else-if="data.flower.status === 'ready'" type="button" :class="[$style.water, $style.press]" @click="emit('navigate', HATAGOES_HOME_PATHS.flower)">おはなを開く</button>
+							<button v-else-if="data.flower.status === 'ready'" type="button" :class="[$style.water, $style.press]" @click="emit('navigate', HATAGOES_HOME_PATHS.flower)">{{ goesHomeCopy.openFlowers }}</button>
 						</div>
 						<div data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.mini]" :style="delay(index + 1, columnIndex)">
-							<div :class="$style.head"><h2 :class="[$style.title, $style.small]">Hatady</h2><button type="button" :class="[$style.iconButton, $style.corner, $style.press]" aria-label="Hatadyに記録する" title="記録する" @click="emit('create', 'hatady', 'activity')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
-							<p v-if="data.reading.status === 'error'" :class="$style.state" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.reading()">再試行</button></p>
+							<div :class="$style.head"><h2 :class="[$style.title, $style.small]">Hatady</h2><button type="button" :class="[$style.iconButton, $style.corner, $style.press]" :aria-label="goesHomeCopy.recordHatady" :title="goesHomeCopy.record" @click="emit('create', 'hatady', 'activity')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+							<p v-if="data.reading.status === 'error'" :class="$style.state" role="alert">{{ goesHomeCopy.couldNotLoad }}<button type="button" @click="data.loaders.reading()">{{ goesHomeCopy.retry }}</button></p>
 							<template v-else-if="book">
 								<button type="button" :class="$style.flower" @click="emit('navigate', book.path)">
 									<span v-if="layout === 'desktop'" :class="$style.cover" aria-hidden="true"><HyBookCover :title="book.title" :author="book.author" :colorIndex="book.coverColorIndex" :width="28" :showTitle="false"/></span>
 									<span :class="$style.miniCopy"><b>{{ book.title }}</b><small v-if="layout === 'desktop' && pageLabel">{{ pageLabel }}</small></span>
 								</button>
-								<div v-if="book.progress != null" :class="$style.progress" role="img" :aria-label="`${book.progress}%まで読んだ`"><div :style="{ width: `${book.progress}%` }"></div></div>
+								<div v-if="book.progress != null" :class="$style.progress" role="img" :aria-label="goesHomeCopyX.readUp({ progress: book.progress })"><div :style="{ width: `${book.progress}%` }"></div></div>
 								<small v-if="layout === 'mobile' && pageLabel" :class="$style.pages">{{ pageLabel }}</small>
 							</template>
-							<button v-else-if="data.reading.status === 'ready'" type="button" :class="[$style.water, $style.press]" @click="emit('navigate', HATAGOES_HOME_PATHS.reading)">本棚を開く</button>
+							<button v-else-if="data.reading.status === 'ready'" type="button" :class="[$style.water, $style.press]" @click="emit('navigate', HATAGOES_HOME_PATHS.reading)">{{ goesHomeCopy.openBookshelf }}</button>
 						</div>
 					</div>
 
 					<div v-else-if="id === 'notices'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list, $style.flush]" :style="delay(index, columnIndex)">
 						<div :class="[$style.head, $style.flushHead]">
 							<h2 :class="[$style.title, $style.fill]">Notifications<span v-if="data.unread.value != null" :class="[$style.circ, $style.circAccent]">{{ data.unread.value > 99 ? '99+' : data.unread.value }}</span></h2>
-							<button v-if="layout === 'desktop'" type="button" :class="[$style.iconButton, $style.press]" aria-label="通知を更新" title="更新" :disabled="data.notices.status === 'loading'" @click="data.loaders.notices()"><svg :class="$style.spin" :data-spinning="data.notices.status === 'loading'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
+							<button v-if="layout === 'desktop'" type="button" :class="[$style.iconButton, $style.press]" :aria-label="goesHomeCopy.refreshNotifications" :title="goesHomeCopy.refresh" :disabled="data.notices.status === 'loading'" @click="data.loaders.notices()"><svg :class="$style.spin" :data-spinning="data.notices.status === 'loading'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
 							<button type="button" :class="[$style.all, $style.press]" @click="emit('notifications')">ALL</button>
 						</div>
-						<p v-if="data.notices.status === 'error'" :class="[$style.state, $style.pad]" role="alert">読み込めませんでした。<button type="button" @click="data.loaders.notices()">再試行</button></p>
-						<p v-else-if="data.notices.status === 'ready' && !data.notices.data.length" :class="[$style.state, $style.pad]">新しい通知はありません。</p>
+						<p v-if="data.notices.status === 'error'" :class="[$style.state, $style.pad]" role="alert">{{ goesHomeCopy.couldNotLoad }}<button type="button" @click="data.loaders.notices()">{{ goesHomeCopy.retry }}</button></p>
+						<p v-else-if="data.notices.status === 'ready' && !data.notices.data.length" :class="[$style.state, $style.pad]">{{ goesHomeCopy.noNewNotifications }}</p>
 						<button v-for="notice in data.notices.data" :key="notice.id" type="button" :class="[$style.notice, $style.press]" @click="openNotice(notice)">
 							<img v-if="notice.avatarUrl" :class="$style.avatar" :src="notice.avatarUrl" alt="" loading="lazy" decoding="async">
 							<span v-else :class="$style.avatar" aria-hidden="true">{{ notice.initial }}</span>
@@ -211,16 +211,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<!-- 旗鯖fork(2026-11-20 利用者の指示): 公開範囲の枠色は、ケースの縁（上と左右。下はナビ側が続きを描く）に沿って描く -->
 		<div :class="$style.composeDock" :style="[rootStyle, composeRingStyle]" :data-open="composeOpen" :data-ring="composeRingValue ? 'true' : undefined" :inert="!composeOpen" :aria-hidden="!composeOpen">
 			<div>
-				<form :class="[$style.sheet, $style.sheetDocked]" class="hg-new-home" :style="[rootStyle, hk3Style]" aria-label="ノートを書く" @submit.prevent @keydown.esc.stop="composeOpen = false">
-					<button type="button" :class="$style.grabber" aria-label="閉じる" @click="composeOpen = false"><span aria-hidden="true"></span></button>
+				<form :class="[$style.sheet, $style.sheetDocked]" class="hg-new-home" :style="[rootStyle, hk3Style]" :aria-label="goesHomeCopy.writeNote" @submit.prevent @keydown.esc.stop="composeOpen = false">
+					<button type="button" :class="$style.grabber" :aria-label="goesHomeCopy.close" @click="composeOpen = false"><span aria-hidden="true"></span></button>
 					<Hk3Composer ref="sheetComposerRef" compact caseRing draftId="hatagoes:composer:mobile" @posted="composeOpen = false"/>
 				</form>
 			</div>
 		</div>
 	</Teleport>
 	<HatagoesDialog v-else-if="layout === 'mobile'" :open="composeOpen" preferType="drawer" keepRendered @close="composeOpen = false">
-		<form :class="$style.sheet" class="hg-new-home" :style="[rootStyle, hk3Style]" aria-label="ノートを書く" @submit.prevent>
-			<button type="button" :class="$style.grabber" aria-label="閉じる" @click="composeOpen = false"><span aria-hidden="true"></span></button>
+		<form :class="$style.sheet" class="hg-new-home" :style="[rootStyle, hk3Style]" :aria-label="goesHomeCopy.writeNote" @submit.prevent>
+			<button type="button" :class="$style.grabber" :aria-label="goesHomeCopy.close" @click="composeOpen = false"><span aria-hidden="true"></span></button>
 			<Hk3Composer ref="sheetComposerRef" compact draftId="hatagoes:composer:mobile" @posted="composeOpen = false"/>
 		</form>
 	</HatagoesDialog>
@@ -256,6 +256,9 @@ import { hataNoticeAge } from '@/utility/hata-home-notices.js';
 import { currentExpression, expressionDisplayUrl, loadMascot } from '@/utility/mascot-store.js';
 import { hataHk3Style } from '@/utility/hata-hk3-bridge.js';
 import { useHataPullRefresh } from '@/utility/hata-pull-refresh.js';
+import { i18n } from '@/i18n.js';
+const goesHomeCopy = i18n.ts._hata._hatask._goesHome;
+const goesHomeCopyX = i18n.tsx._hata._hatask._goesHome;
 
 type CardId = 'window' | 'feeling' | 'weekly' | 'apps' | 'next' | 'todo' | 'feed' | 'pair' | 'notices' | 'timeline';
 
@@ -320,8 +323,8 @@ const columns = computed<{ label: string; cards: CardId[]; hidden?: boolean }[]>
 	if (props.layout === 'desktop') {
 		return [
 			{ label: 'Today', cards: ['window', 'feeling', 'weekly', 'apps'] },
-			{ label: '今日のこと', cards: ['next', 'todo', 'feed', 'pair'] },
-			{ label: '通知とタイムライン', cards: ['notices', 'timeline'] },
+			{ label: goesHomeCopy.todayThings, cards: ['next', 'todo', 'feed', 'pair'] },
+			{ label: goesHomeCopy.notificationsTimeline, cards: ['notices', 'timeline'] },
 		];
 	}
 	return [
@@ -341,9 +344,9 @@ const meals = computed(() => HATA_MEALS.map(meal => {
 	return { slot: meal.slot, recorded: !!entry, text: entry && note ? `${meal.label} ・ ${note}` : meal.label };
 }));
 const week = computed(() => (data.journal.data?.week ?? []).map((day, index, days) => {
-	const label = index === days.length - 1 ? '今日' : day.label;
+	const label = index === days.length - 1 ? goesHomeCopy.today : day.label;
 	const mood = hataMood(day.mood?.level);
-	return { date: day.date, label, color: mood?.color ?? null, title: `${label}：${mood?.label ?? '記録なし'}` };
+	return { date: day.date, label, color: mood?.color ?? null, title: goesHomeCopyX.dayMood({ label, mood: mood?.label ?? goesHomeCopy.noRecord }) };
 }));
 
 // 旗鯖fork: PC は1画面に収める固定の配置なので2行（6×2）まで。残りは ALL から（途中で切れて見えるのを避ける。利用者の指摘 2026-11-17）。
@@ -357,8 +360,8 @@ const nextEventLabel = computed(() => {
 	const today = data.today.value;
 	const [, month, day] = event.date.split('-').map(Number);
 	const date = event.date === today ? '' : `${month}/${day} `;
-	const time = event.timeStart ? `${event.timeStart}${event.timeEnd ? `–${event.timeEnd}` : ''}` : '終日';
-	return data.planner.data?.schedule.currentEvent?.id === event.id ? `いま ・ ${time}` : `${date}${time}`;
+	const time = event.timeStart ? `${event.timeStart}${event.timeEnd ? `–${event.timeEnd}` : ''}` : goesHomeCopy.allDay;
+	return data.planner.data?.schedule.currentEvent?.id === event.id ? goesHomeCopyX.now({ time }) : `${date}${time}`;
 });
 const todoTotal = computed(() => data.planner.data?.todo.total ?? data.planner.data?.todo.rows.length ?? 0);
 const todos = computed(() => (data.planner.data?.todo.rows ?? []).slice(0, 3).map(row => ({

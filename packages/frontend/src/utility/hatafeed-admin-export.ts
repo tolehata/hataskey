@@ -13,23 +13,26 @@ import type { HataFeedCategory, HataFeedEditableStatus } from '@/utility/hatafee
 import { downloadHataFeedJson, localDayEndIso, localDayStartIso, validateHataFeedExportRange } from '@/utility/hatafeed-export.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+const exportDataCopy = i18n.ts._hata._hatafeed._adminExportData;
+const exportDataCopyX = i18n.tsx._hata._hatafeed._adminExportData;
 
 export type HataFeedExportClosed = 'all' | 'open' | 'closed';
 export type HataFeedExportInclude = 'description' | 'comments' | 'code' | 'resolution' | 'authors' | 'stats';
 
 export const HATAFEED_EXPORT_CLOSED: readonly { id: HataFeedExportClosed; label: string }[] = [
-	{ id: 'all', label: 'すべて' },
-	{ id: 'open', label: '受付中のみ' },
-	{ id: 'closed', label: '終了のみ' },
+	{ id: 'all', label: exportDataCopy.all },
+	{ id: 'open', label: exportDataCopy.acceptingOnly },
+	{ id: 'closed', label: exportDataCopy.closedOnly },
 ];
 
 export const HATAFEED_EXPORT_INCLUDES: readonly { id: HataFeedExportInclude; label: string }[] = [
-	{ id: 'description', label: '本文' },
-	{ id: 'comments', label: '会話' },
-	{ id: 'code', label: 'コード' },
-	{ id: 'resolution', label: '解決メモ' },
-	{ id: 'authors', label: '投稿者' },
-	{ id: 'stats', label: '統計' },
+	{ id: 'description', label: exportDataCopy.body },
+	{ id: 'comments', label: exportDataCopy.conversation },
+	{ id: 'code', label: exportDataCopy.code },
+	{ id: 'resolution', label: exportDataCopy.resolutionNote },
+	{ id: 'authors', label: exportDataCopy.authors },
+	{ id: 'stats', label: exportDataCopy.stats },
 ];
 
 const COUNT_DELAY = 300;
@@ -82,7 +85,7 @@ export function useHataFeedAdminExport(options: { projectId: Readonly<Ref<string
 	let timer: number | undefined;
 
 	const numberInvalid = computed(() => [numberFrom.value, numberTo.value].some(text => text.trim() !== '' && positive(text) == null));
-	const error = computed(() => numberInvalid.value ? '番号は数字で入力してください' : validateHataFeedExportRange({ numberFrom: positive(numberFrom.value) ?? null, numberTo: positive(numberTo.value) ?? null, createdFrom: createdFrom.value, createdTo: createdTo.value }));
+	const error = computed(() => numberInvalid.value ? exportDataCopy.enterNumbersAsDigits : validateHataFeedExportRange({ numberFrom: positive(numberFrom.value) ?? null, numberTo: positive(numberTo.value) ?? null, createdFrom: createdFrom.value, createdTo: createdTo.value }));
 	const canExport = computed(() => !exporting.value && error.value == null && count.value != null && count.value > 0);
 
 	const range = computed(() => ({
@@ -133,10 +136,10 @@ export function useHataFeedAdminExport(options: { projectId: Readonly<Ref<string
 			downloadHataFeedJson(data, `hatafeed-issues-${projectId}-${now.slice(0, 10)}.json`);
 			entries.value = [{ at: now, count: data.issueCount }, ...entries.value].slice(0, HISTORY_MAX);
 			writeHataFeedExports(projectId, entries.value);
-			options.flash(`${data.issueCount}件を書き出しました`);
+			options.flash(exportDataCopyX.exported({ issueCount: data.issueCount }));
 		} catch (failure) {
 			const limited = (failure as { code?: string } | null)?.code === 'RATE_LIMIT_EXCEEDED';
-			options.flash(limited ? '1時間に書き出せる回数を超えました' : '書き出せませんでした', true);
+			options.flash(limited ? exportDataCopy.youveReachedHourlyExport : exportDataCopy.couldNotExport, true);
 		} finally {
 			exporting.value = false;
 		}

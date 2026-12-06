@@ -8,13 +8,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="hatafeed-look-scope" :class="$style.root">
 	<header :class="$style.head" :inert="detailOpen ? true : undefined">
-		<div :class="$style.headSide"><button type="button" class="hfl-press" data-panel-back :class="$style.round" aria-label="イシューへ戻る" @click="emit('close')"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2"/></button></div>
-		<h1 :class="$style.title"><span aria-hidden="true">Manage</span><span :class="$style.sr">イシューの管理</span></h1>
-		<div :class="[$style.headSide, $style.headEnd]"><HataFeedAdminSearch v-if="view === 'queue'" v-model="admin.query" phone label="イシューを検索" placeholder="タイトル・#番号"/></div>
+		<div :class="$style.headSide"><button type="button" class="hfl-press" data-panel-back :class="$style.round" :aria-label="adminMCopy.backIssue" @click="emit('close')"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2"/></button></div>
+		<h1 :class="$style.title"><span aria-hidden="true">Manage</span><span :class="$style.sr">{{ adminMCopy.manageIssues }}</span></h1>
+		<div :class="[$style.headSide, $style.headEnd]"><HataFeedAdminSearch v-if="view === 'queue'" v-model="admin.query" phone :label="adminMCopy.searchIssues" :placeholder="adminMCopy.searchPlaceholder"/></div>
 	</header>
-	<div role="tablist" aria-label="管理の画面" :class="$style.views" :inert="detailOpen ? true : undefined">
+	<div role="tablist" :aria-label="adminMCopy.adminScreens" :class="$style.views" :inert="detailOpen ? true : undefined">
 		<span :class="$style.pill" :style="{ transform: `translateX(${VIEWS.findIndex(item => item.id === view) * 100}%)` }" aria-hidden="true"></span>
-		<button v-for="item in VIEWS" :key="item.id" type="button" role="tab" :class="$style.view" :aria-selected="view === item.id" :aria-label="item.id === 'queue' && newCount ? `${item.label}（新着${newCount}件）` : item.label" @click="setView(item.id)">
+		<button v-for="item in VIEWS" :key="item.id" type="button" role="tab" :class="$style.view" :aria-selected="view === item.id" :aria-label="item.id === 'queue' && newCount ? adminMCopyX.tabNew({ label: item.label, newCount }) : item.label" @click="setView(item.id)">
 			<HataFeedIcon :key="String(view === item.id)" :class="view === item.id ? $style.viewIcon : undefined" :name="item.icon" :size="17" :stroke="2.1"/><span>{{ item.label }}</span><span v-if="item.id === 'queue' && newCount" :class="$style.badge" aria-hidden="true">{{ newCount }}</span>
 		</button>
 	</div>
@@ -23,20 +23,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<HataFeedAdminExport v-else-if="view === 'export'" phone :state="exporter"/>
 	<HataFeedAdminProjects v-else ref="projectsView" phone :state="projects" @remove="confirming = 'project'"/>
 
-	<section ref="detail" role="dialog" aria-label="イシューの管理" :class="$style.detail" :data-open="detailOpen" :aria-hidden="!detailOpen" :inert="detailOpen ? undefined : true" tabindex="-1" @keydown.esc.stop="detailOpen = false">
+	<section ref="detail" role="dialog" :aria-label="adminMCopy.manageIssues" :class="$style.detail" :data-open="detailOpen" :aria-hidden="!detailOpen" :inert="detailOpen ? undefined : true" tabindex="-1" @keydown.esc.stop="detailOpen = false">
 		<div :class="$style.detailHead">
-			<button type="button" class="hfl-press" :class="$style.round" aria-label="一覧へ戻る" @click="detailOpen = false"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2"/></button>
+			<button type="button" class="hfl-press" :class="$style.round" :aria-label="adminMCopy.backList" @click="detailOpen = false"><HataFeedIcon name="chevronLeft" :size="22" :stroke="2"/></button>
 			<span :class="$style.no">{{ admin.issue ? `#${admin.issue.number}` : '' }}</span>
-			<button v-if="admin.issue" type="button" class="hfl-press" :class="[$style.round, $style.sub]" :aria-label="`#${admin.issue.number} をイシューの画面で開く`" @click="emit('openIssue', admin.issue.id)"><HataFeedIcon name="external" :size="19" :stroke="2"/></button>
+			<button v-if="admin.issue" type="button" class="hfl-press" :class="[$style.round, $style.sub]" :aria-label="adminMCopyX.openNumber({ number: admin.issue.number })" @click="emit('openIssue', admin.issue.id)"><HataFeedIcon name="external" :size="19" :stroke="2"/></button>
 		</div>
 		<div :class="$style.scroll">
 			<HataFeedAdminBody phone :admin="admin" @openIssue="emit('openIssue', $event)"/>
 			<HataFeedAdminFields v-if="admin.issue && admin.draft" phone :admin="admin"/>
 		</div>
 		<div v-if="admin.issue && admin.draft" :class="$style.foot">
-			<button type="button" class="hfl-press" :class="$style.footButton" :aria-label="admin.issue.closed ? '受付を再開' : '受付を終了'" :disabled="!admin.canManage || admin.busy" @click="admin.toggleClose()"><HataFeedIcon :name="admin.issue.closed ? 'unlock' : 'lock'" :size="20" :stroke="2"/></button>
-			<button type="button" class="hfl-press" :class="[$style.footButton, $style.danger]" aria-label="イシューを削除" :disabled="admin.busy" @click="confirming = 'issue'"><HataFeedIcon name="trash" :size="20" :stroke="2"/></button>
-			<button type="button" class="hfl-press" :class="$style.save" :disabled="!admin.dirty || !admin.canManage || admin.busy" @click="admin.save()"><HataFeedIcon name="check" :size="18" :stroke="2.4"/>変更を保存</button>
+			<button type="button" class="hfl-press" :class="$style.footButton" :aria-label="admin.issue.closed ? adminMCopy.reopen : adminMCopy.closeIssue" :disabled="!admin.canManage || admin.busy" @click="admin.toggleClose()"><HataFeedIcon :name="admin.issue.closed ? 'unlock' : 'lock'" :size="20" :stroke="2"/></button>
+			<button type="button" class="hfl-press" :class="[$style.footButton, $style.danger]" :aria-label="adminMCopy.deleteIssue" :disabled="admin.busy" @click="confirming = 'issue'"><HataFeedIcon name="trash" :size="20" :stroke="2"/></button>
+			<button type="button" class="hfl-press" :class="$style.save" :disabled="!admin.dirty || !admin.canManage || admin.busy" @click="admin.save()"><HataFeedIcon name="check" :size="18" :stroke="2.4"/>{{ adminMCopy.saveChanges }}</button>
 		</div>
 	</section>
 
@@ -57,6 +57,9 @@ import HataFeedAdminProjects from '@/components/hatafeed/HataFeedAdminProjects.v
 import HataFeedAdminSearch from '@/components/hatafeed/HataFeedAdminSearch.vue';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { HATAFEED_ADMIN_VIEWS as VIEWS, useHataFeedAdminScreen } from '@/utility/use-hatafeed-admin-screen.js';
+import { i18n } from '@/i18n.js';
+const adminMCopy = i18n.ts._hata._hatafeed._issueAdminMobile;
+const adminMCopyX = i18n.tsx._hata._hatafeed._issueAdminMobile;
 
 const props = defineProps<{
 	projectId: string | null;

@@ -8,12 +8,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div v-if="row.image" :class="$style.notes">
 	<div v-if="info.message || dup || noLicense || kept" class="hfp-rows">
 		<div v-if="info.message" :class="$style.warn"><HataFeedIcon name="alertCircle" :size="16" :stroke="2.2"/><span class="hfp-grow">{{ info.message }}</span></div>
-		<div v-else-if="dup" :class="$style.warn"><HataFeedIcon name="copy" :size="16" :stroke="2.2"/><span class="hfp-grow">同じ名前の絵文字があります</span></div>
-		<div v-if="noLicense" :class="$style.warn"><HataFeedIcon name="license" :size="16" :stroke="2.2"/><span class="hfp-grow">出典が書かれていません</span></div>
-		<div v-if="kept"><HataFeedIcon name="history" :size="16" :stroke="2"/><span class="hfp-grow">今の値のまま：{{ kept }}</span></div>
-		<div v-if="info.kind === 'bad'"><button type="button" class="hfl-press hfp-chip" data-tone="line" @click="state.fix(row.key)"><HataFeedIcon name="pen" :size="13" :stroke="2.2"/><span class="hfl-ell">:{{ state.fixedName(row) }}: にする</span></button></div>
+		<div v-else-if="dup" :class="$style.warn"><HataFeedIcon name="copy" :size="16" :stroke="2.2"/><span class="hfp-grow">{{ notesCopy.emojiSameNameExists }}</span></div>
+		<div v-if="noLicense" :class="$style.warn"><HataFeedIcon name="license" :size="16" :stroke="2.2"/><span class="hfp-grow">{{ notesCopy.noSourceGiven }}</span></div>
+		<div v-if="kept"><HataFeedIcon name="history" :size="16" :stroke="2"/><span class="hfp-grow">{{ notesCopyX.keepCurrent({ kept }) }}</span></div>
+		<div v-if="info.kind === 'bad'"><button type="button" class="hfl-press hfp-chip" data-tone="line" @click="state.fix(row.key)"><HataFeedIcon name="pen" :size="13" :stroke="2.2"/><span class="hfl-ell">{{ notesCopyX.renameTo({ p: state.fixedName(row) }) }}</span></button></div>
 	</div>
-	<div v-if="dup && now" :class="$style.compare"><span><img :src="now" alt="" loading="lazy">今</span><HataFeedIcon name="arrowRight" :size="18" :stroke="2"/><span><img v-if="row.url" :src="row.url" alt="" loading="lazy">新しい絵</span></div>
+	<div v-if="dup && now" :class="$style.compare"><span><img :src="now" alt="" loading="lazy">{{ notesCopy.now }}</span><HataFeedIcon name="arrowRight" :size="18" :stroke="2"/><span><img v-if="row.url" :src="row.url" alt="" loading="lazy">{{ notesCopy.newImage }}</span></div>
 </div>
 </template>
 
@@ -24,6 +24,9 @@ import type { HataFeedEmojiImportState, ImportRow } from '@/utility/use-hatafeed
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { customEmojisMap } from '@/custom-emojis.js';
 import { IMPORT_FIELDS } from '@/utility/use-hatafeed-emoji-import.js';
+import { i18n } from '@/i18n.js';
+const notesCopy = i18n.ts._hata._hatafeed._importNotes;
+const notesCopyX = i18n.tsx._hata._hatafeed._importNotes;
 
 const props = defineProps<{ state: HataFeedEmojiImportState; row: ImportRow }>();
 

@@ -7,10 +7,10 @@ import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 const me = vi.hoisted(() => ({ value: { id: 'me', isAdmin: true } as Record<string, unknown>, moderator: true }));
 vi.mock('@/i.js', () => ({ get $i() { return me.value; }, get iAmModerator() { return me.moderator; } }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
-vi.mock('@/i18n.js', () => {
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), (() => {
 	const text = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
 	return { i18n: { ts: { _hata: { _hatafeed: { _shared: text, _emojiChangeCommon: text, _emojiTerms: text, _emojiChangeWizard: text, _emojiApprove: text, _notificationGroup: text } } }, tsx: { _hata: { _hatafeed: { _shared: {}, _notificationGroup: {} } } } } };
-});
+})().i18n));
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: { getItemAsJson: () => null, setItemAsJson: () => {} } }));
 vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string) => `proxy:${url}` }));
 const clipboard = vi.hoisted(() => ({ copy: vi.fn() }));

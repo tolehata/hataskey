@@ -9,6 +9,8 @@
 // 記録はアカウントごと（registry の Hatask の場所）。ほかの端末で書き出しても、こちらでは出ない。
 
 import { hataNoticeDayKey } from '@/utility/hata-notice.js';
+import { i18n } from '@/i18n.js';
+const exportItemsCopy = i18n.ts._hata._hatask._exportItems;
 
 /** misskeyApi をそのまま渡せる形（読む・書くの2つだけ）。犬の隠しゲーム（hatask-dog-game.ts）の自己ベストでも使う */
 export type RegistryApi = {
@@ -21,7 +23,7 @@ export const HATASK_EXPORT_REMINDER_KEY = 'exportReminder';
 export const HATASK_EXPORT_INTERVAL_DAYS = 30;
 export const HATASK_EXPORT_LATER_DAYS = 7;
 /** Hatask の設定の書き出しに入っているもの（予定と ToDo の書き出し・記録の書き出し） */
-export const HATASK_EXPORT_ITEMS = ['ToDo', '予定', 'テンプレート', 'きもち', 'ごはん', 'お花'] as const;
+export const HATASK_EXPORT_ITEMS = ['ToDo', exportItemsCopy.events, exportItemsCopy.templates, exportItemsCopy.mood, exportItemsCopy.meals, exportItemsCopy.flowers] as const;
 
 export type HataskExportChoice = 'export' | 'later' | 'off';
 export type HataskExportReminderState = {

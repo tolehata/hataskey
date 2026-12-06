@@ -10,8 +10,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	data-kyu-card="after"
 	:data-layout="layout"
 	:data-transition="settings.transition"
-	aria-roledescription="カルーセル"
-	aria-label="お知らせとあいさつ"
+	:aria-roledescription="windowCopy.carousel"
+	:aria-label="windowCopy.noticesGreetings"
 	:data-touch-active="touchActive || undefined"
 	@pointerdown="onPointerDown"
 	@pointerenter="hovered = true"
@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	>
 		<div
 			:class="$style.slide"
-			aria-roledescription="スライド"
+			:aria-roledescription="windowCopy.slide"
 			:aria-label="`1 / ${count}`"
 			data-today-slide="greeting"
 			:data-current="String(current === 0)"
@@ -61,7 +61,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			v-for="(slide, index) in showing"
 			:key="slide.id"
 			:class="$style.slide"
-			aria-roledescription="スライド"
+			:aria-roledescription="windowCopy.slide"
 			:aria-label="`${index + 2} / ${count}`"
 			:data-today-slide="slide.kind"
 			:data-current="String(current === index + 1)"
@@ -91,17 +91,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<template v-if="count > 1 && layout === 'desktop' && settings.arrows">
 		<!-- 旗鯖fork(2026-11-26 利用者の指示): 矢印は普段は隠す。マウスはカルーセルの上にあるとき、タブレット（指）はカルーセルをタップしたときだけ出す -->
-		<button type="button" :class="[$style.arrow, $style.prev]" aria-label="前へ" :disabled="!settings.loop && current === 0" @click="goTo(current - 1)"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
-		<button type="button" :class="[$style.arrow, $style.next]" aria-label="次へ" :disabled="!settings.loop && current === count - 1" @click="goTo(current + 1)"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+		<button type="button" :class="[$style.arrow, $style.prev]" :aria-label="windowCopy.previous" :disabled="!settings.loop && current === 0" @click="goTo(current - 1)"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+		<button type="button" :class="[$style.arrow, $style.next]" :aria-label="windowCopy.next" :disabled="!settings.loop && current === count - 1" @click="goTo(current + 1)"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
 	</template>
-	<div v-if="count > 1 && settings.dots" :class="$style.dots" role="group" aria-label="スライドを選ぶ">
+	<div v-if="count > 1 && settings.dots" :class="$style.dots" role="group" :aria-label="windowCopy.chooseSlide">
 		<button
 			v-for="i in count"
 			:key="i"
 			type="button"
 			:class="$style.dot"
 			:data-current="i - 1 === current ? 'true' : undefined"
-			:aria-label="`${i}枚目`"
+			:aria-label="windowCopyX.slide2({ i })"
 			:aria-current="i - 1 === current ? 'true' : undefined"
 			@click="goTo(i - 1)"
 		></button>
@@ -120,6 +120,9 @@ import { prefer } from '@/preferences.js';
 import { hataTodayWindowMask, isLightHataLook } from '@/utility/hata-look.js';
 import { hataTodayBackdrop, hataTodayGreeting, hataTodayDateLabel, splitJapaneseLines } from '@/utility/hata-today-window.js';
 import { defaultHataCarousel, hataCarouselHasButton, hataCarouselShowing } from '@/utility/hata-carousel.js';
+import { i18n } from '@/i18n.js';
+const windowCopy = i18n.ts._hata._hatask._todayWindow;
+const windowCopyX = i18n.tsx._hata._hatask._todayWindow;
 
 const props = withDefaults(defineProps<{
 	theme: HataLookTheme;

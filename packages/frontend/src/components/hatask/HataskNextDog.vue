@@ -36,7 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<path :class="$style.ground" d="M2 32h108"/>
 	</svg>
 	<span :class="$style.srOnly">{{ label }}</span>
-	<span v-if="refused" :class="$style.bubble" data-dog-refused>また今度ね（動きを減らす設定がオン）</span>
+	<span v-if="refused" :class="$style.bubble" data-dog-refused>{{ nextDogCopy.refused }}</span>
 </span>
 </template>
 
@@ -45,8 +45,10 @@ import { onBeforeUnmount, ref, shallowRef } from 'vue';
 import { prefer } from '@/preferences.js';
 import { HATASK_DOG_GAME, dogGameAllowed } from '@/utility/hatask-dog-game.js';
 import type { Point } from '@/utility/hatask-dog-game.js';
+import { i18n } from '@/i18n.js';
+const nextDogCopy = i18n.ts._hata._hatask._nextDog;
 
-const props = withDefaults(defineProps<{ motion?: boolean; label?: string; playable?: boolean }>(), { motion: true, label: '次の予定はありません', playable: false });
+const props = withDefaults(defineProps<{ motion?: boolean; label?: string; playable?: boolean }>(), { motion: true, label: i18n.ts._hata._hatask._nextDog.noNextEvent, playable: false });
 const emit = defineEmits<{ (event: 'play', origin: Point): void }>();
 
 const rootEl = shallowRef<HTMLElement | null>(null);

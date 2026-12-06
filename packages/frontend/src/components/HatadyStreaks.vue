@@ -32,22 +32,22 @@
 				></progress>
 			</div>
 		</section>
-		<section v-if="inHataGoes" :class="$style.calendar" aria-label="記録カレンダー">
+		<section v-if="inHataGoes" :class="$style.calendar" :aria-label="streakCopy.recordCalendar">
 			<div :class="$style.calendarHead">
-				<button type="button" aria-label="前の月" @click="moveMonth(-1)"><i class="ti ti-chevron-left"></i></button>
+				<button type="button" :aria-label="streakCopy.previousMonth" @click="moveMonth(-1)"><i class="ti ti-chevron-left"></i></button>
 				<h3>{{ monthLabel(calendarMonth) }}</h3>
-				<button type="button" aria-label="次の月" @click="moveMonth(1)"><i class="ti ti-chevron-right"></i></button>
+				<button type="button" :aria-label="streakCopy.nextMonth" @click="moveMonth(1)"><i class="ti ti-chevron-right"></i></button>
 			</div>
 			<div :key="calendarMonth" :class="$style.calendarGrid">
 				<span v-for="weekday in weekdays" :key="weekday" :class="$style.weekday">{{ weekday }}</span>
 				<span v-for="n in calendarLeading" :key="`blank-${n}`" aria-hidden="true"></span>
-				<button v-for="date in calendarDates" :key="date.key" type="button" :aria-label="`${date.key}・${date.recorded ? '記録あり' : '記録なし'}`" :data-date="date.key" :aria-pressed="selected?.start === date.key && selected?.end === date.key" :data-recorded="date.recorded" :class="$style.calendarDay" @click="openPeriod({ start: date.key, end: date.key, days: 1 })">{{ date.day }}</button>
+				<button v-for="date in calendarDates" :key="date.key" type="button" :aria-label="`${date.key}・${date.recorded ? streakCopy.recorded : streakCopy.notRecorded}`" :data-date="date.key" :aria-pressed="selected?.start === date.key && selected?.end === date.key" :data-recorded="date.recorded" :class="$style.calendarDay" @click="openPeriod({ start: date.key, end: date.key, days: 1 })">{{ date.day }}</button>
 			</div>
 		</section>
-		<section v-if="inHataGoes && selected" :key="`${selected.start}-${selected.end}`" :class="$style.selectedDay" :aria-label="`${range(selected)}の記録`">
-			<h3>{{ selected.start === selected.end ? `この日の記録 · ${range(selected)}` : i18n.tsx._hata._hatady._streaks.periodRecords({ range: range(selected) }) }}</h3>
+		<section v-if="inHataGoes && selected" :key="`${selected.start}-${selected.end}`" :class="$style.selectedDay" :aria-label="streakCopyX.recordsFor({ p: range(selected) })">
+			<h3>{{ selected.start === selected.end ? streakCopyX.dayRecords({ p: range(selected) }) : i18n.tsx._hata._hatady._streaks.periodRecords({ range: range(selected) }) }}</h3>
 			<p v-if="periodLoading" class="hy-empty">{{ copy.loading }}</p>
-			<p v-if="periodError" class="hy-error" role="alert">{{ periodError }} <button type="button" :class="$style.retry" @click="openPeriod(selected, true)">再試行</button></p>
+			<p v-if="periodError" class="hy-error" role="alert">{{ periodError }} <button type="button" :class="$style.retry" @click="openPeriod(selected, true)">{{ streakCopy.retry }}</button></p>
 			<p v-if="!periodLoading && !periodError && periodRows.length === 0" class="hy-empty">{{ copy.empty }}</p>
 			<HatadyActivityCard
 				v-for="a in periodRows" :key="a.id" :activity="a"
@@ -172,6 +172,8 @@ import { useHataGoesPopup } from '@/utility/hatagoes-popup.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+const streakCopy = i18n.ts._hata._hatady._streaks;
+const streakCopyX = i18n.tsx._hata._hatady._streaks;
 
 const contextualPopup = useHataGoesPopup();
 const inHataGoes = inject(HATA_GOES_HOST, null) != null;
@@ -210,7 +212,8 @@ const days = computed(() => {
 	return [...out].sort();
 });
 const calendarMonth = ref(localDateKey(new Date()).slice(0, 7));
-const weekdays = ['月', '火', '水', '木', '金', '土', '日'];
+// 月曜はじまり。2024-01-01 は月曜日
+const weekdays = Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(versatileLang, { weekday: 'short' }).format(new Date(2024, 0, 1 + index)));
 const calendarLeading = computed(() => {
 	const [year, month] = calendarMonth.value.split('-').map(Number);
 	return (new Date(year, month - 1, 1).getDay() + 6) % 7;
@@ -261,7 +264,7 @@ const months = computed(() =>
 );
 
 function monthLabel(key: string): string {
-	return versatileLang.startsWith('ja') ? key.replace('-', '年') + '月' : new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: 'long' }).format(new Date(`${key}-01T12:00:00`));
+	return new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: 'long' }).format(new Date(`${key}-01T12:00:00`));
 }
 
 function range(p: Period) {

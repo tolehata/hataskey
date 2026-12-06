@@ -14,6 +14,17 @@ function localizedPolicy(key: string): LocalizedPolicy | undefined {
 	return (copy._policies as Record<string, LocalizedPolicy>)[key];
 }
 
+/** サーバーが既定で保存する感謝バナーの見出し。この値のときだけ、表示する言語の既定の見出し（defaultBannerFirst / Second）に置き換える。 */
+export const SUPPORT_DEFAULT_BANNER_TITLE = 'ご支援ありがとうございます！';
+
+/** サーバーが既定で保存する感謝バナーの本文（backend の defaultHataskSupportSettings と同じ）。 */
+export const SUPPORT_DEFAULT_BANNER_MESSAGE = 'みなさんのご支援が、\nサーバーの運営を支えています。\nいつもこの場所を大切にしてくださり、\nありがとうございます';
+
+/** 感謝バナーの本文。サーバーの既定のままなら表示する言語の既定の本文にし、運営が書いた本文はそのまま出す。 */
+export function supportBannerMessage(message: string): string {
+	return message === SUPPORT_DEFAULT_BANNER_MESSAGE ? copy.defaultBannerMessage : message;
+}
+
 /** Display metadata only. Effective permissions always come from the server. */
 export const SUPPORT_POLICIES = [
 	{ key: 'driveCapacityMb', name: 'ドライブ容量', icon: 'cloud', type: 'capacity', description: '画像や動画、ファイルを保存できる容量が増えます' },

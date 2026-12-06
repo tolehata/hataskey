@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <Teleport v-if="target" :to="target">
 	<section role="dialog" aria-modal="true" :aria-labelledby="titleId" class="hatafeed-look-scope" :class="$style.root" data-hy-full-view @keydown.esc.stop="emit('back')">
 		<div :class="$style.head">
-			<button ref="backButton" type="button" class="hfl-press" :class="$style.circle" aria-label="戻る" title="戻る" @click="emit('back')"><HatadyIcon name="back" :size="20" :stroke="2"/></button>
+			<button ref="backButton" type="button" class="hfl-press" :class="$style.circle" :aria-label="fullCopy.back" :title="fullCopy.back" @click="emit('back')"><HatadyIcon name="back" :size="20" :stroke="2"/></button>
 			<h1 :id="titleId" :class="$style.title">{{ title }}</h1>
 			<div ref="actionsEl" :class="$style.actions"></div>
 		</div>
@@ -22,6 +22,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script setup lang="ts">
 import { nextTick, onMounted, shallowRef, useId } from 'vue';
 import HatadyIcon from '@/components/hatady/HatadyIcon.vue';
+import { i18n } from '@/i18n.js';
+const fullCopy = i18n.ts._hata._hatady._fullView;
 
 defineProps<{ target: HTMLElement | null; title: string }>();
 const emit = defineEmits<{ (event: 'back'): void }>();

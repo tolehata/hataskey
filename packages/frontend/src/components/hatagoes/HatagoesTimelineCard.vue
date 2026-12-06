@@ -10,31 +10,31 @@ PC の投稿欄は UI S の投稿欄（Hk3Composer）をそのまま使う。色
 	<!-- 段階⑥（キャンバス MergedPC）：見出しの「Timeline」の文字を外し、左に自分のアイコン（丸枠。押すとカラムの中でプロフィール）、
 	     種類の切り替えは真ん中、更新は＋の左。種類のアイコンは通常のタイムラインと同じ -->
 	<div :class="$style.head">
-		<button v-if="layout === 'desktop' && $i" type="button" :class="[$style.me, $style.press]" aria-label="自分のプロフィール" title="プロフィール" @click="profile = { acct: null }"><img v-if="$i.avatarUrl" :class="$style.meImg" :src="$i.avatarUrl" alt="" decoding="async"><i v-else class="ti ti-user" aria-hidden="true"></i></button>
+		<button v-if="layout === 'desktop' && $i" type="button" :class="[$style.me, $style.press]" :aria-label="tlCopy.myProfile" :title="tlCopy.profile" @click="profile = { acct: null }"><img v-if="$i.avatarUrl" :class="$style.meImg" :src="$i.avatarUrl" alt="" decoding="async"><i v-else class="ti ti-user" aria-hidden="true"></i></button>
 		<div :class="$style.kindsWrap">
-			<div role="group" aria-label="タイムラインの種類" :class="$style.kinds">
+			<div role="group" :aria-label="tlCopy.timelineType" :class="$style.kinds">
 				<span :class="$style.kindPill" :style="{ transform: `translateX(calc(${pillIndex} * var(--kind-w, 34px)))` }" aria-hidden="true"></span>
 				<button v-for="item in HATA_TIMELINES" :key="item.id" type="button" :class="$style.kind" :aria-label="item.label" :title="item.label" :aria-pressed="src === item.id" @click="pickBasic(item.id)"><i :class="basicTimelineIconClass(item.id)" aria-hidden="true"></i></button>
 				<!-- 旗鯖fork(2026-11-19 利用者の指示): リスト・アンテナ・チャンネルは5つ目のボタンから、カラムの中に開く一覧で選ぶ -->
 				<button type="button" :class="$style.kind" :aria-label="extraButtonLabel" :title="extraButtonLabel" :aria-pressed="isExtra" :aria-expanded="kindPanelOpen" :aria-controls="kindPanelId" data-kind-more @click="toggleKindPanel"><i :class="isExtra ? currentIcon : 'ti ti-dots'" aria-hidden="true"></i></button>
 			</div>
 			<!-- 旗鯖fork(2026-11-19 利用者の指示): 欄が細い（340px 未満）ときは、並んだボタンの代わりにプルダウン。ポップアップではなく、カラムの中に一覧がなめらかに開く -->
-			<button v-if="layout === 'desktop'" type="button" :class="[$style.kindSelect, $style.press]" :aria-expanded="kindPanelOpen" :aria-controls="kindPanelId" :aria-label="`タイムラインの種類：${currentLabel}`" :title="currentLabel" data-kind-select @click="toggleKindPanel"><i :class="currentIcon" aria-hidden="true"></i><span>{{ currentLabel }}</span><i class="ti ti-chevron-down" :class="$style.kindChevron" :data-open="kindPanelOpen" aria-hidden="true"></i></button>
+			<button v-if="layout === 'desktop'" type="button" :class="[$style.kindSelect, $style.press]" :aria-expanded="kindPanelOpen" :aria-controls="kindPanelId" :aria-label="tlCopyX.timelineTypeIs({ currentLabel })" :title="currentLabel" data-kind-select @click="toggleKindPanel"><i :class="currentIcon" aria-hidden="true"></i><span>{{ currentLabel }}</span><i class="ti ti-chevron-down" :class="$style.kindChevron" :data-open="kindPanelOpen" aria-hidden="true"></i></button>
 		</div>
-		<button type="button" :class="[$style.iconButton, $style.press]" aria-label="タイムラインを更新" title="更新" :disabled="reloading" @click="reload"><svg :class="$style.spin" :data-spinning="reloading" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
-		<button v-if="layout === 'desktop'" type="button" :class="[$style.compose, $style.press]" :data-open="composeOpen" aria-label="投稿する" title="投稿する" :aria-expanded="composeOpen" @click="toggleCompose"><svg :class="$style.plus" :data-open="composeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+		<button type="button" :class="[$style.iconButton, $style.press]" :aria-label="tlCopy.refreshTimeline" :title="tlCopy.refresh" :disabled="reloading" @click="reload"><svg :class="$style.spin" :data-spinning="reloading" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></svg></button>
+		<button v-if="layout === 'desktop'" type="button" :class="[$style.compose, $style.press]" :data-open="composeOpen" :aria-label="tlCopy.post" :title="tlCopy.post" :aria-expanded="composeOpen" @click="toggleCompose"><svg :class="$style.plus" :data-open="composeOpen" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 	</div>
 	<div :id="kindPanelId" :class="$style.collapse" :data-open="kindPanelOpen" :inert="!kindPanelOpen" data-kind-panel>
 		<div>
-			<div :class="$style.kindPanel" role="group" aria-label="タイムラインを選ぶ" @keydown.esc.stop="closeKindPanel">
+			<div :class="$style.kindPanel" role="group" :aria-label="tlCopy.chooseTimeline" @keydown.esc.stop="closeKindPanel">
 				<div :class="$style.kindPanelBasics">
 					<button v-for="item in HATA_TIMELINES" :key="item.id" type="button" :class="[$style.kindRow, $style.press]" :aria-pressed="src === item.id" @click="pickBasic(item.id)"><i :class="basicTimelineIconClass(item.id)" aria-hidden="true"></i><span>{{ item.label }}</span></button>
 				</div>
 				<section v-for="group in extraGroups" :key="group.kind" :class="$style.kindGroup" :aria-label="group.label">
 					<!-- 旗鯖fork(2026-11-26 利用者の指摘): 無いときは「〇〇はまだありません」の文ではなく、見出しの右の数を 0 にする（ある種類も同じ所に数を出す） -->
 					<h3><i :class="group.icon" aria-hidden="true"></i>{{ group.label }}<span v-if="extraState === 'ready'" :class="$style.kindCount" data-kind-count>{{ group.items.length }}</span></h3>
-					<p v-if="extraState === 'loading'" :class="$style.kindNote" role="status">読み込んでいます…</p>
-					<p v-else-if="extraState === 'error'" :class="$style.kindNote" role="alert">読み込めませんでした。<button type="button" @click="loadExtras(true)">再試行</button></p>
+					<p v-if="extraState === 'loading'" :class="$style.kindNote" role="status">{{ tlCopy.loading }}</p>
+					<p v-else-if="extraState === 'error'" :class="$style.kindNote" role="alert">{{ tlCopy.couldNotLoad }}<button type="button" @click="loadExtras(true)">{{ tlCopy.retry }}</button></p>
 					<button v-for="item in group.items" :key="item.id" type="button" :class="[$style.kindRow, $style.press]" :aria-pressed="src === group.kind && target?.id === item.id" @click="pickExtra(group.kind, item)"><i :class="group.icon" aria-hidden="true"></i><span>{{ item.name }}</span></button>
 				</section>
 			</div>
@@ -70,6 +70,9 @@ import { useRouter } from '@/router.js';
 import type { Router } from '@/router.js';
 import { hataProfileAcctFromPath } from '@/utility/hatask-home-layout.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { i18n } from '@/i18n.js';
+const tlCopy = i18n.ts._hata._hatask._timelineCard;
+const tlCopyX = i18n.tsx._hata._hatask._timelineCard;
 
 export type HataTimelineBasicSrc = 'home' | 'local' | 'social' | 'global';
 export type HataTimelineExtraSrc = 'list' | 'antenna' | 'channel';
@@ -80,25 +83,25 @@ const props = withDefaults(defineProps<{ layout?: HataTodayWindowLayout }>(), { 
 const emit = defineEmits<{ navigate: [path: string] }>();
 
 const HATA_TIMELINES: readonly { id: HataTimelineBasicSrc; label: string }[] = [
-	{ id: 'home', label: 'ホーム' },
-	{ id: 'local', label: 'ローカル' },
-	{ id: 'social', label: 'ソーシャル' },
-	{ id: 'global', label: 'グローバル' },
+	{ id: 'home', label: tlCopy.home },
+	{ id: 'local', label: tlCopy.local },
+	{ id: 'social', label: tlCopy.social },
+	{ id: 'global', label: tlCopy.global },
 ];
 
 const EXTRA_META: Record<HataTimelineExtraSrc, { label: string; icon: string }> = {
-	list: { label: 'リスト', icon: 'ti ti-list' },
-	antenna: { label: 'アンテナ', icon: 'ti ti-antenna' },
-	channel: { label: 'チャンネル', icon: 'ti ti-device-tv' },
+	list: { label: tlCopy.list, icon: 'ti ti-list' },
+	antenna: { label: tlCopy.antenna, icon: 'ti ti-antenna' },
+	channel: { label: tlCopy.channel, icon: 'ti ti-device-tv' },
 };
 
 const src = ref<HataTimelineSrc>('home');
 const target = ref<ExtraItem | null>(null);
 const isExtra = computed(() => src.value === 'list' || src.value === 'antenna' || src.value === 'channel');
 const pillIndex = computed(() => isExtra.value ? HATA_TIMELINES.length : Math.max(0, HATA_TIMELINES.findIndex(item => item.id === src.value)));
-const currentLabel = computed(() => isExtra.value ? target.value?.name ?? EXTRA_META[src.value as HataTimelineExtraSrc].label : HATA_TIMELINES.find(item => item.id === src.value)?.label ?? 'ホーム');
+const currentLabel = computed(() => isExtra.value ? target.value?.name ?? EXTRA_META[src.value as HataTimelineExtraSrc].label : HATA_TIMELINES.find(item => item.id === src.value)?.label ?? tlCopy.home);
 const currentIcon = computed(() => isExtra.value ? EXTRA_META[src.value as HataTimelineExtraSrc].icon : basicTimelineIconClass(src.value as HataTimelineBasicSrc));
-const extraButtonLabel = computed(() => isExtra.value ? `${EXTRA_META[src.value as HataTimelineExtraSrc].label}：${currentLabel.value}` : 'リスト・アンテナ・チャンネル');
+const extraButtonLabel = computed(() => isExtra.value ? tlCopyX.extraSelected({ kind: EXTRA_META[src.value as HataTimelineExtraSrc].label, name: currentLabel.value }) : tlCopy.extras);
 
 // 旗鯖fork(2026-11-19 利用者の指示): 種類の一覧はポップアップではなく、カラムの中に開く（見出しのすぐ下。投稿欄と同じ開き方）
 const kindPanelId = useId();

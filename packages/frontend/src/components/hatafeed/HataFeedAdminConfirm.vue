@@ -11,8 +11,8 @@ PC は真ん中の 440px の札（上から下りる）、スマホは下に付�
 			<h2 :id="`${uid}-title`" :class="$style.title">{{ title }}</h2>
 			<p :id="`${uid}-body`" :class="$style.body">{{ body }}</p>
 			<div :class="$style.buttons">
-				<button ref="cancelButton" type="button" class="hfl-press" :class="$style.cancel" :disabled="busy" @click="emit('cancel')"><HataFeedIcon name="x" :size="16" :stroke="2.2"/>キャンセル</button>
-				<button type="button" class="hfl-press" :class="$style.confirm" :disabled="busy" @click="emit('confirm')"><HataFeedIcon name="trash" :size="16" :stroke="2.2"/>削除する</button>
+				<button ref="cancelButton" type="button" class="hfl-press" :class="$style.cancel" :disabled="busy" @click="emit('cancel')"><HataFeedIcon name="x" :size="16" :stroke="2.2"/>{{ aConfirmCopy.cancel }}</button>
+				<button type="button" class="hfl-press" :class="$style.confirm" :disabled="busy" @click="emit('confirm')"><HataFeedIcon name="trash" :size="16" :stroke="2.2"/>{{ aConfirmCopy.delete }}</button>
 			</div>
 		</div>
 	</div>
@@ -23,6 +23,8 @@ PC は真ん中の 440px の札（上から下りる）、スマホは下に付�
 import { nextTick, ref, useId, watch } from 'vue';
 import '@/components/hatafeed/hatafeed-look.css';
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
+import { i18n } from '@/i18n.js';
+const aConfirmCopy = i18n.ts._hata._hatafeed._adminConfirm;
 
 const props = withDefaults(defineProps<{ open: boolean; title: string; body: string; to: HTMLElement | null; phone?: boolean; busy?: boolean }>(), { phone: false, busy: false });
 const emit = defineEmits<{ cancel: []; confirm: [] }>();

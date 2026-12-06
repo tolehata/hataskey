@@ -7,60 +7,60 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="hatafeed-look-scope" :class="$style.tab">
 	<section class="hfl-rise" :class="$style.section" :aria-labelledby="ids.can">
-		<h2 :id="ids.can" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="sparkles" :size="18" :stroke="2"/>やれること</h2>
+		<h2 :id="ids.can" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="sparkles" :size="18" :stroke="2"/>{{ mEmojiCopy.whatCanDo }}</h2>
 		<div :class="$style.canList">
 			<button type="button" class="hfl-press" :class="$style.can" @click="emit('request')">
 				<span :class="$style.canBg" aria-hidden="true"><HataFeedIcon name="emoji" :size="96" :stroke="1.2"/></span>
 				<span lang="en" :class="$style.canEn">{{ canManage ? 'ADD EMOJI' : 'EMOJI REQUEST' }}</span>
-				<span :class="$style.canLabel">{{ canManage ? '絵文字を追加' : '絵文字を申請' }}</span>
+				<span :class="$style.canLabel">{{ canManage ? mEmojiCopy.addEmoji : mEmojiCopy.requestEmoji }}</span>
 				<span v-if="quota && !isStaff && !canManage" :class="$style.quota">
-					<span role="img" :aria-label="`今週の申請枠 ${quota.limit}件のうち${quota.limit - quota.remaining}件を使用`" :class="$style.quotaBar" :style="{ gridTemplateColumns: `repeat(${Math.max(1, quota.limit)}, minmax(0, 1fr))` }"><span v-for="index in quota.limit" :key="index" :data-used="index <= quota.limit - quota.remaining"></span></span>
-					<span>あと{{ quota.remaining }}件</span>
-					<span v-if="quotaReset" :class="$style.quotaReset">{{ quotaReset }} 復活</span>
+					<span role="img" :aria-label="mEmojiCopyX.quotaUsedOf({ limit: quota.limit, p: quota.limit - quota.remaining })" :class="$style.quotaBar" :style="{ gridTemplateColumns: `repeat(${Math.max(1, quota.limit)}, minmax(0, 1fr))` }"><span v-for="index in quota.limit" :key="index" :data-used="index <= quota.limit - quota.remaining"></span></span>
+					<span>{{ mEmojiCopyX.remaining({ remaining: quota.remaining }) }}</span>
+					<span v-if="quotaReset" :class="$style.quotaReset">{{ mEmojiCopyX.quotaBack({ quotaReset }) }}</span>
 				</span>
 			</button>
 			<button v-if="canManage" type="button" class="hfl-press" :class="$style.can" @click="emit('portal')">
 				<span :class="$style.canBg" aria-hidden="true"><HataFeedIcon name="grid" :size="96" :stroke="1.2"/></span>
 				<span lang="en" :class="$style.canEn">CUSTOM EMOJI</span>
-				<span :class="$style.canLabel">カスタム絵文字ポータル</span>
+				<span :class="$style.canLabel">{{ mEmojiCopy.customEmojiPortal }}</span>
 			</button>
 			<button v-if="!isStaff && !canManage" type="button" class="hfl-press" :class="$style.can" @click="showOwn">
 				<span :class="$style.canBg" aria-hidden="true"><HataFeedIcon name="emojiCheck" :size="96" :stroke="1.2"/></span>
 				<span lang="en" :class="$style.canEn">MY EMOJI</span>
-				<span :class="$style.canLabel">申請した絵文字を見る</span>
+				<span :class="$style.canLabel">{{ mEmojiCopy.seeEmojiRequested }}</span>
 			</button>
 			<template v-if="isStaff">
 				<button type="button" class="hfl-press" :class="$style.can" @click="emit('review')">
 					<span :class="$style.canBg" aria-hidden="true"><HataFeedIcon name="shield" :size="96" :stroke="1.2"/></span>
 					<span lang="en" :class="$style.canEn">REVIEW</span>
-					<span :class="[$style.canLabel, $style.canRow]">絵文字の審査<span v-if="pendingCount" :class="$style.countFill">{{ pendingCount }}</span></span>
+					<span :class="[$style.canLabel, $style.canRow]">{{ mEmojiCopy.emojiReview }}<span v-if="pendingCount" :class="$style.countFill">{{ pendingCount }}</span></span>
 					<span v-if="pending.length" :class="$style.faces"><img v-for="request in pending.slice(0, 4)" :key="request.id" :src="request.imageUrl ?? ''" :alt="`:${request.name}:`"></span>
 				</button>
 				<button type="button" class="hfl-press" :class="$style.can" @click="emit('reviewLog')">
 					<span :class="$style.canBg" aria-hidden="true"><HataFeedIcon name="reviewLog" :size="96" :stroke="1.2"/></span>
 					<span lang="en" :class="$style.canEn">REVIEW LOG</span>
-					<span :class="$style.canLabel">絵文字の審査履歴</span>
-					<span v-if="weekReviews" :class="$style.canNote">今週 承認 {{ weekReviews.approved }}・保留 {{ weekReviews.held }}・リジェクト {{ weekReviews.rejected }}</span>
+					<span :class="$style.canLabel">{{ mEmojiCopy.emojiReviewHistory }}</span>
+					<span v-if="weekReviews" :class="$style.canNote">{{ mEmojiCopyX.weekReviews({ approved: weekReviews.approved, held: weekReviews.held, rejected: weekReviews.rejected }) }}</span>
 				</button>
 			</template>
 		</div>
 	</section>
 
 	<section ref="ownSection" class="hfl-rise" :class="$style.section" :style="{ animationDelay: '.05s' }" :aria-labelledby="ids.did">
-		<h2 :id="ids.did" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="user" :size="18" :stroke="2"/>やったこと</h2>
-		<div v-if="own.length" role="tablist" aria-label="状態" :class="$style.tabs"><button v-for="item in OWN_EMOJI_FILTERS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.status" :aria-selected="filter === item.id" :aria-label="`${item.label} ${countOf(item.id)}件`" @click="filter = item.id"><HataFeedIcon :name="item.icon" :size="18" :stroke="2.1"/><HataTabLabel :on="filter === item.id" :gap="6"><span :class="$style.statusLabel">{{ item.label }} <span :class="$style.statusCount">{{ countOf(item.id) }}</span></span></HataTabLabel></button></div>
+		<h2 :id="ids.did" :class="$style.title"><HataFeedIcon :class="$style.titleIcon" name="user" :size="18" :stroke="2"/>{{ mEmojiCopy.whatYouveDone }}</h2>
+		<div v-if="own.length" role="tablist" :aria-label="mEmojiCopy.status" :class="$style.tabs"><button v-for="item in OWN_EMOJI_FILTERS" :key="item.id" type="button" role="tab" class="hfl-press" :class="$style.status" :aria-selected="filter === item.id" :aria-label="mEmojiCopyX.tabCount({ label: item.label, p: countOf(item.id) })" @click="filter = item.id"><HataFeedIcon :name="item.icon" :size="18" :stroke="2.1"/><HataTabLabel :on="filter === item.id" :gap="6"><span :class="$style.statusLabel">{{ item.label }} <span :class="$style.statusCount">{{ countOf(item.id) }}</span></span></HataTabLabel></button></div>
 		<HataFeedNothingYet v-if="!shown.length" :label="ready ? 'Nothing here yet' : '…'"/>
 		<div v-else :class="$style.box">
 			<div v-for="request in shown" :key="request.id" :class="$style.row">
 				<span :class="$style.tile"><img v-if="imageOf(request)" :src="imageOf(request)!" alt="" :data-off="request.status === 'rejected'"></span>
-				<span :class="$style.rowText"><span class="hfl-ell" :class="$style.name">:{{ nameOf(request) }}:</span><span :class="$style.rowMeta"><span :class="$style.pill" :data-tone="ownEmojiState(request).tone"><HataFeedIcon :name="ownEmojiState(request).icon" :size="12" :stroke="2.3"/>{{ ownEmojiState(request).label }}</span><span :class="$style.when"><template v-if="request.status === 'approved' && request.resolvedAt">{{ shortDate(request.resolvedAt) }} 登録</template><MkTime v-else :time="request.createdAt" mode="relative"/></span></span></span>
-				<button type="button" class="hfl-press" :class="$style.more" :aria-label="`:${nameOf(request)}: の操作`" aria-haspopup="dialog" @click="openSheet(request.id)"><HataFeedIcon name="dots" :size="20" :stroke="2.6"/></button>
+				<span :class="$style.rowText"><span class="hfl-ell" :class="$style.name">:{{ nameOf(request) }}:</span><span :class="$style.rowMeta"><span :class="$style.pill" :data-tone="ownEmojiState(request).tone"><HataFeedIcon :name="ownEmojiState(request).icon" :size="12" :stroke="2.3"/>{{ ownEmojiState(request).label }}</span><span :class="$style.when"><template v-if="request.status === 'approved' && request.resolvedAt">{{ mEmojiCopyX.addedOn({ p: shortDate(request.resolvedAt) }) }}</template><MkTime v-else :time="request.createdAt" mode="relative"/></span></span></span>
+				<button type="button" class="hfl-press" :class="$style.more" :aria-label="mEmojiCopyX.actionsFor({ p: nameOf(request) })" aria-haspopup="dialog" @click="openSheet(request.id)"><HataFeedIcon name="dots" :size="20" :stroke="2.6"/></button>
 			</div>
 		</div>
-		<HataFeedMobilePager v-if="shownAll.length > HATAFEED_MOBILE_PAGE_SIZES[0]" label="やったことの" :page="currentPage" :pages="pages" :size="size" @page="page = $event" @size="setSize"/>
+		<HataFeedMobilePager v-if="shownAll.length > HATAFEED_MOBILE_PAGE_SIZES[0]" :label="mEmojiCopy.pagerLabel" :page="currentPage" :pages="pages" :size="size" @page="page = $event" @size="setSize"/>
 	</section>
 
-	<HataFeedBottomSheet :open="selectedId != null" label="絵文字の操作" :to="overlay" @close="selectedId = null">
+	<HataFeedBottomSheet :open="selectedId != null" :label="mEmojiCopy.emojiActions" :to="overlay" @close="selectedId = null">
 		<template v-if="sheetRequest">
 			<div :class="$style.sheetHead">
 				<span :class="$style.pair"><span :class="$style.light"><img v-if="imageOf(sheetRequest)" :src="imageOf(sheetRequest)!" alt=""></span><span :class="$style.dark"><img v-if="imageOf(sheetRequest)" :src="imageOf(sheetRequest)!" alt=""></span></span>
@@ -68,8 +68,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div v-if="sheetRequest.resolvedComment" :class="$style.comment"><HataFeedIcon name="shield" :size="18" :stroke="2"/><span>{{ sheetRequest.resolvedComment }}</span></div>
 			<div :class="$style.actions">
-				<button v-for="action in ownEmojiActions(sheetRequest)" :key="action.id" type="button" class="hfl-press" :class="$style.action" :data-danger="action.danger" @click="runAction(action.id)"><HataFeedIcon :name="action.icon" :size="19" :stroke="1.9"/><span>{{ action.id === 'resubmit' ? `${action.label}（申請枠は無消費）` : action.label }}</span><HataFeedIcon :class="$style.actionGo" name="chevronRight" :size="16" :stroke="2"/></button>
-				<span v-if="!ownEmojiActions(sheetRequest).length" :class="$style.noActions">利用できる操作はありません</span>
+				<button v-for="action in ownEmojiActions(sheetRequest)" :key="action.id" type="button" class="hfl-press" :class="$style.action" :data-danger="action.danger" @click="runAction(action.id)"><HataFeedIcon :name="action.icon" :size="19" :stroke="1.9"/><span>{{ action.id === 'resubmit' ? mEmojiCopyX.noQuotaUse({ label: action.label }) : action.label }}</span><HataFeedIcon :class="$style.actionGo" name="chevronRight" :size="16" :stroke="2"/></button>
+				<span v-if="!ownEmojiActions(sheetRequest).length" :class="$style.noActions">{{ mEmojiCopy.noActionsAvailable }}</span>
 			</div>
 			<HataFeedEmojiChangeHistory v-if="historyOpen && sheetRequest.latestChange" :key="`${sheetRequest.id}-${sheetRequest.latestChange.updatedAt}`" class="hfl-drop" :requestId="sheetRequest.id"/>
 		</template>
@@ -90,6 +90,9 @@ import HataFeedNothingYet from '@/components/hatafeed/HataFeedNothingYet.vue';
 import HataTabLabel from '@/components/hatagoes/HataTabLabel.vue';
 import { HATAFEED_MOBILE_PAGE_SIZES } from '@/utility/hatafeed-issue-list.js';
 import { OWN_EMOJI_FILTERS, matchesOwnEmoji, ownEmojiActions, ownEmojiState } from '@/utility/hatafeed-own-emoji.js';
+import { i18n } from '@/i18n.js';
+const mEmojiCopy = i18n.ts._hata._hatafeed._mobileEmoji;
+const mEmojiCopyX = i18n.tsx._hata._hatafeed._mobileEmoji;
 
 const props = withDefaults(defineProps<{
 	isStaff: boolean;

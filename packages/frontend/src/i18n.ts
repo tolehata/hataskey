@@ -13,4 +13,6 @@ export const i18n = markRaw(new I18n<Locale>(locale, _DEV_));
 // test 以外では使わないこと。インライン化されてるのでだいたい意味がない
 export function updateI18n(newLocale: Locale) {
 	i18n.locale = newLocale;
+	// 旗鯖fork: 開発時の i18n.tsx は最初の言語で作った Proxy を使い回すので、言語を替えたら作り直させる。
+	Reflect.set(i18n, 'tsxCache', undefined);
 }

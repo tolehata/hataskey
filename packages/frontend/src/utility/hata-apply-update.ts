@@ -10,8 +10,10 @@
 
 import { version } from '@@/js/config.js';
 import { miLocalStorage } from '@/local-storage.js';
+import { i18n } from '@/i18n.js';
+const applyUpdateCopy = i18n.ts._hata._applyUpdate;
 
-export const HATA_UPDATE_APPLYING_TEXT = '現在新バージョンを適用中です。お待ちください';
+export const HATA_UPDATE_APPLYING_TEXT = applyUpdateCopy.applying;
 
 /**
  * 再読み込みが続けて起きないための間隔（ms）。この間に一度キャッシュを消していたら、もう消さずにお祝いだけ出す

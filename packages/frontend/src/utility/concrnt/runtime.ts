@@ -17,6 +17,8 @@ import { $i } from '@/i.js';
 
 type Status = 'unlinked' | 'connected' | 'paused' | 'offline' | 'reauth' | 'unknownAuth';
 import { CONCRNT_NOTIFICATION_EVENT } from './events.js';
+import { i18n } from '@/i18n.js';
+const runtimeCopy = i18n.ts._hata._concrnt._runtime;
 export const concrntState = reactive({
 	initialized: false, busy: false, status: 'unlinked' as Status,
 	currentOwner: null as string | null,
@@ -38,10 +40,10 @@ let channel: BroadcastChannel | undefined;
 let firstNotifications = true;
 let mutationQueue = Promise.resolve();
 const PURGE_PREFIX = 'hataskey:concrnt:pending-purge:';
-const PURGE_MESSAGE = 'コンカレントの保存データを消去できませんでした。再接続すると消去を再試行します。';
+const PURGE_MESSAGE = runtimeCopy.purgeFailed;
 const pendingPurges = new Map<string, string>();
 const owner = () => $i ? `${host}/${$i.id}` : null;
-const aborted = () => new DOMException('接続状態が変わったため中断しました。', 'AbortError');
+const aborted = () => new DOMException(runtimeCopy.aborted, 'AbortError');
 // 旗鯖fork: 外部サーバー連携の免責事項に同意するまで、コンカレントへは何も送らない（consent.ts）。
 const notConsented = () => Object.assign(new Error('Concrnt consent is required.'), { code: 'aborted' });
 
@@ -216,7 +218,7 @@ function scheduleNotifications(version: number): void {
 	timer = globalThis.setTimeout(async () => {
 		if (version !== generation) return;
 		if (window.document.visibilityState !== 'hidden') {
-			try { await refreshConcrntNotifications(); } catch { if (version === generation) concrntState.error = '通知を取得できませんでした。次の更新で再確認します。'; }
+			try { await refreshConcrntNotifications(); } catch { if (version === generation) concrntState.error = runtimeCopy.notificationsFailed; }
 		}
 		if (version === generation) scheduleNotifications(version);
 	}, firstNotifications ? 5000 : 30000);
@@ -253,7 +255,7 @@ export async function initializeConcrnt(): Promise<void> {
 			phase = 'subkey';
 			const { parseConcrntSubkey } = await import('./protocol.js');
 			const checked = parseConcrntSubkey(stored.secret, stored.domain);
-			if (checked.ckid !== stored.ckid || checked.ccid !== stored.ccid) throw new Error('保存情報が一致しません。');
+			if (checked.ckid !== stored.ckid || checked.ccid !== stored.ccid) throw new Error(runtimeCopy.storedMismatch);
 			assertCurrent(version);
 			credential = checked;
 			if (concrntState.server?.domain !== checked.domain) concrntState.server = null;
@@ -286,7 +288,7 @@ export async function linkConcrnt(secret: string, domain: string, save: ConcrntS
 	syncOwner();
 	listen();
 	const account = owner();
-	if (!account || concrntState.busy) throw new Error('接続状態を確認してから、もう一度試してください。');
+	if (!account || concrntState.busy) throw new Error(runtimeCopy.checkFirst);
 	if (!hasConcrntConsent()) throw notConsented();
 	await recoverPendingPurge(account);
 	if (owner() !== account) throw aborted();
@@ -318,7 +320,7 @@ export async function linkConcrnt(secret: string, domain: string, save: ConcrntS
 		broadcast('reload');
 	} catch (error) {
 		if (version === generation) failure(error, phase);
-		throw new Error('連携できませんでした。ドメイン、サブキー、保存先の利用可否を確認してください。');
+		throw new Error(runtimeCopy.linkFailed);
 	} finally { if (version === generation) concrntState.busy = false; }
 }
 
@@ -339,7 +341,7 @@ export async function recheckConcrnt(): Promise<void> {
 export async function updateConcrntSettings(patch: Partial<ConcrntSettings>): Promise<void> {
 	if (syncOwner()) throw aborted();
 	const account = owner();
-	if (!account || concrntState.busy) throw new Error('接続処理の完了後に変更してください。');
+	if (!account || concrntState.busy) throw new Error(runtimeCopy.waitForConnect);
 	const value = credential;
 	const next = normalizeConcrntSettings({ ...concrntState.settings, ...patch });
 	const version = invalidate();
@@ -388,7 +390,7 @@ export async function runConcrntAction<T>(action: (client: ConcrntService) => Pr
 	if (sessionOwner && syncOwner()) throw aborted();
 	await initializeConcrnt();
 	const version = generation;
-	if (!service || !concrntState.settings.enabled || concrntState.status !== 'connected') throw new Error('設定画面でコンカレントとの接続を確認してください。');
+	if (!service || !concrntState.settings.enabled || concrntState.status !== 'connected') throw new Error(runtimeCopy.checkInSettings);
 	assertCurrent(version);
 	const current = service;
 	try {
@@ -399,7 +401,7 @@ export async function runConcrntAction<T>(action: (client: ConcrntService) => Pr
 		if (version === generation && (error as { code?: string })?.code === 'auth') {
 			// A 401/403 often concerns one resource (a restricted post or profile on another server).
 			// Only end the session when our own credentials are rejected by the home server.
-			if (await credentialsStillAccepted(current, version)) throw new Error('この投稿やプロフィールを読む権限がないか、相手のサーバーが応答を拒否しました。');
+			if (await credentialsStillAccepted(current, version)) throw new Error(runtimeCopy.forbidden);
 			if (version === generation) {
 				failure(error);
 				controller.abort();

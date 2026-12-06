@@ -16,6 +16,7 @@ import type * as Misskey from 'cherrypick-js';
 import MkNote from '@/components/MkNote.vue';
 import { i18n } from '@/i18n.js';
 import { CHARM_MAX_SIZE, charmGeometry } from '@/utility/note-charm-physics.js';
+const charmPreviewCopy = i18n.ts._hata._noteCharmPreview;
 
 defineProps<{ charm: { url: string; size: number; pattern: 'cutout' | 'clear' | 'dots' | 'stripes' | 'check'; color: string } | null }>();
 
@@ -33,7 +34,7 @@ const sampleNote = computed<Misskey.entities.Note>(() => ({
 	createdAt: new Date().toISOString(),
 	userId: 'note-charm-preview-user',
 	user: {
-		id: 'note-charm-preview-user', name: 'サンプルユーザー', username: 'sampleuser', host: null,
+		id: 'note-charm-preview-user', name: charmPreviewCopy.sampleUser, username: 'sampleuser', host: null,
 		avatarUrl: '/client-assets/dummy.png', avatarBlurhash: null, avatarDecorations: [],
 		noteCharm: null,
 		isBot: false, isCat: false, isLocked: false, emojis: {}, onlineStatus: 'unknown', badgeRoles: [],

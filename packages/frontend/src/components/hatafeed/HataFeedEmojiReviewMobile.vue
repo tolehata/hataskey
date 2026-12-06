@@ -7,67 +7,67 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div class="hatafeed-look-scope" :class="$style.screen">
 	<template v-if="state.kind === 'add'">
-		<div v-if="!state.ready" :class="$style.center">読み込み中</div>
+		<div v-if="!state.ready" :class="$style.center">{{ rmCopy.loading }}</div>
 		<div v-else-if="!current || !state.open.length" :class="$style.center">
 			<span :class="$style.doneMark"><HataFeedIcon name="check" :size="30" :stroke="2.8"/></span>
-			<b>{{ state.failed ? '読み込めませんでした' : '確認待ちはありません' }}</b>
-			<span v-if="!state.failed" :class="$style.tally">保留 {{ state.tally.held }}件・承認 {{ state.tally.approved }}件・リジェクト {{ state.tally.rejected }}件</span>
-			<button type="button" class="hfl-press" :class="$style.reload" @click="state.reload()"><HataFeedIcon name="refresh" :size="17" :stroke="2"/>再読み込み</button>
+			<b>{{ state.failed ? rmCopy.couldNotLoad : rmCopy.nothingWaiting }}</b>
+			<span v-if="!state.failed" :class="$style.tally">{{ rmCopyX.tally({ held: state.tally.held, approved: state.tally.approved, rejected: state.tally.rejected }) }}</span>
+			<button type="button" class="hfl-press" :class="$style.reload" @click="state.reload()"><HataFeedIcon name="refresh" :size="17" :stroke="2"/>{{ rmCopy.reload }}</button>
 		</div>
 		<template v-else>
-			<div role="group" aria-label="確認待ちの申請" :class="$style.strip"><button v-for="request in state.open" :key="request.id" type="button" class="hfl-press" :class="$style.stripItem" :aria-label="`:${request.name}: を確認`" :aria-current="current.id === request.id ? 'true' : undefined" :disabled="state.busy" @click="state.select(request.id)"><img v-if="request.imageUrl" :src="request.imageUrl" alt="" loading="lazy"><span v-if="request.status === 'held'" :class="$style.heldMark">保留</span></button></div>
+			<div role="group" :aria-label="rmCopy.requestsAwaitingReview" :class="$style.strip"><button v-for="request in state.open" :key="request.id" type="button" class="hfl-press" :class="$style.stripItem" :aria-label="rmCopyX.reviewName({ name: request.name })" :aria-current="current.id === request.id ? 'true' : undefined" :disabled="state.busy" @click="state.select(request.id)"><img v-if="request.imageUrl" :src="request.imageUrl" alt="" loading="lazy"><span v-if="request.status === 'held'" :class="$style.heldMark">{{ rmCopy.hold }}</span></button></div>
 			<div ref="scroller" :class="$style.body">
 				<div :class="$style.head"><b>:{{ current.name }}:</b><span :class="$style.headMeta"><HataFeedEmojiReviewPill small :tone="current.status" :label="EMOJI_REVIEW_STATUS[current.status].label" :icon="EMOJI_REVIEW_STATUS[current.status].icon"/><span :class="$style.position">{{ state.position + 1 }} / {{ state.open.length }}</span></span></div>
-				<div :class="$style.pair"><span :class="$style.light"><img v-if="current.imageUrl" :src="current.imageUrl" :alt="`:${current.name}:`"><span>明るい背景</span></span><span :class="$style.dark"><img v-if="current.imageUrl" :src="current.imageUrl" alt=""><span>暗い背景</span></span></div>
-				<div :class="$style.note"><span>ノートでは</span><HataFeedEmojiNote :face="false" :url="current.imageUrl" :alt="`:${current.name}:`"/></div>
+				<div :class="$style.pair"><span :class="$style.light"><img v-if="current.imageUrl" :src="current.imageUrl" :alt="`:${current.name}:`"><span>{{ rmCopy.lightBackground }}</span></span><span :class="$style.dark"><img v-if="current.imageUrl" :src="current.imageUrl" alt=""><span>{{ rmCopy.darkBackground }}</span></span></div>
+				<div :class="$style.note"><span>{{ rmCopy.inNotes }}</span><HataFeedEmojiNote :face="false" :url="current.imageUrl" :alt="`:${current.name}:`"/></div>
 				<dl :class="$style.facts">
-					<dt>申請者</dt><dd><template v-if="current.requestedBy"><MkUserName :user="current.requestedBy"/>さん ・ </template><MkTime :time="current.createdAt" mode="relative"/></dd>
-					<dt>画像</dt><dd>{{ current.sourceType === 'remote' ? '他サーバー' : '自分の画像' }}<template v-if="original"> ・ <a :href="original" target="_blank" rel="noopener noreferrer">{{ current.remoteHost ?? '元の画像' }} ↗</a></template></dd>
-					<dt>出典</dt><dd>{{ current.license || '出典の記載なし' }}</dd>
-					<dt>利用規約</dt><dd>{{ emojiTermsText(current, true) }}<template v-if="terms"> ・ <a :href="terms" target="_blank" rel="noopener noreferrer">開く ↗</a></template></dd>
+					<dt>{{ rmCopy.requester }}</dt><dd><template v-if="current.requestedBy"><MkUserName :user="current.requestedBy"/>{{ rmCopy.requesterSeparator }} </template><MkTime :time="current.createdAt" mode="relative"/></dd>
+					<dt>{{ rmCopy.image }}</dt><dd>{{ current.sourceType === 'remote' ? rmCopy.otherServer : rmCopy.ownImage }}<template v-if="original"> ・ <a :href="original" target="_blank" rel="noopener noreferrer">{{ current.remoteHost ?? rmCopy.originalImage }} ↗</a></template></dd>
+					<dt>{{ rmCopy.source }}</dt><dd>{{ current.license || rmCopy.noSourceGiven }}</dd>
+					<dt>{{ rmCopy.termsUse }}</dt><dd>{{ emojiTermsText(current, true) }}<template v-if="terms"> ・ <a :href="terms" target="_blank" rel="noopener noreferrer">{{ rmCopy.open }}</a></template></dd>
 				</dl>
 				<HataFeedEmojiReviewBefore :request="current"/>
-				<div v-if="current.resolvedComment" :class="$style.past"><b>過去のコメント</b>{{ ' ' }}{{ current.resolvedComment }}</div>
-				<button type="button" class="hfl-press" :class="$style.fold" :aria-expanded="editing" @click="editing = !editing"><HataFeedIcon name="pen" :size="18" :stroke="1.9"/><span>登録内容を編集</span><HataFeedIcon :class="$style.chevron" :data-open="editing" name="chevronDown" :size="17" :stroke="2"/></button>
+				<div v-if="current.resolvedComment" :class="$style.past"><b>{{ rmCopy.pastComments }}</b>{{ ' ' }}{{ current.resolvedComment }}</div>
+				<button type="button" class="hfl-press" :class="$style.fold" :aria-expanded="editing" @click="editing = !editing"><HataFeedIcon name="pen" :size="18" :stroke="1.9"/><span>{{ rmCopy.editDetails }}</span><HataFeedIcon :class="$style.chevron" :data-open="editing" name="chevronDown" :size="17" :stroke="2"/></button>
 				<div v-if="editing" class="hfl-drop" :class="$style.edit"><HataFeedEmojiReviewFields phone :state="state"/></div>
-				<label :class="$style.comment">コメント<input v-model="comment" type="text" maxlength="1024" placeholder="保留・リジェクトの理由" :disabled="state.busy"></label>
+				<label :class="$style.comment">{{ rmCopy.comment }}<input v-model="comment" type="text" maxlength="1024" :placeholder="rmCopy.commentPlaceholder" :disabled="state.busy"></label>
 				<p v-if="state.error" role="alert" :class="$style.error">{{ state.error }}</p>
 			</div>
 			<div :class="$style.foot">
-				<button type="button" class="hfl-press" :class="$style.second" :disabled="state.busy" @click="state.resolve('held')"><HataFeedIcon name="pause" :size="17" :stroke="2"/>保留</button>
-				<button type="button" class="hfl-press" :class="$style.second" :disabled="state.busy" @click="state.resolve('rejected')"><HataFeedIcon name="ban" :size="17" :stroke="2"/>リジェクト</button>
-				<button type="button" class="hfl-press" :class="$style.primary" :disabled="!state.canApprove" @click="state.resolve('approved')"><HataFeedIcon name="check" :size="18" :stroke="2.4"/>承認して次へ</button>
+				<button type="button" class="hfl-press" :class="$style.second" :disabled="state.busy" @click="state.resolve('held')"><HataFeedIcon name="pause" :size="17" :stroke="2"/>{{ rmCopy.hold }}</button>
+				<button type="button" class="hfl-press" :class="$style.second" :disabled="state.busy" @click="state.resolve('rejected')"><HataFeedIcon name="ban" :size="17" :stroke="2"/>{{ rmCopy.reject }}</button>
+				<button type="button" class="hfl-press" :class="$style.primary" :disabled="!state.canApprove" @click="state.resolve('approved')"><HataFeedIcon name="check" :size="18" :stroke="2.4"/>{{ rmCopy.approveNext }}</button>
 			</div>
 		</template>
 	</template>
 
 	<template v-else-if="state.kind === 'chg'">
-		<div v-if="!state.ready" :class="$style.center">読み込み中</div>
-		<div v-else-if="!change" :class="$style.center"><span :class="$style.doneMark"><HataFeedIcon name="check" :size="30" :stroke="2.8"/></span><b>{{ state.failed ? '読み込めませんでした' : '確認待ちはありません' }}</b><button type="button" class="hfl-press" :class="$style.reload" @click="state.reload()"><HataFeedIcon name="refresh" :size="17" :stroke="2"/>再読み込み</button></div>
+		<div v-if="!state.ready" :class="$style.center">{{ rmCopy.loading }}</div>
+		<div v-else-if="!change" :class="$style.center"><span :class="$style.doneMark"><HataFeedIcon name="check" :size="30" :stroke="2.8"/></span><b>{{ state.failed ? rmCopy.couldNotLoad : rmCopy.nothingWaiting }}</b><button type="button" class="hfl-press" :class="$style.reload" @click="state.reload()"><HataFeedIcon name="refresh" :size="17" :stroke="2"/>{{ rmCopy.reload }}</button></div>
 		<template v-else>
-			<div role="group" aria-label="変更の申請" :class="$style.strip"><button v-for="item in state.chgOpen" :key="item.id" type="button" class="hfl-press" :class="$style.card" :aria-current="change.id === item.id ? 'true' : undefined" :disabled="state.chgBusy" @click="state.selectChg(item.id)"><b class="hfl-ell">:{{ item.name }}:</b><span>{{ EMOJI_REVIEW_LOG_KIND[item.kind].label }} ・ {{ EMOJI_REVIEW_STATUS[item.status].label }}</span></button></div>
+			<div role="group" :aria-label="rmCopy.changeRequests" :class="$style.strip"><button v-for="item in state.chgOpen" :key="item.id" type="button" class="hfl-press" :class="$style.card" :aria-current="change.id === item.id ? 'true' : undefined" :disabled="state.chgBusy" @click="state.selectChg(item.id)"><b class="hfl-ell">:{{ item.name }}:</b><span>{{ EMOJI_REVIEW_LOG_KIND[item.kind].label }} ・ {{ EMOJI_REVIEW_STATUS[item.status].label }}</span></button></div>
 			<div ref="scroller" :class="$style.body">
-				<b :class="$style.title">:{{ change.name }}: の{{ EMOJI_REVIEW_LOG_KIND[change.kind].label }}</b>
-				<span :class="$style.by"><MkUserName v-if="change.requestedBy" :user="change.requestedBy"/>さんが申請（<MkTime :time="change.createdAt" mode="relative"/>）・{{ EMOJI_REVIEW_STATUS[change.status].label }}</span>
-				<div :class="$style.notice" :data-warn="change.kind === 'withdraw' || undefined"><b>{{ change.kind === 'withdraw' ? emojiChangeLines('withdraw')[0] : '名前・カテゴリ・タグはそのまま' }}</b>{{ change.kind === 'withdraw' ? emojiChangeLines('withdraw')[1] : '画像と利用条件が新しくなります' }}</div>
+				<b :class="$style.title">{{ rmCopyX.changeTitle({ name: change.name, p: EMOJI_REVIEW_LOG_KIND[change.kind].label }) }}</b>
+				<span :class="$style.by"><MkUserName v-if="change.requestedBy" :user="change.requestedBy"/>{{ rmCopy.requestedOpen }}<MkTime :time="change.createdAt" mode="relative"/>{{ rmCopy.requestedClose }}{{ EMOJI_REVIEW_STATUS[change.status].label }}</span>
+				<div :class="$style.notice" :data-warn="change.kind === 'withdraw' || undefined"><b>{{ change.kind === 'withdraw' ? emojiChangeLines('withdraw')[0] : rmCopy.keepsMeta }}</b>{{ change.kind === 'withdraw' ? emojiChangeLines('withdraw')[1] : rmCopy.updatesImage }}</div>
 				<div :class="$style.images">
-					<span :class="$style.image"><img :src="change.previousImageUrl" :alt="`現在の :${change.name}:`"><span>現在</span></span>
+					<span :class="$style.image"><img :src="change.previousImageUrl" :alt="rmCopyX.currentAlt({ name: change.name })"><span>{{ rmCopy.current }}</span></span>
 					<HataFeedIcon name="arrowRight" :size="20" :stroke="2"/>
-					<span v-if="change.kind === 'updateImage'" :class="$style.image"><img v-if="change.imageUrl" :src="change.imageUrl" :alt="`新しい :${change.name}:`"><span>新しい画像</span></span>
-					<span v-else :class="$style.removed">削除</span>
+					<span v-if="change.kind === 'updateImage'" :class="$style.image"><img v-if="change.imageUrl" :src="change.imageUrl" :alt="rmCopyX.newAlt({ name: change.name })"><span>{{ rmCopy.newImage }}</span></span>
+					<span v-else :class="$style.removed">{{ rmCopy.deleted }}</span>
 				</div>
-				<dl :class="$style.facts"><dt>理由</dt><dd>{{ change.reason }}</dd><template v-if="change.kind === 'updateImage'"><dt>出典</dt><dd>{{ change.license || '出典の記載なし' }}</dd></template><dt>利用規約</dt><dd>{{ change.kind === 'withdraw' ? '取り下げには不要' : emojiTermsText(change, true) }}<template v-if="changeTerms"> ・ <a :href="changeTerms" target="_blank" rel="noopener noreferrer">開く ↗</a></template></dd></dl>
-				<div v-if="pastComment" :class="$style.past"><b>過去のコメント</b>{{ ' ' }}{{ pastComment }}</div>
+				<dl :class="$style.facts"><dt>{{ rmCopy.reason }}</dt><dd>{{ change.reason }}</dd><template v-if="change.kind === 'updateImage'"><dt>{{ rmCopy.source }}</dt><dd>{{ change.license || rmCopy.noSourceGiven }}</dd></template><dt>{{ rmCopy.termsUse }}</dt><dd>{{ change.kind === 'withdraw' ? rmCopy.notNeededForWithdraw : emojiTermsText(change, true) }}<template v-if="changeTerms"> ・ <a :href="changeTerms" target="_blank" rel="noopener noreferrer">{{ rmCopy.open }}</a></template></dd></dl>
+				<div v-if="pastComment" :class="$style.past"><b>{{ rmCopy.pastComments }}</b>{{ ' ' }}{{ pastComment }}</div>
 				<template v-if="state.chgCanResolve">
-					<label :class="$style.comment">コメント<input v-model="changeComment" type="text" maxlength="1024" placeholder="保留・リジェクトの理由" :disabled="state.chgBusy"></label>
-					<label :class="$style.ack" :data-on="state.chgAck"><input v-model="ack" type="checkbox" :disabled="state.chgBusy">{{ change.kind === 'updateImage' ? '新しい画像と利用条件を確認' : '削除されることを確認' }}</label>
+					<label :class="$style.comment">{{ rmCopy.comment }}<input v-model="changeComment" type="text" maxlength="1024" :placeholder="rmCopy.commentPlaceholder" :disabled="state.chgBusy"></label>
+					<label :class="$style.ack" :data-on="state.chgAck"><input v-model="ack" type="checkbox" :disabled="state.chgBusy">{{ change.kind === 'updateImage' ? rmCopy.checkNewImage : rmCopy.checkDeleted }}</label>
 				</template>
 				<p v-if="state.chgError" role="alert" :class="$style.error">{{ state.chgError }}</p>
 			</div>
 			<div v-if="state.chgCanResolve" :class="$style.foot" data-change="">
-				<button type="button" class="hfl-press" :class="$style.second" :disabled="state.chgBusy" @click="state.resolveChg('held')"><HataFeedIcon name="pause" :size="17" :stroke="2"/>保留</button>
-				<button type="button" class="hfl-press" :class="$style.second" :disabled="state.chgBusy" @click="state.resolveChg('rejected')"><HataFeedIcon name="ban" :size="17" :stroke="2"/>リジェクト</button>
-				<button type="button" class="hfl-press" :class="$style.primary" :disabled="!state.chgAck || state.chgBusy" @click="state.resolveChg('approved')"><HataFeedIcon name="check" :size="18" :stroke="2.4"/>承認する</button>
+				<button type="button" class="hfl-press" :class="$style.second" :disabled="state.chgBusy" @click="state.resolveChg('held')"><HataFeedIcon name="pause" :size="17" :stroke="2"/>{{ rmCopy.hold }}</button>
+				<button type="button" class="hfl-press" :class="$style.second" :disabled="state.chgBusy" @click="state.resolveChg('rejected')"><HataFeedIcon name="ban" :size="17" :stroke="2"/>{{ rmCopy.reject }}</button>
+				<button type="button" class="hfl-press" :class="$style.primary" :disabled="!state.chgAck || state.chgBusy" @click="state.resolveChg('approved')"><HataFeedIcon name="check" :size="18" :stroke="2.4"/>{{ rmCopy.approve }}</button>
 			</div>
 		</template>
 	</template>
@@ -89,6 +89,9 @@ import HataFeedEmojiReviewPill from '@/components/hatafeed/HataFeedEmojiReviewPi
 import HataFeedIcon from '@/components/hatafeed/HataFeedIcon.vue';
 import { EMOJI_REVIEW_LOG_KIND, EMOJI_REVIEW_STATUS, emojiChangeLines, safeReviewUrl } from '@/utility/hatafeed-emoji-review.js';
 import { emojiTermsText } from '@/utility/hatafeed-own-emoji.js';
+import { i18n } from '@/i18n.js';
+const rmCopy = i18n.ts._hata._hatafeed._emojiReviewMobile;
+const rmCopyX = i18n.tsx._hata._hatafeed._emojiReviewMobile;
 
 const props = withDefaults(defineProps<{ state: HataFeedEmojiReviewState; log: HataFeedEmojiReviewLogState; overlay?: HTMLElement | null }>(), { overlay: null });
 

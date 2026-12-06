@@ -2,57 +2,57 @@
 <template>
 <section ref="settingsEl" :class="$style.settings">
 	<!-- 旗鯖fork(統合 2026-11-18): Hatask の設定（旧ポップアップ）もこの画面の「Hatask」の節にまとめた。 -->
-	<header :class="$style.header"><h1>Hatask の設定</h1></header>
-	<p v-if="!ready" :class="$style.status">設定を読み込んでいます。</p>
-	<p v-if="error" :class="$style.error" role="alert">設定を取得・保存できませんでした。<button type="button" @click="emit('retry')">再試行</button></p>
-	<section v-if="matches(...HATAGOES_HOME_THEME_SEARCH_TERMS)" :class="[$style.panel, $style.themePanel]" aria-label="テーマ">
+	<header :class="$style.header"><h1>{{ settingsCopy.title }}</h1></header>
+	<p v-if="!ready" :class="$style.status">{{ settingsCopy.loadingSettings }}</p>
+	<p v-if="error" :class="$style.error" role="alert">{{ settingsCopy.couldNotLoadSave }}<button type="button" @click="emit('retry')">{{ settingsCopy.retry }}</button></p>
+	<section v-if="matches(...HATAGOES_HOME_THEME_SEARCH_TERMS)" :class="[$style.panel, $style.themePanel]" :aria-label="settingsCopy.theme">
 		<!-- 旗鯖fork: 新デザインの20テーマ（registry の look）。旧「ホーム専用テーマ」と Hatask の旧テーマはこれに置き換えた（旧テーマのコードは段階7で撤去） -->
-		<div :class="$style.panelHeader"><div><h2>テーマ</h2></div><i class="ti ti-palette" aria-hidden="true"></i></div>
+		<div :class="$style.panelHeader"><div><h2>{{ settingsCopy.theme }}</h2></div><i class="ti ti-palette" aria-hidden="true"></i></div>
 		<!-- 旗鯖fork(2026-11-19 利用者の指示): テーマは20種あって縦に長いので、設定の画面には今のテーマの1行だけ。押すと選ぶための窓が開く -->
 		<button type="button" :class="$style.themeRow" aria-haspopup="dialog" :aria-expanded="themeModalOpen" :disabled="!lookReady" data-theme-open @click="themeModalOpen = true">
 			<span :class="$style.themeSwatch" :style="themeSwatchStyle" aria-hidden="true"></span>
-			<span :class="$style.themeName"><b>{{ HATA_LOOK_NAMES[look].ja }}</b><small>{{ HATA_LOOK_NAMES[look].en }}</small></span>
-			<span :class="$style.themeChange">変える<i class="ti ti-chevron-right" aria-hidden="true"></i></span>
+			<span :class="$style.themeName"><b>{{ hataLookLocalName(look) }}</b><small v-if="hataLookShowsLocalName(look)">{{ HATA_LOOK_NAMES[look].en }}</small></span>
+			<span :class="$style.themeChange">{{ settingsCopy.change }}<i class="ti ti-chevron-right" aria-hidden="true"></i></span>
 		</button>
 		<!-- 旗鯖fork(2026-11-20 利用者の指摘): スマホも下からのシートにせず、真ん中の窓にする（シートだと下のナビと重なって見づらく、下寄りに見えた） -->
 		<HatagoesDialog :open="themeModalOpen" preferType="dialog" @close="themeModalOpen = false">
-			<section :class="$style.themeModal" class="hg-new-home" :style="themeModalStyle" aria-label="テーマを選ぶ" data-theme-modal>
-				<header :class="$style.themeModalHead"><h2>テーマを選ぶ</h2><button type="button" aria-label="閉じる" @click="themeModalOpen = false"><i class="ti ti-x" aria-hidden="true"></i></button></header>
-				<HataLookPicker :class="$style.lookPicker" :modelValue="look" compact label="新デザインのテーマ" :disabled="!lookReady || lookSaving" @update:modelValue="emit('saveLook', $event)"/>
+			<section :class="$style.themeModal" class="hg-new-home" :style="themeModalStyle" :aria-label="settingsCopy.chooseTheme" data-theme-modal>
+				<header :class="$style.themeModalHead"><h2>{{ settingsCopy.chooseTheme }}</h2><button type="button" :aria-label="settingsCopy.close" @click="themeModalOpen = false"><i class="ti ti-x" aria-hidden="true"></i></button></header>
+				<HataLookPicker :class="$style.lookPicker" :modelValue="look" compact :label="settingsCopy.newDesignTheme" :disabled="!lookReady || lookSaving" @update:modelValue="emit('saveLook', $event)"/>
 			</section>
 		</HatagoesDialog>
 	</section>
-	<div :class="$style.searchBox"><i class="ti ti-search" aria-hidden="true"></i><label for="hatagoes-settings-search">設定を検索</label><input id="hatagoes-settings-search" v-model="search" type="search" placeholder="設定やアプリ名で検索"/></div>
-	<section v-if="searchHits.length" aria-label="設定の検索結果" :class="$style.panel"><h2>各アプリの設定項目</h2><div :class="$style.rows"><button v-for="hit in searchHits" :key="`${hit.app}:${hit.section}`" type="button" :class="$style.navRow" @click="openAppSetting(hit.app, hit.section)"><span><HataAppLogo :app="hit.app" :size="16" :monochrome="monochrome"/> <HataAppWordmark :app="hit.app" :onDark="monochrome"/> › {{ hit.label }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
-	<p v-if="!hasResults" :class="$style.status">一致する設定はありません。</p>
+	<div :class="$style.searchBox"><i class="ti ti-search" aria-hidden="true"></i><label for="hatagoes-settings-search">{{ settingsCopy.searchSettings }}</label><input id="hatagoes-settings-search" v-model="search" type="search" :placeholder="settingsCopy.searchSettingAppName"/></div>
+	<section v-if="searchHits.length" :aria-label="settingsCopy.settingsSearchResults" :class="$style.panel"><h2>{{ settingsCopy.settingsEachApp }}</h2><div :class="$style.rows"><button v-for="hit in searchHits" :key="`${hit.app}:${hit.section}`" type="button" :class="$style.navRow" @click="openAppSetting(hit.app, hit.section)"><span><HataAppLogo :app="hit.app" :size="16" :monochrome="monochrome"/> <HataAppWordmark :app="hit.app" :onDark="monochrome"/> › {{ hit.label }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
+	<p v-if="!hasResults" :class="$style.status">{{ settingsCopy.noMatchingSettings }}</p>
 	<TransitionGroup name="hg-setting" tag="div" :class="$style.sections">
-		<section v-if="appPins && matches('Appピン', 'アプリピン', 'お気に入り', 'hatask app', 'hataskey app', '＋メニュー')" key="app-pins" :class="$style.panel"><div :class="$style.panelHeader"><div><h2>＋メニューに表示する項目（最大8件）</h2><p>＋ボタンから開く記録・アプリのショートカットを選びます。</p></div><i class="ti ti-apps" aria-hidden="true"></i></div><div :class="$style.rows"><button type="button" :class="$style.navRow" :disabled="!ready || saving" @click="emit('editAppPins')"><span>＋メニューの項目を編集<small>{{ appPins.length }}/8 件</small></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
+		<section v-if="appPins && matches('Appピン', 'アプリピン', 'お気に入り', 'hatask app', 'hataskey app', '＋メニュー')" key="app-pins" :class="$style.panel"><div :class="$style.panelHeader"><div><h2>{{ settingsCopy.plusMenuTitle }}</h2><p>{{ settingsCopy.plusMenuDescription }}</p></div><i class="ti ti-apps" aria-hidden="true"></i></div><div :class="$style.rows"><button type="button" :class="$style.navRow" :disabled="!ready || saving" @click="emit('editAppPins')"><span>{{ settingsCopy.editPlusMenu }}<small>{{ settingsCopyX.appPinsCount({ appPinsCount: appPins.length }) }}</small></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
 		<!-- 旗鯖fork: 段階⑥。統合ホームの配置（キャンバス MergedPC の「Home」の設定）。保存はシェル（homeV4） -->
-		<section v-if="matches(...HOME_SETTING_TERMS)" key="home" :class="$style.panel" aria-label="ホーム" data-hatagoes-setting="home">
-			<div :class="$style.panelHeader"><div><h2>ホーム</h2><p>ホームに出すカードとウィジェット、Hatady・HataFeed の明るさを選びます。</p></div><i class="ti ti-layout-dashboard" aria-hidden="true"></i></div>
-			<button v-if="canEditHomeInPlace" type="button" :class="$style.primaryButton" :disabled="!readyToEdit" @click="emit('editHomeLayout')"><i class="ti ti-arrows-move" aria-hidden="true"></i>画面で並べ替える</button>
-			<h3 :class="$style.groupTitle">表示するカラム</h3>
+		<section v-if="matches(...HOME_SETTING_TERMS)" key="home" :class="$style.panel" :aria-label="settingsCopy.home" data-hatagoes-setting="home">
+			<div :class="$style.panelHeader"><div><h2>{{ settingsCopy.home }}</h2><p>{{ settingsCopy.homeDescription }}</p></div><i class="ti ti-layout-dashboard" aria-hidden="true"></i></div>
+			<button v-if="canEditHomeInPlace" type="button" :class="$style.primaryButton" :disabled="!readyToEdit" @click="emit('editHomeLayout')"><i class="ti ti-arrows-move" aria-hidden="true"></i>{{ settingsCopy.rearrangeScreen }}</button>
+			<h3 :class="$style.groupTitle">{{ settingsCopy.columnsShow }}</h3>
 			<div :class="$style.rows">
-				<label v-for="card in HATASK_HOME_CARDS" :key="card.id" :class="$style.settingRow"><span><b>{{ card.label }}</b></span><input type="checkbox" role="switch" :class="$style.switchInput" :checked="isHataskHomeCardShown(layout, card.id)" :disabled="!readyToEdit" :aria-label="`${card.label}を表示`" @change="saveLayout(toggleHataskHomeCard(layout, card.id))"><span :class="$style.switch" aria-hidden="true"></span></label>
+				<label v-for="card in HATASK_HOME_CARDS" :key="card.id" :class="$style.settingRow"><span><b>{{ card.label }}</b></span><input type="checkbox" role="switch" :class="$style.switchInput" :checked="isHataskHomeCardShown(layout, card.id)" :disabled="!readyToEdit" :aria-label="settingsCopyX.show({ label: card.label })" @change="saveLayout(toggleHataskHomeCard(layout, card.id))"><span :class="$style.switch" aria-hidden="true"></span></label>
 			</div>
-			<h3 :class="$style.groupTitle">ウィジェット（既存のウィジェットから{{ HATASK_HOME_WIDGET_LIMIT }}つまで）</h3>
-			<div :class="$style.widgetChoices" role="group" aria-label="ウィジェット">
+			<h3 :class="$style.groupTitle">{{ settingsCopyX.widgetsTitle({ HATASK_HOME_WIDGET_LIMIT }) }}</h3>
+			<div :class="$style.widgetChoices" role="group" :aria-label="settingsCopy.widgets">
 				<button v-for="widget in HATASK_HOME_WIDGETS" :key="widget.id" type="button" :aria-pressed="layout.widgets.includes(widget.id)" :disabled="!readyToEdit || !layout.widgets.includes(widget.id) && layout.widgets.length >= HATASK_HOME_WIDGET_LIMIT" @click="saveLayout(toggleHataskHomeWidget(layout, widget.id))">{{ widget.label }}</button>
 			</div>
 			<div :class="$style.rows">
-				<label :class="$style.settingRow"><span><b>ダークテーマのときは Hatady・HataFeed もダークにする</b><small>Hatask のテーマが暗い系のとき、Hatady・HataFeed も暗い表示にします。各アプリで選んだテーマは変わりません。</small></span><input type="checkbox" role="switch" :class="$style.switchInput" :checked="layout.darkSync" :disabled="!readyToEdit" aria-label="Hatady・HataFeed もダークにする" @change="saveLayout({ ...layout, darkSync: !layout.darkSync })"><span :class="$style.switch" aria-hidden="true"></span></label>
+				<label :class="$style.settingRow"><span><b>{{ settingsCopy.darkSyncTitle }}</b><small>{{ settingsCopy.darkSyncDescription }}</small></span><input type="checkbox" role="switch" :class="$style.switchInput" :checked="layout.darkSync" :disabled="!readyToEdit" :aria-label="settingsCopy.darkSyncLabel" @change="saveLayout({ ...layout, darkSync: !layout.darkSync })"><span :class="$style.switch" aria-hidden="true"></span></label>
 			</div>
 		</section>
 		<!-- 旗鯖fork(統合): Hatask の設定はポップアップを開かず、この画面の中に並べる（pages/HataskSettings.vue を inline で） -->
-		<section v-if="hataskShown" key="hatask" :class="$style.panel" aria-label="Hatask の項目" data-hatagoes-setting="hatask" data-hatask-settings-section>
-			<div :class="$style.panelHeader"><div><h2><HataAppWordmark app="hatask" :onDark="monochrome"/> の項目</h2><p>カレンダー・きもちの通知・記録の書き出しなど。</p></div><i class="ti ti-adjustments" aria-hidden="true"></i></div>
+		<section v-if="hataskShown" key="hatask" :class="$style.panel" :aria-label="settingsCopy.hataskItems" data-hatagoes-setting="hatask" data-hatask-settings-section>
+			<div :class="$style.panelHeader"><div><h2><HataAppWordmark app="hatask" :onDark="monochrome"/> {{ settingsCopy.itemsSuffix }}</h2><p>{{ settingsCopy.hataskItemsDescription }}</p></div><i class="ti ti-adjustments" aria-hidden="true"></i></div>
 			<div :class="$style.hataskBody"><HataskSettings inline :inlineMode="isLightHataLook(look) ? 'light' : 'dark'" :initialSection="hataskSection" :revealNonce="hataskRevealNonce" @changed="emit('hataskChanged', $event)" @reopenTutorial="emit('hataskTutorial', $event)"/></div>
 		</section>
-		<section v-if="visibleSettingsApps.length" key="app-settings" :class="$style.panel"><h2>各アプリの設定</h2><div :class="$style.rows"><button v-for="app in visibleSettingsApps" :key="app" type="button" :class="$style.navRow" @click="emit('appSettings', app)"><span :class="$style.appWordmark"><HataAppLogo :app="app" :size="16" :monochrome="monochrome"/><HataAppWordmark :app="app" :onDark="monochrome"/></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
-		<section v-if="matches('アカウント', 'プロフィール', 'account', 'profile')" key="account" :class="$style.panel"><h2>アカウント</h2><div :class="$style.rows"><button type="button" :class="$style.navRow" @click="emit('navigate', '/settings/profile')"><span>プロフィールとアカウント設定を開く</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
-		<section v-if="matches('通知設定', '通知配信', 'プッシュ通知', 'notification')" key="notifications" :class="$style.panel"><h2>通知設定</h2><div :class="$style.rows"><button v-if="allowedApps.includes('hatask')" type="button" :class="$style.navRow" @click="openAppSetting('hatask', 'moodReminder')"><span><HataAppWordmark app="hatask" :onDark="monochrome"/> きもち通知の時間</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button><button v-if="allowedApps.includes('hatask')" type="button" :class="$style.navRow" @click="openAppSetting('hatask', 'notifications')"><span><HataAppWordmark app="hatask" :onDark="monochrome"/> 実績・テスト通知</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button><button type="button" :class="$style.navRow" @click="emit('navigate', '/settings/notifications')"><span>アカウント全体の通知配信設定を開く</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div><p :class="$style.note"><HataAppWordmark app="hatady" :onDark="monochrome"/>・<HataAppWordmark app="hatafeed" :onDark="monochrome"/> の通知一覧は各アプリから確認できます。</p></section>
+		<section v-if="visibleSettingsApps.length" key="app-settings" :class="$style.panel"><h2>{{ settingsCopy.appSettingsTitle }}</h2><div :class="$style.rows"><button v-for="app in visibleSettingsApps" :key="app" type="button" :class="$style.navRow" @click="emit('appSettings', app)"><span :class="$style.appWordmark"><HataAppLogo :app="app" :size="16" :monochrome="monochrome"/><HataAppWordmark :app="app" :onDark="monochrome"/></span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
+		<section v-if="matches(settingsCopy.account, 'プロフィール', 'account', 'profile')" key="account" :class="$style.panel"><h2>{{ settingsCopy.account }}</h2><div :class="$style.rows"><button type="button" :class="$style.navRow" @click="emit('navigate', '/settings/profile')"><span>{{ settingsCopy.openProfileAccountSettings }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
+		<section v-if="matches(settingsCopy.notificationSettings, '通知配信', 'プッシュ通知', 'notification')" key="notifications" :class="$style.panel"><h2>{{ settingsCopy.notificationSettings }}</h2><div :class="$style.rows"><button v-if="allowedApps.includes('hatask')" type="button" :class="$style.navRow" @click="openAppSetting('hatask', 'moodReminder')"><span><HataAppWordmark app="hatask" :onDark="monochrome"/> {{ settingsCopy.moodReminderTimes }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button><button v-if="allowedApps.includes('hatask')" type="button" :class="$style.navRow" @click="openAppSetting('hatask', 'notifications')"><span><HataAppWordmark app="hatask" :onDark="monochrome"/> {{ settingsCopy.achievementTestNotifications }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button><button type="button" :class="$style.navRow" @click="emit('navigate', '/settings/notifications')"><span>{{ settingsCopy.openAccountNotifications }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div><p :class="$style.note"><HataAppWordmark app="hatady" :onDark="monochrome"/>・<HataAppWordmark app="hatafeed" :onDark="monochrome"/> {{ settingsCopy.notificationsInEachApp }}</p></section>
 	</TransitionGroup>
-	<p :class="$style.footerNote">変更は自動で保存されます</p>
+	<p :class="$style.footerNote">{{ settingsCopy.changesSavedAutomatically }}</p>
 </section>
 </template>
 
@@ -65,10 +65,13 @@ import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import { HATAGOES_HOME_THEME_SEARCH_TERMS, searchHatagoesSettings } from '@/utility/hatagoes-settings-search.js';
 import HataLookPicker from '@/components/hatagoes/HataLookPicker.vue';
 import HatagoesDialog from '@/components/hatagoes/HatagoesDialog.vue';
-import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookShowsLocalName, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { revealHatagoesSetting } from '@/utility/hatagoes-setting-section.js';
+import { i18n } from '@/i18n.js';
+const settingsCopy = i18n.ts._hata._hatask._goesSettings;
+const settingsCopyX = i18n.tsx._hata._hatask._goesSettings;
 
 // 旗鯖fork(統合): Hatask の設定の中身は大きい（記録の書き出し等）ので、この画面を開いたときに読み込む。
 const HataskSettings = defineAsyncComponent(() => import('@/pages/HataskSettings.vue'));
@@ -87,7 +90,7 @@ const settingsEl = ref<HTMLElement | null>(null);
 // 段階⑥：ホームの配置。読み込み前・壊れた値は既定（全部表示・時計とメモ・ダーク連動オン）
 const layout = computed(() => normalizeHataskHomeLayout(props.homeLayout));
 const readyToEdit = computed(() => props.ready && !props.saving);
-const HOME_SETTING_TERMS = ['ホーム', 'カラム', 'カード', '並べ替え', '非表示', '表示', 'ウィジェット', 'ダーク', 'Hatady', 'HataFeed', ...HATASK_HOME_CARDS.map(card => card.label), ...HATASK_HOME_WIDGETS.map(widget => widget.label)];
+const HOME_SETTING_TERMS = [settingsCopy.home, 'カラム', 'カード', '並べ替え', '非表示', '表示', settingsCopy.widgets, 'ダーク', 'Hatady', 'HataFeed', ...HATASK_HOME_CARDS.map(card => card.label), ...HATASK_HOME_WIDGETS.map(widget => widget.label)];
 
 function saveLayout(next: HataskHomeLayout): void {
 	if (readyToEdit.value && next !== layout.value) emit('saveHomeLayout', next);
@@ -153,8 +156,8 @@ watch(() => props.hataskReveal?.nonce, nonce => { if (nonce != null) revealHatas
 const hasResults = computed(() => (!!props.appPins && matches('Appピン', 'アプリピン', 'お気に入り', 'hatask app', 'hataskey app', '＋メニュー'))
 	|| matches(...HOME_SETTING_TERMS)
 	|| matches(...HATAGOES_HOME_THEME_SEARCH_TERMS)
-	|| matches('アカウント', 'プロフィール', 'account', 'profile')
-	|| matches('通知設定', '通知配信', 'プッシュ通知', 'notification')
+	|| matches(settingsCopy.account, 'プロフィール', 'account', 'profile')
+	|| matches(settingsCopy.notificationSettings, '通知配信', 'プッシュ通知', 'notification')
 	|| hataskShown.value || visibleSettingsApps.value.length > 0 || searchHits.value.length > 0);
 
 function matches(...terms: string[]) {

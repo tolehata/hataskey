@@ -6,6 +6,8 @@
 // 旗鯖fork(2026-11-24): 絵文字の申請・自分の申請・審査で使う、大きさと時刻の書き方（キャンバス HataFeedEmoji*）。
 
 import type { HataFeedEmojiFile } from '@/utility/hatafeed-emoji-draft.js';
+import { i18n } from '@/i18n.js';
+const fmtCopyX = i18n.tsx._hata._hatafeed._emojiFormat;
 
 /** 「24 KB」「1.5 MB」 */
 export function formatEmojiFile(file: HataFeedEmojiFile): string {
@@ -31,7 +33,7 @@ export function formatEmojiDayHeading(value: string | number, now = new Date()):
 	const date = new Date(value);
 	const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()) / 86400000);
 	const day = formatEmojiDay(date.getTime());
-	return days === 0 ? `今日 ${day}` : days === 1 ? `昨日 ${day}` : day;
+	return days === 0 ? fmtCopyX.today({ day }) : days === 1 ? fmtCopyX.yesterday({ day }) : day;
 }
 
 /** 「13:42」 */

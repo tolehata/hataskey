@@ -12,8 +12,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<span v-else :class="[$style.avatar, $style.icon]" aria-hidden="true"><i :class="typeIcon"></i></span>
 	</div>
 	<div :class="$style.body">
-		<div :class="$style.source"><i class="ti ti-world" aria-hidden="true"></i> {{ i18n.ts._hata._notificationToast.external }}<wbr/><span> · コンカレント</span></div>
-		<div :class="$style.title"><b>{{ concrntDisplayName(notification.authorName) }}</b><wbr/><span :class="$style.action">が{{ concrntNotificationLabels[notification.type] }}</span></div>
+		<div :class="$style.source"><i class="ti ti-world" aria-hidden="true"></i> {{ i18n.ts._hata._notificationToast.external }}<wbr/><span>{{ ' ' + toastCopy.source }}</span></div>
+		<div :class="$style.title"><b>{{ concrntDisplayName(notification.authorName) }}</b><wbr/><span :class="$style.action">{{ concrntNotificationAction(notification.type) }}</span></div>
 		<div v-if="notification.emoji || notification.preview" :class="$style.content">
 			<span v-if="notification.emoji" :class="$style.reaction"><img :src="notification.emoji.imageUrl" :alt="notification.emoji.shortcode" referrerpolicy="no-referrer"/></span>
 			<span v-if="notification.preview" :class="$style.preview">{{ notification.preview }}</span>
@@ -27,7 +27,8 @@ import { computed } from 'vue';
 import type { ConcrntNotification } from '@/utility/concrnt/types.js';
 import { i18n } from '@/i18n.js';
 import { mainRouter } from '@/router.js';
-import { concrntDisplayName, concrntNotificationLabels } from '@/utility/concrnt/content.js';
+import { concrntDisplayName, concrntNotificationAction } from '@/utility/concrnt/content.js';
+const toastCopy = i18n.ts._hata._concrnt._toast;
 
 const props = withDefaults(defineProps<{ notification: ConcrntNotification; embedded?: boolean }>(), { embedded: true });
 const emit = defineEmits<{ close: [] }>();

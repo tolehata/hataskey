@@ -10,6 +10,7 @@ import ts from 'typescript';
 import { describe, expect, test, vi } from 'vitest';
 import { normalizeHataskAkatsukiFavorites } from './hatask-akatsuki-favorites.js';
 import type { HataskAkatsukiFavoriteId } from '@/components/hatask/hatask-akatsuki-types.js';
+import { i18n } from '@/i18n.js';
 
 const parsed = parse(readFileSync(`${process.cwd()}/src/pages/hatask.vue`, 'utf8'));
 if (!parsed.descriptor.scriptSetup) throw new Error('Missing Hatask setup script');
@@ -30,6 +31,7 @@ function fixture() {
 		props: { embedded: false },
 		akatsukiFavoritesSaving: saving, akatsukiFavoritesError: error, normalizeHataskAkatsukiFavorites,
 		isPlannerCollectionKey: () => false, misskeyApi: api, SCOPE: ['client', 'hatask'],
+		pageCopy: i18n.ts._hata._hatask._page,
 	}) as { saveAkatsukiFavorites: (favorites: HataskAkatsukiFavoriteId[]) => Promise<void> };
 	return { ...runtime, settings, ready, enabled, loadedKeys, saving, error, api };
 }

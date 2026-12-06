@@ -11,7 +11,7 @@ The caller keeps the dialog queue and records the displayed version on closed.
 			<div :class="$style.releaseHeading" data-release-heading><MkHatakyuIllustration v-if="useHatakyuBranding()" :class="$style.releaseMascot" asset="treasureFound" :size="40"/><h1 id="hata-whats-new-title">{{ copy.title }}<wbr><span style="white-space: nowrap;">({{ displayVersion }})</span></h1></div>
 		</header>
 
-		<div ref="pageBody" :class="[$style.releaseBody, $style.simpleBody]" :data-feature="currentStory.feature" :inert="!contentReady" :aria-hidden="!contentReady" role="region" aria-label="更新内容の本文">
+		<div ref="pageBody" :class="[$style.releaseBody, $style.simpleBody]" :data-feature="currentStory.feature" :inert="!contentReady" :aria-hidden="!contentReady" role="region" :aria-label="whatsNewUiCopy.contentRegion">
 			<section v-if="(opened || closing) && contentReady" :key="currentStory.id" :class="[$style.storyPage, $style.simplePage]" data-story="updates" :data-feature="currentStory.feature" :data-summary="currentStory.id">
 				<div :class="$style.updatesHeading" data-reveal="lead">
 					<!-- 旗鯖fork: rotating があれば、見出しのあとに言葉が縦に滑らかに入れ替わる（最後に最初の言葉をもう一度置いて継ぎ目なく戻る）。
@@ -33,10 +33,10 @@ The caller keeps the dialog queue and records the displayed version on closed.
 		</div>
 
 		<footer :class="$style.releaseFooter" :inert="!contentReady" :aria-hidden="!contentReady">
-			<button v-if="page > 1" :class="[$style.backButton, $style.pageArrow]" aria-label="戻る" :disabled="changing" @click="move(page - 1)"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+			<button v-if="page > 1" :class="[$style.backButton, $style.pageArrow]" :aria-label="whatsNewUiCopy.back" :disabled="changing" @click="move(page - 1)"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 			<!-- 旗鯖fork: 見出しの上の小見出しは出さない。下の段のラベルも、空のページ（映像）では出さない -->
 			<div :class="$style.stepCaption" aria-live="polite"><span v-if="currentStory.label" :class="{ [$style.brandLabel]: isBrandLabel }" data-step-label>{{ currentStory.label }}</span><div :class="$style.stepTrack" aria-hidden="true"><i v-for="n in totalPages" :key="n" :data-current="page === n"></i></div><small>{{ page }} / {{ totalPages }}</small></div>
-			<button v-if="page < totalPages" :class="[$style.primaryButton, $style.pageArrow]" aria-label="次へ" :disabled="changing" @click="move(page + 1)"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
+			<button v-if="page < totalPages" :class="[$style.primaryButton, $style.pageArrow]" :aria-label="whatsNewUiCopy.next" :disabled="changing" @click="move(page + 1)"><i class="ti ti-arrow-right" aria-hidden="true"></i></button>
 			<button v-else :class="$style.primaryButton" @click="dismiss">{{ copy.gotIt }}<i class="ti ti-check" aria-hidden="true"></i></button>
 		</footer>
 	</section>
@@ -56,6 +56,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { i18n } from '@/i18n.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
+const whatsNewUiCopy = i18n.ts._hata._whatsNew._dialog;
 
 const emit = defineEmits<{ closed: [] }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
@@ -73,7 +74,7 @@ const totalPages = computed(() => stories.length);
 const currentStory = computed(() => stories[page.value - 1]);
 const isBrandLabel = computed(() => ['HataGoes', 'Hataskey UI S 2', 'HataFeed', 'Hatask'].includes(currentStory.value.label));
 // 旗鯖fork: リリースフィルムの中身（読み上げ用）。
-const filmSummary = '新しい Hataskey を30秒でひと巡りする映像です。Hatask のホームから HataFeed、Hatady へ移り、投稿フォームの「↑」ボタンで投稿します。サイドメニューからログアウトすると「史上最大のアップデート」と書かれたログイン画面が現れ、ログインすると Hatask に戻ります。';
+const filmSummary = whatsNewUiCopy.filmSummary;
 const opened = ref(true);
 const closing = ref(false);
 const contentReady = ref(false);

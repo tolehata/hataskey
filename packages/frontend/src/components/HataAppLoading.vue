@@ -7,6 +7,7 @@
 
 <script setup lang="ts">
 import HataAppLogo from '@/components/HataAppLogo.vue';
+import { i18n } from '@/i18n.js';
 import type { HataApp } from '@/utility/hata-app-brand.js';
 
 withDefaults(defineProps<{
@@ -21,7 +22,7 @@ withDefaults(defineProps<{
 	monochrome: false,
 	active: true,
 	loading: true,
-	label: '読み込み中',
+	label: () => i18n.ts.loading,
 });
 </script>
 
