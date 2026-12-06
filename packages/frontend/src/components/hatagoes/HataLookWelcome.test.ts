@@ -5,9 +5,13 @@ import { createApp, h, nextTick, reactive } from 'vue';
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
 vi.mock('@/preferences.js', async () => ({ prefer: { r: { animation: (await import('vue')).ref(false) } } }));
 vi.mock('@/i.js', () => ({ $i: { id: 'me', bannerUrl: 'https://example.invalid/banner.webp' } }));
+// os.claimZIndex と同じ数え方（優先度ごとの土台から 100 ずつ上がる）
+const zIndexes = vi.hoisted(() => ({ veryLow: 500000, low: 1000000, middle: 2000000, high: 3000000 }));
+vi.mock('@/os.js', () => ({ claimZIndex: (priority: keyof typeof zIndexes = 'low') => (zIndexes[priority] += 100) }));
 import HataLookPicker from './HataLookPicker.vue';
 import HataLookWelcome from './HataLookWelcome.vue';
 import type { HataLookTheme } from '@/utility/hata-look.js';
+import { claimZIndex } from '@/os.js';
 
 let cleanup: (() => void) | undefined;
 afterEach(() => { cleanup?.(); cleanup = undefined; });
@@ -98,6 +102,18 @@ describe('HataLookWelcome', () => {
 		expect(target.textContent).toContain('ようこそ。まずは、お気に入りのテーマをえらんでください。');
 		expect(target.textContent).not.toContain('NEW LOOK');
 		expect(window.document.activeElement?.getAttribute('data-theme')).toBe('night');
+	});
+
+	// 旗鯖fork(2026-12-02 利用者の指摘): デッキ UI では Hatask が窓（MkPageWindow）の中に開き、窓は os.claimZIndex('low') で前に出る。
+	// 最初のテーマ選択が窓の裏に回ると、Start が窓に隠れて先へ進めない。窓を押して前に出し直しても、選び終えるまでは前に出たまま。
+	test('in the deck UI it stays in front of the window Hatask opened in, even after the window is brought forward', async () => {
+		const windowZ = claimZIndex('low');
+		const target = mountWith(() => h(HataLookWelcome, { migrating: false, initial: 'night' }));
+		await flush();
+		const root = target.querySelector<HTMLElement>('[role="dialog"]')!;
+		let raisedZ = windowZ;
+		for (let i = 0; i < 50; i++) raisedZ = claimZIndex('low');
+		expect(Number(root.style.zIndex)).toBeGreaterThan(raisedZ);
 	});
 
 	test('while saving everything waits, and an error is announced', async () => {

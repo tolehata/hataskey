@@ -92,7 +92,7 @@ vi.mock('@/components/hatagoes/HatagoesNewHome.vue', async () => {
 	} }) };
 });
 
-vi.mock('@/os.js', () => ({ popup: vi.fn(() => ({ dispose: vi.fn() })), popupMenu: vi.fn(), post: fixture.post, confirm: fixture.confirm }));
+vi.mock('@/os.js', () => ({ popup: vi.fn(() => ({ dispose: vi.fn() })), popupMenu: vi.fn(), post: fixture.post, confirm: fixture.confirm, claimZIndex: () => 3000000 }));
 vi.mock('@/utility/hatagoes-home-usage.js', () => ({ recordHatagoesHomeUsage: fixture.homeUsage }));
 vi.mock('@/utility/hata-apps-carousel.js', async importOriginal => {
 	const original = await importOriginal<typeof import('@/utility/hata-apps-carousel.js')>();

@@ -44,6 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId } from 'vue';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import HataLookPicker from '@/components/hatagoes/HataLookPicker.vue';
+import { claimZIndex } from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { hataLookVars } from '@/utility/hata-look.js';
 
@@ -68,7 +69,10 @@ let media: MediaQueryList | undefined;
 let previousFocus: HTMLElement | null = null;
 
 const motion = computed(() => prefer.r.animation.value && !systemReduced.value);
-const rootStyle = computed(() => hataLookVars(pick.value));
+// 旗鯖fork(2026-12-02 利用者の指摘): デッキ UI では Hatask が窓（MkPageWindow）の中に開き、窓は claimZIndex('low') で前に出る。
+// 決め打ちの z-index だと窓の裏に回って Start が隠れるので、お知らせの窓（HataNoticeFrame）と同じく 'high' を取る。
+const zIndex = claimZIndex('high');
+const rootStyle = computed(() => ({ ...hataLookVars(pick.value), zIndex }));
 
 function onMediaChange(): void { systemReduced.value = media?.matches ?? false; }
 
@@ -108,7 +112,6 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .root {
 	position: fixed;
 	inset: 0;
-	z-index: 10000;
 	box-sizing: border-box;
 	overflow-y: auto;
 	padding: 48px 24px;
