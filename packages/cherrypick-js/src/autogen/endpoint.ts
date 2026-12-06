@@ -699,6 +699,7 @@ import type {
 	HataMascotUpdateRequest,
 	HataMascotUpdateResponse,
 	HataUiSAnnouncementClaimResponse,
+	HataUiVOnlineUsersResponse,
 	HataskEventsCloseRequest,
 	HataskEventsCreateRequest,
 	HataskEventsCreateResponse,
@@ -1525,6 +1526,7 @@ export type Endpoints = {
 	'hata/mascot/get': { req: EmptyRequest; res: HataMascotGetResponse };
 	'hata/mascot/update': { req: HataMascotUpdateRequest; res: HataMascotUpdateResponse };
 	'hata/ui-s-announcement/claim': { req: EmptyRequest; res: HataUiSAnnouncementClaimResponse };
+	'hata/ui-v/online-users': { req: EmptyRequest; res: HataUiVOnlineUsersResponse };
 	'hatask/events/close': { req: HataskEventsCloseRequest; res: EmptyResponse };
 	'hatask/events/create': { req: HataskEventsCreateRequest; res: HataskEventsCreateResponse };
 	'hatask/events/delete': { req: HataskEventsDeleteRequest; res: EmptyResponse };

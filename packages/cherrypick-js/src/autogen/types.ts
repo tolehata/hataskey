@@ -4021,6 +4021,15 @@ export type paths = {
          */
         post: operations['hata___ui-s-announcement___claim'];
     };
+    '/hata/ui-v/online-users': {
+        /**
+         * hata/ui-v/online-users
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:account*
+         */
+        post: operations['hata___ui-v___online-users'];
+    };
     '/hatask/events/close': {
         /**
          * hatask/events/close
@@ -43340,6 +43349,70 @@ export interface operations {
                 content: {
                     'application/json': {
                         claimed: boolean;
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    'hata___ui-v___online-users': {
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        users: {
+                            user: components['schemas']['UserLite'];
+                            /** @enum {string} */
+                            place: 'lounge' | 'other-fire' | 'upper' | 'other-study' | 'hataskey';
+                        }[];
                     };
                 };
             };
