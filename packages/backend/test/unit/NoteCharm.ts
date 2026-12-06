@@ -33,7 +33,7 @@ describe('note charm contract', () => {
 	test('default policy is opt in and support catalog includes the display policy', () => {
 		expect(DEFAULT_POLICIES).toHaveProperty('canUseNoteCharm', false);
 		expect(HATASK_SUPPORT_POLICY_KEYS).toContain('canUseNoteCharm');
-		expect(HATASK_SUPPORT_POLICY_KEYS).toHaveLength(15);
+		expect(HATASK_SUPPORT_POLICY_KEYS).toHaveLength(16);
 	});
 
 	test('charm-only and local badge mixed updates suppress federation', () => {

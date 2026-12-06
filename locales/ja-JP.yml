@@ -4391,6 +4391,9 @@ _hata:
     mascotAccessBaseCaption: "オフのロールに属するユーザーはマスコット機能を利用できません。デフォルトは不許可です。"
     mascotAccessName: "マスコット機能を利用できる"
     mascotAccessToggle: "マスコット機能の利用を許可"
+    upperFloorAccessBaseCaption: "オフのロールに属するユーザーは、Hataskey UI V の 2F（静かな書斎）に移れません。デフォルトは不許可です。"
+    upperFloorAccessName: "Hataskey UI V の 2F 書斎に移れる"
+    upperFloorAccessToggle: "2F 書斎への移動を許可"
     mascotCharactersLimitBaseCaption: "登録・切替できるマスコットキャラクターの最大数"
     mascotCharactersLimitName: "マスコットの最大キャラクター数"
     mascotExpressionsLimitBaseCaption: "マスコット1キャラクターあたりに設定できる表情の最大数（上限の目安: 8）"
@@ -8533,6 +8536,11 @@ _hata:
           description: "好きな画像でマスコットを表示し、\n表情やセリフを設定できます"
           enabledLabel: "利用できます"
           disabledLabel: "利用できません"
+        canUseHatabonfireUpperFloor:
+          name: "Hataskey UI V の 2F 書斎"
+          description: "焚き火のラウンジの上の、静かな書斎に移れます"
+          enabledLabel: "移れます"
+          disabledLabel: "移れません"
         mascotMaxExpressions:
           name: "マスコットの最大表情数"
           description: "1キャラクターあたりに登録できる、\n通常の表情の上限が増えます"

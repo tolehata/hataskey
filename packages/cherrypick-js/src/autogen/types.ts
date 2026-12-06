@@ -8035,6 +8035,7 @@ export type components = {
             mascotMaxCharacters: number;
             hataSideStudioProfileLimit: number;
             canUseMascot: boolean;
+            canUseHatabonfireUpperFloor: boolean;
             canUseHatalyze: boolean;
             canAccessHataFeed: boolean;
             canUseHatadySync: boolean;
@@ -14418,7 +14419,7 @@ export interface operations {
                             navButtonVisible: boolean;
                             benefits: {
                                 /** @enum {string} */
-                                key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'rateLimitFactor';
+                                key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'canUseHatabonfireUpperFloor' | 'rateLimitFactor';
                                 title: string;
                                 description: string;
                                 /** Format: misskey:id */
@@ -14429,7 +14430,7 @@ export interface operations {
                         };
                         benefits: {
                             /** @enum {string} */
-                            key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'rateLimitFactor';
+                            key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'canUseHatabonfireUpperFloor' | 'rateLimitFactor';
                             baseline: {
                                 value: (number | null) | boolean;
                                 available: boolean;
@@ -14456,7 +14457,7 @@ export interface operations {
                             name: string;
                             benefits: {
                                 /** @enum {string} */
-                                key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'rateLimitFactor';
+                                key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'canUseHatabonfireUpperFloor' | 'rateLimitFactor';
                                 snapshot: {
                                     value: (number | null) | boolean;
                                     available: boolean;
@@ -14772,7 +14773,7 @@ export interface operations {
                         navButtonVisible?: boolean;
                         benefits: {
                             /** @enum {string} */
-                            key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'rateLimitFactor';
+                            key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'canUseHatabonfireUpperFloor' | 'rateLimitFactor';
                             title: string;
                             description: string;
                             /** Format: misskey:id */
@@ -46575,7 +46576,7 @@ export interface operations {
                         supporterCount: number;
                         benefits: {
                             /** @enum {string} */
-                            key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'rateLimitFactor';
+                            key: 'driveCapacityMb' | 'canMakePrivateChannel' | 'hataSideStudioProfileLimit' | 'avatarDecorationLimit' | 'emojiRequestLimit' | 'favoriteFolderLimit' | 'canCreateFavoriteSubfolders' | 'canUseNoteCharm' | 'hatadyBookLimit' | 'canUseHatadySync' | 'canUseMascot' | 'mascotMaxExpressions' | 'mascotMaxPhrases' | 'mascotMaxCharacters' | 'canUseHatabonfireUpperFloor' | 'rateLimitFactor';
                             title: string;
                             description: string;
                             showBaseline: boolean;

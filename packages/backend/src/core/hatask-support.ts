@@ -10,7 +10,7 @@ export const HATASK_SUPPORT_POLICY_KEYS = [
 	'driveCapacityMb', 'canMakePrivateChannel', 'hataSideStudioProfileLimit', 'avatarDecorationLimit', 'emojiRequestLimit',
 	'favoriteFolderLimit', 'canCreateFavoriteSubfolders', 'canUseNoteCharm',
 	'hatadyBookLimit', 'canUseHatadySync', 'canUseMascot', 'mascotMaxExpressions', 'mascotMaxPhrases',
-	'mascotMaxCharacters', 'rateLimitFactor',
+	'mascotMaxCharacters', 'canUseHatabonfireUpperFloor', 'rateLimitFactor',
 ] as const satisfies readonly (keyof RolePolicies)[];
 
 export type HataskSupportPolicyKey = typeof HATASK_SUPPORT_POLICY_KEYS[number];

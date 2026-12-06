@@ -16360,6 +16360,18 @@ export interface Locale extends ILocale {
              */
             "mascotAccessToggle": string;
             /**
+             * オフのロールに属するユーザーは、Hataskey UI V の 2F（静かな書斎）に移れません。デフォルトは不許可です。
+             */
+            "upperFloorAccessBaseCaption": string;
+            /**
+             * Hataskey UI V の 2F 書斎に移れる
+             */
+            "upperFloorAccessName": string;
+            /**
+             * 2F 書斎への移動を許可
+             */
+            "upperFloorAccessToggle": string;
+            /**
              * 登録・切替できるマスコットキャラクターの最大数
              */
             "mascotCharactersLimitBaseCaption": string;
@@ -32650,6 +32662,24 @@ export interface Locale extends ILocale {
                         "enabledLabel": string;
                         /**
                          * 利用できません
+                         */
+                        "disabledLabel": string;
+                    };
+                    "canUseHatabonfireUpperFloor": {
+                        /**
+                         * Hataskey UI V の 2F 書斎
+                         */
+                        "name": string;
+                        /**
+                         * 焚き火のラウンジの上の、静かな書斎に移れます
+                         */
+                        "description": string;
+                        /**
+                         * 移れます
+                         */
+                        "enabledLabel": string;
+                        /**
+                         * 移れません
                          */
                         "disabledLabel": string;
                     };

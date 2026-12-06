@@ -4240,6 +4240,9 @@ _hata:
     mascotAccessBaseCaption: "Users in roles where this is disabled cannot use the mascot feature. Disabled by default."
     mascotAccessName: "Can use the mascot feature"
     mascotAccessToggle: "Allow use of the mascot feature"
+    upperFloorAccessBaseCaption: "Users in roles where this is disabled cannot go up to the 2F study in Hataskey UI V. Disabled by default."
+    upperFloorAccessName: "Can go up to the Hataskey UI V 2F study"
+    upperFloorAccessToggle: "Allow going up to the 2F study"
     mascotCharactersLimitBaseCaption: "Maximum number of mascot characters that can be registered and switched"
     mascotCharactersLimitName: "Maximum mascot characters"
     mascotExpressionsLimitBaseCaption: "Maximum number of expressions that can be set for each mascot character (recommended upper limit: 8)"
@@ -8380,6 +8383,11 @@ _hata:
         canUseMascot:
           name: "Mascot feature"
           description: "Display a mascot using your favorite image and configure its expressions and lines"
+          enabledLabel: "Available"
+          disabledLabel: "Unavailable"
+        canUseHatabonfireUpperFloor:
+          name: "Hataskey UI V 2F study"
+          description: "Go up to the quiet study above the campfire lounge"
           enabledLabel: "Available"
           disabledLabel: "Unavailable"
         mascotMaxExpressions:
