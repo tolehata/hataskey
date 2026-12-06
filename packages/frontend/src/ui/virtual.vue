@@ -12,7 +12,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 -->
 
 <template>
-<div :class="$style.root">
+<div :class="$style.root" @pointerdown.capture="onScenePointerDown">
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
 	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
@@ -31,6 +31,8 @@ import { createWorld } from './virtual/world.js';
 import { loadPrefs } from './virtual/logic/prefs.js';
 import { startFloor } from './virtual/logic/floors.js';
 import { vStorage } from './virtual/data/prefs.js';
+import { initialHidden, usePresence } from './virtual/data/presence.js';
+import { Throttle } from './virtual/logic/presence.js';
 import { V_ACTIONS, V_WORLD, createVActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
@@ -41,6 +43,8 @@ import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
+import { useStream } from '@/stream.js';
+import { fetchMutedUsers, isMutedUser } from '@/utility/muted-users.js';
 
 // ── 景色と、部品どうしの呼び合いの口（ずっと同じ物を配る。中身は各部品が registerActions で入れる） ──
 const world = createWorld();
@@ -96,6 +100,34 @@ const bootDone = ref(false);
 const failure = shallowRef<VWorldEvents['rendererFailed'] | null>(null);
 world.events.on('rendererFailed', f => { failure.value = f; });
 
+// ── 一緒に火を囲む人（設計 6.7） ──
+// ストリームの集まりの人を、景色の椅子（setPeople）に渡す。顔の絵は Task 12 が足す（今は avatarUrl をそのまま渡す）。
+// ミュートの一覧は起動のときに読む（本体と同じ utility/muted-users.ts。mute/list を 100 件ずつ 500 件まで。
+// 読めなければ空のまま）。一覧は反応する値なので、届いたら・あとでミュートを変えたら others が作り直される。
+/** この画面の居場所の階と「姿を見せずに過ごす」（最初は hideOnlineStatus から。保存しない）。変えるのは操作盤・メニューの課題 */
+const presenceFloor = ref<VFloor>(boot.floor);
+const presenceHidden = ref($i ? initialHidden($i) : false);
+const presence = $i ? usePresence({ stream: useStream(), me: $i, floor: presenceFloor, hidden: presenceHidden, muted: isMutedUser }) : null;
+if ($i) void fetchMutedUsers();
+if (presence) {
+	/** 最後に人を渡した階。集まりの階が変わったら（階を移った・2F に入れなくなった）、前の階の椅子を空ける */
+	let peopleFloor: VFloor | null = null;
+	watch([presence.others, presence.roomFloor], ([others, floor]) => {
+		if (floor == null) return;
+		if (peopleFloor != null && peopleFloor !== floor) world.setPeople(peopleFloor, []);
+		peopleFloor = floor;
+		world.setPeople(floor, others);
+	});
+	presence.waves.on('waved', ({ userId }) => world.wave(userId));
+}
+
+/** 景色を押したら、見るだけになっていた画面が入り直す（設計 6.7.3。座っていれば何も送らない）。押すたびには呼ばない */
+const reclaimGate = new Throttle(2000);
+
+function onScenePointerDown() {
+	if (presence && reclaimGate.tryAt(Date.now())) presence.reclaim();
+}
+
 const sceneEl = useTemplateRef<HTMLCanvasElement>('sceneEl');
 const css3dEl = useTemplateRef<HTMLElement>('css3dEl');
 const capsulesEl = useTemplateRef<HTMLElement>('capsulesEl');
@@ -117,6 +149,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
 	disposed = true;
+	presence?.dispose();
 	world.dispose();
 	delete window.document.documentElement.dataset.vUi;
 });

@@ -5,16 +5,20 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, nextTick } from 'vue';
 import { DEFAULT_PREFS } from './virtual/logic/prefs.js';
+import { personLook } from './virtual/person-look.js';
 import Virtual from './virtual.vue';
+import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
 import type { PageMetadata } from '@/page.js';
 import type { VBootFrame, VEmitter, VWorldEvents } from './virtual/world-types.js';
 import type { VActions } from './virtual/inject.js';
 import MkUISetupStub from '@/components/MkUISetup.vue';
 import { mainRouter } from '@/router.js';
+import { invalidateMutedUsers } from '@/utility/muted-users.js';
 
 type FakeWorld = {
 	events: VEmitter<VWorldEvents>;
@@ -22,7 +26,11 @@ type FakeWorld = {
 	start: ReturnType<typeof vi.fn>;
 	dispose: ReturnType<typeof vi.fn>;
 	goToPage: ReturnType<typeof vi.fn>;
+	setPeople: ReturnType<typeof vi.fn>;
+	wave: ReturnType<typeof vi.fn>;
 };
+
+type FakeMe = { id: string; hideOnlineStatus?: boolean; policies: { canUseHatabonfireUpperFloor: boolean } };
 
 const mocks = vi.hoisted(() => ({
 	world: null as FakeWorld | null,
@@ -30,8 +38,39 @@ const mocks = vi.hoisted(() => ({
 	injected: null as { world: unknown; actions: unknown } | null,
 	receiver: null as ((getter: () => PageMetadata) => void) | null,
 	metadata: null as Ref<PageMetadata | null> | null,
-	me: { policies: { canUseHatabonfireUpperFloor: false } } as { policies: { canUseHatabonfireUpperFloor: boolean } } | null,
+	me: null as FakeMe | null,
+	stream: null as FakeStream | null,
+	useStream: vi.fn(),
+	api: vi.fn(),
 }));
+
+/** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
+class FakeChannel extends EventEmitter<Misskey.Channels['hataUiVPresence']['events']> {
+	public sent: Array<[string, unknown]> = [];
+	public disposed = false;
+	constructor(public channel: string) {
+		super();
+	}
+	public send(type: string, body: unknown) {
+		this.sent.push([type, body]);
+	}
+	public dispose() {
+		this.disposed = true;
+		this.removeAllListeners();
+	}
+}
+
+class FakeStream extends EventEmitter<Misskey.StreamEvents> {
+	public state = 'connected' as const;
+	public channels: FakeChannel[] = [];
+	public useChannel(channel: string) {
+		const c = new FakeChannel(channel);
+		this.channels.push(c);
+		return c;
+	}
+}
+
+const ME: FakeMe = { id: 'me', policies: { canUseHatabonfireUpperFloor: false } };
 
 // 景色は描き手を立ち上げずに、知らせの入れ物だけを持つ偽物にする
 vi.mock('./virtual/world.js', async () => {
@@ -44,6 +83,8 @@ vi.mock('./virtual/world.js', async () => {
 				start: vi.fn(async () => {}),
 				dispose: vi.fn(),
 				goToPage: vi.fn(() => true),
+				setPeople: vi.fn(),
+				wave: vi.fn(),
 			};
 			mocks.world = world;
 			return world;
@@ -51,6 +92,8 @@ vi.mock('./virtual/world.js', async () => {
 	};
 });
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
+vi.mock('@/stream.js', () => ({ useStream: mocks.useStream }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
 vi.mock('@/components/MkUISetup.vue', () => ({ default: { name: 'MkUISetupStub', render: () => null } }));
 vi.mock('@@/js/config.js', async importOriginal => ({ ...await importOriginal<typeof import('@@/js/config.js')>(), instanceName: 'Test instance' }));
@@ -82,6 +125,8 @@ const frame = (o: Partial<VBootFrame>): VBootFrame => ({
 const part = <T extends Element = HTMLElement>(root: ParentNode, name: string) => root.querySelector<T>(`[class*="_${name}_"]`);
 
 let app: App | undefined;
+/** この回の偽のストリーム（mocks.stream と同じ物） */
+let stream = new FakeStream();
 let host = window.document.createElement('div');
 let originalTitle: string;
 
@@ -106,13 +151,19 @@ beforeEach(() => {
 	mocks.receiver = null;
 	mocks.metadata = null;
 	mocks.popup.mockClear();
-	mocks.me = { policies: { canUseHatabonfireUpperFloor: false } };
+	mocks.me = ME;
+	stream = new FakeStream();
+	mocks.stream = stream;
+	mocks.useStream.mockReset().mockImplementation(() => mocks.stream);
+	mocks.api.mockReset().mockResolvedValue([]);
+	invalidateMutedUsers();
 	window.localStorage.clear();
 });
 afterEach(() => {
 	unmount();
 	host.remove();
 	window.document.title = originalTitle;
+	invalidateMutedUsers();
 });
 
 describe('Hataskey UI V の入口', () => {
@@ -250,7 +301,7 @@ describe('Hataskey UI V の入口', () => {
 
 	test('端末に覚えた階は、2F に入れるロールがあるときだけ 2F で始める（なければ 1F）', async () => {
 		window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 2, sound: false }));
-		mocks.me = { policies: { canUseHatabonfireUpperFloor: true } };
+		mocks.me = { ...ME, policies: { canUseHatabonfireUpperFloor: true } };
 		let world = mount();
 		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
 		expect(world.start.mock.calls[0][0].floor).toBe(2);
@@ -259,7 +310,7 @@ describe('Hataskey UI V の入口', () => {
 		unmount();
 		host.remove();
 
-		mocks.me = { policies: { canUseHatabonfireUpperFloor: false } };
+		mocks.me = ME;
 		world = mount();
 		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
 		expect(world.start.mock.calls[0][0].floor).toBe(1);
@@ -287,5 +338,104 @@ describe('Hataskey UI V の入口', () => {
 	test('?ui=virtual と保存した virtual で ui/virtual.vue を開く', () => {
 		const boot = readFileSync(resolve(process.cwd(), 'src/boot/main-boot.ts'), 'utf8');
 		expect(boot).toMatch(/case 'virtual':\s*rootComponent = await import\('@\/ui\/virtual\.vue'\)\.then\(x => x\.default\);\s*break;/);
+	});
+});
+
+function user(id: string, o: Partial<Misskey.entities.UserLite> = {}): Misskey.entities.UserLite {
+	return { id, username: id, name: null, host: null, avatarUrl: `https://example.test/${id}.webp`, ...o } as Misskey.entities.UserLite;
+}
+
+const muting = (muteeId: string) => ({ id: `m-${muteeId}`, createdAt: '2026-12-01T00:00:00.000Z', expiresAt: null, muteeId, mutee: { id: muteeId, roles: [] } });
+
+/** いちばん新しく開いた居場所のチャンネル */
+function presenceChannel(): FakeChannel {
+	const list = stream.channels.filter(c => c.channel === 'hataUiVPresence');
+	return list[list.length - 1];
+}
+
+describe('一緒に火を囲む人（usePresence と景色のつなぎ）', () => {
+	test('起動の階と hideOnlineStatus で入り、届いた人を集まりの階の setPeople で景色に渡す（ミュートの人は薄く）', async () => {
+		mocks.me = { ...ME, hideOnlineStatus: true };
+		mocks.api.mockImplementation(async (endpoint: string) => endpoint === 'mute/list' ? [muting('b')] : []);
+		const world = mount();
+		expect(mocks.useStream).toHaveBeenCalled();
+		const ch = presenceChannel();
+		expect(stream.channels).toHaveLength(1);
+		expect(ch.sent).toEqual([['join', { floor: 1, hidden: true }]]);
+		// ミュートの一覧は起動のときに読む
+		expect(mocks.api).toHaveBeenCalledWith('mute/list', { limit: 100 });
+
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a', { name: 'Ann' }), user('me'), user('b')] });
+		await vi.waitFor(() => expect(world.setPeople).toHaveBeenLastCalledWith(1, [
+			{ id: 'a', name: 'Ann', handle: '@a', avatarUrl: 'https://example.test/a.webp', muted: false, ...personLook('a') },
+			{ id: 'b', name: 'b', handle: '@b', avatarUrl: 'https://example.test/b.webp', muted: true, ...personLook('b') },
+		]));
+
+		ch.emit('joined', { user: user('c') });
+		await nextTick();
+		expect(world.setPeople.mock.lastCall?.[1].map((p: { id: string }) => p.id)).toEqual(['a', 'b', 'c']);
+
+		// ほかの人が手を振ったら、その椅子で振る
+		ch.emit('waved', { userId: 'c' });
+		expect(world.wave).toHaveBeenCalledExactlyOnceWith('c');
+
+		unmount();
+		expect(ch.disposed).toBe(true);
+	});
+
+	test('ミュートの一覧を読めなければ、だれも薄くしない', async () => {
+		mocks.api.mockRejectedValue(new Error('offline'));
+		const world = mount();
+		const ch = presenceChannel();
+		expect(ch.sent).toEqual([['join', { floor: 1, hidden: false }]]);
+		await vi.waitFor(() => expect(mocks.api).toHaveBeenCalledWith('mute/list', { limit: 100 }));
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a')] });
+		await nextTick();
+		expect(world.setPeople).toHaveBeenLastCalledWith(1, [expect.objectContaining({ id: 'a', muted: false })]);
+	});
+
+	test('集まりの階が変わったら、前の階の椅子を空けてから、新しい階に人を渡す', async () => {
+		mocks.me = { ...ME, policies: { canUseHatabonfireUpperFloor: true } };
+		window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 2 }));
+		const world = mount();
+		const ch = presenceChannel();
+		expect(ch.sent).toEqual([['join', { floor: 2, hidden: false }]]);
+		ch.emit('room', { roomId: 'r2', floor: 2, members: [user('a')] });
+		await nextTick();
+		expect(world.setPeople.mock.calls.map(c => [c[0], c[1].map((p: { id: string }) => p.id)])).toEqual([[2, ['a']]]);
+
+		// 2F の方針が外れて、サーバーが 1F に入れた
+		ch.emit('room', { roomId: 'r1', floor: 1, members: [user('b')] });
+		await nextTick();
+		expect(world.setPeople.mock.calls.map(c => [c[0], c[1].map((p: { id: string }) => p.id)])).toEqual([[2, ['a']], [2, []], [1, ['b']]]);
+	});
+
+	test('見るだけになった画面は、景色を押すと入り直す（座っている間は送らない・続けて押しても 1 回）', async () => {
+		mount();
+		const ch = presenceChannel();
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a'), user('me')] });
+		const scene = host.querySelector('#v-scene') as HTMLElement;
+		scene.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		expect(ch.sent).toHaveLength(1);
+		unmount();
+		host.remove();
+
+		mount();
+		const again = presenceChannel();
+		again.emit('room', { roomId: 'r', floor: 1, members: [user('a'), user('me')] });
+		// あとから開いた画面が勝った
+		again.emit('left', { userId: 'me' });
+		const chrome = host.querySelector('#v-chrome') as HTMLElement;
+		chrome.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		chrome.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		expect(again.sent).toEqual([['join', { floor: 1, hidden: false }], ['join', { floor: 1, hidden: false }]]);
+	});
+
+	test('ログインしていなければ、ストリームにつながない', () => {
+		mocks.me = null;
+		mount();
+		expect(mocks.useStream).not.toHaveBeenCalled();
+		expect(stream.channels).toEqual([]);
+		expect(mocks.api).not.toHaveBeenCalledWith('mute/list', expect.anything());
 	});
 });
