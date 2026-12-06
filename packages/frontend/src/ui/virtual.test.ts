@@ -29,9 +29,11 @@ type FakeWorld = {
 	setPeople: ReturnType<typeof vi.fn>;
 	setMascot: ReturnType<typeof vi.fn>;
 	wave: ReturnType<typeof vi.fn>;
+	emitCapsule: ReturnType<typeof vi.fn>;
+	setCapsuleTimeline: ReturnType<typeof vi.fn>;
 };
 
-type FakeMe = { id: string; hideOnlineStatus?: boolean; policies: { canUseHatabonfireUpperFloor: boolean } };
+type FakeMe = { id: string; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; policies: { canUseHatabonfireUpperFloor: boolean } };
 
 const mocks = vi.hoisted(() => ({
 	world: null as FakeWorld | null,
@@ -89,6 +91,8 @@ vi.mock('./virtual/world.js', async () => {
 				setPeople: vi.fn(),
 				setMascot: vi.fn(),
 				wave: vi.fn(),
+				emitCapsule: vi.fn(),
+				setCapsuleTimeline: vi.fn(),
 			};
 			mocks.world = world;
 			return world;
@@ -416,7 +420,7 @@ describe('一緒に火を囲む人（usePresence と景色のつなぎ）', () =
 		const world = mount();
 		expect(mocks.useStream).toHaveBeenCalled();
 		const ch = presenceChannel();
-		expect(stream.channels).toHaveLength(1);
+		expect(stream.channels.filter(c => c.channel === 'hataUiVPresence')).toHaveLength(1);
 		expect(ch.sent).toEqual([['join', { floor: 1, hidden: true }]]);
 		// ミュートの一覧は起動のときに読む
 		expect(mocks.api).toHaveBeenCalledWith('mute/list', { limit: 100 });
@@ -493,5 +497,40 @@ describe('一緒に火を囲む人（usePresence と景色のつなぎ）', () =
 		expect(mocks.useStream).not.toHaveBeenCalled();
 		expect(stream.channels).toEqual([]);
 		expect(mocks.api).not.toHaveBeenCalledWith('mute/list', expect.anything());
+	});
+});
+
+describe('火から立ちのぼる投稿（createCapsuleFeed と景色のつなぎ）', () => {
+	const timelineChannel = (name = 'localTimeline') => stream.channels.filter(c => c.channel === name).at(-1)!;
+	const deliver = (ch: FakeChannel, n: Record<string, unknown>) => (ch as unknown as EventEmitter).emit('note', { cw: null, renoteId: null, replyId: null, ...n });
+
+	test('覚えがなければローカルにつなぎ、出してよい投稿を emitCapsule に渡す（ミュートした人・ミュートの言葉・自分の投稿は渡さない）', async () => {
+		mocks.api.mockImplementation(async (ep: string) => ep === 'mute/list' ? [muting('bad')] : []);
+		mocks.me = { ...ME, mutedWords: [['わさび']] };
+		const world = mount();
+		await vi.waitFor(() => expect(mocks.api).toHaveBeenCalledWith('mute/list', expect.anything()));
+		await new Promise(r => window.setTimeout(r, 0));
+		const ch = timelineChannel();
+		expect(ch).toBeDefined();
+		deliver(ch, { id: 'a', userId: 'u1', text: 'おはよう' });
+		deliver(ch, { id: 'b', userId: 'bad', text: 'ミュートの人' });
+		deliver(ch, { id: 'c', userId: 'u2', text: 'わさびの話' });
+		deliver(ch, { id: 'd', userId: 'me', text: '自分' });
+		expect(world.emitCapsule.mock.calls).toEqual([[{ id: 'a', text: 'おはよう', mine: false, greeting: 'morning' }]]);
+	});
+
+	test('画面を閉じたら、タイムラインのチャンネルを閉じる', () => {
+		const world = mount();
+		const ch = timelineChannel();
+		unmount();
+		expect(ch.disposed).toBe(true);
+		deliver(ch, { id: 'a', userId: 'u1', text: 'x' });
+		expect(world.emitCapsule).not.toHaveBeenCalled();
+	});
+
+	test('ログインしていなければ、タイムラインにつながない', () => {
+		mocks.me = null;
+		mount();
+		expect(stream.channels).toEqual([]);
 	});
 });

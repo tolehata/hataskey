@@ -34,12 +34,13 @@ import { vStorage } from './virtual/data/prefs.js';
 import { initialHidden, usePresence } from './virtual/data/presence.js';
 import { loadAvatarImage } from './virtual/data/avatar.js';
 import { loadMascotArt } from './virtual/data/mascot.js';
+import { createCapsuleFeed } from './virtual/data/capsule-feed.js';
 import { Throttle } from './virtual/logic/presence.js';
 import { V_ACTIONS, V_WORLD, createVActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
 import type { PageMetadata } from '@/page.js';
-import type { VFloor, VPerson, VPrefs, VWorldEvents } from './virtual/world-types.js';
+import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VWorldEvents } from './virtual/world-types.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
@@ -148,6 +149,18 @@ if (presence) {
 	presence.waves.on('waved', ({ userId }) => world.wave(userId));
 }
 
+// ── 火から立ちのぼる投稿（設計 6.6 行 1） ──
+// 選んだタイムライン（起動のときは覚えの値。焚き火を押す切り替えは Task 24）の投稿を絞って景色に渡す。待ちの列と間合いは景色の中。
+// 使えないタイムライン（LTL・GTL を許していないサーバー）でも、つなぐだけはつなぐ（サーバーが断るので、何も立ちのぼらない）。
+/** 火から湧くタイムライン。変えたら景色の間合い・待ちを切り替える */
+const capsuleTimeline = ref<VCapsuleTimeline>(boot.prefs.capsuleTimeline);
+/** タイムラインのページを開いている間は true（出さない）。開け閉めとの結びつけは Task 24 */
+const capsulesPaused = ref(false);
+const capsuleFeed = $i
+	? createCapsuleFeed({ stream: useStream(), timeline: capsuleTimeline, me: $i, paused: capsulesPaused, muted: isMutedUser, onCapsule: n => world.emitCapsule(n) })
+	: null;
+watch(capsuleTimeline, id => world.setCapsuleTimeline(id));
+
 /** 景色を押したら、見るだけになっていた画面が入り直す（設計 6.7.3。座っていれば何も送らない）。押すたびには呼ばない */
 const reclaimGate = new Throttle(2000);
 
@@ -179,6 +192,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	disposed = true;
 	presence?.dispose();
+	capsuleFeed?.dispose();
 	world.dispose();
 	delete window.document.documentElement.dataset.vUi;
 });
