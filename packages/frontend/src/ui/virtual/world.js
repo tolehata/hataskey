@@ -580,10 +580,10 @@ export function createWorld() {
 					changed = true;
 				},
 			});
-			// 座ったあとで本物のアバターの絵が届いた人は、顔だけ描き直す（1F の presence のみ。書斎は refresh を持たない）
+			// 座ったあとで本物のアバターの絵が届いた人は、顔だけ描き直す（1F の presence も 2F の書斎も refresh を持つ）
 			for (const p of peopleOf[n]) {
 				const seat = seats.get(p.id);
-				if (seat != null && p.image && people.personAt(seat)?.image !== p.image) people.refresh?.(seat, p);
+				if (seat != null && p.image && people.personAt(seat)?.image !== p.image) people.refresh(seat, p);
 			}
 			muted.clear();
 			for (const k of [1, 2]) for (const p of peopleOf[k]) if (p.muted) muted.add(p.id);

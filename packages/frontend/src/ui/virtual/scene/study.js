@@ -1561,6 +1561,14 @@ export async function buildStudy(scene, quality, { step: yieldStep = async () =>
 			setOccupied(index, false);
 		},
 		wave() {},
+		/** 座っている人の顔を描き直す（あとから本物のアバターの絵が届いたとき。来る動きは繰り返さない） */
+		refresh(index, person) {
+			const s = slots[index];
+			if (!s || s.state === 'empty' || s.state === 'leaving') return;
+			s.person = person;
+			drawAvatar(person, 256, s.cv);
+			s.tex.needsUpdate = true;
+		},
 		setMuted(index, muted) { if (slots[index]) slots[index].uMuted.value = muted ? 1 : 0; },
 		personAt(index) { return slots[index]?.person ?? null; },
 		anchor(index, out) { return out.copy(seatAnchor(index)); },
