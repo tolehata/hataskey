@@ -506,6 +506,7 @@ export * as 'chat/history' from './endpoints/chat/history.js';
 export * as 'chat/read-all' from './endpoints/chat/read-all.js';
 export * as 'v2/admin/emoji/list' from './endpoints/v2/admin/emoji/list.js';
 export * as 'hata/login-ranking' from './endpoints/hata/login-ranking.js';
+export * as 'hata/ui-v/online-users' from './endpoints/hata/ui-v/online-users.js';
 export * as 'hata/ui-s-announcement/claim' from './endpoints/hata/ui-s-announcement/claim.js';
 export * as 'hata/consent/update' from './endpoints/hata/consent/update.js';
 export * as 'hata/consent/get' from './endpoints/hata/consent/get.js';
