@@ -187,3 +187,45 @@ describe('ThemeManager', () => {
 		}
 	});
 });
+
+// 旗鯖fork(UI V): 土台のテーマを混ぜてからコンパイルするところだけを取り出した resolveThemeProps
+describe('resolveThemeProps', () => {
+	test('base のテーマの値を混ぜ、テーマ自身の値が勝つ', async () => {
+		const { resolveThemeProps, compile } = await loadThemeModule();
+		const theme: Theme = {
+			id: 'partial',
+			name: 'Partial',
+			author: 'tester',
+			base: 'dark',
+			props: { accent: '#123456' },
+		};
+		const props = resolveThemeProps(theme);
+
+		assert.strictEqual(props.accent, compile({ ...theme, props: { accent: '#123456' } }).accent);
+		// 自分で書いていない値は、土台（暗い）から来る
+		assert.strictEqual(props.fg, compile({ ...theme, props: { ...darkTheme.props } }).fg);
+		assert.notStrictEqual(props.fg, undefined);
+	});
+
+	test('$ で始まる定数は出力しない', async () => {
+		const { resolveThemeProps } = await loadThemeModule();
+		const props = resolveThemeProps({
+			id: 'consts',
+			name: 'Consts',
+			author: 'tester',
+			base: 'light',
+			props: { $mine: '#ff0000', accent: '$mine' },
+		});
+
+		assert.isFalse(Object.keys(props).some(k => k.startsWith('$')));
+		assert.strictEqual(props.accent, 'rgb(255, 0, 0)');
+	});
+
+	test('渡したテーマを書き換えない', async () => {
+		const { resolveThemeProps } = await loadThemeModule();
+		const theme: Theme = { id: 'x', name: 'X', author: 'tester', base: 'dark', props: { accent: '#00ff00' } };
+		resolveThemeProps(theme);
+
+		assert.deepStrictEqual(theme.props, { accent: '#00ff00' });
+	});
+});

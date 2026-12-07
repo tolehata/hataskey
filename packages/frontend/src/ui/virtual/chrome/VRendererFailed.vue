@@ -81,21 +81,13 @@ onBeforeUnmount(() => {
 </script>
 
 <style lang="scss" module>
-/* ガラス（焚き火の世界の中の板。後ろの景色がにじんで透ける）。モック index.html の .glass・.glass-btn と、読みやすさの調整（--rd-*）の写し。
-   要素には景色の側（world/readability.js）が探す素の class 名（glass・glass-btn）も付ける。部品どうしで共有する形は glass/ の SCSS（Task 16）が受け持つ */
+@use '../glass/v-glass' as g;
+
+/* ガラス（焚き火の世界の中の板）と、読みやすさの調整（--rd-*）。モック index.html の .glass・.glass-btn は、部品どうしで共有する mixin（glass/_v-glass.scss）から取る。
+   要素には景色の側（world/readability.js）が探す素の class 名（glass・glass-btn）も付ける */
 .ls-veil, .ls-veil * { box-sizing: border-box; }
-.glass { background: linear-gradient(160deg, rgba(255,255,255,calc(.14 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1))) 42%, rgba(255,214,170,calc(.05 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); border: 1px solid rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,200,150,.08), 0 12px 32px rgba(0,0,0,.35); color: var(--ink); }
-.glass-btn { font: inherit; color: var(--ink); background: linear-gradient(rgba(255,255,255,calc(.08 * var(--rd-sheen,1))), rgba(255,255,255,calc(.08 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0)))); border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 7px 12px; cursor: pointer; transition: background .2s, transform .2s; }
-.glass-btn:hover { background: linear-gradient(rgba(255,255,255,calc(.16 * var(--rd-sheen,1))), rgba(255,255,255,calc(.16 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0)))); }
-.glass-btn:active { transform: scale(.96); }
-/* 読みやすさの調整（小さなUI 仕様 5.5）。板ごとに --rd-sheen（照り）・--rd-dim（薄い文字）・--rd-dark（暗い層）・--rd-shadow（文字の影）を書く */
-.glass, .glass-btn { --ink-dim: rgba(244, 239, 232, var(--rd-dim, .62)); }
-.glass { text-shadow: 0 1px calc(var(--rd-shadow, 0) * 7px) rgba(0, 0, 0, calc(var(--rd-shadow, 0) * .6)); }
-/* パネルの中のボタンは、パネルの暗い層の上にあるので、自分では重ねない */
-.glass .glass-btn { --rd-dark-btn: 0; }
-.glass-btn:focus-visible { outline: 2px solid var(--cool); outline-offset: 2px; }
-:global(html.no-blur) .glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-:global(html.no-blur) .glass { background: linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), linear-gradient(160deg, rgba(40,46,60,.86), rgba(18,22,32,.84)); }
+.glass { @include g.glass; }
+.glass-btn { @include g.glass-btn; }
 
 /* 低スペックの警告と同じ形の窓 */
 .ls-veil { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); background: rgba(10, 8, 7, .5); animation: ls-veil-in .3s ease; }
