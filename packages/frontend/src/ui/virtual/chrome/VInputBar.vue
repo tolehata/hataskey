@@ -14,7 +14,8 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 - 焚き火のページにいる度合い（景色のコマの onFire に、お知らせのダイアログの薄暗さの分を掛けたもの）が濃さ。0.6 以下で押せなくし、0.5 未満で出すボタンも隠す。
 - 上の段の口（ann。Task 21 のお知らせの帯）：annWanted で、中身があり、書いていない間だけ出す（with-ann と --ann-h。ガラスが段の分だけ伸びる）。
 - 連合なしの確認は、本物のダイアログでなく投稿欄の中の小さなガラスの板（VLocalOnlyConfirm.vue）で聞く。「今後表示しない」は本物の設定に書く。
-- 送ったら、送った投稿（本物の投稿欄の notePosted）と返信の相手を posted で知らせ、1 行に戻る。カプセルと知らせは virtual.vue（data/composer.ts）。
+- 送ったら、送った投稿（本物の投稿欄の posted に載った投稿）と返信の相手を posted で知らせ、1 行に戻る。カプセルと知らせは virtual.vue（data/composer.ts）。
+  知らせを 1 つにするため、本物の投稿欄の標準の知らせ（返信しました・引用しました）は止める（suppressPostedToast）。
 起動の間は virtual.vue の規則で隠し、扉の間は inert にする。
 -->
 
@@ -36,6 +37,7 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 						:fixed="true"
 						:autofocus="false"
 						:confirmLocalOnly="confirm.ask"
+						:suppressPostedToast="true"
 						@posted="onFormPosted"
 						@esc="onEsc"
 					/>
@@ -61,7 +63,6 @@ import type * as Misskey from 'cherrypick-js';
 import type { LocalOnlyChoice } from './local-only-confirm.js';
 import type { VPosted } from '../data/composer.js';
 import MkPostForm from '@/components/MkPostForm.vue';
-import { globalEvents } from '@/events.js';
 import { i18n } from '@/i18n.js';
 
 type Note = Misskey.entities.Note;
@@ -216,20 +217,9 @@ function onConfirmChoose(choice: LocalOnlyChoice | null) {
 	nextTick(() => composerEl.value?.querySelector('.ti-rocket, .ti-rocket-off')?.closest('button')?.focus({ preventScroll: true }));
 }
 
-// 本物の投稿欄は、送った投稿を notePosted で全体に知らせてから、次の小さな間合い（nextTick）で posted を出す。
-// その間だけ覚えておき、posted で受け取る（下書きの保存・予約・外のアカウントの送りには notePosted がない）
-let lastPosted: Note | null = null;
-
-function onNotePosted(note: Note) {
-	lastPosted = note;
-	later(() => {
-		if (lastPosted === note) lastPosted = null;
-	}, 0);
-}
-
-function onFormPosted() {
-	const note = lastPosted;
-	lastPosted = null;
+/** 本物の投稿欄が送った。作った投稿が載る（下書きの保存・予約・外のアカウントの送りでは載らない） */
+function onFormPosted(createdNote?: Note | null) {
+	const note = createdNote ?? null;
 	const reply = target.value.reply;
 	if (replying.value) target.value = { reply: null, renote: null };
 	const a = window.document.activeElement;
@@ -275,8 +265,6 @@ onMounted(() => {
 		// お知らせのダイアログを開いている間は、景色の薄暗さの分だけ焚き火から離れたことにする（モック main.js の setOnFire(onFire * (1 - dim))）
 		offs.push(world.events.on('frame', f => setOnFire(f.onFire * (1 - f.dim))));
 	}
-	globalEvents.on('notePosted', onNotePosted);
-	offs.push(() => globalEvents.off('notePosted', onNotePosted));
 	window.addEventListener('resize', fit);
 	offs.push(() => window.removeEventListener('resize', fit));
 	// 中身の高さが変わったら（注意書き・添付・相手の投稿・上の段の帯）、ガラスの高さを合わせ直す

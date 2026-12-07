@@ -17,8 +17,9 @@ import type { VEmitter, VFrame, VWorldEvents } from '../world-types.js';
 import { globalEvents } from '@/events.js';
 
 type Note = Misskey.entities.Note;
-type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; autofocus: boolean; confirmLocalOnly?: () => Promise<unknown> };
-type FormEntry = { props: FormProps; emit: (ev: 'posted' | 'esc') => void; alive: boolean };
+type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; autofocus: boolean; confirmLocalOnly?: () => Promise<unknown>; suppressPostedToast: boolean };
+/** posted には、本物と同じく作った投稿を載せられる（下書きの保存などでは載らない） */
+type FormEntry = { props: FormProps; emit: (ev: 'posted' | 'esc', note?: Note | null) => void; alive: boolean };
 
 const form = vi.hoisted(() => ({ entries: [] as FormEntry[], submits: 0 }));
 vi.mock('@/components/MkPostForm.vue', async () => {
@@ -26,10 +27,10 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 	return {
 		default: defineComponent({
 			name: 'MkPostForm',
-			props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: { type: Boolean, default: true }, confirmLocalOnly: { type: Function, default: undefined } },
+			props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: { type: Boolean, default: true }, confirmLocalOnly: { type: Function, default: undefined }, suppressPostedToast: Boolean },
 			emits: ['posted', 'esc', 'cancel'],
 			setup(props, { emit }) {
-				const entry = { props: props as unknown as FormProps, emit: (ev: 'posted' | 'esc') => emit(ev), alive: true };
+				const entry = { props: props as unknown as FormProps, emit: (ev: 'posted' | 'esc', note?: Note | null) => (note === undefined ? emit(ev) : emit(ev, note)), alive: true };
 				form.entries.push(entry);
 				onUnmounted(() => { entry.alive = false; });
 				return () => el('div', { 'data-htk-weather-postform': '' }, [
@@ -150,6 +151,8 @@ describe('1 行の「ノート」と、本物の投稿欄への入れ替わり',
 		expect(current().props.reply).toBeNull();
 		expect(current().props.renote).toBeNull();
 		expect(typeof current().props.confirmLocalOnly).toBe('function');
+		// 知らせは UI V が 1 つだけ出すので、本物の投稿欄の標準の知らせは止める
+		expect(current().props.suppressPostedToast).toBe(true);
 		// 本物の投稿欄は、ガラスの上で読めるよう、暗い既定のテーマとガラスの層で描く
 		expect(postForm().classList.contains('v-glass-skin')).toBe(true);
 		expect(postForm().style.getPropertyValue('--MI_THEME-fg')).not.toBe('');
@@ -445,29 +448,29 @@ describe('連合なしの確認（投稿欄の中の小さなガラスの板）'
 });
 
 describe('送ったあと', () => {
-	test('本物の投稿欄が送ったら、送った投稿（notePosted）と返信の相手を posted で知らせ、1 行に戻る', async () => {
+	test('本物の投稿欄が送ったら、posted に載った投稿と返信の相手を posted で知らせ、1 行に戻る', async () => {
 		mount();
 		await flush();
 		textEl().focus();
 		await flush();
 		const note = makeNote('n1');
-		globalEvents.emit('notePosted', note);
-		current().emit('posted');
+		current().emit('posted', note);
 		await flush();
 		expect(posted).toEqual([{ note, reply: null }]);
 		expect(collapsed()).toBe(true);
 		expect(pane().contains(window.document.activeElement)).toBe(false);
 	});
 
-	test('notePosted のない送り（下書き・予約）は note が null。前の回の notePosted は持ち越さない', async () => {
+	test('投稿が載らない送り（下書き・予約・外のアカウント）は note が null。ほかの投稿欄の notePosted は拾わない', async () => {
 		mount();
 		await flush();
 		current().emit('posted');
+		current().emit('posted', null);
+		// 送った投稿は posted だけで受け取る（notePosted → posted の並びには頼らない）
 		globalEvents.emit('notePosted', makeNote('other'));
-		await settle();
 		current().emit('posted');
 		await flush();
-		expect(posted).toEqual([{ note: null, reply: null }, { note: null, reply: null }]);
+		expect(posted).toEqual([{ note: null, reply: null }, { note: null, reply: null }, { note: null, reply: null }]);
 	});
 });
 
@@ -493,8 +496,7 @@ describe('openNote（openComposer の焚き火のページの分）', () => {
 		expect(collapsed()).toBe(false);
 
 		const note = makeNote('n1', { replyId: 'r1' });
-		globalEvents.emit('notePosted', note);
-		current().emit('posted');
+		current().emit('posted', note);
 		await flush();
 		expect(posted).toEqual([{ note, reply: r }]);
 		expect(current().props.reply).toBeNull();

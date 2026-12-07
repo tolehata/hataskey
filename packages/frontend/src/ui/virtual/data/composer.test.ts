@@ -38,7 +38,7 @@ beforeEach(() => {
 	registerActions(actions, { toast });
 	floor.value = 1;
 	bar = { openNote };
-	composer = useComposer({ world: world as never, actions, floor, inputBar: () => bar });
+	composer = useComposer({ world: world as never, actions, floor, meId: 'me', inputBar: () => bar });
 });
 
 describe('openComposer（焚き火のページの分）', () => {
@@ -104,6 +104,12 @@ describe('送ったあと（自分のカプセルと知らせ）', () => {
 		expect(toast).toHaveBeenLastCalledWith('Alice さんに返信しました');
 		composer.onPosted({ note: makeNote('n2', { replyId: 'r2' }), reply: makeNote('r2', { user: user(null, 'bob') }) });
 		expect(toast).toHaveBeenLastCalledWith('bob さんに返信しました');
+	});
+
+	test('別のアカウントで送った投稿（userId が自分と違う）は自分のカプセルにしない（知らせは出す）', () => {
+		composer.onPosted({ note: makeNote('n1', { userId: 'other', user: user('べつ', 'other') }), reply: null });
+		expect(world.emitCapsule).not.toHaveBeenCalled();
+		expect(toast).toHaveBeenCalledExactlyOnceWith('ノートしました');
 	});
 
 	test('2F の書斎ではカプセルを上げない（知らせは出す）', () => {

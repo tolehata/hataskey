@@ -251,6 +251,8 @@ const props = withDefaults(defineProps<PostFormProps & {
 	acceptVisibilityCopy?: boolean;
 	// 旗鯖fork(2026-12-07 UI V): 連合なしにする前の確認を、埋め込んだ側が自分の見た目で聞く口（なければ今までどおりのダイアログ）
 	confirmLocalOnly?: PostFormLocalOnlyConfirm;
+	// 旗鯖fork(2026-12-07 UI V): 送ったあとの標準の知らせ（返信しました・引用しました・編集しました）を出さない。埋め込んだ側が自分で知らせるとき用（既定は出す）
+	suppressPostedToast?: boolean;
 }>(), {
 	initialVisibleUsers: () => [],
 	autofocus: true,
@@ -263,7 +265,8 @@ const props = withDefaults(defineProps<PostFormProps & {
 provide(DI.mock, props.mock);
 
 const emit = defineEmits<{
-	(ev: 'posted'): void;
+	// 旗鯖fork(2026-12-07 UI V): 投稿を作ったときは、その投稿を載せる（下書きの保存・予約・外のアカウント・編集では載せない）
+	(ev: 'posted', createdNote?: Misskey.entities.Note | null): void;
 	(ev: 'cancel'): void;
 	(ev: 'esc'): void;
 
@@ -1533,11 +1536,7 @@ async function post(ev?: MouseEvent) {
 
 		nextTick(() => {
 			deleteDraft();
-			emit('posted');
-
-			if (props.updateMode) os.toast(i18n.ts.noteEdited, 'edited');
-			else if (replyTargetNote.value) os.toast(i18n.ts.replied, 'reply');
-			else if (renoteTargetNote.value) os.toast(i18n.ts.quoted, 'quote');
+			announcePosted(createdNote);
 
 			if (postData.text && postData.text !== '') {
 				const hashtags_ = parseMfmCached(postData.text).map(x => x.type === 'hashtag' && x.props.hashtag).filter(x => x) as string[];
@@ -1612,6 +1611,15 @@ async function post(ev?: MouseEvent) {
 	if (textareaEl.value) textareaEl.value.style.height = '140px';
 	if (props.updateMode) sound.playMisskeySfx('noteEdited');
 	haptic();
+}
+
+// 旗鯖fork(2026-12-07 UI V): 送れたことを知らせる。posted に作った投稿を載せ、標準の知らせは埋め込んだ側が止めていなければ出す（suppressPostedToast）
+function announcePosted(createdNote: Misskey.entities.Note | null) {
+	emit('posted', createdNote);
+	if (props.suppressPostedToast) return;
+	if (props.updateMode) os.toast(i18n.ts.noteEdited, 'edited');
+	else if (replyTargetNote.value) os.toast(i18n.ts.replied, 'reply');
+	else if (renoteTargetNote.value) os.toast(i18n.ts.quoted, 'quote');
 }
 
 async function postAsScheduled() {

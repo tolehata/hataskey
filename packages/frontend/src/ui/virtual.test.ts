@@ -57,7 +57,7 @@ const mocks = vi.hoisted(() => ({
 	api: vi.fn(),
 	loadAvatar: vi.fn(),
 	loadMascotArt: vi.fn(),
-	postForms: [] as Array<{ props: { reply: unknown; renote: unknown }; emit: (ev: 'posted' | 'esc') => void }>,
+	postForms: [] as Array<{ props: { reply: unknown; renote: unknown; suppressPostedToast: boolean }; emit: (ev: 'posted' | 'esc', note?: unknown) => void }>,
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -130,10 +130,10 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({
 		name: 'MkPostForm',
-		props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: Boolean, confirmLocalOnly: { type: Function, default: undefined } },
+		props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: Boolean, confirmLocalOnly: { type: Function, default: undefined }, suppressPostedToast: Boolean },
 		emits: ['posted', 'esc', 'cancel'],
 		setup(props, { emit }) {
-			mocks.postForms.push({ props, emit: (ev: 'posted' | 'esc') => emit(ev) });
+			mocks.postForms.push({ props, emit: (ev: 'posted' | 'esc', note?: unknown) => emit(ev, note) });
 			return () => h('div', { 'data-htk-weather-postform': '' }, [h('header'), h('div', [h('textarea', { 'data-cy-post-form-text': '' })]), h('footer')]);
 		},
 	}) };
@@ -1527,14 +1527,39 @@ describe('下の入力バー（VInputBar と投稿欄のつなぎ）', () => {
 		expect(people()!.querySelector('.chat')!.classList.contains('collapsed')).toBe(false);
 	});
 
-	test('送ったら、返信でない 1F の投稿は自分のカプセル（mine）にして上げ、「ノートしました」と知らせる', async () => {
+	test('送ったら、返信でない 1F の自分の投稿は自分のカプセル（mine）にして上げ、「ノートしました」と知らせる', async () => {
 		const world = mount();
-		const { globalEvents } = await import('@/events.js');
-		globalEvents.emit('notePosted', note('n1', { text: 'こんばんは' }));
-		postForm().emit('posted');
+		postForm().emit('posted', note('n1', { text: 'こんばんは' }));
 		await nextTick();
 		expect(world.emitCapsule).toHaveBeenCalledExactlyOnceWith({ id: 'n1', text: 'こんばんは', mine: true, greeting: null });
 		await nextTick();
+		expect(host.querySelector('#v-toast .toast')!.textContent).toBe('ノートしました');
+	});
+
+	test('返信を送ると、知らせは UI V の「{name} さんに返信しました」の 1 つだけ（本物の投稿欄の標準の知らせは止める）。カプセルは上げない', async () => {
+		const world = mount();
+		const actions = mocks.injected!.actions as VActions;
+		fireFrame(world, 1);
+		const r = note('r1', { user: user('alice', { name: 'Alice' }) });
+		actions.openComposer({ reply: r });
+		await nextTick();
+		await nextTick();
+		expect(postForm().props.reply).toBe(r);
+		expect(postForm().props.suppressPostedToast).toBe(true);
+		postForm().emit('posted', note('n1', { replyId: 'r1' }));
+		await nextTick();
+		await nextTick();
+		const toasts = [...host.querySelectorAll<HTMLElement>('#v-toast .toast')];
+		expect(toasts.map(t => t.textContent)).toEqual(['Alice さんに返信しました']);
+		expect(world.emitCapsule).not.toHaveBeenCalled();
+	});
+
+	test('別のアカウントで送った投稿（userId が自分と違う）は自分のカプセルにしない', async () => {
+		const world = mount();
+		postForm().emit('posted', note('n1', { userId: 'other', user: user('other') }));
+		await nextTick();
+		await nextTick();
+		expect(world.emitCapsule).not.toHaveBeenCalled();
 		expect(host.querySelector('#v-toast .toast')!.textContent).toBe('ノートしました');
 	});
 

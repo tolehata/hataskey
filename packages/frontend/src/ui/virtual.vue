@@ -377,7 +377,7 @@ world.events.on('floorArrived', a => {
 });
 /** 下の入力バー（ログインしているときだけ）と、投稿欄のつなぎ（openComposer の焚き火のページの分・送ったあとの自分のカプセルと知らせ） */
 const inputBar = useTemplateRef<InstanceType<typeof VInputBar>>('inputBar');
-const composer = useComposer({ world, actions, floor, inputBar: () => inputBar.value });
+const composer = useComposer({ world, actions, floor, meId: $i?.id ?? null, inputBar: () => inputBar.value });
 /** 焚き火のページ以外へ向かっているか（輪の 0 番が焚き火・書斎。焚き火へ戻るを伸ばす） */
 const away = ref(false);
 world.events.on('pageChanged', p => { away.value = p.targetIndex !== 0; });
