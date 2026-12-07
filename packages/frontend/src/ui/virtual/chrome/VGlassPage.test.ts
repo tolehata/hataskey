@@ -23,6 +23,8 @@ type PaneRecord = { props: Record<string, unknown>; emit: (ev: string, ...args: 
 const mocks = vi.hoisted(() => ({
 	panes: [] as PaneRecord[],
 	notifications: 0,
+	/** 通知の画面が受け取った props（active を見る） */
+	notificationProps: null as null | { active?: boolean },
 	prefs: null as null | { homeLayout: { value: unknown }; load: ReturnType<typeof import('vitest').vi.fn>; save: ReturnType<typeof import('vitest').vi.fn> },
 	me: { id: 'me', isAdmin: false, isModerator: false, policies: { canAccessHataFeed: true } } as object | null,
 	paneProps: ['app', 'path', 'active', 'monochrome', 'appearance', 'launcherApps', 'wide', 'hatadyHeaderDate', 'hatadyHeaderActions', 'hatadyHeaderOverview', 'newLook', 'lookChosen', 'windowed', 'homeLayout', 'saveHomeLayout', 'homeEditing', 'darkSync', 'feedHeader', 'feedCase', 'feedOverlay', 'hatadyLookActions', 'hatadyLookRow2', 'hatadyLookPop'],
@@ -49,9 +51,12 @@ vi.mock('@/pages/notifications.vue', async () => {
 	// defineAsyncComponent が default を取るように、ES モジュールの印を付ける
 	return { __esModule: true, default: defineComponent({
 		name: 'NotificationsPage',
-		setup() {
+		// 既定値を undefined にして、渡し忘れが false に化けないようにする
+		props: { active: { type: Boolean, default: undefined } },
+		setup(props) {
 			definePage(() => ({ title: 'notifications' }));
 			mocks.notifications++;
+			mocks.notificationProps = props;
 			return () => el('div', { class: 'notifications-stub' });
 		},
 	}) };
@@ -110,6 +115,7 @@ const band = () => host.querySelector<HTMLElement>('.app-band');
 beforeEach(() => {
 	mocks.panes.length = 0;
 	mocks.notifications = 0;
+	mocks.notificationProps = null;
 	mocks.prefs = null;
 	openRoute.mockClear();
 	toast.mockClear();
@@ -190,6 +196,21 @@ describe('VGlassPage：中身', () => {
 		// 本物の画面と同じく、大きさの入れ物（_pageContainer）の中に描く
 		expect(page.parentElement!.classList.contains('_pageContainer')).toBe(true);
 		expect(band()).toBeNull();
+	});
+
+	test('通知の板は止まっている間だけ active を渡す（前もって描いた板・となりの板では、見ていない通知を既読にしない）', async () => {
+		await mount('notifications');
+		await vi.dynamicImportSettled();
+		await nextTick();
+		// 止まっていない板：通知の画面は、一覧に active=false を渡して既読にさせない（pages/notifications.vue）
+		expect(mocks.notificationProps!.active).toBe(false);
+		state.active = true;
+		await nextTick();
+		expect(mocks.notificationProps!.active).toBe(true);
+		state.active = false;
+		await nextTick();
+		expect(mocks.notificationProps!.active).toBe(false);
+		expect(mocks.notifications).toBe(1);
 	});
 });
 

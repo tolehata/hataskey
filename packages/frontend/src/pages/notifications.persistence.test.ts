@@ -54,7 +54,7 @@ vi.mock('@/components/MkStreamingNotificationsTimeline.vue', async () => {
 	const { default: MkPullToRefresh } = await import('@/components/MkPullToRefresh.vue');
 	const { prefer } = await import('@/preferences.js');
 	return { default: defineComponent({
-		props: ['brand', 'includeBrands', 'includeHataskApp', 'excludeBots', 'excludeTypes', 'includeHatadySubtypes', 'pullToRefresh'],
+		props: ['brand', 'includeBrands', 'includeHataskApp', 'excludeBots', 'excludeTypes', 'includeHatadySubtypes', 'pullToRefresh', 'active'],
 		setup(props, { expose }) {
 			expose({ reload: mocks.brandReload });
 			const content = () => h('div', {
@@ -62,6 +62,7 @@ vi.mock('@/components/MkStreamingNotificationsTimeline.vue', async () => {
 				'data-brands': JSON.stringify(props.includeBrands), 'data-hatask-app': String(props.includeHataskApp),
 				'data-exclude-types': JSON.stringify(props.excludeTypes),
 				'data-hatady-subtypes': JSON.stringify(props.includeHatadySubtypes),
+				'data-active': String(props.active),
 			});
 			return () => prefer.s.enablePullToRefresh && props.pullToRefresh !== false
 				? h(MkPullToRefresh, { refresher: mocks.brandReload, 'data-inline-pull': '' }, { default: content })
@@ -101,13 +102,13 @@ const PageWithHeader = defineComponent({
 });
 const mounted: Array<{ app: App; container: HTMLDivElement }> = [];
 
-function mountPage(mobile?: Ref<boolean>) {
+function mountPage(mobile?: Ref<boolean>, pageProps: { active?: boolean } = {}) {
 	const app = createApp({ setup() {
 		const navbarPull = createNavbarPullRefresh(ref(false), ref(false), { refresher: mocks.navbarReload });
 		provide(navbarPullRefreshKey, navbarPull);
 		if (mobile) provide(notificationNavbarPullKey, { mobile, motion: ref(false) });
 		onUnmounted(navbarPull.dispose);
-		return () => h(Notifications, { disableRefreshButton: true });
+		return () => h(Notifications, { disableRefreshButton: true, ...pageProps });
 	} });
 	app.component('PageWithHeader', PageWithHeader);
 	app.component('MkLoading', { template: '<span>Refreshing</span>' });
@@ -141,6 +142,18 @@ beforeEach(() => {
 	prefer.s.enablePullToRefresh = true;
 	prefer.r.enablePullToRefresh.value = true;
 	setHataNotificationView({ brand: 'all', includeBrands: null, includeTypes: null, includeHatadySubtypes: null, includeHataskApp: true, excludeBots: false });
+});
+
+test('the notification list is treated as shown when the page omits active', async () => {
+	const page = mountPage();
+	await nextTick();
+	expect(page.timeline.dataset.active).toBe('true');
+});
+
+test('an inactive page (a Hataskey UI V glass panel that is not settled) tells the list not to mark notifications as read', async () => {
+	const page = mountPage(undefined, { active: false });
+	await nextTick();
+	expect(page.timeline.dataset.active).toBe('false');
 });
 
 test('mark all as read refreshes the captured account count only after a successful request', async () => {

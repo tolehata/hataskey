@@ -51,7 +51,8 @@ Hatady・HataFeed の板だけ、上の端に外枠の置き場の帯（VAppBand
 		/>
 	</div>
 	<div v-else-if="kind === 'notifications'" :class="c('pane-body', '_pageContainer')">
-		<NotificationsPage/>
+		<!-- active を渡さないと、前もって描いた板・となりの透明な板でも、見ていない通知を既読にしてしまう -->
+		<NotificationsPage :active="active"/>
 	</div>
 </VDarkGlass>
 </template>
