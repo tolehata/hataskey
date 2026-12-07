@@ -19745,6 +19745,28 @@ export interface Locale extends ILocale {
                     "global": string;
                 };
             };
+            "timeline": {
+                /**
+                 * 自分のプロフィール
+                 */
+                "myProfile": string;
+                /**
+                 * 新しく作る
+                 */
+                "createNew": string;
+                /**
+                 * 引っ張ってリロード
+                 */
+                "pullToRefresh": string;
+                /**
+                 * 離してリロード
+                 */
+                "releaseToRefresh": string;
+                /**
+                 * リロード中
+                 */
+                "refreshing": string;
+            };
         };
         "_hatady": {
             "_media": {

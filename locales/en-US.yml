@@ -5105,6 +5105,12 @@ _hata:
         local: "Local"
         social: "Social"
         global: "Global"
+    timeline:
+      myProfile: "My profile"
+      createNew: "Create new"
+      pullToRefresh: "Pull down to refresh"
+      releaseToRefresh: "Release to refresh"
+      refreshing: "Refreshing..."
   _hatady:
     _media:
       collection: "Collection"

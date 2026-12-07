@@ -5256,6 +5256,12 @@ _hata:
         local: "ローカル"
         social: "ソーシャル"
         global: "グローバル"
+    timeline:
+      myProfile: "自分のプロフィール"
+      createNew: "新しく作る"
+      pullToRefresh: "引っ張ってリロード"
+      releaseToRefresh: "離してリロード"
+      refreshing: "リロード中"
   _hatady:
     _media:
       collection: "コレクション"
