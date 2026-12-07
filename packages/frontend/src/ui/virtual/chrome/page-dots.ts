@@ -5,8 +5,10 @@
 
 // ページの点の名前と絵を、ページの輪から組む（モック main.js の dotNames / dotIcons / tempIcon の写し）。
 // 点の並びは dotOrder（左端が焚き火の左どなり）。焚き火のページ（2F は書斎）の点と臨時のページの点は丸ではなく絵にする。
+// 点の名前は page-names.ts の pageLabel（移した page-ring.js の pageName は日本語の直書きなので、画面には出さない。R32）。
 
-import { dotOrder, pageName } from '../logic/page-ring.js';
+import { dotOrder } from '../logic/page-ring.js';
+import { pageLabel } from './page-names.js';
 import type { VFloor, VRingEntry } from '../world-types.js';
 
 /** 並べる画面の縮小の絵に添える、ページの種類の絵（Tabler。モック main.js の KIND_ICONS） */
@@ -26,7 +28,7 @@ export function tempIcon(e: VRingEntry): string {
 export function dotNames(ring: readonly VRingEntry[]): string[] {
 	// 輪が届く前（空）は点がない
 	if (ring.length === 0) return [];
-	return dotOrder(ring.length).map(i => pageName(ring[i]));
+	return dotOrder(ring.length).map(i => pageLabel(ring[i]));
 }
 
 /** 絵にする点（点の番号 → Tabler の絵の名前） */

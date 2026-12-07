@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
+import locales from '../../../../../../locales/index.js';
 import { dotIcons, dotNames, tempIcon } from './page-dots.js';
 import type { VRingEntry } from '../world-types.js';
+import { updateI18n } from '@/i18n.js';
 
 const ring: VRingEntry[] = [
 	{ uid: 'fire', kind: 'fire' },
@@ -43,5 +45,14 @@ describe('ページの点の名前と絵', () => {
 	test('輪が空（景色から届く前）なら、点も絵もない', () => {
 		expect(dotNames([])).toEqual([]);
 		expect(dotIcons([], 1)).toEqual({});
+	});
+
+	describe('英語の設定', () => {
+		afterEach(() => { updateI18n(locales['ja-JP']); });
+
+		test('種類の名前は locales から引き、日本語にならない（臨時のページは本物のボタンの名前のまま）', () => {
+			updateI18n(locales['en-US']);
+			expect(dotNames([...ring, { uid: 'timeline', kind: 'timeline', tl: 'local' }])).toEqual(['Timeline (Local)', 'Campfire', 'Favorite 1', 'Home', '地震情報']);
+		});
 	});
 });
