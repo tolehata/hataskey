@@ -424,6 +424,24 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		expect(body().querySelector('#mn-details')).toBeNull();
 	});
 
+	test('離したときだけ反映するつまみ（解像度）は、動かしている間つまみの値が戻らない', async () => {
+		mount();
+		await openMenu();
+		keyed('details').click();
+		await settle();
+		const res = keyed('解像度') as HTMLInputElement;
+		// 今の値（推奨の中の段階は 0.8）と違う値へ動かす
+		expect(res.value).toBe('0.8');
+		res.value = '0.65';
+		res.dispatchEvent(new Event('input', { bubbles: true }));
+		await nextTick();
+		expect(res.value).toBe('0.65');
+		expect(res.closest('label')!.querySelector('output')!.textContent).toBe('65%');
+		expect(events).toEqual([]);
+		res.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(events).toEqual([['setItem', 'pixelRatio', 0.65]]);
+	});
+
 	test('値が変わっても作り直さない：フォーカスと送りの位置が動かない（モックの render と同じ）', async () => {
 		mount();
 		await openMenu();

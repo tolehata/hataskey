@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <label :class="c('mn-row', 'mn-range')">
 	<span :class="c('mn-name')">{{ text }}</span>
-	<input type="range" :min="min" :max="max" :step="step" :value="value" :aria-label="text" :data-key="text" @input="onInput" @change="emit('release', Number(($event.target as HTMLInputElement).value))"/>
+	<input type="range" :min="min" :max="max" :step="step" :value="shown" :aria-label="text" :data-key="text" @input="onInput" @change="emit('release', Number(($event.target as HTMLInputElement).value))"/>
 	<output>{{ format(shown) }}</output>
 </label>
 </template>
