@@ -44,7 +44,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<!-- 左上の島（ガラス・縁・胴）と、カプセルの人の所（札のあと）。一覧は島の胴に描く -->
 		<template #left><VLeftIsland :calm="reduceMotion"/></template>
 		<template #people>
-			<VPeople v-if="mePerson" :me="mePerson" :fire="firePeople" :online="onlineCount" :onlinePeople="onlinePeople" :floor="rosterFloor" @wave="onWave" @roster="onRoster"/>
+			<VPeople v-if="mePerson" :me="mePerson" :fire="firePeople" :online="onlineCount" :onlinePeople="onlinePeople" :floor="rosterFloor" @wave="onWave" @roster="onRoster" @person="onPersonRow"/>
 		</template>
 		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
 		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
@@ -82,8 +82,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<!-- 鐘の通知の一覧（中身は右上の島の胴に描く。閉じるは鐘そのものが ×） -->
 		<VNotifySheet v-if="notifyFeed" ref="notifySheet" :feed="notifyFeed" @pick="onNotifyPick"/>
 	</VChrome>
-	<!-- 投稿のカード・プロフィールのカード（VActions.openNote・openProfile の中身。モックの #cards） -->
-	<VCardsLayer/>
+	<!-- 投稿のカード・プロフィールのカード（VActions.openNote・openProfile の中身）と人の小さなカード（モックの #cards） -->
+	<VCardsLayer ref="cardsLayer"/>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
 	<!-- 階を移る間の幕・「読み込んでいます…」の札・動きを減らす設定の幕・読み上げ（モックの #elevator-shield など） -->
@@ -632,6 +632,18 @@ function onWave() {
 	}
 	world.wave($i.id);
 	actions.toast(i18n.ts._hata._uiV.people.waved);
+}
+
+// ── 人の小さなカード（モック main.js の seatTap と people.js の行の openCard） ──
+const cardsLayer = useTemplateRef<InstanceType<typeof VCardsLayer>>('cardsLayer');
+/** 景色の椅子を押したら、その人の小さなカードを押した点の上に開く（プロフィールはカードの中のボタンから） */
+world.events.on('seatTap', t => {
+	const p = firePeople.value.find(x => x.id === t.userId);
+	if (p) cardsLayer.value?.openPerson(p, t.x, t.y);
+});
+/** 左上の一覧の行を押したら、行の下に開く */
+function onPersonRow(r: { person: VPerson; x: number; y: number; isMe: boolean }) {
+	cardsLayer.value?.openPerson(r.person, r.x, r.y, { isMe: r.isMe, below: true });
 }
 
 /** 景色を押したら、見るだけになっていた画面が入り直す（設計 6.7.3。座っていれば何も送らない）。押すたびには呼ばない */

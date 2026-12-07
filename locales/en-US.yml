@@ -5045,6 +5045,15 @@ _hata:
       followed: "Followed {name}"
       followRequested: "Sent a follow request to {name}"
       loadFailed: "Couldn't load the profile"
+    personCard:
+      label: "{name}'s card"
+      actions: "Actions for {name}"
+      profile: "Profile"
+      mute: "Mute"
+      unmute: "Unmute"
+      report: "Report"
+      muted: "Muted {name}"
+      unmuted: "Unmuted {name}"
   _hatady:
     _media:
       collection: "Collection"

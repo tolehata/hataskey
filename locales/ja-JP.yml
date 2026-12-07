@@ -5196,6 +5196,15 @@ _hata:
       followed: "{name} さんをフォローしました"
       followRequested: "{name} さんにフォローリクエストを送りました"
       loadFailed: "プロフィールを読み込めませんでした"
+    personCard:
+      label: "{name} のカード"
+      actions: "{name} への操作"
+      profile: "プロフィール"
+      mute: "ミュート"
+      unmute: "ミュートを解除"
+      report: "通報"
+      muted: "{name} さんをミュートしました"
+      unmuted: "{name} さんのミュートを解除しました"
   _hatady:
     _media:
       collection: "コレクション"

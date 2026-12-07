@@ -1882,7 +1882,7 @@ describe('鐘の通知の一覧（VNotifySheet と useNotifyFeed・VActions の�
 	});
 });
 
-describe('カードの層（VCardsLayer。投稿のカード・プロフィールのカード）', () => {
+describe('カードの層（VCardsLayer。投稿のカード・プロフィールのカード・人の小さなカード）', () => {
 	const cardsLayer = () => host.querySelector<HTMLElement>('#v-cards')!;
 	const source = () => readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
 
@@ -1906,6 +1906,45 @@ describe('カードの層（VCardsLayer。投稿のカード・プロフィー�
 		await vi.waitFor(() => expect(cardsLayer().querySelector('.note-card.mk')).not.toBeNull());
 		expect(mocks.api).toHaveBeenCalledWith('notes/show', { noteId: 'n1' });
 		expect(cardsLayer().querySelector('.mk-text')!.textContent).toBe('こんばんは');
+	});
+
+	test('景色の椅子を押すと（seatTap）、その人の小さなカードを点の上に開く（プロフィールではなく人のカード）。いない人は開かない', async () => {
+		const world = mount();
+		presenceChannel().emit('room', { roomId: 'r', floor: 1, members: [user('a', { name: 'Ann' })] });
+		await nextTick();
+		world.events.emit('seatTap', { userId: 'zz', floor: 1, x: 300, y: 500 });
+		await nextTick();
+		expect(cardsLayer().querySelector('.person-card')).toBeNull();
+		world.events.emit('seatTap', { userId: 'a', floor: 1, x: 300, y: 500 });
+		await nextTick();
+		const pc = cardsLayer().querySelector<HTMLElement>(':scope > .person-card')!;
+		expect(pc.getAttribute('aria-label')).toBe('Ann のカード');
+		expect(pc.style.left).toBe(`${Math.min(window.innerWidth - 246, Math.max(16, 300 - 115))}px`);
+		expect(pc.style.top).toBe(`${Math.min(window.innerHeight - 260, Math.max(16, 500 - 250))}px`);
+		expect(cardsLayer().querySelector('.note-card')).toBeNull();
+		expect(mocks.api).not.toHaveBeenCalledWith('users/show', expect.anything());
+	});
+
+	test('左上の一覧の行を押すと、行の下に人の小さなカードを開く（自分の行はプロフィールだけ）', async () => {
+		mocks.me = { ...ME, username: 'me', name: 'わたし' };
+		// 一覧を開くと読む数とオンラインの一覧（ここでは空）
+		mocks.api.mockImplementation(async (endpoint: string) => (endpoint === 'get-online-users-count' ? { count: 0 } : endpoint === 'hata/ui-v/online-users' ? { users: [] } : []));
+		mount();
+		presenceChannel().emit('room', { roomId: 'r', floor: 1, members: [user('a', { name: 'Ann' })] });
+		await nextTick();
+		const cap = () => host.querySelector<HTMLElement>('#v-chrome > .lc-cap')!;
+		cap().querySelector<HTMLButtonElement>('.lc-row > button.lc-people')!.click();
+		await nextTick();
+		const roster = () => cap().querySelector<HTMLElement>('.li-body > #lc-roster')!;
+		roster().querySelector<HTMLButtonElement>('button[data-key="p-a"]')!.click();
+		await nextTick();
+		const pc = () => cardsLayer().querySelector<HTMLElement>(':scope > .person-card')!;
+		expect(pc().getAttribute('aria-label')).toBe('Ann のカード');
+		expect(pc().style.top).toBe(`${Math.min(window.innerHeight - 260, Math.max(16, 0 + 8))}px`);
+		roster().querySelector<HTMLButtonElement>('button[data-key="p-me"]')!.click();
+		await nextTick();
+		expect(pc().getAttribute('aria-label')).toBe('わたし のカード');
+		expect([...pc().querySelectorAll('.acts > button')].map(b => b.getAttribute('aria-label'))).toEqual(['プロフィール']);
 	});
 
 	test('UI V の間は Hataskey UI 2 のグラス表示（html.hataGlassUi）を外し、付け直されてもすぐ外す（UI S の hataskey3.vue と同じ）', async () => {

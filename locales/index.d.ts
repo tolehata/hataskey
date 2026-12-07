@@ -19519,6 +19519,40 @@ export interface Locale extends ILocale {
                  */
                 "loadFailed": string;
             };
+            "personCard": {
+                /**
+                 * {name} のカード
+                 */
+                "label": ParameterizedString<"name">;
+                /**
+                 * {name} への操作
+                 */
+                "actions": ParameterizedString<"name">;
+                /**
+                 * プロフィール
+                 */
+                "profile": string;
+                /**
+                 * ミュート
+                 */
+                "mute": string;
+                /**
+                 * ミュートを解除
+                 */
+                "unmute": string;
+                /**
+                 * 通報
+                 */
+                "report": string;
+                /**
+                 * {name} さんをミュートしました
+                 */
+                "muted": ParameterizedString<"name">;
+                /**
+                 * {name} さんのミュートを解除しました
+                 */
+                "unmuted": ParameterizedString<"name">;
+            };
         };
         "_hatady": {
             "_media": {

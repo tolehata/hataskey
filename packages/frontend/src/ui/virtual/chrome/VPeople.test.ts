@@ -78,6 +78,7 @@ function mount() {
 				...state,
 				onWave: () => emitted.push(['wave']),
 				onRoster: (open: boolean) => emitted.push(['roster', open]),
+				onPerson: (p: unknown) => emitted.push(['person', p]),
 			}) : null),
 		}),
 	});
@@ -342,12 +343,20 @@ describe('左上のカプセルの人の所（people.js）', () => {
 		expect(peopleBtn().getAttribute('aria-expanded')).toBe('true');
 	});
 
-	test('行を押すと、その人のプロフィールを開く（VActions.openProfile）', async () => {
+	test('行を押すと、その行の下に人の小さなカードを開くよう知らせる（モック people.js の openCard(…, below)。自分の行は isMe）', async () => {
 		state.fire = [person('a')];
 		mount();
 		await openRoster();
-		roster().querySelector<HTMLButtonElement>('button[data-key="p-a"]')!.click();
-		expect(openProfile).toHaveBeenCalledExactlyOnceWith('a');
+		const btn = roster().querySelector<HTMLButtonElement>('button[data-key="p-a"]')!;
+		btn.getBoundingClientRect = () => rectOf({ left: 20, top: 100, width: 300, height: 50 });
+		btn.click();
+		expect(emitted.at(-1)).toEqual(['person', { person: expect.objectContaining({ id: 'a' }), x: 170, y: 150, isMe: false }]);
+		roster().querySelector<HTMLButtonElement>('button[data-key="p-me"]')!.click();
+		expect(emitted.at(-1)).toEqual(['person', expect.objectContaining({ person: expect.objectContaining({ id: 'me' }), isMe: true })]);
+		// プロフィールを開くのは人のカードのプロフィールのボタン（ここでは開かない）
+		expect(openProfile).not.toHaveBeenCalled();
+		// 押しても一覧は閉じない
+		expect(peopleBtn().getAttribute('aria-expanded')).toBe('true');
 	});
 
 	test('自分とオンラインの人の顔の絵は、一覧を開いたときに読み、届いたら描き直す（火の人は付いてきた絵のまま）', async () => {

@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 この火を囲んでいる人の顔と、オンラインの数（緑のまるとかず）。押すとカプセルが幅と高さを一緒に伸ばして一覧になり、このボタンは × に変わる。
 もう一度押す・Esc・外を押すと縮む。一覧は左上の島（V_LEFT_ISLAND）の胴の置き場に Teleport で描く。
 VChrome の #people の口（1 行目の札のあと）に置く。中身（火の人・数・オンラインの一覧・階）は virtual.vue が props で渡す（設計 6.3）。
-手を振る・一覧の開け閉めは知らせるだけ（wave・roster）。行を押すと VActions.openProfile。
+手を振る・一覧の開け閉め・行を押したことは知らせるだけ（wave・roster・person。行を押すと virtual.vue が人の小さなカードを開く）。
 DOM・class 名・aria・CSS の値と時間はモックのまま。要素には CSS モジュールの class とモックの素の class 名の両方を付ける
 （VChrome の fit が .lc-people .faces・.lc-people .online-n を素の名前で測る）。
 -->
@@ -46,7 +46,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 		</div>
 		<ul :class="c('lc-rows')" :aria-labelledby="`lc-${sec.id}`">
 			<li v-for="r in sec.rows" :key="r.person.id">
-				<button type="button" :class="c('lc-person')" :data-key="`p-${r.person.id}`" @click="actions?.openProfile(r.person.id)">
+				<button type="button" :class="c('lc-person')" :data-key="`p-${r.person.id}`" @click="onRow(r, $event)">
 					<canvas v-face="{ person: r.person, image: imageOf(r.person), size: 64 }"></canvas>
 					<span :class="c('lc-name')">{{ r.person.name }}<span v-if="r.isMe" :class="c('lc-me')">{{ T.me }}</span></span>
 					<span :class="c('lc-handle')">{{ r.person.handle ?? '' }}</span>
@@ -67,7 +67,7 @@ import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, shallow
 import { rosterSections } from '../logic/online-roster.js';
 import { loadAvatarImage } from '../data/avatar.js';
 import { escStack } from '../esc.js';
-import { V_ACTIONS, V_CHROME, V_LEFT_ISLAND, V_WORLD } from '../inject.js';
+import { V_CHROME, V_LEFT_ISLAND, V_WORLD } from '../inject.js';
 import { vFace } from './face.js';
 import type { VOnlineUser } from '../data/online.js';
 import type { VLeftWant } from '../inject.js';
@@ -98,6 +98,8 @@ const emit = defineEmits<{
 	wave: [];
 	/** 一覧を開いた・閉じた（開いている間は、virtual.vue がオンラインの一覧を読み直す） */
 	roster: [open: boolean];
+	/** 行を押した（x・y は行の真ん中の下。virtual.vue が、そこに人の小さなカードを開く） */
+	person: [p: { person: VPerson; x: number; y: number; isMe: boolean }];
 }>();
 
 const T = computed(() => i18n.ts._hata._uiV.people);
@@ -129,7 +131,6 @@ const placeOf = (place: string) => PLACES.value[place] ?? PLACES.value.hataskey;
 const chrome = inject(V_CHROME, null);
 const island = inject(V_LEFT_ISLAND, null);
 const world = inject(V_WORLD, null);
-const actions = inject(V_ACTIONS, null);
 
 const btnEl = useTemplateRef<HTMLButtonElement>('btnEl');
 const rosterOpen = ref(false);
@@ -160,6 +161,11 @@ const btnLabel = computed(() => (rosterOpen.value ? T.value.closeRoster : people
 const onlineForRoster = computed<RosterPerson[]>(() => props.onlinePeople.map(p => ({ ...p, place: p.place as RosterPerson['place'] })));
 const sections = computed<Section[]>(() => rosterSections({ atFire: [...props.fire], online: onlineForRoster.value, me: props.me, floor: props.floor })
 	.map(sec => ({ id: sec.id, title: sec.title, rows: sec.rows.map(r => ({ person: r.person as VPerson, place: r.place as string, isMe: r.isMe })) })));
+/** 行を押した：その行の真ん中の下に、人の小さなカードを開いてもらう（モック people.js の openCard(…, { below: true })） */
+function onRow(r: Section['rows'][number], e: MouseEvent) {
+	const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+	emit('person', { person: r.person, x: rect.left + rect.width / 2, y: rect.bottom, isMe: r.isMe });
+}
 const countOf = (sec: Section) => (sec.id === 'online' && props.online != null ? props.online : sec.rows.length);
 const moreOf = (sec: Section) => (sec.id === 'online' && props.online != null ? props.online - (props.fire.length + 1) - sec.rows.length : 0);
 

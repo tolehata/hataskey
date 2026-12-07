@@ -6,22 +6,28 @@
 // カードの層（VCardsLayer。モック index.html の #cards の層と、ui/note-card.js の closeCurrent・show・closeNoteCard）。
 // VActions.openNote・openProfile の中身を入れ、投稿のカードとプロフィールのカードを 1 枚ずつ出す。
 // ×・外を押す・Esc で閉じ、× と Esc は開く前の所へフォーカスを戻す（仕様 7.11）。
+// 人の小さなカード（ui/people.js の openCard・closeCard）も、この層に 1 枚だけ出す（openPerson。景色の椅子と左上の一覧の行から）。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 import { createEmitter } from '../world-events.js';
 import { V_ACTIONS, V_WORLD, createVActions, registerActions } from '../inject.js';
 import { escStack, listenEsc } from '../esc.js';
+import { personLook } from '../person-look.js';
 import VCardsLayer from './VCardsLayer.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App } from 'vue';
 import type { VActions } from '../inject.js';
-import type { VEmitter, VWorldEvents } from '../world-types.js';
+import type { VEmitter, VPerson, VWorldEvents } from '../world-types.js';
 
 const mocks = vi.hoisted(() => ({
 	fetchNote: vi.fn(),
 	fetchUser: vi.fn(),
+	setMuted: vi.fn(async () => {}),
+	reportUser: vi.fn(async () => {}),
+	showError: vi.fn(),
+	muted: new Set<string>(),
 	me: { id: 'me' } as { id: string } | null,
 }));
 
@@ -38,12 +44,15 @@ vi.mock('../data/cards.js', () => ({
 	followUser: vi.fn(),
 	acceptFollowRequest: vi.fn(),
 	rejectFollowRequest: vi.fn(),
-	showError: vi.fn(),
+	setMuted: mocks.setMuted,
+	reportUser: mocks.reportUser,
+	showError: mocks.showError,
 	notePath: (id: string) => `/notes/${id}`,
 	userPath: (u: { username: string }) => `/@${u.username}`,
 }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { nsfw: 'respect', nicknameEnabled: false }, r: { nicknameMap: { value: {} } } } }));
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
+vi.mock('@/utility/muted-users.js', () => ({ isMutedUser: (id: string) => mocks.muted.has(id) }));
 
 type Note = Misskey.entities.Note;
 const userOf = (id: string, name: string) => ({ id, username: id, host: null, name, avatarUrl: null }) as unknown as Misskey.entities.UserLite;
@@ -69,6 +78,7 @@ let host: HTMLElement;
 let outside: HTMLElement;
 let opener: HTMLButtonElement;
 let unlistenEsc: () => void;
+const layerRef = ref<InstanceType<typeof VCardsLayer> | null>(null);
 
 function mount() {
 	// UI V の根（層の親。モックの body の代わり）
@@ -80,7 +90,7 @@ function mount() {
 	world = { events: createEmitter<VWorldEvents>() };
 	actions = createVActions({ goToPage: () => true });
 	registerActions(actions, { toast });
-	app = createApp({ render: () => h(VCardsLayer) });
+	app = createApp({ render: () => h(VCardsLayer, { ref: layerRef }) });
 	app.provide(V_ACTIONS, actions);
 	app.provide(V_WORLD, world as never);
 	app.mount(host);
@@ -100,6 +110,10 @@ beforeEach(() => {
 	mocks.me = { id: 'me' };
 	mocks.fetchNote.mockReset();
 	mocks.fetchUser.mockReset();
+	mocks.setMuted.mockReset().mockResolvedValue(undefined);
+	mocks.reportUser.mockReset().mockResolvedValue(undefined);
+	mocks.showError.mockReset();
+	mocks.muted.clear();
 	toast.mockClear();
 	unlistenEsc = listenEsc(window);
 	mount();
@@ -290,5 +304,123 @@ describe('プロフィールのカード（VActions.openProfile）', () => {
 		actions.openProfile('u9');
 		expect(mocks.fetchNote).not.toHaveBeenCalled();
 		expect(mocks.fetchUser).not.toHaveBeenCalled();
+	});
+});
+
+describe('人の小さなカード（openPerson。景色の椅子・左上の一覧の行から）', () => {
+	const bob: VPerson = { id: 'u2', name: 'Bob', handle: '@bob', avatarUrl: null, muted: false, ...personLook('u2') };
+	const personCard = () => layer().querySelector<HTMLElement>(':scope > .person-card');
+	const act = (label: string) => personCard()!.querySelector<HTMLButtonElement>(`.acts > button[aria-label="${label}"]`)!;
+
+	test('点の上に開いてはじめの操作にフォーカスを移し、カードの中の Esc で閉じて開く前の所へ戻す', async () => {
+		opener.focus();
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		expect(personCard()).not.toBeNull();
+		expect(personCard()!.getAttribute('aria-label')).toBe('Bob のカード');
+		expect(personCard()!.style.top).toBe(`${Math.min(window.innerHeight - 260, Math.max(16, 250))}px`);
+		expect(window.document.activeElement).toBe(act('プロフィール'));
+		window.document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+		await flush();
+		expect(personCard()).toBeNull();
+		expect(window.document.activeElement).toBe(opener);
+		expect(escStack.size).toBe(0);
+	});
+
+	test('フォーカスがカードの外にあっても、窓の Esc で閉じる', async () => {
+		opener.focus();
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		(window.document.activeElement as HTMLElement).blur();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+		await flush();
+		expect(personCard()).toBeNull();
+		expect(window.document.activeElement).toBe(opener);
+	});
+
+	test('外を押すと閉じる（カードの中・UI V の外は閉じない）。ページを移っても閉じる', async () => {
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		pointerDown(personCard()!.querySelector('.name')!);
+		pointerDown(outside);
+		await flush();
+		expect(personCard()).not.toBeNull();
+		pointerDown(opener);
+		await flush();
+		expect(personCard()).toBeNull();
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		world.events.emit('pageLeave', { uid: 'p' });
+		await flush();
+		expect(personCard()).toBeNull();
+	});
+
+	test('別の人を開くと入れ替わる（1 枚だけ）', async () => {
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		layerRef.value!.openPerson({ ...bob, id: 'u3', name: 'Cat' }, 100, 200, { below: true });
+		await flush();
+		expect(layer().querySelectorAll(':scope > .person-card')).toHaveLength(1);
+		expect(personCard()!.getAttribute('aria-label')).toBe('Cat のカード');
+		expect(personCard()!.style.top).toBe('208px');
+	});
+
+	test('プロフィール：人のカードを閉じ、users/show で読んでプロフィールのカードを開く。× で閉じると人のカードを開く前の所へ戻る', async () => {
+		mocks.fetchUser.mockResolvedValueOnce(makeUser('u2', 'Bob'));
+		opener.focus();
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		act('プロフィール').click();
+		await flush();
+		expect(personCard()).toBeNull();
+		expect(mocks.fetchUser).toHaveBeenCalledWith('u2');
+		expect(openCard()!.getAttribute('aria-label')).toBe('Bob のプロフィール');
+		openCard()!.querySelector<HTMLButtonElement>('.nc-close')!.click();
+		await flush();
+		expect(window.document.activeElement).toBe(opener);
+	});
+
+	test('ミュート：mute/create（setMuted）を呼んで閉じ、「… さんをミュートしました」。ミュートしている人は解除', async () => {
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		act('ミュート').click();
+		await flush();
+		expect(personCard()).toBeNull();
+		expect(mocks.setMuted).toHaveBeenCalledWith('u2', true);
+		expect(toast).toHaveBeenLastCalledWith('Bob さんをミュートしました');
+
+		mocks.muted.add('u2');
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		act('ミュートを解除').click();
+		await flush();
+		expect(mocks.setMuted).toHaveBeenLastCalledWith('u2', false);
+		expect(toast).toHaveBeenLastCalledWith('Bob さんのミュートを解除しました');
+	});
+
+	test('ミュートが断られたら知らせず、本物と同じくダイアログで出す', async () => {
+		const err = new Error('nope');
+		mocks.setMuted.mockRejectedValueOnce(err);
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		act('ミュート').click();
+		await flush();
+		expect(mocks.showError).toHaveBeenCalledWith(err);
+		expect(toast).not.toHaveBeenCalled();
+	});
+
+	test('通報：閉じて本物の通報のダイアログ（reportUser）', async () => {
+		layerRef.value!.openPerson(bob, 300, 500);
+		await flush();
+		act('通報').click();
+		await flush();
+		expect(personCard()).toBeNull();
+		expect(mocks.reportUser).toHaveBeenCalledWith('u2');
+	});
+
+	test('自分のカードはプロフィールだけ', async () => {
+		layerRef.value!.openPerson(bob, 300, 500, { isMe: true });
+		await flush();
+		expect([...personCard()!.querySelectorAll('.acts > button')].map(b => b.getAttribute('aria-label'))).toEqual(['プロフィール']);
 	});
 });
