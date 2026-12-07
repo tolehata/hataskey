@@ -2603,3 +2603,106 @@ describe('焚き火の選び板とはじめての案内（VFirePicker と data/f
 		expect(vStorage.getItem('campfire-mock:fire-tip')).toBe('seen');
 	});
 });
+
+describe('景色の軽い押しでまわりを隠す（chrome/chrome-hide.ts のつなぎ）', () => {
+	const root = window.document.documentElement;
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const scene = () => host.querySelector<HTMLCanvasElement>('#v-scene')!;
+	const hidden = () => root.classList.contains('chrome-hidden');
+	const flush = async () => {
+		await nextTick();
+		await nextTick();
+	};
+	/** 景色の canvas を押して、景色が空いた所の押し（sceneTap）を知らせる */
+	const tapScene = (world: FakeWorld, light = true) => {
+		scene().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+		world.events.emit('sceneTap', { light });
+	};
+
+	test('軽い押しの sceneTap で html に chrome-hidden が付き、どこかを押すかキーで外れる。軽くない押しでは隠さない', async () => {
+		const world = mount();
+		tapScene(world, false);
+		expect(hidden()).toBe(false);
+		tapScene(world);
+		expect(hidden()).toBe(true);
+		window.document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+		expect(hidden()).toBe(false);
+		tapScene(world);
+		expect(hidden()).toBe(true);
+		window.document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+		expect(hidden()).toBe(false);
+	});
+
+	test('2F でも同じ（書斎の空いた所の軽い押し）', async () => {
+		const world = mount();
+		world.events.emit('floorArrived', { floor: 2, quiet: true });
+		await flush();
+		tapScene(world);
+		expect(hidden()).toBe(true);
+	});
+
+	test('選び板が開いているときの押しは、閉じるだけで、まわりは隠さない', async () => {
+		const world = mount();
+		world.events.emit('fireTap', {});
+		await flush();
+		tapScene(world);
+		await flush();
+		expect(chrome().querySelector(':scope > .fire-picker')!.classList.contains('on')).toBe(false);
+		expect(hidden()).toBe(false);
+	});
+
+	test('人の一覧・設定の板（右上の島）・投稿のカード・入力バーを広げている・薄れている間の押しでは隠さない', async () => {
+		mocks.me = { ...ME, username: 'me', name: 'わたし' };
+		const sender = { id: 'u1', username: 'alice', host: null, name: 'Alice', avatarUrl: null };
+		mocks.api.mockImplementation(async (endpoint: string) => (endpoint === 'notes/show'
+			? { id: 'n1', createdAt: new Date().toISOString(), userId: 'u1', user: sender, text: 'こんばんは', cw: null, visibility: 'public', localOnly: false, reactions: {}, reactionEmojis: {}, myReaction: null, repliesCount: 0, renoteCount: 0, files: [], renote: null }
+			: endpoint === 'get-online-users-count' ? { count: 0 }
+			: endpoint === 'hata/ui-v/online-users' ? { users: [] }
+			: []));
+		const world = mount();
+		const actions = mocks.injected!.actions as VActions;
+		const stays = async (label: string, open: () => void | Promise<void>, shut: () => void | Promise<void>) => {
+			await open();
+			await flush();
+			tapScene(world);
+			expect(hidden(), label).toBe(false);
+			await flush();
+			await shut();
+			await flush();
+			tapScene(world);
+			expect(hidden(), `${label}（閉じたあと）`).toBe(true);
+			window.document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a' }));
+		};
+		// 景色を押すと、その押しで閉じるものもある（閉じていなければ閉じる）
+		const shutBy = (btn: () => HTMLButtonElement) => () => { if (btn().getAttribute('aria-expanded') === 'true') btn().click(); };
+		const peopleBtn = () => chrome().querySelector<HTMLButtonElement>('.lc-row > button.lc-people')!;
+		await stays('人の一覧', () => peopleBtn().click(), shutBy(peopleBtn));
+		const menuBtn = () => chrome().querySelector<HTMLButtonElement>('button.menu-btn')!;
+		await stays('設定の板', () => menuBtn().click(), shutBy(menuBtn));
+		await stays('投稿のカード', async () => {
+			actions.openNote('n1');
+			await vi.waitFor(() => expect(host.querySelector('#v-cards .note-card')).not.toBeNull());
+		}, async () => {
+			window.document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+			await vi.waitFor(() => expect(host.querySelector('#v-cards .note-card')).toBeNull());
+		});
+		await stays('入力バー', () => {
+			world.events.emit('frame', { dt: 16, floor: 1, onFire: 1, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null });
+			actions.openComposer();
+		}, () => {
+			// 本物の投稿欄の Esc：書きかけも返信の相手もなければ 1 行に戻る
+			(window.document.activeElement as HTMLElement | null)?.blur();
+			mocks.postForms.at(-1)!.emit('esc');
+		});
+		await stays('薄れている間', () => { chrome().classList.add('idle'); }, () => { chrome().classList.remove('idle'); });
+	});
+
+	test('外したら html の chrome-hidden・chrome-quick が残らない', async () => {
+		const world = mount();
+		tapScene(world);
+		expect(root.classList.contains('chrome-quick')).toBe(true);
+		unmount();
+		expect(hidden()).toBe(false);
+		expect(root.classList.contains('chrome-quick')).toBe(false);
+	});
+});

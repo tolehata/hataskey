@@ -156,6 +156,7 @@ import { useAnnouncementFlow } from './virtual/data/announcement-flow.js';
 import { useFireFlow } from './virtual/data/fire-flow.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { listenEsc } from './virtual/esc.js';
+import { createChromeHide } from './virtual/chrome/chrome-hide.js';
 import { keepGlassUiOff } from './virtual/glass/glass-ui-class.js';
 import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
@@ -743,11 +744,20 @@ function onPersonRow(r: { person: VPerson; x: number; y: number; isMe: boolean }
 	cardsLayer.value?.openPerson(r.person, r.x, r.y, { isMe: r.isMe, below: true });
 }
 
-// ── 景色の空いた所の押し（モック main.js 1291・1399・1437 行） ──
-// 選び板が開いていれば閉じる。
+// ── 景色の空いた所の押しと、まわりを隠す（設計 4.7。モック main.js 141〜161・1291・1373〜1375・1399・1437〜1440 行。決まりは chrome/chrome-hide.ts） ──
+// 押した瞬間に開いていれば、その押しは閉じるだけにするもの（DOM で探すカード・板は chrome-hide.ts の POPUP_SELECTORS）。＋ の板（Task 30）はここに足す
+const pressPopups: Array<() => boolean> = [() => rosterOpen.value, () => fireOpen.value];
+// 窓の押しを、ほかの「外を押したら閉じる」より先に受ける（部品の聞き手は onMounted で付くので、ここで作れば先になる）
+const chromeHide = createChromeHide({
+	idle: () => !!window.document.getElementById('v-chrome')?.classList.contains('idle'),
+	popups: pressPopups,
+	composing: () => !!inputBar.value?.expanded || !!postForm.value?.isOpen,
+});
+// 選び板が開いていれば閉じるだけで、まわりは隠さない。そうでなければ、軽い押しで隠す（2F でも同じ）。
 // 選び板の外を押しても閉じる（焚き火そのもの＝景色の canvas を押したときは、次へ進めるので閉じない）
-world.events.on('sceneTap', () => {
+world.events.on('sceneTap', t => {
 	if (fireOpen.value) fireFlow.closePicker();
+	else chromeHide.sceneTap(t.light);
 });
 
 function onPickerOutsidePress(ev: PointerEvent) {
@@ -802,6 +812,7 @@ onBeforeUnmount(() => {
 	notifyFeed?.dispose();
 	annFlow.dispose();
 	fireFlow.dispose();
+	chromeHide.dispose();
 	announcements?.dispose();
 	world.dispose();
 	window.document.documentElement.classList.remove('in-elevator', 'floor-2');
