@@ -15,9 +15,21 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 <div :class="$style.root" @pointerdown.capture="onScenePointerDown">
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
+	<!-- お知らせのダイアログ（中身は景色の CSS3D の入れ物 announcementHost に描く。開くたびに作り直す） -->
+	<VAnnouncementDialog
+		v-if="annCurrent"
+		:key="annCurrent.serial"
+		:announcement="annCurrent.announcement"
+		:calm="reduceMotion"
+		:confirm="annFlow.confirm"
+		@closing="annFlow.closing(annCurrent.serial)"
+		@done="annFlow.done(annCurrent.serial)"
+	/>
 	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
-	<!-- 人の層：下の入力バー（中身は本物の投稿欄。#v-people は VInputBar が持つ。モックの #people） -->
-	<VInputBar v-if="$i" ref="inputBar" :draftHeld="composer.floatingHolds" @posted="composer.onPosted"/>
+	<!-- 人の層：下の入力バー（中身は本物の投稿欄。#v-people は VInputBar が持つ。モックの #people）。上の段はお知らせの帯 -->
+	<VInputBar v-if="$i" ref="inputBar" :draftHeld="composer.floatingHolds" :annWanted="annWanted" @posted="composer.onPosted">
+		<template #ann><VAnnouncementBanner :items="annBanners" @open="annFlow.open"/></template>
+	</VInputBar>
 	<!-- 景色の上のまわり（#v-chrome は VChrome が持つ。右上の島・カプセル・左上のカプセルの殻のあとに、ほかの部品を口に置く） -->
 	<VChrome
 		ref="chrome"
@@ -123,6 +135,7 @@ import { createSwipeTipGate, loadSwipeTipSeen, saveSwipeTipSeen } from './virtua
 import { dotIcons, dotNames } from './virtual/chrome/page-dots.js';
 import { useNotifyFeed } from './virtual/data/notify-feed.js';
 import { useAnnouncements } from './virtual/data/announcements.js';
+import { useAnnouncementFlow } from './virtual/data/announcement-flow.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { listenEsc } from './virtual/esc.js';
 import { keepGlassUiOff } from './virtual/glass/glass-ui-class.js';
@@ -144,6 +157,8 @@ import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
 import VCardsLayer from './virtual/chrome/VCardsLayer.vue';
 import VInputBar from './virtual/chrome/VInputBar.vue';
 import VPostForm from './virtual/chrome/VPostForm.vue';
+import VAnnouncementBanner from './virtual/chrome/VAnnouncementBanner.vue';
+import VAnnouncementDialog from './virtual/chrome/VAnnouncementDialog.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -311,8 +326,11 @@ function onRingEdit() {
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const swipeGate = createSwipeTipGate({ seen: loadSwipeTipSeen(vStorage) });
 const swipeTipOpen = ref(false);
-/** お知らせのダイアログなど、ほかの案内が出ている間は true（案内を出し始めない）。立てるのはそれぞれの課題（お知らせ・初回の案内） */
-const swipeTipBlocked = ref(false);
+/**
+ * お知らせのダイアログなど、ほかの案内が出ている間は true（案内を出し始めない）。お知らせは、最初のダイアログを待つ間と開いている間（下の annFlow の blocking）。
+ * annFlow は下で作るが、読むのは景色のコマ（景色を始めたあと）なので間に合う
+ */
+const swipeTipBlocked = computed(() => annFlow.blocking.value);
 /** 階を移る間（起動の扉も）は出し始めない（扉の奥で出て、開いた途端に現れないように。着いてから待ち直す） */
 const riding = ref(false);
 world.events.on('rideStarted', () => { riding.value = true; });
@@ -341,6 +359,9 @@ const announcements = $i ? useAnnouncements() : null;
 const bellUnread = computed(() => notifyFeed?.unread.value ?? 0);
 /** お知らせを全部読んだか（R25：読んだら、鐘の左に「お知らせ」を出す） */
 const announcementsRead = computed(() => (announcements?.unread.value.length ?? 0) === 0);
+// お知らせの帯（入力バーの上の段）・ダイアログのつなぎ（列・最初の 4.5 秒・既読）。作っている間は共通のお知らせダイアログを止める
+const annFlow = useAnnouncementFlow({ feed: announcements, world, toast: text => actions.toast(text) });
+const { banners: annBanners, annWanted, current: annCurrent } = annFlow;
 
 /**
  * 押した通知の先へ（浮かぶ札・鐘の一覧の行。行き先は useNotifyFeed の target）。投稿は投稿のカード、人は人のカード、
@@ -711,6 +732,7 @@ onBeforeUnmount(() => {
 	capsuleFeed?.dispose();
 	composer.dispose();
 	notifyFeed?.dispose();
+	annFlow.dispose();
 	announcements?.dispose();
 	world.dispose();
 	window.document.documentElement.classList.remove('in-elevator', 'floor-2');
@@ -737,8 +759,9 @@ onBeforeUnmount(() => {
 .layer > * { pointer-events: auto; }
 /* 火から立ちのぼる投稿のカプセル（--day は景色が書く） */
 .capsules { z-index: 6; --day: 0; }
-/* ガラスの板と、空間のお知らせ（CSS3D） */
+/* ガラスの板と、空間のお知らせ（CSS3D。入れ物は景色が作る。モック 445 行の .css3d-root） */
 .css3d { z-index: 8; }
+.css3d :global(.css3d-root) { position: absolute; inset: 0; }
 /* 景色の上のまわり（右上・左上・ページの点など） */
 .chrome { z-index: 20; }
 /* 手前の板（浮かぶ投稿欄。モック 95 行の #menus） */

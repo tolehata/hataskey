@@ -23,6 +23,7 @@ import type { VActions } from './virtual/inject.js';
 import MkUISetupStub from '@/components/MkUISetup.vue';
 import { mainRouter } from '@/router.js';
 import { invalidateMutedUsers } from '@/utility/muted-users.js';
+import { shouldSuppressAnnouncementDialogs } from '@/utility/announcement-dialog-suppression.js';
 
 type FakeWorld = {
 	events: VEmitter<VWorldEvents>;
@@ -41,6 +42,10 @@ type FakeWorld = {
 	goFloor: ReturnType<typeof vi.fn>;
 	setUpperAllowed: ReturnType<typeof vi.fn>;
 	skipRide: ReturnType<typeof vi.fn>;
+	announcementHost: ReturnType<typeof vi.fn<() => HTMLElement>>;
+	setAnnouncementPose: ReturnType<typeof vi.fn>;
+	dim: ReturnType<typeof vi.fn>;
+	shatter: ReturnType<typeof vi.fn<() => Promise<void>>>;
 };
 
 type FakeMe = { id: string; username?: string; name?: string | null; host?: string | null; avatarUrl?: string | null; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; unreadNotificationsCount?: number; unreadAnnouncements?: Array<{ id: string }>; policies: { canUseHatabonfireUpperFloor: boolean } };
@@ -57,6 +62,7 @@ const mocks = vi.hoisted(() => ({
 	api: vi.fn(),
 	loadAvatar: vi.fn(),
 	loadMascotArt: vi.fn(),
+	updateAccount: vi.fn(),
 	postForms: [] as Array<{ props: { reply: unknown; renote: unknown; suppressPostedToast: boolean }; attrs: Record<string, unknown>; emit: (ev: 'posted' | 'esc', note?: unknown) => void }>,
 }));
 
@@ -110,7 +116,13 @@ vi.mock('./virtual/world.js', async () => {
 				goFloor: vi.fn(() => ({ ok: true })),
 				setUpperAllowed: vi.fn(),
 				skipRide: vi.fn(),
+				// お知らせのダイアログの入れ物（本物は CSS3D の板。ここでは外れたままの div）
+				announcementHost: vi.fn(() => annHost),
+				setAnnouncementPose: vi.fn(),
+				dim: vi.fn(),
+				shatter: vi.fn(async () => {}),
 			};
+			const annHost = window.document.createElement('div');
 			mocks.world = world;
 			return world;
 		},
@@ -124,6 +136,8 @@ vi.mock('./virtual/data/mascot.js', () => ({ loadMascotArt: mocks.loadMascotArt 
 vi.mock('./virtual/scene/presence.js', () => ({ drawAvatar: (_p: unknown, _size: number, canvas: HTMLCanvasElement) => canvas }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
+// お知らせを既読にしたあとのアカウントの書き換え（端末の保存）はしない
+vi.mock('@/accounts.js', async importOriginal => ({ ...await importOriginal<typeof import('@/accounts.js')>(), updateCurrentAccount: mocks.updateAccount }));
 vi.mock('@/components/MkUISetup.vue', () => ({ default: { name: 'MkUISetupStub', render: () => null } }));
 // 下の入力バーの中の本物の投稿欄の代わり（受け取った相手を控え、posted を出せる）
 vi.mock('@/components/MkPostForm.vue', async () => {
@@ -200,6 +214,7 @@ beforeEach(() => {
 	mocks.api.mockReset().mockResolvedValue([]);
 	mocks.loadAvatar.mockReset().mockResolvedValue(null);
 	mocks.loadMascotArt.mockReset().mockResolvedValue(null);
+	mocks.updateAccount.mockReset();
 	mocks.postForms.length = 0;
 	invalidateMutedUsers();
 	window.localStorage.clear();
@@ -2200,5 +2215,127 @@ describe('カードの層（VCardsLayer。投稿のカード・プロフィー�
 		} finally {
 			html.classList.remove('hataGlassUi');
 		}
+	});
+});
+
+describe('お知らせの帯とダイアログ', () => {
+	const annOf = (id: string, display: 'banner' | 'dialog', createdAt: string, o: Partial<Misskey.entities.Announcement> = {}) =>
+		({ id, title: `題 ${id}`, text: `本文 ${id}`, display, createdAt, imageUrl: null, icon: 'info', needConfirmationToRead: false, isRead: false, ...o }) as Misskey.entities.Announcement;
+	const frameOf = (o: Partial<VFrame>) => ({ dt: 100, floor: 1, onFire: 1, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null, ...o }) as VFrame;
+	const frames = (world: FakeWorld, ms: number, o: Partial<VFrame> = {}) => { for (let t = 0; t < ms; t += 100) world.events.emit('frame', frameOf(o)); };
+	const settle = async () => {
+		for (let i = 0; i < 3; i++) await new Promise<void>(r => window.setTimeout(r, 0));
+		await nextTick();
+	};
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const cluster = () => chrome().querySelector<HTMLElement>(':scope > .top-right')!;
+	const chat = () => host.querySelector<HTMLElement>('#v-people .chat')!;
+	const strip = () => host.querySelector<HTMLButtonElement>('#v-people .chat-ann > button.la-strip');
+	const dialog = (world: FakeWorld) => world.announcementHost().querySelector<HTMLElement>(':scope > .ann-dialog');
+	const tip = () => host.querySelector<HTMLElement>('section[aria-labelledby="swipe-tip-title"]')!;
+	const mainChannels = () => stream.channels.filter(c => c.channel === 'main') as unknown as Array<{ emit(ev: string, ...args: unknown[]): void }>;
+
+	test('UI V を開いている間は、共通のお知らせダイアログを止める札を持つ（閉じたら返す）', () => {
+		expect(shouldSuppressAnnouncementDialogs()).toBe(false);
+		mount();
+		expect(shouldSuppressAnnouncementDialogs()).toBe(true);
+		unmount();
+		expect(shouldSuppressAnnouncementDialogs()).toBe(false);
+	});
+
+	test('未読のバナーは入力バーの上の段の帯に出し（焚き火のページにいる間だけ）、押すとそのダイアログを開く', async () => {
+		mocks.me = { ...ME, unreadAnnouncements: [annOf('b0', 'banner', '2026-12-01T09:00:00.000Z'), annOf('b1', 'banner', '2026-12-03T09:00:00.000Z')] };
+		const world = mount();
+		await nextTick();
+		// 新しい順の先頭から
+		expect(strip()!.querySelector('.la-ttl')!.textContent).toBe('題 b1');
+		expect(chat().classList.contains('with-ann')).toBe(false);
+		frames(world, 100);
+		await nextTick();
+		expect(chat().classList.contains('with-ann')).toBe(true);
+		frames(world, 100, { onFire: 0.2 });
+		await nextTick();
+		expect(chat().classList.contains('with-ann')).toBe(false);
+		frames(world, 100);
+		await nextTick();
+		strip()!.click();
+		await nextTick();
+		expect(dialog(world)!.getAttribute('aria-label')).toBe('題 b1');
+		expect(dialog(world)!.querySelector('.ann-check')!.getAttribute('aria-label')).toBe('わかった');
+		// 未読が残っている間は、右上にお知らせを出さない
+		expect(cluster().classList.contains('ann')).toBe(false);
+	});
+
+	test('未読のダイアログは 4.5 秒数えてから開き、その間と開いている間は、なぞりの案内を出さない。チェックで既読にし、消え終わったら案内の門が開く', async () => {
+		mocks.me = { ...ME, unreadAnnouncements: [annOf('d1', 'dialog', '2026-12-01T00:00:00.000Z', { needConfirmationToRead: true })] };
+		const world = mount();
+		frames(world, 4400);
+		await nextTick();
+		expect(dialog(world)).toBeNull();
+		// ふだんなら 2.5 秒で出る案内を出さない
+		expect(tip().hidden).toBe(true);
+		frames(world, 100);
+		await nextTick();
+		expect(dialog(world)).not.toBeNull();
+		frames(world, 5000);
+		await nextTick();
+		expect(tip().hidden).toBe(true);
+		const check = dialog(world)!.querySelector<HTMLButtonElement>(':scope > button.ann-check')!;
+		expect(check.getAttribute('aria-label')).toBe('読みました');
+		check.click();
+		await settle();
+		expect(mocks.api).toHaveBeenCalledWith('i/read-announcement', { announcementId: 'd1' });
+		// 全部読んだので、右上にお知らせを出す
+		expect(cluster().classList.contains('ann')).toBe(true);
+		frames(world, 3500);
+		await nextTick();
+		expect(world.shatter).toHaveBeenCalledTimes(1);
+		expect(dialog(world)).toBeNull();
+		expect(world.setAnnouncementPose).toHaveBeenLastCalledWith(null);
+		expect(world.dim).toHaveBeenLastCalledWith(0);
+		expect(tip().hidden).toBe(false);
+	});
+
+	test('既読にできなかったら、ダイアログは閉じず、未読のまま（右上にお知らせを出さない）', async () => {
+		mocks.me = { ...ME, unreadAnnouncements: [annOf('d1', 'dialog', '2026-12-01T00:00:00.000Z')] };
+		mocks.api.mockImplementation(async (ep: string) => {
+			if (ep === 'i/read-announcement') throw new Error('x');
+			return [];
+		});
+		const world = mount();
+		frames(world, 4500 + 2400);
+		await nextTick();
+		dialog(world)!.querySelector<HTMLButtonElement>(':scope > button.ann-check')!.click();
+		await settle();
+		frames(world, 3500);
+		await nextTick();
+		expect(dialog(world)).not.toBeNull();
+		expect(world.shatter).not.toHaveBeenCalled();
+		expect(cluster().classList.contains('ann')).toBe(false);
+	});
+
+	test('開いている間に届いたダイアログ（announcementCreated）は、待たずに次のコマで開く', async () => {
+		const world = mount();
+		frames(world, 1000);
+		await nextTick();
+		expect(dialog(world)).toBeNull();
+		stream.emit('announcementCreated', { announcement: annOf('d9', 'dialog', '2026-12-07T00:00:00.000Z') });
+		frames(world, 100);
+		await nextTick();
+		expect(dialog(world)!.getAttribute('aria-label')).toBe('題 d9');
+	});
+
+	test('ほかの所で全部既読にしたら（readAllAnnouncements）、帯をしまい、右上にお知らせを出す', async () => {
+		mocks.me = { ...ME, unreadAnnouncements: [annOf('b1', 'banner', '2026-12-03T09:00:00.000Z')] };
+		const world = mount();
+		frames(world, 100);
+		await nextTick();
+		expect(chat().classList.contains('with-ann')).toBe(true);
+		expect(cluster().classList.contains('ann')).toBe(false);
+		for (const c of mainChannels()) c.emit('readAllAnnouncements');
+		frames(world, 100);
+		await nextTick();
+		expect(chat().classList.contains('with-ann')).toBe(false);
+		expect(cluster().classList.contains('ann')).toBe(true);
 	});
 });

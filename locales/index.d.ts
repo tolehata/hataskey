@@ -19601,6 +19601,44 @@ export interface Locale extends ILocale {
                  */
                 "close": string;
             };
+            "announcements": {
+                /**
+                 * お知らせ
+                 */
+                "label": string;
+                /**
+                 * お知らせ（{stamp}）：{title}
+                 */
+                "banner": ParameterizedString<"stamp" | "title">;
+                /**
+                 * 読みました
+                 */
+                "read": string;
+                /**
+                 * わかった
+                 */
+                "ok": string;
+                /**
+                 * 既読にしました
+                 */
+                "readSay": string;
+                /**
+                 * お知らせを閉じました
+                 */
+                "closedSay": string;
+                /**
+                 * 既読にできませんでした
+                 */
+                "readFailed": string;
+                /**
+                 * お知らせを読み込めませんでした
+                 */
+                "loadFailed": string;
+                /**
+                 * お知らせはありません
+                 */
+                "empty": string;
+            };
         };
         "_hatady": {
             "_media": {

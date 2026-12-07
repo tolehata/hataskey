@@ -5218,6 +5218,16 @@ _hata:
       noteTitle: "ノートを書く"
       replyTitle: "返信を書く"
       close: "閉じる"
+    announcements:
+      label: "お知らせ"
+      banner: "お知らせ（{stamp}）：{title}"
+      read: "読みました"
+      ok: "わかった"
+      readSay: "既読にしました"
+      closedSay: "お知らせを閉じました"
+      readFailed: "既読にできませんでした"
+      loadFailed: "お知らせを読み込めませんでした"
+      empty: "お知らせはありません"
   _hatady:
     _media:
       collection: "コレクション"

@@ -5067,6 +5067,16 @@ _hata:
       noteTitle: "Write a note"
       replyTitle: "Write a reply"
       close: "Close"
+    announcements:
+      label: "Announcements"
+      banner: "Announcement ({stamp}): {title}"
+      read: "I've read it"
+      ok: "Got it"
+      readSay: "Marked as read"
+      closedSay: "Closed the announcement"
+      readFailed: "Couldn't mark it as read"
+      loadFailed: "Couldn't load the announcements"
+      empty: "No announcements"
   _hatady:
     _media:
       collection: "Collection"
