@@ -9,6 +9,8 @@
 // 選ぶ画面はモックの形のまま：✓ で保存して組み直し、× と Esc で捨てる。5 枚目は入らない。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import * as sass from 'sass';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import { V_ACTIONS, createVActions, registerActions } from '../inject.js';
@@ -417,6 +419,29 @@ describe('VFavoritesPage：選ぶ画面', () => {
 
 describe('VFavoritesPage：CSS（モック favorites-page.js・index.html 506〜531 行）', () => {
 	const src = readFileSync(resolve(process.cwd(), 'src/ui/virtual/chrome/VFavoritesPage.vue'), 'utf8');
+
+	/** この部品の CSS（module の規則を、素の class 名のまま。:global は外す）を文書に足す。部品は module と素の名前の両方の class を持つので当たる */
+	function injectStyle() {
+		const scss = /<style lang="scss" module>([\s\S]*?)<\/style>/.exec(src)![1];
+		const css = sass.compileString(scss, { url: pathToFileURL(resolve(process.cwd(), 'src/ui/virtual/chrome/VFavoritesPage.scss')) }).css;
+		const style = window.document.createElement('style');
+		style.textContent = css.replace(/:global\(([^)]*)\)/g, '$1');
+		window.document.head.append(style);
+		return style;
+	}
+
+	test('選ぶ画面には、柱のカードと同じ左右 16px の余白がある（描いた要素の計算した値）', async () => {
+		const style = injectStyle();
+		try {
+			await mount();
+			await open();
+			const cs = window.getComputedStyle(dialog()!);
+			expect([cs.paddingLeft, cs.paddingRight]).toEqual(['16px', '16px']);
+			expect([cs.paddingTop, cs.paddingBottom]).toEqual(['2px', '22px']);
+		} finally {
+			style.remove();
+		}
+	});
 
 	test('見出し・ボタン・送る入れ物・選ぶ画面の値と時間', () => {
 		expect(src).toMatch(/\.fav-head \{ flex: none; display: flex; align-items: center; gap: calc\(9px \* var\(--fz, 1\.1\)\);/);

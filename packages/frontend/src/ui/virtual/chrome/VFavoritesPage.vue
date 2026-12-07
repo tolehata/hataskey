@@ -315,9 +315,11 @@ watch(() => props.active, on => { if (!on) void closeEditor(false, { refocus: fa
 @keyframes fav-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .fav-editor { animation: none; } .fav-scroll { transition: none; } }
 
-/* 選ぶ画面（モック favorites-page.js の EDITOR_CSS）。帯と点線の枠は本物の並べ替えの写し（_v-reorder.scss） */
+/* 選ぶ画面（モック favorites-page.js の EDITOR_CSS）。帯と点線の枠は本物の並べ替えの写し（_v-reorder.scss）。
+   左右の 16px は、モックで選ぶ画面を置いていた写しの根（本物のスマホの .root の padding: 14px 16px 100px。UNCLIP は上下だけ外す）の余白。
+   柱のカードと同じ幅にする（倍率は .fav-scale の zoom がかける） */
 @include r.kit;
-.fav-ed { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 22px; }
+.fav-ed { display: flex; flex-direction: column; gap: 10px; padding: 2px 16px 22px; }
 .fav-ed-cap { display: flex; align-items: center; gap: 8px; margin: 10px 4px 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--hl-muted); }
 .fav-ed-cap .fav-ed-full { margin-left: auto; color: var(--hl-accent); font-weight: 600; letter-spacing: .02em; }
 .fav-ed-rows { display: flex; flex-direction: column; gap: 10px; position: relative; }
