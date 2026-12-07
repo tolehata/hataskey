@@ -64,6 +64,7 @@ const mocks = vi.hoisted(() => ({
 	loadMascotArt: vi.fn(),
 	updateAccount: vi.fn(),
 	postForms: [] as Array<{ props: { reply: unknown; renote: unknown; suppressPostedToast: boolean }; attrs: Record<string, unknown>; emit: (ev: 'posted' | 'esc', note?: unknown) => void }>,
+	pageHost: null as { ring: unknown; portrait: unknown } | null,
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -161,6 +162,18 @@ vi.mock('@/page.js', () => ({
 	provideMetadataReceiver: (receiver: typeof mocks.receiver) => { mocks.receiver = receiver; },
 	provideReactiveMetadata: (metadata: Ref<PageMetadata | null>) => { mocks.metadata = metadata; },
 }));
+// 板の中身の置き場の代わりに、渡した輪と縦横を覚える（中の本物の画面はここでは描かない。VPageHost.test.ts で確かめる）
+vi.mock('./virtual/chrome/VPageHost.vue', async () => {
+	const { defineComponent } = await import('vue');
+	return { default: defineComponent({
+		name: 'VPageHost',
+		props: ['ring', 'portrait'],
+		setup(props) {
+			mocks.pageHost = props;
+			return () => null;
+		},
+	}) };
+});
 // 共通の層の代わりに、配られた窓口を受け取って覚える
 vi.mock('./_common_/common.vue', async () => {
 	const { defineComponent, inject } = await import('vue');
@@ -216,6 +229,7 @@ beforeEach(() => {
 	mocks.loadMascotArt.mockReset().mockResolvedValue(null);
 	mocks.updateAccount.mockReset();
 	mocks.postForms.length = 0;
+	mocks.pageHost = null;
 	invalidateMutedUsers();
 	window.localStorage.clear();
 });
@@ -393,6 +407,21 @@ describe('Hataskey UI V の入口', () => {
 		await nextTick();
 		expect(window.document.title).toBe('Test instance');
 		expect(mocks.metadata?.value).toEqual({ title: 'Test instance', icon: 'ti ti-home' });
+	});
+
+	test('板の中身の置き場（VPageHost）に、景色から受けた輪と縦横を渡す', async () => {
+		const world = mount();
+		expect(mocks.pageHost!.ring).toEqual([]);
+		expect(mocks.pageHost!.portrait).toBe(false);
+		const ring: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'cal', kind: 'cal' }];
+		world.events.emit('ringChanged', { floor: 1, ring, index: 0 });
+		world.events.emit('layoutChanged', { portrait: true });
+		await nextTick();
+		expect(mocks.pageHost!.ring).toEqual(ring);
+		expect(mocks.pageHost!.portrait).toBe(true);
+		world.events.emit('layoutChanged', { portrait: false });
+		await nextTick();
+		expect(mocks.pageHost!.portrait).toBe(false);
 	});
 
 	test('?ui=virtual と保存した virtual で ui/virtual.vue を開く', () => {

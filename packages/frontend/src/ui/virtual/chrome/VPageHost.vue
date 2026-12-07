@@ -1,0 +1,163 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<!--
+板の中身の置き場（設計 6.5.1）。景色が作るガラスの板（scene/glass-pages.js）の中身の入れ物（world.pageHost）へ、
+ページの種類ごとの中身を Teleport で描く。
+  - 初めて近づいた（pageNear）板だけ描く（正面から 1 ページ以内。page-near.ts の門）。描いたあとは、輪にある間は残す
+  - 輪から外れた板は片付ける（また足されたら、近づいたときに描き直す）
+  - 輪が止まっている板（pageSettled から pageLeave まで）だけ active。ほかの板は inert にして、押せず、フォーカスも取らない
+    （起動の間は焚き火で止まっているので、どの板も inert。階を移る間は #v-css3d ごと inert（virtual.vue の RIDE_INERT_LAYERS））
+種類ごとの中身は下の表で決める。焚き火・書斎は景色を見せるので描かない。
+タイムライン（Task 26）・お気に入り（Task 27）・臨時のページ（Task 28）は、表に 1 行足す。
+板そのものの CSS（モック index.html 468〜493 行）もここに置く（板は景色が作るので、素の class 名に当てる）。
+-->
+
+<template>
+<template v-for="page in drawn" :key="page.entry.uid">
+	<Teleport :to="page.host">
+		<component
+			:is="page.def.component"
+			v-bind="page.def.props(page.entry, { portrait, active: page.entry.uid === settledUid })"
+			:inert="page.entry.uid !== settledUid"
+			@exit="backToAnchor"
+		/>
+	</Teleport>
+</template>
+</template>
+
+<script lang="ts" setup>
+import { computed, inject, onBeforeUnmount, ref, shallowReactive, watch } from 'vue';
+import { V_ACTIONS, V_WORLD } from '../inject.js';
+import VGlassPage from './VGlassPage.vue';
+import type { Component } from 'vue';
+import type { VRingEntry } from '../world-types.js';
+
+/** 中身に渡す、板の様子 */
+type PageState = { portrait: boolean; active: boolean };
+/** 種類ごとの中身：描く部品と、渡す値 */
+type PageDef = { component: Component; props: (entry: VRingEntry, state: PageState) => Record<string, unknown> };
+
+const props = defineProps<{
+	/** 今の階の輪（ringChanged） */
+	ring: readonly VRingEntry[];
+	/** 板が縦長の並び（layoutChanged） */
+	portrait: boolean;
+}>();
+
+const world = inject(V_WORLD, null);
+const actions = inject(V_ACTIONS, null);
+
+/** アプリの板（Hatask の種類・Hatady・HataFeed・通知） */
+const appPage: PageDef = {
+	component: VGlassPage,
+	props: (entry, state) => ({ uid: entry.uid, kind: entry.kind, portrait: state.portrait, active: state.active }),
+};
+
+/** 輪の固定のページの種類 → 中身。焚き火・書斎は描かない。タイムライン（Task 26）・お気に入り（Task 27）はここに足す */
+const PAGES: Partial<Record<string, PageDef>> = {
+	home: appPage,
+	cal: appPage,
+	todo: appPage,
+	mood: appPage,
+	meal: appPage,
+	flowers: appPage,
+	hatady: appPage,
+	hatafeed: appPage,
+	notifications: appPage,
+};
+/** 臨時のページ（temp）の種類 → 中身。Task 28 がここに足す */
+const TEMP_PAGES: Partial<Record<string, PageDef>> = {};
+
+const defOf = (entry: VRingEntry): PageDef | undefined => (entry.temp ? TEMP_PAGES : PAGES)[entry.kind];
+
+/** 近づいて描き始めた板の入れ物（uid → 景色の入れ物） */
+const hosts = shallowReactive(new Map<string, HTMLElement>());
+/** 輪が止まっている板（離れたら null） */
+const settledUid = ref<string | null>(null);
+
+const offs = world ? [
+	world.events.on('pageNear', ({ uid }) => {
+		if (hosts.has(uid) || !props.ring.some(entry => entry.uid === uid)) return;
+		const host = world.pageHost(uid);
+		if (host) hosts.set(uid, host);
+	}),
+	world.events.on('pageSettled', ({ uid }) => { settledUid.value = uid; }),
+	world.events.on('pageLeave', () => { settledUid.value = null; }),
+] : [];
+onBeforeUnmount(() => {
+	for (const off of offs) off();
+});
+
+// 輪から外れた板は片付ける
+watch(() => props.ring, ring => {
+	const keep = new Set(ring.map(entry => entry.uid));
+	for (const uid of [...hosts.keys()]) if (!keep.has(uid)) hosts.delete(uid);
+});
+
+const drawn = computed(() => props.ring.flatMap(entry => {
+	const host = hosts.get(entry.uid);
+	const def = defOf(entry);
+	return host && def ? [{ entry, host, def }] : [];
+}));
+
+/** 中の画面が閉じた：その階の先頭のページ（焚き火・書斎）へ回る */
+function backToAnchor() {
+	const anchor = props.ring.find(entry => entry.kind === 'fire' || entry.kind === 'study') ?? props.ring.at(0);
+	if (anchor) actions?.goToPage(anchor.uid);
+}
+</script>
+
+<style lang="scss" module>
+@use '../glass/v-glass' as g;
+
+/* ガラスのページ（CSS3D。モック index.html 468〜493 行。px は 3D の中の大きさ（1px ≒ 1.9mm））。
+   板（.gpage）と中身の入れ物（.gp-inner・.v-page-host）は景色（scene/glass-pages.js・world.js）が作るので、素の class 名に当てる。
+   同じ CSS3D の層のお知らせのダイアログ（.glass3d）に掛からないよう、板の根（.glass-pages）の中に閉じる */
+:global(.glass-pages) {
+	--edge: #ffd9a8;
+
+	/* 板に枠は付けない（縁の線・光の輪・角の飾りなし）。すりガラスの地と、やわらかい影だけ。
+	   モックは .glass3d（446 行）に .gpage（471・472 行）を重ねていた。ここは重ねたあとの値と、読みやすさ（87・88 行） */
+	:global(.gpage) {
+		position: relative;
+		border-radius: 40px;
+		padding: 0;
+		color: var(--ink);
+		transition: opacity .25s linear;
+		border: 0;
+		box-shadow: 0 40px 90px rgba(0,0,0,.28);
+		font-size: 26px;
+		font-family: var(--font);
+		background: linear-gradient(170deg, rgba(255,255,255,calc(.16 * var(--rd-sheen,1))), rgba(255,255,255,calc(.05 * var(--rd-sheen,1))) 45%, rgba(255,210,160,calc(.06 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark-top,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-mid,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-bot,var(--rd-dark,0))));
+		-webkit-backdrop-filter: blur(22px) saturate(1.5);
+		backdrop-filter: blur(22px) saturate(1.5);
+
+		@include g.readability-ink-dim;
+		@include g.readability-text-shadow;
+	}
+	:global(.gpage.no-blur) { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(rgba(6,10,18,var(--rd-dark-top,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-mid,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-bot,var(--rd-dark,0)))), rgba(10,16,28,.62); }
+	:global(.gpage.portrait) { font-size: 36px; }
+	:global(.gp-inner) { position: absolute; inset: 0; padding: 40px 46px; overflow: hidden; display: flex; flex-direction: column; transition: opacity .3s ease, filter .3s ease; }
+	:global(.gp-inner.gp-empty) { opacity: 0; filter: blur(6px); transition-duration: .12s; }
+	/* 写しのページ（本物の画面の板・お気に入り）：中身は板いっぱいに組む。字の大きさなどは、中の本物の CSS が決める */
+	:global(.gp-inner.gp-snap) { padding: 0; display: block; border-radius: inherit; }
+	/* 回る途中に隠すときもぼかさず、薄くするだけにする（たくさんの要素の上のぼかしは、現れる間ずっと描き直しになる） */
+	:global(.gp-inner.gp-snap.gp-empty) { filter: none; }
+	/* 写しの板の中身の入れ物（モックの .snap-host。world.js の .v-page-host）。
+	   根で板の読みやすさの変数を止める（板の --rd-* が変わるたびに、中の全要素の組み直しが走らないように）。薄い字はいつも上限（.85） */
+	:global(.gp-snap > .v-page-host) { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+	:global(.gp-snap > .v-page-host) { --rd-sheen: 1; --rd-dim: .85; --rd-dark: 0; --rd-dark-top: 0; --rd-dark-mid: 0; --rd-dark-bot: 0; --rd-shadow: 0; --ink-dim: rgba(244, 239, 232, .85); }
+	/* 遠くの写しの板：消さずに透明のまま残す（視界に入るときにつかえない）。後ろをにじませる処理だけ止める */
+	:global(.gpage.gp-far) { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+}
+
+/* 「ガラスのぼかし」を切ったとき（低い画質を含む。モック :root.no-blur の 476・477 行） */
+:global(html.no-blur) :global(.glass-pages) :global(.glass3d) {
+	-webkit-backdrop-filter: none !important;
+	backdrop-filter: none !important;
+	background: linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), linear-gradient(160deg, rgba(40,46,60,.86), rgba(18,22,32,.84));
+}
+</style>

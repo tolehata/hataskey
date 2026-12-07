@@ -15,6 +15,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 <div :class="$style.root" @pointerdown.capture="onScenePointerDown">
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
+	<!-- ガラスの板の中身（景色の CSS3D の板の入れ物 pageHost に描く。設計 6.5.1） -->
+	<VPageHost :ring="ring" :portrait="pagePortrait"/>
 	<!-- お知らせのダイアログ（中身は景色の CSS3D の入れ物 announcementHost に描く。開くたびに作り直す） -->
 	<VAnnouncementDialog
 		v-if="annCurrent"
@@ -181,6 +183,7 @@ import VAnnouncementDialog from './virtual/chrome/VAnnouncementDialog.vue';
 import VAnnouncementSheet from './virtual/chrome/VAnnouncementSheet.vue';
 import VCapsules from './virtual/chrome/VCapsules.vue';
 import VFirePicker from './virtual/chrome/VFirePicker.vue';
+import VPageHost from './virtual/chrome/VPageHost.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -341,6 +344,10 @@ world.events.on('pageChanged', p => {
 function syncCapsulesPaused() {
 	capsulesPaused.value = ring.value[pageIndex.value]?.kind === 'timeline';
 }
+
+// 板の並び（縦長・横長）。板の中の本物の画面が PC とスマホの並びを行き来する（VPageHost）
+const pagePortrait = ref(false);
+world.events.on('layoutChanged', l => { pagePortrait.value = l.portrait; });
 
 const dotNameList = computed(() => dotNames(ring.value));
 const dotIconMap = computed(() => dotIcons(ring.value, ringFloor.value));

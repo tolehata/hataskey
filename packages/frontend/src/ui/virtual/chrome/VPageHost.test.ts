@@ -1,0 +1,260 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// 板の中身の置き場（設計 6.5.1）。景色が作る板の入れ物（world.pageHost）へ、ページの種類ごとの中身を Teleport で描く。
+// 初めて近づく（pageNear）までは描かない。輪から外れたら片付け、輪にある間は描いたまま残す（止まっていない板は active=false で inert）。
+// 種類ごとの中身は表（kind → 部品）で決める。タイムライン（Task 26）・お気に入り（Task 27）・臨時のページ（Task 28）は表に 1 行足す。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createApp, h, nextTick, reactive } from 'vue';
+import { V_ACTIONS, V_WORLD, createVActions } from '../inject.js';
+import { createEmitter } from '../world-events.js';
+import VPageHost from './VPageHost.vue';
+import type { App } from 'vue';
+import type { VRingEntry, VWorld, VWorldEvents } from '../world-types.js';
+
+type PageRecord = { props: Record<string, unknown>; attrs: Record<string, unknown>; el: () => HTMLElement; emit: (ev: string) => void; unmounted: boolean };
+
+const mocks = vi.hoisted(() => ({ pages: [] as PageRecord[] }));
+
+// アプリの板の中身の代わりに、受け取った値を記録する
+vi.mock('./VGlassPage.vue', async () => {
+	const { defineComponent, h: el, onBeforeUnmount, getCurrentInstance } = await import('vue');
+	return { default: defineComponent({
+		name: 'VGlassPage',
+		props: ['uid', 'kind', 'portrait', 'active'],
+		emits: ['exit'],
+		setup(props, { emit, attrs }) {
+			const inst = getCurrentInstance()!;
+			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: ev => (emit as (e: string) => void)(ev), unmounted: false };
+			mocks.pages.push(rec);
+			onBeforeUnmount(() => { rec.unmounted = true; });
+			return () => el('div', { class: 'glass-page-stub', 'data-uid': props.uid });
+		},
+	}) };
+});
+
+const RING: VRingEntry[] = [
+	{ uid: 'fire', kind: 'fire' },
+	{ uid: 'cal', kind: 'cal' },
+	{ uid: 'hatady', kind: 'hatady' },
+	{ uid: 'tl-1', kind: 'timeline', tl: 'local' },
+	{ uid: 'fav', kind: 'favorites' },
+	{ uid: 'tmp-1', kind: 'app', temp: true, app: '/my/drive', name: 'ドライブ' },
+	{ uid: 'notifications', kind: 'notifications' },
+];
+
+const state = reactive({ ring: [...RING] as VRingEntry[], portrait: false });
+const goToPage = vi.fn();
+let app: App | undefined;
+let root: HTMLElement;
+let world: { events: ReturnType<typeof createEmitter<VWorldEvents>>; pageHost: ReturnType<typeof vi.fn> };
+/** 景色が作る板の入れ物（焚き火・書斎にはない） */
+let hosts: Record<string, HTMLElement>;
+
+function mount() {
+	hosts = {};
+	for (const e of RING) {
+		if (e.kind === 'fire' || e.kind === 'study') continue;
+		const el = window.document.createElement('div');
+		el.className = 'v-page-host';
+		window.document.body.append(el);
+		hosts[e.uid] = el;
+	}
+	world = {
+		events: createEmitter<VWorldEvents>(),
+		// 輪にないページの入れ物は null（world.js の pageHost と同じ）
+		pageHost: vi.fn((uid: string) => (state.ring.some(e => e.uid === uid) ? hosts[uid] ?? null : null)),
+	};
+	root = window.document.createElement('div');
+	window.document.body.append(root);
+	app = createApp({ render: () => h(VPageHost, { ring: state.ring, portrait: state.portrait }) });
+	app.provide(V_WORLD, world as unknown as VWorld);
+	app.provide(V_ACTIONS, createVActions({ goToPage }));
+	app.mount(root);
+}
+
+const near = async (uid: string) => {
+	world.events.emit('pageNear', { uid, near: true });
+	await nextTick();
+};
+const live = () => mocks.pages.filter(p => !p.unmounted);
+const pageOf = (uid: string) => live().find(p => p.props.uid === uid);
+
+beforeEach(() => {
+	mocks.pages.length = 0;
+	state.ring = [...RING];
+	state.portrait = false;
+	goToPage.mockClear();
+});
+afterEach(() => {
+	app?.unmount();
+	app = undefined;
+	root.remove();
+	for (const el of Object.values(hosts)) el.remove();
+});
+
+describe('VPageHost：描き始める時機', () => {
+	test('近づく（pageNear）までは、どの板にも描かない', async () => {
+		mount();
+		await nextTick();
+		expect(mocks.pages).toHaveLength(0);
+		for (const el of Object.values(hosts)) expect(el.childElementCount).toBe(0);
+		expect(root.querySelector('.glass-page-stub')).toBeNull();
+	});
+
+	test('近づいたら、その板の入れ物（pageHost）へ Teleport で描く', async () => {
+		mount();
+		await near('cal');
+		expect(world.pageHost).toHaveBeenCalledWith('cal');
+		expect(live()).toHaveLength(1);
+		const p = pageOf('cal')!;
+		expect(p.props).toMatchObject({ uid: 'cal', kind: 'cal', portrait: false, active: false });
+		expect(hosts.cal.querySelector('.glass-page-stub')).not.toBeNull();
+		expect(root.querySelector('.glass-page-stub')).toBeNull();
+		// ほかの板には描かない
+		expect(hosts.hatady.childElementCount).toBe(0);
+	});
+
+	test('Hatady・HataFeed・通知など、アプリの板の種類はどれもアプリの板の中身', async () => {
+		mount();
+		await near('hatady');
+		await near('notifications');
+		expect(pageOf('hatady')!.props.kind).toBe('hatady');
+		expect(pageOf('notifications')!.props.kind).toBe('notifications');
+		expect(hosts.notifications.querySelector('.glass-page-stub')).not.toBeNull();
+	});
+
+	test('焚き火・入れ物のない板・輪にないページは描かない', async () => {
+		mount();
+		await near('fire');
+		await near('nowhere');
+		expect(mocks.pages).toHaveLength(0);
+	});
+
+	test('タイムライン・お気に入り・臨時のページは、まだ描かない（Task 26・27・28 が表に足す）', async () => {
+		mount();
+		await near('tl-1');
+		await near('fav');
+		await near('tmp-1');
+		expect(mocks.pages).toHaveLength(0);
+		expect(hosts['tl-1'].childElementCount).toBe(0);
+		expect(hosts.fav.childElementCount).toBe(0);
+		expect(hosts['tmp-1'].childElementCount).toBe(0);
+	});
+});
+
+describe('VPageHost：止まった板と離れた板', () => {
+	test('止まった板だけ active で、ほかは inert（押せない・フォーカスを取らない）', async () => {
+		mount();
+		await near('cal');
+		await near('hatady');
+		expect(pageOf('cal')!.el().inert).toBe(true);
+		world.events.emit('pageSettled', { uid: 'cal' });
+		await nextTick();
+		expect(pageOf('cal')!.props.active).toBe(true);
+		expect(pageOf('cal')!.el().inert).toBe(false);
+		expect(pageOf('hatady')!.props.active).toBe(false);
+		expect(pageOf('hatady')!.el().inert).toBe(true);
+	});
+
+	test('離れたら（pageLeave）active をやめ、描いたまま残す', async () => {
+		mount();
+		await near('cal');
+		world.events.emit('pageSettled', { uid: 'cal' });
+		await nextTick();
+		const first = pageOf('cal')!;
+		world.events.emit('pageLeave', { uid: 'cal' });
+		await nextTick();
+		expect(first.unmounted).toBe(false);
+		expect(first.props.active).toBe(false);
+		expect(first.el().inert).toBe(true);
+		expect(hosts.cal.querySelector('.glass-page-stub')).not.toBeNull();
+		// 戻ってきても作り直さない
+		world.events.emit('pageSettled', { uid: 'cal' });
+		await nextTick();
+		expect(mocks.pages).toHaveLength(1);
+		expect(first.props.active).toBe(true);
+	});
+
+	test('焚き火で止まっている間（起動のときも）、アプリの板はどれも inert', async () => {
+		mount();
+		world.events.emit('pageSettled', { uid: 'fire' });
+		await near('cal');
+		await near('hatady');
+		for (const p of live()) {
+			expect(p.props.active).toBe(false);
+			expect(p.el().inert).toBe(true);
+		}
+	});
+
+	test('輪から外れた板は片付け、また足されたら、近づいたときに描き直す', async () => {
+		mount();
+		await near('cal');
+		await near('hatady');
+		const cal = pageOf('cal')!;
+		state.ring = RING.filter(e => e.uid !== 'cal');
+		await nextTick();
+		expect(cal.unmounted).toBe(true);
+		expect(hosts.cal.childElementCount).toBe(0);
+		expect(pageOf('hatady')).toBeDefined();
+		state.ring = [...RING];
+		await nextTick();
+		expect(pageOf('cal')).toBeUndefined();
+		await near('cal');
+		expect(pageOf('cal')).toBeDefined();
+		expect(pageOf('cal')).not.toBe(cal);
+	});
+});
+
+describe('VPageHost：縦横と出口', () => {
+	test('縦長か横長かを、描いた板に渡す', async () => {
+		mount();
+		await near('hatady');
+		expect(pageOf('hatady')!.props.portrait).toBe(false);
+		state.portrait = true;
+		await nextTick();
+		expect(pageOf('hatady')!.props.portrait).toBe(true);
+		expect(mocks.pages).toHaveLength(1);
+	});
+
+	test('板の中身が exit を出したら、その階の先頭のページ（焚き火）へ回る', async () => {
+		mount();
+		await near('hatady');
+		pageOf('hatady')!.emit('exit');
+		expect(goToPage).toHaveBeenCalledWith('fire');
+	});
+
+	test('外したら知らせを聞くのをやめる', async () => {
+		mount();
+		app!.unmount();
+		app = undefined;
+		world.events.emit('pageNear', { uid: 'cal', near: true });
+		await nextTick();
+		expect(mocks.pages).toHaveLength(0);
+	});
+});
+
+describe('VPageHost：板の CSS（モック index.html 468〜493 行。板と入れ物は景色が作るので素の名前に当てる）', () => {
+	const src = readFileSync(resolve(process.cwd(), 'src/ui/virtual/chrome/VPageHost.vue'), 'utf8');
+
+	test('板（.gpage）：枠なし・すりガラスの地とやわらかい影・字の大きさ（縦長は 36px）', () => {
+		expect(src).toContain('--edge: #ffd9a8;');
+		expect(src).toMatch(/border-radius: 40px;[\s\S]*?transition: opacity \.25s linear;[\s\S]*?border: 0;[\s\S]*?box-shadow: 0 40px 90px rgba\(0,0,0,\.28\);[\s\S]*?font-size: 26px;/);
+		expect(src).toContain('backdrop-filter: blur(22px) saturate(1.5);');
+		expect(src).toMatch(/:global\(\.gpage\.portrait\) \{ font-size: 36px; \}/);
+		expect(src).toMatch(/:global\(\.gpage\.gp-far\) \{ -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; \}/);
+	});
+
+	test('中身の入れ物：.gp-inner・.gp-snap と、写しの板の景色の入れ物（モックの .snap-host）の読みやすさの変数を止める値', () => {
+		expect(src).toMatch(/:global\(\.gp-inner\) \{ position: absolute; inset: 0; padding: 40px 46px; overflow: hidden; display: flex; flex-direction: column; transition: opacity \.3s ease, filter \.3s ease; \}/);
+		expect(src).toMatch(/:global\(\.gp-inner\.gp-empty\) \{ opacity: 0; filter: blur\(6px\); transition-duration: \.12s; \}/);
+		expect(src).toMatch(/:global\(\.gp-inner\.gp-snap\) \{ padding: 0; display: block; border-radius: inherit; \}/);
+		expect(src).toMatch(/:global\(\.gp-inner\.gp-snap\.gp-empty\) \{ filter: none; \}/);
+		expect(src).toMatch(/:global\(\.gp-snap > \.v-page-host\) \{ position: absolute; inset: 0; overflow: hidden; border-radius: inherit; \}/);
+		expect(src).toContain('--rd-sheen: 1; --rd-dim: .85; --rd-dark: 0; --rd-dark-top: 0; --rd-dark-mid: 0; --rd-dark-bot: 0; --rd-shadow: 0; --ink-dim: rgba(244, 239, 232, .85);');
+	});
+});
