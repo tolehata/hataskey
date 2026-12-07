@@ -9,6 +9,7 @@ import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, nextTick, reactive } from 'vue';
 import { DEFAULT_PREFS, loadPrefs } from './virtual/logic/prefs.js';
+import { customize, qualityFor } from './virtual/logic/quality.js';
 import { announceArrive, announceStart, failText } from './virtual/logic/floors.js';
 import { personLook } from './virtual/person-look.js';
 import { vStorage } from './virtual/data/prefs.js';
@@ -17,7 +18,7 @@ import Virtual from './virtual.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
 import type { PageMetadata } from '@/page.js';
-import type { VBootFrame, VEmitter, VFrame, VRingEntry, VWorldEvents } from './virtual/world-types.js';
+import type { VBootFrame, VEmitter, VFrame, VQualityState, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import type { VActions } from './virtual/inject.js';
 import MkUISetupStub from '@/components/MkUISetup.vue';
 import { mainRouter } from '@/router.js';
@@ -35,6 +36,8 @@ type FakeWorld = {
 	emitCapsule: ReturnType<typeof vi.fn>;
 	setCapsuleTimeline: ReturnType<typeof vi.fn>;
 	setSound: ReturnType<typeof vi.fn>;
+	setPrefs: ReturnType<typeof vi.fn>;
+	setQuality: ReturnType<typeof vi.fn>;
 	goFloor: ReturnType<typeof vi.fn>;
 	setUpperAllowed: ReturnType<typeof vi.fn>;
 	skipRide: ReturnType<typeof vi.fn>;
@@ -101,6 +104,8 @@ vi.mock('./virtual/world.js', async () => {
 				emitCapsule: vi.fn(),
 				setCapsuleTimeline: vi.fn(),
 				setSound: vi.fn(),
+				setPrefs: vi.fn(),
+				setQuality: vi.fn(),
 				goFloor: vi.fn(() => ({ ok: true })),
 				setUpperAllowed: vi.fn(),
 				skipRide: vi.fn(),
@@ -557,7 +562,7 @@ describe('ページの点と、なぞりの案内', () => {
 	const nav = () => host.querySelector<HTMLElement>('nav[aria-label="ページ"]')!;
 	const dots = () => [...nav().querySelectorAll<HTMLButtonElement>('button')];
 	const tip = () => host.querySelector<HTMLElement>('section[aria-labelledby="swipe-tip-title"]')!;
-	const frameOf = (o: Partial<VFrame>) => ({ dt: 16, floor: 1, onFire: 1, dim: 0, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, ...o }) as VFrame;
+	const frameOf = (o: Partial<VFrame>) => ({ dt: 16, floor: 1, onFire: 1, dim: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, ...o }) as VFrame;
 	/** 案内を出す 2.5 秒分のコマを、焚き火の正面で流す */
 	const wait = (world: FakeWorld, o: Partial<VFrame> = {}, ms = 2600) => { for (let t = 0; t < ms; t += 100) world.events.emit('frame', frameOf({ dt: 100, ...o })); };
 	const seenKey = 'campfire-mock:swipe-tip';
@@ -1227,7 +1232,7 @@ describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保�
 		await vi.advanceTimersByTimeAsync(ms);
 		await nextTick();
 	};
-	const rideFrame = (world: FakeWorld, ride: Partial<VFrame['ride']>) => world.events.emit('frame', { dt: 16, floor: 1, onFire: 1, dim: 0, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0, ...ride } } as VFrame);
+	const rideFrame = (world: FakeWorld, ride: Partial<VFrame['ride']>) => world.events.emit('frame', { dt: 16, floor: 1, onFire: 1, dim: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0, ...ride } } as VFrame);
 
 	beforeEach(() => {
 		vi.useFakeTimers();
@@ -1455,5 +1460,186 @@ describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保�
 		expect(source).toContain('html.in-elevator :is(#v-css3d, #v-capsules)');
 		expect(source).toContain('html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip)');
 		expect(source).toContain('html.floor-2 #v-capsules { display: none; }');
+	});
+});
+
+describe('⋯ の設定の板（VMenu と、保存・景色・人の集まりのつなぎ）', () => {
+	/** logic/quality.js の qualityFor（JS なので型が緩い）を、画質の今の形として扱う */
+	const qf = (saved: Parameters<typeof qualityFor>[0], recommended: string) => qualityFor(saved, recommended) as VQualityState;
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const menuBtn = () => chrome().querySelector<HTMLButtonElement>('button.menu-btn')!;
+	const body = () => chrome().querySelector<HTMLElement>('.ns-rows > .mn-body')!;
+	const band = (label: string) => body().querySelector<HTMLElement>(`.mn-band[aria-label="${label}"]`)!;
+	const pick = (label: string, text: string) => [...band(label).querySelectorAll('button')].find(b => b.textContent === text)!.click();
+	const keyed = (key: string) => body().querySelector<HTMLInputElement>(`[data-key="${key}"]`)!;
+	const flip = (key: string, on: boolean) => {
+		const input = keyed(key);
+		input.checked = on;
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+	};
+	const saved = () => window.localStorage.getItem('hataUiV:campfire-mock:prefs');
+	const said = () => chrome().querySelector<HTMLElement>('.ni-say')!.textContent;
+	const joins = () => presenceChannel().sent.filter(([t]) => t === 'join').map(([, b]) => b as { floor: number; hidden: boolean });
+
+	async function openMenu() {
+		menuBtn().click();
+		await nextTick();
+		await nextTick();
+	}
+
+	test('⋯ を押すと設定の板が開き、もう一度押すと閉じる（板の中身は VMenu）', async () => {
+		mount();
+		await openMenu();
+		expect(chrome().querySelector('.ni-sheet')!.getAttribute('aria-label')).toBe('メニュー');
+		expect(body()).not.toBeNull();
+		expect(menuBtn().getAttribute('aria-expanded')).toBe('true');
+		// 景色が画質を知らせるまでは、画質の節は出さない
+		expect([...body().querySelectorAll('h3')].map(h => h.textContent)).toEqual(['ページ', '時間', '天気', '過ごし方', '音']);
+		menuBtn().click();
+		await nextTick();
+		await nextTick();
+		expect(menuBtn().getAttribute('aria-expanded')).toBe('false');
+	});
+
+	test('時間と天気を選ぶと、端末に覚えて、景色に setPrefs で渡す（時間の字は景色の timeMoving）', async () => {
+		const world = mount();
+		await openMenu();
+		pick('時間', '止める');
+		await nextTick();
+		expect(world.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ time: { mode: 'fixed', hour: 21 } }));
+		expect(loadPrefs(vStorage).time).toEqual({ mode: 'fixed', hour: 21 });
+		const slider = keyed('止める時刻');
+		slider.value = '6.5';
+		slider.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(world.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ time: { mode: 'fixed', hour: 6.5 } }));
+		expect(loadPrefs(vStorage).time).toEqual({ mode: 'fixed', hour: 6.5 });
+		pick('天気', '雪');
+		expect(world.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ weather: 'snow' }));
+		expect(loadPrefs(vStorage).weather).toBe('snow');
+		// 空が移っている間
+		const frameOf = (timeMoving: boolean): VFrame => ({ dt: 16, floor: 1, onFire: 1, dim: 0, day: 0, timeMoving, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null });
+		world.events.emit('frame', frameOf(true));
+		await nextTick();
+		expect(body().querySelector('p.mn-note.moving')!.textContent).toBe('時刻の移動中');
+		world.events.emit('frame', frameOf(false));
+		await nextTick();
+		expect(body().querySelector('p.mn-note.moving')).toBeNull();
+	});
+
+	test('ハタキュを切ると景色の setPrefs（hatakyu: false）と保存。マスコットの椅子（setMascot）は触らない', async () => {
+		const world = mount();
+		await vi.waitFor(() => expect(world.setMascot).toHaveBeenCalled());
+		world.setMascot.mockClear();
+		await openMenu();
+		expect(keyed('ハタキュを火のそばに置く').checked).toBe(true);
+		flip('ハタキュを火のそばに置く', false);
+		await nextTick();
+		expect(world.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ hatakyu: false }));
+		expect(loadPrefs(vStorage).hatakyu).toBe(false);
+		expect(keyed('ハタキュを火のそばに置く').checked).toBe(false);
+		flip('ハタキュを火のそばに置く', true);
+		expect(world.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ hatakyu: true }));
+		expect(loadPrefs(vStorage).hatakyu).toBe(true);
+		expect(world.setMascot).not.toHaveBeenCalled();
+	});
+
+	test('木の飾りは setPrefs と保存。通知を空間に浮かべるは保存だけ（浮かべる中身は Task 20）', async () => {
+		const world = mount();
+		await openMenu();
+		pick('木の飾り', '飾らない');
+		expect(world.setPrefs).toHaveBeenLastCalledWith(expect.objectContaining({ olive: 'off' }));
+		expect(loadPrefs(vStorage).olive).toBe('off');
+		world.setPrefs.mockClear();
+		flip('通知を空間に浮かべる', false);
+		expect(loadPrefs(vStorage).floating).toBe(false);
+		expect(world.setPrefs).not.toHaveBeenCalled();
+	});
+
+	test('姿を見せずに過ごすは hideOnlineStatus から始まり、変えると入り直す（保存しない）。知らせも出す', async () => {
+		mocks.me = { ...ME, hideOnlineStatus: true };
+		mount();
+		window.dispatchEvent(new Event('resize'));
+		await openMenu();
+		expect(keyed('姿を見せずに過ごす').checked).toBe(true);
+		const before = saved();
+		flip('姿を見せずに過ごす', false);
+		await nextTick();
+		expect(joins().at(-1)).toEqual({ floor: 1, hidden: false });
+		expect(said()).toBe('姿を見せて過ごします');
+		flip('姿を見せずに過ごす', true);
+		await nextTick();
+		expect(joins().at(-1)).toEqual({ floor: 1, hidden: true });
+		expect(said()).toBe('姿を見せずに過ごします（手を振るは使えません）');
+		// 端末の覚えは変えない
+		expect(saved()).toBe(before);
+		expect(JSON.stringify(loadPrefs(vStorage))).not.toContain('hidden');
+	});
+
+	test('焚き火から湧く投稿を選ぶと、景色の setCapsuleTimeline と保存', async () => {
+		const world = mount();
+		await openMenu();
+		expect([...band('焚き火から湧く投稿').querySelectorAll('button[aria-pressed="true"]')].map(b => b.textContent)).toEqual(['ローカル']);
+		pick('焚き火から湧く投稿', 'ソーシャル');
+		await nextTick();
+		expect(world.setCapsuleTimeline).toHaveBeenLastCalledWith('social');
+		expect(loadPrefs(vStorage).capsuleTimeline).toBe('social');
+		expect([...band('焚き火から湧く投稿').querySelectorAll('button[aria-pressed="true"]')].map(b => b.textContent)).toEqual(['ソーシャル']);
+		// 同じものを選び直しても、景色の切り替えはやり直さない
+		world.setCapsuleTimeline.mockClear();
+		pick('焚き火から湧く投稿', 'ソーシャル');
+		await nextTick();
+		expect(world.setCapsuleTimeline).not.toHaveBeenCalled();
+	});
+
+	test('音を出す・音量は、右上の音のボタンと同じ口（onSound）。音量は覚えて景色の音へ', async () => {
+		const world = mount();
+		await openMenu();
+		const soundBtn = () => chrome().querySelector<HTMLButtonElement>('button.sound-btn')!;
+		flip('音を出す', false);
+		await nextTick();
+		expect(world.setSound).toHaveBeenLastCalledWith(false, DEFAULT_PREFS.volume);
+		expect(loadPrefs(vStorage).sound).toBe(false);
+		expect(soundBtn().getAttribute('aria-pressed')).toBe('false');
+		const vol = keyed('音量');
+		vol.value = '0.25';
+		vol.dispatchEvent(new Event('input', { bubbles: true }));
+		expect(world.setSound).toHaveBeenLastCalledWith(false, 0.25);
+		expect(loadPrefs(vStorage).volume).toBe(0.25);
+		// 右上の音のボタンで入れると、板の中の入り切りも合う
+		soundBtn().click();
+		await nextTick();
+		expect(keyed('音を出す').checked).toBe(true);
+	});
+
+	test('画質は、景色が知らせた今の画質を出し、選ぶと setQuality（推奨は null・細かい項目は customize）', async () => {
+		const world = mount();
+		const medium = qf(null, 'medium');
+		world.events.emit('qualityChanged', { state: medium });
+		await openMenu();
+		expect([...band('画質の段階').querySelectorAll('button[aria-pressed="true"]')].map(b => b.textContent)).toEqual(['推奨']);
+		pick('画質の段階', '低');
+		expect(world.setQuality).toHaveBeenLastCalledWith({ tier: 'low', custom: null });
+		pick('画質の段階', '推奨');
+		expect(world.setQuality).toHaveBeenLastCalledWith(null);
+		body().querySelector<HTMLButtonElement>('[data-key="details"]')!.click();
+		await nextTick();
+		flip('光のにじみ', !medium.q.bloom);
+		expect(world.setQuality).toHaveBeenLastCalledWith(customize(medium, 'bloom', !medium.q.bloom));
+		// 景色が替えた画質（低スペックの自動など）に追いつく
+		const high = qf({ tier: 'high', custom: null }, 'medium');
+		world.events.emit('qualityChanged', { state: high });
+		await nextTick();
+		expect([...band('画質の段階').querySelectorAll('button[aria-pressed="true"]')].map(b => b.textContent)).toEqual(['高']);
+		body().querySelector<HTMLButtonElement>('[data-key="reset"]')!.click();
+		expect(world.setQuality).toHaveBeenLastCalledWith(null);
+	});
+
+	test('ページを並べるは、メニューを閉じる', async () => {
+		mount();
+		await openMenu();
+		body().querySelector<HTMLButtonElement>('[data-key="arrange"]')!.click();
+		await nextTick();
+		await nextTick();
+		expect(menuBtn().getAttribute('aria-expanded')).toBe('false');
 	});
 });

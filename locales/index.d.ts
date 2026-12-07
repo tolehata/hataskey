@@ -18955,6 +18955,236 @@ export interface Locale extends ILocale {
                  */
                 "closeSheet": ParameterizedString<"label">;
             };
+            "menu": {
+                /**
+                 * メニュー
+                 */
+                "label": string;
+                /**
+                 * Hataskey UI V
+                 */
+                "brand": string;
+                /**
+                 * ページ
+                 */
+                "pages": string;
+                /**
+                 * ページを並べる
+                 */
+                "arrange": string;
+                /**
+                 * 時間
+                 */
+                "time": string;
+                /**
+                 * 今の時刻
+                 */
+                "clock": string;
+                /**
+                 * ゆっくり巡る
+                 */
+                "cycle": string;
+                /**
+                 * 止める
+                 */
+                "fixed": string;
+                /**
+                 * 止める時刻
+                 */
+                "fixedHour": string;
+                /**
+                 * この端末の時計に合わせます
+                 */
+                "noteClock": string;
+                /**
+                 * 1日がおよそ60分で巡ります
+                 */
+                "noteCycle": string;
+                /**
+                 * 空は30秒かけて、選んだ時刻に移ります
+                 */
+                "noteFixed": string;
+                /**
+                 * 時刻の移動中
+                 */
+                "timeMoving": string;
+                /**
+                 * 天気
+                 */
+                "weather": string;
+                /**
+                 * おまかせ
+                 */
+                "weatherAuto": string;
+                /**
+                 * 晴れ
+                 */
+                "weatherClear": string;
+                /**
+                 * 雨
+                 */
+                "weatherRain": string;
+                /**
+                 * 雪
+                 */
+                "weatherSnow": string;
+                /**
+                 * 桜
+                 */
+                "weatherSakura": string;
+                /**
+                 * 落ち葉
+                 */
+                "weatherLeaves": string;
+                /**
+                 * 過ごし方
+                 */
+                "stay": string;
+                /**
+                 * 姿を見せずに過ごす
+                 */
+                "hidden": string;
+                /**
+                 * 通知を空間に浮かべる
+                 */
+                "floating": string;
+                /**
+                 * ハタキュを火のそばに置く
+                 */
+                "hatakyu": string;
+                /**
+                 * 木の飾り
+                 */
+                "olive": string;
+                /**
+                 * 季節に合わせる
+                 */
+                "oliveAuto": string;
+                /**
+                 * 飾らない
+                 */
+                "oliveOff": string;
+                /**
+                 * 焚き火から湧く投稿
+                 */
+                "capsuleTimeline": string;
+                /**
+                 * 姿を見せずに過ごします（手を振るは使えません）
+                 */
+                "hiddenOnSay": string;
+                /**
+                 * 姿を見せて過ごします
+                 */
+                "hiddenOffSay": string;
+                /**
+                 * 音
+                 */
+                "sound": string;
+                /**
+                 * 音を出す
+                 */
+                "soundOn": string;
+                /**
+                 * 音量
+                 */
+                "volume": string;
+                /**
+                 * 画質
+                 */
+                "quality": string;
+                /**
+                 * 画質の段階
+                 */
+                "tiers": string;
+                /**
+                 * 推奨
+                 */
+                "tierAuto": string;
+                /**
+                 * 低
+                 */
+                "tierLow": string;
+                /**
+                 * 中
+                 */
+                "tierMedium": string;
+                /**
+                 * 高
+                 */
+                "tierHigh": string;
+                /**
+                 * いまの画質：{label}
+                 */
+                "qualityNow": ParameterizedString<"label">;
+                /**
+                 * いまの画質：{label}（細かく決めています）
+                 */
+                "qualityNowCustom": ParameterizedString<"label">;
+                /**
+                 * 細かく決める
+                 */
+                "details": string;
+                /**
+                 * 解像度
+                 */
+                "resolution": string;
+                /**
+                 * 海の映り込み
+                 */
+                "sea": string;
+                /**
+                 * なし
+                 */
+                "seaNone": string;
+                /**
+                 * 簡易
+                 */
+                "seaSimple": string;
+                /**
+                 * きれい
+                 */
+                "seaFine": string;
+                /**
+                 * 光のにじみ
+                 */
+                "bloom": string;
+                /**
+                 * レンズフレアと光の筋
+                 */
+                "lensFlare": string;
+                /**
+                 * ピントのぼけと陽炎
+                 */
+                "dof": string;
+                /**
+                 * 火の明かりの影
+                 */
+                "shadows": string;
+                /**
+                 * 植物の揺れ
+                 */
+                "plantSway": string;
+                /**
+                 * ガラスのぼかし
+                 */
+                "glassBlur": string;
+                /**
+                 * 雨・雪・花びらの量
+                 */
+                "particles": string;
+                /**
+                 * なめらかさの上限
+                 */
+                "fpsCap": string;
+                /**
+                 * 上限なし
+                 */
+                "fpsUnlimited": string;
+                /**
+                 * 推奨に戻す
+                 */
+                "reset": string;
+            };
             "people": {
                 /**
                  * 一緒にいる人

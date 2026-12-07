@@ -1,0 +1,14 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// ⋯ の設定の板（VMenu）で、いくつかの部品が同じに使う行の形（モック index.html の .mn-row・.mn-ic・.mn-name）。
+// mixin の中の class は部品ごとの module の class になるので、使う部品がそれぞれ @include する。
+
+// 入り切り・つまみ・「細かく決める」の行：角 18px、左に絵の丸 36px、名前は左寄せ
+@mixin row {
+	.mn-row { min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 18px; text-align: left; font-size: 13.5px; cursor: pointer; }
+	.mn-ic { flex: none; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.08); color: rgba(236,226,210,.82); font-size: 18px; }
+	.mn-name { flex: 1; min-width: 0; }
+}

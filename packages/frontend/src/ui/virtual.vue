@@ -47,6 +47,34 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<!-- 左メニューと操作盤（中身は左上の島の胴に描く。左メニューの後ろの幕は #v-chrome の直下） -->
 		<VSideMenu ref="sideMenu" :me="mePerson" :unread="bellUnread" :announcementsUnread="!announcementsRead" @item="onSideItem"/>
 		<VElevatorPanel ref="elevatorPanel" :floor="floor" :upperAllowed="upperAllowed" :calm="reduceMotion" :blocked="riding" @pick="onFloorPick"/>
+		<!-- ⋯ の設定の板（中身は右上の島の胴に描く） -->
+		<VMenu
+			ref="menu"
+			:time="prefs.time"
+			:timeMoving="timeMoving"
+			:weather="prefs.weather"
+			:hidden="presenceHidden"
+			:floating="prefs.floating"
+			:hatakyu="prefs.hatakyu"
+			:olive="prefs.olive"
+			:capsuleTimeline="capsuleTimeline"
+			:sound="soundOn"
+			:volume="prefs.volume"
+			:quality="quality"
+			@setTime="onMenuTime"
+			@setWeather="w => applyPrefs({ weather: w })"
+			@setHidden="onMenuHidden"
+			@setFloating="on => updatePrefs({ floating: on })"
+			@setHatakyu="on => applyPrefs({ hatakyu: on })"
+			@setOlive="m => applyPrefs({ olive: m })"
+			@setCapsuleTimeline="onMenuCapsuleTimeline"
+			@setSound="onSound"
+			@setVolume="onMenuVolume"
+			@setTier="t => world.setQuality(t === 'auto' ? null : { tier: t, custom: null })"
+			@setItem="onMenuQualityItem"
+			@resetQuality="world.setQuality(null)"
+			@arrange="onRingEdit"
+		/>
 	</VChrome>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
@@ -59,11 +87,12 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
 import { loadPrefs, savePrefs } from './virtual/logic/prefs.js';
+import { customize } from './virtual/logic/quality.js';
 import { ROLE_LOST_TEXT, announceArrive, announceStart, failText, startFloor } from './virtual/logic/floors.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { initialHidden, toPerson, usePresence } from './virtual/data/presence.js';
@@ -89,12 +118,13 @@ import VLeftIsland from './virtual/chrome/VLeftIsland.vue';
 import VPeople from './virtual/chrome/VPeople.vue';
 import VSideMenu from './virtual/chrome/VSideMenu.vue';
 import VElevatorPanel from './virtual/chrome/VElevatorPanel.vue';
+import VMenu from './virtual/chrome/VMenu.vue';
 import VToastLayer from './virtual/chrome/VToastLayer.vue';
 import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
 import type { PageMetadata } from '@/page.js';
-import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VRingEntry, VWorldEvents } from './virtual/world-types.js';
+import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VQualityState, VQualityValues, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
@@ -164,7 +194,7 @@ world.events.on('rendererFailed', f => { failure.value = f; });
 // ストリームの集まりの人を、景色の椅子（setPeople）に渡す。顔の絵は loadAvatarImage で読み、届いたら image を付けてもう一度渡す（読めない人は作った顔のまま）。
 // ミュートの一覧は起動のときに読む（本体と同じ utility/muted-users.ts。mute/list を 100 件ずつ 500 件まで。
 // 読めなければ空のまま）。一覧は反応する値なので、届いたら・あとでミュートを変えたら others が作り直される。
-/** この画面の居場所の階と「姿を見せずに過ごす」（最初は hideOnlineStatus から。保存しない）。階は着いた階に合わせる（下の操作盤のつなぎ）。姿はメニューの課題 */
+/** この画面の居場所の階と「姿を見せずに過ごす」（最初は hideOnlineStatus から。保存しない）。階は着いた階に合わせる（下の操作盤のつなぎ）。姿は ⋯ の設定の板（下のメニューのつなぎ）が替える */
 const presenceFloor = ref<VFloor>(boot.floor);
 const presenceHidden = ref($i ? initialHidden($i) : false);
 const presence = $i ? usePresence({ stream: useStream(), me: $i, floor: presenceFloor, hidden: presenceHidden, muted: isMutedUser }) : null;
@@ -288,7 +318,7 @@ const bellUnread = computed(() => notifyFeed?.unread.value ?? 0);
 const announcementsRead = computed(() => (announcements?.unread.value.length ?? 0) === 0);
 
 /** 端末に覚えたメニューの選択。変えたら vStorage に書く */
-const prefs = boot.prefs;
+const prefs = reactive(boot.prefs) as VPrefs;
 
 /** 覚えを一部だけ変えて書く */
 function updatePrefs(patch: Partial<VPrefs>) {
@@ -325,12 +355,57 @@ function onSound(on: boolean) {
 	world.setSound(on, prefs.volume);
 }
 
+// ── ⋯ の設定の板（設計 6.4。モック main.js の createMenu のつなぎ。表示と開け閉めは VMenu） ──
+// 値は端末に覚える（updatePrefs）。景色に届く分（時間・天気・ハタキュ・木の飾り）は setPrefs で渡す（景色が差を見て当てる）。
+// ハタキュの入り切りは景色のハタキュの席だけ（マスコットの椅子 setMascot は起動のときに 1 度だけ）。
+const menu = useTemplateRef<InstanceType<typeof VMenu>>('menu');
+/** 空が移っている間（「時刻の移動中」） */
+const timeMoving = ref(false);
+world.events.on('frame', f => { timeMoving.value = f.timeMoving; });
+/** 今の画質（景色が始まるまでは null。画質の節はそれまで出さない） */
+const quality = shallowRef<VQualityState | null>(null);
+world.events.on('qualityChanged', e => { quality.value = e.state; });
+
+/** 覚えを替えて、景色にも渡す */
+function applyPrefs(patch: Partial<VPrefs>) {
+	updatePrefs(patch);
+	world.setPrefs(toRaw(prefs));
+}
+
+function onMenuTime(mode: VPrefs['time']['mode'], hour: number) {
+	applyPrefs({ time: { mode, hour: mode === 'fixed' ? hour : prefs.time.hour } });
+}
+
+/** 姿を見せずに過ごす：その場かぎり（保存しない）。人の集まりは presenceHidden を見て入り直す */
+function onMenuHidden(on: boolean) {
+	presenceHidden.value = on;
+	actions.toast(on ? i18n.ts._hata._uiV.menu.hiddenOnSay : i18n.ts._hata._uiV.menu.hiddenOffSay);
+}
+
+/** 焚き火から湧く投稿：覚えて、景色の間合いと待ちを切り替える（capsuleTimeline を見ている watch が setCapsuleTimeline を呼ぶ） */
+function onMenuCapsuleTimeline(id: VCapsuleTimeline) {
+	capsuleTimeline.value = id;
+	updatePrefs({ capsuleTimeline: id });
+}
+
+function onMenuVolume(v: number) {
+	updatePrefs({ volume: v });
+	world.setSound(soundOn.value, v);
+}
+
+/** 細かい項目を 1 つ変える（段階の残りの値はそのまま、カスタムになる） */
+function onMenuQualityItem(key: keyof VQualityValues, value: number | boolean) {
+	if (quality.value) world.setQuality(customize(quality.value, key, value));
+}
+
 // 押したことの受け手。中身はそれぞれの課題がここに入れる（いまは何もしない）
 /** 鐘：通知の一覧の板を開く（Task 20） */
 function onBell() {}
 
-/** ⋯：メニューの板を開く（Task 19） */
-function onMenu() {}
+/** ⋯：設定の板を開け閉めする（中身は VMenu） */
+function onMenu() {
+	menu.value?.toggle();
+}
 
 /** 砂時計：集中タイマーの板を開く（Task 30） */
 function onFocus() {}
