@@ -6,9 +6,10 @@
 // 本物の通知のつなぎ（useNotifyFeed。設計 7.15）を、偽のストリームと偽の API で確かめる。
 import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { useNotifyFeed } from './notify-feed.js';
+import { unreadIds, useNotifyFeed } from './notify-feed.js';
 import type * as Misskey from 'cherrypick-js';
 import { notificationBrand } from '@/utility/notification-brand.js';
+import { STANDARD_NOTIFICATION_TYPES } from '@/utility/notification-filter.js';
 import {
 	resetNotificationToastSuppressionForTest,
 	shouldSuppressNotificationToasts,
@@ -130,6 +131,82 @@ describe('useNotifyFeed: unread と markAllRead', () => {
 		const { feed } = setup(api);
 		await expect(feed.markAllRead()).rejects.toThrow('x');
 		expect(mocks.refresh).not.toHaveBeenCalled();
+	});
+});
+
+describe('useNotifyFeed: readState と unreadIds（一覧の点は、サーバーの本当の既読で付ける）', () => {
+	/** 未読の数（全体・3 つの節）と、hata/hatagoes/notifications/list の isRead を返す偽の API */
+	function served(o: { total: number; apps: number; items: Array<[Misskey.entities.Notification, boolean]> }) {
+		return vi.fn(async (endpoint: string) => {
+			if (endpoint === 'notifications/unread-count') return { unreadNotificationsCount: o.total, revision: '1' };
+			if (endpoint === 'hata/hatagoes/notifications/unread-count') return { count: o.apps, hatask: o.apps, hatady: 0, hataFeed: 0 };
+			if (endpoint === 'hata/hatagoes/notifications/list') return o.items.map(([notification, isRead]) => ({ notification, isRead }));
+			throw new Error(endpoint);
+		});
+	}
+
+	const hatady = (id: string) => notif({ id, type: 'hatady', subtype: 'follow', user });
+	const hatask = (id: string) => notif({ id, type: 'hataskFlowerReady' });
+	const hataFeed = (id: string) => notif({ id, type: 'hataFeed' });
+	const standard = (id: string) => notif({ id, type: 'follow', user });
+
+	test('readState：Hatask・Hatady・HataFeed は hata/hatagoes/notifications/list の isRead、標準は全体 − 3 つの節の未読の数', async () => {
+		const api = served({ total: 5, apps: 2, items: [[hatady('h1'), true], [hatask('k1'), false], [hataFeed('f1'), false]] });
+		const { feed } = setup(api);
+		const state = await feed.readState();
+		expect(api).toHaveBeenCalledWith('hata/hatagoes/notifications/list', { brand: 'all', limit: 100 });
+		expect(api).toHaveBeenCalledWith('notifications/unread-count', {});
+		expect(api).toHaveBeenCalledWith('hata/hatagoes/notifications/unread-count', {});
+		expect([...state.appUnread].sort()).toEqual(['f1', 'k1']);
+		expect(state.standardUnread).toBe(3);
+	});
+
+	test('readState：標準の未読の数は 0 より下にしない（数え合わせの間に届いた・読んだとき）', async () => {
+		const { feed } = setup(served({ total: 1, apps: 2, items: [] }));
+		expect((await feed.readState()).standardUnread).toBe(0);
+	});
+
+	test('readState：どれかが読めなければ reject する（点は付けない）', async () => {
+		const { feed } = setup(vi.fn().mockRejectedValue(new Error('x')));
+		await expect(feed.readState()).rejects.toThrow('x');
+	});
+
+	test('途切れた未読：新しい Hatady は読んだ・古い標準は未読なら、点は標準の行だけ', () => {
+		const list = [hatady('h1'), standard('s1')];
+		expect(unreadIds(list, { appUnread: new Set(), standardUnread: 1 }, 'all')).toEqual(['s1']);
+	});
+
+	test('3 つの節は isRead のとおり（並びの位置によらず、どのタブでも）。分からない行には付けない', () => {
+		const list = [hatask('k1'), hatady('h1'), hataFeed('f1'), hatask('k2')];
+		const state = { appUnread: new Set(['k1', 'f1']), standardUnread: 0 };
+		expect(unreadIds(list, state, 'all')).toEqual(['k1', 'f1']);
+		expect(unreadIds([hatask('k1'), hatask('k2')], state, 'hatask')).toEqual(['k1']);
+		expect(unreadIds([hataFeed('f1')], state, 'hataFeed')).toEqual(['f1']);
+	});
+
+	test('標準は未読の数だけ新しい順に（すべて・標準のタブ）。3 つの節の行は数えない', () => {
+		const list = [standard('s1'), hatady('h1'), standard('s2'), standard('s3')];
+		const state = { appUnread: new Set<string>(), standardUnread: 2 };
+		expect(unreadIds(list, state, 'all')).toEqual(['s1', 's2']);
+		expect(unreadIds([standard('s1'), standard('s2'), standard('s3')], state, 'standard')).toEqual(['s1', 's2']);
+	});
+
+	test('標準の行に数で付けないとき：投稿を包んだメンション・ダイレクトのタブ、標準の通知を隠すフィルタ（隠れた分も数に入る）', () => {
+		const list = [standard('s1'), standard('s2')];
+		const state = { appUnread: new Set<string>(), standardUnread: 2 };
+		expect(unreadIds(list, state, 'mention')).toEqual([]);
+		expect(unreadIds(list, state, 'direct')).toEqual([]);
+		mocks.view.value = { ...defaultView(), excludeBots: true };
+		expect(unreadIds(list, state, 'all')).toEqual([]);
+		mocks.view.value = { ...defaultView(), includeTypes: ['follow'] };
+		expect(unreadIds(list, state, 'all')).toEqual([]);
+		mocks.view.value = { ...defaultView(), includeBrands: ['hatady', 'hatask', 'hataFeed'] };
+		expect(unreadIds(list, state, 'all')).toEqual([]);
+		// 3 つの節だけを隠すなら、標準の数は使える
+		mocks.view.value = { ...defaultView(), includeBrands: ['standard'], includeHataskApp: false, includeHatadySubtypes: [] };
+		expect(unreadIds(list, state, 'all')).toEqual(['s1', 's2']);
+		mocks.view.value = { ...defaultView(), includeTypes: [...STANDARD_NOTIFICATION_TYPES] };
+		expect(unreadIds(list, state, 'all')).toEqual(['s1', 's2']);
 	});
 });
 

@@ -9,7 +9,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 本物の通知の画面に合わせ、7 つのタブ（カプセルのナビ）・すべて既読・フィルタ（横から滑り込む 2 枚目）・日付の見出しを持つ。
 - 一覧は useNotifyFeed の list(tab)（本物の画面と同じ API。読むだけでは既読にしない）。題と本文は浮かぶ札と同じ notifyText、顔は VNotifyFace。
 - 開いている間は、届いている通知を本物の側で既読にする（本物の通知の一覧と同じ。鐘の数が 0 に戻る。モックの openBell）。
-  行の未読の点は、開く前に未読だったもの（未読の数だけ新しい順）と、この画面を開いてから届いたもの。行を押すか「すべて既読」で消える。
+  行の未読の点は、開いたときのサーバーの本当の既読（既読にする前に useNotifyFeed の readState で読む）と、開いている間に届いたもの。
+  Hatask・Hatady・HataFeed は 1 件ごとの既読（isRead）のとおり。標準は 1 件ごとの既読を返す口がないので、未読の数だけ新しい順に
+  （すべて・標準のタブで、フィルタが標準の通知を隠していないときだけ。unreadIds）。読めなければ開く前の未読には付けない。
+  点は行を押すか「すべて既読」で消えるまで、開き直しても残る（モックの unreadIds）。
 - フィルタは本物の hataNotificationView を分け合う（setHataNotificationView）。節は本物と同じ（標準・Hatady・Hatask・HataFeed）、
   種類はモックの NOTIFY_TYPES。標準の種類は includeTypes、ほかの 3 つは節（includeBrands）の入り切り。「すべて」「なし」は本物の選択と同じ。
 - タブ・フィルタは開き直しても覚えている（この画面を開いている間。フィルタは本物と同じく端末に保存）。
@@ -96,11 +99,12 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useCssMod
 import { hatadyNotificationSubtypes, notificationTypes } from 'cherrypick-js';
 import { NOTIFY_TABS, NOTIFY_TYPES, groupByDay } from '../logic/notify-filter.js';
 import { notifyText } from '../data/notify-text.js';
+import { unreadIds } from '../data/notify-feed.js';
 import { V_CHROME } from '../inject.js';
 import VCapsuleNav from './VCapsuleNav.vue';
 import VNotifyFace from './VNotifyFace.vue';
 import type * as Misskey from 'cherrypick-js';
-import type { VNotifyFeed } from '../data/notify-feed.js';
+import type { VNotifyFeed, VNotifyReadState } from '../data/notify-feed.js';
 import type { VNotifyText } from '../data/notify-text.js';
 import type { HataNotificationCategory, HataNotificationView } from '@/utility/hatasaba-device-prefs.js';
 import { i18n } from '@/i18n.js';
@@ -152,8 +156,10 @@ const items = shallowRef<Notification[]>([]);
 const loaded = ref(false);
 /** 行の未読の点を付ける通知の id */
 const dots = shallowRef<ReadonlySet<string>>(new Set());
-/** 開いたときの未読の数。最初に読めた「すべて」の新しい順にこの数だけ点を付ける（開くたびに 1 回） */
-let seedCount = 0;
+/** 開いたときに読んだサーバーの既読（読み終えるまで・読めなかった・すべて既読のあとは null）。一覧を読むたびに当てる */
+let readState: VNotifyReadState | null = null;
+/** サーバーの既読を読んでいる間（既読にするのは読み終えてから。先に既読にすると、ぜんぶ既読で返る） */
+let readPending: Promise<void> | null = null;
 /** 最後に読み始めた回（遅れて届いた古い一覧で、新しい一覧を戻さない） */
 let loadSeq = 0;
 let disposed = false;
@@ -174,8 +180,13 @@ const emptyText = computed(() => {
 });
 
 function addDots(ids: string[]) {
-	if (ids.length === 0) return;
+	if (ids.length === 0 || ids.every(id => dots.value.has(id))) return;
 	dots.value = new Set([...dots.value, ...ids]);
+}
+
+/** 開いたときに未読だった行に点を付ける（サーバーの既読を、今のタブの一覧に当てる） */
+function seedDots() {
+	if (readState) addDots(unreadIds(items.value, readState, tab.value));
 }
 
 /** 今のタブを読み直す。toTop なら頭から（タブを選んだ・フィルタから戻った・開いた）、そうでなければ送りの位置のまま */
@@ -192,11 +203,9 @@ async function load(toTop: boolean) {
 		return;
 	}
 	if (disposed || seq !== loadSeq) return;
-	// 開く前に未読だったもの：未読の数だけ新しい順に（フィルタで隠している間は、隠れた通知も数に入るので付けない）
-	if (t === 'all' && seedCount > 0 && !filtered.value) addDots(list.slice(0, seedCount).map(n => n.id));
-	seedCount = 0;
 	items.value = list;
 	loaded.value = true;
+	seedDots();
 	await nextTick();
 	if (listEl.value) listEl.value.scrollTop = toTop ? 0 : keep;
 }
@@ -218,6 +227,7 @@ async function markShown() {
 	if (marking) return;
 	marking = true;
 	try {
+		if (readPending) await readPending;
 		let sent = 0;
 		while (sent < markWanted && !disposed) {
 			sent = markWanted;
@@ -233,6 +243,7 @@ async function markShown() {
 /** すべて既読：点を消し、本物の側も既読にする（モックの stack.markAllRead） */
 function onReadAll() {
 	dots.value = new Set();
+	readState = null;
 	props.feed.markAllRead().catch(() => {});
 }
 
@@ -340,8 +351,20 @@ function open() {
 	if (!chrome || !opener || isOpen.value) return;
 	filtering.value = false;
 	filterDrawn.value = false;
-	seedCount = props.feed.unread.value;
-	if (seedCount > 0) void markShown();
+	// 未読があれば、サーバーの既読（点の元）を読んでから既読にする
+	readState = null;
+	readPending = null;
+	if (props.feed.unread.value > 0) {
+		const pending: Promise<void> = props.feed.readState().then(state => {
+			if (disposed || readPending !== pending) return;
+			readState = state;
+			seedDots();
+		}, () => {
+			// 読めなければ、開く前の未読には点を付けない
+		});
+		readPending = pending;
+		void markShown();
+	}
 	chrome.openSheet({
 		key: KEY, label: T.value.label, opener, width: BELL_W, fill: true, bare: true,
 		// Esc：フィルタを出していれば、先にそこから戻る
@@ -364,9 +387,11 @@ function toggle() {
 	else open();
 }
 
-// 届いた通知：点を付ける。開いている間は一覧に映し、既読にする（モックの push の refreshBell・openBell）
+// 開いている間に届いた通知：点を付け、一覧に映し、既読にする（モックの push の refreshBell・openBell）。
+// 閉じている間に届いた分は、次に開いたときのサーバーの既読で付ける（ほかの画面で読んだものに付けない）
 watch(() => props.feed, (feed, _old, onCleanup) => {
 	onCleanup(feed.incoming.on('notification', ({ notification }) => {
+		if (!isOpen.value) return;
 		addDots([notification.id]);
 		if (!shown.value) return;
 		void load(false);

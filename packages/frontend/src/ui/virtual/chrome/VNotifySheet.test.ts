@@ -4,7 +4,7 @@
  */
 
 // 鐘の通知の一覧（VNotifySheet。モック notifications.js の openBellSheet と、その CSS の .nl-*）。
-// VChrome の既定の口に置き、偽の通知の受け口（list・markAllRead・unread・incoming）で確かめる。
+// VChrome の既定の口に置き、偽の通知の受け口（list・readState・markAllRead・unread・incoming）で確かめる。
 // フィルタは本物の hataNotificationView（端末の保存。本物の通知の画面と分け合う）をそのまま使う。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,7 +19,7 @@ import VNotifySheet from './VNotifySheet.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App } from 'vue';
 import type { VChromeApi } from '../inject.js';
-import type { VNotifyFeed } from '../data/notify-feed.js';
+import type { VNotifyFeed, VNotifyReadState } from '../data/notify-feed.js';
 import type { VEmitter, VFrame, VWorldEvents } from '../world-types.js';
 import { hataNotificationView, readHataNotificationView, setHataNotificationView } from '@/utility/hatasaba-device-prefs.js';
 
@@ -40,19 +40,25 @@ type FakeFeed = VNotifyFeed & {
 	/** タブごとに list が返すもの */
 	lists: Record<string, Notification[]>;
 	unreadRef: { value: number };
+	/** readState が返すサーバーの既読（standardUnread が null なら、呼ばれた時の未読の数をそのまま標準の未読に） */
+	read: { appUnread: string[]; standardUnread: number | null };
 	list: ReturnType<typeof vi.fn<(tab: string) => Promise<Notification[]>>>;
+	readState: ReturnType<typeof vi.fn<() => Promise<VNotifyReadState>>>;
 	markAllRead: ReturnType<typeof vi.fn<() => Promise<void>>>;
 };
 
 function fakeFeed(): FakeFeed {
 	const lists: Record<string, Notification[]> = {};
 	const unreadRef = ref(0);
+	const read: FakeFeed['read'] = { appUnread: [], standardUnread: null };
 	return {
 		lists,
 		unreadRef,
+		read,
 		incoming: createEmitter(),
 		unread: computed(() => unreadRef.value),
 		list: vi.fn(async (tab: string) => [...(lists[tab] ?? [])]),
+		readState: vi.fn(async () => ({ appUnread: new Set(read.appUnread), standardUnread: read.standardUnread ?? unreadRef.value })),
 		markAllRead: vi.fn(async () => { unreadRef.value = 0; }),
 		categoryOf: () => 'standard',
 		target: () => ({ kind: 'route', path: '/' }),
@@ -100,6 +106,8 @@ let seq = 0;
 const notif = (o: Record<string, unknown>) => ({ id: `n${++seq}`, createdAt: new Date().toISOString(), ...o }) as unknown as Notification;
 const follow = (o: Record<string, unknown> = {}) => notif({ type: 'follow', user: akari, userId: 'u1', ...o });
 const mention = (o: Record<string, unknown> = {}) => notif({ type: 'mention', user: akari, userId: 'u1', note: { id: `note-${seq + 1}`, text: '今夜の焚き火、何時から？', user: akari, userId: 'u1', visibility: 'public' }, ...o });
+const hatady = () => notif({ type: 'hatady', subtype: 'follow', user: akari, userId: 'u1' });
+const hatask = () => notif({ type: 'hataskFlowerReady' });
 
 const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
 const bell = () => chrome().querySelector<HTMLButtonElement>('button.bell')!;
@@ -323,14 +331,80 @@ describe('鐘の通知の一覧（notifications.js の openBellSheet）', () => 
 		expect(dots()).toEqual([false]);
 	});
 
-	test('フィルタで隠している間は、未読の数で点を付けない（隠れた通知も数に入るので、届いた分だけに付ける）', async () => {
+	test('フィルタで標準の通知を隠している間は、標準の行に数で点を付けない（隠れた分も数に入る）。3 つの節はサーバーの既読のとおり', async () => {
 		setHataNotificationView({ excludeBots: true });
 		mount();
-		feed.unreadRef.value = 1;
-		feed.lists.all = [follow(), follow()];
+		feed.unreadRef.value = 2;
+		const k = hatask();
+		feed.read.appUnread = [k.id];
+		feed.read.standardUnread = 1;
+		feed.lists.all = [follow(), k, follow()];
 		await openBell();
-		expect(dots()).toEqual([false, false]);
+		expect(dots()).toEqual([false, true, false]);
 		expect(feed.markAllRead).toHaveBeenCalledTimes(1);
+	});
+
+	test('途切れた未読：新しい Hatady は読んだ・古い標準は未読なら、点は標準の行だけ（サーバーの既読で付ける）', async () => {
+		mount();
+		feed.unreadRef.value = 1;
+		feed.read.appUnread = [];
+		feed.read.standardUnread = 1;
+		feed.lists.all = [hatady(), follow()];
+		await openBell();
+		expect(dots()).toEqual([false, true]);
+	});
+
+	test('サーバーの既読を読み終えてから、すべて既読にする（先に既読にすると読んだ状態しか返らない）。待つ間に届いても先に既読にしない', async () => {
+		mount();
+		feed.unreadRef.value = 1;
+		let resolveRead: (s: VNotifyReadState) => void = () => {};
+		feed.readState.mockImplementationOnce(() => new Promise(r => { resolveRead = r; }));
+		const old = follow();
+		feed.lists.all = [old];
+		await openBell();
+		expect(feed.readState).toHaveBeenCalledTimes(1);
+		expect(dots()).toEqual([false]);
+		const fresh = mention();
+		feed.lists.all = [fresh, old];
+		feed.incoming.emit('notification', { notification: fresh });
+		await settle();
+		expect(feed.markAllRead).not.toHaveBeenCalled();
+		resolveRead({ appUnread: new Set(), standardUnread: 1 });
+		await settle();
+		expect(feed.markAllRead).toHaveBeenCalled();
+		// 届いた分には点。開く前の未読（標準 1 件）は新しい順なので、届いた行に重なる（読んだ行には付けない）
+		expect(dots()).toEqual([true, false]);
+	});
+
+	test('サーバーの既読が読めなければ、開く前の未読には点を付けない（既読にはする）', async () => {
+		mount();
+		feed.unreadRef.value = 1;
+		feed.readState.mockRejectedValueOnce(new Error('x'));
+		feed.lists.all = [follow()];
+		await openBell();
+		expect(dots()).toEqual([false]);
+		expect(feed.markAllRead).toHaveBeenCalledTimes(1);
+	});
+
+	test('3 つの節の点は、どのタブでもサーバーの既読のとおり。すべて既読のあとは、タブを替えても点は戻らない', async () => {
+		mount();
+		feed.unreadRef.value = 2;
+		const k = hatask();
+		const d = hatady();
+		feed.read.appUnread = [k.id, d.id];
+		feed.read.standardUnread = 0;
+		feed.lists.all = [k, d, follow()];
+		feed.lists.hatask = [k];
+		await openBell();
+		expect(dots()).toEqual([true, true, false]);
+		tab('hatask').click();
+		await settle();
+		expect(dots()).toEqual([true]);
+		readAllBtn().click();
+		await settle();
+		tab('all').click();
+		await settle();
+		expect(dots()).toEqual([false, false, false]);
 	});
 
 	test('行を押すと、その行を既読に（点が消える）して板を閉じ、pick で通知を渡す', async () => {
@@ -367,15 +441,19 @@ describe('鐘の通知の一覧（notifications.js の openBellSheet）', () => 
 		expect(feed.markAllRead).toHaveBeenCalledTimes(1);
 	});
 
-	test('閉じている間に届いた通知は読み直さずに覚えておき、開いたときに点を付ける', async () => {
+	test('閉じている間に届いた通知は読み直さない。点は開いたときのサーバーの既読で付ける（ほかで読んだものには付けない）', async () => {
 		mount();
-		const fresh = mention();
+		const fresh = hatady();
 		feed.incoming.emit('notification', { notification: fresh });
 		await settle();
 		expect(feed.list).not.toHaveBeenCalled();
+		// 届いた Hatady はほかの画面で読んだ。古い標準が 1 件未読
+		feed.unreadRef.value = 1;
+		feed.read.appUnread = [];
+		feed.read.standardUnread = 1;
 		feed.lists.all = [fresh, follow()];
 		await openBell();
-		expect(dots()).toEqual([true, false]);
+		expect(dots()).toEqual([false, true]);
 	});
 
 	test('外したあとは、届いた通知を聞かない', async () => {

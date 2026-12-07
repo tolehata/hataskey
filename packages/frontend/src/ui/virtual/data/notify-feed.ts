@@ -9,6 +9,9 @@
 // - 届いた通知は main チャンネルの notification をそのまま incoming で流す。
 // - list(tab) は本物の通知の画面（pages/notifications.vue）と同じ API・同じ絞り込みで取る。
 //   hataNotificationView は読むだけで、書かない。メンション・ダイレクトは notes/mentions のノートを通知の形に包む。
+// - readState は一覧の未読の点の元（サーバーの本当の既読）。1 件ごとの既読を返す口は Hatask・Hatady・HataFeed の分
+//   （hata/hatagoes/notifications/list の isRead）しかないので、標準は未読の数（全体 − 3 つの節の未読）だけを返す。
+//   unreadIds がそれを一覧の行に当てる（3 つの節は isRead のとおり、標準は新しい順に数だけ）。
 // - categoryOf はモックの logic/notify-filter.js の categoryOf を、本物の通知に当てたもの。
 // - target は通知を押したときのつながる先。画面の文字は持たず、道筋だけを返す。
 
@@ -24,11 +27,14 @@ import { useStream } from '@/stream.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hataNotificationView } from '@/utility/hatasaba-device-prefs.js';
 import { matchesNotificationView, notificationBrand } from '@/utility/notification-brand.js';
+import { STANDARD_NOTIFICATION_TYPES } from '@/utility/notification-filter.js';
 import { acquireNotificationToastSuppression } from '@/utility/notification-toast-suppression.js';
 import { refreshNotificationUnreadState } from '@/utility/notification-unread-sync.js';
 
 /** 一覧で取る件数 */
 const LIST_LIMIT = 30;
+/** 既読を読む 3 つの節の通知の件数（API の上限。一覧の 30 件にある 3 つの節の通知は、この新しい順の中に入る） */
+const READ_STATE_LIMIT = 100;
 
 /** 通知を押したときのつながる先 */
 export type VNotifyTarget =
@@ -36,6 +42,14 @@ export type VNotifyTarget =
 	| { kind: 'user'; userId: string }
 	| { kind: 'hatask'; pageKind: string }
 	| { kind: 'route'; path: string };
+
+/** その時点の、サーバーの本当の既読（一覧の未読の点の元） */
+export type VNotifyReadState = {
+	/** Hatask・Hatady・HataFeed の通知のうち、未読のものの id（hata/hatagoes/notifications/list の isRead） */
+	appUnread: ReadonlySet<string>;
+	/** 標準の通知の未読の数（全体の未読 − 3 つの節の未読）。標準は 1 件ごとの既読を返す口がない */
+	standardUnread: number;
+};
 
 /** 通知の分け方（categoryOf の返り値） */
 export type VNotifyCategory = 'direct' | 'mention' | 'standard' | 'hatady' | 'hatask' | 'hataFeed';
@@ -47,6 +61,8 @@ export type VNotifyFeed = {
 	unread: Readonly<ComputedRef<number>>;
 	/** タブ（all・mention・direct・standard・hatady・hatask・hataFeed）の通知。知らないタブは all */
 	list(tab: string): Promise<Misskey.entities.Notification[]>;
+	/** 今のサーバーの既読（既読にする前に読む。読んだあとに markAllRead すると、ぜんぶ既読で返る） */
+	readState(): Promise<VNotifyReadState>;
 	markAllRead(): Promise<void>;
 	categoryOf(n: Misskey.entities.Notification): VNotifyCategory;
 	target(n: Misskey.entities.Notification): VNotifyTarget;
@@ -68,6 +84,38 @@ function currentView() {
 		includeHatadySubtypes: hatadySubtypes == null ? null : hatadyNotificationSubtypes.filter(t => hatadySubtypes.includes(t)),
 		excludeBots: v.excludeBots,
 	};
+}
+
+/** 標準の行に、未読の数で点を付けてよいタブ（ほかは標準の行がないか、投稿を包んだもので id が通知と合わない） */
+const STANDARD_COUNT_TABS = ['all', 'standard'];
+
+/** 今の絞り込みが標準の通知を隠しているか（隠れた分もサーバーの未読の数に入るので、数で点を付けられない） */
+function hidesStandard(): boolean {
+	const v = hataNotificationView.value;
+	const types = v.includeTypes;
+	return (v.includeBrands != null && !v.includeBrands.includes('standard'))
+		|| (types != null && STANDARD_NOTIFICATION_TYPES.some(t => !types.includes(t)))
+		|| v.excludeBots;
+}
+
+/**
+ * 一覧（新しい順）のうち、state の時点で未読だった通知の id（点を付ける行）。
+ * Hatask・Hatady・HataFeed は isRead のとおり（どのタブでも。state にない行には付けない）。
+ * 標準は既読の目印より新しいものが未読なので、未読の数だけ新しい順に付ける。ただし、すべて・標準のタブで、
+ * 絞り込みが標準の通知を隠していないときだけ（ほかのときは、読んだ行に付けないよう標準には付けない）
+ */
+export function unreadIds(list: readonly Misskey.entities.Notification[], state: VNotifyReadState, tab: string): string[] {
+	let left = STANDARD_COUNT_TABS.includes(tab) && !hidesStandard() ? state.standardUnread : 0;
+	const ids: string[] = [];
+	for (const n of list) {
+		if (notificationBrand(n as Loose) !== 'standard') {
+			if (state.appUnread.has(n.id)) ids.push(n.id);
+		} else if (left > 0) {
+			ids.push(n.id);
+			left--;
+		}
+	}
+	return ids;
 }
 
 type Loose = {
@@ -154,6 +202,18 @@ export function useNotifyFeed(o: { stream?: Misskey.IStream; api?: typeof misske
 		return items.filter(n => matchesNotificationView(n, { brand, ...view }));
 	}
 
+	async function readState(): Promise<VNotifyReadState> {
+		const [total, apps, items] = await Promise.all([
+			api('notifications/unread-count', {}),
+			api('hata/hatagoes/notifications/unread-count', {}),
+			api('hata/hatagoes/notifications/list', { brand: 'all', limit: READ_STATE_LIMIT }),
+		]);
+		return {
+			appUnread: new Set(items.filter(x => !x.isRead).map(x => x.notification.id)),
+			standardUnread: Math.max(0, total.unreadNotificationsCount - apps.count),
+		};
+	}
+
 	async function markAllRead(): Promise<void> {
 		const ownerId = $i?.id;
 		await api('notifications/mark-all-as-read', {});
@@ -195,6 +255,7 @@ export function useNotifyFeed(o: { stream?: Misskey.IStream; api?: typeof misske
 		incoming,
 		unread,
 		list,
+		readState,
 		markAllRead,
 		categoryOf,
 		target,

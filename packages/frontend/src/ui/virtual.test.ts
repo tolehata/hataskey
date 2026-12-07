@@ -1813,6 +1813,29 @@ describe('鐘の通知の一覧（VNotifySheet と useNotifyFeed・VActions の�
 		await vi.waitFor(() => expect(calls('notifications/mark-all-as-read')).toHaveLength(1));
 	});
 
+	test('点はサーバーの既読で付ける：新しい Hatady は読んだ・Hatask は未読・古い標準は未読なら、Hatady の行には付けない。既読にするのは読んだあと', async () => {
+		mocks.me = { ...ME, unreadNotificationsCount: 2 };
+		const readHatady = notif({ type: 'hatady', subtype: 'follow', user: sender, userId: 'u1' });
+		const unreadHatask = notif({ type: 'hataskFlowerReady' });
+		const oldStandard = notif({ type: 'follow', user: sender, userId: 'u1' });
+		served = [readHatady, unreadHatask, oldStandard];
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'i/notifications') return [...served];
+			if (endpoint === 'notifications/unread-count') return { unreadNotificationsCount: 2, revision: '1' };
+			if (endpoint === 'hata/hatagoes/notifications/unread-count') return { count: 1, hatask: 1, hatady: 0, hataFeed: 0 };
+			if (endpoint === 'hata/hatagoes/notifications/list') return [{ notification: readHatady, isRead: true }, { notification: unreadHatask, isRead: false }];
+			return [];
+		});
+		mount();
+		bell().click();
+		await vi.waitFor(() => expect(rows().map(r => r.querySelector('.nl-dot') != null)).toEqual([false, true, true]));
+		await vi.waitFor(() => expect(calls('notifications/mark-all-as-read')).toHaveLength(1));
+		expect(calls('hata/hatagoes/notifications/list')[0][1]).toEqual({ brand: 'all', limit: 100 });
+		const order = mocks.api.mock.calls.map(([e]) => e);
+		expect(order.indexOf('notifications/mark-all-as-read')).toBeGreaterThan(order.indexOf('hata/hatagoes/notifications/list'));
+		expect(order.indexOf('notifications/mark-all-as-read')).toBeGreaterThan(order.indexOf('hata/hatagoes/notifications/unread-count'));
+	});
+
 	test('浮かぶ通知の「ほか N 件」を押しても、一覧の板が開く', async () => {
 		mount();
 		for (let i = 0; i < 4; i++) await arrive(mention());
