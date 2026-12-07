@@ -5262,6 +5262,23 @@ _hata:
       pullToRefresh: "引っ張ってリロード"
       releaseToRefresh: "離してリロード"
       refreshing: "リロード中"
+    favorites:
+      title: "Favorite"
+      adjust: "表示を選ぶ"
+      cancel: "やめる"
+      ok: "決める"
+      shownCards: "お気に入りに出すカード"
+      otherCards: "ほかのカード"
+      max: "{n} 枚まで"
+      empty: "下のカードを押すと、ここに並びます"
+      up: "上へ"
+      upCard: "{name}を上へ"
+      down: "下へ"
+      downCard: "{name}を下へ"
+      remove: "外す"
+      removeCard: "{name}をお気に入りから外す"
+      add: "入れる"
+      addCard: "{name}をお気に入りに入れる"
   _hatady:
     _media:
       collection: "コレクション"

@@ -5111,6 +5111,23 @@ _hata:
       pullToRefresh: "Pull down to refresh"
       releaseToRefresh: "Release to refresh"
       refreshing: "Refreshing..."
+    favorites:
+      title: "Favorite"
+      adjust: "Choose what to show"
+      cancel: "Cancel"
+      ok: "Done"
+      shownCards: "Cards in Favorite"
+      otherCards: "Other cards"
+      max: "Up to {n}"
+      empty: "Tap a card below to add it here"
+      up: "Up"
+      upCard: "Move {name} up"
+      down: "Down"
+      downCard: "Move {name} down"
+      remove: "Remove"
+      removeCard: "Remove {name} from Favorite"
+      add: "Add"
+      addCard: "Add {name} to Favorite"
   _hatady:
     _media:
       collection: "Collection"

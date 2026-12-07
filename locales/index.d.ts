@@ -19767,6 +19767,72 @@ export interface Locale extends ILocale {
                  */
                 "refreshing": string;
             };
+            "favorites": {
+                /**
+                 * Favorite
+                 */
+                "title": string;
+                /**
+                 * 表示を選ぶ
+                 */
+                "adjust": string;
+                /**
+                 * やめる
+                 */
+                "cancel": string;
+                /**
+                 * 決める
+                 */
+                "ok": string;
+                /**
+                 * お気に入りに出すカード
+                 */
+                "shownCards": string;
+                /**
+                 * ほかのカード
+                 */
+                "otherCards": string;
+                /**
+                 * {n} 枚まで
+                 */
+                "max": ParameterizedString<"n">;
+                /**
+                 * 下のカードを押すと、ここに並びます
+                 */
+                "empty": string;
+                /**
+                 * 上へ
+                 */
+                "up": string;
+                /**
+                 * {name}を上へ
+                 */
+                "upCard": ParameterizedString<"name">;
+                /**
+                 * 下へ
+                 */
+                "down": string;
+                /**
+                 * {name}を下へ
+                 */
+                "downCard": ParameterizedString<"name">;
+                /**
+                 * 外す
+                 */
+                "remove": string;
+                /**
+                 * {name}をお気に入りから外す
+                 */
+                "removeCard": ParameterizedString<"name">;
+                /**
+                 * 入れる
+                 */
+                "add": string;
+                /**
+                 * {name}をお気に入りに入れる
+                 */
+                "addCard": ParameterizedString<"name">;
+            };
         };
         "_hatady": {
             "_media": {

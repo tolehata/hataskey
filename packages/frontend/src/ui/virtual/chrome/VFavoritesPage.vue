@@ -1,0 +1,344 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<!--
+お気に入りのページ（設計 6.5.2。モック ui/favorites-page.js と index.html 506〜531 行の写し）。VPageHost が板の入れ物へ Teleport で置く。
+柱は、本物の Hatask のホームを、選んだ 4 枚までのカードだけのスマホの 1 列で描く（VAppPane → HatagoesPane の homeLayout。data/favorites-cards.ts）。
+モックはホームのスマホの写しのカードを Shadow DOM に積んでいたが、ここは本物の部品なので Shadow DOM は使わない。
+見出しと「表示を選ぶ」はモックの部品。選ぶ画面はモックの形のまま（本物の「ホームを並べ替える」の点線の枠と帯。_v-reorder.scss）：
+選んだカードは枠に縦に並べ、帯をつかんで動かす（reorder-drag.ts）。残りのカードは見本を 2 列に並べ、押すと入る。× と ✓ は見出しの右。
+選んでいる間は、覚えている並びの写しだけを変える。✓ で輪の項目の cards に書き（ringEntry → VPageHost → virtual.vue）、× と Esc では捨てる。
+Esc は、このページの中で押したときだけ受ける（窓全体で受けると、ほかの板の Esc まで奪うため。chrome/esc.ts の積み重ねには入れない）。
+中のホームの値（ウィジェットの設定）は UI V の端末の保存（vStorage）にだけ書き、本物のホームの並び（homeV4）は読まず、書かない。
+見本は名前と絵（VFavoriteSample）。柱を枠いっぱいに伸ばす処理（モックの fav-fill.js）は、本物のカードの中に手を入れることになるので入れていない。
+-->
+
+<template>
+<div
+	:class="[...c('fav'), ...(draft ? c('editing') : [])]"
+	data-page="favorites"
+	:style="{ '--fz': String(scale) }"
+	@keydown="onKey"
+>
+	<header :class="c('fav-head')">
+		<i class="ti ti-star" aria-hidden="true"></i>
+		<span :class="c('fav-title')">{{ i18n.ts._hata._uiV.favorites.title }}</span>
+		<!-- ふだんは「表示を選ぶ」。選んでいる間は × と ✓（丸いガラスのボタン） -->
+		<button
+			ref="adjustEl"
+			type="button"
+			:class="c('glass-btn', 'icon-btn', 'fav-adjust')"
+			:aria-label="i18n.ts._hata._uiV.favorites.adjust"
+			:title="i18n.ts._hata._uiV.favorites.adjust"
+			aria-haspopup="dialog"
+			:aria-expanded="!!draft"
+			@click="draft ? closeEditor(false) : openEditor()"
+		>
+			<i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>
+		</button>
+		<button ref="cancelEl" type="button" :class="c('glass-btn', 'icon-btn', 'fav-cancel')" :aria-label="i18n.ts._hata._uiV.favorites.cancel" :title="i18n.ts._hata._uiV.favorites.cancel" @click="closeEditor(false)">
+			<i class="ti ti-x" aria-hidden="true"></i>
+		</button>
+		<button type="button" :class="c('glass-btn', 'icon-btn', 'fav-ok')" :aria-label="i18n.ts._hata._uiV.favorites.ok" :title="i18n.ts._hata._uiV.favorites.ok" :disabled="!draft?.length" @click="closeEditor(true)">
+			<i class="ti ti-check" aria-hidden="true"></i>
+		</button>
+	</header>
+	<div :class="c('fav-scroll')">
+		<div :class="c('fav-cards')">
+			<VDarkGlass page="favorites" :portrait="portrait" flow :class="c('fav-scale')">
+				<VAppPane
+					v-if="home"
+					:target="home"
+					:active="active"
+					:wide="false"
+					:homeLayout="homeLayout"
+					:saveHomeLayout="saveHome"
+					@exit="emit('exit')"
+				/>
+			</VDarkGlass>
+		</div>
+	</div>
+	<div ref="editorEl" :class="c('fav-editor')" :hidden="!draft">
+		<VDarkGlass v-if="draft" page="favorites" :portrait="portrait" flow :class="c('fav-scale')">
+			<div :class="c('fav-ed')" data-swipe-ignore role="dialog" :aria-label="i18n.ts._hata._uiV.favorites.adjust">
+				<p :class="c('fav-ed-cap')">{{ i18n.ts._hata._uiV.favorites.shownCards }}</p>
+				<div ref="rowsEl" :class="c('fav-ed-rows')">
+					<!-- 選んだカード：本物の並べ替えと同じ点線の枠に、帯（つまみ・名前・上下・外す）と、カードの見本 -->
+					<div v-for="(id, i) in draft" :key="id" :class="c('home-slot')" data-editing="true" :data-home-slot="id" :data-fav="id">
+						<div :class="c('home-slot-head')">
+							<div :class="c('card-bar')" data-home-card-bar @pointerdown="onGrip($event, id)">
+								<i class="ti ti-grip-vertical" aria-hidden="true"></i>
+								<span :class="c('card-bar-label')">{{ favoriteName(id) }}</span>
+								<button type="button" :class="c('card-bar-move')" :aria-label="i18n.tsx._hata._uiV.favorites.upCard({ name: favoriteName(id) })" :title="i18n.ts._hata._uiV.favorites.up" data-move="up" :disabled="i === 0" @click.stop="nudge(id, -1)">
+									<i class="ti ti-arrow-up" aria-hidden="true"></i>
+								</button>
+								<button type="button" :class="c('card-bar-move')" :aria-label="i18n.tsx._hata._uiV.favorites.downCard({ name: favoriteName(id) })" :title="i18n.ts._hata._uiV.favorites.down" data-move="down" :disabled="i === draft.length - 1" @click.stop="nudge(id, 1)">
+									<i class="ti ti-arrow-down" aria-hidden="true"></i>
+								</button>
+								<button type="button" :class="c('card-bar-move')" :aria-label="i18n.tsx._hata._uiV.favorites.removeCard({ name: favoriteName(id) })" :title="i18n.ts._hata._uiV.favorites.remove" data-remove @click.stop="remove(id)">
+									<i class="ti ti-minus" aria-hidden="true"></i>
+								</button>
+							</div>
+						</div>
+						<div :class="c('home-slot-body')" data-slot-body>
+							<div :class="c('fav-peek')" inert>
+								<VFavoriteSample :id="id"/>
+							</div>
+						</div>
+					</div>
+					<p v-if="draft.length === 0" :class="c('fav-ed-empty')">{{ i18n.ts._hata._uiV.favorites.empty }}</p>
+				</div>
+				<p :class="c('fav-ed-cap')">{{ i18n.ts._hata._uiV.favorites.otherCards }}<span :class="c('fav-ed-full')" role="status" :hidden="!full">{{ i18n.tsx._hata._uiV.favorites.max({ n: FAVORITE_MAX }) }}</span></p>
+				<div ref="trayEl" :class="c('fav-ed-tray')">
+					<!-- 残りのカード：見本。押すと後ろに入る（4 枚あるときは押せない） -->
+					<div v-for="id in rest" :key="id" :class="c('fav-thumb')" :data-fav="id" :aria-disabled="full" @click="add(id)">
+						<div :class="c('card-bar')">
+							<span :class="c('card-bar-label')">{{ favoriteName(id) }}</span>
+							<button type="button" :class="c('card-bar-move')" :aria-label="i18n.tsx._hata._uiV.favorites.addCard({ name: favoriteName(id) })" :title="i18n.ts._hata._uiV.favorites.add" data-add :disabled="full" @click.stop="add(id)">
+								<i class="ti ti-plus" aria-hidden="true"></i>
+							</button>
+						</div>
+						<div :class="c('fav-thumb-body')" inert>
+							<div :class="c('fav-thumb-mini')">
+								<VFavoriteSample :id="id"/>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</VDarkGlass>
+	</div>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, nextTick, ref, useCssModule, useTemplateRef, watch } from 'vue';
+import { FAVORITE_MAX, moveFavorite, nudgeFavorite, toggleFavorite } from '../logic/favorites.js';
+import { panelSize } from '../logic/panel-size.js';
+import { paneTarget } from '../pages.js';
+import { vStorage } from '../data/prefs.js';
+import { FAVORITE_AVAILABLE, favoriteCards, favoriteName, favoritesHomeLayout, loadFavoritesHome, saveFavoritesHome } from '../data/favorites-cards.js';
+import VDarkGlass from './VDarkGlass.vue';
+import VAppPane from './VAppPane.vue';
+import VFavoriteSample from './VFavoriteSample.vue';
+import { startDrag } from './reorder-drag.js';
+import type { VRingEntry } from '../world-types.js';
+import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import { i18n } from '@/i18n.js';
+
+const props = defineProps<{
+	/** 輪の項目の cards（選んだカードの並び。null なら既定の 4 枚） */
+	cards?: readonly string[] | null;
+	portrait: boolean;
+	/** 輪がこの板で止まっている */
+	active: boolean;
+}>();
+const emit = defineEmits<{
+	/** 輪の項目を書き換える（選んだカードの並びを決めた） */
+	ringEntry: [patch: Partial<VRingEntry>];
+	/** 中の画面が閉じた。焚き火へ戻るのは VPageHost */
+	exit: [];
+}>();
+
+const css = useCssModule();
+/** モジュールの class と、モックの素の class 名を一緒に */
+const c = (...names: string[]) => names.flatMap(n => (css[n] ? [css[n], n] : [n]));
+
+const adjustEl = useTemplateRef<HTMLButtonElement>('adjustEl');
+const cancelEl = useTemplateRef<HTMLButtonElement>('cancelEl');
+const editorEl = useTemplateRef<HTMLElement>('editorEl');
+const rowsEl = useTemplateRef<HTMLElement>('rowsEl');
+const trayEl = useTemplateRef<HTMLElement>('trayEl');
+
+/** 写しの倍率（見出しの大きさの --fz と、カード・選ぶ画面の zoom） */
+const scale = computed(() => panelSize({ page: 'favorites', portrait: props.portrait }).scale);
+
+// ── 柱 ──
+/** 本物のホームのペイン（Hatask のホーム） */
+const home = paneTarget('home');
+/** UI V だけのホームの値（ウィジェットの設定など。vStorage） */
+const base = ref<HataskHomeLayout>(loadFavoritesHome(vStorage));
+/** 今の並び（輪の項目の cards） */
+const current = computed(() => favoriteCards(props.cards));
+const homeLayout = computed(() => favoritesHomeLayout(base.value, current.value));
+
+/** 中のホームの保存（HatagoesPane の saveHomeLayout）。UI V の値にだけ書く（本物のホームの並びは変えない） */
+async function saveHome(next: HataskHomeLayout): Promise<void> {
+	base.value = saveFavoritesHome(vStorage, base.value, next);
+}
+
+// ── 選ぶ画面 ──
+/** 選んでいる間の並び（覚えている並びの写し）。閉じているときは null */
+const draft = ref<string[] | null>(null);
+const full = computed(() => (draft.value?.length ?? 0) >= FAVORITE_MAX);
+const rest = computed(() => FAVORITE_AVAILABLE.filter(id => !draft.value?.includes(id)));
+
+const calmMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+type EditKind = 'up' | 'down' | 'add' | 'remove' | 'grip';
+
+/** 並びを変えて描き直し、フォーカスを近いボタンへ戻す */
+async function edit(next: string[], id: string | null, what: EditKind) {
+	if (!draft.value) return;
+	const before = draft.value.length;
+	draft.value = next;
+	await nextTick();
+	const ed = editorEl.value;
+	if (!ed || !draft.value) return;
+	let again: HTMLButtonElement | null = null;
+	if (what === 'up' || what === 'down') {
+		const b = ed.querySelector<HTMLButtonElement>(`[data-fav="${id}"] [data-move="${what}"]`);
+		again = b && !b.disabled ? b : ed.querySelector<HTMLButtonElement>(`[data-fav="${id}"] button:not(:disabled)`);
+	} else if (what === 'add') {
+		again = ed.querySelector<HTMLButtonElement>(`.fav-ed-rows [data-fav="${id}"] [data-remove]`);
+	} else if (what === 'remove') {
+		again = rowsEl.value?.querySelector<HTMLButtonElement>('[data-remove]') ?? trayEl.value?.querySelector<HTMLButtonElement>('[data-add]:not(:disabled)') ?? null;
+	} else {
+		again = ed.querySelector<HTMLButtonElement>(`[data-fav="${id}"] button:not(:disabled)`);
+	}
+	again?.focus({ preventScroll: true });
+	if (what === 'add' && draft.value.length > before) reveal(ed.querySelector<HTMLElement>(`.fav-ed-rows [data-fav="${id}"]`));
+}
+
+/** 1 つ上（-1）か下（1）へ */
+function nudge(id: string, dir: -1 | 1) {
+	if (draft.value) void edit(nudgeFavorite(draft.value, id, dir), id, dir < 0 ? 'up' : 'down');
+}
+
+/** お気に入りから外す */
+function remove(id: string) {
+	if (draft.value) void edit(toggleFavorite(draft.value, id), null, 'remove');
+}
+
+/** 残りのカードを後ろに入れる（4 枚あるときは入らない） */
+function add(id: string) {
+	if (!draft.value || full.value) return;
+	void edit(toggleFavorite(draft.value, id), id, 'add');
+}
+
+/** 選ぶ画面の中だけを送って見せる（scrollIntoView は、外側の切り取りの枠まで送ってしまい、見出しが隠れる） */
+function reveal(node: HTMLElement | null) {
+	const ed = editorEl.value;
+	if (!node || !ed) return;
+	const h = ed.getBoundingClientRect();
+	const r = node.getBoundingClientRect();
+	const k = ed.offsetHeight ? h.height / ed.offsetHeight : 1; // 柱の中の 1px が画面で何 px か
+	const dy = r.top < h.top ? (r.top - h.top) / k - 8 : r.bottom > h.bottom ? Math.min((r.bottom - h.bottom) / k + 8, (r.top - h.top) / k - 8) : 0;
+	if (dy) ed.scrollBy({ top: dy, behavior: calmMotion() ? 'auto' : 'smooth' });
+}
+
+/** 帯をつかむ：枠ごと指に付いて動き、離したところへ入る */
+function onGrip(ev: PointerEvent, id: string) {
+	const rows = rowsEl.value;
+	const scroller = editorEl.value;
+	const slot = (ev.currentTarget as HTMLElement).closest<HTMLElement>('[data-home-slot]');
+	if (!draft.value || !rows || !scroller || !slot) return;
+	startDrag({
+		scroller,
+		rows,
+		slot,
+		from: [...rows.children].indexOf(slot),
+		event: ev,
+		onDrop: (from, to) => { if (draft.value) void edit(moveFavorite(draft.value, from, to), id, 'grip'); },
+	});
+}
+
+async function openEditor() {
+	if (draft.value) return;
+	draft.value = [...current.value];
+	await nextTick();
+	if (editorEl.value) editorEl.value.scrollTop = 0;
+	// 最初の行の上下のボタン（いちばん上の行は「上へ」が押せないので「下へ」）
+	const first = rowsEl.value?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)')
+		?? editorEl.value?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+		?? cancelEl.value;
+	first?.focus({ preventScroll: true });
+}
+
+/** 閉じる。keep なら輪の項目の cards に書く（空のときは書かない）。refocus なら「表示を選ぶ」へフォーカスを戻す */
+async function closeEditor(keep: boolean, { refocus = true } = {}) {
+	if (!draft.value) return;
+	const list = draft.value;
+	draft.value = null;
+	if (keep && list.length) emit('ringEntry', { cards: list });
+	if (!refocus) return;
+	await nextTick();
+	adjustEl.value?.focus({ preventScroll: true });
+}
+
+/** Esc は、このページ（見出しの × ✓ と選ぶ画面）の中で押したときだけ受ける */
+function onKey(ev: KeyboardEvent) {
+	if (!draft.value || ev.key !== 'Escape') return;
+	ev.preventDefault();
+	ev.stopPropagation();
+	void closeEditor(false);
+}
+
+// 縦横が変わったら、覚えずに閉じる（モックの setLayout）
+watch(() => props.portrait, () => { void closeEditor(false); });
+// ページを離れたら、覚えずに閉じる（隠れた板が Esc とフォーカスを持ち続けないように。離れていく板の中へフォーカスは戻さない）
+watch(() => props.active, on => { if (!on) void closeEditor(false, { refocus: false }); });
+</script>
+
+<style lang="scss" module>
+@use '../glass/v-glass' as g;
+@use './v-reorder' as r;
+
+/* お気に入りの柱（モック index.html 506〜531 行）。根はモックの .snap-host.fav（景色の .v-page-host の中いっぱいに組む）。
+   見出しと表示を選ぶボタンはモックの部品、大きさは写しの倍率（--fz：横長 1.1・縦長 2）に合わせる */
+.fav { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.fav-head { flex: none; display: flex; align-items: center; gap: calc(9px * var(--fz, 1.1)); padding: calc(16px * var(--fz, 1.1)) calc(14px * var(--fz, 1.1)) calc(8px * var(--fz, 1.1)) calc(20px * var(--fz, 1.1)); font-size: calc(17px * var(--fz, 1.1)); font-weight: 700; letter-spacing: .04em; color: var(--ink); }
+.fav-head > :global(.ti) { color: var(--edge); filter: drop-shadow(0 0 8px var(--edge)); }
+.fav-title { flex: 1; min-width: 0; letter-spacing: .06em; }
+.glass-btn { @include g.glass-btn; }
+.icon-btn { @include g.icon-btn; }
+.fav-head .icon-btn { width: calc(38px * var(--fz, 1.1)); height: calc(38px * var(--fz, 1.1)); }
+.fav-head .icon-btn :global(.ti) { font-size: calc(18px * var(--fz, 1.1)); }
+/* ふだんは「表示を選ぶ」だけ。選んでいる間は × と ✓（✓ は暖かい色で、決めるボタンだとわかるように） */
+.fav:not(.editing) :is(.fav-cancel, .fav-ok), .fav.editing .fav-adjust { display: none; }
+.fav-head .fav-ok { color: #2a1a0e; background: linear-gradient(#ffd9a8, #ffb878); border-color: rgba(255, 226, 190, .7); box-shadow: 0 0 16px rgba(255, 170, 90, .35); }
+.fav-head .fav-ok:disabled { opacity: .4; cursor: default; box-shadow: none; }
+.fav-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 28px), transparent); transition: opacity .2s ease; }
+.fav-scroll::-webkit-scrollbar { display: none; }
+/* カードの入れ物。本物のホームのペインは自分の高さ（height: 100%・container-type: size）の中で送るので、送る入れ物の高さいっぱいにする
+   （モックは写しの高さの閉じ込めを外して、送る入れ物で送っていた） */
+.fav-cards { display: block; height: 100%; }
+.fav-cards > .fav-scale { height: 100%; }
+/* 選ぶ画面：カードの代わりに出す（重ねない。後ろのカードが透けて読みにくくならないように） */
+.fav.editing .fav-scroll { opacity: 0; visibility: hidden; }
+.fav-editor { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 24px), transparent); animation: fav-in .22s ease; }
+.fav-editor::-webkit-scrollbar { display: none; }
+.fav-editor[hidden] { display: none; }
+.fav.editing .fav-scroll { position: absolute; inset: 0; }
+@keyframes fav-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fav-editor { animation: none; } .fav-scroll { transition: none; } }
+
+/* 選ぶ画面（モック favorites-page.js の EDITOR_CSS）。帯と点線の枠は本物の並べ替えの写し（_v-reorder.scss） */
+@include r.kit;
+.fav-ed { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 22px; }
+.fav-ed-cap { display: flex; align-items: center; gap: 8px; margin: 10px 4px 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--hl-muted); }
+.fav-ed-cap .fav-ed-full { margin-left: auto; color: var(--hl-accent); font-weight: 600; letter-spacing: .02em; }
+.fav-ed-rows { display: flex; flex-direction: column; gap: 10px; position: relative; }
+.fav-ed-rows > .home-slot { background: color-mix(in srgb, var(--hl-bg) 35%, transparent); transition: transform .22s cubic-bezier(.2,.75,.2,1), box-shadow .22s, opacity .2s; }
+.fav-ed-rows > .home-slot[data-dragging] { transition: box-shadow .22s; z-index: 2; box-shadow: 0 16px 36px rgba(0,0,0,.45); cursor: grabbing; }
+/* 暗いガラスの外枠（VDarkGlass）が中の全部に touch-action: pan-y !important を当てるので、帯の値は !important で勝たせる */
+.fav-ed .card-bar { touch-action: none !important; }
+.fav-ed .card-bar-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-ed .card-bar-move { position: relative; }
+.fav-ed .card-bar-move::after { content: ''; position: absolute; inset: -7px -3px; }
+/* 見本の箱。中身（VFavoriteSample）だけを替えれば、本物のカードの縮小に描き直せる
+   （本物のカードを入れるときは、モックの「出てくるときの動きを止める」規則と、.fav-thumb-mini の縮め方（fitThumbs）も足す） */
+.fav-peek { max-height: 150px; overflow: hidden; pointer-events: none; -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+.fav-ed-empty { border: 1.5px dashed var(--hl-line2); border-radius: 20px; padding: 22px 14px; text-align: center; font-size: 12px; line-height: 1.6; color: var(--hl-muted); }
+.fav-ed-tray { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fav-thumb { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 5px; border-radius: 18px; border: 1.5px solid var(--hl-line); background: color-mix(in srgb, var(--hl-panel) 45%, transparent); cursor: pointer; transition: border-color .2s, transform .2s, opacity .2s; }
+.fav-thumb:hover { border-color: var(--hl-accent); }
+.fav-thumb:active { transform: scale(.98); }
+.fav-thumb[aria-disabled=true] { opacity: .45; cursor: default; transform: none; }
+.fav-thumb[aria-disabled=true]:hover { border-color: var(--hl-line); }
+.fav-thumb .card-bar { cursor: pointer; touch-action: auto !important; padding-left: 10px; }
+.fav-thumb-body { height: 92px; overflow: hidden; border-radius: 12px; pointer-events: none; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+@media (prefers-reduced-motion: reduce) { .fav-ed-rows > .home-slot, .fav-thumb { transition: none; } }
+</style>
