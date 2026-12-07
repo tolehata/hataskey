@@ -31,6 +31,11 @@ const CHANNELS = {
 	global: 'globalTimeline',
 } as const satisfies Record<VCapsuleTimeline, string>;
 
+/** カプセルに見せる文字：CW があれば CW だけ（隠した本文は見せない）、なければ本文。前後の空白は落とす（自分のカプセルも同じ。data/composer.ts） */
+export function capsuleTextOf(note: Pick<Misskey.entities.Note, 'cw' | 'text'>): string {
+	return (note.cw ?? '').trim() || (note.text ?? '').trim();
+}
+
 export function createCapsuleFeed(o: {
 	stream: Misskey.IStream;
 	timeline: Ref<VCapsuleTimeline>;
@@ -56,7 +61,7 @@ export function createCapsuleFeed(o: {
 		// ミュートの言葉は本体の判定（正規表現・AND 組）で見るので、isEligible には空を渡す
 		if (!isEligible(note, [], [])) return null;
 		if (wordMuted(note)) return null;
-		const text = (note.cw ?? '').trim() || (note.text ?? '').trim();
+		const text = capsuleTextOf(note);
 		if (!text) return null;
 		return { id: note.id, text, mine: false, greeting: detectGreeting(text) };
 	}

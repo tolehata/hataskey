@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI か ?ui= が virtual のときに開く。
 景色（virtual/world.js）を作って配り（V_WORLD）、部品どうしの呼び合いの口（V_ACTIONS）を配り、景色を始める。
-景色の層の置き場所（#v-scene・#v-css3d・#v-capsules・#v-chrome）はモック index.html の #scene・#css3d・#capsules・#chrome の写し。
+景色の層の置き場所（#v-scene・#v-css3d・#v-capsules・#v-people・#v-chrome）はモック index.html の #scene・#css3d・#capsules・#people・#chrome の写し。
 本物のデータと景色のつなぎ（人・マスコット・2F のロール・メニューの選択・ページの輪）は、それぞれの課題がここに足す。
 共通の層（XCommon）は景色の層の外に置く（ポップアップを UI V の字と色で包まず、窓が景色の層を押せなくしても押せるように）。
 -->
@@ -16,6 +16,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
 	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
+	<!-- 人の層：下の入力バー（中身は本物の投稿欄。#v-people は VInputBar が持つ。モックの #people） -->
+	<VInputBar v-if="$i" ref="inputBar" @posted="composer.onPosted"/>
 	<!-- 景色の上のまわり（#v-chrome は VChrome が持つ。右上の島・カプセル・左上のカプセルの殻のあとに、ほかの部品を口に置く） -->
 	<VChrome
 		ref="chrome"
@@ -108,6 +110,7 @@ import { fetchOnlineUsers, useOnlineCount } from './virtual/data/online.js';
 import { loadAvatarImage } from './virtual/data/avatar.js';
 import { loadMascotArt } from './virtual/data/mascot.js';
 import { createCapsuleFeed } from './virtual/data/capsule-feed.js';
+import { useComposer } from './virtual/data/composer.js';
 import { Throttle } from './virtual/logic/presence.js';
 import { dotOrder, ringAnchor } from './virtual/logic/page-ring.js';
 import { createSwipeTipGate, loadSwipeTipSeen, saveSwipeTipSeen } from './virtual/logic/swipe-tip.js';
@@ -133,6 +136,7 @@ import VNotifySheet from './virtual/chrome/VNotifySheet.vue';
 import VToastLayer from './virtual/chrome/VToastLayer.vue';
 import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
 import VCardsLayer from './virtual/chrome/VCardsLayer.vue';
+import VInputBar from './virtual/chrome/VInputBar.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -371,6 +375,9 @@ world.events.on('floorArrived', a => {
 	// 起動のとき（quiet）は読み上げない
 	if (!a.quiet) elevatorLayer.value?.say(announceArrive(a.floor));
 });
+/** 下の入力バー（ログインしているときだけ）と、投稿欄のつなぎ（openComposer の焚き火のページの分・送ったあとの自分のカプセルと知らせ） */
+const inputBar = useTemplateRef<InstanceType<typeof VInputBar>>('inputBar');
+const composer = useComposer({ world, actions, floor, inputBar: () => inputBar.value });
 /** 焚き火のページ以外へ向かっているか（輪の 0 番が焚き火・書斎。焚き火へ戻るを伸ばす） */
 const away = ref(false);
 world.events.on('pageChanged', p => { away.value = p.targetIndex !== 0; });
@@ -480,9 +487,9 @@ let pendingNotice: string | null = null;
 
 /**
  * 扉の間に inert にする層（モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome']）。
- * 景色に貼り付いたものとまわりに焦点が入らないようにする。今ある層だけ（人の層を足す課題は、ここに id を足す）
+ * 景色に貼り付いたものとまわりに焦点が入らないようにする（人の層 #v-people は、ログインしていなければない）
  */
-const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-chrome', 'v-cards'];
+const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-people', 'v-chrome', 'v-cards'];
 
 function setLayersInert(on: boolean) {
 	for (const id of RIDE_INERT_LAYERS) window.document.getElementById(id)?.toggleAttribute('inert', on);
@@ -641,6 +648,7 @@ world.events.on('seatTap', t => {
 	const p = firePeople.value.find(x => x.id === t.userId);
 	if (p) cardsLayer.value?.openPerson(p, t.x, t.y);
 });
+
 /** 左上の一覧の行を押したら、行の下に開く */
 function onPersonRow(r: { person: VPerson; x: number; y: number; isMe: boolean }) {
 	cardsLayer.value?.openPerson(r.person, r.x, r.y, { isMe: r.isMe, below: true });
@@ -688,6 +696,7 @@ onBeforeUnmount(() => {
 	presence?.dispose();
 	onlineCounter?.stop();
 	capsuleFeed?.dispose();
+	composer.dispose();
 	notifyFeed?.dispose();
 	announcements?.dispose();
 	world.dispose();
@@ -740,16 +749,16 @@ html[data-v-ui] {
 }
 
 /* 起動の間は、景色の上のまわりを隠す（扉が開き始めてから出す。モックの :root.booting）。
-   人・浮かぶ通知の層は、それを作る課題がここに足す（知らせの層 #v-toast は Task 18a、カードの層 #v-cards は Task 22） */
-html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-cards, #v-toast, #elevator-note, #floor-veil) {
+   浮かぶ通知は VChrome が持つ（知らせの層 #v-toast は Task 18a、カードの層 #v-cards は Task 22、人の層 #v-people は Task 23a） */
+html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-people, #v-cards, #v-toast, #elevator-note, #floor-veil) {
 	opacity: 0 !important;
 	pointer-events: none !important;
 }
 
 /* 階を移る間（フロアの設計 5.3。モック index.html の :root.in-elevator）：景色に貼り付いたもの（ガラスのページ・投稿のカプセル・ページの点・投稿のボタン）は扉の奥に隠れる。
    ページの点が隠れるので、スワイプの案内も隠す（開き切ったら戻る）。左上と右上のまわりは扉の手前に残る。
-   押せないよう全面を覆う幕（#elevator-shield。VElevatorLayer）が受ける。人の層と浮かぶ通知は、それを作る課題がここに足す（浮かぶ通知は VChrome が持つ） */
-html.in-elevator :is(#v-css3d, #v-capsules, #v-cards),
+   押せないよう全面を覆う幕（#elevator-shield。VElevatorLayer）が受ける。下の入力バー（人の層）も隠れる。浮かぶ通知は VChrome が持つ */
+html.in-elevator :is(#v-css3d, #v-capsules, #v-people, #v-cards),
 html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip) {
 	opacity: 0 !important;
 	pointer-events: none !important;

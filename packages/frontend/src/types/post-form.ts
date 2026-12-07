@@ -24,6 +24,12 @@ export interface ExternalNote {
 	renoteId?: string | null;
 }
 
+/**
+ * 旗鯖fork(2026-12-07 UI V): 連合なしにする前の確認を、投稿欄を埋め込んだ側が聞く口（MkPostForm の confirmLocalOnly）。
+ * 答えの形は os.actions と同じ。「今後表示しない」（neverShow）なら、投稿欄が本物の neverShowLocalOnlyInfo に書く。
+ */
+export type PostFormLocalOnlyConfirm = () => Promise<{ canceled: true; result: undefined } | { canceled: false; result: 'ok' | 'neverShow' }>;
+
 export interface PostFormProps {
 	reply?: Misskey.entities.Note | null;
 	renote?: Misskey.entities.Note | null;

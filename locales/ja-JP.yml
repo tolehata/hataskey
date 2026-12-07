@@ -5205,6 +5205,15 @@ _hata:
       report: "通報"
       muted: "{name} さんをミュートしました"
       unmuted: "{name} さんのミュートを解除しました"
+    inputBar:
+      hide: "入力バーを隠して景色を見る"
+      show: "入力バーを出す"
+    postForm:
+      send: "ノートする"
+      posted: "ノートしました"
+      replied: "{name} さんに返信しました"
+      confirmCancel: "やめる"
+      confirmNeverShow: "連合なしにする（今後表示しない）"
   _hatady:
     _media:
       collection: "コレクション"

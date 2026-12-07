@@ -1,0 +1,403 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<!--
+下の入力バー（設計 6.4。モック ui/people.js 32〜118 行の入力バー・278〜330 行の annSlot・openNote・setOnFire と、
+index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann・.composer の写し）。人の層（#v-people）に置く。
+- 中身は本物の投稿欄（MkPostForm。fixed・自分ではフォーカスしない）。暗い既定のテーマの値とガラスの層（glass/index.ts）で描く。
+- 書きかけも返信の相手もない間は 1 行（.collapsed）。本文の欄だけを残し、横に ↑ を出す（書きかけがあるときだけ押せ、押すと広げて本物の送るボタンを押す）。
+  触れると collapsed が外れ、ガラスの高さを中身に合わせて伸ばす。フォーカスが外へ出て、書きかけも返信の相手もなければ 1 行に戻る（Esc も）。
+  本物の投稿欄が開いたポップアップ（UI V の外の共通の層）へフォーカスが移ったときは、書いている途中なので戻さない。
+- 隠すボタン（∨）で景色だけにし、出すボタン（∧）を小さく残す。押した側から押された側へフォーカスを移す。
+- 焚き火のページにいる度合い（景色のコマの onFire に、お知らせのダイアログの薄暗さの分を掛けたもの）が濃さ。0.6 以下で押せなくし、0.5 未満で出すボタンも隠す。
+- 上の段の口（ann。Task 21 のお知らせの帯）：annWanted で、中身があり、書いていない間だけ出す（with-ann と --ann-h。ガラスが段の分だけ伸びる）。
+- 連合なしの確認は、本物のダイアログでなく投稿欄の中の小さなガラスの板（VLocalOnlyConfirm.vue）で聞く。「今後表示しない」は本物の設定に書く。
+- 送ったら、送った投稿（本物の投稿欄の notePosted）と返信の相手を posted で知らせ、1 行に戻る。カプセルと知らせは virtual.vue（data/composer.ts）。
+起動の間は virtual.vue の規則で隠し、扉の間は inert にする。
+-->
+
+<template>
+<div id="v-people" ref="layerEl" :class="c('layer', offFire && 'off-fire')">
+	<div ref="chatEl" :class="c('chat', !expanded && 'collapsed', annShown && 'with-ann', barHidden && 'bar-hidden', inactive && 'inactive')" data-swipe-ignore :inert="barHidden || inactive">
+		<div ref="boxEl" :class="c('chat-box', 'glass')">
+			<div ref="annEl" :class="c('chat-ann')" :inert="!annShown"><slot name="ann"></slot></div>
+			<div ref="paneEl" :class="c('chat-pane', 'note')" @focusin="setExpanded(true)" @focusout="onFocusout" @pointerdown="onPanePointerdown" @input="syncText">
+				<div ref="composerEl" :class="c('composer', 'compact', confirm.shown.value && 'confirming')">
+					<VLocalOnlyConfirm v-if="confirm.shown.value" @choose="onConfirmChoose"/>
+					<MkPostForm
+						:key="formKey"
+						:class="[$style.form, glassSkinClass]"
+						:style="formVars"
+						:inert="confirm.shown.value"
+						:reply="target.reply"
+						:renote="target.renote"
+						:fixed="true"
+						:autofocus="false"
+						:confirmLocalOnly="confirm.ask"
+						@posted="onFormPosted"
+						@esc="onEsc"
+					/>
+					<div :class="c('pf-foot')">
+						<button type="button" tabindex="-1" :class="c('glass-btn', 'icon-btn', 'send-btn')" :disabled="!textFilled" :aria-label="T.postForm.send" :title="T.postForm.send" @mousedown.prevent @click="sendFromLine"><i class="ti ti-arrow-up" aria-hidden="true"></i></button>
+					</div>
+				</div>
+			</div>
+			<button ref="hideEl" type="button" :class="c('glass-btn', 'icon-btn', 'chat-hide')" :aria-label="T.inputBar.hide" :title="T.inputBar.hide" @click="setBarHidden(true)"><i class="ti ti-chevron-down" aria-hidden="true"></i></button>
+		</div>
+	</div>
+	<button ref="showEl" type="button" :class="c('glass-btn', 'icon-btn', 'chat-show', barHidden && 'on')" :aria-label="T.inputBar.show" :title="T.inputBar.show" @click="setBarHidden(false)"><i class="ti ti-chevron-up" aria-hidden="true"></i></button>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, onUpdated, readonly, ref, shallowRef, useCssModule, useTemplateRef, watch } from 'vue';
+import { V_WORLD } from '../inject.js';
+import { darkBaseVars, glassSkinClass } from '../glass/index.js';
+import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
+import { useLocalOnlyConfirm } from './local-only-confirm.js';
+import type * as Misskey from 'cherrypick-js';
+import type { LocalOnlyChoice } from './local-only-confirm.js';
+import type { VPosted } from '../data/composer.js';
+import MkPostForm from '@/components/MkPostForm.vue';
+import { globalEvents } from '@/events.js';
+import { i18n } from '@/i18n.js';
+
+type Note = Misskey.entities.Note;
+
+const props = withDefaults(defineProps<{
+	/** 上の段（ann の口）を出したいか。中身があり、書いていない間だけ出す */
+	annWanted?: boolean;
+}>(), {
+	annWanted: false,
+});
+
+const emit = defineEmits<{
+	(ev: 'posted', p: VPosted): void;
+}>();
+
+defineSlots<{
+	/** 上の段に差し込むもの（Task 21 のお知らせの帯） */
+	ann?(): unknown;
+}>();
+
+const css = useCssModule();
+/** モジュールの class と、モックの素の class 名を一緒に（false などは飛ばす） */
+const c = (...names: Array<string | false | null | undefined>) => names.flatMap(n => (!n ? [] : css[n] ? [css[n], n] : [n]));
+
+const T = computed(() => i18n.ts._hata._uiV);
+const world = inject(V_WORLD, null);
+const formVars = darkBaseVars();
+const confirm = useLocalOnlyConfirm();
+
+const layerEl = useTemplateRef<HTMLElement>('layerEl');
+const chatEl = useTemplateRef<HTMLElement>('chatEl');
+const boxEl = useTemplateRef<HTMLElement>('boxEl');
+const annEl = useTemplateRef<HTMLElement>('annEl');
+const paneEl = useTemplateRef<HTMLElement>('paneEl');
+const composerEl = useTemplateRef<HTMLElement>('composerEl');
+const hideEl = useTemplateRef<HTMLButtonElement>('hideEl');
+const showEl = useTemplateRef<HTMLButtonElement>('showEl');
+
+const expanded = ref(false);
+const barHidden = ref(false);
+const inactive = ref(false);
+const offFire = ref(false);
+const annShown = ref(false);
+/** いま出している上の段の高さ（px。出していなければ 0）。人の一覧の下の端を合わせるのに使う（Task 21） */
+const annHeight = ref(0);
+/** 本文の欄に書きかけがあるか（1 行のときの ↑ を押せるか） */
+const textFilled = ref(false);
+/** 返信・引用の相手（変わったら本物の投稿欄を作り直す。相手ごとの下書きは本物の投稿欄が戻す） */
+const target = shallowRef<{ reply: Note | null; renote: Note | null }>({ reply: null, renote: null });
+const formKey = computed(() => target.value.renote ? `renote:${target.value.renote.id}` : target.value.reply ? `reply:${target.value.reply.id}` : 'note');
+/** 返信・引用の相手があるか（あれば、フォーカスが外へ出ても 1 行に戻らない） */
+const replying = computed(() => target.value.reply != null || target.value.renote != null);
+
+const timers = new Set<number>();
+
+function later(fn: () => void, ms: number) {
+	const id = window.setTimeout(() => {
+		timers.delete(id);
+		fn();
+	}, ms);
+	timers.add(id);
+}
+
+const textEl = () => composerEl.value?.querySelector<HTMLTextAreaElement>('textarea[data-cy-post-form-text]') ?? null;
+const hasText = () => !!textEl()?.value.trim();
+
+function syncText() {
+	textFilled.value = hasText();
+}
+
+function focusText() {
+	textEl()?.focus({ preventScroll: true });
+}
+
+/** ガラスの高さを、いま出している中身（上の段＋入力欄）に合わせる（なめらかに伸び縮みする） */
+function fit() {
+	const chat = chatEl.value, box = boxEl.value, pane = paneEl.value, ann = annEl.value;
+	if (!chat || !box || !pane || !ann) return;
+	const annH = annShown.value ? ann.offsetHeight : 0;
+	chat.style.setProperty('--ann-h', `${annH}px`);
+	box.style.height = `${pane.offsetHeight + annH}px`;
+	annHeight.value = annH;
+}
+
+const fitLater = () => { nextTick(fit); };
+
+/** 上の段は、出したいときで、中身があり、書いていない（1 行の）間だけ出す */
+function syncAnn() {
+	const on = props.annWanted && !expanded.value && (annEl.value?.childElementCount ?? 0) > 0;
+	if (on === annShown.value) return;
+	annShown.value = on;
+	fitLater();
+}
+
+function setExpanded(on: boolean) {
+	if (expanded.value === on) return;
+	expanded.value = on;
+	// 1 行に戻るときは、開いている確認をやめる（フォーカスは動かさない）
+	if (!on) confirm.answer(null);
+	syncText();
+	syncAnn();
+	fitLater();
+}
+
+/** 書きかけも返信の相手もなく、フォーカスが外にあれば 1 行に戻す */
+function collapseIfIdle() {
+	const pane = paneEl.value;
+	if (!pane) return;
+	const a = window.document.activeElement;
+	if (a && pane.contains(a)) return;
+	if (hasText() || replying.value) return;
+	// 本物の投稿欄が開いたポップアップ（公開範囲・絵文字など。UI V の外の共通の層）へ移ったときは、書いている途中なので戻さない
+	const root = layerEl.value?.parentElement;
+	if (a && a !== window.document.body && root && !root.contains(a)) return;
+	setExpanded(false);
+}
+
+function onFocusout() {
+	later(collapseIfIdle, 0);
+}
+
+/** 1 行のときは、欄のどこを押しても書きはじめられる（ボタンの上は除く） */
+function onPanePointerdown(ev: PointerEvent) {
+	if (expanded.value) return;
+	if (ev.target instanceof Element && ev.target.closest('button')) return;
+	later(focusText, 0);
+}
+
+/** 本物の投稿欄の Esc：フォーカスを外し、書きかけも返信の相手もなければ 1 行に戻す */
+function onEsc() {
+	const a = window.document.activeElement;
+	if (a instanceof HTMLElement && paneEl.value?.contains(a)) a.blur();
+	collapseIfIdle();
+}
+
+/** 1 行のときの ↑：広げて、本物の送るボタンを押す */
+function sendFromLine() {
+	if (!hasText()) return;
+	setExpanded(true);
+	nextTick(() => composerEl.value?.querySelector<HTMLElement>('[data-cy-open-post-form-submit]')?.click());
+}
+
+function setBarHidden(on: boolean) {
+	barHidden.value = on;
+	// 押せるようになって（inert が外れて）から移す
+	nextTick(() => (on ? showEl.value : hideEl.value)?.focus({ preventScroll: true }));
+}
+
+function onConfirmChoose(choice: LocalOnlyChoice | null) {
+	confirm.answer(choice);
+	// 板を閉じたら、連合なしのボタン（ロケット）へフォーカスを戻す
+	nextTick(() => composerEl.value?.querySelector('.ti-rocket, .ti-rocket-off')?.closest('button')?.focus({ preventScroll: true }));
+}
+
+// 本物の投稿欄は、送った投稿を notePosted で全体に知らせてから、次の小さな間合い（nextTick）で posted を出す。
+// その間だけ覚えておき、posted で受け取る（下書きの保存・予約・外のアカウントの送りには notePosted がない）
+let lastPosted: Note | null = null;
+
+function onNotePosted(note: Note) {
+	lastPosted = note;
+	later(() => {
+		if (lastPosted === note) lastPosted = null;
+	}, 0);
+}
+
+function onFormPosted() {
+	const note = lastPosted;
+	lastPosted = null;
+	const reply = target.value.reply;
+	if (replying.value) target.value = { reply: null, renote: null };
+	const a = window.document.activeElement;
+	if (a instanceof HTMLElement && paneEl.value?.contains(a)) a.blur();
+	setExpanded(false);
+	emit('posted', { note, reply });
+}
+
+/** 入力バーを広げて書きはじめる（openComposer の焚き火のページの分）。隠していたら出す */
+function openNote(o: { reply?: Note | null; renote?: Note | null } = {}) {
+	if (barHidden.value) setBarHidden(false);
+	const reply = o.reply ?? null;
+	const renote = o.renote ?? null;
+	if (target.value.reply?.id !== reply?.id || target.value.renote?.id !== renote?.id) {
+		confirm.answer(null);
+		target.value = { reply, renote };
+	}
+	setExpanded(true);
+	later(focusText, 60);
+}
+
+/** 焚き火のページにいる度合い（0〜1）。ほかのページでは入力バーを薄くして隠す */
+let lastOnFire = -1;
+
+function setOnFire(k: number) {
+	if (k === lastOnFire) return;
+	lastOnFire = k;
+	if (chatEl.value) chatEl.value.style.opacity = String(k);
+	// 見えていない入力バーに Tab で入らないように
+	inactive.value = k <= 0.6;
+	offFire.value = k < 0.5;
+}
+
+watch(() => props.annWanted, syncAnn);
+onUpdated(syncAnn);
+
+const offs: Array<() => void> = [];
+let resizeObserver: ResizeObserver | null = null;
+let annObserver: MutationObserver | null = null;
+
+onMounted(() => {
+	if (world) {
+		// お知らせのダイアログを開いている間は、景色の薄暗さの分だけ焚き火から離れたことにする（モック main.js の setOnFire(onFire * (1 - dim))）
+		offs.push(world.events.on('frame', f => setOnFire(f.onFire * (1 - f.dim))));
+	}
+	globalEvents.on('notePosted', onNotePosted);
+	offs.push(() => globalEvents.off('notePosted', onNotePosted));
+	window.addEventListener('resize', fit);
+	offs.push(() => window.removeEventListener('resize', fit));
+	// 中身の高さが変わったら（注意書き・添付・相手の投稿・上の段の帯）、ガラスの高さを合わせ直す
+	if (typeof ResizeObserver !== 'undefined') {
+		resizeObserver = new ResizeObserver(() => fit());
+		if (paneEl.value) resizeObserver.observe(paneEl.value);
+		if (annEl.value) resizeObserver.observe(annEl.value);
+	}
+	// 上の段の中身が入った・なくなった（帯の部品が自分で描き変えたときも）
+	if (typeof MutationObserver !== 'undefined' && annEl.value) {
+		annObserver = new MutationObserver(() => syncAnn());
+		annObserver.observe(annEl.value, { childList: true });
+	}
+	syncAnn();
+	fit();
+	window.requestAnimationFrame(fit);
+	// 本物の投稿欄は、下書きを次の間合いで戻す（戻った書きかけで ↑ を押せるように）
+	later(syncText, 0);
+});
+
+onBeforeUnmount(() => {
+	for (const off of offs.splice(0)) off();
+	resizeObserver?.disconnect();
+	annObserver?.disconnect();
+	for (const id of timers) window.clearTimeout(id);
+	timers.clear();
+	confirm.answer(null);
+});
+
+defineExpose({
+	openNote,
+	/** 入力バーのノートが広がっているか */
+	expanded: readonly(expanded),
+	/** 入力バーを出しているか（隠すボタンで隠していないか） */
+	barVisible: computed(() => !barHidden.value),
+	annHeight: readonly(annHeight),
+});
+</script>
+
+<style lang="scss" module>
+@use '../glass/v-glass' as g;
+
+/* 人の層（モック 52・53・94 行の #people.layer） */
+.layer { position: fixed; inset: 0; pointer-events: none; z-index: 12; }
+.layer > * { pointer-events: auto; }
+
+.glass { @include g.glass; }
+.glass-btn { @include g.glass-btn; }
+.icon-btn { @include g.icon-btn; }
+
+/* 下の入力バー（モック 96・695 行）。ガラスの外側は押せず、ガラスの中だけ押せる（1067〜1069 行） */
+.chat { position: absolute; left: 50%; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px); transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); display: grid; gap: 6px; transition: opacity .35s ease; }
+.layer > .chat { pointer-events: none; }
+.chat-box { pointer-events: auto; }
+.chat.inactive .chat-box { pointer-events: none; }
+
+/* 中身の高さに合わせて、ガラスの高さがなめらかに変わる（1070〜1072・1074 行） */
+.chat-box { position: relative; overflow: hidden; height: 48px; border-radius: 22px; transition: height .5s cubic-bezier(.2,.8,.2,1), border-radius .5s ease, opacity .45s ease, transform .5s cubic-bezier(.2,.8,.2,1); }
+.chat-pane { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 12px 10px; }
+.chat.collapsed .chat-box { border-radius: 26px; }
+/* 広げた本物の投稿欄が画面より高くなったときは、欄の中で送る（右上・左上のまわりに届かない） */
+.chat:not(.collapsed) .chat-pane { max-height: calc(100dvh - max(14px, env(safe-area-inset-bottom)) - 30px - max(16px, env(safe-area-inset-top)) - 64px); overflow-y: auto; overscroll-behavior: contain; }
+
+/* 中身の並び（1101・1102・1111・1112 行） */
+.composer { display: grid; gap: 10px; }
+.composer.compact { gap: 8px; }
+.composer > :not(:global(.pf-confirm)) { transition: opacity .25s ease, filter .25s ease; }
+.composer.confirming > :not(:global(.pf-confirm)) { opacity: .3; filter: saturate(.5); }
+
+/* 本物の投稿欄。人が書く欄はアプリの字でなく人の字で、選べるようにする（モック 48・712 行） */
+.form :is(input, textarea) { font-family: var(--font-content); -webkit-user-select: text; user-select: text; }
+
+/* 1 行のとき（1075〜1079 行）：本文の欄だけを残し、横に ↑。本物の投稿欄が送ったあとに書く高さ（style の 140px）より 1 行の高さを優先する */
+.chat.collapsed .chat-pane { padding: 6px 48px 6px 6px; }
+.chat.collapsed .composer { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.chat.collapsed .form > :not(:has(> textarea[data-cy-post-form-text])) { display: none; }
+.chat.collapsed .form > :has(> textarea[data-cy-post-form-text]) { padding: 0; }
+.chat.collapsed .form > :has(> textarea[data-cy-post-form-text]) > :not(textarea) { display: none; }
+.chat.collapsed .composer.compact .form textarea[data-cy-post-form-text] { height: 36px !important; min-height: 0; padding: 7px 14px; font-size: 14px; line-height: 22px; overflow: hidden; resize: none; background: transparent; border-color: transparent; cursor: text; }
+.chat:not(.collapsed) .composer > .pf-foot { display: none; }
+
+/* 広げたとき（1080〜1082 行）：右上の隠すボタンの分を空け、上の段と下の段はふわっと出る */
+.chat:not(.collapsed) .form > header { padding-right: 44px; }
+.chat .form > :is(header, footer) { animation: chat-grow .35s ease both; }
+@keyframes chat-grow { from { opacity: 0; } }
+
+/* 1 行のときの ↑（モック 103・104・715 行） */
+.pf-foot { display: flex; align-items: center; gap: 4px; }
+.send-btn { background: rgba(255,207,138,.22); border-color: rgba(255,207,138,.45); }
+.send-btn:disabled { opacity: .4; cursor: default; }
+
+/* 隠すボタン（1084・1085・1092 行） */
+.chat-hide { position: absolute; right: 6px; top: calc(var(--ann-h, 0px) + 6px); z-index: 1; width: 36px !important; height: 36px !important; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.12); transition: top .5s cubic-bezier(.2,.8,.2,1), right .5s cubic-bezier(.2,.8,.2,1); }
+.chat-hide :global(.ti) { font-size: 18px; }
+.chat:not(.collapsed) .chat-hide { top: 10px; right: 10px; }
+
+/* 上の段（Task 21 のお知らせの帯。1087〜1091 行） */
+.chat-ann { position: absolute; left: 0; right: 0; top: 0; height: 58px; opacity: 0; transform: translateY(6px); transition: opacity .35s ease, transform .5s cubic-bezier(.2,.8,.2,1); pointer-events: none; }
+.chat.with-ann .chat-ann { opacity: 1; transform: none; pointer-events: auto; transition-delay: .12s, 0s; }
+.chat-ann::after { content: ''; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.14) 12%, rgba(255,255,255,.14) 88%, transparent); }
+.chat-ann :global(.la-strip) { width: 100%; height: 100%; padding: 2px 16px 0 18px; border-radius: 26px 26px 0 0; }
+.chat-ann :global(.la-strip:focus-visible) { outline-offset: -4px; border-radius: 22px 22px 6px 6px; }
+
+/* 隠したあと（1093・1094・1096〜1098・1100 行） */
+.chat.bar-hidden .chat-box { opacity: 0; transform: translateY(28px); pointer-events: none; }
+.chat-show { position: absolute; left: calc(50% + min(560px, calc(100vw - 32px)) / 2 - 7px - 36px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px + 5px); width: 36px !important; height: 36px !important; border-radius: 50%; background: linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), rgba(14,18,28,.38); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); opacity: 0; transform: translateY(16px); pointer-events: none; transition: opacity .45s ease, transform .5s cubic-bezier(.2,.8,.2,1); }
+.chat-show :global(.ti) { font-size: 18px; }
+.chat-show.on { opacity: .9; transform: none; pointer-events: auto; }
+.layer.off-fire .chat-show { opacity: 0 !important; pointer-events: none !important; }
+:global(body:has(#v-chrome.idle)) .chat-show.on { opacity: 0; pointer-events: none; transition-duration: .6s; }
+
+/* まわりを隠している間・すぐ戻すとき（954・955 行） */
+:global(html.chrome-hidden) .layer > .chat,
+:global(html.chrome-hidden) .layer > .chat-show { opacity: 0 !important; pointer-events: none !important; }
+:global(html.chrome-quick) .layer > .chat,
+:global(html.chrome-quick) .layer > .chat-show { transition-duration: .25s !important; }
+
+/* 動きを減らす設定（1123・1142 行） */
+@media (prefers-reduced-motion: reduce) {
+	.composer > :not(:global(.pf-confirm)) { transition: none; }
+	.chat-box, .chat-hide, .chat-show { transition-duration: .01s !important; }
+	.chat .form > :is(header, footer) { animation: none; }
+}
+</style>

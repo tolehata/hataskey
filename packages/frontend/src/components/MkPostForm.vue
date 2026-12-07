@@ -182,7 +182,7 @@ import MkUploaderItems from './MkUploaderItems.vue';
 import { createPostFormRecipients } from './post-form-recipients.js';
 import { createVisibilityCopySession, isPostFormShown, isVisibilityCopyRequest } from '@/utility/note-visibility-copy.js';
 import type { ShallowRef } from 'vue';
-import type { PostFormProps } from '@/types/post-form.js';
+import type { PostFormLocalOnlyConfirm, PostFormProps } from '@/types/post-form.js';
 import type { MenuItem } from '@/types/menu.js';
 import type { PollEditorModelValue } from '@/components/MkPollEditor.vue';
 import type { UploaderItem } from '@/composables/use-uploader.js';
@@ -249,6 +249,8 @@ const props = withDefaults(defineProps<PostFormProps & {
 	mock?: boolean;
 	// 旗鯖fork(2026-11-26): タイムラインの固定投稿欄が「公開範囲のコピー」を受け取る（表示中のときだけ）
 	acceptVisibilityCopy?: boolean;
+	// 旗鯖fork(2026-12-07 UI V): 連合なしにする前の確認を、埋め込んだ側が自分の見た目で聞く口（なければ今までどおりのダイアログ）
+	confirmLocalOnly?: PostFormLocalOnlyConfirm;
 }>(), {
 	initialVisibleUsers: () => [],
 	autofocus: true,
@@ -776,7 +778,7 @@ async function toggleLocalOnly() {
 	const neverShowInfo = miLocalStorage.getItem('neverShowLocalOnlyInfo');
 
 	if (!localOnly.value && neverShowInfo !== 'true') {
-		const confirm = await os.actions({
+		const confirm = props.confirmLocalOnly ? await props.confirmLocalOnly() : await os.actions({
 			type: 'question',
 			title: i18n.ts.disableFederationConfirm,
 			text: i18n.ts.disableFederationConfirmWarn,
@@ -1896,7 +1898,6 @@ function toggleScheduledNoteDelete() {
 function cancelScheduleDelete() {
 	scheduledNoteDelete.value = null;
 }
-
 
 function toggleDeliveryTargets() {
 	if (deliveryTargets.value) {

@@ -19553,6 +19553,38 @@ export interface Locale extends ILocale {
                  */
                 "unmuted": ParameterizedString<"name">;
             };
+            "inputBar": {
+                /**
+                 * 入力バーを隠して景色を見る
+                 */
+                "hide": string;
+                /**
+                 * 入力バーを出す
+                 */
+                "show": string;
+            };
+            "postForm": {
+                /**
+                 * ノートする
+                 */
+                "send": string;
+                /**
+                 * ノートしました
+                 */
+                "posted": string;
+                /**
+                 * {name} さんに返信しました
+                 */
+                "replied": ParameterizedString<"name">;
+                /**
+                 * やめる
+                 */
+                "confirmCancel": string;
+                /**
+                 * 連合なしにする（今後表示しない）
+                 */
+                "confirmNeverShow": string;
+            };
         };
         "_hatady": {
             "_media": {

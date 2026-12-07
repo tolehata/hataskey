@@ -1,0 +1,122 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// 投稿欄のつなぎ（data/composer.ts。モック main.js 954〜970 行の postNote・openPost）。
+// openComposer は焚き火のページでは下の入力バーを広げ、送ったあとは返信でなく 1F なら自分のカプセルを上げて知らせる。
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { ref } from 'vue';
+import { createEmitter } from '../world-events.js';
+import { createVActions, registerActions } from '../inject.js';
+import { useComposer } from './composer.js';
+import type * as Misskey from 'cherrypick-js';
+import type { VActions } from '../inject.js';
+import type { VEmitter, VFloor, VFrame, VWorldEvents } from '../world-types.js';
+
+type Note = Misskey.entities.Note;
+const user = (name: string | null, username = 'alice') => ({ id: 'u1', username, host: null, name, avatarUrl: null }) as unknown as Misskey.entities.UserLite;
+const makeNote = (id: string, o: Partial<Note> = {}): Note => ({
+	id, createdAt: new Date().toISOString(), userId: 'me', user: user('わたし', 'me'), text: `text of ${id}`, cw: null, visibility: 'public', localOnly: false,
+	replyId: null, renoteId: null, reply: null, renote: null, files: [], fileIds: [], reactions: {}, ...o,
+}) as unknown as Note;
+const frameOf = (onFire: number, dim = 0): VFrame => ({ dt: 16, floor: 1, onFire, dim, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null });
+
+let world: { events: VEmitter<VWorldEvents>; emitCapsule: ReturnType<typeof vi.fn> };
+let actions: VActions;
+const toast = vi.fn();
+const openNote = vi.fn();
+const floor = ref<VFloor>(1);
+let bar: { openNote: typeof openNote } | null;
+let composer: ReturnType<typeof useComposer>;
+
+beforeEach(() => {
+	world = { events: createEmitter<VWorldEvents>(), emitCapsule: vi.fn() };
+	actions = createVActions({ goToPage: () => true });
+	toast.mockReset();
+	openNote.mockReset();
+	registerActions(actions, { toast });
+	floor.value = 1;
+	bar = { openNote };
+	composer = useComposer({ world: world as never, actions, floor, inputBar: () => bar });
+});
+
+describe('openComposer（焚き火のページの分）', () => {
+	test('焚き火のページ（いる度合いが半分より上）では、下の入力バーを広げる。返信・引用の相手も渡す', () => {
+		const r = makeNote('r1');
+		actions.openComposer({ reply: r });
+		expect(openNote).toHaveBeenLastCalledWith({ reply: r, renote: null });
+		const q = makeNote('q1');
+		actions.openComposer({ renote: q });
+		expect(openNote).toHaveBeenLastCalledWith({ reply: null, renote: q });
+		actions.openComposer();
+		expect(openNote).toHaveBeenLastCalledWith({ reply: null, renote: null });
+		expect(openNote).toHaveBeenCalledTimes(3);
+	});
+
+	test('ほかのページ（0.5 以下）では何もしない（浮かぶ投稿欄は Task 23b）。景色のコマの onFire で決める', () => {
+		world.events.emit('frame', frameOf(0.5));
+		actions.openComposer();
+		expect(openNote).not.toHaveBeenCalled();
+		world.events.emit('frame', frameOf(0.51));
+		actions.openComposer();
+		expect(openNote).toHaveBeenCalledOnce();
+		// 薄暗さ（お知らせのダイアログ）は見ない（モックの onFireNow と同じ）
+		world.events.emit('frame', frameOf(1, 0.9));
+		actions.openComposer();
+		expect(openNote).toHaveBeenCalledTimes(2);
+	});
+
+	test('入力バーがない（ログインしていない・まだ描いていない）ときは何もしない。dispose で中身を外す', () => {
+		bar = null;
+		expect(() => actions.openComposer()).not.toThrow();
+		bar = { openNote };
+		composer.dispose();
+		actions.openComposer();
+		expect(openNote).not.toHaveBeenCalled();
+	});
+});
+
+describe('送ったあと（自分のカプセルと知らせ）', () => {
+	test('返信でなく 1F なら、自分の投稿を mine のカプセルにして上げ、「ノートしました」', () => {
+		composer.onPosted({ note: makeNote('n1', { text: '  こんばんは  ' }), reply: null });
+		expect(world.emitCapsule).toHaveBeenCalledExactlyOnceWith({ id: 'n1', text: 'こんばんは', mine: true, greeting: null });
+		expect(toast).toHaveBeenCalledExactlyOnceWith('ノートしました');
+	});
+
+	test('カプセルの字は、ほかの人のカプセルと同じく注意書きがあれば注意書きだけ。挨拶も見る', () => {
+		composer.onPosted({ note: makeNote('n1', { cw: 'ネタバレ', text: '犯人は' }), reply: null });
+		expect(world.emitCapsule).toHaveBeenLastCalledWith({ id: 'n1', text: 'ネタバレ', mine: true, greeting: null });
+		composer.onPosted({ note: makeNote('n2', { text: 'みんなおやすみ' }), reply: null });
+		expect(world.emitCapsule).toHaveBeenLastCalledWith({ id: 'n2', text: 'みんなおやすみ', mine: true, greeting: 'night' });
+	});
+
+	test('見せる字がない投稿（ファイルだけ）はカプセルにしない。知らせは出す', () => {
+		composer.onPosted({ note: makeNote('n1', { text: null, cw: null }), reply: null });
+		expect(world.emitCapsule).not.toHaveBeenCalled();
+		expect(toast).toHaveBeenCalledExactlyOnceWith('ノートしました');
+	});
+
+	test('返信はカプセルにせず、「{name} さんに返信しました」（名前がなければユーザー名）', () => {
+		const reply = makeNote('r1', { user: user('Alice') });
+		composer.onPosted({ note: makeNote('n1', { replyId: 'r1' }), reply });
+		expect(world.emitCapsule).not.toHaveBeenCalled();
+		expect(toast).toHaveBeenLastCalledWith('Alice さんに返信しました');
+		composer.onPosted({ note: makeNote('n2', { replyId: 'r2' }), reply: makeNote('r2', { user: user(null, 'bob') }) });
+		expect(toast).toHaveBeenLastCalledWith('bob さんに返信しました');
+	});
+
+	test('2F の書斎ではカプセルを上げない（知らせは出す）', () => {
+		floor.value = 2;
+		composer.onPosted({ note: makeNote('n1'), reply: null });
+		expect(world.emitCapsule).not.toHaveBeenCalled();
+		expect(toast).toHaveBeenCalledExactlyOnceWith('ノートしました');
+	});
+
+	test('投稿がない送り（下書き・予約・外のアカウント）は本物の投稿欄が自分で知らせるので、何もしない', () => {
+		composer.onPosted({ note: null, reply: null });
+		composer.onPosted({ note: null, reply: makeNote('r1') });
+		expect(world.emitCapsule).not.toHaveBeenCalled();
+		expect(toast).not.toHaveBeenCalled();
+	});
+});

@@ -5054,6 +5054,15 @@ _hata:
       report: "Report"
       muted: "Muted {name}"
       unmuted: "Unmuted {name}"
+    inputBar:
+      hide: "Hide the input bar to see the view"
+      show: "Show the input bar"
+    postForm:
+      send: "Note"
+      posted: "Noted"
+      replied: "Replied to {name}"
+      confirmCancel: "Cancel"
+      confirmNeverShow: "Disable (don't show again)"
   _hatady:
     _media:
       collection: "Collection"

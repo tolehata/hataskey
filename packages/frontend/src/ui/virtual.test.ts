@@ -57,6 +57,7 @@ const mocks = vi.hoisted(() => ({
 	api: vi.fn(),
 	loadAvatar: vi.fn(),
 	loadMascotArt: vi.fn(),
+	postForms: [] as Array<{ props: { reply: unknown; renote: unknown }; emit: (ev: 'posted' | 'esc') => void }>,
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -124,6 +125,19 @@ vi.mock('./virtual/scene/presence.js', () => ({ drawAvatar: (_p: unknown, _size:
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
 vi.mock('@/components/MkUISetup.vue', () => ({ default: { name: 'MkUISetupStub', render: () => null } }));
+// 下の入力バーの中の本物の投稿欄の代わり（受け取った相手を控え、posted を出せる）
+vi.mock('@/components/MkPostForm.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { default: defineComponent({
+		name: 'MkPostForm',
+		props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: Boolean, confirmLocalOnly: { type: Function, default: undefined } },
+		emits: ['posted', 'esc', 'cancel'],
+		setup(props, { emit }) {
+			mocks.postForms.push({ props, emit: (ev: 'posted' | 'esc') => emit(ev) });
+			return () => h('div', { 'data-htk-weather-postform': '' }, [h('header'), h('div', [h('textarea', { 'data-cy-post-form-text': '' })]), h('footer')]);
+		},
+	}) };
+});
 vi.mock('@@/js/config.js', async importOriginal => ({ ...await importOriginal<typeof import('@@/js/config.js')>(), instanceName: 'Test instance' }));
 vi.mock('@/router.js', async () => {
 	const { ref } = await import('vue');
@@ -186,6 +200,7 @@ beforeEach(() => {
 	mocks.api.mockReset().mockResolvedValue([]);
 	mocks.loadAvatar.mockReset().mockResolvedValue(null);
 	mocks.loadMascotArt.mockReset().mockResolvedValue(null);
+	mocks.postForms.length = 0;
 	invalidateMutedUsers();
 	window.localStorage.clear();
 });
@@ -1232,8 +1247,8 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保存）', () => {
 	const html = () => window.document.documentElement;
 	const live = () => host.querySelector<HTMLElement>('#floor-live')!;
-	// モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome'] のうち今ある層（#people は Task 23）
-	const layerIds = ['v-css3d', 'v-capsules', 'v-chrome', 'v-cards'];
+	// モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome']
+	const layerIds = ['v-css3d', 'v-capsules', 'v-people', 'v-chrome', 'v-cards'];
 	const inert = (id: string) => window.document.getElementById(id)!.hasAttribute('inert');
 	const floorBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome button.lc-floor')!;
 	const sideBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome button.lc-side')!;
@@ -1467,9 +1482,67 @@ describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保�
 
 	test('扉の間のモックの規則：景色に貼り付いた層は扉の奥に隠れ、2F では投稿のカプセルを立てない', () => {
 		const source = readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
-		expect(source).toContain('html.in-elevator :is(#v-css3d, #v-capsules, #v-cards)');
+		expect(source).toContain('html.in-elevator :is(#v-css3d, #v-capsules, #v-people, #v-cards)');
 		expect(source).toContain('html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip)');
 		expect(source).toContain('html.floor-2 #v-capsules { display: none; }');
+	});
+});
+
+describe('下の入力バー（VInputBar と投稿欄のつなぎ）', () => {
+	const people = () => host.querySelector<HTMLElement>('#v-people');
+	const postForm = () => mocks.postForms.at(-1)!;
+	const fireFrame = (world: FakeWorld, onFire: number) => world.events.emit('frame', { dt: 16, floor: 1, onFire, dim: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 } } as VFrame);
+	const note = (id: string, o: Record<string, unknown> = {}) => ({ id, userId: 'me', user: user('me'), text: `text of ${id}`, cw: null, replyId: null, renoteId: null, ...o }) as unknown as Misskey.entities.Note;
+
+	test('人の層（#v-people）は投稿のカプセルの層と右上・左上の層のあいだにあり、中に 1 行の入力バーと本物の投稿欄がある', () => {
+		mount();
+		const ids = [...host.firstElementChild!.children].map(e => e.id).filter(id => ['v-capsules', 'v-people', 'v-chrome'].includes(id));
+		expect(ids).toEqual(['v-capsules', 'v-people', 'v-chrome']);
+		expect(people()!.querySelector('.chat.collapsed [data-htk-weather-postform]')).not.toBeNull();
+		expect(mocks.postForms).toHaveLength(1);
+	});
+
+	test('起動中は人の層も隠す（html[data-v-ui].booting の規則に #v-people）', () => {
+		const source = readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
+		const rule = source.match(/html\[data-v-ui\]\.booting :is\(([^)]*)\) \{\s*opacity: 0 !important;\s*pointer-events: none !important;\s*\}/);
+		expect(rule).not.toBeNull();
+		expect(rule![1].split(',').map(x => x.trim())).toContain('#v-people');
+	});
+
+	test('焚き火のページで openComposer({ reply }) を呼ぶと、入力バーを返信で広げる。ほかのページでは何もしない', async () => {
+		const world = mount();
+		const actions = mocks.injected!.actions as VActions;
+		fireFrame(world, 0.2);
+		actions.openComposer({ reply: note('r0') });
+		await nextTick();
+		expect(postForm().props.reply).toBeNull();
+		expect(people()!.querySelector('.chat')!.classList.contains('collapsed')).toBe(true);
+
+		fireFrame(world, 1);
+		const r = note('r1');
+		actions.openComposer({ reply: r });
+		await nextTick();
+		await nextTick();
+		expect(postForm().props.reply).toBe(r);
+		expect(people()!.querySelector('.chat')!.classList.contains('collapsed')).toBe(false);
+	});
+
+	test('送ったら、返信でない 1F の投稿は自分のカプセル（mine）にして上げ、「ノートしました」と知らせる', async () => {
+		const world = mount();
+		const { globalEvents } = await import('@/events.js');
+		globalEvents.emit('notePosted', note('n1', { text: 'こんばんは' }));
+		postForm().emit('posted');
+		await nextTick();
+		expect(world.emitCapsule).toHaveBeenCalledExactlyOnceWith({ id: 'n1', text: 'こんばんは', mine: true, greeting: null });
+		await nextTick();
+		expect(host.querySelector('#v-toast .toast')!.textContent).toBe('ノートしました');
+	});
+
+	test('ログインしていなければ入力バーを出さない', () => {
+		mocks.me = null;
+		mount();
+		expect(people()).toBeNull();
+		expect(mocks.postForms).toHaveLength(0);
 	});
 });
 
@@ -1954,11 +2027,11 @@ describe('カードの層（VCardsLayer。投稿のカード・プロフィー�
 			mount();
 			expect(html.classList.contains('hataGlassUi')).toBe(false);
 			html.classList.add('hataGlassUi');
-			await new Promise<void>(r => setTimeout(r, 0));
+			await new Promise<void>(r => window.setTimeout(r, 0));
 			expect(html.classList.contains('hataGlassUi')).toBe(false);
 			unmount();
 			html.classList.add('hataGlassUi');
-			await new Promise<void>(r => setTimeout(r, 0));
+			await new Promise<void>(r => window.setTimeout(r, 0));
 			expect(html.classList.contains('hataGlassUi')).toBe(true);
 		} finally {
 			html.classList.remove('hataGlassUi');
