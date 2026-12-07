@@ -19,20 +19,54 @@ import { globalEvents } from '@/events.js';
 type Note = Misskey.entities.Note;
 type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; autofocus: boolean; confirmLocalOnly?: () => Promise<unknown>; suppressPostedToast: boolean };
 /** posted には、本物と同じく作った投稿を載せられる（下書きの保存などでは載らない） */
-type FormEntry = { props: FormProps; emit: (ev: 'posted' | 'esc', note?: Note | null) => void; alive: boolean };
+type FormEntry = {
+	props: FormProps;
+	emit: (ev: 'posted' | 'esc', note?: Note | null) => void;
+	alive: boolean;
+	/** 本物と同じ送りの待ち（数え）。外すと本物の onUnmounted が dispose して送りを取り消す */
+	delay: { cancel(): void };
+	dispose: ReturnType<typeof vi.fn>;
+	/** 本物の post() の流れ：数えてから送り、送れたら posted に載せる（送れたら true） */
+	send: (note: Note, seconds?: number) => Promise<boolean>;
+};
 
 const form = vi.hoisted(() => ({ entries: [] as FormEntry[], submits: 0 }));
 vi.mock('@/components/MkPostForm.vue', async () => {
-	const { defineComponent, h: el, onUnmounted } = await import('vue');
+	const { computed: cmp, defineComponent, h: el, onUnmounted, ref: r } = await import('vue');
+	const { createPostSendDelayController } = await import('@/utility/post-send-delay.js');
 	return {
 		default: defineComponent({
 			name: 'MkPostForm',
 			props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: { type: Boolean, default: true }, confirmLocalOnly: { type: Function, default: undefined }, suppressPostedToast: Boolean },
 			emits: ['posted', 'esc', 'cancel'],
-			setup(props, { emit }) {
-				const entry = { props: props as unknown as FormProps, emit: (ev: 'posted' | 'esc', note?: Note | null) => (note === undefined ? emit(ev) : emit(ev, note)), alive: true };
+			setup(props, { emit, expose }) {
+				const posting = r(false);
+				const counting = r(false);
+				const delay = createPostSendDelayController();
+				const dispose = vi.fn(() => delay.dispose());
+				const emitIt = (ev: 'posted' | 'esc', note?: Note | null) => (note === undefined ? emit(ev) : emit(ev, note));
+				const entry: FormEntry = {
+					props: props as unknown as FormProps, emit: emitIt, alive: true, delay, dispose,
+					async send(note, seconds = 5) {
+						counting.value = true;
+						const shouldSend = await delay.begin(seconds);
+						counting.value = false;
+						if (!shouldSend) return false;
+						posting.value = true;
+						await Promise.resolve();
+						// 本物と同じく、posted を出してから posting を下ろす
+						emitIt('posted', note);
+						posting.value = false;
+						return true;
+					},
+				};
 				form.entries.push(entry);
-				onUnmounted(() => { entry.alive = false; });
+				// 本物の口（defineExpose の busy）
+				expose({ busy: cmp(() => posting.value || counting.value || delay.active.value) });
+				onUnmounted(() => {
+					entry.alive = false;
+					dispose();
+				});
 				return () => el('div', { 'data-htk-weather-postform': '' }, [
 					el('header', [
 						el('button', { type: 'button', class: 'rocket' }, [el('span', [el('i', { class: 'ti ti-rocket' })])]),
@@ -503,6 +537,59 @@ describe('openNote（openComposer の焚き火のページの分）', () => {
 		expect(collapsed()).toBe(true);
 	});
 
+	test('送っている途中（送りの待ち）にほかの相手で開いても、送り終わるまで本物の投稿欄を作り直さない（作り直すと送りが取り消される）。送れたら新しい相手で作り直す', async () => {
+		mount();
+		await settle();
+		textEl().focus();
+		await flush();
+		const sending = current();
+		const n = makeNote('n1');
+		const sent = sending.send(n, 5);
+		await flush();
+		const r = makeNote('r1');
+		bar.value!.openNote({ reply: r });
+		await flush();
+		vi.advanceTimersByTime(1000);
+		await flush();
+		// 送っている投稿欄はそのまま（相手も変えない）
+		expect(sending.alive).toBe(true);
+		expect(sending.dispose).not.toHaveBeenCalled();
+		expect(current()).toBe(sending);
+		expect(sending.props.reply).toBeNull();
+		vi.advanceTimersByTime(4000);
+		await flush();
+		await expect(sent).resolves.toBe(true);
+		// 送ったのはふつうのノート（返信の相手は、送った投稿欄の相手）
+		expect(posted).toEqual([{ note: n, reply: null }]);
+		vi.advanceTimersByTime(200);
+		await flush();
+		expect(sending.alive).toBe(false);
+		// 選んでいた返信の相手で書きはじめる（送れたことで相手を外したり、1 行に戻したりしない）
+		expect(current().props.reply).toBe(r);
+		expect(collapsed()).toBe(false);
+	});
+
+	test('送りの待ちを本物の取り消しで止めたら、選んでいた相手で作り直す（送らない）', async () => {
+		mount();
+		await settle();
+		const sending = current();
+		const sent = sending.send(makeNote('n1'), 10);
+		await flush();
+		const q = makeNote('q1');
+		bar.value!.openNote({ renote: q });
+		await flush();
+		vi.advanceTimersByTime(500);
+		await flush();
+		expect(sending.alive).toBe(true);
+		sending.delay.cancel();
+		await expect(sent).resolves.toBe(false);
+		vi.advanceTimersByTime(200);
+		await flush();
+		expect(sending.alive).toBe(false);
+		expect(current().props.renote).toBe(q);
+		expect(posted).toHaveLength(0);
+	});
+
 	test('引用の相手も渡せる。相手なしで呼ぶと、ふつうのノートで広げる', async () => {
 		mount();
 		await flush();
@@ -552,6 +639,30 @@ describe('本物の下書きの読み直し（ほかのページの浮かぶ投�
 		await flush();
 		expect(replying.alive).toBe(false);
 		expect(current().props.reply!.id).toBe('r1');
+	});
+
+	test('送っている途中（送りの待ち）は作り直さない。送り終わってから読み直す', async () => {
+		mount();
+		await settle();
+		const sending = current();
+		const n = makeNote('n1');
+		const sent = sending.send(n, 5);
+		await flush();
+		bar.value!.reloadDraft({});
+		await flush();
+		await settle();
+		vi.advanceTimersByTime(1000);
+		await flush();
+		expect(sending.alive).toBe(true);
+		expect(sending.dispose).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(4000);
+		await flush();
+		await expect(sent).resolves.toBe(true);
+		expect(posted).toEqual([{ note: n, reply: null }]);
+		vi.advanceTimersByTime(200);
+		await flush();
+		expect(sending.alive).toBe(false);
+		expect(current()).not.toBe(sending);
 	});
 
 	test('読み直すときは、開いていた連合なしの確認をやめたことにする', async () => {

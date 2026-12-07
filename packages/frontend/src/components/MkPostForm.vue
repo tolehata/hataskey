@@ -371,6 +371,12 @@ const uploader = useUploader({
 	multiple: true,
 });
 
+// 旗鯖fork(2026-12-07 UI V): 送っている途中か（添付の上げ・送りの待ち（数え）・送信・送れた印のどれかの間）。defineExpose で埋め込んだ側に見せる。
+// 埋め込んだ側は、この間は投稿欄を外さない・作り直さない（外すと下の onUnmounted が送りの待ちを取り消し、上げ中の添付を止める）。
+// 数えの間は posting がまだ立たず本文の欄も押せるので、本文の欄では見分けられない。数えの終わりは submitMotionState でも見る
+// （postDelay.active が下りてから、post() の同じ続きで posting が立つまでの間も途切れないように）
+const busy = computed(() => posting.value || posted.value || postDelay.active.value || submitMotionState.value === 'countdown' || uploader.uploading.value);
+
 onUnmounted(() => {
 	releaseVisibilityCopyInterceptor?.();
 	releaseVisibilityCopyInterceptor = null;
@@ -2041,6 +2047,7 @@ defineExpose({
 	clear,
 	abortUploader: () => uploader.abortAll(),
 	canClose,
+	busy,
 });
 </script>
 

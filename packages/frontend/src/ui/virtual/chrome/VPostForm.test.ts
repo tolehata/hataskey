@@ -20,26 +20,64 @@ import VPostForm from './VPostForm.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
 import type { VEmitter, VWorldEvents } from '../world-types.js';
+import type { PostSendDelayController } from '@/utility/post-send-delay.js';
 
 type Note = Misskey.entities.Note;
 type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; autofocus: boolean; confirmLocalOnly?: () => Promise<unknown>; suppressPostedToast: boolean };
-type FormEntry = { props: FormProps; attrs: Record<string, unknown>; emit: (ev: 'posted' | 'esc', note?: Note | null) => void; alive: boolean };
+type FormEntry = {
+	props: FormProps;
+	attrs: Record<string, unknown>;
+	emit: (ev: 'posted' | 'esc', note?: Note | null) => void;
+	alive: boolean;
+	/** 本物と同じ：送信と送れた印の間は立つ（本文の欄を押せなくする） */
+	posting: Ref<boolean>;
+	/** 本物と同じ送りの待ち（数え）。外すと本物の onUnmounted が dispose して送りを取り消す */
+	delay: PostSendDelayController;
+	dispose: ReturnType<typeof vi.fn>;
+	/** 本物の post() の流れ：数えてから送り、送れたら posted に載せる。取り消されたら送らない（送れたら true） */
+	send: (note: Note, seconds?: number) => Promise<boolean>;
+};
 
 const form = vi.hoisted(() => ({ entries: [] as FormEntry[] }));
 vi.mock('@/components/MkPostForm.vue', async () => {
-	const { defineComponent, h: el, onUnmounted } = await import('vue');
+	const { computed: cmp, defineComponent, h: el, onUnmounted, ref: r } = await import('vue');
+	const { createPostSendDelayController } = await import('@/utility/post-send-delay.js');
 	return {
 		default: defineComponent({
 			name: 'MkPostForm',
 			props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: { type: Boolean, default: true }, confirmLocalOnly: { type: Function, default: undefined }, suppressPostedToast: Boolean },
 			emits: ['posted', 'esc', 'cancel'],
-			setup(props, { emit, attrs }) {
-				const entry: FormEntry = { props: props as unknown as FormProps, attrs, emit: (ev, note) => (note === undefined ? emit(ev) : emit(ev, note)), alive: true };
+			setup(props, { emit, attrs, expose }) {
+				const posting = r(false);
+				const counting = r(false);
+				const delay = createPostSendDelayController();
+				const realDispose = delay.dispose;
+				const dispose = vi.fn(() => realDispose());
+				const emitIt = (ev: 'posted' | 'esc', note?: Note | null) => (note === undefined ? emit(ev) : emit(ev, note));
+				const entry: FormEntry = {
+					props: props as unknown as FormProps, attrs, emit: emitIt, alive: true, posting, delay: { ...delay, dispose }, dispose,
+					async send(note, seconds = 5) {
+						counting.value = true;
+						const shouldSend = await delay.begin(seconds);
+						counting.value = false;
+						if (!shouldSend) return false;
+						posting.value = true;
+						await Promise.resolve();
+						emitIt('posted', note);
+						posting.value = false;
+						return true;
+					},
+				};
 				form.entries.push(entry);
-				onUnmounted(() => { entry.alive = false; });
+				// 本物の口（defineExpose の busy）：添付の上げ・送りの待ち・送信・送れた印の間
+				expose({ busy: cmp(() => posting.value || counting.value || delay.active.value) });
+				onUnmounted(() => {
+					entry.alive = false;
+					dispose();
+				});
 				return () => el('div', { 'data-htk-weather-postform': '' }, [
 					el('header', [el('button', { type: 'button', class: 'rocket' }, [el('span', [el('i', { class: 'ti ti-rocket' })])])]),
-					el('div', { class: 'text-outer' }, [el('textarea', { 'data-cy-post-form-text': '' })]),
+					el('div', { class: 'text-outer' }, [el('textarea', { 'data-cy-post-form-text': '', disabled: posting.value })]),
 					el('footer'),
 				]);
 			},
@@ -293,20 +331,101 @@ describe('送ったあと', () => {
 		await flush();
 		const f = live();
 		const entry = current();
-		// 本物の投稿欄は、送っている間（と送れた印を出している間）本文の欄を押せなくする
-		textOf(f).disabled = true;
+		// 本物の投稿欄が送っている（busy）
+		entry.posting.value = true;
+		await flush();
 		world.events.emit('pageLeave', { uid: 'p1' });
 		await advance(260 * 3);
 		expect(forms()).toEqual([f]);
 		expect(entry.alive).toBe(true);
 		expect(closed).toHaveLength(0);
 		const n = makeNote('n1');
-		textOf(f).disabled = false;
 		entry.emit('posted', n);
+		entry.posting.value = false;
 		await flush();
 		expect(posted).toEqual([{ note: n, reply: null }]);
 		await advance(260);
 		expect(forms()).toHaveLength(0);
+		expect(closed).toHaveLength(1);
+	});
+});
+
+describe('送りの待ち（数え）の間に閉じる', () => {
+	test('数えの間に × で閉じても、投稿は取り消されない。投稿欄は消える動きのあと見えないまま残り、数え終わって送れたら posted を出して外れる', async () => {
+		mount();
+		pf.value!.open();
+		await advance(50);
+		const f = live();
+		const entry = current();
+		const n = makeNote('n1');
+		const sent = entry.send(n, 5);
+		await flush();
+		// 数えの間は、まだ送っていない（本物の本文の欄も押せる）
+		expect(textOf(f).disabled).toBe(false);
+		closeBtnOf(f).click();
+		await flush();
+		expect(f.classList.contains('closing')).toBe(true);
+		expect(f.inert).toBe(true);
+		expect(pf.value!.isOpen).toBe(false);
+		await advance(260 * 4);
+		// 幕は外れる（景色を触れる）。投稿欄は外さない（外すと本物の onUnmounted が送りの待ちを取り消す）
+		expect(backs()).toHaveLength(0);
+		expect(forms()).toEqual([f]);
+		expect(entry.alive).toBe(true);
+		expect(entry.dispose).not.toHaveBeenCalled();
+		expect(closed).toHaveLength(0);
+		expect(posted).toHaveLength(0);
+		// 数え終わって送る
+		await advance(5000);
+		await expect(sent).resolves.toBe(true);
+		expect(posted).toEqual([{ note: n, reply: null }]);
+		await advance(260);
+		expect(forms()).toHaveLength(0);
+		expect(closed).toEqual([{ reply: null, renote: null }]);
+	});
+
+	test('幕・Esc・ページを移る・扉でも同じ（数えの間は外さない）', async () => {
+		for (const how of ['back', 'esc', 'pageLeave', 'rideStarted'] as const) {
+			mount();
+			pf.value!.open({ reply: makeNote('r1') });
+			await advance(50);
+			const entry = current();
+			const n = makeNote(`n-${how}`, { replyId: 'r1' });
+			const sent = entry.send(n, 3);
+			await flush();
+			if (how === 'back') backs()[0].click();
+			else if (how === 'esc') entry.emit('esc');
+			else if (how === 'pageLeave') world.events.emit('pageLeave', { uid: 'p1' });
+			else world.events.emit('rideStarted', { to: 2, boot: false });
+			await advance(260 * 4);
+			expect(entry.alive).toBe(true);
+			expect(entry.dispose).not.toHaveBeenCalled();
+			await advance(3000);
+			await expect(sent).resolves.toBe(true);
+			expect(posted.at(-1)!.note).toBe(n);
+			await advance(260);
+			expect(entry.alive).toBe(false);
+			app?.unmount();
+			app = undefined;
+			root.remove();
+		}
+	});
+
+	test('数えを本物の取り消しで止めたら（送らない）、そこで外れる。知らせは出ない', async () => {
+		mount();
+		pf.value!.open();
+		await advance(50);
+		const entry = current();
+		const sent = entry.send(makeNote('n1'), 10);
+		await flush();
+		world.events.emit('pageLeave', { uid: 'p1' });
+		await advance(260 * 2);
+		expect(entry.alive).toBe(true);
+		entry.delay.cancel();
+		await expect(sent).resolves.toBe(false);
+		await advance(260);
+		expect(entry.alive).toBe(false);
+		expect(posted).toHaveLength(0);
 		expect(closed).toHaveLength(1);
 	});
 });

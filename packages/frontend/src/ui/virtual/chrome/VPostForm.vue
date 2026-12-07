@@ -12,7 +12,9 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
   （連合なしの確認の板が上に開いても、× は頭の段と一緒に動く）。
 - ×・幕・Esc（本文・注意書きで打った Esc）で閉じる。ページを移った（pageLeave）・扉が閉まり始めた（rideStarted）ときも閉じる（モック main.js の closePopups）。
   閉じると closing（消える動き）の 260ms のあとに外す。押している指の下のものは、指が離れるまで外さない（モック ui/remove-later.js）。
-  送っている途中の本物の投稿欄は、送り終わるまで外さない（外すと、送ったあとの知らせが届かない）。
+  送っている途中（本物の投稿欄の busy：添付の上げ・送りの待ち・送信・送れた印）の本物の投稿欄は、送り終わるか送りの待ちが取り消されるまで外さない
+  （外すと本物の投稿欄が送りの待ちを取り消し、投稿が黙って消える。送れても知らせが届かない）。閉じたときの見た目はいつもと同じで、
+  消える動きのあと見えないまま（inert で）残り、送れたら posted で知らせてから外れる（閉じるのは「送るのをやめる」ではない。やめるのは本物の取り消し）。
 - 書きかけは本物の投稿欄の下書き（相手ごと）に任せる（閉じても残り、同じ相手で開くと戻り、送れたら消える）。投稿欄を外したら closed で相手を知らせ、
   同じ下書きを持つ入力バーに読み直させる（data/composer.ts）。
 - 開いている間にもう一度開く（openComposer・＋）と、前の投稿欄は閉じて新しく作る（モックの postForm?.close()）。
@@ -38,6 +40,7 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 			<VLocalOnlyConfirm v-if="confirming(f)" @choose="choice => confirm.choose(choice, () => formEls.get(f.key))"/>
 			<div :class="c('pf-main')" :inert="confirming(f)">
 				<MkPostForm
+					:ref="el => setForm(f.key, el)"
 					:class="[$style.form, glassSkinClass]"
 					:style="formVars"
 					:reply="f.reply"
@@ -103,10 +106,17 @@ let seq = 0;
 
 const backEls = new Map<number, HTMLElement>();
 const formEls = new Map<number, HTMLElement>();
+/** 本物の投稿欄の口（defineExpose の busy） */
+const postForms = new Map<number, { busy?: boolean }>();
 
 function setEl(map: Map<number, HTMLElement>, key: number, el: Element | ComponentPublicInstance | null) {
 	if (el instanceof HTMLElement) map.set(key, el);
 	else map.delete(key);
+}
+
+function setForm(key: number, el: Element | ComponentPublicInstance | null) {
+	if (el != null && !(el instanceof Element)) postForms.set(key, el as { busy?: boolean });
+	else postForms.delete(key);
 }
 
 const timers = new Set<number>();
@@ -127,8 +137,11 @@ function patch(key: number, p: Partial<Form>) {
 }
 
 const textOf = (key: number) => formEls.get(key)?.querySelector<HTMLTextAreaElement>('textarea[data-cy-post-form-text]') ?? null;
-/** 本物の投稿欄が送っている途中か（本物は、送っている間と送れた印を出している間、本文の欄を押せなくする） */
-const sending = (key: number) => textOf(key)?.disabled === true;
+/**
+ * 本物の投稿欄が送っている途中か（本物の口 busy。送りの待ちの間は本文の欄を押せるので、本文の欄では見分けられない）。
+ * watch で追わず、消える動きのタイマーの中で見る（添付を上げ終えてから送りの待ちに入るまでのような、同じ処理の続きの一瞬を拾わない）
+ */
+const sending = (key: number) => postForms.get(key)?.busy === true;
 
 // 閉じたものは消える動きのあとで外す。ただし押している指の下のものは、指が離れるまで外さない
 // （モック ui/remove-later.js。幕の上からなぞってページを移ったとき、iOS の Safari でなぞりの続きが止まらないように）
@@ -145,6 +158,7 @@ function drop(key: number, part: Part) {
 
 function removeLater(key: number, part: Part) {
 	later(() => {
+		// 送っている途中なら、終わる（送れる・失敗する・送りの待ちが取り消される）まで同じ間合いで待ち直す
 		if (part === 'body' && sending(key)) return removeLater(key, part);
 		const el = (part === 'back' ? backEls : formEls).get(key);
 		if (pressed instanceof Node && el?.contains(pressed)) waiting.add(() => drop(key, part));
@@ -162,7 +176,7 @@ function lifted() {
 	waiting.clear();
 }
 
-/** 閉じる（書きかけは本物の投稿欄の下書きに残る） */
+/** 閉じる（書きかけは本物の投稿欄の下書きに残る。送っている途中なら、見えないまま送り終わるのを待ってから外す） */
 function close(key: number) {
 	const f = find(key);
 	if (!f || f.closing) return;

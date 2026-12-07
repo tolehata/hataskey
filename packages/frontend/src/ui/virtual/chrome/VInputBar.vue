@@ -18,6 +18,8 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
   知らせを 1 つにするため、本物の投稿欄の標準の知らせ（返信しました・引用しました）は止める（suppressPostedToast）。
 - 書きかけは本物の投稿欄の下書き（相手ごと）。ほかのページの浮かぶ投稿欄（VPostForm）も同じ下書きを使うので、そちらを閉じたら
   reloadDraft で本物の投稿欄を作り直して読み直す（本物の投稿欄は作ったときにだけ下書きを読む）。
+- 本物の投稿欄が送っている途中（本物の口 busy：添付の上げ・送りの待ち・送信・送れた印）は、相手が変わっても読み直しを頼まれても作り直さず、
+  送り終わってから作り直す（作り直すと本物の投稿欄が送りの待ちを取り消し、投稿が黙って消える）。
 起動の間は virtual.vue の規則で隠し、扉の間は inert にする。
 -->
 
@@ -30,12 +32,13 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 				<div ref="composerEl" :class="c('composer', 'compact', confirm.shown.value && 'confirming')">
 					<VLocalOnlyConfirm v-if="confirm.shown.value" @choose="choice => confirm.choose(choice, () => composerEl)"/>
 					<MkPostForm
+						ref="postFormRef"
 						:key="formKey"
 						:class="[$style.form, glassSkinClass]"
 						:style="formVars"
 						:inert="confirm.shown.value"
-						:reply="target.reply"
-						:renote="target.renote"
+						:reply="shown.reply"
+						:renote="shown.renote"
 						:fixed="true"
 						:autofocus="false"
 						:confirmLocalOnly="confirm.ask"
@@ -111,13 +114,26 @@ const annShown = ref(false);
 const annHeight = ref(0);
 /** 本文の欄に書きかけがあるか（1 行のときの ↑ を押せるか） */
 const textFilled = ref(false);
-/** 返信・引用の相手（変わったら本物の投稿欄を作り直す。相手ごとの下書きは本物の投稿欄が戻す） */
+/** 書こうとしている返信・引用の相手（変わったら本物の投稿欄を作り直す。相手ごとの下書きは本物の投稿欄が戻す） */
 const target = shallowRef<{ reply: Note | null; renote: Note | null }>({ reply: null, renote: null });
+/**
+ * 本物の投稿欄に渡している相手（syncForm が target から写す）。本物の投稿欄が送っている途中（busy）は作り直さないので、
+ * その間は target と食い違うことがある（送り終わってから写す）
+ */
+const shown = shallowRef<{ reply: Note | null; renote: Note | null }>(target.value);
 /** 下書きの相手の印（本物の投稿欄の draftKey と同じ順：引用・返信・ふつうのノート） */
 const draftTargetOf = (t: { reply?: Note | null; renote?: Note | null }) => (t.renote ? `renote:${t.renote.id}` : t.reply ? `reply:${t.reply.id}` : 'note');
 /** 下書きを読み直した回数（変わると本物の投稿欄を作り直す） */
 const reloads = ref(0);
-const formKey = computed(() => `${draftTargetOf(target.value)}#${reloads.value}`);
+const formKey = computed(() => `${draftTargetOf(shown.value)}#${reloads.value}`);
+const postFormRef = useTemplateRef<InstanceType<typeof MkPostForm>>('postFormRef');
+/** 本物の投稿欄が送っている途中か（本物の口 busy：添付の上げ・送りの待ち・送信・送れた印。この間に作り直すと、送りの待ちが取り消される） */
+const formBusy = () => postFormRef.value?.busy === true;
+/** 送っている途中の作り直しを待つ間合い（watch で追わず、タイマーで見直す。添付を上げ終えてから送りの待ちに入るまでのような、同じ処理の続きの一瞬を拾わない） */
+const BUSY_RETRY_MS = 100;
+/** 読み直しを頼まれているか（送り終わるのを待っている間も覚えておく） */
+let reloadWanted = false;
+let syncWaiting = false;
 /** 返信・引用の相手があるか（あれば、フォーカスが外へ出ても 1 行に戻らない） */
 const replying = computed(() => target.value.reply != null || target.value.renote != null);
 
@@ -216,14 +232,53 @@ function setBarHidden(on: boolean) {
 	nextTick(() => (on ? showEl.value : hideEl.value)?.focus({ preventScroll: true }));
 }
 
+/**
+ * 本物の投稿欄を、書こうとしている相手（target）と読み直しの頼み（reloadWanted）に合わせる（相手が変われば作り直す）。
+ * 本物の投稿欄が送っている途中なら作り直さず、送り終わる（送れる・失敗する・送りの待ちが取り消される）まで待ってから合わせる
+ */
+function syncForm() {
+	const rebuild = reloadWanted || draftTargetOf(shown.value) !== draftTargetOf(target.value);
+	if (!rebuild) {
+		shown.value = target.value;
+		return;
+	}
+	if (formBusy()) {
+		if (!syncWaiting) {
+			syncWaiting = true;
+			later(() => {
+				syncWaiting = false;
+				syncForm();
+			}, BUSY_RETRY_MS);
+		}
+		return;
+	}
+	// 書いている途中（フォーカスが本物の投稿欄の中）なら、作り直したあとも本文へ戻す
+	const hadFocus = composerEl.value?.contains(window.document.activeElement) === true;
+	// 開いていた連合なしの確認はやめたことにする（板は作り直す本物の投稿欄のもの）
+	confirm.answer(null);
+	if (reloadWanted) reloads.value++;
+	reloadWanted = false;
+	shown.value = target.value;
+	// 本物の投稿欄は、下書きを次の間合いで戻す（戻った書きかけで ↑ を押せるように）
+	later(syncText, 0);
+	if (hadFocus) later(focusText, 60);
+}
+
 /** 本物の投稿欄が送った。作った投稿が載る（下書きの保存・予約・外のアカウントの送りでは載らない） */
 function onFormPosted(createdNote?: Note | null) {
 	const note = createdNote ?? null;
-	const reply = target.value.reply;
-	if (replying.value) target.value = { reply: null, renote: null };
-	const a = window.document.activeElement;
-	if (a instanceof HTMLElement && paneEl.value?.contains(a)) a.blur();
-	setExpanded(false);
+	// 返信の相手は、送った本物の投稿欄に渡していた相手
+	const reply = shown.value.reply;
+	// 送りの待ちの間にほかの相手で開き直していたら（openNote）、そちらで書きはじめる（相手を外さず、1 行にも戻さない）
+	const movedOn = draftTargetOf(target.value) !== draftTargetOf(shown.value);
+	if (!movedOn) {
+		if (replying.value) target.value = { reply: null, renote: null };
+		const a = window.document.activeElement;
+		if (a instanceof HTMLElement && paneEl.value?.contains(a)) a.blur();
+		setExpanded(false);
+	}
+	// 本物の投稿欄はまだ送れた後片付けの途中（busy）。作り直しは送り終わってから
+	syncForm();
 	emit('posted', { note, reply });
 }
 
@@ -233,8 +288,8 @@ function openNote(o: { reply?: Note | null; renote?: Note | null } = {}) {
 	const reply = o.reply ?? null;
 	const renote = o.renote ?? null;
 	if (target.value.reply?.id !== reply?.id || target.value.renote?.id !== renote?.id) {
-		confirm.answer(null);
 		target.value = { reply, renote };
+		syncForm();
 	}
 	setExpanded(true);
 	later(focusText, 60);
@@ -242,14 +297,13 @@ function openNote(o: { reply?: Note | null; renote?: Note | null } = {}) {
 
 /**
  * ほかの本物の投稿欄（ほかのページの浮かぶ投稿欄）が、t の相手の下書きを書き換えたあとに呼ぶ。今の相手と同じなら、本物の投稿欄を作り直して下書きを読み直す
- * （本物の投稿欄は作ったときにだけ下書きを読む。そのままだと古い字が残り、次に打つとほかで書いた下書きを上書きしてしまう）
+ * （本物の投稿欄は作ったときにだけ下書きを読む。そのままだと古い字が残り、次に打つとほかで書いた下書きを上書きしてしまう）。
+ * 入力バーの本物の投稿欄が送っている途中なら、送り終わってから読み直す
  */
 function reloadDraft(t: { reply?: Note | null; renote?: Note | null }) {
 	if (draftTargetOf(t) !== draftTargetOf(target.value)) return;
-	confirm.answer(null);
-	reloads.value++;
-	// 本物の投稿欄は、下書きを次の間合いで戻す（戻った書きかけで ↑ を押せるように）
-	later(syncText, 0);
+	reloadWanted = true;
+	syncForm();
 }
 
 /** 焚き火のページにいる度合い（0〜1）。ほかのページでは入力バーを薄くして隠す */
