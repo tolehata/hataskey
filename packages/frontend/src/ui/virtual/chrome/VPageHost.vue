@@ -11,8 +11,8 @@ SPDX-License-Identifier: AGPL-3.0-only
   - 輪が止まっている板（pageSettled から pageLeave まで）だけ active。ほかの板は inert にして、押せず、フォーカスも取らない
     （起動の間は焚き火で止まっているので、どの板も inert。階を移る間は #v-css3d ごと inert（virtual.vue の RIDE_INERT_LAYERS））
 種類ごとの中身は下の表で決める。焚き火・書斎は景色を見せるので描かない。
-タイムラインは VTimelinePage（Task 26）。お気に入り（Task 27）・臨時のページ（Task 28）は、表に 1 行足す。
-中身が輪の項目を書き換えたいとき（タイムラインの tl）は ringEntry を出す。ここで板の uid を付けて外（virtual.vue）へ出し、
+タイムラインは VTimelinePage（Task 26）、お気に入りは VFavoritesPage（Task 27）。臨時のページ（Task 28）は、表に 1 行足す。
+中身が輪の項目を書き換えたいとき（タイムラインの tl・お気に入りの cards）は ringEntry を出す。ここで板の uid を付けて外（virtual.vue）へ出し、
 virtual.vue が page-ring.js の setEntry・world.setRing・端末の保存（pages / pagesUpper）を行う。
 板そのものの CSS（モック index.html 468〜493 行）もここに置く（板は景色が作るので、素の class 名に当てる）。
 -->
@@ -36,6 +36,7 @@ import { computed, inject, onBeforeUnmount, ref, shallowReactive, watch } from '
 import { V_ACTIONS, V_WORLD } from '../inject.js';
 import VGlassPage from './VGlassPage.vue';
 import VTimelinePage from './VTimelinePage.vue';
+import VFavoritesPage from './VFavoritesPage.vue';
 import type { Component } from 'vue';
 import type { VFloor, VRingEntry } from '../world-types.js';
 
@@ -53,7 +54,7 @@ const props = defineProps<{
 	portrait: boolean;
 }>();
 const emit = defineEmits<{
-	/** 中身が、その板の輪の項目を書き換えたい（タイムラインの tl） */
+	/** 中身が、その板の輪の項目を書き換えたい（タイムラインの tl・お気に入りの cards） */
 	ringEntry: [uid: string, patch: Partial<VRingEntry>];
 }>();
 
@@ -72,7 +73,13 @@ const timelinePage: PageDef = {
 	props: (entry, state) => ({ uid: entry.uid, floor: state.floor, tl: entry.tl, portrait: state.portrait, active: state.active }),
 };
 
-/** 輪の固定のページの種類 → 中身。焚き火・書斎は描かない。お気に入り（Task 27）はここに足す */
+/** お気に入りのページ（輪の cards の並びで積み、選び直すと ringEntry で書き換える） */
+const favoritesPage: PageDef = {
+	component: VFavoritesPage,
+	props: (entry, state) => ({ cards: entry.cards ?? null, portrait: state.portrait, active: state.active }),
+};
+
+/** 輪の固定のページの種類 → 中身。焚き火・書斎は描かない */
 const PAGES: Partial<Record<string, PageDef>> = {
 	home: appPage,
 	cal: appPage,
@@ -84,6 +91,7 @@ const PAGES: Partial<Record<string, PageDef>> = {
 	hatafeed: appPage,
 	notifications: appPage,
 	timeline: timelinePage,
+	favorites: favoritesPage,
 };
 /** 臨時のページ（temp）の種類 → 中身。Task 28 がここに足す */
 const TEMP_PAGES: Partial<Record<string, PageDef>> = {};

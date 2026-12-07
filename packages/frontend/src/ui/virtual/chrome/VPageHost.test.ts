@@ -53,6 +53,23 @@ vi.mock('./VTimelinePage.vue', async () => {
 	}) };
 });
 
+// お気に入りのページの中身の代わりに、受け取った値を記録する（中身は VFavoritesPage.test.ts で確かめる）
+vi.mock('./VFavoritesPage.vue', async () => {
+	const { defineComponent, h: el, onBeforeUnmount, getCurrentInstance } = await import('vue');
+	return { default: defineComponent({
+		name: 'VFavoritesPage',
+		props: ['cards', 'portrait', 'active'],
+		emits: ['exit', 'ringEntry'],
+		setup(props, { emit, attrs }) {
+			const inst = getCurrentInstance()!;
+			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: (ev, arg) => (emit as (e: string, a?: unknown) => void)(ev, arg), unmounted: false };
+			mocks.pages.push(rec);
+			onBeforeUnmount(() => { rec.unmounted = true; });
+			return () => el('div', { class: 'favorites-page-stub' });
+		},
+	}) };
+});
+
 const RING: VRingEntry[] = [
 	{ uid: 'fire', kind: 'fire' },
 	{ uid: 'cal', kind: 'cal' },
@@ -160,13 +177,41 @@ describe('VPageHost：描き始める時機', () => {
 		expect(mocks.pages).toHaveLength(0);
 	});
 
-	test('お気に入り・臨時のページは、まだ描かない（Task 27・28 が表に足す）', async () => {
+	test('臨時のページは、まだ描かない（Task 28 が表に足す）', async () => {
 		mount();
-		await near('fav');
 		await near('tmp-1');
 		expect(mocks.pages).toHaveLength(0);
-		expect(hosts.fav.childElementCount).toBe(0);
 		expect(hosts['tmp-1'].childElementCount).toBe(0);
+	});
+});
+
+describe('VPageHost：お気に入りのページ（Task 27）', () => {
+	const favPage = () => live().find(p => p.el().classList.contains('favorites-page-stub'));
+
+	test('お気に入りの板には VFavoritesPage を描き、輪の cards・縦横・active を渡す', async () => {
+		state.ring = RING.map(e => (e.uid === 'fav' ? { ...e, cards: ['todo', 'stats'] } : e));
+		mount();
+		await near('fav');
+		const p = favPage()!;
+		expect(hosts.fav.querySelector('.favorites-page-stub')).not.toBeNull();
+		expect(p.props).toMatchObject({ cards: ['todo', 'stats'], portrait: false, active: false });
+		expect(p.el().inert).toBe(true);
+		world.events.emit('pageSettled', { uid: 'fav' });
+		await nextTick();
+		expect(p.props.active).toBe(true);
+		expect(p.el().inert).toBe(false);
+		// cards のない項目は null（既定の 4 枚）
+		state.ring = [...RING];
+		await nextTick();
+		expect(p.props.cards).toBeNull();
+		expect(mocks.pages).toHaveLength(1);
+	});
+
+	test('選んだカードの並び（ringEntry の cards）を、その板の uid を付けて外へ出す', async () => {
+		mount();
+		await near('fav');
+		favPage()!.emit('ringEntry', { cards: ['meal'] });
+		expect(ringEntries).toEqual([['fav', { cards: ['meal'] }]]);
 	});
 });
 
