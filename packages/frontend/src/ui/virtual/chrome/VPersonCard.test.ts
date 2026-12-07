@@ -25,6 +25,14 @@ vi.mock('../scene/presence.js', () => ({
 	},
 }));
 vi.mock('../data/avatar.js', () => ({ loadAvatarImage: mocks.loadAvatar }));
+// 本文・名前の Mfm（本物）が描くカスタム絵文字の絵。本物の MkCustomEmoji は絵文字の控え・ミュートなどを読むので、渡された物を img にするだけの偽物にする
+vi.mock('@/components/global/MkCustomEmoji.vue', async () => {
+	const { defineComponent, h: el } = await import('vue');
+	return { default: defineComponent({
+		props: { name: String, url: String, host: String, normal: Boolean },
+		setup: p => () => el('img', { src: p.url ?? `/emoji/${p.name}${p.host ? `@${p.host}` : ''}.webp`, alt: `:${p.name}:` }),
+	}) };
+});
 
 const alice: VPerson = { id: 'u1', name: 'Alice', handle: '@alice', avatarUrl: 'https://example.test/a.webp', muted: false, ...personLook('u1') };
 
@@ -168,5 +176,18 @@ describe('操作と閉じる', () => {
 		window.removeEventListener('keydown', seen);
 		expect(emitted).toEqual([['close', true]]);
 		expect(seen).not.toHaveBeenCalled();
+	});
+});
+
+describe('名前は本物の MFM（Mfm の plain）で描く', () => {
+	test('名前のカスタム絵文字は絵にする（ほかのサーバーの人は、その人のサーバーの絵文字）', () => {
+		mount({ person: { ...alice, name: 'Alice :wave:', handle: '@alice@remote.example' } });
+		const name = card().querySelector<HTMLElement>(':scope > .name')!;
+		expect(name.textContent!.trim()).toBe('Alice');
+		expect(name.querySelector('img')!.getAttribute('src')).toBe('/emoji/wave@remote.example.webp');
+		app!.unmount();
+		host.remove();
+		mount({ person: { ...alice, name: 'Alice :wave:' } });
+		expect(card().querySelector(':scope > .name img')!.getAttribute('src')).toBe('/emoji/wave.webp');
 	});
 });

@@ -11,6 +11,7 @@ import { V_ACTIONS, createVActions, registerActions } from '../inject.js';
 import VNoteCard from './VNoteCard.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App } from 'vue';
+import type { CardPoint } from './card-place.js';
 
 const mocks = vi.hoisted(() => ({
 	faces: [] as Array<{ id: string; size: number }>,
@@ -22,7 +23,8 @@ const mocks = vi.hoisted(() => ({
 	showError: vi.fn(),
 	loadAvatar: vi.fn(async () => null),
 	prefer: { s: { nsfw: 'respect', disableShowingAnimatedImages: false, showingAnimatedImages: 'always', nicknameEnabled: false }, r: { nicknameMap: { value: {} } } },
-	me: { id: 'me' } as { id: string } | null,
+	// 本物の Mfm が読み込む check-permissions は、読み込んだときに $i.policies を見る
+	me: { id: 'me', policies: {} } as { id: string; policies?: object } | null,
 }));
 
 vi.mock('../scene/presence.js', () => ({
@@ -43,6 +45,29 @@ vi.mock('../data/cards.js', () => ({
 }));
 vi.mock('@/preferences.js', () => ({ prefer: mocks.prefer }));
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
+// 本文・名前の Mfm（本物）が描くカスタム絵文字の絵。本物の MkCustomEmoji は絵文字の控え・ミュートなどを読むので、渡された物を img にするだけの偽物にする
+// 本物の Mfm の葉のうち、ここで見ない物は中身だけ出す偽物にする（本物は os・router まで読み込む。MkMfm.reuse.test と同じやり方）
+const mfmLeaf = vi.hoisted(() => async () => {
+	const { defineComponent, h: el } = await import('vue');
+	return { default: defineComponent({ setup: (_p, { slots }) => () => el('span', slots.default?.()) }) };
+});
+vi.mock('@/components/global/MkUrl.vue', mfmLeaf);
+vi.mock('@/components/global/MkTime.vue', mfmLeaf);
+vi.mock('@/components/MkLink.vue', mfmLeaf);
+vi.mock('@/components/MkMention.vue', mfmLeaf);
+vi.mock('@/components/global/MkEmoji.vue', mfmLeaf);
+vi.mock('@/components/MkCode.vue', mfmLeaf);
+vi.mock('@/components/MkCodeInline.vue', mfmLeaf);
+vi.mock('@/components/MkGoogle.vue', mfmLeaf);
+vi.mock('@/components/MkSparkle.vue', mfmLeaf);
+vi.mock('@/components/global/MkA.vue', mfmLeaf);
+vi.mock('@/components/global/MkCustomEmoji.vue', async () => {
+	const { defineComponent, h: el } = await import('vue');
+	return { default: defineComponent({
+		props: { name: String, url: String, host: String, normal: Boolean },
+		setup: p => () => el('img', { src: p.url ?? `/emoji/${p.name}${p.host ? `@${p.host}` : ''}.webp`, alt: `:${p.name}:` }),
+	}) };
+});
 
 type Note = Misskey.entities.Note;
 const user = { id: 'u1', username: 'alice', host: null, name: 'Alice', avatarUrl: 'https://example.test/a.webp' } as Misskey.entities.UserLite;
@@ -54,7 +79,7 @@ const makeNote = (o: Partial<Note> = {}): Note => ({
 const toast = vi.fn();
 const openComposer = vi.fn();
 const openRoute = vi.fn();
-const state = reactive({ note: makeNote(), closing: false });
+const state = reactive({ note: makeNote(), closing: false, from: null as CardPoint | null });
 const closes: boolean[] = [];
 let app: App | undefined;
 let host: HTMLElement;
@@ -65,7 +90,7 @@ function mount(note: Note) {
 	window.document.body.append(host);
 	const actions = createVActions({ goToPage: () => true });
 	registerActions(actions, { toast, openComposer, openRoute });
-	app = createApp({ render: () => h(VNoteCard, { note: state.note, closing: state.closing, onClose: (restore: boolean) => closes.push(restore) }) });
+	app = createApp({ render: () => h(VNoteCard, { note: state.note, closing: state.closing, from: state.from, onClose: (restore: boolean) => closes.push(restore) }) });
 	app.provide(V_ACTIONS, actions);
 	app.mount(host);
 }
@@ -81,7 +106,8 @@ beforeEach(() => {
 	mocks.faces.length = 0;
 	closes.length = 0;
 	state.closing = false;
-	mocks.me = { id: 'me' };
+	state.from = null;
+	mocks.me = { id: 'me', policies: {} };
 	mocks.prefer.s.nsfw = 'respect';
 	for (const m of [toast, openComposer, openRoute, mocks.setReaction, mocks.showReactionPicker, mocks.openRenoteMenu, mocks.reportNote, mocks.copyNoteLink, mocks.showError, mocks.loadAvatar]) m.mockClear();
 	mocks.setReaction.mockImplementation(async (_id: string, _from: string | null, to: string | null) => to);
@@ -368,11 +394,47 @@ describe('閉じる', () => {
 		expect(card().classList.contains('closing')).toBe(true);
 	});
 
+	test('from を渡すと、その点から広がって開く（モックの place の from。カプセルから）', () => {
+		state.from = { x: 100, y: 700 };
+		mount(makeNote());
+		const c = card();
+		expect(c.style.getPropertyValue('--from-x')).toBe(`${Math.round(100 - (parseFloat(c.style.left) + c.offsetWidth / 2))}px`);
+		expect(c.style.getPropertyValue('--from-y')).toBe(`${Math.round(700 - (parseFloat(c.style.top) + c.offsetHeight / 2))}px`);
+		expect(c.style.getPropertyValue('--from-x')).not.toBe('0px');
+	});
+
 	test('開いたら、カードの真ん中より少し上に置き、下から広がる（--from-y: 24px）', () => {
 		mount(makeNote());
 		expect(card().style.left).toMatch(/^\d+px$/);
 		expect(card().style.top).toMatch(/^\d+px$/);
 		expect(card().style.getPropertyValue('--from-x')).toBe('0px');
 		expect(card().style.getPropertyValue('--from-y')).toBe('24px');
+	});
+});
+
+describe('本文・注意書き・名前は本物の MFM（Mfm）で描く', () => {
+	const remote = { ...user, host: 'remote.example', name: 'Alice :wave:', emojis: { wave: 'https://remote.example/wave.png' } } as unknown as Misskey.entities.UserLite;
+
+	test('本文のカスタム絵文字は絵にし、**太字** は記号を出さずに太字にする', () => {
+		mount(makeNote({ user: remote, text: 'こんばんは **焚き火** :blobcat:', emojis: { blobcat: 'https://remote.example/blobcat.png' } }));
+		const text = main().querySelector<HTMLElement>(':scope > .mk-body > .mk-text')!;
+		expect(text.textContent).not.toContain('**');
+		expect(text.textContent).not.toContain(':blobcat:');
+		expect(text.querySelector('b')!.textContent).toBe('焚き火');
+		expect(text.querySelector('img')!.getAttribute('src')).toBe('https://remote.example/blobcat.png');
+	});
+
+	test('注意書きも MFM（絵文字は絵）', () => {
+		mount(makeNote({ user: remote, cw: ':blobcat: ねたばれ', text: '中身', emojis: { blobcat: 'https://remote.example/blobcat.png' } }));
+		const cw = main().querySelector<HTMLElement>('.mk-cw > .mk-cw-text')!;
+		expect(cw.textContent!.trim()).toBe('ねたばれ');
+		expect(cw.querySelector('img')!.getAttribute('src')).toBe('https://remote.example/blobcat.png');
+	});
+
+	test('名前の絵文字は絵にする（本物の MkUserName と同じく plain の Mfm と、その人の emojis）', () => {
+		mount(makeNote({ user: remote }));
+		const name = main().querySelector<HTMLElement>(':scope > .mk-header > .mk-name')!;
+		expect(name.textContent!.trim()).toBe('Alice');
+		expect(name.querySelector('img')!.getAttribute('src')).toBe('https://remote.example/wave.png');
 	});
 });

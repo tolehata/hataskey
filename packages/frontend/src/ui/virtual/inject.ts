@@ -18,8 +18,11 @@ import type { VWorld } from './world-types.js';
 export type VActions = {
 	/** 本物の画面を開く（臨時のページ。Task 28） */
 	openRoute(path: string): void;
-	/** 投稿のカードを開く（Task 22） */
-	openNote(note: string | Misskey.entities.Note): void;
+	/**
+	 * 投稿のカードを開く（Task 22）。from を渡すと、カードはその点（画面の px）から広がって開く（モック main.js の
+	 * カプセルからの openNoteCard の from）。渡さなければ下から開く
+	 */
+	openNote(note: string | Misskey.entities.Note, o?: { from?: { x: number; y: number } }): void;
 	/** 人のカードを開く（Task 22） */
 	openProfile(userId: string): void;
 	/** 浮かぶ投稿欄を開く（Task 23） */
@@ -132,7 +135,7 @@ export function createVActions(world: Pick<VWorld, 'goToPage'>): VActions {
 	const handlers: Partial<VActionHandlers> = {};
 	const actions: VActions = {
 		openRoute: path => { handlers.openRoute?.(path); },
-		openNote: note => { handlers.openNote?.(note); },
+		openNote: (...args) => { handlers.openNote?.(...args); },
 		openProfile: userId => { handlers.openProfile?.(userId); },
 		openComposer: o => { handlers.openComposer?.(o); },
 		goToPage: uid => { world.goToPage(uid); },

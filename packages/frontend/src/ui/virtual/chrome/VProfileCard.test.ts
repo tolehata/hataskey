@@ -19,7 +19,8 @@ const mocks = vi.hoisted(() => ({
 	rejectFollowRequest: vi.fn(async () => {}),
 	showError: vi.fn(),
 	loadAvatar: vi.fn(async () => null),
-	me: { id: 'me' } as { id: string } | null,
+	// 本物の Mfm が読み込む check-permissions は、読み込んだときに $i.policies を見る
+	me: { id: 'me', policies: {} } as { id: string; policies?: object } | null,
 }));
 
 vi.mock('../scene/presence.js', () => ({
@@ -38,6 +39,29 @@ vi.mock('../data/cards.js', () => ({
 }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { nicknameEnabled: false }, r: { nicknameMap: { value: {} } } } }));
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
+// 本文・名前の Mfm（本物）が描くカスタム絵文字の絵。本物の MkCustomEmoji は絵文字の控え・ミュートなどを読むので、渡された物を img にするだけの偽物にする
+// 本物の Mfm の葉のうち、ここで見ない物は中身だけ出す偽物にする（本物は os・router まで読み込む。MkMfm.reuse.test と同じやり方）
+const mfmLeaf = vi.hoisted(() => async () => {
+	const { defineComponent, h: el } = await import('vue');
+	return { default: defineComponent({ setup: (_p, { slots }) => () => el('span', slots.default?.()) }) };
+});
+vi.mock('@/components/global/MkUrl.vue', mfmLeaf);
+vi.mock('@/components/global/MkTime.vue', mfmLeaf);
+vi.mock('@/components/MkLink.vue', mfmLeaf);
+vi.mock('@/components/MkMention.vue', mfmLeaf);
+vi.mock('@/components/global/MkEmoji.vue', mfmLeaf);
+vi.mock('@/components/MkCode.vue', mfmLeaf);
+vi.mock('@/components/MkCodeInline.vue', mfmLeaf);
+vi.mock('@/components/MkGoogle.vue', mfmLeaf);
+vi.mock('@/components/MkSparkle.vue', mfmLeaf);
+vi.mock('@/components/global/MkA.vue', mfmLeaf);
+vi.mock('@/components/global/MkCustomEmoji.vue', async () => {
+	const { defineComponent, h: el } = await import('vue');
+	return { default: defineComponent({
+		props: { name: String, url: String, host: String, normal: Boolean },
+		setup: p => () => el('img', { src: p.url ?? `/emoji/${p.name}${p.host ? `@${p.host}` : ''}.webp`, alt: `:${p.name}:` }),
+	}) };
+});
 
 type User = Misskey.entities.UserDetailed;
 const makeUser = (o: Partial<Record<string, unknown>> = {}): User => ({
@@ -69,7 +93,7 @@ const flush = async () => { for (let i = 0; i < 4; i++) await nextTick(); };
 beforeEach(() => {
 	mocks.faces.length = 0;
 	closes.length = 0;
-	mocks.me = { id: 'me' };
+	mocks.me = { id: 'me', policies: {} };
 	for (const m of [toast, openRoute, mocks.followUser, mocks.acceptFollowRequest, mocks.rejectFollowRequest, mocks.showError, mocks.loadAvatar]) m.mockClear();
 });
 afterEach(() => {
@@ -186,5 +210,21 @@ describe('ボタン', () => {
 		card().querySelector<HTMLButtonElement>('.nc-close')!.click();
 		card().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
 		expect(closes).toEqual([true, true]);
+	});
+});
+
+describe('自己紹介と名前は本物の MFM（Mfm）で描く', () => {
+	test('自己紹介の **太字** とカスタム絵文字、名前の絵文字', () => {
+		mount(makeUser({ host: 'remote.example', name: 'Alice :wave:', emojis: { wave: 'https://remote.example/wave.png' }, description: '**海** と :wave:' }));
+		const text = card().querySelector<HTMLElement>(':scope > .nc-text')!;
+		expect(text.textContent).not.toContain('**');
+		expect(text.textContent).not.toContain(':wave:');
+		expect(text.querySelector('b')!.textContent).toBe('海');
+		expect(text.querySelector('img')!.getAttribute('src')).toBe('https://remote.example/wave.png');
+		const name = card().querySelector<HTMLElement>('.nc-head .nc-name')!;
+		expect(name.textContent!.trim()).toBe('Alice');
+		expect(name.querySelector('img')!.getAttribute('src')).toBe('https://remote.example/wave.png');
+		// 読み上げの名前は字のまま
+		expect(card().getAttribute('aria-label')).toBe('Alice :wave: のプロフィール');
 	});
 });

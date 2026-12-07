@@ -17,7 +17,7 @@ VActions.openNote・openProfile の中身を入れ、投稿のカード（VNoteC
 <template>
 <div id="v-cards" ref="layerEl" :class="c('layer')">
 	<template v-for="card in cards" :key="card.id">
-		<VNoteCard v-if="card.kind === 'note'" :data-card="card.id" :note="card.note" :closing="card.closing" @close="restore => onCardClose(card.id, restore)"/>
+		<VNoteCard v-if="card.kind === 'note'" :data-card="card.id" :note="card.note" :from="card.from" :closing="card.closing" @close="restore => onCardClose(card.id, restore)"/>
 		<VProfileCard v-else :data-card="card.id" :user="card.user" :closing="card.closing" @close="restore => onCardClose(card.id, restore)"/>
 	</template>
 	<VPersonCard
@@ -47,13 +47,16 @@ import VProfileCard from './VProfileCard.vue';
 import VPersonCard from './VPersonCard.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VPerson } from '../world-types.js';
+import type { CardPoint } from './card-place.js';
 import { i18n } from '@/i18n.js';
 import { getAppearNote } from '@/utility/get-appear-note.js';
 import { isMutedUser } from '@/utility/muted-users.js';
 
 type Note = Misskey.entities.Note;
 type UserDetailed = Misskey.entities.UserDetailed;
-type Card = { id: number; closing: boolean } & ({ kind: 'note'; note: Note } | { kind: 'profile'; user: UserDetailed });
+/** 出すカード。投稿のカードの from は広がり始める点（カプセルから。なければ下から） */
+type CardBody = { kind: 'note'; note: Note; from: CardPoint | null } | { kind: 'profile'; user: UserDetailed };
+type Card = { id: number; closing: boolean } & CardBody;
 /** 人の小さなカード（muted は開いたときの値） */
 type PersonCard = { key: number; person: VPerson; x: number; y: number; isMe: boolean; below: boolean; muted: boolean };
 
@@ -131,7 +134,7 @@ function close(restore = false) {
 }
 
 /** カードを出す（前のカードは消える動きに入る）。カードは描いたあとに自分で置き場所を決め、自分にフォーカスを移す */
-function show(card: { kind: 'note'; note: Note } | { kind: 'profile'; user: UserDetailed }, back: HTMLElement | null) {
+function show(card: CardBody, back: HTMLElement | null) {
 	closeCurrent();
 	const id = nextId++;
 	cards.value = [...cards.value, { ...card, id, closing: false }];
@@ -141,17 +144,18 @@ function show(card: { kind: 'note'; note: Note } | { kind: 'profile'; user: User
 	escStack.open(ESC_ID, () => close(true));
 }
 
-/** 投稿のカードを開く。id なら notes/show で読む。リノートだけの投稿は、リノートした投稿を出す */
-function openNote(target: string | Note) {
+/** 投稿のカードを開く。id なら notes/show で読む。リノートだけの投稿は、リノートした投稿を出す。from はカードが広がり始める点 */
+function openNote(target: string | Note, o?: { from?: CardPoint }) {
 	const back = captureOpener();
 	const my = ++request;
+	const from = o?.from ?? null;
 	if (typeof target !== 'string') {
-		show({ kind: 'note', note: getAppearNote(target) ?? target }, back);
+		show({ kind: 'note', note: getAppearNote(target) ?? target, from }, back);
 		return;
 	}
 	fetchNote(target).then(note => {
 		if (disposed || my !== request) return;
-		show({ kind: 'note', note: getAppearNote(note) ?? note }, back);
+		show({ kind: 'note', note: getAppearNote(note) ?? note, from }, back);
 	}, () => {
 		if (disposed || my !== request) return;
 		actions?.toast(i18n.ts._hata._uiV.noteCard.loadFailed);

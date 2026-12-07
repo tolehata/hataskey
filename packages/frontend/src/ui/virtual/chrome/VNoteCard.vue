@@ -31,7 +31,8 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 		<div :class="c('mk-main')">
 			<!-- ヘッダー（MkNoteHeader） -->
 			<header :class="c('mk-header')">
-				<span :class="c('mk-name')">{{ who.name }}</span>
+				<!-- 名前は本物の MkUserName と同じく plain の Mfm（絵文字を絵にする） -->
+				<span :class="c('mk-name')"><Mfm :text="who.name" :author="note.user" :plain="true" :nowrap="true" :emojiUrls="note.user.emojis"/></span>
 				<span :class="c('mk-username')">{{ who.handle }}</span>
 				<span :class="c('mk-info')">
 					<i v-if="visIcon" :class="`ti ti-${visIcon}`" aria-hidden="true" :title="visLabel"></i>
@@ -43,10 +44,10 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 			<!-- 本文 -->
 			<div :class="c('mk-body')">
 				<p v-if="note.cw != null" :class="c('mk-cw')">
-					<span :class="c('mk-cw-text')">{{ note.cw }}</span>
+					<span :class="c('mk-cw-text')"><Mfm v-if="note.cw !== ''" :text="note.cw" :author="note.user" :emojiUrls="note.emojis" :nyaize="nyaize"/></span>
 					<button type="button" :class="c('mk-cw-btn')" @click="cwOpen = !cwOpen">{{ cwOpen ? T.hide : T.showMore }}</button>
 				</p>
-				<div v-if="note.text" :class="c('mk-text')" :hidden="note.cw != null && !cwOpen">{{ note.text }}</div>
+				<div v-if="note.text" :class="c('mk-text')" :hidden="note.cw != null && !cwOpen"><Mfm :text="note.text" :author="note.user" :emojiUrls="note.emojis" :nyaize="nyaize"/></div>
 				<!-- 画像（はじめの 1 枚）。注意書きを閉じている間は出さない -->
 				<div v-if="image && (note.cw == null || cwOpen)" :class="[c('nc-image', 'mk-image'), imageShown ? [] : c('sensitive')]">
 					<button v-if="!imageShown" type="button" :class="c('mk-sensitive')" @click="imageShown = true">
@@ -114,6 +115,8 @@ import { V_ACTIONS } from '../inject.js';
 import { vFace } from './face.js';
 import { placeCard } from './card-place.js';
 import type * as Misskey from 'cherrypick-js';
+import type { CardPoint } from './card-place.js';
+import Mfm from '@/components/global/MkMfm.js';
 import { i18n } from '@/i18n.js';
 import { userName } from '@/filters/user.js';
 import { prefer } from '@/preferences.js';
@@ -124,6 +127,8 @@ const props = defineProps<{
 	note: Misskey.entities.Note;
 	/** 閉じている途中（消える動き） */
 	closing: boolean;
+	/** この点（画面の px）から広がって開く（カプセルから。なければ下から） */
+	from?: CardPoint | null;
 }>();
 
 const emit = defineEmits<{
@@ -170,9 +175,12 @@ function relativeTime(createdAt: string): string {
 	if (sec >= 10) return i18n.tsx._ago.secondsAgo({ n: n(Math.floor(sec % 60)) });
 	return i18n.ts._ago.justNow;
 }
+
 const ago = relativeTime(props.note.createdAt);
 
 // ── 本文と画像 ──
+// 本文・注意書きは本物の MkNote と同じく Mfm で描く（全部の MFM。リンクを押したときの行き先は臨時のページの課題が持つ）
+const nyaize = prefer.s.disableNyaize ? false : 'respect';
 const cwOpen = ref(false);
 const image = computed(() => props.note.files?.find(f => f.type.startsWith('image/')) ?? null);
 /** センシティブな画像を隠すか（本物の MkMediaImage と同じ設定の読み方） */
@@ -195,6 +203,7 @@ const chips = computed(() => Object.entries(counts).filter(([, n]) => n > 0).map
 const reactLabel = computed(() => (mine.value ? T.value.reactChange : T.value.react));
 
 let pending = false;
+
 /** 自分のリアクションを付け替える（同じものなら外す）。API が断ったら数を変えず、本物と同じく出す */
 async function pick(reaction: string) {
 	if (pending) return;
@@ -280,7 +289,7 @@ function onKeydown(e: KeyboardEvent) {
 onMounted(() => {
 	const el = cardEl.value;
 	if (el) {
-		placeCard(el);
+		placeCard(el, null, props.from);
 		el.focus({ preventScroll: true });
 	}
 	const p = who.value;

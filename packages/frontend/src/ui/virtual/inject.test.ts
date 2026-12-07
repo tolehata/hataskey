@@ -61,6 +61,15 @@ describe('VActions（部品どうしの呼び合いの口）', () => {
 		expect(toast).toHaveBeenCalledExactlyOnceWith('音を出します');
 	});
 
+	test('openNote は、開く位置（from）を渡されたらそれも渡す（渡されなければ投稿だけ）', () => {
+		const actions = createVActions({ goToPage: () => true });
+		const openNote = vi.fn();
+		registerActions(actions, { openNote });
+		actions.openNote('n1');
+		actions.openNote('n2', { from: { x: 10, y: 20 } });
+		expect(openNote.mock.calls).toEqual([['n1'], ['n2', { from: { x: 10, y: 20 } }]]);
+	});
+
 	test('createVActions で作っていない物には入れられない', () => {
 		const stray: VActions = { openRoute() {}, openNote() {}, openProfile() {}, openComposer() {}, goToPage() {}, toast() {} };
 		expect(() => registerActions(stray, { openRoute() {} })).toThrow();

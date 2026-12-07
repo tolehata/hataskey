@@ -28,7 +28,8 @@ const mocks = vi.hoisted(() => ({
 	reportUser: vi.fn(async () => {}),
 	showError: vi.fn(),
 	muted: new Set<string>(),
-	me: { id: 'me' } as { id: string } | null,
+	// 本物の Mfm が読み込む check-permissions は、読み込んだときに $i.policies を見る
+	me: { id: 'me', policies: {} } as { id: string; policies?: object } | null,
 }));
 
 vi.mock('../scene/presence.js', () => ({ drawAvatar: (_p: unknown, _size: number, canvas: HTMLCanvasElement) => canvas }));
@@ -53,6 +54,22 @@ vi.mock('../data/cards.js', () => ({
 vi.mock('@/preferences.js', () => ({ prefer: { s: { nsfw: 'respect', nicknameEnabled: false }, r: { nicknameMap: { value: {} } } } }));
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
 vi.mock('@/utility/muted-users.js', () => ({ isMutedUser: (id: string) => mocks.muted.has(id) }));
+// 本物の Mfm の葉のうち、ここで見ない物は中身だけ出す偽物にする（本物は os・router まで読み込む。MkMfm.reuse.test と同じやり方）
+const mfmLeaf = vi.hoisted(() => async () => {
+	const { defineComponent, h: el } = await import('vue');
+	return { default: defineComponent({ setup: (_p, { slots }) => () => el('span', slots.default?.()) }) };
+});
+vi.mock('@/components/global/MkUrl.vue', mfmLeaf);
+vi.mock('@/components/global/MkTime.vue', mfmLeaf);
+vi.mock('@/components/MkLink.vue', mfmLeaf);
+vi.mock('@/components/MkMention.vue', mfmLeaf);
+vi.mock('@/components/global/MkEmoji.vue', mfmLeaf);
+vi.mock('@/components/MkCode.vue', mfmLeaf);
+vi.mock('@/components/MkCodeInline.vue', mfmLeaf);
+vi.mock('@/components/MkGoogle.vue', mfmLeaf);
+vi.mock('@/components/MkSparkle.vue', mfmLeaf);
+vi.mock('@/components/global/MkA.vue', mfmLeaf);
+vi.mock('@/components/global/MkCustomEmoji.vue', mfmLeaf);
 
 type Note = Misskey.entities.Note;
 const userOf = (id: string, name: string) => ({ id, username: id, host: null, name, avatarUrl: null }) as unknown as Misskey.entities.UserLite;
@@ -107,7 +124,7 @@ const pointerDown = (target: Element) => target.dispatchEvent(new PointerEvent('
 
 beforeEach(() => {
 	vi.useFakeTimers();
-	mocks.me = { id: 'me' };
+	mocks.me = { id: 'me', policies: {} };
 	mocks.fetchNote.mockReset();
 	mocks.fetchUser.mockReset();
 	mocks.setMuted.mockReset().mockResolvedValue(undefined);
@@ -150,6 +167,22 @@ describe('投稿のカード（VActions.openNote）', () => {
 		expect(openCard()!.classList.contains('mk')).toBe(true);
 		expect(openCard()!.querySelector('.mk-text')!.textContent).toBe('text of n1');
 		expect(window.document.activeElement).toBe(openCard());
+	});
+
+	test('openNote(id, { from }) は、カードをその点から広げる（カプセルから）。渡さなければ下から', async () => {
+		mocks.fetchNote.mockResolvedValueOnce(makeNote('n1'));
+		actions.openNote('n1', { from: { x: 100, y: 700 } });
+		await flush();
+		const c = openCard()!;
+		expect(c.style.getPropertyValue('--from-x')).toBe(`${Math.round(100 - (parseFloat(c.style.left) + c.offsetWidth / 2))}px`);
+		expect(c.style.getPropertyValue('--from-y')).toBe(`${Math.round(700 - (parseFloat(c.style.top) + c.offsetHeight / 2))}px`);
+		actions.openNote(makeNote('n2'), { from: { x: 30, y: 40 } });
+		await flush();
+		expect(openCard()!.style.getPropertyValue('--from-x')).toBe(`${Math.round(30 - (parseFloat(openCard()!.style.left) + openCard()!.offsetWidth / 2))}px`);
+		actions.openNote(makeNote('n3'));
+		await flush();
+		expect(openCard()!.style.getPropertyValue('--from-x')).toBe('0px');
+		expect(openCard()!.style.getPropertyValue('--from-y')).toBe('24px');
 	});
 
 	test('投稿そのものなら読まずに開く。リノートだけの投稿は、リノートした投稿を出す', async () => {

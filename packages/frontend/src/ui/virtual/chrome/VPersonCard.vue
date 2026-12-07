@@ -22,7 +22,8 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 	@keydown="onKeydown"
 >
 	<canvas v-face="{ person, image: person.image ?? avatar, size: 128 }"></canvas>
-	<div :class="c('name')">{{ person.name }}</div>
+	<!-- 名前は本物の MkUserName と同じく plain の Mfm（絵文字を絵にする） -->
+	<div :class="c('name')"><Mfm :text="person.name" :author="author" :plain="true" :nowrap="true"/></div>
 	<div :class="c('handle')">{{ person.handle }}</div>
 	<div :class="c('acts')" role="group" :aria-label="i18n.tsx._hata._uiV.personCard.actions({ name: person.name })">
 		<template v-for="(a, i) in acts" :key="a.icon">
@@ -39,7 +40,9 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 import { computed, onBeforeUnmount, onMounted, shallowRef, useCssModule, useTemplateRef } from 'vue';
 import { loadAvatarImage } from '../data/avatar.js';
 import { vFace } from './face.js';
+import type * as Misskey from 'cherrypick-js';
 import type { VPerson } from '../world-types.js';
+import Mfm from '@/components/global/MkMfm.js';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
@@ -74,6 +77,12 @@ const css = useCssModule();
 const c = (...names: string[]) => names.flatMap(n => (css[n] ? [css[n], n] : [n]));
 
 const cardEl = useTemplateRef<HTMLElement>('cardEl');
+
+/**
+ * 名前の絵文字を引くサーバー（Mfm の author）。人（VPerson）は本物の人の id・名前・ハンドルだけを持つので、
+ * サーバーはハンドル（@ユーザー名@ホスト）から取る。ほかのサーバーの人の絵文字は、そのサーバーの絵文字（/emoji/名前@ホスト.webp）になる
+ */
+const author = computed(() => ({ host: props.person.handle.split('@')[2] ?? null }) as Misskey.entities.UserLite);
 
 // 置き場所（モックの openCard。幅 230px の真ん中が点に来るよう 115px 左へ、画面の端から 16px は空ける）
 const left = computed(() => Math.min(window.innerWidth - 246, Math.max(16, props.x - 115)));

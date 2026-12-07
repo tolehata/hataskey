@@ -27,11 +27,13 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 	<div :class="c('nc-head')">
 		<canvas v-face="{ person: who, image: avatar, size: 80 }"></canvas>
 		<div>
-			<div :class="c('nc-name')">{{ who.name }}</div>
+			<!-- 名前は本物の MkUserName と同じく plain の Mfm（絵文字を絵にする） -->
+			<div :class="c('nc-name')"><Mfm :text="who.name" :author="user" :plain="true" :nowrap="true" :emojiUrls="user.emojis"/></div>
 			<div :class="c('nc-handle')">{{ who.handle }}</div>
 		</div>
 	</div>
-	<div v-if="user.description" :class="c('nc-text')">{{ user.description }}</div>
+	<!-- 自己紹介は本物のユーザーのポップアップと同じく Mfm（全部の MFM） -->
+	<div v-if="user.description" :class="c('nc-text')"><Mfm :text="user.description" :author="user" :emojiUrls="user.emojis"/></div>
 	<div :class="c('nc-acts', 'text')">
 		<button v-for="b in buttons" :key="b.label" type="button" :class="[c('glass-btn'), b.send ? c('send-btn') : []]" @click="press(b.run)">{{ b.label }}</button>
 	</div>
@@ -47,6 +49,7 @@ import { V_ACTIONS } from '../inject.js';
 import { vFace } from './face.js';
 import { placeCard } from './card-place.js';
 import type * as Misskey from 'cherrypick-js';
+import Mfm from '@/components/global/MkMfm.js';
 import { i18n } from '@/i18n.js';
 import { userName } from '@/filters/user.js';
 import { $i } from '@/i.js';
