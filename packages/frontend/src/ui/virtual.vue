@@ -16,7 +16,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
 	<!-- ガラスの板の中身（景色の CSS3D の板の入れ物 pageHost に描く。設計 6.5.1） -->
-	<VPageHost :ring="ring" :floor="ringFloor" :portrait="pagePortrait" @ringEntry="onRingEntry"/>
+	<VPageHost :ring="ring" :floor="ringFloor" :portrait="pagePortrait" @ringEntry="onRingEntry" @route="routeFlow.tempMoved"/>
 	<!-- お知らせのダイアログ（中身は景色の CSS3D の入れ物 announcementHost に描く。開くたびに作り直す） -->
 	<VAnnouncementDialog
 		v-if="annCurrent"
@@ -158,10 +158,11 @@ import { useAnnouncements } from './virtual/data/announcements.js';
 import { useAnnouncementFlow } from './virtual/data/announcement-flow.js';
 import { useFireFlow } from './virtual/data/fire-flow.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
+import { createRouteFlow, installNavHook } from './virtual/data/route-flow.js';
 import { listenEsc } from './virtual/esc.js';
 import { createChromeHide } from './virtual/chrome/chrome-hide.js';
 import { keepGlassUiOff } from './virtual/glass/glass-ui-class.js';
-import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland } from './virtual/inject.js';
+import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland, registerActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
 import VPageDots from './virtual/chrome/VPageDots.vue';
@@ -203,6 +204,9 @@ const world = createWorld();
 const actions = createVActions(world);
 provide(V_WORLD, world);
 provide(V_ACTIONS, actions);
+// 本物の画面を開く口（輪のページ・臨時のページ）と住所の決まり。直接開いた道筋も、景色の最初の輪が届いたら開く（data/route-flow.ts）
+const routeFlow = createRouteFlow({ world, initialPath: mainRouter.getCurrentFullPath() });
+const unregisterRoute = registerActions(actions, { openRoute: routeFlow.openRoute });
 // 左上の島の口（ずっと同じ物を配る。中身は VLeftIsland が入れ、人の一覧・左メニュー・操作盤が胴の置き場を頼む）
 const leftIsland = createVLeftIsland();
 provide(V_LEFT_ISLAND, leftIsland);
@@ -349,6 +353,11 @@ world.events.on('pageChanged', p => {
  * 臨時のページは覚えない savedRing。モックの applyRing と同じ）。tl に書けるのは基本の 6 つとトレンドだけ
  */
 function onRingEntry(uid: string, patch: Partial<VRingEntry>) {
+	// 臨時のページの名前（中の画面の題）は、景色の輪の名前だけ替える（臨時のページは端末に覚えない）
+	if ('name' in patch) {
+		routeFlow.rename(uid, patch.name ?? '');
+		return;
+	}
 	if ('tl' in patch && !isRingTimeline(patch.tl)) return;
 	const floor = ringFloor.value;
 	const next = setEntry(ring.value, uid, patch) as VRingEntry[];
@@ -831,11 +840,14 @@ async function start() {
 let unlistenEsc: (() => void) | null = null;
 /** Hataskey UI 2 のグラス表示（html.hataGlassUi）を外しておく見張り（UI S の hataskey3.vue と同じ。カードと本物のポップアップの見た目のため） */
 let stopGlassUiOff: (() => void) | null = null;
+/** メインのルーターの移りを道筋の口へ回す navHook を外す（前の navHook に戻す） */
+let removeNavHook: (() => void) | null = null;
 
 onMounted(() => {
 	window.document.documentElement.dataset.vUi = 'true';
 	unlistenEsc = listenEsc(window);
 	stopGlassUiOff = keepGlassUiOff();
+	removeNavHook = installNavHook(mainRouter, path => actions.openRoute(path));
 	window.addEventListener('pointerdown', onPickerOutsidePress, true);
 	void start();
 });
@@ -843,6 +855,9 @@ onBeforeUnmount(() => {
 	disposed = true;
 	unlistenEsc?.();
 	stopGlassUiOff?.();
+	removeNavHook?.();
+	unregisterRoute();
+	routeFlow.dispose();
 	window.removeEventListener('pointerdown', onPickerOutsidePress, true);
 	presence?.dispose();
 	onlineCounter?.stop();

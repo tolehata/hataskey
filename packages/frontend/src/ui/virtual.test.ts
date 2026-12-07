@@ -39,6 +39,9 @@ type FakeWorld = {
 	setSound: ReturnType<typeof vi.fn>;
 	setPrefs: ReturnType<typeof vi.fn>;
 	setRing: ReturnType<typeof vi.fn>;
+	openTemp: ReturnType<typeof vi.fn>;
+	closeTemp: ReturnType<typeof vi.fn>;
+	pageHost: ReturnType<typeof vi.fn>;
 	setQuality: ReturnType<typeof vi.fn>;
 	goFloor: ReturnType<typeof vi.fn>;
 	setUpperAllowed: ReturnType<typeof vi.fn>;
@@ -68,6 +71,8 @@ const mocks = vi.hoisted(() => ({
 	pageHost: null as { ring: unknown; portrait: unknown; floor: unknown } | null,
 	/** VPageHost が外へ出す、輪の項目の書き換え（タイムラインの tl） */
 	pageHostRingEntry: null as ((uid: string, patch: Partial<VRingEntry>) => void) | null,
+	/** VPageHost が外へ出す、臨時のページの中の移り（route） */
+	pageHostRoute: null as ((uid: string, path: string) => void) | null,
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -117,6 +122,9 @@ vi.mock('./virtual/world.js', async () => {
 				setSound: vi.fn(),
 				setPrefs: vi.fn(),
 				setRing: vi.fn(),
+				openTemp: vi.fn(() => 'tmp-1'),
+				closeTemp: vi.fn(),
+				pageHost: vi.fn(() => null),
 				setQuality: vi.fn(),
 				goFloor: vi.fn(() => ({ ok: true })),
 				setUpperAllowed: vi.fn(),
@@ -158,9 +166,13 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 	}) };
 });
 vi.mock('@@/js/config.js', async importOriginal => ({ ...await importOriginal<typeof import('@@/js/config.js')>(), instanceName: 'Test instance' }));
+// メインのルーターは小さな道筋の表の本物の Nirax（navHook・same を確かめる）
 vi.mock('@/router.js', async () => {
-	const { ref } = await import('vue');
-	return { mainRouter: { currentRoute: ref({ path: '/' }) } };
+	const { defineComponent } = await import('vue');
+	const { Nirax } = await import('@/lib/nirax.js');
+	const page = defineComponent({ render: () => null });
+	const routes = ['/', '/settings', '/@:acct', '/my/drive'].map(path => ({ path, component: page }));
+	return { mainRouter: new Nirax(routes, '/', true, page) };
 });
 vi.mock('@/page.js', () => ({
 	provideMetadataReceiver: (receiver: typeof mocks.receiver) => { mocks.receiver = receiver; },
@@ -172,10 +184,11 @@ vi.mock('./virtual/chrome/VPageHost.vue', async () => {
 	return { default: defineComponent({
 		name: 'VPageHost',
 		props: ['ring', 'portrait', 'floor'],
-		emits: ['ringEntry'],
+		emits: ['ringEntry', 'route'],
 		setup(props, { emit }) {
 			mocks.pageHost = props;
 			mocks.pageHostRingEntry = (uid, patch) => emit('ringEntry', uid, patch);
+			mocks.pageHostRoute = (uid, path) => emit('route', uid, path);
 			return () => null;
 		},
 	}) };
@@ -206,7 +219,7 @@ let host = window.document.createElement('div');
 let originalTitle: string;
 
 function mount(path = '/') {
-	mainRouter.currentRoute.value = { path } as typeof mainRouter.currentRoute.value;
+	mainRouter.replaceByPath(path);
 	host = window.document.createElement('div');
 	window.document.body.append(host);
 	app = createApp(Virtual);
@@ -237,6 +250,7 @@ beforeEach(() => {
 	mocks.postForms.length = 0;
 	mocks.pageHost = null;
 	mocks.pageHostRingEntry = null;
+	mocks.pageHostRoute = null;
 	invalidateMutedUsers();
 	window.localStorage.clear();
 });
@@ -497,6 +511,86 @@ function presenceChannel(): FakeChannel {
 	const list = stream.channels.filter(c => c.channel === 'hataUiVPresence');
 	return list[list.length - 1];
 }
+
+describe('道筋の口と住所（data/route-flow.ts と、メインのルーター・VPageHost のつなぎ）', () => {
+	const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'cal', kind: 'cal' }];
+	const tmp = (path: string): VRingEntry => ({ uid: 'tmp-1', kind: 'app', temp: true, app: path, name: 'Loading…', from: 'fire' });
+	const flush = () => new Promise<void>(r => window.setTimeout(r, 0));
+
+	afterEach(() => {
+		window.history.replaceState(null, '', '/');
+		mainRouter.navHook = null;
+	});
+
+	test('VActions.openRoute は、写しのない画面を臨時のページで開く（景色の openTemp。回るのは景色）', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		const actions = mocks.injected!.actions as VActions;
+		actions.openRoute('/settings');
+		expect(world.openTemp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'app', app: '/settings' }));
+		// アプリの板の住所は、輪のページへ回る
+		actions.openRoute('/hatask?tab=cal');
+		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('cal');
+		expect(world.openTemp).toHaveBeenCalledTimes(1);
+	});
+
+	test('メインのルーターの移り（push）は道筋の口（VActions.openRoute）へ回り、メインのルーターは動かない', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		mainRouter.pushByPath('/@alice');
+		expect(world.openTemp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'app', app: '/@alice' }));
+		expect(mainRouter.getCurrentFullPath()).toBe('/');
+		// 口の中身を入れ替えたら、そちらへ回る
+		const openRoute = vi.fn();
+		registerActions(mocks.injected!.actions as VActions, { openRoute });
+		mainRouter.pushByPath('/hatagoes?view=%2Fhatady');
+		expect(openRoute).toHaveBeenCalledExactlyOnceWith('/hatask?view=%2Fhatady');
+	});
+
+	test('外すと、メインのルーターの navHook を前のものに戻す', async () => {
+		const prev = vi.fn(() => false);
+		mainRouter.navHook = prev;
+		mount();
+		expect(mainRouter.navHook).not.toBe(prev);
+		unmount();
+		expect(mainRouter.navHook).toBe(prev);
+	});
+
+	test('直接開いた道筋（/@alice）は、景色の最初の輪が届いたあとに一度だけ、臨時のページで開く', async () => {
+		const world = mount('/@alice');
+		await flush();
+		expect(world.openTemp).not.toHaveBeenCalled();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await flush();
+		expect(world.openTemp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'app', app: '/@alice' }));
+		world.events.emit('ringChanged', { floor: 1, ring: [...RING, tmp('/@alice')], index: 2 });
+		await flush();
+		expect(world.openTemp).toHaveBeenCalledTimes(1);
+		// 閉じたあとに同じ人をもう一度開く（メインのルーターは /@alice のまま。same で届く）
+		mainRouter.pushByPath('/@alice');
+		expect(world.openTemp).toHaveBeenCalledTimes(2);
+	});
+
+	test('臨時のページの題（ringEntry の name）は、景色の輪の名前だけ替え、端末には覚えない', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: [...RING, tmp('/settings')], index: 2 });
+		await nextTick();
+		mocks.pageHostRingEntry!('tmp-1', { name: 'Settings' });
+		expect(world.setRing).toHaveBeenCalledExactlyOnceWith(1, [...RING, { ...tmp('/settings'), name: 'Settings' }]);
+		expect(loadPrefs(vStorage).pages).toBeNull();
+	});
+
+	test('臨時のページで止まっている間は、住所をその道筋にし（中の移りも）、輪のページで止まったら「/」に戻す', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: [...RING, tmp('/@alice')], index: 2 });
+		world.events.emit('pageSettled', { uid: 'tmp-1' });
+		expect(window.location.pathname).toBe('/@alice');
+		mocks.pageHostRoute!('tmp-1', '/@alice/followers');
+		expect(window.location.pathname).toBe('/@alice/followers');
+		world.events.emit('pageSettled', { uid: 'cal' });
+		expect(window.location.pathname).toBe('/');
+	});
+});
 
 describe('椅子の顔の絵とマスコット', () => {
 	const img = (name: string) => ({ name }) as unknown as HTMLImageElement;
