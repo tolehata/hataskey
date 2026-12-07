@@ -1,0 +1,191 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<!--
+板の中の本物の HataGoes のペイン（設計 6.5.1）。アプリの板（VGlassPage）とお気に入りのページ（VFavoritesPage）が使う。
+HatagoesPane に渡す値と知らせの受け方は、本物の HataGoes の外枠（pages/hatagoes.vue）が HatagoesPane を使う形に合わせる。
+  - 新しい見た目はいつも夜（Night）。ロゴは単色、見た目（appearance）は受け取ってペインへ渡し返す
+  - よく使う画面（launcherApps）は外枠と同じ並べ方
+  - 板の外へ出る道（別のアプリ・アプリの外・外枠の共通の画面）は VActions.openRoute へ渡す（臨時のページを開くのは Task 28）
+  - アプリの口（register・unregister）と、アプリの設定・よく使う画面を開く処理は外枠と同じ
+作成の面（HatagoesCreateHost）は Task 30 が受け持つので、create・closeCreate はまだ受けない。
+-->
+
+<template>
+<HatagoesPane
+	:app="target.app"
+	:path="panePath"
+	:active="active"
+	:monochrome="monochrome"
+	:appearance="appearance"
+	:launcherApps="launcherApps"
+	:wide="wide"
+	:newLook="NIGHT"
+	:lookChosen="true"
+	:homeLayout="homeLayout"
+	:saveHomeLayout="saveHomeLayout"
+	:darkSync="darkSync"
+	:feedHeader="places.feedHeader"
+	:feedCase="places.feedCase"
+	:feedOverlay="places.feedOverlay"
+	:hatadyLookActions="places.hatadyLookActions"
+	:hatadyLookRow2="places.hatadyLookRow2"
+	:hatadyLookPop="places.hatadyLookPop"
+	@navigate="onNavigate"
+	@shellNavigate="path => goOut(appAddress(path))"
+	@notifications="goOut(PAGE_PATHS.notifications)"
+	@settings="openAppSettings"
+	@register="registerBridge"
+	@unregister="unregisterBridge"
+	@appearance="appearance = $event"
+	@exit="emit('exit')"
+	@leave="goOut"
+	@openLauncherScreen="openLauncherScreen"
+	@openAllApps="goOut(shellAddress('apps'))"
+/>
+</template>
+
+<script lang="ts" setup>
+import { computed, inject, ref, shallowRef } from 'vue';
+import { V_ACTIONS } from '../inject.js';
+import { PAGE_PATHS, appAddress, leaveAddress, shellAddress } from '../pages.js';
+import type { PaneTarget } from '../pages.js';
+import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
+import type { HataGoesAppearance, HataGoesBridge } from '@/utility/hatagoes-context.js';
+import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import type { HataLookTheme } from '@/utility/hata-look.js';
+import HatagoesPane from '@/components/hatagoes/HatagoesPane.vue';
+import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+import { provideMetadataReceiver } from '@/page.js';
+import { isLightHataLook } from '@/utility/hata-look.js';
+import { hatagoesScreenPath } from '@/utility/hatagoes-navigation.js';
+import { hatagoesUsageScreensForViewer, rankHatagoesLauncherScreens, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
+import { hataskHomeDarkSync } from '@/utility/hatask-home-layout.js';
+import { readAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
+
+/** 外枠の置き場（Hatady・HataFeed の板の帯。VAppBand の hosts と同じ名前） */
+export type VAppPaneHosts = {
+	hatadyLookActions: HTMLElement | null;
+	hatadyLookRow2: HTMLElement | null;
+	hatadyLookPop: HTMLElement | null;
+	feedHeader: HTMLElement | null;
+	feedCase: HTMLElement | null;
+	feedOverlay: HTMLElement | null;
+};
+
+/** 板の中の新しい見た目は、使う人が選んだテーマではなく、いつも夜（設計 6.5.1） */
+const NIGHT: HataLookTheme = 'night';
+const NO_HOSTS: VAppPaneHosts = { hatadyLookActions: null, hatadyLookRow2: null, hatadyLookPop: null, feedHeader: null, feedCase: null, feedOverlay: null };
+
+const props = defineProps<{
+	/** ペインのアプリと、はじめの道筋（pages.ts の paneTarget） */
+	target: PaneTarget;
+	/** 輪がこの板で止まっている（HatagoesPane の active・paneActive） */
+	active: boolean;
+	/** PC の並び（板の幅で決める） */
+	wide: boolean;
+	/** ホームの並び（ホームを描く板だけ。省くとペインの既定） */
+	homeLayout?: HataskHomeLayout;
+	/** ホームの並びの保存（渡さなければ、ペインが保存を断る） */
+	saveHomeLayout?: (layout: HataskHomeLayout) => Promise<void>;
+	/** 外枠の置き場（Hatady・HataFeed の板の帯） */
+	hosts?: VAppPaneHosts | null;
+}>();
+
+const emit = defineEmits<{
+	/** 中の画面が閉じた（HatagoesPane の exit）。焚き火へ戻るのは VPageHost */
+	exit: [];
+}>();
+
+const actions = inject(V_ACTIONS, null);
+/** 板の外の画面を開く（臨時のページ。Task 28） */
+const goOut = (path: string) => actions?.openRoute(path);
+/** 操作の知らせ（右上の島） */
+const say = (text: string) => actions?.toast(text);
+
+// 板の中の本物の画面の見出し（definePage）は、UI V の見出し（窓の題）へ渡さない。窓の題は本体の住所の画面が決める
+provideMetadataReceiver(() => {});
+
+const places = computed(() => props.hosts ?? NO_HOSTS);
+
+/** ペインの中で移った道筋（外枠の navigateFromPane が slot.path を書き替えるのと同じ） */
+const movedPath = ref<string | null>(null);
+const panePath = computed(() => movedPath.value ?? props.target.path);
+
+/** 夜の見た目は暗い地なので、ロゴは単色（外枠の brandOnDark と同じ決め方） */
+const monochrome = !isLightHataLook(NIGHT);
+const appearance = shallowRef<HataGoesAppearance | undefined>(undefined);
+/** Hatady・HataFeed のダーク連動。ホームの並びがあれば、その設定と夜の見た目から（外枠と同じ）。ほかの板はいつも暗い表示にそろえる */
+const darkSync = computed(() => (props.homeLayout ? hataskHomeDarkSync(props.homeLayout, NIGHT) : true));
+
+// よく使う画面（外枠の launcherApps と同じ並べ方）
+const screens: readonly HatagoesCatalogEntry[] = $i ? hatagoesUsageScreensForViewer({ isAdmin: $i.isAdmin, isModerator: $i.isModerator, policies: $i.policies as Record<string, unknown> }) : [];
+const launcherUsage = ref(readAkatsukiUsage($i?.id));
+const launcherApps = computed(() => rankHatagoesLauncherScreens(screens, launcherUsage.value));
+
+function onNavigate(path: string) {
+	const out = leaveAddress(path, props.target);
+	if (out == null) movedPath.value = path;
+	else goOut(out);
+}
+
+// アプリの口（外枠の registerBridge・unregisterBridge と同じ。別の口を外す知らせでは、今の口を外さない）
+const bridges = new Map<HatagoesApp, HataGoesBridge>();
+
+function registerBridge(app: HatagoesApp, bridge: HataGoesBridge) {
+	bridges.set(app, bridge);
+}
+
+function unregisterBridge(app: HatagoesApp, bridge: HataGoesBridge) {
+	if (bridges.get(app) === bridge) bridges.delete(app);
+}
+
+/** アプリの設定。Hatask は外枠の設定の画面、ほかはそのアプリの口（外枠の openAppSettings と同じ） */
+async function openAppSettings(app: HatagoesApp, section?: string): Promise<boolean> {
+	if (app === 'hatask') {
+		goOut(shellAddress('settings'));
+		return true;
+	}
+	try {
+		const bridge = bridges.get(app);
+		if (!bridge) throw new Error('bridge');
+		await bridge.openSettings(section);
+		return true;
+	} catch {
+		say(i18n.ts._hata._hatask._shell.couldNotOpenApp);
+		return false;
+	}
+}
+
+/** よく使う画面を開く（外枠の openScreen と同じ分け方。画面へ移るのは板の外へ） */
+async function openLauncherScreen(id: string) {
+	const screen = screens.find(candidate => candidate.id === id);
+	if (!screen) return;
+	const record = () => { launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens); };
+	if (screen.action === 'settings') {
+		if (await openAppSettings(screen.app)) record();
+		return;
+	}
+	if (screen.action) {
+		try {
+			const bridge = bridges.get(screen.app);
+			if (!bridge?.openTool) throw new Error('tool');
+			await bridge.openTool(screen.action);
+			record();
+		} catch {
+			say(i18n.ts._hata._hatask._shell.couldNotOpenScreen);
+		}
+		return;
+	}
+	// HataIgo などは HataGoes の中で展開せず、独立した画面へ移る
+	if (screen.standalone) {
+		record();
+		goOut(screen.path);
+		return;
+	}
+	goOut(appAddress(hatagoesScreenPath(screen)));
+}
+</script>
