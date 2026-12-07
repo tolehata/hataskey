@@ -9,20 +9,30 @@
 //   2. 層がなく、前の板が最初の道筋から動いていれば、その板の中で 1 つ前に戻る（板の口 VBoardNav。VPageHost が uid で引く）。
 //   3. そうでなければ、焚き火（2F では書斎。ringAnchor）へ回る。臨時のページは閉じない。
 //   - 焚き火を見ているときは積んだものがないので、戻るはブラウザのいつもの動き（サイトを出る）になる。UI V は何もしない。
+//     ただし読み直したあとで、基の下に前の読み込みの項目があれば、受けの項目で戻るを受けて、それらを飛ばして出る（下の「読み直し」）。
 //   - 階の移動中（起動の扉も）は、層を閉じるだけにする（板も輪も扉の向こうで、着いた階では輪が作り直される）。
-// - 積み方：自分の積んだ項目の数（深さ）を、あるべき数＝層の数＋（焚き火から離れていれば 1＋板の中で移った数）に合わせる。
+// - 積み方：自分の積んだ項目の数（深さ）を、あるべき数＝受けの項目（0 か 1）＋層の数＋（焚き火から離れていれば 1＋板の中で移った数）に合わせる。
 //   - 層が開いた・焚き火から離れた・板の中で移った（moved）ら pushState で積む。住所は変えない（その時の住所＝data/route-flow.ts の決まり）。
 //   - 層が戻る以外（×・Esc・外の押し）で閉じた・焚き火に戻ったら、history.go で戻して下ろす（その popstate は自分のものとして読み飛ばす）。
 //   - 同じコマの開け閉めは、microtask でまとめて差し引きで合わせる（続けて閉じても 1 度に戻す。入れ替えは積み直さない）。
 //     戻しを頼んだら、その popstate が来るまで次を頼まない（来なければ、少し待って済んだとみなす）。
 //   - 板の中の移りはすぐに積む（前の項目に移る前の住所を残し、そのあと route-flow が新しい項目の住所を移った先にする）。
-// - 印：積んだ項目と、作ったときの項目の state に { s: この回の印, d: 深さ } を持たせる。
+// - 印：積んだ項目と、作ったときの項目の state に { s: この回の印, d: 深さ, b: 基の下にある前の読み込みの項目の数 } を持たせる。
+//   - b + d は、この文書で UI V が最初に着いた項目から数えた位置（読み直しても変わらない）。
 //   - popstate では印を event.state から読む（本体の router.ts の受け手が先に走り、メインのルーターの replace で history.state を {} にするため）。
 //   - 処理のあとで、今の項目に印を書き戻し、住所を route-flow の決まりに合わせ直す（syncAddress）。
-//   - 印のない項目（前の読み込みの履歴・ハッシュの移り・消された印）へ来たら、頼んだ分（頼んでいなければ 1 つ）戻ったとみなす。
+//   - 印のない項目（ハッシュの移り・消された印など）へ来たら、頼んだ分（頼んでいなければ 1 つ）戻ったとみなす。
 //     多く数えると、あとの戻しでサイトを出てしまうので、少なめに数える。基（深さ 0）より下へは数えない。
 //   - 自分の積んだ所より先へ進んだら（進む）、やり直せるものはないので、そこまで戻す。
-// - dispose で聞くのをやめ、今の項目の印を消す。
+// - 読み直し：作ったときの項目に前の読み込みの印があれば、その位置を基の位置（b）にする。前の読み込みの項目は基の下に残る。
+//   - 基の下に前の読み込みの項目があれば、基の上に受けの項目を 1 つ積む（焚き火にいても深さ 1）。
+//     焚き火での戻るは基への popstate になるので、UI V が受けて、前の読み込みの項目を history.go でまとめて飛ばし、UI V の前の項目へ出る。
+//     前の項目へ戻ると読み込み直しになるブラウザ（読み直した項目だけが新しい文書）でも、飛ばした項目は読み込まない。
+//   - 前の読み込みの印は、位置で読む。基より下なら（履歴の一覧から飛んだなど）、そこからまとめて飛ばして出る。
+//     基より上（戻ってから読み直したあとの進む）なら、自分の項目と同じに数える（進むなので、あるべき数まで戻す）。
+//   - 作ったときの項目に印がなければ（新しく着いた・外して印を消したあと）、前の読み込みの印は印のない項目と同じに扱う（位置が合わないため）。
+//   - 出たあと（外）は、自分の項目か基より上の項目へ来るまで、popstate では何もせず、積みもしない。
+// - dispose で聞くのをやめ、今の項目の自分の印を消す。
 
 import { escStack } from './esc.js';
 import { ringAnchor } from './logic/page-ring.js';
@@ -56,7 +66,17 @@ export const V_HISTORY_MARK = 'hataskeyUiV';
 /** 頼んだ戻しの popstate が来ないとき、済んだとみなすまでの時間 */
 const TRAVEL_TIMEOUT_MS = 1000;
 
-type Mark = { s: string; d: number };
+type Mark = { s: string; d: number; b: number };
+
+const isCount = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
+
+/** state の印（どの回のものでも。形が合わなければ null。b のない印は 0） */
+function readMark(state: unknown): Mark | null {
+	if (state == null || typeof state !== 'object') return null;
+	const m = (state as Record<string, unknown>)[V_HISTORY_MARK] as Partial<Mark> | null | undefined;
+	if (m == null || typeof m.s !== 'string' || !isCount(m.d)) return null;
+	return { s: m.s, d: m.d, b: isCount(m.b) ? m.b : 0 };
+}
 
 /** 印を除いた state（物でなければ空の物） */
 function withoutMark(state: unknown): Record<string, unknown> {
@@ -84,6 +104,12 @@ export function useVHistory(o: {
 	const win = o.target ?? window;
 	/** この回の印（前の読み込み・前の UI V の印と見分ける） */
 	const session = Math.random().toString(36).slice(2, 10);
+	/** 作ったときの項目にあった前の読み込みの印（読み直したとき） */
+	const prev = readMark(hist.state);
+	/** 基の位置：基の下にある前の読み込みの項目の数（この文書で UI V が最初に着いた項目が 0） */
+	const base = prev != null ? prev.b + prev.d : 0;
+	/** 受けの項目の数：基の下に前の読み込みの項目があれば 1（焚き火での戻るを UI V で受けて、まとめて飛ばす） */
+	const guard = base > 0 ? 1 : 0;
 
 	/** 今いる項目の深さ（作ったときの項目が 0） */
 	let depth = 0;
@@ -98,18 +124,17 @@ export function useVHistory(o: {
 	let riding = false;
 	let queued = false;
 	let disposed = false;
+	/** 前の読み込みの項目を飛ばして、UI V の前の項目へ出た（自分の項目か基より上へ来るまで） */
+	let outside = false;
 
-	const markOf = (state: unknown): Mark | null => {
-		if (state == null || typeof state !== 'object') return null;
-		const m = (state as Record<string, unknown>)[V_HISTORY_MARK] as Partial<Mark> | null | undefined;
-		return m != null && m.s === session && typeof m.d === 'number' && Number.isInteger(m.d) && m.d >= 0 ? { s: m.s, d: m.d } : null;
-	};
-	const marked = (state: unknown, d: number) => ({ ...withoutMark(state), [V_HISTORY_MARK]: { s: session, d } satisfies Mark });
+	const marked = (state: unknown, d: number) => ({ ...withoutMark(state), [V_HISTORY_MARK]: { s: session, d, b: base } satisfies Mark });
+	/** 印の位置（この文書で UI V が最初に着いた項目から）。前の読み込みの印は、基の位置がわかっているときだけ読む */
+	const posOf = (m: Mark | null): number | null => (m != null && (m.s === session || prev != null) ? m.b + m.d : null);
 
 	const anchor = (): string => ringAnchor(floor);
 	const away = () => target != null && target !== anchor();
 	/** あるべき深さ */
-	const want = () => esc.size + (away() ? 1 + moves : 0);
+	const want = () => guard + esc.size + (away() ? 1 + moves : 0);
 
 	function stopTravelTimer() {
 		if (travelTimer == null) return;
@@ -120,7 +145,7 @@ export function useVHistory(o: {
 	/** 積んだ数を、あるべき数に合わせる（何度呼んでも同じ） */
 	function reconcile() {
 		queued = false;
-		if (disposed || traveling > 0) return;
+		if (disposed || traveling > 0 || outside) return;
 		const n = want();
 		while (depth < n) {
 			depth++;
@@ -145,36 +170,62 @@ export function useVHistory(o: {
 		queueMicrotask(reconcile);
 	}
 
-	/** 戻る 1 つ分（設計 6.5.6 の順） */
-	function stepBack() {
+	/** 戻る 1 つ分（設計 6.5.6 の順）。何かを閉じた・戻した・回したら true */
+	function stepBack(): boolean {
 		if (esc.size > 0) {
 			esc.handle();
-			return;
+			return true;
 		}
-		if (riding) return;
+		if (riding) return false;
 		const nav = target != null ? o.board(target) : null;
 		if (nav?.canGoBack()) {
 			nav.goBack();
 			moves = Math.max(0, moves - 1);
-			return;
+			return true;
 		}
 		if (away()) {
 			target = anchor();
 			moves = 0;
 			o.world.goToPage(target);
+			return true;
 		}
+		return false;
+	}
+
+	/** 今の項目（位置 from）から、前の読み込みの項目をまとめて飛ばして、UI V の前の項目へ出る */
+	function leave(from: number) {
+		outside = true;
+		depth = 0;
+		traveling = 0;
+		stopTravelTimer();
+		hist.go(-(from + 1));
 	}
 
 	function onPopState(ev: PopStateEvent) {
 		if (disposed) return;
-		const m = markOf(ev.state);
-		const d = m != null ? m.d : Math.max(0, depth - (traveling || 1));
+		const pos = posOf(readMark(ev.state));
+		if (outside) {
+			// 外にいる間は、自分の項目か基より上の項目へ来るまで何もしない（印も書かず、積みもしない）
+			if (pos == null || pos < base) return;
+			outside = false;
+		} else if (pos != null && pos < base) {
+			// 基より下（前の読み込みの項目）へ来た：そこからまとめて飛ばして出る
+			leave(pos);
+			return;
+		}
+		const d = pos != null ? pos - base : Math.max(0, depth - (traveling || 1));
 		const steps = depth - d;
 		const mine = Math.min(Math.max(steps, 0), traveling);
 		traveling = 0;
 		stopTravelTimer();
 		depth = d;
-		for (let i = mine; i < steps; i++) stepBack();
+		let acted = false;
+		for (let i = mine; i < steps; i++) acted = stepBack();
+		if (guard > 0 && pos === base && steps > mine && !acted) {
+			// 受けの項目から基へ戻った（焚き火での戻る）：前の読み込みの項目をまとめて飛ばして出る
+			leave(base);
+			return;
+		}
 		hist.replaceState(marked(hist.state, depth), '');
 		o.syncAddress?.();
 		reconcile();
@@ -189,6 +240,7 @@ export function useVHistory(o: {
 
 	hist.replaceState(marked(hist.state, 0), '');
 	win.addEventListener('popstate', onPopState);
+	if (guard > 0) schedule();
 	const offs = [
 		esc.onChange(schedule),
 		o.world.events.on('ringChanged', p => {
@@ -213,7 +265,7 @@ export function useVHistory(o: {
 			stopTravelTimer();
 			for (const off of offs.splice(0)) off();
 			win.removeEventListener('popstate', onPopState);
-			if (markOf(hist.state) != null) hist.replaceState(withoutMark(hist.state), '');
+			if (readMark(hist.state)?.s === session) hist.replaceState(withoutMark(hist.state), '');
 		},
 	};
 }

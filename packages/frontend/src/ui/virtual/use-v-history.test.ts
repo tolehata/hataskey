@@ -6,6 +6,7 @@
 // ブラウザの戻る（Android の戻るも）の順（use-v-history.ts。設計 6.5.6）を、偽の景色の知らせ・偽の層・手で作ったブラウザの履歴で確かめる。
 // 偽の履歴は本物と同じく、戻す・進むは次の流し（setTimeout）で popstate を出し、基より前へ戻ったら「サイトを出た」とする。
 // 本体の router.ts と同じく、UI V より先に popstate を聞いて state を {} に書き替える受け手も置ける。
+// 読み直し（項目はそのまま、新しい UI V を作る）・ほかのサイトの項目・別の文書の項目（そこへ移ると読み込み直し）も作れる。
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createEmitter } from './world-events.js';
 import { V_HISTORY_MARK, useVHistory } from './use-v-history.js';
@@ -17,15 +18,22 @@ import type { VEmitter, VFloor, VRingEntry, VWorldEvents } from './world-types.j
 const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'cal', kind: 'cal' }, { uid: 'tmp-1', kind: 'app', temp: true, app: '/@alice', from: 'fire' }];
 const RING_UPPER: VRingEntry[] = [{ uid: 'study', kind: 'study' }, { uid: 'hatady', kind: 'hatady' }];
 
-type Entry = { state: unknown; url: string };
+/** 履歴の項目。doc は文書（違う文書へ移ると popstate ではなく読み込み直し）、other はほかのサイト */
+type Entry = { state: unknown; url: string; doc?: number; other?: boolean };
 
 /** 手で作ったブラウザの履歴（同じ文書の項目だけ。0 番の前はよそのサイト） */
 class FakeBrowser {
 	public entries: Entry[] = [{ state: null, url: '/' }];
 	public index = 0;
-	/** 基より前へ戻った（サイトを出た） */
+	/** 基より前へ戻った・ほかのサイトの項目へ移った（サイトを出た） */
 	public left = false;
-	public readonly win = new EventTarget();
+	/** 別の文書の項目へ移って読み込み直した数 */
+	public loads = 0;
+	/** 読み込み直したとき（新しい UI V を作るのは試しの側） */
+	public onLoad: (() => void) | null = null;
+	/** popstate を出す窓（読み直すと作り直す。前の読み込みの UI V はもう聞かない） */
+	public win = new EventTarget();
+	private nextDoc = 100;
 	/** 戻す・進む（使う人の戻るも UI V の戻しも、ここを通る）。本物と同じく次の流しで popstate を出す */
 	public readonly go = vi.fn((delta: number) => {
 		window.setTimeout(() => this.traverse(delta), 0);
@@ -40,11 +48,11 @@ class FakeBrowser {
 			},
 			pushState: vi.fn((state: unknown, _unused: string, url?: string | URL | null) => {
 				this.entries.splice(this.index + 1);
-				this.entries.push({ state: structuredClone(state), url: url != null ? String(url) : this.current.url });
+				this.entries.push({ state: structuredClone(state), url: url != null ? String(url) : this.current.url, doc: this.current.doc });
 				this.index++;
 			}),
 			replaceState: vi.fn((state: unknown, _unused: string, url?: string | URL | null) => {
-				this.entries[this.index] = { state: structuredClone(state), url: url != null ? String(url) : this.current.url };
+				this.entries[this.index] = { ...this.current, state: structuredClone(state), url: url != null ? String(url) : this.current.url };
 			}),
 			go: this.go,
 		};
@@ -63,6 +71,15 @@ class FakeBrowser {
 		this.go(1);
 	}
 
+	/**
+	 * 読み直す（項目と state はそのまま）。cross なら、読み直した項目だけを新しい文書にする
+	 * （Chrome の形。ほかの項目へ戻ると読み込み直しになる）。そうでなければ、同じ文書のまま（ほかの項目へは popstate）
+	 */
+	public reload(cross = false) {
+		if (cross) this.entries[this.index] = { ...this.current, doc: this.nextDoc++ };
+		this.win = new EventTarget();
+	}
+
 	private traverse(delta: number) {
 		const to = this.index + delta;
 		if (to < 0) {
@@ -70,7 +87,18 @@ class FakeBrowser {
 			return;
 		}
 		if (to >= this.entries.length) return;
+		const fromDoc = this.current.doc ?? 0;
 		this.index = to;
+		if (this.current.other) {
+			this.left = true;
+			return;
+		}
+		if ((this.current.doc ?? 0) !== fromDoc) {
+			this.loads++;
+			this.win = new EventTarget();
+			this.onLoad?.();
+			return;
+		}
 		const ev = new Event('popstate') as PopStateEvent;
 		Object.defineProperty(ev, 'state', { value: structuredClone(this.current.state) });
 		this.win.dispatchEvent(ev);
@@ -140,6 +168,30 @@ function setup() {
 	});
 	made.push(h);
 	return h;
+}
+
+/** 新しい読み込みの UI V を作る（景色・層・板も新しくする）。前の読み込みの UI V は聞くのをやめる（印は消さない） */
+function restart() {
+	const old = made.splice(0);
+	world = { events: createEmitter<VWorldEvents>(), goToPage: vi.fn(() => true) };
+	layers = createLayers();
+	boards = new Map();
+	syncAddress = vi.fn();
+	const h = setup();
+	for (const x of old) x.dispose();
+	return h;
+}
+
+/** 読み直す（cross は Chrome の形。FakeBrowser.reload） */
+function reload(cross = false) {
+	browser.reload(cross);
+	return restart();
+}
+
+/** ほかのサイトから UI V へ来た（0 番がほかのサイト、1 番が UI V に着いた項目） */
+function fromOtherSite() {
+	browser.entries = [{ state: null, url: 'https://other.example/', other: true, doc: -1 }, { state: null, url: '/', doc: 1 }];
+	browser.index = 1;
 }
 
 /** 景色の知らせ：輪が届いた（起動・階に着いた） */
@@ -510,6 +562,196 @@ describe('進む・印のない項目', () => {
 		await flush();
 		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
 		expect(browser.index).toBe(0);
+		expect(browser.left).toBe(false);
+	});
+});
+
+describe('読み直したあと（前の読み込みが積んだ項目）', () => {
+	test('焚き火以外で読み直すと、焚き火での戻る 1 回で、前の読み込みの項目をまとめて飛ばし、UI V の前の項目へ出る（それより前へは出ない）', async () => {
+		fromOtherSite();
+		setup();
+		ringed();
+		goTo('cal');
+		await flush();
+		expect(browser.index).toBe(2);
+		reload();
+		ringed();
+		await flush();
+		// 基の上に受けの項目を 1 つ積む（焚き火での戻るを UI V で受けるため）
+		expect(browser.index).toBe(3);
+		expect(browser.go).not.toHaveBeenCalled();
+		browser.back();
+		await flush();
+		expect(browser.go).toHaveBeenLastCalledWith(-2);
+		expect(browser.index).toBe(0);
+		expect(browser.left).toBe(true);
+		expect(world.goToPage).not.toHaveBeenCalled();
+		// 出るときは住所を合わせ直さない（前の項目の住所を一瞬出さない）
+		expect(syncAddress).not.toHaveBeenCalled();
+	});
+
+	test('続けて読み直しても（層・板の中の移りの分も）、鎖ごと 1 回で飛ばす', async () => {
+		fromOtherSite();
+		setup();
+		ringed();
+		goTo('cal');
+		await flush();
+		reload();
+		ringed();
+		goTo('cal');
+		layers.add('a');
+		await flush();
+		expect(browser.index).toBe(5);
+		reload();
+		ringed();
+		await flush();
+		expect(browser.index).toBe(6);
+		browser.back();
+		await flush();
+		expect(browser.go).toHaveBeenLastCalledWith(-5);
+		expect(browser.index).toBe(0);
+		expect(browser.left).toBe(true);
+	});
+
+	test('読み直しのあとも、層・板・焚き火への戻るの順は同じで、焚き火まで来てから出る', async () => {
+		fromOtherSite();
+		setup();
+		ringed();
+		goTo('cal');
+		await flush();
+		reload();
+		ringed();
+		goTo('cal');
+		layers.add('a');
+		await flush();
+		browser.back();
+		await flush();
+		expect(layers.size).toBe(0);
+		browser.back();
+		await flush();
+		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
+		expect(browser.index).toBe(3);
+		expect(browser.left).toBe(false);
+		browser.back();
+		await flush();
+		expect(browser.index).toBe(0);
+		expect(browser.left).toBe(true);
+	});
+
+	test('読み直した項目だけが新しい文書になるブラウザ（前の項目へは読み込み直し）でも、前の読み込みの項目を読み込まずに出る', async () => {
+		fromOtherSite();
+		setup();
+		ringed();
+		goTo('cal');
+		await flush();
+		reload(true);
+		ringed();
+		await flush();
+		browser.back();
+		await flush();
+		expect(browser.loads).toBe(0);
+		expect(browser.index).toBe(0);
+		expect(browser.left).toBe(true);
+	});
+
+	test('戻ってから読み直し、進むで前の読み込みの項目へ来ても、外へは出さず、進むと同じくそこまで戻す', async () => {
+		fromOtherSite();
+		setup();
+		ringed();
+		goTo('cal');
+		await flush();
+		browser.back();
+		await flush();
+		expect(browser.index).toBe(1);
+		reload();
+		ringed();
+		await flush();
+		// 基の下に前の読み込みの項目はないので、受けの項目は積まない
+		expect(browser.index).toBe(1);
+		browser.forward();
+		await flush();
+		expect(browser.index).toBe(1);
+		expect(browser.left).toBe(false);
+		expect(world.goToPage).not.toHaveBeenCalled();
+		// 焚き火での戻るは、今までどおりブラウザへ（UI V の前の項目へ）
+		browser.back();
+		await flush();
+		expect(browser.index).toBe(0);
+		expect(browser.left).toBe(true);
+	});
+
+	test('読み込み直しになるブラウザで、進むで前の読み込みの項目へ来たら、そこを基にして留まる（続けて動かさない）', async () => {
+		fromOtherSite();
+		setup();
+		ringed();
+		goTo('cal');
+		await flush();
+		browser.back();
+		await flush();
+		reload(true);
+		ringed();
+		await flush();
+		browser.onLoad = () => {
+			restart();
+			ringed();
+		};
+		browser.forward();
+		await flush();
+		expect(browser.loads).toBe(1);
+		expect(browser.left).toBe(false);
+		// 使う人の戻る・進むのほかに、UI V は戻しも進めもしない（受けの項目を積むだけ）
+		expect(browser.go).toHaveBeenCalledTimes(2);
+		expect(browser.index).toBe(3);
+		expect(depthOf(browser.current)).toBe(1);
+	});
+
+	test('履歴の一覧から前の読み込みの項目へ飛んだら（基より下）、まとめて飛ばして UI V の前の項目へ出る', async () => {
+		fromOtherSite();
+		setup();
+		ringed();
+		goTo('cal');
+		await flush();
+		reload();
+		ringed();
+		await flush();
+		browser.go(-2);
+		await flush();
+		expect(browser.go).toHaveBeenLastCalledWith(-1);
+		expect(browser.index).toBe(0);
+		expect(browser.left).toBe(true);
+	});
+
+	test('出た先が同じ文書の項目（UI V の前の、印のない項目）なら、そこでは何もしない。進んで基へ戻ったら、また受けの項目を積む', async () => {
+		browser.entries = [{ state: null, url: '/before' }, { state: null, url: '/' }];
+		browser.index = 1;
+		setup();
+		ringed();
+		goTo('cal');
+		await flush();
+		reload();
+		ringed();
+		await flush();
+		browser.back();
+		await flush();
+		expect(browser.index).toBe(0);
+		expect(browser.entries[0].state).toBeNull();
+		expect(syncAddress).not.toHaveBeenCalled();
+		const pushes = browser.api.pushState.mock.calls.length;
+		layers.add('a');
+		await flush();
+		layers.drop('a');
+		await flush();
+		expect(browser.api.pushState).toHaveBeenCalledTimes(pushes);
+		// 前の読み込みの項目へ進んでも、まだ外
+		browser.forward();
+		await flush();
+		expect(browser.index).toBe(1);
+		expect(browser.api.pushState).toHaveBeenCalledTimes(pushes);
+		browser.forward();
+		await flush();
+		expect(syncAddress).toHaveBeenCalledTimes(1);
+		expect(browser.index).toBe(3);
+		expect(depthOf(browser.current)).toBe(1);
 		expect(browser.left).toBe(false);
 	});
 });

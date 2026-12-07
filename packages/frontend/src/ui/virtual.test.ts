@@ -685,6 +685,26 @@ describe('戻るの順（use-v-history.ts と、層・VPageHost・景色のつ�
 		expect(push).not.toHaveBeenCalled();
 	});
 
+	test('読み直したあと（作ったときの項目に前の読み込みの印がある）は受けの項目を積み、焚き火での戻る 1 回で前の読み込みの項目をまとめて飛ばす', async () => {
+		// 前の読み込み：着いた項目と、カレンダーへ回って積んだ項目（そこで読み直した）
+		window.history.replaceState({ hataskeyUiV: { s: 'old', d: 0, b: 0 } }, '', '/');
+		window.history.pushState({ hataskeyUiV: { s: 'old', d: 1, b: 0 } }, '', '/');
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		toPage(world, 'fire', 0);
+		await flush();
+		expect(mark()).toBe(1);
+		// 使う人の戻るは本物に通し、UI V がまとめて飛ばす戻し（-2）は通さずに見るだけ（前の試しの項目へ行かない）
+		const realGo = window.history.go.bind(window.history);
+		const go = spyHistory('go').mockImplementation((delta?: number) => {
+			if (delta !== -2) realGo(delta);
+		});
+		window.history.go(-1);
+		await flush();
+		expect(go).toHaveBeenLastCalledWith(-2);
+		expect(world.goToPage).not.toHaveBeenCalled();
+	});
+
 	test('外したら popstate を聞かず、今の項目の印を消す', async () => {
 		const world = mount();
 		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
