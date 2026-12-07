@@ -401,8 +401,11 @@ world.events.on('rideStarted', r => {
 	// 動きを減らす設定では扉を出さないので、待つ間は操作盤に一行出す（起動の扉では出さない）
 	if (reduceMotion && !r.boot) elevatorPanel.value?.showStatus(i18n.ts._hata._uiV.elevator.moving);
 	// 閉じたあとの焦点を控え、景色に貼り付いた層とまわりを inert に（html.in-elevator が全面の幕を出す。起動の扉でも同じ）
-	const active = window.document.activeElement;
-	rideFocus = active instanceof HTMLElement && active !== window.document.body ? active : (chrome.value?.floorButton ?? null);
+	// 起動の扉では控えない（モックの起動の扉は hideForRide を通らず tripFocus が null のまま。開き切っても焦点を動かさない）
+	if (!r.boot) {
+		const active = window.document.activeElement;
+		rideFocus = active instanceof HTMLElement && active !== window.document.body ? active : (chrome.value?.floorButton ?? null);
+	}
 	window.document.documentElement.classList.add('in-elevator');
 	setLayersInert(true);
 	// 起動の扉は読み上げない（モックの quiet）

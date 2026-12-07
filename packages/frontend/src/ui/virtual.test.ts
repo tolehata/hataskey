@@ -1295,6 +1295,21 @@ describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保�
 		expect(window.document.activeElement).toBe(floorBtn());
 	});
 
+	test('起動の扉（boot）では焦点を控えず、扉が開き切っても階の札へ移さない（in-elevator と inert は付いて外れる）', async () => {
+		const world = mount();
+		(window.document.activeElement as HTMLElement | null)?.blur();
+		world.events.emit('rideStarted', { to: 1, boot: true });
+		await nextTick();
+		expect(html().classList.contains('in-elevator')).toBe(true);
+		for (const id of layerIds) expect(inert(id)).toBe(true);
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		expect(html().classList.contains('in-elevator')).toBe(false);
+		for (const id of layerIds) expect(inert(id)).toBe(false);
+		expect(window.document.activeElement).toBe(window.document.body);
+		expect(window.document.activeElement).not.toBe(floorBtn());
+	});
+
 	test('幕を押すと world.skipRide が呼ばれる。Esc の「動きを飛ばす」は景色の側（world.js の elevatorKeys）がするので、ここでは呼ばない', async () => {
 		const world = mount();
 		world.events.emit('rideStarted', { to: 2, boot: false });
