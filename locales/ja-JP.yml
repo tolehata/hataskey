@@ -5243,6 +5243,19 @@ _hata:
       reply: "返信"
       reacted: "{emoji} を付けました"
       unreacted: "{was} を外しました"
+    fire:
+      label: "焚き火から湧く投稿のタイムライン"
+      head: "焚き火から湧く投稿"
+      switched: "{label}に切り替えました"
+      nudge: "焚き火を押すたびに、次のタイムラインへ"
+      tipA: "焚き火を押すと、湧き上がる投稿の"
+      tipB: "タイムラインを切り替えられます"
+      close: "閉じる"
+      timelines:
+        home: "ホーム"
+        local: "ローカル"
+        social: "ソーシャル"
+        global: "グローバル"
   _hatady:
     _media:
       collection: "コレクション"

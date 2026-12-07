@@ -2425,3 +2425,181 @@ describe('お知らせの帯とダイアログ', () => {
 		expect(cluster().classList.contains('ann')).toBe(true);
 	});
 });
+
+describe('焚き火の選び板とはじめての案内（VFirePicker と data/fire-flow.ts のつなぎ）', () => {
+	const frameOf = (o: Partial<VFrame>) => ({ dt: 100, floor: 1, onFire: 1, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null, ...o }) as VFrame;
+	const frames = (world: FakeWorld, ms: number, o: Partial<VFrame> = {}) => { for (let t = 0; t < ms; t += 100) world.events.emit('frame', frameOf(o)); };
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const box = () => chrome().querySelector<HTMLElement>(':scope > .fire-picker')!;
+	const tipEl = () => chrome().querySelector<HTMLElement>(':scope > .fire-tip')!;
+	const nudgeEl = () => chrome().querySelector<HTMLElement>(':scope > .fire-nudge')!;
+	const chip = (label: string) => [...box().querySelectorAll<HTMLButtonElement>('button.fpk-chip')].find(b => b.textContent === label)!;
+	const pressed = () => [...box().querySelectorAll<HTMLButtonElement>('button.fpk-chip')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent);
+	const isOn = (el: HTMLElement) => el.classList.contains('on');
+	const flush = async () => {
+		await nextTick();
+		await nextTick();
+	};
+	const tapFire = async (world: FakeWorld) => {
+		world.events.emit('fireTap', {});
+		await flush();
+	};
+	const pressOn = (target: EventTarget) => target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+	const startWith = (capsuleTimeline: string) => window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, capsuleTimeline }));
+
+	test('選び板・吹き出し・案内・輪は #v-chrome の直下（なぞりの案内のあと）', () => {
+		mount();
+		const kids = [...chrome().children];
+		const at = (cls: string) => kids.findIndex(e => e.classList.contains(cls));
+		expect(at('fire-ring')).toBeGreaterThan(at('swipe-tip'));
+		expect([at('fire-ring'), at('fire-picker'), at('fire-nudge'), at('fire-tip')]).toEqual([at('fire-ring'), at('fire-ring') + 1, at('fire-ring') + 2, at('fire-ring') + 3]);
+	});
+
+	test('焚き火を押すたびに ホーム → ローカル → ソーシャル → グローバル の順で次へ進み、景色と覚えを切り替え、選び板が出て今の札が押されている', async () => {
+		startWith('home');
+		const world = mount();
+		expect(isOn(box())).toBe(false);
+		expect(pressed()).toEqual(['ホーム']);
+		for (const [id, label] of [['local', 'ローカル'], ['social', 'ソーシャル'], ['global', 'グローバル'], ['home', 'ホーム']]) {
+			await tapFire(world);
+			expect(world.setCapsuleTimeline).toHaveBeenLastCalledWith(id);
+			expect(loadPrefs(vStorage).capsuleTimeline).toBe(id);
+			expect(isOn(box())).toBe(true);
+			expect(pressed()).toEqual([label]);
+		}
+	});
+
+	test('札を押すとそのタイムラインになる。⋯ のメニューから替えると、選び板の札もそろい、次はその次へ進む', async () => {
+		const world = mount();
+		await tapFire(world);
+		chip('グローバル').click();
+		await flush();
+		expect(world.setCapsuleTimeline).toHaveBeenLastCalledWith('global');
+		expect(loadPrefs(vStorage).capsuleTimeline).toBe('global');
+		expect(pressed()).toEqual(['グローバル']);
+
+		chrome().querySelector<HTMLButtonElement>('button.menu-btn')!.click();
+		await flush();
+		const band = chrome().querySelector<HTMLElement>('.ns-rows > .mn-body .mn-band[aria-label="焚き火から湧く投稿"]')!;
+		[...band.querySelectorAll('button')].find(b => b.textContent === 'ホーム')!.click();
+		await flush();
+		expect(world.setCapsuleTimeline).toHaveBeenLastCalledWith('home');
+		expect(pressed()).toEqual(['ホーム']);
+		await tapFire(world);
+		expect(world.setCapsuleTimeline).toHaveBeenLastCalledWith('local');
+	});
+
+	test('吹き出しは、板を出すたびにはじめの 3 回まで。出ている間にもう一度押したら、もう出ない（この端末に覚える）', async () => {
+		const world = mount();
+		await tapFire(world);
+		expect(isOn(nudgeEl())).toBe(true);
+		expect(JSON.parse(vStorage.getItem('campfire-mock:fire-hint')!)).toEqual({ shown: 1, learned: false });
+		await tapFire(world);
+		expect(isOn(nudgeEl())).toBe(false);
+		expect(JSON.parse(vStorage.getItem('campfire-mock:fire-hint')!)).toEqual({ shown: 1, learned: true });
+		world.events.emit('pageLeave', { uid: 'fire' });
+		await tapFire(world);
+		expect(isOn(box())).toBe(true);
+		expect(isOn(nudgeEl())).toBe(false);
+	});
+
+	test('選び板の外を押すと閉じる。焚き火（景色の canvas）と板の中の押しでは閉じない', async () => {
+		const world = mount();
+		await tapFire(world);
+		pressOn(host.querySelector('#v-scene')!);
+		pressOn(chip('ホーム'));
+		await flush();
+		expect(isOn(box())).toBe(true);
+		pressOn(window.document.body);
+		await flush();
+		expect(isOn(box())).toBe(false);
+	});
+
+	test('焚き火のページを離れた（onFire < 0.6）・ページを離れた・階に着いた・景色の空いた所を押した・触れずに 4.5 秒で閉じる', async () => {
+		const world = mount();
+		const closesBy = async (act: () => void) => {
+			await tapFire(world);
+			expect(isOn(box())).toBe(true);
+			act();
+			await flush();
+			expect(isOn(box())).toBe(false);
+		};
+		await closesBy(() => frames(world, 100, { onFire: 0.5 }));
+		await closesBy(() => world.events.emit('pageLeave', { uid: 'fire' }));
+		await closesBy(() => world.events.emit('floorArrived', { floor: 1, quiet: false }));
+		await closesBy(() => world.events.emit('sceneTap', { light: false }));
+		await tapFire(world);
+		frames(world, 4400);
+		await flush();
+		expect(isOn(box())).toBe(true);
+		frames(world, 200);
+		await flush();
+		expect(isOn(box())).toBe(false);
+	});
+
+	test('乗せている間は閉じない。お知らせのダイアログが開いたら閉じる', async () => {
+		mocks.me = { ...ME, unreadAnnouncements: [{ id: 'd1', title: '題', text: '本文', display: 'dialog', createdAt: '2026-12-01T00:00:00.000Z', imageUrl: null, icon: 'info', needConfirmationToRead: false, isRead: false } as unknown as Misskey.entities.Announcement] };
+		const world = mount();
+		await tapFire(world);
+		box().dispatchEvent(new PointerEvent('pointerenter'));
+		frames(world, 4400);
+		await flush();
+		expect(isOn(box())).toBe(true);
+		frames(world, 100);
+		await flush();
+		expect(world.announcementHost().querySelector('.ann-dialog')).not.toBeNull();
+		expect(isOn(box())).toBe(false);
+	});
+
+	test('選び板は景色のコマの炎の先へ置く（出ている間だけ）', async () => {
+		const world = mount();
+		const fire = { tip: { x: 300, y: 400 }, rim: { x: 300, y: 600, w: 120, h: 30 } };
+		frames(world, 100, { fire });
+		await flush();
+		expect(box().style.translate).toBe('');
+		await tapFire(world);
+		frames(world, 100, { fire });
+		await flush();
+		// happy-dom は大きさを測らないので、板の大きさは 0×0（上は尾 16＋8 まで）
+		expect(box().style.translate).toBe('300px 400px');
+	});
+
+	test('案内は、スワイプの案内が済んで焚き火に 5 秒いたら一度だけ出て、× で閉じると見た印が残る', async () => {
+		vStorage.setItem('campfire-mock:swipe-tip', 'seen');
+		const world = mount();
+		frames(world, 4900);
+		await flush();
+		expect(isOn(tipEl())).toBe(false);
+		frames(world, 100);
+		await flush();
+		expect(isOn(tipEl())).toBe(true);
+		tipEl().querySelector<HTMLButtonElement>('button')!.click();
+		await flush();
+		expect(isOn(tipEl())).toBe(false);
+		expect(vStorage.getItem('campfire-mock:fire-tip')).toBe('seen');
+	});
+
+	test('案内は 9 秒たつか火を離れたら閉じる。スワイプの案内が済む前と 2F では出ない', async () => {
+		const world = mount();
+		// スワイプの案内が先に出る（2.5 秒）。済むまでは焚き火の案内を数えない
+		frames(world, 6000);
+		await flush();
+		expect(host.querySelector<HTMLElement>('section.swipe-tip')!.hidden).toBe(false);
+		expect(isOn(tipEl())).toBe(false);
+		host.querySelector<HTMLButtonElement>('section.swipe-tip button')!.click();
+		frames(world, 6000, { floor: 2 });
+		await flush();
+		expect(isOn(tipEl())).toBe(false);
+		frames(world, 5000);
+		await flush();
+		expect(isOn(tipEl())).toBe(true);
+		// 出したコマから数える
+		frames(world, 8900);
+		await flush();
+		expect(isOn(tipEl())).toBe(true);
+		frames(world, 100);
+		await flush();
+		expect(isOn(tipEl())).toBe(false);
+		expect(vStorage.getItem('campfire-mock:fire-tip')).toBe('seen');
+	});
+});

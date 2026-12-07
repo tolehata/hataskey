@@ -19697,6 +19697,54 @@ export interface Locale extends ILocale {
                  */
                 "unreacted": ParameterizedString<"was">;
             };
+            "fire": {
+                /**
+                 * 焚き火から湧く投稿のタイムライン
+                 */
+                "label": string;
+                /**
+                 * 焚き火から湧く投稿
+                 */
+                "head": string;
+                /**
+                 * {label}に切り替えました
+                 */
+                "switched": ParameterizedString<"label">;
+                /**
+                 * 焚き火を押すたびに、次のタイムラインへ
+                 */
+                "nudge": string;
+                /**
+                 * 焚き火を押すと、湧き上がる投稿の
+                 */
+                "tipA": string;
+                /**
+                 * タイムラインを切り替えられます
+                 */
+                "tipB": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                "timelines": {
+                    /**
+                     * ホーム
+                     */
+                    "home": string;
+                    /**
+                     * ローカル
+                     */
+                    "local": string;
+                    /**
+                     * ソーシャル
+                     */
+                    "social": string;
+                    /**
+                     * グローバル
+                     */
+                    "global": string;
+                };
+            };
         };
         "_hatady": {
             "_media": {

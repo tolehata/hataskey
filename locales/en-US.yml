@@ -5092,6 +5092,19 @@ _hata:
       reply: "Reply"
       reacted: "Reacted with {emoji}"
       unreacted: "Removed {was}"
+    fire:
+      label: "Timeline of posts rising from the campfire"
+      head: "Posts rising from the campfire"
+      switched: "Switched to {label}"
+      nudge: "Each tap on the campfire moves to the next timeline"
+      tipA: "Tap the campfire to switch the timeline"
+      tipB: "of the posts rising from it"
+      close: "Close"
+      timelines:
+        home: "Home"
+        local: "Local"
+        social: "Social"
+        global: "Global"
   _hatady:
     _media:
       collection: "Collection"

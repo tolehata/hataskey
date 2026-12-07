@@ -65,6 +65,19 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		</template>
 		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
 		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
+		<!-- 焚き火を押すと出る選び板・吹き出し・はじめての案内と輪（状態は data/fire-flow.ts。置き場は毎コマ替わるので、入れ物ごと渡す） -->
+		<VFirePicker
+			ref="firePicker"
+			:open="fireOpen"
+			:current="fireCurrent"
+			:tipShown="fireTipShown"
+			:hintShown="fireHintShown"
+			:place="fireFlow.place"
+			:still="reduceMotion"
+			@choose="fireFlow.choose"
+			@closeTip="fireFlow.endTip"
+			@hover="fireFlow.setHover"
+		/>
 		<!-- 左メニューと操作盤（中身は左上の島の胴に描く。左メニューの後ろの幕は #v-chrome の直下） -->
 		<VSideMenu ref="sideMenu" :me="mePerson" :unread="bellUnread" :announcementsUnread="!announcementsRead" @item="onSideItem"/>
 		<VElevatorPanel ref="elevatorPanel" :floor="floor" :upperAllowed="upperAllowed" :calm="reduceMotion" :blocked="riding" @pick="onFloorPick"/>
@@ -140,6 +153,7 @@ import { dotIcons, dotNames } from './virtual/chrome/page-dots.js';
 import { useNotifyFeed } from './virtual/data/notify-feed.js';
 import { useAnnouncements } from './virtual/data/announcements.js';
 import { useAnnouncementFlow } from './virtual/data/announcement-flow.js';
+import { useFireFlow } from './virtual/data/fire-flow.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { listenEsc } from './virtual/esc.js';
 import { keepGlassUiOff } from './virtual/glass/glass-ui-class.js';
@@ -165,6 +179,7 @@ import VAnnouncementBanner from './virtual/chrome/VAnnouncementBanner.vue';
 import VAnnouncementDialog from './virtual/chrome/VAnnouncementDialog.vue';
 import VAnnouncementSheet from './virtual/chrome/VAnnouncementSheet.vue';
 import VCapsules from './virtual/chrome/VCapsules.vue';
+import VFirePicker from './virtual/chrome/VFirePicker.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -285,7 +300,7 @@ if (presence) {
 }
 
 // ── 火から立ちのぼる投稿（設計 6.6 行 1） ──
-// 選んだタイムライン（起動のときは覚えの値。焚き火を押す切り替えは Task 24）の投稿を絞って景色に渡す。待ちの列と間合いは景色の中。
+// 選んだタイムライン（起動のときは覚えの値。焚き火を押す・選び板・⋯ のメニューで切り替える。下の fireFlow）の投稿を絞って景色に渡す。待ちの列と間合いは景色の中。
 // 使えないタイムライン（LTL・GTL を許していないサーバー）でも、つなぐだけはつなぐ（サーバーが断るので、何も立ちのぼらない）。
 /** 火から湧くタイムライン。変えたら景色の間合い・待ちを切り替える */
 const capsuleTimeline = ref<VCapsuleTimeline>(boot.prefs.capsuleTimeline);
@@ -373,6 +388,26 @@ const announcementsRead = computed(() => (announcements?.unread.value.length ?? 
 // お知らせの帯（入力バーの上の段）・ダイアログのつなぎ（列・最初の 4.5 秒・既読）。作っている間は共通のお知らせダイアログを止める
 const annFlow = useAnnouncementFlow({ feed: announcements, world, toast: text => actions.toast(text) });
 const { banners: annBanners, annWanted, current: annCurrent } = annFlow;
+
+// ── 焚き火の選び板・はじめての案内（設計 6.6。モック main.js 1026〜1060・1276〜1293・1423〜1437・1662・1860〜1878 行） ──
+// 焚き火を押す（fireTap）・板の札・⋯ のメニューで火から湧くタイムラインを切り替え、覚える（capsuleTimeline を見ている watch が setCapsuleTimeline を呼ぶ）。
+// 状態と毎コマの決まり（閉じる・案内の門・置き場）は data/fire-flow.ts。景色の空いた所の押しと板の外の押しは、下の「景色の空いた所の押し」の所でつなぐ。
+// 景色のコマの聞き手は、なぞりの案内（swipeGate）とお知らせ（annFlow）のあとに付く（同じコマの済んだ・開いたを見る。モックと同じ順）。
+const fireFlow = useFireFlow({
+	world,
+	storage: vStorage,
+	current: capsuleTimeline.value,
+	switchTo: id => {
+		capsuleTimeline.value = id;
+		updatePrefs({ capsuleTimeline: id });
+	},
+	swipeDone: () => swipeGate.state === 'done',
+	annBlocking: () => annFlow.blocking.value,
+	annDialogOpen: () => annFlow.dialogOpen.value,
+});
+// 置き場（fireFlow.place）は毎コマ替わるので、取り出さずに入れ物ごと渡す（テンプレートで値に開くと、VChrome が毎コマ描き直す）
+const { pickerOpen: fireOpen, current: fireCurrent, tipShown: fireTipShown, hintShown: fireHintShown } = fireFlow;
+const firePicker = useTemplateRef<InstanceType<typeof VFirePicker>>('firePicker');
 
 /**
  * 押した通知の先へ（浮かぶ札・鐘の一覧の行。行き先は useNotifyFeed の target）。投稿は投稿のカード、人は人のカード、
@@ -468,10 +503,9 @@ function onMenuHidden(on: boolean) {
 	actions.toast(on ? i18n.ts._hata._uiV.menu.hiddenOnSay : i18n.ts._hata._uiV.menu.hiddenOffSay);
 }
 
-/** 焚き火から湧く投稿：覚えて、景色の間合いと待ちを切り替える（capsuleTimeline を見ている watch が setCapsuleTimeline を呼ぶ） */
+/** 焚き火から湧く投稿：選び板と同じ口で切り替えて覚える（違うときだけ。選び板の今の値もそろう。モック main.js 1662 行） */
 function onMenuCapsuleTimeline(id: VCapsuleTimeline) {
-	capsuleTimeline.value = id;
-	updatePrefs({ capsuleTimeline: id });
+	fireFlow.choose(id);
 }
 
 function onMenuVolume(v: number) {
@@ -709,6 +743,17 @@ function onPersonRow(r: { person: VPerson; x: number; y: number; isMe: boolean }
 	cardsLayer.value?.openPerson(r.person, r.x, r.y, { isMe: r.isMe, below: true });
 }
 
+// ── 景色の空いた所の押し（モック main.js 1291・1399・1437 行） ──
+// 選び板が開いていれば閉じる。
+// 選び板の外を押しても閉じる（焚き火そのもの＝景色の canvas を押したときは、次へ進めるので閉じない）
+world.events.on('sceneTap', () => {
+	if (fireOpen.value) fireFlow.closePicker();
+});
+
+function onPickerOutsidePress(ev: PointerEvent) {
+	if (fireOpen.value && ev.target !== sceneEl.value && !firePicker.value?.contains(ev.target as Node | null)) fireFlow.closePicker();
+}
+
 /** 景色を押したら、見るだけになっていた画面が入り直す（設計 6.7.3。座っていれば何も送らない）。押すたびには呼ばない */
 const reclaimGate = new Throttle(2000);
 
@@ -742,18 +787,21 @@ onMounted(() => {
 	window.document.documentElement.dataset.vUi = 'true';
 	unlistenEsc = listenEsc(window);
 	stopGlassUiOff = keepGlassUiOff();
+	window.addEventListener('pointerdown', onPickerOutsidePress, true);
 	void start();
 });
 onBeforeUnmount(() => {
 	disposed = true;
 	unlistenEsc?.();
 	stopGlassUiOff?.();
+	window.removeEventListener('pointerdown', onPickerOutsidePress, true);
 	presence?.dispose();
 	onlineCounter?.stop();
 	capsuleFeed?.dispose();
 	composer.dispose();
 	notifyFeed?.dispose();
 	annFlow.dispose();
+	fireFlow.dispose();
 	announcements?.dispose();
 	world.dispose();
 	window.document.documentElement.classList.remove('in-elevator', 'floor-2');
