@@ -903,6 +903,9 @@ const api: VChromeApi = {
 	fit: () => fit(),
 };
 provide(V_CHROME, api);
+
+// 親（virtual.vue）は V_CHROME を inject できない（V_CHROME の持ち主の親なので）。階の札だけを、扉のあとの焦点の戻し先として見せる
+defineExpose({ floorButton: floorEl });
 </script>
 
 <style lang="scss" module>

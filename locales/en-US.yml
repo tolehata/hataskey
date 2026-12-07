@@ -4923,6 +4923,7 @@ _hata:
       locked: "The 2F Study is restricted by role"
       lockedLabel: "2F Study (role required)"
       moving: "Moving…"
+      loading: "Loading…"
     sideMenu:
       close: "Close side menu"
       hereIs: "You're on"

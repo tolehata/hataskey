@@ -5074,6 +5074,7 @@ _hata:
       locked: "2F 書斎はロールによって制御されています"
       lockedLabel: "2F 書斎（ロールが必要です）"
       moving: "移動しています…"
+      loading: "読み込んでいます…"
     sideMenu:
       close: "サイドメニューを閉じる"
       hereIs: "ここは"

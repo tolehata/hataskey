@@ -19044,6 +19044,10 @@ export interface Locale extends ILocale {
                  * 移動しています…
                  */
                 "moving": string;
+                /**
+                 * 読み込んでいます…
+                 */
+                "loading": string;
             };
             "sideMenu": {
                 /**

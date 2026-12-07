@@ -18,6 +18,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
 	<!-- 景色の上のまわり（#v-chrome は VChrome が持つ。右上の島・カプセル・左上のカプセルの殻のあとに、ほかの部品を口に置く） -->
 	<VChrome
+		ref="chrome"
 		:class="[$style.layer, $style.chrome]"
 		:unread="bellUnread"
 		:sound="soundOn"
@@ -49,6 +50,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	</VChrome>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
+	<!-- 階を移る間の幕・「読み込んでいます…」の札・動きを減らす設定の幕・読み上げ（モックの #elevator-shield など） -->
+	<VElevatorLayer ref="elevatorLayer" :slowNote="rideSlowNote" :lintelY="rideLintelY" :veil="rideVeil" @skip="world.skipRide()"/>
 	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
 	<VRendererFailed v-if="failure" :message="failure.message"/>
 </div>
@@ -61,7 +64,7 @@ import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
 import { loadPrefs, savePrefs } from './virtual/logic/prefs.js';
-import { ROLE_LOST_TEXT, failText, startFloor } from './virtual/logic/floors.js';
+import { ROLE_LOST_TEXT, announceArrive, announceStart, failText, startFloor } from './virtual/logic/floors.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { initialHidden, toPerson, usePresence } from './virtual/data/presence.js';
 import { fetchOnlineUsers, useOnlineCount } from './virtual/data/online.js';
@@ -87,6 +90,7 @@ import VPeople from './virtual/chrome/VPeople.vue';
 import VSideMenu from './virtual/chrome/VSideMenu.vue';
 import VElevatorPanel from './virtual/chrome/VElevatorPanel.vue';
 import VToastLayer from './virtual/chrome/VToastLayer.vue';
+import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
 import type { PageMetadata } from '@/page.js';
@@ -299,6 +303,11 @@ const floor = ref<VFloor>(boot.floor);
 world.events.on('floorArrived', a => {
 	floor.value = a.floor;
 	presenceFloor.value = a.floor;
+	// 2F の書斎では投稿のカプセルを立てない（html.floor-2。CSS は下）。最後にいた階を覚える（次の起動の startFloor が読む。モック main.js の applyFloor）
+	window.document.documentElement.classList.toggle('floor-2', a.floor === 2);
+	if (prefs.floor !== a.floor) updatePrefs({ floor: a.floor });
+	// 起動のとき（quiet）は読み上げない
+	if (!a.quiet) elevatorLayer.value?.say(announceArrive(a.floor));
 });
 /** 焚き火のページ以外へ向かっているか（輪の 0 番が焚き火・書斎。焚き火へ戻るを伸ばす） */
 const away = ref(false);
@@ -349,6 +358,8 @@ watch(() => $i?.policies.canUseHatabonfireUpperFloor === true, setUpper, { immed
 // 知らせはここだけで出す（景色の roleLost では出さない。同じ知らせが二度出ないように）
 presence?.revoked.on('floorRevoked', () => {
 	actions.toast(ROLE_LOST_TEXT);
+	// 知らせは読み上げにも出す（モック main.js 866〜868 行は toast と say を並べて呼ぶ）
+	elevatorLayer.value?.say(ROLE_LOST_TEXT);
 	setUpper(false);
 	presenceFloor.value = 1;
 	world.goFloor(1);
@@ -357,6 +368,31 @@ presence?.revoked.on('floorRevoked', () => {
 /** 読み込めずに元の階へ戻った知らせ。扉が開き切ってから操作盤に出す（モックの failed → opened） */
 let pendingNotice: string | null = null;
 
+/**
+ * 扉の間に inert にする層（モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome']）。
+ * 景色に貼り付いたものとまわりに焦点が入らないようにする。今ある層だけ（人・カードの層を足す課題は、ここに id を足す）
+ */
+const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-chrome'];
+
+function setLayersInert(on: boolean) {
+	for (const id of RIDE_INERT_LAYERS) window.document.getElementById(id)?.toggleAttribute('inert', on);
+}
+
+/** 扉が閉まる前に焦点のあったもの（なければ・body なら階の札）。扉が開き切ったら戻す（フロアの設計 5.9） */
+let rideFocus: HTMLElement | null = null;
+
+const chrome = useTemplateRef<InstanceType<typeof VChrome>>('chrome');
+const elevatorLayer = useTemplateRef<InstanceType<typeof VElevatorLayer>>('elevatorLayer');
+// 扉の幕・札・動きを減らす設定の幕の様子は、景色が毎コマ渡す（frame.ride）
+const rideSlowNote = ref(false);
+const rideLintelY = ref(0);
+const rideVeil = ref(0);
+world.events.on('frame', f => {
+	rideSlowNote.value = f.ride.slowNote;
+	rideLintelY.value = f.ride.lintelY;
+	rideVeil.value = f.ride.veil;
+});
+
 world.events.on('rideStarted', r => {
 	pendingNotice = null;
 	// 扉が閉まり始めたら、開いている板を静かに閉じる
@@ -364,9 +400,29 @@ world.events.on('rideStarted', r => {
 	elevatorPanel.value?.close({ quiet: true });
 	// 動きを減らす設定では扉を出さないので、待つ間は操作盤に一行出す（起動の扉では出さない）
 	if (reduceMotion && !r.boot) elevatorPanel.value?.showStatus(i18n.ts._hata._uiV.elevator.moving);
+	// 閉じたあとの焦点を控え、景色に貼り付いた層とまわりを inert に（html.in-elevator が全面の幕を出す。起動の扉でも同じ）
+	const active = window.document.activeElement;
+	rideFocus = active instanceof HTMLElement && active !== window.document.body ? active : (chrome.value?.floorButton ?? null);
+	window.document.documentElement.classList.add('in-elevator');
+	setLayersInert(true);
+	// 起動の扉は読み上げない（モックの quiet）
+	if (!r.boot) elevatorLayer.value?.say(announceStart(r.to));
 });
-world.events.on('floorFailed', f => { pendingNotice = failText(f.from, f.floor); });
+world.events.on('floorFailed', f => {
+	pendingNotice = failText(f.from, f.floor);
+	elevatorLayer.value?.say(pendingNotice);
+});
 world.events.on('rideEnded', () => {
+	window.document.documentElement.classList.remove('in-elevator');
+	setLayersInert(false);
+	// inert の間に焦点が外れているので、扉が閉まる前の所へ戻す。つながっていない・inert の中なら階の札へ
+	const back = rideFocus;
+	rideFocus = null;
+	const active = window.document.activeElement;
+	if (back && (!active || active === window.document.body)) {
+		if (back.isConnected && !back.closest('[inert]')) back.focus({ preventScroll: true });
+		if (window.document.activeElement !== back) chrome.value?.floorButton?.focus({ preventScroll: true });
+	}
 	elevatorPanel.value?.showStatus(null);
 	if (pendingNotice != null) {
 		elevatorPanel.value?.showNotice(pendingNotice);
@@ -502,6 +558,8 @@ onBeforeUnmount(() => {
 	notifyFeed?.dispose();
 	announcements?.dispose();
 	world.dispose();
+	window.document.documentElement.classList.remove('in-elevator', 'floor-2');
+	setLayersInert(false);
 	delete window.document.documentElement.dataset.vUi;
 });
 </script>
@@ -550,10 +608,22 @@ html[data-v-ui] {
 
 /* 起動の間は、景色の上のまわりを隠す（扉が開き始めてから出す。モックの :root.booting）。
    人・カード・浮かぶ通知の層は、それを作る課題がここに足す（知らせの層 #v-toast は Task 18a） */
-html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-toast) {
+html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-toast, #elevator-note, #floor-veil) {
 	opacity: 0 !important;
 	pointer-events: none !important;
 }
+
+/* 階を移る間（フロアの設計 5.3。モック index.html の :root.in-elevator）：景色に貼り付いたもの（ガラスのページ・投稿のカプセル・ページの点・投稿のボタン）は扉の奥に隠れる。
+   ページの点が隠れるので、スワイプの案内も隠す（開き切ったら戻る）。左上と右上のまわりは扉の手前に残る。
+   押せないよう全面を覆う幕（#elevator-shield。VElevatorLayer）が受ける。人・カードの層と浮かぶ通知は、それを作る課題がここに足す（浮かぶ通知は VChrome が持つ） */
+html.in-elevator :is(#v-css3d, #v-capsules),
+html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip) {
+	opacity: 0 !important;
+	pointer-events: none !important;
+	transition: opacity .3s ease !important;
+}
+/* 2F の書斎では投稿のカプセルを立てない（フロアの設計 5.7） */
+html.floor-2 #v-capsules { display: none; }
 
 /* 共通の読み込み表示（右上の回転アイコン）は、右上のカプセルと景色に重なるので、UI V では出さない（UI S の html[data-hk3-ui] #wait と同じ） */
 html[data-v-ui] #wait {

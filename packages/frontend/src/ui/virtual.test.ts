@@ -9,6 +9,7 @@ import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, nextTick, reactive } from 'vue';
 import { DEFAULT_PREFS, loadPrefs } from './virtual/logic/prefs.js';
+import { announceArrive, announceStart, failText } from './virtual/logic/floors.js';
 import { personLook } from './virtual/person-look.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { registerActions } from './virtual/inject.js';
@@ -36,6 +37,7 @@ type FakeWorld = {
 	setSound: ReturnType<typeof vi.fn>;
 	goFloor: ReturnType<typeof vi.fn>;
 	setUpperAllowed: ReturnType<typeof vi.fn>;
+	skipRide: ReturnType<typeof vi.fn>;
 };
 
 type FakeMe = { id: string; username?: string; name?: string | null; host?: string | null; avatarUrl?: string | null; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; unreadNotificationsCount?: number; unreadAnnouncements?: Array<{ id: string }>; policies: { canUseHatabonfireUpperFloor: boolean } };
@@ -101,6 +103,7 @@ vi.mock('./virtual/world.js', async () => {
 				setSound: vi.fn(),
 				goFloor: vi.fn(() => ({ ok: true })),
 				setUpperAllowed: vi.fn(),
+				skipRide: vi.fn(),
 			};
 			mocks.world = world;
 			return world;
@@ -554,7 +557,7 @@ describe('ページの点と、なぞりの案内', () => {
 	const nav = () => host.querySelector<HTMLElement>('nav[aria-label="ページ"]')!;
 	const dots = () => [...nav().querySelectorAll<HTMLButtonElement>('button')];
 	const tip = () => host.querySelector<HTMLElement>('section[aria-labelledby="swipe-tip-title"]')!;
-	const frameOf = (o: Partial<VFrame>) => ({ dt: 16, floor: 1, onFire: 1, dim: 0, ...o }) as VFrame;
+	const frameOf = (o: Partial<VFrame>) => ({ dt: 16, floor: 1, onFire: 1, dim: 0, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, ...o }) as VFrame;
 	/** 案内を出す 2.5 秒分のコマを、焚き火の正面で流す */
 	const wait = (world: FakeWorld, o: Partial<VFrame> = {}, ms = 2600) => { for (let t = 0; t < ms; t += 100) world.events.emit('frame', frameOf({ dt: 100, ...o })); };
 	const seenKey = 'campfire-mock:swipe-tip';
@@ -1209,5 +1212,233 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 		await nextTick();
 		expect(sideMenu().querySelector('[data-menu-id="notifications"] > .sm-badge')!.textContent).toBe('4');
 		expect(sideMenu().querySelector('[data-menu-id="announcements"] > .sm-dot')).not.toBeNull();
+	});
+});
+
+describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保存）', () => {
+	const html = () => window.document.documentElement;
+	const live = () => host.querySelector<HTMLElement>('#floor-live')!;
+	const layerIds = ['v-css3d', 'v-capsules', 'v-chrome'];
+	const inert = (id: string) => window.document.getElementById(id)!.hasAttribute('inert');
+	const floorBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome button.lc-floor')!;
+	const sideBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome button.lc-side')!;
+	const savedFloor = () => loadPrefs(vStorage).floor;
+	const flush = async (ms = 0) => {
+		await vi.advanceTimersByTimeAsync(ms);
+		await nextTick();
+	};
+	const rideFrame = (world: FakeWorld, ride: Partial<VFrame['ride']>) => world.events.emit('frame', { dt: 16, floor: 1, onFire: 1, dim: 0, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0, ...ride } } as VFrame);
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		html().classList.remove('in-elevator', 'floor-2');
+	});
+
+	test('rideStarted で html に in-elevator が付いて各層が inert になり、rideEnded で外れる（起動の扉でも同じ）', async () => {
+		const world = mount();
+		expect(html().classList.contains('in-elevator')).toBe(false);
+		for (const boot of [false, true]) {
+			world.events.emit('rideStarted', { to: 2, boot });
+			await nextTick();
+			expect(html().classList.contains('in-elevator')).toBe(true);
+			for (const id of layerIds) expect(inert(id)).toBe(true);
+			expect(host.querySelector('#elevator-shield')).not.toBeNull();
+			world.events.emit('rideEnded', {});
+			await nextTick();
+			expect(html().classList.contains('in-elevator')).toBe(false);
+			for (const id of layerIds) expect(inert(id)).toBe(false);
+		}
+	});
+
+	test('扉の前に焦点のあったボタンへ、扉が開き切ったら焦点を戻す（焦点が外れていなければ触らない）', async () => {
+		const world = mount();
+		sideBtn().focus();
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		await nextTick();
+		// inert になると焦点は外れる
+		sideBtn().blur();
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		expect(window.document.activeElement).toBe(sideBtn());
+
+		// 扉の間に別の所へ焦点を移していれば、そのまま
+		const other = window.document.createElement('button');
+		window.document.body.append(other);
+		sideBtn().focus();
+		world.events.emit('rideStarted', { to: 1, boot: false });
+		sideBtn().blur();
+		other.focus();
+		world.events.emit('rideEnded', {});
+		expect(window.document.activeElement).toBe(other);
+		other.remove();
+	});
+
+	test('焦点が body にあったときと、戻し先のボタンが消えていたときは、階の札へ戻す', async () => {
+		const world = mount();
+		(window.document.activeElement as HTMLElement | null)?.blur();
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		expect(window.document.activeElement).toBe(floorBtn());
+
+		const gone = window.document.createElement('button');
+		window.document.getElementById('v-chrome')!.append(gone);
+		gone.focus();
+		world.events.emit('rideStarted', { to: 1, boot: false });
+		gone.remove();
+		(window.document.activeElement as HTMLElement | null)?.blur();
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		expect(window.document.activeElement).toBe(floorBtn());
+	});
+
+	test('幕を押すと world.skipRide が呼ばれる。Esc の「動きを飛ばす」は景色の側（world.js の elevatorKeys）がするので、ここでは呼ばない', async () => {
+		const world = mount();
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		// 時計を止めていると Vue は「付けたあとに起きた」押しと見なさないので、少し進める
+		await flush(5);
+		const e = new Event('pointerdown', { bubbles: true, cancelable: true });
+		host.querySelector('#elevator-shield')!.dispatchEvent(e);
+		expect(world.skipRide).toHaveBeenCalledTimes(1);
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+		expect(world.skipRide).toHaveBeenCalledTimes(1);
+	});
+
+	test('読み上げ：扉の始まり（announceStart）。続けて来た読み込めなかった知らせは 1 つにつなげる。起動の扉では読まない', async () => {
+		const world = mount();
+		world.events.emit('rideStarted', { to: 1, boot: true });
+		await flush(100);
+		expect(live().textContent).toBe('');
+		world.events.emit('rideEnded', {});
+
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		await flush(40);
+		expect(live().textContent).toBe(announceStart(2));
+		world.events.emit('floorFailed', { floor: 2, from: 1 });
+		await flush(40);
+		expect(live().textContent).toBe(failText(1, 2));
+
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		world.events.emit('floorFailed', { floor: 2, from: 1 });
+		await flush(40);
+		expect(live().textContent).toBe(`${announceStart(2)} ${failText(1, 2)}`);
+	});
+
+	test('読み上げ：着いた（announceArrive）。起動のとき（quiet）は読まない', async () => {
+		const world = mount();
+		world.events.emit('floorArrived', { floor: 2, quiet: true });
+		await flush(100);
+		expect(live().textContent).toBe('');
+		world.events.emit('floorArrived', { floor: 2, quiet: false });
+		await flush(40);
+		expect(live().textContent).toBe(announceArrive(2));
+	});
+
+	test('ロールが外れたら、知らせと同じ文を読み上げる（続く扉の始まりとつなげる）', async () => {
+		mocks.me = { ...ME, policies: { canUseHatabonfireUpperFloor: true } };
+		mount();
+		const ch = stream.channels.find(c => c.channel === 'hataUiVPresence')!;
+		ch.emit('floorRevoked');
+		await flush(40);
+		expect(live().textContent).toBe('ロールが外れたため、1F ラウンジに戻ります');
+	});
+
+	test('ride.slowNote で「読み込んでいます…」の札が出て、--lintel-y が lintelY の px になる', async () => {
+		const world = mount();
+		const note = host.querySelector<HTMLElement>('#elevator-note')!;
+		expect(note.classList.contains('on')).toBe(false);
+		rideFrame(world, { busy: true, slowNote: true, lintelY: 96.4 });
+		await nextTick();
+		expect(note.classList.contains('on')).toBe(true);
+		expect(note.style.getPropertyValue('--lintel-y')).toBe('96px');
+		await flush(40);
+		expect(live().textContent).toBe('読み込んでいます…');
+		rideFrame(world, { busy: false, slowNote: false });
+		await nextTick();
+		expect(note.classList.contains('on')).toBe(false);
+	});
+
+	test('動きを減らす設定の幕は ride.veil の濃さで出る（0 で隠す）', async () => {
+		const world = mount();
+		const veil = host.querySelector<HTMLElement>('#floor-veil')!;
+		expect(veil.hidden).toBe(true);
+		rideFrame(world, { veil: 0.4 });
+		await nextTick();
+		expect(veil.hidden).toBe(false);
+		expect(veil.style.opacity).toBe('0.34');
+		rideFrame(world, { veil: 0 });
+		await nextTick();
+		expect(veil.hidden).toBe(true);
+	});
+
+	test('着いたら html.floor-2 を付け外しし、prefs.floor が違うときだけ保存する（最後にいた階）', async () => {
+		const world = mount();
+		const set = vi.spyOn(vStorage, 'setItem');
+		const writes = () => set.mock.calls.filter(([k]) => k === 'campfire-mock:prefs').length;
+		try {
+			expect(html().classList.contains('floor-2')).toBe(false);
+			world.events.emit('floorArrived', { floor: 2, quiet: false });
+			await nextTick();
+			expect(html().classList.contains('floor-2')).toBe(true);
+			expect(savedFloor()).toBe(2);
+			const n = writes();
+			expect(n).toBe(1);
+			world.events.emit('floorArrived', { floor: 2, quiet: false });
+			expect(writes()).toBe(n);
+			world.events.emit('floorArrived', { floor: 1, quiet: false });
+			await nextTick();
+			expect(html().classList.contains('floor-2')).toBe(false);
+			expect(savedFloor()).toBe(1);
+			expect(writes()).toBe(n + 1);
+		} finally {
+			set.mockRestore();
+		}
+	});
+
+	test('2F で始める起動の知らせ（quiet）でも html.floor-2 が付く。読み上げず、同じ階なので保存し直さない', async () => {
+		mocks.me = { ...ME, policies: { canUseHatabonfireUpperFloor: true } };
+		window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 2 }));
+		const world = mount();
+		const set = vi.spyOn(vStorage, 'setItem');
+		try {
+			world.events.emit('floorArrived', { floor: 2, quiet: true });
+			await flush(100);
+			expect(html().classList.contains('floor-2')).toBe(true);
+			expect(live().textContent).toBe('');
+			expect(set.mock.calls.filter(([k]) => k === 'campfire-mock:prefs')).toHaveLength(0);
+		} finally {
+			set.mockRestore();
+		}
+	});
+
+	test('外れたら、html の in-elevator・floor-2 と inert を片付ける', async () => {
+		const world = mount();
+		world.events.emit('floorArrived', { floor: 2, quiet: false });
+		world.events.emit('rideStarted', { to: 1, boot: false });
+		await nextTick();
+		const chrome = window.document.getElementById('v-chrome')!;
+		unmount();
+		expect(html().classList.contains('in-elevator')).toBe(false);
+		expect(html().classList.contains('floor-2')).toBe(false);
+		expect(chrome.hasAttribute('inert')).toBe(false);
+	});
+
+	test('起動中は、扉の札と薄い幕も隠す（html[data-v-ui].booting の規則）', () => {
+		const source = readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
+		const rule = source.match(/html\[data-v-ui\]\.booting :is\(([^)]*)\) \{\s*opacity: 0 !important;\s*pointer-events: none !important;\s*\}/);
+		expect(rule).not.toBeNull();
+		const ids = rule![1].split(',').map(x => x.trim());
+		expect(ids).toContain('#elevator-note');
+		expect(ids).toContain('#floor-veil');
+	});
+
+	test('扉の間のモックの規則：景色に貼り付いた層は扉の奥に隠れ、2F では投稿のカプセルを立てない', () => {
+		const source = readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
+		expect(source).toContain('html.in-elevator :is(#v-css3d, #v-capsules)');
+		expect(source).toContain('html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip)');
+		expect(source).toContain('html.floor-2 #v-capsules { display: none; }');
 	});
 });
