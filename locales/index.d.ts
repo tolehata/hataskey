@@ -18954,6 +18954,10 @@ export interface Locale extends ILocale {
                  * {label}を閉じる
                  */
                 "closeSheet": ParameterizedString<"label">;
+                /**
+                 * 記録する
+                 */
+                "post": string;
             };
             "menu": {
                 /**
@@ -19584,6 +19588,18 @@ export interface Locale extends ILocale {
                  * 連合なしにする（今後表示しない）
                  */
                 "confirmNeverShow": string;
+                /**
+                 * ノートを書く
+                 */
+                "noteTitle": string;
+                /**
+                 * 返信を書く
+                 */
+                "replyTitle": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
             };
         };
         "_hatady": {

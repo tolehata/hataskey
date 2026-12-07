@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Teleport, createApp, defineComponent, h, inject, nextTick, reactive } from 'vue';
 import { createEmitter } from '../world-events.js';
@@ -45,7 +47,7 @@ const fireResize = () => {
 	for (const o of [...observers]) if (o.targets.size) o.cb([], o as unknown as ResizeObserver);
 };
 
-const state = reactive({ unread: 0, sound: true, floor: 1 as VFloor, away: false, announcementsRead: false, calm: false, booting: false });
+const state = reactive({ unread: 0, sound: true, floor: 1 as VFloor, away: false, announcementsRead: false, calm: false, booting: false, canPost: false });
 /** VChrome を出しているか（外したあとの知らせの口を確かめる） */
 const ui = reactive({ chrome: true });
 const events: Array<[string, ...unknown[]]> = [];
@@ -90,6 +92,7 @@ function mount(slots: Record<string, () => VNodeChild> = {}) {
 			onSide: () => events.push(['side']),
 			onFloor: () => events.push(['floor']),
 			onToast: (t: string) => events.push(['toast', t]),
+			onPost: () => events.push(['post']),
 		}, { default: () => h(Probe), ...slots }) : null, h(Outside)],
 	});
 	app.provide(V_WORLD, world as never);
@@ -116,7 +119,7 @@ beforeEach(() => {
 	events.length = 0;
 	registry.removed.length = 0;
 	ui.chrome = true;
-	Object.assign(state, { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false });
+	Object.assign(state, { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, canPost: false });
 });
 afterEach(() => {
 	app?.unmount();
@@ -749,5 +752,81 @@ describe('並びを詰める（chrome.js の fit）', () => {
 		expect(seps[0].style.opacity).toBe('0.000');
 		expect(seps[1].style.opacity).toBe('0.000');
 		expect(seps[2].style.opacity).toBe('');
+	});
+});
+
+describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () => {
+	const postBtn = () => root().querySelector<HTMLButtonElement>(':scope > button.post-btn');
+	const fireFrame = (onFire: number) => world.events.emit('frame', { ...frameOf(16), onFire });
+
+	test('ログインしているとき（canPost）、#v-chrome の直下に絵のボタン「記録する」を出す。押すと post を出す（Task 30 が追加メニューに替える）', async () => {
+		state.canPost = true;
+		mount();
+		await settle();
+		const b = postBtn()!;
+		expect(b).not.toBeNull();
+		expect(b.type).toBe('button');
+		expect([...b.classList].filter(n => !n.startsWith('_'))).toEqual(['glass-btn', 'icon-btn', 'post-btn']);
+		expect(b.getAttribute('aria-label')).toBe('記録する');
+		expect(b.title).toBe('記録する');
+		expect(b.querySelector('i')!.className).toBe('ti ti-plus');
+		expect(b.querySelector('i')!.getAttribute('aria-hidden')).toBe('true');
+		b.click();
+		expect(events).toEqual([['post']]);
+	});
+
+	test('焚き火のページ（景色のコマの onFire が 0.5 より上）では on-fire で隠し、ほかのページでは出す', async () => {
+		state.canPost = true;
+		mount();
+		await settle();
+		fireFrame(1);
+		expect(postBtn()!.classList.contains('on-fire')).toBe(true);
+		fireFrame(0.51);
+		expect(postBtn()!.classList.contains('on-fire')).toBe(true);
+		fireFrame(0.5);
+		expect(postBtn()!.classList.contains('on-fire')).toBe(false);
+		fireFrame(0);
+		expect(postBtn()!.classList.contains('on-fire')).toBe(false);
+		fireFrame(0.8);
+		expect(postBtn()!.classList.contains('on-fire')).toBe(true);
+	});
+
+	test('ログインしていなければ出さない', async () => {
+		mount();
+		await settle();
+		expect(postBtn()).toBeNull();
+	});
+
+	test('外から追加メニュー（Task 30）が使えるよう、ボタンを見せる', async () => {
+		state.canPost = true;
+		const exposed = { value: null as { postButton: HTMLButtonElement | null } | null };
+		host = window.document.createElement('div');
+		window.document.body.append(host);
+		world = { events: createEmitter<VWorldEvents>() };
+		app = createApp({ render: () => h(VChrome, { ref: (r: unknown) => { exposed.value = r as typeof exposed.value; }, canPost: true }) });
+		app.provide(V_WORLD, world as never);
+		app.provide(V_ACTIONS, createVActions({ goToPage: () => true }));
+		app.mount(host);
+		await settle();
+		expect(exposed.value!.postButton).toBe(postBtn());
+	});
+
+	test('CSS の値・時間・イージングはモックのまま（693〜697・721・930〜933・949・476 行）', () => {
+		const src = readFileSync(resolve(__dirname, 'VChrome.vue'), 'utf8');
+		expect(src).toContain('.post-btn { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px); width: 54px !important; height: 54px !important; background: linear-gradient(180deg, color-mix(in srgb, var(--theme-accent) 40%, transparent), color-mix(in srgb, var(--theme-accent) 22%, transparent)) !important; border-color: color-mix(in srgb, var(--theme-accent) 60%, transparent) !important; box-shadow: 0 0 22px color-mix(in srgb, var(--theme-accent) 32%, transparent), inset 0 1px 0 rgba(255,255,255,.3); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }');
+		expect(src).toContain('.post-btn :global(.ti) { font-size: 24px !important; }');
+		expect(src).toContain('.post-btn.raised { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px); }');
+		expect(src).toContain('.post-btn { transition: bottom .35s cubic-bezier(.2,.8,.2,1), opacity .6s ease, transform .45s cubic-bezier(.2,.8,.2,1); }');
+		expect(src).toContain('.post-btn.tucked, .post-btn.on-fire { opacity: 0; transform: scale(.6); pointer-events: none; }');
+		expect(src).toContain('.chrome > .post-btn { z-index: 4; }');
+		expect(src).toContain('.post-btn :global(.ti) { transition: transform .22s cubic-bezier(.2,0,0,1); }');
+		expect(src).toContain('.post-btn[aria-expanded="true"] :global(.ti) { transform: rotate(45deg); }');
+		expect(src).toContain(':global(html.no-blur) .post-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }');
+		// 何もしていない間・まわりを隠している間（722・951〜955 行）
+		expect(src).toContain('.chrome.idle > :global(.post-btn) { opacity: 0; pointer-events: none; }');
+		expect(src).toContain(':global(html.chrome-hidden) .chrome > :global(.post-btn),');
+		expect(src).toContain(':global(html.chrome-quick) .chrome > :global(.post-btn),');
+		// 動きを減らす設定（949 行。.morph と階の札の絵と同じ規則）
+		expect(src).toContain('.post-btn :global(.ti), :where(.top-right) :global(.morph) > :global(.ti), .lc-floor-ic > :global(.ti) { transition: opacity .15s; }');
 	});
 });

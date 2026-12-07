@@ -4899,6 +4899,7 @@ _hata:
       soundOffSay: "Sound is off"
       menu: "Menu"
       closeSheet: "Close {label}"
+      post: "Record"
     menu:
       label: "Menu"
       brand: "Hataskey UI V"
@@ -5063,6 +5064,9 @@ _hata:
       replied: "Replied to {name}"
       confirmCancel: "Cancel"
       confirmNeverShow: "Disable (don't show again)"
+      noteTitle: "Write a note"
+      replyTitle: "Write a reply"
+      close: "Close"
   _hatady:
     _media:
       collection: "Collection"

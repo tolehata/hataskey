@@ -1247,8 +1247,8 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保存）', () => {
 	const html = () => window.document.documentElement;
 	const live = () => host.querySelector<HTMLElement>('#floor-live')!;
-	// モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome']
-	const layerIds = ['v-css3d', 'v-capsules', 'v-people', 'v-chrome', 'v-cards'];
+	// モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome']。手前の板の層（#v-menus。浮かぶ投稿欄）も扉の間は押せなくする（Task 23b）
+	const layerIds = ['v-css3d', 'v-capsules', 'v-people', 'v-chrome', 'v-cards', 'v-menus'];
 	const inert = (id: string) => window.document.getElementById(id)!.hasAttribute('inert');
 	const floorBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome button.lc-floor')!;
 	const sideBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome button.lc-side')!;
@@ -1509,14 +1509,16 @@ describe('下の入力バー（VInputBar と投稿欄のつなぎ）', () => {
 		expect(rule![1].split(',').map(x => x.trim())).toContain('#v-people');
 	});
 
-	test('焚き火のページで openComposer({ reply }) を呼ぶと、入力バーを返信で広げる。ほかのページでは何もしない', async () => {
+	test('焚き火のページで openComposer({ reply }) を呼ぶと、入力バーを返信で広げる。ほかのページでは入力バーは広げない（浮かぶ投稿欄）', async () => {
 		const world = mount();
 		const actions = mocks.injected!.actions as VActions;
+		const bar = mocks.postForms[0];
 		fireFrame(world, 0.2);
 		actions.openComposer({ reply: note('r0') });
 		await nextTick();
-		expect(postForm().props.reply).toBeNull();
+		expect(bar.props.reply).toBeNull();
 		expect(people()!.querySelector('.chat')!.classList.contains('collapsed')).toBe(true);
+		host.querySelector<HTMLElement>('#v-menus .pf-back')!.click();
 
 		fireFrame(world, 1);
 		const r = note('r1');
@@ -1567,6 +1569,117 @@ describe('下の入力バー（VInputBar と投稿欄のつなぎ）', () => {
 		mocks.me = null;
 		mount();
 		expect(people()).toBeNull();
+		expect(mocks.postForms).toHaveLength(0);
+	});
+});
+
+describe('ほかのページの浮かぶ投稿欄と右下の ＋（VPostForm・VChrome の ＋ と投稿欄のつなぎ）', () => {
+	const menus = () => host.querySelector<HTMLElement>('#v-menus');
+	const plusBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome > button.post-btn');
+	const floating = () => menus()!.querySelector<HTMLElement>(':scope > .post-form:not(.closing)');
+	const postForm = () => mocks.postForms.at(-1)!;
+	const fireFrame = (world: FakeWorld, onFire: number) => world.events.emit('frame', { dt: 16, floor: 1, onFire, dim: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 } } as VFrame);
+	const note = (id: string, o: Record<string, unknown> = {}) => ({ id, userId: 'me', user: user('me'), text: `text of ${id}`, cw: null, replyId: null, renoteId: null, ...o }) as unknown as Misskey.entities.Note;
+	const source = () => readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	test('手前の板の層（#v-menus）はカードの層と知らせの層のあいだ（モックの #cards・#menus・#toast）。起動中は隠す', () => {
+		mount();
+		const ids = [...host.firstElementChild!.children].map(e => e.id).filter(id => ['v-cards', 'v-menus', 'v-toast'].includes(id));
+		expect(ids).toEqual(['v-cards', 'v-menus', 'v-toast']);
+		const booting = source().match(/html\[data-v-ui\]\.booting :is\(([^)]*)\) \{\s*opacity: 0 !important;\s*pointer-events: none !important;\s*\}/);
+		expect(booting![1].split(',').map(x => x.trim())).toContain('#v-menus');
+	});
+
+	test('右下の ＋（記録する）は #v-chrome の直下。焚き火のページでは on-fire で隠し、ほかのページで押すと浮かぶ投稿欄が出る', async () => {
+		const world = mount();
+		await nextTick();
+		const plus = plusBtn()!;
+		expect(plus.getAttribute('aria-label')).toBe('記録する');
+		fireFrame(world, 1);
+		expect(plus.classList.contains('on-fire')).toBe(true);
+		fireFrame(world, 0.2);
+		expect(plus.classList.contains('on-fire')).toBe(false);
+		expect(floating()).toBeNull();
+		plus.click();
+		await nextTick();
+		expect(floating()).not.toBeNull();
+		expect(floating()!.getAttribute('aria-label')).toBe('ノートを書く');
+		// 入力バーの本物の投稿欄と、浮かぶ投稿欄の本物の投稿欄
+		expect(mocks.postForms).toHaveLength(2);
+		expect(postForm().props.reply).toBeNull();
+		expect(postForm().props.suppressPostedToast).toBe(true);
+		// 入力バーは広げない
+		expect(host.querySelector('#v-people .chat')!.classList.contains('collapsed')).toBe(true);
+	});
+
+	test('ほかのページで openComposer({ reply }) を呼ぶと、「返信を書く」の浮かぶ投稿欄に返信の相手を渡す', async () => {
+		const world = mount();
+		const actions = mocks.injected!.actions as VActions;
+		fireFrame(world, 0);
+		const r = note('r1', { user: user('alice', { name: 'Alice' }) });
+		actions.openComposer({ reply: r });
+		await nextTick();
+		expect(floating()!.getAttribute('aria-label')).toBe('返信を書く');
+		expect(postForm().props.reply).toStrictEqual(r);
+	});
+
+	test('浮かぶ投稿欄から送ると、入力バーと同じ糸：1F の自分の投稿は mine のカプセルにして「ノートしました」。返信は「{name} さんに返信しました」だけ', async () => {
+		const world = mount();
+		const actions = mocks.injected!.actions as VActions;
+		fireFrame(world, 0);
+		actions.openComposer();
+		await nextTick();
+		postForm().emit('posted', note('n1', { text: 'こんばんは' }));
+		await nextTick();
+		expect(world.emitCapsule).toHaveBeenCalledExactlyOnceWith({ id: 'n1', text: 'こんばんは', mine: true, greeting: null });
+		await nextTick();
+		expect(host.querySelector('#v-toast .toast')!.textContent).toBe('ノートしました');
+		expect(menus()!.querySelector(':scope > .post-form')!.classList.contains('closing')).toBe(true);
+
+		const r = note('r1', { user: user('alice', { name: 'Alice' }) });
+		actions.openComposer({ reply: r });
+		await nextTick();
+		postForm().emit('posted', note('n2', { replyId: 'r1' }));
+		await nextTick();
+		await nextTick();
+		expect(world.emitCapsule).toHaveBeenCalledOnce();
+		expect([...host.querySelectorAll<HTMLElement>('#v-toast .toast')].map(t => t.textContent)).toContain('Alice さんに返信しました');
+	});
+
+	test('ページを移ると閉じ、外れたら入力バーの本物の投稿欄が同じ下書きを読み直す（作り直す）', async () => {
+		const world = mount();
+		const actions = mocks.injected!.actions as VActions;
+		fireFrame(world, 0);
+		actions.openComposer();
+		await nextTick();
+		expect(mocks.postForms).toHaveLength(2);
+		world.events.emit('pageLeave', { uid: 'p1' });
+		await nextTick();
+		expect(floating()).toBeNull();
+		await vi.advanceTimersByTimeAsync(260);
+		await nextTick();
+		expect(menus()!.querySelector('.post-form')).toBeNull();
+		// 入力バーの本物の投稿欄が作り直された（下書きを読み直す）
+		expect(mocks.postForms).toHaveLength(3);
+		expect(host.querySelector('#v-people [data-htk-weather-postform]')).not.toBeNull();
+	});
+
+	test('ログインしていなければ、＋ も浮かぶ投稿欄も出さない', async () => {
+		mocks.me = null;
+		const world = mount();
+		await nextTick();
+		expect(plusBtn()).toBeNull();
+		fireFrame(world, 0);
+		(mocks.injected!.actions as VActions).openComposer();
+		await nextTick();
+		expect(menus()!.children).toHaveLength(0);
 		expect(mocks.postForms).toHaveLength(0);
 	});
 });

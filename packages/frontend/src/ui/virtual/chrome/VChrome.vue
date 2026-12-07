@@ -10,6 +10,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 - 左上：1 本のカプセル（≡｜階の札｜人の所）。人の所は Task 18 が #people の口に、左上の島の絵は #left の口に描く。
 - 3 秒ほど操作がないと、まわりが 600ms で薄れる（logic/idle-fade.js。#v-chrome に idle）。
 - ほかの部品（ページの点・なぞりの案内など）は既定の口に置く（モックの #chrome の子と同じ並び）。
+- 右下の ＋（記録する。モック main.js 1350〜1352・1835 行）：口の中身のあとに置く。焚き火のページ（景色のコマの onFire が 0.5 より上）では
+  on-fire で隠す（入力バーで書けるので）。押すと post を知らせる（Task 30 が追加メニューに替えるまでは、投稿欄を開く）。ログインしているときだけ。
 後の課題は V_CHROME（inject.ts の VChromeApi）を受け取って、板を開け閉めし、中身を Teleport で sheetBody へ描く。
 操作の知らせは、口の外の部品（人・カードの層など）からも出せるよう、V_ACTIONS の toast に入れる（島に出せなければ toast を出す）。
 DOM・class 名・aria・CSS の値と時間はモックのまま。Vue は形だけを描き、名前・押した状態・出し入れ・大きさはモックと同じく
@@ -120,6 +122,11 @@ DOM に直接書く（並びの class と、開いたボタンの × は、ほ�
 	</div>
 
 	<slot></slot>
+
+	<!-- ＋（記録する）。焚き火のページでは on-fire で隠す -->
+	<button v-if="canPost" ref="postEl" type="button" :class="c('glass-btn', 'icon-btn', 'post-btn')" :aria-label="T.post" :title="T.post" @click="emit('post')">
+		<i class="ti ti-plus" aria-hidden="true"></i>
+	</button>
 </div>
 </template>
 
@@ -149,7 +156,9 @@ const props = withDefaults(defineProps<{
 	calm?: boolean;
 	/** 起動の間（まわりが薄れるまでの時間を数えない） */
 	booting?: boolean;
-}>(), { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false });
+	/** 右下の ＋ を出すか（ログインしているときだけ） */
+	canPost?: boolean;
+}>(), { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, canPost: false });
 
 const emit = defineEmits<{
 	/** 鐘を押した（鐘の板が開いていないとき。開いていれば閉じる） */
@@ -170,6 +179,8 @@ const emit = defineEmits<{
 	floor: [];
 	/** 島がまだ測れていないときの操作の知らせ（画面の上の真ん中のトーストで出す） */
 	toast: [text: string];
+	/** 右下の ＋ を押した */
+	post: [];
 }>();
 
 const T = computed(() => i18n.ts._hata._uiV.chrome);
@@ -214,6 +225,7 @@ const floorEl = useTemplateRef<HTMLButtonElement>('floorEl');
 const floorNameEl = useTemplateRef<HTMLElement>('floorNameEl');
 const floorNoEl = useTemplateRef<HTMLElement>('floorNoEl');
 const floorWordEl = useTemplateRef<HTMLElement>('floorWordEl');
+const postEl = useTemplateRef<HTMLButtonElement>('postEl');
 
 // ════════ 右上の島（notifications.js の殻） ════════
 
@@ -838,6 +850,8 @@ onMounted(() => {
 				update(f.dt);
 				// 起動の間は、まわりが薄れるまでの時間を数えない（扉が開いてから 3 秒は出しておく）
 				updateIdle(props.booting ? 0 : f.dt);
+				// 焚き火のページでは ＋ を出さない（入力バーでノートを書けるので。モック main.js 1835 行）
+				if (postEl.value) flag(postEl.value, 'on-fire', f.onFire > 0.5);
 			}),
 			// ページを移った・扉が閉まり始めたら、島の板を閉じて浮かぶ通知を鐘へしまう（モック main.js の closePopups の島の分）
 			world.events.on('pageLeave', () => tuckAway()),
@@ -904,8 +918,9 @@ const api: VChromeApi = {
 };
 provide(V_CHROME, api);
 
-// 親（virtual.vue）は V_CHROME を inject できない（V_CHROME の持ち主の親なので）。階の札だけを、扉のあとの焦点の戻し先として見せる
-defineExpose({ floorButton: floorEl });
+// 親（virtual.vue）は V_CHROME を inject できない（V_CHROME の持ち主の親なので）。階の札は扉のあとの焦点の戻し先として、
+// ＋ は追加メニュー（Task 30。開くと × に回る・aria-expanded）が使うので見せる
+defineExpose({ floorButton: floorEl, postButton: postEl });
 </script>
 
 <style lang="scss" module>
@@ -1018,6 +1033,16 @@ defineExpose({ floorButton: floorEl });
 .chrome > .top-left, .chrome > .top-right, .chrome > :global(.page-dots) { transition: opacity .6s ease; }
 .chrome.idle > .top-left, .chrome.idle > .top-right, .chrome.idle > :global(.page-dots), .chrome.idle > :global(.post-btn) { opacity: 0; pointer-events: none; }
 
+/* 右下の ＋（記録する。モック 693〜697・721・930〜933 行）。狭い画面で入力バーの上へ上げる raised・しまう tucked は、モックでも付ける所がない（値だけ写す） */
+.post-btn { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px); width: 54px !important; height: 54px !important; background: linear-gradient(180deg, color-mix(in srgb, var(--theme-accent) 40%, transparent), color-mix(in srgb, var(--theme-accent) 22%, transparent)) !important; border-color: color-mix(in srgb, var(--theme-accent) 60%, transparent) !important; box-shadow: 0 0 22px color-mix(in srgb, var(--theme-accent) 32%, transparent), inset 0 1px 0 rgba(255,255,255,.3); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.post-btn :global(.ti) { font-size: 24px !important; }
+.post-btn.raised { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 136px); }
+.post-btn { transition: bottom .35s cubic-bezier(.2,.8,.2,1), opacity .6s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
+.post-btn.tucked, .post-btn.on-fire { opacity: 0; transform: scale(.6); pointer-events: none; }
+.chrome > .post-btn { z-index: 4; }
+.post-btn :global(.ti) { transition: transform .22s cubic-bezier(.2,0,0,1); }
+.post-btn[aria-expanded="true"] :global(.ti) { transform: rotate(45deg); }
+
 /* 左上のカプセル（≡｜階の札｜人の所。モック 727・735〜741 行）。箱は透明で押せず、大きさは左上の島（Task 18）が書く。
    左上のカプセルの高さは、右上のカプセル（ボタン＋上下 5px）とそろえる：ふだん 52px（行 50＋縁の線の内側 1×2）、右上を 38px に詰めたときは 48px */
 .chrome > .lc-cap { left: calc(max(16px, env(safe-area-inset-left)) - 5px); top: calc(max(16px, env(safe-area-inset-top)) - 5px); width: 0; height: 0; pointer-events: none; color: var(--ink); }
@@ -1052,7 +1077,7 @@ defineExpose({ floorButton: floorEl });
 	/* モック 928 行（人の所は Task 18） */
 	.chrome > .lc-cap, .lc-sep { transition-property: opacity; transition-duration: .2s; }
 	/* モック 949 行 */
-	:where(.top-right) :global(.morph) > :global(.ti), .lc-floor-ic > :global(.ti) { transition: opacity .15s; }
+	.post-btn :global(.ti), :where(.top-right) :global(.morph) > :global(.ti), .lc-floor-ic > :global(.ti) { transition: opacity .15s; }
 }
 
 /* 景色の空いた所を軽く押すと、まわりの要素を隠す（設計 4.7。モック 951〜955 行。html の class は後の課題が付ける）。
@@ -1070,8 +1095,9 @@ defineExpose({ floorButton: floorEl });
 /* 階を移る間は、浮かぶ通知も扉の奥に隠れる（モック 960〜962 行の .notify-float の分） */
 :global(html.in-elevator) .notify-float { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s ease !important; }
 
-/* 「ガラスのぼかし」を切ったとき（モック 476〜479 行の .ni-glass と、並びのボタンの分。.icon-btn の分は mixin） */
+/* 「ガラスのぼかし」を切ったとき（モック 476〜479 行の .ni-glass・.post-btn と、並びのボタンの分。.icon-btn の分は mixin） */
 :global(html.no-blur) .ni-glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 :global(html.no-blur) .ni-glass { background: linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), linear-gradient(160deg, rgba(40,46,60,.86), rgba(18,22,32,.84)); }
 :global(html.no-blur) .top-right.joined :global(.icon-btn) { background: transparent; }
+:global(html.no-blur) .post-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 </style>

@@ -517,3 +517,54 @@ describe('openNote（openComposer の焚き火のページの分）', () => {
 		expect(collapsed()).toBe(false);
 	});
 });
+
+describe('本物の下書きの読み直し（ほかのページの浮かぶ投稿欄が、同じ下書きを書き換えたあと）', () => {
+	test('同じ相手の下書きなら本物の投稿欄を作り直して読み直させ、戻った書きかけで ↑ を押せるようにする。ほかの相手なら何もしない', async () => {
+		mount();
+		await settle();
+		const first = current();
+		bar.value!.reloadDraft({ reply: makeNote('r1') });
+		await flush();
+		expect(current()).toBe(first);
+		expect(first.alive).toBe(true);
+		bar.value!.reloadDraft({});
+		await flush();
+		expect(first.alive).toBe(false);
+		expect(current()).not.toBe(first);
+		// 本物の投稿欄は作ったときに下書きを戻す（ここでは手で入れる）
+		textEl().value = 'ほかのページで書いた字';
+		expect(lineSend().disabled).toBe(true);
+		await settle();
+		expect(lineSend().disabled).toBe(false);
+	});
+
+	test('返信の相手で広げているときは、同じ相手の下書きのときだけ読み直す（相手はそのまま）', async () => {
+		mount();
+		await settle();
+		bar.value!.openNote({ reply: makeNote('r1') });
+		await flush();
+		const replying = current();
+		bar.value!.reloadDraft({});
+		bar.value!.reloadDraft({ renote: makeNote('r1') });
+		await flush();
+		expect(replying.alive).toBe(true);
+		bar.value!.reloadDraft({ reply: makeNote('r1') });
+		await flush();
+		expect(replying.alive).toBe(false);
+		expect(current().props.reply!.id).toBe('r1');
+	});
+
+	test('読み直すときは、開いていた連合なしの確認をやめたことにする', async () => {
+		mount();
+		await flush();
+		textEl().focus();
+		await flush();
+		const answer = current().props.confirmLocalOnly!() as Promise<unknown>;
+		await flush();
+		expect(confirmPanel()).not.toBeNull();
+		bar.value!.reloadDraft({});
+		await expect(answer).resolves.toEqual({ canceled: true, result: undefined });
+		await flush();
+		expect(confirmPanel()).toBeNull();
+	});
+});

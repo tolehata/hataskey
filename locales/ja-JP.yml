@@ -5050,6 +5050,7 @@ _hata:
       soundOffSay: "音を消しました"
       menu: "メニュー"
       closeSheet: "{label}を閉じる"
+      post: "記録する"
     menu:
       label: "メニュー"
       brand: "Hataskey UI V"
@@ -5214,6 +5215,9 @@ _hata:
       replied: "{name} さんに返信しました"
       confirmCancel: "やめる"
       confirmNeverShow: "連合なしにする（今後表示しない）"
+      noteTitle: "ノートを書く"
+      replyTitle: "返信を書く"
+      close: "閉じる"
   _hatady:
     _media:
       collection: "コレクション"

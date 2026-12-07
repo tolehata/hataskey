@@ -16,6 +16,8 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 - 連合なしの確認は、本物のダイアログでなく投稿欄の中の小さなガラスの板（VLocalOnlyConfirm.vue）で聞く。「今後表示しない」は本物の設定に書く。
 - 送ったら、送った投稿（本物の投稿欄の posted に載った投稿）と返信の相手を posted で知らせ、1 行に戻る。カプセルと知らせは virtual.vue（data/composer.ts）。
   知らせを 1 つにするため、本物の投稿欄の標準の知らせ（返信しました・引用しました）は止める（suppressPostedToast）。
+- 書きかけは本物の投稿欄の下書き（相手ごと）。ほかのページの浮かぶ投稿欄（VPostForm）も同じ下書きを使うので、そちらを閉じたら
+  reloadDraft で本物の投稿欄を作り直して読み直す（本物の投稿欄は作ったときにだけ下書きを読む）。
 起動の間は virtual.vue の規則で隠し、扉の間は inert にする。
 -->
 
@@ -26,7 +28,7 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 			<div ref="annEl" :class="c('chat-ann')" :inert="!annShown"><slot name="ann"></slot></div>
 			<div ref="paneEl" :class="c('chat-pane', 'note')" @focusin="setExpanded(true)" @focusout="onFocusout" @pointerdown="onPanePointerdown" @input="syncText">
 				<div ref="composerEl" :class="c('composer', 'compact', confirm.shown.value && 'confirming')">
-					<VLocalOnlyConfirm v-if="confirm.shown.value" @choose="onConfirmChoose"/>
+					<VLocalOnlyConfirm v-if="confirm.shown.value" @choose="choice => confirm.choose(choice, () => composerEl)"/>
 					<MkPostForm
 						:key="formKey"
 						:class="[$style.form, glassSkinClass]"
@@ -60,7 +62,6 @@ import { darkBaseVars, glassSkinClass } from '../glass/index.js';
 import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
 import { useLocalOnlyConfirm } from './local-only-confirm.js';
 import type * as Misskey from 'cherrypick-js';
-import type { LocalOnlyChoice } from './local-only-confirm.js';
 import type { VPosted } from '../data/composer.js';
 import MkPostForm from '@/components/MkPostForm.vue';
 import { i18n } from '@/i18n.js';
@@ -112,7 +113,11 @@ const annHeight = ref(0);
 const textFilled = ref(false);
 /** 返信・引用の相手（変わったら本物の投稿欄を作り直す。相手ごとの下書きは本物の投稿欄が戻す） */
 const target = shallowRef<{ reply: Note | null; renote: Note | null }>({ reply: null, renote: null });
-const formKey = computed(() => target.value.renote ? `renote:${target.value.renote.id}` : target.value.reply ? `reply:${target.value.reply.id}` : 'note');
+/** 下書きの相手の印（本物の投稿欄の draftKey と同じ順：引用・返信・ふつうのノート） */
+const draftTargetOf = (t: { reply?: Note | null; renote?: Note | null }) => (t.renote ? `renote:${t.renote.id}` : t.reply ? `reply:${t.reply.id}` : 'note');
+/** 下書きを読み直した回数（変わると本物の投稿欄を作り直す） */
+const reloads = ref(0);
+const formKey = computed(() => `${draftTargetOf(target.value)}#${reloads.value}`);
 /** 返信・引用の相手があるか（あれば、フォーカスが外へ出ても 1 行に戻らない） */
 const replying = computed(() => target.value.reply != null || target.value.renote != null);
 
@@ -211,12 +216,6 @@ function setBarHidden(on: boolean) {
 	nextTick(() => (on ? showEl.value : hideEl.value)?.focus({ preventScroll: true }));
 }
 
-function onConfirmChoose(choice: LocalOnlyChoice | null) {
-	confirm.answer(choice);
-	// 板を閉じたら、連合なしのボタン（ロケット）へフォーカスを戻す
-	nextTick(() => composerEl.value?.querySelector('.ti-rocket, .ti-rocket-off')?.closest('button')?.focus({ preventScroll: true }));
-}
-
 /** 本物の投稿欄が送った。作った投稿が載る（下書きの保存・予約・外のアカウントの送りでは載らない） */
 function onFormPosted(createdNote?: Note | null) {
 	const note = createdNote ?? null;
@@ -239,6 +238,18 @@ function openNote(o: { reply?: Note | null; renote?: Note | null } = {}) {
 	}
 	setExpanded(true);
 	later(focusText, 60);
+}
+
+/**
+ * ほかの本物の投稿欄（ほかのページの浮かぶ投稿欄）が、t の相手の下書きを書き換えたあとに呼ぶ。今の相手と同じなら、本物の投稿欄を作り直して下書きを読み直す
+ * （本物の投稿欄は作ったときにだけ下書きを読む。そのままだと古い字が残り、次に打つとほかで書いた下書きを上書きしてしまう）
+ */
+function reloadDraft(t: { reply?: Note | null; renote?: Note | null }) {
+	if (draftTargetOf(t) !== draftTargetOf(target.value)) return;
+	confirm.answer(null);
+	reloads.value++;
+	// 本物の投稿欄は、下書きを次の間合いで戻す（戻った書きかけで ↑ を押せるように）
+	later(syncText, 0);
 }
 
 /** 焚き火のページにいる度合い（0〜1）。ほかのページでは入力バーを薄くして隠す */
@@ -296,6 +307,7 @@ onBeforeUnmount(() => {
 
 defineExpose({
 	openNote,
+	reloadDraft,
 	/** 入力バーのノートが広がっているか */
 	expanded: readonly(expanded),
 	/** 入力バーを出しているか（隠すボタンで隠していないか） */

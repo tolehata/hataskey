@@ -4,7 +4,8 @@
  */
 
 // 投稿欄のつなぎ（data/composer.ts。モック main.js 954〜970 行の postNote・openPost）。
-// openComposer は焚き火のページでは下の入力バーを広げ、送ったあとは返信でなく 1F なら自分のカプセルを上げて知らせる。
+// openComposer は焚き火のページでは下の入力バーを広げ、ほかのページでは手前に浮かぶ投稿欄を開く（Task 23b）。
+// 送ったあとは返信でなく 1F なら自分のカプセルを上げて知らせる。浮かぶ投稿欄を閉じたら、入力バーに本物の下書きを読み直させる。
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 import { createEmitter } from '../world-events.js';
@@ -26,8 +27,11 @@ let world: { events: VEmitter<VWorldEvents>; emitCapsule: ReturnType<typeof vi.f
 let actions: VActions;
 const toast = vi.fn();
 const openNote = vi.fn();
+const reloadDraft = vi.fn();
+const openFloating = vi.fn();
 const floor = ref<VFloor>(1);
-let bar: { openNote: typeof openNote } | null;
+let bar: { openNote: typeof openNote; reloadDraft: typeof reloadDraft } | null;
+let floating: { open: typeof openFloating } | null;
 let composer: ReturnType<typeof useComposer>;
 
 beforeEach(() => {
@@ -35,13 +39,16 @@ beforeEach(() => {
 	actions = createVActions({ goToPage: () => true });
 	toast.mockReset();
 	openNote.mockReset();
+	reloadDraft.mockReset();
+	openFloating.mockReset();
 	registerActions(actions, { toast });
 	floor.value = 1;
-	bar = { openNote };
-	composer = useComposer({ world: world as never, actions, floor, meId: 'me', inputBar: () => bar });
+	bar = { openNote, reloadDraft };
+	floating = { open: openFloating };
+	composer = useComposer({ world: world as never, actions, floor, meId: 'me', inputBar: () => bar, floatingForm: () => floating });
 });
 
-describe('openComposer（焚き火のページの分）', () => {
+describe('openComposer（焚き火のページとほかのページの振り分け）', () => {
 	test('焚き火のページ（いる度合いが半分より上）では、下の入力バーを広げる。返信・引用の相手も渡す', () => {
 		const r = makeNote('r1');
 		actions.openComposer({ reply: r });
@@ -52,28 +59,55 @@ describe('openComposer（焚き火のページの分）', () => {
 		actions.openComposer();
 		expect(openNote).toHaveBeenLastCalledWith({ reply: null, renote: null });
 		expect(openNote).toHaveBeenCalledTimes(3);
+		expect(openFloating).not.toHaveBeenCalled();
 	});
 
-	test('ほかのページ（0.5 以下）では何もしない（浮かぶ投稿欄は Task 23b）。景色のコマの onFire で決める', () => {
+	test('ほかのページ（0.5 以下）では手前に浮かぶ投稿欄を開く。返信・引用の相手も渡す。景色のコマの onFire で決める', () => {
 		world.events.emit('frame', frameOf(0.5));
+		const r = makeNote('r1');
+		actions.openComposer({ reply: r });
+		expect(openFloating).toHaveBeenLastCalledWith({ reply: r, renote: null });
+		const q = makeNote('q1');
+		actions.openComposer({ renote: q });
+		expect(openFloating).toHaveBeenLastCalledWith({ reply: null, renote: q });
 		actions.openComposer();
+		expect(openFloating).toHaveBeenLastCalledWith({ reply: null, renote: null });
 		expect(openNote).not.toHaveBeenCalled();
 		world.events.emit('frame', frameOf(0.51));
 		actions.openComposer();
 		expect(openNote).toHaveBeenCalledOnce();
+		expect(openFloating).toHaveBeenCalledTimes(3);
 		// 薄暗さ（お知らせのダイアログ）は見ない（モックの onFireNow と同じ）
 		world.events.emit('frame', frameOf(1, 0.9));
 		actions.openComposer();
 		expect(openNote).toHaveBeenCalledTimes(2);
+		expect(openFloating).toHaveBeenCalledTimes(3);
 	});
 
-	test('入力バーがない（ログインしていない・まだ描いていない）ときは何もしない。dispose で中身を外す', () => {
+	test('入力バー・浮かぶ投稿欄がない（ログインしていない・まだ描いていない）ときは何もしない。dispose で中身を外す', () => {
 		bar = null;
+		floating = null;
 		expect(() => actions.openComposer()).not.toThrow();
-		bar = { openNote };
+		world.events.emit('frame', frameOf(0));
+		expect(() => actions.openComposer()).not.toThrow();
+		bar = { openNote, reloadDraft };
+		floating = { open: openFloating };
 		composer.dispose();
 		actions.openComposer();
+		world.events.emit('frame', frameOf(1));
+		actions.openComposer();
 		expect(openNote).not.toHaveBeenCalled();
+		expect(openFloating).not.toHaveBeenCalled();
+	});
+});
+
+describe('浮かぶ投稿欄を閉じたあと（本物の下書きの読み直し）', () => {
+	test('閉じた投稿欄の相手を渡して、入力バーに本物の下書きを読み直させる（同じ下書きを 2 つの本物の投稿欄が持つため）', () => {
+		const r = makeNote('r1');
+		composer.onFloatingClosed({ reply: r, renote: null });
+		expect(reloadDraft).toHaveBeenCalledExactlyOnceWith({ reply: r, renote: null });
+		bar = null;
+		expect(() => composer.onFloatingClosed({ reply: null, renote: null })).not.toThrow();
 	});
 });
 

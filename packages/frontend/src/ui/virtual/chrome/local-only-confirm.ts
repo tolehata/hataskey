@@ -5,10 +5,11 @@
 
 // 連合なしにする前の確認を、投稿欄の中の小さなガラスの板（VLocalOnlyConfirm.vue）で聞くための口。
 // 本物の投稿欄（MkPostForm）の confirmLocalOnly に ask を渡し、板の choose を answer に渡す。
-// 下の入力バー（VInputBar.vue）と、ほかのページで浮かべる投稿欄（Task 23b）の両方で使う。
+// 下の入力バー（VInputBar.vue）と、ほかのページで浮かべる投稿欄（VPostForm.vue）の両方で使う。
+// 板を開いている間は、埋め込んだ側が本物の投稿欄（とまわりのボタン）を inert にし、閉じたら choose でロケットへフォーカスを戻す。
 // 「今後表示しない」の保存（neverShowLocalOnlyInfo）は本物の投稿欄が受け持つので、ここでは答えを返すだけ。
 
-import { readonly, ref } from 'vue';
+import { nextTick, readonly, ref } from 'vue';
 import type { PostFormLocalOnlyConfirm } from '@/types/post-form.js';
 
 /** 板で選べるもの（null はやめる） */
@@ -36,5 +37,14 @@ export function useLocalOnlyConfirm() {
 		return new Promise<Answer>(resolve => { pending = resolve; });
 	};
 
-	return { shown: readonly(shown), ask, answer };
+	/**
+	 * 板で選んだ（VLocalOnlyConfirm の choose）。答えて板を閉じ、連合なしのボタン（ロケット）へフォーカスを戻す。
+	 * within は本物の投稿欄を含む入れ物（板が消えて inert が外れてから探す）
+	 */
+	function choose(choice: LocalOnlyChoice | null, within: () => Element | null | undefined) {
+		answer(choice);
+		nextTick(() => within()?.querySelector('.ti-rocket, .ti-rocket-off')?.closest('button')?.focus({ preventScroll: true }));
+	}
+
+	return { shown: readonly(shown), ask, answer, choose };
 }

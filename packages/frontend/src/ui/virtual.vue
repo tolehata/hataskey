@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI か ?ui= が virtual のときに開く。
 景色（virtual/world.js）を作って配り（V_WORLD）、部品どうしの呼び合いの口（V_ACTIONS）を配り、景色を始める。
-景色の層の置き場所（#v-scene・#v-css3d・#v-capsules・#v-people・#v-chrome）はモック index.html の #scene・#css3d・#capsules・#people・#chrome の写し。
+景色の層の置き場所（#v-scene・#v-css3d・#v-capsules・#v-people・#v-chrome・#v-menus）はモック index.html の #scene・#css3d・#capsules・#people・#chrome・#menus の写し。
 本物のデータと景色のつなぎ（人・マスコット・2F のロール・メニューの選択・ページの輪）は、それぞれの課題がここに足す。
 共通の層（XCommon）は景色の層の外に置く（ポップアップを UI V の字と色で包まず、窓が景色の層を押せなくしても押せるように）。
 -->
@@ -29,6 +29,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		:announcementsRead="announcementsRead"
 		:calm="reduceMotion"
 		:booting="!bootDone"
+		:canPost="!!$i"
 		@home="onHome"
 		@sound="onSound"
 		@bell="onBell"
@@ -38,6 +39,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		@side="onSide"
 		@floor="onFloorTag"
 		@toast="onToast"
+		@post="actions.openComposer()"
 	>
 		<!-- 右上の島に浮かぶ通知（2F とメニューで切っている間は浮かべない）。「ほか N 件」は鐘と同じく一覧を開く -->
 		<template #float>
@@ -86,6 +88,10 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	</VChrome>
 	<!-- 投稿のカード・プロフィールのカード（VActions.openNote・openProfile の中身）と人の小さなカード（モックの #cards） -->
 	<VCardsLayer ref="cardsLayer"/>
+	<!-- 手前の板の層：ほかのページの浮かぶ投稿欄（openComposer・＋。モックの #menus） -->
+	<div id="v-menus" :class="[$style.layer, $style.menus]">
+		<VPostForm v-if="$i" ref="postForm" @posted="composer.onPosted" @closed="composer.onFloatingClosed"/>
+	</div>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
 	<!-- 階を移る間の幕・「読み込んでいます…」の札・動きを減らす設定の幕・読み上げ（モックの #elevator-shield など） -->
@@ -137,6 +143,7 @@ import VToastLayer from './virtual/chrome/VToastLayer.vue';
 import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
 import VCardsLayer from './virtual/chrome/VCardsLayer.vue';
 import VInputBar from './virtual/chrome/VInputBar.vue';
+import VPostForm from './virtual/chrome/VPostForm.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -375,9 +382,13 @@ world.events.on('floorArrived', a => {
 	// 起動のとき（quiet）は読み上げない
 	if (!a.quiet) elevatorLayer.value?.say(announceArrive(a.floor));
 });
-/** 下の入力バー（ログインしているときだけ）と、投稿欄のつなぎ（openComposer の焚き火のページの分・送ったあとの自分のカプセルと知らせ） */
+/**
+ * 下の入力バーとほかのページの浮かぶ投稿欄（ログインしているときだけ）と、投稿欄のつなぎ
+ * （openComposer の焚き火とほかのページの振り分け・送ったあとの自分のカプセルと知らせ・浮かぶ投稿欄を閉じたら入力バーが下書きを読み直す）
+ */
 const inputBar = useTemplateRef<InstanceType<typeof VInputBar>>('inputBar');
-const composer = useComposer({ world, actions, floor, meId: $i?.id ?? null, inputBar: () => inputBar.value });
+const postForm = useTemplateRef<InstanceType<typeof VPostForm>>('postForm');
+const composer = useComposer({ world, actions, floor, meId: $i?.id ?? null, inputBar: () => inputBar.value, floatingForm: () => postForm.value });
 /** 焚き火のページ以外へ向かっているか（輪の 0 番が焚き火・書斎。焚き火へ戻るを伸ばす） */
 const away = ref(false);
 world.events.on('pageChanged', p => { away.value = p.targetIndex !== 0; });
@@ -487,9 +498,10 @@ let pendingNotice: string | null = null;
 
 /**
  * 扉の間に inert にする層（モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome']）。
- * 景色に貼り付いたものとまわりに焦点が入らないようにする（人の層 #v-people は、ログインしていなければない）
+ * 景色に貼り付いたものとまわりに焦点が入らないようにする（人の層 #v-people は、ログインしていなければない）。
+ * 手前の板の層 #v-menus も足す（浮かぶ投稿欄は扉が閉まり始めると閉じるが、消える動きの間に焦点が入らないように）
  */
-const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-people', 'v-chrome', 'v-cards'];
+const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-people', 'v-chrome', 'v-cards', 'v-menus'];
 
 function setLayersInert(on: boolean) {
 	for (const id of RIDE_INERT_LAYERS) window.document.getElementById(id)?.toggleAttribute('inert', on);
@@ -728,6 +740,8 @@ onBeforeUnmount(() => {
 .css3d { z-index: 8; }
 /* 景色の上のまわり（右上・左上・ページの点など） */
 .chrome { z-index: 20; }
+/* 手前の板（浮かぶ投稿欄。モック 95 行の #menus） */
+.menus { z-index: 34; }
 </style>
 
 <style lang="scss">
@@ -749,8 +763,8 @@ html[data-v-ui] {
 }
 
 /* 起動の間は、景色の上のまわりを隠す（扉が開き始めてから出す。モックの :root.booting）。
-   浮かぶ通知は VChrome が持つ（知らせの層 #v-toast は Task 18a、カードの層 #v-cards は Task 22、人の層 #v-people は Task 23a） */
-html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-people, #v-cards, #v-toast, #elevator-note, #floor-veil) {
+   浮かぶ通知は VChrome が持つ（知らせの層 #v-toast は Task 18a、カードの層 #v-cards は Task 22、人の層 #v-people は Task 23a、手前の板の層 #v-menus は Task 23b） */
+html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-people, #v-cards, #v-menus, #v-toast, #elevator-note, #floor-veil) {
 	opacity: 0 !important;
 	pointer-events: none !important;
 }
