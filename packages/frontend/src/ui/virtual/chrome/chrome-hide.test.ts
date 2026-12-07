@@ -139,6 +139,18 @@ describe('押した瞬間に何かあれば、閉じる・起こすだけ（隠�
 		expect(hidden()).toBe(true);
 	});
 
+	test('popupOpen：今カードや板が開いているか（popups と DOM の見張り。Esc で臨時のページを閉じない条件にも使う）', () => {
+		const hide = setup();
+		expect(hide.popupOpen()).toBe(false);
+		flags.popup = true;
+		expect(hide.popupOpen()).toBe(true);
+		flags.popup = false;
+		const el = addEl('<div class="note-card"></div>');
+		expect(hide.popupOpen()).toBe(true);
+		el.remove();
+		expect(hide.popupOpen()).toBe(false);
+	});
+
 	test('入力欄が開いている・書いている（フォーカスが入力欄・textarea・contentEditable）', () => {
 		const hide = setup();
 		flags.composing = true;

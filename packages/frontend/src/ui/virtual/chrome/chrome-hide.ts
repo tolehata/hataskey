@@ -32,6 +32,8 @@ export type VChromeHide = {
 	readonly hidden: boolean;
 	/** いちばん最近の押しが「閉じる・起こすだけ」だったか */
 	readonly pressBusy: boolean;
+	/** 今カードや板が開いているか（popups と POPUP_SELECTORS。Esc で臨時のページを閉じない条件にも使う） */
+	popupOpen(): boolean;
 	/** 隠す・戻す（同じ向きなら何もしない） */
 	setHidden(on: boolean): void;
 	/** 景色の空いた所の押し。軽い押しで、押した瞬間に何もなければ隠す */
@@ -91,6 +93,7 @@ export function createChromeHide(o: {
 		get pressBusy() {
 			return pressBusy;
 		},
+		popupOpen,
 		setHidden,
 		sceneTap(light) {
 			if (light && !pressBusy) setHidden(true);
