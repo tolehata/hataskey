@@ -11,6 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 - 3 秒ほど操作がないと、まわりが 600ms で薄れる（logic/idle-fade.js。#v-chrome に idle）。
 - ほかの部品（ページの点・なぞりの案内など）は既定の口に置く（モックの #chrome の子と同じ並び）。
 後の課題は V_CHROME（inject.ts の VChromeApi）を受け取って、板を開け閉めし、中身を Teleport で sheetBody へ描く。
+操作の知らせは、口の外の部品（人・カードの層など）からも出せるよう、V_ACTIONS の toast に入れる（島に出せなければ toast を出す）。
 DOM・class 名・aria・CSS の値と時間はモックのまま。Vue は形だけを描き、名前・押した状態・出し入れ・大きさはモックと同じく
 DOM に直接書く（並びの class と、開いたボタンの × は、ほかの部品も素の名前で触るので。束ねた値は変わらないので Vue は描き直さない）。
 要素には CSS モジュールの class と、モックの素の class 名の両方を付ける（素の名前は、部品をまたぐ規則と問い合わせだけが使う）。
@@ -127,8 +128,8 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, s
 import { IdleFade } from '../logic/idle-fade.js';
 import { CAP_PAD, ISLAND_W, SHEET_INSET, bodyHeight, createIslandMotion, fitSheetHeight, islandBodyTarget, islandBodyWidth, islandGeom, islandNeck, islandPath, islandWidth, pendingSheetReady, sayDuration, sheetHeight, toastBelowIsland } from '../logic/notify-island.js';
 import { escStack } from '../esc.js';
-import { V_CHROME, V_WORLD } from '../inject.js';
-import { morphToClose, setExpanded } from './icons.js';
+import { V_ACTIONS, V_CHROME, V_WORLD, registerActions } from '../inject.js';
+import { morphToClose, setExpanded } from '../world/icons.js';
 import type { VCapFlag, VChromeApi, VSheetOptions } from '../inject.js';
 import type { VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';
@@ -642,7 +643,10 @@ function setSoundIcon(on: boolean) {
 	b.title = label;
 }
 
-/** 操作の知らせ。島に出せなければ、画面の上の真ん中のトーストで出してもらう */
+/**
+ * 操作の知らせ。島に出せなければ、画面の上の真ん中のトーストで出してもらう。
+ * mount の間は V_ACTIONS の toast の中身になる（どの部品の知らせも、モックの notifyUI.say と同じくここを通る）
+ */
 function toast(text: string) {
 	if (!say(text)) emit('toast', text);
 }
@@ -795,6 +799,7 @@ watch(() => props.announcementsRead, setAnnouncements);
 watch(() => props.unread, syncBell);
 
 const world = inject(V_WORLD, null);
+const actions = inject(V_ACTIONS, null);
 const offs: Array<() => void> = [];
 
 onMounted(() => {
@@ -825,6 +830,8 @@ onMounted(() => {
 	window.addEventListener('resize', fit);
 	window.addEventListener('pointerdown', onPointerDownOutside, true);
 	for (const type of IDLE_INPUTS) window.addEventListener(type, poke, { capture: true, passive: true });
+	// 知らせの口（VActions.toast）を受け持つ。外すのは onBeforeUnmount（offs）
+	if (actions) offs.push(registerActions(actions, { toast }));
 	if (world) {
 		offs.push(
 			world.events.on('frame', f => {

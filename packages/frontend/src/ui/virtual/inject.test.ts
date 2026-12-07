@@ -16,6 +16,7 @@ describe('VActions（部品どうしの呼び合いの口）', () => {
 			actions.openNote('n1');
 			actions.openProfile('u1');
 			actions.openComposer();
+			actions.toast('音を出します');
 		}).not.toThrow();
 		actions.goToPage('fire');
 		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
@@ -47,17 +48,20 @@ describe('VActions（部品どうしの呼び合いの口）', () => {
 		const openComposer = vi.fn();
 		const openRoute = vi.fn();
 		const openProfile = vi.fn();
-		registerActions(actions, { openComposer, openRoute, openProfile });
+		const toast = vi.fn();
+		registerActions(actions, { openComposer, openRoute, openProfile, toast });
 		actions.openComposer({});
 		actions.openRoute('/my/notifications');
 		actions.openProfile('u2');
+		actions.toast('音を出します');
 		expect(openComposer).toHaveBeenCalledExactlyOnceWith({});
 		expect(openRoute).toHaveBeenCalledExactlyOnceWith('/my/notifications');
 		expect(openProfile).toHaveBeenCalledExactlyOnceWith('u2');
+		expect(toast).toHaveBeenCalledExactlyOnceWith('音を出します');
 	});
 
 	test('createVActions で作っていない物には入れられない', () => {
-		const stray: VActions = { openRoute() {}, openNote() {}, openProfile() {}, openComposer() {}, goToPage() {} };
+		const stray: VActions = { openRoute() {}, openNote() {}, openProfile() {}, openComposer() {}, goToPage() {}, toast() {} };
 		expect(() => registerActions(stray, { openRoute() {} })).toThrow();
 	});
 });

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+// 開いたボタンそのものを × に変える（移したモック ui/icons.js の morphToClose・setExpanded）。右上の島の板（VChrome）が使う
 import { describe, expect, test } from 'vitest';
 import { morphToClose, setExpanded } from './icons.js';
 

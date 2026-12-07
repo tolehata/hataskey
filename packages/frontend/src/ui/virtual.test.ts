@@ -693,6 +693,16 @@ describe('右上のカプセルと島・左上のカプセルの殻（VChrome）
 		expect(chrome().querySelector(':scope > .swipe-tip')).not.toBeNull();
 	});
 
+	test('口の外の部品（共通の層）が V_ACTIONS の toast を呼ぶと、右上の島に出る', () => {
+		mount();
+		// 島を測る（窓の大きさが変わった）
+		window.dispatchEvent(new Event('resize'));
+		(mocks.injected!.actions as VActions).toast('名前をコピーしました');
+		const say = chrome().querySelector<HTMLElement>('.ni-say')!;
+		expect(say.textContent).toBe('名前をコピーしました');
+		expect(say.classList.contains('on')).toBe(true);
+	});
+
 	test('焚き火へ戻るは、焚き火以外へ向かうと伸び、押すとその階の先頭のページへ回る', async () => {
 		const world = mount();
 		expect(cluster().classList.contains('away')).toBe(false);

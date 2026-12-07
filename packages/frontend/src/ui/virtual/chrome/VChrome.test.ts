@@ -6,12 +6,29 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Teleport, createApp, defineComponent, h, inject, nextTick, reactive } from 'vue';
 import { createEmitter } from '../world-events.js';
-import { V_CHROME, V_WORLD } from '../inject.js';
+import { V_ACTIONS, V_CHROME, V_WORLD, createVActions } from '../inject.js';
 import { escStack, listenEsc } from '../esc.js';
 import VChrome from './VChrome.vue';
 import type { App, VNodeChild } from 'vue';
-import type { VChromeApi } from '../inject.js';
+import type { VActionHandlers, VActions, VChromeApi } from '../inject.js';
 import type { VEmitter, VFloor, VFrame, VWorldEvents } from '../world-types.js';
+
+// 知らせの口を外したかを見るため、registerActions が返す「外す」関数が呼ばれたことを記録する（入れる・外すは本物のまま）。
+// 外したあとの古い中身は、部品が外れていて何も出せないので、出したもので確かめられない
+const registry = vi.hoisted(() => ({ removed: [] as string[][] }));
+vi.mock('../inject.js', async importOriginal => {
+	const real = await importOriginal<typeof import('../inject.js')>();
+	return {
+		...real,
+		registerActions: (actions: VActions, partial: Partial<VActionHandlers>) => {
+			const off = real.registerActions(actions, partial);
+			return () => {
+				registry.removed.push(Object.keys(partial));
+				off();
+			};
+		},
+	};
+});
 
 // ── jsdom（happy-dom）は大きさを測らないので、ResizeObserver は手で呼ぶ偽物にする ──
 const observers: FakeResizeObserver[] = [];
@@ -29,8 +46,12 @@ const fireResize = () => {
 };
 
 const state = reactive({ unread: 0, sound: true, floor: 1 as VFloor, away: false, announcementsRead: false, calm: false, booting: false });
+/** VChrome を出しているか（外したあとの知らせの口を確かめる） */
+const ui = reactive({ chrome: true });
 const events: Array<[string, ...unknown[]]> = [];
 let api: VChromeApi;
+/** VChrome の口の外の部品が受け取った V_ACTIONS（人・カードの層と同じ立場） */
+let outsideActions: VActions;
 let world: { events: VEmitter<VWorldEvents> };
 let app: App | undefined;
 let host: HTMLElement;
@@ -45,12 +66,20 @@ const Probe = defineComponent({
 	},
 });
 
+/** VChrome の口の外（となり）に置く部品 */
+const Outside = defineComponent({
+	setup() {
+		outsideActions = inject(V_ACTIONS)!;
+		return () => h('div', { class: 'outside' });
+	},
+});
+
 function mount(slots: Record<string, () => VNodeChild> = {}) {
 	host = window.document.createElement('div');
 	window.document.body.append(host);
 	world = { events: createEmitter<VWorldEvents>() };
 	app = createApp({
-		render: () => h(VChrome, {
+		render: () => [ui.chrome ? h(VChrome, {
 			...state,
 			onBell: () => events.push(['bell']),
 			onSound: (on: boolean) => events.push(['sound', on]),
@@ -61,9 +90,10 @@ function mount(slots: Record<string, () => VNodeChild> = {}) {
 			onSide: () => events.push(['side']),
 			onFloor: () => events.push(['floor']),
 			onToast: (t: string) => events.push(['toast', t]),
-		}, { default: () => h(Probe), ...slots }),
+		}, { default: () => h(Probe), ...slots }) : null, h(Outside)],
 	});
 	app.provide(V_WORLD, world as never);
+	app.provide(V_ACTIONS, createVActions({ goToPage: () => true }));
 	app.mount(host);
 }
 
@@ -84,6 +114,8 @@ beforeEach(() => {
 	vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 	observers.length = 0;
 	events.length = 0;
+	registry.removed.length = 0;
+	ui.chrome = true;
 	Object.assign(state, { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false });
 });
 afterEach(() => {
@@ -557,6 +589,35 @@ describe('右上の島の口（notifications.js の殻）', () => {
 		const say = host.querySelector('.ni-say')!;
 		expect(say.textContent).toBe('音を出します');
 		expect(say.classList.contains('on')).toBe(true);
+	});
+
+	test('口の外の部品が V_ACTIONS の toast を呼ぶと、島を測ったあとは島に出る（toast は出さない）', () => {
+		mount();
+		measure();
+		outsideActions.toast('名前をコピーしました');
+		const say = host.querySelector('.ni-say')!;
+		expect(say.textContent).toBe('名前をコピーしました');
+		expect(say.classList.contains('on')).toBe(true);
+		expect(events).toEqual([]);
+	});
+
+	test('島を測る前に V_ACTIONS の toast を呼ぶと、toast を出して受け皿へ回す', () => {
+		mount();
+		outsideActions.toast('名前をコピーしました');
+		expect(events).toEqual([['toast', '名前をコピーしました']]);
+		expect(host.querySelector('.ni-say')!.textContent).toBe('');
+	});
+
+	test('VChrome が外れたら、V_ACTIONS の toast の中身も外す（呼んでも何もしない）', async () => {
+		mount();
+		measure();
+		expect(registry.removed).toEqual([]);
+		ui.chrome = false;
+		await nextTick();
+		expect(host.querySelector('#v-chrome')).toBeNull();
+		expect(registry.removed).toEqual([['toast']]);
+		expect(() => outsideActions.toast('名前をコピーしました')).not.toThrow();
+		expect(events).toEqual([]);
 	});
 
 	test('tuckAway は板を閉じ、浮かぶ通知を鐘へしまう知らせを出す。ページを離れたとき・扉が閉まり始めたときも', () => {

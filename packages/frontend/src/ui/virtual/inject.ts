@@ -4,7 +4,7 @@
  */
 
 // UI V の根（ui/virtual.vue）が配る、景色（V_WORLD）と部品どうしの呼び合いの口（V_ACTIONS）。
-// V_ACTIONS は virtual.vue が 1 つだけ作って配り、入れ替えない。中身（投稿・人・投稿欄・画面を開く）は、
+// V_ACTIONS は virtual.vue が 1 つだけ作って配り、入れ替えない。中身（投稿・人・投稿欄・画面を開く・操作の知らせ）は、
 // それを受け持つ部品が registerActions であとから入れる。入るまでは何もしない。goToPage は景色を回す。
 // V_CHROME は右上の島と左上・右上のカプセルの殻（chrome/VChrome.vue）が配る。受け取れるのは VChrome の口（slot）の中の部品だけ。
 
@@ -23,10 +23,15 @@ export type VActions = {
 	openComposer(o?: { reply?: Misskey.entities.Note; renote?: Misskey.entities.Note }): void;
 	/** そのページへ回る（景色の goToPage） */
 	goToPage(uid: string): void;
+	/**
+	 * 操作の知らせ（「音を出します」など。モック main.js の notifyUI.say と setToastSink）。人のカード・投稿のカード・Focus・メニューなど、
+	 * どの部品もここから出す。VChrome が右上の島に出し、島がまだ測れていなければ virtual.vue の受け皿（画面の上の真ん中の知らせ）へ回す
+	 */
+	toast(text: string): void;
 };
 
 /** あとから入れる中身。goToPage は景色が受け持つので入れない */
-export type VActionHandlers = Pick<VActions, 'openRoute' | 'openNote' | 'openProfile' | 'openComposer'>;
+export type VActionHandlers = Pick<VActions, 'openRoute' | 'openNote' | 'openProfile' | 'openComposer' | 'toast'>;
 
 export const V_WORLD: InjectionKey<VWorld> = Symbol('V_WORLD');
 export const V_ACTIONS: InjectionKey<VActions> = Symbol('V_ACTIONS');
@@ -128,6 +133,7 @@ export function createVActions(world: Pick<VWorld, 'goToPage'>): VActions {
 		openProfile: userId => { handlers.openProfile?.(userId); },
 		openComposer: o => { handlers.openComposer?.(o); },
 		goToPage: uid => { world.goToPage(uid); },
+		toast: text => { handlers.toast?.(text); },
 	};
 	tables.set(actions, handlers);
 	return actions;

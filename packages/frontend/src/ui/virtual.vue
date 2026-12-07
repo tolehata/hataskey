@@ -307,7 +307,10 @@ function onSide() {}
 /** 階の札：エレベーターの操作盤を開く（Task 18） */
 function onFloorTag() {}
 
-/** 島がまだ測れていないときの操作の知らせ。画面の上の真ん中のトースト（Task 19 の toast）が出す */
+/**
+ * 操作の知らせの受け皿。どの部品の知らせも V_ACTIONS の toast から VChrome の島へ行き、島がまだ測れていない（起動の直後など）ときだけここへ来る。
+ * Task 18 が、人の層（モック people.js）の画面の上の真ん中の知らせ（#toast の層）をここにつなぐ（モック main.js の setToastSink と同じ 1 つの口）
+ */
 function onToast(_text: string) {}
 
 /** 景色を押したら、見るだけになっていた画面が入り直す（設計 6.7.3。座っていれば何も送らない）。押すたびには呼ばない */
