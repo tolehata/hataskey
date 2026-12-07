@@ -10,7 +10,7 @@
 // 利用者が足したオーロラ（紫基調にピンク・青・紫がにじむ。2026-11-18）を加えた。文字はどれも地の色に対して 4.5:1 以上。
 
 import { ref } from 'vue';
-import type { CSSProperties } from 'vue';
+import type { CSSProperties, InjectionKey } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 
@@ -285,4 +285,31 @@ export function useHataLook(options: { prefersDark?: () => boolean } = {}) {
 	}
 
 	return { choice, ready, error, saving, theme, load, save };
+}
+
+// 旗鯖fork(2026-12-08): 外から見た目を決める差し込み。Hataskey UI V の臨時のページ（ui/virtual/chrome/VTempPage.vue）が、
+// 中に描く HataGoes の外枠（pages/hatagoes.vue。設定・Apps など）を暗いガラスに合わせるために渡す（VAppPane がペインに night と
+// 「選び済み」を渡すのと同じ値）。差し込みが無いとき（ふつうの UI・デッキ・窓）は、今までどおり利用者の look で描く。
+export type HataLookOverride = {
+	/** 描くテーマ（利用者のテーマの代わり） */
+	theme: HataLookTheme;
+	/** 選び済みとして扱う（最初のテーマ選択を出さない） */
+	chosen: boolean;
+};
+export const hataLookOverrideKey: InjectionKey<HataLookOverride> = Symbol('hataLookOverride');
+
+// 旗鯖fork(2026-12-08): 画面が描くテーマと「選び済みか」を決める。差し込みがあればそれを、無ければ useHataLook の値をそのまま使う。
+// 保存（save）・読み込み（load）・選んだテーマそのもの（choice）は look のまま。差し込みは見た目だけを替える。
+export function hataLookView(look: Pick<ReturnType<typeof useHataLook>, 'choice' | 'ready' | 'theme'>, override: HataLookOverride | null) {
+	const ownChosen = () => look.ready.value && look.choice.value !== null;
+	return {
+		/** 利用者自身の look で描いているか（差し込みが無い） */
+		own: override == null,
+		/** 描くテーマ */
+		theme: (): HataLookTheme => override?.theme ?? look.theme(),
+		/** 選び済みか（アプリのペインの lookChosen） */
+		chosen: (): boolean => override?.chosen === true || ownChosen(),
+		/** 最初のテーマ選択が要るか（読めて、まだ選んでいない。差し込みで選び済みなら要らない） */
+		needsChoice: (): boolean => override?.chosen !== true && look.ready.value && look.choice.value === null,
+	};
 }
