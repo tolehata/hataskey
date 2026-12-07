@@ -586,6 +586,23 @@ describe('火から立ちのぼる投稿（createCapsuleFeed と景色のつな�
 		expect(mocks.api).not.toHaveBeenCalledWith('notes/show', expect.anything());
 	});
 
+	test('タイムラインのページを開いている間は、届いた投稿を景色に渡さない（ためない）。離れたら、また渡す', () => {
+		const world = mount();
+		const ch = timelineChannel();
+		const passed = () => world.emitCapsule.mock.calls.map(c => (c[0] as { id: string }).id);
+		world.events.emit('ringChanged', { floor: 1, ring: [{ uid: 'fire', kind: 'fire' }, { uid: 'tl', kind: 'timeline', tl: 'local' }], index: 0 });
+		world.events.emit('pageChanged', { uid: 'tl', index: 1, targetUid: 'tl', targetIndex: 1 });
+		deliver(ch, { id: 'a', userId: 'u1', text: 'x' });
+		expect(passed()).toEqual([]);
+		world.events.emit('pageChanged', { uid: 'fire', index: 0, targetUid: 'fire', targetIndex: 0 });
+		deliver(ch, { id: 'b', userId: 'u1', text: 'y' });
+		expect(passed()).toEqual(['b']);
+		// 輪が組み直されて、今のページがタイムラインになったときも止める
+		world.events.emit('ringChanged', { floor: 1, ring: [{ uid: 'tl', kind: 'timeline', tl: 'local' }, { uid: 'fire', kind: 'fire' }], index: 0 });
+		deliver(ch, { id: 'c', userId: 'u1', text: 'z' });
+		expect(passed()).toEqual(['b']);
+	});
+
 	test('画面を閉じたら、タイムラインのチャンネルを閉じる', () => {
 		const world = mount();
 		const ch = timelineChannel();

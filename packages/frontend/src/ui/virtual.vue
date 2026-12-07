@@ -305,7 +305,10 @@ if (presence) {
 // 使えないタイムライン（LTL・GTL を許していないサーバー）でも、つなぐだけはつなぐ（サーバーが断るので、何も立ちのぼらない）。
 /** 火から湧くタイムライン。変えたら景色の間合い・待ちを切り替える */
 const capsuleTimeline = ref<VCapsuleTimeline>(boot.prefs.capsuleTimeline);
-/** タイムラインのページを開いている間は true（出さない）。開け閉めとの結びつけは Task 24 */
+/**
+ * タイムラインのページを開いている間は true（届いた投稿を捨て、ためない。下の syncCapsulesPaused が今のページの輪の項目で決める）。
+ * 景色の側は自分でページの近さを見てカプセルを止める（world.js の setCapsulesPaused）。2F では景色が上げず、CSS（html.floor-2）も隠す
+ */
 const capsulesPaused = ref(false);
 /** カプセルの本物の投稿の控え（広げたカード・カードで開くが使う）。渡す投稿と、送った自分の投稿（下の composer）を入れる */
 const capsuleNotes = createCapsuleNotes();
@@ -327,8 +330,18 @@ world.events.on('ringChanged', r => {
 	ring.value = r.ring;
 	ringFloor.value = r.floor;
 	pageIndex.value = r.index;
+	syncCapsulesPaused();
 });
-world.events.on('pageChanged', p => { pageIndex.value = p.index; });
+world.events.on('pageChanged', p => {
+	pageIndex.value = p.index;
+	syncCapsulesPaused();
+});
+
+/** 今のページがタイムラインの間は、火から立ちのぼる投稿を止める（Task 13 の申し送り） */
+function syncCapsulesPaused() {
+	capsulesPaused.value = ring.value[pageIndex.value]?.kind === 'timeline';
+}
+
 const dotNameList = computed(() => dotNames(ring.value));
 const dotIconMap = computed(() => dotIcons(ring.value, ringFloor.value));
 const dotCurrent = computed(() => dotOrder(ring.value.length).indexOf(pageIndex.value));
