@@ -8,6 +8,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 本物の components/MkPageWindow.vue と同じく、自分のルーター（createRouter）で輪の app の道筋を RouterView に描く。
   - 中のリンクはこのルーターで移る（DI.router）。/hatask・/hatafeed・/hatady への移りも、MkPageWindow と同じく統合した Hatask で開く。
     移った道筋は住所の形で route に出す（住所を出すかどうかは virtual.vue の data/route-flow.ts が決める）。
+  - ただし行き先がアプリの板の住所（pages.ts の PAGE_PATHS。ホーム・カレンダー・Hatady・通知など）なら、中では移らず、
+    VActions.openRoute でその板を開く（VAppPane と同じ）。このページの道筋はそのままで、route も出さない。置き換え（replace）は回さない。
   - 中に本物の HataGoes の外枠（pages/hatagoes.vue。設定・Apps など）が描かれても、利用者のテーマや最初のテーマ選択を出さず、
     暗いガラスに合わせた夜の見た目で描く（hataLookOverrideKey。VAppPane がペインに night と「選び済み」を渡すのと同じ値）。
   - 閉じる口（DI.pageWindowClose。中の画面の「閉じる」）は、景色の closeTemp でこのページを閉じる（右上の × と同じ）。
@@ -26,7 +28,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { inject, provide, ref, useCssModule } from 'vue';
-import { V_WORLD } from '../inject.js';
+import { V_ACTIONS, V_WORLD } from '../inject.js';
+import { pageKindOf } from '../pages.js';
 import VDarkGlass from './VDarkGlass.vue';
 import type { VRingEntry } from '../world-types.js';
 import type { PageMetadata } from '@/page.js';
@@ -56,6 +59,7 @@ const css = useCssModule();
 const c = (...names: string[]) => names.flatMap(n => (css[n] ? [css[n], n] : [n]));
 
 const world = inject(V_WORLD, null);
+const actions = inject(V_ACTIONS, null);
 
 // 道筋は uid ごとに決まっていて変わらない（中で移るのはこのルーター。VPageHost は uid で描き分ける）ので、作るときに 1 度だけ見る
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss
@@ -63,7 +67,17 @@ const tempRouter = createRouter(hatagoesInternalPath(props.path) ?? props.path);
 // 中のリンクから /hatask・/hatafeed・/hatady へ移るときも、統合した Hatask（シェル）で開く（MkPageWindow と同じ）
 const pushTempByPath = tempRouter.pushByPath.bind(tempRouter);
 const replaceTempByPath = tempRouter.replaceByPath.bind(tempRouter);
-tempRouter.pushByPath = (fullPath, flag) => pushTempByPath(hatagoesInternalPath(fullPath) ?? fullPath, flag);
+tempRouter.pushByPath = (fullPath, flag) => {
+	const inner = hatagoesInternalPath(fullPath) ?? fullPath;
+	const address = hatagoesAddress(inner);
+	// アプリの板の住所なら、中では移らずその板を開く（輪のページへ回る。このページの道筋も route もそのまま）
+	if (pageKindOf(address) != null) {
+		actions?.openRoute(address);
+		return;
+	}
+	pushTempByPath(inner, flag);
+};
+// 置き換えは回さない（画面が自分の道筋を整える置き換えまで板へ飛ばさない。VAppPane と同じ）
 tempRouter.replaceByPath = fullPath => replaceTempByPath(hatagoesInternalPath(fullPath) ?? fullPath);
 
 const searchMarkerOf = (path: string): string | null => path.split('#')[1] ?? null;

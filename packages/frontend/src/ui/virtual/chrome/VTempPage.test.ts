@@ -7,18 +7,21 @@
 // 輪の app の道筋を RouterView に描く。中のリンクはこのルーターで移り、メインのルーターと住所には触らない（住所は外の data/route-flow.ts）。
 // 閉じる口（DI.pageWindowClose）は景色の closeTemp、中の画面の題（definePage）は板の名前（ringEntry の name）になる。
 // 外枠は暗いガラス（VDarkGlass。暗い既定のテーマの変数とガラスの層）。ルーターは小さな道筋の表の本物の Nirax にする。
+// 中のリンクの行き先がアプリの板の住所（PAGE_PATHS）なら、中では移らず VActions.openRoute でその板を開く（VAppPane と同じ。置き換えは回さない）。
 // 中に描く HataGoes の外枠（pages/hatagoes.vue）には、暗いガラスに合わせた見た目（night・選び済み）を hataLookOverrideKey で差し込む。
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
-import { V_WORLD } from '../inject.js';
+import { V_ACTIONS, V_WORLD, createVActions, registerActions } from '../inject.js';
 import { darkBaseVars, glassSkinClass } from '../glass/index.js';
 import VTempPage from './VTempPage.vue';
 import type { App } from 'vue';
 import type { VRingEntry, VWorld } from '../world-types.js';
 import { provideMetadataReceiver } from '@/page.js';
 import { mainRouter } from '@/router.js';
+import { hatagoesInternalPath } from '@/utility/hatagoes-navigation.js';
 
-const mocks = vi.hoisted(() => ({ created: [] as string[] }));
+type TestRouter = { pushByPath(path: string): void; replaceByPath(path: string): void; getCurrentFullPath(): string };
+const mocks = vi.hoisted(() => ({ created: [] as string[], routers: [] as TestRouter[] }));
 
 // 道筋の画面の代わり：題を definePage で出し、.go を押すと次の道筋へ（中のリンク）、.close を押すと閉じる口を呼ぶ
 vi.mock('@/router.js', async () => {
@@ -54,7 +57,9 @@ vi.mock('@/router.js', async () => {
 		mainRouter: main,
 		createRouter: (path: string) => {
 			mocks.created.push(path);
-			return new Nirax(routes, path, true, notFound);
+			const router = new Nirax(routes, path, true, notFound);
+			mocks.routers.push(router);
+			return router;
 		},
 		useRouter: () => vue.inject(DI.router, null) ?? main,
 	};
@@ -66,6 +71,7 @@ vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 let app: App | undefined;
 let host: HTMLElement;
 const closeTemp = vi.fn();
+const openRoute = vi.fn();
 const routes: string[] = [];
 const ringEntries: Array<Partial<VRingEntry>> = [];
 /** VTempPage の外（UI V の根）の題の受け手。臨時のページの中の題は届かない */
@@ -89,10 +95,15 @@ function mount(path: string) {
 	app = createApp(Outer);
 	app.component('MkLoading', defineComponent({ render: () => h('div', { class: 'loading-stub' }) }));
 	app.provide(V_WORLD, { closeTemp } as unknown as VWorld);
+	const actions = createVActions({ goToPage: vi.fn() });
+	registerActions(actions, { openRoute });
+	app.provide(V_ACTIONS, actions);
 	app.mount(host);
 }
 
 const testPage = () => host.querySelector<HTMLElement>('.test-page');
+/** 臨時のページが作った自分のルーター（push・replace は VTempPage が包んだもの） */
+const tempRouter = () => mocks.routers[0];
 
 beforeAll(() => {
 	// RouterView の Suspense が一度だけ出す「試しの機能です」の知らせは、ここでは出さない
@@ -104,7 +115,9 @@ beforeAll(() => {
 });
 beforeEach(() => {
 	mocks.created.length = 0;
+	mocks.routers.length = 0;
 	closeTemp.mockClear();
+	openRoute.mockClear();
 	routes.length = 0;
 	ringEntries.length = 0;
 	outerTitles.length = 0;
@@ -154,10 +167,45 @@ describe('VTempPage', () => {
 		expect(mainRouter.getCurrentFullPath()).toBe('/');
 	});
 
-	test('中から HataGoes のアプリへ移っても、ルーターの中の道筋で移り、外へは住所の形で出す', async () => {
+	test('中のリンクの行き先がアプリの板の住所（/hatady）なら、中では移らず openRoute でその板を開く。中の道筋も外への route もそのまま', async () => {
 		mount('/@alice');
 		testPage()!.querySelector<HTMLButtonElement>('.go')!.click();
 		await nextTick();
+		expect(openRoute).toHaveBeenCalledExactlyOnceWith('/hatask?view=%2Fhatady');
+		expect(testPage()?.dataset.path).toBe('/@alice');
+		expect(tempRouter().getCurrentFullPath()).toBe('/@alice');
+		expect(routes).toEqual(['/@alice']);
+		expect(mainRouter.pushByPath).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		['/hatask', '/hatask'],
+		['/hatask?tab=cal', '/hatask?tab=cal'],
+		['/hatagoes?view=%2Fhatafeed', '/hatask?view=%2Fhatafeed'],
+		['/my/notifications', '/my/notifications'],
+	])('板の住所の書き方のどれでも（%s）、住所の形（%s）で openRoute に回す', async (path, address) => {
+		mount('/settings');
+		tempRouter().pushByPath(path);
+		await nextTick();
+		expect(openRoute).toHaveBeenCalledExactlyOnceWith(address);
+		expect(testPage()?.dataset.path).toBe('/settings');
+		expect(routes).toEqual(['/settings']);
+	});
+
+	test.each(['/@alice', '/hatask?tab=cal&hgKind=event&hgId=e1'])('板の住所でない道筋（%s。人・中の 1 件への深いリンク）は、今までどおり中で移る', async path => {
+		mount('/settings');
+		tempRouter().pushByPath(path);
+		await nextTick();
+		expect(openRoute).not.toHaveBeenCalled();
+		expect(tempRouter().getCurrentFullPath()).toBe(hatagoesInternalPath(path) ?? path);
+		expect(routes).toEqual(['/settings', path]);
+	});
+
+	test('置き換え（replace）は、板の住所へでも回さず中で置き換える（VAppPane と同じ）', async () => {
+		mount('/@alice');
+		tempRouter().replaceByPath('/hatady');
+		await nextTick();
+		expect(openRoute).not.toHaveBeenCalled();
 		expect(testPage()?.dataset.path).toBe('/hatagoes?view=%2Fhatady');
 		expect(routes.at(-1)).toBe('/hatask?view=%2Fhatady');
 	});
@@ -175,11 +223,11 @@ describe('VTempPage', () => {
 	});
 
 	test('中の画面の題（definePage）は板の名前（ringEntry の name）にし、外の題の受け手には渡さない。同じ題は 1 度だけ', async () => {
-		mount('/@alice');
-		expect(ringEntries).toEqual([{ name: '@alice' }]);
+		mount('/settings');
+		expect(ringEntries).toEqual([{ name: 'Settings' }]);
 		testPage()!.querySelector<HTMLButtonElement>('.go')!.click();
 		await nextTick();
-		expect(ringEntries).toEqual([{ name: '@alice' }, { name: 'HataGoes' }]);
+		expect(ringEntries).toEqual([{ name: 'Settings' }, { name: 'Profile' }]);
 		expect(outerTitles).toEqual([]);
 	});
 });
