@@ -181,6 +181,28 @@ describe('統合ホームの配置（段階⑥）', () => {
 		expect(hataskCompactCards(base, reordered)).toEqual(['notices', 'plan', 'focus', 'widgets', 'todo', 'feed', 'login', 'meal', 'pair', 'carousel', 'quick']);
 	});
 
+	// 旗鯖fork(2026-12-08 Hataskey UI V のお気に入り): 選んだカードだけの柱は、only の並びのカードだけを、その順に出す
+	test('スマホの1列に only を渡すと、その並びのカードだけを、その順に出す', () => {
+		const mobile: HataskCompactCard[] = ['carousel', 'quick', 'login', 'quake', 'weekly', 'meal', 'rsvp', 'next', 'stats', 'plan', 'focus', 'widgets', 'todo', 'pair', 'support', 'feed', 'notices', 'tools'];
+		const layout = defaultHataskHomeLayout();
+		// いつも出るカード（Next Task・This Week・Hataskey App）や、あるときだけ出るカード（Invitations・地震）も、only になければ出さない
+		expect(hataskCompactCards(mobile, { ...layout, only: ['next', 'todo', 'weekly', 'pair'] })).toEqual(['next', 'todo', 'weekly', 'pair']);
+		expect(hataskCompactCards(mobile, { ...layout, only: ['tools', 'stats'] })).toEqual(['tools', 'stats']);
+		// 列を並べ替えた値でも、only の順のまま
+		const reordered = normalizeHataskHomeLayout({ columns: ['social', 'plan', 'todo', 'kiroku', 'today'] });
+		expect(hataskCompactCards(mobile, { ...reordered, only: ['quick', 'notices'] })).toEqual(['quick', 'notices']);
+		// 隠したカード・ウィジェットのないウィジェットの段・重なり・この並び（base）にないカードは出さない
+		expect(hataskCompactCards(mobile, { ...toggleHataskHomeCard(layout, 'todo'), widgets: [], only: ['todo', 'widgets', 'meal', 'meal', 'frequent'] })).toEqual(['meal']);
+		// 陽性対照：only がない（null・省く）ときは今までどおり
+		expect(hataskCompactCards(mobile, { ...layout, only: null })).toEqual(hataskCompactCards(mobile, layout));
+	});
+
+	test('only は保存しない（読み直すと消える。サーバーの homeV4 に入らない）', () => {
+		const layout = normalizeHataskHomeLayout({ ...defaultHataskHomeLayout(), only: ['next', 'todo'] });
+		expect(layout).not.toHaveProperty('only');
+		expect(layout).toEqual(defaultHataskHomeLayout());
+	});
+
 	test('プロフィールの住所だけを受け取る', () => {
 		expect(hataProfileAcctFromPath('/@alice')).toBe('alice');
 		expect(hataProfileAcctFromPath('/@alice@example.com')).toBe('alice@example.com');

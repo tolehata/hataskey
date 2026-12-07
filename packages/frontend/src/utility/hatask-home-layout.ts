@@ -111,6 +111,11 @@ export type HataskHomeLayout = {
 	widgetData: Partial<Record<HataskHomeWidgetId, Record<string, unknown>>>;
 	/** Hatask が暗いテーマのとき、Hatady・HataFeed も暗くする（キャンバスの既定はオン） */
 	darkSync: boolean;
+	/**
+	 * 旗鯖fork(2026-12-08 Hataskey UI V のお気に入り): スマホ・デッキの並びに出すカードを、この並びのカードだけ・この順にする。
+	 * UI V のお気に入りの柱（選んだカードだけの1列）が渡すだけで、保存しない（normalizeHataskHomeLayout は写さない）。ふだんのホームでは省く
+	 */
+	only?: readonly HataskCompactCard[] | null;
 };
 
 const object = (value: unknown): Record<string, unknown> => value != null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -311,6 +316,8 @@ export function hataskCompactCards(base: readonly HataskCompactCard[], layout: H
 		const ids = COMPACT_TO_SETTING[card];
 		return !ids || ids.some(id => isHataskHomeCardShown(layout, id));
 	});
+	// 旗鯖fork(2026-12-08 Hataskey UI V のお気に入り): only があれば、その並びのカードだけをその順に（隠したカードは上と同じく出さない）
+	if (layout.only) return [...new Set(layout.only)].filter(card => shown.includes(card));
 	// 列を並べ替えていないときは、今までのスマホ向けの並び（キャンバス MergedMobile）のまま
 	if (isDefaultHataskHomeColumns(layout)) return shown;
 	const rank = (card: HataskCompactCard) => layout.columns.indexOf(COMPACT_COLUMN[card]);
