@@ -73,6 +73,10 @@ const mocks = vi.hoisted(() => ({
 	pageHostRingEntry: null as ((uid: string, patch: Partial<VRingEntry>) => void) | null,
 	/** VPageHost が外へ出す、臨時のページの中の移り（route） */
 	pageHostRoute: null as ((uid: string, path: string) => void) | null,
+	/** VPageHost が外へ出す、板の中で進んだ知らせ（moved） */
+	pageHostMoved: null as ((uid: string) => void) | null,
+	/** VPageHost が navOf で出す、板の戻るの口（uid → 口） */
+	navs: new Map<string, { canGoBack(): boolean; goBack(): void }>(),
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -184,11 +188,13 @@ vi.mock('./virtual/chrome/VPageHost.vue', async () => {
 	return { default: defineComponent({
 		name: 'VPageHost',
 		props: ['ring', 'portrait', 'floor'],
-		emits: ['ringEntry', 'route'],
-		setup(props, { emit }) {
+		emits: ['ringEntry', 'route', 'moved'],
+		setup(props, { emit, expose }) {
 			mocks.pageHost = props;
 			mocks.pageHostRingEntry = (uid, patch) => emit('ringEntry', uid, patch);
 			mocks.pageHostRoute = (uid, path) => emit('route', uid, path);
+			mocks.pageHostMoved = uid => emit('moved', uid);
+			expose({ navOf: (uid: string) => mocks.navs.get(uid) ?? null });
 			return () => null;
 		},
 	}) };
@@ -251,6 +257,8 @@ beforeEach(() => {
 	mocks.pageHost = null;
 	mocks.pageHostRingEntry = null;
 	mocks.pageHostRoute = null;
+	mocks.pageHostMoved = null;
+	mocks.navs.clear();
 	invalidateMutedUsers();
 	window.localStorage.clear();
 });
@@ -589,6 +597,149 @@ describe('道筋の口と住所（data/route-flow.ts と、メインのルータ
 		expect(window.location.pathname).toBe('/@alice/followers');
 		world.events.emit('pageSettled', { uid: 'cal' });
 		expect(window.location.pathname).toBe('/');
+	});
+});
+
+describe('戻るの順（use-v-history.ts と、層・VPageHost・景色のつなぎ）と、Esc で臨時のページを閉じる', () => {
+	const tmp: VRingEntry = { uid: 'tmp-1', kind: 'app', temp: true, app: '/@alice', name: '@alice', from: 'fire' };
+	const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'cal', kind: 'cal' }, tmp];
+	const flush = async () => {
+		for (let i = 0; i < 3; i++) await new Promise<void>(r => window.setTimeout(r, 0));
+	};
+	/** 階の札（押すと操作盤の層が開き、もう一度押すと閉じる） */
+	const floorBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome > .lc-cap .lc-row > button.lc-floor');
+	/** 今の履歴の項目の印の深さ（印がなければ null） */
+	const mark = () => (window.history.state as Record<string, { d: number } | undefined> | null)?.hataskeyUiV?.d ?? null;
+	const toPage = (world: ReturnType<typeof mount>, uid: string, index: number) => {
+		world.events.emit('pageChanged', { uid, index, targetUid: uid, targetIndex: index });
+		world.events.emit('pageSettled', { uid });
+	};
+	const pressEsc = () => window.document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+	/** この回だけ見張る履歴の口（終わったら戻す） */
+	const spies: Array<{ mockRestore(): void }> = [];
+	const spyHistory = <K extends 'go' | 'pushState' | 'replaceState'>(k: K) => {
+		const spy = vi.spyOn(window.history, k);
+		spies.push(spy);
+		return spy;
+	};
+
+	afterEach(() => {
+		for (const spy of spies.splice(0)) spy.mockRestore();
+		window.history.replaceState(null, '', '/');
+		mainRouter.navHook = null;
+	});
+
+	test('層（階の操作盤）を開くと履歴を 1 つ積み、戻るで閉じる。札で閉じたら 1 つ戻す', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		expect(mark()).toBe(0);
+		floorBtn()?.click();
+		await flush();
+		expect(floorBtn()?.getAttribute('aria-expanded')).toBe('true');
+		expect(mark()).toBe(1);
+		window.history.back();
+		await flush();
+		expect(floorBtn()?.getAttribute('aria-expanded')).toBe('false');
+		expect(mark()).toBe(0);
+		floorBtn()?.click();
+		await flush();
+		const go = spyHistory('go');
+		floorBtn()?.click();
+		await flush();
+		expect(go).toHaveBeenCalledExactlyOnceWith(-1);
+		expect(mark()).toBe(0);
+	});
+
+	test('板の中で移ったら（VPageHost の moved）1 つ積み、戻るでその板の口で 1 つ前へ。戻れなくなったら焚き火へ', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		const nav = { steps: 0, canGoBack: () => nav.steps > 0, goBack: vi.fn(() => { nav.steps--; }) };
+		mocks.navs.set('tmp-1', nav);
+		toPage(world, 'tmp-1', 2);
+		await flush();
+		expect(mark()).toBe(1);
+		expect(window.location.pathname).toBe('/@alice');
+		nav.steps = 1;
+		mocks.pageHostMoved?.('tmp-1');
+		expect(mark()).toBe(2);
+		window.history.back();
+		await flush();
+		expect(nav.goBack).toHaveBeenCalledTimes(1);
+		expect(world.goToPage).not.toHaveBeenCalled();
+		window.history.back();
+		await flush();
+		expect(nav.goBack).toHaveBeenCalledTimes(1);
+		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
+		expect(mark()).toBe(0);
+	});
+
+	test('焚き火で戻ると、UI V は何もしない（積んでいないので、ブラウザのいつもの動きになる）', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		toPage(world, 'fire', 0);
+		await flush();
+		const push = spyHistory('pushState');
+		window.history.back();
+		await flush();
+		expect(world.goToPage).not.toHaveBeenCalled();
+		expect(push).not.toHaveBeenCalled();
+	});
+
+	test('外したら popstate を聞かず、今の項目の印を消す', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		floorBtn()?.click();
+		await flush();
+		expect(mark()).toBe(1);
+		unmount();
+		expect(mark()).toBeNull();
+		const replace = spyHistory('replaceState');
+		window.history.back();
+		await flush();
+		expect(replace).not.toHaveBeenCalled();
+		expect(world.goToPage).not.toHaveBeenCalled();
+	});
+
+	test('本体の popstate の受け手と同じくメインのルーターを動かしても（replaceByPath）、同じ道筋への移りは same で口へ届く', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		// router.ts の popstate の受け手は、戻った先の住所で mainRouter.replaceByPath を呼ぶ（navHook を通らない）
+		mainRouter.replaceByPath('/@alice');
+		mainRouter.pushByPath('/@alice');
+		expect(world.openTemp).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'app', app: '/@alice' }));
+		mainRouter.pushByPath('/');
+		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
+		expect(mainRouter.getCurrentFullPath()).toBe('/@alice');
+		mainRouter.replaceByPath('/');
+	});
+
+	test('Esc で前の臨時のページを閉じる（景色の closeTemp）。層・カードがあるとき、止まっていないとき、扉の間は閉じない', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 2 });
+		world.events.emit('pageSettled', { uid: 'tmp-1' });
+		const card = window.document.createElement('div');
+		card.className = 'note-card';
+		window.document.body.append(card);
+		pressEsc();
+		card.remove();
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		pressEsc();
+		world.events.emit('rideEnded', {});
+		world.events.emit('pageLeave', { uid: 'tmp-1' });
+		pressEsc();
+		expect(world.closeTemp).not.toHaveBeenCalled();
+		world.events.emit('pageSettled', { uid: 'tmp-1' });
+		floorBtn()?.click();
+		await nextTick();
+		pressEsc();
+		expect(floorBtn()?.getAttribute('aria-expanded')).toBe('false');
+		expect(world.closeTemp).not.toHaveBeenCalled();
+		pressEsc();
+		expect(world.closeTemp).toHaveBeenCalledExactlyOnceWith('tmp-1');
+		// 輪のページでは閉じない
+		world.events.emit('pageSettled', { uid: 'cal' });
+		pressEsc();
+		expect(world.closeTemp).toHaveBeenCalledTimes(1);
 	});
 });
 
