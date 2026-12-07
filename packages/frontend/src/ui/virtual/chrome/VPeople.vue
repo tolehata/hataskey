@@ -64,12 +64,11 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, shallowReactive, useCssModule, useTemplateRef, watch } from 'vue';
-import { drawAvatar } from '../scene/presence.js';
 import { rosterSections } from '../logic/online-roster.js';
 import { loadAvatarImage } from '../data/avatar.js';
 import { escStack } from '../esc.js';
 import { V_ACTIONS, V_CHROME, V_LEFT_ISLAND, V_WORLD } from '../inject.js';
-import type { Directive } from 'vue';
+import { vFace } from './face.js';
 import type { VOnlineUser } from '../data/online.js';
 import type { VLeftWant } from '../inject.js';
 import type { VFloor, VPerson } from '../world-types.js';
@@ -181,24 +180,6 @@ function loadFaces() {
 			faceImages.set(p.id, { url: mine.url, image });
 		}).catch(() => {});
 	}
-}
-
-type Face = { person: VPerson; image: HTMLImageElement | null; size: number };
-/** canvas に人の顔を描く（モック people.js の avatarCanvas。景色の椅子と同じ drawAvatar） */
-const vFace: Directive<HTMLCanvasElement, Face> = {
-	mounted(el, { value }) {
-		paintFace(el, value);
-	},
-	updated(el, { value, oldValue }) {
-		if (!oldValue || value.person !== oldValue.person || value.image !== oldValue.image || value.size !== oldValue.size) paintFace(el, value);
-	},
-};
-
-/** 景色の drawAvatar（移したモックの JS）。第 3 引数の canvas は既定値の null から null 型と推されてしまうので、ここで型を付け直す */
-const drawFace = drawAvatar as unknown as (person: VPerson, size: number, canvas: HTMLCanvasElement) => HTMLCanvasElement;
-
-function paintFace(el: HTMLCanvasElement, f: Face) {
-	drawFace(f.image ? { ...f.person, image: f.image } : f.person, f.size, el);
 }
 
 /** 伸びた一覧の大きさ（幅は画面の左右に同じ余白を残す。高さは中身ぶん。入力バーに届かないよう、左上の島が ROSTER_BOTTOM で切る） */

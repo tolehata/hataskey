@@ -102,13 +102,12 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useCssModule, useTemplateRef } from 'vue';
 import { instanceName } from '@@/js/config.js';
-import { drawAvatar } from '../scene/presence.js';
 import { loadAvatarImage } from '../data/avatar.js';
 import { SIDE_MENU_STORAGE_KEYS, readSideMenu, sideMenuWidgetRoute } from '../data/side-menu.js';
 import { escStack } from '../esc.js';
 import { morphToClose, setExpanded } from '../world/icons.js';
 import { V_ACTIONS, V_CHROME, V_LEFT_ISLAND } from '../inject.js';
-import type { Directive } from 'vue';
+import { vFace } from './face.js';
 import type { SideMenuButton, SideMenuProfile, SideMenuWidget } from '../data/side-menu.js';
 import type { VPerson } from '../world-types.js';
 import { getAccountMenu } from '@/accounts.js';
@@ -171,7 +170,7 @@ const badgeText = (menuId: string) => (menuId === 'notifications' && props.unrea
 /** お知らせは未読の点（本物の sbDot） */
 const hasDot = (menuId: string) => menuId === 'announcements' && props.announcementsUnread;
 
-// ── 自分の顔（モックの avatar(56)。景色の椅子と同じ drawAvatar。絵は初めて開いたときに読む） ──
+// ── 自分の顔（モックの avatar(56)。描くのは face.ts の v-face。絵は初めて開いたときに読む） ──
 const meImage = shallowRef<HTMLImageElement | null>(null);
 let faceFor: string | null = null;
 
@@ -184,19 +183,6 @@ function loadMyFace() {
 		if (!disposed && image && faceFor === url) meImage.value = image;
 	}).catch(() => {});
 }
-
-type Face = { person: VPerson; image: HTMLImageElement | null; size: number };
-/** 景色の drawAvatar（移したモックの JS）。第 3 引数の canvas は既定値の null から null 型と推されてしまうので、ここで型を付け直す */
-const drawFace = drawAvatar as unknown as (person: VPerson, size: number, canvas: HTMLCanvasElement) => HTMLCanvasElement;
-const paintFace = (el: HTMLCanvasElement, f: Face) => drawFace(f.image ? { ...f.person, image: f.image } : f.person, f.size, el);
-const vFace: Directive<HTMLCanvasElement, Face> = {
-	mounted(el, { value }) {
-		paintFace(el, value);
-	},
-	updated(el, { value, oldValue }) {
-		if (!oldValue || value.person !== oldValue.person || value.image !== oldValue.image || value.size !== oldValue.size) paintFace(el, value);
-	},
-};
 
 /** 押したら閉じてから行う（本物も押すと板を閉じる） */
 function act(fn: () => void) {
