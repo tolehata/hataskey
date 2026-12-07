@@ -19027,6 +19027,58 @@ export interface Locale extends ILocale {
                     "otherStudy": string;
                 };
             };
+            "elevator": {
+                /**
+                 * エレベーター
+                 */
+                "label": string;
+                /**
+                 * 2F 書斎はロールによって制御されています
+                 */
+                "locked": string;
+                /**
+                 * 2F 書斎（ロールが必要です）
+                 */
+                "lockedLabel": string;
+                /**
+                 * 移動しています…
+                 */
+                "moving": string;
+            };
+            "sideMenu": {
+                /**
+                 * サイドメニューを閉じる
+                 */
+                "close": string;
+                /**
+                 * ここは
+                 */
+                "hereIs": string;
+                /**
+                 * タイムラインの表示
+                 */
+                "timelineOptions": string;
+                /**
+                 * もっと！
+                 */
+                "more": string;
+                /**
+                 * 設定
+                 */
+                "settings": string;
+                /**
+                 * リアルタイム
+                 */
+                "realtime": string;
+                /**
+                 * ノート
+                 */
+                "note": string;
+                /**
+                 * アカウント（{handle}）
+                 */
+                "account": ParameterizedString<"handle">;
+            };
         };
         "_hatady": {
             "_media": {

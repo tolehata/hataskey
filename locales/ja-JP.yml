@@ -5069,6 +5069,20 @@ _hata:
         hataskey: "Hataskey"
         upper: "2F 書斎"
         otherStudy: "ほかの閲覧室"
+    elevator:
+      label: "エレベーター"
+      locked: "2F 書斎はロールによって制御されています"
+      lockedLabel: "2F 書斎（ロールが必要です）"
+      moving: "移動しています…"
+    sideMenu:
+      close: "サイドメニューを閉じる"
+      hereIs: "ここは"
+      timelineOptions: "タイムラインの表示"
+      more: "もっと！"
+      settings: "設定"
+      realtime: "リアルタイム"
+      note: "ノート"
+      account: "アカウント（{handle}）"
   _hatady:
     _media:
       collection: "コレクション"

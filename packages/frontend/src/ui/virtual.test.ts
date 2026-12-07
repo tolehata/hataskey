@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, nextTick } from 'vue';
+import { createApp, nextTick, reactive } from 'vue';
 import { DEFAULT_PREFS, loadPrefs } from './virtual/logic/prefs.js';
 import { personLook } from './virtual/person-look.js';
 import { vStorage } from './virtual/data/prefs.js';
+import { registerActions } from './virtual/inject.js';
 import Virtual from './virtual.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
@@ -33,6 +34,8 @@ type FakeWorld = {
 	emitCapsule: ReturnType<typeof vi.fn>;
 	setCapsuleTimeline: ReturnType<typeof vi.fn>;
 	setSound: ReturnType<typeof vi.fn>;
+	goFloor: ReturnType<typeof vi.fn>;
+	setUpperAllowed: ReturnType<typeof vi.fn>;
 };
 
 type FakeMe = { id: string; username?: string; name?: string | null; host?: string | null; avatarUrl?: string | null; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; unreadNotificationsCount?: number; unreadAnnouncements?: Array<{ id: string }>; policies: { canUseHatabonfireUpperFloor: boolean } };
@@ -96,6 +99,8 @@ vi.mock('./virtual/world.js', async () => {
 				emitCapsule: vi.fn(),
 				setCapsuleTimeline: vi.fn(),
 				setSound: vi.fn(),
+				goFloor: vi.fn(() => ({ ok: true })),
+				setUpperAllowed: vi.fn(),
 			};
 			mocks.world = world;
 			return world;
@@ -923,5 +928,286 @@ describe('左上の島と人の所・知らせの層', () => {
 		expect(cap().querySelector('.li-glass')).not.toBeNull();
 		expect(cap().querySelector('.lc-people')).toBeNull();
 		expect(mocks.api).not.toHaveBeenCalledWith('get-online-users-count', expect.anything());
+	});
+});
+
+describe('階を移る操作盤と左メニュー（左上の ≡ と階の札）', () => {
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const cap = () => chrome().querySelector<HTMLElement>(':scope > .lc-cap')!;
+	const sideBtn = () => cap().querySelector<HTMLButtonElement>('.lc-row > button.lc-side')!;
+	const floorBtn = () => cap().querySelector<HTMLButtonElement>('.lc-row > button.lc-floor')!;
+	const peopleBtn = () => cap().querySelector<HTMLButtonElement>('.lc-row > button.lc-people')!;
+	const sideMenu = () => cap().querySelector<HTMLElement>('.li-body > #side-menu')!;
+	const panel = () => cap().querySelector<HTMLElement>('.li-body > #elevator-panel')!;
+	const evBtn = (n: number) => panel().querySelector<HTMLButtonElement>(`button.ev-btn[data-floor="${n}"]`)!;
+	const evMsg = () => panel().querySelector<HTMLElement>('p.ev-locked')!;
+	const scrim = () => chrome().querySelector<HTMLElement>(':scope > .sm-scrim')!;
+	const expanded = (b: HTMLElement) => b.getAttribute('aria-expanded');
+	/** 右上の島に出た知らせ（島を測ってから） */
+	const said = () => chrome().querySelector<HTMLElement>('.ni-say')!.textContent;
+	/** 居場所に送った join の階 */
+	const joins = () => presenceChannel().sent.filter(([t]) => t === 'join').map(([, b]) => (b as { floor: number }).floor);
+	const openRoute = vi.fn();
+	const upper = (allowed: boolean): FakeMe => ({ ...ME, username: 'me', name: 'わたし', policies: { canUseHatabonfireUpperFloor: allowed } });
+
+	/** 本物の画面を開く口（中身は Task 28）に、押した道筋を控える物を入れて開く */
+	function mountWithRoute() {
+		const world = mount();
+		registerActions(mocks.injected!.actions as VActions, { openRoute });
+		return world;
+	}
+
+	/** HataSideStudio の保存（UI S の hataSideStudioUiS）に「拡大」の並びを書く */
+	function saveStudio(nodes: unknown[]) {
+		window.localStorage.setItem('hataSideStudioUiS', JSON.stringify({
+			version: 9,
+			activeProfileId: 'p',
+			profiles: [{ id: 'p', name: 'p', expanded: { columns: 1, nodes }, collapsed: { buttons: [] } }],
+		}));
+	}
+
+	const studioBtn = (menuId: string, icon: string, label: string) => ({ type: 'button', id: `b-${menuId}`, menuId, icon, label });
+
+	beforeEach(() => {
+		mocks.me = upper(false);
+		openRoute.mockReset();
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'get-online-users-count') return { count: 0 };
+			if (endpoint === 'hata/ui-v/online-users') return { users: [] };
+			return [];
+		});
+	});
+
+	test('起動時に setUpperAllowed で 2F に入れるかを渡す（false も渡す）。方針が変わったら（$i の差し替え）渡し直す', async () => {
+		const me = reactive(upper(false));
+		mocks.me = me;
+		const world = mount();
+		expect(world.setUpperAllowed).toHaveBeenCalledExactlyOnceWith(false);
+		// 景色を始める前に渡す
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		expect(world.setUpperAllowed.mock.invocationCallOrder[0]).toBeLessThan(world.start.mock.invocationCallOrder[0]);
+		expect(evBtn(2).classList.contains('locked')).toBe(true);
+
+		me.policies = { canUseHatabonfireUpperFloor: true };
+		await nextTick();
+		expect(world.setUpperAllowed).toHaveBeenCalledTimes(2);
+		expect(world.setUpperAllowed).toHaveBeenLastCalledWith(true);
+		expect(evBtn(2).classList.contains('locked')).toBe(false);
+		// 同じ値なら渡し直さない
+		me.policies = { canUseHatabonfireUpperFloor: true };
+		await nextTick();
+		expect(world.setUpperAllowed).toHaveBeenCalledTimes(2);
+
+		unmount();
+		host.remove();
+		mocks.me = upper(true);
+		expect(mount().setUpperAllowed).toHaveBeenCalledExactlyOnceWith(true);
+	});
+
+	test('居場所の階は、着いた階に合わせて入り直す', async () => {
+		mocks.me = upper(true);
+		const world = mount();
+		expect(joins()).toEqual([1]);
+		world.events.emit('floorArrived', { floor: 2, quiet: false });
+		await nextTick();
+		expect(joins()).toEqual([1, 2]);
+		world.events.emit('floorArrived', { floor: 1, quiet: false });
+		await nextTick();
+		expect(joins()).toEqual([1, 2, 1]);
+	});
+
+	test('floorRevoked を受けると「ロールが外れたため、1F ラウンジに戻ります」を出し、2F に入れないことにして goFloor(1)。居場所は 1F で入り直す', async () => {
+		window.localStorage.setItem('hataUiV:campfire-mock:prefs', JSON.stringify({ ...DEFAULT_PREFS, floor: 2 }));
+		mocks.me = upper(true);
+		const world = mount();
+		window.dispatchEvent(new Event('resize'));
+		expect(joins()).toEqual([2]);
+		presenceChannel().emit('floorRevoked');
+		await nextTick();
+		expect(said()).toBe('ロールが外れたため、1F ラウンジに戻ります');
+		expect(world.setUpperAllowed).toHaveBeenLastCalledWith(false);
+		expect(world.goFloor).toHaveBeenCalledExactlyOnceWith(1);
+		expect(joins()).toEqual([2, 1]);
+		expect(evBtn(2).classList.contains('locked')).toBe(true);
+	});
+
+	test('札を押すと操作盤が開き、行き先を押すと 320ms で閉じてから goFloor', async () => {
+		vi.useFakeTimers();
+		try {
+			mocks.me = upper(true);
+			const world = mount();
+			floorBtn().click();
+			await nextTick();
+			expect(expanded(floorBtn())).toBe('true');
+			expect(evBtn(1).classList.contains('here')).toBe(true);
+			evBtn(2).click();
+			vi.advanceTimersByTime(319);
+			expect(world.goFloor).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			await nextTick();
+			expect(world.goFloor).toHaveBeenCalledExactlyOnceWith(2);
+			expect(expanded(floorBtn())).toBe('false');
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('着いた階が操作盤の灯りと針に映る', async () => {
+		mocks.me = upper(true);
+		const world = mount();
+		world.events.emit('floorArrived', { floor: 2, quiet: false });
+		await nextTick();
+		expect(evBtn(2).classList.contains('here')).toBe(true);
+		expect(panel().querySelector<SVGLineElement>('.ev-needle')!.style.transform).toBe('rotate(50deg)');
+	});
+
+	test('読み込めずに戻ったら（floorFailed）、扉が開き切ってから操作盤を開いて知らせる（次の移動では出さない）', async () => {
+		const world = mount();
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		world.events.emit('floorFailed', { floor: 2, from: 1 });
+		await nextTick();
+		expect(expanded(floorBtn())).toBe('false');
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		expect(expanded(floorBtn())).toBe('true');
+		expect(evMsg().hidden).toBe(false);
+		expect(evMsg().querySelector('i')!.className).toBe('ti ti-alert-circle');
+		expect(evMsg().querySelector('span')!.textContent).toBe('2F に上がれませんでした。もう一度お試しください');
+
+		floorBtn().click();
+		await nextTick();
+		world.events.emit('rideStarted', { to: 1, boot: false });
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		expect(expanded(floorBtn())).toBe('false');
+	});
+
+	test('扉が閉まり始めたら、左メニューと操作盤を静かに閉じる。扉が動いている間は札を押しても開かない', async () => {
+		const world = mount();
+		sideBtn().click();
+		await nextTick();
+		expect(expanded(sideBtn())).toBe('true');
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		await nextTick();
+		expect(expanded(sideBtn())).toBe('false');
+		expect(scrim().classList.contains('on')).toBe(false);
+		floorBtn().click();
+		await nextTick();
+		expect(expanded(floorBtn())).toBe('false');
+		world.events.emit('rideEnded', {});
+		await nextTick();
+		floorBtn().click();
+		await nextTick();
+		expect(expanded(floorBtn())).toBe('true');
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		await nextTick();
+		expect(expanded(floorBtn())).toBe('false');
+	});
+
+	test('動きを減らす設定では、扉の代わりに操作盤に「移動しています…」を出し（押せない）、扉が開き切ったら閉じる。起動の扉では出さない', async () => {
+		const mm = vi.spyOn(window, 'matchMedia').mockImplementation(q => ({
+			matches: q.includes('prefers-reduced-motion'), media: q, onchange: null,
+			addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+		}) as MediaQueryList);
+		try {
+			const world = mount();
+			world.events.emit('rideStarted', { to: 1, boot: true });
+			await nextTick();
+			expect(expanded(floorBtn())).toBe('false');
+			world.events.emit('rideEnded', {});
+			await nextTick();
+
+			world.events.emit('rideStarted', { to: 2, boot: false });
+			await nextTick();
+			expect(expanded(floorBtn())).toBe('true');
+			expect(panel().classList.contains('busy')).toBe(true);
+			expect(evBtn(1).getAttribute('aria-disabled')).toBe('true');
+			expect(evMsg().querySelector('i')!.className).toBe('ti ti-elevator');
+			expect(evMsg().querySelector('span')!.textContent).toBe('移動しています…');
+			world.events.emit('rideEnded', {});
+			await nextTick();
+			expect(expanded(floorBtn())).toBe('false');
+			expect(panel().classList.contains('busy')).toBe(false);
+		} finally {
+			mm.mockRestore();
+		}
+	});
+
+	test('≡ を押すと左メニューが開き、≡ が × になる。人の一覧・左メニュー・操作盤は同時に 1 つだけ', async () => {
+		mount();
+		peopleBtn().click();
+		await nextTick();
+		expect(expanded(peopleBtn())).toBe('true');
+		sideBtn().click();
+		await nextTick();
+		expect(expanded(sideBtn())).toBe('true');
+		expect(sideBtn().getAttribute('aria-label')).toBe('サイドメニューを閉じる');
+		expect(sideBtn().querySelector(':scope > .ti-x')).not.toBeNull();
+		expect(scrim().classList.contains('on')).toBe(true);
+		expect(expanded(peopleBtn())).toBe('false');
+		floorBtn().click();
+		await nextTick();
+		expect(expanded(floorBtn())).toBe('true');
+		expect(expanded(sideBtn())).toBe('false');
+		expect(scrim().classList.contains('on')).toBe(false);
+		peopleBtn().click();
+		await nextTick();
+		expect(expanded(peopleBtn())).toBe('true');
+		expect(expanded(floorBtn())).toBe('false');
+	});
+
+	test('左メニューの並びは drawerNav と同じ（サーバーの名前・HataSideStudio の並び・もっと！・設定・リアルタイム・ノート・アカウント）。項目を押すと本物の画面を openRoute で開く', async () => {
+		saveStudio([
+			{ type: 'group', id: 'g', name: '基本機能', children: [studioBtn('drive', 'ti ti-cloud', 'ドライブ'), studioBtn('notifications', 'ti ti-bell', '通知')] },
+			studioBtn('explore', 'ti ti-hash', 'みつける'),
+		]);
+		mountWithRoute();
+		sideBtn().click();
+		await nextTick();
+		const names = [...sideMenu().querySelectorAll('button')].map(b => b.getAttribute('aria-label') ?? (b.querySelector('.sm-label') ?? b.querySelector('.sm-logo-text') ?? b.querySelector('span'))!.textContent);
+		expect(names).toEqual(['Test instance', 'タイムラインの表示', 'ドライブ', '通知', 'みつける', 'もっと！', '設定', 'リアルタイム', 'ノート', 'アカウント（@me）']);
+		sideMenu().querySelector<HTMLButtonElement>('[data-menu-id="drive"]')!.click();
+		await nextTick();
+		expect(openRoute).toHaveBeenCalledExactlyOnceWith('/my/drive');
+		expect(expanded(sideBtn())).toBe('false');
+		sideBtn().click();
+		await nextTick();
+		sideMenu().querySelector<HTMLButtonElement>('[data-menu-id="notifications"]')!.click();
+		expect(openRoute).toHaveBeenLastCalledWith('/my/notifications');
+	});
+
+	test('タイムライン・お気に入りは、輪にあればそのページへ回る（なければ本物の画面）', async () => {
+		saveStudio([studioBtn('timeline', 'ti ti-home', 'タイムライン'), studioBtn('favorites', 'ti ti-star', 'お気に入り')]);
+		const world = mountWithRoute();
+		world.events.emit('ringChanged', { floor: 1, ring: [{ uid: 'fire', kind: 'fire' }, { uid: 'tl-1', kind: 'timeline' }], index: 0 });
+		sideBtn().click();
+		await nextTick();
+		sideMenu().querySelector<HTMLButtonElement>('[data-menu-id="timeline"]')!.click();
+		expect(world.goToPage).toHaveBeenLastCalledWith('tl-1');
+		expect(openRoute).not.toHaveBeenCalled();
+		sideBtn().click();
+		await nextTick();
+		sideMenu().querySelector<HTMLButtonElement>('[data-menu-id="favorites"]')!.click();
+		expect(openRoute).toHaveBeenCalledExactlyOnceWith('/my/favorites');
+	});
+
+	test('UI の切り替えは UI の選択画面を開く', async () => {
+		saveStudio([studioBtn('uiSetup', 'ti ti-wand', 'UI切り替え')]);
+		mountWithRoute();
+		sideBtn().click();
+		await nextTick();
+		sideMenu().querySelector<HTMLButtonElement>('[data-menu-id="uiSetup"]')!.click();
+		expect(mocks.popup).toHaveBeenCalledTimes(1);
+		expect(openRoute).not.toHaveBeenCalled();
+	});
+
+	test('通知の数とお知らせの点は本物の未読', async () => {
+		mocks.me = { ...upper(false), unreadNotificationsCount: 4, unreadAnnouncements: [{ id: 'a1' }] };
+		saveStudio([studioBtn('notifications', 'ti ti-bell', '通知'), studioBtn('announcements', 'ti ti-speakerphone', 'お知らせ')]);
+		mount();
+		sideBtn().click();
+		await nextTick();
+		expect(sideMenu().querySelector('[data-menu-id="notifications"] > .sm-badge')!.textContent).toBe('4');
+		expect(sideMenu().querySelector('[data-menu-id="announcements"] > .sm-dot')).not.toBeNull();
 	});
 });

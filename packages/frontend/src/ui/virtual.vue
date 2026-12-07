@@ -43,6 +43,9 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		</template>
 		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
 		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
+		<!-- 左メニューと操作盤（中身は左上の島の胴に描く。左メニューの後ろの幕は #v-chrome の直下） -->
+		<VSideMenu ref="sideMenu" :me="mePerson" :unread="bellUnread" :announcementsUnread="!announcementsRead" @item="onSideItem"/>
+		<VElevatorPanel ref="elevatorPanel" :floor="floor" :upperAllowed="upperAllowed" :calm="reduceMotion" :blocked="riding" @pick="onFloorPick"/>
 	</VChrome>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
@@ -58,7 +61,7 @@ import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
 import { loadPrefs, savePrefs } from './virtual/logic/prefs.js';
-import { startFloor } from './virtual/logic/floors.js';
+import { ROLE_LOST_TEXT, failText, startFloor } from './virtual/logic/floors.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { initialHidden, toPerson, usePresence } from './virtual/data/presence.js';
 import { fetchOnlineUsers, useOnlineCount } from './virtual/data/online.js';
@@ -71,6 +74,7 @@ import { createSwipeTipGate, loadSwipeTipSeen, saveSwipeTipSeen } from './virtua
 import { dotIcons, dotNames } from './virtual/chrome/page-dots.js';
 import { useNotifyFeed } from './virtual/data/notify-feed.js';
 import { useAnnouncements } from './virtual/data/announcements.js';
+import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { listenEsc } from './virtual/esc.js';
 import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
@@ -80,8 +84,11 @@ import VSwipeTip from './virtual/chrome/VSwipeTip.vue';
 import VChrome from './virtual/chrome/VChrome.vue';
 import VLeftIsland from './virtual/chrome/VLeftIsland.vue';
 import VPeople from './virtual/chrome/VPeople.vue';
+import VSideMenu from './virtual/chrome/VSideMenu.vue';
+import VElevatorPanel from './virtual/chrome/VElevatorPanel.vue';
 import VToastLayer from './virtual/chrome/VToastLayer.vue';
 import type { VOnlineUser } from './virtual/data/online.js';
+import type { SideMenuButton } from './virtual/data/side-menu.js';
 import type { PageMetadata } from '@/page.js';
 import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
@@ -153,7 +160,7 @@ world.events.on('rendererFailed', f => { failure.value = f; });
 // ストリームの集まりの人を、景色の椅子（setPeople）に渡す。顔の絵は loadAvatarImage で読み、届いたら image を付けてもう一度渡す（読めない人は作った顔のまま）。
 // ミュートの一覧は起動のときに読む（本体と同じ utility/muted-users.ts。mute/list を 100 件ずつ 500 件まで。
 // 読めなければ空のまま）。一覧は反応する値なので、届いたら・あとでミュートを変えたら others が作り直される。
-/** この画面の居場所の階と「姿を見せずに過ごす」（最初は hideOnlineStatus から。保存しない）。変えるのは操作盤・メニューの課題 */
+/** この画面の居場所の階と「姿を見せずに過ごす」（最初は hideOnlineStatus から。保存しない）。階は着いた階に合わせる（下の操作盤のつなぎ）。姿はメニューの課題 */
 const presenceFloor = ref<VFloor>(boot.floor);
 const presenceHidden = ref($i ? initialHidden($i) : false);
 const presence = $i ? usePresence({ stream: useStream(), me: $i, floor: presenceFloor, hidden: presenceHidden, muted: isMutedUser }) : null;
@@ -287,9 +294,12 @@ function updatePrefs(patch: Partial<VPrefs>) {
 
 const soundOn = ref(prefs.sound);
 
-/** 今の階（着いたときに変わる。左上の札と、焚き火へ戻るの行き先） */
+/** 今の階（着いたときに変わる。左上の札・操作盤の灯りと針・焚き火へ戻るの行き先）。居場所の集まりも着いた階で入り直す */
 const floor = ref<VFloor>(boot.floor);
-world.events.on('floorArrived', a => { floor.value = a.floor; });
+world.events.on('floorArrived', a => {
+	floor.value = a.floor;
+	presenceFloor.value = a.floor;
+});
 /** 焚き火のページ以外へ向かっているか（輪の 0 番が焚き火・書斎。焚き火へ戻るを伸ばす） */
 const away = ref(false);
 world.events.on('pageChanged', p => { away.value = p.targetIndex !== 0; });
@@ -319,11 +329,78 @@ function onFocus() {}
 /** お知らせ：お知らせの板を開く（Task 21） */
 function onAnnouncements() {}
 
-/** ≡：左メニューを開く（Task 18） */
-function onSide() {}
+// ── 階を移る操作盤と左メニュー（設計 6.4。モック main.js の elevatorPanel・sideMenu・elevator のつなぎ） ──
+// 開け閉めと中身は部品（VElevatorPanel・VSideMenu）が持ち、ここは景色と本物の値につなぐ。
+// 扉の動き（rideStarted・rideEnded）はここで受けて部品を閉じる・知らせる（部品の聞き手より先に呼ばれるので、部品は扉を聞かない）。
+const sideMenu = useTemplateRef<InstanceType<typeof VSideMenu>>('sideMenu');
+const elevatorPanel = useTemplateRef<InstanceType<typeof VElevatorPanel>>('elevatorPanel');
 
-/** 階の札：エレベーターの操作盤を開く（Task 18） */
-function onFloorTag() {}
+/** 2F（書斎）に入れるか（ロールの方針 canUseHatabonfireUpperFloor）。景色を始める前に渡し、$i の方針が変わったら渡し直す */
+const upperAllowed = ref(false);
+
+function setUpper(allowed: boolean) {
+	upperAllowed.value = allowed;
+	world.setUpperAllowed(allowed);
+}
+
+watch(() => $i?.policies.canUseHatabonfireUpperFloor === true, setUpper, { immediate: true });
+
+// 2F にいる間に入れなくなった（サーバーが集まりから外した）：知らせて 1F ラウンジへ下りる（モック main.js 866〜868・1502 行）。
+// 知らせはここだけで出す（景色の roleLost では出さない。同じ知らせが二度出ないように）
+presence?.revoked.on('floorRevoked', () => {
+	actions.toast(ROLE_LOST_TEXT);
+	setUpper(false);
+	presenceFloor.value = 1;
+	world.goFloor(1);
+});
+
+/** 読み込めずに元の階へ戻った知らせ。扉が開き切ってから操作盤に出す（モックの failed → opened） */
+let pendingNotice: string | null = null;
+
+world.events.on('rideStarted', r => {
+	pendingNotice = null;
+	// 扉が閉まり始めたら、開いている板を静かに閉じる
+	sideMenu.value?.close({ quiet: true });
+	elevatorPanel.value?.close({ quiet: true });
+	// 動きを減らす設定では扉を出さないので、待つ間は操作盤に一行出す（起動の扉では出さない）
+	if (reduceMotion && !r.boot) elevatorPanel.value?.showStatus(i18n.ts._hata._uiV.elevator.moving);
+});
+world.events.on('floorFailed', f => { pendingNotice = failText(f.from, f.floor); });
+world.events.on('rideEnded', () => {
+	elevatorPanel.value?.showStatus(null);
+	if (pendingNotice != null) {
+		elevatorPanel.value?.showNotice(pendingNotice);
+		pendingNotice = null;
+	}
+	elevatorPanel.value?.refresh();
+});
+
+/** 階の札：エレベーターの操作盤を開け閉めする */
+function onFloorTag() {
+	elevatorPanel.value?.toggle();
+}
+
+/** 操作盤で行き先を選んだ（板が閉じたあと）。景色が断ったら（扉が動いている・入れない）何もしない */
+function onFloorPick(to: VFloor) {
+	world.goFloor(to);
+}
+
+/** ≡：左メニューを開け閉めする */
+function onSide() {
+	sideMenu.value?.toggle();
+}
+
+/** 左メニューの項目を押した（閉じたあと）。タイムライン・お気に入りは輪にあればそのページへ回り、ほかは本物の画面を開く */
+function onSideItem(item: SideMenuButton, ev: MouseEvent) {
+	if (item.menuId === 'timeline' || item.menuId === 'favorites') {
+		const entry = ring.value.find(r => r.kind === item.menuId);
+		if (entry) {
+			world.goToPage(entry.uid);
+			return;
+		}
+	}
+	openSideMenuItem(item, ev, path => actions.openRoute(path));
+}
 
 const toastLayer = useTemplateRef<InstanceType<typeof VToastLayer>>('toastLayer');
 

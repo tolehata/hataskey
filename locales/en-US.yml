@@ -4918,6 +4918,20 @@ _hata:
         hataskey: "Hataskey"
         upper: "2F Study"
         otherStudy: "Another reading room"
+    elevator:
+      label: "Elevator"
+      locked: "The 2F Study is restricted by role"
+      lockedLabel: "2F Study (role required)"
+      moving: "Moving…"
+    sideMenu:
+      close: "Close side menu"
+      hereIs: "You're on"
+      timelineOptions: "Timeline display"
+      more: "More!"
+      settings: "Settings"
+      realtime: "Realtime"
+      note: "Note"
+      account: "Account ({handle})"
   _hatady:
     _media:
       collection: "Collection"
