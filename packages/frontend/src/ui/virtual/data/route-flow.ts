@@ -12,10 +12,11 @@
 //   - 回るのは景色（openTemp・goToPage が自分で回る）。ここで重ねて回さない。
 //   - 景色が回り出す前（最初の輪が届く前）の頼みは、最後の 1 つを覚えておき、最初の輪が届いたら開く。
 //     直接開いたとき（initialPath が「/」でない）もこの形で開く。最初の輪は起動の扉が閉じている間に届くので、扉が開く前に臨時のページが前に出る。
-// - 住所：臨時のページで止まっている間だけ、その道筋を出す（replaceState。履歴は積まない。state は保つ）。
+// - 住所：臨時のページで止まっている間だけ、その道筋を出す（replaceState。履歴は積まない。state は保つ。積むのは use-v-history.ts）。
 //   - 写しのない画面は中で移った道筋（tempMoved）、写しのあるアプリは種類の住所。
 //   - 輪のページで止まったら「/」に戻す。カード・板を開いても住所は変えない（ここは止まったページしか見ない）。
 //   - 起動の間（まだどこにも止まっていない）は住所に触らない（直接開いた住所を、開く前に消さない）。
+//   - ブラウザの戻るのあとは、use-v-history.ts が syncAddress で合わせ直させる（住所が戻った先の項目のものになるため）。
 // - installNavHook：メインのルーターの移り（mainRouter.push）を、道筋の口へ回して取り消す。今と同じ道筋（same）も回す。
 
 import { url as localOrigin } from '@@/js/config.js';
@@ -55,6 +56,8 @@ export type VRouteFlow = {
 	rename(uid: string, name: string): void;
 	/** 臨時のページの中で道筋が移った（住所の形）。前にあれば住所も移す */
 	tempMoved(uid: string, path: string): void;
+	/** 住所を今の決まりに合わせ直す（ブラウザの戻るで、住所が前の項目のものに戻ったときなど。use-v-history.ts が呼ぶ） */
+	syncAddress(): void;
 	dispose(): void;
 };
 
@@ -174,6 +177,9 @@ export function createRouteFlow(o: {
 			if (disposed) return;
 			tempPaths.set(uid, path);
 			if (uid === front) syncAddress();
+		},
+		syncAddress() {
+			if (!disposed) syncAddress();
 		},
 		dispose() {
 			disposed = true;

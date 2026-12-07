@@ -276,6 +276,28 @@ describe('住所（臨時のページが前にある間だけ、その道筋）'
 		expect(hist.replaceState).not.toHaveBeenCalled();
 	});
 
+	test('syncAddress：今の決まりに合わせ直す（戻るの popstate で住所が前の項目のものになったときなど）。起動の間・片付けたあとは触らない', () => {
+		const flow = setup();
+		goTo('/@alice');
+		flow.syncAddress();
+		expect(hist.replaceState).not.toHaveBeenCalled();
+		ringed(withTemps(tempApp('tmp-1', '/@alice')));
+		settle('cal');
+		goTo('/@alice');
+		hist.replaceState.mockClear();
+		flow.syncAddress();
+		expect(hist.replaceState).toHaveBeenCalledExactlyOnceWith({ key: 'kept' }, '', '/');
+		settle('tmp-1');
+		goTo('/settings');
+		hist.replaceState.mockClear();
+		flow.syncAddress();
+		expect(hist.replaceState).toHaveBeenCalledExactlyOnceWith({ key: 'kept' }, '', '/@alice');
+		flow.dispose();
+		goTo('/settings');
+		flow.syncAddress();
+		expect(hist.replaceState).toHaveBeenCalledTimes(1);
+	});
+
 	test('同じ住所なら置き換えない', () => {
 		setup();
 		goTo('/@alice');
