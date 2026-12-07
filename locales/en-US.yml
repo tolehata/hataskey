@@ -4880,6 +4880,25 @@ _hata:
       close: "Close"
     pageDots:
       label: "Pages"
+    floors:
+      lounge: "Lounge"
+      study: "Study"
+    chrome:
+      sideMenu: "Side menu"
+      floorMove: "Change floors (now on {floor})"
+      floorClose: "Close the elevator"
+      home: "Back to the campfire"
+      homeStudy: "Back to the study"
+      focus: "Focus (timer)"
+      announcements: "Announcements"
+      bell: "Notifications"
+      bellUnread: "Notifications ({n} unread)"
+      soundOff: "Mute sound"
+      soundOn: "Turn sound on"
+      soundOnSay: "Sound is on"
+      soundOffSay: "Sound is off"
+      menu: "Menu"
+      closeSheet: "Close {label}"
   _hatady:
     _media:
       collection: "Collection"

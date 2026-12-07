@@ -18883,6 +18883,78 @@ export interface Locale extends ILocale {
                  */
                 "label": string;
             };
+            "floors": {
+                /**
+                 * ラウンジ
+                 */
+                "lounge": string;
+                /**
+                 * 書斎
+                 */
+                "study": string;
+            };
+            "chrome": {
+                /**
+                 * サイドメニュー
+                 */
+                "sideMenu": string;
+                /**
+                 * 階を移る（いまは {floor}）
+                 */
+                "floorMove": ParameterizedString<"floor">;
+                /**
+                 * エレベーターを閉じる
+                 */
+                "floorClose": string;
+                /**
+                 * 焚き火へ戻る
+                 */
+                "home": string;
+                /**
+                 * 書斎へ戻る
+                 */
+                "homeStudy": string;
+                /**
+                 * Focus（集中タイマー）
+                 */
+                "focus": string;
+                /**
+                 * お知らせ
+                 */
+                "announcements": string;
+                /**
+                 * 通知
+                 */
+                "bell": string;
+                /**
+                 * 通知（未読 {n} 件）
+                 */
+                "bellUnread": ParameterizedString<"n">;
+                /**
+                 * 音を消す
+                 */
+                "soundOff": string;
+                /**
+                 * 音を出す
+                 */
+                "soundOn": string;
+                /**
+                 * 音を出します
+                 */
+                "soundOnSay": string;
+                /**
+                 * 音を消しました
+                 */
+                "soundOffSay": string;
+                /**
+                 * メニュー
+                 */
+                "menu": string;
+                /**
+                 * {label}を閉じる
+                 */
+                "closeSheet": ParameterizedString<"label">;
+            };
         };
         "_hatady": {
             "_media": {

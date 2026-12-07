@@ -16,10 +16,29 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
 	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
-	<div id="v-chrome" :class="[$style.layer, $style.chrome]">
+	<!-- 景色の上のまわり（#v-chrome は VChrome が持つ。右上の島・カプセル・左上のカプセルの殻のあとに、ほかの部品を口に置く） -->
+	<VChrome
+		:class="[$style.layer, $style.chrome]"
+		:unread="bellUnread"
+		:sound="soundOn"
+		:floor="floor"
+		:away="away"
+		:announcementsRead="announcementsRead"
+		:calm="reduceMotion"
+		:booting="!bootDone"
+		@home="onHome"
+		@sound="onSound"
+		@bell="onBell"
+		@menu="onMenu"
+		@focus="onFocus"
+		@announcements="onAnnouncements"
+		@side="onSide"
+		@floor="onFloorTag"
+		@toast="onToast"
+	>
 		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
 		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
-	</div>
+	</VChrome>
 	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
 	<VRendererFailed v-if="failure" :message="failure.message"/>
 </div>
@@ -31,7 +50,7 @@ import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemp
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
-import { loadPrefs } from './virtual/logic/prefs.js';
+import { loadPrefs, savePrefs } from './virtual/logic/prefs.js';
 import { startFloor } from './virtual/logic/floors.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { initialHidden, usePresence } from './virtual/data/presence.js';
@@ -39,14 +58,18 @@ import { loadAvatarImage } from './virtual/data/avatar.js';
 import { loadMascotArt } from './virtual/data/mascot.js';
 import { createCapsuleFeed } from './virtual/data/capsule-feed.js';
 import { Throttle } from './virtual/logic/presence.js';
-import { dotOrder } from './virtual/logic/page-ring.js';
+import { dotOrder, ringAnchor } from './virtual/logic/page-ring.js';
 import { createSwipeTipGate, loadSwipeTipSeen, saveSwipeTipSeen } from './virtual/logic/swipe-tip.js';
 import { dotIcons, dotNames } from './virtual/chrome/page-dots.js';
+import { useNotifyFeed } from './virtual/data/notify-feed.js';
+import { useAnnouncements } from './virtual/data/announcements.js';
+import { listenEsc } from './virtual/esc.js';
 import { V_ACTIONS, V_WORLD, createVActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
 import VPageDots from './virtual/chrome/VPageDots.vue';
 import VSwipeTip from './virtual/chrome/VSwipeTip.vue';
+import VChrome from './virtual/chrome/VChrome.vue';
 import type { PageMetadata } from '@/page.js';
 import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
@@ -225,6 +248,68 @@ world.events.on('frame', f => {
 });
 world.events.on('pageSwiped', endSwipeTip);
 
+// ── 右上のカプセルと島・左上のカプセルの殻（設計 6.4。モック main.js の chrome・notifications のつなぎ） ──
+// 殻（VChrome）は形と開け閉めだけを持ち、押したことを知らせる。ここは本物の値（未読・音・階・お知らせ）を渡し、知らせを景色へつなぐ。
+// 通知（useNotifyFeed）とお知らせ（useAnnouncements）はここで 1 つずつ作る。浮かぶ通知と一覧の板（Task 20）、
+// お知らせの板（Task 21）は、ここで作った物を受け取って使う（つなぎを二重にしない。作ると標準の通知トーストは止まる）。
+const notifyFeed = $i ? useNotifyFeed() : null;
+const announcements = $i ? useAnnouncements() : null;
+const bellUnread = computed(() => notifyFeed?.unread.value ?? 0);
+/** お知らせを全部読んだか（R25：読んだら、鐘の左に「お知らせ」を出す） */
+const announcementsRead = computed(() => (announcements?.unread.value.length ?? 0) === 0);
+
+/** 端末に覚えたメニューの選択。変えたら vStorage に書く */
+const prefs = boot.prefs;
+
+/** 覚えを一部だけ変えて書く */
+function updatePrefs(patch: Partial<VPrefs>) {
+	Object.assign(prefs, patch);
+	savePrefs(vStorage, prefs);
+}
+
+const soundOn = ref(prefs.sound);
+
+/** 今の階（着いたときに変わる。左上の札と、焚き火へ戻るの行き先） */
+const floor = ref<VFloor>(boot.floor);
+world.events.on('floorArrived', a => { floor.value = a.floor; });
+/** 焚き火のページ以外へ向かっているか（輪の 0 番が焚き火・書斎。焚き火へ戻るを伸ばす） */
+const away = ref(false);
+world.events.on('pageChanged', p => { away.value = p.targetIndex !== 0; });
+
+/** 焚き火へ戻る（1F は焚き火、2F は書斎） */
+function onHome() {
+	world.goToPage(ringAnchor(floor.value));
+}
+
+/** 音を切り替える（覚えて、景色の音に渡す。知らせは殻が島に出す） */
+function onSound(on: boolean) {
+	soundOn.value = on;
+	updatePrefs({ sound: on });
+	world.setSound(on, prefs.volume);
+}
+
+// 押したことの受け手。中身はそれぞれの課題がここに入れる（いまは何もしない）
+/** 鐘：通知の一覧の板を開く（Task 20） */
+function onBell() {}
+
+/** ⋯：メニューの板を開く（Task 19） */
+function onMenu() {}
+
+/** 砂時計：集中タイマーの板を開く（Task 30） */
+function onFocus() {}
+
+/** お知らせ：お知らせの板を開く（Task 21） */
+function onAnnouncements() {}
+
+/** ≡：左メニューを開く（Task 18） */
+function onSide() {}
+
+/** 階の札：エレベーターの操作盤を開く（Task 18） */
+function onFloorTag() {}
+
+/** 島がまだ測れていないときの操作の知らせ。画面の上の真ん中のトースト（Task 19 の toast）が出す */
+function onToast(_text: string) {}
+
 /** 景色を押したら、見るだけになっていた画面が入り直す（設計 6.7.3。座っていれば何も送らない）。押すたびには呼ばない */
 const reclaimGate = new Throttle(2000);
 
@@ -249,14 +334,21 @@ async function start() {
 	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, storage: vStorage, lowSpecRecheck });
 }
 
+/** 窓の Esc（開いている板を閉じる）。UI V を開いている間だけ聞く */
+let unlistenEsc: (() => void) | null = null;
+
 onMounted(() => {
 	window.document.documentElement.dataset.vUi = 'true';
+	unlistenEsc = listenEsc(window);
 	void start();
 });
 onBeforeUnmount(() => {
 	disposed = true;
+	unlistenEsc?.();
 	presence?.dispose();
 	capsuleFeed?.dispose();
+	notifyFeed?.dispose();
+	announcements?.dispose();
 	world.dispose();
 	delete window.document.documentElement.dataset.vUi;
 });

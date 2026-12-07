@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, nextTick } from 'vue';
-import { DEFAULT_PREFS } from './virtual/logic/prefs.js';
+import { DEFAULT_PREFS, loadPrefs } from './virtual/logic/prefs.js';
 import { personLook } from './virtual/person-look.js';
 import { vStorage } from './virtual/data/prefs.js';
 import Virtual from './virtual.vue';
@@ -32,9 +32,10 @@ type FakeWorld = {
 	wave: ReturnType<typeof vi.fn>;
 	emitCapsule: ReturnType<typeof vi.fn>;
 	setCapsuleTimeline: ReturnType<typeof vi.fn>;
+	setSound: ReturnType<typeof vi.fn>;
 };
 
-type FakeMe = { id: string; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; policies: { canUseHatabonfireUpperFloor: boolean } };
+type FakeMe = { id: string; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; unreadNotificationsCount?: number; unreadAnnouncements?: Array<{ id: string }>; policies: { canUseHatabonfireUpperFloor: boolean } };
 
 const mocks = vi.hoisted(() => ({
 	world: null as FakeWorld | null,
@@ -94,6 +95,7 @@ vi.mock('./virtual/world.js', async () => {
 				wave: vi.fn(),
 				emitCapsule: vi.fn(),
 				setCapsuleTimeline: vi.fn(),
+				setSound: vi.fn(),
 			};
 			mocks.world = world;
 			return world;
@@ -674,5 +676,85 @@ describe('ページの点と、なぞりの案内', () => {
 		await nextTick();
 		dots()[1].click();
 		expect(vStorage.getItem(seenKey)).toBe('seen');
+	});
+});
+
+describe('右上のカプセルと島・左上のカプセルの殻（VChrome）', () => {
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const cluster = () => chrome().querySelector<HTMLElement>(':scope > .top-right')!;
+	const btn = (cls: string) => chrome().querySelector<HTMLButtonElement>(`button.${cls}`)!;
+
+	test('#v-chrome に右上の島・並びと左上のカプセルがあり、ページの点と案内も同じ層', () => {
+		mount();
+		expect(chrome().querySelector(':scope > .notify-island')).not.toBeNull();
+		expect(cluster()).not.toBeNull();
+		expect(chrome().querySelector(':scope > .top-left.lc-cap > .lc-row')).not.toBeNull();
+		expect(chrome().querySelector(':scope > nav.page-dots')).not.toBeNull();
+		expect(chrome().querySelector(':scope > .swipe-tip')).not.toBeNull();
+	});
+
+	test('焚き火へ戻るは、焚き火以外へ向かうと伸び、押すとその階の先頭のページへ回る', async () => {
+		const world = mount();
+		expect(cluster().classList.contains('away')).toBe(false);
+		world.events.emit('pageChanged', { uid: 'fire', index: 0, targetUid: 'home', targetIndex: 2 });
+		await nextTick();
+		expect(cluster().classList.contains('away')).toBe(true);
+		btn('cap-home').click();
+		expect(world.goToPage).toHaveBeenLastCalledWith('fire');
+		world.events.emit('floorArrived', { floor: 2, quiet: false });
+		await nextTick();
+		btn('cap-home').click();
+		expect(world.goToPage).toHaveBeenLastCalledWith('study');
+		expect(btn('cap-home').getAttribute('aria-label')).toBe('書斎へ戻る');
+		world.events.emit('pageChanged', { uid: 'study', index: 0, targetUid: 'study', targetIndex: 0 });
+		await nextTick();
+		expect(cluster().classList.contains('away')).toBe(false);
+	});
+
+	test('音を押すと、端末の覚え（vStorage）と景色の音を切り替える', async () => {
+		const world = mount();
+		expect(btn('sound-btn').getAttribute('aria-pressed')).toBe('true');
+		btn('sound-btn').click();
+		await nextTick();
+		expect(world.setSound).toHaveBeenLastCalledWith(false, DEFAULT_PREFS.volume);
+		expect(loadPrefs(vStorage).sound).toBe(false);
+		expect(btn('sound-btn').getAttribute('aria-pressed')).toBe('false');
+		btn('sound-btn').click();
+		await nextTick();
+		expect(world.setSound).toHaveBeenLastCalledWith(true, DEFAULT_PREFS.volume);
+		expect(loadPrefs(vStorage).sound).toBe(true);
+	});
+
+	test('鐘の数は本物の未読の数', () => {
+		mocks.me = { ...ME, unreadNotificationsCount: 4 };
+		mount();
+		const badge = btn('bell').querySelector<HTMLElement>('.bell-badge')!;
+		expect(badge.hidden).toBe(false);
+		expect(badge.textContent).toBe('4');
+	});
+
+	test('お知らせを全部読んでいれば右上にお知らせが出て、未読があれば出ない', () => {
+		mount();
+		expect(cluster().classList.contains('ann')).toBe(true);
+		unmount();
+		host.remove();
+		mocks.me = { ...ME, unreadAnnouncements: [{ id: 'a1' }] };
+		mount();
+		expect(cluster().classList.contains('ann')).toBe(false);
+	});
+
+	test('左上の札は起動の階から始まり、着いた階に替わる', async () => {
+		vi.useFakeTimers();
+		try {
+			const world = mount();
+			expect(chrome().querySelector('.lc-floor-no')!.textContent).toBe('1F');
+			world.events.emit('floorArrived', { floor: 2, quiet: false });
+			await nextTick();
+			vi.advanceTimersByTime(160);
+			expect(chrome().querySelector('.lc-floor-no')!.textContent).toBe('2F');
+			expect(chrome().querySelector('.lc-floor-word')!.textContent).toBe('書斎');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

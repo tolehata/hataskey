@@ -5031,6 +5031,25 @@ _hata:
       close: "閉じる"
     pageDots:
       label: "ページ"
+    floors:
+      lounge: "ラウンジ"
+      study: "書斎"
+    chrome:
+      sideMenu: "サイドメニュー"
+      floorMove: "階を移る（いまは {floor}）"
+      floorClose: "エレベーターを閉じる"
+      home: "焚き火へ戻る"
+      homeStudy: "書斎へ戻る"
+      focus: "Focus（集中タイマー）"
+      announcements: "お知らせ"
+      bell: "通知"
+      bellUnread: "通知（未読 {n} 件）"
+      soundOff: "音を消す"
+      soundOn: "音を出す"
+      soundOnSay: "音を出します"
+      soundOffSay: "音を消しました"
+      menu: "メニュー"
+      closeSheet: "{label}を閉じる"
   _hatady:
     _media:
       collection: "コレクション"
