@@ -18,6 +18,7 @@
 //   （ほかの人のカプセルと同じく、見せる字は CW があれば CW だけ。挨拶も見る）、「ノートしました」「{name} さんに返信しました」と知らせる。
 //   別のアカウントで送った投稿はカプセルにしない（ほかの人の投稿としてタイムラインから上がる）。知らせはどれも UI V のここだけで出す
 //   （入力バーは本物の投稿欄の標準の知らせを止めている）。投稿がない送り（下書きの保存・予約・外のアカウント）は、本物の投稿欄が自分で知らせるので何もしない。
+//   自分のカプセルにする投稿は、上げる前にカプセルの控え（data/capsule-notes.ts）に入れる（広げたカードとカードで開くが本物の投稿を使う）。
 
 import { detectGreeting } from '../logic/capsules.js';
 import { registerActions } from '../inject.js';
@@ -26,6 +27,7 @@ import type * as Misskey from 'cherrypick-js';
 import type { Ref } from 'vue';
 import type { VActions } from '../inject.js';
 import type { VFloor, VWorld } from '../world-types.js';
+import type { VCapsuleNotes } from './capsule-notes.js';
 import { i18n } from '@/i18n.js';
 
 type Note = Misskey.entities.Note;
@@ -65,6 +67,8 @@ export function useComposer(o: {
 	inputBar: () => VComposerBar | null;
 	/** ほかのページの浮かぶ投稿欄（ログインしていない・まだ描いていないときは null） */
 	floatingForm: () => VFloatingComposer | null;
+	/** カプセルの本物の投稿の控え。自分のカプセルにする投稿を入れる */
+	capsuleNotes?: Pick<VCapsuleNotes, 'put'>;
 }): {
 	onPosted(p: VPosted): void;
 	onFloatingClosed(t: VComposerTarget): void;
@@ -91,7 +95,10 @@ export function useComposer(o: {
 		if (!note) return;
 		if (!reply && o.floor.value === 1 && note.userId === o.meId) {
 			const text = capsuleTextOf(note);
-			if (text) o.world.emitCapsule({ id: note.id, text, mine: true, greeting: detectGreeting(text) });
+			if (text) {
+				o.capsuleNotes?.put(note);
+				o.world.emitCapsule({ id: note.id, text, mine: true, greeting: detectGreeting(text) });
+			}
 		}
 		o.actions.toast(reply
 			? i18n.tsx._hata._uiV.postForm.replied({ name: reply.user.name ?? reply.user.username })

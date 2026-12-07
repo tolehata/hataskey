@@ -11,8 +11,10 @@ import { ref } from 'vue';
 import { createEmitter } from '../world-events.js';
 import { createVActions, registerActions } from '../inject.js';
 import { useComposer } from './composer.js';
+import { createCapsuleNotes } from './capsule-notes.js';
 import type * as Misskey from 'cherrypick-js';
 import type { VActions } from '../inject.js';
+import type { VCapsuleNotes } from './capsule-notes.js';
 import type { VEmitter, VFloor, VFrame, VWorldEvents } from '../world-types.js';
 
 type Note = Misskey.entities.Note;
@@ -35,6 +37,7 @@ const floor = ref<VFloor>(1);
 let bar: { openNote: typeof openNote; reloadDraft: typeof reloadDraft; busyOn: typeof busyOn } | null;
 let floating: { open: typeof openFloating; holds: typeof holds } | null;
 let composer: ReturnType<typeof useComposer>;
+let notes: VCapsuleNotes;
 
 beforeEach(() => {
 	world = { events: createEmitter<VWorldEvents>(), emitCapsule: vi.fn() };
@@ -49,7 +52,8 @@ beforeEach(() => {
 	floor.value = 1;
 	bar = { openNote, reloadDraft, busyOn };
 	floating = { open: openFloating, holds };
-	composer = useComposer({ world: world as never, actions, floor, meId: 'me', inputBar: () => bar, floatingForm: () => floating });
+	notes = createCapsuleNotes();
+	composer = useComposer({ world: world as never, actions, floor, meId: 'me', inputBar: () => bar, floatingForm: () => floating, capsuleNotes: notes });
 });
 
 describe('openComposer（焚き火のページとほかのページの振り分け）', () => {
@@ -185,6 +189,25 @@ describe('送ったあと（自分のカプセルと知らせ）', () => {
 		composer.onPosted({ note: makeNote('n1'), reply: null });
 		expect(world.emitCapsule).not.toHaveBeenCalled();
 		expect(toast).toHaveBeenCalledExactlyOnceWith('ノートしました');
+	});
+
+	test('自分のカプセルを上げるときは、送った投稿を先にカプセルの控えに入れる（広げたカードとカードで開くが使う）', () => {
+		const n = makeNote('n1');
+		world.emitCapsule.mockImplementation(() => {
+			expect(notes.get('n1')).toBe(n);
+		});
+		composer.onPosted({ note: n, reply: null });
+		expect(world.emitCapsule).toHaveBeenCalledOnce();
+		expect(notes.get('n1')).toBe(n);
+	});
+
+	test('カプセルにしない送り（返信・2F・別のアカウント・見せる字がない）は控えに入れない', () => {
+		composer.onPosted({ note: makeNote('r', { replyId: 'x' }), reply: makeNote('x') });
+		composer.onPosted({ note: makeNote('o', { userId: 'other', user: user('べつ', 'other') }), reply: null });
+		composer.onPosted({ note: makeNote('e', { text: null, cw: null }), reply: null });
+		floor.value = 2;
+		composer.onPosted({ note: makeNote('f'), reply: null });
+		expect(notes.size).toBe(0);
 	});
 
 	test('投稿がない送り（下書き・予約・外のアカウント）は本物の投稿欄が自分で知らせるので、何もしない', () => {
