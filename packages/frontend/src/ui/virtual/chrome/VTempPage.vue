@@ -8,6 +8,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 本物の components/MkPageWindow.vue と同じく、自分のルーター（createRouter）で輪の app の道筋を RouterView に描く。
   - 中のリンクはこのルーターで移る（DI.router）。/hatask・/hatafeed・/hatady への移りも、MkPageWindow と同じく統合した Hatask で開く。
     移った道筋は住所の形で route に出す（住所を出すかどうかは virtual.vue の data/route-flow.ts が決める）。
+  - 中に本物の HataGoes の外枠（pages/hatagoes.vue。設定・Apps など）が描かれても、利用者のテーマや最初のテーマ選択を出さず、
+    暗いガラスに合わせた夜の見た目で描く（hataLookOverrideKey。VAppPane がペインに night と「選び済み」を渡すのと同じ値）。
   - 閉じる口（DI.pageWindowClose。中の画面の「閉じる」）は、景色の closeTemp でこのページを閉じる（右上の × と同じ）。
   - 中の画面の題（definePage）は、窓の題にせず、板の名前にする（ringEntry の name。輪の項目を替えるのは virtual.vue）。
   - 頭の題を省く・頭を細くする合図（shouldOmitHeaderTitle・shouldHeaderThin）は渡さない。窓の頭がないので、題は中の画面が自分で出す。
@@ -33,6 +35,7 @@ import { DI } from '@/di.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { createRouter } from '@/router.js';
 import { hatagoesAddress, hatagoesInternalPath } from '@/utility/hatagoes-navigation.js';
+import { hataLookOverrideKey } from '@/utility/hata-look.js';
 
 const props = defineProps<{
 	uid: string;
@@ -75,6 +78,8 @@ tempRouter.init();
 provide(DI.router, tempRouter);
 provide(DI.pageWindowClose, () => world?.closeTemp(props.uid));
 provide(DI.inAppSearchMarkerId, searchMarkerId);
+// 中に描く HataGoes の外枠は、暗いガラスに合わせて夜の見た目・選び済みで描く（利用者の明るいテーマや最初のテーマ選択を出さない）
+provide(hataLookOverrideKey, { theme: 'night', chosen: true });
 
 const pageMetadata = ref<PageMetadata | null>(null);
 /** 最後に板の名前にした題（同じ題を何度も渡さない。画面が作られたときと、KeepAlive から戻ったときに同じ題が来る） */

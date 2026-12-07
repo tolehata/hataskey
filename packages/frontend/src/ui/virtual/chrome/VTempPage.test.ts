@@ -7,6 +7,7 @@
 // 輪の app の道筋を RouterView に描く。中のリンクはこのルーターで移り、メインのルーターと住所には触らない（住所は外の data/route-flow.ts）。
 // 閉じる口（DI.pageWindowClose）は景色の closeTemp、中の画面の題（definePage）は板の名前（ringEntry の name）になる。
 // 外枠は暗いガラス（VDarkGlass。暗い既定のテーマの変数とガラスの層）。ルーターは小さな道筋の表の本物の Nirax にする。
+// 中に描く HataGoes の外枠（pages/hatagoes.vue）には、暗いガラスに合わせた見た目（night・選び済み）を hataLookOverrideKey で差し込む。
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
 import { V_WORLD } from '../inject.js';
@@ -25,13 +26,16 @@ vi.mock('@/router.js', async () => {
 	const { Nirax } = await import('@/lib/nirax.js');
 	const { DI } = await import('@/di.js');
 	const { definePage } = await import('@/page.js');
+	const { hataLookOverrideKey } = await import('@/utility/hata-look.js');
 	const page = (title: (props: { acct?: string }) => string, next?: string) => vue.defineComponent({
 		props: ['acct'],
 		setup(props) {
 			const router = vue.inject(DI.router)!;
 			const closePage = vue.inject(DI.pageWindowClose, null);
+			// 中に描かれる HataGoes の外枠が受け取る見た目の差し込み
+			const look = vue.inject(hataLookOverrideKey, null);
 			definePage(() => ({ title: title(props) }));
-			return () => vue.h('div', { class: 'test-page', 'data-path': router.getCurrentFullPath() }, [
+			return () => vue.h('div', { class: 'test-page', 'data-path': router.getCurrentFullPath(), 'data-look-theme': look?.theme, 'data-look-chosen': look ? String(look.chosen) : undefined }, [
 				next ? vue.h('button', { class: 'go', onClick: () => router.pushByPath(next) }) : null,
 				vue.h('button', { class: 'close', onClick: () => closePage?.() }),
 			]);
@@ -156,6 +160,12 @@ describe('VTempPage', () => {
 		await nextTick();
 		expect(testPage()?.dataset.path).toBe('/hatagoes?view=%2Fhatady');
 		expect(routes.at(-1)).toBe('/hatask?view=%2Fhatady');
+	});
+
+	test('中に描く HataGoes の外枠へ、暗いガラスに合わせた見た目（night・選び済み）を差し込む', () => {
+		mount('/hatask?view=settings');
+		expect(testPage()?.dataset.lookTheme).toBe('night');
+		expect(testPage()?.dataset.lookChosen).toBe('true');
 	});
 
 	test('閉じる口（DI.pageWindowClose）は、景色の closeTemp でこのページを閉じる', () => {
