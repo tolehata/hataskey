@@ -38,6 +38,7 @@ type FakeWorld = {
 	setCapsuleTimeline: ReturnType<typeof vi.fn>;
 	setSound: ReturnType<typeof vi.fn>;
 	setPrefs: ReturnType<typeof vi.fn>;
+	setRing: ReturnType<typeof vi.fn>;
 	setQuality: ReturnType<typeof vi.fn>;
 	goFloor: ReturnType<typeof vi.fn>;
 	setUpperAllowed: ReturnType<typeof vi.fn>;
@@ -64,7 +65,9 @@ const mocks = vi.hoisted(() => ({
 	loadMascotArt: vi.fn(),
 	updateAccount: vi.fn(),
 	postForms: [] as Array<{ props: { reply: unknown; renote: unknown; suppressPostedToast: boolean }; attrs: Record<string, unknown>; emit: (ev: 'posted' | 'esc', note?: unknown) => void }>,
-	pageHost: null as { ring: unknown; portrait: unknown } | null,
+	pageHost: null as { ring: unknown; portrait: unknown; floor: unknown } | null,
+	/** VPageHost が外へ出す、輪の項目の書き換え（タイムラインの tl） */
+	pageHostRingEntry: null as ((uid: string, patch: Partial<VRingEntry>) => void) | null,
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -113,6 +116,7 @@ vi.mock('./virtual/world.js', async () => {
 				setCapsuleTimeline: vi.fn(),
 				setSound: vi.fn(),
 				setPrefs: vi.fn(),
+				setRing: vi.fn(),
 				setQuality: vi.fn(),
 				goFloor: vi.fn(() => ({ ok: true })),
 				setUpperAllowed: vi.fn(),
@@ -167,9 +171,11 @@ vi.mock('./virtual/chrome/VPageHost.vue', async () => {
 	const { defineComponent } = await import('vue');
 	return { default: defineComponent({
 		name: 'VPageHost',
-		props: ['ring', 'portrait'],
-		setup(props) {
+		props: ['ring', 'portrait', 'floor'],
+		emits: ['ringEntry'],
+		setup(props, { emit }) {
 			mocks.pageHost = props;
+			mocks.pageHostRingEntry = (uid, patch) => emit('ringEntry', uid, patch);
 			return () => null;
 		},
 	}) };
@@ -230,6 +236,7 @@ beforeEach(() => {
 	mocks.updateAccount.mockReset();
 	mocks.postForms.length = 0;
 	mocks.pageHost = null;
+	mocks.pageHostRingEntry = null;
 	invalidateMutedUsers();
 	window.localStorage.clear();
 });
@@ -422,6 +429,55 @@ describe('Hataskey UI V の入口', () => {
 		world.events.emit('layoutChanged', { portrait: false });
 		await nextTick();
 		expect(mocks.pageHost!.portrait).toBe(false);
+	});
+
+	test('VPageHost に今の輪の階を渡す（タイムラインのページが、選んだリストなどを階とページごとに覚える）', async () => {
+		const world = mount();
+		expect(mocks.pageHost!.floor).toBe(1);
+		world.events.emit('ringChanged', { floor: 2, ring: [{ uid: 'study', kind: 'study' }], index: 0 });
+		await nextTick();
+		expect(mocks.pageHost!.floor).toBe(2);
+	});
+
+	test('タイムラインのページが輪の tl を書き換えたら（ringEntry）、景色の setRing へ渡し、その階の輪として端末に覚える', async () => {
+		const world = mount();
+		const ring: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'timeline', kind: 'timeline', tl: 'local' }, { uid: 'tmp-1', kind: 'app', temp: true, app: '/my/drive', name: 'ドライブ', from: 'timeline' }];
+		world.events.emit('ringChanged', { floor: 1, ring, index: 1 });
+		await nextTick();
+		mocks.pageHostRingEntry!('timeline', { tl: 'home' });
+		const next = [{ uid: 'fire', kind: 'fire' }, { uid: 'timeline', kind: 'timeline', tl: 'home' }, ring[2]];
+		expect(world.setRing).toHaveBeenCalledExactlyOnceWith(1, next);
+		// 臨時のページは覚えない（world.setRing・モックの applyRing の保存と同じ savedRing）
+		expect(loadPrefs(vStorage).pages).toEqual(next.slice(0, 2));
+		expect(loadPrefs(vStorage).pagesUpper).toBeNull();
+	});
+
+	test('2F の輪なら pagesUpper に覚える。輪の tl に書けない値（リストなど）は書かない', async () => {
+		const world = mount();
+		const ring: VRingEntry[] = [{ uid: 'study', kind: 'study' }, { uid: 'timeline', kind: 'timeline', tl: 'local' }];
+		world.events.emit('ringChanged', { floor: 2, ring, index: 1 });
+		await nextTick();
+		mocks.pageHostRingEntry!('timeline', { tl: 'list:l1' });
+		expect(world.setRing).not.toHaveBeenCalled();
+		mocks.pageHostRingEntry!('timeline', { tl: 'trending' });
+		expect(world.setRing).toHaveBeenCalledExactlyOnceWith(2, [ring[0], { ...ring[1], tl: 'trending' }]);
+		expect(loadPrefs(vStorage).pagesUpper).toEqual([ring[0], { ...ring[1], tl: 'trending' }]);
+		expect(loadPrefs(vStorage).pages).toBeNull();
+	});
+
+	test('輪が変わったら、輪から外れたタイムラインのページの覚え（選んだリストなど）を捨てる', async () => {
+		const world = mount();
+		window.localStorage.setItem('hataUiV:timeline-choices', JSON.stringify({
+			'1:timeline': { key: 'list:l1', label: '焚き火仲間' },
+			'1:timeline-2': { key: 'antenna:a1', label: '夜ふかし' },
+			'2:timeline-2': { key: 'channel:c1', label: '夜の焚き火部' },
+		}));
+		world.events.emit('ringChanged', { floor: 1, ring: [{ uid: 'fire', kind: 'fire' }, { uid: 'timeline', kind: 'timeline', tl: 'local' }], index: 0 });
+		await nextTick();
+		expect(JSON.parse(window.localStorage.getItem('hataUiV:timeline-choices')!)).toEqual({
+			'1:timeline': { key: 'list:l1', label: '焚き火仲間' },
+			'2:timeline-2': { key: 'channel:c1', label: '夜の焚き火部' },
+		});
 	});
 
 	test('?ui=virtual と保存した virtual で ui/virtual.vue を開く', () => {

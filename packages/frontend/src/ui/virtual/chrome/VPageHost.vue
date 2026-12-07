@@ -11,7 +11,9 @@ SPDX-License-Identifier: AGPL-3.0-only
   - 輪が止まっている板（pageSettled から pageLeave まで）だけ active。ほかの板は inert にして、押せず、フォーカスも取らない
     （起動の間は焚き火で止まっているので、どの板も inert。階を移る間は #v-css3d ごと inert（virtual.vue の RIDE_INERT_LAYERS））
 種類ごとの中身は下の表で決める。焚き火・書斎は景色を見せるので描かない。
-タイムライン（Task 26）・お気に入り（Task 27）・臨時のページ（Task 28）は、表に 1 行足す。
+タイムラインは VTimelinePage（Task 26）。お気に入り（Task 27）・臨時のページ（Task 28）は、表に 1 行足す。
+中身が輪の項目を書き換えたいとき（タイムラインの tl）は ringEntry を出す。ここで板の uid を付けて外（virtual.vue）へ出し、
+virtual.vue が page-ring.js の setEntry・world.setRing・端末の保存（pages / pagesUpper）を行う。
 板そのものの CSS（モック index.html 468〜493 行）もここに置く（板は景色が作るので、素の class 名に当てる）。
 -->
 
@@ -20,9 +22,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<Teleport :to="page.host">
 		<component
 			:is="page.def.component"
-			v-bind="page.def.props(page.entry, { portrait, active: page.entry.uid === settledUid })"
+			v-bind="page.def.props(page.entry, { floor, portrait, active: page.entry.uid === settledUid })"
 			:inert="page.entry.uid !== settledUid"
 			@exit="backToAnchor"
+			@ringEntry="(patch: Partial<VRingEntry>) => emit('ringEntry', page.entry.uid, patch)"
 		/>
 	</Teleport>
 </template>
@@ -32,19 +35,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, inject, onBeforeUnmount, ref, shallowReactive, watch } from 'vue';
 import { V_ACTIONS, V_WORLD } from '../inject.js';
 import VGlassPage from './VGlassPage.vue';
+import VTimelinePage from './VTimelinePage.vue';
 import type { Component } from 'vue';
-import type { VRingEntry } from '../world-types.js';
+import type { VFloor, VRingEntry } from '../world-types.js';
 
 /** 中身に渡す、板の様子 */
-type PageState = { portrait: boolean; active: boolean };
+type PageState = { floor: VFloor; portrait: boolean; active: boolean };
 /** 種類ごとの中身：描く部品と、渡す値 */
 type PageDef = { component: Component; props: (entry: VRingEntry, state: PageState) => Record<string, unknown> };
 
 const props = defineProps<{
 	/** 今の階の輪（ringChanged） */
 	ring: readonly VRingEntry[];
+	/** 輪の階（ringChanged の floor） */
+	floor: VFloor;
 	/** 板が縦長の並び（layoutChanged） */
 	portrait: boolean;
+}>();
+const emit = defineEmits<{
+	/** 中身が、その板の輪の項目を書き換えたい（タイムラインの tl） */
+	ringEntry: [uid: string, patch: Partial<VRingEntry>];
 }>();
 
 const world = inject(V_WORLD, null);
@@ -56,7 +66,13 @@ const appPage: PageDef = {
 	props: (entry, state) => ({ uid: entry.uid, kind: entry.kind, portrait: state.portrait, active: state.active }),
 };
 
-/** 輪の固定のページの種類 → 中身。焚き火・書斎は描かない。タイムライン（Task 26）・お気に入り（Task 27）はここに足す */
+/** タイムラインのページ（輪の tl で開き、選び直すと ringEntry で書き換える） */
+const timelinePage: PageDef = {
+	component: VTimelinePage,
+	props: (entry, state) => ({ uid: entry.uid, floor: state.floor, tl: entry.tl, portrait: state.portrait, active: state.active }),
+};
+
+/** 輪の固定のページの種類 → 中身。焚き火・書斎は描かない。お気に入り（Task 27）はここに足す */
 const PAGES: Partial<Record<string, PageDef>> = {
 	home: appPage,
 	cal: appPage,
@@ -67,6 +83,7 @@ const PAGES: Partial<Record<string, PageDef>> = {
 	hatady: appPage,
 	hatafeed: appPage,
 	notifications: appPage,
+	timeline: timelinePage,
 };
 /** 臨時のページ（temp）の種類 → 中身。Task 28 がここに足す */
 const TEMP_PAGES: Partial<Record<string, PageDef>> = {};
@@ -150,6 +167,8 @@ function backToAnchor() {
 	   根で板の読みやすさの変数を止める（板の --rd-* が変わるたびに、中の全要素の組み直しが走らないように）。薄い字はいつも上限（.85） */
 	:global(.gp-snap > .v-page-host) { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
 	:global(.gp-snap > .v-page-host) { --rd-sheen: 1; --rd-dim: .85; --rd-dark: 0; --rd-dark-top: 0; --rd-dark-mid: 0; --rd-dark-bot: 0; --rd-shadow: 0; --ink-dim: rgba(244, 239, 232, .85); }
+	/* タイムラインの板の中身の入れ物（world.js の .v-page-host）は箱を作らない。モックと同じく、.tl が .gp-inner の縦の並びにじかに入る */
+	:global(.gp-inner > .v-page-host[data-v-page="timeline"]) { display: contents; }
 	/* 遠くの写しの板：消さずに透明のまま残す（視界に入るときにつかえない）。後ろをにじませる処理だけ止める */
 	:global(.gpage.gp-far) { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 }

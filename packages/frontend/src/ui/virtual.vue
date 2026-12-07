@@ -16,7 +16,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
 	<!-- ガラスの板の中身（景色の CSS3D の板の入れ物 pageHost に描く。設計 6.5.1） -->
-	<VPageHost :ring="ring" :portrait="pagePortrait"/>
+	<VPageHost :ring="ring" :floor="ringFloor" :portrait="pagePortrait" @ringEntry="onRingEntry"/>
 	<!-- お知らせのダイアログ（中身は景色の CSS3D の入れ物 announcementHost に描く。開くたびに作り直す） -->
 	<VAnnouncementDialog
 		v-if="annCurrent"
@@ -148,8 +148,9 @@ import { loadMascotArt } from './virtual/data/mascot.js';
 import { createCapsuleFeed } from './virtual/data/capsule-feed.js';
 import { createCapsuleNotes } from './virtual/data/capsule-notes.js';
 import { useComposer } from './virtual/data/composer.js';
+import { isRingTimeline, pruneTimelineChoices } from './virtual/data/timeline-tabs.js';
 import { Throttle } from './virtual/logic/presence.js';
-import { dotOrder, ringAnchor } from './virtual/logic/page-ring.js';
+import { dotOrder, ringAnchor, savedRing, setEntry } from './virtual/logic/page-ring.js';
 import { createSwipeTipGate, loadSwipeTipSeen, saveSwipeTipSeen } from './virtual/logic/swipe-tip.js';
 import { dotIcons, dotNames } from './virtual/chrome/page-dots.js';
 import { useNotifyFeed } from './virtual/data/notify-feed.js';
@@ -334,11 +335,29 @@ world.events.on('ringChanged', r => {
 	ringFloor.value = r.floor;
 	pageIndex.value = r.index;
 	syncCapsulesPaused();
+	// 輪から外れたタイムラインのページで選んでいたリストなどは、もう使わない
+	pruneTimelineChoices(vStorage, r.floor, r.ring);
 });
 world.events.on('pageChanged', p => {
 	pageIndex.value = p.index;
 	syncCapsulesPaused();
 });
+
+/**
+ * 板の中身が、その板の輪の項目を書き換える（タイムラインのページの tl。VPageHost の ringEntry）。
+ * 景色へは world.setRing（今の階ならすぐ組み直し、次にその階に着いたときの輪にもする）、端末へはその階の輪（pages / pagesUpper。
+ * 臨時のページは覚えない savedRing。モックの applyRing と同じ）。tl に書けるのは基本の 6 つとトレンドだけ
+ */
+function onRingEntry(uid: string, patch: Partial<VRingEntry>) {
+	if ('tl' in patch && !isRingTimeline(patch.tl)) return;
+	const floor = ringFloor.value;
+	const next = setEntry(ring.value, uid, patch) as VRingEntry[];
+	const before = ring.value.find(entry => entry.uid === uid);
+	const after = next.find(entry => entry.uid === uid);
+	if (!before || JSON.stringify(before) === JSON.stringify(after)) return;
+	world.setRing(floor, next);
+	updatePrefs(floor === 2 ? { pagesUpper: savedRing(next) as VRingEntry[] } : { pages: savedRing(next) as VRingEntry[] });
+}
 
 /** 今のページがタイムラインの間は、火から立ちのぼる投稿を止める（Task 13 の申し送り） */
 function syncCapsulesPaused() {
