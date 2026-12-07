@@ -18,6 +18,7 @@ import type * as Misskey from 'cherrypick-js';
 import type { App } from 'vue';
 import type { VChromeApi } from '../inject.js';
 import type { VEmitter, VFrame, VWorldEvents } from '../world-types.js';
+import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 
 // 顔は景色の drawAvatar で描く（描き手がないので、呼ばれた人と大きさだけを控える）
 const faces = vi.hoisted(() => ({ calls: [] as Array<{ id: string; size: number; image: unknown }> }));
@@ -171,14 +172,43 @@ describe('浮かぶ札の形（モック notifications.js の sync と face）',
 		expect(other.querySelector(':scope > i')!.className).toBe('ti ti-bell');
 	});
 
-	test('リアクションは印にリアクションを出す（カスタム絵文字は sw と同じ「:名前:」の字）', async () => {
+	test('リアクションの印：Unicode の絵文字は字（モック）、カスタム絵文字は絵。本文は投稿の要約だけ（絵文字を重ねない）', async () => {
 		mount();
 		const note = { id: 'note1', text: '焚き火', user: akari, userId: 'u1' };
 		await send(notif({ type: 'reaction', user: akari, userId: 'u1', reaction: '🔥', note }));
 		await send(notif({ type: 'reaction', user: akari, userId: 'u1', reaction: ':blobcat@.:', note }));
-		const badges = allCards().map(c => c.querySelector<HTMLElement>(':scope > .nf-face > span.nf-badge')!);
-		expect(badges.map(b => b.textContent)).toEqual(['🔥', ':blobcat:']);
-		expect(badges.every(b => !b.classList.contains('ti-badge'))).toBe(true);
+		// 要素は届いた順（並びの位置は --i）
+		const [unicode, custom] = allCards();
+		const charBadge = unicode.querySelector<HTMLElement>(':scope > .nf-face > span.nf-badge')!;
+		expect(charBadge.textContent).toBe('🔥');
+		expect(charBadge.classList.contains('ti-badge')).toBe(false);
+		expect(charBadge.querySelector('img')).toBeNull();
+		const imageBadge = custom.querySelector<HTMLElement>(':scope > .nf-face > span.nf-badge')!;
+		expect(imageBadge.classList.contains('ti-badge')).toBe(false);
+		expect(imageBadge.textContent).toBe('');
+		const img = imageBadge.querySelector<HTMLImageElement>(':scope > img')!;
+		expect(img.getAttribute('src')).toBe('/emoji/blobcat.webp');
+		expect(img.getAttribute('alt')).toBe(':blobcat:');
+		expect(allCards().map(c => c.querySelector('.nf-body')!.textContent)).toEqual(['焚き火', '焚き火']);
+	});
+
+	test('カスタム絵文字の絵が読めなければ /emoji/名前.webp を、それも読めなければ ti の絵にする', async () => {
+		mount();
+		const remoteUrl = 'https://example.test/files/blob_fire.png';
+		const note = { id: 'note1', text: '焚き火', user: akari, userId: 'u1', reactionEmojis: { 'blob_fire@example.test': remoteUrl } };
+		await send(notif({ type: 'reaction', user: akari, userId: 'u1', reaction: ':blob_fire@example.test:', note }));
+		const face = () => allCards()[0].querySelector<HTMLElement>(':scope > .nf-face')!;
+		const img = () => face().querySelector<HTMLImageElement>(':scope > span.nf-badge > img');
+		// まずは投稿の reactionEmojis の絵（本物の画面と同じくプロキシを通す）
+		expect(img()!.getAttribute('src')).toBe(getProxiedImageUrl(remoteUrl, 'emoji', false, true));
+		img()!.dispatchEvent(new Event('error'));
+		await nextTick();
+		expect(img()!.getAttribute('src')).toBe('/emoji/blob_fire@example.test.webp');
+		img()!.dispatchEvent(new Event('error'));
+		await nextTick();
+		expect(img()).toBeNull();
+		const fallback = face().querySelector<HTMLElement>(':scope > span.nf-badge.ti-badge')!;
+		expect(fallback.querySelector(':scope > i')!.className).toBe('ti ti-mood-plus');
 	});
 });
 
@@ -355,5 +385,7 @@ describe('CSS（モック index.html の .nf-*）', () => {
 		expect(faceSrc).toContain('.nf-face.icon { border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, rgba(159,232,255,.35), rgba(159,232,255,.08)); border: 1px solid rgba(159,232,255,.35); font-size: 19px; color: var(--cool); }');
 		expect(faceSrc).toContain('.nf-badge { position: absolute; right: -5px; bottom: -4px; font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }');
 		expect(faceSrc).toContain('.nf-badge.ti-badge { width: 18px; height: 18px; border-radius: 50%; background: rgba(20,24,34,.9); border: 1px solid rgba(255,255,255,.2); display: grid; place-items: center; font-size: 11px; color: var(--warm); }');
+		// カスタム絵文字の絵は、印の箱（14px の字の高さ）に収める決まりだけを足す（顔の 38px をはみ出さない）
+		expect(faceSrc).toContain('.nf-badge > img { display: block; height: 14px; width: auto; max-width: 28px; object-fit: contain; }');
 	});
 });

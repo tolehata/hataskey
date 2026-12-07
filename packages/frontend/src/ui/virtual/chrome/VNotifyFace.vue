@@ -6,27 +6,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 通知の顔（モック ui/notifications.js の face と TYPE_ICON の写し）。浮かぶ札（VNotifyIsland）と鐘の一覧の行（Task 20b）が使う。
 人がいれば景色と同じ作り方の顔（vFace。本人の絵が読めたら描き直す）、いなければ種類の絵。
-リアクションは印にリアクションの字（カスタム絵文字は sw と同じ「:名前:」）、人の通知で種類の絵があれば小さな印に種類の絵。
-DOM・class 名・CSS の値はモックのまま。要素には CSS モジュールの class とモックの素の class 名の両方を付ける。
+リアクションの印は、Unicode の絵文字ならその字（モック）、カスタム絵文字なら絵（reactionBadge。本物の画面と同じ絵を前から試し、
+どれも読めなければ ti の絵）。人の通知で種類の絵があれば小さな印に種類の絵。
+DOM・class 名・CSS の値はモックのまま（カスタム絵文字の絵は、モックの印の箱に収める決まりだけを足す）。
+要素には CSS モジュールの class とモックの素の class 名の両方を付ける。
 -->
 
 <template>
 <div :class="[c('nf-face'), person ? [] : c('icon')]">
 	<canvas v-if="person" v-face="{ person, image, size: 72 }"></canvas>
 	<i v-else :class="`ti ti-${icon ?? 'bell'}`" aria-hidden="true"></i>
-	<span v-if="reaction != null" :class="c('nf-badge')">{{ reaction }}</span>
+	<span v-if="badge?.kind === 'char'" :class="c('nf-badge')">{{ badge.char }}</span>
+	<span v-else-if="badge?.kind === 'image' && badgeUrl != null" :class="c('nf-badge')"><img :src="badgeUrl" :alt="badge.alt" decoding="async" @error="badgeTry++"/></span>
+	<span v-else-if="badge?.kind === 'image'" :class="c('nf-badge', 'ti-badge')"><i class="ti ti-mood-plus" aria-hidden="true"></i></span>
 	<span v-else-if="person && icon" :class="c('nf-badge', 'ti-badge')"><i :class="`ti ti-${icon}`"></i></span>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, shallowRef, useCssModule, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, useCssModule, watch } from 'vue';
 import { loadAvatarImage } from '../data/avatar.js';
 import { toPerson } from '../data/presence.js';
-import { reactionText } from '../data/notify-text.js';
+import { reactionBadge } from '../data/notify-text.js';
 import { vFace } from './face.js';
 import type * as Misskey from 'cherrypick-js';
 import { notificationBrand } from '@/utility/notification-brand.js';
+import { prefer } from '@/preferences.js';
 
 const props = defineProps<{
 	notification: Misskey.entities.Notification;
@@ -54,7 +59,19 @@ const icon = computed<string | null>(() => {
 	const brand = notificationBrand(props.notification);
 	return TYPE_ICON[brand === 'standard' ? props.notification.type : brand] ?? null;
 });
-const reaction = computed(() => (props.notification.type === 'reaction' ? reactionText(props.notification.reaction) : null));
+// リアクションの印。動く絵を止める設定（MkCustomEmoji と同じ決め）なら止まった絵
+const badge = computed(() => {
+	const n = props.notification;
+	if (n.type !== 'reaction') return null;
+	const still = prefer.s.disableShowingAnimatedImages || prefer.s.showingAnimatedImages === 'interaction';
+	return reactionBadge(n.reaction, n.note.reactionEmojis, { still });
+});
+/** 何番目の絵を試しているか（読めなければ次へ。尽きたら ti の絵） */
+const badgeTry = ref(0);
+const badgeUrl = computed(() => (badge.value?.kind === 'image' ? badge.value.urls[badgeTry.value] ?? null : null));
+watch(() => props.notification, () => {
+	badgeTry.value = 0;
+});
 
 // 本人の絵（読めなければ作った顔のまま）
 const image = shallowRef<HTMLImageElement | null>(null);
@@ -82,4 +99,6 @@ onBeforeUnmount(() => {
 .nf-face.icon { border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 35% 30%, rgba(159,232,255,.35), rgba(159,232,255,.08)); border: 1px solid rgba(159,232,255,.35); font-size: 19px; color: var(--cool); }
 .nf-badge { position: absolute; right: -5px; bottom: -4px; font-size: 14px; line-height: 1; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
 .nf-badge.ti-badge { width: 18px; height: 18px; border-radius: 50%; background: rgba(20,24,34,.9); border: 1px solid rgba(255,255,255,.2); display: grid; place-items: center; font-size: 11px; color: var(--warm); }
+/* カスタム絵文字の絵：モックの印の箱（字の高さ 14px）に収める。横長の絵は顔をはみ出さない幅まで、縦横比のまま縮める */
+.nf-badge > img { display: block; height: 14px; width: auto; max-width: 28px; object-fit: contain; }
 </style>
