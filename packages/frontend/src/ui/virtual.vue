@@ -14,7 +14,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 <template>
 <div :class="$style.root" @pointerdown.capture="onScenePointerDown">
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
-	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
+	<!-- 板の右上の ×（景色が自分で閉じる臨時のページ）は、閉じている途中として覚える（data/ring-edit.ts の createClosingTemps） -->
+	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]" @click.capture="closingTemps.panelClick"></div>
 	<!-- ガラスの板の中身（景色の CSS3D の板の入れ物 pageHost に描く。設計 6.5.1） -->
 	<VPageHost ref="pageHost" :ring="ring" :floor="ringFloor" :portrait="pagePortrait" @ringEntry="onRingEntry" @route="routeFlow.tempMoved" @moved="vHistory.moved"/>
 	<!-- お知らせのダイアログ（中身は景色の CSS3D の入れ物 announcementHost に描く。開くたびに作り直す） -->
@@ -109,7 +110,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 			@setTier="t => world.setQuality(t === 'auto' ? null : { tier: t, custom: null })"
 			@setItem="onMenuQualityItem"
 			@resetQuality="world.setQuality(null)"
-			@arrange="onRingEdit"
+			@arrange="onArrange"
 		/>
 		<!-- 鐘の通知の一覧（中身は右上の島の胴に描く。閉じるは鐘そのものが ×） -->
 		<VNotifySheet v-if="notifyFeed" ref="notifySheet" :feed="notifyFeed" @pick="onNotifyPick"/>
@@ -118,9 +119,10 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	</VChrome>
 	<!-- 投稿のカード・プロフィールのカード（VActions.openNote・openProfile の中身）と人の小さなカード（モックの #cards） -->
 	<VCardsLayer ref="cardsLayer"/>
-	<!-- 手前の板の層：ほかのページの浮かぶ投稿欄（openComposer・＋。モックの #menus） -->
+	<!-- 手前の板の層：ほかのページの浮かぶ投稿欄（openComposer・＋）と、ページを並べる画面（モックの #menus） -->
 	<div id="v-menus" :class="[$style.layer, $style.menus]">
 		<VPostForm v-if="$i" ref="postForm" :draftBusyElsewhere="composer.barBusyOn" @posted="composer.onPosted" @closed="composer.onFloatingClosed"/>
+		<VRingEditor :session="ringEditSession" @apply="ringEdit.apply" @close="ringEdit.close"/>
 	</div>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
@@ -159,6 +161,7 @@ import { useAnnouncementFlow } from './virtual/data/announcement-flow.js';
 import { useFireFlow } from './virtual/data/fire-flow.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { createRouteFlow, installNavHook } from './virtual/data/route-flow.js';
+import { createClosingTemps, useRingEdit } from './virtual/data/ring-edit.js';
 import { createTempPageEsc, listenEsc } from './virtual/esc.js';
 import { useVHistory } from './virtual/use-v-history.js';
 import { createChromeHide } from './virtual/chrome/chrome-hide.js';
@@ -187,6 +190,7 @@ import VAnnouncementSheet from './virtual/chrome/VAnnouncementSheet.vue';
 import VCapsules from './virtual/chrome/VCapsules.vue';
 import VFirePicker from './virtual/chrome/VFirePicker.vue';
 import VPageHost from './virtual/chrome/VPageHost.vue';
+import VRingEditor from './virtual/chrome/VRingEditor.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -368,6 +372,11 @@ function onRingEntry(uid: string, patch: Partial<VRingEntry>) {
 	const before = ring.value.find(entry => entry.uid === uid);
 	const after = next.find(entry => entry.uid === uid);
 	if (!before || JSON.stringify(before) === JSON.stringify(after)) return;
+	writeRing(floor, next);
+}
+
+/** 輪を書く：景色へ渡し（world.setRing）、端末にその階の輪として覚える（板の中身の ringEntry と、ページを並べる画面の ✓） */
+function writeRing(floor: VFloor, next: VRingEntry[]) {
 	world.setRing(floor, next);
 	updatePrefs(floor === 2 ? { pagesUpper: savedRing(next) as VRingEntry[] } : { pages: savedRing(next) as VRingEntry[] });
 }
@@ -392,12 +401,37 @@ function onDotPick(k: number) {
 	endSwipeTip();
 }
 
-/** 点を長押しした回数（ページを並べる画面を開く知らせ。並べる画面は Task 29 がこれを見て開く） */
+/** 点を長押しした・メニューの「ページを並べる」を押した回数（ページを並べる画面を開く知らせ。下の ringEdit がこれを見て開く） */
 const ringEditRequests = ref(0);
+/** 開く頼みの元（閉じたらフォーカスを返す所。長押しした点・⋯ のボタン） */
+let ringEditOpener: HTMLElement | null = null;
 
-function onRingEdit() {
+function onRingEdit(opener: HTMLElement | null = null) {
+	ringEditOpener = opener;
 	ringEditRequests.value++;
 }
+
+/** メニューの「ページを並べる」（メニューは自分で閉じる。閉じたあとは ⋯ へフォーカスを返す） */
+function onArrange() {
+	onRingEdit(chrome.value?.menuButton ?? null);
+}
+
+// ── ページを並べる画面（設計 6.4。モック main.js の openRingEditorUI。開け閉めと決めたあとの輪は data/ring-edit.ts、画面は VRingEditor） ──
+// 閉じている途中の臨時のページ（景色は外に出さないので、Vue から見える閉じ方を覚える。Esc の受け手（下の tempPageEsc）と板の右上の ×）
+const closingTemps = createClosingTemps({ world });
+// 開いたまま扉が閉まり始めた・階が変わったら、決めずに閉じる。扉の聞き手（下の rideStarted）より先に聞き、扉が閉まる前の焦点を開いた元へ戻しておく
+const ringEdit = useRingEdit({
+	world,
+	ring: () => ring.value,
+	floor: () => ringFloor.value,
+	current: () => ring.value[pageIndex.value]?.uid ?? null,
+	closing: closingTemps,
+	write: writeRing,
+	// メニューの「ページを並べる」はメニューが自分で閉じる。点の長押しで開くときに開いていたら閉じる（モックの menu?.close(false)）
+	closeMenu: () => menu.value?.close(false),
+});
+const ringEditSession = ringEdit.session;
+watch(ringEditRequests, () => ringEdit.open(ringEditOpener), { flush: 'sync' });
 
 // ── 焚き火のページの「左右にスワイプ」の案内（設計 6.5。モック main.js の swipeTip・swipeGate） ──
 // 景色のコマ（frame）ごとに門（logic/swipe-tip.js）を進める。焚き火の正面に止まり、ほかの案内がない状態が少し続いたら一度だけ出す。
@@ -806,7 +840,8 @@ const chromeHide = createChromeHide({
 	composing: () => !!inputBar.value?.expanded || !!postForm.value?.isOpen,
 });
 // 層が閉じなかった Esc で、前の臨時のページを閉じる（カードや板が開いていないとき。esc.ts）
-const tempPageEsc = createTempPageEsc({ world, popupOpen: chromeHide.popupOpen });
+// 閉じたものは、ページを並べる画面の ✓ で戻さないように、閉じている途中として覚える
+const tempPageEsc = createTempPageEsc({ world: { events: world.events, closeTemp: closingTemps.closeTemp }, popupOpen: chromeHide.popupOpen });
 // 選び板が開いていれば閉じるだけで、まわりは隠さない。そうでなければ、軽い押しで隠す（2F でも同じ）。
 // 選び板の外を押しても閉じる（焚き火そのもの＝景色の canvas を押したときは、次へ進めるので閉じない）
 world.events.on('sceneTap', t => {
@@ -864,6 +899,8 @@ onBeforeUnmount(() => {
 	removeNavHook?.();
 	vHistory.dispose();
 	tempPageEsc.dispose();
+	ringEdit.dispose();
+	closingTemps.dispose();
 	unregisterRoute();
 	routeFlow.dispose();
 	window.removeEventListener('pointerdown', onPickerOutsidePress, true);

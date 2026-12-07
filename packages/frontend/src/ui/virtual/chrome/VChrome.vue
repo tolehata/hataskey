@@ -919,8 +919,9 @@ const api: VChromeApi = {
 provide(V_CHROME, api);
 
 // 親（virtual.vue）は V_CHROME を inject できない（V_CHROME の持ち主の親なので）。階の札は扉のあとの焦点の戻し先として、
-// ＋ は追加メニュー（Task 30。開くと × に回る・aria-expanded）が使うので見せる
-defineExpose({ floorButton: floorEl, postButton: postEl });
+// ＋ は追加メニュー（Task 30。開くと × に回る・aria-expanded）が、⋯ はメニューから開いたページを並べる画面（Task 29）の
+// 閉じたあとのフォーカスの戻し先として使うので見せる
+defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 </script>
 
 <style lang="scss" module>

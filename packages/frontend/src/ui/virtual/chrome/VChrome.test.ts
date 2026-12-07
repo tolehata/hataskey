@@ -797,9 +797,9 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 		expect(postBtn()).toBeNull();
 	});
 
-	test('外から追加メニュー（Task 30）が使えるよう、ボタンを見せる', async () => {
+	test('外から追加メニュー（Task 30）とページを並べる画面（Task 29。閉じたら ⋯ へフォーカスを返す）が使えるよう、ボタンを見せる', async () => {
 		state.canPost = true;
-		const exposed = { value: null as { postButton: HTMLButtonElement | null } | null };
+		const exposed = { value: null as { postButton: HTMLButtonElement | null; menuButton: HTMLButtonElement | null } | null };
 		host = window.document.createElement('div');
 		window.document.body.append(host);
 		world = { events: createEmitter<VWorldEvents>() };
@@ -809,6 +809,7 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 		app.mount(host);
 		await settle();
 		expect(exposed.value!.postButton).toBe(postBtn());
+		expect(exposed.value!.menuButton).toBe(btn('menu-btn'));
 	});
 
 	test('CSS の値・時間・イージングはモックのまま（693〜697・721・930〜933・949・476 行）', () => {

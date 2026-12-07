@@ -14,6 +14,7 @@ import { announceArrive, announceStart, failText } from './virtual/logic/floors.
 import { personLook } from './virtual/person-look.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { registerActions } from './virtual/inject.js';
+import { escStack } from './virtual/esc.js';
 import Virtual from './virtual.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
@@ -2322,6 +2323,187 @@ describe('⋯ の設定の板（VMenu と、保存・景色・人の集まりの
 		await nextTick();
 		await nextTick();
 		expect(menuBtn().getAttribute('aria-expanded')).toBe('false');
+	});
+});
+
+describe('ページを並べる画面（VRingEditor と data/ring-edit.ts のつなぎ）', () => {
+	const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'cal', kind: 'cal' }, { uid: 'timeline', kind: 'timeline', tl: 'local' }];
+	/** カレンダーのページから開いた臨時のページ */
+	const tmp: VRingEntry = { uid: 'tmp-1', kind: 'app', temp: true, app: '/@alice', name: '@alice', from: 'cal' };
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const menuBtn = () => chrome().querySelector<HTMLButtonElement>('button.menu-btn')!;
+	const dots = () => [...host.querySelectorAll<HTMLButtonElement>('nav[aria-label="ページ"] > button')];
+	/** 開いている並べる画面（消えている途中は数えない） */
+	const editor = () => host.querySelector<HTMLElement>('#v-menus > .ring-ed:not(.closing)');
+	const slotBtn = (uid: string, sel: string) => editor()!.querySelector<HTMLButtonElement>(`.re-rows > [data-uid="${uid}"] ${sel}`)!;
+	const headBtn = (cls: string) => editor()!.querySelector<HTMLButtonElement>(`.re-head .${cls}`)!;
+	const pressEsc = () => window.document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+	const flush = async () => { for (let i = 0; i < 3; i++) await nextTick(); };
+
+	/** ⋯ のメニューの「ページを並べる」 */
+	async function arrange() {
+		menuBtn().click();
+		await flush();
+		chrome().querySelector<HTMLButtonElement>('.ns-rows > .mn-body [data-key="arrange"]')!.click();
+		await flush();
+	}
+
+	afterEach(() => {
+		vi.useRealTimers();
+		window.history.replaceState(null, '', '/');
+	});
+
+	test('点の長押しで #v-menus の中に開き（開いていたメニューは閉じる）、Esc の積み重ねに入る。開いている間の頼みは開き直さない。× で閉じると長押しした点へフォーカスを返す', async () => {
+		vi.useFakeTimers();
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await flush();
+		// Vue は取り付けた時刻より前のイベントを捨てるので、偽の時計を進めておく
+		vi.advanceTimersByTime(50);
+		menuBtn().click();
+		await flush();
+		expect(menuBtn().getAttribute('aria-expanded')).toBe('true');
+		dots()[0].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+		vi.advanceTimersByTime(500);
+		await flush();
+		const panel = editor()!;
+		expect(panel).not.toBeNull();
+		expect(host.querySelector('#v-menus > .ring-ed-scrim')).not.toBeNull();
+		expect(menuBtn().getAttribute('aria-expanded')).toBe('false');
+		expect(escStack.size).toBe(1);
+		// 臨時のページを除いた輪
+		expect([...panel.querySelectorAll<HTMLElement>('.re-rows > [data-uid]')].map(slot => slot.dataset.uid)).toEqual(['fire', 'cal', 'timeline']);
+		dots()[2].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+		vi.advanceTimersByTime(500);
+		await flush();
+		expect(editor()).toBe(panel);
+		expect(escStack.size).toBe(1);
+		vi.advanceTimersByTime(50);
+		headBtn('re-cancel').click();
+		await flush();
+		expect(editor()).toBeNull();
+		expect(escStack.size).toBe(0);
+		expect(window.document.activeElement).toBe(dots()[0]);
+		vi.advanceTimersByTime(220);
+		await flush();
+		expect(host.querySelector('#v-menus > .ring-ed')).toBeNull();
+		expect(world.setRing).not.toHaveBeenCalled();
+	});
+
+	test('メニューの「ページを並べる」で開き、✓ で閉じると ⋯ へフォーカスを返す。変えていなければ書かない', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await arrange();
+		expect(editor()).not.toBeNull();
+		expect(menuBtn().getAttribute('aria-expanded')).toBe('false');
+		headBtn('re-ok').click();
+		await flush();
+		expect(editor()).toBeNull();
+		expect(escStack.size).toBe(0);
+		expect(window.document.activeElement).toBe(menuBtn());
+		expect(world.setRing).not.toHaveBeenCalled();
+		expect(loadPrefs(vStorage).pages).toBeNull();
+	});
+
+	test('✓ で景色の setRing と、その階の輪の保存。今のページを隠したら焚き火へ回り、臨時のページは戻す（開いた元がなければ最後へ）', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: [RING[0], RING[1], tmp, RING[2]], index: 1 });
+		await arrange();
+		slotBtn('cal', '[data-remove]').click();
+		await flush();
+		headBtn('re-ok').click();
+		await flush();
+		expect(world.setRing).toHaveBeenCalledExactlyOnceWith(1, [RING[0], RING[2], tmp]);
+		expect(loadPrefs(vStorage).pages).toEqual([RING[0], RING[2]]);
+		expect(loadPrefs(vStorage).pagesUpper).toBeNull();
+		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
+		expect(editor()).toBeNull();
+	});
+
+	test('2F の輪は pagesUpper に覚える。今のページが残れば回らない', async () => {
+		const world = mount();
+		const upper: VRingEntry[] = [{ uid: 'study', kind: 'study' }, { uid: 'todo', kind: 'todo' }];
+		world.events.emit('ringChanged', { floor: 2, ring: upper, index: 1 });
+		await arrange();
+		editor()!.querySelector<HTMLButtonElement>('.re-tray [data-add="hatady"]')!.click();
+		await flush();
+		headBtn('re-ok').click();
+		await flush();
+		const next = [...upper, { uid: 'hatady', kind: 'hatady' }];
+		expect(world.setRing).toHaveBeenCalledExactlyOnceWith(2, next);
+		expect(loadPrefs(vStorage).pagesUpper).toEqual(next);
+		expect(loadPrefs(vStorage).pages).toBeNull();
+		expect(world.goToPage).not.toHaveBeenCalled();
+	});
+
+	test('開いたまま扉が閉まり始めたら、決めずに閉じる（積み重ねから抜ける）。階に着いたときも同じ', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await arrange();
+		slotBtn('cal', '[data-remove]').click();
+		await flush();
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		await flush();
+		expect(editor()).toBeNull();
+		expect(host.querySelector('#v-menus > .ring-ed.closing')).not.toBeNull();
+		expect(escStack.size).toBe(0);
+		world.events.emit('rideEnded', {});
+		await arrange();
+		expect(escStack.size).toBe(1);
+		world.events.emit('floorArrived', { floor: 1, quiet: false });
+		await flush();
+		expect(editor()).toBeNull();
+		expect(escStack.size).toBe(0);
+		expect(world.setRing).not.toHaveBeenCalled();
+	});
+
+	test('Esc とブラウザの戻るは、決めずに閉じる（前の臨時のページは閉じない）', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: [...RING, tmp], index: 3 });
+		world.events.emit('pageSettled', { uid: 'tmp-1' });
+		await arrange();
+		slotBtn('cal', '[data-remove]').click();
+		await flush();
+		pressEsc();
+		await flush();
+		expect(editor()).toBeNull();
+		expect(escStack.size).toBe(0);
+		expect(world.closeTemp).not.toHaveBeenCalled();
+		await arrange();
+		expect(editor()).not.toBeNull();
+		window.history.back();
+		await vi.waitFor(() => expect(editor()).toBeNull());
+		expect(escStack.size).toBe(0);
+		expect(world.setRing).not.toHaveBeenCalled();
+		expect(world.closeTemp).not.toHaveBeenCalled();
+	});
+
+	test('閉じている途中の臨時のページ（Esc で閉じた・板の右上の × を押した）は、✓ で戻さない', async () => {
+		const world = mount();
+		const tmp2: VRingEntry = { uid: 'tmp-2', kind: 'app', temp: true, app: '/settings', name: 'Settings', from: 'fire' };
+		world.events.emit('ringChanged', { floor: 1, ring: [RING[0], tmp2, RING[1], tmp, RING[2]], index: 3 });
+		world.events.emit('pageSettled', { uid: 'tmp-1' });
+		// Esc で前の臨時のページを閉じる（景色は消える動きのあとに輪から抜くので、輪にはまだある）
+		pressEsc();
+		expect(world.closeTemp).toHaveBeenCalledExactlyOnceWith('tmp-1');
+		// tmp-2 の板の右上の ×（景色の板 .gpage の中に、中身の入れ物と × がある）
+		const box = window.document.createElement('div');
+		box.className = 'gpage';
+		const content = window.document.createElement('div');
+		const cross = window.document.createElement('button');
+		cross.className = 'gp-close';
+		box.append(content, cross);
+		host.querySelector('#v-css3d')!.append(box);
+		world.pageHost.mockImplementation((uid: string) => (uid === 'tmp-2' ? content : null));
+		cross.click();
+		await arrange();
+		slotBtn('timeline', '[data-move="up"]').click();
+		await flush();
+		headBtn('re-ok').click();
+		await flush();
+		expect(world.setRing).toHaveBeenCalledExactlyOnceWith(1, [RING[0], RING[2], RING[1]]);
+		// 今のページ（閉じている途中の tmp-1）は輪から外れるので、焚き火へ回る
+		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
 	});
 });
 

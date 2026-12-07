@@ -10,13 +10,15 @@ import type { App } from 'vue';
 
 const state = reactive<{ names: string[]; icons: Record<number, string>; current: number }>({ names: ['書斎', '焚き火', 'ホーム'], icons: { 1: 'campfire' }, current: 1 });
 const events: string[] = [];
+/** 長押しで渡された点 */
+const pressed: HTMLElement[] = [];
 let app: App | undefined;
 let host: HTMLElement;
 
 function mount() {
 	host = window.document.createElement('div');
 	window.document.body.append(host);
-	app = createApp({ render: () => h(VPageDots, { names: state.names, icons: state.icons, current: state.current, onPick: (i: number) => events.push(`pick:${i}`), onRingEdit: () => events.push('ringEdit') }) });
+	app = createApp({ render: () => h(VPageDots, { names: state.names, icons: state.icons, current: state.current, onPick: (i: number) => events.push(`pick:${i}`), onRingEdit: (dot: HTMLElement) => { events.push('ringEdit'); pressed.push(dot); } }) });
 	app.mount(host);
 	// Vue は取り付ける前に作られたイベントを捨てる。偽の時計が止まっていると click の時刻が追いつかないので、進めておく
 	vi.advanceTimersByTime(50);
@@ -30,6 +32,7 @@ const fire = (el: Element, type: string, init: MouseEventInit = {}) => el.dispat
 beforeEach(() => {
 	vi.useFakeTimers();
 	events.length = 0;
+	pressed.length = 0;
 	state.names = ['書斎', '焚き火', 'ホーム'];
 	state.icons = { 1: 'campfire' };
 	state.current = 1;
@@ -92,12 +95,20 @@ describe('VPageDots', () => {
 		expect(nav().hidden).toBe(false);
 	});
 
-	test('500ms 押し続けると ringEdit。そのあとの click は 1 回だけ捨てる', () => {
+	test('500ms 押し続けると ringEdit（押した点を渡す。閉じたらそこへフォーカスを返す）。そのあとの click は 1 回だけ捨てる', () => {
 		mount();
-		fire(dots()[0], 'pointerdown', { clientX: 10, clientY: 10 });
+		// 絵の点（焚き火）の絵の上を押しても、渡すのは点のボタン
+		fire(dots()[1].querySelector('i')!, 'pointerdown', { clientX: 10, clientY: 10 });
 		vi.advanceTimersByTime(499);
 		expect(events).toEqual([]);
 		vi.advanceTimersByTime(1);
+		expect(events).toEqual(['ringEdit']);
+		expect(pressed).toEqual([dots()[1]]);
+		events.length = 0;
+		fire(dots()[1], 'pointerup');
+		dots()[1].click();
+		fire(dots()[0], 'pointerdown', { clientX: 10, clientY: 10 });
+		vi.advanceTimersByTime(500);
 		expect(events).toEqual(['ringEdit']);
 		fire(dots()[0], 'pointerup');
 		dots()[0].click();

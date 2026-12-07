@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 下のページの点（モック ui/swipe.js の createPageDots と index.html の .page-dots・.page-dot の写し）。
 names は点の名前（左から。page-dots.ts の dotNames）、icons は点の番号と Tabler の絵の名前（その点は丸ではなく絵になる。焚き火のページなど）、
 current は今の点の番号。押すと pick(番号)。点が 1 つ以下なら隠す。
-点を 500ms 押し続けて 8px 以上動かなければ ringEdit（ページを並べる画面を開く）。そのあとの click は 1 回だけ捨てる。
+点を 500ms 押し続けて 8px 以上動かなければ ringEdit（ページを並べる画面を開く。押した点を渡し、閉じたらそこへフォーカスを返す）。そのあとの click は 1 回だけ捨てる。
 タッチの長押しで出る右クリックのメニューは、点の上では出さない。
 組み直しても（名前が変わっても・点が減っても）、フォーカスのあった点は同じ番号の点（なければ最後の点）に残す。
 外から（親の [#chrome] の透明・隠す規則）選べるように、モックと同じ class 名（page-dots・page-dot・icon・on）も素のまま付ける。
@@ -56,8 +56,8 @@ defineProps<{
 }>();
 const emit = defineEmits<{
 	pick: [index: number];
-	/** 点を長押しした（ページを並べる画面を開く） */
-	ringEdit: [];
+	/** 点を長押しした（ページを並べる画面を開く。dot は押した点） */
+	ringEdit: [dot: HTMLElement];
 }>();
 
 const navEl = useTemplateRef<HTMLElement>('navEl');
@@ -73,13 +73,14 @@ function stop() {
 	}
 }
 
-const onDot = (e: Event) => e.target instanceof Element && !!e.target.closest('button');
+const dotOf = (e: Event) => (e.target instanceof Element ? e.target.closest<HTMLElement>('button') : null);
 
 function onPointerDown(e: PointerEvent) {
-	if (e.button !== 0 || !onDot(e)) return;
+	const dot = e.button === 0 ? dotOf(e) : null;
+	if (!dot) return;
 	stop();
 	swallow = false;
-	hold = { x: e.clientX, y: e.clientY, id: e.pointerId, timer: window.setTimeout(() => { hold = null; swallow = true; emit('ringEdit'); }, 500) };
+	hold = { x: e.clientX, y: e.clientY, id: e.pointerId, timer: window.setTimeout(() => { hold = null; swallow = true; emit('ringEdit', dot); }, 500) };
 }
 
 function onPointerMove(e: PointerEvent) {
@@ -97,7 +98,7 @@ function onClickCapture(e: MouseEvent) {
 
 // タッチの長押しで出る右クリックのメニューも出さない
 function onContextMenu(e: MouseEvent) {
-	if (onDot(e)) e.preventDefault();
+	if (dotOf(e)) e.preventDefault();
 }
 
 // 組み直したら、フォーカスのあった点は同じ番号の点へ（点が減っていれば最後の点へ）
