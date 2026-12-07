@@ -1223,6 +1223,26 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 		expect(chrome().querySelector('.ni-sheet')!.getAttribute('aria-label')).toBe('通知');
 	});
 
+	test('左メニューの「お知らせ」は、本物の画面ではなくお知らせの一覧の板を開く', async () => {
+		const a = { id: 'a1', title: '題 a1', text: '本文', display: 'normal', createdAt: '2026-12-01T00:00:00.000Z', imageUrl: null, icon: 'info', needConfirmationToRead: false, isRead: true };
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'announcements') return [a];
+			if (endpoint === 'get-online-users-count') return { count: 0 };
+			if (endpoint === 'hata/ui-v/online-users') return { users: [] };
+			return [];
+		});
+		saveStudio([studioBtn('announcements', 'ti ti-speakerphone', 'お知らせ')]);
+		mountWithRoute();
+		sideBtn().click();
+		await nextTick();
+		sideMenu().querySelector<HTMLButtonElement>('[data-menu-id="announcements"]')!.click();
+		await vi.waitFor(() => expect(chrome().querySelector('.ni-sheet .ns-rows > .ann-sheet > button.as-row')).not.toBeNull());
+		expect(openRoute).not.toHaveBeenCalled();
+		expect(expanded(sideBtn())).toBe('false');
+		expect(chrome().querySelector('.ni-sheet')!.getAttribute('aria-label')).toBe('お知らせ');
+		expect(expanded(chrome().querySelector<HTMLButtonElement>('button.cap-ann')!)).toBe('true');
+	});
+
 	test('タイムライン・お気に入りは、輪にあればそのページへ回る（なければ本物の画面）', async () => {
 		saveStudio([studioBtn('timeline', 'ti ti-home', 'タイムライン'), studioBtn('favorites', 'ti ti-star', 'お気に入り')]);
 		const world = mountWithRoute();
@@ -2323,6 +2343,29 @@ describe('お知らせの帯とダイアログ', () => {
 		frames(world, 100);
 		await nextTick();
 		expect(dialog(world)!.getAttribute('aria-label')).toBe('題 d9');
+	});
+
+	test('右上のお知らせを押すと、有効なお知らせの一覧を開き、行を押すと板を閉じてそのダイアログを開く（既読のものは既読の API を呼ばない）', async () => {
+		const old = annOf('n1', 'banner', '2026-11-20T00:00:00.000Z', { isRead: true });
+		mocks.api.mockImplementation(async (ep: string) => (ep === 'announcements' ? [old] : []));
+		const world = mount();
+		const annBtn = chrome().querySelector<HTMLButtonElement>('button.cap-ann')!;
+		annBtn.click();
+		await settle();
+		expect(mocks.api).toHaveBeenCalledWith('announcements', { limit: 100, isActive: true });
+		expect(annBtn.getAttribute('aria-expanded')).toBe('true');
+		const rows = [...chrome().querySelectorAll<HTMLButtonElement>('.ni-sheet .ns-rows > .ann-sheet > button.as-row')];
+		expect(rows.map(r => r.dataset.ann)).toEqual(['n1']);
+		rows[0].click();
+		await nextTick();
+		expect(annBtn.getAttribute('aria-expanded')).toBe('false');
+		expect(dialog(world)!.getAttribute('aria-label')).toBe('題 n1');
+		dialog(world)!.querySelector<HTMLButtonElement>(':scope > button.ann-check')!.click();
+		await settle();
+		expect(mocks.api.mock.calls.some(c => c[0] === 'i/read-announcement')).toBe(false);
+		frames(world, 3500);
+		await nextTick();
+		expect(dialog(world)).toBeNull();
 	});
 
 	test('ほかの所で全部既読にしたら（readAllAnnouncements）、帯をしまい、右上にお知らせを出す', async () => {

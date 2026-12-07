@@ -91,6 +91,8 @@ const props = defineProps<{
 	onlinePeople: readonly OnlinePerson[];
 	/** いまいる階（2F は集まりの名前が「この閲覧室」になり、手を振るがない） */
 	floor: VFloor;
+	/** 入力バーに出している上の段（お知らせの帯）の高さ（px。出していなければ 0。VInputBar の annHeight） */
+	annHeight?: number;
 }>();
 
 const emit = defineEmits<{
@@ -161,11 +163,13 @@ const btnLabel = computed(() => (rosterOpen.value ? T.value.closeRoster : people
 const onlineForRoster = computed<RosterPerson[]>(() => props.onlinePeople.map(p => ({ ...p, place: p.place as RosterPerson['place'] })));
 const sections = computed<Section[]>(() => rosterSections({ atFire: [...props.fire], online: onlineForRoster.value, me: props.me, floor: props.floor })
 	.map(sec => ({ id: sec.id, title: sec.title, rows: sec.rows.map(r => ({ person: r.person as VPerson, place: r.place as string, isMe: r.isMe })) })));
+
 /** 行を押した：その行の真ん中の下に、人の小さなカードを開いてもらう（モック people.js の openCard(…, { below: true })） */
 function onRow(r: Section['rows'][number], e: MouseEvent) {
 	const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
 	emit('person', { person: r.person, x: rect.left + rect.width / 2, y: rect.bottom, isMe: r.isMe });
 }
+
 const countOf = (sec: Section) => (sec.id === 'online' && props.online != null ? props.online : sec.rows.length);
 const moreOf = (sec: Section) => (sec.id === 'online' && props.online != null ? props.online - (props.fire.length + 1) - sec.rows.length : 0);
 
@@ -188,15 +192,15 @@ function loadFaces() {
 	}
 }
 
-/** 伸びた一覧の大きさ（幅は画面の左右に同じ余白を残す。高さは中身ぶん。入力バーに届かないよう、左上の島が ROSTER_BOTTOM で切る） */
+/** 伸びた一覧の大きさ（幅は画面の左右に同じ余白を残す。高さは中身ぶん。入力バーに届かないよう、左上の島が ROSTER_BOTTOM（とお知らせの段の高さ）で切る） */
 function rosterSize(): VLeftWant | null {
 	const cap = chrome?.cap.value;
 	const roster = rosterEl.value;
 	if (!cap || !roster) return null;
 	const w = Math.min(ROSTER_W, window.innerWidth - cap.getBoundingClientRect().left * 2);
 	roster.style.width = `${w}px`;
-	// モックは入力バーにお知らせの段が出ている間、その段の高さぶん上で切る。段は Task 23 の入力バーなので、ここではまだ ROSTER_BOTTOM だけ
-	return { w, h: roster.scrollHeight, bottom: ROSTER_BOTTOM };
+	// 入力バーにお知らせの段が出ている間は、その段の高さぶん上で切る（モック people.js の rosterSize）
+	return { w, h: roster.scrollHeight, bottom: ROSTER_BOTTOM + (props.annHeight ?? 0) };
 }
 
 /** 開け閉め。quiet：ほかのもの（左のメニュー）を開いたので閉じる。フォーカスは動かさない */
@@ -228,6 +232,9 @@ watch(() => [props.fire, props.online, props.onlinePeople, props.floor, props.me
 	if (rosterOpen.value) loadFaces();
 	refreshRoster();
 }, { flush: 'post' });
+
+// お知らせの段が出た・しまわれた：一覧の下の端を合わせ直す
+watch(() => props.annHeight, refreshRoster);
 
 /** 外を押したら縮む（人のカードの上は外に数えない）。フォーカスは押した先に任せる */
 function onPointerDownOutside(e: PointerEvent) {

@@ -60,7 +60,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<!-- 左上の島（ガラス・縁・胴）と、カプセルの人の所（札のあと）。一覧は島の胴に描く -->
 		<template #left><VLeftIsland :calm="reduceMotion"/></template>
 		<template #people>
-			<VPeople v-if="mePerson" :me="mePerson" :fire="firePeople" :online="onlineCount" :onlinePeople="onlinePeople" :floor="rosterFloor" @wave="onWave" @roster="onRoster" @person="onPersonRow"/>
+			<VPeople v-if="mePerson" :me="mePerson" :fire="firePeople" :online="onlineCount" :onlinePeople="onlinePeople" :floor="rosterFloor" :annHeight="annBarHeight" @wave="onWave" @roster="onRoster" @person="onPersonRow"/>
 		</template>
 		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
 		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
@@ -97,6 +97,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		/>
 		<!-- 鐘の通知の一覧（中身は右上の島の胴に描く。閉じるは鐘そのものが ×） -->
 		<VNotifySheet v-if="notifyFeed" ref="notifySheet" :feed="notifyFeed" @pick="onNotifyPick"/>
+		<!-- お知らせの一覧（中身は右上の島の胴に描く。閉じるは「お知らせ」そのものが ×）。行を押すとダイアログで開く -->
+		<VAnnouncementSheet v-if="announcements" ref="annSheet" :load="announcements.all" @pick="annFlow.open"/>
 	</VChrome>
 	<!-- 投稿のカード・プロフィールのカード（VActions.openNote・openProfile の中身）と人の小さなカード（モックの #cards） -->
 	<VCardsLayer ref="cardsLayer"/>
@@ -159,6 +161,7 @@ import VInputBar from './virtual/chrome/VInputBar.vue';
 import VPostForm from './virtual/chrome/VPostForm.vue';
 import VAnnouncementBanner from './virtual/chrome/VAnnouncementBanner.vue';
 import VAnnouncementDialog from './virtual/chrome/VAnnouncementDialog.vue';
+import VAnnouncementSheet from './virtual/chrome/VAnnouncementSheet.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -409,6 +412,8 @@ world.events.on('floorArrived', a => {
  * 同じ下書きを 2 つの本物の投稿欄が持つとき、送っている途中の字をもう一方に戻させない（floatingHolds・barBusyOn））
  */
 const inputBar = useTemplateRef<InstanceType<typeof VInputBar>>('inputBar');
+/** 入力バーに出している上の段（お知らせの帯）の高さ。人の一覧の下の端をその分だけ上げる */
+const annBarHeight = computed(() => inputBar.value?.annHeight ?? 0);
 const postForm = useTemplateRef<InstanceType<typeof VPostForm>>('postForm');
 const composer = useComposer({ world, actions, floor, meId: $i?.id ?? null, inputBar: () => inputBar.value, floatingForm: () => postForm.value });
 /** 焚き火のページ以外へ向かっているか（輪の 0 番が焚き火・書斎。焚き火へ戻るを伸ばす） */
@@ -485,8 +490,12 @@ function onMenu() {
 /** 砂時計：集中タイマーの板を開く（Task 30） */
 function onFocus() {}
 
-/** お知らせ：お知らせの板を開く（Task 21） */
-function onAnnouncements() {}
+const annSheet = useTemplateRef<InstanceType<typeof VAnnouncementSheet>>('annSheet');
+
+/** お知らせ（全部読んだら鐘の左に出る）：お知らせの一覧を開け閉めする（中身は VAnnouncementSheet） */
+function onAnnouncements() {
+	annSheet.value?.toggle();
+}
 
 // ── 階を移る操作盤と左メニュー（設計 6.4。モック main.js の elevatorPanel・sideMenu・elevator のつなぎ） ──
 // 開け閉めと中身は部品（VElevatorPanel・VSideMenu）が持ち、ここは景色と本物の値につなぐ。
@@ -600,10 +609,14 @@ function onSide() {
 	sideMenu.value?.toggle();
 }
 
-/** 左メニューの項目を押した（閉じたあと）。通知は鐘の一覧、タイムライン・お気に入りは輪にあればそのページへ回り、ほかは本物の画面を開く */
+/** 左メニューの項目を押した（閉じたあと）。通知は鐘の一覧、お知らせはお知らせの一覧、タイムライン・お気に入りは輪にあればそのページへ回り、ほかは本物の画面を開く */
 function onSideItem(item: SideMenuButton, ev: MouseEvent) {
 	if (item.menuId === 'notifications' && notifySheet.value) {
 		notifySheet.value.open();
+		return;
+	}
+	if (item.menuId === 'announcements' && annSheet.value) {
+		annSheet.value.open();
 		return;
 	}
 	if (item.menuId === 'timeline' || item.menuId === 'favorites') {

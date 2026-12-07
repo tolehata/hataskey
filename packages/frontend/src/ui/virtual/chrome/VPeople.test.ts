@@ -52,6 +52,8 @@ const state = reactive({
 	online: null as number | null,
 	onlinePeople: [] as Online[],
 	floor: 1 as VFloor,
+	/** 入力バーの上の段（お知らせの帯）の高さ */
+	annHeight: 0,
 });
 /** 人の所を出しているか（人の所だけを外したときの片付けを確かめる） */
 const ui = reactive({ people: true });
@@ -110,7 +112,7 @@ beforeEach(() => {
 		const hit = BOXES.find(([cls]) => this.classList.contains(cls));
 		return rectOf(hit ? hit[1] : { left: 0, top: 0, width: 0, height: 0 });
 	});
-	Object.assign(state, { fire: [], online: null, onlinePeople: [], floor: 1 });
+	Object.assign(state, { fire: [], online: null, onlinePeople: [], floor: 1, annHeight: 0 });
 	ui.people = true;
 	emitted.length = 0;
 	faces.calls.length = 0;
@@ -455,5 +457,24 @@ describe('左上のカプセルの人の所（people.js）', () => {
 		ui.people = false;
 		await nextTick();
 		expect(cap().classList.contains('off-fire')).toBe(false);
+	});
+
+	test('入力バーにお知らせの段が出ている間は、その高さぶん上で一覧を切る（annHeight。モック people.js の rosterSize）', async () => {
+		vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLElement) {
+			return this.id === 'lc-roster' ? 5000 : 0;
+		});
+		mount();
+		await openRoster();
+		const cut = () => parseFloat(roster().style.height);
+		const h0 = cut();
+		expect(h0).toBeGreaterThan(100);
+		state.annHeight = 58;
+		await nextTick();
+		frames(16);
+		expect(cut()).toBe(h0 - 58);
+		state.annHeight = 0;
+		await nextTick();
+		frames(16);
+		expect(cut()).toBe(h0);
 	});
 });
