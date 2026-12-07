@@ -19833,6 +19833,12 @@ export interface Locale extends ILocale {
                  */
                 "addCard": ParameterizedString<"name">;
             };
+            "temp": {
+                /**
+                 * 読み込んでいます…
+                 */
+                "loading": string;
+            };
         };
         "_hatady": {
             "_media": {

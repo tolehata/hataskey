@@ -5279,6 +5279,8 @@ _hata:
       removeCard: "{name}をお気に入りから外す"
       add: "入れる"
       addCard: "{name}をお気に入りに入れる"
+    temp:
+      loading: "読み込んでいます…"
   _hatady:
     _media:
       collection: "コレクション"

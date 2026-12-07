@@ -6,7 +6,7 @@
 // ページの種類から本物の道筋への対応（pages.ts。設計 6.5.1）。
 // 住所はアドレスバーに出す形（本物の HataGoes の外枠を開いたときの住所）で持ち、Hatask の板にはその住所が指すペインを描く。
 import { describe, expect, test } from 'vitest';
-import { PAGE_PATHS, appAddress, leaveAddress, paneTarget, shellAddress } from './pages.js';
+import { PAGE_PATHS, appAddress, leaveAddress, pageKindOf, paneTarget, shellAddress } from './pages.js';
 
 describe('PAGE_PATHS', () => {
 	test('アプリの板の種類ごとの住所', () => {
@@ -86,5 +86,28 @@ describe('leaveAddress', () => {
 		expect(leaveAddress('/hatady', cal)).toBe('/hatask?view=%2Fhatady');
 		expect(leaveAddress('/hatask/emotion-analysis', cal)).toBe('/hatask?view=%2Fhatask%2Femotion-analysis');
 		expect(leaveAddress('/@alice', cal)).toBe('/@alice');
+	});
+});
+
+describe('pageKindOf', () => {
+	test('アプリの板の住所なら、その種類（PAGE_PATHS の逆引き）', () => {
+		for (const [kind, path] of Object.entries(PAGE_PATHS)) expect(pageKindOf(path)).toBe(kind);
+	});
+
+	test('ルーターの中の道筋（/hatagoes）・ペインの中の道筋・別の書き方でも、住所に直して引く', () => {
+		expect(pageKindOf('/hatagoes')).toBe('home');
+		expect(pageKindOf('/hatask?tab=home')).toBe('home');
+		expect(pageKindOf('/hatagoes?view=%2Fhatady')).toBe('hatady');
+		expect(pageKindOf('/hatady')).toBe('hatady');
+		expect(pageKindOf('/hatafeed')).toBe('hatafeed');
+	});
+
+	test('板の住所でない道筋（中の 1 件・アプリの外・外枠の共通の画面）は null', () => {
+		expect(pageKindOf('/hatask?tab=cal&hgKind=event&hgId=e1')).toBeNull();
+		expect(pageKindOf('/hatafeed/abc')).toBeNull();
+		expect(pageKindOf('/@alice')).toBeNull();
+		expect(pageKindOf('/settings')).toBeNull();
+		expect(pageKindOf('/hatask?view=apps')).toBeNull();
+		expect(pageKindOf('/')).toBeNull();
 	});
 });

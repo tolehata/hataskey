@@ -31,6 +31,16 @@ export const PAGE_PATHS: Readonly<Record<string, string>> = Object.freeze({
 	notifications: '/my/notifications',
 });
 
+/**
+ * その道筋が、どの種類のアプリの板の住所か（PAGE_PATHS の逆引き）。ルーターの中の道筋（/hatagoes）・ペインの中の道筋・別の書き方
+ * （/hatask?tab=home など）も、アドレスバーの住所に直してから引く。板の住所そのものでなければ null（中の 1 件・アプリの外など）
+ */
+export function pageKindOf(path: string): string | null {
+	const address = hatagoesAddress(hatagoesInternalPath(path) ?? path);
+	for (const kind of Object.keys(PAGE_PATHS)) if (PAGE_PATHS[kind] === address) return kind;
+	return null;
+}
+
 /** HataGoes のペインで描くもの（HatagoesPane の app・path） */
 export type PaneTarget = { app: HatagoesApp; path: string };
 

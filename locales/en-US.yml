@@ -5128,6 +5128,8 @@ _hata:
       removeCard: "Remove {name} from Favorite"
       add: "Add"
       addCard: "Add {name} to Favorite"
+    temp:
+      loading: "Loading…"
   _hatady:
     _media:
       collection: "Collection"
