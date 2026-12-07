@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 本物の通知を、浮かぶ札（VNotifyIsland）と鐘の一覧（Task 20b）の題と本文、リアクションの印にする。
+// 本物の通知を、浮かぶ札（VNotifyIsland）と鐘の一覧（VNotifySheet）の題と本文、リアクションの印にする。
 // 題と、投稿のない通知の本文は、本物のプッシュ通知（packages/sw/src/scripts/create-notification.ts の composeNotification の
 // 'notification' の枝）と同じにする（利用者が通知で見慣れた字）。字は frontend の i18n の同じ鍵。
 // 投稿のある通知（mention・reply・renote・quote・note・pollEnded・reaction・scheduledNotePosted）の本文は、本物の通知の画面

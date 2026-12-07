@@ -19318,6 +19318,68 @@ export interface Locale extends ILocale {
                  * ほか {n} 件
                  */
                 "more": ParameterizedString<"n">;
+                /**
+                 * 通知
+                 */
+                "label": string;
+                /**
+                 * すべて既読にする
+                 */
+                "readAll": string;
+                /**
+                 * フィルタ
+                 */
+                "filter": string;
+                /**
+                 * 通知の種類
+                 */
+                "tabs": string;
+                /**
+                 * 未読
+                 */
+                "unread": string;
+                /**
+                 * まだ通知はありません
+                 */
+                "empty": string;
+                /**
+                 * 「{label}」の通知はまだありません
+                 */
+                "emptyTab": ParameterizedString<"label">;
+                /**
+                 * 通知の一覧に戻る
+                 */
+                "back": string;
+                /**
+                 * 出す通知の種類
+                 */
+                "filterTitle": string;
+                /**
+                 * すべて
+                 */
+                "all": string;
+                /**
+                 * なし
+                 */
+                "none": string;
+                "groups": {
+                    /**
+                     * 標準
+                     */
+                    "standard": string;
+                    /**
+                     * Hatady
+                     */
+                    "hatady": string;
+                    /**
+                     * Hatask
+                     */
+                    "hatask": string;
+                    /**
+                     * HataFeed
+                     */
+                    "hataFeed": string;
+                };
             };
         };
         "_hatady": {

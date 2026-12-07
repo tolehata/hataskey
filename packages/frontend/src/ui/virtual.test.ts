@@ -1178,10 +1178,19 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 		await nextTick();
 		expect(openRoute).toHaveBeenCalledExactlyOnceWith('/my/drive');
 		expect(expanded(sideBtn())).toBe('false');
+	});
+
+	test('左メニューの「通知」は、本物の画面ではなく鐘の一覧の板を開く（モック main.js の notifyUI.openBell）', async () => {
+		saveStudio([studioBtn('notifications', 'ti ti-bell', '通知')]);
+		mountWithRoute();
 		sideBtn().click();
 		await nextTick();
 		sideMenu().querySelector<HTMLButtonElement>('[data-menu-id="notifications"]')!.click();
-		expect(openRoute).toHaveBeenLastCalledWith('/my/notifications');
+		await vi.waitFor(() => expect(chrome().querySelector('.ni-sheet .ns-rows > .nl')).not.toBeNull());
+		expect(openRoute).not.toHaveBeenCalled();
+		expect(expanded(sideBtn())).toBe('false');
+		expect(expanded(chrome().querySelector<HTMLButtonElement>('button.bell')!)).toBe('true');
+		expect(chrome().querySelector('.ni-sheet')!.getAttribute('aria-label')).toBe('通知');
 	});
 
 	test('タイムライン・お気に入りは、輪にあればそのページへ回る（なければ本物の画面）', async () => {
@@ -1740,5 +1749,111 @@ describe('浮かぶ通知（VNotifyIsland と useNotifyFeed・VActions のつな
 		await press(notif({ type: 'achievementEarned', achievement: 'notes1' }));
 		expect(openRoute).toHaveBeenLastCalledWith('/my/achievements');
 		expect(cards()).toHaveLength(0);
+	});
+});
+
+describe('鐘の通知の一覧（VNotifySheet と useNotifyFeed・VActions のつなぎ）', () => {
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const bell = () => chrome().querySelector<HTMLButtonElement>('button.bell')!;
+	const sheet = () => chrome().querySelector<HTMLElement>('.ni-sheet')!;
+	const rows = () => [...sheet().querySelectorAll<HTMLButtonElement>('.ns-rows > .nl .nl-list > button.nl-row')];
+	const cards = () => [...chrome().querySelectorAll<HTMLButtonElement>('.notify-float > button.nf-card')].filter(c => !c.classList.contains('leave'));
+	const sender = { id: 'u1', username: 'akari', name: 'あかり', host: null, avatarUrl: null };
+	let seq = 0;
+	const notif = (o: Record<string, unknown>) => ({ id: `bl-${++seq}`, createdAt: '2026-12-07T00:00:00.000Z', ...o }) as unknown as Misskey.entities.Notification;
+	const mention = () => notif({ type: 'mention', user: sender, userId: 'u1', note: { id: `note-${seq + 1}`, text: '今夜の焚き火、何時から？', user: sender, userId: 'u1', visibility: 'public' } });
+	const frameOf = (dt: number) => ({ dt, floor: 1, onFire: 1, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null }) as VFrame;
+	/** i/notifications が返すもの */
+	let served: Misskey.entities.Notification[] = [];
+
+	async function arrive(n: Misskey.entities.Notification) {
+		for (const main of stream.channels.filter(c => c.channel === 'main')) (main as unknown as EventEmitter).emit('notification', n);
+		await nextTick();
+		return n;
+	}
+
+	const calls = (endpoint: string) => mocks.api.mock.calls.filter(([e]) => e === endpoint);
+
+	beforeEach(() => {
+		served = [];
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'i/notifications') return [...served];
+			if (endpoint === 'notifications/unread-count') return { unreadNotificationsCount: 0, revision: '1' };
+			return [];
+		});
+	});
+
+	test('鐘を押すと一覧の板が開き、本物の i/notifications（既読にしない）を読む。もう一度押す・Esc で閉じる', async () => {
+		served = [mention()];
+		mount();
+		bell().click();
+		await vi.waitFor(() => expect(rows()).toHaveLength(1));
+		expect(sheet().getAttribute('aria-label')).toBe('通知');
+		expect(bell().getAttribute('aria-expanded')).toBe('true');
+		expect(calls('i/notifications').at(-1)![1]).toMatchObject({ markAsRead: false, brand: 'all' });
+		expect(rows()[0].querySelector('.nf-title')!.textContent).toBe('あかりからのメンション');
+		bell().click();
+		await nextTick();
+		expect(bell().getAttribute('aria-expanded')).toBe('false');
+		// 島が縮み終わってから、もう一度開ける
+		mocks.world!.events.emit('frame', frameOf(16));
+		bell().click();
+		await nextTick();
+		await nextTick();
+		expect(bell().getAttribute('aria-expanded')).toBe('true');
+		window.document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+		await nextTick();
+		expect(bell().getAttribute('aria-expanded')).toBe('false');
+	});
+
+	test('未読があれば、開くと本物の通知をすべて既読にする（本物の通知の一覧と同じ）', async () => {
+		mocks.me = { ...ME, unreadNotificationsCount: 3 };
+		mount();
+		bell().click();
+		await vi.waitFor(() => expect(calls('notifications/mark-all-as-read')).toHaveLength(1));
+	});
+
+	test('浮かぶ通知の「ほか N 件」を押しても、一覧の板が開く', async () => {
+		mount();
+		for (let i = 0; i < 4; i++) await arrive(mention());
+		const more = chrome().querySelector<HTMLButtonElement>('.notify-float > button.nf-more')!;
+		expect(more.hidden).toBe(false);
+		more.click();
+		await nextTick();
+		await nextTick();
+		expect(bell().getAttribute('aria-expanded')).toBe('true');
+		expect(sheet().querySelector('.ns-rows > .nl')).not.toBeNull();
+	});
+
+	test('行を押すと板を閉じ、浮かぶ札と同じ行き先（target → VActions）へ', async () => {
+		const n = mention();
+		served = [n, notif({ type: 'follow', user: sender, userId: 'u1' })];
+		mount();
+		const openNote = vi.fn();
+		const openProfile = vi.fn();
+		registerActions(mocks.injected!.actions as VActions, { openNote, openProfile });
+		bell().click();
+		await vi.waitFor(() => expect(rows()).toHaveLength(2));
+		rows()[0].click();
+		await nextTick();
+		expect(openNote).toHaveBeenCalledExactlyOnceWith(`note-${seq - 1}`);
+		expect(bell().getAttribute('aria-expanded')).toBe('false');
+		mocks.world!.events.emit('frame', frameOf(16));
+		bell().click();
+		await vi.waitFor(() => expect(rows()).toHaveLength(2));
+		rows()[1].click();
+		expect(openProfile).toHaveBeenCalledExactlyOnceWith('u1');
+	});
+
+	test('開いている間に届いた通知は浮かべず（20a）、一覧に映る', async () => {
+		mount();
+		bell().click();
+		await vi.waitFor(() => expect(sheet().querySelector('.nl-empty')).not.toBeNull());
+		const n = mention();
+		served = [n];
+		await arrive(n);
+		await vi.waitFor(() => expect(rows()).toHaveLength(1));
+		expect(cards()).toHaveLength(0);
+		expect(rows()[0].querySelector('.nl-dot')).not.toBeNull();
 	});
 });

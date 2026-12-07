@@ -4993,6 +4993,22 @@ _hata:
       account: "Account ({handle})"
     notify:
       more: "{n} more"
+      label: "Notifications"
+      readAll: "Mark all as read"
+      filter: "Filter"
+      tabs: "Notification types"
+      unread: "Unread"
+      empty: "No notifications yet"
+      emptyTab: "No \"{label}\" notifications yet"
+      back: "Back to notifications"
+      filterTitle: "Notification types to show"
+      all: "All"
+      none: "None"
+      groups:
+        standard: "Standard"
+        hatady: "Hatady"
+        hatask: "Hatask"
+        hataFeed: "HataFeed"
   _hatady:
     _media:
       collection: "Collection"

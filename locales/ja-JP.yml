@@ -5144,6 +5144,22 @@ _hata:
       account: "アカウント（{handle}）"
     notify:
       more: "ほか {n} 件"
+      label: "通知"
+      readAll: "すべて既読にする"
+      filter: "フィルタ"
+      tabs: "通知の種類"
+      unread: "未読"
+      empty: "まだ通知はありません"
+      emptyTab: "「{label}」の通知はまだありません"
+      back: "通知の一覧に戻る"
+      filterTitle: "出す通知の種類"
+      all: "すべて"
+      none: "なし"
+      groups:
+        standard: "標準"
+        hatady: "Hatady"
+        hatask: "Hatask"
+        hataFeed: "HataFeed"
   _hatady:
     _media:
       collection: "コレクション"

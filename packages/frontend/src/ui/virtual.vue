@@ -79,6 +79,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 			@resetQuality="world.setQuality(null)"
 			@arrange="onRingEdit"
 		/>
+		<!-- 鐘の通知の一覧（中身は右上の島の胴に描く。閉じるは鐘そのものが ×） -->
+		<VNotifySheet v-if="notifyFeed" ref="notifySheet" :feed="notifyFeed" @pick="onNotifyPick"/>
 	</VChrome>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
@@ -124,6 +126,7 @@ import VSideMenu from './virtual/chrome/VSideMenu.vue';
 import VElevatorPanel from './virtual/chrome/VElevatorPanel.vue';
 import VMenu from './virtual/chrome/VMenu.vue';
 import VNotifyIsland from './virtual/chrome/VNotifyIsland.vue';
+import VNotifySheet from './virtual/chrome/VNotifySheet.vue';
 import VToastLayer from './virtual/chrome/VToastLayer.vue';
 import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
 import type * as Misskey from 'cherrypick-js';
@@ -315,7 +318,7 @@ world.events.on('pageSwiped', endSwipeTip);
 
 // ── 右上のカプセルと島・左上のカプセルの殻（設計 6.4。モック main.js の chrome・notifications のつなぎ） ──
 // 殻（VChrome）は形と開け閉めだけを持ち、押したことを知らせる。ここは本物の値（未読・音・階・お知らせ）を渡し、知らせを景色へつなぐ。
-// 通知（useNotifyFeed）とお知らせ（useAnnouncements）はここで 1 つずつ作る。浮かぶ通知（VNotifyIsland。#float の口）と一覧の板（Task 20b）、
+// 通知（useNotifyFeed）とお知らせ（useAnnouncements）はここで 1 つずつ作る。浮かぶ通知（VNotifyIsland。#float の口）と鐘の一覧の板（VNotifySheet）、
 // お知らせの板（Task 21）は、ここで作った物を受け取って使う（つなぎを二重にしない。作ると標準の通知トーストは止まる）。
 // 浮かべるのはメニューの「通知を空間に浮かべる」が入っていて 1F にいる間（モック main.js の setFloating(prefs.floating && !up)）。
 const notifyFeed = $i ? useNotifyFeed() : null;
@@ -384,6 +387,7 @@ function onSound(on: boolean) {
 // 値は端末に覚える（updatePrefs）。景色に届く分（時間・天気・ハタキュ・木の飾り）は setPrefs で渡す（景色が差を見て当てる）。
 // ハタキュの入り切りは景色のハタキュの席だけ（マスコットの椅子 setMascot は起動のときに 1 度だけ）。
 const menu = useTemplateRef<InstanceType<typeof VMenu>>('menu');
+const notifySheet = useTemplateRef<InstanceType<typeof VNotifySheet>>('notifySheet');
 /** 空が移っている間（「時刻の移動中」） */
 const timeMoving = ref(false);
 world.events.on('frame', f => { timeMoving.value = f.timeMoving; });
@@ -423,9 +427,11 @@ function onMenuQualityItem(key: keyof VQualityValues, value: number | boolean) {
 	if (quality.value) world.setQuality(customize(quality.value, key, value));
 }
 
-// 押したことの受け手。中身はそれぞれの課題がここに入れる（いまは何もしない）
-/** 鐘（と浮かぶ通知の「ほか N 件」）：通知の一覧の板を開く（Task 20b） */
-function onBell() {}
+// 押したことの受け手。中身はそれぞれの課題がここに入れる（まだの物は何もしない）
+/** 鐘（と浮かぶ通知の「ほか N 件」）：通知の一覧の板を開く（開いている間の鐘は ×。閉じるのは VChrome） */
+function onBell() {
+	notifySheet.value?.open();
+}
 
 /** ⋯：設定の板を開け閉めする（中身は VMenu） */
 function onMenu() {
@@ -549,8 +555,12 @@ function onSide() {
 	sideMenu.value?.toggle();
 }
 
-/** 左メニューの項目を押した（閉じたあと）。タイムライン・お気に入りは輪にあればそのページへ回り、ほかは本物の画面を開く */
+/** 左メニューの項目を押した（閉じたあと）。通知は鐘の一覧、タイムライン・お気に入りは輪にあればそのページへ回り、ほかは本物の画面を開く */
 function onSideItem(item: SideMenuButton, ev: MouseEvent) {
+	if (item.menuId === 'notifications' && notifySheet.value) {
+		notifySheet.value.open();
+		return;
+	}
 	if (item.menuId === 'timeline' || item.menuId === 'favorites') {
 		const entry = ring.value.find(r => r.kind === item.menuId);
 		if (entry) {

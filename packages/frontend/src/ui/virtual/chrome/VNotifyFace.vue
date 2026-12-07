@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <!--
-通知の顔（モック ui/notifications.js の face と TYPE_ICON の写し）。浮かぶ札（VNotifyIsland）と鐘の一覧の行（Task 20b）が使う。
+通知の顔（モック ui/notifications.js の face と TYPE_ICON の写し）。浮かぶ札（VNotifyIsland）と鐘の一覧の行（VNotifySheet）が使う。
 人がいれば景色と同じ作り方の顔（vFace。本人の絵が読めたら描き直す）、いなければ種類の絵。
 リアクションの印は、Unicode の絵文字ならその字（モック）、カスタム絵文字なら絵（reactionBadge。本物の画面と同じ絵を前から試し、
 どれも読めなければ ti の絵）。人の通知で種類の絵があれば小さな印に種類の絵。
