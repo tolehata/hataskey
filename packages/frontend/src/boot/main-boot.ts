@@ -20,6 +20,7 @@ import { reactionPicker } from '@/utility/reaction-picker.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { claimAchievement, claimedAchievements } from '@/utility/achievements.js';
 import { initializeSw } from '@/utility/initialize-sw.js';
+import { shouldPopCommonAnnouncementDialog } from '@/utility/announcement-dialog-suppression.js';
 import { emojiPicker } from '@/utility/emoji-picker.js';
 import { mainRouter } from '@/router.js';
 import { makeHotkey } from '@/utility/hotkey.js';
@@ -84,6 +85,8 @@ export async function mainBoot() {
 	if ($i) miLocalStorage.setItem('lastUsed', connectedAt.toString());
 	// /hatask への直接アクセスでも、初回の描画前に本体の歓迎がありうることを知らせる。
 	if (welcomeDue) welcomeBackRequest.value = 'checking';
+	// common() の中で決めた UI。お知らせのダイアログを出すかの判定に使う（UI V は自前のバナーで出す）。
+	let resolvedUiStyle: string | null | undefined;
 	const { isClientUpdated, isClientMigrated } = await common(async () => {
 		let uiStyle = ui;
 		const searchParams = new URLSearchParams(window.location.search);
@@ -94,6 +97,8 @@ export async function mainBoot() {
 		if (uiStyle === 'deck' && prefer.s['deck.useSimpleUiForNonRootPages'] && window.location.pathname !== '/') uiStyle = 'zen';
 
 		if (searchParams.has('ui')) uiStyle = searchParams.get('ui');
+
+		resolvedUiStyle = uiStyle;
 
 		let rootComponent: Component;
 		switch (uiStyle) {
@@ -241,7 +246,7 @@ export async function mainBoot() {
 			}
 		});
 
-		for (const announcement of ($i.unreadAnnouncements ?? []).filter(x => x.display === 'dialog')) {
+		for (const announcement of ($i.unreadAnnouncements ?? []).filter(x => shouldPopCommonAnnouncementDialog(x, resolvedUiStyle))) {
 			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkAnnouncementDialog.vue')), {
 				announcement,
 			}, {
@@ -251,7 +256,7 @@ export async function mainBoot() {
 
 		function onAnnouncementCreated(ev: { announcement: Misskey.entities.Announcement }) {
 			const announcement = ev.announcement;
-			if (announcement.display === 'dialog') {
+			if (shouldPopCommonAnnouncementDialog(announcement, resolvedUiStyle)) {
 				const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkAnnouncementDialog.vue')), {
 					announcement,
 				}, {
