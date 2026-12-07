@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 選んでいないタブは絵だけ、選んだタブは絵と名前。名前の欄は一番長い名前の幅に固定し（選び直してもカプセルの幅は変わらない）、
 選んだタブの下地が滑って移る（0.32s。動きを減らす設定では滑らせない）。入りきらないときはカプセルの中を横に送り、続きのある側の端をぼかす。
 items は { id, label, icon }（label は呼び出し側が渡す）、active は選んでいるタブの id、label は group の aria-label。押すと pick(id)（選んでいるタブは出さない）。
-通知の一覧のタブ（7 つ）で使う。
+通知の一覧のタブ（7 つ）で使う（タイムラインのページは、選ぶ一覧と引っ張ってリロードがあるので VTimelinePage が同じ CSS で自分で組む）。
 -->
 
 <template>
@@ -143,23 +143,10 @@ watch([current, () => props.items], () => { void nextTick(refit); }, { deep: tru
 </script>
 
 <style lang="scss" module>
-/* モック index.html の .cap-nav（293 行）と .tl-cap（545〜561 行）の写し。.tl-cap の timeline-fake だけの規則（.tl-head …）は含めない */
+@use './v-tl-cap' as cap;
+
+/* モック index.html の .cap-nav（293 行）と .tl-cap（545〜561 行。タイムラインのページと共有の chrome/_v-tl-cap.scss）の写し。
+   .tl-cap の timeline-fake だけの規則（.tl-head …）は含めない */
 .cap-nav { --edge: #ffd9a8; font-size: 12.5px; }
-.tl-cap { position: relative; display: flex; align-items: center; gap: calc(4em / 14); width: max-content; max-width: 100%; padding: calc(4em / 14); font-size: max(.6em, calc(11px / var(--gp-k, 1))); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(255,255,255,.07); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
-.tl-cap::-webkit-scrollbar { display: none; }
-.tl-cap[data-more="r"] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 3em), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 3em), transparent); }
-.tl-cap[data-more="l"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 3em); mask-image: linear-gradient(90deg, transparent, #000 3em); }
-.tl-cap[data-more="lr"] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 3em, #000 calc(100% - 3em), transparent); mask-image: linear-gradient(90deg, transparent, #000 3em, #000 calc(100% - 3em), transparent); }
-.tl-cap-tab { flex: none; }
-.tl-cap-tab { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: calc(7em / 14); min-width: calc(38em / 14); min-height: calc(38em / 14); padding: calc(7em / 14) calc(11em / 14); font: inherit; color: var(--ink); background: none; border: 0; border-radius: 999px; cursor: pointer; transition: color .2s ease; }
-.tl-cap-tab :global(.ti) { font-size: calc(18em / 14); line-height: 1; }
-.tl-cap-tab:hover, .tl-cap-tab[data-active="true"] { color: var(--edge); }
-.tl-cap-tab[data-active="true"] { font-weight: 700; }
-.tl-cap-tab:focus-visible { outline: 3px solid var(--edge); outline-offset: -2px; }
-.tl-cap-label { display: inline-block; inline-size: var(--tl-label-w, auto); text-align: center; white-space: nowrap; }
-.tl-cap-ind { position: absolute; left: 0; top: 0; border-radius: 999px; background: rgba(255,255,255,.14); pointer-events: none; }
-.tl-cap-ind[data-animate="true"] { transition: transform .32s cubic-bezier(.22,1,.36,1), width .32s cubic-bezier(.22,1,.36,1); }
-@media (prefers-reduced-motion: reduce) { .tl-cap-ind[data-animate="true"] { transition: none; } }
-.tl-cap-measure { position: absolute; left: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; white-space: nowrap; font-weight: 700; }
-.tl-cap-measure span { display: inline-block; }
+@include cap.nav;
 </style>
