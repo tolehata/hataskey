@@ -4899,6 +4899,25 @@ _hata:
       soundOffSay: "Sound is off"
       menu: "Menu"
       closeSheet: "Close {label}"
+    people:
+      label: "People here"
+      labelCounts: "People here (online {online} · {place} {n})"
+      count: "{n}"
+      closeRoster: "Close the list"
+      me: "You"
+      more: "{n} more"
+      wave: "Wave"
+      waved: "You waved"
+      waveHidden: "You can't wave while staying hidden"
+      waveTooSoon: "Wait a moment before waving again"
+      places:
+        fire: "This fire"
+        study: "This reading room"
+        lounge: "1F Lounge"
+        otherFire: "Another fire"
+        hataskey: "Hataskey"
+        upper: "2F Study"
+        otherStudy: "Another reading room"
   _hatady:
     _media:
       collection: "Collection"

@@ -36,9 +36,16 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		@floor="onFloorTag"
 		@toast="onToast"
 	>
+		<!-- 左上の島（ガラス・縁・胴）と、カプセルの人の所（札のあと）。一覧は島の胴に描く -->
+		<template #left><VLeftIsland :calm="reduceMotion"/></template>
+		<template #people>
+			<VPeople v-if="mePerson" :me="mePerson" :fire="firePeople" :online="onlineCount" :onlinePeople="onlinePeople" :floor="rosterFloor" @wave="onWave" @roster="onRoster"/>
+		</template>
 		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
 		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
 	</VChrome>
+	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
+	<VToastLayer ref="toastLayer"/>
 	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
 	<VRendererFailed v-if="failure" :message="failure.message"/>
 </div>
@@ -53,7 +60,8 @@ import { createWorld } from './virtual/world.js';
 import { loadPrefs, savePrefs } from './virtual/logic/prefs.js';
 import { startFloor } from './virtual/logic/floors.js';
 import { vStorage } from './virtual/data/prefs.js';
-import { initialHidden, usePresence } from './virtual/data/presence.js';
+import { initialHidden, toPerson, usePresence } from './virtual/data/presence.js';
+import { fetchOnlineUsers, useOnlineCount } from './virtual/data/online.js';
 import { loadAvatarImage } from './virtual/data/avatar.js';
 import { loadMascotArt } from './virtual/data/mascot.js';
 import { createCapsuleFeed } from './virtual/data/capsule-feed.js';
@@ -64,12 +72,16 @@ import { dotIcons, dotNames } from './virtual/chrome/page-dots.js';
 import { useNotifyFeed } from './virtual/data/notify-feed.js';
 import { useAnnouncements } from './virtual/data/announcements.js';
 import { listenEsc } from './virtual/esc.js';
-import { V_ACTIONS, V_WORLD, createVActions } from './virtual/inject.js';
+import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
 import VPageDots from './virtual/chrome/VPageDots.vue';
 import VSwipeTip from './virtual/chrome/VSwipeTip.vue';
 import VChrome from './virtual/chrome/VChrome.vue';
+import VLeftIsland from './virtual/chrome/VLeftIsland.vue';
+import VPeople from './virtual/chrome/VPeople.vue';
+import VToastLayer from './virtual/chrome/VToastLayer.vue';
+import type { VOnlineUser } from './virtual/data/online.js';
 import type { PageMetadata } from '@/page.js';
 import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
@@ -85,6 +97,9 @@ const world = createWorld();
 const actions = createVActions(world);
 provide(V_WORLD, world);
 provide(V_ACTIONS, actions);
+// 左上の島の口（ずっと同じ物を配る。中身は VLeftIsland が入れ、人の一覧・左メニュー・操作盤が胴の置き場を頼む）
+const leftIsland = createVLeftIsland();
+provide(V_LEFT_ISLAND, leftIsland);
 
 // ── ページの見出し（UI S の hataskey3.vue と同じ） ──
 const pageMetadata = ref<PageMetadata | null>(null);
@@ -143,6 +158,8 @@ const presenceFloor = ref<VFloor>(boot.floor);
 const presenceHidden = ref($i ? initialHidden($i) : false);
 const presence = $i ? usePresence({ stream: useStream(), me: $i, floor: presenceFloor, hidden: presenceHidden, muted: isMutedUser }) : null;
 if ($i) void fetchMutedUsers();
+/** 景色に渡した人の並び（顔の絵が読めた人には image が付く）。左上の人の所の顔と「この火」の人 */
+const firePeople = shallowRef<VPerson[]>([]);
 if (presence) {
 	/** 最後に人を渡した階。集まりの階が変わったら（階を移った・2F に入れなくなった）、前の階の椅子を空ける */
 	let peopleFloor: VFloor | null = null;
@@ -174,6 +191,7 @@ if (presence) {
 		if (peopleFloor != null && peopleFloor !== floor) world.setPeople(peopleFloor, []);
 		peopleFloor = floor;
 		world.setPeople(floor, next);
+		firePeople.value = next;
 	}
 
 	watch([presence.others, presence.roomFloor], publishPeople);
@@ -307,11 +325,64 @@ function onSide() {}
 /** 階の札：エレベーターの操作盤を開く（Task 18） */
 function onFloorTag() {}
 
+const toastLayer = useTemplateRef<InstanceType<typeof VToastLayer>>('toastLayer');
+
 /**
  * 操作の知らせの受け皿。どの部品の知らせも V_ACTIONS の toast から VChrome の島へ行き、島がまだ測れていない（起動の直後など）ときだけここへ来る。
- * Task 18 が、人の層（モック people.js）の画面の上の真ん中の知らせ（#toast の層）をここにつなぐ（モック main.js の setToastSink と同じ 1 つの口）
+ * 画面の上の真ん中の知らせの層（VToastLayer。モック people.js の toast と #toast の層）に出す（モック main.js の setToastSink と同じ 1 つの口）
  */
-function onToast(_text: string) {}
+function onToast(text: string) {
+	toastLayer.value?.show(text);
+}
+
+// ── 左上のカプセルの人の所と一覧（設計 4.4・6.7。モック main.js 399〜467・561〜562・1336・1784 行のつなぎ） ──
+// 火の人は集まりの人（景色に渡した並び）、数は get-online-users-count（15 秒ごと）、一覧のオンラインは hata/ui-v/online-users。
+// 一覧のオンラインは、開いたときと、開いている間に数か火の人が変わったときに読み直す（モックは一覧が変わるたびに描き直していた）。
+/** 自分（一覧の先頭。ログインしていなければ人の所を出さない） */
+const mePerson: VPerson | null = $i ? toPerson($i, false) : null;
+const onlineCounter = $i ? useOnlineCount() : null;
+const onlineCount = computed(() => onlineCounter?.count.value ?? null);
+/** 集まりの階（サーバーが入れた階。届く前は求めた階）。2F は「この閲覧室」になり、手を振るがない */
+const rosterFloor = computed<VFloor>(() => presence?.roomFloor.value ?? presenceFloor.value);
+const rosterOpen = ref(false);
+const onlineUsers = shallowRef<VOnlineUser[]>([]);
+const onlinePeople = computed(() => onlineUsers.value.map(u => ({ ...toPerson(u.user, isMutedUser(u.user.id)), place: u.place })));
+/** 最後に読み始めた回（遅れて届いた古い一覧で、新しい一覧を戻さない） */
+let onlineSeq = 0;
+
+async function refreshOnlineUsers() {
+	const seq = ++onlineSeq;
+	try {
+		const users = await fetchOnlineUsers();
+		if (disposed || seq !== onlineSeq) return;
+		onlineUsers.value = users;
+	} catch {
+		// 読めなければ前の一覧のまま
+	}
+}
+
+watch([rosterOpen, onlineCount, () => presence?.others.value], () => {
+	if (rosterOpen.value) void refreshOnlineUsers();
+});
+
+function onRoster(open: boolean) {
+	rosterOpen.value = open;
+}
+
+/** 手を振る（一覧の 1F の節から）。自分の姿は画面の手前なので、自分には短い知らせで伝える（モック main.js 404〜409 行） */
+function onWave() {
+	if (!presence || !$i) return;
+	if (presenceHidden.value) {
+		actions.toast(i18n.ts._hata._uiV.people.waveHidden);
+		return;
+	}
+	if (!presence.wave()) {
+		actions.toast(i18n.ts._hata._uiV.people.waveTooSoon);
+		return;
+	}
+	world.wave($i.id);
+	actions.toast(i18n.ts._hata._uiV.people.waved);
+}
 
 /** 景色を押したら、見るだけになっていた画面が入り直す（設計 6.7.3。座っていれば何も送らない）。押すたびには呼ばない */
 const reclaimGate = new Throttle(2000);
@@ -349,6 +420,7 @@ onBeforeUnmount(() => {
 	disposed = true;
 	unlistenEsc?.();
 	presence?.dispose();
+	onlineCounter?.stop();
 	capsuleFeed?.dispose();
 	notifyFeed?.dispose();
 	announcements?.dispose();
@@ -400,8 +472,8 @@ html[data-v-ui] {
 }
 
 /* 起動の間は、景色の上のまわりを隠す（扉が開き始めてから出す。モックの :root.booting）。
-   人・カード・トースト・浮かぶ通知の層は、それを作る課題がここに足す */
-html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules) {
+   人・カード・浮かぶ通知の層は、それを作る課題がここに足す（知らせの層 #v-toast は Task 18a） */
+html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-toast) {
 	opacity: 0 !important;
 	pointer-events: none !important;
 }

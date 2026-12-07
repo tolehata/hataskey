@@ -53,7 +53,8 @@ export function initialHidden(me: { hideOnlineStatus?: boolean }): boolean {
 	return me.hideOnlineStatus === true;
 }
 
-function toPerson(u: Misskey.entities.UserLite, muted: boolean): VPerson {
+/** 本物の人を、景色と左上の一覧が描く VPerson にする（顔の色と形は id から） */
+export function toPerson(u: Misskey.entities.UserLite, muted: boolean): VPerson {
 	return {
 		id: u.id,
 		name: u.name ?? u.username,

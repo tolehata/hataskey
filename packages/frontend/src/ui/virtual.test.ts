@@ -35,7 +35,7 @@ type FakeWorld = {
 	setSound: ReturnType<typeof vi.fn>;
 };
 
-type FakeMe = { id: string; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; unreadNotificationsCount?: number; unreadAnnouncements?: Array<{ id: string }>; policies: { canUseHatabonfireUpperFloor: boolean } };
+type FakeMe = { id: string; username?: string; name?: string | null; host?: string | null; avatarUrl?: string | null; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; unreadNotificationsCount?: number; unreadAnnouncements?: Array<{ id: string }>; policies: { canUseHatabonfireUpperFloor: boolean } };
 
 const mocks = vi.hoisted(() => ({
 	world: null as FakeWorld | null,
@@ -106,6 +106,8 @@ vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
 vi.mock('@/stream.js', () => ({ useStream: mocks.useStream }));
 vi.mock('./virtual/data/avatar.js', () => ({ loadAvatarImage: mocks.loadAvatar }));
 vi.mock('./virtual/data/mascot.js', () => ({ loadMascotArt: mocks.loadMascotArt }));
+// 左上の人の所の顔は景色の drawAvatar で描く（描き手がないので何もしない）
+vi.mock('./virtual/scene/presence.js', () => ({ drawAvatar: (_p: unknown, _size: number, canvas: HTMLCanvasElement) => canvas }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
 vi.mock('@/components/MkUISetup.vue', () => ({ default: { name: 'MkUISetupStub', render: () => null } }));
@@ -766,5 +768,160 @@ describe('右上のカプセルと島・左上のカプセルの殻（VChrome）
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('左上の島と人の所・知らせの層', () => {
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const cap = () => chrome().querySelector<HTMLElement>(':scope > .lc-cap')!;
+	const peopleBtn = () => cap().querySelector<HTMLButtonElement>('.lc-row > button.lc-people')!;
+	const roster = () => cap().querySelector<HTMLElement>('.li-body > #lc-roster')!;
+	const onlineUser = (id: string, place: string, o: Partial<Misskey.entities.UserLite> = {}) => ({ user: user(id, o), place });
+
+	/** 数と一覧の API（ほかは空） */
+	function apiWith(o: { count?: () => number; users?: () => unknown[] } = {}) {
+		mocks.api.mockImplementation(async (endpoint: string) => {
+			if (endpoint === 'get-online-users-count') return { count: o.count?.() ?? 0 };
+			if (endpoint === 'hata/ui-v/online-users') return { users: o.users?.() ?? [] };
+			return [];
+		});
+	}
+
+	const onlineCalls = () => mocks.api.mock.calls.filter(c => c[0] === 'hata/ui-v/online-users').length;
+	const toastLayer = () => host.querySelector<HTMLElement>('#v-toast')!;
+	/** 右上の島に出た知らせ（島を測ってから） */
+	const said = () => chrome().querySelector<HTMLElement>('.ni-say')!.textContent;
+
+	async function openRoster() {
+		peopleBtn().click();
+		await nextTick();
+	}
+
+	beforeEach(() => {
+		mocks.me = { ...ME, username: 'me', name: 'わたし' };
+	});
+
+	test('左上の島のガラスと胴がカプセルの 1 行目より前にあり、人の所は札のあと（[ ≡ | ⇅ 1F ラウンジ | 👥 数 ]）', () => {
+		mount();
+		const kids = [...cap().children].map(e => ['li-glass', 'li-edge', 'li-body', 'lc-row'].find(c => e.classList.contains(c)));
+		expect(kids).toEqual(['li-glass', 'li-edge', 'li-body', 'lc-row']);
+		const row = [...cap().querySelector('.lc-row')!.children].map(e => ['lc-side', 'lc-floor-sep', 'lc-floor', 'lc-sep', 'lc-people'].find(c => e.classList.contains(c)));
+		expect(row).toEqual(['lc-side', 'lc-floor-sep', 'lc-floor', 'lc-sep', 'lc-people']);
+		expect(peopleBtn().querySelector('.online-n')!.textContent).toBe('–');
+	});
+
+	test('数は get-online-users-count、顔と「この火」の数は集まりの人（自分を足す）', async () => {
+		apiWith({ count: () => 7 });
+		mount();
+		await vi.waitFor(() => expect(peopleBtn().querySelector('.online-n')!.textContent).toBe('7'));
+		presenceChannel().emit('room', { roomId: 'r', floor: 1, members: [user('a'), user('me'), user('b')] });
+		await nextTick();
+		expect(peopleBtn().querySelectorAll('.faces > canvas')).toHaveLength(2);
+		expect(peopleBtn().getAttribute('aria-label')).toBe('一緒にいる人（オンライン 7人・この火 3人）');
+	});
+
+	test('一覧を開くと hata/ui-v/online-users を読み、開いている間に数か火の人が変わると読み直す（閉じている間は読まない）', async () => {
+		let count = 3;
+		apiWith({ count: () => count, users: () => [onlineUser('u', 'upper', { name: 'うみ' })] });
+		vi.useFakeTimers();
+		try {
+			mount();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(onlineCalls()).toBe(0);
+			await openRoster();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(onlineCalls()).toBe(1);
+			const rows = () => [...roster().querySelectorAll('section.lc-sec')[1].querySelectorAll('.lc-person')];
+			expect(rows().map(r => r.querySelector('.lc-name')!.textContent)).toEqual(['うみ']);
+			expect(rows()[0].querySelector('.lc-place span')!.textContent).toBe('2F 書斎');
+
+			// 15 秒ごとの数が変わった
+			count = 4;
+			await vi.advanceTimersByTimeAsync(15000);
+			expect(onlineCalls()).toBe(2);
+			// 火の人が変わった
+			presenceChannel().emit('room', { roomId: 'r', floor: 1, members: [user('a')] });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(onlineCalls()).toBe(3);
+
+			// 閉じている間は読まない
+			peopleBtn().click();
+			await vi.advanceTimersByTimeAsync(0);
+			count = 5;
+			await vi.advanceTimersByTimeAsync(15000);
+			presenceChannel().emit('joined', { user: user('b') });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(onlineCalls()).toBe(3);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('2F の集まりでは「この閲覧室」で、手を振るはない', async () => {
+		apiWith();
+		mount();
+		presenceChannel().emit('room', { roomId: 'r2', floor: 2, members: [user('a')] });
+		await nextTick();
+		expect(peopleBtn().getAttribute('aria-label')).toContain('この閲覧室 2人');
+		await openRoster();
+		expect(roster().querySelector('h3')!.textContent).toBe('この閲覧室にいる人');
+		expect(roster().querySelector('.lc-wave')).toBeNull();
+	});
+
+	test('手を振る：wave を送り、自分の椅子に world.wave(me.id)、「手を振りました」。4 秒の内は「少し待ってから…」', async () => {
+		apiWith();
+		const world = mount();
+		window.dispatchEvent(new Event('resize'));
+		const ch = presenceChannel();
+		await openRoster();
+		const wave = roster().querySelector<HTMLButtonElement>('.lc-wave')!;
+		expect(wave.querySelector('.ti-hand-stop')).not.toBeNull();
+		wave.click();
+		expect(ch.sent.filter(([t]) => t === 'wave')).toHaveLength(1);
+		expect(world.wave).toHaveBeenCalledExactlyOnceWith('me');
+		expect(said()).toBe('手を振りました');
+		wave.click();
+		expect(ch.sent.filter(([t]) => t === 'wave')).toHaveLength(1);
+		expect(world.wave).toHaveBeenCalledTimes(1);
+		expect(said()).toBe('少し待ってから、もう一度手を振れます');
+	});
+
+	test('姿を見せずに過ごしている間は、手を振ると「姿を見せずに…」と出し、送らない', async () => {
+		apiWith();
+		mocks.me = { ...ME, username: 'me', hideOnlineStatus: true };
+		const world = mount();
+		window.dispatchEvent(new Event('resize'));
+		const ch = presenceChannel();
+		await openRoster();
+		roster().querySelector<HTMLButtonElement>('.lc-wave')!.click();
+		expect(ch.sent.filter(([t]) => t === 'wave')).toHaveLength(0);
+		expect(world.wave).not.toHaveBeenCalled();
+		expect(said()).toBe('姿を見せずに過ごしている間は、手を振れません');
+	});
+
+	test('島を測る前の操作の知らせ（V_ACTIONS の toast）は、画面の上の真ん中の知らせの層に出る', async () => {
+		mount();
+		expect(toastLayer().getAttribute('aria-live')).toBe('polite');
+		(mocks.injected!.actions as VActions).toast('音を出します');
+		await nextTick();
+		const t = toastLayer().querySelector<HTMLElement>('.toast')!;
+		expect(t.textContent).toBe('音を出します');
+		expect(t.classList.contains('glass')).toBe(true);
+		expect(chrome().querySelector('.ni-say')!.textContent).toBe('');
+	});
+
+	test('起動中は知らせの層も隠す（html[data-v-ui].booting の規則に #v-toast）', () => {
+		const source = readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
+		const rule = source.match(/html\[data-v-ui\]\.booting :is\(([^)]*)\) \{\s*opacity: 0 !important;\s*pointer-events: none !important;\s*\}/);
+		expect(rule).not.toBeNull();
+		expect(rule![1].split(',').map(x => x.trim())).toContain('#v-toast');
+	});
+
+	test('ログインしていなければ人の所を出さない（左上の島は出す）', () => {
+		mocks.me = null;
+		mount();
+		expect(cap().querySelector('.li-glass')).not.toBeNull();
+		expect(cap().querySelector('.lc-people')).toBeNull();
+		expect(mocks.api).not.toHaveBeenCalledWith('get-online-users-count', expect.anything());
 	});
 });

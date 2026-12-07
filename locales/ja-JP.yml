@@ -5050,6 +5050,25 @@ _hata:
       soundOffSay: "音を消しました"
       menu: "メニュー"
       closeSheet: "{label}を閉じる"
+    people:
+      label: "一緒にいる人"
+      labelCounts: "一緒にいる人（オンライン {online}・{place} {n}人）"
+      count: "{n}人"
+      closeRoster: "一覧を閉じる"
+      me: "自分"
+      more: "ほか {n}人"
+      wave: "手を振る"
+      waved: "手を振りました"
+      waveHidden: "姿を見せずに過ごしている間は、手を振れません"
+      waveTooSoon: "少し待ってから、もう一度手を振れます"
+      places:
+        fire: "この火"
+        study: "この閲覧室"
+        lounge: "1F ラウンジ"
+        otherFire: "ほかの火"
+        hataskey: "Hataskey"
+        upper: "2F 書斎"
+        otherStudy: "ほかの閲覧室"
   _hatady:
     _media:
       collection: "コレクション"

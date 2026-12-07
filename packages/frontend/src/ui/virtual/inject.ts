@@ -7,8 +7,11 @@
 // V_ACTIONS は virtual.vue が 1 つだけ作って配り、入れ替えない。中身（投稿・人・投稿欄・画面を開く・操作の知らせ）は、
 // それを受け持つ部品が registerActions であとから入れる。入るまでは何もしない。goToPage は景色を回す。
 // V_CHROME は右上の島と左上・右上のカプセルの殻（chrome/VChrome.vue）が配る。受け取れるのは VChrome の口（slot）の中の部品だけ。
+// V_LEFT_ISLAND は左上の島の口。virtual.vue が 1 つだけ作って配り、入れ替えない。中身（胴の伸び縮み・置き場の要素）は
+// 左上の島（chrome/VLeftIsland.vue）が registerLeftIsland であとから入れる。島が入る前に頼まれた置き場は覚えておき、入ったときに作る。
 
-import type { InjectionKey, Ref } from 'vue';
+import { shallowRef } from 'vue';
+import type { InjectionKey, Ref, ShallowRef } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VWorld } from './world-types.js';
 
@@ -152,5 +155,174 @@ export function registerActions(actions: VActions, partial: Partial<VActionHandl
 		for (const k of keys) {
 			if (handlers[k] === partial[k]) delete handlers[k];
 		}
+	};
+}
+
+// ════════ 左上の島の口（モック ui/left-island.js の返す物） ════════
+
+/** 胴に出す中身の名前（logic/left-island.js の leftBody が見る 3 つ。左のメニュー＞人の一覧＞階を移る操作盤の順に勝つ） */
+export type VLeftPanelName = 'menu' | 'roster' | 'panel';
+
+/** 出したい大きさ（幅と中身の高さ。bottom を渡すと、そのときだけ画面の下に空ける高さを変える） */
+export type VLeftWant = { w: number; h: number; bottom?: number };
+
+/**
+ * panel の頼み（モックの panel(name, node, opts) の opts と、差し込む要素 node の形）。
+ * 置き場の要素はモックの中身の根そのもの（tag・class・attrs をモックと同じにする。li-panel は島が足す）。中身は根の子を Teleport で描く
+ */
+export type VLeftPanelOptions = {
+	/** 置き場の要素のタグ（省くと div。左メニューは nav） */
+	tag?: string;
+	/** 置き場の要素の class（CSS モジュールの class とモックの素の名前） */
+	class?: readonly string[];
+	/** 置き場の要素の属性（id・role・aria-label など） */
+	attrs?: Readonly<Record<string, string>>;
+	/** 画面の下に空けておく高さ（省くと 16） */
+	bottom?: number;
+	/** 押して開くもの（左メニュー・人の一覧・操作盤）。どれかを開くと、ほかの exclusive は onEvict で閉じてもらう。開いている間はカプセルに open */
+	exclusive?: boolean;
+	/** ほかの押して開くものが開いたので、しまった（閉じた状態にそろえてもらう） */
+	onEvict?: () => void;
+};
+
+/** panel の返す物（モックの want・shown に、置き場の要素と片付けを足したもの） */
+export type VLeftPanel = {
+	/** 胴の中の置き場（.li-panel）。島が入っている間だけ要素で、入る前・外れたあとは null。中身はここへ Teleport で描く */
+	readonly el: Readonly<ShallowRef<HTMLElement | null>>;
+	/** 出したい大きさ。null でしまう */
+	want(size: VLeftWant | null): void;
+	/** いま胴に出ているか（反応する） */
+	readonly shown: boolean;
+	/** 置き場を返す（部品が外れるとき） */
+	dispose(): void;
+};
+
+export type VLeftIsland = {
+	/** 胴に出す中身の置き場を頼む。同じ名前で頼み直すと、前の頼みは外れる */
+	panel(name: VLeftPanelName, opts?: VLeftPanelOptions): VLeftPanel;
+	/** いま胴に出したいもの（'menu'・'roster'・'panel'・null。島が入っていなければ null。反応する） */
+	readonly kind: VLeftPanelName | null;
+	/** 頭の右と下の縁（画面の px。1 行目のまわり 1px を含む）。島が入っていなければ null */
+	readonly headRect: { right: number; bottom: number } | null;
+};
+
+/** 置き場の頼み（口が持ち、島が読む）。size だけが変わる */
+export type VLeftPanelEntry = {
+	readonly name: VLeftPanelName;
+	readonly tag: string;
+	readonly class: readonly string[];
+	readonly attrs: Readonly<Record<string, string>>;
+	readonly bottom: number;
+	readonly exclusive: boolean;
+	readonly onEvict: (() => void) | null;
+	/** 出したい大きさ（bottom は決めた値）。null でしまう */
+	size: { w: number; h: number; bottom: number } | null;
+};
+
+/** 左上の島（VLeftIsland）が registerLeftIsland で入れる中身 */
+export type VLeftIslandImpl = {
+	/** 胴の中に置き場の要素を作って返す */
+	add(entry: VLeftPanelEntry): HTMLElement;
+	/** 置き場の要素を胴から外す */
+	remove(entry: VLeftPanelEntry): void;
+	readonly kind: VLeftPanelName | null;
+	readonly headRect: { right: number; bottom: number };
+};
+
+export const V_LEFT_ISLAND: InjectionKey<VLeftIsland> = Symbol('V_LEFT_ISLAND');
+
+type LeftSlot = { entry: VLeftPanelEntry; el: ShallowRef<HTMLElement | null> };
+type LeftTable = { slots: Map<VLeftPanelName, LeftSlot>; impl: ShallowRef<VLeftIslandImpl | null> };
+
+/** createVLeftIsland で作った物の、頼まれた置き場と今の島 */
+const leftTables = new WeakMap<VLeftIsland, LeftTable>();
+
+/** 左上の島の口を作る。配った物はずっと同じで、島だけが registerLeftIsland で入れ替わる */
+export function createVLeftIsland(): VLeftIsland {
+	const slots = new Map<VLeftPanelName, LeftSlot>();
+	const impl = shallowRef<VLeftIslandImpl | null>(null);
+
+	function panel(name: VLeftPanelName, opts: VLeftPanelOptions = {}): VLeftPanel {
+		if (slots.has(name)) dropSlot(name);
+		const entry: VLeftPanelEntry = {
+			name,
+			tag: opts.tag ?? 'div',
+			class: [...(opts.class ?? [])],
+			attrs: { ...(opts.attrs ?? {}) },
+			bottom: opts.bottom ?? 16,
+			exclusive: opts.exclusive ?? false,
+			onEvict: opts.onEvict ?? null,
+			size: null,
+		};
+		const slot: LeftSlot = { entry, el: shallowRef(null) };
+		slots.set(name, slot);
+		if (impl.value) slot.el.value = impl.value.add(entry);
+		const live = () => slots.get(name) === slot;
+		return {
+			el: slot.el,
+			want(size) {
+				if (!live()) return;
+				// どれかを開くと、ほかの押して開くものは閉じてもらう（モックの want と同じ）
+				if (size && entry.exclusive) {
+					for (const q of slots.values()) {
+						if (q === slot || !q.entry.exclusive || !q.entry.size) continue;
+						q.entry.size = null;
+						q.entry.onEvict?.();
+					}
+				}
+				entry.size = size ? { w: size.w, h: size.h, bottom: size.bottom ?? entry.bottom } : null;
+			},
+			get shown() {
+				return live() && impl.value?.kind === name;
+			},
+			dispose() {
+				if (live()) dropSlot(name);
+			},
+		};
+	}
+
+	/** 置き場を外す（頼みを忘れ、島が入っていれば胴から外す） */
+	function dropSlot(name: VLeftPanelName) {
+		const slot = slots.get(name);
+		if (!slot) return;
+		slots.delete(name);
+		slot.entry.size = null;
+		impl.value?.remove(slot.entry);
+		slot.el.value = null;
+	}
+
+	const island: VLeftIsland = {
+		panel,
+		get kind() {
+			return impl.value?.kind ?? null;
+		},
+		get headRect() {
+			return impl.value?.headRect ?? null;
+		},
+	};
+	leftTables.set(island, { slots, impl });
+	return island;
+}
+
+/**
+ * 左上の島の中身を入れる。入る前に頼まれていた置き場は、ここで作る。返す関数で外す（置き場の要素は消え、el は null に戻る。頼みは覚えたまま）。
+ * 島からは `onBeforeUnmount(registerLeftIsland(inject(V_LEFT_ISLAND)!, impl))` のように使う
+ */
+export function registerLeftIsland(island: VLeftIsland, impl: VLeftIslandImpl): () => void {
+	const table = leftTables.get(island);
+	if (!table) throw new Error('registerLeftIsland: the island was not made by createVLeftIsland');
+	const prev = table.impl.value;
+	if (prev) {
+		for (const slot of table.slots.values()) prev.remove(slot.entry);
+	}
+	table.impl.value = impl;
+	for (const slot of table.slots.values()) slot.el.value = impl.add(slot.entry);
+	return () => {
+		if (table.impl.value !== impl) return;
+		for (const slot of table.slots.values()) {
+			impl.remove(slot.entry);
+			slot.el.value = null;
+		}
+		table.impl.value = null;
 	};
 }

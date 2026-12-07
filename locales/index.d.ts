@@ -18955,6 +18955,78 @@ export interface Locale extends ILocale {
                  */
                 "closeSheet": ParameterizedString<"label">;
             };
+            "people": {
+                /**
+                 * 一緒にいる人
+                 */
+                "label": string;
+                /**
+                 * 一緒にいる人（オンライン {online}・{place} {n}人）
+                 */
+                "labelCounts": ParameterizedString<"online" | "place" | "n">;
+                /**
+                 * {n}人
+                 */
+                "count": ParameterizedString<"n">;
+                /**
+                 * 一覧を閉じる
+                 */
+                "closeRoster": string;
+                /**
+                 * 自分
+                 */
+                "me": string;
+                /**
+                 * ほか {n}人
+                 */
+                "more": ParameterizedString<"n">;
+                /**
+                 * 手を振る
+                 */
+                "wave": string;
+                /**
+                 * 手を振りました
+                 */
+                "waved": string;
+                /**
+                 * 姿を見せずに過ごしている間は、手を振れません
+                 */
+                "waveHidden": string;
+                /**
+                 * 少し待ってから、もう一度手を振れます
+                 */
+                "waveTooSoon": string;
+                "places": {
+                    /**
+                     * この火
+                     */
+                    "fire": string;
+                    /**
+                     * この閲覧室
+                     */
+                    "study": string;
+                    /**
+                     * 1F ラウンジ
+                     */
+                    "lounge": string;
+                    /**
+                     * ほかの火
+                     */
+                    "otherFire": string;
+                    /**
+                     * Hataskey
+                     */
+                    "hataskey": string;
+                    /**
+                     * 2F 書斎
+                     */
+                    "upper": string;
+                    /**
+                     * ほかの閲覧室
+                     */
+                    "otherStudy": string;
+                };
+            };
         };
         "_hatady": {
             "_media": {
