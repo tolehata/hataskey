@@ -5025,6 +5025,12 @@ _hata:
     rendererFailed:
       title: "この端末では表示できませんでした"
       detail: "（{message}）"
+    swipeTip:
+      titleA: "左右にスワイプして、"
+      titleB: "ページを行き来できます"
+      close: "閉じる"
+    pageDots:
+      label: "ページ"
   _hatady:
     _media:
       collection: "コレクション"

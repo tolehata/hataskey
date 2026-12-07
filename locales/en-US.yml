@@ -4874,6 +4874,12 @@ _hata:
     rendererFailed:
       title: "This device couldn't display it"
       detail: "({message})"
+    swipeTip:
+      titleA: "Swipe left or right to"
+      titleB: "move between pages"
+      close: "Close"
+    pageDots:
+      label: "Pages"
   _hatady:
     _media:
       collection: "Collection"

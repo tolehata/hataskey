@@ -10,11 +10,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, nextTick } from 'vue';
 import { DEFAULT_PREFS } from './virtual/logic/prefs.js';
 import { personLook } from './virtual/person-look.js';
+import { vStorage } from './virtual/data/prefs.js';
 import Virtual from './virtual.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
 import type { PageMetadata } from '@/page.js';
-import type { VBootFrame, VEmitter, VWorldEvents } from './virtual/world-types.js';
+import type { VBootFrame, VEmitter, VFrame, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import type { VActions } from './virtual/inject.js';
 import MkUISetupStub from '@/components/MkUISetup.vue';
 import { mainRouter } from '@/router.js';
@@ -532,5 +533,146 @@ describe('火から立ちのぼる投稿（createCapsuleFeed と景色のつな�
 		mocks.me = null;
 		mount();
 		expect(stream.channels).toEqual([]);
+	});
+});
+
+describe('ページの点と、なぞりの案内', () => {
+	const RING: VRingEntry[] = [
+		{ uid: 'fire', kind: 'fire' },
+		{ uid: 'favorites-1', kind: 'favorites' },
+		{ uid: 'home', kind: 'home' },
+	];
+	const nav = () => host.querySelector<HTMLElement>('nav[aria-label="ページ"]')!;
+	const dots = () => [...nav().querySelectorAll<HTMLButtonElement>('button')];
+	const tip = () => host.querySelector<HTMLElement>('section[aria-labelledby="swipe-tip-title"]')!;
+	const frameOf = (o: Partial<VFrame>) => ({ dt: 16, floor: 1, onFire: 1, dim: 0, ...o }) as VFrame;
+	/** 案内を出す 2.5 秒分のコマを、焚き火の正面で流す */
+	const wait = (world: FakeWorld, o: Partial<VFrame> = {}, ms = 2600) => { for (let t = 0; t < ms; t += 100) world.events.emit('frame', frameOf({ dt: 100, ...o })); };
+	const seenKey = 'campfire-mock:swipe-tip';
+
+	test('輪が届くまでは点がなく、届いたら dotOrder の順に並ぶ（焚き火は絵の点で、今のページが on）', async () => {
+		const world = mount();
+		expect(nav().hidden).toBe(true);
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await nextTick();
+		expect(nav().hidden).toBe(false);
+		expect(nav().closest('#v-chrome')).not.toBeNull();
+		expect(dots().map(b => b.getAttribute('aria-label'))).toEqual(['ホーム', '焚き火', 'お気に入り 1']);
+		expect(dots()[1].classList.contains('icon')).toBe(true);
+		expect(dots()[1].querySelector('.ti-campfire')).not.toBeNull();
+		expect(dots().map(b => b.getAttribute('aria-current'))).toEqual(['false', 'page', 'false']);
+		world.events.emit('pageChanged', { uid: 'home', index: 2, targetUid: 'home', targetIndex: 2 });
+		await nextTick();
+		expect(dots().map(b => b.getAttribute('aria-current'))).toEqual(['page', 'false', 'false']);
+	});
+
+	test('2F の輪は先頭の点が書斎の絵', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 2, ring: [{ uid: 'study', kind: 'study' }, { uid: 'home', kind: 'home' }], index: 0 });
+		await nextTick();
+		expect(dots().map(b => b.getAttribute('aria-label'))).toEqual(['ホーム', '書斎']);
+		expect(dots()[1].querySelector('.ti-books')).not.toBeNull();
+	});
+
+	test('点を押すと、その点のページの uid で goToPage を呼ぶ', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await nextTick();
+		dots()[0].click();
+		dots()[2].click();
+		expect(world.goToPage.mock.calls).toEqual([['home'], ['favorites-1']]);
+	});
+
+	test('点の長押しは、ページへは動かない（並べる画面を開く知らせは Task 29 が受ける）', async () => {
+		vi.useFakeTimers();
+		try {
+			const world = mount();
+			world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+			await nextTick();
+			dots()[0].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+			vi.advanceTimersByTime(500);
+			expect(world.goToPage).not.toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('焚き火の正面に 2.5 秒止まったら案内が出て、閉じるともう出ない（この端末に覚える）', async () => {
+		const world = mount();
+		expect(tip().hidden).toBe(true);
+		wait(world, {}, 2400);
+		await nextTick();
+		expect(tip().hidden).toBe(true);
+		wait(world, {}, 200);
+		await nextTick();
+		expect(tip().hidden).toBe(false);
+		expect(vStorage.getItem(seenKey)).toBeNull();
+		tip().querySelector<HTMLButtonElement>('button')!.click();
+		await nextTick();
+		expect(vStorage.getItem(seenKey)).toBe('seen');
+		wait(world, {}, 10000);
+		await nextTick();
+		expect(tip().classList.contains('on')).toBe(false);
+	});
+
+	test('覚えがあれば出さない', async () => {
+		vStorage.setItem(seenKey, 'seen');
+		const world = mount();
+		wait(world, {}, 10000);
+		await nextTick();
+		expect(tip().hidden).toBe(true);
+	});
+
+	test('焚き火の正面にいない・景色が暗い・扉が動いている間は数え始めない', async () => {
+		const world = mount();
+		wait(world, { onFire: 0.5 }, 5000);
+		wait(world, { dim: 0.5 }, 5000);
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		wait(world, {}, 5000);
+		await nextTick();
+		expect(tip().hidden).toBe(true);
+		world.events.emit('rideEnded', {});
+		wait(world, {}, 2600);
+		await nextTick();
+		expect(tip().hidden).toBe(false);
+	});
+
+	test('自分でページを送った（pageSwiped）なら、出す前でも出さずに覚える。出している間なら引っ込める', async () => {
+		const world = mount();
+		world.events.emit('pageSwiped', {});
+		wait(world, {}, 5000);
+		await nextTick();
+		expect(tip().hidden).toBe(true);
+		expect(vStorage.getItem(seenKey)).toBe('seen');
+		unmount();
+		host.remove();
+		vStorage.removeItem(seenKey);
+		const second = mount();
+		wait(second, {}, 2600);
+		await nextTick();
+		expect(tip().hidden).toBe(false);
+		second.events.emit('pageSwiped', {});
+		await nextTick();
+		expect(vStorage.getItem(seenKey)).toBe('seen');
+		expect(tip().classList.contains('on')).toBe(false);
+	});
+
+	test('点を押したら案内を済ませる。案内を出している間に焚き火から離れても済ませる', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		wait(world, {}, 2600);
+		await nextTick();
+		expect(tip().hidden).toBe(false);
+		world.events.emit('frame', frameOf({ onFire: 0.5 }));
+		await nextTick();
+		expect(vStorage.getItem(seenKey)).toBe('seen');
+		vStorage.removeItem(seenKey);
+		unmount();
+		host.remove();
+		const second = mount();
+		second.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await nextTick();
+		dots()[1].click();
+		expect(vStorage.getItem(seenKey)).toBe('seen');
 	});
 });

@@ -18863,6 +18863,26 @@ export interface Locale extends ILocale {
                  */
                 "detail": ParameterizedString<"message">;
             };
+            "swipeTip": {
+                /**
+                 * 左右にスワイプして、
+                 */
+                "titleA": string;
+                /**
+                 * ページを行き来できます
+                 */
+                "titleB": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+            };
+            "pageDots": {
+                /**
+                 * ページ
+                 */
+                "label": string;
+            };
         };
         "_hatady": {
             "_media": {

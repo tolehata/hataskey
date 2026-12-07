@@ -16,7 +16,10 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
 	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
-	<div id="v-chrome" :class="[$style.layer, $style.chrome]"></div>
+	<div id="v-chrome" :class="[$style.layer, $style.chrome]">
+		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
+		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
+	</div>
 	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
 	<VRendererFailed v-if="failure" :message="failure.message"/>
 </div>
@@ -24,7 +27,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 </template>
 
 <script lang="ts" setup>
-import { onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
@@ -36,11 +39,16 @@ import { loadAvatarImage } from './virtual/data/avatar.js';
 import { loadMascotArt } from './virtual/data/mascot.js';
 import { createCapsuleFeed } from './virtual/data/capsule-feed.js';
 import { Throttle } from './virtual/logic/presence.js';
+import { dotOrder } from './virtual/logic/page-ring.js';
+import { createSwipeTipGate, loadSwipeTipSeen, saveSwipeTipSeen } from './virtual/logic/swipe-tip.js';
+import { dotIcons, dotNames } from './virtual/chrome/page-dots.js';
 import { V_ACTIONS, V_WORLD, createVActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
+import VPageDots from './virtual/chrome/VPageDots.vue';
+import VSwipeTip from './virtual/chrome/VSwipeTip.vue';
 import type { PageMetadata } from '@/page.js';
-import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VWorldEvents } from './virtual/world-types.js';
+import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
@@ -160,6 +168,62 @@ const capsuleFeed = $i
 	? createCapsuleFeed({ stream: useStream(), timeline: capsuleTimeline, me: $i, paused: capsulesPaused, muted: isMutedUser, onCapsule: n => world.emitCapsule(n) })
 	: null;
 watch(capsuleTimeline, id => world.setCapsuleTimeline(id));
+
+// ── 下のページの点（設計 6.5。モック main.js の dots） ──
+// 輪（ringChanged）と今のページ（pageChanged）を景色から受ける。点の並びは dotOrder（左端が焚き火の左どなり）。
+const ring = ref<VRingEntry[]>([]);
+const ringFloor = ref<VFloor>(boot.floor);
+/** 今のページの輪の番号 */
+const pageIndex = ref(0);
+world.events.on('ringChanged', r => {
+	ring.value = r.ring;
+	ringFloor.value = r.floor;
+	pageIndex.value = r.index;
+});
+world.events.on('pageChanged', p => { pageIndex.value = p.index; });
+const dotNameList = computed(() => dotNames(ring.value));
+const dotIconMap = computed(() => dotIcons(ring.value, ringFloor.value));
+const dotCurrent = computed(() => dotOrder(ring.value.length).indexOf(pageIndex.value));
+
+/** 点を押す：近い向きに回ってそのページへ。なぞりの案内も済ませる */
+function onDotPick(k: number) {
+	const uid = ring.value[dotOrder(ring.value.length)[k]]?.uid;
+	if (uid != null) world.goToPage(uid);
+	endSwipeTip();
+}
+
+/** 点を長押しした回数（ページを並べる画面を開く知らせ。並べる画面は Task 29 がこれを見て開く） */
+const ringEditRequests = ref(0);
+
+function onRingEdit() {
+	ringEditRequests.value++;
+}
+
+// ── 焚き火のページの「左右にスワイプ」の案内（設計 6.5。モック main.js の swipeTip・swipeGate） ──
+// 景色のコマ（frame）ごとに門（logic/swipe-tip.js）を進める。焚き火の正面に止まり、ほかの案内がない状態が少し続いたら一度だけ出す。
+// 自分でページを動かした・点を押した・閉じた・焚き火から離れたら、済ませる（この端末に覚え、もう出さない）。
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const swipeGate = createSwipeTipGate({ seen: loadSwipeTipSeen(vStorage) });
+const swipeTipOpen = ref(false);
+/** お知らせのダイアログなど、ほかの案内が出ている間は true（案内を出し始めない）。立てるのはそれぞれの課題（お知らせ・初回の案内） */
+const swipeTipBlocked = ref(false);
+/** 階を移る間（起動の扉も）は出し始めない（扉の奥で出て、開いた途端に現れないように。着いてから待ち直す） */
+const riding = ref(false);
+world.events.on('rideStarted', () => { riding.value = true; });
+world.events.on('rideEnded', () => { riding.value = false; });
+
+function endSwipeTip() {
+	if (swipeGate.state === 'done') return;
+	if (swipeGate.done() === 'showing') swipeTipOpen.value = false;
+	saveSwipeTipSeen(vStorage);
+}
+
+world.events.on('frame', f => {
+	if (swipeGate.update(f.dt, { onFire: f.onFire, blocked: f.dim > 0.01 || swipeTipBlocked.value || riding.value })) swipeTipOpen.value = true;
+	// 案内を出している間に焚き火のページから離れたら（どの方法でも）、閉じる
+	if (swipeGate.state === 'showing' && f.onFire < 0.6) endSwipeTip();
+});
+world.events.on('pageSwiped', endSwipeTip);
 
 /** 景色を押したら、見るだけになっていた画面が入り直す（設計 6.7.3。座っていれば何も送らない）。押すたびには呼ばない */
 const reclaimGate = new Throttle(2000);
