@@ -10,12 +10,13 @@
 // 中のリンクの行き先がアプリの板の住所（PAGE_PATHS）なら、中では移らず VActions.openRoute でその板を開く（VAppPane と同じ。置き換えは回さない）。
 // 中に描く HataGoes の外枠（pages/hatagoes.vue）には、暗いガラスに合わせた見た目（night・選び済み）を hataLookOverrideKey で差し込む。
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick, shallowRef } from 'vue';
 import { V_ACTIONS, V_WORLD, createVActions, registerActions } from '../inject.js';
 import { darkBaseVars, glassSkinClass } from '../glass/index.js';
 import VTempPage from './VTempPage.vue';
 import type { App } from 'vue';
 import type { VRingEntry, VWorld } from '../world-types.js';
+import type { VBoardNav } from '../use-v-history.js';
 import { provideMetadataReceiver } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { hatagoesInternalPath } from '@/utility/hatagoes-navigation.js';
@@ -76,6 +77,10 @@ const routes: string[] = [];
 const ringEntries: Array<Partial<VRingEntry>> = [];
 /** VTempPage の外（UI V の根）の題の受け手。臨時のページの中の題は届かない */
 const outerTitles: string[] = [];
+/** 中で進んだ知らせ（moved）と道筋（route）の出た順 */
+const order: string[] = [];
+/** 臨時のページの「戻れるか」「戻る」の口（defineExpose） */
+const nav = shallowRef<VBoardNav | null>(null);
 
 function mount(path: string) {
 	host = window.document.createElement('div');
@@ -84,10 +89,15 @@ function mount(path: string) {
 		setup() {
 			provideMetadataReceiver(getter => { outerTitles.push(getter().title); });
 			return () => h(VTempPage, {
+				ref: nav,
 				uid: 'tmp-1',
 				path,
 				portrait: false,
-				onRoute: (p: string) => routes.push(p),
+				onRoute: (p: string) => {
+					routes.push(p);
+					order.push(`route ${p}`);
+				},
+				onMoved: () => order.push('moved'),
 				onRingEntry: (patch: Partial<VRingEntry>) => ringEntries.push(patch),
 			});
 		},
@@ -121,6 +131,8 @@ beforeEach(() => {
 	routes.length = 0;
 	ringEntries.length = 0;
 	outerTitles.length = 0;
+	order.length = 0;
+	nav.value = null;
 	vi.spyOn(mainRouter, 'pushByPath');
 	vi.spyOn(mainRouter, 'replaceByPath');
 });
@@ -229,5 +241,50 @@ describe('VTempPage', () => {
 		await nextTick();
 		expect(ringEntries).toEqual([{ name: 'Settings' }, { name: 'Profile' }]);
 		expect(outerTitles).toEqual([]);
+	});
+
+	describe('戻るの口（use-v-history の VBoardNav。MkPageWindow の _history_ と同じ形）', () => {
+		test('中で進む（push）たびに moved を出し（route より先）、戻れるようになる。戻ると 1 つ前の道筋へ置き換え、住所の形で route を出す', async () => {
+			mount('/settings');
+			expect(nav.value?.canGoBack()).toBe(false);
+			tempRouter().pushByPath('/settings/profile');
+			tempRouter().pushByPath('/@alice');
+			await nextTick();
+			expect(order).toEqual(['route /settings', 'moved', 'route /settings/profile', 'moved', 'route /@alice']);
+			expect(nav.value?.canGoBack()).toBe(true);
+			order.length = 0;
+			nav.value?.goBack();
+			await nextTick();
+			expect(tempRouter().getCurrentFullPath()).toBe('/settings/profile');
+			expect(testPage()?.dataset.path).toBe('/settings/profile');
+			nav.value?.goBack();
+			await nextTick();
+			expect(tempRouter().getCurrentFullPath()).toBe('/settings');
+			// 戻るは積まない（moved を出さない）。住所は戻った先
+			expect(order).toEqual(['route /settings/profile', 'route /settings']);
+			expect(nav.value?.canGoBack()).toBe(false);
+			nav.value?.goBack();
+			expect(tempRouter().getCurrentFullPath()).toBe('/settings');
+		});
+
+		test('置き換え（replace）は積まず、今の所を差し替える（戻ると、置き換えた道筋の前へ）', async () => {
+			mount('/settings');
+			tempRouter().pushByPath('/@alice');
+			tempRouter().replaceByPath('/@bob');
+			await nextTick();
+			expect(order.filter(x => x === 'moved')).toHaveLength(1);
+			nav.value?.goBack();
+			expect(tempRouter().getCurrentFullPath()).toBe('/settings');
+			expect(nav.value?.canGoBack()).toBe(false);
+		});
+
+		test('板の住所へのリンク（openRoute に回したもの）は、中で移らないので積まない', async () => {
+			mount('/@alice');
+			testPage()?.querySelector<HTMLButtonElement>('.go')?.click();
+			await nextTick();
+			expect(openRoute).toHaveBeenCalledTimes(1);
+			expect(order).toEqual(['route /@alice']);
+			expect(nav.value?.canGoBack()).toBe(false);
+		});
 	});
 });

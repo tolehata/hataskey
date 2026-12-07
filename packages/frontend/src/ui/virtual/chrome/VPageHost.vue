@@ -16,6 +16,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 中身が輪の項目を書き換えたいとき（タイムラインの tl・お気に入りの cards・臨時のページの name）は ringEntry を出す。ここで板の uid を付けて外（virtual.vue）へ出し、
 virtual.vue が page-ring.js の setEntry・world.setRing・端末の保存（pages / pagesUpper）を行う（臨時のページの name は data/route-flow.ts の rename）。
 臨時のページの中で道筋が移ったら route を出す。ここで板の uid を付けて外へ出し、virtual.vue が住所の決まり（data/route-flow.ts）へ渡す。
+ブラウザの戻る（use-v-history.ts）のために、臨時のページとアプリの板の「戻れるか」「戻る」の口（defineExpose）を uid ごとに控えて navOf で出し、
+板の中で 1 つ進んだ知らせ（moved）を uid を付けて外へ出す。タイムライン・お気に入りは口を持たない（戻れない）。
 板そのものの CSS（モック index.html 468〜496 行）もここに置く（板と、臨時のページの右上の × は景色が作るので、素の class 名に当てる）。
 -->
 
@@ -24,11 +26,13 @@ virtual.vue が page-ring.js の setEntry・world.setRing・端末の保存（pa
 	<Teleport :to="page.host">
 		<component
 			:is="page.def.component"
+			:ref="(el: unknown) => keepNav(page.entry.uid, el)"
 			v-bind="page.def.props(page.entry, { floor, portrait, active: page.entry.uid === settledUid })"
 			:inert="page.entry.uid !== settledUid"
 			@exit="backToAnchor"
 			@ringEntry="(patch: Partial<VRingEntry>) => emit('ringEntry', page.entry.uid, patch)"
 			@route="(path: string) => emit('route', page.entry.uid, path)"
+			@moved="emit('moved', page.entry.uid)"
 		/>
 	</Teleport>
 </template>
@@ -43,6 +47,7 @@ import VFavoritesPage from './VFavoritesPage.vue';
 import VTempPage from './VTempPage.vue';
 import type { Component } from 'vue';
 import type { VFloor, VRingEntry } from '../world-types.js';
+import type { VBoardNav } from '../use-v-history.js';
 
 /** 中身に渡す、板の様子 */
 type PageState = { floor: VFloor; portrait: boolean; active: boolean };
@@ -62,6 +67,8 @@ const emit = defineEmits<{
 	ringEntry: [uid: string, patch: Partial<VRingEntry>];
 	/** 臨時のページの中で道筋が移った（住所の形） */
 	route: [uid: string, path: string];
+	/** 板の中で 1 つ進んだ（臨時のページ・アプリの板） */
+	moved: [uid: string];
 }>();
 
 const world = inject(V_WORLD, null);
@@ -150,6 +157,21 @@ const drawn = computed(() => props.ring.flatMap(entry => {
 	const def = defOf(entry);
 	return host && def ? [{ entry, host, def }] : [];
 }));
+
+/** 板の「戻れるか」「戻る」の口（uid → 口）。描いている臨時のページとアプリの板だけ */
+const navs = new Map<string, VBoardNav>();
+
+/** 板の部品の ref（関数の :ref）。口を持つ部品なら控え、外れたら（null）忘れる */
+function keepNav(uid: string, el: unknown) {
+	const nav = el as Partial<VBoardNav> | null;
+	if (nav != null && typeof nav.canGoBack === 'function' && typeof nav.goBack === 'function') navs.set(uid, nav as VBoardNav);
+	else navs.delete(uid);
+}
+
+defineExpose({
+	/** その板の口（口のない板・描いていない板は null） */
+	navOf: (uid: string): VBoardNav | null => navs.get(uid) ?? null,
+});
 
 /** 中の画面が閉じた：その階の先頭のページ（焚き火・書斎）へ回る */
 function backToAnchor() {

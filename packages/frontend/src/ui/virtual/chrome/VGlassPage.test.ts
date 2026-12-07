@@ -10,12 +10,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick, reactive } from 'vue';
+import { createApp, h, nextTick, reactive, shallowRef } from 'vue';
 import { V_ACTIONS, createVActions, registerActions } from '../inject.js';
 import { darkBaseVars, glassSkinClass } from '../glass/index.js';
 import { PAGE_PATHS } from '../pages.js';
 import VGlassPage from './VGlassPage.vue';
 import type { App } from 'vue';
+import type { VBoardNav } from '../use-v-history.js';
 import { provideMetadataReceiver } from '@/page.js';
 
 type PaneRecord = { props: Record<string, unknown>; emit: (ev: string, ...args: unknown[]) => void; unmounted: boolean; paths: unknown[] };
@@ -86,6 +87,8 @@ const toast = vi.fn();
 const receiver = vi.fn();
 const state = reactive({ uid: 'cal', kind: 'cal', portrait: false, active: false });
 const events: string[] = [];
+/** 板の「戻れるか」「戻る」の口（defineExpose） */
+const nav = shallowRef<VBoardNav | null>(null);
 let app: App | undefined;
 let host: HTMLElement;
 
@@ -101,7 +104,7 @@ async function mount(kind: string, o: { portrait?: boolean; active?: boolean } =
 	app = createApp({
 		setup() {
 			provideMetadataReceiver(receiver);
-			return () => h(VGlassPage, { uid: state.uid, kind: state.kind, portrait: state.portrait, active: state.active, onExit: () => events.push('exit') });
+			return () => h(VGlassPage, { ref: nav, uid: state.uid, kind: state.kind, portrait: state.portrait, active: state.active, onExit: () => events.push('exit'), onMoved: () => events.push('moved') });
 		},
 	});
 	app.provide(V_ACTIONS, actions);
@@ -123,6 +126,7 @@ beforeEach(() => {
 	toast.mockClear();
 	receiver.mockClear();
 	events.length = 0;
+	nav.value = null;
 });
 afterEach(() => {
 	app?.unmount();
@@ -391,6 +395,56 @@ describe('VGlassPage：板の外へ出る道', () => {
 		await mount('hatafeed');
 		pane().emit('exit');
 		expect(events).toEqual(['exit']);
+	});
+});
+
+describe('VGlassPage：戻るの口（use-v-history の VBoardNav。ペインの中で移った道筋の履歴）', () => {
+	test('同じペインの中で進む（navigate）たびに moved を出し、戻れるようになる。戻ると 1 つ前の道筋をペインに渡す（最初の道筋まで）', async () => {
+		await mount('cal');
+		expect(nav.value?.canGoBack()).toBe(false);
+		pane().emit('navigate', '/hatask?tab=cal&hgKind=event&hgId=e1');
+		pane().emit('navigate', '/hatask?tab=cal&hgKind=event&hgId=e2');
+		await nextTick();
+		expect(events).toEqual(['moved', 'moved']);
+		expect(nav.value?.canGoBack()).toBe(true);
+		nav.value?.goBack();
+		await nextTick();
+		expect(pane().props.path).toBe('/hatask?tab=cal&hgKind=event&hgId=e1');
+		nav.value?.goBack();
+		await nextTick();
+		expect(pane().props.path).toBe('/hatask?tab=cal');
+		expect(nav.value?.canGoBack()).toBe(false);
+		// 戻るは積まない
+		expect(events).toEqual(['moved', 'moved']);
+		expect(openRoute).not.toHaveBeenCalled();
+	});
+
+	test('置き換え（replace）は積まず、今の所を差し替える', async () => {
+		await mount('cal');
+		pane().emit('navigate', '/hatask?tab=cal&hgKind=event&hgId=e1');
+		pane().emit('navigate', '/hatask?tab=cal&hgKind=event&hgId=e2', true);
+		await nextTick();
+		expect(events).toEqual(['moved']);
+		nav.value?.goBack();
+		await nextTick();
+		expect(pane().props.path).toBe('/hatask?tab=cal');
+		expect(nav.value?.canGoBack()).toBe(false);
+	});
+
+	test('別の種類の板へ回した（movedPath をいったん入れて戻した）ときと、板の外へ出たときは積まない', async () => {
+		await mount('cal');
+		pane().emit('navigate', '/hatask?tab=todo');
+		pane().emit('navigate', '/hatady');
+		await nextTick();
+		await nextTick();
+		expect(events).toEqual([]);
+		expect(nav.value?.canGoBack()).toBe(false);
+	});
+
+	test('通知の板（ペインなし）は戻れない', async () => {
+		await mount('notifications');
+		expect(nav.value?.canGoBack()).toBe(false);
+		nav.value?.goBack();
 	});
 });
 

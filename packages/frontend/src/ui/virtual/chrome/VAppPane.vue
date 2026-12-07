@@ -11,6 +11,9 @@ HatagoesPane に渡す値と知らせの受け方は、本物の HataGoes の外
   - 板の外へ出る道（別のアプリ・アプリの外・外枠の共通の画面）は VActions.openRoute へ渡す（輪のページか臨時のページを開く。data/route-flow.ts）
   - 同じペインの中でも、別の種類の板の住所（PAGE_PATHS。カレンダーの板から ToDo へなど）へ移ったら、その板を開き、この板はもとの道筋に戻す
     （置き換え（replace）は画面が自分で直した道筋なので、ほかの板へ回さず、板の中に残す）
+  - 戻るの口（defineExpose の canGoBack・goBack。use-v-history.ts の VBoardNav）：同じペインの中で進む（push）たびに、進む前の道筋を積んで moved を出す。
+    置き換え（replace）は積まずに今の所を差し替え、別の種類の板へ回したとき（movedPath をいったん入れて戻す動き）と板の外へ出たときは積まない。
+    goBack は 1 つ前の道筋をペインへ渡す（ペインは syncing のまま自分のルーターを置き換えるので、navigate は出ない）。最初の道筋なら戻れない。
   - アプリの口（register・unregister）と、アプリの設定・よく使う画面を開く処理は外枠と同じ。
     ただし、口がまだないアプリ（ホームの板から開く Hatady・HataFeed の設定）は、外枠のように裏でアプリを組めないので、そのアプリの板を開く
 作成の面（HatagoesCreateHost）は Task 30 が受け持つので、create・closeCreate はまだ受けない。
@@ -101,6 +104,8 @@ const props = defineProps<{
 const emit = defineEmits<{
 	/** 中の画面が閉じた（HatagoesPane の exit）。焚き火へ戻るのは VPageHost */
 	exit: [];
+	/** ペインの中で 1 つ進んだ（戻るで戻れる所が 1 つ増えた） */
+	moved: [];
 }>();
 
 const actions = inject(V_ACTIONS, null);
@@ -117,6 +122,8 @@ const places = computed(() => props.hosts ?? NO_HOSTS);
 /** ペインの中で移った道筋（外枠の navigateFromPane が slot.path を書き替えるのと同じ） */
 const movedPath = ref<string | null>(null);
 const panePath = computed(() => movedPath.value ?? props.target.path);
+/** 戻る先：同じペインの中で進むたびに、進む前の movedPath を積む（null は最初の道筋） */
+const backTrail: Array<string | null> = [];
 /** この板の種類（はじめの道筋の住所から。ホームの板は home） */
 const ownKind = computed(() => pageKindOf(appAddress(props.target.path)));
 
@@ -139,7 +146,9 @@ function onNavigate(path: string, replace = false) {
 	}
 	const kind = pageKindOf(appAddress(path));
 	if (kind == null || kind === ownKind.value || replace) {
+		if (!replace) backTrail.push(movedPath.value);
 		movedPath.value = path;
+		if (!replace) emit('moved');
 		return;
 	}
 	// ペインはもう自分で移っているので、移った先をいったん渡してから、もとの道筋を渡し直す（ペインが自分のルーターをもとへ置き換える）
@@ -179,6 +188,16 @@ async function openAppSettings(app: HatagoesApp, section?: string): Promise<bool
 		return false;
 	}
 }
+
+defineExpose({
+	/** 最初の道筋から動いているか */
+	canGoBack: (): boolean => backTrail.length > 0,
+	/** 1 つ前の道筋へ戻る（積まない） */
+	goBack(): void {
+		if (backTrail.length === 0) return;
+		movedPath.value = backTrail.pop() ?? null;
+	},
+});
 
 /** よく使う画面を開く（外枠の openScreen と同じ分け方。画面へ移るのは板の外へ） */
 async function openLauncherScreen(id: string) {

@@ -10,14 +10,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick, reactive } from 'vue';
+import { createApp, h, nextTick, reactive, shallowRef } from 'vue';
 import { V_ACTIONS, V_WORLD, createVActions } from '../inject.js';
 import { createEmitter } from '../world-events.js';
 import VPageHost from './VPageHost.vue';
 import type { App } from 'vue';
 import type { VFloor, VRingEntry, VWorld, VWorldEvents } from '../world-types.js';
 
-type PageRecord = { props: Record<string, unknown>; attrs: Record<string, unknown>; el: () => HTMLElement; emit: (ev: string, arg?: unknown) => void; unmounted: boolean };
+type PageRecord = { props: Record<string, unknown>; attrs: Record<string, unknown>; el: () => HTMLElement; emit: (ev: string, arg?: unknown) => void; unmounted: boolean; backs?: number };
 
 const mocks = vi.hoisted(() => ({ pages: [] as PageRecord[] }));
 
@@ -27,11 +27,13 @@ vi.mock('./VGlassPage.vue', async () => {
 	return { default: defineComponent({
 		name: 'VGlassPage',
 		props: ['uid', 'kind', 'portrait', 'active'],
-		emits: ['exit'],
-		setup(props, { emit, attrs }) {
+		emits: ['exit', 'moved'],
+		setup(props, { emit, attrs, expose }) {
 			const inst = getCurrentInstance()!;
-			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: ev => (emit as (e: string) => void)(ev), unmounted: false };
+			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: ev => (emit as (name: string) => void)(ev), unmounted: false, backs: 0 };
 			mocks.pages.push(rec);
+			// 戻るの口（本物は VAppPane の中で移った道筋の履歴で答える）
+			expose({ canGoBack: () => true, goBack: () => { rec.backs = (rec.backs ?? 0) + 1; } });
 			onBeforeUnmount(() => { rec.unmounted = true; });
 			return () => el('div', { class: 'glass-page-stub', 'data-uid': props.uid });
 		},
@@ -77,11 +79,13 @@ vi.mock('./VTempPage.vue', async () => {
 	return { default: defineComponent({
 		name: 'VTempPage',
 		props: ['uid', 'path', 'portrait'],
-		emits: ['route', 'ringEntry'],
-		setup(props, { emit, attrs }) {
+		emits: ['route', 'ringEntry', 'moved'],
+		setup(props, { emit, attrs, expose }) {
 			const inst = getCurrentInstance()!;
-			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: (ev, arg) => (emit as (e: string, a?: unknown) => void)(ev, arg), unmounted: false };
+			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: (ev, arg) => (emit as (name: string, a?: unknown) => void)(ev, arg), unmounted: false, backs: 0 };
 			mocks.pages.push(rec);
+			// 戻るの口（本物は自分の道筋の履歴で答える）
+			expose({ canGoBack: () => true, goBack: () => { rec.backs = (rec.backs ?? 0) + 1; } });
 			onBeforeUnmount(() => { rec.unmounted = true; });
 			return () => el('div', { class: 'temp-page-stub', 'data-uid': props.uid });
 		},
@@ -105,6 +109,10 @@ const goToPage = vi.fn();
 const ringEntries: Array<[string, Partial<VRingEntry>]> = [];
 /** 臨時のページの中で移った道筋（route） */
 const routes: Array<[string, string]> = [];
+/** 板の中で進んだ知らせ（moved）の uid */
+const moved: string[] = [];
+/** VPageHost の外への口（navOf） */
+const pageHost = shallowRef<InstanceType<typeof VPageHost> | null>(null);
 let app: App | undefined;
 let root: HTMLElement;
 let world: { events: ReturnType<typeof createEmitter<VWorldEvents>>; pageHost: ReturnType<typeof vi.fn> };
@@ -128,11 +136,13 @@ function mount() {
 	root = window.document.createElement('div');
 	window.document.body.append(root);
 	app = createApp({ render: () => h(VPageHost, {
+		ref: pageHost,
 		ring: state.ring,
 		floor: state.floor,
 		portrait: state.portrait,
 		onRingEntry: (uid: string, patch: Partial<VRingEntry>) => ringEntries.push([uid, patch]),
 		onRoute: (uid: string, path: string) => routes.push([uid, path]),
+		onMoved: (uid: string) => moved.push(uid),
 	}) });
 	app.provide(V_WORLD, world as unknown as VWorld);
 	app.provide(V_ACTIONS, createVActions({ goToPage }));
@@ -154,6 +164,8 @@ beforeEach(() => {
 	goToPage.mockClear();
 	ringEntries.length = 0;
 	routes.length = 0;
+	moved.length = 0;
+	pageHost.value = null;
 });
 afterEach(() => {
 	app?.unmount();
@@ -245,6 +257,38 @@ describe('VPageHost：臨時のページ（Task 28）', () => {
 	});
 });
 
+describe('VPageHost：板の戻るの口と、板の中で進んだ知らせ（Task 28b。use-v-history が使う）', () => {
+	test('描いた臨時のページ・アプリの板の口を uid で引ける（navOf）。タイムライン・お気に入り・まだ描いていない板・輪から外れた板は null', async () => {
+		mount();
+		await near('tmp-1');
+		await near('cal');
+		await near('tl-1');
+		await near('fav');
+		const temp = pageHost.value?.navOf('tmp-1');
+		expect(temp?.canGoBack()).toBe(true);
+		temp?.goBack();
+		expect(pageOf('tmp-1')?.backs).toBe(1);
+		pageHost.value?.navOf('cal')?.goBack();
+		expect(pageOf('cal')?.backs).toBe(1);
+		expect(pageHost.value?.navOf('tl-1')).toBeNull();
+		expect(pageHost.value?.navOf('fav')).toBeNull();
+		expect(pageHost.value?.navOf('hatady')).toBeNull();
+		state.ring = RING.filter(x => x.uid !== 'cal');
+		await nextTick();
+		expect(pageHost.value?.navOf('cal')).toBeNull();
+		expect(pageHost.value?.navOf('tmp-1')).not.toBeNull();
+	});
+
+	test('板の中で進んだ（moved）ら、その板の uid を付けて外へ出す', async () => {
+		mount();
+		await near('tmp-1');
+		await near('cal');
+		pageOf('tmp-1')?.emit('moved');
+		pageOf('cal')?.emit('moved');
+		expect(moved).toEqual(['tmp-1', 'cal']);
+	});
+});
+
 describe('VPageHost：お気に入りのページ（Task 27）', () => {
 	const favPage = () => live().find(p => p.el().classList.contains('favorites-page-stub'));
 
@@ -312,11 +356,11 @@ describe('VPageHost：止まった板と離れた板', () => {
 		mount();
 		await near('cal');
 		await near('hatady');
-		expect(pageOf('cal')!.el().inert).toBe(true);
+		expect(pageOf('cal')?.el().inert).toBe(true);
 		world.events.emit('pageSettled', { uid: 'cal' });
 		await nextTick();
-		expect(pageOf('cal')!.props.active).toBe(true);
-		expect(pageOf('cal')!.el().inert).toBe(false);
+		expect(pageOf('cal')?.props.active).toBe(true);
+		expect(pageOf('cal')?.el().inert).toBe(false);
 		expect(pageOf('hatady')!.props.active).toBe(false);
 		expect(pageOf('hatady')!.el().inert).toBe(true);
 	});

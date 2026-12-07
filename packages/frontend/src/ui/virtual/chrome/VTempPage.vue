@@ -12,6 +12,9 @@ SPDX-License-Identifier: AGPL-3.0-only
     VActions.openRoute でその板を開く（VAppPane と同じ）。このページの道筋はそのままで、route も出さない。置き換え（replace）は回さない。
   - 中に本物の HataGoes の外枠（pages/hatagoes.vue。設定・Apps など）が描かれても、利用者のテーマや最初のテーマ選択を出さず、
     暗いガラスに合わせた夜の見た目で描く（hataLookOverrideKey。VAppPane がペインに night と「選び済み」を渡すのと同じ値）。
+  - 戻るの口（defineExpose の canGoBack・goBack。use-v-history.ts の VBoardNav）：MkPageWindow の _history_ と同じく、中の道筋の履歴を持つ。
+    push で積み（moved を route より先に出す）、replace で最後を差し替える。goBack は 1 つ下ろして、1 つ前の道筋へ置き換える（route は出るが、積まない）。
+    板の住所へ回したリンク（中で移らない）は積まない。
   - 閉じる口（DI.pageWindowClose。中の画面の「閉じる」）は、景色の closeTemp でこのページを閉じる（右上の × と同じ）。
   - 中の画面の題（definePage）は、窓の題にせず、板の名前にする（ringEntry の name。輪の項目を替えるのは virtual.vue）。
   - 頭の題を省く・頭を細くする合図（shouldOmitHeaderTitle・shouldHeaderThin）は渡さない。窓の頭がないので、題は中の画面が自分で出す。
@@ -50,6 +53,8 @@ const props = defineProps<{
 const emit = defineEmits<{
 	/** 中で道筋が移った（住所の形。始めの道筋も出す） */
 	route: [path: string];
+	/** 中で 1 つ進んだ（push。戻るで戻れる所が 1 つ増えた） */
+	moved: [];
 	/** 中の画面の題が来た（板の名前にする） */
 	ringEntry: [patch: Partial<VRingEntry>];
 }>();
@@ -84,8 +89,18 @@ const searchMarkerOf = (path: string): string | null => path.split('#')[1] ?? nu
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss
 const searchMarkerId = ref<string | null>(searchMarkerOf(props.path));
 
-tempRouter.addListener('push', ctx => emit('route', hatagoesAddress(ctx.fullPath)));
-tempRouter.addListener('replace', ctx => emit('route', hatagoesAddress(ctx.fullPath)));
+/** 中の道筋の履歴（MkPageWindow の _history_ と同じ形。ルーターの中の道筋） */
+const trail: string[] = [tempRouter.getCurrentFullPath()];
+tempRouter.addListener('push', ctx => {
+	trail.push(ctx.fullPath);
+	// 先に積ませてから住所を移す（積んだ前の項目に、移る前の住所が残る）
+	emit('moved');
+	emit('route', hatagoesAddress(ctx.fullPath));
+});
+tempRouter.addListener('replace', ctx => {
+	trail.splice(-1, 1, ctx.fullPath);
+	emit('route', hatagoesAddress(ctx.fullPath));
+});
 tempRouter.addListener('change', ctx => { searchMarkerId.value = searchMarkerOf(ctx.fullPath); });
 tempRouter.init();
 
@@ -106,6 +121,17 @@ provideMetadataReceiver(getter => {
 	emit('ringEntry', { name: info.title });
 });
 provideReactiveMetadata(pageMetadata);
+
+defineExpose({
+	/** 始めの道筋から動いているか */
+	canGoBack: (): boolean => trail.length > 1,
+	/** 1 つ前の道筋へ戻る（置き換え。積まない） */
+	goBack(): void {
+		if (trail.length < 2) return;
+		trail.pop();
+		replaceTempByPath(trail[trail.length - 1]);
+	},
+});
 </script>
 
 <style lang="scss" module>

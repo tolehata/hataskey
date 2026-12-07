@@ -11,6 +11,7 @@ HatagoesPane に渡す値と知らせの受け方（外枠の受け持ち・板�
 見た目はいつも夜（Night）と暗い既定のテーマで、ガラスの層をかける（VDarkGlass。Review Focus 2）。並びは板の縦横で PC とスマホを行き来する（Review Focus 4）。
 Hatady・HataFeed の板だけ、上の端に外枠の置き場の帯（VAppBand）を置き、帯と中身を合わせて板の大きさにする。
 ホームの板だけが、本物のホームの並び（homeV4）を読んで渡し、並べ替えを本物の保存へ渡す。
+戻るの口（canGoBack・goBack。use-v-history.ts の VBoardNav）と、中で進んだ知らせ（moved）は VAppPane のものを渡す。通知の板は戻れない。
 -->
 
 <template>
@@ -18,6 +19,7 @@ Hatady・HataFeed の板だけ、上の端に外枠の置き場の帯（VAppBand
 	<VAppBand v-if="bandApp" ref="band" :app="bandApp" :wide="!portrait"/>
 	<div v-if="pane" :class="c('pane-body')">
 		<VAppPane
+			ref="appPane"
 			:target="pane"
 			:active="active"
 			:wide="!portrait"
@@ -25,6 +27,7 @@ Hatady・HataFeed の板だけ、上の端に外枠の置き場の帯（VAppBand
 			:saveHomeLayout="prefs ? saveHomeLayout : undefined"
 			:hosts="band?.hosts"
 			@exit="emit('exit')"
+			@moved="emit('moved')"
 		/>
 	</div>
 	<div v-else-if="kind === 'notifications'" :class="c('pane-body', '_pageContainer')">
@@ -62,6 +65,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	/** 中の画面が閉じた（HatagoesPane の exit）。焚き火へ戻るのは VPageHost */
 	exit: [];
+	/** 板の中で 1 つ進んだ（VAppPane の moved） */
+	moved: [];
 }>();
 
 const css = useCssModule();
@@ -79,6 +84,16 @@ provideMetadataReceiver(() => {});
 const pane = computed(() => paneTarget(props.kind));
 const bandApp = computed(() => (pane.value?.app === 'hatady' || pane.value?.app === 'hatafeed' ? pane.value.app : null));
 const band = useTemplateRef<InstanceType<typeof VAppBand>>('band');
+const appPane = useTemplateRef<InstanceType<typeof VAppPane>>('appPane');
+
+defineExpose({
+	/** 最初の道筋から動いているか（ペインのない通知の板は戻れない） */
+	canGoBack: (): boolean => appPane.value?.canGoBack() ?? false,
+	/** 板の中で 1 つ前の道筋へ戻る */
+	goBack(): void {
+		appPane.value?.goBack();
+	},
+});
 
 // ホームの並び（外枠の HataGoes の設定の homeV4）。ホームの板だけが読み、並べ替えを保存する。
 // 板の種類は uid ごとに決まっていて変わらない（VPageHost は uid で描き分ける）ので、作るときに 1 度だけ見る
