@@ -19839,6 +19839,150 @@ export interface Locale extends ILocale {
                  */
                 "loading": string;
             };
+            "ringEd": {
+                /**
+                 * ページを並べる
+                 */
+                "title": string;
+                /**
+                 * やめる
+                 */
+                "cancel": string;
+                /**
+                 * 決める
+                 */
+                "ok": string;
+                /**
+                 * いつも最初
+                 */
+                "fixed": string;
+                /**
+                 * {name}を前へ
+                 */
+                "up": ParameterizedString<"name">;
+                /**
+                 * {name}を後ろへ
+                 */
+                "down": ParameterizedString<"name">;
+                /**
+                 * {name}を隠す
+                 */
+                "hide": ParameterizedString<"name">;
+                /**
+                 * {name}を足す
+                 */
+                "add": ParameterizedString<"name">;
+                "why": {
+                    /**
+                     * 隠したページ
+                     */
+                    "hidden": string;
+                    /**
+                     * もう 1 枚
+                     */
+                    "more": string;
+                    /**
+                     * 新しい
+                     */
+                    "new": string;
+                };
+                /**
+                 * {max} 枚まで並べられます
+                 */
+                "fullTray": ParameterizedString<"max">;
+                /**
+                 * 足せるページはありません
+                 */
+                "noneTray": string;
+                /**
+                 * {max} 枚まで
+                 */
+                "max": ParameterizedString<"max">;
+                /**
+                 * 足せるページ
+                 */
+                "addable": string;
+                /**
+                 * 輪に出ているページ
+                 */
+                "shown": string;
+                /**
+                 * 最後のページは、{name}の左どなりに並びます
+                 */
+                "note": ParameterizedString<"name">;
+                /**
+                 * Tips
+                 */
+                "tipTitle": string;
+                /**
+                 * ページの点を長く押しても、この画面を開けます
+                 */
+                "tip": string;
+            };
+            "kinds": {
+                /**
+                 * 焚き火
+                 */
+                "fire": string;
+                /**
+                 * 書斎
+                 */
+                "study": string;
+                /**
+                 * お気に入り
+                 */
+                "favorites": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * カレンダー
+                 */
+                "cal": string;
+                /**
+                 * ToDo
+                 */
+                "todo": string;
+                /**
+                 * きもち
+                 */
+                "mood": string;
+                /**
+                 * ごはん
+                 */
+                "meal": string;
+                /**
+                 * おはな
+                 */
+                "flowers": string;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * Hatady
+                 */
+                "hatady": string;
+                /**
+                 * HataFeed
+                 */
+                "hatafeed": string;
+                /**
+                 * 通知
+                 */
+                "notifications": string;
+            };
+            "pageName": {
+                /**
+                 * {name}（{tl}）
+                 */
+                "timeline": ParameterizedString<"name" | "tl">;
+                /**
+                 * {name} {n}
+                 */
+                "numbered": ParameterizedString<"name" | "n">;
+            };
         };
         "_hatady": {
             "_media": {
