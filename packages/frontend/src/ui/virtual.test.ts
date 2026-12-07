@@ -567,6 +567,25 @@ describe('火から立ちのぼる投稿（createCapsuleFeed と景色のつな�
 		expect(world.emitCapsule.mock.calls).toEqual([[{ id: 'a', text: 'おはよう', mine: false, greeting: 'morning' }]]);
 	});
 
+	test('渡した投稿はカプセルの控えに入る：景色が出したカプセルは #v-capsules の中の札になり、本体を押すと読み直さずにその投稿のカードを開く', async () => {
+		const world = mount();
+		const ch = timelineChannel();
+		deliver(ch, {
+			id: 'a', createdAt: new Date().toISOString(), userId: 'u1', user: user('u1', { name: 'Alice' }), text: 'おはよう', visibility: 'public', localOnly: false,
+			reactions: {}, reactionEmojis: {}, myReaction: null, repliesCount: 0, renoteCount: 0, files: [], renote: null,
+		});
+		expect(world.emitCapsule).toHaveBeenCalledOnce();
+		world.events.emit('capsulesChanged', { capsules: [{ id: 'a', text: 'おはよう', mine: false }], openId: null });
+		await nextTick();
+		const cap = host.querySelector<HTMLElement>('#v-capsules > .cap[data-capsule-id="a"]')!;
+		expect(cap).not.toBeNull();
+		expect(cap.querySelector('button.cap-main[data-capsule-main]')!.getAttribute('aria-label')).toBe('Alice：おはよう');
+		world.events.emit('capsuleTap', { noteId: 'a' });
+		await vi.waitFor(() => expect(host.querySelector('#v-cards .note-card.mk')).not.toBeNull());
+		expect(host.querySelector('#v-cards .mk-text')!.textContent).toBe('おはよう');
+		expect(mocks.api).not.toHaveBeenCalledWith('notes/show', expect.anything());
+	});
+
 	test('画面を閉じたら、タイムラインのチャンネルを閉じる', () => {
 		const world = mount();
 		const ch = timelineChannel();
@@ -1571,6 +1590,19 @@ describe('下の入力バー（VInputBar と投稿欄のつなぎ）', () => {
 		expect(world.emitCapsule).toHaveBeenCalledExactlyOnceWith({ id: 'n1', text: 'こんばんは', mine: true, greeting: null });
 		await nextTick();
 		expect(host.querySelector('#v-toast .toast')!.textContent).toBe('ノートしました');
+	});
+
+	test('送った自分の投稿もカプセルの控えに入る：景色が出した自分のカプセルは .own の札で、名前は「あなた」', async () => {
+		const world = mount();
+		postForm().emit('posted', note('n1', { text: 'こんばんは' }));
+		await nextTick();
+		world.events.emit('capsulesChanged', { capsules: [{ id: 'n1', text: 'こんばんは', mine: true }], openId: null });
+		await nextTick();
+		const cap = host.querySelector<HTMLElement>('#v-capsules > .cap.own[data-capsule-id="n1"]')!;
+		expect(cap).not.toBeNull();
+		expect(cap.getAttribute('aria-label')).toBe('あなた：こんばんは');
+		// 控えに本物の投稿があるので、マウスで乗せれば広げられる札になる
+		expect(cap.querySelector('.cap-main')!.getAttribute('aria-expanded')).toBe('false');
 	});
 
 	test('返信を送ると、知らせは UI V の「{name} さんに返信しました」の 1 つだけ（本物の投稿欄の標準の知らせは止める）。カプセルは上げない', async () => {

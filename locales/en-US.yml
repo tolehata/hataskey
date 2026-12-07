@@ -5077,6 +5077,21 @@ _hata:
       readFailed: "Couldn't mark it as read"
       loadFailed: "Couldn't load the announcements"
       empty: "No announcements"
+    capsules:
+      you: "You"
+      label: "{name}: {text}"
+      cwLabel: "Content warning: {cw}"
+      openCard: "Open as a card"
+      showBody: "Show content"
+      hide: "Hide"
+      image: "Image"
+      sensitiveImage: "Sensitive image"
+      reactions: "Reactions"
+      reactWith: "React with {emoji}"
+      reactionMine: "{emoji} {n} (yours)"
+      reply: "Reply"
+      reacted: "Reacted with {emoji}"
+      unreacted: "Removed {was}"
   _hatady:
     _media:
       collection: "Collection"

@@ -5228,6 +5228,21 @@ _hata:
       readFailed: "既読にできませんでした"
       loadFailed: "お知らせを読み込めませんでした"
       empty: "お知らせはありません"
+    capsules:
+      you: "あなた"
+      label: "{name}：{text}"
+      cwLabel: "注意書き：{cw}"
+      openCard: "カードで開く"
+      showBody: "本文を見る"
+      hide: "隠す"
+      image: "画像"
+      sensitiveImage: "閲覧注意の画像"
+      reactions: "リアクション"
+      reactWith: "{emoji} でリアクション"
+      reactionMine: "{emoji} {n}（付けています）"
+      reply: "返信"
+      reacted: "{emoji} を付けました"
+      unreacted: "{was} を外しました"
   _hatady:
     _media:
       collection: "コレクション"

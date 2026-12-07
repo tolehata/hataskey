@@ -25,7 +25,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		@closing="annFlow.closing(annCurrent.serial)"
 		@done="annFlow.done(annCurrent.serial)"
 	/>
-	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
+	<!-- 火から立ちのぼる投稿のカプセル（景色の capsuleLayer。札と広げたカードは VCapsules が描き、位置は景色が書く） -->
+	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"><VCapsules :notes="capsuleNotes" :calm="reduceMotion"/></div>
 	<!-- 人の層：下の入力バー（中身は本物の投稿欄。#v-people は VInputBar が持つ。モックの #people）。上の段はお知らせの帯 -->
 	<VInputBar v-if="$i" ref="inputBar" :draftHeld="composer.floatingHolds" :annWanted="annWanted" @posted="composer.onPosted">
 		<template #ann><VAnnouncementBanner :items="annBanners" @open="annFlow.open"/></template>
@@ -130,6 +131,7 @@ import { fetchOnlineUsers, useOnlineCount } from './virtual/data/online.js';
 import { loadAvatarImage } from './virtual/data/avatar.js';
 import { loadMascotArt } from './virtual/data/mascot.js';
 import { createCapsuleFeed } from './virtual/data/capsule-feed.js';
+import { createCapsuleNotes } from './virtual/data/capsule-notes.js';
 import { useComposer } from './virtual/data/composer.js';
 import { Throttle } from './virtual/logic/presence.js';
 import { dotOrder, ringAnchor } from './virtual/logic/page-ring.js';
@@ -162,6 +164,7 @@ import VPostForm from './virtual/chrome/VPostForm.vue';
 import VAnnouncementBanner from './virtual/chrome/VAnnouncementBanner.vue';
 import VAnnouncementDialog from './virtual/chrome/VAnnouncementDialog.vue';
 import VAnnouncementSheet from './virtual/chrome/VAnnouncementSheet.vue';
+import VCapsules from './virtual/chrome/VCapsules.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -288,8 +291,13 @@ if (presence) {
 const capsuleTimeline = ref<VCapsuleTimeline>(boot.prefs.capsuleTimeline);
 /** タイムラインのページを開いている間は true（出さない）。開け閉めとの結びつけは Task 24 */
 const capsulesPaused = ref(false);
+/** カプセルの本物の投稿の控え（広げたカード・カードで開くが使う）。渡す投稿と、送った自分の投稿（下の composer）を入れる */
+const capsuleNotes = createCapsuleNotes();
 const capsuleFeed = $i
-	? createCapsuleFeed({ stream: useStream(), timeline: capsuleTimeline, me: $i, paused: capsulesPaused, muted: isMutedUser, onCapsule: n => world.emitCapsule(n) })
+	? createCapsuleFeed({ stream: useStream(), timeline: capsuleTimeline, me: $i, paused: capsulesPaused, muted: isMutedUser, onCapsule: (n, note) => {
+		capsuleNotes.put(note);
+		world.emitCapsule(n);
+	} })
 	: null;
 watch(capsuleTimeline, id => world.setCapsuleTimeline(id));
 
@@ -415,7 +423,7 @@ const inputBar = useTemplateRef<InstanceType<typeof VInputBar>>('inputBar');
 /** 入力バーに出している上の段（お知らせの帯）の高さ。人の一覧の下の端をその分だけ上げる */
 const annBarHeight = computed(() => inputBar.value?.annHeight ?? 0);
 const postForm = useTemplateRef<InstanceType<typeof VPostForm>>('postForm');
-const composer = useComposer({ world, actions, floor, meId: $i?.id ?? null, inputBar: () => inputBar.value, floatingForm: () => postForm.value });
+const composer = useComposer({ world, actions, floor, meId: $i?.id ?? null, inputBar: () => inputBar.value, floatingForm: () => postForm.value, capsuleNotes });
 /** 焚き火のページ以外へ向かっているか（輪の 0 番が焚き火・書斎。焚き火へ戻るを伸ばす） */
 const away = ref(false);
 world.events.on('pageChanged', p => { away.value = p.targetIndex !== 0; });

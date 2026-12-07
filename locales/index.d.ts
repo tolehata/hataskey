@@ -19639,6 +19639,64 @@ export interface Locale extends ILocale {
                  */
                 "empty": string;
             };
+            "capsules": {
+                /**
+                 * あなた
+                 */
+                "you": string;
+                /**
+                 * {name}：{text}
+                 */
+                "label": ParameterizedString<"name" | "text">;
+                /**
+                 * 注意書き：{cw}
+                 */
+                "cwLabel": ParameterizedString<"cw">;
+                /**
+                 * カードで開く
+                 */
+                "openCard": string;
+                /**
+                 * 本文を見る
+                 */
+                "showBody": string;
+                /**
+                 * 隠す
+                 */
+                "hide": string;
+                /**
+                 * 画像
+                 */
+                "image": string;
+                /**
+                 * 閲覧注意の画像
+                 */
+                "sensitiveImage": string;
+                /**
+                 * リアクション
+                 */
+                "reactions": string;
+                /**
+                 * {emoji} でリアクション
+                 */
+                "reactWith": ParameterizedString<"emoji">;
+                /**
+                 * {emoji} {n}（付けています）
+                 */
+                "reactionMine": ParameterizedString<"emoji" | "n">;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * {emoji} を付けました
+                 */
+                "reacted": ParameterizedString<"emoji">;
+                /**
+                 * {was} を外しました
+                 */
+                "unreacted": ParameterizedString<"was">;
+            };
         };
         "_hatady": {
             "_media": {
