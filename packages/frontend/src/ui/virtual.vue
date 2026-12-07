@@ -37,6 +37,10 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		@floor="onFloorTag"
 		@toast="onToast"
 	>
+		<!-- 右上の島に浮かぶ通知（2F とメニューで切っている間は浮かべない）。「ほか N 件」は鐘と同じく一覧を開く -->
+		<template #float>
+			<VNotifyIsland v-if="notifyFeed" :incoming="notifyFeed.incoming" :floating="prefs.floating && floor !== 2" @pick="onNotifyPick" @more="onBell"/>
+		</template>
 		<!-- 左上の島（ガラス・縁・胴）と、カプセルの人の所（札のあと）。一覧は島の胴に描く -->
 		<template #left><VLeftIsland :calm="reduceMotion"/></template>
 		<template #people>
@@ -119,8 +123,10 @@ import VPeople from './virtual/chrome/VPeople.vue';
 import VSideMenu from './virtual/chrome/VSideMenu.vue';
 import VElevatorPanel from './virtual/chrome/VElevatorPanel.vue';
 import VMenu from './virtual/chrome/VMenu.vue';
+import VNotifyIsland from './virtual/chrome/VNotifyIsland.vue';
 import VToastLayer from './virtual/chrome/VToastLayer.vue';
 import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
+import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
 import type { PageMetadata } from '@/page.js';
@@ -309,13 +315,32 @@ world.events.on('pageSwiped', endSwipeTip);
 
 // ── 右上のカプセルと島・左上のカプセルの殻（設計 6.4。モック main.js の chrome・notifications のつなぎ） ──
 // 殻（VChrome）は形と開け閉めだけを持ち、押したことを知らせる。ここは本物の値（未読・音・階・お知らせ）を渡し、知らせを景色へつなぐ。
-// 通知（useNotifyFeed）とお知らせ（useAnnouncements）はここで 1 つずつ作る。浮かぶ通知と一覧の板（Task 20）、
+// 通知（useNotifyFeed）とお知らせ（useAnnouncements）はここで 1 つずつ作る。浮かぶ通知（VNotifyIsland。#float の口）と一覧の板（Task 20b）、
 // お知らせの板（Task 21）は、ここで作った物を受け取って使う（つなぎを二重にしない。作ると標準の通知トーストは止まる）。
+// 浮かべるのはメニューの「通知を空間に浮かべる」が入っていて 1F にいる間（モック main.js の setFloating(prefs.floating && !up)）。
 const notifyFeed = $i ? useNotifyFeed() : null;
 const announcements = $i ? useAnnouncements() : null;
 const bellUnread = computed(() => notifyFeed?.unread.value ?? 0);
 /** お知らせを全部読んだか（R25：読んだら、鐘の左に「お知らせ」を出す） */
 const announcementsRead = computed(() => (announcements?.unread.value.length ?? 0) === 0);
+
+/**
+ * 押した通知の先へ（浮かぶ札・鐘の一覧の行。行き先は useNotifyFeed の target）。投稿は投稿のカード、人は人のカード、
+ * Hatask は輪にあるそのページへ回り、なければ本物の Hatask の画面（通知の Hatask の道筋か /hatask）。ほかは本物の画面
+ */
+function onNotifyPick(n: Misskey.entities.Notification) {
+	if (!notifyFeed) return;
+	const t = notifyFeed.target(n);
+	if (t.kind === 'note') actions.openNote(t.noteId);
+	else if (t.kind === 'user') actions.openProfile(t.userId);
+	else if (t.kind === 'route') actions.openRoute(t.path);
+	else {
+		const entry = ring.value.find(page => page.kind === t.pageKind);
+		const link = (n as { link?: string | null }).link;
+		if (entry) actions.goToPage(entry.uid);
+		else actions.openRoute(link != null && /^\/hatask(?:[/?#]|$)/.test(link) ? link : '/hatask');
+	}
+}
 
 /** 端末に覚えたメニューの選択。変えたら vStorage に書く */
 const prefs = reactive(boot.prefs) as VPrefs;
@@ -399,7 +424,7 @@ function onMenuQualityItem(key: keyof VQualityValues, value: number | boolean) {
 }
 
 // 押したことの受け手。中身はそれぞれの課題がここに入れる（いまは何もしない）
-/** 鐘：通知の一覧の板を開く（Task 20） */
+/** 鐘（と浮かぶ通知の「ほか N 件」）：通知の一覧の板を開く（Task 20b） */
 function onBell() {}
 
 /** ⋯：設定の板を開け閉めする（中身は VMenu） */

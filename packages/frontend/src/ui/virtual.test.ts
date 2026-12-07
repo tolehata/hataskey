@@ -1643,3 +1643,102 @@ describe('⋯ の設定の板（VMenu と、保存・景色・人の集まりの
 		expect(menuBtn().getAttribute('aria-expanded')).toBe('false');
 	});
 });
+
+describe('浮かぶ通知（VNotifyIsland と useNotifyFeed・VActions のつなぎ）', () => {
+	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const cards = () => [...chrome().querySelectorAll<HTMLButtonElement>('.notify-float > button.nf-card')].filter(c => !c.classList.contains('leave'));
+	const sender = { id: 'u1', username: 'akari', name: 'あかり', host: null, avatarUrl: null };
+	let seq = 0;
+	const notif = (o: Record<string, unknown>) => ({ id: `nf-${++seq}`, createdAt: '2026-12-07T00:00:00.000Z', ...o }) as unknown as Misskey.entities.Notification;
+	const mention = () => notif({ type: 'mention', user: sender, userId: 'u1', note: { id: 'note-1', text: '今夜の焚き火、何時から？', user: sender, userId: 'u1', visibility: 'public' } });
+
+	/** main チャンネルに通知が届く（本物のストリームと同じく、main を開いたどのつなぎにも届く） */
+	async function arrive(n: Misskey.entities.Notification) {
+		for (const main of stream.channels.filter(c => c.channel === 'main')) (main as unknown as EventEmitter).emit('notification', n);
+		await nextTick();
+		return n;
+	}
+
+	test('main チャンネルに届いた通知が右上の島に浮かぶ（題と本文は本物の通知の字）', async () => {
+		mount();
+		await arrive(mention());
+		const [card] = cards();
+		expect(card.querySelector('.nf-title')!.textContent).toBe('あかりからのメンション');
+		expect(card.querySelector('.nf-body')!.textContent).toBe('今夜の焚き火、何時から？');
+	});
+
+	test('2F では浮かべない。鐘の数は本物の未読の数のまま', async () => {
+		mocks.me = { ...ME, unreadNotificationsCount: 2 };
+		const world = mount();
+		world.events.emit('floorArrived', { floor: 2, quiet: true });
+		await nextTick();
+		await arrive(mention());
+		expect(cards()).toHaveLength(0);
+		expect(chrome().querySelector<HTMLElement>('button.bell .bell-badge')!.textContent).toBe('2');
+		world.events.emit('floorArrived', { floor: 1, quiet: true });
+		await nextTick();
+		await arrive(mention());
+		expect(cards()).toHaveLength(1);
+	});
+
+	test('⋯ の「通知を空間に浮かべる」を切っている間は浮かべない', async () => {
+		mount();
+		chrome().querySelector<HTMLButtonElement>('button.menu-btn')!.click();
+		await nextTick();
+		await nextTick();
+		// 板（メニュー）が開いている間も浮かべない
+		await arrive(mention());
+		expect(cards()).toHaveLength(0);
+		const toggle = chrome().querySelector<HTMLInputElement>('.ns-rows [data-key="通知を空間に浮かべる"]')!;
+		toggle.checked = false;
+		toggle.dispatchEvent(new Event('change', { bubbles: true }));
+		chrome().querySelector<HTMLButtonElement>('button.menu-btn')!.click();
+		await nextTick();
+		await nextTick();
+		await arrive(mention());
+		expect(cards()).toHaveLength(0);
+		chrome().querySelector<HTMLButtonElement>('button.menu-btn')!.click();
+		await nextTick();
+		await nextTick();
+		const again = chrome().querySelector<HTMLInputElement>('.ns-rows [data-key="通知を空間に浮かべる"]')!;
+		again.checked = true;
+		again.dispatchEvent(new Event('change', { bubbles: true }));
+		chrome().querySelector<HTMLButtonElement>('button.menu-btn')!.click();
+		await nextTick();
+		await nextTick();
+		await arrive(mention());
+		expect(cards()).toHaveLength(1);
+	});
+
+	test('札を押すと、その通知の target に応じた VActions を呼び、札が消える', async () => {
+		const world = mount();
+		const openNote = vi.fn();
+		const openProfile = vi.fn();
+		const openRoute = vi.fn();
+		registerActions(mocks.injected!.actions as VActions, { openNote, openProfile, openRoute });
+		world.events.emit('ringChanged', { floor: 1, ring: [{ uid: 'fire', kind: 'fire' }, { uid: 'todo', kind: 'todo' }], index: 0 });
+		const press = async (n: Misskey.entities.Notification) => {
+			await arrive(n);
+			const card = cards().at(-1)!;
+			card.click();
+			await nextTick();
+			expect(card.classList.contains('leave')).toBe(true);
+		};
+		// 投稿の通知 → 投稿のカード
+		await press(mention());
+		expect(openNote).toHaveBeenLastCalledWith('note-1');
+		// フォロー → 人のカード
+		await press(notif({ type: 'follow', user: sender, userId: 'u1' }));
+		expect(openProfile).toHaveBeenLastCalledWith('u1');
+		// Hatask（輪にある）→ 輪のそのページへ回る
+		await press(notif({ type: 'app', header: 'Hatask', body: '期限です', icon: null, link: '/hatask?notice=todo' }));
+		expect(world.goToPage).toHaveBeenLastCalledWith('todo');
+		// Hatask（輪にない）→ 本物の Hatask の画面
+		await press(notif({ type: 'app', header: 'Hatask', body: '予定です', icon: null, link: '/hatask?notice=calendar' }));
+		expect(openRoute).toHaveBeenLastCalledWith('/hatask?notice=calendar');
+		// ほか → 本物の画面の道筋
+		await press(notif({ type: 'achievementEarned', achievement: 'notes1' }));
+		expect(openRoute).toHaveBeenLastCalledWith('/my/achievements');
+		expect(cards()).toHaveLength(0);
+	});
+});

@@ -4991,6 +4991,8 @@ _hata:
       realtime: "Realtime"
       note: "Note"
       account: "Account ({handle})"
+    notify:
+      more: "{n} more"
   _hatady:
     _media:
       collection: "Collection"

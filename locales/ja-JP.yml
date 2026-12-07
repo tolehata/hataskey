@@ -5142,6 +5142,8 @@ _hata:
       realtime: "リアルタイム"
       note: "ノート"
       account: "アカウント（{handle}）"
+    notify:
+      more: "ほか {n} 件"
   _hatady:
     _media:
       collection: "コレクション"

@@ -19313,6 +19313,12 @@ export interface Locale extends ILocale {
                  */
                 "account": ParameterizedString<"handle">;
             };
+            "notify": {
+                /**
+                 * ほか {n} 件
+                 */
+                "more": ParameterizedString<"n">;
+            };
         };
         "_hatady": {
             "_media": {
