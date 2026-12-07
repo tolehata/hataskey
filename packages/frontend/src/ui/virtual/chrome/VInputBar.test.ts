@@ -17,7 +17,7 @@ import type { VEmitter, VFrame, VWorldEvents } from '../world-types.js';
 import { globalEvents } from '@/events.js';
 
 type Note = Misskey.entities.Note;
-type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; autofocus: boolean; confirmLocalOnly?: () => Promise<unknown>; suppressPostedToast: boolean };
+type FormProps = { reply: Note | null; renote: Note | null; fixed: boolean; autofocus: boolean; confirmLocalOnly?: () => Promise<unknown>; suppressPostedToast: boolean; restoreDraft: boolean };
 /** posted には、本物と同じく作った投稿を載せられる（下書きの保存などでは載らない） */
 type FormEntry = {
 	props: FormProps;
@@ -37,7 +37,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 	return {
 		default: defineComponent({
 			name: 'MkPostForm',
-			props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: { type: Boolean, default: true }, confirmLocalOnly: { type: Function, default: undefined }, suppressPostedToast: Boolean },
+			props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: { type: Boolean, default: true }, confirmLocalOnly: { type: Function, default: undefined }, suppressPostedToast: Boolean, restoreDraft: { type: Boolean, default: true } },
 			emits: ['posted', 'esc', 'cancel'],
 			setup(props, { emit, expose }) {
 				const posting = r(false);
@@ -98,6 +98,9 @@ const HEIGHTS = { pane: { collapsed: 48, expanded: 260 }, ann: 58 };
 let offsetSpy: PropertyDescriptor | undefined;
 
 const state = reactive({ annWanted: false, annContent: true });
+/** ほかのページの浮かぶ投稿欄が出している下書きの相手（draftHeld の答え） */
+const held = new Set<string>();
+const keyOf = (t: { reply?: Note | null; renote?: Note | null }) => (t.renote ? `renote:${t.renote.id}` : t.reply ? `reply:${t.reply.id}` : 'note');
 const bar = ref<InstanceType<typeof VInputBar> | null>(null);
 const posted: Array<{ note: Note | null; reply: Note | null }> = [];
 let app: App | undefined;
@@ -115,7 +118,7 @@ function mount(o: { ann?: boolean } = {}) {
 	window.document.body.append(outside);
 	world = { events: createEmitter<VWorldEvents>() };
 	app = createApp({
-		render: () => h(VInputBar, { ref: bar, annWanted: state.annWanted, onPosted: (p: { note: Note | null; reply: Note | null }) => posted.push(p) },
+		render: () => h(VInputBar, { ref: bar, annWanted: state.annWanted, draftHeld: (t: { reply?: Note | null; renote?: Note | null }) => held.has(keyOf(t)), onPosted: (p: { note: Note | null; reply: Note | null }) => posted.push(p) },
 			o.ann ? { ann: () => (state.annContent ? h('button', { type: 'button', class: 'la-strip' }, 'お知らせ') : null) } : undefined),
 	});
 	app.provide(V_WORLD, world as never);
@@ -159,6 +162,7 @@ beforeEach(() => {
 	form.entries.length = 0;
 	form.submits = 0;
 	posted.length = 0;
+	held.clear();
 });
 afterEach(() => {
 	app?.unmount();
@@ -663,6 +667,51 @@ describe('本物の下書きの読み直し（ほかのページの浮かぶ投�
 		await flush();
 		expect(sending.alive).toBe(false);
 		expect(current()).not.toBe(sending);
+	});
+
+	test('浮かぶ投稿欄が同じ相手の下書きを出している間（draftHeld）は、作り直しても下書きを戻さない。外れて読み直すときは戻す', async () => {
+		mount();
+		await settle();
+		expect(current().props.restoreDraft).toBe(true);
+		// 浮かぶ投稿欄が開いた（または送っている途中で見えないまま残っている）：入力バーの古い写しを捨てる
+		held.add('note');
+		bar.value!.reloadDraft({});
+		await flush();
+		expect(current().props.restoreDraft).toBe(false);
+		// 浮かぶ投稿欄が外れた（送り終えた・閉じた）：本物の下書きを読み直す
+		held.delete('note');
+		bar.value!.reloadDraft({});
+		await flush();
+		expect(current().props.restoreDraft).toBe(true);
+	});
+
+	test('浮かぶ投稿欄が送っている途中の相手に戻るとき（返信を送って、ふつうのノートに戻る）も、その下書きを戻さない', async () => {
+		mount();
+		await settle();
+		held.add('note');
+		const r = makeNote('r1');
+		bar.value!.openNote({ reply: r });
+		await flush();
+		expect(current().props.reply).toBe(r);
+		expect(current().props.restoreDraft).toBe(true);
+		current().emit('posted', makeNote('n1', { replyId: 'r1' }));
+		await flush();
+		expect(current().props.reply).toBeNull();
+		expect(current().props.restoreDraft).toBe(false);
+	});
+
+	test('busyOn は、入力バーの本物の投稿欄がその相手で送っている途中のときだけ true', async () => {
+		mount();
+		await settle();
+		expect(bar.value!.busyOn({})).toBe(false);
+		const sent = current().send(makeNote('n1'), 3);
+		await flush();
+		expect(bar.value!.busyOn({})).toBe(true);
+		expect(bar.value!.busyOn({ reply: makeNote('r1') })).toBe(false);
+		vi.advanceTimersByTime(3000);
+		await flush();
+		await sent;
+		expect(bar.value!.busyOn({})).toBe(false);
 	});
 
 	test('読み直すときは、開いていた連合なしの確認をやめたことにする', async () => {

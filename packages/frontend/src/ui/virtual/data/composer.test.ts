@@ -29,9 +29,11 @@ const toast = vi.fn();
 const openNote = vi.fn();
 const reloadDraft = vi.fn();
 const openFloating = vi.fn();
+const busyOn = vi.fn((_t: { reply?: Note | null; renote?: Note | null }) => false);
+const holds = vi.fn((_t: { reply?: Note | null; renote?: Note | null }) => false);
 const floor = ref<VFloor>(1);
-let bar: { openNote: typeof openNote; reloadDraft: typeof reloadDraft } | null;
-let floating: { open: typeof openFloating } | null;
+let bar: { openNote: typeof openNote; reloadDraft: typeof reloadDraft; busyOn: typeof busyOn } | null;
+let floating: { open: typeof openFloating; holds: typeof holds } | null;
 let composer: ReturnType<typeof useComposer>;
 
 beforeEach(() => {
@@ -41,10 +43,12 @@ beforeEach(() => {
 	openNote.mockReset();
 	reloadDraft.mockReset();
 	openFloating.mockReset();
+	busyOn.mockReset().mockReturnValue(false);
+	holds.mockReset().mockReturnValue(false);
 	registerActions(actions, { toast });
 	floor.value = 1;
-	bar = { openNote, reloadDraft };
-	floating = { open: openFloating };
+	bar = { openNote, reloadDraft, busyOn };
+	floating = { open: openFloating, holds };
 	composer = useComposer({ world: world as never, actions, floor, meId: 'me', inputBar: () => bar, floatingForm: () => floating });
 });
 
@@ -90,14 +94,44 @@ describe('openComposer（焚き火のページとほかのページの振り分�
 		expect(() => actions.openComposer()).not.toThrow();
 		world.events.emit('frame', frameOf(0));
 		expect(() => actions.openComposer()).not.toThrow();
-		bar = { openNote, reloadDraft };
-		floating = { open: openFloating };
+		bar = { openNote, reloadDraft, busyOn };
+		floating = { open: openFloating, holds };
 		composer.dispose();
 		actions.openComposer();
 		world.events.emit('frame', frameOf(1));
 		actions.openComposer();
 		expect(openNote).not.toHaveBeenCalled();
 		expect(openFloating).not.toHaveBeenCalled();
+	});
+});
+
+describe('同じ下書きを 2 つの本物の投稿欄で持つときの守り（送っている途中の字を、もう一方が戻して 2 回送れないように）', () => {
+	test('ほかのページで浮かぶ投稿欄を開いたら、入力バーにも同じ相手を渡して作り直させる（浮かぶ投稿欄が出ている間、入力バーは下書きの古い写しを持たない）', () => {
+		world.events.emit('frame', frameOf(0));
+		const r = makeNote('r1');
+		actions.openComposer({ reply: r });
+		expect(openFloating).toHaveBeenCalledExactlyOnceWith({ reply: r, renote: null });
+		expect(reloadDraft).toHaveBeenCalledExactlyOnceWith({ reply: r, renote: null });
+		// 浮かぶ投稿欄を出してから（holds が true になってから）入力バーに知らせる
+		expect(openFloating.mock.invocationCallOrder[0]).toBeLessThan(reloadDraft.mock.invocationCallOrder[0]);
+		// 焚き火のページで入力バーを広げるときは知らせない
+		world.events.emit('frame', frameOf(1));
+		actions.openComposer();
+		expect(reloadDraft).toHaveBeenCalledOnce();
+	});
+
+	test('floatingHolds は浮かぶ投稿欄の holds、barBusyOn は入力バーの busyOn をそのまま聞く。ないときは false', () => {
+		const r = makeNote('r1');
+		holds.mockReturnValue(true);
+		busyOn.mockReturnValue(true);
+		expect(composer.floatingHolds({ reply: r })).toBe(true);
+		expect(holds).toHaveBeenLastCalledWith({ reply: r });
+		expect(composer.barBusyOn({})).toBe(true);
+		expect(busyOn).toHaveBeenLastCalledWith({});
+		bar = null;
+		floating = null;
+		expect(composer.floatingHolds({})).toBe(false);
+		expect(composer.barBusyOn({})).toBe(false);
 	});
 });
 

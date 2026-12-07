@@ -94,13 +94,17 @@ const makeNote = (id: string, o: Partial<Note> = {}): Note => ({
 	replyId: null, renoteId: null, files: [], reactions: {}, ...o,
 }) as unknown as Note;
 
-type Exposed = { open(o?: { reply?: Note | null; renote?: Note | null }): void; close(): void; isOpen: boolean };
+type Exposed = { open(o?: { reply?: Note | null; renote?: Note | null }): void; close(): void; isOpen: boolean; holds(t: { reply?: Note | null; renote?: Note | null }): boolean };
 const pf = ref<Exposed | null>(null);
 const posted: Array<{ note: Note | null; reply: Note | null }> = [];
 const closed: Array<{ reply: Note | null; renote: Note | null }> = [];
 let app: App | undefined;
 let root: HTMLElement;
 let world: { events: VEmitter<VWorldEvents> };
+
+/** 入力バーの本物の投稿欄が送っている途中の下書きの相手（draftBusyElsewhere の答え） */
+const barBusy = new Set<string>();
+const keyOf = (t: { reply?: Note | null; renote?: Note | null }) => (t.renote ? `renote:${t.renote.id}` : t.reply ? `reply:${t.reply.id}` : 'note');
 
 function mount() {
 	root = window.document.createElement('div');
@@ -109,6 +113,7 @@ function mount() {
 	app = createApp({
 		render: () => h('div', { id: 'v-menus' }, [h(VPostForm, {
 			ref: pf,
+			draftBusyElsewhere: (t: { reply?: Note | null; renote?: Note | null }) => barBusy.has(keyOf(t)),
 			onPosted: (p: { note: Note | null; reply: Note | null }) => posted.push(p),
 			onClosed: (t: { reply: Note | null; renote: Note | null }) => closed.push(t),
 		})]),
@@ -139,6 +144,7 @@ beforeEach(() => {
 	form.entries.length = 0;
 	posted.length = 0;
 	closed.length = 0;
+	barBusy.clear();
 });
 afterEach(() => {
 	app?.unmount();
@@ -483,10 +489,12 @@ describe('書きかけは本物の投稿欄の下書きに残る（本物の MkP
 		return found;
 	};
 	const draftKeyCode = pick(n => ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(ast) === 'draftKey'));
+	// この投稿欄が書いた・戻した下書きの印（送れたあと、ほかの投稿欄があとから書いた下書きは消さない）
+	const stampCode = pick(n => ts.isVariableStatement(n) && n.declarationList.declarations.some(d => d.name.getText(ast) === 'draftStamp'));
 	const saveCode = pick(n => ts.isFunctionDeclaration(n) && n.name?.text === 'saveDraft');
 	const deleteCode = pick(n => ts.isFunctionDeclaration(n) && n.name?.text === 'deleteDraft');
 	const restoreCode = pick(n => ts.isIfStatement(n) && n.expression.getText(ast).startsWith('props.restoreDraft !== false'));
-	const compiled = ts.transpileModule(`${draftKeyCode}\n${saveCode}\n${deleteCode}\noutput = { saveDraft, deleteDraft, restore() {\n${restoreCode}\n} };`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
+	const compiled = ts.transpileModule(`${draftKeyCode}\n${stampCode}\n${saveCode}\n${deleteCode}\noutput = { saveDraft, deleteDraft, restore() {\n${restoreCode}\n} };`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;
 	const FIELDS = ['text', 'useCw', 'cw', 'disableRightClick', 'saveToDraft', 'visibility', 'localOnly', 'files', 'poll', 'event', 'quoteId', 'reactionAcceptance', 'scheduledAt', 'autoRenote', 'scheduledNoteDelete', 'deliveryTargets'];
 	/** 本物の投稿欄の既定の props（withDefaults のうち下書きに関わる分） */
 	const DEFAULTS = { restoreDraft: true, mock: false };
@@ -498,7 +506,7 @@ describe('書きかけは本物の投稿欄の下書きに残る（本物の MkP
 		const refs = Object.fromEntries(FIELDS.map(k => [k, ref<unknown>(null)])) as Record<string, Ref<unknown>>;
 		refs.text.value = '';
 		const context: Record<string, unknown> = {
-			props, computed, $i: { id: 'me' },
+			props, computed, $i: { id: 'me' }, posting: entry.posting,
 			targetChannel: shallowRef(null), replyTargetNote: shallowRef(props.reply), renoteTargetNote: shallowRef(props.renote),
 			miLocalStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => { storage.set(k, v); } },
 			visibleRecipients: { userIds: ref([]), load: () => {} },
@@ -556,11 +564,108 @@ describe('書きかけは本物の投稿欄の下書きに残る（本物の MkP
 		expect(realDraft(current()).text.value).toBe('');
 	});
 
-	test('本物の投稿欄の下書きを止める props（restoreDraft: false・instant・mention・specified・mock・initialText）は渡さない', async () => {
+	test('ふだんは本物の投稿欄の下書きを止める props（restoreDraft: false・instant・mention・specified・mock・initialText）を渡さない', async () => {
 		mount();
 		pf.value!.open({ reply: makeNote('r1') });
 		await flush();
-		for (const key of ['restoreDraft', 'instant', 'mention', 'specified', 'mock', 'initialText', 'channel']) expect(current().attrs).not.toHaveProperty(key);
+		expect(current().attrs.restoreDraft).toBe(true);
+		for (const key of ['instant', 'mention', 'specified', 'mock', 'initialText', 'channel']) expect(current().attrs).not.toHaveProperty(key);
+	});
+
+	describe('送りの待ちで残る投稿欄があるときに開き直す（同じ下書きの相手の、送っている途中の字を戻さない）', () => {
+		/** 本物の投稿欄で書いて送り（数え）、× で閉じる。送っている投稿欄は見えないまま残る */
+		async function sendAndClose(o: { reply?: Note | null } = {}) {
+			pf.value!.open(o);
+			await advance(50);
+			const entry = current();
+			const draft = realDraft(entry);
+			draft.text.value = '送っている字';
+			draft.saveDraft();
+			const n = makeNote('n1', o.reply ? { replyId: o.reply.id } : {});
+			const sent = entry.send(n, 5);
+			await flush();
+			closeBtnOf(live()).click();
+			await advance(260 * 2);
+			expect(entry.alive).toBe(true);
+			return { entry, draft, sent };
+		}
+
+		test('同じ相手で開き直すと、新しい本物の投稿欄は下書きを戻さない（2 回送れない）。新しく書いた字は、前の投稿欄が送れたあとも消えない', async () => {
+			mount();
+			const old = await sendAndClose();
+			expect(pf.value!.holds({})).toBe(true);
+			pf.value!.open();
+			await advance(50);
+			const entry = current();
+			expect(entry).not.toBe(old.entry);
+			expect(entry.attrs.restoreDraft).toBe(false);
+			const next = realDraft(entry);
+			expect(next.text.value).toBe('');
+			next.text.value = '次に書いている字';
+			next.saveDraft();
+			// 前の投稿欄の数えが終わって送れる（本物は送れたら deleteDraft してから posted）
+			await advance(5000);
+			await expect(old.sent).resolves.toBe(true);
+			old.draft.deleteDraft();
+			await advance(260);
+			expect(old.entry.alive).toBe(false);
+			expect(closed).toEqual([{ reply: null, renote: null }]);
+			// 新しい投稿欄で書いた字は下書きに残る（閉じて開き直すと戻る）
+			closeBtnOf(live()).click();
+			await advance(260);
+			pf.value!.open();
+			await advance(50);
+			expect(current().attrs.restoreDraft).toBe(true);
+			expect(realDraft(current()).text.value).toBe('次に書いている字');
+		});
+
+		test('ほかの相手で開くなら、今までどおり下書きを戻す', async () => {
+			mount();
+			const r = makeNote('r1');
+			await sendAndClose();
+			pf.value!.open({ reply: r });
+			await advance(50);
+			expect(current().attrs.restoreDraft).toBe(true);
+			expect(pf.value!.holds({ reply: r })).toBe(true);
+			expect(pf.value!.holds({ reply: makeNote('r2') })).toBe(false);
+		});
+
+		test('閉じている途中でも送っていない投稿欄なら、同じ相手で開き直すと今までどおり戻す', async () => {
+			mount();
+			pf.value!.open();
+			await advance(50);
+			const draft = realDraft(current());
+			draft.text.value = '書きかけ';
+			draft.saveDraft();
+			closeBtnOf(live()).click();
+			await flush();
+			pf.value!.open();
+			await advance(50);
+			expect(current().attrs.restoreDraft).toBe(true);
+			expect(realDraft(current()).text.value).toBe('書きかけ');
+		});
+
+		test('入力バーの本物の投稿欄が同じ相手で送っている途中（draftBusyElsewhere）なら、戻さない。ほかの相手なら戻す', async () => {
+			mount();
+			barBusy.add('note');
+			pf.value!.open();
+			await advance(50);
+			expect(current().attrs.restoreDraft).toBe(false);
+			pf.value!.open({ reply: makeNote('r1') });
+			await advance(50);
+			expect(current().attrs.restoreDraft).toBe(true);
+		});
+
+		test('holds は、投稿欄（送っている途中で見えないものも）を出している間だけ。外れたら false', async () => {
+			mount();
+			expect(pf.value!.holds({})).toBe(false);
+			const old = await sendAndClose();
+			expect(pf.value!.holds({})).toBe(true);
+			await advance(5000);
+			await old.sent;
+			await advance(260);
+			expect(pf.value!.holds({})).toBe(false);
+		});
 	});
 });
 

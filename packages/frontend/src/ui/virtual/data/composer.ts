@@ -10,6 +10,10 @@
 // - 書きかけ：モックは浮かぶ投稿欄の書きかけを logic/post-draft.js（createDraftKeeper）で取っておくが、本物では本物の投稿欄の下書き
 //   （miLocalStorage の drafts。相手ごとの鍵で、作ったときに戻し、送れたら消す）に任せ、post-draft.js は使わない（同じ物を 2 か所で持たない）。
 //   入力バーと浮かぶ投稿欄は同じ下書きを使うので、浮かぶ投稿欄が外れたら（onFloatingClosed）入力バーに読み直させる。
+// - 同じ下書きを 2 つの本物の投稿欄が持つときの守り（送っている途中の字を、もう一方が戻して 2 回送れないように）：
+//   浮かぶ投稿欄を開いたら、入力バーにも同じ相手で作り直させ、浮かぶ投稿欄が出ている間（送っている途中で見えないまま残る間も。floatingHolds）は
+//   入力バーの本物の投稿欄に下書きを戻させない。浮かぶ投稿欄は、入力バーが同じ相手で送っている途中なら（barBusyOn）下書きを戻さない。
+//   送れた方の後片付けが、あとから書かれた下書きを消さないのは本物の投稿欄の決まり（MkPostForm の draftStamp）。
 // - onPosted：本物の投稿欄が送ったあと（posted に載った投稿）。返信でなく 1F で、自分（$i）の投稿なら mine のカプセルにして火から上げ
 //   （ほかの人のカプセルと同じく、見せる字は CW があれば CW だけ。挨拶も見る）、「ノートしました」「{name} さんに返信しました」と知らせる。
 //   別のアカウントで送った投稿はカプセルにしない（ほかの人の投稿としてタイムラインから上がる）。知らせはどれも UI V のここだけで出す
@@ -29,14 +33,21 @@ type Note = Misskey.entities.Note;
 /** 投稿欄を開く相手（返信・引用。どちらもなければふつうのノート） */
 export type VComposerTarget = { reply: Note | null; renote: Note | null };
 
-/** 入力バーの口のうち、ここで使う分（VInputBar の openNote・reloadDraft） */
+/** 下書きの相手の印（本物の投稿欄の draftKey と同じ順：引用・返信・ふつうのノート。同じ印の本物の投稿欄は同じ下書きを使う） */
+export const draftTargetOf = (t: { reply?: Note | null; renote?: Note | null }) => (t.renote ? `renote:${t.renote.id}` : t.reply ? `reply:${t.reply.id}` : 'note');
+
+/** 入力バーの口のうち、ここで使う分（VInputBar の openNote・reloadDraft・busyOn） */
 export type VComposerBar = {
 	openNote(o?: { reply?: Note | null; renote?: Note | null }): void;
 	reloadDraft(t: { reply?: Note | null; renote?: Note | null }): void;
+	busyOn(t: { reply?: Note | null; renote?: Note | null }): boolean;
 };
 
-/** 浮かぶ投稿欄の口のうち、ここで使う分（VPostForm の open） */
-export type VFloatingComposer = { open(o?: { reply?: Note | null; renote?: Note | null }): void };
+/** 浮かぶ投稿欄の口のうち、ここで使う分（VPostForm の open・holds） */
+export type VFloatingComposer = {
+	open(o?: { reply?: Note | null; renote?: Note | null }): void;
+	holds(t: { reply?: Note | null; renote?: Note | null }): boolean;
+};
 
 /** 送ったあとの知らせ（VInputBar の posted）。note は送った投稿（なければ null）、reply は返信の相手 */
 export type VPosted = { note: Note | null; reply: Note | null };
@@ -54,14 +65,25 @@ export function useComposer(o: {
 	inputBar: () => VComposerBar | null;
 	/** ほかのページの浮かぶ投稿欄（ログインしていない・まだ描いていないときは null） */
 	floatingForm: () => VFloatingComposer | null;
-}): { onPosted(p: VPosted): void; onFloatingClosed(t: VComposerTarget): void; dispose(): void } {
+}): {
+	onPosted(p: VPosted): void;
+	onFloatingClosed(t: VComposerTarget): void;
+	floatingHolds(t: { reply?: Note | null; renote?: Note | null }): boolean;
+	barBusyOn(t: { reply?: Note | null; renote?: Note | null }): boolean;
+	dispose(): void;
+} {
 	let onFire = 1;
 	const offFrame = o.world.events.on('frame', f => { onFire = f.onFire; });
 	const unregister = registerActions(o.actions, {
 		openComposer(target) {
 			const t: VComposerTarget = { reply: target?.reply ?? null, renote: target?.renote ?? null };
-			if (onFire > ON_FIRE) o.inputBar()?.openNote(t);
-			else o.floatingForm()?.open(t);
+			if (onFire > ON_FIRE) {
+				o.inputBar()?.openNote(t);
+				return;
+			}
+			o.floatingForm()?.open(t);
+			// 浮かぶ投稿欄を出してから、同じ下書きの古い写しを持つ入力バーに作り直させる（下書きは戻させない。floatingHolds）
+			o.inputBar()?.reloadDraft(t);
 		},
 	});
 
@@ -84,6 +106,10 @@ export function useComposer(o: {
 	return {
 		onPosted,
 		onFloatingClosed,
+		/** 浮かぶ投稿欄が t の下書きの相手の投稿欄を出しているか（送っている途中で見えないまま残っているものも）。入力バーの draftHeld に渡す */
+		floatingHolds: t => o.floatingForm()?.holds(t) ?? false,
+		/** 入力バーの本物の投稿欄が t の下書きの相手で送っている途中か。浮かぶ投稿欄の draftBusyElsewhere に渡す */
+		barBusyOn: t => o.inputBar()?.busyOn(t) ?? false,
 		dispose() {
 			offFrame();
 			unregister();

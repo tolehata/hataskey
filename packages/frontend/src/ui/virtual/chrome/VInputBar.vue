@@ -20,6 +20,8 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
   reloadDraft で本物の投稿欄を作り直して読み直す（本物の投稿欄は作ったときにだけ下書きを読む）。
 - 本物の投稿欄が送っている途中（本物の口 busy：添付の上げ・送りの待ち・送信・送れた印）は、相手が変わっても読み直しを頼まれても作り直さず、
   送り終わってから作り直す（作り直すと本物の投稿欄が送りの待ちを取り消し、投稿が黙って消える）。
+- 浮かぶ投稿欄が同じ下書きの相手の投稿欄を出している間（送っている途中で見えないまま残る間も。draftHeld）は、作り直すときに下書きを戻さない
+  （送っている途中の字を入力バーから 2 回送れないように）。浮かぶ投稿欄を開いたときも同じ相手なら作り直して、下書きの古い写しを捨てる（data/composer.ts）。
 起動の間は virtual.vue の規則で隠し、扉の間は inert にする。
 -->
 
@@ -43,6 +45,7 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 						:autofocus="false"
 						:confirmLocalOnly="confirm.ask"
 						:suppressPostedToast="true"
+						:restoreDraft="formRestore"
 						@posted="onFormPosted"
 						@esc="onEsc"
 					/>
@@ -65,6 +68,7 @@ import { darkBaseVars, glassSkinClass } from '../glass/index.js';
 import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
 import { useLocalOnlyConfirm } from './local-only-confirm.js';
 import type * as Misskey from 'cherrypick-js';
+import { draftTargetOf } from '../data/composer.js';
 import type { VPosted } from '../data/composer.js';
 import MkPostForm from '@/components/MkPostForm.vue';
 import { i18n } from '@/i18n.js';
@@ -74,6 +78,8 @@ type Note = Misskey.entities.Note;
 const props = withDefaults(defineProps<{
 	/** 上の段（ann の口）を出したいか。中身があり、書いていない間だけ出す */
 	annWanted?: boolean;
+	/** ほかのページの浮かぶ投稿欄が、この下書きの相手の投稿欄を出しているか（そうなら、作り直すときに下書きを戻さない） */
+	draftHeld?: (t: { reply: Note | null; renote: Note | null }) => boolean;
 }>(), {
 	annWanted: false,
 });
@@ -121,8 +127,8 @@ const target = shallowRef<{ reply: Note | null; renote: Note | null }>({ reply: 
  * その間は target と食い違うことがある（送り終わってから写す）
  */
 const shown = shallowRef<{ reply: Note | null; renote: Note | null }>(target.value);
-/** 下書きの相手の印（本物の投稿欄の draftKey と同じ順：引用・返信・ふつうのノート） */
-const draftTargetOf = (t: { reply?: Note | null; renote?: Note | null }) => (t.renote ? `renote:${t.renote.id}` : t.reply ? `reply:${t.reply.id}` : 'note');
+/** 本物の投稿欄に、作ったときに下書きを戻させるか（作り直すときに決める。浮かぶ投稿欄が同じ相手を出している間は戻させない） */
+const formRestore = ref(true);
 /** 下書きを読み直した回数（変わると本物の投稿欄を作り直す） */
 const reloads = ref(0);
 const formKey = computed(() => `${draftTargetOf(shown.value)}#${reloads.value}`);
@@ -259,6 +265,8 @@ function syncForm() {
 	if (reloadWanted) reloads.value++;
 	reloadWanted = false;
 	shown.value = target.value;
+	// 浮かぶ投稿欄が同じ下書きの相手を出している（送っている途中のものも）なら戻させない（戻すと同じ字を 2 回送れる。外れたら読み直す）
+	formRestore.value = props.draftHeld?.(target.value) !== true;
 	// 本物の投稿欄は、下書きを次の間合いで戻す（戻った書きかけで ↑ を押せるように）
 	later(syncText, 0);
 	if (hadFocus) later(focusText, 60);
@@ -362,6 +370,8 @@ onBeforeUnmount(() => {
 defineExpose({
 	openNote,
 	reloadDraft,
+	/** 入力バーの本物の投稿欄が、t の下書きの相手で送っている途中か（浮かぶ投稿欄が下書きを戻さないように） */
+	busyOn: (t: { reply?: Note | null; renote?: Note | null }) => formBusy() && draftTargetOf(shown.value) === draftTargetOf(t),
 	/** 入力バーのノートが広がっているか */
 	expanded: readonly(expanded),
 	/** 入力バーを出しているか（隠すボタンで隠していないか） */

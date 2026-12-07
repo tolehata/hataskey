@@ -18,6 +18,8 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 - 書きかけは本物の投稿欄の下書き（相手ごと）に任せる（閉じても残り、同じ相手で開くと戻り、送れたら消える）。投稿欄を外したら closed で相手を知らせ、
   同じ下書きを持つ入力バーに読み直させる（data/composer.ts）。
 - 開いている間にもう一度開く（openComposer・＋）と、前の投稿欄は閉じて新しく作る（モックの postForm?.close()）。
+  同じ下書きの相手で送っている途中の本物の投稿欄（見えないまま残っているもの、または入力バーの draftBusyElsewhere）があるときは、
+  新しい本物の投稿欄に下書きを戻させない（送っている途中の字が戻って、2 回送れてしまうので）。新しく書いた字は、送れた方が消さない（MkPostForm の draftStamp）。
 - 連合なしの確認は、投稿欄の中の小さなガラスの板（VLocalOnlyConfirm.vue）で聞く。開いている間は、本物の投稿欄と × を押せなくする。
 - 送ったら posted（作った投稿と返信の相手）で知らせて閉じる。カプセルと知らせは virtual.vue（data/composer.ts）。
   知らせを 1 つにするため、本物の投稿欄の標準の知らせは止める（suppressPostedToast）。
@@ -49,6 +51,7 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 					:autofocus="false"
 					:confirmLocalOnly="confirm.ask"
 					:suppressPostedToast="true"
+					:restoreDraft="f.restore"
 					@posted="(note?: Note | null) => onFormPosted(f.key, note)"
 					@esc="close(f.key)"
 				/>
@@ -67,14 +70,20 @@ import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
 import { useLocalOnlyConfirm } from './local-only-confirm.js';
 import type * as Misskey from 'cherrypick-js';
 import type { ComponentPublicInstance } from 'vue';
+import { draftTargetOf } from '../data/composer.js';
 import type { VComposerTarget, VPosted } from '../data/composer.js';
 import MkPostForm from '@/components/MkPostForm.vue';
 import { i18n } from '@/i18n.js';
 
 type Note = Misskey.entities.Note;
 /** 出している投稿欄。back・body は、幕と投稿欄をまだ描いているか（消える動きのあと、別々に外す。モックは幕と投稿欄をそれぞれ removeLater） */
-type Form = VComposerTarget & { key: number; closing: boolean; back: boolean; body: boolean };
+type Form = VComposerTarget & { key: number; closing: boolean; back: boolean; body: boolean; restore: boolean };
 type Part = 'back' | 'body';
+
+const props = defineProps<{
+	/** 入力バーの本物の投稿欄が、この下書きの相手で送っている途中か（そうなら、開く投稿欄に下書きを戻させない） */
+	draftBusyElsewhere?: (t: VComposerTarget) => boolean;
+}>();
 
 const emit = defineEmits<{
 	/** 本物の投稿欄が送った。note は作った投稿（下書きの保存・予約・外のアカウントでは null）、reply は返信の相手 */
@@ -197,7 +206,10 @@ function closeLive() {
 function open(o: { reply?: Note | null; renote?: Note | null } = {}) {
 	closeLive();
 	const key = ++seq;
-	forms.value = [...forms.value, { key, reply: o.reply ?? null, renote: o.renote ?? null, closing: false, back: true, body: true }];
+	const t: VComposerTarget = { reply: o.reply ?? null, renote: o.renote ?? null };
+	// 同じ下書きの相手で送っている途中の本物の投稿欄があれば、下書きを戻させない（下書きは送れるまで消えないので、戻すと同じ字を 2 回送れる）
+	const pending = forms.value.some(f => f.body && draftTargetOf(f) === draftTargetOf(t) && sending(f.key)) || props.draftBusyElsewhere?.(t) === true;
+	forms.value = [...forms.value, { key, ...t, closing: false, back: true, body: true, restore: !pending }];
 	later(() => {
 		if (live.value?.key === key) textOf(key)?.focus({ preventScroll: true });
 	}, FOCUS_MS);
@@ -244,6 +256,8 @@ defineExpose({
 	close: closeLive,
 	/** 浮かぶ投稿欄を開いているか（閉じている途中は数えない） */
 	isOpen: computed(() => live.value != null),
+	/** t の下書きの相手の投稿欄を出しているか（閉じている途中・送っている途中で見えないまま残っているものも。外れたら false） */
+	holds: (t: { reply?: Note | null; renote?: Note | null }) => forms.value.some(f => f.body && draftTargetOf(f) === draftTargetOf(t)),
 });
 </script>
 

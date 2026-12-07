@@ -57,7 +57,7 @@ const mocks = vi.hoisted(() => ({
 	api: vi.fn(),
 	loadAvatar: vi.fn(),
 	loadMascotArt: vi.fn(),
-	postForms: [] as Array<{ props: { reply: unknown; renote: unknown; suppressPostedToast: boolean }; emit: (ev: 'posted' | 'esc', note?: unknown) => void }>,
+	postForms: [] as Array<{ props: { reply: unknown; renote: unknown; suppressPostedToast: boolean }; attrs: Record<string, unknown>; emit: (ev: 'posted' | 'esc', note?: unknown) => void }>,
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -132,8 +132,8 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 		name: 'MkPostForm',
 		props: { reply: { default: null }, renote: { default: null }, fixed: Boolean, autofocus: Boolean, confirmLocalOnly: { type: Function, default: undefined }, suppressPostedToast: Boolean },
 		emits: ['posted', 'esc', 'cancel'],
-		setup(props, { emit }) {
-			mocks.postForms.push({ props, emit: (ev: 'posted' | 'esc', note?: unknown) => emit(ev, note) });
+		setup(props, { emit, attrs }) {
+			mocks.postForms.push({ props, attrs, emit: (ev: 'posted' | 'esc', note?: unknown) => emit(ev, note) });
 			return () => h('div', { 'data-htk-weather-postform': '' }, [h('header'), h('div', [h('textarea', { 'data-cy-post-form-text': '' })]), h('footer')]);
 		},
 	}) };
@@ -1611,8 +1611,8 @@ describe('ほかのページの浮かぶ投稿欄と右下の ＋（VPostForm・
 		await nextTick();
 		expect(floating()).not.toBeNull();
 		expect(floating()!.getAttribute('aria-label')).toBe('ノートを書く');
-		// 入力バーの本物の投稿欄と、浮かぶ投稿欄の本物の投稿欄
-		expect(mocks.postForms).toHaveLength(2);
+		// 入力バーの本物の投稿欄と、浮かぶ投稿欄の本物の投稿欄（同じ下書きの相手なので、入力バーの本物の投稿欄は作り直す）
+		expect(mocks.postForms).toHaveLength(3);
 		expect(postForm().props.reply).toBeNull();
 		expect(postForm().props.suppressPostedToast).toBe(true);
 		// 入力バーは広げない
@@ -1659,7 +1659,7 @@ describe('ほかのページの浮かぶ投稿欄と右下の ＋（VPostForm・
 		fireFrame(world, 0);
 		actions.openComposer();
 		await nextTick();
-		expect(mocks.postForms).toHaveLength(2);
+		expect(mocks.postForms).toHaveLength(3);
 		world.events.emit('pageLeave', { uid: 'p1' });
 		await nextTick();
 		expect(floating()).toBeNull();
@@ -1667,8 +1667,34 @@ describe('ほかのページの浮かぶ投稿欄と右下の ＋（VPostForm・
 		await nextTick();
 		expect(menus()!.querySelector('.post-form')).toBeNull();
 		// 入力バーの本物の投稿欄が作り直された（下書きを読み直す）
-		expect(mocks.postForms).toHaveLength(3);
+		expect(mocks.postForms).toHaveLength(4);
+		expect(mocks.postForms[3].attrs.restoreDraft).toBe(true);
 		expect(host.querySelector('#v-people [data-htk-weather-postform]')).not.toBeNull();
+	});
+
+	test('浮かぶ投稿欄を出している間、入力バーの本物の投稿欄は下書きを戻さずに作り直す（送っている途中の字を入力バーから 2 回送れないように）。浮かぶ投稿欄は下書きを戻す', async () => {
+		const world = mount();
+		const actions = mocks.injected!.actions as VActions;
+		fireFrame(world, 0);
+		expect(mocks.postForms).toHaveLength(1);
+		expect(mocks.postForms[0].attrs.restoreDraft).toBe(true);
+		actions.openComposer();
+		await nextTick();
+		const made = mocks.postForms.slice(1);
+		expect(made).toHaveLength(2);
+		const barForm = made.find(f => f.attrs.restoreDraft === false);
+		const floatingForm = made.find(f => f.attrs.restoreDraft === true);
+		expect(barForm).toBeDefined();
+		expect(floatingForm).toBeDefined();
+		// 返信の浮かぶ投稿欄なら、入力バー（ふつうのノート）は作り直さない
+		world.events.emit('pageLeave', { uid: 'p1' });
+		await vi.advanceTimersByTimeAsync(260);
+		await nextTick();
+		const count = mocks.postForms.length;
+		actions.openComposer({ reply: note('r1') });
+		await nextTick();
+		expect(mocks.postForms).toHaveLength(count + 1);
+		expect(postForm().props.reply).not.toBeNull();
 	});
 
 	test('ログインしていなければ、＋ も浮かぶ投稿欄も出さない', async () => {

@@ -17,7 +17,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]"></div>
 	<div id="v-capsules" ref="capsulesEl" :class="[$style.layer, $style.capsules]"></div>
 	<!-- 人の層：下の入力バー（中身は本物の投稿欄。#v-people は VInputBar が持つ。モックの #people） -->
-	<VInputBar v-if="$i" ref="inputBar" @posted="composer.onPosted"/>
+	<VInputBar v-if="$i" ref="inputBar" :draftHeld="composer.floatingHolds" @posted="composer.onPosted"/>
 	<!-- 景色の上のまわり（#v-chrome は VChrome が持つ。右上の島・カプセル・左上のカプセルの殻のあとに、ほかの部品を口に置く） -->
 	<VChrome
 		ref="chrome"
@@ -90,7 +90,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<VCardsLayer ref="cardsLayer"/>
 	<!-- 手前の板の層：ほかのページの浮かぶ投稿欄（openComposer・＋。モックの #menus） -->
 	<div id="v-menus" :class="[$style.layer, $style.menus]">
-		<VPostForm v-if="$i" ref="postForm" @posted="composer.onPosted" @closed="composer.onFloatingClosed"/>
+		<VPostForm v-if="$i" ref="postForm" :draftBusyElsewhere="composer.barBusyOn" @posted="composer.onPosted" @closed="composer.onFloatingClosed"/>
 	</div>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
@@ -384,7 +384,8 @@ world.events.on('floorArrived', a => {
 });
 /**
  * 下の入力バーとほかのページの浮かぶ投稿欄（ログインしているときだけ）と、投稿欄のつなぎ
- * （openComposer の焚き火とほかのページの振り分け・送ったあとの自分のカプセルと知らせ・浮かぶ投稿欄を閉じたら入力バーが下書きを読み直す）
+ * （openComposer の焚き火とほかのページの振り分け・送ったあとの自分のカプセルと知らせ・浮かぶ投稿欄を閉じたら入力バーが下書きを読み直す・
+ * 同じ下書きを 2 つの本物の投稿欄が持つとき、送っている途中の字をもう一方に戻させない（floatingHolds・barBusyOn））
  */
 const inputBar = useTemplateRef<InstanceType<typeof VInputBar>>('inputBar');
 const postForm = useTemplateRef<InstanceType<typeof VPostForm>>('postForm');

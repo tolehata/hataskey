@@ -1136,13 +1136,22 @@ function onDrop(ev: DragEvent): void {
 	//#endregion
 }
 
+// 旗鯖fork(2026-12-07 UI V): この投稿欄が書いた・戻した下書きの印。送れたあと、同じ鍵の下書きをあとからほかの投稿欄が書いていたら消さない
+// （UI V の浮かぶ投稿欄と入力バーは同じ鍵を使う。送りの待ちの間に別の投稿欄で書きはじめた字を、送れた方の後片付けが消さないように）
+let draftStamp: string | null = null;
+
 function saveDraft() {
 	if (props.instant || props.mock) return;
+	// 旗鯖fork(2026-12-07 UI V): 送っている間は書かない（送れたあとの clear で、ほかの投稿欄があとから書いた下書きを空で上書きしないように。
+	// 送る字は送りはじめたときの下書きに残っていて、失敗したらそのまま残る）
+	if (posting.value) return;
 
 	const draftData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}');
 
+	draftStamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 	draftData[draftKey.value] = {
 		updatedAt: new Date(),
+		stamp: draftStamp,
 		data: {
 			text: text.value,
 			useCw: useCw.value,
@@ -1169,6 +1178,10 @@ function saveDraft() {
 
 function deleteDraft() {
 	const draftData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}');
+
+	// 旗鯖fork(2026-12-07 UI V): ほかの投稿欄があとから書いた下書きは消さない（印のない前からの下書きと、自分が書いた・戻した下書きは今までどおり消す）
+	const stored = draftData[draftKey.value];
+	if (stored?.stamp != null && stored.stamp !== draftStamp) return;
 
 	delete draftData[draftKey.value];
 
@@ -1948,6 +1961,8 @@ onMounted(() => {
 		if (props.restoreDraft !== false && !props.instant && !props.mention && !props.specified && !props.mock) {
 			const draft = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}')[draftKey.value];
 			if (draft) {
+				// 旗鯖fork(2026-12-07 UI V): 戻した下書きも自分のものとして覚える（そのまま送れたら消す）
+				draftStamp = draft.stamp ?? null;
 				text.value = draft.data.text;
 				useCw.value = draft.data.useCw;
 				cw.value = draft.data.cw;

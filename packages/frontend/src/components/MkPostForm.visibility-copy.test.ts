@@ -52,6 +52,8 @@ function restoreWithDraft(props: PostFormProps) {
 	const draft = { data: { text: 'draft text', visibility: 'public', localOnly: false, files: [] } };
 	const context = {
 		props, ...values, draftKey: ref('note'),
+		// 戻した下書きの印（MkPostForm の draftStamp。2026-12-07 UI V）
+		draftStamp: null,
 		miLocalStorage: { getItem: () => JSON.stringify({ note: draft }) },
 		visibleRecipients: { load: () => undefined },
 		parseAutoRenoteOptions: () => null, normalizeDeliveryTargets: () => [],

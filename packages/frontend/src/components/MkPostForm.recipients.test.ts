@@ -70,6 +70,8 @@ function setup() {
 	const context = {
 		...values, ref, shallowRef, computed, createPostFormRecipients, misskeyApi: api,
 		props: { mock: false, instant: false }, $i: { id: 'me' },
+		// 書いた下書きの印（MkPostForm の draftStamp。2026-12-07 UI V）
+		draftStamp: null,
 		uploader: { uploading: ref(false), items: ref<{ uploaded: unknown }[]>([]), readyForUpload: ref(true) },
 		postDelay: { active: ref(false) }, prefer: { s: { animation: false, showNoAltTextWarning: false } },
 		miLocalStorage: { getItem: (key: string) => storage.get(key), setItem: (key: string, value: string) => storage.set(key, value) },
