@@ -12,7 +12,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 選んでいる間は、覚えている並びの写しだけを変える。✓ で輪の項目の cards に書き（ringEntry → VPageHost → virtual.vue）、× と Esc では捨てる。
 Esc は、このページの中で押したときだけ受ける（窓全体で受けると、ほかの板の Esc まで奪うため。chrome/esc.ts の積み重ねには入れない）。
 中のホームの値（ウィジェットの設定）は UI V の端末の保存（vStorage）にだけ書き、本物のホームの並び（homeV4）は読まず、書かない。
-見本は名前と絵（VFavoriteSample）。柱を枠いっぱいに伸ばす処理（モックの fav-fill.js）は、本物のカードの中に手を入れることになるので入れていない。
+見本は名前と絵（VFavoriteSample）。
+柱は、カードが枠の下まで届かないとき、カードの高さの割合で伸ばして下の空きをなくす（モックの fit・FILL_CSS。決め方は logic/fav-fill.js）。
+本物のカードの部品は変えず、ペインの中のスマホの 1 列（[data-shell-mobile] の子）に印を付け、このページの :global の規則で伸ばす。
 -->
 
 <template>
@@ -45,8 +47,8 @@ Esc は、このページの中で押したときだけ受ける（窓全体で�
 			<i class="ti ti-check" aria-hidden="true"></i>
 		</button>
 	</header>
-	<div :class="c('fav-scroll')">
-		<div :class="c('fav-cards')">
+	<div ref="scrollEl" :class="c('fav-scroll')" :data-fill="filled || undefined">
+		<div ref="cardsEl" :class="c('fav-cards')">
 			<VDarkGlass page="favorites" :portrait="portrait" flow :class="c('fav-scale')">
 				<VAppPane
 					v-if="home"
@@ -114,8 +116,9 @@ Esc は、このページの中で押したときだけ受ける（窓全体で�
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, ref, useCssModule, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useCssModule, useTemplateRef, watch } from 'vue';
 import { FAVORITE_MAX, moveFavorite, nudgeFavorite, toggleFavorite } from '../logic/favorites.js';
+import { cardParts, fillPlan } from '../logic/fav-fill.js';
 import { panelSize } from '../logic/panel-size.js';
 import { paneTarget } from '../pages.js';
 import { vStorage } from '../data/prefs.js';
@@ -168,6 +171,122 @@ const homeLayout = computed(() => favoritesHomeLayout(base.value, current.value)
 async function saveHome(next: HataskHomeLayout): Promise<void> {
 	base.value = saveFavoritesHome(vStorage, base.value, next);
 }
+
+// ── 柱を枠いっぱいに使う（モック favorites-page.js の fit・markParts。決め方は logic/fav-fill.js）──
+// カードが枠の下まで届かないときは、カードの高さの割合で伸ばして下の空きをなくす。
+// 下には、カードの列の左右と同じ余白だけ残す。行を高くするのは元の高さの 1.75 倍まで（1 枚だけのときに間延びしないように）。
+// 本物のホームのスマホの 1 列（[data-shell-mobile] の子の列）に、モックと同じ印（data-fav-list・data-fav-item・data-fav-part・data-fill、
+// --fav-grow・--fav-max）を付け、下の CSS の :global の規則で伸ばす。本物のカードの部品は変えない。
+const FILL_PAD = 16;
+const ROW_GROW_MAX = 1.75;
+const scrollEl = useTemplateRef<HTMLElement>('scrollEl');
+const cardsEl = useTemplateRef<HTMLElement>('cardsEl');
+/** 伸ばしている（送るものがないので、上下の薄れを消す） */
+const filled = ref(false);
+/** いま印を付けているカードの列 */
+let fitList: HTMLElement | null = null;
+let fitFrame = 0;
+let alive = true;
+
+const queueFit = () => {
+	if (fitFrame || !alive) return;
+	fitFrame = requestAnimationFrame(fit);
+};
+
+/** カードの中の子に役目を付ける（見出し・高くする行・空きを受け持つ子）。飾りの絵（HataKyuArt、浮かせて置く）は数えない */
+function markParts(item: HTMLElement) {
+	if (!item.hasAttribute('data-kyu-card')) return;
+	const all = [...item.children] as HTMLElement[];
+	const kids = all.filter(k => !/^(STYLE|SCRIPT|TEMPLATE)$/.test(k.tagName) && !k.hasAttribute('data-kyu-art') && window.getComputedStyle(k).display !== 'none');
+	for (const k of all) delete k.dataset.favPart;
+	cardParts(kids.map(k => ({ head: k.tagName === 'H2' || !!k.querySelector('h2'), cls: k.getAttribute('class') ?? '' })))
+		.forEach((part, i) => { if (part) kids[i].dataset.favPart = part; });
+}
+
+/** カードの列を実際に送っている入れ物（いちばん近い、縦に送れる祖先。本物では Hatask の .hak-scroll） */
+function scrollerOf(list: HTMLElement): HTMLElement | null {
+	for (let n = list.parentElement; n && n !== cardsEl.value; n = n.parentElement) {
+		if (/auto|scroll/.test(window.getComputedStyle(n).overflowY)) return n;
+	}
+	return null;
+}
+
+/**
+ * 列の上から、送る入れ物の見えている下の端までの長さ（列の中の長さ）。
+ * 列の上にあるもの（ふつうは 0）だけを画面の上の位置で測り、3D の縮みと zoom は、入れ物の測った大きさの割合で直す。
+ * 入れ物が見つからないときは柱（.fav-scroll。写しの倍率の外）の高さを倍率で割る（モックと同じ）
+ */
+function availBelow(list: HTMLElement): number {
+	const scroller = scrollerOf(list);
+	if (!scroller) return (scrollEl.value?.clientHeight ?? 0) / scale.value;
+	const box = scroller.getBoundingClientRect();
+	const k = scroller.offsetHeight && box.height ? box.height / scroller.offsetHeight : 1; // 入れ物の 1px が画面で何 px か
+	const above = (list.getBoundingClientRect().top - box.top) / k - scroller.clientTop + scroller.scrollTop;
+	return scroller.clientHeight - Math.max(0, above);
+}
+
+/** 伸ばさない元の形に戻す */
+function unfill(list: HTMLElement) {
+	delete list.dataset.fill;
+	list.style.minHeight = '';
+	list.style.marginBottom = '';
+}
+
+/** 伸ばさない高さを測り直して、枠の下まで届かなければ伸ばす */
+function fit() {
+	fitFrame = 0;
+	const list = cardsEl.value?.querySelector<HTMLElement>('[data-shell-mobile] > *') ?? null;
+	if (fitList && fitList !== list) unfill(fitList);
+	fitList = list;
+	if (!list) {
+		filled.value = false;
+		return;
+	}
+	unfill(list);
+	list.dataset.favList = '';
+	const items = [...list.children] as HTMLElement[];
+	for (const item of items) {
+		item.dataset.favItem = '';
+		markParts(item);
+	}
+	const plan = fillPlan({ avail: availBelow(list), natural: list.offsetHeight, pad: FILL_PAD });
+	if (plan.fill) {
+		for (const item of items) item.style.setProperty('--fav-grow', String(item.offsetHeight));
+		for (const row of list.querySelectorAll<HTMLElement>('[data-fav-part~="grow"]')) row.style.setProperty('--fav-max', `${Math.round(row.offsetHeight * ROW_GROW_MAX)}px`);
+		list.dataset.fill = '';
+		list.style.minHeight = `${plan.minHeight}px`;
+		list.style.marginBottom = `${FILL_PAD}px`;
+	}
+	filled.value = plan.fill;
+}
+
+// 測り直す時機：柱の大きさが変わった（ResizeObserver）・ペインの中のカードが入れ替わった（MutationObserver。
+// 本物のペインは後から読み込まれ、カードの中の行も変わるので、カードの入れ物の下を全部見る）・字の形が届いた・写しの倍率が変わった
+let resizeWatch: ResizeObserver | null = null;
+let mutationWatch: MutationObserver | null = null;
+const fonts = 'fonts' in window.document ? window.document.fonts : null;
+onMounted(() => {
+	if (typeof ResizeObserver !== 'undefined' && scrollEl.value) {
+		resizeWatch = new ResizeObserver(() => queueFit());
+		resizeWatch.observe(scrollEl.value);
+	}
+	if (typeof MutationObserver !== 'undefined' && cardsEl.value) {
+		mutationWatch = new MutationObserver(() => queueFit());
+		mutationWatch.observe(cardsEl.value, { childList: true, subtree: true });
+	}
+	fonts?.addEventListener('loadingdone', queueFit);
+	fonts?.ready.then(queueFit, queueFit);
+	queueFit();
+});
+onBeforeUnmount(() => {
+	alive = false;
+	resizeWatch?.disconnect();
+	mutationWatch?.disconnect();
+	fonts?.removeEventListener('loadingdone', queueFit);
+	if (fitFrame) cancelAnimationFrame(fitFrame);
+	fitFrame = 0;
+});
+watch(scale, queueFit);
 
 // ── 選ぶ画面 ──
 /** 選んでいる間の並び（覚えている並びの写し）。閉じているときは null */
@@ -302,10 +421,20 @@ watch(() => props.active, on => { if (!on) void closeEditor(false, { refocus: fa
 .fav-head .fav-ok:disabled { opacity: .4; cursor: default; box-shadow: none; }
 .fav-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 28px), transparent); transition: opacity .2s ease; }
 .fav-scroll::-webkit-scrollbar { display: none; }
+/* カードを枠の下まで伸ばしているときは、送るものがないので上下の薄れを消す（カードの縁がはっきり見えるように） */
+.fav-scroll[data-fill] { -webkit-mask-image: none; mask-image: none; }
 /* カードの入れ物。本物のホームのペインは自分の高さ（height: 100%・container-type: size）の中で送るので、送る入れ物の高さいっぱいにする
    （モックは写しの高さの閉じ込めを外して、送る入れ物で送っていた） */
 .fav-cards { display: block; height: 100%; }
 .fav-cards > .fav-scale { height: 100%; }
+/* 本物のホームの根の上下の余白（スマホは上 14px と、下のナビの分の 100px）は、お気に入りの中では外す
+   （モックの UNCLIP と同じ。柱はカードの列だけで、伸ばしたときは下に 16px だけ残す。左右の 16px は残す） */
+.fav-cards :global(.hg-new-home[data-layout='mobile']) { padding-top: 0; padding-bottom: 0; }
+/* 柱を枠いっぱいに使う（モック favorites-page.js の FILL_CSS。印は fit が付ける） */
+.fav-cards :global([data-fav-list][data-fill] > [data-fav-item]) { flex-grow: var(--fav-grow, 1); }
+.fav-cards :global([data-fav-list][data-fill] [data-fav-part~="grow"]) { flex-grow: 1; max-height: var(--fav-max, none); }
+.fav-cards :global([data-fav-list][data-fill] [data-fav-part~="start"]) { margin-top: auto; }
+.fav-cards :global([data-fav-list][data-fill] [data-fav-part~="end"]) { margin-bottom: auto; }
 /* 選ぶ画面：カードの代わりに出す（重ねない。後ろのカードが透けて読みにくくならないように） */
 .fav.editing .fav-scroll { opacity: 0; visibility: hidden; }
 .fav-editor { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 24px), transparent); animation: fav-in .22s ease; }

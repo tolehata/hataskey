@@ -17,8 +17,9 @@ import { V_ACTIONS, createVActions, registerActions } from '../inject.js';
 import { glassSkinClass } from '../glass/index.js';
 import { PAGE_PATHS } from '../pages.js';
 import { favoriteName } from '../data/favorites-cards.js';
+import { fillPlan } from '../logic/fav-fill.js';
 import VFavoritesPage from './VFavoritesPage.vue';
-import type { App } from 'vue';
+import type { App, VNode } from 'vue';
 import type { VRingEntry } from '../world-types.js';
 import { defaultHataskHomeLayout, hataskCompactCards } from '@/utility/hatask-home-layout.js';
 import type { HataskCompactCard, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
@@ -27,6 +28,8 @@ type PaneRecord = { props: Record<string, unknown>; emit: (ev: string, ...args: 
 
 const mocks = vi.hoisted(() => ({
 	panes: [] as PaneRecord[],
+	/** 本物のホームの形を描くとき（柱を伸ばす試し）。null ならただの箱 */
+	home: null as ((make: typeof h) => VNode) | null,
 	homePrefs: 0,
 	api: vi.fn(() => new Promise(() => {})),
 	me: { id: 'me', isAdmin: false, isModerator: false, policies: {} } as object | null,
@@ -44,7 +47,7 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 			const rec: PaneRecord = { props, emit: (ev, ...args) => (emit as (e: string, ...a: unknown[]) => void)(ev, ...args), unmounted: false };
 			mocks.panes.push(rec);
 			onBeforeUnmount(() => { rec.unmounted = true; });
-			return () => el('div', { class: 'pane-stub' });
+			return () => (mocks.home ? mocks.home(el) : el('div', { class: 'pane-stub' }));
 		},
 	}) };
 });
@@ -109,6 +112,7 @@ async function press(el: HTMLElement) {
 
 beforeEach(() => {
 	mocks.panes.length = 0;
+	mocks.home = null;
 	mocks.homePrefs = 0;
 	mocks.api.mockClear();
 	openRoute.mockClear();
@@ -417,6 +421,206 @@ describe('VFavoritesPage：選ぶ画面', () => {
 	});
 });
 
+describe('VFavoritesPage：柱を枠いっぱいに使う（モックの fit・FILL_CSS、logic/fav-fill.js）', () => {
+	type Watch = { cb: () => void; targets: Array<[Node, unknown]>; disconnected: boolean };
+	type Kid = 'head' | 'row' | 'body' | 'note' | 'art';
+	const resizeWatches: Watch[] = [];
+	const mutationWatches: Watch[] = [];
+	const frames = new Map<number, FrameRequestCallback>();
+	let nextFrame = 1;
+	const GEO = ['offsetHeight', 'clientHeight', 'getBoundingClientRect'] as const;
+	const saved = new Map<string, PropertyDescriptor | undefined>();
+
+	/** 見張りの偽物（呼ばれた口と、見ている相手を記録する） */
+	const fakeObserver = (list: Watch[]) => class {
+		w: Watch;
+		constructor(cb: () => void) {
+			this.w = { cb, targets: [], disconnected: false };
+			list.push(this.w);
+		}
+
+		observe(target: Node, opts?: unknown) { this.w.targets.push([target, opts]); }
+		unobserve() { /* 使わない */ }
+		disconnect() { this.w.disconnected = true; }
+		takeRecords() { return []; }
+	};
+	/** 次のコマで呼ぶ処理を、全部呼ぶ（そのあと描き直しも待つ） */
+	const runFrames = async () => {
+		const queued = [...frames.values()];
+		frames.clear();
+		for (const cb of queued) cb(0);
+		await flush();
+	};
+	const kidNode = (make: typeof h, kid: Kid, i: number) =>
+		kid === 'head' ? make('div', { class: 'head' }, [make('h2', 'Title')])
+		: kid === 'row' ? make('div', { class: 'row', 'data-h': 30 })
+		: kid === 'art' ? make('img', { 'data-kyu-art': '' })
+		: make('div', { class: `${kid}-${i}`, 'data-h': 40 });
+
+	/**
+	 * 本物のホームの形（ペインの中の Hatask の送る入れ物 → スマホの根 → [data-shell-mobile] → 列 → カード）。
+	 * 高さは data-h（offsetHeight）・data-ch（clientHeight）、画面の上の位置は data-top（getBoundingClientRect）
+	 */
+	function fakeHome(listH: number, cards: Array<{ h: number; kids: Kid[] }>, o: { scrollerH?: number; listTop?: number } = {}) {
+		mocks.home = make => make('div', { class: 'pane-stub', style: 'overflow-y: auto', 'data-ch': o.scrollerH ?? 1000 }, [
+			make('div', { class: 'hg-new-home', 'data-layout': 'mobile' }, [
+				make('div', { 'data-shell-mobile': '' }, [
+					make('div', { class: 'col', 'data-h': listH, 'data-top': o.listTop ?? 0 }, cards.map((card, n) =>
+						make('div', { 'data-kyu-card': 'after', class: `card card-${n}`, 'data-h': card.h }, card.kids.map((kid, i) => kidNode(make, kid, i))))),
+				]),
+			]),
+		]);
+	}
+
+	const list = () => host.querySelector<HTMLElement>('[data-shell-mobile] > .col')!;
+	const items = () => [...list().children] as HTMLElement[];
+	const scroller = () => host.querySelector<HTMLElement>('.fav-scroll')!;
+	const watchOf = (all: Watch[], el: Element) => all.find(w => w.targets.some(([t]) => t === el));
+
+	beforeEach(() => {
+		resizeWatches.length = 0;
+		mutationWatches.length = 0;
+		frames.clear();
+		vi.stubGlobal('ResizeObserver', fakeObserver(resizeWatches));
+		vi.stubGlobal('MutationObserver', fakeObserver(mutationWatches));
+		vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+			const id = nextFrame++;
+			frames.set(id, cb);
+			return id;
+		});
+		vi.stubGlobal('cancelAnimationFrame', (id: number) => { frames.delete(id); });
+		for (const name of GEO) saved.set(name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name));
+		const attr = (name: string) => ({ configurable: true, get(this: HTMLElement) { return Number(this.getAttribute(name) ?? 0); } });
+		Object.defineProperty(HTMLElement.prototype, 'offsetHeight', attr('data-h'));
+		Object.defineProperty(HTMLElement.prototype, 'clientHeight', attr('data-ch'));
+		Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', { configurable: true, value(this: HTMLElement) {
+			const top = Number(this.getAttribute('data-top') ?? 0);
+			return { top, bottom: top, height: 0, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+		} });
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		for (const name of GEO) {
+			const d = saved.get(name);
+			if (d) Object.defineProperty(HTMLElement.prototype, name, d);
+			else Reflect.deleteProperty(HTMLElement.prototype, name);
+		}
+		Reflect.deleteProperty(window.document, 'fonts');
+	});
+
+	test('カードが枠の下まで届かないときは、fillPlan のとおりに伸ばす印を付ける（カードの高さの割合・行は 1.75 倍まで・下に 16px）', async () => {
+		fakeHome(400, [
+			{ h: 200, kids: ['head', 'row', 'row', 'row'] },
+			{ h: 180, kids: ['art', 'head', 'body', 'note'] },
+		]);
+		await mount();
+		await runFrames();
+		const plan = fillPlan({ avail: 1000, natural: 400, pad: 16 });
+		expect(plan).toEqual({ fill: true, minHeight: 984 });
+		expect(list().hasAttribute('data-fav-list')).toBe(true);
+		expect(list().hasAttribute('data-fill')).toBe(true);
+		expect(list().style.minHeight).toBe('984px');
+		expect(list().style.marginBottom).toBe('16px');
+		// 伸ばす分はカードの高さの割合
+		expect(items().map(i => i.hasAttribute('data-fav-item'))).toEqual([true, true]);
+		expect(items().map(i => i.style.getPropertyValue('--fav-grow'))).toEqual(['200', '180']);
+		// 同じ形の行が並ぶカード：見出しは上に残し、行を高くする（最後の行が下の空きを受け持つ）。行は元の高さの 1.75 倍まで
+		const [todo, other] = items();
+		expect([...todo.children].map(k => (k as HTMLElement).dataset.favPart ?? '')).toEqual(['', 'grow', 'grow', 'grow end']);
+		expect((todo.children[1] as HTMLElement).style.getPropertyValue('--fav-max')).toBe(`${Math.round(30 * 1.75)}px`);
+		// 見出しのあるカード：見出しを上に残し、残りを下の空きの真ん中に。飾りの絵（data-kyu-art）は数えない
+		expect([...other.children].map(k => (k as HTMLElement).dataset.favPart ?? '')).toEqual(['', 'end', '', 'end']);
+		// 送るものがないので、柱の上下の薄れを消す
+		expect(scroller().hasAttribute('data-fill')).toBe(true);
+	});
+
+	test('カードが枠の下まで届くときは伸ばさない', async () => {
+		fakeHome(990, [{ h: 990, kids: ['head', 'row', 'row'] }]);
+		await mount();
+		await runFrames();
+		expect(fillPlan({ avail: 1000, natural: 990, pad: 16 })).toEqual({ fill: false });
+		expect(list().hasAttribute('data-fill')).toBe(false);
+		expect(list().style.minHeight).toBe('');
+		expect(list().style.marginBottom).toBe('');
+		expect(scroller().hasAttribute('data-fill')).toBe(false);
+	});
+
+	test('列の上にあるものの分は、使える高さから引く', async () => {
+		fakeHome(400, [{ h: 400, kids: ['head', 'row', 'row'] }], { listTop: 20 });
+		await mount();
+		await runFrames();
+		expect(fillPlan({ avail: 980, natural: 400, pad: 16 })).toEqual({ fill: true, minHeight: 964 });
+		expect(list().style.minHeight).toBe('964px');
+	});
+
+	test('柱の大きさが変わったら（ResizeObserver）測り直す', async () => {
+		fakeHome(400, [{ h: 400, kids: ['head', 'row', 'row'] }]);
+		await mount();
+		await runFrames();
+		expect(list().hasAttribute('data-fill')).toBe(true);
+		expect(scroller().hasAttribute('data-fill')).toBe(true);
+		const watch = watchOf(resizeWatches, scroller());
+		expect(watch).toBeDefined();
+		// 柱が低くなって、カードが下まで届いた
+		host.querySelector('.pane-stub')!.setAttribute('data-ch', '410');
+		watch!.cb();
+		expect(frames.size).toBe(1);
+		await runFrames();
+		expect(list().hasAttribute('data-fill')).toBe(false);
+		expect(scroller().hasAttribute('data-fill')).toBe(false);
+	});
+
+	test('ペインの中のカードが変わったら（MutationObserver・カードの入れ物の下を全部）測り直す。1 コマに 1 回だけ', async () => {
+		fakeHome(990, [{ h: 600, kids: ['head', 'row', 'row'] }, { h: 378, kids: ['head', 'body'] }]);
+		await mount();
+		await runFrames();
+		expect(list().hasAttribute('data-fill')).toBe(false);
+		const cards = host.querySelector('.fav-cards')!;
+		const watch = watchOf(mutationWatches, cards);
+		expect(watch?.targets).toEqual([[cards, { childList: true, subtree: true }]]);
+		// 後から読み込まれたカードが減って、短くなった
+		items()[0].remove();
+		list().setAttribute('data-h', '378');
+		watch!.cb();
+		watch!.cb();
+		expect(frames.size).toBe(1);
+		await runFrames();
+		expect(list().hasAttribute('data-fill')).toBe(true);
+		expect(list().style.minHeight).toBe('984px');
+		expect(items().map(i => i.style.getPropertyValue('--fav-grow'))).toEqual(['378']);
+	});
+
+	test('字の形が届いたら測り直す', async () => {
+		const fonts = Object.assign(new EventTarget(), { ready: Promise.resolve() });
+		Object.defineProperty(window.document, 'fonts', { configurable: true, value: fonts });
+		fakeHome(400, [{ h: 400, kids: ['head', 'row', 'row'] }]);
+		await mount();
+		await runFrames();
+		list().setAttribute('data-h', '995');
+		fonts.dispatchEvent(new Event('loadingdone'));
+		expect(frames.size).toBe(1);
+		await runFrames();
+		expect(list().hasAttribute('data-fill')).toBe(false);
+	});
+
+	test('外すときに、見張りを外し、待っている測り直しも捨てる', async () => {
+		const fonts = Object.assign(new EventTarget(), { ready: new Promise<void>(() => {}) });
+		Object.defineProperty(window.document, 'fonts', { configurable: true, value: fonts });
+		fakeHome(400, [{ h: 400, kids: ['head', 'row', 'row'] }]);
+		await mount();
+		const rw = watchOf(resizeWatches, scroller())!;
+		const mw = watchOf(mutationWatches, host.querySelector('.fav-cards')!)!;
+		expect(frames.size).toBe(1);
+		app!.unmount();
+		app = undefined;
+		expect(rw.disconnected).toBe(true);
+		expect(mw.disconnected).toBe(true);
+		expect(frames.size).toBe(0);
+		fonts.dispatchEvent(new Event('loadingdone'));
+		expect(frames.size).toBe(0);
+	});
+});
+
 describe('VFavoritesPage：CSS（モック favorites-page.js・index.html 506〜531 行）', () => {
 	const src = readFileSync(resolve(process.cwd(), 'src/ui/virtual/chrome/VFavoritesPage.vue'), 'utf8');
 
@@ -441,6 +645,15 @@ describe('VFavoritesPage：CSS（モック favorites-page.js・index.html 506〜
 		} finally {
 			style.remove();
 		}
+	});
+
+	test('柱を伸ばす規則（FILL_CSS）・伸ばしている間は薄れを消す・本物のホームの根の上下の余白を外す', () => {
+		expect(src).toMatch(/\.fav-cards :global\(\[data-fav-list\]\[data-fill\] > \[data-fav-item\]\) \{ flex-grow: var\(--fav-grow, 1\); \}/);
+		expect(src).toMatch(/\.fav-cards :global\(\[data-fav-list\]\[data-fill\] \[data-fav-part~="grow"\]\) \{ flex-grow: 1; max-height: var\(--fav-max, none\); \}/);
+		expect(src).toMatch(/\.fav-cards :global\(\[data-fav-list\]\[data-fill\] \[data-fav-part~="start"\]\) \{ margin-top: auto; \}/);
+		expect(src).toMatch(/\.fav-cards :global\(\[data-fav-list\]\[data-fill\] \[data-fav-part~="end"\]\) \{ margin-bottom: auto; \}/);
+		expect(src).toMatch(/\.fav-scroll\[data-fill\] \{ -webkit-mask-image: none; mask-image: none; \}/);
+		expect(src).toMatch(/\.fav-cards :global\(\.hg-new-home\[data-layout='mobile'\]\) \{ padding-top: 0; padding-bottom: 0; \}/);
 	});
 
 	test('見出し・ボタン・送る入れ物・選ぶ画面の値と時間', () => {
