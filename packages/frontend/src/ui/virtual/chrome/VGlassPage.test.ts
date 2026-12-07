@@ -40,7 +40,7 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 		setup(props, { emit }) {
 			const rec: PaneRecord = { props, emit: (ev, ...args) => (emit as (e: string, ...a: unknown[]) => void)(ev, ...args), unmounted: false, paths: [] };
 			// 本物のペインは path の変わりを見て、自分のルーターをその道筋へ置き換える（同じ時機の watch で、見えた値を控える）
-			watch(() => props.path, path => { rec.paths.push(path); });
+			watch(() => (props as Record<string, unknown>).path, path => { rec.paths.push(path); });
 			mocks.panes.push(rec);
 			onBeforeUnmount(() => { rec.unmounted = true; });
 			return () => el('div', { class: 'pane-stub' });
