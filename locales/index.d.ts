@@ -19381,6 +19381,144 @@ export interface Locale extends ILocale {
                     "hataFeed": string;
                 };
             };
+            "noteCard": {
+                /**
+                 * {name} のノート
+                 */
+                "label": ParameterizedString<"name">;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * ノートを開く
+                 */
+                "openNote": string;
+                /**
+                 * 連合なし
+                 */
+                "localOnly": string;
+                /**
+                 * もっと見る
+                 */
+                "showMore": string;
+                /**
+                 * 隠す
+                 */
+                "hide": string;
+                /**
+                 * センシティブな画像
+                 */
+                "sensitive": string;
+                /**
+                 * クリックして表示
+                 */
+                "clickToShow": string;
+                /**
+                 * 返信
+                 */
+                "reply": string;
+                /**
+                 * リノート
+                 */
+                "renote": string;
+                /**
+                 * リアクション
+                 */
+                "react": string;
+                /**
+                 * リアクションを変える
+                 */
+                "reactChange": string;
+                /**
+                 * その他
+                 */
+                "more": string;
+                /**
+                 * リンクをコピー
+                 */
+                "copyLink": string;
+                /**
+                 * 通報
+                 */
+                "report": string;
+                /**
+                 * {emoji} を付けました
+                 */
+                "reacted": ParameterizedString<"emoji">;
+                /**
+                 * {emoji} を外しました
+                 */
+                "unreacted": ParameterizedString<"emoji">;
+                /**
+                 * リンクをコピーしました
+                 */
+                "linkCopied": string;
+                /**
+                 * 投稿を読み込めませんでした
+                 */
+                "loadFailed": string;
+                "visibility": {
+                    /**
+                     * ホーム
+                     */
+                    "home": string;
+                    /**
+                     * フォロワー
+                     */
+                    "followers": string;
+                    /**
+                     * ダイレクト
+                     */
+                    "specified": string;
+                };
+            };
+            "profileCard": {
+                /**
+                 * {name} のプロフィール
+                 */
+                "label": ParameterizedString<"name">;
+                /**
+                 * 許可
+                 */
+                "accept": string;
+                /**
+                 * 拒否
+                 */
+                "reject": string;
+                /**
+                 * フォローし返す
+                 */
+                "followBack": string;
+                /**
+                 * フォローする
+                 */
+                "follow": string;
+                /**
+                 * プロフィールを開く
+                 */
+                "openProfile": string;
+                /**
+                 * {name} さんのフォローを許可しました
+                 */
+                "accepted": ParameterizedString<"name">;
+                /**
+                 * {name} さんのフォローを拒否しました
+                 */
+                "rejected": ParameterizedString<"name">;
+                /**
+                 * {name} さんをフォローしました
+                 */
+                "followed": ParameterizedString<"name">;
+                /**
+                 * {name} さんにフォローリクエストを送りました
+                 */
+                "followRequested": ParameterizedString<"name">;
+                /**
+                 * プロフィールを読み込めませんでした
+                 */
+                "loadFailed": string;
+            };
         };
         "_hatady": {
             "_media": {

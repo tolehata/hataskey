@@ -1,0 +1,33 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// 投稿のカード（VNoteCard）とプロフィールのカード（VProfileCard）が分け合う殻の CSS（モック ui/note-card.js の .note-card と、
+// その × の iconButton('x', '閉じる', 'small nc-close')）。値・時間・イージングはモック index.html のまま。
+// 使い方（部品の module style のルートで）:
+//   @use '../glass/v-note-card' as nc;
+//   @include nc.note-card-shell;
+// 並びはモックの index.html の順（.glass 82 行・.glass-btn 83〜91 行・.icon-btn 99〜102 行・.note-card 350〜354 行・437〜438 行・466 行）。
+// 部品ごとの規則（.note-card.mk・.nc-head など）は、この後ろに部品が自分で書く。
+
+@use 'v-glass' as g;
+
+@mixin note-card-shell {
+	/* ガラスの板と、絵だけのボタン（共有の mixin） */
+	.glass { @include g.glass; }
+	.glass-btn { @include g.glass-btn; }
+	.icon-btn { @include g.icon-btn; }
+
+	/* 投稿のカード・プロフィールのカード（モック 349〜354 行） */
+	.note-card { position: absolute; width: min(380px, calc(100vw - 32px)); padding: 16px; border-radius: 22px; display: grid; gap: 10px; animation: card-in .45s cubic-bezier(.2,.8,.2,1); }
+	.note-card.closing { animation: card-out .26s ease forwards; }
+	@keyframes card-in { from { opacity: 0; transform: translate(var(--from-x, 0), var(--from-y, 24px)) scale(.6); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+	@keyframes card-out { to { opacity: 0; transform: translateY(10px) scale(.96); filter: blur(4px); } }
+	.nc-close { position: absolute; right: 10px; top: 10px; }
+	/* 437〜438 行 */
+	.note-card { max-height: calc(100dvh - 32px); overflow: auto; }
+	.note-card:focus { outline: none; }
+	/* 466 行のカードの分 */
+	@media (prefers-reduced-motion: reduce) { .note-card { transition: none; animation: none; } }
+}

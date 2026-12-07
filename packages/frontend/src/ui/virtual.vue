@@ -82,6 +82,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<!-- 鐘の通知の一覧（中身は右上の島の胴に描く。閉じるは鐘そのものが ×） -->
 		<VNotifySheet v-if="notifyFeed" ref="notifySheet" :feed="notifyFeed" @pick="onNotifyPick"/>
 	</VChrome>
+	<!-- 投稿のカード・プロフィールのカード（VActions.openNote・openProfile の中身。モックの #cards） -->
+	<VCardsLayer/>
 	<!-- 画面の上の真ん中の知らせ（右上の島がまだ測れていないときの受け皿。モックの #toast） -->
 	<VToastLayer ref="toastLayer"/>
 	<!-- 階を移る間の幕・「読み込んでいます…」の札・動きを減らす設定の幕・読み上げ（モックの #elevator-shield など） -->
@@ -114,6 +116,7 @@ import { useNotifyFeed } from './virtual/data/notify-feed.js';
 import { useAnnouncements } from './virtual/data/announcements.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { listenEsc } from './virtual/esc.js';
+import { keepGlassUiOff } from './virtual/glass/glass-ui-class.js';
 import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
@@ -129,6 +132,7 @@ import VNotifyIsland from './virtual/chrome/VNotifyIsland.vue';
 import VNotifySheet from './virtual/chrome/VNotifySheet.vue';
 import VToastLayer from './virtual/chrome/VToastLayer.vue';
 import VElevatorLayer from './virtual/chrome/VElevatorLayer.vue';
+import VCardsLayer from './virtual/chrome/VCardsLayer.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -476,9 +480,9 @@ let pendingNotice: string | null = null;
 
 /**
  * 扉の間に inert にする層（モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome']）。
- * 景色に貼り付いたものとまわりに焦点が入らないようにする。今ある層だけ（人・カードの層を足す課題は、ここに id を足す）
+ * 景色に貼り付いたものとまわりに焦点が入らないようにする。今ある層だけ（人の層を足す課題は、ここに id を足す）
  */
-const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-chrome'];
+const RIDE_INERT_LAYERS = ['v-css3d', 'v-capsules', 'v-chrome', 'v-cards'];
 
 function setLayersInert(on: boolean) {
 	for (const id of RIDE_INERT_LAYERS) window.document.getElementById(id)?.toggleAttribute('inert', on);
@@ -656,15 +660,19 @@ async function start() {
 
 /** 窓の Esc（開いている板を閉じる）。UI V を開いている間だけ聞く */
 let unlistenEsc: (() => void) | null = null;
+/** Hataskey UI 2 のグラス表示（html.hataGlassUi）を外しておく見張り（UI S の hataskey3.vue と同じ。カードと本物のポップアップの見た目のため） */
+let stopGlassUiOff: (() => void) | null = null;
 
 onMounted(() => {
 	window.document.documentElement.dataset.vUi = 'true';
 	unlistenEsc = listenEsc(window);
+	stopGlassUiOff = keepGlassUiOff();
 	void start();
 });
 onBeforeUnmount(() => {
 	disposed = true;
 	unlistenEsc?.();
+	stopGlassUiOff?.();
 	presence?.dispose();
 	onlineCounter?.stop();
 	capsuleFeed?.dispose();
@@ -720,16 +728,16 @@ html[data-v-ui] {
 }
 
 /* 起動の間は、景色の上のまわりを隠す（扉が開き始めてから出す。モックの :root.booting）。
-   人・カード・浮かぶ通知の層は、それを作る課題がここに足す（知らせの層 #v-toast は Task 18a） */
-html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-toast, #elevator-note, #floor-veil) {
+   人・浮かぶ通知の層は、それを作る課題がここに足す（知らせの層 #v-toast は Task 18a、カードの層 #v-cards は Task 22） */
+html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-cards, #v-toast, #elevator-note, #floor-veil) {
 	opacity: 0 !important;
 	pointer-events: none !important;
 }
 
 /* 階を移る間（フロアの設計 5.3。モック index.html の :root.in-elevator）：景色に貼り付いたもの（ガラスのページ・投稿のカプセル・ページの点・投稿のボタン）は扉の奥に隠れる。
    ページの点が隠れるので、スワイプの案内も隠す（開き切ったら戻る）。左上と右上のまわりは扉の手前に残る。
-   押せないよう全面を覆う幕（#elevator-shield。VElevatorLayer）が受ける。人・カードの層と浮かぶ通知は、それを作る課題がここに足す（浮かぶ通知は VChrome が持つ） */
-html.in-elevator :is(#v-css3d, #v-capsules),
+   押せないよう全面を覆う幕（#elevator-shield。VElevatorLayer）が受ける。人の層と浮かぶ通知は、それを作る課題がここに足す（浮かぶ通知は VChrome が持つ） */
+html.in-elevator :is(#v-css3d, #v-capsules, #v-cards),
 html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip) {
 	opacity: 0 !important;
 	pointer-events: none !important;

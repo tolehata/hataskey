@@ -1232,7 +1232,8 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保存）', () => {
 	const html = () => window.document.documentElement;
 	const live = () => host.querySelector<HTMLElement>('#floor-live')!;
-	const layerIds = ['v-css3d', 'v-capsules', 'v-chrome'];
+	// モック main.js の setLayersInert の ['css3d', 'capsules', 'people', 'cards', 'chrome'] のうち今ある層（#people は Task 23）
+	const layerIds = ['v-css3d', 'v-capsules', 'v-chrome', 'v-cards'];
 	const inert = (id: string) => window.document.getElementById(id)!.hasAttribute('inert');
 	const floorBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome button.lc-floor')!;
 	const sideBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome button.lc-side')!;
@@ -1466,7 +1467,7 @@ describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保�
 
 	test('扉の間のモックの規則：景色に貼り付いた層は扉の奥に隠れ、2F では投稿のカプセルを立てない', () => {
 		const source = readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
-		expect(source).toContain('html.in-elevator :is(#v-css3d, #v-capsules)');
+		expect(source).toContain('html.in-elevator :is(#v-css3d, #v-capsules, #v-cards)');
 		expect(source).toContain('html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip)');
 		expect(source).toContain('html.floor-2 #v-capsules { display: none; }');
 	});
@@ -1878,5 +1879,50 @@ describe('鐘の通知の一覧（VNotifySheet と useNotifyFeed・VActions の�
 		await vi.waitFor(() => expect(rows()).toHaveLength(1));
 		expect(cards()).toHaveLength(0);
 		expect(rows()[0].querySelector('.nl-dot')).not.toBeNull();
+	});
+});
+
+describe('カードの層（VCardsLayer。投稿のカード・プロフィールのカード）', () => {
+	const cardsLayer = () => host.querySelector<HTMLElement>('#v-cards')!;
+	const source = () => readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
+
+	test('#v-cards は #v-chrome と同じ並び（モックの #cards）。起動中は隠し（booting）、扉の間も扉の奥に隠す（in-elevator）', () => {
+		mount();
+		expect(cardsLayer()).not.toBeNull();
+		expect(cardsLayer().parentElement).toBe(host.querySelector('#v-chrome')!.parentElement);
+		const booting = source().match(/html\[data-v-ui\]\.booting :is\(([^)]*)\) \{\s*opacity: 0 !important;\s*pointer-events: none !important;\s*\}/);
+		expect(booting![1].split(',').map(x => x.trim())).toContain('#v-cards');
+		const ride = source().match(/html\.in-elevator :is\(([^)]*)\),/);
+		expect(ride![1].split(',').map(x => x.trim())).toContain('#v-cards');
+	});
+
+	test('通知などからの openNote(id) は、notes/show で読んで投稿のカードを開く（VActions の中身はカードの層）', async () => {
+		const sender = { id: 'u1', username: 'alice', host: null, name: 'Alice', avatarUrl: null };
+		mocks.api.mockImplementation(async (endpoint: string) => (endpoint === 'notes/show'
+			? { id: 'n1', createdAt: new Date().toISOString(), userId: 'u1', user: sender, text: 'こんばんは', cw: null, visibility: 'public', localOnly: false, reactions: {}, reactionEmojis: {}, myReaction: null, repliesCount: 0, renoteCount: 0, files: [], renote: null }
+			: []));
+		mount();
+		(mocks.injected!.actions as VActions).openNote('n1');
+		await vi.waitFor(() => expect(cardsLayer().querySelector('.note-card.mk')).not.toBeNull());
+		expect(mocks.api).toHaveBeenCalledWith('notes/show', { noteId: 'n1' });
+		expect(cardsLayer().querySelector('.mk-text')!.textContent).toBe('こんばんは');
+	});
+
+	test('UI V の間は Hataskey UI 2 のグラス表示（html.hataGlassUi）を外し、付け直されてもすぐ外す（UI S の hataskey3.vue と同じ）', async () => {
+		const html = window.document.documentElement;
+		html.classList.add('hataGlassUi');
+		try {
+			mount();
+			expect(html.classList.contains('hataGlassUi')).toBe(false);
+			html.classList.add('hataGlassUi');
+			await new Promise<void>(r => setTimeout(r, 0));
+			expect(html.classList.contains('hataGlassUi')).toBe(false);
+			unmount();
+			html.classList.add('hataGlassUi');
+			await new Promise<void>(r => setTimeout(r, 0));
+			expect(html.classList.contains('hataGlassUi')).toBe(true);
+		} finally {
+			html.classList.remove('hataGlassUi');
+		}
 	});
 });
