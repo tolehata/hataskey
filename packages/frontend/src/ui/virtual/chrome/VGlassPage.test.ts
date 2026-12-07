@@ -1,0 +1,379 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// アプリの板の中身（設計 6.5.1。モック ui/snap-page.js の写しの代わりに、本物の画面を描く）。
+// Hatask の種類・Hatady・HataFeed は本物の HatagoesPane、通知は本物の pages/notifications.vue。
+// 渡す値と知らせの受け方は、本物の HataGoes の外枠（pages/hatagoes.vue）が HatagoesPane を使う形に合わせる。
+// 見た目はいつも夜（Night）と暗い既定のテーマで描き、ガラスの層をかける（Review Focus 2）。
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createApp, h, nextTick, reactive } from 'vue';
+import { V_ACTIONS, createVActions, registerActions } from '../inject.js';
+import { darkBaseVars, glassSkinClass } from '../glass/index.js';
+import { PAGE_PATHS } from '../pages.js';
+import VGlassPage from './VGlassPage.vue';
+import type { App } from 'vue';
+import { provideMetadataReceiver } from '@/page.js';
+
+type PaneRecord = { props: Record<string, unknown>; emit: (ev: string, ...args: unknown[]) => void; unmounted: boolean };
+
+const mocks = vi.hoisted(() => ({
+	panes: [] as PaneRecord[],
+	notifications: 0,
+	prefs: null as null | { homeLayout: { value: unknown }; load: ReturnType<typeof import('vitest').vi.fn>; save: ReturnType<typeof import('vitest').vi.fn> },
+	me: { id: 'me', isAdmin: false, isModerator: false, policies: { canAccessHataFeed: true } } as object | null,
+	paneProps: ['app', 'path', 'active', 'monochrome', 'appearance', 'launcherApps', 'wide', 'hatadyHeaderDate', 'hatadyHeaderActions', 'hatadyHeaderOverview', 'newLook', 'lookChosen', 'windowed', 'homeLayout', 'saveHomeLayout', 'homeEditing', 'darkSync', 'feedHeader', 'feedCase', 'feedOverlay', 'hatadyLookActions', 'hatadyLookRow2', 'hatadyLookPop'],
+}));
+
+// 本物のペインの代わりに、受け取った値と知らせの口を記録する
+vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
+	const { defineComponent, h: el, onBeforeUnmount } = await import('vue');
+	return { default: defineComponent({
+		name: 'HatagoesPane',
+		props: mocks.paneProps,
+		emits: ['navigate', 'register', 'unregister', 'appearance', 'mode', 'changed', 'exit', 'leave', 'openLauncherScreen', 'openAllApps', 'shellNavigate', 'create', 'notifications', 'closeCreate', 'settings', 'endHomeEdit'],
+		setup(props, { emit }) {
+			const rec: PaneRecord = { props, emit: (ev, ...args) => (emit as (e: string, ...a: unknown[]) => void)(ev, ...args), unmounted: false };
+			mocks.panes.push(rec);
+			onBeforeUnmount(() => { rec.unmounted = true; });
+			return () => el('div', { class: 'pane-stub' });
+		},
+	}) };
+});
+vi.mock('@/pages/notifications.vue', async () => {
+	const { defineComponent, h: el } = await import('vue');
+	const { definePage } = await import('@/page.js');
+	// defineAsyncComponent が default を取るように、ES モジュールの印を付ける
+	return { __esModule: true, default: defineComponent({
+		name: 'NotificationsPage',
+		setup() {
+			definePage(() => ({ title: 'notifications' }));
+			mocks.notifications++;
+			return () => el('div', { class: 'notifications-stub' });
+		},
+	}) };
+});
+vi.mock('@/utility/hatagoes-preferences.js', async () => {
+	const { ref } = await import('vue');
+	const { vi: v } = await import('vitest');
+	const { defaultHataskHomeLayout } = await import('@/utility/hatask-home-layout.js');
+	return {
+		useHatagoesPreferences: () => {
+			mocks.prefs = { homeLayout: ref({ ...defaultHataskHomeLayout(), darkSync: true }), load: v.fn(async () => {}), save: v.fn(async () => {}) };
+			return mocks.prefs;
+		},
+	};
+});
+vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
+// テーマ（theme.ts）が読む os.js の先は、ここでは使わない（glass/dark-base.test.ts と同じ）
+vi.mock('@/os.js', () => ({ alert: vi.fn() }));
+// ログインしている扱いなので、読み込んだ部品が端末の設定をサーバーへ読みに行く。返事は返さない
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: () => new Promise(() => {}) }));
+
+const openRoute = vi.fn();
+const toast = vi.fn();
+/** UI V の根（virtual.vue）が置く、ページの見出しの受け口の代わり */
+const receiver = vi.fn();
+const state = reactive({ uid: 'cal', kind: 'cal', portrait: false, active: false });
+const events: string[] = [];
+let app: App | undefined;
+let host: HTMLElement;
+
+async function mount(kind: string, o: { portrait?: boolean; active?: boolean } = {}) {
+	state.uid = kind;
+	state.kind = kind;
+	state.portrait = o.portrait ?? false;
+	state.active = o.active ?? false;
+	host = window.document.createElement('div');
+	window.document.body.append(host);
+	const actions = createVActions({ goToPage: () => true });
+	registerActions(actions, { openRoute, toast });
+	app = createApp({
+		setup() {
+			provideMetadataReceiver(receiver);
+			return () => h(VGlassPage, { uid: state.uid, kind: state.kind, portrait: state.portrait, active: state.active, onExit: () => events.push('exit') });
+		},
+	});
+	app.provide(V_ACTIONS, actions);
+	app.mount(host);
+	await nextTick();
+	await nextTick();
+}
+
+const pane = () => mocks.panes.at(-1)!;
+const frame = () => host.firstElementChild as HTMLElement;
+const band = () => host.querySelector<HTMLElement>('.app-band');
+
+beforeEach(() => {
+	mocks.panes.length = 0;
+	mocks.notifications = 0;
+	mocks.prefs = null;
+	openRoute.mockClear();
+	toast.mockClear();
+	receiver.mockClear();
+	events.length = 0;
+});
+afterEach(() => {
+	app?.unmount();
+	app = undefined;
+	host.remove();
+	const root = window.document.documentElement;
+	delete root.dataset.colorScheme;
+	root.style.removeProperty('--MI_THEME-bg');
+	root.style.removeProperty('--MI_THEME-fg');
+});
+
+describe('VGlassPage：中身', () => {
+	test('Hatask の種類は本物のペインを PAGE_PATHS の道筋で描く（外枠と同じ値）', async () => {
+		await mount('cal');
+		expect(mocks.panes).toHaveLength(1);
+		const p = pane().props;
+		expect(p.app).toBe('hatask');
+		expect(p.path).toBe('/hatask?tab=cal');
+		expect(p.active).toBe(false);
+		expect(p.wide).toBe(true);
+		expect(p.lookChosen).toBe(true);
+		expect(Array.isArray(p.launcherApps)).toBe(true);
+		expect((p.launcherApps as unknown[]).length).toBeGreaterThan(0);
+		// 帯はない（Hatask は外枠の置き場を使わない）
+		expect(band()).toBeNull();
+		for (const k of ['feedHeader', 'feedCase', 'feedOverlay', 'hatadyLookActions', 'hatadyLookRow2', 'hatadyLookPop']) expect(p[k] ?? null).toBeNull();
+	});
+
+	test('active はそのまま paneActive になる', async () => {
+		await mount('todo', { active: true });
+		expect(pane().props.active).toBe(true);
+		state.active = false;
+		await nextTick();
+		expect(pane().props.active).toBe(false);
+		expect(mocks.panes).toHaveLength(1);
+	});
+
+	test('ホームは、本物のホームの並び（homeV4）を読んで渡し、並べ替えの保存は本物の保存へ', async () => {
+		await mount('home');
+		expect(mocks.prefs!.load).toHaveBeenCalledTimes(1);
+		const p = pane().props;
+		expect(p.app).toBe('hatask');
+		expect(p.path).toBe('/hatask');
+		expect(p.homeLayout).toEqual(mocks.prefs!.homeLayout.value);
+		// ダーク連動は、ホームの並びの darkSync と夜の見た目から（外枠の hataskHomeDarkSync と同じ）
+		expect(p.darkSync).toBe(true);
+		const layout = { ...(p.homeLayout as object) };
+		await (p.saveHomeLayout as (l: unknown) => Promise<void>)(layout);
+		expect(mocks.prefs!.save).toHaveBeenCalledWith('homeV4', layout);
+	});
+
+	test('ホームの並びを保存できなかったら、外枠と同じ知らせを出して投げ直す', async () => {
+		await mount('home');
+		mocks.prefs!.save.mockRejectedValueOnce(new Error('x'));
+		await expect((pane().props.saveHomeLayout as (l: unknown) => Promise<void>)({})).rejects.toThrow('x');
+		expect(toast).toHaveBeenCalledTimes(1);
+	});
+
+	test('ホームのほかの種類は、ホームの並びを読まない', async () => {
+		await mount('meal');
+		expect(mocks.prefs).toBeNull();
+		expect(pane().props.homeLayout).toBeUndefined();
+	});
+
+	test('通知は本物の pages/notifications.vue を描く（ペインは使わない）', async () => {
+		await mount('notifications');
+		await vi.dynamicImportSettled();
+		await nextTick();
+		expect(mocks.panes).toHaveLength(0);
+		expect(mocks.notifications).toBe(1);
+		const page = host.querySelector('.notifications-stub')!;
+		expect(page).not.toBeNull();
+		// 本物の画面と同じく、大きさの入れ物（_pageContainer）の中に描く
+		expect(page.parentElement!.classList.contains('_pageContainer')).toBe(true);
+		expect(band()).toBeNull();
+	});
+});
+
+describe('VGlassPage：ページの見出し', () => {
+	test('板の中の本物の画面の見出し（definePage）は、UI V の見出し（窓の題）へ渡さない', async () => {
+		await mount('notifications');
+		await vi.dynamicImportSettled();
+		await nextTick();
+		expect(mocks.notifications).toBe(1);
+		expect(receiver).not.toHaveBeenCalled();
+	});
+});
+
+describe('VGlassPage：夜の見た目', () => {
+	test('forces night look and dark base regardless of user theme', async () => {
+		// 使う人は明るいテーマ（Day の見た目・明るい土台）を選んでいる
+		const root = window.document.documentElement;
+		root.dataset.colorScheme = 'light';
+		root.style.setProperty('--MI_THEME-bg', '#ffffff');
+		root.style.setProperty('--MI_THEME-fg', '#111111');
+		await mount('hatady');
+		expect(pane().props.newLook).toBe('night');
+		// 夜の見た目は暗い地なので、ロゴは単色（外枠の brandOnDark と同じ）
+		expect(pane().props.monochrome).toBe(true);
+		expect(frame().classList.contains(glassSkinClass)).toBe(true);
+		const vars = darkBaseVars();
+		for (const [k, v] of Object.entries(vars)) expect(frame().style.getPropertyValue(k)).toBe(v);
+		expect(frame().style.getPropertyValue('--MI_THEME-bg')).not.toBe('#ffffff');
+		// Hatady・HataFeed のダーク連動もいつも入れる（暗い表示にそろえる）
+		expect(pane().props.darkSync).toBe(true);
+	});
+});
+
+describe('VGlassPage：Hatady・HataFeed の帯', () => {
+	test('Hatady の板だけ上の端に帯があり、帯の中の要素がペインの置き場に渡る', async () => {
+		await mount('hatady');
+		const p = pane().props;
+		expect(p.app).toBe('hatady');
+		expect(p.path).toBe('/hatady');
+		expect(band()).not.toBeNull();
+		// 帯が板の上の端（外枠の最初の子）、その下に中身
+		expect(frame().firstElementChild).toBe(band());
+		for (const k of ['hatadyLookActions', 'hatadyLookRow2', 'hatadyLookPop']) {
+			expect(p[k]).toBeInstanceOf(HTMLElement);
+			expect(band()!.contains(p[k] as HTMLElement)).toBe(true);
+		}
+		expect(p.feedHeader ?? null).toBeNull();
+		expect(p.feedCase ?? null).toBeNull();
+		// 重ねる層は板いっぱい（外枠の中、帯の外）
+		expect(p.feedOverlay).toBeInstanceOf(HTMLElement);
+		expect(frame().contains(p.feedOverlay as HTMLElement)).toBe(true);
+		expect(band()!.contains(p.feedOverlay as HTMLElement)).toBe(false);
+	});
+
+	test('縦長の HataFeed の板は、帯の中の「!」の置き場と入れ物が渡る', async () => {
+		await mount('hatafeed', { portrait: true });
+		const p = pane().props;
+		expect(p.app).toBe('hatafeed');
+		expect(p.path).toBe('/hatafeed');
+		expect(p.wide).toBe(false);
+		expect(band()!.contains(p.feedHeader as HTMLElement)).toBe(true);
+		expect(band()!.contains(p.feedCase as HTMLElement)).toBe(true);
+		expect(p.feedOverlay).toBeInstanceOf(HTMLElement);
+		expect(p.hatadyLookActions ?? null).toBeNull();
+	});
+
+	test('帯と中身を合わせた大きさは、板の箱（panelSize）と同じ', async () => {
+		await mount('hatady');
+		// 外枠が板の箱（倍率で割った大きさ）で、帯と中身はその中に縦に並ぶ（中身が残りを埋める）
+		expect([frame().style.width, frame().style.height, frame().style.transform]).toEqual(['1000px', '820px', 'scale(1)']);
+		const body = frame().querySelector<HTMLElement>(':scope > .pane-body')!;
+		expect(band()!.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(body.querySelector('.pane-stub')).not.toBeNull();
+		const dark = readFileSync(resolve(process.cwd(), 'src/ui/virtual/chrome/VDarkGlass.vue'), 'utf8');
+		expect(dark).toMatch(/display: flex;\s*flex-direction: column;/);
+		const page = readFileSync(resolve(process.cwd(), 'src/ui/virtual/chrome/VGlassPage.vue'), 'utf8');
+		expect(page).toMatch(/\.pane-body \{\s*flex: 1 1 0;\s*min-height: 0;/);
+	});
+
+	test('switches layout when orientation flips', async () => {
+		await mount('hatady');
+		expect(pane().props.wide).toBe(true);
+		const wide = { row2: pane().props.hatadyLookRow2, pop: pane().props.hatadyLookPop, actions: pane().props.hatadyLookActions };
+		expect([frame().style.width, frame().style.height, frame().style.transform]).toEqual(['1000px', '820px', 'scale(1)']);
+		state.portrait = true;
+		await nextTick();
+		await nextTick();
+		expect(pane().props.wide).toBe(false);
+		expect([frame().style.width, frame().style.height, frame().style.transform]).toEqual(['380px', '690px', 'scale(2)']);
+		// 帯の置き場の要素も付け替わる
+		expect(pane().props.hatadyLookRow2).toBeInstanceOf(HTMLElement);
+		expect(pane().props.hatadyLookRow2).not.toBe(wide.row2);
+		expect(band()!.contains(pane().props.hatadyLookRow2 as HTMLElement)).toBe(true);
+		expect(pane().props.hatadyLookPop ?? null).toBeNull();
+		expect(pane().props.hatadyLookActions).toBe(wide.actions);
+		// ペインは作り直さない
+		expect(mocks.panes).toHaveLength(1);
+		state.portrait = false;
+		await nextTick();
+		await nextTick();
+		expect(pane().props.wide).toBe(true);
+		expect(pane().props.hatadyLookPop).toBeInstanceOf(HTMLElement);
+	});
+});
+
+describe('VGlassPage：板の外へ出る道', () => {
+	test('別のアプリへ移る（navigate）と、VActions.openRoute にアドレスバーの住所を渡す', async () => {
+		await mount('cal');
+		pane().emit('navigate', '/hatady');
+		expect(openRoute).toHaveBeenCalledWith(PAGE_PATHS.hatady);
+		pane().emit('navigate', '/@alice');
+		expect(openRoute).toHaveBeenLastCalledWith('/@alice');
+	});
+
+	test('同じペインの中で移るだけなら、板の中に残る（道筋だけ控える）', async () => {
+		await mount('cal');
+		pane().emit('navigate', '/hatask?tab=todo');
+		await nextTick();
+		expect(openRoute).not.toHaveBeenCalled();
+		expect(pane().props.path).toBe('/hatask?tab=todo');
+		expect(mocks.panes).toHaveLength(1);
+	});
+
+	test('leave は道筋のまま、shellNavigate はアドレスバーの住所で openRoute へ', async () => {
+		await mount('home');
+		pane().emit('leave', '/hata-igo');
+		expect(openRoute).toHaveBeenLastCalledWith('/hata-igo');
+		pane().emit('shellNavigate', '/hatask?tab=mood');
+		expect(openRoute).toHaveBeenLastCalledWith(PAGE_PATHS.mood);
+		pane().emit('shellNavigate', '/hatafeed');
+		expect(openRoute).toHaveBeenLastCalledWith(PAGE_PATHS.hatafeed);
+	});
+
+	test('すべてのアプリ・通知・よく使う画面', async () => {
+		await mount('home');
+		pane().emit('openAllApps', 'hataskey');
+		expect(openRoute).toHaveBeenLastCalledWith('/hatask?view=apps');
+		pane().emit('notifications');
+		expect(openRoute).toHaveBeenLastCalledWith(PAGE_PATHS.notifications);
+		pane().emit('openLauncherScreen', 'hatask.todo');
+		expect(openRoute).toHaveBeenLastCalledWith(PAGE_PATHS.todo);
+		openRoute.mockClear();
+		pane().emit('openLauncherScreen', 'no-such-screen');
+		expect(openRoute).not.toHaveBeenCalled();
+	});
+
+	test('exit は親へ知らせる（焚き火へ戻るのは VPageHost）', async () => {
+		await mount('hatafeed');
+		pane().emit('exit');
+		expect(events).toEqual(['exit']);
+	});
+});
+
+describe('VGlassPage：外枠の受け持ち', () => {
+	test('register・unregister で受け取ったアプリの口で、そのアプリの設定を開く。Hatask の設定は外枠の設定の画面', async () => {
+		await mount('hatady');
+		const bridge = { openSettings: vi.fn(), create: vi.fn() };
+		pane().emit('register', 'hatady', bridge);
+		pane().emit('settings', 'hatady', 'display');
+		expect(bridge.openSettings).toHaveBeenCalledWith('display');
+		pane().emit('unregister', 'hatady', bridge);
+		pane().emit('settings', 'hatady');
+		expect(bridge.openSettings).toHaveBeenCalledTimes(1);
+		pane().emit('settings', 'hatask');
+		expect(openRoute).toHaveBeenLastCalledWith('/hatask?view=settings');
+	});
+
+	test('別の口を外す知らせでは、今の口を外さない（外枠の unregisterBridge と同じ）', async () => {
+		await mount('hatady');
+		const a = { openSettings: vi.fn(), create: vi.fn() };
+		const b = { openSettings: vi.fn(), create: vi.fn() };
+		pane().emit('register', 'hatady', a);
+		pane().emit('register', 'hatady', b);
+		pane().emit('unregister', 'hatady', a);
+		pane().emit('settings', 'hatady');
+		expect(b.openSettings).toHaveBeenCalledTimes(1);
+		expect(a.openSettings).not.toHaveBeenCalled();
+	});
+
+	test('appearance で受け取った見た目を、そのペインに渡し返す', async () => {
+		await mount('cal');
+		const look = { theme: 'night', cssVars: { '--x': '1' } };
+		pane().emit('appearance', look);
+		await nextTick();
+		expect(pane().props.appearance).toEqual(look);
+	});
+});
