@@ -11,10 +11,12 @@ SPDX-License-Identifier: AGPL-3.0-only
   - 輪が止まっている板（pageSettled から pageLeave まで）だけ active。ほかの板は inert にして、押せず、フォーカスも取らない
     （起動の間は焚き火で止まっているので、どの板も inert。階を移る間は #v-css3d ごと inert（virtual.vue の RIDE_INERT_LAYERS））
 種類ごとの中身は下の表で決める。焚き火・書斎は景色を見せるので描かない。
-タイムラインは VTimelinePage（Task 26）、お気に入りは VFavoritesPage（Task 27）。臨時のページ（Task 28）は、表に 1 行足す。
-中身が輪の項目を書き換えたいとき（タイムラインの tl・お気に入りの cards）は ringEntry を出す。ここで板の uid を付けて外（virtual.vue）へ出し、
-virtual.vue が page-ring.js の setEntry・world.setRing・端末の保存（pages / pagesUpper）を行う。
-板そのものの CSS（モック index.html 468〜493 行）もここに置く（板は景色が作るので、素の class 名に当てる）。
+タイムラインは VTimelinePage（Task 26）、お気に入りは VFavoritesPage（Task 27）。
+臨時のページ（Task 28）は、写しのない画面（kind 'app'）なら VTempPage（輪の app の道筋を自分のルーターで描く）、写しのあるアプリならアプリの板と同じ中身。
+中身が輪の項目を書き換えたいとき（タイムラインの tl・お気に入りの cards・臨時のページの name）は ringEntry を出す。ここで板の uid を付けて外（virtual.vue）へ出し、
+virtual.vue が page-ring.js の setEntry・world.setRing・端末の保存（pages / pagesUpper）を行う（臨時のページの name は data/route-flow.ts の rename）。
+臨時のページの中で道筋が移ったら route を出す。ここで板の uid を付けて外へ出し、virtual.vue が住所の決まり（data/route-flow.ts）へ渡す。
+板そのものの CSS（モック index.html 468〜496 行）もここに置く（板と、臨時のページの右上の × は景色が作るので、素の class 名に当てる）。
 -->
 
 <template>
@@ -26,6 +28,7 @@ virtual.vue が page-ring.js の setEntry・world.setRing・端末の保存（pa
 			:inert="page.entry.uid !== settledUid"
 			@exit="backToAnchor"
 			@ringEntry="(patch: Partial<VRingEntry>) => emit('ringEntry', page.entry.uid, patch)"
+			@route="(path: string) => emit('route', page.entry.uid, path)"
 		/>
 	</Teleport>
 </template>
@@ -37,6 +40,7 @@ import { V_ACTIONS, V_WORLD } from '../inject.js';
 import VGlassPage from './VGlassPage.vue';
 import VTimelinePage from './VTimelinePage.vue';
 import VFavoritesPage from './VFavoritesPage.vue';
+import VTempPage from './VTempPage.vue';
 import type { Component } from 'vue';
 import type { VFloor, VRingEntry } from '../world-types.js';
 
@@ -54,8 +58,10 @@ const props = defineProps<{
 	portrait: boolean;
 }>();
 const emit = defineEmits<{
-	/** 中身が、その板の輪の項目を書き換えたい（タイムラインの tl・お気に入りの cards） */
+	/** 中身が、その板の輪の項目を書き換えたい（タイムラインの tl・お気に入りの cards・臨時のページの name） */
 	ringEntry: [uid: string, patch: Partial<VRingEntry>];
+	/** 臨時のページの中で道筋が移った（住所の形） */
+	route: [uid: string, path: string];
 }>();
 
 const world = inject(V_WORLD, null);
@@ -79,6 +85,12 @@ const favoritesPage: PageDef = {
 	props: (entry, state) => ({ cards: entry.cards ?? null, portrait: state.portrait, active: state.active }),
 };
 
+/** 臨時のページの写しのない画面（輪の app の道筋を描く） */
+const tempPage: PageDef = {
+	component: VTempPage,
+	props: (entry, state) => ({ uid: entry.uid, path: entry.app ?? '/', portrait: state.portrait }),
+};
+
 /** 輪の固定のページの種類 → 中身。焚き火・書斎は描かない */
 const PAGES: Partial<Record<string, PageDef>> = {
 	home: appPage,
@@ -93,8 +105,19 @@ const PAGES: Partial<Record<string, PageDef>> = {
 	timeline: timelinePage,
 	favorites: favoritesPage,
 };
-/** 臨時のページ（temp）の種類 → 中身。Task 28 がここに足す */
-const TEMP_PAGES: Partial<Record<string, PageDef>> = {};
+/** 臨時のページ（temp）の種類 → 中身。写しのあるアプリは、輪のページと同じアプリの板 */
+const TEMP_PAGES: Partial<Record<string, PageDef>> = {
+	app: tempPage,
+	home: appPage,
+	cal: appPage,
+	todo: appPage,
+	mood: appPage,
+	meal: appPage,
+	flowers: appPage,
+	hatady: appPage,
+	hatafeed: appPage,
+	notifications: appPage,
+};
 
 const defOf = (entry: VRingEntry): PageDef | undefined => (entry.temp ? TEMP_PAGES : PAGES)[entry.kind];
 
@@ -177,6 +200,22 @@ function backToAnchor() {
 	:global(.gp-snap > .v-page-host) { --rd-sheen: 1; --rd-dim: .85; --rd-dark: 0; --rd-dark-top: 0; --rd-dark-mid: 0; --rd-dark-bot: 0; --rd-shadow: 0; --ink-dim: rgba(244, 239, 232, .85); }
 	/* タイムラインの板の中身の入れ物（world.js の .v-page-host）は箱を作らない。モックと同じく、.tl が .gp-inner の縦の並びにじかに入る */
 	:global(.gp-inner > .v-page-host[data-v-page="timeline"]) { display: contents; }
+	/* 臨時のページの写しのない画面（VTempPage）の入れ物：写しの板と同じく板いっぱいに組み、読みやすさの変数を止める（中は VDarkGlass が板の大きさに組む）。
+	   モックは名前だけの板（.app-ph）だったので、その CSS は写さない */
+	:global(.gp-inner > .v-page-host[data-v-page="app"]) { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+	:global(.gp-inner > .v-page-host[data-v-page="app"]) { --rd-sheen: 1; --rd-dim: .85; --rd-dark: 0; --rd-dark-top: 0; --rd-dark-mid: 0; --rd-dark-bot: 0; --rd-shadow: 0; --ink-dim: rgba(244, 239, 232, .85); }
+	:global(.gp-temp > .gp-inner) { border-radius: inherit; }
+	/* 回る途中に隠すときもぼかさない（本物の画面の上のぼかしは、現れる間ずっと描き直しになる。写しの板と同じ） */
+	:global(.gp-temp > .gp-inner.gp-empty) { filter: none; }
+	/* 臨時のページの右上の丸い ×（scene/glass-pages.js の .gp-close。絵のボタンの地はモック 83〜102 行、置き場と大きさは 495・496 行） */
+	:global(.gp-close) {
+		@include g.glass-btn;
+		@include g.icon-btn;
+	}
+	/* 板の上のガラスのボタンは暗くしない（モック 90 行の .glass3d .glass-btn） */
+	:global(.gpage) :global(.glass-btn) { --rd-dark-btn: 0; }
+	:global(.gpage) :global(.gp-close) { position: absolute; z-index: 3; top: max(22px, calc(14px / var(--gp-k, 1))); right: max(22px, calc(14px / var(--gp-k, 1))); width: max(64px, calc(44px / var(--gp-k, 1))); height: max(64px, calc(44px / var(--gp-k, 1))); border-radius: 50%; padding: 0; display: grid; place-items: center; }
+	:global(.gpage) :global(.gp-close) :global(.ti) { font-size: max(28px, calc(19px / var(--gp-k, 1))); }
 	/* 遠くの写しの板：消さずに透明のまま残す（視界に入るときにつかえない）。後ろをにじませる処理だけ止める */
 	:global(.gpage.gp-far) { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 }

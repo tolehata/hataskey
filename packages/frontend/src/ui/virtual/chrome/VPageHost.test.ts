@@ -5,7 +5,8 @@
 
 // 板の中身の置き場（設計 6.5.1）。景色が作る板の入れ物（world.pageHost）へ、ページの種類ごとの中身を Teleport で描く。
 // 初めて近づく（pageNear）までは描かない。輪から外れたら片付け、輪にある間は描いたまま残す（止まっていない板は active=false で inert）。
-// 種類ごとの中身は表（kind → 部品）で決める。タイムライン（Task 26）は VTimelinePage。お気に入り（Task 27）・臨時のページ（Task 28）は表に 1 行足す。
+// 種類ごとの中身は表（kind → 部品）で決める。タイムライン（Task 26）は VTimelinePage、お気に入り（Task 27）は VFavoritesPage。
+// 臨時のページ（Task 28）は、写しのない画面なら VTempPage（輪の app の道筋を描く）、写しのあるアプリならアプリの板の中身。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -70,6 +71,23 @@ vi.mock('./VFavoritesPage.vue', async () => {
 	}) };
 });
 
+// 臨時のページ（写しのない画面）の中身の代わりに、受け取った値を記録する（中身は VTempPage.test.ts で確かめる）
+vi.mock('./VTempPage.vue', async () => {
+	const { defineComponent, h: el, onBeforeUnmount, getCurrentInstance } = await import('vue');
+	return { default: defineComponent({
+		name: 'VTempPage',
+		props: ['uid', 'path', 'portrait'],
+		emits: ['route', 'ringEntry'],
+		setup(props, { emit, attrs }) {
+			const inst = getCurrentInstance()!;
+			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: (ev, arg) => (emit as (e: string, a?: unknown) => void)(ev, arg), unmounted: false };
+			mocks.pages.push(rec);
+			onBeforeUnmount(() => { rec.unmounted = true; });
+			return () => el('div', { class: 'temp-page-stub', 'data-uid': props.uid });
+		},
+	}) };
+});
+
 const RING: VRingEntry[] = [
 	{ uid: 'fire', kind: 'fire' },
 	{ uid: 'cal', kind: 'cal' },
@@ -77,6 +95,7 @@ const RING: VRingEntry[] = [
 	{ uid: 'tl-1', kind: 'timeline', tl: 'local' },
 	{ uid: 'fav', kind: 'favorites' },
 	{ uid: 'tmp-1', kind: 'app', temp: true, app: '/my/drive', name: 'ドライブ' },
+	{ uid: 'tmp-2', kind: 'todo', temp: true, from: 'cal' },
 	{ uid: 'notifications', kind: 'notifications' },
 ];
 
@@ -84,6 +103,8 @@ const state = reactive({ ring: [...RING] as VRingEntry[], portrait: false, floor
 const goToPage = vi.fn();
 /** 中身が出した輪の項目の書き換え（ringEntry） */
 const ringEntries: Array<[string, Partial<VRingEntry>]> = [];
+/** 臨時のページの中で移った道筋（route） */
+const routes: Array<[string, string]> = [];
 let app: App | undefined;
 let root: HTMLElement;
 let world: { events: ReturnType<typeof createEmitter<VWorldEvents>>; pageHost: ReturnType<typeof vi.fn> };
@@ -111,6 +132,7 @@ function mount() {
 		floor: state.floor,
 		portrait: state.portrait,
 		onRingEntry: (uid: string, patch: Partial<VRingEntry>) => ringEntries.push([uid, patch]),
+		onRoute: (uid: string, path: string) => routes.push([uid, path]),
 	}) });
 	app.provide(V_WORLD, world as unknown as VWorld);
 	app.provide(V_ACTIONS, createVActions({ goToPage }));
@@ -131,6 +153,7 @@ beforeEach(() => {
 	state.floor = 1;
 	goToPage.mockClear();
 	ringEntries.length = 0;
+	routes.length = 0;
 });
 afterEach(() => {
 	app?.unmount();
@@ -176,12 +199,49 @@ describe('VPageHost：描き始める時機', () => {
 		await near('nowhere');
 		expect(mocks.pages).toHaveLength(0);
 	});
+});
 
-	test('臨時のページは、まだ描かない（Task 28 が表に足す）', async () => {
+describe('VPageHost：臨時のページ（Task 28）', () => {
+	test('写しのない画面の臨時のページには VTempPage を描き、uid・道筋（輪の app）・縦横を渡す。止まるまでは inert', async () => {
 		mount();
 		await near('tmp-1');
-		expect(mocks.pages).toHaveLength(0);
-		expect(hosts['tmp-1'].childElementCount).toBe(0);
+		const p = pageOf('tmp-1')!;
+		expect(hosts['tmp-1'].querySelector('.temp-page-stub')).not.toBeNull();
+		expect(p.props).toMatchObject({ uid: 'tmp-1', path: '/my/drive', portrait: false });
+		expect(p.el().inert).toBe(true);
+		world.events.emit('pageSettled', { uid: 'tmp-1' });
+		await nextTick();
+		expect(p.el().inert).toBe(false);
+		state.portrait = true;
+		await nextTick();
+		expect(p.props.portrait).toBe(true);
+	});
+
+	test('写しのあるアプリの臨時のページは、アプリの板の中身（種類の板と同じ）', async () => {
+		mount();
+		await near('tmp-2');
+		const p = pageOf('tmp-2')!;
+		expect(hosts['tmp-2'].querySelector('.glass-page-stub')).not.toBeNull();
+		expect(p.props).toMatchObject({ uid: 'tmp-2', kind: 'todo', portrait: false, active: false });
+	});
+
+	test('中で移った道筋（route）と、中の画面の題（ringEntry の name）を、その板の uid を付けて外へ出す', async () => {
+		mount();
+		await near('tmp-1');
+		pageOf('tmp-1')!.emit('route', '/my/drive/folder/f1');
+		pageOf('tmp-1')!.emit('ringEntry', { name: 'ドライブ' });
+		expect(routes).toEqual([['tmp-1', '/my/drive/folder/f1']]);
+		expect(ringEntries).toEqual([['tmp-1', { name: 'ドライブ' }]]);
+	});
+
+	test('名前が替わっても作り直さない', async () => {
+		mount();
+		await near('tmp-1');
+		const first = pageOf('tmp-1')!;
+		state.ring = RING.map(e => (e.uid === 'tmp-1' ? { ...e, name: 'マイドライブ' } : e));
+		await nextTick();
+		expect(first.unmounted).toBe(false);
+		expect(mocks.pages).toHaveLength(1);
 	});
 });
 
@@ -360,5 +420,17 @@ describe('VPageHost：板の CSS（モック index.html 468〜493 行。板と�
 
 	test('タイムラインの板の入れ物は箱を作らない（モックと同じく、.tl が .gp-inner の縦の並びにじかに入る）', () => {
 		expect(src).toMatch(/:global\(\.gp-inner > \.v-page-host\[data-v-page="timeline"\]\) \{ display: contents; \}/);
+	});
+
+	test('臨時のページの右上の丸い ×（モック index.html 495・496 行。glass-btn・icon-btn の地に重ねる）', () => {
+		expect(src).toMatch(/:global\(\.gp-close\) \{\s*@include g\.glass-btn;\s*@include g\.icon-btn;\s*\}/);
+		expect(src).toContain(':global(.gpage) :global(.gp-close) { position: absolute; z-index: 3; top: max(22px, calc(14px / var(--gp-k, 1))); right: max(22px, calc(14px / var(--gp-k, 1))); width: max(64px, calc(44px / var(--gp-k, 1))); height: max(64px, calc(44px / var(--gp-k, 1))); border-radius: 50%; padding: 0; display: grid; place-items: center; }');
+		expect(src).toContain(':global(.gpage) :global(.gp-close) :global(.ti) { font-size: max(28px, calc(19px / var(--gp-k, 1))); }');
+		// 板の上のガラスのボタンは暗くしない（モック 90 行）
+		expect(src).toContain(':global(.gpage) :global(.glass-btn) { --rd-dark-btn: 0; }');
+	});
+
+	test('写しのない画面の臨時のページの入れ物は板いっぱい（中は VDarkGlass が板の大きさに組む）', () => {
+		expect(src).toMatch(/:global\(\.gp-inner > \.v-page-host\[data-v-page="app"\]\) \{ position: absolute; inset: 0; overflow: hidden; border-radius: inherit; \}/);
 	});
 });
