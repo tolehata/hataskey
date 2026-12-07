@@ -67,18 +67,46 @@ describe('useAnnouncementFlow', () => {
 		expect(shouldSuppressAnnouncementDialogs()).toBe(false);
 	});
 
-	test('帯に出すのは未読のうち display が banner のものだけ（新しい順）。既読にしたら外れる', async () => {
+	test('帯に出すのは未読のうち display が banner か normal のもの（新しい順。dialog は出さない）。既読にしたら外れる', async () => {
 		const { feed, flow } = setup([
 			ann('b-old', 'banner', '2026-12-02T03:30:00.000Z'),
 			ann('d1', 'dialog', '2026-12-01T00:00:00.000Z'),
 			ann('n1', 'normal', '2026-12-03T00:00:00.000Z'),
 			ann('b-new', 'banner', '2026-12-03T09:00:00.000Z'),
 		]);
-		expect(flow.banners.value.map(a => a.id)).toEqual(['b-new', 'b-old']);
+		expect(flow.banners.value.map(a => a.id)).toEqual(['b-new', 'n1', 'b-old']);
 		await feed.markRead('b-new');
-		expect(flow.banners.value.map(a => a.id)).toEqual(['b-old']);
+		expect(flow.banners.value.map(a => a.id)).toEqual(['n1', 'b-old']);
 		feed.unread.value = [];
 		expect(flow.banners.value).toEqual([]);
+	});
+
+	test('表示が「通常」（normal）の未読だけでも帯に出し、段を出したくなる。ダイアログの列には入らない。帯から開いて既読にしたら外れる', async () => {
+		const n = ann('n1', 'normal', '2026-12-03T00:00:00.000Z');
+		const { feed, flow } = setup([n]);
+		expect(flow.banners.value).toEqual([n]);
+		// 起動のときに未読のダイアログはないので、待たない（案内を止めない）
+		expect(flow.blocking.value).toBe(false);
+		frames(16);
+		expect(flow.annWanted.value).toBe(true);
+		frames(FIRST_DIALOG_MS + 100);
+		expect(flow.current.value).toBeNull();
+		// 帯を押して開いたダイアログのチェックで既読にする
+		flow.open(n);
+		await expect(flow.confirm(n)).resolves.toBe(true);
+		expect(feed.markRead).toHaveBeenCalledWith('n1');
+		expect(flow.banners.value).toEqual([]);
+		frames(16);
+		expect(flow.annWanted.value).toBe(false);
+	});
+
+	test('表示が「通常」の未読も、ほかの所で全部既読にしたら（readAllAnnouncements で空になる）帯から外れる', () => {
+		const { feed, flow } = setup([ann('n1', 'normal', '2026-12-03T00:00:00.000Z'), ann('n2', 'normal', '2026-12-04T00:00:00.000Z')]);
+		expect(flow.banners.value.map(a => a.id)).toEqual(['n2', 'n1']);
+		feed.unread.value = [];
+		expect(flow.banners.value).toEqual([]);
+		frames(16);
+		expect(flow.annWanted.value).toBe(false);
 	});
 
 	test('帯の段は、帯があり、焚き火のページにいて（onFire ≧ 0.5）、ダイアログの薄暗さが 0.5 未満の間だけ出したい', () => {

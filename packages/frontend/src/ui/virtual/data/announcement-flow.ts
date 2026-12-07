@@ -5,7 +5,9 @@
 
 // お知らせの帯・ダイアログ・一覧のつなぎ（モック main.js の refreshAnnouncements 608〜612 行・onRead 631〜635 行・
 // firstDialogIn 641・1787 行・dialogOpen を見る案内の門 1837・1863 行）。virtual.vue で 1 つだけ作る。
-// - 帯（chrome/VAnnouncementBanner.vue）に出すのは、未読のうち display が banner のもの（新しい順。モックの作り物の並びと同じ）。
+// - 帯（chrome/VAnnouncementBanner.vue）に出すのは、未読のうち display が banner か normal のもの（新しい順。モックの作り物の並びと同じ）。
+//   normal（管理画面の既定）も帯で見せる（UI V は自分のバナーで全部見せる。data/announcements.ts）。帯とダイアログで未読のすべてを覆うので、
+//   未読が残る間は右上の「お知らせ」を出さない（virtual.vue の announcementsRead）ままでも、見せる所がなくならない。
 //   入力バーの上の段は、帯があり、焚き火のページにいて（onFire ≧ 0.5）、ダイアログの薄暗さが 0.5 未満の間だけ出す（モック announcements.js の update）。
 //   薄暗さは景色のコマの dim（ダイアログが world.dim で渡した値。1 コマ遅れ）で見る。
 // - ダイアログ（chrome/VAnnouncementDialog.vue）は、未読のうち display が dialog のものを古い順に 1 つずつ。最初は景色のコマで 4.5 秒数えてから
@@ -40,7 +42,7 @@ const DIM_MAX = 0.5;
 export type VAnnouncementEntry = { readonly announcement: Announcement; readonly serial: number };
 
 export type VAnnouncementFlow = {
-	/** 帯に出すお知らせ（未読の banner。新しい順） */
+	/** 帯に出すお知らせ（未読の banner と normal。新しい順） */
 	banners: ComputedRef<Announcement[]>;
 	/** 開いているダイアログ（なければ null） */
 	current: Readonly<ShallowRef<VAnnouncementEntry | null>>;
@@ -62,6 +64,8 @@ export type VAnnouncementFlow = {
 };
 
 const at = (a: Announcement) => Date.parse(a.createdAt) || 0;
+/** 帯に出す表示の種類（dialog はダイアログの列へ） */
+const onBanner = (a: Announcement) => a.display === 'banner' || a.display === 'normal';
 
 export function useAnnouncementFlow(o: {
 	/** useAnnouncements（ログインしていなければ null） */
@@ -72,7 +76,7 @@ export function useAnnouncementFlow(o: {
 }): VAnnouncementFlow {
 	const releaseSuppress = suppressCommonAnnouncements();
 	const unread = computed(() => o.feed?.unread.value ?? []);
-	const banners = computed(() => unread.value.filter(a => a.display === 'banner').sort((a, b) => at(b) - at(a)));
+	const banners = computed(() => unread.value.filter(onBanner).sort((a, b) => at(b) - at(a)));
 	/** 開くのを待っているダイアログ（古い順） */
 	const queue = computed(() => unread.value.filter(a => a.display === 'dialog').sort((a, b) => at(a) - at(b)));
 

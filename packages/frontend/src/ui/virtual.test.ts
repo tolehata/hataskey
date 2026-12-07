@@ -2286,6 +2286,17 @@ describe('お知らせの帯とダイアログ', () => {
 		expect(cluster().classList.contains('ann')).toBe(false);
 	});
 
+	test('表示が「通常」の未読だけでも帯に出す（右上のお知らせは出さない）', async () => {
+		const normal = { ...annOf('n1', 'banner', '2026-12-03T09:00:00.000Z'), display: 'normal' } as Misskey.entities.Announcement;
+		mocks.me = { ...ME, unreadAnnouncements: [normal] };
+		const world = mount();
+		frames(world, 100);
+		await nextTick();
+		expect(strip()!.querySelector('.la-ttl')!.textContent).toBe('題 n1');
+		expect(chat().classList.contains('with-ann')).toBe(true);
+		expect(cluster().classList.contains('ann')).toBe(false);
+	});
+
 	test('未読のダイアログは 4.5 秒数えてから開き、その間と開いている間は、なぞりの案内を出さない。チェックで既読にし、消え終わったら案内の門が開く', async () => {
 		mocks.me = { ...ME, unreadAnnouncements: [annOf('d1', 'dialog', '2026-12-01T00:00:00.000Z', { needConfirmationToRead: true })] };
 		const world = mount();
