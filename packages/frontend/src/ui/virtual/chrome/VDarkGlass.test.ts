@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 板の中身の暗いガラスの外枠（アプリの板 VGlassPage と、臨時のページ Task 28 が使う）。
+// 板の中身の暗いガラスの外枠（アプリの板 VGlassPage・タイムラインのページ VTimelinePage と、臨時のページ Task 28 が使う）。
 // モック ui/snap-page.js の写しの箱（.snap-scale）と同じ組みで、板の大きさ（logic/panel-size.js）を倍率で割った大きさに組んで倍率で広げる。
 // ガラスの層（glass/glass-skin.scss の .v-glass-skin）と、暗い既定のテーマの変数（darkBaseVars）を付ける。
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -17,12 +17,12 @@ vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 
 let app: App | undefined;
 let host: HTMLElement;
-const state = reactive({ page: 'home', portrait: false });
+const state = reactive({ page: 'home', portrait: false, flow: false });
 
 function mount() {
 	host = window.document.createElement('div');
 	window.document.body.append(host);
-	app = createApp({ render: () => h(VDarkGlass, { page: state.page, portrait: state.portrait }, () => h('p', { class: 'inside' }, 'x')) });
+	app = createApp({ render: () => h(VDarkGlass, { page: state.page, portrait: state.portrait, flow: state.flow }, () => h('p', { class: 'inside' }, 'x')) });
 	app.mount(host);
 }
 
@@ -34,6 +34,7 @@ afterEach(() => {
 	host.remove();
 	state.page = 'home';
 	state.portrait = false;
+	state.flow = false;
 });
 
 describe('VDarkGlass', () => {
@@ -65,5 +66,19 @@ describe('VDarkGlass', () => {
 		mount();
 		const s = frame().style;
 		expect([s.width, s.height, s.transform]).toEqual(['400px', '818px', 'scale(1.1)']);
+	});
+
+	test('flow（タイムライン）：板に重ねず流れの中に置き、倍率は zoom で（モック timeline-fake.js の .tl-snap-scale。横長 0.8 倍・縦長 1.6 倍）', async () => {
+		state.page = 'timeline';
+		state.flow = true;
+		mount();
+		const s = frame().style;
+		expect([s.position, s.left, s.top, s.width, s.height, s.transform]).toEqual(['', '', '', '', '', '']);
+		expect(s.zoom).toBe('0.8');
+		expect(frame().classList.contains(glassSkinClass)).toBe(true);
+		for (const [k, v] of Object.entries(darkBaseVars())) expect(s.getPropertyValue(k)).toBe(v);
+		state.portrait = true;
+		await nextTick();
+		expect(s.zoom).toBe('1.6');
 	});
 });
