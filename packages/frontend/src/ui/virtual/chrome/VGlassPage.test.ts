@@ -18,7 +18,7 @@ import VGlassPage from './VGlassPage.vue';
 import type { App } from 'vue';
 import { provideMetadataReceiver } from '@/page.js';
 
-type PaneRecord = { props: Record<string, unknown>; emit: (ev: string, ...args: unknown[]) => void; unmounted: boolean };
+type PaneRecord = { props: Record<string, unknown>; emit: (ev: string, ...args: unknown[]) => void; unmounted: boolean; paths: unknown[] };
 
 const mocks = vi.hoisted(() => ({
 	panes: [] as PaneRecord[],
@@ -32,13 +32,15 @@ const mocks = vi.hoisted(() => ({
 
 // 本物のペインの代わりに、受け取った値と知らせの口を記録する
 vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
-	const { defineComponent, h: el, onBeforeUnmount } = await import('vue');
+	const { defineComponent, h: el, onBeforeUnmount, watch } = await import('vue');
 	return { default: defineComponent({
 		name: 'HatagoesPane',
 		props: mocks.paneProps,
 		emits: ['navigate', 'register', 'unregister', 'appearance', 'mode', 'changed', 'exit', 'leave', 'openLauncherScreen', 'openAllApps', 'shellNavigate', 'create', 'notifications', 'closeCreate', 'settings', 'endHomeEdit'],
 		setup(props, { emit }) {
-			const rec: PaneRecord = { props, emit: (ev, ...args) => (emit as (e: string, ...a: unknown[]) => void)(ev, ...args), unmounted: false };
+			const rec: PaneRecord = { props, emit: (ev, ...args) => (emit as (e: string, ...a: unknown[]) => void)(ev, ...args), unmounted: false, paths: [] };
+			// 本物のペインは path の変わりを見て、自分のルーターをその道筋へ置き換える（同じ時機の watch で、見えた値を控える）
+			watch(() => props.path, path => { rec.paths.push(path); });
 			mocks.panes.push(rec);
 			onBeforeUnmount(() => { rec.unmounted = true; });
 			return () => el('div', { class: 'pane-stub' });
@@ -325,13 +327,41 @@ describe('VGlassPage：板の外へ出る道', () => {
 		expect(openRoute).toHaveBeenLastCalledWith('/@alice');
 	});
 
-	test('同じペインの中で移るだけなら、板の中に残る（道筋だけ控える）', async () => {
+	test('同じペインの中で移るだけ（その種類の中の 1 件など）なら、板の中に残る（道筋だけ控える）', async () => {
+		await mount('cal');
+		pane().emit('navigate', '/hatask?tab=cal&hgKind=event&hgId=e1');
+		await nextTick();
+		expect(openRoute).not.toHaveBeenCalled();
+		expect(pane().props.path).toBe('/hatask?tab=cal&hgKind=event&hgId=e1');
+		expect(mocks.panes).toHaveLength(1);
+	});
+
+	test('ホームの板の /hatask?tab=home は、自分の種類の住所なので板の中に残る', async () => {
+		await mount('home');
+		pane().emit('navigate', '/hatask?tab=home');
+		await nextTick();
+		expect(openRoute).not.toHaveBeenCalled();
+		expect(pane().props.path).toBe('/hatask?tab=home');
+	});
+
+	test('同じペインの中でも、別の種類の板の住所へ移ったら、その板を開き（openRoute）、この板はもとの道筋に戻す', async () => {
 		await mount('cal');
 		pane().emit('navigate', '/hatask?tab=todo');
+		expect(openRoute).toHaveBeenCalledExactlyOnceWith(PAGE_PATHS.todo);
+		await nextTick();
+		await nextTick();
+		expect(pane().props.path).toBe('/hatask?tab=cal');
+		// ペインには、移った先といったん渡してから、もとの道筋を渡し直す（本物のペインは、ここで自分のルーターをもとの道筋へ置き換える）
+		expect(pane().paths).toEqual(['/hatask?tab=todo', '/hatask?tab=cal']);
+		expect(mocks.panes).toHaveLength(1);
+	});
+
+	test('置き換え（navigate の replace）は、別の種類の住所でも板の中に残る（画面が自分で直した道筋で、ほかの板へ回さない）', async () => {
+		await mount('cal');
+		pane().emit('navigate', '/hatask?tab=todo', true);
 		await nextTick();
 		expect(openRoute).not.toHaveBeenCalled();
 		expect(pane().props.path).toBe('/hatask?tab=todo');
-		expect(mocks.panes).toHaveLength(1);
 	});
 
 	test('leave は道筋のまま、shellNavigate はアドレスバーの住所で openRoute へ', async () => {
@@ -376,6 +406,26 @@ describe('VGlassPage：外枠の受け持ち', () => {
 		expect(bridge.openSettings).toHaveBeenCalledTimes(1);
 		pane().emit('settings', 'hatask');
 		expect(openRoute).toHaveBeenLastCalledWith('/hatask?view=settings');
+	});
+
+	test('アプリの口がまだないアプリの設定（ホームの板の Hatady・HataFeed の設定）は、そのアプリの板を開く', async () => {
+		await mount('home');
+		pane().emit('settings', 'hatady');
+		expect(openRoute).toHaveBeenLastCalledWith(PAGE_PATHS.hatady);
+		pane().emit('openLauncherScreen', 'hatafeed.display-settings');
+		await nextTick();
+		expect(openRoute).toHaveBeenLastCalledWith(PAGE_PATHS.hatafeed);
+		expect(toast).not.toHaveBeenCalled();
+	});
+
+	test('アプリの口が設定を開けなかったら、外枠と同じ知らせを出す', async () => {
+		await mount('hatady');
+		pane().emit('register', 'hatady', { openSettings: vi.fn(() => Promise.reject(new Error('x'))), create: vi.fn() });
+		pane().emit('settings', 'hatady');
+		await nextTick();
+		await nextTick();
+		expect(toast).toHaveBeenCalledTimes(1);
+		expect(openRoute).not.toHaveBeenCalled();
 	});
 
 	test('別の口を外す知らせでは、今の口を外さない（外枠の unregisterBridge と同じ）', async () => {

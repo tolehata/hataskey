@@ -8,8 +8,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 HatagoesPane に渡す値と知らせの受け方は、本物の HataGoes の外枠（pages/hatagoes.vue）が HatagoesPane を使う形に合わせる。
   - 新しい見た目はいつも夜（Night）。ロゴは単色、見た目（appearance）は受け取ってペインへ渡し返す
   - よく使う画面（launcherApps）は外枠と同じ並べ方
-  - 板の外へ出る道（別のアプリ・アプリの外・外枠の共通の画面）は VActions.openRoute へ渡す（臨時のページを開くのは Task 28）
-  - アプリの口（register・unregister）と、アプリの設定・よく使う画面を開く処理は外枠と同じ
+  - 板の外へ出る道（別のアプリ・アプリの外・外枠の共通の画面）は VActions.openRoute へ渡す（輪のページか臨時のページを開く。data/route-flow.ts）
+  - 同じペインの中でも、別の種類の板の住所（PAGE_PATHS。カレンダーの板から ToDo へなど）へ移ったら、その板を開き、この板はもとの道筋に戻す
+    （置き換え（replace）は画面が自分で直した道筋なので、ほかの板へ回さず、板の中に残す）
+  - アプリの口（register・unregister）と、アプリの設定・よく使う画面を開く処理は外枠と同じ。
+    ただし、口がまだないアプリ（ホームの板から開く Hatady・HataFeed の設定）は、外枠のように裏でアプリを組めないので、そのアプリの板を開く
 作成の面（HatagoesCreateHost）は Task 30 が受け持つので、create・closeCreate はまだ受けない。
 -->
 
@@ -48,9 +51,9 @@ HatagoesPane に渡す値と知らせの受け方は、本物の HataGoes の外
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, ref, shallowRef } from 'vue';
+import { computed, inject, nextTick, ref, shallowRef } from 'vue';
 import { V_ACTIONS } from '../inject.js';
-import { PAGE_PATHS, appAddress, leaveAddress, shellAddress } from '../pages.js';
+import { PAGE_PATHS, appAddress, leaveAddress, pageKindOf, shellAddress } from '../pages.js';
 import type { PaneTarget } from '../pages.js';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
 import type { HataGoesAppearance, HataGoesBridge } from '@/utility/hatagoes-context.js';
@@ -101,7 +104,7 @@ const emit = defineEmits<{
 }>();
 
 const actions = inject(V_ACTIONS, null);
-/** 板の外の画面を開く（臨時のページ。Task 28） */
+/** 板の外の画面を開く（輪のページか臨時のページ） */
 const goOut = (path: string) => actions?.openRoute(path);
 /** 操作の知らせ（右上の島） */
 const say = (text: string) => actions?.toast(text);
@@ -114,6 +117,8 @@ const places = computed(() => props.hosts ?? NO_HOSTS);
 /** ペインの中で移った道筋（外枠の navigateFromPane が slot.path を書き替えるのと同じ） */
 const movedPath = ref<string | null>(null);
 const panePath = computed(() => movedPath.value ?? props.target.path);
+/** この板の種類（はじめの道筋の住所から。ホームの板は home） */
+const ownKind = computed(() => pageKindOf(appAddress(props.target.path)));
 
 /** 夜の見た目は暗い地なので、ロゴは単色（外枠の brandOnDark と同じ決め方） */
 const monochrome = !isLightHataLook(NIGHT);
@@ -126,10 +131,22 @@ const screens: readonly HatagoesCatalogEntry[] = $i ? hatagoesUsageScreensForVie
 const launcherUsage = ref(readAkatsukiUsage($i?.id));
 const launcherApps = computed(() => rankHatagoesLauncherScreens(screens, launcherUsage.value));
 
-function onNavigate(path: string) {
+function onNavigate(path: string, replace = false) {
 	const out = leaveAddress(path, props.target);
-	if (out == null) movedPath.value = path;
-	else goOut(out);
+	if (out != null) {
+		goOut(out);
+		return;
+	}
+	const kind = pageKindOf(appAddress(path));
+	if (kind == null || kind === ownKind.value || replace) {
+		movedPath.value = path;
+		return;
+	}
+	// ペインはもう自分で移っているので、移った先をいったん渡してから、もとの道筋を渡し直す（ペインが自分のルーターをもとへ置き換える）
+	const prev = movedPath.value;
+	movedPath.value = path;
+	void nextTick(() => { movedPath.value = prev; });
+	goOut(appAddress(path));
 }
 
 // アプリの口（外枠の registerBridge・unregisterBridge と同じ。別の口を外す知らせでは、今の口を外さない）
@@ -149,9 +166,12 @@ async function openAppSettings(app: HatagoesApp, section?: string): Promise<bool
 		goOut(shellAddress('settings'));
 		return true;
 	}
+	const bridge = bridges.get(app);
+	if (!bridge) {
+		goOut(appAddress(`/${app}`));
+		return true;
+	}
 	try {
-		const bridge = bridges.get(app);
-		if (!bridge) throw new Error('bridge');
 		await bridge.openSettings(section);
 		return true;
 	} catch {
