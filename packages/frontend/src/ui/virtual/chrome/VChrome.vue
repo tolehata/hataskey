@@ -133,11 +133,11 @@ DOM に直接書く（並びの class と、開いたボタンの × は、ほ�
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useCssModule, useTemplateRef, watch } from 'vue';
 import { IdleFade } from '../logic/idle-fade.js';
-import { postPlace } from './post-place.js';
 import { CAP_PAD, ISLAND_W, SHEET_INSET, bodyHeight, createIslandMotion, fitSheetHeight, islandBodyTarget, islandBodyWidth, islandGeom, islandNeck, islandPath, islandWidth, pendingSheetReady, sayDuration, sheetHeight, toastBelowIsland } from '../logic/notify-island.js';
 import { escStack } from '../esc.js';
 import { V_ACTIONS, V_CHROME, V_WORLD, registerActions } from '../inject.js';
 import { morphToClose, setExpanded } from '../world/icons.js';
+import { postPlace } from './post-place.js';
 import type { VCapFlag, VChromeApi, VSheetOptions } from '../inject.js';
 import type { VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';

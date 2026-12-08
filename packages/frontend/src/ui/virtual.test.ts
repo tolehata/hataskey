@@ -17,10 +17,10 @@ import { registerActions } from './virtual/inject.js';
 import { escStack } from './virtual/esc.js';
 import { createHatagoesFocusTimer, startHatagoesFocusTimer, writeHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
 import Virtual from './virtual.vue';
+import { CLOSE_BELOW_WIDTH, CLOSE_ROOM } from './virtual/chrome/page-room.js';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
 import type { PageMetadata } from '@/page.js';
-import { CLOSE_BELOW_WIDTH, CLOSE_ROOM } from './virtual/chrome/page-room.js';
 import type { VBootFrame, VEmitter, VFrame, VQualityState, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import type { VActions } from './virtual/inject.js';
 import MkUISetupStub from '@/components/MkUISetup.vue';
@@ -1194,6 +1194,7 @@ describe('臨時のページの × の場所（setPageRoom。利用者の頼み�
 		{ uid: 'drive-1', kind: 'app', temp: true },
 		{ uid: 'home', kind: 'home' },
 	];
+
 	function layOut(capTop: string, dotsTop: number) {
 		const root = host.querySelector<HTMLElement>('#v-chrome')!;
 		root.querySelector<HTMLElement>(':scope > .lc-cap')!.style.top = capTop;
@@ -3341,8 +3342,8 @@ describe('＋ の追加メニュー（VAddSheet・data/add-flow.ts のつなぎ�
 		toPage(world, 'meal', 2);
 		await flush();
 		const created: string[][] = [];
-		mocks.creates.set('cal', (app, kind) => created.push(['cal', app, kind]));
-		mocks.creates.set('meal', (app, kind) => created.push(['meal', app, kind]));
+		mocks.creates.set('cal', (appId, kind) => created.push(['cal', appId, kind]));
+		mocks.creates.set('meal', (appId, kind) => created.push(['meal', appId, kind]));
 		plusBtn().click();
 		await flush();
 		row('event').click();
@@ -3429,7 +3430,7 @@ describe('右上の砂時計（VFocusTimer のつなぎ。モック main.js 518�
 		await flush();
 		expect(focusBtn()!.classList.contains('live')).toBe(true);
 		const created: string[][] = [];
-		mocks.creates.set('hatady', (app, kind) => created.push([app, kind]));
+		mocks.creates.set('hatady', (appId, kind) => created.push([appId, kind]));
 		vi.advanceTimersByTime(25 * 60_000 + 300);
 		await flush();
 		expect(world.stoke).toHaveBeenCalledTimes(1);

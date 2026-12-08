@@ -838,6 +838,7 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 			boxRect = r;
 			box.getBoundingClientRect = () => ({ ...r, x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top, toJSON: () => r }) as DOMRect;
 		};
+
 		async function mountWithBoard() {
 			state.canPost = true;
 			mount();
@@ -850,6 +851,7 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 			(world as unknown as { pageHost: (uid: string) => HTMLElement | null }).pageHost = uid => (uid === 'p1' ? content : null);
 			place({ left: 200, right: 700, top: 60, bottom: 640 });
 		}
+
 		const settled = (uid = 'p1') => { world.events.emit('pageSettled', { uid }); frames(32); };
 
 		test('板が止まったら、＋ を板の右の縁のすぐ外（16px）に、板の下の端にそろえて置く（--post-left・--post-bottom）', async () => {

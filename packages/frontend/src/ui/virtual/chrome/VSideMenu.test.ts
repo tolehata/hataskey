@@ -107,6 +107,7 @@ let host: HTMLElement;
 let world: { events: VEmitter<VWorldEvents> };
 let island: VLeftIslandHub;
 let unlistenEsc: () => void;
+
 function unmountAll() {
 	app?.unmount();
 	app = undefined;
@@ -520,6 +521,7 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 			window.document.body.append(el);
 			return { el, row };
 		};
+
 		async function openAccountMenu() {
 			mocks.popupMenu.mockImplementation(async () => { addPopup(); });
 			mount();

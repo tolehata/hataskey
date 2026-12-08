@@ -217,8 +217,8 @@ describe('景色の物（焚き火・人・カモメなど）の押しを止め�
 	});
 
 	test('火の選び板（tapExempt）だけが開いているときは数えない。ほかが開いていれば true', () => {
-		const fire = { open: true };
-		const fireOpen = () => fire.open;
+		const fire = { shown: true };
+		const fireOpen = () => fire.shown;
 		const hide = createChromeHide({ idle: () => false, popups: [fireOpen, () => flags.popup], tapExempt: [fireOpen], composing: () => flags.composing });
 		made.push(hide);
 		press();

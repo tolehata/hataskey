@@ -354,6 +354,7 @@ let disposed = false;
 function saveFilter(key: 'withRenotes' | 'withSensitive' | 'onlyFiles', value: boolean) {
 	void store.set('tl', deepMerge({ filter: { [key]: value } }, store.s.tl));
 }
+
 const filterSwitch = (key: 'withRenotes' | 'withSensitive' | 'onlyFiles') => computed<boolean>({
 	get: () => store.r.tl.value.filter[key],
 	set: v => saveFilter(key, v),
