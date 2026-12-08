@@ -8,6 +8,7 @@
 // 積み重ね（logic/esc-stack.js）は UI V の部品がみな分け合う 1 つ。窓のキーを聞くのは、UI V の根（virtual.vue）が listenEsc で付けて外す
 // （モックは読み込んだときに付けていた。本物は UI を切り替えられるので、開いている間だけ聞く）。
 // - escStack は esc-stack.js を変えずに包み、積み下ろし（新しく開いた・開いていたものが閉じた）を知らせる（ブラウザの戻るの順、use-v-history.ts が聞く）。
+//   乗せて広げたカプセルのように、離れれば自分で閉じる層は history: false で開き、ブラウザの履歴には数えない（historySize。Esc では閉じる）。
 // - 積み重ねが何も閉じなかった Esc は、次の受け手（listenEsc の next）へ渡す。UI V の根は、前の臨時のページを閉じる受け手（createTempPageEsc）を渡す。
 
 import { createEscStack } from './logic/esc-stack.js';
@@ -18,31 +19,66 @@ export type VEscChange = { type: 'open' | 'close'; id: string };
 
 const stack = createEscStack();
 const watchers = new Set<(change: VEscChange) => void>();
+/** 開いている層の id と closer（開いた順。esc-stack.js と同じ順に持ち、戻るで数える層だけを閉じるのに使う） */
+const layers: Array<{ id: string; closer: () => void }> = [];
+/** 履歴に数えない層の id（いま開いているものだけ） */
+const unrecorded = new Set<string>();
+const historyCount = () => stack.size - unrecorded.size;
 
 function notify(change: VEscChange) {
 	for (const fn of [...watchers]) fn(change);
 }
 
-/** Esc（とブラウザの戻る）で閉じる層の積み重ね。同じ id を開き直したときは、いちばん上へ移すだけで知らせない */
+/**
+ * Esc（とブラウザの戻る）で閉じる層の積み重ね。同じ id を開き直したときは、いちばん上へ移すだけで知らせない
+ * （開き直しで履歴に数えるかが変わったときだけ、数が増えれば open・減れば close を知らせる）
+ */
 export const escStack = {
-	/** 開いた。closer は Esc・戻るで呼ぶ（閉じたら close(id) を呼んでもらう） */
-	open(id: string, closer: () => void): void {
+	/**
+	 * 開いた。closer は Esc・戻るで呼ぶ（閉じたら close(id) を呼んでもらう）。
+	 * history: false は、ブラウザの履歴に数えない層（離れれば自分で閉じる、乗せて広げたカプセルなど）
+	 */
+	open(id: string, closer: () => void, o: { history?: boolean } = {}): void {
 		const before = stack.size;
+		const beforeHistory = historyCount();
 		stack.open(id, closer);
-		if (stack.size > before) notify({ type: 'open', id });
+		const at = layers.findIndex(x => x.id === id);
+		if (at >= 0) layers.splice(at, 1);
+		layers.push({ id, closer });
+		if (o.history === false) unrecorded.add(id);
+		else unrecorded.delete(id);
+		if (stack.size > before || historyCount() > beforeHistory) notify({ type: 'open', id });
+		else if (historyCount() < beforeHistory) notify({ type: 'close', id });
 	},
 	/** 閉じた（Esc 以外で閉じたときも） */
 	close(id: string): void {
 		const before = stack.size;
 		stack.close(id);
-		if (stack.size < before) notify({ type: 'close', id });
+		if (stack.size < before) {
+			const at = layers.findIndex(x => x.id === id);
+			if (at >= 0) layers.splice(at, 1);
+			unrecorded.delete(id);
+			notify({ type: 'close', id });
+		}
 	},
-	/** いちばん新しく開いたものの closer を呼ぶ。閉じるものがあって呼んだら true */
-	handle(o: { editable?: boolean } = {}): boolean {
-		return stack.handle(o);
+	/**
+	 * いちばん新しく開いたものの closer を呼ぶ。閉じるものがあって呼んだら true。
+	 * history: true（ブラウザの戻る）は、履歴に数える層のうちいちばん新しいものを閉じる（上に重なった数えない層は残す）
+	 */
+	handle(o: { editable?: boolean; history?: boolean } = {}): boolean {
+		if (!o.history) return stack.handle(o);
+		if (o.editable) return false;
+		const top = layers.findLast(x => !unrecorded.has(x.id));
+		if (!top) return false;
+		top.closer();
+		return true;
 	},
 	get size(): number {
 		return stack.size;
+	},
+	/** 履歴に数える層の数（history: false で開いたものを除く） */
+	get historySize(): number {
+		return historyCount();
 	},
 	/** 積み下ろしを聞く。返す関数でやめる */
 	onChange(fn: (change: VEscChange) => void): () => void {

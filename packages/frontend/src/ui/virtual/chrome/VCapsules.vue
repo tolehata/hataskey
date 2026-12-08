@@ -228,11 +228,15 @@ function morph(s: CapState, el: HTMLElement, change: () => void, done?: () => vo
 }
 
 // ── 広げる・閉じる（モックの expand・collapse・shut） ──
-function expand(s: CapState) {
+/**
+ * history: ブラウザの戻るで閉じる層として数える（キーボードで広げたとき）。
+ * 乗せて広げたときは数えない（離れれば自分で閉じる。乗せて外すたびに履歴を積まない。Esc では閉じる）
+ */
+function expand(s: CapState, history = true) {
 	if (openId.value != null && openId.value !== s.id) shut(openId.value);
 	openId.value = s.id;
 	s.opened = true;
-	escStack.open(ESC_ID, onEsc);
+	escStack.open(ESC_ID, onEsc, { history });
 	const go = () => {
 		const el = capEls.get(s.id);
 		if (!el || !s.opened) return;
@@ -394,7 +398,7 @@ const offFrame = world?.events.on('frame', f => {
 	clock += f.dt;
 	for (const s of states.values()) {
 		const ev = s.hover.update(clock);
-		if (ev === 'open') expand(s);
+		if (ev === 'open') expand(s, false);
 		else if (ev === 'close') collapse(s);
 	}
 });

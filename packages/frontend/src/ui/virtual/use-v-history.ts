@@ -17,6 +17,10 @@
 //   - 同じコマの開け閉めは、microtask でまとめて差し引きで合わせる（続けて閉じても 1 度に戻す。入れ替えは積み直さない）。
 //     戻しを頼んだら、その popstate が来るまで次を頼まない（来なければ、少し待って済んだとみなす）。
 //   - 板の中の移りはすぐに積む（前の項目に移る前の住所を残し、そのあと route-flow が新しい項目の住所を移った先にする）。
+//   - 焚き火から離れた分は、離れた先のページで止まった（pageSettled）ときに積む。なぞっている途中でページが替わるたびには積まない
+//     （焚き火のまわりをなぞるたびに pushState と go(-1) を繰り返さない。焚き火へ向かったら、止まるのを待たずに下ろす）。
+//   - 層のうち、履歴に数えない層（escStack の history: false。乗せて広げたカプセル）は数えない。戻るでも閉じない（離れれば自分で閉じる）。
+//   - pushState が投げたら（ブラウザの回数の制限など）、その分は数えずにやめる（多く数えると、あとの戻しでサイトを出てしまうので、少なめに数える）。
 // - 印：積んだ項目と、作ったときの項目の state に { s: この回の印, d: 深さ, b: 基の下にある前の読み込みの項目の数 } を持たせる。
 //   - b + d は、この文書で UI V が最初に着いた項目から数えた位置（読み直しても変わらない）。
 //   - popstate では印を event.state から読む（本体の router.ts の受け手が先に走り、メインのルーターの replace で history.state を {} にするため）。
@@ -50,7 +54,10 @@ export type VBoardNav = {
 /** 層の積み重ね（esc.ts の escStack と同じ口） */
 export type VEscLayers = {
 	readonly size: number;
-	handle(o?: { editable?: boolean }): boolean;
+	/** 履歴に数える層の数（乗せて広げたカプセルなど、history: false で開いた層を除く） */
+	readonly historySize: number;
+	/** history: true は、履歴に数える層のうちいちばん新しいものを閉じる */
+	handle(o?: { editable?: boolean; history?: boolean }): boolean;
 	onChange(fn: (change: VEscChange) => void): () => void;
 };
 
@@ -121,6 +128,8 @@ export function useVHistory(o: {
 	let floor: VFloor = 1;
 	/** 向かっている（止まっている）ページ。景色が回り出す前は null */
 	let target: string | null = null;
+	/** 焚き火から離れた先で止まった（離れた分を積む）。なぞっている途中は false のまま */
+	let committed = false;
 	let riding = false;
 	let queued = false;
 	let disposed = false;
@@ -133,8 +142,8 @@ export function useVHistory(o: {
 
 	const anchor = (): string => ringAnchor(floor);
 	const away = () => target != null && target !== anchor();
-	/** あるべき深さ */
-	const want = () => guard + esc.size + (away() ? 1 + moves : 0);
+	/** あるべき深さ（離れた分は、離れた先で止まってから数える） */
+	const want = () => guard + esc.historySize + (away() && committed ? 1 + moves : 0);
 
 	function stopTravelTimer() {
 		if (travelTimer == null) return;
@@ -148,8 +157,13 @@ export function useVHistory(o: {
 		if (disposed || traveling > 0 || outside) return;
 		const n = want();
 		while (depth < n) {
+			try {
+				hist.pushState(marked(null, depth + 1), '');
+			} catch {
+				// 積めなかった（回数の制限など）：数えずにやめる（少なめに数える）
+				break;
+			}
 			depth++;
-			hist.pushState(marked(null, depth), '');
 		}
 		if (depth > n) {
 			traveling = depth - n;
@@ -172,8 +186,8 @@ export function useVHistory(o: {
 
 	/** 戻る 1 つ分（設計 6.5.6 の順）。何かを閉じた・戻した・回したら true */
 	function stepBack(): boolean {
-		if (esc.size > 0) {
-			esc.handle();
+		if (esc.historySize > 0) {
+			esc.handle({ history: true });
 			return true;
 		}
 		if (riding) return false;
@@ -186,6 +200,7 @@ export function useVHistory(o: {
 		if (away()) {
 			target = anchor();
 			moves = 0;
+			committed = false;
 			o.world.goToPage(target);
 			return true;
 		}
@@ -231,10 +246,13 @@ export function useVHistory(o: {
 		reconcile();
 	}
 
-	/** 焚き火に向かったら、板の中で移った分は数えない（下ろす） */
+	/** 焚き火に向かったら、離れた分と板の中で移った分は数えない（下ろす） */
 	function retarget(uid: string | null) {
 		target = uid;
-		if (!away()) moves = 0;
+		if (!away()) {
+			moves = 0;
+			committed = false;
+		}
 		schedule();
 	}
 
@@ -247,8 +265,15 @@ export function useVHistory(o: {
 			floor = p.floor;
 			// 階に着いて輪が作り直されたら、向かっているページは新しい輪の今のページ
 			retarget(target != null && p.ring.some(x => x.uid === target) ? target : p.ring[p.index]?.uid ?? null);
+			// 輪が届いたときのページは、いま止まっているページ
+			if (away()) committed = true;
 		}),
 		o.world.events.on('pageChanged', p => retarget(p.targetUid)),
+		o.world.events.on('pageSettled', p => {
+			if (p.uid !== target || !away() || committed) return;
+			committed = true;
+			schedule();
+		}),
 		o.world.events.on('rideStarted', () => { riding = true; }),
 		o.world.events.on('rideEnded', () => { riding = false; }),
 	];
@@ -256,6 +281,8 @@ export function useVHistory(o: {
 	return {
 		moved(uid) {
 			if (disposed || uid !== target || !away()) return;
+			// 板の中で進んだなら、そのページに止まっている
+			committed = true;
 			moves++;
 			reconcile();
 		},

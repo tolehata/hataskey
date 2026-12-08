@@ -107,14 +107,14 @@ class FakeBrowser {
 
 /** 層の積み重ねの偽物（esc.ts の escStack と同じ口）。onEsc は Esc・戻るで呼ばれ、閉じたら drop(id) する（escStack の open・close にあたるのが add・drop） */
 function createLayers() {
-	const items: Array<{ id: string; onEsc: () => void }> = [];
+	const items: Array<{ id: string; onEsc: () => void; history: boolean }> = [];
 	const watchers = new Set<(c: VEscChange) => void>();
 	const notify = (c: VEscChange) => { for (const fn of [...watchers]) fn(c); };
 	const layers = {
-		add(id: string, onEsc?: () => void) {
+		add(id: string, onEsc?: () => void, o: { history?: boolean } = {}) {
 			const at = items.findIndex(x => x.id === id);
 			if (at >= 0) items.splice(at, 1);
-			items.push({ id, onEsc: onEsc ?? (() => layers.drop(id)) });
+			items.push({ id, onEsc: onEsc ?? (() => layers.drop(id)), history: o.history !== false });
 			if (at < 0) notify({ type: 'open', id });
 		},
 		drop(id: string) {
@@ -123,13 +123,17 @@ function createLayers() {
 			items.splice(at, 1);
 			notify({ type: 'close', id });
 		},
-		handle() {
-			if (items.length === 0) return false;
-			items[items.length - 1].onEsc();
+		handle(o: { editable?: boolean; history?: boolean } = {}) {
+			const pick = o.history ? items.filter(x => x.history) : items;
+			if (pick.length === 0) return false;
+			pick[pick.length - 1].onEsc();
 			return true;
 		},
 		get size() {
 			return items.length;
+		},
+		get historySize() {
+			return items.filter(x => x.history).length;
 		},
 		ids: () => items.map(x => x.id),
 		onChange(fn: (c: VEscChange) => void) {
@@ -196,8 +200,13 @@ function fromOtherSite() {
 
 /** 景色の知らせ：輪が届いた（起動・階に着いた） */
 const ringed = (ring: VRingEntry[] = RING, floor: VFloor = 1, index = 0) => world.events.emit('ringChanged', { floor, ring, index });
-/** 景色の知らせ：そのページへ向かった（止まったも同じページ） */
-const goTo = (uid: string) => world.events.emit('pageChanged', { uid, index: 0, targetUid: uid, targetIndex: 0 });
+/** 景色の知らせ：そのページへ向かい、そこで止まった */
+const goTo = (uid: string) => {
+	world.events.emit('pageChanged', { uid, index: 0, targetUid: uid, targetIndex: 0 });
+	world.events.emit('pageSettled', { uid });
+};
+/** 景色の知らせ：なぞっている途中で、行き先のページが替わった（まだ止まっていない） */
+const swipeTo = (uid: string) => world.events.emit('pageChanged', { uid, index: 0, targetUid: uid, targetIndex: 0 });
 /** 偽の履歴の流し（popstate）と microtask を流しきる */
 const flush = async () => {
 	for (let i = 0; i < 6; i++) await new Promise<void>(r => window.setTimeout(r, 0));
@@ -416,6 +425,89 @@ describe('層がなければ、前の板の中で 1 つ前へ', () => {
 		await flush();
 		expect(layers.size).toBe(0);
 		expect(board.goBack).not.toHaveBeenCalled();
+	});
+});
+
+describe('積む数を減らす（B-I1・台帳 553・555 行）', () => {
+	test('pushState が投げても深さを数えず（少なめに数える）、あとの戻しで基を越えない', async () => {
+		setup();
+		ringed();
+		layers.add('a');
+		await flush();
+		expect(browser.index).toBe(1);
+		browser.api.pushState.mockImplementationOnce(() => {
+			throw new DOMException('Attempt to use history.pushState() more than 100 times per 10 seconds', 'SecurityError');
+		});
+		layers.add('b');
+		await flush();
+		expect(browser.index).toBe(1);
+		layers.drop('b');
+		layers.drop('a');
+		await flush();
+		expect(browser.go).toHaveBeenCalledExactlyOnceWith(-1);
+		expect(browser.index).toBe(0);
+		expect(browser.left).toBe(false);
+	});
+
+	test('焚き火のまわりをなぞる間（止まる前）は、ページが替わっても積まず戻さない。離れて止まったら 1 つ積む', async () => {
+		setup();
+		ringed();
+		for (const uid of ['cal', 'fire', 'tmp-1', 'fire', 'cal']) swipeTo(uid);
+		await flush();
+		expect(browser.api.pushState).not.toHaveBeenCalled();
+		expect(browser.go).not.toHaveBeenCalled();
+		world.events.emit('pageSettled', { uid: 'cal' });
+		await flush();
+		expect(browser.api.pushState).toHaveBeenCalledTimes(1);
+		expect(browser.index).toBe(1);
+		// 焚き火を通らずにほかのページへ移っても、積み直さない
+		swipeTo('tmp-1');
+		world.events.emit('pageSettled', { uid: 'tmp-1' });
+		await flush();
+		expect(browser.api.pushState).toHaveBeenCalledTimes(1);
+		// 焚き火へ向かったら下ろす
+		swipeTo('fire');
+		await flush();
+		expect(browser.go).toHaveBeenCalledExactlyOnceWith(-1);
+		expect(browser.index).toBe(0);
+	});
+
+	test('数えない層（乗せて広げたカプセル）は積まず、戻るでも閉じない', async () => {
+		setup();
+		ringed();
+		layers.add('hover', undefined, { history: false });
+		await flush();
+		expect(browser.api.pushState).not.toHaveBeenCalled();
+		goTo('cal');
+		await flush();
+		expect(browser.index).toBe(1);
+		browser.back();
+		await flush();
+		// 戻るは焚き火へ（乗せて広げた層は、離れれば自分で閉じる）
+		expect(world.goToPage).toHaveBeenCalledExactlyOnceWith('fire');
+		expect(layers.ids()).toEqual(['hover']);
+		layers.drop('hover');
+		await flush();
+		// go は使う人の戻る（browser.back）の 1 回だけ。閉じても下ろさない
+		expect(browser.go).toHaveBeenCalledTimes(1);
+		expect(browser.index).toBe(0);
+		expect(browser.api.pushState).toHaveBeenCalledTimes(1);
+	});
+
+	test('数えない層が上に重なっていても、戻るは数える層（そのうちいちばん新しいもの）を閉じる', async () => {
+		setup();
+		ringed();
+		layers.add('sheet');
+		await flush();
+		expect(browser.index).toBe(1);
+		layers.add('hover', undefined, { history: false });
+		await flush();
+		browser.back();
+		await flush();
+		expect(layers.ids()).toEqual(['hover']);
+		expect(browser.index).toBe(0);
+		expect(browser.api.pushState).toHaveBeenCalledTimes(1);
+		expect(browser.left).toBe(false);
 	});
 });
 

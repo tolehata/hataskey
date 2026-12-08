@@ -13,6 +13,7 @@ import { createApp, h, nextTick } from 'vue';
 import { createEmitter } from '../world-events.js';
 import { V_ACTIONS, V_WORLD, createVActions, registerActions } from '../inject.js';
 import { listenEsc } from '../esc.js';
+import { useVHistory } from '../use-v-history.js';
 import { createCapsuleNotes } from '../data/capsule-notes.js';
 import { personLook } from '../person-look.js';
 import VCapsules from './VCapsules.vue';
@@ -429,6 +430,52 @@ describe('広げる・閉じる（createHoverIntent とキーボード）', () =
 		world.setCapsuleOpen.mockClear();
 		mainOf('a').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		expect(world.setCapsuleOpen).not.toHaveBeenCalled();
+	});
+
+	test('乗せて広げ、離れて閉じても、ブラウザの履歴は積まない（B-I1）。乗せて広げた間の Esc は閉じ、キーボードで広げたときは今までどおり積む', async () => {
+		notes.put(makeNote('a'));
+		notes.put(makeNote('b'));
+		mount();
+		await show([view('a'), view('b')]);
+		const hist = { state: null as unknown, pushState: vi.fn(), replaceState: vi.fn((s: unknown) => { hist.state = s; }), go: vi.fn() };
+		const h = useVHistory({ world: { events: world.events, goToPage: vi.fn(() => true) }, board: () => null, historyApi: hist, target: new EventTarget() as unknown as Window });
+		try {
+			await hoverOpen('a');
+			expect(isOpen('a')).toBe(true);
+			pointOut('a');
+			frame(270);
+			await flush();
+			expect(isOpen('a')).toBe(false);
+			expect(hist.pushState).not.toHaveBeenCalled();
+			expect(hist.go).not.toHaveBeenCalled();
+
+			// 乗せて広げている間の Esc は、今までどおり積み重ねで閉じる（履歴には触らない）
+			await hoverOpen('a');
+			const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+			window.document.body.dispatchEvent(ev);
+			await flush();
+			expect(ev.defaultPrevented).toBe(true);
+			expect(isOpen('a')).toBe(false);
+			expect(hist.pushState).not.toHaveBeenCalled();
+			expect(hist.go).not.toHaveBeenCalled();
+			pointOut('a');
+			frame(270);
+			await flush();
+
+			// キーボードで広げたときは、戻るで閉じられるように 1 つ積む
+			const outside = window.document.createElement('button');
+			window.document.body.append(outside);
+			mainOf('b').focus();
+			await flush();
+			expect(isOpen('b')).toBe(true);
+			expect(hist.pushState).toHaveBeenCalledTimes(1);
+			outside.focus();
+			await flush();
+			expect(hist.go).toHaveBeenCalledExactlyOnceWith(-1);
+			outside.remove();
+		} finally {
+			h.dispose();
+		}
 	});
 
 	test('広げているカプセルが景色から消えたら、Esc の積み重ねからも外す', async () => {

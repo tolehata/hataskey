@@ -87,6 +87,50 @@ describe('積み下ろしの知らせ（escStack.onChange。esc-stack.js は変�
 	});
 });
 
+describe('履歴に数えない層（B-I1：乗せて広げたカプセル）', () => {
+	test('history: false で開いた層は historySize に数えない（size には数え、Esc では閉じる）。開き直しで数え方が変われば知らせる', () => {
+		const changes: VEscChange[] = [];
+		const stop = escStack.onChange(c => changes.push(c));
+		const a = vi.fn(() => escStack.close('a'));
+		escStack.open('a', a, { history: false });
+		expect(escStack.size).toBe(1);
+		expect(escStack.historySize).toBe(0);
+		escStack.open('b', vi.fn());
+		expect(escStack.historySize).toBe(1);
+		// キーボードで開き直した（数える）
+		escStack.open('a', a);
+		expect(escStack.historySize).toBe(2);
+		escStack.open('a', a, { history: false });
+		expect(escStack.historySize).toBe(1);
+		escStack.close('b');
+		expect(escStack.handle()).toBe(true);
+		expect(a).toHaveBeenCalledTimes(1);
+		expect(escStack.size).toBe(0);
+		expect(escStack.historySize).toBe(0);
+		stop();
+		expect(changes).toEqual([
+			{ type: 'open', id: 'a' },
+			{ type: 'open', id: 'b' },
+			{ type: 'open', id: 'a' },
+			{ type: 'close', id: 'a' },
+			{ type: 'close', id: 'b' },
+			{ type: 'close', id: 'a' },
+		]);
+	});
+
+	test('handle({ history: true })（ブラウザの戻る）は、数える層のうちいちばん新しいものを閉じる。上の数えない層は残す', () => {
+		const a = vi.fn(() => escStack.close('a'));
+		const b = vi.fn(() => escStack.close('b'));
+		escStack.open('a', a);
+		escStack.open('b', b, { history: false });
+		expect(escStack.handle({ history: true })).toBe(true);
+		expect(a).toHaveBeenCalledTimes(1);
+		expect(b).not.toHaveBeenCalled();
+		expect(escStack.handle({ history: true })).toBe(false);
+		expect(escStack.size).toBe(1);
+	});
+});
+
 describe('Esc の次の受け手（listenEsc の next）', () => {
 	test('積み重ねが何も閉じなかったときだけ呼び、閉じたと答えたら既定の動きを止める', () => {
 		const next = vi.fn(() => true);
