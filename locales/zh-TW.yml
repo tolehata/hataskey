@@ -11733,7 +11733,6 @@ _hata:
     sideMenu:
       close: "關閉側邊選單"
       hereIs: "這裡是"
-      timelineOptions: "時間軸顯示"
       more: "更多！"
       settings: "設定"
       realtime: "即時"
@@ -11853,6 +11852,7 @@ _hata:
         social: "社交"
         global: "全局"
     timeline:
+      options: "時間軸顯示"
       myProfile: "我的個人資料"
       createNew: "新建"
       pullToRefresh: "往下拉來更新內容"

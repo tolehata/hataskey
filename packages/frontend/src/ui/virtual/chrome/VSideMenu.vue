@@ -19,16 +19,13 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 <!-- 後ろの幕（本物の drawerBg と同じく、押すと閉じる）。右上のカプセルより奥 -->
 <button ref="scrimEl" type="button" :class="[...c('sm-scrim'), ...(isOpen ? c('on') : [])]" tabindex="-1" aria-hidden="true" @click="close()"></button>
 <Teleport v-if="menuEl && profile" :to="menuEl">
-	<!-- 上：サーバーの名前と、タイムラインの表示の調整（調整の板は UI S の中だけにあるので、いまは閉じるだけ） -->
+	<!-- 上：サーバーの名前（タイムラインの表示の絞り込みは、利用者の頼みでタイムラインのページの頭へ移した） -->
 	<div :class="c('sm-logo-row')">
 		<button type="button" :class="c('sm-logo')" @click="openSub($event.currentTarget as HTMLElement, () => openInstanceMenu($event))">
 			<span :class="c('sm-logo-wrap')">
 				<span :class="c('sm-logo-sub')">{{ T.hereIs }}</span>
 				<span :class="c('sm-logo-text')">{{ serverName }}</span>
 			</span>
-		</button>
-		<button type="button" :class="c('glass-btn', 'icon-btn', 'sm-logo-action')" :aria-label="T.timelineOptions" :title="T.timelineOptions" @click="close({ quiet: true })">
-			<i class="ti ti-adjustments" aria-hidden="true"></i>
 		</button>
 	</div>
 	<!-- 中：HataSideStudio の並び、区切り、もっと！・設定・リアルタイム（ここだけスクロール） -->
@@ -435,9 +432,6 @@ defineExpose({ toggle, open, close });
 <style lang="scss" module>
 @use '../glass/v-glass' as g;
 
-/* 絵だけのボタンの基本（タイムラインの表示。共有の mixin） */
-.glass-btn { @include g.glass-btn; }
-.icon-btn { @include g.icon-btn; }
 /* ≡ が × になる（モック 273〜276 行。_v-glass.scss の morph。≡ は VChrome のボタンなので、class はこの部品が足す） */
 .morph { @include g.morph; }
 
@@ -450,8 +444,6 @@ defineExpose({ toggle, open, close });
 .sm-logo-wrap { display: flex; flex-direction: column; min-width: 0; }
 .sm-logo-sub { margin-bottom: 2px; font-size: 9.5px; line-height: 1; color: var(--ink-dim); }
 .sm-logo-text { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* VChrome の .lc-cap .icon-btn（42px）より後に効くよう、モックの .lc-cap .sm-logo-action に .icon-btn を足して詳しくする（値は同じ） */
-:global(.lc-cap) .sm-logo-action.icon-btn { width: 34px; height: 34px; font-size: 17px; color: var(--ink-dim); }
 .sm-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 2px; -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
 .sm-scroll::-webkit-scrollbar { display: none; }
 .sm-studio { padding: 0 2px 8px; }

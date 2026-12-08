@@ -19329,10 +19329,6 @@ export interface Locale extends ILocale {
                  */
                 "hereIs": string;
                 /**
-                 * タイムラインの表示
-                 */
-                "timelineOptions": string;
-                /**
                  * もっと！
                  */
                 "more": string;
@@ -19782,6 +19778,10 @@ export interface Locale extends ILocale {
                 };
             };
             "timeline": {
+                /**
+                 * タイムラインの表示
+                 */
+                "options": string;
                 /**
                  * 自分のプロフィール
                  */

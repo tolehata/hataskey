@@ -57,6 +57,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<i ref="pullIconEl" class="ti ti-arrow-down" aria-hidden="true"></i>
 			<span ref="pullTextEl"></span>
 		</div>
+		<!-- タイムラインの表示（絞り込み 3 つ）。頭の右の端の絵のボタン。押すと本物の小窓（os.popupMenu）をこのボタンに付けて開く（アカウントのメニューと同じなので、× には変えない） -->
+		<button type="button" :class="c('glass-btn', 'icon-btn', 'tl-opts')" aria-haspopup="menu" :title="i18n.ts._hata._uiV.timeline.options" :aria-label="i18n.ts._hata._uiV.timeline.options" @click="openOptions">
+			<i class="ti ti-adjustments" aria-hidden="true"></i>
+		</button>
 		<div v-if="menu" ref="menuEl" :class="c('tl-menu')" role="menu" data-swipe-ignore :aria-label="menu.label">
 			<button
 				v-for="it in menuItems"
@@ -137,6 +141,9 @@ import type { VFloor, VRingEntry } from '../world-types.js';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
 import MkTrendingTimeline from '@/components/MkTrendingTimeline.vue';
 import { $i } from '@/i.js';
+import * as os from '@/os.js';
+import { store } from '@/store.js';
+import { deepMerge } from '@/utility/merge.js';
 import { i18n } from '@/i18n.js';
 import { createNavbarPullRefresh, navbarPullRefreshKey } from '@/utility/navbar-pull-refresh.js';
 
@@ -342,6 +349,27 @@ function createNew() {
 const me = $i ? toPerson($i, false) : null;
 const meImage = shallowRef<HTMLImageElement | null>(null);
 let disposed = false;
+
+/** 絞り込みを本物の端末の設定（store の tl.filter）へ書く（UI S の saveTlFilter と同じ。タイムラインは filter の変化で読み直す） */
+function saveFilter(key: 'withRenotes' | 'withSensitive' | 'onlyFiles', value: boolean) {
+	void store.set('tl', deepMerge({ filter: { [key]: value } }, store.s.tl));
+}
+const filterSwitch = (key: 'withRenotes' | 'withSensitive' | 'onlyFiles') => computed<boolean>({
+	get: () => store.r.tl.value.filter[key],
+	set: v => saveFilter(key, v),
+});
+const withRenotes = filterSwitch('withRenotes');
+const withSensitive = filterSwitch('withSensitive');
+const onlyFiles = filterSwitch('onlyFiles');
+
+/** タイムラインの表示：UI S の openTlOptions のうち、絞り込みの 3 つだけ（固定の投稿フォームは UI V にない。サイドメニューの並びは別の話） */
+function openOptions(ev: MouseEvent) {
+	void os.popupMenu([
+		{ type: 'switch', icon: 'ti ti-repeat', text: i18n.ts.showRenotes, ref: withRenotes },
+		{ type: 'switch', icon: 'ti ti-eye-exclamation', text: i18n.ts.withSensitive, ref: withSensitive },
+		{ type: 'switch', icon: 'ti ti-photo', text: i18n.ts.fileAttachedOnly, ref: onlyFiles },
+	], ev.currentTarget ?? ev.target);
+}
 
 function openMyProfile() {
 	if ($i) actions?.openRoute(`/@${$i.username}`);
@@ -665,6 +693,13 @@ onBeforeUnmount(() => {
 .tl-head.has-me .tl-cap { grid-column: 2; }
 .tl-me { justify-self: start; flex: none; box-sizing: border-box; width: calc(46em / 14 + 2px); height: calc(46em / 14 + 2px); padding: calc(4em / 14); font-size: max(.6em, calc(11px / var(--gp-k, 1))); border: 1px solid rgba(255,255,255,.18); border-radius: 50%; background: rgba(255,255,255,.07); cursor: pointer; transition: background .2s ease, border-color .2s ease; }
 .tl-me canvas { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.glass-btn { @include g.glass-btn; }
+.icon-btn { @include g.icon-btn; }
+/* 頭の右の端：タイムラインの表示（絞り込み）。自分のアイコンと同じ高さの丸いガラスのボタン。自分のアイコンがないときも、同じ 3 列の頭にする */
+.tl-head:not(.has-me) { display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: start; column-gap: .5em; }
+.tl-head:not(.has-me) .tl-cap { grid-column: 2; }
+.tl-opts { grid-column: 3; grid-row: 1; justify-self: end; flex: none; box-sizing: border-box; width: calc(46em / 14 + 2px); height: calc(46em / 14 + 2px); padding: 0; font-size: max(.6em, calc(11px / var(--gp-k, 1))); border-radius: 50%; }
+.tl-opts :global(.ti) { font-size: calc(18em / 14); }
 .tl-me:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.28); }
 .tl-me:focus-visible { outline: 3px solid var(--edge); outline-offset: 2px; }
 /* 引っ張ってリロード（本物の Hataskey UI のタイムラインと同じ）：カプセルが縦に伸び、タブは薄れて少し上へ逃げ、

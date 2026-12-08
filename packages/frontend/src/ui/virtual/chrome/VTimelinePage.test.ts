@@ -29,6 +29,10 @@ const mocks = vi.hoisted(() => ({
 	reload: vi.fn(async () => {}),
 	trendReload: vi.fn(async () => {}),
 	faces: [] as Array<{ id: string; size: number }>,
+	popupMenu: vi.fn(async (..._args: unknown[]) => {}),
+	storeSet: vi.fn(async (..._args: unknown[]) => {}),
+	/** 本物の store.tl（reactive な ref。store.s.tl と store.r.tl.value が同じものを指す） */
+	tl: null as unknown as { value: { src: string; userList: null; filter: Record<string, boolean> } },
 }));
 
 // 本物のタイムラインの代わりに、受け取った値を記録し、読み直しの口だけ持つ
@@ -62,10 +66,14 @@ vi.mock('@/components/MkTrendingTimeline.vue', async () => {
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
 vi.mock('@/instance.js', () => ({ instance: { policies: { ltlAvailable: true, gtlAvailable: true, btlAvailable: true } } }));
 vi.mock('@/preferences.js', () => ({ prefer: { get s() { return mocks.prefer; }, r: { get pinnedUserLists() { return mocks.pinned; } } } }));
-vi.mock('@/store.js', () => ({ store: { s: { tl: { src: 'home', userList: null, filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false } } } } }));
+vi.mock('@/store.js', async () => {
+	const { ref: vueRef } = await import('vue');
+	mocks.tl = vueRef({ src: 'home', userList: null, filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false } }) as never;
+	return { store: { s: { get tl() { return mocks.tl.value; } }, r: { tl: mocks.tl }, set: async (key: string, value: never) => { if (key === 'tl') mocks.tl.value = value; await mocks.storeSet(key, value); } } };
+});
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 // テーマ（theme.ts）が読む os.js の先は、ここでは使わない（glass/dark-base.test.ts と同じ）
-vi.mock('@/os.js', () => ({ alert: vi.fn() }));
+vi.mock('@/os.js', () => ({ alert: vi.fn(), popupMenu: mocks.popupMenu }));
 // 自分の顔は景色の drawAvatar で描く（描き手がないので、呼ばれた人と大きさだけを控える）
 vi.mock('../scene/presence.js', () => ({
 	drawAvatar: (person: { id: string }, size: number, canvas: HTMLCanvasElement) => {
@@ -111,6 +119,9 @@ const trending = () => mocks.trendings.filter(s => !s.unmounted).at(-1);
 const saved = () => JSON.parse(window.localStorage.getItem(SAVED) ?? 'null');
 
 beforeEach(() => {
+	mocks.popupMenu.mockClear();
+	mocks.storeSet.mockClear();
+	mocks.tl.value = { src: 'home', userList: null, filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false } };
 	mocks.me = { id: 'me', username: 'hata', name: 'はた', host: null, avatarUrl: null, policies: { ltlAvailable: true, gtlAvailable: true, btlAvailable: true } };
 	mocks.prefer = {
 		enableHomeTimeline: true, enableLocalTimeline: true, enableSocialTimeline: true, enableGlobalTimeline: true,
@@ -525,5 +536,58 @@ describe('VTimelinePage：CSS（モック index.html 538〜596 行の値）', ()
 		expect(src).toContain('animation: rise .2s ease;');
 		expect(src).toContain('.tl-list { flex: 1; min-height: 0; overflow: auto; display: grid; align-content: start; gap: 4px; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 24px, #000 calc(100% - 40px), transparent); padding: 12px 4px 40px; }');
 		expect(src).toContain('.tl-snap { display: block; min-width: 0; }');
+	});
+});
+
+describe('VTimelinePage：タイムラインの表示（絞り込み。左メニューの頭から移した）', () => {
+	const optsBtn = () => head().querySelector<HTMLButtonElement>(':scope > button.tl-opts');
+	const items = () => (mocks.popupMenu.mock.calls[0][0] as Array<{ type: string; icon?: string; text?: string; ref?: { value: boolean } }>);
+
+	test('頭の右の端に、ti-adjustments の丸いガラスの絵のボタンがある（名前は「タイムラインの表示」）', async () => {
+		await mount();
+		const b = optsBtn()!;
+		expect(b).not.toBeNull();
+		expect(b.querySelector('i.ti.ti-adjustments')!.getAttribute('aria-hidden')).toBe('true');
+		expect(b.getAttribute('aria-label')).toBe('タイムラインの表示');
+		expect(b.title).toBe('タイムラインの表示');
+		expect([...b.classList]).toEqual(expect.arrayContaining(['glass-btn', 'icon-btn']));
+		// カプセルの後ろ（右の端）
+		const kids = [...head().children];
+		expect(kids.indexOf(b)).toBeGreaterThan(kids.indexOf(cap()));
+	});
+
+	test('押すと本物の os.popupMenu を、そのボタンに付けて開く。中身は絞り込みの 3 つのスイッチだけ', async () => {
+		await mount();
+		optsBtn()!.click();
+		expect(mocks.popupMenu).toHaveBeenCalledTimes(1);
+		expect(mocks.popupMenu.mock.calls[0][1]).toBe(optsBtn());
+		expect(items().map(i => [i.type, i.icon, i.text])).toEqual([
+			['switch', 'ti ti-repeat', 'リノートを表示'],
+			['switch', 'ti ti-eye-exclamation', 'センシティブなファイルを含むノートを表示'],
+			['switch', 'ti ti-photo', 'ファイル付きのみ'],
+		]);
+	});
+
+	test('スイッチを替えると store.tl.filter が替わり、タイムラインがその絞り込みで読み直される', async () => {
+		await mount({ tl: 'local' });
+		const before = mocks.streams.length;
+		expect(stream()!.props.withRenotes).toBe(true);
+		optsBtn()!.click();
+		const [renotes, sensitive, files] = items();
+		expect(renotes.ref!.value).toBe(true);
+		renotes.ref!.value = false;
+		await flush();
+		expect(mocks.storeSet).toHaveBeenCalledTimes(1);
+		expect(mocks.storeSet.mock.calls[0][0]).toBe('tl');
+		expect(mocks.tl.value.filter.withRenotes).toBe(false);
+		expect(mocks.tl.value.filter.withSensitive).toBe(true);
+		expect(mocks.streams.length).toBeGreaterThan(before);
+		expect(stream()!.props.withRenotes).toBe(false);
+		files.ref!.value = true;
+		sensitive.ref!.value = false;
+		await flush();
+		expect(mocks.tl.value.filter).toMatchObject({ withRenotes: false, withSensitive: false, onlyFiles: true });
+		expect(stream()!.props.onlyFiles).toBe(true);
+		expect(stream()!.props.withSensitive).toBe(false);
 	});
 });

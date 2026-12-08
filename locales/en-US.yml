@@ -4996,7 +4996,6 @@ _hata:
     sideMenu:
       close: "Close side menu"
       hereIs: "You're on"
-      timelineOptions: "Timeline display"
       more: "More!"
       settings: "Settings"
       realtime: "Realtime"
@@ -5116,6 +5115,7 @@ _hata:
         social: "Social"
         global: "Global"
     timeline:
+      options: "Timeline display"
       myProfile: "My profile"
       createNew: "Create new"
       pullToRefresh: "Pull down to refresh"

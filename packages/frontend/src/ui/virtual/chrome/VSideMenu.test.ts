@@ -236,11 +236,9 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 		expect(logo.type).toBe('button');
 		expect(logo.querySelector(':scope > span.sm-logo-wrap > span.sm-logo-sub')!.textContent).toBe('ここは');
 		expect(logo.querySelector(':scope > span.sm-logo-wrap > span.sm-logo-text')!.textContent).toBe('Test server');
-		const adjust = logoRow.querySelector<HTMLButtonElement>(':scope > button.sm-logo-action')!;
-		expect(['glass-btn', 'icon-btn'].every(c => adjust.classList.contains(c))).toBe(true);
-		expect(adjust.getAttribute('aria-label')).toBe('タイムラインの表示');
-		expect(adjust.title).toBe('タイムラインの表示');
-		expect(adjust.querySelector(':scope > i.ti.ti-adjustments')!.getAttribute('aria-hidden')).toBe('true');
+		// 頭はサーバーのボタンだけ（タイムラインの表示のボタンは、タイムラインのページの頭へ移した）
+		expect([...logoRow.children]).toEqual([logo]);
+		expect(menu().querySelector('.sm-logo-action, .ti-adjustments')).toBeNull();
 
 		const scroll = menu().querySelector(':scope > .sm-scroll')!;
 		expect([...scroll.children].map(e => ['sm-studio', 'sm-divider', 'sm-nav'].find(c => e.classList.contains(c)))).toEqual(['sm-studio', 'sm-divider', 'sm-nav']);
@@ -683,15 +681,6 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 		rt.click();
 		await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
 		expect(mocks.storeSet).toHaveBeenCalledExactlyOnceWith('realtimeMode', true);
-	});
-
-	test('タイムラインの表示は閉じるだけ（本物の調整は UI S の中だけにある）', async () => {
-		mount();
-		await openMenu();
-		menu().querySelector<HTMLButtonElement>('.sm-logo-action')!.click();
-		await nextTick();
-		expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
-		expect(openRoute).not.toHaveBeenCalled();
 	});
 
 	test('ログインしていなければアカウントを出さない', async () => {

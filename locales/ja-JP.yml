@@ -5147,7 +5147,6 @@ _hata:
     sideMenu:
       close: "サイドメニューを閉じる"
       hereIs: "ここは"
-      timelineOptions: "タイムラインの表示"
       more: "もっと！"
       settings: "設定"
       realtime: "リアルタイム"
@@ -5267,6 +5266,7 @@ _hata:
         social: "ソーシャル"
         global: "グローバル"
     timeline:
+      options: "タイムラインの表示"
       myProfile: "自分のプロフィール"
       createNew: "新しく作る"
       pullToRefresh: "引っ張ってリロード"

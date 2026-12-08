@@ -4440,7 +4440,6 @@ _hata:
     sideMenu:
       close: "关闭侧边菜单"
       hereIs: "这里是"
-      timelineOptions: "时间线显示"
       more: "更多！"
       settings: "设置"
       realtime: "实时"
@@ -4560,6 +4559,7 @@ _hata:
         social: "社交"
         global: "全局"
     timeline:
+      options: "时间线显示"
       myProfile: "我的个人资料"
       createNew: "新建"
       pullToRefresh: "下拉以刷新"
