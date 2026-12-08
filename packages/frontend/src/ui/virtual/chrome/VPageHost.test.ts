@@ -483,7 +483,11 @@ describe('VPageHost：板の CSS（モック index.html 468〜493 行。板と�
 
 	test('臨時のページの右上の丸い ×（モック index.html 495・496 行。glass-btn・icon-btn の地に重ねる）', () => {
 		expect(src).toMatch(/:global\(\.gp-close\) \{\s*@include g\.glass-btn;\s*@include g\.icon-btn;\s*\}/);
-		expect(src).toContain(':global(.gpage) :global(.gp-close) { position: absolute; z-index: 3; top: max(22px, calc(14px / var(--gp-k, 1))); right: max(22px, calc(14px / var(--gp-k, 1))); width: max(64px, calc(44px / var(--gp-k, 1))); height: max(64px, calc(44px / var(--gp-k, 1))); border-radius: 50%; padding: 0; display: grid; place-items: center; }');
+		// × は板の外の上の真ん中に浮かべる（利用者の頼み）。切れず、押せる（.gpage は切り取らない）
+		expect(src).toContain(':global(.gpage) :global(.gp-close) { --gp-x: max(64px, calc(44px / var(--gp-k, 1))); --gp-x-gap: calc(14px / var(--gp-k, 1)); position: absolute; z-index: 3; top: calc(-1 * (var(--gp-x) + var(--gp-x-gap))); right: auto; bottom: auto; left: calc(50% - var(--gp-x) / 2); width: var(--gp-x); height: var(--gp-x); border-radius: 50%; padding: 0; display: grid; place-items: center; }');
+		// 幅 768px 未満（スマホ・縦長の窓）は、板の外の下の真ん中
+		expect(src).toMatch(/@media \(max-width: 767px\) \{\s*:global\(\.gpage\) :global\(\.gp-close\) \{ top: auto; bottom: calc\(-1 \* \(var\(--gp-x\) \+ var\(--gp-x-gap\)\)\); \}\s*\}/);
+		expect(src).not.toMatch(/\.gpage\)[^{]*\{[^}]*overflow: hidden/);
 		expect(src).toContain(':global(.gpage) :global(.gp-close) :global(.ti) { font-size: max(28px, calc(19px / var(--gp-k, 1))); }');
 		// 板の上のガラスのボタンは暗くしない（モック 90 行）
 		expect(src).toContain(':global(.gpage) :global(.glass-btn) { --rd-dark-btn: 0; }');

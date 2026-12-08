@@ -246,7 +246,13 @@ function backToAnchor() {
 	}
 	/* 板の上のガラスのボタンは暗くしない（モック 90 行の .glass3d .glass-btn） */
 	:global(.gpage) :global(.glass-btn) { --rd-dark-btn: 0; }
-	:global(.gpage) :global(.gp-close) { position: absolute; z-index: 3; top: max(22px, calc(14px / var(--gp-k, 1))); right: max(22px, calc(14px / var(--gp-k, 1))); width: max(64px, calc(44px / var(--gp-k, 1))); height: max(64px, calc(44px / var(--gp-k, 1))); border-radius: 50%; padding: 0; display: grid; place-items: center; }
+	/* × は板の外、横の真ん中に浮かべる（中の画面の右上のボタンに重ならないように。利用者の頼み）。
+	   幅 768px 以上は板の上の縁のすぐ上、狭い窓（スマホ・縦長）は下の縁のすぐ下。すき間 14px と大きさは画面の上で同じ見え方になるよう --gp-k で合わせる。
+	   板を置く場所は、臨時のページのとき × の分だけ空けてある（virtual.vue の syncPageRoom・chrome/page-room.ts の CLOSE_ROOM）。.gpage は切り取らないので、外へ出ても切れず、押せる */
+	:global(.gpage) :global(.gp-close) { --gp-x: max(64px, calc(44px / var(--gp-k, 1))); --gp-x-gap: calc(14px / var(--gp-k, 1)); position: absolute; z-index: 3; top: calc(-1 * (var(--gp-x) + var(--gp-x-gap))); right: auto; bottom: auto; left: calc(50% - var(--gp-x) / 2); width: var(--gp-x); height: var(--gp-x); border-radius: 50%; padding: 0; display: grid; place-items: center; }
+	@media (max-width: 767px) {
+		:global(.gpage) :global(.gp-close) { top: auto; bottom: calc(-1 * (var(--gp-x) + var(--gp-x-gap))); }
+	}
 	:global(.gpage) :global(.gp-close) :global(.ti) { font-size: max(28px, calc(19px / var(--gp-k, 1))); }
 	/* 遠くの写しの板：消さずに透明のまま残す（視界に入るときにつかえない）。後ろをにじませる処理だけ止める */
 	:global(.gpage.gp-far) { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }

@@ -7,7 +7,7 @@
 // 上は左上のカプセル（#v-chrome > .lc-cap）の top＋52＋12（カプセルがなければ 0）、下はページの点（#v-chrome > .page-dots）の offsetTop−8（点が出ていなければ窓の高さ）。
 
 import { afterEach, describe, expect, test } from 'vitest';
-import { measurePageRoom } from './page-room.js';
+import { CLOSE_BELOW_WIDTH, CLOSE_ROOM, measurePageRoom } from './page-room.js';
 
 /** #v-chrome の写し。cap・dots の top と offsetTop・offsetHeight は与えた値（happy-dom は並べないので、測った値の代わりに置く） */
 function chromeWith({ capTop, dotsTop, dotsHeight = 26, cap = true, dots = true }: { capTop?: string; dotsTop?: number; dotsHeight?: number; cap?: boolean; dots?: boolean }) {
@@ -76,5 +76,29 @@ describe('measurePageRoom（板を置いてよい上と下の端）', () => {
 		Object.defineProperty(innerDots, 'offsetHeight', { configurable: true, get: () => 26 });
 		root.append(inner);
 		expect(measurePageRoom(root, win(900))).toEqual({ top: 0, bottom: 900 });
+	});
+
+	describe('臨時のページ（× を板の外に置く場所。利用者の頼み）', () => {
+		const winW = (innerWidth: number, innerHeight: number) => ({ ...win(innerHeight), innerWidth });
+
+		test('幅 768px 以上は、上を × の分だけ下げる（板の上の縁のすぐ上に × が入る）。下は変えない', () => {
+			expect(measurePageRoom(chromeWith({ capTop: '11px', dotsTop: 864 }), winW(1440, 900), { temp: true })).toEqual({ top: 75 + CLOSE_ROOM, bottom: 856 });
+			expect(measurePageRoom(chromeWith({ capTop: '11px', dotsTop: 864 }), winW(CLOSE_BELOW_WIDTH, 900), { temp: true })).toEqual({ top: 75 + CLOSE_ROOM, bottom: 856 });
+		});
+
+		test('幅 768px 未満（スマホ・縦長。390×844・524×1017）は、下を × の分だけ上げる（板の下の縁のすぐ下に × が入り、ページの点に重ならない）。上は変えない', () => {
+			expect(measurePageRoom(chromeWith({ capTop: '42px', dotsTop: 784 }), winW(390, 844), { temp: true })).toEqual({ top: 106, bottom: 776 - CLOSE_ROOM });
+			expect(measurePageRoom(chromeWith({ capTop: '11px', dotsTop: 957 }), winW(524, 1017), { temp: true })).toEqual({ top: 75, bottom: 949 - CLOSE_ROOM });
+			expect(measurePageRoom(chromeWith({ capTop: '42px', dotsTop: 784 }), winW(CLOSE_BELOW_WIDTH - 1, 844), { temp: true }).top).toBe(106);
+		});
+
+		test('臨時でないページ（temp なし・false）の置き場は変えない', () => {
+			expect(measurePageRoom(chromeWith({ capTop: '11px', dotsTop: 864 }), winW(390, 900))).toEqual({ top: 75, bottom: 856 });
+			expect(measurePageRoom(chromeWith({ capTop: '11px', dotsTop: 864 }), winW(1440, 900), { temp: false })).toEqual({ top: 75, bottom: 856 });
+		});
+
+		test('点がないときも、狭い窓は窓の下の端から × の分だけ上げる', () => {
+			expect(measurePageRoom(chromeWith({ capTop: '11px', dots: false }), winW(390, 844), { temp: true })).toEqual({ top: 75, bottom: 844 - CLOSE_ROOM });
+		});
 	});
 });

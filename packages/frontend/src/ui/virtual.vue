@@ -354,7 +354,10 @@ const ring = ref<VRingEntry[]>([]);
 const ringFloor = ref<VFloor>(boot.floor);
 /** 今のページの輪の番号 */
 const pageIndex = ref(0);
+/** 今のページ（行き先）が臨時のページか。臨時のページの × を板の外に置く場所を、板を置いてよい範囲から取る（syncPageRoom） */
+const onTempPage = ref(false);
 world.events.on('ringChanged', r => {
+	onTempPage.value = r.ring[r.index]?.temp === true;
 	ring.value = r.ring;
 	ringFloor.value = r.floor;
 	pageIndex.value = r.index;
@@ -363,6 +366,7 @@ world.events.on('ringChanged', r => {
 	pruneTimelineChoices(vStorage, r.floor, r.ring);
 });
 world.events.on('pageChanged', p => {
+	onTempPage.value = ring.value.find(entry => entry.uid === p.targetUid)?.temp === true;
 	pageIndex.value = p.index;
 	syncCapsulesPaused();
 });
@@ -710,10 +714,10 @@ const elevatorLayer = useTemplateRef<InstanceType<typeof VElevatorLayer>>('eleva
 // 景色が板を並べるのは輪が届いたとき（ringChanged）なので、点を描き終えたあと（flush: 'post'。点が 1 つ以下なら隠れる）に測る。
 // 階を移って輪が替わったときも同じ。ほかは窓の大きさが変わったときに測り直す（onMounted の resize）
 function syncPageRoom() {
-	world.setPageRoom(measurePageRoom((chrome.value?.$el as HTMLElement | undefined) ?? null));
+	world.setPageRoom(measurePageRoom((chrome.value?.$el as HTMLElement | undefined) ?? null, window, { temp: onTempPage.value }));
 }
 
-watch(dotNameList, syncPageRoom, { flush: 'post' });
+watch([dotNameList, onTempPage], syncPageRoom, { flush: 'post' });
 
 // 扉の幕・札・動きを減らす設定の幕の様子は、景色が毎コマ渡す（frame.ride）
 const rideSlowNote = ref(false);

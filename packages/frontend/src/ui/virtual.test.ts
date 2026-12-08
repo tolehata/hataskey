@@ -20,6 +20,7 @@ import Virtual from './virtual.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
 import type { PageMetadata } from '@/page.js';
+import { CLOSE_BELOW_WIDTH, CLOSE_ROOM } from './virtual/chrome/page-room.js';
 import type { VBootFrame, VEmitter, VFrame, VQualityState, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import type { VActions } from './virtual/inject.js';
 import MkUISetupStub from '@/components/MkUISetup.vue';
@@ -1185,6 +1186,36 @@ describe('ガラスの板を置いてよい上と下の端（world.setPageRoom�
 	});
 });
 
+describe('臨時のページの × の場所（setPageRoom。利用者の頼み）', () => {
+	const RING: VRingEntry[] = [
+		{ uid: 'fire', kind: 'fire' },
+		{ uid: 'drive-1', kind: 'app', temp: true },
+		{ uid: 'home', kind: 'home' },
+	];
+	function layOut(capTop: string, dotsTop: number) {
+		const root = host.querySelector<HTMLElement>('#v-chrome')!;
+		root.querySelector<HTMLElement>(':scope > .lc-cap')!.style.top = capTop;
+		const dots = root.querySelector<HTMLElement>(':scope > .page-dots')!;
+		Object.defineProperty(dots, 'offsetTop', { configurable: true, get: () => dotsTop });
+		Object.defineProperty(dots, 'offsetHeight', { configurable: true, get: () => (dots.hidden ? 0 : 26) });
+	}
+
+	test('今のページが臨時のページになったら × の分だけ置き場を狭め、ほかのページに移ったら元へ戻す', async () => {
+		const world = mount();
+		layOut('11px', 864);
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await nextTick();
+		expect(world.setPageRoom).toHaveBeenLastCalledWith({ top: 75, bottom: 856 });
+		world.events.emit('pageChanged', { uid: 'fire', index: 0, targetUid: 'drive-1', targetIndex: 1 });
+		await nextTick();
+		const wide = window.innerWidth >= CLOSE_BELOW_WIDTH;
+		expect(world.setPageRoom).toHaveBeenLastCalledWith(wide ? { top: 75 + CLOSE_ROOM, bottom: 856 } : { top: 75, bottom: 856 - CLOSE_ROOM });
+		world.events.emit('pageChanged', { uid: 'drive-1', index: 1, targetUid: 'home', targetIndex: 2 });
+		await nextTick();
+		expect(world.setPageRoom).toHaveBeenLastCalledWith({ top: 75, bottom: 856 });
+	});
+});
+
 describe('右上のカプセルと島・左上のカプセルの殻（VChrome）', () => {
 	const chrome = () => host.querySelector<HTMLElement>('#v-chrome')!;
 	const cluster = () => chrome().querySelector<HTMLElement>(':scope > .top-right')!;
@@ -1664,7 +1695,7 @@ describe('階を移る操作盤と左メニュー（左上の ≡ と階の札�
 		sideBtn().click();
 		await nextTick();
 		const names = [...sideMenu().querySelectorAll('button')].map(b => b.getAttribute('aria-label') ?? (b.querySelector('.sm-label') ?? b.querySelector('.sm-logo-text') ?? b.querySelector('span'))!.textContent);
-		expect(names).toEqual(['Test instance', 'タイムラインの表示', 'ドライブ', '通知', 'みつける', 'もっと！', '設定', 'リアルタイム', 'ノート', 'アカウント（@me）']);
+		expect(names).toEqual(['Test instance', 'ドライブ', '通知', 'みつける', 'もっと！', '設定', 'リアルタイム', 'ノート', 'アカウント（@me）']);
 		sideMenu().querySelector<HTMLButtonElement>('[data-menu-id="drive"]')!.click();
 		await nextTick();
 		expect(openRoute).toHaveBeenCalledExactlyOnceWith('/my/drive');
