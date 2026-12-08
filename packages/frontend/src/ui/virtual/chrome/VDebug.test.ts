@@ -25,8 +25,14 @@ const JAPANESE = /[぀-ヿ㐀-鿿]/;
 
 /** 景色の中身（world.js の internals）のうち、調べる板が使う所の偽物 */
 function fakeInternals() {
+	const state = { backend: '', tier: '', fps: 0, perf: '', governor: '', extra: '', clock: '' };
+	const debug = { state, buttons: new Map<string, ReturnType<typeof vi.fn>>(), visible: false, setPerf: (v: string) => { state.perf = v; } };
+	// 景色が調べる板の控えに入れるボタン（名前と動きの組）のうち、調べる板が名前で引くもの。
+	// 明るさの地図は world/readability.js:145、計測（5秒）は world.js:1181（押すと計測の行に「計測中…」を書き、5 秒後に結果を書く）
+	debug.buttons.set('明るさの地図', vi.fn());
+	debug.buttons.set('計測（5秒）', vi.fn(() => debug.setPerf('計測中…')));
 	return {
-		debug: { state: { backend: '', tier: '', fps: 0, perf: '', governor: '', extra: '', clock: '' }, buttons: new Map(), visible: false },
+		debug,
 		time: { hour: 19.5, setMode: vi.fn() },
 		clock: { setSpeed: vi.fn() },
 		setTime: vi.fn(),
@@ -149,6 +155,7 @@ describe('VDebug（ボタン。モック main.js の debug.button の順。口�
 			'時計に戻す', '×1', '×60', '×600',
 			'天気:自動', '晴れ', '風', '小雨', '大雨', '雪', '桜', '落ち葉',
 			'船', 'カモメ', '流れ星',
+			'明るさの地図', '計測（5秒）',
 			'はぜる', '汽笛',
 			'2F に入れるロール：あり',
 			'2F へ', '1F へ',
@@ -200,6 +207,29 @@ describe('VDebug（ボタン。モック main.js の debug.button の順。口�
 		expect(live.sound.director.horn).toHaveBeenCalledExactlyOnceWith(0);
 		expect(live.stoke.stoke).toHaveBeenCalledTimes(1);
 		expect(live.skyEvents.dawnGlow).toHaveBeenCalledTimes(1);
+	});
+
+	test('明るさの地図・計測（5秒）：景色の調べる板の控え（internals.debug.buttons）の当の動きを呼ぶ。計測が書いた字は計測の行に出る', async () => {
+		await mount();
+		const live = world.internals!;
+		btn('明るさの地図').click();
+		expect(live.debug.buttons.get('明るさの地図')).toHaveBeenCalledTimes(1);
+		expect(live.debug.buttons.get('計測（5秒）')).not.toHaveBeenCalled();
+		btn('計測（5秒）').click();
+		expect(live.debug.buttons.get('計測（5秒）')).toHaveBeenCalledTimes(1);
+		expect(live.debug.buttons.get('明るさの地図')).toHaveBeenCalledTimes(1);
+		// 計測の行（data-k="perf"）は、計測のボタンの中の debug.setPerf だけが書く。次のコマで写す
+		events.emit('frame', frame());
+		await nextTick();
+		expect(field('perf').textContent).toBe('計測中…');
+		live.debug.setPerf('1コマ 中央値 16.7ms / 95% 18.2ms（60 fps）');
+		events.emit('frame', frame());
+		await nextTick();
+		expect(field('perf').textContent).toBe('1コマ 中央値 16.7ms / 95% 18.2ms（60 fps）');
+		// 景色が控えに入れていないときは何もしない（投げない）
+		live.debug.buttons.clear();
+		expect(() => btn('明るさの地図').click()).not.toThrow();
+		expect(() => btn('計測（5秒）').click()).not.toThrow();
 	});
 
 	test('2F に入れるロール：今の値を字に出し、押すと親に setUpper（画面の見え方だけ。景色の口は親が呼ぶ）', async () => {
@@ -294,6 +324,7 @@ describe('VDebug（ボタン。モック main.js の debug.button の順。口�
 		await mount();
 		for (const b of buttons()) expect(b.textContent).not.toMatch(JAPANESE);
 		expect(panel().querySelector('label span')!.textContent).toBe('Time');
+		expect(buttons().map(b => b.textContent)).toEqual(expect.arrayContaining(['Brightness map', 'Measure (5 s)']));
 	});
 });
 

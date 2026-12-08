@@ -20237,6 +20237,14 @@ export interface Locale extends ILocale {
                  */
                 "shootingStar": string;
                 /**
+                 * 明るさの地図
+                 */
+                "brightnessMap": string;
+                /**
+                 * 計測（5秒）
+                 */
+                "measure": string;
+                /**
                  * はぜる
                  */
                 "pop": string;

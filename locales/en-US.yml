@@ -5238,6 +5238,8 @@ _hata:
       ship: "Ship"
       gulls: "Gulls"
       shootingStar: "Shooting star"
+      brightnessMap: "Brightness map"
+      measure: "Measure (5 s)"
       pop: "Crackle"
       horn: "Horn"
       role: "Role for 2F: {state}"

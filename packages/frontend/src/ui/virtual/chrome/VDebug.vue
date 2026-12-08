@@ -11,8 +11,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 - 操作の列は、時刻のつまみと、モックの debug.button のうち、本物の景色・部品に口があるものだけ（モックの順のまま）。
   景色の口は internals（start の前は null。押しても何もしない）と goFloor。2F のロール（setUpper）と低スペックの警告（lowSpec）は親へ知らせる
   （ロールは画面の見え方だけを変える。本当に入れるかはサーバーで決まる。警告は data/low-spec-flow.ts が覚えずに出す）。
-- 写さないもの（口がない）：計測（5秒）・明るさの地図（景色の控えの中にしか動きがない）、作り物の投稿・人・通知・お知らせ、
-  マスコットの見本と画像、テーマ色、Focus を 5 秒で終える、案内をもう一度出す。
+  明るさの地図と計測（5秒）は、景色が調べる板の控え（internals.debug.buttons。名前と動きの組）に入れた動きを、名前で引いて呼ぶ
+  （ほかに口がない。計測の行は、計測の動きの中の debug.setPerf だけが書く）。
+- 写さないもの（口がない）：作り物の投稿・人・通知・お知らせ、マスコットの見本と画像、テーマ色、Focus を 5 秒で終える、案内をもう一度出す。
 モックとの違い：字は言語ファイル（_hata._uiV.debug）。ボタンに data-debug（言語によらない名前。見比べの写しの台本が押す）を付ける。
 -->
 
@@ -50,7 +51,12 @@ const emit = defineEmits<{
 
 /** 景色の中身（world.js の internals）のうち、調べる板が使う所 */
 type DebugInternals = {
-	debug?: { state: { backend: string; tier: string; fps: number; perf: string; governor: string; extra: string; clock: string }; visible: boolean };
+	debug?: {
+		state: { backend: string; tier: string; fps: number; perf: string; governor: string; extra: string; clock: string };
+		visible: boolean;
+		/** 景色が控えたボタン（名前と動きの組。world.js の createDebugSink の button） */
+		buttons: Map<string, () => void>;
+	};
 	time?: { hour: number; setMode(mode: 'clock'): void };
 	clock?: { setSpeed(v: number): void };
 	setTime?(hour: number): void;
@@ -118,6 +124,20 @@ const DRESS: ReadonlyArray<readonly [DressKey, string | null | undefined]> = [
 	['date', undefined], ['christmas', 'christmas'], ['newYear', 'newYear'], ['valentine', 'valentine'], ['tanabata', 'tanabata'], ['halloween', 'halloween'], ['none', null],
 ];
 
+/**
+ * world.js が調べる板の控え（internals.debug.buttons）に使う名前のうち、ここで引くもの（移した .js の日本語のまま。字を合わせないと引けない）。
+ * 鍵に使うだけで、画面には出さない（見出しは言語ファイル）。明るさの地図は world/readability.js、計測（5秒）は world.js の debug.button
+ */
+const WORLD_BUTTON = {
+	brightnessMap: '明るさの地図',
+	measure: '計測（5秒）',
+} as const;
+
+/** 景色が控えたボタンの動きを呼ぶ（控えていなければ何もしない） */
+function pressWorldButton(name: string) {
+	live()?.debug?.buttons.get(name)?.();
+}
+
 /** 操作盤を通さずに移る（モックの debugGo。試しの扉の間は何もしない。断られたら理由を知らせる） */
 function goFloor(to: VFloor) {
 	if (live()?.trial) return;
@@ -138,6 +158,8 @@ const buttons = computed<DebugButton[]>(() => {
 		{ id: 'ship', label: t.ship, run: () => live()?.startShip?.() },
 		{ id: 'gulls', label: t.gulls, run: () => live()?.startGulls?.() },
 		{ id: 'shooting-star', label: t.shootingStar, run: () => live()?.skyEvents?.shootingStar() },
+		{ id: 'brightness-map', label: t.brightnessMap, run: () => pressWorldButton(WORLD_BUTTON.brightnessMap) },
+		{ id: 'measure', label: t.measure, run: () => pressWorldButton(WORLD_BUTTON.measure) },
 		{ id: 'pop', label: t.pop, run: () => live()?.fire?.pop(1) },
 		{ id: 'horn', label: t.horn, run: () => live()?.sound?.director.horn(0) },
 		{ id: 'role', label: i18n.tsx._hata._uiV.debug.role({ state: props.upperAllowed ? t.roleOn : t.roleOff }), run: () => emit('setUpper', !props.upperAllowed) },

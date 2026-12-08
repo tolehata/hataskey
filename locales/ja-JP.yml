@@ -5389,6 +5389,8 @@ _hata:
       ship: "船"
       gulls: "カモメ"
       shootingStar: "流れ星"
+      brightnessMap: "明るさの地図"
+      measure: "計測（5秒）"
       pop: "はぜる"
       horn: "汽笛"
       role: "2F に入れるロール：{state}"
