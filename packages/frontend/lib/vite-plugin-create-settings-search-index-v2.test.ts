@@ -755,7 +755,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 106 });
+		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 107 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -820,7 +820,8 @@ describe('settings control search index V2', () => {
 		// 2026-11-28: 絵文字の提案（emojiWordSuggest.enabled・emojiWordSuggest.mutedWords・端末の hataEmojiWordSuggestTouch）の分 502 → 505
 		// 2026-11-29: 投稿ボタンの文字（hataPostButtonLabel）の分 505 → 506
 		// 2026-11-30: 新しい版の適用のあとに出すお祝いの目印（hataUpdateCelebrate）の分 506 → 507
-		expect(audit.items).toHaveLength(507);
+		// 2026-12-08: Hataskey UI V の端末の保存（hataUiV:${string}。画面内操作の runtime）の分 507 → 508・local:runtime 12 → 13
+		expect(audit.items).toHaveLength(508);
 		expect(audit.items.every(item => item.reason.length > 0)).toBe(true);
 		expect(audit.items.every(item => item.descriptorStableIds.length > 0
 			? item.disposition === 'catalog-control' || item.disposition === 'catalog-group'
@@ -832,7 +833,7 @@ describe('settings control search index V2', () => {
 			'preference:migration': 6, 'preference:deprecated': 21, 'preference:internal': 12,
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 9,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
-			'local:catalog-control': 17, 'local:runtime': 12, 'local:migration': 23,
+			'local:catalog-control': 17, 'local:runtime': 13, 'local:migration': 23,
 			'local:cache': 27, 'local:deprecated': 7, 'local:internal': 20,
 		});
 		expect(audit.items.filter(item => item.kind === 'pizzax' && item.disposition === 'catalog-control')
@@ -888,7 +889,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 106 });
+		expect(audit.counts).toEqual({ preference: 296, pizzax: 105, local: 107 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',
@@ -1064,6 +1065,27 @@ describe('settings control search index V2', () => {
 			...input,
 			runtimeSources: input.runtimeSources.map(source => source.file === 'src/utility/hatasaba-device-prefs.ts'
 				? { ...source, code: source.code.replaceAll('hatagoes:', 'unreviewed:') }
+				: source),
+		})).toThrow('explicit local key has invalid evidence: ' + key);
+	});
+
+	test('Hataskey UI V の端末の保存は実sourceで分類し、未登録・証拠消失を拒否する', async () => {
+		const input = await collectStorageAuditInput();
+		const key = 'hataUiV:${string}';
+		const audit = collectSettingsStorageKeyAuditV2(input);
+		expect(audit.items.find(item => item.kind === 'local' && item.key === key)).toMatchObject({
+			disposition: 'runtime', descriptorStableIds: [],
+			reason: expect.stringContaining('[src/ui/virtual/data/prefs.ts]'),
+		});
+		expect(input.localStorageDefinition).toContain(key);
+		expect(() => collectSettingsStorageKeyAuditV2({
+			...input,
+			localStorageDefinition: input.localStorageDefinition.replace(key, 'hataUiVUnreviewed:${string}'),
+		})).toThrow('unclassified local key: hataUiVUnreviewed:${string}');
+		expect(() => collectSettingsStorageKeyAuditV2({
+			...input,
+			runtimeSources: input.runtimeSources.map(source => source.file === 'src/ui/virtual/data/prefs.ts'
+				? { ...source, code: source.code.replaceAll('hataUiV:', 'redactedUiV:') }
 				: source),
 		})).toThrow('explicit local key has invalid evidence: ' + key);
 	});
