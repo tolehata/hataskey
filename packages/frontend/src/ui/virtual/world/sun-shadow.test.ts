@@ -61,24 +61,33 @@ describe('日の光の影の細かさを起動のあとで替える', () => {
 		expect(applySunShadowSize(undefined, 2048)).toBe(false);
 	});
 
-	test('影を受ける物の bindings を更新させる：全部描く範囲の drawRange.count だけを、同じ絵になる別の値に入れ替える', () => {
-		const make = (start: number, count: number) => ({ drawRange: { start, count } });
+	test('影を受ける物の bindings を更新させる：全部描く範囲の drawRange.count だけを、毎回それまでのどれとも違う大きな値に替える', () => {
+		type G = { drawRange: { start: number; count: number }; index?: unknown; attributes?: { position?: unknown } };
+		const make = (start: number, count: number, extra: Partial<G> = {}): G => ({ drawRange: { start, count }, attributes: { position: {} }, ...extra });
 		const full = make(0, Infinity);
-		const alt = make(0, 0x7fffffff);
+		const big = make(0, 0x7fffffff);
 		const partial = make(0, 36);
 		const offset = make(6, Infinity);
-		const objects = [{ geometry: full }, { geometry: full }, { geometry: alt }, { geometry: partial }, { geometry: offset }, {}];
-		const root = { traverse: (cb: (o: { geometry?: typeof full }) => void) => objects.forEach(cb) };
-		// 同じジオメトリは 1 つと数え、部分だけ描く物には触れない
+		const noData = make(0, Infinity, { attributes: {} });
+		const noRange = {} as G;
+		const objects = [{ geometry: full }, { geometry: full }, { geometry: big }, { geometry: partial }, { geometry: offset }, { geometry: noData }, { geometry: noRange }, {}];
+		const root = { traverse: (cb: (o: { geometry?: G }) => void) => objects.forEach(cb) };
+		// 同じジオメトリは 1 つと数え、部分だけ描く物・drawRange のない物・頂点のない物には触れない
 		expect(refreshShadowReceivers(root)).toBe(2);
-		expect(full.drawRange.count).toBe(0x7fffffff);
-		expect(alt.drawRange.count).toBe(Infinity);
 		expect(partial.drawRange.count).toBe(36);
 		expect(offset.drawRange).toEqual({ start: 6, count: Infinity });
-		// もう 1 度呼ぶと元の書き方に戻る（毎回、物が覚えた値と違う値になる）
-		refreshShadowReceivers(root);
-		expect(full.drawRange.count).toBe(Infinity);
-		expect(alt.drawRange.count).toBe(0x7fffffff);
+		expect(noData.drawRange.count).toBe(Infinity);
+		// 何回呼んでも、毎回それまでのどれとも違う値で、全部描く大きさのまま（2 回で元に戻ると、描かれなかった物が気づけない）
+		const seen = new Set<number>([Infinity, 0x7fffffff, full.drawRange.count, big.drawRange.count]);
+		expect(seen.size).toBe(4);
+		for (let i = 0; i < 20; i++) {
+			refreshShadowReceivers(root);
+			for (const g of [full, big]) {
+				expect(seen.has(g.drawRange.count), `call ${i}`).toBe(false);
+				expect(g.drawRange.count).toBeGreaterThanOrEqual(0x40000000);
+				seen.add(g.drawRange.count);
+			}
+		}
 	});
 
 	test('world.js は applyQuality の中で、日の光の影の細かさを替え、替わったら影を受ける物を更新させる（段階を替えたときも効く）', () => {

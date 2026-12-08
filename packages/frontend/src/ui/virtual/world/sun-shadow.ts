@@ -37,31 +37,42 @@ export function applySunShadowSize(light: SunShadowLight | null | undefined, siz
 	return true;
 }
 
-/** drawRange.count の「全部描く」の別の書き方（描く数は three が頂点の数に切り詰めるので、どちらも同じ絵になる） */
-const FULL_COUNT_ALT = 0x7fffffff;
+/** 「全部描く」と見なす count の下限（描く数は three が頂点の数に切り詰めるので、これ以上ならどれも同じ絵になる） */
+const FULL_COUNT_MIN = 0x40000000;
+/** 入れ替えるたびに増やす番号。毎回、前のどれとも違う count を書くため（2 回で元に戻ると、描かれなかった物が気づけない） */
+let serial = 0;
 
 export interface ReceiverRoot {
-	traverse(callback: (object: { geometry?: { drawRange: { start: number; count: number } } }) => void): void;
+	traverse(callback: (object: {
+		geometry?: {
+			drawRange?: { start: number; count: number };
+			index?: unknown;
+			attributes?: { position?: unknown };
+		};
+	}) => void): void;
 }
 
 /**
  * 影の絵を持つ物の bindings を、次のコマで全部更新させる（上の 2.）。替えたジオメトリの数を返す。
- * 全部描く範囲（start が 0 で、count が Infinity か 0x7fffffff）のジオメトリだけ、2 つの書き方を入れ替える。一部だけ描く物には触れない。
- * 同じジオメトリを使う物は、1 つとして数える（どの物も、自分が覚えた count と見比べるので、全部が更新される）
+ * 全部描く範囲（start が 0 で、count が Infinity か FULL_COUNT_MIN 以上）のジオメトリの count を、毎回、前のどれとも違う大きな値に替える。
+ * 2 つの値の入れ替えでは、替えている間に描かれなかった物（画面の外・2F にいる間に隠れた 1F の家具）の count が元に戻り、
+ * observer の equals が true のまま、壊れたテクスチャを指す bind group が残る。
+ * 一部だけ描く物・drawRange がない物・index も position もない物（大きな count で頂点を描いてしまう）には触れない。
+ * 同じジオメトリは 1 つと数える（どの物も、自分が覚えた count と見比べるので、全部が更新される）
  */
 export function refreshShadowReceivers(root: ReceiverRoot): number {
 	const seen = new Set<object>();
-	let count = 0;
+	let changed = 0;
 	root.traverse(object => {
 		const geometry = object.geometry;
 		if (!geometry || seen.has(geometry)) return;
 		seen.add(geometry);
 		const range = geometry.drawRange;
-		if (range.start !== 0) return;
-		if (range.count === Infinity) range.count = FULL_COUNT_ALT;
-		else if (range.count === FULL_COUNT_ALT) range.count = Infinity;
-		else return;
-		count++;
+		if (!range || range.start !== 0) return;
+		if (!(range.count === Infinity || range.count >= FULL_COUNT_MIN)) return;
+		if (!geometry.index && !geometry.attributes?.position) return;
+		range.count = 0x7fffffff - ++serial;
+		changed++;
 	});
-	return count;
+	return changed;
 }
