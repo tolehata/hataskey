@@ -45,7 +45,7 @@ describe('VDarkGlass', () => {
 		expect(frame().querySelector('.inside')).not.toBeNull();
 	});
 
-	test('中は本物の画面なので、本物の部品の入れ物の印（.v-real）を付け、UI V の部品の土台（border-box・16px・行の高さ normal・絵の戻し）を外す', () => {
+	test('中は本物の画面なので、本物の部品の入れ物の印（.v-real）を付け、UI V の部品の土台（border-box・16px・行の高さ normal）を外す（絵もアプリの .ti のまま）', () => {
 		mount();
 		expect(frame().classList.contains(realContentClass)).toBe(true);
 		state.flow = true;

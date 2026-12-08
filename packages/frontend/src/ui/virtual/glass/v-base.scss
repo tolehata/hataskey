@@ -10,6 +10,8 @@
  *   - Tabler の絵（.ti）は webfont 3.35.0 の CSS のまま：幅 auto・vertical-align: baseline・::before は 1em
  * アプリ全体の決まり（style.scss の html { font-size: 14px; line-height: 1.35; } と .ti { width: 1.28em; vertical-align: -12%; } .ti::before { font-size: 128%; }）は、
  * そのままだと UI V の中にも効き、⋯ メニューの行や右上の島のボタンの大きさがモックとずれる。
+ * 絵の形は、ここで戻さずに、style.scss の .ti を UI V の部品の絵に当てないことで同じにする（.ti:not(:where(.v-root *)) と :where(.v-real) .ti）。
+ * ここで戻すと、戻しの詳細度が部品が絵に 1 つの class で決めた幅（サイドメニューの .sm-icon・2F の鍵の丸 .ev-lock）に勝ってしまう。
  *
  * 当てるのは UI V の根（.v-root。glass/index.ts の vRootClass）の中だけ。ポップアップなどの共通の層（XCommon）は根の外なので、アプリの決まりのまま。
  * UI V の中に入れた本物の部品の入れ物（.v-real。glass/index.ts の realContentClass）は、その要素と内側を外し、アプリの決まりのままにする：
@@ -20,8 +22,6 @@
  *   モックでも、本物の画面の写し・お気に入りの柱と選ぶ画面・ページを並べる画面の中は Shadow DOM の中にあり、ページの * は届かず、写しの CSS（本物の html の字の組み）で描いていた。
  *
  * 部品の CSS が自分で決めた値に負けないよう、土台は :where() で詳細度を 0 にする。
- * 絵の戻しだけは style.scss の .ti（0,1,0）・.ti::before（0,1,1）に勝たないといけないので、i.ti（0,1,1）・i.ti::before（0,1,2）で書く。
- * 部品が .x .ti（0,2,0）で決めた値（VCapsules の .cap-text .ti の vertical-align など。モックでも Tabler の .ti に勝っていた）には負ける。UI V の絵はどれも <i class="ti ti-*">。
  */
 
 // 根：字の大きさの基準と行の高さ（html の 14px・1.35 を受け継がない）
@@ -42,13 +42,4 @@
 :where(.v-root .v-real) {
 	font-size: 1rem;
 	line-height: 1.35;
-}
-
-// Tabler の絵：モックと同じ形に戻す。本物の部品の中の絵は外す（アプリの決まりのまま）
-:where(.v-root) i.ti:not(:where(.v-real *)) {
-	width: auto;
-	vertical-align: baseline;
-}
-:where(.v-root) i.ti:not(:where(.v-real *))::before {
-	font-size: 100%;
 }

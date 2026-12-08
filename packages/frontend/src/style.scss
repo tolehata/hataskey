@@ -257,12 +257,18 @@ rt {
 	}
 }
 
+// 旗鯖fork(UI V): Hataskey UI V が自分で作った部品（ui/virtual の根 .v-root の中で、本物の部品の入れ物 .v-real の外）の絵には当てない。
+// そこはモックと同じく Tabler の CSS のまま（幅 auto・baseline・1em）で、部品が絵に自分で決めた幅などがそのまま効く（ui/virtual/glass/v-base.scss）。
+// 当たる所（根の外と、本物の部品の中）の詳細度は、前の .ti と同じ (0,1,0)・(0,1,1)
 .ti {
-	width: 1.28em;
-	vertical-align: -12%;
+	&:not(:where(.v-root *)),
+	:where(.v-real) & {
+		width: 1.28em;
+		vertical-align: -12%;
 
-	&::before {
-		font-size: 128%;
+		&::before {
+			font-size: 128%;
+		}
 	}
 }
 
