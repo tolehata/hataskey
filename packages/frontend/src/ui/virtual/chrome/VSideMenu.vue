@@ -238,11 +238,12 @@ function onAccount(ev: MouseEvent) {
 // ── 小窓（サブメニュー）：左メニューを閉じずに、その横に出す ──
 // 小窓は本物の os.popups に積まれる（os.popupMenu・ランチパッド・サーバーのメニューなど、どれも同じ）ので、押したあとに増えたものを小窓として見張る。
 // 小窓は左メニューより手前に出る（os.popup の高い優先度）。小窓の項目を選んで閉じたら、左メニューも閉じる（選んだ項目が別の画面を開くため）。
-// 外を押す・Esc で閉じたときは、左メニューは開いたまま、押した項目へフォーカスを戻す。Esc は積み重ね（esc.ts）にも小窓の層を積み、1 回で小窓だけが閉じる。
-// 小窓が開かなかったとき（読み込めない・何も出さない項目）は、見張りをやめて今までどおり閉じる。左メニューの幕は小窓の後ろなので、幕を押す余地はない。
+// 外（板の上）を押す・Esc で閉じたときは、左メニューは開いたまま、押した項目へフォーカスを戻す。板の外（幕の所）を押したときは、左メニューも閉じる。Esc は積み重ね（esc.ts）にも小窓の層を積み、1 回で小窓だけが閉じる。
+// 小窓が開かなかったとき（読み込めない・何も出さない項目）は、見張りをやめて今までどおり閉じる。見張るのは最初に増えた小窓の id だけ。
 const SUB_WAIT_MS = 4000;
 
-type Sub = { anchor: HTMLElement; known: Set<number>; ids: Set<number>; dismissed: boolean; timer: number; stop: () => void };
+/** id は、最初に見つけたメニューの小窓だけ。あとから増えたダイアログや知らせ（toast）は小窓に数えない。scrim は幕の所（板の外）を押して閉じたか */
+type Sub = { anchor: HTMLElement; known: Set<number>; id: number | null; dismissed: boolean; scrim: boolean; timer: number; stop: () => void };
 let sub: Sub | null = null;
 
 const popupIds = () => os.popups.value.map(p => p.id);
@@ -251,7 +252,7 @@ const inSubPopup = (t: EventTarget | null) => t instanceof Element && t.closest(
 
 function openSub(anchor: HTMLElement, run: () => unknown) {
 	if (sub) return;
-	const next: Sub = { anchor, known: new Set(popupIds()), ids: new Set(), dismissed: false, timer: 0, stop: () => {} };
+	const next: Sub = { anchor, known: new Set(popupIds()), id: null, dismissed: false, scrim: false, timer: 0, stop: () => {} };
 	sub = next;
 	next.timer = window.setTimeout(() => {
 		// 小窓が出なかった：今までどおり閉じる
@@ -271,27 +272,27 @@ function openSub(anchor: HTMLElement, run: () => unknown) {
 function checkSub(cur: Sub) {
 	if (sub !== cur) return;
 	const ids = popupIds();
-	const fresh = ids.filter(id => !cur.known.has(id) && !cur.ids.has(id));
-	if (fresh.length) {
-		const first = cur.ids.size === 0;
-		for (const id of fresh) cur.ids.add(id);
-		if (first) {
-			window.clearTimeout(cur.timer);
-			window.addEventListener('keydown', onSubKey, true);
-			window.addEventListener('pointerdown', onSubPointer, true);
-			escStack.open('side-submenu', closeSubByEsc);
-		}
+	if (cur.id == null) {
+		// 最初に増えたものがメニューの小窓。ほかは見ない
+		const first = ids.find(id => !cur.known.has(id));
+		if (first == null) return;
+		cur.id = first;
+		window.clearTimeout(cur.timer);
+		window.addEventListener('keydown', onSubKey, true);
+		window.addEventListener('pointerdown', onSubPointer, true);
+		escStack.open('side-submenu', closeSubByEsc);
 		return;
 	}
-	if (cur.ids.size && [...cur.ids].every(id => !ids.includes(id))) finishSub(cur);
+	// メニューの小窓が閉じ始めた（項目を選んだ）：左メニューも閉じる。そのあとに増えたダイアログなどは取り込まない
+	if (!ids.includes(cur.id)) finishSub(cur);
 }
 
-/** 小窓が全部閉じた：外・Esc で閉じたなら左メニューは残して項目へフォーカス、項目を選んだなら左メニューも閉じる */
+/** メニューの小窓が閉じた：外・Esc で閉じたなら左メニューは残して項目へフォーカス、項目を選んだか、幕の所を押したなら左メニューも閉じる */
 function finishSub(cur: Sub) {
-	const { anchor, dismissed } = cur;
+	const { anchor, dismissed, scrim } = cur;
 	endSub();
 	if (!isOpen.value) return;
-	if (dismissed) {
+	if (dismissed && !scrim) {
 		if (anchor.isConnected) anchor.focus({ preventScroll: true });
 		return;
 	}
@@ -315,7 +316,11 @@ function onSubKey(ev: KeyboardEvent) {
 }
 
 function onSubPointer(ev: PointerEvent) {
-	if (sub && !inSubPopup(ev.target)) sub.dismissed = true;
+	if (!sub || inSubPopup(ev.target)) return;
+	sub.dismissed = true;
+	// 小窓の後ろには窓いっぱいの背景があり、押しはどこもそこへ届く。押した所が左メニューの板の外（幕の所）なら、左メニューも閉じる
+	const r = menuEl.value?.getBoundingClientRect();
+	if (r && (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom)) sub.scrim = true;
 }
 
 /** Esc（ブラウザの戻る）の積み重ねから：小窓だけを閉じる（左メニューは開いたまま） */
@@ -323,7 +328,8 @@ function closeSubByEsc() {
 	const cur = sub;
 	if (!cur) return;
 	cur.dismissed = true;
-	os.popups.value = os.popups.value.filter(p => !cur.ids.has(p.id));
+	// 抜くのはメニューの小窓だけ（あとから増えたダイアログや知らせには触らない）
+	os.popups.value = os.popups.value.filter(p => p.id !== cur.id);
 	// popups が変わると checkSub が呼ばれて終わる。呼ばれなかったとき（外れていた）のために
 	if (sub === cur) finishSub(cur);
 }

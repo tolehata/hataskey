@@ -146,12 +146,18 @@ const press = (target: EventTarget, key: string) => target.dispatchEvent(new Key
 /** 積まれている小窓（本物の os.popups）を増やす・全部閉じる */
 const addPopup = () => { mocks.popups.value = [...mocks.popups.value, { id: ++mocks.popupId }]; };
 const clearPopups = () => { mocks.popups.value = []; };
-const pointerDown = (target: Element) => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+/** 左メニューの板（島の胴）の四角。小窓の背景を押した所が板の上か外（幕の所）かを分ける */
+const BOARD: Box = { left: 12, top: 70, width: 300, height: 500 };
+/** 押す。既定の場所は板の上（小窓の外・板の中）。幕の所は pointerAtScrim */
+const pointerDown = (target: Element, x = 100, y = 200) => target.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }));
+const pointerAtScrim = (target: Element) => pointerDown(target, 900, 700);
 
 async function openMenu() {
 	sideBtn().click();
 	await nextTick();
 	frames(16);
+	// 板の四角（happy-dom は全部 0 を返すので、左メニューの板だけ決めた四角にする）
+	Object.defineProperty(menu(), 'getBoundingClientRect', { configurable: true, value: () => rectOf(BOARD) });
 }
 
 beforeEach(() => {
@@ -602,6 +608,56 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 			itemBtn('drive').click();
 			await nextTick();
 			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+		});
+
+		test('小窓が開いている間に左メニューの板の外（幕の所）を押して閉じたら、左メニューも閉じる', async () => {
+			await openAccountMenu();
+			const backdrop = window.document.createElement('div');
+			window.document.body.append(backdrop);
+			pointerAtScrim(backdrop);
+			clearPopups();
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+			expect(scrim().classList.contains('on')).toBe(false);
+			expect(escStack.size).toBe(0);
+		});
+
+		test('左メニューの板の上（小窓の外）を押して閉じたら、左メニューは残る', async () => {
+			await openAccountMenu();
+			const backdrop = window.document.createElement('div');
+			window.document.body.append(backdrop);
+			pointerDown(backdrop, BOARD.left + 10, BOARD.top + 10);
+			clearPopups();
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+			expect(escStack.size).toBe(1);
+		});
+
+		test('項目がダイアログを開いても（メニューの小窓が残っているうちに別の小窓が増える）、メニューが閉じたら左メニューも閉じる', async () => {
+			await openAccountMenu();
+			const menuId = mocks.popups.value[0].id;
+			const { row } = submenu();
+			pointerDown(row);
+			row.click();
+			// 本物の MkMenu は fn を呼んでから閉じる：先にダイアログが積まれ、メニューは消える動きのあとで抜ける
+			addPopup();
+			mocks.popups.value = mocks.popups.value.filter(p => p.id !== menuId);
+			await nextTick();
+			expect(mocks.popups.value).toHaveLength(1);
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+			expect(escStack.size).toBe(0);
+		});
+
+		test('あとから増えた知らせ（toast）は小窓に数えない。Esc が抜くのもメニューの小窓だけ', async () => {
+			await openAccountMenu();
+			const menuId = mocks.popups.value[0].id;
+			addPopup();
+			const toastId = mocks.popups.value[1].id;
+			press(window.document.body, 'Escape');
+			await nextTick();
+			expect(mocks.popups.value.map(p => p.id)).toEqual([toastId]);
+			expect(menuId).not.toBe(toastId);
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
 		});
 
 		test('小窓が開かなかったとき（待っても何も積まれない）は、今までどおり閉じる', async () => {
