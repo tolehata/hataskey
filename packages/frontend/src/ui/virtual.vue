@@ -163,6 +163,7 @@ import { Throttle } from './virtual/logic/presence.js';
 import { dotOrder, ringAnchor, savedRing, setEntry } from './virtual/logic/page-ring.js';
 import { createSwipeTipGate, loadSwipeTipSeen, saveSwipeTipSeen } from './virtual/logic/swipe-tip.js';
 import { dotIcons, dotNames } from './virtual/chrome/page-dots.js';
+import { measurePageRoom } from './virtual/chrome/page-room.js';
 import { useNotifyFeed } from './virtual/data/notify-feed.js';
 import { useAnnouncements } from './virtual/data/announcements.js';
 import { useAnnouncementFlow } from './virtual/data/announcement-flow.js';
@@ -705,6 +706,16 @@ let rideFocus: HTMLElement | null = null;
 
 const chrome = useTemplateRef<InstanceType<typeof VChrome>>('chrome');
 const elevatorLayer = useTemplateRef<InstanceType<typeof VElevatorLayer>>('elevatorLayer');
+
+// ── ガラスの板を置いてよい上と下の端（モック main.js の measurePageRoom。上の島と下のページの点のあいだに板を収める） ──
+// 景色が板を並べるのは輪が届いたとき（ringChanged）なので、点を描き終えたあと（flush: 'post'。点が 1 つ以下なら隠れる）に測る。
+// 階を移って輪が替わったときも同じ。ほかは窓の大きさが変わったときに測り直す（onMounted の resize）
+function syncPageRoom() {
+	world.setPageRoom(measurePageRoom((chrome.value?.$el as HTMLElement | undefined) ?? null));
+}
+
+watch(dotNameList, syncPageRoom, { flush: 'post' });
+
 // 扉の幕・札・動きを減らす設定の幕の様子は、景色が毎コマ渡す（frame.ride）
 const rideSlowNote = ref(false);
 const rideLintelY = ref(0);
@@ -924,6 +935,7 @@ onMounted(() => {
 	stopGlassUiOff = keepGlassUiOff();
 	removeNavHook = installNavHook(mainRouter, path => actions.openRoute(path));
 	window.addEventListener('pointerdown', onPickerOutsidePress, true);
+	window.addEventListener('resize', syncPageRoom);
 	void start();
 });
 onBeforeUnmount(() => {
@@ -940,6 +952,7 @@ onBeforeUnmount(() => {
 	unregisterRoute();
 	routeFlow.dispose();
 	window.removeEventListener('pointerdown', onPickerOutsidePress, true);
+	window.removeEventListener('resize', syncPageRoom);
 	presence?.dispose();
 	onlineCounter?.stop();
 	capsuleFeed?.dispose();

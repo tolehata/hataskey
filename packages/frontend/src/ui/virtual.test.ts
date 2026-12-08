@@ -45,6 +45,7 @@ type FakeWorld = {
 	openTemp: ReturnType<typeof vi.fn>;
 	closeTemp: ReturnType<typeof vi.fn>;
 	pageHost: ReturnType<typeof vi.fn>;
+	setPageRoom: ReturnType<typeof vi.fn>;
 	setQuality: ReturnType<typeof vi.fn>;
 	goFloor: ReturnType<typeof vi.fn>;
 	setUpperAllowed: ReturnType<typeof vi.fn>;
@@ -136,6 +137,7 @@ vi.mock('./virtual/world.js', async () => {
 				openTemp: vi.fn(() => 'tmp-1'),
 				closeTemp: vi.fn(),
 				pageHost: vi.fn(() => null),
+				setPageRoom: vi.fn(),
 				setQuality: vi.fn(),
 				goFloor: vi.fn(() => ({ ok: true })),
 				setUpperAllowed: vi.fn(),
@@ -1125,6 +1127,61 @@ describe('ページの点と、なぞりの案内', () => {
 		await nextTick();
 		dots()[1].click();
 		expect(vStorage.getItem(seenKey)).toBe('seen');
+	});
+});
+
+describe('ガラスの板を置いてよい上と下の端（world.setPageRoom。モック main.js の measurePageRoom）', () => {
+	const RING: VRingEntry[] = [
+		{ uid: 'fire', kind: 'fire' },
+		{ uid: 'favorites-1', kind: 'favorites' },
+		{ uid: 'home', kind: 'home' },
+	];
+
+	/**
+	 * #v-chrome の直下の左上のカプセルとページの点に、並べたあとの値を置く（happy-dom は並べないので）。
+	 * 点の offsetHeight は、hidden（点が 1 つ以下）なら 0（本物は display: none）
+	 */
+	function layOut(capTop: string, dotsTop: number) {
+		const root = host.querySelector<HTMLElement>('#v-chrome')!;
+		root.querySelector<HTMLElement>(':scope > .lc-cap')!.style.top = capTop;
+		const dots = root.querySelector<HTMLElement>(':scope > .page-dots')!;
+		Object.defineProperty(dots, 'offsetTop', { configurable: true, get: () => dotsTop });
+		Object.defineProperty(dots, 'offsetHeight', { configurable: true, get: () => (dots.hidden ? 0 : 26) });
+	}
+
+	test('部品が並んだあと（輪が届いて点を描いたあと）に、左上のカプセルの top＋52＋12 と、ページの点の offsetTop−8 を渡す', async () => {
+		const world = mount();
+		layOut('11px', 864);
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await nextTick();
+		expect(world.setPageRoom).toHaveBeenLastCalledWith({ top: 75, bottom: 856 });
+	});
+
+	test('窓の大きさが変わったら測り直す（縦長 390×844 でも同じ式）。閉じたあとは測らない', async () => {
+		const world = mount();
+		layOut('11px', 864);
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await nextTick();
+		layOut('42px', 784);
+		window.dispatchEvent(new Event('resize'));
+		expect(world.setPageRoom).toHaveBeenLastCalledWith({ top: 106, bottom: 776 });
+		const calls = world.setPageRoom.mock.calls.length;
+		unmount();
+		window.dispatchEvent(new Event('resize'));
+		expect(world.setPageRoom).toHaveBeenCalledTimes(calls);
+	});
+
+	test('2F の輪が届いたら測り直す。点が 1 つ以下で隠れていれば、下は窓の高さ', async () => {
+		const world = mount();
+		layOut('11px', 864);
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 0 });
+		await nextTick();
+		world.events.emit('ringChanged', { floor: 2, ring: [{ uid: 'study', kind: 'study' }], index: 0 });
+		await nextTick();
+		expect(world.setPageRoom).toHaveBeenLastCalledWith({ top: 75, bottom: window.innerHeight });
+		world.events.emit('ringChanged', { floor: 2, ring: [{ uid: 'study', kind: 'study' }, { uid: 'timeline', kind: 'timeline', tl: 'local' }], index: 0 });
+		await nextTick();
+		expect(world.setPageRoom).toHaveBeenLastCalledWith({ top: 75, bottom: 856 });
 	});
 });
 
