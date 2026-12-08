@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 - 開いている間に届いた通知は一覧に映す（読み直す。浮かべないのは VNotifyIsland）。
 - 行を押すと、その行の点を消し、板を閉じて pick で通知を渡す（行き先は virtual.vue の onNotifyPick。浮かぶ札と同じ）。
 DOM・class 名・aria・CSS の値と時間はモックのまま。要素には CSS モジュールの class とモックの素の class 名の両方を付ける。
-タブと種類の名前、日付の見出しは移した logic（notify-filter.js）の日本語のまま（R32）。
+タブと種類の名前は id から言語ファイル（_hata._uiV.notify.tabNames・typeNames）を引く。日付の見出しは本物の i18n.ts.today・notify.yesterday と Intl（data/notify-labels.ts）。
 -->
 
 <template>
@@ -82,7 +82,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 						<section v-for="g in typeGroups" :key="g.id" :class="c('nl-group')">
 							<h4>{{ g.name }}</h4>
 							<label v-for="t in g.types" :key="t.id" :class="c('nl-switch')">
-								<span>{{ t.label }}</span>
+								<span>{{ notifyTypeName(t.id) }}</span>
 								<input :class="c('mn-switch')" type="checkbox" role="switch" :data-key="t.id" :checked="typeOn(t)" @change="setType(t, ($event.target as HTMLInputElement).checked)"/>
 							</label>
 						</section>
@@ -99,6 +99,7 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useCssMod
 import { hatadyNotificationSubtypes, notificationTypes } from 'cherrypick-js';
 import { NOTIFY_TABS, NOTIFY_TYPES, groupByDay } from '../logic/notify-filter.js';
 import { notifyText } from '../data/notify-text.js';
+import { notifyDayLabels, notifyTabName, notifyTypeName } from '../data/notify-labels.js';
 import { unreadIds } from '../data/notify-feed.js';
 import { V_CHROME } from '../inject.js';
 import VCapsuleNav from './VCapsuleNav.vue';
@@ -149,7 +150,8 @@ const hhmm = (at: number) => new Date(at).toLocaleTimeString('ja-JP', { hour: '2
 // ── タブと一覧（開き直しても覚えている） ──
 /** 選んでいるタブ */
 const tab = ref('all');
-const tabItems = [...NOTIFY_TABS];
+/** タブの名前は id から言語ファイルを引く（NOTIFY_TABS の label は日本語の直書き） */
+const tabItems = computed(() => NOTIFY_TABS.map(t => ({ ...t, label: notifyTabName(t.id) })));
 /** 今のタブの通知（新しい順） */
 const items = shallowRef<Notification[]>([]);
 /** 今のタブを一度でも読めたか（読む前は空の文を出さない） */
@@ -167,7 +169,7 @@ let disposed = false;
 const groups = computed(() => {
 	const unread = dots.value;
 	const dated = items.value.map(n => ({ n, at: Date.parse(n.createdAt) }));
-	return groupByDay(dated, Date.now()).map(g => ({
+	return groupByDay(dated, Date.now(), notifyDayLabels()).map(g => ({
 		label: g.label,
 		rows: (g.items as typeof dated).map(({ n, at }): Row => ({ n, text: notifyText(n), time: hhmm(at), unread: unread.has(n.id) })),
 	}));
@@ -175,7 +177,7 @@ const groups = computed(() => {
 
 const emptyText = computed(() => {
 	if (tab.value === 'all') return T.value.empty;
-	const label = NOTIFY_TABS.find(x => x.id === tab.value)?.label ?? '';
+	const label = notifyTabName(tab.value);
 	return i18n.tsx._hata._uiV.notify.emptyTab({ label });
 });
 

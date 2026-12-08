@@ -69,13 +69,17 @@ const dayKey = t => {
 	return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
 
+/** 日付の見出しの字（渡されないときの日本語。本物の画面は言語ファイルから引いた字を渡す） */
+const DAY_LABELS = Object.freeze({ today: '今日', yesterday: '昨日', date: d => `${d.getMonth() + 1}月${d.getDate()}日` });
+
 /**
  * 日付の見出しで分ける（今日・昨日・M月D日）。並びは渡した順のまま。
  * @param {{ at: number }[]} list
  * @param {number} now
+ * @param {{ today: string, yesterday: string, date: (d: Date) => string }} [labels] 見出しの字。省くと日本語
  * @returns {{ label: string, items: object[] }[]}
  */
-export function groupByDay(list, now) {
+export function groupByDay(list, now, labels = DAY_LABELS) {
 	const today = dayKey(now);
 	const y = new Date(now);
 	y.setDate(y.getDate() - 1);
@@ -86,7 +90,7 @@ export function groupByDay(list, now) {
 		let g = groups.at(-1);
 		if (!g || g.key !== k) {
 			const d = new Date(item.at);
-			g = { key: k, label: k === today ? '今日' : k === yesterday ? '昨日' : `${d.getMonth() + 1}月${d.getDate()}日`, items: [] };
+			g = { key: k, label: k === today ? labels.today : k === yesterday ? labels.yesterday : labels.date(d), items: [] };
 			groups.push(g);
 		}
 		g.items.push(item);

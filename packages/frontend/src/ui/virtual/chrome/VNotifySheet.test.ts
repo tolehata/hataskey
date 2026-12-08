@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { computed, createApp, defineComponent, h, inject, nextTick, ref } from 'vue';
+import locales from '../../../../../../locales/index.js';
 import { createEmitter } from '../world-events.js';
 import { V_ACTIONS, V_CHROME, V_WORLD, createVActions } from '../inject.js';
 import { escStack, listenEsc } from '../esc.js';
@@ -22,6 +23,7 @@ import type { VChromeApi } from '../inject.js';
 import type { VNotifyFeed, VNotifyReadState } from '../data/notify-feed.js';
 import type { VEmitter, VFrame, VWorldEvents } from '../world-types.js';
 import { hataNotificationView, readHataNotificationView, setHataNotificationView } from '@/utility/hatasaba-device-prefs.js';
+import { updateI18n } from '@/i18n.js';
 
 // 顔は景色の drawAvatar で描く（描き手がないので何もしない）
 vi.mock('../scene/presence.js', () => ({ drawAvatar: (_p: unknown, _size: number, canvas: HTMLCanvasElement) => canvas }));
@@ -163,6 +165,7 @@ beforeEach(() => {
 	unlistenEsc = listenEsc(window);
 });
 afterEach(() => {
+	updateI18n(locales['ja-JP']);
 	app?.unmount();
 	app = undefined;
 	host.remove();
@@ -287,6 +290,24 @@ describe('鐘の通知の一覧（notifications.js の openBellSheet）', () => 
 		// 本文のない通知は本文の行を出さない
 		expect(notifyText(b).body).toBe('');
 		expect(rb.querySelector('.nf-body')).toBeNull();
+	});
+
+	test('英語の設定では、タブ・日付の見出し（Today・Yesterday）・フィルタの種類・空の文が英語になる', async () => {
+		updateI18n(locales['en-US']);
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date(2026, 11, 7, 12, 0));
+		mount();
+		feed.lists.all = [follow({ createdAt: new Date(2026, 11, 7, 10, 5).toISOString() }), follow({ createdAt: new Date(2026, 11, 6, 22, 40).toISOString() })];
+		await openBell();
+		expect(tabs().map(t => t.getAttribute('aria-label'))).toEqual(['All', 'Mentions', 'Direct notes', 'Standard', 'Hatady', 'Hatask', 'HataFeed']);
+		expect([...list().querySelectorAll('h3.nl-day')].map(el => el.textContent)).toEqual(['Today', 'Yesterday']);
+		tab('mention').click();
+		await settle();
+		expect(list().querySelector('p.nl-empty')?.textContent).toBe('No "Mentions" notifications yet');
+		filterBtn().click();
+		await settle();
+		const names = [...filterPane().querySelectorAll('label.nl-switch > span')].map(el => el.textContent);
+		expect(names).toEqual(['Reactions', 'Replies', 'Mentions', 'Quotes', 'Renotes', 'New followers', 'Received follow requests', 'Achievement unlocked', 'Hatady diary', 'Hatask events and to-dos', 'HataFeed']);
 	});
 
 	test('空のときの文：すべては「まだ通知はありません」、ほかのタブは「「名前」の通知はまだありません」。読み込む前は出さない', async () => {

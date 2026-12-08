@@ -63,3 +63,11 @@ test('the list is split under 今日, 昨日 and the date, newest first', () => 
 	assert.deepEqual(groupByDay(items, now).map(g => [g.label, ids(g.items)]), [['今日', ['a', 'b']], ['昨日', ['c']], ['12月2日', ['d']]]);
 	assert.deepEqual(groupByDay([], now), []);
 });
+
+test('groupByDay takes the heading texts from outside, and falls back to the Japanese ones', () => {
+	const now = new Date(2026, 11, 7, 12, 0).getTime();
+	const days = [{ at: new Date(2026, 11, 7, 9, 0).getTime() }, { at: new Date(2026, 11, 6, 9, 0).getTime() }, { at: new Date(2026, 11, 3, 9, 0).getTime() }];
+	assert.deepEqual(groupByDay(days, now).map(g => g.label), ['今日', '昨日', '12月3日']);
+	const labels = { today: 'Today', yesterday: 'Yesterday', date: d => `${d.getMonth() + 1}/${d.getDate()}` };
+	assert.deepEqual(groupByDay(days, now, labels).map(g => g.label), ['Today', 'Yesterday', '12/3']);
+});
