@@ -8,7 +8,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 最後にいた階の、閉じた扉から始まる。字（Hataskey UI V）は出さない。ここが受け持つのは DOM だけ：描き手が立ち上がるまでの暗い地、
 1.5 秒たっても暗いときの細い線の階数計、扉の下の小さな字（1F「火を起こしています…」・2F「ランプを灯しています…」）、
 まぐさの階数計の外縁に左から伸びる細い暖かい線（進み）。扉とかご（3D）と起動の順番（logic/boot-sequence.js・boot-progress.js）は景色（world.js）が回し、
-毎コマ bootFrame で知らせる。ここはそれを描くだけで、自分では進みを回さない。'done' のコマで done を出し、外してもらう。
+毎コマ bootFrame で知らせる。ここはそれを描く。'done' のコマで done を出し、外してもらう。
+景色の順番は world.start から数えるので、その前（起動の前の準備・低スペックの警告を選ぶ間・チャンクの読み込み）は bootFrame が来ない。
+モックの起動画面は読み込まれた時点から暗い間を数えるので、ここも部品が出た時点から、同じ順番と進みを自分でも回す（bootFrame が来たら受け渡す）。
 起動の間は、景色の上のまわりを隠す（html.booting。隠す層は ui/virtual.vue の CSS）。
 モックとの違い：起動できなかったときの文は、ここの字ではなく、低スペックの警告と同じ形の窓（VRendererFailed）が出す（設計 6.2）。
 ここは地（扉を描く前なら暗いまま、描いたあとなら透けたまま）だけを残し、進みの読み上げをやめる。
@@ -44,6 +46,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { doorwayFit } from '../logic/doorway.js';
+import { createBootProgress } from '../logic/boot-progress.js';
+import { createBootSequence } from '../logic/boot-sequence.js';
 import { V_WORLD } from '../inject.js';
 import type { VBootFrame, VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';
@@ -151,7 +155,41 @@ function onResize() {
 	fromDoors = null;
 }
 
-// ── 毎コマ：景色が回した順番の様子を、地・字・線に映す ──
+// ── 景色の順番が来る前：部品が出た時点から暗い間を数える（モック ui/boot-screen.js の loop・schedule） ──
+// 順番（logic/boot-sequence.js）と進み（logic/boot-progress.js）を自分でも 1 つずつ持ち、bootFrame が来るまでは毎コマ（裏のタブで rAF が来なくても 100ms ごと）回して描く。
+// 描き手を立ち上げるのは景色なので、自分の順番は暗いまま（1.5 秒で fallbackDial）。景色が渡す段の割合（bootProgress）は自分の進みにも入れる。
+// bootFrame が来たら景色の様子を描く（自分では回さない）。ただし継ぎ目で戻らないよう、次の 2 つは自分の分と合わせる：
+//   - 細い線の階数計：景色の順番が暗いままの間は、自分の数えた暗い間でも出す（景色の順番は暗い間を 0 から数え直すので、そのままだと一度消えてまた出る）
+//   - 進みの線：景色の見せる値と自分の進みの大きい方を描く（景色の進みは 0 から始まるので、そのままだと戻る。景色の finish の満たしは景色の方が上回る）
+const ownSeq = createBootSequence();
+const ownProgress = createBootProgress();
+/** bootFrame が来た（自分では回さない） */
+let handedOver = false;
+let stopped = false;
+
+/** 景色の順番が来る前のコマ（暗い間。灯りも数字もまだない） */
+function ownFrame(): VBootFrame {
+	return { phase: 'dark', light: 0, fade: 0, fallbackDial: ownSeq.state.fallbackDial, numeralLit: false, shown: ownProgress.shown, dial: null, floor: floor.value };
+}
+
+function ownLoop() {
+	if (stopped || handedOver || ended || props.failure) return;
+	draw(ownFrame(), tick());
+	schedule();
+}
+
+function schedule() {
+	let fired = false;
+	const go = () => {
+		if (fired) return;
+		fired = true;
+		ownLoop();
+	};
+	window.requestAnimationFrame(go);
+	window.setTimeout(go, 100);
+}
+
+// ── 毎コマ：順番の様子を、地・字・線に映す ──
 let lastT = performance.now();
 let noteK = 0;
 let fbK = 0;
@@ -159,11 +197,20 @@ let arcK = 0;
 let ended = false;
 const approach = (v: number, target: number, dt: number) => v + (target - v) * (1 - Math.exp(-dt / EASE_MS));
 
-function onFrame(f: VBootFrame) {
-	if (ended || props.failure) return;
+/** 前のコマからの時間（ms。0〜100）。自分の順番と進みも同じだけ進める */
+function tick(): number {
 	const now = performance.now();
 	const dt = Math.min(100, Math.max(0, now - lastT));
 	lastT = now;
+	ownSeq.update(dt);
+	ownProgress.step(dt);
+	return dt;
+}
+
+function onFrame(f: VBootFrame) {
+	if (ended || props.failure) return;
+	handedOver = true;
+	const dt = tick();
 	// 3D の階数計の画面の位置（描き手が立ち上がったあと、毎コマ来る）と、起動の階
 	if (f.dial && Number.isFinite(f.dial.x) && Number.isFinite(f.dial.y) && f.dial.r > 0) fromDoors = f.dial;
 	frameFloor.value = f.floor;
@@ -173,7 +220,11 @@ function onFrame(f: VBootFrame) {
 		return;
 	}
 	if (f.phase === 'failed') return;
-	draw(f, dt);
+	draw({
+		...f,
+		fallbackDial: f.fallbackDial || (f.phase === 'dark' && ownSeq.state.fallbackDial),
+		shown: Math.max(f.shown, ownProgress.shown),
+	}, dt);
 }
 
 function draw(st: VBootFrame, dt: number) {
@@ -219,17 +270,23 @@ watch(() => props.failure, f => {
 }, { flush: 'post' });
 
 let offFrame: (() => void) | null = null;
+let offProgress: (() => void) | null = null;
 onMounted(() => {
 	window.document.documentElement.classList.add('booting');
 	rootEl.value?.setAttribute('aria-valuenow', '0');
 	layout();
 	window.addEventListener('resize', onResize);
 	offFrame = world?.events.on('bootFrame', onFrame) ?? null;
+	offProgress = world?.events.on('bootProgress', p => ownProgress.set(p.stage, p.value)) ?? null;
 	if (props.failure) applyFailure(props.failure);
+	else schedule();
 });
 onBeforeUnmount(() => {
+	stopped = true;
 	offFrame?.();
 	offFrame = null;
+	offProgress?.();
+	offProgress = null;
 	window.removeEventListener('resize', onResize);
 	window.document.documentElement.classList.remove('booting');
 });
