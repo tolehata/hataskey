@@ -47,6 +47,7 @@ type FakeWorld = {
 	closeTemp: ReturnType<typeof vi.fn>;
 	pageHost: ReturnType<typeof vi.fn>;
 	setPageRoom: ReturnType<typeof vi.fn>;
+	setTapGate: ReturnType<typeof vi.fn>;
 	setQuality: ReturnType<typeof vi.fn>;
 	goFloor: ReturnType<typeof vi.fn>;
 	setUpperAllowed: ReturnType<typeof vi.fn>;
@@ -139,6 +140,7 @@ vi.mock('./virtual/world.js', async () => {
 				closeTemp: vi.fn(),
 				pageHost: vi.fn(() => null),
 				setPageRoom: vi.fn(),
+				setTapGate: vi.fn(),
 				setQuality: vi.fn(),
 				goFloor: vi.fn(() => ({ ok: true })),
 				setUpperAllowed: vi.fn(),
@@ -3541,6 +3543,27 @@ describe('景色の軽い押しでまわりを隠す（chrome/chrome-hide.ts の
 			mocks.postForms.at(-1)!.emit('esc');
 		});
 		await stays('薄れている間', () => { chrome().classList.add('idle'); }, () => { chrome().classList.remove('idle'); });
+	});
+
+	test('景色の物の押しを止める窓口が world に渡り、押した瞬間に投稿欄・入力・カードが開いていれば true。火の選び板だけなら false', async () => {
+		mocks.me = { ...ME, username: 'me', name: 'わたし' };
+		const world = mount();
+		expect(world.setTapGate).toHaveBeenCalledTimes(1);
+		const gate = world.setTapGate.mock.calls[0][0] as () => boolean;
+		const press = () => scene().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+		press();
+		expect(gate()).toBe(false);
+		// 火の選び板だけ
+		world.events.emit('fireTap', {});
+		await flush();
+		press();
+		expect(gate()).toBe(false);
+		// 投稿欄（入力バーを広げる）
+		world.events.emit('frame', { dt: 16, floor: 1, onFire: 1, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null });
+		(mocks.injected!.actions as VActions).openComposer();
+		await flush();
+		press();
+		expect(gate()).toBe(true);
 	});
 
 	test('外したら html の chrome-hidden・chrome-quick が残らない', async () => {

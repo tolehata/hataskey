@@ -15,7 +15,7 @@ const defaultPrefs: VPrefs = DEFAULT_PREFS;
 const FUNCTIONS = [
 	'start', 'dispose', 'setPrefs', 'setSound', 'setQuality', 'resumeAfterLowSpec',
 	'setPeople', 'wave', 'seatAnchor', 'emitCapsule', 'setCapsuleTimeline', 'setCapsuleOpen',
-	'setRing', 'goToPage', 'openTemp', 'closeTemp', 'pageHost', 'setPageRoom',
+	'setRing', 'goToPage', 'openTemp', 'closeTemp', 'pageHost', 'setPageRoom', 'setTapGate',
 	'goFloor', 'skipRide', 'setUpperAllowed',
 	'announcementHost', 'setAnnouncementPose', 'dim', 'shatter', 'stoke', 'setMascot',
 ] as const satisfies readonly (keyof VWorld)[];

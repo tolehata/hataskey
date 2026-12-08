@@ -186,3 +186,69 @@ test('dispose で html の class を外し、押し・キーを聞かなくな�
 	vi.advanceTimersByTime(300);
 	expect(quick()).toBe(false);
 });
+
+describe('景色の物（焚き火・人・カモメなど）の押しを止める判断（pressCloses）', () => {
+	test('押した瞬間に、投稿欄が開いていれば true', () => {
+		const hide = setup();
+		flags.composing = true;
+		press();
+		expect(hide.pressCloses).toBe(true);
+	});
+
+	test('押した瞬間に、入力欄にフォーカスがあれば true', () => {
+		const hide = setup();
+		const box = addEl('<input id="w">');
+		(box.querySelector('input') as HTMLInputElement).focus();
+		press();
+		expect(hide.pressCloses).toBe(true);
+	});
+
+	test('押した瞬間に、カードや板が開いていれば true（DOM で探すものも、popups も）', () => {
+		const hide = setup();
+		addEl('<div class="person-card"></div>');
+		press();
+		expect(hide.pressCloses).toBe(true);
+		for (const el of added.splice(0)) el.remove();
+		press();
+		expect(hide.pressCloses).toBe(false);
+		flags.popup = true;
+		press();
+		expect(hide.pressCloses).toBe(true);
+	});
+
+	test('火の選び板（tapExempt）だけが開いているときは数えない。ほかが開いていれば true', () => {
+		const fire = { open: true };
+		const fireOpen = () => fire.open;
+		const hide = createChromeHide({ idle: () => false, popups: [fireOpen, () => flags.popup], tapExempt: [fireOpen], composing: () => flags.composing });
+		made.push(hide);
+		press();
+		expect(hide.pressBusy).toBe(true);
+		expect(hide.pressCloses).toBe(false);
+		flags.popup = true;
+		press();
+		expect(hide.pressCloses).toBe(true);
+	});
+
+	test('隠している・薄れて眠っているだけなら false（その押しは焚き火などに届く）', () => {
+		const hide = setup();
+		flags.idle = true;
+		press();
+		expect(hide.pressBusy).toBe(true);
+		expect(hide.pressCloses).toBe(false);
+		flags.idle = false;
+		hide.setHidden(true);
+		press();
+		expect(hide.pressBusy).toBe(true);
+		expect(hide.pressCloses).toBe(false);
+	});
+
+	test('押した瞬間で決める（押したあとに閉じても、その押しは true のまま）', () => {
+		const hide = setup();
+		flags.composing = true;
+		press();
+		flags.composing = false;
+		expect(hide.pressCloses).toBe(true);
+		press();
+		expect(hide.pressCloses).toBe(false);
+	});
+});

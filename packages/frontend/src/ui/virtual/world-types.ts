@@ -259,6 +259,8 @@ export interface VWorld {
 	pageHost(uid: string): HTMLElement | null;
 	/** 板を置いてよい上と下の端（画面の px。上のナビの下の縁＋12、下のページの点の上−8）。null は収めない */
 	setPageRoom(room: { top: number; bottom: number } | null): void;
+	/** 景色の物（焚き火・人・カモメ・マスコット・ハタキュ）の押しを止めるか。true を返す間、押しは sceneTap だけが流れる。null で外す */
+	setTapGate(gate: (() => boolean) | null): void;
 	goFloor(floor: VFloor): VGoFloorResult;
 	/** 扉の動きを飛ばす（移動の間の全面の幕を押した） */
 	skipRide(): void;

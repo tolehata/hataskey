@@ -57,6 +57,7 @@ import { estimateBackdrop } from './logic/backdrop-estimate.js';
 import { createReadability } from './world/readability.js';
 import { createRenderGuard } from './world/render-guard.ts';
 import { createRunGate } from './world/run-gate.ts';
+import { createTapGate } from './world/tap-gate.ts';
 import { createStringLights } from './scene/string-lights.js';
 import { createPresence } from './scene/presence.js';
 import { createMascotChair } from './scene/mascot-chair.js';
@@ -286,6 +287,8 @@ export function createWorld() {
 	let upperRole = null;
 	let dim = 0;
 	let pageRoom = null;
+	/** 景色の物の押しを止めるか（Vue が渡す。押した瞬間の「閉じるだけ」の判断） */
+	const tapGate = createTapGate();
 	/** 窓口で渡された人（来た順）。席は PresenceRoom で決める */
 	const peopleOf = { 1: [], 2: [] };
 	const room = new PresenceRoom({ seats: 6 });
@@ -1118,6 +1121,11 @@ export function createWorld() {
 			down = null;
 			if (!wasTap) return;
 			const light = isLightTap({ downAt: tapDown.t, upAt: upAt.t, dx: upAt.x - tapDown.x, dy: upAt.y - tapDown.y });
+			// 投稿欄・入力欄・カード・板を閉じるための押し（押した瞬間に決まる）は、景色の物を動かさない。sceneTap だけを流す
+			if (tapGate.closes()) {
+				events.emit('sceneTap', { light });
+				return;
+			}
 			ndc.set((upAt.x / innerWidth) * 2 - 1, -(upAt.y / innerHeight) * 2 + 1);
 			raycaster.setFromCamera(ndc, camera);
 			// 2F の書斎では、1F の物（カモメのとまり木・マスコット・ハタキュ・人・火）は押せない（隠れていても当たるため）。書斎の人のアイコンだけ
@@ -1877,6 +1885,9 @@ export function createWorld() {
 		},
 		setPageRoom(r) {
 			pageRoom = r ? { top: r.top, bottom: r.bottom } : null;
+		},
+		setTapGate(fn) {
+			tapGate.set(fn);
 		},
 		goFloor(n) {
 			return live?.goFloor?.(n) ?? { ok: false, reason: 'busy' };

@@ -879,11 +879,14 @@ function onPersonRow(r: { person: VPerson; x: number; y: number; isMe: boolean }
 
 // ── 景色の空いた所の押しと、まわりを隠す（設計 4.7。モック main.js 141〜161・1291・1373〜1375・1399・1437〜1440 行。決まりは chrome/chrome-hide.ts） ──
 // 押した瞬間に開いていれば、その押しは閉じるだけにするもの（DOM で探すカード・板は chrome-hide.ts の POPUP_SELECTORS）。＋ の板と、低スペックの警告（消えていく間も）もここ
-const pressPopups: Array<() => boolean> = [() => rosterOpen.value, () => fireOpen.value, () => addOpen.value, () => lowSpecDialog.value != null];
+const firePickerOpen = () => fireOpen.value;
+const pressPopups: Array<() => boolean> = [() => rosterOpen.value, firePickerOpen, () => addOpen.value, () => lowSpecDialog.value != null];
 // 窓の押しを、ほかの「外を押したら閉じる」より先に受ける（部品の聞き手は onMounted で付くので、ここで作れば先になる）
 const chromeHide = createChromeHide({
 	idle: () => !!window.document.getElementById('v-chrome')?.classList.contains('idle'),
 	popups: pressPopups,
+	// 火の選び板だけが開いているときの押しは、焚き火を押して次へ進めるので、景色の物の押しを止めない
+	tapExempt: [firePickerOpen],
 	composing: () => !!inputBar.value?.expanded || !!postForm.value?.isOpen,
 });
 // 層が閉じなかった Esc で、前の臨時のページを閉じる（カードや板が開いていないとき。esc.ts）
@@ -891,6 +894,8 @@ const chromeHide = createChromeHide({
 const tempPageEsc = createTempPageEsc({ world: { events: world.events, closeTemp: closingTemps.closeTemp }, popupOpen: chromeHide.popupOpen });
 // 選び板が開いていれば閉じるだけで、まわりは隠さない。そうでなければ、軽い押しで隠す（2F でも同じ）。
 // 選び板の外を押しても閉じる（焚き火そのもの＝景色の canvas を押したときは、次へ進めるので閉じない）
+// 投稿欄・入力・カード・板を閉じるための押しは、焚き火・人・カモメ・マスコット・ハタキュを動かさない（sceneTap だけが届く）
+world.setTapGate(() => chromeHide.pressCloses);
 world.events.on('sceneTap', t => {
 	if (fireOpen.value) fireFlow.closePicker();
 	else chromeHide.sceneTap(t.light);

@@ -32,6 +32,11 @@ export type VChromeHide = {
 	readonly hidden: boolean;
 	/** いちばん最近の押しが「閉じる・起こすだけ」だったか */
 	readonly pressBusy: boolean;
+	/**
+	 * いちばん最近の押しが、押した瞬間に入力欄・投稿欄・カード・板を閉じるためのものだったか。
+	 * 景色の物（焚き火・人・カモメなど）の押しを止める判断。隠している・薄れているだけ、火の選び板（tapExempt）だけでは false
+	 */
+	readonly pressCloses: boolean;
 	/** 今カードや板が開いているか（popups と POPUP_SELECTORS。Esc で臨時のページを閉じない条件にも使う） */
 	popupOpen(): boolean;
 	/** 隠す・戻す（同じ向きなら何もしない） */
@@ -46,6 +51,8 @@ export function createChromeHide(o: {
 	idle(): boolean;
 	/** DOM で探さない開いているもの（人の一覧・選び板・＋ の板など）。どれかが true なら閉じるだけ */
 	popups: ReadonlyArray<() => boolean>;
+	/** popups のうち、景色の物の押しを止める数え方からは外すもの（火の選び板。その押しは焚き火へ届く） */
+	tapExempt?: ReadonlyArray<() => boolean>;
 	/** 入力欄が開いているか（下の入力バーを広げている・浮かぶ投稿欄を開いている） */
 	composing(): boolean;
 	/** 聞く窓（省くと window） */
@@ -56,6 +63,7 @@ export function createChromeHide(o: {
 	const root = doc.documentElement;
 	const popupQuery = POPUP_SELECTORS.join(', ');
 	let pressBusy = false;
+	let pressCloses = false;
 	let quickTimer = 0;
 
 	const isHidden = () => root.classList.contains('chrome-hidden');
@@ -75,7 +83,10 @@ export function createChromeHide(o: {
 		// 入力欄で書いているときの押しは、キーボードをしまうだけ（まわりは隠さない）
 		const a = doc.activeElement;
 		const writing = a instanceof HTMLElement && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName));
-		pressBusy = pressOnlyCloses({ hidden, idle: o.idle(), popup: popupOpen(), composing: o.composing() || writing });
+		const composing = o.composing() || writing;
+		pressBusy = pressOnlyCloses({ hidden, idle: o.idle(), popup: popupOpen(), composing });
+		const exempt = o.tapExempt ?? [];
+		pressCloses = composing || o.popups.some(isOpen => !exempt.includes(isOpen) && isOpen()) || doc.querySelector(popupQuery) != null;
 		// 隠している間は、どこを押しても戻す
 		if (hidden) setHidden(false);
 	}
@@ -92,6 +103,9 @@ export function createChromeHide(o: {
 		},
 		get pressBusy() {
 			return pressBusy;
+		},
+		get pressCloses() {
+			return pressCloses;
 		},
 		popupOpen,
 		setHidden,
