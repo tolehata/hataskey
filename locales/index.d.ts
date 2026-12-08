@@ -20177,6 +20177,192 @@ export interface Locale extends ILocale {
                  */
                 "breakOver": string;
             };
+            "debug": {
+                /**
+                 * 画質 {name}
+                 */
+                "tier": ParameterizedString<"name">;
+                /**
+                 * 時刻
+                 */
+                "time": string;
+                /**
+                 * 時計に戻す
+                 */
+                "clock": string;
+                "weather": {
+                    /**
+                     * 天気:自動
+                     */
+                    "auto": string;
+                    /**
+                     * 晴れ
+                     */
+                    "clear": string;
+                    /**
+                     * 風
+                     */
+                    "wind": string;
+                    /**
+                     * 小雨
+                     */
+                    "rainLight": string;
+                    /**
+                     * 大雨
+                     */
+                    "rainHeavy": string;
+                    /**
+                     * 雪
+                     */
+                    "snow": string;
+                    /**
+                     * 桜
+                     */
+                    "sakura": string;
+                    /**
+                     * 落ち葉
+                     */
+                    "leaves": string;
+                };
+                /**
+                 * 船
+                 */
+                "ship": string;
+                /**
+                 * カモメ
+                 */
+                "gulls": string;
+                /**
+                 * 流れ星
+                 */
+                "shootingStar": string;
+                /**
+                 * はぜる
+                 */
+                "pop": string;
+                /**
+                 * 汽笛
+                 */
+                "horn": string;
+                /**
+                 * 2F に入れるロール：{state}
+                 */
+                "role": ParameterizedString<"state">;
+                /**
+                 * あり
+                 */
+                "roleOn": string;
+                /**
+                 * なし
+                 */
+                "roleOff": string;
+                /**
+                 * 2F へ
+                 */
+                "goUpper": string;
+                /**
+                 * 1F へ
+                 */
+                "goLounge": string;
+                /**
+                 * 2F に入れるロールがありません
+                 */
+                "locked": string;
+                /**
+                 * いまは {floor}F です
+                 */
+                "same": ParameterizedString<"floor">;
+                /**
+                 * 扉が動いています
+                 */
+                "busy": string;
+                /**
+                 * 読み込みを 5 秒遅らせる
+                 */
+                "delay": string;
+                /**
+                 * 読み込みを 5 秒遅らせる（次は +{sec} 秒）
+                 */
+                "delayNext": ParameterizedString<"sec">;
+                /**
+                 * 読み込みを失敗させる
+                 */
+                "fail": string;
+                /**
+                 * 読み込みを失敗させる（次の 1 回）
+                 */
+                "failNext": string;
+                /**
+                 * 扉：閉める
+                 */
+                "doorsClose": string;
+                /**
+                 * 扉：開ける
+                 */
+                "doorsOpen": string;
+                /**
+                 * 扉：試しに乗る（同じ階）
+                 */
+                "doorsTrial": string;
+                /**
+                 * 薪をくべる
+                 */
+                "stoke": string;
+                /**
+                 * 空が白む
+                 */
+                "dawn": string;
+                "dress": {
+                    /**
+                     * 装い:日付
+                     */
+                    "date": string;
+                    /**
+                     * クリスマス
+                     */
+                    "christmas": string;
+                    /**
+                     * お正月
+                     */
+                    "newYear": string;
+                    /**
+                     * バレンタイン
+                     */
+                    "valentine": string;
+                    /**
+                     * 七夕
+                     */
+                    "tanabata": string;
+                    /**
+                     * ハロウィン
+                     */
+                    "halloween": string;
+                    /**
+                     * 飾らない
+                     */
+                    "none": string;
+                };
+                /**
+                 * 低スペックの警告
+                 */
+                "lowSpec": string;
+                /**
+                 * 低スペック：次の起動で出す
+                 */
+                "lowSpecNext": string;
+                /**
+                 * 低スペック：覚えを消す
+                 */
+                "lowSpecForget": string;
+                /**
+                 * 次に開いたとき、読み込みの画面で警告を出します
+                 */
+                "lowSpecNextSay": string;
+                /**
+                 * この端末の低スペックの覚えを消しました
+                 */
+                "lowSpecForgetSay": string;
+            };
         };
         "_hatady": {
             "_media": {

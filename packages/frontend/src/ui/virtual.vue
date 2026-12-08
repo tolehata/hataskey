@@ -132,6 +132,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<VToastLayer ref="toastLayer"/>
 	<!-- 階を移る間の幕・「読み込んでいます…」の札・動きを減らす設定の幕・読み上げ（モックの #elevator-shield など） -->
 	<VElevatorLayer ref="elevatorLayer" :slowNote="rideSlowNote" :lintelY="rideLintelY" :veil="rideVeil" @skip="world.skipRide()"/>
+	<!-- 調べる板（開発のときだけ、?debug=1 で出す。モックの #debug） -->
+	<component :is="VDebug" v-if="VDebug" :upperAllowed="upperAllowed" @lowSpec="lowSpecFlow.debugShow()" @setUpper="setUpper"/>
 	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
 	<VRendererFailed v-if="failure" :message="failure.message"/>
 	<!-- 低スペックの警告（起動の画面の上にも出す。いつ出すか・選んだあとは data/low-spec-flow.ts） -->
@@ -141,7 +143,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
 import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
@@ -268,6 +270,8 @@ function loadBootPrefs(): { prefs: VPrefs; floor: VFloor } {
 // 低スペックの警告（設計 4.8）。前に警告を出した端末なら景色を組む前に起動の画面のまま出し（下の start）、使っている間は景色の lowSpec で出す
 const lowSpecFlow = useLowSpecFlow({ world, storage: vStorage, openUiSetup });
 const lowSpecDialog = lowSpecFlow.dialog;
+// 調べる板（開発のとき＝_DEV_ だけ、?debug=1 で出す）。本番の束に入らないよう、_DEV_ の枝の中で読む
+const VDebug = _DEV_ && new URLSearchParams(window.location.search).get('debug') === '1' ? defineAsyncComponent(() => import('./virtual/chrome/VDebug.vue')) : null;
 
 const boot = loadBootPrefs();
 const bootDone = ref(false);

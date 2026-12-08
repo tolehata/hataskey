@@ -3539,3 +3539,76 @@ describe('低スペックの警告（data/low-spec-flow.ts と VLowSpecDialog �
 		expect(window.document.documentElement.classList.contains('chrome-hidden')).toBe(false);
 	});
 });
+
+describe('調べる板（VDebug。開発のとき＝_DEV_ だけ、?debug=1 で出す）', () => {
+	const panel = () => host.querySelector<HTMLElement>('#v-debug');
+	const debugButton = (start: string) => [...panel()!.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent!.startsWith(start))!;
+	const settle = async () => {
+		for (let i = 0; i < 6; i++) await nextTick();
+		await new Promise(r => window.setTimeout(r, 30));
+	};
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		window.history.replaceState(null, '', '/');
+	});
+
+	test('開発のときに ?debug=1 で開くと出る。?debug=1 がなければ出さない', async () => {
+		window.history.replaceState(null, '', '/?debug=1');
+		mount();
+		await vi.waitFor(() => expect(panel()).not.toBeNull());
+		unmount();
+		host.remove();
+		window.history.replaceState(null, '', '/');
+		mount();
+		await settle();
+		expect(panel()).toBeNull();
+	});
+
+	test('本番（_DEV_ が偽）では、?debug=1 でも出さない', async () => {
+		vi.stubGlobal('_DEV_', false);
+		window.history.replaceState(null, '', '/?debug=1');
+		mount();
+		await settle();
+		expect(panel()).toBeNull();
+	});
+
+	test('2F に入れるロールの切り替えは、画面の見え方だけを変える（操作盤の鍵と景色の setUpperAllowed。サーバーには何も送らない）', async () => {
+		mocks.me = { ...ME, username: 'me', name: 'わたし', policies: { canUseHatabonfireUpperFloor: true } };
+		window.history.replaceState(null, '', '/?debug=1');
+		const world = mount();
+		await vi.waitFor(() => expect(panel()).not.toBeNull());
+		const ev2 = () => host.querySelector<HTMLButtonElement>('#elevator-panel button.ev-btn[data-floor="2"]')!;
+		expect(debugButton('2F に入れるロール').textContent).toBe('2F に入れるロール：あり');
+		expect(ev2().classList.contains('locked')).toBe(false);
+		const sent = presenceChannel().sent.length;
+		const calls = mocks.api.mock.calls.length;
+		debugButton('2F に入れるロール').click();
+		await nextTick();
+		expect(debugButton('2F に入れるロール').textContent).toBe('2F に入れるロール：なし');
+		expect(world.setUpperAllowed).toHaveBeenLastCalledWith(false);
+		expect(ev2().classList.contains('locked')).toBe(true);
+		debugButton('2F に入れるロール').click();
+		await nextTick();
+		expect(debugButton('2F に入れるロール').textContent).toBe('2F に入れるロール：あり');
+		expect(world.setUpperAllowed).toHaveBeenLastCalledWith(true);
+		expect(presenceChannel().sent.length).toBe(sent);
+		expect(mocks.api.mock.calls.length).toBe(calls);
+	});
+
+	test('「低スペックの警告」は景色の showLowSpec({ remember: false }) を呼び、覚えずに窓を出す', async () => {
+		window.history.replaceState(null, '', '/?debug=1');
+		const world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		await vi.waitFor(() => expect(panel()).not.toBeNull());
+		const showLowSpec = vi.fn((_o: { remember: boolean }) => world.events.emit('lowSpec', {}));
+		world.internals = { showLowSpec };
+		debugButton('低スペックの警告').click();
+		await nextTick();
+		expect(showLowSpec).toHaveBeenCalledExactlyOnceWith({ remember: false });
+		expect(host.querySelector('.ls-veil')).not.toBeNull();
+		expect(window.localStorage.getItem('hataUiV:hatabonfire-low-spec')).toBeNull();
+		// 窓の外（調べる板も）は押せない
+		expect(panel()!.inert).toBe(true);
+	});
+});
