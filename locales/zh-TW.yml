@@ -11614,6 +11614,10 @@ _hata:
     rendererFailed:
       title: "此裝置無法顯示"
       detail: "（{message}）"
+    deviceLost:
+      title: "繪製已停止"
+      detail: "繪圖裝置已遺失，無法繼續顯示。重新載入通常可以恢復。"
+      reload: "重新載入"
     lowSpec:
       titleA: "此 UI"
       titleB: "在您的裝置上"

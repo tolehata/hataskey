@@ -135,7 +135,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<!-- 調べる板（開発のときだけ、?debug=1 で出す。モックの #debug） -->
 	<component :is="VDebug" v-if="VDebug" :upperAllowed="upperAllowed" @lowSpec="lowSpecFlow.debugShow()" @setUpper="setUpper"/>
 	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
-	<VRendererFailed v-if="failure" :message="failure.message"/>
+	<VDeviceLost v-if="deviceLost" :message="deviceLost.message"/>
+	<VRendererFailed v-else-if="failure" :message="failure.message"/>
 	<!-- 低スペックの警告（起動の画面の上にも出す。いつ出すか・選んだあとは data/low-spec-flow.ts） -->
 	<VLowSpecDialog v-if="lowSpecDialog" :key="lowSpecDialog.serial" :calm="reduceMotion" @choose="lowSpecFlow.choose" @done="lowSpecFlow.done(lowSpecDialog.serial)"/>
 </div>
@@ -181,6 +182,7 @@ import { vRootClass } from './virtual/glass/index.js';
 import { applyDarkDocument } from './virtual/glass/dark-document.js';
 import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland, registerActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
+import VDeviceLost from './virtual/chrome/VDeviceLost.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
 import VPageDots from './virtual/chrome/VPageDots.vue';
 import VSwipeTip from './virtual/chrome/VSwipeTip.vue';
@@ -279,6 +281,9 @@ const boot = loadBootPrefs();
 const bootDone = ref(false);
 const failure = shallowRef<VWorldEvents['rendererFailed'] | null>(null);
 world.events.on('rendererFailed', f => { failure.value = f; });
+// 描き手の装置を失った（景色は止まり戻らない）。窓で知らせる。起動の失敗も同時に出ていたら、こちらだけを出す
+const deviceLost = shallowRef<VWorldEvents['deviceLost'] | null>(null);
+world.events.on('deviceLost', l => { deviceLost.value = l; });
 
 // ── 一緒に火を囲む人（設計 6.7） ──
 // ストリームの集まりの人を、景色の椅子（setPeople）に渡す。顔の絵は loadAvatarImage で読み、届いたら image を付けてもう一度渡す（読めない人は作った顔のまま）。

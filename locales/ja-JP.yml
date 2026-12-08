@@ -5028,6 +5028,10 @@ _hata:
     rendererFailed:
       title: "この端末では表示できませんでした"
       detail: "（{message}）"
+    deviceLost:
+      title: "描画が止まりました"
+      detail: "画面を描く装置が失われたため、表示を続けられません。読み込み直すと戻ることがあります。"
+      reload: "読み込み直す"
     lowSpec:
       titleA: "この UI は"
       titleB: "お使いの端末では"

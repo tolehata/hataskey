@@ -59,6 +59,7 @@ import { createRenderGuard } from './world/render-guard.ts';
 import { createPartQualities, syncPartQualities } from './world/part-quality.ts';
 import { applySunShadowSize, refreshShadowReceivers } from './world/sun-shadow.ts';
 import { createRunGate } from './world/run-gate.ts';
+import { createDeviceLostGate } from './world/device-lost.ts';
 import { createTapGate } from './world/tap-gate.ts';
 import { createStringLights } from './scene/string-lights.js';
 import { createPresence } from './scene/presence.js';
@@ -362,7 +363,27 @@ export function createWorld() {
 		bootProgress.set('code', 1);
 		document.fonts?.ready.then(() => { if (!disposed) bootProgress.set('fonts', 1); });
 
+		// 描き手の装置を失った印（眠りからの戻り・GPU の切り替えなど）。立てたら、コマと音を止めて二度と動かさない
+		let deviceLostFlag = false;
+		/** 音を消す（音の部品を作ったあとに入れる。装置を失うのが起動の途中でも落ちないように） */
+		let muteSound = null;
 		const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
+		// three r180 は、装置を失うと onDeviceLost を呼ぶだけ（既定は console.error と内部の印）で、景色は止まるか黒いままになる。
+		// 既定の受け手も残したうえで、Vue に知らせて窓を出す（自分で片付けたときの 'destroyed'・片付けのあとは知らせない）
+		const defaultOnLost = renderer.onDeviceLost;
+		const deviceLostGate = createDeviceLostGate({
+			isDisposed: () => disposed,
+			notify: lost => {
+				deviceLostFlag = true;
+				setRunning(false);
+				muteSound?.();
+				events.emit('deviceLost', lost);
+			},
+		});
+		renderer.onDeviceLost = info => {
+			defaultOnLost?.call(renderer, info);
+			deviceLostGate(info);
+		};
 		cleanups.push(() => {
 			renderer.setAnimationLoop(null);
 			renderer.dispose();
@@ -672,7 +693,8 @@ export function createWorld() {
 		const soundEngine = createSoundEngine({ base: SOUND_BASE });
 		const soundDirector = new SoundDirector({ rng: createRng((Date.now() >>> 0) ^ 0x50da) });
 		soundEngine.setVolume(prefs.volume);
-		soundEngine.setHidden(document.hidden);
+		soundEngine.setHidden(document.hidden || deviceLostFlag);
+		muteSound = () => soundEngine.setHidden(true);
 		cleanups.push(() => {
 			soundEngine.disable();
 			soundEngine.setHidden(true);
@@ -1657,7 +1679,8 @@ export function createWorld() {
 		}
 
 		function setRunning(on) {
-			if (on && !disposed) {
+			// 装置を失ったあとは、表に戻っても二度と回し始めない
+			if (on && !disposed && !deviceLostFlag) {
 				last = performance.now();
 				renderer.setAnimationLoop(frame);
 			} else {
@@ -1679,7 +1702,7 @@ export function createWorld() {
 				lowSpecResume = null;
 				last = performance.now();
 				governor.hold();
-				soundEngine.setHidden(document.hidden);
+				soundEngine.setHidden(document.hidden || deviceLostFlag);
 			};
 			events.emit('lowSpec', {});
 		}
@@ -1691,8 +1714,8 @@ export function createWorld() {
 			// 表に戻った直後のコマは乱れるので、自動調整と低スペックの警告はしばらく数えない
 			if (!document.hidden) { governor.hold(); lowSpec.hold(); }
 			runGate.visibilityChanged(document.hidden);
-			// 裏に回ったら 1 秒で音を消して止め、表に戻ったらまた上げる
-			soundEngine.setHidden(document.hidden);
+			// 裏に回ったら 1 秒で音を消して止め、表に戻ったらまた上げる（装置を失ったあとは、表に戻っても消したまま）
+			soundEngine.setHidden(document.hidden || deviceLostFlag);
 		});
 
 		// 窓口の関数が触る所（ここから先は、組み終わる前に受け取った値も当てる）

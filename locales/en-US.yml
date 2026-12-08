@@ -4877,6 +4877,10 @@ _hata:
     rendererFailed:
       title: "This device couldn't display it"
       detail: "({message})"
+    deviceLost:
+      title: "Drawing has stopped"
+      detail: "The graphics device was lost, so the view can no longer be shown. Reloading often brings it back."
+      reload: "Reload"
     lowSpec:
       titleA: "This UI is"
       titleB: "not recommended"

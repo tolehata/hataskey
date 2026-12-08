@@ -70,6 +70,7 @@ type FakeMe = { id: string; username?: string; name?: string | null; host?: stri
 const mocks = vi.hoisted(() => ({
 	world: null as FakeWorld | null,
 	popup: vi.fn((..._args: unknown[]) => ({ dispose: () => {} })),
+	reload: vi.fn(),
 	injected: null as { world: unknown; actions: unknown } | null,
 	receiver: null as ((getter: () => PageMetadata) => void) | null,
 	metadata: null as Ref<PageMetadata | null> | null,
@@ -172,6 +173,7 @@ vi.mock('./virtual/data/mascot.js', () => ({ loadMascotArt: mocks.loadMascotArt 
 vi.mock('./virtual/scene/presence.js', () => ({ drawAvatar: (_p: unknown, _size: number, canvas: HTMLCanvasElement) => canvas }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 vi.mock('@/os.js', () => ({ popup: mocks.popup }));
+vi.mock('./virtual/reload-page.js', () => ({ reloadPage: mocks.reload }));
 // お知らせを既読にしたあとのアカウントの書き換え（端末の保存）はしない
 vi.mock('@/accounts.js', async importOriginal => ({ ...await importOriginal<typeof import('@/accounts.js')>(), updateCurrentAccount: mocks.updateAccount }));
 vi.mock('@/components/MkUISetup.vue', () => ({ default: { name: 'MkUISetupStub', render: () => null } }));
@@ -264,6 +266,7 @@ beforeEach(() => {
 	mocks.receiver = null;
 	mocks.metadata = null;
 	mocks.popup.mockClear();
+	mocks.reload.mockClear();
 	mocks.me = ME;
 	stream = new FakeStream();
 	mocks.stream = stream;
@@ -375,6 +378,38 @@ describe('Hataskey UI V の入口', () => {
 		go.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		await nextTick();
 		expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+	});
+
+	test('deviceLost で、窓を出し、「読み込み直す」でページを読み込み直し、「ほかの UI に切り替える」で UI の選択画面を開く', async () => {
+		const world = mount();
+		world.events.emit('deviceLost', { message: 'adapter reset' });
+		await nextTick();
+		const box = host.querySelector('[role="alertdialog"]')!;
+		expect(box).not.toBeNull();
+		expect(window.document.getElementById(box.getAttribute('aria-labelledby')!)?.textContent).toBe('描画が止まりました');
+		expect(box.textContent).toContain('adapter reset');
+		const buttons = [...box.querySelectorAll('button')];
+		expect(buttons.map(b => b.textContent)).toEqual(['ほかの UI に切り替える', '読み込み直す']);
+		expect(host.querySelector<HTMLElement>('#v-scene')!.inert).toBe(true);
+
+		buttons[1].click();
+		expect(mocks.reload).toHaveBeenCalledTimes(1);
+		buttons[0].click();
+		expect(mocks.popup).toHaveBeenCalledTimes(1);
+		// 窓は閉じない（景色は戻らない）
+		buttons[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await nextTick();
+		expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+	});
+
+	test('deviceLost と rendererFailed が両方来ても、窓は 1 つ（装置を失った窓）', async () => {
+		const world = mount();
+		world.events.emit('deviceLost', { message: '' });
+		world.events.emit('rendererFailed', { message: 'init failed', overDoors: false });
+		await nextTick();
+		expect(host.querySelectorAll('[role="alertdialog"]').length).toBe(1);
+		expect(host.textContent).toContain('描画が止まりました');
+		expect(host.textContent).not.toContain('init failed');
 	});
 
 	test('扉を描いたあとの失敗では、閉じた扉の前に窓を出す（地は透けたまま）', async () => {

@@ -18873,6 +18873,20 @@ export interface Locale extends ILocale {
                  */
                 "detail": ParameterizedString<"message">;
             };
+            "deviceLost": {
+                /**
+                 * 描画が止まりました
+                 */
+                "title": string;
+                /**
+                 * 画面を描く装置が失われたため、表示を続けられません。読み込み直すと戻ることがあります。
+                 */
+                "detail": string;
+                /**
+                 * 読み込み直す
+                 */
+                "reload": string;
+            };
             "lowSpec": {
                 /**
                  * この UI は

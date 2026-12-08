@@ -178,6 +178,8 @@ export type VWorldEvents = {
 	bootFrame: VBootFrame;
 	/** 起動できなかった（描き手を立ち上げられない・景色を組めない）。overDoors は扉を描けたあとの失敗（閉じた扉の前に理由を出す） */
 	rendererFailed: { message: string; overDoors: boolean };
+	/** 描き手の装置を失った（眠りからの戻り・GPU の切り替え・GPU プロセスの落ち）。景色と音は止まり、戻らない。自分で片付けたときは出ない。message は描き手の出した文（空もある） */
+	deviceLost: { message: string };
 	/** いちばん軽い設定でも 5 fps 以下。景色と音は止まる。警告を閉じたら resumeAfterLowSpec を呼ぶ */
 	lowSpec: Record<string, never>;
 	/** 画質が変わった（起動のとき・setQuality・低スペックの見極めで自動に下げたとき） */
