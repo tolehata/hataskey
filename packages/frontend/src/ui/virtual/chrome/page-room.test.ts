@@ -30,6 +30,13 @@ function chromeWith({ capTop, dotsTop, dotsHeight = 26, cap = true, dots = true 
 	return root;
 }
 
+/** その class の要素（なければ落ちる） */
+function pick(root: ParentNode, sel: string): HTMLElement {
+	const el = root.querySelector<HTMLElement>(sel);
+	if (!el) throw new Error(`見つからない: ${sel}`);
+	return el;
+}
+
 const win = (innerHeight: number) => ({ innerHeight, getComputedStyle: (el: Element) => window.getComputedStyle(el) });
 
 afterEach(() => {
@@ -46,7 +53,7 @@ describe('measurePageRoom（板を置いてよい上と下の端）', () => {
 
 	test('ページの点が出ていない（点が 1 つ以下で hidden・点がない）なら、下は窓の高さ', () => {
 		const root = chromeWith({ capTop: '11px', dotsTop: 864 });
-		root.querySelector<HTMLElement>('.page-dots')!.hidden = true;
+		pick(root, '.page-dots').hidden = true;
 		expect(measurePageRoom(root, win(900))).toEqual({ top: 75, bottom: 900 });
 		expect(measurePageRoom(chromeWith({ capTop: '11px', dots: false }), win(900))).toEqual({ top: 75, bottom: 900 });
 	});
@@ -64,7 +71,7 @@ describe('measurePageRoom（板を置いてよい上と下の端）', () => {
 		const root = chromeWith({ cap: false, dots: false });
 		const inner = window.document.createElement('div');
 		inner.innerHTML = '<div class="lc-cap" style="top: 30px"></div><nav class="page-dots"></nav>';
-		const innerDots = inner.querySelector<HTMLElement>('.page-dots')!;
+		const innerDots = pick(inner, '.page-dots');
 		Object.defineProperty(innerDots, 'offsetTop', { configurable: true, get: () => 500 });
 		Object.defineProperty(innerDots, 'offsetHeight', { configurable: true, get: () => 26 });
 		root.append(inner);
