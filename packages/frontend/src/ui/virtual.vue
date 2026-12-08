@@ -134,6 +134,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<VElevatorLayer ref="elevatorLayer" :slowNote="rideSlowNote" :lintelY="rideLintelY" :veil="rideVeil" @skip="world.skipRide()"/>
 	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
 	<VRendererFailed v-if="failure" :message="failure.message"/>
+	<!-- 低スペックの警告（起動の画面の上にも出す。いつ出すか・選んだあとは data/low-spec-flow.ts） -->
+	<VLowSpecDialog v-if="lowSpecDialog" :key="lowSpecDialog.serial" :calm="reduceMotion" @choose="lowSpecFlow.choose" @done="lowSpecFlow.done(lowSpecDialog.serial)"/>
 </div>
 <XCommon/>
 </template>
@@ -167,6 +169,8 @@ import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { createRouteFlow, installNavHook } from './virtual/data/route-flow.js';
 import { createClosingTemps, useRingEdit } from './virtual/data/ring-edit.js';
 import { useAddFlow } from './virtual/data/add-flow.js';
+import { useLowSpecFlow } from './virtual/data/low-spec-flow.js';
+import { openUiSetup } from './virtual/open-ui-setup.js';
 import { createTempPageEsc, listenEsc } from './virtual/esc.js';
 import { useVHistory } from './virtual/use-v-history.js';
 import { createChromeHide } from './virtual/chrome/chrome-hide.js';
@@ -198,6 +202,7 @@ import VPageHost from './virtual/chrome/VPageHost.vue';
 import VRingEditor from './virtual/chrome/VRingEditor.vue';
 import VAddSheet from './virtual/chrome/VAddSheet.vue';
 import VFocusTimer from './virtual/chrome/VFocusTimer.vue';
+import VLowSpecDialog from './virtual/chrome/VLowSpecDialog.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -260,14 +265,9 @@ function loadBootPrefs(): { prefs: VPrefs; floor: VFloor } {
 	return { prefs, floor: startFloor(prefs.floor, { upperRole }) };
 }
 
-/**
- * 前に低スペックの警告を出した端末なら、描き手を立ち上げて景色を組む前に、読み込みの画面のまま警告を出し、選ぶまで待つ
- * （設計 4.8。モック main.js の lowSpecAtBoot）。出したら true を返す（その回は二度と出さず、見直しだけする）。
- * 警告の窓（VLowSpecDialog）と覚えの読み書きは Task 31 がここに入れる
- */
-async function askLowSpecAtBoot(): Promise<boolean> {
-	return false;
-}
+// 低スペックの警告（設計 4.8）。前に警告を出した端末なら景色を組む前に起動の画面のまま出し（下の start）、使っている間は景色の lowSpec で出す
+const lowSpecFlow = useLowSpecFlow({ world, storage: vStorage, openUiSetup });
+const lowSpecDialog = lowSpecFlow.dialog;
 
 const boot = loadBootPrefs();
 const bootDone = ref(false);
@@ -859,8 +859,8 @@ function onPersonRow(r: { person: VPerson; x: number; y: number; isMe: boolean }
 }
 
 // ── 景色の空いた所の押しと、まわりを隠す（設計 4.7。モック main.js 141〜161・1291・1373〜1375・1399・1437〜1440 行。決まりは chrome/chrome-hide.ts） ──
-// 押した瞬間に開いていれば、その押しは閉じるだけにするもの（DOM で探すカード・板は chrome-hide.ts の POPUP_SELECTORS）。＋ の板もここ
-const pressPopups: Array<() => boolean> = [() => rosterOpen.value, () => fireOpen.value, () => addOpen.value];
+// 押した瞬間に開いていれば、その押しは閉じるだけにするもの（DOM で探すカード・板は chrome-hide.ts の POPUP_SELECTORS）。＋ の板と、低スペックの警告（消えていく間も）もここ
+const pressPopups: Array<() => boolean> = [() => rosterOpen.value, () => fireOpen.value, () => addOpen.value, () => lowSpecDialog.value != null];
 // 窓の押しを、ほかの「外を押したら閉じる」より先に受ける（部品の聞き手は onMounted で付くので、ここで作れば先になる）
 const chromeHide = createChromeHide({
 	idle: () => !!window.document.getElementById('v-chrome')?.classList.contains('idle'),
@@ -894,7 +894,8 @@ const capsulesEl = useTemplateRef<HTMLElement>('capsulesEl');
 let disposed = false;
 
 async function start() {
-	const lowSpecRecheck = await askLowSpecAtBoot();
+	// 前に警告を出した端末なら、選ぶまで待つ（「このまま使う」で true。切り替えるなら進まない）
+	const lowSpecRecheck = await lowSpecFlow.askAtBoot();
 	const canvas = sceneEl.value;
 	const css3d = css3dEl.value;
 	const capsuleLayer = capsulesEl.value;
@@ -929,6 +930,7 @@ onBeforeUnmount(() => {
 	tempPageEsc.dispose();
 	ringEdit.dispose();
 	addFlow.dispose();
+	lowSpecFlow.dispose();
 	closingTemps.dispose();
 	unregisterRoute();
 	routeFlow.dispose();

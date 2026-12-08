@@ -29,8 +29,9 @@ import { shouldSuppressAnnouncementDialogs } from '@/utility/announcement-dialog
 
 type FakeWorld = {
 	events: VEmitter<VWorldEvents>;
-	internals: null;
+	internals: Record<string, unknown> | null;
 	start: ReturnType<typeof vi.fn>;
+	resumeAfterLowSpec: ReturnType<typeof vi.fn>;
 	dispose: ReturnType<typeof vi.fn>;
 	goToPage: ReturnType<typeof vi.fn>;
 	setPeople: ReturnType<typeof vi.fn>;
@@ -121,6 +122,7 @@ vi.mock('./virtual/world.js', async () => {
 				events: createEmitter<VWorldEvents>(),
 				internals: null,
 				start: vi.fn(async () => {}),
+				resumeAfterLowSpec: vi.fn(),
 				dispose: vi.fn(),
 				goToPage: vi.fn(() => true),
 				setPeople: vi.fn(),
@@ -399,7 +401,7 @@ describe('Hataskey UI V の入口', () => {
 		// 画質・低スペックの覚えも端末に（hataUiV: の頭が付く）
 		o.storage.setItem('k', '1');
 		expect(window.localStorage.getItem('hataUiV:k')).toBe('1');
-		// 前に低スペックの警告を出した端末か（Task 31 が埋める。今は出していない）
+		// 前に低スペックの警告を出していない端末なので、見直しはしない
 		expect(o.lowSpecRecheck).toBe(false);
 		expect(mocks.injected?.world).toBe(world);
 		const actions = mocks.injected!.actions as VActions;
@@ -3450,5 +3452,90 @@ describe('景色の軽い押しでまわりを隠す（chrome/chrome-hide.ts の
 		unmount();
 		expect(hidden()).toBe(false);
 		expect(root.classList.contains('chrome-quick')).toBe(false);
+	});
+});
+
+describe('低スペックの警告（data/low-spec-flow.ts と VLowSpecDialog のつなぎ）', () => {
+	const KEY = 'hataUiV:hatabonfire-low-spec';
+	/** 出ている（消え始めていない）低スペックの警告の幕 */
+	const lowSpec = () => [...host.querySelectorAll<HTMLElement>('.ls-veil')].find(v => !v.classList.contains('leaving') && v.textContent!.includes('この UI はお使いの端末では非推奨です')) ?? null;
+	const button = (label: string) => [...lowSpec()!.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === label)!;
+	const gone = () => vi.waitFor(() => expect(host.querySelector('.ls-veil')).toBeNull());
+
+	test('前に警告を出した端末では、景色を組む前（world.start の前）に起動の画面のまま窓を出し、選ぶまで進まない', async () => {
+		window.localStorage.setItem(KEY, '1');
+		const world = mount();
+		await vi.waitFor(() => expect(lowSpec()).not.toBeNull());
+		expect(world.start).not.toHaveBeenCalled();
+		expect(part(host, 'boot-bg')).not.toBeNull();
+		// 窓の外（景色・起動の画面）は押せない
+		expect(host.querySelector<HTMLElement>('#v-scene')!.inert).toBe(true);
+		expect(window.document.activeElement).toBe(button('ほかの UI に切り替える'));
+		// 「ほかの UI に切り替える」は UI の選択画面を開き、景色は始めない
+		button('ほかの UI に切り替える').click();
+		expect(mocks.popup).toHaveBeenCalledTimes(1);
+		const component = mocks.popup.mock.calls[0][0] as { __asyncLoader: () => Promise<unknown> };
+		const loaded = await component.__asyncLoader() as { default?: unknown };
+		expect(loaded.default ?? loaded).toBe(MkUISetupStub);
+		await gone();
+		expect(world.start).not.toHaveBeenCalled();
+		// 切り替えずに選択画面を閉じたら、もう一度窓を出す（起動の画面のまま、何もできなくならないように）
+		(mocks.popup.mock.calls[0][2] as { closed: () => void }).closed();
+		await vi.waitFor(() => expect(lowSpec()).not.toBeNull());
+		expect(world.start).not.toHaveBeenCalled();
+		// 「このまま使う」で、見直しだけする回として始める
+		button('このまま使う').click();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		expect(world.start.mock.calls[0][0].lowSpecRecheck).toBe(true);
+		await gone();
+		// 窓の外を戻す
+		expect(host.querySelector<HTMLElement>('#v-scene')!.inert).toBe(false);
+	});
+
+	test('使っている間：景色の lowSpec で窓を出し、端末に覚える。選ぶまで動かし直さず、選ぶと resumeAfterLowSpec。その回で 2 度目は出さない', async () => {
+		const world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		world.events.emit('lowSpec', {});
+		await nextTick();
+		expect(lowSpec()).not.toBeNull();
+		expect(window.localStorage.getItem(KEY)).toBe('1');
+		expect(world.resumeAfterLowSpec).not.toHaveBeenCalled();
+		// Esc の積み重ねに入れない（Esc では閉じない。選ぶまで残る）
+		expect(escStack.size).toBe(0);
+		window.document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+		await nextTick();
+		expect(lowSpec()).not.toBeNull();
+		button('このまま使う').click();
+		expect(world.resumeAfterLowSpec).toHaveBeenCalledTimes(1);
+		expect(mocks.popup).not.toHaveBeenCalled();
+		await gone();
+		world.events.emit('lowSpec', {});
+		await nextTick();
+		expect(host.querySelector('.ls-veil')).toBeNull();
+		// 景色は止まっているので、すぐ動かし直す
+		expect(world.resumeAfterLowSpec).toHaveBeenCalledTimes(2);
+	});
+
+	test('使っている間の「ほかの UI に切り替える」は、景色を動かし直して UI の選択画面を開く', async () => {
+		const world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		world.events.emit('lowSpec', {});
+		await nextTick();
+		button('ほかの UI に切り替える').click();
+		expect(world.resumeAfterLowSpec).toHaveBeenCalledTimes(1);
+		expect(mocks.popup).toHaveBeenCalledTimes(1);
+	});
+
+	test('窓が出ている間は（消えていく間も）、景色の軽い押しでまわりを隠さない', async () => {
+		const world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		world.events.emit('lowSpec', {});
+		await nextTick();
+		button('このまま使う').click();
+		await nextTick();
+		// 消えていく幕は押しを通す
+		host.querySelector('#v-scene')!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+		world.events.emit('sceneTap', { light: true });
+		expect(window.document.documentElement.classList.contains('chrome-hidden')).toBe(false);
 	});
 });

@@ -18863,6 +18863,32 @@ export interface Locale extends ILocale {
                  */
                 "detail": ParameterizedString<"message">;
             };
+            "lowSpec": {
+                /**
+                 * この UI は
+                 */
+                "titleA": string;
+                /**
+                 * お使いの端末では
+                 */
+                "titleB": string;
+                /**
+                 * 非推奨です
+                 */
+                "titleC": string;
+                /**
+                 * 端末が不安定になる
+                 */
+                "textA": string;
+                /**
+                 * おそれがあります
+                 */
+                "textB": string;
+                /**
+                 * このまま使う
+                 */
+                "stay": string;
+            };
             "swipeTip": {
                 /**
                  * 左右にスワイプして、

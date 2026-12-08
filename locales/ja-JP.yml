@@ -5025,6 +5025,13 @@ _hata:
     rendererFailed:
       title: "この端末では表示できませんでした"
       detail: "（{message}）"
+    lowSpec:
+      titleA: "この UI は"
+      titleB: "お使いの端末では"
+      titleC: "非推奨です"
+      textA: "端末が不安定になる"
+      textB: "おそれがあります"
+      stay: "このまま使う"
     swipeTip:
       titleA: "左右にスワイプして、"
       titleB: "ページを行き来できます"

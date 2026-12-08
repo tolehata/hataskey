@@ -4874,6 +4874,13 @@ _hata:
     rendererFailed:
       title: "This device couldn't display it"
       detail: "({message})"
+    lowSpec:
+      titleA: "This UI is"
+      titleB: "not recommended"
+      titleC: "on your device"
+      textA: "Your device may"
+      textB: "become unstable"
+      stay: "Keep using it"
     swipeTip:
       titleA: "Swipe left or right to"
       titleB: "move between pages"
