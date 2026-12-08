@@ -37,7 +37,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/i.js', () => ({ get $i() { return mocks.me; } }));
 vi.mock('@/instance.js', () => ({ get instance() { return mocks.instance; } }));
 vi.mock('@/preferences.js', () => ({ prefer: { get s() { return mocks.prefer; }, r: { get pinnedUserLists() { return mocks.pinned; } } } }));
-vi.mock('@/store.js', () => ({ store: { s: { get tl() { return { src: 'home', userList: null, filter: mocks.filter }; } } } }));
+vi.mock('@/store.js', () => ({ store: { r: { tl: { get value() { return { src: 'home', userList: null, filter: mocks.filter }; } } } } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 
 const ALL: Policies = { ltlAvailable: true, gtlAvailable: true, btlAvailable: true };

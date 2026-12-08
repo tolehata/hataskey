@@ -31,8 +31,11 @@ const mocks = vi.hoisted(() => ({
 	faces: [] as Array<{ id: string; size: number }>,
 	popupMenu: vi.fn(async (..._args: unknown[]) => {}),
 	storeSet: vi.fn(async (..._args: unknown[]) => {}),
-	/** 本物の store.tl（reactive な ref。store.s.tl と store.r.tl.value が同じものを指す） */
+	/** 本物の store.r.tl（reactive な ref。追えるのはこれだけで、store.s はただの object） */
 	tl: null as unknown as { value: { src: string; userList: null; filter: Record<string, boolean> } },
+	/** 本物の store.s（reactive でない。tl は set で差し替わる） */
+	tlPlain: null as unknown as { tl: { src: string; userList: null; filter: Record<string, boolean> } },
+	tlFirst: null as unknown as () => { src: string; userList: null; filter: Record<string, boolean> },
 }));
 
 // 本物のタイムラインの代わりに、受け取った値を記録し、読み直しの口だけ持つ
@@ -68,8 +71,13 @@ vi.mock('@/instance.js', () => ({ instance: { policies: { ltlAvailable: true, gt
 vi.mock('@/preferences.js', () => ({ prefer: { get s() { return mocks.prefer; }, r: { get pinnedUserLists() { return mocks.pinned; } } } }));
 vi.mock('@/store.js', async () => {
 	const { ref: vueRef } = await import('vue');
-	mocks.tl = vueRef({ src: 'home', userList: null, filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false } }) as never;
-	return { store: { s: { get tl() { return mocks.tl.value; } }, r: { tl: mocks.tl }, set: async (key: string, value: never) => { if (key === 'tl') mocks.tl.value = value; await mocks.storeSet(key, value); } } };
+	const first = () => ({ src: 'home', userList: null, filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false } });
+	mocks.tl = vueRef(first()) as never;
+	mocks.tlFirst = first as never;
+	// 本物の Pizzax と同じ形：s はただの object（reactive でない）。r の ref だけが追える。set は s と r の両方を書く
+	const s = { tl: mocks.tl.value };
+	mocks.tlPlain = s as never;
+	return { store: { s, r: { tl: mocks.tl }, set: async (key: string, value: never) => { if (key === 'tl') { s.tl = value; mocks.tl.value = value; } await mocks.storeSet(key, value); } } };
 });
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
 // テーマ（theme.ts）が読む os.js の先は、ここでは使わない（glass/dark-base.test.ts と同じ）
@@ -121,7 +129,8 @@ const saved = () => JSON.parse(window.localStorage.getItem(SAVED) ?? 'null');
 beforeEach(() => {
 	mocks.popupMenu.mockClear();
 	mocks.storeSet.mockClear();
-	mocks.tl.value = { src: 'home', userList: null, filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false } };
+	mocks.tl.value = mocks.tlFirst();
+	mocks.tlPlain.tl = mocks.tl.value;
 	mocks.me = { id: 'me', username: 'hata', name: 'はた', host: null, avatarUrl: null, policies: { ltlAvailable: true, gtlAvailable: true, btlAvailable: true } };
 	mocks.prefer = {
 		enableHomeTimeline: true, enableLocalTimeline: true, enableSocialTimeline: true, enableGlobalTimeline: true,

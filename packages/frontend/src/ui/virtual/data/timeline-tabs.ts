@@ -86,9 +86,12 @@ export function timelineSource(key: string): TimelineSource {
 	return { kind: 'notes', src: head as BasicTimelineType };
 }
 
-/** 表示の絞り込み：本物の端末の設定（store の tl.filter）から、pages/timeline.vue の withReplies・onlyFiles と同じ決め方で */
+/**
+ * 表示の絞り込み：本物の端末の設定（store の tl.filter）から、pages/timeline.vue の withReplies・onlyFiles と同じ決め方で。
+ * store.s は reactive でない（Pizzax の s はただの object）ので、追えるのは store.r.tl だけ。ここで r を読むので、computed が絞り込みの変化で計算し直される
+ */
 export function timelineFilter(key: string): TimelineFilter {
-	const f = store.s.tl.filter;
+	const f = store.r.tl.value.filter;
 	// ローカル・ソーシャルでは、返信を出すときファイル付きだけを止める（本物の localSocialTLFilterSwitchStore の初めの値と同じ）
 	const localSocial = key === 'local' || key === 'social';
 	return {
