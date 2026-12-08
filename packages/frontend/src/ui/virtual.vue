@@ -178,6 +178,7 @@ import { createTempPageEsc, listenEsc } from './virtual/esc.js';
 import { useVHistory } from './virtual/use-v-history.js';
 import { createChromeHide } from './virtual/chrome/chrome-hide.js';
 import { vRootClass } from './virtual/glass/index.js';
+import { applyDarkDocument } from './virtual/glass/dark-document.js';
 import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland, registerActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
@@ -934,9 +935,12 @@ async function start() {
 let unlistenEsc: (() => void) | null = null;
 /** メインのルーターの移りを道筋の口へ回す navHook を外す（前の navHook に戻す） */
 let removeNavHook: (() => void) | null = null;
+/** 画面全体（html）を本物の既定の暗いテーマにそろえたのを戻す（本物のポップアップを暗い景色の上で読めるように） */
+let releaseDarkDocument: (() => void) | null = null;
 
 onMounted(() => {
 	window.document.documentElement.dataset.vUi = 'true';
+	releaseDarkDocument = applyDarkDocument();
 	unlistenEsc = listenEsc(window, tempPageEsc.onEsc);
 	removeNavHook = installNavHook(mainRouter, path => actions.openRoute(path));
 	window.addEventListener('pointerdown', onPickerOutsidePress, true);
@@ -947,6 +951,7 @@ onBeforeUnmount(() => {
 	disposed = true;
 	unlistenEsc?.();
 	removeNavHook?.();
+	releaseDarkDocument?.();
 	vHistory.dispose();
 	tempPageEsc.dispose();
 	ringEdit.dispose();

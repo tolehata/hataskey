@@ -549,6 +549,26 @@ function presenceChannel(): FakeChannel {
 	return list[list.length - 1];
 }
 
+describe('画面全体を暗いテーマにそろえる（glass/dark-document.ts と virtual.vue のつなぎ）', () => {
+	afterEach(() => {
+		delete window.document.documentElement.dataset.colorScheme;
+		window.document.documentElement.style.cssText = '';
+	});
+
+	test('開くと html が dark になり、閉じると利用者の値に戻る', () => {
+		const html = window.document.documentElement;
+		html.dataset.colorScheme = 'light';
+		html.style.setProperty('--MI_THEME-panel', 'rgb(246, 249, 255)');
+		mount();
+		expect(html.dataset.colorScheme).toBe('dark');
+		expect(html.style.getPropertyValue('--MI_THEME-panel')).not.toBe('rgb(246, 249, 255)');
+		expect(html.style.getPropertyValue('color-scheme')).toBe('dark');
+		unmount();
+		expect(html.dataset.colorScheme).toBe('light');
+		expect(html.style.getPropertyValue('--MI_THEME-panel')).toBe('rgb(246, 249, 255)');
+	});
+});
+
 describe('道筋の口と住所（data/route-flow.ts と、メインのルーター・VPageHost のつなぎ）', () => {
 	const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'cal', kind: 'cal' }];
 	const tmp = (path: string): VRingEntry => ({ uid: 'tmp-1', kind: 'app', temp: true, app: path, name: 'Loading…', from: 'fire' });
