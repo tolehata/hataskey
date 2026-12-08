@@ -56,6 +56,7 @@ import { createBackdropProbe } from './scene/backdrop-probe.js';
 import { estimateBackdrop } from './logic/backdrop-estimate.js';
 import { createReadability } from './world/readability.js';
 import { createRenderGuard } from './world/render-guard';
+import { createRunGate } from './world/run-gate';
 import { createStringLights } from './scene/string-lights.js';
 import { createPresence } from './scene/presence.js';
 import { createMascotChair } from './scene/mascot-chair.js';
@@ -365,6 +366,8 @@ export function createWorld() {
 		alive();
 		// 描き込みが 1 度失敗しても、描き先などを戻して景色が黒いままにならないようにする
 		const renderGuard = createRenderGuard(renderer, e => console.warn('描き込みに失敗したので、そのコマは捨てました', e));
+		// コマを回すのは、起動の最後を過ぎてから（起動の間に表へ戻っても回し始めない）
+		const runGate = createRunGate(setRunning);
 		bootProgress.set('renderer', 1);
 		const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 		// 色は HDR で作り、最後に映画のようなトーンマッピングで画面の色にする
@@ -1657,7 +1660,7 @@ export function createWorld() {
 		listen(document, 'visibilitychange', () => {
 			// 表に戻った直後のコマは乱れるので、自動調整と低スペックの警告はしばらく数えない
 			if (!document.hidden) { governor.hold(); lowSpec.hold(); }
-			setRunning(!document.hidden);
+			runGate.visibilityChanged(document.hidden);
 			// 裏に回ったら 1 秒で音を消して止め、表に戻ったらまた上げる
 			soundEngine.setHidden(document.hidden);
 		});
@@ -1761,7 +1764,7 @@ export function createWorld() {
 		if (floor === 1) emitRing();
 		await sceneCompiled;
 		alive();
-		setRunning(true);
+		runGate.booted(document.hidden);
 	}
 
 	return {
