@@ -5275,6 +5275,7 @@ _hata:
     favorites:
       title: "Favorite"
       adjust: "表示を選ぶ"
+      edit: "編集"
       cancel: "やめる"
       ok: "決める"
       shownCards: "お気に入りに出すカード"

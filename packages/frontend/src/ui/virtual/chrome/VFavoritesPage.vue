@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 お気に入りのページ（設計 6.5.2。モック ui/favorites-page.js と index.html 506〜531 行の写し）。VPageHost が板の入れ物へ Teleport で置く。
 柱は、本物の Hatask のホームを、選んだ 4 枚までのカードだけのスマホの 1 列で描く（VAppPane → HatagoesPane の homeLayout。data/favorites-cards.ts）。
 モックはホームのスマホの写しのカードを Shadow DOM に積んでいたが、ここは本物の部品なので Shadow DOM は使わない。
-見出しと「表示を選ぶ」はモックの部品。選ぶ画面はモックの形のまま（本物の「ホームを並べ替える」の点線の枠と帯。_v-reorder.scss）：
+見出しはモックの部品。編集の入口は、利用者の頼みで見出しの右の「表示を選ぶ」をやめ、ページの一番下の「✎ 編集」だけにした（選ぶ間の × と ✓ は見出しの右）。選ぶ画面はモックの形のまま（本物の「ホームを並べ替える」の点線の枠と帯。_v-reorder.scss）：
 選んだカードは枠に縦に並べ、帯をつかんで動かす（reorder-drag.ts）。残りのカードは見本を 2 列に並べ、押すと入る。× と ✓ は見出しの右。
 選んでいる間は、覚えている並びの写しだけを変える。✓ で輪の項目の cards に書き（ringEntry → VPageHost → virtual.vue）、× と Esc では捨てる。
 Esc は、このページの中で押したときだけ受ける（窓全体で受けると、ほかの板の Esc まで奪うため。chrome/esc.ts の積み重ねには入れない）。
@@ -27,19 +27,7 @@ Esc は、このページの中で押したときだけ受ける（窓全体で�
 	<header :class="c('fav-head')">
 		<i class="ti ti-star" aria-hidden="true"></i>
 		<span :class="c('fav-title')">{{ i18n.ts._hata._uiV.favorites.title }}</span>
-		<!-- ふだんは「表示を選ぶ」。選んでいる間は × と ✓（丸いガラスのボタン） -->
-		<button
-			ref="adjustEl"
-			type="button"
-			:class="c('glass-btn', 'icon-btn', 'fav-adjust')"
-			:aria-label="i18n.ts._hata._uiV.favorites.adjust"
-			:title="i18n.ts._hata._uiV.favorites.adjust"
-			aria-haspopup="dialog"
-			:aria-expanded="!!draft"
-			@click="draft ? closeEditor(false) : openEditor()"
-		>
-			<i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>
-		</button>
+		<!-- 選んでいる間だけ × と ✓（丸いガラスのボタン）。ふだんの入口は、ページの一番下の「編集」 -->
 		<button ref="cancelEl" type="button" :class="c('glass-btn', 'icon-btn', 'fav-cancel')" :aria-label="i18n.ts._hata._uiV.favorites.cancel" :title="i18n.ts._hata._uiV.favorites.cancel" @click="closeEditor(false)">
 			<i class="ti ti-x" aria-hidden="true"></i>
 		</button>
@@ -62,6 +50,13 @@ Esc は、このページの中で押したときだけ受ける（窓全体で�
 			</VDarkGlass>
 		</div>
 	</div>
+	<!-- ページの一番下の「編集」（ペンの絵と字のカプセル）。選んでいる間は隠す。カードの柱（.fav-scroll）の外なので、カードには重ならない -->
+	<footer :class="c('fav-foot')" :hidden="!!draft">
+		<button ref="editEl" type="button" :class="c('glass-btn', 'fav-edit')" aria-haspopup="dialog" :aria-expanded="!!draft" @click="openEditor()">
+			<i class="ti ti-pencil" aria-hidden="true"></i>
+			<span>{{ i18n.ts._hata._uiV.favorites.edit }}</span>
+		</button>
+	</footer>
 	<div ref="editorEl" :class="c('fav-editor')" :hidden="!draft">
 		<VDarkGlass v-if="draft" page="favorites" :portrait="portrait" flow :class="c('fav-scale')">
 			<div :class="c('fav-ed')" data-swipe-ignore role="dialog" :aria-label="i18n.ts._hata._uiV.favorites.adjust">
@@ -149,7 +144,7 @@ const css = useCssModule();
 /** モジュールの class と、モックの素の class 名を一緒に */
 const c = (...names: string[]) => names.flatMap(n => (css[n] ? [css[n], n] : [n]));
 
-const adjustEl = useTemplateRef<HTMLButtonElement>('adjustEl');
+const editEl = useTemplateRef<HTMLButtonElement>('editEl');
 const cancelEl = useTemplateRef<HTMLButtonElement>('cancelEl');
 const editorEl = useTemplateRef<HTMLElement>('editorEl');
 const rowsEl = useTemplateRef<HTMLElement>('rowsEl');
@@ -376,7 +371,7 @@ async function openEditor() {
 	first?.focus({ preventScroll: true });
 }
 
-/** 閉じる。keep なら輪の項目の cards に書く（空のときは書かない）。refocus なら「表示を選ぶ」へフォーカスを戻す */
+/** 閉じる。keep なら輪の項目の cards に書く（空のときは書かない）。refocus なら下の「編集」へフォーカスを戻す */
 async function closeEditor(keep: boolean, { refocus = true } = {}) {
 	if (!draft.value) return;
 	const list = draft.value;
@@ -384,7 +379,7 @@ async function closeEditor(keep: boolean, { refocus = true } = {}) {
 	if (keep && list.length) emit('ringEntry', { cards: list });
 	if (!refocus) return;
 	await nextTick();
-	adjustEl.value?.focus({ preventScroll: true });
+	editEl.value?.focus({ preventScroll: true });
 }
 
 /** Esc は、このページ（見出しの × ✓ と選ぶ画面）の中で押したときだけ受ける */
@@ -415,8 +410,8 @@ watch(() => props.active, on => { if (!on) void closeEditor(false, { refocus: fa
 .icon-btn { @include g.icon-btn; }
 .fav-head .icon-btn { width: calc(38px * var(--fz, 1.1)); height: calc(38px * var(--fz, 1.1)); }
 .fav-head .icon-btn :global(.ti) { font-size: calc(18px * var(--fz, 1.1)); }
-/* ふだんは「表示を選ぶ」だけ。選んでいる間は × と ✓（✓ は暖かい色で、決めるボタンだとわかるように） */
-.fav:not(.editing) :is(.fav-cancel, .fav-ok), .fav.editing .fav-adjust { display: none; }
+/* × と ✓ は選んでいる間だけ（✓ は暖かい色で、決めるボタンだとわかるように） */
+.fav:not(.editing) :is(.fav-cancel, .fav-ok) { display: none; }
 .fav-head .fav-ok { color: #2a1a0e; background: linear-gradient(#ffd9a8, #ffb878); border-color: rgba(255, 226, 190, .7); box-shadow: 0 0 16px rgba(255, 170, 90, .35); }
 .fav-head .fav-ok:disabled { opacity: .4; cursor: default; box-shadow: none; }
 .fav-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 28px), transparent); transition: opacity .2s ease; }
@@ -435,6 +430,11 @@ watch(() => props.active, on => { if (!on) void closeEditor(false, { refocus: fa
 .fav-cards :global([data-fav-list][data-fill] [data-fav-part~="grow"]) { flex-grow: 1; max-height: var(--fav-max, none); }
 .fav-cards :global([data-fav-list][data-fill] [data-fav-part~="start"]) { margin-top: auto; }
 .fav-cards :global([data-fav-list][data-fill] [data-fav-part~="end"]) { margin-bottom: auto; }
+/* ページの一番下の「編集」。柱の下に自分の高さを持つので、柱の使える高さ（fav-fill の avail）はその分だけ縮み、カードに重ならずページの外へもはみ出さない */
+.fav-foot { flex: none; display: flex; justify-content: center; padding: calc(8px * var(--fz, 1.1)) calc(14px * var(--fz, 1.1)) calc(14px * var(--fz, 1.1)); }
+.fav-foot[hidden] { display: none; }
+.fav-edit { display: inline-flex; align-items: center; justify-content: center; gap: calc(7px * var(--fz, 1.1)); min-height: calc(40px * var(--fz, 1.1)); padding: 0 calc(20px * var(--fz, 1.1)); border-radius: 999px; font: inherit; font-size: calc(14px * var(--fz, 1.1)); font-weight: 700; letter-spacing: .06em; color: var(--ink); cursor: pointer; }
+.fav-edit :global(.ti) { font-size: calc(18px * var(--fz, 1.1)); }
 /* 選ぶ画面：カードの代わりに出す（重ねない。後ろのカードが透けて読みにくくならないように） */
 .fav.editing .fav-scroll { opacity: 0; visibility: hidden; }
 .fav-editor { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 24px), transparent); animation: fav-in .22s ease; }

@@ -92,6 +92,8 @@ const root = () => host.firstElementChild as HTMLElement;
 const pane = () => mocks.panes.filter(p => !p.unmounted).at(-1)!;
 const layout = () => pane().props.homeLayout as HataskHomeLayout;
 const btn = (cls: string) => host.querySelector<HTMLButtonElement>(`.fav-head .${cls}`)!;
+/** ページの一番下の「編集」（ペンの絵と字のカプセル） */
+const editBtn = () => host.querySelector<HTMLButtonElement>('.fav-foot .fav-edit');
 const editor = () => host.querySelector<HTMLElement>('.fav-editor')!;
 const dialog = () => host.querySelector<HTMLElement>('.fav-ed');
 const slotIds = () => [...host.querySelectorAll<HTMLElement>('.fav-ed-rows > [data-fav]')].map(s => s.dataset.fav);
@@ -101,7 +103,7 @@ const thumb = (id: string) => host.querySelector<HTMLElement>(`.fav-ed-tray > [d
 const full = () => host.querySelector<HTMLElement>('.fav-ed-full')!;
 
 async function open() {
-	btn('fav-adjust').click();
+	editBtn()!.click();
 	await flush();
 }
 
@@ -192,27 +194,52 @@ describe('VFavoritesPage：柱', () => {
 		expect(layout().widgetData).toEqual({ rss: { url: 'x' } });
 	});
 
-	test('見出し：星の絵と Favorite、右に「表示を選ぶ」（aria-haspopup・aria-expanded）。× と ✓ は選んでいる間だけ', async () => {
+	test('見出し：星の絵と Favorite。「表示を選ぶ」のボタンはなく、× と ✓ は選んでいる間だけ', async () => {
 		await mount();
 		const head = host.querySelector<HTMLElement>('.fav-head')!;
 		expect(head.querySelector(':scope > i.ti.ti-star')!.getAttribute('aria-hidden')).toBe('true');
 		expect(head.querySelector('.fav-title')!.textContent).toBe('Favorite');
-		const adjust = btn('fav-adjust');
-		expect(adjust.getAttribute('aria-label')).toBe('表示を選ぶ');
-		expect(adjust.title).toBe('表示を選ぶ');
-		expect(adjust.getAttribute('aria-haspopup')).toBe('dialog');
-		expect(adjust.getAttribute('aria-expanded')).toBe('false');
-		expect(adjust.querySelector('i.ti.ti-adjustments-horizontal')).not.toBeNull();
+		// 編集の入口は下の「編集」だけ（利用者の決め）
+		expect(head.querySelector('.fav-adjust')).toBeNull();
+		expect(head.querySelector('i.ti-adjustments-horizontal')).toBeNull();
 		expect(btn('fav-cancel').getAttribute('aria-label')).toBe('やめる');
 		expect(btn('fav-cancel').querySelector('i.ti.ti-x')).not.toBeNull();
 		expect(btn('fav-ok').getAttribute('aria-label')).toBe('決める');
 		expect(btn('fav-ok').querySelector('i.ti.ti-check')).not.toBeNull();
-		for (const b of [adjust, btn('fav-cancel'), btn('fav-ok')]) expect([...b.classList]).toEqual(expect.arrayContaining(['glass-btn', 'icon-btn']));
+		for (const b of [btn('fav-cancel'), btn('fav-ok')]) expect([...b.classList]).toEqual(expect.arrayContaining(['glass-btn', 'icon-btn']));
 		// 選んでいる間だけ × と ✓（CSS の .fav.editing）
 		expect(root().classList.contains('editing')).toBe(false);
 		await open();
 		expect(root().classList.contains('editing')).toBe(true);
-		expect(adjust.getAttribute('aria-expanded')).toBe('true');
+	});
+
+	test('ページの一番下に、ペンの絵と「編集」の字のガラスのボタンがある。押すと選ぶ画面が開く', async () => {
+		await mount();
+		const foot = host.querySelector<HTMLElement>('.fav-foot')!;
+		const edit = editBtn()!;
+		expect(edit).not.toBeNull();
+		// カードの並び（柱）より後ろ＝ページの一番下
+		const kids = [...root().children];
+		expect(kids.indexOf(foot)).toBeGreaterThan(kids.indexOf(host.querySelector('.fav-scroll')!));
+		expect(edit.textContent!.trim()).toBe('編集');
+		expect(edit.querySelector('i.ti.ti-pencil')!.getAttribute('aria-hidden')).toBe('true');
+		expect([...edit.classList]).toEqual(expect.arrayContaining(['glass-btn']));
+		expect(edit.getAttribute('aria-haspopup')).toBe('dialog');
+		expect(edit.getAttribute('aria-expanded')).toBe('false');
+		expect(dialog()).toBeNull();
+		await press(edit);
+		expect(dialog()).not.toBeNull();
+		expect(editor().hidden).toBe(false);
+		expect(edit.getAttribute('aria-expanded')).toBe('true');
+	});
+
+	test('選んでいる間は下の「編集」を隠し（hidden）、閉じると戻る', async () => {
+		await mount();
+		expect(host.querySelector<HTMLElement>('.fav-foot')!.hidden).toBe(false);
+		await open();
+		expect(host.querySelector<HTMLElement>('.fav-foot')!.hidden).toBe(true);
+		await press(btn('fav-cancel'));
+		expect(host.querySelector<HTMLElement>('.fav-foot')!.hidden).toBe(false);
 	});
 
 	test('大きさは写しの倍率（--fz：横長 1.1・縦長 2）', async () => {
@@ -308,7 +335,7 @@ describe('VFavoritesPage：選ぶ画面', () => {
 		expect(entries).toEqual([{ cards: ['calendar', 'todo', 'flowers', 'stats'] }]);
 		expect(editor().hidden).toBe(true);
 		expect(dialog()).toBeNull();
-		expect(window.document.activeElement).toBe(btn('fav-adjust'));
+		expect(window.document.activeElement).toBe(editBtn());
 	});
 
 	test('見本の箱を押しても入る', async () => {
@@ -325,7 +352,7 @@ describe('VFavoritesPage：選ぶ画面', () => {
 		await press(btn('fav-cancel'));
 		expect(entries).toEqual([]);
 		expect(editor().hidden).toBe(true);
-		expect(window.document.activeElement).toBe(btn('fav-adjust'));
+		expect(window.document.activeElement).toBe(editBtn());
 		// 開き直すと、覚えている並びのまま
 		await open();
 		expect(slotIds()).toEqual(['todo', 'calendar', 'feeling', 'flowers']);
@@ -340,16 +367,7 @@ describe('VFavoritesPage：選ぶ画面', () => {
 		expect(esc.defaultPrevented).toBe(true);
 		expect(editor().hidden).toBe(true);
 		expect(entries).toEqual([]);
-		expect(window.document.activeElement).toBe(btn('fav-adjust'));
-	});
-
-	test('表示を選ぶをもう一度押しても捨てて閉じる', async () => {
-		await mount();
-		await open();
-		await press(slotBtn('todo', '[data-remove]'));
-		await press(btn('fav-adjust'));
-		expect(editor().hidden).toBe(true);
-		expect(entries).toEqual([]);
+		expect(window.document.activeElement).toBe(editBtn());
 	});
 
 	test('5 枚目は入らない（「4 枚まで」の知らせ・aria-disabled）', async () => {
@@ -659,7 +677,7 @@ describe('VFavoritesPage：CSS（モック favorites-page.js・index.html 506〜
 	test('見出し・ボタン・送る入れ物・選ぶ画面の値と時間', () => {
 		expect(src).toMatch(/\.fav-head \{ flex: none; display: flex; align-items: center; gap: calc\(9px \* var\(--fz, 1\.1\)\);/);
 		expect(src).toMatch(/\.fav-head \.fav-ok \{ color: #2a1a0e; background: linear-gradient\(#ffd9a8, #ffb878\);/);
-		expect(src).toMatch(/\.fav:not\(\.editing\) :is\(\.fav-cancel, \.fav-ok\), \.fav\.editing \.fav-adjust \{ display: none; \}/);
+		expect(src).toMatch(/\.fav:not\(\.editing\) :is\(\.fav-cancel, \.fav-ok\) \{ display: none; \}/);
 		expect(src).toMatch(/\.fav-editor \{[^}]*animation: fav-in \.22s ease;/);
 		expect(src).toMatch(/\.fav-ed-rows > \.home-slot \{ background: color-mix\(in srgb, var\(--hl-bg\) 35%, transparent\); transition: transform \.22s cubic-bezier\(\.2,\.75,\.2,1\), box-shadow \.22s, opacity \.2s; \}/);
 		expect(src).toMatch(/\.fav-thumb-body \{ height: 92px;/);

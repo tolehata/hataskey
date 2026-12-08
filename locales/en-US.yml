@@ -5124,6 +5124,7 @@ _hata:
     favorites:
       title: "Favorite"
       adjust: "Choose what to show"
+      edit: "Edit"
       cancel: "Cancel"
       ok: "Done"
       shownCards: "Cards in Favorite"

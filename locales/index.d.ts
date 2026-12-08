@@ -19813,6 +19813,10 @@ export interface Locale extends ILocale {
                  */
                 "adjust": string;
                 /**
+                 * 編集
+                 */
+                "edit": string;
+                /**
                  * やめる
                  */
                 "cancel": string;

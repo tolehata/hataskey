@@ -11861,6 +11861,7 @@ _hata:
     favorites:
       title: "Favorite"
       adjust: "選擇顯示內容"
+      edit: "編輯"
       cancel: "取消"
       ok: "確定"
       shownCards: "顯示在收藏中的卡片"
