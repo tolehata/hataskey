@@ -740,7 +740,7 @@ describe('HataskCalendarPlannerのlookの狭い月の表', () => {
 		const parsed = parse(readFileSync(filename, 'utf8'), { filename });
 		const stylesheet = parsed.descriptor.styles[0].content;
 		const blocks = [...stylesheet.matchAll(/@container \(max-width: 720px\) \{([\s\S]*?)\n\}\n/g)].map(m => m[1]);
-		const lookBlock = blocks.find(b => b.includes(".root[data-hatask-theme='look']"));
+		const lookBlock = blocks.find(b => b.includes('.root[data-hatask-theme=\'look\']'));
 		if (!lookBlock) throw new Error('Expected a look rule inside the narrow container query');
 		expect(lookBlock).toMatch(/\.monthEventTime, \.root\[data-hatask-theme='look'\] \.monthEventSource \{ display: none; \}/);
 		expect(lookBlock).toMatch(/\.monthEvent \{[^}]*overflow: hidden;/);
