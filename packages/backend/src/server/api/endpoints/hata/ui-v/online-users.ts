@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import ms from 'ms';
 import { Inject, Injectable } from '@nestjs/common';
 import { In, MoreThan, Not } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
@@ -25,7 +26,14 @@ export const meta = {
 	tags: ['hata'],
 
 	requireCredential: true,
+	// 本体の画面（ネイティブのトークン）からだけ呼べる。回数の上限は hata/login-ranking と同じ
+	secure: true,
 	kind: 'read:account',
+
+	limit: {
+		duration: ms('1min'),
+		max: 30,
+	},
 
 	res: {
 		type: 'object',

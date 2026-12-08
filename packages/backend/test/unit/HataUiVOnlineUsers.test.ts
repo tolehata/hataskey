@@ -5,7 +5,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import { USER_ONLINE_THRESHOLD } from '@/const.js';
-import OnlineUsersEndpoint from '@/server/api/endpoints/hata/ui-v/online-users.js';
+import OnlineUsersEndpoint, { meta } from '@/server/api/endpoints/hata/ui-v/online-users.js';
 
 const NOW = Date.now();
 const recent = (minAgo: number) => new Date(NOW - minAgo * 60_000);
@@ -201,5 +201,11 @@ describe('hata/ui-v/online-users', () => {
 		expect(res).toHaveLength(50);
 		expect(res.map(r => r[0])).toEqual(users.slice(0, 50).map(u => u.id));
 		expect(f.userEntityService.packMany).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('hata/ui-v/online-users meta (A-M1)', () => {
+	test('本体の画面からだけ呼べて（secure）、1 分に 30 回まで', () => {
+		expect(meta).toMatchObject({ requireCredential: true, secure: true, kind: 'read:account', limit: { duration: 60_000, max: 30 } });
 	});
 });
