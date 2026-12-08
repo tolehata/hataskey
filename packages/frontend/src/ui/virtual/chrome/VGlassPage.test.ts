@@ -12,12 +12,14 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive, shallowRef } from 'vue';
 import { V_ACTIONS, createVActions, registerActions } from '../inject.js';
+import { escStack } from '../esc.js';
 import { darkBaseVars, glassSkinClass } from '../glass/index.js';
 import { PAGE_PATHS } from '../pages.js';
 import VGlassPage from './VGlassPage.vue';
 import type { App } from 'vue';
 import type { VBoardNav } from '../use-v-history.js';
 import { provideMetadataReceiver } from '@/page.js';
+import { i18n } from '@/i18n.js';
 
 type PaneRecord = { props: Record<string, unknown>; emit: (ev: string, ...args: unknown[]) => void; unmounted: boolean; paths: unknown[] };
 
@@ -28,6 +30,8 @@ const mocks = vi.hoisted(() => ({
 	notificationProps: null as null | { active?: boolean },
 	prefs: null as null | { homeLayout: { value: unknown }; load: ReturnType<typeof import('vitest').vi.fn>; save: ReturnType<typeof import('vitest').vi.fn> },
 	me: { id: 'me', isAdmin: false, isModerator: false, policies: { canAccessHataFeed: true } } as object | null,
+	/** 作成の面（HatagoesCreateHost）が受け取った props と、close を出す口 */
+	createHost: null as null | { props: Record<string, unknown>; close: () => void },
 	paneProps: ['app', 'path', 'active', 'monochrome', 'appearance', 'launcherApps', 'wide', 'hatadyHeaderDate', 'hatadyHeaderActions', 'hatadyHeaderOverview', 'newLook', 'lookChosen', 'windowed', 'homeLayout', 'saveHomeLayout', 'homeEditing', 'darkSync', 'feedHeader', 'feedCase', 'feedOverlay', 'hatadyLookActions', 'hatadyLookRow2', 'hatadyLookPop'],
 }));
 
@@ -45,6 +49,19 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 			mocks.panes.push(rec);
 			onBeforeUnmount(() => { rec.unmounted = true; });
 			return () => el('div', { class: 'pane-stub' });
+		},
+	}) };
+});
+// 本物の作成の面（PC は HatagoesDialog → MkModal）の代わりに、開いているかと中身だけを描く
+vi.mock('@/components/hatagoes/HatagoesCreateHost.vue', async () => {
+	const { defineComponent, h: el } = await import('vue');
+	return { default: defineComponent({
+		name: 'HatagoesCreateHost',
+		props: ['open', 'mobile', 'maxHeight', 'returnFocus', 'anchor', 'look', 'motionStyle'],
+		emits: ['close', 'closed'],
+		setup(props, { slots, emit }) {
+			mocks.createHost = { props, close: () => emit('close') };
+			return () => (props.open ? el('div', { class: 'create-host-stub' }, slots.default?.()) : null);
 		},
 	}) };
 });
@@ -122,6 +139,7 @@ beforeEach(() => {
 	mocks.notifications = 0;
 	mocks.notificationProps = null;
 	mocks.prefs = null;
+	mocks.createHost = null;
 	openRoute.mockClear();
 	toast.mockClear();
 	receiver.mockClear();
@@ -500,5 +518,160 @@ describe('VGlassPage：外枠の受け持ち', () => {
 		pane().emit('appearance', look);
 		await nextTick();
 		expect(pane().props.appearance).toEqual(look);
+	});
+});
+
+describe('VGlassPage：作成の口（外枠 pages/hatagoes.vue の create と同じ分け方。＋ の追加メニューが VPageHost の createOf で引く）', () => {
+	type Board = VBoardNav & { create(app: string, kind: string): void };
+	const board = () => nav.value as unknown as Board;
+	const flush = async () => {
+		for (let i = 0; i < 4; i++) await nextTick();
+	};
+	const stub = () => host.ownerDocument.querySelector('.create-host-stub');
+	const surface = () => host.ownerDocument.querySelector<HTMLElement>('.create-host-stub section[role="dialog"][data-hatagoes-create-menu] > .htk-root.htk-goes-inline');
+	const bridgeOf = (create: (...a: unknown[]) => Promise<void> = async () => {}) => ({ openSettings: vi.fn(), create: vi.fn(create) });
+
+	test('きもち・ごはんは、その種類の板の道筋へ（作成の面は開かない）。ホームの板からなら、その種類の板を開く', async () => {
+		await mount('home');
+		board().create('hatask', 'mood');
+		expect(openRoute).toHaveBeenCalledExactlyOnceWith(PAGE_PATHS.mood);
+		expect(mocks.createHost?.props.open ?? false).toBe(false);
+		app?.unmount();
+		host.remove();
+		openRoute.mockClear();
+		await mount('meal');
+		board().create('hatask', 'meal');
+		await nextTick();
+		expect(openRoute).not.toHaveBeenCalled();
+		expect(pane().props.path).toBe('/hatask?tab=meal');
+		expect(events).toEqual([]);
+	});
+
+	test('料理（cooking）はレシピのタブへ、おはな（garden）はおはなのタブへ（外枠と同じ。板の中で移れば戻れる）', async () => {
+		await mount('meal');
+		board().create('hatask', 'cooking');
+		await nextTick();
+		expect(openRoute).not.toHaveBeenCalled();
+		expect(pane().props.path).toBe('/hatask?tab=recipe');
+		expect(events).toEqual(['moved']);
+		expect(board().canGoBack()).toBe(true);
+		app?.unmount();
+		host.remove();
+		events.length = 0;
+		await mount('flowers');
+		board().create('hatask', 'garden');
+		await nextTick();
+		expect(pane().props.path).toBe('/hatask?tab=garden');
+		expect(events).toEqual([]);
+	});
+
+	test('予定・ToDo は作成の面を開き、Hatask の口の create に kind・中断の合図・作成の面を渡す。閉じる（closeCreate）で中断して閉じる', async () => {
+		await mount('cal', { active: true });
+		const bridge = bridgeOf();
+		pane().emit('register', 'hatask', bridge);
+		const before = escStack.size;
+		board().create('hatask', 'event');
+		await flush();
+		expect(stub()).not.toBeNull();
+		expect(mocks.createHost!.props.mobile).toBe(false);
+		expect(mocks.createHost!.props.look).toBe(true);
+		expect(escStack.size).toBe(before + 1);
+		const [kind, signal, place] = bridge.create.mock.calls[0] as [string, AbortSignal, HTMLElement];
+		expect(kind).toBe('event');
+		expect(signal.aborted).toBe(false);
+		expect(place).toBe(surface());
+		expect(place.dataset.embedded).toBe('true');
+		pane().emit('closeCreate');
+		await flush();
+		expect(stub()).toBeNull();
+		expect(signal.aborted).toBe(true);
+		expect(escStack.size).toBe(before);
+	});
+
+	test('ペインの create（Hatask のホームの ＋ など）も同じ道を通る。口がまだなければ、登録されるまで待つ', async () => {
+		await mount('todo', { active: true });
+		pane().emit('create', 'hatask', 'todo');
+		await flush();
+		const bridge = bridgeOf();
+		pane().emit('register', 'hatask', bridge);
+		await flush();
+		expect(bridge.create).toHaveBeenCalledTimes(1);
+		expect(bridge.create.mock.calls[0][0]).toBe('todo');
+		expect(bridge.create.mock.calls[0][2]).toBe(surface());
+	});
+
+	test('作成の面の見た目は夜。Hatask の見た目（appearance）とモード（mode）を作成の面へ渡す（外枠と同じ）', async () => {
+		await mount('cal', { active: true });
+		pane().emit('register', 'hatask', bridgeOf());
+		pane().emit('appearance', { theme: 'night', cssVars: { '--x': '1' } });
+		pane().emit('mode', 'dark');
+		board().create('hatask', 'event');
+		await flush();
+		const s = surface()!;
+		expect(s.dataset.theme).toBe('night');
+		expect(s.dataset.mode).toBe('dark');
+		expect(s.style.getPropertyValue('--x')).toBe('1');
+		const section = s.parentElement!;
+		expect(section.dataset.look).toBe('true');
+		expect(section.getAttribute('aria-label')).toBe(i18n.ts._hata._hatask._shell.create);
+		expect(section.style.getPropertyValue('--hl-panel')).not.toBe('');
+	});
+
+	test('作成画面を開けなかったら、外枠と同じ知らせ（couldNotOpenEditor）を出して閉じる', async () => {
+		await mount('cal', { active: true });
+		pane().emit('register', 'hatask', bridgeOf(() => Promise.reject(new Error('x'))));
+		board().create('hatask', 'todo');
+		await flush();
+		expect(toast).toHaveBeenCalledExactlyOnceWith(i18n.ts._hata._hatask._shell.couldNotOpenEditor);
+		expect(stub()).toBeNull();
+	});
+
+	test('作成の面の外を押した・Esc の積み重ね（戻る）で閉じる', async () => {
+		await mount('cal', { active: true });
+		const bridge = bridgeOf();
+		pane().emit('register', 'hatask', bridge);
+		board().create('hatask', 'event');
+		await flush();
+		mocks.createHost!.close();
+		await flush();
+		expect(stub()).toBeNull();
+		board().create('hatask', 'event');
+		await flush();
+		expect(stub()).not.toBeNull();
+		expect(escStack.handle()).toBe(true);
+		await flush();
+		expect(stub()).toBeNull();
+	});
+
+	test('板を離れたら（active が false）、作成の面を閉じる', async () => {
+		await mount('cal', { active: true });
+		const bridge = bridgeOf();
+		pane().emit('register', 'hatask', bridge);
+		board().create('hatask', 'event');
+		await flush();
+		state.active = false;
+		await flush();
+		expect(stub()).toBeNull();
+		expect((bridge.create.mock.calls[0][1] as AbortSignal).aborted).toBe(true);
+	});
+
+	test('Hatady の板では、Hatady の口の create に kind だけを渡す（作成の面は開かない。集中のあとの記録と同じ道）', async () => {
+		await mount('hatady', { active: true });
+		const bridge = bridgeOf();
+		pane().emit('register', 'hatady', bridge);
+		board().create('hatady', 'activity');
+		await flush();
+		expect(bridge.create).toHaveBeenCalledTimes(1);
+		expect(bridge.create.mock.calls[0][0]).toBe('activity');
+		expect(bridge.create.mock.calls[0][2]).toBeUndefined();
+		expect(stub()).toBeNull();
+	});
+
+	test('口のないほかのアプリ（ホームの板の Hatady など）は、外枠のように裏でアプリを組めないので、そのアプリの板を開く', async () => {
+		await mount('home', { active: true });
+		board().create('hatady', 'activity');
+		await flush();
+		expect(openRoute).toHaveBeenCalledExactlyOnceWith(PAGE_PATHS.hatady);
+		expect(stub()).toBeNull();
 	});
 });

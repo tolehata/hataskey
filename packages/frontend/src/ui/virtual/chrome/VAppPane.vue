@@ -16,7 +16,11 @@ HatagoesPane に渡す値と知らせの受け方は、本物の HataGoes の外
     goBack は 1 つ前の道筋をペインへ渡す（ペインは syncing のまま自分のルーターを置き換えるので、navigate は出ない）。最初の道筋なら戻れない。
   - アプリの口（register・unregister）と、アプリの設定・よく使う画面を開く処理は外枠と同じ。
     ただし、口がまだないアプリ（ホームの板から開く Hatady・HataFeed の設定）は、外枠のように裏でアプリを組めないので、そのアプリの板を開く
-作成の面（HatagoesCreateHost）は Task 30 が受け持つので、create・closeCreate はまだ受けない。
+  - 作成の口（defineExpose の create。＋ の追加メニューが VPageHost の createOf で引く）と、ペインの create・closeCreate：
+    外枠の create と同じ分け方。きもち・ごはんはそのタブへ、おはな・料理はおはな・レシピのタブへ（別の種類の板の住所ならその板を開く）、
+    ほかはアプリの口の create へ。Hatask は作成の面（VBoardCreate。外枠と同じ HatagoesCreateHost）を開き、そこへ入力欄を描いてもらう。
+    口がまだないなら登録を待ち（外枠の ensureBridge と同じ 20 秒）、口のないほかのアプリは、外枠のように裏でアプリを組めないので、そのアプリの板を開く。
+    作成の面は Esc の積み重ね（esc.ts）に入り（ブラウザの戻るで閉じる）、板を離れたら（active が false）閉じる。
 -->
 
 <template>
@@ -50,12 +54,18 @@ HatagoesPane に渡す値と知らせの受け方は、本物の HataGoes の外
 	@leave="goOut"
 	@openLauncherScreen="openLauncherScreen"
 	@openAllApps="goOut(shellAddress('apps'))"
+	@create="create"
+	@closeCreate="closeCreate"
+	@mode="mode = $event"
 />
+<VBoardCreate v-if="target.app === 'hatask'" ref="createBox" :open="createOpen" :mode="mode" :appearance="appearance" @close="closeCreate"/>
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, ref, shallowRef } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { V_ACTIONS } from '../inject.js';
+import { escStack } from '../esc.js';
+import VBoardCreate from './VBoardCreate.vue';
 import { PAGE_PATHS, appAddress, leaveAddress, pageKindOf, shellAddress } from '../pages.js';
 import type { PaneTarget } from '../pages.js';
 import type { HatagoesApp, HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
@@ -161,8 +171,12 @@ function onNavigate(path: string, replace = false) {
 // アプリの口（外枠の registerBridge・unregisterBridge と同じ。別の口を外す知らせでは、今の口を外さない）
 const bridges = new Map<HatagoesApp, HataGoesBridge>();
 
+/** 口の登録を待っている作成（外枠の waiting） */
+const waiting = new Map<HatagoesApp, Array<() => void>>();
+
 function registerBridge(app: HatagoesApp, bridge: HataGoesBridge) {
 	bridges.set(app, bridge);
+	for (const done of waiting.get(app) ?? []) done();
 }
 
 function unregisterBridge(app: HatagoesApp, bridge: HataGoesBridge) {
@@ -189,7 +203,104 @@ async function openAppSettings(app: HatagoesApp, section?: string): Promise<bool
 	}
 }
 
+// ── 作成（外枠の create・closeCreate・ensureBridge と同じ分け方） ──
+/** 口の登録を待つ長さ（外枠の ensureBridge と同じ） */
+const BRIDGE_WAIT_MS = 20000;
+/** Esc の積み重ねの名前（板ごとに別） */
+const createEscId = `board-create-${useId()}`;
+const createOpen = ref(false);
+/** Hatask のペインのモード（外枠の appModes.hatask） */
+const mode = ref<string | undefined>(undefined);
+const createBox = useTemplateRef<InstanceType<typeof VBoardCreate>>('createBox');
+let createController: AbortController | null = null;
+
+/** 口が登録されるまで待つ（外枠の ensureBridge。裏でアプリを組むところは除く） */
+async function waitBridge(app: HatagoesApp, signal: AbortSignal): Promise<HataGoesBridge> {
+	if (!bridges.has(app)) await new Promise<void>((resolve, reject) => {
+		const cleanup = () => {
+			window.clearTimeout(timeout);
+			signal.removeEventListener('abort', abort);
+			waiting.set(app, (waiting.get(app) ?? []).filter(item => item !== done));
+		};
+		const timeout = window.setTimeout(() => { cleanup(); reject(new Error('load')); }, BRIDGE_WAIT_MS);
+		const done = () => { cleanup(); resolve(); };
+		const abort = () => { cleanup(); reject(signal.reason ?? new Error('cancelled')); };
+		waiting.set(app, [...(waiting.get(app) ?? []), done]);
+		signal.addEventListener('abort', abort, { once: true });
+	});
+	signal.throwIfAborted();
+	const bridge = bridges.get(app);
+	if (!bridge) throw new Error('load');
+	return bridge;
+}
+
+/** 外枠の navigate(hatagoesUrl(path)) の代わり。別の種類の板の住所ならその板を開き、そうでなければ板の中で移る（戻れる） */
+function showPath(path: string) {
+	const kind = pageKindOf(appAddress(path));
+	if (kind != null && kind !== ownKind.value) {
+		goOut(appAddress(path));
+		return;
+	}
+	if (panePath.value === path) return;
+	backTrail.push(movedPath.value);
+	movedPath.value = path;
+	emit('moved');
+}
+
+/** 作成を開く（外枠の create(app, kind)。PC の外枠と同じく、ごはんもタブへ） */
+async function create(app: HatagoesApp, kind: string) {
+	if (app === 'hatask' && (kind === 'mood' || kind === 'meal')) {
+		closeCreate();
+		showPath(`/hatask?tab=${kind}`);
+		return;
+	}
+	if (app === 'hatask' && (kind === 'garden' || kind === 'recipe' || kind === 'cooking')) {
+		closeCreate();
+		showPath(`/hatask?tab=${kind === 'garden' ? 'garden' : 'recipe'}`);
+		return;
+	}
+	if (app !== props.target.app && !bridges.has(app)) {
+		closeCreate();
+		goOut(appAddress(`/${app}`));
+		return;
+	}
+	createController?.abort();
+	const controller = new AbortController();
+	createController = controller;
+	if (app === 'hatask' && !createOpen.value) {
+		createOpen.value = true;
+		escStack.open(createEscId, closeCreate);
+	}
+	try {
+		if (app === 'hatask') await nextTick();
+		const bridge = await waitBridge(app, controller.signal);
+		controller.signal.throwIfAborted();
+		await bridge.create(kind, controller.signal, app === 'hatask' ? createBox.value?.surface() : undefined);
+	} catch {
+		if (controller.signal.aborted) return;
+		say(i18n.ts._hata._hatask._shell.couldNotOpenEditor);
+		if (createController === controller) closeCreate();
+	}
+}
+
+/** 作成を閉じる（外枠の closeCreate） */
+function closeCreate() {
+	createController?.abort();
+	createController = null;
+	if (!createOpen.value) return;
+	createOpen.value = false;
+	escStack.close(createEscId);
+}
+
+// 板を離れたら閉じる（隠れた板に作成の面を残さない）
+watch(() => props.active, on => { if (!on) closeCreate(); });
+onBeforeUnmount(closeCreate);
+
 defineExpose({
+	/** 作成を開く（＋ の追加メニュー。外枠の create と同じ値） */
+	create(app: HatagoesApp, kind: string): void {
+		void create(app, kind);
+	},
 	/** 最初の道筋から動いているか */
 	canGoBack: (): boolean => backTrail.length > 0,
 	/** 1 つ前の道筋へ戻る（積まない） */

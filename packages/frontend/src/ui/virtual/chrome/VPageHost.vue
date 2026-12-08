@@ -18,6 +18,7 @@ virtual.vue が page-ring.js の setEntry・world.setRing・端末の保存（pa
 臨時のページの中で道筋が移ったら route を出す。ここで板の uid を付けて外へ出し、virtual.vue が住所の決まり（data/route-flow.ts）へ渡す。
 ブラウザの戻る（use-v-history.ts）のために、臨時のページとアプリの板の「戻れるか」「戻る」の口（defineExpose）を uid ごとに控えて navOf で出し、
 板の中で 1 つ進んだ知らせ（moved）を uid を付けて外へ出す。タイムライン・お気に入りは口を持たない（戻れない）。
+＋ の追加メニュー（data/add-flow.ts）のために、アプリの板の作成の口（VGlassPage の create）も uid ごとに控えて createOf で出す。
 板そのものの CSS（モック index.html 468〜496 行）もここに置く（板と、臨時のページの右上の × は景色が作るので、素の class 名に当てる）。
 -->
 
@@ -48,6 +49,7 @@ import VTempPage from './VTempPage.vue';
 import type { Component } from 'vue';
 import type { VFloor, VRingEntry } from '../world-types.js';
 import type { VBoardNav } from '../use-v-history.js';
+import type { VBoardCreate } from '../data/add-flow.js';
 
 /** 中身に渡す、板の様子 */
 type PageState = { floor: VFloor; portrait: boolean; active: boolean };
@@ -161,16 +163,24 @@ const drawn = computed(() => props.ring.flatMap(entry => {
 /** 板の「戻れるか」「戻る」の口（uid → 口）。描いている臨時のページとアプリの板だけ */
 const navs = new Map<string, VBoardNav>();
 
+/** 板の作成の口（uid → 口）。描いているアプリの板だけ（＋ の追加メニューが、着いた板で本物の作成を開く） */
+const creates = new Map<string, VBoardCreate>();
+
 /** 板の部品の ref（関数の :ref）。口を持つ部品なら控え、外れたら（null）忘れる */
 function keepNav(uid: string, el: unknown) {
-	const nav = el as Partial<VBoardNav> | null;
+	const nav = el as (Partial<VBoardNav> & { create?: unknown }) | null;
 	if (nav != null && typeof nav.canGoBack === 'function' && typeof nav.goBack === 'function') navs.set(uid, nav as VBoardNav);
 	else navs.delete(uid);
+	const create = nav?.create;
+	if (typeof create === 'function') creates.set(uid, (app, kind) => create(app, kind));
+	else creates.delete(uid);
 }
 
 defineExpose({
 	/** その板の口（口のない板・描いていない板は null） */
 	navOf: (uid: string): VBoardNav | null => navs.get(uid) ?? null,
+	/** その板の作成の口（アプリの板でない・描いていない板は null） */
+	createOf: (uid: string): VBoardCreate | null => creates.get(uid) ?? null,
 });
 
 /** 中の画面が閉じた：その階の先頭のページ（焚き火・書斎）へ回る */

@@ -12,6 +12,7 @@ HatagoesPane に渡す値と知らせの受け方（外枠の受け持ち・板�
 Hatady・HataFeed の板だけ、上の端に外枠の置き場の帯（VAppBand）を置き、帯と中身を合わせて板の大きさにする。
 ホームの板だけが、本物のホームの並び（homeV4）を読んで渡し、並べ替えを本物の保存へ渡す。
 戻るの口（canGoBack・goBack。use-v-history.ts の VBoardNav）と、中で進んだ知らせ（moved）は VAppPane のものを渡す。通知の板は戻れない。
+作成の口（create。＋ の追加メニューが VPageHost の createOf で引く）も VAppPane のものを渡す。
 -->
 
 <template>
@@ -45,6 +46,7 @@ import VDarkGlass from './VDarkGlass.vue';
 import VAppBand from './VAppBand.vue';
 import VAppPane from './VAppPane.vue';
 import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import type { HatagoesApp } from '@/utility/hatagoes-catalog.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { provideMetadataReceiver } from '@/page.js';
@@ -92,6 +94,10 @@ defineExpose({
 	/** 板の中で 1 つ前の道筋へ戻る */
 	goBack(): void {
 		appPane.value?.goBack();
+	},
+	/** 作成を開く（＋ の追加メニュー。外枠の create と同じ値。ペインのない通知の板では何もしない） */
+	create(app: HatagoesApp, kind: string): void {
+		appPane.value?.create(app, kind);
 	},
 });
 

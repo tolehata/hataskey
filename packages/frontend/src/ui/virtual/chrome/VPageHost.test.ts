@@ -17,7 +17,7 @@ import VPageHost from './VPageHost.vue';
 import type { App } from 'vue';
 import type { VFloor, VRingEntry, VWorld, VWorldEvents } from '../world-types.js';
 
-type PageRecord = { props: Record<string, unknown>; attrs: Record<string, unknown>; el: () => HTMLElement; emit: (ev: string, arg?: unknown) => void; unmounted: boolean; backs?: number };
+type PageRecord = { props: Record<string, unknown>; attrs: Record<string, unknown>; el: () => HTMLElement; emit: (ev: string, arg?: unknown) => void; unmounted: boolean; backs?: number; creates?: string[][] };
 
 const mocks = vi.hoisted(() => ({ pages: [] as PageRecord[] }));
 
@@ -30,10 +30,10 @@ vi.mock('./VGlassPage.vue', async () => {
 		emits: ['exit', 'moved'],
 		setup(props, { emit, attrs, expose }) {
 			const inst = getCurrentInstance()!;
-			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: ev => (emit as (name: string) => void)(ev), unmounted: false, backs: 0 };
+			const rec: PageRecord = { props, attrs, el: () => inst.proxy!.$el as HTMLElement, emit: ev => (emit as (name: string) => void)(ev), unmounted: false, backs: 0, creates: [] };
 			mocks.pages.push(rec);
-			// 戻るの口（本物は VAppPane の中で移った道筋の履歴で答える）
-			expose({ canGoBack: () => true, goBack: () => { rec.backs = (rec.backs ?? 0) + 1; } });
+			// 戻るの口（本物は VAppPane の中で移った道筋の履歴で答える）と、作成の口（本物は VAppPane の create）
+			expose({ canGoBack: () => true, goBack: () => { rec.backs = (rec.backs ?? 0) + 1; }, create: (app: string, kind: string) => { rec.creates!.push([app, kind]); } });
 			onBeforeUnmount(() => { rec.unmounted = true; });
 			return () => el('div', { class: 'glass-page-stub', 'data-uid': props.uid });
 		},
@@ -277,6 +277,21 @@ describe('VPageHost：板の戻るの口と、板の中で進んだ知らせ（T
 		await nextTick();
 		expect(pageHost.value?.navOf('cal')).toBeNull();
 		expect(pageHost.value?.navOf('tmp-1')).not.toBeNull();
+	});
+
+	test('アプリの板の作成の口を uid で引ける（createOf。＋ の追加メニューが使う）。口のない臨時のページ・タイムライン・まだ描いていない板・輪から外れた板は null', async () => {
+		mount();
+		await near('tmp-1');
+		await near('cal');
+		await near('tl-1');
+		pageHost.value?.createOf('cal')?.('hatask', 'event');
+		expect(pageOf('cal')?.creates).toEqual([['hatask', 'event']]);
+		expect(pageHost.value?.createOf('tmp-1')).toBeNull();
+		expect(pageHost.value?.createOf('tl-1')).toBeNull();
+		expect(pageHost.value?.createOf('hatady')).toBeNull();
+		state.ring = RING.filter(x => x.uid !== 'cal');
+		await nextTick();
+		expect(pageHost.value?.createOf('cal')).toBeNull();
 	});
 
 	test('板の中で進んだ（moved）ら、その板の uid を付けて外へ出す', async () => {
