@@ -4,7 +4,8 @@
  */
 
 // UI V の部品の土台（glass/v-base.scss）。モック index.html 39〜44 行の * { box-sizing: border-box; } と、字の大きさの基準（ブラウザの既定の 16px）・
-// 行の高さ normal を、UI V の根の中の部品にだけ当てる。本物の部品の入れ物（.v-real）から内側は、アプリの決まり（style.scss の html の 14px・1.35）のまま。
+// 行の高さ normal、Tabler の絵の形（webfont 3.35.0 の CSS のまま：幅 auto・vertical-align: baseline・1em）を、UI V の根の中の部品にだけ当てる。
+// 本物の部品の入れ物（.v-real）から内側は、アプリの決まり（style.scss の html の 14px・1.35 と .ti の 1.28em）のまま。
 // happy-dom は CSS で箱を組まないので、規則そのもの（値・詳細度）と、どの要素に当たるか（selectorMatches）を確かめる。
 
 import { readFileSync } from 'node:fs';
@@ -217,4 +218,20 @@ describe('UI V の部品の土台（v-base.scss）', () => {
 		for (const id of ['root', 'mine', 'real2', 'outside']) expect(selectorMatches(byId(id), rule.selector), id).toBe(false);
 	});
 
+	test('絵（.ti）の戻しは UI V の部品の絵にだけ当たり、style.scss の .ti・.ti::before に勝ち、部品の .x .ti には負ける', () => {
+		const icon = ruleWith('vertical-align', 'baseline');
+		expect(icon.decls.width).toBe('auto');
+		const before = ruleWith('font-size', '100%');
+		expect(before.selector).toBe(`${icon.selector}::before`);
+		// style.scss の .ti は (0,1,0)、.ti::before は (0,1,1)。部品の .cap-text .ti などは (0,2,0)
+		const s = specificity(icon.selector);
+		expect(cmp(s, [0, 1, 0])).toBeGreaterThan(0);
+		expect(cmp(s, [0, 2, 0])).toBeLessThan(0);
+		const sb = specificity(before.selector);
+		expect(cmp(sb, [0, 1, 1])).toBeGreaterThan(0);
+		expect(cmp(sb, [0, 2, 1])).toBeLessThan(0);
+		const byId = build();
+		expect(selectorMatches(byId('mineIcon'), icon.selector)).toBe(true);
+		for (const id of ['realIcon', 'outsideIcon', 'mine']) expect(selectorMatches(byId(id), icon.selector), id).toBe(false);
+	});
 });
