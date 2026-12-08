@@ -54,6 +54,15 @@ describe('扉の段取りのキー（S3）', () => {
 		expect(drop).toBeGreaterThan(catchAt);
 		expect(drop).toBeLessThan(emit);
 	});
+
+	test('装置を失ったと知らせるときも外す（扉の間に失っても、Tab などのキーを止めたままにしない。台帳 808 行）', () => {
+		const m = /notify: lost => \{([\s\S]*?)\n\t\t\t\},/.exec(src);
+		expect(m).not.toBeNull();
+		const body = m![1];
+		expect(body).toMatch(/dropDoorKeys\?\.\(\)/);
+		// 外してから Vue に知らせる（知らせを受けた窓のキーが、扉の受け手に止められないように）
+		expect(body.indexOf('dropDoorKeys?.()')).toBeLessThan(body.indexOf("events.emit('deviceLost'"));
+	});
 });
 
 describe('画面の端のゴム引き（S4）', () => {

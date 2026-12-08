@@ -381,6 +381,7 @@ export function createWorld() {
 				deviceLostFlag = true;
 				setRunning(false);
 				muteSound?.();
+				dropDoorKeys?.(); // 台帳 808 行の直し：扉の間に装置を失っても、扉のキーの受け手（Tab などを止める）を残さない
 				events.emit('deviceLost', lost);
 			},
 		});
