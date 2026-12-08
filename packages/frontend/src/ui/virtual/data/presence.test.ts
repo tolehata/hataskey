@@ -148,6 +148,7 @@ beforeEach(() => {
 afterEach(() => {
 	for (const p of made.splice(0)) p.dispose();
 	vi.useRealTimers();
+	vi.restoreAllMocks();
 });
 
 describe('initialHidden', () => {
@@ -415,6 +416,51 @@ describe('usePresence', () => {
 		expect(p.wave()).toBe(false);
 		expect(stream.sent('join', mark)).toHaveLength(2);
 		expect(stream.sent('wave')).toHaveLength(0);
+	});
+
+	test('a hidden screen sends join once when the tab becomes visible again; a visible one takes its seat back the same way (A-I2)', async () => {
+		let state: DocumentVisibilityState = 'visible';
+		vi.spyOn(window.document, 'visibilityState', 'get').mockImplementation(() => state);
+		const show = (next: DocumentVisibilityState) => {
+			state = next;
+			window.document.dispatchEvent(new Event('visibilitychange'));
+		};
+		const { stream, p, ch, hidden } = setup({ hidden: true });
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a')] });
+		const mark = stream.wire.length;
+		show('hidden');
+		await vi.advanceTimersByTimeAsync(120000);
+		expect(stream.sent('join', mark)).toHaveLength(0);
+		// 姿を見せない画面は、席がなくても居場所が消えているかもしれないので、表に戻ったら 1 回送る
+		show('visible');
+		expect(stream.sent('join', mark).map(w => w.body)).toEqual([{ floor: 1, hidden: true }]);
+		// 返事を待つ 5 秒の内は重ねない
+		show('hidden');
+		show('visible');
+		expect(stream.sent('join', mark)).toHaveLength(1);
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a')] });
+
+		// 見える設定で座っている画面は送らない。席を外されていれば（reclaim と同じく）送る
+		hidden.value = false;
+		await settle();
+		ch.emit('room', { roomId: 'r', floor: 1, members: [user('a'), user('me')] });
+		const mark2 = stream.wire.length;
+		await vi.advanceTimersByTimeAsync(5000);
+		show('hidden');
+		show('visible');
+		expect(stream.sent('join', mark2)).toHaveLength(0);
+		ch.emit('left', { userId: 'me' });
+		show('hidden');
+		show('visible');
+		expect(stream.sent('join', mark2).map(w => w.body)).toEqual([{ floor: 1, hidden: false }]);
+
+		// 外したあとは聞かない
+		p.dispose();
+		const mark3 = stream.wire.length;
+		await vi.advanceTimersByTimeAsync(5000);
+		show('hidden');
+		show('visible');
+		expect(stream.wire.slice(mark3)).toEqual([]);
 	});
 
 	test('dispose closes the channel, stops listening to the stream and sends nothing more', async () => {

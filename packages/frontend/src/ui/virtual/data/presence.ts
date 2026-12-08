@@ -11,6 +11,8 @@
 //   （room の人に自分がいれば座っている・自分の left で見るだけ・自分の joined で座っている。姿を見せない画面は座らない）。
 // - 同じ人の画面が複数あると、最後に join した画面が勝ち、前の画面は見るだけになる（設計 6.7.3）。
 //   見るだけの画面で操作があったら reclaim() で join を送り直し、またその画面が勝つ。
+// - タブが表に戻ったら（visibilitychange）、姿を見せない画面も join を 1 回送る（裏の間に掃除で居場所が外れていても戻る）。
+//   見える画面は reclaim と同じ（座っていなければ送る）。返事を待つ 5 秒の内は重ねない。
 // - ストリームが切れてつながり直したら、join を 1 回だけ送り直す。cherrypick-js の Stream は、開いたとき
 //   _connected_ を出してからチャンネルの connect を送り直すので、join はその後（マイクロタスク）で送る。
 //   切れている間に送ったものは、開いたときにチャンネルの connect より先に流れて捨てられるので、切れている間は何も送らない。
@@ -164,6 +166,19 @@ export function usePresence(o: {
 	o.stream.on('_disconnected_', onDisconnected);
 	o.stream.on('_connected_', onConnected);
 
+	/** タブが表に戻った。姿を見せない画面は居場所が外れていても気づけないので 1 回送る。見える画面は座っていなければ送る */
+	function onVisibilityChange() {
+		if (window.document.visibilityState !== 'visible') return;
+		if (!o.hidden.value) {
+			reclaim();
+			return;
+		}
+		if (disposed || !live) return;
+		if (joinSentAt != null && Date.now() - joinSentAt < JOIN_ANSWER_WAIT_MS) return;
+		sendJoin();
+	}
+	window.document.addEventListener('visibilitychange', onVisibilityChange);
+
 	const pingTimer = window.setInterval(() => {
 		if (!disposed && live) conn.send('ping', null);
 	}, PING_INTERVAL_MS);
@@ -191,6 +206,7 @@ export function usePresence(o: {
 			window.clearInterval(pingTimer);
 			o.stream.off('_disconnected_', onDisconnected);
 			o.stream.off('_connected_', onConnected);
+			window.document.removeEventListener('visibilitychange', onVisibilityChange);
 			stopWatch();
 			conn.dispose();
 			waves.clear();
