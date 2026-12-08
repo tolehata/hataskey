@@ -382,7 +382,7 @@ test('blocking someone in another room does nothing', async () => {
 	expect((await f.service.getPlace('a'))?.roomId).toBe(a.roomId);
 });
 
-test('blocking does nothing when either side only watches or is on another floor', async () => {
+test('blocking moves a hidden watcher out of the room, but does nothing across floors', async () => {
 	const f = fixture();
 	f.upper.add('u');
 	const a = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
@@ -393,9 +393,80 @@ test('blocking does nothing when either side only watches or is on another floor
 		f.internal('blockingCreated', { blockerId, blockeeId });
 	}
 	await flush();
-	expect(f.published.length).toBe(before);
+	// 見ている h の画面だけが別の集まりへ移る（席は動かないので、入退室の知らせはだれにも出ない）
+	expect(f.published.slice(before)).toEqual([{ channel: 'hataUiVUser:h', type: 'reseated', body: { userId: 'h', connId: 'h1' } }]);
 	expect((await f.service.getPlace('a'))?.roomId).toBe(a.roomId);
-	expect((await f.service.getPlace('h'))?.roomId).toBe(a.roomId);
+	const h = await f.service.getPlace('h');
+	expect(h).toMatchObject({ floor: 1, hidden: true });
+	expect(h?.roomId).not.toBe(a.roomId);
+	expect((await f.service.getPlace('u'))?.floor).toBe(2);
+});
+
+test('someone watching without a seat keeps out anyone in a block relation with them (A-I1)', async () => {
+	const f = fixture();
+	f.upper.add('w');
+	const r = await f.service.join(user('c'), 'c1', { floor: 1, hidden: false });
+	await f.service.join(user('a'), 'a1', { floor: 1, hidden: true }); // a は姿を見せずに R を見ている
+	f.blocks.push(['b', 'a']); // b が a をブロックしている
+	f.blocks.push(['a', 'd']); // a が d をブロックしている（姿を見せずに見ている人がした側）
+	const b = await f.service.join(user('b'), 'b1', { floor: 1, hidden: false });
+	const d = await f.service.join(user('d'), 'd1', { floor: 1, hidden: false });
+	expect(b.roomId).not.toBe(r.roomId);
+	expect(d.roomId).not.toBe(r.roomId);
+	// 姿を見せずに見る人どうしも同じ。ブロックの関係のある人が見ている集まりは選ばない
+	f.blocks.push(['g', 'a']);
+	const g = await f.service.join(user('g'), 'g1', { floor: 1, hidden: true });
+	expect(g.roomId).not.toBe(r.roomId);
+	// 見るだけの画面（別の画面が 2F で勝っている）も、見ている人として数える
+	const wLow = await f.service.join(user('w'), 'w1', { floor: 1, hidden: false });
+	expect(wLow.roomId).toBe(r.roomId);
+	await f.service.join(user('w'), 'w2', { floor: 2, hidden: false });
+	f.blocks.push(['x', 'w']);
+	const x = await f.service.join(user('x'), 'x1', { floor: 1, hidden: false });
+	expect(x.roomId).not.toBe(r.roomId);
+	// 関係のない人は入れる。見ている人は定員に数えない
+	const e = await f.service.join(user('e'), 'e1', { floor: 1, hidden: false });
+	expect(e.roomId).toBe(r.roomId);
+	expect(ids(e.members)).toEqual(['c', 'e']);
+});
+
+test.each([
+	['the blocked person watches', 'b', 'a'],
+	['the blocker watches', 'a', 'b'],
+])('blocking between a hidden watcher and someone seated moves the watcher\'s screen, silently (%s)', async (_label, blockerId, blockeeId) => {
+	const f = fixture();
+	const r = await f.service.join(user('b'), 'b1', { floor: 1, hidden: false });
+	await f.service.join(user('a'), 'a1', { floor: 1, hidden: true }); // a は姿を見せずに R を見ている
+	const before = f.published.length;
+	f.blocks.push([blockerId, blockeeId]);
+	f.internal('blockingCreated', { blockerId, blockeeId });
+	await flush();
+	const place = await f.service.getPlace('a');
+	expect(place).toMatchObject({ floor: 1, hidden: true });
+	expect(place?.roomId).not.toBe(r.roomId);
+	// 動かした画面に reseated だけ。b の集まりには何も出ない（ブロックに気づかせない）
+	expect(f.published.slice(before)).toEqual([{ channel: 'hataUiVUser:a', type: 'reseated', body: { userId: 'a', connId: 'a1' } }]);
+	expect(await f.service.getPlace('b')).toEqual({ floor: 1, roomId: r.roomId, hidden: false });
+});
+
+test('an older watch-only screen in the blockee\'s room is moved too, without taking over the place', async () => {
+	const store = new MemoryPresenceStore();
+	const f = presenceFixture(store);
+	f.upper.add('a');
+	const low = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	const up = await f.service.join(user('a'), 'a2', { floor: 2, hidden: false }); // a2 が勝ち、a1 は 1F の R を見るだけ
+	const b = await f.service.join(user('b'), 'b1', { floor: 1, hidden: false });
+	expect(b.roomId).toBe(low.roomId);
+	const before = f.published.length;
+	f.blocks.push(['b', 'a']);
+	f.internal('blockingCreated', { blockerId: 'b', blockeeId: 'a' });
+	await flush();
+	expect(f.published.slice(before)).toEqual([{ channel: 'hataUiVUser:a', type: 'reseated', body: { userId: 'a', connId: 'a1' } }]);
+	const a1 = (await store.listSessions('a')).find(s => s.connId === 'a1');
+	expect(a1?.roomId).not.toBe(low.roomId);
+	expect((await store.getRoom(low.roomId))?.viewers).toEqual(['b:b1']);
+	// 居場所（2F）は変わらない
+	expect(await f.service.getPlace('a')).toEqual({ floor: 2, roomId: up.roomId, hidden: false });
 });
 
 test('the new room never holds someone else in a block relation, and blockingDeleted does nothing', async () => {
@@ -429,10 +500,62 @@ test('older screens of the blocker follow to the new room, so closing the newest
 	await flush();
 	const moved = (await f.service.getPlace('a'))?.roomId;
 	expect(moved).not.toBe(first.roomId);
-	expect(f.of('reseated')).toEqual([{ channel: 'hataUiVUser:a', type: 'reseated', body: { userId: 'a', connId: 'a2' } }]);
+	// 動かした画面には、どれにも reseated を送る（古い画面も新しい集まりを見直す）
+	expect(f.of('reseated').map(p => p.body.connId).sort()).toEqual(['a1', 'a2']);
 
 	f.blocks.length = 0; // 別のプロセスのキャッシュが古い場合を真似る
 	await f.service.leave('a', 'a2');
 	expect(await f.service.getPlace('a')).toEqual({ floor: 1, roomId: moved, hidden: false });
 	expect((await f.service.listUiVPlaces()).get('b')?.roomId).toBe(first.roomId);
+});
+
+test('ping tells whether the screen is still there (A-I2)', async () => {
+	const f = fixture();
+	await f.service.join(user('a'), 'a1', { floor: 1, hidden: true });
+	expect(await f.service.ping('a', 'a1')).toBe(true);
+	await f.service.sweep(T0 + 60_000);
+	expect(await f.service.ping('a', 'a1')).toBe(false);
+	expect(await f.service.ping('nobody', 'x')).toBe(false);
+});
+
+test('a resumed screen comes back without taking the place from a newer screen (A-I2)', async () => {
+	const store = new MemoryPresenceStore();
+	const f = presenceFixture(store);
+	const first = await f.service.join(user('a'), 'a1', { floor: 1, hidden: true });
+	await f.service.join(user('a'), 'a2', { floor: 1, hidden: false }); // a2 が勝つ（座る）
+	vi.setSystemTime(T0 + 30_000);
+	await f.service.ping('a', 'a2');
+	await f.service.sweep(T0 + 60_000); // a1 だけ外れる
+	expect((await store.listSessions('a')).map(s => s.connId)).toEqual(['a2']);
+	const back = await f.service.resume(user('a'), 'a1', { floor: 1, hidden: true });
+	expect(back?.roomId).toBe(first.roomId);
+	expect((await store.listSessions('a')).map(s => s.connId).sort()).toEqual(['a1', 'a2']);
+	// 勝っているのは a2 のまま（姿を見せる設定で座っている）。入り直しで隠れた人にならない
+	expect(await f.service.getPlace('a')).toEqual({ floor: 1, roomId: first.roomId, hidden: false });
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set());
+	// 画面が 1 つだけなら、戻った画面がその人の居場所を決める（姿を見せない人は、また一覧から外れる）
+	await f.service.join(user('h'), 'h1', { floor: 1, hidden: true });
+	await f.service.sweep(T0 + 90_000);
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set());
+	await f.service.resume(user('h'), 'h1', { floor: 1, hidden: true });
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['h']));
+});
+
+test('the ninth screen of the same person drops the oldest one (A-I3)', async () => {
+	const store = new MemoryPresenceStore();
+	const f = presenceFixture(store);
+	const first = await f.service.join(user('a'), 'a1', { floor: 1, hidden: false });
+	for (let i = 2; i <= 8; i++) await f.service.join(user('a'), `a${i}`, { floor: 1, hidden: false });
+	expect(await store.listSessions('a')).toHaveLength(8);
+	await f.service.join(user('a'), 'a9', { floor: 1, hidden: false });
+	const rest = ['a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'];
+	expect((await store.listSessions('a')).map(s => s.connId)).toEqual(rest);
+	expect((await store.getRoom(first.roomId))?.viewers).not.toContain('a:a1');
+	expect(await f.service.ping('a', 'a1')).toBe(false);
+	// 席はそのまま（勝っている画面の集まり）。外した画面のために入退室の知らせは出ない
+	expect(await f.service.getPlace('a')).toEqual({ floor: 1, roomId: first.roomId, hidden: false });
+	expect(f.of('left')).toEqual([]);
+	// 外した画面の入り直しは、満ちている間は戻らない（ほかの画面を押し出し合わない）
+	expect(await f.service.resume(user('a'), 'a1', { floor: 1, hidden: false })).toBeNull();
+	expect((await store.listSessions('a')).map(s => s.connId)).toEqual(rest);
 });

@@ -29,9 +29,11 @@ function setup(joinDelayMs = 0) {
 			if (joinDelayMs > 0) await new Promise(r => setTimeout(r, joinDelayMs));
 			return { roomId: 'room1', floor: req.floor, members: [], revoked: false };
 		}),
+		// ブロックで移されたときの入り直し（居場所を決める画面を奪わない join）
+		resume: vi.fn(async (_user: unknown, _connId: string, req: Req) => ({ roomId: 'room2', floor: req.floor, members: [], revoked: false })),
 		leave: vi.fn(async () => {}),
 		wave: vi.fn(async () => {}),
-		ping: vi.fn(async () => {}),
+		ping: vi.fn(async () => true),
 		revokeUpper: vi.fn(async () => {}),
 	};
 	const roleService = { getUserPolicies: vi.fn(async () => ({ canUseHatabonfireUpperFloor: true })) };
@@ -150,15 +152,16 @@ test('dispose のあとは行わない（待っていた join も、その返事
 	expect(service.leave).toHaveBeenCalledTimes(1);
 });
 
-test('別の集まりへ移された join し直し（reseated）は、間引きで落ちない', async () => {
+test('別の集まりへ移された入り直し（reseated → resume）は、間引きで落ちない', async () => {
 	const { service, connect } = setup();
 	const a = await connect();
 	await a.channel.onMessage('join', { floor: 1, hidden: false });
-	// 直後（間隔の内）に移された
+	// 直後（間隔の内）に移された。入り直しは resume（見るだけの画面が居場所を奪わない。A-I1）
 	a.subscriber.emit('hataUiVUser:a', { type: 'reseated', body: { userId: 'a', connId: 'conn1' } });
 	await tick(0);
-	expect(service.join).toHaveBeenCalledTimes(2);
-	expect(service.join.mock.calls[1][2]).toEqual({ floor: 1, hidden: false });
+	expect(service.join).toHaveBeenCalledTimes(1);
+	expect(service.resume).toHaveBeenCalledTimes(1);
+	expect(service.resume.mock.calls[0][2]).toEqual({ floor: 1, hidden: false });
 });
 
 test('wave と ping は、列で待っているものが 1 本あれば束ねる', async () => {

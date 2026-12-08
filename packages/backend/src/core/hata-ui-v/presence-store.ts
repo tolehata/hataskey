@@ -44,8 +44,11 @@ export interface PresenceStore {
 	/** lastPing が before 以下の画面。 */
 	staleSessions(before: number): Promise<{ userId: string; connId: string }[]>;
 	commit(change: PresenceChange): Promise<void>;
-	/** ping。まだある画面の lastPing だけを進める（外された画面は生き返らせない）。 */
-	touch(userId: string, connId: string, now: number): Promise<void>;
+	/**
+	 * ping。まだある画面の lastPing だけを進める（外された画面は生き返らせない）。
+	 * その画面がまだあれば true、外された・知らない画面なら false（呼び手が入り直すかを決める）。
+	 */
+	touch(userId: string, connId: string, now: number): Promise<boolean>;
 	/** 手を振る間隔。前に振ってから intervalMs 経っていれば記録して true。 */
 	tryWave(userId: string, now: number, intervalMs: number): Promise<boolean>;
 }
@@ -126,10 +129,12 @@ export class MemoryPresenceStore implements PresenceStore {
 		}
 	}
 
-	public async touch(userId: string, connId: string, now: number): Promise<void> {
+	public async touch(userId: string, connId: string, now: number): Promise<boolean> {
 		const key = sessionKey(userId, connId);
 		const at = this.pings.get(key);
-		if (at != null && now > at) this.pings.set(key, now);
+		if (at == null) return false;
+		if (now > at) this.pings.set(key, now);
+		return true;
 	}
 
 	public async tryWave(userId: string, now: number, intervalMs: number): Promise<boolean> {
@@ -152,8 +157,11 @@ return 1
 `;
 
 const LOCK_TTL_MS = 10_000;
-const LOCK_RETRY_MS = 10;
-const LOCK_ATTEMPTS = 1_000;
+// 取れない間は、間を 10 ms から倍にしながら 200 ms まで延ばして叩く（混んだときに Redis を叩き続けない）
+const LOCK_RETRY_MIN_MS = 10;
+const LOCK_RETRY_MAX_MS = 200;
+// 待った合計がこれを超えたらあきらめる（今までの 10 ms × 1000 回と同じ長さ）
+const LOCK_WAIT_LIMIT_MS = 10_000;
 
 /**
  * Redis の鍵（prefix は既定で hataUiV）:
@@ -178,10 +186,13 @@ export class RedisPresenceStore implements PresenceStore {
 	public async withLock<T>(fn: () => Promise<T>): Promise<T> {
 		const lock = this.key('lock');
 		const token = randomUUID();
-		for (let attempt = 0; ; attempt++) {
+		let waited = 0;
+		for (let delay = LOCK_RETRY_MIN_MS; ; delay = Math.min(delay * 2, LOCK_RETRY_MAX_MS)) {
 			if (await this.redis.set(lock, token, 'PX', LOCK_TTL_MS, 'NX') === 'OK') break;
-			if (attempt >= LOCK_ATTEMPTS) throw new Error('Hataskey UI V presence lock unavailable');
-			await new Promise(resolve => setTimeout(resolve, LOCK_RETRY_MS));
+			if (waited >= LOCK_WAIT_LIMIT_MS) throw new Error('Hataskey UI V presence lock unavailable');
+			const wait = Math.min(delay, LOCK_WAIT_LIMIT_MS - waited);
+			await new Promise(resolve => setTimeout(resolve, wait));
+			waited += wait;
 		}
 		try {
 			return await fn();
@@ -252,9 +263,13 @@ export class RedisPresenceStore implements PresenceStore {
 		await multi.exec();
 	}
 
-	public async touch(userId: string, connId: string, now: number): Promise<void> {
-		// XX: ある画面だけを進める。GT: 時刻を戻さない
-		await this.redis.zadd(this.key('pings'), 'XX', 'GT', now, sessionKey(userId, connId));
+	public async touch(userId: string, connId: string, now: number): Promise<boolean> {
+		const member = sessionKey(userId, connId);
+		// XX: ある画面だけを進める。GT: 時刻を戻さない。CH: 進めた数を返させる
+		const changed = await this.redis.zadd(this.key('pings'), 'XX', 'GT', 'CH', now, member);
+		if (Number(changed) > 0) return true;
+		// 進まなかった（ない画面か、同じか新しい時刻がもうある）。どちらかを見分ける
+		return (await this.redis.zscore(this.key('pings'), member)) != null;
 	}
 
 	public async tryWave(userId: string, now: number, intervalMs: number): Promise<boolean> {

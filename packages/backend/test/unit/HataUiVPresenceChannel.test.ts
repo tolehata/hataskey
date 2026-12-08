@@ -48,7 +48,12 @@ function setup() {
 			.filter(m => m.type === 'channel')
 			.map(m => ({ type: m.body.type, body: m.body.body }));
 		const types = () => received().map(m => m.type);
-		return { connection, subscriber, channel, received, types };
+		/** そのチャンネル（クライアントの決めた id）に届いたものの種類 */
+		const typesOn = (id: string) => socket.send.mock.calls
+			.map(([m]) => JSON.parse(m as string) as { type: string; body: { id: string; type: string } })
+			.filter(m => m.type === 'channel' && m.body.id === id)
+			.map(m => m.body.type);
+		return { connection, subscriber, channel, received, types, typesOn };
 	}
 	return { f, roleService, connect, subscribers };
 }
@@ -344,4 +349,83 @@ test('a reseated notice for this screen re-joins: sends the new room, drops the 
 	a.subscriber.emit('hataUiVUser:a', { type: 'reseated', body: { userId: 'a', connId: 'other' } });
 	await new Promise(r => setImmediate(r));
 	expect(a.received()).toHaveLength(m);
+});
+
+test('a ping that finds the screen gone joins again with the last request (A-I2)', async () => {
+	const { f, connect } = setup();
+	const a = await connect('a');
+	await a.channel.onMessage('join', { floor: 1, hidden: true });
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['a']));
+	// 掃除で外れたのと同じ（画面には何も届かない）
+	await f.service.leave('a', 'conn1');
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set());
+	const resume = vi.spyOn(f.service, 'resume');
+	await a.channel.onMessage('ping', null);
+	await vi.waitFor(() => expect(a.types()).toEqual(['room', 'room']), { timeout: 3000 });
+	expect(resume).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }), 'conn1', { floor: 1, hidden: true }, expect.objectContaining({ onCommitted: expect.any(Function) }));
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['a']));
+	// まだある画面の ping では入り直さない
+	resume.mockClear();
+	await a.channel.onMessage('ping', null);
+	await new Promise(r => setTimeout(r, 0));
+	expect(resume).not.toHaveBeenCalled();
+});
+
+test('a join that failed is tried again on the next ping (A-I2)', async () => {
+	const { f, connect } = setup();
+	const a = await connect('a');
+	vi.spyOn(f.service, 'join').mockRejectedValueOnce(new Error('Hataskey UI V presence lock unavailable'));
+	const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+	await a.channel.onMessage('join', { floor: 1, hidden: true });
+	expect(a.types()).toEqual([]);
+	expect(await f.service.getPlace('a')).toBeNull();
+	await a.channel.onMessage('ping', null);
+	await vi.waitFor(() => expect(a.types()).toEqual(['room']), { timeout: 3000 });
+	expect(await f.service.getPlace('a')).toMatchObject({ floor: 1, hidden: true });
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['a']));
+	logged.mockRestore();
+});
+
+test('only one hataUiVPresence per connection joins; a second one on the same connection does nothing (A-I3)', async () => {
+	const { f, connect } = setup();
+	const join = vi.spyOn(f.service, 'join');
+	const a = await connect('a');
+	await a.connection.connectChannel('second', undefined, 'hataUiVPresence');
+	const second = (a.connection as unknown as { channels: Array<{ id: string; onMessage: (type: string, body: unknown) => Promise<void> | undefined }> }).channels.find(c => c.id === 'second');
+	expect(second).toBeDefined();
+	await a.channel.onMessage('join', { floor: 1, hidden: false });
+	await second?.onMessage('join', { floor: 1, hidden: true });
+	await second?.onMessage('ping', null);
+	expect(join).toHaveBeenCalledTimes(1);
+	expect(a.typesOn('client-chosen-id')).toEqual(['room']);
+	expect(a.typesOn('second')).toEqual([]);
+	expect(await f.service.getPlace('a')).toMatchObject({ floor: 1, hidden: false });
+	// 1 本目を閉じたあとなら、2 本目が入れる
+	a.connection.disconnectChannel('client-chosen-id');
+	await vi.waitFor(async () => expect(await f.service.getPlace('a')).toBeNull());
+	await second?.onMessage('join', { floor: 1, hidden: true });
+	expect(join).toHaveBeenCalledTimes(2);
+	expect(a.typesOn('second')).toEqual(['room']);
+});
+
+test('a reseated watch-only screen re-joins without taking over the place (A-I1)', async () => {
+	const { f, connect } = setup();
+	f.upper.add('a');
+	const low = await connect('a', 'low');
+	const up = await connect('a', 'up');
+	const b = await connect('b');
+	await low.channel.onMessage('join', { floor: 1, hidden: false });
+	await up.channel.onMessage('join', { floor: 2, hidden: false }); // 2F の画面が勝ち、1F の画面は見るだけ
+	await b.channel.onMessage('join', { floor: 1, hidden: false }); // b は 1F の画面が見ている集まりに座る
+	const old = low.received()[0].body.roomId;
+	expect(b.received()[0].body.roomId).toBe(old);
+	f.blocks.push(['b', 'a']);
+	f.internal('blockingCreated', { blockerId: 'b', blockeeId: 'a' });
+	await vi.waitFor(() => expect(low.types().filter(t => t === 'room')).toHaveLength(2), { timeout: 3000 });
+	const fresh = low.received().filter(m => m.type === 'room')[1].body;
+	expect(fresh.roomId).not.toBe(old);
+	expect(low.subscriber.listenerCount(`hataUiVRoom:${old}`)).toBe(0);
+	// 居場所は 2F の画面のまま（入り直しで勝ちを取らない）
+	expect(await f.service.getPlace('a')).toMatchObject({ floor: 2, hidden: false });
+	expect(b.types()).toEqual(['room']);
 });

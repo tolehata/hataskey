@@ -30,6 +30,10 @@ type InternalEvent = GlobalEvents['internal']['payload'];
 // 画面ごとに 1 本。接続の識別子（connId）はサーバーで作り、クライアントからは受け取らない。
 type JoinReq = { floor: 1 | 2; hidden: boolean };
 
+// 1 つの接続で居場所を持てるチャンネルは 1 本だけ（最初に join した 1 本）。同じ接続の 2 本目の join・ping・wave は捨てる。
+// 1 本目を閉じたら、ほかの 1 本が join で持てる
+const owners = new WeakMap<object, HataUiVPresenceChannel>();
+
 class HataUiVPresenceChannel extends Channel {
 	public readonly chName = 'hataUiVPresence';
 	public static shouldShare = false;
@@ -45,12 +49,14 @@ class HataUiVPresenceChannel extends Channel {
 	private onUpper = false;
 	// join の返事（room）を送るまでに届いた集まりの知らせ。room のあとに順に送る
 	private pending: RoomEvent[] | null = null;
-	// この画面の最後の join の求め（別の集まりへ移されたときの join し直しに使う）
+	// この画面の最後の join の求め（別の集まりへ移されたとき・外れたと分かったときの入り直しに使う）
 	private lastReq: JoinReq | null = null;
-	// 走っている join（求めと、終わりの知らせ）。あれば次の求めは待つ
-	private joinInFlight: { req: JoinReq; done: Promise<void> } | null = null;
+	// 最後の join が途中で投げたか（次の ping で、同じ求めで join し直す）
+	private joinFailed = false;
+	// 走っている join（求めと、終わりの知らせ）。あれば次の求めは待つ。resume は入り直し（居場所を決める画面を奪わない）
+	private joinInFlight: { req: JoinReq; resume: boolean; done: Promise<void> } | null = null;
 	// 次の 1 本の join。待っている間に届いた求めで上書きする
-	private joinPending: { req: JoinReq; done: Promise<void>; resolve: () => void } | null = null;
+	private joinPending: { req: JoinReq; resume: boolean; done: Promise<void>; resolve: () => void } | null = null;
 	// 最後に join を始めた時刻（間隔の下限の数え始め）
 	private lastJoinStartAt = Number.NEGATIVE_INFINITY;
 	private joinTimer: ReturnType<typeof setTimeout> | null = null;
@@ -85,23 +91,42 @@ class HataUiVPresenceChannel extends Channel {
 				const floor = body.floor === 1 ? 1 : body.floor === 2 ? 2 : null;
 				if (floor == null || typeof body.hidden !== 'boolean') return;
 				const req = { floor, hidden: body.hidden } as const;
+				if (!this.claim()) return;
 				return this.requestJoin(req);
 			}
 			case 'wave':
+				if (!this.owns()) return;
 				return this.runOnce('wave', async () => {
 					if (this.disposed || !this.user) return;
 					await this.presenceService.wave(this.user.id, this.connId);
 				});
 			case 'ping':
+				if (!this.owns()) return;
 				return this.runOnce('ping', async () => {
 					if (this.disposed || !this.user) return;
-					await this.presenceService.ping(this.user.id, this.connId);
+					const alive = await this.presenceService.ping(this.user.id, this.connId);
+					// 画面が外れていた（掃除・上限）か、最後の join が投げていたら、最後の求めで入り直す（間隔の決まりは join と同じ）。
+					// 外れていただけなら resume（ほかの画面から居場所を奪わない）。投げていたなら、求めたとおりの join をやり直す
+					if (this.lastReq && (this.joinFailed || !alive)) void this.requestJoin(this.lastReq, { resume: !this.joinFailed });
 					// 役割の期限切れや条件つきの役割の変化は知らせが出ないので、2F にいる間は ping のたびに読み直す
 					await this.revokeIfLost();
 				});
 			default:
 				return;
 		}
+	}
+
+	// この接続の居場所を持つ 1 本になる。ほかの開いている 1 本が持っていれば false
+	private claim(): boolean {
+		const owner = owners.get(this.connection);
+		if (owner === this) return true;
+		if (owner && !owner.disposed) return false;
+		owners.set(this.connection, this);
+		return true;
+	}
+
+	private owns(): boolean {
+		return owners.get(this.connection) === this;
 	}
 
 	private run(name: string, fn: () => Promise<void>): Promise<void> {
@@ -127,23 +152,32 @@ class HataUiVPresenceChannel extends Channel {
 
 	/**
 	 * join の求め。待っている・走っている join と同じ求めは束ね、走っている join があれば次の 1 本だけ待たせて（最後の求めで上書き）、
-	 * 始める間隔は UI_V_JOIN_MIN_INTERVAL_MS 以上あける。返す約束は、その求め（に束ねられた最後の求め）の join が終わったとき
+	 * 始める間隔は UI_V_JOIN_MIN_INTERVAL_MS 以上あける。返す約束は、その求め（に束ねられた最後の求め）の join が終わったとき。
+	 * auto は ping からの入り直し。待っている・走っている join があれば、それに任せる（画面からの求めを上書きしない）
 	 */
-	private requestJoin(req: JoinReq): Promise<void> {
+	private requestJoin(req: JoinReq, auto?: { resume: boolean }): Promise<void> {
 		if (this.disposed) return Promise.resolve();
+		if (auto) {
+			const busy = this.joinPending?.done ?? this.joinInFlight?.done;
+			if (busy) return busy;
+		}
+		const resume = auto?.resume ?? false;
 		// 比べるのは待っている 1 本・走っている 1 本とだけ（席に着いたあとの求めは比べない：席は別の画面・掃除・2F の断り・floorRevoked で外れることがあり、
 		// 取り戻しの join（同じ floor・hidden）を捨てると戻れなくなる。回数の上限は始める間隔が受け持つ）
-		const latest = this.joinPending?.req ?? this.joinInFlight?.req;
-		if (latest && latest.floor === req.floor && latest.hidden === req.hidden) {
-			return this.joinPending?.done ?? this.joinInFlight?.done ?? Promise.resolve();
-		}
 		if (this.joinPending) {
+			// 待っている 1 本を最後の求めで上書きする（入り直しの 1 本に、画面からの join が来たら join にする）
 			this.joinPending.req = req;
+			this.joinPending.resume = resume;
 			return this.joinPending.done;
+		}
+		// 走っている 1 本と同じ求めなら束ねる。走っているのが入り直しなら、画面からの join は束ねない（居場所を取り直す）
+		const flying = this.joinInFlight;
+		if (flying && flying.req.floor === req.floor && flying.req.hidden === req.hidden && (resume || !flying.resume)) {
+			return flying.done;
 		}
 		let resolve!: () => void;
 		const done = new Promise<void>(r => { resolve = r; });
-		this.joinPending = { req, done, resolve };
+		this.joinPending = { req, resume, done, resolve };
 		this.scheduleJoin();
 		return done;
 	}
@@ -170,33 +204,46 @@ class HataUiVPresenceChannel extends Channel {
 			return;
 		}
 		this.lastJoinStartAt = Date.now();
-		const req = pending.req;
-		this.joinInFlight = { req, done: pending.done };
-		void this.run('join', () => this.join(req)).finally(() => {
+		const { req, resume } = pending;
+		this.joinInFlight = { req, resume, done: pending.done };
+		void this.run('join', () => this.join(req, resume)).finally(() => {
 			this.joinInFlight = null;
 			pending.resolve();
 			this.scheduleJoin();
 		});
 	}
 
-	private async join(req: JoinReq) {
+	// resume は入り直し（居場所を決める画面を奪わない。外れた画面が上限で戻れなければ何も送らない）
+	private async join(req: JoinReq, resume = false) {
 		if (this.disposed || !this.user) return;
-		this.lastReq = req;
+		this.lastReq = { floor: req.floor, hidden: req.hidden };
 		let result;
 		try {
 			// 席を書いた直後（人の形を作る前）に集まりを購読し、room を送るまでの知らせはためておく
-			result = await this.presenceService.join(this.user, this.connId, req, {
-				onCommitted: roomId => {
+			const opts = {
+				onCommitted: (roomId: string) => {
 					if (this.disposed) return;
 					this.pending = [];
 					this.watchRoom(roomId);
 				},
-			});
+			};
+			result = resume
+				? await this.presenceService.resume(this.user, this.connId, req, opts)
+				: await this.presenceService.join(this.user, this.connId, req, opts);
 		} catch (error) {
 			this.flushPending();
-			// 凍結・削除された人には何も送らない
-			if (error instanceof UiVJoinDeniedError) return;
+			// 凍結・削除された人には何も送らず、入り直しもしない
+			if (error instanceof UiVJoinDeniedError) {
+				this.lastReq = null;
+				return;
+			}
+			this.joinFailed = true;
 			throw error;
+		}
+		this.joinFailed = false;
+		if (result == null) {
+			this.flushPending();
+			return;
 		}
 		// 待っている間に閉じられたら何も送らない（席は dispose の leave が外す）
 		if (this.disposed) {
@@ -247,10 +294,10 @@ class HataUiVPresenceChannel extends Channel {
 	@bindThis
 	private onUserEvent(data: UserEvent) {
 		if (this.disposed) return;
-		// ブロックで別の集まりへ移された。同じ階の席に座っているので、join し直すと新しい集まりのまま購読し直し、room を送る
+		// ブロックで別の集まりへ移された。入り直すと新しい集まりのまま購読し直し、room を送る（見るだけの画面は見るだけのまま）
 		if (data.type === 'reseated') {
 			const req = this.lastReq;
-			if (data.body.connId === this.connId && req) void this.run('rejoin', () => this.join(req));
+			if (data.body.connId === this.connId && req) void this.run('rejoin', () => this.join(req, true));
 			return;
 		}
 		if (data.type !== 'floorRevoked') return;
@@ -291,6 +338,7 @@ class HataUiVPresenceChannel extends Channel {
 	public dispose() {
 		if (this.disposed) return;
 		this.disposed = true;
+		if (this.owns()) owners.delete(this.connection);
 		// 待っている join は行わない（待っている人には終わりを知らせる）
 		if (this.joinTimer != null) clearTimeout(this.joinTimer);
 		this.joinTimer = null;

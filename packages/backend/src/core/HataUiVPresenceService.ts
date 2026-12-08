@@ -9,6 +9,9 @@
 //   勝っている画面を閉じたら、残った画面のうち一番新しい画面の居場所に移る。全部を閉じたら退室。
 // - 姿を見せない画面は、座るときと同じ決まりで集まりを選んで見るが、席は取らない。
 // - ping が 60 秒届かない画面は、15 秒ごとの掃除で外す。凍結・削除された人は、内部の知らせですぐ外す。
+//   外れた画面がまだ開いていれば（ping で「無い」と分かったとき）、チャンネルが resume で入り直す。居場所を決める画面は奪わない。
+// - 1 人の画面は 8 つまで。9 つ目の join で一番古い画面を外す（掃除で外れたときと同じ）。
+// - ブロックの関係は、座っている人に加えて、その集まりを見ている人（姿を見せない・見るだけの画面）でも見る。
 // 集まりへの知らせは Redis の配信 hataUiVRoom:<roomId>、その人の画面すべてへの知らせは hataUiVUser:<userId> で送る。
 
 import { Inject, Injectable } from '@nestjs/common';
@@ -22,7 +25,7 @@ import { IdService } from '@/core/IdService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { addMember, chooseRoom, removeMember } from '@/core/hata-ui-v/rooms.js';
-import { HATA_UI_V_PRESENCE_STORE, sessionKey } from '@/core/hata-ui-v/presence-store.js';
+import { HATA_UI_V_PRESENCE_STORE, parseSessionKey, sessionKey } from '@/core/hata-ui-v/presence-store.js';
 import type { PresenceChange, PresenceStore, StoredUiVRoom, UiVSession } from '@/core/hata-ui-v/presence-store.js';
 import type { UiVFloor } from '@/core/hata-ui-v/rooms.js';
 import type { GlobalEvents } from '@/core/GlobalEventService.js';
@@ -51,15 +54,29 @@ export class UiVJoinDeniedError extends Error {
 const PING_TIMEOUT_MS = 60_000;
 const SWEEP_INTERVAL_MS = 15_000;
 const WAVE_INTERVAL_MS = 4_000;
+/** 1 人が同時に開いておける画面の数。超えたら一番古い画面を外す */
+export const MAX_SESSIONS_PER_USER = 8;
 
 type BlockedPair = (a: string, b: string) => boolean;
+
+export type UiVJoinResult = { roomId: string; floor: UiVFloor; members: Packed<'UserLite'>[]; revoked: boolean };
 
 // ロックの中で組む知らせ。joined の人の形は、書いたあとで作る
 type PendingEvent = Exclude<UiVRoomEvent, { type: 'joined' }> | { type: 'joined'; roomId: string; userId: string };
 
-// その集まりに座れるか（もう座っている、または空きがあってブロックの関係がない）。決まりは chooseRoom と同じ
+// その集まりを見ている画面の人（座っている人も、姿を見せない・見るだけの画面の人も）
+function watchersOf(room: StoredUiVRoom): string[] {
+	return room.viewers.map(v => parseSessionKey(v).userId);
+}
+
+// その人が、その集まりに座っているか見ているか
+function isIn(room: StoredUiVRoom, userId: string): boolean {
+	return room.members.includes(userId) || watchersOf(room).includes(userId);
+}
+
+// その集まりに座れるか（もう座っている、または空きがあってブロックの関係がない）。決まりは chooseRoom と同じ（見ている人も数える）
 function canSit(room: StoredUiVRoom, userId: string, isBlockedPair: BlockedPair): boolean {
-	return room.members.includes(userId) || chooseRoom([room], room.floor, userId, isBlockedPair).roomId != null;
+	return room.members.includes(userId) || chooseRoom([room], room.floor, userId, isBlockedPair, watchersOf).roomId != null;
 }
 
 /**
@@ -190,7 +207,30 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 	 * 凍結・削除された人は UiVJoinDeniedError。
 	 */
 	@bindThis
-	public async join(user: MiUser, connId: string, req: { floor: UiVFloor; hidden: boolean }, opts?: { onCommitted?: (roomId: string) => void }): Promise<{ roomId: string; floor: UiVFloor; members: Packed<'UserLite'>[]; revoked: boolean }> {
+	public async join(user: MiUser, connId: string, req: { floor: UiVFloor; hidden: boolean }, opts?: { onCommitted?: (roomId: string) => void }): Promise<UiVJoinResult> {
+		const result = await this.enter(user, connId, req, false, opts);
+		// 入り直しでない join は、上限で断らない（古い画面のほうを外す）
+		if (result == null) throw new Error('Hataskey UI V presence join was not applied');
+		return result;
+	}
+
+	/**
+	 * 外れた画面の入り直し（ping で「無い」と分かったとき・ブロックで別の集まりへ移されたとき）。決まりは join と同じだが、
+	 * この画面がその人の居場所を決める画面にはならない（まだある画面なら順番はそのまま、外れていれば、ほかの画面より古い画面として戻る）。
+	 * 外れた画面で、その人の画面がもう上限まであるときは、戻らずに null（ほかの画面と押し出し合わない）。
+	 * 凍結・削除された人は UiVJoinDeniedError。
+	 */
+	@bindThis
+	public async resume(user: MiUser, connId: string, req: { floor: UiVFloor; hidden: boolean }, opts?: { onCommitted?: (roomId: string) => void }): Promise<UiVJoinResult | null> {
+		if (user.isSuspended || user.isDeleted) throw new UiVJoinDeniedError(user.id);
+		// 上限で戻れない画面は、全体の鍵を取らずに断る（ping のたびに来る）
+		const sessions = await this.store.listSessions(user.id);
+		if (!sessions.some(s => s.connId === connId) && sessions.length >= MAX_SESSIONS_PER_USER) return null;
+		return await this.enter(user, connId, req, true, opts);
+	}
+
+	// join と resume の中身。resume のときだけ null を返しうる
+	private async enter(user: MiUser, connId: string, req: { floor: UiVFloor; hidden: boolean }, resume: boolean, opts?: { onCommitted?: (roomId: string) => void }): Promise<UiVJoinResult | null> {
 		if (user.isSuspended || user.isDeleted) throw new UiVJoinDeniedError(user.id);
 
 		const revoked = req.floor === 2 && !(await this.roleService.getUserPolicies(user.id)).canUseHatabonfireUpperFloor;
@@ -202,15 +242,21 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 
 		const joined = await this.store.withLock(async () => {
 			const d = await this.load(user.id);
+			const prev = d.session(connId);
+			if (resume && prev == null && d.sessions.length >= MAX_SESSIONS_PER_USER) return null;
 			const order = await this.store.nextOrder();
 			const now = Date.now();
 			const roomId = this.pickRoom(d, connId, floor, isBlockedPair) ?? d.createRoom(this.idService.gen(now), floor, order).id;
-			d.putSession({ userId: user.id, connId, floor, hidden, roomId, lastPing: now, order });
+			// 入り直しは、居場所を決める画面を奪わない順番にする（まだある画面はそのまま、外れた画面はほかの画面より古く）
+			const sessionOrder = !resume ? order : prev ? prev.order : d.sessions.length > 0 ? Math.min(...d.sessions.map(s => s.order)) - 1 : order;
+			d.putSession({ userId: user.id, connId, floor, hidden, roomId, lastPing: now, order: sessionOrder });
+			this.trimSessions(d, connId);
 			this.settle(d, isBlockedPair);
 			await this.save(d, self);
 			// 書いたときの集まりの人（来た順）。形はロックの外で作る
 			return { roomId, memberIds: d.rooms.get(roomId)?.members ?? [] };
 		});
+		if (joined == null) return null;
 
 		// ロックを放した直後（間に await を入れない）に知らせる。呼び手はここで集まりの購読を始め、
 		// 人の形を作っている間（DB を読む）に届く入退室を取りこぼさない
@@ -219,10 +265,13 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 		return { roomId: joined.roomId, floor, members: await this.packMembers(joined.memberIds), revoked };
 	}
 
-	/** その画面がまだ開いていることを知らせる。外されたあとの画面は生き返らない（つながり直したら join し直す）。 */
+	/**
+	 * その画面がまだ開いていることを知らせる。その画面がまだあれば true。
+	 * 外されたあとの画面は生き返らず false（受けたチャンネルが resume で入り直す）。
+	 */
 	@bindThis
-	public async ping(userId: string, connId: string): Promise<void> {
-		await this.store.touch(userId, connId, Date.now());
+	public async ping(userId: string, connId: string): Promise<boolean> {
+		return await this.store.touch(userId, connId, Date.now());
 	}
 
 	/**
@@ -301,29 +350,37 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 	}
 
 	/**
-	 * 座ったあとに blocker が blockee をブロックしたとき、二人が同じ集まりに座っていれば blocker を別の集まりへ移す。
-	 * blockee には何も起きない（ブロックに気づかせない）。見るだけ・姿を見せない・別の集まり・別の階なら何もしない。
+	 * あとから blocker が blockee をブロックしたとき、二人が同じ集まりにいれば（座っていても、姿を見せない・見るだけの画面で見ていても）分ける。
+	 * 動かすのは見ている側の人の、その集まりを指す画面すべて。両方座っている・両方見ているだけなら blocker を動かす。
+	 * 動かした画面には reseated を送る（チャンネルが入り直して、新しい集まりを見直す）。元の集まりの人には、座っていた人が立つ知らせのほかは出さない（ブロックに気づかせない）。
+	 * 別の集まり・別の階なら何もしない。
 	 */
 	@bindThis
 	public async separateBlockedPair(blockerId: string, blockeeId: string): Promise<void> {
-		// キャッシュがまだ新しいブロックを知らなくても、この二人は分ける
-		const base = await this.blockedPairOf(blockerId);
-		const isBlockedPair: BlockedPair = (a, b) => (a === blockerId && b === blockeeId) || (a === blockeeId && b === blockerId) || base(a, b);
+		// キャッシュがまだ新しいブロックを知らなくても、この二人は分ける。動かす人の行き先は、その人のほかのブロックの関係も避ける
+		const [ofBlocker, ofBlockee] = await Promise.all([this.blockedPairOf(blockerId), this.blockedPairOf(blockeeId)]);
+		const isBlockedPair: BlockedPair = (a, b) =>
+			(a === blockerId && b === blockeeId) || (a === blockeeId && b === blockerId) || ofBlocker(a, b) || ofBlockee(a, b);
 		await this.store.withLock(async () => {
-			const d = await this.load(blockerId);
-			const seat = d.seat;
-			const active = d.active;
-			if (seat == null || active == null || active.hidden || !seat.members.includes(blockeeId)) return;
-			const roomId = chooseRoom([...d.rooms.values()], seat.floor, blockerId, isBlockedPair).roomId
-				?? d.createRoom(this.idService.gen(Date.now()), seat.floor, await this.store.nextOrder()).id;
-			// 勝っている画面の roomId も移す（getPlace・あとの ping や leave・settle が元の集まりに戻さないように）
-			// 古い画面（見るだけ）も新しい集まりへ。残すと、勝つ画面を閉じたとき settle が元の集まりへ戻しうる
-			for (const s of d.sessions) if (s.roomId === seat.id) d.putSession({ ...s, roomId });
-			d.stand(seat.id);
-			d.sit(roomId);
-			// 勝っている画面には、新しい集まりを見直させる（チャンネルが join し直す）
-			d.events.push({ type: 'reseated', userId: blockerId, connId: active.connId });
-			await this.save(d);
+			const blocker = await this.load(blockerId);
+			// 二人の下書きは同じ集まりの表を分け合う（片方を動かした結果を、もう片方も見る）
+			const blockee = new PresenceDraft(blockeeId, blocker.rooms, await this.store.listSessions(blockeeId));
+			for (const id of [...blocker.rooms.keys()]) {
+				const room = blocker.rooms.get(id);
+				if (room == null || !isIn(room, blockerId) || !isIn(room, blockeeId)) continue;
+				const mover = room.members.includes(blockerId) && !room.members.includes(blockeeId) ? blockee : blocker;
+				const roomId = chooseRoom([...mover.rooms.values()], room.floor, mover.userId, isBlockedPair, watchersOf).roomId
+					?? mover.createRoom(this.idService.gen(Date.now()), room.floor, await this.store.nextOrder()).id;
+				// その集まりを指す画面は、勝っている画面も古い画面もすべて移す（getPlace・あとの ping や leave・settle が元の集まりに戻さないように）
+				const moved = mover.sessions.filter(s => s.roomId === room.id);
+				for (const s of moved) mover.putSession({ ...s, roomId });
+				// 座っていたなら、新しい集まりへ席を移す（元の集まりには left、新しい集まりには joined）
+				this.settle(mover, isBlockedPair);
+				// 動かした画面には、新しい集まりを見直させる（チャンネルが入り直す）
+				for (const s of moved) mover.events.push({ type: 'reseated', userId: mover.userId, connId: s.connId });
+			}
+			await this.save(blocker);
+			await this.save(blockee);
 		});
 	}
 
@@ -386,8 +443,16 @@ export class HataUiVPresenceService implements OnApplicationBootstrap, OnApplica
 		const prev = d.session(connId);
 		const watched = prev && prev.floor === floor ? d.rooms.get(prev.roomId) : undefined;
 		if (watched && canSit(watched, d.userId, isBlockedPair)) return watched.id;
-		// 空きがあり、ブロックの関係がない最初の集まり。姿を見せない人も、座るときと同じ集まりを見る
-		return chooseRoom([...d.rooms.values()], floor, d.userId, isBlockedPair).roomId;
+		// 空きがあり、ブロックの関係がある人が座っても見てもいない最初の集まり。姿を見せない人も、座るときと同じ集まりを見る
+		return chooseRoom([...d.rooms.values()], floor, d.userId, isBlockedPair, watchersOf).roomId;
+	}
+
+	// 画面が上限を超えたら、keep 以外の一番古い画面から外す（外した画面には何も送らない。掃除で外れたときと同じ）
+	private trimSessions(d: PresenceDraft, keep: string): void {
+		while (d.sessions.length > MAX_SESSIONS_PER_USER) {
+			const oldest = d.sessions.filter(s => s.connId !== keep).reduce((a, s) => (s.order < a.order ? s : a));
+			d.dropSession(oldest);
+		}
 	}
 
 	// 居場所を決める画面（一番新しい画面）に合わせて、その人の席を直す。

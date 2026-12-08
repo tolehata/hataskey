@@ -16,19 +16,23 @@ export type UiVRoom = { id: string; floor: UiVFloor; members: string[] };
 
 /**
  * 同じ階で、空きがあり、ブロックし合う相手がいない最初の集まりを選ぶ。
+ * ブロックの相手は、座っている人に加えて、その集まりを見ている人（姿を見せない・見るだけの画面の人）も数える。定員は座っている人だけで数える。
  * 見つからなければ roomId は null（新しい集まりを作る）。
  */
-export function chooseRoom(
-	rooms: readonly UiVRoom[],
+export function chooseRoom<R extends UiVRoom>(
+	rooms: readonly R[],
 	floor: UiVFloor,
 	userId: string,
 	// 二人がブロックの関係にあるか。どちら向きのブロックでも真になる対称な判定を渡す（引数の順を問わない）
 	isBlockedPair: (a: string, b: string) => boolean,
+	// その集まりを見ている人（座っていない人も含む userId）。渡さなければ座っている人だけを見る
+	watchers: (room: R) => readonly string[] = () => [],
 ): { roomId: string | null } {
 	const room = rooms.find((r) =>
 		r.floor === floor &&
 		r.members.length < ROOM_CAPACITY[floor] &&
-		!r.members.some((m) => isBlockedPair(m, userId)),
+		!r.members.some((m) => isBlockedPair(m, userId)) &&
+		!watchers(r).some((w) => isBlockedPair(w, userId)),
 	);
 	return { roomId: room ? room.id : null };
 }
