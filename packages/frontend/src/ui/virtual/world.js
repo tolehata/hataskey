@@ -55,6 +55,7 @@ import { createPost } from './scene/post.js';
 import { createBackdropProbe } from './scene/backdrop-probe.js';
 import { estimateBackdrop } from './logic/backdrop-estimate.js';
 import { createReadability } from './world/readability.js';
+import { createRenderGuard } from './world/render-guard';
 import { createStringLights } from './scene/string-lights.js';
 import { createPresence } from './scene/presence.js';
 import { createMascotChair } from './scene/mascot-chair.js';
@@ -362,6 +363,8 @@ export function createWorld() {
 		});
 		await renderer.init();
 		alive();
+		// 描き込みが 1 度失敗しても、描き先などを戻して景色が黒いままにならないようにする
+		const renderGuard = createRenderGuard(renderer, e => console.warn('描き込みに失敗したので、そのコマは捨てました', e));
 		bootProgress.set('renderer', 1);
 		const backend = renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL2';
 		// 色は HDR で作り、最後に映画のようなトーンマッピングで画面の色にする
@@ -447,7 +450,7 @@ export function createWorld() {
 				const k = bootScreen.state.light;
 				doors.setLight(k * k * (3 - 2 * k));
 				doors.apply(withBootLamp(elevator.state), dt);
-				post.render();
+				renderGuard.run(() => post.render());
 				bootScreen.setDial(doors.dialScreen);
 			};
 			draw(0);
@@ -1495,12 +1498,12 @@ export function createWorld() {
 			if (shadowNow.fire && fire.shadowOn) fire.shadowLight.shadow.needsUpdate = true;
 			if (shadowNow.sun) sunLight.shadow.needsUpdate = true;
 			const cpuAt = performance.now();
-			post.render();
+			renderGuard.run(() => post.render());
 			pushLog(cpuLog, performance.now() - cpuAt);
-			probe.update(dt);
+			renderGuard.run(() => probe.update(dt));
 			// お知らせの霧散する粒は、後処理と明るさの読み取りのあとに重ねる（明るさの地図には入れない）
 			dissolveFx.update(dt);
-			dissolveFx.renderOverlay();
+			renderGuard.run(() => dissolveFx.renderOverlay());
 			// 板の並び（縦長・横長）が切り替わったら、Vue に板の中身の並びを替えてもらう（glass-pages.js と同じ決め方）
 			const port = rig.portrait > 0.5;
 			if (port !== lastPortrait) {
