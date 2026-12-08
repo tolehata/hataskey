@@ -26,9 +26,28 @@ export function notifyTypeName(id: string): string {
 	return pick(i18n.ts._hata._uiV.notify.typeNames, id);
 }
 
+/** 言語ごとの月日の書式（1 度だけ作って使い回す） */
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** 月日の書式。Intl が知らない言語（kab-KAB など）は、本物の utility/intl-const.ts と同じく en-US に逃がす */
+function dayFormat(lang: string): Intl.DateTimeFormat {
+	let format = dayFormats.get(lang);
+	if (!format) {
+		const options: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' };
+		try {
+			format = new Intl.DateTimeFormat(lang, options);
+		} catch (err) {
+			console.warn(err);
+			format = new Intl.DateTimeFormat('en-US', options);
+		}
+		dayFormats.set(lang, format);
+	}
+	return format;
+}
+
 /** 日付の見出しの字（groupByDay の第 3 引数）。lang は月日の書き方に使う言語（省くと本物の画面の表示言語） */
 export function notifyDayLabels(lang: string = versatileLang): { today: string; yesterday: string; date: (d: Date) => string } {
-	const format = new Intl.DateTimeFormat(lang, { month: 'long', day: 'numeric' });
+	const format = dayFormat(lang);
 	return {
 		today: i18n.ts.today,
 		yesterday: i18n.ts._hata._uiV.notify.yesterday,

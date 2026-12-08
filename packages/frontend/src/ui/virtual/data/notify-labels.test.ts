@@ -5,7 +5,7 @@
 
 // 通知の板のタブ・フィルタの種類・日付の見出しの字（notify-labels.ts）。移した logic/notify-filter.js の日本語の表と、
 // 日本語の設定では一字一句同じ。英語・中国語の設定では日本語にならない。
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import locales from '../../../../../../locales/index.js';
 import { NOTIFY_TABS, NOTIFY_TYPES, groupByDay } from '../logic/notify-filter.js';
 import { notifyDayLabels, notifyTabName, notifyTypeName } from './notify-labels.js';
@@ -61,5 +61,15 @@ describe('notify-labels', () => {
 	test('中国語の設定では、月日は「12月3日」（Intl の中国語の書き方）', () => {
 		updateI18n(locales['zh-CN']);
 		expect(groupByDay(DAYS, NOW, notifyDayLabels('zh-CN')).map(g => g.label)).toEqual(['今天', '昨天', '12月3日']);
+	});
+
+	test('Intl が知らない言語（kab-KAB など）でも投げず、en-US の書き方に逃がす。同じ言語の書式は使い回す', () => {
+		expect(() => notifyDayLabels('kab-KAB')).not.toThrow();
+		expect(groupByDay(DAYS, NOW, notifyDayLabels('kab-KAB')).map(g => g.label)[2]).toBe('December 3');
+		const spy = vi.spyOn(Intl, 'DateTimeFormat');
+		notifyDayLabels('fr-FR');
+		notifyDayLabels('fr-FR');
+		expect(spy).toHaveBeenCalledTimes(1);
+		spy.mockRestore();
 	});
 });
