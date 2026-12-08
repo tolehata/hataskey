@@ -33,7 +33,7 @@ import HataskDogGame from '@/components/hatask/dog-game/HataskDogGame.vue';
 import type { HataskNewHomeActions, HtnTodo } from '@/utility/hatask-new-home.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { getHatagoesScreen } from '@/utility/hatagoes-catalog.js';
-import { defaultHataskHomeLayout, normalizeHataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import { HATASK_COMPACT_HEADINGS, defaultHataskHomeLayout, normalizeHataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import { hataTodayBackdrop } from '@/utility/hata-today-window.js';
 import { readHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
 import type { HataskHomeCardId, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
@@ -192,6 +192,15 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		button(apps, 'ALL').click();
 		expect(host.openAllApps).toHaveBeenCalledWith('hataskey');
 		expect(props.actions.navigate).not.toHaveBeenCalledWith('apps');
+	});
+
+	// 2026-12-08: お気に入りの札の名前（UI V の favoriteName）と同じ出どころ。スマホの 1 列のカードの見出しは HATASK_COMPACT_HEADINGS の字
+	test('phone Today headings come from HATASK_COMPACT_HEADINGS', async () => {
+		const root = await mountInShell(baseProps({ layout: 'mobile' }), shellHost());
+		const stack = root.querySelector<HTMLElement>('[data-shell-mobile]')!;
+		const shown = text(stack, 'h2').map(value => value?.replace(/\d+$/, ''));
+		const { feeling, meal, calendar, stats, plan, focus, todo, flowers, frequent } = HATASK_COMPACT_HEADINGS;
+		for (const heading of [feeling, meal, calendar, stats, plan, focus, todo, flowers, frequent]) expect(shown).toContain(heading);
 	});
 
 	// 段階③：デッキ UI の窓の中は、キャンバス MergedDeck の2列。通知とタイムライン（後ろの列で見えている）と、カレンダー・This Week は出さない。

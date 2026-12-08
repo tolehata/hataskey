@@ -74,6 +74,27 @@ export const HATASK_HOME_SLOTS = [
 	{ id: 'timeline', label: 'Timeline' },
 ] as const;
 export type HataskHomeSlotId = (typeof HATASK_HOME_SLOTS)[number]['id'];
+
+/**
+ * スマホの 1 列（お気に入りのページ・シェルのスマホの Today）で、カードが見出しに出す字。HataskNewHome・HataskHomeExtra の見出しと、
+ * UI V のお気に入りの札の名前（favoriteName）が、この 1 つの出どころを使う。見出しを出さないカード
+ * （よく使うアプリの段 quick・ログイン日数 login・ウィジェット widgets）は入れない（札の名前は HATASK_HOME_SLOTS の label）。
+ * PC の列の見出し（Now Feeling・Frequent）とは別
+ */
+export const HATASK_COMPACT_HEADINGS = {
+	calendar: 'Next Task',
+	stats: 'This Week',
+	plan: "Today's Plan",
+	focus: 'Focus',
+	todo: 'Hatask ToDo',
+	feed: 'HataFeed',
+	feeling: 'Weekly Feeling',
+	flowers: 'Flowers',
+	meal: 'Meal',
+	reading: 'Hatady',
+	notices: 'Notifications',
+	frequent: 'Hataskey App',
+} as const satisfies Partial<Record<HataskHomeSlotId, string>>;
 export type HataskHomePlacement = HataskHomeSlotId[][];
 
 /** はじめの並び（今までの5列の中身と同じ） */

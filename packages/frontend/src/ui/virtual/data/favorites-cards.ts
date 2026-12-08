@@ -13,7 +13,7 @@
 import { normalizeFavorites } from '../logic/favorites.js';
 import type { VStorage } from '../world-types.js';
 import type { HataskCompactCard, HataskHomeLayout, HataskHomeSlotId } from '@/utility/hatask-home-layout.js';
-import { HATASK_HOME_CARDS, HATASK_HOME_SLOTS, defaultHataskHomeLayout, normalizeHataskHomeLayout } from '@/utility/hatask-home-layout.js';
+import { HATASK_COMPACT_HEADINGS, HATASK_HOME_CARDS, HATASK_HOME_SLOTS, defaultHataskHomeLayout, normalizeHataskHomeLayout } from '@/utility/hatask-home-layout.js';
 
 type FavoriteCard = {
 	/** 本物のホームのカードの名前（HATASK_HOME_SLOTS の id。輪の項目の cards に書く値。モックと同じ） */
@@ -62,11 +62,13 @@ export function favoriteCards(saved: unknown): string[] {
 }
 
 /**
- * カードの名前（選ぶ画面の帯・読み上げ）。本物のカードの見出し（Next Task・Weekly Feeling など）は i18n の鍵を持たない直書きなので、
- * 本物のホームの並べ替えの帯と同じ名前（HATASK_HOME_SLOTS の label）を使う
+ * カードの名前（選ぶ画面の帯・読み上げ）。お気に入りのページでそのカードが見出しに出す字（Next Task・Weekly Feeling など）と
+ * 同じ出どころ（HATASK_COMPACT_HEADINGS。HataskNewHome・HataskHomeExtra の見出しもこれを使う）。
+ * 見出しを出さないカード（quick・login・widgets）だけ、本物のホームの並べ替えの帯と同じ名前（HATASK_HOME_SLOTS の label）
  */
 export function favoriteName(id: string): string {
-	return HATASK_HOME_SLOTS.find(slot => slot.id === id)?.label ?? id;
+	const heading = (HATASK_COMPACT_HEADINGS as Partial<Record<string, string>>)[id];
+	return heading ?? HATASK_HOME_SLOTS.find(slot => slot.id === id)?.label ?? id;
 }
 
 /** 選んだカードの名前の並び（ページを並べる画面の、お気に入りの縮小の絵に添える。モックの cardNamesFor） */

@@ -19,7 +19,7 @@ import {
 } from './favorites-cards.js';
 import type { VStorage } from '../world-types.js';
 import type { HataskCompactCard } from '@/utility/hatask-home-layout.js';
-import { HATASK_HOME_CARDS, HATASK_HOME_SLOTS, defaultHataskHomeLayout, hataskCompactCards } from '@/utility/hatask-home-layout.js';
+import { HATASK_COMPACT_HEADINGS, HATASK_HOME_CARDS, HATASK_HOME_SLOTS, defaultHataskHomeLayout, hataskCompactCards } from '@/utility/hatask-home-layout.js';
 
 /** 本物のスマホの 1 列（HataskNewHome.vue の HTN_COMPACT_MOBILE） */
 const MOBILE: HataskCompactCard[] = ['carousel', 'quick', 'login', 'quake', 'weekly', 'meal', 'rsvp', 'next', 'stats', 'plan', 'focus', 'widgets', 'todo', 'pair', 'support', 'feed', 'notices', 'tools'];
@@ -52,10 +52,19 @@ describe('選べるカード', () => {
 		for (const c of FAVORITE_CARDS) expect(c.icon).toMatch(/^ti-[a-z0-9-]+$/);
 	});
 
-	test('名前は本物のホームのカードの名前（本物の画面の見出しは i18n の鍵を持たないので、HATASK_HOME_SLOTS の label）', () => {
-		for (const id of FAVORITE_AVAILABLE) expect(favoriteName(id)).toBe(HATASK_HOME_SLOTS.find(s => s.id === id)!.label);
-		expect(favoriteCardNames(null)).toEqual(['calendar', 'todo', 'feeling', 'flowers'].map(favoriteName));
-		expect(favoriteCardNames(['stats', 'nope'])).toEqual([favoriteName('stats')]);
+	test('名前は、お気に入りのページでそのカードが見出しに出す字と同じ出どころ（HATASK_COMPACT_HEADINGS）。見出しのないカードだけ HATASK_HOME_SLOTS の label', () => {
+		for (const id of FAVORITE_AVAILABLE) {
+			const heading = (HATASK_COMPACT_HEADINGS as Record<string, string | undefined>)[id];
+			expect(favoriteName(id)).toBe(heading ?? HATASK_HOME_SLOTS.find(s => s.id === id)!.label);
+		}
+		// 見出しのないカード（よく使うアプリの段・ログイン日数・ウィジェット）は今までの名前のまま
+		for (const id of ['quick', 'login', 'widgets']) {
+			expect((HATASK_COMPACT_HEADINGS as Record<string, string | undefined>)[id]).toBeUndefined();
+			expect(favoriteName(id)).toBe(HATASK_HOME_SLOTS.find(s => s.id === id)!.label);
+		}
+		// 札と見出しが食い違っていた 4 枚（モックの帯と同じ字）
+		expect(favoriteCardNames(null)).toEqual(['Next Task', 'Hatask ToDo', 'Weekly Feeling', 'Flowers']);
+		expect(favoriteCardNames(['stats', 'nope'])).toEqual(['This Week']);
 	});
 
 	test('輪の項目の cards を、選べるカードだけの重ならない 4 枚までにする。null・空・読めない値は既定の 4 枚', () => {
