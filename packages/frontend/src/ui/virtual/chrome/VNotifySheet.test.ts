@@ -648,8 +648,8 @@ describe('CSS（モック index.html の .nl-*・.nf-text・.mn-switch）', () =
 			'.nl-row { position: relative; width: 100%; display: flex; gap: 11px; align-items: flex-start; padding: 9px 26px 9px 8px; border: 0; border-radius: 16px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }',
 			'.nl-row:hover { background: rgba(255,255,255,.07); }',
 			'.nl-row:focus-visible { outline: 2px solid var(--cool); outline-offset: -2px; }',
-			'.nl-row .nf-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.35; }',
-			'.nl-row .nf-body { margin-top: 2px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.4; }',
+			'.nl-row .nf-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.35; word-break: auto-phrase; }',
+			'.nl-row .nf-body { margin-top: 2px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.4; word-break: auto-phrase; }',
 			'.nl-top { display: flex; align-items: baseline; gap: 8px; }',
 			'.nl-top .nf-title { flex: 1; min-width: 0; }',
 			'.nl-time { flex: none; font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }',
@@ -667,6 +667,13 @@ describe('CSS（モック index.html の .nl-*・.nf-text・.mn-switch）', () =
 			'.nl-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 6px 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 18px; font-size: 13px; cursor: pointer; }',
 			'@media (prefers-reduced-motion: reduce) { .nl-track { transition: none; } .nl-pane { transition: opacity .2s; } }',
 		]) expect(src).toContain(line);
+	});
+
+	test('鐘の板の行の文は、語の途中で折り返さない（.nl-row の題と本文に word-break: auto-phrase）', () => {
+		for (const sel of ['.nl-row .nf-title', '.nl-row .nf-body']) {
+			const rule = src.match(new RegExp(`${sel.replace(/\./g, '\\.')} \\{([^}]*)\\}`));
+			expect(rule?.[1]).toContain('word-break: auto-phrase;');
+		}
 	});
 
 	test('行の字（344〜346 行・48 行）と入り切り（992〜996 行）はモックのまま', () => {

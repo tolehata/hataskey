@@ -429,8 +429,9 @@ defineExpose({ open, close, toggle, isOpen });
 .nl-row { position: relative; width: 100%; display: flex; gap: 11px; align-items: flex-start; padding: 9px 26px 9px 8px; border: 0; border-radius: 16px; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .nl-row:hover { background: rgba(255,255,255,.07); }
 .nl-row:focus-visible { outline: 2px solid var(--cool); outline-offset: -2px; }
-.nl-row .nf-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.35; }
-.nl-row .nf-body { margin-top: 2px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.4; }
+/* 日本語の文を語の途中で折り返さないため（本物の通知の文はモックより長い）。Chrome 119 以降は文節で折り返す */
+.nl-row .nf-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.35; word-break: auto-phrase; }
+.nl-row .nf-body { margin-top: 2px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.4; word-break: auto-phrase; }
 .nl-top { display: flex; align-items: baseline; gap: 8px; }
 .nl-top .nf-title { flex: 1; min-width: 0; }
 .nl-time { flex: none; font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
