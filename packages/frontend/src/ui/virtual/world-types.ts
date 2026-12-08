@@ -76,6 +76,15 @@ export type VQualityValues = {
 	shadows: boolean;
 	sunShadow: number;
 	particles: number;
+	// 量の受け持ちごとの値（細かく決めたときだけ入る。ないときは particles と同じ。world/part-quality.ts）
+	/** 天気（雨・雪・花びら）と雲のふちの光 */
+	particlesWeather?: number;
+	/** 火の粉と煙・炎の数 */
+	particlesFire?: number;
+	/** 植物の茂りと木の飾り */
+	particlesPlants?: number;
+	/** 光の筋に舞うほこり */
+	particlesMotes?: number;
 	plantSway: boolean;
 	glassBlur: boolean;
 	fpsCap: number;

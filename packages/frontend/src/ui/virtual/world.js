@@ -56,6 +56,7 @@ import { createBackdropProbe } from './scene/backdrop-probe.js';
 import { estimateBackdrop } from './logic/backdrop-estimate.js';
 import { createReadability } from './world/readability.js';
 import { createRenderGuard } from './world/render-guard.ts';
+import { createPartQualities, syncPartQualities } from './world/part-quality.ts';
 import { createRunGate } from './world/run-gate.ts';
 import { createTapGate } from './world/tap-gate.ts';
 import { createStringLights } from './scene/string-lights.js';
@@ -399,6 +400,15 @@ export function createWorld() {
 		const savedQuality = loadQuality(safeStorage);
 		let qualityState = qualityFor(savedQuality, recommended, { reduceMotion });
 		const quality = { ...qualityState.q };
+		// 量（particles）は部品の受け持ちごとに分けて持つ（天気・火の粉と煙・植物と木の飾り・光の筋のほこり）。
+		// 部品は作るときに渡された入れ物を持ち続けるので、部品ごとに 1 つずつ作って渡し、画質が変わるたびに中身を書き換える
+		const partQ = createPartQualities(quality);
+		/** 部品 → その部品に渡す画質の入れ物（なければ共有の quality） */
+		const qualityOf = new Map();
+		const withQuality = (part, q) => {
+			qualityOf.set(part, q);
+			return part;
+		};
 		const tierText = st => (st.label === '推奨' ? `推奨（${TIER_NAME[st.tier]}）` : st.label);
 		debug.setTier(tierText(qualityState));
 		// すりガラスのにじみの切り替え（モックは html の no-blur）は、Vue が qualityChanged の q.glassBlur で当てる
@@ -502,12 +512,13 @@ export function createWorld() {
 			}
 			return out;
 		};
-		const balcony = lounge(() => createBalcony(scene, quality, { now: clock.now }));
+		const balcony = lounge(() => createBalcony(scene, partQ.plants, { now: clock.now }));
+		withQuality(balcony, partQ.plants);
 		await sceneStep(1);
 		// 雲の影は空の雲と同じ模様で、街と山に落とす（遠景の設計 5.3）
-		const parts = [sky, createCity(scene, quality, { cloudShade: cloudShadeAt }), createCityTraffic(scene, quality), createMountains(scene, quality, { cloudShade: cloudShadeAt }), createClouds(scene, quality), createSea(scene, quality), balcony, balcony.facade];
+		const parts = [sky, createCity(scene, quality, { cloudShade: cloudShadeAt }), createCityTraffic(scene, quality), createMountains(scene, quality, { cloudShade: cloudShadeAt }), withQuality(createClouds(scene, partQ.weather), partQ.weather), createSea(scene, quality), balcony, balcony.facade];
 		await sceneStep(2);
-		const fire = lounge(() => createFire(scene, quality));
+		const fire = withQuality(lounge(() => createFire(scene, partQ.fire)), partQ.fire);
 		const ship = createShip(scene, quality);
 		const gulls = createGulls(scene, quality);
 		const skyEvents = createSkyEvents(scene, quality);
@@ -529,8 +540,8 @@ export function createWorld() {
 		const shadowSchedule = new ShadowSchedule();
 		shadowSchedule.setSway(true);
 		const sunShadowDir = new THREE.Vector3();
-		const weatherFx = createWeatherFx(scene, quality);
-		parts.push(fire, lounge(() => createSunbeams(scene, quality)), lounge(() => createStringLights(scene, quality)), lounge(() => createPlants(scene, quality)), lounge(() => createGreenery(scene, quality)), weatherFx, ship, gulls, skyEvents, presence);
+		const weatherFx = withQuality(createWeatherFx(scene, partQ.weather), partQ.weather);
+		parts.push(fire, withQuality(lounge(() => createSunbeams(scene, partQ.motes)), partQ.motes), lounge(() => createStringLights(scene, quality)), lounge(() => createPlants(scene, quality)), withQuality(lounge(() => createGreenery(scene, partQ.plants)), partQ.plants), weatherFx, ship, gulls, skyEvents, presence);
 		// 1F の部品の中にある明かり（火の明かり）も、景色の直下へ移す（位置はそのまま）
 		{
 			scene.updateMatrixWorld(true);
@@ -1254,7 +1265,9 @@ export function createWorld() {
 		function applyQuality(next) {
 			qualityState = next;
 			Object.assign(quality, next.q);
-			for (const part of parts) part.setQuality?.(quality);
+			// 量は新しい画質の値から決める（推奨に戻って新しい鍵が消えたとき、前の値を引きずらない）
+			syncPartQualities(partQ, next.q);
+			for (const part of parts) part.setQuality?.(qualityOf.get(part) ?? quality);
 			shadowSchedule.markDirty();
 			// 後処理は裏で組んでコンパイルしてから入れ替える（それまでは今の画質で描き続ける）
 			post.setQuality(quality);

@@ -86,7 +86,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<VMenuSlider :text="T.resolution" :min="0.5" :max="1" :step="0.05" :value="quality.q.pixelRatio" :format="percent" @release="v => emit('setItem', 'pixelRatio', v)"/>
 				<VMenuBand named :options="seaOptions" :current="quality.q.sea" :label="T.sea" @pick="v => emit('setItem', 'sea', v as number)"/>
 				<VMenuToggle v-for="[key, text, icon] in switches" :key="key" :text="text" :on="!!quality.q[key]" :icon="icon" @change="on => emit('setItem', key, on)"/>
-				<VMenuSlider :text="T.particles" :min="0.2" :max="1" :step="0.05" :value="quality.q.particles" :format="percent" @update="v => emit('setItem', 'particles', v)"/>
+				<VMenuSlider v-for="[part, key, text] in particleSliders" :key="key" :text="text" :min="0.2" :max="1" :step="0.05" :value="particlesOf(quality.q, part)" :format="percent" @update="v => emit('setItem', key, v)"/>
 				<VMenuBand named :options="fpsOptions" :current="quality.q.fpsCap" :label="T.fpsCap" @pick="v => emit('setItem', 'fpsCap', v as number)"/>
 				<button type="button" :class="c('glass-btn', 'mn-reset')" data-key="reset" :disabled="quality.auto" @click="emit('resetQuality')">{{ T.reset }}</button>
 			</div>
@@ -99,10 +99,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, inject, ref, useCssModule } from 'vue';
 import { CAPSULE_TIMELINES } from '../logic/capsule-timeline.js';
 import { V_CHROME } from '../inject.js';
+import { PARTICLE_KEYS, particlesOf } from '../world/part-quality.js';
 import VMenuBand from './VMenuBand.vue';
 import VMenuSlider from './VMenuSlider.vue';
 import VMenuToggle from './VMenuToggle.vue';
 import type { MenuBandOption } from './VMenuBand.vue';
+import type { ParticlePart } from '../world/part-quality.js';
 import type { VCapsuleTimeline, VPrefs, VQualityState, VQualityTier, VQualityValues } from '../world-types.js';
 import { i18n } from '@/i18n.js';
 
@@ -172,6 +174,12 @@ const timelineOptions = CAPSULE_TIMELINES.map((t): MenuBandOption => [t.id, t.la
 const switches = computed<Array<readonly [SwitchKey, string, string]>>(() => [
 	['bloom', T.value.bloom, 'sun-high'], ['lensFlare', T.value.lensFlare, 'aperture'], ['dof', T.value.dof, 'focus-2'],
 	['shadows', T.value.shadows, 'shadow'], ['plantSway', T.value.plantSway, 'plant'], ['glassBlur', T.value.glassBlur, 'blur'],
+]);
+
+// 量のつまみ：[受け持ち, 画質の鍵, 名前]。新しい鍵がなければ今までの particles と同じ値を出す
+const particleSliders = computed<Array<readonly [ParticlePart, (typeof PARTICLE_KEYS)[ParticlePart], string]>>(() => [
+	['weather', PARTICLE_KEYS.weather, T.value.particlesWeather], ['fire', PARTICLE_KEYS.fire, T.value.particlesFire],
+	['plants', PARTICLE_KEYS.plants, T.value.particlesPlants], ['motes', PARTICLE_KEYS.motes, T.value.particlesMotes],
 ]);
 
 const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`;

@@ -19209,9 +19209,21 @@ export interface Locale extends ILocale {
                  */
                 "glassBlur": string;
                 /**
-                 * 雨・雪・花びらの量
+                 * 天気（雨・雪・花びら）の量
                  */
-                "particles": string;
+                "particlesWeather": string;
+                /**
+                 * 火の粉と煙の量
+                 */
+                "particlesFire": string;
+                /**
+                 * 植物と木の飾りの量
+                 */
+                "particlesPlants": string;
+                /**
+                 * 光の筋に舞うほこりの量
+                 */
+                "particlesMotes": string;
                 /**
                  * なめらかさの上限
                  */

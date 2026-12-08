@@ -366,7 +366,7 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		expect(order).toEqual([
 			'解像度', '海の映り込み',
 			'光のにじみ', 'レンズフレアと光の筋', 'ピントのぼけと陽炎', '火の明かりの影', '植物の揺れ', 'ガラスのぼかし',
-			'雨・雪・花びらの量', 'なめらかさの上限', '推奨に戻す',
+			'天気（雨・雪・花びら）の量', '火の粉と煙の量', '植物と木の飾りの量', '光の筋に舞うほこりの量', 'なめらかさの上限', '推奨に戻す',
 		]);
 		const q = state.quality!.q;
 		const res = keyed('解像度') as HTMLInputElement;
@@ -394,17 +394,25 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 			input.checked = !input.checked;
 			input.dispatchEvent(new Event('change', { bubbles: true }));
 		});
-		const particles = keyed('雨・雪・花びらの量') as HTMLInputElement;
-		expect([particles.min, particles.max, particles.step]).toEqual(['0.2', '1', '0.05']);
-		particles.value = '0.5';
-		particles.dispatchEvent(new Event('input', { bubbles: true }));
+		// 量は 4 本のつまみ（形・刻みは今までの「雨・雪・花びらの量」と同じ）。動かすと、それぞれの鍵で送る
+		const particleNames = ['天気（雨・雪・花びら）の量', '火の粉と煙の量', '植物と木の飾りの量', '光の筋に舞うほこりの量'];
+		particleNames.forEach((name, i) => {
+			const slider = keyed(name) as HTMLInputElement;
+			expect([slider.min, slider.max, slider.step]).toEqual(['0.2', '1', '0.05']);
+			expect(slider.closest('label')?.querySelector('output')?.textContent).toBe(`${Math.round(q.particles * 100)}%`);
+			slider.value = String([0.3, 0.4, 0.5, 0.6][i]);
+			slider.dispatchEvent(new Event('input', { bubbles: true }));
+		});
 		expect(bandNames(bandOf('なめらかさの上限'))).toEqual(['30', '60', '上限なし']);
 		expect([...bandOf('なめらかさの上限').querySelectorAll('button i')].map(i => i.className)).toEqual(['ti ti-feather', 'ti ti-wind', 'ti ti-infinity']);
 		bandOf('なめらかさの上限').querySelectorAll('button')[2].click();
 		expect(events).toEqual([
 			['setItem', 'sea', 0],
 			...keys.map((k, i) => ['setItem', k, !q[keys[i]]]),
-			['setItem', 'particles', 0.5],
+			['setItem', 'particlesWeather', 0.3],
+			['setItem', 'particlesFire', 0.4],
+			['setItem', 'particlesPlants', 0.5],
+			['setItem', 'particlesMotes', 0.6],
 			['setItem', 'fpsCap', 0],
 		]);
 		// 推奨のあいだは「推奨に戻す」は押せない。細かく決めたら押せて、押すと resetQuality
@@ -422,6 +430,24 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		more.click();
 		await settle();
 		expect(body().querySelector('#mn-details')).toBeNull();
+	});
+
+	test('量のつまみは、新しい鍵があればその値、なければ今までの particles の値を出す。変えると細かく決めた扱いになる', async () => {
+		const fresh = qf(null, 'medium');
+		state.quality = qf(customize(fresh, 'particlesFire', 0.3), 'medium');
+		mount();
+		await openMenu();
+		keyed('details').click();
+		await settle();
+		const out = (name: string) => keyed(name).closest('label')?.querySelector('output')?.textContent;
+		const rest = `${Math.round(fresh.q.particles * 100)}%`;
+		expect(out('火の粉と煙の量')).toBe('30%');
+		expect([out('天気（雨・雪・花びら）の量'), out('植物と木の飾りの量'), out('光の筋に舞うほこりの量')]).toEqual([rest, rest, rest]);
+		expect(body().textContent).toContain('細かく決めています');
+		// 前の版で保存した custom（新しい鍵なし）は、4 つとも保存してある particles と同じ
+		state.quality = qf({ tier: 'medium', custom: { ...fresh.q, particles: 0.4 } }, 'medium');
+		await settle();
+		expect(['天気（雨・雪・花びら）の量', '火の粉と煙の量', '植物と木の飾りの量', '光の筋に舞うほこりの量'].map(out)).toEqual(['40%', '40%', '40%', '40%']);
 	});
 
 	test('離したときだけ反映するつまみ（解像度）は、動かしている間つまみの値が戻らない', async () => {
