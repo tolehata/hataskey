@@ -147,6 +147,20 @@ describe('UI切り替えモーダル', () => {
 		expect(reload).not.toHaveBeenCalled();
 	});
 
+	test('UI V のカードの見本は、焚き火のページの配置を描いた svg で、飾りとして読み上げない', async () => {
+		await mount();
+		const card = host.querySelector<HTMLButtonElement>('[data-ui="virtual"]');
+		if (!card) throw new Error('Expected the UI V card');
+		const art = card.querySelector('svg[class*="balconyArt"]');
+		if (!art) throw new Error('Expected the UI V sample to be an svg');
+		expect(art.getAttribute('aria-hidden')).toBe('true');
+		expect(art.getAttribute('focusable')).toBe('false');
+		// ページの中でぶつからない id の、焚き火の炎の塗りがある
+		expect(art.querySelector('#mkuisetup-uiv-flame')).not.toBeNull();
+		// 手すり・カプセルなどを、線で作った span ではなく svg の中に描いている
+		expect(card.querySelector('[class*="capsuleFace"]')).toBeNull();
+	});
+
 	test('UI V を押すと最初の読み込みが長い旨の確認が出て、まだ何も書かれない', async () => {
 		await mount();
 		button('Hataskey UI V').click();
