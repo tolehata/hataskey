@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 import locales from '../../../../../../locales/index.js';
-import { glassSkinClass } from '../glass/index.js';
+import { glassSkinClass, realContentClass } from '../glass/index.js';
 import { favoriteCardNames } from '../data/favorites-cards.js';
 import VRingEditor from './VRingEditor.vue';
 import type { App } from 'vue';
@@ -123,6 +123,9 @@ describe('VRingEditor：形', () => {
 		const inside = p.querySelector<HTMLElement>('.re-scroll > .re-host')!;
 		expect(inside.classList.contains(glassSkinClass)).toBe(true);
 		expect(inside.style.getPropertyValue('--MI_THEME-fg')).not.toBe('');
+		// 中はモックでも写しの CSS で描いていた（Shadow DOM）ので、本物の部品の入れ物の印を付け、UI V の部品の土台を外す。頭の段は UI V の部品のまま
+		expect(inside.classList.contains(realContentClass)).toBe(true);
+		expect(p.querySelector('.re-head')!.closest(`.${realContentClass}`)).toBeNull();
 		expect(inside.querySelector(':scope > .re')).not.toBeNull();
 	});
 

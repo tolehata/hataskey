@@ -86,7 +86,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 });
 
 // 暗い既定のテーマの値は本物のテーマを読む（ここでは本物の設定の読み込みの輪を避けて、値の形だけの偽物にする。値は glass/dark-base.test.ts）
-vi.mock('../glass/index.js', () => ({ glassSkinClass: 'v-glass-skin', darkBaseVars: () => ({ '--MI_THEME-fg': '#f4efe8', '--MI_THEME-bg': '#1a1b1e' }) }));
+vi.mock('../glass/index.js', () => ({ glassSkinClass: 'v-glass-skin', realContentClass: 'v-real', darkBaseVars: () => ({ '--MI_THEME-fg': '#f4efe8', '--MI_THEME-bg': '#1a1b1e' }) }));
 
 const user = (name: string | null, username = 'alice') => ({ id: 'u1', username, host: null, name, avatarUrl: null }) as unknown as Misskey.entities.UserLite;
 const makeNote = (id: string, o: Partial<Note> = {}): Note => ({
@@ -179,6 +179,8 @@ describe('浮かぶ投稿欄の形（post-form.js の openPostForm）', () => {
 		expect(current().props.suppressPostedToast).toBe(true);
 		// ガラスの上で読めるよう、暗い既定のテーマとガラスの層で描く
 		expect(postFormOf(f).classList.contains('v-glass-skin')).toBe(true);
+		// 本物の投稿欄はアプリの決まりのまま（本物の部品の入れ物の印 .v-real で、UI V の部品の土台を外す）
+		expect(postFormOf(f).classList.contains('v-real')).toBe(true);
 		expect(postFormOf(f).style.getPropertyValue('--MI_THEME-fg')).not.toBe('');
 		const x = closeBtnOf(f);
 		expect(x.getAttribute('aria-label')).toBe('閉じる');

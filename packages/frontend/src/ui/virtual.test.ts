@@ -386,6 +386,15 @@ describe('Hataskey UI V の入口', () => {
 		expect(window.document.documentElement.hasAttribute('data-v-ui')).toBe(false);
 	});
 
+	test('UI V の根に、UI V の部品の土台（glass/v-base.scss の .v-root）の印を付ける', () => {
+		mount();
+		const root = host.firstElementChild!;
+		expect(root.classList.contains('v-root')).toBe(true);
+		expect(root.querySelector('#v-scene')).not.toBeNull();
+		expect(root.querySelector('#v-chrome')).not.toBeNull();
+		expect(host.querySelectorAll('.v-root')).toHaveLength(1);
+	});
+
 	test('既定の選択と 1F で景色を始め、景色と窓口を配り、外すと片付ける', async () => {
 		const world = mount();
 		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));

@@ -8,7 +8,7 @@
 // ガラスの層（glass/glass-skin.scss の .v-glass-skin）と、暗い既定のテーマの変数（darkBaseVars）を付ける。
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
-import { darkBaseVars, glassSkinClass } from '../glass/index.js';
+import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import VDarkGlass from './VDarkGlass.vue';
 import type { App } from 'vue';
 
@@ -43,6 +43,13 @@ describe('VDarkGlass', () => {
 		expect(frame().classList.contains('snap-scale')).toBe(true);
 		expect(frame().classList.contains(glassSkinClass)).toBe(true);
 		expect(frame().querySelector('.inside')).not.toBeNull();
+	});
+
+	test('中は本物の画面なので、本物の部品の入れ物の印（.v-real）を付け、UI V の部品の土台（border-box・16px・行の高さ normal・絵の戻し）を外す', () => {
+		mount();
+		expect(frame().classList.contains(realContentClass)).toBe(true);
+		state.flow = true;
+		return nextTick().then(() => expect(frame().classList.contains(realContentClass)).toBe(true));
 	});
 
 	test('暗い既定のテーマの変数を全部付ける', () => {

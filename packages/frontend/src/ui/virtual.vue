@@ -12,7 +12,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 -->
 
 <template>
-<div :class="$style.root" @pointerdown.capture="onScenePointerDown">
+<div :class="[$style.root, vRootClass]" @pointerdown.capture="onScenePointerDown">
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
 	<!-- 板の右上の ×（景色が自分で閉じる臨時のページ）は、閉じている途中として覚える（data/ring-edit.ts の createClosingTemps） -->
 	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]" @click.capture="closingTemps.panelClick"></div>
@@ -177,6 +177,7 @@ import { createTempPageEsc, listenEsc } from './virtual/esc.js';
 import { useVHistory } from './virtual/use-v-history.js';
 import { createChromeHide } from './virtual/chrome/chrome-hide.js';
 import { keepGlassUiOff } from './virtual/glass/glass-ui-class.js';
+import { vRootClass } from './virtual/glass/index.js';
 import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland, registerActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
@@ -957,7 +958,8 @@ onBeforeUnmount(() => {
 
 <style lang="scss" module>
 /* UI V の字と色（モック index.html の html・body の写し。html に掛かるものは下の :global の所）。
-   本物の画面のポップアップ（共通の層）は、この外に出るので、いつもの字と色のまま */
+   本物の画面のポップアップ（共通の層）は、この外に出るので、いつもの字と色のまま。
+   字の大きさの基準（16px）・行の高さ（normal）・border-box・Tabler の絵の形は、根の印（vRootClass）で UI V の部品の土台（glass/v-base.scss）が当てる */
 .root {
 	color: var(--ink);
 	font-family: var(--font);

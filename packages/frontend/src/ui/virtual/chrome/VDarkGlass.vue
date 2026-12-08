@@ -9,20 +9,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 中は本物の画面なので、使う人のテーマ（明るい・別の新しい見た目）に関わらず、暗い既定のテーマの変数（glass/dark-base.ts の darkBaseVars）を置き、
 ガラスの層（glass/glass-skin.scss の .v-glass-skin）をかける（Review Focus 2）。
 字の組みは本物の html の値に戻す（モックの写しは、写しの根に本物の html の CSS を持っていた。景色の .gpage の字は中へ持ち込まない）。
+本物の部品の入れ物の印（.v-real）を付け、UI V の部品の土台（glass/v-base.scss の border-box・16px・行の高さ normal・絵の戻し）を中に当てない。
 中身は縦に並べる（帯と本物の画面を重ねず、合わせて板の大きさになる）。
 flow（タイムライン）のときは板に重ねず、置かれた所の流れの中で倍率だけを zoom でかける（モック timeline-fake.js の .tl-snap-scale と同じ。
 上のナビの下の投稿の一覧が縦に送られるので、大きさは決めない）。
 -->
 
 <template>
-<div :class="c('snap-scale', glassSkinClass)" :style="frameStyle">
+<div :class="c('snap-scale', glassSkinClass, realContentClass)" :style="frameStyle">
 	<slot/>
 </div>
 </template>
 
 <script lang="ts" setup>
 import { computed, useCssModule } from 'vue';
-import { darkBaseVars, glassSkinClass } from '../glass/index.js';
+import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import { panelSize } from '../logic/panel-size.js';
 import type { CSSProperties } from 'vue';
 

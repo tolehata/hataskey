@@ -12,6 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 session が null になったら、消える動き（.closing）のあとに外す。
 モックは写しの外枠（本物の html の CSS とテーマの値を持つ入れ物）とガラスの層を Shadow DOM に入れていた。ここは .re-host に
 暗い既定のテーマの値（darkBaseVars）とガラスの層（.v-glass-skin）を置き、字の組みを本物の html に戻す（glass/_v-real-type.scss）。
+同じわけで、.re-host には本物の部品の入れ物の印（.v-real）を付け、UI V の部品の土台（glass/v-base.scss）を中に当てない（頭の段はモックでも影の外なので当てる）。
 縮小は種類の絵と札だけ（モックの本物の画面の写真は持たない）。
 -->
 
@@ -41,7 +42,7 @@ session が null になったら、消える動き（.closing）のあとに外�
 			</span>
 		</header>
 		<div ref="scrollEl" :class="c('re-scroll')">
-			<div :class="c('re-host', glassSkinClass)" :style="darkVars">
+			<div :class="c('re-host', glassSkinClass, realContentClass)" :style="darkVars">
 				<div ref="reEl" :class="c('re')">
 					<p :class="c('re-cap')">{{ i18n.ts._hata._uiV.ringEd.shown }}</p>
 					<div ref="rowsEl" :class="c('re-rows')">
@@ -117,7 +118,7 @@ session が null になったら、消える動き（.closing）のあとに外�
 <script lang="ts" setup>
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useCssModule, useTemplateRef, watch } from 'vue';
 import { PAGE_KINDS, RING_MAX, ringAdd, ringAddable, ringAnchor, ringHide, ringMove, ringNudge } from '../logic/page-ring.js';
-import { darkBaseVars, glassSkinClass } from '../glass/index.js';
+import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import { favoriteCardNames } from '../data/favorites-cards.js';
 import { KIND_ICONS } from './page-dots.js';
 import { kindName, pageLabel, timelineName } from './page-names.js';

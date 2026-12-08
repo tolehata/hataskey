@@ -8,6 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post-form の写し）。手前の板の層（#v-menus。モックの #menus）に置く。
 - 幕（.pf-back）と、真ん中のガラスの投稿欄（.post-form.glass、role=dialog、「ノートを書く」／返信なら「返信を書く」）。
 - 中身は本物の投稿欄（MkPostForm。fixed・自分ではフォーカスしない）。暗い既定のテーマの値とガラスの層（glass/index.ts）で描く。開いて 50ms で本文へフォーカス。
+  本物の部品の入れ物の印（.v-real）を付け、UI V の部品の土台（glass/v-base.scss）を当てない（字の大きさ・行の高さ・絵はアプリの決まりのまま）。
   モックの × は頭の段の右の端。本物の投稿欄の頭の段には差し込めないので、本物の投稿欄と × を 1 つの箱（.pf-main）に入れ、× を頭の段の右に重ねる
   （連合なしの確認の板が上に開いても、× は頭の段と一緒に動く）。
 - ×・幕・Esc（本文・注意書きで打った Esc）で閉じる。ページを移った（pageLeave）・扉が閉まり始めた（rideStarted）ときも閉じる（モック main.js の closePopups）。
@@ -43,7 +44,7 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 			<div :class="c('pf-main')" :inert="confirming(f)">
 				<MkPostForm
 					:ref="el => setForm(f.key, el)"
-					:class="[$style.form, glassSkinClass]"
+					:class="[$style.form, glassSkinClass, realContentClass]"
 					:style="formVars"
 					:reply="f.reply"
 					:renote="f.renote"
@@ -65,7 +66,7 @@ main.js 962〜983 行の openPost、index.html 699〜704 行の .pf-back・.post
 <script lang="ts" setup>
 import { computed, inject, onBeforeUnmount, onMounted, shallowRef, useCssModule } from 'vue';
 import { V_WORLD } from '../inject.js';
-import { darkBaseVars, glassSkinClass } from '../glass/index.js';
+import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
 import { useLocalOnlyConfirm } from './local-only-confirm.js';
 import type * as Misskey from 'cherrypick-js';

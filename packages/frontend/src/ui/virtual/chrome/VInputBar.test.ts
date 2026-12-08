@@ -81,7 +81,7 @@ vi.mock('@/components/MkPostForm.vue', async () => {
 });
 
 // 暗い既定のテーマの値は本物のテーマを読む（ここでは本物の設定の読み込みの輪を避けて、値の形だけの偽物にする。値は glass/dark-base.test.ts）
-vi.mock('../glass/index.js', () => ({ glassSkinClass: 'v-glass-skin', darkBaseVars: () => ({ '--MI_THEME-fg': '#f4efe8', '--MI_THEME-bg': '#1a1b1e' }) }));
+vi.mock('../glass/index.js', () => ({ glassSkinClass: 'v-glass-skin', realContentClass: 'v-real', darkBaseVars: () => ({ '--MI_THEME-fg': '#f4efe8', '--MI_THEME-bg': '#1a1b1e' }) }));
 
 /** 今の（いちばん新しい、生きている）本物の投稿欄 */
 const current = () => form.entries.filter(e => e.alive).at(-1)!;
@@ -193,6 +193,8 @@ describe('1 行の「ノート」と、本物の投稿欄への入れ替わり',
 		expect(current().props.suppressPostedToast).toBe(true);
 		// 本物の投稿欄は、ガラスの上で読めるよう、暗い既定のテーマとガラスの層で描く
 		expect(postForm().classList.contains('v-glass-skin')).toBe(true);
+		// 本物の投稿欄はアプリの決まりのまま（本物の部品の入れ物の印 .v-real で、UI V の部品の土台を外す）
+		expect(postForm().classList.contains('v-real')).toBe(true);
 		expect(postForm().style.getPropertyValue('--MI_THEME-fg')).not.toBe('');
 		// ガラスの高さは中身に合わせる（1 行のときは 48px）
 		expect(box().style.height).toBe('48px');

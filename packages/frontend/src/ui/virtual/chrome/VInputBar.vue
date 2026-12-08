@@ -7,6 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 下の入力バー（設計 6.4。モック ui/people.js 32〜118 行の入力バー・278〜330 行の annSlot・openNote・setOnFire と、
 index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann・.composer の写し）。人の層（#v-people）に置く。
 - 中身は本物の投稿欄（MkPostForm。fixed・自分ではフォーカスしない）。暗い既定のテーマの値とガラスの層（glass/index.ts）で描く。
+  本物の部品の入れ物の印（.v-real）を付け、UI V の部品の土台（glass/v-base.scss）を当てない（字の大きさ・行の高さ・絵はアプリの決まりのまま）。
 - 書きかけも返信の相手もない間は 1 行（.collapsed）。本文の欄だけを残し、横に ↑ を出す（書きかけがあるときだけ押せ、押すと広げて本物の送るボタンを押す）。
   触れると collapsed が外れ、ガラスの高さを中身に合わせて伸ばす。フォーカスが外へ出て、書きかけも返信の相手もなければ 1 行に戻る（Esc も）。
   本物の投稿欄が開いたポップアップ（UI V の外の共通の層）へフォーカスが移ったときは、書いている途中なので戻さない。
@@ -36,7 +37,7 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 					<MkPostForm
 						ref="postFormRef"
 						:key="formKey"
-						:class="[$style.form, glassSkinClass]"
+						:class="[$style.form, glassSkinClass, realContentClass]"
 						:style="formVars"
 						:inert="confirm.shown.value"
 						:reply="shown.reply"
@@ -64,7 +65,7 @@ index.html の #people・.chat・.chat-box・.chat-hide・.chat-show・.chat-ann
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, onUpdated, readonly, ref, shallowRef, useCssModule, useTemplateRef, watch } from 'vue';
 import { V_WORLD } from '../inject.js';
-import { darkBaseVars, glassSkinClass } from '../glass/index.js';
+import { darkBaseVars, glassSkinClass, realContentClass } from '../glass/index.js';
 import VLocalOnlyConfirm from './VLocalOnlyConfirm.vue';
 import { useLocalOnlyConfirm } from './local-only-confirm.js';
 import type * as Misskey from 'cherrypick-js';
