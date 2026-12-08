@@ -2879,19 +2879,20 @@ describe('カードの層（VCardsLayer。投稿のカード・プロフィー�
 		expect([...pc().querySelectorAll('.acts > button')].map(b => b.getAttribute('aria-label'))).toEqual(['プロフィール']);
 	});
 
-	test('UI V の間は Hataskey UI 2 のグラス表示（html.hataGlassUi）を外し、付け直されてもすぐ外す（UI S の hataskey3.vue と同じ）', async () => {
+	test('UI V を開いても Hataskey UI 2 のグラス表示（html.hataGlassUi）は外さない（起動のときに付いていれば付いたまま。板の中の本物の画面がグラス表示の見た目で出る）', async () => {
 		const html = window.document.documentElement;
 		html.classList.add('hataGlassUi');
 		try {
 			mount();
-			expect(html.classList.contains('hataGlassUi')).toBe(false);
-			html.classList.add('hataGlassUi');
+			expect(html.classList.contains('hataGlassUi')).toBe(true);
+			await new Promise<void>(r => window.setTimeout(r, 0));
+			expect(html.classList.contains('hataGlassUi')).toBe(true);
+			// 見張りはないので、外されたままのものを付け直したりもしない
+			html.classList.remove('hataGlassUi');
 			await new Promise<void>(r => window.setTimeout(r, 0));
 			expect(html.classList.contains('hataGlassUi')).toBe(false);
 			unmount();
-			html.classList.add('hataGlassUi');
-			await new Promise<void>(r => window.setTimeout(r, 0));
-			expect(html.classList.contains('hataGlassUi')).toBe(true);
+			expect(html.classList.contains('hataGlassUi')).toBe(false);
 		} finally {
 			html.classList.remove('hataGlassUi');
 		}

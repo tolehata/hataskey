@@ -177,7 +177,6 @@ import { openUiSetup } from './virtual/open-ui-setup.js';
 import { createTempPageEsc, listenEsc } from './virtual/esc.js';
 import { useVHistory } from './virtual/use-v-history.js';
 import { createChromeHide } from './virtual/chrome/chrome-hide.js';
-import { keepGlassUiOff } from './virtual/glass/glass-ui-class.js';
 import { vRootClass } from './virtual/glass/index.js';
 import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland, registerActions } from './virtual/inject.js';
 import VBootScreen from './virtual/chrome/VBootScreen.vue';
@@ -924,15 +923,12 @@ async function start() {
 
 /** 窓の Esc（開いている板を閉じ、なければ前の臨時のページを閉じる）。UI V を開いている間だけ聞く */
 let unlistenEsc: (() => void) | null = null;
-/** Hataskey UI 2 のグラス表示（html.hataGlassUi）を外しておく見張り（UI S の hataskey3.vue と同じ。カードと本物のポップアップの見た目のため） */
-let stopGlassUiOff: (() => void) | null = null;
 /** メインのルーターの移りを道筋の口へ回す navHook を外す（前の navHook に戻す） */
 let removeNavHook: (() => void) | null = null;
 
 onMounted(() => {
 	window.document.documentElement.dataset.vUi = 'true';
 	unlistenEsc = listenEsc(window, tempPageEsc.onEsc);
-	stopGlassUiOff = keepGlassUiOff();
 	removeNavHook = installNavHook(mainRouter, path => actions.openRoute(path));
 	window.addEventListener('pointerdown', onPickerOutsidePress, true);
 	window.addEventListener('resize', syncPageRoom);
@@ -941,7 +937,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
 	disposed = true;
 	unlistenEsc?.();
-	stopGlassUiOff?.();
 	removeNavHook?.();
 	vHistory.dispose();
 	tempPageEsc.dispose();
