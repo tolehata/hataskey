@@ -21,7 +21,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 <Teleport v-if="menuEl && profile" :to="menuEl">
 	<!-- 上：サーバーの名前と、タイムラインの表示の調整（調整の板は UI S の中だけにあるので、いまは閉じるだけ） -->
 	<div :class="c('sm-logo-row')">
-		<button type="button" :class="c('sm-logo')" @click="act(() => openInstanceMenu($event))">
+		<button type="button" :class="c('sm-logo')" @click="openSub($event.currentTarget as HTMLElement, () => openInstanceMenu($event))">
 			<span :class="c('sm-logo-wrap')">
 				<span :class="c('sm-logo-sub')">{{ T.hereIs }}</span>
 				<span :class="c('sm-logo-text')">{{ serverName }}</span>
@@ -100,7 +100,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useCssModule, useTemplateRef } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, useCssModule, useTemplateRef, watch } from 'vue';
 import { instanceName } from '@@/js/config.js';
 import { loadAvatarImage } from '../data/avatar.js';
 import { SIDE_MENU_STORAGE_KEYS, readSideMenu, sideMenuWidgetRoute } from '../data/side-menu.js';
@@ -190,7 +190,15 @@ function act(fn: () => void) {
 	fn();
 }
 
+/** 押すと小窓（メニュー）を開く、並びの項目（本物の navbarItemDef の action が os.popupMenu を開くもの。ヘルプ・サーバー情報・ツール） */
+const SUB_MENU_IDS: ReadonlySet<string> = new Set(['help', 'about', 'tools']);
+
 function onItem(item: SideMenuButton, ev: MouseEvent) {
+	if (SUB_MENU_IDS.has(item.menuId)) {
+		// 小窓を開く項目は、左メニューを開いたまま、押した項目のそばに小窓を出す（ev.currentTarget は同期のうちにしか使えない）
+		openSub(ev.currentTarget as HTMLElement, () => emit('item', item, ev));
+		return;
+	}
 	close({ quiet: true });
 	emit('item', item, ev);
 }
@@ -202,20 +210,113 @@ function onWidget(w: SideMenuWidget) {
 	if (path) actions?.openRoute(path);
 }
 
-/** もっと！：本物のランチパッド（押したボタンに出す） */
-async function onMore(ev: MouseEvent) {
+/** もっと！：本物のランチパッド（押したボタンに出す。左メニューは開いたまま） */
+function onMore(ev: MouseEvent) {
 	const anchor = ev.currentTarget as HTMLElement;
-	close({ quiet: true });
-	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkLaunchPad.vue').then(m => m.default), { anchorElement: anchor }, {
-		closed: () => dispose(),
+	openSub(anchor, async () => {
+		const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkLaunchPad.vue').then(m => m.default), { anchorElement: anchor }, {
+			closed: () => dispose(),
+		});
 	});
 }
 
-/** アカウント：本物のアカウントのメニュー（押したボタンに出す） */
+/** アカウント：本物のアカウントのメニュー（押したボタンに出す。左メニューは開いたまま） */
 function onAccount(ev: MouseEvent) {
 	const anchor = ev.currentTarget as HTMLElement;
+	openSub(anchor, () => getAccountMenu({ withExtraOperation: true }).then(items => os.popupMenu(items, anchor)));
+}
+
+// ── 小窓（サブメニュー）：左メニューを閉じずに、その横に出す ──
+// 小窓は本物の os.popups に積まれる（os.popupMenu・ランチパッド・サーバーのメニューなど、どれも同じ）ので、押したあとに増えたものを小窓として見張る。
+// 小窓は左メニューより手前に出る（os.popup の高い優先度）。小窓の項目を選んで閉じたら、左メニューも閉じる（選んだ項目が別の画面を開くため）。
+// 外を押す・Esc で閉じたときは、左メニューは開いたまま、押した項目へフォーカスを戻す。Esc は積み重ね（esc.ts）にも小窓の層を積み、1 回で小窓だけが閉じる。
+// 小窓が開かなかったとき（読み込めない・何も出さない項目）は、見張りをやめて今までどおり閉じる。左メニューの幕は小窓の後ろなので、幕を押す余地はない。
+const SUB_WAIT_MS = 4000;
+
+type Sub = { anchor: HTMLElement; known: Set<number>; ids: Set<number>; dismissed: boolean; timer: number; stop: () => void };
+let sub: Sub | null = null;
+
+const popupIds = () => os.popups.value.map(p => p.id);
+/** 小窓の中（メニュー・ランチパッド）を押したか。外なら閉じる押し */
+const inSubPopup = (t: EventTarget | null) => t instanceof Element && t.closest('[role="menu"], .szkkfdyq') != null;
+
+function openSub(anchor: HTMLElement, run: () => unknown) {
+	if (sub) return;
+	const next: Sub = { anchor, known: new Set(popupIds()), ids: new Set(), dismissed: false, timer: 0, stop: () => {} };
+	sub = next;
+	next.timer = window.setTimeout(() => {
+		// 小窓が出なかった：今までどおり閉じる
+		if (sub === next) {
+			endSub();
+			close({ quiet: true });
+		}
+	}, SUB_WAIT_MS);
+	next.stop = watch(popupIds, () => checkSub(next), { flush: 'sync' });
+	try {
+		void Promise.resolve(run()).catch(() => {});
+	} catch {
+		// 開けなかった：待ち時間のあとに閉じる
+	}
+}
+
+function checkSub(cur: Sub) {
+	if (sub !== cur) return;
+	const ids = popupIds();
+	const fresh = ids.filter(id => !cur.known.has(id) && !cur.ids.has(id));
+	if (fresh.length) {
+		const first = cur.ids.size === 0;
+		for (const id of fresh) cur.ids.add(id);
+		if (first) {
+			window.clearTimeout(cur.timer);
+			window.addEventListener('keydown', onSubKey, true);
+			window.addEventListener('pointerdown', onSubPointer, true);
+			escStack.open('side-submenu', closeSubByEsc);
+		}
+		return;
+	}
+	if (cur.ids.size && [...cur.ids].every(id => !ids.includes(id))) finishSub(cur);
+}
+
+/** 小窓が全部閉じた：外・Esc で閉じたなら左メニューは残して項目へフォーカス、項目を選んだなら左メニューも閉じる */
+function finishSub(cur: Sub) {
+	const { anchor, dismissed } = cur;
+	endSub();
+	if (!isOpen.value) return;
+	if (dismissed) {
+		if (anchor.isConnected) anchor.focus({ preventScroll: true });
+		return;
+	}
 	close({ quiet: true });
-	void getAccountMenu({ withExtraOperation: true }).then(items => os.popupMenu(items, anchor));
+}
+
+/** 見張りをやめる（小窓そのものは触らない） */
+function endSub() {
+	const cur = sub;
+	if (!cur) return;
+	sub = null;
+	window.clearTimeout(cur.timer);
+	cur.stop();
+	window.removeEventListener('keydown', onSubKey, true);
+	window.removeEventListener('pointerdown', onSubPointer, true);
+	escStack.close('side-submenu');
+}
+
+function onSubKey(ev: KeyboardEvent) {
+	if (ev.key === 'Escape' && sub) sub.dismissed = true;
+}
+
+function onSubPointer(ev: PointerEvent) {
+	if (sub && !inSubPopup(ev.target)) sub.dismissed = true;
+}
+
+/** Esc（ブラウザの戻る）の積み重ねから：小窓だけを閉じる（左メニューは開いたまま） */
+function closeSubByEsc() {
+	const cur = sub;
+	if (!cur) return;
+	cur.dismissed = true;
+	os.popups.value = os.popups.value.filter(p => !cur.ids.has(p.id));
+	// popups が変わると checkSub が呼ばれて終わる。呼ばれなかったとき（外れていた）のために
+	if (sub === cur) finishSub(cur);
 }
 
 /** リアルタイム：本物の切り替え（覚えて、読み込み直す） */
@@ -246,6 +347,7 @@ function open() {
 /** restore：× や Esc で閉じたら ≡ にフォーカスを戻す。quiet：項目を押した・ほかのもの（人の一覧・操作盤）を開いた・扉が閉まり始めた */
 function close({ restore = false, quiet = false } = {}) {
 	if (!isOpen.value) return;
+	endSub();
 	isOpen.value = false;
 	menuPanel?.want(null);
 	const btn = chrome?.sideMenuButton.value;
@@ -263,7 +365,7 @@ function toggle() {
 /** 外を押したら閉じる（カプセルの中と幕は、それぞれの押し方で） */
 function onPointerDownOutside(ev: PointerEvent) {
 	const t = ev.target;
-	if (!isOpen.value || !(t instanceof Node)) return;
+	if (!isOpen.value || !(t instanceof Node) || sub) return;
 	if (chrome?.cap.value?.contains(t) || t === scrimEl.value) return;
 	close({ quiet: true });
 }
@@ -297,6 +399,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
 	disposed = true;
+	endSub();
 	window.removeEventListener('pointerdown', onPointerDownOutside, true);
 	window.removeEventListener('resize', onResize);
 	window.removeEventListener('storage', onStorage);

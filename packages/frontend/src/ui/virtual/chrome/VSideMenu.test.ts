@@ -27,6 +27,9 @@ const mocks = vi.hoisted(() => ({
 	storeSet: vi.fn(async () => {}),
 	faces: [] as Array<{ id: string; size: number; image: unknown; canvas: HTMLCanvasElement }>,
 	loadAvatar: vi.fn(),
+	/** 本物の os.popups（積まれている小窓）。popupMenu・ランチパッドの偽物が積む */
+	popups: { value: [] as Array<{ id: number }> },
+	popupId: 0,
 }));
 // 並びは本物の保存の読み手（data/side-menu.ts。そちらの試しで確かめる）の代わりに、試しの並びを返す
 vi.mock('../data/side-menu.js', () => ({
@@ -34,7 +37,11 @@ vi.mock('../data/side-menu.js', () => ({
 	readSideMenu: mocks.read,
 	sideMenuWidgetRoute: (kind: string) => (kind === 'flowers' ? '/hatask' : null),
 }));
-vi.mock('@/os.js', () => ({ popupMenu: mocks.popupMenu, popupAsyncWithDialog: mocks.popupAsyncWithDialog }));
+vi.mock('@/os.js', async () => {
+	const { ref: vueRef } = await import('vue');
+	mocks.popups = vueRef<Array<{ id: number }>>([]) as unknown as typeof mocks.popups;
+	return { popupMenu: mocks.popupMenu, popupAsyncWithDialog: mocks.popupAsyncWithDialog, popups: mocks.popups };
+});
 vi.mock('@/accounts.js', () => ({ getAccountMenu: mocks.getAccountMenu }));
 vi.mock('@/ui/_common_/common.js', () => ({ openInstanceMenu: mocks.openInstanceMenu }));
 vi.mock('@/instance.js', () => ({ instance: { name: 'Test server' } }));
@@ -83,6 +90,7 @@ const PROFILE: SideMenuProfile = {
 			{ type: 'widget', id: 'w1', kind: 'flowers', label: 'お花', shape: 'pill', size: 'normal' },
 		] },
 		button('earthquake', 'ti ti-activity', '地震・津波情報', { showLabel: false }),
+		button('help', 'ti ti-help-circle', 'ヘルプ'),
 	],
 };
 const ME: VPerson = { id: 'me', name: 'わたし', handle: '@me', avatarUrl: 'https://example.test/me.webp', muted: false, ...personLook('me') };
@@ -127,6 +135,9 @@ const fixed = () => [...menu().querySelectorAll<HTMLButtonElement>('.sm-nav > bu
 const frameOf = (dt: number): VFrame => ({ dt, floor: 1, onFire: 1, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null });
 const frames = (ms: number, dt = 16) => { for (let t = 0; t < ms; t += dt) world.events.emit('frame', frameOf(dt)); };
 const press = (target: EventTarget, key: string) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+/** 積まれている小窓（本物の os.popups）を増やす・全部閉じる */
+const addPopup = () => { mocks.popups.value = [...mocks.popups.value, { id: ++mocks.popupId }]; };
+const clearPopups = () => { mocks.popups.value = []; };
 const pointerDown = (target: Element) => target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 
 async function openMenu() {
@@ -145,7 +156,9 @@ beforeEach(() => {
 	items.length = 0;
 	mocks.read.mockReset().mockImplementation(() => PROFILE);
 	mocks.popupMenu.mockReset();
-	mocks.popupAsyncWithDialog.mockClear();
+	mocks.popupAsyncWithDialog.mockReset().mockImplementation(async (..._args: unknown[]) => ({ dispose: () => {} }));
+	mocks.popups.value = [];
+	mocks.popupId = 0;
 	mocks.getAccountMenu.mockClear();
 	mocks.openInstanceMenu.mockReset();
 	mocks.storeSet.mockClear();
@@ -162,6 +175,7 @@ afterEach(() => {
 	host.remove();
 	unlistenEsc();
 	escStack.close('side-menu');
+	escStack.close('side-submenu');
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
@@ -225,7 +239,7 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 		expect([...scroll.children].map(e => ['sm-studio', 'sm-divider', 'sm-nav'].find(c => e.classList.contains(c)))).toEqual(['sm-studio', 'sm-divider', 'sm-nav']);
 		const studio = scroll.querySelector<HTMLElement>(':scope > .sm-studio')!;
 		expect(studio.style.getPropertyValue('--sm-columns')).toBe('1');
-		expect([...studio.querySelectorAll('button.sm-item')].map(b => (b as HTMLElement).dataset.menuId)).toEqual(['timeline', 'notifications', 'announcements', 'drive', 'earthquake']);
+		expect([...studio.querySelectorAll('button.sm-item')].map(b => (b as HTMLElement).dataset.menuId)).toEqual(['timeline', 'notifications', 'announcements', 'drive', 'earthquake', 'help']);
 		expect(fixed().map(b => b.querySelector('.sm-label')!.textContent)).toEqual(['もっと！', '設定', 'リアルタイム']);
 		expect(fixed().map(b => b.querySelector('.sm-icon')!.className.split(' ').filter(c => c.startsWith('ti')).join(' '))).toEqual(['ti ti-dots', 'ti ti-settings', 'ti ti-bolt']);
 
@@ -454,29 +468,156 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 		expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
 	});
 
-	test('もっと！は本物のランチパッド、アカウントは本物のアカウントのメニュー、サーバーの名前はサーバーのメニュー（押したボタンに出す）', async () => {
+	test('もっと！は本物のランチパッド、アカウントは本物のアカウントのメニュー、サーバーの名前はサーバーのメニュー（押したボタンに出す）。どれも左メニューは開いたまま', async () => {
+		mocks.popupMenu.mockImplementation(async () => { addPopup(); });
+		mocks.popupAsyncWithDialog.mockImplementation(async () => { addPopup(); return { dispose: () => {} }; });
+		mocks.openInstanceMenu.mockImplementation(() => { addPopup(); });
 		mount();
 		await openMenu();
 		const more = fixed()[0];
 		more.click();
 		await nextTick();
-		expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
 		await vi.waitFor(() => expect(mocks.popupAsyncWithDialog).toHaveBeenCalledTimes(1));
 		expect(mocks.popupAsyncWithDialog.mock.calls[0][1]).toEqual({ anchorElement: more });
+		expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+		// 小窓の外を押して閉じる
+		pointerDown(window.document.body);
+		clearPopups();
+		await nextTick();
+		expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
 
-		await openMenu();
 		const account = menu().querySelector<HTMLButtonElement>('.sm-account')!;
 		account.click();
 		await vi.waitFor(() => expect(mocks.popupMenu).toHaveBeenCalledTimes(1));
 		expect(mocks.getAccountMenu).toHaveBeenCalledExactlyOnceWith({ withExtraOperation: true });
 		expect(mocks.popupMenu).toHaveBeenCalledWith([{ type: 'label', text: 'me' }], account);
+		expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+		// 小窓の外を押して閉じる
+		pointerDown(window.document.body);
+		clearPopups();
+		await nextTick();
+		expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
 
-		await openMenu();
 		const logo = menu().querySelector<HTMLButtonElement>('.sm-logo')!;
 		logo.click();
 		expect(mocks.openInstanceMenu).toHaveBeenCalledTimes(1);
 		expect(mocks.openInstanceMenu.mock.calls[0][0]).toBeInstanceOf(MouseEvent);
-		expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+		expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+	});
+
+	describe('小窓（サブメニュー）を開いても、左メニューは閉じずに残す', () => {
+		const accountBtn = () => menu().querySelector<HTMLButtonElement>('.sm-account')!;
+		const submenu = () => {
+			const el = window.document.createElement('div');
+			el.setAttribute('role', 'menu');
+			const row = window.document.createElement('button');
+			el.append(row);
+			window.document.body.append(el);
+			return { el, row };
+		};
+		async function openAccountMenu() {
+			mocks.popupMenu.mockImplementation(async () => { addPopup(); });
+			mount();
+			await openMenu();
+			accountBtn().focus();
+			accountBtn().click();
+			await vi.waitFor(() => expect(mocks.popupMenu).toHaveBeenCalledTimes(1));
+		}
+
+		test('アカウントの行を押しても、左メニューは開いたまま（幕・× も残る）。小窓の分の Esc の層が積まれる', async () => {
+			await openAccountMenu();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+			expect(scrim().classList.contains('on')).toBe(true);
+			expect(escStack.size).toBe(2);
+		});
+
+		test('小窓の項目を選んで閉じると、左メニューも閉じる（選んだ項目が別の画面を開くため）', async () => {
+			await openAccountMenu();
+			const { row } = submenu();
+			pointerDown(row);
+			row.click();
+			clearPopups();
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+			expect(scrim().classList.contains('on')).toBe(false);
+			expect(escStack.size).toBe(0);
+		});
+
+		test('小窓の外を押して閉じても、左メニューは開いたまま残り、押した項目へフォーカスが戻る', async () => {
+			await openAccountMenu();
+			const outside = window.document.createElement('div');
+			window.document.body.append(outside);
+			outside.focus();
+			pointerDown(outside);
+			clearPopups();
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+			expect(scrim().classList.contains('on')).toBe(true);
+			expect(window.document.activeElement).toBe(accountBtn());
+			expect(escStack.size).toBe(1);
+		});
+
+		test('Esc 1 回で小窓だけが閉じる（左メニューは残り、フォーカスは項目へ）。もう 1 回で左メニューが閉じる', async () => {
+			await openAccountMenu();
+			press(window.document.body, 'Escape');
+			await nextTick();
+			expect(mocks.popups.value).toEqual([]);
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+			expect(window.document.activeElement).toBe(accountBtn());
+			expect(escStack.size).toBe(1);
+			press(window.document.body, 'Escape');
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+			expect(escStack.size).toBe(0);
+		});
+
+		test('小窓が開いている間の外の押しでは、左メニューを閉じない（小窓の外を押すのは小窓を閉じる押し）', async () => {
+			await openAccountMenu();
+			const outside = window.document.createElement('div');
+			window.document.body.append(outside);
+			pointerDown(outside);
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+		});
+
+		test('並びの項目のうち、小窓を開くもの（ヘルプ）も開いたまま。画面へ移るもの（ドライブ）は今までどおり閉じる', async () => {
+			mount();
+			await openMenu();
+			itemBtn('help').click();
+			// 親（virtual.vue）が項目の行き先として小窓を開く
+			addPopup();
+			expect(items.map(([id]) => id)).toEqual(['help']);
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+			pointerDown(window.document.body);
+			clearPopups();
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+			itemBtn('drive').click();
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+		});
+
+		test('小窓が開かなかったとき（待っても何も積まれない）は、今までどおり閉じる', async () => {
+			vi.useFakeTimers();
+			mocks.popupMenu.mockImplementation(async () => {});
+			mount();
+			await openMenu();
+			accountBtn().click();
+			await vi.advanceTimersByTimeAsync(10);
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
+			await vi.advanceTimersByTimeAsync(4100);
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+			expect(escStack.size).toBe(0);
+		});
+
+		test('小窓を開いたまま左メニューが閉じられても（扉が閉まり始めた）、見張りと Esc の層を残さない', async () => {
+			await openAccountMenu();
+			expect(escStack.size).toBe(2);
+			menuRef.value!.close({ quiet: true });
+			await nextTick();
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
+			expect(escStack.size).toBe(0);
+		});
 	});
 
 	test('リアルタイムは本物の切り替え（store の realtimeMode を変えて読み込み直す）。今の値は active・aria-pressed・絵・つまみに出る', async () => {
