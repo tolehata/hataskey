@@ -14,12 +14,22 @@ import type { JsonObject, JsonValue } from '@/misc/json-value.js';
 import { isJsonObject } from '@/misc/json-value.js';
 import Channel, { type MiChannelService } from '../channel.js';
 
+/**
+ * 1 つのつながりの join を始める間隔の下限（ミリ秒）。
+ * UI V の画面が正しく使う join は、姿を見せる・隠すの切り替え・階の移り・開いたとき 1 度で、1 秒に何度もは起きない。
+ * これより速い求めは、間が空いたときに最後の 1 本だけ行う（途中の求めは捨てる）。サービスの join は全体の鍵を取るので、
+ * 交互に送り続けられると、ほかの人の join・leave・掃除が鍵待ちで投げ、同じ火の人の画面で椅子が点いたり消えたりし続ける。
+ */
+export const UI_V_JOIN_MIN_INTERVAL_MS = 1000;
+
 type RoomEvent = GlobalEvents['hataUiVRoom']['payload'];
 type UserEvent = GlobalEvents['hataUiVUser']['payload'];
 type InternalEvent = GlobalEvents['internal']['payload'];
 
 // 旗鯖fork: Hataskey UI V で同じ火を囲む人の居場所のチャンネル（設計 6.7）。
 // 画面ごとに 1 本。接続の識別子（connId）はサーバーで作り、クライアントからは受け取らない。
+type JoinReq = { floor: 1 | 2; hidden: boolean };
+
 class HataUiVPresenceChannel extends Channel {
 	public readonly chName = 'hataUiVPresence';
 	public static shouldShare = false;
@@ -36,7 +46,18 @@ class HataUiVPresenceChannel extends Channel {
 	// join の返事（room）を送るまでに届いた集まりの知らせ。room のあとに順に送る
 	private pending: RoomEvent[] | null = null;
 	// この画面の最後の join の求め（別の集まりへ移されたときの join し直しに使う）
-	private lastReq: { floor: 1 | 2; hidden: boolean } | null = null;
+	private lastReq: JoinReq | null = null;
+	// 席に着いた最後の求め（同じ求めを受けても何もしないための覚え。2F を断られたとき・floorRevoked のあとは空にする）
+	private settledReq: JoinReq | null = null;
+	// 走っている join（求めと、終わりの知らせ）。あれば次の求めは待つ
+	private joinInFlight: { req: JoinReq; done: Promise<void> } | null = null;
+	// 次の 1 本の join。待っている間に届いた求めで上書きする
+	private joinPending: { req: JoinReq; done: Promise<void>; resolve: () => void } | null = null;
+	// 最後に join を始めた時刻（間隔の下限の数え始め）
+	private lastJoinStartAt = Number.NEGATIVE_INFINITY;
+	private joinTimer: ReturnType<typeof setTimeout> | null = null;
+	// 列で順番待ちをしている wave・ping（名前ごとに 1 本まで。まだ始まっていないものがあれば、新しい求めはそれに束ねる）
+	private waiting = new Map<string, Promise<void>>();
 
 	constructor(
 		private presenceService: HataUiVPresenceService,
@@ -66,15 +87,15 @@ class HataUiVPresenceChannel extends Channel {
 				const floor = body.floor === 1 ? 1 : body.floor === 2 ? 2 : null;
 				if (floor == null || typeof body.hidden !== 'boolean') return;
 				const req = { floor, hidden: body.hidden } as const;
-				return this.run('join', () => this.join(req));
+				return this.requestJoin(req);
 			}
 			case 'wave':
-				return this.run('wave', async () => {
+				return this.runOnce('wave', async () => {
 					if (this.disposed || !this.user) return;
 					await this.presenceService.wave(this.user.id, this.connId);
 				});
 			case 'ping':
-				return this.run('ping', async () => {
+				return this.runOnce('ping', async () => {
 					if (this.disposed || !this.user) return;
 					await this.presenceService.ping(this.user.id, this.connId);
 					// 役割の期限切れや条件つきの役割の変化は知らせが出ないので、2F にいる間は ping のたびに読み直す
@@ -91,7 +112,75 @@ class HataUiVPresenceChannel extends Channel {
 		});
 	}
 
-	private async join(req: { floor: 1 | 2; hidden: boolean }) {
+	// まだ始まっていない同じ名前の仕事があれば、それに束ねる（列が伸びない。走っている 1 本＋待っている 1 本まで）
+	private runOnce(name: string, fn: () => Promise<void>): Promise<void> {
+		const waiting = this.waiting.get(name);
+		if (waiting) return waiting;
+		// 列が空いていると fn は run の中ですぐ始まるので、始まったかを覚えておき、始まったあとに登録しない
+		const state = { started: false };
+		const task = this.run(name, async () => {
+			state.started = true;
+			this.waiting.delete(name);
+			await fn();
+		});
+		if (!state.started) this.waiting.set(name, task);
+		return task;
+	}
+
+	/**
+	 * join の求め。同じ席の求めは何もせず、走っている join があれば次の 1 本だけ待たせて（最後の求めで上書き）、
+	 * 始める間隔は UI_V_JOIN_MIN_INTERVAL_MS 以上あける。返す約束は、その求め（に束ねられた最後の求め）の join が終わったとき
+	 */
+	private requestJoin(req: JoinReq): Promise<void> {
+		if (this.disposed) return Promise.resolve();
+		const latest = this.joinPending?.req ?? this.joinInFlight?.req ?? this.settledReq;
+		if (latest && latest.floor === req.floor && latest.hidden === req.hidden) {
+			return this.joinPending?.done ?? this.joinInFlight?.done ?? Promise.resolve();
+		}
+		if (this.joinPending) {
+			this.joinPending.req = req;
+			return this.joinPending.done;
+		}
+		let resolve!: () => void;
+		const done = new Promise<void>(r => { resolve = r; });
+		this.joinPending = { req, done, resolve };
+		this.scheduleJoin();
+		return done;
+	}
+
+	private scheduleJoin() {
+		if (this.joinInFlight || !this.joinPending || this.joinTimer != null) return;
+		const wait = this.lastJoinStartAt + UI_V_JOIN_MIN_INTERVAL_MS - Date.now();
+		if (wait <= 0) {
+			this.startJoin();
+			return;
+		}
+		this.joinTimer = setTimeout(() => {
+			this.joinTimer = null;
+			this.startJoin();
+		}, wait);
+	}
+
+	private startJoin() {
+		const pending = this.joinPending;
+		this.joinPending = null;
+		if (!pending) return;
+		const same = this.settledReq && this.settledReq.floor === pending.req.floor && this.settledReq.hidden === pending.req.hidden;
+		if (this.disposed || same) {
+			pending.resolve();
+			return;
+		}
+		this.lastJoinStartAt = Date.now();
+		const req = pending.req;
+		this.joinInFlight = { req, done: pending.done };
+		void this.run('join', () => this.join(req)).finally(() => {
+			this.joinInFlight = null;
+			pending.resolve();
+			this.scheduleJoin();
+		});
+	}
+
+	private async join(req: JoinReq) {
 		if (this.disposed || !this.user) return;
 		this.lastReq = req;
 		let result;
@@ -117,6 +206,8 @@ class HataUiVPresenceChannel extends Channel {
 		}
 
 		this.onUpper = result.floor === 2;
+		// 2F を断られた（1F に入れた）ときは、同じ求めをもう一度受けても読み直す
+		this.settledReq = result.floor === req.floor ? req : null;
 		this.send('room', { roomId: result.roomId, floor: result.floor, members: result.members as unknown as JsonValue });
 		this.flushPending();
 
@@ -169,6 +260,7 @@ class HataUiVPresenceChannel extends Channel {
 		// 2F にいない画面は何もしなくてよい
 		if (!this.onUpper) return;
 		this.onUpper = false;
+		this.settledReq = null;
 		this.send('floorRevoked', null);
 	}
 
@@ -203,6 +295,12 @@ class HataUiVPresenceChannel extends Channel {
 	public dispose() {
 		if (this.disposed) return;
 		this.disposed = true;
+		// 待っている join は行わない（待っている人には終わりを知らせる）
+		if (this.joinTimer != null) clearTimeout(this.joinTimer);
+		this.joinTimer = null;
+		const pending = this.joinPending;
+		this.joinPending = null;
+		pending?.resolve();
 		if (this.user) this.subscriber.off(`hataUiVUser:${this.user.id}`, this.onUserEvent);
 		this.subscriber.off('internal', this.onInternalEvent);
 		if (this.roomId != null) this.subscriber.off(`hataUiVRoom:${this.roomId}`, this.onRoomEvent);
