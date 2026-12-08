@@ -14,6 +14,10 @@ import type { Mock } from 'vitest';
 import type { VEmitter, VFloor, VRingEntry, VWorldEvents } from '../world-types.js';
 import { Nirax } from '@/lib/nirax.js';
 import { i18n } from '@/i18n.js';
+import { warningExternalWebsite } from '@/utility/warning-external-website.js';
+
+// 本物の警告（窓を開く）は差し替え、通ったかと、窓が開いたか（preventDefault）だけを真似る
+vi.mock('@/utility/warning-external-website.js', () => ({ warningExternalWebsite: vi.fn() }));
 
 const ORIGIN = 'https://hata.example';
 const LOADING = () => i18n.ts._hata._uiV.temp.loading;
@@ -395,5 +399,37 @@ describe('installNavHook（メインのルーターの移りを、道筋の口�
 		router.pushByPath('/settings');
 		expect(onRoute).not.toHaveBeenCalled();
 		expect(prev).toHaveBeenCalledExactlyOnceWith('/settings', undefined);
+	});
+});
+
+describe('よそのサイトの既定の開き方（A-M5）', () => {
+	test('既定では本物と同じ warningExternalWebsite を通す。警告の窓が開いた・断られたらここでは開かず、そのまま通された（信頼した住所）ときだけ新しいタブで開く', async () => {
+		const warn = vi.mocked(warningExternalWebsite);
+		warn.mockReset();
+		const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+		const flow = createRouteFlow({ world, origin: ORIGIN, historyApi: hist, locationApi: loc });
+		made.push(flow);
+		// 信頼していない住所：警告の窓を出す（窓の側が開く）
+		warn.mockImplementationOnce(async ev => { ev.preventDefault(); return true; });
+		flow.openRoute('https://other.example/a');
+		await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+		expect(warn.mock.calls[0][1]).toBe('https://other.example/a');
+		await flushMicrotasks();
+		expect(open).not.toHaveBeenCalled();
+		// 窓で断られた
+		warn.mockImplementationOnce(async ev => { ev.preventDefault(); return false; });
+		flow.openRoute('https://other.example/b');
+		await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(2));
+		await flushMicrotasks();
+		expect(open).not.toHaveBeenCalled();
+		// 信頼した住所：窓を出さずに通す
+		warn.mockImplementationOnce(async () => true);
+		flow.openRoute('https://trusted.example/c');
+		await vi.waitFor(() => expect(open).toHaveBeenCalledExactlyOnceWith('https://trusted.example/c', '_blank', 'noopener'));
+		// 同じサイトの道筋は警告を通さない
+		flow.openRoute('/about');
+		await flushMicrotasks();
+		expect(warn).toHaveBeenCalledTimes(3);
+		open.mockRestore();
 	});
 });

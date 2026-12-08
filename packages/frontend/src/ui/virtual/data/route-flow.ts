@@ -6,6 +6,7 @@
 // 道筋の口（VActions.openRoute）と住所の決まり（設計 4.9・6.5.1・6.5.6）。virtual.vue で 1 つだけ作り、registerActions で口に入れる。
 // - openRoute：本物の画面を開く。
 //   - よそのサイトは新しいタブで開き、http(s) でないものは開かない。同じサイトの URL は道筋だけにする。
+//     既定では本物と同じ外のサイトの警告（utility/warning-external-website.ts）を通す。信頼した住所はそのまま、ほかは警告の窓が開く。
 //   - 「/」は焚き火（2F では書斎）へ回る。
 //   - アプリの板の住所（PAGE_PATHS）は、輪にその種類の輪のページがあればそこへ回り、なければその種類の臨時のページを開く。
 //   - ほかの道筋は、写しのない画面の臨時のページ（kind 'app'。app に住所、名前は読み込み中の字。中の画面の題が来たら rename で替える）。
@@ -49,6 +50,22 @@ export function normalizeRoute(input: string, origin: string): VRouteTarget | nu
 
 const pathnameOf = (path: string): string => path.split(/[?#]/u, 1)[0];
 
+/**
+ * 本物と同じ外のサイトの警告を通して開く。信頼した住所は警告が何もしない（既定の動きを止めない）ので、ここで新しいタブで開く。
+ * 警告の窓を出したときは、開くのは窓の側（断られたら開かない）。警告の部品（窓・設定を読む）は、開くときに読み込む
+ */
+function openExternalWithWarning(href: string) {
+	const ev = new MouseEvent('click', { cancelable: true });
+	void import('@/utility/warning-external-website.js')
+		.then(({ warningExternalWebsite }) => warningExternalWebsite(ev, href))
+		.then(ok => {
+			if (ok && !ev.defaultPrevented) window.open(href, '_blank', 'noopener');
+		})
+		.catch(err => {
+			console.error('Failed to open an external link', err);
+		});
+}
+
 export type VRouteFlow = {
 	/** 本物の画面を開く（VActions.openRoute） */
 	openRoute(path: string): void;
@@ -71,14 +88,14 @@ export function createRouteFlow(o: {
 	historyApi?: Pick<History, 'replaceState' | 'state'>;
 	/** 今の住所（既定は window.location） */
 	locationApi?: Pick<Location, 'pathname' | 'search' | 'hash'>;
-	/** よそのサイトを開く（既定は新しいタブ） */
+	/** よそのサイトを開く（既定は本物と同じ外のサイトの警告を通して、新しいタブ） */
 	openExternal?(url: string): void;
 }): VRouteFlow {
 	const { world } = o;
 	const origin = o.origin ?? localOrigin;
 	const hist = o.historyApi ?? window.history;
 	const loc = o.locationApi ?? window.location;
-	const openExternal = o.openExternal ?? ((href: string) => { window.open(href, '_blank', 'noopener'); });
+	const openExternal = o.openExternal ?? openExternalWithWarning;
 
 	let ring: VRingEntry[] = [];
 	let floor: VFloor = 1;
