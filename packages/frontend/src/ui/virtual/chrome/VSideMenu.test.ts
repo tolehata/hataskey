@@ -18,6 +18,12 @@ import type { SideMenuButton, SideMenuProfile } from '../data/side-menu.js';
 import type { VEmitter, VFrame, VPerson, VWorldEvents } from '../world-types.js';
 import { store } from '@/store.js';
 
+/** 無ければ投げる（テストの中で、要素などが無いことを `!` で黙らせない） */
+function must<T>(v: T | null | undefined): T {
+	if (v == null) throw new Error('見つからない');
+	return v;
+}
+
 const mocks = vi.hoisted(() => ({
 	read: vi.fn(),
 	popupMenu: vi.fn(),
@@ -498,7 +504,7 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 		await nextTick();
 		expect(sideBtn().getAttribute('aria-expanded')).toBe('true');
 
-		const account = menu().querySelector<HTMLButtonElement>('.sm-account')!;
+		const account = must(menu().querySelector<HTMLButtonElement>('.sm-account'));
 		account.click();
 		await vi.waitFor(() => expect(mocks.popupMenu).toHaveBeenCalledTimes(1));
 		expect(mocks.getAccountMenu).toHaveBeenCalledExactlyOnceWith({ withExtraOperation: true });
@@ -518,7 +524,7 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 	});
 
 	describe('小窓（サブメニュー）を開いても、左メニューは閉じずに残す', () => {
-		const accountBtn = () => menu().querySelector<HTMLButtonElement>('.sm-account')!;
+		const accountBtn = () => must(menu().querySelector<HTMLButtonElement>('.sm-account'));
 		const submenu = () => {
 			const el = window.document.createElement('div');
 			el.setAttribute('role', 'menu');
@@ -676,7 +682,7 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 		test('小窓を開いたまま左メニューが閉じられても（扉が閉まり始めた）、見張りと Esc の層を残さない', async () => {
 			await openAccountMenu();
 			expect(escStack.size).toBe(2);
-			menuRef.value!.close({ quiet: true });
+			must(menuRef.value).close({ quiet: true });
 			await nextTick();
 			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
 			expect(escStack.size).toBe(0);
@@ -691,11 +697,11 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 			staff.me = me;
 			mount();
 			await openMenu();
-			const b = panel()!;
+			const b = must(panel());
 			expect(b).not.toBeNull();
 			expect(b.textContent).toContain('コントロールパネル');
 			expect(b.querySelector('i.ti-dashboard')).not.toBeNull();
-			expect(b.previousElementSibling === null && b.parentElement!.previousElementSibling!.classList.contains('sm-divider')).toBe(true);
+			expect(b.previousElementSibling === null && must(must(b.parentElement).previousElementSibling).classList.contains('sm-divider')).toBe(true);
 		});
 
 		test('どちらでもない人・ログインしていない人には出ない', async () => {
@@ -715,7 +721,7 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 			staff.me = { isAdmin: true, isModerator: false };
 			mount();
 			await openMenu();
-			panel()!.click();
+			must(panel()).click();
 			await nextTick();
 			expect(openRoute).toHaveBeenCalledExactlyOnceWith('/admin');
 			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');

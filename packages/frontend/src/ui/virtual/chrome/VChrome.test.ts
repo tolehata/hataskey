@@ -15,6 +15,12 @@ import type { App, VNodeChild } from 'vue';
 import type { VActionHandlers, VActions, VChromeApi } from '../inject.js';
 import type { VEmitter, VFloor, VFrame, VWorldEvents } from '../world-types.js';
 
+/** 無ければ投げる（テストの中で、要素などが無いことを `!` で黙らせない） */
+function must<T>(v: T | null | undefined): T {
+	if (v == null) throw new Error('見つからない');
+	return v;
+}
+
 // 知らせの口を外したかを見るため、registerActions が返す「外す」関数が呼ばれたことを記録する（入れる・外すは本物のまま）。
 // 外したあとの古い中身は、部品が外れていて何も出せないので、出したもので確かめられない
 const registry = vi.hoisted(() => ({ removed: [] as string[][] }));
@@ -798,15 +804,15 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 		mount();
 		await settle();
 		fireFrame(1);
-		expect(postBtn()!.classList.contains('on-fire')).toBe(true);
+		expect(must(postBtn()).classList.contains('on-fire')).toBe(true);
 		fireFrame(0.51);
-		expect(postBtn()!.classList.contains('on-fire')).toBe(true);
+		expect(must(postBtn()).classList.contains('on-fire')).toBe(true);
 		fireFrame(0.5);
-		expect(postBtn()!.classList.contains('on-fire')).toBe(false);
+		expect(must(postBtn()).classList.contains('on-fire')).toBe(false);
 		fireFrame(0);
-		expect(postBtn()!.classList.contains('on-fire')).toBe(false);
+		expect(must(postBtn()).classList.contains('on-fire')).toBe(false);
 		fireFrame(0.8);
-		expect(postBtn()!.classList.contains('on-fire')).toBe(true);
+		expect(must(postBtn()).classList.contains('on-fire')).toBe(true);
 	});
 
 	test('ログインしていなければ出さない', async () => {
@@ -907,9 +913,9 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 			await mountWithBoard();
 			settled();
 			world.events.emit('frame', { ...frameOf(16), onFire: 1 });
-			expect(postBtn()!.classList.contains('on-fire')).toBe(true);
+			expect(must(postBtn()).classList.contains('on-fire')).toBe(true);
 			world.events.emit('frame', { ...frameOf(16), onFire: 0 });
-			expect(postBtn()!.classList.contains('on-fire')).toBe(false);
+			expect(must(postBtn()).classList.contains('on-fire')).toBe(false);
 		});
 
 		test('CSS：印があるときだけ左と下で置き、上げる印（raised）の高さは今どおり。bottom と同じ時間と曲線で動く', () => {

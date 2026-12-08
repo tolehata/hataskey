@@ -24,6 +24,12 @@ import type { VRingEntry } from '../world-types.js';
 import { defaultHataskHomeLayout, hataskCompactCards } from '@/utility/hatask-home-layout.js';
 import type { HataskCompactCard, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 
+/** 無ければ投げる（テストの中で、要素などが無いことを `!` で黙らせない） */
+function must<T>(v: T | null | undefined): T {
+	if (v == null) throw new Error('見つからない');
+	return v;
+}
+
 type PaneRecord = { props: Record<string, unknown>; emit: (ev: string, ...args: unknown[]) => void; unmounted: boolean };
 
 const mocks = vi.hoisted(() => ({
@@ -103,7 +109,7 @@ const thumb = (id: string) => host.querySelector<HTMLElement>(`.fav-ed-tray > [d
 const full = () => host.querySelector<HTMLElement>('.fav-ed-full')!;
 
 async function open() {
-	editBtn()!.click();
+	must(editBtn()).click();
 	await flush();
 }
 
@@ -215,14 +221,14 @@ describe('VFavoritesPage：柱', () => {
 
 	test('ページの一番下に、ペンの絵と「編集」の字のガラスのボタンがある。押すと選ぶ画面が開く', async () => {
 		await mount();
-		const foot = host.querySelector<HTMLElement>('.fav-foot')!;
-		const edit = editBtn()!;
+		const foot = must(host.querySelector<HTMLElement>('.fav-foot'));
+		const edit = must(editBtn());
 		expect(edit).not.toBeNull();
 		// カードの並び（柱）より後ろ＝ページの一番下
 		const kids = [...root().children];
-		expect(kids.indexOf(foot)).toBeGreaterThan(kids.indexOf(host.querySelector('.fav-scroll')!));
-		expect(edit.textContent!.trim()).toBe('編集');
-		expect(edit.querySelector('i.ti.ti-pencil')!.getAttribute('aria-hidden')).toBe('true');
+		expect(kids.indexOf(foot)).toBeGreaterThan(kids.indexOf(must(host.querySelector('.fav-scroll'))));
+		expect(must(edit.textContent).trim()).toBe('編集');
+		expect(must(edit.querySelector('i.ti.ti-pencil')).getAttribute('aria-hidden')).toBe('true');
 		expect([...edit.classList]).toEqual(expect.arrayContaining(['glass-btn']));
 		expect(edit.getAttribute('aria-haspopup')).toBe('dialog');
 		expect(edit.getAttribute('aria-expanded')).toBe('false');
@@ -235,11 +241,11 @@ describe('VFavoritesPage：柱', () => {
 
 	test('選んでいる間は下の「編集」を隠し（hidden）、閉じると戻る', async () => {
 		await mount();
-		expect(host.querySelector<HTMLElement>('.fav-foot')!.hidden).toBe(false);
+		expect(must(host.querySelector<HTMLElement>('.fav-foot')).hidden).toBe(false);
 		await open();
-		expect(host.querySelector<HTMLElement>('.fav-foot')!.hidden).toBe(true);
+		expect(must(host.querySelector<HTMLElement>('.fav-foot')).hidden).toBe(true);
 		await press(btn('fav-cancel'));
-		expect(host.querySelector<HTMLElement>('.fav-foot')!.hidden).toBe(false);
+		expect(must(host.querySelector<HTMLElement>('.fav-foot')).hidden).toBe(false);
 	});
 
 	test('大きさは写しの倍率（--fz：横長 1.1・縦長 2）', async () => {

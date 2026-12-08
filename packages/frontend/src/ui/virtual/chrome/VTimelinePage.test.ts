@@ -17,6 +17,12 @@ import type { App } from 'vue';
 import type { VFloor, VRingEntry } from '../world-types.js';
 import { antennasCache, favoritedChannelsCache, userListsCache } from '@/cache.js';
 
+/** 無ければ投げる（テストの中で、要素などが無いことを `!` で黙らせない） */
+function must<T>(v: T | null | undefined): T {
+	if (v == null) throw new Error('見つからない');
+	return v;
+}
+
 type TimelineRecord = { props: Record<string, unknown>; unmounted: boolean };
 
 const mocks = vi.hoisted(() => ({
@@ -251,7 +257,7 @@ describe('VTimelinePage：上のカプセルのナビ（モック timeline-fake.
 describe('VTimelinePage：選んだタブと中身', () => {
 	test('開くと輪の tl のタイムラインを本物の MkStreamingNotesTimeline で描く', async () => {
 		await mount({ tl: 'social' });
-		expect(stream()!.props).toMatchObject({ src: 'social', withRenotes: true, withReplies: false, withSensitive: true, onlyFiles: false, onlyCats: false });
+		expect(must(stream()).props).toMatchObject({ src: 'social', withRenotes: true, withReplies: false, withSensitive: true, onlyFiles: false, onlyCats: false });
 		expect(tab('social').dataset.active).toBe('true');
 	});
 
@@ -259,7 +265,7 @@ describe('VTimelinePage：選んだタブと中身', () => {
 		await mount();
 		tab('home').click();
 		await flush();
-		expect(stream()!.props.src).toBe('home');
+		expect(must(stream()).props.src).toBe('home');
 		expect(tab('home').getAttribute('aria-pressed')).toBe('true');
 		expect(tab('local').getAttribute('aria-pressed')).toBe('false');
 		expect(entries).toEqual([{ tl: 'home' }]);
@@ -273,7 +279,7 @@ describe('VTimelinePage：選んだタブと中身', () => {
 		await mount();
 		tab('list:l1').click();
 		await flush();
-		expect(stream()!.props).toMatchObject({ src: 'list', list: 'l1' });
+		expect(must(stream()).props).toMatchObject({ src: 'list', list: 'l1' });
 		expect(tab('list:l1').querySelector('.tl-cap-label')!.textContent).toBe('焚き火仲間');
 		expect(entries).toEqual([]);
 		expect(saved()).toEqual({ '1:timeline': { key: 'list:l1', label: '焚き火仲間' } });
@@ -292,7 +298,7 @@ describe('VTimelinePage：選んだタブと中身', () => {
 		await mount();
 		state.tl = 'global';
 		await flush();
-		expect(stream()!.props.src).toBe('global');
+		expect(must(stream()).props.src).toBe('global');
 		expect(tab('global').dataset.active).toBe('true');
 	});
 });
@@ -331,7 +337,7 @@ describe('VTimelinePage：選ぶ一覧（リスト・アンテナ・チャンネ
 		expect(menu()).toBeNull();
 		expect(chooser('lists').getAttribute('aria-expanded')).toBe('false');
 		expect(window.document.activeElement).toBe(chooser('lists'));
-		expect(stream()!.props).toMatchObject({ src: 'list', list: 'l2' });
+		expect(must(stream()).props).toMatchObject({ src: 'list', list: 'l2' });
 		expect(chooser('lists').dataset.active).toBe('true');
 		expect(chooser('lists').getAttribute('aria-pressed')).toBe('true');
 		expect(chooser('lists').querySelector('.tl-cap-label')!.textContent).toBe('海と船とずっと遠くの島');
@@ -350,12 +356,12 @@ describe('VTimelinePage：選ぶ一覧（リスト・アンテナ・チャンネ
 		await flush();
 		menu()!.querySelector<HTMLButtonElement>('[role="menuitemradio"]')!.click();
 		await flush();
-		expect(stream()!.props).toMatchObject({ src: 'antenna', antenna: 'a1' });
+		expect(must(stream()).props).toMatchObject({ src: 'antenna', antenna: 'a1' });
 		chooser('channel').click();
 		await flush();
 		menu()!.querySelector<HTMLButtonElement>('[role="menuitemradio"]')!.click();
 		await flush();
-		expect(stream()!.props).toMatchObject({ src: 'channel', channel: 'c1' });
+		expect(must(stream()).props).toMatchObject({ src: 'channel', channel: 'c1' });
 		expect(chooser('channel').querySelector('.tl-cap-label')!.textContent).toBe('夜の焚き火部');
 		expect(chooser('antennas').dataset.active).toBe('false');
 	});
@@ -369,7 +375,7 @@ describe('VTimelinePage：選ぶ一覧（リスト・アンテナ・チャンネ
 		expect(saved()).not.toBeNull();
 		tab('local').click();
 		await flush();
-		expect(stream()!.props.src).toBe('local');
+		expect(must(stream()).props.src).toBe('local');
 		expect(saved()).toBeNull();
 		expect(entries).toEqual([{ tl: 'local' }]);
 	});
@@ -428,7 +434,7 @@ describe('VTimelinePage：開くときと覚え', () => {
 	test('端末に覚えたリストなどがあれば、輪の tl よりそちらで開く', async () => {
 		window.localStorage.setItem(SAVED, JSON.stringify({ '1:timeline': { key: 'antenna:a1', label: '夜ふかし' } }));
 		await mount({ tl: 'local' });
-		expect(stream()!.props).toMatchObject({ src: 'antenna', antenna: 'a1' });
+		expect(must(stream()).props).toMatchObject({ src: 'antenna', antenna: 'a1' });
 		expect(chooser('antennas').querySelector('.tl-cap-label')!.textContent).toBe('夜ふかし');
 		expect(tab('local').dataset.active).toBe('false');
 	});
@@ -436,20 +442,20 @@ describe('VTimelinePage：開くときと覚え', () => {
 	test('覚えは階とページの uid ごと（ほかの階の同じ uid のページは輪の tl で開く）', async () => {
 		window.localStorage.setItem(SAVED, JSON.stringify({ '2:timeline': { key: 'antenna:a1', label: '夜ふかし' } }));
 		await mount({ tl: 'home' });
-		expect(stream()!.props.src).toBe('home');
+		expect(must(stream()).props.src).toBe('home');
 		state.floor = 2;
 		await flush();
-		expect(stream()!.props).toMatchObject({ src: 'antenna', antenna: 'a1' });
+		expect(must(stream()).props).toMatchObject({ src: 'antenna', antenna: 'a1' });
 	});
 });
 
 describe('VTimelinePage：止まっている間だけ動かす（Task 25 の active と同じ形）', () => {
 	test('止まっていない板では、新しい投稿を描き足さず（updatesPaused）、音も鳴らさない', async () => {
 		await mount({ active: false });
-		expect(stream()!.props).toMatchObject({ updatesPaused: true, sound: false });
+		expect(must(stream()).props).toMatchObject({ updatesPaused: true, sound: false });
 		state.active = true;
 		await flush();
-		expect(stream()!.props).toMatchObject({ updatesPaused: false, sound: true });
+		expect(must(stream()).props).toMatchObject({ updatesPaused: false, sound: true });
 		// 作り直さない
 		expect(mocks.streams).toHaveLength(1);
 	});
@@ -471,7 +477,7 @@ describe('VTimelinePage：引っ張ってリロード（logic/pull-refresh.js）
 		expect(host.querySelector('.tl-pull span')!.textContent).toBe('離してリロード');
 		// 引いている間は、新しい投稿を描き足さない
 		await flush();
-		expect(stream()!.props.updatesPaused).toBe(true);
+		expect(must(stream()).props.updatesPaused).toBe(true);
 		mouse(window, 'mouseup', 260);
 		expect(mocks.reload).toHaveBeenCalledTimes(1);
 		expect(head().dataset.pull).toBe('refreshing');
@@ -554,9 +560,9 @@ describe('VTimelinePage：タイムラインの表示（絞り込み。左メニ
 
 	test('頭の右の端に、ti-adjustments の丸いガラスの絵のボタンがある（名前は「タイムラインの表示」）', async () => {
 		await mount();
-		const b = optsBtn()!;
+		const b = must(optsBtn());
 		expect(b).not.toBeNull();
-		expect(b.querySelector('i.ti.ti-adjustments')!.getAttribute('aria-hidden')).toBe('true');
+		expect(must(b.querySelector('i.ti.ti-adjustments')).getAttribute('aria-hidden')).toBe('true');
 		expect(b.getAttribute('aria-label')).toBe('タイムラインの表示');
 		expect(b.title).toBe('タイムラインの表示');
 		expect([...b.classList]).toEqual(expect.arrayContaining(['glass-btn', 'icon-btn']));
@@ -567,7 +573,7 @@ describe('VTimelinePage：タイムラインの表示（絞り込み。左メニ
 
 	test('押すと本物の os.popupMenu を、そのボタンに付けて開く。中身は絞り込みの 3 つのスイッチだけ', async () => {
 		await mount();
-		optsBtn()!.click();
+		must(optsBtn()).click();
 		expect(mocks.popupMenu).toHaveBeenCalledTimes(1);
 		expect(mocks.popupMenu.mock.calls[0][1]).toBe(optsBtn());
 		expect(items().map(i => [i.type, i.icon, i.text])).toEqual([
@@ -580,23 +586,23 @@ describe('VTimelinePage：タイムラインの表示（絞り込み。左メニ
 	test('スイッチを替えると store.tl.filter が替わり、タイムラインがその絞り込みで読み直される', async () => {
 		await mount({ tl: 'local' });
 		const before = mocks.streams.length;
-		expect(stream()!.props.withRenotes).toBe(true);
-		optsBtn()!.click();
+		expect(must(stream()).props.withRenotes).toBe(true);
+		must(optsBtn()).click();
 		const [renotes, sensitive, files] = items();
-		expect(renotes.ref!.value).toBe(true);
-		renotes.ref!.value = false;
+		expect(must(renotes.ref).value).toBe(true);
+		must(renotes.ref).value = false;
 		await flush();
 		expect(mocks.storeSet).toHaveBeenCalledTimes(1);
 		expect(mocks.storeSet.mock.calls[0][0]).toBe('tl');
 		expect(mocks.tl.value.filter.withRenotes).toBe(false);
 		expect(mocks.tl.value.filter.withSensitive).toBe(true);
 		expect(mocks.streams.length).toBeGreaterThan(before);
-		expect(stream()!.props.withRenotes).toBe(false);
-		files.ref!.value = true;
-		sensitive.ref!.value = false;
+		expect(must(stream()).props.withRenotes).toBe(false);
+		must(files.ref).value = true;
+		must(sensitive.ref).value = false;
 		await flush();
 		expect(mocks.tl.value.filter).toMatchObject({ withRenotes: false, withSensitive: false, onlyFiles: true });
-		expect(stream()!.props.onlyFiles).toBe(true);
-		expect(stream()!.props.withSensitive).toBe(false);
+		expect(must(stream()).props.onlyFiles).toBe(true);
+		expect(must(stream()).props.withSensitive).toBe(false);
 	});
 });

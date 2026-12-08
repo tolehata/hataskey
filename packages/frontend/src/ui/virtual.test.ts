@@ -28,6 +28,12 @@ import { mainRouter } from '@/router.js';
 import { invalidateMutedUsers } from '@/utility/muted-users.js';
 import { shouldSuppressAnnouncementDialogs } from '@/utility/announcement-dialog-suppression.js';
 
+/** 無ければ投げる（テストの中で、要素などが無いことを `!` で黙らせない） */
+function must<T>(v: T | null | undefined): T {
+	if (v == null) throw new Error('見つからない');
+	return v;
+}
+
 type FakeWorld = {
 	events: VEmitter<VWorldEvents>;
 	internals: Record<string, unknown> | null;
@@ -1145,9 +1151,9 @@ describe('ガラスの板を置いてよい上と下の端（world.setPageRoom�
 	 * 点の offsetHeight は、hidden（点が 1 つ以下）なら 0（本物は display: none）
 	 */
 	function layOut(capTop: string, dotsTop: number) {
-		const root = host.querySelector<HTMLElement>('#v-chrome')!;
-		root.querySelector<HTMLElement>(':scope > .lc-cap')!.style.top = capTop;
-		const dots = root.querySelector<HTMLElement>(':scope > .page-dots')!;
+		const root = must(host.querySelector<HTMLElement>('#v-chrome'));
+		must(root.querySelector<HTMLElement>(':scope > .lc-cap')).style.top = capTop;
+		const dots = must(root.querySelector<HTMLElement>(':scope > .page-dots'));
 		Object.defineProperty(dots, 'offsetTop', { configurable: true, get: () => dotsTop });
 		Object.defineProperty(dots, 'offsetHeight', { configurable: true, get: () => (dots.hidden ? 0 : 26) });
 	}
@@ -1196,9 +1202,9 @@ describe('臨時のページの × の場所（setPageRoom。利用者の頼み�
 	];
 
 	function layOut(capTop: string, dotsTop: number) {
-		const root = host.querySelector<HTMLElement>('#v-chrome')!;
-		root.querySelector<HTMLElement>(':scope > .lc-cap')!.style.top = capTop;
-		const dots = root.querySelector<HTMLElement>(':scope > .page-dots')!;
+		const root = must(host.querySelector<HTMLElement>('#v-chrome'));
+		must(root.querySelector<HTMLElement>(':scope > .lc-cap')).style.top = capTop;
+		const dots = must(root.querySelector<HTMLElement>(':scope > .page-dots'));
 		Object.defineProperty(dots, 'offsetTop', { configurable: true, get: () => dotsTop });
 		Object.defineProperty(dots, 'offsetHeight', { configurable: true, get: () => (dots.hidden ? 0 : 26) });
 	}
@@ -2251,7 +2257,7 @@ describe('ほかのページの浮かぶ投稿欄と右下の ＋（VPostForm・
 		await nextTick();
 		expect(plusBtn()).toBeNull();
 		fireFrame(world, 0);
-		(mocks.injected!.actions as VActions).openComposer();
+		(must(mocks.injected).actions as VActions).openComposer();
 		await nextTick();
 		expect(menus()!.children).toHaveLength(0);
 		expect(mocks.postForms).toHaveLength(0);
@@ -3561,7 +3567,7 @@ describe('景色の軽い押しでまわりを隠す（chrome/chrome-hide.ts の
 		expect(gate()).toBe(false);
 		// 投稿欄（入力バーを広げる）
 		world.events.emit('frame', { dt: 16, floor: 1, onFire: 1, dim: 0, day: 0, timeMoving: false, ride: { busy: false, slowNote: false, lintelY: 0, veil: 0 }, fire: null });
-		(mocks.injected!.actions as VActions).openComposer();
+		(must(mocks.injected).actions as VActions).openComposer();
 		await flush();
 		press();
 		expect(gate()).toBe(true);
