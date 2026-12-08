@@ -159,6 +159,8 @@ function onResize() {
 // ── 景色の順番が来る前：部品が出た時点から暗い間を数える（モック ui/boot-screen.js の loop・schedule） ──
 // 順番（logic/boot-sequence.js）と進み（logic/boot-progress.js）を自分でも 1 つずつ持ち、bootFrame が来るまでは毎コマ（裏のタブで rAF が来なくても 100ms ごと）回して描く。
 // 描き手を立ち上げるのは景色なので、自分の順番は暗いまま（1.5 秒で fallbackDial）。景色が渡す段の割合（bootProgress）は自分の進みにも入れる。
+// 部品が出た時点は UI V のコードが読めた時点（モック main.js の start）なので、モックと同じくコードの段を入れ、字形が読めたら字形の段も入れる
+// （景色は world.start でまた同じ段を入れるが、進みは前より小さい値を捨てるので重ならない）。
 // bootFrame が来たら景色の様子を描く（自分では回さない）。ただし継ぎ目で戻らないよう、次の 2 つは自分の分と合わせる：
 //   - 細い線の階数計：景色の順番が暗いままの間は、自分の数えた暗い間でも出す（景色の順番は暗い間を 0 から数え直すので、そのままだと一度消えてまた出る）
 //   - 進みの線：景色の見せる値と自分の進みの大きい方を描く（景色の進みは 0 から始まるので、そのままだと戻る。景色の finish の満たしは景色の方が上回る）
@@ -305,6 +307,13 @@ onMounted(() => {
 		ownProgress.set(p.stage, p.value);
 		wake();
 	}) ?? null;
+	// モック main.js の start の 126〜127 行（このあと低スペックの警告を選ぶまで待つ間も、読めた量がこの 2 つの段の分だけある）
+	ownProgress.set('code', 1);
+	void (window.document.fonts as FontFaceSet | undefined)?.ready.then(() => {
+		if (stopped) return;
+		ownProgress.set('fonts', 1);
+		wake();
+	});
 	if (props.failure) applyFailure(props.failure);
 	else schedule();
 });

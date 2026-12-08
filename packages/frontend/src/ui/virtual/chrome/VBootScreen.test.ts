@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import { V_WORLD } from '../inject.js';
+import { createBootProgress } from '../logic/boot-progress.js';
 import { createEmitter } from '../world-events.js';
 import VBootScreen from './VBootScreen.vue';
 import type { App } from 'vue';
@@ -30,7 +31,11 @@ function mount(failure: { overDoors: boolean } | null = null, onDone?: () => voi
 }
 
 /** CSS モジュールの class（テストでは _名前_ハッシュ になる）で探す */
-const part = <T extends Element = HTMLElement>(name: string) => host.querySelector<T>(`[class*="_${name}_"]`)!;
+const part = <T extends Element = HTMLElement>(name: string): T => {
+	const el = host.querySelector<T>(`[class*="_${name}_"]`);
+	if (!el) throw new Error(`見つからない: ${name}`);
+	return el;
+};
 const opacity = (name: string) => Number.parseFloat((part<HTMLElement | SVGElement>(name).style.opacity || '0'));
 const dashoffset = () => Number.parseFloat(part<SVGPathElement>('bd-arc').getAttribute('stroke-dashoffset') ?? '1');
 
@@ -47,8 +52,42 @@ function runWorld(ms: number, f: (t: number) => Partial<VBootFrame>) {
 	}
 }
 
+/**
+ * モックの起動（src/main.js の start の 126〜127 行）と同じ段を入れた進み（logic/boot-progress.js）を、16ms ごとに ms 進めた見せる値。
+ * コードの段（code）は初めから、字形の段（fonts）は fontsAt から（null なら読めないまま）
+ */
+function mockShown(ms: number, fontsAt: number | null): number {
+	const p = createBootProgress();
+	p.set('code', 1);
+	for (let t = 0; t < ms; t += 16) {
+		if (fontsAt != null && t >= fontsAt) p.set('fonts', 1);
+		p.step(16);
+	}
+	return p.shown;
+}
+
+/** 字形の読み込み（document.fonts.ready）の偽物。返す関数を呼ぶと読めたことになる */
+function stubFonts(): () => void {
+	let resolveReady: () => void = () => {};
+	const ready = new Promise<void>(r => {
+		resolveReady = r;
+	});
+	Object.defineProperty(window.document, 'fonts', { configurable: true, value: { ready } });
+	return () => resolveReady();
+}
+
+/** 約束の続き（字形が読めたあとの then）を流す */
+async function flushPromises() {
+	for (let i = 0; i < 3; i++) await Promise.resolve();
+}
+
+const originalFonts = Object.getOwnPropertyDescriptor(window.document, 'fonts');
+/** この回の字形の読み込み（初めはまだ読めていない） */
+let fontsReady: () => void = () => {};
+
 beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+	fontsReady = stubFonts();
 });
 afterEach(() => {
 	app?.unmount();
@@ -56,6 +95,8 @@ afterEach(() => {
 	host.remove();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
+	if (originalFonts) Object.defineProperty(window.document, 'fonts', originalFonts);
+	else delete (window.document as { fonts?: unknown }).fonts;
 });
 
 describe('VBootScreen：景色の順番が来る前', () => {
@@ -79,12 +120,32 @@ describe('VBootScreen：景色の順番が来る前', () => {
 		expect(part('boot-note').textContent).toBe('火を起こしています…');
 	});
 
-	test('進みの線は、モックの logic/boot-progress.js と同じく、待たされている間も少しずつ伸びる（読めた量＋0.12 へ時定数 4 秒）', () => {
+	test('進みの線は、モックの start と同じく、部品が出た時点でコードの段（code）を入れ、待たされている間も少しずつ伸びる（読めた量＋0.12 へ時定数 4 秒）', () => {
+		// 部品が出た時点は、UI V のコードが読めた時点（モックの start）。字形はまだ読めていない
 		mount();
 		vi.advanceTimersByTime(4000);
-		// 0.12 × (1 - e^-1) ≒ 0.076
-		expect(dashoffset()).toBeCloseTo(1 - 0.12 * (1 - Math.exp(-1)), 2);
-		expect(host.querySelector('#v-boot')!.getAttribute('aria-valuenow')).toBe('8');
+		// 読めた量 0.05 へ半減期 250ms、0.17 へ時定数 4 秒で、およそ 0.119
+		expect(dashoffset()).toBeCloseTo(1 - mockShown(4000, null), 2);
+		expect(host.querySelector('#v-boot')?.getAttribute('aria-valuenow')).toBe('12');
+	});
+
+	test('字形が読めたら（document.fonts.ready）字形の段（fonts）も入れる。低スペックの警告を選ぶまで待つ 10 秒で、モックと同じおよそ 0.26', async () => {
+		fontsReady();
+		mount();
+		await flushPromises();
+		vi.advanceTimersByTime(10_000);
+		expect(dashoffset()).toBeCloseTo(1 - mockShown(10_000, 0), 2);
+		expect(host.querySelector('#v-boot')?.getAttribute('aria-valuenow')).toBe('26');
+	});
+
+	test('外したあとに字形が読めても、進みは入れず回さない', async () => {
+		mount();
+		app?.unmount();
+		app = undefined;
+		fontsReady();
+		await flushPromises();
+		vi.advanceTimersByTime(1000);
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	test('裏のタブで rAF が来なくても、100ms ごとに進む（モックの schedule）', () => {
@@ -104,11 +165,12 @@ describe('VBootScreen：景色の順番が来る前', () => {
 		expect(part('boot-bg').style.opacity).toBe('1');
 	});
 
-	test('描く値が動かなくなったら（階数計・字・線が出きり、進みの線が読めた量＋0.12 に追いついた）自分でも回すのをやめ、景色の進み（bootProgress）か窓の大きさが変わったら回し直す', () => {
+	test('描く値が動かなくなったら（階数計・字・線が出きり、進みの線が読めた量＋0.12 に追いついた）自分でも回すのをやめ、景色の進み（bootProgress）・窓の大きさ・字形の読み込みが来たら回し直す', async () => {
 		// 低スペックの警告を選ぶまで待つ間など、景色が始まらないままでも毎コマ描き続けない（見た目は回し続けたときと同じ）
 		mount();
 		vi.advanceTimersByTime(60_000);
-		expect(dashoffset()).toBeCloseTo(0.88, 4);
+		// 読めた量はコードの段 0.05。0.17 に追いつく
+		expect(dashoffset()).toBeCloseTo(1 - 0.17, 4);
 		expect(opacity('bd-fallback')).toBe(1);
 		expect(vi.getTimerCount()).toBe(0);
 		// 景色が段の割合を渡したら、また回して伸ばす
@@ -126,12 +188,19 @@ describe('VBootScreen：景色の順番が来る前', () => {
 		vi.advanceTimersByTime(1000);
 		expect(vi.getTimerCount()).toBe(0);
 		expect(dashoffset()).toBeCloseTo(1 - 0.32, 4);
+		// 字形が読めたら、また回して伸ばす（読めた量 0.30・上限 0.42）
+		fontsReady();
+		await flushPromises();
+		expect(vi.getTimerCount()).toBeGreaterThan(0);
+		vi.advanceTimersByTime(60_000);
+		expect(dashoffset()).toBeCloseTo(1 - 0.42, 4);
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	test('外したら回すのをやめる（待っている時計を残さない）', () => {
 		mount();
 		vi.advanceTimersByTime(500);
-		app!.unmount();
+		app?.unmount();
 		app = undefined;
 		vi.advanceTimersByTime(1000);
 		expect(vi.getTimerCount()).toBe(0);
