@@ -133,6 +133,7 @@ DOM に直接書く（並びの class と、開いたボタンの × は、ほ�
 <script lang="ts" setup>
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useCssModule, useTemplateRef, watch } from 'vue';
 import { IdleFade } from '../logic/idle-fade.js';
+import { postPlace } from './post-place.js';
 import { CAP_PAD, ISLAND_W, SHEET_INSET, bodyHeight, createIslandMotion, fitSheetHeight, islandBodyTarget, islandBodyWidth, islandGeom, islandNeck, islandPath, islandWidth, pendingSheetReady, sayDuration, sheetHeight, toastBelowIsland } from '../logic/notify-island.js';
 import { escStack } from '../esc.js';
 import { V_ACTIONS, V_CHROME, V_WORLD, registerActions } from '../inject.js';
@@ -818,6 +819,40 @@ const world = inject(V_WORLD, null);
 const actions = inject(V_ACTIONS, null);
 const offs: Array<() => void> = [];
 
+// ── ＋ を PC ではページのすぐ右へ（利用者の頼み。位置の決め方は post-place.ts） ──
+// 板の位置は、景色の側が知っている今のページの板（.gpage。world.pageHost(uid) の中身から辿る）の、画面の上の四角から取る。
+// 止まったページ（pageSettled）の板だけを測る（回っている間の板は斜めに写るので測らない）。ページを替える間は前の位置のまま、止まったら
+// .post-btn の transition で滑らかに動く。板が出る・窓や並びが変わる動きの間は、数コマ続けて測り直す（板が 0.92 倍から広がる間など）。
+// 板がないページ（焚き火・書斎）は何もしない（＋ は隠れている）。入りきらないときは、印を外して今どおり右下の角。
+const POST_WATCH_MS = 900;
+let settledUid: string | null = null;
+let postWatchMs = 0;
+
+function placePost() {
+	const root = rootEl.value;
+	if (!root || !world || settledUid == null) return;
+	const box = world.pageHost(settledUid)?.closest<HTMLElement>('.gpage') ?? null;
+	if (!box) return;
+	const rect = box.getBoundingClientRect();
+	const place = rect.width > 0 ? postPlace({ rect, vw: window.innerWidth, vh: window.innerHeight }) : null;
+	if (place) {
+		const left = `${place.left}px`;
+		const bottom = `${place.bottom}px`;
+		if (root.style.getPropertyValue('--post-left') !== left) root.style.setProperty('--post-left', left);
+		if (root.style.getPropertyValue('--post-bottom') !== bottom) root.style.setProperty('--post-bottom', bottom);
+		if (!root.hasAttribute('data-post-placed')) root.setAttribute('data-post-placed', '');
+	} else if (root.hasAttribute('data-post-placed')) {
+		root.removeAttribute('data-post-placed');
+		root.style.removeProperty('--post-left');
+		root.style.removeProperty('--post-bottom');
+	}
+}
+
+/** しばらく毎コマ測り直す（frame の dt で数える） */
+function watchPost() {
+	postWatchMs = POST_WATCH_MS;
+}
+
 onMounted(() => {
 	const box = sheetEl.value;
 	if (box) {
@@ -844,6 +879,7 @@ onMounted(() => {
 	}
 	window.addEventListener('resize', measure);
 	window.addEventListener('resize', fit);
+	window.addEventListener('resize', watchPost);
 	window.addEventListener('pointerdown', onPointerDownOutside, true);
 	for (const type of IDLE_INPUTS) window.addEventListener(type, poke, { capture: true, passive: true });
 	// 知らせの口（VActions.toast）を受け持つ。外すのは onBeforeUnmount（offs）
@@ -856,7 +892,18 @@ onMounted(() => {
 				updateIdle(props.booting ? 0 : f.dt);
 				// 焚き火のページでは ＋ を出さない（入力バーでノートを書けるので。モック main.js 1835 行）
 				if (postEl.value) flag(postEl.value, 'on-fire', f.onFire > 0.5);
+				if (postWatchMs > 0) {
+					postWatchMs -= f.dt;
+					placePost();
+				}
 			}),
+			world.events.on('pageSettled', p => { settledUid = p.uid; watchPost(); }),
+			// 回っている間・扉が動いている間は測らない（前の位置のまま。止まったら新しい板へ動く）
+			world.events.on('pageLeave', () => { settledUid = null; }),
+			world.events.on('rideStarted', () => { settledUid = null; }),
+			world.events.on('ringChanged', () => watchPost()),
+			world.events.on('layoutChanged', () => watchPost()),
+			world.events.on('rideEnded', () => watchPost()),
 			// ページを移った・扉が閉まり始めたら、島の板を閉じて浮かぶ通知を鐘へしまう（モック main.js の closePopups の島の分）
 			world.events.on('pageLeave', () => tuckAway()),
 			world.events.on('rideStarted', () => tuckAway()),
@@ -872,6 +919,7 @@ onBeforeUnmount(() => {
 	fitWatch?.disconnect();
 	window.removeEventListener('resize', measure);
 	window.removeEventListener('resize', fit);
+	window.removeEventListener('resize', watchPost);
 	window.removeEventListener('pointerdown', onPointerDownOutside, true);
 	for (const type of IDLE_INPUTS) window.removeEventListener(type, poke, { capture: true });
 	for (const off of offs.splice(0)) off();
@@ -1047,6 +1095,10 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 .chrome > .post-btn { z-index: 4; }
 .post-btn :global(.ti) { transition: transform .22s cubic-bezier(.2,0,0,1); }
 .post-btn[aria-expanded="true"] :global(.ti) { transform: rotate(45deg); }
+/* PC：板のすぐ右に置くとき（placePost が #v-chrome に data-post-placed と --post-left・--post-bottom を書く。入りきらないときは書かず、右下の角のまま）。
+   上げる印（raised）の間は、今どおりの高さを使う。ページを替える間は、今の bottom と同じ時間と曲線で滑らかに動く */
+.chrome[data-post-placed] > .post-btn { right: auto; left: var(--post-left); transition: left .35s cubic-bezier(.2,.8,.2,1), bottom .35s cubic-bezier(.2,.8,.2,1), opacity .6s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
+.chrome[data-post-placed] > .post-btn:not(.raised) { bottom: var(--post-bottom); }
 
 /* 左上のカプセル（≡｜階の札｜人の所。モック 727・735〜741 行）。箱は透明で押せず、大きさは左上の島（Task 18）が書く。
    左上のカプセルの高さは、右上のカプセル（ボタン＋上下 5px）とそろえる：ふだん 52px（行 50＋縁の線の内側 1×2）、右上を 38px に詰めたときは 48px */

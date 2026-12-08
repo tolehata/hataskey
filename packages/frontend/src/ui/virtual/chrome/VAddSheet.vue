@@ -105,6 +105,10 @@ onBeforeUnmount(() => setHostOpen(false));
 :global(#v-chrome) > .add-sheet { position: absolute; z-index: 3; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px + 54px + 12px); width: min(440px, calc(100% - 28px)); max-height: calc(100% - 150px - env(safe-area-inset-bottom, 0px)); overflow: auto; overscroll-behavior: contain; border-radius: 28px; padding: 0; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(14px); transition: opacity .2s, transform .24s cubic-bezier(.2,0,0,1), visibility .24s; scrollbar-width: none; }
 :global(#v-chrome.add-open) > .add-scrim, :global(#v-chrome.add-open) > .add-sheet { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
 
+/* PC：＋ が板のすぐ右にあるとき（VChrome が #v-chrome に data-post-placed と --post-left・--post-bottom を書く）は、板も ＋ の上に開く。
+   右の縁を ＋ の右の縁（--post-left + 54px）にそろえ、左右は窓の中（14px の余白）に収める。下は ＋ の上 12px。高さは ＋ の上から窓の上の余白まで */
+:global(#v-chrome[data-post-placed]) > .add-sheet { right: auto; left: clamp(14px, calc(var(--post-left) + 54px - min(440px, 100% - 28px)), calc(100% - min(440px, 100% - 28px) - 14px)); bottom: calc(var(--post-bottom) + 54px + 12px); max-height: calc(100% - var(--post-bottom) - 54px - 12px - 14px); }
+
 /* 頭と行（938〜948 行） */
 .add-head { padding: 14px 18px 10px; border-bottom: 1px solid rgba(255,255,255,.12); }
 .add-title { font-size: 11.5px; font-weight: 800; letter-spacing: .08em; color: var(--ink-dim); }

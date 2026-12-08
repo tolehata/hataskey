@@ -185,6 +185,10 @@ describe('VAddSheet：CSS（モック index.html 935〜949 行）', () => {
 		expect(src).toContain('@media (prefers-reduced-motion: reduce) { :global(#v-chrome) > .add-sheet { transform: none; } }');
 	});
 
+	test('＋ が板のすぐ右にあるとき（#v-chrome[data-post-placed]）は、＋ の右の縁にそろえて ＋ の上に開き、窓の中に収める。印がなければ今どおり右下', () => {
+		expect(src).toContain(':global(#v-chrome[data-post-placed]) > .add-sheet { right: auto; left: clamp(14px, calc(var(--post-left) + 54px - min(440px, 100% - 28px)), calc(100% - min(440px, 100% - 28px) - 14px)); bottom: calc(var(--post-bottom) + 54px + 12px); max-height: calc(100% - var(--post-bottom) - 54px - 12px - 14px); }');
+	});
+
 	test('頭と行', () => {
 		expect(src).toContain('.add-head { padding: 14px 18px 10px; border-bottom: 1px solid rgba(255,255,255,.12); }');
 		expect(src).toContain('.add-title { font-size: 11.5px; font-weight: 800; letter-spacing: .08em; color: var(--ink-dim); }');

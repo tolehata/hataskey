@@ -830,6 +830,93 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 		expect(exposed.value!.menuButton).toBe(btn('menu-btn'));
 	});
 
+	describe('PC では今のページの板のすぐ右へ（利用者の頼み。post-place.ts）', () => {
+		// 板（.gpage）は景色が置く。world.pageHost(uid) は板の中身を返し、その祖先の .gpage の画面の上の四角から位置を決める
+		let box: HTMLElement;
+		let boxRect: { left: number; right: number; top: number; bottom: number };
+		const place = (r: typeof boxRect) => {
+			boxRect = r;
+			box.getBoundingClientRect = () => ({ ...r, x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top, toJSON: () => r }) as DOMRect;
+		};
+		async function mountWithBoard() {
+			state.canPost = true;
+			mount();
+			await settle();
+			box = window.document.createElement('div');
+			box.className = 'gpage';
+			const content = window.document.createElement('div');
+			box.append(content);
+			window.document.body.append(box);
+			(world as unknown as { pageHost: (uid: string) => HTMLElement | null }).pageHost = uid => (uid === 'p1' ? content : null);
+			place({ left: 200, right: 700, top: 60, bottom: 640 });
+		}
+		const settled = (uid = 'p1') => { world.events.emit('pageSettled', { uid }); frames(32); };
+
+		test('板が止まったら、＋ を板の右の縁のすぐ外（16px）に、板の下の端にそろえて置く（--post-left・--post-bottom）', async () => {
+			await mountWithBoard();
+			expect(root().hasAttribute('data-post-placed')).toBe(false);
+			settled();
+			expect(root().hasAttribute('data-post-placed')).toBe(true);
+			expect(root().style.getPropertyValue('--post-left')).toBe('716px');
+			expect(root().style.getPropertyValue('--post-bottom')).toBe(`${window.innerHeight - 640}px`);
+		});
+
+		test('入りきらない窓（板の右＋16＋54＋右の余白 16 が窓の幅を超える）では印を付けず、今どおり右下の角のまま', async () => {
+			await mountWithBoard();
+			place({ left: 20, right: window.innerWidth - 80, top: 60, bottom: 640 });
+			settled();
+			expect(root().hasAttribute('data-post-placed')).toBe(false);
+			expect(root().style.getPropertyValue('--post-left')).toBe('');
+		});
+
+		test('窓の大きさが変わったら置き直す。入りきらなくなったら角へ戻す', async () => {
+			await mountWithBoard();
+			settled();
+			place({ left: 300, right: 800, top: 60, bottom: 600 });
+			measure();
+			frames(32);
+			expect(root().style.getPropertyValue('--post-left')).toBe('816px');
+			place({ left: 20, right: window.innerWidth - 10, top: 60, bottom: 600 });
+			measure();
+			frames(32);
+			expect(root().hasAttribute('data-post-placed')).toBe(false);
+		});
+
+		test('ページを替えたとき：回っている間は前の位置のまま、新しいページで止まったら置き直す', async () => {
+			await mountWithBoard();
+			settled();
+			world.events.emit('pageLeave', { uid: 'p1' });
+			place({ left: 100, right: 500, top: 60, bottom: 500 });
+			frames(64);
+			expect(root().style.getPropertyValue('--post-left')).toBe('716px');
+			settled();
+			expect(root().style.getPropertyValue('--post-left')).toBe('516px');
+			expect(root().style.getPropertyValue('--post-bottom')).toBe(`${window.innerHeight - 500}px`);
+		});
+
+		test('板がないページ（焚き火・書斎。pageHost が null）では何も変えない', async () => {
+			await mountWithBoard();
+			settled();
+			settled('fire');
+			expect(root().style.getPropertyValue('--post-left')).toBe('716px');
+		});
+
+		test('隠す・上げる・しまう・焚き火で隠すの今の振る舞いは、そのまま（class は位置の印と関係なく付く）', async () => {
+			await mountWithBoard();
+			settled();
+			world.events.emit('frame', { ...frameOf(16), onFire: 1 });
+			expect(postBtn()!.classList.contains('on-fire')).toBe(true);
+			world.events.emit('frame', { ...frameOf(16), onFire: 0 });
+			expect(postBtn()!.classList.contains('on-fire')).toBe(false);
+		});
+
+		test('CSS：印があるときだけ左と下で置き、上げる印（raised）の高さは今どおり。bottom と同じ時間と曲線で動く', () => {
+			const src = readFileSync(resolve(__dirname, 'VChrome.vue'), 'utf8');
+			expect(src).toContain('.chrome[data-post-placed] > .post-btn { right: auto; left: var(--post-left); transition: left .35s cubic-bezier(.2,.8,.2,1), bottom .35s cubic-bezier(.2,.8,.2,1), opacity .6s ease, transform .45s cubic-bezier(.2,.8,.2,1); }');
+			expect(src).toContain('.chrome[data-post-placed] > .post-btn:not(.raised) { bottom: var(--post-bottom); }');
+		});
+	});
+
 	test('CSS の値・時間・イージングはモックのまま（693〜697・721・930〜933・949・476 行）', () => {
 		const src = readFileSync(resolve(__dirname, 'VChrome.vue'), 'utf8');
 		expect(src).toContain('.post-btn { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 30px); width: 54px !important; height: 54px !important; background: linear-gradient(180deg, color-mix(in srgb, var(--theme-accent) 40%, transparent), color-mix(in srgb, var(--theme-accent) 22%, transparent)) !important; border-color: color-mix(in srgb, var(--theme-accent) 60%, transparent) !important; box-shadow: 0 0 22px color-mix(in srgb, var(--theme-accent) 32%, transparent), inset 0 1px 0 rgba(255,255,255,.3); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }');
