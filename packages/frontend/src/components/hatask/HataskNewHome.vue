@@ -949,10 +949,11 @@ function cardNeed(card: Element | null | undefined): number {
 	const style = window.getComputedStyle(card);
 	if (style.display === 'none') return 0;
 	if (Number.parseFloat(style.flexGrow) > 0) return Number.parseFloat(style.minHeight) || 0;
-	let height = Math.max(card.getBoundingClientRect().height, card.scrollHeight);
+	// レイアウトの値で測る（getBoundingClientRect は UI V の板の CSS3D の傾き・縮尺で、画面の上の大きさになる）
+	let height = Math.max(card.offsetHeight, card.scrollHeight);
 	const items = [...card.querySelectorAll<HTMLElement>(RSS_ITEMS)];
 	const visible = items.filter(item => item.getClientRects().length > 0);
-	if (visible.length > 0) height -= Math.max(0, visible.length - Math.min(HATASK_HOME_RSS_MIN_ITEMS, items.length)) * visible[0].getBoundingClientRect().height;
+	if (visible.length > 0) height -= Math.max(0, visible.length - Math.min(HATASK_HOME_RSS_MIN_ITEMS, items.length)) * visible[0].offsetHeight;
 	return Math.max(0, height);
 }
 

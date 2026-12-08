@@ -71,6 +71,14 @@ describe('Hatask の統合ホームの高さの手直し（測って直す）', 
 	const rect = (left: number, top: number, bottom: number) => ({ left, top, bottom, right: left + 280, width: 280, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
 	const frame = () => new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()));
 
+	/** 箱のレイアウトの値（offset*）を置く。画面の上の座標（getBoundingClientRect）は、既定ではレイアウトと同じ（変形なし）。screen で変形した値に替えられる */
+	function place(el: HTMLElement, left: number, top: number, bottom: number, screen?: DOMRect) {
+		Object.defineProperty(el, 'offsetLeft', { configurable: true, value: left });
+		Object.defineProperty(el, 'offsetTop', { configurable: true, value: top });
+		Object.defineProperty(el, 'offsetHeight', { configurable: true, value: bottom - top });
+		el.getBoundingClientRect = () => screen ?? rect(left, top, bottom);
+	}
+
 	test('段組みのときは、短い段の最後のカードに min-height を付け、段組みでなければ外す', async () => {
 		const sections: HTMLElement[] = [];
 		const { main } = mountFit(el => {
@@ -78,8 +86,8 @@ describe('Hatask の統合ホームの高さの手直し（測って直す）', 
 				const section = window.document.createElement('section');
 				const card = window.document.createElement('div');
 				section.append(card);
-				Object.defineProperty(card, 'offsetHeight', { configurable: true, value: 200 });
-				section.getBoundingClientRect = () => rect(left, 0, bottom);
+				place(card, left, 0, 200);
+				place(section, left, 0, bottom);
 				el.append(section);
 				sections.push(section);
 			}
@@ -108,12 +116,11 @@ describe('Hatask の統合ホームの高さの手直し（測って直す）', 
 				const section = window.document.createElement('section');
 				for (const [left, top, bottom] of group) {
 					const card = window.document.createElement('div');
-					Object.defineProperty(card, 'offsetHeight', { configurable: true, value: bottom - top });
-					card.getBoundingClientRect = () => rect(left, top, bottom);
+					place(card, left, top, bottom);
 					section.append(card);
 					cards.push(card);
 				}
-				section.getBoundingClientRect = () => rect(0, 0, 0);
+				place(section, 0, 0, 0);
 				el.append(section);
 			}
 		});
@@ -142,17 +149,16 @@ describe('Hatask の統合ホームの高さの手直し（測って直す）', 
 					const slot = window.document.createElement('div');
 					const body = window.document.createElement('div');
 					const card = window.document.createElement('div');
-					Object.defineProperty(card, 'offsetHeight', { configurable: true, value: bottom - top });
-					card.getBoundingClientRect = () => rect(left, top, bottom);
-					slot.getBoundingClientRect = () => rect(0, 0, 0);
-					body.getBoundingClientRect = () => rect(0, 0, 0);
+					place(card, left, top, bottom);
+					place(slot, 0, 0, 0);
+					place(body, 0, 0, 0);
 					body.append(card);
 					slot.append(body);
 					section.append(slot);
 					wrappers.add(slot).add(body);
 					cards.push(card);
 				}
-				section.getBoundingClientRect = () => rect(0, 0, 0);
+				place(section, 0, 0, 0);
 				el.append(section);
 			}
 		}, true, onLayout);
@@ -168,6 +174,35 @@ describe('Hatask の統合ホームの高さの手直し（測って直す）', 
 		expect(onLayout).toHaveBeenCalled();
 	});
 
+	// 2026-12-08 利用者の指摘（H1）: UI V の板は CSS3D で傾き・拡大されている。getBoundingClientRect は画面の上の座標なので、
+	// 段（left が同じ）の見分けが崩れ、足す高さも offsetHeight（レイアウトの px）とずれて、カードが縦に伸びていた
+	test('変形した入れ物（UI V の板）の中でも、足す高さはレイアウトの値（offset*）どおりで、画面の上の座標に左右されない', async () => {
+		const cards: HTMLElement[] = [];
+		const { main } = mountFit(el => {
+			// レイアウト：段1 a（〜300）・b（〜620）、段2 c（〜700）、段3 d（〜640）。画面の上では 1.8 倍に拡大して、段の left も top で傾く（透視）
+			const layout: Array<[number, number, number, number]> = [[0, 0, 300, 0], [0, 314, 620, 0], [300, 0, 700, 0], [600, 0, 640, 0]];
+			for (const [left, top, bottom] of layout) {
+				const section = window.document.createElement('section');
+				const card = window.document.createElement('div');
+				place(card, left, top, bottom, rect(left * 1.8 + top * 0.3, top * 1.8 + 90, bottom * 1.8 + 90));
+				place(section, 0, 0, 0);
+				section.append(card);
+				el.append(section);
+				cards.push(card);
+			}
+		});
+		const real = window.getComputedStyle.bind(window);
+		vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
+			if (el === main) return { display: 'block', columnCount: '3', columnWidth: 'auto' } as CSSStyleDeclaration;
+			if (el.tagName === 'SECTION') return { display: 'contents' } as CSSStyleDeclaration;
+			return real(el);
+		});
+		main.append(window.document.createElement('span'));
+		await nextTick(); await frame(); await frame();
+		// レイアウトの値なら、段1の b（高さ 306）に 79px、段3の d（高さ 640）に 59px 足して、385px・699px。a と c は段の最後ではない
+		expect(cards.map(card => card.style.minHeight)).toEqual(['', '385px', '', '699px']);
+	});
+
 	test('RSS の列がはみ出すときは件数を決め、測る間だけ data-rss-measure を付ける', async () => {
 		let measuring = false;
 		const { main, result } = mountFit(el => {
@@ -175,7 +210,7 @@ describe('Hatask の統合ホームの高さの手直し（測って直す）', 
 			section.innerHTML = '<div data-widget="rss"><div data-testid="mkw-rss">' + Array.from({ length: 10 }, (_, i) => `<a href="https://example.com/${i}">${i}</a>`).join('') + '</div></div>';
 			Object.defineProperty(section, 'clientHeight', { configurable: true, get: () => 500 });
 			Object.defineProperty(section, 'scrollHeight', { configurable: true, get: () => { measuring = el.hasAttribute('data-rss-measure'); return 620; } });
-			section.querySelector('a')!.getBoundingClientRect = () => rect(0, 0, 40);
+			place(section.querySelector('a')!, 0, 0, 40);
 			el.append(section);
 		}, false);
 		main.append(window.document.createElement('span'));
