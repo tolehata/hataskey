@@ -197,7 +197,7 @@ export function createPost(renderer, scene, camera, quality) {
 			if (next.scenePass) await compilePassQuietly(renderer, next.scenePass);
 			else await compileQuietly(renderer, () => renderer.compileAsync(scene, camera));
 		} catch (e) {
-			console.warn('後処理のコンパイルに失敗しました', e);
+			console.warn('Failed to compile the post-processing', e);
 		}
 		if (my !== gen) { disposeSet(next); return; }
 		const old = cur;

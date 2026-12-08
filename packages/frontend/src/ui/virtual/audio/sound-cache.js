@@ -39,7 +39,7 @@ export function createSoundCache({ version, caches = globalThis.caches, fetch = 
 			} catch { /* 読めなければ落とし直す */ }
 		}
 		const res = await fetch(url);
-		if (!res.ok) throw new Error(`音を落とせませんでした（${url}・${res.status}）`);
+		if (!res.ok) throw new Error(`Could not download the sound (${url}, ${res.status})`);
 		const blob = await res.blob();
 		// 保存は待たずに、落とした中身をすぐ返す（端末への書き込みは遅いことがあり、鳴り始めが遅れるため）
 		if (store) {

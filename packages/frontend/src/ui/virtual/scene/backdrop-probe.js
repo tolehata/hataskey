@@ -50,7 +50,7 @@ export function createBackdropProbe(renderer, post, { w = 192, h = 108, factor =
 			// 描かせると、裏で作りかけの設定を後処理の本体の描き込みが出来上がる前に使ってしまう（quiet-compile.js）
 			await compileQuietly(renderer, () => renderer.compileAsync(q, q.camera));
 		} catch (e) {
-			console.warn('明るさを測る枝のコンパイルに失敗しました', e);
+			console.warn('Failed to compile the brightness probe', e);
 			material.dispose();
 			return;
 		}
@@ -109,7 +109,7 @@ export function createBackdropProbe(renderer, post, { w = 192, h = 108, factor =
 				const m = downsampleLuma(webgl ? flipRows(px) : px, w, h, factor);
 				map = { ...m, at: performance.now() };
 			}, e => {
-				if (schedule.finish(token)) console.warn('明るさを読めませんでした', e);
+				if (schedule.finish(token)) console.warn('Failed to read the brightness', e);
 			});
 		},
 		get map() { return map; },

@@ -213,7 +213,7 @@ export function createSoundEngine({ sounds = SOUNDS, version = SOUND_VERSION, ba
 			loaded.add(id);
 		})().catch(err => {
 			failedAt.set(id, Date.now());
-			console.warn(`音を用意できませんでした（${id}）`, err);
+			console.warn(`Could not prepare the sound (${id})`, err);
 		}).finally(() => loading.delete(id));
 		loading.set(id, p);
 		return p;

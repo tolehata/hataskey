@@ -396,11 +396,11 @@ export function createWorld() {
 		alive();
 		// 描き込みが 1 度失敗しても、描き先などを戻して景色が黒いままにならないようにする
 		// ガードは呼ぶ所ごとに分ける（1 つを使い回すと、別の所の成功で「失敗が続いている」が戻り、warn が毎コマ出る）
-		const makeGuard = where => createRenderGuard(renderer, e => console.warn(`描き込みに失敗したので、そのコマは捨てました（${where}）`, e));
-		const bootGuard = makeGuard('起動の灯り');
-		const postGuard = makeGuard('後処理');
-		const probeGuard = makeGuard('明るさの読み取り');
-		const overlayGuard = makeGuard('霧散する粒');
+		const makeGuard = where => createRenderGuard(renderer, e => console.warn(`Draw failed, the frame was dropped (${where})`, e));
+		const bootGuard = makeGuard('boot light');
+		const postGuard = makeGuard('post-processing');
+		const probeGuard = makeGuard('brightness readout');
+		const overlayGuard = makeGuard('dissolving particles');
 		// コマを回すのは、起動の最後を過ぎてから（起動の間に表へ戻っても回し始めない）
 		const runGate = createRunGate(setRunning);
 		bootProgress.set('renderer', 1);
@@ -555,7 +555,7 @@ export function createWorld() {
 		const loadImage = src => new Promise((resolve, reject) => {
 			const img = new Image();
 			img.onload = () => resolve(img);
-			img.onerror = () => reject(new Error(`画像を読めません: ${src}`));
+			img.onerror = () => reject(new Error(`Could not load the image: ${src}`));
 			img.src = src;
 		});
 		// いつも火のそばにいるハタキュ（マスコットとは別。既定はいる。メニューで外せる）
@@ -663,7 +663,7 @@ export function createWorld() {
 		// ── 景色の薄暗さとお知らせの欠片 ──
 		// 読んだお知らせが粒になって霧散する。描き方の準備は起動のときに済ませる（消える瞬間に止まらないように）
 		const dissolveFx = createDissolveFx(renderer, camera);
-		dissolveFx.prepare().catch(e => console.warn('霧散の準備に失敗しました', e));
+		dissolveFx.prepare().catch(e => console.warn('Failed to prepare the dissolve effect', e));
 		// お知らせのダイアログの入れ物（モック ui/announcements.js の CSS3D。中身と時間の流れは Vue。こちらは置く所と欠片）
 		const annCss = new CSS3DRenderer();
 		annCss.domElement.style.pointerEvents = 'none';
@@ -710,7 +710,7 @@ export function createWorld() {
 
 		// ── ページの輪（第 2 弾 A）：焚き火が 0 番で、右へ順に並び、最後のページが焚き火の左どなり ──
 		// 景色を、先に裏でコンパイルしておく（初めのコマで止まらないように。待ってから描き始める）
-		const sceneCompiled = Promise.resolve(post.compileScene()).catch(e => console.warn('景色のコンパイルに失敗しました', e));
+		const sceneCompiled = Promise.resolve(post.compileScene()).catch(e => console.warn('Failed to compile the scene', e));
 		// 確かめ用の「試しに乗る」：本物の階は変えずに、扉だけを動かす別の段取り（調べる板の「扉：…」）
 		let trial = null;
 		/** 画質で扉の層の数が変わったら、止まっている間に段取りを作り直す（4 重は 1.2 秒、2 重は 0.9 秒で閉まる） */
@@ -805,12 +805,12 @@ export function createWorld() {
 			const fail = debugFailNext;
 			debugDelayMs = 0;
 			debugFailNext = false;
-			const job = fail ? sleep(700).then(() => { throw new Error('確かめ用の失敗'); }) : floorLoader.load(to);
+			const job = fail ? sleep(700).then(() => { throw new Error('Forced failure for testing'); }) : floorLoader.load(to);
 			Promise.all([job, sleep(delay)]).then(
 				() => { if (trip === tripSeq) elevator.loaded(); },
 				err => {
 					if (trip !== tripSeq) return;
-					console.warn('階を読み込めませんでした', err);
+					console.warn('Failed to load the floor', err);
 					elevator.failed();
 				},
 			);
@@ -1814,7 +1814,7 @@ export function createWorld() {
 				applyFloor(2, { quiet: true });
 			} catch (err) {
 				if (err === ABORT) throw err;
-				console.warn('2F を組めなかったので 1F で始めます', err);
+				console.warn('Could not build the 2F, starting on the 1F', err);
 				elevator = createElevator({ floor: 1, layers: doors.layers, reduceMotion, closed: true });
 				bootScreen.setFloor(1);
 			}
