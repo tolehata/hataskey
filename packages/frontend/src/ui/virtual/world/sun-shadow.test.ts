@@ -9,10 +9,14 @@
 // そのため mapSize を書き換えて needsUpdate を立てれば、次の描き直しで細かさが替わる。
 // WebGL 流の「shadow.map を dispose して null にする」は、WebGPU では ShadowNode が自分の shadowMap を持ち続けるので要らず、
 // 却って描き先を二重に壊すので、やらない。
+// ただし mapSize と needsUpdate だけでは足りない（実機の WebGPU で、毎コマ「Destroyed texture」で景色が止まった）：
+// three の NodeMaterialObserver.needsRefresh は、同じ組み方を共有する物のうち 1 コマに 1 つ目の物しか bindings を更新しないので、
+// 2 つ目以降の bind group が壊れた古いテクスチャを指したまま残る。refreshShadowReceivers が、ジオメトリの drawRange.count を
+// 同じ絵になる別の値に替えて、全部の物の bindings を更新させる。
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
-import { applySunShadowSize } from './sun-shadow.js';
+import { applySunShadowSize, refreshShadowReceivers } from './sun-shadow.js';
 
 /** 偽の光：three の DirectionalLight の影のうち、手順が触る所だけ */
 function fakeLight(size = 1024) {
@@ -57,10 +61,30 @@ describe('日の光の影の細かさを起動のあとで替える', () => {
 		expect(applySunShadowSize(undefined, 2048)).toBe(false);
 	});
 
-	test('world.js は applyQuality の中で、日の光の影の細かさを替える（段階を替えたときも効く）', () => {
+	test('影を受ける物の bindings を更新させる：全部描く範囲の drawRange.count だけを、同じ絵になる別の値に入れ替える', () => {
+		const make = (start: number, count: number) => ({ drawRange: { start, count } });
+		const full = make(0, Infinity);
+		const alt = make(0, 0x7fffffff);
+		const partial = make(0, 36);
+		const offset = make(6, Infinity);
+		const objects = [{ geometry: full }, { geometry: full }, { geometry: alt }, { geometry: partial }, { geometry: offset }, {}];
+		const root = { traverse: (cb: (o: { geometry?: typeof full }) => void) => objects.forEach(cb) };
+		// 同じジオメトリは 1 つと数え、部分だけ描く物には触れない
+		expect(refreshShadowReceivers(root)).toBe(2);
+		expect(full.drawRange.count).toBe(0x7fffffff);
+		expect(alt.drawRange.count).toBe(Infinity);
+		expect(partial.drawRange.count).toBe(36);
+		expect(offset.drawRange).toEqual({ start: 6, count: Infinity });
+		// もう 1 度呼ぶと元の書き方に戻る（毎回、物が覚えた値と違う値になる）
+		refreshShadowReceivers(root);
+		expect(full.drawRange.count).toBe(Infinity);
+		expect(alt.drawRange.count).toBe(0x7fffffff);
+	});
+
+	test('world.js は applyQuality の中で、日の光の影の細かさを替え、替わったら影を受ける物を更新させる（段階を替えたときも効く）', () => {
 		// Source contract only; 景色は GPU なしでは動かせないので、呼び出しがあることを確かめる
 		const text = readFileSync(resolve(process.cwd(), 'src/ui/virtual/world.js'), 'utf8');
 		const body = text.slice(text.indexOf('function applyQuality(next)'));
-		expect(body.slice(0, body.indexOf('\n\t\t}\n'))).toContain('applySunShadowSize(sky.shadowLight, quality.sunShadow)');
+		expect(body.slice(0, body.indexOf('\n\t\t}\n'))).toContain('if (applySunShadowSize(sky.shadowLight, quality.sunShadow)) refreshShadowReceivers(scene);');
 	});
 });

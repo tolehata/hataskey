@@ -57,7 +57,7 @@ import { estimateBackdrop } from './logic/backdrop-estimate.js';
 import { createReadability } from './world/readability.js';
 import { createRenderGuard } from './world/render-guard.ts';
 import { createPartQualities, syncPartQualities } from './world/part-quality.ts';
-import { applySunShadowSize } from './world/sun-shadow.ts';
+import { applySunShadowSize, refreshShadowReceivers } from './world/sun-shadow.ts';
 import { createRunGate } from './world/run-gate.ts';
 import { createTapGate } from './world/tap-gate.ts';
 import { createStringLights } from './scene/string-lights.js';
@@ -1269,7 +1269,8 @@ export function createWorld() {
 			// 量は新しい画質の値から決める（推奨に戻って新しい鍵が消えたとき、前の値を引きずらない）
 			syncPartQualities(partQ, next.q);
 			// 日の光の影の細かさは作るときに 1 度だけ入れていたので、ここで替える（描き直しの印は applySunShadowSize が立て、下の markDirty でも描き直す）
-			applySunShadowSize(sky.shadowLight, quality.sunShadow);
+			// 細かさが替わったら、影を受ける物の bindings も更新させる（しないと、壊れた古いテクスチャを指したままの物が毎コマ提出を無効にする。理由は world/sun-shadow.ts）
+			if (applySunShadowSize(sky.shadowLight, quality.sunShadow)) refreshShadowReceivers(scene);
 			for (const part of parts) part.setQuality?.(qualityOf.get(part) ?? quality);
 			shadowSchedule.markDirty();
 			// 後処理は裏で組んでコンパイルしてから入れ替える（それまでは今の画質で描き続ける）
