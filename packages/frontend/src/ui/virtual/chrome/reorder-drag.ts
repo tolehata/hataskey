@@ -6,6 +6,29 @@
 // 並べ替えのドラッグ（モック ui/reorder-kit.js の startDrag の写し。値・決め方はモックのまま）。
 // お気に入りの「表示を選ぶ」（VFavoritesPage）と、ページを並べる画面（Task 29）が使う。
 // 帯と点線の枠の見た目は _v-reorder.scss。
+// モックは離したあと枠を作り直す（replaceChildren）ので、譲った枠は新しい並びにすっと収まる。本物の部品は鍵付きの v-for で、
+// つかんだ枠だけが DOM で動き、譲った枠は前のずらし（translateY）から CSS のトランジションで動き直して 1 枠ぶん跳ねる。
+// そこで、入る場所が変わったときは、離してから組み直しが描かれるまでの 1 コマだけ、枠のトランジションを止める（freeze・thaw）。
+
+/** 離したあと、トランジションを止めている枠と、元の値（style の transition）。次のコマで戻す */
+let frozen: { rows: HTMLElement[]; saved: string[]; raf: number } | null = null;
+
+/** 止めていたトランジションを戻す。止めたまま今の並びの見た目を決めてから戻す（戻した途端に、前のずらしから動き出さないように） */
+function thaw() {
+	if (!frozen) return;
+	const { rows, saved, raf } = frozen;
+	frozen = null;
+	cancelAnimationFrame(raf);
+	for (const r of rows) void getComputedStyle(r).transform;
+	rows.forEach((r, i) => { r.style.transition = saved[i]; });
+}
+
+/** 枠のトランジションを止め、onDrop のあとの組み直し（マイクロタスク）が描かれた次のコマで戻す */
+function freeze(rows: HTMLElement[]) {
+	thaw();
+	frozen = { rows, saved: rows.map(r => r.style.transition), raf: requestAnimationFrame(thaw) };
+	for (const r of rows) r.style.transition = 'none';
+}
 
 export type StartDragOptions = {
 	/** 端に寄せたときに送る入れ物 */
@@ -29,9 +52,12 @@ export type StartDragOptions = {
  * 枠の高さは枠ごとに違うので、ほかの枠はつかんだ枠の高さ分だけ譲る。端に寄せると、scroller が送られる。
  * 板は 3D の中で縮んで見えることがあるので、画面の上の動きを枠の中の長さに直す割合を、つかんだときに測る。
  * min より前（動かせない先頭の枠など）へは入らない。
+ * 入る場所が変わったら、離してから 1 コマだけ枠のトランジションを止め、新しい並びにすっと収める（変わらなければ、つかんだ枠はなめらかに戻る）。
  */
 export function startDrag({ scroller, rows: rowsEl, slot: root, from, event: down, onDrop, min = 0 }: StartDragOptions): void {
 	if (down.button !== 0 || (down.target as Element | null)?.closest('button')) return;
+	// 前に離した枠のトランジションを止めたままなら、すぐ戻す（止めたまま次のつかみを始めない）
+	thaw();
 	const rows = [...rowsEl.children] as HTMLElement[];
 	if (from < 0 || rows[from] !== root) return;
 	down.preventDefault();
@@ -91,6 +117,7 @@ export function startDrag({ scroller, rows: rowsEl, slot: root, from, event: dow
 		handle.removeEventListener('pointerup', end);
 		handle.removeEventListener('pointercancel', end);
 		cancelAnimationFrame(raf);
+		if (to !== from) freeze(rows);
 		for (const r of rows) r.style.transform = '';
 		delete root.dataset.dragging;
 		if (to !== from) onDrop(from, to);

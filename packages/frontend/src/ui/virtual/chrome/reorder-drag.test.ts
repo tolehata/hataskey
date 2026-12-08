@@ -11,6 +11,16 @@ import { startDrag } from './reorder-drag.js';
 let scroller: HTMLElement;
 let rows: HTMLElement;
 let slots: HTMLElement[];
+/** 次のコマで呼ぶもの（requestAnimationFrame を差し替えて、コマを試しの側で進める） */
+let frames = new Map<number, FrameRequestCallback>();
+let frameSeq = 0;
+
+/** 1 コマ進める（その時点で頼まれていたものだけを呼ぶ） */
+function frame() {
+	const due = [...frames.values()];
+	frames = new Map();
+	for (const cb of due) cb(performance.now());
+}
 
 /** 枠の上の端を y、高さを 100 に見せる（間は 10） */
 function place(el: HTMLElement, top: number) {
@@ -38,8 +48,17 @@ beforeEach(() => {
 	scroller.append(rows);
 	window.document.body.append(scroller);
 	scroller.getBoundingClientRect = () => ({ top: -1000, bottom: 1000, height: 2000, left: 0, right: 100, width: 100, x: 0, y: -1000, toJSON: () => ({}) }) as DOMRect;
+	frames = new Map();
+	vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+		frames.set(++frameSeq, cb);
+		return frameSeq;
+	});
+	vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(id => { frames.delete(id); });
 });
 afterEach(() => {
+	// 止めたトランジションを次の試しへ持ち越さない
+	frame();
+	vi.restoreAllMocks();
 	scroller.remove();
 });
 
@@ -84,6 +103,80 @@ describe('startDrag', () => {
 		bar.dispatchEvent(new PointerEvent('pointermove', { clientY: -100 }));
 		bar.dispatchEvent(new PointerEvent('pointerup', {}));
 		expect(onDrop).toHaveBeenCalledWith(2, 1);
+	});
+
+	describe('離したあとの収まり（モックは枠を作り直すので、譲った枠が前のずらしから動き直さない）', () => {
+		/** 本物の部品と同じく、onDrop のあとのマイクロタスクで並びを組み直す（Vue の鍵付きの v-for はつかんだ枠だけを動かす） */
+		function dropMovesLater(onDrop: ReturnType<typeof vi.fn>) {
+			onDrop.mockImplementation((from: number, to: number) => {
+				queueMicrotask(() => {
+					const moved = slots[from];
+					const after = slots.filter(slot => slot !== moved);
+					after.splice(to, 0, moved);
+					rows.append(...after);
+				});
+			});
+		}
+
+		test('入る場所が変わったら、離したときに譲った枠もつかんだ枠もトランジションを止め、組み直しのあと 1 コマで戻す（前の値に戻す）', async () => {
+			slots[2].style.transition = 'opacity .1s';
+			const { bar, onDrop } = grab(0, 50);
+			dropMovesLater(onDrop);
+			bar.dispatchEvent(new PointerEvent('pointermove', { clientY: 300 }));
+			bar.dispatchEvent(new PointerEvent('pointerup', {}));
+			expect(onDrop).toHaveBeenCalledWith(0, 2);
+			expect(slots.map(slot => slot.style.transition)).toEqual(['none', 'none', 'none']);
+			expect(slots.map(slot => slot.style.transform)).toEqual(['', '', '']);
+			await Promise.resolve();
+			expect([...rows.children]).toEqual([slots[1], slots[2], slots[0]]);
+			// 組み直した並びがまだ描かれていないので、止めたまま
+			expect(slots.map(slot => slot.style.transition)).toEqual(['none', 'none', 'none']);
+			frame();
+			expect(slots.map(slot => slot.style.transition)).toEqual(['', '', 'opacity .1s']);
+		});
+
+		test('入る場所が変わらなければ止めない（つかんだ枠は CSS のトランジションでなめらかに戻る）', () => {
+			const { bar, onDrop } = grab(1, 160);
+			bar.dispatchEvent(new PointerEvent('pointermove', { clientY: 200 }));
+			bar.dispatchEvent(new PointerEvent('pointerup', {}));
+			expect(onDrop).not.toHaveBeenCalled();
+			expect(slots.map(slot => slot.style.transition)).toEqual(['', '', '']);
+		});
+
+		test('つかみを取り消したとき（pointercancel）も、1 コマで戻す', async () => {
+			const { bar, onDrop } = grab(0, 50);
+			dropMovesLater(onDrop);
+			bar.dispatchEvent(new PointerEvent('pointermove', { clientY: 300 }));
+			bar.dispatchEvent(new PointerEvent('pointercancel', {}));
+			expect(slots.map(slot => slot.style.transition)).toEqual(['none', 'none', 'none']);
+			await Promise.resolve();
+			frame();
+			expect(slots.map(slot => slot.style.transition)).toEqual(['', '', '']);
+		});
+
+		test('戻す前に次のつかみが始まったら、すぐ戻す（止めた値を前の値として覚え込まない）', async () => {
+			const first = grab(0, 50);
+			first.bar.dispatchEvent(new PointerEvent('pointermove', { clientY: 300 }));
+			first.bar.dispatchEvent(new PointerEvent('pointerup', {}));
+			expect(slots.map(slot => slot.style.transition)).toEqual(['none', 'none', 'none']);
+			const second = grab(1, 160);
+			expect(slots.map(slot => slot.style.transition)).toEqual(['', '', '']);
+			second.bar.dispatchEvent(new PointerEvent('pointermove', { clientY: 400 }));
+			second.bar.dispatchEvent(new PointerEvent('pointerup', {}));
+			expect(second.onDrop).toHaveBeenCalledWith(1, 2);
+			expect(slots.map(slot => slot.style.transition)).toEqual(['none', 'none', 'none']);
+			frame();
+			expect(slots.map(slot => slot.style.transition)).toEqual(['', '', '']);
+		});
+
+		test('戻す前に枠が外されても（部品を外した）、1 コマで戻す', () => {
+			const { bar } = grab(0, 50);
+			bar.dispatchEvent(new PointerEvent('pointermove', { clientY: 300 }));
+			bar.dispatchEvent(new PointerEvent('pointerup', {}));
+			scroller.remove();
+			frame();
+			expect(slots.map(slot => slot.style.transition)).toEqual(['', '', '']);
+		});
 	});
 
 	test('帯の中のボタンを押したとき・左ボタンでないときは、つかまない', () => {
