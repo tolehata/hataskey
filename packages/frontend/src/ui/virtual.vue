@@ -215,12 +215,14 @@ import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
 import type { PageMetadata } from '@/page.js';
+import type { PostFormProps } from '@/types/post-form.js';
 import type { VCapsuleTimeline, VFloor, VPerson, VPrefs, VQualityState, VQualityValues, VRingEntry, VWorldEvents } from './virtual/world-types.js';
 import { provideMetadataReceiver, provideReactiveMetadata } from '@/page.js';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
+import * as os from '@/os.js';
 import { useStream } from '@/stream.js';
 import { fetchMutedUsers, isMutedUser } from '@/utility/muted-users.js';
 
@@ -827,7 +829,7 @@ function onToast(text: string) {
 // 火の人は集まりの人（景色に渡した並び）、数は get-online-users-count（15 秒ごと）、一覧のオンラインは hata/ui-v/online-users。
 // 一覧のオンラインは、開いたときと、開いている間に数か火の人が変わったときに読み直す（モックは一覧が変わるたびに描き直していた）。
 /** 自分（一覧の先頭。ログインしていなければ人の所を出さない） */
-const mePerson: VPerson | null = $i ? toPerson($i, false) : null;
+const mePerson = computed<VPerson | null>(() => ($i ? toPerson($i, false) : null));
 const onlineCounter = $i ? useOnlineCount() : null;
 const onlineCount = computed(() => onlineCounter?.count.value ?? null);
 /** 集まりの階（サーバーが入れた階。届く前は求めた階）。2F は「この閲覧室」になり、手を振るがない */
@@ -944,12 +946,35 @@ let unlistenEsc: (() => void) | null = null;
 let removeNavHook: (() => void) | null = null;
 /** 画面全体（html）を本物の既定の暗いテーマにそろえたのを戻す（本物のポップアップを暗い景色の上で読めるように） */
 let releaseDarkDocument: (() => void) | null = null;
+/** 本物の os.post（投稿のカードの返信・引用など）を、ガラスの投稿欄へ回す受け手を外す */
+let releasePostFormInterceptor: (() => void) | null = null;
+
+/** ガラスの投稿欄（入力バー・浮かぶ投稿欄）が受けられる頼みの鍵。ほかの鍵が付いた頼みは標準の投稿のダイアログへ流す */
+const COMPOSER_KEYS = new Set(['reply', 'renote']);
+
+/**
+ * 本物の os.post の受け手。頼みが返信・引用（reply・renote、またはその両方）だけなら openComposer に回し、
+ * 焚き火なら入力バー、ほかのページなら浮かぶ投稿欄で開く（今の振り分けのまま）。
+ * チャンネル・編集・下書きの字やファイル・公開範囲などが付いた頼みと、ログインしていないときは false（標準のダイアログ）
+ */
+function interceptPostForm(request: PostFormProps): boolean {
+	if (!$i) return false;
+	const reply = request.reply ?? null;
+	const renote = request.renote ?? null;
+	if (reply == null && renote == null) return false;
+	for (const [key, value] of Object.entries(request)) {
+		if (!COMPOSER_KEYS.has(key) && value != null) return false;
+	}
+	actions.openComposer({ reply: reply ?? undefined, renote: renote ?? undefined });
+	return true;
+}
 
 onMounted(() => {
 	window.document.documentElement.dataset.vUi = 'true';
 	releaseDarkDocument = applyDarkDocument();
 	unlistenEsc = listenEsc(window, tempPageEsc.onEsc);
 	removeNavHook = installNavHook(mainRouter, path => actions.openRoute(path));
+	releasePostFormInterceptor = os.registerPostFormInterceptor(interceptPostForm);
 	window.addEventListener('pointerdown', onPickerOutsidePress, true);
 	window.addEventListener('resize', syncPageRoom);
 	void start();
@@ -958,6 +983,8 @@ onBeforeUnmount(() => {
 	disposed = true;
 	unlistenEsc?.();
 	removeNavHook?.();
+	releasePostFormInterceptor?.();
+	releasePostFormInterceptor = null;
 	releaseDarkDocument?.();
 	vHistory.dispose();
 	tempPageEsc.dispose();

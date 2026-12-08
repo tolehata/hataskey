@@ -95,6 +95,8 @@ const mocks = vi.hoisted(() => ({
 	navs: new Map<string, { canGoBack(): boolean; goBack(): void }>(),
 	/** VPageHost が createOf で出す、板の作成の口（uid → 口） */
 	creates: new Map<string, (app: string, kind: string) => void>(),
+	/** os.registerPostFormInterceptor で登録された受け手（登録した順） */
+	interceptors: [] as Array<(props: Record<string, unknown>) => boolean>,
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -174,7 +176,24 @@ vi.mock('./virtual/data/mascot.js', () => ({ loadMascotArt: mocks.loadMascotArt 
 // 左上の人の所の顔は景色の drawAvatar で描く（描き手がないので何もしない）
 vi.mock('./virtual/scene/presence.js', () => ({ drawAvatar: (_p: unknown, _size: number, canvas: HTMLCanvasElement) => canvas }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
-vi.mock('@/os.js', () => ({ popup: mocks.popup }));
+vi.mock('@/os.js', () => ({
+	popup: mocks.popup,
+	registerPostFormInterceptor: (fn: (props: Record<string, unknown>) => boolean) => {
+		mocks.interceptors.push(fn);
+		return () => {
+			const at = mocks.interceptors.lastIndexOf(fn);
+			if (at >= 0) mocks.interceptors.splice(at, 1);
+		};
+	},
+}));
+
+/** 本物の os.post と同じ順（あとから登録した受け手から）に回し、だれも受けなければ標準の投稿のダイアログ（MkPostFormDialog）を開く */
+function post(props: Record<string, unknown>) {
+	for (let at = mocks.interceptors.length - 1; at >= 0; at--) {
+		if (mocks.interceptors[at](props)) return;
+	}
+	mocks.popup('MkPostFormDialog', props);
+}
 vi.mock('./virtual/reload-page.js', () => ({ reloadPage: mocks.reload }));
 // お知らせを既読にしたあとのアカウントの書き換え（端末の保存）はしない
 vi.mock('@/accounts.js', async importOriginal => ({ ...await importOriginal<typeof import('@/accounts.js')>(), updateCurrentAccount: mocks.updateAccount }));
@@ -284,6 +303,7 @@ beforeEach(() => {
 	mocks.pageHostMoved = null;
 	mocks.navs.clear();
 	mocks.creates.clear();
+	mocks.interceptors.length = 0;
 	invalidateMutedUsers();
 	window.localStorage.clear();
 });
@@ -1420,6 +1440,22 @@ describe('左上の島と人の所・知らせの層', () => {
 		expect(peopleBtn().querySelector('.online-n')!.textContent).toBe('–');
 	});
 
+	test('自分の名前を変えたら、一覧の自分の行も新しい名前になる（$i が変われば作り直す。B-M1）', async () => {
+		const me = reactive<FakeMe>({ ...ME, username: 'me', name: 'わたし' });
+		mocks.me = me;
+		apiWith();
+		mount();
+		presenceChannel().emit('room', { roomId: 'r', floor: 1, members: [user('me')] });
+		await openRoster();
+		const names = () => [...roster().querySelectorAll('.lc-person .lc-name-text')].map(e => e.textContent);
+		expect(names()).toContain('わたし');
+		me.name = 'あかり';
+		await nextTick();
+		await nextTick();
+		expect(names()).toContain('あかり');
+		expect(names()).not.toContain('わたし');
+	});
+
 	test('数は get-online-users-count、顔と「この火」の数は集まりの人（自分を足す）', async () => {
 		apiWith({ count: () => 7 });
 		mount();
@@ -2286,6 +2322,48 @@ describe('ほかのページの浮かぶ投稿欄と右下の ＋（VPostForm・
 		await nextTick();
 		expect(floating()!.getAttribute('aria-label')).toBe('返信を書く');
 		expect(postForm().props.reply).toStrictEqual(r);
+	});
+
+	test('UI V を出している間は、本物の os.post の返信・引用をガラスの投稿欄で開き、標準のダイアログは作らない。受けられない頼みは標準へ流し、外したら登録を消す（C-I2）', async () => {
+		const world = mount();
+		expect(mocks.interceptors).toHaveLength(1);
+		const dialogs = () => mocks.popup.mock.calls.filter(c => c[0] === 'MkPostFormDialog');
+		fireFrame(world, 0);
+		const r = note('r1', { user: user('alice', { name: 'Alice' }) });
+		// 本物の MkNote の返信（channel は、チャンネルの投稿でなければ undefined）
+		post({ reply: r, channel: undefined });
+		await nextTick();
+		expect(floating()!.getAttribute('aria-label')).toBe('返信を書く');
+		expect(postForm().props.reply).toStrictEqual(r);
+		expect(dialogs()).toHaveLength(0);
+		// 焚き火のページの引用は、入力バーに
+		host.querySelector<HTMLElement>('#v-menus .pf-back')?.click();
+		await vi.advanceTimersByTimeAsync(1000);
+		fireFrame(world, 1);
+		const q = note('q1');
+		post({ renote: q });
+		await nextTick();
+		await nextTick();
+		expect(postForm().props.renote).toBe(q);
+		expect(host.querySelector('#v-people .chat')!.classList.contains('collapsed')).toBe(false);
+		expect(dialogs()).toHaveLength(0);
+		// ガラスの投稿欄で受けられない頼みは、標準のダイアログへ
+		const channel = { id: 'c1', name: 'ch', color: '#fff', isSensitive: false, allowRenoteToExternal: true, userId: null };
+		post({ reply: r, channel });
+		post({ initialNote: r, updateMode: true });
+		post({ renote: q, initialText: 'x' });
+		post({ initialVisibility: 'home' });
+		post({});
+		expect(dialogs()).toHaveLength(5);
+		unmount();
+		expect(mocks.interceptors).toHaveLength(0);
+	});
+
+	test('ログインしていないときは、返信の頼みも標準へ流す（C-I2）', () => {
+		mocks.me = null;
+		mount();
+		post({ reply: note('r1') });
+		expect(mocks.popup.mock.calls.filter(c => c[0] === 'MkPostFormDialog')).toHaveLength(1);
 	});
 
 	test('浮かぶ投稿欄から送ると、入力バーと同じ糸：1F の自分の投稿は mine のカプセルにして「ノートしました」。返信は「{name} さんに返信しました」だけ', async () => {
