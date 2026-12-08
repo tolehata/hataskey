@@ -5319,6 +5319,31 @@ _hata:
     pageName:
       timeline: "{name}（{tl}）"
       numbered: "{name} {n}"
+    add:
+      title: "記録する"
+      close: "記録メニューを閉じる"
+      items:
+        event:
+          label: "予定を追加"
+          desc: "カレンダーに 1 件"
+        todo:
+          label: "ToDo を書く"
+          desc: "今日のタスク"
+        mood:
+          label: "きもちを記録"
+          desc: "いまの気分"
+        meal:
+          label: "ごはんを記録"
+          desc: "朝・昼・夜"
+        cooking:
+          label: "料理を記録"
+          desc: "作ったレシピから"
+        flower:
+          label: "おはなの様子を見る"
+          desc: "育成の記録"
+        note:
+          label: "ノートを書く"
+          desc: "タイムラインに投稿"
   _hatady:
     _media:
       collection: "コレクション"

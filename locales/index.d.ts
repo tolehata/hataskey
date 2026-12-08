@@ -19983,6 +19983,88 @@ export interface Locale extends ILocale {
                  */
                 "numbered": ParameterizedString<"name" | "n">;
             };
+            "add": {
+                /**
+                 * 記録する
+                 */
+                "title": string;
+                /**
+                 * 記録メニューを閉じる
+                 */
+                "close": string;
+                "items": {
+                    "event": {
+                        /**
+                         * 予定を追加
+                         */
+                        "label": string;
+                        /**
+                         * カレンダーに 1 件
+                         */
+                        "desc": string;
+                    };
+                    "todo": {
+                        /**
+                         * ToDo を書く
+                         */
+                        "label": string;
+                        /**
+                         * 今日のタスク
+                         */
+                        "desc": string;
+                    };
+                    "mood": {
+                        /**
+                         * きもちを記録
+                         */
+                        "label": string;
+                        /**
+                         * いまの気分
+                         */
+                        "desc": string;
+                    };
+                    "meal": {
+                        /**
+                         * ごはんを記録
+                         */
+                        "label": string;
+                        /**
+                         * 朝・昼・夜
+                         */
+                        "desc": string;
+                    };
+                    "cooking": {
+                        /**
+                         * 料理を記録
+                         */
+                        "label": string;
+                        /**
+                         * 作ったレシピから
+                         */
+                        "desc": string;
+                    };
+                    "flower": {
+                        /**
+                         * おはなの様子を見る
+                         */
+                        "label": string;
+                        /**
+                         * 育成の記録
+                         */
+                        "desc": string;
+                    };
+                    "note": {
+                        /**
+                         * ノートを書く
+                         */
+                        "label": string;
+                        /**
+                         * タイムラインに投稿
+                         */
+                        "desc": string;
+                    };
+                };
+            };
         };
         "_hatady": {
             "_media": {

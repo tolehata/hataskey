@@ -5168,6 +5168,31 @@ _hata:
     pageName:
       timeline: "{name} ({tl})"
       numbered: "{name} {n}"
+    add:
+      title: "Record"
+      close: "Close the record menu"
+      items:
+        event:
+          label: "Add event"
+          desc: "One calendar event"
+        todo:
+          label: "Write a ToDo"
+          desc: "Today’s task"
+        mood:
+          label: "Record mood"
+          desc: "Current mood"
+        meal:
+          label: "Record a meal"
+          desc: "Breakfast, lunch, dinner"
+        cooking:
+          label: "Record cooking"
+          desc: "From a recipe you made"
+        flower:
+          label: "Check your flower"
+          desc: "Growth record"
+        note:
+          label: "Write a note"
+          desc: "Post to the timeline"
   _hatady:
     _media:
       collection: "Collection"
