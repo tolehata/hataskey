@@ -97,3 +97,19 @@ html {
 		stroke-dashoffset: -124;
 	}
 }
+
+/* 旗鯖fork(UI V): 開く UI が Hataskey UI V のとき（boot.js が html に data-boot-ui="virtual" を付ける）は、
+   UI V の暗い地（ui/virtual.vue の --bg）にしてアプリのアイコンを出さない（UI V の起動画面は、暗い地のまま閉じた扉から始まる）。
+   遅いときの回る印は残す。字は暗い地で読めるよう、UI V の薄い字の色にする */
+html[data-boot-ui='virtual'],
+html[data-boot-ui='virtual'] #splash {
+	background-color: #05080f;
+}
+
+html[data-boot-ui='virtual'] #splashIcon {
+	display: none;
+}
+
+html[data-boot-ui='virtual'] #splashText {
+	color: rgba(244, 239, 232, .62);
+}
