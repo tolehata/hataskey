@@ -80,4 +80,26 @@ describe('createRenderGuard', () => {
 		expect(r.outputColorSpace).toBe('linear');
 		expect(r.xr.enabled).toBe(false);
 	});
+
+	test('1 つのガードを使い回すと、別の所の成功で失敗が続いている印が戻り、warn が毎コマ出る', () => {
+		const warn = vi.fn();
+		const shared = createRenderGuard(fakeRenderer(), warn);
+		for (let i = 0; i < 3; i++) {
+			shared.run(() => { throw new Error('post'); });
+			shared.run(() => {}); // probe・overlay の成功
+		}
+		expect(warn).toHaveBeenCalledTimes(3);
+	});
+
+	test('呼ぶ所ごとにガードを分ければ、1 か所が投げ続けても、ほかの所の成功で warn が繰り返されない', () => {
+		const warn = vi.fn();
+		const r = fakeRenderer();
+		const post = createRenderGuard(r, warn);
+		const probe = createRenderGuard(r, vi.fn());
+		for (let i = 0; i < 3; i++) {
+			post.run(() => { throw new Error('post'); });
+			probe.run(() => {});
+		}
+		expect(warn).toHaveBeenCalledTimes(1);
+	});
 });

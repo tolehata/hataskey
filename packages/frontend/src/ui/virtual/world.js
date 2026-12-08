@@ -55,8 +55,8 @@ import { createPost } from './scene/post.js';
 import { createBackdropProbe } from './scene/backdrop-probe.js';
 import { estimateBackdrop } from './logic/backdrop-estimate.js';
 import { createReadability } from './world/readability.js';
-import { createRenderGuard } from './world/render-guard';
-import { createRunGate } from './world/run-gate';
+import { createRenderGuard } from './world/render-guard.ts';
+import { createRunGate } from './world/run-gate.ts';
 import { createStringLights } from './scene/string-lights.js';
 import { createPresence } from './scene/presence.js';
 import { createMascotChair } from './scene/mascot-chair.js';
@@ -365,7 +365,12 @@ export function createWorld() {
 		await renderer.init();
 		alive();
 		// 描き込みが 1 度失敗しても、描き先などを戻して景色が黒いままにならないようにする
-		const renderGuard = createRenderGuard(renderer, e => console.warn('描き込みに失敗したので、そのコマは捨てました', e));
+		// ガードは呼ぶ所ごとに分ける（1 つを使い回すと、別の所の成功で「失敗が続いている」が戻り、warn が毎コマ出る）
+		const makeGuard = where => createRenderGuard(renderer, e => console.warn(`描き込みに失敗したので、そのコマは捨てました（${where}）`, e));
+		const bootGuard = makeGuard('起動の灯り');
+		const postGuard = makeGuard('後処理');
+		const probeGuard = makeGuard('明るさの読み取り');
+		const overlayGuard = makeGuard('霧散する粒');
 		// コマを回すのは、起動の最後を過ぎてから（起動の間に表へ戻っても回し始めない）
 		const runGate = createRunGate(setRunning);
 		bootProgress.set('renderer', 1);
@@ -453,7 +458,7 @@ export function createWorld() {
 				const k = bootScreen.state.light;
 				doors.setLight(k * k * (3 - 2 * k));
 				doors.apply(withBootLamp(elevator.state), dt);
-				renderGuard.run(() => post.render());
+				bootGuard.run(() => post.render());
 				bootScreen.setDial(doors.dialScreen);
 			};
 			draw(0);
@@ -1501,12 +1506,12 @@ export function createWorld() {
 			if (shadowNow.fire && fire.shadowOn) fire.shadowLight.shadow.needsUpdate = true;
 			if (shadowNow.sun) sunLight.shadow.needsUpdate = true;
 			const cpuAt = performance.now();
-			renderGuard.run(() => post.render());
+			postGuard.run(() => post.render());
 			pushLog(cpuLog, performance.now() - cpuAt);
-			renderGuard.run(() => probe.update(dt));
+			probeGuard.run(() => probe.update(dt));
 			// お知らせの霧散する粒は、後処理と明るさの読み取りのあとに重ねる（明るさの地図には入れない）
 			dissolveFx.update(dt);
-			renderGuard.run(() => dissolveFx.renderOverlay());
+			overlayGuard.run(() => dissolveFx.renderOverlay());
 			// 板の並び（縦長・横長）が切り替わったら、Vue に板の中身の並びを替えてもらう（glass-pages.js と同じ決め方）
 			const port = rig.portrait > 0.5;
 			if (port !== lastPortrait) {
