@@ -5193,6 +5193,28 @@ _hata:
         note:
           label: "Write a note"
           desc: "Post to the timeline"
+    focus:
+      label: "Focus timer"
+      title: "Focus"
+      live: "Focus ({mode}, {time} left)"
+      livePaused: "Focus ({mode}, {time} left, paused)"
+      focus: "Focus"
+      break: "Break"
+      mode: "Mode"
+      focusLength: "Focus length"
+      breakLength: "Break length"
+      minutes: "{n} min"
+      lengths: "Change focus and break lengths"
+      start: "Start"
+      pause: "Pause"
+      resume: "Resume"
+      reset: "Reset timer"
+      resetShort: "Reset"
+      done: "Nice work on {n} minutes of focus."
+      ask: "Record it in Hatady?"
+      record: "Record"
+      later: "Later"
+      breakOver: "Break is over"
   _hatady:
     _media:
       collection: "Collection"

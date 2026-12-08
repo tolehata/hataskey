@@ -51,7 +51,6 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		@sound="onSound"
 		@bell="onBell"
 		@menu="onMenu"
-		@focus="onFocus"
 		@announcements="onAnnouncements"
 		@side="onSide"
 		@floor="onFloorTag"
@@ -62,6 +61,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<template #float>
 			<VNotifyIsland v-if="notifyFeed" :incoming="notifyFeed.incoming" :floating="prefs.floating && floor !== 2" @pick="onNotifyPick" @more="onBell"/>
 		</template>
+		<!-- 右上の砂時計と集中タイマーの板（記録は本物の HataGoes の集中タイマー。終わったら焚き火がはぜ、記録するなら Hatady の活動の記録へ） -->
+		<template #focus><VFocusTimer @done="world.stoke()" @record="onFocusRecord"/></template>
 		<!-- 左上の島（ガラス・縁・胴）と、カプセルの人の所（札のあと）。一覧は島の胴に描く -->
 		<template #left><VLeftIsland :calm="reduceMotion"/></template>
 		<template #people>
@@ -196,6 +197,7 @@ import VFirePicker from './virtual/chrome/VFirePicker.vue';
 import VPageHost from './virtual/chrome/VPageHost.vue';
 import VRingEditor from './virtual/chrome/VRingEditor.vue';
 import VAddSheet from './virtual/chrome/VAddSheet.vue';
+import VFocusTimer from './virtual/chrome/VFocusTimer.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -640,8 +642,10 @@ function onMenu() {
 	menu.value?.toggle();
 }
 
-/** 砂時計：集中タイマーの板を開く（Task 30） */
-function onFocus() {}
+/** 集中のあとの「記録する」：本物の Hatask と同じく Hatady の活動の記録（create('hatady', 'activity')）を、Hatady の板で開く */
+function onFocusRecord() {
+	addFlow.createOn('hatady', 'hatady', 'activity');
+}
 
 const annSheet = useTemplateRef<InstanceType<typeof VAnnouncementSheet>>('annSheet');
 

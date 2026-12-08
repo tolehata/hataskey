@@ -20065,6 +20065,92 @@ export interface Locale extends ILocale {
                     };
                 };
             };
+            "focus": {
+                /**
+                 * 集中タイマー
+                 */
+                "label": string;
+                /**
+                 * Focus
+                 */
+                "title": string;
+                /**
+                 * Focus（{mode} 残り {time}）
+                 */
+                "live": ParameterizedString<"mode" | "time">;
+                /**
+                 * Focus（{mode} 残り {time}・一時停止）
+                 */
+                "livePaused": ParameterizedString<"mode" | "time">;
+                /**
+                 * 集中
+                 */
+                "focus": string;
+                /**
+                 * 休憩
+                 */
+                "break": string;
+                /**
+                 * モード
+                 */
+                "mode": string;
+                /**
+                 * 集中する時間
+                 */
+                "focusLength": string;
+                /**
+                 * 休憩する時間
+                 */
+                "breakLength": string;
+                /**
+                 * {n}分
+                 */
+                "minutes": ParameterizedString<"n">;
+                /**
+                 * 集中と休憩の時間を変える
+                 */
+                "lengths": string;
+                /**
+                 * Start
+                 */
+                "start": string;
+                /**
+                 * Pause
+                 */
+                "pause": string;
+                /**
+                 * Resume
+                 */
+                "resume": string;
+                /**
+                 * タイマーをリセット
+                 */
+                "reset": string;
+                /**
+                 * リセット
+                 */
+                "resetShort": string;
+                /**
+                 * {n}分の集中、おつかれさま。
+                 */
+                "done": ParameterizedString<"n">;
+                /**
+                 * Hatady に記録しますか？
+                 */
+                "ask": string;
+                /**
+                 * 記録する
+                 */
+                "record": string;
+                /**
+                 * あとで
+                 */
+                "later": string;
+                /**
+                 * 休憩が終わりました
+                 */
+                "breakOver": string;
+            };
         };
         "_hatady": {
             "_media": {

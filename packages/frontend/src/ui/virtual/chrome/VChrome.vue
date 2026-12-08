@@ -72,7 +72,7 @@ DOM に直接書く（並びの class と、開いたボタンの × は、ほ�
 		<button ref="homeEl" type="button" :class="c('glass-btn', 'icon-btn', 'cap-home')" :aria-label="T.home" :title="T.home" @click="onHomeClick">
 			<i class="ti ti-campfire" aria-hidden="true"></i>
 		</button>
-		<!-- 砂時計（集中タイマー）。動いている間の札・板は Task 30 が口ごと差し替える -->
+		<!-- 砂時計（集中タイマー）。UI V では VFocusTimer が口ごと差し替える（動いている間の札・板。ログインしていなければ出さない） -->
 		<slot name="focus">
 			<button type="button" :class="c('glass-btn', 'icon-btn', 'focus-btn')" aria-haspopup="dialog" :aria-label="T.focus" :title="T.focus" @click="emit('focus')">
 				<i class="ti ti-hourglass" aria-hidden="true"></i>
@@ -941,7 +941,7 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 /* 読みやすさの調整（モック 87・88 行の .notify-island・.lc-cap の分） */
 .notify-island, .lc-cap { @include g.readability-ink-dim; @include g.readability-text-shadow; }
 
-/* 右上の砂時計の既定の中身（モック 109・111・118・120・121・169 行）。動いている間（.live）の札は Task 30 が描く。
+/* 右上の砂時計の既定の中身（モック 109・111・118・120・121・169 行）。動いている間（.live）の札は VFocusTimer が描く。
    並びの中の .live の幅の規則（110・115・230・250 行）は並びの規則なので、ここに素の名前で写す（fit が .live の幅を測る） */
 .focus-btn { position: relative; overflow: hidden; transition: width .45s cubic-bezier(.2,.8,.2,1), padding .45s, background .3s; }
 .top-right :global(.focus-btn.live) { width: auto; min-width: 42px; padding: 0 13px 0 11px; display: flex; gap: 7px; border-radius: 999px; background: rgba(40,26,14,.5); border-color: rgba(255,207,138,.4); }

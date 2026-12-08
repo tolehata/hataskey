@@ -5344,6 +5344,28 @@ _hata:
         note:
           label: "ノートを書く"
           desc: "タイムラインに投稿"
+    focus:
+      label: "集中タイマー"
+      title: "Focus"
+      live: "Focus（{mode} 残り {time}）"
+      livePaused: "Focus（{mode} 残り {time}・一時停止）"
+      focus: "集中"
+      break: "休憩"
+      mode: "モード"
+      focusLength: "集中する時間"
+      breakLength: "休憩する時間"
+      minutes: "{n}分"
+      lengths: "集中と休憩の時間を変える"
+      start: "Start"
+      pause: "Pause"
+      resume: "Resume"
+      reset: "タイマーをリセット"
+      resetShort: "リセット"
+      done: "{n}分の集中、おつかれさま。"
+      ask: "Hatady に記録しますか？"
+      record: "記録する"
+      later: "あとで"
+      breakOver: "休憩が終わりました"
   _hatady:
     _media:
       collection: "コレクション"

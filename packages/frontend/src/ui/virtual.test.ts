@@ -15,6 +15,7 @@ import { personLook } from './virtual/person-look.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { registerActions } from './virtual/inject.js';
 import { escStack } from './virtual/esc.js';
+import { createHatagoesFocusTimer, startHatagoesFocusTimer, writeHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
 import Virtual from './virtual.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App, Ref } from 'vue';
@@ -51,6 +52,7 @@ type FakeWorld = {
 	setAnnouncementPose: ReturnType<typeof vi.fn>;
 	dim: ReturnType<typeof vi.fn>;
 	shatter: ReturnType<typeof vi.fn<() => Promise<void>>>;
+	stoke: ReturnType<typeof vi.fn>;
 };
 
 type FakeMe = { id: string; username?: string; name?: string | null; host?: string | null; avatarUrl?: string | null; hideOnlineStatus?: boolean; mutedWords?: Array<string | string[]>; unreadNotificationsCount?: number; unreadAnnouncements?: Array<{ id: string }>; policies: { canUseHatabonfireUpperFloor: boolean } };
@@ -141,6 +143,7 @@ vi.mock('./virtual/world.js', async () => {
 				setAnnouncementPose: vi.fn(),
 				dim: vi.fn(),
 				shatter: vi.fn(async () => {}),
+				stoke: vi.fn(),
 			};
 			const annHost = window.document.createElement('div');
 			mocks.world = world;
@@ -3293,6 +3296,57 @@ describe('＋ の追加メニュー（VAddSheet・data/add-flow.ts のつなぎ�
 			expect(isOpen()).toBe(false);
 			expect(escStack.size).toBe(before);
 		}
+	});
+});
+
+describe('右上の砂時計（VFocusTimer のつなぎ。モック main.js 518〜530 行）', () => {
+	const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'cal', kind: 'cal' }, { uid: 'hatady', kind: 'hatady' }];
+	const T0 = new Date(2026, 11, 8, 9, 0, 0).getTime();
+	const focusBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome > .top-right > button.focus-btn');
+	const flush = async () => {
+		for (let i = 0; i < 4; i++) await nextTick();
+	};
+
+	beforeEach(() => {
+		vi.useFakeTimers({ now: T0 });
+		window.localStorage.clear();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		window.localStorage.clear();
+		window.history.replaceState(null, '', '/');
+		mainRouter.navHook = null;
+	});
+
+	test('集中が終わると焚き火がはぜ（world.stoke）、「記録する」で Hatady の板へ回り、着いたら Hatady の活動の記録（本物の Hatask と同じ create）を開く', async () => {
+		writeHatagoesFocusTimer('me', startHatagoesFocusTimer(createHatagoesFocusTimer(), T0), T0);
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 1 });
+		world.events.emit('pageChanged', { uid: 'cal', index: 1, targetUid: 'cal', targetIndex: 1 });
+		world.events.emit('pageSettled', { uid: 'cal' });
+		await flush();
+		expect(focusBtn()!.classList.contains('live')).toBe(true);
+		const created: string[][] = [];
+		mocks.creates.set('hatady', (app, kind) => created.push([app, kind]));
+		vi.advanceTimersByTime(25 * 60_000 + 300);
+		await flush();
+		expect(world.stoke).toHaveBeenCalledTimes(1);
+		host.querySelector<HTMLButtonElement>('#v-chrome .fp-done .fp-primary')!.click();
+		await flush();
+		expect(world.goToPage).toHaveBeenLastCalledWith('hatady');
+		world.events.emit('pageLeave', { uid: 'cal' });
+		world.events.emit('pageChanged', { uid: 'hatady', index: 2, targetUid: 'hatady', targetIndex: 2 });
+		world.events.emit('pageSettled', { uid: 'hatady' });
+		await flush();
+		expect(created).toEqual([['hatady', 'activity']]);
+	});
+
+	test('ログインしていなければ砂時計を出さない（記録の持ち主がいない）', async () => {
+		mocks.me = null;
+		mount();
+		await flush();
+		expect(focusBtn()).toBeNull();
+		expect(host.querySelector('#v-chrome .focus-btn')).toBeNull();
 	});
 });
 
