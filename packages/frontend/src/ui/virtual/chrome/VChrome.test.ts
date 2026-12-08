@@ -47,7 +47,7 @@ const fireResize = () => {
 	for (const o of [...observers]) if (o.targets.size) o.cb([], o as unknown as ResizeObserver);
 };
 
-const state = reactive({ unread: 0, sound: true, floor: 1 as VFloor, away: false, announcementsRead: false, calm: false, booting: false, canPost: false });
+const state = reactive({ unread: 0, sound: true, floor: 1 as VFloor, away: false, announcementsRead: false, calm: false, booting: false, canPost: false, addOpen: false });
 /** VChrome を出しているか（外したあとの知らせの口を確かめる） */
 const ui = reactive({ chrome: true });
 const events: Array<[string, ...unknown[]]> = [];
@@ -119,7 +119,7 @@ beforeEach(() => {
 	events.length = 0;
 	registry.removed.length = 0;
 	ui.chrome = true;
-	Object.assign(state, { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, canPost: false });
+	Object.assign(state, { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, canPost: false, addOpen: false });
 });
 afterEach(() => {
 	app?.unmount();
@@ -759,7 +759,7 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 	const postBtn = () => root().querySelector<HTMLButtonElement>(':scope > button.post-btn');
 	const fireFrame = (onFire: number) => world.events.emit('frame', { ...frameOf(16), onFire });
 
-	test('ログインしているとき（canPost）、#v-chrome の直下に絵のボタン「記録する」を出す。押すと post を出す（Task 30 が追加メニューに替える）', async () => {
+	test('ログインしているとき（canPost）、#v-chrome の直下に絵のボタン「記録する」を出す。押すと post を出す（追加メニューを開け閉めする）', async () => {
 		state.canPost = true;
 		mount();
 		await settle();
@@ -769,10 +769,28 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 		expect([...b.classList].filter(n => !n.startsWith('_'))).toEqual(['glass-btn', 'icon-btn', 'post-btn']);
 		expect(b.getAttribute('aria-label')).toBe('記録する');
 		expect(b.title).toBe('記録する');
+		expect(b.getAttribute('aria-controls')).toBe('add-sheet');
+		expect(b.getAttribute('aria-expanded')).toBe('false');
 		expect(b.querySelector('i')!.className).toBe('ti ti-plus');
 		expect(b.querySelector('i')!.getAttribute('aria-hidden')).toBe('true');
 		b.click();
 		expect(events).toEqual([['post']]);
+	});
+
+	test('追加メニューを開いている間（addOpen）は aria-expanded が true（絵が 45° 回って × になる）、名前は「記録メニューを閉じる」（モック ui/add-sheet.js の setOpen）', async () => {
+		state.canPost = true;
+		mount();
+		await settle();
+		state.addOpen = true;
+		await settle();
+		const b = postBtn()!;
+		expect(b.getAttribute('aria-expanded')).toBe('true');
+		expect(b.getAttribute('aria-label')).toBe('記録メニューを閉じる');
+		expect(b.title).toBe('記録メニューを閉じる');
+		state.addOpen = false;
+		await settle();
+		expect(b.getAttribute('aria-expanded')).toBe('false');
+		expect(b.getAttribute('aria-label')).toBe('記録する');
 	});
 
 	test('焚き火のページ（景色のコマの onFire が 0.5 より上）では on-fire で隠し、ほかのページでは出す', async () => {

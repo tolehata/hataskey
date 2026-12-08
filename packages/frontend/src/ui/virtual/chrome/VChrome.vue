@@ -123,8 +123,8 @@ DOM に直接書く（並びの class と、開いたボタンの × は、ほ�
 
 	<slot></slot>
 
-	<!-- ＋（記録する）。焚き火のページでは on-fire で隠す -->
-	<button v-if="canPost" ref="postEl" type="button" :class="c('glass-btn', 'icon-btn', 'post-btn')" :aria-label="T.post" :title="T.post" @click="emit('post')">
+	<!-- ＋（記録する）。焚き火のページでは on-fire で隠す。追加メニュー（VAddSheet）を開いている間は 45° 回って × になり、名前も「閉じる」に -->
+	<button v-if="canPost" ref="postEl" type="button" :class="c('glass-btn', 'icon-btn', 'post-btn')" aria-controls="add-sheet" :aria-expanded="addOpen" :aria-label="postLabel" :title="postLabel" @click="emit('post')">
 		<i class="ti ti-plus" aria-hidden="true"></i>
 	</button>
 </div>
@@ -158,7 +158,9 @@ const props = withDefaults(defineProps<{
 	booting?: boolean;
 	/** 右下の ＋ を出すか（ログインしているときだけ） */
 	canPost?: boolean;
-}>(), { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, canPost: false });
+	/** ＋ の追加メニューを開いているか（モック ui/add-sheet.js の setOpen が ＋ に付ける印と名前） */
+	addOpen?: boolean;
+}>(), { unread: 0, sound: true, floor: 1, away: false, announcementsRead: false, calm: false, booting: false, canPost: false, addOpen: false });
 
 const emit = defineEmits<{
 	/** 鐘を押した（鐘の板が開いていないとき。開いていれば閉じる） */
@@ -179,11 +181,13 @@ const emit = defineEmits<{
 	floor: [];
 	/** 島がまだ測れていないときの操作の知らせ（画面の上の真ん中のトーストで出す） */
 	toast: [text: string];
-	/** 右下の ＋ を押した */
+	/** 右下の ＋ を押した（追加メニューを開け閉めする） */
 	post: [];
 }>();
 
 const T = computed(() => i18n.ts._hata._uiV.chrome);
+/** ＋ の名前（開いている間は「記録メニューを閉じる」） */
+const postLabel = computed(() => (props.addOpen ? i18n.ts._hata._uiV.add.close : T.value.post));
 
 const css = useCssModule();
 /** モジュールの class と、モックの素の class 名を一緒に */

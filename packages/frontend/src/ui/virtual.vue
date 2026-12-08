@@ -46,6 +46,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		:calm="reduceMotion"
 		:booting="!bootDone"
 		:canPost="!!$i"
+		:addOpen="addOpen"
 		@home="onHome"
 		@sound="onSound"
 		@bell="onBell"
@@ -55,7 +56,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		@side="onSide"
 		@floor="onFloorTag"
 		@toast="onToast"
-		@post="actions.openComposer()"
+		@post="addFlow.toggle()"
 	>
 		<!-- 右上の島に浮かぶ通知（2F とメニューで切っている間は浮かべない）。「ほか N 件」は鐘と同じく一覧を開く -->
 		<template #float>
@@ -116,6 +117,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		<VNotifySheet v-if="notifyFeed" ref="notifySheet" :feed="notifyFeed" @pick="onNotifyPick"/>
 		<!-- お知らせの一覧（中身は右上の島の胴に描く。閉じるは「お知らせ」そのものが ×）。行を押すとダイアログで開く -->
 		<VAnnouncementSheet v-if="announcements" ref="annSheet" :load="announcements.all" @pick="annFlow.open"/>
+		<!-- ＋ の追加メニューの幕と板（口のいちばん最後＝＋ のすぐ前。開け閉めと行き先は data/add-flow.ts） -->
+		<VAddSheet v-if="$i" :open="addOpen" :items="addItemsShown" :focusBack="addFocusBack" :button="chrome?.postButton ?? null" @pick="addFlow.pick" @close="addFlow.close()"/>
 	</VChrome>
 	<!-- 投稿のカード・プロフィールのカード（VActions.openNote・openProfile の中身）と人の小さなカード（モックの #cards） -->
 	<VCardsLayer ref="cardsLayer"/>
@@ -162,6 +165,7 @@ import { useFireFlow } from './virtual/data/fire-flow.js';
 import { openSideMenuItem } from './virtual/data/side-menu.js';
 import { createRouteFlow, installNavHook } from './virtual/data/route-flow.js';
 import { createClosingTemps, useRingEdit } from './virtual/data/ring-edit.js';
+import { useAddFlow } from './virtual/data/add-flow.js';
 import { createTempPageEsc, listenEsc } from './virtual/esc.js';
 import { useVHistory } from './virtual/use-v-history.js';
 import { createChromeHide } from './virtual/chrome/chrome-hide.js';
@@ -191,6 +195,7 @@ import VCapsules from './virtual/chrome/VCapsules.vue';
 import VFirePicker from './virtual/chrome/VFirePicker.vue';
 import VPageHost from './virtual/chrome/VPageHost.vue';
 import VRingEditor from './virtual/chrome/VRingEditor.vue';
+import VAddSheet from './virtual/chrome/VAddSheet.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { VOnlineUser } from './virtual/data/online.js';
 import type { SideMenuButton } from './virtual/data/side-menu.js';
@@ -432,6 +437,25 @@ const ringEdit = useRingEdit({
 });
 const ringEditSession = ringEdit.session;
 watch(ringEditRequests, () => ringEdit.open(ringEditOpener), { flush: 'sync' });
+
+// ── ＋ の追加メニュー（設計 4.6。モック main.js の pickAdd・createAddSheet。開け閉めと行き先は data/add-flow.ts、板は VAddSheet） ──
+// ノートは浮かぶ投稿欄、ほかはそのページへ回って、着いた板の作成の口（VPageHost の createOf）へ本物の作成を渡す
+const addFlow = useAddFlow({
+	world,
+	ring: () => ring.value,
+	current: () => ring.value[pageIndex.value]?.uid ?? null,
+	openComposer: () => actions.openComposer(),
+	openRoute: path => actions.openRoute(path),
+	create(uid, app, kind) {
+		const create = pageHost.value?.createOf(uid);
+		if (!create) return false;
+		create(app, kind);
+		return true;
+	},
+});
+const addOpen = addFlow.open;
+const addItemsShown = addFlow.items;
+const addFocusBack = addFlow.focusBack;
 
 // ── 焚き火のページの「左右にスワイプ」の案内（設計 6.5。モック main.js の swipeTip・swipeGate） ──
 // 景色のコマ（frame）ごとに門（logic/swipe-tip.js）を進める。焚き火の正面に止まり、ほかの案内がない状態が少し続いたら一度だけ出す。
@@ -831,8 +855,8 @@ function onPersonRow(r: { person: VPerson; x: number; y: number; isMe: boolean }
 }
 
 // ── 景色の空いた所の押しと、まわりを隠す（設計 4.7。モック main.js 141〜161・1291・1373〜1375・1399・1437〜1440 行。決まりは chrome/chrome-hide.ts） ──
-// 押した瞬間に開いていれば、その押しは閉じるだけにするもの（DOM で探すカード・板は chrome-hide.ts の POPUP_SELECTORS）。＋ の板（Task 30）はここに足す
-const pressPopups: Array<() => boolean> = [() => rosterOpen.value, () => fireOpen.value];
+// 押した瞬間に開いていれば、その押しは閉じるだけにするもの（DOM で探すカード・板は chrome-hide.ts の POPUP_SELECTORS）。＋ の板もここ
+const pressPopups: Array<() => boolean> = [() => rosterOpen.value, () => fireOpen.value, () => addOpen.value];
 // 窓の押しを、ほかの「外を押したら閉じる」より先に受ける（部品の聞き手は onMounted で付くので、ここで作れば先になる）
 const chromeHide = createChromeHide({
 	idle: () => !!window.document.getElementById('v-chrome')?.classList.contains('idle'),
@@ -900,6 +924,7 @@ onBeforeUnmount(() => {
 	vHistory.dispose();
 	tempPageEsc.dispose();
 	ringEdit.dispose();
+	addFlow.dispose();
 	closingTemps.dispose();
 	unregisterRoute();
 	routeFlow.dispose();

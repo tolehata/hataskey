@@ -78,6 +78,8 @@ const mocks = vi.hoisted(() => ({
 	pageHostMoved: null as ((uid: string) => void) | null,
 	/** VPageHost が navOf で出す、板の戻るの口（uid → 口） */
 	navs: new Map<string, { canGoBack(): boolean; goBack(): void }>(),
+	/** VPageHost が createOf で出す、板の作成の口（uid → 口） */
+	creates: new Map<string, (app: string, kind: string) => void>(),
 }));
 
 /** 送ったものを記録するだけのチャンネル（つながり直しは data/presence.test.ts の偽物で確かめる） */
@@ -195,7 +197,7 @@ vi.mock('./virtual/chrome/VPageHost.vue', async () => {
 			mocks.pageHostRingEntry = (uid, patch) => emit('ringEntry', uid, patch);
 			mocks.pageHostRoute = (uid, path) => emit('route', uid, path);
 			mocks.pageHostMoved = uid => emit('moved', uid);
-			expose({ navOf: (uid: string) => mocks.navs.get(uid) ?? null });
+			expose({ navOf: (uid: string) => mocks.navs.get(uid) ?? null, createOf: (uid: string) => mocks.creates.get(uid) ?? null });
 			return () => null;
 		},
 	}) };
@@ -260,6 +262,7 @@ beforeEach(() => {
 	mocks.pageHostRoute = null;
 	mocks.pageHostMoved = null;
 	mocks.navs.clear();
+	mocks.creates.clear();
 	invalidateMutedUsers();
 	window.localStorage.clear();
 });
@@ -2032,7 +2035,7 @@ describe('ほかのページの浮かぶ投稿欄と右下の ＋（VPostForm・
 		expect(booting![1].split(',').map(x => x.trim())).toContain('#v-menus');
 	});
 
-	test('右下の ＋（記録する）は #v-chrome の直下。焚き火のページでは on-fire で隠し、ほかのページで押すと浮かぶ投稿欄が出る', async () => {
+	test('右下の ＋（記録する）は #v-chrome の直下。焚き火のページでは on-fire で隠し、ほかのページで押すと追加メニュー、「ノートを書く」で浮かぶ投稿欄が出る', async () => {
 		const world = mount();
 		await nextTick();
 		const plus = plusBtn()!;
@@ -2044,6 +2047,11 @@ describe('ほかのページの浮かぶ投稿欄と右下の ＋（VPostForm・
 		expect(floating()).toBeNull();
 		plus.click();
 		await nextTick();
+		expect(floating()).toBeNull();
+		expect(plus.getAttribute('aria-expanded')).toBe('true');
+		host.querySelector<HTMLButtonElement>('#v-chrome > .add-sheet button.add-row[data-add="note"]')!.click();
+		await nextTick();
+		expect(plus.getAttribute('aria-expanded')).toBe('false');
 		expect(floating()).not.toBeNull();
 		expect(floating()!.getAttribute('aria-label')).toBe('ノートを書く');
 		// 入力バーの本物の投稿欄と、浮かぶ投稿欄の本物の投稿欄（同じ下書きの相手なので、入力バーの本物の投稿欄は作り直す）
@@ -3150,6 +3158,141 @@ describe('焚き火の選び板とはじめての案内（VFirePicker と data/f
 		await flush();
 		expect(isOn(tipEl())).toBe(false);
 		expect(vStorage.getItem('campfire-mock:fire-tip')).toBe('seen');
+	});
+});
+
+describe('＋ の追加メニュー（VAddSheet・data/add-flow.ts のつなぎ。モック main.js 1350〜1375 行）', () => {
+	const RING: VRingEntry[] = [{ uid: 'fire', kind: 'fire' }, { uid: 'cal', kind: 'cal' }, { uid: 'meal', kind: 'meal' }];
+	const root = window.document.documentElement;
+	const chromeEl = () => host.querySelector<HTMLElement>('#v-chrome')!;
+	const plusBtn = () => host.querySelector<HTMLButtonElement>('#v-chrome > button.post-btn')!;
+	const scrim = () => host.querySelector<HTMLButtonElement>('#v-chrome > button.add-scrim')!;
+	const sheet = () => host.querySelector<HTMLElement>('#v-chrome > .add-sheet')!;
+	const row = (id: string) => sheet().querySelector<HTMLButtonElement>(`button.add-row[data-add="${id}"]`)!;
+	const isOpen = () => chromeEl().classList.contains('add-open');
+	const flush = async () => {
+		for (let i = 0; i < 4; i++) await nextTick();
+	};
+	const toPage = (world: FakeWorld, uid: string, index: number) => {
+		world.events.emit('pageChanged', { uid, index, targetUid: uid, targetIndex: index });
+		world.events.emit('pageSettled', { uid });
+	};
+	const pressEsc = () => window.document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+
+	afterEach(() => {
+		window.history.replaceState(null, '', '/');
+		mainRouter.navHook = null;
+	});
+
+	test('幕と板は ＋ のすぐ前。＋ を押すと開き（add-open・aria-expanded・名前）、Esc の積み重ねに入る。もう一度押すと閉じる', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 2 });
+		toPage(world, 'meal', 2);
+		await flush();
+		const kids = [...chromeEl().children];
+		expect(kids.indexOf(scrim()) + 1).toBe(kids.indexOf(sheet()));
+		expect(kids.indexOf(sheet()) + 1).toBe(kids.indexOf(plusBtn()));
+		const before = escStack.size;
+		plusBtn().click();
+		await flush();
+		expect(isOpen()).toBe(true);
+		expect(plusBtn().getAttribute('aria-expanded')).toBe('true');
+		expect(plusBtn().getAttribute('aria-label')).toBe('記録メニューを閉じる');
+		expect(escStack.size).toBe(before + 1);
+		// 今いるページ（ごはん）の項目が先頭
+		expect([...sheet().querySelectorAll<HTMLElement>('button.add-row')].map(b => b.dataset.add).slice(0, 2)).toEqual(['meal', 'cooking']);
+		expect(window.document.activeElement).toBe(row('meal'));
+		plusBtn().click();
+		await flush();
+		expect(isOpen()).toBe(false);
+		expect(plusBtn().getAttribute('aria-label')).toBe('記録する');
+		expect(escStack.size).toBe(before);
+	});
+
+	test('幕を押す・Esc で閉じて ＋ へフォーカスを返す。Esc は前の臨時のページを閉じない', async () => {
+		const world = mount();
+		const temp: VRingEntry = { uid: 'tmp-1', kind: 'app', temp: true, app: '/@alice', name: 'alice', from: 'fire' };
+		world.events.emit('ringChanged', { floor: 1, ring: [...RING, temp], index: 3 });
+		toPage(world, 'tmp-1', 3);
+		await flush();
+		plusBtn().click();
+		await flush();
+		scrim().click();
+		await flush();
+		expect(isOpen()).toBe(false);
+		expect(window.document.activeElement).toBe(plusBtn());
+		plusBtn().click();
+		await flush();
+		pressEsc();
+		await flush();
+		expect(isOpen()).toBe(false);
+		expect(window.document.activeElement).toBe(plusBtn());
+		expect(world.closeTemp).not.toHaveBeenCalled();
+	});
+
+	test('ほかの項目は、そのページへ回り（openRoute）、着いたら板の作成の口（VPageHost の createOf）へ本物の作成（外枠の create と同じ値）を渡す', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 2 });
+		toPage(world, 'meal', 2);
+		await flush();
+		const created: string[][] = [];
+		mocks.creates.set('cal', (app, kind) => created.push(['cal', app, kind]));
+		mocks.creates.set('meal', (app, kind) => created.push(['meal', app, kind]));
+		plusBtn().click();
+		await flush();
+		row('event').click();
+		await flush();
+		expect(isOpen()).toBe(false);
+		expect(world.goToPage).toHaveBeenLastCalledWith('cal');
+		expect(created).toEqual([]);
+		world.events.emit('pageLeave', { uid: 'meal' });
+		toPage(world, 'cal', 1);
+		await flush();
+		expect(created).toEqual([['cal', 'hatask', 'event']]);
+		// 今いるページの項目（料理はごはんのページ）なら、回らずにその場で
+		toPage(world, 'meal', 2);
+		plusBtn().click();
+		await flush();
+		row('cooking').click();
+		await flush();
+		expect(created.at(-1)).toEqual(['meal', 'hatask', 'cooking']);
+	});
+
+	test('開いている間の景色の押しは、閉じるだけで、まわりは隠さない', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 1 });
+		toPage(world, 'cal', 1);
+		await flush();
+		plusBtn().click();
+		await flush();
+		// 幕が景色を覆っているので、景色への押しは幕に当たる（押した瞬間はまだ開いている）
+		scrim().dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
+		scrim().click();
+		world.events.emit('sceneTap', { light: true });
+		await flush();
+		expect(isOpen()).toBe(false);
+		expect(root.classList.contains('chrome-hidden')).toBe(false);
+	});
+
+	test('ページを離れた・扉が閉まり始めた・階が変わったら閉じ、積み重ねから抜ける', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 1 });
+		toPage(world, 'cal', 1);
+		await flush();
+		const before = escStack.size;
+		for (const leave of [
+			() => world.events.emit('pageLeave', { uid: 'cal' }),
+			() => world.events.emit('rideStarted', { to: 2, boot: false }),
+			() => world.events.emit('floorArrived', { floor: 1, quiet: true }),
+		]) {
+			plusBtn().click();
+			await flush();
+			expect(isOpen()).toBe(true);
+			leave();
+			await flush();
+			expect(isOpen()).toBe(false);
+			expect(escStack.size).toBe(before);
+		}
 	});
 });
 
