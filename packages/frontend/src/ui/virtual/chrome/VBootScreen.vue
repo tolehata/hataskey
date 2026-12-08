@@ -153,6 +153,7 @@ function layout() {
 
 function onResize() {
 	fromDoors = null;
+	wake();
 }
 
 // ── 景色の順番が来る前：部品が出た時点から暗い間を数える（モック ui/boot-screen.js の loop・schedule） ──
@@ -161,11 +162,19 @@ function onResize() {
 // bootFrame が来たら景色の様子を描く（自分では回さない）。ただし継ぎ目で戻らないよう、次の 2 つは自分の分と合わせる：
 //   - 細い線の階数計：景色の順番が暗いままの間は、自分の数えた暗い間でも出す（景色の順番は暗い間を 0 から数え直すので、そのままだと一度消えてまた出る）
 //   - 進みの線：景色の見せる値と自分の進みの大きい方を描く（景色の進みは 0 から始まるので、そのままだと戻る。景色の finish の満たしは景色の方が上回る）
+// 描く値がもう動かなくなったら（階数計・字・線が出きり、進みの線が読めた量＋0.12 に追いついた）自分でも回すのをやめ、景色の進み（bootProgress）か
+// 窓の大きさが変わったら回し直す。低スペックの警告を選ぶまで待つ間など、景色が始まらないままでも毎コマ描き続けない（見た目は回し続けたときと同じ）
 const ownSeq = createBootSequence();
 const ownProgress = createBootProgress();
 /** bootFrame が来た（自分では回さない） */
 let handedOver = false;
 let stopped = false;
+/** 描く値が動かないので、自分の回しを休めている（wake で回し直す） */
+let idle = false;
+/** 字・階数計・線の出方（approach）が出きったとみなす値（opacity は小数 3 桁で書くので、これより上は 1.000 と同じ） */
+const SHOWN_K = 0.9995;
+/** 進みの線が追いついたとみなす、1ms あたりの伸び。忍び寄り（時定数 4 秒）の残りが 0.00004 を切る（線の位置は小数 4 桁で書く） */
+const SETTLED_RATE = 1e-8;
 
 /** 景色の順番が来る前のコマ（暗い間。灯りも数字もまだない） */
 function ownFrame(): VBootFrame {
@@ -174,7 +183,22 @@ function ownFrame(): VBootFrame {
 
 function ownLoop() {
 	if (stopped || handedOver || ended || props.failure) return;
-	draw(ownFrame(), tick());
+	const before = ownProgress.shown;
+	const dt = tick();
+	draw(ownFrame(), dt);
+	if (ownSettled(dt, ownProgress.shown - before)) idle = true;
+	else schedule();
+}
+
+/** 自分の順番で描く値が、もう変わらない（1.5 秒の階数計が出て、字・階数計・線が出きり、進みの線がほぼ伸びなくなった） */
+function ownSettled(dt: number, grown: number): boolean {
+	return ownSeq.state.fallbackDial && noteK >= SHOWN_K && fbK >= SHOWN_K && arcK >= SHOWN_K && dt > 0 && grown / dt < SETTLED_RATE;
+}
+
+/** 休めていた自分の回しを回し直す（景色の進みが来た・窓の大きさが変わった） */
+function wake() {
+	if (!idle) return;
+	idle = false;
 	schedule();
 }
 
@@ -277,7 +301,10 @@ onMounted(() => {
 	layout();
 	window.addEventListener('resize', onResize);
 	offFrame = world?.events.on('bootFrame', onFrame) ?? null;
-	offProgress = world?.events.on('bootProgress', p => ownProgress.set(p.stage, p.value)) ?? null;
+	offProgress = world?.events.on('bootProgress', p => {
+		ownProgress.set(p.stage, p.value);
+		wake();
+	}) ?? null;
 	if (props.failure) applyFailure(props.failure);
 	else schedule();
 });

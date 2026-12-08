@@ -104,6 +104,30 @@ describe('VBootScreen：景色の順番が来る前', () => {
 		expect(part('boot-bg').style.opacity).toBe('1');
 	});
 
+	test('描く値が動かなくなったら（階数計・字・線が出きり、進みの線が読めた量＋0.12 に追いついた）自分でも回すのをやめ、景色の進み（bootProgress）か窓の大きさが変わったら回し直す', () => {
+		// 低スペックの警告を選ぶまで待つ間など、景色が始まらないままでも毎コマ描き続けない（見た目は回し続けたときと同じ）
+		mount();
+		vi.advanceTimersByTime(60_000);
+		expect(dashoffset()).toBeCloseTo(0.88, 4);
+		expect(opacity('bd-fallback')).toBe(1);
+		expect(vi.getTimerCount()).toBe(0);
+		// 景色が段の割合を渡したら、また回して伸ばす
+		events.emit('bootProgress', { stage: 'code', value: 1 });
+		events.emit('bootProgress', { stage: 'renderer', value: 1 });
+		expect(vi.getTimerCount()).toBeGreaterThan(0);
+		vi.advanceTimersByTime(2000);
+		expect(dashoffset()).toBeLessThan(0.82);
+		vi.advanceTimersByTime(60_000);
+		expect(dashoffset()).toBeCloseTo(1 - 0.32, 4);
+		expect(vi.getTimerCount()).toBe(0);
+		// 窓の大きさが変わったら、並べ直して描き、また止まる
+		window.dispatchEvent(new Event('resize'));
+		expect(vi.getTimerCount()).toBeGreaterThan(0);
+		vi.advanceTimersByTime(1000);
+		expect(vi.getTimerCount()).toBe(0);
+		expect(dashoffset()).toBeCloseTo(1 - 0.32, 4);
+	});
+
 	test('外したら回すのをやめる（待っている時計を残さない）', () => {
 		mount();
 		vi.advanceTimersByTime(500);
