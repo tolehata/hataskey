@@ -39,9 +39,9 @@ function rulesOf(text: string): Rule[] {
 }
 
 /** 括弧の対の閉じ */
-function closeOf(s: string, open: number): number {
+function closeOf(s: string, openAt: number): number {
 	let d = 0;
-	for (let i = open; i < s.length; i++) {
+	for (let i = openAt; i < s.length; i++) {
 		if (s[i] === '(') d++;
 		else if (s[i] === ')' && --d === 0) return i;
 	}
@@ -75,14 +75,14 @@ function specificity(sel: string): Spec {
 	for (let i = 0; i < sel.length; i++) {
 		const m = /^:(where|not|is)\(/.exec(sel.slice(i));
 		if (m) {
-			const open = i + m[0].length - 1;
-			const close = closeOf(sel, open);
+			const openAt = i + m[0].length - 1;
+			const closeAt = closeOf(sel, openAt);
 			if (m[1] !== 'where') {
-				const best = splitList(sel.slice(open + 1, close)).map(specificity).sort(cmp).at(-1)!;
+				const best = splitList(sel.slice(openAt + 1, closeAt)).map(specificity).sort(cmp).at(-1)!;
 				for (let k = 0; k < 3; k++) spec[k] += best[k];
 			}
 			rest += ' ';
-			i = close;
+			i = closeAt;
 			continue;
 		}
 		rest += sel[i];
@@ -116,11 +116,11 @@ function matchCompound(el: Element, compound: string): boolean {
 		const rest = compound.slice(i);
 		const fn = /^:(where|is|not)\(/.exec(rest);
 		if (fn) {
-			const open = i + fn[0].length - 1;
-			const close = closeOf(compound, open);
-			const inner = selectorMatches(el, compound.slice(open + 1, close));
+			const openAt = i + fn[0].length - 1;
+			const closeAt = closeOf(compound, openAt);
+			const inner = selectorMatches(el, compound.slice(openAt + 1, closeAt));
 			if (fn[1] === 'not' ? inner : !inner) return false;
-			i = close + 1;
+			i = closeAt + 1;
 			continue;
 		}
 		const cls = /^\.([\w-]+)/.exec(rest);
@@ -165,6 +165,7 @@ function ruleWith(prop: string, value: string): Rule {
 
 // 当たり方を確かめる DOM：UI V の根の中の部品・本物の部品の入れ物とその中・根の外（共通の層）
 let tree: HTMLElement | null = null;
+
 function build() {
 	tree = window.document.createElement('div');
 	tree.innerHTML = [
@@ -178,6 +179,7 @@ function build() {
 	const byId = (id: string) => tree!.querySelector<HTMLElement>(`#${id}`)!;
 	return byId;
 }
+
 afterEach(() => {
 	tree?.remove();
 	tree = null;
