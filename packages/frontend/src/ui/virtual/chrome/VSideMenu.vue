@@ -84,6 +84,15 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 				<i :class="[realtime ? 'ti ti-bolt' : 'ti ti-bolt-off', ...c('sm-icon')]" aria-hidden="true"></i><span :class="c('sm-label')">{{ T.realtime }}</span><span :class="[...c('sm-toggle'), ...(realtime ? c('on') : [])]"></span>
 			</button>
 		</div>
+		<!-- 管理者・モデレーターだけ：コントロールパネル（UI S の左メニューと同じ条件。押すと /admin を開いて閉じる） -->
+		<template v-if="isStaff">
+			<div :class="c('sm-divider')"></div>
+			<div :class="c('sm-nav')" data-admin-nav>
+				<button type="button" :class="c('sm-item')" data-admin-panel @click="act(() => actions?.openRoute('/admin'))">
+					<i class="ti ti-dashboard" :class="c('sm-icon')" aria-hidden="true"></i><span :class="c('sm-label')">{{ i18n.ts.controlPanel }}</span>
+				</button>
+			</div>
+		</template>
 	</div>
 	<!-- 下：ノート（投稿）とアカウント -->
 	<div :class="c('sm-bottom')">
@@ -111,6 +120,7 @@ import { vFace } from './face.js';
 import type { SideMenuButton, SideMenuProfile, SideMenuWidget } from '../data/side-menu.js';
 import type { VPerson } from '../world-types.js';
 import { getAccountMenu } from '@/accounts.js';
+import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import * as os from '@/os.js';
@@ -161,6 +171,8 @@ const isOpen = ref(false);
 const profile = shallowRef<SideMenuProfile | null>(null);
 /** サーバーの名前（空の名前も設定の名前に戻す。UI S の instanceNameStr と同じ） */
 const serverName = computed(() => instance.name || instanceName);
+/** 管理者かモデレーターか（コントロールパネルの段を出す） */
+const isStaff = computed(() => $i != null && ($i.isAdmin || $i.isModerator));
 const realtime = computed(() => store.r.realtimeMode.value);
 
 /** 名前を出さない・丸の形（名前は隠れる）は、名前を読み上げとツールチップに */

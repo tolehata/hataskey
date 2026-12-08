@@ -42,6 +42,8 @@ vi.mock('@/os.js', async () => {
 	mocks.popups = vueRef<Array<{ id: number }>>([]) as unknown as typeof mocks.popups;
 	return { popupMenu: mocks.popupMenu, popupAsyncWithDialog: mocks.popupAsyncWithDialog, popups: mocks.popups };
 });
+const staff = vi.hoisted(() => ({ me: null as { isAdmin: boolean; isModerator: boolean } | null }));
+vi.mock('@/i.js', () => ({ get $i() { return staff.me; } }));
 vi.mock('@/accounts.js', () => ({ getAccountMenu: mocks.getAccountMenu }));
 vi.mock('@/ui/_common_/common.js', () => ({ openInstanceMenu: mocks.openInstanceMenu }));
 vi.mock('@/instance.js', () => ({ instance: { name: 'Test server' } }));
@@ -105,6 +107,11 @@ let host: HTMLElement;
 let world: { events: VEmitter<VWorldEvents> };
 let island: VLeftIslandHub;
 let unlistenEsc: () => void;
+function unmountAll() {
+	app?.unmount();
+	app = undefined;
+	host.remove();
+}
 
 function mount() {
 	host = window.document.createElement('div');
@@ -617,6 +624,45 @@ describe('左上の ≡ から開く左メニュー（side-menu.js）', () => {
 			await nextTick();
 			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
 			expect(escStack.size).toBe(0);
+		});
+	});
+
+	describe('コントロールパネル（管理者・モデレーターだけ。UI S の左メニューと同じ条件）', () => {
+		const panel = () => menu().querySelector<HTMLButtonElement>('button[data-admin-panel]');
+		afterEach(() => { staff.me = null; });
+
+		test.each([['管理者', { isAdmin: true, isModerator: false }], ['モデレーター', { isAdmin: false, isModerator: true }]])('%sには、仕切りを挟んで「コントロールパネル」（ti-dashboard）の段が出る', async (_n, me) => {
+			staff.me = me;
+			mount();
+			await openMenu();
+			const b = panel()!;
+			expect(b).not.toBeNull();
+			expect(b.textContent).toContain('コントロールパネル');
+			expect(b.querySelector('i.ti-dashboard')).not.toBeNull();
+			expect(b.previousElementSibling === null && b.parentElement!.previousElementSibling!.classList.contains('sm-divider')).toBe(true);
+		});
+
+		test('どちらでもない人・ログインしていない人には出ない', async () => {
+			staff.me = { isAdmin: false, isModerator: false };
+			mount();
+			await openMenu();
+			expect(panel()).toBeNull();
+			expect(menu().querySelectorAll('.sm-divider')).toHaveLength(1);
+			unmountAll();
+			staff.me = null;
+			mount();
+			await openMenu();
+			expect(panel()).toBeNull();
+		});
+
+		test('押すと /admin を開いて、左メニューを閉じる', async () => {
+			staff.me = { isAdmin: true, isModerator: false };
+			mount();
+			await openMenu();
+			panel()!.click();
+			await nextTick();
+			expect(openRoute).toHaveBeenCalledExactlyOnceWith('/admin');
+			expect(sideBtn().getAttribute('aria-expanded')).toBe('false');
 		});
 	});
 
