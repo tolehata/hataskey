@@ -154,13 +154,19 @@ onBeforeUnmount(() => {
 .send-btn { background: rgba(255,207,138,.22); border-color: rgba(255,207,138,.45); }
 
 /* 顔と名前・自己紹介・ボタンの並び（モック 355〜360 行・366・367 行） */
+/* 長い名前・ハンドルは 1 行で「…」で切る（カードの列は minmax(0, 1fr)、名前の箱は縮められる） */
+.profile { grid-template-columns: minmax(0, 1fr); }
 .nc-head { display: flex; gap: 10px; align-items: center; padding-right: 36px; }
-.nc-head canvas { width: 40px; height: 40px; border-radius: 50%; }
+.nc-head canvas { flex: none; width: 40px; height: 40px; border-radius: 50%; }
+.nc-head > div { flex: 1; min-width: 0; }
 .nc-name { font-size: 14px; font-weight: 600; }
 .nc-handle { font-size: 11.5px; color: var(--ink-dim); }
+.nc-name, .nc-handle { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-text { font-size: 14px; line-height: 1.7; -webkit-user-select: text; user-select: text; }
 /* 本物の自己紹介は改行と長い字を含む（モックは 1 行の作り物） */
-.nc-text { white-space: pre-wrap; overflow-wrap: break-word; }
+.nc-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .nc-acts { display: flex; gap: 6px; justify-content: space-between; }
 .nc-acts.text { justify-content: flex-start; flex-wrap: wrap; }
+/* ボタンの字が長くても、板の幅に収める */
+.nc-acts.text .glass-btn { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 </style>

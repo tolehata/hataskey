@@ -133,10 +133,12 @@ onBeforeUnmount(() => {
 .person-card .name, .person-card .handle { font-family: var(--font-content); }
 
 /* 人の小さなカード（モック 176〜186 行） */
-.person-card { width: 230px; padding: 14px; border-radius: 20px; display: grid; gap: 10px; justify-items: center; text-align: center; animation: rise .35s ease; }
+.person-card { width: 230px; padding: 14px; border-radius: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: center; text-align: center; animation: rise .35s ease; }
 .person-card canvas { width: 64px; height: 64px; border-radius: 50%; }
 .person-card .name { font-size: 15px; font-weight: 600; }
 .person-card .handle { font-size: 12px; color: var(--ink-dim); margin-top: -8px; }
+/* 長い名前・ハンドルは 1 行で「…」で切る（列は minmax(0, 1fr)。名前の箱は block にして、はみ出しを自分で切る） */
+.person-card .name, .person-card .handle { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 操作は 1 つのカプセル（左上のカプセルと同じ線と仕切り）。中の絵のボタンは地を持たず、触れた所だけ丸く明るくなる */
 .person-card .acts { display: flex; align-items: center; padding: 3px; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; background: rgba(255,255,255,calc(.05 * var(--rd-sheen,1))); }
 .person-card .acts .icon-btn { width: 44px; height: 40px; font-size: 19px; background: transparent; border-color: transparent; }
