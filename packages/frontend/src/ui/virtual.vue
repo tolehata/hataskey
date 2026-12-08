@@ -150,7 +150,9 @@ import XCommon from './_common_/common.vue';
 import { createWorld } from './virtual/world.js';
 import { loadPrefs, savePrefs } from './virtual/logic/prefs.js';
 import { customize } from './virtual/logic/quality.js';
-import { ROLE_LOST_TEXT, announceArrive, announceStart, failText, startFloor } from './virtual/logic/floors.js';
+import { startFloor } from './virtual/logic/floors.js';
+import { pageLabel } from './virtual/chrome/page-names.js';
+import { announceArrive, announceStart, failText, roleLostText } from './virtual/data/floor-texts.js';
 import { vStorage } from './virtual/data/prefs.js';
 import { initialHidden, toPerson, usePresence } from './virtual/data/presence.js';
 import { fetchOnlineUsers, useOnlineCount } from './virtual/data/online.js';
@@ -688,9 +690,9 @@ watch(() => $i?.policies.canUseHatabonfireUpperFloor === true, setUpper, { immed
 // 2F にいる間に入れなくなった（サーバーが集まりから外した）：知らせて 1F ラウンジへ下りる（モック main.js 866〜868・1502 行）。
 // 知らせはここだけで出す（景色の roleLost では出さない。同じ知らせが二度出ないように）
 presence?.revoked.on('floorRevoked', () => {
-	actions.toast(ROLE_LOST_TEXT);
+	actions.toast(roleLostText());
 	// 知らせは読み上げにも出す（モック main.js 866〜868 行は toast と say を並べて呼ぶ）
-	elevatorLayer.value?.say(ROLE_LOST_TEXT);
+	elevatorLayer.value?.say(roleLostText());
 	setUpper(false);
 	presenceFloor.value = 1;
 	world.goFloor(1);
@@ -933,7 +935,7 @@ async function start() {
 	// 失敗しても投げない（rendererFailed で知らせる）
 	// マスコットの立ち絵（使えない人・決めていない人・読めないときは null で椅子を出さない）。景色の起動を待たせない
 	void loadMascotArt().catch(() => null).then(art => { if (!disposed) world.setMascot(art); });
-	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, storage: vStorage, lowSpecRecheck });
+	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, storage: vStorage, lowSpecRecheck, labels: { pageName: pageLabel, closePage: i18n.ts._hata._uiV.temp.close } });
 }
 
 /** 窓の Esc（開いている板を閉じ、なければ前の臨時のページを閉じる）。UI V を開いている間だけ聞く */

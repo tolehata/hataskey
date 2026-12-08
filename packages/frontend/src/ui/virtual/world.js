@@ -887,6 +887,8 @@ export function createWorld() {
 			glassBlur: true,
 			clear: () => pageRoom,
 			onNear: uid => { if (nearGate.near(uid)) events.emit('pageNear', { uid, near: true }); },
+			// 臨時のページの × の名前。本物の画面は言語ファイルの字を start の labels で渡す（省くと日本語）
+			...(o.labels?.closePage ? { closeLabel: o.labels.closePage } : {}),
 		});
 		cleanups.push(() => css3d.querySelector(':scope > .glass-pages')?.remove());
 		let shownPage = -1;
@@ -906,7 +908,7 @@ export function createWorld() {
 			events.emit('ringChanged', { floor, ring: copyRing(ring), index: pager.contentPage });
 		}
 		// 板の大きさの決め方は、写しのないアプリの臨時のページも、ほかのページと同じ板
-		const panelList = () => ring.map(e => ({ uid: e.uid, name: pageName(e), layoutPage: e.kind === 'app' ? 'home' : e.kind, ...pageFor(e), ...(e.temp ? { onClose: () => closeTempPage(e.uid) } : {}) }));
+		const panelList = () => ring.map(e => ({ uid: e.uid, name: (o.labels?.pageName ?? pageName)(e), layoutPage: e.kind === 'app' ? 'home' : e.kind, ...pageFor(e), ...(e.temp ? { onClose: () => closeTempPage(e.uid) } : {}) }));
 		/** 輪を差し替え、板を組み直す（ページ送りはしない。臨時のページの出し入れは、ページ送りの側で間隔を動かす） */
 		function setRingLive(next) {
 			ring = next;

@@ -170,6 +170,14 @@ export type VStartOptions = {
 	lowSpecRecheck?: boolean;
 	/** 動きを減らす設定（省くと prefers-reduced-motion） */
 	reduceMotion?: boolean;
+	/**
+	 * 景色の側が DOM に書く字を、外から渡す口（移した .js は日本語の直書きなので、本物の画面は言語ファイルの字を渡す）。
+	 * 省くと移した .js の日本語のまま（モックと同じ）。pageName は景色の板の aria-label（輪の項目の名前）、closePage は臨時のページの × の名前
+	 */
+	labels?: {
+		pageName?: (entry: VRingEntry) => string;
+		closePage?: string;
+	};
 };
 
 export type VWorldEvents = {

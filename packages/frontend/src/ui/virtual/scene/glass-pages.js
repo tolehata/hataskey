@@ -37,8 +37,9 @@ const mixHex = (a, b, t) => {
  * snap は写しのページ（createSnapPage の返すもの）。keepContent は回っている途中も中身を見せる板（タイムライン）
  * clear は、板を置いてよい上と下の端（画面の px。上のナビの下の縁＋あきと、下のページの点の上−あき）を返す
  * onNear(uid) は、板が輪の上で 1 ページより近づいたとき、板ごとに一度だけ呼ぶ（写しを前もって組むための知らせ）
+ * closeLabel は臨時のページの × の名前（aria-label・ツールチップ）。外から字を渡すための口で、省くと日本語（モックと同じ）
  */
-export function createGlassPages({ container, camera, glassBlur = true, clear = () => null, onNear = null }) {
+export function createGlassPages({ container, camera, glassBlur = true, clear = () => null, onNear = null, closeLabel = 'このページを閉じる' }) {
 	const css = new CSS3DRenderer();
 	css.domElement.style.pointerEvents = 'none';
 	css.domElement.className = 'css3d-root glass-pages';
@@ -62,7 +63,7 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 		// 臨時のページは、右上の丸い × で閉じる（開いたボタンは別のページにあるので、ボタンを × に変えられない）
 		if (onClose) {
 			box.classList.add('gp-temp');
-			const x = iconButton('x', 'このページを閉じる', 'gp-close');
+			const x = iconButton('x', closeLabel, 'gp-close');
 			x.addEventListener('click', () => onClose());
 			box.appendChild(x);
 		}

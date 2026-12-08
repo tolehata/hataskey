@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { EventEmitter } from 'eventemitter3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, nextTick, reactive } from 'vue';
+import locales from '../../../../locales/index.js';
 import { DEFAULT_PREFS, loadPrefs } from './virtual/logic/prefs.js';
 import { customize, qualityFor } from './virtual/logic/quality.js';
 import { announceArrive, announceStart, failText } from './virtual/logic/floors.js';
@@ -27,6 +28,7 @@ import MkUISetupStub from '@/components/MkUISetup.vue';
 import { mainRouter } from '@/router.js';
 import { invalidateMutedUsers } from '@/utility/muted-users.js';
 import { shouldSuppressAnnouncementDialogs } from '@/utility/announcement-dialog-suppression.js';
+import { updateI18n } from '@/i18n.js';
 
 /** 無ければ投げる（テストの中で、要素などが無いことを `!` で黙らせない） */
 function must<T>(v: T | null | undefined): T {
@@ -288,6 +290,7 @@ beforeEach(() => {
 afterEach(() => {
 	unmount();
 	host.remove();
+	updateI18n(locales['ja-JP']);
 	window.document.title = originalTitle;
 	invalidateMutedUsers();
 });
@@ -1979,6 +1982,44 @@ describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保�
 		world.events.emit('floorArrived', { floor: 2, quiet: false });
 		await flush(40);
 		expect(live().textContent).toBe(announceArrive(2));
+	});
+
+	test('景色へ渡す字（labels）：日本語の設定では、景色の板の名前と臨時のページの × の名前が今のまま', async () => {
+		const world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		const { labels } = world.start.mock.calls[0][0];
+		expect(labels.closePage).toBe('このページを閉じる');
+		expect(labels.pageName({ uid: 'timeline', kind: 'timeline', tl: 'local' })).toBe('タイムライン（ローカル）');
+	});
+
+	test('景色へ渡す字（labels）：英語の設定では、景色の板の名前と臨時のページの × の名前が英語になる', async () => {
+		updateI18n(locales['en-US']);
+		const world = mount();
+		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
+		const { labels } = world.start.mock.calls[0][0];
+		expect(labels.closePage).toBe('Close this page');
+		expect(labels.pageName({ uid: 'timeline', kind: 'timeline', tl: 'local' })).toBe('Timeline (Local)');
+		expect(labels.pageName({ uid: 'fire', kind: 'fire' })).toBe('Campfire');
+	});
+
+	test('英語の設定では、階の読み上げと知らせ・ロールが外れた知らせが英語になる', async () => {
+		updateI18n(locales['en-US']);
+		mocks.me = { ...ME, policies: { canUseHatabonfireUpperFloor: true } };
+		const world = mount();
+		world.events.emit('rideStarted', { to: 2, boot: false });
+		await flush(40);
+		expect(live().textContent).toBe('Moving to 2F Study');
+		world.events.emit('floorFailed', { floor: 2, from: 1 });
+		await flush(40);
+		expect(live().textContent).toBe('Couldn\'t go up to 2F. Please try again');
+		world.events.emit('rideEnded', {});
+		world.events.emit('floorArrived', { floor: 1, quiet: false });
+		await flush(40);
+		expect(live().textContent).toBe('Arrived at 1F Lounge');
+		const ch = stream.channels.find(c => c.channel === 'hataUiVPresence');
+		ch?.emit('floorRevoked');
+		await flush(40);
+		expect(live().textContent).toBe('Your role was removed, so you\'re going back to the 1F Lounge');
 	});
 
 	test('ロールが外れたら、知らせと同じ文を読み上げる（続く扉の始まりとつなげる）', async () => {
