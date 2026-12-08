@@ -19167,6 +19167,10 @@ export interface Locale extends ILocale {
                  */
                 "tierHigh": string;
                 /**
+                 * カスタム
+                 */
+                "tierCustom": string;
+                /**
                  * いまの画質：{label}
                  */
                 "qualityNow": ParameterizedString<"label">;
@@ -19272,6 +19276,20 @@ export interface Locale extends ILocale {
                  * 一覧を閉じる
                  */
                 "closeRoster": string;
+                "sections": {
+                    /**
+                     * この火を囲んでいる人
+                     */
+                    "fire": string;
+                    /**
+                     * この閲覧室にいる人
+                     */
+                    "study": string;
+                    /**
+                     * オンライン
+                     */
+                    "online": string;
+                };
                 /**
                  * 自分
                  */
@@ -19348,6 +19366,26 @@ export interface Locale extends ILocale {
                  * 読み込んでいます…
                  */
                 "loading": string;
+                /**
+                 * {floor}へ移動しています
+                 */
+                "movingTo": ParameterizedString<"floor">;
+                /**
+                 * {floor}に着きました
+                 */
+                "arrived": ParameterizedString<"floor">;
+                /**
+                 * {to}F に上がれませんでした。もう一度お試しください
+                 */
+                "failUp": ParameterizedString<"to">;
+                /**
+                 * {to}F に下りられませんでした。もう一度お試しください
+                 */
+                "failDown": ParameterizedString<"to">;
+                /**
+                 * ロールが外れたため、1F ラウンジに戻ります
+                 */
+                "roleLost": string;
             };
             "sideMenu": {
                 /**
@@ -19428,6 +19466,86 @@ export interface Locale extends ILocale {
                  * なし
                  */
                 "none": string;
+                /**
+                 * 昨日
+                 */
+                "yesterday": string;
+                "tabNames": {
+                    /**
+                     * すべて
+                     */
+                    "all": string;
+                    /**
+                     * メンション
+                     */
+                    "mention": string;
+                    /**
+                     * ダイレクト
+                     */
+                    "direct": string;
+                    /**
+                     * 標準
+                     */
+                    "standard": string;
+                    /**
+                     * Hatady
+                     */
+                    "hatady": string;
+                    /**
+                     * Hatask
+                     */
+                    "hatask": string;
+                    /**
+                     * HataFeed
+                     */
+                    "hataFeed": string;
+                };
+                "typeNames": {
+                    /**
+                     * リアクション
+                     */
+                    "reaction": string;
+                    /**
+                     * 返信
+                     */
+                    "reply": string;
+                    /**
+                     * メンション
+                     */
+                    "mention": string;
+                    /**
+                     * 引用
+                     */
+                    "quote": string;
+                    /**
+                     * リノート
+                     */
+                    "renote": string;
+                    /**
+                     * フォロー
+                     */
+                    "follow": string;
+                    /**
+                     * フォローリクエスト
+                     */
+                    "receiveFollowRequest": string;
+                    /**
+                     * 実績の獲得
+                     */
+                    "achievementEarned": string;
+                    /**
+                     * Hatady の日記
+                     */
+                    "hatady": string;
+                    /**
+                     * Hatask の予定・ToDo
+                     */
+                    "hatask": string;
+                    /**
+                     * HataFeed
+                     */
+                    "hataFeed": string;
+                };
                 "groups": {
                     /**
                      * 標準
@@ -19908,6 +20026,10 @@ export interface Locale extends ILocale {
                  * 読み込んでいます…
                  */
                 "loading": string;
+                /**
+                 * このページを閉じる
+                 */
+                "close": string;
             };
             "ringEd": {
                 /**
