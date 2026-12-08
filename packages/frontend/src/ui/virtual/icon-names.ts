@@ -20,7 +20,7 @@ export const UI_V_ICONS = [
 	'ti-chef-hat', 'ti-circle', 'ti-circle-off', 'ti-clock', 'ti-cloud', 'ti-cloud-rain',
 	'ti-device-tv', 'ti-door-exit', 'ti-droplet', 'ti-elevator', 'ti-exclamation-circle', 'ti-external-link',
 	'ti-eye', 'ti-eye-exclamation', 'ti-eye-off', 'ti-feather', 'ti-file', 'ti-flame',
-	'ti-flower', 'ti-focus-2', 'ti-grid-dots', 'ti-hash', 'ti-home', 'ti-hourglass',
+	'ti-flower', 'ti-focus-2', 'ti-grid-3x3', 'ti-grid-4x4', 'ti-grid-dots', 'ti-hash', 'ti-home', 'ti-hourglass',
 	'ti-infinity', 'ti-key', 'ti-layout-dashboard', 'ti-layout-grid', 'ti-layout-sidebar', 'ti-leaf',
 	'ti-link', 'ti-list', 'ti-lock', 'ti-lock-square', 'ti-login-2', 'ti-mail',
 	'ti-medal', 'ti-menu', 'ti-message', 'ti-message-circle', 'ti-message-report', 'ti-messages',

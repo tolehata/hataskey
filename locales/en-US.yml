@@ -4958,6 +4958,7 @@ _hata:
       seaNone: "None"
       seaSimple: "Simple"
       seaFine: "Fine"
+      sunShadow: "Sunlight shadows"
       bloom: "Light bloom"
       lensFlare: "Lens flare and light streaks"
       dof: "Depth of field and heat haze"

@@ -19185,6 +19185,10 @@ export interface Locale extends ILocale {
                  */
                 "seaFine": string;
                 /**
+                 * 日の光の影
+                 */
+                "sunShadow": string;
+                /**
                  * 光のにじみ
                  */
                 "bloom": string;

@@ -364,7 +364,7 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		const d = body().querySelector<HTMLElement>('div.mn-details#mn-details')!;
 		const order = [...d.children].map(e => e.querySelector('.mn-name, .mn-label')?.textContent ?? e.textContent);
 		expect(order).toEqual([
-			'解像度', '海の映り込み',
+			'解像度', '海の映り込み', '日の光の影',
 			'光のにじみ', 'レンズフレアと光の筋', 'ピントのぼけと陽炎', '火の明かりの影', '植物の揺れ', 'ガラスのぼかし',
 			'天気（雨・雪・花びら）の量', '火の粉と煙の量', '植物と木の飾りの量', '光の筋に舞うほこりの量', 'なめらかさの上限', '推奨に戻す',
 		]);
@@ -384,6 +384,11 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		expect(bandNames(bandOf('海の映り込み'))).toEqual(['なし', '簡易', 'きれい']);
 		expect([...bandOf('海の映り込み').querySelectorAll('button i')].map(i => i.className)).toEqual(['ti ti-circle-off', 'ti ti-ripple', 'ti ti-sparkles']);
 		bandOf('海の映り込み').querySelectorAll('button')[0].click();
+		// 日の光の影の細かさ：低＝512・中＝1024・高＝2048。形は海の映り込みの帯と同じ（選ぶと sunShadow の鍵で送る）
+		expect(bandNames(bandOf('日の光の影'))).toEqual(['低', '中', '高']);
+		expect([...bandOf('日の光の影').querySelectorAll('button i')].map(i => i.className)).toEqual(['ti ti-layout-grid', 'ti ti-grid-3x3', 'ti ti-grid-4x4']);
+		expect([...bandOf('日の光の影').querySelectorAll('button')].map(b => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+		bandOf('日の光の影').querySelectorAll('button')[2].click();
 		const switches = ['光のにじみ', 'レンズフレアと光の筋', 'ピントのぼけと陽炎', '火の明かりの影', '植物の揺れ', 'ガラスのぼかし'];
 		const keys = ['bloom', 'lensFlare', 'dof', 'shadows', 'plantSway', 'glassBlur'] as const;
 		const icons = ['sun-high', 'aperture', 'focus-2', 'shadow', 'plant', 'blur'];
@@ -408,6 +413,7 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		bandOf('なめらかさの上限').querySelectorAll('button')[2].click();
 		expect(events).toEqual([
 			['setItem', 'sea', 0],
+			['setItem', 'sunShadow', 2048],
 			...keys.map((k, i) => ['setItem', k, !q[keys[i]]]),
 			['setItem', 'particlesWeather', 0.3],
 			['setItem', 'particlesFire', 0.4],

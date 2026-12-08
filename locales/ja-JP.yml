@@ -5109,6 +5109,7 @@ _hata:
       seaNone: "なし"
       seaSimple: "簡易"
       seaFine: "きれい"
+      sunShadow: "日の光の影"
       bloom: "光のにじみ"
       lensFlare: "レンズフレアと光の筋"
       dof: "ピントのぼけと陽炎"

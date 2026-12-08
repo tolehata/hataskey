@@ -85,6 +85,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="detailsOpen" id="mn-details" :class="c('mn-details')">
 				<VMenuSlider :text="T.resolution" :min="0.5" :max="1" :step="0.05" :value="quality.q.pixelRatio" :format="percent" @release="v => emit('setItem', 'pixelRatio', v)"/>
 				<VMenuBand named :options="seaOptions" :current="quality.q.sea" :label="T.sea" @pick="v => emit('setItem', 'sea', v as number)"/>
+				<VMenuBand named :options="sunShadowOptions" :current="quality.q.sunShadow" :label="T.sunShadow" @pick="v => emit('setItem', 'sunShadow', v as number)"/>
 				<VMenuToggle v-for="[key, text, icon] in switches" :key="key" :text="text" :on="!!quality.q[key]" :icon="icon" @change="on => emit('setItem', key, on)"/>
 				<VMenuSlider v-for="[part, key, text] in particleSliders" :key="key" :text="text" :min="0.2" :max="1" :step="0.05" :value="particlesOf(quality.q, part)" :format="percent" @update="v => emit('setItem', key, v)"/>
 				<VMenuBand named :options="fpsOptions" :current="quality.q.fpsCap" :label="T.fpsCap" @pick="v => emit('setItem', 'fpsCap', v as number)"/>
@@ -167,6 +168,8 @@ const timeOptions = computed<MenuBandOption[]>(() => [['clock', T.value.clock, '
 const weatherOptions = computed<MenuBandOption[]>(() => [[null, T.value.weatherAuto, 'wand'], ['clear', T.value.weatherClear, 'sun'], ['rainLight', T.value.weatherRain, 'cloud-rain'], ['snow', T.value.weatherSnow, 'snowflake'], ['sakura', T.value.weatherSakura, 'flower'], ['leaves', T.value.weatherLeaves, 'leaf']]);
 const tierOptions = computed<MenuBandOption[]>(() => [['auto', T.value.tierAuto, 'thumb-up'], ['low', T.value.tierLow, 'antenna-bars-2'], ['medium', T.value.tierMedium, 'antenna-bars-3'], ['high', T.value.tierHigh, 'antenna-bars-5']]);
 const seaOptions = computed<MenuBandOption[]>(() => [[0, T.value.seaNone, 'circle-off'], [1, T.value.seaSimple, 'ripple'], [2, T.value.seaFine, 'sparkles']]);
+// 日の光の影の細かさ：低＝512・中＝1024・高＝2048（絵の名前は icon-names.ts に ti-… の字で並べてある）
+const sunShadowOptions = computed<MenuBandOption[]>(() => [[512, T.value.tierLow, 'layout-grid'], [1024, T.value.tierMedium, 'grid-3x3'], [2048, T.value.tierHigh, 'grid-4x4']]);
 const fpsOptions = computed<MenuBandOption[]>(() => [[30, '30', 'feather'], [60, '60', 'wind'], [0, T.value.fpsUnlimited, 'infinity']]);
 const oliveOptions = computed<MenuBandOption[]>(() => [['auto', T.value.oliveAuto, 'calendar-event'], ['off', T.value.oliveOff, 'circle-off']]);
 // 名前と絵は移した logic のまま（日本語。R32）

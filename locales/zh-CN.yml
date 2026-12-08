@@ -4402,6 +4402,7 @@ _hata:
       seaNone: "无"
       seaSimple: "简易"
       seaFine: "精美"
+      sunShadow: "日光阴影"
       bloom: "泛光"
       lensFlare: "镜头光晕与光束"
       dof: "景深与热浪扭曲"

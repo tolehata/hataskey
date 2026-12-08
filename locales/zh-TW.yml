@@ -11695,6 +11695,7 @@ _hata:
       seaNone: "無"
       seaSimple: "簡易"
       seaFine: "精美"
+      sunShadow: "日光陰影"
       bloom: "泛光"
       lensFlare: "鏡頭光暈與光束"
       dof: "景深與熱浪扭曲"
