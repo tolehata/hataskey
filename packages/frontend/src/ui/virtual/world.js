@@ -316,6 +316,8 @@ export function createWorld() {
 	let floor = 1;
 	/** start の中で組んだもの。窓口の関数は、組む前はここが null なので静かに何もしない */
 	let live = null;
+	/** 扉の段取りのキーの受け手を外す（起動が失敗したとき、アプリのキーを食べ続けないように。run が入れる） */
+	let dropDoorKeys = null;
 
 	function getAnnHost() {
 		if (!annHost) {
@@ -352,13 +354,15 @@ export function createWorld() {
 		// ブラウザのショートカット（Cmd/Ctrl/Alt との組み合わせと F キー）は既定の動きを止めない（起動が遅いときも読み込み直せるように）。
 		// ほかのキーの受け手より先に受けるため、ここで付ける
 		let elevatorKeys = null;
-		listen(window, 'keydown', e => {
+		const doorKeysAc = new AbortController();
+		dropDoorKeys = () => doorKeysAc.abort();
+		window.addEventListener('keydown', e => {
 			if (!elevatorKeys?.busy()) return;
 			e.stopImmediatePropagation();
 			if (isBrowserKey(e)) return;
 			e.preventDefault();
 			if (e.key === 'Escape') elevatorKeys.skip();
-		}, { capture: true });
+		}, { capture: true, signal: AbortSignal.any([ac.signal, doorKeysAc.signal]) });
 		bootScreen.begin();
 		bootProgress.set('code', 1);
 		document.fonts?.ready.then(() => { if (!disposed) bootProgress.set('fonts', 1); });
@@ -1714,8 +1718,8 @@ export function createWorld() {
 			// 表に戻った直後のコマは乱れるので、自動調整と低スペックの警告はしばらく数えない
 			if (!document.hidden) { governor.hold(); lowSpec.hold(); }
 			runGate.visibilityChanged(document.hidden);
-			// 裏に回ったら 1 秒で音を消して止め、表に戻ったらまた上げる（装置を失ったあとは、表に戻っても消したまま）
-			soundEngine.setHidden(document.hidden || deviceLostFlag);
+			// 裏に回ったら 1 秒で音を消して止め、表に戻ったらまた上げる。ただし低スペックの警告が出ている間・装置を失ったあとは、表に戻っても消したまま
+			soundEngine.setHidden(document.hidden || lowSpecOpen || deviceLostFlag);
 		});
 
 		// 窓口の関数が触る所（ここから先は、組み終わる前に受け取った値も当てる）
@@ -1831,6 +1835,7 @@ export function createWorld() {
 			} catch (err) {
 				if (disposed || err === ABORT) return;
 				console.error(err);
+				dropDoorKeys?.(); // 扉の段取りのキーの受け手を外す（失敗したのに、アプリのキーを食べ続けない）
 				const message = err?.message ?? String(err);
 				// 起動画面の順番を回す前に止まったときは、暗い地に理由を出す（扉はまだ描いていない）
 				const failed = live?.fail ? live.fail(message) : { overDoors: false };

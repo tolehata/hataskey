@@ -5077,7 +5077,7 @@ _hata:
       show: "Show the input bar"
     postForm:
       send: "Note"
-      posted: "Noted"
+      posted: "Note posted"
       replied: "Replied to {name}"
       confirmCancel: "Cancel"
       confirmNeverShow: "Disable (don't show again)"

@@ -1,4 +1,8 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
 import { describe, expect, test } from 'vitest';
 import { DEFAULT_POLICIES, RoleService } from '@/core/RoleService.js';
 import { HATASK_SUPPORT_POLICY_KEYS } from '@/core/hatask-support.js';

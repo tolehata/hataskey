@@ -1027,7 +1027,10 @@ html[data-v-ui] {
 	--font: 'Camp Righteous', var(--font-content);
 	overflow: hidden;
 	background: var(--bg);
+	/* 端でのゴム引き・まとめて戻る動きを止める（モック index.html の html, body。UI V の間だけ。外したら戻る） */
+	overscroll-behavior: none;
 }
+html[data-v-ui] body { overscroll-behavior: none; }
 
 /* 起動の間は、景色の上のまわりを隠す（扉が開き始めてから出す。モックの :root.booting）。
    浮かぶ通知は VChrome が持つ（知らせの層 #v-toast は Task 18a、カードの層 #v-cards は Task 22、人の層 #v-people は Task 23a、手前の板の層 #v-menus は Task 23b） */
