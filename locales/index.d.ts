@@ -18831,6 +18831,16 @@ export interface Locale extends ILocale {
             "ui3SettingsDescription": string;
         };
         "_uiV": {
+            "switchNotice": {
+                /**
+                 * Hataskey UI V に切り替えますか？
+                 */
+                "title": string;
+                /**
+                 * はじめて開くときは、3D の景色や音を読み込むため、表示まで時間がかかります。そのあいだ画面が止まったように見えても、閉じずにそのままお待ちください。
+                 */
+                "body": string;
+            };
             /**
              * 焚き火のあるバルコニーの景色
              */

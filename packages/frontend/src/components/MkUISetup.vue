@@ -45,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<span :class="$style.optionEnd"><span v-if="currentUi === 'hataskey3'">{{ i18n.ts.inUse }}</span><ChevronRight v-else :size="16" aria-hidden="true"/></span>
 					</span>
 				</button>
-				<button type="button" data-ui="virtual" :class="[$style.card, { [$style.selected]: currentUi === 'virtual' }]" :aria-pressed="currentUi === 'virtual'" :disabled="busy" @click="choose('virtual')">
+				<button type="button" data-ui="virtual" :class="[$style.card, { [$style.selected]: currentUi === 'virtual' }]" :aria-pressed="currentUi === 'virtual'" :disabled="busy" @click="askNotice('virtual')">
 					<span :class="$style.stage" aria-hidden="true">
 						<span :class="$style.balcony">
 							<span :class="$style.horizon"></span>
@@ -78,9 +78,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 
 		<div v-show="pending !== null" :class="$style.confirm">
-			<span :class="$style.deprecatedBadge">{{ copy.notRecommended }}</span>
-			<h2>{{ i18n.tsx._hata._uiSetup.switchConfirm({ ui: pending === 'default' ? 'Misskey UI' : copy.legacyDeck }) }}</h2>
-			<p>{{ copy.deprecatedWarning }}</p>
+			<!-- 旗鯖fork: UI V は「おすすめしない」ではなく、最初の読み込みが長いことだけを知らせる。 -->
+			<template v-if="pending === 'virtual'">
+				<h2>{{ notice.title }}</h2>
+				<p>{{ notice.body }}</p>
+			</template>
+			<template v-else>
+				<span :class="$style.deprecatedBadge">{{ copy.notRecommended }}</span>
+				<h2>{{ i18n.tsx._hata._uiSetup.switchConfirm({ ui: pending === 'default' ? 'Misskey UI' : copy.legacyDeck }) }}</h2>
+				<p>{{ copy.deprecatedWarning }}</p>
+			</template>
 			<div :class="$style.actions">
 				<button type="button" data-confirm-back :class="$style.action" :disabled="busy" @click="backFromConfirm">{{ i18n.ts.goBack }}</button>
 				<button type="button" :class="[$style.action, $style.accept]" :disabled="busy" @click="submitDeprecated">{{ copy.switchAction }}</button>
@@ -105,12 +112,13 @@ const emit = defineEmits<{ (e: 'closed'): void }>();
 const modal = ref<{ close: () => void } | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const copy = i18n.ts._hata._uiSetup;
+const notice = i18n.ts._hata._uiV.switchNotice;
 const storedUi = miLocalStorage.getItem('ui');
 const currentUi: Ui = storedUi === 'hataskey3' || storedUi === 'virtual' || storedUi === 'default' || storedUi === 'deck' ? storedUi : 'simple';
 const legacyOpen = ref(currentUi === 'default' || currentUi === 'deck');
-const pending = ref<'default' | 'deck' | null>(null);
+const pending = ref<'default' | 'deck' | 'virtual' | null>(null);
 const busy = ref(false);
-let previousChoice: 'default' | 'deck' | null = null;
+let previousChoice: 'default' | 'deck' | 'virtual' | null = null;
 let exitAnimation: Animation | null = null;
 let disposed = false;
 let navigating = false;
@@ -138,6 +146,18 @@ function onEscape() {
 }
 
 function askDeprecated(type: 'default' | 'deck') {
+	if (busy.value) return;
+	if (type === currentUi) {
+		finishCurrent();
+		return;
+	}
+	previousChoice = type;
+	pending.value = type;
+	void nextTick(() => panel.value?.querySelector<HTMLButtonElement>('[data-confirm-back]')?.focus());
+}
+
+// UI V は初回の読み込みが長いので、切り替える前に旨を知らせる（すでに UI V を使っている人には出さない）
+function askNotice(type: 'virtual') {
 	if (busy.value) return;
 	if (type === currentUi) {
 		finishCurrent();

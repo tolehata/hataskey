@@ -4865,6 +4865,9 @@ _hata:
     beta: "Beta"
     ui3SettingsDescription: "A simple, playful UI that keeps what you love about Hataskey UI."
   _uiV:
+    switchNotice:
+      title: "Switch to Hataskey UI V?"
+      body: "The first time you open it, it loads 3D scenery and sound, so it takes a while before anything appears. Even if the screen looks frozen in the meantime, please keep it open and wait."
     sceneLabel: "A balcony with a campfire"
     switchUi: "Switch to another UI"
     boot:

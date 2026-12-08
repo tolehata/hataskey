@@ -5016,6 +5016,9 @@ _hata:
     beta: "Beta"
     ui3SettingsDescription: "Hataskey UIの良さはそのまま、シンプルで遊び心のあるUIです。"
   _uiV:
+    switchNotice:
+      title: "Hataskey UI V に切り替えますか？"
+      body: "はじめて開くときは、3D の景色や音を読み込むため、表示まで時間がかかります。そのあいだ画面が止まったように見えても、閉じずにそのままお待ちください。"
     sceneLabel: "焚き火のあるバルコニーの景色"
     switchUi: "ほかの UI に切り替える"
     boot:

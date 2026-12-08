@@ -4309,6 +4309,9 @@ _hata:
     beta: "测试版"
     ui3SettingsDescription: "保留 Hataskey UI 优点的简洁有趣界面。"
   _uiV:
+    switchNotice:
+      title: "要切换到 Hataskey UI V 吗？"
+      body: "首次打开时需要加载 3D 景色和声音，所以要过一会儿才会显示。这期间即使画面看起来像是卡住了，也请不要关闭，耐心等待。"
     sceneLabel: "有篝火的阳台景色"
     switchUi: "切换到其他 UI"
     boot:
