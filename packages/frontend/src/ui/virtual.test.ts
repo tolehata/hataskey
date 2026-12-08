@@ -387,9 +387,17 @@ describe('Hataskey UI V の入口', () => {
 		const box = host.querySelector('[role="alertdialog"]')!;
 		expect(box).not.toBeNull();
 		expect(window.document.getElementById(box.getAttribute('aria-labelledby')!)?.textContent).toBe('描画が止まりました');
-		expect(box.textContent).toContain('adapter reset');
+		// three の英語の理由は窓に出さない。説明は句点のあとに余計な空白のない 1 文
+		expect(box.textContent).not.toContain('adapter reset');
+		expect(box.textContent).not.toMatch(/[。] /);
+		expect(window.document.getElementById(`${box.getAttribute('aria-labelledby')}-text`)?.textContent).toBe('画面を描く装置が失われたため、表示を続けられません。読み込み直すと戻ることがあります。');
 		const buttons = [...box.querySelectorAll('button')];
-		expect(buttons.map(b => b.textContent)).toEqual(['ほかの UI に切り替える', '読み込み直す']);
+		// 強いボタンは「読み込み直す」（先に並び、最初にフォーカスが当たり、強い色）
+		expect(buttons.map(b => b.textContent)).toEqual(['読み込み直す', 'ほかの UI に切り替える']);
+		expect(window.document.activeElement).toBe(buttons[0]);
+		expect(buttons[0].classList.contains('ls-switch')).toBe(true);
+		expect(buttons[1].classList.contains('ls-stay')).toBe(true);
+		buttons.reverse();
 		expect(host.querySelector<HTMLElement>('#v-scene')!.inert).toBe(true);
 
 		buttons[1].click();

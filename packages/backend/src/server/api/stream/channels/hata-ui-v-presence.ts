@@ -47,8 +47,6 @@ class HataUiVPresenceChannel extends Channel {
 	private pending: RoomEvent[] | null = null;
 	// この画面の最後の join の求め（別の集まりへ移されたときの join し直しに使う）
 	private lastReq: JoinReq | null = null;
-	// 席に着いた最後の求め（同じ求めを受けても何もしないための覚え。2F を断られたとき・floorRevoked のあとは空にする）
-	private settledReq: JoinReq | null = null;
 	// 走っている join（求めと、終わりの知らせ）。あれば次の求めは待つ
 	private joinInFlight: { req: JoinReq; done: Promise<void> } | null = null;
 	// 次の 1 本の join。待っている間に届いた求めで上書きする
@@ -128,12 +126,14 @@ class HataUiVPresenceChannel extends Channel {
 	}
 
 	/**
-	 * join の求め。同じ席の求めは何もせず、走っている join があれば次の 1 本だけ待たせて（最後の求めで上書き）、
+	 * join の求め。待っている・走っている join と同じ求めは束ね、走っている join があれば次の 1 本だけ待たせて（最後の求めで上書き）、
 	 * 始める間隔は UI_V_JOIN_MIN_INTERVAL_MS 以上あける。返す約束は、その求め（に束ねられた最後の求め）の join が終わったとき
 	 */
 	private requestJoin(req: JoinReq): Promise<void> {
 		if (this.disposed) return Promise.resolve();
-		const latest = this.joinPending?.req ?? this.joinInFlight?.req ?? this.settledReq;
+		// 比べるのは待っている 1 本・走っている 1 本とだけ（席に着いたあとの求めは比べない：席は別の画面・掃除・2F の断り・floorRevoked で外れることがあり、
+		// 取り戻しの join（同じ floor・hidden）を捨てると戻れなくなる。回数の上限は始める間隔が受け持つ）
+		const latest = this.joinPending?.req ?? this.joinInFlight?.req;
 		if (latest && latest.floor === req.floor && latest.hidden === req.hidden) {
 			return this.joinPending?.done ?? this.joinInFlight?.done ?? Promise.resolve();
 		}
@@ -165,8 +165,7 @@ class HataUiVPresenceChannel extends Channel {
 		const pending = this.joinPending;
 		this.joinPending = null;
 		if (!pending) return;
-		const same = this.settledReq && this.settledReq.floor === pending.req.floor && this.settledReq.hidden === pending.req.hidden;
-		if (this.disposed || same) {
+		if (this.disposed) {
 			pending.resolve();
 			return;
 		}
@@ -206,8 +205,6 @@ class HataUiVPresenceChannel extends Channel {
 		}
 
 		this.onUpper = result.floor === 2;
-		// 2F を断られた（1F に入れた）ときは、同じ求めをもう一度受けても読み直す
-		this.settledReq = result.floor === req.floor ? req : null;
 		this.send('room', { roomId: result.roomId, floor: result.floor, members: result.members as unknown as JsonValue });
 		this.flushPending();
 
@@ -260,7 +257,6 @@ class HataUiVPresenceChannel extends Channel {
 		// 2F にいない画面は何もしなくてよい
 		if (!this.onUpper) return;
 		this.onUpper = false;
-		this.settledReq = null;
 		this.send('floorRevoked', null);
 	}
 

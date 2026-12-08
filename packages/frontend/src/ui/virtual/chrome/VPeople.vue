@@ -48,7 +48,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 			<li v-for="r in sec.rows" :key="r.person.id">
 				<button type="button" :class="c('lc-person')" :data-key="`p-${r.person.id}`" @click="onRow(r, $event)">
 					<canvas v-face="{ person: r.person, image: imageOf(r.person), size: 64 }"></canvas>
-					<span :class="c('lc-name')">{{ r.person.name }}<span v-if="r.isMe" :class="c('lc-me')">{{ T.me }}</span></span>
+					<span :class="c('lc-name')"><span :class="c('lc-name-text')">{{ r.person.name }}</span><span v-if="r.isMe" :class="c('lc-me')">{{ T.me }}</span></span>
 					<span :class="c('lc-handle')">{{ r.person.handle ?? '' }}</span>
 					<span :class="c('lc-place', r.place)">
 						<i :class="`ti ti-${placeOf(r.place)[1]}`" aria-hidden="true"></i>
@@ -348,6 +348,7 @@ onUnmounted(() => {
 .lc-person:focus-visible { outline: 2px solid var(--cool); outline-offset: -2px; }
 .lc-person canvas { grid-row: 1 / span 2; width: 34px; height: 34px; border-radius: 50%; }
 .lc-name { grid-column: 2; align-self: end; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lc-me { flex: none; padding: 1px 7px; border-radius: 999px; background: rgba(255,255,255,.1); color: var(--ink-dim); font-size: 10.5px; font-weight: 500; }
 .lc-handle { grid-column: 2; align-self: start; min-width: 0; font-size: 11.5px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-place { grid-column: 3; grid-row: 1 / span 2; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-dim); white-space: nowrap; }

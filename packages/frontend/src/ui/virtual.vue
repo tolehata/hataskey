@@ -135,7 +135,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	<!-- 調べる板（開発のときだけ、?debug=1 で出す。モックの #debug） -->
 	<component :is="VDebug" v-if="VDebug" :upperAllowed="upperAllowed" @lowSpec="lowSpecFlow.debugShow()" @setUpper="setUpper"/>
 	<VBootScreen v-if="!bootDone" :floor="boot.floor" :failure="failure" @done="bootDone = true"/>
-	<VDeviceLost v-if="deviceLost" :message="deviceLost.message"/>
+	<VDeviceLost v-if="deviceLost"/>
 	<VRendererFailed v-else-if="failure" :message="failure.message"/>
 	<!-- 低スペックの警告（起動の画面の上にも出す。いつ出すか・選んだあとは data/low-spec-flow.ts） -->
 	<VLowSpecDialog v-if="lowSpecDialog" :key="lowSpecDialog.serial" :calm="reduceMotion" @choose="lowSpecFlow.choose" @done="lowSpecFlow.done(lowSpecDialog.serial)"/>

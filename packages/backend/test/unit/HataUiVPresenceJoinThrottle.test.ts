@@ -89,25 +89,39 @@ test('間隔の内に届いた求めは、間が空いたときに最後の 1 �
 	expect(calls).toEqual([{ floor: 1, hidden: false }, { floor: 2, hidden: false }]);
 });
 
-test('いまの席と同じ求めは行わない', async () => {
-	const { service, connect } = setup();
+test('走っている join と同じ求めは、もう 1 本積まない', async () => {
+	const { service, connect } = setup(500);
 	const a = await connect();
-	await a.channel.onMessage('join', { floor: 1, hidden: false });
-	await tick(UI_V_JOIN_MIN_INTERVAL_MS * 2);
-	await a.channel.onMessage('join', { floor: 1, hidden: false });
-	await a.channel.onMessage('join', { floor: 1, hidden: false });
-	await tick(UI_V_JOIN_MIN_INTERVAL_MS * 2);
+	void a.channel.onMessage('join', { floor: 1, hidden: false });
+	await tick(0);
+	void a.channel.onMessage('join', { floor: 1, hidden: false });
+	void a.channel.onMessage('join', { floor: 1, hidden: false });
+	await tick(UI_V_JOIN_MIN_INTERVAL_MS * 3);
 	expect(service.join).toHaveBeenCalledTimes(1);
 });
 
-test('待っている間に元の求めへ戻したら、行わない', async () => {
+test('席を外されたあと（本人の left・掃除・別の画面の勝ち）の取り戻しの join は、同じ求めでも行う', async () => {
 	const { service, connect } = setup();
 	const a = await connect();
 	await a.channel.onMessage('join', { floor: 1, hidden: false });
-	void a.channel.onMessage('join', { floor: 1, hidden: true });
-	void a.channel.onMessage('join', { floor: 1, hidden: false });
-	await tick(UI_V_JOIN_MIN_INTERVAL_MS * 2);
-	expect(service.join).toHaveBeenCalledTimes(1);
+	// 別の画面が勝って、自分の席が外れた（本人の left が来る）
+	a.subscriber.emit('hataUiVRoom:room1', { type: 'left', body: { roomId: 'room1', userId: 'a' } });
+	await tick(UI_V_JOIN_MIN_INTERVAL_MS);
+	await a.channel.onMessage('join', { floor: 1, hidden: false });
+	expect(service.join).toHaveBeenCalledTimes(2);
+	// 隠れている画面は left が出ないので、何も来なくても同じ
+	await tick(UI_V_JOIN_MIN_INTERVAL_MS);
+	await a.channel.onMessage('join', { floor: 1, hidden: false });
+	expect(service.join).toHaveBeenCalledTimes(3);
+});
+
+test('取り戻しの join を何度送っても、始めるのは 1 秒に 1 回まで', async () => {
+	const { service, connect } = setup();
+	const a = await connect();
+	await a.channel.onMessage('join', { floor: 1, hidden: false });
+	for (let i = 0; i < 100; i++) void a.channel.onMessage('join', { floor: 1, hidden: false });
+	await tick(UI_V_JOIN_MIN_INTERVAL_MS * 3);
+	expect(service.join.mock.calls.length).toBeLessThanOrEqual(2);
 });
 
 test('走っている join が長引くときも、列に積むのは次の 1 本まで', async () => {

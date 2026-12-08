@@ -78,3 +78,18 @@ describe('プロフィールのカード（幅 min(380px, 100vw - 32px)。390 px
 		expect(body).toMatch(/overflow-wrap:\s*anywhere/);
 	});
 });
+
+describe('一緒にいる人の一覧の行（VPeople）', () => {
+	const css = styleOf('VPeople.vue');
+
+	test('名前の字は自分の箱で「…」で切り、「自分」の札は縮めない', () => {
+		const body = rule(css, '.lc-name-text');
+		for (const re of ONE_LINE_CUT) expect(body).toMatch(re);
+		expect(rule(css, '.lc-me')).toMatch(/flex:\s*none/);
+	});
+
+	test('名前の字は箱の中に入っていて、札はその外（同じ行）にある', () => {
+		const src = readFileSync(resolve(__dirname, 'VPeople.vue'), 'utf8');
+		expect(src).toMatch(/<span :class="c\('lc-name'\)"><span :class="c\('lc-name-text'\)">\{\{ r\.person\.name \}\}<\/span><span v-if="r\.isMe" :class="c\('lc-me'\)">/);
+	});
+});

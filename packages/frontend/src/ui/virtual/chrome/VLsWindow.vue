@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 低スペックの警告の形の窓（モック ui/low-spec-dialog.js の DOM・フォーカス・窓の外の inert と、index.html 1126〜1141 行の .ls-* の写し）。
 低スペックの警告（VLowSpecDialog）と、描き手を立ち上げられないときの窓（VRendererFailed）が分け合う（台帳の R30。同じ決まりを 2 か所に写さない）。
 画面の真ん中のガラスの窓に、注意の絵（真ん中）・題（title の口）・説明（text の口）・強いボタン「ほかの UI に切り替える」（switch を出す）と、
-stayLabel があれば 2 つ目のボタン（stay を出す）。起動の画面（z-index 50）の上にも出せるように、z-index は 60。
+stayLabel があれば 2 つ目のボタン（stay を出す）。primary="stay" なら、強いボタンと並びとフォーカスを stay の方にする（既定は switch。VDeviceLost だけが使う）。起動の画面（z-index 50）の上にも出せるように、z-index は 60。
 - 出たら強いボタンにフォーカスし、窓の外（親の中のほかの要素。UI V の景色の層・起動の画面）を inert にする（押せない・読み上げない）。
   共通の層（XCommon）は親の外にあるので、開いた UI の選択画面は押せる。
 - Tab は窓のボタンの間だけを回る。Esc は何もしない（どちらかを選んでもらう）。窓の中のキーは外へ出さない。
@@ -30,8 +30,10 @@ class には CSS モジュールの名前とモックの素の名前を両方付
 		<h2 :id="titleId" :class="c('ls-title')"><slot name="title"/></h2>
 		<p :id="textId" :class="c('ls-text')"><slot name="text"/></p>
 		<div ref="actsEl" :class="c('ls-acts')">
-			<button ref="goEl" type="button" :class="c('glass-btn', 'ls-switch')" @click="emit('switch')">{{ i18n.ts._hata._uiV.switchUi }}</button>
-			<button v-if="stayLabel != null" type="button" :class="c('glass-btn', 'ls-stay')" @click="emit('stay')">{{ stayLabel }}</button>
+			<!-- 並びは強いボタンが先（既定は「ほかの UI に切り替える」、primary="stay" なら 2 つ目のボタン）。強いボタンに .ls-switch の色と data-primary を付ける -->
+			<template v-for="b in buttons" :key="b.kind">
+				<button type="button" :data-primary="b.primary ? '' : undefined" :class="c('glass-btn', b.primary ? 'ls-switch' : 'ls-stay')" @click="b.kind === 'switch' ? emit('switch') : emit('stay')">{{ b.label }}</button>
+			</template>
 		</div>
 	</div>
 </div>
@@ -42,7 +44,7 @@ let uid = 0;
 </script>
 
 <script lang="ts" setup>
-import { onBeforeUnmount, onMounted, useCssModule, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, useCssModule, useTemplateRef, watch } from 'vue';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
@@ -52,6 +54,8 @@ const props = defineProps<{
 	leaving?: boolean;
 	/** 2 つ目のボタンの字（なければ強いボタンだけ） */
 	stayLabel?: string;
+	/** 強いボタン（先に並び、最初にフォーカスが当たり、強い色になる方）。既定は 'switch'。'stay' は stayLabel があるときだけ */
+	primary?: 'switch' | 'stay';
 }>();
 
 const emit = defineEmits<{
@@ -69,7 +73,14 @@ const titleId = `ls-title-${++uid}`;
 const textId = `${titleId}-text`;
 const veilEl = useTemplateRef<HTMLElement>('veilEl');
 const actsEl = useTemplateRef<HTMLElement>('actsEl');
-const goEl = useTemplateRef<HTMLButtonElement>('goEl');
+
+/** 並べるボタン（強いボタンが先） */
+const buttons = computed(() => {
+	const sw = { kind: 'switch' as const, label: i18n.ts._hata._uiV.switchUi, primary: props.primary !== 'stay' || props.stayLabel == null };
+	if (props.stayLabel == null) return [sw];
+	const st = { kind: 'stay' as const, label: props.stayLabel, primary: !sw.primary };
+	return sw.primary ? [sw, st] : [st, sw];
+});
 
 /** 窓の外にあって、窓が inert にしたもの（戻すまで） */
 let outside: HTMLElement[] = [];
@@ -107,7 +118,7 @@ onMounted(() => {
 	outside = [...(veil?.parentElement?.children ?? [])].filter((el): el is HTMLElement => el !== veil && el instanceof HTMLElement && !el.inert);
 	for (const el of outside) el.inert = true;
 	before = window.document.activeElement;
-	goEl.value?.focus({ preventScroll: true });
+	actsEl.value?.querySelector<HTMLButtonElement>('[data-primary]')?.focus({ preventScroll: true });
 	if (props.leaving) release();
 });
 onBeforeUnmount(release);
