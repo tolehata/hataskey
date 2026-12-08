@@ -16,7 +16,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 - フィルタは本物の hataNotificationView を分け合う（setHataNotificationView）。節は本物と同じ（標準・Hatady・Hatask・HataFeed）、
   種類はモックの NOTIFY_TYPES。標準の種類は includeTypes、ほかの 3 つは節（includeBrands）の入り切り。「すべて」「なし」は本物の選択と同じ。
 - タブ・フィルタは開き直しても覚えている（この画面を開いている間。フィルタは本物と同じく端末に保存）。
-- 開いている間に届いた通知は一覧に映す（読み直す。浮かべないのは VNotifyIsland）。
+- 開いている間に届いた通知は一覧に映す（読み直す。浮かべないのは VNotifyIsland）。続けて届いたときは、読み直しと既読を 800ms のあと寄せで 1 度にまとめる。
+  ブラウザのタブが裏の間は既読にせず、表に戻ったときに既読にする（見ていない通知を既読にしない）。
+- 読み込み中（並びが空のとき）は本物の MkLoading、読めなかったときは一言と「もう一度」のボタンを出す（並びがあるときの読み直しの失敗は、今の並びのまま）。
 - 行を押すと、その行の点を消し、板を閉じて pick で通知を渡す（行き先は virtual.vue の onNotifyPick。浮かぶ札と同じ）。
 DOM・class 名・aria・CSS の値と時間はモックのまま。要素には CSS モジュールの class とモックの素の class 名の両方を付ける。
 タブと種類の名前は id から言語ファイル（_hata._uiV.notify.tabNames・typeNames）を引く。日付の見出しは本物の i18n.ts.today・notify.yesterday と Intl（data/notify-labels.ts）。
@@ -48,7 +50,12 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 					<VCapsuleNav :items="tabItems" :active="tab" :label="T.tabs" @pick="onTab"/>
 				</div>
 				<div ref="listEl" :class="c('nl-list')">
-					<p v-if="loaded && items.length === 0" :class="c('nl-empty')">{{ emptyText }}</p>
+					<div v-if="loadState === 'loading' && items.length === 0" :class="c('nl-loading')"><MkLoading/></div>
+					<div v-else-if="loadState === 'error' && items.length === 0" :class="c('nl-error')">
+						<p>{{ T.loadFailed }}</p>
+						<button type="button" :class="c('glass-btn')" @click="onRetry">{{ T.retry }}</button>
+					</div>
+					<p v-else-if="loadState === 'ready' && items.length === 0" :class="c('nl-empty')">{{ emptyText }}</p>
 					<template v-for="(g, gi) in groups" :key="gi">
 						<h3 :class="c('nl-day')">{{ g.label }}</h3>
 						<button v-for="row in g.rows" :key="row.n.id" type="button" :class="[c('nl-row'), row.unread ? c('unread') : []]" @click="onRow(row.n)">
@@ -99,7 +106,7 @@ import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useCssMod
 import { hatadyNotificationSubtypes, notificationTypes } from 'cherrypick-js';
 import { NOTIFY_TABS, NOTIFY_TYPES, groupByDay } from '../logic/notify-filter.js';
 import { notifyText } from '../data/notify-text.js';
-import { notifyDayLabels, notifyTabName, notifyTypeName } from '../data/notify-labels.js';
+import { notifyDayLabels, notifyTabName, notifyTime, notifyTypeName } from '../data/notify-labels.js';
 import { unreadIds } from '../data/notify-feed.js';
 import { V_CHROME } from '../inject.js';
 import VCapsuleNav from './VCapsuleNav.vue';
@@ -129,6 +136,8 @@ const emit = defineEmits<{
 const KEY = 'bell';
 /** 通知の一覧の幅（狭い画面では左上の ≡ の右まで） */
 const BELL_W = 420;
+/** 開いている間に届いた分の読み直しと既読を、まとめて行うまでの間（届くたびに数え直す） */
+const ARRIVAL_SETTLE_MS = 800;
 /** フィルタの節（本物の「出す通知の種類を選ぶ」の節） */
 const TYPE_GROUPS = NOTIFICATION_FILTER_CATEGORIES;
 
@@ -145,7 +154,6 @@ const listEl = useTemplateRef<HTMLElement>('listEl');
 const filterBtnEl = useTemplateRef<HTMLButtonElement>('filterBtnEl');
 const backEl = useTemplateRef<HTMLButtonElement>('backEl');
 
-const hhmm = (at: number) => new Date(at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
 
 // ── タブと一覧（開き直しても覚えている） ──
 /** 選んでいるタブ */
@@ -154,8 +162,8 @@ const tab = ref('all');
 const tabItems = computed(() => NOTIFY_TABS.map(t => ({ ...t, label: notifyTabName(t.id) })));
 /** 今のタブの通知（新しい順） */
 const items = shallowRef<Notification[]>([]);
-/** 今のタブを一度でも読めたか（読む前は空の文を出さない） */
-const loaded = ref(false);
+/** 今のタブの読み込み（読む前・読んでいる間は空の文を出さない。読めなければ一言ともう一度のボタン） */
+const loadState = ref<'loading' | 'ready' | 'error'>('loading');
 /** 行の未読の点を付ける通知の id */
 const dots = shallowRef<ReadonlySet<string>>(new Set());
 /** 開いたときに読んだサーバーの既読（読み終えるまで・読めなかった・すべて既読のあとは null）。一覧を読むたびに当てる */
@@ -171,7 +179,7 @@ const groups = computed(() => {
 	const dated = items.value.map(n => ({ n, at: Date.parse(n.createdAt) }));
 	return groupByDay(dated, Date.now(), notifyDayLabels()).map(g => ({
 		label: g.label,
-		rows: (g.items as typeof dated).map(({ n, at }): Row => ({ n, text: notifyText(n), time: hhmm(at), unread: unread.has(n.id) })),
+		rows: (g.items as typeof dated).map(({ n, at }): Row => ({ n, text: notifyText(n), time: notifyTime(at), unread: unread.has(n.id) })),
 	}));
 });
 
@@ -197,16 +205,18 @@ async function load(toTop: boolean) {
 	const t = tab.value;
 	const keep = listEl.value?.scrollTop ?? 0;
 	if (toTop && listEl.value) listEl.value.scrollTop = 0;
+	loadState.value = 'loading';
 	let list: Notification[];
 	try {
 		list = await props.feed.list(t);
 	} catch {
-		// 読めなければ今の並びのまま
+		// 読めなければ今の並びのまま（並びが空なら、一言ともう一度のボタンを出す）
+		if (!disposed && seq === loadSeq) loadState.value = 'error';
 		return;
 	}
 	if (disposed || seq !== loadSeq) return;
 	items.value = list;
-	loaded.value = true;
+	loadState.value = 'ready';
 	seedDots();
 	await nextTick();
 	if (listEl.value) listEl.value.scrollTop = toTop ? 0 : keep;
@@ -215,7 +225,11 @@ async function load(toTop: boolean) {
 function onTab(id: string) {
 	tab.value = id;
 	items.value = [];
-	loaded.value = false;
+	void load(true);
+}
+
+/** 読めなかった一覧を読み直す（もう一度のボタン） */
+function onRetry() {
 	void load(true);
 }
 
@@ -240,6 +254,25 @@ async function markShown() {
 	} finally {
 		marking = false;
 	}
+}
+
+/** タブが裏の間に、既読にするのを待たせている（表に戻ったら既読にする） */
+let markOnVisible = false;
+
+/** 届いている通知を既読にする。タブが裏の間は、表に戻るまで待つ（見ていない通知を既読にしない） */
+function markShownWhenVisible() {
+	if (window.document.visibilityState !== 'visible') {
+		markOnVisible = true;
+		return;
+	}
+	markOnVisible = false;
+	void markShown();
+}
+
+function onVisibilityChange() {
+	if (window.document.visibilityState !== 'visible' || !markOnVisible) return;
+	markOnVisible = false;
+	if (shown.value) void markShown();
 }
 
 /** すべて既読：点を消し、本物の側も既読にする（モックの stack.markAllRead） */
@@ -353,6 +386,7 @@ function open() {
 	if (!chrome || !opener || isOpen.value) return;
 	filtering.value = false;
 	filterDrawn.value = false;
+	markOnVisible = false;
 	// 未読があれば、サーバーの既読（点の元）を読んでから既読にする
 	readState = null;
 	readPending = null;
@@ -360,7 +394,8 @@ function open() {
 		const pending: Promise<void> = props.feed.readState().then(state => {
 			if (disposed || readPending !== pending) return;
 			readState = state;
-			seedDots();
+			// 届いた分の読み直しを待っている間は、読み直した並びに当てる（古い並びに当てると、届いた行の代わりに古い行へ点が付く）
+			if (arrivalTimer == null) seedDots();
 		}, () => {
 			// 読めなければ、開く前の未読には点を付けない
 		});
@@ -389,20 +424,37 @@ function toggle() {
 	else open();
 }
 
+/** 届いた分の読み直しと既読を待っている時計 */
+let arrivalTimer: number | null = null;
+
+/** 届いた分をまとめて一覧に映し、既読にする（閉じていれば何もしない。次に開いたときに読む） */
+function flushArrivals() {
+	arrivalTimer = null;
+	if (disposed || !shown.value) return;
+	void load(false);
+	markShownWhenVisible();
+}
+
 // 開いている間に届いた通知：点を付け、一覧に映し、既読にする（モックの push の refreshBell・openBell）。
+// 一覧に映すのと既読は、続けて届いている間は待ち、落ち着いたら 1 度にまとめる（点は届いたその場で付ける）。
 // 閉じている間に届いた分は、次に開いたときのサーバーの既読で付ける（ほかの画面で読んだものに付けない）
 watch(() => props.feed, (feed, _old, onCleanup) => {
 	onCleanup(feed.incoming.on('notification', ({ notification }) => {
 		if (!isOpen.value) return;
 		addDots([notification.id]);
 		if (!shown.value) return;
-		void load(false);
-		void markShown();
+		if (arrivalTimer != null) window.clearTimeout(arrivalTimer);
+		arrivalTimer = window.setTimeout(flushArrivals, ARRIVAL_SETTLE_MS);
 	}));
 }, { immediate: true });
 
+window.document.addEventListener('visibilitychange', onVisibilityChange);
+
 onBeforeUnmount(() => {
 	disposed = true;
+	if (arrivalTimer != null) window.clearTimeout(arrivalTimer);
+	arrivalTimer = null;
+	window.document.removeEventListener('visibilitychange', onVisibilityChange);
 });
 
 defineExpose({ open, close, toggle, isOpen });
@@ -437,6 +489,11 @@ defineExpose({ open, close, toggle, isOpen });
 .nl-time { flex: none; font-size: 11px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
 .nl-dot { position: absolute; right: 10px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #ffb36b; }
 .nl-empty { margin: 28px 16px; text-align: center; font-size: 13px; color: var(--ink-dim); }
+/* 読み込み中と、読めなかったとき（一言ともう一度のボタン。空の文と同じ字の大きさ・色） */
+.nl-loading { padding: 20px 0; }
+.nl-error { margin: 28px 16px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; font-size: 13px; color: var(--ink-dim); }
+.nl-error p { margin: 0; }
+.nl-error .glass-btn { min-width: 96px; font-size: 12.5px; }
 .nl-filter { grid-template-rows: auto auto minmax(0, 1fr); padding: 0 4px; }
 .nl-fhead { display: flex; align-items: center; gap: 6px; padding: 4px 6px 6px; }
 .nl-fhead h3 { margin: 0; font-size: 13.5px; font-weight: 600; }

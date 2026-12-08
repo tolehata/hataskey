@@ -100,6 +100,8 @@ function mount() {
 	});
 	app.provide(V_WORLD, world as never);
 	app.provide(V_ACTIONS, createVActions({ goToPage: () => true }));
+	// 本物の読み込み中の印（グローバルの部品）の代わり
+	app.component('MkLoading', defineComponent({ render: () => h('div', { class: 'loading-stub' }) }));
 	app.mount(host);
 }
 
@@ -139,6 +141,12 @@ async function settle() {
 
 async function openBell() {
 	bell().click();
+	await settle();
+}
+
+/** 開いている間に届いた分の読み直しと既読（800ms のあと寄せ）を待つ */
+async function afterArrivals() {
+	await new Promise<void>(r => window.setTimeout(r, 850));
 	await settle();
 }
 
@@ -393,6 +401,7 @@ describe('鐘の通知の一覧（notifications.js の openBellSheet）', () => 
 		resolveRead({ appUnread: new Set(), standardUnread: 1 });
 		await settle();
 		expect(feed.markAllRead).toHaveBeenCalled();
+		await afterArrivals();
 		// 届いた分には点。開く前の未読（標準 1 件）は新しい順なので、届いた行に重なる（読んだ行には付けない）
 		expect(dots()).toEqual([true, false]);
 	});
@@ -455,10 +464,96 @@ describe('鐘の通知の一覧（notifications.js の openBellSheet）', () => 
 		feed.lists.all = [fresh, old];
 		feed.incoming.emit('notification', { notification: fresh });
 		await settle();
+		// 読み直しと既読は、少し待ってまとめて（点は届いたその場で付く）
+		expect(feed.list).toHaveBeenCalledTimes(1);
+		expect(feed.markAllRead).not.toHaveBeenCalled();
+		await afterArrivals();
 		expect(feed.list).toHaveBeenCalledTimes(2);
 		expect(rows()).toHaveLength(2);
 		expect(rows()[0].querySelector('.nf-title')!.textContent).toBe(notifyText(fresh).title);
 		expect(dots()).toEqual([true, false]);
+		expect(feed.markAllRead).toHaveBeenCalledTimes(1);
+	});
+
+	test('読み込み中は本物の読み込みの印、読めなければ一言と「もう一度」のボタン。押すと読み直す（C-I1）', async () => {
+		mount();
+		let rejectList: (e: unknown) => void = () => {};
+		feed.list.mockImplementationOnce(() => new Promise((_r, j) => { rejectList = j; }));
+		await openBell();
+		expect(list().querySelector('.loading-stub')).not.toBeNull();
+		expect(list().querySelector('.nl-empty')).toBeNull();
+		expect(list().querySelector('.nl-error')).toBeNull();
+		rejectList(new Error('offline'));
+		await settle();
+		expect(list().querySelector('.loading-stub')).toBeNull();
+		expect(list().querySelector('.nl-empty')).toBeNull();
+		const error = list().querySelector<HTMLElement>(':scope > .nl-error')!;
+		expect(error.querySelector('p')!.textContent).toBe('通知を読み込めませんでした');
+		const retry = error.querySelector<HTMLButtonElement>('button')!;
+		expect(retry.getAttribute('type')).toBe('button');
+		expect(retry.textContent!.trim()).toBe('もう一度');
+		feed.lists.all = [follow()];
+		retry.click();
+		await settle();
+		expect(feed.list).toHaveBeenCalledTimes(2);
+		expect(list().querySelector('.nl-error')).toBeNull();
+		expect(rows()).toHaveLength(1);
+		// 並びがあるときの読み直し（届いたとき）に失敗しても、今の並びのまま（字は出さない）
+		feed.list.mockRejectedValueOnce(new Error('offline'));
+		feed.incoming.emit('notification', { notification: mention() });
+		await afterArrivals();
+		expect(rows()).toHaveLength(1);
+		expect(list().querySelector('.nl-error')).toBeNull();
+	});
+
+	test('開いている間に 10 件が 1 秒でまとまって届いても、読み直し（list）は 2 回まで、既読は 1 回（800ms のあと寄せ。C-M3）', async () => {
+		mount();
+		feed.lists.all = [follow()];
+		await openBell();
+		expect(feed.list).toHaveBeenCalledTimes(1);
+		vi.useFakeTimers();
+		for (let i = 0; i < 10; i++) {
+			const n = mention();
+			feed.lists.all = [n, ...feed.lists.all];
+			feed.incoming.emit('notification', { notification: n });
+			await vi.advanceTimersByTimeAsync(100);
+		}
+		expect(feed.list).toHaveBeenCalledTimes(1);
+		expect(feed.markAllRead).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(800);
+		expect(feed.list.mock.calls.length).toBeLessThanOrEqual(2);
+		expect(feed.markAllRead).toHaveBeenCalledTimes(1);
+		vi.useRealTimers();
+		await settle();
+		expect(rows()).toHaveLength(11);
+		expect(dots().filter(Boolean)).toHaveLength(10);
+	});
+
+	test('ブラウザのタブが裏の間に届いた分は既読にせず（一覧には映す）、表に戻ったときに既読にする（C-M3）', async () => {
+		mount();
+		feed.lists.all = [follow()];
+		await openBell();
+		const visibility = vi.spyOn(window.document, 'visibilityState', 'get').mockReturnValue('hidden');
+		const fresh = mention();
+		feed.lists.all = [fresh, ...feed.lists.all];
+		feed.incoming.emit('notification', { notification: fresh });
+		await afterArrivals();
+		expect(rows()).toHaveLength(2);
+		expect(dots()).toEqual([true, false]);
+		expect(feed.markAllRead).not.toHaveBeenCalled();
+		visibility.mockReturnValue('visible');
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		await settle();
+		expect(feed.markAllRead).toHaveBeenCalledTimes(1);
+		// 裏の間に届き、表に戻る前に閉じたら、既読にしない
+		visibility.mockReturnValue('hidden');
+		feed.incoming.emit('notification', { notification: mention() });
+		await afterArrivals();
+		bell().click();
+		await settle();
+		visibility.mockReturnValue('visible');
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		await settle();
 		expect(feed.markAllRead).toHaveBeenCalledTimes(1);
 	});
 

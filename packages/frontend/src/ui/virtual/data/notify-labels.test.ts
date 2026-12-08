@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import locales from '../../../../../../locales/index.js';
 import { NOTIFY_TABS, NOTIFY_TYPES, groupByDay } from '../logic/notify-filter.js';
-import { notifyDayLabels, notifyTabName, notifyTypeName } from './notify-labels.js';
+import { notifyDayLabels, notifyTabName, notifyTime, notifyTypeName } from './notify-labels.js';
 import { updateI18n } from '@/i18n.js';
 
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
@@ -69,6 +69,21 @@ describe('notify-labels', () => {
 		const spy = vi.spyOn(Intl, 'DateTimeFormat');
 		notifyDayLabels('fr-FR');
 		notifyDayLabels('fr-FR');
+		expect(spy).toHaveBeenCalledTimes(1);
+		spy.mockRestore();
+	});
+
+	test('鐘の行の時刻も表示の言語で（英語は 10:05 AM、日本語は 10:05）。Intl が知らない言語は en-US に逃がし、書式は使い回す（C-M2）', () => {
+		const at = new Date(2026, 11, 3, 10, 5).getTime();
+		expect(notifyTime(at, 'en-US')).toMatch(/^10:05\sAM$/u);
+		expect(notifyTime(at, 'ja-JP')).toBe('10:05');
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		expect(() => notifyTime(at, 'kab-KAB')).not.toThrow();
+		expect(notifyTime(at, 'kab-KAB')).toBe(notifyTime(at, 'en-US'));
+		warn.mockRestore();
+		const spy = vi.spyOn(Intl, 'DateTimeFormat');
+		notifyTime(at, 'de-DE');
+		notifyTime(at, 'de-DE');
 		expect(spy).toHaveBeenCalledTimes(1);
 		spy.mockRestore();
 	});

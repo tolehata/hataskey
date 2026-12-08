@@ -5184,6 +5184,8 @@ _hata:
       all: "すべて"
       none: "なし"
       yesterday: "昨日"
+      loadFailed: "通知を読み込めませんでした"
+      retry: "もう一度"
       tabNames:
         all: "すべて"
         mention: "メンション"

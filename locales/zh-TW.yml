@@ -11770,6 +11770,8 @@ _hata:
       all: "全部"
       none: "無"
       yesterday: "昨天"
+      loadFailed: "無法載入通知"
+      retry: "重試"
       tabNames:
         all: "全部"
         mention: "提及"

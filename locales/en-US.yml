@@ -5033,6 +5033,8 @@ _hata:
       all: "All"
       none: "None"
       yesterday: "Yesterday"
+      loadFailed: "Couldn't load notifications"
+      retry: "Try again"
       tabNames:
         all: "All"
         mention: "Mentions"

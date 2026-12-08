@@ -19470,6 +19470,14 @@ export interface Locale extends ILocale {
                  * 昨日
                  */
                 "yesterday": string;
+                /**
+                 * 通知を読み込めませんでした
+                 */
+                "loadFailed": string;
+                /**
+                 * もう一度
+                 */
+                "retry": string;
                 "tabNames": {
                     /**
                      * すべて
