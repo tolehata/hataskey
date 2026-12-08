@@ -161,7 +161,7 @@ const btnLabel = computed(() => (rosterOpen.value ? T.value.closeRoster : people
 // ── 一覧 ──
 // オンラインの人の「いる所」には Task 9 の upper・other-study も来る（online-roster.js の JSDoc の型は狭いので合わせる。R34）
 const onlineForRoster = computed<RosterPerson[]>(() => props.onlinePeople.map(p => ({ ...p, place: p.place as RosterPerson['place'] })));
-const sections = computed<Section[]>(() => rosterSections({ atFire: [...props.fire], online: onlineForRoster.value, me: props.me, floor: props.floor })
+const sections = computed<Section[]>(() => rosterSections({ atFire: [...props.fire], online: onlineForRoster.value, me: props.me, floor: props.floor, titles: i18n.ts._hata._uiV.people.sections })
 	.map(sec => ({ id: sec.id, title: sec.title, rows: sec.rows.map(r => ({ person: r.person as VPerson, place: r.place as string, isMe: r.isMe })) })));
 
 /** 行を押した：その行の真ん中の下に、人の小さなカードを開いてもらう（モック people.js の openCard(…, { below: true })） */

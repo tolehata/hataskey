@@ -15,12 +15,15 @@
  * @typedef {{ person: RosterPerson, place: 'fire' | 'study' | 'other-fire' | 'hataskey' | 'lounge', isMe: boolean }} RosterRow
  */
 
+/** 節の見出し（渡されないときの日本語。本物の画面は言語ファイルから引いた字を渡す） */
+const SECTION_TITLES = Object.freeze({ fire: 'この火を囲んでいる人', study: 'この閲覧室にいる人', online: 'オンライン' });
+
 /**
- * @param {{ atFire: RosterPerson[], online: RosterPerson[], me: RosterPerson, floor?: number }} m
- *   atFire はいまいる階の集まり（1F は火、2F は閲覧室）の人。
+ * @param {{ atFire: RosterPerson[], online: RosterPerson[], me: RosterPerson, floor?: number, titles?: { fire: string, study: string, online: string } }} m
+ *   atFire はいまいる階の集まり（1F は火、2F は閲覧室）の人。titles は節の見出しの字（省くと日本語）。
  * @returns {[{ id: 'fire' | 'study', title: string, rows: RosterRow[] }, { id: 'online', title: string, rows: RosterRow[] }]}
  */
-export function rosterSections({ atFire, online, me, floor = 1 }) {
+export function rosterSections({ atFire, online, me, floor = 1, titles = SECTION_TITLES }) {
 	const study = floor === 2;
 	const herePlace = study ? 'study' : 'fire';
 	const fireRows = [me, ...atFire.filter(p => p.id !== me.id)].map(person => ({ person, place: herePlace, isMe: person.id === me.id }));
@@ -30,7 +33,7 @@ export function rosterSections({ atFire, online, me, floor = 1 }) {
 		.sort((a, b) => a.name.localeCompare(b.name, 'ja'))
 		.map(person => ({ person, place: person.place ?? 'hataskey', isMe: false }));
 	return [
-		study ? { id: 'study', title: 'この閲覧室にいる人', rows: fireRows } : { id: 'fire', title: 'この火を囲んでいる人', rows: fireRows },
-		{ id: 'online', title: 'オンライン', rows: onlineRows },
+		study ? { id: 'study', title: titles.study, rows: fireRows } : { id: 'fire', title: titles.fire, rows: fireRows },
+		{ id: 'online', title: titles.online, rows: onlineRows },
 	];
 }

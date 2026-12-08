@@ -8,6 +8,7 @@ import { createApp, h, markRaw, nextTick, reactive } from 'vue';
 import { createEmitter } from '../world-events.js';
 import { V_ACTIONS, V_LEFT_ISLAND, V_WORLD, createVActions, createVLeftIsland, registerActions } from '../inject.js';
 import { escStack, listenEsc } from '../esc.js';
+import locales from '../../../../../../locales/index.js';
 import { personLook } from '../person-look.js';
 import VChrome from './VChrome.vue';
 import VLeftIsland from './VLeftIsland.vue';
@@ -15,6 +16,7 @@ import VPeople from './VPeople.vue';
 import type { App } from 'vue';
 import type { VLeftIsland as VLeftIslandHub } from '../inject.js';
 import type { VEmitter, VFloor, VFrame, VPerson, VWorldEvents } from '../world-types.js';
+import { updateI18n } from '@/i18n.js';
 
 // 顔は景色の drawAvatar で描く（描き手がないので、呼ばれた人と大きさだけを控える）
 const faces = vi.hoisted(() => ({ calls: [] as Array<{ id: string; size: number; image: unknown; canvas: HTMLCanvasElement }> }));
@@ -121,6 +123,7 @@ beforeEach(() => {
 	unlistenEsc = listenEsc(window);
 });
 afterEach(() => {
+	updateI18n(locales['ja-JP']);
 	app?.unmount();
 	app = undefined;
 	host.remove();
@@ -257,6 +260,20 @@ describe('左上のカプセルの人の所（people.js）', () => {
 		await nextTick();
 		expect(peopleBtn().getAttribute('aria-expanded')).toBe('false');
 		expect(window.document.activeElement).toBe(peopleBtn());
+	});
+
+	test('英語の設定では、一覧の見出しが英語になり、2F の書斎では「この閲覧室にいる人」の英語になる', async () => {
+		updateI18n(locales['en-US']);
+		state.fire = [person('a', 'あおい')];
+		mount();
+		await openRoster();
+		expect(sections().map(sec => sec.querySelector('.lc-sec-head > h3')?.textContent)).toEqual(['People around this fire', 'Online']);
+		app?.unmount();
+		host.replaceChildren();
+		state.floor = 2;
+		mount();
+		await openRoster();
+		expect(sections().map(sec => sec.querySelector('.lc-sec-head > h3')?.textContent)).toEqual(['People in this reading room', 'Online']);
 	});
 
 	test('一覧は 2 つの節（「この火を囲んでいる人」とオンライン）。行は顔・名前・@ハンドル・いる所', async () => {

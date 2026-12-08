@@ -76,7 +76,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<section v-if="quality" :class="c('mn-sec', 'divided')">
 			<h3 :class="c('mn-h')">{{ T.quality }}</h3>
 			<VMenuBand :options="tierOptions" :current="tierCurrent" :label="T.tiers" @pick="t => emit('setTier', t as VMenuTier)"/>
-			<p :class="c('mn-note')">{{ quality.custom ? tx.qualityNowCustom({ label: quality.label }) : tx.qualityNow({ label: quality.label }) }}</p>
+			<p :class="c('mn-note')">{{ quality.custom ? tx.qualityNowCustom({ label: qualityName }) : tx.qualityNow({ label: qualityName }) }}</p>
 			<button type="button" :class="c('mn-row', 'mn-more')" data-key="details" :aria-expanded="detailsOpen" aria-controls="mn-details" @click="detailsOpen = !detailsOpen">
 				<span :class="c('mn-ic')"><i class="ti ti-adjustments" aria-hidden="true"></i></span>
 				<span :class="c('mn-name')">{{ T.details }}</span>
@@ -172,8 +172,8 @@ const seaOptions = computed<MenuBandOption[]>(() => [[0, T.value.seaNone, 'circl
 const sunShadowOptions = computed<MenuBandOption[]>(() => [[512, T.value.tierLow, 'layout-grid'], [1024, T.value.tierMedium, 'grid-3x3'], [2048, T.value.tierHigh, 'grid-4x4']]);
 const fpsOptions = computed<MenuBandOption[]>(() => [[30, '30', 'feather'], [60, '60', 'wind'], [0, T.value.fpsUnlimited, 'infinity']]);
 const oliveOptions = computed<MenuBandOption[]>(() => [['auto', T.value.oliveAuto, 'calendar-event'], ['off', T.value.oliveOff, 'circle-off']]);
-// 名前と絵は移した logic のまま（日本語。R32）
-const timelineOptions = CAPSULE_TIMELINES.map((t): MenuBandOption => [t.id, t.label, t.icon]);
+// 絵は移した logic の CAPSULE_TIMELINES のまま。名前は id から言語ファイル（_hata._uiV.fire.timelines。焚き火の選び板と同じ）を引く
+const timelineOptions = computed(() => CAPSULE_TIMELINES.map((t): MenuBandOption => [t.id, i18n.ts._hata._uiV.fire.timelines[t.id as VCapsuleTimeline], t.icon]));
 const switches = computed<Array<readonly [SwitchKey, string, string]>>(() => [
 	['bloom', T.value.bloom, 'sun-high'], ['lensFlare', T.value.lensFlare, 'aperture'], ['dof', T.value.dof, 'focus-2'],
 	['shadows', T.value.shadows, 'shadow'], ['plantSway', T.value.plantSway, 'plant'], ['glassBlur', T.value.glassBlur, 'blur'],
@@ -188,6 +188,8 @@ const particleSliders = computed<Array<readonly [ParticlePart, (typeof PARTICLE_
 const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')}`;
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
+/** いまの画質の名前（quality.label は移した logic/quality.js の日本語なので、段階の名前は言語ファイルから引く） */
+const qualityName = computed(() => (props.quality?.custom ? T.value.tierCustom : props.quality?.auto ? T.value.tierAuto : T.value[({ low: 'tierLow', medium: 'tierMedium', high: 'tierHigh' } as const)[props.quality?.tier ?? 'medium']]));
 /** 時間の下の一行（動いていないとき） */
 const timeNote = computed(() => (props.time.mode === 'cycle' ? T.value.noteCycle : props.time.mode === 'fixed' ? T.value.noteFixed : T.value.noteClock));
 /** 段階の帯で灯すもの：推奨、細かく決めていればどれも灯さない、そうでなければ選んだ段階 */

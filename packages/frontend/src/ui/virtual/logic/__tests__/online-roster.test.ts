@@ -60,3 +60,10 @@ test('without a floor the roster is the 1F one', () => {
 	assert.deepEqual(rosterSections({ atFire: [mio], online: [sora], me }), rosterSections({ atFire: [mio], online: [sora], me, floor: 1 }));
 	assert.equal(rosterSections({ atFire: [], online: [], me, floor: 7 })[0].id, 'fire');
 });
+
+test('the section titles come from outside when given, for the fire and the reading room alike', () => {
+	const titles = { fire: 'Around the fire', study: 'In the reading room', online: 'Online' };
+	assert.deepEqual(rosterSections({ atFire: [mio], online: [sora], me, titles }).map(x => x.title), ['Around the fire', 'Online']);
+	assert.deepEqual(rosterSections({ atFire: [mio], online: [sora], me, floor: 2, titles }).map(x => x.title), ['In the reading room', 'Online']);
+	assert.deepEqual(rosterSections({ atFire: [mio], online: [sora], me, floor: 2 }).map(x => x.title), ['この閲覧室にいる人', 'オンライン']);
+});

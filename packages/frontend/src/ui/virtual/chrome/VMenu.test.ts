@@ -8,12 +8,14 @@ import { createApp, defineComponent, h, inject, nextTick, reactive, ref } from '
 import { createEmitter } from '../world-events.js';
 import { V_ACTIONS, V_CHROME, V_WORLD, createVActions } from '../inject.js';
 import { escStack, listenEsc } from '../esc.js';
+import locales from '../../../../../../locales/index.js';
 import { customize, qualityFor } from '../logic/quality.js';
 import VChrome from './VChrome.vue';
 import VMenu from './VMenu.vue';
 import type { App } from 'vue';
 import type { VChromeApi } from '../inject.js';
 import type { VEmitter, VPrefs, VQualityState, VWorldEvents } from '../world-types.js';
+import { updateI18n } from '@/i18n.js';
 
 class FakeResizeObserver {
 	public targets = new Set<Element>();
@@ -119,6 +121,7 @@ beforeEach(() => {
 	unlistenEsc = listenEsc(window);
 });
 afterEach(() => {
+	updateI18n(locales['ja-JP']);
 	app?.unmount();
 	app = undefined;
 	host.remove();
@@ -287,7 +290,7 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		expect(fields.map(f => f.querySelector('.mn-label')!.textContent)).toEqual(['木の飾り', '焚き火から湧く投稿']);
 		expect(bandNames(bandOf('木の飾り'))).toEqual(['季節に合わせる', '飾らない']);
 		expect(pressedOf(bandOf('木の飾り'))).toEqual(['季節に合わせる']);
-		// 名前と絵は CAPSULE_TIMELINES（移した logic）のまま
+		// 絵は CAPSULE_TIMELINES（移した logic）のまま。名前は日本語の設定では移した logic の label と同じ
 		expect(bandNames(bandOf('焚き火から湧く投稿'))).toEqual(['ホーム', 'ローカル', 'ソーシャル', 'グローバル']);
 		expect([...bandOf('焚き火から湧く投稿').querySelectorAll('button i')].map(i => i.className)).toEqual(['ti ti-home', 'ti ti-planet', 'ti ti-universe', 'ti ti-whirl']);
 		expect(pressedOf(bandOf('焚き火から湧く投稿'))).toEqual(['ローカル']);
@@ -345,6 +348,22 @@ describe('⋯ から開く設定の板（menu.js）', () => {
 		await settle();
 		expect(pressedOf(band)).toEqual([]);
 		expect(gfx.querySelector('p.mn-note')!.textContent).toBe('いまの画質：カスタム（細かく決めています）');
+	});
+
+	test('英語の設定では、焚き火から湧く投稿の名前と、いまの画質の名前が英語になる（日本語の字が出ない）', async () => {
+		updateI18n(locales['en-US']);
+		mount();
+		await openMenu();
+		expect(bandNames(bandOf('Posts rising from the fire'))).toEqual(['Home', 'Local', 'Social', 'Global']);
+		const gfx = section('Graphics');
+		expect(gfx.querySelector('p.mn-note')?.textContent).toBe('Current graphics: Auto');
+		state.quality = qf({ tier: 'high', custom: null }, 'medium');
+		await settle();
+		expect(gfx.querySelector('p.mn-note')?.textContent).toBe('Current graphics: High');
+		state.quality = qf(customize(qf(null, 'medium'), 'bloom', false), 'medium');
+		await settle();
+		expect(gfx.querySelector('p.mn-note')?.textContent).toBe('Current graphics: Custom (set in detail)');
+		expect(body().textContent).not.toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
 	});
 
 	test('画質：細かい項目は「細かく決める」で下に開く。項目の並びと値、推奨に戻す', async () => {
