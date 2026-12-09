@@ -1,0 +1,156 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * ガラスの層（小さなUI 仕様 5.7）。本物の画面の写しの上に重ね、色だけをガラスの板に合わせる。
+ * 並び・余白・角丸・字・絵・文言は変えない。変えるのは色・影・ぼかしだけ。
+ *
+ * 本物のテーマの色は、変数がいくつもの段で決まっている（--hl-* → --surface・--fg など → --MI_THEME-*、
+ * 暁の配置は自分の値をじかに持つ）。どの段のどの要素で決まっていても同じ色になるよう、
+ * 全部の要素で、どの段の変数も !important で差し替える（style 属性の値にも勝つ）。
+ * 本物のクラスは本番の名前のまま書く（モックの @{相対パス|クラス名} は、ここには 1 か所もない）。
+ *
+ * 旗鯖fork(UI V): モック glass-skin.css の移し。モックでは写しの根の中だけに入れていたので * が写しにしか届かないが、
+ * ここでは全体の CSS になるので、どの規則も固定のクラス .v-glass-skin（glass/index.ts の glassSkinClass）の中に閉じる。
+ * 値・!important はモックのまま。
+ */
+
+.v-glass-skin,
+.v-glass-skin * {
+	/* 地・文字・薄い文字・縁・アクセント */
+	--glass-ground: rgba(255, 255, 255, .07);
+	--glass-ground-2: rgba(255, 255, 255, .11);
+	--glass-ink: #f4efe8;
+	--glass-dim: var(--ink-dim, rgba(244, 239, 232, .62));
+	--glass-rule: rgba(255, 255, 255, .18);
+	--glass-accent: var(--edge, #ffd9a8);
+	--glass-on-accent: #2a1d14;
+	--glass-accent-soft: color-mix(in srgb, var(--edge, #ffd9a8) 16%, transparent);
+
+	/* 新しい見た目の元の段（--hl-*） */
+	--hl-bg: transparent !important;
+	--hl-bg-image: none !important;
+	--hl-panel: var(--glass-ground) !important;
+	--hl-panel2: var(--glass-ground-2) !important;
+	--hl-line: var(--glass-rule) !important;
+	--hl-line2: var(--glass-rule) !important;
+	--hl-text: var(--glass-ink) !important;
+	--hl-sub: var(--glass-dim) !important;
+	--hl-muted: var(--glass-dim) !important;
+	--hl-accent: var(--glass-accent) !important;
+	--hl-accent-fill: var(--glass-accent) !important;
+	--hl-on-accent: var(--glass-on-accent) !important;
+	--hl-accent-soft: var(--glass-accent-soft) !important;
+
+	/* Hatask・HataGoes の段 */
+	--bg: transparent !important;
+	--bg-image: none !important;
+	--surface: var(--glass-ground) !important;
+	--card: var(--glass-ground) !important;
+	--card-bg: var(--glass-ground) !important;
+	--tint-bg: var(--glass-ground) !important;
+	--input-bg: var(--glass-ground) !important;
+	--paper: var(--glass-ground) !important;
+	--masthead: var(--glass-ground) !important;
+	--rail-paper: var(--glass-ground) !important;
+	--aside-paper: var(--glass-ground) !important;
+	--fg: var(--glass-ink) !important;
+	--fg-2: var(--glass-dim) !important;
+	--fg-3: var(--glass-dim) !important;
+	--fg2: var(--glass-dim) !important;
+	--fg3: var(--glass-dim) !important;
+	--text-1: var(--glass-ink) !important;
+	--text-2: var(--glass-dim) !important;
+	--text-3: var(--glass-dim) !important;
+	--rule: var(--glass-rule) !important;
+	--rule2: var(--glass-rule) !important;
+	--hair: var(--glass-rule) !important;
+	--divider: var(--glass-rule) !important;
+	--border: 1px solid var(--glass-rule) !important;
+	--card-border: 1px solid var(--glass-rule) !important;
+	--accent: var(--glass-accent) !important;
+	--accent-ink: var(--glass-accent) !important;
+	--primary: var(--glass-accent) !important;
+	--secondary: var(--glass-accent) !important;
+	--ink-line: var(--glass-accent) !important;
+	--hak-badge-bg: var(--glass-accent) !important;
+	--on-accent: var(--glass-on-accent) !important;
+	--htk-on-ink: var(--glass-on-accent) !important;
+	--accent2: var(--glass-accent-soft) !important;
+	--on-accent2: var(--glass-ink) !important;
+	--menu-left-bg: transparent !important;
+	--menu-right-bg: transparent !important;
+	/* 絵のアイコン（タイル・形・切り抜き）。切り抜きは本物ではパネルの色で穴に見せているので、透ける地ではなく、濃い字の色にする */
+	--hfi-tile: var(--glass-accent-soft) !important;
+	--hfi-ink: var(--glass-accent) !important;
+	--hfi-cut: var(--glass-on-accent) !important;
+	/* カードの大きな影は消す */
+	--shadow: none !important;
+	--card-shadow: none !important;
+
+	/* Misskey の段（.snap-html の style 属性と、それを継ぐ規則） */
+	--MI_THEME-bg: transparent !important;
+	--MI_THEME-header: transparent !important;
+	--MI_THEME-pageHeaderBg: transparent !important;
+	--MI_THEME-navBg: transparent !important;
+	--MI_THEME-panel: var(--glass-ground) !important;
+	--MI_THEME-panelHeaderBg: var(--glass-ground) !important;
+	--MI_THEME-panelHighlight: var(--glass-ground-2) !important;
+	--MI_THEME-popup: var(--glass-ground-2) !important;
+	--MI_THEME-windowHeader: var(--glass-ground) !important;
+	--MI_THEME-buttonBg: var(--glass-ground) !important;
+	--MI_THEME-buttonHoverBg: var(--glass-ground-2) !important;
+	--MI_THEME-fg: var(--glass-ink) !important;
+	--MI_THEME-fgHighlighted: var(--glass-ink) !important;
+	--MI_THEME-fgOnPanel: var(--glass-ink) !important;
+	--MI_THEME-panelHeaderFg: var(--glass-ink) !important;
+	--MI_THEME-pageHeaderFg: var(--glass-ink) !important;
+	--MI_THEME-navFg: var(--glass-ink) !important;
+	--MI_THEME-fgMuted: var(--glass-dim) !important;
+	--MI_THEME-fgTransparent: var(--glass-dim) !important;
+	--MI_THEME-fgTransparentWeak: var(--glass-dim) !important;
+	--MI_THEME-divider: var(--glass-rule) !important;
+	--MI_THEME-inputBorder: var(--glass-rule) !important;
+	--MI_THEME-panelBorder: solid 1px var(--glass-rule) !important;
+	--MI_THEME-accent: var(--glass-accent) !important;
+	--MI_THEME-link: var(--glass-accent) !important;
+	--MI_THEME-indicator: var(--glass-accent) !important;
+	--MI_THEME-navActive: var(--glass-accent) !important;
+	--MI_THEME-navIndicator: var(--glass-accent) !important;
+	--MI_THEME-inputBorderHover: var(--glass-accent) !important;
+	--MI_THEME-focus: var(--glass-accent-soft) !important;
+	--MI_THEME-accentedBg: var(--glass-accent-soft) !important;
+	--MI_THEME-fgOnAccent: var(--glass-on-accent) !important;
+	--MI_THEME-shadow: transparent !important;
+}
+
+/* 板のガラスを二重にぼかさない（板そのものが後ろをにじませている） */
+.v-glass-skin,
+.v-glass-skin *,
+.v-glass-skin::before,
+.v-glass-skin *::before,
+.v-glass-skin::after,
+.v-glass-skin *::after {
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+}
+
+/* 入力欄の薄い字（placeholder）。本物では規則のない欄はブラウザの灰色（#757575）のままで、暗いガラスの上では読めないので、
+   どの欄も薄い字の色にそろえる。--hk3-neutral-* のように、ここで差し替えていない変数を使う欄も同じ */
+.v-glass-skin ::placeholder {
+	color: var(--glass-dim) !important;
+	opacity: 1 !important;
+}
+
+/* 一番外の地は透明にする（板のガラスが地になる） */
+.v-glass-skin .snap-html,
+.v-glass-skin .snap-body,
+.v-glass-skin .htk-root,
+.v-glass-skin .htk-akatsuki-layout {
+	background: transparent !important;
+}
+
+/* 回っている間に動きを止めるのは、snap-page.js がアニメーションを直接止めて行う。
+   :host(.moving) * のような規則は、付け外しのたびに写しの全要素の組み直し（約 30ms）を起こし、スワイプのはじめと終わりでつかえるので使わない。 */

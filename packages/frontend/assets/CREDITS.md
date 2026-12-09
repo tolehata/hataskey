@@ -21,3 +21,29 @@ HataIgo の独自アイコン・ロゴ、盤・石の図形と質感（SVG・CSS
 絵文字表示は利用者の共通設定に従います。Twemoji を選ぶときは上記の Twemoji graphics（CC BY 4.0）を、Fluent Emoji を選ぶときは既存の `fluent-emojis` サブモジュール（[Microsoft Fluent Emoji](https://github.com/misskey-dev/emojis)、MIT License、Copyright Microsoft Corporation）を使います。どちらも自己ホストです。Fluent Emoji の同梱ライセンスは [`fluent-emojis/LICENSE`](../../../fluent-emojis/LICENSE) にあります。native 設定、または画像が見つからない場合はシステムフォント表示へフォールバックします。
 
 リアクションの 👏（`1f44f.svg`）・😮（`1f62e.svg`）・🤔（`1f914.svg`）・😂（`1f602.svg`）・🔥（`1f525.svg`）・🙏（`1f64f.svg`）は、既存依存 `@discordapp/twemoji 16.0.1` の `dist/svg/` に含まれる [Twemoji](https://github.com/discord/twemoji) の原本です。Twemoji graphics © Twitter, Inc. and other contributors（Jason Sofonia & Justine De Caires を含む）。画像は [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)（[法文・免責事項](https://creativecommons.org/licenses/by/4.0/legalcode.en)）、プログラムコードは MIT ライセンスです。SVG 原本は変更せず、表示サイズのみ CSS で調整します。制作者や管理者による Hataskey の公認・推奨を意味しません。
+
+## Hataskey UI V の環境音
+
+Hataskey UI V の環境音（`ui-v/sounds/` の `.m4a` 38 点）は、次の 21 点の録音から切り出し、圧縮したものです。どれも [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)（権利を放棄した素材）で、配布前に元のページで CC0 のままであることを確かめています。
+
+- Park ambiences: birds（Thimras（Adelaide の公園、冬））、CC0 1.0、[https://opengameart.org/content/park-ambiences](https://opengameart.org/content/park-ambiences)
+- Grillos Capilla Sant Jordi（Albert Murillo）、CC0 1.0、[https://archive.org/details/grillos-capilla-sant-jordi](https://archive.org/details/grillos-capilla-sant-jordi)
+- Rainforest by Night（Anon6116（グアテマラ・El Tintal））、CC0 1.0、[https://archive.org/details/RainforestNight](https://archive.org/details/RainforestNight)
+- Big branching fire #2（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/big-branching-fire-2-s0988.html](https://bigsoundbank.com/big-branching-fire-2-s0988.html)
+- Fireplace #4（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/fireplace-4-s2856.html](https://bigsoundbank.com/fireplace-4-s2856.html)
+- Big Branching Fire #1（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/big-branching-fire-1-s0987.html](https://bigsoundbank.com/big-branching-fire-1-s0987.html)
+- Fire, Foley（Joseph Sardin、Axeline T.）、CC0 1.0、[https://bigsoundbank.com/fire-foley-s3322.html](https://bigsoundbank.com/fire-foley-s3322.html)
+- Pontoon, marina（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/pontoon-marina-s1444.html](https://bigsoundbank.com/pontoon-marina-s1444.html)
+- Rain Under an Umbrella（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/rain-under-an-umbrella-s2679.html](https://bigsoundbank.com/rain-under-an-umbrella-s2679.html)
+- Summer Rain on Terrace（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/summer-rain-on-terrace-s1019.html](https://bigsoundbank.com/summer-rain-on-terrace-s1019.html)
+- Wind in the Trees（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/forest-wind-in-the-trees-s0904.html](https://bigsoundbank.com/forest-wind-in-the-trees-s0904.html)
+- Sea Waves with Tern Calls（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/sea-waves-and-seagulls-s0267.html](https://bigsoundbank.com/sea-waves-and-seagulls-s0267.html)
+- Gulls on the Harbor（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/gulls-on-the-harbor-s2573.html](https://bigsoundbank.com/gulls-on-the-harbor-s2573.html)
+- Ocean Liner Horn #1（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/horn-of-a-ship-1-s0261.html](https://bigsoundbank.com/horn-of-a-ship-1-s0261.html)
+- Birds Waking #1（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/awakening-birds-s0222.html](https://bigsoundbank.com/awakening-birds-s0222.html)
+- Campaign Morning（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/campaign-morning-s0912.html](https://bigsoundbank.com/campaign-morning-s0912.html)
+- Cherry blossom and Goats（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/cherry-blossom-and-goats-s1353.html](https://bigsoundbank.com/cherry-blossom-and-goats-s1353.html)
+- Campaign at Night #4（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/campaign-at-night-4-s1880.html](https://bigsoundbank.com/campaign-at-night-4-s1880.html)
+- One frog（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/one-frog-s0819.html](https://bigsoundbank.com/one-frog-s0819.html)
+- Nocturnal insect #2（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/song-of-nocturnal-insect-2-s0425.html](https://bigsoundbank.com/song-of-nocturnal-insect-2-s0425.html)
+- Insect song #4（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/insect-song-4-s3187.html](https://bigsoundbank.com/insect-song-4-s3187.html)

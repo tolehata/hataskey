@@ -11,18 +11,22 @@ describe('UI切り替えの設定検索', () => {
 	const source = fs.readFileSync(sourceFile, 'utf8');
 	const routes = readSettingsRoutesV2(fs.readFileSync('src/router.definition.ts', 'utf8'));
 
-	test('通常・非推奨の4つのUIを検索対象として保持する', () => {
+	test('通常・非推奨の5つのUIを検索対象として保持する', () => {
 		const inventory = collectSettingsInteractiveInventoryV2(sourceFile, source);
 		expect(inventory.filter(item => item.classification === 'user-facing-setting').map(item => item.actionExpression)).toEqual([
-			"choose('simple')", "choose('hataskey3')", "askDeprecated('default')", "askDeprecated('deck')",
+			"choose('simple')", "choose('hataskey3')", "choose('virtual')", "askDeprecated('default')", "askDeprecated('deck')",
 		]);
 		const controls = collectSettingsSearchDescriptorsV2(sourceFile, source, routes, {
 			routeOverride: '/settings/hata-custom',
 			activation: { kind: 'popup', category: 'general', popup: 'ui-setup' },
 		});
-		expect(controls).toHaveLength(4);
+		expect(controls).toHaveLength(5);
 		expect(controls.every(control => control.persistence === 'device' && control.saveMode === 'reload')).toBe(true);
-		expect(collectSettingsDescriptorReachabilityAuditV2(controls)).toHaveLength(4);
+		// Hataskey UI V のカードもほかの UI と同じ行き先（UI の選択の窓）と保存先（端末の ui）を持つ
+		expect(controls.find(control => control.label === 'Hataskey UI V')).toMatchObject({
+			route: '/settings/hata-custom', activation: { kind: 'popup', popup: 'ui-setup' }, storageRefs: [{ kind: 'local', key: 'ui' }], searchable: true, destructive: false,
+		});
+		expect(collectSettingsDescriptorReachabilityAuditV2(controls)).toHaveLength(5);
 	});
 
 	test('確認・戻る・閉じるを独立した設定として索引に追加しない', () => {

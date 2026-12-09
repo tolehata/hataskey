@@ -223,6 +223,74 @@
 		"count": 22,
 		"reason": "保存されたメニュー名と、言語ファイルの文言との対応表"
 	},
+	"ui/virtual/chrome/VDebug.vue": {
+		"count": 2,
+		"reason": "景色（移した world.js）が調べる板の控えに使うボタンの名前（鍵）。画面には出さない（見出しは言語ファイル）。開発のときだけ読む部品"
+	},
+	"ui/virtual/logic/add-menu.js": {
+		"count": 14,
+		"reason": "移したモックの表（項目の名前と説明）。本物の画面は data/add-flow.ts が id から言語ファイル（_hata._uiV.add.items）を引き、この字は画面に出ない"
+	},
+	"ui/virtual/logic/capsule-timeline.js": {
+		"count": 8,
+		"reason": "移したモックの表（タイムラインの label・note）。本物の画面は VFirePicker・VMenu が id から言語ファイル（_hata._uiV.fire.timelines）を引き、この字は画面に出ない"
+	},
+	"ui/virtual/logic/floors.js": {
+		"count": 11,
+		"reason": "移したモックの階の表と文。本物の画面は virtual.vue が data/floor-texts.ts で言語ファイル（_hata._uiV.elevator・people.places）から組み、この文は呼ばない。floors.test.ts が日本語の見本として読む"
+	},
+	"ui/virtual/logic/notify-filter.js": {
+		"count": 18,
+		"reason": "フォールバック（本物の画面は翻訳を渡す）。タブと種類の label は VNotifySheet が id から言語ファイル（_hata._uiV.notify.tabNames・typeNames）を引き、groupByDay の見出しは data/notify-labels.ts の字を第 3 引数で渡す。省いたときのモックの日本語"
+	},
+	"ui/virtual/logic/online-roster.js": {
+		"count": 3,
+		"reason": "フォールバック（本物の画面は翻訳を渡す）。VPeople が rosterSections の titles に言語ファイル（_hata._uiV.people.sections）の字を渡す。省いたときのモックの日本語"
+	},
+	"ui/virtual/logic/page-ring.js": {
+		"count": 10,
+		"reason": "フォールバック（本物の画面は翻訳を渡す）。ページの名前は chrome/page-names.ts が言語ファイルから引き、景色には start の labels.pageName で渡す。PAGE_KINDS の name と pageName は省いたときのモックの日本語（本物の画面は isFixed の fixed だけ読む）"
+	},
+	"ui/virtual/logic/pull-refresh.js": {
+		"count": 3,
+		"reason": "移したモックの案内の字。本物の画面は VTimelinePage の pullTextOf が言語ファイルから引き、pullPrompt は絵（icon）だけ使う。この字は画面に出ない"
+	},
+	"ui/virtual/logic/quality.js": {
+		"count": 5,
+		"reason": "フォールバック（本物の画面は翻訳を渡す）。画質の名前（label）は VMenu の qualityName が言語ファイル（_hata._uiV.menu.tier*）から引く。残りは調べる板（開発のときだけ。本番の束に入らない）に出す字"
+	},
+	"ui/virtual/logic/relative-time.js": {
+		"count": 6,
+		"reason": "本番から import されない（試しだけが読む）。画面の「〜前」は VCapsuleFull が本物の i18n._ago から引く"
+	},
+	"ui/virtual/logic/seasonal-dress.js": {
+		"count": 5,
+		"reason": "移したモックの行事の名前。景色は dressFor の id だけ使い、名前は画面に出さない（メニューの「季節に合わせる」は言語ファイル）"
+	},
+	"ui/virtual/logic/side-studio.js": {
+		"count": 19,
+		"reason": "本番から import されない（icon-names.test.ts などの試しだけが読む）。本物の左メニューは data/side-menu.ts が本物の保存と言語ファイルから組む"
+	},
+	"ui/virtual/logic/timeline-kinds.js": {
+		"count": 17,
+		"reason": "移したモックの表（タイムラインの名前・作り物のリスト・アンテナ・チャンネル）。本物の画面は data/timeline-tabs.ts が本物の _timelines から引き、ページの名前は景色へ渡す labels.pageName（chrome/page-names.ts）で差し替える。この字は画面に出ない"
+	},
+	"ui/virtual/scene/glass-pages.js": {
+		"count": 1,
+		"reason": "フォールバック（本物の画面は翻訳を渡す）。臨時のページの × の名前の既定。world.js が start の labels.closePage（_hata._uiV.temp.close）を渡す。省いたときのモックの日本語"
+	},
+	"ui/virtual/world.js": {
+		"count": 57,
+		"reason": "調べる板（VDebug。開発のときだけ、?debug=1。virtual.vue が _DEV_ の枝の中で読むので本番の束に入らない。台帳 R37）に出す字：ボタンの名前・行の字・画質の字。VDebug が名前で引くので字は合わせて残す。画面・読み上げ・コンソールに出る字は含めない"
+	},
+	"ui/virtual/world/readability.js": {
+		"count": 1,
+		"reason": "調べる板（VDebug。開発のときだけ。本番の束に入らない）のボタンの名前「明るさの地図」。VDebug が名前で引く"
+	},
+	"ui/virtual/world/swipe.js": {
+		"count": 1,
+		"reason": "本物の画面は createPageDots を呼ばない（chrome/VPageDots.vue が描き、名前は言語ファイルの _uiV.pageDots.label）。モックだけの aria-label"
+	},
 	"utility/earthquake.ts": {
 		"count": 74,
 		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"

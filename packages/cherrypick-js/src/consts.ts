@@ -241,6 +241,7 @@ export const rolePolicies = [
 	'hataSideStudioProfileLimit',
 	'canUseNoteCharm',
 	'canUseMascot',
+	'canUseHatabonfireUpperFloor',
 	'canAccessHataFeed',
 	'canUseHatadySync',
 	'hatadyBookLimit',

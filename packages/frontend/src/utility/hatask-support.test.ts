@@ -13,8 +13,11 @@ const snapshot = (value: SupportSnapshot['value'], extra: Partial<SupportSnapsho
 
 describe('Hatask support display projections', () => {
 	test('metadata covers every approved benefit without storing production limits', () => {
-		expect(SUPPORT_POLICIES.map(item => item.key)).toEqual(['driveCapacityMb', 'canMakePrivateChannel', 'hataSideStudioProfileLimit', 'favoriteFolderLimit', 'canCreateFavoriteSubfolders', 'avatarDecorationLimit', 'emojiRequestLimit', 'hatadyBookLimit', 'canUseHatadySync', 'canUseNoteCharm', 'canUseMascot', 'mascotMaxExpressions', 'mascotMaxPhrases', 'mascotMaxCharacters', 'rateLimitFactor']);
+		expect(SUPPORT_POLICIES.map(item => item.key)).toEqual(['driveCapacityMb', 'canMakePrivateChannel', 'hataSideStudioProfileLimit', 'favoriteFolderLimit', 'canCreateFavoriteSubfolders', 'avatarDecorationLimit', 'emojiRequestLimit', 'hatadyBookLimit', 'canUseHatadySync', 'canUseNoteCharm', 'canUseMascot', 'mascotMaxExpressions', 'mascotMaxPhrases', 'mascotMaxCharacters', 'canUseHatabonfireUpperFloor', 'rateLimitFactor']);
 		expect(SUPPORT_POLICIES.every(item => !('value' in item) && !('roleId' in item))).toBe(true);
+	});
+	test('2F 書斎の方針は絵の名前と真偽値で並ぶ', () => {
+		expect(SUPPORT_POLICIES.find(p => p.key === 'canUseHatabonfireUpperFloor')).toMatchObject({ icon: 'elevator', type: 'boolean' });
 	});
 	test('localizes only the canonical defaults and retains administrator copy', () => {
 		const policy = SUPPORT_POLICIES.find(item => item.key === 'favoriteFolderLimit');

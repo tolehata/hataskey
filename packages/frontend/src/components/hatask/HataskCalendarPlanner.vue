@@ -1594,6 +1594,16 @@ button:active:not(:disabled) {
 	.monthEventSource[data-source='public'] { color: var(--fg-2); }
 }
 
+/* 新しいデザイン（look）の狭い月の表：1 マスが約 45px しかないので、時刻と公開範囲の絵は隠し、絵文字と題だけを札の中に収める。
+   look の規則が上の狭いときの規則（絵文字・時刻・題を隠す）を見せ直しているため、ここで札の中身を切り直す。
+   選んだ日の予定には時刻・題・公開範囲が全部出るので、情報は失われない */
+@container (max-width: 720px) {
+	.root[data-hatask-theme='look'] .monthEvent { justify-content: flex-start; gap: 3px; padding-inline: 4px; overflow: hidden; }
+	.root[data-hatask-theme='look'] .monthEvent > img { flex: none; }
+	.root[data-hatask-theme='look'] .monthEventTime, .root[data-hatask-theme='look'] .monthEventSource { display: none; }
+	.root[data-hatask-theme='look'] .monthEventTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
 .sideColumn[data-look='true'] { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .captureSlot { min-width: 0; }
 

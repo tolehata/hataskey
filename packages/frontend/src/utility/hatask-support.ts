@@ -41,6 +41,8 @@ export const SUPPORT_POLICIES = [
 	{ key: 'mascotMaxExpressions', name: 'マスコットの最大表情数', icon: 'mood-smile', type: 'count', unit: '表情 / キャラクター', description: '1キャラクターあたりに登録できる、\n通常の表情の上限が増えます' },
 	{ key: 'mascotMaxPhrases', name: 'マスコットの最大文言数', icon: 'message-circle', type: 'count', unit: '件 / キャラクター', description: '1キャラクターあたりに登録できる、\n通常のセリフの上限が増えます。表情ごとの上限ではありません' },
 	{ key: 'mascotMaxCharacters', name: 'マスコットの最大キャラクター数', icon: 'users', type: 'count', unit: '体', description: '登録して切り替えられる、\nマスコットキャラクターの総数が増えます' },
+	// 2F 書斎の方針。文言は日本語を直書きせず言語ファイル（_hata._hatask._support._policies）から引く
+	{ key: 'canUseHatabonfireUpperFloor', get name() { return copy._policies.canUseHatabonfireUpperFloor.name; }, icon: 'elevator', type: 'boolean', get enabledLabel() { return copy._policies.canUseHatabonfireUpperFloor.enabledLabel; }, get disabledLabel() { return copy._policies.canUseHatabonfireUpperFloor.disabledLabel; }, get description() { return copy._policies.canUseHatabonfireUpperFloor.description; } },
 	{ key: 'rateLimitFactor', name: 'APIの利用制限', icon: 'gauge', type: 'rate', description: '一般APIの回数上限・最短間隔が緩和されます。機能ごとの専用制限は別に適用されます' },
 ] as const;
 

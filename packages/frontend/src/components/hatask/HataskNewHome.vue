@@ -40,7 +40,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				<div v-else-if="id === 'weekly'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
 					<!-- 旗鯖fork(2026-12-02): ハタキュテーマのスマホでは、見出しの右にハートを抱くハタキュ -->
 					<HataKyuArt name="heartHug" spot="sticker" size="54px" top="-6px" right="48px" :when="shellMobile"/>
-					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Weekly Feeling</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.review" :title="homeCopy.review" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">{{ HATASK_COMPACT_HEADINGS.feeling }}</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.review" :title="homeCopy.review" @click="actions.navigate('mood')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
 					<p v-if="!known.moods && !loading" :class="$style.state" role="alert">{{ homeCopy.couldNotLoad }}</p>
 					<!-- 段階⑥：今週まだ記録が無いときは「Nothing」 -->
 					<HataskHomeEmpty v-else-if="known.moods && !loading && !moodWeek.some(day => day.color)" label="Nothing felt yet"/>
@@ -62,7 +62,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 
 				<div v-else-if="id === 'meal'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
-					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Meal<span :class="$style.circ">{{ known.meals ? mealCount : '—' }}</span></h2><span :class="[$style.num, $style.muted]">/ 3</span><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.recordMeal" :title="homeCopy.recordMeal" :disabled="readOnly" @click="recordMealFromHome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">{{ HATASK_COMPACT_HEADINGS.meal }}<span :class="$style.circ">{{ known.meals ? mealCount : '—' }}</span></h2><span :class="[$style.num, $style.muted]">/ 3</span><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.recordMeal" :title="homeCopy.recordMeal" :disabled="readOnly" @click="recordMealFromHome"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 					<p v-if="!known.meals && !loading" :class="$style.state" role="alert">{{ homeCopy.couldNotLoad }}</p>
 					<HataskHomeEmpty v-else-if="mealEmpty" label="Nothing eaten yet"/>
 					<button v-for="meal in mealEmpty ? [] : mealRows" :key="meal.slot" type="button" :class="[$style.mealRow, $style.press]" :aria-pressed="meal.recorded" :disabled="readOnly || !known.meals" @click="actions.recordMeal(meal.slot)">
@@ -92,7 +92,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				<div v-else-if="id === 'next'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise]" :style="delay(index + columnIndex)">
 					<div :class="$style.mobileNext">
 						<div :class="$style.nextCopy">
-							<h2 :class="$style.title">Next Task</h2>
+							<h2 :class="$style.title">{{ HATASK_COMPACT_HEADINGS.calendar }}</h2>
 							<button v-if="next" type="button" :class="$style.nextEvent" @click="actions.openEvent(next.id)"><small>{{ next.time ? `${next.time} ・ ${next.until}` : next.until }}</small><span>{{ next.title }}</span></button>
 							<p v-else-if="!showEvents || !known.planner || loading" :class="$style.mincho">{{ showEvents ? loading ? homeCopy.dayWideOpen : homeCopy.couldNotLoad : homeCopy.eventsHiddenSettings }}</p>
 						</div>
@@ -103,7 +103,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 
 				<div v-else-if="id === 'stats'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.stats]" :style="delay(index + columnIndex)">
-					<h2 :class="$style.title">This Week</h2>
+					<h2 :class="$style.title">{{ HATASK_COMPACT_HEADINGS.stats }}</h2>
 					<div :class="$style.statGrid">
 						<button v-for="stat in stats" :key="stat.id" type="button" :class="[$style.stat, $style.press]" @click="actions.navigate(STAT_TABS[stat.id])"><span :class="$style.statValue">{{ stat.value }}</span><span :class="$style.statUnit">{{ stat.unit }}</span><span :class="$style.statLabel">{{ stat.label }}</span></button>
 					</div>
@@ -112,7 +112,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				<template v-else-if="id === 'plan'">
 					<!-- 旗鯖fork(2026-11-26 利用者の指摘): 予定が無いときは「今日はまっさら。」を見出しの右に1行で出す（下の段に置かない） -->
 					<div v-if="showEvents" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.list]" :style="delay(index + columnIndex)" :data-plan-empty="planEmptyInline || undefined">
-						<div :class="$style.head"><h2 :class="[$style.title, !planEmptyInline && $style.fill]">Today's Plan<span :class="$style.circ">{{ known.planner ? plan.count : '—' }}</span></h2><p v-if="planEmptyInline" :class="[$style.mincho, $style.headEmpty]" data-plan-empty-text>{{ homeCopy.dayWideOpen }}</p><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.addEventShort" :title="homeCopy.addEventShort" :disabled="readOnly" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+						<div :class="$style.head"><h2 :class="[$style.title, !planEmptyInline && $style.fill]">{{ HATASK_COMPACT_HEADINGS.plan }}<span :class="$style.circ">{{ known.planner ? plan.count : '—' }}</span></h2><p v-if="planEmptyInline" :class="[$style.mincho, $style.headEmpty]" data-plan-empty-text>{{ homeCopy.dayWideOpen }}</p><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.addEventShort" :title="homeCopy.addEventShort" :disabled="readOnly" @click="actions.createEvent()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 						<p v-if="!known.planner && !loading" :class="$style.state" role="alert">{{ homeCopy.couldNotLoad }}</p>
 						<button v-for="event in plan.allDay" :key="event.id" type="button" :class="[$style.planRow, $style.press]" @click="actions.openEvent(event.id)"><span :class="$style.planDot" aria-hidden="true"></span><span :class="$style.num">ALL DAY</span><b>{{ event.title }}</b></button>
 						<button v-for="item in plan.items" :key="item.id" type="button" :class="[$style.planRow, $style.press]" :data-state="item.state" @click="actions.openEvent(item.id)"><span :class="$style.planDot" aria-hidden="true"></span><span :class="$style.num">{{ item.time }}</span><b>{{ item.title }}</b></button>
@@ -126,7 +126,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 							<span role="timer" aria-live="off">{{ timerText }}</span>
 						</div>
 						<div :class="$style.focusBody">
-							<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Focus</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.changeFocusBreakLengths" :title="homeCopy.changeLengths" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
+							<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">{{ HATASK_COMPACT_HEADINGS.focus }}</h2><button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.changeFocusBreakLengths" :title="homeCopy.changeLengths" :aria-expanded="focusSettingsOpen" @click="focusSettingsOpen = !focusSettingsOpen"><i class="ti ti-settings" aria-hidden="true"></i></button></div>
 							<div v-if="focusSettingsOpen" :class="$style.focusSettings">
 								<template v-for="row in TIMER_LENGTHS" :key="row.mode">
 									<span :class="$style.focusLengthLabel" aria-hidden="true">{{ row.label }}</span>
@@ -153,7 +153,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 
 				<div v-else-if="id === 'todo'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.todoCard]" :style="delay(index + columnIndex)">
 					<div :class="$style.head">
-						<h2 :class="[$style.title, $style.fill]">Hatask ToDo<span :class="$style.circ">{{ known.planner ? openCount : '—' }}</span></h2>
+						<h2 :class="[$style.title, $style.fill]">{{ HATASK_COMPACT_HEADINGS.todo }}<span :class="$style.circ">{{ known.planner ? openCount : '—' }}</span></h2>
 						<button type="button" :class="[$style.all, $style.press]" @click="actions.navigate('todo')">ALL</button>
 						<button type="button" :class="[$style.iconButton, $style.edge, $style.press]" :aria-label="homeCopy.addTodo" :title="homeCopy.addTodo" :disabled="readOnly" @click="host?.home?.create('hatask', 'todo')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 					</div>
@@ -174,7 +174,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				<div v-else-if="id === 'pair'" :class="$style.pair" :data-single="!shown('flowers') || !shown('reading') || undefined">
 					<div v-if="shown('flowers')" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.mini, $style.center]" :style="delay(index + columnIndex)">
 						<HataKyuArt name="wateringFlower" spot="sticker" size="58px" top="-10px" right="6px"/>
-						<h2 :class="[$style.title, $style.small, $style.start]">Flowers</h2>
+						<h2 :class="[$style.title, $style.small, $style.start]">{{ HATASK_COMPACT_HEADINGS.flowers }}</h2>
 						<template v-if="flower">
 							<button type="button" :class="[$style.flowerRing, $style.flowerRingLarge]" :style="{ '--progress': `${flower.progress}%` }" :aria-label="`${flower.name} ${flower.progress}%`" @click="actions.navigate('garden')"><span><HataskFlowerImage :flower="flower"/></span></button>
 							<p :class="$style.flowerName">{{ flower.name }} <span :class="[$style.num, $style.muted]">{{ flower.progress }}%</span></p>
@@ -202,7 +202,7 @@ HataFeed・ログイン日数・Hatady・通知・タイムラインを足して
 				</div>
 
 				<div v-else-if="id === 'tools'" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.rise, $style.apps]" :style="delay(index + columnIndex)">
-					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Hataskey App<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf('hataskey')">ALL</button></div>
+					<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">{{ HATASK_COMPACT_HEADINGS.frequent }}<span :class="$style.circ">{{ toolApps.length }}</span></h2><button type="button" :class="[$style.all, $style.press]" @click="openAllAppsOf('hataskey')">ALL</button></div>
 					<div :class="$style.appGrid">
 						<button v-for="app in shownTools" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="actions.openApp(app.id)">
 							<span :class="$style.tileIcon"><HataFeatureIcon :feature="app.feature" :size="48" mode="theme"/><span v-if="app.count" :class="$style.badge">{{ app.count }}</span></span>
@@ -658,7 +658,7 @@ import { HATASK_HOME_RSS_MIN_ITEMS, hataskRssLimitCss, useHataskHomeFit } from '
 import HataskHomeCardBar from '@/components/hatask/HataskHomeCardBar.vue';
 import type { HataskHomeCardMove } from '@/components/hatask/HataskHomeCardBar.vue';
 import HataskHomeSlot from '@/components/hatask/HataskHomeSlot.vue';
-import { HATASK_HOME_COLUMN_COUNT, HATASK_HOME_DEFAULT_COLUMNS, HATASK_HOME_SLOTS, defaultHataskHomeLayout, hataskCompactCards, hataskHomePlacement, isDefaultHataskHomePlacement, isHataskHomeCardShown, nudgeHataskHomeCard, placeHataskHomeCard, planHataskHomeOverflow, resetHataskHomePlacement } from '@/utility/hatask-home-layout.js';
+import { HATASK_COMPACT_HEADINGS, HATASK_HOME_COLUMN_COUNT, HATASK_HOME_DEFAULT_COLUMNS, HATASK_HOME_SLOTS, defaultHataskHomeLayout, hataskCompactCards, hataskHomePlacement, isDefaultHataskHomePlacement, isHataskHomeCardShown, nudgeHataskHomeCard, placeHataskHomeCard, planHataskHomeOverflow, resetHataskHomePlacement } from '@/utility/hatask-home-layout.js';
 import type { HataskCompactCard, HataskHomeCardId, HataskHomeColumnId, HataskHomeLayout, HataskHomePlacement, HataskHomeSlotId } from '@/utility/hatask-home-layout.js';
 import type { PostFormProps } from '@/types/post-form.js';
 import { HK3_THEME_CONTEXT } from '@/components/hataskey3/hk3-theme.js';
@@ -949,10 +949,11 @@ function cardNeed(card: Element | null | undefined): number {
 	const style = window.getComputedStyle(card);
 	if (style.display === 'none') return 0;
 	if (Number.parseFloat(style.flexGrow) > 0) return Number.parseFloat(style.minHeight) || 0;
-	let height = Math.max(card.getBoundingClientRect().height, card.scrollHeight);
+	// レイアウトの値で測る（getBoundingClientRect は UI V の板の CSS3D の傾き・縮尺で、画面の上の大きさになる）
+	let height = Math.max(card.offsetHeight, card.scrollHeight);
 	const items = [...card.querySelectorAll<HTMLElement>(RSS_ITEMS)];
 	const visible = items.filter(item => item.getClientRects().length > 0);
-	if (visible.length > 0) height -= Math.max(0, visible.length - Math.min(HATASK_HOME_RSS_MIN_ITEMS, items.length)) * visible[0].getBoundingClientRect().height;
+	if (visible.length > 0) height -= Math.max(0, visible.length - Math.min(HATASK_HOME_RSS_MIN_ITEMS, items.length)) * visible[0].offsetHeight;
 	return Math.max(0, height);
 }
 

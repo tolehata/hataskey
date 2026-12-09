@@ -37,7 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:includeHatadySubtypes="includeHatadySubtypes"
 			:excludeBots="excludeBots"
 			:pullToRefresh="!useCapsulePull"
-			:active="true"
+			:active="props.active"
 		/>
 		<MkNotesTimeline v-else-if="tab === 'mentions'" key="mentions" :paginator="mentionsPaginator" :notification="notification" :pullToRefresh="!useCapsulePull"/>
 		<MkNotesTimeline v-else-if="tab === 'directNotes'" key="directNotes" :paginator="directNotesPaginator" :notification="true" :pullToRefresh="!useCapsulePull"/>
@@ -113,11 +113,20 @@ const showBots = computed({
 	set: value => setHataNotificationView({ excludeBots: !value }),
 });
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	disableRefreshButton?: boolean;
 	notification?: boolean;
 	initialTab?: string;
-}>();
+	/**
+	 * 旗鯖fork(Hataskey UI V): いま見えている画面か。見えていない間は、通知の一覧が既読にしない。
+	 * UI V のガラスの板は、前もって描いた板・となりで透明な板でも画面の枠に重なるので、止まっている板だけ true を渡す。
+	 * 省くとこれまでどおり見えている扱い（Vue は省いた真偽値の props を false にするので、既定値を置く）
+	 */
+	active?: boolean;
+}>(), {
+	initialTab: undefined,
+	active: true,
+});
 
 const pullContext = inject(notificationNavbarPullKey, null);
 const useCapsulePull = computed(() => pullContext?.mobile.value === true && !props.notification);

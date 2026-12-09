@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 import {
-	fallbackHataLook, HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookVars, hataTodayWindowMask,
+	fallbackHataLook, HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookVars, hataLookView, hataTodayWindowMask,
 	isHataLookTheme, isLightHataLook, loadHataLookMigrating, normalizeHataLookChoice, useHataLook,
 } from './hata-look.js';
 
@@ -157,6 +157,64 @@ describe('saved choice', () => {
 		await expect(look.save('noel')).rejects.toThrow('network');
 		expect(look.theme()).toBe('yuki');
 		expect(look.saving.value).toBe(false);
+	});
+});
+
+// 旗鯖fork(2026-12-08): 外から差し込まれた見た目（Hataskey UI V の臨時のページが、暗いガラスに合わせて渡す）。
+// 差し込みがあれば描くテーマと「選び済み」はそれ、無ければ useHataLook の値をそのまま使う。
+describe('hataLookView', () => {
+	async function lookWith(saved: unknown) {
+		if (saved === undefined) api.mockRejectedValueOnce({ code: 'NO_SUCH_KEY' });
+		else api.mockResolvedValueOnce(saved);
+		const look = useHataLook({ prefersDark: () => false });
+		await look.load();
+		return look;
+	}
+
+	test('without a handed-in look, the saved theme and choice are used as they are', async () => {
+		const chose = hataLookView(await lookWith({ theme: 'sakura', chosenAt: '' }), null);
+		expect(chose.own).toBe(true);
+		expect(chose.theme()).toBe('sakura');
+		expect(chose.chosen()).toBe(true);
+		expect(chose.needsChoice()).toBe(false);
+		const fresh = hataLookView(await lookWith(undefined), null);
+		expect(fresh.theme()).toBe('day');
+		expect(fresh.chosen()).toBe(false);
+		expect(fresh.needsChoice()).toBe(true);
+	});
+
+	test('a look that has not loaded yet neither counts as chosen nor asks', () => {
+		const view = hataLookView(useHataLook({ prefersDark: () => true }), null);
+		expect(view.theme()).toBe('night');
+		expect(view.chosen()).toBe(false);
+		expect(view.needsChoice()).toBe(false);
+	});
+
+	test('a handed-in chosen look replaces the theme and never asks for the first choice', async () => {
+		for (const saved of [{ theme: 'sakura', chosenAt: '' }, undefined]) {
+			const view = hataLookView(await lookWith(saved), { theme: 'night', chosen: true });
+			expect(view.own).toBe(false);
+			expect(view.theme()).toBe('night');
+			expect(view.chosen()).toBe(true);
+			expect(view.needsChoice()).toBe(false);
+		}
+	});
+
+	test('a handed-in look that is not marked chosen only replaces the theme', async () => {
+		const view = hataLookView(await lookWith(undefined), { theme: 'night', chosen: false });
+		expect(view.theme()).toBe('night');
+		expect(view.chosen()).toBe(false);
+		expect(view.needsChoice()).toBe(true);
+	});
+
+	test('follows the saved look as it changes', async () => {
+		const look = await lookWith(undefined);
+		const view = hataLookView(look, null);
+		api.mockResolvedValueOnce(undefined);
+		await look.save('koke');
+		expect(view.theme()).toBe('koke');
+		expect(view.chosen()).toBe(true);
+		expect(view.needsChoice()).toBe(false);
 	});
 });
 

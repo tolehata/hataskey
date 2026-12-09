@@ -203,13 +203,13 @@
 				<span aria-hidden="true"></span>
 			</div>
 			<!-- 段階②: スマホの Today も Hatask の小窓。HatagoesNewHome は Timeline のタブ（タイムラインと投稿シート）だけを受け持つ -->
-			<div v-show="(location.view === 'home' || location.view === 'search') && narrowShell && homeTab === 'timeline'" ref="homeScrollEl" data-hatagoes-home-scroll :class="[$style.common, $style.homeScroll]"><HatagoesNewHome ref="newHomeRef" v-model:tab="homeTab" :composeTarget="narrowShell ? mobileComposeSlot : null" :theme="look.theme()" :externalCase="narrowShell" :layout="narrowShell ? 'mobile' : 'desktop'" :launcherApps="launcherApps" :revision="revision" :userName="$i ? $i.name || $i.username : null" :active="shellActive && narrowShell && homeTab === 'timeline' && (location.view === 'home' || location.view === 'search')" :busyTodoIds="busyTodoIds" :busyActions="busyActions" @navigate="navigate" @create="create" @toggleTodo="toggleTodo" @recordMood="recordMood" @water="water" @recordMeal="recordMeal" @openApp="openHomeLauncherScreen" @allApps="openAllDirectory" @notifications="openNotifications"/></div>
-			<div v-show="location.view === 'notifications'" :class="[$style.common, noticeHyTheme ? ['hatady-scope', $style.noticeHy] : undefined]" :data-hatady-theme="noticeHyTheme ?? undefined"><HataNotifications :theme="noticeHyTheme ? null : look.theme()" :layout="narrowShell ? 'mobile' : 'desktop'" :active="shellActive && location.view === 'notifications'" :pollingActive="shellActive" :revision="revision" :openTab="noticeOpenTab" @count="unread = $event" @navigate="navigate"/></div>
+			<div v-show="(location.view === 'home' || location.view === 'search') && narrowShell && homeTab === 'timeline'" ref="homeScrollEl" data-hatagoes-home-scroll :class="[$style.common, $style.homeScroll]"><HatagoesNewHome ref="newHomeRef" v-model:tab="homeTab" :composeTarget="narrowShell ? mobileComposeSlot : null" :theme="lookView.theme()" :externalCase="narrowShell" :layout="narrowShell ? 'mobile' : 'desktop'" :launcherApps="launcherApps" :revision="revision" :userName="$i ? $i.name || $i.username : null" :active="shellActive && narrowShell && homeTab === 'timeline' && (location.view === 'home' || location.view === 'search')" :busyTodoIds="busyTodoIds" :busyActions="busyActions" @navigate="navigate" @create="create" @toggleTodo="toggleTodo" @recordMood="recordMood" @water="water" @recordMeal="recordMeal" @openApp="openHomeLauncherScreen" @allApps="openAllDirectory" @notifications="openNotifications"/></div>
+			<div v-show="location.view === 'notifications'" :class="[$style.common, noticeHyTheme ? ['hatady-scope', $style.noticeHy] : undefined]" :data-hatady-theme="noticeHyTheme ?? undefined"><HataNotifications :theme="noticeHyTheme ? null : lookView.theme()" :layout="narrowShell ? 'mobile' : 'desktop'" :active="shellActive && location.view === 'notifications'" :pollingActive="shellActive" :revision="revision" :openTab="noticeOpenTab" @count="unread = $event" @navigate="navigate"/></div>
 			<div v-show="location.view === 'apps'" :class="$style.common"><HatagoesAppsView v-model:kind="appsKind" :motion="lookMotion" :slides="!narrowShell && shellActive && location.view === 'apps' ? appsSlides : []" :hataskApps="hataskAppScreens" :hataskeyApps="hataskeyAppScreens" :layout="narrowShell ? 'mobile' : 'desktop'" :externalCase="narrowShell" @open="openHomeLauncherScreen"/></div>
 			<div v-if="visited.settings" v-show="location.view === 'settings'" :class="$style.common">
-				<HatagoesSettings :monochrome="brandOnDark" :pins="visiblePins" :appPins="visibleAppPins" :availableApps="apps.map(app => app.id)" :look="look.theme()" :homeLayout="prefs.homeLayout.value" :canEditHomeInPlace="!narrowShell" :lookReady="look.ready.value" :lookSaving="look.saving.value" :ready="prefs.ready.value" :saving="prefs.saving.value" :error="prefs.error.value" :screens="screens" :hataskReveal="hataskSettingsReveal" @retry="prefs.load" @saveLook="saveLook" @appSettings="openAppSettings" @editAppPins="editAppPins" @navigate="navigate" @hataskChanged="applyHataskSettings" @hataskTutorial="reopenHataskTutorial" @saveHomeLayout="saveHomeLayout" @editHomeLayout="startHomeEdit"/>
+				<HatagoesSettings :monochrome="brandOnDark" :pins="visiblePins" :appPins="visibleAppPins" :availableApps="apps.map(app => app.id)" :look="lookView.theme()" :homeLayout="prefs.homeLayout.value" :canEditHomeInPlace="!narrowShell" :lookReady="look.ready.value" :lookSaving="look.saving.value" :ready="prefs.ready.value" :saving="prefs.saving.value" :error="prefs.error.value" :screens="screens" :hataskReveal="hataskSettingsReveal" @retry="prefs.load" @saveLook="saveLook" @appSettings="openAppSettings" @editAppPins="editAppPins" @navigate="navigate" @hataskChanged="applyHataskSettings" @hataskTutorial="reopenHataskTutorial" @saveHomeLayout="saveHomeLayout" @editHomeLayout="startHomeEdit"/>
 			</div>
-			<HatagoesPane v-for="slot in slots" v-show="paneShown(slot)" :key="slot.key" :class="$style.appPane" :data-home-pane="homePane && slot.key === 'hatask' || undefined" :monochrome="brandOnDark" :app="slot.app" :path="slot.path" :appearance="appearances[slot.app]" :launcherApps="launcherApps" :wide="!narrowShell" :hatadyHeaderDate="narrowShell ? hatadyMobileDate : hatadyHeaderDate" :hatadyHeaderActions="hatadyHeaderActions" :hatadyHeaderOverview="narrowShell ? hatadyMobileOverview : hatadyHeaderActions" :newLook="look.theme()" :lookChosen="look.ready.value && look.choice.value !== null" :windowed="inWindow" :homeLayout="prefs.homeLayout.value" :saveHomeLayout="saveHomeLayout" :homeEditing="homeEditing" :darkSync="darkSync" :feedHeader="feedHeaderHost" :feedCase="feedCaseHost" :feedOverlay="feedOverlay" :hatadyLookActions="hatadyLookActions" :hatadyLookRow2="hatadyLookRow2" :hatadyLookPop="hatadyLookPop" :active="shellActive && paneShown(slot)" @endHomeEdit="homeEditing = false" @navigate="(path, replace) => navigateFromPane(slot, path, replace)" @shellNavigate="navigate" @create="create" @closeCreate="closeCreate" @notifications="openNotifications" @settings="openAppSettings" @register="registerBridge" @unregister="unregisterBridge" @appearance="appearances[slot.app] = $event" @mode="appModes[slot.app] = $event" @changed="changed" @exit="exit" @leave="leaveShellTo($event)" @openLauncherScreen="openHomeLauncherScreen" @openAllApps="openDirectory"/>
+			<HatagoesPane v-for="slot in slots" v-show="paneShown(slot)" :key="slot.key" :class="$style.appPane" :data-home-pane="homePane && slot.key === 'hatask' || undefined" :monochrome="brandOnDark" :app="slot.app" :path="slot.path" :appearance="appearances[slot.app]" :launcherApps="launcherApps" :wide="!narrowShell" :hatadyHeaderDate="narrowShell ? hatadyMobileDate : hatadyHeaderDate" :hatadyHeaderActions="hatadyHeaderActions" :hatadyHeaderOverview="narrowShell ? hatadyMobileOverview : hatadyHeaderActions" :newLook="lookView.theme()" :lookChosen="lookView.chosen()" :windowed="inWindow" :homeLayout="prefs.homeLayout.value" :saveHomeLayout="saveHomeLayout" :homeEditing="homeEditing" :darkSync="darkSync" :feedHeader="feedHeaderHost" :feedCase="feedCaseHost" :feedOverlay="feedOverlay" :hatadyLookActions="hatadyLookActions" :hatadyLookRow2="hatadyLookRow2" :hatadyLookPop="hatadyLookPop" :active="shellActive && paneShown(slot)" @endHomeEdit="homeEditing = false" @navigate="(path, replace) => navigateFromPane(slot, path, replace)" @shellNavigate="navigate" @create="create" @closeCreate="closeCreate" @notifications="openNotifications" @settings="openAppSettings" @register="registerBridge" @unregister="unregisterBridge" @appearance="appearances[slot.app] = $event" @mode="appModes[slot.app] = $event" @changed="changed" @exit="exit" @leave="leaveShellTo($event)" @openLauncherScreen="openHomeLauncherScreen" @openAllApps="openDirectory"/>
 		</div>
 	</div>
 	<!-- 旗鯖fork(2026-11-19 利用者の指摘): スマホの Timeline の＋で開く投稿欄は、＋メニューと同じく下のナビの真上に出してナビとつなげる（前は下のナビの下に隠れていた）。中身は HatagoesNewHome が Teleport で入れる。＋メニュー（HatagoesCreateHost）と同時には開かない -->
@@ -359,7 +359,7 @@ import HatagoesAppsView from '@/components/hatagoes/HatagoesAppsView.vue';
 import HatagoesAppsCarousel from '@/components/hatagoes/HatagoesAppsCarousel.vue';
 import { loadHataAppsExtras } from '@/utility/hata-apps-carousel.js';
 import type { HataAppsExtras } from '@/utility/hata-apps-carousel.js';
-import { hataLookVars, isLightHataLook, loadHataLookMigrating, useHataLook } from '@/utility/hata-look.js';
+import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, loadHataLookMigrating, useHataLook } from '@/utility/hata-look.js';
 import { HATA_SHELL_EXIT_MS, HATA_SHELL_WELCOME_MS, hataShellAppsRank, hataShellMode, hataShellWelcome } from '@/utility/hata-shell.js';
 import { welcomeBackState } from '@/utility/welcome-back-display.js';
 import type { HataShellAppsKind, HataShellCaseMode } from '@/utility/hata-shell.js';
@@ -411,11 +411,15 @@ const mobileComposeOpen = computed(() => narrowShell.value && newHomeRef.value?.
 // 旗鯖fork(2026-11-20 利用者の指示): 投稿欄の公開範囲の枠色を、つながった下のナビの縁（左右と下）にも続けて描く
 const mobileComposeRing = computed(() => mobileComposeOpen.value ? newHomeRef.value?.composeRing() ?? null : null);
 const look = useHataLook();
+// 旗鯖fork(2026-12-08): 外から見た目が差し込まれたら（Hataskey UI V の臨時のページ。hataLookOverrideKey）、描くテーマと「選び済み」はそれにする。
+// 描く所（新ホーム・通知・設定・ペイン・地の色・ハタキュの印・ダーク連動）は look.theme() の代わりに lookView.theme() を読む。差し込みが無ければ今までどおり look
+const lookView = hataLookView(look, inject(hataLookOverrideKey, null));
 // 旗鯖fork: 最初のテーマ選択。look が無い人にだけ出す。読み込みに失敗したとき（ready にならない）は出さず、仮のテーマのまま。
+// 旗鯖fork(2026-12-08): 差し込みで選び済みのときも出さない（lookView.needsChoice。差し込みが無ければ look.ready && choice === null のまま）
 const lookMigrating = ref<boolean | null>(null);
 const lookError = ref<string | null>(null);
-const lookWelcome = computed(() => shellActive.value && look.ready.value && look.choice.value === null && lookMigrating.value !== null);
-watch(() => look.ready.value && look.choice.value === null, async needed => {
+const lookWelcome = computed(() => shellActive.value && lookView.needsChoice() && lookMigrating.value !== null);
+watch(() => lookView.needsChoice(), async needed => {
 	if (!needed || lookMigrating.value !== null) return;
 	// 見分けられないときは、いまの利用者の大半にあたる「前のバージョンから」の文言にする。
 	try { lookMigrating.value = await loadHataLookMigrating(); } catch { lookMigrating.value = true; }
@@ -1362,7 +1366,7 @@ const hataskSettingsReveal = ref<{ section?: string; nonce: number } | null>(nul
 
 // 旗鯖fork: 段階⑥。統合ホームの配置。保存はここ（HataGoes の registry の homeV4）で受け持ち、ホームと設定の画面は値を受け取るだけ。
 const homeEditing = ref(false);
-const darkSync = computed(() => hataskHomeDarkSync(prefs.homeLayout.value, look.theme()));
+const darkSync = computed(() => hataskHomeDarkSync(prefs.homeLayout.value, lookView.theme()));
 
 async function saveHomeLayout(layout: HataskHomeLayout): Promise<void> {
 	try { await prefs.save('homeV4', layout); } catch (error) { message.value = shellCopy.couldNotSaveHome; throw error; }
@@ -1567,24 +1571,25 @@ const noticeThemed = computed(() => location.value.view === 'notifications' && n
 const HY_AS_LOOK_VARS: Record<string, string> = { '--hl-bg': 'var(--hy-bg)', '--hl-panel': 'var(--hy-surface)', '--hl-panel2': 'var(--hy-soft)', '--hl-line': 'var(--hy-border)', '--hl-line2': 'var(--hy-border)', '--hl-text': 'var(--hy-ink)', '--hl-sub': 'var(--hy-ink)', '--hl-muted': 'var(--hy-muted)', '--hl-accent': 'var(--hy-accent)', '--hl-on-accent': 'var(--hy-on-accent)', '--hl-accent-soft': 'color-mix(in srgb, var(--hy-accent) 16%, transparent)', '--hl-accent-fill': 'var(--hy-accent)', '--hl-bg-image': 'none' };
 const activeTheme = computed(() => noticeThemed.value ? noticeHyTheme.value ?? undefined : appearanceApp.value === 'hatady' && !lookShell.value ? hataDarkSyncedTheme(hatadyTheme.value, darkSync.value) : activeAppearance.value?.theme);
 // Hatady・HataFeed の見出しは、そのアプリのテーマ（ダーク連動の差し替えを含む）が暗いときに白抜き
-const brandOnDark = computed(() => !noticeThemed.value && lookShell.value ? !isLightHataLook(look.theme()) : activeTheme.value === 'dark' || activeTheme.value === 'espresso' || (activeTheme.value === 'hataskey' && store.r.darkMode.value));
+const brandOnDark = computed(() => !noticeThemed.value && lookShell.value ? !isLightHataLook(lookView.theme()) : activeTheme.value === 'dark' || activeTheme.value === 'espresso' || (activeTheme.value === 'hataskey' && store.r.darkMode.value));
 const themeClasses = computed(() => !lookShell.value || noticeThemed.value ? 'hatady-scope' : '');
 // 旗鯖fork(2026-12-02): ハタキュテーマ（らくがき・よふかし）のとき、根に data-kyu を付け、中の画面へ「絵を出してよい」を配る。
 // Hatady・HataFeed の色で開いた通知の画面と、旧い2段の見出しのときは付けない（そこはハタキュテーマの色ではないため）
-const kyuLook = provideHataKyuLook(() => lookShell.value && !noticeThemed.value ? look.theme() : null, {
+const kyuLook = provideHataKyuLook(() => lookShell.value && !noticeThemed.value ? lookView.theme() : null, {
 	art: () => useHatakyuBranding(),
 	motion: () => prefer.r.animation.value,
 });
 // Hatask を開いたとき（ホーム・Hatask の画面）に、ハタキュテーマが使えるようになったことを1回だけ知らせる。
 // 最初のテーマ選択（HataLookWelcome）が出ている人・テーマを読めなかった人には出さない
-const kyuNoticeReady = computed(() => shellActive.value && welcomeShell.value && look.ready.value && look.choice.value !== null && !lookWelcome.value);
+// 旗鯖fork(2026-12-08): 外から見た目が差し込まれているとき（Hataskey UI V の臨時のページ）も出さない（そこでは利用者のテーマを描かない）
+const kyuNoticeReady = computed(() => shellActive.value && welcomeShell.value && lookView.own && look.ready.value && look.choice.value !== null && !lookWelcome.value);
 watch(kyuNoticeReady, ready => {
 	if (!ready) return;
 	void maybeShowHatakyuLookNotice({ stillOpen: () => kyuNoticeReady.value, current: () => look.theme(), apply: theme => look.save(theme) });
 }, { immediate: true });
 const shellStyle = computed(() => {
 	if (noticeThemed.value) return HY_AS_LOOK_VARS;
-	if (lookShell.value) return hataLookVars(look.theme());
+	if (lookShell.value) return hataLookVars(lookView.theme());
 	const vars = activeAppearance.value?.cssVars;
 	if (!vars || appearanceApp.value !== 'hatask') return vars;
 	// Hatask reports computed variables from its pane. Its background may reflect

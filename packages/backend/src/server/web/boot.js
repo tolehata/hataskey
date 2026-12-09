@@ -85,6 +85,26 @@
 		}
 	}
 
+	//#region 旗鯖fork(UI V): Hataskey UI V の読み込み画面
+	/**
+	 * 開く UI が Hataskey UI V か。フロントが UI を決めるのと同じ順で見る（boot/main-boot.ts）：
+	 * 住所の ?ui= があればそれ、なければ ?zen なら zen、ログインしていなければ visitor、ほかは端末の保存の ui。
+	 * ログインしているかは、フロントの $i（i.ts）と同じく端末の保存の account があるか。
+	 */
+	function opensHataskeyUiV(search, savedUi, signedIn) {
+		const params = new URLSearchParams(search);
+		if (params.has('ui')) return params.get('ui') === 'virtual';
+		if (params.has('zen') || !signedIn) return false;
+		return savedUi === 'virtual';
+	}
+
+	// UI V を開くときだけ、読み込み画面（#splash）を UI V の暗い地にしてアイコンを出さない（style.css の html[data-boot-ui='virtual']）。
+	// head の中で付けるので、body の #splash は初めからその見た目で描かれる
+	if (opensHataskeyUiV(window.location.search, localStorage.getItem('ui'), !!localStorage.getItem('account'))) {
+		document.documentElement.dataset.bootUi = 'virtual';
+	}
+	//#endregion
+
 	//#region Theme
 	if (!isSafeMode) {
 		const theme = localStorage.getItem('theme');

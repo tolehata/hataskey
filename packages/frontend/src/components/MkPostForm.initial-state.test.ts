@@ -30,7 +30,7 @@ function initialize(props: PostFormProps) {
 	values.text.value = props.initialText;
 	values.files.value = props.initialFiles;
 	const draft = { data: { text: 'unrelated saved text', files: [{ id: 'saved' }], poll: { choices: ['saved a', 'saved b'] }, event: { title: 'saved event' }, reactionAcceptance: 'likeOnly' } };
-	const context = { props, ref, deepClone, parseAutoRenoteOptions, store: { s: { reactionAcceptance: 'likeOnly' } }, ...values, draftKey: ref('note'), miLocalStorage: { getItem: () => JSON.stringify({ note: draft }) }, normalizeDeliveryTargets: () => [], output: undefined };
+	const context = { props, ref, deepClone, parseAutoRenoteOptions, store: { s: { reactionAcceptance: 'likeOnly' } }, ...values, draftKey: ref('note'), draftStamp: null, miLocalStorage: { getItem: () => JSON.stringify({ note: draft }) }, normalizeDeliveryTargets: () => [], output: undefined };
 	expect(initials).not.toBe('');
 	expect(restore).not.toBe('');
 	const compiled = ts.transpileModule(initials + '\n' + restore + '\noutput = { poll, event, reactionAcceptance, text, files };', { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText;

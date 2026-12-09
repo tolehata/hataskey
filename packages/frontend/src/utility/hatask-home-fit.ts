@@ -7,11 +7,42 @@
 // ・3列表示（段組み）のとき、段ごとの下の端がガタガタになる → カード1枚ずつ段に流し（CSS）、残った差を短い段のいちばん下のカードで埋める
 // ・画面に収める表示（5列）のとき、RSS の記事が多いと列がスクロールする → スクロールが要らない件数まで下から隠す
 // どちらも CSS だけでは「段の最後のカード」「収まる件数」が決められないので、実際の高さを測って決める。
+// 測るのは offsetLeft・offsetTop・offsetHeight（レイアウトの値）。UI V の板のように CSS3D で傾けた・縮尺の違う入れ物の中でも、
+// getBoundingClientRect（画面の上の座標）と違って、足す高さがレイアウトの px のままになる。
 
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 
 export type HataskFlatColumnBox = { left: number; top: number; bottom: number };
+
+/**
+ * 箱の位置と下の端を、レイアウトの値（offsetLeft・offsetTop・offsetHeight）で、root からの相対で返す。
+ * getBoundingClientRect は transform（UI V の板の CSS3D）で画面の上の座標になり、offsetHeight などレイアウトの px と混ざるので使わない。
+ * offsetParent をたどって足し合わせるので、箱と root の offsetParent が違っても同じ基準で比べられる
+ */
+export function hataskLayoutBox(item: HTMLElement, root: HTMLElement): HataskFlatColumnBox {
+	const origin = (el: HTMLElement) => {
+		let left = 0;
+		let top = 0;
+		for (let cur: HTMLElement | null = el; cur;) {
+			left += cur.offsetLeft;
+			top += cur.offsetTop;
+			const parent: Element | null = cur.offsetParent;
+			if (parent instanceof HTMLElement) {
+				left += parent.clientLeft;
+				top += parent.clientTop;
+				cur = parent;
+			} else {
+				cur = null;
+			}
+		}
+		return { left, top };
+	};
+	const a = origin(item);
+	const b = origin(root);
+	const top = a.top - b.top;
+	return { left: a.left - b.left, top, bottom: top + item.offsetHeight };
+}
 
 /** RSS は少なくともこの件数は残す（列がほかのカードで埋まっていても、空の RSS にはしない） */
 export const HATASK_HOME_RSS_MIN_ITEMS = 3;
@@ -81,7 +112,7 @@ export function useHataskHomeFit(main: Readonly<Ref<HTMLElement | null>>, option
 		return [...parent.children].flatMap(child => {
 			if (!(child instanceof HTMLElement)) return [];
 			if (window.getComputedStyle(child).display === 'contents') return cards(child, all);
-			return all || child.getBoundingClientRect().height > 0 ? [child] : [];
+			return all || child.offsetHeight > 0 ? [child] : [];
 		});
 	}
 
@@ -95,7 +126,7 @@ export function useHataskHomeFit(main: Readonly<Ref<HTMLElement | null>>, option
 		stretched.clear();
 		if (!options.flat.value || !multiColumn(el)) return;
 		const items = boxes(el);
-		const extra = planHataskFlatColumns(items.map(item => { const rect = item.getBoundingClientRect(); return { left: rect.left, top: rect.top, bottom: rect.bottom }; }));
+		const extra = planHataskFlatColumns(items.map(item => hataskLayoutBox(item, el)));
 		items.forEach((item, index) => {
 			// まとまりごとなら、その最後のカードを伸ばす
 			const card = item.tagName === 'SECTION' ? item.lastElementChild : item;
@@ -113,7 +144,7 @@ export function useHataskHomeFit(main: Readonly<Ref<HTMLElement | null>>, option
 		// 隠す前の高さで測る（隠したまま測ると、はみ出しが 0 になって元に戻ってしまう）。目印を付けている間は隠す CSS が効かない
 		el.setAttribute('data-rss-measure', '');
 		const overflow = column.scrollHeight - column.clientHeight;
-		const itemHeight = items[0].getBoundingClientRect().height;
+		const itemHeight = items[0].offsetHeight;
 		el.removeAttribute('data-rss-measure');
 		const next = planHataskRssLimit({ overflow, itemHeight, total: items.length });
 		rssLimit.value = next;

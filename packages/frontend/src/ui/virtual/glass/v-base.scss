@@ -1,0 +1,45 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * UI V の部品の土台（モック index.html 39〜44 行）。モックの中は次のとおりで、UI V がモックから写した部品（ui/virtual.vue と chrome/*・glass/* の DOM）も同じにする。
+ *   - どの要素も box-sizing: border-box（* { box-sizing: border-box; }。前と後ろの疑似要素も）
+ *   - 字の大きさの基準はブラウザの既定の 16px、行の高さは normal（html, body に font-size・line-height を書いていない）
+ *   - Tabler の絵（.ti）は webfont 3.35.0 の CSS のまま：幅 auto・vertical-align: baseline・::before は 1em
+ * アプリ全体の決まり（style.scss の html { font-size: 14px; line-height: 1.35; } と .ti { width: 1.28em; vertical-align: -12%; } .ti::before { font-size: 128%; }）は、
+ * そのままだと UI V の中にも効き、⋯ メニューの行や右上の島のボタンの大きさがモックとずれる。
+ * 絵の形は、ここで戻さずに、style.scss の .ti を UI V の部品の絵に当てないことで同じにする（.ti:not(:where(.v-root *)) と :where(.v-real) .ti）。
+ * ここで戻すと、戻しの詳細度が部品が絵に 1 つの class で決めた幅（サイドメニューの .sm-icon・2F の鍵の丸 .ev-lock）に勝ってしまう。
+ *
+ * 当てるのは UI V の根（.v-root。glass/index.ts の vRootClass）の中だけ。ポップアップなどの共通の層（XCommon）は根の外なので、アプリの決まりのまま。
+ * UI V の中に入れた本物の部品の入れ物（.v-real。glass/index.ts の realContentClass）は、その要素と内側を外し、アプリの決まりのままにする：
+ *   - 暗いガラスの外枠（chrome/VDarkGlass.vue の .snap-scale）：アプリの板（VAppPane の Hatask など）・通知の画面・臨時のページの RouterView・
+ *     タイムラインの本物の MkNote・お気に入りの柱とその選ぶ画面・Hatady と HataFeed の帯
+ *   - ページを並べる画面の中（chrome/VRingEditor.vue の .re-host）
+ *   - 本物の投稿欄（chrome/VInputBar.vue・VPostForm.vue の MkPostForm）
+ *   モックでも、本物の画面の写し・お気に入りの柱と選ぶ画面・ページを並べる画面の中は Shadow DOM の中にあり、ページの * は届かず、写しの CSS（本物の html の字の組み）で描いていた。
+ *
+ * 部品の CSS が自分で決めた値に負けないよう、土台は :where() で詳細度を 0 にする。
+ */
+
+// 根：字の大きさの基準と行の高さ（html の 14px・1.35 を受け継がない）
+:where(.v-root) {
+	font-size: 16px;
+	line-height: normal;
+}
+
+// どの要素も border-box（前と後ろの疑似要素も）。本物の部品の入れ物と、その中は外す
+:where(.v-root, .v-root :not(.v-real, .v-real *)),
+:where(.v-root, .v-root :not(.v-real, .v-real *))::before,
+:where(.v-root, .v-root :not(.v-real, .v-real *))::after {
+	box-sizing: border-box;
+}
+
+// 本物の部品の入れ物：字の大きさと行の高さを、アプリの決まり（style.scss の html）に戻す（根の 16px・normal を受け継がない）。
+// 入れ物の部品が自分で決めた値（VDarkGlass・VRingEditor の glass/_v-real-type.scss の real-html-type）があれば、そちらが勝つ（同じ値）
+:where(.v-root .v-real) {
+	font-size: 1rem;
+	line-height: 1.35;
+}

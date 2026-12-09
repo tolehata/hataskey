@@ -1,0 +1,73 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// 並べ替えの帯と点線の枠（モック ui/reorder-kit.js の BAR・SLOT）。お気に入りの「表示を選ぶ」（VFavoritesPage）と、
+// ページを並べる画面（Task 29）が、ルートで @include する（mixin の中の class は部品ごとの module の class になる）。
+// モックは本物の「ホームを並べ替える」の帯（components/hatask/HataskHomeCardBar.vue）と点線の枠（HataskHomeSlot.vue）の
+// class 名と CSS（並べ替えの写し home-edit-pc）をそのまま使っていた。ここはその本物の CSS の値の写し（枠は並べ替え中 data-editing の値）。
+//   .home-slot・.home-slot-head・.home-slot-body … HataskHomeSlot.vue の .root・.head・.body
+//   .card-bar・.card-bar-label・.card-bar-move … HataskHomeCardBar.vue の .bar・.label・.move
+// 部品ごとの上書き（モック favorites-page.js の EDITOR_CSS など）は、その部品が自分で書く。
+// つかんで動かす処理は reorder-drag.ts。
+
+@mixin kit {
+	.home-slot {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		flex: none;
+		min-height: 0;
+		padding: 5px;
+		border: 1.5px dashed var(--hl-accent);
+		border-radius: 20px;
+		cursor: grab;
+		transition: opacity 0.2s, box-shadow 0.15s;
+	}
+	.home-slot[data-dragging] { opacity: 0.45; }
+	.home-slot-head { display: flex; flex-direction: column; gap: 4px; }
+	.home-slot-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+
+	.card-bar {
+		flex: none;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		padding: 3px 3px 3px 8px;
+		border-radius: 12px;
+		background: var(--hl-accent-soft);
+		color: var(--hl-accent);
+		cursor: grab;
+	}
+	.card-bar-label {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		font-size: 12px;
+		font-weight: 700;
+		line-height: 1.25;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.card-bar-move {
+		flex: none;
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border: 0;
+		border-radius: 999px;
+		background: var(--hl-panel);
+		color: var(--hl-text);
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 13px;
+		cursor: pointer;
+
+		&:disabled { opacity: 0.35; cursor: default; }
+		&:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
+	}
+}

@@ -185,6 +185,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkSwitch>
 					</MkFolder>
 
+					<MkFolder v-if="matchQuery([roleCopy.upperFloorAccessName, 'canUseHatabonfireUpperFloor'])">
+						<template #label>{{ roleCopy.upperFloorAccessName }}</template>
+						<template #suffix>{{ policies.canUseHatabonfireUpperFloor ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.canUseHatabonfireUpperFloor">
+							<template #label>{{ roleCopy.upperFloorAccessToggle }}</template>
+							<template #caption>{{ roleCopy.upperFloorAccessBaseCaption }}</template>
+						</MkSwitch>
+					</MkFolder>
+
 					<!-- 旗鯖fork: HataFeed(フィードバックセンター)の利用可否ポリシー -->
 					<MkFolder v-if="matchQuery([roleCopy.hatafeedAccessName, 'canAccessHataFeed'])">
 						<template #label>{{ roleCopy.hatafeedAccessName }}</template>

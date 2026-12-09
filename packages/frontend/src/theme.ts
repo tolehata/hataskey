@@ -112,11 +112,11 @@ export async function removeTheme(theme: Theme): Promise<void> {
 	prefer.commit('themes', themes);
 }
 
-function applyThemeInternal(theme: Theme, persist: boolean) {
-	const colorScheme = theme.base === 'dark' ? 'dark' : 'light';
-
-	window.document.documentElement.dataset.colorScheme = colorScheme;
-
+/**
+ * 旗鯖fork(UI V): テーマに、土台（base の _light / _dark）の値を混ぜてコンパイルする。
+ * applyTheme が `--MI_THEME-*` に書く値と同じもの。DOM は読まない・書かない。
+ */
+export function resolveThemeProps(theme: Theme): Record<string, string> {
 	// Deep copy
 	const _theme = deepClone(theme);
 
@@ -125,7 +125,15 @@ function applyThemeInternal(theme: Theme, persist: boolean) {
 		if (base) _theme.props = Object.assign({}, base.props, _theme.props);
 	}
 
-	const props = compile(_theme);
+	return compile(_theme);
+}
+
+function applyThemeInternal(theme: Theme, persist: boolean) {
+	const colorScheme = theme.base === 'dark' ? 'dark' : 'light';
+
+	window.document.documentElement.dataset.colorScheme = colorScheme;
+
+	const props = resolveThemeProps(theme);
 
 	for (const tag of window.document.head.children) {
 		if (tag.tagName === 'META' && tag.getAttribute('name') === 'theme-color') {

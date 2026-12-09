@@ -1,0 +1,30 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// 本物の html の字の組み（style.scss の html。$default-font は style.scss と同じ字の並び）。
+// モックの写しは、写しの根（.snap-html）に本物の html の CSS を持っていた。UI V の根の字（Righteous と人の字）の中に
+// 本物の画面や、その写しの形の部品を置くときに、この組みに戻す。
+// 使う部品：暗いガラスの外枠（chrome/VDarkGlass.vue）・ページを並べる画面の中（chrome/VRingEditor.vue。モックは並べ替えの写しの根の中に組んでいた）。
+//   @use '../glass/v-real-type' as t;
+//   .snap-scale { @include t.real-html-type; }
+
+@mixin real-html-type {
+	font-family: "LINE Seed JP", "Pretendard JP", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Hiragino Sans", "Apple SD Gothic Neo", Meiryo, "Noto Sans JP", "Noto Sans KR", "Malgun Gothic", Osaka, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+	font-size: 1rem;
+	line-height: 1.35;
+	color: var(--MI_THEME-fg);
+	overflow-wrap: break-word;
+	tab-size: 2;
+	/* UI V の根は Righteous のために作り物の太字を止めている。本物の画面では止めない */
+	font-synthesis-weight: auto;
+
+	:global(html.useSystemFont) & {
+		font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Roboto, "Noto Sans KR", "Segoe UI", "Malgun Gothic", "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+	}
+
+	:global(html.useBoldFont) & {
+		font-weight: bold;
+	}
+}

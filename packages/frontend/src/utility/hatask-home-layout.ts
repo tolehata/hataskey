@@ -74,6 +74,27 @@ export const HATASK_HOME_SLOTS = [
 	{ id: 'timeline', label: 'Timeline' },
 ] as const;
 export type HataskHomeSlotId = (typeof HATASK_HOME_SLOTS)[number]['id'];
+
+/**
+ * スマホの 1 列（お気に入りのページ・シェルのスマホの Today）で、カードが見出しに出す字。HataskNewHome・HataskHomeExtra の見出しと、
+ * UI V のお気に入りの札の名前（favoriteName）が、この 1 つの出どころを使う。見出しを出さないカード
+ * （よく使うアプリの段 quick・ログイン日数 login・ウィジェット widgets）は入れない（札の名前は HATASK_HOME_SLOTS の label）。
+ * PC の列の見出し（Now Feeling・Frequent）とは別
+ */
+export const HATASK_COMPACT_HEADINGS = {
+	calendar: 'Next Task',
+	stats: 'This Week',
+	plan: "Today's Plan",
+	focus: 'Focus',
+	todo: 'Hatask ToDo',
+	feed: 'HataFeed',
+	feeling: 'Weekly Feeling',
+	flowers: 'Flowers',
+	meal: 'Meal',
+	reading: 'Hatady',
+	notices: 'Notifications',
+	frequent: 'Hataskey App',
+} as const satisfies Partial<Record<HataskHomeSlotId, string>>;
 export type HataskHomePlacement = HataskHomeSlotId[][];
 
 /** はじめの並び（今までの5列の中身と同じ） */
@@ -111,6 +132,11 @@ export type HataskHomeLayout = {
 	widgetData: Partial<Record<HataskHomeWidgetId, Record<string, unknown>>>;
 	/** Hatask が暗いテーマのとき、Hatady・HataFeed も暗くする（キャンバスの既定はオン） */
 	darkSync: boolean;
+	/**
+	 * 旗鯖fork(2026-12-08 Hataskey UI V のお気に入り): スマホ・デッキの並びに出すカードを、この並びのカードだけ・この順にする。
+	 * UI V のお気に入りの柱（選んだカードだけの1列）が渡すだけで、保存しない（normalizeHataskHomeLayout は写さない）。ふだんのホームでは省く
+	 */
+	only?: readonly HataskCompactCard[] | null;
 };
 
 const object = (value: unknown): Record<string, unknown> => value != null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -311,6 +337,8 @@ export function hataskCompactCards(base: readonly HataskCompactCard[], layout: H
 		const ids = COMPACT_TO_SETTING[card];
 		return !ids || ids.some(id => isHataskHomeCardShown(layout, id));
 	});
+	// 旗鯖fork(2026-12-08 Hataskey UI V のお気に入り): only があれば、その並びのカードだけをその順に（隠したカードは上と同じく出さない）
+	if (layout.only) return [...new Set(layout.only)].filter(card => shown.includes(card));
 	// 列を並べ替えていないときは、今までのスマホ向けの並び（キャンバス MergedMobile）のまま
 	if (isDefaultHataskHomeColumns(layout)) return shown;
 	const rank = (card: HataskCompactCard) => layout.columns.indexOf(COMPACT_COLUMN[card]);

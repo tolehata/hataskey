@@ -45,6 +45,159 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<span :class="$style.optionEnd"><span v-if="currentUi === 'hataskey3'">{{ i18n.ts.inUse }}</span><ChevronRight v-else :size="16" aria-hidden="true"/></span>
 					</span>
 				</button>
+				<button type="button" data-ui="virtual" :class="[$style.card, { [$style.selected]: currentUi === 'virtual' }]" :aria-pressed="currentUi === 'virtual'" :disabled="busy" @click="askNotice('virtual')">
+					<span :class="$style.stage" aria-hidden="true">
+						<span :class="$style.balcony">
+							<svg :class="$style.balconyArt" viewBox="0 0 196 124" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+								<defs>
+									<linearGradient id="mkuisetup-uiv-sky" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0" stop-color="#090e1c"/>
+										<stop offset="1" stop-color="#16203a"/>
+									</linearGradient>
+									<linearGradient id="mkuisetup-uiv-haze" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0" stop-color="#e9a466" stop-opacity="0"/>
+										<stop offset="1" stop-color="#e9a466" stop-opacity=".09"/>
+									</linearGradient>
+									<linearGradient id="mkuisetup-uiv-sea" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0" stop-color="#121b30"/>
+										<stop offset="1" stop-color="#0a101d"/>
+									</linearGradient>
+									<linearGradient id="mkuisetup-uiv-floor" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0" stop-color="#16110e"/>
+										<stop offset="1" stop-color="#0c0908"/>
+									</linearGradient>
+									<radialGradient id="mkuisetup-uiv-pool" cx="98" cy="92" r="52" gradientUnits="userSpaceOnUse" gradientTransform="translate(0 61.3) scale(1 .3333)">
+										<stop offset="0" stop-color="#ffaa64" stop-opacity=".30"/>
+										<stop offset=".55" stop-color="#ffaa64" stop-opacity=".08"/>
+										<stop offset="1" stop-color="#ffaa64" stop-opacity="0"/>
+									</radialGradient>
+									<linearGradient id="mkuisetup-uiv-rail" x1="0" y1="0" x2="1" y2="0">
+										<stop offset="0" stop-color="#e9c9a0" stop-opacity=".10"/>
+										<stop offset=".5" stop-color="#ffd2a0" stop-opacity=".42"/>
+										<stop offset="1" stop-color="#e9c9a0" stop-opacity=".10"/>
+									</linearGradient>
+									<linearGradient id="mkuisetup-uiv-flame" x1="0" y1="1" x2="0" y2="0">
+										<stop offset="0" stop-color="#ffb46a"/>
+										<stop offset=".55" stop-color="#e9803f"/>
+										<stop offset="1" stop-color="#d9652c" stop-opacity=".0"/>
+									</linearGradient>
+									<radialGradient id="mkuisetup-uiv-core" cx="98" cy="89" r="9" gradientUnits="userSpaceOnUse">
+										<stop offset="0" stop-color="#ffd9a0" stop-opacity=".55"/>
+										<stop offset="1" stop-color="#ffb46a" stop-opacity="0"/>
+									</radialGradient>
+									<linearGradient id="mkuisetup-uiv-trail" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0" stop-color="#ffd6aa" stop-opacity=".35"/>
+										<stop offset="1" stop-color="#ffd6aa" stop-opacity="0"/>
+									</linearGradient>
+								</defs>
+
+								<!-- 夜の空と、水平線の近くの暖かいもや -->
+								<rect width="196" height="46" fill="url(#mkuisetup-uiv-sky)"/>
+								<rect y="30" width="196" height="16" fill="url(#mkuisetup-uiv-haze)"/>
+								<g fill="#f4efe8">
+									<circle cx="24" cy="29" r=".55" opacity=".5"/>
+									<circle cx="62" cy="40" r=".45" opacity=".35"/>
+									<circle cx="160" cy="36" r=".55" opacity=".45"/>
+									<circle cx="176" cy="38" r=".45" opacity=".3"/>
+								</g>
+								<!-- 遠くの稜線 -->
+								<path d="M0 41.5 C 14 39.5 24 37 36 38.2 S 58 41.8 72 40.6 S 96 36.4 112 38.6 S 140 42.4 156 40 S 182 37.6 196 39.4 V 45 H 0 Z" fill="#0d1424"/>
+								<!-- 海と水平線 -->
+								<rect y="45" width="196" height="17" fill="url(#mkuisetup-uiv-sea)"/>
+								<line x1="0" y1="45" x2="196" y2="45" stroke="#ece2d2" stroke-opacity=".2" stroke-width=".6"/>
+								<line x1="20" y1="50.5" x2="176" y2="50.5" stroke="#ece2d2" stroke-opacity=".05" stroke-width=".5"/>
+
+								<!-- バルコニーの床と、火の明かりの溜まり（光はここ 1 か所だけ） -->
+								<rect y="62" width="196" height="62" fill="url(#mkuisetup-uiv-floor)"/>
+								<rect y="62" width="196" height="62" fill="url(#mkuisetup-uiv-pool)"/>
+
+								<!-- 手すり（火に近い真ん中だけ、上の縁がほのかに照る） -->
+								<g fill="#241d18">
+									<rect x="0" y="60" width="196" height="1.6"/>
+									<rect x="0" y="67" width="196" height="1"/>
+								</g>
+								<rect x="0" y="60" width="196" height=".6" fill="url(#mkuisetup-uiv-rail)"/>
+								<g fill="#1d1713">
+									<rect x="5" y="61.6" width="1" height="5.4"/><rect x="15" y="61.6" width="1" height="5.4"/><rect x="25" y="61.6" width="1" height="5.4"/>
+									<rect x="35" y="61.6" width="1" height="5.4"/><rect x="45" y="61.6" width="1" height="5.4"/><rect x="55" y="61.6" width="1" height="5.4"/>
+									<rect x="65" y="61.6" width="1" height="5.4"/><rect x="75" y="61.6" width="1" height="5.4"/><rect x="85" y="61.6" width="1" height="5.4"/>
+									<rect x="95" y="61.6" width="1" height="5.4"/><rect x="105" y="61.6" width="1" height="5.4"/><rect x="115" y="61.6" width="1" height="5.4"/>
+									<rect x="125" y="61.6" width="1" height="5.4"/><rect x="135" y="61.6" width="1" height="5.4"/><rect x="145" y="61.6" width="1" height="5.4"/>
+									<rect x="155" y="61.6" width="1" height="5.4"/><rect x="165" y="61.6" width="1" height="5.4"/><rect x="175" y="61.6" width="1" height="5.4"/>
+									<rect x="185" y="61.6" width="1" height="5.4"/>
+								</g>
+
+								<!-- 焚き火：炎と、その手前で交差する薪。薪は上の縁だけ火に照らされる -->
+								<g>
+									<circle cx="98" cy="88.6" r="8" fill="url(#mkuisetup-uiv-core)"/>
+									<path d="M98.4 70.5 C 100.4 74.6 103.4 78.2 103.4 83.4 C 103.4 88.6 101 91.6 98 91.6 C 95 91.6 92.6 88.7 92.6 84.4 C 92.6 81.4 94.3 79.6 95.3 77.2 C 95.8 79.2 96.6 80.3 97.3 80.7 C 96.9 77.4 97.3 73.8 98.4 70.5 Z" fill="url(#mkuisetup-uiv-flame)"/>
+									<path d="M98 82.6 C 99.2 84.2 100.1 85.6 100.1 87.1 C 100.1 88.6 99.1 89.6 98 89.6 C 96.9 89.6 95.9 88.6 95.9 87.2 C 95.9 85.9 96.9 84.8 98 82.6 Z" fill="#ffe3b0" fill-opacity=".62"/>
+									<g transform="rotate(14 98 91.4)">
+										<rect x="85" y="90" width="26" height="2.8" rx="1.4" fill="#4a3324"/>
+										<rect x="88" y="90" width="20" height=".6" rx=".3" fill="#ffbe82" fill-opacity=".55"/>
+									</g>
+									<g transform="rotate(-14 98 91.4)">
+										<rect x="85" y="90" width="26" height="2.8" rx="1.4" fill="#553a26"/>
+										<rect x="88" y="90" width="20" height=".6" rx=".3" fill="#ffbe82" fill-opacity=".6"/>
+									</g>
+									<circle cx="101.2" cy="67.4" r=".65" fill="#ffcf8a" opacity=".75"/>
+									<circle cx="96" cy="63.2" r=".45" fill="#ffcf8a" opacity=".45"/>
+								</g>
+
+								<!-- 火から湧いた投稿（ガラスのカプセル）。遠いものほど小さく薄い -->
+								<g opacity=".5">
+									<rect x="116" y="25" width="32" height="9" rx="4.5" fill="#ffffff" fill-opacity=".05" stroke="#ffe0b0" stroke-opacity=".5" stroke-width=".5"/>
+									<circle cx="120.6" cy="29.5" r="2.4" fill="none" stroke="#ffecd2" stroke-opacity=".7" stroke-width=".5"/>
+									<rect x="125.4" y="28.8" width="17" height="1.4" rx=".7" fill="#f4efe8" fill-opacity=".55"/>
+								</g>
+								<g>
+									<rect x="75" y="34" width="46" height="12" rx="6" fill="#ffffff" fill-opacity=".06" stroke="#ffe0b0" stroke-opacity=".55" stroke-width=".6"/>
+									<circle cx="81.2" cy="40" r="3.3" fill="none" stroke="#ffecd2" stroke-opacity=".7" stroke-width=".6"/>
+									<rect x="87.6" y="37.6" width="26" height="1.7" rx=".85" fill="#f4efe8" fill-opacity=".6"/>
+									<rect x="87.6" y="41" width="17" height="1.4" rx=".7" fill="#f4efe8" fill-opacity=".32"/>
+									<rect x="97.7" y="46" width=".6" height="14" fill="url(#mkuisetup-uiv-trail)"/>
+								</g>
+
+								<!-- 上の島：左は ≡ と階の札、右は絵のボタンの並び -->
+								<g>
+									<rect x="7" y="7" width="45" height="13" rx="6.5" fill="#ffffff" fill-opacity=".1" stroke="#ffffff" stroke-opacity=".22" stroke-width=".6"/>
+									<g stroke="#f4efe8" stroke-opacity=".85" stroke-width=".8" stroke-linecap="round">
+										<line x1="12.5" y1="11.3" x2="17.5" y2="11.3"/><line x1="12.5" y1="13.5" x2="17.5" y2="13.5"/><line x1="12.5" y1="15.7" x2="17.5" y2="15.7"/>
+									</g>
+									<line x1="22" y1="10" x2="22" y2="17" stroke="#ffffff" stroke-opacity=".18" stroke-width=".6"/>
+									<rect x="25.5" y="12.6" width="20" height="1.8" rx=".9" fill="#f4efe8" fill-opacity=".7"/>
+
+									<rect x="117" y="7" width="72" height="13" rx="6.5" fill="#ffffff" fill-opacity=".1" stroke="#ffffff" stroke-opacity=".22" stroke-width=".6"/>
+									<circle cx="126" cy="13.5" r="1.9" fill="#e9a466"/>
+									<g fill="#f4efe8" fill-opacity=".75">
+										<circle cx="139.5" cy="13.5" r="1.7"/><circle cx="153" cy="13.5" r="1.7"/><circle cx="166.5" cy="13.5" r="1.7"/><circle cx="180" cy="13.5" r="1.7"/>
+									</g>
+									<g stroke="#ffffff" stroke-opacity=".14" stroke-width=".5">
+										<line x1="132.7" y1="10" x2="132.7" y2="17"/><line x1="146.2" y1="10" x2="146.2" y2="17"/><line x1="159.7" y1="10" x2="159.7" y2="17"/><line x1="173.2" y1="10" x2="173.2" y2="17"/>
+									</g>
+									<circle cx="169" cy="10.6" r="1.5" fill="#e9a466"/>
+								</g>
+
+								<!-- ページの点と、下の入力欄 -->
+								<g>
+									<circle cx="90" cy="100" r="1" fill="#f4efe8" fill-opacity=".35"/>
+									<rect x="94" y="99" width="8" height="2" rx="1" fill="#f4efe8" fill-opacity=".85"/>
+									<circle cx="106" cy="100" r="1" fill="#f4efe8" fill-opacity=".35"/>
+									<rect x="44" y="105" width="108" height="13" rx="6.5" fill="#ffffff" fill-opacity=".1" stroke="#ffffff" stroke-opacity=".22" stroke-width=".6"/>
+									<rect x="52" y="110.6" width="38" height="1.8" rx=".9" fill="#f4efe8" fill-opacity=".38"/>
+									<circle cx="144.5" cy="111.5" r="4.2" fill="#ffffff" fill-opacity=".12"/>
+									<path d="M144.5 113.6 V 109.4 M 142.7 111.1 L 144.5 109.3 L 146.3 111.1" fill="none" stroke="#f4efe8" stroke-opacity=".8" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round"/>
+								</g>
+							</svg>
+						</span>
+						<span v-if="currentUi === 'virtual'" :class="$style.check"><Check :size="14"/></span>
+					</span>
+					<span :class="$style.meta">
+						<span :class="$style.nameRow"><FlameKindling :size="18" aria-hidden="true" :class="$style.optionIcon"/><span :class="$style.brandName">Hataskey UI V</span></span>
+						<span :class="$style.description">{{ copy.uiVDescription }}</span>
+						<span :class="$style.optionEnd"><span v-if="currentUi === 'virtual'">{{ i18n.ts.inUse }}</span><ChevronRight v-else :size="16" aria-hidden="true"/></span>
+					</span>
+				</button>
 			</div>
 			<details :class="$style.legacy" :open="legacyOpen" @toggle="legacyOpen = ($event.target as HTMLDetailsElement).open">
 				<summary :class="$style.legacySummary" @click="busy && $event.preventDefault()"><ChevronDown :size="16" aria-hidden="true"/>{{ copy.otherUis }}<span :class="$style.deprecatedBadge">{{ copy.notRecommended }}</span></summary>
@@ -61,9 +214,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 
 		<div v-show="pending !== null" :class="$style.confirm">
-			<span :class="$style.deprecatedBadge">{{ copy.notRecommended }}</span>
-			<h2>{{ i18n.tsx._hata._uiSetup.switchConfirm({ ui: pending === 'default' ? 'Misskey UI' : copy.legacyDeck }) }}</h2>
-			<p>{{ copy.deprecatedWarning }}</p>
+			<!-- 旗鯖fork: UI V は「おすすめしない」ではなく、最初の読み込みが長いことだけを知らせる。 -->
+			<template v-if="pending === 'virtual'">
+				<h2>{{ notice.title }}</h2>
+				<p>{{ notice.body }}</p>
+			</template>
+			<template v-else>
+				<span :class="$style.deprecatedBadge">{{ copy.notRecommended }}</span>
+				<h2>{{ i18n.tsx._hata._uiSetup.switchConfirm({ ui: pending === 'default' ? 'Misskey UI' : copy.legacyDeck }) }}</h2>
+				<p>{{ copy.deprecatedWarning }}</p>
+			</template>
 			<div :class="$style.actions">
 				<button type="button" data-confirm-back :class="$style.action" :disabled="busy" @click="backFromConfirm">{{ i18n.ts.goBack }}</button>
 				<button type="button" :class="[$style.action, $style.accept]" :disabled="busy" @click="submitDeprecated">{{ copy.switchAction }}</button>
@@ -75,25 +235,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, ref } from 'vue';
-import { Check, ChevronsLeftRight, ChevronDown, ChevronRight, LayoutTemplate, PanelsTopLeft, LayoutList, Columns3, X } from '@lucide/vue';
+import { Check, ChevronsLeftRight, ChevronDown, ChevronRight, FlameKindling, LayoutTemplate, PanelsTopLeft, LayoutList, Columns3, X } from '@lucide/vue';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import MkModal from '@/components/MkModal.vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 
-type Ui = 'simple' | 'hataskey3' | 'default' | 'deck';
+type Ui = 'simple' | 'hataskey3' | 'virtual' | 'default' | 'deck';
 const props = defineProps<{ embedded?: boolean }>();
 const emit = defineEmits<{ (e: 'closed'): void }>();
 const modal = ref<{ close: () => void } | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const copy = i18n.ts._hata._uiSetup;
+const notice = i18n.ts._hata._uiV.switchNotice;
 const storedUi = miLocalStorage.getItem('ui');
-const currentUi: Ui = storedUi === 'hataskey3' || storedUi === 'default' || storedUi === 'deck' ? storedUi : 'simple';
+const currentUi: Ui = storedUi === 'hataskey3' || storedUi === 'virtual' || storedUi === 'default' || storedUi === 'deck' ? storedUi : 'simple';
 const legacyOpen = ref(currentUi === 'default' || currentUi === 'deck');
-const pending = ref<'default' | 'deck' | null>(null);
+const pending = ref<'default' | 'deck' | 'virtual' | null>(null);
 const busy = ref(false);
-let previousChoice: 'default' | 'deck' | null = null;
+let previousChoice: 'default' | 'deck' | 'virtual' | null = null;
 let exitAnimation: Animation | null = null;
 let disposed = false;
 let navigating = false;
@@ -121,6 +282,18 @@ function onEscape() {
 }
 
 function askDeprecated(type: 'default' | 'deck') {
+	if (busy.value) return;
+	if (type === currentUi) {
+		finishCurrent();
+		return;
+	}
+	previousChoice = type;
+	pending.value = type;
+	void nextTick(() => panel.value?.querySelector<HTMLButtonElement>('[data-confirm-back]')?.focus());
+}
+
+// UI V は初回の読み込みが長いので、切り替える前に旨を知らせる（すでに UI V を使っている人には出さない）
+function askNotice(type: 'virtual') {
 	if (busy.value) return;
 	if (type === currentUi) {
 		finishCurrent();
@@ -163,7 +336,8 @@ async function choose(type: Ui) {
 		miLocalStorage.setItem('ui', type);
 		miLocalStorage.setItem('ui_setup_completed', 'true');
 		navigating = true;
-		if (type === 'hataskey3') window.location.assign('/');
+		// UI V は焚き火から始める（今の住所のまま開くと、その画面を臨時のページで開いた状態から始まるため。設計 6.5.6）
+		if (type === 'hataskey3' || type === 'virtual') window.location.assign('/');
 		else window.location.reload();
 	} catch (error) {
 		navigating = false;
@@ -245,7 +419,7 @@ onBeforeUnmount(() => {
 .optionName { position: relative; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .brandName { font-family: 'Righteous', system-ui, sans-serif; font-size: 18px; font-weight: 400; line-height: 1.2; }
 .recommended { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-family: system-ui, sans-serif; font-size: 10px; font-weight: 700; white-space: nowrap; }
-.description { color: var(--muted); font-size: 12px; line-height: 1.6; line-break: strict; text-wrap: pretty; }
+.description { color: var(--muted); font-size: 12px; line-height: 1.6; word-break: auto-phrase; line-break: strict; text-wrap: pretty; }
 .optionEnd { display: inline-flex; align-items: center; justify-self: start; min-height: 26px; margin-top: 2px; padding: 0 10px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--muted); font-size: 12px; }
 .card .optionEnd { justify-self: end; }
 .selected .optionEnd { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 700; }
@@ -275,6 +449,12 @@ onBeforeUnmount(() => {
 .widget { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 5px; border-radius: 10px; background: rgba(255, 255, 255, .63); }
 .widget .line { align-self: stretch; }
 .bloom { width: 20px; height: 20px; border-radius: 50%; background: conic-gradient(var(--accent) 0 68%, color-mix(in srgb, var(--accent) 18%, #fff) 0); }
+
+/* ===== Hataskey UI V の見本（本物の焚き火のページの配置を写した svg） =====
+   上の左右の島・火から湧いた投稿のカプセル・夜の空と海・手すり・薪と炎・ページの点・下の入力欄。光は火の明かりの溜まり 1 か所だけ。
+   .root svg の stroke-width（Lucide の絵のため）に太らされないよう、線を描く要素すべてに stroke-width を書いてある。 */
+.balcony { position: relative; width: 196px; height: 124px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .2); border-radius: 16px; background: linear-gradient(180deg, #0d1322, #0a0e18); box-shadow: 0 14px 30px rgba(15, 22, 45, .4), inset 0 1px 0 rgba(255, 255, 255, .1); }
+.balconyArt { display: block; width: 100%; height: 100%; }
 
 .option { display: flex; width: 100%; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 999px; background: transparent; text-align: left; }
 .option:hover:not(:disabled), .option.selected { background: var(--soft); }

@@ -328,6 +328,22 @@ export type Channels = {
 			};
 		};
 	};
+	// 旗鯖fork: Hataskey UI V で同じ火を囲む人の居場所
+	hataUiVPresence: {
+		params: null;
+		events: {
+			room: (p: { roomId: string; floor: 1 | 2; members: UserLite[] }) => void;
+			joined: (p: { user: UserLite }) => void;
+			left: (p: { userId: string }) => void;
+			waved: (p: { userId: string }) => void;
+			floorRevoked: () => void;
+		};
+		receives: {
+			join: { floor: 1 | 2; hidden: boolean };
+			wave: null;
+			ping: null;
+		};
+	};
 	chatRoom: {
 		params: {
 			roomId: string;

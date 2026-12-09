@@ -57,6 +57,8 @@ export type RolePolicies = {
 	hataSideStudioProfileLimit: number;
 	// 旗鯖fork: マスコット機能そのものの利用可否(デフォルト不許可。許可ロールでのみ利用可)
 	canUseMascot: boolean;
+	/** Hataskey UI V の 2F（静かな書斎）に移れるか。どれかのロールが許せば true */
+	canUseHatabonfireUpperFloor: boolean;
 	// 旗鯖fork: Hatask感情分析の利用可否(デフォルト不許可。許可ロールでのみ利用可)
 	canUseHatalyze: boolean;
 	// 旗鯖fork: HataFeed(フィードバックセンター)へのアクセス可否(デフォルト不許可。許可ロールでのみ利用可)
@@ -126,6 +128,7 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	mascotMaxCharacters: 3,
 	hataSideStudioProfileLimit: 3,
 	canUseMascot: false,
+	canUseHatabonfireUpperFloor: false,
 	canUseHatalyze: false,
 	canAccessHataFeed: false,
 	canUseHatadySync: true,
@@ -502,6 +505,7 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			mascotMaxCharacters: calc('mascotMaxCharacters', vs => Math.max(...vs)),
 			hataSideStudioProfileLimit: calc('hataSideStudioProfileLimit', vs => Math.max(...vs)),
 			canUseMascot: calc('canUseMascot', vs => vs.some(v => v === true)),
+			canUseHatabonfireUpperFloor: calc('canUseHatabonfireUpperFloor', vs => vs.some(v => v === true)),
 			canUseHatalyze: calc('canUseHatalyze', vs => vs.some(v => v === true)),
 			canAccessHataFeed: calc('canAccessHataFeed', vs => vs.some(v => v === true)),
 			// 既定 true。いずれかのロールで false にされたら無効(every)。

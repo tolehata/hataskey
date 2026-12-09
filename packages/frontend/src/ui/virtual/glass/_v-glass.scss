@@ -1,0 +1,178 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+// UI V の部品が共有するガラスの CSS（モック 2026-12-02-campfire の index.html の写し。値・時間・イージングはモックのまま）。
+// 使い方（部品の module style）:
+//   @use '../glass/v-glass' as g;   // 道筋は部品の場所に合わせる
+//   .glass { @include g.glass; }
+//   .glass-btn { @include g.glass-btn; }
+//   @include g.keyframes-rise;
+// 「共有」は、モックの src/ui/*.js のうち 2 つ以上が使う class の規則だけ。1 つの部品しか使わない規則（.glass3d・.cap・.ni-glass など）は、
+// その部品が自分の module style に写す。
+// 注意:
+//  - module の class は部品ごとに別の名前になる。`.glass .glass-btn` のような親子の規則は、両方が同じ module にあるときに効く。
+//  - 絵の font の `.ti` は module の外の名前なので :global(.ti) で書く。`.morph-x`・`.small` は module の class（部品の側で $style から付ける）。
+//  - html の上の class（モックの :root.no-blur）は :global(html.no-blur) &。
+
+// ── 読みやすさの調整（モック index.html 86〜90 行。小さなUI 仕様 5.5）──
+// 板ごとに --rd-sheen（照り）・--rd-dim（薄い文字）・--rd-dark（暗い層）・--rd-shadow（文字の影）を書く。
+// モックは :is(.glass, .glass3d, .cap, .glass-btn, .page-dots, .notify-island, .lc-cap) でまとめて当てていた。
+// .glass・.glass-btn は下の mixin が自分で含む。.glass3d・.cap・.page-dots・.notify-island・.lc-cap の部品は、自分の class にこれを @include する。
+
+// :is(.glass, .glass3d, .cap, .glass-btn, .page-dots, .notify-island, .lc-cap) { --ink-dim: … }
+@mixin readability-ink-dim {
+	--ink-dim: rgba(244, 239, 232, var(--rd-dim, .62));
+}
+
+// :is(.glass, .glass3d, .notify-island, .lc-cap) { text-shadow: … }
+@mixin readability-text-shadow {
+	text-shadow: 0 1px calc(var(--rd-shadow, 0) * 7px) rgba(0, 0, 0, calc(var(--rd-shadow, 0) * .6));
+}
+
+// :is(.glass, .glass3d, .cap, .page-dots) .glass-btn { --rd-dark-btn: 0; }
+// パネルの中のボタンは、パネルの暗い層の上にあるので、自分では重ねない。パネルの class（.glass3d・.cap・.page-dots）に含める。
+// .glass-btn は同じ module の class。
+@mixin readability-panel-btn {
+	.glass-btn {
+		--rd-dark-btn: 0;
+	}
+}
+
+// ── .glass（モック 82 行 + 読みやすさ 87・88・90 行 + :root.no-blur の 476・477 行）──
+// 使う部品: add-sheet・favorites-page・fire-picker・low-spec-dialog・left-island・notifications・note-card・people・post-form・ring-editor・swipe-tip・snap-page・timeline-fake・main
+// ガラス（焚き火の世界の中の板。後ろの景色がにじんで透ける）
+@mixin glass {
+	background: linear-gradient(160deg, rgba(255,255,255,calc(.14 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1))) 42%, rgba(255,214,170,calc(.05 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0)));
+	-webkit-backdrop-filter: blur(18px) saturate(1.5);
+	backdrop-filter: blur(18px) saturate(1.5);
+	border: 1px solid rgba(255,255,255,.18);
+	box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -1px 0 rgba(255,200,150,.08), 0 12px 32px rgba(0,0,0,.35);
+	color: var(--ink);
+
+	@include readability-ink-dim;
+	@include readability-text-shadow;
+	@include readability-panel-btn;
+
+	// 「ガラスのぼかし」を切ったとき（低い画質を含む）は、ぼかしをやめ、少し濃い地にする
+	:global(html.no-blur) & {
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+		background: linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), linear-gradient(160deg, rgba(40,46,60,.86), rgba(18,22,32,.84));
+	}
+}
+
+// ── .glass-btn（モック 83〜85・91 行 + 読みやすさ 87 行）──
+// 使う部品: icons（iconButton）・low-spec-dialog・menu・notifications・note-card・post-form
+@mixin glass-btn {
+	font: inherit;
+	color: var(--ink);
+	background: linear-gradient(rgba(255,255,255,calc(.08 * var(--rd-sheen,1))), rgba(255,255,255,calc(.08 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0))));
+	border: 1px solid rgba(255,255,255,.16);
+	border-radius: 999px;
+	padding: 7px 12px;
+	cursor: pointer;
+	transition: background .2s, transform .2s;
+
+	@include readability-ink-dim;
+
+	&:hover {
+		background: linear-gradient(rgba(255,255,255,calc(.16 * var(--rd-sheen,1))), rgba(255,255,255,calc(.16 * var(--rd-sheen,1)))), linear-gradient(rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0))));
+	}
+
+	&:active {
+		transform: scale(.96);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--cool);
+		outline-offset: 2px;
+	}
+}
+
+// ── .icon-btn の基本（モック 99〜102 行 + :root.no-blur の 476・478 行）──
+// 使う部品: icons（iconButton。どの部品の絵のボタンもこれで作る）・notifications
+// 場所ごとの大きさ・色の上書き（.top-right .icon-btn・.lc-cap .icon-btn など）は、その部品が自分で写す。
+@mixin icon-btn {
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	display: grid;
+	place-items: center;
+	font-size: 17px;
+	flex: none;
+
+	:global(.ti) {
+		font-size: 18px;
+		line-height: 1;
+	}
+
+	&.small {
+		width: 28px;
+		height: 28px;
+
+		:global(.ti) {
+			font-size: 15px;
+		}
+	}
+
+	:global(html.no-blur) & {
+		-webkit-backdrop-filter: none !important;
+		backdrop-filter: none !important;
+		background: linear-gradient(rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-btn,var(--rd-dark,0)))), rgba(14,18,28,.72);
+	}
+}
+
+// ── 開いたボタンそのものが × になる（モック 272〜275 行。.morph・.morph-x）──
+// 板を開いたボタンそのものが × になる（板の頭に別の × は置かない）。今の絵が回って消え、× が回って出る。
+// 使う部品: icons（morphToClose）を使う notifications・side-menu。
+// ボタンに aria-expanded を付ける。× の絵は `ti ti-x` に module の morph-x を足す。
+// 276 行の `.morph[aria-expanded="true"] > .bell-badge` は通知の鐘だけの規則なので、通知の部品が写す。
+@mixin morph {
+	> :global(.ti) {
+		grid-area: 1 / 1;
+		transition: opacity .2s ease, transform .3s cubic-bezier(.2,.8,.2,1);
+	}
+
+	> .morph-x {
+		opacity: 0;
+		transform: rotate(-90deg) scale(.6);
+	}
+
+	&[aria-expanded="true"] > :global(.ti):not(.morph-x) {
+		opacity: 0;
+		transform: rotate(90deg) scale(.6);
+	}
+
+	&[aria-expanded="true"] > .morph-x {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+// ── @keyframes（2 つ以上の部品が使うもの）──
+// mixin の中に置くので、読み込んだ module が書き出し、名前の置き換えもその module の中で揃う。ルートで @include する。
+
+// rise: 使う部品 focus-timer-ui（.fp-done）・people（.person-card）・note-card（.nc-picker・.mk-menu）・timeline-fake（.tl-menu）
+@mixin keyframes-rise {
+	@keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+}
+
+// fade-in・fade-out: 使う部品 post-form（.pf-back）・ring-editor（.ring-ed-scrim）
+@mixin keyframes-fade-in {
+	@keyframes fade-in { from { opacity: 0; } }
+}
+
+@mixin keyframes-fade-out {
+	@keyframes fade-out { to { opacity: 0; } }
+}
+
+// pf-in・pf-out: 使う部品 post-form（.post-form）・ring-editor（.ring-ed）
+@mixin keyframes-pf-in {
+	@keyframes pf-in { from { opacity: 0; transform: translate(-50%, -40%) scale(.92); filter: blur(8px); } }
+}
+
+@mixin keyframes-pf-out {
+	@keyframes pf-out { to { opacity: 0; transform: translate(-50%, -48%) scale(.97); filter: blur(4px); } }
+}

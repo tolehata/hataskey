@@ -702,6 +702,7 @@ export type HataMascotGetResponse = operations['hata___mascot___get']['responses
 export type HataMascotUpdateRequest = operations['hata___mascot___update']['requestBody']['content']['application/json'];
 export type HataMascotUpdateResponse = operations['hata___mascot___update']['responses']['200']['content']['application/json'];
 export type HataUiSAnnouncementClaimResponse = operations['hata___ui-s-announcement___claim']['responses']['200']['content']['application/json'];
+export type HataUiVOnlineUsersResponse = operations['hata___ui-v___online-users']['responses']['200']['content']['application/json'];
 export type HataskEventsCloseRequest = operations['hatask___events___close']['requestBody']['content']['application/json'];
 export type HataskEventsCreateRequest = operations['hatask___events___create']['requestBody']['content']['application/json'];
 export type HataskEventsCreateResponse = operations['hatask___events___create']['responses']['200']['content']['application/json'];

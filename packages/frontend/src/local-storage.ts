@@ -110,6 +110,7 @@ export type Keys = (
 	| `hataFormDrafts:${string}` // 旗鯖fork: HataFeed/Hatady 独自フォームの端末・アカウント別下書き
 	| `hataskAkatsukiUsage:${string}` // 暁ホームのツール利用頻度（端末・アカウント別）
 	| `hatagoes:${'state' | 'create' | 'scroll'}:${string}` // HataGoes の端末・アカウント別画面キャッシュ
+	| `hataUiV:${string}` // Hataskey UI V が端末に覚える値（ui/virtual/data/prefs.ts の vStorage が頭を付ける）
 );
 
 // セッション毎に廃棄されるLocalStorage代替（セーフモードなどで使用できそう）

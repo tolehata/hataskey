@@ -6,6 +6,7 @@
  */
 
 import { Module } from '@nestjs/common';
+import { DI } from '@/di-symbols.js';
 import { FanoutTimelineEndpointService } from '@/core/FanoutTimelineEndpointService.js';
 import { AbuseReportService } from '@/core/AbuseReportService.js';
 import { SystemWebhookEntityService } from '@/core/entities/SystemWebhookEntityService.js';
@@ -112,6 +113,8 @@ import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
 import { ReversiService } from './ReversiService.js';
 import { HataigoWithdrawalService } from './HataigoWithdrawalService.js';
+import { HataUiVPresenceService } from './HataUiVPresenceService.js';
+import { HATA_UI_V_PRESENCE_STORE, RedisPresenceStore } from './hata-ui-v/presence-store.js';
 import { PageService } from './PageService.js';
 import { ActivityPubAccessControlService } from './ActivityPubAccessControlService.js';
 
@@ -198,6 +201,7 @@ import { NoteHistorySerivce } from './NoteHistoryService.js';
 import { NoteHistoryEntityService } from './entities/NoteHistoryEntityService.js';
 import { TelemetryService } from './telemetry/TelemetryService.js';
 import type { Provider } from '@nestjs/common';
+import type * as Redis from 'ioredis';
 
 //#region 文字列ベースでのinjection用(循環参照対応のため)
 const $LoggerService: Provider = { provide: 'LoggerService', useExisting: LoggerService };
@@ -290,6 +294,9 @@ const $ChatService: Provider = { provide: 'ChatService', useExisting: ChatServic
 const $RegistryApiService: Provider = { provide: 'RegistryApiService', useExisting: RegistryApiService };
 const $ReversiService: Provider = { provide: 'ReversiService', useExisting: ReversiService };
 const $HataigoWithdrawalService: Provider = { provide: 'HataigoWithdrawalService', useExisting: HataigoWithdrawalService };
+// 旗鯖fork: Hataskey UI V の同じ火を囲む人の居場所。保存は Redis
+const $HataUiVPresenceService: Provider = { provide: 'HataUiVPresenceService', useExisting: HataUiVPresenceService };
+const $HataUiVPresenceStore: Provider = { provide: HATA_UI_V_PRESENCE_STORE, useFactory: (redis: Redis.Redis) => new RedisPresenceStore(redis), inject: [DI.redis] };
 const $PageService: Provider = { provide: 'PageService', useExisting: PageService };
 const $ActivityPubAccessControlService: Provider = { provide: 'ActivityPubAccessControlService', useExisting: ActivityPubAccessControlService };
 
@@ -481,6 +488,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		RegistryApiService,
 		ReversiService,
 		HataigoWithdrawalService,
+		HataUiVPresenceService,
 		PageService,
 		NoteHistorySerivce,
 		ActivityPubAccessControlService,
@@ -656,6 +664,8 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$RegistryApiService,
 		$ReversiService,
 		$HataigoWithdrawalService,
+		$HataUiVPresenceService,
+		$HataUiVPresenceStore,
 		$PageService,
 		$ActivityPubAccessControlService,
 
@@ -844,6 +854,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		RegistryApiService,
 		ReversiService,
 		HataigoWithdrawalService,
+		HataUiVPresenceService,
 		PageService,
 		NoteHistorySerivce,
 		ActivityPubAccessControlService,
@@ -1010,6 +1021,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$RegistryApiService,
 		$ReversiService,
 		$HataigoWithdrawalService,
+		$HataUiVPresenceService,
 		$PageService,
 		$ActivityPubAccessControlService,
 

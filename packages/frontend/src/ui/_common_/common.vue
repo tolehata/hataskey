@@ -105,8 +105,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 
 <!-- 旗鯖fork: 外部通知トースト (右下スライドイン、UI被らず) -->
-<XExternalNotificationToastContainer v-if="$i && !hataskeyToasts" />
-<XConcrntNotificationToasts v-if="$i && !hataskeyToasts" />
+<XExternalNotificationToastContainer v-if="$i && !hataskeyToasts && !notificationToastsSuppressed" />
+<XConcrntNotificationToasts v-if="$i && !hataskeyToasts && !notificationToastsSuppressed" />
 
 <!-- 旗鯖fork: フローティングマスコット(段階C) -->
 <MkMascotFloating v-if="$i" />

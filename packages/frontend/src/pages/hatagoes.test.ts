@@ -18,6 +18,8 @@ import { definePage, provideMetadataReceiver } from '@/page.js';
 import { $i } from '@/i.js';
 import { store } from '@/store.js';
 import { prefer } from '@/preferences.js';
+import { HATA_LOOK_TOKENS, hataLookOverrideKey } from '@/utility/hata-look.js';
+import type { HataLookOverride } from '@/utility/hata-look.js';
 
 const appPins = ref<string[]>([]);
 const fixture = vi.hoisted(() => ({
@@ -132,7 +134,7 @@ vi.mock('@/utility/hatagoes-preferences.js', async () => {
 vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 	const { defineComponent, h, onMounted, onUnmounted, Teleport } = await import('vue');
 	return { default: defineComponent({
-		props: { app: { type: String, required: true }, path: { type: String, required: true }, active: Boolean, hatadyHeaderDate: Object as PropType<HTMLElement>, hatadyHeaderActions: Object as PropType<HTMLElement>, hatadyHeaderOverview: { type: Object as PropType<HTMLElement | null>, default: null }, feedHeader: { type: Object, default: null }, feedCase: { type: Object, default: null }, feedOverlay: { type: Object, default: null }, newLook: { type: String as PropType<string | null>, default: null } },
+		props: { app: { type: String, required: true }, path: { type: String, required: true }, active: Boolean, hatadyHeaderDate: Object as PropType<HTMLElement>, hatadyHeaderActions: Object as PropType<HTMLElement>, hatadyHeaderOverview: { type: Object as PropType<HTMLElement | null>, default: null }, feedHeader: { type: Object, default: null }, feedCase: { type: Object, default: null }, feedOverlay: { type: Object, default: null }, newLook: { type: String as PropType<string | null>, default: null }, lookChosen: Boolean },
 		emits: ['register', 'unregister', 'appearance', 'mode', 'openAllApps'],
 		setup(props, { emit }) {
 			const session = inject(HATA_GOES_SESSION, null);
@@ -182,7 +184,7 @@ vi.mock('@/components/hatagoes/HatagoesPane.vue', async () => {
 			onUnmounted(() => { fixture.closePopup?.(); fixture.closePopup = null; emit('unregister', props.app, bridge); });
 			return () => {
 				const overview = props.hatadyHeaderOverview ?? props.hatadyHeaderActions;
-				return h('div', { 'data-pane': props.app, 'data-path': props.path, 'data-active': props.active, 'data-new-look': props.newLook ?? undefined }, props.active && props.app === 'hatask' ? [
+				return h('div', { 'data-pane': props.app, 'data-path': props.path, 'data-active': props.active, 'data-new-look': props.newLook ?? undefined, 'data-look-chosen': String(props.lookChosen) }, props.active && props.app === 'hatask' ? [
 				// Hatask のホームの「ALL」（すべてのアプリ）。段階6.5で田ボタンを外したので、一覧へはここから入る。
 				h('button', { 'data-open-all-apps': '', onClick: () => emit('openAllApps') }),
 			] : props.active && props.app === 'hatady' ? [
@@ -252,11 +254,12 @@ function button(scope: ParentNode, label: string): HTMLButtonElement {
 	return found;
 }
 
-async function mount(path: string) {
+async function mount(path: string, options: { lookOverride?: HataLookOverride } = {}) {
 	fixture.initialPath = path;
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
 	const app = createApp(Hatagoes);
+	if (options.lookOverride) app.provide(hataLookOverrideKey, options.lookOverride);
 	app.mount(target);
 	cleanup = () => { app.unmount(); target.remove(); };
 	await settle();
@@ -984,6 +987,62 @@ describe('HataGoes first theme choice', () => {
 		await mount('/hatagoes');
 		await settle();
 		expect(welcome()?.textContent).toContain('NEW LOOK');
+	});
+});
+// 旗鯖fork(2026-12-08): 外から差し込まれた見た目（hataLookOverrideKey）。Hataskey UI V の臨時のページが、暗いガラスに合わせて
+// night と「選び済み」を渡す。差し込みが無いとき（ふつうの UI・デッキ・窓）は、今までどおり利用者の look。
+describe('HataGoes with a look handed in from outside', () => {
+	const NIGHT: HataLookOverride = { theme: 'night', chosen: true };
+	const welcome = () => window.document.body.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"][aria-labelledby]');
+	const pane = (target: HTMLElement) => target.querySelector<HTMLElement>('[data-pane="hatask"]')!;
+
+	test('the handed-in theme replaces the saved one wherever the shell reads it', async () => {
+		const target = await mount(hatagoesUrl('/hatask'), { lookOverride: NIGHT });
+		expect(pane(target).dataset.newLook).toBe('night');
+		expect(pane(target).dataset.lookChosen).toBe('true');
+		expect(target.querySelector<HTMLElement>('[data-new-home]')!.dataset.theme).toBe('night');
+		expect(target.querySelector<HTMLElement>('[data-notifications]')!.dataset.theme).toBe('night');
+		const root = target.querySelector<HTMLElement>('[data-hatagoes-root]')!;
+		expect(root.style.getPropertyValue('--hl-bg')).toBe(HATA_LOOK_TOKENS.night.bg);
+		expect(root.style.getPropertyValue('--hl-accent')).toBe(HATA_LOOK_TOKENS.night.accent);
+	});
+
+	test('a saved Hatakyu theme does not mark the shell as Hatakyu under a handed-in theme', async () => {
+		fixture.lookChoice = { theme: 'yofukashi', chosenAt: '' };
+		const own = await mount(hatagoesUrl('/hatask'));
+		expect(own.querySelector<HTMLElement>('[data-hatagoes-root]')!.dataset.kyu).toBeTruthy();
+		cleanup?.();
+		cleanup = undefined;
+		const handed = await mount(hatagoesUrl('/hatask'), { lookOverride: NIGHT });
+		expect(handed.querySelector<HTMLElement>('[data-hatagoes-root]')!.dataset.kyu).toBeUndefined();
+	});
+
+	test('a handed-in chosen look never asks for the first theme choice', async () => {
+		fixture.lookChoice = null;
+		await mount('/hatagoes', { lookOverride: NIGHT });
+		await settle();
+		expect(welcome()).toBeNull();
+		expect(fixture.lookMigrating).not.toHaveBeenCalled();
+		cleanup?.();
+		cleanup = undefined;
+		const app = await mount(hatagoesUrl('/hatask'), { lookOverride: NIGHT });
+		await settle();
+		expect(pane(app).dataset.lookChosen).toBe('true');
+		expect(welcome()).toBeNull();
+	});
+
+	test('without one, the saved theme and choice are used as before', async () => {
+		const chose = await mount(hatagoesUrl('/hatask'));
+		expect(pane(chose).dataset.newLook).toBe('sakura');
+		expect(pane(chose).dataset.lookChosen).toBe('true');
+		expect(chose.querySelector<HTMLElement>('[data-hatagoes-root]')!.style.getPropertyValue('--hl-bg')).toBe(HATA_LOOK_TOKENS.sakura.bg);
+		cleanup?.();
+		cleanup = undefined;
+		fixture.lookChoice = null;
+		const fresh = await mount(hatagoesUrl('/hatask'));
+		await settle();
+		expect(pane(fresh).dataset.lookChosen).toBe('false');
+		expect(welcome()).not.toBeNull();
 	});
 });
 // 旗鯖fork: 新デザインの通知ページ。シェルからテーマと見せ方を渡し、件数と行き先を受け取る。

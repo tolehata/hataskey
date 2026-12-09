@@ -50,6 +50,7 @@ import { ChatUserChannelService } from './api/stream/channels/chat-user.js';
 import { ChatRoomChannelService } from './api/stream/channels/chat-room.js';
 import { ReversiChannelService } from './api/stream/channels/reversi.js';
 import { ReversiGameChannelService } from './api/stream/channels/reversi-game.js';
+import { HataUiVPresenceChannelService } from './api/stream/channels/hata-ui-v-presence.js';
 import { SigninWithPasskeyApiService } from './api/SigninWithPasskeyApiService.js';
 import { BubbleTimelineChannelService } from './api/stream/channels/bubble-timeline.js';
 import { HatadyTimelineChannelService } from './api/stream/channels/hatady-timeline.js';
@@ -96,6 +97,7 @@ import { HatadyTimelineChannelService } from './api/stream/channels/hatady-timel
 		ChatRoomChannelService,
 		ReversiChannelService,
 		ReversiGameChannelService,
+		HataUiVPresenceChannelService,
 		HomeTimelineChannelService,
 		HybridTimelineChannelService,
 		LocalTimelineChannelService,

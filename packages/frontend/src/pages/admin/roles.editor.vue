@@ -469,6 +469,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<MkFolder v-if="matchQuery([roleCopy.upperFloorAccessName, 'canUseHatabonfireUpperFloor'])">
+				<template #label>{{ roleCopy.upperFloorAccessName }}</template>
+				<template #suffix>
+					<span v-if="role.policies.canUseHatabonfireUpperFloor.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.canUseHatabonfireUpperFloor.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.canUseHatabonfireUpperFloor)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.canUseHatabonfireUpperFloor.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.canUseHatabonfireUpperFloor.value" :disabled="role.policies.canUseHatabonfireUpperFloor.useDefault" :readonly="readonly">
+						<template #label>{{ roleCopy.upperFloorAccessToggle }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.canUseHatabonfireUpperFloor.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
 			<!-- 旗鯖fork: HataFeed(フィードバックセンター)の利用可否ポリシー -->
 			<MkFolder v-if="role.policies.canAccessHataFeed && matchQuery([roleCopy.hatafeedAccessName, 'canAccessHataFeed'])">
 				<template #label>{{ roleCopy.hatafeedAccessName }}</template>

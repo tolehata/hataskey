@@ -182,7 +182,7 @@ import MkUploaderItems from './MkUploaderItems.vue';
 import { createPostFormRecipients } from './post-form-recipients.js';
 import { createVisibilityCopySession, isPostFormShown, isVisibilityCopyRequest } from '@/utility/note-visibility-copy.js';
 import type { ShallowRef } from 'vue';
-import type { PostFormProps } from '@/types/post-form.js';
+import type { PostFormLocalOnlyConfirm, PostFormProps } from '@/types/post-form.js';
 import type { MenuItem } from '@/types/menu.js';
 import type { PollEditorModelValue } from '@/components/MkPollEditor.vue';
 import type { UploaderItem } from '@/composables/use-uploader.js';
@@ -249,6 +249,10 @@ const props = withDefaults(defineProps<PostFormProps & {
 	mock?: boolean;
 	// 旗鯖fork(2026-11-26): タイムラインの固定投稿欄が「公開範囲のコピー」を受け取る（表示中のときだけ）
 	acceptVisibilityCopy?: boolean;
+	// 旗鯖fork(2026-12-07 UI V): 連合なしにする前の確認を、埋め込んだ側が自分の見た目で聞く口（なければ今までどおりのダイアログ）
+	confirmLocalOnly?: PostFormLocalOnlyConfirm;
+	// 旗鯖fork(2026-12-07 UI V): 送ったあとの標準の知らせ（返信しました・引用しました・編集しました）を出さない。埋め込んだ側が自分で知らせるとき用（既定は出す）
+	suppressPostedToast?: boolean;
 }>(), {
 	initialVisibleUsers: () => [],
 	autofocus: true,
@@ -261,7 +265,8 @@ const props = withDefaults(defineProps<PostFormProps & {
 provide(DI.mock, props.mock);
 
 const emit = defineEmits<{
-	(ev: 'posted'): void;
+	// 旗鯖fork(2026-12-07 UI V): 投稿を作ったときは、その投稿を載せる（下書きの保存・予約・外のアカウント・編集では載せない）
+	(ev: 'posted', createdNote?: Misskey.entities.Note | null): void;
 	(ev: 'cancel'): void;
 	(ev: 'esc'): void;
 
@@ -365,6 +370,12 @@ const scheduledDeleteAt = computed(() => {
 const uploader = useUploader({
 	multiple: true,
 });
+
+// 旗鯖fork(2026-12-07 UI V): 送っている途中か（添付の上げ・送りの待ち（数え）・送信・送れた印のどれかの間）。defineExpose で埋め込んだ側に見せる。
+// 埋め込んだ側は、この間は投稿欄を外さない・作り直さない（外すと下の onUnmounted が送りの待ちを取り消し、上げ中の添付を止める）。
+// 数えの間は posting がまだ立たず本文の欄も押せるので、本文の欄では見分けられない。数えの終わりは submitMotionState でも見る
+// （postDelay.active が下りてから、post() の同じ続きで posting が立つまでの間も途切れないように）
+const busy = computed(() => posting.value || posted.value || postDelay.active.value || submitMotionState.value === 'countdown' || uploader.uploading.value);
 
 onUnmounted(() => {
 	releaseVisibilityCopyInterceptor?.();
@@ -776,7 +787,7 @@ async function toggleLocalOnly() {
 	const neverShowInfo = miLocalStorage.getItem('neverShowLocalOnlyInfo');
 
 	if (!localOnly.value && neverShowInfo !== 'true') {
-		const confirm = await os.actions({
+		const confirm = props.confirmLocalOnly ? await props.confirmLocalOnly() : await os.actions({
 			type: 'question',
 			title: i18n.ts.disableFederationConfirm,
 			text: i18n.ts.disableFederationConfirmWarn,
@@ -1125,13 +1136,22 @@ function onDrop(ev: DragEvent): void {
 	//#endregion
 }
 
+// 旗鯖fork(2026-12-07 UI V): この投稿欄が書いた・戻した下書きの印。送れたあと、同じ鍵の下書きをあとからほかの投稿欄が書いていたら消さない
+// （UI V の浮かぶ投稿欄と入力バーは同じ鍵を使う。送りの待ちの間に別の投稿欄で書きはじめた字を、送れた方の後片付けが消さないように）
+let draftStamp: string | null = null;
+
 function saveDraft() {
 	if (props.instant || props.mock) return;
+	// 旗鯖fork(2026-12-07 UI V): 送っている間は書かない（送れたあとの clear で、ほかの投稿欄があとから書いた下書きを空で上書きしないように。
+	// 送る字は送りはじめたときの下書きに残っていて、失敗したらそのまま残る）
+	if (posting.value) return;
 
 	const draftData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}');
 
+	draftStamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 	draftData[draftKey.value] = {
 		updatedAt: new Date(),
+		stamp: draftStamp,
 		data: {
 			text: text.value,
 			useCw: useCw.value,
@@ -1158,6 +1178,10 @@ function saveDraft() {
 
 function deleteDraft() {
 	const draftData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}');
+
+	// 旗鯖fork(2026-12-07 UI V): ほかの投稿欄があとから書いた下書きは消さない（印のない前からの下書きと、自分が書いた・戻した下書きは今までどおり消す）
+	const stored = draftData[draftKey.value];
+	if (stored?.stamp != null && stored.stamp !== draftStamp) return;
 
 	delete draftData[draftKey.value];
 
@@ -1531,11 +1555,7 @@ async function post(ev?: MouseEvent) {
 
 		nextTick(() => {
 			deleteDraft();
-			emit('posted');
-
-			if (props.updateMode) os.toast(i18n.ts.noteEdited, 'edited');
-			else if (replyTargetNote.value) os.toast(i18n.ts.replied, 'reply');
-			else if (renoteTargetNote.value) os.toast(i18n.ts.quoted, 'quote');
+			announcePosted(createdNote);
 
 			if (postData.text && postData.text !== '') {
 				const hashtags_ = parseMfmCached(postData.text).map(x => x.type === 'hashtag' && x.props.hashtag).filter(x => x) as string[];
@@ -1610,6 +1630,15 @@ async function post(ev?: MouseEvent) {
 	if (textareaEl.value) textareaEl.value.style.height = '140px';
 	if (props.updateMode) sound.playMisskeySfx('noteEdited');
 	haptic();
+}
+
+// 旗鯖fork(2026-12-07 UI V): 送れたことを知らせる。posted に作った投稿を載せ、標準の知らせは埋め込んだ側が止めていなければ出す（suppressPostedToast）
+function announcePosted(createdNote: Misskey.entities.Note | null) {
+	emit('posted', createdNote);
+	if (props.suppressPostedToast) return;
+	if (props.updateMode) os.toast(i18n.ts.noteEdited, 'edited');
+	else if (replyTargetNote.value) os.toast(i18n.ts.replied, 'reply');
+	else if (renoteTargetNote.value) os.toast(i18n.ts.quoted, 'quote');
 }
 
 async function postAsScheduled() {
@@ -1897,7 +1926,6 @@ function cancelScheduleDelete() {
 	scheduledNoteDelete.value = null;
 }
 
-
 function toggleDeliveryTargets() {
 	if (deliveryTargets.value) {
 		deliveryTargets.value = null;
@@ -1933,6 +1961,8 @@ onMounted(() => {
 		if (props.restoreDraft !== false && !props.instant && !props.mention && !props.specified && !props.mock) {
 			const draft = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}')[draftKey.value];
 			if (draft) {
+				// 旗鯖fork(2026-12-07 UI V): 戻した下書きも自分のものとして覚える（そのまま送れたら消す）
+				draftStamp = draft.stamp ?? null;
 				text.value = draft.data.text;
 				useCw.value = draft.data.useCw;
 				cw.value = draft.data.cw;
@@ -2032,6 +2062,7 @@ defineExpose({
 	clear,
 	abortUploader: () => uploader.abortAll(),
 	canClose,
+	busy,
 });
 </script>
 
