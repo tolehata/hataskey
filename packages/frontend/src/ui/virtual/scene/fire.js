@@ -497,14 +497,14 @@ export function createFire(scene, quality) {
 	smoke.renderOrder = 24;
 	root.add(smoke);
 
-	// ── 火の明かり（影を落とす） ──
-	// どの画質でも影ありで作り、影を切る画質では shadow.intensity を 0 にするだけにする。
-	// castShadow を後から書き換えると、three が景色じゅうの素材を組み直して 1 秒ほど固まるため
-	// （素材の組み立ては非同期のコンパイルでも同期で走るので、裏で組んでも避けられない）
+	// ── 火の明かり（影のある画質では影を落とす） ──
+	// 影は、影のある画質だけ落とす（castShadow）。以前はどの画質でも影ありで作り、影を切る画質では shadow.intensity を 0 に
+	// していた（castShadow を後から書き換えると、three が景色じゅうの素材を組み直して 1 秒ほど固まるため）。
+	// しかし強さ 0 の影でも、景色じゅうの素材が点光源の影の絵を毎回何度も引くので、低い画質の 1 コマを重くしていた（2026-12-09）。
+	// 固まるのは画質を替えた瞬間の 1 度だけなので、ふだんのコマの軽さを取る
 	const light = new THREE.PointLight('#ff9a4a', 6, 0, 2);
 	light.position.set(0, 0.78, 0);
-	light.castShadow = true;
-	light.shadow.intensity = quality.shadows ? 1 : 0;
+	light.castShadow = !!quality.shadows;
 	light.shadow.mapSize.set(512, 512);
 	light.shadow.bias = -0.004;
 	light.shadow.radius = 3;
@@ -546,7 +546,7 @@ export function createFire(scene, quality) {
 		/** 影を落とす点光源（描き直しは main が決める） */
 		get shadowLight() { return light; },
 		/** 火の影を描くかどうか */
-		get shadowOn() { return light.shadow.intensity > 0; },
+		get shadowOn() { return light.castShadow; },
 		/** はぜたときに呼ぶ（音を鳴らすため） */
 		set onPop(fn) { onPop = fn; },
 		/** 確認用：すぐにはぜさせる */
@@ -591,7 +591,7 @@ export function createFire(scene, quality) {
 			uSparkFrac.value = Math.max(0.3, q.particles);
 			smoke.count = Math.round(SMOKE * q.particles);
 			applyFlameCount(q);
-			light.shadow.intensity = q.shadows ? 1 : 0;
+			light.castShadow = !!q.shadows;
 		},
 	};
 }

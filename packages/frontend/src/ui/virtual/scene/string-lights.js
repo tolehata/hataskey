@@ -87,8 +87,11 @@ export function createStringLights(scene, quality) {
 	}
 
 	let t = 0;
-	// 灯りを消すときは強さを 0 にする（visible を変えると光の数が変わり、three が景色じゅうの素材を組み直して固まる）
+	// 灯りの点光源は、にじみ（bloom）のある画質だけ景色の光に入れる（2026-12-09）。強さ 0 でも、光に入っている間は
+	// three が景色じゅうの素材の色の計算に数えるので、低い画質の 1 コマを重くしていた。
+	// 入れ外しで光の数が変わると、素材の組み直し（1 秒ほど）が走るが、それは画質を替えた瞬間の 1 度だけ
 	let lightsOn = quality.bloom;
+	for (const l of lights) l.visible = lightsOn;
 
 	return {
 		update(dtMs, ctx) {
@@ -102,6 +105,7 @@ export function createStringLights(scene, quality) {
 		},
 		setQuality(q) {
 			lightsOn = q.bloom;
+			for (const l of lights) l.visible = lightsOn;
 		},
 	};
 }
