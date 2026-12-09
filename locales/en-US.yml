@@ -4054,6 +4054,9 @@ _deliveryTargetControl:
 
 # Hataskey-specific features. Hanaawase and earthquake/tsunami features are intentionally excluded.
 _hata:
+  connectionStatus:
+    reconnecting: "Reconnecting automatically…"
+    reconnected: "Reconnected"
   _emojiWordSuggest:
     title: "Emoji suggestions"
     enabled: "Suggest emoji from words"

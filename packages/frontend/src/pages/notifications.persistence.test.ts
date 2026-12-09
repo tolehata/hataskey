@@ -29,6 +29,8 @@ vi.mock('@/os.js', () => ({ popupMenu: mocks.popupMenu, apiWithDialog: mocks.api
 vi.mock('@/i.js', () => ({ $i: { id: 'owner-a' } }));
 vi.mock('@/utility/notification-unread-sync.js', () => ({ refreshNotificationUnreadState: mocks.refreshUnread }));
 vi.mock('@/preferences.js', async () => { const { ref } = await import('vue'); return { prefer: { r: { notificationExcludeBots: ref(false), enablePullToRefresh: ref(true) }, s: { enablePullToRefresh: true } } }; });
+// 切断の帯はこの試験の外（notifications.connection-status.test.ts）。ページを置き場にせず、帯のボタンや status をタブ・更新の案内と混ぜない
+vi.mock('@/utility/connection-status.js', async () => { const { ref } = await import('vue'); return { connectionStatus: { stripOpen: ref(false) }, useConnectionHost: () => ref(false) }; });
 vi.mock('@/utility/touch.js', async () => ({ isHorizontalSwipeSwiping: (await import('vue')).ref(false) }));
 vi.mock('@/utility/haptic.js', () => ({ haptic: vi.fn() }));
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));

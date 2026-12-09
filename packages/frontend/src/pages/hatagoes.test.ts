@@ -100,6 +100,8 @@ vi.mock('@/utility/hata-apps-carousel.js', async importOriginal => {
 });
 vi.mock('@/components/hataskey3/hk3-composer-menu.js', () => ({ captureHk3ComposerMenu: vi.fn(() => null) }));
 vi.mock('@/components/MkHataskeyNotificationToasts.vue', () => ({ default: { render: () => null } }));
+// 切断の帯はこの試験の外（hatagoes.connection-status.test.ts）。シェルを置き場にせず、閉じた帯の role="status" を Welcome と混ぜない
+vi.mock('@/utility/connection-status.js', async () => { const { ref } = await import('vue'); return { connectionStatus: { stripOpen: ref(false) }, useConnectionHost: () => ref(false) }; });
 vi.mock('@/utility/hatady-ui.js', async () => {
 	const { shallowRef } = await import('vue');
 	return { hatadyNotice: shallowRef(null), hatadyDialogSurfaces: shallowRef([]) };

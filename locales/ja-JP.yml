@@ -4205,6 +4205,9 @@ _deliveryTargetControl:
 
 # 旗鯖独自機能の翻訳。地震津波機能は翻訳対象外。
 _hata:
+  connectionStatus:
+    reconnecting: "自動で再接続しています…"
+    reconnected: "再接続しました"
   _emojiWordSuggest:
     title: "絵文字の提案"
     enabled: "言葉から絵文字を提案する"

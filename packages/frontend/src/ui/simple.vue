@@ -138,7 +138,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- 下部: 投稿 + アカウント (固定) -->
 			<div data-hata-collapse-group :class="$style.sbBottom">
 				<!-- 旗鯖fork: Hataskey UIデッキUI使用中は、ノートボタンの上にリロードボタンを固定表示 -->
-				<button v-if="deckActive" v-tooltip.right="sidebarFolded ? copy.reload : null" :class="$style.sbReloadBtn" @click="reloadPage($event)">
+				<button v-if="deckActive" ref="sbReloadBtnEl" v-tooltip.right="sidebarFolded ? copy.reload : null" :class="$style.sbReloadBtn" @click="reloadPage($event)">
 					<i class="ti ti-refresh"></i>
 				</button>
 				<button v-tooltip.right="sidebarFolded ? composeLabel : null" :aria-label="composeLabel" :class="$style.sbPostBtn" :style="studioPostButtonStyle" data-cy-open-post-form @click="playSimpleNavMotion($event, 'post'); onPostClick()">
@@ -204,8 +204,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</nav>
 			<!-- Top pill navbar (timeline tabs) - scroll reactive -->
 			<div
-				v-show="nativeNavbarVisible || mobileToastVisible || punchVisible" data-hata-collapse-group
-				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="!mobileMascotRestore && !pullRefresh.active.value && !navbarLoadingShown && !punchVisible && !showTopBar && !mobileToastVisible && !navbarNewNotes && !navbarNotificationShowing && !navbarNotificationShrinking"
+				v-show="nativeNavbarVisible || mobileToastVisible || punchVisible || connectionBarLingering" data-hata-collapse-group
+				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="!mobileMascotRestore && !pullRefresh.active.value && !navbarLoadingShown && !punchVisible && !showTopBar && !mobileToastVisible && !navbarNewNotes && !navbarNotificationShowing && !navbarNotificationShrinking && !connectionBarLingering"
 				:data-notification-only="mobileNotificationOnly && !punchVisible"
 				:class="[$style.topBar, footerIsDark ? $style.topBarDark : $style.topBarLight]"
 			>
@@ -214,8 +214,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div v-if="navbarNotificationShowing" ref="notificationBloomEl" :class="$style.notificationBloom" :data-leaving="navbarNotificationLeaving" aria-hidden="true">
 							<HataNavbarNotificationRing :target="notificationBloomEl" :source="navbarNotificationRingSource" :motion="newNotesMotionEnabled"/>
 						</div>
+						<MkConnectionOutline v-if="connectionNavbarOwned" :target="notificationOutlineEl" :radius="24" :suspended="navbarNotificationShowing"/>
 						<MkNavbarLoadingRing v-if="nativeNavbarVisible" :target="notificationOutlineEl" :active="apiBusy" :motion="newNotesMotionEnabled" @visibleChange="navbarLoadingVisible = $event"/>
-						<div ref="navbarPullPillEl" :class="$style.topPill" :data-notification="navbarNotificationShowing" :data-new-notes="!!navbarNewNotesContent">
+						<div ref="navbarPullPillEl" :class="$style.topPill" :data-connection="connectionStripOpen" :data-notification="navbarNotificationShowing" :data-new-notes="!!navbarNewNotesContent">
 							<div :class="$style.navbarPullContent" :inert="pullRefresh.state.value.height > 8" :aria-hidden="pullRefresh.state.value.height > 8">
 								<div ref="notificationTargetEl" :class="$style.notificationViewport" :data-mobile="!isDesktop" :style="{ height: `${navbarNotificationShowing ? navbarNotificationHeight : 0}px` }"></div>
 								<div v-show="!mobileNotificationOnly || punchVisible" :class="$style.topPillNav">
@@ -269,6 +270,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 										</div>
 									</div>
 								</div>
+								<!-- 旗鯖fork(2026-12-09): 切断の帯はタブの隣に固定する（PC はタブの下、スマホはタブの上）。通知は帯をはさんでタブと反対の側に出る -->
+								<MkConnectionStrip v-if="connectionNavbarOwned" :place="isDesktop ? 'navbar' : 'navbarMobile'" :focusFallback="connectionStripFocusFallback" :data-mobile="!isDesktop" :class="$style.connectionStrip"/>
 								<div :class="$style.newNotesViewport" :data-active="!!navbarNewNotes" :aria-hidden="!navbarNewNotes" :inert="!navbarNewNotes">
 									<div :class="$style.newNotesContent">
 										<button class="_button" :class="$style.newNotesButton" type="button" :disabled="!navbarNewNotes" :aria-label="navbarNewNotesLabel" @click="showNavbarNewNotes">
@@ -492,6 +495,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<XCommon v-model:widgetsShowing="widgetsShowing" :loadingIntegrated="nativeNavbarVisible && !!notificationOutlineEl"/>
+	<!-- 旗鯖fork(2026-12-09 切断表示の作り直し): 伸び縮みするバーが無い画面では、切断を右下のカードで出す -->
+	<MkConnectionCard v-if="connectionCardOwned" :remnantTarget="sbReloadBtnEl"/>
 </div>
 </template>
 
@@ -505,6 +510,10 @@ import { instanceName } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import MkTimelineNewNotesContent from '@/components/MkTimelineNewNotesContent.vue';
 import MkNavbarLoadingRing from '@/components/MkNavbarLoadingRing.vue';
+import MkConnectionStrip from '@/components/MkConnectionStrip.vue';
+import MkConnectionOutline from '@/components/MkConnectionOutline.vue';
+import MkConnectionCard from '@/components/MkConnectionCard.vue';
+import { connectionStatus, firstFocusableIn, useConnectionClosing, useConnectionHost } from '@/utility/connection-status.js';
 import { pendingApiRequestsCount } from '@/utility/misskey-api.js';
 import { createHataskeyNotificationToasts, getToastDuration, hataskeyNotificationToastsKey, NOTIFICATION_TOAST_DURATION } from '@/utility/hataskey-notification-toast.js';
 import type { HataskeyNavbarNotice } from '@/utility/hataskey-notification-toast.js';
@@ -1847,6 +1856,24 @@ function openActiveCollectionSettings(kind: TimelineCollectionKind) {
 const topNavStackEl = ref<HTMLElement | null>(null);
 const nativeNavbarVisible = computed(() => (!isPageView.value || isCollectionTimelinePage.value) && !deckActive.value);
 const mobileNotificationOnly = computed(() => !isDesktop.value && !nativeNavbarVisible.value);
+// 旗鯖fork(2026-12-09 切断表示の作り直し): ナビバーのピルが出せるとき（タイムラインと、スマホで通知だけを出すピル）は、切断の帯をピルに入れる。
+// 画面（ページ）の置き場（Hatask の枠・通知ページのカプセル）があれば、そちらが選ばれる
+const connectionNavbarOwned = useConnectionHost('navbar', computed(() => nativeNavbarVisible.value || mobileNotificationOnly.value));
+const connectionStripOpen = computed(() => connectionNavbarOwned.value && connectionStatus.stripOpen.value);
+// 帯が閉じる動き（0.35 秒）の間もバーを出しておく。スマホの通知だけのピルが、× や再接続のあと一瞬で消えないように
+const connectionBarLingering = useConnectionClosing(connectionStripOpen);
+
+// × で帯を閉じたときのフォーカスの移し先。スマホのタイムライン以外の画面では、ピルに帯しか入っていない（タブは隠れている）ので、
+// ページの中の最初に押せる所へ移す。タブが出ているときは null を返し、帯はピルの中のタブへ移す
+function connectionStripFocusFallback(): HTMLElement | null {
+	if (!mobileNotificationOnly.value) return null;
+	return firstFocusableIn(contentEl.value);
+}
+
+// ナビバーのピルも、ページのバー（Hatask・通知など）も出ていない画面の、最後の置き場
+const connectionCardOwned = useConnectionHost('card', computed(() => true));
+// 右下のカードを閉じたあとに点線の輪を残す、左の列のリロードの丸
+const sbReloadBtnEl = ref<HTMLElement | null>(null);
 const timelineNewNotes = createHataskeyTimelineNewNotes(() => {
 	if (!nativeNavbarVisible.value) return null;
 	if (isListTimelinePage.value) return activeListId.value ? `list:${activeListId.value}` : null;
@@ -3943,6 +3970,7 @@ onUnmounted(() => {
     pointer-events:auto; transition:background .3s,box-shadow .3s; overflow:hidden;
 }
 .topPill[data-notification='true'], .topPill[data-new-notes='true'] { min-width:min(360px,100%); }
+.topPill[data-connection='true'] { min-width:min(400px,100%); }
 .navbarPullContent {
     display:contents;
 }
@@ -4001,6 +4029,9 @@ onUnmounted(() => {
     transition:grid-template-rows .35s cubic-bezier(.22,1,.36,1),opacity .2s ease;
 }
 .newNotesViewport[data-active='true'] { grid-template-rows:1fr; opacity:1; }
+// 旗鯖fork(2026-12-09): 切断の帯。PC は タブ（1）→ 帯（1・DOM の後）→ 新しいノート（2）→ 通知（3）、スマホは 通知（0）→ 帯（0・DOM の後）→ タブ（1）
+.connectionStrip { order:1; }
+.connectionStrip[data-mobile='true'] { order:0; }
 .newNotesContent { min-height:0; overflow:hidden; }
 .newNotesButton {
     --hata-new-notes-accent:var(--MI_THEME-accent);
@@ -4060,11 +4091,15 @@ onUnmounted(() => {
 @keyframes timelinePickerIn { from { opacity:0; transform:translateY(-5px) scale(.98); } to { opacity:1; transform:none; } }
 .topBarDark .topPill {
     --hata-toast-fg:rgba(255,255,255,.9); --hata-toast-muted:rgba(255,255,255,.65);
+    --hata-conn-fg:var(--hata-toast-fg); --hata-conn-muted:var(--hata-toast-muted);
+    --hata-conn-line:rgba(255,255,255,.09); --hata-conn-line-strong:rgba(255,255,255,.14); --hata-conn-hover:rgba(255,255,255,.08);
     background:rgba(30,30,30,.78); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
     box-shadow:0 4px 24px rgba(0,0,0,.15),0 0 0 .5px rgba(255,255,255,.08) inset;
 }
 .topBarLight .topPill {
     --hata-toast-fg:rgba(0,0,0,.85); --hata-toast-muted:rgba(0,0,0,.6);
+    --hata-conn-fg:var(--hata-toast-fg); --hata-conn-muted:var(--hata-toast-muted);
+    --hata-conn-line:rgba(0,0,0,.07); --hata-conn-line-strong:rgba(0,0,0,.1); --hata-conn-hover:rgba(0,0,0,.05);
     background:rgba(245,245,245,.78); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
     box-shadow:0 4px 24px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.06) inset;
 }

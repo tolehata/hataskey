@@ -7,18 +7,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 <PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="[]" :swipable="true" :notification="notification">
 	<!-- 旗鯖fork: 画面中央上部のピル型タブ (Hataskey UI 統一デザイン) -->
 	<div :class="$style.htkPillTabs">
-		<div :class="$style.htkPillCapsule" data-notification-capsule :data-pull-phase="pullPhase" :data-pull-motion="pullRefresh.motion.value ? true : undefined" :style="pullPhase ? pullRefresh.style.value : undefined">
+		<div ref="capsuleEl" :class="$style.htkPillCapsule" data-notification-capsule :data-connection="connectionStripOpen" :data-pull-phase="pullPhase" :data-pull-motion="pullRefresh.motion.value ? true : undefined" :style="pullPhase ? pullRefresh.style.value : undefined">
 			<nav :class="$style.htkPillTabsInner" :aria-label="i18n.ts.notifications" :inert="pullRefresh.state.value.height > 8">
 				<button v-for="t in headerTabs" :key="t.key" type="button" :class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" :aria-label="t.title" :aria-current="tab === t.key ? 'page' : undefined" @click="tab = t.key">
 					<i v-if="t.icon" :class="t.icon" aria-hidden="true"></i>
 					<span v-if="tab === t.key">{{ t.title }}</span>
 				</button>
 			</nav>
+			<!-- 旗鯖fork(2026-12-09 切断表示の作り直し): 切断の帯はタブの下（引っ張って更新で伸びるのと同じ所）に入れる -->
+			<MkConnectionStrip v-if="connectionOwned" place="case"/>
 			<div v-if="useCapsulePull" :class="$style.pullPrompt" role="status" aria-atomic="true">
 				<i v-if="pullPhase" class="ti ti-refresh" :class="$style.pullIcon" aria-hidden="true"></i>
 				<span>{{ pullPrompt }}</span>
 			</div>
 		</div>
+		<MkConnectionOutline v-if="connectionOwned" :target="capsuleEl" :radius="23"/>
 	</div>
 	<div ref="pullTarget" :class="{['_spacer']: !notification }" style="--MI_SPACER-w: 800px;">
 		<MkStreamingNotificationsTimeline
@@ -50,6 +53,9 @@ import { notificationTypes, hatadyNotificationSubtypes } from 'cherrypick-js';
 import { getScrollContainer } from '@@/js/scroll.js';
 import MkStreamingNotificationsTimeline from '@/components/MkStreamingNotificationsTimeline.vue';
 import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
+import MkConnectionStrip from '@/components/MkConnectionStrip.vue';
+import MkConnectionOutline from '@/components/MkConnectionOutline.vue';
+import { connectionStatus, useConnectionHost } from '@/utility/connection-status.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
@@ -144,6 +150,11 @@ watch([pullTarget, pullRefresh.enabled, tab], ([target, enabled], _previous, onC
 }, { flush: 'post' });
 onActivated(() => { pageActive.value = true; });
 onDeactivated(() => { pageActive.value = false; });
+
+// 旗鯖fork(2026-12-09 切断表示の作り直し): 通知ページを開いている間は、ナビバーのピルや右下のカードより、このページのタブのカプセルに切断の帯を出す
+const capsuleEl = useTemplateRef<HTMLElement>('capsuleEl');
+const connectionOwned = useConnectionHost('page', pageActive);
+const connectionStripOpen = computed(() => connectionOwned.value && connectionStatus.stripOpen.value);
 onBeforeUnmount(pullRefresh.dispose);
 
 // 旗鯖fork: /my/notifications?tab=concrnt から開いたときはコンカレントのタブを選ぶ。
@@ -325,6 +336,12 @@ definePage(() => !props.notification ? {
 }
 
 .htkPillCapsule {
+	// 旗鯖fork(2026-12-09 切断表示の作り直し): 切断の帯の色は Misskey のテーマの色
+	--hata-conn-fg: var(--MI_THEME-fg);
+	--hata-conn-line: var(--MI_THEME-divider);
+	--hata-conn-line-strong: color-mix(in srgb, var(--MI_THEME-fg) 16%, transparent);
+	--hata-conn-hover: var(--MI_THEME-buttonHoverBg);
+	--hata-conn-muted: color-mix(in srgb, var(--MI_THEME-fg) 64%, transparent);
 	position: relative;
 	min-width: 0;
 	max-width: 100%;
@@ -334,6 +351,12 @@ definePage(() => !props.notification ? {
 	border: 1px solid var(--MI_THEME-divider);
 	border-radius: 999px;
 	overflow: clip;
+}
+
+// 帯を出している間と、帯が閉じる動きの間は、角を 999px と同じ見え方の 23px に固定する（下へ伸びても、縮む途中でも角が膨らまないように）。
+// 帯は閉じ終わると data-collapsed が付く
+.htkPillCapsule:has(> [data-connection-strip]:not([data-collapsed])) {
+	border-radius: 23px;
 }
 
 .htkPillTabsInner {
@@ -368,6 +391,13 @@ definePage(() => !props.notification ? {
 	line-height: 1.5;
 	opacity: var(--navbar-pull-prompt-opacity, 0);
 	pointer-events: none;
+}
+
+.htkPillCapsule[data-connection='true'] .pullPrompt {
+	// 引っ張って更新の案内は、帯に重ねず、帯の下に伸びた所に出す
+	inset: auto 0 0;
+	height: var(--navbar-pull-height, 0px);
+	overflow: hidden;
 }
 
 .pullIcon {

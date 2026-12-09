@@ -173,7 +173,8 @@ onUnmounted(() => {
 <style module lang="scss">
 .stack {
 	position: fixed;
-	bottom: max(20px, env(safe-area-inset-bottom, 0px));
+	// 旗鯖fork(2026-12-09 切断表示の作り直し): 右下に切断のカードが出ている間は、その上に積む
+	bottom: calc(max(20px, env(safe-area-inset-bottom, 0px)) + var(--hata-connection-card-space, 0px));
 	right: max(20px, env(safe-area-inset-right, 0px));
 	width: min(300px, calc(100dvw - 32px));
 	display: flex;

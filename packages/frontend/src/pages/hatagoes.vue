@@ -32,7 +32,7 @@
 		     2026-11-27 段階8g：スマホの Hatady も同じロゴ。押すと記録（＝ホーム）へ（キャンバス HatadyMobile） -->
 		<h1 v-if="narrowShell" :class="[$style.lookTitle, brandLabel === 'Hatask' && $style.lookTitleBrand]" :aria-label="brandLabel === 'Hatask' ? brandLabel : undefined"><template v-if="brandLabel === 'Hatask'"><HataAppLogo app="hatask" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" :tapSequence="logoTapSequence.hatask" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatask" :onDark="brandOnDark" aria-hidden="true"/></template><button v-else-if="shellMode === 'hatafeed'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" :aria-label="shellCopyX.hataFeedSwitchProject({ feedProjectName })" @click="openProjectSwitch"><HataAppLogo app="hatafeed" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatafeed" :onDark="brandOnDark" aria-hidden="true"/></button><button v-else-if="shellMode === 'hatady'" type="button" :class="[$style.feedTitle, $style.lookTitleBrand]" :aria-label="shellCopy.goHatadyRecords" @click="openHatadyRecord"><HataAppLogo app="hatady" :size="20" motion="startup" :monochrome="brandOnDark" :active="shellActive" aria-hidden="true"/><HataAppWordmark :class="$style.lookTitleWord" app="hatady" :onDark="brandOnDark" aria-hidden="true"/></button><template v-else>{{ brandLabel }}</template></h1>
 		<div v-else :class="$style.lookCenter">
-			<div ref="appsCapsule" :class="$style.lookCase" data-kyu-card="after" :data-app="shellMode === 'hatafeed' || shellMode === 'hatady' ? shellMode : undefined" :data-welcome="caseMode === 'welcome'" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+			<div ref="appsCapsule" :class="$style.lookCase" data-kyu-card="after" :data-app="shellMode === 'hatafeed' || shellMode === 'hatady' ? shellMode : undefined" :data-welcome="caseMode === 'welcome'" :data-notice="noticeGlowVisible || connectionStripOpen" :data-connection="connectionStripOpen" data-connection-radius="26" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 				<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 				<span v-if="caseMode === 'welcome'" role="status" :class="$style.lookWelcome"><HataShellIcon :class="$style.lookHand" name="hand" :size="22"/><span>{{ welcomeText }}</span></span>
 				<!-- 旗鯖fork(2026-11-24): HataFeed の PC は融合型のナビ（キャンバス HataFeedPC）。他のアプリ（Hatask・Hatady）｜HataFeed のロゴ｜画面タブ。
@@ -62,6 +62,7 @@
 					<button type="button" :class="$style.lookTab" aria-label="Apps" title="Apps" :aria-current="location.view === 'apps' ? 'page' : undefined" @click="openApps"><HataShellIcon name="apps" viewBox="2.4 2.4 19.2 19.2" :size="24" :stroke="1.9"/><span :class="$style.lookWord">Apps</span></button>
 					<button v-for="app in otherApps" :key="app.id" type="button" :class="$style.lookTab" :aria-label="app.label" :title="app.label" @click="openApp(app.id)"><HataAppMark :app="app.id" :size="24" cut="var(--hl-panel)"/><span :class="$style.lookWord">{{ app.label }}</span></button>
 				</nav>
+				<MkConnectionStrip v-if="connectionOwned && !narrowShell" place="case" :class="$style.connectionStrip"/>
 				<div ref="desktopNoticeHost" :class="$style.noticeHost" :style="noticeHostStyle"></div>
 			</div>
 		</div>
@@ -108,7 +109,7 @@
 	<!-- 段階④: スマホの Apps の画面は、見出しと入れ物のあいだにアプリ紹介のカルーセル（キャンバス MergedMobile。中身はコントロールパネル「Apps のカルーセル」） -->
 	<div v-if="narrowShell && location.view === 'apps' && appsSlides.length" :class="$style.appsCarouselRow"><HatagoesAppsCarousel :slides="appsSlides" @open="openHomeLauncherScreen"/></div>
 	<div v-if="mobileCase" ref="screenNav" data-shell-case :class="$style.lookCaseRow" :data-feed="shellMode === 'hatafeed' || undefined" :data-hatady="shellMode === 'hatady' || undefined">
-		<div ref="mobileNoticeSurface" :class="$style.lookMobileCase" data-kyu-card="after" :data-mode="caseMode" :data-notice="noticeGlowVisible" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+		<div ref="mobileNoticeSurface" :class="$style.lookMobileCase" data-kyu-card="after" :data-mode="caseMode" :data-notice="noticeGlowVisible || connectionStripOpen" :data-connection="connectionStripOpen" data-connection-radius="26" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<div v-if="caseMode === 'welcome'" role="status" :class="$style.lookWelcome"><HataShellIcon :class="$style.lookHand" name="hand" :size="22"/><span>{{ welcomeText }}</span></div>
 			<div v-else-if="caseMode === 'confirm'" role="alertdialog" :aria-label="shellCopyX.closeAppQuestion({ closingAppName })" :class="$style.lookConfirm" @keydown.esc.stop="cancelCaseClose">
@@ -133,6 +134,7 @@
 				<HatagoesSupportButton bare :current="location.view === 'app' && currentScreen?.id === 'hatask.support'" :class="[$style.lookTab, $style.lookExtra]" @open="navigate('/hatask?tab=support')"/>
 				<button v-for="screen in activeStaffScreens" :key="screen.id" type="button" :class="[$style.lookTab, $style.lookExtra]" :aria-label="screenLabel(screen)" :title="screenLabel(screen)" :aria-current="isCurrent(screen) ? 'page' : undefined" @click="openScreen(screen)"><HataFeatureIcon v-if="hataFeatureForScreen(screen.id)" bare mode="theme" :feature="hataFeatureForScreen(screen.id)!" :size="20"/><i v-else :class="screen.icon" aria-hidden="true"></i></button>
 			</nav>
+			<MkConnectionStrip v-if="connectionOwned && narrowShell" place="case" :class="$style.connectionStrip"/>
 			<div ref="mobileNoticeHost" :class="$style.mobileNoticeHost" :style="noticeHostStyle"></div>
 		</div>
 	</div>
@@ -144,12 +146,13 @@
 			<button v-if="mobileHatady && !hasScreenCapsule" type="button" :class="$style.navBack" :aria-label="shellCopy.goBack" :title="shellCopy.goBack" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 			<button v-if="!mobileHatady" type="button" :class="$style.brand" :aria-label="brandLabel" @click="openBrandHome"><HataAppLogo :key="brandApp" :monochrome="brandOnDark" :app="brandApp" :size="narrowShell ? 20 : 24" motion="startup" :active="shellActive" :tapSequence="logoTapSequence[brandApp]"/><Transition mode="out-in" :enterActiveClass="$style.brandEnter" :leaveActiveClass="$style.brandLeave" :enterFromClass="$style.brandHidden" :leaveToClass="$style.brandHidden"><HataAppWordmark :key="brandApp" :class="$style.brandText" :app="brandApp" :onDark="brandOnDark"/></Transition></button>
 		</div>
-		<div :class="$style.appsSlot"><nav ref="appsCapsule" :class="$style.apps" :style="{ '--hg-app-count': otherApps.length + (narrowShell ? 1 : 2) }" :aria-label="shellCopy.apps" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+		<div :class="$style.appsSlot"><nav ref="appsCapsule" :class="$style.apps" :data-connection="connectionStripOpen" :style="{ '--hg-app-count': otherApps.length + (narrowShell ? 1 : 2) }" :aria-label="shellCopy.apps" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && !narrowShell && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<button type="button" aria-label="Hatask" title="Hatask" :aria-current="location.view === 'home' ? 'page' : undefined" @click="tapLogo('hatask'); switchToHataskHome()"><HataAppLogo bare app="hatask" :size="20" :active="shellActive" :tapSequence="logoTapSequence.hatask"/><HataAppWordmark app="hatask" :onDark="brandOnDark" :inheritColor="location.view === 'home'"/></button>
 			<button v-if="!narrowShell" type="button" aria-label="Apps" title="Apps" @click="openApps"><HataShellIcon name="apps" viewBox="2.4 2.4 19.2 19.2" :size="20" :stroke="1.9"/><span :class="$style.wordmark">Apps</span></button>
 			<button v-for="app in otherApps" :key="app.id" type="button" :aria-label="app.label" :title="app.label" :aria-pressed="location.view === 'app' && location.app === app.id" @click="tapLogo(app.id); openApp(app.id)"><HataAppLogo bare :app="app.id" :size="20" :active="shellActive" :tapSequence="logoTapSequence[app.id]"/><HataAppWordmark :app="app.id" :onDark="brandOnDark" :inheritColor="location.view === 'app' && location.app === app.id"/></button>
 			<span :class="$style.activePill" data-kyu-pill :style="appsPillStyle" aria-hidden="true"></span>
+			<MkConnectionStrip v-if="connectionOwned && !narrowShell" place="case" :class="$style.connectionStrip"/>
 			<div ref="desktopNoticeHost" :class="$style.noticeHost" :style="noticeHostStyle"></div>
 		</nav></div>
 		<div :class="$style.actions">
@@ -165,7 +168,7 @@
 	<nav ref="screenNav" :class="$style.screenNav" :data-home="location.view === 'home'" :data-hatady="hatadyHeaderVisible" :data-mobile-hatask="narrowShell && location.view === 'app' && location.app === 'hatask' && hasScreenCapsule" :data-notification="noticeGlowVisible" :aria-label="shellCopy.screens">
 		<div v-show="hatadyHeaderVisible && !narrowShell" ref="hatadyHeaderDate" :class="$style.hatadyDate"></div>
 		<button v-if="location.view !== 'home' && (!mobileHatady || hasScreenCapsule)" type="button" :class="$style.navBack" :aria-label="shellCopy.goBack" :title="shellCopy.goBack" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
-		<div v-show="hasScreenCapsule" :class="$style.screenCapsuleSlot"><div ref="mobileNoticeSurface" :class="$style.mobileNoticeSurface" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
+		<div v-show="hasScreenCapsule" :class="$style.screenCapsuleSlot"><div ref="mobileNoticeSurface" :class="$style.mobileNoticeSurface" :data-connection="connectionStripOpen" data-connection-radius="26" @pointerenter="onNoticePointerEnter" @pointerleave="noticeHovered = false" @pointercancel="noticeHovered = false" @focusin="onNoticeFocusIn" @focusout="onNoticeFocusOut">
 			<div v-if="shellActive && !dialogNoticeTarget && noticeGlowVisible && narrowShell && hasScreenCapsule && noticeGeometryReady" :class="$style.noticeBloom" :data-leaving="noticeGlowLeaving" aria-hidden="true"><svg :viewBox="noticeViewBox" :style="noticeSvgStyle"><path v-for="path in noticePaths" :key="path" :d="path" pathLength="100" :style="{ strokeDashoffset: noticeProgress }"/></svg></div>
 			<div ref="screenCapsule" :class="$style.screenCapsule">
 			<template v-if="location.view === 'app'">
@@ -173,6 +176,7 @@
 			</template>
 				<span :class="$style.activePill" data-kyu-pill :style="screensPillStyle" aria-hidden="true"></span>
 			</div>
+			<MkConnectionStrip v-if="connectionOwned && narrowShell" place="case" :class="$style.connectionStrip"/>
 			<div ref="mobileNoticeHost" :class="$style.mobileNoticeHost" :style="noticeHostStyle"></div>
 		</div></div>
 		<div v-show="hatadyHeaderVisible" ref="hatadyHeaderActions" :class="$style.hatadyActions">
@@ -263,6 +267,8 @@
 	<!-- 旗鯖fork(2026-11-24): HataFeed のスマホの詳細・下のシートを重ねる面（見出しと下のナビも覆う）。中身は HataFeed の画面が差し込む -->
 	<div ref="feedOverlay" :class="$style.feedOverlay"></div>
 	<MkHataskeyNotificationToasts v-if="shellActive && !inheritedNotices" :context="noticeContext" :receiveExternal="ownsNoticeSurface"/>
+	<!-- 旗鯖fork(2026-12-09 切断表示の作り直し): 切断しているあいだ、お知らせを入れる上のカプセルの外周を点線でなぞる -->
+	<MkConnectionOutline v-if="connectionOwned" :target="shellNoticeOutline" :suspended="noticeGlowVisible"/>
 	<Teleport to="body">
 		<HatagoesDialog :open="shellActive && searchOpen" preferType="dialog" keepRendered @close="closeSearch" @closed="restoreSearchFocus">
 			<div :class="[$style.overlayTheme, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :style="shellStyle">
@@ -329,6 +335,9 @@ import { hatadyTheme } from '@/utility/hatady-prefs.js';
 import { hatadyDialogSurfaces, hatadyNotice } from '@/utility/hatady-ui.js';
 import { hataFeedDraftPromptOpen, registerHataFeedNoticeHost } from '@/utility/hatafeed-ui.js';
 import MkHataskeyNotificationToasts from '@/components/MkHataskeyNotificationToasts.vue';
+import MkConnectionStrip from '@/components/MkConnectionStrip.vue';
+import MkConnectionOutline from '@/components/MkConnectionOutline.vue';
+import { connectionStatus, useConnectionHost } from '@/utility/connection-status.js';
 import { createHataskeyNotificationToasts, getToastDuration, hataskeyNotificationToastsKey, notificationOutlinePaths, registerNotificationPageContext } from '@/utility/hataskey-notification-toast.js';
 import { HATAGOES_CATALOG, getHatagoesCatalogGroup, getHatagoesScreen, isHatagoesVisibleScreen } from '@/utility/hatagoes-catalog.js';
 import { getHatagoesOrigin, hatagoesAppForPath, hatagoesPaneKey, hatagoesScreenPath, hatagoesUrl, isHatagoesCurrentScreen, isHatagoesPath, readHatagoesLocation } from '@/utility/hatagoes-navigation.js';
@@ -508,6 +517,10 @@ const noticeTarget = computed(() => dialogNoticeTarget.value ?? (narrowShell.val
 const shellNoticeOutline = computed(() => (narrowShell.value ? noticeInCase.value ? mobileNoticeSurface.value : fallbackNoticeSurface.value : appsCapsule.value) ?? null);
 // 面の中の入れ物（data-notice-outline）に出すときは、お知らせの場所だけでなく入れ物のまわりをなぞる
 const noticeOutline = computed(() => dialogNoticeTarget.value?.closest<HTMLElement>('[data-notice-outline]') ?? dialogNoticeTarget.value ?? shellNoticeOutline.value);
+// 旗鯖fork(2026-12-09 切断表示の作り直し): お知らせを入れる上のカプセルがあるあいだは、切断の帯もそこに入れる（タブのすぐ下）。
+// 入れ物の無い狭い画面（fallbackNoticeSurface）では、外側の UI のピルに任せる。小さな画面のダイアログにお知らせを出しているときも、帯はカプセルのまま
+const connectionOwned = useConnectionHost('page', computed(() => shellActive.value && (!narrowShell.value || noticeInCase.value)));
+const connectionStripOpen = computed(() => connectionOwned.value && connectionStatus.stripOpen.value);
 const noticeSurface = {
 	active: computed(() => shellActive.value),
 	target: noticeTarget,
@@ -1755,6 +1768,8 @@ html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
 .apps > svg[data-integrated='true'], .mobileNoticeSurface > svg[data-integrated='true'], .fallbackNoticeSurface > svg[data-integrated='true'] { display: none; }
 .apps > button { min-width: 46px; }
 .noticeHost { grid-column: 1 / -1; grid-row: 2; width: 0; min-width: 100%; overflow: hidden; transition: height 350ms ease; }
+/* 旗鯖fork(2026-12-09 切断表示の作り直し): 旧 2 段の grid では、切断の帯はお知らせの段の下の段に横いっぱいで置く */
+.apps > .connectionStrip { grid-column: 1 / -1; grid-row: 3; }
 .mobileNoticeHost { display: none; width: 0; min-width: 100%; overflow: hidden; transition: height 350ms ease; }
 .apps > button[aria-pressed=true], .apps > button[aria-current=page] { color: var(--on-accent, var(--MI_THEME-fgOnAccent)); font-weight: 800; }
 .activePill { position: absolute; z-index: 0; left: 0; pointer-events: none; border-radius: var(--hg-button); background: var(--accent); transition: transform 280ms cubic-bezier(.22,1,.36,1), width 280ms cubic-bezier(.22,1,.36,1), height 280ms cubic-bezier(.22,1,.36,1), top 280ms cubic-bezier(.22,1,.36,1), border-radius 280ms cubic-bezier(.22,1,.36,1), opacity 120ms ease; }
@@ -2088,6 +2103,9 @@ html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
 /* 旗鯖fork(2026-11-27 段階8g): スマホの Hatady の2段目。入れ物の地と枠は出さない（タブのカプセル・通知・＋がそれぞれ自分の形。キャンバス HatadyMobile）。閉じる確認のときはいつもの入れ物 */
 .lookCaseRow[data-hatady='true'] { height: auto; min-height: 44px; margin: 0 10px 8px; }
 .lookCaseRow[data-hatady='true'] > .lookMobileCase[data-mode='tabs'] { padding: 0; border-color: transparent; background: transparent; }
+/* 旗鯖fork(2026-12-09 切断表示の作り直し): 地も枠も無い Hatady のタブの入れ物は、切断の帯を出すあいだだけ、お知らせの光の下地と同じ地・枠・余白を足す */
+.lookCaseRow[data-hatady='true'] > .lookMobileCase { transition: border-radius 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 0.52s, background-color .3s ease, border-color .3s ease, padding .35s cubic-bezier(.22, 1, .36, 1); }
+.lookCaseRow[data-hatady='true'] > .lookMobileCase[data-mode='tabs'][data-connection='true'] { padding: 4px; background: var(--hl-panel); border-color: var(--hl-line); }
 .dyRowMobile { display: block; }
 .lookCaseRow[data-feed='true'] > .lookMobileCase { transition: border-color 0.4s, border-radius 0.5s cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 0.5s; }
 .lookCaseRow[data-feed='true'] > .lookMobileCase[data-mode='tabs']:has([data-feed-action='open']) { border-color: var(--hl-accent); border-radius: 26px; box-shadow: 0 16px 40px rgb(0 0 0 / 30%); }
@@ -2117,6 +2135,16 @@ html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
 /* タブの入れ物。開いたときに Welcome で手を振り、通知が来ると下へ伸びる（キャンバスの .hg-case） */
 .lookCase { position: relative; isolation: isolate; display: flex; flex-direction: column; box-sizing: border-box; flex: 0 1 auto; min-width: 0; min-height: 54px; padding: 4px; border: 1px solid var(--hl-line); border-radius: 27px; background: var(--hl-panel); transition: width 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), border-radius 0.52s cubic-bezier(0.2, 0.75, 0.2, 1), box-shadow 0.52s; }
 .lookCase[data-notice='true'], .lookMobileCase[data-notice='true'], .lookMobileCase[data-mode='confirm'] { border-radius: 26px; box-shadow: 0 16px 36px #00000052; }
+/* 旗鯖fork(2026-12-09 切断表示の作り直し): PC では、切断の帯を出すあいだ入れ物を帯の中身が入る幅にする */
+.lookCase[data-connection='true'] { min-width: min(400px, 100%); }
+/* 切断の帯の色は Hata Look の色。旧 2 段の入れ物（--hl-* が無い）は --rule に戻る。警告と成功の色は Misskey のテーマのまま */
+.lookCase, .lookMobileCase, .apps, .mobileNoticeSurface {
+	--hata-conn-fg: var(--hl-text);
+	--hata-conn-muted: var(--hl-sub);
+	--hata-conn-line: var(--hl-line, var(--rule));
+	--hata-conn-line-strong: var(--hl-line2, var(--hl-line, var(--rule)));
+	--hata-conn-hover: var(--hl-accent-soft);
+}
 .lookWelcome { display: flex; align-items: center; justify-content: center; gap: 10px; height: 44px; padding: 0 28px; font-family: Righteous, sans-serif; font-synthesis: none; font-size: 18px; letter-spacing: 0.03em; white-space: nowrap; }
 .lookTabs { position: relative; isolation: isolate; display: flex; gap: 4px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .lookTabs > .activePill { z-index: -1; border-radius: 999px; background: var(--hl-accent-fill, var(--hl-accent)); }

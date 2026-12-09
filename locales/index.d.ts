@@ -15642,6 +15642,16 @@ export interface Locale extends ILocale {
         "hasDeliveryTargets": string;
     };
     "_hata": {
+        "connectionStatus": {
+            /**
+             * 自動で再接続しています…
+             */
+            "reconnecting": string;
+            /**
+             * 再接続しました
+             */
+            "reconnected": string;
+        };
         "_emojiWordSuggest": {
             /**
              * 絵文字の提案

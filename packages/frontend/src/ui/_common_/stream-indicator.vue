@@ -11,7 +11,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkButton small>{{ i18n.ts.doNothing }}</MkButton>
 	</div>
 </div>
-<div v-if="hasDisconnected && prefer.s.serverDisconnectedBehavior === 'quiet'" :class="$style.root" class="_panel _shadow" @click="resetDisconnected">
+<!-- 旗鯖fork(2026-12-09 切断表示の作り直し): 切断の板は、置き場（帯・カード）がどこにもない UI のときだけ出す -->
+<div v-if="connectionStatus.phase.value === 'down' && connectionHosts.current.value == null" :class="$style.root" class="_panel _shadow" @click="connectionStatus.dismiss()">
 	<div><i class="ti ti-alert-triangle"></i> {{ i18n.ts.disconnectedFromServer }}</div>
 	<div :class="$style.command" class="_buttons">
 		<MkButton small primary @click="reload">{{ i18n.ts.reload }}</MkButton>
@@ -21,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { useStream } from '@/stream.js';
 import { i18n } from '@/i18n.js';
 import MkButton from '@/components/MkButton.vue';
@@ -29,24 +30,11 @@ import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { globalEvents } from '@/events.js';
+import { bindConnectionStatus, connectionHosts, connectionStatus } from '@/utility/connection-status.js';
 
 const zIndex = os.claimZIndex('high');
 
 const hasRequireRefresh = ref(false);
-const hasDisconnected = ref(false);
-const timeoutId = ref<number>();
-
-function onDisconnected() {
-	window.clearTimeout(timeoutId.value);
-	timeoutId.value = window.setTimeout(() => {
-		hasDisconnected.value = true;
-	}, 1000 * 10);
-}
-
-function resetDisconnected() {
-	window.clearTimeout(timeoutId.value);
-	hasDisconnected.value = false;
-}
 
 function resetRequireRefresh() {
 	hasRequireRefresh.value = false;
@@ -56,18 +44,22 @@ function reload() {
 	window.location.reload();
 }
 
-if (store.s.realtimeMode) {
-	useStream().on('_connected_', resetDisconnected);
-	useStream().on('_disconnected_', onDisconnected);
+// 旗鯖fork(2026-12-09): 接続の状態はアプリに 1 つ（utility/connection-status.ts）。ここはストリームをつなぐだけにする
+let unbindStream: (() => void) | null = null;
 
-	onUnmounted(() => {
-		window.clearTimeout(timeoutId.value);
-		useStream().off('_connected_', resetDisconnected);
-		useStream().off('_disconnected_', onDisconnected);
-	});
-}
+// 設定を「控えめに表示」以外に変えたら、出している表示はすぐ消す
+watch(prefer.r.serverDisconnectedBehavior, value => {
+	if (value !== 'quiet') connectionStatus.reset();
+});
+
+onUnmounted(() => {
+	unbindStream?.();
+	unbindStream = null;
+});
 
 onMounted(() => {
+	if (store.s.realtimeMode) unbindStream = bindConnectionStatus(connectionStatus, useStream());
+
 	globalEvents.on('hasRequireRefresh', (value) => {
 		hasRequireRefresh.value = value;
 	});

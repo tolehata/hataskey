@@ -96,7 +96,9 @@ Hataskey UI 3: タイムライン。タブ・表示フィルタ・LIVE切替・�
 			</Teleport>
 			<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUISPC): PC の Hatady のタブは、タイムラインの見出しの帯（Hatady の名前の下に絞り込みの2段目） -->
 			<HatadyTimelineFilterBar v-if="!compact && isHatadyTab" :filter="hatadyFilter" variant="uis" layout="band" labels="full" refresh :class="$style.hatadyBand" @refresh="hatadyTimelineRef?.reloadTimeline()"/>
-			<div data-hata-collapse-part data-timeline-tab-gesture-ignore :class="$style.bannerStack" :data-rss="rssEnabled ? 'true' : undefined">
+			<div data-hata-collapse-part data-timeline-tab-gesture-ignore :class="$style.bannerStack" :data-rss="rssEnabled ? 'true' : undefined" :style="{ '--hk3-connection-band-space': `${connectionBandSpace}px` }">
+				<!-- 旗鯖fork(2026-12-09 切断表示の作り直し): タイムラインを出している間は、切断の帯をタイムラインの上端（知らせの帯の上）に出す -->
+				<Hk3ConnectionBand v-if="connectionOwned" :compact="compact" :focusFallback="connectionFocusFallback" @space="connectionBandSpace = $event"/>
 				<Hk3RssReader v-if="rssEnabled" :interrupted="bannerOn" :paused="rssEffectPaused" :compact="compact" :motion="motionEnabled" :composerPickerOpen="compact && emojiHostOpen" @settings="openRssSettings" @readerOpen="rssReaderOpen = $event"/>
 				<button v-if="bannerShown" ref="bannerEl" type="button" :class="$style.banner" :data-kind="bannerToast ? 'toast' : 'queue'" :tabindex="bannerOn ? undefined : -1" :inert="!bannerOn" :aria-hidden="!bannerOn || undefined" :aria-label="bannerToast ? undefined : bannerQueueLabel" @click="onBannerClick">
 					<span ref="flashEl" :class="$style.flash" aria-hidden="true"></span>
@@ -208,6 +210,8 @@ import * as Misskey from 'cherrypick-js';
 import Hk3Note from './Hk3Note.vue';
 import Hk3PostSuccess from './Hk3PostSuccess.vue';
 import Hk3RssReader from './Hk3RssReader.vue';
+import Hk3ConnectionBand from './Hk3ConnectionBand.vue';
+import { useConnectionHost } from '@/utility/connection-status.js';
 import Hk3WelcomeText from './Hk3WelcomeText.vue';
 import { useWelcomeBackDisplay } from '@/utility/welcome-back-display.js';
 import { hk3PostContextKey } from './hk3-post-context.js';
@@ -272,6 +276,8 @@ const props = withDefaults(defineProps<{
 	mobileComposerOpen?: boolean;
 	mobileMenuOpen?: boolean;
 	confirmationActive?: boolean;
+	/** 切断の帯をこのタイムラインに出す（Hk3App が、タイムラインが見えていて通知の受け口になっている間だけ true にする） */
+	connectionActive?: boolean;
 }>(), {
 	compact: false,
 	active: true,
@@ -281,7 +287,19 @@ const props = withDefaults(defineProps<{
 	mobileComposerOpen: false,
 	mobileMenuOpen: false,
 	confirmationActive: false,
+	connectionActive: false,
 });
+
+// 旗鯖fork(2026-12-09 切断表示の作り直し): 切断の帯の置き場。帯の高さだけ、浮かぶ知らせ（RSS を出しているとき）を下げる
+const connectionOwned = useConnectionHost('page', computed(() => props.connectionActive));
+const connectionBandSpace = ref(0);
+
+// × で切断の帯を閉じたときのフォーカスの移し先。帯の置き場（知らせの帯の並び）には押せる所が無いので、
+// いま見えているタブの帯（スマホは上のカプセル、PC は横の列）の、選ばれているタブへ移す
+function connectionFocusFallback(): HTMLElement | null {
+	const nav = props.compact ? mobileCapsuleEl.value : navEl.value;
+	return nav?.querySelector<HTMLElement>('button[data-active="true"]:not(:disabled)') ?? nav?.querySelector<HTMLElement>('button:not(:disabled)') ?? null;
+}
 
 const composerPosition = computed(() => props.compact ? 'bottom' : prefer.r.hataskeyUi3ComposerPosition.value);
 
@@ -2653,7 +2671,8 @@ defineExpose({ focusConcrntComposer: () => concrntTimelineRef.value?.focusCompos
 	}
 	&[data-rss] > .banner {
 		position: absolute;
-		top: 0;
+		// 旗鯖fork(2026-12-09 切断表示の作り直し): 切断の帯が出ている間は、その下に浮かべる
+		top: var(--hk3-connection-band-space, 0px);
 		left: 0;
 		z-index: 1;
 	}

@@ -3482,6 +3482,9 @@ _qr:
   raw: "文字"
   mfm: "MFC"
 _hata:
+  connectionStatus:
+    reconnecting: "正在自動重新連線…"
+    reconnected: "已重新連線"
   _notificationFilter:
     botNotifications: "來自機器人的通知"
     botNotificationsDescription: "顯示來自標記為機器人的帳號的通知。"

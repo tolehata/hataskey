@@ -38,7 +38,7 @@ Hataskey UI 3 Beta の画面全体。デスクトップは「メニュー | タ�
 				<Hk3SideWorkspace :class="$style.workspace" :mode="isHataGoesPage ? 'full' : workspaceMode" :pageActive="!isHome" :pageInert="confirmationActive" :timelineActive="timelineVisible && !isHataGoesPage" :controls="isHataGoesPage ? false : sidePageSession" :preservePageNavigation="preservePageNavigation" :title="props.pageMetadata?.title ?? ''" :reduceMotion="reduceMotionActive" :glass="prefer.r.hataskeyUi3TimelineBackground.value" :pageClass="$style.page" :expandLabel="copy.sidePageExpand" :restoreLabel="copy.sidePageRestore" :closeLabel="copy.sidePageClose" @toggle="toggleSidePage" @close="closeSidePage">
 					<template #page><RouterView v-if="!isHome"/></template>
 					<template #timeline>
-						<Hk3Timeline v-if="isHome || sidePageSession" ref="timelineRef" :active="timelineVisible" :narrow="sidePageSplit" :confirmationActive="confirmationActive" @punchBusy="punchBusy = $event">
+						<Hk3Timeline v-if="isHome || sidePageSession" ref="timelineRef" :active="timelineVisible" :narrow="sidePageSplit" :confirmationActive="confirmationActive" :connectionActive="timelineNoticeActive" @punchBusy="punchBusy = $event">
 							<Hk3Composer v-show="!isHatadyTimeline && !isConcrntTimeline" ref="composerRef" :inert="isHatadyTimeline || isConcrntTimeline" :aria-hidden="isHatadyTimeline || isConcrntTimeline" :menuPlacement="prefer.r.hataskeyUi3ComposerPosition.value === 'top' ? 'down' : 'up'"/>
 							<button v-if="isHatadyTimeline" type="button" :class="$style.hatadyRecordBar" @click="launchHatadyRecord"><BookOpen :size="18"/>{{ i18n.ts._hata._hatasabaUi._simple.record }}</button>
 						</Hk3Timeline>
@@ -63,7 +63,7 @@ Hataskey UI 3 Beta の画面全体。デスクトップは「メニュー | タ�
 		<Hk3SideWorkspace :class="$style.mobileWorkspace" :mode="isHome ? 'home' : 'full'" :pageActive="!isHome" :pageInert="confirmationActive" :timelineActive="timelineVisible" :controls="sidePageSession" :preservePageNavigation="preservePageNavigation" :title="props.pageMetadata?.title ?? ''" :inert="confirmationActive || drawerOpen || mobileDockExpanded || mobilePane != null" mobile :reduceMotion="reduceMotionActive" :glass="prefer.r.hataskeyUi3TimelineBackground.value" :pageClass="`${$style.page} ${$style.mobilePage}`" :expandLabel="copy.sidePageExpand" :restoreLabel="copy.sidePageRestore" :closeLabel="copy.sidePageClose" @close="closeSidePage">
 			<template #page><RouterView v-if="!isHome"/></template>
 			<template #timeline>
-				<Hk3Timeline v-if="isHome || sidePageSession" ref="timelineRef" compact :active="timelineVisible" :narrow="false" :confirmationActive="confirmationActive" :mobileComposerTarget="mobileDockRef?.composerTarget ?? null" :mobileComposerOpen="mobileDockRef?.composerOpened ?? false" :mobileDockHeight="mobileDockRef?.dockHeight ?? 0" :mobileMenuOpen="mobileDockExpanded || drawerOpen || mobilePane != null" @punchBusy="punchBusy = $event" @mobileCollection="mobileDockRef?.openCollection($event)" @revealComposer="mobileDockRef?.openComposer()">
+				<Hk3Timeline v-if="isHome || sidePageSession" ref="timelineRef" compact :active="timelineVisible" :narrow="false" :confirmationActive="confirmationActive" :connectionActive="timelineNoticeActive" :mobileComposerTarget="mobileDockRef?.composerTarget ?? null" :mobileComposerOpen="mobileDockRef?.composerOpened ?? false" :mobileDockHeight="mobileDockRef?.dockHeight ?? 0" :mobileMenuOpen="mobileDockExpanded || drawerOpen || mobilePane != null" @punchBusy="punchBusy = $event" @mobileCollection="mobileDockRef?.openCollection($event)" @revealComposer="mobileDockRef?.openComposer()">
 					<Hk3Composer v-show="!isHatadyTimeline && !isConcrntTimeline" ref="composerRef" :inert="isHatadyTimeline || isConcrntTimeline" :aria-hidden="isHatadyTimeline || isConcrntTimeline" compact menuPlacement="up" @posted="mobileDockRef?.closeComposer(true)"/>
 				</Hk3Timeline>
 			</template>
@@ -226,6 +226,8 @@ const sideNavSeamless = computed(() => (isHome.value || sidePageSession.value)
 	&& prefer.r.hataskeyUi3TimelineBackground.value && prefer.r.hataskeyUi3SideMenuBackground.value);
 const drawerOpen = ref(false);
 const mobilePane = ref<'widgets' | 'hatask' | null>(null);
+// タイムラインが見えていて、スマホで引き出しや横の画面に覆われていない間。通知の受け口と、切断の帯（2026-12-09）の置き場に使う
+const timelineNoticeActive = computed(() => timelineVisible.value && !(isMobile.value && (drawerOpen.value || mobilePane.value != null)));
 let mobilePaneOpener: HTMLElement | null = null;
 
 const profile = computed(() => getActiveHataSideProfile(hataSideStudioStore.value));
@@ -866,7 +868,7 @@ onMounted(() => {
 	releaseNoteConfirmation = registerNoteActionConfirmation(noteConfirmationHost.offer);
 	// MkToast などが統合表示を選べるよう、受け口の表示先を持たせる。
 	noticeContext.target.value = rootEl.value;
-	releaseNoticeContext = registerNotificationPageContext(noticeContext, () => timelineVisible.value && !(isMobile.value && (drawerOpen.value || mobilePane.value != null)));
+	releaseNoticeContext = registerNotificationPageContext(noticeContext, () => timelineNoticeActive.value);
 	window.addEventListener('external-notification', onExternalNotification);
 	window.addEventListener(CONCRNT_NOTIFICATION_EVENT, onConcrntNotification);
 });

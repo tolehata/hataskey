@@ -3619,6 +3619,9 @@ _qr:
 
 # 旗鯖独有功能。地震、海啸功能不在翻译范围内。
 _hata:
+  connectionStatus:
+    reconnecting: "正在自动重新连接…"
+    reconnected: "已重新连接"
   _seasonalTree:
     title: "四季之树"
     description: "随季节和时刻变化的小小风景"
