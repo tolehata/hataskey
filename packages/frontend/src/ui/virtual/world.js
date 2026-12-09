@@ -890,6 +890,11 @@ export function createWorld() {
 			onNear: uid => { if (nearGate.near(uid)) events.emit('pageNear', { uid, near: true }); },
 			// 臨時のページの × の名前。本物の画面は言語ファイルの字を start の labels で渡す（省くと日本語）
 			...(o.labels?.closePage ? { closeLabel: o.labels.closePage } : {}),
+			...(o.labels?.maximizePage ? { maximizeLabel: o.labels.maximizePage } : {}),
+			...(o.labels?.restorePage ? { restoreLabel: o.labels.restorePage } : {}),
+			...(o.labels?.pageControls ? { controlsLabel: o.labels.pageControls } : {}),
+			// 臨時のページの板を大きくした・戻した（板の外のカプセルでも）。上のナビの段のカプセルの絵を合わせるのは Vue
+			onMaxChange: (uid, maxed) => events.emit('tempMaxChanged', { uid, maxed }),
 		});
 		cleanups.push(() => css3d.querySelector(':scope > .glass-pages')?.remove());
 		let shownPage = -1;
@@ -1763,6 +1768,7 @@ export function createWorld() {
 			},
 			openTemp: (entry, after) => openTempPage({ kind: entry.kind, app: entry.app ?? null, name: entry.name ?? null }, after ?? currentUid()),
 			closeTemp: uid => closeTempPage(uid),
+			setTempMax: (uid, maxed) => { if (entryOf(uid)?.temp) glassPages.setMax(uid, maxed); },
 			pageHost(uid) {
 				const e = entryOf(uid);
 				return e ? pageFor(e).content ?? null : null;
@@ -1927,6 +1933,9 @@ export function createWorld() {
 		},
 		closeTemp(uid) {
 			live?.closeTemp?.(uid);
+		},
+		setTempMax(uid, maxed) {
+			live?.setTempMax?.(uid, maxed);
 		},
 		pageHost(uid) {
 			return live?.pageHost?.(uid) ?? null;

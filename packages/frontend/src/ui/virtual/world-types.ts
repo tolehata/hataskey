@@ -172,11 +172,15 @@ export type VStartOptions = {
 	reduceMotion?: boolean;
 	/**
 	 * 景色の側が DOM に書く字を、外から渡す口（移した .js は日本語の直書きなので、本物の画面は言語ファイルの字を渡す）。
-	 * 省くと移した .js の日本語のまま（モックと同じ）。pageName は景色の板の aria-label（輪の項目の名前）、closePage は臨時のページの × の名前
+	 * 省くと移した .js の日本語のまま（モックと同じ）。pageName は景色の板の aria-label（輪の項目の名前）、closePage は臨時のページの × の名前、
+	 * maximizePage・restorePage は臨時のページの拡大のボタンの名前（大きくする・戻す）、pageControls はその 2 つを包むカプセルの名前
 	 */
 	labels?: {
 		pageName?: (entry: VRingEntry) => string;
 		closePage?: string;
+		maximizePage?: string;
+		restorePage?: string;
+		pageControls?: string;
 	};
 };
 
@@ -210,6 +214,8 @@ export type VWorldEvents = {
 	seatTap: { userId: string; floor: VFloor; x: number; y: number };
 	/** 輪が変わった（setRing・階に着いた・臨時のページの出し入れ）。index は今のページ */
 	ringChanged: { floor: VFloor; ring: VRingEntry[]; index: number };
+	/** 臨時のページの板を大きくした・戻した（setTempMax か、板の外のカプセルの拡大のボタン）。閉じた板は知らせない */
+	tempMaxChanged: { uid: string; maxed: boolean };
 	/** 今のページ（点）か行き先のページが変わった */
 	pageChanged: { uid: string; index: number; targetUid: string; targetIndex: number };
 	/** 今のページを離れた（なぞりはじめ・行き先が替わった。logic/page-leave.js）。開いていたカードやポップアップを閉じるのは Vue */
@@ -274,6 +280,8 @@ export interface VWorld {
 	/** 臨時のページを開く（今のページのすぐ右。同じものがあればそこへ回る）。開いた・回った先の uid。閉じている途中なら null */
 	openTemp(entry: VTempRequest, afterUid?: string): string | null;
 	closeTemp(uid: string): void;
+	/** 臨時のページの板を、板を置いてよい上下いっぱい・窓の横いっぱいに一時的に大きくする（false で戻す。logic/temp-max.js）。臨時でなければ何もしない */
+	setTempMax(uid: string, maxed: boolean): void;
 	/** 板の中身の入れ物（Teleport の先）。焚き火・書斎と、輪にないページは null */
 	pageHost(uid: string): HTMLElement | null;
 	/** 板を置いてよい上と下の端（画面の px。上のナビの下の縁＋12、下のページの点の上−8）。null は収めない */

@@ -14,8 +14,9 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 <template>
 <div :class="[$style.root, vRootClass]" @pointerdown.capture="onScenePointerDown">
 	<canvas id="v-scene" ref="sceneEl" :class="$style.scene" :aria-label="i18n.ts._hata._uiV.sceneLabel"></canvas>
-	<!-- 板の右上の ×（景色が自分で閉じる臨時のページ）は、閉じている途中として覚える（data/ring-edit.ts の createClosingTemps） -->
-	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]" @click.capture="closingTemps.panelClick"></div>
+	<!-- 板の外の ×（景色が自分で閉じる臨時のページ）は、閉じている途中として覚える（data/ring-edit.ts の createClosingTemps）。
+	     [拡大｜×] のカプセルを上のナビの段に出せる間は、板の外のものを隠す（data-temp-ctrl-up。VPageHost の CSS） -->
+	<div id="v-css3d" ref="css3dEl" :class="[$style.layer, $style.css3d]" :data-temp-ctrl-up="tempCtrlUp || undefined" @click.capture="closingTemps.panelClick"></div>
 	<!-- ガラスの板の中身（景色の CSS3D の板の入れ物 pageHost に描く。設計 6.5.1） -->
 	<VPageHost ref="pageHost" :ring="ring" :floor="ringFloor" :portrait="pagePortrait" @ringEntry="onRingEntry" @route="routeFlow.tempMoved" @moved="vHistory.moved"/>
 	<!-- お知らせのダイアログ（中身は景色の CSS3D の入れ物 announcementHost に描く。開くたびに作り直す） -->
@@ -70,6 +71,8 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 		</template>
 		<VPageDots :names="dotNameList" :icons="dotIconMap" :current="dotCurrent" @pick="onDotPick" @ringEdit="onRingEdit"/>
 		<VSwipeTip :open="swipeTipOpen" :still="reduceMotion" @close="endSwipeTip"/>
+		<!-- 臨時のページの [拡大｜×]。上のナビの段に入るときだけここに出す（入らなければ板の外のカプセル） -->
+		<VTempControls :open="onTempPage" :maxed="tempMaxed" @close="onTempControlsClose" @max="onTempControlsMax" @placed="v => tempCtrlUp = v"/>
 		<!-- 焚き火を押すと出る選び板・吹き出し・はじめての案内と輪（状態は data/fire-flow.ts。置き場は毎コマ替わるので、入れ物ごと渡す） -->
 		<VFirePicker
 			ref="firePicker"
@@ -188,6 +191,7 @@ import VDeviceLost from './virtual/chrome/VDeviceLost.vue';
 import VRendererFailed from './virtual/chrome/VRendererFailed.vue';
 import VPageDots from './virtual/chrome/VPageDots.vue';
 import VSwipeTip from './virtual/chrome/VSwipeTip.vue';
+import VTempControls from './virtual/chrome/VTempControls.vue';
 import VChrome from './virtual/chrome/VChrome.vue';
 import VLeftIsland from './virtual/chrome/VLeftIsland.vue';
 import VPeople from './virtual/chrome/VPeople.vue';
@@ -366,8 +370,32 @@ const ringFloor = ref<VFloor>(boot.floor);
 const pageIndex = ref(0);
 /** 今のページ（行き先）が臨時のページか。臨時のページの × を板の外に置く場所を、板を置いてよい範囲から取る（syncPageRoom） */
 const onTempPage = ref(false);
+/** 今のページ（行き先）の臨時のページの uid（臨時でなければ null） */
+const tempUid = ref<string | null>(null);
+/** 大きくしている臨時のページ（景色の tempMaxChanged で覚え、輪から抜けたら忘れる） */
+const maxedTemps = ref<ReadonlySet<string>>(new Set());
+const tempMaxed = computed(() => tempUid.value != null && maxedTemps.value.has(tempUid.value));
+/** [拡大｜×] のカプセルを上のナビの段に置けるか（VTempControls が測る）。置ければ板の上に × の場所を取らず、板の外のカプセルを隠す */
+const tempCtrlUp = ref(false);
+function setTempTarget(entry: VRingEntry | undefined) {
+	onTempPage.value = entry?.temp === true;
+	tempUid.value = entry?.temp === true ? entry.uid : null;
+}
+world.events.on('tempMaxChanged', ({ uid, maxed }) => {
+	const next = new Set(maxedTemps.value);
+	if (maxed) next.add(uid);
+	else next.delete(uid);
+	maxedTemps.value = next;
+});
+function onTempControlsClose() {
+	if (tempUid.value != null) closingTemps.closeTemp(tempUid.value);
+}
+function onTempControlsMax() {
+	if (tempUid.value != null) world.setTempMax(tempUid.value, !tempMaxed.value);
+}
 world.events.on('ringChanged', r => {
-	onTempPage.value = r.ring[r.index]?.temp === true;
+	setTempTarget(r.ring[r.index]);
+	if ([...maxedTemps.value].some(uid => !r.ring.some(entry => entry.uid === uid))) maxedTemps.value = new Set([...maxedTemps.value].filter(uid => r.ring.some(entry => entry.uid === uid)));
 	ring.value = r.ring;
 	ringFloor.value = r.floor;
 	pageIndex.value = r.index;
@@ -376,7 +404,7 @@ world.events.on('ringChanged', r => {
 	pruneTimelineChoices(vStorage, r.floor, r.ring);
 });
 world.events.on('pageChanged', p => {
-	onTempPage.value = ring.value.find(entry => entry.uid === p.targetUid)?.temp === true;
+	setTempTarget(ring.value.find(entry => entry.uid === p.targetUid));
 	pageIndex.value = p.index;
 	syncCapsulesPaused();
 });
@@ -724,10 +752,10 @@ const elevatorLayer = useTemplateRef<InstanceType<typeof VElevatorLayer>>('eleva
 // 景色が板を並べるのは輪が届いたとき（ringChanged）なので、点を描き終えたあと（flush: 'post'。点が 1 つ以下なら隠れる）に測る。
 // 階を移って輪が替わったときも同じ。ほかは窓の大きさが変わったときに測り直す（onMounted の resize）
 function syncPageRoom() {
-	world.setPageRoom(measurePageRoom((chrome.value?.$el as HTMLElement | undefined) ?? null, window, { temp: onTempPage.value }));
+	world.setPageRoom(measurePageRoom((chrome.value?.$el as HTMLElement | undefined) ?? null, window, { temp: onTempPage.value, controlsUp: tempCtrlUp.value }));
 }
 
-watch([dotNameList, onTempPage], syncPageRoom, { flush: 'post' });
+watch([dotNameList, onTempPage, tempCtrlUp], syncPageRoom, { flush: 'post' });
 
 // 扉の幕・札・動きを減らす設定の幕の様子は、景色が毎コマ渡す（frame.ride）
 const rideSlowNote = ref(false);
@@ -937,7 +965,7 @@ async function start() {
 	// 失敗しても投げない（rendererFailed で知らせる）
 	// マスコットの立ち絵（使えない人・決めていない人・読めないときは null で椅子を出さない）。景色の起動を待たせない
 	void loadMascotArt().catch(() => null).then(art => { if (!disposed) world.setMascot(art); });
-	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, storage: vStorage, lowSpecRecheck, labels: { pageName: pageLabel, closePage: i18n.ts._hata._uiV.temp.close } });
+	await world.start({ canvas, css3d, capsuleLayer, prefs: boot.prefs, floor: boot.floor, storage: vStorage, lowSpecRecheck, labels: { pageName: pageLabel, closePage: i18n.ts._hata._uiV.temp.close, maximizePage: i18n.ts._hata._uiV.temp.maximize, restorePage: i18n.ts._hata._uiV.temp.restore, pageControls: i18n.ts._hata._uiV.temp.controls } });
 }
 
 /** 窓の Esc（開いている板を閉じ、なければ前の臨時のページを閉じる）。UI V を開いている間だけ聞く */

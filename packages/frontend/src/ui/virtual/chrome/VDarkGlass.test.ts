@@ -17,12 +17,12 @@ vi.mock('@/os.js', () => ({ alert: vi.fn() }));
 
 let app: App | undefined;
 let host: HTMLElement;
-const state = reactive({ page: 'home', portrait: false, flow: false });
+const state = reactive({ page: 'home', portrait: false, flow: false, fill: false });
 
 function mount() {
 	host = window.document.createElement('div');
 	window.document.body.append(host);
-	app = createApp({ render: () => h(VDarkGlass, { page: state.page, portrait: state.portrait, flow: state.flow }, () => h('p', { class: 'inside' }, 'x')) });
+	app = createApp({ render: () => h(VDarkGlass, { page: state.page, portrait: state.portrait, flow: state.flow, fill: state.fill }, () => h('p', { class: 'inside' }, 'x')) });
 	app.mount(host);
 }
 
@@ -35,6 +35,7 @@ afterEach(() => {
 	state.page = 'home';
 	state.portrait = false;
 	state.flow = false;
+	state.fill = false;
 });
 
 describe('VDarkGlass', () => {
@@ -66,6 +67,16 @@ describe('VDarkGlass', () => {
 		state.portrait = true;
 		await nextTick();
 		expect([s.width, s.height, s.transform]).toEqual(['380px', '690px', 'scale(2)']);
+	});
+
+	test('fill（臨時のページ）：大きさを決めず、入れ物（板）いっぱいを倍率で割って組む（横長 100%・縦長 50% を 2 倍）', async () => {
+		state.fill = true;
+		mount();
+		const s = frame().style;
+		expect([s.position, s.width, s.height, s.transformOrigin, s.transform]).toEqual(['absolute', '100%', '100%', '0 0', 'scale(1)']);
+		state.portrait = true;
+		await nextTick();
+		expect([s.width, s.height, s.transform]).toEqual(['50%', '50%', 'scale(2)']);
 	});
 
 	test('お気に入り（横長は 440×900 を 1.1 倍）など、種類ごとの板の大きさに合わせる', async () => {

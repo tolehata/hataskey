@@ -4630,6 +4630,9 @@ _hata:
     temp:
       loading: "正在加载…"
       close: "关闭此页面"
+      maximize: "放大"
+      restore: "恢复原来的大小"
+      controls: "页面操作"
     ringEd:
       title: "排列页面"
       cancel: "取消"

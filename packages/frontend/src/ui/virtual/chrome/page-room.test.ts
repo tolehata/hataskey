@@ -97,6 +97,11 @@ describe('measurePageRoom（板を置いてよい上と下の端）', () => {
 			expect(measurePageRoom(chromeWith({ capTop: '11px', dotsTop: 864 }), winW(1440, 900), { temp: false })).toEqual({ top: 75, bottom: 856 });
 		});
 
+		test('× のカプセルを上のナビの段に置けたとき（controlsUp）は、× の場所を取らない（臨時でないページと同じ。2026-12-09 利用者の頼み）', () => {
+			expect(measurePageRoom(chromeWith({ capTop: '11px', dotsTop: 864 }), winW(1440, 900), { temp: true, controlsUp: true })).toEqual({ top: 75, bottom: 856 });
+			expect(measurePageRoom(chromeWith({ capTop: '42px', dotsTop: 784 }), winW(390, 844), { temp: true, controlsUp: true })).toEqual({ top: 106, bottom: 776 });
+		});
+
 		test('点がないときも、狭い窓は窓の下の端から × の分だけ上げる', () => {
 			expect(measurePageRoom(chromeWith({ capTop: '11px', dots: false }), winW(390, 844), { temp: true })).toEqual({ top: 75, bottom: 844 - CLOSE_ROOM });
 		});

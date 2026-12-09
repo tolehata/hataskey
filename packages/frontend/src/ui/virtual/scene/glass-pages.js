@@ -7,7 +7,9 @@
 // 最後のページが焚き火の左どなり）で、setRing で組み直す。1 ページごとの向きは、輪のページの数で均等に割る。
 // 板は HTML を 3D の位置に置き（CSS3D）、後ろの景色をにじませて透かす。止まったときは正面を向き、文字がくっきり読める。
 // 板に枠は付けない（縁の線・角の飾りなし）。--edge（夜は暖かい色、昼は澄んだ色）は、写しのアクセントの色に使う。
-// 臨時のページ（設計 4.9）の板は、右上に丸い ×（このページを閉じる）を持ち、appear・vanish で 0.92 倍の薄い姿から広がる・縮んで消える。
+// 臨時のページ（設計 4.9）の板は、外に [拡大｜×] のカプセルを持ち、appear・vanish で 0.92 倍の薄い姿から広がる・縮んで消える。
+// カプセルは、上のナビの段に入るなら Vue がそこに出し（chrome/VTempControls.vue）、板の外のものは隠す（#v-css3d[data-temp-ctrl-up]）。
+// 拡大（setMax）は、板を置いてよい上下いっぱい・窓の横いっぱいに板を広げる（logic/temp-max.js）。中の画面は板の大きさに組み直す。
 // 板の向きはページ送りの yawOf（間隔を動かしている間も、幅に合わせて動く）。
 
 import * as THREE from 'three/webgpu';
@@ -16,6 +18,7 @@ import { ringDistance } from '../logic/pager.js';
 import { panelSize } from '../logic/panel-size.js';
 import { ringYawStep } from '../logic/page-ring.js';
 import { pageFit } from '../logic/page-top.js';
+import { maxedBox } from '../logic/temp-max.js';
 import { iconButton } from '../world/icons.js';
 
 const DIST = { land: 2.7, port: 2.5 };
@@ -24,6 +27,8 @@ const PX_M = { land: 0.0026, port: 0.001645 };
 const smooth = v => v * v * (3 - 2 * v);
 // 臨時のページの板が現れる前・消えたあとの大きさ
 const TEMP_SCALE = 0.92;
+// 大きくする・戻すときの、板が広がり直す時間
+const MAX_BUMP_MS = 220;
 const sizeOf = (id, port) => [...panelSize({ page: id, portrait: port }).box, port ? PX_M.port : PX_M.land];
 
 const mixHex = (a, b, t) => {
@@ -38,8 +43,10 @@ const mixHex = (a, b, t) => {
  * clear は、板を置いてよい上と下の端（画面の px。上のナビの下の縁＋あきと、下のページの点の上−あき）を返す
  * onNear(uid) は、板が輪の上で 1 ページより近づいたとき、板ごとに一度だけ呼ぶ（写しを前もって組むための知らせ）
  * closeLabel は臨時のページの × の名前（aria-label・ツールチップ）。外から字を渡すための口で、省くと日本語（モックと同じ）
+ * maximizeLabel・restoreLabel は拡大のボタンの名前（大きくする・戻す）、controlsLabel は [拡大｜×] のカプセルの名前
+ * onMaxChange(uid, maxed) は、板を大きくした・戻したときに呼ぶ（板の外のカプセルの拡大のボタンでも、setMax でも）
  */
-export function createGlassPages({ container, camera, glassBlur = true, clear = () => null, onNear = null, closeLabel = 'このページを閉じる' }) {
+export function createGlassPages({ container, camera, glassBlur = true, clear = () => null, onNear = null, closeLabel = 'このページを閉じる', maximizeLabel = '大きくする', restoreLabel = '元の大きさに戻す', controlsLabel = 'ページの操作', onMaxChange = null }) {
 	const css = new CSS3DRenderer();
 	css.domElement.style.pointerEvents = 'none';
 	css.domElement.className = 'css3d-root glass-pages';
@@ -60,17 +67,62 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 		inner.className = snap ? 'gp-inner gp-snap' : 'gp-inner';
 		inner.appendChild(content);
 		box.appendChild(inner);
-		// 臨時のページは、右上の丸い × で閉じる（開いたボタンは別のページにあるので、ボタンを × に変えられない）
+		// 臨時のページは、板の外の [拡大｜×] のカプセルで大きくする・閉じる（開いたボタンは別のページにあるので、ボタンを × に変えられない）
+		let maxBtn = null;
 		if (onClose) {
 			box.classList.add('gp-temp');
+			const ctrl = document.createElement('div');
+			ctrl.className = 'gp-ctrl';
+			ctrl.setAttribute('role', 'group');
+			ctrl.setAttribute('aria-label', controlsLabel);
+			maxBtn = iconButton('arrows-maximize', maximizeLabel, 'gp-max');
+			maxBtn.setAttribute('aria-pressed', 'false');
+			maxBtn.addEventListener('click', () => setMax(uid, !byUid.get(uid)?.max));
+			const sep = document.createElement('span');
+			sep.className = 'gp-ctrl-sep';
+			sep.setAttribute('aria-hidden', 'true');
 			const x = iconButton('x', closeLabel, 'gp-close');
 			x.addEventListener('click', () => onClose());
-			box.appendChild(x);
+			ctrl.append(maxBtn, sep, x);
+			box.appendChild(ctrl);
 		}
 		const obj = new CSS3DObject(box);
 		obj.visible = false;
 		scene.add(obj);
-		return { uid, i: 0, box, inner, obj, snap, layoutPage, hideWhileTurning: !keepContent, pres: { v: 1, from: 1, to: 1, t: 0, dur: 0, onDone: null } };
+		return { uid, i: 0, box, inner, obj, snap, layoutPage, maxBtn, max: false, maxBox: null, w: 0, h: 0, hideWhileTurning: !keepContent, pres: { v: 1, from: 1, to: 1, t: 0, dur: 0, onDone: null } };
+	}
+	/** 板の大きさ（板の px）。大きくした板は、測った大きさ（なければふだんの大きさ） */
+	const boxOf = (p, port) => {
+		if (p.max && p.maxBox) return p.maxBox;
+		const [w, h] = sizeOf(p.layoutPage, port);
+		return [w, h];
+	};
+	/** 板の大きさを DOM に書く（変わったときだけ。中の画面が組み直しになるので） */
+	const applyBox = (p, port) => {
+		const [w, h] = boxOf(p, port);
+		if (w === p.w && h === p.h) return;
+		p.w = w;
+		p.h = h;
+		p.box.style.width = `${w}px`;
+		p.box.style.height = `${h}px`;
+	};
+	/** 大きくする・戻す。大きさが変わる間の動きは、薄く 0.96 倍ほどの姿から広がる（appear の短いもの）。中の画面は 1 度だけ組み直す */
+	function setMax(uid, on) {
+		const p = byUid.get(uid);
+		if (!p?.maxBtn || p.max === !!on) return;
+		p.max = !!on;
+		if (!p.max) {
+			p.maxBox = null;
+			if (lastPortrait !== null) applyBox(p, lastPortrait);
+		}
+		const label = p.max ? restoreLabel : maximizeLabel;
+		p.maxBtn.querySelector('.ti').className = `ti ti-arrows-${p.max ? 'minimize' : 'maximize'}`;
+		p.maxBtn.setAttribute('aria-label', label);
+		p.maxBtn.title = label;
+		p.maxBtn.setAttribute('aria-pressed', String(p.max));
+		p.box.classList.toggle('gp-maxed', p.max);
+		if (p.pres.to === 1 && p.pres.v === 1) Object.assign(p.pres, { v: 0.5, from: 0.5, to: 1, t: 0, dur: MAX_BUMP_MS, onDone: null });
+		onMaxChange?.(uid, p.max);
 	}
 	const dir = new THREE.Vector3();
 	const probe = new THREE.Vector3();
@@ -87,9 +139,7 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 	let hostEdge = null;
 
 	const layoutPanel = (p, port) => {
-		const [w, h] = sizeOf(p.layoutPage, port);
-		p.box.style.width = `${w}px`;
-		p.box.style.height = `${h}px`;
+		applyBox(p, port);
 		p.box.classList.toggle('portrait', port);
 		p.snap?.setLayout({ portrait: port });
 	};
@@ -153,6 +203,7 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 			const resting = Math.abs(pagerPos - Math.round(pagerPos)) < 0.002;
 			// 板の 1px が画面の上で何 px に見えるか。押す部品が画面の上で小さくなりすぎないよう、CSS で下限に使う
 			const k = (port ? PX_M.port : PX_M.land) * innerHeight / (2 * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+			const kBoard = k;
 			if (Math.abs(k - lastK) > 0.005) {
 				lastK = k;
 				css.domElement.style.setProperty('--gp-k', k.toFixed(3));
@@ -208,8 +259,13 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 				if (!p.obj.visible) continue;
 				const yaw = yawOf(p.i);
 				dir.set(0, 0, -1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
-				const [, boxH, pxM] = sizeOf(p.layoutPage, port);
-				const fit = fitFor(boxH * pxM);
+				const pxM = port ? PX_M.port : PX_M.land;
+				// 大きくした板は、板を置いてよい上下いっぱい・窓の横いっぱい（窓の大きさ・ナビの高さが変わったら測り直す）
+				if (p.max) {
+					p.maxBox = room ? maxedBox({ top: room.top, bottom: room.bottom, viewportWidth: innerWidth, k: kBoard }) : null;
+					applyBox(p, port);
+				}
+				const fit = fitFor(p.h * pxM);
 				p.obj.position.set(camera.position.x + dir.x * dist, PAGE_Y - fit.lift, camera.position.z + dir.z * dist);
 				p.obj.rotation.set(0, yaw, 0);
 				p.obj.scale.setScalar(pxM * fit.scale * (TEMP_SCALE + (1 - TEMP_SCALE) * pr.v));
@@ -249,6 +305,8 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 			}
 			css.render(scene, camera);
 		},
+		/** 臨時のページの板を大きくする・戻す（logic/temp-max.js）。臨時でない・ない板なら何もしない */
+		setMax,
 		/** 臨時のページの板を、0.92 倍の透明な姿から ms かけて広げる（0 ならその場で） */
 		appear(uid, ms) {
 			const p = byUid.get(uid);

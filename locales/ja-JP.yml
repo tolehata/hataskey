@@ -5337,6 +5337,9 @@ _hata:
     temp:
       loading: "読み込んでいます…"
       close: "このページを閉じる"
+      maximize: "大きくする"
+      restore: "元の大きさに戻す"
+      controls: "ページの操作"
     ringEd:
       title: "ページを並べる"
       cancel: "やめる"

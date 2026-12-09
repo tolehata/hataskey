@@ -53,6 +53,7 @@ type FakeWorld = {
 	setRing: ReturnType<typeof vi.fn>;
 	openTemp: ReturnType<typeof vi.fn>;
 	closeTemp: ReturnType<typeof vi.fn>;
+	setTempMax: ReturnType<typeof vi.fn>;
 	pageHost: ReturnType<typeof vi.fn>;
 	setPageRoom: ReturnType<typeof vi.fn>;
 	setTapGate: ReturnType<typeof vi.fn>;
@@ -149,6 +150,7 @@ vi.mock('./virtual/world.js', async () => {
 				setRing: vi.fn(),
 				openTemp: vi.fn(() => 'tmp-1'),
 				closeTemp: vi.fn(),
+				setTempMax: vi.fn(),
 				pageHost: vi.fn(() => null),
 				setPageRoom: vi.fn(),
 				setTapGate: vi.fn(),
@@ -1308,6 +1310,38 @@ describe('臨時のページの × の場所（setPageRoom。利用者の頼み�
 		world.events.emit('pageChanged', { uid: 'drive-1', index: 1, targetUid: 'home', targetIndex: 2 });
 		await nextTick();
 		expect(world.setPageRoom).toHaveBeenLastCalledWith({ top: 75, bottom: 856 });
+	});
+
+	test('[拡大｜×] のカプセル（上のナビの段。2026-12-09）：拡大は景色の setTempMax、× は closeTemp。景色が大きくしたと知らせたら「戻す」になる', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 1 });
+		await nextTick();
+		const ctrl = must(host.querySelector<HTMLElement>('#v-chrome > .temp-ctrl'));
+		const [maxBtn, closeBtn] = [...ctrl.querySelectorAll<HTMLButtonElement>('button')];
+		expect(maxBtn.getAttribute('aria-label')).toBe('大きくする');
+		expect(maxBtn.querySelector('.ti')?.classList.contains('ti-arrows-maximize')).toBe(true);
+		maxBtn.click();
+		expect(world.setTempMax).toHaveBeenLastCalledWith('drive-1', true);
+		world.events.emit('tempMaxChanged', { uid: 'drive-1', maxed: true });
+		await nextTick();
+		expect(maxBtn.getAttribute('aria-label')).toBe('元の大きさに戻す');
+		expect(maxBtn.getAttribute('aria-pressed')).toBe('true');
+		expect(maxBtn.querySelector('.ti')?.classList.contains('ti-arrows-minimize')).toBe(true);
+		maxBtn.click();
+		expect(world.setTempMax).toHaveBeenLastCalledWith('drive-1', false);
+		closeBtn.click();
+		expect(world.closeTemp).toHaveBeenCalledExactlyOnceWith('drive-1');
+		// 臨時でないページへ移ったら出さず、押しても何もしない
+		world.events.emit('pageChanged', { uid: 'drive-1', index: 1, targetUid: 'home', targetIndex: 2 });
+		await nextTick();
+		expect(ctrl.style.display).toBe('none');
+	});
+
+	test('上のナビの段に入らない（測れない）間は、板の外のカプセルを隠さない（#v-css3d に data-temp-ctrl-up を付けない）', async () => {
+		const world = mount();
+		world.events.emit('ringChanged', { floor: 1, ring: RING, index: 1 });
+		await nextTick();
+		expect(must(host.querySelector<HTMLElement>('#v-css3d')).hasAttribute('data-temp-ctrl-up')).toBe(false);
 	});
 });
 

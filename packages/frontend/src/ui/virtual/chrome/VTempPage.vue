@@ -19,10 +19,11 @@ SPDX-License-Identifier: AGPL-3.0-only
   - 中の画面の題（definePage）は、窓の題にせず、板の名前にする（ringEntry の name。輪の項目を替えるのは virtual.vue）。
   - 頭の題を省く・頭を細くする合図（shouldOmitHeaderTitle・shouldHeaderThin）は渡さない。窓の頭がないので、題は中の画面が自分で出す。
 見た目はほかの板と同じ暗いガラス（VDarkGlass。暗い既定のテーマの変数とガラスの層）。板の大きさは、景色と同じくホームの板（page 'home'）。
+中は板いっぱいに組む（fill）。板を一時的に大きくしたとき（scene/glass-pages.js の setMax）は、中の画面も広げて組み直す。
 -->
 
 <template>
-<VDarkGlass page="home" :portrait="portrait">
+<VDarkGlass page="home" :portrait="portrait" fill>
 	<div :class="c('temp-body', '_forceShrinkSpacer')">
 		<RouterView :router="tempRouter"/>
 	</div>

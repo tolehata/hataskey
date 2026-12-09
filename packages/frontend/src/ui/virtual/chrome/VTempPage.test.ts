@@ -145,13 +145,13 @@ afterEach(() => {
 });
 
 describe('VTempPage', () => {
-	test('外枠は暗いガラス（ガラスの層の class と、暗い既定のテーマの変数）。板の大きさはホームの板と同じ', () => {
+	test('外枠は暗いガラス（ガラスの層の class と、暗い既定のテーマの変数）。中は板いっぱい（板を大きくしたときも広がる）', () => {
 		mount('/settings');
 		const frame = host.firstElementChild as HTMLElement;
 		expect(frame.classList.contains('snap-scale')).toBe(true);
 		expect(frame.classList.contains(glassSkinClass)).toBe(true);
 		for (const [k, v] of Object.entries(darkBaseVars())) expect(frame.style.getPropertyValue(k)).toBe(v);
-		expect([frame.style.width, frame.style.height]).toEqual(['1000px', '820px']);
+		expect([frame.style.width, frame.style.height, frame.style.transform]).toEqual(['100%', '100%', 'scale(1)']);
 	});
 
 	test('自分のルーターで輪の app の道筋を描く（RouterView）', () => {

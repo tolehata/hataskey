@@ -33,6 +33,8 @@ const props = defineProps<{
 	portrait: boolean;
 	/** 流れの中に置き、倍率は zoom で（タイムラインの投稿の一覧） */
 	flow?: boolean;
+	/** 大きさを決めず、入れ物（板）いっぱいに組む（臨時のページ。板を大きくしたとき、中の画面も広げる。scene/glass-pages.js の setMax） */
+	fill?: boolean;
 }>();
 
 const css = useCssModule();
@@ -52,8 +54,8 @@ const frameStyle = computed<CSSProperties>(() => {
 		position: 'absolute',
 		left: '0px',
 		top: '0px',
-		width: `${Math.round(box[0] / scale)}px`,
-		height: `${Math.round(box[1] / scale)}px`,
+		width: props.fill ? `${100 / scale}%` : `${Math.round(box[0] / scale)}px`,
+		height: props.fill ? `${100 / scale}%` : `${Math.round(box[1] / scale)}px`,
 		transformOrigin: '0 0',
 		transform: `scale(${scale})`,
 	};

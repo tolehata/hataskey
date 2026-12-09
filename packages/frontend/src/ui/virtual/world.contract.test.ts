@@ -15,7 +15,7 @@ const defaultPrefs: VPrefs = DEFAULT_PREFS;
 const FUNCTIONS = [
 	'start', 'dispose', 'setPrefs', 'setSound', 'setQuality', 'resumeAfterLowSpec',
 	'setPeople', 'wave', 'seatAnchor', 'emitCapsule', 'setCapsuleTimeline', 'setCapsuleOpen',
-	'setRing', 'goToPage', 'openTemp', 'closeTemp', 'pageHost', 'setPageRoom', 'setTapGate',
+	'setRing', 'goToPage', 'openTemp', 'closeTemp', 'setTempMax', 'pageHost', 'setPageRoom', 'setTapGate',
 	'goFloor', 'skipRide', 'setUpperAllowed',
 	'announcementHost', 'setAnnouncementPose', 'dim', 'shatter', 'stoke', 'setMascot',
 ] as const satisfies readonly (keyof VWorld)[];
@@ -72,6 +72,7 @@ describe('createWorld', () => {
 			w.setCapsuleOpen(null);
 			w.setRing(1, [{ uid: 'fire', kind: 'fire' }, { uid: 'home', kind: 'home' }]);
 			w.closeTemp('tmp-1');
+			w.setTempMax('tmp-1', true);
 			w.setPageRoom({ top: 80, bottom: 700 });
 			w.skipRide();
 			w.setUpperAllowed(true);

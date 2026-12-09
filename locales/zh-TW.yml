@@ -11923,6 +11923,9 @@ _hata:
     temp:
       loading: "正在載入…"
       close: "關閉此頁面"
+      maximize: "放大"
+      restore: "恢復原本的大小"
+      controls: "頁面操作"
     ringEd:
       title: "排列頁面"
       cancel: "取消"

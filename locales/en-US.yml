@@ -5186,6 +5186,9 @@ _hata:
     temp:
       loading: "Loading…"
       close: "Close this page"
+      maximize: "Maximize"
+      restore: "Restore size"
+      controls: "Page controls"
     ringEd:
       title: "Arrange pages"
       cancel: "Cancel"

@@ -20048,6 +20048,18 @@ export interface Locale extends ILocale {
                  * このページを閉じる
                  */
                 "close": string;
+                /**
+                 * 大きくする
+                 */
+                "maximize": string;
+                /**
+                 * 元の大きさに戻す
+                 */
+                "restore": string;
+                /**
+                 * ページの操作
+                 */
+                "controls": string;
             };
             "ringEd": {
                 /**

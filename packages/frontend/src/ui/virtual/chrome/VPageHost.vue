@@ -239,21 +239,46 @@ function backToAnchor() {
 	:global(.gp-temp > .gp-inner) { border-radius: inherit; }
 	/* 回る途中に隠すときもぼかさない（本物の画面の上のぼかしは、現れる間ずっと描き直しになる。写しの板と同じ） */
 	:global(.gp-temp > .gp-inner.gp-empty) { filter: none; }
-	/* 臨時のページの右上の丸い ×（scene/glass-pages.js の .gp-close。絵のボタンの地はモック 83〜102 行、置き場と大きさは 495・496 行） */
-	:global(.gp-close) {
+	/* 臨時のページの [拡大｜×] のカプセル（scene/glass-pages.js の .gp-ctrl・.gp-max・.gp-close）。2026-12-09 利用者の頼み：
+	   丸い × は大きすぎて板の背を縮めていたので、上のナビの段に入るなら、そこに同じカプセルを出し（chrome/VTempControls.vue）、板の外のものは隠す。
+	   入らない窓（スマホの幅など）だけ、ここに出す。幅 768px 以上は板の上の縁のすぐ上、狭い窓は下の縁のすぐ下。横の真ん中。
+	   大きさは画面の上で上のナビのカプセルと同じ（高さ 52px・ボタン 42px・すき間 14px）になるよう、--gp-k（板の 1px が画面で何 px か）で割る。
+	   板を置く場所は、ここに出すときだけ、カプセルの分だけ空けてある（virtual.vue の syncPageRoom・chrome/page-room.ts の CLOSE_ROOM）。
+	   .gpage は切り取らないので、外へ出ても切れず、押せる */
+	:global(.gpage) :global(.gp-ctrl) {
+		--gp-c-h: calc(52px / var(--gp-k, 1));
+		--gp-c-gap: calc(14px / var(--gp-k, 1));
+		position: absolute;
+		z-index: 3;
+		top: calc(-1 * (var(--gp-c-h) + var(--gp-c-gap)));
+		left: 50%;
+		transform: translateX(-50%);
+		height: var(--gp-c-h);
+		padding: 0 calc(4px / var(--gp-k, 1));
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		border: 1px solid rgba(255,255,255,.16);
+		border-radius: 999px;
+		color: var(--ink);
+		background: linear-gradient(170deg, rgba(255,255,255,calc(.13 * var(--rd-sheen,1))), rgba(255,255,255,calc(.04 * var(--rd-sheen,1)))), rgba(14,18,28,.42);
+	}
+	@media (max-width: 767px) {
+		:global(.gpage) :global(.gp-ctrl) { top: auto; bottom: calc(-1 * (var(--gp-c-h) + var(--gp-c-gap))); }
+	}
+	:global(#v-css3d[data-temp-ctrl-up]) :global(.gp-ctrl) { display: none; }
+	:global(.gp-ctrl) :global(.glass-btn) {
 		@include g.glass-btn;
 		@include g.icon-btn;
 	}
 	/* 板の上のガラスのボタンは暗くしない（モック 90 行の .glass3d .glass-btn） */
 	:global(.gpage) :global(.glass-btn) { --rd-dark-btn: 0; }
-	/* × は板の外、横の真ん中に浮かべる（中の画面の右上のボタンに重ならないように。利用者の頼み）。
-	   幅 768px 以上は板の上の縁のすぐ上、狭い窓（スマホ・縦長）は下の縁のすぐ下。すき間 14px と大きさは画面の上で同じ見え方になるよう --gp-k で合わせる。
-	   板を置く場所は、臨時のページのとき × の分だけ空けてある（virtual.vue の syncPageRoom・chrome/page-room.ts の CLOSE_ROOM）。.gpage は切り取らないので、外へ出ても切れず、押せる */
-	:global(.gpage) :global(.gp-close) { --gp-x: max(64px, calc(44px / var(--gp-k, 1))); --gp-x-gap: calc(14px / var(--gp-k, 1)); position: absolute; z-index: 3; top: calc(-1 * (var(--gp-x) + var(--gp-x-gap))); right: auto; bottom: auto; left: calc(50% - var(--gp-x) / 2); width: var(--gp-x); height: var(--gp-x); border-radius: 50%; padding: 0; display: grid; place-items: center; }
-	@media (max-width: 767px) {
-		:global(.gpage) :global(.gp-close) { top: auto; bottom: calc(-1 * (var(--gp-x) + var(--gp-x-gap))); }
-	}
-	:global(.gpage) :global(.gp-close) :global(.ti) { font-size: max(28px, calc(19px / var(--gp-k, 1))); }
+	/* カプセルの中のボタンは、上のナビのカプセルの中のボタンと同じく地を消し、乗せたときだけ薄く明るくする */
+	:global(.gpage) :global(.gp-ctrl) :global(.glass-btn) { width: calc(42px / var(--gp-k, 1)); height: calc(42px / var(--gp-k, 1)); background: transparent; border-color: transparent; }
+	:global(.gpage) :global(.gp-ctrl) :global(.glass-btn):hover { background: rgba(255,255,255,.1); }
+	:global(.gpage) :global(.gp-ctrl) :global(.glass-btn)[aria-pressed="true"] { background: rgba(255,255,255,.14); }
+	:global(.gpage) :global(.gp-ctrl) :global(.ti) { font-size: calc(19px / var(--gp-k, 1)); }
+	:global(.gpage) :global(.gp-ctrl-sep) { flex: none; width: calc(1px / var(--gp-k, 1)); height: calc(18px / var(--gp-k, 1)); margin: 0 calc(3.5px / var(--gp-k, 1)); border-radius: 1px; background: rgba(255,255,255,.14); }
 	/* 遠くの写しの板：消さずに透明のまま残す（視界に入るときにつかえない）。後ろをにじませる処理だけ止める */
 	:global(.gpage.gp-far) { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 }
