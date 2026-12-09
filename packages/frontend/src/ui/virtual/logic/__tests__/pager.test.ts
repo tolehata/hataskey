@@ -307,3 +307,32 @@ test('a slot can open while another closes (a fourth temporary page pushes out t
 	assert.equal(p.pageCount, 12);
 	for (let i = 0; i < 12; i++) assert.ok(close(p.yawOf(i), i * ringYawStep(12)), `page ${i}`);
 });
+
+// 回っている間（なぞっている・行き先へ寄っていく・ページの出入りで間隔が動く）は moving。
+// 景色の自動調整は、回っている間のコマを数えない（2026-12-09 利用者の指摘「Safari で左右に切り替えると後ろの景色がガビガビ」：
+// 回すたびに 1 コマが重くなり、自動調整が 3D の解像度を下げたまま戻らなかった）
+test('moving is true while dragging, while easing toward the target and while slots animate, and false once settled', () => {
+	const p = make();
+	assert.equal(p.moving, false);
+	p.dragStart(800);
+	assert.equal(p.moving, true);
+	p.dragMove(500);
+	p.dragEnd(0);
+	assert.equal(p.moving, true);
+	p.update(16);
+	assert.equal(p.moving, true);
+	settle(p);
+	assert.equal(p.moving, false);
+	p.goTo(2);
+	assert.equal(p.moving, true);
+	settle(p);
+	assert.equal(p.moving, false);
+});
+
+test('moving is true while a page slides in, even when the position does not change', () => {
+	const p = ringPager(9, 3);
+	p.insertPage(4, { animateMs: 500 });
+	assert.equal(p.moving, true);
+	settle(p);
+	assert.equal(p.moving, false);
+});

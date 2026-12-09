@@ -49,6 +49,8 @@ export class Pager {
 	get position() { return this._pos; }
 	get pageCount() { return this._n; }
 	get dragging() { return this._dragging; }
+	/** 回っている間（なぞっている・行き先へ寄っていく・ページの出入りで間隔が動く）。止まり切ったら false */
+	get moving() { return this._dragging || !!this._slots || this._pos !== this._target || this._vel !== 0; }
 	get target() { return this._target; }
 	get contentPage() {
 		if (this._wrap) return mod(Math.round(this._pos), this._n);

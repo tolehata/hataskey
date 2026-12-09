@@ -1475,6 +1475,14 @@ export function createWorld() {
 					governor.hold(600);
 					lowSpec.hold(600);
 				}
+				// ページを回している間も数えない（2026-12-09 利用者の指摘「Safari で左右に切り替えると後ろの景色がガビガビ」）。
+				// 回す間は板の動きと中身の描き始めで数コマだけ重くなるが、それを数えると自動調整が 3D の解像度を下げ、
+				// 止まったあとも戻るまでに何秒もかかっていた（WebGL2 になる Safari では下限近くまで下がる）。
+				// 解像度を下げると canvas を作り直すので、回している途中に下げると 1 コマ空にもなる
+				if (pager.moving) {
+					governor.hold(600);
+					lowSpec.hold(600);
+				}
 				const evs = elevator.state;
 				// 「読み込んでいます…」の字（まぐさの下）と、動きを減らす設定の入れ替えの幕（真ん中で階が変わる）は Vue が描く
 				frameInfo.ride.slowNote = evs.slowNote;
