@@ -459,6 +459,8 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 
 .press { transition: transform 0.3s $ease; }
 .press:active { transform: scale(0.97); }
+// Safari は段組みの中で transform を持った物を描き損ね、段ごと消える（UI V の板で 2026-12-09。HataskNewHome の data-flow の段組み）
+:global(.hg-new-home[data-flow]) .press:active { transform: none; }
 
 button:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
 

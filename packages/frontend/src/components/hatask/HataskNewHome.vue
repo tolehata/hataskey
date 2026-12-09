@@ -1385,6 +1385,17 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	.root[data-flow] .main[data-cols='5'] .plan { height: 560px; }
 }
 
+// Hataskey fork(2026-12-09 利用者の指摘): UI V の板（この段組み）で、カードを押すとその段が消えたり、少しして戻ったりした（Safari）。
+// Safari は段組み（columns）の中で transform を持った物を描き損ねる（3D の中に置いた板ではとくに）。段組みの間は、乗せて浮く・押して縮む・
+// 出てくる・弾む動きに transform を使わない（浮く代わりの影、出てくるときのフェードは残す）。カードの中の .press は HataskHomeExtra も同じ。
+.root[data-flow] .main[data-cols='5'] {
+	.card:hover, .tile:hover, .tile:active, .press:active { transform: none; }
+}
+.root[data-flow][data-motion='true'] .main[data-cols='5'] {
+	.rise, .dropIn, .ring, .thanks, .settle { animation-name: hgFade; }
+	.popIcon, .mood[aria-pressed='true'], .choice[aria-pressed='true'] { animation: none; }
+}
+
 // 2026-11-18 利用者の指示：PC の統合ホーム（シェルの中の5列）は、ページをスクロールせずに画面の高さに収める。
 // 列は画面の高さいっぱい。伸びるカード（時間割・ToDo・Meal・タイムライン）とカレンダーが残りの高さを分け合って伸び縮みし、
 // それでも入らない短い画面のときだけ、その列の中でスクロールする（ページ全体は動かない）。
