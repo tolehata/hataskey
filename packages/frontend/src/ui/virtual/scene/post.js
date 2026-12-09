@@ -16,6 +16,15 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import { compileQuietly, compilePassQuietly } from '../logic/quiet-compile.js';
 
+/**
+ * にじみ（bloom）の届く遠さ。three の BloomNode の radius で、5 段のぼかし（画面の 1/2〜1/32）の重みを
+ * mix(f, 1.2 - f, radius)（f は 1・0.8・0.6・0.4・0.2）で決める。以前の 0.55 は 5 段をほぼ同じ重みにしていたので、
+ * いちばん粗い段（画面の 1/32）のぼけが灯りから海の向こうの街までかかり、対岸がもやっていた（2026-12-09 利用者の指摘）。
+ * -0.25 は重みを 1.2・0.9・0.6・0.3・0 にする：いちばん粗い段を使わず、その次も半分にして、灯りのまわりにだけにじませる
+ * （重みの合計は 3 のままなので、灯りのすぐまわりの明るさはほぼ保つ）
+ */
+export const BLOOM_REACH = -0.25;
+
 export function createPost(renderer, scene, camera, quality) {
 	// ピント：いつもは火に合わせる。ページを回したときなどに、なめらかに合わせ直す
 	const uFocus = uniform(4.7);
@@ -121,7 +130,7 @@ export function createPost(renderer, scene, camera, quality) {
 			color = vec4(center.rgb.mul(sharpenGain(uv(), center.rgb)), 1);
 		}
 
-		const bloomPass = own(bloom(color, 0.6, 0.55, 0.92));
+		const bloomPass = own(bloom(color, 0.6, BLOOM_REACH, 0.92));
 		set.bloomNode = bloomPass;
 		// にじみの内部解像度：three は画面の 1/2 で描く。細かさ 1 ではその半分（1/4）にする
 		const bloomSetSize = bloomPass.setSize.bind(bloomPass);
