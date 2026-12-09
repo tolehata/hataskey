@@ -146,3 +146,47 @@ describe('Hataskey UI connection card', () => {
 		expect(attr(reload, 'ref')).toBe('sbReloadBtnEl');
 	});
 });
+
+// スマホのタイムライン以外の画面では、帯の入ったピルがページの見出しの上に浮く。
+// 帯が出ている間だけ、バーと見出しの間に帯と同じ高さの場所を空け、戻るボタンや見出しを覆わない
+describe('Hataskey UI room under the floating pill on phones', () => {
+	const isTopBar = (node: ElementNode) => (attr(node, 'class') ?? '').includes('$style.topBar,');
+
+	it('opens room only while the strip is open on pages other than the timeline', () => {
+		expect(squash(initializer('connectionPageInset'))).toBe(squash('useConnectionInset(computed(() => mobileNotificationOnly.value && connectionStripOpen.value), measureConnectionPageInset)'));
+	});
+
+	it('puts the room between the floating bar and the page header', () => {
+		const [column] = findAll(byClass('mainColumnInner'));
+		const children = elementChildren(column);
+		const barIndex = children.findIndex(isTopBar);
+		expect(barIndex).toBeGreaterThanOrEqual(0);
+		const room = children[barIndex + 1];
+		expect(attr(room, 'class')).toBe('$style.connectionPageInset');
+		expect(squash(attr(room, 'style'))).toBe(squash('{ height: `${connectionPageInset}px` }'));
+		expect(attr(room, 'data-motion')).toBe('connectionMotion');
+		expect(attr(room, 'aria-hidden')).toBe('true');
+		expect(byClass('pageHeader')(children[barIndex + 2])).toBe(true);
+	});
+
+	it('grows and shrinks with the strip, and at once without motion', () => {
+		expect(squash(initializer('connectionMotion'))).toBe(squash('useConnectionMotion()'));
+		expect(style).toMatch(/\.connectionPageInset\s*\{\s*flex:\s*none;\s*height:\s*0;\s*transition:\s*height \.35s cubic-bezier\(\.22,\s*1,\s*\.36,\s*1\);?\s*\}/);
+		expect(style).toMatch(/\.connectionPageInset\[data-motion='false'\]\s*\{\s*transition:\s*none;?\s*\}/);
+	});
+
+	it('measures the padding of the bar and the strip at its full height', () => {
+		const [topBar] = findAll(isTopBar);
+		expect(attr(topBar, 'ref')).toBe('topBarEl');
+		const [strip] = findAll(node => node.tag === 'MkConnectionStrip');
+		expect(attr(strip, 'ref')).toBe('connectionStripEl');
+		const source = descriptor.scriptSetup!.content;
+		const fn = source.slice(source.indexOf('function measureConnectionPageInset('));
+		const body = squash(fn.slice(0, fn.indexOf('\n}') + 2));
+		expect(body).toContain(squash('const bar = topBarEl.value;'));
+		expect(body).toContain(squash('const strip = connectionStripEl.value;'));
+		expect(body).toContain(squash('if (!bar || !strip) return 0;'));
+		expect(body).toContain(squash('const barStyle = window.getComputedStyle(bar);'));
+		expect(body).toContain(squash('return parseFloat(barStyle.paddingTop) + strip.openHeight() + parseFloat(barStyle.paddingBottom);'));
+	});
+});

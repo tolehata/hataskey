@@ -163,6 +163,22 @@ describe('MkConnectionStrip', () => {
 		expect(strip.dataset.instant).toBeUndefined();
 	});
 
+	// スマホのタイムライン以外の画面では、帯が出ている間だけ中身を下げる。閉じている間（高さ 0 の間）でも、開ききったときの高さを返す
+	it('reports the height it takes when fully open, even while closed', async () => {
+		const holder: { strip: InstanceType<typeof MkConnectionStrip> | null } = { strip: null };
+		const root = window.document.createElement('div');
+		window.document.body.append(root);
+		app = createApp({ render: () => h(MkConnectionStrip, { place: 'navbarMobile', ref: (value: unknown) => { holder.strip = value as InstanceType<typeof MkConnectionStrip> | null; } }) });
+		app.mount(root);
+		await nextTick();
+		const viewport = root.querySelector<HTMLElement>('[data-connection-strip]');
+		const clip = viewport?.firstElementChild;
+		if (viewport == null || clip == null) throw new Error('Missing strip');
+		Object.defineProperty(clip, 'scrollHeight', { configurable: true, value: 52 });
+		expect(viewport.dataset.open).toBe('false');
+		expect(holder.strip?.openHeight()).toBe(52);
+	});
+
 	// 帯の中身の幅（約 380px）が、幅を中身に合わせるピルやカプセルを、閉じている間も広げてしまわないように。
 	// 開いている間と閉じる動き（0.35 秒）の間は、中身の幅で置き場を広げる（モックと同じ）
 	it('gives up its width only after it has closed', async () => {

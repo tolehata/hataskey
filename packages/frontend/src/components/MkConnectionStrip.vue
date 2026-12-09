@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	aria-live="polite"
 	:inert="!shown"
 >
-	<div :class="$style.clip">
+	<div ref="clipEl" :class="$style.clip">
 		<MkConnectionStatusBody layout="strip" :back="back" @reload="reload" @close="dismissShown"/>
 	</div>
 </div>
@@ -37,6 +37,7 @@ const props = defineProps<{
 }>();
 
 const rootEl = useTemplateRef('rootEl');
+const clipEl = useTemplateRef('clipEl');
 const motion = useConnectionMotion();
 const shown = connectionStatus.stripOpen;
 const back = computed(() => connectionStatus.phase.value === 'back' || connectionStatus.phase.value === 'leaving');
@@ -52,6 +53,14 @@ onMounted(() => {
 // 開いている間と閉じる動きの間は、中身の幅で置き場を広げる
 const lingering = useConnectionClosing(shown);
 const collapsed = computed(() => !lingering.value);
+
+// 開ききったときの帯の高さ。閉じている間（行の高さが 0 の間）も、中身の高さを返す。
+// スマホのタイムライン以外の画面で、帯が出ている間だけページの中身を下げるのに使う
+function openHeight(): number {
+	return clipEl.value?.scrollHeight ?? 0;
+}
+
+defineExpose({ openHeight });
 
 function reload() {
 	window.location.reload();

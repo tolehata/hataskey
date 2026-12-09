@@ -5,7 +5,7 @@
 
 // 「サーバーから切断されました」の状態と置き場。
 // 状態はアプリに 1 つ。帯・カード・点線はここを読むだけにして、どの画面に出すかは置き場の登録で決める。
-import { computed, onScopeDispose, readonly, shallowRef, watch } from 'vue';
+import { computed, nextTick, onScopeDispose, readonly, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
@@ -181,6 +181,28 @@ export function useConnectionClosing(shown: Readonly<Ref<boolean>>): Readonly<Re
 	}, { flush: 'sync' });
 	onScopeDispose(clear);
 	return readonly(lingering);
+}
+
+/**
+ * 浮いているバーの下に、帯が出ている間だけ空けておく高さ（px）。active になったら、描き終えたあとに measure で測る。
+ * 開いている間は、画面の大きさが変わるたびに測り直す（回転・セーフエリア）。active でなくなったら、すぐ 0。
+ * 伸び縮みの動きは、使う側の CSS の transition で帯（0.35 秒）にそろえる
+ */
+export function useConnectionInset(active: Readonly<Ref<boolean>>, measure: () => number): Readonly<Ref<number>> {
+	const inset = shallowRef(0);
+	const update = () => { inset.value = active.value ? Math.max(0, measure()) : 0; };
+	const onResize = () => { if (active.value) update(); };
+	// バーは v-show で出る。v-show が表示を戻すのは描き直しの最後（flush: 'post' の watch よりあと）なので、
+	// 描き直しが終わってから測る。隠れたまま測ると、帯の高さが 0 になる
+	const measureAfterRender = () => { void nextTick(update); };
+	watch(active, value => {
+		if (value) measureAfterRender();
+		else inset.value = 0;
+	});
+	if (active.value) measureAfterRender();
+	window.addEventListener('resize', onResize, { passive: true });
+	onScopeDispose(() => window.removeEventListener('resize', onResize));
+	return readonly(inset);
 }
 
 /** root の中で、いま押せる最初の所。押せないもの・inert の中のもの・隠れているもの（箱を持たないもの）は飛ばす */

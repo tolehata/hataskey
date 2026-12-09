@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { effectScope, nextTick, ref, watch } from 'vue';
+import { createApp, defineComponent, effectScope, h, nextTick, ref, vShow, watch, withDirectives } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindConnectionStatus, createConnectionHosts, createConnectionStatus, firstFocusableIn, useConnectionClosing, useConnectionHost } from './connection-status.js';
+import { bindConnectionStatus, createConnectionHosts, createConnectionStatus, firstFocusableIn, useConnectionClosing, useConnectionHost, useConnectionInset } from './connection-status.js';
 import { prefer } from '@/preferences.js';
 import type { ConnectionPhase, ConnectionStream } from './connection-status.js';
 
@@ -231,6 +231,86 @@ describe('useConnectionClosing', () => {
 		} finally {
 			prefer.r.animation.value = true;
 		}
+	});
+});
+
+describe('useConnectionInset', () => {
+	// 描き直し（v-show などの後始末を含む）が終わり、そのあとの測り直しまで済むのを待つ
+	const afterRender = async () => {
+		await nextTick();
+		await nextTick();
+	};
+
+	// スマホのタイムライン以外の画面では、帯の入ったピルがページの見出しの上に浮く。帯が出ている間だけ、その高さぶん中身を下げる
+	it('measures once the bar is drawn after the strip opens, and drops to 0 when it closes', async () => {
+		const active = ref(false);
+		const measure = vi.fn(() => 70);
+		const scope = effectScope();
+		const inset = scope.run(() => useConnectionInset(active, measure))!;
+		await afterRender();
+		expect(inset.value).toBe(0);
+		expect(measure).not.toHaveBeenCalled();
+		active.value = true;
+		expect(inset.value).toBe(0);
+		await afterRender();
+		expect(inset.value).toBe(70);
+		active.value = false;
+		await nextTick();
+		expect(inset.value).toBe(0);
+		expect(measure).toHaveBeenCalledTimes(1);
+		scope.stop();
+	});
+
+	it('measures again when the window is resized while open, and not while closed', async () => {
+		const active = ref(true);
+		const measure = vi.fn(() => 70);
+		const scope = effectScope();
+		const inset = scope.run(() => useConnectionInset(active, measure))!;
+		await afterRender();
+		expect(inset.value).toBe(70);
+		measure.mockReturnValue(94);
+		window.dispatchEvent(new Event('resize'));
+		expect(inset.value).toBe(94);
+		active.value = false;
+		await nextTick();
+		measure.mockClear();
+		window.dispatchEvent(new Event('resize'));
+		expect(measure).not.toHaveBeenCalled();
+		expect(inset.value).toBe(0);
+		scope.stop();
+	});
+
+	// バーは v-show で出る。v-show が描き終えたあと（隠れていない状態）で測る。隠れたままだと帯の高さが 0 になり、上下の余白しか空かない
+	it('measures after v-show has shown the bar', async () => {
+		const active = ref(false);
+		const holder: { inset: Readonly<{ value: number }> | null } = { inset: null };
+		const root = window.document.createElement('div');
+		window.document.body.append(root);
+		const app = createApp(defineComponent({
+			setup() {
+				const bar = ref<HTMLElement | null>(null);
+				holder.inset = useConnectionInset(active, () => (bar.value == null || bar.value.style.display === 'none' ? 0 : 70));
+				return () => withDirectives(h('div', { ref: bar }), [[vShow, active.value]]);
+			},
+		}));
+		app.mount(root);
+		active.value = true;
+		await afterRender();
+		expect(holder.inset?.value).toBe(70);
+		app.unmount();
+		root.remove();
+	});
+
+	it('stops listening when the scope closes', async () => {
+		const active = ref(true);
+		const measure = vi.fn(() => 70);
+		const scope = effectScope();
+		scope.run(() => useConnectionInset(active, measure));
+		await afterRender();
+		scope.stop();
+		measure.mockClear();
+		window.dispatchEvent(new Event('resize'));
+		expect(measure).not.toHaveBeenCalled();
 	});
 });
 

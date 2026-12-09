@@ -204,7 +204,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</nav>
 			<!-- Top pill navbar (timeline tabs) - scroll reactive -->
 			<div
-				v-show="nativeNavbarVisible || mobileToastVisible || punchVisible || connectionBarLingering" data-hata-collapse-group
+				v-show="nativeNavbarVisible || mobileToastVisible || punchVisible || connectionBarLingering" ref="topBarEl" data-hata-collapse-group
 				:inert="navbarSearchOpen" :data-toast-motion="prefer.r.animation.value" :data-hidden="!mobileMascotRestore && !pullRefresh.active.value && !navbarLoadingShown && !punchVisible && !showTopBar && !mobileToastVisible && !navbarNewNotes && !navbarNotificationShowing && !navbarNotificationShrinking && !connectionBarLingering"
 				:data-notification-only="mobileNotificationOnly && !punchVisible"
 				:class="[$style.topBar, footerIsDark ? $style.topBarDark : $style.topBarLight]"
@@ -271,7 +271,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									</div>
 								</div>
 								<!-- 旗鯖fork(2026-12-09): 切断の帯はタブの隣に固定する（PC はタブの下、スマホはタブの上）。通知は帯をはさんでタブと反対の側に出る -->
-								<MkConnectionStrip v-if="connectionNavbarOwned" :place="isDesktop ? 'navbar' : 'navbarMobile'" :focusFallback="connectionStripFocusFallback" :data-mobile="!isDesktop" :class="$style.connectionStrip"/>
+								<MkConnectionStrip v-if="connectionNavbarOwned" ref="connectionStripEl" :place="isDesktop ? 'navbar' : 'navbarMobile'" :focusFallback="connectionStripFocusFallback" :data-mobile="!isDesktop" :class="$style.connectionStrip"/>
 								<div :class="$style.newNotesViewport" :data-active="!!navbarNewNotes" :aria-hidden="!navbarNewNotes" :inert="!navbarNewNotes">
 									<div :class="$style.newNotesContent">
 										<button class="_button" :class="$style.newNotesButton" type="button" :disabled="!navbarNewNotes" :aria-label="navbarNewNotesLabel" @click="showNavbarNewNotes">
@@ -303,6 +303,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</div>
 			</div>
+			<!-- 旗鯖fork(2026-12-09): スマホのタイムライン以外の画面では、帯の入ったピルが見出しの上に浮く。帯が出ている間だけ同じ高さの場所を空け、戻るボタンや見出しを覆わない -->
+			<div :class="$style.connectionPageInset" :style="{ height: `${connectionPageInset}px` }" :data-motion="connectionMotion" aria-hidden="true"></div>
 			<!-- Page view header -->
 			<header v-show="isPageView && !isCollectionTimelinePage && ((showPageHeader && !isSettingsPage) || mobileMascotRestore)" :inert="navbarSearchOpen" data-hata-collapse-group :class="$style.pageHeader">
 				<MkMascotRestoreButton :active="isPageView && !isCollectionTimelinePage && !isDesktop"/>
@@ -513,7 +515,7 @@ import MkNavbarLoadingRing from '@/components/MkNavbarLoadingRing.vue';
 import MkConnectionStrip from '@/components/MkConnectionStrip.vue';
 import MkConnectionOutline from '@/components/MkConnectionOutline.vue';
 import MkConnectionCard from '@/components/MkConnectionCard.vue';
-import { connectionStatus, firstFocusableIn, useConnectionClosing, useConnectionHost } from '@/utility/connection-status.js';
+import { connectionStatus, firstFocusableIn, useConnectionClosing, useConnectionHost, useConnectionInset, useConnectionMotion } from '@/utility/connection-status.js';
 import { pendingApiRequestsCount } from '@/utility/misskey-api.js';
 import { createHataskeyNotificationToasts, getToastDuration, hataskeyNotificationToastsKey, NOTIFICATION_TOAST_DURATION } from '@/utility/hataskey-notification-toast.js';
 import type { HataskeyNavbarNotice } from '@/utility/hataskey-notification-toast.js';
@@ -1869,6 +1871,22 @@ function connectionStripFocusFallback(): HTMLElement | null {
 	if (!mobileNotificationOnly.value) return null;
 	return firstFocusableIn(contentEl.value);
 }
+
+// スマホのタイムライン以外の画面では、帯の入ったピルがページの見出しの上に浮く。
+// 帯が出ている間だけ、バーと見出しの間に同じ高さの場所を空ける（バーの上下の余白 + 開ききった帯）
+const topBarEl = ref<HTMLElement | null>(null);
+const connectionStripEl = ref<InstanceType<typeof MkConnectionStrip> | null>(null);
+const connectionMotion = useConnectionMotion();
+
+function measureConnectionPageInset(): number {
+	const bar = topBarEl.value;
+	const strip = connectionStripEl.value;
+	if (!bar || !strip) return 0;
+	const barStyle = window.getComputedStyle(bar);
+	return parseFloat(barStyle.paddingTop) + strip.openHeight() + parseFloat(barStyle.paddingBottom);
+}
+
+const connectionPageInset = useConnectionInset(computed(() => mobileNotificationOnly.value && connectionStripOpen.value), measureConnectionPageInset);
 
 // ナビバーのピルも、ページのバー（Hatask・通知など）も出ていない画面の、最後の置き場
 const connectionCardOwned = useConnectionHost('card', computed(() => true));
@@ -4169,6 +4187,10 @@ onUnmounted(() => {
 }
 .topBarDark .topTabDivider { background:rgba(255,255,255,.15); }
 .topBarLight .topTabDivider { background:rgba(0,0,0,.1); }
+
+// 旗鯖fork(2026-12-09): スマホのタイムライン以外の画面で、切断の帯が出ている間だけ見出しを下げる場所。帯の開閉（MkConnectionStrip の .viewport）と同じ動き
+.connectionPageInset { flex:none; height:0; transition:height .35s cubic-bezier(.22,1,.36,1); }
+.connectionPageInset[data-motion='false'] { transition:none; }
 
 // ===== ページビューヘッダ =====
 .pageHeader {
