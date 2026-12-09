@@ -51,8 +51,10 @@ class HataUiVPresenceChannel extends Channel {
 	private pending: RoomEvent[] | null = null;
 	// この画面の最後の join の求め（別の集まりへ移されたとき・外れたと分かったときの入り直しに使う）
 	private lastReq: JoinReq | null = null;
-	// 最後の join が途中で投げたか（次の ping で、同じ求めで join し直す）
-	private joinFailed = false;
+	// 途中で投げた join のやり直しの形（次の ping で、最後の求めでやり直す）。null なら投げていない。
+	// 投げた形のままやり直す：入り直し（resume）を join にすると、裏の古い画面が居場所を奪い、新しい画面の姿を見せない設定が開く側に倒れる。
+	// 画面からの join が投げていれば、あいだの入り直しが通っても join のまま（画面が求めた居場所の決め直しを落とさない）
+	private retryJoin: { resume: boolean } | null = null;
 	// 走っている join（求めと、終わりの知らせ）。あれば次の求めは待つ。resume は入り直し（居場所を決める画面を奪わない）
 	private joinInFlight: { req: JoinReq; resume: boolean; done: Promise<void> } | null = null;
 	// 次の 1 本の join。待っている間に届いた求めで上書きする
@@ -105,9 +107,9 @@ class HataUiVPresenceChannel extends Channel {
 				return this.runOnce('ping', async () => {
 					if (this.disposed || !this.user) return;
 					const alive = await this.presenceService.ping(this.user.id, this.connId);
-					// 画面が外れていた（掃除・上限）か、最後の join が投げていたら、最後の求めで入り直す（間隔の決まりは join と同じ）。
-					// 外れていただけなら resume（ほかの画面から居場所を奪わない）。投げていたなら、求めたとおりの join をやり直す
-					if (this.lastReq && (this.joinFailed || !alive)) void this.requestJoin(this.lastReq, { resume: !this.joinFailed });
+					// 画面が外れていた（掃除・上限）か、join が投げていたら、最後の求めで入り直す（間隔の決まりは join と同じ）。
+					// 投げていたなら投げた形のまま、外れていただけなら resume（ほかの画面から居場所を奪わない）
+					if (this.lastReq && (this.retryJoin || !alive)) void this.requestJoin(this.lastReq, { resume: this.retryJoin?.resume ?? true });
 					// 役割の期限切れや条件つきの役割の変化は知らせが出ないので、2F にいる間は ping のたびに読み直す
 					await this.revokeIfLost();
 				});
@@ -237,10 +239,11 @@ class HataUiVPresenceChannel extends Channel {
 				this.lastReq = null;
 				return;
 			}
-			this.joinFailed = true;
+			this.retryJoin = { resume: resume && (this.retryJoin?.resume ?? true) };
 			throw error;
 		}
-		this.joinFailed = false;
+		// 通った join は、投げていた回をすべて済ませる。通った入り直しは、投げていた入り直しだけを済ませる
+		if (!resume || this.retryJoin?.resume) this.retryJoin = null;
 		if (result == null) {
 			this.flushPending();
 			return;
