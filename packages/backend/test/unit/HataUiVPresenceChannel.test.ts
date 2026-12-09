@@ -386,6 +386,55 @@ test('a join that failed is tried again on the next ping (A-I2)', async () => {
 	logged.mockRestore();
 });
 
+test('a resume that failed is tried again as a resume, so an old visible screen does not take over a hidden place', async () => {
+	const { f, connect } = setup();
+	const old = await connect('a', 'old'); // conn1
+	const fresh = await connect('a', 'fresh'); // conn2
+	await old.channel.onMessage('join', { floor: 1, hidden: false });
+	await fresh.channel.onMessage('join', { floor: 1, hidden: true }); // 新しい画面が居場所を決め、姿を見せない
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['a']));
+	// 裏の古い画面が掃除で外れ、入り直しが鍵の待ち切れで投げた
+	await f.service.leave('a', 'conn1');
+	const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const resume = vi.spyOn(f.service, 'resume').mockRejectedValueOnce(new Error('Hataskey UI V presence lock unavailable'));
+	const join = vi.spyOn(f.service, 'join');
+	await old.channel.onMessage('ping', null);
+	await vi.waitFor(() => expect(logged).toHaveBeenCalled(), { timeout: 3000 });
+	expect(resume).toHaveBeenCalledTimes(1);
+	// 次の ping でも入り直し（居場所を奪う join にしない）
+	await old.channel.onMessage('ping', null);
+	await vi.waitFor(() => expect(old.types().filter(t => t === 'room')).toHaveLength(2), { timeout: 3000 });
+	expect(join).not.toHaveBeenCalled();
+	expect(resume).toHaveBeenCalledTimes(2);
+	expect(old.types()).not.toContain('joined'); // 姿を見せないまま（席に着いた知らせは出ない）
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['a']));
+	logged.mockRestore();
+});
+
+test('a join that failed is still tried as a join on the next ping, even after a resume went through in between', async () => {
+	const { f, connect } = setup();
+	const old = await connect('a', 'old'); // conn1
+	const fresh = await connect('a', 'fresh'); // conn2
+	await old.channel.onMessage('join', { floor: 1, hidden: false });
+	await fresh.channel.onMessage('join', { floor: 1, hidden: false }); // 新しい画面が居場所を決める
+	const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+	const join = vi.spyOn(f.service, 'join').mockRejectedValueOnce(new Error('Hataskey UI V presence lock unavailable'));
+	// 古い画面で姿を見せない設定にしたが、join が投げた
+	await old.channel.onMessage('join', { floor: 1, hidden: true });
+	await vi.waitFor(() => expect(logged).toHaveBeenCalled(), { timeout: 3000 });
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set());
+	// その間にブロックで別の集まりへ移された（入り直しは居場所を奪わないので、まだ新しい画面が決めている）
+	old.subscriber.emit('hataUiVUser:a', { type: 'reseated', body: { userId: 'a', connId: 'conn1' } });
+	await vi.waitFor(() => expect(old.types().filter(t => t === 'room')).toHaveLength(2), { timeout: 3000 });
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set());
+	// 次の ping で、投げた join を join のままやり直す（画面が求めたとおり居場所を決める）
+	await old.channel.onMessage('ping', null);
+	await vi.waitFor(() => expect(old.types().filter(t => t === 'room')).toHaveLength(3), { timeout: 3000 });
+	expect(join).toHaveBeenCalledTimes(2);
+	expect(await f.service.listUiVHiddenUserIds()).toEqual(new Set(['a']));
+	logged.mockRestore();
+});
+
 test('only one hataUiVPresence per connection joins; a second one on the same connection does nothing (A-I3)', async () => {
 	const { f, connect } = setup();
 	const join = vi.spyOn(f.service, 'join');
