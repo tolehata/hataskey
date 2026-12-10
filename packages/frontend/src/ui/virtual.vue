@@ -645,7 +645,12 @@ const timeMoving = ref(false);
 world.events.on('frame', f => { timeMoving.value = f.timeMoving; });
 /** 今の画質（景色が始まるまでは null。画質の節はそれまで出さない） */
 const quality = shallowRef<VQualityState | null>(null);
-world.events.on('qualityChanged', e => { quality.value = e.state; });
+// 「ガラスのぼかし」を切ったとき（低い画質を含む）は、html に no-blur を付ける。上のナビ・左の島・入力欄などの軽い見た目（_v-glass.scss）は
+// これを見て backdrop-filter をやめる。付け忘れていた間は、低い画質でも常に出ているすりガラスが毎コマ景色をぼかし直していた（2026-12-10）
+world.events.on('qualityChanged', e => {
+	quality.value = e.state;
+	window.document.documentElement.classList.toggle('no-blur', !e.state.q.glassBlur);
+});
 
 /** 覚えを替えて、景色にも渡す */
 function applyPrefs(patch: Partial<VPrefs>) {
@@ -1034,7 +1039,7 @@ onBeforeUnmount(() => {
 	chromeHide.dispose();
 	announcements?.dispose();
 	world.dispose();
-	window.document.documentElement.classList.remove('in-elevator', 'floor-2');
+	window.document.documentElement.classList.remove('in-elevator', 'floor-2', 'no-blur');
 	setLayersInert(false);
 	delete window.document.documentElement.dataset.vUi;
 });

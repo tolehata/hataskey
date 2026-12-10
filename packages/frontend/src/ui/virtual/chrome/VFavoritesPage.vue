@@ -414,6 +414,9 @@ watch(() => props.active, on => { if (!on) void closeEditor(false, { refocus: fa
 .fav:not(.editing) :is(.fav-cancel, .fav-ok) { display: none; }
 .fav-head .fav-ok { color: #2a1a0e; background: linear-gradient(#ffd9a8, #ffb878); border-color: rgba(255, 226, 190, .7); box-shadow: 0 0 16px rgba(255, 170, 90, .35); }
 .fav-head .fav-ok:disabled { opacity: .4; cursor: default; box-shadow: none; }
+/* ぼかしを切ったとき（低い画質を含む）も ✓ の暖かい地を残す。mixin の no-blur の暗い地（0,2,1）に負けると、暗い丸に暗い ✓ で見えなくなる
+   （モックは .gpage .fav-head .fav-ok（0,3,0）で勝っていた。2026-12-10） */
+:global(html.no-blur) .fav-head .fav-ok { background: linear-gradient(#ffd9a8, #ffb878); }
 .fav-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 14px, #000 calc(100% - 28px), transparent); transition: opacity .2s ease; }
 .fav-scroll::-webkit-scrollbar { display: none; }
 /* カードを枠の下まで伸ばしているときは、送るものがないので上下の薄れを消す（カードの縁がはっきり見えるように） */

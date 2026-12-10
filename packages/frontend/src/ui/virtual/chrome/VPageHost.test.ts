@@ -462,7 +462,7 @@ describe('VPageHost：板の CSS（モック index.html 468〜493 行。板と�
 
 	test('板（.gpage）：枠なし・すりガラスの地とやわらかい影・字の大きさ（縦長は 36px）', () => {
 		expect(src).toContain('--edge: #ffd9a8;');
-		expect(src).toMatch(/border-radius: 40px;[\s\S]*?transition: opacity \.25s linear;[\s\S]*?border: 0;[\s\S]*?box-shadow: 0 40px 90px rgba\(0,0,0,\.28\);[\s\S]*?font-size: 26px;/);
+		expect(src).toMatch(/border-radius: 40px;[\s\S]*?border: 0;[\s\S]*?box-shadow: 0 40px 90px rgba\(0,0,0,\.28\);[\s\S]*?font-size: 26px;/);
 		expect(src).toContain('backdrop-filter: blur(22px) saturate(1.5);');
 		expect(src).toMatch(/:global\(\.gpage\.portrait\) \{ font-size: 36px; \}/);
 		expect(src).toMatch(/:global\(\.gpage\.gp-far\) \{ -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; \}/);
@@ -545,5 +545,53 @@ describe('board capsule is hidden while the capsule is in the top nav row (compi
 		const css = await compiledCss();
 		const bad = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(r => r.split('{')[0].trim()).filter(sel => /\.glass-pages[^,]*#v-css3d/.test(sel));
 		expect(bad).toEqual([]);
+	});
+});
+
+describe('the board does not make the real screen inside restyle every frame (compiled CSS, 2026-12-10)', () => {
+	async function compiledCss() {
+		const { compileStyleAsync, parse } = await import('@vue/compiler-sfc');
+		const file = resolve(process.cwd(), 'src/ui/virtual/chrome/VPageHost.vue');
+		const { descriptor } = parse(readFileSync(file, 'utf8'));
+		const style = descriptor.styles.find(st => st.module)!;
+		const out = await compileStyleAsync({ source: style.content, filename: file, id: 'data-v-board-test', scoped: false, modules: true, preprocessLang: 'scss' });
+		expect(out.errors).toEqual([]);
+		return out.code;
+	}
+
+	function mount(css: string, inner: string) {
+		const styleEl = document.createElement('style');
+		styleEl.textContent = css;
+		document.head.appendChild(styleEl);
+		const root = document.createElement('div');
+		root.className = 'glass-pages';
+		root.innerHTML = `<div class="gpage glass3d" style="--rd-shadow: 1">${inner}</div>`;
+		document.body.appendChild(root);
+		return { root, done: () => { root.remove(); styleEl.remove(); } };
+	}
+
+	test('the readability text-shadow of the board stops at the real-screen container (snap boards and the temp page), so writing --rd-shadow does not reach the screen inside', async () => {
+		const css = await compiledCss();
+		const m = mount(css, '<div class="gp-inner gp-snap"><div class="v-page-host"><p class="snap-text">a</p></div></div><div class="gp-inner"><div class="v-page-host" data-v-page="app"><p class="app-text">b</p></div></div>');
+		try {
+			const board = m.root.querySelector('.gpage') as HTMLElement;
+			expect(getComputedStyle(board).textShadow).not.toBe('none');
+			expect(getComputedStyle(board).textShadow).not.toBe('');
+			for (const sel of ['.gp-snap > .v-page-host', '.snap-text', '[data-v-page="app"]', '.app-text']) {
+				expect(getComputedStyle(m.root.querySelector(sel) as HTMLElement).textShadow, sel).toBe('none');
+			}
+		} finally { m.done(); }
+	});
+
+	test('the board opacity has no CSS transition (the scene writes it every frame); only reduced motion keeps the .25s fade', async () => {
+		const css = await compiledCss();
+		const rules = css.replace(/\/\*[\s\S]*?\*\//g, '');
+		const reduce = /@media \(prefers-reduced-motion: reduce\)\s*\{([^@]*?)\}\s*\}/.exec(rules);
+		expect(reduce).not.toBeNull();
+		expect(reduce![1]).toMatch(/\.glass-pages \.gpage\s*\{\s*transition: opacity 0?\.25s linear;?\s*$/);
+		const outside = rules.replace(reduce![0], '');
+		const boardRules = [...outside.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(r => /(^|,)\s*\.glass-pages \.gpage\s*(,|$)/.test(r[1].trim()));
+		expect(boardRules.length).toBeGreaterThan(0);
+		for (const r of boardRules) expect(r[2]).not.toMatch(/transition/);
 	});
 });

@@ -163,6 +163,11 @@ defineExpose({ measure });
 
 	&:hover { background: rgba(255,255,255,.1); }
 	&[aria-pressed="true"] { background: rgba(255,255,255,.14); }
+	/* ぼかしを切ったとき（低い画質を含む）も地を消したまま。mixin の no-blur の暗い地（0,2,1）に、同じ詳しさであとから勝つ。
+	   乗せたとき・押した状態も同じ形で書き直す（2026-12-10） */
+	:global(html.no-blur) & { background: transparent; }
+	:global(html.no-blur) &:hover { background: rgba(255,255,255,.1); }
+	:global(html.no-blur) &[aria-pressed="true"] { background: rgba(255,255,255,.14); }
 }
 
 /* 仕切り（左上のカプセルの .lc-sep と同じ値） */

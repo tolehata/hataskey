@@ -361,6 +361,9 @@ onUnmounted(() => {
 .online-dot { width: 9px; height: 9px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 2px rgba(74,222,128,.22), 0 0 10px rgba(74,222,128,.75); animation: online-breathe 3.2s ease-in-out infinite; }
 @keyframes online-breathe { 50% { box-shadow: 0 0 0 4px rgba(74,222,128,.12), 0 0 14px rgba(74,222,128,.55); } }
 @media (prefers-reduced-motion: reduce) { .online-dot { animation: none; } }
+/* ぼかしを切った軽い見た目（低い画質を含む）でも止める。低い画質は景色を 30fps に絞るが、この点が box-shadow を動かし続けると、
+   画面の合成が 60Hz で回り続ける（2026-12-10）。点の光はそのまま残す */
+:global(html.no-blur) .online-dot { animation: none; }
 @media (prefers-reduced-motion: reduce) {
 	/* モック 928 行の人の所の分（箱と札の区切りは VChrome） */
 	.lc-people, .lc-sep { transition-property: opacity; transition-duration: .2s; }

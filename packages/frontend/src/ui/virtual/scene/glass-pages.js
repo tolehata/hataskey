@@ -272,7 +272,12 @@ export function createGlassPages({ container, camera, glassBlur = true, clear = 
 				// 近づくほど、くっきり現れる
 				// お知らせのダイアログの間（hide）は、板を退ける
 				const k = (1 - Math.min(1, Math.max(0, (off - 0.2) / 0.75))) * (1 - hide) * pr.v;
-				p.box.style.opacity = String(k);
+				// 変わったときだけ書く（止まっている間は毎コマ同じ値。CSS の transition は掛けていない：VPageHost.vue の .gpage）
+				const op = k.toFixed(3);
+				if (op !== p.op) {
+					p.op = op;
+					p.box.style.opacity = op;
+				}
 				// 見えなくなる板にフォーカスが残っていたら外す（残ったまま aria-hidden にすると、読み上げから見えないものを選んでいることになる）
 				const gone = off > 0.3 || pr.to === 0;
 				if (gone !== p.gone) {

@@ -9,6 +9,9 @@
 // - 日・月の向きが sunAngleDeg を超えて変わったとき
 // - 揺れ（植物の揺れ・人の動き）がある間は、火を fireHz、日を sunHz の間隔で
 // 2 つの影は同じコマでは描かない。両方待っているときは、前に描かなかった方が先（初めは火）。
+// 使っていない影は描かずに待たせておく（2026-12-10）：
+// - 日・月の光の強さが 0 の間（月のない夜・日が稜線に隠れた間）は、日の影を描かない。明るくなった最初のコマで描く
+// - 火の影を使わない間（低い画質）は、火の番を飛ばす（日の影が 1 コマ待たされない）。使い始めた最初のコマで描く
 
 export class ShadowSchedule {
 	constructor({ fireHz = 6, sunHz = 2, sunAngleDeg = 0.5 } = {}) {
@@ -22,7 +25,15 @@ export class ShadowSchedule {
 		this.pendingSun = true;
 		this.lastSun = null;
 		this.lastDrawn = 'sun';
+		this.sunLit = true;
+		this.fireOn = true;
 	}
+
+	/** 日・月の光が影を落とすほど明るいか。暗い間は日の影を描かず、待ちのまま残す */
+	setSunLit(on) { this.sunLit = !!on; }
+
+	/** 火の影を使っているか。使わない間は火の番を飛ばし、待ちのまま残す */
+	setFireOn(on) { this.fireOn = !!on; }
 
 	setSway(on) {
 		if (on && !this.sway) { this.fireWait = 0; this.sunWait = 0; }
@@ -57,13 +68,15 @@ export class ShadowSchedule {
 			if (this.fireWait >= firePeriod) { this.pendingFire = true; this.fireWait %= firePeriod; }
 			if (this.sunWait >= sunPeriod) { this.pendingSun = true; this.sunWait %= sunPeriod; }
 		}
-		const fireFirst = this.pendingFire && (!this.pendingSun || this.lastDrawn === 'sun');
+		const fireReady = this.pendingFire && this.fireOn;
+		const sunReady = this.pendingSun && this.sunLit;
+		const fireFirst = fireReady && (!sunReady || this.lastDrawn === 'sun');
 		if (fireFirst) {
 			this.pendingFire = false;
 			this.lastDrawn = 'fire';
 			return { fire: true, sun: false };
 		}
-		if (this.pendingSun) {
+		if (sunReady) {
 			this.pendingSun = false;
 			this.lastDrawn = 'sun';
 			if (dir) this.lastSun = dir;

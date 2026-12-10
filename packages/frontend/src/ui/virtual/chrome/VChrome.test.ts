@@ -936,6 +936,9 @@ describe('右下の ＋（記録する。main.js 1350〜1352・1835 行）', () 
 		expect(src).toContain('.post-btn :global(.ti) { transition: transform .22s cubic-bezier(.2,0,0,1); }');
 		expect(src).toContain('.post-btn[aria-expanded="true"] :global(.ti) { transform: rotate(45deg); }');
 		expect(src).toContain(':global(html.no-blur) .post-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }');
+		// 右上の並びはいつも joined。ボタンのぼかしは blur(0px) でなく none にする（何も変えない値でも、ボタンごとに合成の面が毎コマ残る。2026-12-10）
+		expect(src).toContain('.top-right.joined :global(.icon-btn) { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }');
+		expect(src).not.toMatch(/backdrop-filter: blur\(0px\)/);
 		// 何もしていない間・まわりを隠している間（722・951〜955 行）
 		expect(src).toContain('.chrome.idle > :global(.post-btn) { opacity: 0; pointer-events: none; }');
 		expect(src).toContain(':global(html.chrome-hidden) .chrome > :global(.post-btn),');

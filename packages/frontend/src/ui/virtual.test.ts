@@ -2651,6 +2651,23 @@ describe('⋯ の設定の板（VMenu と、保存・景色・人の集まりの
 		expect(world.setQuality).toHaveBeenLastCalledWith(null);
 	});
 
+	test('ガラスのぼかしを切った画質（低など）では html に no-blur を付け、戻すと外す。閉じたら残さない（2026-12-10）', async () => {
+		const world = mount();
+		const html = window.document.documentElement;
+		world.events.emit('qualityChanged', { state: qf(null, 'low') });
+		await nextTick();
+		expect(html.classList.contains('no-blur')).toBe(true);
+		world.events.emit('qualityChanged', { state: qf(null, 'medium') });
+		await nextTick();
+		expect(html.classList.contains('no-blur')).toBe(false);
+		// 中でも、細かい項目でぼかしだけ切ったら付ける
+		const medium = qf(null, 'medium');
+		world.events.emit('qualityChanged', { state: { ...medium, q: { ...medium.q, glassBlur: false } } });
+		expect(html.classList.contains('no-blur')).toBe(true);
+		unmount();
+		expect(html.classList.contains('no-blur')).toBe(false);
+	});
+
 	test('ページを並べるは、メニューを閉じる', async () => {
 		mount();
 		await openMenu();

@@ -10,6 +10,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, If, uniform, vec2, vec3, float, mix, sin, cos, time, attribute, positionLocal, smoothstep, fract, uv, step, color, instancedBufferAttribute, hash, instanceIndex, length, clamp, pow, abs, mx_noise_float } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { withIndex } from './geometry-index.js';
 import { createRng, between } from '../logic/rng.js';
 import { setColor } from './sky.js';
 
@@ -52,10 +53,12 @@ function kindOf(g, kind, seed) {
 	return g;
 }
 
-/** まとめるときに、どの形にもある属性だけを残す */
+/** まとめるときに、どの形にもある属性だけを残す。
+ * index は外さない（外すと共有していた頂点が三角形ごとに増え、頂点シェーダーが本描きと日の影で 3〜4 倍走る。2026-12-10）。
+ * mergeGeometries は全部に index があるか全部ないかを求めるので、index のない形（シダの小葉）には順番どおりの index を付ける */
 const KEEP = ['position', 'normal', 'uv', 'vineRoot', 'drop', 'phase', 'aKind', 'aSeed', 'shade'];
 function onlyKeep(g) {
-	const ng = g.index ? g.toNonIndexed() : g;
+	const ng = withIndex(g);
 	for (const name of Object.keys(ng.attributes)) if (!KEEP.includes(name)) ng.deleteAttribute(name);
 	const n = ng.attributes.position.count;
 	if (!ng.attributes.uv) ng.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));

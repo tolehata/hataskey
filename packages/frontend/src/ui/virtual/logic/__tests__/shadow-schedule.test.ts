@@ -53,3 +53,34 @@ test('markDirty on every frame alternates the fire and sun shadows', () => {
 	const r = Array.from({ length: 6 }, () => { s.markDirty(); return s.next(16, UP); });
 	assert.deepEqual(r.map(x => (x.fire ? 'F' : x.sun ? 'S' : '-')).join(''), 'FSFSFS');
 });
+
+test('while the sun or moon is too dark to cast a shadow, the sun shadow is not drawn; it is drawn on the first lit frame (2026-12-10)', () => {
+	const s = new ShadowSchedule(); s.setSway(true); run(s, 2);
+	s.setSunLit(false);
+	const dark = run(s, 120);
+	assert.equal(dark.some(x => x.sun), false);
+	// 火の影はそのまま回る
+	assert.ok(dark.filter(x => x.fire).length >= 10);
+	s.setSunLit(true);
+	assert.ok(run(s, 2).some(x => x.sun), 'drawn within the first lit frames');
+});
+
+test('a markDirty or a turn of the light while dark is not lost: drawn once it is lit (2026-12-10)', () => {
+	const s = new ShadowSchedule(); s.setSway(false); run(s, 3);
+	s.setSunLit(false);
+	s.markDirty();
+	const tilt = { x: Math.sin(0.02), y: Math.cos(0.02), z: 0 };
+	assert.equal(run(s, 5, 16, tilt).some(x => x.sun), false);
+	s.setSunLit(true);
+	assert.deepEqual(run(s, 2, 16, tilt).map(x => x.sun), [true, false]);
+});
+
+test('while the fire shadow is off (low quality) the sun shadow does not wait behind empty fire turns; the fire is drawn first once it is back on (2026-12-10)', () => {
+	const s = new ShadowSchedule(); s.setSway(false);
+	s.setFireOn(false);
+	assert.deepEqual(run(s, 2), [{ fire: false, sun: true }, { fire: false, sun: false }]);
+	s.markDirty();
+	assert.deepEqual(run(s, 2), [{ fire: false, sun: true }, { fire: false, sun: false }]);
+	s.setFireOn(true);
+	assert.deepEqual(run(s, 2), [{ fire: true, sun: false }, { fire: false, sun: false }]);
+});

@@ -1023,9 +1023,10 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 /* 浮かぶ通知の入れ物（中のカードと「ほか N 件」は Task 20） */
 .notify-float { position: absolute; right: 6px; top: 58px; width: 318px; height: 0; }
 .notify-float.hush > * { opacity: 0; pointer-events: none; transition-delay: 0s; }
-/* 島が灯っている間は、ボタンそれぞれのガラスを消して島の帯に溶かす（モック 231〜234 行） */
-.top-right :global(.icon-btn) { transition: background .25s, border-color .25s, box-shadow .25s, -webkit-backdrop-filter .25s, backdrop-filter .25s, transform .2s; }
-.top-right.joined :global(.icon-btn) { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: blur(0px) saturate(1); backdrop-filter: blur(0px) saturate(1); }
+/* 島が灯っている間は、ボタンそれぞれのガラスを消して島の帯に溶かす（モック 231〜234 行）。
+   並びはいつも joined なので、ぼかしは none にする（blur(0px) でも none でなければ、ボタンごとに後ろを読み直す合成の面が毎コマ残る。2026-12-10） */
+.top-right :global(.icon-btn) { transition: background .25s, border-color .25s, box-shadow .25s, transform .2s; }
+.top-right.joined :global(.icon-btn) { background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .top-right.joined :global(.icon-btn):hover { background: rgba(255,255,255,.1); }
 /* カプセルのナビ：見えているボタンの間に細い区切り（placeSeps が置く）。板を開いているボタン（aria-expanded）は柔らかい灯り（モック 235〜239 行） */
 .top-right > .cap-sep { position: absolute; top: 50%; width: 1px; height: 18px; margin-top: -9px; border-radius: 1px; background: rgba(255,255,255,.14); pointer-events: none; }
@@ -1152,9 +1153,10 @@ defineExpose({ floorButton: floorEl, postButton: postEl, menuButton: menuEl });
 /* 階を移る間は、浮かぶ通知も扉の奥に隠れる（モック 960〜962 行の .notify-float の分） */
 :global(html.in-elevator) .notify-float { opacity: 0 !important; pointer-events: none !important; transition: opacity .3s ease !important; }
 
-/* 「ガラスのぼかし」を切ったとき（モック 476〜479 行の .ni-glass・.post-btn と、並びのボタンの分。.icon-btn の分は mixin） */
+/* 「ガラスのぼかし」を切ったとき（モック 476〜478 行の .ni-glass・.post-btn の分。.icon-btn の分は mixin）。
+   モック 479 行の「並びのボタンの地を消す」は写さない（2026-12-10）。ここでは並びの .top-right.joined :global(.icon-btn)（0,3,0）が
+   mixin の no-blur の地（0,2,1）にもともと勝つので要らず、写すと詳しさ（0,4,1）で乗せたとき・開いている間・動いている砂時計の地まで消してしまう */
 :global(html.no-blur) .ni-glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 :global(html.no-blur) .ni-glass { background: linear-gradient(rgba(6,10,18,var(--rd-dark,0)), rgba(6,10,18,var(--rd-dark,0))), linear-gradient(160deg, rgba(40,46,60,.86), rgba(18,22,32,.84)); }
-:global(html.no-blur) .top-right.joined :global(.icon-btn) { background: transparent; }
 :global(html.no-blur) .post-btn { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 </style>

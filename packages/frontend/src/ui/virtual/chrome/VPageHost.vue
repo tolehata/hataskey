@@ -206,7 +206,6 @@ function backToAnchor() {
 		border-radius: 40px;
 		padding: 0;
 		color: var(--ink);
-		transition: opacity .25s linear;
 		border: 0;
 		box-shadow: 0 40px 90px rgba(0,0,0,.28);
 		font-size: 26px;
@@ -217,6 +216,12 @@ function backToAnchor() {
 
 		@include g.readability-ink-dim;
 		@include g.readability-text-shadow;
+	}
+	/* 板の濃さ（opacity）は景色（glass-pages.js）が毎コマなめらかに書くので、ふだんは CSS の transition を掛けない
+	   （掛けると、回す間は毎コマ新しい transition が立ち上がり、見た目も 0.25 秒遅れて追いかけ、臨時のページを閉じ終えたところでぷつっと消える。2026-12-10）。
+	   動きを減らす設定ではページをその場で切り替えるので、現れ方だけはこの transition で柔らかくする */
+	@media (prefers-reduced-motion: reduce) {
+		:global(.gpage) { transition: opacity .25s linear; }
 	}
 	:global(.gpage.no-blur) { -webkit-backdrop-filter: none; backdrop-filter: none; background: linear-gradient(rgba(6,10,18,var(--rd-dark-top,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-mid,var(--rd-dark,0))), rgba(6,10,18,var(--rd-dark-bot,var(--rd-dark,0)))), rgba(10,16,28,.62); }
 	:global(.gpage.portrait) { font-size: 36px; }
@@ -230,12 +235,15 @@ function backToAnchor() {
 	   根で板の読みやすさの変数を止める（板の --rd-* が変わるたびに、中の全要素の組み直しが走らないように）。薄い字はいつも上限（.85） */
 	:global(.gp-snap > .v-page-host) { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
 	:global(.gp-snap > .v-page-host) { --rd-sheen: 1; --rd-dim: .85; --rd-dark: 0; --rd-dark-top: 0; --rd-dark-mid: 0; --rd-dark-bot: 0; --rd-shadow: 0; --ink-dim: rgba(244, 239, 232, .85); }
+	/* 板の字の影（text-shadow）は受け継がれる性質で、板の上で数値になってから中へ渡るので、変数を 0 にしても止まらない。
+	   ここで切らないと、読みやすさが板に --rd-shadow を書くたび（回す間は毎コマ）、本物の画面の全部の要素の組み直しと字の描き直しが起きる（2026-12-10） */
+	:global(.gp-snap > .v-page-host) { text-shadow: none; }
 	/* タイムラインの板の中身の入れ物（world.js の .v-page-host）は箱を作らない。モックと同じく、.tl が .gp-inner の縦の並びにじかに入る */
 	:global(.gp-inner > .v-page-host[data-v-page="timeline"]) { display: contents; }
 	/* 臨時のページの写しのない画面（VTempPage）の入れ物：写しの板と同じく板いっぱいに組み、読みやすさの変数を止める（中は VDarkGlass が板の大きさに組む）。
 	   モックは名前だけの板（.app-ph）だったので、その CSS は写さない */
 	:global(.gp-inner > .v-page-host[data-v-page="app"]) { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
-	:global(.gp-inner > .v-page-host[data-v-page="app"]) { --rd-sheen: 1; --rd-dim: .85; --rd-dark: 0; --rd-dark-top: 0; --rd-dark-mid: 0; --rd-dark-bot: 0; --rd-shadow: 0; --ink-dim: rgba(244, 239, 232, .85); }
+	:global(.gp-inner > .v-page-host[data-v-page="app"]) { --rd-sheen: 1; --rd-dim: .85; --rd-dark: 0; --rd-dark-top: 0; --rd-dark-mid: 0; --rd-dark-bot: 0; --rd-shadow: 0; --ink-dim: rgba(244, 239, 232, .85); text-shadow: none; }
 	:global(.gp-temp > .gp-inner) { border-radius: inherit; }
 	/* 回る途中に隠すときもぼかさない（本物の画面の上のぼかしは、現れる間ずっと描き直しになる。写しの板と同じ） */
 	:global(.gp-temp > .gp-inner.gp-empty) { filter: none; }
@@ -276,6 +284,11 @@ function backToAnchor() {
 	:global(.gpage) :global(.gp-ctrl) :global(.glass-btn) { width: calc(42px / var(--gp-k, 1)); height: calc(42px / var(--gp-k, 1)); background: transparent; border-color: transparent; }
 	:global(.gpage) :global(.gp-ctrl) :global(.glass-btn):hover { background: rgba(255,255,255,.1); }
 	:global(.gpage) :global(.gp-ctrl) :global(.glass-btn)[aria-pressed="true"] { background: rgba(255,255,255,.14); }
+	/* ぼかしを切ったとき（低い画質を含む）も地を消したまま。上の include が出す no-blur の暗い地（0,4,1）に勝つよう、no-blur の前置きを付けて
+	   状態ごとに書き直す（2026-12-10） */
+	:global(html.no-blur) & :global(.gpage) :global(.gp-ctrl) :global(.glass-btn) { background: transparent; }
+	:global(html.no-blur) & :global(.gpage) :global(.gp-ctrl) :global(.glass-btn):hover { background: rgba(255,255,255,.1); }
+	:global(html.no-blur) & :global(.gpage) :global(.gp-ctrl) :global(.glass-btn)[aria-pressed="true"] { background: rgba(255,255,255,.14); }
 	:global(.gpage) :global(.gp-ctrl) :global(.ti) { font-size: calc(19px / var(--gp-k, 1)); }
 	:global(.gpage) :global(.gp-ctrl-sep) { flex: none; width: calc(1px / var(--gp-k, 1)); height: calc(18px / var(--gp-k, 1)); margin: 0 calc(3.5px / var(--gp-k, 1)); border-radius: 1px; background: rgba(255,255,255,.14); }
 	/* 遠くの写しの板：消さずに透明のまま残す（視界に入るときにつかえない）。後ろをにじませる処理だけ止める */

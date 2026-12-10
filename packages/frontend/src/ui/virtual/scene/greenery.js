@@ -14,6 +14,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, If, uniform, vec3, float, mix, sin, cos, time, attribute, positionLocal, positionWorld, smoothstep, fract, uv, step, color, abs, mx_noise_float, clamp, length, max, min, floor, hash, select, frontFacing, atan } from 'three/tsl';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { withIndex } from './geometry-index.js';
 import { createRng, between } from '../logic/rng.js';
 import { teakMaterial } from './chair.js';
 
@@ -77,9 +78,9 @@ function leafGrid({ L, width, rows = 8, cols = 6, notch = 0, fold = 0.2, curl = 
 /** 細い管（茎・葉柄・葉軸） */
 const tube = (pts, r, segs = 10, radial = 4) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), segs, r, radial, false);
 
-/** 揺れと色分けの印を付け、まとめられる形にそろえる */
+/** 揺れと色分けの印を付け、まとめられる形にそろえる。index は外さない（plants.js の onlyKeep と同じ。2026-12-10） */
 function stamp(g, { base, phase, stiff, kind, seed }) {
-	const ng = g.index ? g.toNonIndexed() : g;
+	const ng = withIndex(g);
 	for (const name of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(name)) ng.deleteAttribute(name);
 	const n = ng.attributes.position.count;
 	if (!ng.attributes.uv) ng.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
@@ -95,7 +96,7 @@ function stamp(g, { base, phase, stiff, kind, seed }) {
 
 /** 鉢の印（色と種類） */
 function potStamp(g, col, type) {
-	const ng = g.index ? g.toNonIndexed() : g;
+	const ng = withIndex(g);
 	for (const name of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(name)) ng.deleteAttribute(name);
 	const n = ng.attributes.position.count;
 	if (!ng.attributes.uv) ng.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));

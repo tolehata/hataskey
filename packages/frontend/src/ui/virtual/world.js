@@ -80,6 +80,7 @@ import { createGlassPages } from './scene/glass-pages.js';
 import { normalizeRing, ringYawStep, pageName, openTemp, closeTemp, savedRing, ringAnchor } from './logic/page-ring.js';
 import { createBootProgress } from './logic/boot-progress.js';
 import { createBootSequence } from './logic/boot-sequence.js';
+import { rendererOptions } from './logic/renderer-options.js';
 import { isLightTap } from './logic/tap-hide.js';
 import { createLeaveWatch } from './logic/page-leave.js';
 import { CapsuleQueue } from './logic/capsules.js';
@@ -111,6 +112,8 @@ const DIALOG_POS = new THREE.Vector3(0, 1.62, -3.0);
 const DIALOG_DIST = 7;
 const GLOW_NIGHT = new THREE.Color('#ffb070');
 const GLOW_DAY = new THREE.Color('#cfefff');
+// 日・月の光がこれより弱い間は、日の影を描き直さない（月の光は最大 0.25、空の明かりは 0.25 以上あるので、この強さの影は見えない）
+const SUN_SHADOW_MIN_INTENSITY = 0.005;
 // カプセル（モック ui/capsules-ui.js）。カプセルを見る距離の目安。火の上（約 4.6m）で等倍、沖へ遠ざかるほど小さくなる
 const NEAR = 4.6;
 const LEAVE_MS = 1200;
@@ -371,7 +374,9 @@ export function createWorld() {
 		let deviceLostFlag = false;
 		/** 音を消す（音の部品を作ったあとに入れる。装置を失うのが起動の途中でも落ちないように） */
 		let muteSound = null;
-		const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, forceWebGL: false });
+		// WebGL2 になると分かっているとき（navigator.gpu がない）は、canvas を MSAA なしで作る（logic/renderer-options.js）
+		const rendererOpts = rendererOptions(!!navigator.gpu);
+		const renderer = new THREE.WebGPURenderer({ canvas, antialias: rendererOpts.antialias, forceWebGL: false });
 		// three r180 は、装置を失うと onDeviceLost を呼ぶだけ（既定は console.error と内部の印）で、景色は止まるか黒いままになる。
 		// 既定の受け手も残したうえで、Vue に知らせて窓を出す（自分で片付けたときの 'destroyed'・片付けのあとは知らせない）
 		const defaultOnLost = renderer.onDeviceLost;
@@ -395,6 +400,8 @@ export function createWorld() {
 		});
 		await renderer.init();
 		alive();
+		// 内側の描き先（トーンマッピングの前に景色を描く所・後処理の pass）の MSAA は、canvas と別に戻す。最初に描く前に
+		if (rendererOpts.samplesAfterInit != null) renderer.samples = rendererOpts.samplesAfterInit;
 		// 描き込みが 1 度失敗しても、描き先などを戻して景色が黒いままにならないようにする
 		// ガードは呼ぶ所ごとに分ける（1 つを使い回すと、別の所の成功で「失敗が続いている」が戻り、warn が毎コマ出る）
 		const makeGuard = where => createRenderGuard(renderer, e => console.warn(`Draw failed, the frame was dropped (${where})`, e));
@@ -1569,6 +1576,9 @@ export function createWorld() {
 			if (presence.moving || balcony.olive.changing || mascotChair.moving || hatakyuSeat.moving || study?.moving) shadowSchedule.markDirty();
 			const sunLight = sky.shadowLight;
 			sunShadowDir.subVectors(sunLight.position, sunLight.target.position);
+			// 見えない影は描かない（光の強さが 0 に近い日・月の影、低い画質で使わない火の影）。明るくなった・使い始めた最初のコマで描く
+			shadowSchedule.setSunLit(sunLight.intensity > SUN_SHADOW_MIN_INTENSITY);
+			shadowSchedule.setFireOn(fire.shadowOn);
 			const shadowNow = shadowSchedule.next(dt, sunShadowDir);
 			if (shadowNow.fire && fire.shadowOn) fire.shadowLight.shadow.needsUpdate = true;
 			if (shadowNow.sun) sunLight.shadow.needsUpdate = true;
