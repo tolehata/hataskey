@@ -492,13 +492,58 @@ describe('VPageHost：板の CSS（モック index.html 468〜493 行。板と�
 		// 幅 768px 未満（スマホ・縦長の窓）は、板の外の下の真ん中
 		expect(src).toMatch(/@media \(max-width: 767px\) \{\s*:global\(\.gpage\) :global\(\.gp-ctrl\) \{ top: auto; bottom: calc\(-1 \* \(var\(--gp-c-h\) \+ var\(--gp-c-gap\)\)\); \}\s*\}/);
 		expect(src).not.toMatch(/\.gpage\)[^{]*\{[^}]*overflow: hidden/);
-		// 上のナビの段に出したときは、板の外のものを隠す
-		expect(src).toContain(':global(#v-css3d[data-temp-ctrl-up]) :global(.gp-ctrl) { display: none; }');
+		// 上のナビの段に出したときは、板の外のものを隠す（.glass-pages の入れ子の外。下の「組み上げた CSS」の試しで当たることも見る）
+		expect(src).toContain(':global(#v-css3d[data-temp-ctrl-up] .gp-ctrl) { display: none; }');
 		// 板の上のガラスのボタンは暗くしない（モック 90 行）
 		expect(src).toContain(':global(.gpage) :global(.glass-btn) { --rd-dark-btn: 0; }');
 	});
 
 	test('写しのない画面の臨時のページの入れ物は板いっぱい（中は VDarkGlass が板の大きさに組む）', () => {
 		expect(src).toMatch(/:global\(\.gp-inner > \.v-page-host\[data-v-page="app"\]\) \{ position: absolute; inset: 0; overflow: hidden; border-radius: inherit; \}/);
+	});
+});
+
+// 2026-12-10 利用者の指摘「臨時ウィンドウの閉じる・拡大のボタンが 2 つ重なって出る」：隠す決まりを .glass-pages の入れ子の中に書いていたので、
+// 組み上がると「.glass-pages の中の #v-css3d」になり、どこにも当たらなかった（#v-css3d は .glass-pages の親）。
+// 字を探すだけの試しでは見逃したので、組み上げた CSS を本物と同じ入れ物の並び（#v-css3d > .glass-pages > .gpage > .gp-ctrl）に当てて確かめる
+describe('board capsule is hidden while the capsule is in the top nav row (compiled CSS on the real nesting)', () => {
+	async function compiledCss() {
+		const { compileStyleAsync, parse } = await import('@vue/compiler-sfc');
+		const file = resolve(process.cwd(), 'src/ui/virtual/chrome/VPageHost.vue');
+		const { descriptor } = parse(readFileSync(file, 'utf8'));
+		const style = descriptor.styles.find(st => st.module)!;
+		const out = await compileStyleAsync({ source: style.content, filename: file, id: 'data-v-capsule-test', scoped: false, modules: true, preprocessLang: 'scss' });
+		expect(out.errors).toEqual([]);
+		return out.code;
+	}
+
+	function mount(css: string, up: boolean) {
+		const styleEl = document.createElement('style');
+		styleEl.textContent = css;
+		document.head.appendChild(styleEl);
+		const root = document.createElement('div');
+		root.id = 'v-css3d';
+		if (up) root.setAttribute('data-temp-ctrl-up', 'true');
+		root.innerHTML = '<div class="glass-pages"><div class="gpage gp-temp"><div class="gp-ctrl" role="group"></div></div></div>';
+		document.body.appendChild(root);
+		return { ctrl: root.querySelector('.gp-ctrl') as HTMLElement, done: () => { root.remove(); styleEl.remove(); } };
+	}
+
+	test('with data-temp-ctrl-up on #v-css3d the board capsule is display:none, without it the capsule shows (flex)', async () => {
+		const css = await compiledCss();
+		const up = mount(css, true);
+		try {
+			expect(getComputedStyle(up.ctrl).display).toBe('none');
+		} finally { up.done(); }
+		const down = mount(css, false);
+		try {
+			expect(getComputedStyle(down.ctrl).display).toBe('flex');
+		} finally { down.done(); }
+	});
+
+	test('no rule inside the .glass-pages nesting names #v-css3d (it is the parent of .glass-pages, so such a rule never matches)', async () => {
+		const css = await compiledCss();
+		const bad = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map(r => r.split('{')[0].trim()).filter(sel => /\.glass-pages[^,]*#v-css3d/.test(sel));
+		expect(bad).toEqual([]);
 	});
 });

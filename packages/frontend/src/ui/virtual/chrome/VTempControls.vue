@@ -26,7 +26,7 @@ VChrome の既定の口に置く（#v-chrome の直下。左上のカプセル�
 
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { placeTempControls } from './temp-controls.js';
+import { placeTempControls, settledClusterLeft } from './temp-controls.js';
 import type { CSSProperties } from 'vue';
 import { i18n } from '@/i18n.js';
 
@@ -71,12 +71,26 @@ function measure() {
 	}
 	const r = row.getBoundingClientRect();
 	const c = cluster.getBoundingClientRect();
+	// 右上の並びの左端は、焚き火へ戻るボタン（とお知らせのボタン）が伸びきったときの位置で見積もる（temp-controls.ts の settledClusterLeft）
+	const btn = (sel: string) => {
+		const b = cluster.querySelector<HTMLElement>(`:scope > ${sel}`);
+		if (!b) return null;
+		const cs = getComputedStyle(b);
+		return { width: b.getBoundingClientRect().width, margin: parseFloat(sel === '.cap-home' ? cs.marginRight : cs.marginLeft) || 0 };
+	};
+	const ann = btn('.cap-ann');
+	const clusterLeft = settledClusterLeft({
+		left: c.left,
+		tight: cluster.classList.contains('tight'),
+		home: btn('.cap-home'),
+		ann: ann && { ...ann, shown: cluster.classList.contains('ann') },
+	});
 	// ボタンの大きさは右上の並びの高さ（ふだん 42px、詰めたとき 38px）。カプセルはその上下に 5px（右上の島の頭と同じ）
 	const button = c.height;
 	// 幅：ボタン 2 つ＋仕切り（1＋左右 3.5）＋左右の内側 4＋縁の線 1×2
 	const width = 2 * button + 8 + 8 + 2;
 	// 右上の島の頭は並びの外へ 5px 出る
-	const left = placeTempControls({ left: r.right, right: c.left - 5, viewportWidth: window.innerWidth, width });
+	const left = placeTempControls({ left: r.right, right: clusterLeft - 5, viewportWidth: window.innerWidth, width });
 	place.value = left == null ? null : { left: Math.round(left), top: Math.round(c.top - 5), height: Math.round(button + 10), button };
 }
 
@@ -133,6 +147,9 @@ defineExpose({ measure });
 
 /* 3 秒ほど操作がないと、ほかのまわり（左上・右上・ページの点）と一緒に薄れる */
 :global(#v-chrome.idle) > .root { opacity: 0; pointer-events: none; }
+/* 景色の空いた所を軽く押してまわりを隠したとき（html.chrome-hidden。VChrome の左上・右上と同じ）も一緒に隠れる（2026-12-10 の見直し：
+   カプセルだけが上の段にぽつんと残っていた） */
+:global(html.chrome-hidden) .root { opacity: 0 !important; pointer-events: none !important; }
 :global(html.chrome-quick) .root { transition-duration: .25s; }
 
 /* 絵だけのボタン（右上の並びの中のボタンと同じく地を消し、乗せたとき・押した状態だけ薄く明るくする） */

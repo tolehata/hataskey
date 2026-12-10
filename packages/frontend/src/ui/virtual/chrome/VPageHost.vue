@@ -266,7 +266,6 @@ function backToAnchor() {
 	@media (max-width: 767px) {
 		:global(.gpage) :global(.gp-ctrl) { top: auto; bottom: calc(-1 * (var(--gp-c-h) + var(--gp-c-gap))); }
 	}
-	:global(#v-css3d[data-temp-ctrl-up]) :global(.gp-ctrl) { display: none; }
 	:global(.gp-ctrl) :global(.glass-btn) {
 		@include g.glass-btn;
 		@include g.icon-btn;
@@ -282,6 +281,11 @@ function backToAnchor() {
 	/* 遠くの写しの板：消さずに透明のまま残す（視界に入るときにつかえない）。後ろをにじませる処理だけ止める */
 	:global(.gpage.gp-far) { -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
 }
+
+/* 上のナビの段にカプセルを出しているとき（chrome/VTempControls.vue）は、板の外のカプセルを隠す。
+   #v-css3d は .glass-pages の外（親）なので、.glass-pages の入れ子の中には書かない（2026-12-10 利用者の指摘「閉じる・拡大のボタンが 2 つ重なって出る」：
+   入れ子に書いていたため「.glass-pages の中の #v-css3d」になって当たらず、2 つが同じ所に重なっていた） */
+:global(#v-css3d[data-temp-ctrl-up] .gp-ctrl) { display: none; }
 
 /* 「ガラスのぼかし」を切ったとき（低い画質を含む。モック :root.no-blur の 476・477 行） */
 :global(html.no-blur) :global(.glass-pages) :global(.glass3d) {

@@ -1097,10 +1097,10 @@ html[data-v-ui].booting :is(#v-chrome, #v-css3d, #v-capsules, #v-people, #v-card
 }
 
 /* 階を移る間（フロアの設計 5.3。モック index.html の :root.in-elevator）：景色に貼り付いたもの（ガラスのページ・投稿のカプセル・ページの点・投稿のボタン）は扉の奥に隠れる。
-   ページの点が隠れるので、スワイプの案内も隠す（開き切ったら戻る）。左上と右上のまわりは扉の手前に残る。
+   ページの点が隠れるので、スワイプの案内も隠す（開き切ったら戻る）。臨時のページの [拡大｜×] を上の段に出しているとき（VTempControls の .temp-ctrl）も、板と一緒に隠す。左上と右上のまわりは扉の手前に残る。
    押せないよう全面を覆う幕（#elevator-shield。VElevatorLayer）が受ける。下の入力バー（人の層）も隠れる。浮かぶ通知は VChrome が持つ */
 html.in-elevator :is(#v-css3d, #v-capsules, #v-people, #v-cards),
-html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip) {
+html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip, .temp-ctrl) {
 	opacity: 0 !important;
 	pointer-events: none !important;
 	transition: opacity .3s ease !important;

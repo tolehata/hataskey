@@ -2193,7 +2193,7 @@ describe('扉の間の画面（幕・inert・焦点・読み上げ・階の保�
 	test('扉の間のモックの規則：景色に貼り付いた層は扉の奥に隠れ、2F では投稿のカプセルを立てない', () => {
 		const source = readFileSync(resolve(process.cwd(), 'src/ui/virtual.vue'), 'utf8');
 		expect(source).toContain('html.in-elevator :is(#v-css3d, #v-capsules, #v-people, #v-cards)');
-		expect(source).toContain('html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip)');
+		expect(source).toContain('html.in-elevator #v-chrome > :is(.page-dots, .post-btn, .swipe-tip, .temp-ctrl)');
 		expect(source).toContain('html.floor-2 #v-capsules { display: none; }');
 	});
 });
