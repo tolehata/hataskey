@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 低スペックの警告（設計 4.8）：いちばん軽い設定でも 5 秒の平均が 5 fps 以下なら出す。自動の画質なら、先にいちばん軽い設定を試す
+// 低スペックの警告（設計 4.8）：読み込みのあと 15 秒の猶予をおき、いちばん軽い設定でも 8 秒の平均が 5 fps 以下なら出す。自動の画質なら、先にいちばん軽い設定を試す
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { createLowSpecWatch, isLowest, loadLowSpec, saveLowSpec, forgetLowSpec } from '../low-spec.js';
@@ -20,10 +20,19 @@ function run(watch, { fps, ms, lowest = true, auto = false, low = false }) {
 	return out;
 }
 
-test('at the lightest settings, 5 seconds averaging 5 fps or less warns', () => {
+test('at the lightest settings, after a 15 second grace, 8 seconds averaging 5 fps or less warns', () => {
 	const w = createLowSpecWatch();
-	assert.deepEqual(run(w, { fps: 4, ms: 3000 }), []); // 読み込み直後の 3 秒は数えない
-	assert.deepEqual(run(w, { fps: 4, ms: 4500 }), []);
+	assert.deepEqual(run(w, { fps: 4, ms: 15000 }), []); // 読み込みのあとの 15 秒は数えない（猶予）
+	assert.deepEqual(run(w, { fps: 4, ms: 7500 }), []);
+	assert.deepEqual(run(w, { fps: 4, ms: 1000 }), ['warn']);
+});
+
+test('a hold during the start grace does not shorten it', () => {
+	const w = createLowSpecWatch();
+	run(w, { fps: 4, ms: 5000 });
+	w.hold(); // 裏から戻った・画質を変えた（3 秒）。猶予の残り 10 秒より短いので、猶予のまま
+	assert.deepEqual(run(w, { fps: 4, ms: 10000 }), []);
+	assert.deepEqual(run(w, { fps: 4, ms: 7500 }), []);
 	assert.deepEqual(run(w, { fps: 4, ms: 1000 }), ['warn']);
 });
 
@@ -34,11 +43,11 @@ test('6 fps never warns', () => {
 
 test('with automatic quality that is not yet the lightest, it first asks to try the lightest settings', () => {
 	const w = createLowSpecWatch();
-	run(w, { fps: 4, ms: 3000, lowest: false, auto: true });
-	assert.deepEqual(run(w, { fps: 4, ms: 5500, lowest: false, auto: true }), ['probe']);
+	run(w, { fps: 4, ms: 15000, lowest: false, auto: true });
+	assert.deepEqual(run(w, { fps: 4, ms: 8500, lowest: false, auto: true }), ['probe']);
 	// 試したあとは数え直し（3 秒数えない）、いちばん軽い設定でもまだ遅ければ warn
 	assert.deepEqual(run(w, { fps: 4, ms: 3000 }), []);
-	assert.deepEqual(run(w, { fps: 4, ms: 5500 }), ['warn']);
+	assert.deepEqual(run(w, { fps: 4, ms: 8500 }), ['warn']);
 });
 
 test('settings chosen by hand that are not the lightest never warn', () => {
@@ -48,22 +57,22 @@ test('settings chosen by hand that are not the lightest never warn', () => {
 
 test('hold skips the next 3 seconds (after coming back from the background)', () => {
 	const w = createLowSpecWatch();
-	run(w, { fps: 4, ms: 3000 });
-	run(w, { fps: 4, ms: 4000 });
+	run(w, { fps: 4, ms: 15000 });
+	run(w, { fps: 4, ms: 6000 });
 	w.hold();
 	assert.deepEqual(run(w, { fps: 4, ms: 3000 }), []); // 数えない
-	assert.deepEqual(run(w, { fps: 4, ms: 4500 }), []); // 前の 4 秒は捨てた
+	assert.deepEqual(run(w, { fps: 4, ms: 7500 }), []); // 前の 6 秒は捨てた
 	assert.deepEqual(run(w, { fps: 4, ms: 800 }), ['warn']);
 });
 
 test('once warned (or dismissed), it never warns again', () => {
 	const w = createLowSpecWatch();
-	run(w, { fps: 4, ms: 3000 });
-	assert.deepEqual(run(w, { fps: 4, ms: 5500 }), ['warn']);
+	run(w, { fps: 4, ms: 15000 });
+	assert.deepEqual(run(w, { fps: 4, ms: 8500 }), ['warn']);
 	assert.deepEqual(run(w, { fps: 1, ms: 60000 }), []);
 	const d = createLowSpecWatch();
 	d.dismiss();
-	run(d, { fps: 4, ms: 3000 });
+	run(d, { fps: 4, ms: 15000 });
 	assert.deepEqual(run(d, { fps: 1, ms: 60000 }), []);
 });
 
@@ -99,10 +108,10 @@ test('forgetting the device stops the warning at the next start (for checking)',
 
 test('at the low tier above half resolution, a slow device first asks to drop the resolution to the floor, then warns', () => {
 	const w = createLowSpecWatch();
-	run(w, { fps: 2, ms: 3000, lowest: false, low: true });
-	assert.deepEqual(run(w, { fps: 2, ms: 5500, lowest: false, low: true }), ['floor']);
+	run(w, { fps: 2, ms: 15000, lowest: false, low: true });
+	assert.deepEqual(run(w, { fps: 2, ms: 8500, lowest: false, low: true }), ['floor']);
 	assert.deepEqual(run(w, { fps: 2, ms: 3000 }), []); // 下げたあとは数え直す
-	assert.deepEqual(run(w, { fps: 2, ms: 5500 }), ['warn']);
+	assert.deepEqual(run(w, { fps: 2, ms: 8500 }), ['warn']);
 });
 
 test('with the real governor, devices under 4 fps still reach the lightest settings and are warned', () => {
@@ -123,13 +132,14 @@ test('with the real governor, devices under 4 fps still reach the lightest setti
 			if (r) { got = r; at = t; }
 		}
 		assert.equal(got, 'warn', `${fps} fps (auto ${auto})`);
-		assert.ok(at < 40000, `${fps} fps warned at ${Math.round(at)} ms`);
+		// 猶予の 15 秒は 1 コマ 500ms までしか数えないので、1 fps では 30 秒かかる。そこから試す・下げるを経ても 1 分ほどで届く
+		assert.ok(at < 65000, `${fps} fps warned at ${Math.round(at)} ms`);
 	}
 });
 
 test('a single long stall (a sleeping laptop, a debugger) is not counted, and the next 3 seconds are skipped', () => {
-	// 5 秒の数えが終わって数え直した直後に固まると、1 コマだけで「5 秒で 1 コマ」になってしまう（8 秒＝3 秒数えない＋5 秒）
-	for (const [lowest, auto, before] of [[false, true, 8010], [true, false, 8010], [true, false, 6700], [true, false, 13010]]) {
+	// 8 秒の数えが終わって数え直した直後に固まると、1 コマだけで「8 秒で 1 コマ」になってしまう（23 秒＝15 秒の猶予＋8 秒）
+	for (const [lowest, auto, before] of [[false, true, 23010], [true, false, 23010], [true, false, 19700], [true, false, 31010]]) {
 		const w = createLowSpecWatch();
 		run(w, { fps: 60, ms: before, lowest, auto });
 		assert.equal(w.frame({ dtMs: 6000, lowest, auto }), null, `lowest ${lowest} after ${before} ms`);
@@ -142,18 +152,23 @@ test('the start hold is not used up by a couple of long shader-compile frames', 
 	const w = createLowSpecWatch();
 	w.frame({ dtMs: 1500, lowest: true, auto: false });
 	w.frame({ dtMs: 1500, lowest: true, auto: false });
-	// 長いコマは 1 コマ 500ms までしか数えないので、まだ 2 秒は数えない
-	assert.deepEqual(run(w, { fps: 4, ms: 6000 }), []);
+	// 長いコマは 1 コマ 500ms までしか数えないので、猶予はまだ 14 秒残る（そのあと 8 秒数える）
+	assert.deepEqual(run(w, { fps: 4, ms: 21000 }), []);
 	assert.deepEqual(run(w, { fps: 4, ms: 1500 }), ['warn']);
 });
 
-test('a remembered device that now runs well is forgotten, and a still slow one stays remembered', () => {
+test('a remembered device gets the same grace: one that now runs well is forgotten, one still slow is warned, one in between stays remembered', () => {
+	// 覚えた端末も、起動の前には窓を出さない。読み込んで猶予をおいてから、10 秒の平均で見直す
 	const good = createLowSpecWatch({ recheck: true });
-	assert.deepEqual(run(good, { fps: 30, ms: 12000 }), []); // 3 秒数えず、10 秒の平均を待つ
+	assert.deepEqual(run(good, { fps: 30, ms: 24000 }), []); // 15 秒の猶予のあと、10 秒の平均を待つ
 	assert.deepEqual(run(good, { fps: 30, ms: 1500 }), ['forget']);
 	assert.deepEqual(run(good, { fps: 30, ms: 60000 }), [], 'only once');
 	const slow = createLowSpecWatch({ recheck: true });
-	assert.deepEqual(run(slow, { fps: 4, ms: 60000 }), [], 'no warn and no probe while rechecking');
+	assert.deepEqual(run(slow, { fps: 4, ms: 24500 }), []);
+	assert.deepEqual(run(slow, { fps: 4, ms: 1000 }), ['warn']);
+	assert.deepEqual(run(slow, { fps: 1, ms: 60000 }), [], 'only once');
+	const slowAuto = createLowSpecWatch({ recheck: true });
+	assert.deepEqual(run(slowAuto, { fps: 4, ms: 26000, lowest: false, auto: true }), ['probe'], 'not yet the lightest: try the lightest settings first');
 	const middling = createLowSpecWatch({ recheck: true });
 	assert.deepEqual(run(middling, { fps: 8, ms: 60000 }), [], 'between 5 and 10 fps it stays remembered');
 });

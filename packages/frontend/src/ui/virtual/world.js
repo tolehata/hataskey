@@ -455,8 +455,8 @@ export function createWorld() {
 		const pinnedRes = st => st.custom != null && st.custom.pixelRatio !== TIER_PRESETS[st.tier].pixelRatio;
 		governor.pinRes(pinnedRes(qualityState));
 		governor.hold(3000); // 開いた直後は、素材の準備でコマが乱れるので数えない
-		// いちばん軽い設定でも 5 fps 以下の端末には、低スペックの警告を出す（設計 4.8。読み込み直後の 3 秒は数えない）
-		// 読み込みの画面で出したら、その回は二度と出さず、見直しだけする（速く動けば覚えを消す。最後の読み手の I1）
+		// いちばん軽い設定でも 5 fps 以下の端末には、低スペックの警告を出す（設計 4.8。読み込みのあとの 15 秒は数えない猶予）
+		// 前に警告を出した端末も、猶予のあとで見直す（速く動けば覚えを消し、まだ遅ければ警告する。最後の読み手の I1）
 		const lowSpec = createLowSpecWatch({ recheck: !!o.lowSpecRecheck });
 
 		// 時間・天気・火の勢い
@@ -1726,7 +1726,7 @@ export function createWorld() {
 		}
 		/**
 		 * 低スペックの警告を出す（Vue が lowSpec で窓を出す）。出ている間は景色と音を止め、選んだら（resumeAfterLowSpec）動かし直す。その回は二度と出さない。
-		 * remember：この端末を覚えて、次からは読み込みの画面で景色を動かす前に出す（調べる板のボタンでは覚えない）
+		 * remember：この端末を覚えて、次からは読み込みの猶予のあとで見直す（調べる板のボタンでは覚えない）
 		 */
 		function showLowSpec({ remember }) {
 			if (lowSpecOpen) return;
@@ -1744,7 +1744,7 @@ export function createWorld() {
 			events.emit('lowSpec', {});
 		}
 		debug.button('低スペックの警告', () => showLowSpec({ remember: false }));
-		debug.button('低スペック：次の起動で出す', () => saveLowSpec(safeStorage));
+		debug.button('低スペック：次の起動で見直す', () => saveLowSpec(safeStorage));
 		debug.button('低スペック：覚えを消す', () => forgetLowSpec(safeStorage));
 
 		listen(document, 'visibilitychange', () => {

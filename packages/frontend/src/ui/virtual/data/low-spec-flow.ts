@@ -6,13 +6,12 @@
 // 低スペックの警告のつなぎ（設計 4.8。モック main.js 128〜136 行の lowSpecAtBoot、1702〜1718 行・1940〜1965 行の showLowSpec と
 // 調べる板のボタン）。virtual.vue で 1 つだけ作る。窓（chrome/VLowSpecDialog.vue）は形と消える動きだけを持ち、
 // いつ出すか・選んだあとどうするかはここが持つ。窓は Esc の積み重ねに入れない（モックでも Esc で閉じない。選ぶまで残る）。
-// - 起動の前（askAtBoot）：前に警告を出した端末（logic/low-spec.js の loadLowSpec）なら、景色を組む前（world.start の前）に、
-//   起動の画面のまま窓を出し、選ぶまで待つ。「このまま使う」で true（その回は見直しだけする。world.start の lowSpecRecheck）。
-//   「ほかの UI に切り替える」は UI の選択画面を開き、進まない（切り替えたら読み込み直す）。切り替えずに選択画面を閉じたら、
-//   もう一度窓を出す（起動の画面のまま、何もできなくならないように）。
+// - 起動の前（recheckAtBoot）：窓は出さない（起動するたびに「非推奨」を出すと、使う人を減らしてしまうので）。前に警告を出した端末
+//   （logic/low-spec.js の loadLowSpec）なら true を返し、景色は読み込んで猶予をおいてから見直す（world.start の lowSpecRecheck）。
+//   まだ遅ければ、使っている間と同じく景色の lowSpec で窓を出す。
 // - 使っている間（景色の lowSpec）：モックの showLowSpec({ remember: true }) のとおり。景色と音は、lowSpec を出す前に景色が止めている
 //   （world.js の showLowSpec）。ここは窓を出し、端末に覚え（saveLowSpec）、選んだら resumeAfterLowSpec で動かし直す。
-//   「ほかの UI に切り替える」は、動かし直してから UI の選択画面を開く。その回で 1 度だけ出す（起動の前に出した回も出さない）。
+//   「ほかの UI に切り替える」は、動かし直してから UI の選択画面を開く。その回で 1 度だけ出す。
 //   出さないときも、景色は止まっているので、すぐ動かし直す。
 // - 調べる板の「低スペックの警告」（debugShow）：景色の showLowSpec({ remember: false })。覚えず、何度でも出す。
 
@@ -30,8 +29,8 @@ export type VLowSpecEntry = { readonly serial: number };
 export type VLowSpecFlow = {
 	/** 出している窓（消える動きの間も残る。なければ null） */
 	dialog: Readonly<ShallowRef<VLowSpecEntry | null>>;
-	/** 起動の前：前に警告を出した端末なら窓を出し、「このまま使う」を選ぶまで待って true。出さなければ false */
-	askAtBoot(): Promise<boolean>;
+	/** 起動の前：前に警告を出した端末なら true（窓は出さず、景色が猶予のあとで見直す）。そうでなければ false */
+	recheckAtBoot(): boolean;
 	/** 窓のボタンを押した（同じ窓で 2 度目は何もしない） */
 	choose(c: VLowSpecChoice): void;
 	/** その窓が消え終わった（あとから出した窓は外さない） */
@@ -50,35 +49,20 @@ export function useLowSpecFlow(o: {
 }): VLowSpecFlow {
 	const dialog = shallowRef<VLowSpecEntry | null>(null);
 	let serial = 0;
-	/** その回で警告を出したか（起動の前・使っている間。調べる板のものは数えない） */
+	/** その回で警告を出したか（調べる板のものは数えない） */
 	let warned = false;
 	/** 調べる板から景色の showLowSpec を呼んでいる間（その間に届いた lowSpec は覚えない） */
 	let fromDebug = false;
 	/** 出している窓で選んだときの続き（選んだら外す） */
 	let onChoose: ((c: VLowSpecChoice) => void) | null = null;
-	let disposed = false;
 
 	function show(next: (c: VLowSpecChoice) => void) {
 		onChoose = next;
 		dialog.value = { serial: ++serial };
 	}
 
-	function askAtBoot(): Promise<boolean> {
-		if (!loadLowSpec(o.storage)) return Promise.resolve(false);
-		warned = true;
-		return new Promise(resolve => {
-			const ask = () => show(c => {
-				if (c === 'stay') {
-					resolve(true);
-					return;
-				}
-				// 切り替えたら読み込み直すので、閉じて戻ってくるのは切り替えなかったときだけ
-				void o.openUiSetup().then(() => {
-					if (!disposed) ask();
-				});
-			});
-			ask();
-		});
+	function recheckAtBoot(): boolean {
+		return loadLowSpec(o.storage);
 	}
 
 	const off = o.world.events.on('lowSpec', () => {
@@ -122,10 +106,9 @@ export function useLowSpecFlow(o: {
 	}
 
 	function dispose() {
-		disposed = true;
 		onChoose = null;
 		off();
 	}
 
-	return { dialog, askAtBoot, choose, done, debugShow, dispose };
+	return { dialog, recheckAtBoot, choose, done, debugShow, dispose };
 }

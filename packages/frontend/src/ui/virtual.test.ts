@@ -3823,34 +3823,19 @@ describe('低スペックの警告（data/low-spec-flow.ts と VLowSpecDialog �
 	const button = (label: string) => [...lowSpec()!.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === label)!;
 	const gone = () => vi.waitFor(() => expect(host.querySelector('.ls-veil')).toBeNull());
 
-	test('前に警告を出した端末では、景色を組む前（world.start の前）に起動の画面のまま窓を出し、選ぶまで進まない', async () => {
+	test('前に警告を出した端末でも、起動の前には窓を出さずに景色を始め、猶予のあとで見直す回にする。まだ遅ければ使っている間と同じく窓を出す', async () => {
 		window.localStorage.setItem(KEY, '1');
 		const world = mount();
-		await vi.waitFor(() => expect(lowSpec()).not.toBeNull());
-		expect(world.start).not.toHaveBeenCalled();
-		expect(part(host, 'boot-bg')).not.toBeNull();
-		// 窓の外（景色・起動の画面）は押せない
-		expect(host.querySelector<HTMLElement>('#v-scene')!.inert).toBe(true);
-		expect(window.document.activeElement).toBe(button('ほかの UI に切り替える'));
-		// 「ほかの UI に切り替える」は UI の選択画面を開き、景色は始めない
-		button('ほかの UI に切り替える').click();
-		expect(mocks.popup).toHaveBeenCalledTimes(1);
-		const component = mocks.popup.mock.calls[0][0] as { __asyncLoader: () => Promise<unknown> };
-		const loaded = await component.__asyncLoader() as { default?: unknown };
-		expect(loaded.default ?? loaded).toBe(MkUISetupStub);
-		await gone();
-		expect(world.start).not.toHaveBeenCalled();
-		// 切り替えずに選択画面を閉じたら、もう一度窓を出す（起動の画面のまま、何もできなくならないように）
-		(mocks.popup.mock.calls[0][2] as { closed: () => void }).closed();
-		await vi.waitFor(() => expect(lowSpec()).not.toBeNull());
-		expect(world.start).not.toHaveBeenCalled();
-		// 「このまま使う」で、見直しだけする回として始める
-		button('このまま使う').click();
 		await vi.waitFor(() => expect(world.start).toHaveBeenCalledTimes(1));
 		expect(world.start.mock.calls[0][0].lowSpecRecheck).toBe(true);
-		await gone();
-		// 窓の外を戻す
+		expect(lowSpec()).toBeNull();
 		expect(host.querySelector<HTMLElement>('#v-scene')!.inert).toBe(false);
+		// 見直しても遅かったら（景色の lowSpec）、使っている間と同じ窓を出す
+		world.events.emit('lowSpec', {});
+		await vi.waitFor(() => expect(lowSpec()).not.toBeNull());
+		button('このまま使う').click();
+		await gone();
+		expect(world.resumeAfterLowSpec).toHaveBeenCalledTimes(1);
 	});
 
 	test('使っている間：景色の lowSpec で窓を出し、端末に覚える。選ぶまで動かし直さず、選ぶと resumeAfterLowSpec。その回で 2 度目は出さない', async () => {

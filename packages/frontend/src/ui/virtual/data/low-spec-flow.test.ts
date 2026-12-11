@@ -4,7 +4,7 @@
  */
 
 // 低スペックの警告のつなぎ（モック main.js 128〜136 行の lowSpecAtBoot、1940〜1965 行の showLowSpec と調べる板のボタン）。
-// 起動の前：前に警告を出した端末なら、景色を組む前に窓を出し、選ぶまで進まない。
+// 起動の前：窓は出さない。前に警告を出した端末なら、景色が猶予のあとで見直す回にする（true）。
 // 使っている間：景色の lowSpec（景色と音は景色が自分で止めている）で窓を出し、端末に覚え、選んだら resumeAfterLowSpec。その回で 1 度だけ。
 // 「ほかの UI に切り替える」は UI の選択画面を開く（open-ui-setup.ts）。
 import { describe, expect, test, vi } from 'vitest';
@@ -22,11 +22,6 @@ function memoryStorage(): VStorage {
 	};
 }
 
-/** 何度か待つ（Promise の続きを流す） */
-async function flush() {
-	for (let i = 0; i < 4; i++) await Promise.resolve();
-}
-
 function setup(o: { warned?: boolean } = {}) {
 	const events = createEmitter<VWorldEvents>();
 	const storage = memoryStorage();
@@ -39,49 +34,18 @@ function setup(o: { warned?: boolean } = {}) {
 	return { events, storage, openUiSetup, world, flow, closeSetup: () => closeSetup() };
 }
 
-describe('起動の前（前に警告を出した端末。モック main.js の lowSpecAtBoot）', () => {
-	test('前に警告を出していない端末では、窓を出さずに false（見直しはしない）', async () => {
+describe('起動の前（窓は出さない）', () => {
+	test('前に警告を出していない端末では false（見直しはしない）', () => {
 		const { flow } = setup();
-		await expect(flow.askAtBoot()).resolves.toBe(false);
+		expect(flow.recheckAtBoot()).toBe(false);
 		expect(flow.dialog.value).toBeNull();
 	});
 
-	test('前に警告を出した端末では、窓を出して選ぶまで待つ。「このまま使う」で true（その回は見直しだけする）', async () => {
+	test('前に警告を出した端末でも窓は出さず、true（景色が猶予のあとで見直す）。UI の選択画面も開かない', () => {
 		const { flow, openUiSetup } = setup({ warned: true });
-		let answer: boolean | null = null;
-		void flow.askAtBoot().then(v => { answer = v; });
-		await flush();
-		expect(flow.dialog.value).not.toBeNull();
-		expect(answer).toBeNull();
-		flow.choose('stay');
-		await flush();
-		expect(answer).toBe(true);
+		expect(flow.recheckAtBoot()).toBe(true);
+		expect(flow.dialog.value).toBeNull();
 		expect(openUiSetup).not.toHaveBeenCalled();
-		// 消える動きのあとで外す
-		flow.done(flow.dialog.value!.serial);
-		expect(flow.dialog.value).toBeNull();
-	});
-
-	test('「ほかの UI に切り替える」は UI の選択画面を開き、進まない。切り替えずに閉じたら、もう一度窓を出す', async () => {
-		const { flow, openUiSetup, closeSetup } = setup({ warned: true });
-		let answer: boolean | null = null;
-		void flow.askAtBoot().then(v => { answer = v; });
-		const first = flow.dialog.value!.serial;
-		flow.choose('switch');
-		expect(openUiSetup).toHaveBeenCalledTimes(1);
-		flow.done(first);
-		await flush();
-		expect(flow.dialog.value).toBeNull();
-		expect(answer).toBeNull();
-		// 選択画面を閉じた（切り替えたなら読み込み直すので、ここへは来ない）
-		closeSetup();
-		await flush();
-		expect(flow.dialog.value).not.toBeNull();
-		expect(flow.dialog.value!.serial).not.toBe(first);
-		expect(answer).toBeNull();
-		flow.choose('stay');
-		await flush();
-		expect(answer).toBe(true);
 	});
 });
 
@@ -121,15 +85,11 @@ describe('使っている間（景色の lowSpec。モック main.js の showLow
 		expect(world.resumeAfterLowSpec).toHaveBeenCalledTimes(2);
 	});
 
-	test('起動の前に出した回も、景色の lowSpec では出さない', async () => {
-		const { events, world, flow } = setup({ warned: true });
-		const boot = flow.askAtBoot();
-		flow.choose('stay');
-		await boot;
-		flow.done(flow.dialog.value!.serial);
+	test('前に警告を出した端末でも、見直して遅かった回（景色の lowSpec）には窓を出す', () => {
+		const { events, flow } = setup({ warned: true });
+		expect(flow.recheckAtBoot()).toBe(true);
 		events.emit('lowSpec', {});
-		expect(flow.dialog.value).toBeNull();
-		expect(world.resumeAfterLowSpec).toHaveBeenCalledTimes(1);
+		expect(flow.dialog.value).not.toBeNull();
 	});
 
 	test('done は、その窓のときだけ外す（あとから出した窓は残す）', () => {

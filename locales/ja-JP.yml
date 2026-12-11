@@ -5480,9 +5480,9 @@ _hata:
         halloween: "ハロウィン"
         none: "飾らない"
       lowSpec: "低スペックの警告"
-      lowSpecNext: "低スペック：次の起動で出す"
+      lowSpecNext: "低スペック：次の起動で見直す"
       lowSpecForget: "低スペック：覚えを消す"
-      lowSpecNextSay: "次に開いたとき、読み込みの画面で警告を出します"
+      lowSpecNextSay: "次に開いたとき、読み込んでしばらくしてから見直します"
       lowSpecForgetSay: "この端末の低スペックの覚えを消しました"
   _hatady:
     _media:

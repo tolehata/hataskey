@@ -281,7 +281,7 @@ function loadBootPrefs(): { prefs: VPrefs; floor: VFloor } {
 	return { prefs, floor: startFloor(prefs.floor, { upperRole }) };
 }
 
-// 低スペックの警告（設計 4.8）。前に警告を出した端末なら景色を組む前に起動の画面のまま出し（下の start）、使っている間は景色の lowSpec で出す
+// 低スペックの警告（設計 4.8）。起動の前には出さず、景色を読み込んで猶予をおいてから、使っている間の景色の lowSpec で出す（前に警告を出した端末も同じ）
 const lowSpecFlow = useLowSpecFlow({ world, storage: vStorage, openUiSetup });
 const lowSpecDialog = lowSpecFlow.dialog;
 // 調べる板（開発のとき＝_DEV_ だけ、?debug=1 で出す）。本番の束に入らないよう、_DEV_ の枝の中で読む
@@ -976,8 +976,8 @@ const capsulesEl = useTemplateRef<HTMLElement>('capsulesEl');
 let disposed = false;
 
 async function start() {
-	// 前に警告を出した端末なら、選ぶまで待つ（「このまま使う」で true。切り替えるなら進まない）
-	const lowSpecRecheck = await lowSpecFlow.askAtBoot();
+	// 前に警告を出した端末でも、起動の前には窓を出さない。景色を読み込んで猶予をおいてから見直す（まだ遅ければ lowSpec で窓を出す）
+	const lowSpecRecheck = lowSpecFlow.recheckAtBoot();
 	const canvas = sceneEl.value;
 	const css3d = css3dEl.value;
 	const capsuleLayer = capsulesEl.value;

@@ -12066,9 +12066,9 @@ _hata:
         halloween: "萬聖節"
         none: "不裝飾"
       lowSpec: "低規格警告"
-      lowSpecNext: "低規格：下次啟動時顯示"
+      lowSpecNext: "低規格：下次啟動時重新檢查"
       lowSpecForget: "低規格：清除記錄"
-      lowSpecNextSay: "下次開啟時，會在載入畫面顯示警告"
+      lowSpecNextSay: "下次開啟時，會在載入後稍待片刻再重新檢查"
       lowSpecForgetSay: "已清除此裝置的低規格記錄"
   _customSettings:
     _general:

@@ -20585,7 +20585,7 @@ export interface Locale extends ILocale {
                  */
                 "lowSpec": string;
                 /**
-                 * 低スペック：次の起動で出す
+                 * 低スペック：次の起動で見直す
                  */
                 "lowSpecNext": string;
                 /**
@@ -20593,7 +20593,7 @@ export interface Locale extends ILocale {
                  */
                 "lowSpecForget": string;
                 /**
-                 * 次に開いたとき、読み込みの画面で警告を出します
+                 * 次に開いたとき、読み込んでしばらくしてから見直します
                  */
                 "lowSpecNextSay": string;
                 /**

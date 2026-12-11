@@ -163,7 +163,7 @@ describe('VDebug（ボタン。モック main.js の debug.button の順。口�
 			'扉：閉める', '扉：開ける', '扉：試しに乗る（同じ階）',
 			'薪をくべる', '空が白む',
 			'装い:日付', 'クリスマス', 'お正月', 'バレンタイン', '七夕', 'ハロウィン', '飾らない',
-			'低スペックの警告', '低スペック：次の起動で出す', '低スペック：覚えを消す',
+			'低スペックの警告', '低スペック：次の起動で見直す', '低スペック：覚えを消す',
 		]);
 		expect(buttons().every(b => b.type === 'button')).toBe(true);
 	});
@@ -306,14 +306,14 @@ describe('VDebug（ボタン。モック main.js の debug.button の順。口�
 		}
 	});
 
-	test('低スペック：警告は親に lowSpec（覚えない）。次の起動で出す・覚えを消すは端末の覚えを書き換えて知らせる', async () => {
+	test('低スペック：警告は親に lowSpec（覚えない）。次の起動で見直す・覚えを消すは端末の覚えを書き換えて知らせる', async () => {
 		await mount();
 		btn('低スペックの警告').click();
 		expect(emitted).toEqual([['lowSpec']]);
 		expect(loadLowSpec(vStorage)).toBe(false);
-		btn('低スペック：次の起動で出す').click();
+		btn('低スペック：次の起動で見直す').click();
 		expect(loadLowSpec(vStorage)).toBe(true);
-		expect(toast).toHaveBeenLastCalledWith('次に開いたとき、読み込みの画面で警告を出します');
+		expect(toast).toHaveBeenLastCalledWith('次に開いたとき、読み込んでしばらくしてから見直します');
 		btn('低スペック：覚えを消す').click();
 		expect(loadLowSpec(vStorage)).toBe(false);
 		expect(toast).toHaveBeenLastCalledWith('この端末の低スペックの覚えを消しました');

@@ -5329,9 +5329,9 @@ _hata:
         halloween: "Halloween"
         none: "No dress"
       lowSpec: "Low-spec warning"
-      lowSpecNext: "Low-spec: warn on next start"
+      lowSpecNext: "Low-spec: recheck on next start"
       lowSpecForget: "Low-spec: forget this device"
-      lowSpecNextSay: "The warning will show on the loading screen next time"
+      lowSpecNextSay: "Next time, it will recheck a little while after loading"
       lowSpecForgetSay: "Forgot this device's low-spec record"
   _hatady:
     _media:

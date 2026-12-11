@@ -4773,9 +4773,9 @@ _hata:
         halloween: "万圣节"
         none: "不装饰"
       lowSpec: "低配置警告"
-      lowSpecNext: "低配置：下次启动时显示"
+      lowSpecNext: "低配置：下次启动时重新检查"
       lowSpecForget: "低配置：清除记录"
-      lowSpecNextSay: "下次打开时，会在加载画面显示警告"
+      lowSpecNextSay: "下次打开时，会在加载后稍等片刻再重新检查"
       lowSpecForgetSay: "已清除此设备的低配置记录"
   _hatady:
     _media:
