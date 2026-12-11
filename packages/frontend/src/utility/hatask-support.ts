@@ -67,21 +67,30 @@ export function supportPolicyDisplay(key: string, title: string, description: st
 }
 
 export function formatSupportSnapshot(key: string, snapshot: SupportSnapshot | null | undefined, _baseline?: SupportSnapshot | null): string {
+	const parts = supportSnapshotParts(key, snapshot);
+	return parts.unit ? `${parts.value} ${parts.unit}` : parts.value;
+}
+
+/** 数の値を数字と単位に分ける（カードで数字を大きく、単位を小さく出すため）。字の値は unit を持たない。 */
+export type SupportSnapshotParts = { value: string; unit: string | null };
+
+export function supportSnapshotParts(key: string, snapshot: SupportSnapshot | null | undefined): SupportSnapshotParts {
+	const text = (value: string): SupportSnapshotParts => ({ value, unit: null });
 	const policy = supportPolicyDefinition(key);
-	if (!policy || !snapshot) return copy.unset;
-	if (snapshot.unlimited && policy.type === 'rate') return copy.rateExempt;
+	if (!policy || !snapshot) return text(copy.unset);
+	if (snapshot.unlimited && policy.type === 'rate') return text(copy.rateExempt);
 	const value = snapshot.value;
-	if (policy.type === 'boolean') return typeof value !== 'boolean' ? copy.unset : value ? (localizedPolicy(key)?.enabledLabel ?? policy.enabledLabel) : (localizedPolicy(key)?.disabledLabel ?? policy.disabledLabel);
-	if (typeof value !== 'number' || !Number.isFinite(value)) return copy.unset;
-	if (policy.type === 'capacity') return value >= 1024 ? `${number(value / 1024)} GB` : `${number(value)} MB`;
+	if (policy.type === 'boolean') return text(typeof value !== 'boolean' ? copy.unset : value ? (localizedPolicy(key)?.enabledLabel ?? policy.enabledLabel) : (localizedPolicy(key)?.disabledLabel ?? policy.disabledLabel));
+	if (typeof value !== 'number' || !Number.isFinite(value)) return text(copy.unset);
+	if (policy.type === 'capacity') return value >= 1024 ? { value: number(value / 1024), unit: 'GB' } : { value: number(value), unit: 'MB' };
 	if (policy.type === 'rate') {
-		if (value <= 0) return copy.rateExempt;
+		if (value <= 0) return text(copy.rateExempt);
 		const multiplier = snapshot.rateMultiplier;
-		if (multiplier == null || !Number.isFinite(multiplier) || multiplier <= 0) return i18n.tsx._hata._hatask._support.configuredValue({ value: number(value) });
-		return multiplier === 1 ? copy.standardLimit : i18n.tsx._hata._hatask._support.rateMultiplier({ value: number(multiplier) });
+		if (multiplier == null || !Number.isFinite(multiplier) || multiplier <= 0) return text(i18n.tsx._hata._hatask._support.configuredValue({ value: number(value) }));
+		return text(multiplier === 1 ? copy.standardLimit : i18n.tsx._hata._hatask._support.rateMultiplier({ value: number(multiplier) }));
 	}
 	const localized = localizedPolicy(key);
-	return `${number(value)} ${value === 1 ? (localized?.unitSingular ?? localized?.unit ?? policy.unit) : (localized?.unit ?? policy.unit)}`;
+	return { value: number(value), unit: value === 1 ? (localized?.unitSingular ?? localized?.unit ?? policy.unit) : (localized?.unit ?? policy.unit) };
 }
 
 function number(value: number): string {

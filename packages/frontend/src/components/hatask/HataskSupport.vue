@@ -32,10 +32,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :id="benefitListId" ref="benefitGridEl" :class="$style.benefitGrid">
 								<article v-for="(benefit, index) in benefits" :key="benefit.key" :class="$style.benefitCard" data-benefit-card :data-policy-key="benefit.key" :data-value-source="benefit.valueSource" :data-available="data.isSupporter ? benefit.reflected : undefined" :inert="!isExpanded && index >= 3" :aria-hidden="!isExpanded && index >= 3 ? true : undefined">
 									<h4 :class="$style.benefitName"><i :class="`ti ti-${benefit.icon}`" aria-hidden="true"></i><span :class="$style.benefitNameCopy"><template v-if="benefit.titleLines.length > 1"><span v-for="line in benefit.titleLines" :key="line" :class="$style.benefitNameLine" :style="{ '--title-em': supportTextWidthBudget(line) }">{{ line }}</span></template><template v-else>{{ benefit.title }}</template></span></h4>
-									<div :class="$style.valueLabel">{{ benefit.valueLabel }}</div>
-									<div :class="$style.valueWrap"><div :class="$style.value" :style="{ '--value-em': supportTextWidthBudget(benefit.valueText) }" :data-baseline-value="benefit.promoteBaseline ? benefit.key : undefined">{{ benefit.valueText }}</div></div>
-									<small v-if="benefit.condition" :class="$style.condition">{{ benefit.condition }}</small>
-									<dl v-if="benefit.comparisons.length" :class="$style.comparison" :aria-label="copy.comparisonLabel"><div v-for="comparison in benefit.comparisons" :key="comparison.kind" :data-emphasized="comparison.emphasized"><dt>{{ comparison.label }}</dt><dd :data-baseline-value="comparison.kind === 'baseline' ? benefit.key : undefined" :data-offered-value="comparison.kind === 'offered' ? benefit.key : undefined">{{ comparison.text }}</dd><dd v-if="comparison.condition"><small :class="$style.condition">{{ comparison.condition }}</small></dd></div></dl>
+									<!-- 値が 1 つだけのとき（支援している人の現在の設定・比べるまでもない値）は大きく 1 つ出す -->
+									<div v-if="benefit.single" :class="$style.single">
+										<div :class="$style.valueLabel" data-value-label>{{ benefit.single.label }}</div>
+										<div :class="$style.valueWrap"><div :class="$style.value" :style="{ '--value-em': benefit.single.budget }" :data-baseline-value="benefit.single.kind === 'baseline' ? benefit.key : undefined" :data-offered-value="benefit.single.kind === 'offered' ? benefit.key : undefined"><span data-value-number>{{ benefit.single.parts.value }}</span><template v-if="benefit.single.parts.unit">{{ ' ' }}<span :class="$style.unit" data-value-unit>{{ benefit.single.parts.unit }}</span></template></div></div>
+										<small v-if="benefit.single.condition" :class="$style.condition">{{ benefit.single.condition }}</small>
+									</div>
+									<!-- どの項目も、左が支援なし・右が支援特典の横の段にそろえる（項目によって上下が入れ替わらないように） -->
+									<dl v-if="benefit.cells.length" :class="$style.compare" :data-size="benefit.single ? 'compact' : 'large'" :data-cells="benefit.cells.length" :aria-label="copy.comparisonLabel">
+										<div v-for="(cell, index) in benefit.cells" :key="cell.kind" :class="$style.cell" :data-cell="cell.kind" :data-available="cell.available" :data-numeric="cell.parts.unit !== null">
+											<i v-if="index > 0" class="ti ti-arrow-right" :class="$style.arrow" aria-hidden="true"></i>
+											<dt :class="$style.cellLabel">{{ cell.label }}</dt>
+											<dd :class="$style.cellValue" :data-baseline-value="cell.kind === 'baseline' ? benefit.key : undefined" :data-offered-value="cell.kind === 'offered' ? benefit.key : undefined"><span :class="$style.cellNumber" :style="{ '--value-em': cell.budget }" data-value-number>{{ cell.parts.value }}</span><template v-if="cell.parts.unit">{{ ' ' }}<span :class="$style.unit" data-value-unit>{{ cell.parts.unit }}</span></template></dd>
+											<dd v-if="cell.condition" :class="$style.cellNote"><small :class="$style.condition">{{ cell.condition }}</small></dd>
+										</div>
+									</dl>
 									<p :class="$style.benefitDescription">{{ benefit.description }}</p>
 									<div v-if="data.isSupporter" :class="$style.benefitStatus"><i :class="benefit.reflected ? 'ti ti-circle-check' : 'ti ti-clock'" aria-hidden="true"></i>{{ benefit.reflected ? benefit.current.available ? copy.available : copy.reflected : copy.notReflected }}</div>
 								</article>
@@ -69,7 +80,8 @@ import type { Endpoints } from 'cherrypick-js';
 import { instance } from '@/instance.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { hatakyuAssetUrl } from '@/utility/hatakyu-assets.js';
-import { SUPPORT_DEFAULT_BANNER_TITLE, formatSupportSnapshot, supportBannerMessage, supportBenefitHeading, supportDisclosureHeights, supportHttpsUrl, supportPolicyDefinition, supportPolicyDisplay, supportSnapshotCondition, supportTextWidthBudget } from '@/utility/hatask-support.js';
+import { SUPPORT_DEFAULT_BANNER_TITLE, formatSupportSnapshot, supportBannerMessage, supportBenefitHeading, supportDisclosureHeights, supportHttpsUrl, supportPolicyDefinition, supportPolicyDisplay, supportSnapshotCondition, supportSnapshotParts, supportTextWidthBudget } from '@/utility/hatask-support.js';
+import type { SupportSnapshot, SupportSnapshotParts } from '@/utility/hatask-support.js';
 import { i18n } from '@/i18n.js';
 import MkAvatar from '@/components/global/MkAvatar.vue';
 import MkUserName from '@/components/global/MkUserName.vue';
@@ -106,23 +118,36 @@ const heartHands = computed(() => hatakyuAssetUrl('heartHands'));
 const defaultBannerTitle = computed(() => data.value?.settings?.bannerTitle === SUPPORT_DEFAULT_BANNER_TITLE);
 const supportUrl = computed(() => supportHttpsUrl(data.value?.settings?.url));
 const manageUrl = computed(() => supportHttpsUrl(data.value?.settings?.manageUrl) ?? supportUrl.value);
+type SupportValue = { kind: 'baseline' | 'offered' | 'current'; label: string; parts: SupportSnapshotParts; budget: number; condition: string | null };
+type SupportCell = SupportValue & { kind: 'baseline' | 'offered'; available: boolean };
 const benefits = computed(() => (data.value?.benefits ?? []).map(benefit => {
 	const registered = data.value?.isSupporter === true;
-	const emphasizeBaseline = benefit.showBaseline && benefit.baseline?.available === true;
-	const promoteBaseline = !registered && emphasizeBaseline;
-	const primary = registered ? benefit.current : promoteBaseline ? benefit.baseline : benefit.offered;
 	const policy = supportPolicyDefinition(benefit.key);
 	const display = supportPolicyDisplay(benefit.key, benefit.title, benefit.description);
-	const valueText = formatSupportSnapshot(benefit.key, primary);
-	const valueLabel = registered ? copy.currentSetting : promoteBaseline ? policy?.type === 'boolean' ? copy.withoutSupport : copy.availableWithoutSupport : copy.supportBenefit;
-	const { baseline, offered } = benefit;
+	const { offered } = benefit;
+	const baseline = benefit.showBaseline ? benefit.baseline : null;
+	const value = <K extends SupportValue['kind']>(kind: K, label: string, snapshot: SupportSnapshot | null | undefined) => {
+		const parts = supportSnapshotParts(benefit.key, snapshot);
+		return { kind, label, parts, budget: supportTextWidthBudget(parts.value), condition: supportSnapshotCondition(snapshot) };
+	};
+	const cell = (kind: SupportCell['kind'], label: string, snapshot: SupportSnapshot | null | undefined): SupportCell => ({ ...value(kind, label, snapshot), available: snapshot?.available === true });
 	// Only collapse a known, identical comparison; matching formatted text alone can hide different limits or conditions.
-	const sameAsBaseline = promoteBaseline && valueText !== copy.unset && baseline != null && offered != null
+	const sameAsBaseline = !registered && baseline?.available === true && offered != null && formatSupportSnapshot(benefit.key, baseline) !== copy.unset
 		&& (['value', 'available', 'unlimited', 'condition', 'rateMultiplier'] as const).every(key => baseline[key] === offered[key]);
-	const comparisons: { kind: 'baseline' | 'offered'; emphasized: boolean; label: string; text: string; condition: string | null }[] = [];
-	if (benefit.showBaseline && benefit.baseline && !promoteBaseline) comparisons.push({ kind: 'baseline', emphasized: emphasizeBaseline, label: emphasizeBaseline ? copy.availableWithoutSupport : copy.withoutSupport, text: formatSupportSnapshot(benefit.key, benefit.baseline), condition: supportSnapshotCondition(benefit.baseline) });
-	if (registered || (promoteBaseline && !sameAsBaseline)) comparisons.push({ kind: 'offered', emphasized: false, label: copy.supportBenefit, text: formatSupportSnapshot(benefit.key, benefit.offered), condition: supportSnapshotCondition(benefit.offered) });
-	return { ...benefit, ...display, promoteBaseline, comparisons, icon: policy?.icon ?? 'sparkles', titleLines: supportBenefitHeading(benefit.key, benefit.title), valueSource: registered ? 'current' : promoteBaseline ? 'baseline' : 'offered', valueText, valueLabel, condition: supportSnapshotCondition(primary) };
+	// どの項目も、比べるときは左が支援なし・右が支援特典。値が 1 つで足りるときだけ、大きく 1 つ出す。
+	let single: SupportValue | null = null;
+	let cells: SupportCell[] = [];
+	if (registered) {
+		single = value('current', copy.currentSetting, benefit.current);
+		cells = [...(baseline ? [cell('baseline', copy.withoutSupport, baseline)] : []), cell('offered', copy.supportBenefit, offered)];
+	} else if (sameAsBaseline) {
+		single = value('baseline', policy?.type === 'boolean' ? copy.withoutSupport : copy.availableWithoutSupport, baseline);
+	} else if (!baseline) {
+		single = value('offered', copy.supportBenefit, offered);
+	} else {
+		cells = [cell('baseline', copy.withoutSupport, baseline), cell('offered', copy.supportBenefit, offered)];
+	}
+	return { ...benefit, ...display, single, cells, icon: policy?.icon ?? 'sparkles', titleLines: supportBenefitHeading(benefit.key, benefit.title), valueSource: single?.kind ?? 'offered' };
 }));
 const pendingBenefits = computed(() => benefits.value.some(benefit => !benefit.reflected));
 const supporterStatusCopy = computed(() => !benefits.value.length ? copy.confirmingNoBenefits : pendingBenefits.value ? copy.confirmingSomeBenefits : copy.confirmedBenefits);
@@ -295,25 +320,45 @@ onBeforeUnmount(() => { disposed = true; generation++; observer?.disconnect(); w
 .statusLabel > :global(.ti) { font-size: 20px; }
 .supportStatus[data-pending='true'] { background: var(--support-info-bg); border-color: var(--support-line); }
 .benefitGrid { container: support-benefits / inline-size; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.benefitCard { padding: 17px; min-width: 0; background: var(--support-panel); border: var(--support-border); border-radius: var(--support-radius); box-shadow: var(--support-shadow); }
-.benefitName { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin: 0 0 10px; }
+// 隣どうしのカードで、名前が 1 行でも 2 行でも値の段の高さをそろえる（subgrid）。行は 1 名前・2 主な値・3 支援している人の比べる段・4 説明・5 反映の状態
+.benefitCard { display: grid; grid-row: span 5; grid-template-rows: subgrid; row-gap: 0; align-content: start; padding: 17px; min-width: 0; background: var(--support-panel); border: var(--support-border); border-radius: var(--support-radius); box-shadow: var(--support-shadow); }
+.benefitName { grid-row: 1; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin: 0 0 12px; }
 .benefitName > :global(.ti) { flex-shrink: 0; font-size: 20px; color: var(--support-accent); }
 .benefitNameCopy { container: benefit-name / inline-size; flex: 1; min-width: 0; }
 .benefitNameLine { display: block; white-space: nowrap; font-size: min(1em, calc(100cqi / var(--title-em))); }
+.single { grid-row: 2; min-width: 0; }
 .valueWrap { container: benefit-value / inline-size; min-width: 0; }
 .value { font: 700 26px/1.35 var(--support-number); font-size: min(26px, calc(100cqi / var(--value-em))); white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; color: var(--support-accent); margin-bottom: 5px; }
+.value .unit { font-size: max(12px, .5em); }
 .valueLabel { color: var(--support-muted); font-size: 12px; margin-bottom: 4px; }
 .benefitCard[data-value-source='baseline'] :is(.valueLabel, .value) { color: var(--support-success); font-weight: 700; }
-.comparison { display: grid; gap: 10px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--support-line); }
-.comparison > div { display: grid; gap: 2px; min-width: 0; }
-.comparison dt { font-size: 12px; color: var(--support-muted); }
-.comparison dd { margin: 0; font-size: 14px; color: var(--fg); }
-.comparison :is([data-baseline-value], [data-offered-value]) { font-weight: 700; font-variant-numeric: tabular-nums; }
-.comparison > [data-emphasized='true'] dt { color: var(--support-success); font-weight: 700; }
-.comparison > [data-emphasized='true'] [data-baseline-value] { color: var(--support-success); font-size: 20px; }
+// 横の段：左が支援なし、右が支援特典。cell の div は display: contents にして、見出し・値・注記を段の行にそろえる
+.compare { grid-row: 2; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.3fr); column-gap: 10px; row-gap: 2px; align-items: baseline; align-content: start; min-width: 0; margin: 0; word-break: auto-phrase; }
+.compare[data-size='compact'] { grid-row: 3; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--support-line); }
+.compare[data-cells='1'] { grid-template-columns: minmax(0, 1fr); }
+.cell { display: contents; }
+.cell > :not(.arrow) { grid-column: 1; min-width: 0; }
+.compare:not([data-cells='1']) .cell[data-cell='offered'] > :not(.arrow) { grid-column: 3; }
+.arrow { grid-column: 2; grid-row: 2; align-self: center; font-size: 15px; color: var(--support-muted); }
+.cellLabel { grid-row: 1; font-size: 12px; color: var(--support-muted); }
+.cellValue { grid-row: 2; container: benefit-cell / inline-size; margin: 0; font-weight: 700; line-height: 1.35; color: var(--fg); }
+.cellNote { grid-row: 3; margin: 0; }
+.cellNumber { font-family: var(--support-number); font-size: 14px; font-variant-numeric: tabular-nums; }
+.cell[data-numeric='true'] .cellNumber { white-space: nowrap; }
+.unit { font-family: var(--htk-font-body); font-size: 12px; font-weight: 700; white-space: nowrap; }
+// 横の段の単位は、数字の下へひとまとまりで回り、欄より長いとき（英語の expressions / character など）だけ中で折り返す
+.compare .unit { display: inline-block; max-width: 100%; white-space: normal; }
+.compare[data-size='large'] .cell[data-cell='baseline'] .cellNumber { font-size: clamp(13px, calc(100cqi / var(--value-em)), 17px); }
+.compare[data-size='large'] .cell[data-cell='offered'] .cellValue { color: var(--support-accent); }
+.compare[data-size='large'] .cell[data-cell='offered'] .cellNumber { font-size: clamp(15px, calc(100cqi / var(--value-em)), 26px); }
+.cell[data-cell='baseline'][data-available='false'] .cellValue { color: var(--support-muted); font-weight: 500; }
+.cell[data-cell='baseline'][data-available='false'] .unit { font-weight: inherit; }
 .condition { display: block; font-size: 12px; line-height: 1.7; color: var(--support-muted); }
-.benefitDescription { color: var(--support-muted); font-size: 12px; margin: 12px 0 0; line-height: 1.8; white-space: pre-line; }
-.benefitStatus { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--support-success); margin-top: 10px; }
+.benefitDescription { grid-row: 4; color: var(--support-muted); font-size: 12px; margin: 12px 0 0; line-height: 1.8; white-space: pre-line; }
+.benefitStatus { grid-row: 5; display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--support-success); margin-top: 10px; }
+// 支援していない人のカードは 名前・値・説明 の 3 行だけにする（空いた行にも並びの隙間 12px が積もるため）
+.panel[data-section='available-benefits'] .benefitCard { grid-row: span 3; }
+.panel[data-section='available-benefits'] .benefitDescription { grid-row: 3; }
 .benefitCard[data-available='false'] .benefitStatus { color: var(--support-muted); }
 .benefitViewport { position: relative; padding: 16px; margin: -16px; }
 .panel[data-disclosure='true'][data-compact='true'] .benefitViewport { height: var(--benefit-height); overflow: clip; transition: height .42s cubic-bezier(.22, .61, .36, 1); }

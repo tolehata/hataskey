@@ -101,7 +101,12 @@ function expectSingleAvailability(element: HTMLElement): void {
 	expect(element.querySelector('[data-baseline-value]')?.textContent).toBe('利用できます');
 	expect(element.querySelector('[data-offered-value]')).toBeNull();
 	expect(element.querySelector('dl')).toBeNull();
-	expect([...element.children].filter(child => child.textContent.trim() === '支援なし')).toHaveLength(1);
+	expect([...element.querySelectorAll('[data-value-label]')].map(label => label.textContent.trim())).toEqual(['支援なし']);
+}
+
+// 横の段の見出しを、左から順に読む。
+function comparisonLabels(element: HTMLElement): string[] {
+	return [...element.querySelectorAll('dl dt')].map(label => label.textContent.trim());
 }
 
 describe('Hatask support view', () => {
@@ -147,24 +152,54 @@ describe('Hatask support view', () => {
 		expect(container.querySelector('[data-section="thanks-banner"] p')?.textContent).toBe(response().settings.bannerMessage);
 		expect(container.querySelector('[data-section="available-benefits"] > p')?.textContent).toBe('管理者が案内している特典です。\n利用条件や反映の時期は、支援先の案内をご確認ください');
 	});
-	test('regular visitors see usable base values first, never gated mascot counts or a false exemption', async () => {
+	test('regular visitors always read 支援なし on the left and 支援特典 on the right', async () => {
+		const { container } = mount();
+		await flush();
+		for (const [key, baseline, offered] of [['driveCapacityMb', '100 MB', '5 GB'], ['favoriteFolderLimit', '2 個', '5 個'], ['canCreateFavoriteSubfolders', '作成できません', '作成できます'], ['mascotMaxPhrases', '100 件 / キャラクター', '1,000 件 / キャラクター']]) {
+			const item = card(container, key);
+			expect(item.getAttribute('data-value-source')).toBe('offered');
+			expect(comparisonLabels(item)).toEqual(['支援なし', '支援特典']);
+			const left = item.querySelector<HTMLElement>('[data-baseline-value]')!;
+			const right = item.querySelector<HTMLElement>('[data-offered-value]')!;
+			expect(left.textContent).toBe(baseline);
+			expect(right.textContent).toBe(offered);
+			expect(left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+			expect(item.textContent).not.toContain('支援なしでも利用できます');
+		}
+		// 支援なしでは使えない値は控えめに出し、その理由をその値の下に添える。
+		const phrases = card(container, 'mascotMaxPhrases');
+		expect(phrases.querySelector('[data-cell="baseline"]')?.getAttribute('data-available')).toBe('false');
+		expect(phrases.querySelector('[data-cell="baseline"]')?.textContent).toContain('マスコット機能は利用できません');
+		expect(phrases.querySelector('[data-cell="offered"]')?.textContent).not.toContain('マスコット機能は利用できません');
+		expect(card(container, 'driveCapacityMb').querySelector('[data-cell="baseline"]')?.getAttribute('data-available')).toBe('true');
+	});
+	test('the arrow between the two values is a hidden Tabler icon', async () => {
+		const { container } = mount();
+		await flush();
+		const arrows = card(container, 'driveCapacityMb').querySelectorAll('dl .ti-arrow-right');
+		expect(arrows).toHaveLength(1);
+		expect(arrows[0].getAttribute('aria-hidden')).toBe('true');
+		expect(card(container, 'driveCapacityMb').querySelector('dl')?.getAttribute('aria-label')).toBe('利用内容の比較');
+	});
+	test('numbers and units are separate so the number can stand out', async () => {
+		const { container } = mount();
+		await flush();
+		const offered = card(container, 'driveCapacityMb').querySelector('[data-offered-value]')!;
+		expect(offered.querySelector('[data-value-number]')?.textContent).toBe('5');
+		expect(offered.querySelector('[data-value-unit]')?.textContent).toBe('GB');
+		const word = card(container, 'canCreateFavoriteSubfolders').querySelector('[data-offered-value]')!;
+		expect(word.querySelector('[data-value-number]')?.textContent).toBe('作成できます');
+		expect(word.querySelector('[data-value-unit]')).toBeNull();
+	});
+	test('a missing offer reads 未設定 on the right instead of breaking the row', async () => {
+		const value = response();
+		value.benefits[0].offered = null;
+		mocks.api.mockResolvedValueOnce(value);
 		const { container } = mount();
 		await flush();
 		const drive = card(container, 'driveCapacityMb');
-		expect(drive.getAttribute('data-value-source')).toBe('baseline');
-		expect(drive.querySelector('[data-baseline-value]')?.textContent).toBe('100 MB');
-		expect(drive.querySelector('[data-offered-value]')?.textContent).toBe('5 GB');
-		expect(drive.textContent).toContain('支援なしでも利用できます');
-		const favoriteFolders = card(container, 'favoriteFolderLimit');
-		expect(favoriteFolders.getAttribute('data-value-source')).toBe('baseline');
-		expect(favoriteFolders.querySelector('[data-baseline-value]')?.textContent).toBe('2 個');
-		expect(favoriteFolders.querySelector('[data-offered-value]')?.textContent).toBe('5 個');
-		const favoriteSubfolders = card(container, 'canCreateFavoriteSubfolders');
-		expect(favoriteSubfolders.getAttribute('data-value-source')).toBe('offered');
-		expect(favoriteSubfolders.querySelector('[data-baseline-value]')?.textContent).toBe('作成できません');
-		expect(favoriteSubfolders.querySelector('[style*="--value-em"]')?.textContent).toBe('作成できます');
-		for (const key of ['mascotMaxExpressions', 'mascotMaxPhrases', 'mascotMaxCharacters', 'canUseHatadySync']) expect(card(container, key).getAttribute('data-value-source')).toBe('offered');
-		expect(card(container, 'mascotMaxPhrases').textContent).toContain('マスコット機能は利用できません');
+		expect(comparisonLabels(drive)).toEqual(['支援なし', '支援特典']);
+		expect(drive.querySelector('[data-offered-value]')?.textContent).toBe('未設定');
 	});
 	test.each([360, 495, 1000])('identical availability appears once at container width %i', async containerWidth => {
 		width = containerWidth;
@@ -220,7 +255,9 @@ describe('Hatask support view', () => {
 		const drive = card(container, 'driveCapacityMb');
 		expect(drive.getAttribute('data-value-source')).toBe('offered');
 		expect(drive.querySelector('[data-baseline-value]')).toBeNull();
-		expect(drive.textContent).toContain('5 GB');
+		expect(drive.querySelector('dl')).toBeNull();
+		expect([...drive.querySelectorAll('[data-value-label]')].map(label => label.textContent.trim())).toEqual(['支援特典']);
+		expect(drive.querySelector('[data-offered-value]')?.textContent).toBe('5 GB');
 		expect(drive.textContent).not.toContain('100 MB');
 	});
 	test('registered supporters see current settings and cancellation instead of an offered-features section', async () => {
@@ -233,6 +270,10 @@ describe('Hatask support view', () => {
 		expect(container.querySelector('[data-section="cancel-guidance"]')?.textContent).toContain('Hatask内では停止手続きはできません');
 		expect(container.querySelector('[data-section="support-status"] p')?.textContent).toBe('サーバー管理者が、\nあなたからの支援を確認しました。\n現在ご利用いただける支援特典を、\n下にまとめています');
 		expect(card(container, 'driveCapacityMb').getAttribute('data-value-source')).toBe('current');
+		// 上の大きな「現在の設定」はそのまま、下の比べる欄も同じ「支援なし → 支援特典」の横の段にする。
+		expect([...card(container, 'driveCapacityMb').querySelectorAll('[data-value-label]')].map(label => label.textContent.trim())).toEqual(['現在の設定']);
+		expect(comparisonLabels(card(container, 'driveCapacityMb'))).toEqual(['支援なし', '支援特典']);
+		expect(card(container, 'driveCapacityMb').querySelector('dl')?.getAttribute('data-size')).toBe('compact');
 		expect(card(container, 'canUseMascot').querySelector('[data-offered-value]')?.textContent).toBe('利用できます');
 		expect(card(container, 'canUseHatadySync').textContent).toContain('設定が反映されています');
 		expect(card(container, 'canUseHatadySync').textContent).not.toContain('同期できます');
@@ -444,6 +485,24 @@ describe('Hatask support view', () => {
 			sheet.remove();
 		}
 	});
+	test('empty card rows add no gap, units wrap inside narrow columns and a muted value keeps one weight', async () => {
+		const filename = resolve(process.cwd(), 'src/components/hatask/HataskSupport.vue');
+		const descriptor = parse(readFileSync(filename, 'utf8'), { filename }).descriptor;
+		const result = await compileStyleAsync({ source: descriptor.styles[0].content, filename, id: 'data-v-hatask-support', modules: true, preprocessLang: 'scss' });
+		const m = result.modules!;
+		const rules = result.code.split('}').map(chunk => { const [selector, body = ''] = chunk.split('{'); return { selector: selector.trim(), body }; });
+		const body = (match: (selector: string) => boolean) => rules.filter(rule => match(rule.selector)).map(rule => rule.body).join(';');
+		// 空いた行には並びの隙間 12px が積もるので、支援していない人のカードは 名前・値・説明 の 3 行だけにする（支援している人は 5 行とも埋まる）。
+		const available = (name: string) => body(selector => selector.includes('available-benefits') && selector.endsWith(`.${name}`));
+		expect(available(m.benefitCard)).toMatch(/grid-row: span 3/);
+		expect(available(m.benefitDescription)).toMatch(/grid-row: 3/);
+		// 単位は数字の下へまとまって回り、欄より長いときだけ中で折り返す（英語の expressions / character など）。
+		const unit = body(selector => selector === `.${m.compare} .${m.unit}`);
+		expect(unit).toMatch(/display: inline-block/);
+		expect(unit).toMatch(/white-space: normal/);
+		// 使えない値は数字と単位を同じ細さにする。
+		expect(body(selector => selector.includes('data-available') && selector.endsWith(`.${m.unit}`))).toMatch(/font-weight: inherit/);
+	});
 	test('CSS modules compile all five theme variants and preserve constrained disclosure styles', async () => {
 		const filename = resolve(process.cwd(), 'src/components/hatask/HataskSupport.vue');
 		const descriptor = parse(readFileSync(filename, 'utf8'), { filename }).descriptor;
@@ -456,6 +515,8 @@ describe('Hatask support view', () => {
 		expect(result.code).toContain('@container support-benefits');
 		expect(result.code).toContain('white-space: nowrap');
 		expect(result.code).toContain('height: var(--benefit-height)');
+		// 隣どうしのカードで、名前の行数にかかわらず比べる段の高さをそろえる。
+		expect(result.code).toContain('grid-template-rows: subgrid');
 		expect(result.code).toMatch(/\[data-expanded=["']?false["']?\]/);
 		expect(result.code).toMatch(/\[data-motion=["']?off["']?\]/);
 		expect(result.code).toContain('prefers-reduced-motion: reduce');

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { describe, expect, test, vi } from 'vitest';
-import { SUPPORT_DEFAULT_BANNER_MESSAGE, SUPPORT_POLICIES, formatSupportSnapshot, supportBannerMessage, supportBenefitHeading, supportDisclosureHeights, supportHttpsUrl, supportPolicyDisplay, supportSnapshotCondition, supportTextWidthBudget } from './hatask-support.js';
+import { SUPPORT_DEFAULT_BANNER_MESSAGE, SUPPORT_POLICIES, formatSupportSnapshot, supportBannerMessage, supportBenefitHeading, supportDisclosureHeights, supportHttpsUrl, supportPolicyDisplay, supportSnapshotCondition, supportSnapshotParts, supportTextWidthBudget } from './hatask-support.js';
 import type { SupportSnapshot } from './hatask-support.js';
 
 vi.mock('@/i18n.js', async () => ({ i18n: (await import('./hatask-test-i18n.js')).createTestHataskI18n() }));
@@ -46,6 +46,23 @@ describe('Hatask support display projections', () => {
 		['rateLimitFactor', snapshot(0.5), '設定値 0.5'],
 	])('%s formats a server projection as %s', (key, value, expected) => {
 		expect(formatSupportSnapshot(key as string, value as SupportSnapshot)).toBe(expected);
+	});
+	// 支援情報のカードで、数字を大きく・単位を小さく出すための分け方。つなげると formatSupportSnapshot と同じ字になる。
+	test.each([
+		['driveCapacityMb', snapshot(5120), { value: '5', unit: 'GB' }],
+		['driveCapacityMb', snapshot(100), { value: '100', unit: 'MB' }],
+		['mascotMaxExpressions', snapshot(20), { value: '20', unit: '表情 / キャラクター' }],
+		['hatadyBookLimit', snapshot(1000), { value: '1,000', unit: '冊' }],
+		['emojiRequestLimit', snapshot(10), { value: '10', unit: '件 / 7日' }],
+		['canMakePrivateChannel', snapshot(true), { value: '作成できます', unit: null }],
+		['rateLimitFactor', snapshot(0.5, { rateMultiplier: 4 }), { value: '回数上限 4倍相当', unit: null }],
+		['rateLimitFactor', snapshot(0, { unlimited: true }), { value: '一般APIの制限を免除', unit: null }],
+		['mascotMaxCharacters', snapshot(NaN), { value: '未設定', unit: null }],
+		['driveCapacityMb', null, { value: '未設定', unit: null }],
+	])('%s splits into a number and its unit', (key, value, expected) => {
+		const parts = supportSnapshotParts(key as string, value as SupportSnapshot | null);
+		expect(parts).toEqual(expected);
+		expect(parts.unit ? `${parts.value} ${parts.unit}` : parts.value).toBe(formatSupportSnapshot(key as string, value as SupportSnapshot | null));
 	});
 	test('invalid or missing values never become an available or unlimited claim', () => {
 		for (const value of [null, NaN, Infinity]) expect(formatSupportSnapshot('mascotMaxCharacters', snapshot(value))).toBe('未設定');
