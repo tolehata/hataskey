@@ -244,7 +244,9 @@ class HataUiVPresenceChannel extends Channel {
 		}
 		// 通った join は、投げていた回をすべて済ませる。通った入り直しは、投げていた入り直しだけを済ませる
 		if (!resume || this.retryJoin?.resume) this.retryJoin = null;
+		// 上限で戻れなかった画面は、前の集まりを追わない（その集まりは、もうこの画面を見ている人に数えない）
 		if (result == null) {
+			this.unwatchRoom();
 			this.flushPending();
 			return;
 		}
@@ -272,6 +274,12 @@ class HataUiVPresenceChannel extends Channel {
 		if (this.roomId != null) this.subscriber.off(`hataUiVRoom:${this.roomId}`, this.onRoomEvent);
 		this.roomId = roomId;
 		this.subscriber.on(`hataUiVRoom:${roomId}`, this.onRoomEvent);
+	}
+
+	private unwatchRoom() {
+		if (this.roomId == null) return;
+		this.subscriber.off(`hataUiVRoom:${this.roomId}`, this.onRoomEvent);
+		this.roomId = null;
 	}
 
 	private flushPending() {

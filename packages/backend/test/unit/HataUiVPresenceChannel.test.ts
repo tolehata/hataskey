@@ -371,6 +371,31 @@ test('a ping that finds the screen gone joins again with the last request (A-I2)
 	expect(resume).not.toHaveBeenCalled();
 });
 
+test('a screen dropped over the limit that cannot come back stops following its old room (A-I3)', async () => {
+	const { f, connect } = setup();
+	const first = await connect('a', 'first');
+	await first.channel.onMessage('join', { floor: 1, hidden: false });
+	const roomId = first.received()[0].body.roomId;
+	// 9 本目の join で、一番古い 1 本目の画面が外れる（1 本目には何も届かない）
+	const others = [];
+	for (let i = 0; i < 8; i++) {
+		const s = await connect('a');
+		await s.channel.onMessage('join', { floor: 1, hidden: false });
+		others.push(s);
+	}
+	const resume = vi.spyOn(f.service, 'resume');
+	await first.channel.onMessage('ping', null);
+	await vi.waitFor(() => expect(resume).toHaveBeenCalledTimes(1), { timeout: 3000 });
+	expect(await resume.mock.results[0].value).toBeNull();
+	await vi.waitFor(() => expect(first.subscriber.listenerCount(`hataUiVRoom:${roomId}`)).toBe(0));
+	// その集まりにあとから来た人の出入りは、外れた画面には届かない（陽性対照：残っている画面には届く）
+	const b = await connect('b');
+	await b.channel.onMessage('join', { floor: 1, hidden: false });
+	expect(b.received()[0].body.roomId).toBe(roomId);
+	expect(others[7].types()).toContain('joined');
+	expect(first.types()).toEqual(['room']);
+});
+
 test('a join that failed is tried again on the next ping (A-I2)', async () => {
 	const { f, connect } = setup();
 	const a = await connect('a');
