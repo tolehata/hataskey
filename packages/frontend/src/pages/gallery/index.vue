@@ -8,6 +8,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<!-- 旗鯖fork: ヘッダタブを廃止し、他ページと統一したピル型タブを body 上部に配置 -->
 	<div :class="$style.htkPillTabs">
 		<div :class="$style.htkPillTabsInner">
+			<!-- 旗鯖fork: 選んだタブの塗りを 1 つのピルで描き、切り替えたら前のタブから滑らせる -->
+			<HataSlidingPill :selected="tab" :activeClass="$style.htkPillTabActive"/>
 			<button v-for="t in ($i ? headerTabs : headerTabsWhenNotLogin)" :key="t.key" :class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" @click="tab = t.key">
 				<i v-if="t.icon" :class="t.icon"></i>
 				<span>{{ t.title }}</span>
@@ -56,6 +58,7 @@ import { watch, ref, computed, markRaw } from 'vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import MkPagination from '@/components/MkPagination.vue';
 import MkGalleryPostPreview from '@/components/MkGalleryPostPreview.vue';
+import HataSlidingPill from '@/components/HataSlidingPill.vue';
 import { definePage } from '@/page.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
@@ -137,6 +140,9 @@ definePage(() => ({
 }
 
 .htkPillTabsInner {
+	// 旗鯖fork: 選んだタブの塗り（HataSlidingPill）を、地の上・タブの下に描く
+	position: relative;
+	isolation: isolate;
 	display: inline-flex;
 	gap: 4px;
 	padding: 4px;
@@ -180,6 +186,16 @@ definePage(() => ({
 	i {
 		font-size: 1em;
 		line-height: 1;
+	}
+}
+
+// 旗鯖fork: ピルを描いたら、選んだタブ自身は塗らない。字と絵の色は、ピルが重なっている割合（--hata-pill-cover）で塗りの上の色へ変える
+.htkPillTabsInner[data-pill-ready] .htkPillTab {
+	color: color-mix(in srgb, var(--MI_THEME-fgOnAccent) calc(var(--hata-pill-cover, 0) * 100%), var(--MI_THEME-fg));
+	transition: background 0.15s;
+
+	&.htkPillTabActive {
+		background: transparent;
 	}
 }
 

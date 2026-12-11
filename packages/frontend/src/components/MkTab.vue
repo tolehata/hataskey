@@ -7,6 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!-- 旗鯖fork: pill=true の時だけ Hataskey UI ピルケースデザイン(channels.vue の htkPillTabs 相当)を
      適用する。デフォルト(false)は本家のタブデザインのままなので、他の使用箇所には影響しない。 -->
 <div :class="[$style.tabsRoot, { [$style.pill]: pill }]">
+	<!-- 旗鯖fork: ピルケースデザインのときは、選んだタブの塗りを 1 つのピルで描き、切り替えたら前のタブから滑らせる -->
+	<HataSlidingPill v-if="pill" :selected="modelValue" :activeClass="$style.active"/>
 	<button
 		v-for="option in tabs"
 		:key="option.key"
@@ -30,6 +32,7 @@ export type Tab<T = string> = {
 
 <script setup lang="ts" generic="const T extends Tab">
 import { defineProps, defineEmits } from 'vue';
+import HataSlidingPill from '@/components/HataSlidingPill.vue';
 
 defineProps<{
 	tabs: T[];
@@ -98,6 +101,9 @@ function update(key: T['key']) {
    pill が付かない限りこのブロックは効かないので、他の MkTab 使用箇所には影響しない。
    ======================================================================= */
 .tabsRoot.pill {
+	/* 旗鯖fork: 選んだタブの塗り（HataSlidingPill）を、地の上・タブの下に描く */
+	position: relative;
+	isolation: isolate;
 	display: flex;
 	align-items: center;
 	gap: 4px;
@@ -134,6 +140,16 @@ function update(key: T['key']) {
 			background: var(--MI_THEME-accent);
 			font-weight: 700;
 		}
+	}
+}
+
+/* 旗鯖fork: ピルを描いたら、選んだタブ自身は塗らない。字と絵の色は、ピルが重なっている割合（--hata-pill-cover）で
+   塗りの上の色へ変える */
+.tabsRoot.pill[data-pill-ready] .tabButton {
+	color: color-mix(in srgb, #fff calc(var(--hata-pill-cover, 0) * 100%), color-mix(in srgb, var(--MI_THEME-panel), var(--MI_THEME-fg) 55%));
+
+	&.active {
+		background: transparent;
 	}
 }
 </style>

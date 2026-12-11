@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, defineComponent, h, nextTick, onUnmounted, provide, ref } from 'vue';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { notificationTypes } from 'cherrypick-js';
@@ -7,6 +9,7 @@ import { hataNotificationView, readHataNotificationView, setHataNotificationView
 import { miLocalStorage } from '@/local-storage.js';
 import { createNavbarPullRefresh, navbarPullRefreshKey, notificationNavbarPullKey } from '@/utility/navbar-pull-refresh.js';
 import { prefer } from '@/preferences.js';
+import { HATA_SLIDING_PILL_EASING, HATA_SLIDING_PILL_MS } from '@/utility/hata-sliding-pill.js';
 import type { App, PropType, Ref, WritableComputedRef } from 'vue';
 
 const mocks = vi.hoisted(() => ({
@@ -143,6 +146,7 @@ beforeEach(() => {
 	mocks.concrntEnabled = false;
 	prefer.s.enablePullToRefresh = true;
 	prefer.r.enablePullToRefresh.value = true;
+	prefer.s.animation = false;
 	setHataNotificationView({ brand: 'all', includeBrands: null, includeTypes: null, includeHatadySubtypes: null, includeHataskApp: true, excludeBots: false });
 });
 
@@ -458,4 +462,96 @@ test('an unset device filter inherits the current account’s previous Bot choic
 	expect(JSON.parse(miLocalStorage.getItem('hataNotificationView')!).excludeBots).toBe(true);
 	prefer.r.notificationExcludeBots.value = false;
 	expect(mountPage().timeline.dataset.bots).toBe('true');
+});
+
+// 旗鯖fork: 選んだタブのピンクのピルは 1 つで、切り替えると前のタブから新しいタブへ滑る
+const restoreAfterPillTest: Array<() => void> = [];
+afterEach(() => {
+	for (const restore of restoreAfterPillTest.splice(0)) restore();
+});
+
+/** happy-dom は配置を計算しないので、選んだタブは字の分だけ広い 100px、ほかは 38px、余白と間は 4px として offset* を返す */
+function simulateTabLayout() {
+	const box = (el: HTMLElement) => {
+		const nav = el.parentElement;
+		if (el.tagName !== 'BUTTON' || nav?.tagName !== 'NAV') return null;
+		let x = 4;
+		for (const button of [...nav.children].filter(child => child.tagName === 'BUTTON')) {
+			const w = button.getAttribute('aria-current') === 'page' ? 100 : 38;
+			if (button === el) return { x, y: 4, w, h: 30 };
+			x += w + 4;
+		}
+		return null;
+	};
+	const keys = { offsetLeft: 'x', offsetTop: 'y', offsetWidth: 'w', offsetHeight: 'h' } as const;
+	for (const [prop, key] of Object.entries(keys)) {
+		const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+		Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get(this: HTMLElement) { return box(this)?.[key] ?? 0; } });
+		restoreAfterPillTest.push(() => {
+			if (original) Object.defineProperty(HTMLElement.prototype, prop, original);
+			else Reflect.deleteProperty(HTMLElement.prototype, prop);
+		});
+	}
+}
+
+const pillTimers = () => vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance', 'setTimeout', 'clearTimeout'] });
+const pillOf = (page: ReturnType<typeof mountPage>) => page.capsule!.querySelector<HTMLElement>('nav [data-pill-indicator]')!;
+const labelsOf = (page: ReturnType<typeof mountPage>) => page.tabs.filter(button => button.textContent?.trim()).map(button => button.textContent?.trim());
+
+test('one pill paints the selected tab and slides over to the newly chosen tab', async () => {
+	pillTimers();
+	simulateTabLayout();
+	prefer.s.animation = true;
+	const page = mountPage();
+	await nextTick();
+	const pill = pillOf(page);
+	expect(pill.getAttribute('aria-hidden')).toBe('true');
+	expect(page.capsule!.querySelector('nav')!.dataset.pillReady).toBe('true');
+	expect(pill.style.transform).toBe('translate(4px, 4px)');
+	expect(pill.style.width).toBe('100px');
+
+	page.tabs[4].click(); await nextTick();
+	expect(page.tabs.map(tab => tab.getAttribute('aria-current'))).toEqual([null, null, null, null, 'page', null, null]);
+	expect(pill.style.transform).toBe('translate(4px, 4px)');
+	vi.advanceTimersByTime(HATA_SLIDING_PILL_MS / 2);
+	const x = Number(/^translate\(([\d.]+)px/.exec(pill.style.transform)![1]);
+	expect(x).toBeGreaterThan(4);
+	expect(x).toBeLessThan(172);
+	vi.advanceTimersByTime(HATA_SLIDING_PILL_MS);
+	expect(pill.style.transform).toBe('translate(172px, 4px)');
+	expect(pill.style.width).toBe('100px');
+	expect(page.tabs.map(tab => tab.style.getPropertyValue('--hata-pill-cover'))).toEqual(['0', '0', '0', '0', '1', '0', '0']);
+});
+
+test('the old label closes while the new one opens, instead of vanishing at once', async () => {
+	pillTimers();
+	prefer.s.animation = true;
+	const page = mountPage();
+	page.tabs[4].click(); await nextTick();
+	expect(labelsOf(page)).toEqual(['All', 'Hatady']);
+	vi.advanceTimersByTime(HATA_SLIDING_PILL_MS + 100);
+	expect(labelsOf(page)).toEqual(['Hatady']);
+});
+
+test.each(['the app setting', 'the system setting'])('with reduced motion (%s) the pill and the label switch at once', async which => {
+	pillTimers();
+	simulateTabLayout();
+	prefer.s.animation = which === 'the system setting';
+	if (which === 'the system setting') {
+		const spy = vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+			matches: query.includes('prefers-reduced-motion: reduce'), media: query, onchange: null,
+			addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false,
+		}) as MediaQueryList);
+		restoreAfterPillTest.push(() => spy.mockRestore());
+	}
+	const page = mountPage();
+	await nextTick();
+	page.tabs[4].click(); await nextTick();
+	expect(pillOf(page).style.transform).toBe('translate(172px, 4px)');
+	expect(labelsOf(page)).toEqual(['Hatady']);
+});
+
+test('the label opens and closes on the same timing as the pill', () => {
+	const source = readFileSync(resolve(process.cwd(), 'src/pages/notifications.vue'), 'utf8');
+	expect(source).toContain(`$htk-pill-motion: ${HATA_SLIDING_PILL_MS}ms ${HATA_SLIDING_PILL_EASING};`);
 });
