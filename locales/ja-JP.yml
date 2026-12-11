@@ -15778,6 +15778,9 @@ _hata:
     noteIos: "iPhone・iPad の Safari の場合"
     noteAndroid: "Android の Chrome の場合"
     noteDesktop: "Chrome・Edge の場合"
+  _welcomeBack:
+    again: "またお会いしましたね、{name}さん"
+    mood: "気分はどうでしょう、{name}さん"
   _welcome:
     _peek:
       publicNotes: "公開ノート"

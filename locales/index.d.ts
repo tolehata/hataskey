@@ -60995,6 +60995,16 @@ export interface Locale extends ILocale {
              */
             "noteDesktop": string;
         };
+        "_welcomeBack": {
+            /**
+             * またお会いしましたね、{name}さん
+             */
+            "again": ParameterizedString<"name">;
+            /**
+             * 気分はどうでしょう、{name}さん
+             */
+            "mood": ParameterizedString<"name">;
+        };
         "_welcome": {
             "_peek": {
                 /**

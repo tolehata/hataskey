@@ -15079,6 +15079,9 @@ _hata:
     noteIos: "iPhone·iPad 的 Safari"
     noteAndroid: "Android 的 Chrome"
     noteDesktop: "Chrome·Edge"
+  _welcomeBack:
+    again: "又見面了，{name}"
+    mood: "心情如何，{name}？"
   _welcome:
     _peek:
       publicNotes: "公開貼文"

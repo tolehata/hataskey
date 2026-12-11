@@ -44,6 +44,7 @@ import { startHataskFlowerGrowthTracker } from '@/utility/hatask-flower-growth.j
 import { acceptNotificationUnreadState } from '@/utility/notification-unread-state.js';
 import { migrateWelcomeBackToast } from '@/utility/welcome-back-toast-migration.js';
 import { welcomeBackRequest } from '@/utility/welcome-back-display.js';
+import { welcomeBackMessage } from '@/utility/welcome-back-message.js';
 import { startAutoRenoteActivityTracker } from '@/utility/auto-renote-activity.js';
 
 export async function mainBoot() {
@@ -412,9 +413,7 @@ export async function mainBoot() {
 		}).then(() => {
 			if (welcomeDue && prefer.s.welcomeBackToast) {
 				welcomeBackRequest.value = 'showing';
-				toast(i18n.tsx.welcomeBackWithName({
-					name: userName(welcomeUser),
-				}), undefined, true);
+				toast(welcomeBackMessage(userName(welcomeUser)), undefined, true);
 			} else {
 				welcomeBackRequest.value = 'idle';
 			}
