@@ -36,7 +36,8 @@ vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
 	setItemAsJson: (key: string, value: unknown) => mocks.storage.set(key, JSON.stringify(value)),
 } }));
 vi.mock('@/i.js', () => ({ $i: { id: 'me', policies: { canAutoRenote: true, autoRenoteMonthlyLimit: 10, canPublicNote: true } }, incNotesCount: vi.fn(), notesCount: 10 }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: {
+// 書いていない鍵（投稿欄の長押しの案内など）は、本物の言語データ（ja-JP）で補う
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), { ts: {
 	_autoRenote: { set: 'Set automatic renotes', pending: 'Automatic renotes after posting', clearPending: 'Remove automatic renotes', partialFailure: 'Posted successfully; schedule failed', composeUnavailable: 'Public immediate posts only', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' },
 	upload: 'Upload', fromDrive: 'Drive', fromUrl: 'URL', cancel: 'Cancel', close: 'Close', delete: 'Delete', deleteAndEdit: 'Delete and edit', unrenote: 'Remove renote', retry: 'Retry', noteDeleteConfirm: 'Delete this note?', deleteAndEditConfirm: 'Delete and edit this note?', unableToProcess: 'Could not complete',
 	_visibility: { public: 'Public', home: 'Home', followers: 'Followers', specified: 'Specified' },
@@ -49,7 +50,7 @@ vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 	replyTo: ({ name }: { name: string }) => `Reply to ${name}`,
 	postToChannel: ({ name }: { name: string }) => `Post to ${name}`,
 	pollChoice: ({ number }: { number: string }) => `Choice ${number}`,
-} } } } }));
+} } } }));
 vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
 	return { prefer: {

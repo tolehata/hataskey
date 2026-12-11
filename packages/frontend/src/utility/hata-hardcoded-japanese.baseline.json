@@ -276,8 +276,8 @@
 		"reason": "移したモックの表（タイムラインの名前・作り物のリスト・アンテナ・チャンネル）。本物の画面は data/timeline-tabs.ts が本物の _timelines から引き、ページの名前は景色へ渡す labels.pageName（chrome/page-names.ts）で差し替える。この字は画面に出ない"
 	},
 	"ui/virtual/scene/glass-pages.js": {
-		"count": 1,
-		"reason": "フォールバック（本物の画面は翻訳を渡す）。臨時のページの × の名前の既定。world.js が start の labels.closePage（_hata._uiV.temp.close）を渡す。省いたときのモックの日本語"
+		"count": 4,
+		"reason": "フォールバック（本物の画面は翻訳を渡す）。臨時のページの × と [拡大｜×] のカプセルの名前の既定。world.js が start の labels.closePage・maximizePage・restorePage・pageControls（_hata._uiV.temp.close・maximize・restore・controls）を渡す。省いたときのモックの日本語"
 	},
 	"ui/virtual/world.js": {
 		"count": 57,

@@ -6,14 +6,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 
 vi.mock('@/i.js', () => ({ $i: { id: 'me', username: 'me', name: '旗茶' } }));
 vi.mock('@/utility/intl-const.js', () => ({ versatileLang: 'ja-JP' }));
-vi.mock('@/i18n.js', () => {
-	const shared = new Proxy<Record<string, string>>({}, { get: (_target, key) => String(key) });
-	const sharedx = new Proxy<Record<string, (params: Record<string, unknown>) => string>>({}, { get: (_target, key) => (params: Record<string, unknown>) => `${String(key)}:${JSON.stringify(params)}` });
-	return { i18n: {
-		ts: { _hata: { _hatafeed: { _shared: shared, _emojiChangeCommon: shared, _notificationGroup: shared } } },
-		tsx: { _hata: { _hatafeed: { _shared: sharedx, _notificationGroup: sharedx } } },
-	} };
-});
+// 文言は本物の言語データ（ja-JP、test/vitest-global-setup.ts）で出す。ホームの見出し・軌跡・状態の名前・見本の文まで言語ファイルから読むので、作り物の辞書は置かない
 
 const api = vi.hoisted(() => ({ call: vi.fn() }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api.call }));

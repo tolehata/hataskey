@@ -14,7 +14,8 @@ describe('UI切り替えの設定検索', () => {
 	test('通常・非推奨の5つのUIを検索対象として保持する', () => {
 		const inventory = collectSettingsInteractiveInventoryV2(sourceFile, source);
 		expect(inventory.filter(item => item.classification === 'user-facing-setting').map(item => item.actionExpression)).toEqual([
-			"choose('simple')", "choose('hataskey3')", "choose('virtual')", "askDeprecated('default')", "askDeprecated('deck')",
+			// Hataskey UI V は、切り替える前に最初の読み込みが長いことを知らせる（askNotice）
+			"choose('simple')", "choose('hataskey3')", "askNotice('virtual')", "askDeprecated('default')", "askDeprecated('deck')",
 		]);
 		const controls = collectSettingsSearchDescriptorsV2(sourceFile, source, routes, {
 			routeOverride: '/settings/hata-custom',

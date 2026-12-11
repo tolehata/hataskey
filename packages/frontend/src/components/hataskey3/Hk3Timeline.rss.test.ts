@@ -43,14 +43,15 @@ vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: mocks.navigate } }));
 vi.mock('@/i.js', () => ({ $i: { id: 'me', mutedWords: [], hardMutedWords: [] } }));
 // Not connected: keeps these tests independent of the Concrnt runtime and its preference/uploader imports.
 vi.mock('@/utility/concrnt/runtime.js', () => ({ concrntState: { connection: null, settings: { enabled: false, notifications: false, popups: false }, notifications: [], toasts: [] } }));
-vi.mock('@/i18n.js', () => ({ i18n: { tsx: { newNoteRecivedCount: ({ n }: { n: number }) => `${n} new notes` }, ts: {
+// 書いていない鍵（Hatady のタイムラインの絞り込みなど）は、本物の言語データ（ja-JP）で補う
+vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-overlay.js')).overlayI18n(await importOriginal(), { tsx: { newNoteRecivedCount: ({ n }: { n: number }) => `${n} new notes` }, ts: {
 	options: 'Options', showRenotes: 'Renotes', fileAttachedOnly: 'Files', withSensitive: 'Sensitive', retry: 'Retry',
 	_hata: {
 		_highlights: { title: 'Highlights', latest: 'Latest', pause: 'Pause', resume: 'Resume', travelling: 'Travelling', unavailable: 'Unavailable', jumpFailed: 'Jump failed', loadNewer: 'Load newer' },
 		_hataskeyUi3: { tabHome: 'Home', tabLocal: 'Local', tabSocial: 'Social', tabGlobal: 'Global', tabTrending: 'Trending', tabHatady: 'Hatady', tabExternalHome: 'External home', tabExternalLocal: 'External local', realtime: 'LIVE', retry: 'Retry', loadFailed: 'Load failed', _rss: { settings: 'RSS settings' } },
 		_hatasabaUi: { _simple: { list: 'Lists', channel: 'Channels', antenna: 'Antennas', selectList: 'Select list', selectAntenna: 'Select antenna', switchList: 'Switch list', switchAntenna: 'Switch antenna', configureList: 'Configure list', configureAntenna: 'Configure antenna', noLists: 'No lists', noAntennas: 'No antennas', options: 'Options' } },
 	},
-} } }));
+} }));
 vi.mock('@/utility/hatasaba-device-prefs.js', async () => {
 	const { ref } = await import('vue');
 	return { tabSwipeEnabled: ref(true) };

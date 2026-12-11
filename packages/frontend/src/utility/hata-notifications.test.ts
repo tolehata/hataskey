@@ -41,7 +41,8 @@ describe('rows', () => {
 		]);
 		expect(rows.map(row => [row.id, row.brand, row.name, row.what, row.snippet, row.isRead, row.feature])).toEqual([
 			['a', 'hatady', 'ゆずき', 'がリアクション', '雪国', false, 'hatady-home'],
-			['b', 'hatask', 'Hatask', '', '花が咲きました', true, 'garden'],
+			// お花の通知は、サーバーが送った日本語ではなく、種類から表示する言語の文を出す（hata-home-notices と同じ）
+			['b', 'hatask', 'お花が咲きました', '', 'お花が咲きました。Hataskの「おはな」で収穫できます。', true, 'garden'],
 		]);
 	});
 

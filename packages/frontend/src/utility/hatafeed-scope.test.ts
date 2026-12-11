@@ -51,9 +51,9 @@ describe('HataFeed の配色（Hatask のテーマ）', () => {
 		expect(root.style.getPropertyValue('--hl-accent')).toBe(HATA_LOOK_TOKENS.sakura.accent);
 	});
 
-	test('20種のどれでも、明暗をいっしょに決める', () => {
-		expect(HATA_LOOK_THEMES).toHaveLength(20);
-		expect(HATA_LOOK_THEMES.map(theme => hataFeedScopeAttrs(theme).style.colorScheme)).toEqual(HATA_LOOK_THEMES.map(theme => ['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout'].includes(theme) ? 'light' : 'dark'));
+	test('22種のどれでも、明暗をいっしょに決める', () => {
+		expect(HATA_LOOK_THEMES).toHaveLength(22);
+		expect(HATA_LOOK_THEMES.map(theme => hataFeedScopeAttrs(theme).style.colorScheme)).toEqual(HATA_LOOK_THEMES.map(theme => ['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout', 'rakugaki'].includes(theme) ? 'light' : 'dark'));
 	});
 
 	test('旧テーマが決めていた色は、すべて Hatask のテーマから決まる', () => {
