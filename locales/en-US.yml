@@ -10219,7 +10219,7 @@ _hata:
       titleFirst: "The design"
       titleSecond: "has been renewed."
       leadRetired: "The previous themes have retired,"
-      leadReborn: "reborn as 22 new themes."
+      leadReborn: "reborn as {n} new themes."
       leadChoose: "Please choose your favorite."
       welcome: "Welcome."
       leadChooseFirst: "First, choose your favorite theme."
@@ -15557,6 +15557,7 @@ _hata:
     voteFailed: "Could not send your vote. Please choose again."
     verifyingVote: "Could not confirm your vote. Checking again."
   _look:
+    seasonPick: "In season"
     _families:
       basic: "Classics"
       wa: "Japanese"
@@ -15577,6 +15578,8 @@ _hata:
       koke: "Koke"
       noel: "Noel"
       hinata: "Hinata"
+      holly: "Christmas"
+      shogatsu: "New Year"
       latte: "Latte"
       espresso: "Espresso"
       soda: "Soda"

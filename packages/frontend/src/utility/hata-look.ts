@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 旗鯖fork: HataGoes / Hatask リデザインの共通テーマ（22種・10系統。2026-12-02 にハタキュ系統の2種を足した）。
+// 旗鯖fork: HataGoes / Hatask リデザインの共通テーマ（24種・10系統。2026-12-02 にハタキュ系統の2種、2026-12-12 に季節の2種（クリスマス・お正月）を足した）。
 // 正本はキャンバス「HataGoes ホーム リデザイン」の HG_THEMES とテーマ一覧（MergedThemes）。旧テーマ（akatsuki 等）とは独立していて、
 // 新しい画面だけがこれを読む。旧テーマは新画面が揃ってから一括撤去する（hatagoes-redesign/REDESIGN-PLAN.md）。
 // Hatask 統合の段階⑤: 今の8種に、コーヒー・ポップ・ライト・アンティーク（明暗の2つずつ）と、
@@ -16,6 +16,8 @@ import { i18n } from '@/i18n.js';
 
 export const HATA_LOOK_THEMES = [
 	'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
+	// 2026-12-12: 季節の家族に明るいクリスマス（holly。古いテーマの christmas と id を分ける）とお正月
+	'holly', 'shogatsu',
 	'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal',
 	// 2026-11-27: Hataskey 14.0 のリリースフィルムの黄緑×青（components/hata-whats-new/film/scenes/look.ts）を「芽吹き」として逆輸入
 	'sprout', 'firefly',
@@ -48,6 +50,8 @@ export const HATA_LOOK_TOKENS: Record<HataLookTheme, HataLookTokens> = {
 	koke: { bg: '#0F1612', panel: '#16201A', panel2: '#1C2A22', line: '#24352B', line2: '#31473A', text: '#EAF2EC', sub: '#C5D6CA', muted: '#9DB3A4', accent: '#8FD19E', onAccent: '#0B2013', accentSoft: 'rgba(143,209,158,0.15)' },
 	noel: { bg: '#1A0D10', panel: '#26141A', panel2: '#311A21', line: '#45242D', line2: '#5C303B', text: '#FBF1E4', sub: '#E9D7C6', muted: '#C4AA9C', accent: '#E8C25C', onAccent: '#2A1A05', accentSoft: 'rgba(232,194,92,0.16)' },
 	hinata: { bg: '#FBF6E6', panel: '#FFFFFF', panel2: '#FDF5DC', line: '#EFE3BE', line2: '#DCCB97', text: '#2A2410', sub: '#4A4024', muted: '#6E6238', accent: '#9A6A00', onAccent: '#FFFFFF', accentSoft: 'rgba(242,194,48,0.22)' },
+	holly: { bg: '#F6F3EA', panel: '#FFFEF9', panel2: '#EFF2EA', line: '#DDE3D6', line2: '#BFCAB7', text: '#18301F', sub: '#34493B', muted: '#53675A', accent: '#2D6A4A', onAccent: '#FFFFFF', accentSoft: 'rgba(45,106,74,0.12)' },
+	shogatsu: { bg: '#F7F2E8', panel: '#FFFDF8', panel2: '#F3ECDF', line: '#E6DCC8', line2: '#D0C2A4', text: '#1C1814', sub: '#423A31', muted: '#64584A', accent: '#B23A1E', onAccent: '#FFFFFF', accentSoft: 'rgba(178,58,30,0.10)' },
 	latte: { bg: '#F4ECE3', panel: '#FFFAF4', panel2: '#F1E6DA', line: '#E3D5C5', line2: '#CDB9A4', text: '#2B1E16', sub: '#4A372B', muted: '#6E5A4C', accent: '#8A5A3B', onAccent: '#FFFFFF', accentSoft: 'rgba(138,90,59,0.12)' },
 	espresso: { bg: '#17110E', panel: '#211915', panel2: '#2B211C', line: '#3A2D26', line2: '#4C3B32', text: '#F3E9DF', sub: '#D8C7B8', muted: '#A8968A', accent: '#D9A06B', onAccent: '#24140A', accentSoft: 'rgba(217,160,107,0.16)' },
 	soda: { bg: '#F2F6FF', panel: '#FFFFFF', panel2: '#EEF3FF', line: '#DCE4F7', line2: '#C2CEEC', text: '#141A33', sub: '#323A5C', muted: '#5A6385', accent: '#D42A66', onAccent: '#FFFFFF', accentSoft: 'rgba(212,42,102,0.12)' },
@@ -68,10 +72,19 @@ export const HATA_LOOK_TOKENS: Record<HataLookTheme, HataLookTokens> = {
 	yofukashi: { bg: '#0A1A30', panel: '#10243F', panel2: '#16304F', line: '#24446B', line2: '#3A6390', text: '#EEFAFA', sub: '#C8DDEA', muted: '#9AB6CC', accent: '#FADB94', onAccent: '#2B1C00', accentSoft: 'rgba(250,219,148,0.14)' },
 };
 
+// 2026-12-12: 季節の明るい2種の地の模様。小さな SVG を data URI にして敷き詰める。
+const svgTile = (svg: string): string => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+// クリスマス：180px 四方に雪の粒 8 つ（薄い青灰）
+const SNOW = '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><g fill="#8EA7B4" fill-opacity=".38"><circle cx="18" cy="24" r="1.6"/><circle cx="96" cy="12" r="1.1"/><circle cx="150" cy="40" r="1.9"/><circle cx="60" cy="78" r="1.2"/><circle cx="128" cy="96" r="1.5"/><circle cx="24" cy="132" r="1.9"/><circle cx="88" cy="150" r="1.1"/><circle cx="164" cy="160" r="1.4"/></g></svg>';
+// お正月：40×20 の青海波。1 つの波は半径 20・15・10・5 の同心円で、いちばん外だけ地の色で塗って後ろの波を隠す
+const wave = (cx: number, cy: number): string => [20, 15, 10, 5].map((r, i) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${i === 0 ? '#F7F2E8' : 'none'}" stroke="#A8843C" stroke-opacity=".34" stroke-width="1"/>`).join('');
+const SEIGAIHA = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">${wave(0, 10)}${wave(40, 10)}${wave(20, 20)}${wave(0, 30)}${wave(40, 30)}</svg>`;
+
 /**
  * オーロラ系統と芽吹き系統が持つ「混ざり合い」。地に重ねるにじみ（オーロラはピンク・青・紫、芽吹きは黄緑と青の放射グラデーション）と、
  * 選択中のピルと＋のグラデーション。ピルの上の文字（onAccent）は、グラデーションのどの色の上でも 4.5:1 以上。
- * ほかのテーマはにじみなし・ピルはアクセントの単色。
+ * 地の模様だけを持つテーマもある（ハタキュは方眼、よふかしは星と罫線。季節の明るい2種は、クリスマスが雪の粒と金・緑のにじみ、お正月が青海波）。
+ * 上の2種類のほかはにじみなし・ピルはアクセントの単色。
  */
 export const HATA_LOOK_BLENDS: Partial<Record<HataLookTheme, { bgImage: string; fill: string }>> = {
 	nebula: {
@@ -101,6 +114,15 @@ export const HATA_LOOK_BLENDS: Partial<Record<HataLookTheme, { bgImage: string; 
 		bgImage: 'radial-gradient(1.4px 1.4px at 12% 18%, rgba(250,219,148,0.55), transparent 60%), radial-gradient(1.2px 1.2px at 78% 9%, rgba(238,250,250,0.5), transparent 60%), radial-gradient(1.6px 1.6px at 64% 72%, rgba(250,219,148,0.35), transparent 60%), radial-gradient(1.1px 1.1px at 30% 86%, rgba(238,250,250,0.4), transparent 60%), repeating-linear-gradient(0deg, rgba(53,168,239,0.07) 0 1px, transparent 1px 26px)',
 		fill: '#FADB94',
 	},
+	// 季節（明るい2種）：クリスマスは金と緑のにじみに少しの雪、お正月は線だけの青海波を下だけに薄く。ピルはアクセントの単色
+	holly: {
+		bgImage: `radial-gradient(90% 60% at 100% 0%, rgba(214,170,84,0.20), transparent 60%), radial-gradient(80% 60% at 0% 100%, rgba(45,106,74,0.14), transparent 60%), ${svgTile(SNOW)}`,
+		fill: '#2D6A4A',
+	},
+	shogatsu: {
+		bgImage: `linear-gradient(to bottom, #F7F2E8 0%, rgba(247,242,232,0.94) 46%, rgba(247,242,232,0.55) 78%, rgba(247,242,232,0.2) 100%), ${svgTile(SEIGAIHA)}`,
+		fill: '#B23A1E',
+	},
 };
 
 function familyLabel(id: string): string {
@@ -111,7 +133,7 @@ function familyLabel(id: string): string {
 export const HATA_LOOK_FAMILIES: readonly { id: string; label: string; themes: readonly HataLookTheme[] }[] = [
 	{ id: 'basic', get label() { return familyLabel('basic'); }, themes: ['night', 'day'] },
 	{ id: 'wa', get label() { return familyLabel('wa'); }, themes: ['sumi', 'yuki', 'sakura', 'koke'] },
-	{ id: 'season', get label() { return familyLabel('season'); }, themes: ['noel', 'hinata'] },
+	{ id: 'season', get label() { return familyLabel('season'); }, themes: ['noel', 'hinata', 'holly', 'shogatsu'] },
 	{ id: 'coffee', get label() { return familyLabel('coffee'); }, themes: ['latte', 'espresso'] },
 	{ id: 'pop', get label() { return familyLabel('pop'); }, themes: ['soda', 'neon'] },
 	{ id: 'light', get label() { return familyLabel('light'); }, themes: ['paper', 'slate'] },
@@ -130,6 +152,8 @@ export const HATA_LOOK_NAMES: Record<HataLookTheme, { en: string; ja: string }> 
 	koke: { en: 'Koke', ja: '苔' },
 	noel: { en: 'Noel', ja: '聖夜' },
 	hinata: { en: 'Hinata', ja: '陽だまり' },
+	holly: { en: 'Christmas', ja: 'クリスマス' },
+	shogatsu: { en: 'New Year', ja: 'お正月' },
 	latte: { en: 'Latte', ja: 'ラテ' },
 	espresso: { en: 'Espresso', ja: 'エスプレッソ' },
 	soda: { en: 'Soda', ja: 'ソーダ' },
@@ -156,7 +180,22 @@ export function hataLookShowsLocalName(theme: HataLookTheme): boolean {
 	return hataLookLocalName(theme) !== HATA_LOOK_NAMES[theme].en;
 }
 
-const LIGHT_THEMES: ReadonlySet<HataLookTheme> = new Set(['day', 'sakura', 'hinata', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout', 'rakugaki']);
+const LIGHT_THEMES: ReadonlySet<HataLookTheme> = new Set(['day', 'sakura', 'hinata', 'holly', 'shogatsu', 'latte', 'soda', 'paper', 'parchment', 'opal', 'sprout', 'rakugaki']);
+
+// 季節のテーマを「おすすめ」として札を出す期間（[月, 日]、両端を含む）。
+const HATA_LOOK_SEASON_PICKS: Partial<Record<HataLookTheme, { from: readonly [number, number]; to: readonly [number, number] }>> = {
+	holly: { from: [12, 1], to: [12, 25] },
+	shogatsu: { from: [1, 1], to: [1, 15] },
+};
+
+/** そのテーマがいまの時期のおすすめか。端末の時刻の月日で決める。 */
+export function hataLookSeasonPick(theme: HataLookTheme, now: Date = new Date()): boolean {
+	const season = HATA_LOOK_SEASON_PICKS[theme];
+	if (!season) return false;
+	// 月日を 月*100+日 の数にして比べる。期間は年をまたがない前提（年をまたぐ期間を足すときは from > to の場合の比べ方を直す）。
+	const today = (now.getMonth() + 1) * 100 + now.getDate();
+	return season.from[0] * 100 + season.from[1] <= today && today <= season.to[0] * 100 + season.to[1];
+}
 
 export function isHataLookTheme(value: unknown): value is HataLookTheme {
 	return typeof value === 'string' && (HATA_LOOK_THEMES as readonly string[]).includes(value);
@@ -186,7 +225,7 @@ export function hataLookVars(theme: HataLookTheme): CSSProperties {
 		'--hl-accent': t.accent,
 		'--hl-on-accent': t.onAccent,
 		'--hl-accent-soft': t.accentSoft,
-		// 段階⑤: オーロラ系統のにじみと、選択中のピル・＋の塗り（ほかのテーマはにじみなし・アクセントの単色）
+		// 段階⑤: にじみ・地の模様（オーロラ・芽吹き・ハタキュ・季節の明るい2種）と、選択中のピル・＋の塗り（ほかのテーマはにじみ・模様なし・アクセントの単色）
 		'--hl-bg-image': HATA_LOOK_BLENDS[theme]?.bgImage ?? 'none',
 		'--hl-accent-fill': HATA_LOOK_BLENDS[theme]?.fill ?? t.accent,
 	} as CSSProperties;

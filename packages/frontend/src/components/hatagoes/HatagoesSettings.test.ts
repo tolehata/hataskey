@@ -91,8 +91,8 @@ describe('HataGoes settings categories', () => {
 		expect(view.target.querySelector('[data-theme-modal]')).not.toBeNull();
 		expect(view.target.querySelector('[data-theme-modal]')?.textContent).not.toContain('押すとすぐに変わります');
 		const radios = [...view.target.querySelectorAll<HTMLButtonElement>('[role="radio"][data-theme]')];
-		// 段階⑤：18種（系統ごと）。2026-11-27：芽吹き（Sprout・Firefly）を足して20種。2026-12-02：ハタキュを足して22種
-		expect(radios.map(radio => radio.dataset.theme)).toEqual(['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata', 'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal', 'sprout', 'firefly', 'rakugaki', 'yofukashi']);
+		// 段階⑤：18種（系統ごと）。2026-11-27：芽吹き（Sprout・Firefly）を足して20種。2026-12-02：ハタキュを足して22種。2026-12-12：季節にクリスマス・お正月を足して24種
+		expect(radios.map(radio => radio.dataset.theme)).toEqual(['night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata', 'holly', 'shogatsu', 'latte', 'espresso', 'soda', 'neon', 'paper', 'slate', 'parchment', 'walnut', 'nebula', 'opal', 'sprout', 'firefly', 'rakugaki', 'yofukashi']);
 		expect(radios[0].getAttribute('aria-checked')).toBe('true');
 		radios[5].click();
 		expect(view.saveLook).toHaveBeenLastCalledWith('koke');

@@ -308,7 +308,7 @@
 		"reason": "日本語の感情辞書（HATAlyze）"
 	},
 	"utility/hata-look.ts": {
-		"count": 22,
+		"count": 24,
 		"reason": "テーマの日本語名。言語ファイルに無いときの予備"
 	},
 	"utility/hata-settings-transfer.ts": {

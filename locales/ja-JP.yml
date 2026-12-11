@@ -10370,7 +10370,7 @@ _hata:
       titleFirst: "デザインが、"
       titleSecond: "新しくなりました。"
       leadRetired: "これまでのテーマは終わり、"
-      leadReborn: "新しい22のテーマに生まれ変わりました。"
+      leadReborn: "新しい{n}のテーマに生まれ変わりました。"
       leadChoose: "お気に入りを、ひとつえらんでください。"
       welcome: "ようこそ。"
       leadChooseFirst: "まずは、お気に入りのテーマをえらんでください。"
@@ -15708,6 +15708,7 @@ _hata:
     voteFailed: "投票を送信できませんでした もう一度選んでください"
     verifyingVote: "投票を確認できませんでした 再確認しています"
   _look:
+    seasonPick: "おすすめ"
     _families:
       basic: "定番"
       wa: "和"
@@ -15728,6 +15729,8 @@ _hata:
       koke: "苔"
       noel: "聖夜"
       hinata: "陽だまり"
+      holly: "クリスマス"
+      shogatsu: "お正月"
       latte: "ラテ"
       espresso: "エスプレッソ"
       soda: "ソーダ"

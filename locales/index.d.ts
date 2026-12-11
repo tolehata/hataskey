@@ -39813,9 +39813,9 @@ export interface Locale extends ILocale {
                  */
                 "leadRetired": string;
                 /**
-                 * 新しい22のテーマに生まれ変わりました。
+                 * 新しい{n}のテーマに生まれ変わりました。
                  */
-                "leadReborn": string;
+                "leadReborn": ParameterizedString<"n">;
                 /**
                  * お気に入りを、ひとつえらんでください。
                  */
@@ -60720,6 +60720,10 @@ export interface Locale extends ILocale {
             "verifyingVote": string;
         };
         "_look": {
+            /**
+             * おすすめ
+             */
+            "seasonPick": string;
             "_families": {
                 /**
                  * 定番
@@ -60795,6 +60799,14 @@ export interface Locale extends ILocale {
                  * 陽だまり
                  */
                 "hinata": string;
+                /**
+                 * クリスマス
+                 */
+                "holly": string;
+                /**
+                 * お正月
+                 */
+                "shogatsu": string;
                 /**
                  * ラテ
                  */

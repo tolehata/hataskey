@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template v-if="migrating">
 				<span :class="$style.badge">NEW LOOK</span>
 				<h1 :id="titleId" :class="$style.mincho"><span>{{ welcomeLookCopy.titleFirst }}</span><span>{{ welcomeLookCopy.titleSecond }}</span></h1>
-				<p :class="$style.lead"><span>{{ welcomeLookCopy.leadRetired }}</span><span>{{ welcomeLookCopy.leadReborn }}</span><span>{{ welcomeLookCopy.leadChoose }}</span></p>
+				<p :class="$style.lead"><span>{{ welcomeLookCopy.leadRetired }}</span><span>{{ i18n.tsx._hata._hatask._lookWelcome.leadReborn({ n: HATA_LOOK_THEMES.length }) }}</span><span>{{ welcomeLookCopy.leadChoose }}</span></p>
 			</template>
 			<template v-else>
 				<h1 :id="titleId" :class="$style.display">Choose Your Theme</h1>
@@ -46,7 +46,7 @@ import type { HataLookTheme } from '@/utility/hata-look.js';
 import HataLookPicker from '@/components/hatagoes/HataLookPicker.vue';
 import { claimZIndex } from '@/os.js';
 import { prefer } from '@/preferences.js';
-import { hataLookVars } from '@/utility/hata-look.js';
+import { HATA_LOOK_THEMES, hataLookVars } from '@/utility/hata-look.js';
 import { i18n } from '@/i18n.js';
 const welcomeLookCopy = i18n.ts._hata._hatask._lookWelcome;
 

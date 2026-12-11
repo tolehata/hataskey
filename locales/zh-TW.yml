@@ -11181,7 +11181,7 @@ _hata:
       titleFirst: "設計"
       titleSecond: "煥然一新。"
       leadRetired: "以往的主題已經結束，"
-      leadReborn: "重生為 22 款新主題。"
+      leadReborn: "重生為 {n} 款新主題。"
       leadChoose: "請選擇一款你喜歡的。"
       welcome: "歡迎。"
       leadChooseFirst: "首先，請選擇你喜歡的主題。"
@@ -15009,6 +15009,7 @@ _hata:
     evidenceNegative: "消極側的主要依據"
     contextCorrection: "語境修正"
   _look:
+    seasonPick: "當季推薦"
     _families:
       basic: "經典"
       wa: "和風"
@@ -15029,6 +15030,8 @@ _hata:
       koke: "苔"
       noel: "聖夜"
       hinata: "暖陽"
+      holly: "聖誕"
+      shogatsu: "新年"
       latte: "拿鐵"
       espresso: "濃縮咖啡"
       soda: "蘇打"

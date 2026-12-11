@@ -9663,7 +9663,7 @@ _hata:
       titleFirst: "设计"
       titleSecond: "焕然一新。"
       leadRetired: "以往的主题已经结束，"
-      leadReborn: "重生为 22 款新主题。"
+      leadReborn: "重生为 {n} 款新主题。"
       leadChoose: "请选择一款你喜欢的。"
       welcome: "欢迎。"
       leadChooseFirst: "首先，请选择你喜欢的主题。"
@@ -15122,6 +15122,7 @@ _hata:
     colorViolet: "紫罗兰"
     colorSlate: "石板灰"
   _look:
+    seasonPick: "当季推荐"
     _families:
       basic: "经典"
       wa: "和风"
@@ -15142,6 +15143,8 @@ _hata:
       koke: "苔"
       noel: "圣夜"
       hinata: "暖阳"
+      holly: "圣诞"
+      shogatsu: "新年"
       latte: "拿铁"
       espresso: "浓缩咖啡"
       soda: "苏打"
