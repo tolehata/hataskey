@@ -17,7 +17,7 @@ import VNotifyIsland from './VNotifyIsland.vue';
 import type * as Misskey from 'cherrypick-js';
 import type { App } from 'vue';
 import type { VChromeApi } from '../inject.js';
-import type { VEmitter, VFrame, VWorldEvents } from '../world-types.js';
+import type { VEmitter, VFrame, VPerson, VWorldEvents } from '../world-types.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 
 // 顔は景色の drawAvatar で描く（描き手がないので、呼ばれた人と大きさだけを控える）
@@ -50,6 +50,8 @@ let incoming: Incoming;
 let app: App | undefined;
 let host: HTMLElement;
 const ui = reactive({ island: true });
+/** 島の部品（greet を呼ぶ） */
+let islandVm: { greet: (text: string, person: VPerson | null) => boolean } | null = null;
 
 /** 口を受け取り、板 a の中身を描く（板を開いている間の確かめに使う） */
 const Probe = defineComponent({
@@ -68,6 +70,7 @@ function mount() {
 		render: () => h(VChrome, {}, {
 			default: () => h(Probe),
 			float: () => (ui.island ? h(VNotifyIsland, {
+				ref: (el: unknown) => { islandVm = el as typeof islandVm; },
 				incoming,
 				floating: state.floating,
 				onPick: (n: Misskey.entities.Notification) => opened.push(n),
@@ -271,6 +274,97 @@ describe('並び方（logic/notify-stack.js：3 件まで・ほか N 件・6 秒
 		window.dispatchEvent(new Event('pointerup'));
 		await nextTick();
 		expect(card.isConnected).toBe(false);
+	});
+});
+
+describe('起動の歓迎（greet。おかえりなさい）', () => {
+	const me = { id: 'self', name: '旗茶', handle: '@self', avatarUrl: 'https://example.test/me.webp', muted: false } as unknown as VPerson;
+	const greetCard = () => float().querySelector<HTMLElement>(':scope > div.nf-greet');
+
+	test('浮かぶ札の先頭に、自分の顔とあいさつの札を出す（押すものではないので button にはしない）。島が開く', async () => {
+		mount();
+		expect(islandVm!.greet('またお会いしましたね、旗茶さん', me)).toBe(true);
+		await nextTick();
+		const card = greetCard()!;
+		expect(card).not.toBeNull();
+		expect(card.classList.contains('nf-card')).toBe(true);
+		expect(card.style.getPropertyValue('--i')).toBe('0');
+		expect(card.querySelector('.nf-title')!.textContent).toBe('またお会いしましたね、旗茶さん');
+		expect(card.querySelector('canvas')).not.toBeNull();
+		expect(faces.calls.at(-1)).toMatchObject({ id: 'self', size: 72 });
+		expect(avatars.load).toHaveBeenCalledWith(expect.objectContaining({ avatarUrl: 'https://example.test/me.webp' }));
+		// 鐘の一覧へは入れない（通知の札ではない）
+		expect(allCards()).toHaveLength(0);
+		frames(16);
+		expect(island().classList.contains('open')).toBe(true);
+	});
+
+	test('通知が届いても札は先頭に残り、通知の札は 1 つ下から並ぶ。札が消えたら詰める', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		mount();
+		islandVm!.greet('おかえりなさい、旗茶さん', me);
+		await send(follow());
+		await send(follow());
+		expect(greetCard()!.style.getPropertyValue('--i')).toBe('0');
+		expect(cards().map(c => c.style.getPropertyValue('--i'))).toEqual(['2', '1']);
+		greetCard()!.click();
+		await nextTick();
+		expect(greetCard()!.classList.contains('leave')).toBe(true);
+		expect(cards().map(c => c.style.getPropertyValue('--i'))).toEqual(['1', '0']);
+		vi.advanceTimersByTime(400);
+		await nextTick();
+		expect(greetCard()).toBeNull();
+	});
+
+	test('6 秒で鐘のほうへ消える（通知と同じ leave の動き）', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		mount();
+		islandVm!.greet('気分はどうでしょう、旗茶さん', me);
+		await nextTick();
+		frames(5984);
+		await nextTick();
+		expect(greetCard()!.classList.contains('leave')).toBe(false);
+		frames(32);
+		await nextTick();
+		expect(greetCard()!.classList.contains('leave')).toBe(true);
+		vi.advanceTimersByTime(400);
+		await nextTick();
+		expect(greetCard()).toBeNull();
+		frames(16);
+		expect(island().classList.contains('open')).toBe(false);
+	});
+
+	test('浮かべない設定の間と、板が開いている間は出さずに false（呼んだ側が操作の知らせで出す）', async () => {
+		mount();
+		state.floating = false;
+		await nextTick();
+		expect(islandVm!.greet('おかえりなさい、旗茶さん', me)).toBe(false);
+		await nextTick();
+		expect(greetCard()).toBeNull();
+		state.floating = true;
+		await nextTick();
+		api.openSheet({ key: 'a', label: 'メニュー', opener: host.querySelector<HTMLElement>('button.menu-btn')! });
+		await nextTick();
+		expect(islandVm!.greet('おかえりなさい、旗茶さん', me)).toBe(false);
+		await nextTick();
+		expect(greetCard()).toBeNull();
+	});
+
+	test('ページを離れたとき・板を開いたときは、通知の札と一緒にしまう', async () => {
+		mount();
+		islandVm!.greet('おかえりなさい、旗茶さん', me);
+		await nextTick();
+		world.events.emit('pageLeave', { uid: 'fire' });
+		await nextTick();
+		expect(greetCard()!.classList.contains('leave')).toBe(true);
+	});
+
+	test('自分の顔がない（ログインしていない）ときは、火の絵にする', async () => {
+		mount();
+		islandVm!.greet('おかえりなさい', null);
+		await nextTick();
+		expect(greetCard()!.querySelector('canvas')).toBeNull();
+		expect(greetCard()!.querySelector('i')!.className).toBe('ti ti-flame');
 	});
 });
 

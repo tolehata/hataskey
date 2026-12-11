@@ -60,7 +60,7 @@ Hataskey UI V の根（設計 6.1・6.2）。main-boot.ts が、保存した UI 
 	>
 		<!-- 右上の島に浮かぶ通知（2F とメニューで切っている間は浮かべない）。「ほか N 件」は鐘と同じく一覧を開く -->
 		<template #float>
-			<VNotifyIsland v-if="notifyFeed" :incoming="notifyFeed.incoming" :floating="prefs.floating && floor !== 2" @pick="onNotifyPick" @more="onBell"/>
+			<VNotifyIsland v-if="notifyFeed" ref="notifyIsland" :incoming="notifyFeed.incoming" :floating="prefs.floating && floor !== 2" @pick="onNotifyPick" @more="onBell"/>
 		</template>
 		<!-- 右上の砂時計と集中タイマーの板（記録は本物の HataGoes の集中タイマー。終わったら焚き火がはぜ、記録するなら Hatady の活動の記録へ） -->
 		<template #focus><VFocusTimer @done="world.stoke()" @record="onFocusRecord"/></template>
@@ -179,6 +179,7 @@ import { createRouteFlow, installNavHook } from './virtual/data/route-flow.js';
 import { createClosingTemps, useRingEdit } from './virtual/data/ring-edit.js';
 import { useAddFlow } from './virtual/data/add-flow.js';
 import { useLowSpecFlow } from './virtual/data/low-spec-flow.js';
+import { useWelcomeGreeting } from './virtual/data/welcome-greeting.js';
 import { openUiSetup } from './virtual/open-ui-setup.js';
 import { createTempPageEsc, listenEsc } from './virtual/esc.js';
 import { useVHistory } from './virtual/use-v-history.js';
@@ -229,6 +230,7 @@ import { $i } from '@/i.js';
 import * as os from '@/os.js';
 import { useStream } from '@/stream.js';
 import { fetchMutedUsers, isMutedUser } from '@/utility/muted-users.js';
+import { registerWelcomeBackSink } from '@/utility/welcome-back-display.js';
 
 // ── 景色と、部品どうしの呼び合いの口（ずっと同じ物を配る。中身は各部品が registerActions で入れる） ──
 const world = createWorld();
@@ -863,6 +865,19 @@ function onToast(text: string) {
 // 一覧のオンラインは、開いたときと、開いている間に数か火の人が変わったときに読み直す（モックは一覧が変わるたびに描き直していた）。
 /** 自分（一覧の先頭。ログインしていなければ人の所を出さない） */
 const mePerson = computed<VPerson | null>(() => ($i ? toPerson($i, false) : null));
+
+// ── 起動の歓迎（おかえりなさい。本体の起動が MkToast の welcome で出すもの） ──
+// 共通のトーストは景色と合わないので、UI V を開いている間は受け取って預かり、扉が開いて景色が見えてから
+// 右上の島の札（自分の顔とあいさつ）で出す。島に出せない間（浮かべない設定・2F・板が開いている）は操作の知らせで出す
+const notifyIsland = useTemplateRef<InstanceType<typeof VNotifyIsland>>('notifyIsland');
+const welcomeGreeting = useWelcomeGreeting({
+	ready: computed(() => bootDone.value && failure.value == null && lowSpecDialog.value == null),
+	show: message => {
+		if (!notifyIsland.value?.greet(message, mePerson.value)) actions.toast(message);
+	},
+});
+const releaseWelcomeSink = registerWelcomeBackSink(message => welcomeGreeting.receive(message));
+
 const onlineCounter = $i ? useOnlineCount() : null;
 const onlineCount = computed(() => onlineCounter?.count.value ?? null);
 /** 集まりの階（サーバーが入れた階。届く前は求めた階）。2F は「この閲覧室」になり、手を振るがない */
@@ -1024,6 +1039,8 @@ onBeforeUnmount(() => {
 	ringEdit.dispose();
 	addFlow.dispose();
 	lowSpecFlow.dispose();
+	releaseWelcomeSink();
+	welcomeGreeting.dispose();
 	closingTemps.dispose();
 	unregisterRoute();
 	routeFlow.dispose();

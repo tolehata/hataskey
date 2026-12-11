@@ -47,7 +47,7 @@ import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { getNotificationPageContext, hataskeyNotificationToastsKey } from '@/utility/hataskey-notification-toast.js';
-import { useWelcomeBackDisplay, welcomeBackRequest } from '@/utility/welcome-back-display.js';
+import { useWelcomeBackDisplay, welcomeBackRequest, welcomeBackSink } from '@/utility/welcome-back-display.js';
 
 const props = defineProps<{
 	message: string;
@@ -64,13 +64,20 @@ const zIndex = os.claimZIndex('high');
 const hataskeyToasts = inject(hataskeyNotificationToastsKey, null);
 const context = getNotificationPageContext() ?? hataskeyToasts;
 const target = context?.surface.value?.target.value ?? context?.target.value;
-const integratedWelcome = props.welcome && $i != null && context != null;
+// 歓迎を自前の出し方で出す UI（Hataskey UI V）が開いていれば、そちらに渡す（ほかの UI の通知の枠より先）
+const welcomeSink = props.welcome && $i != null ? welcomeBackSink() : null;
+const integratedWelcome = props.welcome && $i != null && (welcomeSink != null || context != null);
 const integrated = integratedWelcome || (!props.welcome && context != null && target != null && context.canIntegrateStatus.value);
 const showing = ref(true);
 useWelcomeBackDisplay(() => props.welcome === true);
 
 onMounted(() => {
 	if (props.welcome) welcomeBackRequest.value = 'idle';
+	if (welcomeSink) {
+		welcomeSink(props.message);
+		emit('closed');
+		return;
+	}
 	if (integrated && context) {
 		if (integratedWelcome && $i) context.enqueueStatus(props.message, performance.now(), $i);
 		else if (props.icon === 'edited' || props.icon === 'clipped' || props.icon === 'deleted') context.enqueueNavbarNotice({ kind: 'noteAction', action: props.icon === 'edited' ? 'edit' : props.icon === 'clipped' ? 'clip' : 'delete', message: props.message, target: props.target });

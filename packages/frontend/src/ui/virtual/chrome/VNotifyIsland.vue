@@ -11,10 +11,26 @@ VChrome の #float の口（島の胴の .notify-float）に置く。届いた�
 板（どの板でも）が開いている間に届いたもの・浮かべない設定（floating が false。2F とメニュー）の間は浮かべない。鐘の数は本物の未読の数（VChrome が出す）。
 板を開いた・ページを離れた・扉が閉まり始めた（VChrome の onTuck）ら、浮かんでいるものを鐘へしまう。
 札を押すと pick でその通知を渡し（行き先は virtual.vue が target から決める）、「ほか N 件」を押すと more（鐘の一覧）。
+起動の歓迎（おかえりなさい）は greet で、通知と同じガラスの札を先頭に出す（自分の顔とあいさつ。鐘には入れない。6 秒か、押すと消える）。
 DOM・class 名・CSS の値と時間はモックのまま。要素には CSS モジュールの class とモックの素の class 名の両方を付ける。
 -->
 
 <template>
+<div
+	v-if="greeting"
+	:key="`greet-${greeting.key}`"
+	:class="[c('nf-card', 'nf-greet'), greeting.enter ? c('enter') : [], greeting.leave ? c('leave') : []]"
+	:style="{ '--i': '0' }"
+	@click="dismissGreeting"
+>
+	<div :class="c('nf-face', 'greet-face')">
+		<canvas v-if="greeting.person" v-face="{ person: greeting.person, image: greetImage, size: 72 }"></canvas>
+		<i v-else class="ti ti-flame" aria-hidden="true"></i>
+	</div>
+	<div :class="c('nf-text')">
+		<div :class="c('nf-title', 'greet-title')">{{ greeting.text }}</div>
+	</div>
+</div>
 <button type="button" :class="c('nf-more')" :hidden="overflow === 0" :style="{ '--i': String(moreIndex) }" @click="emit('more')">{{ i18n.tsx._hata._uiV.notify.more({ n: overflow }) }}</button>
 <button
 	v-for="card in cards"
@@ -34,15 +50,18 @@ DOM・class 名・CSS の値と時間はモックのまま。要素には CSS �
 </template>
 
 <script lang="ts" setup>
-import { inject, onBeforeUnmount, onMounted, ref, shallowReactive, useCssModule, watch } from 'vue';
+import { inject, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, useCssModule, watch } from 'vue';
 import { NotifyStack } from '../logic/notify-stack.js';
 import { notifyText } from '../data/notify-text.js';
 import { V_CHROME, V_WORLD } from '../inject.js';
+import { loadAvatarImage } from '../data/avatar.js';
 import VNotifyFace from './VNotifyFace.vue';
+import { vFace } from './face.js';
 import type * as Misskey from 'cherrypick-js';
 import type { ComponentPublicInstance } from 'vue';
 import type { VNotifyFeed } from '../data/notify-feed.js';
 import type { VNotifyText } from '../data/notify-text.js';
+import type { VPerson } from '../world-types.js';
 import { i18n } from '@/i18n.js';
 
 type Notification = Misskey.entities.Notification;
@@ -73,6 +92,14 @@ type Card = { key: number; id: string; n: Notification; text: VNotifyText; i: nu
 
 const chrome = inject(V_CHROME, null);
 const world = inject(V_WORLD, null);
+
+/** 起動の歓迎の札（1 枚だけ。消える動きの間も残る）。age は景色のコマで進める */
+type Greeting = { key: number; text: string; person: VPerson | null; age: number; enter: boolean; leave: boolean };
+/** 歓迎の札が出ている長さ（通知の札と同じ） */
+const GREET_LIFE_MS = 6000;
+const greeting = ref<Greeting | null>(null);
+/** 自分の絵（読めなければ作った顔のまま） */
+const greetImage = shallowRef<HTMLImageElement | null>(null);
 
 const stack = new NotifyStack({ max: 3, lifeMs: 6000 });
 const cards = shallowReactive<Card[]>([]);
@@ -129,28 +156,73 @@ function sync() {
 		card.leave = true;
 		removeLater(card);
 	}
+	// 歓迎の札が出ている間は、通知の札を 1 つ下から並べる
+	const offset = greeting.value && !greeting.value.leave ? 1 : 0;
 	list.forEach((n, i) => {
 		let card = cards.find(x => !x.leave && x.id === n.id);
 		if (!card) {
 			const fresh: Card = shallowReactive({ key: ++keySeq, id: n.id, n, text: notifyText(n), i, enter: true, leave: false });
 			cards.push(fresh);
-			// 描いてから 2 コマ待って enter を外す（入りの動き）
-			const outer = window.requestAnimationFrame(() => {
-				frameIds.delete(outer);
-				const inner = window.requestAnimationFrame(() => {
-					frameIds.delete(inner);
-					fresh.enter = false;
-				});
-				frameIds.add(inner);
+			afterTwoFrames(() => {
+				fresh.enter = false;
 			});
-			frameIds.add(outer);
 			card = fresh;
 		}
-		card.i = i;
+		card.i = i + offset;
 	});
 	overflow.value = stack.overflow;
-	moreIndex.value = list.length;
-	chrome?.setFloats({ count: list.length, overflow: stack.overflow });
+	moreIndex.value = list.length + offset;
+	chrome?.setFloats({ count: list.length + offset, overflow: stack.overflow });
+}
+
+/** 描いてから 2 コマ待って fn（入りの動き） */
+function afterTwoFrames(fn: () => void) {
+	const outer = window.requestAnimationFrame(() => {
+		frameIds.delete(outer);
+		const inner = window.requestAnimationFrame(() => {
+			frameIds.delete(inner);
+			fn();
+		});
+		frameIds.add(inner);
+	});
+	frameIds.add(outer);
+}
+
+/**
+ * 起動の歓迎（おかえりなさい）を、浮かぶ札の先頭に出す。浮かべない間（2F・メニューで切った）と、板が開いている間は出さずに false
+ * （呼んだ側が操作の知らせで出す）。person は自分（ログインしていなければ null で火の絵）
+ */
+function greet(text: string, person: VPerson | null): boolean {
+	if (!props.floating || chrome?.sheetOpen.value) return false;
+	const key = ++keySeq;
+	greeting.value = { key, text, person, age: 0, enter: true, leave: false };
+	greetImage.value = null;
+	if (person) {
+		loadAvatarImage(person).then(img => {
+			// 読んでいる間に札が替わった・消えたなら使わない
+			if (img == null || greeting.value?.key !== key) return;
+			greetImage.value = img;
+		}).catch(() => {});
+	}
+	afterTwoFrames(() => {
+		if (greeting.value?.key === key) greeting.value.enter = false;
+	});
+	sync();
+	return true;
+}
+
+/** 歓迎の札を消す（鐘へ吸い込まれる動きのあとで外す） */
+function dismissGreeting() {
+	const g = greeting.value;
+	if (!g || g.leave) return;
+	g.leave = true;
+	const key = g.key;
+	const timer = window.setTimeout(() => {
+		timers.delete(timer);
+		if (greeting.value?.key === key) greeting.value = null;
+	}, LEAVE_MS);
+	timers.add(timer);
+	sync();
 }
 
 function push(n: Notification) {
@@ -171,6 +243,7 @@ watch(() => props.floating, on => {
 	stack.floatingEnabled = on;
 	if (!on) {
 		stack.live = [];
+		dismissGreeting();
 		sync();
 	}
 }, { immediate: true });
@@ -182,6 +255,7 @@ watch(() => props.incoming, (incoming, _old, onCleanup) => {
 // 板を開いた・ページを離れた・扉が閉まり始めた：浮かんでいるものを、読んだことにせずに鐘へしまう
 if (chrome) offs.push(chrome.onTuck(() => {
 	stack.tuck();
+	dismissGreeting();
 	sync();
 }));
 
@@ -195,6 +269,11 @@ onMounted(() => {
 			const before = stack.floating.length + stack.overflow;
 			stack.update(f.dt);
 			if (stack.floating.length + stack.overflow !== before) sync();
+			const g = greeting.value;
+			if (g && !g.leave) {
+				g.age += f.dt;
+				if (g.age >= GREET_LIFE_MS) dismissGreeting();
+			}
 		}));
 	}
 });
@@ -211,6 +290,8 @@ onBeforeUnmount(() => {
 	window.removeEventListener('pointercancel', lifted, true);
 	chrome?.setFloats({ count: 0, overflow: 0 });
 });
+
+defineExpose({ greet });
 </script>
 
 <style lang="scss" module>
@@ -236,4 +317,11 @@ onBeforeUnmount(() => {
 .nf-text { font-family: var(--font-content); }
 /* モック 466 行の札の分 */
 @media (prefers-reduced-motion: reduce) { .nf-card, .nf-more { transition: none; animation: none; } }
+/* 起動の歓迎の札（おかえりなさい）：通知の札と同じガラスに、自分の顔と 2 行までのあいさつ。
+   顔のまわりに、起動の画面の進みの線と同じ暖かい細い輪を 1 本だけ回す（光らせない） */
+.greet-face { position: relative; width: 38px; height: 38px; flex: none; border-radius: 50%; outline: 1.5px solid rgba(233,164,102,.78); outline-offset: 2px; }
+.greet-face canvas { display: block; width: 38px; height: 38px; border-radius: 50%; }
+.greet-face > i { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; background: rgba(255,255,255,.06); font-size: 19px; color: var(--warm); }
+.nf-greet { gap: 12px; padding-left: 14px; }
+.greet-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; font-size: 13px; line-height: 1.4; word-break: auto-phrase; text-wrap: pretty; }
 </style>
