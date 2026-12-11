@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 扉の起動画面（フロアの設計 5.5）。モック ui/boot-screen.js の DOM と描き方、index.html の #boot の CSS の写し。
 最後にいた階の、閉じた扉から始まる。字（Hataskey UI V）は出さない。ここが受け持つのは DOM だけ：描き手が立ち上がるまでの暗い地、
-1.5 秒たっても暗いときの細い線の階数計、扉の下の小さな字（1F「火を起こしています…」・2F「ランプを灯しています…」）、
+1.5 秒たっても暗いときの細い線の階数計、扉の下の字（上の段「UI を読み込んでいます」と、下の段の「いま組んでいるもの（景色の bootStep）と割合」）、
 まぐさの階数計の外縁に左から伸びる細い暖かい線（進み）。扉とかご（3D）と起動の順番（logic/boot-sequence.js・boot-progress.js）は景色（world.js）が回し、
 毎コマ bootFrame で知らせる。ここはそれを描く。'done' のコマで done を出し、外してもらう。
 景色の順番は world.start から数えるので、その前（起動の前の準備・低スペックの警告を選ぶ間・チャンクの読み込み）は bootFrame が来ない。
@@ -39,7 +39,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</g>
 		<path ref="arcEl" :class="$style['bd-arc']" pathLength="1" stroke-dasharray="1 1"/>
 	</svg>
-	<p ref="noteEl" :class="$style['boot-note']">{{ noteText }}</p>
+	<div ref="noteEl" :class="$style['boot-note']">
+		<p :class="$style['bn-title']">{{ i18n.ts._hata._uiV.boot.loading }}</p>
+		<p :class="$style['bn-step']"><span :class="$style['bn-step-text']">{{ stepText }}</span><span ref="pctEl" :class="$style['bn-pct']">0%</span></p>
+	</div>
 </div>
 </template>
 
@@ -49,11 +52,11 @@ import { doorwayFit } from '../logic/doorway.js';
 import { createBootProgress } from '../logic/boot-progress.js';
 import { createBootSequence } from '../logic/boot-sequence.js';
 import { V_WORLD } from '../inject.js';
-import type { VBootFrame, VFloor } from '../world-types.js';
+import type { VBootFrame, VBootStep, VFloor } from '../world-types.js';
 import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
-	/** 起動の階（最後にいた階）。bootFrame が来るまでの字に使う */
+	/** 起動の階（最後にいた階）。bootFrame が来るまでの細い線の階数計の針に使う */
 	floor: VFloor;
 	/** 起動できなかった（rendererFailed）。overDoors は扉を描けたあとの失敗 */
 	failure: { overDoors: boolean } | null;
@@ -85,11 +88,14 @@ const fbNeedleEl = useTemplateRef<SVGLineElement>('fbNeedleEl');
 const fbHubEl = useTemplateRef<SVGCircleElement>('fbHubEl');
 const arcEl = useTemplateRef<SVGPathElement>('arcEl');
 const noteEl = useTemplateRef<HTMLElement>('noteEl');
+const pctEl = useTemplateRef<HTMLElement>('pctEl');
 
 // 最後にいた階（2F を組めず 1F で始めるときは、bootFrame の floor が 1 に変わる）
 const frameFloor = ref<VFloor | null>(null);
 const floor = computed<VFloor>(() => frameFloor.value ?? props.floor);
-const noteText = computed(() => (floor.value === 2 ? i18n.ts._hata._uiV.boot.study : i18n.ts._hata._uiV.boot.lounge));
+// いま組んでいるもの（景色の bootStep）。景色が始まる前は、最初に立ち上げる描き手の準備
+const step = ref<VBootStep>('renderer');
+const stepText = computed(() => i18n.ts._hata._uiV.boot._steps[step.value]);
 
 // ── 細い線の階数計（描き手が遅いとき）と進みの線 ──
 /** 景色が渡した 3D の階数計の位置。まだなければ（描き手が立ち上がる前）扉の寸法の式から出す */
@@ -275,7 +281,11 @@ function draw(st: VBootFrame, dt: number) {
 	arc.setAttribute('stroke-dashoffset', (1 - st.shown).toFixed(4));
 	// 地：描き手が立ち上がるまでは暗いまま。そのあとは扉（3D）が見える。動きを減らす設定では、一度濃くしてまた薄くする
 	ground.style.opacity = st.phase === 'dark' ? '1' : st.phase === 'fading' ? Math.sin(Math.PI * st.fade).toFixed(3) : '0';
-	root.setAttribute('aria-valuenow', String(Math.round(st.shown * 100)));
+	const pct = Math.round(st.shown * 100);
+	root.setAttribute('aria-valuenow', String(pct));
+	root.setAttribute('aria-valuetext', `${stepText.value} ${pct}%`);
+	const pctBox = pctEl.value;
+	if (pctBox) pctBox.textContent = `${pct}%`;
 }
 
 /** 止まる。扉が描けていれば扉は閉じたまま（地は透けたまま）、描き手が立ち上がれなかったときは暗い地のまま。理由の文は VRendererFailed が出す */
@@ -286,6 +296,7 @@ function applyFailure(f: { overDoors: boolean }) {
 	const arc = arcEl.value;
 	if (!root || !ground || !note || !arc) return;
 	root.removeAttribute('aria-valuenow');
+	root.removeAttribute('aria-valuetext');
 	ground.style.opacity = f.overDoors ? '0' : '1';
 	note.style.opacity = '0';
 	arc.style.opacity = '0';
@@ -297,12 +308,16 @@ watch(() => props.failure, f => {
 
 let offFrame: (() => void) | null = null;
 let offProgress: (() => void) | null = null;
+let offStep: (() => void) | null = null;
 onMounted(() => {
 	window.document.documentElement.classList.add('booting');
 	rootEl.value?.setAttribute('aria-valuenow', '0');
 	layout();
 	window.addEventListener('resize', onResize);
 	offFrame = world?.events.on('bootFrame', onFrame) ?? null;
+	offStep = world?.events.on('bootStep', s => {
+		step.value = s.step;
+	}) ?? null;
 	offProgress = world?.events.on('bootProgress', p => {
 		ownProgress.set(p.stage, p.value);
 		wake();
@@ -323,6 +338,8 @@ onBeforeUnmount(() => {
 	offFrame = null;
 	offProgress?.();
 	offProgress = null;
+	offStep?.();
+	offStep = null;
 	window.removeEventListener('resize', onResize);
 	window.document.documentElement.classList.remove('booting');
 });
@@ -339,6 +356,12 @@ onBeforeUnmount(() => {
 .boot .bd-needle { stroke: rgba(236, 226, 210, .5); stroke-width: 1.2px; stroke-linecap: round; }
 .boot .bd-num { font-family: 'Camp Righteous', var(--font-content); fill: rgba(236, 226, 210, .32); }
 .boot .bd-arc { fill: none; stroke: #e9a466; stroke-opacity: .82; stroke-width: 1.5px; stroke-linecap: round; opacity: 0; }
-.boot .boot-note { position: absolute; left: 0; right: 0; top: 63%; margin: 0; text-align: center; font-size: 12px; letter-spacing: .14em; color: rgba(240, 224, 190, .82); text-shadow: 0 1px 3px rgba(0, 0, 0, .75); opacity: 0; }
+/* 扉の下の字：上の段は「UI を読み込んでいます」、下の段はいま組んでいるものと割合（割合は進みの線と同じ暖かい色と、階数計と同じ字形） */
+.boot .boot-note { position: absolute; left: 16px; right: 16px; top: 62%; margin: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center; text-shadow: 0 1px 3px rgba(0, 0, 0, .75); opacity: 0; }
+.boot .bn-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .08em; color: rgba(244, 234, 214, .94); }
+.boot .bn-step { margin: 0; display: flex; align-items: baseline; justify-content: center; gap: 10px; max-width: 100%; font-size: 12.5px; letter-spacing: .04em; color: rgba(236, 226, 210, .68); }
+.boot .bn-step-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.boot .bn-pct { flex: none; min-width: 2.8em; text-align: right; font-family: 'Camp Righteous', var(--font-content); font-size: 13px; letter-spacing: .03em; font-variant-numeric: tabular-nums; color: #e9a466; }
+@media (max-width: 500px) { .boot .bn-title { font-size: 14px; } .boot .bn-step { font-size: 12px; } }
 .boot.error .boot-dial { display: none; }
 </style>

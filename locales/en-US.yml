@@ -4875,8 +4875,17 @@ _hata:
     switchUi: "Switch to another UI"
     boot:
       label: "Loading Hataskey UI V"
-      lounge: "Lighting the fire…"
-      study: "Lighting the lamp…"
+      loading: "Loading the UI"
+      _steps:
+        renderer: "Preparing the renderer"
+        balcony: "Building the balcony"
+        city: "Drawing the city and the sea"
+        fire: "Setting up the fire and the seats"
+        lights: "Hanging the lights and the plants"
+        brightness: "Adjusting the brightness"
+        study: "Building the study"
+        materials: "Preparing the materials of the scene"
+        firstFrame: "Drawing the first frame"
     rendererFailed:
       title: "This device couldn't display it"
       detail: "({message})"

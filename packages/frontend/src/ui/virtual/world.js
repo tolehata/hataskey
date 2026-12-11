@@ -521,12 +521,19 @@ export function createWorld() {
 		}
 		await lightUpDoors();
 
+		// 起動の画面の下の段に、いま組んでいるものを出す（bootStep）。字を描かせてから組み始めるよう、知らせたら 1 コマ譲る
+		const bootStep = step => events.emit('bootStep', { step });
+		bootStep('balcony');
+		await yieldFrame();
+		alive();
+
 		// 景色の部品
-		// 組む途中で 5 回 1 コマ譲り、そのたびに読み込みの進みを渡す（2F から開くときは、景色で半分、書斎で残りの半分）
-		const sceneStep = async k => {
+		// 組む途中で 5 回 1 コマ譲り、そのたびに読み込みの進みと、次に組むものを渡す（2F から開くときは、景色で半分、書斎で残りの半分）
+		const sceneStep = async (k, next) => {
+			bootProgress.set('scene', (k / 5) * (bootFloor === 2 ? 0.5 : 1));
+			bootStep(next);
 			await yieldFrame();
 			alive();
-			bootProgress.set('scene', (k / 5) * (bootFloor === 2 ? 0.5 : 1));
 		};
 		const sky = createSky(scene, quality);
 		// 1F だけの部品（バルコニーの家具・火・人・マスコット・ハタキュ・植物・陽の筋・灯りの紐）は lounge にまとめ、2F の書斎にいる間は隠す
@@ -548,10 +555,10 @@ export function createWorld() {
 		};
 		const balcony = lounge(() => createBalcony(scene, partQ.plants, { now: clock.now }));
 		withQuality(balcony, partQ.plants);
-		await sceneStep(1);
+		await sceneStep(1, 'city');
 		// 雲の影は空の雲と同じ模様で、街と山に落とす（遠景の設計 5.3）
 		const parts = [sky, createCity(scene, quality, { cloudShade: cloudShadeAt }), createCityTraffic(scene, quality), createMountains(scene, quality, { cloudShade: cloudShadeAt }), withQuality(createClouds(scene, partQ.weather), partQ.weather), createSea(scene, quality), balcony, balcony.facade];
-		await sceneStep(2);
+		await sceneStep(2, 'fire');
 		const fire = withQuality(lounge(() => createFire(scene, partQ.fire)), partQ.fire);
 		const ship = createShip(scene, quality);
 		const gulls = createGulls(scene, quality);
@@ -568,7 +575,7 @@ export function createWorld() {
 		});
 		// いつも火のそばにいるハタキュ（マスコットとは別。既定はいる。メニューで外せる）
 		const hatakyuSeat = lounge(() => createHatakyuSeat(scene, { fireLight: fire.shadowLight, loadImage }));
-		await sceneStep(3);
+		await sceneStep(3, 'lights');
 		// 影の作り置き：描き直すコマだけ needsUpdate を立てる。
 		// 植物を揺らす設定がオフでも葉は少し（0.15）揺れるので、揺れのための描き直しはいつも行う
 		const shadowSchedule = new ShadowSchedule();
@@ -586,10 +593,10 @@ export function createWorld() {
 				loungeLights.push(l);
 			}
 		}
-		await sceneStep(4);
+		await sceneStep(4, 'brightness');
 		// 画面の明るさ（ガラスの読みやすさの調整に使う）。後処理のない段では測らない
 		const probe = createBackdropProbe(renderer, post);
-		await sceneStep(5);
+		await sceneStep(5, 'materials');
 		const hazeAt = new THREE.Vector3();
 		const hazeEdge = new THREE.Vector3();
 		const hazeTop = new THREE.Vector3();
@@ -1833,6 +1840,7 @@ export function createWorld() {
 
 		// 最後にいた階が 2F なら、書斎を組んでから景色を出す（閉じた扉のまま。組めなければ 1F の扉に替えて 1F で始める）
 		if (bootFloor === 2) {
+			bootStep('study');
 			try {
 				await floorLoader.load(2);
 				alive();
@@ -1844,10 +1852,12 @@ export function createWorld() {
 				bootScreen.setFloor(1);
 			}
 			bootStudySteps = -1;
+			bootStep('materials');
 		}
 		if (floor === 1) emitRing();
 		await sceneCompiled;
 		alive();
+		bootStep('firstFrame');
 		runGate.booted(document.hidden);
 	}
 

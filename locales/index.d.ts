@@ -18865,13 +18865,47 @@ export interface Locale extends ILocale {
                  */
                 "label": string;
                 /**
-                 * 火を起こしています…
+                 * UI を読み込んでいます
                  */
-                "lounge": string;
-                /**
-                 * ランプを灯しています…
-                 */
-                "study": string;
+                "loading": string;
+                "_steps": {
+                    /**
+                     * 描画の準備をしています
+                     */
+                    "renderer": string;
+                    /**
+                     * バルコニーを組み立てています
+                     */
+                    "balcony": string;
+                    /**
+                     * 街と海を描いています
+                     */
+                    "city": string;
+                    /**
+                     * 焚き火と席を用意しています
+                     */
+                    "fire": string;
+                    /**
+                     * 灯りと植物を飾っています
+                     */
+                    "lights": string;
+                    /**
+                     * 明るさを整えています
+                     */
+                    "brightness": string;
+                    /**
+                     * 書斎を組み立てています
+                     */
+                    "study": string;
+                    /**
+                     * 景色の素材を準備しています
+                     */
+                    "materials": string;
+                    /**
+                     * 最初の画面を描いています
+                     */
+                    "firstFrame": string;
+                };
             };
             "rendererFailed": {
                 /**

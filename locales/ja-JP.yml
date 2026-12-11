@@ -5026,8 +5026,17 @@ _hata:
     switchUi: "ほかの UI に切り替える"
     boot:
       label: "Hataskey UI V を読み込んでいます"
-      lounge: "火を起こしています…"
-      study: "ランプを灯しています…"
+      loading: "UI を読み込んでいます"
+      _steps:
+        renderer: "描画の準備をしています"
+        balcony: "バルコニーを組み立てています"
+        city: "街と海を描いています"
+        fire: "焚き火と席を用意しています"
+        lights: "灯りと植物を飾っています"
+        brightness: "明るさを整えています"
+        study: "書斎を組み立てています"
+        materials: "景色の素材を準備しています"
+        firstFrame: "最初の画面を描いています"
     rendererFailed:
       title: "この端末では表示できませんでした"
       detail: "（{message}）"

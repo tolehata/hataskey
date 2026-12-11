@@ -4319,8 +4319,17 @@ _hata:
     switchUi: "切换到其他 UI"
     boot:
       label: "正在加载 Hataskey UI V"
-      lounge: "正在生火…"
-      study: "正在点亮台灯…"
+      loading: "正在加载 UI"
+      _steps:
+        renderer: "正在准备绘制"
+        balcony: "正在搭建阳台"
+        city: "正在绘制城市与大海"
+        fire: "正在布置篝火与座位"
+        lights: "正在挂上灯串与植物"
+        brightness: "正在调整亮度"
+        study: "正在搭建书房"
+        materials: "正在准备场景的材质"
+        firstFrame: "正在绘制第一帧画面"
     rendererFailed:
       title: "此设备无法显示"
       detail: "（{message}）"

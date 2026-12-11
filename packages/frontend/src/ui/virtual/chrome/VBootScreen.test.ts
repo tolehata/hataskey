@@ -116,8 +116,28 @@ describe('VBootScreen：景色の順番が来る前', () => {
 		expect(opacity('boot-note')).toBeGreaterThan(0.95);
 		expect(opacity('bd-arc')).toBeGreaterThan(0.95);
 		expect(part('boot-bg').style.opacity).toBe('1');
-		// 字は最後にいた階のもの
-		expect(part('boot-note').textContent).toBe('火を起こしています…');
+		// 上の段は「UI を読み込んでいます」、下の段は景色が始まる前の「描画の準備」と割合
+		expect(part('bn-title').textContent).toBe('UI を読み込んでいます');
+		expect(part('bn-step-text').textContent).toBe('描画の準備をしています');
+		expect(part('bn-pct').textContent).toBe(`${host.querySelector('#v-boot')?.getAttribute('aria-valuenow')}%`);
+	});
+
+	test('下の段は、景色が知らせた「いま組んでいるもの」（bootStep）にその場で替わり、割合は進みの線と同じ値。読み上げにも出す', async () => {
+		mount();
+		vi.advanceTimersByTime(2000);
+		events.emit('bootStep', { step: 'city' });
+		await nextTick();
+		expect(part('bn-step-text').textContent).toBe('街と海を描いています');
+		runWorld(32, () => ({ phase: 'building', light: 1, shown: 0.42 }));
+		await nextTick();
+		expect(part('bn-pct').textContent).toBe('42%');
+		const boot = host.querySelector('#v-boot')!;
+		expect(boot.getAttribute('aria-valuetext')).toBe('街と海を描いています 42%');
+		events.emit('bootStep', { step: 'firstFrame' });
+		await nextTick();
+		runWorld(16, () => ({ phase: 'building', light: 1, shown: 0.9 }));
+		expect(part('bn-step-text').textContent).toBe('最初の画面を描いています');
+		expect(boot.getAttribute('aria-valuetext')).toBe('最初の画面を描いています 90%');
 	});
 
 	test('進みの線は、モックの start と同じく、部品が出た時点でコードの段（code）を入れ、待たされている間も少しずつ伸びる（読めた量＋0.12 へ時定数 4 秒）', () => {

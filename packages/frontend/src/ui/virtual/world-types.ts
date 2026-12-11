@@ -103,6 +103,13 @@ export type VStorage = {
 };
 
 /** 起動画面（モック boot-screen.js）が描くための、起動の順番の今の様子。起動の間、毎コマ出す（'done' か 'failed' で終わり） */
+/**
+ * 起動の間に組んでいるもの（起動の画面の下の段の字。locales の _hata._uiV.boot._steps）。
+ * renderer 描き手の準備（起動の画面が出た時点から）→ balcony 空とバルコニー → city 街・山・雲・海 → fire 焚き火・船・人の席・ハタキュ →
+ * lights 灯り・植物・天気 → brightness 画面の明るさ → （2F から開くとき）study 書斎 → materials 景色の素材（シェーダー）→ firstFrame 最初のコマ
+ */
+export type VBootStep = 'renderer' | 'balcony' | 'city' | 'fire' | 'lights' | 'brightness' | 'study' | 'materials' | 'firstFrame';
+
 export type VBootFrame = {
 	/** logic/boot-sequence.js の段 */
 	phase: 'dark' | 'lighting' | 'building' | 'numeral' | 'opening' | 'fading' | 'done' | 'failed';
@@ -187,6 +194,8 @@ export type VStartOptions = {
 export type VWorldEvents = {
 	/** 読み込みの段の進み（logic/boot-progress.js の set に渡したもの）。起動画面の進みは bootFrame.shown を使う */
 	bootProgress: { stage: string; value: number };
+	/** いま組んでいるもの（起動の画面の下の段に出す。描き手の準備のあと、景色の段の切り替わりごとに 1 度） */
+	bootStep: { step: VBootStep };
 	bootFrame: VBootFrame;
 	/** 起動できなかった（描き手を立ち上げられない・景色を組めない）。overDoors は扉を描けたあとの失敗（閉じた扉の前に理由を出す） */
 	rendererFailed: { message: string; overDoors: boolean };

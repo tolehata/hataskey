@@ -326,7 +326,8 @@ describe('Hataskey UI V の入口', () => {
 		expect(boot.getAttribute('aria-valuemin')).toBe('0');
 		expect(boot.getAttribute('aria-valuemax')).toBe('100');
 		expect(boot.getAttribute('aria-valuenow')).toBe('0');
-		expect(part(boot, 'boot-note')?.textContent).toBe('火を起こしています…');
+		expect(part(boot, 'bn-title')?.textContent).toBe('UI を読み込んでいます');
+		expect(part(boot, 'bn-step-text')?.textContent).toBe('描画の準備をしています');
 		expect(part(boot, 'boot-dial')?.getAttribute('aria-hidden')).toBe('true');
 		expect(window.document.documentElement.classList.contains('booting')).toBe(true);
 		const arc = part<SVGPathElement>(boot, 'bd-arc')!;
@@ -346,14 +347,13 @@ describe('Hataskey UI V の入口', () => {
 		expect(part(boot, 'boot-bg')!.style.opacity).toBe('0');
 	});
 
-	test('2F で始めるときと、2F を組めずに 1F に替えたときの字', async () => {
+	test('2F で始めるときは、景色が知らせた書斎を組んでいる字になる（階で字を替えない）', async () => {
 		const world = mount();
 		world.events.emit('bootFrame', frame({ floor: 2 }));
+		world.events.emit('bootStep', { step: 'study' });
 		await nextTick();
-		expect(part(host, 'boot-note')?.textContent).toBe('ランプを灯しています…');
-		world.events.emit('bootFrame', frame({ floor: 1 }));
-		await nextTick();
-		expect(part(host, 'boot-note')?.textContent).toBe('火を起こしています…');
+		expect(part(host, 'bn-title')?.textContent).toBe('UI を読み込んでいます');
+		expect(part(host, 'bn-step-text')?.textContent).toBe('書斎を組み立てています');
 	});
 
 	test('done のコマで起動画面を外す', async () => {
