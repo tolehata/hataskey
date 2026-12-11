@@ -17,6 +17,7 @@ import pluginCreateSearchIndex from './lib/vite-plugin-create-search-index.js';
 import type { Options as SearchIndexOptions } from './lib/vite-plugin-create-search-index.js';
 import pluginCreateSettingsSearchIndexV2, { type SettingsSearchIndexV2Options } from './lib/vite-plugin-create-settings-search-index-v2.js';
 import pluginWatchLocales from './lib/vite-plugin-watch-locales.js';
+import { postcssBackdropFilterOrder } from './lib/postcss-plugin-backdrop-filter-order.js';
 import { pluginRemoveUnrefI18n } from '../frontend-builder/rollup-plugin-remove-unref-i18n.js';
 import { Features } from 'lightningcss';
 
@@ -319,6 +320,11 @@ export function getConfig(): UserConfig {
 		},
 
 		css: {
+			// 旗鯖fork: build の圧縮（lightningcss）が backdrop-filter を落として -webkit- だけを残さないよう、
+			// 同じ規則の -webkit-backdrop-filter を前に並べ替える（lib/postcss-plugin-backdrop-filter-order.ts）。
+			postcss: {
+				plugins: [postcssBackdropFilterOrder()],
+			},
 			lightningcss: {
 				exclude: Features.LightDark,
 			},
