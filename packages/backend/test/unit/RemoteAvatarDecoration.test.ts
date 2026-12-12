@@ -19,7 +19,7 @@ const user = { id: 'userA', username: 'a', host, avatarDecorations: [{ id: remot
 const equipment = [{ id: remote.remoteId, url: remoteImage, ...pose }];
 const catalog = [{ id: remote.remoteId, url: original, name: 'Flower', description: '' }];
 
-function fixture(profile: unknown = { avatarDecorations: equipment }, items: unknown = catalog) {
+function fixture(profile: unknown = { avatarDecorations: equipment }, items: unknown = catalog, softwareName = 'misskey') {
 	const rows = [structuredClone(remote), structuredClone(localDecoration)];
 	const findOneBy = async (where: Partial<MiAvatarDecoration>) => rows.find(row => Object.entries(where).every(([key, value]) => row[key as keyof MiAvatarDecoration] === value)) ?? null;
 	const repo = {
@@ -85,7 +85,7 @@ function fixture(profile: unknown = { avatarDecorations: equipment }, items: unk
 		return commands;
 	} };
 	const service = new AvatarDecorationService({ url: local, mediaProxy } as never, redis as never, { ...repo, insertOne: repo.save, manager: { transaction } } as never,
-		{ findOneBy: async () => ({ host, softwareName: 'misskey' }) } as never, { update: updateUser } as never,
+		{ findOneBy: async () => ({ host, softwareName }) } as never, { update: updateUser } as never,
 		{ gen: () => 'new' + serial++ } as never, { log: vi.fn() } as never, { publishInternalEvent } as never, { send } as never, moduleRef as never);
 	return { service, repo, rows, send, updateUser, lock, publishInternalEvent, equipmentByUser, redis, commands };
 }
@@ -139,6 +139,18 @@ describe('remote avatar decoration URLs', () => {
 		expect(f.repo.save).not.toHaveBeenCalled();
 		expect(f.updateUser).not.toHaveBeenCalled();
 		expect((await f.service.packUserDecorations(user))[0].url).toBe(wrap(mediaProxy, source));
+	});
+
+	test.each(['misskey', 'cherrypick', 'sharkey', 'hataskey'])('fetches decorations from %s servers', async softwareName => {
+		const f = fixture(undefined, undefined, softwareName);
+		await f.service.remoteUserUpdate(user);
+		expect(f.send).toHaveBeenCalledWith(`https://${host}/api/users/show`, expect.anything());
+	});
+
+	test('does not ask software without the decoration API', async () => {
+		const f = fixture(undefined, undefined, 'mastodon');
+		await expect(f.service.remoteUserUpdate(user)).resolves.toBeUndefined();
+		expect(f.send).not.toHaveBeenCalled();
 	});
 
 	test('valid worn URL is used when the matching catalog has no URL', async () => {

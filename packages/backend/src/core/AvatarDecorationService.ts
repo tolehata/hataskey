@@ -27,7 +27,7 @@ import type { UserEntityService } from '@/core/entities/UserEntityService.js';
 import type { NotificationService } from '@/core/NotificationService.js';
 import type { Packed } from '@/misc/json-schema.js';
 import { avatarDecorationUnavailableReason, type AvatarDecorationUnavailableReason } from '@/core/avatar-decoration-availability.js';
-import { isRemoteDecorationSetting, isRemoteDecorationText, resolveRemoteDecorationUrl } from '@/core/remote-avatar-decoration.js';
+import { DECORATION_FEDERATION_SOFTWARE, isRemoteDecorationSetting, isRemoteDecorationText, resolveRemoteDecorationUrl } from '@/core/remote-avatar-decoration.js';
 import { hasCompletedHataskFlowerCollection, hasCompletedHataskFlowerCollectionMany, recordHataskFlowerCollectionCompletion, recordCurrentSeasonHataskFlowerCompletions } from '@/core/hatask-flower-completion.js';
 
 // Do not hold a database connection waiting for Redis to reconnect during a profile refresh.
@@ -419,7 +419,8 @@ export class AvatarDecorationService implements OnApplicationShutdown {
 		const userHost = user.host;
 		if (!userHost) return;
 		const instance = await this.instancesRepository.findOneBy({ host: userHost });
-		if (!['misskey', 'cherrypick', 'sharkey'].includes(<string>instance?.softwareName)) return;
+		// 旗鯖fork: Hataskey 同士でもデコレーションを取れるように、hataskey を含む一覧で見る
+		if (!DECORATION_FEDERATION_SOFTWARE.includes(<string>instance?.softwareName)) return;
 
 		const redis = this.moduleRef.get<Redis.Redis>(DI.redis, { strict: false });
 		const markerKey = `remote-avatar-decoration-request:${user.id}`;
@@ -554,7 +555,8 @@ export class AvatarDecorationService implements OnApplicationShutdown {
 		const instance = await this.instancesRepository.findOneBy({ host: decoration.host });
 		if (!instance) return null;
 
-		if (!['misskey', 'cherrypick', 'sharkey'].includes(<string>instance.softwareName)) {
+		// 旗鯖fork: Hataskey 同士でもデコレーションを取れるように、hataskey を含む一覧で見る
+		if (!DECORATION_FEDERATION_SOFTWARE.includes(<string>instance.softwareName)) {
 			return null;
 		}
 
