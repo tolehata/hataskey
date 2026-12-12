@@ -69,6 +69,8 @@ export type RolePolicies = {
 	// 旗鯖fork(Hatady): 追加できる本の最大数 / 1冊あたりのしおりの最大数(ロールで管理)。
 	hatadyBookLimit: number;
 	hatadyBookmarkLimit: number;
+	// 旗鯖fork: Hatask Recap（1 年のふり返り）を 1 年に作れる回数。0 なら作れない
+	hataRecapLimit: number;
 	// 旗鯖fork(Hatady): 記録できる異なるゲーム作品数。映画にはロール上限を設けない。
 	hatadyGameTitleLimit: number;
 	// 旗鯖fork: プライベートチャンネルを作成できるか(デフォルト不許可。許可ロールでのみ作成可)
@@ -134,6 +136,7 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	canUseHatadySync: true,
 	hatadyBookLimit: 100,
 	hatadyBookmarkLimit: 20,
+	hataRecapLimit: 3, // 旗鯖fork: Hatask Recap
 	hatadyGameTitleLimit: 100,
 	canMakePrivateChannel: false,
 	canRequestRemoteEmoji: false,
@@ -512,6 +515,7 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			canUseHatadySync: calc('canUseHatadySync', vs => vs.every(v => v === true)),
 			hatadyBookLimit: calc('hatadyBookLimit', vs => Math.max(...vs)),
 			hatadyBookmarkLimit: calc('hatadyBookmarkLimit', vs => Math.max(...vs)),
+			hataRecapLimit: calc('hataRecapLimit', vs => Math.max(...vs)), // 旗鯖fork: Hatask Recap
 			hatadyGameTitleLimit: calc('hatadyGameTitleLimit', normalizeHatadyGameTitleLimit),
 			canMakePrivateChannel: calc('canMakePrivateChannel', vs => vs.some(v => v === true)),
 			canRequestRemoteEmoji: calc('canRequestRemoteEmoji', vs => vs.some(v => v === true)),

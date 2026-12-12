@@ -101,6 +101,9 @@ import type {
 	AdminHataskFlowersFestivalUpdateResponse,
 	AdminHataskFlowersFestivalUpdateBoostRequest,
 	AdminHataskFlowersFestivalUpdateBoostResponse,
+	AdminHataskRecapShowResponse,
+	AdminHataskRecapUpdateRequest,
+	AdminHataskRecapUpdateResponse,
 	AdminHataskRecordsListRequest,
 	AdminHataskRecordsListResponse,
 	AdminHataskRecordsReviewRequest,
@@ -694,6 +697,9 @@ import type {
 	HataHataskEmotionAnalysisListResponse,
 	HataHataskEmotionAnalysisShowRequest,
 	HataHataskEmotionAnalysisShowResponse,
+	HataHataskRecapCreateResponse,
+	HataHataskRecapShowResponse,
+	HataHataskRecapStatusResponse,
 	HataLoginRankingResponse,
 	HataMascotGetResponse,
 	HataMascotUpdateRequest,
@@ -1156,6 +1162,8 @@ export type Endpoints = {
 	'admin/hatask/flowers/festival/show': { req: EmptyRequest; res: AdminHataskFlowersFestivalShowResponse };
 	'admin/hatask/flowers/festival/update': { req: AdminHataskFlowersFestivalUpdateRequest; res: AdminHataskFlowersFestivalUpdateResponse };
 	'admin/hatask/flowers/festival/update-boost': { req: AdminHataskFlowersFestivalUpdateBoostRequest; res: AdminHataskFlowersFestivalUpdateBoostResponse };
+	'admin/hatask/recap/show': { req: EmptyRequest; res: AdminHataskRecapShowResponse };
+	'admin/hatask/recap/update': { req: AdminHataskRecapUpdateRequest; res: AdminHataskRecapUpdateResponse };
 	'admin/hatask/records/list': { req: AdminHataskRecordsListRequest; res: AdminHataskRecordsListResponse };
 	'admin/hatask/records/review': { req: AdminHataskRecordsReviewRequest; res: AdminHataskRecordsReviewResponse };
 	'admin/hatask/records/show': { req: AdminHataskRecordsShowRequest; res: AdminHataskRecordsShowResponse };
@@ -1522,6 +1530,9 @@ export type Endpoints = {
 	'hata/hatask/emotion-analysis/delete': { req: HataHataskEmotionAnalysisDeleteRequest; res: HataHataskEmotionAnalysisDeleteResponse };
 	'hata/hatask/emotion-analysis/list': { req: HataHataskEmotionAnalysisListRequest; res: HataHataskEmotionAnalysisListResponse };
 	'hata/hatask/emotion-analysis/show': { req: HataHataskEmotionAnalysisShowRequest; res: HataHataskEmotionAnalysisShowResponse };
+	'hata/hatask/recap/create': { req: EmptyRequest; res: HataHataskRecapCreateResponse };
+	'hata/hatask/recap/show': { req: EmptyRequest; res: HataHataskRecapShowResponse };
+	'hata/hatask/recap/status': { req: EmptyRequest; res: HataHataskRecapStatusResponse };
 	'hata/login-ranking': { req: EmptyRequest; res: HataLoginRankingResponse };
 	'hata/mascot/get': { req: EmptyRequest; res: HataMascotGetResponse };
 	'hata/mascot/update': { req: HataMascotUpdateRequest; res: HataMascotUpdateResponse };

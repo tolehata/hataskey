@@ -18,6 +18,8 @@ import { UserWebhookDeliverProcessorService } from './processors/UserWebhookDeli
 import { SystemWebhookDeliverProcessorService } from './processors/SystemWebhookDeliverProcessorService.js';
 import { CheckHataskFlowersProcessorService } from './processors/CheckHataskFlowersProcessorService.js';
 import { CheckHataskMoodRemindersProcessorService } from './processors/CheckHataskMoodRemindersProcessorService.js';
+// 旗鯖fork: Hatask Recap
+import { RefreshHataskRecapProcessorService } from './processors/RefreshHataskRecapProcessorService.js';
 import { CheckExpiredMutingsProcessorService } from './processors/CheckExpiredMutingsProcessorService.js';
 import { ArchiveAnnouncementProcessorService } from './processors/ArchiveAnnouncementProcessorService.js';
 import { BakeBufferedReactionsProcessorService } from './processors/BakeBufferedReactionsProcessorService.js';
@@ -63,6 +65,7 @@ import { RebuildTrendingProcessorService } from './processors/RebuildTrendingPro
 		QueueLoggerService,
 		CheckHataskFlowersProcessorService,
 		CheckHataskMoodRemindersProcessorService,
+		RefreshHataskRecapProcessorService, // 旗鯖fork: Hatask Recap
 		TickChartsProcessorService,
 		ResyncChartsProcessorService,
 		CleanChartsProcessorService,

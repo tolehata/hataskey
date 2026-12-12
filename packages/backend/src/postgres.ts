@@ -116,6 +116,8 @@ import { MiHatadyMediaComment } from '@/models/HatadyMediaComment.js';
 import { MiHatadyMediaReaction } from '@/models/HatadyMediaReaction.js';
 import { MiHatadyModerationReview } from '@/models/HatadyModerationReview.js';
 import { MiHataskEmotionAnalysis } from '@/models/HataskEmotionAnalysis.js';
+// 旗鯖fork: Hatask Recap（1 年のふり返り）の保存の表。DI の記号は作らず、HataskRecapService が DI.db の SQL で読む
+import { MiHataskRecap } from '@/models/HataskRecap.js';
 import { MiUserSecurityKey } from '@/models/UserSecurityKey.js';
 import { MiWebhook } from '@/models/Webhook.js';
 import { MiSystemWebhook } from '@/models/SystemWebhook.js';
@@ -292,6 +294,7 @@ export const entities = [
 	MiHatadyMediaReaction,
 	MiHatadyModerationReview,
 	MiHataskEmotionAnalysis,
+	MiHataskRecap, // 旗鯖fork: Hatask Recap
 	MiUserList,
 	MiUserListFavorite,
 	MiUserListMembership,

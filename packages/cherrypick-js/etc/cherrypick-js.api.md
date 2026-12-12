@@ -342,6 +342,15 @@ type AdminHataskFlowersFestivalUpdateRequest = operations['admin___hatask___flow
 type AdminHataskFlowersFestivalUpdateResponse = operations['admin___hatask___flowers___festival___update']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type AdminHataskRecapShowResponse = operations['admin___hatask___recap___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataskRecapUpdateRequest = operations['admin___hatask___recap___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminHataskRecapUpdateResponse = operations['admin___hatask___recap___update']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type AdminHataskRecordsListRequest = operations['admin___hatask___records___list']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -1976,6 +1985,9 @@ declare namespace entities {
         AdminHataskFlowersFestivalUpdateResponse,
         AdminHataskFlowersFestivalUpdateBoostRequest,
         AdminHataskFlowersFestivalUpdateBoostResponse,
+        AdminHataskRecapShowResponse,
+        AdminHataskRecapUpdateRequest,
+        AdminHataskRecapUpdateResponse,
         AdminHataskRecordsListRequest,
         AdminHataskRecordsListResponse,
         AdminHataskRecordsReviewRequest,
@@ -2569,6 +2581,9 @@ declare namespace entities {
         HataHataskEmotionAnalysisListResponse,
         HataHataskEmotionAnalysisShowRequest,
         HataHataskEmotionAnalysisShowResponse,
+        HataHataskRecapCreateResponse,
+        HataHataskRecapShowResponse,
+        HataHataskRecapStatusResponse,
         HataLoginRankingResponse,
         HataMascotGetResponse,
         HataMascotUpdateRequest,
@@ -4136,6 +4151,15 @@ type HataHataskEmotionAnalysisShowRequest = operations['hata___hatask___emotion-
 type HataHataskEmotionAnalysisShowResponse = operations['hata___hatask___emotion-analysis___show']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type HataHataskRecapCreateResponse = operations['hata___hatask___recap___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataHataskRecapShowResponse = operations['hata___hatask___recap___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataHataskRecapStatusResponse = operations['hata___hatask___recap___status']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type HataigoChatMessage = components['schemas']['HataigoChatMessage'];
 
 // @public (undocumented)
@@ -5469,7 +5493,7 @@ type RoleLite = components['schemas']['RoleLite'];
 type RolePolicies = components['schemas']['RolePolicies'];
 
 // @public (undocumented)
-export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseNoteCharm", "canUseMascot", "canUseHatabonfireUpperFloor", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
+export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "btlAvailable", "canPublicNote", "canEditNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canHideAds", "mascotMaxExpressions", "mascotMaxPhrases", "mascotMaxCharacters", "hataSideStudioProfileLimit", "canUseNoteCharm", "canUseMascot", "canUseHatabonfireUpperFloor", "canAccessHataFeed", "canUseHatadySync", "hatadyBookLimit", "hatadyBookmarkLimit", "hataRecapLimit", "hatadyGameTitleLimit", "canMakePrivateChannel", "canRequestRemoteEmoji", "emojiRequestLimit", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "favoriteFolderLimit", "canCreateFavoriteSubfolders", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "canAutoRenote", "autoRenoteMonthlyLimit", "watermarkAvailable", "canSetFederationAvatarShape"];
 
 // @public (undocumented)
 type RolesListResponse = operations['roles___list']['responses']['200']['content']['application/json'];

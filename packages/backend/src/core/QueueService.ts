@@ -90,6 +90,10 @@ const REPEATABLE_SYSTEM_JOB_DEF = [{
 	name: 'checkHataskMoodReminders',
 	pattern: '* * * * *',
 }, {
+	// 旗鯖fork: Hatask Recap の全体の数字を、期間のあいだ 3 時間ごとに作り直す
+	name: 'refreshHataskRecap',
+	pattern: '20 */3 * * *',
+}, {
 	name: 'checkExpiredMutings',
 	pattern: '*/5 * * * *',
 }, {

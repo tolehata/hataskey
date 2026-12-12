@@ -634,6 +634,26 @@ export type paths = {
          */
         post: operations['admin___hatask___flowers___festival___update-boost'];
     };
+    '/admin/hatask/recap/show': {
+        /**
+         * admin/hatask/recap/show
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *read:admin:meta*
+         */
+        post: operations['admin___hatask___recap___show'];
+    };
+    '/admin/hatask/recap/update': {
+        /**
+         * admin/hatask/recap/update
+         * @description No description provided.
+         *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
+         *     **Credential required**: *Yes* / **Permission**: *write:admin:meta*
+         */
+        post: operations['admin___hatask___recap___update'];
+    };
     '/admin/hatask/records/list': {
         /**
          * admin/hatask/records/list
@@ -3984,6 +4004,33 @@ export type paths = {
          */
         post: operations['hata___hatask___emotion-analysis___show'];
     };
+    '/hata/hatask/recap/create': {
+        /**
+         * hata/hatask/recap/create
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *write:account*
+         */
+        post: operations['hata___hatask___recap___create'];
+    };
+    '/hata/hatask/recap/show': {
+        /**
+         * hata/hatask/recap/show
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:account*
+         */
+        post: operations['hata___hatask___recap___show'];
+    };
+    '/hata/hatask/recap/status': {
+        /**
+         * hata/hatask/recap/status
+         * @description No description provided.
+         *
+         *     **Credential required**: *Yes* / **Permission**: *read:account*
+         */
+        post: operations['hata___hatask___recap___status'];
+    };
     '/hata/login-ranking': {
         /**
          * hata/login-ranking
@@ -4026,6 +4073,7 @@ export type paths = {
          * hata/ui-v/online-users
          * @description No description provided.
          *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
          *     **Credential required**: *Yes* / **Permission**: *read:account*
          */
         post: operations['hata___ui-v___online-users'];
@@ -8050,6 +8098,7 @@ export type components = {
             canUseHatadySync: boolean;
             hatadyBookLimit: number;
             hatadyBookmarkLimit: number;
+            hataRecapLimit: number;
             hatadyGameTitleLimit: number;
             canMakePrivateChannel: boolean;
             canRequestRemoteEmoji: boolean;
@@ -13919,6 +13968,161 @@ export interface operations {
                                 endsAt: string;
                             } | null;
                         } | null;
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    admin___hatask___recap___show: {
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        year: number | null;
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    admin___hatask___recap___update: {
+        requestBody: {
+            content: {
+                'application/json': {
+                    startsAt: string | null;
+                    endsAt: string | null;
+                    year: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        year: number | null;
                     };
                 };
             };
@@ -42935,6 +43139,419 @@ export interface operations {
             };
         };
     };
+    hata___hatask___recap___create: {
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        year: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        used: number;
+                        personal: {
+                            version: number;
+                            year: number;
+                            /** Format: date-time */
+                            until: string;
+                            /** Format: date-time */
+                            registeredAt: string;
+                            registeredThisYear: boolean;
+                            notes: {
+                                total: number;
+                                renotes: number;
+                                replies: number;
+                                months: number[];
+                                hours: number[];
+                                weekend: number;
+                            };
+                            reactions: {
+                                given: number;
+                                top: {
+                                    reaction: string;
+                                    count: number;
+                                } | null;
+                                received: number;
+                            };
+                            utage: {
+                                succeeded: number;
+                                failed: number;
+                                blocked: number;
+                            };
+                            features: {
+                                /** @enum {string} */
+                                key: 'todo' | 'cal' | 'mood' | 'meal' | 'hatady' | 'garden' | 'recipe' | 'hatafeed';
+                                days: number;
+                            }[];
+                            todosDone: number;
+                            flowers: {
+                                harvested: number;
+                                species: number;
+                                drops: number;
+                                dropsFestival: number;
+                            };
+                            login: {
+                                days: number;
+                                longestStreak: number;
+                                countedDays: number;
+                            };
+                            hatady: {
+                                minutes: number;
+                                booksFinished: number;
+                            };
+                            together: {
+                                issues: number;
+                                issuesSolved: number;
+                                emojiRequests: number;
+                                emojiApproved: number;
+                            };
+                            title: {
+                                /** @enum {string} */
+                                id: 'utage' | 'flower' | 'bookworm' | 'study' | 'todo' | 'emoji' | 'issue' | 'explorer' | 'attendance' | 'reactor' | 'popular' | 'talker' | 'spreader' | 'weekend' | 'night' | 'morning' | 'daytime' | 'evening' | 'newcomer' | 'mypace';
+                                value: number | null;
+                            };
+                        };
+                        global: {
+                            version: number;
+                            year: number;
+                            /** Format: date-time */
+                            computedAt: string;
+                            /** Format: date-time */
+                            until: string;
+                            notes: {
+                                total: number;
+                                months: number[];
+                                hours: number[];
+                            };
+                            activePeak: {
+                                count: number;
+                                /** Format: date-time */
+                                at: string | null;
+                                hours: number[];
+                            };
+                            reactions: {
+                                reaction: string;
+                                count: number;
+                            }[];
+                            utage: {
+                                succeeded: number;
+                                failed: number;
+                            };
+                            flowers: {
+                                harvested: number;
+                                drops: number;
+                                festivalsBloomed: number;
+                            };
+                            newcomers: number;
+                        };
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    hata___hatask___recap___show: {
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        year: number;
+                        /** Format: date-time */
+                        createdAt: string;
+                        used: number;
+                        personal: {
+                            version: number;
+                            year: number;
+                            /** Format: date-time */
+                            until: string;
+                            /** Format: date-time */
+                            registeredAt: string;
+                            registeredThisYear: boolean;
+                            notes: {
+                                total: number;
+                                renotes: number;
+                                replies: number;
+                                months: number[];
+                                hours: number[];
+                                weekend: number;
+                            };
+                            reactions: {
+                                given: number;
+                                top: {
+                                    reaction: string;
+                                    count: number;
+                                } | null;
+                                received: number;
+                            };
+                            utage: {
+                                succeeded: number;
+                                failed: number;
+                                blocked: number;
+                            };
+                            features: {
+                                /** @enum {string} */
+                                key: 'todo' | 'cal' | 'mood' | 'meal' | 'hatady' | 'garden' | 'recipe' | 'hatafeed';
+                                days: number;
+                            }[];
+                            todosDone: number;
+                            flowers: {
+                                harvested: number;
+                                species: number;
+                                drops: number;
+                                dropsFestival: number;
+                            };
+                            login: {
+                                days: number;
+                                longestStreak: number;
+                                countedDays: number;
+                            };
+                            hatady: {
+                                minutes: number;
+                                booksFinished: number;
+                            };
+                            together: {
+                                issues: number;
+                                issuesSolved: number;
+                                emojiRequests: number;
+                                emojiApproved: number;
+                            };
+                            title: {
+                                /** @enum {string} */
+                                id: 'utage' | 'flower' | 'bookworm' | 'study' | 'todo' | 'emoji' | 'issue' | 'explorer' | 'attendance' | 'reactor' | 'popular' | 'talker' | 'spreader' | 'weekend' | 'night' | 'morning' | 'daytime' | 'evening' | 'newcomer' | 'mypace';
+                                value: number | null;
+                            };
+                        };
+                        global: {
+                            version: number;
+                            year: number;
+                            /** Format: date-time */
+                            computedAt: string;
+                            /** Format: date-time */
+                            until: string;
+                            notes: {
+                                total: number;
+                                months: number[];
+                                hours: number[];
+                            };
+                            activePeak: {
+                                count: number;
+                                /** Format: date-time */
+                                at: string | null;
+                                hours: number[];
+                            };
+                            reactions: {
+                                reaction: string;
+                                count: number;
+                            }[];
+                            utage: {
+                                succeeded: number;
+                                failed: number;
+                            };
+                            flowers: {
+                                harvested: number;
+                                drops: number;
+                                festivalsBloomed: number;
+                            };
+                            newcomers: number;
+                        };
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
+    hata___hatask___recap___status: {
+        responses: {
+            /** @description OK (with results) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': {
+                        active: boolean;
+                        year: number | null;
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        limit: number;
+                        used: number;
+                        remaining: number;
+                        /** Format: date-time */
+                        createdAt: string | null;
+                    };
+                };
+            };
+            /** @description Client error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Authentication error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Forbidden error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description I'm Ai */
+            418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+        };
+    };
     'hata___login-ranking': {
         responses: {
             /** @description OK (with results) */
@@ -43445,6 +44062,15 @@ export interface operations {
             };
             /** @description I'm Ai */
             418: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    'application/json': components['schemas']['Error'];
+                };
+            };
+            /** @description Too many requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

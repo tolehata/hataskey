@@ -61,6 +61,9 @@ import { RegistrationRejectionNotificationService } from './RegistrationRejectio
 import { PollService } from './PollService.js';
 import { UtageService } from './UtageService.js';
 import { HataskRankingService } from './HataskRankingService.js';
+// 旗鯖fork: Hatask Recap（1 年のふり返り）の数字を集める
+import { HataskRecapStatsService } from './HataskRecapStatsService.js';
+import { HataskRecapService } from './HataskRecapService.js';
 import { HataskSupportService } from './HataskSupportService.js';
 import { HataskFlowerV2Service } from './HataskFlowerV2Service.js';
 import { HataskRecipeService } from './HataskRecipeService.js';
@@ -431,6 +434,8 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		PollService,
 		UtageService,
 		HataskRankingService,
+		HataskRecapStatsService, // 旗鯖fork: Hatask Recap
+		HataskRecapService, // 旗鯖fork: Hatask Recap
 		HataskSupportService,
 		HataskRecipeService,
 		HataskFlowerV2Service,
@@ -797,6 +802,8 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		PollService,
 		UtageService,
 		HataskRankingService,
+		HataskRecapStatsService, // 旗鯖fork: Hatask Recap
+		HataskRecapService, // 旗鯖fork: Hatask Recap
 		HataskSupportService,
 		HataskRecipeService,
 		HataskFlowerV2Service,

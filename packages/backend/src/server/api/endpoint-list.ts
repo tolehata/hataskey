@@ -44,6 +44,9 @@ export * as 'admin/avatar-decorations/update' from './endpoints/admin/avatar-dec
 export * as 'admin/hatask/flowers/festival/show' from './endpoints/admin/hatask/flowers/festival/show.js';
 export * as 'admin/hatask/flowers/festival/update' from './endpoints/admin/hatask/flowers/festival/update.js';
 export * as 'admin/hatask/flowers/festival/update-boost' from './endpoints/admin/hatask/flowers/festival/update-boost.js';
+// 旗鯖fork: Hatask Recap の期間の設定
+export * as 'admin/hatask/recap/show' from './endpoints/admin/hatask/recap/show.js';
+export * as 'admin/hatask/recap/update' from './endpoints/admin/hatask/recap/update.js';
 export * as 'admin/hatask/update-decoration' from './endpoints/admin/hatask/update-decoration.js';
 export * as 'admin/captcha/current' from './endpoints/admin/captcha/current.js';
 export * as 'admin/captcha/save' from './endpoints/admin/captcha/save.js';
@@ -605,6 +608,10 @@ export * as 'hata/hatask/emotion-analysis/create' from './endpoints/hata/hatask/
 export * as 'hata/hatask/emotion-analysis/list' from './endpoints/hata/hatask/emotion-analysis/list.js';
 export * as 'hata/hatask/emotion-analysis/show' from './endpoints/hata/hatask/emotion-analysis/show.js';
 export * as 'hata/hatask/emotion-analysis/delete' from './endpoints/hata/hatask/emotion-analysis/delete.js';
+// 旗鯖fork: Hatask Recap（1 年のふり返り）
+export * as 'hata/hatask/recap/status' from './endpoints/hata/hatask/recap/status.js';
+export * as 'hata/hatask/recap/create' from './endpoints/hata/hatask/recap/create.js';
+export * as 'hata/hatask/recap/show' from './endpoints/hata/hatask/recap/show.js';
 export * as 'hata/hatady/subjects' from './endpoints/hata/hatady/subjects.js';
 export * as 'hata/hatady/subjects/save' from './endpoints/hata/hatady/subjects/save.js';
 export * as 'hata/hatady/subjects/delete' from './endpoints/hata/hatady/subjects/delete.js';
