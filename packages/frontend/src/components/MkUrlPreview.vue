@@ -12,6 +12,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<iframe
 			v-if="player.url.startsWith('http://') || player.url.startsWith('https://')"
 			sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts allow-storage-access-by-user-activation allow-same-origin"
+			referrerpolicy="strict-origin-when-cross-origin"
 			scrolling="no"
 			:allow="player.allow == null ? 'autoplay;encrypted-media;fullscreen' : player.allow.filter(x => ['autoplay', 'clipboard-write', 'fullscreen', 'encrypted-media', 'picture-in-picture', 'web-share'].includes(x)).join(';')"
 			:class="$style.playerIframe"
@@ -30,12 +31,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<iframe
 		allow="fullscreen;web-share"
 		sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts allow-same-origin"
+		referrerpolicy="strict-origin-when-cross-origin"
 		scrolling="no"
 		:style="{ position: 'relative', width: '100%', height: `${postHeight}px`, border: 0 }"
 		:src="`https://platform.twitter.com/embed/index.html?embedId=${embedId}&amp;hideCard=false&amp;hideThread=false&amp;lang=en&amp;theme=${store.s.darkMode ? 'dark' : 'light'}&amp;id=${tweetId}`"
 	></iframe>
 	<div :class="$style.action">
-		<MkButton :small="true" inline @click.stop="postExpanded = false">
+		<MkButton :small="true" inline @click.stop="setPostExpanded(false)">
 			<i class="ti ti-x"></i> {{ i18n.ts.close }}
 		</MkButton>
 	</div>
@@ -45,13 +47,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<iframe
 			allow="fullscreen;web-share"
 			sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts allow-same-origin"
+			referrerpolicy="strict-origin-when-cross-origin"
 			scrolling="no"
 			:style="{ position: 'relative', width: '100%', height: `${postHeight}px`, border: 0 }"
 			:src="`https://embed.bsky.app/embed/${bskyDid}/app.bsky.feed.post/${bskyPostRecordKey}?id=${embedId}`"
 		></iframe>
 	</div>
 	<div :class="$style.action">
-		<MkButton :small="true" inline @click.stop="postExpanded = false">
+		<MkButton :small="true" inline @click.stop="setPostExpanded(false)">
 			<i class="ti ti-x"></i> {{ i18n.ts.close }}
 		</MkButton>
 	</div>
@@ -79,12 +82,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</component>
 	<template v-if="showActions">
 		<div v-if="tweetId" :class="$style.action">
-			<MkButton :small="true" inline @click.stop="postExpanded = true">
+			<MkButton :small="true" inline @click.stop="setPostExpanded(true)">
 				<i class="ti ti-brand-x"></i> {{ i18n.ts.expandPost }}
 			</MkButton>
 		</div>
 		<div v-if="bskyPostRecordKey" :class="$style.action">
-			<MkButton :small="true" inline @click.stop="openBskyEmbed">
+			<MkButton :small="true" inline @click.stop="onBskyExpandClick">
 				<i class="ti ti-brand-bluesky"></i> {{ i18n.ts.expandPost }}
 			</MkButton>
 		</div>
@@ -101,7 +104,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, onDeactivated, onUnmounted, ref } from 'vue';
+import { defineAsyncComponent, onActivated, onDeactivated, onUnmounted, ref } from 'vue';
 import { url as local } from '@@/js/config.js';
 import { versatileLang } from '@@/js/intl-const.js';
 import { maybeMakeRelative } from '@@/js/url.js';
@@ -147,10 +150,12 @@ const player = ref({
 	width: null,
 	height: null,
 } as SummalyResult['player']);
-const playerEnabled = ref(false);
+const playerEnabled = ref(false); // 初期値はsummaly取り終わったあとに設定
 const embedId = `embed${Math.random().toString().replace(/\D/, '')}`;
 
-const postExpanded = ref(props.detail);
+// 旗鯖fork: 上流 2026.12.0 に合わせ、詳細表示での自動展開は summaly を取り終えてから（センシティブなら展開しない）
+const postExpanded = ref(false);
+let postExpandedByUser = false;
 const postHeight = ref(150);
 
 const tweetId = ref<string | null>(null);
@@ -160,8 +165,14 @@ const bskyDid = ref<string | null>(null);
 const bskyPostRecordKey = ref<string | null>(null);
 
 const unknownUrl = ref(false);
+let isDeactivated = false;
+
+onActivated(() => {
+	isDeactivated = false;
+});
 
 onDeactivated(() => {
+	isDeactivated = true;
 	playerEnabled.value = false;
 });
 
@@ -178,9 +189,6 @@ if (requestUrl.hostname === 'bsky.app') {
 	if (bskyPostPageUrl[0] === 'profile' && bskyPostPageUrl[1] && bskyPostPageUrl[2] === 'post' && bskyPostPageUrl[3]) {
 		bskyHandleOrDid.value = bskyPostPageUrl[1];
 		bskyPostRecordKey.value = bskyPostPageUrl[3];
-		if (postExpanded.value) {
-			openBskyEmbed();
-		}
 	}
 }
 
@@ -201,10 +209,17 @@ window.fetch(`/url?url=${encodeURIComponent(requestUrl.href)}&lang=${versatileLa
 
 		return res.json();
 	})
+	.catch(err => {
+		if (_DEV_) {
+			console.warn('Failed to fetch url preview', err);
+		}
+		return null;
+	})
 	.then((info: SummalyResult | null) => {
 		if (!info || info.url == null) {
 			fetching.value = false;
 			unknownUrl.value = true;
+			autoExpandPost();
 			return;
 		}
 
@@ -218,7 +233,33 @@ window.fetch(`/url?url=${encodeURIComponent(requestUrl.href)}&lang=${versatileLa
 		sitename.value = info.sitename;
 		player.value = info.player;
 		sensitive.value = info.sensitive ?? false;
+
+		if (!sensitive.value) {
+			autoExpandPost();
+			if (!isDeactivated) {
+				playerEnabled.value = (props.showActions && prefer.s.expandUrlPreviewAutomatically);
+			}
+		}
 	});
+
+function setPostExpanded(expanded: boolean) {
+	postExpandedByUser = true;
+	postExpanded.value = expanded;
+}
+
+function onBskyExpandClick() {
+	postExpandedByUser = true;
+	openBskyEmbed();
+}
+
+function autoExpandPost() {
+	if (!props.detail || postExpandedByUser) return;
+	if (bskyPostRecordKey.value != null) {
+		openBskyEmbed();
+	} else {
+		postExpanded.value = true;
+	}
+}
 
 async function openBskyEmbed() {
 	if (bskyHandleOrDid.value == null || bskyPostRecordKey.value == null) return;

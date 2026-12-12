@@ -43,7 +43,7 @@ function loadLanguages(): string[] {
 
 @Injectable()
 export class HtmlTemplateService {
-	private frontendAssetsFetched = false;
+	private frontendAssetsReady?: Promise<void>;
 	private readonly frontendViteBuilt: string;
 	private readonly frontendEmbedViteBuilt: string;
 	public frontendViteFiles: ViteFiles | null = null;
@@ -121,9 +121,6 @@ export class HtmlTemplateService {
 
 	@bindThis
 	private async prepareFrontendAssets() {
-		if (this.frontendAssetsFetched) return;
-		this.frontendAssetsFetched = true;
-
 		const [
 			bootJs,
 			bootCss,
@@ -176,7 +173,10 @@ export class HtmlTemplateService {
 
 	@bindThis
 	public async getCommonData(): Promise<CommonData> {
-		await this.prepareFrontendAssets();
+		await (this.frontendAssetsReady ??= this.prepareFrontendAssets().catch(error => {
+			this.frontendAssetsReady = undefined;
+			throw error;
+		}));
 
 		return {
 			version: this.config.version,

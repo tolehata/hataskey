@@ -1,13 +1,15 @@
 .autogen
 .github
 .travis
+.claude
+.agents
 .vscode
 .config
 Dockerfile
 build/
 built/
 db/
-.devcontainer/compose.yml
+.devcontainer
 node_modules/
 packages/*/node_modules
 # 旗鯖fork: node_modules は全階層で除外する。packages/*/node_modules(1階層)だけだと

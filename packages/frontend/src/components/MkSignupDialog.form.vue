@@ -31,7 +31,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-else-if="usernameState === 'max-range'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts.tooLong }}</span>
 				</template>
 			</MkInput>
-			<MkInput v-if="instance.emailRequiredForSignup" v-model="email" :disabled="submitting" :debounce="true" type="email" :spellcheck="false" required data-cy-signup-email @update:modelValue="onChangeEmail">
+			<MkInput v-if="instance.emailRequiredForSignup" v-model="email" :disabled="submitting" :debounce="true" type="email" :spellcheck="false" required data-cy-signup-email @change="onInputEmail" @update:modelValue="onChangeEmail">
 				<template #label>{{ i18n.ts.emailAddress }} <div v-tooltip:dialog="i18n.ts._signup.emailAddressInfo" class="_button _help"><i class="ti ti-help-circle"></i></div></template>
 				<template #prefix><i class="ti ti-mail"></i></template>
 				<template #caption>
@@ -279,6 +279,21 @@ function onChangeUsername(): void {
 			usernameState.value = 'error';
 		}
 	});
+}
+
+// 入力欄は debounce されていて email が更新されるのは遅延後なので、
+// それまでの間に前のアドレスの確認結果で送信できてしまわないよう、打鍵の時点で状態をクリアする
+function onInputEmail(ev: Event): void {
+	// type="email" は前後の空白を取り除くので、打鍵しても値が変わらないことがある。
+	// その場合は update:modelValue が来ないので、状態を維持するか、クリア済みならここで確認し直す
+	if ((ev.target as HTMLInputElement).value === email.value) {
+		if (emailState.value === null) onChangeEmail();
+		return;
+	}
+
+	emailAbortController.value?.abort();
+	emailAbortController.value = null;
+	emailState.value = null;
 }
 
 function onChangeEmail(): void {

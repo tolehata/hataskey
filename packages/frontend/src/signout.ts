@@ -14,15 +14,21 @@ import { prefer } from '@/preferences.js';
 import { encodePushSubscriptionKey } from '@/utility/encode-push-subscription-key.js';
 import { purgeConcrnt, preserveConcrntPurgeMarkers } from '@/utility/concrnt/runtime.js';
 
-export async function signout() {
+export async function signout(showWaiting = true) {
 	if (!$i) return;
 
-	waiting();
+	if (showWaiting) {
+		waiting();
+	}
 
 	const concrntCleanup = purgeConcrnt().catch(() => ({ cleared: false }));
 
 	if (store.s.enablePreferencesAutoCloudBackup) {
-		await cloudBackup();
+		try {
+			await cloudBackup();
+		} catch {
+			// nop
+		}
 	}
 
 	const restoreConcrntMarkers = preserveConcrntPurgeMarkers();

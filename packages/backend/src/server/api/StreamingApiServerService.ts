@@ -21,6 +21,7 @@ import { AuthenticateService, AuthenticationError } from './AuthenticateService.
 import MainStreamConnection from './stream/Connection.js';
 import { NoteStreamingHidingService } from './stream/NoteStreamingHidingService.js';
 import { ChannelsService } from './stream/ChannelsService.js';
+import { StreamingChannelFanout } from './stream/StreamingChannelFanout.js';
 import type * as http from 'node:http';
 
 type StreamingSession = {
@@ -35,7 +36,8 @@ export class StreamingApiServerService {
 	#connections = new Map<WebSocket.WebSocket, number>();
 	#cleanConnectionsIntervalId: NodeJS.Timeout | null = null;
 	#userSessions = new Map<string, Set<StreamingSession>>();
-	#globalEv = new EventEmitter();
+	// 旗鯖fork: 上流 2026.12.0 から取り込み。全接続へ配ってから捨てるのをやめ、購読している接続にだけ配る
+	#fanout = new StreamingChannelFanout();
 	// 上流 2026.10.1: 同じユーザーの複数接続で最終アクセス日時の更新を重ねない
 	#activeUsers = new Map<MiLocalUser['id'], { connections: number; intervalId: NodeJS.Timeout; }>();
 
@@ -72,7 +74,7 @@ export class StreamingApiServerService {
 				}
 			}
 		}
-		this.#globalEv.emit('message', parsed);
+		this.#fanout.dispatch(parsed.channel, parsed.message);
 	}
 
 	private removeSession(userId: string, session: StreamingSession): void {
@@ -196,15 +198,13 @@ export class StreamingApiServerService {
 
 			const ev = new EventEmitter();
 
-			function onRedisMessage(data: any): void {
-				ev.emit(data.channel, data.message);
-			}
-
-			this.#globalEv.on('message', onRedisMessage);
+			// 旗鯖fork: 上流 2026.12.0 に合わせ、メッセージはそのチャンネルを購読している接続にだけ配る。
+			// チャンネルの購読 (ev へのリスナー登録) を索引に反映するため、listen より前に登録する
+			const detachFromFanout = this.#fanout.attach(ev);
 			connection.once('close', () => {
 				ev.removeAllListeners();
 				stream.dispose();
-				this.#globalEv.off('message', onRedisMessage);
+				detachFromFanout();
 				this.#connections.delete(connection);
 			});
 

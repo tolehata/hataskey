@@ -35,6 +35,8 @@ export type PreferenceControlKind = 'switch' | 'select' | 'range' | 'radios' | '
 export const preferenceContainerKeys = [
 	'advancedMfm', 'allMediaNoteCollapse', 'alwaysConfirmFollow', 'alwaysShowCw', 'animatedMfm', 'animation',
 	'autoplayEmbededPlayerOfUrlPreview',
+	// 旗鯖fork: 上流 2026.11.1 の「URLプレビューを自動展開」
+	'expandUrlPreviewAutomatically',
 	'autoLoadMoreConversation', 'autoLoadMoreReplies', 'chat.sendOnEnter', 'chat.showSenderName',
 	'collapseDefault', 'collapseLongNoteContent', 'collapseRenotes', 'collapseReplies', 'confirmOnReact',
 	'confirmWhenRevealingSensitiveMedia', 'contextMenu', 'defaultFollowWithReplies', 'defaultNoteLocalOnly',
@@ -99,6 +101,7 @@ const placements: Readonly<Record<PreferenceContainerKey, Placement>> = {
 	alwaysConfirmFollow: { destinationId: 'misskey-general' }, alwaysShowCw: { destinationId: 'cherrypick-display' },
 	animatedMfm: { destinationId: 'misskey-accessibility' }, animation: { destinationId: 'misskey-accessibility' },
 	autoplayEmbededPlayerOfUrlPreview: { destinationId: 'misskey-accessibility' },
+	expandUrlPreviewAutomatically: { destinationId: 'misskey-accessibility' },
 	autoLoadMoreConversation: { destinationId: 'cherrypick-display' }, autoLoadMoreReplies: { destinationId: 'cherrypick-display' },
 	'chat.sendOnEnter': { destinationId: 'timeline-chat' }, 'chat.showSenderName': { destinationId: 'timeline-chat' },
 	collapseDefault: { destinationId: 'cherrypick-display' }, collapseLongNoteContent: { destinationId: 'cherrypick-display' },
@@ -207,6 +210,7 @@ const labelValues: Readonly<Record<PreferenceContainerKey, string>> = {
 	animatedMfm: i18n.ts.enableAnimatedMfm,
 	animation: i18n.ts.reduceUiAnimation,
 	autoplayEmbededPlayerOfUrlPreview: i18n.ts._settings.autoplayEmbededPlayerOfUrlPreview,
+	expandUrlPreviewAutomatically: i18n.ts._settings.expandUrlPreviewAutomatically,
 	autoLoadMoreConversation: i18n.ts.autoLoadMoreConversation,
 	autoLoadMoreReplies: i18n.ts.autoLoadMoreReplies,
 	'chat.sendOnEnter': i18n.ts._settings._chat.sendOnEnter,

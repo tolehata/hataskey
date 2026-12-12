@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-emoji="emoji"
 			:aria-label="emoji"
 			class="_button item"
-			:disabled="disabledEmojis?.value.includes(emoji)"
+			:disabled="canReact != null && !canReact(emoji)"
 			@pointerenter="computeButtonTitle"
 			@click="emit('chosen', emoji, $event)"
 		>
@@ -38,6 +38,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:key="`custom:${child.value}`"
 			:initialShown="initialShown"
 			:emojis="computed(() => customEmojis.filter(e => e.category === child.category).map(e => `:${e.name}:`))"
+			:canReact="canReact"
 			:hasChildSection="child.children.length !== 0"
 			:customEmojiTree="child.children"
 			@chosen="nestedChosen"
@@ -53,7 +54,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-emoji="emoji"
 			:aria-label="emoji"
 			class="_button item"
-			:disabled="disabledEmojis?.value.includes(emoji)"
+			:disabled="canReact != null && !canReact(emoji)"
 			@pointerenter="computeButtonTitle"
 			@click="emit('chosen', emoji, $event)"
 		>
@@ -76,7 +77,7 @@ import MkEmojiPickerSection from '@/components/MkEmojiPicker.section.vue';
 
 const props = defineProps<{
 	emojis: string[] | Ref<string[]>;
-	disabledEmojis?: Ref<string[]>;
+	canReact?: (emoji: string) => boolean;
 	initialShown?: boolean;
 	hasChildSection?: boolean;
 	customEmojiTree?: CustomEmojiFolderTree[];
