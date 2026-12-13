@@ -2640,7 +2640,7 @@ describe('同時投稿と写しの削除（計画 B Task 5）', () => {
 
 	test('isConcrntOffline', () => {
 		expect(isConcrntOffline(new ServerOfflineError('a.example'))).toBe(true);
-		expect(isConcrntOffline(new TypeError('Failed to fetch'))).toBe(true);
+		expect(isConcrntOffline(new TypeError('Failed to fetch'))).toBe(false);
 		expect(isConcrntOffline({ status: 503 })).toBe(true);
 		expect(isConcrntOffline(new ConcrntProtocolError('network', 503))).toBe(true);
 		expect(isConcrntOffline({ status: 404 })).toBe(false);

@@ -204,6 +204,7 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 	const controller = new AbortController();
 	const abort = () => controller.abort();
 	let timedOut = false;
+	let responded = false;
 	signal?.addEventListener('abort', abort, { once: true });
 	init.signal?.addEventListener('abort', abort, { once: true });
 	const timer = globalThis.setTimeout(() => { timedOut = true; abort(); }, Math.min(Math.max(timeout, 1), 60_000));
@@ -216,6 +217,7 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 			mode: 'cors', credentials: 'omit', redirect: follow ? 'follow' : 'error', cache: 'no-store',
 			referrerPolicy: 'no-referrer', signal: controller.signal,
 		});
+		responded = true;
 		active(signal);
 		active(init.signal);
 		if (response.redirected && (!follow || !response.url)) fail('network');
@@ -253,7 +255,7 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 		active(init.signal);
 		if (error instanceof ConcrntProtocolError) throw error;
 		// 外からの中止は上の active が 'aborted' にした。ここへ来たのは、こちらの時間切れか、答えが来る前の fetch の失敗。
-		throw new ConcrntProtocolError('network', undefined, undefined, undefined, timedOut ? 'timeout' : 'unreachable');
+		throw new ConcrntProtocolError('network', undefined, undefined, undefined, timedOut ? 'timeout' : responded ? undefined : 'unreachable');
 	} finally {
 		globalThis.clearTimeout(timer);
 		signal?.removeEventListener('abort', abort);

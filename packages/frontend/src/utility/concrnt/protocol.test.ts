@@ -161,6 +161,21 @@ describe('接続情報の検証', () => {
 			await expect(result).rejects.not.toMatchObject({ cause: 'unreachable' });
 		});
 
+		test('答えが来たあとに本文の読み取りが落ちても、unreachable にしない', async () => {
+			const body = new ReadableStream({ pull() { throw new TypeError('network error'); } });
+			vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: 200 })));
+			const result = probeConcrntDomain(domain);
+			await expect(result).rejects.toMatchObject({ code: 'network' });
+			await expect(result).rejects.not.toMatchObject({ cause: 'unreachable' });
+		});
+
+		test('200 で JSON でない本文でも、unreachable にしない', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status: 200 })));
+			const result = probeConcrntDomain(domain);
+			await expect(result).rejects.toMatchObject({ code: 'network' });
+			await expect(result).rejects.not.toMatchObject({ cause: 'unreachable' });
+		});
+
 		test('サーバーの 5xx は status のまま（cause を付けない）', async () => {
 			vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 503 })));
 			await expect(probeConcrntDomain(domain)).rejects.toMatchObject({ code: 'network', status: 503, cause: undefined });
