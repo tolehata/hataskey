@@ -237,6 +237,9 @@ describe('2 段目の札の数', () => {
 		expect(queue.concrntQueueBadgeCount.value).toBe(1);
 		fixtures.state.operations = [...fixtures.state.operations, operation('r1', 'reaction', 'unknown'), operation('l1', 'list', 'partial'), operation('ok', 'post', 'complete')];
 		expect(queue.concrntQueueBadgeCount.value).toBe(3);
+		// 取り消した同時投稿に属する、確かめられていない投稿は、それ自体を数える。
+		fixtures.state.operations = fixtures.state.operations.map(item => item.type === 'crosspost' ? { ...item, status: 'cancelled' as const } : item);
+		expect(queue.concrntQueueBadgeCount.value).toBe(3);
 	});
 });
 

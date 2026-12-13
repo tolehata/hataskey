@@ -141,12 +141,12 @@ async function confirmDelete(): Promise<boolean> {
 
 async function runCrosspost(operation: ConcrntOperation, action: CrosspostAction): Promise<void> {
 	if (busy.value) return;
-	if (action === 'delete-unrecorded' && !await confirmDelete()) return;
-	if (busy.value) return;
+	// 確かめの間も busy にして、二度押しで確かめの窓が重ならないようにする。
 	busy.value = true;
 	error.value = '';
 	notice.value = '';
 	try {
+		if (action === 'delete-unrecorded' && !await confirmDelete()) return;
 		if (action === 'cancel') {
 			if (!operation.crosspost || !await cancelConcrntCrosspost(operation.crosspost.noteId)) error.value = historyCopy.actionFailed;
 		} else if (action === 'delete-unrecorded') {
@@ -190,12 +190,11 @@ async function loadCopies(): Promise<void> {
 
 async function runCopy(item: ConcrntQueueCopy, action: CopyAction): Promise<void> {
 	if (busy.value) return;
-	if (action === 'delete' && !await confirmDelete()) return;
-	if (busy.value) return;
 	busy.value = true;
 	error.value = '';
 	notice.value = '';
 	try {
+		if (action === 'delete' && !await confirmDelete()) return;
 		await misskeyApi(action === 'delete' ? 'hata/concrnt/copies/request-delete' : 'hata/concrnt/copies/keep', { noteId: item.noteId });
 		forgetConcrntCopy(item.noteId);
 		// 削除はつないでいれば、待ちの仕組みがすぐ始める。札の数もそこで読み直す。

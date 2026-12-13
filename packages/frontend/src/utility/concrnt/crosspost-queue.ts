@@ -67,7 +67,9 @@ export const concrntQueueSummary = computed(() => {
 export const concrntQueueBadgeCount = computed(() => {
 	const { waiting, failed, deleting, noteDeleted } = concrntQueueSummary.value;
 	// 同時投稿に属する投稿の記録（送ってみたもの）は同時投稿の行で数えているので、重ねて数えない。それ以外の確かめられていない操作（投稿・リアクション・リストなど）は従来どおり数える。
-	const owned = new Set(concrntState.operations.flatMap(operation => operation.type === 'crosspost' ? [...(operation.crosspost?.operationIds ?? []), ...(operation.crosspost?.operationId ? [operation.crosspost.operationId] : [])] : []));
+	// 数えられている同時投稿（待ち・送れなかった・結果不明・一部完了）に属するものだけ。取り消したものに属する未確認の投稿は、それ自体を数える。
+	const counted = new Set(['waiting', 'failed', 'unknown', 'partial']);
+	const owned = new Set(concrntState.operations.flatMap(operation => operation.type === 'crosspost' && counted.has(operation.status) ? [...(operation.crosspost?.operationIds ?? []), ...(operation.crosspost?.operationId ? [operation.crosspost.operationId] : [])] : []));
 	const others = concrntState.operations.filter(operation => operation.type !== 'crosspost' && (operation.status === 'unknown' || operation.status === 'partial') && !owned.has(operation.id)).length;
 	return waiting + failed + deleting + noteDeleted + others;
 });

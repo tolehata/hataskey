@@ -206,14 +206,32 @@ describe('コンカレントの投稿の削除の確認', () => {
 
 	test('確認で進めると削除する。続けて 2 回押しても 1 回だけ', async () => {
 		const root = await mount([crosspost('p', 'partial', { copyNotRecorded: true, messageUri: 'cckv://m' })], [copyRow('d1', 'sent')]);
+		// 確かめの窓が開いている間（まだ答えていない）に、もう一度押す。
+		let answer!: (value: { canceled: boolean }) => void;
+		mocks.confirm.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
 		const button = root.querySelector('[data-copy-id="d1"] [data-copy-action="delete"]') as HTMLElement;
 		button.click();
+		await flush();
 		button.click();
+		await flush();
+		expect(mocks.confirm).toHaveBeenCalledTimes(1);
+		answer({ canceled: false });
 		await flush();
 		expect(mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'hata/concrnt/copies/request-delete')).toHaveLength(1);
 		act(root, '[data-operation-id="p"] [data-history-action="delete-unrecorded"]');
 		await flush();
 		expect(mocks.deleteUnrecorded).toHaveBeenCalledWith('p');
+	});
+
+	test('確かめの間は、ほかの削除も始めない', async () => {
+		const root = await mount([crosspost('p', 'partial', { copyNotRecorded: true, messageUri: 'cckv://m' })], [copyRow('d1', 'sent')]);
+		mocks.confirm.mockImplementation(() => new Promise(() => {}));
+		act(root, '[data-copy-id="d1"] [data-copy-action="delete"]');
+		await flush();
+		act(root, '[data-operation-id="p"] [data-history-action="delete-unrecorded"]');
+		await flush();
+		expect(mocks.confirm).toHaveBeenCalledTimes(1);
+		expect(mocks.deleteUnrecorded).not.toHaveBeenCalled();
 	});
 
 	test('保持は確認なしで進む', async () => {
