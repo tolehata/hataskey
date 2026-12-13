@@ -4,8 +4,8 @@
  */
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { CDID, ComputeCCID, ComputeCKID, GenerateIdentity, LoadKey, NotFoundError, Sign } from '@concrnt/client';
-import { ConcrntListGoneError, ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
+import { CDID, ComputeCCID, ComputeCKID, GenerateIdentity, LoadKey, NotFoundError, ServerOfflineError, Sign } from '@concrnt/client';
+import { ConcrntListGoneError, ConcrntService, isConcrntOffline, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
 import type { ConcrntOperation, ConcrntPinnedList } from './types.js';
@@ -2558,5 +2558,95 @@ describe('TL の参照の項目を同じサーバーの転送で読む（W2・�
 		const { service } = setupRedirects([{ item: item('a'), final: resolveUrl(post('a')), post: post('a') }]);
 		expect((await service.getMessage(post('a'))).uri).toBe(post('a'));
 		expect((await service.getMessage(item('a'))).uri).toBe(post('a'));
+	});
+});
+
+describe('同時投稿と写しの削除（計画 B Task 5）', () => {
+	test('format: mfm は MFM の型で、本文だけを value に入れる（emojis・flag が無い）', async () => {
+		const { api, service } = setup();
+		const result = await service.publish({ profile: 'main', body: '$[tada a]', format: 'mfm', visibility: 'public', postHome: true });
+		expect(result.status).toBe('complete');
+		const document = api.commit.mock.calls[0]![0];
+		expect(document.schema).toBe(schemas.mfm);
+		expect(document.value).toEqual({ body: '$[tada a]' });
+	});
+
+	test('画像付きは、いまどおり media の型', async () => {
+		const { api, service } = setup();
+		await service.publish({ profile: 'main', body: 'x', media: [{ url: 'https://cdn.example/a.png', type: 'image/png' }], visibility: 'public', postHome: true });
+		expect(api.commit.mock.calls[0]![0].schema).toBe(schemas.media);
+	});
+
+	test('既定は markdown のまま', async () => {
+		const { api, service } = setup();
+		await service.publish({ profile: 'main', body: 'x', visibility: 'public', postHome: true });
+		expect(api.commit.mock.calls[0]![0].schema).toBe(schemas.markdown);
+	});
+
+	test('key と createdAt を渡すと、文書の key・createdAt がその値になる', async () => {
+		const { api, service } = setup();
+		const key = `${concrntProfileUri(self, 'main')}/posts/fixedkey`;
+		await service.publish({ profile: 'main', body: 'x', visibility: 'public', postHome: true, key, createdAt: '2026-01-02T03:04:05.000Z' });
+		const document = api.commit.mock.calls[0]![0];
+		expect(document.key).toBe(key);
+		expect(new Date(document.createdAt as unknown as string).toISOString()).toBe('2026-01-02T03:04:05.000Z');
+	});
+
+	test('newPostKey は publish と同じ形の鍵', () => {
+		const { service } = setup();
+		const key = service.newPostKey('work');
+		expect(key.startsWith(`${concrntProfileUri(self, 'work')}/posts/`)).toBe(true);
+		expect(service.newPostKey('work')).not.toBe(key);
+	});
+
+	test('deleteMessage の 1 段目は持ち主のサーバーへ送る delete で、* を含まない', async () => {
+		const { api, service } = setup();
+		const messageUri = `${concrntProfileUri(self, 'work')}/posts/abc`;
+		const result = await service.deleteMessage({ messageUri, mediaUris: [] });
+		expect(result.status).toBe('complete');
+		expect(result.operation.type).toBe('delete-post');
+		expect(result.operation.profile).toBe('work');
+		expect(api.commit).toHaveBeenCalledTimes(1);
+		expect(api.commit.mock.calls[0]![0]).toMatchObject({ kind: 'delete', schema: schemas.delete, author: self, value: messageUri });
+		expect(api.commit.mock.calls[0]![1]).toBe(home);
+		expect(messageUri).not.toContain('*');
+	});
+
+	test('deleteMessage は * を含む・自分のでない URI を断る', async () => {
+		const { api, service } = setup();
+		await expect(service.deleteMessage({ messageUri: `${concrntProfileUri(self, 'main')}/posts/*`, mediaUris: [] })).rejects.toThrow();
+		await expect(service.deleteMessage({ messageUri: `${concrntProfileUri(other, 'main')}/posts/a`, mediaUris: [] })).rejects.toThrow();
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('結果不明の delete-post は、記録が消えていれば確かめられたことになる。まだ在れば送り直せる', async () => {
+		const { api, service } = setup();
+		const messageUri = `${concrntProfileUri(self, 'main')}/posts/abc`;
+		api.commit.mockRejectedValueOnce(new Error('timeout'));
+		const unknown = await service.deleteMessage({ messageUri, mediaUris: [] });
+		expect(unknown.status).toBe('unknown');
+		api.getResource.mockRejectedValueOnce(new NotFoundError());
+		const settled = await service.resolveOperation(unknown.operation);
+		expect(settled.status).toBe('complete');
+
+		api.commit.mockRejectedValueOnce(new Error('timeout'));
+		const again = await service.deleteMessage({ messageUri, mediaUris: [] });
+		api.getResource.mockResolvedValueOnce(signed(record(messageUri, schemas.markdown, { body: 'x' })));
+		const present = await service.resolveOperation(again.operation);
+		expect(present.operation.steps[0]!.state).toBe('prepared');
+		const retried = await service.retryOperation(present.operation);
+		expect(retried.status).toBe('complete');
+	});
+
+	test('isConcrntOffline', () => {
+		expect(isConcrntOffline(new ServerOfflineError('a.example'))).toBe(true);
+		expect(isConcrntOffline(new TypeError('Failed to fetch'))).toBe(true);
+		expect(isConcrntOffline({ status: 503 })).toBe(true);
+		expect(isConcrntOffline(new ConcrntProtocolError('network', 503))).toBe(true);
+		expect(isConcrntOffline({ status: 404 })).toBe(false);
+		expect(isConcrntOffline(new ConcrntProtocolError('network', 404))).toBe(false);
+		expect(isConcrntOffline(new ConcrntProtocolError('auth', 403))).toBe(false);
+		expect(isConcrntOffline(new Error('timeout'))).toBe(false);
+		expect(isConcrntOffline(null)).toBe(false);
 	});
 });

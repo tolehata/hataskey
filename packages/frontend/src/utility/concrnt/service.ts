@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { CDID, ValidateSignature } from '@concrnt/client';
+import { CDID, ServerOfflineError, ValidateSignature } from '@concrnt/client';
 import { normalizeConcrntServerInfo } from './server-info.js';
 import { ConcrntProtocolError, isConcrntNotFound as isNotFound } from './protocol.js';
 import type { ConcrntServerInfo } from './server-info.js';
@@ -268,6 +268,16 @@ const LIST_SCAN_PAGES = 50;
  */
 function refusedBeforeSending(error: unknown): boolean {
 	return error instanceof ConcrntProtocolError && (error.code === 'invalid-input' || error.code === 'auth');
+}
+
+/**
+ * コンカレのサーバーにつながらなかった失敗か（同時投稿・写しの削除を待たせて送り直す印）。
+ * ServerOfflineError（@concrnt/client 2.0.6 にある）・fetch の失敗（TypeError）・5xx。時間切れや結果不明は含めない（送ったか分からないので）。
+ */
+export function isConcrntOffline(error: unknown): boolean {
+	if (error instanceof ServerOfflineError || error instanceof TypeError) return true;
+	const status = (error as { status?: unknown } | null)?.status;
+	return typeof status === 'number' && status >= 500 && status < 600;
 }
 
 async function readWithRetry<T>(work: () => Promise<T>): Promise<T> {
@@ -1697,6 +1707,28 @@ export class ConcrntService {
 		return { status: operation.status, operation, messageUri: record ? stringOf(valueOf(JSON.parse(record.document)).key) : undefined, associationUri: association?.receipt?.ccfs, error: operation.error };
 	}
 
+	private postKey(profile: string, seed: string, body: string, createdAt: Date): string {
+		return `${concrntProfileUri(this.ccid, profile)}/posts/${CDID.newFromString(`${seed}:${body}`, createdAt).toString()}`;
+	}
+
+	/** 同時投稿を待たせる前に決めておく投稿の鍵（publish の key に渡す。鍵の作り方は publish と同じ）。 */
+	newPostKey(profile: string): string {
+		return this.postKey(profile, crypto.randomUUID(), '', new Date());
+	}
+
+	/**
+	 * 自分の投稿（cckv の鍵）を消す。持ち主のサーバーへ delete を 1 つ送る。
+	 * 上げた画像を消す呼び方はこのコードに無い（storage に presign だけ）ので、mediaUris は受けるが消さない。
+	 */
+	async deleteMessage(input: { messageUri: string; mediaUris: string[]; domain?: string }): Promise<ConcrntPublishResult> {
+		this.check();
+		const uri = resourceUri(input.messageUri);
+		if (input.messageUri.includes('*') || uri.protocol !== 'cckv:' || uri.hostname !== this.ccid) throw new Error('Not an own post');
+		const operation = this.operation('delete-post', profileOf(this.ccid, { key: input.messageUri } as WireDocument));
+		operation.steps.push(this.step('delete', { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: input.messageUri, createdAt: new Date(operation.createdAt) }, input.domain ?? this.domain));
+		return this.execute(operation, true);
+	}
+
 	async publish(input: ConcrntPostInput): Promise<ConcrntPublishResult> {
 		this.check();
 		if (input.replyTo && input.quoteOf) throw new Error(serviceCopy.replyAndQuote);
@@ -1718,10 +1750,12 @@ export class ConcrntService {
 		}
 		if (input.quoteOf && target) body += `\n\n${concrntWebUrl(target.key)}`;
 		if (!body.trim() && !medias.length) throw new Error(serviceCopy.emptyPost);
-		const createdAt = new Date(operation.createdAt);
-		const key = `${concrntProfileUri(this.ccid, input.profile)}/posts/${CDID.newFromString(`${operation.id}:${body}`, createdAt).toString()}`;
-		const schema = input.replyTo ? CONCRNT_SCHEMAS.reply : medias.length && !target ? CONCRNT_SCHEMAS.media : CONCRNT_SCHEMAS.markdown;
-		const value: Value = { body, ...(input.emojis ? { emojis: input.emojis } : {}) };
+		// 旗鯖fork: 待ってから送る同時投稿は、最初に決めた鍵と時刻をそのまま使う。
+		const createdAt = input.createdAt ? new Date(input.createdAt) : new Date(operation.createdAt);
+		const key = input.key ?? this.postKey(input.profile, operation.id, body, createdAt);
+		const mfm = input.format === 'mfm' && !target && !medias.length;
+		const schema = input.replyTo ? CONCRNT_SCHEMAS.reply : medias.length && !target ? CONCRNT_SCHEMAS.media : mfm ? CONCRNT_SCHEMAS.mfm : CONCRNT_SCHEMAS.markdown;
+		const value: Value = mfm ? { body } : { body, ...(input.emojis ? { emojis: input.emojis } : {}) };
 		if (input.replyTo && target) Object.assign(value, { targetURI: target.key, replyToMessageAuthor: target.document.author });
 		if (medias.length && !target) value.medias = medias.map(media => ({ mediaURL: media.url, mediaType: media.type, ...(media.alt ? { altText: media.alt } : {}), ...(media.flag ? { flag: media.flag } : {}), ...(media.blurhash ? { blurhash: media.blurhash } : {}) }));
 		operation.steps.push(this.step('record', { kind: 'record', key, schema, value, author: this.ccid, distributes, createdAt }));
@@ -1839,6 +1873,19 @@ export class ConcrntService {
 					const key = document.value;
 					const gone = !(await this.getListEntries(key.slice(0, key.lastIndexOf('/')))).some(entry => entry.key === key);
 					settleDelete(step, gone ? 'gone' : 'present');
+					continue;
+				}
+				if (operation.type === 'delete-post' && document.kind === 'delete' && typeof document.value === 'string') {
+					// 投稿を消す文書にも受け取りを探す鍵が無い。投稿が読めなくなっていれば（404）、望んだ形になっている。
+					let state: 'gone' | 'present' | 'unknown';
+					try {
+						await this.api.getResource<SignedDocument>(document.value, step.domain, { cache: 'no-cache' });
+						state = 'present';
+					} catch (error) {
+						state = isNotFound(error) ? 'gone' : 'unknown';
+					}
+					this.check();
+					settleDelete(step, state);
 					continue;
 				}
 				if (operation.type === 'list' && document.kind === 'delete' && typeof document.value === 'string') {

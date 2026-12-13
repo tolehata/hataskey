@@ -167,6 +167,18 @@ export interface ConcrntPostInput {
 	quoteOf?: string;
 	/** public requires fresh anonymous reads; inherit does not promise a public audience. */
 	visibility: 'public' | 'inherit';
+	/** 本文の型。既定は markdown。mfm は m/mfm.json（画像・返信・引用のときは使わない）。 */
+	format?: 'markdown' | 'mfm';
+	/** 待ってから送る同時投稿が、最初に決めた時刻と鍵を使う。 */
+	createdAt?: string;
+	key?: string;
+}
+
+/** 同時投稿の送り先（どのプロフィールの、ホームと、ほかの宛先）。 */
+export interface ConcrntCrosspostTarget {
+	profile: string;
+	postHome: boolean;
+	destinations: string[];
 }
 
 export interface ConcrntWriteStep {
@@ -190,12 +202,30 @@ export interface ConcrntOperation {
 	profile: string;
 	createdAt: string;
 	/** list はリストの文書を作る・直す（record）・消す（delete。value は `<リストの URI>*` の範囲）。 */
-	type: 'post' | 'reply' | 'quote' | 'reaction' | 'delete-reaction' | 'pinned-lists' | 'emoji-packs' | 'list-item' | 'list';
-	status: 'prepared' | 'complete' | 'partial' | 'unknown' | 'cancelled' | 'failed';
+	type: 'post' | 'reply' | 'quote' | 'reaction' | 'delete-reaction' | 'pinned-lists' | 'emoji-packs' | 'list-item' | 'list' | 'crosspost' | 'delete-post';
+	/** waiting は同時投稿がコンカレのサーバーにつながるのを待っている間。 */
+	status: 'prepared' | 'complete' | 'partial' | 'unknown' | 'cancelled' | 'failed' | 'waiting';
 	steps: ConcrntWriteStep[];
 	/** Absent on records from before world-app destinations: those were strict public posts. */
 	visibility?: 'public' | 'inherit';
 	error?: string;
+	/** type が crosspost のとき。待ちと送り直しの状態。 */
+	crosspost?: {
+		noteId: string;
+		noteUpdatedAt: string | null;
+		schema: 'mfm' | 'media';
+		body: string;
+		fileIds: string[];
+		target: ConcrntCrosspostTarget;
+		key: string;
+		createdAt: string;
+		attempts: number;
+		nextAttemptAt: string;
+		firstFailedAt?: string;
+		cancelReason?: 'noteGone' | 'noteChanged' | 'fileGone' | 'expired';
+	};
+	/** type が delete-post のとき。消す写しの対応。 */
+	copy?: { copyId: string; messageUri: string; mediaUris: string[] };
 }
 
 /** 公式アプリと共用のピン留め。知らない欄は読み書きで落とさない。 */
