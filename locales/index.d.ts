@@ -63181,6 +63181,10 @@ export interface Locale extends ILocale {
                  */
                 "emojiPackFormat": string;
                 /**
+                 * 同時投稿した投稿ではないため、削除できません。
+                 */
+                "notOwnPost": string;
+                /**
                  * 絵文字パック
                  */
                 "emojiPack": string;
@@ -64160,6 +64164,10 @@ export interface Locale extends ILocale {
                  * コンカレントには投稿しましたが、Hataskeyのノートとの関連付けを保存できませんでした。
                  */
                 "copyNotRecorded": string;
+                /**
+                 * 同時投稿した投稿ではないため削除できません
+                 */
+                "notOwnPost": string;
             };
             "_composer": {
                 /**

@@ -5,7 +5,8 @@
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { CDID, ComputeCCID, ComputeCKID, GenerateIdentity, LoadKey, NotFoundError, ServerOfflineError, Sign } from '@concrnt/client';
-import { ConcrntListGoneError, ConcrntService, isConcrntOffline, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
+import { ConcrntListGoneError, ConcrntService, isConcrntOffline, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, newConcrntPostKey, normalizeConcrntMessage } from './service.js';
+import { concrntOwnPostProfile } from './post-key.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
 import type { ConcrntOperation, ConcrntPinnedList } from './types.js';
@@ -2612,11 +2613,28 @@ describe('同時投稿と写しの削除（計画 B Task 5）', () => {
 		expect(messageUri).not.toContain('*');
 	});
 
-	test('deleteMessage は * を含む・自分のでない URI を断る', async () => {
+	test('deleteMessage は * を含む・自分のでない・投稿の鍵でない URI を、署名する前に断る', async () => {
 		const { api, service } = setup();
-		await expect(service.deleteMessage({ messageUri: `${concrntProfileUri(self, 'main')}/posts/*`, mediaUris: [] })).rejects.toThrow();
-		await expect(service.deleteMessage({ messageUri: `${concrntProfileUri(other, 'main')}/posts/a`, mediaUris: [] })).rejects.toThrow();
+		for (const messageUri of [
+			`${concrntProfileUri(self, 'main')}/posts/*`,
+			`${concrntProfileUri(other, 'main')}/posts/a`,
+			concrntProfileUri(self, 'main'),
+			`${concrntProfileUri(self, 'main')}/lists/a`,
+			`${concrntProfileUri(self, 'main')}/posts/a/b`,
+			`${concrntProfileUri(self, 'main')}/posts/`,
+			`cckv://${self}/concrnt.world/emojipacks/a`,
+			`ccfs://${self}/posts/a`,
+		]) await expect(service.deleteMessage({ messageUri, mediaUris: [] }), messageUri).rejects.toThrow('同時投稿した投稿ではない');
 		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('concrntOwnPostProfile は、その ccid の投稿の鍵のときだけプロフィール名を返す', () => {
+		expect(concrntOwnPostProfile(self, `${concrntProfileUri(self, 'work')}/posts/abc123`)).toBe('work');
+		expect(concrntOwnPostProfile(self, newConcrntPostKey(self, 'main'))).toBe('main');
+		expect(concrntOwnPostProfile(other, `${concrntProfileUri(self, 'main')}/posts/abc`)).toBeNull();
+		expect(concrntOwnPostProfile(self, `${concrntProfileUri(self, 'main')}/posts/ABC`)).toBeNull();
+		expect(concrntOwnPostProfile(self, `cckv://${self}/concrnt.world/profiles/../posts/abc`)).toBeNull();
+		expect(concrntOwnPostProfile('', 'cckv:///concrnt.world/profiles/main/posts/abc')).toBeNull();
 	});
 
 	test('結果不明の delete-post は、記録が消えていれば確かめられたことになる。まだ在れば送り直せる', async () => {

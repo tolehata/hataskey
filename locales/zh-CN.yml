@@ -15757,6 +15757,7 @@ _hata:
       emojiPackUnreadable: "无法读取表情符号包。"
       emojiPackTooLarge: "表情符号包过大。"
       emojiPackFormat: "无法读取表情符号包的格式。"
+      notOwnPost: "这不是同时发布的帖子，因此无法删除。"
       emojiPack: "表情符号包"
       homeOf: "{p} 的首页"
       timeline: "时间线"
@@ -16007,6 +16008,7 @@ _hata:
       failed: "无法同步发布到 Concrnt"
       otherAccount: "其他账户的帖子"
       copyNotRecorded: "已发布到 Concrnt，但无法保存与 Hataskey 帖子的关联。"
+      notOwnPost: "不是同时发布的帖子，无法删除"
     _composer:
       checking: "确认中"
       saving: "正在保存所选的发帖目标。"

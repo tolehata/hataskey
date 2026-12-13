@@ -16343,6 +16343,7 @@ _hata:
       emojiPackUnreadable: "絵文字パックを読み取れません。"
       emojiPackTooLarge: "絵文字パックが大きすぎます。"
       emojiPackFormat: "絵文字パックの形式を読み取れません。"
+      notOwnPost: "同時投稿した投稿ではないため、削除できません。"
       emojiPack: "絵文字パック"
       homeOf: "{p}のホーム"
       timeline: "タイムライン"
@@ -16593,6 +16594,7 @@ _hata:
       failed: "コンカレントへの同時投稿に失敗しました"
       otherAccount: "別のアカウントの投稿"
       copyNotRecorded: "コンカレントには投稿しましたが、Hataskeyのノートとの関連付けを保存できませんでした。"
+      notOwnPost: "同時投稿した投稿ではないため削除できません"
     _composer:
       checking: "確認中"
       saving: "選択した投稿先を保存しています。"

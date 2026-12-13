@@ -16192,6 +16192,7 @@ _hata:
       emojiPackUnreadable: "Can't read the emoji pack."
       emojiPackTooLarge: "The emoji pack is too large."
       emojiPackFormat: "Can't read the emoji pack format."
+      notOwnPost: "This isn't a post you crossposted, so it can't be deleted."
       emojiPack: "Emoji pack"
       homeOf: "{p}'s home"
       timeline: "Timeline"
@@ -16442,6 +16443,7 @@ _hata:
       failed: "Couldn't cross-post to Concrnt"
       otherAccount: "Post from another account"
       copyNotRecorded: "Posted to Concrnt, but couldn't save the link to the Hataskey note."
+      notOwnPost: "Not a crossposted post, so it can't be deleted"
     _composer:
       checking: "Checking"
       saving: "Saving the selected destinations."

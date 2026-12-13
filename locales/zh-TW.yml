@@ -15644,6 +15644,7 @@ _hata:
       emojiPackUnreadable: "無法讀取表情符號包。"
       emojiPackTooLarge: "表情符號包過大。"
       emojiPackFormat: "無法讀取表情符號包的格式。"
+      notOwnPost: "這不是同時發佈的貼文，因此無法刪除。"
       emojiPack: "表情符號包"
       homeOf: "{p} 的首頁"
       timeline: "時間軸"
@@ -15894,6 +15895,7 @@ _hata:
       failed: "無法同步發佈到 Concrnt"
       otherAccount: "其他帳戶的貼文"
       copyNotRecorded: "已發佈到 Concrnt，但無法儲存與 Hataskey 貼文的關聯。"
+      notOwnPost: "不是同時發佈的貼文，無法刪除"
     _composer:
       checking: "確認中"
       saving: "正在儲存所選的發文目標。"

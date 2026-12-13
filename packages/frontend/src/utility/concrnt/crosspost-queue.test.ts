@@ -152,7 +152,7 @@ let locks: { held: boolean; request: ReturnType<typeof vi.fn> } | undefined;
 
 function row(patch: Record<string, unknown> = {}) {
 	return {
-		id: 'copy1', noteId: 'note0', ccid, domain, profile: 'main', messageUri: `cckv://${ccid}/concrnt.world/main/posts/old`, mediaUris: [] as string[],
+		id: 'copy1', noteId: 'note0', ccid, domain, profile: 'main', messageUri: `cckv://${ccid}/concrnt.world/profiles/main/posts/old`, mediaUris: [] as string[],
 		state: 'delete-requested', noteDeleted: true, createdAt: noteCreatedAt, updatedAt: noteCreatedAt, ...patch,
 	};
 }
@@ -198,8 +198,15 @@ beforeEach(() => {
 				return { id: 'copy-new', ...data, state: 'sent', noteDeleted: false, createdAt: noteCreatedAt, updatedAt: noteCreatedAt };
 			case 'hata/concrnt/copies/show':
 				return null;
-			case 'hata/concrnt/copies/pending':
-				return structuredClone(pending);
+			case 'hata/concrnt/copies/pending': {
+				// 本物と同じく、種類ごとに id の順で limit 件まで、削除待ち・ノートが消えた・保持の順に返す。
+				const include = (data.include as string[] | undefined) ?? [];
+				const kind = (item: Record<string, unknown>) => item.state === 'delete-requested' ? 'delete-requested' : item.state === 'kept' ? 'kept' : item.noteDeleted ? 'note-deleted' : null;
+				const sorted = [...pending].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+				return structuredClone((['delete-requested', 'note-deleted', 'kept'] as const).filter(name => include.includes(name)).flatMap(name => sorted
+					.filter(item => kind(item) === name && (data.sinceId == null || String(item.id) > String(data.sinceId)))
+					.slice(0, (data.limit as number | undefined) ?? 30)));
+			}
 			case 'hata/concrnt/copies/delete':
 				pending = pending.filter(item => item.id !== data.copyId);
 				return undefined;
@@ -763,6 +770,38 @@ describe('写しの削除の待ち', () => {
 		expect(queue.concrntCopyNote(other)).toBe(copy.otherAccount);
 		expect(copy.otherAccount).toBe('別のアカウントの投稿');
 		expect(queue.concrntCopyNote(queue.concrntQueueState.copies.find(item => item.id === 'copy2')!)).toBeNull();
+	});
+
+	test.each([
+		['プロフィール', `cckv://${ccid}/concrnt.world/profiles/main`],
+		['リスト', `cckv://${ccid}/concrnt.world/profiles/main/lists/abc`],
+		['絵文字パック', `cckv://${ccid}/concrnt.world/emojipacks/abc`],
+		['投稿の下の別の記録', `cckv://${ccid}/concrnt.world/profiles/main/posts/abc/likes`],
+		['すべての投稿', `cckv://${ccid}/concrnt.world/profiles/main/posts/*`],
+		['ほかの人の投稿', `cckv://${otherCcid}/concrnt.world/profiles/main/posts/abc`],
+	])('サーバーの行が%sの鍵を指していたら（偽の行）、署名せずに飛ばし、理由を出す', async (_label, messageUri) => {
+		const queue = await import('./crosspost-queue.js');
+		// ccid は今のつなぎと同じに偽っている。
+		pending = [row({ messageUri })];
+		const { api } = await realClient();
+		await queue.kickConcrntQueue();
+		await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+		expect(api.commit).not.toHaveBeenCalled();
+		expect(fixtures.state.operations.filter(operation => operation.type === 'delete-post')).toEqual([]);
+		expect(calls('hata/concrnt/copies/delete')).toHaveLength(0);
+		expect(queue.concrntCopyNote(queue.concrntQueueState.copies[0])).toBe(copy.notOwnPost);
+		// 飛ばした行のために起き直し続けない。
+		expect(calls('hata/concrnt/copies/pending').length).toBeLessThanOrEqual(2);
+	});
+
+	test('本物の削除の道でも、同時投稿の投稿の鍵だけを署名して消す', async () => {
+		const queue = await import('./crosspost-queue.js');
+		pending = [row()];
+		const { api } = await realClient();
+		await queue.kickConcrntQueue();
+		expect(api.commit).toHaveBeenCalledOnce();
+		expect(api.commit.mock.calls[0][0]).toMatchObject({ kind: 'delete', value: row().messageUri, author: ccid });
+		expect(calls('hata/concrnt/copies/delete')).toEqual([{ copyId: 'copy1' }]);
 	});
 });
 

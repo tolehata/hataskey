@@ -10,6 +10,7 @@
 import { computed, reactive } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import { forgetConcrntCopy } from './copy-cache.js';
+import { concrntOwnPostProfile } from './post-key.js';
 import { concrntState, initializeConcrnt, recheckConcrnt, runConcrntAction, withConcrntQueueStore } from './runtime.js';
 import type { ConcrntCrosspostPlan } from './crosspost.js';
 import type { ConcrntService } from './service.js';
@@ -74,9 +75,23 @@ export const concrntQueueBadgeCount = computed(() => {
 	return waiting + failed + deleting + noteDeleted + others;
 });
 
-/** 記録に添える一言。いまのつなぎと違うアカウントの写しは署名できないので送らない（「別のアカウントの投稿」）。 */
-export function concrntCopyNote(copy: Pick<ConcrntQueueCopy, 'ccid'>): string | null {
-	return concrntState.connection && copy.ccid !== concrntState.connection.ccid ? queueCopy.otherAccount : null;
+/**
+ * 自動で消してよい写しか。いまつないでいるアカウントの、同時投稿の投稿の鍵だけ（Hataskey のサーバーの行が偽でも、
+ * プロフィール・リスト・ほかの人の記録などを、利用者の鍵で署名して消さない）。
+ */
+function ownCopy(copy: Pick<ConcrntQueueCopy, 'ccid' | 'messageUri'>): boolean {
+	const ccid = concrntState.connection?.ccid;
+	return !!ccid && copy.ccid === ccid && concrntOwnPostProfile(ccid, copy.messageUri) != null;
+}
+
+/**
+ * 記録に添える一言。いまのつなぎと違うアカウントの写しは署名できないので送らない（「別のアカウントの投稿」）。
+ * 同時投稿の投稿の鍵でない写しは削除しない（「同時投稿した投稿ではないため削除できません」）。
+ */
+export function concrntCopyNote(copy: Pick<ConcrntQueueCopy, 'ccid' | 'messageUri'>): string | null {
+	if (!concrntState.connection) return null;
+	if (copy.ccid !== concrntState.connection.ccid) return queueCopy.otherAccount;
+	return ownCopy(copy) ? null : queueCopy.notOwnPost;
 }
 
 /**
@@ -465,6 +480,9 @@ function deleteTarget(operation: ConcrntOperation): string | undefined {
 
 /** 投稿を 1 つ消す（消えていれば済み）。何度送っても同じ結果になるので、残っていれば送り直す。前の削除の記録があれば使う。 */
 async function deletePost(messageUri: string, mediaUris: string[], domain: string): Promise<boolean> {
+	// 消すのは、つないでいるアカウントの投稿の鍵だけ（呼ぶ側でも確かめる。ここでは署名の前の最後の確かめ）。
+	const ccid = concrntState.connection?.ccid;
+	if (!ccid || concrntOwnPostProfile(ccid, messageUri) == null) return false;
 	const existing = concrntState.operations.find(operation => operation.type === 'delete-post' && deleteTarget(operation) === messageUri && operation.status !== 'cancelled');
 	let result: ConcrntPublishResult;
 	try {
@@ -536,7 +554,7 @@ function schedule(minimum = 0): void {
 	const now = Date.now();
 	const ccid = concrntState.connection.ccid;
 	const times = concrntState.operations.map(operation => dueAt(operation, now)).filter((time): time is number => time !== undefined);
-	const deleting = concrntQueueState.owner === concrntState.currentOwner && concrntQueueState.copies.some(item => item.state === 'delete-requested' && item.ccid === ccid);
+	const deleting = concrntQueueState.owner === concrntState.currentOwner && concrntQueueState.copies.some(item => item.state === 'delete-requested' && item.ccid === ccid && ownCopy(item));
 	if (deleting) times.push(Math.max(deleteNotBefore, now));
 	if (!times.length) return;
 	const floor = Math.max(minimum, MIN_WAKE_MS, kickFailures ? nextConcrntRetryDelay(kickFailures - 1) : 0);
@@ -574,8 +592,8 @@ async function sweep(force: boolean, stillSender: () => Promise<boolean>): Promi
 		if (outcome === 'sent') counts.sent++;
 		if (outcome === 'failed' && operation.status === 'waiting') counts.failed++;
 	}
-	// 写しの削除は諦めない。いまのつなぎと違うアカウントの写しは署名できないので送らない。
-	const deleting = copies.filter(item => item.state === 'delete-requested' && item.ccid === concrntState.connection?.ccid);
+	// 写しの削除は諦めない。いまのつなぎと違うアカウントの写しは署名できないので送らない。同時投稿の投稿の鍵でない写しは、署名せずに飛ばす（送信履歴に理由を出す）。
+	const deleting = copies.filter(item => item.state === 'delete-requested' && ownCopy(item));
 	if (!deleting.length) {
 		deleteAttempts = 0;
 		deleteNotBefore = 0;
@@ -741,6 +759,11 @@ export async function deleteUnrecordedConcrntCopy(operationId: string): Promise<
 		const crosspost = operation?.crosspost;
 		if (!operation || operation.status !== 'partial' || !crosspost?.copyNotRecorded || !crosspost.messageUri) return false;
 		if (concrntState.status !== 'connected' || concrntState.connection?.ccid !== operation.ccid) return false;
+		// 同時投稿の投稿の鍵でなければ署名せず、送信できなかった記録にする（理由を出す）。
+		if (concrntOwnPostProfile(operation.ccid, crosspost.messageUri) == null) {
+			await change(operationId, previous => previous.status === 'partial' ? patch(previous, 'failed', { copyNotRecorded: undefined }, queueCopy.notOwnPost) : undefined);
+			return false;
+		}
 		if (!await deletePost(crosspost.messageUri, crosspost.mediaUris ?? [], operation.domain)) return false;
 		await change(operationId, previous => previous.status === 'partial' ? patch(previous, 'cancelled', { copyNotRecorded: undefined, copyDeleted: true }) : undefined);
 		return true;

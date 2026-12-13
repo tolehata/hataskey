@@ -4,6 +4,7 @@
  */
 
 import { CDID, ServerOfflineError, ValidateSignature } from '@concrnt/client';
+import { concrntOwnPostProfile } from './post-key.js';
 import { normalizeConcrntServerInfo } from './server-info.js';
 import { ConcrntProtocolError, isConcrntNotFound as isNotFound } from './protocol.js';
 import type { ConcrntServerInfo } from './server-info.js';
@@ -1732,9 +1733,10 @@ export class ConcrntService {
 	 */
 	async deleteMessage(input: { messageUri: string; mediaUris: string[]; domain?: string }): Promise<ConcrntPublishResult> {
 		this.check();
-		const uri = resourceUri(input.messageUri);
-		if (input.messageUri.includes('*') || uri.protocol !== 'cckv:' || uri.hostname !== this.ccid) throw new Error('Not an own post');
-		const operation = this.operation('delete-post', profileOf(this.ccid, { key: input.messageUri } as WireDocument));
+		// 旗鯖fork: 消すのは、つないでいるアカウントの投稿の鍵だけ（プロフィール・リスト・ほかの人の記録などは、署名する前に断る）。
+		const profile = concrntOwnPostProfile(this.ccid, input.messageUri);
+		if (profile == null) throw new Error(serviceCopy.notOwnPost);
+		const operation = this.operation('delete-post', profile);
 		operation.steps.push(this.step('delete', { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: input.messageUri, createdAt: new Date(operation.createdAt) }, input.domain ?? this.domain));
 		return this.execute(operation, true);
 	}
