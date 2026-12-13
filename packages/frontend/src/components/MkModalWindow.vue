@@ -5,7 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <MkModal ref="modal" v-slot="{ type }" :preferType="deviceKind === 'smartphone' ? 'drawer' : 'dialog'" @click="onBgClick" @closed="emit('closed')" @esc="emit('esc')">
-	<div ref="rootEl" :data-mobile-fullscreen="fullScreenOnMobile" :data-hatask-theme="panelTheme" :data-hatask-mode="panelMode" :class="[$style.root, panelClass, type === 'drawer' ? $style.asDrawer : null]" :style="{ width: type === 'drawer' ? '' : `${width}px`, height: type === 'drawer' ? '' : `min(${height}px, 100%)` }">
+	<!-- 旗鯖fork: fitContent なら高さを中身に合わせ、height は上限にする（引き出しの形では使わない） -->
+	<div ref="rootEl" :data-mobile-fullscreen="fullScreenOnMobile" :data-hatask-theme="panelTheme" :data-hatask-mode="panelMode" :class="[$style.root, panelClass, type === 'drawer' ? $style.asDrawer : null, fitContent && type !== 'drawer' ? $style.fit : null]" :style="{ width: type === 'drawer' ? '' : `${width}px`, height: type === 'drawer' || fitContent ? '' : `min(${height}px, 100%)`, maxHeight: type !== 'drawer' && fitContent ? `min(${height}px, 100%)` : '' }">
 		<div :class="$style.header">
 			<button v-if="withCloseButton" :class="$style.headerButton" class="_button" data-testid="modal-window-close" :aria-label="i18n.ts.close" @click="emit('close')"><i class="ti ti-x" aria-hidden="true"></i></button>
 			<span :class="$style.title">
@@ -42,6 +43,8 @@ const props = withDefaults(defineProps<{
 	panelMode?: string;
 	width?: number;
 	height?: number;
+	// 旗鯖fork: 窓の高さを中身に合わせる（height は上限）
+	fitContent?: boolean;
 }>(), {
 	withOkButton: false,
 	withCloseButton: true,
@@ -50,6 +53,7 @@ const props = withDefaults(defineProps<{
 	panelClass: '',
 	width: 400,
 	height: 500,
+	fitContent: false,
 });
 
 const emit = defineEmits<{
@@ -164,6 +168,14 @@ defineExpose({
 	overflow: auto;
 	background: var(--MI_THEME-bg);
 	container-type: size;
+}
+
+// 旗鯖fork: fitContent の窓。中身の枠は中身の高さで伸び縮みする（container-type: size のままだと中身の高さが 0 になる）
+.fit {
+	.body {
+		flex: 0 1 auto;
+		container-type: normal;
+	}
 }
 
 .footer {

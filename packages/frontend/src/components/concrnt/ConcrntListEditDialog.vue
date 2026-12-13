@@ -13,7 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <MkModalWindow
-	ref="windowEl" :width="exploring ? 760 : 560" :height="exploring ? 820 : 760" :withCloseButton="false"
+	ref="windowEl" :width="exploring ? 760 : 560" :height="exploring ? 820 : 760" :fitContent="mode === 'create' && !exploring" :withCloseButton="false"
 	@click="cancel()" @close="cancel()" @esc="onModalEsc" @closed="emit('closed')"
 >
 	<template #header><i :class="exploring ? 'ti ti-search' : mode === 'create' ? 'ti ti-plus' : 'ti ti-pencil'" aria-hidden="true"></i> {{ exploring ? copy.findAndAdd : mode === 'create' ? copy.createTitle : copy.editTitle }}</template>

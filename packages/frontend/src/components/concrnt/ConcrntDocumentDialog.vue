@@ -194,6 +194,9 @@ onMounted(async () => {
 }
 
 .note {
+	/* 「本人の鍵としてひも付け済み」をひとかたまりで折り返す（行より長いときだけ中で折り返す） */
+	display: inline-block;
+	max-width: 100%;
 	margin-left: 4px;
 	opacity: .75;
 }

@@ -44,11 +44,11 @@ vi.mock('@/preferences.js', () => ({ prefer: { s: { disableShowingAnimatedImages
 vi.mock('@/components/MkModalWindow.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({
-		props: ['width', 'height', 'withCloseButton'],
+		props: ['width', 'height', 'withCloseButton', 'fitContent'],
 		emits: ['closed', 'close', 'click', 'esc'],
 		setup(props, { emit, expose, slots }) {
 			expose({ close: () => emit('closed') });
-			return () => h('section', { 'data-modal': '', 'data-with-close': String(props.withCloseButton) }, [
+			return () => h('section', { 'data-modal': '', 'data-with-close': String(props.withCloseButton), 'data-fit': String(Boolean(props.fitContent)) }, [
 				h('header', slots.header?.()), slots.default?.(), h('footer', slots.footer?.()),
 				h('button', { 'data-modal-esc': '', onClick: () => emit('esc') }),
 			]);
@@ -153,6 +153,15 @@ describe('新しいリストの窓', () => {
 		expect($<HTMLButtonElement>('[data-concrnt-submit]')!.disabled).toBe(true);
 		await type('[data-concrnt-list-name]', '写真部');
 		expect($<HTMLButtonElement>('[data-concrnt-submit]')!.disabled).toBe(false);
+	});
+
+	// 旗鯖fork: 新しいリストの窓は中身が少ないので、窓の高さを中身に合わせる（下が大きく空いていた。V2）。直す窓は今の形のまま。
+	test('新しいリストの窓は高さを中身に合わせ、直す窓は今の高さのまま', async () => {
+		const create = await mountDialog({ mode: 'create' });
+		expect(create.$('[data-modal]')!.dataset.fit).toBe('true');
+		cleanups.splice(0).forEach(cleanup => cleanup());
+		const edit = await mountDialog({ mode: 'edit', uri: URI });
+		expect(edit.$('[data-modal]')!.dataset.fit).toBe('false');
 	});
 
 	test('作ると createList に名前と説明とピン留めを渡し、リストとピンを読み直して done で閉じる', async () => {
