@@ -2366,6 +2366,17 @@ declare namespace entities {
         HashtagsTrendResponse,
         HashtagsUsersRequest,
         HashtagsUsersResponse,
+        HataConcrntCopiesCreateRequest,
+        HataConcrntCopiesCreateResponse,
+        HataConcrntCopiesDeleteRequest,
+        HataConcrntCopiesKeepRequest,
+        HataConcrntCopiesKeepResponse,
+        HataConcrntCopiesPendingRequest,
+        HataConcrntCopiesPendingResponse,
+        HataConcrntCopiesRequestDeleteRequest,
+        HataConcrntCopiesRequestDeleteResponse,
+        HataConcrntCopiesShowRequest,
+        HataConcrntCopiesShowResponse,
         HataConsentGetRequest,
         HataConsentGetResponse,
         HataConsentUpdateRequest,
@@ -3342,6 +3353,39 @@ type HashtagsUsersRequest = operations['hashtags___users']['requestBody']['conte
 
 // @public (undocumented)
 type HashtagsUsersResponse = operations['hashtags___users']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesCreateRequest = operations['hata___concrnt___copies___create']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesCreateResponse = operations['hata___concrnt___copies___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesDeleteRequest = operations['hata___concrnt___copies___delete']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesKeepRequest = operations['hata___concrnt___copies___keep']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesKeepResponse = operations['hata___concrnt___copies___keep']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesPendingRequest = operations['hata___concrnt___copies___pending']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesPendingResponse = operations['hata___concrnt___copies___pending']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesRequestDeleteRequest = operations['hata___concrnt___copies___request-delete']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesRequestDeleteResponse = operations['hata___concrnt___copies___request-delete']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesShowRequest = operations['hata___concrnt___copies___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntCopiesShowResponse = operations['hata___concrnt___copies___show']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type HataConsentGetRequest = operations['hata___consent___get']['requestBody']['content']['application/json'];

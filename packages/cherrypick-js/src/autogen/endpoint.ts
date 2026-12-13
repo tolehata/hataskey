@@ -482,6 +482,17 @@ import type {
 	HashtagsTrendResponse,
 	HashtagsUsersRequest,
 	HashtagsUsersResponse,
+	HataConcrntCopiesCreateRequest,
+	HataConcrntCopiesCreateResponse,
+	HataConcrntCopiesDeleteRequest,
+	HataConcrntCopiesKeepRequest,
+	HataConcrntCopiesKeepResponse,
+	HataConcrntCopiesPendingRequest,
+	HataConcrntCopiesPendingResponse,
+	HataConcrntCopiesRequestDeleteRequest,
+	HataConcrntCopiesRequestDeleteResponse,
+	HataConcrntCopiesShowRequest,
+	HataConcrntCopiesShowResponse,
 	HataConsentGetRequest,
 	HataConsentGetResponse,
 	HataConsentUpdateRequest,
@@ -1399,6 +1410,12 @@ export type Endpoints = {
 	'hashtags/show': { req: HashtagsShowRequest; res: HashtagsShowResponse };
 	'hashtags/trend': { req: EmptyRequest; res: HashtagsTrendResponse };
 	'hashtags/users': { req: HashtagsUsersRequest; res: HashtagsUsersResponse };
+	'hata/concrnt/copies/create': { req: HataConcrntCopiesCreateRequest; res: HataConcrntCopiesCreateResponse };
+	'hata/concrnt/copies/delete': { req: HataConcrntCopiesDeleteRequest; res: EmptyResponse };
+	'hata/concrnt/copies/keep': { req: HataConcrntCopiesKeepRequest; res: HataConcrntCopiesKeepResponse };
+	'hata/concrnt/copies/pending': { req: HataConcrntCopiesPendingRequest; res: HataConcrntCopiesPendingResponse };
+	'hata/concrnt/copies/request-delete': { req: HataConcrntCopiesRequestDeleteRequest; res: HataConcrntCopiesRequestDeleteResponse };
+	'hata/concrnt/copies/show': { req: HataConcrntCopiesShowRequest; res: HataConcrntCopiesShowResponse };
 	'hata/consent/get': { req: HataConsentGetRequest; res: HataConsentGetResponse };
 	'hata/consent/update': { req: HataConsentUpdateRequest; res: HataConsentUpdateResponse };
 	'hata/earthquake/history': { req: HataEarthquakeHistoryRequest; res: HataEarthquakeHistoryResponse };
