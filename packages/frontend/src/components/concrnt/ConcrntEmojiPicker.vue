@@ -29,7 +29,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="!search" :class="$style.tabBar">
 			<div :class="$style.tabPill" role="tablist" :aria-label="emojiPickerCopy.packs">
 				<button v-for="item in tabs" :key="item.value" class="_button" role="tab" :aria-selected="tab === item.value" :aria-label="item.label" :title="item.label" :class="[$style.tabBtn, { [$style.tabActive]: tab === item.value }]" @click="tab = item.value">
-					<img v-if="item.iconUrl" :src="item.iconUrl" alt="" :class="$style.tabImg" referrerpolicy="no-referrer"/>
+					<img v-if="proxied(item.iconUrl, 'emoji')" :src="proxied(item.iconUrl, 'emoji')" alt="" :class="$style.tabImg" referrerpolicy="no-referrer"/>
 					<i v-else :class="item.icon" aria-hidden="true"></i>
 				</button>
 			</div>
@@ -41,7 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="!visible.length && !loading" :class="$style.empty">{{ search ? emojiPickerCopy.notFound : tab === 'recent' ? emojiPickerCopy.noRecent : emojiPickerCopy.empty }}</div>
 			<div :class="$style.emojiGrid">
 				<button v-for="emoji in visible" :key="`${emoji.shortcode}\0${emoji.imageUrl}`" class="_button" :class="$style.emojiBtn" :title="`:${emoji.shortcode}:`" :aria-label="emoji.shortcode" @click="choose(emoji)">
-					<img :src="emoji.imageUrl" :alt="emoji.shortcode" :class="$style.emojiImg" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
+					<img :src="proxied(emoji.imageUrl, 'emoji')" :alt="emoji.shortcode" :class="$style.emojiImg" loading="lazy" decoding="async" referrerpolicy="no-referrer"/>
 				</button>
 			</div>
 			<button v-if="filtered.length > limit" class="_button" :class="$style.more" @click="limit += 240">{{ emojiPickerCopy.more }}</button>
@@ -56,10 +56,12 @@ import type { ConcrntEmoji, ConcrntEmojiPackage } from '@/utility/concrnt/types.
 import MkModal from '@/components/MkModal.vue';
 import { customEmojis } from '@/custom-emojis.js';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
+import { concrntProxiedMediaUrl, safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
 import { concrntRecentEmojis, loadConcrntEmojiPacks, rememberConcrntEmoji } from '@/utility/concrnt/emoji-cache.js';
 import { i18n } from '@/i18n.js';
 const emojiPickerCopy = i18n.ts._hata._concrnt._emojiPicker;
+// 旗鯖fork: よその画像は、描く前にメディアプロキシ経由の URL にする。
+const proxied = concrntProxiedMediaUrl;
 
 const props = withDefaults(defineProps<{
 	anchorElement?: HTMLElement | null;

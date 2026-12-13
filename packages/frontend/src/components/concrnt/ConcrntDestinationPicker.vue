@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				v-for="profile in profiles" :key="profile.id" class="_button" :class="$style.row" role="radio"
 				:aria-checked="concrntPostProfile === profile.id" :data-active="concrntPostProfile === profile.id || undefined" @click="concrntDraft.profile = profile.id"
 			>
-				<img v-if="profile.avatarUrl" :class="$style.avatar" :src="profile.avatarUrl" alt="" referrerpolicy="no-referrer"/>
+				<img v-if="concrntAvatarUrl(profile.avatarUrl)" :class="$style.avatar" :src="concrntAvatarUrl(profile.avatarUrl)" alt="" referrerpolicy="no-referrer"/>
 				<span v-else :class="[$style.avatar, $style.fallback]" aria-hidden="true"><i class="ti ti-user"></i></span>
 				<span :class="$style.label">{{ profile.name || profile.id }}<small v-if="profile.id !== 'main'">{{ profile.id }}</small></span>
 				<i v-if="profile.visibility === 'restricted'" class="ti ti-lock" :class="$style.lock" :title="destCopy.locked"></i>
@@ -37,7 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				v-for="uri in candidates" :key="uri" class="_button" :class="$style.row" role="checkbox"
 				:aria-checked="concrntDestinations.includes(uri)" :data-active="concrntDestinations.includes(uri) || undefined" @click="toggle(uri)"
 			>
-				<img v-if="info[uri]?.iconUrl" :class="$style.avatar" :src="info[uri]!.iconUrl" alt="" referrerpolicy="no-referrer"/>
+				<img v-if="concrntAvatarUrl(info[uri]?.iconUrl)" :class="$style.avatar" :src="concrntAvatarUrl(info[uri]?.iconUrl)" alt="" referrerpolicy="no-referrer"/>
 				<span v-else :class="[$style.avatar, $style.fallback]" aria-hidden="true"><i class="ti ti-hash"></i></span>
 				<span :class="$style.label">{{ info[uri]?.name ?? (failed.has(uri) ? destCopy.unknownName : destCopy.loading) }}</span>
 				<i v-if="info[uri]?.restricted" class="ti ti-lock" :class="$style.lock" :title="destCopy.restrictedTimeline"></i>
@@ -60,6 +60,7 @@ import type { ConcrntTimelineInfo } from '@/utility/concrnt/types.js';
 import MkModal from '@/components/MkModal.vue';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntDestinations, concrntDestinationsCustomized, concrntDraft, concrntKnownTimelines, concrntPostHome, concrntPostProfile, resetConcrntDestinations } from '@/utility/concrnt/composer.js';
+import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { i18n } from '@/i18n.js';
 const destCopy = i18n.ts._hata._concrnt._destinationPicker;
 const destCopyX = i18n.tsx._hata._concrnt._destinationPicker;

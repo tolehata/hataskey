@@ -68,7 +68,7 @@
 				<template v-else>
 					<section class="connection-card">
 						<div class="connection-identity">
-							<img v-if="activeProfile?.avatarUrl" :src="activeProfile.avatarUrl" class="connection-avatar" alt=""/>
+							<img v-if="activeAvatar" :src="activeAvatar" class="connection-avatar" alt=""/>
 							<span v-else class="connection-avatar"><i class="ti ti-user" aria-hidden="true"></i></span>
 							<div class="connection-identity-text"><strong>{{ activeProfile?.name || 'Concrnt' }}</strong><ConcrntServerIdentity v-if="linkedServer" :server="linkedServer"/></div>
 							<span class="connection-status" :data-muted="concrntState.status !== 'connected'">{{ statusLabel }}</span>
@@ -157,6 +157,7 @@ import ConcrntServerIdentity from '@/components/concrnt/ConcrntServerIdentity.vu
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { formatConcrntConnectionError } from '@/utility/concrnt/connection-errors.js';
+import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { normalizeConcrntServerInfo } from '@/utility/concrnt/server-info.js';
 import { checkConcrntDomain, clearConcrntCache, concrntState, initializeConcrnt, linkConcrnt, recheckConcrnt, unlinkConcrnt, updateConcrntSettings } from '@/utility/concrnt/runtime.js';
 import { requestConcrntConsent } from '@/utility/concrnt/consent.js';
@@ -185,6 +186,8 @@ const confirmation = ref<'unlink' | 'cache' | null>(null);
 const busy = computed(() => localBusy.value || concrntState.busy);
 const linked = computed(() => concrntState.connection != null);
 const activeProfile = computed(() => concrntState.profiles.find(profile => profile.id === concrntState.settings.profile));
+// 旗鯖fork: よその画像はメディアプロキシ経由で読む。
+const activeAvatar = computed(() => concrntAvatarUrl(activeProfile.value?.avatarUrl));
 const linkedServer = computed(() => {
 	const domain = concrntState.connection?.domain;
 	if (!domain) return null;

@@ -31,7 +31,7 @@ vi.mock('@/utility/url-preview.js', async () => {
 	const { computed } = await import('vue');
 	return { isEnabledUrlPreview: computed(() => true) };
 });
-vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}` }));
+vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`, getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}` }));
 vi.mock('@/components/MkMediaList.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({ props: ['mediaList'], setup: p => () => { calls.mediaLists.push(p.mediaList); return h('div', { 'data-media': p.mediaList.length }); } }) };
@@ -55,6 +55,7 @@ const base: ConcrntMessage = {
 };
 
 const cleanups: (() => void)[] = [];
+const proxy = (url: string, type = 'image'): string => `https://proxy.example/${type}?url=${encodeURIComponent(url)}`;
 
 async function flush(): Promise<void> {
 	for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
@@ -179,7 +180,7 @@ describe('ConcrntNote: 画像の型と URL のカード', () => {
 		expect(el.textContent).not.toContain('**');
 		// 本文の画像は CFM の中で畳み、添付だけを画像の並びに渡す。
 		expect(el.querySelector('button[data-concrnt-cfm-image]')).not.toBeNull();
-		expect(calls.mediaLists.at(-1)!.map(file => file.url)).toEqual(['https://cdn.example/a.png']);
+		expect(calls.mediaLists.at(-1)!.map(file => file.url)).toEqual([proxy('https://cdn.example/a.png')]);
 	});
 
 	test('本文の最初の URL に URL のカードを 1 つ出す', async () => {
@@ -246,7 +247,7 @@ describe('ConcrntNote: AP・Bluesky の投稿', () => {
 		expect(el.textContent).toContain('外の本文');
 		expect(el.textContent).toContain('みすきー');
 		expect(el.textContent).toContain('@mi@misskey.example');
-		expect(calls.mediaLists.at(-1)!.map(file => file.url)).toEqual(['https://cdn.example/x.png']);
+		expect(calls.mediaLists.at(-1)!.map(file => file.url)).toEqual([proxy('https://cdn.example/x.png')]);
 	});
 
 	test('MFM の元があれば Mfm で描く', async () => {
@@ -308,5 +309,62 @@ describe('ConcrntNote: AP・Bluesky の投稿', () => {
 		expect(el.querySelector('.ti-brand-bluesky')).not.toBeNull();
 		expect(el.textContent).toContain('元の投稿を読めませんでした');
 		expect(el.querySelector('a[href="https://bsky.app/profile/did:plc:abc/post/xyz"]')).not.toBeNull();
+	});
+});
+
+describe('ConcrntNote: 画像はメディアプロキシを通す', () => {
+	const hostOf = (value: string | null): string | null => { try { return new URL(value ?? '').host; } catch { return null; } };
+	const imgSrcs = (el: HTMLElement): string[] => [...el.querySelectorAll('img')].map(img => img.getAttribute('src') ?? '');
+	const expectProxied = (srcs: string[]): void => {
+		expect(srcs.length).toBeGreaterThan(0);
+		for (const src of srcs) expect(hostOf(src)).toBe('proxy.example');
+	};
+
+	test('書き手のアイコン・絵文字・リアクション・添付・本文の画像は、元の URL を img にも MkMediaList にも渡さない', async () => {
+		const el = await mount({
+			authorAvatarUrl: 'https://cdn.example/face.png', body: '本文 :neko: ![図](https://cdn.example/inline.png)', emojis: { neko: { imageURL: 'https://cdn.example/neko.png' } },
+			media: [{ url: 'https://cdn.example/a.png', type: 'image/png', thumbnailUrl: 'https://cdn.example/a-thumb.png' }],
+			reactions: [{ imageUrl: 'https://cdn.example/like.png', shortcode: 'like', count: 1, ownAssociationUris: [] }],
+		});
+		const srcs = imgSrcs(el);
+		expect(srcs).toContain(proxy('https://cdn.example/face.png', 'avatar'));
+		expect(srcs).toContain(proxy('https://cdn.example/neko.png', 'emoji'));
+		expect(srcs).toContain(proxy('https://cdn.example/like.png', 'emoji'));
+		expectProxied(srcs);
+		const files = calls.mediaLists.at(-1)!;
+		expect(files.map(file => file.url)).toEqual([proxy('https://cdn.example/a.png'), proxy('https://cdn.example/inline.png')]);
+		for (const file of files as unknown as { url: string; thumbnailUrl: string }[]) {
+			expect(hostOf(file.url)).toBe('proxy.example');
+			expect(hostOf(file.thumbnailUrl)).toBe('proxy.example');
+		}
+		expect((files[0] as unknown as { thumbnailUrl: string }).thumbnailUrl).toBe(proxy('https://cdn.example/a-thumb.png', 'preview'));
+		expect(el.innerHTML).not.toMatch(/background-image/);
+	});
+
+	test('javascript:・data:・http: のアイコンは描かず、人の形の代わりを出す', async () => {
+		for (const bad of ['javascript:alert(1)', 'data:image/png;base64,AA', 'http://cdn.example/face.png']) {
+			const el = await mount({ authorAvatarUrl: bad });
+			expect(el.querySelector('img')).toBeNull();
+			expect(el.querySelector('.ti-user')).not.toBeNull();
+		}
+	});
+
+	test('AP の書き手のアイコンと画像、リルート・引用の中のカードもプロキシを通す', async () => {
+		calls.resolve.mockResolvedValue({
+			origin: 'ap', url: 'https://misskey.example/notes/abc', authorName: 'みすきー', authorHandle: '@mi@misskey.example', authorAvatarUrl: 'https://cdn.example/ap-face.png',
+			text: '外の本文', sensitive: false, media: [{ url: 'https://cdn.example/x.png', type: 'image/png', thumbnailUrl: 'https://cdn.example/x-thumb.png' }],
+		});
+		const ap = await mount({ kind: 'ap', schema: 'https://schema.concrnt.world/ap/note.json', body: '', external: { origin: 'ap', noteUrl: 'https://misskey.example/notes/abc' } });
+		expect(imgSrcs(ap)).toEqual([proxy('https://cdn.example/ap-face.png', 'avatar')]);
+		expect((calls.mediaLists.at(-1)![0] as unknown as { url: string }).url).toBe(proxy('https://cdn.example/x.png'));
+
+		const original = 'cckv://con1other/concrnt.world/profiles/main/posts/original';
+		storeConcrntMessage({ ...base, uri: original, key: 'original', author: 'con1other', authorAvatarUrl: 'https://cdn.example/other.png', body: '元の投稿 :neko:', emojis: { neko: { imageURL: 'https://cdn.example/neko.png' } } });
+		const reroute = await mount({ kind: 'reroute', targetUri: original, authorAvatarUrl: 'https://cdn.example/me.png' });
+		expect(imgSrcs(reroute)).toContain(proxy('https://cdn.example/other.png', 'avatar'));
+		expectProxied(imgSrcs(reroute));
+		const quote = await mount({ body: `引用 https://concrnt.world/post/${encodeURIComponent(original)}`, authorAvatarUrl: 'https://cdn.example/me.png' });
+		expect(imgSrcs(quote)).toContain(proxy('https://cdn.example/other.png', 'avatar'));
+		expectProxied(imgSrcs(quote));
 	});
 });

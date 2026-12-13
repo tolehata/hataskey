@@ -1,7 +1,41 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { describe, expect, it } from 'vitest';
-import { concrntBodyLayout, concrntContentParts, concrntDisplayName, concrntFirstUrlInCfm, concrntQuoteOf, concrntShortcode, safeConcrntMediaUrl } from './content.js';
+import { describe, expect, it, vi } from 'vitest';
+import { concrntBodyLayout, concrntDriveFiles, concrntProxiedMediaUrl, concrntContentParts, concrntDisplayName, concrntFirstUrlInCfm, concrntQuoteOf, concrntShortcode, safeConcrntMediaUrl } from './content.js';
 import { parseConcrntCfm } from './cfm.js';
+
+vi.mock('@/utility/media-proxy.js', () => ({
+	getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`,
+	getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}`,
+}));
+const proxy = (url: string, type = 'image'): string => `https://proxy.example/${type}?url=${encodeURIComponent(url)}`;
+
+describe('concrntProxiedMediaUrl', () => {
+	it('wraps safe URLs the way Hataskey does for remote media', () => {
+		expect(concrntProxiedMediaUrl('https://cdn.example/a.png', 'original')).toBe(proxy('https://cdn.example/a.png'));
+		expect(concrntProxiedMediaUrl('https://cdn.example/a.png', 'preview')).toBe(proxy('https://cdn.example/a.png', 'preview'));
+		expect(concrntProxiedMediaUrl('https://cdn.example/a.png', 'avatar')).toBe(proxy('https://cdn.example/a.png', 'avatar'));
+		expect(concrntProxiedMediaUrl('https://cdn.example/a.png', 'emoji')).toBe(proxy('https://cdn.example/a.png', 'emoji'));
+		expect(concrntProxiedMediaUrl('https://cdn.example/a.png', 'static')).toBe(proxy('https://cdn.example/a.png', 'static'));
+	});
+	it('never returns a URL for what safeConcrntMediaUrl refuses', () => {
+		for (const bad of ['javascript:alert(1)', 'data:image/png;base64,AA', 'http://cdn.example/a.png', '', undefined, null]) {
+			expect(concrntProxiedMediaUrl(bad, 'original')).toBeUndefined();
+		}
+	});
+	it('puts the proxy URL, not the remote one, on the files MkMediaList opens', () => {
+		const owner = { uri: 'cckv://x', createdAt: '2026-12-13T00:00:00Z' };
+		const [image, video, bad] = concrntDriveFiles(owner, [
+			{ url: 'https://cdn.example/a.png', type: 'image/png', sensitive: false },
+			{ url: 'https://cdn.example/v.mp4', type: 'video/mp4', thumbnailUrl: 'https://cdn.example/v.jpg', sensitive: false },
+			{ url: 'http://cdn.example/b.png', type: 'image/png', thumbnailUrl: 'javascript:alert(1)', sensitive: false },
+		]);
+		expect(image.url).toBe(proxy('https://cdn.example/a.png'));
+		expect(image.thumbnailUrl).toBe(proxy('https://cdn.example/a.png', 'preview'));
+		expect(video.thumbnailUrl).toBe(proxy('https://cdn.example/v.jpg', 'preview'));
+		expect(bad.url).toBe('');
+		expect(bad.thumbnailUrl).toBeNull();
+	});
+});
 
 describe('Concrnt timeline presentation helpers', () => {
 	it('never falls back to an identifier for a missing name', () => {

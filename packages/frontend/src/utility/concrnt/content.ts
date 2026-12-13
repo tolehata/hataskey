@@ -5,6 +5,7 @@ import type { ConcrntCfmNode } from './cfm.js';
 import type { ConcrntMedia, ConcrntMessage } from './types.js';
 import { i18n } from '@/i18n.js';
 import { extractUrlFromMfm } from '@/utility/extract-url-from-mfm.js';
+import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
 
 export type ConcrntContentPart = { type: 'text'; text: string } | { type: 'link' | 'image' | 'emoji'; text: string; url: string };
 
@@ -14,6 +15,25 @@ export function safeConcrntMediaUrl(value: string): string | null {
 		if (url.protocol !== 'https:' || url.username || url.password || !url.hostname.includes('.') || /^[\d.]+$/.test(url.hostname) || url.hostname.includes(':') || /\.(?:local|localhost|internal)$/.test(url.hostname)) return null;
 		return url.href;
 	} catch { return null; }
+}
+
+export type ConcrntMediaKind = 'avatar' | 'static' | 'preview' | 'original' | 'emoji';
+
+/**
+ * 旗鯖fork: よその画像を Hataskey のメディアプロキシ経由の URL にする（利用者の IP を相手のサーバー・CDN に渡さない）。
+ * safeConcrntMediaUrl を通ったものだけを、Hataskey が他所の画像に使う決まり（MkAvatar・MkMediaImage・MkCustomEmoji と同じ）で包む。通らなければ undefined。
+ * 動く画像を止める設定のときの静止画は、呼ぶ側が 'static' を選ぶ（concrntAvatarUrl）。preferences をここで読むと循環するため。
+ */
+export function concrntProxiedMediaUrl(url: string | null | undefined, kind: ConcrntMediaKind): string | undefined {
+	const safe = url ? safeConcrntMediaUrl(url) : null;
+	if (!safe) return undefined;
+	switch (kind) {
+		case 'static': return getStaticImageUrl(safe);
+		case 'preview': return getProxiedImageUrl(safe, 'preview');
+		case 'emoji': return getProxiedImageUrl(safe, 'emoji');
+		case 'avatar': return getProxiedImageUrl(safe, 'avatar');
+		default: return getProxiedImageUrl(safe);
+	}
 }
 
 /** CFM links/images only. Preserve other syntax as text; never feed remote CFM into MFM or HTML. */
@@ -163,8 +183,9 @@ export function concrntDriveFiles(owner: { uri: string; createdAt: string }, med
 		isSensitive: item.sensitive,
 		blurhash: item.blurhash ?? null,
 		properties: {},
-		url: item.url,
-		thumbnailUrl: item.thumbnailUrl ?? item.url,
+		// 旗鯖fork: 画像は URL もサムネイルもメディアプロキシ経由（ビューアは url、MkMediaImage は thumbnailUrl を直に読む）。動画は画像用のプロキシに通せないので、サムネイルだけ通す。
+		url: (item.type.startsWith('image/') ? concrntProxiedMediaUrl(item.url, 'original') : safeConcrntMediaUrl(item.url)) ?? '',
+		thumbnailUrl: concrntProxiedMediaUrl(item.thumbnailUrl ?? (item.type.startsWith('image/') ? item.url : undefined), 'preview') ?? null,
 		comment: item.alt || null,
 		folderId: null,
 		folder: null,

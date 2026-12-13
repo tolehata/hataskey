@@ -70,6 +70,8 @@ import MkInfo from '@/components/MkInfo.vue';
 import ConcrntNote from '@/components/concrnt/ConcrntNote.vue';
 import ConcrntListPicker from '@/components/concrnt/ConcrntListPicker.vue';
 import { prefer } from '@/preferences.js';
+import { store } from '@/store.js';
+import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntListState as lists, concrntPostedRevision, concrntSelectedList, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
@@ -175,7 +177,10 @@ const rootEl = ref<HTMLElement | null>(null);
 const queued = ref<ConcrntMessage[]>([]);
 const visibility = useDocumentVisibility();
 /** タブが隠れている間・CTL を出していない間は聞かない。 */
-const listening = computed(() => props.active && visibility.value !== 'hidden');
+// 旗鯖fork: Hataskey の TL の「リアルタイム」を切っている間は、CTL も新着を受け取らない（socket も 30 秒の取りに行きもしない）。
+//   止める理由はどれか 1 つでもあれば止まり、すべてなくなったら再開する。引っぱって更新・リストの切り替え・自分の投稿のあとの読み直しは、止めていても読む。
+const realtimeOn = computed(() => store.r.realtimeMode.value);
+const listening = computed(() => props.active && visibility.value !== 'hidden' && realtimeOn.value);
 const numberFormatter = new Intl.NumberFormat(versatileLang);
 const newPostsBehavior = computed(() => prefer.r.newNoteReceivedNotificationBehavior.value);
 const showsNewPosts = computed(() => props.active && queued.value.length > 0 && ['default', 'count'].includes(newPostsBehavior.value));
@@ -184,7 +189,7 @@ const newNotesInNavbar = useHataskeyTimelineNewNotes(() => props.newNotesNavbarK
 	text: newPostsText.value,
 	icon: 'ti ti-arrow-up',
 	count: queued.value.length,
-	avatars: queued.value.slice(0, 3).flatMap(message => message.authorAvatarUrl ? [{ id: message.uri, url: message.authorAvatarUrl }] : []),
+	avatars: queued.value.slice(0, 3).flatMap(message => { const url = concrntAvatarUrl(message.authorAvatarUrl); return url ? [{ id: message.uri, url }] : []; }),
 	show: releaseQueue,
 });
 const RESOLVE_CONCURRENCY = 4;

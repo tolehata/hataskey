@@ -35,11 +35,11 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 	<div v-else :class="$style.bubbleBody">
 		<!-- AP・Bluesky の書き手はコンカレの人ではないので、コンカレのプロフィールを開かない。 -->
 		<span v-if="isExternal" :class="$style.avatar">
-			<img v-if="externalPost?.authorAvatarUrl" :class="$style.avatarImg" :src="externalPost.authorAvatarUrl" alt="" loading="lazy" referrerpolicy="no-referrer"/>
+			<img v-if="externalAvatarSrc" :class="$style.avatarImg" :src="externalAvatarSrc" alt="" loading="lazy" referrerpolicy="no-referrer"/>
 			<span v-else :class="[$style.avatarImg, $style.avatarFallback]" aria-hidden="true"><i class="ti ti-user"></i></span>
 		</span>
 		<button v-else class="_button" :class="$style.avatar" :aria-label="noteCopyX.profileOf({ authorName })" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">
-			<img v-if="message.authorAvatarUrl" :class="$style.avatarImg" :src="message.authorAvatarUrl" alt="" loading="lazy" referrerpolicy="no-referrer"/>
+			<img v-if="authorAvatarSrc" :class="$style.avatarImg" :src="authorAvatarSrc" alt="" loading="lazy" referrerpolicy="no-referrer"/>
 			<span v-else :class="[$style.avatarImg, $style.avatarFallback]" aria-hidden="true"><i class="ti ti-user"></i></span>
 		</button>
 		<div :class="$style.main">
@@ -75,7 +75,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 						<template v-for="(part, index) in layout.parts" :key="index">
 							<span v-if="part.type === 'text'">{{ part.text }}</span>
 							<a v-else-if="part.type === 'link'" :class="$style.link" :href="part.url" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">{{ part.text }}</a>
-							<img v-else-if="part.type === 'emoji'" :class="$style.emoji" :src="part.url" :alt="part.text" :title="part.text" loading="lazy" referrerpolicy="no-referrer"/>
+							<img v-else-if="part.type === 'emoji'" :class="$style.emoji" :src="proxied(part.url, 'emoji')" :alt="part.text" :title="part.text" loading="lazy" referrerpolicy="no-referrer"/>
 						</template>
 					</div>
 					<MkMediaList v-if="mediaFiles.length" :class="$style.media" :mediaList="mediaFiles"/>
@@ -99,7 +99,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 					@touchstart.passive="onReactionTouch($event, reaction)" @touchend.passive="cancelReactionTip" @touchcancel.passive="cancelReactionTip"
 					@contextmenu.prevent
 				>
-					<img :src="reaction.imageUrl" :alt="reaction.shortcode" :class="$style.reactionImg" referrerpolicy="no-referrer"/>
+					<img :src="proxied(reaction.imageUrl, 'emoji')" :alt="reaction.shortcode" :class="$style.reactionImg" referrerpolicy="no-referrer"/>
 					<span :class="$style.reactionCount">{{ formatCount(reaction.count) }}</span>
 				</button>
 				<button ref="reactionAddEl" class="_button" :class="$style.reactionAdd" :aria-label="noteCopy.addReaction" :disabled="processing" @click="openReactionPicker"><i class="ti ti-plus"></i></button>
@@ -116,14 +116,14 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 	<Teleport to="body">
 		<div v-if="tip" class="concrnt-reaction-tip" :style="tip.style" role="tooltip" @click="hideReactionTip">
 			<div class="concrnt-reaction-tip-emoji">
-				<img :src="tip.imageUrl" alt="" class="concrnt-reaction-tip-emoji-img" referrerpolicy="no-referrer"/>
+				<img :src="proxied(tip.imageUrl, 'emoji')" alt="" class="concrnt-reaction-tip-emoji-img" referrerpolicy="no-referrer"/>
 				<div v-if="tip.shortcode" class="concrnt-reaction-tip-shortcode">:{{ tip.shortcode }}:</div>
 			</div>
 			<div class="concrnt-reaction-tip-users">
 				<div v-if="tip.loading" class="concrnt-reaction-tip-muted">{{ noteCopy.loading }}</div>
 				<div v-else-if="tip.failed" class="concrnt-reaction-tip-muted">{{ noteCopy.loadFailed }}</div>
 				<div v-for="user in tip.users" :key="`${user.ccid}/${user.profile}`" class="concrnt-reaction-tip-user">
-					<img v-if="user.avatarUrl" :src="user.avatarUrl" alt="" class="concrnt-reaction-tip-avatar" referrerpolicy="no-referrer"/>
+					<img v-if="concrntAvatarUrl(user.avatarUrl)" :src="concrntAvatarUrl(user.avatarUrl)" alt="" class="concrnt-reaction-tip-avatar" referrerpolicy="no-referrer"/>
 					<span v-else class="concrnt-reaction-tip-avatar" aria-hidden="true"></span>
 					<span class="concrnt-reaction-tip-name">{{ concrntDisplayName(user.name) }}</span>
 				</div>
@@ -151,7 +151,8 @@ import { ui } from '@@/js/config.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntBodyLayout, concrntDisplayName, concrntDriveFiles, concrntEmojiUrls, concrntFirstUrlInCfm, concrntFirstUrlInMfm, concrntFirstUrlInParts, concrntMfmAuthor, concrntMfmNodes, concrntOriginIcon, concrntOriginLabel, concrntQuoteOf } from '@/utility/concrnt/content.js';
+import { concrntBodyLayout, concrntDisplayName, concrntDriveFiles, concrntEmojiUrls, concrntFirstUrlInCfm, concrntFirstUrlInMfm, concrntFirstUrlInParts, concrntMfmAuthor, concrntProxiedMediaUrl, concrntMfmNodes, concrntOriginIcon, concrntOriginLabel, concrntQuoteOf } from '@/utility/concrnt/content.js';
+import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { prefer } from '@/preferences.js';
@@ -196,6 +197,10 @@ const reacted = computed(() => props.message.reactions.some(reaction => reaction
 
 const isExternal = computed(() => props.message.kind === 'ap' || props.message.kind === 'atproto');
 const externalPost = ref<ConcrntExternalPost | null>(null);
+// 旗鯖fork: よその画像は、描く前にメディアプロキシ経由の URL にする（元の URL を img に渡さない）。
+const proxied = concrntProxiedMediaUrl;
+const authorAvatarSrc = computed(() => concrntAvatarUrl(props.message.authorAvatarUrl));
+const externalAvatarSrc = computed(() => concrntAvatarUrl(externalPost.value?.authorAvatarUrl));
 const originIcon = computed(() => concrntOriginIcon(props.message.external?.origin));
 const originLabel = computed(() => concrntOriginLabel(props.message.external?.origin));
 watch(() => props.message.uri, () => { externalPost.value = null; });

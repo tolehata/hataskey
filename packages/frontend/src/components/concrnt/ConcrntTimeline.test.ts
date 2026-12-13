@@ -5,6 +5,7 @@ import ConcrntTimeline from './ConcrntTimeline.vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 import { concrntPostedRevision } from '@/utility/concrnt/composer.js';
+import { store } from '@/store.js';
 import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey } from '@/utility/hataskey-timeline-new-notes.js';
 
 const calls = vi.hoisted(() => ({
@@ -30,6 +31,11 @@ vi.mock('@/utility/concrnt/runtime.js', async () => {
 });
 vi.mock('@/os.js', () => ({ popup: calls.popup, popupMenu: calls.popupMenu, confirm: calls.confirm, alert: calls.alert, toast: vi.fn() }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { enableInfiniteScroll: false, newNoteReceivedNotificationBehavior: 'count' }, r: { 'simpleUi.deckMode': { value: false }, 'simpleUi.noteSpacing': { value: 'moderate' }, newNoteReceivedNotificationBehavior: { value: 'count' } } } }));
+vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`, getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}` }));
+vi.mock('@/store.js', async () => {
+	const { ref } = await import('vue');
+	return { store: { r: { realtimeMode: ref(true) } } };
+});
 vi.mock('@/components/MkMediaList.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({ props: ['mediaList'], setup: p => () => { calls.mediaLists.push(p.mediaList); return h('div', { 'data-media': p.mediaList.length }); } }) };
@@ -69,6 +75,7 @@ async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: st
 
 beforeEach(() => {
 	calls.streams.length = 0;
+	store.r.realtimeMode.value = true;
 	Object.defineProperty(window.document, 'visibilityState', { configurable: true, get: () => 'visible' });
 	for (const call of [calls.initialize, calls.loadSelection, calls.saveSelection, calls.popup, calls.popupMenu, calls.confirm, calls.alert, ...Object.values(calls.client)]) call.mockReset();
 	mediaLists.length = 0;
@@ -134,7 +141,7 @@ describe('CTL timeline', () => {
 		expect(target.querySelector('a[href="https://cdn.example/a.png"]')).toBeNull();
 		expect(target.querySelector('a[href="https://cdn.example/inline.png"]')).toBeNull();
 		const files = mediaLists.at(-1) as { url: string }[];
-		expect(files.map(file => file.url)).toEqual(['https://cdn.example/a.png', 'https://cdn.example/inline.png']);
+		expect(files.map(file => file.url)).toEqual(['a.png', 'inline.png'].map(name => `https://proxy.example/image?url=${encodeURIComponent(`https://cdn.example/${name}`)}`));
 		expect(target.textContent).not.toContain('![図]');
 	});
 
@@ -245,7 +252,7 @@ describe('CTL realtime', () => {
 		calls.client.getMessage.mockResolvedValueOnce(fresh('two', { authorAvatarUrl: 'https://cdn.example/face.png' }));
 		calls.streams[0].options.onNew([fresh('two').uri]);
 		await flush();
-		expect(notices.notice.value).toMatchObject({ count: 1, icon: 'ti ti-arrow-up', avatars: [{ url: 'https://cdn.example/face.png' }] });
+		expect(notices.notice.value).toMatchObject({ count: 1, icon: 'ti ti-arrow-up', avatars: [{ url: `https://proxy.example/avatar?url=${encodeURIComponent('https://cdn.example/face.png')}` }] });
 		expect(notices.notice.value?.text).toContain('1件の新しい投稿');
 		expect(target.textContent).not.toContain('件の新しい投稿');
 		await notices.notice.value!.show();
@@ -390,5 +397,47 @@ describe('CTL realtime', () => {
 		expect(target.textContent).not.toContain('選択したリストが見つかりません');
 		expect(target.textContent).toContain('テスト投稿');
 		expect(calls.saveSelection).not.toHaveBeenCalled();
+	});
+});
+
+describe('CTL realtime: Hataskey の「リアルタイム」の切り替え', () => {
+	test('切っている間は stream を作らず、新着を受けない。引っぱって更新・リストの切り替えでは読む', async () => {
+		store.r.realtimeMode.value = false;
+		const exposed: { value: unknown } = { value: null };
+		const { target } = await mountTimeline({}, undefined, exposed);
+		expect(calls.streams).toHaveLength(0);
+		expect(concrntState.realtime).toBe('idle');
+		expect(target.textContent).toContain('テスト投稿');
+		calls.client.getTimeline.mockClear();
+		await (exposed.value as { refreshFromPull: () => Promise<void> }).refreshFromPull();
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+		expect(calls.streams).toHaveLength(0);
+	});
+
+	test('途中で切ると pause・点も消え、入れ直すと resume。画面が隠れている間は入れ直しても止まったまま', async () => {
+		const { props } = await mountTimeline();
+		const stream = calls.streams[0];
+		stream.options.onState('polling');
+		expect(concrntState.realtime).toBe('polling');
+		store.r.realtimeMode.value = false;
+		await flush();
+		expect(stream.pause).toHaveBeenCalledTimes(1);
+		expect(concrntState.realtime).toBe('idle');
+		// 止まっている間に届いた状態の知らせは点にしない。
+		stream.options.onState('reconnecting');
+		expect(concrntState.realtime).toBe('idle');
+		store.r.realtimeMode.value = true;
+		await flush();
+		expect(stream.resume).toHaveBeenCalledTimes(1);
+		// 止める理由が 2 つ重なったら、1 つ外れただけでは再開しない。
+		props.active = false;
+		store.r.realtimeMode.value = false;
+		await flush();
+		store.r.realtimeMode.value = true;
+		await flush();
+		expect(stream.resume).toHaveBeenCalledTimes(1);
+		props.active = true;
+		await flush();
+		expect(stream.resume).toHaveBeenCalledTimes(2);
 	});
 });

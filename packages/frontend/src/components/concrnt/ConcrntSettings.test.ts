@@ -25,6 +25,7 @@ vi.mock('@/utility/concrnt/runtime.js', async () => {
 		recheckConcrnt: calls.recheck, clearConcrntCache: calls.clearCache,
 	};
 });
+vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`, getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}` }));
 vi.mock('@/instance.js', async () => {
 	const { reactive } = await import('vue');
 	return { instance: reactive({ name: '検証サーバー' }) };
@@ -35,7 +36,7 @@ vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-o
 vi.mock('@@/js/config.js', () => ({ instanceName: 'fallback.example', lang: 'ja-JP', version: 'test' }));
 vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
-	return { prefer: { r: { animation: ref(false) } } };
+	return { prefer: { s: {}, r: { animation: ref(false) } } };
 });
 
 const cleanups: Array<() => void> = [];
@@ -191,7 +192,7 @@ describe('Concrnt settings connection', () => {
 		await reachSecret(target);
 		expect(target.querySelector('.connection-server-name')?.textContent).toBe('公開サーバー名');
 		expect(target.querySelector('.connection-server-domain')?.textContent).toBe('social.example');
-		expect(target.querySelector('.connection-server img')?.getAttribute('src')).toBe('https://social.example/logo.png');
+		expect(target.querySelector('.connection-server img')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://social.example/logo.png')}`);
 		button(target, '接続先へ戻る').click();
 		await flush();
 		expect(target.querySelector('.connection-server')).toBeNull();
@@ -348,7 +349,7 @@ describe('Concrnt local settings', () => {
 		for (const identity of target.querySelectorAll('.connection-server')) {
 			expect(identity.querySelector('.connection-server-name')?.textContent).toBe('接続先のサーバー');
 			expect(identity.querySelector('.connection-server-domain')?.textContent).toBe('social.example');
-			expect(identity.querySelector('img')?.getAttribute('src')).toBe('https://social.example/icon.webp');
+			expect(identity.querySelector('img')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://social.example/icon.webp')}`);
 			expect(identity.querySelector('img')?.getAttribute('referrerpolicy')).toBe('no-referrer');
 		}
 		button(target, '通知').click();
@@ -368,7 +369,7 @@ describe('Concrnt local settings', () => {
 		expect(identity.textContent).toContain('接続先のサーバー');
 		concrntState.server.iconUrl = 'https://social.example/replaced.webp';
 		await flush();
-		expect(identity.querySelector('img')?.getAttribute('src')).toBe('https://social.example/replaced.webp');
+		expect(identity.querySelector('img')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://social.example/replaced.webp')}`);
 	});
 
 	test('uses the current domain when metadata is absent or belongs to another connection', async () => {

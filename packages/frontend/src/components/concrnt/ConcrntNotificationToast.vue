@@ -8,14 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div :class="$style.root" :data-embedded="embedded" role="link" tabindex="0" @click="open" @keydown.enter.prevent="open">
 	<div :class="$style.iconWrap">
-		<img v-if="notification.authorAvatarUrl" :src="notification.authorAvatarUrl" :class="$style.avatar" alt="" referrerpolicy="no-referrer"/>
+		<img v-if="concrntAvatarUrl(notification.authorAvatarUrl)" :src="concrntAvatarUrl(notification.authorAvatarUrl)" :class="$style.avatar" alt="" referrerpolicy="no-referrer"/>
 		<span v-else :class="[$style.avatar, $style.icon]" aria-hidden="true"><i :class="typeIcon"></i></span>
 	</div>
 	<div :class="$style.body">
 		<div :class="$style.source"><i class="ti ti-world" aria-hidden="true"></i> {{ i18n.ts._hata._notificationToast.external }}<wbr/><span>{{ ' ' + toastCopy.source }}</span></div>
 		<div :class="$style.title"><b>{{ concrntDisplayName(notification.authorName) }}</b><wbr/><span :class="$style.action">{{ concrntNotificationAction(notification.type) }}</span></div>
 		<div v-if="notification.emoji || notification.preview" :class="$style.content">
-			<span v-if="notification.emoji" :class="$style.reaction"><img :src="notification.emoji.imageUrl" :alt="notification.emoji.shortcode" referrerpolicy="no-referrer"/></span>
+			<span v-if="notification.emoji" :class="$style.reaction"><img :src="proxied(notification.emoji.imageUrl, 'emoji')" :alt="notification.emoji.shortcode" referrerpolicy="no-referrer"/></span>
 			<span v-if="notification.preview" :class="$style.preview">{{ notification.preview }}</span>
 		</div>
 	</div>
@@ -27,7 +27,10 @@ import { computed } from 'vue';
 import type { ConcrntNotification } from '@/utility/concrnt/types.js';
 import { i18n } from '@/i18n.js';
 import { mainRouter } from '@/router.js';
-import { concrntDisplayName, concrntNotificationAction } from '@/utility/concrnt/content.js';
+import { concrntDisplayName, concrntNotificationAction, concrntProxiedMediaUrl } from '@/utility/concrnt/content.js';
+import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
+// 旗鯖fork: よその画像は、描く前にメディアプロキシ経由の URL にする。
+const proxied = concrntProxiedMediaUrl;
 const toastCopy = i18n.ts._hata._concrnt._toast;
 
 const props = withDefaults(defineProps<{ notification: ConcrntNotification; embedded?: boolean }>(), { embedded: true });
