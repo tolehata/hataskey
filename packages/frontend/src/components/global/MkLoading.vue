@@ -8,7 +8,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<!-- 旗鯖fork(2026-12-02): ハタキュテーマ（Hatask・Hatady・HataFeed の中）では、ふつうの大きさの読み込み中だけスピナーのかわりに待っているハタキュ。
 	     行の中・小さいもの・文字の大きさのものはスピナーのまま -->
 	<HataKyuArt name="loadingWait" spot="loading" :when="!inline && !mini && !em">
-		<div :class="$style.container">
+		<!-- 旗鯖fork(2026-12-13): 季節テーマ（クリスマス・お正月）で、スピナーのかわりに玉・独楽を出すための印。ハタキュと同じく、ふつうの大きさのときだけ -->
+		<div :class="$style.container" :data-season-loading="(!inline && !mini && !em) || undefined">
 			<svg :class="[$style.spinner]" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
 				<circle :class="[$style.path]" cx="25" cy="25" r="20" fill="none" stroke-width="6px" style="fill: none; stroke: currentColor; stroke-width: 6px;"></circle>
 			</svg>

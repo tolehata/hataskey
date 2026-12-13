@@ -13,6 +13,7 @@ import { ref } from 'vue';
 import type { CSSProperties, InjectionKey } from 'vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
+import { hataSvgUrl, kasumiTileSvg, snowTileSvg } from '@/utility/hata-season-art.js';
 
 export const HATA_LOOK_THEMES = [
 	'night', 'day', 'sumi', 'yuki', 'sakura', 'koke', 'noel', 'hinata',
@@ -73,17 +74,10 @@ export const HATA_LOOK_TOKENS: Record<HataLookTheme, HataLookTokens> = {
 };
 
 // 2026-12-12: 季節の明るい2種の地の模様。小さな SVG を data URI にして敷き詰める。
-const svgTile = (svg: string): string => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-// クリスマス：180px 四方に雪の粒 8 つ（薄い青灰）
-const SNOW = '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><g fill="#8EA7B4" fill-opacity=".38"><circle cx="18" cy="24" r="1.6"/><circle cx="96" cy="12" r="1.1"/><circle cx="150" cy="40" r="1.9"/><circle cx="60" cy="78" r="1.2"/><circle cx="128" cy="96" r="1.5"/><circle cx="24" cy="132" r="1.9"/><circle cx="88" cy="150" r="1.1"/><circle cx="164" cy="160" r="1.4"/></g></svg>';
-// お正月：40×20 の青海波。1 つの波は半径 20・15・10・5 の同心円で、いちばん外だけ地の色で塗って後ろの波を隠す
-const wave = (cx: number, cy: number): string => [20, 15, 10, 5].map((r, i) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${i === 0 ? '#F7F2E8' : 'none'}" stroke="#A8843C" stroke-opacity=".34" stroke-width="1"/>`).join('');
-const SEIGAIHA = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20">${wave(0, 10)}${wave(40, 10)}${wave(20, 20)}${wave(0, 30)}${wave(40, 30)}</svg>`;
-
 /**
  * オーロラ系統と芽吹き系統が持つ「混ざり合い」。地に重ねるにじみ（オーロラはピンク・青・紫、芽吹きは黄緑と青の放射グラデーション）と、
  * 選択中のピルと＋のグラデーション。ピルの上の文字（onAccent）は、グラデーションのどの色の上でも 4.5:1 以上。
- * 地の模様だけを持つテーマもある（ハタキュは方眼、よふかしは星と罫線。季節の明るい2種は、クリスマスが雪の粒と金・緑のにじみ、お正月が青海波）。
+ * 地の模様だけを持つテーマもある（ハタキュは方眼、よふかしは星と罫線。季節の明るい2種は、クリスマスが線の雪の結晶と金・緑のにじみ、お正月が青海波の霞。絵は utility/hata-season-art.ts）。
  * 上の2種類のほかはにじみなし・ピルはアクセントの単色。
  */
 export const HATA_LOOK_BLENDS: Partial<Record<HataLookTheme, { bgImage: string; fill: string }>> = {
@@ -114,13 +108,14 @@ export const HATA_LOOK_BLENDS: Partial<Record<HataLookTheme, { bgImage: string; 
 		bgImage: 'radial-gradient(1.4px 1.4px at 12% 18%, rgba(250,219,148,0.55), transparent 60%), radial-gradient(1.2px 1.2px at 78% 9%, rgba(238,250,250,0.5), transparent 60%), radial-gradient(1.6px 1.6px at 64% 72%, rgba(250,219,148,0.35), transparent 60%), radial-gradient(1.1px 1.1px at 30% 86%, rgba(238,250,250,0.4), transparent 60%), repeating-linear-gradient(0deg, rgba(53,168,239,0.07) 0 1px, transparent 1px 26px)',
 		fill: '#FADB94',
 	},
-	// 季節（明るい2種）：クリスマスは金と緑のにじみに少しの雪、お正月は線だけの青海波を下だけに薄く。ピルはアクセントの単色
+	// 季節（明るい2種）：クリスマスは金と緑のにじみに線の雪の結晶（320 四方に 8 個）、お正月は段のある霞に線の青海波と金のふち（880×560 のタイル）。
+	// 2026-12-13 に、色だけで季節に見えないと言われて替えた。どちらも繰り返して敷けるタイルで、ピルはアクセントの単色
 	holly: {
-		bgImage: `radial-gradient(90% 60% at 100% 0%, rgba(214,170,84,0.20), transparent 60%), radial-gradient(80% 60% at 0% 100%, rgba(45,106,74,0.14), transparent 60%), ${svgTile(SNOW)}`,
+		bgImage: `radial-gradient(90% 60% at 100% 0%, rgba(214,170,84,0.16), transparent 60%), radial-gradient(80% 60% at 0% 100%, rgba(45,106,74,0.12), transparent 60%), ${hataSvgUrl(snowTileSvg())}`,
 		fill: '#2D6A4A',
 	},
 	shogatsu: {
-		bgImage: `linear-gradient(to bottom, #F7F2E8 0%, rgba(247,242,232,0.94) 46%, rgba(247,242,232,0.55) 78%, rgba(247,242,232,0.2) 100%), ${svgTile(SEIGAIHA)}`,
+		bgImage: hataSvgUrl(kasumiTileSvg()),
 		fill: '#B23A1E',
 	},
 };
@@ -195,6 +190,16 @@ export function hataLookSeasonPick(theme: HataLookTheme, now: Date = new Date())
 	// 月日を 月*100+日 の数にして比べる。期間は年をまたがない前提（年をまたぐ期間を足すときは from > to の場合の比べ方を直す）。
 	const today = (now.getMonth() + 1) * 100 + now.getDate();
 	return season.from[0] * 100 + season.from[1] <= today && today <= season.to[0] * 100 + season.to[1];
+}
+
+export type HataSeason = 'holly' | 'shogatsu';
+
+/**
+ * 季節テーマ（クリスマス・お正月）かどうか。季節の景色とあしらい（data-season）を出すかは、ここだけで決める。
+ * 期間ではなく、利用者が選んだテーマで決める（おすすめのバッジの期間は hataLookSeasonPick）。
+ */
+export function hataLookSeason(theme: HataLookTheme): HataSeason | null {
+	return theme === 'holly' || theme === 'shogatsu' ? theme : null;
 }
 
 export function isHataLookTheme(value: unknown): value is HataLookTheme {

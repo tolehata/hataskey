@@ -8,7 +8,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 <template>
 <div v-if="kind === 'feed' && host?.home && feedVisible" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.list]" data-home-extra="feed">
 	<div :class="$style.head">
-		<h2 :class="[$style.title, $style.fill]">{{ HATASK_COMPACT_HEADINGS.feed }}<span v-if="data.issues.status === 'ready'" :class="$style.circ">{{ issueViews.length }}</span></h2>
+		<h2 :class="[$style.title, $style.fill]" data-season-heading>{{ HATASK_COMPACT_HEADINGS.feed }}<span v-if="data.issues.status === 'ready'" :class="$style.circ" data-season-count>{{ issueViews.length }}</span></h2>
 		<button type="button" :class="[$style.all, $style.press]" @click="go(HATAGOES_HOME_PATHS.issues)">ALL</button>
 		<button type="button" :class="[$style.iconButton, $style.press]" :aria-label="extraCopy.postHatafeed" :title="extraCopy.post" :aria-expanded="feedMenu" @click="toggleFeedMenu"><svg :class="$style.plus" :data-open="feedMenu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 	</div>
@@ -31,7 +31,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 
 <div v-else-if="kind === 'notices' && host?.home" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.list, $style.flush]" data-home-extra="notices">
 	<div :class="[$style.head, $style.flushHead]">
-		<h2 :class="[$style.title, $style.fill]">{{ HATASK_COMPACT_HEADINGS.notices }}<span v-if="data.unread.value" :class="[$style.circ, $style.circAccent]">{{ data.unread.value > 99 ? '99+' : data.unread.value }}</span></h2>
+		<h2 :class="[$style.title, $style.fill]" data-season-heading>{{ HATASK_COMPACT_HEADINGS.notices }}<span v-if="data.unread.value" :class="[$style.circ, $style.circAccent]" data-season-count="fill">{{ data.unread.value > 99 ? '99+' : data.unread.value }}</span></h2>
 		<button type="button" :class="[$style.all, $style.press]" @click="host.home.notifications()">ALL</button>
 	</div>
 	<p v-if="data.notices.status === 'error'" :class="[$style.state, $style.pad]" role="alert">{{ extraCopy.couldNotLoad }}<button type="button" @click="data.loaders.notices()">{{ extraCopy.retry }}</button></p>
@@ -47,7 +47,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 <div v-else-if="kind === 'reading' && host?.home" data-kyu-card="after" data-kyu-static :class="$style.card" data-home-extra="reading">
 	<!-- 旗鯖fork(2026-12-02): ハタキュテーマの PC では、右下で本を読むハタキュ -->
 	<HataKyuArt :class="$style.kyuWide" name="readingBook" spot="sticker" size="54px" bottom="4px" right="50px"/>
-	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">{{ HATASK_COMPACT_HEADINGS.reading }}</h2><button type="button" :class="[$style.iconButton, $style.press]" :aria-label="extraCopy.recordHatady" :title="extraCopy.record" @click="host.home.create('hatady', 'activity')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]" data-season-heading>{{ HATASK_COMPACT_HEADINGS.reading }}</h2><button type="button" :class="[$style.iconButton, $style.press]" :aria-label="extraCopy.recordHatady" :title="extraCopy.record" @click="host.home.create('hatady', 'activity')"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
 	<p v-if="data.reading.status === 'error'" :class="$style.state" role="alert">{{ extraCopy.couldNotLoad }}<button type="button" @click="data.loaders.reading()">{{ extraCopy.retry }}</button></p>
 	<template v-else-if="book">
 		<button type="button" :class="[$style.book, $style.press]" @click="go(book.path)">
@@ -60,7 +60,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 </div>
 
 <div v-else-if="kind === 'support' && host?.home && support?.visible" data-kyu-card="after" data-kyu-static :class="$style.card" data-home-extra="support">
-	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]">Server Support</h2><span v-if="support.showStatus && supporter" :class="$style.pill">{{ extraCopy.supporting }}</span></div>
+	<div :class="$style.head"><h2 :class="[$style.title, $style.fill]" data-season-heading>Server Support</h2><span v-if="support.showStatus && supporter" :class="$style.pill">{{ extraCopy.supporting }}</span></div>
 	<div :class="$style.supportRow">
 		<a v-for="link in support.community" :key="link.url" :class="[$style.community, $style.press]" :href="link.url" target="_blank" rel="noopener noreferrer" :aria-label="link.label" :title="link.label"><i :class="hataCommunityIcon(link.url)" aria-hidden="true"></i></a>
 		<span :class="$style.fill"></span>

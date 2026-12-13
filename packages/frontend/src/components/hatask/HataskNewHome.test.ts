@@ -15,7 +15,7 @@ vi.mock('@/utility/hatasaba-device-prefs.js', () => ({
 }));
 vi.mock('@/preferences.js', async () => { const { ref: vueRef } = await import('vue'); return { prefer: { r: { animation: vueRef(false) }, s: { animation: false } } }; });
 vi.mock('@/i.js', () => ({ $i: { id: 'me', bannerUrl: 'https://example.invalid/banner.webp', avatarUrl: null, policies: { canUseMascot: false } } }));
-vi.mock('@/utility/mascot-store.js', async () => { const { ref: vueRef } = await import('vue'); return { currentExpression: vueRef(null), expressionDisplayUrl: () => '', loadMascot: vi.fn(async () => {}) }; });
+vi.mock('@/utility/mascot-store.js', async () => { const { ref: vueRef } = await import('vue'); return { currentExpression: vueRef(null), expressionDisplayUrl: (expression: unknown) => expression ? '/files/mascot.webp' : '', loadMascot: vi.fn(async () => {}) }; });
 vi.mock('@/components/HataFeatureIcon.vue', () => ({ default: { props: ['feature', 'size', 'mode'], render(this: { feature: string; mode: string }) { return h('i', { 'data-feature': this.feature, 'data-mode': this.mode }); } } }));
 vi.mock('@/components/hatask/HataskFlowerImage.vue', () => ({ default: { render: () => h('i', { 'data-flower': '' }) } }));
 // 段階①b：シェルの中の PC で足すカード。中身はそれぞれの部品とシェルのテストで見る。
@@ -36,8 +36,13 @@ import { getHatagoesScreen } from '@/utility/hatagoes-catalog.js';
 import { HATASK_COMPACT_HEADINGS, defaultHataskHomeLayout, normalizeHataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import { hataTodayBackdrop } from '@/utility/hata-today-window.js';
 import { readHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
+import { currentExpression } from '@/utility/mascot-store.js';
+import type { Ref } from 'vue';
 import type { HataskHomeCardId, HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import type { HatagoesCatalogEntry } from '@/utility/hatagoes-catalog.js';
+
+// 本物の currentExpression は computed（読み取り専用）。上の vi.mock では書き換えられる ref にしているので、試しの中だけ型を合わせる
+const mockedExpression = currentExpression as unknown as Ref<object | null>;
 
 const now = new Date(2026, 10, 15, 14, 1);
 const today = '2026-11-15';
@@ -133,6 +138,43 @@ describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', ()
 		const home = root.querySelector('.hg-new-home')!;
 		expect(home.hasAttribute('data-fit')).toBe(fit);
 		expect(home.hasAttribute('data-flow')).toBe(!fit);
+	});
+
+	// 旗鯖fork(2026-12-13 利用者の指摘「ただ色を変えただけで全然季節感がありません」): 季節テーマの日付カードは季節の景色と右上の結び目
+	test('seasonal today card', async () => {
+		const props = baseProps({ theme: 'shogatsu' });
+		const root = await mountInShell(props, shellHost());
+		const card = root.querySelector('section[aria-label="Today"]')!;
+		expect(card.querySelector('[data-season-scene="shogatsu"]')).not.toBeNull();
+		expect(card.querySelector('[data-today-meadow]')).toBeNull();
+		expect(card.querySelector('[data-seasonal-tree]')).toBeNull();
+		expect(card.querySelector('[data-backdrop] > span')).toBeNull();
+		expect(card.querySelectorAll('[data-season-knot]').length).toBe(1);
+		expect(card.querySelector('[data-season-knot]')?.getAttribute('aria-hidden')).toBe('true');
+		props.theme = 'day';
+		await flush();
+		expect(card.querySelector('[data-season-scene]')).toBeNull();
+		expect(card.querySelector('[data-season-knot]')).toBeNull();
+	});
+
+	// 見直しで見つかった：結び目は窓の右上の角に重ねるので、そこにあるマスコットの○を半分ほど隠した。
+	// 今日の窓を隠したときも結び目だけが残り、1 列目の最初のカード（カレンダーの送るボタンなど）に乗った
+	test('season knot leaves the mascot and a hidden window alone', async () => {
+		const layout = ref<HataskHomeLayout>({ ...defaultHataskHomeLayout(), hidden: ['carousel'] as HataskHomeCardId[] });
+		const root = await mountInShell(baseProps({ theme: 'holly' }), { ...shellHost(), homeLayout: layout } as never);
+		expect(root.querySelector('[data-home-carousel]')).toBeNull();
+		expect(root.querySelector('[data-season-knot]')).toBeNull();
+		layout.value = { ...layout.value, hidden: [] };
+		await flush();
+		expect(root.querySelector('[data-season-knot]')).not.toBeNull();
+		mockedExpression.value = {};
+		await flush();
+		try {
+			expect(root.querySelector('[data-home-carousel] img[src="/files/mascot.webp"]')).not.toBeNull();
+			expect(root.querySelector('[data-season-knot]')).toBeNull();
+		} finally {
+			mockedExpression.value = null;
+		}
 	});
 
 	test('becomes the five-column merged home with the carousel, quick apps, Frequent and the HataGoes cards', async () => {
@@ -736,5 +778,20 @@ describe('Hatask new home (phone)', () => {
 		button(root, 'きもちをとてもいいで記録').click();
 		await flush();
 		expect(props.actions.recordMood).toHaveBeenCalledWith(5, '');
+	});
+});
+
+// 利用者の指摘（前からあったこと）：日付カードの点は右上の空き（HatagoesTodayWindow の --hgt-slot-dots-right）へ上げる。
+// マスコットの丸があるときはその左に、丸を省く細い列では端に置く
+describe('Hatask new home date card dots', () => {
+	test('dots clear the mascot ring', async () => {
+		const source = (await import('node:fs')).readFileSync((await import('node:path')).resolve(process.cwd(), 'src/components/hatask/HataskNewHome.vue'), 'utf8');
+		const style = source.slice(source.indexOf('<style'));
+		const rooms = [...style.matchAll(/\.window:has\(\.ring\) \{ --hgt-slot-dots-right: ([^;]+); \}/g)].map(match => match[1]);
+		// 丸の大きさ（62px・5 列で 46px）と、丸を省く列（1180px 以下）の 3 つ
+		expect([...rooms].sort()).toEqual(['12px', 'calc(12px + 46px + 8px)', 'calc(16px + 62px + 8px)']);
+		const ringSizes = [...style.matchAll(/\.ring \{[^}]*?width: (\d+)px;/g)].map(match => match[1]);
+		expect(ringSizes).toContain('62');
+		expect(ringSizes).toContain('46');
 	});
 });

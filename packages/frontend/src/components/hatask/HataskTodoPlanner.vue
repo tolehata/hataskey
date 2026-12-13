@@ -73,13 +73,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<p v-if="readOnly" :class="$style.notice"><i class="ti ti-lock" aria-hidden="true"></i><span>{{ labels.readOnly }}</span></p>
 
 	<div :class="$style.workspace">
-		<aside :class="$style.desktopRail" :aria-label="labels.viewSelector"><OrganizerContents/></aside>
+		<!-- 旗鯖fork(2026-12-13): data-season-* は季節テーマ（クリスマス・お正月）のあしらいの印（金の枠・済みの丸・明朝の題名。絵は hata-season-look.scss） -->
+		<aside :class="$style.desktopRail" :aria-label="labels.viewSelector" data-season-card><OrganizerContents/></aside>
 
-		<main :class="$style.content">
+		<main :class="$style.content" data-season-card>
 			<Transition :name="viewTransitionName" mode="out-in">
 				<div :key="view" :class="$style.viewPanel">
 					<header :class="$style.contentHeader">
-						<div><span :class="$style.eyebrow">{{ labels.todo }}</span><h2><i :class="currentViewOption.icon" aria-hidden="true"></i>{{ labels.views[view] }}</h2></div>
+						<div><span :class="$style.eyebrow">{{ labels.todo }}</span><h2 data-season-heading="plain"><i :class="currentViewOption.icon" aria-hidden="true"></i>{{ labels.views[view] }}</h2></div>
 						<div :class="$style.contentHeaderTools">
 							<span :class="$style.totalCount">{{ items.length }}</span>
 							<button v-if="inlineSearch" type="button" :class="$style.iconButton" :data-active="sortOpen" :aria-label="sortLabel" :title="sortLabel" :aria-expanded="sortOpen" aria-haspopup="menu" @click="openSortMenu">
@@ -118,7 +119,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="$style.completeCell">
 								<label :class="$style.checkLabel">
 									<input type="checkbox" :checked="item.done" :disabled="readOnly || selectionMode" :aria-label="item.done ? labels.reopenTask(item.text) : labels.completeTask(item.text)" @change="emit('complete', item, ($event.target as HTMLInputElement).checked)">
-									<span :class="$style.checkVisual"><i class="ti ti-check" aria-hidden="true"></i></span>
+									<span :class="$style.checkVisual" data-season-check><i class="ti ti-check" aria-hidden="true"></i></span>
 								</label>
 							</div>
 
