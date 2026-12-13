@@ -5,8 +5,9 @@ const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 import {
 	fallbackHataLook, HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookVars, hataLookView, hataTodayWindowMask,
-	hataLookSeasonPick, isHataLookTheme, isLightHataLook, loadHataLookMigrating, normalizeHataLookChoice, useHataLook,
+	hataLookSeason, hataLookSeasonPick, isHataLookTheme, isLightHataLook, loadHataLookMigrating, normalizeHataLookChoice, useHataLook,
 } from './hata-look.js';
+import { hataSvgUrl, kasumiTileSvg, snowTileSvg } from './hata-season-art.js';
 
 function luminance(hex: string): number {
 	const n = hex.replace('#', '');
@@ -54,14 +55,22 @@ describe('HataLook tokens', () => {
 		expect(normalizeHataLookChoice({ theme: 'holly', chosenAt: '2026-12-01T00:00:00.000Z' })).toEqual({ theme: 'holly', chosenAt: '2026-12-01T00:00:00.000Z' });
 	});
 
+	// 2026-12-13：季節かどうかを決めるのはここだけ（シェルの data-season と、今日の窓の景色が見る）
+	test('only the two seasonal themes have a season', () => {
+		expect(hataLookSeason('holly')).toBe('holly');
+		expect(hataLookSeason('shogatsu')).toBe('shogatsu');
+		for (const theme of HATA_LOOK_THEMES.filter(t => t !== 'holly' && t !== 'shogatsu')) expect(hataLookSeason(theme)).toBeNull();
+	});
+
 	test('the seasonal pair are light, tiled with a small svg, and filled with their own accent', () => {
 		for (const theme of ['holly', 'shogatsu'] as const) {
 			const vars = hataLookVars(theme) as Record<string, string>;
 			expect(vars['--hl-bg-image']).toContain('url("data:image/svg+xml,');
 			expect(vars['--hl-accent-fill']).toBe(HATA_LOOK_TOKENS[theme].accent);
 		}
-		// お正月の青海波は、地の色で上を消すので、いちばん上の層は地の色から始まるグラデーション
-		expect(HATA_LOOK_BLENDS.shogatsu!.bgImage.startsWith('linear-gradient(to bottom, #F7F2E8 0%')).toBe(true);
+		// 2026-12-13：お正月は霞と青海波の繰り返しのタイル 1 枚、クリスマスは金と緑のにじみの下に雪の結晶のタイル
+		expect(HATA_LOOK_BLENDS.shogatsu!.bgImage).toBe(hataSvgUrl(kasumiTileSvg()));
+		expect(HATA_LOOK_BLENDS.holly!.bgImage.endsWith(hataSvgUrl(snowTileSvg()))).toBe(true);
 		expect(HATA_LOOK_TOKENS.holly.bg).not.toBe(HATA_LOOK_TOKENS.noel.bg);
 	});
 

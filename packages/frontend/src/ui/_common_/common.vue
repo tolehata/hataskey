@@ -15,7 +15,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:class="$style.menuDrawerBg"
 		class="_modalBg"
 		@click="drawerMenuShowing = false"
-		@touchstart.passive="drawerMenuShowing = false"
 	></div>
 </Transition>
 
@@ -42,7 +41,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:class="$style.widgetsDrawerBg"
 		class="_modalBg"
 		@click="widgetsShowing = false"
-		@touchstart.passive="widgetsShowing = false"
 	></div>
 </Transition>
 
@@ -88,6 +86,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <XStreamIndicator/>
+
+<div id="iosBlurFix"></div>
 
 <div v-if="pendingApiRequestsCount > 0 && !props.loadingIntegrated" id="wait">
 	<svg viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
@@ -563,5 +563,19 @@ if ($i) {
 }
 [data-widget-border="off"] ._panel:not([data-post-form-visibility-border="on"]):hover {
 	box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--MI_THEME-fg) 28%, transparent), 0 4px 12px rgba(0,0,0,.06) !important;
+}
+
+// iOS 27のPWAで画面上部にブラーがかかる問題のワークアラウンド
+#iosBlurFix {
+	position: fixed;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 11px;
+	z-index: 2147483647;
+	pointer-events: none;
+	background-color: var(--MI_THEME-bg);
+	-webkit-background-clip: text;
+	background-clip: text;
 }
 </style>

@@ -5,6 +5,7 @@
 
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
+import type { HataSeason } from '@/utility/hata-look.js';
 
 // 旗鯖fork: HataGoes の「今日の窓」の文言。スライドの形と読み込みは utility/hata-carousel.ts。
 
@@ -35,13 +36,15 @@ export function hataJstDayNumber(now: Date): number {
 	return Math.floor((now.getTime() + JST_OFFSET_MS) / DAY_MS);
 }
 
-export type HataTodayBackdrop = 'meadow' | 'tree';
+export type HataTodayBackdrop = 'meadow' | 'tree' | HataSeason;
 
 /**
  * 旗鯖fork(2026-11-27 利用者の指示): 日付カード（今日の窓）の背景。草原と季節の木を日替わりで出す。
  * 草原は明るいテーマのときだけ（暗いテーマはいつも季節の木）。日本時間の日付で決めるので、その日のあいだは変わらず、端末をまたいでも同じ。
+ * 旗鯖fork(2026-12-13): 季節テーマ（クリスマス・お正月。hataLookSeason）のときは、日に関わらずその季節の景色（HataSeasonScene）。
  */
-export function hataTodayBackdrop(now: Date, light: boolean): HataTodayBackdrop {
+export function hataTodayBackdrop(now: Date, light: boolean, season: HataSeason | null = null): HataTodayBackdrop {
+	if (season) return season;
 	if (!light) return 'tree';
 	// 日の番号を整数のハッシュでかき混ぜ、いちばん上の桁で決める（ただの交互にしない）
 	let h = Math.imul(hataJstDayNumber(now) ^ 0x9e3779b9, 0x85ebca6b);

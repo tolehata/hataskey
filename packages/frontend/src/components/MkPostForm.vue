@@ -941,7 +941,7 @@ function showOtherSettings(anchor?: HTMLElement) {
 				text: i18n.ts.resetAreYouSure,
 			});
 			if (canceled) return;
-			clear();
+			clear({ resetHashtags: true });
 		},
 	}] satisfies MenuItem[];
 
@@ -969,7 +969,7 @@ function removeVisibleUser(user: Misskey.entities.UserLite) {
 	visibleRecipients.remove(user.id);
 }
 
-function clear() {
+function clear(options: { resetHashtags?: boolean } = {}) {
 	visibleRecipients.invalidateSelection();
 	text.value = '';
 	files.value = [];
@@ -985,6 +985,10 @@ function clear() {
 	externalReplyTarget.value = null;
 	externalRenoteTarget.value = null;
 	useExternalAccount.value = false;
+	if (options.resetHashtags) {
+		hashtags.value = '';
+		withHashtags.value = false;
+	}
 	// 旗鯖fork: 本家 2026.6.0 から取り込み: 下書きリセット時に未アップロードのファイルも解除されるように
 	uploader.reset();
 }

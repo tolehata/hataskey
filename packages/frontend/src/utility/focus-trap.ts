@@ -4,14 +4,20 @@
  */
 import { getHTMLElementOrNull } from '@/utility/get-dom-node-or-null.js';
 
-const focusTrapElements = new Set<HTMLElement>();
+type FocusTrapOptions = {
+	// 旗鯖fork: Hataskey の部品は zIndex を渡さずに呼ぶので、省いたときは計算済みのスタイルから読む
+	zIndex?: number;
+	hasInteractionWithOtherFocusTrappedEls?: boolean;
+};
+
+const focusTrapElements = new Map<HTMLElement, number>();
 const ignoreElements = [
 	'script',
 	'style',
 ];
 
 function containsFocusTrappedElements(el: HTMLElement): boolean {
-	return Array.from(focusTrapElements).some((focusTrapElement) => {
+	return Array.from(focusTrapElements.keys()).some((focusTrapElement) => {
 		return el.contains(focusTrapElement);
 	});
 }
@@ -28,8 +34,7 @@ function getHighestZIndexElement(): { el: HTMLElement; zIndex: number; } | null 
 	let highestZIndexElement: HTMLElement | null = null;
 	let highestZIndex = -Infinity;
 
-	focusTrapElements.forEach((el) => {
-		const zIndex = getZIndex(el);
+	focusTrapElements.forEach((zIndex, el) => {
 		if (zIndex > highestZIndex) {
 			highestZIndex = zIndex;
 			highestZIndexElement = el;
@@ -56,10 +61,10 @@ function releaseFocusTrap(el: HTMLElement, parent = false): void {
 		el.inert = false;
 	}
 
-	const highestZIndexElement = getHighestZIndexElement();
-
 	const parentEl = el.parentElement;
 	if (parentEl != null && el !== window.document.body) {
+		const highestZIndexElement = getHighestZIndexElement();
+
 		parentEl.childNodes.forEach((siblingNode) => {
 			const siblingEl = getHTMLElementOrNull(siblingNode);
 			if (!siblingEl) return;
@@ -77,28 +82,7 @@ function releaseFocusTrap(el: HTMLElement, parent = false): void {
 	}
 }
 
-export function focusTrap(el: HTMLElement, hasInteractionWithOtherFocusTrappedEls: boolean, parent: true): void;
-export function focusTrap(el: HTMLElement, hasInteractionWithOtherFocusTrappedEls?: boolean, parent?: false): { release: () => void; };
-export function focusTrap(el: HTMLElement, hasInteractionWithOtherFocusTrappedEls = false, parent = false): { release: () => void; } | void {
-	const highestZIndexElement = getHighestZIndexElement();
-
-	const highestZIndex = highestZIndexElement == null ? -Infinity : highestZIndexElement.zIndex;
-	const zIndex = getZIndex(el);
-
-	// If the element has a lower z-index than the highest z-index element, focus trap the highest z-index element instead
-	// Focus trapping for this element will be done in the release function
-	if (!parent && zIndex < highestZIndex) {
-		focusTrapElements.add(el);
-		if (highestZIndexElement) {
-			focusTrap(highestZIndexElement.el, hasInteractionWithOtherFocusTrappedEls);
-		}
-		return {
-			release: () => {
-				releaseFocusTrap(el);
-			},
-		};
-	}
-
+function applyFocusTrap(el: HTMLElement, hasInteractionWithOtherFocusTrappedEls: boolean): void {
 	if (el.inert === true) {
 		el.inert = false;
 	}
@@ -114,16 +98,28 @@ export function focusTrap(el: HTMLElement, hasInteractionWithOtherFocusTrappedEl
 				siblingEl.inert = true;
 			}
 		});
-		focusTrap(el.parentElement, hasInteractionWithOtherFocusTrappedEls, true);
+		applyFocusTrap(el.parentElement, hasInteractionWithOtherFocusTrappedEls);
+	}
+}
+
+// 旗鯖fork: 以前の呼び方（第 2 引数が hasInteractionWithOtherFocusTrappedEls の真偽値、または省略）も受ける
+export function focusTrap(el: HTMLElement, options: FocusTrapOptions | boolean = {}): { release: () => void; } {
+	const { zIndex: givenZIndex, hasInteractionWithOtherFocusTrappedEls = false } = typeof options === 'boolean' ? { hasInteractionWithOtherFocusTrappedEls: options } : options;
+	const zIndex = givenZIndex ?? getZIndex(el);
+	const highestZIndexElement = getHighestZIndexElement();
+
+	if (highestZIndexElement != null && zIndex < highestZIndexElement.zIndex) {
+		// Keep the lower layer registered so it can become active when the higher layer is released.
+		focusTrapElements.set(el, zIndex);
+		applyFocusTrap(highestZIndexElement.el, hasInteractionWithOtherFocusTrappedEls);
+	} else {
+		applyFocusTrap(el, hasInteractionWithOtherFocusTrappedEls);
+		focusTrapElements.set(el, zIndex);
 	}
 
-	if (!parent) {
-		focusTrapElements.add(el);
-
-		return {
-			release: () => {
-				releaseFocusTrap(el);
-			},
-		};
-	}
+	return {
+		release: () => {
+			releaseFocusTrap(el);
+		},
+	};
 }

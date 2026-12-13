@@ -10,6 +10,7 @@ import type { Packed } from '@/misc/json-schema.js';
 import type { } from '@/models/Blocking.js';
 import type { MiUser } from '@/models/User.js';
 import type { MiChannel } from '@/models/Channel.js';
+import type { MiNote } from '@/models/Note.js';
 import type { MiChannelFollowing } from '@/models/ChannelFollowing.js';
 import type { MiChannelFavorite } from '@/models/ChannelFavorite.js';
 import type { MiChannelMember } from '@/models/ChannelMember.js';
@@ -17,9 +18,15 @@ import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
 import { ChannelService } from '@/core/ChannelService.js';
 import { RoleService } from '@/core/RoleService.js';
+import { MAX_CHANNEL_PINNED_NOTES } from '@/const.js';
 import { DriveFileEntityService } from './DriveFileEntityService.js';
 import { NoteEntityService } from './NoteEntityService.js';
 import { In } from 'typeorm';
+
+function getPinnedNoteIds(channel: MiChannel): string[] {
+	// 上限の導入前に保存されたチャンネルでは、ピン留めされたノートの件数が上限を超えている場合がある。
+	return [...new Set(channel.pinnedNoteIds.slice(0, MAX_CHANNEL_PINNED_NOTES))];
+}
 
 @Injectable()
 export class ChannelEntityService {
@@ -64,6 +71,7 @@ export class ChannelEntityService {
 			favoritedSet?: Set<MiChannel['id']>;
 			memberSet?: Set<MiChannel['id']>;
 			iAmModerator?: boolean;
+			pinnedNotes?: Map<MiNote['id'], MiNote>;
 		},
 	): Promise<Packed<'Channel'>> {
 		const channel = typeof src === 'object' ? src : await this.channelsRepository.findOneByOrFail({ id: src });
@@ -110,11 +118,16 @@ export class ChannelEntityService {
 				: await this.channelService.canManage(channel, meId))
 			: false;
 
-		const pinnedNotes = channel.pinnedNoteIds.length > 0 ? await this.notesRepository.find({
-			where: {
-				id: In(channel.pinnedNoteIds),
-			},
-		}) : [];
+		const pinnedNoteIds = getPinnedNoteIds(channel);
+		let pinnedNotes: Packed<'Note'>[] | undefined;
+		if (detailed) {
+			const notesById = _hint_?.pinnedNotes ?? new Map(
+				(pinnedNoteIds.length > 0 ? await this.notesRepository.findBy({ id: In(pinnedNoteIds) }) : [])
+					.map(note => [note.id, note]),
+			);
+			const orderedNotes = pinnedNoteIds.map(id => notesById.get(id)).filter(note => note != null);
+			pinnedNotes = await this.noteEntityService.packMany(orderedNotes, me);
+		}
 
 		return {
 			id: channel.id,
@@ -125,7 +138,7 @@ export class ChannelEntityService {
 			userId: channel.userId,
 			bannerId: channel.bannerId,
 			bannerUrl: bannerUrl,
-			pinnedNoteIds: channel.pinnedNoteIds,
+			pinnedNoteIds,
 			color: channel.color,
 			isArchived: channel.isArchived,
 			usersCount: channel.usersCount,
@@ -145,17 +158,14 @@ export class ChannelEntityService {
 				canManage,
 			} : {}),
 
-			...(detailed ? {
-				pinnedNotes: (await this.noteEntityService.packMany(pinnedNotes, me)).sort((a, b) => channel.pinnedNoteIds.indexOf(a.id) - channel.pinnedNoteIds.indexOf(b.id)),
-			} : {}),
+			...(pinnedNotes !== undefined ? { pinnedNotes } : {}),
 		};
 	}
 
 	// 旗鯖fork: チャンネル一覧の N+1 を解消するバッチ pack。
 	//   - banner(DriveFile), following / favorited / member の exists、isModerator を
 	//     全件横断でまとめて 1 〜数クエリに集約する。
-	//   - detailed=true のときの pinnedNotes は noteEntityService.packMany 経由でさらに最適化される
-	//     ためここでは個別 pack に任せる(detailed リスト系エンドポイントは現状無い)。
+	//   - detailed=true のときの pinnedNotes は、上流 2026.12.0 と同じく上限内の ID をまとめて 1 回で引く。
 	@bindThis
 	public async packMany(
 		src: (MiChannel['id'] | MiChannel)[],
@@ -226,12 +236,19 @@ export class ChannelEntityService {
 			iAmModerator = isMod;
 		}
 
+		const pinnedNoteIds = detailed ? [...new Set(channels.flatMap(getPinnedNoteIds))] : [];
+		const pinnedNotes = pinnedNoteIds.length > 0
+			? await this.notesRepository.find({ where: { id: In(pinnedNoteIds) } })
+				.then(notes => new Map(notes.map(note => [note.id, note])))
+			: undefined;
+
 		return await Promise.all(channels.map(c => this.pack(c, me, detailed, {
 			bannerMap,
 			followingSet,
 			favoritedSet,
 			memberSet,
 			iAmModerator,
+			pinnedNotes,
 		})));
 	}
 }

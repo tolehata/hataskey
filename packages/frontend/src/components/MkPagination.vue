@@ -33,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 				<slot :items="getValue(paginator.items)" :fetching="paginator.fetching.value || paginator.fetchingOlder.value"></slot>
 				<div v-if="direction === 'down' || direction === 'both'" v-show="downButtonVisible">
-					<MkButton v-if="!downButtonLoading" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :class="$style.more" primary rounded @click="downButtonClick">
+					<MkButton v-if="!downButtonLoading" v-appear="prefer.s.enableInfiniteScroll && !downButtonOlderFetchFailed ? onDownButtonAppear : null" :class="$style.more" primary rounded @click="downButtonClick">
 						{{ i18n.ts.loadMore }}
 					</MkButton>
 					<MkLoading v-else/>
@@ -137,6 +137,12 @@ const downButtonVisible = computed(() => {
 const downButtonLoading = computed(() => {
 	return props.paginator.order.value === 'oldest' ? props.paginator.fetchingNewer.value : props.paginator.fetchingOlder.value;
 });
+const downButtonOlderFetchFailed = computed(() => props.paginator.order.value !== 'oldest' && props.paginator.fetchOlderFailed.value);
+
+function onDownButtonAppear() {
+	if (downButtonOlderFetchFailed.value) return;
+	downButtonClick();
+}
 
 function downButtonClick() {
 	if (props.paginator.order.value === 'oldest') {

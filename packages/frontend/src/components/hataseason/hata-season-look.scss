@@ -1,0 +1,271 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+/*
+ * 旗鯖fork(2026-12-13 利用者の指摘「hataskの正月、クリスマステーマがただ色を変えただけで全然季節感がありません」):
+ * 季節テーマ（クリスマス holly・お正月 shogatsu）の、色より先の見た目（シェル pages/hatagoes.vue が読み込む）。
+ * シェルの根に data-season="holly|shogatsu" が付いている間だけ効く。絵は根の --hs-*（utility/hata-season-art.ts の hataSeasonVars）。
+ * 今日の窓の景色は Vue の部品（components/hataseason/HataSeasonScene.vue）で、ここでは描かない。
+ *
+ * 部品の側は、決まった data 属性を付けるだけ（ハタキュテーマの data-kyu-* も同じように使う）:
+ *   data-season-heading          見出し。前に柊の小枝・梅の花。お正月は明朝
+ *   data-season-heading="plain"  明朝だけ（模様は付けない。前に記号があるもの）
+ *   data-season-count            件数の丸（クリスマスは実の赤）
+ *   data-season-count="fill"     塗りの件数（地の色ごとそのまま）
+ *   data-season-card             金の細い内枠を付けるカード
+ *   data-season-check            ToDo の済みの丸
+ *   data-season-garland          上の帯（ガーランド・水引を後ろに敷く）
+ *   data-season-hang             上の帯の飾りを吊るす空き（左右の絵のボタンとピルの間。クリスマスは玉、お正月は蝶結び）
+ *   data-season-knot             今日の窓の右上の結び目（リボン・水引）
+ *   data-home-empty-icon         何もないときの犬の記号（リース・鏡餅にかえる）
+ *   data-season-loading          読み込み中（玉・独楽にかえる）
+ *
+ * 決まり（hata-season-look.test.ts が見る）: 規則は入れ子にせず、どれも [data-season…] から書く。光らせない（影・外光・字のグラデーションを使わない）。
+ * 動きは [data-motion='true'] の下だけで、端末の「動きを減らす」でも止める。枠は outline で描くので、キーボードで選んだときの輪（:focus-visible）は消さない。
+ * 正本はモック docs/superpowers/mocks/2026-12-13-seasonal-look/overlay.js・overlay-extra.js。
+ */
+
+// Hatask を開く前（Hatady・HataFeed だけを開いたとき）でも、お正月の明朝（Shippori Mincho B1）が読めるように
+@use '../hatask/hatask-fonts.scss';
+
+/* ---------- 見出し：前に柊の小枝（クリスマス）・梅の花（お正月） ---------- */
+[data-season] :is([data-season-heading]:not([data-season-heading='plain']), [data-kyu-heading], .htk-garden-page h3, .htk-calendar-page h3, .htk-journal-page h3)::before {
+	content: '';
+	display: inline-block;
+	/* 細い列では字やボタンより先に模様が縮む（利用者の指摘「幅が狭いと背景側に表示がはみ出してしまう」）。字との間（6px）も箱に含める */
+	flex: 0 1 auto;
+	min-width: 0;
+	width: 26px;
+	height: 13px;
+	vertical-align: -1px;
+	background: var(--hs-motif) left center / contain no-repeat;
+}
+
+[data-season='shogatsu'] :is([data-season-heading]:not([data-season-heading='plain']), [data-kyu-heading], .htk-garden-page h3, .htk-calendar-page h3, .htk-journal-page h3)::before {
+	width: 20px;
+	height: 14px;
+}
+
+/* お正月の見出しは太い明朝 */
+[data-season='shogatsu'] :is([data-season-heading], [data-kyu-heading], .htk-garden-page h3, .htk-calendar-page h3, .htk-journal-page h3) {
+	font-family: 'Shippori Mincho B1', serif;
+	font-weight: 800;
+	letter-spacing: 0.01em;
+}
+
+/* ---------- 件数の丸：クリスマスは実の赤。塗りの件数（テーマの色の地に白い字）はそのまま（字だけ赤にすると緑の地で読めない） ---------- */
+[data-season='holly'] :is([data-season-count]:not([data-season-count='fill']), [data-kyu-count]:not([data-tone='fill'])) {
+	color: #B3262E;
+	border-color: #B3262E;
+}
+
+/* ---------- カードの金の細い内枠（光らせない、線 1 本）。Hatask の .htk-lg は ::before・::after を使っているので、どれも outline で描く ---------- */
+[data-season='holly'] :is([data-kyu-card], [data-season-card], .htk-lg):not(:focus-visible) {
+	outline: 1px solid rgba(176, 138, 62, 0.42);
+	outline-offset: -4px;
+}
+
+[data-season='shogatsu'] :is([data-kyu-card], [data-season-card], .htk-lg):not(:focus-visible) {
+	outline: 1px solid rgba(180, 138, 60, 0.5);
+	outline-offset: -4px;
+}
+
+/* ---------- 上のピル：クリスマスは白い縫い目、お正月は金の細線 ---------- */
+[data-season='holly'] [data-kyu-pill]:not(:focus-visible) {
+	outline: 1.4px dashed rgba(255, 255, 255, 0.75);
+	outline-offset: -5px;
+}
+
+[data-season='shogatsu'] [data-kyu-pill]:not(:focus-visible) {
+	outline: 1px solid #E3C88C;
+	outline-offset: -4px;
+}
+
+/* ---------- ToDo の済み：クリスマスは実の赤、お正月は朱の判子 ---------- */
+[data-season='holly'] :is(.todo-check .circle.done, input:checked + [data-season-check], [data-completing='true'] [data-season-check]) {
+	background: #B3262E;
+	border-color: #B3262E;
+}
+
+[data-season='shogatsu'] :is(.todo-check .circle.done, input:checked + [data-season-check], [data-completing='true'] [data-season-check]) {
+	background: var(--hs-done) center / 130% no-repeat;
+	border-color: transparent;
+	color: transparent;
+}
+
+[data-season='shogatsu'] .todo-check .circle.done svg {
+	display: none;
+}
+
+/* ---------- 何もないとき：犬の記号のかわりにリース・鏡餅 ---------- */
+[data-season] [data-home-empty-icon] {
+	display: none;
+}
+
+[data-season] [data-home-empty]::before {
+	content: '';
+	flex: none;
+	width: 64px;
+	height: 70px;
+	background: var(--hs-empty) center / contain no-repeat;
+}
+
+/* ---------- 読み込み中：スピナーのかわりにオーナメント・独楽 ---------- */
+[data-season] [data-season-loading] > svg {
+	opacity: 0;
+}
+
+[data-season] [data-season-loading] {
+	background: var(--hs-loading) center / contain no-repeat;
+}
+
+// クリスマスの玉は上の真ん中を軸に揺れ、お正月の独楽は下の真ん中を軸にふらつく
+[data-season='holly'][data-motion='true'] [data-season-loading] {
+	transform-origin: 50% 0;
+	animation: hs-swing 2.4s ease-in-out infinite alternate;
+}
+
+[data-season='shogatsu'][data-motion='true'] [data-season-loading] {
+	transform-origin: 50% 100%;
+	animation: hs-wobble 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes hs-swing {
+	from { transform: rotate(-8deg); }
+	to { transform: rotate(8deg); }
+}
+
+@keyframes hs-wobble {
+	from { transform: rotate(-6deg); }
+	to { transform: rotate(6deg); }
+}
+
+// 揺らす規則（[data-season='…'][data-motion='true'] …）と同じ強さにし、あとに置いて勝たせる
+@media (prefers-reduced-motion: reduce) {
+	[data-season][data-motion] [data-season-loading] {
+		animation: none;
+	}
+}
+
+/* ---------- 上の帯：もみのガーランド（クリスマス）・5 本の水引（お正月）。帯のボタンと字はその上に来る ---------- */
+[data-season] [data-season-garland]::before {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: -2px;
+	height: 44px;
+	z-index: -1;
+	pointer-events: none;
+	background-image: var(--hs-garland);
+	background-repeat: repeat-x;
+	background-size: auto 44px;
+}
+
+// 帯の飾り（クリスマスは赤と金の玉、お正月は蝶結び）は、帯の繰り返しや割合の位置に描くと、幅によって透けた絵のボタンの後ろに入った（見直しで見つかった）。
+// 左右の絵のボタンと真ん中のピルの間の空き（シェルが置く data-season-hang）の真ん中に吊るし、空きが狭いときは出さない。
+// 空きの上の端は、帯の上の端より 19〜20px 下にある（帯の上の余白 14px と、ピル 54・56px と絵のボタン 44px の高さの差の半分）
+[data-season] [data-season-hang] {
+	flex: 1 1 0;
+	align-self: stretch;
+	position: relative;
+	min-width: 0;
+	container: hs-hang / inline-size;
+	pointer-events: none;
+}
+
+@container hs-hang (min-width: 56px) {
+	[data-season] [data-season-hang]::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: -21px;
+		height: 44px;
+		background-position: center top;
+		background-repeat: no-repeat;
+		background-size: auto 44px;
+	}
+}
+
+[data-season] [data-season-hang='start']::before {
+	background-image: var(--hs-garland-ball-start), var(--hs-garland-knot);
+}
+
+[data-season] [data-season-hang='end']::before {
+	background-image: var(--hs-garland-ball-end), var(--hs-garland-knot);
+}
+
+// 狭い幅では見出しの並びが違う（ピルが無く、真ん中は題名）ので空きの印は置かず、帯を上へ寄せる。
+// 結びは、右のものは虫めがねと鐘の絵の後ろに掛かるので、閉じるとロゴの間の空きに 1 つだけ置く（画面で確かめた）。玉は吊るさない
+[data-season] [data-season-garland][data-narrow='true']::before {
+	top: -8px;
+	background-image: var(--hs-garland-knot), var(--hs-garland);
+	background-position: 25% 0, 0 0;
+	background-repeat: no-repeat, repeat-x;
+}
+
+/* ---------- 今日の窓の右上の結び目：クリスマスはリボン、お正月は紅白の水引 ----------
+ * 5 列を画面の高さに収めたとき（.root の data-fit、入れ物 htn が 960px 以上）だけ出す。
+ * 列ははみ出しを隠すので、列の余白（6px）の内に収め、窓の角に重ねて結ぶ。
+ * 段組み（縦の短い画面・幅 960 未満）では列がほどけて（display: contents）置き場が無いので出さない（画面で確かめた） */
+@container htn (min-width: 960px) {
+	[data-season='holly'] [data-fit] [data-season-knot] {
+		display: block;
+		z-index: 5;
+		top: 0;
+		right: 0;
+		width: 60px;
+		aspect-ratio: 92 / 74;
+		background: var(--hs-knot) center / contain no-repeat;
+	}
+
+	[data-season='shogatsu'] [data-fit] [data-season-knot] {
+		display: block;
+		z-index: 5;
+		top: 0;
+		right: 0;
+		width: 66px;
+		aspect-ratio: 92 / 64;
+		background: var(--hs-knot) center / contain no-repeat;
+	}
+}
+
+/* ---------- Hatask の各画面の右下に、柊ともみの枝（クリスマス）・松と梅と扇（お正月）。ホームには出さない ---------- */
+[data-season] .htk-akatsuki-layout {
+	isolation: isolate;
+}
+
+[data-season] .htk-akatsuki-layout:not([data-tab='home'])::before {
+	content: '';
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	z-index: -1;
+	pointer-events: none;
+	background: var(--hs-corner) right bottom / contain no-repeat;
+}
+
+[data-season='holly'] .htk-akatsuki-layout:not([data-tab='home'])::before {
+	width: 360px;
+	height: 230px;
+}
+
+[data-season='shogatsu'] .htk-akatsuki-layout:not([data-tab='home'])::before {
+	width: 380px;
+	height: 240px;
+}
+
+// 狭い幅では、枝が中身に重なるので出さない
+@media (max-width: 640px) {
+	[data-season] .htk-akatsuki-layout:not([data-tab='home'])::before {
+		display: none;
+	}
+}
+
+// シェルがスマホの並び（入れ物の幅 850px 以下、下にドックと作成のボタン）のときも出さない。縦のタブレット（641〜850px）で、枝がドックの後ろに入った
+[data-season][data-narrow='true'] .htk-akatsuki-layout:not([data-tab='home'])::before {
+	display: none;
+}

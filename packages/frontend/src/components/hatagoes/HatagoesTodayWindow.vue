@@ -13,6 +13,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:aria-roledescription="windowCopy.carousel"
 	:aria-label="windowCopy.noticesGreetings"
 	:data-touch-active="touchActive || undefined"
+	:data-scene-current="sceneCurrent || undefined"
+	:data-slot-current="slotCurrent || undefined"
 	@pointerdown="onPointerDown"
 	@pointerenter="hovered = true"
 	@pointerleave="hovered = false"
@@ -36,17 +38,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-current="String(current === 0)"
 			:inert="fade && current !== 0"
 			:style="$slots.default ? undefined : backgroundStyle(greeting)"
+			:data-season-scene="!$slots.default && greetingScene ? greetingScene : undefined"
 		>
 			<!-- 旗鯖fork: Hatask 統合の段階①b。PC の統合ホームでは1枚目に Hatask の日付カードを差し込む（キャンバス MergedPC）。 -->
 			<slot v-if="$slots.default"/>
 			<template v-else>
 				<!-- 旗鯖fork(2026-11-27 利用者の指示): 季節の木（既定）のときは、明るいテーマなら草原と日替わり。草原の日は白い文字のためにベールを必ず敷く -->
-				<MkSeasonalTree v-if="greetingBackdrop === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
+				<!-- 旗鯖fork(2026-12-13 利用者の指摘「ただ色を変えただけで全然季節感がありません」): 季節テーマ（クリスマス・お正月）では、季節の木のかわりに季節の景色。
+				景色は明るく、字はテーマの濃い色で載るので、ぼかし・ベールは敷かない。字が右寄りなら景色を左右反転して、山や小屋を字の反対側に置く -->
+				<HataSeasonScene v-if="greetingScene" :class="$style.tree" :season="greetingScene" :animated="motion" :mirrored="greeting.pos === 'right'"/>
+				<MkSeasonalTree v-else-if="greetingBackdrop === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
 				<HataTodayMeadow v-else-if="greetingBackdrop === 'meadow'" :class="$style.tree" :animated="motion"/>
 				<img v-else-if="greeting.bg === 'image' && greeting.image" :class="$style.cover" :src="greeting.image" alt="" decoding="async" data-kyu-dim>
-				<div v-if="greeting.blur > 0" :class="$style.blurLayer" data-today-blur :style="blurStyle(greeting.blur)" aria-hidden="true"></div>
+				<div v-if="greeting.blur > 0 && !greetingScene" :class="$style.blurLayer" data-today-blur :style="blurStyle(greeting.blur)" aria-hidden="true"></div>
 				<div v-if="greetingBackdrop === 'meadow'" :class="$style.meadowShade" :data-pos="greeting.pos" aria-hidden="true" data-meadow-shade></div>
-				<div v-if="greeting.blur > 0 || greetingBackdrop === 'meadow'" :class="$style.veil" :data-pos="greeting.pos" :data-backdrop="greetingBackdrop ?? undefined" aria-hidden="true"></div>
+				<div v-if="(greeting.blur > 0 && !greetingScene) || greetingBackdrop === 'meadow'" :class="$style.veil" :data-pos="greeting.pos" :data-backdrop="greetingBackdrop ?? undefined" aria-hidden="true"></div>
+				<!-- 旗鯖fork(2026-12-13 見直しで見つかった): 中央寄せや長い名前では、字が富士や木の濃い色に重なる。景色の枚には、字の側に紙の色の薄いベールを敷く -->
+				<div v-if="greetingScene" :class="$style.sceneVeil" :data-pos="greeting.pos" aria-hidden="true" data-scene-veil></div>
 				<div :class="$style.greeting" :data-pos="greeting.pos">
 					<p :class="$style.date">{{ dateLabel }}</p>
 					<h1 :class="$style.hello"><span v-for="line in greetingLines" :key="line">{{ line }}</span></h1>
@@ -67,11 +75,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:data-current="String(current === index + 1)"
 			:inert="fade && current !== index + 1"
 			:style="backgroundStyle(slide)"
+			:data-season-scene="slide.bg === 'tree' && season ? season : undefined"
 		>
-			<MkSeasonalTree v-if="slide.bg === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
+			<!-- 旗鯖fork(2026-12-13): 季節テーマでは、管理者が季節の木を選んだ枚だけを季節の景色にする（画像・単色の枚はそのまま） -->
+			<HataSeasonScene v-if="slide.bg === 'tree' && season" :class="$style.tree" :season="season" :animated="motion" :mirrored="slide.pos === 'right'"/>
+			<MkSeasonalTree v-else-if="slide.bg === 'tree'" :class="$style.tree" fit="cover" :animated="motion" :showCaption="false"/>
 			<img v-else-if="slide.bg === 'image' && slide.image" :class="$style.cover" :src="slide.image" alt="" loading="lazy" decoding="async" data-kyu-dim>
-			<div v-if="slide.blur > 0" :class="$style.blurLayer" data-today-blur :style="blurStyle(slide.blur)" aria-hidden="true"></div>
-			<div v-if="slide.blur > 0" :class="$style.veil" :data-pos="slide.pos" aria-hidden="true"></div>
+			<div v-if="slide.blur > 0 && !(slide.bg === 'tree' && season)" :class="$style.blurLayer" data-today-blur :style="blurStyle(slide.blur)" aria-hidden="true"></div>
+			<div v-if="slide.blur > 0 && !(slide.bg === 'tree' && season)" :class="$style.veil" :data-pos="slide.pos" aria-hidden="true"></div>
+			<div v-if="slide.bg === 'tree' && season" :class="$style.sceneVeil" :data-pos="slide.pos" aria-hidden="true" data-scene-veil></div>
 			<div :class="$style.notice" :data-pos="slide.pos">
 				<p v-if="slide.kicker" :class="$style.kicker">{{ slide.kicker }}</p>
 				<h2 :class="$style.noticeTitle"><span v-for="(line, lineIndex) in titleLines(slide.title)" :key="lineIndex">{{ line }}</span></h2>
@@ -110,14 +122,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useSlots, watch } from 'vue';
 import type { HataLookTheme, HataTodayWindowLayout } from '@/utility/hata-look.js';
 import type { HataCarousel, HataCarouselLook, HataTodaySlide } from '@/utility/hata-carousel.js';
 import MkSeasonalTree from '@/components/MkSeasonalTree.vue';
 import HataTodayMeadow from '@/components/hatagoes/HataTodayMeadow.vue';
+import HataSeasonScene from '@/components/hataseason/HataSeasonScene.vue';
 import HataKyuArt from '@/components/hatakyu/HataKyuArt.vue';
 import { prefer } from '@/preferences.js';
-import { hataTodayWindowMask, isLightHataLook } from '@/utility/hata-look.js';
+import { hataLookSeason, hataTodayWindowMask, isLightHataLook } from '@/utility/hata-look.js';
 import { hataTodayBackdrop, hataTodayGreeting, hataTodayDateLabel, splitJapaneseLines } from '@/utility/hata-today-window.js';
 import { defaultHataCarousel, hataCarouselHasButton, hataCarouselShowing } from '@/utility/hata-carousel.js';
 import { i18n } from '@/i18n.js';
@@ -176,8 +189,23 @@ const trackStyle = computed(() => {
 	const mask = hataTodayWindowMask(props.theme, props.layout);
 	return { maskImage: mask, WebkitMaskImage: mask };
 });
+// 旗鯖fork(2026-12-13): 季節テーマ（クリスマス・お正月）なら、その季節。ほかのテーマは null
+const season = computed(() => hataLookSeason(props.theme));
 /** あいさつの背景。管理者が季節の木（既定）を選んでいるときだけ日替わりにする（画像・単色はそのまま＝null） */
-const greetingBackdrop = computed(() => greeting.value.bg === 'tree' ? hataTodayBackdrop(props.now ?? clock.value, isLightHataLook(props.theme)) : null);
+const greetingBackdrop = computed(() => greeting.value.bg === 'tree' ? hataTodayBackdrop(props.now ?? clock.value, isLightHataLook(props.theme), season.value) : null);
+/** 旗鯖fork(2026-12-13): あいさつの枚に季節の景色を出すときの季節（季節テーマで、管理者が季節の木を選んでいるときだけ） */
+const greetingScene = computed(() => greetingBackdrop.value === 'holly' || greetingBackdrop.value === 'shogatsu' ? greetingBackdrop.value : null);
+const slots = useSlots();
+/**
+ * 旗鯖fork(2026-12-13 利用者の指摘・前からあったこと): 今の枚が、1 枚目に差し込まれた Hatask の日付カード（PC）か。
+ * 点が Next Task の紙の箱の字に重なっていたので、この間は点を右上の空き（空の上）へ上げる
+ */
+const slotCurrent = computed(() => current.value === 0 && slots.default != null && props.layout === 'desktop');
+/** 旗鯖fork(2026-12-13 見直しで見つかった): 今の枚が季節の景色か。景色は明るく、白い点・白い輪・白いボタンが溶けるので、テーマの色にする */
+// 日付カードの右上の空も、明るいテーマでは草原の空で白い点が溶けるので同じにする（--hl-text は暗いテーマでは明るい色）
+const sceneCurrent = computed(() => current.value === 0
+	? slots.default ? slotCurrent.value : greetingScene.value != null
+	: showing.value[current.value - 1]?.bg === 'tree' && season.value != null);
 const greetingLines = computed(() => hataTodayGreeting(props.now ?? clock.value, props.userName));
 const dateLabel = computed(() => hataTodayDateLabel(props.now ?? clock.value, props.layout === 'desktop'));
 
@@ -308,6 +336,8 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	aspect-ratio: 640 / 420;
 	background: var(--hl-bg, #0E1117);
 	isolation: isolate;
+	// 旗鯖fork(2026-12-13): 小さな窓（PC の 5 列のホーム）で、お知らせの字を詰める（下の @container hgt-window）
+	container: hgt-window / inline-size;
 
 	&[data-layout='mobile'] {
 		border-radius: 0;
@@ -538,6 +568,52 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	.root[data-layout='mobile'] & { font-size: 12px; }
 }
 
+// 旗鯖fork(2026-12-13): 季節の景色（HataSeasonScene）は明るいので、字は白ではなくテーマの濃い色にし、影も付けない
+.slide[data-season-scene] {
+	.greeting, .notice { color: var(--hl-text); text-shadow: none; }
+	.date, .message, .kicker { color: var(--hl-sub); }
+	// 見直しで見つかった：お知らせの字は幅いっぱいに伸び、長い題が富士・木・小屋に重なった。左右寄せのときは、広い窓では景色の空いた側に収める。
+	// 狭い窓（PC の 5 列のホームで幅 200〜300px）では半分にすると題が上にはみ出すので、240px までは今までの幅のまま（画面で確かめた）
+	.notice[data-pos='left'] { right: auto; max-width: min(calc(100% - 56px), max(52%, 240px)); }
+	.notice[data-pos='right'] { left: auto; max-width: min(calc(100% - 56px), max(52%, 240px)); }
+
+	.root[data-layout='mobile'] & .notice:is([data-pos='left'], [data-pos='right']) { max-width: min(calc(100% - 40px), max(52%, 240px)); }
+	// 白いボタンは雪や明るい空に溶けるので、テーマの色で塗る
+	.cta { background: var(--hl-accent); color: var(--hl-on-accent); }
+	.cta:focus-visible { outline-color: var(--hl-accent); }
+}
+
+// 景色の枚の字の側に敷く、紙の色の薄いベール（暗くはしない）。景色は字の反対側に残る。
+// 狭い窓では字が幅いっぱいになるので、半分より少し先まで敷く（富士は薄くなるが、日の丸・松・木は残る。画面で確かめた）
+.sceneVeil {
+	position: absolute;
+	inset: 0;
+	background: color-mix(in srgb, var(--hl-bg) 80%, transparent);
+	pointer-events: none;
+
+	&[data-pos='left'] {
+		mask-image: linear-gradient(to right, #000 0%, #000 56%, transparent 86%);
+		-webkit-mask-image: linear-gradient(to right, #000 0%, #000 56%, transparent 86%);
+	}
+
+	&[data-pos='right'] {
+		mask-image: linear-gradient(to left, #000 0%, #000 56%, transparent 86%);
+		-webkit-mask-image: linear-gradient(to left, #000 0%, #000 56%, transparent 86%);
+	}
+
+	&[data-pos='center'] {
+		mask-image: linear-gradient(to top, #000 0%, #000 34%, transparent 72%);
+		-webkit-mask-image: linear-gradient(to top, #000 0%, #000 34%, transparent 72%);
+	}
+}
+
+// お正月のあいさつは、太い明朝で
+.slide[data-season-scene='shogatsu'] .hello {
+	font-family: 'Shippori Mincho B1', serif;
+	font-weight: 800;
+	letter-spacing: 0.01em;
+}
+
 .cta {
 	align-self: flex-start;
 	display: flex;
@@ -625,6 +701,24 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .prev { left: 10px; }
 .next { right: 10px; }
 
+// 旗鯖fork(2026-12-13 利用者の指摘・前からあったこと): PC の 5 列のホームでは窓が小さい（幅 210〜285px・高さ 116〜145px）。
+// お知らせの題がどのテーマでも上にはみ出していたので、見出しの上の小さな字を省き、題は 2 行まで、ボタンは小さくして、点（下から 14〜22px）の上に収める
+@container hgt-window (max-width: 300px) {
+	.notice { left: 14px; right: 14px; bottom: 30px; gap: 5px; }
+	.kicker { display: none; }
+	.noticeTitle { font-size: 15px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+	.cta { height: 26px; margin-top: 0; padding: 0 12px; font-size: 12px; }
+}
+
+// 旗鯖fork(2026-12-13 利用者の指摘・前からあったこと): 長い題は、中くらいの窓（PC の 2 段組み。幅 415px ほど・高さ 270px ほど）でも上にはみ出していた。
+// 下（48px）と上の余白の間に入る 3 行までにする。季節テーマの左右寄せは幅を絞るので、行が増えやすい
+@container hgt-window (min-width: 301px) and (max-width: 480px) {
+	.noticeTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+}
+
+// スマホの窓は、お知らせの下の端が 92px 上で、上には点（26〜34px）がある。その間に入る 2 行までにする
+.root[data-layout='mobile'] .noticeTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
 .dots {
 	position: absolute;
 	z-index: 2;
@@ -638,6 +732,16 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 		top: 26px;
 		bottom: auto;
 	}
+}
+
+// 旗鯖fork(2026-12-13 利用者の指摘・前からあったこと): 日付カードの間は、Next Task の紙の箱に重ならないよう右上の空きへ。
+// 日付カードの側が --hgt-slot-dots-* で、マスコットの丸などをよけて置き場を決める
+.root[data-slot-current] .dots {
+	top: var(--hgt-slot-dots-top, 12px);
+	right: var(--hgt-slot-dots-right, 14px);
+	left: auto;
+	bottom: auto;
+	transform: none;
 }
 
 .dot {
@@ -658,5 +762,12 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	&:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 
 	@media (prefers-reduced-motion: reduce) { transition: none; }
+}
+
+// 旗鯖fork(2026-12-13 見直しで見つかった): 今の枚が季節の景色のときは、白い点と白いフォーカスの輪が雪や空に溶けるので、テーマの色にする
+.root[data-scene-current] {
+	.dot { background: color-mix(in srgb, var(--hl-text) 28%, transparent); }
+	.dot[data-current] { background: var(--hl-text); }
+	.dot:focus-visible, .arrow:focus-visible { outline-color: var(--hl-accent); }
 }
 </style>
