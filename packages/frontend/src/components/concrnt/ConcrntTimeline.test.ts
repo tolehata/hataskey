@@ -49,13 +49,13 @@ async function flush() {
 	for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
 }
 
-async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}) {
+async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string; listsInNavbar?: boolean } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}, exposed?: { value: unknown }) {
 	const props = reactive({ active: true, embedded: true, hataskeyUi: true, ...initial });
 	// The shells scroll their content element; the timeline measures "at the top" against it.
 	const target = window.document.createElement('main');
 	target.style.overflowY = 'auto';
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(ConcrntTimeline, props) });
+	const app = createApp({ render: () => h(ConcrntTimeline, { ...props, ref: (value: unknown) => { if (exposed) exposed.value = value; } }) });
 	setup(app);
 	app.directive('tooltip', {});
 	app.directive('appear', {});
@@ -354,5 +354,32 @@ describe('CTL realtime', () => {
 		expect(target.textContent).toContain('テスト投稿');
 		expect(target.textContent).not.toContain('新着 old-list');
 		expect(target.textContent).not.toContain('件の新しい投稿');
+	});
+
+	test('with the lists in the navbar, there is no list picker or toolbar and the shell switches lists via selectList', async () => {
+		calls.client.getLists.mockResolvedValue([
+			{ uri: 'list-main', name: 'いつものリスト', timelines: ['one'], pinned: true, excludeSelf: false, defaultPostHome: true, defaultPostTimelines: ['one'] },
+			{ uri: 'list-other', name: 'ほかのリスト', timelines: ['two'], pinned: false, excludeSelf: false, defaultPostHome: false, defaultPostTimelines: [] },
+		]);
+		const exposed = { value: null as null | { selectList: (uri: string) => Promise<void> } };
+		const { target } = await mountTimeline({ listsInNavbar: true }, () => {}, exposed as { value: unknown });
+		expect(target.querySelector('.list-trigger')).toBeNull();
+		expect(target.querySelector('button[aria-label="送信履歴"]')).toBeNull();
+		expect(target.querySelector('[data-concrnt-lists-in-navbar]')).not.toBeNull();
+		calls.client.getTimeline.mockClear();
+		await exposed.value!.selectList('list-other');
+		await flush();
+		expect(calls.saveSelection).toHaveBeenCalledWith('list-other');
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+		await exposed.value!.selectList('');
+		await flush();
+		expect(calls.saveSelection).toHaveBeenLastCalledWith(null);
+		expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+	});
+
+	test('elsewhere (deck, UI S) the list picker and toolbar stay', async () => {
+		const { target } = await mountTimeline();
+		expect(target.querySelector('.list-trigger')).not.toBeNull();
+		expect(target.querySelector('[data-concrnt-lists-in-navbar]')).toBeNull();
 	});
 });

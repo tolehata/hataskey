@@ -9,7 +9,8 @@
 import { computed, reactive, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import { concrntState, loadConcrntListSelection, runConcrntAction, saveConcrntListSelection } from './runtime.js';
-import type { ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntPinnedList } from './types.js';
+import { hasConcrntConsent } from './consent.js';
+import type { ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntPinnedList, ConcrntPublishResult } from './types.js';
 import { i18n } from '@/i18n.js';
 const composerCopy = i18n.ts._hata._concrnt._composer;
 const composerCopyX = i18n.tsx._hata._concrnt._composer;
@@ -61,9 +62,10 @@ export function resetConcrntDestinations(): void {
 	concrntDraft.destinations = null;
 }
 
+/** 空の uri は「ホーム」（自分のホームの TL だけ）。先頭のピンのリストは選ばない（設計書 6.2）。 */
 export const concrntSelectedList = computed(() => concrntListState.uri
 	? concrntListState.items.find(list => list.uri === concrntListState.uri)
-	: concrntListState.items.find(list => list.pinned));
+	: undefined);
 /** A list's default profile is used only if it is one of this account's profiles. */
 export const concrntPostProfile = computed(() => {
 	const owned = (id: string | null | undefined) => id != null && (concrntState.profiles.length === 0 || concrntState.profiles.some(profile => profile.id === id));
@@ -159,6 +161,7 @@ function clearLists(): void {
 // Credentials and profiles still form a strict boundary: never move a draft to another identity.
 watch(() => JSON.stringify([concrntState.currentOwner, concrntState.connection?.ccid, concrntState.connection?.ckid, concrntState.connection?.domain, concrntState.settings.profile]), resetConcrntDraft);
 watch(() => concrntState.revision, clearLists);
+watch(() => concrntState.revision, clearPins);
 
 async function openDialog(load: () => Promise<{ default: Component }>, props: Record<string, unknown> = {}, onClosed?: () => void): Promise<void> {
 	const [os, component] = await Promise.all([import('@/os.js'), load()]);
@@ -166,8 +169,8 @@ async function openDialog(load: () => Promise<{ default: Component }>, props: Re
 }
 
 /** The send journal: results to confirm and unsent steps to continue. */
-export function openConcrntHistory(): Promise<void> {
-	return openDialog(() => import('@/components/concrnt/ConcrntHistoryDialog.vue'));
+export function openConcrntHistory(onClosed?: () => void): Promise<void> {
+	return openDialog(() => import('@/components/concrnt/ConcrntHistoryDialog.vue'), {}, onClosed);
 }
 
 /** One post with its context, in a popup instead of a new tab. */
@@ -197,4 +200,58 @@ export async function openConcrntPostForm(options: { target?: ConcrntMessage; mo
 export function concrntVisiblePins(pins: readonly ConcrntPinnedList[], lists: readonly ConcrntList[]): ConcrntPinnedList[] {
 	const known = new Set(lists.map(list => list.uri));
 	return pins.filter(pin => known.has(pin.uri));
+}
+
+/** 公式アプリと共用のピン（2 段目の並び）。リストの一覧（concrntListState）とは別に読む。 */
+export const concrntPinState = reactive({
+	items: [] as ConcrntPinnedList[],
+	/** `items` reflect a successful read for the current identity. */
+	ready: false,
+	loading: false,
+	saving: false,
+});
+
+let pinRequest = 0;
+
+function clearPins(): void {
+	pinRequest++;
+	Object.assign(concrntPinState, { items: [], ready: false, loading: false, saving: false });
+}
+
+/** ピンを読み直す。同意が無い間は何も送らず false を返す。 */
+export async function refreshConcrntPins(): Promise<boolean> {
+	if (!hasConcrntConsent()) return false;
+	const id = ++pinRequest;
+	const revision = concrntState.revision;
+	const current = () => id === pinRequest && revision === concrntState.revision;
+	concrntPinState.loading = true;
+	try {
+		const items = await runConcrntAction(client => client.getPinnedLists(concrntState.settings.profile));
+		if (!current()) return false;
+		concrntPinState.items = items;
+		concrntPinState.ready = true;
+		return true;
+	} catch {
+		return false;
+	} finally {
+		if (current()) concrntPinState.loading = false;
+	}
+}
+
+/**
+ * ピンを書く（service が書く直前に読み直して change に通し、送った記録を通す）。書いたあとはピンとリストを読み直す。
+ * 同意が無い間は何も読まず書かずに null を返す。
+ */
+export async function saveConcrntPins(change: (current: ConcrntPinnedList[]) => ConcrntPinnedList[]): Promise<ConcrntPublishResult | null> {
+	if (!hasConcrntConsent()) return null;
+	const revision = concrntState.revision;
+	concrntPinState.saving = true;
+	try {
+		return await runConcrntAction(client => client.savePinnedLists(concrntState.settings.profile, change));
+	} finally {
+		if (revision === concrntState.revision) {
+			await Promise.all([refreshConcrntPins(), refreshConcrntLists()]);
+			if (revision === concrntState.revision) concrntPinState.saving = false;
+		}
+	}
 }

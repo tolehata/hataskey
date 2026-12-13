@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="rootEl" :class="$style.root" :data-embedded="embedded">
+<div ref="rootEl" :class="$style.root" :data-embedded="embedded" :data-concrnt-lists-in-navbar="listsInNavbar || undefined">
 	<MkLoading v-if="!state.initialized"/>
 	<div v-else-if="state.status !== 'connected'" :class="$style.empty">
 		<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
@@ -20,7 +20,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkButton link to="/settings/concrnt" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
 	</div>
 	<template v-else>
-		<div :class="$style.toolbar">
+		<!-- Hataskey UI ではナビバーの 2 段目（ConcrntCtlRow）がリスト選び・送信履歴・投稿を受け持つ。 -->
+		<div v-if="!listsInNavbar" :class="$style.toolbar">
 			<ConcrntListPicker :class="$style.listPicker" :modelValue="lists.uri" :lists="lists.items" :loading="lists.loading" :error="lists.error" :disabled="lists.pending || !active" @update:modelValue="selectList" @refresh="refreshConcrntLists"/>
 			<button v-tooltip="timelineCopy.history" class="_button" :class="$style.toolButton" :aria-label="timelineCopy.history" @click="openConcrntHistory()">
 				<i class="ti ti-history"></i><span v-if="pendingOperations" :class="$style.toolBadge">{{ pendingOperations }}</span>
@@ -29,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<MkInfo v-if="error" :class="$style.info" warn role="alert">{{ error }}</MkInfo>
 		<MkInfo v-if="unavailable" :class="$style.info" role="status">{{ timelineCopyX.unavailable({ unavailable }) }}</MkInfo>
-		<div v-if="showsNewPosts && !newNotesInNavbar" :class="$style.newPosts">
+		<div v-if="showsNewPosts && !newNotesInNavbar" :class="$style.newPosts" :data-under="listsInNavbar ? 'navbar' : 'toolbar'">
 			<button class="_buttonPrimary" :class="$style.newPostsButton" @click="releaseQueue()"><i class="ti ti-arrow-up" aria-hidden="true"></i><span>{{ newPostsText }}</span></button>
 		</div>
 		<MkLoading v-if="loading && !messages.length"/>
@@ -87,7 +88,9 @@ const props = withDefaults(defineProps<{
 	glassBg?: boolean;
 	/** The Hataskey UI shows waiting posts in its navbar when this matches the shown tab (see hataskey-timeline-new-notes). */
 	newNotesNavbarKey?: string;
-}>(), { active: true, embedded: false, hataskeyUi: false, glassBg: false });
+	/** The shell's navbar (2nd row) switches lists, so the list picker and toolbar are not shown here. */
+	listsInNavbar?: boolean;
+}>(), { active: true, embedded: false, hataskeyUi: false, glassBg: false, listsInNavbar: false });
 
 const visualMode = computed(() => !props.hataskeyUi ? 'legacy' as const : (prefer.r['simpleUi.deckMode']?.value ?? false) ? 'hataskey-deck' as const : 'hataskey-normal' as const);
 const spacing = computed(() => {
@@ -346,7 +349,7 @@ onBeforeUnmount(() => {
 /** Shells call this from their compose button while CTL is shown. */
 async function focusComposer(): Promise<void> { await openConcrntPostForm(); }
 
-defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(false), focusComposer });
+defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(false), focusComposer, selectList });
 </script>
 
 <style lang="scss" module>
@@ -423,6 +426,9 @@ defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(fa
 .newPosts {
 	position: sticky;
 	top: calc(var(--MI-stickyTop, 0px) + 56px);
+
+	/* ナビバーの 2 段目がリストを受け持つときは、ツールバーが無いので 2 段目（2 段のナビバー）の下から出す。 */
+	&[data-under='navbar'] { top: calc(var(--MI-stickyTop, 0px) + 102px + env(safe-area-inset-top, 0px)); }
 	z-index: 11;
 	display: flex;
 	justify-content: center;

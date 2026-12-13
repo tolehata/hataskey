@@ -64111,13 +64111,9 @@ export interface Locale extends ILocale {
                  */
                 "home": string;
                 /**
-                 * 先頭のピン留めリストを使用
+                 * 自分のホームのタイムラインだけ
                  */
                 "homeNote": string;
-                /**
-                 * （未設定時は自分のホーム）
-                 */
-                "homeFallback": string;
                 /**
                  * 選択できるリストがありません。
                  */
@@ -64146,6 +64142,110 @@ export interface Locale extends ILocale {
                  * 選択したリストを確認してください
                  */
                 "checkSelected": string;
+            };
+            "_ctlRow": {
+                /**
+                 * コンカレントのリスト
+                 */
+                "lists": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * ピン留めしていないリスト（開いている間だけ）
+                 */
+                "temporary": string;
+                /**
+                 * 新着あり
+                 */
+                "fresh": string;
+                /**
+                 * 探す（コミュニティ・ユーザー・投稿）
+                 */
+                "explore": string;
+                /**
+                 * 絵文字パック
+                 */
+                "emojiPacks": string;
+                /**
+                 * リストを編集
+                 */
+                "editLists": string;
+                /**
+                 * 送信履歴（確認が必要な送信 {n}件）
+                 */
+                "historyPending": ParameterizedString<"n">;
+                /**
+                 * 新着の受信をつなぎ直しています
+                 */
+                "reconnecting": string;
+            };
+            "_listEditor": {
+                /**
+                 * リスト
+                 */
+                "title": string;
+                /**
+                 * {n}個
+                 */
+                "count": ParameterizedString<"n">;
+                /**
+                 * 新しいリスト
+                 */
+                "create": string;
+                /**
+                 * 2段目に並べる
+                 */
+                "pinned": string;
+                /**
+                 * ドラッグで並べ替え
+                 */
+                "pinnedHint": string;
+                /**
+                 * ピン留めしていない
+                 */
+                "unpinned": string;
+                /**
+                 * 押すと、開いている間だけ2段目の末尾に出す
+                 */
+                "unpinnedHint": string;
+                /**
+                 * あなたのホーム
+                 */
+                "homeNote": string;
+                /**
+                 * まだリストがありません。
+                 */
+                "empty": string;
+                /**
+                 * 2段目にピン留めする
+                 */
+                "pin": string;
+                /**
+                 * ピン留めを外す
+                 */
+                "unpin": string;
+                /**
+                 * 直す
+                 */
+                "edit": string;
+                /**
+                 * {name}を上または下へ移動
+                 */
+                "reorder": ParameterizedString<"name">;
+                /**
+                 * 上・下の矢印キーでも並べ替えできます
+                 */
+                "reorderHint": string;
+                /**
+                 * ピン留めを保存できませんでした。
+                 */
+                "saveFailed": string;
+                /**
+                 * リストはコンカレントのアカウントに保存され、ほかのコンカレントのアプリでも同じ並びになります。
+                 */
+                "footer": string;
             };
             "_userPopup": {
                 /**

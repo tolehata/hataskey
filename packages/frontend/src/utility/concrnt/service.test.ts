@@ -112,10 +112,10 @@ describe('コンカレントの読み取り', () => {
 		api.getDocument.mockRejectedValue(new ConcrntProtocolError('network', 404));
 		api.queryAll.mockImplementation(async query => {
 			const q = query as { parent?: string; prefix?: string };
-			return q.parent === parent ? [signed(record(listUri, schemas.list, { name: '友達' }))]
+			return q.parent === parent ? [signed(record(listUri, schemas.list, { name: '友達', iconURL: 'https://emoji.example/friends.png' }))]
 				: q.prefix === `${listUri}/` ? [signed(record(`${listUri}/ref`, schemas.reference, { href: source }))] : [];
 		});
-		await expect(service.getLists('main')).resolves.toMatchObject([{ uri: listUri, name: '友達', timelines: [source], pinned: false }]);
+		await expect(service.getLists('main')).resolves.toMatchObject([{ uri: listUri, name: '友達', iconUrl: 'https://emoji.example/friends.png', timelines: [source], pinned: false }]);
 		await expect(service.getTimeline('main', listUri)).resolves.toMatchObject({ items: [], next: null, unavailable: 0, timelines: [concrntTimelineUri(self, 'main', 'home'), source] });
 		expect(api.getTimelineRanged.mock.calls[0]?.[0]).toEqual([concrntTimelineUri(self, 'main', 'home'), source]);
 		expect(api.commit).not.toHaveBeenCalled();
@@ -151,7 +151,8 @@ describe('コンカレントの読み取り', () => {
 		expect(api.commit).not.toHaveBeenCalled();
 	});
 
-	test('ホームは先頭ピンの参照先と自分のhomeを合わせ、取得失敗を区別する', async () => {
+	// 旗鯖fork: 2 段目の「ホーム」は自分のホームの TL だけを見るタブ（設計書 6.2）。先頭のピンのリストは混ぜない。
+	test('ホームはピンがあっても自分のhomeだけを読み、取得失敗を区別する', async () => {
 		const { api, docs, service } = setup();
 		const parent = `${concrntProfileUri(self, 'main')}/lists`;
 		const listUri = `${parent}/friends`;
@@ -164,7 +165,8 @@ describe('コンカレントの読み取り', () => {
 		});
 		api.getTimelineRanged.mockResolvedValue([{ href: original, timestamp: date }, { href: `${original}-missing`, timestamp: date }]);
 		const page = await service.getTimeline('main');
-		expect(api.getTimelineRanged.mock.calls[0]?.[0]).toEqual([concrntTimelineUri(self, 'main', 'home'), source]);
+		expect(api.getTimelineRanged.mock.calls[0]?.[0]).toEqual([concrntTimelineUri(self, 'main', 'home')]);
+		expect(page.timelines).toEqual([concrntTimelineUri(self, 'main', 'home')]);
 		expect(page.items.map(item => item.uri)).toEqual([original]);
 		expect(page.unavailable).toBe(1);
 		expect(api.commit).not.toHaveBeenCalled();

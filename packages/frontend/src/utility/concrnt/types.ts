@@ -43,6 +43,8 @@ export interface ConcrntList {
 	defaultPostTimelines: string[];
 	/** world-app pins may name the subprofile to post from. */
 	defaultProfile?: string;
+	/** list.json の iconURL（よそから来た字のまま。描く前に safeConcrntMediaUrl を通す）。 */
+	iconUrl?: string;
 }
 
 export interface ConcrntMedia {
@@ -193,3 +195,6 @@ export interface ConcrntTimelineInfo {
 	/** A read policy limits who sees posts here (鍵). */
 	restricted: boolean;
 }
+
+/** CTL の 2 段目の右のカプセルから開く板。 */
+export type ConcrntCtlPanel = 'explore' | 'emoji' | 'lists' | 'history';

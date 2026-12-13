@@ -71,6 +71,8 @@ afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAl
 
 describe('CTL post form', () => {
 	test('posts to Concrnt with the selected profile and list destination, then clears the draft', async () => {
+		// リストを選んでいない（ホーム）ときは自分のホームにだけ配るので、いつものリストを選んだ状態から始める。
+		calls.loadSelection.mockResolvedValue('list-main');
 		const posted = concrntPostedRevision.value;
 		const { target } = await mountForm();
 		write(target, 'コンカレントだけへ投稿');
@@ -114,6 +116,8 @@ describe('CTL post form', () => {
 	});
 
 	test('a reply goes to the chosen destinations, not the timelines of the original post', async () => {
+		// リストを選んでいない（ホーム）ときは自分のホームにだけ配るので、いつものリストを選んだ状態から始める。
+		calls.loadSelection.mockResolvedValue('list-main');
 		concrntDraft.target = { ...message, distributes: [] };
 		concrntDraft.mode = 'reply';
 		const { target } = await mountForm();

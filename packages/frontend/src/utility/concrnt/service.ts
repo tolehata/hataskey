@@ -547,7 +547,8 @@ export class ConcrntService {
 			const communities = references.flatMap(reference => reference.schema === CONCRNT_SCHEMAS.communityTimeline || reference.schema === CONCRNT_SCHEMAS.apInboxTimeline ? [reference.href] : []);
 			const pin = pins.find(item => item.uri === uri);
 			const defaultProfile = stringOf(pin?.defaultProfile);
-			return { uri, name: stringOf(valueOf(doc.value).name) ?? uri, timelines: [...new Set(timelines)], communities: [...new Set(communities)], pinned: Boolean(pin), excludeSelf: pin?.excludeSelf === true, defaultPostHome: pin?.defaultPostHome === true, defaultPostTimelines: stringsOf(pin?.defaultPostTimelines), ...(defaultProfile ? { defaultProfile } : {}) };
+			const iconUrl = stringOf(valueOf(doc.value).iconURL);
+			return { ...(iconUrl ? { iconUrl } : {}), uri, name: stringOf(valueOf(doc.value).name) ?? uri, timelines: [...new Set(timelines)], communities: [...new Set(communities)], pinned: Boolean(pin), excludeSelf: pin?.excludeSelf === true, defaultPostHome: pin?.defaultPostHome === true, defaultPostTimelines: stringsOf(pin?.defaultPostTimelines), ...(defaultProfile ? { defaultProfile } : {}) };
 		}));
 		return lists.sort((a, b) => {
 			const aIndex = pins.findIndex(pin => pin.uri === a.uri);
@@ -656,8 +657,8 @@ export class ConcrntService {
 	/** `timelines` is what was read, so the realtime stream listens to exactly the same set. */
 	async getTimeline(profile: string, listUri?: string, cursor?: string): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
 		this.check();
-		const lists = await this.getLists(profile);
-		const list = listUri ? lists.find(item => item.uri === listUri) : lists.find(item => item.pinned);
+		// 旗鯖fork: リストを選んでいないときは自分のホームの TL だけを読む（2 段目の「ホーム」。設計書 6.2）。
+		const list = listUri ? (await this.getLists(profile)).find(item => item.uri === listUri) : undefined;
 		if (listUri && !list) throw new Error(serviceCopy.listNotFound);
 		const timelines = [...new Set([...(list?.excludeSelf ? [] : [concrntTimelineUri(this.ccid, profile, 'home')]), ...(list?.timelines ?? [])])];
 		if (!timelines.length) return { items: [], next: null, unavailable: 0, timelines };

@@ -7,7 +7,7 @@
 			<div v-if="loading" class="picker-state" role="status">{{ listPickerCopy.loading }}</div>
 			<div v-else-if="error" class="picker-state" role="alert"><span>{{ error }}</span><button class="list-item" type="button" @click="emit('refresh')">{{ listPickerCopy.retry }}</button></div>
 			<template v-else>
-				<button class="list-item" type="button" :aria-pressed="!modelValue" :data-active="!modelValue || undefined" @click="select('')"><i class="concrnt-icon"></i><span>{{ listPickerCopy.home }}<small>{{ listPickerCopy.homeNote }}<br>{{ listPickerCopy.homeFallback }}</small></span><i v-if="!modelValue" class="ti ti-check"></i></button>
+				<button class="list-item" type="button" :aria-pressed="!modelValue" :data-active="!modelValue || undefined" @click="select('')"><i class="concrnt-icon"></i><span>{{ listPickerCopy.home }}<small>{{ listPickerCopy.homeNote }}</small></span><i v-if="!modelValue" class="ti ti-check"></i></button>
 				<p v-if="!lists.length" class="picker-state">{{ listPickerCopy.empty }}</p>
 				<button v-for="list in lists" :key="list.uri" class="list-item" type="button" :data-active="modelValue === list.uri || undefined" :aria-pressed="modelValue === list.uri" @click="select(list.uri)"><i class="ti ti-list" aria-hidden="true"></i><span>{{ list.name }}<small>{{ (list.excludeSelf ? listPickerCopyX.timelineCountExcludingHome : listPickerCopyX.timelineCount)({ count: list.timelines.length }) }}</small></span><i v-if="list.pinned" class="ti ti-pin" :title="listPickerCopy.pinned"></i><i v-if="modelValue === list.uri" class="ti ti-check"></i></button>
 				<button class="list-item picker-manage" type="button" @click="emit('refresh')"><i class="ti ti-refresh"></i><span>{{ listPickerCopy.refresh }}</span></button>

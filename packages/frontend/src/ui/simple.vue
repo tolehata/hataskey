@@ -219,7 +219,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div ref="navbarPullPillEl" :class="$style.topPill" :data-connection="connectionStripOpen" :data-notification="navbarNotificationShowing" :data-new-notes="!!navbarNewNotesContent">
 							<div :class="$style.navbarPullContent" :inert="pullRefresh.state.value.height > 8" :aria-hidden="pullRefresh.state.value.height > 8">
 								<div ref="notificationTargetEl" :class="$style.notificationViewport" :data-mobile="!isDesktop" :style="{ height: `${navbarNotificationShowing ? navbarNotificationHeight : 0}px` }"></div>
-								<div v-show="!mobileNotificationOnly || punchVisible" :class="$style.topPillNav">
+								<div v-show="!mobileNotificationOnly || punchVisible" :class="$style.topPillNav" :data-concrnt-row="concrntRowShown">
 									<MkMascotRestoreButton :class="$style.navbarMascot" :active="nativeNavbarVisible && !isDesktop"/>
 									<div :class="$style.topPillTabs">
 										<template v-for="item in highlightTopTabs" :key="item.id">
@@ -243,7 +243,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 											<span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :class="$style.topTabLabel">{{ copy.externalLocal }}</span>
 										</button>
 										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-label="i18n.ts._hata._concrnt.ctlLabel" @click="playSimpleNavMotion($event, 'timeline:concrnt'); switchTab('ctl')">
-											<i class="concrnt-icon" aria-hidden="true"></i><span v-if="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :class="$style.topTabLabel">CTL</span>
+											<!-- 旗鯖fork: 新着の受信をつなぎ直している・取りに行きに落ちている間だけ、印の右下に小さな点（つながっている間は何も出さない） -->
+											<span :class="$style.concrntMark"><i class="concrnt-icon" aria-hidden="true"></i><span v-if="concrntRealtimeDegraded" :class="$style.concrntRealtimeDot" :title="i18n.ts._hata._concrnt._ctlRow.reconnecting" data-concrnt-realtime></span></span><span v-if="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :class="$style.topTabLabel">CTL</span>
 										</button>
 										<div :class="$style.topTabDivider"></div>
 										<div :class="[$style.listTabPill, { [$style.listTabPillActive]: isListTimelinePage }]">
@@ -269,6 +270,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 											<button v-if="isAntennaTimelinePage" v-tooltip="copy.configureAntenna" :class="$style.listSelectBtn" :aria-label="copy.configureAntenna" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('antenna')"><i class="ti ti-settings"></i></button>
 										</div>
 									</div>
+									<!-- 旗鯖fork: CTL を開いている間だけ、タブの下に 2 段目（コンカレのリストと、探す・絵文字パック・リストを編集・送信履歴のカプセル）を折り返して出す -->
+									<ConcrntCtlRow v-if="concrntRowShown" :class="$style.concrntRow" :lists="concrntListState.items" :pins="concrntPinState.items" :selected="concrntListState.uri || null" :fresh="concrntFreshLists" :pendingCount="concrntPendingCount" :openPanel="concrntPanel" @select="selectConcrntRowList" @toggle="toggleConcrntPanel"/>
 								</div>
 								<!-- 旗鯖fork(2026-12-09): 切断の帯はタブの隣に固定する（PC はタブの下、スマホはタブの上）。通知は帯をはさんでタブと反対の側に出る -->
 								<MkConnectionStrip v-if="connectionNavbarOwned" ref="connectionStripEl" :place="isDesktop ? 'navbar' : 'navbarMobile'" :focusFallback="connectionStripFocusFallback" :data-mobile="!isDesktop" :class="$style.connectionStrip"/>
@@ -289,6 +292,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 					<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUI*): Hatady のタブのときは、タブのピルの下に絞り込みの2段目をくっつける -->
+					<!-- 旗鯖fork: 2 段目の「リストを編集」の板。ピルの右の端（カプセルの下）に重ねる。直す・新しいリストの窓は Task 14 でつなぐ -->
+					<ConcrntListEditor v-if="concrntRowShown && !mobileNotificationOnly && concrntPanel === 'lists'" :class="$style.concrntPanel" :lists="concrntListState.items" :pins="concrntPinState.items" @open="openConcrntRowList" @close="concrntPanel = null"/>
 					<HatadyTimelineFilterBar v-if="hatadyBarShown" :filter="hatadyFilter" variant="ui" layout="row" :labels="isDesktop ? 'full' : 'short'" :tone="footerIsDark ? 'dark' : 'light'" :class="$style.hatadyBar"/>
 					<div v-if="timelinePickerKind && !mobileNotificationOnly" :class="$style.timelinePicker" :aria-label="timelinePickerKind === 'list' ? copy.selectList : copy.selectAntenna">
 						<div v-if="timelinePickerItems.length === 0" :class="$style.timelinePickerEmpty">
@@ -343,7 +348,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</Transition>
 					<!-- 旗鯖fork: CTL の新着も、ほかの TL と同じナビバーの新着の帯に出す（newNotesNavbarKey） -->
-					<div v-if="concrntMounted" v-show="isConcrntTab" :class="$style.timelineContainer" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"><ConcrntTimeline ref="concrntTimeline" embedded hataskeyUi newNotesNavbarKey="main:ctl" :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive"/></div>
+					<!-- 旗鯖fork: 2 段目が出ている間は TL の始まりを 2 段の高さの分だけ下げ、リスト選びと道具の列はナビバーに任せる -->
+					<div v-if="concrntMounted" v-show="isConcrntTab" :class="[$style.timelineContainer, { [$style.timelineContainerConcrntRow]: concrntRowShown }]" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"><ConcrntTimeline ref="concrntTimeline" embedded hataskeyUi listsInNavbar newNotesNavbarKey="main:ctl" :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive"/></div>
 				</div>
 				<!-- 旗鯖fork: デッキモード (デスクトップのみ)。背景にヘッダー画像のぼかしを敷く(無効化可) -->
 				<div v-if="deckActive" data-hata-collapse-items :class="$style.deckArea">
@@ -523,6 +529,9 @@ import type { HataskeyNavbarNotice } from '@/utility/hataskey-notification-toast
 import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.vue';
 import { attachNavbarPullGesture, createNavbarPullRefresh, navbarPullRefreshKey, notificationNavbarPullKey } from '@/utility/navbar-pull-refresh.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
+// 旗鯖fork: CTL の 2 段目（リストのタブ・ピン・送信履歴）
+import { concrntListState, concrntPinState, openConcrntHistory, refreshConcrntLists, refreshConcrntPins } from '@/utility/concrnt/composer.js';
+import type { ConcrntCtlPanel } from '@/utility/concrnt/types.js';
 import { concrntPagePostContextKey, interceptConcrntPostRequest } from '@/utility/concrnt/post-interceptor.js';
 import { useHataskeyNavbarNotices } from '@/composables/use-hataskey-navbar-notices.js';
 import { attachIOSViewportRecovery } from '@/utility/ios-viewport-recovery.js';
@@ -599,6 +608,8 @@ const HatasabaDeck = defineAsyncComponent(() => import('./_common_/hatasaba-deck
 // 旗鯖fork: 「タイムライン上部に投稿フォームを表示する」設定で使用
 const MkPostForm = defineAsyncComponent(() => import('@/components/MkPostForm.vue'));
 const ConcrntTimeline = defineAsyncComponent(() => import('@/components/concrnt/ConcrntTimeline.vue'));
+const ConcrntCtlRow = defineAsyncComponent(() => import('@/components/concrnt/ConcrntCtlRow.vue'));
+const ConcrntListEditor = defineAsyncComponent(() => import('@/components/concrnt/ConcrntListEditor.vue'));
 const copy = i18n.ts._hata._hatasabaUi._simple;
 const copyx = i18n.tsx._hata._hatasabaUi._simple;
 const simpleNumberFormatter = new Intl.NumberFormat(versatileLang);
@@ -1014,8 +1025,40 @@ function getInitialTab(): TabType {
 
 const tab = ref<TabType>(getInitialTab());
 const concrntMounted = ref(false);
-const concrntTimeline = ref<{ refreshFromPull: () => Promise<void>; focusComposer: () => Promise<void> } | null>(null);
+const concrntTimeline = ref<{ refreshFromPull: () => Promise<void>; focusComposer: () => Promise<void>; selectList: (uri: string) => Promise<void> } | null>(null);
 watch(isConcrntTab, selected => { if (selected) concrntMounted.value = true; }, { immediate: true });
+// 旗鯖fork: CTL を開いている間だけ、上部ナビバーを 2 段にしてコンカレのリストを並べる（設計書 6.2）。
+const concrntRowShown = computed(() => showCTL.value && isConcrntTab.value && !highlightsOpen.value && !isCollectionTimelinePage.value && !isPageView.value && !deckActive.value);
+const concrntPanel = ref<ConcrntCtlPanel | null>(null);
+const concrntPendingCount = computed(() => concrntState.operations.filter(operation => operation.status === 'unknown' || operation.status === 'partial').length);
+// 新着の点：いまの socket（realtime.ts）は開いている TL だけを聞き、開いているリストには点を出さないので、ほかのリストを聞くまでは空。
+const concrntFreshLists = computed<string[]>(() => []);
+const concrntRealtimeDegraded = computed(() => concrntState.realtime === 'reconnecting' || concrntState.realtime === 'polling');
+watch([isConcrntTab, () => concrntState.status], ([selected, status]) => { if (selected && status === 'connected') void refreshConcrntPins(); }, { immediate: true });
+
+/** 2 段目のタブ。null はホーム（自分のホームの TL だけ）。 */
+function selectConcrntRowList(uri: string | null): void {
+	if (concrntPanel.value === 'explore') concrntPanel.value = null;
+	void concrntTimeline.value?.selectList(uri ?? '');
+}
+
+function openConcrntRowList(uri: string): void {
+	concrntPanel.value = null;
+	selectConcrntRowList(uri);
+}
+
+function toggleConcrntPanel(panel: ConcrntCtlPanel): void {
+	if (concrntPanel.value === panel) { concrntPanel.value = null; return; }
+	concrntPanel.value = panel;
+	if (panel === 'history') {
+		const closed = () => { if (concrntPanel.value === 'history') concrntPanel.value = null; };
+		openConcrntHistory(closed).catch(closed);
+		return;
+	}
+	if (panel === 'lists') { void refreshConcrntLists(); void refreshConcrntPins(); }
+	// TODO(Task 8): 'emoji' で絵文字パックの板を開く。TODO(Task 13): 'explore' で CTL の TL の場所に「探す」を出す。いまはボタンの × だけ。
+}
+
 const timelineSlideDirection = ref<1 | -1>(1);
 
 // Role changes also retire the active stream; saved tab preferences are retained.
@@ -1027,6 +1070,8 @@ const punchBusy = ref(false);
 const punchVisible = ref(false);
 const nativeTimeline = ref<InstanceType<typeof MkStreamingNotesTimeline> | null>(null);
 const highlightsOpen = ref(false);
+// 旗鯖fork: 2 段目が隠れたら、開いていた板も閉じる（concrntRowShown は highlightsOpen を読むので、その宣言のあとで見張る）。
+watch(concrntRowShown, shown => { if (!shown) concrntPanel.value = null; });
 const highlightsMounted = ref(false);
 const highlightsButton = ref<HTMLButtonElement | null>(null);
 const highlightsView = ref<HTMLElement | null>(null);
@@ -4031,6 +4076,22 @@ onUnmounted(() => {
     order:1; display:flex; align-items:center; gap:2px; padding:4px 6px;
     width:max-content; max-width:100%; min-width:0; box-sizing:border-box;
 }
+// 旗鯖fork: CTL の 2 段目はタブの下に折り返す。ピルの幅は 1 段目で決め（2 段目は contain で幅を押し広げない）、狭すぎるときだけ広げる
+.topPillNav[data-concrnt-row='true'] { flex-wrap:wrap; justify-content:center; min-width:min(560px,calc(100vw - 32px)); }
+.concrntRow {
+    flex:1 0 100%; contain:inline-size; box-sizing:border-box;
+    margin:4px -6px -4px; padding:6px 8px;
+    border-top:1px solid color-mix(in srgb,var(--MI_THEME-divider) 60%,transparent);
+}
+.concrntPanel {
+    position:absolute; top:calc(100% + 8px); right:0; z-index:3;
+    width:min(380px,calc(100vw - 32px)); pointer-events:auto;
+}
+.concrntMark { position:relative; display:inline-grid; }
+.concrntRealtimeDot {
+    position:absolute; right:-3px; bottom:-2px; width:7px; height:7px; border-radius:999px;
+    background:var(--MI_THEME-warn); box-shadow:0 0 0 2px var(--MI_THEME-panel);
+}
 .navbarMascot { margin-block:-2px; }
 .topPillTabs {
     display:flex; align-items:center; gap:2px;
@@ -4234,6 +4295,9 @@ onUnmounted(() => {
 .timelineContainer[data-hatady-bar='on'] { padding-top:calc(124px + env(safe-area-inset-top,0px)); }
 .desktopLayout .timelineContainer[data-hatady-bar='on'] { padding-top:124px; }
 .hatadyBar { width:min(600px,calc(100vw - 32px)); max-width:100%; }
+/* 旗鯖fork: CTL の 2 段目（約 45px）が付くぶん、TL の始まりを下げてカードを 2 段目に潜らせない */
+.timelineContainerConcrntRow { padding-top:calc(102px + env(safe-area-inset-top,0px)); }
+.desktopLayout .timelineContainerConcrntRow { padding-top:102px; }
 .timelineContainerWithFixedForm { padding-top:0; }
 /* 旗鯖fork: CTL 表示中は通常TLを隠す。Transition 直下の子に v-show を付けると persisted 扱いになり、
    キー付きの入れ替えが壊れる (タブ切り替えで投稿欄・TL が消える不具合の再発)。クラスで隠す。 */
