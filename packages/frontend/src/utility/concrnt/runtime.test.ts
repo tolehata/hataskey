@@ -370,6 +370,29 @@ describe('接続先の表示情報', () => {
 		expect(runtime.concrntState.server).toEqual({ domain: fixtures.credential.domain, name: '新しいサーバー名' });
 	});
 
+	test('updateConcrntPreferences は接続を止めず・確かめ直さず、設定だけを保存する', async () => {
+		const runtime = await import('./runtime.js');
+		await runtime.linkConcrnt(fixtures.credential.secret, fixtures.credential.domain);
+		fixtures.storage.saveConnection.mockClear();
+		fixtures.serverInfo.mockClear();
+		const before = { ...runtime.concrntState.server! };
+		await runtime.updateConcrntPreferences({ crosspostAlways: true });
+		expect(runtime.concrntState.settings.crosspostAlways).toBe(true);
+		expect(runtime.concrntState.status).toBe('connected');
+		expect(runtime.concrntState.server).toEqual(before);
+		expect(fixtures.serverInfo).not.toHaveBeenCalled();
+		expect(fixtures.storage.saveConnection).toHaveBeenCalledTimes(1);
+		expect(fixtures.storage.saveConnection.mock.calls[0][2]).toMatchObject({ crosspostAlways: true });
+	});
+
+	test('updateConcrntPreferences は接続していないと投げ、保存も設定の変更もしない', async () => {
+		const runtime = await import('./runtime.js');
+		fixtures.storage.saveConnection.mockClear();
+		await expect(runtime.updateConcrntPreferences({ crosspostAlways: true })).rejects.toThrow();
+		expect(fixtures.storage.saveConnection).not.toHaveBeenCalled();
+		expect(runtime.concrntState.settings.crosspostAlways).not.toBe(true);
+	});
+
 	test('同じ接続の再確認失敗では直前の表示情報を失わない', async () => {
 		const runtime = await import('./runtime.js');
 		await runtime.linkConcrnt(fixtures.credential.secret, fixtures.credential.domain);

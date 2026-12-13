@@ -996,6 +996,7 @@ function clear(options: { resetHashtags?: boolean } = {}) {
 	externalReplyTarget.value = null;
 	externalRenoteTarget.value = null;
 	useExternalAccount.value = false;
+	concrntCrosspost.reset(); // 旗鯖fork: コンカレへの同時投稿。入れ方・送り先を既定に戻す
 	if (options.resetHashtags) {
 		hashtags.value = '';
 		withHashtags.value = false;
@@ -1809,7 +1810,7 @@ const concrntCrosspost = useConcrntCrosspostForm({
 });
 
 const concrntBadgeButton = useTemplateRef<HTMLElement>('concrntBadgeButton');
-const concrntBadgeLongPress = usePostLongPress(anchor => { concrntCrosspost.openPicker(anchor); });
+const concrntBadgeLongPress = usePostLongPress(anchor => { concrntCrosspost.openPicker(anchor); }, { markTip: false });
 
 function onConcrntBadgeClick() {
 	if (concrntBadgeLongPress.consumeClick()) return;

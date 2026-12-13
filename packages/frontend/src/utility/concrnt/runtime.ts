@@ -93,8 +93,8 @@ async function locked<T>(_account: string, action: () => Promise<T>): Promise<T>
 	return result;
 }
 
-function broadcast(kind: 'reload' | 'remove' | 'clear', account = owner()): void {
-	channel?.postMessage({ kind, owner: account });
+function broadcast(kind: 'reload' | 'remove' | 'clear' | 'preferences', account = owner(), patch?: Partial<ConcrntSettings>): void {
+	channel?.postMessage({ kind, owner: account, patch });
 }
 
 function purgeKey(account?: string, unlink = false): string { return `${PURGE_PREFIX}${unlink ? 'unlink:' : ''}${encodeURIComponent(account ?? '*')}`; }
@@ -155,6 +155,11 @@ function listen(): void {
 	channel = new BroadcastChannel('hataskey-concrnt');
 	channel.onmessage = event => {
 		if (event.data?.kind !== 'clear' && event.data?.owner !== owner()) return;
+		// 旗鯖fork: 接続に関わらない設定の変更は、接続を止めず、その値だけを写す。
+		if (event.data?.kind === 'preferences') {
+			if (event.data.owner === owner() && concrntState.connection) concrntState.settings = normalizeConcrntSettings({ ...concrntState.settings, ...event.data.patch });
+			return;
+		}
 		invalidate();
 		credential = null;
 		concrntState.connection = null;
@@ -387,6 +392,25 @@ export async function updateConcrntSettings(patch: Partial<ConcrntSettings>): Pr
 		broadcast('reload');
 	} finally { if (version === generation) concrntState.busy = false; }
 	if (value && next.enabled) await recheckConcrnt();
+}
+
+/**
+ * 旗鯖fork: 接続に関わらない設定（投稿フォームの「常に同時投稿する」）だけを保存する。
+ * updateConcrntSettings と違い、接続を止めず・確かめ直さず、ほかのタブにはその値だけを知らせる。つながっていなければ投げる。
+ */
+export async function updateConcrntPreferences(patch: Partial<Pick<ConcrntSettings, 'crosspostAlways'>>): Promise<void> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	if (!account || !concrntState.connection) throw new Error(runtimeCopy.waitForConnect);
+	const next = normalizeConcrntSettings({ ...concrntState.settings, ...patch });
+	const value = credential;
+	await locked(account, async () => {
+		if (owner() !== account) throw aborted();
+		await getConcrntStorage().saveConnection(account, next.save === 'device' ? value : null, next);
+	});
+	if (owner() !== account || !concrntState.connection) throw aborted();
+	concrntState.settings = { ...concrntState.settings, crosspostAlways: next.crosspostAlways };
+	broadcast('preferences', account, { crosspostAlways: next.crosspostAlways });
 }
 
 export async function unlinkConcrnt(): Promise<void> {

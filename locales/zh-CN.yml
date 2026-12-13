@@ -16001,6 +16001,7 @@ _hata:
       skipped: "此帖子不会同时发布到 Concrnt"
       previewOpen: "在 Concrnt 中的显示效果"
       offline: "无法连接到 Concrnt。连接后将发送。"
+      saveFailed: "无法保存设置"
       _skip:
         cw: "设置了内容警告的帖子无法同时发布。"
         visibility: "公开范围不是“公开”的帖子无法同时发布。"

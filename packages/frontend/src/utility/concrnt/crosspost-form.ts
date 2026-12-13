@@ -14,7 +14,7 @@ import type { ConcrntCrosspostPlan, ConcrntCrosspostSource } from './crosspost.j
 import { startConcrntCrosspost } from './crosspost-queue.js';
 import { concrntListState, concrntSelectedList, refreshConcrntLists } from './composer.js';
 import { hasConcrntConsent } from './consent.js';
-import { concrntState, updateConcrntSettings } from './runtime.js';
+import { concrntState, updateConcrntPreferences } from './runtime.js';
 import type { ConcrntCrosspostTarget } from './types.js';
 import type { MenuItem } from '@/types/menu.js';
 import { customEmojisMap } from '@/custom-emojis.js';
@@ -77,6 +77,13 @@ export function useConcrntCrosspostForm(options: ConcrntCrosspostFormOptions) {
 		if (value && !concrntListState.ready && !concrntListState.loading) void refreshConcrntLists();
 	}, { immediate: true });
 
+	/** 投稿し終えたあと（フォームを空にするとき）。入れ方も送り先の選びも、開いたときの既定に戻す。 */
+	function reset(): void {
+		touched = false;
+		crosspost.value = concrntState.settings.crosspostAlways === true;
+		target.value = defaultConcrntCrosspostTarget();
+	}
+
 	function toggle(): void {
 		crosspost.value = !crosspost.value;
 	}
@@ -100,7 +107,10 @@ export function useConcrntCrosspostForm(options: ConcrntCrosspostFormOptions) {
 
 	const alwaysRef = computed<boolean>({
 		get: () => concrntState.settings.crosspostAlways === true,
-		set: (value) => { void updateConcrntSettings({ crosspostAlways: value }).catch(() => {}); },
+		set: (value) => {
+			// 接続は止めない軽い保存。失敗したら知らせる（スイッチは保存された値のまま）。
+			void updateConcrntPreferences({ crosspostAlways: value }).catch(() => { os.toast(copy.saveFailed); });
+		},
 	});
 	const destinationText = computed(() => copyX.destination({ label: label.value }));
 
@@ -142,5 +152,5 @@ export function useConcrntCrosspostForm(options: ConcrntCrosspostFormOptions) {
 		void startConcrntCrosspost(note, prepared.plan, prepared.target).catch(() => {});
 	}
 
-	return { available, crosspost, target, on, plan, noDestination, blocked, offline, label, toggle, chooseTarget, openPicker, menuItems, snapshot, start };
+	return { reset, available, crosspost, target, on, plan, noDestination, blocked, offline, label, toggle, chooseTarget, openPicker, menuItems, snapshot, start };
 }

@@ -64132,6 +64132,10 @@ export interface Locale extends ILocale {
                  * コンカレントに接続できません。接続後に送信します。
                  */
                 "offline": string;
+                /**
+                 * 設定を保存できませんでした
+                 */
+                "saveFailed": string;
                 "_skip": {
                     /**
                      * CWを設定したノートは同時投稿できません。

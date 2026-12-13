@@ -15888,6 +15888,7 @@ _hata:
       skipped: "此貼文不會同時發佈到 Concrnt"
       previewOpen: "在 Concrnt 中的顯示效果"
       offline: "無法連線到 Concrnt。連線後將傳送。"
+      saveFailed: "無法儲存設定"
       _skip:
         cw: "設定了內容警告的貼文無法同時發佈。"
         visibility: "公開範圍不是「公開」的貼文無法同時發佈。"

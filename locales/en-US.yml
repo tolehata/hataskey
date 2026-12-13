@@ -16436,6 +16436,7 @@ _hata:
       skipped: "This note will not be posted to Concrnt"
       previewOpen: "How it looks on Concrnt"
       offline: "Cannot connect to Concrnt. It will be sent after reconnecting."
+      saveFailed: "Could not save the setting"
       _skip:
         cw: "Notes with a content warning cannot be posted to Concrnt."
         visibility: "Notes with a visibility other than Public cannot be posted to Concrnt."

@@ -15,6 +15,7 @@ import { i18n } from '@/i18n.js';
 const mocks = vi.hoisted(() => ({
 	consent: { value: true },
 	update: vi.fn(async () => {}),
+	toast: vi.fn(),
 	start: vi.fn(async () => 'sent' as const),
 	popup: vi.fn(() => ({ dispose: vi.fn() })),
 	refresh: vi.fn(async () => true),
@@ -28,7 +29,7 @@ vi.mock('@/utility/concrnt/runtime.js', async () => {
 			connection: { ccid: 'con1example', ckid: 'cck1example', domain: 'social.example' } as object | null, status: 'connected', profiles: [],
 			settings: { enabled: true, profile: 'main', crosspostAlways: false },
 		}),
-		updateConcrntSettings: mocks.update,
+		updateConcrntPreferences: mocks.update,
 	};
 });
 vi.mock('@/utility/concrnt/consent.js', () => ({ hasConcrntConsent: () => mocks.consent.value }));
@@ -42,7 +43,7 @@ vi.mock('@/utility/concrnt/composer.js', async () => {
 	};
 });
 vi.mock('@/custom-emojis.js', () => ({ customEmojisMap: { has: (name: string) => mocks.emojis.has(name) } }));
-vi.mock('@/os.js', () => ({ popup: mocks.popup }));
+vi.mock('@/os.js', () => ({ popup: mocks.popup, toast: mocks.toast }));
 vi.mock('@/components/concrnt/ConcrntDestinationPicker.vue', () => ({ default: { name: 'ConcrntDestinationPickerStub' } }));
 
 const { useConcrntCrosspostForm } = await import('@/utility/concrnt/crosspost-form.js');
@@ -111,12 +112,40 @@ describe('menu', () => {
 		expect((items[1].icon as string)).toMatch(/^ti ti-/);
 	});
 
-	test('the always switch saves crosspostAlways', () => {
+	test('the always switch saves crosspostAlways through the light preferences write', () => {
 		const { form } = setup();
 		const always = (form.menuItems() as Array<{ ref: Ref<boolean> }>)[3].ref;
 		expect(always.value).toBe(false);
 		always.value = true;
 		expect(mocks.update).toHaveBeenCalledWith({ crosspostAlways: true });
+		expect(mocks.toast).not.toHaveBeenCalled();
+	});
+
+	test('a failing save tells the user, and the switch keeps showing the stored value', async () => {
+		mocks.update.mockRejectedValueOnce(new Error('busy'));
+		const { form } = setup();
+		const always = (form.menuItems() as Array<{ ref: Ref<boolean> }>)[3].ref;
+		always.value = true;
+		await vi.waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('設定を保存できませんでした'));
+		expect(always.value).toBe(false);
+	});
+
+	test('reset (after a post) returns the switch and the target to the defaults', () => {
+		runtime.concrntState.settings.crosspostAlways = true;
+		const { form } = setup();
+		form.toggle();
+		form.chooseTarget({ profile: 'main', postHome: false, destinations: ['t9'] });
+		expect(form.crosspost.value).toBe(false);
+		form.reset();
+		expect(form.crosspost.value).toBe(true);
+		expect(form.target.value).toEqual({ profile: 'main', postHome: true, destinations: [] });
+		// 選びを自分で変えた印も戻る（リストの既定に追従する）。
+		(composer.concrntSelectedList as Ref<unknown>).value = { uri: 'l1', defaultPostHome: true, defaultPostTimelines: ['t1'] };
+		(composer.concrntListState as { uri: string }).uri = 'l1';
+		return nextTick().then(() => {
+			expect(form.target.value.destinations).toEqual(['t1']);
+			(composer.concrntListState as { uri: string }).uri = '';
+		});
 	});
 
 	test('starts switched on when crosspostAlways is set, off otherwise', () => {
@@ -260,9 +289,32 @@ describe('MkPostForm.vue wiring', () => {
 		expect(visibility).toBeLessThan(federation);
 		expect(vue).toContain('v-if="concrntCrosspost.on.value" ref="concrntBadgeButton"');
 		expect(vue).toContain('@contextmenu.prevent="concrntCrosspost.openPicker(concrntBadgeButton)"');
-		expect(vue).toContain('usePostLongPress(anchor => { concrntCrosspost.openPicker(anchor); })');
+		expect(vue).toContain('usePostLongPress(anchor => { concrntCrosspost.openPicker(anchor); }, { markTip: false })');
 		expect(vue).toContain('concrntCrosspost.toggle()');
 		expect(vue).toContain(':data-blocked="concrntCrosspost.blocked.value || undefined"');
+	});
+
+	test('the CTL badge long press does not mark the submit button tip as seen', async () => {
+		expect(vue).toContain('{ markTip: false }');
+		vi.useFakeTimers();
+		const tip = await import('@/utility/hata-post-submit.js');
+		const press = (markTip?: boolean) => {
+			const opened = vi.fn();
+			const handlers = tip.usePostLongPress(opened, markTip === undefined ? {} : { markTip });
+			handlers.onPointerDown({ button: 0, clientX: 1, clientY: 1, currentTarget: window.document.createElement('button') } as unknown as PointerEvent);
+			vi.advanceTimersByTime(tip.POST_LONG_PRESS_MS + 10);
+			expect(opened).toHaveBeenCalledTimes(1);
+		};
+		tip.postLongPressTipSeen.value = false;
+		press(false);
+		expect(tip.postLongPressTipSeen.value).toBe(false);
+		press(); // 投稿ボタンの長押しは、これまでどおり案内を閉じる
+		expect(tip.postLongPressTipSeen.value).toBe(true);
+		vi.useRealTimers();
+	});
+
+	test('clear() resets the cross-post state', () => {
+		expect(vue.slice(vue.indexOf('function clear('), vue.indexOf('function onKeydown'))).toContain('concrntCrosspost.reset()');
 	});
 
 	test('the notice sits under the text', () => {
