@@ -294,6 +294,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUI*): Hatady のタブのときは、タブのピルの下に絞り込みの2段目をくっつける -->
 					<!-- 旗鯖fork: 2 段目の「リストを編集」の板。ピルの右の端（カプセルの下）に重ねる。直す・新しいリストの窓は Task 14 でつなぐ -->
 					<ConcrntListEditor v-if="concrntRowShown && !mobileNotificationOnly && concrntPanel === 'lists'" :class="$style.concrntPanel" :lists="concrntListState.items" :pins="concrntPinState.items" @open="openConcrntRowList" @close="concrntPanel = null"/>
+					<!-- 旗鯖fork: 2 段目の「絵文字パック」の板。リストの板と同じ所に重ねる（concrntPanel が 1 つなので同時には出ない） -->
+					<ConcrntEmojiPackPanel v-if="concrntRowShown && !mobileNotificationOnly && concrntPanel === 'emoji'" :class="$style.concrntPanel" @closed="concrntPanel = null"/>
 					<HatadyTimelineFilterBar v-if="hatadyBarShown" :filter="hatadyFilter" variant="ui" layout="row" :labels="isDesktop ? 'full' : 'short'" :tone="footerIsDark ? 'dark' : 'light'" :class="$style.hatadyBar"/>
 					<div v-if="timelinePickerKind && !mobileNotificationOnly" :class="$style.timelinePicker" :aria-label="timelinePickerKind === 'list' ? copy.selectList : copy.selectAntenna">
 						<div v-if="timelinePickerItems.length === 0" :class="$style.timelinePickerEmpty">
@@ -610,6 +612,8 @@ const MkPostForm = defineAsyncComponent(() => import('@/components/MkPostForm.vu
 const ConcrntTimeline = defineAsyncComponent(() => import('@/components/concrnt/ConcrntTimeline.vue'));
 const ConcrntCtlRow = defineAsyncComponent(() => import('@/components/concrnt/ConcrntCtlRow.vue'));
 const ConcrntListEditor = defineAsyncComponent(() => import('@/components/concrnt/ConcrntListEditor.vue'));
+// 旗鯖fork: 2 段目の「絵文字パック」の板（設計書 6.3）
+const ConcrntEmojiPackPanel = defineAsyncComponent(() => import('@/components/concrnt/ConcrntEmojiPackPanel.vue'));
 const copy = i18n.ts._hata._hatasabaUi._simple;
 const copyx = i18n.tsx._hata._hatasabaUi._simple;
 const simpleNumberFormatter = new Intl.NumberFormat(versatileLang);
@@ -1059,7 +1063,8 @@ function toggleConcrntPanel(panel: ConcrntCtlPanel): void {
 		return;
 	}
 	if (panel === 'lists') { void refreshConcrntLists(); void refreshConcrntPins(); }
-	// TODO(Task 8): 'emoji' で絵文字パックの板を開く。TODO(Task 13): 'explore' で CTL の TL の場所に「探す」を出す。いまはボタンの × だけ。
+	// 'emoji' は concrntPanel を見て、テンプレートの ConcrntEmojiPackPanel が開く（中で読み込む）。
+	// TODO(Task 13): 'explore' で CTL の TL の場所に「探す」を出す。いまはボタンの × だけ。
 }
 
 const timelineSlideDirection = ref<1 | -1>(1);

@@ -121,6 +121,19 @@ describe('CTL を開いている間の 2 段目', () => {
 		expect(attr(editor, '@open')).toBeTruthy();
 	});
 
+	it('絵文字パックの板は 2 段目の絵文字のボタンで開き、リストの板と同じ所に出て、閉じる知らせで閉じる', () => {
+		const [panel] = findAll(node => node.tag === 'ConcrntEmojiPackPanel');
+		const [editor] = findAll(node => node.tag === 'ConcrntListEditor');
+		expect(panel).toBeTruthy();
+		const shown = squash(attr(panel, 'v-if'));
+		expect(shown).toContain(squash("concrntPanel === 'emoji'"));
+		expect(shown).toContain('concrntRowShown');
+		// リストの板とは同時に出ない（Esc を両方が受けない）。
+		expect(squash(attr(editor, 'v-if'))).not.toContain("'emoji'");
+		expect(attr(panel, 'class')).toBe(attr(editor, 'class'));
+		expect(squash(attr(panel, '@closed'))).toBe(squash('concrntPanel = null'));
+	});
+
 	it('1 段目の CTL の印は、つなぎ直している・取りに行っている間だけ点を出す', () => {
 		const [ctl] = findAll(node => node.tag === 'button' && (attr(node, 'data-concrnt-active') ?? '') !== '');
 		const dots = findAll(node => (attr(node, 'data-concrnt-realtime') ?? '') !== '' || node.props.some(item => item.type === 6 && item.name === 'data-concrnt-realtime'));

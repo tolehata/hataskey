@@ -128,7 +128,8 @@ export interface ConcrntPostInput {
 }
 
 export interface ConcrntWriteStep {
-	id: 'record' | 'association' | 'reaction' | 'delete';
+	/** entry は絵文字パックの一覧の項目（reference.json）。 */
+	id: 'record' | 'association' | 'reaction' | 'delete' | 'entry';
 	domain: string;
 	/** Exact unsigned wire document, including the original createdAt and record key. */
 	document: string;
@@ -170,6 +171,8 @@ export interface ConcrntPublishResult {
 	messageUri?: string;
 	associationUri?: string;
 	error?: string;
+	/** 絵文字パックを足そうとしたら、もう一覧にあった（何も書いていない）。 */
+	alreadyAdded?: true;
 }
 
 export interface ConcrntUploadOptions {

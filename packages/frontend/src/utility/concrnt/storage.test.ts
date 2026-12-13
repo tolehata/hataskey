@@ -220,3 +220,21 @@ describe('コンカレントのownerとprofileの分離', () => {
 		}
 	});
 });
+
+describe('絵文字パックの写し（更新ありの比べ元）', () => {
+	test('持ち主と CCID ごとに置き、壊れた値は読まず、持ち主を消すと消える', async () => {
+		const { values, storage } = memory();
+		await storage.saveEmojiPackSnapshot(owner, credential.ccid, 'abc', { count: 3, names: 'n1' });
+		await storage.saveEmojiPackSnapshot(otherOwner, credential.ccid, 'abc', { count: 9, names: 'n9' });
+		expect(await storage.loadEmojiPackSnapshot(owner, credential.ccid, 'abc')).toEqual({ count: 3, names: 'n1' });
+		expect(await storage.loadEmojiPackSnapshot(owner, 'con1different', 'abc')).toBeNull();
+		expect([...values.keys()].some(key => key.startsWith(`${encodeURIComponent(owner)}:emojipack:`))).toBe(true);
+		values.set([...values.keys()].find(key => key.startsWith(`${encodeURIComponent(owner)}:emojipack:`))!, { count: 'x' });
+		expect(await storage.loadEmojiPackSnapshot(owner, credential.ccid, 'abc')).toBeNull();
+		await storage.deleteEmojiPackSnapshot(otherOwner, credential.ccid, 'abc');
+		expect(await storage.loadEmojiPackSnapshot(otherOwner, credential.ccid, 'abc')).toBeNull();
+		await storage.saveEmojiPackSnapshot(owner, credential.ccid, 'abc', { count: 3, names: 'n1' });
+		await storage.removeOwner(owner);
+		expect(await storage.loadEmojiPackSnapshot(owner, credential.ccid, 'abc')).toBeNull();
+	});
+});

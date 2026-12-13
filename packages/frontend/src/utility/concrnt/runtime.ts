@@ -13,7 +13,7 @@ import type { ConcrntService } from './service.js';
 import type { ConcrntServerInfo } from './server-info.js';
 import type { ConcrntRealtimeState } from './realtime.js';
 import type { ConcrntNotification, ConcrntOperation, ConcrntProfile } from './types.js';
-import type { ConcrntSettings } from './storage.js';
+import type { ConcrntEmojiPackSnapshot, ConcrntSettings } from './storage.js';
 import { $i } from '@/i.js';
 
 type Status = 'unlinked' | 'connected' | 'paused' | 'offline' | 'reauth' | 'unknownAuth';
@@ -476,6 +476,36 @@ export async function saveConcrntListSelection(uri: string | null): Promise<void
 	if (!account || !ccid) return;
 	await locked(account, () => { assertCurrent(version); return getConcrntStorage().saveListSelection(account, ccid, profile, uri); });
 	assertCurrent(version);
+}
+
+/** 絵文字パックの写し（端末だけの「更新あり」の比べ元）。つながっていなければ null。 */
+export async function loadConcrntEmojiPackSnapshot(hash: string): Promise<ConcrntEmojiPackSnapshot | null> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	const ccid = concrntState.connection?.ccid;
+	const version = generation;
+	if (!account || !ccid) return null;
+	const snapshot = await getConcrntStorage().loadEmojiPackSnapshot(account, ccid, hash);
+	assertCurrent(version);
+	return snapshot;
+}
+
+/** snapshot が null なら写しを消す。 */
+export async function saveConcrntEmojiPackSnapshot(hash: string, snapshot: ConcrntEmojiPackSnapshot | null): Promise<void> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	const ccid = concrntState.connection?.ccid;
+	const version = generation;
+	if (!account || !ccid) return;
+	await locked(account, () => {
+		assertCurrent(version);
+		return snapshot ? getConcrntStorage().saveEmojiPackSnapshot(account, ccid, hash, snapshot) : getConcrntStorage().deleteEmojiPackSnapshot(account, ccid, hash);
+	});
+	assertCurrent(version);
+}
+
+export function deleteConcrntEmojiPackSnapshot(hash: string): Promise<void> {
+	return saveConcrntEmojiPackSnapshot(hash, null);
 }
 
 /** Called before removing a Hataskey account or signing out. */

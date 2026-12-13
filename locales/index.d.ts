@@ -63289,6 +63289,14 @@ export interface Locale extends ILocale {
                  */
                 "pinsChanged": string;
                 /**
+                 * https の URL だけ足せます。
+                 */
+                "emojiPackHttpsOnly": string;
+                /**
+                 * ほかの端末や公式アプリで絵文字パックの一覧が変わっていたので、書かずに止めました。もう一度操作してください。
+                 */
+                "emojiPacksChanged": string;
+                /**
                  * 元投稿の接続先が変わっています。結果を確認してください。
                  */
                 "sourceServerChanged": string;
@@ -64248,6 +64256,108 @@ export interface Locale extends ILocale {
                 "saveFailed": string;
                 /**
                  * リストはコンカレントのアカウントに保存され、ほかのコンカレントのアプリでも同じ並びになります。
+                 */
+                "footer": string;
+            };
+            "_emojiPackPanel": {
+                /**
+                 * 絵文字パック
+                 */
+                "title": string;
+                /**
+                 * {n}個
+                 */
+                "count": ParameterizedString<"n">;
+                /**
+                 * すべて更新
+                 */
+                "refreshAll": string;
+                /**
+                 * はじめから
+                 */
+                "builtIn": string;
+                /**
+                 * 更新あり
+                 */
+                "stale": string;
+                /**
+                 * {n}個 · {host}
+                 */
+                "meta": ParameterizedString<"n" | "host">;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "failed": string;
+                /**
+                 * 更新
+                 */
+                "refresh": string;
+                /**
+                 * URL を写す
+                 */
+                "copy": string;
+                /**
+                 * 外す
+                 */
+                "remove": string;
+                /**
+                 * Twemoji は外せません
+                 */
+                "twemojiRequired": string;
+                /**
+                 * 絵文字パックの URL
+                 */
+                "urlLabel": string;
+                /**
+                 * パックの URL（emoji.json）
+                 */
+                "urlPlaceholder": string;
+                /**
+                 * 先に見る
+                 */
+                "preview": string;
+                /**
+                 * 足す
+                 */
+                "add": string;
+                /**
+                 * もう足してあります
+                 */
+                "alreadyAdded": string;
+                /**
+                 * https の URL だけ足せます。
+                 */
+                "httpsOnly": string;
+                /**
+                 * パックを読み込めませんでした。URL を確かめてください。
+                 */
+                "previewFailed": string;
+                /**
+                 * 保存できませんでした。
+                 */
+                "saveFailed": string;
+                /**
+                 * 絵文字パックの一覧を読み込めませんでした。
+                 */
+                "loadFailed": string;
+                /**
+                 * 絵文字パックはありません。
+                 */
+                "empty": string;
+                /**
+                 * {name}を足しました
+                 */
+                "added": ParameterizedString<"name">;
+                /**
+                 * {name}を外しました
+                 */
+                "removed": ParameterizedString<"name">;
+                /**
+                 * 足したパックはコンカレントのアカウントに保存され、ほかのコンカレントのアプリでも使えます。絵はパックを配るサーバーから Hataskey を通して読み込みます。
                  */
                 "footer": string;
             };

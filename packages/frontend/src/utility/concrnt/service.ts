@@ -16,8 +16,11 @@ import { i18n } from '@/i18n.js';
 const serviceCopy = i18n.ts._hata._concrnt._service;
 const serviceCopyX = i18n.tsx._hata._concrnt._service;
 
-/** world-app subscribes new accounts to this package (utils/emojiPackages.ts TWEMOJI_URL). */
-export const CONCRNT_DEFAULT_EMOJI_PACKAGE = 'https://gist.githubusercontent.com/totegamma/6e1a047f54960f6bb7b946064664d793/raw/twemoji.json';
+/**
+ * world-app subscribes new accounts to this package (utils/emojiPackages.ts TWEMOJI_URL).
+ * Hataskey の絵文字パックの板では外せない（公式アプリで外してあれば出さない）。
+ */
+export const CONCRNT_TWEMOJI_URL = 'https://gist.githubusercontent.com/totegamma/6e1a047f54960f6bb7b946064664d793/raw/twemoji.json';
 
 // Wire schemas/paths follow world-app dcec14d7 and world-schemas dec286f6.
 // The worldlib Client is deliberately not initialized: its list refresh can write records.
@@ -122,6 +125,12 @@ function publicHttps(value: unknown): string | undefined {
 	} catch {
 		return undefined;
 	}
+}
+
+/** 文書が無い（404）ことだけを見分ける。つながらない・断られたなどは「無い」とみなさない。 */
+function isNotFound(error: unknown): boolean {
+	const detail = error as Error & { code?: unknown; status?: unknown };
+	return error instanceof Error && (detail.constructor.name === 'NotFoundError' || (detail.code === 'network' && detail.status === 404));
 }
 
 function parseSigned(sd: SignedDocument): WireDocument {
@@ -430,15 +439,9 @@ export class ConcrntService {
 	 */
 	async getEmojiPackages(): Promise<ConcrntEmojiPackage[]> {
 		this.check();
-		const references = await readWithRetry(() => this.api.queryAll({ prefix: `cckv://${this.ccid}/concrnt.world/emojipacks/` }, this.domain, { cache: 'no-cache' }));
-		this.check();
-		const urls = references.flatMap(sd => {
-			let document: WireDocument;
-			try { document = parseSigned(sd); } catch { return []; }
-			const href = publicHttps(valueOf(document.value).href);
-			return document.schema === CONCRNT_SCHEMAS.reference && href ? [href] : [];
-		});
-		const selected = [...new Set(references.length ? urls : [CONCRNT_DEFAULT_EMOJI_PACKAGE])].slice(0, 20);
+		const selected = (await this.getEmojiPackageUrls()).slice(0, 20);
+		// 一覧はあるが空（公式アプリで Twemoji まで外した）なら、絵文字のパックは無い。
+		if (!selected.length) return [];
 		const packages = await Promise.allSettled(selected.map(url => this.emojiPackage(url)));
 		this.check();
 		const loaded = packages.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
@@ -484,6 +487,120 @@ export class ConcrntService {
 			if (shortcode && imageUrl) emojis.set(`${shortcode}\0${imageUrl}`, { shortcode, imageUrl });
 		}
 		return { url, name: stringOf(pack.name)?.slice(0, 100) || serviceCopy.emojiPack, iconUrl: publicHttps(pack.iconURL), emojis: [...emojis.values()] };
+	}
+
+	private emojiListUri(): string {
+		return `cckv://${this.ccid}/concrnt.world/emojipacks`;
+	}
+
+	/** 一覧の項目（reference.json）の鍵と href。読めない・自分のでない・https でない項目は飛ばす。 */
+	private async emojiPackageItems(): Promise<{ key: string; href: string }[]> {
+		const prefix = `${this.emojiListUri()}/`;
+		const references = await readWithRetry(() => this.api.queryAll({ prefix }, this.domain, { cache: 'no-cache' }));
+		this.check();
+		return references.flatMap(sd => {
+			let document: WireDocument;
+			try { document = parseSigned(sd); } catch { return []; }
+			const key = document.key ?? sd.cckv;
+			const href = publicHttps(valueOf(document.value).href);
+			return document.schema === CONCRNT_SCHEMAS.reference && href && key?.startsWith(prefix) && document.author === this.ccid ? [{ key, href }] : [];
+		});
+	}
+
+	/** 一覧の文書があるか。404 だけを「無い」とし、ほかの失敗は投げる（分からないまま作らない）。 */
+	private async emojiListExists(): Promise<boolean> {
+		try {
+			await readWithRetry(() => this.api.getDocument<unknown>(this.emojiListUri(), this.domain, { cache: 'no-cache' }));
+			this.check();
+			return true;
+		} catch (error) {
+			this.check();
+			if (isNotFound(error)) return false;
+			throw error;
+		}
+	}
+
+	/**
+	 * 板と絵文字の選びに出すパックの URL（一覧の順）。項目が無く一覧の文書も無い（まだ作っていない）ときは、
+	 * 公式アプリと同じく Twemoji だけを出す。一覧はあるが空なら空（公式アプリで外したものは出さない）。
+	 * 一覧があるか分からないときは、表示だけ Twemoji にする。ここでは何も書かない。
+	 */
+	async getEmojiPackageUrls(): Promise<string[]> {
+		this.check();
+		const items = await this.emojiPackageItems();
+		if (items.length) return [...new Set(items.map(item => item.href))];
+		const exists = await this.emojiListExists().catch(() => false);
+		this.check();
+		return exists ? [] : [CONCRNT_TWEMOJI_URL];
+	}
+
+	private emojiEntry(url: string, createdAt: Date): WireDocument {
+		return {
+			kind: 'record', key: `${this.emojiListUri()}/${CDID.newFromStringX(url).toString()}`, schema: CONCRNT_SCHEMAS.reference,
+			value: { href: url, schema: CONCRNT_SCHEMAS.emojiPackage }, author: this.ccid, createdAt,
+		};
+	}
+
+	/** world-app の ensureEmojiPackageList と同じく、一覧の文書と Twemoji の項目を 1 つの送った記録で書く。 */
+	private createEmojiList(): Promise<ConcrntPublishResult> {
+		const operation = this.operation('emoji-packs', 'main');
+		const createdAt = new Date(operation.createdAt);
+		operation.steps.push(this.step('record', { kind: 'record', key: this.emojiListUri(), schema: CONCRNT_SCHEMAS.list, value: { name: 'emoji packages' }, author: this.ccid, createdAt }));
+		operation.steps.push(this.step('entry', this.emojiEntry(CONCRNT_TWEMOJI_URL, createdAt)));
+		return this.execute(operation, true);
+	}
+
+	/**
+	 * 絵文字パックの一覧（`cckv://<ccid>/concrnt.world/emojipacks`）が無ければ、一覧の文書と Twemoji の項目を書く。
+	 * あれば何も書かず、項目の href を返す。一覧があるか分からないとき・書けなかったときは投げる。
+	 */
+	async ensureEmojiPackageList(): Promise<string[]> {
+		this.check();
+		const items = await this.emojiPackageItems();
+		if (items.length) return [...new Set(items.map(item => item.href))];
+		if (await this.emojiListExists()) return [];
+		const created = await this.createEmojiList();
+		if (created.status !== 'complete') throw new Error(created.error ?? serviceCopy.incomplete);
+		return [CONCRNT_TWEMOJI_URL];
+	}
+
+	/** 足す前に見るパック。https の URL だけを、認証なし・大きさの上限つきで取る（何も書かない）。 */
+	async previewEmojiPackage(url: string): Promise<ConcrntEmojiPackage> {
+		this.check();
+		const href = publicHttps(url);
+		if (!href) throw new Error(serviceCopy.emojiPackHttpsOnly);
+		return this.emojiPackage(href);
+	}
+
+	/**
+	 * 一覧に項目を 1 つ足す（鍵は一覧の下の CDID.newFromStringX(url)）。一覧がまだ無ければ先に作る（Twemoji も入る）。
+	 * すでにある URL は書かずに alreadyAdded の結果を返す。
+	 */
+	async addEmojiPackage(url: string): Promise<ConcrntPublishResult> {
+		this.check();
+		const href = publicHttps(url);
+		if (!href) throw new Error(serviceCopy.emojiPackHttpsOnly);
+		const items = await this.emojiPackageItems();
+		const operation = this.operation('emoji-packs', 'main');
+		if (items.some(item => item.href === href)) return { ...this.result(operation), status: 'complete', alreadyAdded: true };
+		if (!items.length && !await this.emojiListExists()) {
+			const created = await this.createEmojiList();
+			if (created.status !== 'complete' || href === CONCRNT_TWEMOJI_URL) return created;
+		}
+		operation.steps.push(this.step('entry', this.emojiEntry(href, new Date(operation.createdAt))));
+		return this.execute(operation, true);
+	}
+
+	/** 一覧の項目を消す（delete の文書）。Twemoji は外せない。もう無ければ書かない。 */
+	async removeEmojiPackage(url: string): Promise<ConcrntPublishResult> {
+		this.check();
+		const href = publicHttps(url) ?? url;
+		if (url === CONCRNT_TWEMOJI_URL || href === CONCRNT_TWEMOJI_URL) throw new Error('twemoji is required');
+		const item = (await this.emojiPackageItems()).find(entry => entry.href === href);
+		const operation = this.operation('emoji-packs', 'main');
+		if (!item) return { ...this.result(operation), status: 'complete' };
+		operation.steps.push(this.step('delete', { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: item.key, createdAt: new Date(operation.createdAt) }));
+		return this.execute(operation, true);
 	}
 
 	/** All subscribed emoji in one list (packages keep their own order). */
@@ -561,8 +678,7 @@ export class ConcrntService {
 	private async readPins(profile: string): Promise<unknown[] | null> {
 		const key = `${concrntProfileUri(this.ccid, profile)}/lists`;
 		const document = await this.api.getDocument<unknown>(key, this.domain, { cache: 'no-cache' }).catch(error => {
-			const detail = error as Error & { code?: unknown; status?: unknown };
-			if (error instanceof Error && (detail.constructor.name === 'NotFoundError' || (detail.code === 'network' && detail.status === 404))) return null;
+			if (isNotFound(error)) return null;
 			throw error;
 		});
 		this.check();
@@ -890,6 +1006,12 @@ export class ConcrntService {
 			const document = JSON.parse(step.document) as WireDocument;
 			let receipt: SignedDocument | undefined;
 			try {
+				if (operation.type === 'emoji-packs' && document.kind === 'delete' && typeof document.value === 'string') {
+					// 項目を消す文書には受け取りを探す鍵が無い。項目が一覧から消えていれば、望んだ形になっている。
+					const gone = !(await this.emojiPackageItems()).some(item => item.key === document.value);
+					step.state = gone ? 'confirmed' : 'unknown';
+					continue;
+				}
 				if (document.key) {
 					receipt = await this.api.getResource<SignedDocument>(document.key, step.domain, { cache: 'no-cache' });
 				} else if (document.associate) {
@@ -938,11 +1060,45 @@ export class ConcrntService {
 		return this.result(operation);
 	}
 
+	/**
+	 * 絵文字パックの一覧は項目を 1 つずつ書くので、配列の base と比べる resumeIfStale は使わない。
+	 * 未送信の段ごとに読み直し、もう望んだ形（項目がある・項目が消えている）なら書かずに済ませる。
+	 * 一覧を作る段が未送信のまま、ほかで一覧が作られていたら、Twemoji を書き足さないよう全体を止める。
+	 * undefined を返したら、残りの段をそのまま書いてよい。
+	 */
+	private async resumeEmojiPacks(operation: ConcrntOperation): Promise<ConcrntPublishResult | undefined> {
+		for (const step of operation.steps) {
+			if (step.state !== 'prepared') continue;
+			const document = JSON.parse(step.document) as WireDocument;
+			if (step.id === 'record') {
+				if (!await this.emojiListExists()) break;
+				operation.status = 'cancelled';
+				operation.error = serviceCopy.emojiPacksChanged;
+				await this.save(operation);
+				return this.result(operation);
+			}
+			const items = await this.emojiPackageItems();
+			const settled = step.id === 'entry' ? items.some(item => item.key === document.key)
+				: step.id === 'delete' ? !items.some(item => item.key === document.value) : false;
+			if (settled) step.state = 'confirmed';
+		}
+		this.check();
+		if (!operation.steps.every(step => step.state === 'confirmed')) return undefined;
+		operation.status = 'complete';
+		delete operation.error;
+		await this.save(operation);
+		return this.result(operation);
+	}
+
 	async retryOperation(operation: ConcrntOperation): Promise<ConcrntPublishResult> {
 		this.validateOperation(operation);
 		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error(serviceCopy.resultUnknown);
 		if (operation.type === 'pinned-lists') {
 			const settled = await this.resumeIfStale(operation, () => this.readPins(operation.profile));
+			if (settled) return settled;
+		}
+		if (operation.type === 'emoji-packs') {
+			const settled = await this.resumeEmojiPacks(operation);
 			if (settled) return settled;
 		}
 		if (['post', 'reply', 'quote'].includes(operation.type)) {

@@ -4,7 +4,8 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import { ConcrntService, CONCRNT_SCHEMAS as schemas, concrntProfileUri, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
+import { CDID } from '@concrnt/client';
+import { ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
 import type { ConcrntOperation, ConcrntPinnedList } from './types.js';
@@ -804,5 +805,200 @@ describe('ピン留めしたリスト', () => {
 		expect(result.status).toBe('complete');
 		expect(api.commit).not.toHaveBeenCalled();
 		expect(saved).toEqual([]);
+	});
+});
+
+describe('絵文字パックの管理', () => {
+	const listUri = `cckv://${self}/concrnt.world/emojipacks`;
+	const itemKey = (url: string) => `${listUri}/${CDID.newFromStringX(url).toString()}`;
+	const notFound = () => Object.assign(new Error('nf'), { code: 'network', status: 404 });
+	const PACK = 'https://packs.example/cats.json';
+
+	/** 文書の置き場を docs だけにした、書くと docs が変わる環境。 */
+	function packs(options: ConcrntServiceOptions = {}, initial: { list?: boolean; items?: string[] } = {}) {
+		const saved: ConcrntOperation[] = [];
+		const publicFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ name: 'ねこ', iconURL: 'https://emoji.example/icon.png', emojis: [{ shortcode: 'cat', imageURL: 'https://emoji.example/cat.png' }] })));
+		const env = setup({ publicFetch: publicFetch as typeof fetch, onOperation: async operation => { saved.push(structuredClone(operation)); }, ...options });
+		const { api, docs } = env;
+		if (initial.list) docs.set(listUri, record(listUri, schemas.list, { name: 'emoji packages' }));
+		for (const url of initial.items ?? []) docs.set(itemKey(url), record(itemKey(url), schemas.reference, { href: url, schema: schemas.emojiPackage }));
+		api.getDocument.mockImplementation(async (uri: string) => {
+			const document = docs.get(uri);
+			if (!document) throw notFound();
+			return structuredClone(document);
+		});
+		api.queryAll.mockImplementation(async (query: unknown) => {
+			const prefix = (query as { prefix?: string }).prefix ?? '\0';
+			return [...docs].filter(([key]) => key.startsWith(prefix)).map(([, document]) => signed(document));
+		});
+		api.commit.mockImplementation(async (document: Document<unknown>) => {
+			if (document.kind === 'delete') docs.delete(document.value as string);
+			else if (document.key) docs.set(document.key, structuredClone(document));
+			return signed(document);
+		});
+		return { ...env, saved, publicFetch };
+	}
+
+	const commits = (api: ReturnType<typeof setup>['api']) => api.commit.mock.calls.map(call => call[0] as unknown as Document<unknown>);
+
+	test('Twemoji の URL は公式アプリと同じ', () => {
+		expect(CONCRNT_TWEMOJI_URL).toBe('https://gist.githubusercontent.com/totegamma/6e1a047f54960f6bb7b946064664d793/raw/twemoji.json');
+	});
+
+	test('一覧が無ければ、リストの文書と Twemoji の項目の 2 つを書く', async () => {
+		const { api, service, saved } = packs();
+		expect(await service.ensureEmojiPackageList()).toEqual([CONCRNT_TWEMOJI_URL]);
+		const written = commits(api);
+		expect(written).toHaveLength(2);
+		expect(written[0]).toMatchObject({ kind: 'record', key: listUri, schema: schemas.list, value: { name: 'emoji packages' }, author: self });
+		expect(written[1]).toMatchObject({ kind: 'record', key: itemKey(CONCRNT_TWEMOJI_URL), schema: schemas.reference, value: { href: CONCRNT_TWEMOJI_URL, schema: schemas.emojiPackage }, author: self });
+		expect(saved[0]).toMatchObject({ type: 'emoji-packs', ccid: self });
+		expect(saved.at(-1)?.status).toBe('complete');
+	});
+
+	test('一覧があれば何も書かず、項目の href を返す', async () => {
+		const { api, service } = packs({}, { list: true, items: [PACK] });
+		expect(await service.ensureEmojiPackageList()).toEqual([PACK]);
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('一覧があるか分からない（404 でない失敗）ときは作らない', async () => {
+		const { api, service } = packs();
+		api.getDocument.mockRejectedValue(Object.assign(new Error('down'), { code: 'network', status: 503 }));
+		await expect(service.ensureEmojiPackageList()).rejects.toThrow();
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('足す：鍵は一覧の下の CDID、value は href と schema', async () => {
+		const { api, service } = packs({}, { list: true, items: [CONCRNT_TWEMOJI_URL] });
+		const result = await service.addEmojiPackage(PACK);
+		expect(result.status).toBe('complete');
+		expect(result.operation.type).toBe('emoji-packs');
+		const written = commits(api);
+		expect(written).toHaveLength(1);
+		expect(written[0]).toMatchObject({ kind: 'record', key: itemKey(PACK), schema: schemas.reference, value: { href: PACK, schema: schemas.emojiPackage }, author: self });
+		expect(api.commit.mock.calls[0][1]).toBe(home);
+	});
+
+	test('足す：一覧がまだ無ければ、先に一覧と Twemoji を作ってから足す', async () => {
+		const { api, service } = packs();
+		expect((await service.addEmojiPackage(PACK)).status).toBe('complete');
+		expect(commits(api).map(document => document.key)).toEqual([listUri, itemKey(CONCRNT_TWEMOJI_URL), itemKey(PACK)]);
+	});
+
+	test('足す：すでにある URL は書かずに「もう足してあります」の結果', async () => {
+		const { api, service, saved } = packs({}, { list: true, items: [PACK] });
+		const result = await service.addEmojiPackage(PACK);
+		expect(result.status).toBe('complete');
+		expect(result.alreadyAdded).toBe(true);
+		expect(api.commit).not.toHaveBeenCalled();
+		expect(saved).toEqual([]);
+	});
+
+	test('足す・見る：https でない URL は取りに行かず書かない', async () => {
+		const { api, service, publicFetch } = packs({}, { list: true });
+		for (const url of ['http://packs.example/cats.json', 'javascript:alert(1)', 'https://localhost/x.json', 'ftp://packs.example/x.json']) {
+			await expect(service.addEmojiPackage(url)).rejects.toThrow();
+			await expect(service.previewEmojiPackage(url)).rejects.toThrow();
+		}
+		expect(publicFetch).not.toHaveBeenCalled();
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('見る：認証なしで取り、名前・アイコン・絵文字を返す（書かない）', async () => {
+		const { api, service, publicFetch } = packs({}, { list: true });
+		expect(await service.previewEmojiPackage(PACK)).toEqual({ url: PACK, name: 'ねこ', iconUrl: 'https://emoji.example/icon.png', emojis: [{ shortcode: 'cat', imageUrl: 'https://emoji.example/cat.png' }] });
+		expect(publicFetch.mock.calls[0]).toEqual([PACK, expect.objectContaining({ credentials: 'omit', referrerPolicy: 'no-referrer' })]);
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('外す：Twemoji は投げる', async () => {
+		const { api, service } = packs({}, { list: true, items: [CONCRNT_TWEMOJI_URL] });
+		await expect(service.removeEmojiPackage(CONCRNT_TWEMOJI_URL)).rejects.toThrow('twemoji is required');
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('外す：ほかは項目を消す delete の文書を書く', async () => {
+		const { api, service } = packs({}, { list: true, items: [CONCRNT_TWEMOJI_URL, PACK] });
+		const result = await service.removeEmojiPackage(PACK);
+		expect(result.status).toBe('complete');
+		expect(result.operation.type).toBe('emoji-packs');
+		const written = commits(api);
+		expect(written).toHaveLength(1);
+		expect(written[0]).toMatchObject({ kind: 'delete', schema: schemas.delete, author: self, value: itemKey(PACK) });
+	});
+
+	test('外す：もう無ければ書かない', async () => {
+		const { api, service } = packs({}, { list: true, items: [CONCRNT_TWEMOJI_URL] });
+		expect((await service.removeEmojiPackage(PACK)).status).toBe('complete');
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('板の一覧：公式アプリで Twemoji を外してあれば出さず、一覧が無いときだけ Twemoji を出す', async () => {
+		const removed = packs({}, { list: true, items: [PACK] });
+		expect(await removed.service.getEmojiPackageUrls()).toEqual([PACK]);
+		const empty = packs({}, { list: true });
+		expect(await empty.service.getEmojiPackageUrls()).toEqual([]);
+		const none = packs();
+		expect(await none.service.getEmojiPackageUrls()).toEqual([CONCRNT_TWEMOJI_URL]);
+		for (const env of [removed, empty, none]) expect(env.api.commit).not.toHaveBeenCalled();
+	});
+
+	test('絵文字の選び：一覧はあるが空なら、Twemoji を足さずに空を返す', async () => {
+		const { service, publicFetch } = packs({}, { list: true });
+		expect(await service.getEmojiPackages()).toEqual([]);
+		expect(publicFetch).not.toHaveBeenCalled();
+	});
+
+	describe('未送信の足し外しの再開', () => {
+		/** 書く前に落ちて prepared のまま残った操作を作る。 */
+		async function stalled(work: (service: ConcrntService) => Promise<unknown>, initial: { list?: boolean; items?: string[] }) {
+			const env = packs({}, initial);
+			env.api.commit.mockRejectedValueOnce(new Error('offline'));
+			// 一覧を作れなかった ensureEmojiPackageList は投げる。
+			await work(env.service).catch(() => {});
+			env.api.commit.mockClear();
+			const operation = structuredClone(env.saved.find(item => item.steps.every(step => step.state === 'prepared'))!);
+			return { ...env, operation };
+		}
+
+		test('足す：項目がまだ無ければ書く', async () => {
+			const { api, service, operation } = await stalled(service => service.addEmojiPackage(PACK), { list: true });
+			expect((await service.retryOperation(operation)).status).toBe('complete');
+			expect(commits(api).map(document => document.key)).toEqual([itemKey(PACK)]);
+		});
+
+		test('足す：項目がもうあれば書かずに完了にする', async () => {
+			const { api, docs, service, operation } = await stalled(service => service.addEmojiPackage(PACK), { list: true });
+			docs.set(itemKey(PACK), record(itemKey(PACK), schemas.reference, { href: PACK, schema: schemas.emojiPackage }));
+			expect((await service.retryOperation(operation)).status).toBe('complete');
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('外す：項目がもう無ければ書かずに完了にする', async () => {
+			const { api, docs, service, operation } = await stalled(service => service.removeEmojiPackage(PACK), { list: true, items: [PACK] });
+			docs.delete(itemKey(PACK));
+			expect((await service.retryOperation(operation)).status).toBe('complete');
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('外す：結果が分からない delete は、項目が一覧から消えていれば確かめられたことにする', async () => {
+			const env = packs({}, { list: true, items: [PACK] });
+			env.api.commit.mockImplementationOnce(async () => { throw new Error('lost'); });
+			const first = await env.service.removeEmojiPackage(PACK);
+			expect(first.status).toBe('unknown');
+			expect((await env.service.resolveOperation(structuredClone(first.operation))).status).toBe('unknown');
+			env.docs.delete(itemKey(PACK));
+			expect((await env.service.resolveOperation(structuredClone(first.operation))).status).toBe('complete');
+		});
+
+		test('一覧を作る：ほかで一覧が作られていたら、Twemoji を書き足さずに止める', async () => {
+			const { api, docs, service, operation } = await stalled(service => service.ensureEmojiPackageList(), {});
+			docs.set(listUri, record(listUri, schemas.list, { name: 'emoji packages' }));
+			const result = await service.retryOperation(operation);
+			expect(result.status).toBe('cancelled');
+			expect(result.error).toBeTruthy();
+			expect(api.commit).not.toHaveBeenCalled();
+		});
 	});
 });

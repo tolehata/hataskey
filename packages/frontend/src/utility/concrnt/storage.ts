@@ -29,6 +29,12 @@ export function normalizeConcrntSettings(input: Partial<ConcrntSettings> | null 
 	};
 }
 
+/** 絵文字パックの中身の写し。絵文字の数と、名前の並びの hash だけ（URL や絵は持たない）。 */
+export interface ConcrntEmojiPackSnapshot {
+	count: number;
+	names: string;
+}
+
 export interface ConcrntStorageBackend {
 	get<T>(key: string): Promise<T | undefined>;
 	set(key: string, value: unknown): Promise<void>;
@@ -215,6 +221,26 @@ export class ConcrntStorage {
 	saveListSelection(owner: string, ccid: string, profile: string, uri: string | null): Promise<void> {
 		const key = `${this.prefix(owner)}list:${encodeURIComponent(ccid)}:${encodeURIComponent(profile)}`;
 		return uri === null ? this.backend.delete(key) : this.backend.set(key, uri);
+	}
+
+	private emojiPackKey(owner: string, ccid: string, hash: string): string {
+		if (!/^[0-9a-f]{1,128}$/.test(hash)) throw new Error('Invalid emoji pack hash');
+		return `${this.prefix(owner)}emojipack:${encodeURIComponent(ccid)}:${hash}`;
+	}
+
+	/** 絵文字パックの「更新あり」の比べ元（前に読んだときの数と名前の並びの hash）。壊れた値は無いものとする。 */
+	async loadEmojiPackSnapshot(owner: string, ccid: string, hash: string): Promise<ConcrntEmojiPackSnapshot | null> {
+		const value = await this.backend.get<unknown>(this.emojiPackKey(owner, ccid, hash));
+		const snapshot = value !== null && typeof value === 'object' ? value as Partial<ConcrntEmojiPackSnapshot> : null;
+		return snapshot && typeof snapshot.count === 'number' && typeof snapshot.names === 'string' ? { count: snapshot.count, names: snapshot.names } : null;
+	}
+
+	saveEmojiPackSnapshot(owner: string, ccid: string, hash: string, snapshot: ConcrntEmojiPackSnapshot): Promise<void> {
+		return this.backend.set(this.emojiPackKey(owner, ccid, hash), { count: snapshot.count, names: snapshot.names });
+	}
+
+	deleteEmojiPackSnapshot(owner: string, ccid: string, hash: string): Promise<void> {
+		return this.backend.delete(this.emojiPackKey(owner, ccid, hash));
 	}
 
 	async removeOwner(owner: string): Promise<void> {
