@@ -64095,6 +64095,108 @@ export interface Locale extends ILocale {
                  */
                 "unselected": string;
             };
+            "_crosspost": {
+                /**
+                 * コンカレントへ同時投稿
+                 */
+                "switchLabel": string;
+                /**
+                 * 常に同時投稿する
+                 */
+                "alwaysLabel": string;
+                /**
+                 * 投稿先：{label}
+                 */
+                "destination": ParameterizedString<"label">;
+                /**
+                 * CTL
+                 */
+                "badge": string;
+                /**
+                 * コンカレントへ同時投稿
+                 */
+                "badgeTitle": string;
+                /**
+                 * 投稿先が選択されていません
+                 */
+                "noDestination": string;
+                /**
+                 * このノートはコンカレントに同時投稿しません
+                 */
+                "skipped": string;
+                /**
+                 * コンカレントでの表示
+                 */
+                "previewOpen": string;
+                /**
+                 * コンカレントに接続できません。接続後に送信します。
+                 */
+                "offline": string;
+                "_skip": {
+                    /**
+                     * CWを設定したノートは同時投稿できません。
+                     */
+                    "cw": string;
+                    /**
+                     * 公開範囲が「公開」以外のノートは同時投稿できません。
+                     */
+                    "visibility": string;
+                    /**
+                     * 連合なしのノートは同時投稿できません。
+                     */
+                    "localOnly": string;
+                    /**
+                     * 予約投稿は同時投稿できません。
+                     */
+                    "scheduled": string;
+                    /**
+                     * 返信は同時投稿できません。
+                     */
+                    "reply": string;
+                    /**
+                     * 引用ノートは同時投稿できません。
+                     */
+                    "quote": string;
+                    /**
+                     * リノートは同時投稿できません。
+                     */
+                    "renote": string;
+                    /**
+                     * チャンネルへの投稿は同時投稿できません。
+                     */
+                    "channel": string;
+                    /**
+                     * 本文または画像がありません。
+                     */
+                    "empty": string;
+                };
+                "_warning": {
+                    /**
+                     * カスタム絵文字（{example} など {count}件）は、コンカレントではショートコードの文字のまま表示されます。
+                     */
+                    "customEmoji": ParameterizedString<"example" | "count">;
+                    /**
+                     * アンケートはコンカレントには同時投稿されません。
+                     */
+                    "poll": string;
+                    /**
+                     * {names} はHataskey独自のMFM関数のため、コンカレントでは動作しません。
+                     */
+                    "hataskeyOnlyFn": ParameterizedString<"names">;
+                    /**
+                     * メンションは、コンカレントでは通知されず文字として表示されます。
+                     */
+                    "mention": string;
+                    /**
+                     * 画像以外の添付ファイル（{count}件）は同時投稿されません。
+                     */
+                    "nonImageFile": ParameterizedString<"count">;
+                    /**
+                     * 画像付きの同時投稿では、{names} の装飾が反映されません。
+                     */
+                    "mfmMotionDropped": ParameterizedString<"names">;
+                };
+            };
             "_notificationList": {
                 /**
                  * コンカレントとの接続を確認してください。

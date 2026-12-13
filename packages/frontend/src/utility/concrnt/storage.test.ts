@@ -281,6 +281,13 @@ describe('コンカレントのownerとprofileの分離', () => {
 			expect(normalizeConcrntSettings({ profile }).profile).toBe('main');
 		}
 	});
+
+	test('crosspostAlways は既定で false。以前に保存した設定（この項目が無い）もそのまま読める', () => {
+		expect(defaultConcrntSettings().crosspostAlways).toBe(false);
+		expect(normalizeConcrntSettings({ enabled: true, save: 'device', profile: 'main', notifications: true, popups: true }).crosspostAlways).toBe(false);
+		expect(normalizeConcrntSettings({ crosspostAlways: true }).crosspostAlways).toBe(true);
+		expect(normalizeConcrntSettings({ crosspostAlways: 'yes' as unknown as boolean }).crosspostAlways).toBe(false);
+	});
 });
 
 describe('絵文字パックの写し（更新ありの比べ元）', () => {

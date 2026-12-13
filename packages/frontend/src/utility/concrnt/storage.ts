@@ -12,10 +12,12 @@ export interface ConcrntSettings {
 	profile: string;
 	notifications: boolean;
 	popups: boolean;
+	/** 投稿フォームを開いたとき、コンカレントへの同時投稿を最初から入れておく。 */
+	crosspostAlways: boolean;
 }
 
 export const defaultConcrntSettings = (): ConcrntSettings => ({
-	enabled: true, save: 'device', profile: 'main', notifications: true, popups: true,
+	enabled: true, save: 'device', profile: 'main', notifications: true, popups: true, crosspostAlways: false,
 });
 
 export function normalizeConcrntSettings(input: Partial<ConcrntSettings> | null | undefined): ConcrntSettings {
@@ -26,6 +28,7 @@ export function normalizeConcrntSettings(input: Partial<ConcrntSettings> | null 
 		profile: typeof input?.profile === 'string' && input.profile.length > 0 && input.profile.length <= 200 && !/[/?#\\\s]/.test(input.profile) && input.profile !== '.' && input.profile !== '..' ? input.profile : 'main',
 		notifications: typeof input?.notifications === 'boolean' ? input.notifications : defaults.notifications,
 		popups: typeof input?.popups === 'boolean' ? input.popups : defaults.popups,
+		crosspostAlways: typeof input?.crosspostAlways === 'boolean' ? input.crosspostAlways : defaults.crosspostAlways,
 	};
 }
 

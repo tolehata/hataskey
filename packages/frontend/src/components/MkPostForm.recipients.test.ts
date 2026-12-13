@@ -82,6 +82,9 @@ function setup() {
 		isAnnoying: () => false, output: undefined,
 		// 旗鯖fork(2026-11-26): 投稿成功後に「公開範囲のコピー」を戻す処理（ここでは写していない）
 		visibilityCopySession: { restoreAfterPost: () => false },
+		// 旗鯖fork: コンカレへの同時投稿。この試しは同時投稿を扱わない（入っていない形）。
+		concrntCrosspost: { snapshot: () => null, start: () => {} },
+		concrntCrosspostSource: (data: object) => data,
 	};
 	const compiled = ts.transpileModule(`${statements}\noutput = { canPost, post, saveServerDraft, saveDraft, addVisibleUser, visibleUsers, restoreServerDraft: ${restoreServerDraft}, recipients: typeof visibleRecipients === 'undefined' ? null : visibleRecipients };`, {
 		compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },

@@ -52,6 +52,8 @@ function submit(file: string, input: { updating?: boolean; postFails?: boolean; 
 		clear, waitForSubmitMotion: () => Promise.resolve(), globalEvents: { emit }, output: undefined,
 		// 旗鯖fork(2026-11-26): 投稿成功後に「公開範囲のコピー」を戻す処理（ここでは写していない）
 		visibilityCopySession: { restoreAfterPost: () => false },
+		// 旗鯖fork: コンカレへの同時投稿。この試しは同時投稿を扱わない（入っていない形）。
+		concrntCrosspost: { start: () => {} }, submittedCrosspost: null,
 	};
 	let source = requestSource(file);
 	if (input.poison) source = source.replace('await registerPostedAutoRenote(createdNote, submittedAutoRenote)', 'Promise.resolve()');
