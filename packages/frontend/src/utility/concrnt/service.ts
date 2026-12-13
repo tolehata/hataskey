@@ -913,10 +913,10 @@ export class ConcrntService {
 	/**
 	 * 配列をまるごと書く未送信の操作の再開。記録した base と、いまの文書を読み直して比べる。
 	 * いまが next なら書かずに完了、いまが base なら書く、どちらでもなければ書かずに止める（ほかの変更を消さない）。
-	 * undefined を返したら、そのまま書いてよい。
+	 * base が無い古い記録は、いまが next のときだけ完了にし、それ以外は止める。undefined を返したら、そのまま書いてよい。
 	 */
 	private async resumeIfStale(operation: ConcrntOperation, read: () => Promise<unknown[] | null>): Promise<ConcrntPublishResult | undefined> {
-		const step = operation.steps.find(item => item.id === 'record' && item.state === 'prepared' && item.base !== undefined);
+		const step = operation.steps.find(item => item.id === 'record' && item.state === 'prepared');
 		if (!step) return undefined;
 		const current = await read();
 		this.check();
@@ -929,7 +929,8 @@ export class ConcrntService {
 			await this.save(operation);
 			return this.result(operation);
 		}
-		if (stable(current) === stable(JSON.parse(step.base as string))) return undefined;
+		// base の無い古い記録は、いまが next でなければ安全と言えないので書かない。
+		if (step.base !== undefined && stable(current) === stable(JSON.parse(step.base))) return undefined;
 		operation.status = 'cancelled';
 		operation.error = serviceCopy.pinsChanged;
 		await this.save(operation);

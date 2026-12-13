@@ -767,6 +767,23 @@ describe('ピン留めしたリスト', () => {
 			expect(api.commit).not.toHaveBeenCalled();
 		});
 
+		test('base の無い古い記録は、いまが next なら書かずに完了にする', async () => {
+			const { api, docs, service, operation } = await stalled([pin(listA)], current => [...current, pin(listB)]);
+			delete operation.steps[0].base;
+			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
+			expect((await service.retryOperation(operation)).status).toBe('complete');
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('base の無い古い記録は、いまが別なら書かずに止める（元の base と同じでも書かない）', async () => {
+			const { api, service, operation } = await stalled([pin(listA)], current => [...current, pin(listB)]);
+			delete operation.steps[0].base;
+			const result = await service.retryOperation(operation);
+			expect(result.status).toBe('cancelled');
+			expect(result.error).toBeTruthy();
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
 		test('ほかで変わっていたら、書かずに止める', async () => {
 			const { api, docs, service, operation } = await stalled([pin(listA)], current => [...current, pin(listB)]);
 			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin('cckv://other/added')]));
