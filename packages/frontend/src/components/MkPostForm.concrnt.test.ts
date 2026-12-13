@@ -104,7 +104,7 @@ describe('available', () => {
 describe('menu', () => {
 	test('has a divider, the cross-post switch, the destination row, and the always switch (ti-pin), in that order', () => {
 		const { form } = setup();
-		const items = form.menuItems() as Array<Record<string, unknown>>;
+		const items = form.menuItems() as unknown as Array<Record<string, unknown>>;
 		expect(items.map(item => item.type)).toEqual(['divider', 'switch', 'button', 'switch']);
 		expect(items[1]).toMatchObject({ text: 'コンカレントへ同時投稿', ref: form.crosspost });
 		expect((items[2].text as { value: string }).value).toBe('投稿先：ホーム');
