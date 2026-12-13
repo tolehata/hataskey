@@ -272,10 +272,12 @@ function refusedBeforeSending(error: unknown): boolean {
 
 /**
  * コンカレのサーバーにつながらなかった失敗か（同時投稿・写しの削除を待たせて送り直す印）。
- * ServerOfflineError（@concrnt/client 2.0.6 にある）・fetch の失敗（TypeError）・5xx。時間切れや結果不明は含めない（送ったか分からないので）。
+ * ServerOfflineError（@concrnt/client 2.0.6 にある）・fetch の失敗（TypeError・ConcrntProtocolError の cause が unreachable）・5xx。時間切れ（cause が timeout）や結果不明は含めない（送ったか分からないので）。
  */
 export function isConcrntOffline(error: unknown): boolean {
 	if (error instanceof ServerOfflineError || error instanceof TypeError) return true;
+	// 答えが来る前の fetch の失敗は unreachable、こちらの時間切れは timeout（送ったか分からないので待たせない）。
+	if (error instanceof ConcrntProtocolError) return error.cause === 'unreachable' || (error.status !== undefined && error.status >= 500 && error.status < 600);
 	const status = (error as { status?: unknown } | null)?.status;
 	return typeof status === 'number' && status >= 500 && status < 600;
 }

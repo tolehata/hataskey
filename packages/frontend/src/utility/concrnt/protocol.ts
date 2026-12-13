@@ -31,7 +31,8 @@ export function isConcrntNotFound(error: unknown): boolean {
 
 /** Never attach a response body, credential, URL, or underlying exception. */
 export class ConcrntProtocolError extends Error {
-	constructor(public readonly code: ConcrntErrorCode, public readonly status?: number, public readonly phase?: ConcrntConnectionPhase, public readonly inputIssue?: ConcrntInputIssue) {
+	/** network のうち、つながらなかった（unreachable：答えが来る前に fetch が失敗）か、こちらの時間切れ（timeout）かを見分ける。 */
+	constructor(public readonly code: ConcrntErrorCode, public readonly status?: number, public readonly phase?: ConcrntConnectionPhase, public readonly inputIssue?: ConcrntInputIssue, public readonly cause?: 'unreachable' | 'timeout') {
 		const messages: Record<ConcrntErrorCode, string> = {
 			auth: protocolCopy.auth,
 			network: protocolCopy.network,
@@ -202,9 +203,10 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 	const url = requestURL(domain, path);
 	const controller = new AbortController();
 	const abort = () => controller.abort();
+	let timedOut = false;
 	signal?.addEventListener('abort', abort, { once: true });
 	init.signal?.addEventListener('abort', abort, { once: true });
-	const timer = globalThis.setTimeout(abort, Math.min(Math.max(timeout, 1), 60_000));
+	const timer = globalThis.setTimeout(() => { timedOut = true; abort(); }, Math.min(Math.max(timeout, 1), 60_000));
 	// GET に限り、同じオリジンの中の転送だけを受ける（サーバーは TL の参照の項目の resolve を、本当の投稿の resolve への転送で答える。裁定 37）。
 	// 最後の URL のオリジンが頼んだオリジンと違う・分からないときは拒む。POST などは今どおり転送そのものを拒む。
 	const follow = (init.method ?? 'GET').toUpperCase() === 'GET';
@@ -229,7 +231,7 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 				const part = await reader.read();
 				active(signal);
 				active(init.signal);
-				if (controller.signal.aborted) fail('network');
+				if (controller.signal.aborted) throw new ConcrntProtocolError('network', undefined, undefined, undefined, timedOut ? 'timeout' : undefined);
 				if (part.done) break;
 				bytes += part.value.byteLength;
 				if (bytes > MAX_RESPONSE_BYTES) fail('network');
@@ -250,7 +252,8 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 		active(signal);
 		active(init.signal);
 		if (error instanceof ConcrntProtocolError) throw error;
-		return fail('network');
+		// 外からの中止は上の active が 'aborted' にした。ここへ来たのは、こちらの時間切れか、答えが来る前の fetch の失敗。
+		throw new ConcrntProtocolError('network', undefined, undefined, undefined, timedOut ? 'timeout' : 'unreachable');
 	} finally {
 		globalThis.clearTimeout(timer);
 		signal?.removeEventListener('abort', abort);
@@ -264,7 +267,7 @@ export async function probeConcrntDomain(input: string, signal?: AbortSignal): P
 		const data = await requestJSON<unknown>(domain, WELL_KNOWN, { headers: { Accept: 'application/json' } }, signal);
 		return descriptor(data, domain, true);
 	} catch (error) {
-		throw new ConcrntProtocolError(error instanceof ConcrntProtocolError ? error.code : 'network', error instanceof ConcrntProtocolError ? error.status : undefined, 'server', error instanceof ConcrntProtocolError ? error.inputIssue : undefined);
+		throw new ConcrntProtocolError(error instanceof ConcrntProtocolError ? error.code : 'network', error instanceof ConcrntProtocolError ? error.status : undefined, 'server', error instanceof ConcrntProtocolError ? error.inputIssue : undefined, error instanceof ConcrntProtocolError ? error.cause : undefined);
 	}
 }
 
@@ -688,6 +691,6 @@ export async function verifyConcrntCredential(credential: ConcrntCredential, sig
 		return api;
 	} catch (error) {
 		api.dispose();
-		throw new ConcrntProtocolError(error instanceof ConcrntProtocolError ? error.code : 'auth', error instanceof ConcrntProtocolError ? error.status : undefined, phase, error instanceof ConcrntProtocolError ? error.inputIssue : undefined);
+		throw new ConcrntProtocolError(error instanceof ConcrntProtocolError ? error.code : 'auth', error instanceof ConcrntProtocolError ? error.status : undefined, phase, error instanceof ConcrntProtocolError ? error.inputIssue : undefined, error instanceof ConcrntProtocolError ? error.cause : undefined);
 	}
 }

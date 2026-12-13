@@ -130,6 +130,43 @@ describe('接続情報の検証', () => {
 		for (const privateValue of [input, subkey, master, ccid, expectedDomain]) expect(serialized).not.toContain(privateValue);
 	});
 
+	describe('つながらないときと時間切れの見分け（cause）', () => {
+		test('fetch が答えの前に TypeError で落ちたら unreachable', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+			await expect(probeConcrntDomain(domain)).rejects.toMatchObject({ code: 'network', cause: 'unreachable' });
+		});
+
+		test('こちらの時間切れは timeout', async () => {
+			vi.useFakeTimers();
+			try {
+				vi.stubGlobal('fetch', vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+					init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+				})));
+				const result = expect(probeConcrntDomain(domain)).rejects.toMatchObject({ code: 'network', cause: 'timeout' });
+				await vi.advanceTimersByTimeAsync(61_000);
+				await result;
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		test('呼び手が中止したら aborted で、unreachable にしない', async () => {
+			const controller = new AbortController();
+			vi.stubGlobal('fetch', vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+				init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+			})));
+			const result = probeConcrntDomain(domain, controller.signal);
+			controller.abort();
+			await expect(result).rejects.toMatchObject({ code: 'aborted' });
+			await expect(result).rejects.not.toMatchObject({ cause: 'unreachable' });
+		});
+
+		test('サーバーの 5xx は status のまま（cause を付けない）', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 503 })));
+			await expect(probeConcrntDomain(domain)).rejects.toMatchObject({ code: 'network', status: 503, cause: undefined });
+		});
+	});
+
 	test('SDKの鍵導出失敗をコピー形式の不正や主鍵として扱わない', () => {
 		const load = vi.mocked(sdk.LoadSubKey);
 		for (const failure of [null, new Error(secret)]) {

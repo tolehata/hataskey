@@ -2625,7 +2625,7 @@ describe('同時投稿と写しの削除（計画 B Task 5）', () => {
 		api.commit.mockRejectedValueOnce(new Error('timeout'));
 		const unknown = await service.deleteMessage({ messageUri, mediaUris: [] });
 		expect(unknown.status).toBe('unknown');
-		api.getResource.mockRejectedValueOnce(new NotFoundError());
+		api.getResource.mockRejectedValueOnce(new NotFoundError('missing', messageUri));
 		const settled = await service.resolveOperation(unknown.operation);
 		expect(settled.status).toBe('complete');
 
@@ -2645,6 +2645,9 @@ describe('同時投稿と写しの削除（計画 B Task 5）', () => {
 		expect(isConcrntOffline(new ConcrntProtocolError('network', 503))).toBe(true);
 		expect(isConcrntOffline({ status: 404 })).toBe(false);
 		expect(isConcrntOffline(new ConcrntProtocolError('network', 404))).toBe(false);
+		expect(isConcrntOffline(new ConcrntProtocolError('network', undefined, undefined, undefined, 'unreachable'))).toBe(true);
+		expect(isConcrntOffline(new ConcrntProtocolError('network', undefined, undefined, undefined, 'timeout'))).toBe(false);
+		expect(isConcrntOffline(new ConcrntProtocolError('network'))).toBe(false);
 		expect(isConcrntOffline(new ConcrntProtocolError('auth', 403))).toBe(false);
 		expect(isConcrntOffline(new Error('timeout'))).toBe(false);
 		expect(isConcrntOffline(null)).toBe(false);
