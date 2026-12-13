@@ -254,8 +254,8 @@ async function add(): Promise<void> {
 let restoreFocus: HTMLElement | null = null;
 
 function onKeydown(event: KeyboardEvent): void {
-	// ほかの部品が先に受けた Esc では閉じない（2 つの板が同時に応えないように）。
-	if (event.key !== 'Escape' || event.defaultPrevented) return;
+	// ほかの部品が先に受けた Esc では閉じない（2 つの板が同時に応えないように）。日本語の変換中の Esc は変換を取り消すだけ。
+	if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
 	event.preventDefault();
 	emit('closed');
 	if (restoreFocus?.isConnected) restoreFocus.focus();

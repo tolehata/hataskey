@@ -61,7 +61,7 @@ const noteCopy = i18n.ts._hata._concrnt._note;
 
 const props = withDefaults(defineProps<{
 	message: ConcrntMessage;
-	/** 引用・リルート先として埋め込むときは URL のカードを出さない。 */
+	/** カードの中の引用先や、投稿欄の返信・引用先として小さく埋め込むとき（ConcrntNote の embedded）は URL のカードを出さない。リルート先は埋め込みではない。 */
 	embedded?: boolean;
 }>(), { embedded: false });
 

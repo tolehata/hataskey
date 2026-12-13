@@ -18,6 +18,12 @@ const calls = vi.hoisted(() => ({
 vi.mock('@/os.js', () => ({ popup: calls.popup }));
 vi.mock('@/components/concrnt/ConcrntListEditDialog.vue', () => ({ default: { name: 'ConcrntListEditDialogMock' } }));
 vi.mock('@/utility/concrnt/consent.js', () => ({ hasConcrntConsent: () => calls.consent }));
+const pref = vi.hoisted(() => ({ disableShowingAnimatedImages: false }));
+vi.mock('@/preferences.js', () => ({ prefer: { s: pref } }));
+vi.mock('@/utility/media-proxy.js', () => ({
+	getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`,
+	getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}`,
+}));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
 	return {
@@ -91,6 +97,19 @@ describe('リストを編集の板', () => {
 		expect(sections()).toHaveLength(2);
 		expect(names(0)).toEqual(['ホーム', '写真部', '友だち']);
 		expect(names(1)).toEqual(['夜空']);
+	});
+
+	test('リストのアイコンは絵文字の大きさでプロキシを通し、動く画像を止める設定のときは静止画にする', async () => {
+		const withIcon = [{ ...list(A, '写真部'), iconUrl: 'https://emoji.example/camera.png' }, list(B, '友だち'), { ...list(C, '夜空'), iconUrl: 'https://emoji.example/moon.png' }];
+		const first = await mountEditor({ lists: withIcon });
+		expect([...first.target.querySelectorAll('img')].map(img => img.getAttribute('src'))).toEqual([
+			`https://proxy.example/emoji?url=${encodeURIComponent('https://emoji.example/camera.png')}`, `https://proxy.example/emoji?url=${encodeURIComponent('https://emoji.example/moon.png')}`,
+		]);
+		pref.disableShowingAnimatedImages = true;
+		try {
+			const second = await mountEditor({ lists: withIcon });
+			expect([...second.target.querySelectorAll('img')].map(img => img.getAttribute('src'))).toEqual([`https://proxy.example/static?url=${encodeURIComponent(`https://proxy.example/emoji?url=${encodeURIComponent('https://emoji.example/camera.png')}`)}`, `https://proxy.example/static?url=${encodeURIComponent(`https://proxy.example/emoji?url=${encodeURIComponent('https://emoji.example/moon.png')}`)}`]);
+		} finally { pref.disableShowingAnimatedImages = false; }
 	});
 
 	test('ホームは動かせない：つまみもカプセルも無く、先頭の行は上の矢印でも上がらない', async () => {
@@ -201,6 +220,13 @@ describe('リストを編集の板', () => {
 		calls.popup.mock.calls[0][2].closed();
 		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		expect(events.close).toHaveBeenCalledTimes(1);
+	});
+
+	test('日本語の変換中の Esc では閉じない（isComposing・keyCode 229）', async () => {
+		const { events } = await mountEditor();
+		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }));
+		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, keyCode: 229 }));
+		expect(events.close).not.toHaveBeenCalled();
 	});
 
 	test('板の中に × は置かず、Esc と外を押すと閉じる', async () => {

@@ -49,7 +49,9 @@ vi.mock('@/components/concrnt/ConcrntListEditor.vue', async () => {
 	return { default: defineComponent({ emits: ['open', 'close'], setup: (_p, { emit }) => () => h('button', { 'data-list-editor': '', onClick: () => emit('open', 'cckv://c/l/night') }) }) };
 });
 
-vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string) => url }));
+vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string) => url, getStaticImageUrl: (url: string) => url }));
+// 2 段目のアイコンは concrnt/media.ts（動く画像を止める設定を読む）を通る。
+vi.mock('@/preferences.js', () => ({ prefer: { s: { disableShowingAnimatedImages: false, dataSaver: {} } } }));
 import ConcrntDeckColumn from './ConcrntDeckColumn.vue';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 import { concrntListState, concrntPinState } from '@/utility/concrnt/composer.js';
@@ -204,14 +206,14 @@ describe('デッキの CTL の列', () => {
 		expect(calls.client.getPinnedLists).toHaveBeenCalledTimes(1);
 	});
 
-	test('列が狭い（360px 未満）ときは、右のカプセルを絵文字パックと送信履歴だけにする', async () => {
+	test('列には「探す」を出さない（押しても開く板が無い）。狭い（360px 未満）ときは、絵文字パックと送信履歴だけにする', async () => {
 		const { tools } = await mountColumn('col-a');
 		await resize(500);
-		expect(tools().map(tool => tool.dataset.panel)).toEqual(['explore', 'emoji', 'lists', 'history']);
+		expect(tools().map(tool => tool.dataset.panel)).toEqual(['emoji', 'lists', 'history']);
 		await resize(359);
 		expect(tools().map(tool => tool.dataset.panel)).toEqual(['emoji', 'history']);
 		await resize(360);
-		expect(tools().length).toBe(4);
+		expect(tools().map(tool => tool.dataset.panel)).toEqual(['emoji', 'lists', 'history']);
 	});
 
 	test('開いたボタンは × に変わり、列ごとに独立している。もう一度押すと閉じる', async () => {

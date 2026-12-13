@@ -234,6 +234,13 @@ describe('絵文字パックの板', () => {
 		expect(closed).toHaveBeenCalledTimes(2);
 	});
 
+	test('日本語の変換中の Esc では閉じない（isComposing・keyCode 229）', async () => {
+		const { closed } = await mountPanel();
+		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }));
+		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, keyCode: 229 }));
+		expect(closed).not.toHaveBeenCalled();
+	});
+
 	test('ほかが先に Esc を受けていたら（defaultPrevented）閉じない', async () => {
 		const { closed } = await mountPanel();
 		const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });

@@ -23,6 +23,11 @@ export function concrntEmojiUrl(url: string | null | undefined): string | undefi
 	return stillOr(concrntProxiedMediaUrl(url, 'emoji'), prefer.s.disableShowingAnimatedImages);
 }
 
+/** 本文の画像（CFM の ![]()）。動く画像を止める設定・データセーバー（MkMediaImage と同じ dataSaver.media）のときは静止画にする。 */
+export function concrntImageUrl(url: string | null | undefined): string | undefined {
+	return stillOr(concrntProxiedMediaUrl(url, 'original'), prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver?.media);
+}
+
 /** プロフィールのバナー。MkUserPopup と同じく、動く画像を止める設定のときは静止画にする。 */
 export function concrntBannerUrl(url: string | null | undefined): string | undefined {
 	return concrntProxiedMediaUrl(url, prefer.s.disableShowingAnimatedImages ? 'static' : 'original');

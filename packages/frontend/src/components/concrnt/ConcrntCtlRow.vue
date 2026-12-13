@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 旗鯖fork: CTL を開いている間の、上部ナビバーの 2 段目（設計書 6.2）。
 左はホームとピン留めしたリストのタブ（入りきらないときは左だけ横にスクロールし、続きのある側の端を薄くする）。
-右はスクロールの外に置いた絵だけのボタンのカプセル（探す・絵文字パック・リストを編集・送信履歴。デッキの狭い列は narrow で絵文字パックと送信履歴だけ）。開いたボタンは × に変わる。
+右はスクロールの外に置いた絵だけのボタンのカプセル（探す・絵文字パック・リストを編集・送信履歴。デッキの列は withoutExplore で探すを出さず、狭い列は narrow で絵文字パックと送信履歴だけ）。開いたボタンは × に変わる。
 板そのものは親（simple.vue）が開く。ここは選ぶ・開く知らせを出すだけ。
 -->
 
@@ -45,8 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ConcrntCtlPanel, ConcrntList, ConcrntPinnedList } from '@/utility/concrnt/types.js';
 import { concrntVisiblePins } from '@/utility/concrnt/composer.js';
-import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
-import { getProxiedImageUrl } from '@/utility/media-proxy.js';
+import { concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { i18n } from '@/i18n.js';
 const rowCopy = i18n.ts._hata._concrnt._ctlRow;
@@ -64,6 +63,8 @@ const props = defineProps<{
 	openPanel: ConcrntCtlPanel | null;
 	/** デッキの狭い列：右のカプセルを絵文字パックと送信履歴だけにする（探す・リストを編集は出さない）。 */
 	narrow?: boolean;
+	/** デッキの列：探すの板を開く所が無いので、探すのボタンを出さない。 */
+	withoutExplore?: boolean;
 	/** 旗鯖fork: 探すから開いたコミュニティ（設計書 6.10）。開いている間だけ末尾に仮のタブを出し、選んだものとする。 */
 	community?: { uri: string; name: string; iconUrl?: string } | null;
 }>();
@@ -75,9 +76,9 @@ const emit = defineEmits<{
 
 type Tab = { key: string; uri: string | null; name: string; icon: string; iconUrl?: string; iconOnly: boolean; selected: boolean; fresh: boolean; temporary: boolean; community?: boolean };
 
+/** リストのアイコン（絵文字の大きさ。動く画像を止める設定のときは静止画）。 */
 function iconOf(list: ConcrntList): string | undefined {
-	const url = list.iconUrl ? safeConcrntMediaUrl(list.iconUrl) : null;
-	return url ? getProxiedImageUrl(url, 'emoji') : undefined;
+	return concrntEmojiUrl(list.iconUrl);
 }
 
 const tabs = computed<Tab[]>(() => {
@@ -103,10 +104,9 @@ const tabs = computed<Tab[]>(() => {
 	if (selectedList && !visible.some(pin => pin.uri === selectedList.uri)) result.push(listTab(selectedList, null));
 	// 探すから開いたコミュニティも、開いている間だけ末尾に仮のタブ（絵はメディアプロキシを通す）。
 	if (props.community) {
-		const safe = props.community.iconUrl ? safeConcrntMediaUrl(props.community.iconUrl) : null;
 		result.push({
 			key: `community:${props.community.uri}`, uri: props.community.uri, name: props.community.name, icon: 'ti ti-users-group',
-			iconUrl: safe ? getProxiedImageUrl(safe, 'emoji') : undefined, iconOnly: false,
+			iconUrl: concrntEmojiUrl(props.community.iconUrl), iconOnly: false,
 			selected: props.openPanel !== 'explore', fresh: false, temporary: true, community: true,
 		});
 	}
@@ -124,7 +124,7 @@ const allTools = computed(() => [
 		badge: props.pendingCount > 0 && props.openPanel !== 'history' ? numberFormatter.format(props.pendingCount) : '',
 	},
 ]);
-const tools = computed(() => props.narrow ? allTools.value.filter(tool => tool.panel === 'emoji' || tool.panel === 'history') : allTools.value);
+const tools = computed(() => allTools.value.filter(tool => props.narrow ? tool.panel === 'emoji' || tool.panel === 'history' : !props.withoutExplore || tool.panel !== 'explore'));
 
 // ===== 横のスクロールと端の薄め =====
 const scroller = ref<HTMLElement | null>(null);

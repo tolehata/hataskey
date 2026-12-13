@@ -9,11 +9,13 @@ CTL の添付。画像と、プロキシ経由のサムネイルがある動画�
 「押すと再生」の覆いにして、押すまで <video> も <source> も描かない。押したら Hataskey の MkLightbox（MkMediaList が開くのと同じビューア）を直に開いて、1 回で再生する
 （MkMediaVideo を挟むと、最初のこまに替わるだけで再生にもう 1 回かかり、覆いも二重になる）。
 センシティブ・「常に隠す」・データセーバーの覆いは、こちらが先に受け持つ（shouldHideFileByDefault）。
+サムネイルのある動画・音声も、ビューアで再生すると元のサーバーから読むので、並びの下に覆いと同じ一言を添える（ビューアには手を入れない。裁定 17）。
 -->
 
 <template>
 <div v-if="direct.length || covered.length" :class="$style.root">
 	<MkMediaList v-if="direct.length" :mediaList="direct"/>
+	<p v-if="directPlayable" :class="$style.originNote" data-concrnt-origin-note=""><i class="ti ti-world" aria-hidden="true"></i>{{ noteCopy.playFromOrigin }}</p>
 	<template v-for="file in covered" :key="file.id">
 		<button v-if="hiddenBySensitive(file)" type="button" class="_button" :class="$style.cover" data-concrnt-sensitive-cover="" @click="revealSensitive(file)">
 			<span :class="$style.coverText">
@@ -49,6 +51,8 @@ const props = defineProps<{ mediaList: Misskey.entities.DriveFile[] }>();
 
 const direct = computed(() => props.mediaList.filter(file => !concrntNeedsPlayCover(file)));
 const covered = computed(() => props.mediaList.filter(file => concrntNeedsPlayCover(file)));
+/** そのまま渡す中に、再生すると元のサーバーから読むもの（サムネイルのある動画・音声）があるか。 */
+const directPlayable = computed(() => direct.value.some(file => file.type.startsWith('video/') || file.type.startsWith('audio/')));
 const played = reactive(new Set<string>());
 const revealed = reactive(new Set<string>());
 
@@ -108,5 +112,16 @@ async function revealSensitive(file: Misskey.entities.DriveFile): Promise<void> 
 
 .playIcon {
 	font-size: 28px;
+}
+
+.originNote {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0;
+	font-size: 0.8em;
+	opacity: .7;
+	word-break: auto-phrase;
+	line-break: strict;
 }
 </style>

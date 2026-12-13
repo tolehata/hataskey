@@ -536,7 +536,9 @@ async function toggleAdd(hit: ConcrntCommunityHit): Promise<void> {
 	addBusy.add(hit.cckv);
 	const present = inList(hit.cckv);
 	try {
-		await runConcrntAction(client => present ? client.removeListItem(listUri, hit.cckv) : client.addListItem(listUri, hit.cckv, CONCRNT_SCHEMAS.communityTimeline));
+		const result = await runConcrntAction(client => present ? client.removeListItem(listUri, hit.cckv) : client.addListItem(listUri, hit.cckv, CONCRNT_SCHEMAS.communityTimeline));
+		// 書けなかった・結果が分からない（failed・unknown など）も知らせる（リストの窓の removeEntry と同じ形）。
+		if (result.status !== 'complete') os.toast(result.error || copy.saveFailed);
 		await refreshConcrntLists();
 	} catch {
 		os.toast(copy.saveFailed);

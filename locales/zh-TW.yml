@@ -16076,7 +16076,7 @@ _hata:
       serverEmpty: "此伺服器沒有社群。"
       serverFailed: "無法載入社群。"
       unavailable: "有 {n} 筆貼文無法載入。"
-      notice: "將向 Concrnt 的搜尋服務（crawler.concrnt.net）查詢。只傳送搜尋詞與排序方式；僅在選擇「追蹤中活躍」時才會傳送你的 CCID。"
+      notice: "將向 Concrnt 的搜尋服務（crawler.concrnt.net）查詢。只傳送搜尋詞、排序方式、筆數與位置；僅在選擇「追蹤中活躍」時才會傳送你的 CCID。"
       removeFilter: "移除篩選"
       filterIn: "僅在此社群中搜尋"
       filterAuthor: "僅搜尋此人的貼文"

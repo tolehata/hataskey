@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import { CDID, ComputeCKID, GenerateIdentity, Sign } from '@concrnt/client';
+import { CDID, ComputeCKID, GenerateIdentity, NotFoundError, Sign } from '@concrnt/client';
 import { ConcrntListGoneError, ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
@@ -128,8 +128,7 @@ describe('コンカレントの読み取り', () => {
 
 	test('未作成のリストは自動作成しない', async () => {
 		const { api, service } = setup();
-		class NotFoundError extends Error {}
-		api.getDocument.mockRejectedValue(new NotFoundError('missing'));
+		api.getDocument.mockRejectedValue(new NotFoundError('missing', concrntProfileUri(self, 'main')));
 		expect(await service.getLists('main')).toEqual([]);
 		expect(api.commit).not.toHaveBeenCalled();
 	});
@@ -961,10 +960,24 @@ describe('絵文字パックの管理', () => {
 		expect(api.commit.mock.calls[0][1]).toBe(home);
 	});
 
-	test('足す：一覧がまだ無ければ、先に一覧と Twemoji を作ってから足す', async () => {
+	test('足す：一覧がまだ無ければ、ensureEmojiPackageList で先に一覧と Twemoji を作ってから足す（設計書 6.3）', async () => {
 		const { api, service } = packs();
+		const ensure = vi.spyOn(service, 'ensureEmojiPackageList');
 		expect((await service.addEmojiPackage(PACK)).status).toBe('complete');
+		expect(ensure).toHaveBeenCalledTimes(1);
 		expect(commits(api).map(document => document.key)).toEqual([listUri, itemKey(CONCRNT_TWEMOJI_URL), itemKey(PACK)]);
+	});
+
+	test('足す：一覧がまだ無いときに Twemoji を足すと、一覧を作るだけで済む（2 度書かない）', async () => {
+		const { api, service } = packs();
+		expect((await service.addEmojiPackage(CONCRNT_TWEMOJI_URL)).status).toBe('complete');
+		expect(commits(api).map(document => document.key)).toEqual([listUri, itemKey(CONCRNT_TWEMOJI_URL)]);
+	});
+
+	test('足す：空の一覧があれば作り直さず、Twemoji も足さない（公式アプリで外したものは戻さない）', async () => {
+		const { api, service } = packs({}, { list: true });
+		expect((await service.addEmojiPackage(PACK)).status).toBe('complete');
+		expect(commits(api).map(document => document.key)).toEqual([itemKey(PACK)]);
 	});
 
 	test('足す：すでにある URL は書かずに「もう足してあります」の結果', async () => {

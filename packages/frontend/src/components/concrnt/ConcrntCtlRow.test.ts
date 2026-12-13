@@ -13,6 +13,12 @@ vi.mock('@/utility/concrnt/runtime.js', async () => {
 	return { concrntState: reactive({ settings: { profile: 'main' }, profiles: [], revision: 0, operations: [] }), runConcrntAction: vi.fn(), loadConcrntListSelection: vi.fn(), saveConcrntListSelection: vi.fn() };
 });
 vi.mock('@/utility/concrnt/consent.js', () => ({ hasConcrntConsent: () => false }));
+const pref = vi.hoisted(() => ({ disableShowingAnimatedImages: false }));
+vi.mock('@/preferences.js', () => ({ prefer: { s: pref } }));
+vi.mock('@/utility/media-proxy.js', () => ({
+	getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`,
+	getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}`,
+}));
 import ConcrntCtlRow from './ConcrntCtlRow.vue';
 import type { ConcrntCtlPanel, ConcrntList, ConcrntPinnedList } from '@/utility/concrnt/types.js';
 
@@ -30,7 +36,7 @@ afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.unstubAll
 
 async function flush() { for (let i = 0; i < 4; i++) { await Promise.resolve(); await nextTick(); } }
 
-type Props = { lists: ConcrntList[]; pins: ConcrntPinnedList[]; selected: string | null; fresh: string[]; pendingCount: number; openPanel: ConcrntCtlPanel | null; narrow?: boolean; community?: { uri: string; name: string; iconUrl?: string } | null };
+type Props = { lists: ConcrntList[]; pins: ConcrntPinnedList[]; selected: string | null; fresh: string[]; pendingCount: number; openPanel: ConcrntCtlPanel | null; narrow?: boolean; withoutExplore?: boolean; community?: { uri: string; name: string; iconUrl?: string } | null };
 
 async function mountRow(initial: Partial<Props> = {}) {
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -154,6 +160,11 @@ describe('CTL の 2 段目', () => {
 		expect(select).not.toHaveBeenCalled();
 	});
 
+	test('withoutExplore（デッキの列）のときは、「探す」のボタンだけを出さない', async () => {
+		const { tools } = await mountRow({ withoutExplore: true });
+		expect(tools().map(tool => tool.dataset.panel)).toEqual(['emoji', 'lists', 'history']);
+	});
+
 	test('narrow（デッキの狭い列）のときは、右のカプセルが絵文字パックと送信履歴だけになる', async () => {
 		const { tools, props, toggle } = await mountRow({ narrow: true });
 		expect(tools().map(tool => tool.dataset.panel)).toEqual(['emoji', 'history']);
@@ -182,6 +193,20 @@ describe('CTL の 2 段目', () => {
 		props.community = null;
 		await flush();
 		expect(tabs().some(tab => tab.textContent?.includes('夜空と星'))).toBe(false);
+	});
+
+	test('リスト・コミュニティのアイコンは絵文字の大きさでプロキシを通し、動く画像を止める設定のときは静止画にする', async () => {
+		const community = { uri: 'cckv://stars.example/concrnt.world/communities/stars', name: '夜空と星', iconUrl: 'https://cdn.example/stars.png' };
+		const { tabs, props } = await mountRow({ community });
+		const srcs = () => tabs().flatMap(tab => [...tab.querySelectorAll('img')].map(img => img.getAttribute('src')));
+		expect(srcs()).toEqual([`https://proxy.example/emoji?url=${encodeURIComponent('https://emoji.example/camera.png')}`, `https://proxy.example/emoji?url=${encodeURIComponent('https://cdn.example/stars.png')}`]);
+		pref.disableShowingAnimatedImages = true;
+		props.pins = [...props.pins];
+		props.community = { ...community };
+		await flush();
+		try {
+			expect(srcs()).toEqual([`https://proxy.example/static?url=${encodeURIComponent(`https://proxy.example/emoji?url=${encodeURIComponent('https://emoji.example/camera.png')}`)}`, `https://proxy.example/static?url=${encodeURIComponent(`https://proxy.example/emoji?url=${encodeURIComponent('https://cdn.example/stars.png')}`)}`]);
+		} finally { pref.disableShowingAnimatedImages = false; }
 	});
 
 	test('仮のタブの枠は点線', () => {

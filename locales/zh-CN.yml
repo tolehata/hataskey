@@ -16189,7 +16189,7 @@ _hata:
       serverEmpty: "此服务器没有社区。"
       serverFailed: "无法加载社区。"
       unavailable: "有 {n} 条帖子无法加载。"
-      notice: "将向 Concrnt 的搜索服务（crawler.concrnt.net）查询。只发送搜索词和排序方式；仅在选择“关注中活跃”时才会发送你的 CCID。"
+      notice: "将向 Concrnt 的搜索服务（crawler.concrnt.net）查询。只发送搜索词、排序方式、条数和位置；仅在选择“关注中活跃”时才会发送你的 CCID。"
       removeFilter: "移除筛选"
       filterIn: "仅在此社区中搜索"
       filterAuthor: "仅搜索此人的帖子"

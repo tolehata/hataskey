@@ -5,6 +5,7 @@
 
 import { CDID, ValidateSignature } from '@concrnt/client';
 import { normalizeConcrntServerInfo } from './server-info.js';
+import { isConcrntNotFound as isNotFound } from './protocol.js';
 import type { ConcrntServerInfo } from './server-info.js';
 import type { Api, Document, SignedDocument } from '@concrnt/client';
 import type {
@@ -157,12 +158,6 @@ export function safeConcrntHost(value: unknown): string | undefined {
 	if (host.length > 253 || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host)) return undefined;
 	if (/^[\d.]+$/.test(host) || host.endsWith('.local') || host.endsWith('.localhost') || host.endsWith('.internal')) return undefined;
 	return host;
-}
-
-/** 文書が無い（404）ことだけを見分ける。つながらない・断られたなどは「無い」とみなさない。 */
-function isNotFound(error: unknown): boolean {
-	const detail = error as Error & { code?: unknown; status?: unknown };
-	return error instanceof Error && (detail.constructor.name === 'NotFoundError' || (detail.code === 'network' && detail.status === 404));
 }
 
 function parseSigned(sd: SignedDocument): WireDocument {
@@ -927,7 +922,7 @@ export class ConcrntService {
 	}
 
 	/**
-	 * 一覧に項目を 1 つ足す（鍵は一覧の下の CDID.newFromStringX(url)）。一覧がまだ無ければ先に作る（Twemoji も入る）。
+	 * 一覧に項目を 1 つ足す（鍵は一覧の下の CDID.newFromStringX(url)）。一覧がまだ無ければ ensureEmojiPackageList で先に作る（Twemoji も入る）。
 	 * すでにある URL は書かずに alreadyAdded の結果を返す。
 	 */
 	async addEmojiPackage(url: string): Promise<ConcrntPublishResult> {
@@ -937,9 +932,10 @@ export class ConcrntService {
 		const items = await this.emojiPackageItems();
 		const operation = this.operation('emoji-packs', 'main');
 		if (items.some(item => item.href === href)) return { ...this.result(operation), status: 'complete', alreadyAdded: true };
-		if (!items.length && !await this.emojiListExists()) {
-			const created = await this.createEmojiList();
-			if (created.status !== 'complete' || href === CONCRNT_TWEMOJI_URL) return created;
+		if (!items.length) {
+			// 一覧がまだ無ければ、一覧を作るときに Twemoji の項目も書き込む（設計書 6.3）。作れなかったら投げる（足さない）。
+			const present = await this.ensureEmojiPackageList();
+			if (present.includes(href)) return { ...this.result(operation), status: 'complete' };
 		}
 		operation.steps.push(this.step('entry', this.emojiEntry(href, new Date(operation.createdAt))));
 		return this.execute(operation, true);
@@ -994,11 +990,8 @@ export class ConcrntService {
 		const parent = `${concrntProfileUri(this.ccid, profile)}/lists`;
 		const [pinsResult, docs] = await Promise.all([
 			this.api.getDocument<unknown>(parent, this.domain, { cache: 'no-cache' }).catch(error => {
-				if (error instanceof Error) {
-					const detail = error as Error & { code?: unknown; status?: unknown };
-					// Only this optional pins record may be absent; list queries must still succeed.
-					if (detail.constructor.name === 'NotFoundError' || (detail.code === 'network' && detail.status === 404)) return null;
-				}
+				// Only this optional pins record may be absent; list queries must still succeed.
+				if (isNotFound(error)) return null;
 				throw error;
 			}),
 			this.api.queryAll({ parent, schema: CONCRNT_SCHEMAS.list }, this.domain, { cache: 'no-cache' }),

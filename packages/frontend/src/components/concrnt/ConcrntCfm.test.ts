@@ -7,12 +7,15 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import ConcrntCfm from './ConcrntCfm.vue';
 
-const pref = vi.hoisted(() => ({ nsfw: 'respect' }));
+const pref = vi.hoisted(() => ({ nsfw: 'respect', disableShowingAnimatedImages: false, dataSaver: {} as { media?: boolean } }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: pref } }));
-vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}` }));
+vi.mock('@/utility/media-proxy.js', () => ({
+	getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`,
+	getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}`,
+}));
 
 const cleanups: (() => void)[] = [];
-afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); pref.nsfw = 'respect'; });
+afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); Object.assign(pref, { nsfw: 'respect', disableShowingAnimatedImages: false, dataSaver: {} }); });
 
 function mount(props: { body: string; emojis?: Record<string, { imageURL?: string; animURL?: string }>; oneline?: boolean }): HTMLElement {
 	const target = window.document.createElement('div');
@@ -41,6 +44,15 @@ describe('ConcrntCfm', () => {
 		const img = el.querySelector('img');
 		expect(img?.getAttribute('src')).toBe(`https://proxy.example/image?url=${encodeURIComponent('https://cdn.example/sky.png')}`);
 		expect(img?.getAttribute('alt')).toBe('空');
+	});
+
+	test('動く画像を止める設定・データセーバーのときは、本文の画像を静止画で読む', () => {
+		pref.nsfw = 'ignore';
+		for (const patch of [{ disableShowingAnimatedImages: true }, { dataSaver: { media: true } }]) {
+			Object.assign(pref, { disableShowingAnimatedImages: false, dataSaver: {} }, patch);
+			const el = mount({ body: '![空](https://cdn.example/sky.png)' });
+			expect(el.querySelector('img')?.getAttribute('src'), JSON.stringify(patch)).toBe(`https://proxy.example/static?url=${encodeURIComponent(`https://proxy.example/image?url=${encodeURIComponent('https://cdn.example/sky.png')}`)}`);
+		}
 	});
 
 	test('センシティブを気にしない設定なら画像を畳まない', () => {

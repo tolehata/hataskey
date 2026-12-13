@@ -15,7 +15,7 @@ import type { PropType, VNode, VNodeArrayChildren, VNodeChild } from 'vue';
 import type { ConcrntCfmNode } from '@/utility/concrnt/cfm.js';
 import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
-import { getProxiedImageUrl } from '@/utility/media-proxy.js';
+import { concrntImageUrl } from '@/utility/concrnt/media.js';
 import { concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
@@ -60,7 +60,7 @@ export default defineComponent({
 					onClick: (ev: MouseEvent) => { ev.stopPropagation(); opened.add(path); },
 				}, [h('i', { class: 'ti ti-photo', 'aria-hidden': 'true' }), h('span', copy.showImage)]);
 			}
-			return link(url, h('img', { class: $style.image, src: getProxiedImageUrl(url), alt, title: alt || undefined, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
+			return link(url, h('img', { class: $style.image, src: concrntImageUrl(url), alt, title: alt || undefined, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' }));
 		}
 
 		function node(item: ConcrntCfmNode, path: string): VNodeChild {

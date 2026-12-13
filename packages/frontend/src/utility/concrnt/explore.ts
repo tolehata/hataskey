@@ -10,6 +10,7 @@
 import { hasConcrntConsent } from './consent.js';
 import { safeConcrntMediaUrl } from './content.js';
 import { safeConcrntHost } from './service.js';
+import { CONCRNT_MAX_RESPONSE_BYTES } from './protocol.js';
 import type { ConcrntService } from './service.js';
 
 export const CONCRNT_CRAWLER_URL = 'https://crawler.concrnt.net';
@@ -180,7 +181,9 @@ export async function searchConcrnt<T = ConcrntCommunityHit | ConcrntUserHit | C
 			credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error', cache: 'no-store', signal: AbortSignal.any(signals),
 		});
 		if (!response.ok) return null;
-		const body = record(await response.json());
+		const json = await readLimitedJson(response);
+		if (json === undefined) return null;
+		const body = record(json);
 		if (!Array.isArray(body.hits)) return null;
 		const parse = tab === 'communities' ? communityHit : tab === 'users' ? userHit : postHit;
 		const hits = body.hits.slice(0, limit).flatMap(item => parse(item) ?? []) as T[];
@@ -188,6 +191,35 @@ export async function searchConcrnt<T = ConcrntCommunityHit | ConcrntUserHit | C
 	} catch {
 		return null;
 	}
+}
+
+/** 答えを上限（CONCRNT_MAX_RESPONSE_BYTES）まで読んで JSON にする。超えたら読むのをやめて undefined。 */
+async function readLimitedJson(response: Response): Promise<unknown> {
+	const declared = Number(response.headers.get('content-length'));
+	if (Number.isFinite(declared) && declared > CONCRNT_MAX_RESPONSE_BYTES) return undefined;
+	if (!response.body) return undefined;
+	const reader = response.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let bytes = 0;
+	try {
+		while (true) {
+			const part = await reader.read();
+			if (part.done) break;
+			bytes += part.value.byteLength;
+			if (bytes > CONCRNT_MAX_RESPONSE_BYTES) return undefined;
+			chunks.push(part.value);
+		}
+	} finally {
+		await reader.cancel().catch(() => {});
+		reader.releaseLock();
+	}
+	const buffer = new Uint8Array(bytes);
+	let offset = 0;
+	for (const chunk of chunks) {
+		buffer.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return JSON.parse(new TextDecoder().decode(buffer));
 }
 
 /**

@@ -27,7 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</li>
 	</ul>
 	<p v-else :class="$style.empty">{{ copy.noPins }}</p>
-	<p v-if="failed" :class="$style.error" role="alert">{{ copy.saveFailed }}</p>
+	<p v-if="failure" :class="$style.error" role="alert">{{ failure }}</p>
 	<footer :class="$style.footer">
 		<button type="button" class="_button" :class="$style.textButton" data-concrnt-edit-lists @click="emit('editLists')">
 			<i class="ti ti-adjustments-horizontal" aria-hidden="true"></i>{{ rowCopy.editLists }}
@@ -43,8 +43,7 @@ import { CONCRNT_SCHEMAS } from '@/utility/concrnt/service.js';
 import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
 import { concrntVisiblePins, refreshConcrntLists } from '@/utility/concrnt/composer.js';
 import { runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
-import { getProxiedImageUrl } from '@/utility/media-proxy.js';
+import { concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { i18n } from '@/i18n.js';
 
 const copy = i18n.ts._hata._concrnt._explore;
@@ -69,11 +68,12 @@ const pending = reactive(new Map<string, boolean>());
 const busy = reactive(new Set<string>());
 /** 板を開いている間に外したピン無しのリスト。行が消えると押し直せないので、板を閉じるまで残す。 */
 const kept = reactive(new Set<string>());
-const failed = ref(false);
+/** 書けなかった・結果が分からないときの知らせ（空なら出さない）。 */
+const failure = ref('');
 
+/** リストのアイコン（絵文字の大きさ。動く画像を止める設定のときは静止画）。 */
 function iconOf(list: ConcrntList): string | undefined {
-	const url = list.iconUrl ? safeConcrntMediaUrl(list.iconUrl) : null;
-	return url ? getProxiedImageUrl(url, 'emoji') : undefined;
+	return concrntEmojiUrl(list.iconUrl);
 }
 
 const rows = computed(() => {
@@ -91,12 +91,14 @@ async function toggle(listUri: string, checked: boolean): Promise<void> {
 	busy.add(listUri);
 	if (!props.pins.some(pin => pin.uri === listUri)) kept.add(listUri);
 	pending.set(listUri, !checked);
-	failed.value = false;
+	failure.value = '';
 	try {
-		await runConcrntAction(client => checked ? client.removeListItem(listUri, props.target) : client.addListItem(listUri, props.target, CONCRNT_SCHEMAS.communityTimeline));
+		const result = await runConcrntAction(client => checked ? client.removeListItem(listUri, props.target) : client.addListItem(listUri, props.target, CONCRNT_SCHEMAS.communityTimeline));
+		// 書けなかった・結果が分からない（failed・unknown など）も知らせる（リストの窓の removeEntry と同じ形）。
+		if (result.status !== 'complete') failure.value = result.error || copy.saveFailed;
 		await refreshConcrntLists();
 	} catch {
-		failed.value = true;
+		failure.value = copy.saveFailed;
 	} finally {
 		pending.delete(listUri);
 		busy.delete(listUri);

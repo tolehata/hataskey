@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { NotFoundError } from '@concrnt/client';
+import { isConcrntNotFound as isNotFound } from './protocol.js';
 import { safeConcrntMediaUrl } from './content.js';
 import type { ConcrntService } from './service.js';
 import type { ConcrntMedia, ConcrntMessage } from './types.js';
@@ -150,13 +150,6 @@ async function resolveBluesky(service: ConcrntService, ref: Extract<Ref, { origi
 		media,
 		createdAt: str(record.createdAt) ?? str(post.indexedAt),
 	};
-}
-
-/** 本物の NotFoundError（name は 'Error' のまま）と、network の status 404 の形。 */
-function isNotFound(error: unknown): boolean {
-	if (error instanceof NotFoundError) return true;
-	const detail = error as { code?: unknown; status?: unknown } | null;
-	return detail?.code === 'network' && detail.status === 404;
 }
 
 /**

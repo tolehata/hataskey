@@ -6,9 +6,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 旗鯖fork: デッキの CTL の列（設計書 6.2）。列の頭に、ナビバーの 2 段目と同じリストのタブ（ConcrntCtlRow）を置き、下に CTL の本体（ConcrntTimeline）を並べる。
 - 選んだリストは列ごとに持つ（列の id＝columnId を鍵に HataskeyConcrnt/private へ保存。デッキの設定・同期には載せない）。タブを押しても、ナビバーの選びや別の列は動かない。
-- 右のカプセルは列の幅が NARROW_PX 未満のとき、絵文字パックと送信履歴だけにする。
+- 右のカプセルに「探す」は出さない（探すの板はナビバーの CTL にだけある）。列の幅が NARROW_PX 未満のときは、絵文字パックと送信履歴だけにする。
 - つながっていない間・同意が無い間は、タブを出さず何も読まない（本体の TL が案内を出す）。
-- 板（絵文字パック・リストを編集）は頭の下に重ねる。「探す」の板はまだ無く、ナビバーと同じく押しても何も開かない（Task 12 でつなぐ）。
+- 板（絵文字パック・リストを編集）は頭の下に重ねる。
 -->
 
 <template>
@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-if="connected" :class="$style.head">
 		<ConcrntCtlRow
 			:class="$style.row" :lists="concrntListState.items" :pins="concrntPinState.items" :selected="rowSelected" :fresh="[]"
-			:pendingCount="pendingCount" :openPanel="panel" :narrow="narrow" @select="select" @toggle="togglePanel"
+			:pendingCount="pendingCount" :openPanel="panel" :narrow="narrow" withoutExplore @select="select" @toggle="togglePanel"
 		/>
 		<button type="button" class="_button" :class="$style.compose" :aria-label="timelineCopy.post" :title="timelineCopy.post" @click="focusComposer()"><i class="ti ti-pencil" aria-hidden="true"></i></button>
 		<ConcrntListEditor v-if="panel === 'lists'" :class="$style.panel" :lists="concrntListState.items" :pins="concrntPinState.items" @open="openList" @close="panel = null"/>
@@ -79,7 +79,6 @@ async function readSelection(): Promise<void> {
 }
 
 async function select(uri: string | null): Promise<void> {
-	if (panel.value === 'explore') panel.value = null;
 	const next = uri ?? '';
 	if (next === (selection.value ?? '')) return;
 	const token = ++selectionToken;
@@ -114,7 +113,7 @@ watch([connected, () => concrntState.revision, () => props.columnId], () => {
 }, { immediate: true });
 watch(connected, value => { if (!value) panel.value = null; });
 // 狭くなったら、開き口の無くなる「探す」「リストを編集」の板は閉じる。
-watch(narrow, value => { if (value && (panel.value === 'lists' || panel.value === 'explore')) panel.value = null; });
+watch(narrow, value => { if (value && panel.value === 'lists') panel.value = null; });
 
 // ===== 列の幅 =====
 let observer: ResizeObserver | null = null;

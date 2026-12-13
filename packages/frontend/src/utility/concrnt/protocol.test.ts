@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import * as sdk from '@concrnt/client';
 import { ComputeCCID, LoadKey, Sign, ValidateSignature } from '@concrnt/client';
 import {
-	CONCRNT_REQUIRED_ENDPOINTS, ConcrntApi, ConcrntProtocolError, createAnonymousConcrntApi, createConcrntApi,
+	CONCRNT_REQUIRED_ENDPOINTS, ConcrntApi, ConcrntProtocolError, createAnonymousConcrntApi, createConcrntApi, isConcrntNotFound,
 	normalizeConcrntDomain, parseConcrntSubkey, probeConcrntDomain, verifyConcrntCredential,
 } from './protocol.js';
 import type { Document, Server, SignedDocument } from '@concrnt/client';
@@ -527,5 +527,22 @@ describe('他のユーザーのentity', () => {
 		const fetcher = fixture({ entity: unsigned() });
 		await expect(verifyConcrntCredential(credential)).rejects.toMatchObject({ code: 'auth', phase: 'identity' });
 		expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/api/v2/register'))).toBe(false);
+	});
+});
+
+describe('isConcrntNotFound（404 の見分け。service と external の共通）', () => {
+	test('@concrnt/client の NotFoundError と、transport の network の 404 だけを「無い」とみる', () => {
+		expect(isConcrntNotFound(new sdk.NotFoundError('404', 'cckv://x'))).toBe(true);
+		expect(isConcrntNotFound(new ConcrntProtocolError('network', 404))).toBe(true);
+		expect(isConcrntNotFound(Object.assign(new Error('nf'), { code: 'network', status: 404 }))).toBe(true);
+	});
+
+	test('名前が NotFoundError なだけの別の型・ほかの失敗は「無い」とみない（constructor.name に頼らない）', () => {
+		class NotFoundError extends Error {}
+		for (const error of [
+			new NotFoundError('lookalike'), new ConcrntProtocolError('network', 403), new ConcrntProtocolError('network'),
+			new ConcrntProtocolError('auth', 404), Object.assign(new Error('x'), { status: 404 }), Object.assign(new Error('x'), { code: 'network', status: '404' }),
+			{ code: 'network', status: 404 }, null, undefined, '404',
+		]) expect(isConcrntNotFound(error), String(error)).toBe(false);
 	});
 });

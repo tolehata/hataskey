@@ -182,6 +182,8 @@ describe('探す：はじめはコミュニティ', () => {
 		expect(notice.textContent).toBe(copy.notice);
 		expect(copy.notice).toContain('crawler.concrnt.net');
 		expect(copy.notice).toContain('CCID');
+		// 送るものは検索語・並び方・件数・位置（searchConcrnt が付ける q・sort・limit・offset）。
+		expect(copy.notice).toContain('検索語・並び方・件数・位置');
 		// 「オプション」は置かない（コンカレの検索に期間・サーバー指定は無い）。
 		expect(target.querySelector('[role="search"]')!.querySelectorAll('button')).toHaveLength(2);
 	});
@@ -459,6 +461,31 @@ describe('探す：リストに足す', () => {
 		expect(calls.client.removeListItem).toHaveBeenCalledWith('cckv://con1me/l/photo', PHOTO);
 		popover.querySelector<HTMLButtonElement>('[data-concrnt-edit-lists]')!.click();
 		expect(editLists).toHaveBeenCalledTimes(1);
+	});
+
+	test('足す・外すの結果が complete でない（failed・unknown）ときは、板にその訳を出す', async () => {
+		const { target, cards } = await mountExplore();
+		cards()[1].querySelector<HTMLButtonElement>('[data-concrnt-add]')!.click();
+		await flush();
+		const popover = () => target.querySelector<HTMLElement>('[data-concrnt-add-popover]')!;
+		calls.client.addListItem.mockResolvedValueOnce({ status: 'failed', error: '送れませんでした' });
+		popover().querySelectorAll<HTMLButtonElement>('[role="checkbox"]')[1].click();
+		await flush();
+		expect(popover().querySelector('[role="alert"]')?.textContent).toBe('送れませんでした');
+		calls.client.addListItem.mockResolvedValueOnce({ status: 'unknown' });
+		popover().querySelectorAll<HTMLButtonElement>('[role="checkbox"]')[1].click();
+		await flush();
+		expect(popover().querySelector('[role="alert"]')?.textContent).toBe(i18n.ts._hata._concrnt._explore.saveFailed);
+	});
+
+	test('足す先のリスト（addTo）への足し外しが complete でないときも、知らせる', async () => {
+		const os = await import('@/os.js');
+		vi.mocked(os.toast).mockClear();
+		const { cards } = await mountExplore({ addTo: 'cckv://con1me/l/friends' });
+		calls.client.addListItem.mockResolvedValueOnce({ status: 'unknown', error: '結果が分かりません' });
+		cards()[1].querySelector<HTMLButtonElement>('[data-concrnt-add]')!.click();
+		await flush();
+		expect(os.toast).toHaveBeenCalledWith('結果が分かりません');
 	});
 
 	test('板が開いている間の Esc は板だけを閉じる（探すは閉じない）', async () => {

@@ -64869,7 +64869,7 @@ export interface Locale extends ILocale {
                  */
                 "unavailable": ParameterizedString<"n">;
                 /**
-                 * コンカレントの検索サービス（crawler.concrnt.net）に問い合わせます。送るのは検索語と並び方だけで、「フォロー中が活発」を選んだときだけ、あなたの CCID も送ります。
+                 * コンカレントの検索サービス（crawler.concrnt.net）に問い合わせます。送るのは検索語・並び方・件数・位置だけで、「フォロー中が活発」を選んだときだけ、あなたの CCID も送ります。
                  */
                 "notice": string;
                 /**

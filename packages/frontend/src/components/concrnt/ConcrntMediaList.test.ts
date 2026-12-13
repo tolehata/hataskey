@@ -86,6 +86,19 @@ describe('ConcrntMediaList', () => {
 		expect(el.querySelector('[data-concrnt-play-cover]')).toBeNull();
 	});
 
+	test('サムネイルのある動画も、ビューアで再生すると元のサーバーから読むので、その一言を添える（画像だけなら出さない）', async () => {
+		const video = await mount([
+			{ url: 'https://cdn.example/v.mp4', type: 'video/mp4', thumbnailUrl: 'https://cdn.example/v.jpg', sensitive: false },
+			{ url: 'https://cdn.example/a.png', type: 'image/png', sensitive: false },
+		]);
+		const note = video.querySelector('[data-concrnt-origin-note]');
+		expect(note?.textContent).toContain('再生すると元のサーバーから読み込みます');
+		expect(note?.querySelector('i')?.className).toMatch(/^ti ti-/);
+		expect(video.querySelectorAll('[data-concrnt-play-cover]')).toHaveLength(0);
+		const image = await mount([{ url: 'https://cdn.example/a.png', type: 'image/png', sensitive: false }]);
+		expect(image.querySelector('[data-concrnt-origin-note]')).toBeNull();
+	});
+
 	test('センシティブの覆いが先。外してから「押すと再生」の覆いが出て、押すまでビューアも video も出ない', async () => {
 		const el = await mount([{ url: 'https://cdn.example/v.mp4', type: 'video/mp4', sensitive: true }]);
 		expect(el.querySelector('[data-concrnt-sensitive-cover]')).not.toBeNull();

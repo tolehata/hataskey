@@ -85,6 +85,15 @@ describe('検索サービスへの問い合わせ', () => {
 		expect((await searchConcrnt<ConcrntPostHit>('posts', base))?.hits).toEqual([]);
 	});
 
+	test('答えが大きすぎる（コンカレのサーバーの読みと同じ 8 MiB を超える）ときは読まずに null', async () => {
+		const huge = JSON.stringify({ hits: [], pad: 'x'.repeat(8 * 1024 * 1024) });
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(huge)));
+		await expect(searchConcrnt('posts', base)).resolves.toBeNull();
+		// 上限の内なら読む。
+		vi.stubGlobal('fetch', respond({ hits: [{ cckv: 'cckv://con1a/p/1', author: 'con1a', schema: 's', createdAt: 'x' }], estimatedTotalHits: 1 }));
+		expect((await searchConcrnt('posts', base))?.hits).toHaveLength(1);
+	});
+
 	test('relevance は sort を送らない', async () => {
 		const fetchMock = respond({ hits: [] });
 		vi.stubGlobal('fetch', fetchMock);

@@ -82,8 +82,7 @@ import type { ConcrntList, ConcrntPinnedList } from '@/utility/concrnt/types.js'
 import { concrntPinState, concrntVisiblePins, saveConcrntPins } from '@/utility/concrnt/composer.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 import * as os from '@/os.js';
-import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
-import { getProxiedImageUrl } from '@/utility/media-proxy.js';
+import { concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { i18n } from '@/i18n.js';
 const editorCopy = i18n.ts._hata._concrnt._listEditor;
@@ -127,9 +126,9 @@ const unpinnedLists = computed(() => {
 });
 watch(visiblePins, () => { if (!concrntPinState.saving) order.value = null; });
 
+/** リストのアイコン（絵文字の大きさ。動く画像を止める設定のときは静止画）。 */
 function iconOf(list: ConcrntList): string | undefined {
-	const url = list.iconUrl ? safeConcrntMediaUrl(list.iconUrl) : null;
-	return url ? getProxiedImageUrl(url, 'emoji') : undefined;
+	return concrntEmojiUrl(list.iconUrl);
 }
 
 async function save(change: (current: ConcrntPinnedList[]) => ConcrntPinnedList[]): Promise<void> {
@@ -234,7 +233,8 @@ function openEdit(uri: string): void {
 let restoreFocus: HTMLElement | null = null;
 
 function onKeydown(event: KeyboardEvent): void {
-	if (event.key !== 'Escape' || event.defaultPrevented || dialogOpen) return;
+	// 日本語の変換中の Esc は変換を取り消すだけ。
+	if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229 || dialogOpen) return;
 	event.preventDefault();
 	emit('close');
 	if (restoreFocus?.isConnected) restoreFocus.focus();

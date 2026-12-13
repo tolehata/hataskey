@@ -292,7 +292,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 					<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUI*): Hatady のタブのときは、タブのピルの下に絞り込みの2段目をくっつける -->
-					<!-- 旗鯖fork: 2 段目の「リストを編集」の板。ピルの右の端（カプセルの下）に重ねる。直す・新しいリストの窓は Task 14 でつなぐ -->
+					<!-- 旗鯖fork: 2 段目の「リストを編集」の板。ピルの右の端（カプセルの下）に重ねる。直す・新しいリストの窓（ConcrntListEditDialog）は板が開く -->
 					<ConcrntListEditor v-if="concrntRowShown && !mobileNotificationOnly && concrntPanel === 'lists'" :class="$style.concrntPanel" :lists="concrntListState.items" :pins="concrntPinState.items" @open="openConcrntRowList" @close="concrntPanel = null"/>
 					<!-- 旗鯖fork: 2 段目の「絵文字パック」の板。リストの板と同じ所に重ねる（concrntPanel が 1 つなので同時には出ない） -->
 					<ConcrntEmojiPackPanel v-if="concrntRowShown && !mobileNotificationOnly && concrntPanel === 'emoji'" :class="$style.concrntPanel" @closed="concrntPanel = null"/>

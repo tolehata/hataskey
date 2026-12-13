@@ -16624,7 +16624,7 @@ _hata:
       serverEmpty: "This server has no communities."
       serverFailed: "Couldn't load communities."
       unavailable: "{n} posts couldn't be loaded."
-      notice: "This asks the Concrnt search service (crawler.concrnt.net). Only your search words and sort are sent; your CCID is sent only when you choose \"Active among following\"."
+      notice: "This asks the Concrnt search service (crawler.concrnt.net). Only your search words, sort, number of results, and position are sent; your CCID is sent only when you choose \"Active among following\"."
       removeFilter: "Remove filter"
       filterIn: "Search only in this community"
       filterAuthor: "Search only this person's posts"

@@ -5,7 +5,7 @@
 
 import {
 	Api, ComputeCCID, InMemoryAuthProvider, InMemoryKVS, IsValid256k1PrivateKey,
-	LoadSubKey, ValidateSignature, parseCCURI, renderUriTemplate,
+	LoadSubKey, NotFoundError, ValidateSignature, parseCCURI, renderUriTemplate,
 } from '@concrnt/client';
 import type {
 	Document, Entity, FetchOptions, JwtPayload, QueryResult, Registration, RepositoryImportResult,
@@ -17,6 +17,17 @@ import { i18n } from '@/i18n.js';
 const protocolCopy = i18n.ts._hata._concrnt._protocol;
 
 export type ConcrntErrorCode = 'auth' | 'network' | 'capability' | 'invalid-input' | 'aborted';
+
+/**
+ * 文書が無い（404）ことだけを見分ける（service・external の共通）。@concrnt/client の NotFoundError（name は 'Error' のまま）と、
+ * transport の network の 404（ConcrntProtocolError('network', 404) の形）。つながらない・断られたなどは「無い」とみなさない。
+ * 型は instanceof で見る（constructor.name は縮めた build で変わる）。
+ */
+export function isConcrntNotFound(error: unknown): boolean {
+	if (error instanceof NotFoundError) return true;
+	const detail = error as { code?: unknown; status?: unknown } | null;
+	return error instanceof Error && detail?.code === 'network' && detail.status === 404;
+}
 
 /** Never attach a response body, credential, URL, or underlying exception. */
 export class ConcrntProtocolError extends Error {
@@ -44,6 +55,8 @@ const WELL_KNOWN = '/.well-known/concrnt';
 const SUBKEY_SCHEMA = 'https://schema.concrnt.net/subkey.json';
 const ENTITY_SCHEMA = 'https://schema.concrnt.net/entity.json';
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+/** 旗鯖fork: よそのサービスの答えを読む大きさの上限（コンカレのサーバーの読みと同じ。探すの crawler もこれにそろえる）。 */
+export const CONCRNT_MAX_RESPONSE_BYTES = MAX_RESPONSE_BYTES;
 const MAX_PAGES = 20;
 const TIMEOUT_MS = 20_000;
 /** world-app signs tokens for five minutes; renew a minute before that. */
