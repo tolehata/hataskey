@@ -226,6 +226,20 @@ describe('送り直しの間隔', () => {
 	});
 });
 
+describe('2 段目の札の数', () => {
+	test('確かめられていないほかの操作（リアクション・リスト）も数え、同時投稿の送ってみた投稿は重ねて数えない', async () => {
+		const queue = await import('./crosspost-queue.js');
+		const operation = (id: string, type: ConcrntOperation['type'], status: ConcrntOperation['status']): ConcrntOperation => ({ version: 1, id, ccid, domain, profile: 'main', createdAt: noteCreatedAt, type, status, steps: [] });
+		const { api, unreachable } = await realClient();
+		api.commit.mockRejectedValueOnce(unreachable());
+		await queue.startConcrntCrosspost(note() as never, mfmPlan, target);
+		// 待ち 1 つ（送ってみた unknown の投稿は同時投稿の行で数えるので重ねない）。
+		expect(queue.concrntQueueBadgeCount.value).toBe(1);
+		fixtures.state.operations = [...fixtures.state.operations, operation('r1', 'reaction', 'unknown'), operation('l1', 'list', 'partial'), operation('ok', 'post', 'complete')];
+		expect(queue.concrntQueueBadgeCount.value).toBe(3);
+	});
+});
+
 describe('同時投稿の待ち', () => {
 	test('写しの対応を書いたら、メニューの「写しが無い」の控えを捨てる', async () => {
 		const queue = await import('./crosspost-queue.js');

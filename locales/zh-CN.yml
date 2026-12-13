@@ -15936,6 +15936,8 @@ _hata:
       keptTitle: "保留的帖子"
       deletingTitle: "等待删除的帖子"
       copyTitle: "{domain} 上的帖子"
+      deleteConfirmTitle: "要删除 Concrnt 的帖子吗？"
+      deleteConfirmText: "Concrnt 的帖子删除后无法恢复。"
     _notification:
       unnamedUser: "未设置名称的用户"
       reaction: "回应了"

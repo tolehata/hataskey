@@ -16371,6 +16371,8 @@ _hata:
       keptTitle: "Kept posts"
       deletingTitle: "Posts waiting for deletion"
       copyTitle: "Post on {domain}"
+      deleteConfirmTitle: "Delete the Concrnt post?"
+      deleteConfirmText: "A deleted Concrnt post can't be restored."
     _notification:
       unnamedUser: "Unnamed user"
       reaction: " reacted"

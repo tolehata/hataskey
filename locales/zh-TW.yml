@@ -15823,6 +15823,8 @@ _hata:
       keptTitle: "保留的貼文"
       deletingTitle: "等待刪除的貼文"
       copyTitle: "{domain} 上的貼文"
+      deleteConfirmTitle: "要刪除 Concrnt 的貼文嗎？"
+      deleteConfirmText: "Concrnt 的貼文刪除後無法復原。"
     _notification:
       unnamedUser: "未設定名稱的使用者"
       reaction: "反應了"

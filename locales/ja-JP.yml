@@ -16522,6 +16522,8 @@ _hata:
       keptTitle: "保持している投稿"
       deletingTitle: "削除待ちの投稿"
       copyTitle: "{domain} の投稿"
+      deleteConfirmTitle: "コンカレントの投稿を削除しますか？"
+      deleteConfirmText: "コンカレントの投稿は削除すると元に戻せません。"
     _notification:
       unnamedUser: "名前未設定のユーザー"
       reaction: "がリアクションしました"

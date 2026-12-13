@@ -58,7 +58,7 @@ const props = defineProps<{
 	selected: string | null;
 	/** 開いていないリストのうち、新着のあるもの（socket で聞いている間だけ）。 */
 	fresh: string[];
-	/** 札の数（同時投稿の待ち・送れなかったもの・削除待ち・Hataskey で削除されたノートの投稿・確かめられていない送信）。0 なら出さない。 */
+	/** 札の数（同時投稿の待ち・送れなかったもの・削除待ち・Hataskey で削除されたノートの投稿・確かめられていないほかの操作）。0 なら出さない。 */
 	pendingCount: number;
 	openPanel: ConcrntCtlPanel | null;
 	/** デッキの狭い列：右のカプセルを絵文字パックと送信履歴だけにする（探す・リストを編集は出さない）。 */

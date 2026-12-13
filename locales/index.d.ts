@@ -63888,6 +63888,14 @@ export interface Locale extends ILocale {
                  * {domain} の投稿
                  */
                 "copyTitle": ParameterizedString<"domain">;
+                /**
+                 * コンカレントの投稿を削除しますか？
+                 */
+                "deleteConfirmTitle": string;
+                /**
+                 * コンカレントの投稿は削除すると元に戻せません。
+                 */
+                "deleteConfirmText": string;
             };
             "_notification": {
                 /**

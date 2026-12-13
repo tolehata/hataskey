@@ -78,6 +78,7 @@ import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { cancelConcrntCrosspost, concrntCopyNote, deleteUnrecordedConcrntCopy, kickConcrntQueue, retryConcrntCrosspost } from '@/utility/concrnt/crosspost-queue.js';
 import type { ConcrntQueueCopy } from '@/utility/concrnt/crosspost-queue.js';
 import { forgetConcrntCopy } from '@/utility/concrnt/copy-cache.js';
+import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 const historyCopy = i18n.ts._hata._concrnt._history;
@@ -132,7 +133,15 @@ function crosspostActions(operation: ConcrntOperation): { id: CrosspostAction; l
 	return ids.map(id => ({ id, label: crosspostLabels[id], icon: CROSSPOST_ICONS[id] }));
 }
 
+/** コンカレントの投稿は削除すると元に戻せないので、削除の前に確かめる。 */
+async function confirmDelete(): Promise<boolean> {
+	const { canceled } = await os.confirm({ type: 'warning', title: historyCopy.deleteConfirmTitle, text: historyCopy.deleteConfirmText, okText: historyCopy.delete });
+	return !canceled;
+}
+
 async function runCrosspost(operation: ConcrntOperation, action: CrosspostAction): Promise<void> {
+	if (busy.value) return;
+	if (action === 'delete-unrecorded' && !await confirmDelete()) return;
 	if (busy.value) return;
 	busy.value = true;
 	error.value = '';
@@ -180,6 +189,8 @@ async function loadCopies(): Promise<void> {
 }
 
 async function runCopy(item: ConcrntQueueCopy, action: CopyAction): Promise<void> {
+	if (busy.value) return;
+	if (action === 'delete' && !await confirmDelete()) return;
 	if (busy.value) return;
 	busy.value = true;
 	error.value = '';

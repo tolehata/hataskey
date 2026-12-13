@@ -63,10 +63,13 @@ export const concrntQueueSummary = computed(() => {
 	};
 });
 
-/** 2 段目の札（と送信履歴の札）に出す数。待ち・送れなかった・削除待ち・Hataskey で削除されたノートの投稿の合計。0 なら札を出さない。 */
+/** 2 段目の札（と送信履歴の札）に出す数。待ち・送れなかった・削除待ち・Hataskey で削除されたノートの投稿・確かめられていないほかの操作の合計。0 なら札を出さない。 */
 export const concrntQueueBadgeCount = computed(() => {
 	const { waiting, failed, deleting, noteDeleted } = concrntQueueSummary.value;
-	return waiting + failed + deleting + noteDeleted;
+	// 同時投稿に属する投稿の記録（送ってみたもの）は同時投稿の行で数えているので、重ねて数えない。それ以外の確かめられていない操作（投稿・リアクション・リストなど）は従来どおり数える。
+	const owned = new Set(concrntState.operations.flatMap(operation => operation.type === 'crosspost' ? [...(operation.crosspost?.operationIds ?? []), ...(operation.crosspost?.operationId ? [operation.crosspost.operationId] : [])] : []));
+	const others = concrntState.operations.filter(operation => operation.type !== 'crosspost' && (operation.status === 'unknown' || operation.status === 'partial') && !owned.has(operation.id)).length;
+	return waiting + failed + deleting + noteDeleted + others;
 });
 
 /** 記録に添える一言。いまのつなぎと違うアカウントの写しは署名できないので送らない（「別のアカウントの投稿」）。 */

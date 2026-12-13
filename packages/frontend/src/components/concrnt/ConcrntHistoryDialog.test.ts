@@ -8,7 +8,7 @@ import { i18n } from '@/i18n.js';
 
 // 旗鯖fork: 送信履歴の板。待ち・送れなかった・削除待ち・取り消し済み・Hataskey で削除されたノートの投稿・保持している投稿を分けて並べる。
 const mocks = vi.hoisted(() => ({
-	api: vi.fn(), retry: vi.fn(), cancel: vi.fn(), deleteUnrecorded: vi.fn(), kick: vi.fn(), forget: vi.fn(), runAction: vi.fn(),
+	api: vi.fn(), confirm: vi.fn(), retry: vi.fn(), cancel: vi.fn(), deleteUnrecorded: vi.fn(), kick: vi.fn(), forget: vi.fn(), runAction: vi.fn(),
 	state: null as unknown as { operations: unknown[] },
 }));
 
@@ -24,6 +24,7 @@ vi.mock('@/components/MkInfo.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({ setup: (_p, { slots, attrs }) => () => h('div', attrs, slots.default?.()) }) };
 });
+vi.mock('@/os.js', () => ({ confirm: mocks.confirm }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: (endpoint: string, data: unknown) => mocks.api(endpoint, data) }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
@@ -63,7 +64,8 @@ const row = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`
 const act = (root: HTMLElement, selector: string) => (root.querySelector(selector) as HTMLElement).click();
 
 beforeEach(() => {
-	for (const mock of [mocks.api, mocks.retry, mocks.cancel, mocks.deleteUnrecorded, mocks.kick, mocks.forget, mocks.runAction]) mock.mockReset();
+	for (const mock of [mocks.api, mocks.retry, mocks.cancel, mocks.deleteUnrecorded, mocks.kick, mocks.forget, mocks.runAction, mocks.confirm]) mock.mockReset();
+	mocks.confirm.mockResolvedValue({ canceled: false });
 	mocks.kick.mockResolvedValue(undefined);
 	mocks.retry.mockResolvedValue('sent');
 	mocks.cancel.mockResolvedValue(true);
@@ -183,5 +185,42 @@ describe('送信履歴の写しの行', () => {
 		mocks.api.mockRejectedValue(new Error('x'));
 		const second = await mount([crosspost('w2', 'waiting')]);
 		expect(row(second, 'w2')).toBeTruthy();
+	});
+});
+
+describe('コンカレントの投稿の削除の確認', () => {
+	test('確認でキャンセルすると、何も呼ばない（写しの削除・記録できなかった投稿の削除）', async () => {
+		mocks.confirm.mockResolvedValue({ canceled: true });
+		const root = await mount([crosspost('p', 'partial', { copyNotRecorded: true, messageUri: 'cckv://m' })], [copyRow('d1', 'sent')]);
+		act(root, '[data-copy-id="d1"] [data-copy-action="delete"]');
+		await flush();
+		act(root, '[data-operation-id="p"] [data-history-action="delete-unrecorded"]');
+		await flush();
+		expect(mocks.confirm).toHaveBeenCalledTimes(2);
+		const [options] = mocks.confirm.mock.calls[0] as [{ type: string; title: string; text: string }];
+		expect([options.type, String(options.title), String(options.text)]).toEqual(['warning', 'コンカレントの投稿を削除しますか？', 'コンカレントの投稿は削除すると元に戻せません。']);
+		expect(mocks.api).not.toHaveBeenCalledWith('hata/concrnt/copies/request-delete', expect.anything());
+		expect(mocks.deleteUnrecorded).not.toHaveBeenCalled();
+		expect(mocks.kick).not.toHaveBeenCalled();
+	});
+
+	test('確認で進めると削除する。続けて 2 回押しても 1 回だけ', async () => {
+		const root = await mount([crosspost('p', 'partial', { copyNotRecorded: true, messageUri: 'cckv://m' })], [copyRow('d1', 'sent')]);
+		const button = root.querySelector('[data-copy-id="d1"] [data-copy-action="delete"]') as HTMLElement;
+		button.click();
+		button.click();
+		await flush();
+		expect(mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'hata/concrnt/copies/request-delete')).toHaveLength(1);
+		act(root, '[data-operation-id="p"] [data-history-action="delete-unrecorded"]');
+		await flush();
+		expect(mocks.deleteUnrecorded).toHaveBeenCalledWith('p');
+	});
+
+	test('保持は確認なしで進む', async () => {
+		const root = await mount([], [copyRow('d1', 'sent')]);
+		act(root, '[data-copy-id="d1"] [data-copy-action="keep"]');
+		await flush();
+		expect(mocks.confirm).not.toHaveBeenCalled();
+		expect(mocks.api).toHaveBeenCalledWith('hata/concrnt/copies/keep', { noteId: 'n-d1' });
 	});
 });
