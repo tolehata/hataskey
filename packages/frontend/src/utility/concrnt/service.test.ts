@@ -2080,7 +2080,7 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			const before = store.saved.length;
 			const cancelled = await service.retryOperation(structuredClone(operation));
 			expect(cancelled.status).toBe('cancelled');
-			expect(cancelled.error).toBe('リストが変わったので、もう一度消してください。');
+			expect(cancelled.error).toBe('リストが変更されたため、もう一度削除してください。');
 			expect(cancelled.operation.steps.map(step => step.id)).toEqual(['delete']);
 			expect(api.commit).not.toHaveBeenCalled();
 			// 古い記録を取り消しただけで、新しい記録は作らない。

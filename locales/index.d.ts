@@ -62751,7 +62751,7 @@ export interface Locale extends ILocale {
                  */
                 "saveSession": string;
                 /**
-                 * 接続情報は今回の利用中だけ保持します。
+                 * 接続情報は今回の利用中のみ保持します。
                  */
                 "saveSessionNote": string;
                 /**
@@ -62787,7 +62787,7 @@ export interface Locale extends ILocale {
                  */
                 "goToSettings": string;
                 /**
-                 * サブキーを入れ直す
+                 * サブキーを再入力
                  */
                 "reenterSubkey": string;
                 /**
@@ -62795,7 +62795,7 @@ export interface Locale extends ILocale {
                  */
                 "checkAgain": string;
                 /**
-                 * コンカレントを連携する
+                 * コンカレントと連携
                  */
                 "linkHeading": string;
                 /**
@@ -62807,7 +62807,7 @@ export interface Locale extends ILocale {
                  */
                 "linkLimit": ParameterizedString<"localInstanceName">;
                 /**
-                 * 連携を始める
+                 * 連携を開始
                  */
                 "startLink": string;
                 /**
@@ -62815,7 +62815,7 @@ export interface Locale extends ILocale {
                  */
                 "enable": string;
                 /**
-                 * オフの間は取得・送信を止め、接続情報を残します。
+                 * オフの間は取得・送信を停止し、接続情報は保持します。
                  */
                 "enableNote": string;
                 /**
@@ -62835,11 +62835,11 @@ export interface Locale extends ILocale {
                  */
                 "unlinkQuestion": string;
                 /**
-                 * この{localInstanceName}アカウントに対応する連携情報を端末から外します。Concrnt側のアカウントや投稿は削除しません。使用したサブキーの失効は、Concrnt側で別途行ってください。
+                 * この{localInstanceName}アカウントに対応する連携情報を端末から削除します。Concrnt側のアカウントや投稿は削除しません。使用したサブキーの失効は、Concrnt側で別途行ってください。
                  */
                 "unlinkNote": ParameterizedString<"localInstanceName">;
                 /**
-                 * やめておく
+                 * キャンセル
                  */
                 "keep": string;
                 /**
@@ -62943,11 +62943,11 @@ export interface Locale extends ILocale {
                  */
                 "showNotificationsNote": ParameterizedString<"localInstanceName">;
                 /**
-                 * ポップアップで知らせる
+                 * ポップアップで通知
                  */
                 "popup": string;
                 /**
-                 * 新着通知を画面内で知らせます。
+                 * 新着通知を画面内に表示します。
                  */
                 "popupNote": string;
                 /**
@@ -62979,7 +62979,7 @@ export interface Locale extends ILocale {
                  */
                 "readStatus": string;
                 /**
-                 * コンカレントの通知だけに使います。
+                 * コンカレントの通知にのみ使用します。
                  */
                 "readStatusNote": string;
                 /**
@@ -62995,7 +62995,7 @@ export interface Locale extends ILocale {
                  */
                 "sendResultsNote": string;
                 /**
-                 * 必要な間だけ保持
+                 * 必要な間のみ保持
                  */
                 "keptWhileNeeded": string;
                 /**
@@ -63007,7 +63007,7 @@ export interface Locale extends ILocale {
                  */
                 "cacheHeading": string;
                 /**
-                 * 表示が古いときなどに、取得済みデータを読み直します。
+                 * 表示が古いときなどに、取得済みのデータを再取得します。
                  */
                 "cacheLead": string;
                 /**
@@ -63015,7 +63015,7 @@ export interface Locale extends ILocale {
                  */
                 "clearCache": string;
                 /**
-                 * 表示用の一時データだけが対象です。連携情報・既読の記録・送信結果の確認情報は残ります。
+                 * 表示用の一時データのみが対象です。連携情報・既読の記録・送信結果の確認情報は残ります。
                  */
                 "clearCacheNote": string;
                 /**
@@ -63213,7 +63213,7 @@ export interface Locale extends ILocale {
                  */
                 "visibilityBlocked": string;
                 /**
-                 * この連携からは、公開範囲を確認できた投稿先だけへ投稿できます。
+                 * この連携からは、公開範囲を確認できた投稿先にのみ投稿できます。
                  */
                 "publicOnly": string;
                 /**
@@ -63285,15 +63285,15 @@ export interface Locale extends ILocale {
                  */
                 "replyDestinationChanged": string;
                 /**
-                 * ほかの端末や公式アプリでピンが変わっていたので、書かずに止めました。もう一度操作してください。
+                 * ほかの端末や公式アプリでピン留めが変更されていたため、保存を中止しました。もう一度操作してください。
                  */
                 "pinsChanged": string;
                 /**
-                 * https の URL だけ足せます。
+                 * 追加できるのは https の URL のみです。
                  */
                 "emojiPackHttpsOnly": string;
                 /**
-                 * ほかの端末や公式アプリで絵文字パックの一覧が変わっていたので、書かずに止めました。もう一度操作してください。
+                 * ほかの端末や公式アプリで絵文字パックの一覧が変更されていたため、保存を中止しました。もう一度操作してください。
                  */
                 "emojiPacksChanged": string;
                 /**
@@ -63313,7 +63313,7 @@ export interface Locale extends ILocale {
                  */
                 "invalidReactionToRemove": string;
                 /**
-                 * 自分のリアクションだけ解除できます。
+                 * 解除できるのは自分のリアクションのみです。
                  */
                 "removeOwnOnly": string;
                 /**
@@ -63333,15 +63333,15 @@ export interface Locale extends ILocale {
                  */
                 "uploadFailed": string;
                 /**
-                 * ほかの端末や公式アプリでリストが変わっていたので、書かずに止めました。もう一度操作してください。
+                 * ほかの端末や公式アプリでリストが変更されていたため、保存を中止しました。もう一度操作してください。
                  */
                 "listChanged": string;
                 /**
-                 * ほかの端末や公式アプリでリストが消えていたので、書かずに止めました。
+                 * ほかの端末や公式アプリでリストが削除されていたため、保存を中止しました。
                  */
                 "listGone": string;
                 /**
-                 * リストが変わったので、もう一度消してください。
+                 * リストが変更されたため、もう一度削除してください。
                  */
                 "listDeleteChanged": string;
             };
@@ -63529,7 +63529,7 @@ export interface Locale extends ILocale {
                  */
                 "sensitive": string;
                 /**
-                 * 画像は追加時に公開ストレージへ送信されます。添付を外してもアップロード済みの画像は削除されません。
+                 * 画像は追加時に公開ストレージへ送信されます。添付を解除しても、アップロード済みの画像は削除されません。
                  */
                 "uploadNote": string;
                 /**
@@ -63557,11 +63557,11 @@ export interface Locale extends ILocale {
                  */
                 "alt": string;
                 /**
-                 * 閲覧注意にする
+                 * 閲覧注意に設定
                  */
                 "markSensitive": string;
                 /**
-                 * 添付から外す
+                 * 添付を解除
                  */
                 "removeAttachment": string;
             };
@@ -63679,7 +63679,7 @@ export interface Locale extends ILocale {
                  */
                 "reroutedBy": ParameterizedString<"name">;
                 /**
-                 * 元の投稿を読めませんでした
+                 * 元の投稿を読み込めませんでした
                  */
                 "externalUnavailable": string;
                 /**
@@ -63721,7 +63721,7 @@ export interface Locale extends ILocale {
                  */
                 "close": string;
                 /**
-                 * 途中で通信が切れた処理は結果を確認してください。「未送信の処理を続ける」は、送信していない段階だけを進めます。
+                 * 途中で通信が切れた処理は、結果を確認してください。「未送信の処理を続ける」は、未送信の段階のみを実行します。
                  */
                 "description": string;
                 /**
@@ -63765,7 +63765,7 @@ export interface Locale extends ILocale {
                  */
                 "emojiPacks": string;
                 /**
-                 * リストの中身の更新
+                 * リストの内容の更新
                  */
                 "listItem": string;
                 /**
@@ -63845,7 +63845,7 @@ export interface Locale extends ILocale {
                  */
                 "insert": string;
                 /**
-                 * リアクションを選ぶ
+                 * リアクションを選択
                  */
                 "chooseReaction": string;
                 /**
@@ -63853,7 +63853,7 @@ export interface Locale extends ILocale {
                  */
                 "search": string;
                 /**
-                 * 検索語を消す
+                 * 検索語を消去
                  */
                 "clearSearch": string;
                 /**
@@ -63869,7 +63869,7 @@ export interface Locale extends ILocale {
                  */
                 "notFound": string;
                 /**
-                 * まだ使った絵文字はありません
+                 * 最近使用した絵文字はありません
                  */
                 "noRecent": string;
                 /**
@@ -63889,13 +63889,13 @@ export interface Locale extends ILocale {
                  */
                 "local": string;
                 /**
-                 * コンカレントの絵文字パックを取得できませんでした。旗鯖の絵文字は選べます。
+                 * コンカレントの絵文字パックを取得できませんでした。旗鯖の絵文字は選択できます。
                  */
                 "loadFailed": string;
             };
             "_destinationPicker": {
                 /**
-                 * 投稿先を選ぶ
+                 * 投稿先を選択
                  */
                 "title": string;
                 /**
@@ -63915,7 +63915,7 @@ export interface Locale extends ILocale {
                  */
                 "myHome": string;
                 /**
-                 * {p} のホームTL
+                 * {p} のホームタイムライン
                  */
                 "homeOf": ParameterizedString<"p">;
                 /**
@@ -63931,11 +63931,11 @@ export interface Locale extends ILocale {
                  */
                 "restrictedTimeline": string;
                 /**
-                 * リストに登録したコミュニティがここに出ます。
+                 * リストに登録したコミュニティがここに表示されます。
                  */
                 "emptyNote": string;
                 /**
-                 * 読める人は、選んだプロフィールとタイムラインの設定で決まります。
+                 * 閲覧できる人は、選択したプロフィールとタイムラインの設定によって決まります。
                  */
                 "readersNote": string;
                 /**
@@ -63953,7 +63953,7 @@ export interface Locale extends ILocale {
                  */
                 "checkConnection": string;
                 /**
-                 * コンカレントを連携する
+                 * コンカレントと連携
                  */
                 "link": string;
                 /**
@@ -63993,7 +63993,7 @@ export interface Locale extends ILocale {
                  */
                 "failed": string;
                 /**
-                 * 選択したリストが見つかりません。リストを選び直してください。
+                 * 選択したリストが見つかりません。リストを選択し直してください。
                  */
                 "listNotFound": string;
             };
@@ -64031,7 +64031,7 @@ export interface Locale extends ILocale {
                  */
                 "checkInSettings": string;
                 /**
-                 * この投稿やプロフィールを読む権限がないか、相手のサーバーが応答を拒否しました。
+                 * この投稿やプロフィールを閲覧する権限がないか、相手のサーバーが応答を拒否しました。
                  */
                 "forbidden": string;
             };
@@ -64049,7 +64049,7 @@ export interface Locale extends ILocale {
                  */
                 "notReady": string;
                 /**
-                 * 投稿先がありません。自分のホームか、投稿するタイムラインを選んでください。
+                 * 投稿先がありません。自分のホームか、投稿するタイムラインを選択してください。
                  */
                 "noDestination": string;
                 /**
@@ -64139,7 +64139,7 @@ export interface Locale extends ILocale {
                  */
                 "loading": string;
                 /**
-                 * もう一度取得する
+                 * 再試行
                  */
                 "retry": string;
                 /**
@@ -64147,7 +64147,7 @@ export interface Locale extends ILocale {
                  */
                 "home": string;
                 /**
-                 * 自分のホームのタイムラインだけ
+                 * 自分のホームタイムラインのみ
                  */
                 "homeNote": string;
                 /**
@@ -64189,11 +64189,11 @@ export interface Locale extends ILocale {
                  */
                 "home": string;
                 /**
-                 * ピン留めしていないリスト（開いている間だけ）
+                 * ピン留めしていないリスト（開いている間のみ）
                  */
                 "temporary": string;
                 /**
-                 * 探すから開いたコミュニティ（開いている間だけ）
+                 * 「探す」から開いたコミュニティ（開いている間のみ）
                  */
                 "temporaryCommunity": string;
                 /**
@@ -64217,7 +64217,7 @@ export interface Locale extends ILocale {
                  */
                 "historyPending": ParameterizedString<"n">;
                 /**
-                 * 新着の受信をつなぎ直しています
+                 * 新着の受信を再接続しています
                  */
                 "reconnecting": string;
             };
@@ -64227,15 +64227,15 @@ export interface Locale extends ILocale {
                  */
                 "title": string;
                 /**
-                 * {n}個
+                 * {n}件
                  */
                 "count": ParameterizedString<"n">;
                 /**
-                 * 新しいリスト
+                 * リストを作成
                  */
                 "create": string;
                 /**
-                 * 2段目に並べる
+                 * タブに表示中
                  */
                 "pinned": string;
                 /**
@@ -64243,11 +64243,11 @@ export interface Locale extends ILocale {
                  */
                 "pinnedHint": string;
                 /**
-                 * ピン留めしていない
+                 * ピン留めしていないリスト
                  */
                 "unpinned": string;
                 /**
-                 * 押すと、開いている間だけ2段目の末尾に出す
+                 * 選択すると、開いている間だけタブの末尾に表示します
                  */
                 "unpinnedHint": string;
                 /**
@@ -64259,15 +64259,15 @@ export interface Locale extends ILocale {
                  */
                 "empty": string;
                 /**
-                 * 2段目にピン留めする
+                 * タブにピン留め
                  */
                 "pin": string;
                 /**
-                 * ピン留めを外す
+                 * ピン留め解除
                  */
                 "unpin": string;
                 /**
-                 * 直す
+                 * 編集
                  */
                 "edit": string;
                 /**
@@ -64279,7 +64279,7 @@ export interface Locale extends ILocale {
                  */
                 "reorderHint": string;
                 /**
-                 * {name}を{n}番目へ
+                 * {name}を{n}番目に移動しました
                  */
                 "moved": ParameterizedString<"name" | "n">;
                 /**
@@ -64293,11 +64293,11 @@ export interface Locale extends ILocale {
             };
             "_listEditDialog": {
                 /**
-                 * 新しいリスト
+                 * リストを作成
                  */
                 "createTitle": string;
                 /**
-                 * リストを直す
+                 * リストを編集
                  */
                 "editTitle": string;
                 /**
@@ -64313,51 +64313,51 @@ export interface Locale extends ILocale {
                  */
                 "description": string;
                 /**
-                 * なくてもよい
+                 * 任意
                  */
                 "optional": string;
                 /**
-                 * どんなリストか
+                 * リストの説明
                  */
                 "descriptionPlaceholder": string;
                 /**
-                 * アイコンを選ぶ
+                 * アイコンを選択
                  */
                 "chooseIcon": string;
                 /**
-                 * 絵文字を選ぶ
+                 * 絵文字を選択
                  */
                 "chooseEmoji": string;
                 /**
-                 * アイコンを外す
+                 * アイコンを削除
                  */
                 "removeIcon": string;
                 /**
-                 * アイコンの画像は https の URL だけ使えます。ほかの絵文字を選んでください。
+                 * アイコンに使用できるのは https の URL の画像のみです。ほかの絵文字を選択してください。
                  */
                 "iconHttpsOnly": string;
                 /**
-                 * 作ったら2段目にピン留めする
+                 * 作成後にタブへピン留めする
                  */
                 "pinOnCreate": string;
                 /**
-                 * 中身は、作ったあとで「探す」から足せます。
+                 * 作成後に「探す」から、コミュニティやユーザーを追加できます。
                  */
                 "createHint": string;
                 /**
-                 * 2段目でのふるまい
+                 * タブの表示設定
                  */
                 "behaviour": string;
                 /**
-                 * ピン留めしているリストだけ
+                 * ピン留め中のリストのみ
                  */
                 "behaviourHint": string;
                 /**
-                 * 投稿の既定の配る先
+                 * 既定の投稿先
                  */
                 "defaultDestinations": string;
                 /**
-                 * このリストを開いて投稿するとき、はじめから選んでおくTL
+                 * このリストを開いて投稿するとき、最初から選択されるタイムライン
                  */
                 "defaultDestinationsHint": string;
                 /**
@@ -64365,23 +64365,23 @@ export interface Locale extends ILocale {
                  */
                 "defaultProfile": string;
                 /**
-                 * 自分の投稿を除く
+                 * 自分の投稿を表示しない
                  */
                 "excludeSelf": string;
                 /**
-                 * このリストのTLに、自分の投稿を出さない
+                 * このリストのタイムラインから、自分の投稿を除外します
                  */
                 "excludeSelfHint": string;
                 /**
-                 * アイコンだけのタブ
+                 * アイコンのみ表示
                  */
                 "iconTab": string;
                 /**
-                 * 2段目で名前を出さず、アイコンだけにする
+                 * タブに名前を出さず、アイコンだけを表示します
                  */
                 "iconTabHint": string;
                 /**
-                 * 中身
+                 * 内容
                  */
                 "contents": string;
                 /**
@@ -64397,11 +64397,11 @@ export interface Locale extends ILocale {
                  */
                 "users": string;
                 /**
-                 * まだ何も入っていません。
+                 * まだ何も登録されていません。
                  */
                 "contentsEmpty": string;
                 /**
-                 * 中身を読み込めませんでした。
+                 * 内容を読み込めませんでした。
                  */
                 "contentsFailed": string;
                 /**
@@ -64409,35 +64409,35 @@ export interface Locale extends ILocale {
                  */
                 "loading": string;
                 /**
-                 * 名前の分からないTL
+                 * 名前を取得できないタイムライン
                  */
                 "unknownName": string;
                 /**
-                 * リストから外す
+                 * リストから削除
                  */
                 "removeItem": string;
                 /**
-                 * 探して足す
+                 * 探して追加
                  */
                 "findAndAdd": string;
                 /**
-                 * リストを直すに戻る
+                 * リストの編集に戻る
                  */
                 "backToEdit": string;
                 /**
-                 * リストを消す
+                 * リストを削除
                  */
                 "delete": string;
                 /**
-                 * 「{name}」と中身をまとめて消します。ほかのコンカレントのアプリからも消えます。取り消せません。
+                 * 「{name}」とその内容を削除します。ほかのコンカレントのアプリからも削除され、元に戻せません。
                  */
                 "deleteConfirm": ParameterizedString<"name">;
                 /**
-                 * 消す
+                 * 削除
                  */
                 "deleteOk": string;
                 /**
-                 * やめる
+                 * キャンセル
                  */
                 "cancel": string;
                 /**
@@ -64445,7 +64445,7 @@ export interface Locale extends ILocale {
                  */
                 "save": string;
                 /**
-                 * 作る
+                 * 作成
                  */
                 "create": string;
                 /**
@@ -64453,23 +64453,23 @@ export interface Locale extends ILocale {
                  */
                 "saveFailed": string;
                 /**
-                 * リストを消せませんでした。
+                 * リストを削除できませんでした。
                  */
                 "deleteFailed": string;
                 /**
-                 * リストから外せませんでした。
+                 * リストから削除できませんでした。
                  */
                 "removeFailed": string;
                 /**
-                 * リストは作れましたが、2段目へのピン留めはできませんでした。リストの板から、もう一度ピン留めしてください。
+                 * リストは作成されましたが、タブへのピン留めに失敗しました。リストのパネルから、もう一度ピン留めしてください。
                  */
                 "pinFailed": string;
                 /**
-                 * リストは消せましたが、2段目のピン留めを外せませんでした。リストの板で確かめてください。
+                 * リストは削除されましたが、タブのピン留めを解除できませんでした。リストのパネルで確認してください。
                  */
                 "unpinFailed": string;
                 /**
-                 * このリストは、ほかの端末や公式アプリで消されていました。
+                 * このリストは、ほかの端末や公式アプリで削除されています。
                  */
                 "gone": string;
             };
@@ -64479,7 +64479,7 @@ export interface Locale extends ILocale {
                  */
                 "title": string;
                 /**
-                 * {n}個
+                 * {n}件
                  */
                 "count": ParameterizedString<"n">;
                 /**
@@ -64487,7 +64487,7 @@ export interface Locale extends ILocale {
                  */
                 "refreshAll": string;
                 /**
-                 * はじめから
+                 * 標準
                  */
                 "builtIn": string;
                 /**
@@ -64511,15 +64511,15 @@ export interface Locale extends ILocale {
                  */
                 "refresh": string;
                 /**
-                 * URL を写す
+                 * URL をコピー
                  */
                 "copy": string;
                 /**
-                 * 外す
+                 * 削除
                  */
                 "remove": string;
                 /**
-                 * Twemoji は外せません
+                 * Twemoji は削除できません
                  */
                 "twemojiRequired": string;
                 /**
@@ -64531,23 +64531,23 @@ export interface Locale extends ILocale {
                  */
                 "urlPlaceholder": string;
                 /**
-                 * 先に見る
+                 * プレビュー
                  */
                 "preview": string;
                 /**
-                 * 足す
+                 * 追加
                  */
                 "add": string;
                 /**
-                 * もう足してあります
+                 * 追加済み
                  */
                 "alreadyAdded": string;
                 /**
-                 * https の URL だけ足せます。
+                 * 追加できるのは https の URL のみです。
                  */
                 "httpsOnly": string;
                 /**
-                 * パックを読み込めませんでした。URL を確かめてください。
+                 * パックを読み込めませんでした。URL を確認してください。
                  */
                 "previewFailed": string;
                 /**
@@ -64563,15 +64563,15 @@ export interface Locale extends ILocale {
                  */
                 "empty": string;
                 /**
-                 * {name}を足しました
+                 * {name}を追加しました
                  */
                 "added": ParameterizedString<"name">;
                 /**
-                 * {name}を外しました
+                 * {name}を削除しました
                  */
                 "removed": ParameterizedString<"name">;
                 /**
-                 * 足したパックはコンカレントのアカウントに保存され、ほかのコンカレントのアプリでも使えます。絵はパックを配るサーバーから Hataskey を通して読み込みます。
+                 * 追加したパックはコンカレントのアカウントに保存され、ほかのコンカレントのアプリでも使用できます。絵文字の画像は、パックを配信するサーバーから Hataskey を経由して読み込みます。
                  */
                 "footer": string;
             };
@@ -64605,7 +64605,7 @@ export interface Locale extends ILocale {
                  */
                 "copied": string;
                 /**
-                 * プロフィールを見る
+                 * プロフィールを表示
                  */
                 "openProfile": string;
             };
@@ -64663,7 +64663,7 @@ export interface Locale extends ILocale {
                  */
                 "mainProfile": string;
                 /**
-                 * はじめた日
+                 * 登録日
                  */
                 "startedAt": string;
                 /**
@@ -64671,7 +64671,7 @@ export interface Locale extends ILocale {
                  */
                 "web": string;
                 /**
-                 * メインのプロフィールへ
+                 * メインのプロフィールを表示
                  */
                 "openMain": string;
                 /**
@@ -64711,7 +64711,7 @@ export interface Locale extends ILocale {
                  */
                 "timelineFailed": string;
                 /**
-                 * もう一度読み込む
+                 * 再試行
                  */
                 "retry": string;
                 /**
@@ -64723,7 +64723,7 @@ export interface Locale extends ILocale {
                  */
                 "openPost": string;
                 /**
-                 * メディアをすべて見る
+                 * メディアをすべて表示
                  */
                 "showAllMedia": string;
                 /**
@@ -64743,11 +64743,11 @@ export interface Locale extends ILocale {
                  */
                 "openSensitivePost": string;
                 /**
-                 * 画像を隠した投稿を開く
+                 * 画像を非表示にした投稿を開く
                  */
                 "openHiddenPost": string;
                 /**
-                 * この人の投稿を探す
+                 * このユーザーの投稿を検索
                  */
                 "searchPosts": string;
             };
@@ -64757,7 +64757,7 @@ export interface Locale extends ILocale {
                  */
                 "title": string;
                 /**
-                 * 探す対象
+                 * 検索対象
                  */
                 "target": string;
                 /**
@@ -64773,19 +64773,19 @@ export interface Locale extends ILocale {
                  */
                 "posts": string;
                 /**
-                 * コンカレントのコミュニティを探す
+                 * コンカレントのコミュニティを検索
                  */
                 "placeholderCommunities": string;
                 /**
-                 * コンカレントのユーザーを探す
+                 * コンカレントのユーザーを検索
                  */
                 "placeholderUsers": string;
                 /**
-                 * コンカレントの投稿を探す
+                 * コンカレントの投稿を検索
                  */
                 "placeholderPosts": string;
                 /**
-                 * 並び
+                 * 並び順
                  */
                 "sort": string;
                 /**
@@ -64817,19 +64817,19 @@ export interface Locale extends ILocale {
                  */
                 "empty": string;
                 /**
-                 * 投稿を探す
+                 * 投稿を検索
                  */
                 "postsLeadTitle": string;
                 /**
-                 * ことばで探せます。コミュニティやユーザーの中だけを探すときは、そのページの検索のボタンから開くと絞り込みの札が付きます。
+                 * キーワードで検索できます。コミュニティやユーザーに絞り込んで検索するときは、そのページの検索ボタンから開くと、絞り込みが設定された状態になります。
                  */
                 "postsLead": string;
                 /**
-                 * 検索サービスにつながりません
+                 * 検索サービスに接続できません
                  */
                 "down": string;
                 /**
-                 * しばらくしてからもう一度試してください。コミュニティは、サーバーごとの一覧からも探せます。
+                 * しばらくしてから、もう一度お試しください。コミュニティは、サーバーごとの一覧からも探せます。
                  */
                 "downLead": string;
                 /**
@@ -64837,7 +64837,7 @@ export interface Locale extends ILocale {
                  */
                 "servers": string;
                 /**
-                 * 検索サービスを使えないので、サーバーごとに一覧にしています。
+                 * 検索サービスを利用できないため、サーバーごとの一覧を表示しています。
                  */
                 "serversLead": string;
                 /**
@@ -64845,7 +64845,7 @@ export interface Locale extends ILocale {
                  */
                 "serversFailed": string;
                 /**
-                 * つながりません
+                 * 接続できません
                  */
                 "serverOffline": string;
                 /**
@@ -64869,19 +64869,19 @@ export interface Locale extends ILocale {
                  */
                 "unavailable": ParameterizedString<"n">;
                 /**
-                 * コンカレントの検索サービス（crawler.concrnt.net）に問い合わせます。送るのは検索語・並び方・件数・位置だけで、「フォロー中が活発」を選んだときだけ、あなたの CCID も送ります。
+                 * コンカレントの検索サービス（crawler.concrnt.net）に問い合わせます。送信するのは検索語・並び順・件数・位置のみで、「フォロー中が活発」を選択したときに限り、あなたの CCID も送信します。
                  */
                 "notice": string;
                 /**
-                 * 絞り込みを外す
+                 * 絞り込みを解除
                  */
                 "removeFilter": string;
                 /**
-                 * このコミュニティの中だけを探す
+                 * このコミュニティ内を検索
                  */
                 "filterIn": string;
                 /**
-                 * この人の投稿だけを探す
+                 * このユーザーの投稿のみを検索
                  */
                 "filterAuthor": string;
                 /**
@@ -64889,19 +64889,19 @@ export interface Locale extends ILocale {
                  */
                 "posts30d": ParameterizedString<"n">;
                 /**
-                 * リストに入っています
+                 * リストに登録済み
                  */
                 "inList": string;
                 /**
-                 * リストに足す
+                 * リストに追加
                  */
                 "addToList": string;
                 /**
-                 * フォロー中の人が投稿しています
+                 * フォロー中のユーザーが投稿しています
                  */
                 "followedAuthors": string;
                 /**
-                 * 「{name}」をリストに足す
+                 * 「{name}」をリストに追加
                  */
                 "addTitle": ParameterizedString<"name">;
                 /**
@@ -64917,7 +64917,7 @@ export interface Locale extends ILocale {
                  */
                 "searchHere": string;
                 /**
-                 * そのほか
+                 * その他
                  */
                 "moreActions": string;
                 /**
@@ -64939,23 +64939,23 @@ export interface Locale extends ILocale {
                  */
                 "failed": string;
                 /**
-                 * 投稿の場所が正しくありません。
+                 * 投稿のURIが正しくありません。
                  */
                 "invalidUri": string;
                 /**
-                 * もう一度読み込む
+                 * 再試行
                  */
                 "retry": string;
                 /**
-                 * さらに読む
+                 * さらに読み込む
                  */
                 "readMore": string;
                 /**
-                 * 返信先を読めませんでした
+                 * 返信先を読み込めませんでした
                  */
                 "ancestorFailed": string;
                 /**
-                 * 配った TL
+                 * 投稿先
                  */
                 "distributed": string;
                 /**
@@ -65037,19 +65037,19 @@ export interface Locale extends ILocale {
                  */
                 "signature": string;
                 /**
-                 * 確かめた結果
+                 * 検証結果
                  */
                 "result": string;
                 /**
-                 * 正しい署名
+                 * 有効な署名
                  */
                 "valid": string;
                 /**
-                 * 正しくない署名
+                 * 無効な署名
                  */
                 "invalid": string;
                 /**
-                 * 確かめられませんでした
+                 * 検証できませんでした
                  */
                 "unverifiable": string;
                 /**
@@ -65065,19 +65065,19 @@ export interface Locale extends ILocale {
                  */
                 "subkey": string;
                 /**
-                 * 本人の鍵としてひも付け済み
+                 * 本人の鍵として関連付け済み
                  */
                 "linked": string;
                 /**
-                 * 知らない形の署名
+                 * 不明な形式の署名
                  */
                 "unknownKey": string;
                 /**
-                 * 投稿した人
+                 * 投稿者
                  */
                 "author": string;
                 /**
-                 * 書式
+                 * スキーマ
                  */
                 "schema": string;
                 /**
@@ -65109,11 +65109,11 @@ export interface Locale extends ILocale {
                  */
                 "failed": string;
                 /**
-                 * URI と文書が合いません
+                 * URI と文書が一致しません
                  */
                 "uriMismatch": string;
                 /**
-                 * 長いので一部だけ出しています。全文はコピーで取れます。
+                 * 長いため一部のみ表示しています。全文はコピーで取得できます。
                  */
                 "truncated": string;
             };
@@ -65147,7 +65147,7 @@ export interface Locale extends ILocale {
                  */
                 "unreadable": string;
                 /**
-                 * 送信記録が変更されています。履歴を読み直してください。
+                 * 送信記録が変更されています。履歴を再読み込みしてください。
                  */
                 "changed": string;
                 /**
@@ -65159,7 +65159,7 @@ export interface Locale extends ILocale {
                  */
                 "claimed": string;
                 /**
-                 * 送信記録がありません。履歴を読み直してください。
+                 * 送信記録がありません。履歴を再読み込みしてください。
                  */
                 "missing": string;
             };

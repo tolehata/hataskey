@@ -183,7 +183,7 @@ describe('探す：はじめはコミュニティ', () => {
 		expect(copy.notice).toContain('crawler.concrnt.net');
 		expect(copy.notice).toContain('CCID');
 		// 送るものは検索語・並び方・件数・位置（searchConcrnt が付ける q・sort・limit・offset）。
-		expect(copy.notice).toContain('検索語・並び方・件数・位置');
+		expect(copy.notice).toContain('検索語・並び順・件数・位置');
 		// 「オプション」は置かない（コンカレの検索に期間・サーバー指定は無い）。
 		expect(target.querySelector('[role="search"]')!.querySelectorAll('button')).toHaveLength(2);
 	});

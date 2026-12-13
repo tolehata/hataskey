@@ -147,7 +147,7 @@ describe('新しいリストの窓', () => {
 	test('名前が空のあいだ「作る」は押せない。「作ったら 2 段目にピン留めする」ははじめから入っている', async () => {
 		const { $, type } = await mountDialog({ mode: 'create' });
 		expect($<HTMLButtonElement>('[data-concrnt-submit]')!.disabled).toBe(true);
-		expect($<HTMLButtonElement>('[data-concrnt-submit]')!.textContent).toContain('作る');
+		expect($<HTMLButtonElement>('[data-concrnt-submit]')!.textContent).toContain('作成');
 		expect($<HTMLInputElement>('[data-concrnt-pin-on-create]')!.checked).toBe(true);
 		await type('[data-concrnt-list-name]', '   ');
 		expect($<HTMLButtonElement>('[data-concrnt-submit]')!.disabled).toBe(true);
@@ -374,7 +374,7 @@ describe('リストを直す窓', () => {
 		$('[data-concrnt-delete]')!.click();
 		await flush();
 		expect(calls.confirm).toHaveBeenCalledOnce();
-		expect(String(calls.confirm.mock.calls[0][0].text)).toContain('ほかのコンカレントのアプリからも消えます');
+		expect(String(calls.confirm.mock.calls[0][0].text)).toContain('ほかのコンカレントのアプリからも削除され、元に戻せません');
 		expect(calls.client.deleteList).not.toHaveBeenCalled();
 		$('[data-concrnt-delete]')!.click();
 		await flush();

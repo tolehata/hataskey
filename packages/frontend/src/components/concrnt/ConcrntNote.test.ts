@@ -307,7 +307,7 @@ describe('ConcrntNote: AP・Bluesky の投稿', () => {
 	test('取れなければ「元の投稿を読めませんでした」と元へのリンクを出す', async () => {
 		calls.resolve.mockResolvedValue(null);
 		const el = await mount(ap);
-		expect(el.textContent).toContain('元の投稿を読めませんでした');
+		expect(el.textContent).toContain('元の投稿を読み込めませんでした');
 		expect(el.querySelector('a[href="https://misskey.example/notes/abc"]')).not.toBeNull();
 	});
 
@@ -315,7 +315,7 @@ describe('ConcrntNote: AP・Bluesky の投稿', () => {
 		calls.resolve.mockRejectedValue(new Error('offline'));
 		const el = await mount({ kind: 'atproto', body: '', external: { origin: 'bluesky', did: 'did:plc:abc', atUri: 'at://did:plc:abc/app.bsky.feed.post/xyz' } });
 		expect(el.querySelector('.ti-brand-bluesky')).not.toBeNull();
-		expect(el.textContent).toContain('元の投稿を読めませんでした');
+		expect(el.textContent).toContain('元の投稿を読み込めませんでした');
 		expect(el.querySelector('a[href="https://bsky.app/profile/did:plc:abc/post/xyz"]')).not.toBeNull();
 	});
 });

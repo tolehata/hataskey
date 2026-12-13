@@ -94,7 +94,7 @@ async function mountSettings() {
 }
 
 async function reachSecret(target: HTMLElement) {
-	button(target, '連携を始める').click();
+	button(target, '連携を開始').click();
 	await flush();
 	fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 	submit(target);
@@ -142,7 +142,7 @@ describe('Concrnt settings connection', () => {
 	test('asks for the external server consent before checking the domain and stops when declined', async () => {
 		calls.consent.mockResolvedValue(false);
 		const { target } = await mountSettings();
-		button(target, '連携を始める').click();
+		button(target, '連携を開始').click();
 		await flush();
 		fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 		submit(target);
@@ -162,7 +162,7 @@ describe('Concrnt settings connection', () => {
 	test('requires successful domain verification before exposing the secret field', async () => {
 		calls.checkDomain.mockRejectedValue(new Error('unsupported'));
 		const { target } = await mountSettings();
-		button(target, '連携を始める').click();
+		button(target, '連携を開始').click();
 		await flush();
 		const domain = target.querySelector<HTMLInputElement>('input[type="text"]')!;
 		expect(window.document.activeElement).toBe(domain);
@@ -213,7 +213,7 @@ describe('Concrnt settings connection', () => {
 		concrntState.error = '以前の接続エラー';
 		calls.checkDomain.mockRejectedValue({ ...cause, message: 'private-response-content' });
 		const { target } = await mountSettings();
-		button(target, '連携を始める').click();
+		button(target, '連携を開始').click();
 		await flush();
 		fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 		submit(target);
@@ -330,7 +330,7 @@ describe('Concrnt settings connection', () => {
 		setLinked();
 		concrntState.status = 'reauth';
 		const { target } = await mountSettings();
-		button(target, 'サブキーを入れ直す').click();
+		button(target, 'サブキーを再入力').click();
 		await flush();
 		expect(target.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('social.example');
 		submit(target);
@@ -485,9 +485,9 @@ describe('Concrnt local settings', () => {
 		opener.click();
 		await flush();
 		expect(calls.unlink).not.toHaveBeenCalled();
-		expect(window.document.activeElement).toBe(button(target, 'やめておく'));
+		expect(window.document.activeElement).toBe(button(target, 'キャンセル'));
 		expect(target.textContent).toContain('サブキーの失効は、Concrnt側で別途');
-		button(target, 'やめておく').click();
+		button(target, 'キャンセル').click();
 		await flush();
 		expect(window.document.activeElement).toBe(opener);
 		opener.click();
@@ -495,7 +495,7 @@ describe('Concrnt local settings', () => {
 		button(target, '連携を解除').click();
 		await flush();
 		expect(calls.unlink).toHaveBeenCalledOnce();
-		expect(window.document.activeElement).toBe(button(target, '連携を始める'));
+		expect(window.document.activeElement).toBe(button(target, '連携を開始'));
 	});
 
 	test('clearing display data uses only the cache operation after confirmation', async () => {
@@ -506,7 +506,7 @@ describe('Concrnt local settings', () => {
 		button(target, '表示キャッシュを消去').click();
 		await flush();
 		expect(calls.clearCache).not.toHaveBeenCalled();
-		expect(window.document.activeElement).toBe(button(target, 'やめておく'));
+		expect(window.document.activeElement).toBe(button(target, 'キャンセル'));
 		button(target, 'キャッシュを消去').click();
 		await flush();
 		expect(calls.clearCache).toHaveBeenCalledOnce();

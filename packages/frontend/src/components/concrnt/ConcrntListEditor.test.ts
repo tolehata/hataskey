@@ -155,7 +155,7 @@ describe('リストを編集の板', () => {
 		expect([...target.querySelectorAll('[data-concrnt-grip]')].map(grip => grip.getAttribute('data-concrnt-grip'))).toEqual([B, A]);
 		expect(window.document.activeElement).toBe(gripOf(A));
 		expect(gripOf(A)!.disabled).toBe(false);
-		expect(target.querySelector('[role="status"]')?.textContent).toContain('写真部を3番目へ');
+		expect(target.querySelector('[role="status"]')?.textContent).toContain('写真部を3番目に移動しました');
 		// 親が読み直したピンを渡してから保存が終わる。
 		props.pins = [pin(B), pin(A)];
 		finish();
