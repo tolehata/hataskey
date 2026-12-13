@@ -12,7 +12,7 @@ const fixtures = vi.hoisted(() => ({
 	consent: true,
 	credential: { ccid: 'con1-fixture', ckid: 'cck1-fixture', domain: 'social.example', secret: 'concrnt-subkey fixture-private-key con1-fixture@social.example' },
 	parse: vi.fn(), verify: vi.fn(), anonymous: vi.fn(), probe: vi.fn(),
-	profiles: vi.fn(), notifications: vi.fn(), serverInfo: vi.fn(),
+	profiles: vi.fn(), notifications: vi.fn(), serverInfo: vi.fn(), kick: vi.fn(),
 	services: [] as { options: { signal: AbortSignal; onOperation: (operation: ConcrntOperation, options?: { create?: boolean; claimStep?: ConcrntOperation['steps'][number]['id'] }) => Promise<void> } }[],
 	storage: {
 		loadSettings: vi.fn(), loadCredential: vi.fn(), loadConnection: vi.fn(), saveConnection: vi.fn(), forgetCredential: vi.fn(),
@@ -33,6 +33,7 @@ vi.mock('./storage.js', () => ({
 	defaultConcrntSettings: () => ({ enabled: true, save: 'device', profile: 'main', notifications: true, popups: true }),
 	normalizeConcrntSettings: (input: object) => ({ enabled: true, save: 'device', profile: 'main', notifications: true, popups: true, ...input }),
 }));
+vi.mock('./crosspost-queue.js', () => ({ kickConcrntQueue: () => fixtures.kick() }));
 vi.mock('./service.js', () => ({
 	ConcrntService: class {
 		constructor(public api: unknown, _ccid: string, _domain: string, public options: { signal: AbortSignal; onOperation: (operation: ConcrntOperation, options?: { create?: boolean; claimStep?: ConcrntOperation['steps'][number]['id'] }) => Promise<void> }) {
@@ -100,6 +101,7 @@ beforeEach(() => {
 	fixtures.storage.clear.mockResolvedValue(undefined);
 	fixtures.storage.saveOperation.mockResolvedValue(undefined);
 	fixtures.services.length = 0;
+	fixtures.kick.mockReset().mockResolvedValue(undefined);
 	fixtures.user = { id: 'alice' };
 	fixtures.consent = true;
 	Channel.instances = [];
@@ -588,5 +590,51 @@ describe('一時的な拒否と認証切れの区別', () => {
 		fixtures.profiles.mockRejectedValueOnce(rejected);
 		await expect(runtime.runConcrntAction(() => Promise.reject(rejected))).rejects.toBe(rejected);
 		expect(runtime.concrntState.status).toBe('unknownAuth');
+	});
+});
+
+describe('同時投稿の待ちを回すきっかけ', () => {
+	test('開き直してつながったとき・連携したとき・online のときに待ちを回す', async () => {
+		fixtures.storage.loadCredential.mockResolvedValue(fixtures.credential);
+		const runtime = await import('./runtime.js');
+		await runtime.initializeConcrnt();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(runtime.concrntState.status).toBe('connected');
+		expect(fixtures.kick).toHaveBeenCalledOnce();
+
+		fixtures.kick.mockClear();
+		await runtime.linkConcrnt(fixtures.credential.secret, fixtures.credential.domain);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fixtures.kick).toHaveBeenCalled();
+
+		fixtures.kick.mockClear();
+		window.dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(fixtures.kick).toHaveBeenCalled();
+	});
+
+	test('開いたときにサーバーにつながらなくても待ちを回し、online で接続を確かめ直す', async () => {
+		fixtures.storage.loadCredential.mockResolvedValue(fixtures.credential);
+		fixtures.verify.mockRejectedValueOnce(Object.assign(new Error('offline'), { code: 'network', phase: 'server' }));
+		const runtime = await import('./runtime.js');
+		await runtime.initializeConcrnt();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(runtime.concrntState.status).toBe('offline');
+		expect(fixtures.kick).toHaveBeenCalledOnce();
+
+		fixtures.kick.mockClear();
+		window.dispatchEvent(new Event('online'));
+		await vi.advanceTimersByTimeAsync(0);
+		// 前の試しで読み込んだ runtime も online を聞いているので、回数ではなく、いまの接続がつながり直したかを見る。
+		expect(runtime.concrntState.status).toBe('connected');
+		expect(fixtures.kick).toHaveBeenCalled();
+	});
+
+	test('連携していなければ待ちを回さない', async () => {
+		const runtime = await import('./runtime.js');
+		await runtime.initializeConcrnt();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(runtime.concrntState.status).toBe('unlinked');
+		expect(fixtures.kick).not.toHaveBeenCalled();
 	});
 });

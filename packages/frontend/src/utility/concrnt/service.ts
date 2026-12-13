@@ -116,6 +116,14 @@ export function concrntProfileUri(ccid: string, profile: string): string {
 	return `cckv://${ccid}/concrnt.world/profiles/${profileName(profile)}`;
 }
 
+/**
+ * 同時投稿を待たせる前に決めておく投稿の鍵（ConcrntService.newPostKey と同じ作り方）。
+ * コンカレのサーバーが落ちていてつなぎ（ConcrntService）が無い間も、待ちを記録するときに作れるよう関数にも置く。
+ */
+export function newConcrntPostKey(ccid: string, profile: string): string {
+	return `${concrntProfileUri(ccid, profile)}/posts/${CDID.newFromString(`${crypto.randomUUID()}:`, new Date()).toString()}`;
+}
+
 export function concrntTimelineUri(ccid: string, profile: string, kind: 'home' | 'activity' | 'notify'): string {
 	return `${concrntProfileUri(ccid, profile)}/${kind}-timeline`;
 }
@@ -1715,7 +1723,7 @@ export class ConcrntService {
 
 	/** 同時投稿を待たせる前に決めておく投稿の鍵（publish の key に渡す。鍵の作り方は publish と同じ）。 */
 	newPostKey(profile: string): string {
-		return this.postKey(profile, crypto.randomUUID(), '', new Date());
+		return newConcrntPostKey(this.ccid, profile);
 	}
 
 	/**

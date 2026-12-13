@@ -211,6 +211,42 @@ export class ConcrntStorage {
 		});
 	}
 
+	/**
+	 * 旗鯖fork: 段を持たない記録（同時投稿の待ち）を、前の値を見ながら 1 回の読み書きで変える（ほかのタブの取り消しを上書きしないように）。
+	 * change に前の値（無ければ undefined）を渡し、返した値を書く。undefined を返したら変えない。段のある記録は service の saveOperation だけが書く。
+	 */
+	async changeOperation(owner: string, ccid: string, id: string, change: (previous: ConcrntOperation | undefined) => ConcrntOperation | undefined): Promise<ConcrntOperation> {
+		let result: ConcrntOperation | undefined;
+		await this.mutate<ConcrntOperation>(`${this.prefix(owner)}operation:${ccid}:${id}`, previous => {
+			if (previous && (previous.version !== 1 || previous.steps.length)) throw new Error(storageCopy.mismatch);
+			const next = change(previous ? structuredClone(previous) : undefined);
+			if (next && (next.version !== 1 || next.ccid !== ccid || next.id !== id || next.steps.length || (previous && (previous.type !== next.type || previous.domain !== next.domain || previous.createdAt !== next.createdAt)))) {
+				throw new Error(storageCopy.mismatch);
+			}
+			result = next ?? previous;
+			if (!result) throw new Error(storageCopy.missing);
+			return structuredClone(result);
+		});
+		return result!;
+	}
+
+	/**
+	 * 旗鯖fork: navigator.locks が無いブラウザで、待ちを送るタブを 1 枚に絞る期限つきの印。
+	 * ほかのタブ（holder の違う印）が期限内なら取らずに false。同じ holder なら期限を延ばす。
+	 */
+	async claimQueueSender(owner: string, holder: string, now: number, ttl: number): Promise<boolean> {
+		let claimed = false;
+		await this.mutate<{ holder: string; until: number } | undefined>(`${this.prefix(owner)}queueSender`, previous => {
+			claimed = !previous || previous.holder === holder || !(previous.until > now);
+			return claimed ? { holder, until: now + ttl } : previous;
+		});
+		return claimed;
+	}
+
+	async releaseQueueSender(owner: string, holder: string): Promise<void> {
+		await this.mutate<{ holder: string; until: number } | undefined>(`${this.prefix(owner)}queueSender`, previous => previous?.holder === holder ? { holder: '', until: 0 } : previous);
+	}
+
 	async loadOperations(owner: string, ccid: string): Promise<ConcrntOperation[]> {
 		const prefix = `${this.prefix(owner)}operation:${ccid}:`;
 		const entries = await Promise.all((await this.backend.keys()).filter(key => key.startsWith(prefix)).map(key => this.backend.get<ConcrntOperation>(key)));

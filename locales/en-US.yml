@@ -16410,6 +16410,12 @@ _hata:
       waitForConnect: "Change this after connecting finishes."
       checkInSettings: "Check the Concrnt connection in settings."
       forbidden: "You don't have permission to read this post or profile, or the other server refused to respond."
+    _queue:
+      waiting: "Will post to Concrnt once connected"
+      sent: "Cross-posted to Concrnt"
+      failed: "Couldn't cross-post to Concrnt"
+      otherAccount: "Post from another account"
+      copyNotRecorded: "Posted to Concrnt, but couldn't save the link to the Hataskey note."
     _composer:
       checking: "Checking"
       saving: "Saving the selected destinations."

@@ -16561,6 +16561,12 @@ _hata:
       waitForConnect: "接続処理の完了後に変更してください。"
       checkInSettings: "設定画面でコンカレントとの接続を確認してください。"
       forbidden: "この投稿やプロフィールを閲覧する権限がないか、相手のサーバーが応答を拒否しました。"
+    _queue:
+      waiting: "コンカレントには接続後に送信します"
+      sent: "コンカレントに同時投稿しました"
+      failed: "コンカレントへの同時投稿に失敗しました"
+      otherAccount: "別のアカウントの投稿"
+      copyNotRecorded: "コンカレントには投稿しましたが、Hataskeyのノートとの関連付けを保存できませんでした。"
     _composer:
       checking: "確認中"
       saving: "選択した投稿先を保存しています。"

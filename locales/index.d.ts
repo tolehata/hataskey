@@ -64035,6 +64035,28 @@ export interface Locale extends ILocale {
                  */
                 "forbidden": string;
             };
+            "_queue": {
+                /**
+                 * コンカレントには接続後に送信します
+                 */
+                "waiting": string;
+                /**
+                 * コンカレントに同時投稿しました
+                 */
+                "sent": string;
+                /**
+                 * コンカレントへの同時投稿に失敗しました
+                 */
+                "failed": string;
+                /**
+                 * 別のアカウントの投稿
+                 */
+                "otherAccount": string;
+                /**
+                 * コンカレントには投稿しましたが、Hataskeyのノートとの関連付けを保存できませんでした。
+                 */
+                "copyNotRecorded": string;
+            };
             "_composer": {
                 /**
                  * 確認中

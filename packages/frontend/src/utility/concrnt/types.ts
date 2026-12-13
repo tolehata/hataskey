@@ -223,6 +223,11 @@ export interface ConcrntOperation {
 		nextAttemptAt: string;
 		firstFailedAt?: string;
 		cancelReason?: 'noteGone' | 'noteChanged' | 'fileGone' | 'expired';
+		/** 送ってみた投稿の記録（publish が作る post の記録）の id。結果が分からない・断られたときに、その記録の確認の結果を拾う。 */
+		operationId?: string;
+		/** 送れた投稿の URI と上げた画像。あれば、あとは写しの対応（hata/concrnt/copies/create）を書くだけ。 */
+		messageUri?: string;
+		mediaUris?: string[];
 	};
 	/** type が delete-post のとき。消す写しの対応。 */
 	copy?: { copyId: string; messageUri: string; mediaUris: string[] };

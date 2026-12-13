@@ -15975,6 +15975,12 @@ _hata:
       waitForConnect: "请在连接处理完成后再更改。"
       checkInSettings: "请在设置页面确认与 Concrnt 的连接。"
       forbidden: "你没有阅读此帖子或个人资料的权限，或对方服务器拒绝了响应。"
+    _queue:
+      waiting: "将在连接后发送到 Concrnt"
+      sent: "已同步发布到 Concrnt"
+      failed: "无法同步发布到 Concrnt"
+      otherAccount: "其他账户的帖子"
+      copyNotRecorded: "已发布到 Concrnt，但无法保存与 Hataskey 帖子的关联。"
     _composer:
       checking: "确认中"
       saving: "正在保存所选的发帖目标。"

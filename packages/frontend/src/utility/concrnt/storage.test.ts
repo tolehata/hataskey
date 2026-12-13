@@ -300,3 +300,41 @@ describe('絵文字パックの写し（更新ありの比べ元）', () => {
 		expect(await storage.loadEmojiPackSnapshot(owner, credential.ccid, 'abc')).toBeNull();
 	});
 });
+
+describe('同時投稿の待ちの記録と「送っている」印', () => {
+	function waiting(id: string): ConcrntOperation {
+		return { version: 1, id, ccid: credential.ccid, domain: credential.domain, profile: 'main', createdAt: '2026-12-14T00:00:00.000Z', type: 'crosspost', status: 'waiting', steps: [] };
+	}
+
+	test('段の無い記録を前の値を見て変え、undefined を返したら変えない', async () => {
+		const { storage } = memory();
+		await storage.changeOperation(owner, credential.ccid, 'wait1', previous => previous ? undefined : waiting('wait1'));
+		const cancelled = await storage.changeOperation(owner, credential.ccid, 'wait1', previous => previous?.status === 'waiting' ? { ...previous, status: 'cancelled' } : undefined);
+		expect(cancelled.status).toBe('cancelled');
+		const kept = await storage.changeOperation(owner, credential.ccid, 'wait1', previous => previous?.status === 'waiting' ? { ...previous, status: 'complete' } : undefined);
+		expect(kept.status).toBe('cancelled');
+		expect((await storage.loadOperations(owner, credential.ccid)).map(item => item.status)).toEqual(['cancelled']);
+	});
+
+	test('段のある記録・無い記録・食い違う記録は変えない', async () => {
+		const { storage } = memory();
+		await storage.saveOperation(owner, operation('post1'), { create: true });
+		await expect(storage.changeOperation(owner, credential.ccid, 'post1', previous => previous && { ...previous, status: 'complete' })).rejects.toThrow();
+		await expect(storage.changeOperation(owner, credential.ccid, 'missing', () => undefined)).rejects.toThrow();
+		await expect(storage.changeOperation(owner, credential.ccid, 'wait2', () => waiting('other-id'))).rejects.toThrow();
+	});
+
+	test('ほかのタブの印は期限まで取れず、同じタブは延ばせ、外したらすぐ取れる', async () => {
+		const { storage } = memory();
+		await expect(storage.claimQueueSender(owner, 'tab-a', 1000, 60000)).resolves.toBe(true);
+		await expect(storage.claimQueueSender(owner, 'tab-b', 30000, 60000)).resolves.toBe(false);
+		await expect(storage.claimQueueSender(owner, 'tab-a', 30000, 60000)).resolves.toBe(true);
+		await expect(storage.claimQueueSender(owner, 'tab-b', 89999, 60000)).resolves.toBe(false);
+		await expect(storage.claimQueueSender(owner, 'tab-b', 90000, 60000)).resolves.toBe(true);
+		await storage.releaseQueueSender(owner, 'tab-a');
+		await expect(storage.claimQueueSender(owner, 'tab-a', 90001, 60000)).resolves.toBe(false);
+		await storage.releaseQueueSender(owner, 'tab-b');
+		await expect(storage.claimQueueSender(owner, 'tab-a', 90002, 60000)).resolves.toBe(true);
+		await expect(storage.claimQueueSender(otherOwner, 'tab-b', 90003, 60000)).resolves.toBe(true);
+	});
+});

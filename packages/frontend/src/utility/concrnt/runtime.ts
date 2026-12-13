@@ -13,7 +13,7 @@ import type { ConcrntService } from './service.js';
 import type { ConcrntServerInfo } from './server-info.js';
 import type { ConcrntRealtimeState } from './realtime.js';
 import type { ConcrntNotification, ConcrntOperation, ConcrntProfile } from './types.js';
-import type { ConcrntEmojiPackSnapshot, ConcrntExploreSort, ConcrntSettings } from './storage.js';
+import type { ConcrntEmojiPackSnapshot, ConcrntExploreSort, ConcrntSettings, ConcrntStorage } from './storage.js';
 import { $i } from '@/i.js';
 
 type Status = 'unlinked' | 'connected' | 'paused' | 'offline' | 'reauth' | 'unknownAuth';
@@ -131,7 +131,26 @@ async function recoverPendingPurge(account: string): Promise<boolean> {
 	return true;
 }
 
+let listeningOnline = false;
+
+/** 旗鯖fork: 同時投稿の待ちと写しの削除（crosspost-queue.ts）を回す。つないだとき・開き直したとき・online のとき。 */
+function kickQueue(): void {
+	if (!concrntState.connection) return;
+	void import('./crosspost-queue.js').then(queue => queue.kickConcrntQueue()).catch(() => { /* 次のきっかけで回す。 */ });
+}
+
+function listenOnline(): void {
+	if (listeningOnline || typeof globalThis.addEventListener !== 'function') return;
+	listeningOnline = true;
+	// 旗鯖fork: 端末がつながり直したら、サーバーにつながらなかった接続を確かめ直し（つながれば recheckConcrnt のあとに待ちを回す）、つながっていれば待ちを回す。
+	globalThis.addEventListener('online', () => {
+		if (concrntState.status === 'offline' && credential && !concrntState.busy) void recheckConcrnt();
+		else if (concrntState.status === 'connected') kickQueue();
+	});
+}
+
 function listen(): void {
+	listenOnline();
 	if (channel || typeof BroadcastChannel === 'undefined') return;
 	channel = new BroadcastChannel('hataskey-concrnt');
 	channel.onmessage = event => {
@@ -275,7 +294,11 @@ export async function initializeConcrnt(): Promise<void> {
 		} catch (error) {
 			if (version === generation) failure(error, phase);
 		} finally {
-			if (version === generation) concrntState.initialized = true;
+			if (version === generation) {
+				concrntState.initialized = true;
+				// 旗鯖fork: 開き直したら待ちを回す。サーバーにつながらなくても、待ちがあればつながり直しを確かめ続ける（crosspost-queue.ts）。
+				if (concrntState.status === 'connected' || concrntState.status === 'offline') kickQueue();
+			}
 			if (initializing?.version === version) initializing = undefined;
 		}
 	})();
@@ -323,6 +346,7 @@ export async function linkConcrnt(secret: string, domain: string, save: ConcrntS
 		await activate(value, next, version, profiles);
 		concrntState.initialized = true;
 		broadcast('reload');
+		kickQueue();
 	} catch (error) {
 		if (version === generation) failure(error, phase);
 		throw new Error(runtimeCopy.linkFailed);
@@ -340,6 +364,7 @@ export async function recheckConcrnt(): Promise<void> {
 		if (!concrntState.settings.enabled) { concrntState.status = 'paused'; return; }
 		if (!hasConcrntConsent()) { concrntState.status = 'reauth'; return; }
 		await activate(value, await connect(value, version), version);
+		kickQueue();
 	} catch (error) { if (version === generation) failure(error); } finally { if (version === generation) concrntState.busy = false; }
 }
 
@@ -389,6 +414,26 @@ export function clearConcrntCache(): void {
 	concrntState.notifications = [];
 	void recheckConcrnt();
 	concrntState.revision++;
+}
+
+/**
+ * 旗鯖fork: 同時投稿の待ち（crosspost-queue.ts）が、いまのつなぎ（持ち主と CCID）の端末の保存を読み書きする。
+ * ほかの保存と同じ順に並べ、終えたら送った記録を読み直して concrntState に写す。
+ * コンカレのサーバーにつながらない（status が offline）間も、接続の情報があれば使える（待ちを記録できるように）。
+ */
+export async function withConcrntQueueStore<T>(work: (store: ConcrntStorage, account: string, ccid: string) => Promise<T>): Promise<T> {
+	if (sessionOwner && syncOwner()) throw aborted();
+	const account = owner();
+	const ccid = concrntState.connection?.ccid;
+	const version = generation;
+	if (!account || !ccid) throw new Error(runtimeCopy.checkInSettings);
+	const result = await locked(account, async () => {
+		assertCurrent(version);
+		return work(getConcrntStorage(), account, ccid);
+	});
+	const operations = await getConcrntStorage().loadOperations(account, ccid);
+	if (version === generation && owner() === account && concrntState.connection?.ccid === ccid) concrntState.operations = operations;
+	return result;
 }
 
 export async function runConcrntAction<T>(action: (client: ConcrntService) => Promise<T>): Promise<T> {
