@@ -4,13 +4,13 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import { CDID, ComputeCKID, GenerateIdentity, NotFoundError, Sign } from '@concrnt/client';
+import { CDID, ComputeCCID, ComputeCKID, GenerateIdentity, LoadKey, NotFoundError, Sign } from '@concrnt/client';
 import { ConcrntListGoneError, ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
 import type { ConcrntOperation, ConcrntPinnedList } from './types.js';
 import { ConcrntStorage } from './storage.js';
-import { ConcrntProtocolError } from './protocol.js';
+import { ConcrntProtocolError, createConcrntApi, parseConcrntSubkey } from './protocol.js';
 
 const self = 'con1self';
 const other = 'con1other';
@@ -1082,7 +1082,10 @@ describe('絵文字パックの管理', () => {
 			env.api.commit.mockImplementationOnce(async () => { throw new Error('lost'); });
 			const first = await env.service.removeEmojiPackage(PACK);
 			expect(first.status).toBe('unknown');
-			expect((await env.service.resolveOperation(structuredClone(first.operation))).status).toBe('unknown');
+			// まだ一覧にあれば、消し直せるよう prepared に戻して failed にする（裁定 33）。
+			const present = await env.service.resolveOperation(structuredClone(first.operation));
+			expect(present.status).toBe('failed');
+			expect(present.operation.steps.map(step => step.state)).toEqual(['prepared']);
 			env.docs.delete(itemKey(PACK));
 			expect((await env.service.resolveOperation(structuredClone(first.operation))).status).toBe('complete');
 		});
@@ -1799,7 +1802,7 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		});
 	}
 
-	test('deleteList は uri + "*" を消し、読み直したピンから外す（ほかのピンと知らない欄は残す）', async () => {
+	test('deleteList は uri + "*" を送らず本体を消し、読み直したピンから外す（ほかのピンと知らない欄は残す）', async () => {
 		const { api, docs, service, saved, written } = setupLists();
 		serveRange(api, [listA]);
 		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
@@ -1809,7 +1812,7 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		const result = await service.deleteList('main', listA);
 		expect(result.status).toBe('complete');
 		const [removal, pins] = written();
-		expect(removal).toMatchObject({ kind: 'delete', schema: schemas.delete, author: self, value: `${listA}*` });
+		expect(removal).toMatchObject({ kind: 'delete', schema: schemas.delete, author: self, value: listA });
 		expect(removal.key).toBeUndefined();
 		expect(pins.value).toEqual([pin(listB, { bar: 2 }), pin('cckv://con1self/added')]);
 		expect(saved.filter(operation => operation.status === 'complete').map(operation => operation.type)).toEqual(['list', 'pinned-lists']);
@@ -1857,12 +1860,13 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		expect(written().at(-1)?.value).toEqual([pin(sibling)]);
 	});
 
-	test('兄弟が無ければ、world-app と同じ uri + "*" を 1 回だけ送る', async () => {
+	test('兄弟が無くても uri + "*" は送らず、子と本体を 1 つずつ消す（protocol.ts が * の消しを断る。裁定 31）', async () => {
 		const { api, service, written } = setupLists();
 		serveRange(api, [listA, `${listA}/c1`, listB]);
 		const result = await service.deleteList('main', listA);
 		expect(result.status).toBe('complete');
-		expect(written().filter(document => document.kind === 'delete').map(document => document.value)).toEqual([`${listA}*`]);
+		expect(written().filter(document => document.kind === 'delete').map(document => document.value)).toEqual([`${listA}/c1`, listA]);
+		expect(result.operation.steps.map(step => step.id)).toEqual([`delete:${listA}/c1`, `delete:${listA}`]);
 	});
 
 	test('範囲を読めなければ、何も送らずに failed を返す', async () => {
@@ -1906,17 +1910,19 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		expect(api.query).toHaveBeenCalledTimes(2);
 	});
 
-	test('次の頁の位置が前と同じで止まったときは、読み切れたとみない（消えたとみない）', async () => {
+	test('次の頁の位置が前と同じで止まったときは、読み切れたとみない（消えたとも、残っているともみない）', async () => {
 		const { api, docs, service } = setupLists();
-		serveRange(api, [listA]);
+		serveRange(api, [listA, `${listA}/c1`]);
 		docs.set(listA, record(listA, schemas.list, { name: '旧' }));
 		api.commit.mockRejectedValueOnce(new Error('dropped'));
 		const result = await service.deleteList('main', listA);
 		expect(result.status).toBe('unknown');
-		docs.delete(listA);
+		expect(result.operation.steps[0].id).toBe(`delete:${listA}/c1`);
 		// 子の範囲は 1 頁目のあと、同じ位置を返し続ける（読み切れていない）。
 		api.query.mockImplementation(async () => ({ items: [] as SignedDocument[], next: 'stuck', prev: null }));
-		expect((await service.resolveOperation(structuredClone(result.operation))).status).toBe('unknown');
+		const checked = await service.resolveOperation(structuredClone(result.operation));
+		expect(checked.status).toBe('unknown');
+		expect(checked.operation.steps[0].state).toBe('unknown');
 	});
 
 	test('範囲の外の鍵の行が返ったときは、uri + "*" を送らず子と本体だけを消す', async () => {
@@ -1994,21 +2000,28 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			expect(api.commit).not.toHaveBeenCalled();
 		});
 
-		test('未送信の範囲の消しは、送り直す前に兄弟ができていたら、段を差し替えずに記録を取り消し、何も送らない（裁定 28）', async () => {
-			const { api, docs, service, store } = setupLists();
+		/** 裁定 31 より前の形の記録（範囲 uri + "*" の段が 1 つ）。いまの deleteList はこの段を作らないので、送った記録を書き換えて作る。 */
+		async function legacyRangeRecord(made: ReturnType<typeof setupLists>, state: 'prepared' | 'unknown') {
+			const { api, docs, service, store } = made;
 			serveRange(api, [listA]);
 			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
-			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
 			api.commit.mockRejectedValueOnce(new Error('dropped'));
 			const first = await service.deleteList('main', listA);
 			const operation = structuredClone(first.operation);
-			operation.status = 'failed';
-			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+			operation.status = state === 'prepared' ? 'failed' : 'unknown';
+			operation.steps = [{ ...operation.steps[0], id: 'delete', state, document: JSON.stringify({ ...JSON.parse(operation.steps[0].document), value: `${listA}*` }) }];
+			delete operation.steps[0].receipt;
 			api.commit.mockClear();
 			await store.seed(operation);
+			return operation;
+		}
+
+		test('未送信の範囲の消し（古い記録）は、リストが残っていれば送らずに記録を取り消す（* は必ず断られる。裁定 31）', async () => {
+			const made = setupLists();
+			const { api, docs, service, store } = made;
+			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
+			const operation = await legacyRangeRecord(made, 'prepared');
 			const before = store.saved.length;
-			// 兄弟ができていた。1 つずつの段に差し替えると、送った記録の決まり（段の数・id・document は変えない）に反する。
-			serveRange(api, [listA, `${listA}0`]);
 			const cancelled = await service.retryOperation(structuredClone(operation));
 			expect(cancelled.status).toBe('cancelled');
 			expect(cancelled.error).toBe('リストが変わったので、もう一度消してください。');
@@ -2018,21 +2031,16 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			expect(store.saved.slice(before).map(item => [item.id, item.status])).toEqual([[operation.id, 'cancelled']]);
 		});
 
-		test('未送信の範囲の消しは、送り直す前も兄弟が無ければ記録どおり範囲で送り、ピンを外す', async () => {
-			const { api, docs, service, store, written } = setupLists();
-			serveRange(api, [listA]);
-			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+		test('未送信の範囲の消し（古い記録）は、リストも子ももう無ければ送らずに済みにし、ピンを外す', async () => {
+			const made = setupLists();
+			const { api, docs, service, written } = made;
 			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
-			api.commit.mockRejectedValueOnce(new Error('dropped'));
-			const first = await service.deleteList('main', listA);
-			const operation = structuredClone(first.operation);
-			operation.status = 'failed';
-			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
-			api.commit.mockClear();
-			await store.seed(operation);
+			const operation = await legacyRangeRecord(made, 'prepared');
+			docs.delete(listA);
+			serveRange(api, []);
 			const retried = await service.retryOperation(structuredClone(operation));
 			expect(retried.status).toBe('complete');
-			expect(written().map(document => document.value)).toEqual([`${listA}*`, [pin(listB)]]);
+			expect(written().map(document => document.value)).toEqual([[pin(listB)]]);
 		});
 
 		test('未送信の 1 つずつの消しは、もう無い鍵を送らずに残りだけを消し、ピンも外す', async () => {
@@ -2098,21 +2106,153 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			const result = await service.deleteList('main', my);
 			expect(result.status).toBe('unknown');
 			expect(result.operation.steps[0].id).toBe(`delete:${my}/c1`);
-			expect((await service.resolveOperation(structuredClone(result.operation))).operation.steps[0].state).toBe('unknown');
+			// まだ残っていれば、消し直せるよう prepared に戻して failed にする（裁定 33）。
+			const present = await service.resolveOperation(structuredClone(result.operation));
+			expect(present.status).toBe('failed');
+			expect(present.operation.steps.map(step => step.state)).toEqual(['prepared', 'prepared']);
 			serveRange(api, [my, `${my}-2`]);
 			expect((await service.resolveOperation(structuredClone(result.operation))).operation.steps[0].state).toBe('confirmed');
 		});
 
-		test('送ったか分からない消すは、リストと中身が無くなっていれば済みにする', async () => {
-			const { api, docs, service } = setupLists();
+		test('送ったか分からない本体の消しは、文書が無くなっていれば済み、残っていれば prepared に戻して failed にし、送り直せる（裁定 33）', async () => {
+			const { api, docs, service, store, written } = setupLists();
 			serveRange(api, [listA]);
 			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
 			api.commit.mockRejectedValueOnce(new Error('dropped'));
 			const result = await service.deleteList('main', listA);
 			expect(result.status).toBe('unknown');
-			expect((await service.resolveOperation(structuredClone(result.operation))).status).toBe('unknown');
+			const gone = structuredClone(result.operation);
 			docs.delete(listA);
-			expect((await service.resolveOperation(structuredClone(result.operation))).status).toBe('complete');
+			expect((await service.resolveOperation(structuredClone(gone))).status).toBe('complete');
+			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			await store.seed(result.operation);
+			const present = await service.resolveOperation(structuredClone(result.operation));
+			expect(present.status).toBe('failed');
+			expect(present.operation.steps[0].state).toBe('prepared');
+			// 保存した記録も prepared・failed になり、「未送信の処理を続ける」で送り直せる。
+			expect(store.saved.at(-1)).toMatchObject({ status: 'failed', steps: [{ state: 'prepared' }] });
+			api.commit.mockClear();
+			const retried = await service.retryOperation(structuredClone(present.operation));
+			expect(retried.status).toBe('complete');
+			expect(written().filter(document => document.kind === 'delete').map(document => document.value)).toEqual([listA]);
 		});
+
+		test('送ったか分からない範囲の消し（古い記録）は、リストと子が無くなっていれば済み、残っていれば prepared に戻す', async () => {
+			const made = setupLists();
+			const { api, docs, service } = made;
+			const operation = await legacyRangeRecord(made, 'unknown');
+			const present = await service.resolveOperation(structuredClone(operation));
+			expect(present.status).toBe('failed');
+			expect(present.operation.steps[0].state).toBe('prepared');
+			docs.delete(listA);
+			serveRange(api, []);
+			expect((await service.resolveOperation(structuredClone(operation))).status).toBe('complete');
+		});
+	});
+});
+
+/**
+ * 本物の ConcrntApi（protocol.ts）の commit を通して送る試し。送る前の検査（kind・鍵の持ち主・* の消しの拒みなど）は本物のまま動かし、
+ * 検査を通ったあとの通信（自分の entity・サーバーの情報・送り先の解決・送り）だけを作り物にする。
+ * 前の試しは api.commit を何でも受ける作り物にしていて、本物のサーバーで必ず断られる uri + "*" を見落とした（V7）。
+ */
+describe('本物の ConcrntApi.commit の検査を通したリストの削除', () => {
+	// protocol.test.ts と同じ、公開の決まった試しの鍵。どのサーバーにもつながない。
+	const master = '0'.repeat(63) + '1';
+	const subkey = '0'.repeat(63) + '2';
+	const ccid = ComputeCCID(LoadKey(master)!.publickey);
+	const domain = 'social.example';
+	const lists = `${concrntProfileUri(ccid, 'main')}/lists`;
+	const list = `${lists}/1700000000001`;
+	const endpoints = {
+		'net.concrnt.core.resolve': '/api/v2/resolve?uri={uri}', 'net.concrnt.core.query': '/api/v2/query{?prefix,since,until,limit,order}',
+		'net.concrnt.core.commit': '/api/v2/commit', 'net.concrnt.core.associations': '/api/v2/associations{?uri,until,limit}',
+		'net.concrnt.core.association-counts': '/api/v2/association-counts{?uri}', 'net.concrnt.world.register': '/api/v2/register',
+		'net.concrnt.world.timeline.recent': '/api/v2/timeline/recent{?uris,until,limit}', 'net.concrnt.storage.presign': '/storage/presign',
+	};
+
+	function setupReal(keys: string[]) {
+		const real = createConcrntApi(parseConcrntSubkey(`concrnt-subkey ${subkey} ${ccid}@${domain}`));
+		const store = strictOperationStore();
+		const docs = new Map<string, Document<unknown>>([[lists, record(lists, schemas.pinnedLists, [{ uri: list, defaultPostHome: true, defaultPostTimelines: [] }], ccid)]]);
+		const present = new Set(keys);
+		const sent: Document<unknown>[] = [];
+		vi.spyOn(real, 'resolveDomain').mockResolvedValue(domain);
+		vi.spyOn(real, 'readOwnEntity').mockResolvedValue(signed(record(`cckv://${ccid}`, 'https://schema.concrnt.net/entity.json', { domain }, ccid)));
+		vi.spyOn(real, 'getServer').mockResolvedValue({ version: '2.0', domain, csid: 'ccs1fixture', layer: 'test', endpoints } as unknown as Server);
+		vi.spyOn(real, 'fetchHost').mockImplementation(async (_host: string, _path: string, init?: RequestInit) => {
+			const body = JSON.parse(String(init?.body)) as { document: string };
+			const document = JSON.parse(body.document) as Document<unknown>;
+			sent.push(document);
+			if (document.kind === 'delete') present.delete(String(document.value));
+			if (document.kind === 'record' && document.key) docs.set(document.key, document);
+			return { cckv: document.key ?? '', ccfs: `ccfs://${ccid}/concrnt/receipt${sent.length}`, document: body.document, proof: { type: 'fixture', signature: 'fixture' } } as never;
+		});
+		const api = {
+			cache: {},
+			getDocument: vi.fn(async (uri: string) => {
+				const document = docs.get(uri);
+				if (!document) throw Object.assign(new Error('nf'), { code: 'network', status: 404 });
+				return structuredClone(document);
+			}),
+			query: vi.fn(async (query: unknown) => {
+				const { prefix = '' } = query as { prefix?: string };
+				return { items: [...present].filter(key => key.startsWith(prefix)).map(key => signed(record(key, schemas.list, { name: key }, ccid))), next: null, prev: null };
+			}),
+			queryAll: vi.fn(async () => [] as SignedDocument[]),
+			commit: vi.fn((document: Document<unknown>, target?: string) => real.commit(document, target)),
+		};
+		const service = new ConcrntService(api as unknown as Api, ccid, domain, { onOperation: store.onOperation });
+		return { real, api, service, store, sent, present };
+	}
+
+	test('本物の検査は uri + "*" の消しを送る前に断る（いまの決まりの確かめ）', async () => {
+		const { real, sent } = setupReal([list]);
+		await expect(real.commit({ kind: 'delete', author: ccid, schema: schemas.delete, value: `${list}*`, createdAt: date })).rejects.toMatchObject({ code: 'invalid-input' });
+		expect(sent).toHaveLength(0);
+	});
+
+	test('リストを消すと、子と本体が 1 つずつ本物の検査を通って送られ、complete になる。兄弟は送らない（V7・裁定 31）', async () => {
+		const sibling = `${list}0`;
+		const { service, sent, present } = setupReal([list, `${list}/c1`, `${list}/c2`, sibling, `${sibling}/c1`]);
+		const result = await service.deleteList('main', list);
+		expect(result.status).toBe('complete');
+		expect(result.pinError).toBeUndefined();
+		expect(sent.filter(document => document.kind === 'delete').map(document => document.value)).toEqual([`${list}/c1`, `${list}/c2`, list]);
+		expect(sent.some(document => String(document.value).includes('*'))).toBe(false);
+		expect([...present]).toEqual([sibling, `${sibling}/c1`]);
+		// ピンから外した記録も本物の検査を通った。
+		expect(sent.at(-1)).toMatchObject({ kind: 'record', key: lists, value: [] });
+	});
+
+	test('子の無いリストも、本体だけを送って complete になる', async () => {
+		const { service, sent } = setupReal([list]);
+		expect((await service.deleteList('main', list)).status).toBe('complete');
+		expect(sent.filter(document => document.kind === 'delete').map(document => document.value)).toEqual([list]);
+	});
+
+	test('送る前の拒み（ConcrntApi の auth・invalid-input）は、段を prepared に戻して failed にし、結果不明にしない（V8・裁定 32）', async () => {
+		for (const code of ['auth', 'invalid-input'] as const) {
+			const { real, service, store, sent } = setupReal([list, `${list}/c1`]);
+			// readOwnEntity は ConcrntApi.commit が送る前に読む自分の entity（読めない・合わないときは送らずに投げる）。
+			vi.spyOn(real, 'readOwnEntity').mockRejectedValueOnce(new ConcrntProtocolError(code));
+			const result = await service.deleteList('main', list);
+			expect(result.status, code).toBe('failed');
+			expect(result.operation.steps.map(step => step.state), code).toEqual(['prepared', 'prepared']);
+			expect(sent, code).toHaveLength(0);
+			// 保存した記録も prepared・failed（「未送信の処理を続ける」で送り直せる）。
+			expect(store.saved.at(-1), code).toMatchObject({ status: 'failed', steps: [{ state: 'prepared' }, { state: 'prepared' }] });
+			const retried = await service.retryOperation(structuredClone(store.saved.at(-1)!));
+			expect(retried.status, code).toBe('complete');
+			expect(sent.filter(document => document.kind === 'delete').map(document => document.value), code).toEqual([`${list}/c1`, list]);
+		}
+	});
+
+	test('送ったあとの失敗（network など）は、今どおり結果不明にする', async () => {
+		const { real, service } = setupReal([list]);
+		vi.spyOn(real, 'fetchHost').mockRejectedValueOnce(new ConcrntProtocolError('network', 502));
+		const result = await service.deleteList('main', list);
+		expect(result.status).toBe('unknown');
+		expect(result.operation.steps[0].state).toBe('unknown');
 	});
 });

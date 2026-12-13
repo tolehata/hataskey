@@ -172,7 +172,8 @@ async function connect(value: ConcrntCredential, version: number): Promise<Concr
 			try {
 				await locked(account, async () => {
 					if (version !== generation || owner() !== account) {
-						if (options?.create || options?.claimStep || !operation.steps.some(step => step.state === 'confirmed' || step.state === 'unknown')) throw aborted();
+						// 古い接続から段を prepared に戻す（reopenSteps）ことも、送れる形に戻すので断る。
+						if (options?.create || options?.claimStep || options?.reopenSteps?.length || !operation.steps.some(step => step.state === 'confirmed' || step.state === 'unknown')) throw aborted();
 					} else assertCurrent(version);
 					// The same IDB update checks existence and claims an unsent step before signing.
 					await getConcrntStorage().saveOperation(account, operation, { ...options, create: options?.create === true });

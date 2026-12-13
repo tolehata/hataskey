@@ -5,7 +5,7 @@
 
 import { CDID, ValidateSignature } from '@concrnt/client';
 import { normalizeConcrntServerInfo } from './server-info.js';
-import { isConcrntNotFound as isNotFound } from './protocol.js';
+import { ConcrntProtocolError, isConcrntNotFound as isNotFound } from './protocol.js';
 import type { ConcrntServerInfo } from './server-info.js';
 import type { Api, Document, SignedDocument } from '@concrnt/client';
 import type {
@@ -79,7 +79,8 @@ export interface ConcrntServiceOptions {
 	anonymousApi?: Api;
 	signal?: AbortSignal;
 	/** Awaited before each write. Throwing prevents that write. */
-	onOperation?: (operation: ConcrntOperation, options?: { create?: boolean; claimStep?: ConcrntWriteStep['id'] }) => Promise<void> | void;
+	/** reopenSteps：送る前に断られた段・消す対象が残っていた段を prepared に戻す（storage の saveOperation と同じ）。 */
+	onOperation?: (operation: ConcrntOperation, options?: { create?: boolean; claimStep?: ConcrntWriteStep['id']; reopenSteps?: ConcrntWriteStep['id'][] }) => Promise<void> | void;
 	uploadFetch?: typeof fetch;
 	publicFetch?: typeof fetch;
 }
@@ -261,6 +262,14 @@ const LIST_SCAN_PAGE_SIZE = 100;
 const LIST_SCAN_PAGES = 50;
 
 /** Reads only: one delayed retry for a transient failure. Writes are never retried here. */
+/**
+ * ConcrntApi（protocol.ts）が送る前に断った拒みか。commit は送る前の検査で ConcrntProtocolError の invalid-input・auth を投げる
+ * （サーバーの 401・403 も auth になるが、届いても効いていないので送り直して害は無い。裁定 32）。
+ */
+function refusedBeforeSending(error: unknown): boolean {
+	return error instanceof ConcrntProtocolError && (error.code === 'invalid-input' || error.code === 'auth');
+}
+
 async function readWithRetry<T>(work: () => Promise<T>): Promise<T> {
 	try {
 		return await work();
@@ -1386,17 +1395,14 @@ export class ConcrntService {
 	}
 
 	/**
-	 * リストを消す段。サーバーの `*` は字の前方一致なので、送る直前に範囲（prefix が uri）の鍵を全部読む。
-	 * 範囲が 1 頁で読み切れて、読めない行も範囲の外の行も無く、本体が見つかり、ほかが子（`uri/…`）だけのときに限り world-app と同じ `uri*` を 1 つ。
-	 * それ以外で本体が見つかれば、範囲の消しは使わず、読めた子を 1 つずつ消してから本体を消す（段の id は鍵ごとに別。兄弟には触れない）。
-	 * 本体が見つからない・範囲を読めないときは投げる（何も消さない）。
+	 * リストを消す段。送る直前に範囲（prefix が uri）の鍵を全部読み、読めた子（`uri/…`）を 1 つずつ消してから本体を消す（段の id は鍵ごとに別）。
+	 * 範囲の消し（`uri*`）は作らない：protocol.ts の ConcrntApi.commit は `*` を含む消しを送る前に断る（前からの安全の決まり。裁定 31）。
+	 * id の頭が同じ兄弟（`uri` で始まり `/` で続かない鍵）は消さない。本体が見つからない・範囲を読めないときは投げる（何も消さない）。
 	 */
 	private async listDeleteSteps(uri: string, createdAt: Date): Promise<ConcrntWriteStep[]> {
-		const { keys, complete, pages } = await this.scanRange(uri);
+		const { keys } = await this.scanRange(uri);
 		if (!keys.includes(uri)) throw new Error('List not found in range');
 		const removal = (value: string) => ({ kind: 'delete' as const, schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value, createdAt });
-		// 範囲の消しは 1 頁で読み切れたときだけ（頁の境目の読み落としで兄弟を消さない。裁定 27）。
-		if (complete && pages === 1 && keys.every(key => key === uri || key.startsWith(`${uri}/`))) return [this.step('delete', removal(`${uri}*`))];
 		const children = keys.filter(key => key.startsWith(`${uri}/`));
 		return [...children.map(key => this.step(`delete:${key}`, removal(key))), this.step(`delete:${uri}`, removal(uri))];
 	}
@@ -1413,16 +1419,21 @@ export class ConcrntService {
 	}
 
 	/**
-	 * 送ったか分からない消す段の確かめ。範囲の段はリストと子が無くなったか（listGone）。
-	 * 1 つずつの段は、本体なら readList で文書が 404 か、子なら範囲を読み切ってその鍵が無いか。消すリストと合わない値は投げる。
+	 * 送ったか分からない消す段の確かめ。gone は無くなった、present はまだ在る、unknown は読み切れず分からない。
+	 * 範囲の段（裁定 31 より前の古い記録）は、リストと子が無くなったか（listGone）。在るのは本体か子の鍵が読めたとき。
+	 * 1 つずつの段は、本体なら readList で文書が 404 か、子なら範囲を読んでその鍵が在るか（無いと言えるのは読み切れたときだけ）。消すリストと合わない値は投げる。
 	 */
-	private async listDeleteGone(operation: ConcrntOperation, value: string): Promise<boolean> {
+	private async listDeleteState(operation: ConcrntOperation, value: string): Promise<'gone' | 'present' | 'unknown'> {
 		const uri = this.deletingList(operation);
-		if (value === `${uri}*`) return this.listGone(uri);
-		if (value === uri) return !(await this.readList(uri));
+		if (value === `${uri}*`) {
+			if (await this.readList(uri)) return 'present';
+			const scan = await this.scanRange(`${uri}/`);
+			return scan.keys.length ? 'present' : scan.complete ? 'gone' : 'unknown';
+		}
+		if (value === uri) return await this.readList(uri) ? 'present' : 'gone';
 		if (!value.startsWith(`${uri}/`)) throw new Error('Not an own list');
 		const scan = await this.scanRange(value);
-		return scan.complete && !scan.keys.includes(value);
+		return scan.keys.includes(value) ? 'present' : scan.complete ? 'gone' : 'unknown';
 	}
 
 	/** 送った記録から消すリストを取り、自分のリストか（持ち主の profile も）と、どの段の値もそのリストの中かを確かめ直す。 */
@@ -1529,9 +1540,8 @@ export class ConcrntService {
 	}
 
 	/**
-	 * リストと中身をまとめて消す（world-app の client.deleteList と同じく `uri + '*'` の範囲の delete。
-	 * @concrnt/client の api.delete と同じ文書を、送った記録を通して自分のサーバーへ送る）。
-	 * 範囲に id の頭が同じ兄弟のリストが入るときは、範囲の消しを使わず子と本体を 1 つずつ消す（listDeleteSteps）。
+	 * リストと中身を消す。world-app の client.deleteList は `uri + '*'` の範囲の delete だが、protocol.ts の ConcrntApi.commit は `*` を断るので、
+	 * 子と本体を 1 つずつ消す（listDeleteSteps。@concrnt/client の api.delete と同じ文書を、送った記録を通して自分のサーバーへ送る。裁定 31）。
 	 * 範囲を読めなければ何も消さずに failed を返す。消せたら最新のピンを読み直し、入っていれば外す。ピンだけ失敗したら pinError で別に返す。
 	 */
 	async deleteList(profile: string, listUri: string): Promise<ConcrntPublishResult & { pinError?: string }> {
@@ -1632,7 +1642,7 @@ export class ConcrntService {
 		return { id, domain, document: JSON.stringify(document), state: 'prepared' };
 	}
 
-	private async save(operation: ConcrntOperation, options?: { create?: boolean; claimStep?: ConcrntWriteStep['id'] }): Promise<void> {
+	private async save(operation: ConcrntOperation, options?: { create?: boolean; claimStep?: ConcrntWriteStep['id']; reopenSteps?: ConcrntWriteStep['id'][] }): Promise<void> {
 		if (!this.options.onOperation) throw new Error(serviceCopy.noOperationStore);
 		await this.options.onOperation(structuredClone(operation), options);
 	}
@@ -1685,6 +1695,8 @@ export class ConcrntService {
 		if (this.executing.has(operation.id)) throw new Error(serviceCopy.alreadyRunning);
 		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error(serviceCopy.resultUnknown);
 		this.executing.add(operation.id);
+		// 送る前に断られて prepared に戻した段（保存のとき storage に名指しで伝える。裁定 32）。
+		const reopened: ConcrntWriteStep['id'][] = [];
 		try {
 			await this.save(operation, { create });
 			for (const step of operation.steps) {
@@ -1710,7 +1722,13 @@ export class ConcrntService {
 					step.state = 'confirmed';
 					await this.save(operation);
 				} catch (error) {
-					if (step.state !== 'confirmed') step.state = 'unknown';
+					if (step.state !== 'confirmed') {
+						// ConcrntApi が送る前に断った（何も送っていない）ときは、送り直せる形に戻す。それ以外は送ったか分からない。
+						if (refusedBeforeSending(error)) {
+							step.state = 'prepared';
+							reopened.push(step.id);
+						} else step.state = 'unknown';
+					}
 					throw error;
 				}
 			}
@@ -1722,7 +1740,7 @@ export class ConcrntService {
 			operation.status = operation.steps.some(step => step.state === 'confirmed') ? 'partial'
 				: operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting') ? 'unknown'
 				: this.options.signal?.aborted ? 'cancelled' : 'failed';
-			await this.save(operation).catch(() => {});
+			await this.save(operation, reopened.length ? { reopenSteps: reopened } : undefined).catch(() => {});
 		} finally {
 			this.executing.delete(operation.id);
 		}
@@ -1742,6 +1760,15 @@ export class ConcrntService {
 		this.check();
 		this.validateOperation(operation);
 		if (this.executing.has(operation.id)) throw new Error(serviceCopy.alreadyRunningWait);
+		// 消す対象がまだ在った段（送り直せるよう prepared に戻す。消すのは何度送っても同じ結果になる。裁定 33）。
+		const reopened: ConcrntWriteStep['id'][] = [];
+		const settleDelete = (step: ConcrntWriteStep, state: 'gone' | 'present' | 'unknown') => {
+			if (state === 'gone') step.state = 'confirmed';
+			else if (state === 'present') {
+				step.state = 'prepared';
+				reopened.push(step.id);
+			} else step.state = 'unknown';
+		};
 		for (const step of operation.steps) {
 			if (step.state !== 'unknown' && step.state !== 'submitting') continue;
 			const document = JSON.parse(step.document) as WireDocument;
@@ -1749,22 +1776,21 @@ export class ConcrntService {
 			try {
 				if (operation.type === 'emoji-packs' && document.kind === 'delete' && typeof document.value === 'string') {
 					// 項目を消す文書には受け取りを探す鍵が無い。項目が一覧から消えていれば、望んだ形になっている。
+					// 一覧は読み切れたときだけ返る（読み欠けは投げる）ので、在れば残っている。
 					const gone = !(await this.emojiPackageItems()).some(item => item.key === document.value);
-					step.state = gone ? 'confirmed' : 'unknown';
+					settleDelete(step, gone ? 'gone' : 'present');
 					continue;
 				}
 				if (operation.type === 'list-item' && document.kind === 'delete' && typeof document.value === 'string') {
 					// 項目を消す文書にも受け取りを探す鍵が無い。項目が一覧から消えていれば、望んだ形になっている。
 					const key = document.value;
 					const gone = !(await this.getListEntries(key.slice(0, key.lastIndexOf('/')))).some(entry => entry.key === key);
-					step.state = gone ? 'confirmed' : 'unknown';
+					settleDelete(step, gone ? 'gone' : 'present');
 					continue;
 				}
 				if (operation.type === 'list' && document.kind === 'delete' && typeof document.value === 'string') {
-					// リストを消す文書にも受け取りを探す鍵が無い。範囲の段はリストと子が、1 つずつの段はその鍵が無くなっていれば、望んだ形になっている。
-					const value = document.value;
-					const gone = await this.listDeleteGone(operation, value);
-					step.state = gone ? 'confirmed' : 'unknown';
+					// リストを消す文書にも受け取りを探す鍵が無い。範囲の段（古い記録）はリストと子が、1 つずつの段はその鍵が無くなっていれば、望んだ形になっている。
+					settleDelete(step, await this.listDeleteState(operation, document.value));
 					continue;
 				}
 				if (document.key) {
@@ -1783,8 +1809,10 @@ export class ConcrntService {
 				step.state = 'unknown';
 			}
 		}
-		operation.status = operation.steps.every(step => step.state === 'confirmed') ? 'complete' : operation.steps.some(step => step.state === 'confirmed') ? 'partial' : 'unknown';
-		await this.save(operation);
+		operation.status = operation.steps.every(step => step.state === 'confirmed') ? 'complete'
+			: operation.steps.some(step => step.state === 'confirmed') ? 'partial'
+			: operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting') ? 'unknown' : 'failed';
+		await this.save(operation, reopened.length ? { reopenSteps: reopened } : undefined);
 		return this.result(operation);
 	}
 
@@ -1894,17 +1922,12 @@ export class ConcrntService {
 			const uri = this.deletingList(operation);
 			const range = operation.steps.find(item => item.id === 'delete' && item.state === 'prepared');
 			if (range) {
-				if (await this.listGone(uri)) {
-					range.state = 'confirmed';
-				} else {
-					// いまの範囲で選び直す（1 頁で読み切れて兄弟も読めない行も無ければ範囲のまま。本体が無ければ投げて送らない）。
-					const createdAt = new Date(String((JSON.parse(range.document) as WireDocument).createdAt));
-					const replaced = await this.listDeleteSteps(uri, Number.isNaN(createdAt.getTime()) ? new Date(operation.createdAt) : createdAt);
-					this.check();
-					// 1 つずつの段が要るときは、送った記録の段（数・id・document）を変えられないので、記録を取り消してもう一度消してもらう（裁定 28）。
-					if (replaced.length !== 1 || replaced[0].id !== 'delete') return settle(serviceCopy.listDeleteChanged);
-					return undefined;
-				}
+				// 範囲の段（裁定 31 より前の古い記録）は送らない：ConcrntApi.commit が `*` の消しを必ず断る。
+				// もう無ければ済みにし、残っていれば記録の段（数・id・document）を変えられないので、記録を取り消してもう一度消してもらう（裁定 28）。
+				const gone = await this.listGone(uri);
+				this.check();
+				if (!gone) return settle(serviceCopy.listDeleteChanged);
+				range.state = 'confirmed';
 			}
 			// 1 つずつの段：範囲を読み切れたときだけ、もう無い鍵を送らずに済みにする。
 			const scan = await this.scanRange(uri);

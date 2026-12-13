@@ -214,6 +214,38 @@ describe('コンカレントのownerとprofileの分離', () => {
 		expect((await storage.loadOperations(owner, credential.ccid))[0]!.steps[0]!.state).toBe(state);
 	});
 
+	// 旗鯖fork: 送る前に断られた段・消す対象が残っていた段は、その段だけを名指しで prepared に戻せる（裁定 32・33）。
+	test.each(['submitting', 'unknown'] as const)('reopenSteps で名指しした %s の段だけを prepared に戻し、確かめ済みの段は戻さない', async state => {
+		const { storage } = memory();
+		const prior = operation('reopen');
+		prior.steps = [
+			{ id: 'delete:a', domain: credential.domain, document: '{"kind":"delete","value":"a"}', state: 'confirmed', receipt: { cckv: '', ccfs: 'ccfs://fixture/a' } },
+			{ id: 'delete:b', domain: credential.domain, document: '{"kind":"delete","value":"b"}', state },
+			{ id: 'delete:c', domain: credential.domain, document: '{"kind":"delete","value":"c"}', state },
+		];
+		await storage.saveOperation(owner, prior, { create: true });
+		const reopened = structuredClone(prior);
+		reopened.steps.forEach(step => { step.state = 'prepared'; });
+		reopened.status = 'failed';
+		await storage.saveOperation(owner, reopened, { reopenSteps: ['delete:a', 'delete:b'] });
+		const saved = (await storage.loadOperations(owner, credential.ccid))[0]!;
+		// a は確かめ済みのまま、b だけ戻り、名指ししていない c は古いタブの prepared で戻らない。
+		expect(saved.steps.map(step => step.state)).toEqual(['confirmed', 'prepared', state]);
+		expect(saved.status).toBe('partial');
+	});
+
+	test('reopenSteps で全部の段が prepared に戻れば、記録は failed のまま残る', async () => {
+		const { storage } = memory();
+		const prior = operation('reopen-all');
+		prior.steps[0]!.state = 'submitting';
+		await storage.saveOperation(owner, prior, { create: true });
+		const reopened = structuredClone(prior);
+		reopened.steps[0]!.state = 'prepared';
+		reopened.status = 'failed';
+		await storage.saveOperation(owner, reopened, { reopenSteps: ['record'] });
+		expect((await storage.loadOperations(owner, credential.ccid))[0]).toMatchObject({ status: 'failed', steps: [{ state: 'prepared' }] });
+	});
+
 	test('削除後の遅いreceipt更新は同じatomic updateで拒否し履歴を作り直さない', async () => {
 		const { storage } = memory();
 		const pending = operation('removed');

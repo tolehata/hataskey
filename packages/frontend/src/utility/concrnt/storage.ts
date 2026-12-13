@@ -177,7 +177,11 @@ export class ConcrntStorage {
 		}));
 	}
 
-	async saveOperation(owner: string, operation: ConcrntOperation, options: { create?: boolean; claimStep?: ConcrntOperation['steps'][number]['id'] } = {}): Promise<void> {
+	/**
+	 * reopenSteps は、送る前に断られた段・消す対象が残っていた段を、名指しで prepared に戻すときだけ使う（裁定 32・33）。
+	 * 戻すのは前の保存で submitting・unknown の段だけで、確かめ済み（confirmed）の段は戻さない。
+	 */
+	async saveOperation(owner: string, operation: ConcrntOperation, options: { create?: boolean; claimStep?: ConcrntOperation['steps'][number]['id']; reopenSteps?: ConcrntOperation['steps'][number]['id'][] } = {}): Promise<void> {
 		// One key per operation avoids lost updates between tabs and keeps unresolved writes until reviewed.
 		await this.mutate<ConcrntOperation>(`${this.prefix(owner)}operation:${operation.ccid}:${operation.id}`, previous => {
 			if (options.create ? Boolean(previous) : !previous) throw new Error(storageCopy.changed);
@@ -194,7 +198,8 @@ export class ConcrntStorage {
 				// Do not let a stale tab turn an attempted write into a retryable, unsent write.
 				const rank = { prepared: 0, submitting: 1, unknown: 2, confirmed: 3 };
 				previous.steps.forEach((step, index) => {
-					if (rank[step.state] >= rank[merged.steps[index].state]) merged.steps[index] = structuredClone(step);
+					const reopen = options.reopenSteps?.includes(step.id) && (step.state === 'submitting' || step.state === 'unknown') && merged.steps[index].state === 'prepared';
+					if (!reopen && rank[step.state] >= rank[merged.steps[index].state]) merged.steps[index] = structuredClone(step);
 				});
 			} else if (options.claimStep) throw new Error(storageCopy.missing);
 			if (merged.steps.length && merged.steps.every(step => step.state === 'confirmed')) {
