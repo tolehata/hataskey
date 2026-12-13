@@ -16480,6 +16480,8 @@ _hata:
       quote: "引用"
       reaction: "リアクション"
       deleteReaction: "リアクション解除"
+      pinnedLists: "ピン留めの更新"
+      emojiPacks: "絵文字パックの更新"
       prepared: "送信準備済み"
       complete: "完了"
       partial: "一部完了"

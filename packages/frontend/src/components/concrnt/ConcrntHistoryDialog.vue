@@ -52,7 +52,7 @@ const modal = useTemplateRef('modal');
 const busy = ref(false);
 const error = ref('');
 const notice = ref('');
-const operationLabels = { post: historyCopy.post, reply: historyCopy.reply, quote: historyCopy.quote, reaction: historyCopy.reaction, 'delete-reaction': historyCopy.deleteReaction };
+const operationLabels = { post: historyCopy.post, reply: historyCopy.reply, quote: historyCopy.quote, reaction: historyCopy.reaction, 'delete-reaction': historyCopy.deleteReaction, 'pinned-lists': historyCopy.pinnedLists, 'emoji-packs': historyCopy.emojiPacks };
 const statusLabels = { prepared: historyCopy.prepared, complete: historyCopy.complete, partial: historyCopy.partial, unknown: historyCopy.unknown, cancelled: historyCopy.cancelled, failed: historyCopy.failed };
 
 function close(): void { modal.value?.close(); }

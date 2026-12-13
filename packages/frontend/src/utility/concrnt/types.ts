@@ -141,12 +141,23 @@ export interface ConcrntOperation {
 	domain: string;
 	profile: string;
 	createdAt: string;
-	type: 'post' | 'reply' | 'quote' | 'reaction' | 'delete-reaction';
+	type: 'post' | 'reply' | 'quote' | 'reaction' | 'delete-reaction' | 'pinned-lists' | 'emoji-packs';
 	status: 'prepared' | 'complete' | 'partial' | 'unknown' | 'cancelled' | 'failed';
 	steps: ConcrntWriteStep[];
 	/** Absent on records from before world-app destinations: those were strict public posts. */
 	visibility?: 'public' | 'inherit';
 	error?: string;
+}
+
+/** 公式アプリと共用のピン留め。知らない欄は読み書きで落とさない。 */
+export interface ConcrntPinnedList {
+	uri: string;
+	defaultPostHome: boolean;
+	defaultPostTimelines: string[];
+	defaultProfile?: string;
+	excludeSelf?: boolean;
+	isIconTab?: boolean;
+	[unknown: string]: unknown;
 }
 
 export interface ConcrntPublishResult {

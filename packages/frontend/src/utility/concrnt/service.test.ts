@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { ConcrntService, CONCRNT_SCHEMAS as schemas, concrntProfileUri, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
-import type { ConcrntOperation } from './types.js';
+import type { ConcrntOperation, ConcrntPinnedList } from './types.js';
 import { ConcrntStorage } from './storage.js';
 import { ConcrntProtocolError } from './protocol.js';
 
@@ -668,5 +668,72 @@ describe('他サーバーに断られた公開データの読み直し', () => {
 		api.getAssociations.mockResolvedValue({ items: [signed({ kind: 'association', schema: schemas.reaction, author: other, associate: original, value: { imageUrl: 'https://cdn.example/like.png', shortcode: 'like', profileOverride: { username: '代理の名前' } }, createdAt: date } as Document<unknown>)], next: null, prev: null });
 		const result = await service.getReactionUsers(original, 'https://cdn.example/like.png');
 		expect(result.users[0]?.name).toBe('代理の名前');
+	});
+});
+
+describe('ピン留めしたリスト', () => {
+	const pinsUri = `${concrntProfileUri(self, 'main')}/lists`;
+	const listA = `${pinsUri}/a`;
+	const listB = `${pinsUri}/b`;
+
+	test('文書が無ければ空、知らない欄がある項目も読める', async () => {
+		const { api, docs, service } = setup();
+		docs.delete(pinsUri);
+		api.getDocument.mockImplementationOnce(async () => { throw Object.assign(new Error('nf'), { code: 'network', status: 404 }); });
+		await expect(service.getPinnedLists('main')).resolves.toEqual([]);
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [{ uri: listA, defaultPostHome: true, defaultPostTimelines: ['x'], foo: 1 }]));
+		const pins = await service.getPinnedLists('main');
+		expect(pins).toEqual([{ uri: listA, defaultPostHome: true, defaultPostTimelines: ['x'], foo: 1 }]);
+		expect(api.getDocument).toHaveBeenLastCalledWith(pinsUri, home, { cache: 'no-cache' });
+	});
+
+	test('足しても既存の項目の欄は残り、末尾に付く', async () => {
+		const { api, docs, service } = setup();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [{ uri: listA, defaultPostHome: false, defaultPostTimelines: [], defaultProfile: 'work', foo: 1 }]));
+		const result = await service.savePinnedLists('main', current => [...current, { uri: listB, defaultPostHome: true, defaultPostTimelines: [] }]);
+		expect(result.status).toBe('complete');
+		expect(result.operation.type).toBe('pinned-lists');
+		const written = api.commit.mock.calls[0][0] as unknown as { kind: string; key: string; schema: string; author: string; value: unknown };
+		expect(written).toMatchObject({ kind: 'record', key: pinsUri, schema: schemas.pinnedLists, author: self });
+		expect(written.value).toEqual([
+			{ uri: listA, defaultPostHome: false, defaultPostTimelines: [], defaultProfile: 'work', foo: 1 },
+			{ uri: listB, defaultPostHome: true, defaultPostTimelines: [] },
+		]);
+		expect(api.commit.mock.calls[0][1]).toBe(home);
+	});
+
+	test('並べ替えは順だけが変わる', async () => {
+		const { api, docs, service } = setup();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [{ uri: listA, defaultPostHome: false, defaultPostTimelines: [], foo: 1 }, { uri: listB, defaultPostHome: true, defaultPostTimelines: ['t'] }]));
+		await service.savePinnedLists('main', current => [...current].reverse());
+		const written = api.commit.mock.calls[0][0] as unknown as { value: unknown };
+		expect(written.value).toEqual([{ uri: listB, defaultPostHome: true, defaultPostTimelines: ['t'] }, { uri: listA, defaultPostHome: false, defaultPostTimelines: [], foo: 1 }]);
+	});
+
+	test('書く直前に読み直し、ほかで変わった中身に change を当てる', async () => {
+		const { api, docs, service } = setup();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [{ uri: listA, defaultPostHome: false, defaultPostTimelines: [] }]));
+		await service.getPinnedLists('main');
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [{ uri: listA, defaultPostHome: false, defaultPostTimelines: [] }, { uri: 'cckv://other/added', defaultPostHome: false, defaultPostTimelines: [] }]));
+		const seen = vi.fn((current: ConcrntPinnedList[]) => current);
+		await service.savePinnedLists('main', seen);
+		expect(seen.mock.calls[0][0].map(pin => pin.uri)).toEqual([listA, 'cckv://other/added']);
+	});
+
+	test('書き込みは送った記録（pinned-lists）を通る', async () => {
+		const saved: ConcrntOperation[] = [];
+		const { service } = setup({ onOperation: async operation => { saved.push(operation); } });
+		await service.savePinnedLists('main', current => current);
+		expect(saved.length).toBeGreaterThan(0);
+		expect(saved[0]).toMatchObject({ type: 'pinned-lists', profile: 'main', ccid: self });
+		expect(saved.at(-1)?.status).toBe('complete');
+	});
+
+	test('配列でない中身は上書きせず例外にする（読むときは空）', async () => {
+		const { api, docs, service } = setup();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, { items: [] }));
+		await expect(service.savePinnedLists('main', current => current)).rejects.toThrow();
+		expect(api.commit).not.toHaveBeenCalled();
+		await expect(service.getPinnedLists('main')).resolves.toEqual([]);
 	});
 });

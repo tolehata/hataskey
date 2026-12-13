@@ -9,7 +9,7 @@
 import { computed, reactive, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import { concrntState, loadConcrntListSelection, runConcrntAction, saveConcrntListSelection } from './runtime.js';
-import type { ConcrntList, ConcrntMedia, ConcrntMessage } from './types.js';
+import type { ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntPinnedList } from './types.js';
 import { i18n } from '@/i18n.js';
 const composerCopy = i18n.ts._hata._concrnt._composer;
 const composerCopyX = i18n.tsx._hata._concrnt._composer;
@@ -191,4 +191,10 @@ export async function openConcrntPostForm(options: { target?: ConcrntMessage; mo
 		dialogOpen = false;
 		throw error;
 	}
+}
+
+/** 2 段目に出すピン。指すリストが消えたピンは黙って飛ばし（文書は書き換えない）、ピンの順を保つ。 */
+export function concrntVisiblePins(pins: readonly ConcrntPinnedList[], lists: readonly ConcrntList[]): ConcrntPinnedList[] {
+	const known = new Set(lists.map(list => list.uri));
+	return pins.filter(pin => known.has(pin.uri));
 }

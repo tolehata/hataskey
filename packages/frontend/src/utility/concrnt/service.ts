@@ -9,7 +9,7 @@ import type { ConcrntServerInfo } from './server-info.js';
 import type { Api, Document, SignedDocument } from '@concrnt/client';
 import type {
 	ConcrntEmoji, ConcrntEmojiPackage, ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntNotification,
-	ConcrntOperation, ConcrntPage, ConcrntPostInput, ConcrntProfile, ConcrntPublishResult,
+	ConcrntOperation, ConcrntPage, ConcrntPinnedList, ConcrntPostInput, ConcrntProfile, ConcrntPublishResult,
 	ConcrntReactionUsers, ConcrntTimelineInfo, ConcrntUploadOptions, ConcrntUserProfile, ConcrntVisibility, ConcrntWriteStep,
 } from './types.js';
 import { i18n } from '@/i18n.js';
@@ -554,6 +554,55 @@ export class ConcrntService {
 			const bIndex = pins.findIndex(pin => pin.uri === b.uri);
 			return (aIndex < 0 ? Infinity : aIndex) - (bIndex < 0 ? Infinity : bIndex) || a.name.localeCompare(b.name);
 		});
+	}
+
+	/** ピンの文書を読む。文書が無いときだけ空とみなし、配列でない中身は null で返す（書き込みは拒む）。 */
+	private async readPins(profile: string): Promise<unknown[] | null> {
+		const key = `${concrntProfileUri(this.ccid, profile)}/lists`;
+		const document = await this.api.getDocument<unknown>(key, this.domain, { cache: 'no-cache' }).catch(error => {
+			const detail = error as Error & { code?: unknown; status?: unknown };
+			if (error instanceof Error && (detail.constructor.name === 'NotFoundError' || (detail.code === 'network' && detail.status === 404))) return null;
+			throw error;
+		});
+		this.check();
+		if (!document || document.value === undefined || document.value === null) return [];
+		return Array.isArray(document.value) ? document.value : null;
+	}
+
+	private static pinOf(raw: unknown): ConcrntPinnedList | undefined {
+		const item = valueOf(raw);
+		const uri = stringOf(item.uri);
+		if (!uri) return undefined;
+		const defaultProfile = stringOf(item.defaultProfile);
+		return {
+			...item, uri, defaultPostHome: item.defaultPostHome === true, defaultPostTimelines: stringsOf(item.defaultPostTimelines),
+			...(defaultProfile ? { defaultProfile } : {}),
+		};
+	}
+
+	/** 公式アプリと共用のピン。文書が無い・配列でないときは空。 */
+	async getPinnedLists(profile: string): Promise<ConcrntPinnedList[]> {
+		this.check();
+		const raw = await this.readPins(profile);
+		return (raw ?? []).flatMap(item => ConcrntService.pinOf(item) ?? []);
+	}
+
+	/**
+	 * 書く直前に読み直して change に通し、配列を丸ごと書く（知らない欄・形の違う項目は残す）。
+	 * 文書が配列でないときは、壊さないよう書かずに例外にする。
+	 */
+	async savePinnedLists(profile: string, change: (current: ConcrntPinnedList[]) => ConcrntPinnedList[]): Promise<ConcrntPublishResult> {
+		this.check();
+		const key = `${concrntProfileUri(this.ccid, profile)}/lists`;
+		const raw = await this.readPins(profile);
+		if (!raw) throw new Error('Pinned lists have an unexpected shape');
+		const current = raw.flatMap(item => ConcrntService.pinOf(item) ?? []);
+		// uri を読めなかった項目は change の対象外で、末尾にそのまま残す。
+		const opaque = raw.filter(item => !ConcrntService.pinOf(item));
+		const next = [...change(structuredClone(current)), ...opaque];
+		const operation = this.operation('pinned-lists', profile);
+		operation.steps.push(this.step('record', { kind: 'record', key, schema: CONCRNT_SCHEMAS.pinnedLists, value: next, author: this.ccid, createdAt: new Date(operation.createdAt) }));
+		return this.execute(operation, true);
 	}
 
 	async getMessage(uri: string): Promise<ConcrntMessage> {

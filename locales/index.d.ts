@@ -63721,6 +63721,14 @@ export interface Locale extends ILocale {
                  */
                 "deleteReaction": string;
                 /**
+                 * ピン留めの更新
+                 */
+                "pinnedLists": string;
+                /**
+                 * 絵文字パックの更新
+                 */
+                "emojiPacks": string;
+                /**
                  * 送信準備済み
                  */
                 "prepared": string;

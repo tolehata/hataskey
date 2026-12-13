@@ -15894,6 +15894,8 @@ _hata:
       quote: "引用"
       reaction: "回应"
       deleteReaction: "撤销回应"
+      pinnedLists: "更新固定列表"
+      emojiPacks: "更新表情包"
       prepared: "已准备发送"
       complete: "完成"
       partial: "部分完成"
