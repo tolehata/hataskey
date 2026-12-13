@@ -205,15 +205,19 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 	signal?.addEventListener('abort', abort, { once: true });
 	init.signal?.addEventListener('abort', abort, { once: true });
 	const timer = globalThis.setTimeout(abort, Math.min(Math.max(timeout, 1), 60_000));
+	// GET に限り、同じオリジンの中の転送だけを受ける（サーバーは TL の参照の項目の resolve を、本当の投稿の resolve への転送で答える。裁定 37）。
+	// 最後の URL のオリジンが頼んだオリジンと違う・分からないときは拒む。POST などは今どおり転送そのものを拒む。
+	const follow = (init.method ?? 'GET').toUpperCase() === 'GET';
 	try {
 		const response = await globalThis.fetch(url.href, {
 			...init,
-			mode: 'cors', credentials: 'omit', redirect: 'error', cache: 'no-store',
+			mode: 'cors', credentials: 'omit', redirect: follow ? 'follow' : 'error', cache: 'no-store',
 			referrerPolicy: 'no-referrer', signal: controller.signal,
 		});
 		active(signal);
 		active(init.signal);
-		if (response.redirected || (response.url && new URL(response.url).origin !== url.origin)) fail('network');
+		if (response.redirected && (!follow || !response.url)) fail('network');
+		if (response.url && new URL(response.url).origin !== url.origin) fail('network');
 		if (!response.ok) fail(response.status === 401 || response.status === 403 ? 'auth' : 'network', response.status);
 		if (response.status === 204) return undefined as T;
 		if (!response.body) fail('network');

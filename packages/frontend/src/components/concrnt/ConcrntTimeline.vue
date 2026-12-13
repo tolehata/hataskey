@@ -378,7 +378,8 @@ async function receive(uris: string[]): Promise<void> {
 	const shown = new Set([...messages.value, ...queued.value].map(message => message.uri));
 	const fresh = results
 		.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
-		.filter(message => !shown.has(message.uri) && !deletedWhileResolving.has(message.uri))
+		// 新着の href は TL の項目の鍵で、別の項目が同じ投稿（本当の uri）になることがあるので、同じ回の中でも重ねない。
+		.filter(message => !shown.has(message.uri) && !deletedWhileResolving.has(message.uri) && shown.add(message.uri))
 		.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 	for (const uri of wanted) deletedWhileResolving.delete(uri);
 	if (!fresh.length) return;

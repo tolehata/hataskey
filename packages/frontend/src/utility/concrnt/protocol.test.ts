@@ -177,7 +177,8 @@ describe('匿名のドメイン確認', () => {
 		await expect(probeConcrntDomain(domain)).resolves.toMatchObject({ domain, csid });
 		expect(fetcher).toHaveBeenCalledOnce();
 		const [, init] = fetcher.mock.calls[0];
-		expect(init).toMatchObject({ credentials: 'omit', redirect: 'error', cache: 'no-store' });
+		// 転送の決まりは「転送（requestJSON）」の試しで見る（GET は同じオリジンの中だけ受ける。裁定 37）。
+		expect(init).toMatchObject({ credentials: 'omit', cache: 'no-store' });
 		expect(new Headers(init?.headers).has('authorization')).toBe(false);
 	});
 
@@ -480,6 +481,82 @@ describe('書込み・ページングの結果', () => {
 		await expect(api.dumpRepository()).rejects.toMatchObject({ code: 'capability' });
 		await expect(api.unregister()).rejects.toMatchObject({ code: 'capability' });
 		expect(fetcher).not.toHaveBeenCalled();
+		api.dispose();
+	});
+});
+
+/**
+ * ブラウザの fetch がする転送のまね。redirect が 'error' なら転送の前で TypeError、'follow' なら最後の答えに
+ * redirected と url（最後の URL）が付く（Response のこの 2 つは読み取り専用なので、作った答えに書き足す）。
+ */
+function redirectedFetch(final: string, body: unknown) {
+	return vi.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+		const url = new URL(String(input));
+		if (url.pathname === '/.well-known/concrnt') return json(server());
+		if (init?.redirect === 'error') throw new TypeError('Failed to fetch');
+		const response = json(body);
+		Object.defineProperty(response, 'redirected', { value: true });
+		Object.defineProperty(response, 'url', { value: final });
+		return response;
+	});
+}
+
+// 旗鯖fork: 本物のサーバーは、TL の参照の項目の resolve に、同じオリジンの resolve（uri が投稿）への転送で答える（W2・裁定 37）。
+describe('転送（requestJSON）', () => {
+	const post = `${rootURI}/concrnt.world/profiles/main/posts/real`;
+	const postDocument = signed({ kind: 'record', key: post, author: ccid, schema: 'https://schema.concrnt.world/m/markdown.json', value: { body: '本文' }, createdAt: new Date(0) }, post);
+	const sameOrigin = `https://${domain}/api/v2/resolve?uri=${encodeURIComponent(post)}`;
+
+	test('GET は同じオリジンの中の転送を受け、最後の答えを返す', async () => {
+		const fetcher = redirectedFetch(sameOrigin, postDocument);
+		vi.stubGlobal('fetch', fetcher);
+		const api = createAnonymousConcrntApi(domain);
+		await expect(api.fetchHost(domain, '/api/v2/resolve?uri=item')).resolves.toEqual(postDocument);
+		expect(fetcher.mock.calls.at(-1)?.[1]).toMatchObject({ redirect: 'follow', credentials: 'omit', cache: 'no-store' });
+		api.dispose();
+	});
+
+	test('GET でも、別のオリジンへの転送と、行き先の分からない転送は拒む', async () => {
+		for (const final of ['https://other.example/api/v2/resolve?uri=x', `http://${domain}/api/v2/resolve?uri=x`, '']) {
+			vi.stubGlobal('fetch', redirectedFetch(final, postDocument));
+			const api = createAnonymousConcrntApi(domain);
+			await expect(api.fetchHost(domain, '/api/v2/resolve?uri=item'), final).rejects.toMatchObject({ code: 'network' });
+			api.dispose();
+		}
+	});
+
+	test('POST は今どおり転送を拒む（転送するなと頼み、転送の答えが来ても受けない）', async () => {
+		const fetcher = redirectedFetch(sameOrigin, postDocument);
+		vi.stubGlobal('fetch', fetcher);
+		const api = createConcrntApi(credential);
+		await expect(api.fetchHost(domain, '/data', { method: 'POST', body: '{}' })).rejects.toMatchObject({ code: 'network' });
+		expect(fetcher.mock.calls.at(-1)?.[1]).toMatchObject({ method: 'POST', redirect: 'error' });
+		// redirect: 'error' を守らない fetch が転送の答えを返しても、受け取らない。
+		fetcher.mockImplementation(async () => {
+			const response = json(postDocument);
+			Object.defineProperty(response, 'redirected', { value: true });
+			Object.defineProperty(response, 'url', { value: sameOrigin });
+			return response;
+		});
+		await expect(api.fetchHost(domain, '/data', { method: 'POST', body: '{}' })).rejects.toMatchObject({ code: 'network' });
+		api.dispose();
+	});
+
+	test('参照の項目を getDocument で読むと、転送の先の投稿の文書が返る', async () => {
+		const item = `${rootURI}/concrnt.world/profiles/main/home-timeline/item`;
+		const fetcher = fixture();
+		const route = fetcher.getMockImplementation()!;
+		fetcher.mockImplementation(async (input, init) => {
+			const url = new URL(String(input));
+			if (url.pathname !== '/api/v2/resolve' || url.searchParams.get('uri') !== item) return route(input, init);
+			if (init?.redirect === 'error') throw new TypeError('Failed to fetch');
+			const response = json(postDocument);
+			Object.defineProperty(response, 'redirected', { value: true });
+			Object.defineProperty(response, 'url', { value: sameOrigin });
+			return response;
+		});
+		const api = createAnonymousConcrntApi(domain);
+		await expect(api.getDocument(item)).resolves.toMatchObject({ key: post, schema: 'https://schema.concrnt.world/m/markdown.json' });
 		api.dispose();
 	});
 });

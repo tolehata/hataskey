@@ -218,6 +218,17 @@ describe('CTL realtime', () => {
 		expect(target.textContent).not.toContain('件の新しい投稿');
 	});
 
+	test('two new timeline items that resolve to the same post show it once (W2)', async () => {
+		const { target } = await mountTimeline();
+		// 新着の行の href はタイムラインの項目の鍵。サーバーは転送で本当の投稿を返すので、別の項目が同じ投稿になることがある。
+		calls.client.getMessage.mockImplementation(async (uri: string) => uri.endsWith('/message') ? message : fresh('two'));
+		calls.streams[0].options.onNew(['cckv://con1author/concrnt.world/profiles/main/home-timeline/x', 'cckv://con1author/concrnt.world/profiles/main/home-timeline/y', 'cckv://con1author/concrnt.world/profiles/main/home-timeline/message']);
+		await flush();
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(3);
+		expect(bodies(target).filter(text => text.includes('新着 two'))).toHaveLength(1);
+		expect(bodies(target).filter(text => text.includes('テスト投稿'))).toHaveLength(1);
+	});
+
 	test('while reading further down, new posts wait behind the banner with their count', async () => {
 		const { target } = await mountTimeline();
 		target.scrollTop = 600;

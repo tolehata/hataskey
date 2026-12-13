@@ -302,6 +302,17 @@ async function settleLimited<T, R>(items: T[], limit: number, work: (item: T) =>
 	return results;
 }
 
+/**
+ * 読んだ文書の本当の uri。TL の項目（参照の record）の鍵を読むと、サーバーは本当の投稿への転送で答え、投稿の文書が返る。
+ * 頼んだ cckv と違う鍵の文書が返ったら、その鍵を投稿の uri にする（返信・リアクション・リルート・詳細が参照の項目に付かないように。裁定 38）。
+ * 鍵の無い文書・ccfs で頼んだときは、頼んだ uri のまま（ConcrntApi.getDocument は cckv を落とすので、鍵が無ければ見分けられない）。
+ */
+function actualMessageUri(requested: string, document: WireDocument): string {
+	if (!requested.startsWith('cckv://') || typeof document.key !== 'string' || document.key === requested) return requested;
+	resourceUri(document.key);
+	return document.key;
+}
+
 /** Pure conversion. Unsupported schemas stay unsupported; they are never rewritten as public posts. */
 export function normalizeConcrntMessage(uri: string, document: WireDocument): ConcrntMessage {
 	resourceUri(uri);
@@ -1121,12 +1132,13 @@ export class ConcrntService {
 		resourceUri(uri);
 		const document = await this.readDocument(uri);
 		this.check();
-		const message = normalizeConcrntMessage(uri, document);
+		const actual = actualMessageUri(uri, document);
+		const message = normalizeConcrntMessage(actual, document);
 		const [profile, counts, reactionCounts, own] = await Promise.all([
 			this.profile(message.author, message.authorProfile).catch(() => null),
-			this.publicRead(api => api.getAssociationCounts(uri)).catch(() => ({} as Record<string, number>)),
-			this.publicRead(api => api.getAssociationCounts(uri, CONCRNT_SCHEMAS.reaction)).catch(() => ({} as Record<string, number>)),
-			this.api.getAssociationsAll(uri, { author: this.ccid, schema: CONCRNT_SCHEMAS.reaction }).catch(() => [] as SignedDocument[]),
+			this.publicRead(api => api.getAssociationCounts(actual)).catch(() => ({} as Record<string, number>)),
+			this.publicRead(api => api.getAssociationCounts(actual, CONCRNT_SCHEMAS.reaction)).catch(() => ({} as Record<string, number>)),
+			this.api.getAssociationsAll(actual, { author: this.ccid, schema: CONCRNT_SCHEMAS.reaction }).catch(() => [] as SignedDocument[]),
 		]);
 		this.check();
 		if (profile) {
@@ -1137,7 +1149,7 @@ export class ConcrntService {
 		const ownByUrl = new Map<string, { shortcode: string; uris: string[] }>();
 		for (const sd of own) {
 			const doc = parseSigned(sd);
-			if (doc.author !== this.ccid || doc.schema !== CONCRNT_SCHEMAS.reaction || doc.associate !== uri) continue;
+			if (doc.author !== this.ccid || doc.schema !== CONCRNT_SCHEMAS.reaction || doc.associate !== actual) continue;
 			const value = valueOf(doc.value);
 			const imageUrl = publicHttps(value.imageUrl);
 			if (!imageUrl) continue;
@@ -1190,7 +1202,9 @@ export class ConcrntService {
 		if (rows.length >= limit && fresh.length === 0) throw new Error(serviceCopy.tooManySameTime);
 		const resolved = await settleLimited([...new Set(fresh.map(row => row.href!))], READ_CONCURRENCY, uri => this.getMessage(uri));
 		this.check();
-		const items = resolved.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
+		// 別の項目が同じ投稿を指すことがある（項目の鍵は投稿の本当の uri に読み替わる）。本当の uri で重ねを除き、先に出たほうを残す（裁定 38）。
+		const shown = new Set<string>();
+		const items = resolved.flatMap(result => result.status === 'fulfilled' && !shown.has(result.value.uri) && shown.add(result.value.uri) ? [result.value] : []);
 		const unavailable = countUnavailable(resolved);
 		const oldest = rows.length ? Math.min(...rows.map(row => new Date(row.timestamp).getTime())) : NaN;
 		const boundary = rows.filter(row => new Date(row.timestamp).getTime() === oldest).flatMap(row => row.href ? [row.href] : []);

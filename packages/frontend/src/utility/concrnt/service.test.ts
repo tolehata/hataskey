@@ -2468,3 +2468,95 @@ describe('本物の ConcrntApi.commit の検査を通したリストの削除', 
 		expect(pinsSent(sent).map(document => document.value)).toEqual([[]]);
 	});
 });
+
+/**
+ * 本物のサーバーは、TL の行の href（タイムラインの項目の鍵。schema は reference.json）の resolve に、
+ * 同じオリジンの resolve（uri が本当の投稿）への転送で答える。転送を拒んでいたので、ホームの多くの投稿が「取得できませんでした」になっていた（W2）。
+ * 本物の ConcrntApi と ConcrntService を、globalThis.fetch（ブラウザの転送のふるまいも含む）だけを作り物にして動かす。
+ */
+describe('TL の参照の項目を同じサーバーの転送で読む（W2・裁定 37・38）', () => {
+	const ccid = realCcid;
+	const domain = realDomain;
+	const json = realJson;
+	const timeline = concrntTimelineUri(ccid, 'main', 'home');
+	const item = (id: string) => `cckv://${ccid}/concrnt.world/profiles/main/home-timeline/${id}`;
+	const post = (id: string) => `${concrntProfileUri(ccid, 'main')}/posts/${id}`;
+	const resolveUrl = (uri: string, origin = `https://${domain}`) => `${origin}/api/v2/resolve?uri=${encodeURIComponent(uri)}`;
+
+	afterEach(() => { vi.unstubAllGlobals(); });
+
+	/** 項目の鍵 → 転送の先（最後の URL）と、その答えの投稿の鍵。 */
+	function setupRedirects(rows: { item: string; final: string; post: string }[]) {
+		const posted = (key: string): SignedDocument => {
+			const text = JSON.stringify({ ...record(key, schemas.markdown, { body: `本文 ${key.split('/').at(-1)}` }, ccid), distributes: [timeline] });
+			return { cckv: key, ccfs: `ccfs://${ccid}/concrnt/${encodeURIComponent(key)}`, document: text, proof: { type: 'concrnt-ecrecover-subkey', signature: 'f'.repeat(130), key: `cckv://${ccid}/keys/cck1fixture` } };
+		};
+		const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+			const url = new URL(String(input));
+			if (url.hostname !== domain) throw new TypeError('Failed to fetch');
+			if (url.pathname === '/.well-known/concrnt') return json(realDescriptor);
+			if (url.pathname === '/api/v2/timeline/recent') return json(rows.map((row, index) => ({ href: row.item, timestamp: new Date(date.getTime() - index * 1000).toISOString() })));
+			if (url.pathname === '/api/v2/association-counts') return json({});
+			if (url.pathname === '/api/v2/associations') return json({ items: [], next: null, prev: null });
+			if (url.pathname === '/api/v2/resolve') {
+				const uri = url.searchParams.get('uri');
+				if (uri === `cckv://${ccid}`) return json(realEntity);
+				const row = rows.find(candidate => candidate.item === uri);
+				if (row) {
+					// ブラウザは redirect: 'error' なら転送の前で TypeError（Failed to fetch）、'follow' なら最後の答えに redirected と url を付ける。
+					if (init?.redirect !== 'follow') throw new TypeError('Failed to fetch');
+					const response = json(posted(row.post));
+					Object.defineProperty(response, 'redirected', { value: true });
+					Object.defineProperty(response, 'url', { value: row.final });
+					return response;
+				}
+				if (rows.some(candidate => candidate.post === uri)) return json(posted(uri!));
+			}
+			return json({ error: 'not found' }, 404);
+		});
+		vi.stubGlobal('fetch', fetcher);
+		const api = realApi();
+		const service = new ConcrntService(api, ccid, domain);
+		return { api, service, fetcher };
+	}
+
+	const counted = (fetcher: ReturnType<typeof vi.fn>, path: string) => fetcher.mock.calls
+		.map(([input]) => new URL(String(input))).filter(url => url.pathname === path).map(url => url.searchParams.get('uri'));
+
+	test('参照の項目は同じオリジンの転送で投稿が返り、TL に出る。投稿の uri は投稿の鍵で、数やリアクションもその鍵で読む', async () => {
+		const { service, fetcher } = setupRedirects([{ item: item('a'), final: resolveUrl(post('a')), post: post('a') }]);
+		const page = await service.getTimeline('main');
+		expect(page.unavailable).toBe(0);
+		expect(page.items.map(message => message.uri)).toEqual([post('a')]);
+		expect(page.items[0]).toMatchObject({ key: post('a'), body: '本文 a', kind: 'markdown' });
+		expect(counted(fetcher, '/api/v2/association-counts')).toEqual([post('a'), post('a')]);
+		expect(counted(fetcher, '/api/v2/associations').every(uri => uri === post('a'))).toBe(true);
+	});
+
+	test('別のオリジンへの転送は拒み、読めない投稿に数える', async () => {
+		const { service } = setupRedirects([
+			{ item: item('a'), final: resolveUrl(post('a')), post: post('a') },
+			{ item: item('b'), final: resolveUrl(post('b'), 'https://other.example'), post: post('b') },
+		]);
+		const page = await service.getTimeline('main');
+		expect(page.items.map(message => message.uri)).toEqual([post('a')]);
+		expect(page.unavailable).toBe(1);
+	});
+
+	test('2 つの項目が同じ投稿を指すときは、TL に 1 つだけ出す', async () => {
+		const { service } = setupRedirects([
+			{ item: item('a'), final: resolveUrl(post('a')), post: post('a') },
+			{ item: item('a2'), final: resolveUrl(post('a')), post: post('a') },
+			{ item: item('b'), final: resolveUrl(post('b')), post: post('b') },
+		]);
+		const page = await service.getTimeline('main');
+		expect(page.unavailable).toBe(0);
+		expect(page.items.map(message => message.uri)).toEqual([post('a'), post('b')]);
+	});
+
+	test('投稿の uri を直に読んだときは、今どおりその uri のまま', async () => {
+		const { service } = setupRedirects([{ item: item('a'), final: resolveUrl(post('a')), post: post('a') }]);
+		expect((await service.getMessage(post('a'))).uri).toBe(post('a'));
+		expect((await service.getMessage(item('a'))).uri).toBe(post('a'));
+	});
+});
