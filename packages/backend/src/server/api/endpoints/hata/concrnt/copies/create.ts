@@ -13,10 +13,12 @@ import { hataConcrntCopyErrors, hataConcrntCopySchema, packHataConcrntCopy, toHa
 export const meta = {
 	tags: ['hata'],
 	requireCredential: true,
+	// 外のアプリのトークンからは呼べない（端末はこの行を見て、つないだコンカレのアカウントで署名して削除する）
+	secure: true,
 	kind: 'write:account',
 	limit: { duration: 60000, max: 60 },
 	res: hataConcrntCopySchema,
-	errors: { noSuchNote: hataConcrntCopyErrors.noSuchNote, notCrosspostable: hataConcrntCopyErrors.notCrosspostable, conflict: hataConcrntCopyErrors.conflict },
+	errors: { noSuchNote: hataConcrntCopyErrors.noSuchNote, notCrosspostable: hataConcrntCopyErrors.notCrosspostable, conflict: hataConcrntCopyErrors.conflict, invalidMessageUri: hataConcrntCopyErrors.invalidMessageUri },
 } as const;
 
 export const paramDef = {
@@ -26,7 +28,8 @@ export const paramDef = {
 		ccid: { type: 'string', pattern: '^con1[0-9a-z]{38}$' },
 		domain: { type: 'string', minLength: 1, maxLength: 256 },
 		profile: { type: 'string', minLength: 1, maxLength: 128 },
-		messageUri: { type: 'string', pattern: '^cc(kv)?://', maxLength: 1024 },
+		// 端末の publish が作る投稿の鍵の形だけ（ccid・プロフィールが ccid・profile と同じかはサービスで確かめる）
+		messageUri: { type: 'string', pattern: '^cckv://con1[0-9a-z]{38}/concrnt\\.world/profiles/[^/?#\\\\\\s]+/posts/[0-9a-z]+$', maxLength: 512 },
 		mediaUris: { type: 'array', maxItems: 16, items: { type: 'string', maxLength: 1024 } },
 	},
 	required: ['noteId', 'ccid', 'domain', 'profile', 'messageUri', 'mediaUris'],

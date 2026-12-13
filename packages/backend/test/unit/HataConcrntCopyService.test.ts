@@ -9,6 +9,8 @@ import type { MiHataConcrntCopy } from '@/models/HataConcrntCopy.js';
 import type { MiNote } from '@/models/Note.js';
 
 const CCID = 'con1' + 'a'.repeat(38);
+const KEY1 = `cckv://${CCID}/concrnt.world/profiles/cc-profile/posts/0123456789abcdefghjkmnpqrs`;
+const KEY2 = `cckv://${CCID}/concrnt.world/profiles/cc-profile/posts/0123456789abcdefghjkmnpqrt`;
 
 function note(id: string, patch: Partial<MiNote> = {}): MiNote {
 	return { id, userId: 'alice', visibility: 'public', localOnly: false, cw: null, channelId: null, ...patch } as MiNote;
@@ -46,7 +48,7 @@ function fixture() {
 	return { service, rows, copies };
 }
 
-const input = (noteId: string, messageUri = 'cckv://con1/cc/message/1') => ({ noteId, ccid: CCID, domain: 'example.test', profile: 'cc-profile', messageUri, mediaUris: [] as string[] });
+const input = (noteId: string, messageUri = KEY1) => ({ noteId, ccid: CCID, domain: 'example.test', profile: 'cc-profile', messageUri, mediaUris: [] as string[] });
 const reasonOf = async (promise: Promise<unknown>) => { try { await promise; } catch (e) { return e instanceof HataConcrntCopyError ? e.reason : 'other'; } return null; };
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-14T00:00:00Z')); });
@@ -72,7 +74,23 @@ test('create は同じ messageUri なら今の行を返し、違えば conflict'
 	const second = await f.service.create('alice', input('n1'));
 	expect(second.id).toBe(first.id);
 	expect(f.rows.size).toBe(1);
-	expect(await reasonOf(f.service.create('alice', input('n1', 'cckv://con1/cc/message/2')))).toBe('conflict');
+	expect(await reasonOf(f.service.create('alice', input('n1', KEY2)))).toBe('conflict');
+});
+
+test('create は、その ccid とプロフィールの投稿の鍵だけを受け付ける（偽の行で、つないだ端末にほかの記録を消させない）', async () => {
+	const f = fixture();
+	const other = 'con1' + 'b'.repeat(38);
+	for (const messageUri of [
+		`cckv://${CCID}/concrnt.world/profiles/cc-profile`,
+		`cckv://${CCID}/concrnt.world/profiles/cc-profile/lists/x`,
+		`cckv://${CCID}/concrnt.world/profiles/main/posts/0123456789abcdefghjkmnpqrs`,
+		`cckv://${other}/concrnt.world/profiles/cc-profile/posts/0123456789abcdefghjkmnpqrs`,
+		`cckv://${CCID}/concrnt.world/emojipacks/x`,
+		`${KEY1}/x`,
+		'cckv://con1/cc/message/1',
+	]) expect(await reasonOf(f.service.create('alice', input('n1', messageUri))), messageUri).toBe('invalidMessageUri');
+	expect(f.rows.size).toBe(0);
+	await expect(f.service.create('alice', input('n1'))).resolves.toMatchObject({ messageUri: KEY1 });
 });
 
 test('show は自分の行だけ返す', async () => {

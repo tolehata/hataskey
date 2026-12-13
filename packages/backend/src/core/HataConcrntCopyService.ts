@@ -14,9 +14,21 @@ import type { MiUser } from '@/models/User.js';
 import type { MiHataConcrntCopy } from '@/models/HataConcrntCopy.js';
 
 export class HataConcrntCopyError extends Error {
-	constructor(public reason: 'noSuchNote' | 'notCrosspostable' | 'conflict' | 'noSuchCopy') {
+	constructor(public reason: 'noSuchNote' | 'notCrosspostable' | 'conflict' | 'noSuchCopy' | 'invalidMessageUri') {
 		super(reason);
 	}
+}
+
+/**
+ * 同時投稿で端末の publish が作る投稿の鍵の形（cckv://<ccid>/concrnt.world/profiles/<プロフィール>/posts/<CDID>）。
+ * 端末はこの行を見て、その利用者の鍵でコンカレの記録を消すので、投稿の鍵より広いもの（プロフィール・リスト・ほかの人の記録）は受け付けない。
+ */
+const CONCRNT_POST_KEY = /^cckv:\/\/(con1[0-9a-z]{38})\/concrnt\.world\/profiles\/([^/?#\\\s]{1,128})\/posts\/[0-9a-z]{1,64}$/;
+
+/** messageUri が、その ccid とプロフィールの投稿の鍵か */
+export function isHataConcrntPostKey(messageUri: string, ccid: string, profile: string): boolean {
+	const match = CONCRNT_POST_KEY.exec(messageUri);
+	return match != null && match[1] === ccid && match[2] === profile;
 }
 
 export type HataConcrntCopyInput = {
@@ -50,6 +62,7 @@ export class HataConcrntCopyService {
 		if (note.visibility !== 'public' || note.localOnly || note.cw !== null || note.channelId !== null) {
 			throw new HataConcrntCopyError('notCrosspostable');
 		}
+		if (!isHataConcrntPostKey(input.messageUri, input.ccid, input.profile)) throw new HataConcrntCopyError('invalidMessageUri');
 
 		const existing = await this.show(me, input.noteId);
 		if (existing) return this.sameOrConflict(existing, input);

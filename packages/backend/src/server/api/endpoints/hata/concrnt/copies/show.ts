@@ -13,6 +13,8 @@ import { hataConcrntCopyNullableSchema, packHataConcrntCopy } from './_schema.js
 export const meta = {
 	tags: ['hata'],
 	requireCredential: true,
+	// 外のアプリのトークンからは呼べない（端末はこの行を見て、つないだコンカレのアカウントで署名して削除する）
+	secure: true,
 	kind: 'read:account',
 	limit: { duration: 60000, max: 120 },
 	res: hataConcrntCopyNullableSchema,

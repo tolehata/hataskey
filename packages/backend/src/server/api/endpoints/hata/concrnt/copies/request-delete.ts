@@ -13,6 +13,8 @@ import { hataConcrntCopyErrors, hataConcrntCopySchema, packHataConcrntCopy, toHa
 export const meta = {
 	tags: ['hata'],
 	requireCredential: true,
+	// 外のアプリのトークンからは呼べない（端末はこの行を見て、つないだコンカレのアカウントで署名して削除する）
+	secure: true,
 	kind: 'write:account',
 	limit: { duration: 60000, max: 60 },
 	res: hataConcrntCopySchema,

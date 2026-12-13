@@ -35,6 +35,7 @@ export const hataConcrntCopyErrors = {
 	notCrosspostable: { message: 'This note cannot be crossposted.', code: 'NOT_CROSSPOSTABLE', id: '0b8d3f6a-5c24-4e97-8a13-9e7b2d4c6f58' },
 	conflict: { message: 'A different copy is already recorded for this note.', code: 'CONFLICT', id: 'e4a92c17-81d6-4b35-a0f8-3c5d7e1b9a62' },
 	noSuchCopy: { message: 'No such copy.', code: 'NO_SUCH_COPY', id: '5f3b7d90-2a48-4c61-b7e5-8d1a0c9f3e74' },
+	invalidMessageUri: { message: 'messageUri must be a post key of the given ccid and profile.', code: 'INVALID_MESSAGE_URI', id: 'a3c61f08-7d52-4b9e-8e14-6b2f0d9c5a17' },
 } as const;
 
 export function packHataConcrntCopy(row: MiHataConcrntCopy) {
