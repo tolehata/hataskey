@@ -213,6 +213,32 @@ export interface ConcrntTimelineInfo {
 	iconUrl?: string;
 	/** A read policy limits who sees posts here (鍵). */
 	restricted: boolean;
+	/** TL の文書の schema（コミュニティ・AP などの見分けに使う）。読めなかったときは無い。 */
+	schema?: string;
+}
+
+/** 投稿の詳細のリアクションのタブの 1 行（だれが、どの絵文字で）。 */
+export interface ConcrntReactionEntry extends ConcrntReactionUser {
+	/** リアクションの関連の URI（並びの鍵）。 */
+	uri: string;
+	imageUrl: string;
+	shortcode: string;
+	createdAt: string;
+}
+
+/**
+ * 元の文書と署名を確かめた結果（設計書 6.5）。json は字として出す（整えた JSON）。
+ * status：valid は署名が正しく鍵も本人のもの、invalid は正しくない、unverifiable はサブキーの文書を読めず確かめきれない。
+ */
+export interface ConcrntSignedDocument {
+	json: string;
+	valid: boolean;
+	status: 'valid' | 'invalid' | 'unverifiable';
+	signer: 'master' | 'subkey' | 'unknown';
+	author: string;
+	schema: string;
+	/** サブキーの ID（cck…）。主鍵のときは無い。 */
+	keyId?: string;
 }
 
 /** CTL の 2 段目の右のカプセルから開く板。 */

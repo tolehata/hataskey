@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
-import { CDID } from '@concrnt/client';
+import { CDID, ComputeCKID, GenerateIdentity, Sign } from '@concrnt/client';
 import { ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
@@ -1255,6 +1255,141 @@ describe('プロフィールのページの読み取り', () => {
 			const page = await service.getUserTimeline(other, 'main', 'posts');
 			expect(page.items.map(item => item.uri)).toEqual([one.key]);
 			expect(page.unavailable).toBe(1);
+		});
+	});
+});
+
+describe('投稿の詳細の読み取り（設計書 6.5）', () => {
+	function association(schema: string, target: string, author = other, associate = original, extra: Record<string, unknown> = {}): SignedDocument {
+		return signed({ kind: 'association', schema, author, associate, value: { targetURI: target, ...extra }, createdAt: date } as Document<unknown>, `ccfs://${author}/${encodeURIComponent(target)}`);
+	}
+
+	test('返信の関連は targetURI の投稿を読み、関係の無い関連は飛ばす。続きの cursor を渡す', async () => {
+		const { api, docs, service } = setup();
+		const replyOne = `${concrntProfileUri(other, 'main')}/posts/r1`;
+		const replyTwo = `${concrntProfileUri(other, 'main')}/posts/r2`;
+		docs.set(replyOne, record(replyOne, schemas.reply, { body: '返信1', targetURI: original }, other));
+		api.getAssociations.mockResolvedValue({ items: [
+			association(schemas.replyAssociation, replyOne),
+			association(schemas.replyAssociation, replyTwo),
+			association(schemas.rerouteAssociation, replyOne),
+			association(schemas.replyAssociation, replyOne, other, `${original}-other`),
+		], next: 'c2', prev: null });
+		const page = await service.getAssociations(original, 'reply', 'c1');
+		expect(api.getAssociations).toHaveBeenCalledWith(original, { schema: schemas.replyAssociation, limit: 20, until: 'c1' }, 'source.example');
+		expect(page.items.map(item => item.uri)).toEqual([replyOne]);
+		expect(page.unavailable).toBe(1);
+		expect(page.next).toBe('c2');
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('リルートの関連はリルートの schema で読む', async () => {
+		const { api, service } = setup();
+		await service.getAssociations(original, 'reroute');
+		expect(api.getAssociations).toHaveBeenCalledWith(original, { schema: schemas.rerouteAssociation, limit: 20 }, 'source.example');
+	});
+
+	test('リアクションは、だれがどの絵文字で反応したかを返し、https でない絵は捨てる', async () => {
+		const { api, service } = setup();
+		const reaction = (imageUrl: string, author = other) => signed({ kind: 'association', schema: schemas.reaction, author, associate: original, value: { imageUrl, shortcode: 'star', profileOverride: { username: '上書き' } }, createdAt: date } as Document<unknown>, `ccfs://${author}/${imageUrl.length}`);
+		api.getAssociations.mockResolvedValue({ items: [reaction('https://emoji.example/star.png'), reaction('http://emoji.example/x.png'), reaction('https://emoji.example/self.png', self)], next: null, prev: null });
+		const page = await service.getAssociations(original, 'reaction');
+		expect(api.getAssociations).toHaveBeenCalledWith(original, { schema: schemas.reaction, limit: 20 }, 'source.example');
+		expect(page.items).toEqual([
+			{ uri: `ccfs://${other}/30`, ccid: other, profile: 'main', name: '上書き', avatarUrl: undefined, imageUrl: 'https://emoji.example/star.png', shortcode: 'star', createdAt: date.toISOString() },
+			{ uri: `ccfs://${self}/30`, ccid: self, profile: 'main', name: '上書き', avatarUrl: undefined, imageUrl: 'https://emoji.example/self.png', shortcode: 'star', createdAt: date.toISOString() },
+		]);
+		expect(page.next).toBeNull();
+	});
+
+	test('形の正しくない URI は読みに行かない', async () => {
+		const { api, service } = setup();
+		await expect(service.getAssociations('https://evil.example/x', 'reply')).rejects.toThrow();
+		await expect(service.getSignedDocument('https://evil.example/x')).rejects.toThrow();
+		expect(api.getAssociations).not.toHaveBeenCalled();
+		expect(api.getResource).not.toHaveBeenCalled();
+	});
+
+	describe('署名の確かめ（@concrnt/client の ValidateSignature）', () => {
+		const master = GenerateIdentity();
+		const sub = GenerateIdentity();
+		const ckid = ComputeCKID(sub.publicKey);
+		const uri = `cckv://${master.CCID}/concrnt.world/profiles/main/posts/signed`;
+		const keyUri = `cckv://${master.CCID}/keys/${ckid}`;
+		const body = JSON.stringify({ kind: 'record', key: uri, schema: schemas.markdown, value: { body: '<b>本文</b>' }, author: master.CCID, createdAt: date });
+		const keyBody = JSON.stringify({ kind: 'record', key: keyUri, schema: 'https://schema.concrnt.net/subkey.json', value: { ckid }, author: master.CCID, createdAt: date });
+
+		function withResources(resources: Record<string, SignedDocument | Error>) {
+			const context = setup();
+			context.api.getResource.mockImplementation(async (target: string) => {
+				const found = resources[target];
+				if (!found || found instanceof Error) throw found ?? new Error('missing');
+				return found;
+			});
+			return context;
+		}
+
+		test('主鍵で署名した文書は正しく、元の JSON を整えて返す', async () => {
+			const sd: SignedDocument = { cckv: uri, ccfs: `ccfs://${master.CCID}/x`, document: body, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, body) } };
+			const { api, service } = withResources({ [uri]: sd });
+			const result = await service.getSignedDocument(uri);
+			expect(result).toMatchObject({ valid: true, status: 'valid', signer: 'master', author: master.CCID, schema: schemas.markdown });
+			expect(result.keyId).toBeUndefined();
+			expect(JSON.parse(result.json)).toEqual({ cckv: uri, ccfs: sd.ccfs, document: JSON.parse(body), proof: sd.proof });
+			expect(result.json).toContain('\n  "document": {');
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('中身を書き換えた文書・ほかの鍵の署名・形の違う署名は正しくない', async () => {
+			const tampered = body.replace('本文', '別文');
+			for (const sd of [
+				{ cckv: uri, ccfs: '', document: tampered, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, body) } },
+				{ cckv: uri, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(sub.privateKey, body) } },
+				{ cckv: uri, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-direct', signature: 'zz' } },
+			]) {
+				const { service } = withResources({ [uri]: sd });
+				await expect(service.getSignedDocument(uri)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'master' });
+			}
+		});
+
+		test('サブキーの署名は、鍵の文書が主鍵で署名され同じ ckid を持つときだけ正しい', async () => {
+			const sd: SignedDocument = { cckv: uri, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-subkey', signature: Sign(sub.privateKey, body), key: keyUri } };
+			const keyDocument: SignedDocument = { cckv: keyUri, ccfs: '', document: keyBody, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, keyBody) } };
+			const { api, service } = withResources({ [uri]: sd, [keyUri]: keyDocument });
+			await expect(service.getSignedDocument(uri)).resolves.toMatchObject({ valid: true, status: 'valid', signer: 'subkey', keyId: ckid });
+			expect(api.getResource).toHaveBeenCalledWith(keyUri, expect.anything(), expect.objectContaining({ cache: 'no-cache' }));
+		});
+
+		test('鍵の文書が本人の主鍵で署名されていない・ckid が違うなら正しくない', async () => {
+			const sd: SignedDocument = { cckv: uri, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-subkey', signature: Sign(sub.privateKey, body), key: keyUri } };
+			const otherKeyBody = keyBody.replace(ckid, 'cck1other');
+			for (const keyDocument of [
+				{ cckv: keyUri, ccfs: '', document: keyBody, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(sub.privateKey, keyBody) } },
+				{ cckv: keyUri, ccfs: '', document: otherKeyBody, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, otherKeyBody) } },
+			]) {
+				const { service } = withResources({ [uri]: sd, [keyUri]: keyDocument });
+				await expect(service.getSignedDocument(uri)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'subkey' });
+			}
+		});
+
+		test('鍵の文書が読めないときは確かめられない。ほかの人の鍵を指すサブキーは正しくない', async () => {
+			const sd: SignedDocument = { cckv: uri, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-subkey', signature: Sign(sub.privateKey, body), key: keyUri } };
+			const { service } = withResources({ [uri]: sd, [keyUri]: new Error('offline') });
+			await expect(service.getSignedDocument(uri)).resolves.toMatchObject({ valid: false, status: 'unverifiable', signer: 'subkey', keyId: ckid });
+			const foreign: SignedDocument = { ...sd, proof: { ...sd.proof, key: `cckv://${sub.CCID}/keys/${ckid}` } };
+			const second = withResources({ [uri]: foreign });
+			await expect(second.service.getSignedDocument(uri)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'subkey' });
+		});
+
+		test('知らない形の署名は unknown で、正しいとはみなさない', async () => {
+			const { service } = withResources({ [uri]: { cckv: uri, ccfs: '', document: body, proof: { type: 'none', signature: '' } } });
+			await expect(service.getSignedDocument(uri)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'unknown' });
+		});
+
+		test('URI の持ち主と書き手が違う文書は、署名が正しくても正しくない', async () => {
+			const foreignUri = `cckv://${sub.CCID}/concrnt.world/profiles/main/posts/signed`;
+			const { service } = withResources({ [foreignUri]: { cckv: foreignUri, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, body) } } });
+			await expect(service.getSignedDocument(foreignUri)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'master' });
 		});
 	});
 });

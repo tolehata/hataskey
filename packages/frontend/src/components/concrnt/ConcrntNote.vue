@@ -157,7 +157,7 @@ import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { prefer } from '@/preferences.js';
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
-import { openConcrntHistory, openConcrntMessage, openConcrntPostForm, openConcrntUser } from '@/utility/concrnt/composer.js';
+import { openConcrntDocument, openConcrntHistory, openConcrntMessage, openConcrntPostForm, openConcrntUser } from '@/utility/concrnt/composer.js';
 import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 const noteCopy = i18n.ts._hata._concrnt._note;
@@ -273,8 +273,9 @@ function openProfilePage(ccid: string, profileId: string): void {
 	void openConcrntUser(ccid, profileId, pageRouter);
 }
 
+// 日時・返信先・引用元は投稿の詳細のページへ進む（設計書 6.5）。ページの中ではその枠のルーターで進む。
 function openDetail(uri: string | undefined): void {
-	if (uri) void openConcrntMessage(uri);
+	if (uri) void openConcrntMessage(uri, pageRouter);
 }
 
 function reply(): void { void openConcrntPostForm({ target: props.message, mode: 'reply' }); }
@@ -341,7 +342,8 @@ async function toggleReaction(reaction: ConcrntReaction): Promise<void> {
 
 function showMenu(ev: MouseEvent): void {
 	os.popupMenu([
-		{ text: noteCopy.details, icon: 'ti ti-info-circle', action: () => openDetail(props.message.uri) },
+		// 「詳細」は元の文書と署名の窓（設計書 6.5）。
+		{ text: noteCopy.details, icon: 'ti ti-file-text', action: () => { void openConcrntDocument(props.message.uri, props.message.webUrl); } },
 		{ text: noteCopy.copyLink, icon: 'ti ti-link', action: () => { copyToClipboard(props.message.webUrl); os.toast(noteCopy.linkCopied); } },
 		{ type: 'divider' },
 		{ text: noteCopy.openInConcrnt, icon: 'ti ti-external-link', action: () => { window.open(props.message.webUrl, '_blank', 'noopener,noreferrer'); } },

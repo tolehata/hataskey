@@ -173,9 +173,39 @@ export function openConcrntHistory(onClosed?: () => void): Promise<void> {
 	return openDialog(() => import('@/components/concrnt/ConcrntHistoryDialog.vue'), {}, onClosed);
 }
 
-/** One post with its context, in a popup instead of a new tab. */
-export function openConcrntMessage(uri: string): Promise<void> {
-	return openDialog(() => import('@/components/concrnt/ConcrntNoteDialog.vue'), { uri });
+/**
+ * 投稿の詳細のページの道すじに載せてよい URI か確かめ、そのまま返す（設計書 6.5）。道すじの :uri は人が書き換えられるので、
+ * cckv:// か ccfs:// で、持ち主（ホスト）が CCID の形、ユーザー・ポート・クエリ・# が無く、パスに空白・バックスラッシュ・「..」の段が無いものだけ。
+ * それ以外は undefined（ページは読みに行かず、見つからないと出す）。
+ */
+export function concrntMessageUriOf(value: unknown): string | undefined {
+	if (typeof value !== 'string' || value.length > 1000) return undefined;
+	const match = /^(cckv|ccfs):\/\/([a-zA-Z0-9]{1,100})(\/[^\s\\?#]*)?$/.exec(value);
+	if (!match) return undefined;
+	const path = match[3] ?? '';
+	if (path.split('/').some(segment => segment === '.' || segment === '..')) return undefined;
+	return value;
+}
+
+/** 投稿の詳細のページの道すじ。URI は 1 つの段にまとめて符号化する。 */
+export function concrntMessagePath(uri: string): string {
+	return `/concrnt/messages/${encodeURIComponent(uri)}`;
+}
+
+/**
+ * 投稿の詳細のページへ進む（設計書 6.5。前のポップアップ ConcrntNoteDialog の置き換え）。
+ * ページの中から呼ぶときはその枠のルーターを渡す。渡さなければメインのルーター（押したときだけ読む）。
+ */
+export async function openConcrntMessage(uri: string, router?: { pushByPath: (path: string) => void } | null): Promise<void> {
+	const path = concrntMessagePath(uri);
+	if (router) { router.pushByPath(path); return; }
+	const { mainRouter } = await import('@/router.js');
+	mainRouter.pushByPath(path);
+}
+
+/** 元の文書と署名の窓（「…」→「詳細」）。 */
+export function openConcrntDocument(uri: string, webUrl: string): Promise<void> {
+	return openDialog(() => import('@/components/concrnt/ConcrntDocumentDialog.vue'), { uri, webUrl });
 }
 
 /** プロフィールのページの道すじ（設計書 6.4）。main は省く。 */

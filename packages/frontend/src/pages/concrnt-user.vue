@@ -386,7 +386,7 @@ function openMain(): void {
 }
 
 function openPost(uri: string): void {
-	void openConcrntMessage(uri);
+	void openConcrntMessage(uri, router);
 }
 
 watch(tab, value => {

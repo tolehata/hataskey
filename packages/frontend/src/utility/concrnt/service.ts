@@ -3,14 +3,14 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { CDID } from '@concrnt/client';
+import { CDID, ValidateSignature } from '@concrnt/client';
 import { normalizeConcrntServerInfo } from './server-info.js';
 import type { ConcrntServerInfo } from './server-info.js';
 import type { Api, Document, SignedDocument } from '@concrnt/client';
 import type {
 	ConcrntEmoji, ConcrntEmojiPackage, ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntNotification,
 	ConcrntOperation, ConcrntPage, ConcrntPinnedList, ConcrntPostInput, ConcrntProfile, ConcrntProfileDetail, ConcrntPublishResult,
-	ConcrntReactionUsers, ConcrntTimelineInfo, ConcrntUploadOptions, ConcrntUserProfile, ConcrntVisibility, ConcrntWriteStep,
+	ConcrntReactionEntry, ConcrntReactionUsers, ConcrntSignedDocument, ConcrntTimelineInfo, ConcrntUploadOptions, ConcrntUserProfile, ConcrntVisibility, ConcrntWriteStep,
 } from './types.js';
 import { i18n } from '@/i18n.js';
 const serviceCopy = i18n.ts._hata._concrnt._service;
@@ -232,6 +232,17 @@ const FOLLOWERS_PAGE_LIMIT = 20;
 /** 「フォローされています」を読む全体の上限と、覚えておく長さ。 */
 const FOLLOWS_YOU_TIMEOUT_MS = 15_000;
 const FOLLOWS_YOU_CACHE_MS = 5 * 60_000;
+
+/** 投稿の詳細のタブ（返信・リルート・リアクション）を 1 度に読む件数。 */
+const ASSOCIATION_PAGE_LIMIT = 20;
+/** サブキーの文書の schema（protocol.ts の SUBKEY_SCHEMA と同じ）。 */
+const SUBKEY_SCHEMA = 'https://schema.concrnt.net/subkey.json';
+
+/** 署名の形（r・s・v の 130 桁の 16 進）。ValidateSignature に渡す前に確かめる（形の違う字で例外にしない）。 */
+function signatureOk(document: string, signature: unknown, keyId: string): boolean {
+	if (typeof signature !== 'string' || !/^[0-9a-f]{130}$/i.test(signature)) return false;
+	try { return ValidateSignature(document, signature, keyId); } catch { return false; }
+}
 
 /** The realtime fallback reads the same head size as the first CTL page. */
 const RECENT_TIMELINE_LIMIT = 40;
@@ -611,6 +622,129 @@ export class ConcrntService {
 		} catch { return undefined; }
 	}
 
+	/**
+	 * 投稿の関連の一覧（設計書 6.5 のタブ）。@concrnt/client の Api.getAssociations（net.concrnt.core.associations）を新しい順に読む。
+	 * 返信・リルートは関連の targetURI が指す投稿を読んで返す。リアクションは、だれがどの絵文字で反応したかを返す。
+	 * uri は関連の associate（投稿の cckv の鍵）。何も書かない。
+	 */
+	async getAssociations(uri: string, kind: 'reply' | 'reroute', cursor?: string): Promise<ConcrntPage<ConcrntMessage>>;
+	async getAssociations(uri: string, kind: 'reaction', cursor?: string): Promise<ConcrntPage<ConcrntReactionEntry>>;
+	async getAssociations(uri: string, kind: 'reply' | 'reroute' | 'reaction', cursor?: string): Promise<ConcrntPage<ConcrntMessage> | ConcrntPage<ConcrntReactionEntry>> {
+		this.check();
+		resourceUri(uri);
+		const schema = kind === 'reply' ? CONCRNT_SCHEMAS.replyAssociation : kind === 'reroute' ? CONCRNT_SCHEMAS.rerouteAssociation : CONCRNT_SCHEMAS.reaction;
+		const hint = await this.domainOf(uri);
+		const page = await this.publicRead(api => api.getAssociations(uri, { schema, limit: ASSOCIATION_PAGE_LIMIT, ...(cursor ? { until: cursor } : {}) }, hint));
+		this.check();
+		const next = page.next && page.next !== cursor ? page.next : null;
+		const documents = (Array.isArray(page.items) ? page.items : []).flatMap(sd => {
+			let document: WireDocument;
+			try { document = parseSigned(sd); } catch { return []; }
+			return document.schema === schema && document.associate === uri ? [{ sd, document }] : [];
+		});
+		if (kind === 'reaction') {
+			const items = await Promise.all(documents.flatMap(({ sd, document }) => {
+				const value = valueOf(document.value);
+				const imageUrl = publicHttps(value.imageUrl);
+				if (!imageUrl) return [];
+				let createdAt: string;
+				try { createdAt = iso(document.createdAt); } catch { return []; }
+				const profile = profileOf(document.author, document);
+				const override = valueOf(value.profileOverride);
+				return [(async (): Promise<ConcrntReactionEntry> => {
+					const found = await this.profile(document.author, profile, hint).catch(() => null);
+					return {
+						uri: sd.ccfs || sd.cckv, ccid: document.author, profile, imageUrl, shortcode: stringOf(value.shortcode) ?? '',
+						name: stringOf(override.username) || (found?.name ?? ''), avatarUrl: publicHttps(override.avatar) ?? found?.avatarUrl,
+						createdAt,
+					};
+				})()];
+			}));
+			this.check();
+			return { items, next, unavailable: 0 };
+		}
+		const targets = [...new Set(documents.flatMap(({ document }) => {
+			const target = stringOf(valueOf(document.value).targetURI);
+			return target ? [target] : [];
+		}))];
+		const resolved = await settleLimited(targets, READ_CONCURRENCY, target => this.getMessage(target));
+		this.check();
+		return {
+			items: resolved.flatMap(result => result.status === 'fulfilled' ? [result.value] : []),
+			unavailable: resolved.filter(result => result.status === 'rejected').length,
+			next,
+		};
+	}
+
+	/** 署名つきの文書をそのまま読む（getDocument は署名を落とすので、getResource を使う）。読めないときは同じく名無しで読み直す。 */
+	private async readSigned(uri: string, hint?: string): Promise<SignedDocument> {
+		const read = async (api: Api, auth?: 'no-auth'): Promise<SignedDocument> => {
+			const sd = await readWithRetry(() => api.getResource<SignedDocument>(uri, hint, { cache: 'no-cache', ...(auth ? { auth } : {}) }));
+			if (!sd || typeof sd.document !== 'string' || !sd.proof) throw new Error(serviceCopy.invalidDocument);
+			return sd;
+		};
+		try {
+			return await read(this.api);
+		} catch (error) {
+			const anonymous = this.options.anonymousApi;
+			if (!anonymous || (error as { name?: unknown })?.name === 'AbortError') throw error;
+			this.check();
+			try { return await read(anonymous, 'no-auth'); } catch { throw error; }
+		}
+	}
+
+	/**
+	 * 元の文書と署名を確かめた結果（設計書 6.5 の「詳細」の窓）。署名は @concrnt/client の ValidateSignature で確かめる。
+	 * - 主鍵（concrnt-ecrecover-direct）：書き手の CCID の鍵で署名されているか。
+	 * - サブキー（concrnt-ecrecover-subkey）：proof.key（cckv://<書き手>/keys/<ckid>）の鍵で署名されているかに加え、
+	 *   その鍵の文書が書き手の主鍵で署名され、同じ ckid を持つか（本人の鍵としてひも付いているか）。鍵の文書を読めなければ unverifiable。
+	 * - それ以外の形は unknown（正しいとはみなさない）。
+	 * 文書が読めない・形が違うときは投げる。何も書かない。
+	 */
+	async getSignedDocument(uri: string): Promise<ConcrntSignedDocument> {
+		this.check();
+		const parsedUri = resourceUri(uri);
+		const sd = await this.readSigned(uri);
+		this.check();
+		const document = parseSigned(sd);
+		const parsed: unknown = JSON.parse(sd.document);
+		const json = JSON.stringify({ cckv: sd.cckv, ccfs: sd.ccfs, document: parsed, proof: sd.proof }, null, 2);
+		const base = { json, author: document.author, schema: document.schema };
+		const proof = valueOf(sd.proof);
+		// cckv の持ち主（ホスト）と書き手が違う文書は、署名が正しくても、この URI の文書としては認めない。
+		const ownerOk = parsedUri.protocol !== 'cckv:' || parsedUri.hostname === document.author.toLowerCase();
+		if (proof.type === 'concrnt-ecrecover-direct') {
+			const valid = ownerOk && signatureOk(sd.document, proof.signature, document.author);
+			return { ...base, signer: 'master', valid, status: valid ? 'valid' : 'invalid' };
+		}
+		if (proof.type === 'concrnt-ecrecover-subkey') {
+			const key = stringOf(proof.key) ?? '';
+			const match = /^cckv:\/\/([a-z0-9]{1,100})\/keys\/(cck[a-z0-9]{1,100})$/.exec(key);
+			const keyId = match?.[2];
+			if (!match || !keyId || match[1] !== document.author || !ownerOk || !signatureOk(sd.document, proof.signature, keyId)) {
+				return { ...base, signer: 'subkey', ...(keyId ? { keyId } : {}), valid: false, status: 'invalid' };
+			}
+			let keySigned: SignedDocument;
+			try {
+				keySigned = await this.readSigned(key, await this.domainOf(uri));
+			} catch (error) {
+				if ((error as { name?: unknown })?.name === 'AbortError') throw error;
+				return { ...base, signer: 'subkey', keyId, valid: false, status: 'unverifiable' };
+			}
+			this.check();
+			let linked = false;
+			try {
+				const keyDocument = parseSigned(keySigned);
+				const keyProof = valueOf(keySigned.proof);
+				linked = keyDocument.author === document.author && keyDocument.kind === 'record' && keyDocument.schema === SUBKEY_SCHEMA
+					&& (keyDocument.key === undefined || keyDocument.key === key) && valueOf(keyDocument.value).ckid === keyId
+					&& keyProof.type === 'concrnt-ecrecover-direct' && signatureOk(keySigned.document, keyProof.signature, document.author);
+			} catch { linked = false; }
+			return { ...base, signer: 'subkey', keyId, valid: linked, status: linked ? 'valid' : 'invalid' };
+		}
+		return { ...base, signer: 'unknown', valid: false, status: 'invalid' };
+	}
+
 	async getProfiles(): Promise<ConcrntProfile[]> {
 		this.check();
 		const docs = await this.api.queryAll({ parent: `cckv://${this.ccid}/concrnt.world/profiles`, schema: CONCRNT_SCHEMAS.profile }, this.domain, { cache: 'no-cache' });
@@ -816,7 +950,7 @@ export class ConcrntService {
 			const home = /\/concrnt\.world\/profiles\/([^/]+)\/home-timeline$/.exec(parsed.pathname);
 			const owner = home ? await this.profile(parsed.hostname, home[1]).catch(() => null) : null;
 			const name = stringOf(value.name) ?? (owner ? serviceCopyX.homeOf({ p: owner.name || owner.id }) : stringOf(value.shortname)) ?? serviceCopy.timeline;
-			return { uri, name: name.slice(0, 100), iconUrl: publicHttps(value.icon) ?? owner?.avatarUrl, restricted: restricted(document) || owner?.visibility === 'restricted' };
+			return { uri, name: name.slice(0, 100), iconUrl: publicHttps(value.icon) ?? owner?.avatarUrl, restricted: restricted(document) || owner?.visibility === 'restricted', schema: document.schema };
 		})();
 		this.timelineCache.set(uri, promise);
 		promise.catch(() => { if (this.timelineCache.get(uri) === promise) this.timelineCache.delete(uri); });

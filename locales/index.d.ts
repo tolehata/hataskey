@@ -64537,7 +64537,7 @@ export interface Locale extends ILocale {
                  */
                 "openHiddenPost": string;
             };
-            "_noteDialog": {
+            "_messagePage": {
                 /**
                  * コンカレントの投稿
                  */
@@ -64547,11 +64547,177 @@ export interface Locale extends ILocale {
                  */
                 "heading": string;
                 /**
-                 * 閉じる
-                 */
-                "close": string;
-                /**
                  * 投稿を取得できませんでした。削除されたか、閲覧できない投稿です。
+                 */
+                "failed": string;
+                /**
+                 * 投稿の場所が正しくありません。
+                 */
+                "invalidUri": string;
+                /**
+                 * もう一度読み込む
+                 */
+                "retry": string;
+                /**
+                 * さらに読む
+                 */
+                "readMore": string;
+                /**
+                 * 返信先を読めませんでした
+                 */
+                "ancestorFailed": string;
+                /**
+                 * 配った TL
+                 */
+                "distributed": string;
+                /**
+                 * ホーム
+                 */
+                "home": string;
+                /**
+                 * リスト
+                 */
+                "list": string;
+                /**
+                 * コミュニティ
+                 */
+                "community": string;
+                /**
+                 * タイムライン
+                 */
+                "timeline": string;
+                /**
+                 * ActivityPub
+                 */
+                "activityPub": string;
+                /**
+                 * Bluesky
+                 */
+                "bluesky": string;
+                /**
+                 * 反応
+                 */
+                "reactionsTabs": string;
+                /**
+                 * 返信
+                 */
+                "replies": string;
+                /**
+                 * リルート
+                 */
+                "reroutes": string;
+                /**
+                 * リアクション
+                 */
+                "reactions": string;
+                /**
+                 * 返信はありません
+                 */
+                "noReplies": string;
+                /**
+                 * リルートはありません
+                 */
+                "noReroutes": string;
+                /**
+                 * リアクションはありません
+                 */
+                "noReactions": string;
+                /**
+                 * 読み込めませんでした
+                 */
+                "tabFailed": string;
+                /**
+                 * もっと見る
+                 */
+                "more": string;
+                /**
+                 * 公開範囲が限定されています
+                 */
+                "restricted": string;
+                /**
+                 * 公開
+                 */
+                "public": string;
+            };
+            "_document": {
+                /**
+                 * 投稿の詳細
+                 */
+                "title": string;
+                /**
+                 * 署名
+                 */
+                "signature": string;
+                /**
+                 * 確かめた結果
+                 */
+                "result": string;
+                /**
+                 * 正しい署名
+                 */
+                "valid": string;
+                /**
+                 * 正しくない署名
+                 */
+                "invalid": string;
+                /**
+                 * 確かめられませんでした
+                 */
+                "unverifiable": string;
+                /**
+                 * 署名した鍵
+                 */
+                "key": string;
+                /**
+                 * 主鍵
+                 */
+                "master": string;
+                /**
+                 * サブキー
+                 */
+                "subkey": string;
+                /**
+                 * 本人の鍵としてひも付け済み
+                 */
+                "linked": string;
+                /**
+                 * 知らない形の署名
+                 */
+                "unknownKey": string;
+                /**
+                 * 投稿した人
+                 */
+                "author": string;
+                /**
+                 * 書式
+                 */
+                "schema": string;
+                /**
+                 * 元の文書
+                 */
+                "raw": string;
+                /**
+                 * JSONをコピー
+                 */
+                "copyJson": string;
+                /**
+                 * JSONをコピーしました
+                 */
+                "jsonCopied": string;
+                /**
+                 * URIをコピー
+                 */
+                "copyUri": string;
+                /**
+                 * URIをコピーしました
+                 */
+                "uriCopied": string;
+                /**
+                 * コンカレントで開く
+                 */
+                "openInConcrnt": string;
+                /**
+                 * 元の文書を取得できませんでした。
                  */
                 "failed": string;
             };
