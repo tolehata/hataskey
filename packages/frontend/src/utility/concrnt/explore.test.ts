@@ -56,7 +56,7 @@ describe('検索サービスへの問い合わせ', () => {
 		const [url, init] = fetchMock.mock.calls[0];
 		const parsed = new URL(url);
 		expect(parsed.origin + parsed.pathname).toBe('https://crawler.concrnt.net/api/v1/search/posts');
-		expect(parsed.searchParams.get('q')).toBe('写真 in:cckv://a');
+		expect(parsed.searchParams.get('q')).toBe('in:cckv://a 写真');
 		expect(parsed.searchParams.get('sort')).toBe('createdAt:desc');
 		expect(parsed.searchParams.get('limit')).toBe('20');
 		expect(parsed.searchParams.get('offset')).toBe('0');
@@ -64,6 +64,25 @@ describe('検索サービスへの問い合わせ', () => {
 		expect(url).not.toContain('con1me');
 		expect(init).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer' });
 		expect(init?.signal).toBeInstanceOf(AbortSignal);
+	});
+
+	test('コミュニティ・ユーザーの検索では、呼び出し側が残した in: もここで落とす', async () => {
+		const fetchMock = respond({ hits: [] });
+		vi.stubGlobal('fetch', fetchMock);
+		await searchConcrnt('communities', { ...base, q: 'in:cckv://a author:con1x 写真' });
+		expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get('q')).toBe('author:con1x 写真');
+	});
+
+	test('件数の上限・長い字・CCID でない投稿者を抑える', async () => {
+		vi.stubGlobal('fetch', respond({ estimatedTotalHits: 99999999, hits: [
+			{ ccid: 'con1u', username: 'u'.repeat(300), description: 'd'.repeat(2000) },
+		] }));
+		const users = await searchConcrnt<ConcrntUserHit>('users', base);
+		expect(users?.estimatedTotalHits).toBe(10000);
+		expect(users?.hits[0].username).toHaveLength(100);
+		expect(users?.hits[0].description).toHaveLength(500);
+		vi.stubGlobal('fetch', respond({ hits: [{ cckv: 'cckv://con1a/p/1', author: 'bad author!', schema: 's', createdAt: 'x' }] }));
+		expect((await searchConcrnt<ConcrntPostHit>('posts', base))?.hits).toEqual([]);
 	});
 
 	test('relevance は sort を送らない', async () => {

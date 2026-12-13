@@ -317,6 +317,10 @@ export function normalizeConcrntMessage(uri: string, document: WireDocument): Co
 	};
 }
 
+const KNOWN_SERVERS_LIMIT = 50;
+const KNOWN_SERVERS_CONCURRENCY = 4;
+const KNOWN_SERVER_PROBE_MS = 5000;
+
 export class ConcrntService {
 	private readonly uploadTickets = new WeakMap<ConcrntUploadTicket, { file: File; snapshot: string }>();
 	private readonly executing = new Set<string>();
@@ -1219,8 +1223,10 @@ export class ConcrntService {
 		const path = parsed.pathname.replace(/\/+$/, '');
 		// URL はホスト名を小文字にするので、CCID も小文字で比べる。
 		if (parsed.protocol !== 'cckv:' || parsed.hostname !== this.ccid.toLowerCase() || !path) throw new Error('Not an own list');
+		// リストの文書の形（…/profiles/<名前>/lists/<id>）だけ。絵文字パックの一覧やプロフィールの直下には書かせない。
 		const profile = /^\/concrnt\.world\/profiles\/([^/]+)\/lists\/[^/]+$/.exec(path)?.[1];
-		return { uri: `cckv://${this.ccid}${path}`, profile: profile && !/[%?#\\\s]/.test(profile) ? profile : 'main' };
+		if (!profile || /[%?#\\\s]/.test(profile)) throw new Error('Not an own list');
+		return { uri: `cckv://${this.ccid}${path}`, profile };
 	}
 
 	/**
@@ -1264,7 +1270,7 @@ export class ConcrntService {
 		if (!publicHttps(schema)) throw new Error('Invalid list item schema');
 		const key = this.listItemKey(uri, href);
 		const operation = this.operation('list-item', profile);
-		if ((await this.getListEntries(uri)).some(entry => entry.key === key || entry.href === href)) return { ...this.result(operation), status: 'complete', alreadyAdded: true };
+		if ((await this.getListEntries(uri)).some(entry => entry.key === key || resourceUri(entry.href).href === resourceUri(href).href)) return { ...this.result(operation), status: 'complete', alreadyAdded: true };
 		operation.steps.push(this.step('entry', {
 			kind: 'record', key, schema: CONCRNT_SCHEMAS.reference, value: { href, schema }, author: this.ccid, createdAt: new Date(operation.createdAt),
 		}));
@@ -1276,30 +1282,58 @@ export class ConcrntService {
 		this.check();
 		const { uri, profile } = this.ownListUri(listUri);
 		const href = this.listItemHref(item);
-		const keys = new Set([this.listItemKey(uri, href)]);
-		for (const entry of await this.getListEntries(uri)) if (entry.href === href) keys.add(entry.key);
+		// 入っている項目だけを消す（同じ href が別の鍵で入っていれば、それもまとめて）。無ければ何も書かない。
+		const wanted = resourceUri(href).href;
+		const computed = this.listItemKey(uri, href);
+		const keys = [...new Set((await this.getListEntries(uri)).filter(entry => entry.key === computed || resourceUri(entry.href).href === wanted).map(entry => entry.key))];
 		const operation = this.operation('list-item', profile);
-		for (const key of keys) operation.steps.push(this.step('delete', { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: key, createdAt: new Date(operation.createdAt) }));
+		if (!keys.length) return { ...this.result(operation), status: 'complete' };
+		for (const key of keys) operation.steps.push(this.step(`delete:${key}`, { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: key, createdAt: new Date(operation.createdAt) }));
 		return this.execute(operation, true);
 	}
 
-	/** 探す（サーバーごとの一覧）のための、自分のサーバーが知っているサーバー。ドメインが使えない形の項目は落とす。 */
+	/**
+	 * 探す（サーバーごとの一覧）のための、知っているサーバー。world-app の ClassicExplorer と同じく、自分のサーバーを先頭に足して重ねを除く。
+	 * 読めなければ自分のサーバーだけ。offline は答えの欄ではなく、サーバーごとに getServer が投げたかで決める
+	 * （先頭 50 件まで・同時に 4 件・1 件 5 秒で打ち切る）。ドメインが使えない形の項目は落とす。
+	 */
 	async getKnownServers(): Promise<ConcrntKnownServer[]> {
 		this.check();
-		const raw: unknown = await readWithRetry(() => this.api.requestConcrntApi<unknown>(this.domain, 'net.concrnt.core.known-servers', undefined));
+		let items: unknown[] = [];
+		try {
+			const raw: unknown = await readWithRetry(() => this.api.requestConcrntApi<unknown>(this.domain, 'net.concrnt.core.known-servers', undefined));
+			items = Array.isArray(raw) ? raw : Array.isArray(valueOf(raw).content) ? valueOf(raw).content as unknown[] : [];
+		} catch { /* 自分のサーバーだけを出す。 */ }
 		this.check();
-		const items = Array.isArray(raw) ? raw : Array.isArray(valueOf(raw).content) ? valueOf(raw).content as unknown[] : Array.isArray(valueOf(raw).items) ? valueOf(raw).items as unknown[] : [];
-		const seen = new Set<string>();
-		return items.flatMap(item => {
+		const found = new Map<string, { nickname?: string; logo?: string }>([[this.domain, {}]]);
+		for (const item of items) {
 			const entry = valueOf(item);
 			const domain = safeConcrntHost(entry.domain);
-			if (!domain || seen.has(domain)) return [];
-			seen.add(domain);
+			if (!domain || found.has(domain)) continue;
 			const meta = valueOf(entry.meta);
 			const nickname = stringOf(meta.nickname)?.slice(0, 100);
 			const logo = publicHttps(meta.logo);
-			return [{ domain, ...(nickname ? { nickname } : {}), ...(logo ? { logo } : {}), offline: entry.offline === true || entry.online === false }];
-		});
+			found.set(domain, { ...(nickname ? { nickname } : {}), ...(logo ? { logo } : {}) });
+		}
+		const domains = [...found.keys()].slice(0, KNOWN_SERVERS_LIMIT);
+		const result: ConcrntKnownServer[] = new Array(domains.length);
+		let next = 0;
+		const worker = async (): Promise<void> => {
+			while (next < domains.length) {
+				const index = next++;
+				const domain = domains[index];
+				this.check();
+				let offline = false;
+				let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+				try {
+					await Promise.race([this.api.getServer(domain), new Promise<never>((_, reject) => { timer = globalThis.setTimeout(() => reject(new Error('timeout')), KNOWN_SERVER_PROBE_MS); })]);
+				} catch { offline = true; } finally { globalThis.clearTimeout(timer); }
+				result[index] = { domain, ...found.get(domain), offline };
+			}
+		};
+		await Promise.all(Array.from({ length: Math.min(KNOWN_SERVERS_CONCURRENCY, domains.length) }, worker));
+		this.check();
+		return result;
 	}
 
 	/** そのサーバーが持つコミュニティ（t/community.json）。ドメインが使えない形なら、何も聞かずに投げる。 */
@@ -1307,7 +1341,7 @@ export class ConcrntService {
 		this.check();
 		const host = safeConcrntHost(domain);
 		if (!host) throw new Error('Invalid server domain');
-		const prefix = `cckv://${host}/concrnt.world/communities/`;
+		const prefix = `cckv://${host}/concrnt.world/communities`;
 		const docs = await this.publicRead(api => api.queryAll({ prefix, schema: CONCRNT_SCHEMAS.communityTimeline }, host, { cache: 'no-cache' }));
 		this.check();
 		return docs.flatMap(sd => {
@@ -1316,7 +1350,7 @@ export class ConcrntService {
 			const uri = document.key ?? sd.cckv;
 			const value = valueOf(document.value);
 			const name = stringOf(value.name);
-			if (document.schema !== CONCRNT_SCHEMAS.communityTimeline || !uri?.startsWith(prefix) || !name) return [];
+			if (document.schema !== CONCRNT_SCHEMAS.communityTimeline || !uri?.startsWith(`${prefix}/`) || !name) return [];
 			const shortname = stringOf(value.shortname);
 			const description = stringOf(value.description);
 			const icon = publicHttps(value.icon);
@@ -1548,7 +1582,7 @@ export class ConcrntService {
 		for (const step of operation.steps) {
 			if (step.state !== 'prepared') continue;
 			const document = JSON.parse(step.document) as WireDocument;
-			const key = step.id === 'entry' ? document.key : step.id === 'delete' && typeof document.value === 'string' ? document.value : undefined;
+			const key = step.id === 'entry' ? document.key : step.id.startsWith('delete') && typeof document.value === 'string' ? document.value : undefined;
 			if (!key) continue;
 			const entries = await this.getListEntries(key.slice(0, key.lastIndexOf('/')));
 			if (step.id === 'entry' ? entries.some(entry => entry.key === key) : !entries.some(entry => entry.key === key)) step.state = 'confirmed';

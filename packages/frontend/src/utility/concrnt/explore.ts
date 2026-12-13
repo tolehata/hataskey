@@ -54,6 +54,9 @@ const MAX_LIMIT = 50;
 const MAX_QUERY_LENGTH = 300;
 const MAX_HISTORY = 400;
 const MAX_TOP_AUTHORS = 20;
+const MAX_TOTAL_HITS = 10000;
+const MAX_DESCRIPTION = 500;
+const MAX_NAME = 100;
 
 /** 空白で切り、最初の `:` で分ける。鍵は大小を無視。author・in 以外と空の値は本文に残す。同じ札は先のものだけ。 */
 export function parseConcrntSearchQuery(input: string): { filters: ConcrntSearchFilter[]; text: string } {
@@ -80,8 +83,8 @@ function record(value: unknown): Record<string, unknown> {
 	return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-function str(value: unknown): string | undefined {
-	return typeof value === 'string' && value ? value : undefined;
+function str(value: unknown, max = 2000): string | undefined {
+	return typeof value === 'string' && value ? value.slice(0, max) : undefined;
 }
 
 function image(value: unknown): string | undefined {
@@ -117,11 +120,11 @@ function omitUndefined<T extends object>(value: T): T {
 function communityHit(raw: unknown): ConcrntCommunityHit | undefined {
 	const hit = record(raw);
 	const uri = cckv(hit.cckv);
-	const name = str(hit.name);
+	const name = str(hit.name, MAX_NAME);
 	if (!uri || !name) return undefined;
 	const authors = Array.isArray(hit.topAuthors) ? hit.topAuthors.filter((item): item is string => typeof item === 'string' && /^[a-zA-Z0-9]{1,100}$/.test(item)).slice(0, MAX_TOP_AUTHORS) : undefined;
 	return omitUndefined({
-		cckv: uri, name, description: str(hit.description), banner: image(hit.banner), icon: image(hit.icon), sourceServer: sourceServer(hit.sourceServer),
+		cckv: uri, name, description: str(hit.description, MAX_DESCRIPTION), banner: image(hit.banner), icon: image(hit.icon), sourceServer: sourceServer(hit.sourceServer),
 		owner: str(hit.owner), postCount30d: count(hit.postCount30d), activityHistory: history(hit.activityHistory), topAuthors: authors,
 	});
 }
@@ -131,8 +134,8 @@ function userHit(raw: unknown): ConcrntUserHit | undefined {
 	const ccid = str(hit.ccid);
 	if (!ccid || !/^[a-zA-Z0-9]{1,100}$/.test(ccid)) return undefined;
 	return omitUndefined({
-		ccid, username: typeof hit.username === 'string' ? hit.username : '', avatar: image(hit.avatar), banner: image(hit.banner),
-		description: str(hit.description), sourceServer: sourceServer(hit.sourceServer), activityHistory: history(hit.activityHistory),
+		ccid, username: typeof hit.username === 'string' ? hit.username.slice(0, MAX_NAME) : '', avatar: image(hit.avatar), banner: image(hit.banner),
+		description: str(hit.description, MAX_DESCRIPTION), sourceServer: sourceServer(hit.sourceServer), activityHistory: history(hit.activityHistory),
 	});
 }
 
@@ -140,6 +143,7 @@ function postHit(raw: unknown): ConcrntPostHit | undefined {
 	const hit = record(raw);
 	const uri = cckv(hit.cckv);
 	const author = str(hit.author);
+	if (author && !/^[a-zA-Z0-9]{1,100}$/.test(author)) return undefined;
 	const schema = str(hit.schema);
 	const createdAt = str(hit.createdAt);
 	if (!uri || !author || !schema || !createdAt) return undefined;
@@ -163,7 +167,9 @@ export async function searchConcrnt<T = ConcrntCommunityHit | ConcrntUserHit | C
 		if (tab !== 'communities' || !opts.ccid || !/^[a-zA-Z0-9]{1,100}$/.test(opts.ccid)) return null;
 		params.set('viewer', opts.ccid);
 	} else {
-		params.set('q', opts.q.slice(0, MAX_QUERY_LENGTH));
+		// in: は投稿にだけ効く。呼び出し側に任せず、ここでも落とす。
+		const parsed = parseConcrntSearchQuery(opts.q);
+		params.set('q', composeConcrntSearchQuery(parsed.filters, parsed.text, tab).slice(0, MAX_QUERY_LENGTH));
 		if (opts.sort !== 'relevance') params.set('sort', opts.sort);
 	}
 	params.set('limit', String(limit));
@@ -178,7 +184,7 @@ export async function searchConcrnt<T = ConcrntCommunityHit | ConcrntUserHit | C
 		if (!Array.isArray(body.hits)) return null;
 		const parse = tab === 'communities' ? communityHit : tab === 'users' ? userHit : postHit;
 		const hits = body.hits.slice(0, limit).flatMap(item => parse(item) ?? []) as T[];
-		return { hits, estimatedTotalHits: count(body.estimatedTotalHits) ?? hits.length };
+		return { hits, estimatedTotalHits: Math.min(count(body.estimatedTotalHits) ?? hits.length, MAX_TOTAL_HITS) };
 	} catch {
 		return null;
 	}
@@ -186,7 +192,8 @@ export async function searchConcrnt<T = ConcrntCommunityHit | ConcrntUserHit | C
 
 /**
  * つないでいるコンカレのサーバーが mainnet か（world-app の `client.server.layer === 'concrnt-mainnet'` と同じ）。
- * クライアントは layer を非同期の getServer（接続時のキャッシュ）で返すので、答えも非同期。読めなければ false。
+ * クライアントは layer を非同期の getServer（接続時のキャッシュ）で返すので、答えも非同期。
+ * cache-only なので、キャッシュに無い（読めない）ときは false になり、画面はサーバーごとの一覧へ進む。
  */
 export async function isConcrntMainnet(service: ConcrntService): Promise<boolean> {
 	try {

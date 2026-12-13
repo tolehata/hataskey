@@ -169,7 +169,8 @@ export interface ConcrntPostInput {
 
 export interface ConcrntWriteStep {
 	/** entry は絵文字パックの一覧の項目（reference.json）。 */
-	id: 'record' | 'association' | 'reaction' | 'delete' | 'entry';
+	/** `delete:<鍵>` はリストの項目を消す段（複数の段を、claimStep で取り違えないよう鍵ごとに別の id にする）。 */
+	id: 'record' | 'association' | 'reaction' | 'delete' | 'entry' | `delete:${string}`;
 	domain: string;
 	/** Exact unsigned wire document, including the original createdAt and record key. */
 	document: string;
