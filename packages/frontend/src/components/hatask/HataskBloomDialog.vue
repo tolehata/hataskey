@@ -2,7 +2,7 @@
 SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 	<Teleport to="body">
-	<MkModal ref="modal" class="hatask-bloom-modal" :data-flower-motion="animations ? 'on' : 'off'" :motionPreset="hataGoesHost || animations ? undefined : 'none'" preferType="dialog" zPriority="middle" :returnFocusTo="source" @click="close" @esc="onEscape" @opened="onOpened" @closed="onClosed"><section class="panel" :style="themeStyle" :data-theme="theme" :data-mode="mode" role="dialog" aria-modal="true" :aria-labelledby="titleId" @keydown.stop @keydown.esc.stop.prevent="close"><div class="art"><HataskFlowerImage :flower="flower" class="emoji"/><span v-if="flower.rare" class="rare"><i class="ti ti-sparkles" aria-hidden="true"></i>{{ bloomCopy.rareFlower }}</span></div><small class="eyebrow">{{ bloomCopy.bloomed }}</small><h2 :id="titleId">{{ flower.name }}</h2><p v-if="flower.meaning || flower.variety" class="flower-info"><span v-if="flower.meaning">{{ bloomCopyX.meaning({ meaning: flower.meaning }) }}</span><span v-if="flower.meaning && flower.variety"> · </span>{{ flower.variety }}</p><p v-if="flower.rank != null" class="rank"><i class="ti ti-users" aria-hidden="true"></i>{{ bloomCopyX.rank({ rank: flower.rank, name: flower.name }) }}</p><div v-if="flower.memory?.length" class="memories"><small>{{ bloomCopy.memories }}</small><ul><li v-for="(memory, index) in flower.memory.slice(0, 6)" :key="index"><i class="ti ti-check" aria-hidden="true"></i>{{ memory }}</li></ul></div><div class="name"><label :for="nameId">{{ bloomCopy.giveName }}</label><div class="name-row"><input :id="nameId" ref="nameInput" v-model="nickname" maxlength="80" :disabled="busy || closing" autocomplete="off"/><button type="button" class="reroll" :title="bloomCopy.pickAnotherName" :aria-label="bloomCopy.pickAnotherName" :disabled="busy || closing" @click="rerollName"><i class="ti ti-dice-5" aria-hidden="true"></i></button></div></div><div class="actions"><button type="button" class="harvest" :disabled="busy || closing" @click="emit('harvest', nickname.trim())"><i class="ti ti-scissors" aria-hidden="true"></i>{{ bloomCopy.harvest }}</button><button type="button" class="later" :disabled="busy || closing" @click="close">{{ bloomCopy.later }}</button></div></section></MkModal>
+	<MkModal ref="modal" class="hatask-bloom-modal" :data-flower-motion="animations ? 'on' : 'off'" :motionPreset="hataGoesHost || animations ? undefined : 'none'" preferType="dialog" zPriority="middle" :returnFocusTo="source" @click="close" @esc="onEscape" @opened="onOpened" @closed="onClosed"><section class="panel" :style="themeStyle" :data-theme="theme" :data-mode="mode" role="dialog" aria-modal="true" :aria-labelledby="titleId" @keydown.stop @keydown.esc.stop.prevent="close"><div class="art"><HataskFlowerImage :flower="flower" class="emoji"/><span v-if="flower.rare" class="rare"><i class="ti ti-sparkles" aria-hidden="true"></i>{{ bloomCopy.rareFlower }}</span></div><small class="eyebrow">{{ bloomCopy.bloomed }}</small><h2 :id="titleId">{{ flower.name }}</h2><p v-if="flower.meaning || flower.variety" class="flower-info"><span v-if="flower.meaning">{{ bloomCopyX.meaning({ meaning: flower.meaning }) }}</span><span v-if="flower.meaning && flower.variety"> · </span>{{ flower.variety }}</p><p v-if="flower.rank != null" class="rank"><i class="ti ti-users" aria-hidden="true"></i>{{ bloomCopyX.rank({ rank: flower.rank, name: flower.name }) }}</p><div v-if="flower.memory?.length" class="memories"><small>{{ bloomCopy.memories }}</small><ul><li v-for="(memory, index) in flower.memory.slice(0, 6)" :key="index"><i class="ti ti-check" aria-hidden="true"></i>{{ memory }}</li></ul></div><div class="name"><label :for="nameId">{{ bloomCopy.giveName }}</label><div class="name-row"><input :id="nameId" ref="nameInput" v-model="nickname" maxlength="80" :disabled="busy || closing" autocomplete="off"/><button type="button" class="reroll" :title="bloomCopy.pickAnotherName" :aria-label="bloomCopy.pickAnotherName" :disabled="busy || closing" @click="rerollName"><i class="ti ti-dice-5" aria-hidden="true"></i></button></div></div><div class="actions"><button ref="harvestButton" type="button" class="harvest" :disabled="busy || closing" @click="emit('harvest', nickname.trim())"><i class="ti ti-scissors" aria-hidden="true"></i>{{ bloomCopy.harvest }}</button><button type="button" class="later" :disabled="busy || closing" @click="close">{{ bloomCopy.later }}</button></div></section></MkModal>
 	</Teleport>
 </template>
 <script setup lang="ts">
@@ -12,6 +12,7 @@ import MkModal from '@/components/MkModal.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { generateFlowerNickname } from '@/utility/hatask-flora.js';
 import { focusEditable } from '@/utility/focus-editable.js';
+import { usesSoftKeyboard } from '@/utility/soft-keyboard-device.js';
 import { i18n } from '@/i18n.js';
 const bloomCopy = i18n.ts._hata._hatask._bloomDialog;
 const bloomCopyX = i18n.tsx._hata._hatask._bloomDialog;
@@ -21,6 +22,7 @@ const hataGoesHost = inject(HATA_GOES_HOST, null);
 const emit = defineEmits<{ harvest: [nickname: string]; closed: [] }>();
 const modal = ref<InstanceType<typeof MkModal> | null>(null);
 const nameInput = ref<HTMLInputElement | null>(null);
+const harvestButton = ref<HTMLButtonElement | null>(null);
 const nickname = ref(props.flower.nickname ?? '');
 const closing = ref(false);
 const titleId = `hatask-bloom-${useId()}`;
@@ -31,10 +33,13 @@ const tokens = ['--bg','--surface','--masthead','--fg','--fg-2','--fg-3','--acce
 function inheritTheme() { const styles = window.getComputedStyle(props.source); const inherited: Record<string, string> = { fontFamily: styles.fontFamily }; for (const token of tokens) { const value = styles.getPropertyValue(token).trim(); if (value) inherited[token] = value; } themeStyle.value = inherited; }
 function close() { if (closing.value || props.busy) return; closing.value = true; modal.value?.close(); }
 function onEscape(event: KeyboardEvent) { event.preventDefault(); event.stopPropagation(); close(); }
-function onOpened() { void nextTick(() => focusEditable(nameInput.value)); }
+// 旗鯖fork(2026-12-13 利用者の報告): モバイルで開くたびにキーボードが出て花が隠れていた。
+// ソフトウェアキーボードの端末では入力欄へ自動で入らず、収穫のボタンに置く（名前は入力欄を押したときだけ直す）。
+function onOpened() { void nextTick(() => { if (usesSoftKeyboard()) harvestButton.value?.focus({ preventScroll: true }); else focusEditable(nameInput.value); }); }
 function onClosed() { if (didClose) return; didClose = true; emit('closed'); }
 // 旗鯖fork: 自動で入った名前が気に入らなければ、上フレーズだけを引き直せる。
-function rerollName() { nickname.value = generateFlowerNickname(props.flower.name, Math.random, nickname.value); focusEditable(nameInput.value); }
+// 旗鯖fork: ソフトウェアキーボードの端末では、引き直してもキーボードを出さない（フォーカスはサイコロのまま）。
+function rerollName() { nickname.value = generateFlowerNickname(props.flower.name, Math.random, nickname.value); if (!usesSoftKeyboard()) focusEditable(nameInput.value); }
 onMounted(inheritTheme);
 watch(() => props.flower.id, () => { nickname.value = props.flower.nickname ?? ''; });
 defineExpose({ close });
