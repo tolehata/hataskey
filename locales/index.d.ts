@@ -64169,6 +64169,10 @@ export interface Locale extends ILocale {
                  */
                 "imageUnreadable": string;
                 /**
+                 * コンカレントのサーバーが削除を受け付けなかったため、自動での削除を停止しました。再送信を選ぶと、もう一度削除します。
+                 */
+                "deleteRefused": string;
+                /**
                  * 同時投稿した投稿ではないため削除できません
                  */
                 "notOwnPost": string;

@@ -15896,6 +15896,7 @@ _hata:
       otherAccount: "其他帳戶的貼文"
       copyNotRecorded: "已發佈到 Concrnt，但無法儲存與 Hataskey 貼文的關聯。"
       imageUnreadable: "無法讀取所附圖片，因此未能同時發佈到 Concrnt。"
+      deleteRefused: "Concrnt 伺服器未接受刪除，因此已停止自動刪除。選擇「重新傳送」可再次刪除。"
       notOwnPost: "不是同時發佈的貼文，無法刪除"
     _composer:
       checking: "確認中"

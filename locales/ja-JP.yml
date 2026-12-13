@@ -16595,6 +16595,7 @@ _hata:
       otherAccount: "別のアカウントの投稿"
       copyNotRecorded: "コンカレントには投稿しましたが、Hataskeyのノートとの関連付けを保存できませんでした。"
       imageUnreadable: "添付した画像を読み込めなかったため、コンカレントに同時投稿できませんでした。"
+      deleteRefused: "コンカレントのサーバーが削除を受け付けなかったため、自動での削除を停止しました。再送信を選ぶと、もう一度削除します。"
       notOwnPost: "同時投稿した投稿ではないため削除できません"
     _composer:
       checking: "確認中"

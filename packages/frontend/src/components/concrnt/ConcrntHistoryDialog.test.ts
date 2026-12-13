@@ -8,7 +8,8 @@ import { i18n } from '@/i18n.js';
 
 // 旗鯖fork: 送信履歴の板。待ち・送れなかった・削除待ち・取り消し済み・Hataskey で削除されたノートの投稿・保持している投稿を分けて並べる。
 const mocks = vi.hoisted(() => ({
-	api: vi.fn(), confirm: vi.fn(), retry: vi.fn(), cancel: vi.fn(), deleteUnrecorded: vi.fn(), kick: vi.fn(), forget: vi.fn(), runAction: vi.fn(),
+	api: vi.fn(), confirm: vi.fn(), retry: vi.fn(), cancel: vi.fn(), deleteUnrecorded: vi.fn(), kick: vi.fn(), forget: vi.fn(), runAction: vi.fn(), reset: vi.fn(),
+	refused: new Set<string>(),
 	state: null as unknown as { operations: unknown[] },
 }));
 
@@ -35,6 +36,7 @@ vi.mock('@/utility/concrnt/copy-cache.js', () => ({ forgetConcrntCopy: mocks.for
 vi.mock('@/utility/concrnt/crosspost-queue.js', () => ({
 	retryConcrntCrosspost: mocks.retry, cancelConcrntCrosspost: mocks.cancel, deleteUnrecordedConcrntCopy: mocks.deleteUnrecorded, kickConcrntQueue: mocks.kick,
 	concrntCopyNote: (copy: { ccid: string }) => copy.ccid === 'other' ? '別のアカウントの投稿' : null,
+	concrntCopyDeleteRefused: (messageUri: string) => mocks.refused.has(messageUri), resetConcrntCopyDelete: mocks.reset,
 }));
 
 const Dialog = (await import('./ConcrntHistoryDialog.vue')).default;
@@ -64,7 +66,9 @@ const row = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`
 const act = (root: HTMLElement, selector: string) => (root.querySelector(selector) as HTMLElement).click();
 
 beforeEach(() => {
-	for (const mock of [mocks.api, mocks.retry, mocks.cancel, mocks.deleteUnrecorded, mocks.kick, mocks.forget, mocks.runAction, mocks.confirm]) mock.mockReset();
+	for (const mock of [mocks.api, mocks.retry, mocks.cancel, mocks.deleteUnrecorded, mocks.kick, mocks.forget, mocks.runAction, mocks.confirm, mocks.reset]) mock.mockReset();
+	mocks.refused.clear();
+	mocks.reset.mockResolvedValue(undefined);
 	mocks.confirm.mockResolvedValue({ canceled: false });
 	mocks.kick.mockResolvedValue(undefined);
 	mocks.retry.mockResolvedValue('sent');
@@ -162,6 +166,26 @@ describe('送信履歴の写しの行', () => {
 		(root.querySelector('[data-copy-id="d1"] [data-copy-action="delete"]') as HTMLElement | null)?.click();
 		await flush();
 		expect(mocks.api).toHaveBeenCalledWith('hata/concrnt/copies/request-delete', { noteId: 'n-d1' });
+		// 利用者が選んだ削除なので、前に断られて止めた削除も、もう一度試せるようにする。
+		expect(mocks.reset).toHaveBeenCalledWith('cckv://d1');
+	});
+
+	test('削除を断られて止めた削除待ちは、再送信も選べる（API は呼ばず、止めたのを戻して待ちの仕組みを回す）', async () => {
+		mocks.refused.add('cckv://q2');
+		const root = await mount([], [copyRow('q1', 'delete-requested'), copyRow('q2', 'delete-requested')]);
+		const actions = (id: string) => [...root.querySelectorAll<HTMLElement>(`[data-copy-id="${id}"] [data-copy-action]`)].map(button => button.dataset.copyAction);
+		expect(actions('q1')).toEqual(['cancel-delete']);
+		expect(actions('q2')).toEqual(['retry-delete', 'cancel-delete']);
+		const retry = root.querySelector<HTMLElement>('[data-copy-id="q2"] [data-copy-action="retry-delete"]')!;
+		expect(retry.getAttribute('aria-label')).toBe('再送信');
+		expect(retry.querySelector('i')?.className).toBe('ti ti-send');
+		mocks.api.mockClear();
+		retry.click();
+		await flush();
+		expect(mocks.confirm).not.toHaveBeenCalled();
+		expect(mocks.reset).toHaveBeenCalledWith('cckv://q2');
+		expect(mocks.api.mock.calls.map(([endpoint]) => endpoint)).toEqual(['hata/concrnt/copies/pending']);
+		expect(mocks.kick).toHaveBeenCalled();
 	});
 
 	test('保持している投稿は 削除 だけ', async () => {

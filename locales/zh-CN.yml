@@ -16009,6 +16009,7 @@ _hata:
       otherAccount: "其他账户的帖子"
       copyNotRecorded: "已发布到 Concrnt，但无法保存与 Hataskey 帖子的关联。"
       imageUnreadable: "无法读取所附图片，因此未能同时发布到 Concrnt。"
+      deleteRefused: "Concrnt 服务器未接受删除，因此已停止自动删除。选择“重新发送”可再次删除。"
       notOwnPost: "不是同时发布的帖子，无法删除"
     _composer:
       checking: "确认中"

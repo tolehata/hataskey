@@ -823,6 +823,41 @@ describe('写しの削除の待ち', () => {
 		expect(calls('hata/concrnt/copies/delete')).toEqual([{ copyId: 'copy1' }]);
 	});
 
+	test('断られた削除は同じ記録（最初の時刻）で送り直さず、時刻を今にして 1 回だけ作り直す。それも断られたら止めて理由を出し、再送信で再開できる', async () => {
+		const queue = await import('./crosspost-queue.js');
+		pending = [row()];
+		const refused = async (input: { messageUri: string }): Promise<ConcrntPublishResult> => {
+			const operation: ConcrntOperation = {
+				version: 1, id: `delete-${++sequence}`, ccid, domain, profile: 'main', createdAt: new Date().toISOString(), type: 'delete-post', status: 'failed', error: 'Request failed',
+				steps: [{ id: 'delete', domain, document: JSON.stringify({ kind: 'delete', value: input.messageUri, author: ccid, createdAt: new Date().toISOString() }), state: 'prepared' }],
+			};
+			await fixtures.storage.saveOperation(account, operation, { create: true });
+			return { status: 'failed', operation, error: 'Request failed' };
+		};
+		fixtures.client.deleteMessage.mockImplementationOnce(refused).mockImplementationOnce(refused);
+		await queue.kickConcrntQueue();
+		expect(fixtures.client.deleteMessage).toHaveBeenCalledTimes(1);
+		expect(queue.concrntCopyNote(queue.concrntQueueState.copies[0])).toBeNull();
+		await vi.advanceTimersByTimeAsync(30_000);
+		// 断られた記録を retryOperation で送り直さず（時刻が最初のまま）、deleteMessage で作り直す（時刻は今）。
+		expect(fixtures.client.deleteMessage).toHaveBeenCalledTimes(2);
+		expect(fixtures.client.retryOperation).not.toHaveBeenCalled();
+		const times = (await fixtures.storage.loadOperations(account, ccid)).filter(operation => operation.type === 'delete-post').map(operation => operation.createdAt);
+		expect(times.sort()).toEqual(['2026-12-14T00:00:05.000Z', '2026-12-14T00:00:35.000Z']);
+		// それも断られたら、いつまでも送り直さない。理由を出す。
+		await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+		expect(fixtures.client.deleteMessage).toHaveBeenCalledTimes(2);
+		expect(queue.concrntCopyDeleteRefused(row().messageUri)).toBe(true);
+		expect(queue.concrntCopyNote(queue.concrntQueueState.copies[0])).toBe(copy.deleteRefused);
+		expect(calls('hata/concrnt/copies/delete')).toHaveLength(0);
+		// 送信履歴の再送信で、もう一度試す。
+		await queue.resetConcrntCopyDelete(row().messageUri);
+		expect(queue.concrntCopyDeleteRefused(row().messageUri)).toBe(false);
+		await queue.kickConcrntQueue();
+		expect(fixtures.client.deleteMessage).toHaveBeenCalledTimes(3);
+		expect(calls('hata/concrnt/copies/delete')).toEqual([{ copyId: 'copy1' }]);
+	});
+
 	test('別のアカウントの写しは送らず、消す待ちに数えず、記録に「別のアカウントの投稿」と出す', async () => {
 		const queue = await import('./crosspost-queue.js');
 		pending = [row({ ccid: otherCcid }), row({ id: 'copy2', state: 'sent', noteDeleted: true })];

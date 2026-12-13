@@ -85,14 +85,20 @@ function ownCopy(copy: Pick<ConcrntQueueCopy, 'ccid' | 'messageUri'>): boolean {
 	return !!ccid && copy.ccid === ccid && concrntOwnPostProfile(ccid, copy.messageUri) != null;
 }
 
+/** 待ちの仕組みが自動で消す写し（つないでいるアカウントの投稿の鍵で、削除を断られて止めていないもの）。 */
+function autoDeletable(copy: ConcrntQueueCopy): boolean {
+	return copy.state === 'delete-requested' && ownCopy(copy) && !concrntCopyDeleteRefused(copy.messageUri);
+}
+
 /**
  * 記録に添える一言。いまのつなぎと違うアカウントの写しは署名できないので送らない（「別のアカウントの投稿」）。
- * 同時投稿の投稿の鍵でない写しは削除しない（「同時投稿した投稿ではないため削除できません」）。
+ * 同時投稿の投稿の鍵でない写しは削除しない（「同時投稿した投稿ではないため削除できません」）。削除を断られて止めた写しには、その理由を出す。
  */
 export function concrntCopyNote(copy: Pick<ConcrntQueueCopy, 'ccid' | 'messageUri'>): string | null {
 	if (!concrntState.connection) return null;
 	if (copy.ccid !== concrntState.connection.ccid) return queueCopy.otherAccount;
-	return ownCopy(copy) ? null : queueCopy.notOwnPost;
+	if (!ownCopy(copy)) return queueCopy.notOwnPost;
+	return concrntCopyDeleteRefused(copy.messageUri) ? queueCopy.deleteRefused : null;
 }
 
 /**
@@ -510,22 +516,58 @@ function deleteTarget(operation: ConcrntOperation): string | undefined {
 	}
 }
 
-/** 投稿を 1 つ消す（消えていれば済み）。何度送っても同じ結果になるので、残っていれば送り直す。前の削除の記録があれば使う。 */
+/**
+ * 送る前に断られた（failed）削除の記録が、この数たまったら自動では送らない。断られた削除は、同じ記録（最初の時刻）では送り直さず、
+ * 時刻を今にした削除を 1 回だけ作り直す（古い時刻を断るサーバーのため）。それも断られたら、理由を出して止める（送信履歴から再送信できる）。
+ */
+const DELETE_REFUSAL_LIMIT = 2;
+
+/** その投稿を消そうとした記録（取り消したものは除く）。 */
+function deleteRecords(messageUri: string): ConcrntOperation[] {
+	return concrntState.operations.filter(operation => operation.type === 'delete-post' && deleteTarget(operation) === messageUri && operation.status !== 'cancelled');
+}
+
+/** その投稿の削除が、時刻を今にして作り直しても断られ、自動では送らなくなったか。 */
+export function concrntCopyDeleteRefused(messageUri: string): boolean {
+	return deleteRecords(messageUri).filter(operation => operation.status === 'failed').length >= DELETE_REFUSAL_LIMIT;
+}
+
+/**
+ * 断られて止めた削除を、利用者が選んでもう一度試せるようにする（断られた削除の記録を取り消し＝中断にする。ConcrntService が
+ * 書かずに止めた記録と同じ形）。送信履歴の「再送信」と、もう一度「削除」を選んだときに呼ぶ。
+ * 段は prepared のまま書くので、ほかのタブがその間に送っていれば（段が進んでいれば）、保存の決まりで段の状態が勝つ。
+ */
+export async function resetConcrntCopyDelete(messageUri: string): Promise<void> {
+	// 書けなくても（つないでいないなど）、利用者の操作は止めない。そのときは前と同じく止めたままになる。
+	try {
+		for (const operation of deleteRecords(messageUri).filter(item => item.status === 'failed' && item.steps.every(step => step.state === 'prepared'))) {
+			await withConcrntQueueStore((store, account) => store.saveOperation(account, { ...plain(operation), status: 'cancelled' }));
+		}
+	} catch { /* 前のまま */ }
+}
+
+/**
+ * 投稿を 1 つ消す（消えていれば済み）。何度送っても同じ結果になるので、残っていれば送り直す。
+ * 結果が分からない・まだ送っていない前の削除の記録があれば使う。断られた記録は使わず、時刻を今にして作り直す（DELETE_REFUSAL_LIMIT まで）。
+ */
 async function deletePost(messageUri: string, mediaUris: string[], domain: string): Promise<boolean> {
 	// 消すのは、つないでいるアカウントの投稿の鍵だけ（呼ぶ側でも確かめる。ここでは署名の前の最後の確かめ）。
 	const ccid = concrntState.connection?.ccid;
 	if (!ccid || concrntOwnPostProfile(ccid, messageUri) == null) return false;
-	const existing = concrntState.operations.find(operation => operation.type === 'delete-post' && deleteTarget(operation) === messageUri && operation.status !== 'cancelled');
+	const attempts = deleteRecords(messageUri);
+	if (attempts.some(operation => operation.status === 'complete')) return true;
+	if (concrntCopyDeleteRefused(messageUri)) return false;
+	const pendingResult = attempts.find(operation => operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting'));
+	const unsent = attempts.find(operation => operation.status !== 'failed' && retryable(operation));
 	let result: ConcrntPublishResult;
 	try {
-		if (existing?.status === 'complete') return true;
-		if (existing && existing.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) {
-			result = await runConcrntAction(client => client.resolveOperation(plain(existing)));
+		if (pendingResult) {
+			result = await runConcrntAction(client => client.resolveOperation(plain(pendingResult)));
 			if (result.status !== 'complete' && retryable(result.operation)) {
 				const reopened = result.operation;
 				result = await runConcrntAction(client => client.retryOperation(plain(reopened)));
 			}
-		} else if (existing && retryable(existing)) result = await runConcrntAction(client => client.retryOperation(plain(existing)));
+		} else if (unsent) result = await runConcrntAction(client => client.retryOperation(plain(unsent)));
 		else result = await runConcrntAction(client => client.deleteMessage({ messageUri, mediaUris, domain }));
 	} catch {
 		return false;
@@ -602,7 +644,7 @@ function schedule(minimum = 0): void {
 	const now = Date.now();
 	const ccid = concrntState.connection.ccid;
 	const times = concrntState.operations.map(operation => dueAt(operation, now)).filter((time): time is number => time !== undefined);
-	const deleting = concrntQueueState.owner === concrntState.currentOwner && concrntQueueState.copies.some(item => item.state === 'delete-requested' && item.ccid === ccid && ownCopy(item));
+	const deleting = concrntQueueState.owner === concrntState.currentOwner && concrntQueueState.copies.some(item => item.ccid === ccid && autoDeletable(item));
 	if (deleting) times.push(Math.max(deleteNotBefore, now));
 	if (!times.length) return;
 	const floor = Math.max(minimum, MIN_WAKE_MS, kickFailures ? nextConcrntRetryDelay(kickFailures - 1) : 0);
@@ -641,7 +683,8 @@ async function sweep(force: boolean, stillSender: () => Promise<boolean>): Promi
 		if (outcome === 'failed' && operation.status === 'waiting') counts.failed++;
 	}
 	// 写しの削除は諦めない。いまのつなぎと違うアカウントの写しは署名できないので送らない。同時投稿の投稿の鍵でない写しは、署名せずに飛ばす（送信履歴に理由を出す）。
-	const deleting = copies.filter(item => item.state === 'delete-requested' && ownCopy(item));
+	// 時刻を今にして作り直しても断られた削除は、自動では送らない（送信履歴に理由を出し、再送信を選べる）。
+	const deleting = copies.filter(autoDeletable);
 	if (!deleting.length) {
 		deleteAttempts = 0;
 		deleteNotBefore = 0;
@@ -812,6 +855,8 @@ export async function deleteUnrecordedConcrntCopy(operationId: string): Promise<
 			await change(operationId, previous => previous.status === 'partial' ? patch(previous, 'failed', { copyNotRecorded: undefined }, queueCopy.notOwnPost) : undefined);
 			return false;
 		}
+		// 利用者が選んだ削除なので、前に断られて止めていても、もう一度試す。
+		await resetConcrntCopyDelete(crosspost.messageUri);
 		if (!await deletePost(crosspost.messageUri, crosspost.mediaUris ?? [], operation.domain)) return false;
 		await change(operationId, previous => previous.status === 'partial' ? patch(previous, 'cancelled', { copyNotRecorded: undefined, copyDeleted: true }) : undefined);
 		return true;

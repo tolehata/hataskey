@@ -16444,6 +16444,7 @@ _hata:
       otherAccount: "Post from another account"
       copyNotRecorded: "Posted to Concrnt, but couldn't save the link to the Hataskey note."
       imageUnreadable: "Couldn't read the attached image, so it wasn't crossposted to Concrnt."
+      deleteRefused: "The Concrnt server didn't accept the deletion, so automatic deletion was stopped. Choose Resend to try deleting it again."
       notOwnPost: "Not a crossposted post, so it can't be deleted"
     _composer:
       checking: "Checking"

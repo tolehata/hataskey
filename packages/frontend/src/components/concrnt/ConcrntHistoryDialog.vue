@@ -55,7 +55,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<p v-if="concrntCopyNote(item)" :class="$style.operationError">{{ concrntCopyNote(item) }}</p>
 					<div :class="$style.capsule" role="group">
-						<template v-for="(action, index) in copyActions(group.kind)" :key="action.id">
+						<template v-for="(action, index) in copyActions(group.kind, item)" :key="action.id">
 							<span v-if="index" :class="$style.divider" aria-hidden="true"></span>
 							<button type="button" class="_button" :class="$style.capsuleButton" :data-copy-action="action.id" :aria-label="action.label" :title="action.label" :disabled="busy" @click="runCopy(item, action.id)"><i :class="['ti', action.icon]" aria-hidden="true"></i></button>
 						</template>
@@ -75,7 +75,7 @@ import MkModal from '@/components/MkModal.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { cancelConcrntCrosspost, concrntCopyNote, deleteUnrecordedConcrntCopy, kickConcrntQueue, retryConcrntCrosspost } from '@/utility/concrnt/crosspost-queue.js';
+import { cancelConcrntCrosspost, concrntCopyDeleteRefused, concrntCopyNote, deleteUnrecordedConcrntCopy, kickConcrntQueue, resetConcrntCopyDelete, retryConcrntCrosspost } from '@/utility/concrnt/crosspost-queue.js';
 import type { ConcrntQueueCopy } from '@/utility/concrnt/crosspost-queue.js';
 import { forgetConcrntCopy } from '@/utility/concrnt/copy-cache.js';
 import * as os from '@/os.js';
@@ -165,7 +165,7 @@ async function runCrosspost(operation: ConcrntOperation, action: CrosspostAction
 // ===== Hataskey のサーバーにある写しの対応 =====
 const copies = ref<ConcrntQueueCopy[]>([]);
 type CopyKind = 'note-deleted' | 'kept' | 'delete-requested';
-type CopyAction = 'delete' | 'keep' | 'cancel-delete';
+type CopyAction = 'delete' | 'keep' | 'cancel-delete' | 'retry-delete';
 
 const copyGroups = computed(() => {
 	const groups: { kind: CopyKind; title: string; items: ConcrntQueueCopy[] }[] = [
@@ -176,10 +176,12 @@ const copyGroups = computed(() => {
 	return groups.filter(group => group.items.length);
 });
 
-function copyActions(kind: CopyKind): { id: CopyAction; label: string; icon: string }[] {
+function copyActions(kind: CopyKind, item: ConcrntQueueCopy): { id: CopyAction; label: string; icon: string }[] {
 	if (kind === 'note-deleted') return [{ id: 'delete', label: historyCopy.delete, icon: 'ti-trash' }, { id: 'keep', label: historyCopy.keep, icon: 'ti-archive' }];
 	if (kind === 'kept') return [{ id: 'delete', label: historyCopy.delete, icon: 'ti-trash' }];
-	return [{ id: 'cancel-delete', label: historyCopy.cancelAction, icon: 'ti-ban' }];
+	// 削除を断られて自動では送らなくなった削除待ちは、再送信も選べる。
+	const retry = concrntCopyDeleteRefused(item.messageUri) ? [{ id: 'retry-delete' as const, label: historyCopy.retry, icon: 'ti-send' }] : [];
+	return [...retry, { id: 'cancel-delete', label: historyCopy.cancelAction, icon: 'ti-ban' }];
 }
 
 async function loadCopies(): Promise<void> {
@@ -195,7 +197,9 @@ async function runCopy(item: ConcrntQueueCopy, action: CopyAction): Promise<void
 	notice.value = '';
 	try {
 		if (action === 'delete' && !await confirmDelete()) return;
-		await misskeyApi(action === 'delete' ? 'hata/concrnt/copies/request-delete' : 'hata/concrnt/copies/keep', { noteId: item.noteId });
+		// 利用者が選んだ削除なので、前に断られて止めていても、もう一度試す。
+		if (action === 'delete' || action === 'retry-delete') await resetConcrntCopyDelete(item.messageUri);
+		if (action !== 'retry-delete') await misskeyApi(action === 'delete' ? 'hata/concrnt/copies/request-delete' : 'hata/concrnt/copies/keep', { noteId: item.noteId });
 		forgetConcrntCopy(item.noteId);
 		// 削除はつないでいれば、待ちの仕組みがすぐ始める。札の数もそこで読み直す。
 		await kickConcrntQueue().catch(() => undefined);
