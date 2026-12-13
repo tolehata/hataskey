@@ -63340,6 +63340,10 @@ export interface Locale extends ILocale {
                  * ほかの端末や公式アプリでリストが消えていたので、書かずに止めました。
                  */
                 "listGone": string;
+                /**
+                 * リストが変わったので、もう一度消してください。
+                 */
+                "listDeleteChanged": string;
             };
             "_connection": {
                 /**

@@ -15797,6 +15797,7 @@ _hata:
       uploadFailed: "无法上传图片。"
       listChanged: "列表已在其他设备或官方应用中更改，因此未写入。请重新操作。"
       listGone: "列表已在其他设备或官方应用中删除，因此未写入。"
+      listDeleteChanged: "列表已发生变化，请重新删除。"
     _connection:
       inputExportFormat: "无法读取子密钥。请粘贴通过“复制子密钥”得到的完整字符串。"
       inputOwnerId: "无法确认所复制字符串中的账户 ID。请在官方客户端中通过“复制子密钥”重新复制。"

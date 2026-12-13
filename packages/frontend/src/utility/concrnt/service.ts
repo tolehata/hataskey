@@ -1904,11 +1904,12 @@ export class ConcrntService {
 				if (await this.listGone(uri)) {
 					range.state = 'confirmed';
 				} else {
-					// いまの範囲で選び直す（全部読めて兄弟も読めない行も無ければ範囲のまま、ほかは 1 つずつ。本体が無ければ投げて送らない）。
+					// いまの範囲で選び直す（1 頁で読み切れて兄弟も読めない行も無ければ範囲のまま。本体が無ければ投げて送らない）。
 					const createdAt = new Date(String((JSON.parse(range.document) as WireDocument).createdAt));
 					const replaced = await this.listDeleteSteps(uri, Number.isNaN(createdAt.getTime()) ? new Date(operation.createdAt) : createdAt);
 					this.check();
-					if (replaced.length !== 1 || replaced[0].id !== 'delete') operation.steps.splice(operation.steps.indexOf(range), 1, ...replaced);
+					// 1 つずつの段が要るときは、送った記録の段（数・id・document）を変えられないので、記録を取り消してもう一度消してもらう（裁定 28）。
+					if (replaced.length !== 1 || replaced[0].id !== 'delete') return settle(serviceCopy.listDeleteChanged);
 					return undefined;
 				}
 			}

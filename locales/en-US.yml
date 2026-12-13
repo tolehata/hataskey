@@ -16232,6 +16232,7 @@ _hata:
       uploadFailed: "Couldn't upload the image."
       listChanged: "The list was changed on another device or in the official app, so nothing was written. Please try again."
       listGone: "The list was deleted on another device or in the official app, so nothing was written."
+      listDeleteChanged: "The list has changed. Please delete it again."
     _connection:
       inputExportFormat: "Couldn't read the subkey. Paste the whole string you got from \"Copy subkey\"."
       inputOwnerId: "Couldn't find the account ID in the copied string. Copy it again with \"Copy subkey\" in the official client."

@@ -26,7 +26,35 @@ function signed(document: Document<unknown>, ccfs = `ccfs://${other}/concrnt/rec
 	return { cckv: document.key ?? '', ccfs, document: JSON.stringify(document), proof: { type: 'fixture', signature: 'fixture' } };
 }
 
+/**
+ * ConcrntStorage.saveOperation と同じ決まりの onOperation（本物の ConcrntStorage を記憶の中だけで使う。送った記録の試しの共通の部品）。
+ * 初めの保存は create。それからの保存で段の数・id・document を変えると投げ、claimStep の段は前の保存で prepared・今回 submitting でなければ投げる。
+ * saved は保存できた記録の写し。seed は送り直しの試しで「保存してあった記録」を置き直す（試しが段を prepared に戻したもの）。
+ */
+function strictOperationStore() {
+	const values = new Map<string, unknown>();
+	const storage = new ConcrntStorage({
+		get: async <T>(key: string) => structuredClone(values.get(key)) as T | undefined,
+		set: async (key, value) => { values.set(key, structuredClone(value)); },
+		delete: async key => { values.delete(key); },
+		keys: async () => [...values.keys()],
+		clear: async () => { values.clear(); },
+	});
+	const owner = 'hataskey.example/fixture';
+	const saved: ConcrntOperation[] = [];
+	const onOperation: NonNullable<ConcrntServiceOptions['onOperation']> = async (operation, options) => {
+		await storage.saveOperation(owner, operation, options);
+		saved.push(structuredClone(operation));
+	};
+	const seed = async (operation: ConcrntOperation) => {
+		for (const key of [...values.keys()]) if (key.endsWith(`operation:${operation.ccid}:${operation.id}`)) values.delete(key);
+		await storage.saveOperation(owner, structuredClone(operation), { create: true });
+	};
+	return { onOperation, saved, seed };
+}
+
 function setup(options: ConcrntServiceOptions = {}) {
+	const store = strictOperationStore();
 	const docs = new Map<string, Document<unknown>>();
 	for (const ccid of [self, other]) {
 		for (const profile of ['main', 'work']) {
@@ -61,8 +89,8 @@ function setup(options: ConcrntServiceOptions = {}) {
 		callConcrntApi: vi.fn(async (_host?: string, _endpoint?: string, _args?: unknown, _init?: unknown) => ({ content: { url: 'https://storage.example/upload?signed=one', file: { url: 'https://storage.example/image.png' } } })),
 	};
 	const anonymous = { cache: {}, getDocument: vi.fn(lookup) };
-	const service = new ConcrntService(api as unknown as Api, self, home, { anonymousApi: anonymous as unknown as Api, onOperation: async () => {}, ...options });
-	return { api, anonymous, docs, service };
+	const service = new ConcrntService(api as unknown as Api, self, home, { anonymousApi: anonymous as unknown as Api, onOperation: store.onOperation, ...options });
+	return { api, anonymous, docs, service, store };
 }
 
 describe('コンカレントの読み取り', () => {
@@ -797,13 +825,14 @@ describe('ピン留めしたリスト', () => {
 
 		/** 書く前に落ちて prepared のまま残った操作を作る。 */
 		async function stalled(base: unknown[], next: (current: ConcrntPinnedList[]) => ConcrntPinnedList[]) {
-			const saved: ConcrntOperation[] = [];
-			const env = setup({ onOperation: async operation => { saved.push(structuredClone(operation)); } });
+			const env = setup();
 			env.docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, base));
 			env.api.commit.mockRejectedValueOnce(new Error('offline'));
 			await env.service.savePinnedLists('main', next);
 			env.api.commit.mockClear();
-			const operation = structuredClone(saved.find(item => item.steps[0].state === 'prepared')!);
+			const operation = structuredClone(env.store.saved.find(item => item.steps[0].state === 'prepared')!);
+			// 保存してあるのは、書く前に落ちた prepared の記録。
+			await env.store.seed(operation);
 			return { ...env, operation };
 		}
 
@@ -868,9 +897,9 @@ describe('絵文字パックの管理', () => {
 
 	/** 文書の置き場を docs だけにした、書くと docs が変わる環境。 */
 	function packs(options: ConcrntServiceOptions = {}, initial: { list?: boolean; items?: string[] } = {}) {
-		const saved: ConcrntOperation[] = [];
 		const publicFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ name: 'ねこ', iconURL: 'https://emoji.example/icon.png', emojis: [{ shortcode: 'cat', imageURL: 'https://emoji.example/cat.png' }] })));
-		const env = setup({ publicFetch: publicFetch as typeof fetch, onOperation: async operation => { saved.push(structuredClone(operation)); }, ...options });
+		const env = setup({ publicFetch: publicFetch as typeof fetch, ...options });
+		const saved = env.store.saved;
 		const { api, docs } = env;
 		if (initial.list) docs.set(listUri, record(listUri, schemas.list, { name: 'emoji packages' }));
 		for (const url of initial.items ?? []) docs.set(itemKey(url), record(itemKey(url), schemas.reference, { href: url, schema: schemas.emojiPackage }));
@@ -1011,6 +1040,7 @@ describe('絵文字パックの管理', () => {
 			await work(env.service).catch(() => {});
 			env.api.commit.mockClear();
 			const operation = structuredClone(env.saved.find(item => item.steps.every(step => step.state === 'prepared'))!);
+			await env.store.seed(operation);
 			return { ...env, operation };
 		}
 
@@ -1473,9 +1503,8 @@ describe('リストの中身と探すためのサーバーの読み取り', () =
 	const expectedKey = `${list}/${CDID.newFromStringX(community).toString()}`;
 
 	function setupList(options: ConcrntServiceOptions = {}) {
-		const saved: ConcrntOperation[] = [];
-		const made = setup({ onOperation: async operation => { saved.push(structuredClone(operation)); }, ...options });
-		return { ...made, saved };
+		const made = setup(options);
+		return { ...made, saved: made.store.saved };
 	}
 
 	test('addListItem は reference.json の項目を書く。listUri の末尾の / は有っても無くても同じ', async () => {
@@ -1514,17 +1543,8 @@ describe('リストの中身と探すためのサーバーの読み取り', () =
 	});
 
 	test('同じ href が別の鍵でも入っていると、2 つの delete を、storage の claimStep の決まりのまま最後まで送る', async () => {
-		let stored: ConcrntOperation | undefined;
-		const onOperation = async (operation: ConcrntOperation, options?: { create?: boolean; claimStep?: string }) => {
-			// ConcrntStorage.saveOperation と同じ決まり：claimStep の段は、前の保存では prepared、今回は submitting でなければならない。
-			if (options?.claimStep && stored) {
-				const before = stored.steps.find(step => step.id === options.claimStep);
-				const after = operation.steps.find(step => step.id === options.claimStep);
-				if (before?.state !== 'prepared' || after?.state !== 'submitting') throw new Error('claimed');
-			}
-			stored = structuredClone(operation);
-		};
-		const { api, service } = setupList({ onOperation });
+		// setup の既定の onOperation は ConcrntStorage.saveOperation と同じ決まり（claimStep の段は前の保存で prepared、今回 submitting）。
+		const { api, service } = setupList();
 		api.queryAll.mockResolvedValue([
 			signed(record(expectedKey, schemas.reference, { href: community, schema: schemas.communityTimeline })),
 			signed(record(`${list}/otherdevice`, schemas.reference, { href: community, schema: schemas.communityTimeline })),
@@ -1568,12 +1588,13 @@ describe('リストの中身と探すためのサーバーの読み取り', () =
 	});
 
 	test('送ったか分からない項目の再送は、もう望んだ形なら書かない', async () => {
-		const { api, service } = setupList();
+		const { api, service, store } = setupList();
 		const first = await service.addListItem(list, community, schemas.communityTimeline);
 		api.commit.mockClear();
 		const operation = structuredClone(first.operation);
 		operation.status = 'failed';
 		operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+		await store.seed(operation);
 		api.queryAll.mockResolvedValue([signed(record(expectedKey, schemas.reference, { href: community, schema: schemas.communityTimeline }))]);
 		const retried = await service.retryOperation(operation);
 		expect(retried.status).toBe('complete');
@@ -1652,8 +1673,8 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 	type Written = { kind: string; key?: string; schema: string; author: string; value: unknown; policy?: unknown };
 
 	function setupLists(options: ConcrntServiceOptions = {}) {
-		const saved: ConcrntOperation[] = [];
-		const made = setup({ onOperation: async operation => { saved.push(structuredClone(operation)); }, ...options });
+		const made = setup(options);
+		const saved = made.store.saved;
 		// 無い文書は 404 で答える（setup の既定は形の無い失敗）。
 		made.api.getDocument.mockImplementation(async (uri: string) => {
 			const document = made.docs.get(uri);
@@ -1930,35 +1951,38 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 
 	describe('送った記録（list）の再開と確かめ', () => {
 		test('未送信の直すは、ほかで中身が変わっていたら書かずに止め、元のままなら書く', async () => {
-			const { api, docs, service } = setupLists();
+			const { api, docs, service, store } = setupLists();
 			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
 			const first = await service.updateList(listA, { name: '新' });
 			const operation = structuredClone(first.operation);
 			operation.status = 'failed';
 			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
 			api.commit.mockClear();
+			await store.seed(operation);
 			docs.set(listA, record(listA, schemas.list, { name: 'ほかの端末で変えた' }));
 			expect((await service.retryOperation(structuredClone(operation))).status).toBe('cancelled');
 			expect(api.commit).not.toHaveBeenCalled();
 			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			await store.seed(operation);
 			expect((await service.retryOperation(structuredClone(operation))).status).toBe('complete');
 			expect(api.commit).toHaveBeenCalledTimes(1);
 		});
 
 		test('未送信の直すは、ほかで消えていたら作り直さずに止める', async () => {
-			const { api, docs, service } = setupLists();
+			const { api, docs, service, store } = setupLists();
 			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
 			const first = await service.updateList(listA, { name: '新' });
 			const operation = structuredClone(first.operation);
 			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
 			api.commit.mockClear();
+			await store.seed(operation);
 			docs.delete(listA);
 			expect((await service.retryOperation(operation)).status).toBe('cancelled');
 			expect(api.commit).not.toHaveBeenCalled();
 		});
 
-		test('未送信の範囲の消しは、送り直す前に兄弟ができていたら uri + "*" を送らず 1 つずつ消す。兄弟が無ければ範囲で送る。どちらもピンを外す', async () => {
-			const { api, docs, service, written } = setupLists();
+		test('未送信の範囲の消しは、送り直す前に兄弟ができていたら、段を差し替えずに記録を取り消し、何も送らない（裁定 28）', async () => {
+			const { api, docs, service, store } = setupLists();
 			serveRange(api, [listA]);
 			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
 			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
@@ -1968,23 +1992,38 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			operation.status = 'failed';
 			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
 			api.commit.mockClear();
-			// 兄弟ができていたら、範囲では送らずに本体だけを消す。
+			await store.seed(operation);
+			const before = store.saved.length;
+			// 兄弟ができていた。1 つずつの段に差し替えると、送った記録の決まり（段の数・id・document は変えない）に反する。
 			serveRange(api, [listA, `${listA}0`]);
-			const narrowed = await service.retryOperation(structuredClone(operation));
-			expect(narrowed.status).toBe('complete');
-			expect(written().map(document => document.value)).toEqual([listA, [pin(listB)]]);
-			expect(narrowed.operation.steps.map(step => step.id)).toEqual([`delete:${listA}`]);
-			// 兄弟が無ければ、記録どおり範囲で消す。
-			api.commit.mockClear();
-			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
+			const cancelled = await service.retryOperation(structuredClone(operation));
+			expect(cancelled.status).toBe('cancelled');
+			expect(cancelled.error).toBe('リストが変わったので、もう一度消してください。');
+			expect(cancelled.operation.steps.map(step => step.id)).toEqual(['delete']);
+			expect(api.commit).not.toHaveBeenCalled();
+			// 古い記録を取り消しただけで、新しい記録は作らない。
+			expect(store.saved.slice(before).map(item => [item.id, item.status])).toEqual([[operation.id, 'cancelled']]);
+		});
+
+		test('未送信の範囲の消しは、送り直す前も兄弟が無ければ記録どおり範囲で送り、ピンを外す', async () => {
+			const { api, docs, service, store, written } = setupLists();
 			serveRange(api, [listA]);
+			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
+			api.commit.mockRejectedValueOnce(new Error('dropped'));
+			const first = await service.deleteList('main', listA);
+			const operation = structuredClone(first.operation);
+			operation.status = 'failed';
+			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+			api.commit.mockClear();
+			await store.seed(operation);
 			const retried = await service.retryOperation(structuredClone(operation));
 			expect(retried.status).toBe('complete');
 			expect(written().map(document => document.value)).toEqual([`${listA}*`, [pin(listB)]]);
 		});
 
 		test('未送信の 1 つずつの消しは、もう無い鍵を送らずに残りだけを消し、ピンも外す', async () => {
-			const { api, docs, service, written } = setupLists();
+			const { api, docs, service, store, written } = setupLists();
 			const my = `${pinsUri}/my`;
 			serveRange(api, [my, `${my}/c1`, `${my}/c2`, `${my}-2`]);
 			docs.set(my, record(my, schemas.list, { name: 'my' }));
@@ -1995,6 +2034,7 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			operation.status = 'failed';
 			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
 			api.commit.mockClear();
+			await store.seed(operation);
 			// c1 はほかで消えた。
 			serveRange(api, [my, `${my}/c2`, `${my}-2`]);
 			const retried = await service.retryOperation(structuredClone(operation));

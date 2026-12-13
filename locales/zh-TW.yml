@@ -15684,6 +15684,7 @@ _hata:
       uploadFailed: "無法上傳圖片。"
       listChanged: "清單已在其他裝置或官方應用程式中變更，因此未寫入。請重新操作。"
       listGone: "清單已在其他裝置或官方應用程式中刪除，因此未寫入。"
+      listDeleteChanged: "清單已變更，請重新刪除。"
     _connection:
       inputExportFormat: "無法讀取子密鑰。請粘貼透過「複製子密鑰」得到的完整字符串。"
       inputOwnerId: "無法確認所複製字符串中的帳戶 ID。請在官方客戶端中透過「複製子密鑰」重新複製。"
