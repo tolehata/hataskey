@@ -16535,6 +16535,11 @@ _hata:
       sensitive: "Sensitive"
       openPost: "Open post"
       showAllMedia: "See all media"
+      cw: "CW"
+      hidden: "Hidden"
+      openCwPost: "Open post with content warning"
+      openSensitivePost: "Open sensitive post"
+      openHiddenPost: "Open post with hidden media"
     _noteDialog:
       title: "Concrnt post"
       heading: "Post"

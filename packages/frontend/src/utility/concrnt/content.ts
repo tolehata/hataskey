@@ -171,6 +171,19 @@ export function concrntFirstUrlInParts(parts: ConcrntContentPart[], exclude: Ite
 	return firstPreviewUrl(parts.flatMap(part => part.type === 'link' ? [part.url] : []), exclude);
 }
 
+/**
+ * 投稿の flag の読み方（ConcrntNote・プロフィールのページの格子で同じ）。
+ * 字なら CW（本文と絵を畳む）。'sensitive' は CW ではなく、絵をすべてセンシティブにする印。
+ */
+export function concrntCwOf(message: Pick<ConcrntMessage, 'flag'>): string | undefined {
+	return message.flag && message.flag !== 'sensitive' ? message.flag : undefined;
+}
+
+/** 添付をセンシティブとして扱うか。投稿の flag が 'sensitive' か、添付そのものに flag がある。 */
+export function concrntMediaIsSensitive(message: Pick<ConcrntMessage, 'flag'>, media: Pick<ConcrntMedia, 'flag'>): boolean {
+	return message.flag === 'sensitive' || Boolean(media.flag);
+}
+
 /** MkMediaList がアプリの中の画像の表示で開けるように、よその画像をドライブのファイルの形にする。 */
 export function concrntDriveFiles(owner: { uri: string; createdAt: string }, media: (Pick<ConcrntMedia, 'url' | 'type' | 'thumbnailUrl' | 'alt' | 'blurhash'> & { sensitive: boolean })[]): Misskey.entities.DriveFile[] {
 	return media.flatMap((item, index) => {

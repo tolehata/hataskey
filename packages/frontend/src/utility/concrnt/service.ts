@@ -132,6 +132,18 @@ function publicHttps(value: unknown): string | undefined {
 	}
 }
 
+/**
+ * よそから来たサーバーの名前（entity の domain など）を、聞きに行く先にしてよいホスト名か確かめる。
+ * パス・ユーザー・ポート・空白・IP・ドットの無い名前・内向きの名前ははじく。
+ */
+function safeConcrntHost(value: unknown): string | undefined {
+	if (typeof value !== 'string') return undefined;
+	const host = value.toLowerCase();
+	if (host.length > 253 || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host)) return undefined;
+	if (/^[\d.]+$/.test(host) || host.endsWith('.local') || host.endsWith('.localhost') || host.endsWith('.internal')) return undefined;
+	return host;
+}
+
 /** 文書が無い（404）ことだけを見分ける。つながらない・断られたなどは「無い」とみなさない。 */
 function isNotFound(error: unknown): boolean {
 	const detail = error as Error & { code?: unknown; status?: unknown };
@@ -217,6 +229,9 @@ function transient(error: unknown): boolean {
 const USER_TIMELINE_LIMIT = 20;
 /** 「フォローされています」を探すために、自分あての ack をたどるページの上限（100 件ずつ）。 */
 const FOLLOWERS_PAGE_LIMIT = 20;
+/** 「フォローされています」を読む全体の上限と、覚えておく長さ。 */
+const FOLLOWS_YOU_TIMEOUT_MS = 15_000;
+const FOLLOWS_YOU_CACHE_MS = 5 * 60_000;
 
 /** The realtime fallback reads the same head size as the first CTL page. */
 const RECENT_TIMELINE_LIMIT = 40;
@@ -296,6 +311,8 @@ export class ConcrntService {
 	private readonly executing = new Set<string>();
 	private readonly profileCache = new Map<string, { at: number; promise: Promise<ConcrntProfile> }>();
 	private readonly timelineCache = new Map<string, Promise<ConcrntTimelineInfo>>();
+	/** 「フォローされています」の答え。この接続（ConcrntService）の間だけ、FOLLOWS_YOU_CACHE_MS 覚える。 */
+	private readonly followsYouCache = new Map<string, { at: number; promise: Promise<boolean> }>();
 
 	constructor(readonly api: Api, readonly ccid: string, readonly domain: string, private readonly options: ConcrntServiceOptions = {}) {
 		if (options.anonymousApi === api || (options.anonymousApi && options.anonymousApi.cache === api.cache)) {
@@ -393,29 +410,29 @@ export class ConcrntService {
 
 	/**
 	 * プロフィールのページの中身。プロフィールの文書が読めなければ投げる。
-	 * ほかの欄（リンク・数・フォローされているか・プロフィールの一覧）は読めなくてもページを止めない。数だけは、読めないとき null にする。
-	 * 置き場は world-app と同じ：数は相手のサーバーの acknowledge-counts（from・to を別々に）、
-	 * 「フォローされています」は自分のサーバーの自分あての ack（acknowledges の to）に相手が書いたものがあるか。何も書かない。
+	 * ほかの欄（リンク・数・プロフィールの一覧）は読めなくてもページを止めない。数だけは、読めないとき null にする。
+	 * 置き場は world-app と同じ：数は相手のサーバーの acknowledge-counts（from・to を別々に）。何も書かない。
+	 * 「フォローされています」は遅いことがあるので、ここでは読まない（getFollowsYou）。
 	 */
 	async getProfileDetail(ccid: string, profile = 'main'): Promise<ConcrntProfileDetail> {
 		const base = await this.getUserProfile(ccid, profile);
 		const entity = await this.api.getEntity(ccid).catch(() => null);
 		this.check();
 		const entityValue = valueOf(entity?.value);
-		const domain = stringOf(entityValue.domain);
+		// 数とプロフィールの一覧はこのサーバーへ聞きに行くので、ホスト名として確かめてから使う。はじいたら数は null。
+		const domain = safeConcrntHost(entityValue.domain);
 		const alias = stringOf(entityValue.alias)?.slice(0, 253) || undefined;
 		let startedAt: string | undefined;
 		try { startedAt = entity ? iso(entity.createdAt) : undefined; } catch { startedAt = undefined; }
-		const [links, followingCount, followersCount, followsYou, profiles] = await Promise.all([
+		const [links, followingCount, followersCount, profiles] = await Promise.all([
 			this.profileLinks(ccid, base.id),
 			domain ? this.followAckCount(domain, { from: ccid }) : null,
 			domain ? this.followAckCount(domain, { to: ccid }) : null,
-			this.followsMe(ccid),
 			this.userProfiles(ccid, domain).catch(() => [] as { id: string; name: string }[]),
 		]);
 		this.check();
 		return {
-			...base, links, followingCount, followersCount, followsYou,
+			...base, links, followingCount, followersCount,
 			...(startedAt ? { startedAt } : {}), ...(alias ? { alias } : {}), ...(domain ? { domain } : {}),
 			profiles: profiles.some(item => item.id === base.id) ? profiles : [...profiles, { id: base.id, name: base.name }],
 			webUrl: concrntProfileWebUrl(ccid, base.id),
@@ -454,13 +471,37 @@ export class ConcrntService {
 		}
 	}
 
-	/** 自分のサーバーにある自分あての follow の ack に、相手が書いたものがあるか。読めないとき・自分自身は false。 */
-	private async followsMe(ccid: string): Promise<boolean> {
-		if (ccid === this.ccid) return false;
+	/**
+	 * 「フォローされています」の札を出すか。自分のサーバーの自分あての follow の ack を順にたどるので遅いことがあり、
+	 * プロフィールの詳細とは別に読む（ページは詳細を先に出し、これが来たら札を足す）。
+	 * 全体で FOLLOWS_YOU_TIMEOUT_MS を超えた・2,000 件（100 件×FOLLOWERS_PAGE_LIMIT）で尽きた・読めなかったときは false（札を出さない）。
+	 * 答えはこの接続の間だけ 5 分覚える。上限を超えた・読めなかったときは、次に開いたときに読み直せるよう覚えない。
+	 */
+	getFollowsYou(ccid: string): Promise<boolean> {
+		if (!/^[a-zA-Z0-9]{1,100}$/.test(ccid) || ccid === this.ccid) return Promise.resolve(false);
+		const cached = this.followsYouCache.get(ccid);
+		if (cached && Date.now() - cached.at < FOLLOWS_YOU_CACHE_MS) return cached.promise;
+		const deadline = Date.now() + FOLLOWS_YOU_TIMEOUT_MS;
+		let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+		const timeout = new Promise<'unknown'>(resolve => { timer = globalThis.setTimeout(() => resolve('unknown'), FOLLOWS_YOU_TIMEOUT_MS); });
+		const entry = { at: Date.now(), promise: Promise.resolve(false) };
+		entry.promise = Promise.race([this.followsMe(ccid, deadline), timeout]).then(result => {
+			globalThis.clearTimeout(timer);
+			if (result !== 'unknown') return result;
+			if (this.followsYouCache.get(ccid) === entry) this.followsYouCache.delete(ccid);
+			return false;
+		});
+		this.followsYouCache.set(ccid, entry);
+		return entry.promise;
+	}
+
+	/** 自分あての follow の ack に、相手が書いたものがあるか。読めない・時間切れは 'unknown'。2,000 件で尽きたら false。 */
+	private async followsMe(ccid: string, deadline: number): Promise<boolean | 'unknown'> {
 		let cursor: string | undefined;
 		try {
 			for (let count = 0; count < FOLLOWERS_PAGE_LIMIT; count++) {
 				this.check();
+				if (Date.now() >= deadline) return 'unknown';
 				const page = valueOf(await readWithRetry(() => this.api.requestConcrntApi<unknown>(this.domain, 'net.concrnt.core.acknowledges', {
 					to: this.ccid, schema: CONCRNT_SCHEMAS.follow, limit: '100', ...(cursor ? { until: cursor } : {}),
 				})));
@@ -474,7 +515,10 @@ export class ConcrntService {
 				if (!next || next === cursor) return false;
 				cursor = next;
 			}
-		} catch { /* 飾りだけなので、読めなければ出さない。 */ }
+		} catch {
+			// 飾りだけなので、読めなければ出さない。
+			return 'unknown';
+		}
 		return false;
 	}
 

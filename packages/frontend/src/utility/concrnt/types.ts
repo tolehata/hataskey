@@ -19,14 +19,12 @@ export interface ConcrntUserProfile extends ConcrntProfile {
 	ccid: string;
 }
 
-/** プロフィールのページに出すもの。数が読めないときは null（0 と出さない）。 */
+/** プロフィールのページに出すもの。数が読めないときは null（0 と出さない）。「フォローされています」は遅いので ConcrntService.getFollowsYou で別に読む。 */
 export interface ConcrntProfileDetail extends ConcrntUserProfile {
 	/** https だけ。title は文書の title、無ければホストとパス。 */
 	links: { title: string; url: string }[];
 	followingCount: number | null;
 	followersCount: number | null;
-	/** 相手から自分への follow の ack がある。 */
-	followsYou: boolean;
 	/** entity の createdAt（はじめた日）。 */
 	startedAt?: string;
 	/** entity の別名（よそから来た字のまま）とサーバー。 */

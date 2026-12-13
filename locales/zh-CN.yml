@@ -16100,6 +16100,11 @@ _hata:
       sensitive: "敏感内容"
       openPost: "打开帖子"
       showAllMedia: "查看全部媒体"
+      cw: "CW"
+      hidden: "已隐藏"
+      openCwPost: "打开带有内容警告的帖子"
+      openSensitivePost: "打开敏感帖子"
+      openHiddenPost: "打开隐藏了媒体的帖子"
     _noteDialog:
       title: "Concrnt 帖子"
       heading: "帖子"

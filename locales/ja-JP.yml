@@ -16686,6 +16686,11 @@ _hata:
       sensitive: "センシティブ"
       openPost: "投稿を開く"
       showAllMedia: "メディアをすべて見る"
+      cw: "CW"
+      hidden: "非表示"
+      openCwPost: "CW付きの投稿を開く"
+      openSensitivePost: "センシティブな投稿を開く"
+      openHiddenPost: "画像を隠した投稿を開く"
     _noteDialog:
       title: "コンカレントの投稿"
       heading: "投稿"

@@ -15987,6 +15987,11 @@ _hata:
       sensitive: "敏感內容"
       openPost: "開啟貼文"
       showAllMedia: "查看全部媒體"
+      cw: "CW"
+      hidden: "已隱藏"
+      openCwPost: "開啟附有內容警告的貼文"
+      openSensitivePost: "開啟敏感貼文"
+      openHiddenPost: "開啟隱藏了媒體的貼文"
     _noteDialog:
       title: "Concrnt 貼文"
       heading: "貼文"

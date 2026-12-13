@@ -1042,10 +1042,13 @@ describe('プロフィールのページの読み取り', () => {
 		expect(detail).toMatchObject({
 			ccid: other, id: 'main', name: 'ふゆ', avatarUrl: 'https://cdn.example/face.png', bannerUrl: 'https://cdn.example/banner.png', description: '海と空',
 			alias: 'fuyu.example', domain: otherDomain, startedAt: '2025-04-02T03:00:00.000Z',
-			followingCount: 120, followersCount: 98, followsYou: false,
+			followingCount: 120, followersCount: 98,
 			profiles: [{ id: 'main', name: 'ふゆ' }, { id: 'photo', name: 'ふゆ｜写真' }],
 			webUrl: `https://concrnt.world/${other}`,
 		});
+		// 「フォローされています」は遅いことがあるので、詳細には入れず getFollowsYou で別に読む。
+		expect('followsYou' in detail).toBe(false);
+		expect(requestConcrntApi.mock.calls.some(call => call[1] === 'net.concrnt.core.acknowledges')).toBe(false);
 		expect(detail.links).toEqual([{ title: 'photo.example/fuyu', url: 'https://photo.example/fuyu' }, { title: 'Bluesky', url: 'https://bsky.app/profile/fuyu.example' }]);
 		// 数は相手のサーバーに、from と to を別々に聞く（world-app の User.stats と同じ）。
 		expect(requestConcrntApi).toHaveBeenCalledWith(otherDomain, 'net.concrnt.core.acknowledge-counts', { from: other });
@@ -1095,7 +1098,7 @@ describe('プロフィールのページの読み取り', () => {
 			if (endpoint === 'net.concrnt.core.acknowledges') return args?.until ? { items: [ack(other)], next: null, prev: null } : { items: [ack('con1someone')], next: 'page-2', prev: null };
 			return {};
 		});
-		expect((await service.getProfileDetail(other)).followsYou).toBe(true);
+		expect(await service.getFollowsYou(other)).toBe(true);
 		expect(requestConcrntApi).toHaveBeenCalledWith(home, 'net.concrnt.core.acknowledges', { to: self, schema: schemas.follow, limit: '100' });
 		expect(requestConcrntApi).toHaveBeenCalledWith(home, 'net.concrnt.core.acknowledges', { to: self, schema: schemas.follow, limit: '100', until: 'page-2' });
 	});
@@ -1106,9 +1109,70 @@ describe('プロフィールのページの読み取り', () => {
 			if (endpoint === 'net.concrnt.core.acknowledges') throw new Error('offline');
 			return {};
 		});
-		expect((await service.getProfileDetail(other)).followsYou).toBe(false);
+		expect(await service.getFollowsYou(other)).toBe(false);
 		requestConcrntApi.mockImplementation(async (_host, endpoint) => endpoint === 'net.concrnt.core.acknowledges' ? { items: [ack(self)], next: null, prev: null } : {});
-		expect((await service.getProfileDetail(self)).followsYou).toBe(false);
+		expect(await service.getFollowsYou(self)).toBe(false);
+		expect(await service.getFollowsYou('con1/../x')).toBe(false);
+	});
+
+	test('フォローされています：同じ接続では 5 分だけ覚えて読み直さない。5 分を過ぎたら読み直す', async () => {
+		vi.useFakeTimers({ now: new Date('2026-12-13T00:00:00Z') });
+		try {
+			const { service, requestConcrntApi } = profileEnv();
+			requestConcrntApi.mockImplementation(async (_host, endpoint) => endpoint === 'net.concrnt.core.acknowledges' ? { items: [ack(other)], next: null, prev: null } : {});
+			const reads = () => requestConcrntApi.mock.calls.filter(call => call[1] === 'net.concrnt.core.acknowledges').length;
+			expect(await service.getFollowsYou(other)).toBe(true);
+			expect(await service.getFollowsYou(other)).toBe(true);
+			expect(reads()).toBe(1);
+			vi.setSystemTime(new Date('2026-12-13T00:05:01Z'));
+			expect(await service.getFollowsYou(other)).toBe(true);
+			expect(reads()).toBe(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('フォローされています：全体で 15 秒を超えたら札を出さず、覚えもしない', async () => {
+		vi.useFakeTimers({ now: new Date('2026-12-13T00:00:00Z') });
+		try {
+			const { service, requestConcrntApi } = profileEnv();
+			requestConcrntApi.mockImplementation((_host, endpoint) => endpoint === 'net.concrnt.core.acknowledges' ? new Promise(() => {}) : Promise.resolve({}));
+			const result = service.getFollowsYou(other);
+			await vi.advanceTimersByTimeAsync(15_000);
+			expect(await result).toBe(false);
+			const again = service.getFollowsYou(other);
+			await vi.advanceTimersByTimeAsync(15_000);
+			await again;
+			expect(requestConcrntApi.mock.calls.filter(call => call[1] === 'net.concrnt.core.acknowledges').length).toBe(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test('フォローされています：2,000 件（100 件×20 ページ）で尽きたら札を出さない', async () => {
+		const { service, requestConcrntApi } = profileEnv();
+		let page = 0;
+		requestConcrntApi.mockImplementation(async (_host, endpoint) => endpoint === 'net.concrnt.core.acknowledges' ? { items: [ack('con1someone')], next: `page-${++page}`, prev: null } : {});
+		expect(await service.getFollowsYou(other)).toBe(false);
+		expect(page).toBe(20);
+	});
+
+	test.each([
+		['パス付き', 'evil.example/x'],
+		['ユーザー付き', 'me@evil.example'],
+		['ポート付き', 'evil.example:8443'],
+		['空白付き', ' evil.example'],
+		['IP', '10.0.0.1'],
+		['ドット無し', 'localhost'],
+	])('entity のサーバーが%sのときは、そこへ聞かずに数を null にする', async (_label, domain) => {
+		const { api, service, getEntity, requestConcrntApi } = profileEnv();
+		getEntity.mockResolvedValue({ kind: 'entity', author: other, schema: 'https://schema.concrnt.net/entity.json', value: { domain, alias: 'fuyu.example' }, createdAt: new Date('2025-04-02T03:00:00.000Z') });
+		const detail = await service.getProfileDetail(other);
+		expect(detail.followingCount).toBeNull();
+		expect(detail.followersCount).toBeNull();
+		expect(detail.domain).toBeUndefined();
+		expect(requestConcrntApi.mock.calls.some(call => call[1] === 'net.concrnt.core.acknowledge-counts')).toBe(false);
+		expect(api.queryAll.mock.calls.every(call => (call as unknown[])[1] === undefined)).toBe(true);
 	});
 
 	test('プロフィールの一覧が読めないときは、いま見ているものだけ', async () => {

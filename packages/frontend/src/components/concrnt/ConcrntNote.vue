@@ -151,7 +151,7 @@ import { ui } from '@@/js/config.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntBodyLayout, concrntDisplayName, concrntDriveFiles, concrntEmojiUrls, concrntFirstUrlInCfm, concrntFirstUrlInMfm, concrntFirstUrlInParts, concrntMfmAuthor, concrntMfmNodes, concrntOriginIcon, concrntOriginLabel, concrntQuoteOf } from '@/utility/concrnt/content.js';
+import { concrntBodyLayout, concrntCwOf, concrntDisplayName, concrntDriveFiles, concrntEmojiUrls, concrntFirstUrlInCfm, concrntFirstUrlInMfm, concrntFirstUrlInParts, concrntMediaIsSensitive, concrntMfmAuthor, concrntMfmNodes, concrntOriginIcon, concrntOriginLabel, concrntQuoteOf } from '@/utility/concrnt/content.js';
 import { concrntAvatarUrl, concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
@@ -206,7 +206,7 @@ const originLabel = computed(() => concrntOriginLabel(props.message.external?.or
 watch(() => props.message.uri, () => { externalPost.value = null; });
 
 // flag：字なら CW の注釈にして本文を畳む。sensitive なら本文は出し、画像をすべてセンシティブにする。
-const cw = computed(() => props.message.flag && props.message.flag !== 'sensitive' ? props.message.flag : undefined);
+const cw = computed(() => concrntCwOf(props.message));
 const allSensitive = computed(() => props.message.flag === 'sensitive');
 const showContent = ref(prefer.s.alwaysShowCw);
 // 同じ投稿の差し替え（リアクションのあとの update・TL の入れ替え）では開いた CW を閉じない。投稿か flag が変わったときだけ戻す。
@@ -219,7 +219,7 @@ const usesLayout = computed(() => props.message.kind !== 'mfm' && props.message.
 
 /** Shape remote media as public drive files so MkMediaList opens them in the in-app viewer. */
 const mediaFiles = computed<Misskey.entities.DriveFile[]>(() => concrntDriveFiles(props.message, [
-	...props.message.media.map(media => ({ ...media, sensitive: allSensitive.value || Boolean(media.flag) })),
+	...props.message.media.map(media => ({ ...media, sensitive: concrntMediaIsSensitive(props.message, media) })),
 	...(usesLayout.value ? layout.value.images.map(image => ({ url: image.url, type: 'image/*', alt: image.alt, sensitive: allSensitive.value })) : []),
 ]));
 

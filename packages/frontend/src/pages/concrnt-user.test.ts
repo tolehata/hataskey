@@ -11,6 +11,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import ConcrntUserPage from './concrnt-user.vue';
 import type { ConcrntMessage, ConcrntPage, ConcrntProfileDetail } from '@/utility/concrnt/types.js';
 import { versatileLang } from '@/utility/intl-const.js';
+import { i18n } from '@/i18n.js';
 
 const calls = vi.hoisted(() => ({
 	consent: true,
@@ -24,11 +25,13 @@ const calls = vi.hoisted(() => ({
 	copy: vi.fn(),
 	push: vi.fn(),
 	open: vi.fn(),
+	followsYou: vi.fn(),
+	prefs: { nsfw: 'respect', alwaysShowCw: false, dataSaver: { media: false }, enableInfiniteScroll: false } as Record<string, unknown>,
 }));
 vi.mock('@/utility/concrnt/consent.js', () => ({ hasConcrntConsent: () => calls.consent }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
-	const client = { getProfileDetail: calls.detail, getUserProfile: calls.userProfile, getUserTimeline: calls.timeline };
+	const client = { getProfileDetail: calls.detail, getUserProfile: calls.userProfile, getUserTimeline: calls.timeline, getFollowsYou: calls.followsYou };
 	calls.run.mockImplementation((action: (c: unknown) => Promise<unknown>) => action(client));
 	return {
 		concrntState: reactive({ status: 'connected', initialized: true, busy: false, error: null, connection: { ccid: 'con1me', ckid: 'cck1me', domain: 'me.example' }, settings: { profile: 'main', enabled: true }, revision: 0 }),
@@ -40,7 +43,7 @@ vi.mock('@/utility/media-proxy.js', () => ({
 	getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`,
 	getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}`,
 }));
-vi.mock('@/preferences.js', () => ({ prefer: { s: { nsfw: 'respect', enableInfiniteScroll: false }, r: { 'simpleUi.deckMode': { value: false } } } }));
+vi.mock('@/preferences.js', () => ({ prefer: { s: calls.prefs, r: { 'simpleUi.deckMode': { value: false } } } }));
 vi.mock('@/os.js', () => ({ popupMenu: calls.popupMenu, toast: calls.toast, popup: vi.fn(() => ({ dispose: vi.fn() })) }));
 vi.mock('@/utility/copy-to-clipboard.js', () => ({ copyToClipboard: calls.copy }));
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: calls.push }, useRouter: () => ({ pushByPath: calls.push }) }));
@@ -73,7 +76,7 @@ function detail(patch: Partial<ConcrntProfileDetail> = {}): ConcrntProfileDetail
 	return {
 		ccid, id: 'main', uri: `cckv://${ccid}/concrnt.world/profiles/main`, name: 'ふゆ', visibility: 'unknown',
 		avatarUrl: 'https://cdn.example/face.png', bannerUrl: 'https://cdn.example/banner.png', description: '海と空の写真',
-		links: [{ title: 'photo.example', url: 'https://photo.example/' }], followingCount: 1200, followersCount: 98, followsYou: true,
+		links: [{ title: 'photo.example', url: 'https://photo.example/' }], followingCount: 1200, followersCount: 98,
 		startedAt: '2025-04-02T03:00:00.000Z', alias: 'fuyu.example', domain: 'ariake.example',
 		profiles: [{ id: 'main', name: 'ふゆ' }, { id: 'photo', name: 'ふゆ｜写真' }], webUrl: `https://concrnt.world/${ccid}`,
 		...patch,
@@ -117,6 +120,9 @@ async function mount(props: { ccid: string; profile?: string } = { ccid }): Prom
 
 beforeEach(() => {
 	calls.consent = true;
+	Object.assign(calls.prefs, { nsfw: 'respect', alwaysShowCw: false, dataSaver: { media: false }, enableInfiniteScroll: false });
+	calls.followsYou.mockReset();
+	calls.followsYou.mockResolvedValue(true);
 	for (const fn of [calls.detail, calls.userProfile, calls.timeline, calls.initialize, calls.popupMenu, calls.toast, calls.copy, calls.push, calls.open]) fn.mockClear();
 	calls.run.mockClear();
 	calls.detail.mockResolvedValue(detail());
@@ -167,13 +173,34 @@ describe('コンカレのプロフィールのページ', () => {
 		expect(text).toContain(new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date('2025-04-02T03:00:00.000Z')));
 	});
 
-	test('「フォローされています」はバナーの左上の角に、followsYou のときだけ出す', async () => {
+	test('「フォローされています」はバナーの左上の角に、getFollowsYou が true のときだけ出す', async () => {
 		const el = await mount();
 		const badge = el.querySelector('.banner-container > .followed');
 		expect(badge).not.toBeNull();
-		calls.detail.mockResolvedValue(detail({ followsYou: false }));
+		expect(calls.followsYou).toHaveBeenCalledWith(ccid);
+		calls.followsYou.mockResolvedValue(false);
 		const other = await mount();
 		expect(other.querySelector('.followed')).toBeNull();
+	});
+
+	test('「フォローされています」の読みが終わらなくても、プロフィールと本文は先に出し、来たら札を出す', async () => {
+		let resolve!: (value: boolean) => void;
+		calls.followsYou.mockImplementation(() => new Promise<boolean>(r => { resolve = r; }));
+		const el = await mount();
+		expect(el.querySelector('.banner-container')).not.toBeNull();
+		expect(el.querySelector('[data-cfm]')).not.toBeNull();
+		expect([...el.querySelectorAll('[data-recent] [data-note]')].map(note => note.textContent)).toEqual(['p1', 'p2']);
+		expect(el.querySelector('.followed')).toBeNull();
+		resolve(true);
+		await flush();
+		expect(el.querySelector('.banner-container > .followed')).not.toBeNull();
+	});
+
+	test('「フォローされています」の読みが失敗しても、ページは止めず札も出さない', async () => {
+		calls.followsYou.mockRejectedValue(new Error('offline'));
+		const el = await mount();
+		expect(el.querySelector('.banner-container')).not.toBeNull();
+		expect(el.querySelector('.followed')).toBeNull();
 	});
 
 	test('数が読めないときは、その欄を出さない（0 と出さない）', async () => {
@@ -221,7 +248,8 @@ describe('コンカレのプロフィールのページ', () => {
 	});
 
 	test('サブプロフィールでは、メインのアイコンを小さく重ね、押すとメインへ', async () => {
-		calls.detail.mockResolvedValue(detail({ id: 'photo', name: 'ふゆ｜写真', followsYou: false }));
+		calls.detail.mockResolvedValue(detail({ id: 'photo', name: 'ふゆ｜写真' }));
+		calls.followsYou.mockResolvedValue(false);
 		const el = await mount({ ccid, profile: 'photo' });
 		expect(calls.detail).toHaveBeenCalledWith(ccid, 'photo');
 		expect(calls.userProfile).toHaveBeenCalledWith(ccid, 'main');
@@ -242,8 +270,64 @@ describe('コンカレのプロフィールのページ', () => {
 		const grid = el.querySelector('[data-media-grid]')!;
 		const srcs = [...grid.querySelectorAll('img')].map(img => img.getAttribute('src'));
 		expect(srcs).toEqual([proxy('https://cdn.example/1.png', 'preview'), proxy('https://cdn.example/2.png', 'preview')]);
-		expect(grid.querySelectorAll('[data-sensitive]').length).toBe(1);
+		const covers = [...grid.querySelectorAll('[data-cover]')];
+		expect(covers.map(cell => cell.getAttribute('data-cover'))).toEqual(['sensitive']);
+		// 覆ったセルは、読み上げにも状態を出す。
+		expect(covers[0].getAttribute('aria-label')).toBe(i18n.ts._hata._concrnt._userPage.openSensitivePost);
 		expect([...el.querySelectorAll('[data-recent] [data-note]')].map(note => note.textContent)).toEqual(['p1', 'p2']);
+	});
+
+	describe('格子の覆い（ConcrntNote・ConcrntMediaList と同じ決まり）', () => {
+		const mediaPage = (items: ConcrntMessage[]) => calls.timeline.mockImplementation(async (_c: string, _p: string, kind: string) => kind === 'media' ? page(items) : page([message('p1')]));
+		const gridOf = async () => {
+			const el = await mount();
+			const grid = el.querySelector('[data-media-grid]')!;
+			return { srcs: [...grid.querySelectorAll('img')].map(img => img.getAttribute('src')), covers: [...grid.querySelectorAll('[data-cover]')] };
+		};
+
+		test('CW の付いた投稿の絵は、nsfw が ignore でも覆う', async () => {
+			calls.prefs.nsfw = 'ignore';
+			mediaPage([message('cw', { flag: 'ネタバレ', media: [{ url: 'https://cdn.example/cw.png', type: 'image/png' }] }), message('ok', { media: [{ url: 'https://cdn.example/ok.png', type: 'image/png', flag: 'nsfw' }] })]);
+			const { srcs, covers } = await gridOf();
+			expect(srcs).toEqual([proxy('https://cdn.example/ok.png', 'preview')]);
+			expect(covers.map(cell => cell.getAttribute('data-cover'))).toEqual(['cw']);
+			expect(covers[0].getAttribute('aria-label')).toBe(i18n.ts._hata._concrnt._userPage.openCwPost);
+		});
+
+		test('「CW を常に開く」なら、CW の投稿の絵も出す', async () => {
+			calls.prefs.alwaysShowCw = true;
+			mediaPage([message('cw', { flag: 'ネタバレ', media: [{ url: 'https://cdn.example/cw.png', type: 'image/png' }] })]);
+			const { srcs, covers } = await gridOf();
+			expect(srcs).toEqual([proxy('https://cdn.example/cw.png', 'preview')]);
+			expect(covers).toHaveLength(0);
+		});
+
+		test('nsfw が force なら、印の無い絵も覆う', async () => {
+			calls.prefs.nsfw = 'force';
+			mediaPage([message('plain', { media: [{ url: 'https://cdn.example/plain.png', type: 'image/png' }] })]);
+			const { srcs, covers } = await gridOf();
+			expect(srcs).toEqual([]);
+			expect(covers.map(cell => cell.getAttribute('data-cover'))).toEqual(['hidden']);
+			expect(covers[0].getAttribute('aria-label')).toBe(i18n.ts._hata._concrnt._userPage.openHiddenPost);
+		});
+
+		test('データセーバーの「メディア」なら、印の無い絵も覆う', async () => {
+			calls.prefs.dataSaver = { media: true };
+			mediaPage([message('plain', { media: [{ url: 'https://cdn.example/plain.png', type: 'image/png' }] })]);
+			const { srcs, covers } = await gridOf();
+			expect(srcs).toEqual([]);
+			expect(covers.map(cell => cell.getAttribute('data-cover'))).toEqual(['hidden']);
+		});
+
+		test("flag が 'sensitive' の投稿は、絵をすべてセンシティブとして覆う（ignore なら出す）", async () => {
+			mediaPage([message('s', { flag: 'sensitive', media: [{ url: 'https://cdn.example/a.png', type: 'image/png' }, { url: 'https://cdn.example/b.png', type: 'image/png' }] })]);
+			const first = await gridOf();
+			expect(first.srcs).toEqual([]);
+			expect(first.covers.map(cell => cell.getAttribute('data-cover'))).toEqual(['sensitive', 'sensitive']);
+			calls.prefs.nsfw = 'ignore';
+			const second = await gridOf();
+			expect(second.srcs).toEqual([proxy('https://cdn.example/a.png', 'preview'), proxy('https://cdn.example/b.png', 'preview')]);
+		});
 	});
 
 	test('タブ：投稿・メディア・アクティビティを切り替え、続きを読む', async () => {

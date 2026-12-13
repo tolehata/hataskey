@@ -64516,6 +64516,26 @@ export interface Locale extends ILocale {
                  * メディアをすべて見る
                  */
                 "showAllMedia": string;
+                /**
+                 * CW
+                 */
+                "cw": string;
+                /**
+                 * 非表示
+                 */
+                "hidden": string;
+                /**
+                 * CW付きの投稿を開く
+                 */
+                "openCwPost": string;
+                /**
+                 * センシティブな投稿を開く
+                 */
+                "openSensitivePost": string;
+                /**
+                 * 画像を隠した投稿を開く
+                 */
+                "openHiddenPost": string;
             };
             "_noteDialog": {
                 /**

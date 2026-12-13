@@ -54,8 +54,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 											<span v-if="detail.domain" class="server"><i class="concrnt-icon" aria-hidden="true"></i>{{ detail.domain }}</span>
 										</div>
 									</div>
-									<!-- Hataskey のユーザーページと同じく、バナーの左上の角（設計書 2）。 -->
-									<span v-if="detail.followsYou" class="followed">{{ copy.followsYou }}</span>
+									<!-- Hataskey のユーザーページと同じく、バナーの左上の角（設計書 2）。遅いことがあるので、詳細を出したあとで来たら足す。 -->
+									<span v-if="followsYou" class="followed">{{ copy.followsYou }}</span>
 									<div class="actions">
 										<button v-tooltip="copy.menu" class="menu _button" data-menu :aria-label="copy.menu" @click="menu"><i class="ti ti-dots"></i></button>
 										<!-- その人の投稿を探すボタン（Task 13）とフォローのボタン（②）は、このカプセルに足す。 -->
@@ -126,9 +126,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<div v-else-if="gridItems.length" :class="$style.mediaGrid" data-media-grid>
 										<button
 											v-for="item in gridItems" :key="item.key" class="_button" :class="$style.mediaCell"
-											:aria-label="copy.openPost" :data-sensitive="item.sensitive || undefined" @click="openPost(item.uri)"
+											:aria-label="item.cover ? coverCopy[item.cover].label : copy.openPost" :data-cover="item.cover ?? undefined" @click="openPost(item.uri)"
 										>
-											<span v-if="item.sensitive" :class="$style.mediaCover"><i class="ti ti-eye-exclamation" aria-hidden="true"></i><span>{{ copy.sensitive }}</span></span>
+											<span v-if="item.cover" :class="$style.mediaCover" aria-hidden="true"><i :class="coverCopy[item.cover].icon"></i><span>{{ coverCopy[item.cover].text }}</span></span>
 											<img v-else-if="item.src" :class="$style.mediaImg" :src="item.src" :alt="item.alt ?? ''" loading="lazy" referrerpolicy="no-referrer"/>
 											<span v-else :class="$style.mediaCover"><i class="ti ti-player-play" aria-hidden="true"></i></span>
 										</button>
@@ -193,7 +193,8 @@ import { versatileLang } from '@/utility/intl-const.js';
 import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntUserPath, openConcrntMessage } from '@/utility/concrnt/composer.js';
-import { concrntDisplayName, concrntProxiedMediaUrl } from '@/utility/concrnt/content.js';
+import { concrntCwOf, concrntDisplayName, concrntDriveFiles, concrntMediaIsSensitive } from '@/utility/concrnt/content.js';
+import { shouldHideFileByDefault } from '@/utility/sensitive-file.js';
 import { concrntAvatarUrl, concrntBannerUrl } from '@/utility/concrnt/media.js';
 import { i18n } from '@/i18n.js';
 
@@ -224,6 +225,7 @@ const tabs = computed<{ key: Tab; title: string; icon: string }[]>(() => [
 const consented = computed(() => hasConcrntConsent());
 const detail = ref<ConcrntProfileDetail | null>(null);
 const mainAvatarUrl = ref<string | undefined>();
+const followsYou = ref(false);
 const loading = ref(false);
 const failed = ref(false);
 const emptyFeed = (): Feed => ({ items: [], next: null, loading: false, loaded: false, failed: false, unavailable: 0 });
@@ -256,12 +258,26 @@ const currentFeed = computed(() => feeds[tab.value === 'home' ? 'posts' : tab.va
 const emptyText = computed(() => tab.value === 'media' ? copy.noMedia : tab.value === 'activity' ? copy.noActivity : copy.noPosts);
 const recent = computed(() => feeds.posts.items.slice(0, 2));
 
-/** 概要のメディアの格子（6 列で 1 段）。センシティブ・CW の投稿の絵は読まない。サムネイルの無い動画は読まずに印だけ出す。 */
-const gridItems = computed(() => feeds.media.items.flatMap(message => message.media.map((media, index) => {
-	const sensitive = prefer.s.nsfw !== 'ignore' && (Boolean(media.flag) || Boolean(message.flag));
-	const still = media.type.startsWith('image/') ? media.thumbnailUrl ?? media.url : media.thumbnailUrl;
-	return { key: `${message.uri}#${index}`, uri: message.uri, sensitive, alt: media.alt, src: sensitive ? undefined : concrntProxiedMediaUrl(still, 'preview') };
-})).slice(0, 6));
+type Cover = 'cw' | 'sensitive' | 'hidden';
+const coverCopy: Record<Cover, { icon: string; text: string; label: string }> = {
+	cw: { icon: 'ti ti-eye-off', text: copy.cw, label: copy.openCwPost },
+	sensitive: { icon: 'ti ti-eye-exclamation', text: copy.sensitive, label: copy.openSensitivePost },
+	hidden: { icon: 'ti ti-eye-off', text: copy.hidden, label: copy.openHiddenPost },
+};
+
+/**
+ * 概要のメディアの格子（6 列で 1 段）。覆った絵は読まない。サムネイルの無い動画も読まずに印だけ出す。
+ * 覆いは投稿のカードと同じ決まり：CW は「CW を常に開く」でない限り覆い（ConcrntNote）、
+ * センシティブ・「常に隠す」・データセーバーは shouldHideFileByDefault（ConcrntMediaList）。
+ */
+const gridItems = computed(() => feeds.media.items.flatMap(message => {
+	const cw = Boolean(concrntCwOf(message)) && !prefer.s.alwaysShowCw;
+	const files = concrntDriveFiles(message, message.media.map(media => ({ ...media, sensitive: concrntMediaIsSensitive(message, media) })));
+	return files.map(file => {
+		const cover: Cover | null = cw ? 'cw' : shouldHideFileByDefault(file) ? (file.isSensitive ? 'sensitive' : 'hidden') : null;
+		return { key: file.id, uri: message.uri, cover, alt: file.comment, src: cover ? undefined : file.thumbnailUrl ?? undefined };
+	});
+}).slice(0, 6));
 
 /** リンクの見出し。よく使われるサービスだけブランドの絵にし、ほかは「Web」。 */
 function linkKind(url: string): { icon: string; label: string } {
@@ -277,6 +293,7 @@ function linkKind(url: string): { icon: string; label: string } {
 function reset(): void {
 	detail.value = null;
 	mainAvatarUrl.value = undefined;
+	followsYou.value = false;
 	failed.value = false;
 	for (const kind of ['posts', 'media', 'activity'] as const) feeds[kind] = emptyFeed();
 }
@@ -302,6 +319,10 @@ async function load(): Promise<void> {
 		if (id === request) loading.value = false;
 	}
 	// ここからは飾り。読めなくてもページは止めない。
+	// 「フォローされています」は、自分あての ack をたどるので遅いことがある。詳細とは別に読み、来たら札を出す（上限・覚えは service）。
+	runConcrntAction(client => client.getFollowsYou(ccid))
+		.then(value => { if (id === request) followsYou.value = value; })
+		.catch(() => { /* 札を出さない */ });
 	if (profile !== 'main') {
 		runConcrntAction(client => client.getUserProfile(ccid, 'main'))
 			.then(main => { if (id === request) mainAvatarUrl.value = main.avatarUrl; })
