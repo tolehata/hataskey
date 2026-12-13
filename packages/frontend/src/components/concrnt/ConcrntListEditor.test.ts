@@ -13,7 +13,10 @@ const calls = vi.hoisted(() => ({
 	written: [] as Array<Array<Record<string, unknown>>>,
 	client: { savePinnedLists: vi.fn(), getPinnedLists: vi.fn(), getLists: vi.fn() },
 	drag: { reorder: null as null | ((value: unknown[]) => void) },
+	popup: vi.fn(),
 }));
+vi.mock('@/os.js', () => ({ popup: calls.popup }));
+vi.mock('@/components/concrnt/ConcrntListEditDialog.vue', () => ({ default: { name: 'ConcrntListEditDialogMock' } }));
 vi.mock('@/utility/concrnt/consent.js', () => ({ hasConcrntConsent: () => calls.consent }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
@@ -59,6 +62,7 @@ beforeEach(() => {
 	});
 	calls.client.getPinnedLists.mockReset().mockImplementation(async () => calls.stored);
 	calls.client.getLists.mockReset().mockResolvedValue(lists);
+	calls.popup.mockReset().mockReturnValue({ dispose: vi.fn() });
 });
 afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); });
 
@@ -158,15 +162,45 @@ describe('リストを編集の板', () => {
 		expect(calls.written[1].map(item => item.uri)).not.toContain(A);
 	});
 
-	test('直す・新しいリスト・開くは emit だけ', async () => {
+	test('直す・新しいリストはリストの窓を開き、開くは emit だけ', async () => {
 		const { target, rows, events } = await mountEditor();
 		rows(0)[2].querySelector<HTMLButtonElement>('[data-concrnt-edit]')!.click();
-		target.querySelector<HTMLButtonElement>('[data-concrnt-create]')!.click();
-		rows(1)[0].querySelector<HTMLButtonElement>('[data-concrnt-open]')!.click();
+		await flush();
 		expect(events.edit).toHaveBeenCalledWith(B);
+		expect(calls.popup).toHaveBeenCalledTimes(1);
+		expect(calls.popup.mock.calls[0][0]).toMatchObject({ name: 'ConcrntListEditDialogMock' });
+		expect(calls.popup.mock.calls[0][1]).toEqual({ mode: 'edit', uri: B, profile: 'main' });
+		calls.popup.mock.calls[0][2].closed();
+		target.querySelector<HTMLButtonElement>('[data-concrnt-create]')!.click();
+		await flush();
 		expect(events.create).toHaveBeenCalledOnce();
+		expect(calls.popup.mock.calls[1][1]).toEqual({ mode: 'create', profile: 'main' });
+		calls.popup.mock.calls[1][2].closed();
+		rows(1)[0].querySelector<HTMLButtonElement>('[data-concrnt-open]')!.click();
 		expect(events.open).toHaveBeenCalledWith(C);
 		expect(calls.client.savePinnedLists).not.toHaveBeenCalled();
+	});
+
+	test('リストの窓を開いている間は、窓の中を押しても Esc でも板を閉じない（窓を閉じたら元どおり）', async () => {
+		const { target, events } = await mountEditor();
+		target.querySelector<HTMLButtonElement>('[data-concrnt-create]')!.click();
+		await flush();
+		const dialog = window.document.createElement('div');
+		dialog.setAttribute('data-concrnt-list-dialog', '');
+		const field = window.document.createElement('input');
+		dialog.append(field);
+		window.document.body.append(dialog);
+		cleanups.push(() => dialog.remove());
+		field.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		expect(events.close).not.toHaveBeenCalled();
+		// 2 度押しても窓は 1 つだけ。
+		target.querySelector<HTMLButtonElement>('[data-concrnt-create]')!.click();
+		await flush();
+		expect(calls.popup).toHaveBeenCalledTimes(1);
+		calls.popup.mock.calls[0][2].closed();
+		window.document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		expect(events.close).toHaveBeenCalledTimes(1);
 	});
 
 	test('板の中に × は置かず、Esc と外を押すと閉じる', async () => {

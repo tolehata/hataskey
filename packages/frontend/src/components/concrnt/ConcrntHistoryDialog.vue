@@ -52,8 +52,8 @@ const modal = useTemplateRef('modal');
 const busy = ref(false);
 const error = ref('');
 const notice = ref('');
-// 旗鯖fork: リストの項目の送った記録（list-item）の見出し
-const operationLabels = { post: historyCopy.post, reply: historyCopy.reply, quote: historyCopy.quote, reaction: historyCopy.reaction, 'delete-reaction': historyCopy.deleteReaction, 'pinned-lists': historyCopy.pinnedLists, 'emoji-packs': historyCopy.emojiPacks, 'list-item': historyCopy.listItem };
+// 旗鯖fork: リストの項目（list-item）と、リストを作る・直す・消す（list）の送った記録の見出し
+const operationLabels = { post: historyCopy.post, reply: historyCopy.reply, quote: historyCopy.quote, reaction: historyCopy.reaction, 'delete-reaction': historyCopy.deleteReaction, 'pinned-lists': historyCopy.pinnedLists, 'emoji-packs': historyCopy.emojiPacks, 'list-item': historyCopy.listItem, list: historyCopy.list };
 const statusLabels = { prepared: historyCopy.prepared, complete: historyCopy.complete, partial: historyCopy.partial, unknown: historyCopy.unknown, cancelled: historyCopy.cancelled, failed: historyCopy.failed };
 
 function close(): void { modal.value?.close(); }

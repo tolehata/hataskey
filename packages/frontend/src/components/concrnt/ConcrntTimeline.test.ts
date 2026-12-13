@@ -4,7 +4,7 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import ConcrntTimeline from './ConcrntTimeline.vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
-import { concrntDestinations, concrntPostHome, concrntPostedRevision } from '@/utility/concrnt/composer.js';
+import { concrntDestinations, concrntPostHome, concrntPostedRevision, refreshConcrntLists } from '@/utility/concrnt/composer.js';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey } from '@/utility/hataskey-timeline-new-notes.js';
@@ -449,6 +449,19 @@ describe('CTL realtime', () => {
 			await flush();
 			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
 			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+		});
+
+		test('when the list being read is deleted (lists re-read without it), the column reloads as home without saving', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			await mountTimeline({ listUri: 'list-other' });
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			calls.client.getTimeline.mockClear();
+			calls.client.getLists.mockResolvedValue([twoLists[0]]);
+			await refreshConcrntLists();
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.saveSelection).not.toHaveBeenCalled();
 		});
 
 		test('a list that no longer exists shows home without an error', async () => {

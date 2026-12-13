@@ -49,6 +49,21 @@ export const CONCRNT_SCHEMAS = {
 	delete: 'https://schema.concrnt.net/delete.json',
 } as const;
 
+/** 直そうとしたリストの文書が無い（ほかの端末や公式アプリで消えた）。何も書いていない。 */
+export class ConcrntListGoneError extends Error {
+	constructor() {
+		super('List not found');
+		this.name = 'ConcrntListGoneError';
+	}
+}
+
+/** リストの文書（list.json）に書く欄。null はその欄を外す（直すときだけ）。 */
+export interface ConcrntListChange {
+	name?: string;
+	iconURL?: string | null;
+	description?: string | null;
+}
+
 type Value = Record<string, unknown>;
 type WireDocument = Document<unknown>;
 interface ConcrntTarget {
@@ -1003,7 +1018,8 @@ export class ConcrntService {
 			const pin = pins.find(item => item.uri === uri);
 			const defaultProfile = stringOf(pin?.defaultProfile);
 			const iconUrl = stringOf(valueOf(doc.value).iconURL);
-			return { ...(iconUrl ? { iconUrl } : {}), uri, name: stringOf(valueOf(doc.value).name) ?? uri, timelines: [...new Set(timelines)], communities: [...new Set(communities)], pinned: Boolean(pin), excludeSelf: pin?.excludeSelf === true, defaultPostHome: pin?.defaultPostHome === true, defaultPostTimelines: stringsOf(pin?.defaultPostTimelines), ...(defaultProfile ? { defaultProfile } : {}) };
+			const description = stringOf(valueOf(doc.value).description);
+			return { ...(iconUrl ? { iconUrl } : {}), ...(description ? { description } : {}), uri, name: stringOf(valueOf(doc.value).name) ?? uri, timelines: [...new Set(timelines)], communities: [...new Set(communities)], pinned: Boolean(pin), excludeSelf: pin?.excludeSelf === true, defaultPostHome: pin?.defaultPostHome === true, defaultPostTimelines: stringsOf(pin?.defaultPostTimelines), ...(defaultProfile ? { defaultProfile } : {}) };
 		}));
 		return lists.sort((a, b) => {
 			const aIndex = pins.findIndex(pin => pin.uri === a.uri);
@@ -1309,6 +1325,143 @@ export class ConcrntService {
 	}
 
 	/**
+	 * 消すリストの URI。範囲の消し（uri + '*'）が、自分のそのリストと子の項目より広がらない形だけを通す：
+	 * 自分の CCID の …/profiles/<名前>/lists/<id> そのままの字で、末尾の / も * も無く、id は英数と . _ ~ - だけ（. と .. は除く）。
+	 */
+	private exactOwnListUri(listUri: string): { uri: string; profile: string } {
+		if (typeof listUri !== 'string' || listUri.includes('*') || listUri.endsWith('/')) throw new Error('Not an own list');
+		const own = this.ownListUri(listUri);
+		const id = own.uri.slice(own.uri.lastIndexOf('/') + 1);
+		if (own.uri !== listUri || !/^[A-Za-z0-9._~-]+$/.test(id) || id === '.' || id === '..') throw new Error('Not an own list');
+		return own;
+	}
+
+	/** リストの文書を読む（書く直前の読み直し）。無ければ null。自分の list.json でなければ投げる。 */
+	private async readList(uri: string): Promise<WireDocument | null> {
+		const document = await this.api.getDocument<unknown>(uri, this.domain, { cache: 'no-cache' }).catch(error => {
+			if (isNotFound(error)) return null;
+			throw error;
+		});
+		this.check();
+		if (!document) return null;
+		if (document.author !== this.ccid || document.schema !== CONCRNT_SCHEMAS.list) throw new Error('Unexpected list document');
+		return document;
+	}
+
+	/** リストが消えているか（文書が 404 で、中身の項目も残っていない）。読めないときは投げる。 */
+	private async listGone(uri: string): Promise<boolean> {
+		if (await this.readList(uri)) return false;
+		return !(await this.getListEntries(uri)).length;
+	}
+
+	/** 書く前に欄を確かめる。名前は前後の空白を落として空を断り、アイコンは https の URL だけ。 */
+	private static listChange(change: ConcrntListChange): ConcrntListChange {
+		const result: ConcrntListChange = {};
+		if (change.name !== undefined) {
+			const name = typeof change.name === 'string' ? change.name.trim() : '';
+			if (!name) throw new Error('List name is required');
+			result.name = name;
+		}
+		if (change.iconURL !== undefined) {
+			if (change.iconURL === null || change.iconURL === '') result.iconURL = null;
+			else {
+				const icon = publicHttps(change.iconURL);
+				if (!icon) throw new Error('List icon must be https');
+				result.iconURL = icon;
+			}
+		}
+		if (change.description !== undefined) {
+			const description = typeof change.description === 'string' ? change.description.trim() : '';
+			result.description = description || null;
+		}
+		return result;
+	}
+
+	/**
+	 * リストを作る（world-app の Lists.tsx の createList と同じく、鍵は時刻、schema は list.json）。
+	 * pin なら作れたあとにピンの末尾へ足す（書く直前に読み直す。既定の配る先はホーム）。
+	 * ピン留めだけ失敗したら、リストは作れたまま pinError で別に返す（world-app と同じ）。
+	 */
+	async createList(profile: string, value: { name: string; iconURL?: string; description?: string }, pin: boolean): Promise<{ uri: string; result: ConcrntPublishResult; pinResult?: ConcrntPublishResult; pinError?: string }> {
+		this.check();
+		const lists = `${concrntProfileUri(this.ccid, profile)}/lists`;
+		const change = ConcrntService.listChange({ name: value.name ?? '', iconURL: value.iconURL, description: value.description });
+		const uri = `${lists}/${Date.now().toString()}`;
+		const operation = this.operation('list', profile);
+		operation.steps.push(this.step('record', {
+			kind: 'record', key: uri, schema: CONCRNT_SCHEMAS.list,
+			value: { name: change.name, ...(change.iconURL ? { iconURL: change.iconURL } : {}), ...(change.description ? { description: change.description } : {}) },
+			author: this.ccid, createdAt: new Date(operation.createdAt),
+		}));
+		const result = await this.execute(operation, true);
+		if (result.status !== 'complete' || !pin) return { uri, result };
+		try {
+			const pinResult = await this.savePinnedLists(profile, current => current.some(item => item.uri === uri) ? current : [...current, { uri, defaultPostHome: true, defaultPostTimelines: [] }]);
+			return pinResult.status === 'complete' ? { uri, result, pinResult } : { uri, result, pinResult, pinError: pinResult.error ?? serviceCopy.incomplete };
+		} catch {
+			return { uri, result, pinError: serviceCopy.incomplete };
+		}
+	}
+
+	/**
+	 * リストの名前・アイコン・説明を直す。書く直前に読み直し、知らない欄と文書の policy は残す。null の欄は外す。
+	 * 文書が無ければ（ほかで消えた）書かずに ConcrntListGoneError を投げる。変わらなければ書かない。
+	 */
+	async updateList(listUri: string, change: ConcrntListChange): Promise<ConcrntPublishResult> {
+		this.check();
+		const { uri, profile } = this.ownListUri(listUri);
+		const fields = ConcrntService.listChange(change);
+		const current = await this.readList(uri);
+		if (!current) throw new ConcrntListGoneError();
+		const base = valueOf(current.value);
+		const next: Value = { ...base };
+		for (const [field, item] of Object.entries(fields)) {
+			if (item === null) delete next[field];
+			else if (item !== undefined) next[field] = item;
+		}
+		const operation = this.operation('list', profile);
+		if (stable(next) === stable(base)) return { ...this.result(operation), status: 'complete' };
+		operation.steps.push({
+			...this.step('record', {
+				kind: 'record', key: uri, schema: CONCRNT_SCHEMAS.list, value: next, author: this.ccid,
+				...(current.policy ? { policy: current.policy } : {}), createdAt: new Date(operation.createdAt),
+			}),
+			base: JSON.stringify(base),
+		});
+		return this.execute(operation, true);
+	}
+
+	/**
+	 * リストと中身をまとめて消す（world-app の client.deleteList と同じく `uri + '*'` の範囲の delete。
+	 * @concrnt/client の api.delete と同じ文書を、送った記録を通して自分のサーバーへ送る）。
+	 * 消せたら最新のピンを読み直し、入っていれば外す。ピンだけ失敗したら pinError で別に返す。
+	 */
+	async deleteList(profile: string, listUri: string): Promise<ConcrntPublishResult & { pinError?: string }> {
+		this.check();
+		const { uri, profile: owner } = this.exactOwnListUri(listUri);
+		if (profileName(profile) !== owner) throw new Error('Not an own list');
+		const operation = this.operation('list', owner);
+		operation.steps.push(this.step('delete', { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: `${uri}*`, createdAt: new Date(operation.createdAt) }));
+		const result = await this.execute(operation, true);
+		if (result.status !== 'complete') return result;
+		(this.api.cache as { invalidate?: (key: string) => void } | undefined)?.invalidate?.(uri);
+		try {
+			const unpinned = await this.savePinnedLists(owner, current => current.some(item => item.uri === uri) ? current.filter(item => item.uri !== uri) : current);
+			if (unpinned.status !== 'complete') return { ...result, pinError: unpinned.error ?? serviceCopy.incomplete };
+		} catch {
+			return { ...result, pinError: serviceCopy.incomplete };
+		}
+		return result;
+	}
+
+	/** ピン留めしたリストの 2 段目でのふるまいを、その項目だけ変える（savePinnedLists の上。ほかの項目と知らない欄は残す）。 */
+	updatePinnedListSettings(profile: string, uri: string, settings: Partial<Pick<ConcrntPinnedList, 'defaultPostHome' | 'defaultPostTimelines' | 'defaultProfile' | 'excludeSelf' | 'isIconTab'>>): Promise<ConcrntPublishResult> {
+		const allowed = ['defaultPostHome', 'defaultPostTimelines', 'defaultProfile', 'excludeSelf', 'isIconTab'];
+		const patch = Object.fromEntries(Object.entries(settings).filter(([key]) => allowed.includes(key)));
+		return this.savePinnedLists(profile, current => current.map(item => item.uri === uri ? { ...item, ...patch } : item));
+	}
+
+	/**
 	 * 探す（サーバーごとの一覧）のための、知っているサーバー。world-app の ClassicExplorer と同じく、自分のサーバーを先頭に足して重ねを除く。
 	 * 読めなければ自分のサーバーだけ。offline は答えの欄ではなく、サーバーごとに getServer が投げたかで決める
 	 * （先頭 50 件まで・同時に 4 件・1 件 5 秒で打ち切る）。ドメインが使えない形の項目は落とす。
@@ -1511,6 +1664,11 @@ export class ConcrntService {
 					step.state = gone ? 'confirmed' : 'unknown';
 					continue;
 				}
+				if (operation.type === 'list' && document.kind === 'delete' && typeof document.value === 'string') {
+					// リストを消す文書にも受け取りを探す鍵が無い。リストと中身が無くなっていれば、望んだ形になっている。
+					step.state = await this.listGone(document.value.replace(/\*$/, '')) ? 'confirmed' : 'unknown';
+					continue;
+				}
 				if (document.key) {
 					receipt = await this.api.getResource<SignedDocument>(document.key, step.domain, { cache: 'no-cache' });
 				} else if (document.associate) {
@@ -1611,6 +1769,45 @@ export class ConcrntService {
 		return this.result(operation);
 	}
 
+	/**
+	 * リストを作る・直す・消すの未送信の再開。書く前に読み直す。
+	 * 直す：いまが送る中身なら済み、記録した base なら書く、ほかで変わっていた・消えていたら書かずに止める（作り直さない）。
+	 * 作る：まだ無ければ書く。同じ中身があれば済み、違えば止める。消す：もう無ければ済み。
+	 * undefined を返したら、そのまま書いてよい。
+	 */
+	private async resumeList(operation: ConcrntOperation): Promise<ConcrntPublishResult | undefined> {
+		const step = operation.steps.find(item => item.state === 'prepared');
+		if (!step) return undefined;
+		const document = JSON.parse(step.document) as WireDocument;
+		const settle = async (error?: string): Promise<ConcrntPublishResult> => {
+			if (error) {
+				operation.status = 'cancelled';
+				operation.error = error;
+			} else {
+				step.state = 'confirmed';
+				operation.status = 'complete';
+				delete operation.error;
+			}
+			await this.save(operation);
+			return this.result(operation);
+		};
+		if (step.id === 'delete' && typeof document.value === 'string') {
+			return await this.listGone(document.value.replace(/\*$/, '')) ? settle() : undefined;
+		}
+		if (step.id !== 'record' || !document.key) return undefined;
+		const current = await this.readList(document.key);
+		this.check();
+		const now = current ? stable(valueOf(current.value)) : undefined;
+		if (step.base === undefined) {
+			if (!current) return undefined;
+			return now === stable(document.value) ? settle() : settle(serviceCopy.listChanged);
+		}
+		if (!current) return settle(serviceCopy.listGone);
+		if (now === stable(document.value)) return settle();
+		if (now === stable(JSON.parse(step.base))) return undefined;
+		return settle(serviceCopy.listChanged);
+	}
+
 	async retryOperation(operation: ConcrntOperation): Promise<ConcrntPublishResult> {
 		this.validateOperation(operation);
 		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error(serviceCopy.resultUnknown);
@@ -1624,6 +1821,10 @@ export class ConcrntService {
 		}
 		if (operation.type === 'list-item') {
 			const settled = await this.resumeListItem(operation);
+			if (settled) return settled;
+		}
+		if (operation.type === 'list') {
+			const settled = await this.resumeList(operation);
 			if (settled) return settled;
 		}
 		if (['post', 'reply', 'quote'].includes(operation.type)) {

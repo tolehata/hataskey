@@ -85,6 +85,8 @@ export interface ConcrntList {
 	defaultProfile?: string;
 	/** list.json の iconURL（よそから来た字のまま。描く前に safeConcrntMediaUrl を通す）。 */
 	iconUrl?: string;
+	/** list.json の description（リストを直す窓のはじめの値）。 */
+	description?: string;
 }
 
 export interface ConcrntMedia {
@@ -176,7 +178,7 @@ export interface ConcrntWriteStep {
 	document: string;
 	state: 'prepared' | 'submitting' | 'confirmed' | 'unknown';
 	receipt?: { cckv: string; ccfs: string };
-	/** 配列をまるごと書く文書だけ。書く直前に読み直した中身（JSON）。再開のとき、いまの文書と比べる。 */
+	/** 配列をまるごと書く文書と、リストを直す文書だけ。書く直前に読み直した中身（JSON）。再開のとき、いまの文書と比べる。 */
 	base?: string;
 }
 
@@ -187,7 +189,8 @@ export interface ConcrntOperation {
 	domain: string;
 	profile: string;
 	createdAt: string;
-	type: 'post' | 'reply' | 'quote' | 'reaction' | 'delete-reaction' | 'pinned-lists' | 'emoji-packs' | 'list-item';
+	/** list はリストの文書を作る・直す（record）・消す（delete。value は `<リストの URI>*` の範囲）。 */
+	type: 'post' | 'reply' | 'quote' | 'reaction' | 'delete-reaction' | 'pinned-lists' | 'emoji-packs' | 'list-item' | 'list';
 	status: 'prepared' | 'complete' | 'partial' | 'unknown' | 'cancelled' | 'failed';
 	steps: ConcrntWriteStep[];
 	/** Absent on records from before world-app destinations: those were strict public posts. */

@@ -5,7 +5,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import { CDID, ComputeCKID, GenerateIdentity, Sign } from '@concrnt/client';
-import { ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
+import { ConcrntListGoneError, ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
 import type { ConcrntOperation, ConcrntPinnedList } from './types.js';
@@ -1616,3 +1616,199 @@ describe('リストの中身と探すためのサーバーの読み取り', () =
 	});
 });
 
+describe('リストを作る・直す・消す（設計書 6.11）', () => {
+	const pinsUri = `${concrntProfileUri(self, 'main')}/lists`;
+	const listA = `${pinsUri}/1700000000001`;
+	const listB = `${pinsUri}/1700000000002`;
+	const pin = (uri: string, extra: Record<string, unknown> = {}) => ({ uri, defaultPostHome: false, defaultPostTimelines: [] as string[], ...extra });
+	const notFound = () => Object.assign(new Error('nf'), { code: 'network', status: 404 });
+	type Written = { kind: string; key?: string; schema: string; author: string; value: unknown; policy?: unknown };
+
+	function setupLists(options: ConcrntServiceOptions = {}) {
+		const saved: ConcrntOperation[] = [];
+		const made = setup({ onOperation: async operation => { saved.push(structuredClone(operation)); }, ...options });
+		// 無い文書は 404 で答える（setup の既定は形の無い失敗）。
+		made.api.getDocument.mockImplementation(async (uri: string) => {
+			const document = made.docs.get(uri);
+			if (!document) throw notFound();
+			return structuredClone(document);
+		});
+		const written = () => made.api.commit.mock.calls.map(call => call[0] as unknown as Written);
+		return { ...made, saved, written };
+	}
+
+	test('createList は list.json の文書を時刻の鍵で書き、pin なら読み直したピンの末尾に足す（既定の配る先はホーム）', async () => {
+		const { docs, service, saved, written } = setupLists();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA, { foo: 1 })]));
+		const now = vi.spyOn(Date, 'now').mockReturnValue(1765600000000);
+		try {
+			const created = await service.createList('main', { name: '写真部', iconURL: 'https://cdn.example/camera.png', description: '写真まわり' }, true);
+			expect(created.uri).toBe(`${pinsUri}/1765600000000`);
+			expect(created.result.status).toBe('complete');
+			expect(created.pinError).toBeUndefined();
+			const [document, pins] = written();
+			expect(document).toMatchObject({ kind: 'record', key: created.uri, schema: schemas.list, author: self, value: { name: '写真部', iconURL: 'https://cdn.example/camera.png', description: '写真まわり' } });
+			expect(pins).toMatchObject({ kind: 'record', key: pinsUri, schema: schemas.pinnedLists });
+			expect(pins.value).toEqual([pin(listA, { foo: 1 }), { uri: created.uri, defaultPostHome: true, defaultPostTimelines: [] }]);
+			expect(saved.filter(operation => operation.status === 'complete').map(operation => operation.type)).toEqual(['list', 'pinned-lists']);
+		} finally {
+			now.mockRestore();
+		}
+	});
+
+	test('pin: false ならピンは書かない。名前だけなら value は { name } だけ', async () => {
+		const { service, written } = setupLists();
+		const created = await service.createList('main', { name: '  友だち  ' }, false);
+		expect(created.result.status).toBe('complete');
+		expect(written()).toHaveLength(1);
+		expect(written()[0].value).toEqual({ name: '友だち' });
+	});
+
+	test('ピン留めに失敗しても作ったリストは消さず、pinError で別に知らせる', async () => {
+		const { docs, service, written } = setupLists();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, { items: [] }));
+		const created = await service.createList('main', { name: '写真部' }, true);
+		expect(created.result.status).toBe('complete');
+		expect(created.pinError).toBeTruthy();
+		expect(written()).toHaveLength(1);
+		expect(written()[0].schema).toBe(schemas.list);
+	});
+
+	test('名前が空・https でないアイコンは書かずに断る', async () => {
+		const { api, docs, service } = setupLists();
+		await expect(service.createList('main', { name: '   ' }, true)).rejects.toThrow();
+		await expect(service.createList('main', { name: 'a', iconURL: 'http://cdn.example/i.png' }, true)).rejects.toThrow();
+		await expect(service.createList('main', { name: 'a', iconURL: 'javascript:alert(1)' }, true)).rejects.toThrow();
+		await expect(service.createList('../x', { name: 'a' }, true)).rejects.toThrow();
+		docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+		await expect(service.updateList(listA, { name: '' })).rejects.toThrow();
+		await expect(service.updateList(listA, { iconURL: 'http://cdn.example/i.png' })).rejects.toThrow();
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('updateList は書く直前に読み直し、知らない欄 foo を残し、null の欄は外す', async () => {
+		const { api, docs, service, saved, written } = setupLists();
+		docs.set(listA, record(listA, schemas.list, { name: '旧', iconURL: 'https://cdn.example/i.png', description: '説明', foo: 1 }));
+		const result = await service.updateList(listA, { name: '新しい名前', iconURL: null });
+		expect(result.status).toBe('complete');
+		expect(api.getDocument).toHaveBeenCalledWith(listA, home, { cache: 'no-cache' });
+		expect(written()[0]).toMatchObject({ kind: 'record', key: listA, schema: schemas.list, author: self });
+		expect(written()[0].value).toEqual({ name: '新しい名前', description: '説明', foo: 1 });
+		expect(saved.at(-1)).toMatchObject({ type: 'list', profile: 'main', status: 'complete' });
+	});
+
+	test('updateList は文書の policy を落とさない。変わらないなら書かない', async () => {
+		const { docs, service, written } = setupLists();
+		const policy = { entries: [{ url: 'https://policy.concrnt.world/t/inline-read-write.json', params: { isReadPublic: false } }] };
+		docs.set(listA, { ...record(listA, schemas.list, { name: '旧' }), policy } as Document<unknown>);
+		await service.updateList(listA, { description: '足した' });
+		expect(written()[0].policy).toEqual(policy);
+		docs.set(listA, record(listA, schemas.list, { name: '同じ' }));
+		const same = await service.updateList(listA, { name: '同じ' });
+		expect(same.status).toBe('complete');
+		expect(written()).toHaveLength(1);
+	});
+
+	test('updateList は文書が無ければ書かずに ConcrntListGoneError を投げる', async () => {
+		const { api, service } = setupLists();
+		await expect(service.updateList(listA, { name: '新' })).rejects.toBeInstanceOf(ConcrntListGoneError);
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('updateList はほかの人のリスト・絵文字パックの一覧を断る', async () => {
+		const { api, service } = setupLists();
+		await expect(service.updateList(`${concrntProfileUri(other, 'main')}/lists/1`, { name: 'x' })).rejects.toThrow();
+		await expect(service.updateList(`cckv://${self}/concrnt.world/emojipacks`, { name: 'x' })).rejects.toThrow();
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('deleteList は uri + "*" を消し、読み直したピンから外す（ほかのピンと知らない欄は残す）', async () => {
+		const { docs, service, saved, written } = setupLists();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
+		await service.getPinnedLists('main');
+		// 読んだあとに、ほかの端末で並びと欄が変わった。
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listB, { bar: 2 }), pin(listA), pin('cckv://con1self/added')]));
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('complete');
+		const [removal, pins] = written();
+		expect(removal).toMatchObject({ kind: 'delete', schema: schemas.delete, author: self, value: `${listA}*` });
+		expect(removal.key).toBeUndefined();
+		expect(pins.value).toEqual([pin(listB, { bar: 2 }), pin('cckv://con1self/added')]);
+		expect(saved.filter(operation => operation.status === 'complete').map(operation => operation.type)).toEqual(['list', 'pinned-lists']);
+	});
+
+	test('deleteList はピンに入っていなければピンを書かない', async () => {
+		const { docs, service, written } = setupLists();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listB)]));
+		await service.deleteList('main', listA);
+		expect(written()).toHaveLength(1);
+		expect(written()[0].kind).toBe('delete');
+	});
+
+	test('deleteList は、範囲の消しがそのリストより広がりうる URI を書かずに断る', async () => {
+		const { api, service } = setupLists();
+		for (const uri of [
+			pinsUri, `${pinsUri}/`, `${listA}/`, `${listA}*`, `${listA}/*`, `${listA}/child`, `${pinsUri}/*`, `${pinsUri}/..`, `${pinsUri}/%2F`,
+			`${concrntProfileUri(other, 'main')}/lists/1700000000001`, `cckv://${self}/concrnt.world/emojipacks`, `cckv://${self}/concrnt.world/emojipacks/x`,
+			concrntProfileUri(self, 'main'), `${listA}?x=1`, `${listA}#x`, `ccfs://${self}/concrnt.world/profiles/main/lists/1`, `https://example.com/lists/1`,
+		]) {
+			await expect(service.deleteList('main', uri), uri).rejects.toThrow();
+		}
+		// プロフィールが違う（work のピンを main のリストで書き換えない）。
+		await expect(service.deleteList('work', listA)).rejects.toThrow();
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('updatePinnedListSettings はその項目だけを変え、ほかの項目とその項目の知らない欄を残す', async () => {
+		const { docs, service, saved, written } = setupLists();
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA, { foo: 1, defaultProfile: 'work' }), pin(listB, { bar: 2 })]));
+		const result = await service.updatePinnedListSettings('main', listA, { defaultPostHome: true, defaultPostTimelines: ['cckv://con1com/t'], excludeSelf: true, isIconTab: true });
+		expect(result.status).toBe('complete');
+		expect(written()[0].value).toEqual([
+			{ uri: listA, defaultPostHome: true, defaultPostTimelines: ['cckv://con1com/t'], foo: 1, defaultProfile: 'work', excludeSelf: true, isIconTab: true },
+			pin(listB, { bar: 2 }),
+		]);
+		expect(saved.at(-1)).toMatchObject({ type: 'pinned-lists', status: 'complete' });
+	});
+
+	describe('送った記録（list）の再開と確かめ', () => {
+		test('未送信の直すは、ほかで中身が変わっていたら書かずに止め、元のままなら書く', async () => {
+			const { api, docs, service } = setupLists();
+			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			const first = await service.updateList(listA, { name: '新' });
+			const operation = structuredClone(first.operation);
+			operation.status = 'failed';
+			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+			api.commit.mockClear();
+			docs.set(listA, record(listA, schemas.list, { name: 'ほかの端末で変えた' }));
+			expect((await service.retryOperation(structuredClone(operation))).status).toBe('cancelled');
+			expect(api.commit).not.toHaveBeenCalled();
+			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			expect((await service.retryOperation(structuredClone(operation))).status).toBe('complete');
+			expect(api.commit).toHaveBeenCalledTimes(1);
+		});
+
+		test('未送信の直すは、ほかで消えていたら作り直さずに止める', async () => {
+			const { api, docs, service } = setupLists();
+			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			const first = await service.updateList(listA, { name: '新' });
+			const operation = structuredClone(first.operation);
+			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+			api.commit.mockClear();
+			docs.delete(listA);
+			expect((await service.retryOperation(operation)).status).toBe('cancelled');
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('送ったか分からない消すは、リストと中身が無くなっていれば済みにする', async () => {
+			const { api, docs, service } = setupLists();
+			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			api.commit.mockRejectedValueOnce(new Error('dropped'));
+			const result = await service.deleteList('main', listA);
+			expect(result.status).toBe('unknown');
+			expect((await service.resolveOperation(structuredClone(result.operation))).status).toBe('unknown');
+			docs.delete(listA);
+			expect((await service.resolveOperation(structuredClone(result.operation))).status).toBe('complete');
+		});
+	});
+});

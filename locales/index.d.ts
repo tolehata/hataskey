@@ -63332,6 +63332,14 @@ export interface Locale extends ILocale {
                  * 画像をアップロードできませんでした。
                  */
                 "uploadFailed": string;
+                /**
+                 * ほかの端末や公式アプリでリストが変わっていたので、書かずに止めました。もう一度操作してください。
+                 */
+                "listChanged": string;
+                /**
+                 * ほかの端末や公式アプリでリストが消えていたので、書かずに止めました。
+                 */
+                "listGone": string;
             };
             "_connection": {
                 /**
@@ -63756,6 +63764,10 @@ export interface Locale extends ILocale {
                  * リストの中身の更新
                  */
                 "listItem": string;
+                /**
+                 * リストの作成・編集・削除
+                 */
+                "list": string;
                 /**
                  * 送信準備済み
                  */
@@ -64278,6 +64290,188 @@ export interface Locale extends ILocale {
                  * リストはコンカレントのアカウントに保存され、ほかのコンカレントのアプリでも同じ並びになります。
                  */
                 "footer": string;
+            };
+            "_listEditDialog": {
+                /**
+                 * 新しいリスト
+                 */
+                "createTitle": string;
+                /**
+                 * リストを直す
+                 */
+                "editTitle": string;
+                /**
+                 * 名前
+                 */
+                "name": string;
+                /**
+                 * リストの名前
+                 */
+                "namePlaceholder": string;
+                /**
+                 * 説明
+                 */
+                "description": string;
+                /**
+                 * なくてもよい
+                 */
+                "optional": string;
+                /**
+                 * どんなリストか
+                 */
+                "descriptionPlaceholder": string;
+                /**
+                 * アイコンを選ぶ
+                 */
+                "chooseIcon": string;
+                /**
+                 * 絵文字を選ぶ
+                 */
+                "chooseEmoji": string;
+                /**
+                 * アイコンを外す
+                 */
+                "removeIcon": string;
+                /**
+                 * アイコンの画像は https の URL だけ使えます。ほかの絵文字を選んでください。
+                 */
+                "iconHttpsOnly": string;
+                /**
+                 * 作ったら2段目にピン留めする
+                 */
+                "pinOnCreate": string;
+                /**
+                 * 中身は、作ったあとで「探す」から足せます。
+                 */
+                "createHint": string;
+                /**
+                 * 2段目でのふるまい
+                 */
+                "behaviour": string;
+                /**
+                 * ピン留めしているリストだけ
+                 */
+                "behaviourHint": string;
+                /**
+                 * 投稿の既定の配る先
+                 */
+                "defaultDestinations": string;
+                /**
+                 * このリストを開いて投稿するとき、はじめから選んでおくTL
+                 */
+                "defaultDestinationsHint": string;
+                /**
+                 * 投稿するプロフィール
+                 */
+                "defaultProfile": string;
+                /**
+                 * 自分の投稿を除く
+                 */
+                "excludeSelf": string;
+                /**
+                 * このリストのTLに、自分の投稿を出さない
+                 */
+                "excludeSelfHint": string;
+                /**
+                 * アイコンだけのタブ
+                 */
+                "iconTab": string;
+                /**
+                 * 2段目で名前を出さず、アイコンだけにする
+                 */
+                "iconTabHint": string;
+                /**
+                 * 中身
+                 */
+                "contents": string;
+                /**
+                 * コミュニティ {c} · ユーザー {u}
+                 */
+                "contentsCount": ParameterizedString<"c" | "u">;
+                /**
+                 * コミュニティ
+                 */
+                "communities": string;
+                /**
+                 * ユーザー
+                 */
+                "users": string;
+                /**
+                 * まだ何も入っていません。
+                 */
+                "contentsEmpty": string;
+                /**
+                 * 中身を読み込めませんでした。
+                 */
+                "contentsFailed": string;
+                /**
+                 * 読み込み中
+                 */
+                "loading": string;
+                /**
+                 * 名前の分からないTL
+                 */
+                "unknownName": string;
+                /**
+                 * リストから外す
+                 */
+                "removeItem": string;
+                /**
+                 * 探して足す
+                 */
+                "findAndAdd": string;
+                /**
+                 * リストを直すに戻る
+                 */
+                "backToEdit": string;
+                /**
+                 * リストを消す
+                 */
+                "delete": string;
+                /**
+                 * 「{name}」と中身をまとめて消します。ほかのコンカレのアプリからも消えます。取り消せません。
+                 */
+                "deleteConfirm": ParameterizedString<"name">;
+                /**
+                 * 消す
+                 */
+                "deleteOk": string;
+                /**
+                 * やめる
+                 */
+                "cancel": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * 作る
+                 */
+                "create": string;
+                /**
+                 * 保存できませんでした。
+                 */
+                "saveFailed": string;
+                /**
+                 * リストを消せませんでした。
+                 */
+                "deleteFailed": string;
+                /**
+                 * リストから外せませんでした。
+                 */
+                "removeFailed": string;
+                /**
+                 * リストは作れましたが、2段目へのピン留めはできませんでした。リストの板から、もう一度ピン留めしてください。
+                 */
+                "pinFailed": string;
+                /**
+                 * リストは消せましたが、2段目のピン留めを外せませんでした。リストの板で確かめてください。
+                 */
+                "unpinFailed": string;
+                /**
+                 * このリストは、ほかの端末や公式アプリで消されていました。
+                 */
+                "gone": string;
             };
             "_emojiPackPanel": {
                 /**

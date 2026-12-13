@@ -6,7 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 旗鯖fork: CTL の 2 段目の「リストを編集」の板（設計書 6.11）。
 「2段目に並べる」（先頭のホームは動かせない。ドラッグか、つまみを選んで上下の矢印で並べ替え）と「ピン留めしていない」に分けて並べる。
-ピン留め・外す・並べ替えは saveConcrntPins（書く直前に読み直し、送った記録を通す）で書く。直す・新しいリストの窓は Task 14 がつなぐ（ここは知らせだけ）。
+ピン留め・外す・並べ替えは saveConcrntPins（書く直前に読み直し、送った記録を通す）で書く。直す・新しいリストは、リストの窓（ConcrntListEditDialog）を開く。
+窓を開いている間は、窓の中を押しても Esc でも板を閉じない（窓が閉じたら元どおり）。
 中身の数（コミュニティ N・ユーザー N）は getListEntries（Task 12）が入るまで出さない。
 閉じるのは 2 段目の開いたボタン（× に変わる）・Esc・外を押したとき。板の中に × は置かない。
 -->
@@ -16,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<header :class="$style.header">
 		<b>{{ editorCopy.title }}</b>
 		<span :class="$style.count">{{ editorCopyX.count({ n: numberFormatter.format(lists.length) }) }}</span>
-		<button type="button" class="_button" :class="$style.create" data-concrnt-create @click="emit('create')"><i class="ti ti-plus" aria-hidden="true"></i>{{ editorCopy.create }}</button>
+		<button type="button" class="_button" :class="$style.create" data-concrnt-create @click="openCreate"><i class="ti ti-plus" aria-hidden="true"></i>{{ editorCopy.create }}</button>
 	</header>
 	<p v-if="error" :class="$style.error" role="alert">{{ error }}</p>
 	<div :class="$style.section" data-concrnt-list-section>
@@ -47,7 +48,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="$style.capsule">
 						<button type="button" class="_button" :class="$style.capsuleButton" data-concrnt-pin data-on :aria-label="editorCopy.unpin" :title="editorCopy.unpin" :disabled="concrntPinState.saving" @click="unpin(element.uri)"><i class="ti ti-pin" aria-hidden="true"></i></button>
 						<span :class="$style.capsuleDivider" aria-hidden="true"></span>
-						<button type="button" class="_button" :class="$style.capsuleButton" data-concrnt-edit :aria-label="editorCopy.edit" :title="editorCopy.edit" @click="emit('edit', element.uri)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
+						<button type="button" class="_button" :class="$style.capsuleButton" data-concrnt-edit :aria-label="editorCopy.edit" :title="editorCopy.edit" @click="openEdit(element.uri)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
 					</span>
 				</li>
 			</template>
@@ -64,7 +65,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<span :class="$style.capsule">
 					<button type="button" class="_button" :class="$style.capsuleButton" data-concrnt-pin :aria-label="editorCopy.pin" :title="editorCopy.pin" :disabled="concrntPinState.saving" @click="pin(list.uri)"><i class="ti ti-pin" aria-hidden="true"></i></button>
 					<span :class="$style.capsuleDivider" aria-hidden="true"></span>
-					<button type="button" class="_button" :class="$style.capsuleButton" data-concrnt-edit :aria-label="editorCopy.edit" :title="editorCopy.edit" @click="emit('edit', list.uri)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
+					<button type="button" class="_button" :class="$style.capsuleButton" data-concrnt-edit :aria-label="editorCopy.edit" :title="editorCopy.edit" @click="openEdit(list.uri)"><i class="ti ti-pencil" aria-hidden="true"></i></button>
 				</span>
 			</li>
 		</ul>
@@ -79,6 +80,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ConcrntList, ConcrntPinnedList } from '@/utility/concrnt/types.js';
 import { concrntPinState, concrntVisiblePins, saveConcrntPins } from '@/utility/concrnt/composer.js';
+import { concrntState } from '@/utility/concrnt/runtime.js';
+import * as os from '@/os.js';
 import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 import { versatileLang } from '@/utility/intl-const.js';
@@ -199,11 +202,39 @@ function unpin(uri: string): void {
 	void save(current => current.filter(item => item.uri !== uri));
 }
 
+// ===== リストの窓（作る・直す。設計書 6.11） =====
+/** 窓を開いている間は、板を閉じない（窓の中の操作や Esc で、うしろの板まで閉じないように）。 */
+let dialogOpen = false;
+
+async function openDialog(props: { mode: 'create' } | { mode: 'edit'; uri: string }): Promise<void> {
+	if (dialogOpen) return;
+	dialogOpen = true;
+	try {
+		const component = (await import('@/components/concrnt/ConcrntListEditDialog.vue')).default;
+		const { dispose } = os.popup(component, { ...props, profile: concrntState.settings.profile }, {
+			closed: () => { dialogOpen = false; dispose(); },
+		});
+	} catch {
+		// 窓を読み込めなかった（つながらないなど）。板はそのまま使えるようにする。
+		dialogOpen = false;
+	}
+}
+
+function openCreate(): void {
+	emit('create');
+	void openDialog({ mode: 'create' });
+}
+
+function openEdit(uri: string): void {
+	emit('edit', uri);
+	void openDialog({ mode: 'edit', uri });
+}
+
 // ===== 閉じる（Esc・外を押したとき） =====
 let restoreFocus: HTMLElement | null = null;
 
 function onKeydown(event: KeyboardEvent): void {
-	if (event.key !== 'Escape' || event.defaultPrevented) return;
+	if (event.key !== 'Escape' || event.defaultPrevented || dialogOpen) return;
 	event.preventDefault();
 	emit('close');
 	if (restoreFocus?.isConnected) restoreFocus.focus();
@@ -211,7 +242,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 function onPointerdown(event: Event): void {
 	const target = event.target as Node | null;
-	if (!target || rootEl.value?.contains(target)) return;
+	if (!target || dialogOpen || rootEl.value?.contains(target)) return;
 	// 2 段目の開いたボタンは、自分で開け閉めする（ここで閉じると、押した知らせで開き直す）。
 	// 旗鯖fork: デッキの列のなかでは、同じ列の開いたボタンだけを無視する（ほかの列のボタンを押したら、この列の板は閉じる）。
 	const opener = target instanceof Element ? target.closest('[data-concrnt-panel-opener]') : null;
