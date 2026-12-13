@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import cfmRaw from '@concrnt/cfm';
 import { describe, expect, test } from 'vitest';
 import { CONCRNT_CFM_INLINE, CONCRNT_CFM_ZWSP, escapeConcrntCfmText, parseConcrntCfm } from './cfm.js';
 import type { ConcrntCfmNode } from './cfm.js';
@@ -33,6 +34,12 @@ function flatten(nodes: ConcrntCfmNode[]): string {
 
 function normalize(s: string): string {
 	return s.split(CONCRNT_CFM_ZWSP).join('').replace(/＊/g, '*').replace(/｀/g, '`').replace(/［/g, '[').replace(/\n+$/, '');
+}
+
+// escape の結果を読み手に直接渡し、投げずに読めることを確かめる（parseConcrntCfm は投げると Text に落ちて隠れる）。
+function expectParsesWithoutThrow(esc: string): void {
+	if (esc === '') return;
+	expect(() => cfmRaw.parse(esc), JSON.stringify(esc)).not.toThrow();
 }
 
 const ALLOWED = new Set(['Text', 'Line', 'newline', 'URL', 'Emoji']);
@@ -113,9 +120,20 @@ describe('escapeConcrntCfmText', () => {
 
 	test('行頭の見出し・引用・コードフェンス・details・marquee を崩す', () => {
 		for (const s of ['# a', '### a', '> a', '```js\nx\n```', '<details>\n<summary>s</summary>\nb\n</details>', '<marquee>a</marquee>', '<emojipack src="https://a.example/p">']) {
-			const r = parseConcrntCfm(escapeConcrntCfmText(s));
+			const esc = escapeConcrntCfmText(s);
+			expectParsesWithoutThrow(esc);
+			const r = parseConcrntCfm(esc);
 			for (const k of findTypes(r)) expect(ALLOWED.has(k)).toBe(true);
 			expect(normalize(flatten(r))).toBe(s);
+		}
+	});
+
+	test('marquee は崩れて、読み手が投げない', () => {
+		for (const s of ['<marquee>a</marquee>', 'x\n<marquee>流れる</marquee>\ny']) {
+			const esc = escapeConcrntCfmText(s);
+			expect(esc).not.toBe(s);
+			expectParsesWithoutThrow(esc);
+			expect(findTypes(parseConcrntCfm(esc)).has('Marquee')).toBe(false);
 		}
 	});
 
@@ -143,15 +161,12 @@ describe('escapeConcrntCfmText', () => {
 			let s = '';
 			for (let j = 0; j < n; j++) s += parts[Math.floor(rnd() * parts.length)];
 			const esc = escapeConcrntCfmText(s);
+			expectParsesWithoutThrow(esc);
 			const r = parseConcrntCfm(esc);
 			for (const k of findTypes(r)) {
 				if (!ALLOWED.has(k)) throw new Error(`${JSON.stringify(s)} -> ${JSON.stringify(esc)} has ${k}`);
 			}
-			if (!(r.length === 1 && r[0].type === 'Text')) {
-				expect(normalize(flatten(r))).toBe(normalize(s));
-			} else {
-				expect(normalize(r[0].type === 'Text' ? r[0].body : '')).toBe(normalize(s));
-			}
+			expect(normalize(flatten(r))).toBe(normalize(s));
 		}
 	});
 });
