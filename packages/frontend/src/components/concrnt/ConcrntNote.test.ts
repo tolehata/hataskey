@@ -10,6 +10,9 @@ import type * as mfm from 'mfm-js';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
+import { CONCRNT_DETAIL_PAGE } from '@/utility/concrnt/detail.js';
+import * as os from '@/os.js';
+import { i18n } from '@/i18n.js';
 
 const calls = vi.hoisted(() => ({
 	mediaLists: [] as { url: string; isSensitive: boolean }[][],
@@ -395,5 +398,59 @@ describe('ConcrntNote: プロフィールのページを開く', () => {
 		(el.querySelector('[class*="rerouteName"]') as HTMLButtonElement).click();
 		await flush();
 		expect(calls.push).toHaveBeenCalledExactlyOnceWith('/concrnt/users/con1author');
+	});
+});
+
+describe('投稿のページへの入口', () => {
+	const noteCopy = i18n.ts._hata._concrnt._note;
+	const path = `/concrnt/messages/${encodeURIComponent(base.uri)}`;
+	type MenuItem = { text?: string; action?: () => void };
+
+	async function mountIn(detailUris: string[] | null): Promise<HTMLElement> {
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(ConcrntNote, { message: base, visualMode: 'hataskey-normal' }) });
+		app.component('Mfm', MfmStub);
+		app.component('MkTime', { render: () => h('time') });
+		if (detailUris) app.provide(CONCRNT_DETAIL_PAGE, { isCurrent: (uri: string) => detailUris.includes(uri) });
+		app.mount(target);
+		cleanups.push(() => { app.unmount(); target.remove(); });
+		await flush();
+		return target;
+	}
+
+	function menuItems(el: HTMLElement): MenuItem[] {
+		vi.mocked(os.popupMenu).mockClear();
+		el.querySelector<HTMLButtonElement>(`button[aria-label="${noteCopy.more}"]`)!.click();
+		return vi.mocked(os.popupMenu).mock.calls[0]?.[0] as MenuItem[];
+	}
+
+	test('「…」のメニューに「投稿のページ」があり、押すとページへ進む', async () => {
+		calls.push.mockClear();
+		const el = await mountIn(null);
+		const item = menuItems(el).find(entry => entry.text === noteCopy.postPage);
+		expect(item).toBeDefined();
+		item!.action!();
+		await flush();
+		expect(calls.push).toHaveBeenCalledExactlyOnceWith(path);
+	});
+
+	test('詳細のページの中のカードでは「投稿のページ」を出さない', async () => {
+		const el = await mountIn([]);
+		expect(menuItems(el).some(entry => entry.text === noteCopy.postPage)).toBe(false);
+	});
+
+	test('日時のボタンは「投稿のページを開く」と読み上げ、いま開いている投稿なら進まない', async () => {
+		calls.push.mockClear();
+		const current = await mountIn([base.uri]);
+		const time = current.querySelector<HTMLButtonElement>(`button[aria-label="${noteCopy.openPage}"]`);
+		expect(time).not.toBeNull();
+		time!.click();
+		await flush();
+		expect(calls.push).not.toHaveBeenCalled();
+		const other = await mountIn(['cckv://con1author/concrnt.world/profiles/main/posts/other']);
+		other.querySelector<HTMLButtonElement>(`button[aria-label="${noteCopy.openPage}"]`)!.click();
+		await flush();
+		expect(calls.push).toHaveBeenCalledExactlyOnceWith(path);
 	});
 });

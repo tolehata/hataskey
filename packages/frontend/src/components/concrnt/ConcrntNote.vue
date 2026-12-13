@@ -53,7 +53,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 					<button class="_button" :class="$style.name" @click="openProfilePage(message.author, message.authorProfile)">{{ authorName }}</button>
 					<span v-if="message.authorProfile !== 'main'" :class="$style.subprofile">{{ message.authorProfile }}</span>
 				</template>
-				<button class="_button" :class="$style.time" :title="new Date(message.createdAt).toLocaleString()" @click="openDetail(message.uri)"><MkTime :time="message.createdAt"/></button>
+				<button class="_button" :class="$style.time" :title="new Date(message.createdAt).toLocaleString()" :aria-label="noteCopy.openPage" @click="openDetail(message.uri)"><MkTime :time="message.createdAt"/></button>
 				<span v-if="message.visibility === 'restricted'" :class="$style.badge" :title="noteCopy.restricted"><i class="ti ti-lock"></i></span>
 			</header>
 			<button v-if="message.kind === 'reply' && message.targetUri" class="_button" :class="$style.replyContext" @click="openDetail(message.targetUri)">
@@ -159,6 +159,7 @@ import { prefer } from '@/preferences.js';
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 import { openConcrntDocument, openConcrntHistory, openConcrntMessage, openConcrntPostForm, openConcrntUser } from '@/utility/concrnt/composer.js';
 import { DI } from '@/di.js';
+import { CONCRNT_DETAIL_PAGE } from '@/utility/concrnt/detail.js';
 import { i18n } from '@/i18n.js';
 const noteCopy = i18n.ts._hata._concrnt._note;
 const noteCopyX = i18n.tsx._hata._concrnt._note;
@@ -274,8 +275,12 @@ function openProfilePage(ccid: string, profileId: string): void {
 }
 
 // 日時・返信先・引用元は投稿の詳細のページへ進む（設計書 6.5）。ページの中ではその枠のルーターで進む。
+// 詳細のページの中で、いま開いている投稿を押したときは同じ道すじへ進まない。
+const detailPage = inject(CONCRNT_DETAIL_PAGE, null);
+
 function openDetail(uri: string | undefined): void {
-	if (uri) void openConcrntMessage(uri, pageRouter);
+	if (!uri || detailPage?.isCurrent(uri)) return;
+	void openConcrntMessage(uri, pageRouter);
 }
 
 function reply(): void { void openConcrntPostForm({ target: props.message, mode: 'reply' }); }
@@ -342,7 +347,8 @@ async function toggleReaction(reaction: ConcrntReaction): Promise<void> {
 
 function showMenu(ev: MouseEvent): void {
 	os.popupMenu([
-		// 「詳細」は元の文書と署名の窓（設計書 6.5）。
+		// 「投稿のページ」は詳細のページの中のカードでは出さない。「詳細」は元の文書と署名の窓（設計書 6.5）。
+		...(detailPage ? [] : [{ text: noteCopy.postPage, icon: 'ti ti-message', action: () => openDetail(props.message.uri) }]),
 		{ text: noteCopy.details, icon: 'ti ti-file-text', action: () => { void openConcrntDocument(props.message.uri, props.message.webUrl); } },
 		{ text: noteCopy.copyLink, icon: 'ti ti-link', action: () => { copyToClipboard(props.message.webUrl); os.toast(noteCopy.linkCopied); } },
 		{ type: 'divider' },
@@ -544,6 +550,11 @@ onBeforeUnmount(() => { alive = false; hideReactionTip(); });
 	margin-left: auto;
 	font-size: .85em;
 	opacity: .7;
+	/* 見た目の大きさは変えず、押せる所だけ広げる。 */
+	padding: 6px 8px;
+	margin-top: -6px;
+	margin-right: -8px;
+	margin-bottom: -6px;
 
 	&:hover { text-decoration: underline; }
 }

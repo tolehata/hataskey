@@ -15761,6 +15761,8 @@ _hata:
       failed: "無法完成處理。"
       removeReaction: "要撤銷此反應嗎？"
       details: "詳情"
+      postPage: "貼文頁面"
+      openPage: "開啟貼文頁面"
       copyLink: "複製連結"
       linkCopied: "已複製連結"
       openInConcrnt: "在 Concrnt 中開啟"
@@ -16039,6 +16041,8 @@ _hata:
       uriCopied: "已複製 URI"
       openInConcrnt: "在 Concrnt 中開啟"
       failed: "無法取得原始文件。"
+      uriMismatch: "URI 與文件不一致"
+      truncated: "內容較長，僅顯示一部分。複製可取得全文。"
     _toasts:
       title: "Concrnt 通知"
       close: "關閉通知"

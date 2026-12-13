@@ -5,6 +5,14 @@
 
 // 旗鯖fork: コンカレの投稿の詳細のページ（設計書 6.5）で使う、DOM を持たない決まり。
 
+import type { InjectionKey } from 'vue';
+
+/**
+ * 投稿の詳細のページが中のカード（ConcrntNote）に渡す印。これがあるカードは「…」に「投稿のページ」を出さず、
+ * いま開いている投稿の日時を押しても同じ道すじへは進まない。
+ */
+export const CONCRNT_DETAIL_PAGE: InjectionKey<{ isCurrent: (uri: string) => boolean }> = Symbol('concrnt-detail-page');
+
 export type ConcrntDistributionKind = 'home' | 'list' | 'community' | 'activitypub' | 'bluesky' | 'timeline';
 
 export interface ConcrntDistributionChip {

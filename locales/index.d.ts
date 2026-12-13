@@ -63643,6 +63643,14 @@ export interface Locale extends ILocale {
                  */
                 "details": string;
                 /**
+                 * 投稿のページ
+                 */
+                "postPage": string;
+                /**
+                 * 投稿のページを開く
+                 */
+                "openPage": string;
+                /**
                  * リンクをコピー
                  */
                 "copyLink": string;
@@ -64720,6 +64728,14 @@ export interface Locale extends ILocale {
                  * 元の文書を取得できませんでした。
                  */
                 "failed": string;
+                /**
+                 * URI と文書が合いません
+                 */
+                "uriMismatch": string;
+                /**
+                 * 長いので一部だけ出しています。全文はコピーで取れます。
+                 */
+                "truncated": string;
             };
             "_toasts": {
                 /**

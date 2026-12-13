@@ -16309,6 +16309,8 @@ _hata:
       failed: "Couldn't complete the action."
       removeReaction: "Remove this reaction?"
       details: "Details"
+      postPage: "Post page"
+      openPage: "Open the post page"
       copyLink: "Copy link"
       linkCopied: "Link copied"
       openInConcrnt: "Open in Concrnt"
@@ -16587,6 +16589,8 @@ _hata:
       uriCopied: "URI copied"
       openInConcrnt: "Open in Concrnt"
       failed: "Couldn't load the original document."
+      uriMismatch: "The URI doesn't match the document"
+      truncated: "This is long, so only part of it is shown. Copy to get the full text."
     _toasts:
       title: "Concrnt notifications"
       close: "Close notification"

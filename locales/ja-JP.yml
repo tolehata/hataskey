@@ -16460,6 +16460,8 @@ _hata:
       failed: "処理を完了できませんでした。"
       removeReaction: "このリアクションを取り消しますか？"
       details: "詳細"
+      postPage: "投稿のページ"
+      openPage: "投稿のページを開く"
       copyLink: "リンクをコピー"
       linkCopied: "リンクをコピーしました"
       openInConcrnt: "コンカレントで開く"
@@ -16738,6 +16740,8 @@ _hata:
       uriCopied: "URIをコピーしました"
       openInConcrnt: "コンカレントで開く"
       failed: "元の文書を取得できませんでした。"
+      uriMismatch: "URI と文書が合いません"
+      truncated: "長いので一部だけ出しています。全文はコピーで取れます。"
     _toasts:
       title: "コンカレントの通知"
       close: "通知を閉じる"

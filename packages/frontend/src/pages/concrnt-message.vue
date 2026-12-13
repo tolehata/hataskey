@@ -103,7 +103,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, provide, reactive, ref, watch } from 'vue';
 import type { ConcrntMessage, ConcrntReactionEntry } from '@/utility/concrnt/types.js';
 import type { ConcrntDistributionKind } from '@/utility/concrnt/detail.js';
 import MkButton from '@/components/MkButton.vue';
@@ -118,7 +118,7 @@ import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/ut
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 import { concrntListState, concrntMessageUriOf, openConcrntMessage, openConcrntUser } from '@/utility/concrnt/composer.js';
 import {
-	CONCRNT_ANCESTOR_FIRST, CONCRNT_ANCESTOR_LIMIT, CONCRNT_ANCESTOR_STEP, CONCRNT_DISTRIBUTION_ICONS, CONCRNT_DISTRIBUTION_LIMIT, concrntDistributionChips,
+	CONCRNT_ANCESTOR_FIRST, CONCRNT_ANCESTOR_LIMIT, CONCRNT_ANCESTOR_STEP, CONCRNT_DETAIL_PAGE, CONCRNT_DISTRIBUTION_ICONS, CONCRNT_DISTRIBUTION_LIMIT, concrntDistributionChips,
 } from '@/utility/concrnt/detail.js';
 import { concrntDisplayName } from '@/utility/concrnt/content.js';
 import { concrntAvatarUrl, concrntEmojiUrl } from '@/utility/concrnt/media.js';
@@ -150,6 +150,11 @@ const tab = ref<Tab>('reply');
 const emptyFeed = <T>(): Feed<T> => ({ items: [], next: null, loading: false, loaded: false, failed: false, unavailable: 0 });
 const feeds = reactive({ reply: emptyFeed<ConcrntMessage>(), reroute: emptyFeed<ConcrntMessage>(), reaction: emptyFeed<ConcrntReactionEntry>() });
 let request = 0;
+
+// 中のカードに、ここが詳細のページだと知らせる（「投稿のページ」を出さない・いまの投稿へは進まない）。
+provide(CONCRNT_DETAIL_PAGE, {
+	isCurrent: uri => uri === props.uri || uri === message.value?.uri || (message.value?.key !== undefined && uri === message.value.key),
+});
 
 const visualMode = computed(() => (prefer.r['simpleUi.deckMode']?.value ?? false) ? 'hataskey-deck' as const : 'hataskey-normal' as const);
 const numberFormatter = new Intl.NumberFormat(versatileLang);

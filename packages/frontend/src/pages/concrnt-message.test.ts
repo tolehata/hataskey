@@ -423,6 +423,27 @@ describe('元の文書と署名の窓', () => {
 		expect((await openWindow()).textContent).toContain(documentCopy.unknownKey);
 	});
 
+	test('URI と文書が合わないときは、その理由を出す', async () => {
+		calls.signed.mockResolvedValue(signed({ valid: false, status: 'invalid', signer: 'master', keyId: undefined, uriMismatch: true }));
+		const el = await openWindow();
+		expect(el.textContent).toContain(documentCopy.invalid);
+		expect(el.querySelector('[data-uri-mismatch]')?.textContent).toContain(documentCopy.uriMismatch);
+		calls.signed.mockResolvedValue(signed());
+		expect((await openWindow()).querySelector('[data-uri-mismatch]')).toBeNull();
+	});
+
+	test('元の JSON は 200,000 字で切って一言を添え、コピーは全文のまま', async () => {
+		const json = `{"body":"${'あ'.repeat(250_000)}"}`;
+		calls.signed.mockResolvedValue(signed({ json }));
+		const el = await openWindow();
+		expect(el.querySelector('pre')?.textContent).toHaveLength(200_000);
+		expect(el.querySelector('[data-truncated]')?.textContent).toContain(documentCopy.truncated);
+		el.querySelector<HTMLElement>('[data-copy-json]')!.click();
+		expect(calls.copy).toHaveBeenLastCalledWith(json);
+		calls.signed.mockResolvedValue(signed());
+		expect((await openWindow()).querySelector('[data-truncated]')).toBeNull();
+	});
+
 	test('JSON・URI をコピーでき、コンカレで開ける', async () => {
 		calls.signed.mockResolvedValue(signed());
 		const el = await openWindow();

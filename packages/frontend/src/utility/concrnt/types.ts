@@ -239,6 +239,8 @@ export interface ConcrntSignedDocument {
 	schema: string;
 	/** サブキーの ID（cck…）。主鍵のときは無い。 */
 	keyId?: string;
+	/** 読んだ URI と文書が合わない（持ち主が書き手でない、cckv の key が違う）。このとき valid は false。 */
+	uriMismatch?: true;
 }
 
 /** CTL の 2 段目の右のカプセルから開く板。 */

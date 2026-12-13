@@ -1386,10 +1386,31 @@ describe('投稿の詳細の読み取り（設計書 6.5）', () => {
 			await expect(service.getSignedDocument(uri)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'unknown' });
 		});
 
+		test('ccfs の URI で、持ち主（ホスト）と書き手が違えば、署名が正しくても URI と文書が合わない', async () => {
+			const foreignCcfs = `ccfs://${sub.CCID}/concrnt/0123456789abcdefghjkmnpqrs`;
+			const ownCcfs = `ccfs://${master.CCID}/concrnt/0123456789abcdefghjkmnpqrs`;
+			const sd = (target: string): SignedDocument => ({ cckv: '', ccfs: target, document: body, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, body) } });
+			const { service } = withResources({ [foreignCcfs]: sd(foreignCcfs), [ownCcfs]: sd(ownCcfs) });
+			await expect(service.getSignedDocument(foreignCcfs)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'master', uriMismatch: true });
+			const own = await service.getSignedDocument(ownCcfs);
+			expect(own).toMatchObject({ valid: true, status: 'valid' });
+			expect(own.uriMismatch).toBeUndefined();
+		});
+
+		test('cckv の URI で、文書の key が URI と違えば（同じ書き手の別の文書）、署名が正しくても合わない', async () => {
+			const otherKey = `cckv://${master.CCID}/concrnt.world/profiles/main/posts/another`;
+			const { service } = withResources({ [otherKey]: { cckv: otherKey, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, body) } } });
+			await expect(service.getSignedDocument(otherKey)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'master', uriMismatch: true });
+			const sd: SignedDocument = { cckv: otherKey, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-subkey', signature: Sign(sub.privateKey, body), key: keyUri } };
+			const keyDocument: SignedDocument = { cckv: keyUri, ccfs: '', document: keyBody, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, keyBody) } };
+			const second = withResources({ [otherKey]: sd, [keyUri]: keyDocument });
+			await expect(second.service.getSignedDocument(otherKey)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'subkey', uriMismatch: true });
+		});
+
 		test('URI の持ち主と書き手が違う文書は、署名が正しくても正しくない', async () => {
 			const foreignUri = `cckv://${sub.CCID}/concrnt.world/profiles/main/posts/signed`;
 			const { service } = withResources({ [foreignUri]: { cckv: foreignUri, ccfs: '', document: body, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(master.privateKey, body) } } });
-			await expect(service.getSignedDocument(foreignUri)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'master' });
+			await expect(service.getSignedDocument(foreignUri)).resolves.toMatchObject({ valid: false, status: 'invalid', signer: 'master', uriMismatch: true });
 		});
 	});
 });

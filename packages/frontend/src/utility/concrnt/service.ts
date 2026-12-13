@@ -709,19 +709,21 @@ export class ConcrntService {
 		const document = parseSigned(sd);
 		const parsed: unknown = JSON.parse(sd.document);
 		const json = JSON.stringify({ cckv: sd.cckv, ccfs: sd.ccfs, document: parsed, proof: sd.proof }, null, 2);
-		const base = { json, author: document.author, schema: document.schema };
+		// URI と文書が合うか。持ち主（ホスト）は書き手の CCID で、cckv なら文書の key が URI と同じこと。
+		// 相手のサーバーが別の人・同じ人の別の文書を返しても、署名が正しいだけで「正しい」とは出さない。
+		// ccfs の cdid が中身の hash に合うかは見ない（cdid の作り方がサーバーの側にあり、@concrnt/client からは確かめられない）。
+		const uriMatches = parsedUri.hostname === document.author.toLowerCase() && (parsedUri.protocol !== 'cckv:' || document.key === uri);
+		const base = { json, author: document.author, schema: document.schema, ...(uriMatches ? {} : { uriMismatch: true as const }) };
 		const proof = valueOf(sd.proof);
-		// cckv の持ち主（ホスト）と書き手が違う文書は、署名が正しくても、この URI の文書としては認めない。
-		const ownerOk = parsedUri.protocol !== 'cckv:' || parsedUri.hostname === document.author.toLowerCase();
 		if (proof.type === 'concrnt-ecrecover-direct') {
-			const valid = ownerOk && signatureOk(sd.document, proof.signature, document.author);
+			const valid = uriMatches && signatureOk(sd.document, proof.signature, document.author);
 			return { ...base, signer: 'master', valid, status: valid ? 'valid' : 'invalid' };
 		}
 		if (proof.type === 'concrnt-ecrecover-subkey') {
 			const key = stringOf(proof.key) ?? '';
 			const match = /^cckv:\/\/([a-z0-9]{1,100})\/keys\/(cck[a-z0-9]{1,100})$/.exec(key);
 			const keyId = match?.[2];
-			if (!match || !keyId || match[1] !== document.author || !ownerOk || !signatureOk(sd.document, proof.signature, keyId)) {
+			if (!match || !keyId || match[1] !== document.author || !uriMatches || !signatureOk(sd.document, proof.signature, keyId)) {
 				return { ...base, signer: 'subkey', ...(keyId ? { keyId } : {}), valid: false, status: 'invalid' };
 			}
 			let keySigned: SignedDocument;

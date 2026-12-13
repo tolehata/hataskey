@@ -15874,6 +15874,8 @@ _hata:
       failed: "无法完成处理。"
       removeReaction: "要撤销此回应吗？"
       details: "详情"
+      postPage: "帖子页面"
+      openPage: "打开帖子页面"
       copyLink: "复制链接"
       linkCopied: "已复制链接"
       openInConcrnt: "在 Concrnt 中打开"
@@ -16152,6 +16154,8 @@ _hata:
       uriCopied: "已复制 URI"
       openInConcrnt: "在 Concrnt 中打开"
       failed: "无法获取原始文档。"
+      uriMismatch: "URI 与文档不一致"
+      truncated: "内容较长，仅显示一部分。复制可获取全文。"
     _toasts:
       title: "Concrnt 通知"
       close: "关闭通知"

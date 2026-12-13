@@ -26,6 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<dt>{{ copy.result }}</dt>
 					<dd :class="$style[result.status]" data-signature-status>
 						<i :class="statusIcon" aria-hidden="true"></i> {{ statusLabel }}
+						<span v-if="result.uriMismatch" :class="$style.reason" data-uri-mismatch>{{ copy.uriMismatch }}</span>
 					</dd>
 					<dt>{{ copy.key }}</dt>
 					<dd>
@@ -46,7 +47,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<section :class="$style.section">
 				<h3 :class="$style.heading">{{ copy.raw }}</h3>
 				<!-- よそから来た文書。補間の字だけで出す（v-html は使わない）。 -->
-				<pre :class="$style.json" tabindex="0">{{ result.json }}</pre>
+				<p v-if="truncated" :class="$style.truncated" data-truncated>{{ copy.truncated }}</p>
+				<pre :class="$style.json" tabindex="0">{{ shownJson }}</pre>
 			</section>
 		</template>
 	</div>
@@ -88,6 +90,10 @@ const failed = ref(false);
 
 const statusLabel = computed(() => result.value?.status === 'valid' ? copy.valid : result.value?.status === 'unverifiable' ? copy.unverifiable : copy.invalid);
 const statusIcon = computed(() => result.value?.status === 'valid' ? 'ti ti-circle-check' : result.value?.status === 'unverifiable' ? 'ti ti-help-circle' : 'ti ti-alert-triangle');
+/** 元の JSON は長くても描きすぎないよう、この字数で切って出す（コピーは全文）。 */
+const JSON_DISPLAY_LIMIT = 200_000;
+const truncated = computed(() => (result.value?.json.length ?? 0) > JSON_DISPLAY_LIMIT);
+const shownJson = computed(() => result.value ? result.value.json.slice(0, JSON_DISPLAY_LIMIT) : '');
 const shortSchema = computed(() => result.value?.schema.replace(/^https:\/\/schema\.concrnt\.(?:world|net)\//, '') ?? '');
 
 function close(): void { windowEl.value?.close(); }
@@ -165,6 +171,21 @@ onMounted(async () => {
 .valid { color: var(--MI_THEME-success); font-weight: bold; }
 .invalid { color: var(--MI_THEME-error); font-weight: bold; }
 .unverifiable { font-weight: bold; }
+
+.reason {
+	display: block;
+	margin-top: 2px;
+	font-weight: normal;
+	color: var(--MI_THEME-fg);
+	opacity: .8;
+}
+
+.truncated {
+	margin: 0 0 8px;
+	font-size: .85em;
+	opacity: .75;
+	text-wrap: pretty;
+}
 
 .id {
 	font-family: var(--MI-monospace, monospace);
