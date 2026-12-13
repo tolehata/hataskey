@@ -8,7 +8,7 @@ import { normalizeConcrntServerInfo } from './server-info.js';
 import type { ConcrntServerInfo } from './server-info.js';
 import type { Api, Document, SignedDocument } from '@concrnt/client';
 import type {
-	ConcrntEmoji, ConcrntEmojiPackage, ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntNotification,
+	ConcrntCommunity, ConcrntEmoji, ConcrntEmojiPackage, ConcrntKnownServer, ConcrntList, ConcrntListEntry, ConcrntMedia, ConcrntMessage, ConcrntNotification,
 	ConcrntOperation, ConcrntPage, ConcrntPinnedList, ConcrntPostInput, ConcrntProfile, ConcrntProfileDetail, ConcrntPublishResult,
 	ConcrntReactionEntry, ConcrntReactionUsers, ConcrntSignedDocument, ConcrntTimelineInfo, ConcrntUploadOptions, ConcrntUserProfile, ConcrntVisibility, ConcrntWriteStep,
 } from './types.js';
@@ -136,7 +136,7 @@ function publicHttps(value: unknown): string | undefined {
  * よそから来たサーバーの名前（entity の domain など）を、聞きに行く先にしてよいホスト名か確かめる。
  * パス・ユーザー・ポート・空白・IP・ドットの無い名前・内向きの名前ははじく。
  */
-function safeConcrntHost(value: unknown): string | undefined {
+export function safeConcrntHost(value: unknown): string | undefined {
 	if (typeof value !== 'string') return undefined;
 	const host = value.toLowerCase();
 	if (host.length > 253 || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host)) return undefined;
@@ -1212,6 +1212,119 @@ export class ConcrntService {
 		return { key, document, domain, profile: profileOf(document.author, document) };
 	}
 
+	/** 自分のリストの URI（cckv://<自分の CCID>/…。末尾の / は落とす）と、その送った記録に付けるプロフィール名。ほかの人のリストは断る。 */
+	private ownListUri(listUri: string): { uri: string; profile: string } {
+		let parsed: URL;
+		try { parsed = resourceUri(listUri); } catch { throw new Error('Invalid list uri'); }
+		const path = parsed.pathname.replace(/\/+$/, '');
+		// URL はホスト名を小文字にするので、CCID も小文字で比べる。
+		if (parsed.protocol !== 'cckv:' || parsed.hostname !== this.ccid.toLowerCase() || !path) throw new Error('Not an own list');
+		const profile = /^\/concrnt\.world\/profiles\/([^/]+)\/lists\/[^/]+$/.exec(path)?.[1];
+		return { uri: `cckv://${this.ccid}${path}`, profile: profile && !/[%?#\\\s]/.test(profile) ? profile : 'main' };
+	}
+
+	/**
+	 * リストの中身（reference.json の項目）。自分のリストだけ。自分が書いたものでない・参照の形でない・
+	 * cckv/ccfs の URI でない href の項目は飛ばす（getLists と同じく、読める形のものだけを扱う）。
+	 */
+	async getListEntries(listUri: string): Promise<ConcrntListEntry[]> {
+		this.check();
+		const { uri } = this.ownListUri(listUri);
+		const prefix = `${uri}/`;
+		const entries = await readWithRetry(() => this.api.queryAll({ prefix }, this.domain, { cache: 'no-cache' }));
+		this.check();
+		return entries.flatMap(sd => {
+			let document: WireDocument;
+			try { document = parseSigned(sd); } catch { return []; }
+			const key = document.key ?? sd.cckv;
+			const value = valueOf(document.value);
+			const href = stringOf(value.href);
+			if (document.schema !== CONCRNT_SCHEMAS.reference || document.author !== this.ccid || !key?.startsWith(prefix) || !href) return [];
+			try { resourceUri(href); } catch { return []; }
+			const schema = stringOf(value.schema);
+			return [{ key, href, ...(schema ? { schema } : {}) }];
+		});
+	}
+
+	/** 項目の鍵は一覧の下の CDID.newFromStringX(href)（world-app の list.ts の addItem と同じ）。 */
+	private listItemKey(uri: string, item: string): string {
+		return `${uri}/${CDID.newFromStringX(item).toString()}`;
+	}
+
+	private listItemHref(item: string): string {
+		try { resourceUri(item); } catch { throw new Error('Invalid list item'); }
+		return item;
+	}
+
+	/** リストに項目（コミュニティ・ユーザーの timeline の cckv/ccfs の URI）を足す。もう入っていれば書かずに alreadyAdded で返す。 */
+	async addListItem(listUri: string, item: string, schema: string): Promise<ConcrntPublishResult> {
+		this.check();
+		const { uri, profile } = this.ownListUri(listUri);
+		const href = this.listItemHref(item);
+		if (!publicHttps(schema)) throw new Error('Invalid list item schema');
+		const key = this.listItemKey(uri, href);
+		const operation = this.operation('list-item', profile);
+		if ((await this.getListEntries(uri)).some(entry => entry.key === key || entry.href === href)) return { ...this.result(operation), status: 'complete', alreadyAdded: true };
+		operation.steps.push(this.step('entry', {
+			kind: 'record', key, schema: CONCRNT_SCHEMAS.reference, value: { href, schema }, author: this.ccid, createdAt: new Date(operation.createdAt),
+		}));
+		return this.execute(operation, true);
+	}
+
+	/** リストから項目を消す（delete の文書）。同じ鍵と、同じ href で入っているほかの鍵の項目をまとめて消す。 */
+	async removeListItem(listUri: string, item: string): Promise<ConcrntPublishResult> {
+		this.check();
+		const { uri, profile } = this.ownListUri(listUri);
+		const href = this.listItemHref(item);
+		const keys = new Set([this.listItemKey(uri, href)]);
+		for (const entry of await this.getListEntries(uri)) if (entry.href === href) keys.add(entry.key);
+		const operation = this.operation('list-item', profile);
+		for (const key of keys) operation.steps.push(this.step('delete', { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: key, createdAt: new Date(operation.createdAt) }));
+		return this.execute(operation, true);
+	}
+
+	/** 探す（サーバーごとの一覧）のための、自分のサーバーが知っているサーバー。ドメインが使えない形の項目は落とす。 */
+	async getKnownServers(): Promise<ConcrntKnownServer[]> {
+		this.check();
+		const raw: unknown = await readWithRetry(() => this.api.requestConcrntApi<unknown>(this.domain, 'net.concrnt.core.known-servers', undefined));
+		this.check();
+		const items = Array.isArray(raw) ? raw : Array.isArray(valueOf(raw).content) ? valueOf(raw).content as unknown[] : Array.isArray(valueOf(raw).items) ? valueOf(raw).items as unknown[] : [];
+		const seen = new Set<string>();
+		return items.flatMap(item => {
+			const entry = valueOf(item);
+			const domain = safeConcrntHost(entry.domain);
+			if (!domain || seen.has(domain)) return [];
+			seen.add(domain);
+			const meta = valueOf(entry.meta);
+			const nickname = stringOf(meta.nickname)?.slice(0, 100);
+			const logo = publicHttps(meta.logo);
+			return [{ domain, ...(nickname ? { nickname } : {}), ...(logo ? { logo } : {}), offline: entry.offline === true || entry.online === false }];
+		});
+	}
+
+	/** そのサーバーが持つコミュニティ（t/community.json）。ドメインが使えない形なら、何も聞かずに投げる。 */
+	async getServerCommunities(domain: string): Promise<ConcrntCommunity[]> {
+		this.check();
+		const host = safeConcrntHost(domain);
+		if (!host) throw new Error('Invalid server domain');
+		const prefix = `cckv://${host}/concrnt.world/communities/`;
+		const docs = await this.publicRead(api => api.queryAll({ prefix, schema: CONCRNT_SCHEMAS.communityTimeline }, host, { cache: 'no-cache' }));
+		this.check();
+		return docs.flatMap(sd => {
+			let document: WireDocument;
+			try { document = parseSigned(sd); } catch { return []; }
+			const uri = document.key ?? sd.cckv;
+			const value = valueOf(document.value);
+			const name = stringOf(value.name);
+			if (document.schema !== CONCRNT_SCHEMAS.communityTimeline || !uri?.startsWith(prefix) || !name) return [];
+			const shortname = stringOf(value.shortname);
+			const description = stringOf(value.description);
+			const icon = publicHttps(value.icon);
+			const banner = publicHttps(value.banner);
+			return [{ uri, name: name.slice(0, 100), ...(shortname ? { shortname } : {}), ...(description ? { description } : {}), ...(icon ? { icon } : {}), ...(banner ? { banner } : {}) }];
+		});
+	}
+
 	private operation(type: ConcrntOperation['type'], profile: string, visibility: ConcrntPostInput['visibility'] = 'public'): ConcrntOperation {
 		return { version: 1, id: crypto.randomUUID(), ccid: this.ccid, domain: this.domain, profile, createdAt: new Date().toISOString(), type, status: 'prepared', steps: [], ...(visibility === 'inherit' ? { visibility } : {}) };
 	}
@@ -1341,6 +1454,13 @@ export class ConcrntService {
 					step.state = gone ? 'confirmed' : 'unknown';
 					continue;
 				}
+				if (operation.type === 'list-item' && document.kind === 'delete' && typeof document.value === 'string') {
+					// 項目を消す文書にも受け取りを探す鍵が無い。項目が一覧から消えていれば、望んだ形になっている。
+					const key = document.value;
+					const gone = !(await this.getListEntries(key.slice(0, key.lastIndexOf('/')))).some(entry => entry.key === key);
+					step.state = gone ? 'confirmed' : 'unknown';
+					continue;
+				}
 				if (document.key) {
 					receipt = await this.api.getResource<SignedDocument>(document.key, step.domain, { cache: 'no-cache' });
 				} else if (document.associate) {
@@ -1419,6 +1539,28 @@ export class ConcrntService {
 		return this.result(operation);
 	}
 
+	/**
+	 * リストの項目は 1 つずつ書くので、配列の base と比べる resumeIfStale は使わない。
+	 * 未送信の段ごとに読み直し、もう望んだ形（項目がある・項目が消えている）なら書かずに済ませる。
+	 * undefined を返したら、残りの段をそのまま書いてよい。
+	 */
+	private async resumeListItem(operation: ConcrntOperation): Promise<ConcrntPublishResult | undefined> {
+		for (const step of operation.steps) {
+			if (step.state !== 'prepared') continue;
+			const document = JSON.parse(step.document) as WireDocument;
+			const key = step.id === 'entry' ? document.key : step.id === 'delete' && typeof document.value === 'string' ? document.value : undefined;
+			if (!key) continue;
+			const entries = await this.getListEntries(key.slice(0, key.lastIndexOf('/')));
+			if (step.id === 'entry' ? entries.some(entry => entry.key === key) : !entries.some(entry => entry.key === key)) step.state = 'confirmed';
+		}
+		this.check();
+		if (!operation.steps.every(step => step.state === 'confirmed')) return undefined;
+		operation.status = 'complete';
+		delete operation.error;
+		await this.save(operation);
+		return this.result(operation);
+	}
+
 	async retryOperation(operation: ConcrntOperation): Promise<ConcrntPublishResult> {
 		this.validateOperation(operation);
 		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error(serviceCopy.resultUnknown);
@@ -1428,6 +1570,10 @@ export class ConcrntService {
 		}
 		if (operation.type === 'emoji-packs') {
 			const settled = await this.resumeEmojiPacks(operation);
+			if (settled) return settled;
+		}
+		if (operation.type === 'list-item') {
+			const settled = await this.resumeListItem(operation);
 			if (settled) return settled;
 		}
 		if (['post', 'reply', 'quote'].includes(operation.type)) {

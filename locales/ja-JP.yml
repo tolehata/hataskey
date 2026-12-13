@@ -16488,6 +16488,7 @@ _hata:
       deleteReaction: "リアクション解除"
       pinnedLists: "ピン留めの更新"
       emojiPacks: "絵文字パックの更新"
+      listItem: "リストの中身の更新"
       prepared: "送信準備済み"
       complete: "完了"
       partial: "一部完了"

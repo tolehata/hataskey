@@ -57,6 +57,7 @@ function setup(options: ConcrntServiceOptions = {}) {
 		getAssociationsAll: vi.fn(async () => [] as SignedDocument[]),
 		getAssociations: vi.fn(async (_uri?: string, _query?: unknown) => ({ items: [] as SignedDocument[], next: null as string | null, prev: null })),
 		commit: vi.fn(async (document: Document<unknown>, _domain?: string) => signed(document)),
+		requestConcrntApi: vi.fn(async (_host?: string, _endpoint?: string, _args?: unknown) => [] as unknown),
 		callConcrntApi: vi.fn(async (_host?: string, _endpoint?: string, _args?: unknown, _init?: unknown) => ({ content: { url: 'https://storage.example/upload?signed=one', file: { url: 'https://storage.example/image.png' } } })),
 	};
 	const anonymous = { cache: {}, getDocument: vi.fn(lookup) };
@@ -1414,3 +1415,119 @@ describe('投稿の詳細の読み取り（設計書 6.5）', () => {
 		});
 	});
 });
+
+describe('リストの中身と探すためのサーバーの読み取り', () => {
+	const list = `${concrntProfileUri(self, 'main')}/lists/l1`;
+	const community = 'cckv://con1com/concrnt.world/communities/c1';
+	const expectedKey = `${list}/${CDID.newFromStringX(community).toString()}`;
+
+	function setupList(options: ConcrntServiceOptions = {}) {
+		const saved: ConcrntOperation[] = [];
+		const made = setup({ onOperation: async operation => { saved.push(structuredClone(operation)); }, ...options });
+		return { ...made, saved };
+	}
+
+	test('addListItem は reference.json の項目を書く。listUri の末尾の / は有っても無くても同じ', async () => {
+		for (const uri of [list, `${list}/`]) {
+			const { api, service, saved } = setupList();
+			const result = await service.addListItem(uri, community, schemas.communityTimeline);
+			expect(result.status).toBe('complete');
+			const [document] = api.commit.mock.calls.map(call => call[0]);
+			expect(document).toMatchObject({ kind: 'record', key: expectedKey, schema: schemas.reference, value: { href: community, schema: schemas.communityTimeline }, author: self });
+			expect(saved.at(-1)).toMatchObject({ type: 'list-item', profile: 'main', status: 'complete' });
+		}
+	});
+
+	test('addListItem は、もう入っていれば書かない', async () => {
+		const { api, service } = setupList();
+		api.queryAll.mockResolvedValue([signed(record(expectedKey, schemas.reference, { href: community, schema: schemas.communityTimeline }))]);
+		const result = await service.addListItem(list, community, schemas.communityTimeline);
+		expect(result).toMatchObject({ status: 'complete', alreadyAdded: true });
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('removeListItem は同じ鍵を delete で消し、送った記録に残る', async () => {
+		const { api, service, saved } = setupList();
+		const result = await service.removeListItem(`${list}/`, community);
+		expect(result.status).toBe('complete');
+		expect(api.commit.mock.calls[0][0]).toMatchObject({ kind: 'delete', schema: schemas.delete, value: expectedKey, author: self });
+		expect(saved.some(operation => operation.type === 'list-item')).toBe(true);
+	});
+
+	test('ほかの人のリスト・形の違う URI・取り込めない項目は書かずに断る', async () => {
+		const { api, service } = setupList();
+		const theirs = `${concrntProfileUri(other, 'main')}/lists/l1`;
+		await expect(service.addListItem(theirs, community, schemas.communityTimeline)).rejects.toThrow();
+		await expect(service.removeListItem(theirs, community)).rejects.toThrow();
+		await expect(service.getListEntries(theirs)).rejects.toThrow();
+		await expect(service.addListItem('https://example.com/lists', community, schemas.communityTimeline)).rejects.toThrow();
+		await expect(service.addListItem(`cckv://${self}/concrnt.world/profiles/main/lists/l1?x=1`, community, schemas.communityTimeline)).rejects.toThrow();
+		await expect(service.addListItem(list, 'https://example.com/x', schemas.communityTimeline)).rejects.toThrow();
+		await expect(service.addListItem(list, 'javascript:alert(1)', schemas.communityTimeline)).rejects.toThrow();
+		await expect(service.addListItem(list, community, 'not a url')).rejects.toThrow();
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('getListEntries は自分の reference の項目だけを返し、壊れた項目は飛ばす', async () => {
+		const { api, service } = setupList();
+		api.queryAll.mockResolvedValue([
+			signed(record(`${list}/a`, schemas.reference, { href: community, schema: schemas.communityTimeline })),
+			signed(record(`${list}/b`, schemas.reference, { href: 'https://example.com/x' })),
+			signed(record(`${list}/c`, schemas.markdown, { href: community })),
+			signed(record(`${list}/d`, schemas.reference, { href: community }, other)),
+			signed(record(`${list}/e`, schemas.reference, { href: 'cckv://con1u/concrnt.world/profiles/main/home-timeline' })),
+		]);
+		await expect(service.getListEntries(list)).resolves.toEqual([
+			{ key: `${list}/a`, href: community, schema: schemas.communityTimeline },
+			{ key: `${list}/e`, href: 'cckv://con1u/concrnt.world/profiles/main/home-timeline' },
+		]);
+		expect(api.queryAll).toHaveBeenCalledWith({ prefix: `${list}/` }, home, { cache: 'no-cache' });
+	});
+
+	test('送ったか分からない項目の再送は、もう望んだ形なら書かない', async () => {
+		const { api, service } = setupList();
+		const first = await service.addListItem(list, community, schemas.communityTimeline);
+		api.commit.mockClear();
+		const operation = structuredClone(first.operation);
+		operation.status = 'failed';
+		operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+		api.queryAll.mockResolvedValue([signed(record(expectedKey, schemas.reference, { href: community, schema: schemas.communityTimeline }))]);
+		const retried = await service.retryOperation(operation);
+		expect(retried.status).toBe('complete');
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('getKnownServers は known-servers を読み、不正なドメインは落とす', async () => {
+		const { api, service } = setupList();
+		api.requestConcrntApi.mockResolvedValue([
+			{ domain: 'a.example', meta: { nickname: 'エー', logo: 'https://cdn.example/a.png' } },
+			{ domain: 'b.example', meta: { logo: 'javascript:x' }, online: false },
+			{ domain: 'evil.example/path' },
+			{ domain: 'localhost' },
+			{ nope: 1 },
+		]);
+		await expect(service.getKnownServers()).resolves.toEqual([
+			{ domain: 'a.example', nickname: 'エー', logo: 'https://cdn.example/a.png', offline: false },
+			{ domain: 'b.example', offline: true },
+		]);
+		expect(api.requestConcrntApi).toHaveBeenCalledWith(home, 'net.concrnt.core.known-servers', undefined);
+	});
+
+	test('getServerCommunities は不正なドメインを断り、コミュニティの timeline だけを返す', async () => {
+		const { api, service } = setupList();
+		await expect(service.getServerCommunities('evil.example/path')).rejects.toThrow();
+		await expect(service.getServerCommunities('127.0.0.1')).rejects.toThrow();
+		expect(api.queryAll).not.toHaveBeenCalled();
+		const prefix = 'cckv://a.example/concrnt.world/communities/';
+		api.queryAll.mockResolvedValue([
+			signed(record(`${prefix}x`, schemas.communityTimeline, { name: '写真部', shortname: 'photo', description: '説明', icon: 'https://cdn.example/i.png', banner: 'javascript:x' }, 'con1a')),
+			signed(record(`${prefix}y`, schemas.communityTimeline, { shortname: 'no-name' }, 'con1a')),
+			signed(record('cckv://elsewhere/z', schemas.communityTimeline, { name: 'ほか' }, 'con1a')),
+		]);
+		await expect(service.getServerCommunities('A.example')).resolves.toEqual([
+			{ uri: `${prefix}x`, name: '写真部', shortname: 'photo', description: '説明', icon: 'https://cdn.example/i.png' },
+		]);
+		expect(api.queryAll).toHaveBeenCalledWith({ prefix, schema: schemas.communityTimeline }, 'a.example', { cache: 'no-cache' });
+	});
+});
+

@@ -63753,6 +63753,10 @@ export interface Locale extends ILocale {
                  */
                 "emojiPacks": string;
                 /**
+                 * リストの中身の更新
+                 */
+                "listItem": string;
+                /**
                  * 送信準備済み
                  */
                 "prepared": string;

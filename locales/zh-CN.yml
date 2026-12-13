@@ -15902,6 +15902,7 @@ _hata:
       deleteReaction: "撤销回应"
       pinnedLists: "更新固定列表"
       emojiPacks: "更新表情包"
+      listItem: "更新列表内容"
       prepared: "已准备发送"
       complete: "完成"
       partial: "部分完成"

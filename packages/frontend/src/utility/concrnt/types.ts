@@ -47,6 +47,30 @@ export interface ConcrntReactionUsers {
 	users: ConcrntReactionUser[];
 }
 
+/** 探す（サーバーごとの一覧）で並べるコミュニティ。t/community.json の欄と uri。 */
+export interface ConcrntCommunity {
+	uri: string;
+	name: string;
+	shortname?: string;
+	description?: string;
+	icon?: string;
+	banner?: string;
+}
+
+/** リストの中身の 1 項目（reference.json）。 */
+export interface ConcrntListEntry {
+	key: string;
+	href: string;
+	schema?: string;
+}
+
+export interface ConcrntKnownServer {
+	domain: string;
+	nickname?: string;
+	logo?: string;
+	offline: boolean;
+}
+
 export interface ConcrntList {
 	uri: string;
 	name: string;
@@ -162,7 +186,7 @@ export interface ConcrntOperation {
 	domain: string;
 	profile: string;
 	createdAt: string;
-	type: 'post' | 'reply' | 'quote' | 'reaction' | 'delete-reaction' | 'pinned-lists' | 'emoji-packs';
+	type: 'post' | 'reply' | 'quote' | 'reaction' | 'delete-reaction' | 'pinned-lists' | 'emoji-packs' | 'list-item';
 	status: 'prepared' | 'complete' | 'partial' | 'unknown' | 'cancelled' | 'failed';
 	steps: ConcrntWriteStep[];
 	/** Absent on records from before world-app destinations: those were strict public posts. */

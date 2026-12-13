@@ -16337,6 +16337,7 @@ _hata:
       deleteReaction: "Remove reaction"
       pinnedLists: "Pinned lists update"
       emojiPacks: "Emoji packs update"
+      listItem: "List items update"
       prepared: "Ready to send"
       complete: "Done"
       partial: "Partly done"
