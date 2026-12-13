@@ -63869,7 +63869,7 @@ export interface Locale extends ILocale {
                  */
                 "cancelReasonFileGone": string;
                 /**
-                 * 24時間以内に送信できなかったため、同時投稿を取り消しました。
+                 * 24時間以内に送信できなかったため、送信を中止しました。
                  */
                 "cancelReasonExpired": string;
                 /**
@@ -64355,7 +64355,7 @@ export interface Locale extends ILocale {
                  */
                 "hataskeyHint": string;
                 /**
-                 * Hataskeyのノートのみ削除します。
+                 * Hataskeyのノートのみ削除します。ノートが削除されるため、コンカレントへの同時投稿も送信されません。
                  */
                 "hataskeyHintWaiting": string;
                 /**

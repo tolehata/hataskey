@@ -108,6 +108,15 @@ describe('送信履歴の同時投稿の行', () => {
 		expect([...row(root, 'u').querySelectorAll<HTMLElement>('[data-history-action]')].map(button => button.dataset.historyAction)).toEqual(['retry', 'retry-now']);
 	});
 
+	test('24 時間で送信を中止したもの：送信できなかったに入り、理由の字を出して再送信を選べる', async () => {
+		const root = await mount([crosspost('x', 'failed', { cancelReason: 'expired' })]);
+		const item = row(root, 'x');
+		expect(item.textContent).toContain(copy.crosspostFailed);
+		expect(item.textContent).toContain(copy.cancelReasonExpired);
+		expect(copy.cancelReasonExpired).toBe('24時間以内に送信できなかったため、送信を中止しました。');
+		expect([...item.querySelectorAll<HTMLElement>('[data-history-action]')].map(button => button.dataset.historyAction)).toEqual(['retry', 'retry-now', 'cancel']);
+	});
+
 	test('取り消したもの：理由の字を出し、操作は出さない', async () => {
 		const root = await mount([crosspost('c', 'cancelled', { cancelReason: 'noteChanged' })]);
 		expect(row(root, 'c').textContent).toContain(copy.cancelReasonNoteChanged);

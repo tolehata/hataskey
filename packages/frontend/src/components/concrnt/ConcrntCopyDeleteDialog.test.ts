@@ -77,5 +77,8 @@ describe('ConcrntCopyDeleteDialog', () => {
 		expect(root.textContent).toContain(copy.leadWaiting);
 		expect(root.textContent).toContain(copy.bothHintWaiting);
 		expect(root.querySelector('[data-concrnt-copy-delete-offline]')).toBeNull();
+		// Hataskey のみ削除でも、ノートが無くなるので同時投稿は送られない。そのとおりに書く。
+		expect(root.textContent).toContain(copy.hataskeyHintWaiting);
+		expect(copy.hataskeyHintWaiting).toBe('Hataskeyのノートのみ削除します。ノートが削除されるため、コンカレントへの同時投稿も送信されません。');
 	});
 });

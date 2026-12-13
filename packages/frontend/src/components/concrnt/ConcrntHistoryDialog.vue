@@ -113,11 +113,11 @@ function crosspostStatus(operation: ConcrntOperation): string {
 	return statusLabels[operation.status];
 }
 
-/** 取り消した理由、または削除済みの一言（理由の無い取り消しは何も添えない）。 */
+/** 取り消した・送信を中止した理由、または削除済みの一言（理由の無い取り消しは何も添えない）。24 時間で中止したものは送信できなかった（failed）に入る。 */
 function crosspostNote(operation: ConcrntOperation): string {
 	const crosspost = operation.crosspost;
 	if (operation.status === 'cancelled' && crosspost?.copyDeleted) return historyCopy.copyDeletedDone;
-	if (operation.status === 'cancelled' && crosspost?.cancelReason) return cancelReasons[crosspost.cancelReason];
+	if ((operation.status === 'cancelled' || operation.status === 'failed') && crosspost?.cancelReason) return cancelReasons[crosspost.cancelReason];
 	return operation.error ?? '';
 }
 
