@@ -29700,7 +29700,7 @@ export interface Locale extends ILocale {
                      */
                     "madeTitle": ParameterizedString<"year">;
                     /**
-                     * 前に作った/Recap を、/もう一度/見られます。/いまの数字に/したいときは、/作り直して/ください。
+                     * 前に作った /Recap を、/もう一度/見られます。/いまの数字に/したいときは、/作り直して/ください。
                      */
                     "madeLead": string;
                     /**
@@ -29728,7 +29728,7 @@ export interface Locale extends ILocale {
                      */
                     "makingTitle": string;
                     /**
-                     * 少しだけ/待ってください。/閉じても、/できあがったら/Apps から/見られます。
+                     * 少しだけ/待ってください。/閉じても、/できあがったら /Apps から/見られます。
                      */
                     "makingLead": string;
                     /**
@@ -30145,7 +30145,7 @@ export interface Locale extends ILocale {
                          */
                         "name": string;
                         /**
-                         * 1 年のうち/{n} 日、/顔を出しました
+                         * 1 年のうち /{n} 日、/顔を出しました
                          */
                         "why": ParameterizedString<"n">;
                     };
