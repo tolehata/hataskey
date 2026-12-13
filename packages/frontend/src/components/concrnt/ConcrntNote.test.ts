@@ -1,0 +1,236 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createApp, defineComponent, h, nextTick } from 'vue';
+import ConcrntNote from './ConcrntNote.vue';
+import type * as mfm from 'mfm-js';
+import type { ConcrntMessage } from '@/utility/concrnt/types.js';
+import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
+
+const calls = vi.hoisted(() => ({
+	mediaLists: [] as { url: string; isSensitive: boolean }[][],
+	previews: [] as string[],
+	mfm: [] as Record<string, unknown>[],
+	resolve: vi.fn(),
+}));
+vi.mock('@/utility/concrnt/runtime.js', async () => {
+	const { reactive } = await import('vue');
+	return {
+		concrntState: reactive({ status: 'connected', connection: { ccid: 'con1example', ckid: 'cck1example', domain: 'social.example' }, settings: { profile: 'main', enabled: true }, operations: [] }),
+		runConcrntAction: (action: (client: unknown) => Promise<unknown>) => action({ domain: 'social.example' }),
+	};
+});
+vi.mock('@/utility/concrnt/external.js', () => ({ resolveConcrntExternal: calls.resolve }));
+vi.mock('@/os.js', () => ({ popup: vi.fn(() => ({ dispose: vi.fn() })), popupMenu: vi.fn(), confirm: vi.fn(), alert: vi.fn(), toast: vi.fn() }));
+vi.mock('@/preferences.js', () => ({ prefer: { s: { alwaysShowCw: false, nsfw: 'respect' } } }));
+vi.mock('@/utility/url-preview.js', async () => {
+	const { computed } = await import('vue');
+	return { isEnabledUrlPreview: computed(() => true) };
+});
+vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}` }));
+vi.mock('@/components/MkMediaList.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { default: defineComponent({ props: ['mediaList'], setup: p => () => { calls.mediaLists.push(p.mediaList); return h('div', { 'data-media': p.mediaList.length }); } }) };
+});
+vi.mock('@/components/MkUrlPreview.vue', async () => {
+	const { defineComponent, h } = await import('vue');
+	return { default: defineComponent({ props: ['url', 'compact', 'detail'], setup: p => () => { calls.previews.push(p.url); return h('div', { 'data-url-preview': p.url }); } }) };
+});
+vi.mock('@@/js/config.js', async importOriginal => ({ ...await importOriginal<object>(), ui: 'simple' }));
+
+/** Hataskey の Mfm の代わり。渡った props を控え、字だけを出す。 */
+const MfmStub = defineComponent({
+	props: ['text', 'plain', 'isNote', 'author', 'emojiUrls', 'parsedNodes', 'enableEmojiMenu', 'enableEmojiMenuReaction', 'nyaize'],
+	setup: p => () => { calls.mfm.push({ ...p }); return h('span', { 'data-mfm': '' }, p.text); },
+});
+
+const base: ConcrntMessage = {
+	uri: 'cckv://con1author/concrnt.world/profiles/main/posts/one', key: 'one', schema: 'https://schema.concrnt.world/m/markdown.json', kind: 'markdown',
+	author: 'con1author', authorName: '旗茶', authorProfile: 'main', createdAt: '2026-12-13T00:00:00Z',
+	body: '', emojis: {}, media: [], distributes: [], visibility: 'unknown', reactions: [], associationCounts: {}, webUrl: 'https://concrnt.world/post/one',
+};
+
+const cleanups: (() => void)[] = [];
+
+async function flush(): Promise<void> {
+	for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
+}
+
+async function mount(message: Partial<ConcrntMessage>, props: Record<string, unknown> = {}): Promise<HTMLElement> {
+	const target = window.document.createElement('div');
+	window.document.body.append(target);
+	const app = createApp({ render: () => h(ConcrntNote, { message: { ...base, ...message }, visualMode: 'hataskey-normal', ...props }) });
+	app.component('Mfm', MfmStub);
+	app.component('MkTime', { render: () => h('time') });
+	app.mount(target);
+	cleanups.push(() => { app.unmount(); target.remove(); });
+	await flush();
+	return target;
+}
+
+function findFn(nodes: mfm.MfmNode[], name: string): boolean {
+	return nodes.some(node => (node.type === 'fn' && node.props.name === name) || (node.children ? findFn(node.children, name) : false));
+}
+
+function findType(nodes: mfm.MfmNode[], type: string): boolean {
+	return nodes.some(node => node.type === type || (node.children ? findType(node.children, type) : false));
+}
+
+beforeEach(() => {
+	calls.mediaLists.length = 0;
+	calls.previews.length = 0;
+	calls.mfm.length = 0;
+	calls.resolve.mockReset();
+	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+});
+afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.unstubAllGlobals(); });
+
+describe('ConcrntNote: MFM の投稿', () => {
+	test('本文は Hataskey の Mfm に渡り、絵文字は安全な URL のものだけになる', async () => {
+		await mount({
+			kind: 'mfm', schema: 'https://schema.concrnt.world/m/mfm.json', body: '$[tada :neko:] :inu: :bad:',
+			emojis: { neko: { imageURL: 'https://cdn.example/neko.png' }, inu: { animURL: 'https://cdn.example/inu.gif' }, bad: { imageURL: 'javascript:alert(1)' }, none: {} },
+		});
+		const props = calls.mfm.at(-1)!;
+		expect(props.text).toBe('$[tada :neko:] :inu: :bad:');
+		expect(props.emojiUrls).toEqual({ neko: 'https://cdn.example/neko.png', inu: 'https://cdn.example/inu.gif' });
+		// よその絵文字として読ませる（Hataskey の同じ名前の絵文字を出さない）。
+		expect((props.author as { host?: string | null }).host).toBeTruthy();
+	});
+
+	test('clickable は動きを持たせず字だけにし、メンションも Hataskey の人に結び付けない', async () => {
+		await mount({ kind: 'mfm', body: '$[clickable.ev=go 押して] @alice@example.com' });
+		const props = calls.mfm.at(-1)!;
+		expect(props.enableEmojiMenu).toBeFalsy();
+		expect(props.enableEmojiMenuReaction).toBeFalsy();
+		const nodes = props.parsedNodes as mfm.MfmNode[];
+		expect(findFn(nodes, 'clickable')).toBe(false);
+		expect(findType(nodes, 'mention')).toBe(false);
+		expect(JSON.stringify(nodes)).toContain('押して');
+		expect(JSON.stringify(nodes)).toContain('@alice@example.com');
+	});
+
+	test('flag の字は CW の注釈になり、押すまで本文を隠す', async () => {
+		const el = await mount({ kind: 'mfm', body: '犯人は執事', flag: 'ネタバレ' });
+		expect(el.textContent).toContain('ネタバレ');
+		expect(el.textContent).toContain('もっと見る');
+		expect(el.textContent).not.toContain('犯人は執事');
+		const button = [...el.querySelectorAll('button')].find(b => b.textContent?.includes('もっと見る'))!;
+		button.click();
+		await flush();
+		expect(el.textContent).toContain('犯人は執事');
+	});
+
+	test('flag が sensitive なら本文は出し、画像をすべてセンシティブにする', async () => {
+		const el = await mount({
+			kind: 'mfm', body: '見てね', flag: 'sensitive',
+			media: [{ url: 'https://cdn.example/a.png', type: 'image/png' }, { url: 'https://cdn.example/b.png', type: 'image/png', flag: 'warn' }],
+		});
+		expect(el.textContent).toContain('見てね');
+		expect(el.textContent).not.toContain('もっと見る');
+		const files = calls.mediaLists.at(-1)!;
+		expect(files.map(file => file.isSensitive)).toEqual([true, true]);
+	});
+});
+
+describe('ConcrntNote: 画像の型と URL のカード', () => {
+	test('画像の型の本文は CFM で描く', async () => {
+		const el = await mount({ kind: 'media', schema: 'https://schema.concrnt.world/m/media.json', body: '**太字** ![図](https://cdn.example/inline.png)', media: [{ url: 'https://cdn.example/a.png', type: 'image/png' }] });
+		expect(el.querySelector('[data-concrnt-cfm]')).not.toBeNull();
+		expect(el.querySelector('b')?.textContent).toBe('太字');
+		expect(el.textContent).not.toContain('**');
+		// 本文の画像は CFM の中で畳み、添付だけを画像の並びに渡す。
+		expect(el.querySelector('button[data-concrnt-cfm-image]')).not.toBeNull();
+		expect(calls.mediaLists.at(-1)!.map(file => file.url)).toEqual(['https://cdn.example/a.png']);
+	});
+
+	test('本文の最初の URL に URL のカードを 1 つ出す', async () => {
+		const el = await mount({ kind: 'markdown', body: '読んで https://a.example/one と https://b.example/two' });
+		expect(el.querySelectorAll('[data-url-preview]').length).toBe(1);
+		expect(calls.previews.at(-1)).toBe('https://a.example/one');
+	});
+
+	test('MFM の本文でも最初の URL に出す', async () => {
+		await mount({ kind: 'mfm', body: '$[x2 見て] https://a.example/mfm https://b.example/' });
+		expect(calls.previews).toEqual(['https://a.example/mfm']);
+	});
+
+	test('本文から分けた画像の URL には URL のカードを出さない', async () => {
+		const el = await mount({ kind: 'markdown', body: '![図](https://cdn.example/inline.png)' });
+		expect(el.querySelector('[data-url-preview]')).toBeNull();
+		const cfm = await mount({ kind: 'media', body: '![図](https://cdn.example/inline.png)' });
+		expect(cfm.querySelector('[data-url-preview]')).toBeNull();
+	});
+
+	test('安全でない URL には出さない', async () => {
+		const el = await mount({ kind: 'mfm', body: 'http://a.example/ https://localhost/' });
+		expect(el.querySelector('[data-url-preview]')).toBeNull();
+	});
+
+	test('引用・リルート先として埋め込むときは URL のカードを出さない', async () => {
+		const el = await mount({ kind: 'markdown', body: 'https://a.example/one' }, { embedded: true });
+		expect(el.querySelector('[data-url-preview]')).toBeNull();
+	});
+});
+
+describe('ConcrntNote: AP・Bluesky の投稿', () => {
+	const ap: Partial<ConcrntMessage> = { kind: 'ap', schema: 'https://schema.concrnt.world/ap/note.json', body: '', external: { origin: 'ap', noteUrl: 'https://misskey.example/notes/abc' } };
+	const post: ConcrntExternalPost = {
+		origin: 'ap', url: 'https://misskey.example/notes/abc', authorName: 'みすきー', authorHandle: '@mi@misskey.example',
+		text: '外の本文', sensitive: false, media: [{ url: 'https://cdn.example/x.png', type: 'image/png' }],
+	};
+
+	test('中身を取って描き、出どころの印と書き手を出す', async () => {
+		calls.resolve.mockResolvedValue(post);
+		const el = await mount(ap);
+		expect(calls.resolve).toHaveBeenCalledWith(expect.anything(), ap.external);
+		expect(el.querySelector('[data-concrnt-external]')).not.toBeNull();
+		expect(el.querySelector('.ti-world')).not.toBeNull();
+		expect(el.textContent).toContain('外の本文');
+		expect(el.textContent).toContain('みすきー');
+		expect(el.textContent).toContain('@mi@misskey.example');
+		expect(calls.mediaLists.at(-1)!.map(file => file.url)).toEqual(['https://cdn.example/x.png']);
+	});
+
+	test('MFM の元があれば Mfm で描く', async () => {
+		calls.resolve.mockResolvedValue({ ...post, mfm: '$[spin 回る]' });
+		await mount(ap);
+		expect(calls.mfm.at(-1)!.text).toBe('$[spin 回る]');
+	});
+
+	test('summary があれば本文と画像を畳む', async () => {
+		calls.resolve.mockResolvedValue({ ...post, summary: '食べ物の写真' });
+		const el = await mount(ap);
+		expect(el.textContent).toContain('食べ物の写真');
+		expect(el.textContent).toContain('もっと見る');
+		expect(el.textContent).not.toContain('外の本文');
+		expect(el.querySelector('[data-media]')).toBeNull();
+		[...el.querySelectorAll('button')].find(b => b.textContent?.includes('もっと見る'))!.click();
+		await flush();
+		expect(el.textContent).toContain('外の本文');
+	});
+
+	test('センシティブな投稿の画像はすべてセンシティブにする', async () => {
+		calls.resolve.mockResolvedValue({ ...post, sensitive: true });
+		await mount(ap);
+		expect(calls.mediaLists.at(-1)!.every(file => file.isSensitive)).toBe(true);
+	});
+
+	test('取れなければ「元の投稿を読めませんでした」と元へのリンクを出す', async () => {
+		calls.resolve.mockResolvedValue(null);
+		const el = await mount(ap);
+		expect(el.textContent).toContain('元の投稿を読めませんでした');
+		expect(el.querySelector('a[href="https://misskey.example/notes/abc"]')).not.toBeNull();
+	});
+
+	test('Bluesky は ti-brand-bluesky の印を出し、取れなければ bsky.app へのリンクを出す', async () => {
+		calls.resolve.mockRejectedValue(new Error('offline'));
+		const el = await mount({ kind: 'atproto', body: '', external: { origin: 'bluesky', did: 'did:plc:abc', atUri: 'at://did:plc:abc/app.bsky.feed.post/xyz' } });
+		expect(el.querySelector('.ti-brand-bluesky')).not.toBeNull();
+		expect(el.textContent).toContain('元の投稿を読めませんでした');
+		expect(el.querySelector('a[href="https://bsky.app/profile/did:plc:abc/post/xyz"]')).not.toBeNull();
+	});
+});

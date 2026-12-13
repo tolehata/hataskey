@@ -63642,6 +63642,38 @@ export interface Locale extends ILocale {
                  * {name}がリルート
                  */
                 "reroutedBy": ParameterizedString<"name">;
+                /**
+                 * 元の投稿を読めませんでした
+                 */
+                "externalUnavailable": string;
+                /**
+                 * 元の投稿を開く
+                 */
+                "openOriginal": string;
+                /**
+                 * ActivityPub から
+                 */
+                "fromActivityPub": string;
+                /**
+                 * Bluesky から
+                 */
+                "fromBluesky": string;
+                /**
+                 * 画像を表示
+                 */
+                "showImage": string;
+                /**
+                 * 画像
+                 */
+                "image": string;
+                /**
+                 * 伏せ字を表示
+                 */
+                "showSpoiler": string;
+                /**
+                 * 絵文字パック
+                 */
+                "emojiPack": string;
             };
             "_history": {
                 /**

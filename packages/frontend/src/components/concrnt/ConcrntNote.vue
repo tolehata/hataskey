@@ -5,7 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!--
 旗鯖fork: CTL の投稿1件。外部TL(MkExternalNote)と同じ Hataskey UI のカード契約で描く。
-本文は CFM のリンク・画像・絵文字だけを解釈し、MFM や HTML には渡さない。
+本文は型で描き分ける：MFM の型は Hataskey の Mfm（clickable・メンションは字だけ）、画像の型は CFM（ConcrntCfm）、
+AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdown・plaintext はリンク・画像・絵文字だけを解釈する。
+どの経路も生の HTML は描かない。flag の字は CW として畳み、flag が sensitive なら画像をすべてセンシティブにする。
 -->
 
 <template>
@@ -31,14 +33,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-else :class="$style.embedState">{{ noteCopy.originalUnavailable }}</div>
 	</div>
 	<div v-else :class="$style.bubbleBody">
-		<button class="_button" :class="$style.avatar" :aria-label="noteCopyX.profileOf({ authorName })" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">
+		<!-- AP・Bluesky の書き手はコンカレの人ではないので、コンカレのプロフィールを開かない。 -->
+		<span v-if="isExternal" :class="$style.avatar">
+			<img v-if="externalPost?.authorAvatarUrl" :class="$style.avatarImg" :src="externalPost.authorAvatarUrl" alt="" loading="lazy" referrerpolicy="no-referrer"/>
+			<span v-else :class="[$style.avatarImg, $style.avatarFallback]" aria-hidden="true"><i class="ti ti-user"></i></span>
+		</span>
+		<button v-else class="_button" :class="$style.avatar" :aria-label="noteCopyX.profileOf({ authorName })" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">
 			<img v-if="message.authorAvatarUrl" :class="$style.avatarImg" :src="message.authorAvatarUrl" alt="" loading="lazy" referrerpolicy="no-referrer"/>
 			<span v-else :class="[$style.avatarImg, $style.avatarFallback]" aria-hidden="true"><i class="ti ti-user"></i></span>
 		</button>
 		<div :class="$style.main">
 			<header :class="$style.header">
-				<button class="_button" :class="$style.name" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">{{ authorName }}</button>
-				<span v-if="message.authorProfile !== 'main'" :class="$style.subprofile">{{ message.authorProfile }}</span>
+				<template v-if="isExternal">
+					<span :class="$style.name">{{ externalPost?.authorName || authorName }}</span>
+					<i :class="[originIcon, $style.origin]" role="img" :title="originLabel" :aria-label="originLabel"></i>
+					<span v-if="externalPost?.authorHandle" :class="$style.subprofile">{{ externalPost.authorHandle }}</span>
+				</template>
+				<template v-else>
+					<button class="_button" :class="$style.name" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">{{ authorName }}</button>
+					<span v-if="message.authorProfile !== 'main'" :class="$style.subprofile">{{ message.authorProfile }}</span>
+				</template>
 				<button class="_button" :class="$style.time" :title="new Date(message.createdAt).toLocaleString()" @click="openDetail(message.uri)"><MkTime :time="message.createdAt"/></button>
 				<span v-if="message.visibility === 'restricted'" :class="$style.badge" :title="noteCopy.restricted"><i class="ti ti-lock"></i></span>
 			</header>
@@ -46,19 +60,33 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<i class="ti ti-arrow-back-up" aria-hidden="true"></i><span>{{ replyLabel }}</span>
 			</button>
 			<p v-if="message.kind === 'unsupported'" :class="$style.unsupported">{{ noteCopy.unsupported }}</p>
-			<div v-else-if="layout.parts.length" :class="$style.text">
-				<template v-for="(part, index) in layout.parts" :key="index">
-					<span v-if="part.type === 'text'">{{ part.text }}</span>
-					<a v-else-if="part.type === 'link'" :class="$style.link" :href="part.url" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">{{ part.text }}</a>
-					<img v-else-if="part.type === 'emoji'" :class="$style.emoji" :src="part.url" :alt="part.text" :title="part.text" loading="lazy" referrerpolicy="no-referrer"/>
+			<ConcrntExternalBody v-else-if="isExternal" :message="message" :embedded="embedded" @resolved="externalPost = $event"/>
+			<template v-else>
+				<p v-if="cw !== undefined" :class="$style.cw">
+					<span :class="$style.cwText">{{ cw }}</span>
+					<MkCwButton v-model="showContent" :text="quoteSplit.body" :files="mediaFiles" style="margin: 4px 0;" @click.stop/>
+				</p>
+				<template v-if="cw === undefined || showContent">
+					<div v-if="message.kind === 'mfm'" :class="$style.text">
+						<Mfm v-if="quoteSplit.body" :text="quoteSplit.body" :parsedNodes="mfmNodes" :author="concrntMfmAuthor" :emojiUrls="emojiUrls" :isNote="false" class="_selectable"/>
+					</div>
+					<ConcrntCfm v-else-if="message.kind === 'media'" :body="quoteSplit.body" :emojis="message.emojis" class="_selectable"/>
+					<div v-else-if="layout.parts.length" :class="$style.text">
+						<template v-for="(part, index) in layout.parts" :key="index">
+							<span v-if="part.type === 'text'">{{ part.text }}</span>
+							<a v-else-if="part.type === 'link'" :class="$style.link" :href="part.url" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">{{ part.text }}</a>
+							<img v-else-if="part.type === 'emoji'" :class="$style.emoji" :src="part.url" :alt="part.text" :title="part.text" loading="lazy" referrerpolicy="no-referrer"/>
+						</template>
+					</div>
+					<MkMediaList v-if="mediaFiles.length" :class="$style.media" :mediaList="mediaFiles"/>
+					<MkUrlPreview v-if="showUrlPreview && previewUrl" :class="$style.urlPreview" :url="previewUrl" :compact="true" :detail="false"/>
+					<div v-if="quoteUri && depth < 2" :class="$style.quote">
+						<div v-if="targetLoading" :class="$style.embedState" role="status">{{ noteCopy.loadingQuote }}</div>
+						<ConcrntNote v-else-if="target" :message="target" :visualMode="visualMode" :glassBg="glassBg" embedded :depth="depth + 1"/>
+						<button v-else class="_button" :class="$style.embedState" @click="openDetail(quoteUri)">{{ noteCopy.openQuote }}</button>
+					</div>
 				</template>
-			</div>
-			<MkMediaList v-if="mediaFiles.length" :class="$style.media" :mediaList="mediaFiles"/>
-			<div v-if="quoteUri && depth < 2" :class="$style.quote">
-				<div v-if="targetLoading" :class="$style.embedState" role="status">{{ noteCopy.loadingQuote }}</div>
-				<ConcrntNote v-else-if="target" :message="target" :visualMode="visualMode" :glassBg="glassBg" embedded :depth="depth + 1"/>
-				<button v-else class="_button" :class="$style.embedState" @click="openDetail(quoteUri)">{{ noteCopy.openQuote }}</button>
-			</div>
+			</template>
 
 			<div v-if="!embedded && message.reactions.length" :class="$style.reactions">
 				<button
@@ -110,7 +138,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import type { ConcrntEmoji, ConcrntMessage, ConcrntReaction, ConcrntReactionUser } from '@/utility/concrnt/types.js';
+import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
 import MkMediaList from '@/components/MkMediaList.vue';
+import MkUrlPreview from '@/components/MkUrlPreview.vue';
+import MkCwButton from '@/components/MkCwButton.vue';
+import ConcrntCfm from '@/components/concrnt/ConcrntCfm.vue';
+import ConcrntExternalBody from '@/components/concrnt/ConcrntExternalBody.vue';
 import I18n from '@/components/global/I18n.vue';
 import Hk3VisibilityRail from '@/components/hataskey3/Hk3VisibilityRail.vue';
 import * as os from '@/os.js';
@@ -118,7 +151,10 @@ import { ui } from '@@/js/config.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntBodyLayout, concrntDisplayName, concrntQuoteOf } from '@/utility/concrnt/content.js';
+import { concrntBodyLayout, concrntDisplayName, concrntDriveFiles, concrntEmojiUrls, concrntFirstUrlInCfm, concrntFirstUrlInMfm, concrntFirstUrlInParts, concrntMfmAuthor, concrntMfmNodes, concrntOriginIcon, concrntOriginLabel, concrntQuoteOf } from '@/utility/concrnt/content.js';
+import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
+import { isEnabledUrlPreview } from '@/utility/url-preview.js';
+import { prefer } from '@/preferences.js';
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 import { openConcrntHistory, openConcrntMessage, openConcrntPostForm } from '@/utility/concrnt/composer.js';
 import { i18n } from '@/i18n.js';
@@ -158,31 +194,40 @@ const rerouteCount = computed(() => counts.value['https://schema.concrnt.world/a
 const totalReactions = computed(() => props.message.reactions.reduce((sum, reaction) => sum + reaction.count, 0));
 const reacted = computed(() => props.message.reactions.some(reaction => reaction.ownAssociationUris.length > 0));
 
+const isExternal = computed(() => props.message.kind === 'ap' || props.message.kind === 'atproto');
+const externalPost = ref<ConcrntExternalPost | null>(null);
+const originIcon = computed(() => concrntOriginIcon(props.message.external?.origin));
+const originLabel = computed(() => concrntOriginLabel(props.message.external?.origin));
+watch(() => props.message.uri, () => { externalPost.value = null; });
+
+// flag：字なら CW の注釈にして本文を畳む。sensitive なら本文は出し、画像をすべてセンシティブにする。
+const cw = computed(() => props.message.flag && props.message.flag !== 'sensitive' ? props.message.flag : undefined);
+const allSensitive = computed(() => props.message.flag === 'sensitive');
+const showContent = ref(prefer.s.alwaysShowCw);
+watch(() => [props.message.uri, props.message.flag], () => { showContent.value = prefer.s.alwaysShowCw; });
+
+const emojiUrls = computed(() => concrntEmojiUrls(props.message.emojis));
+const mfmNodes = computed(() => props.message.kind === 'mfm' ? concrntMfmNodes(quoteSplit.value.body) : []);
+/** markdown・plaintext・返信だけが、本文から画像を分けて画像の並びに入れる。CFM の本文の画像は ConcrntCfm の中で畳む。 */
+const usesLayout = computed(() => props.message.kind !== 'mfm' && props.message.kind !== 'media');
+
 /** Shape remote media as public drive files so MkMediaList opens them in the in-app viewer. */
-const mediaFiles = computed<Misskey.entities.DriveFile[]>(() => {
-	const items = [
-		...props.message.media.map(media => ({ url: media.url, type: media.type, thumbnailUrl: media.thumbnailUrl, alt: media.alt, sensitive: Boolean(media.flag), blurhash: media.blurhash })),
-		...layout.value.images.map(image => ({ url: image.url, type: 'image/*', thumbnailUrl: undefined, alt: image.alt, sensitive: false, blurhash: undefined })),
-	];
-	return items.map((media, index) => ({
-		id: `concrnt:${props.message.uri}:${index}`,
-		createdAt: props.message.createdAt,
-		name: media.alt || media.url.split('/').pop() || 'concrnt-media',
-		type: media.type,
-		md5: '',
-		size: 0,
-		isSensitive: media.sensitive,
-		blurhash: media.blurhash ?? null,
-		properties: {},
-		url: media.url,
-		thumbnailUrl: media.thumbnailUrl ?? media.url,
-		comment: media.alt || null,
-		folderId: null,
-		folder: null,
-		userId: null,
-		user: null,
-	}) as Misskey.entities.DriveFile);
+const mediaFiles = computed<Misskey.entities.DriveFile[]>(() => concrntDriveFiles(props.message, [
+	...props.message.media.map(media => ({ ...media, sensitive: allSensitive.value || Boolean(media.flag) })),
+	...(usesLayout.value ? layout.value.images.map(image => ({ url: image.url, type: 'image/*', alt: image.alt, sensitive: allSensitive.value })) : []),
+]));
+
+/** URL のカードは本文の最初の URL だけ。画像（本文から分けたもの・添付）の URL には出さない。 */
+const previewUrl = computed(() => {
+	const exclude = props.message.media.map(media => media.url);
+	switch (props.message.kind) {
+		case 'mfm': return concrntFirstUrlInMfm(mfmNodes.value, exclude);
+		case 'media': return concrntFirstUrlInCfm(parseConcrntCfm(quoteSplit.value.body), exclude);
+		case 'plain': case 'markdown': case 'reply': return concrntFirstUrlInParts(layout.value.parts, exclude);
+		default: return undefined;
+	}
 });
+const showUrlPreview = computed(() => !props.embedded && !!previewUrl.value && isEnabledUrlPreview.value);
 
 const replyLabel = ref(noteCopy.reply);
 const target = ref<ConcrntMessage | null>(null);
@@ -502,6 +547,28 @@ onBeforeUnmount(() => { alive = false; hideReactionTip(); });
 	font-size: .9em;
 
 	&:hover { text-decoration: underline; }
+}
+
+.origin {
+	align-self: center;
+	font-size: .9em;
+	opacity: .7;
+}
+
+.cw {
+	display: grid;
+	margin: 0;
+	padding: 0;
+	overflow-wrap: anywhere;
+	cursor: default;
+}
+
+.cwText {
+	white-space: pre-wrap;
+}
+
+.urlPreview {
+	margin-top: 8px;
 }
 
 .unsupported {
