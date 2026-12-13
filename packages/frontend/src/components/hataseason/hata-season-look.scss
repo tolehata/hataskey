@@ -34,16 +34,17 @@
 [data-season] :is([data-season-heading]:not([data-season-heading='plain']), [data-kyu-heading], .htk-garden-page h3, .htk-calendar-page h3, .htk-journal-page h3)::before {
 	content: '';
 	display: inline-block;
-	flex: none;
-	width: 20px;
+	/* 細い列では字やボタンより先に模様が縮む（利用者の指摘「幅が狭いと背景側に表示がはみ出してしまう」）。字との間（6px）も箱に含める */
+	flex: 0 1 auto;
+	min-width: 0;
+	width: 26px;
 	height: 13px;
-	margin-right: 6px;
 	vertical-align: -1px;
-	background: var(--hs-motif) center / contain no-repeat;
+	background: var(--hs-motif) left center / contain no-repeat;
 }
 
 [data-season='shogatsu'] :is([data-season-heading]:not([data-season-heading='plain']), [data-kyu-heading], .htk-garden-page h3, .htk-calendar-page h3, .htk-journal-page h3)::before {
-	width: 14px;
+	width: 20px;
 	height: 14px;
 }
 

@@ -398,4 +398,31 @@ describe('season look wiring', () => {
 		const ratio = Number.parseFloat(values(base!.body, 'width')[0]) / Number.parseFloat(values(base!.body, 'height')[0]);
 		expect(Number(art[0][1]) / Number(art[0][2])).toBeCloseTo(ratio, 1);
 	});
+
+	// 利用者の指摘「タイムラインのカラムが幅が狭いと背景側に表示がはみ出してしまう」：細い列では見出しの前の模様が場所を取り、
+	// Focus の歯車や月送りの矢印がカードの外（背景）へ押し出され、Notifications の題が ALL に重なっていた。字やボタンより先に模様が縮む
+	test('heading mark gives up its room first', () => {
+		const marks = sheet.rules.filter(rule => rule.media == null && rule.selector.includes('[data-season-heading]:not') && rule.selector.endsWith('::before'));
+		const base = marks.find(rule => rule.selector.startsWith('[data-season] '));
+		const shogatsu = marks.find(rule => rule.selector.startsWith("[data-season='shogatsu'] "));
+		expect(base).toBeDefined();
+		expect(shogatsu).toBeDefined();
+		// 字との間（6px）も箱に含めて、箱ごと縮む（外の余白は縮まない）
+		expect(values(base!.body, 'flex')).toEqual(['0 1 auto']);
+		expect(values(base!.body, 'min-width')).toEqual(['0']);
+		expect(values(base!.body, 'width')).toEqual(['26px']);
+		expect(values(base!.body, 'margin-right')).toEqual([]);
+		expect(base!.body).toMatch(/background: var\(--hs-motif\) left center \/ contain no-repeat;/);
+		expect(values(shogatsu!.body, 'width')).toEqual(['20px']);
+	});
+
+	// 5 列を画面の高さに収めたホームで列が細い（1240px 未満）ときは、見出しの模様をまとめてやめる
+	// （縮みきった点が残らないように。どれか 1 つだけ消えると崩れて見える）
+	test('narrow five-column home drops the heading marks', () => {
+		const source = read('components/hatask/HataskNewHome.vue');
+		const start = source.indexOf('@container htn (min-width: 960px) and (max-width: 1239px) {');
+		expect(start).toBeGreaterThan(0);
+		const block = source.slice(start, source.indexOf('\n}', start));
+		expect(block).toContain(".root[data-fit] .main[data-cols='5'] :global([data-season-heading])::before { display: none; }");
+	});
 });

@@ -1482,6 +1482,11 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	.root[data-fit] .main[data-cols='5'] .ring { display: none; }
 	.root[data-fit] .main[data-cols='5'] .window:has(.ring) { --hgt-slot-dots-right: 12px; }
 }
+// 旗鯖fork(2026-12-13 利用者の指摘「タイムラインのカラムが幅が狭いと背景側に表示がはみ出してしまう」): 季節テーマの見出しの模様（柊・梅）が細い列で場所を取り、
+// Focus の歯車や月送りの矢印がカードの外へ押し出されていた。模様は縮むようにした（hata-season-look.scss）が、縮みきると点が残るので、列が細い間はまとめてやめる
+@container htn (min-width: 960px) and (max-width: 1239px) {
+	.root[data-fit] .main[data-cols='5'] :global([data-season-heading])::before { display: none; }
+}
 // 2026-11-19 利用者の指示：細い列で「ALL」が「AL／L」、Focus の「集中／休憩」が1文字ずつ縦に折り返していた（1180px 幅の実機）。
 // ALL は縮めない。Focus は輪を小さくして、モードのボタンの文字を1行に
 @container htn (min-width: 960px) {
