@@ -26,10 +26,14 @@ export interface ConcrntTimelineStreamOptions {
 	/** 'idle' は、同意が外れて自分から止まったときだけ知らせる（pause・dispose では知らせない）。 */
 	onState: (state: ConcrntRealtimeState | 'idle') => void;
 	pollIntervalMs?: number;
+	/** false なら socket をつながず、pollIntervalMs ごとに取りに行くだけにする（Hataskey の「リアルタイム」を切っているとき）。この間は onState に点の状態を知らせない。 */
+	socket?: boolean;
 }
 
 export interface ConcrntTimelineStream {
 	setTimelines(timelines: string[]): void;
+	/** socket を使うかと、取りに行く間隔（省略は今のまま）を替える。動いている間に替えたら、つなぎ直す・止める。 */
+	setSocket(enabled: boolean, pollIntervalMs?: number): void;
 	pause(): void;
 	resume(): void;
 	dispose(): void;
@@ -61,7 +65,8 @@ function postUriOf(event: RealtimeEvent): string | null {
 }
 
 export function createConcrntTimelineStream(options: ConcrntTimelineStreamOptions): ConcrntTimelineStream {
-	const pollIntervalMs = options.pollIntervalMs ?? CONCRNT_POLL_INTERVAL_MS;
+	let pollIntervalMs = options.pollIntervalMs ?? CONCRNT_POLL_INTERVAL_MS;
+	let socketEnabled = options.socket ?? true;
 	let timelines = [...new Set(options.timelines)];
 	let socket: Socket | null = null;
 	let mode: 'connecting' | ConcrntRealtimeState = 'connecting';
@@ -84,7 +89,8 @@ export function createConcrntTimelineStream(options: ConcrntTimelineStreamOption
 	function setMode(next: ConcrntRealtimeState): void {
 		if (mode === next) return;
 		mode = next;
-		options.onState(next);
+		// 取りに行くだけの間は、つながらない印ではないので点の状態を知らせない。
+		if (socketEnabled) options.onState(next);
 	}
 
 	function handle(event: RealtimeEvent): void {
@@ -149,6 +155,7 @@ export function createConcrntTimelineStream(options: ConcrntTimelineStreamOption
 			options.onState('idle');
 			return;
 		}
+		if (!socketEnabled) return;
 		if (socket?.isOpen) {
 			if (mode !== 'live') onOpen();
 		} else if (mode === 'live') {
@@ -165,6 +172,12 @@ export function createConcrntTimelineStream(options: ConcrntTimelineStreamOption
 		mode = 'connecting';
 		openDeadline = Date.now() + OPEN_TIMEOUT_MS;
 		watchTimer = globalThis.setInterval(watch, WATCH_INTERVAL_MS);
+		if (!socketEnabled) {
+			// 取りに行くだけ。最初の 1 回は間隔のあとで（いまの TL は読んだばかり）。
+			mode = 'polling';
+			pollTimer = globalThis.setInterval(() => { void poll(); }, pollIntervalMs);
+			return;
+		}
 		try {
 			// Socket はつくった時点でつなぎに行き、切れても自分でつなぎ直す。
 			const next = new Socket(options.service.api, options.service.domain);
@@ -211,6 +224,15 @@ export function createConcrntTimelineStream(options: ConcrntTimelineStreamOption
 			socket?.listen(timelines, handle);
 			// 差分は新しいリストで取り直す（読みかけの前のリストの応答は poll が捨てる）。
 			seen.clear();
+		},
+		setSocket(enabled, interval) {
+			const nextInterval = interval ?? pollIntervalMs;
+			if (enabled === socketEnabled && nextInterval === pollIntervalMs) return;
+			const wasRunning = running;
+			stop();
+			socketEnabled = enabled;
+			pollIntervalMs = nextInterval;
+			if (wasRunning) start();
 		},
 		pause: stop,
 		resume: start,

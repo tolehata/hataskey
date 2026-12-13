@@ -320,3 +320,51 @@ describe('CTL realtime stream', () => {
 		stream.dispose();
 	});
 });
+
+describe('取りに行くだけ（Hataskey の「リアルタイム」を切っている間）', () => {
+	test('socket をつくらず、間隔ごとに先頭を読んで新しい投稿だけを知らせ、点の状態は知らせない', async () => {
+		const { service, stream, onNew, onState } = setup();
+		stream.dispose();
+		const poll = vi.fn(async (_timelines: string[]) => [post('a')]);
+		const onNew2 = vi.fn();
+		const onState2 = vi.fn();
+		const polling = createConcrntTimelineStream({ service: { ...service, getRecentTimelineUris: poll } as unknown as ConcrntService, timelines: [HOME], onNew: onNew2, onDeleted: vi.fn(), onState: onState2, socket: false, pollIntervalMs: 15000 });
+		const before = fake.sockets.length;
+		await vi.advanceTimersByTimeAsync(14999);
+		expect(poll).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(poll).toHaveBeenCalledTimes(1);
+		expect(onNew2).toHaveBeenCalledWith([post('a')]);
+		await vi.advanceTimersByTimeAsync(15000);
+		expect(poll).toHaveBeenCalledTimes(2);
+		expect(onNew2).toHaveBeenCalledTimes(1);
+		expect(fake.sockets.length).toBe(before);
+		expect(onState2).not.toHaveBeenCalled();
+		expect(onNew).not.toHaveBeenCalled();
+		expect(onState).not.toHaveBeenCalled();
+		polling.dispose();
+	});
+
+	test('pause の間は取りに行かず、resume で再開する。socket に戻せば socket をつくる', async () => {
+		const { service, stream } = setup();
+		stream.dispose();
+		const poll = vi.fn(async (_timelines: string[]) => [] as string[]);
+		const polling = createConcrntTimelineStream({ service: { ...service, getRecentTimelineUris: poll } as unknown as ConcrntService, timelines: [HOME], onNew: vi.fn(), onDeleted: vi.fn(), onState: vi.fn(), socket: false, pollIntervalMs: 10000 });
+		polling.pause();
+		await vi.advanceTimersByTimeAsync(30000);
+		expect(poll).not.toHaveBeenCalled();
+		polling.resume();
+		await vi.advanceTimersByTimeAsync(10000);
+		expect(poll).toHaveBeenCalledTimes(1);
+		const before = fake.sockets.length;
+		polling.setSocket(true);
+		expect(fake.sockets.length).toBe(before + 1);
+		polling.setSocket(false, 22500);
+		poll.mockClear();
+		await vi.advanceTimersByTimeAsync(22499);
+		expect(poll).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		expect(poll).toHaveBeenCalledTimes(1);
+		polling.dispose();
+	});
+});

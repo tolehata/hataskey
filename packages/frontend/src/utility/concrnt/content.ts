@@ -173,25 +173,36 @@ export function concrntFirstUrlInParts(parts: ConcrntContentPart[], exclude: Ite
 
 /** MkMediaList がアプリの中の画像の表示で開けるように、よその画像をドライブのファイルの形にする。 */
 export function concrntDriveFiles(owner: { uri: string; createdAt: string }, media: (Pick<ConcrntMedia, 'url' | 'type' | 'thumbnailUrl' | 'alt' | 'blurhash'> & { sensitive: boolean })[]): Misskey.entities.DriveFile[] {
-	return media.map((item, index) => ({
-		id: `concrnt:${owner.uri}:${index}`,
-		createdAt: owner.createdAt,
-		name: item.alt || item.url.split('/').pop() || 'concrnt-media',
-		type: item.type,
-		md5: '',
-		size: 0,
-		isSensitive: item.sensitive,
-		blurhash: item.blurhash ?? null,
-		properties: {},
-		// 旗鯖fork: 画像は URL もサムネイルもメディアプロキシ経由（ビューアは url、MkMediaImage は thumbnailUrl を直に読む）。動画は画像用のプロキシに通せないので、サムネイルだけ通す。
-		url: (item.type.startsWith('image/') ? concrntProxiedMediaUrl(item.url, 'original') : safeConcrntMediaUrl(item.url)) ?? '',
-		thumbnailUrl: concrntProxiedMediaUrl(item.thumbnailUrl ?? (item.type.startsWith('image/') ? item.url : undefined), 'preview') ?? null,
-		comment: item.alt || null,
-		folderId: null,
-		folder: null,
-		userId: null,
-		user: null,
-	}) as Misskey.entities.DriveFile);
+	return media.flatMap((item, index) => {
+		const isImage = item.type.startsWith('image/');
+		// 旗鯖fork: 画像は URL もサムネイルもメディアプロキシ経由（ビューアは url、MkMediaImage は thumbnailUrl を直に読む）。動画は画像用のプロキシに通せないので url は元のまま、サムネイルだけ通す。
+		// 安全でない URL のものは、壊れた画像としてビューアに渡さず、並びから外す。
+		const url = isImage ? concrntProxiedMediaUrl(item.url, 'original') : safeConcrntMediaUrl(item.url);
+		if (!url) return [];
+		return [{
+			id: `concrnt:${owner.uri}:${index}`,
+			createdAt: owner.createdAt,
+			name: item.alt || item.url.split('/').pop() || 'concrnt-media',
+			type: item.type,
+			md5: '',
+			size: 0,
+			isSensitive: item.sensitive,
+			blurhash: item.blurhash ?? null,
+			properties: {},
+			url,
+			thumbnailUrl: concrntProxiedMediaUrl(item.thumbnailUrl ?? (isImage ? item.url : undefined), 'preview') ?? null,
+			comment: item.alt || null,
+			folderId: null,
+			folder: null,
+			userId: null,
+			user: null,
+		} as Misskey.entities.DriveFile];
+	});
+}
+
+/** サムネイルが無い動画・音声・HLS。描いた時点で読むと IP が相手に届くので、押すまで読まない。 */
+export function concrntNeedsPlayCover(file: Misskey.entities.DriveFile): boolean {
+	return !file.type.startsWith('image/') && !file.thumbnailUrl;
 }
 
 /**

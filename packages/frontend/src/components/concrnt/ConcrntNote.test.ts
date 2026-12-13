@@ -367,4 +367,12 @@ describe('ConcrntNote: 画像はメディアプロキシを通す', () => {
 		expect(imgSrcs(quote)).toContain(proxy('https://cdn.example/other.png', 'avatar'));
 		expectProxied(imgSrcs(quote));
 	});
+
+	test('安全でない絵文字・リアクションは src の無い壊れた絵として残さない', async () => {
+		const el = await mount({
+			body: '本文 :bad:', emojis: { bad: { imageURL: 'http://cdn.example/bad.png' } },
+			reactions: [{ imageUrl: 'http://cdn.example/like.png', shortcode: 'like', count: 1, ownAssociationUris: [] }],
+		});
+		expect(el.querySelectorAll('img')).toHaveLength(0);
+	});
 });

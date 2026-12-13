@@ -33,7 +33,7 @@ AP・Bluesky から来た投稿の中身。コンカレのサーバーで元の�
 					<span v-else>{{ part.text }}</span>
 				</template>
 			</div>
-			<MkMediaList v-if="files.length" :class="$style.media" :mediaList="files"/>
+			<ConcrntMediaList v-if="files.length" :class="$style.media" :mediaList="files"/>
 			<MkUrlPreview v-if="showUrlPreview && previewUrl" :class="$style.urlPreview" :url="previewUrl" :compact="true" :detail="false"/>
 		</template>
 		<a v-if="postUrl" :class="$style.original" :href="postUrl" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">
@@ -47,7 +47,7 @@ AP・Bluesky から来た投稿の中身。コンカレのサーバーで元の�
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
-import MkMediaList from '@/components/MkMediaList.vue';
+import ConcrntMediaList from '@/components/concrnt/ConcrntMediaList.vue';
 import MkUrlPreview from '@/components/MkUrlPreview.vue';
 import MkCwButton from '@/components/MkCwButton.vue';
 import { resolveConcrntExternal } from '@/utility/concrnt/external.js';

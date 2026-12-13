@@ -16,6 +16,7 @@ import type { ConcrntCfmNode } from '@/utility/concrnt/cfm.js';
 import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
+import { concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 
@@ -45,7 +46,7 @@ export default defineComponent({
 			const source = props.emojis[name];
 			const url = safeConcrntMediaUrl(source?.imageURL ?? '') ?? safeConcrntMediaUrl(source?.animURL ?? '');
 			if (!url) return `:${name}:`;
-			return h('img', { class: $style.emoji, src: getProxiedImageUrl(url, 'emoji'), alt: `:${name}:`, title: `:${name}:`, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+			return h('img', { class: $style.emoji, src: concrntEmojiUrl(url), alt: `:${name}:`, title: `:${name}:`, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
 		}
 
 		function image(item: Extract<ConcrntCfmNode, { type: 'Image' }>, path: string): VNodeChild {

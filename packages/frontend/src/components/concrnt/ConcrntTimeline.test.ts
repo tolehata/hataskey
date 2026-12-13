@@ -5,17 +5,18 @@ import ConcrntTimeline from './ConcrntTimeline.vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 import { concrntPostedRevision } from '@/utility/concrnt/composer.js';
+import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey } from '@/utility/hataskey-timeline-new-notes.js';
 
 const calls = vi.hoisted(() => ({
 	initialize: vi.fn(), loadSelection: vi.fn(), saveSelection: vi.fn(), popup: vi.fn(), popupMenu: vi.fn(), confirm: vi.fn(), alert: vi.fn(), mediaLists: [] as unknown[][],
 	client: { getLists: vi.fn(), getTimeline: vi.fn(), getMessage: vi.fn(), addReaction: vi.fn(), removeReaction: vi.fn(), getReactionUsers: vi.fn() },
-	streams: [] as Array<{ options: Record<string, any>; setTimelines: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; resume: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
+	streams: [] as Array<{ options: Record<string, any>; setTimelines: ReturnType<typeof vi.fn>; setSocket: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; resume: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
 }));
 vi.mock('@/utility/concrnt/realtime.js', () => ({
 	createConcrntTimelineStream: (options: Record<string, any>) => {
-		const stream = { options, setTimelines: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn() };
+		const stream = { options, setTimelines: vi.fn(), setSocket: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn() };
 		calls.streams.push(stream);
 		return stream;
 	},
@@ -401,43 +402,62 @@ describe('CTL realtime', () => {
 });
 
 describe('CTL realtime: Hataskey の「リアルタイム」の切り替え', () => {
-	test('切っている間は stream を作らず、新着を受けない。引っぱって更新・リストの切り替えでは読む', async () => {
+	const pollingSetting = prefer.s as unknown as { pollingInterval?: number };
+
+	afterEach(() => { delete pollingSetting.pollingInterval; });
+
+	test('切っている間は socket をつながず（取りに行くだけ）、点は出さない。引っぱって更新では読む', async () => {
 		store.r.realtimeMode.value = false;
 		const exposed: { value: unknown } = { value: null };
 		const { target } = await mountTimeline({}, undefined, exposed);
-		expect(calls.streams).toHaveLength(0);
+		expect(calls.streams).toHaveLength(1);
+		expect(calls.streams[0].options).toMatchObject({ socket: false, pollIntervalMs: 10000 });
+		// 取りに行きの状態の知らせが来ても、点にはしない。
+		calls.streams[0].options.onState('polling');
 		expect(concrntState.realtime).toBe('idle');
 		expect(target.textContent).toContain('テスト投稿');
 		calls.client.getTimeline.mockClear();
 		await (exposed.value as { refreshFromPull: () => Promise<void> }).refreshFromPull();
 		expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
-		expect(calls.streams).toHaveLength(0);
 	});
 
-	test('途中で切ると pause・点も消え、入れ直すと resume。画面が隠れている間は入れ直しても止まったまま', async () => {
-		const { props } = await mountTimeline();
+	test('間隔は Hataskey の TL の設定（pollingInterval 1・2・3・既定）と同じ式', async () => {
+		for (const [setting, expected] of [[1, 22500], [2, 15000], [3, 10000], [undefined, 10000]] as const) {
+			store.r.realtimeMode.value = false;
+			pollingSetting.pollingInterval = setting;
+			calls.streams.length = 0;
+			await mountTimeline();
+			expect(calls.streams[0].options.pollIntervalMs).toBe(expected);
+			cleanups.splice(0).forEach(cleanup => cleanup());
+		}
+	});
+
+	test('途中で切ると socket をやめて取りに行きに替え、点を消す。入れ直すと socket に戻る。取りに行きで見つかった新着は差し込む', async () => {
+		const { props, target } = await mountTimeline();
 		const stream = calls.streams[0];
 		stream.options.onState('polling');
 		expect(concrntState.realtime).toBe('polling');
 		store.r.realtimeMode.value = false;
 		await flush();
-		expect(stream.pause).toHaveBeenCalledTimes(1);
+		expect(stream.setSocket).toHaveBeenLastCalledWith(false, 10000);
+		expect(stream.pause).not.toHaveBeenCalled();
 		expect(concrntState.realtime).toBe('idle');
-		// 止まっている間に届いた状態の知らせは点にしない。
-		stream.options.onState('reconnecting');
-		expect(concrntState.realtime).toBe('idle');
+		calls.client.getMessage.mockResolvedValueOnce(fresh('two'));
+		stream.options.onNew([fresh('two').uri]);
+		await flush();
+		expect(bodies(target)[0]).toContain('新着 two');
 		store.r.realtimeMode.value = true;
 		await flush();
-		expect(stream.resume).toHaveBeenCalledTimes(1);
-		// 止める理由が 2 つ重なったら、1 つ外れただけでは再開しない。
+		expect(stream.setSocket).toHaveBeenLastCalledWith(true, 10000);
+		// 隠れている（CTL を出していない）間は、どちらでも止まる。
 		props.active = false;
+		await flush();
+		expect(stream.pause).toHaveBeenCalledTimes(1);
 		store.r.realtimeMode.value = false;
 		await flush();
-		store.r.realtimeMode.value = true;
-		await flush();
-		expect(stream.resume).toHaveBeenCalledTimes(1);
 		props.active = true;
 		await flush();
-		expect(stream.resume).toHaveBeenCalledTimes(2);
+		expect(stream.setSocket).toHaveBeenLastCalledWith(false, 10000);
+		expect(stream.resume).toHaveBeenCalledTimes(1);
 	});
 });

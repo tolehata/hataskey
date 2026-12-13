@@ -11,3 +11,13 @@ import { prefer } from '@/preferences.js';
 export function concrntAvatarUrl(url: string | null | undefined): string | undefined {
 	return concrntProxiedMediaUrl(url, prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver?.avatar ? 'static' : 'avatar');
 }
+
+/** 絵文字。動く画像を止める設定（MkCustomEmoji と同じ disableShowingAnimatedImages）のときは静止画にする。 */
+export function concrntEmojiUrl(url: string | null | undefined): string | undefined {
+	return concrntProxiedMediaUrl(url, prefer.s.disableShowingAnimatedImages ? 'static' : 'emoji');
+}
+
+/** プロフィールのバナー。MkUserPopup と同じく、動く画像を止める設定のときは静止画にする。 */
+export function concrntBannerUrl(url: string | null | undefined): string | undefined {
+	return concrntProxiedMediaUrl(url, prefer.s.disableShowingAnimatedImages ? 'static' : 'original');
+}

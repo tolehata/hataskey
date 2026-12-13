@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { concrntAvatarUrl } from './media.js';
+import { concrntAvatarUrl, concrntBannerUrl, concrntEmojiUrl } from './media.js';
 
 const pref = vi.hoisted(() => ({ disableShowingAnimatedImages: false, dataSaver: { avatar: false } }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: pref } }));
@@ -27,5 +27,14 @@ describe('concrntAvatarUrl', () => {
 	it('refuses what is not a safe https URL', () => {
 		expect(concrntAvatarUrl('javascript:alert(1)')).toBeUndefined();
 		expect(concrntAvatarUrl(undefined)).toBeUndefined();
+	});
+	it('uses a still image for emoji and the banner when animated images are turned off', () => {
+		expect(concrntEmojiUrl('https://cdn.example/e.gif')).toBe(proxy('https://cdn.example/e.gif', 'emoji'));
+		expect(concrntBannerUrl('https://cdn.example/b.gif')).toBe(proxy('https://cdn.example/b.gif', 'image'));
+		pref.disableShowingAnimatedImages = true;
+		expect(concrntEmojiUrl('https://cdn.example/e.gif')).toBe(proxy('https://cdn.example/e.gif', 'static'));
+		expect(concrntBannerUrl('https://cdn.example/b.gif')).toBe(proxy('https://cdn.example/b.gif', 'static'));
+		expect(concrntEmojiUrl('http://cdn.example/e.gif')).toBeUndefined();
+		pref.disableShowingAnimatedImages = false;
 	});
 });

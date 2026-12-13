@@ -16288,6 +16288,7 @@ _hata:
       removeAttachment: "Remove from attachments"
     _note:
       loadingOriginal: "Loading the original post…"
+      playFromOrigin: "Playing loads it from the original server"
       originalUnavailable: "Can't show the original post."
       profileOf: "{authorName}'s profile"
       restricted: "Visibility is limited"

@@ -63559,6 +63559,10 @@ export interface Locale extends ILocale {
                  */
                 "loadingOriginal": string;
                 /**
+                 * 再生すると元のサーバーから読み込みます
+                 */
+                "playFromOrigin": string;
+                /**
                  * 元の投稿を表示できません。
                  */
                 "originalUnavailable": string;

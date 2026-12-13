@@ -71,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-if="draft.attachments.length" :class="$style.attaches">
 		<div v-for="(media, index) in draft.attachments" :key="media.url" :class="$style.attach">
 			<button type="button" class="_button" :class="$style.attachThumb" :aria-label="postFormCopyX.attachmentMenu({ p: index + 1 })" @click="showAttachMenu(index, $event)">
-				<img :src="proxied(media.url, 'preview')" :alt="media.alt ?? ''" referrerpolicy="no-referrer"/>
+				<img v-if="proxied(media.url, 'preview')" :src="proxied(media.url, 'preview')" :alt="media.alt ?? ''" referrerpolicy="no-referrer"/>
 				<span v-if="media.flag" :class="$style.attachBadge" :title="postFormCopy.sensitive"><i class="ti ti-eye-exclamation"></i></span>
 				<span v-if="media.alt" :class="[$style.attachBadge, $style.attachAlt]">ALT</span>
 			</button>

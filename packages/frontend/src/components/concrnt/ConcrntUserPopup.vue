@@ -26,7 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template v-for="(part, index) in descriptionParts" :key="index">
 					<span v-if="part.type === 'text'">{{ part.text }}</span>
 					<a v-else-if="part.type === 'link'" :href="part.url" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">{{ part.text }}</a>
-					<img v-else-if="part.type === 'emoji'" :class="$style.emoji" :src="concrntProxiedMediaUrl(part.url, 'emoji')" :alt="part.text" :title="part.text" referrerpolicy="no-referrer"/>
+					<img v-else-if="part.type === 'emoji' && concrntEmojiUrl(part.url)" :class="$style.emoji" :src="concrntEmojiUrl(part.url)" :alt="part.text" :title="part.text" referrerpolicy="no-referrer"/>
 				</template>
 			</div>
 			<div v-else :class="$style.noDescription">{{ userPopupCopy.noDescription }}</div>
@@ -45,8 +45,8 @@ import MkModal from '@/components/MkModal.vue';
 import * as os from '@/os.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntContentParts, concrntDisplayName, concrntProxiedMediaUrl } from '@/utility/concrnt/content.js';
-import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
+import { concrntContentParts, concrntDisplayName } from '@/utility/concrnt/content.js';
+import { concrntAvatarUrl, concrntBannerUrl, concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { i18n } from '@/i18n.js';
 const userPopupCopy = i18n.ts._hata._concrnt._userPopup;
 const userPopupCopyX = i18n.tsx._hata._concrnt._userPopup;
@@ -69,7 +69,7 @@ const failed = ref(false);
 const displayName = computed(() => concrntDisplayName(profile.value?.name || props.initialName));
 // 旗鯖fork: よその画像はメディアプロキシ経由で読む。
 const avatarUrl = computed(() => concrntAvatarUrl(profile.value?.avatarUrl ?? props.initialAvatarUrl));
-const bannerSrc = computed(() => concrntProxiedMediaUrl(profile.value?.bannerUrl, 'original'));
+const bannerSrc = computed(() => concrntBannerUrl(profile.value?.bannerUrl));
 // Profile text is CFM from another server: links and emoji only, never MFM or HTML.
 const descriptionParts = computed(() => profile.value?.description ? concrntContentParts(profile.value.description) : []);
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, it, vi } from 'vitest';
-import { concrntBodyLayout, concrntDriveFiles, concrntProxiedMediaUrl, concrntContentParts, concrntDisplayName, concrntFirstUrlInCfm, concrntQuoteOf, concrntShortcode, safeConcrntMediaUrl } from './content.js';
+import { concrntBodyLayout, concrntDriveFiles, concrntNeedsPlayCover, concrntProxiedMediaUrl, concrntContentParts, concrntDisplayName, concrntFirstUrlInCfm, concrntQuoteOf, concrntShortcode, safeConcrntMediaUrl } from './content.js';
 import { parseConcrntCfm } from './cfm.js';
 
 vi.mock('@/utility/media-proxy.js', () => ({
@@ -24,16 +24,22 @@ describe('concrntProxiedMediaUrl', () => {
 	});
 	it('puts the proxy URL, not the remote one, on the files MkMediaList opens', () => {
 		const owner = { uri: 'cckv://x', createdAt: '2026-12-13T00:00:00Z' };
-		const [image, video, bad] = concrntDriveFiles(owner, [
+		const files = concrntDriveFiles(owner, [
 			{ url: 'https://cdn.example/a.png', type: 'image/png', sensitive: false },
 			{ url: 'https://cdn.example/v.mp4', type: 'video/mp4', thumbnailUrl: 'https://cdn.example/v.jpg', sensitive: false },
 			{ url: 'http://cdn.example/b.png', type: 'image/png', thumbnailUrl: 'javascript:alert(1)', sensitive: false },
 		]);
+		// 安全でない画像は、url が空の壊れたファイルとしてビューアに渡さず、並びから外す。
+		expect(files).toHaveLength(2);
+		const [image, video] = files;
 		expect(image.url).toBe(proxy('https://cdn.example/a.png'));
 		expect(image.thumbnailUrl).toBe(proxy('https://cdn.example/a.png', 'preview'));
 		expect(video.thumbnailUrl).toBe(proxy('https://cdn.example/v.jpg', 'preview'));
-		expect(bad.url).toBe('');
-		expect(bad.thumbnailUrl).toBeNull();
+		expect(concrntNeedsPlayCover(image)).toBe(false);
+		expect(concrntNeedsPlayCover(video)).toBe(false);
+		const [bare] = concrntDriveFiles(owner, [{ url: 'https://cdn.example/v.mp4', type: 'video/mp4', sensitive: false }]);
+		expect(bare.thumbnailUrl).toBeNull();
+		expect(concrntNeedsPlayCover(bare)).toBe(true);
 	});
 });
 

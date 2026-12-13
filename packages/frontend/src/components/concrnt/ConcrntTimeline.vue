@@ -177,10 +177,21 @@ const rootEl = ref<HTMLElement | null>(null);
 const queued = ref<ConcrntMessage[]>([]);
 const visibility = useDocumentVisibility();
 /** タブが隠れている間・CTL を出していない間は聞かない。 */
-// 旗鯖fork: Hataskey の TL の「リアルタイム」を切っている間は、CTL も新着を受け取らない（socket も 30 秒の取りに行きもしない）。
-//   止める理由はどれか 1 つでもあれば止まり、すべてなくなったら再開する。引っぱって更新・リストの切り替え・自分の投稿のあとの読み直しは、止めていても読む。
+// 旗鯖fork: Hataskey の TL の「リアルタイム」を切っている間は、socket をつながず、MkStreamingNotesTimeline と同じ間隔で新着を取りに行く（点は出さない）。
+//   隠れている・CTL を出していない間は、どちらでも取りに行かない。
 const realtimeOn = computed(() => store.r.realtimeMode.value);
-const listening = computed(() => props.active && visibility.value !== 'hidden' && realtimeOn.value);
+const listening = computed(() => props.active && visibility.value !== 'hidden');
+
+/** MkStreamingNotesTimeline の POLLING_INTERVAL と同じ式。 */
+function pollingMs(): number {
+	const min = 10000;
+	switch (prefer.s.pollingInterval) {
+		case 1: return min * 1.5 * 1.5;
+		case 2: return min * 1.5;
+		default: return min;
+	}
+}
+
 const numberFormatter = new Intl.NumberFormat(versatileLang);
 const newPostsBehavior = computed(() => prefer.r.newNoteReceivedNotificationBehavior.value);
 const showsNewPosts = computed(() => props.active && queued.value.length > 0 && ['default', 'count'].includes(newPostsBehavior.value));
@@ -225,14 +236,16 @@ function syncStream(): void {
 		publishRealtime(null);
 		return;
 	}
-	if (stream) { stream.resume(); return; }
+	if (stream) { stream.setSocket(realtimeOn.value, pollingMs()); stream.resume(); return; }
 	const created = createConcrntTimelineStream({
+		socket: realtimeOn.value,
+		pollIntervalMs: realtimeOn.value ? undefined : pollingMs(),
 		service: streamSource.client,
 		timelines: streamSource.timelines,
 		onNew: uris => { void receive(uris); },
 		onDeleted: remove,
 		onUpdated: uri => { void refresh(uri); },
-		onState: value => { if (stream === created) publishRealtime(value === 'idle' || !listening.value ? null : value); },
+		onState: value => { if (stream === created) publishRealtime(value === 'idle' || !listening.value || !realtimeOn.value ? null : value); },
 	});
 	stream = created;
 }
@@ -337,6 +350,12 @@ watch(rootEl, el => {
 	scrollContainer?.addEventListener('scroll', onScrollContainerScroll, { passive: true });
 }, { immediate: true });
 watch(listening, syncStream);
+watch(realtimeOn, on => {
+	if (!stream) { syncStream(); return; }
+	stream.setSocket(on, pollingMs());
+	// 切ったら点は消す（取りに行くだけなので、つながらない印は出さない）。入れたら socket の状態の知らせを待つ。
+	if (!on) publishRealtime(null);
+});
 
 watch(() => state.revision, clear);
 watch(() => [state.status, state.busy] as const, ([status, connecting]) => { if (status === 'connected' && !connecting) void load(false); });

@@ -75,10 +75,10 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 						<template v-for="(part, index) in layout.parts" :key="index">
 							<span v-if="part.type === 'text'">{{ part.text }}</span>
 							<a v-else-if="part.type === 'link'" :class="$style.link" :href="part.url" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">{{ part.text }}</a>
-							<img v-else-if="part.type === 'emoji'" :class="$style.emoji" :src="proxied(part.url, 'emoji')" :alt="part.text" :title="part.text" loading="lazy" referrerpolicy="no-referrer"/>
+							<img v-else-if="part.type === 'emoji' && concrntEmojiUrl(part.url)" :class="$style.emoji" :src="concrntEmojiUrl(part.url)" :alt="part.text" :title="part.text" loading="lazy" referrerpolicy="no-referrer"/>
 						</template>
 					</div>
-					<MkMediaList v-if="mediaFiles.length" :class="$style.media" :mediaList="mediaFiles"/>
+					<ConcrntMediaList v-if="mediaFiles.length" :class="$style.media" :mediaList="mediaFiles"/>
 					<MkUrlPreview v-if="showUrlPreview && previewUrl" :class="$style.urlPreview" :url="previewUrl" :compact="true" :detail="false"/>
 					<div v-if="quoteUri && depth < 2" :class="$style.quote">
 						<div v-if="targetLoading" :class="$style.embedState" role="status">{{ noteCopy.loadingQuote }}</div>
@@ -99,7 +99,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 					@touchstart.passive="onReactionTouch($event, reaction)" @touchend.passive="cancelReactionTip" @touchcancel.passive="cancelReactionTip"
 					@contextmenu.prevent
 				>
-					<img :src="proxied(reaction.imageUrl, 'emoji')" :alt="reaction.shortcode" :class="$style.reactionImg" referrerpolicy="no-referrer"/>
+					<img v-if="concrntEmojiUrl(reaction.imageUrl)" :src="concrntEmojiUrl(reaction.imageUrl)" :alt="reaction.shortcode" :class="$style.reactionImg" referrerpolicy="no-referrer"/>
 					<span :class="$style.reactionCount">{{ formatCount(reaction.count) }}</span>
 				</button>
 				<button ref="reactionAddEl" class="_button" :class="$style.reactionAdd" :aria-label="noteCopy.addReaction" :disabled="processing" @click="openReactionPicker"><i class="ti ti-plus"></i></button>
@@ -116,7 +116,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 	<Teleport to="body">
 		<div v-if="tip" class="concrnt-reaction-tip" :style="tip.style" role="tooltip" @click="hideReactionTip">
 			<div class="concrnt-reaction-tip-emoji">
-				<img :src="proxied(tip.imageUrl, 'emoji')" alt="" class="concrnt-reaction-tip-emoji-img" referrerpolicy="no-referrer"/>
+				<img v-if="concrntEmojiUrl(tip.imageUrl)" :src="concrntEmojiUrl(tip.imageUrl)" alt="" class="concrnt-reaction-tip-emoji-img" referrerpolicy="no-referrer"/>
 				<div v-if="tip.shortcode" class="concrnt-reaction-tip-shortcode">:{{ tip.shortcode }}:</div>
 			</div>
 			<div class="concrnt-reaction-tip-users">
@@ -139,7 +139,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, w
 import type * as Misskey from 'cherrypick-js';
 import type { ConcrntEmoji, ConcrntMessage, ConcrntReaction, ConcrntReactionUser } from '@/utility/concrnt/types.js';
 import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
-import MkMediaList from '@/components/MkMediaList.vue';
+import ConcrntMediaList from '@/components/concrnt/ConcrntMediaList.vue';
 import MkUrlPreview from '@/components/MkUrlPreview.vue';
 import MkCwButton from '@/components/MkCwButton.vue';
 import ConcrntCfm from '@/components/concrnt/ConcrntCfm.vue';
@@ -151,8 +151,8 @@ import { ui } from '@@/js/config.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntBodyLayout, concrntDisplayName, concrntDriveFiles, concrntEmojiUrls, concrntFirstUrlInCfm, concrntFirstUrlInMfm, concrntFirstUrlInParts, concrntMfmAuthor, concrntProxiedMediaUrl, concrntMfmNodes, concrntOriginIcon, concrntOriginLabel, concrntQuoteOf } from '@/utility/concrnt/content.js';
-import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
+import { concrntBodyLayout, concrntDisplayName, concrntDriveFiles, concrntEmojiUrls, concrntFirstUrlInCfm, concrntFirstUrlInMfm, concrntFirstUrlInParts, concrntMfmAuthor, concrntMfmNodes, concrntOriginIcon, concrntOriginLabel, concrntQuoteOf } from '@/utility/concrnt/content.js';
+import { concrntAvatarUrl, concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { prefer } from '@/preferences.js';
@@ -198,7 +198,6 @@ const reacted = computed(() => props.message.reactions.some(reaction => reaction
 const isExternal = computed(() => props.message.kind === 'ap' || props.message.kind === 'atproto');
 const externalPost = ref<ConcrntExternalPost | null>(null);
 // 旗鯖fork: よその画像は、描く前にメディアプロキシ経由の URL にする（元の URL を img に渡さない）。
-const proxied = concrntProxiedMediaUrl;
 const authorAvatarSrc = computed(() => concrntAvatarUrl(props.message.authorAvatarUrl));
 const externalAvatarSrc = computed(() => concrntAvatarUrl(externalPost.value?.authorAvatarUrl));
 const originIcon = computed(() => concrntOriginIcon(props.message.external?.origin));

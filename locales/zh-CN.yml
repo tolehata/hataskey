@@ -15853,6 +15853,7 @@ _hata:
       removeAttachment: "从附件中移除"
     _note:
       loadingOriginal: "正在读取原帖…"
+      playFromOrigin: "播放时将从原服务器加载"
       originalUnavailable: "无法显示原帖。"
       profileOf: "{authorName} 的个人资料"
       restricted: "公开范围受限"

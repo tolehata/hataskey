@@ -16439,6 +16439,7 @@ _hata:
       removeAttachment: "添付から外す"
     _note:
       loadingOriginal: "元の投稿を読み込んでいます…"
+      playFromOrigin: "再生すると元のサーバーから読み込みます"
       originalUnavailable: "元の投稿を表示できません。"
       profileOf: "{authorName}のプロフィール"
       restricted: "公開範囲が限定されています"
