@@ -36,6 +36,7 @@ afterEach(() => {
 	vi.clearAllTimers();
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 });
 
 function required<T extends HTMLElement>(selector: string): T {
@@ -103,6 +104,21 @@ describe('HataskBloomDialog with the real modal focus trap', () => {
 		expect(input.value.endsWith('デイジー')).toBe(true);
 		expect(input.value.length).toBeGreaterThan('デイジー'.length);
 		expect(window.document.activeElement).toBe(input);
+	});
+
+	// 旗鯖fork(2026-12-13 利用者の報告): モバイルで収穫を開くと、名前の入力欄に自動で入ってキーボードが出ていた。
+	test('does not focus the nickname input on soft-keyboard devices, on open or after a reroll', async () => {
+		vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15');
+		await mount();
+		const input = required<HTMLInputElement>('[role="dialog"] input');
+		expect(window.document.activeElement).not.toBe(input);
+		expect(window.document.activeElement).toBe(required<HTMLButtonElement>('[role="dialog"] .harvest'));
+		const reroll = required<HTMLButtonElement>('[role="dialog"] .reroll');
+		reroll.focus();
+		reroll.click();
+		await nextTick();
+		expect(input.value.endsWith('デイジー')).toBe(true);
+		expect(window.document.activeElement).toBe(reroll);
 	});
 
 	test('Escape closes once, restores the background, and returns focus to the opener', async () => {
