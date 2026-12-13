@@ -178,13 +178,6 @@ function getNoteEmbedCodeMenu(note: Misskey.entities.Note, text: string): MenuIt
 	};
 }
 
-// 旗鯖fork: コンカレの写しの削除。同時投稿されうるノート（公開・CW なし・連合あり・返信、引用、リノート、チャンネルのどれでもない・本文か画像がある）だけ、写しの有無を調べる。
-// ほかのノートには写しは作られないので、メニューを開いても API を呼ばない。
-function mayHaveConcrntCopy(note: Misskey.entities.Note): boolean {
-	return note.visibility === 'public' && !note.localOnly && !note.cw && !note.replyId && !note.renoteId && !note.channel
-		&& ((note.text ?? '') !== '' || (note.files?.length ?? 0) > 0);
-}
-
 // 旗鯖fork: コンカレの写しの削除。写しが無いとき（取れなかったときも）は、項目ごと出さない（MkMenu が null の項目を取り除く）。
 // MenuItem の型は null で解決する Promise を表さないので、ここだけ型を合わせる（ほかの使い手の型は変えない）。
 function getConcrntCopyOnlyMenu(noteId: string): MenuItem {
@@ -255,7 +248,7 @@ export function getNoteMenu(props: {
 			// 旗鯖fork: コンカレの写しの削除。自分のノートに写し（または同時投稿の待ち）があれば、ここで先に聞く。
 			// 別の UI の確認（requestNoteActionConfirmation）はその後ろ。選びは run に持たせ、別の UI が run を呼んだときに使われる。
 			// 聞けなかったとき（読み込みの失敗など）は、削除そのものを止めず、いまの確認に戻す。
-			const copyChoice = appearNote.userId === accountId && mayHaveConcrntCopy(appearNote) ? await import('@/utility/concrnt/copy-delete.js').then(module => module.askConcrntCopyDelete(appearNote.id, kind)).catch((): 'none' => 'none') : 'none';
+			const copyChoice = appearNote.userId === accountId ? await import('@/utility/concrnt/copy-delete.js').then(module => module.askConcrntCopyDelete(appearNote.id, kind)).catch((): 'none' => 'none') : 'none';
 			if (copyChoice === 'cancel') return;
 			const run = () => runDelete(editAfterDelete, copyChoice === 'none' ? 'none' : copyChoice);
 			if ($i?.id !== accountId) return;
@@ -722,7 +715,8 @@ export function getNoteMenu(props: {
 					action: delEdit,
 				});
 				// 旗鯖fork: コンカレの写しの削除。写しがあるノートにだけ、写しだけを削除する項目を出す
-				if (mayHaveConcrntCopy(appearNote)) menuItems.push(getConcrntCopyOnlyMenu(appearNote.id));
+				// 編集で公開範囲や CW が変わっても写しは残るので、いまの状態では絞らない（成功した答えは短く控える）
+				menuItems.push(getConcrntCopyOnlyMenu(appearNote.id));
 			}
 			// 旗鯖fork: 本家 2026.6.0 から取り込み: アンテナのタイムラインから個別のノートを削除できるように
 			if (props.currentAntenna != null) {

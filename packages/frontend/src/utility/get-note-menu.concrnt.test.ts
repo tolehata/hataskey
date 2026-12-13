@@ -103,11 +103,12 @@ describe('deleting a note that has a Concrnt copy', () => {
 	});
 
 	it.each([
-		['a CW note', { cw: 'cw' }], ['a followers-only note', { visibility: 'followers' }], ['a reply', { replyId: 'r' }],
-	])('does not ask (no API call) for %s, which can never have a copy', async (_label, over) => {
+		['edited to followers-only', { visibility: 'followers' }], ['given a CW after posting', { cw: 'cw' }],
+	])('a note %s after it was crossposted still gets the copy question on delete', async (_label, over) => {
+		mocks.ask.mockResolvedValue('both');
 		await actions(fixture('n1', over)).del();
-		expect(mocks.ask).not.toHaveBeenCalled();
-		expect(mocks.confirm).toHaveBeenCalledTimes(1);
+		expect(mocks.ask).toHaveBeenCalledWith('n1', 'delete');
+		expect(mocks.after).toHaveBeenCalledExactlyOnceWith('n1', 'both');
 	});
 
 	it('cancel in the copy question neither confirms again nor deletes', async () => {
@@ -201,12 +202,8 @@ describe('the "delete only the Concrnt post" item', () => {
 		expect(mocks.find).not.toHaveBeenCalled();
 	});
 
-	it.each([
-		['a CW note', { cw: 'cw' }], ['a followers-only note', { visibility: 'followers' }], ['a local-only note', { localOnly: true }],
-		['a reply', { replyId: 'r' }], ['a renote', { renoteId: 'r' }], ['a channel note', { channel: { id: 'c' } }],
-	])('is absent without an API call for %s, which can never have been crossposted', async (_label, over) => {
+	it('is not hidden by the note\'s current state (an edit does not remove the copy)', async () => {
 		mocks.find.mockResolvedValue({ state: 'sent' });
-		expect(await copyOnlyItem(fixture('n1', over))).toBeUndefined();
-		expect(mocks.find).not.toHaveBeenCalled();
+		expect(await copyOnlyItem(fixture('n1', { cw: 'cw', visibility: 'followers' }))).toMatchObject({ icon: 'ti ti-trash-x' });
 	});
 });
