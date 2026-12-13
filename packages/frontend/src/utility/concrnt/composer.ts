@@ -7,7 +7,7 @@
 // ポップアップを閉じても下書きは残し、接続先の本人が変わった時だけ破棄する。
 
 import { computed, reactive, ref, watch } from 'vue';
-import type { Component } from 'vue';
+import type { Component, InjectionKey, Ref } from 'vue';
 import { concrntState, loadConcrntListSelection, runConcrntAction, saveConcrntListSelection } from './runtime.js';
 import { hasConcrntConsent } from './consent.js';
 import type { ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntPinnedList, ConcrntPublishResult } from './types.js';
@@ -76,6 +76,11 @@ const concrntPostList = computed(() => {
 	const uri = concrntPostSource.value ?? concrntListState.uri;
 	return uri ? concrntListState.items.find(list => list.uri === uri) : undefined;
 });
+/**
+ * 旗鯖fork: 列が自分のリストを持つとき（デッキの CTL の列）、列の中の投稿カードの返信・引用が渡す送り先のリスト（空文字はホーム）。
+ * 提供するのは列の ConcrntTimeline だけ。詳細のページ・プロフィール・小窓は提供しないので共有の選びのまま。
+ */
+export const concrntPostListKey: InjectionKey<Ref<string | undefined>> = Symbol('concrntPostList');
 /** A list's default profile is used only if it is one of this account's profiles. */
 export const concrntPostProfile = computed(() => {
 	const owned = (id: string | null | undefined) => id != null && (concrntState.profiles.length === 0 || concrntState.profiles.some(profile => profile.id === id));

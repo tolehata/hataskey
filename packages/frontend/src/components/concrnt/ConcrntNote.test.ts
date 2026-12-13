@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
+import { createApp, defineComponent, h, nextTick, reactive, ref } from 'vue';
 import ConcrntNote from './ConcrntNote.vue';
 import type * as mfm from 'mfm-js';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
@@ -12,6 +12,7 @@ import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 import { CONCRNT_DETAIL_PAGE } from '@/utility/concrnt/detail.js';
 import * as os from '@/os.js';
+import { concrntPostListKey } from '@/utility/concrnt/composer.js';
 import { i18n } from '@/i18n.js';
 
 const calls = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ const calls = vi.hoisted(() => ({
 	mfm: [] as Record<string, unknown>[],
 	resolve: vi.fn(),
 	push: vi.fn(),
+	postForm: vi.fn(),
 }));
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: calls.push } }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
@@ -29,6 +31,7 @@ vi.mock('@/utility/concrnt/runtime.js', async () => {
 		runConcrntAction: (action: (client: unknown) => Promise<unknown>) => action({ domain: 'social.example' }),
 	};
 });
+vi.mock('@/utility/concrnt/composer.js', async importOriginal => ({ ...await importOriginal<object>(), openConcrntPostForm: calls.postForm }));
 vi.mock('@/utility/concrnt/external.js', () => ({ resolveConcrntExternal: calls.resolve }));
 vi.mock('@/os.js', () => ({ popup: vi.fn(() => ({ dispose: vi.fn() })), popupMenu: vi.fn(), confirm: vi.fn(), alert: vi.fn(), toast: vi.fn() }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { alwaysShowCw: false, nsfw: 'respect' } } }));
@@ -453,4 +456,39 @@ describe('投稿のページへの入口', () => {
 		await flush();
 		expect(calls.push).toHaveBeenCalledExactlyOnceWith(path);
 	});
+
+describe('返信・引用の送り先のリスト', () => {
+	async function mountWith(provided: string | undefined) {
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const app = createApp({ render: () => h(ConcrntNote, { message: { ...base }, visualMode: 'hataskey-normal' }) });
+		app.component('Mfm', MfmStub);
+		app.component('MkTime', { render: () => h('time') });
+		if (provided !== undefined) app.provide(concrntPostListKey, ref(provided));
+		app.mount(target);
+		cleanups.push(() => { app.unmount(); target.remove(); });
+		await flush();
+		return target;
+	}
+
+	test('デッキの列の中（列のリストがホーム）では、返信も引用も list: "" を渡す', async () => {
+		calls.postForm.mockReset();
+		const target = await mountWith('');
+		target.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.ts._hata._concrnt._note.reply}"]`)!.click();
+		target.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.ts._hata._concrnt._note.quote}"]`)!.click();
+		expect(calls.postForm).toHaveBeenNthCalledWith(1, expect.objectContaining({ mode: 'reply', list: '' }));
+		expect(calls.postForm).toHaveBeenNthCalledWith(2, expect.objectContaining({ mode: 'quote', list: '' }));
+	});
+
+	test('列のリストが Y なら list: Y。提供が無いナビバー・詳細・小窓では list を渡さない（共有の選び）', async () => {
+		calls.postForm.mockReset();
+		const column = await mountWith('cckv://c/l/y');
+		column.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.ts._hata._concrnt._note.reply}"]`)!.click();
+		expect(calls.postForm).toHaveBeenLastCalledWith(expect.objectContaining({ list: 'cckv://c/l/y' }));
+		const navbar = await mountWith(undefined);
+		navbar.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.ts._hata._concrnt._note.reply}"]`)!.click();
+		navbar.querySelector<HTMLButtonElement>(`button[aria-label="${i18n.ts._hata._concrnt._note.quote}"]`)!.click();
+		expect(calls.postForm.mock.calls.slice(-2).every(([options]) => !('list' in options))).toBe(true);
+	});
+});
 });

@@ -7,6 +7,7 @@ import { concrntState } from '@/utility/concrnt/runtime.js';
 import { concrntDraft, concrntListState, concrntPostedRevision, resetConcrntDraft, selectConcrntList } from '@/utility/concrnt/composer.js';
 
 const calls = vi.hoisted(() => ({
+	gate: { current: Promise.resolve() as Promise<void> },
 	initialize: vi.fn(), loadSelection: vi.fn(), saveSelection: vi.fn(), popup: vi.fn(), popupMenu: vi.fn(), toast: vi.fn(),
 	client: { getLists: vi.fn(), publish: vi.fn(), uploadImage: vi.fn(), getMessage: vi.fn() },
 }));
@@ -15,7 +16,7 @@ vi.mock('@/utility/concrnt/runtime.js', async () => {
 	return {
 		concrntState: reactive({ initialized: true, busy: false, currentOwner: 'local.example/owner-one', status: 'connected', connection: { ccid: 'con1example', ckid: 'cck1example', domain: 'social.example' }, settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, profiles: [{ id: 'main', name: '本人' }, { id: 'work', name: '仕事', visibility: 'restricted' }], revision: 0, operations: [], read: [], error: null }),
 		initializeConcrnt: calls.initialize,
-		runConcrntAction: (action: (client: typeof calls.client) => Promise<unknown>) => action(calls.client),
+		runConcrntAction: async (action: (client: typeof calls.client) => Promise<unknown>) => { await calls.gate.current; return action(calls.client); },
 		loadConcrntListSelection: calls.loadSelection, saveConcrntListSelection: calls.saveSelection,
 	};
 });
@@ -83,6 +84,24 @@ describe('CTL post form', () => {
 		expect(calls.client.publish).toHaveBeenCalledWith(expect.objectContaining({ profile: 'main', body: 'コンカレントだけへ投稿', destinations: ['one'], postHome: true, visibility: 'inherit' }));
 		expect(concrntDraft.body).toBe('');
 		expect(concrntPostedRevision.value).toBe(posted + 1);
+	});
+
+	test('the destinations are read before waiting for the client, so a change during the wait cannot alter them', async () => {
+		calls.loadSelection.mockResolvedValue('list-main');
+		const { target } = await mountForm();
+		write(target, '待つ間に変わっても');
+		await flush();
+		let release!: () => void;
+		calls.gate.current = new Promise<void>(resolve => { release = resolve; });
+		submit(target).click();
+		await flush();
+		// 窓が閉じて渡したリストを忘れる・共有の選びが替わる、に当たる変化。
+		concrntDraft.destinations = ['changed'];
+		concrntDraft.postHome = false;
+		release();
+		calls.gate.current = Promise.resolve();
+		await flush();
+		expect(calls.client.publish).toHaveBeenCalledWith(expect.objectContaining({ destinations: ['one'], postHome: true, body: '待つ間に変わっても' }));
 	});
 
 	test('waits for the destination lists before allowing posting or image upload', async () => {

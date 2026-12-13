@@ -156,10 +156,16 @@ async function publish(): Promise<void> {
 	await action(async () => {
 		const target = draft.target;
 		const emojis = usedEmojis();
+		// 旗鯖fork: 送り先は送る前に読む。runConcrntAction の準備を待つ間に窓が閉じても（渡したリストを忘れても）変わらない。
+		const profile = concrntPostProfile.value;
+		const body = draft.body;
+		const media = draft.attachments.map(item => ({ ...item }));
+		const destinations = [...concrntDestinations.value];
+		const postHome = concrntPostHome.value;
 		const result = await runConcrntAction(client => client.publish({
-			profile: concrntPostProfile.value, body: draft.body, media: draft.attachments.map(item => ({ ...item })),
+			profile, body, media,
 			// world-app semantics: readers are decided by the chosen profile and timelines, not claimed public here.
-			destinations: concrntDestinations.value, postHome: concrntPostHome.value, visibility: 'inherit',
+			destinations, postHome, visibility: 'inherit',
 			...(emojis ? { emojis } : {}),
 			...(target ? draft.mode === 'reply' ? { replyTo: target.key ?? target.uri } : { quoteOf: target.key ?? target.uri } : {}),
 		}));

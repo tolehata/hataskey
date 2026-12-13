@@ -59,7 +59,7 @@ const realtimeStates = new Map<symbol, RealtimeState>();
 </script>
 
 <script lang="ts" setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, provide, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { getScrollContainer, scrollToTop } from '@@/js/scroll.js';
 import { useDocumentVisibility } from '@@/js/use-document-visibility.js';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
@@ -73,7 +73,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntListState as lists, concrntPostedRevision, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
+import { concrntListState as lists, concrntPostListKey, concrntPostedRevision, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 import { CONCRNT_POLL_INTERVAL_MS, createConcrntTimelineStream } from '@/utility/concrnt/realtime.js';
 import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
@@ -101,6 +101,8 @@ const props = withDefaults(defineProps<{
 }>(), { active: true, embedded: false, hataskeyUi: false, glassBg: false, listsInNavbar: false, listUri: undefined });
 
 const columnList = computed(() => props.listUri !== undefined);
+// 旗鯖fork: 列が自分のリストを持つときだけ、中のカードの返信・引用の送り先にそのリストを渡す（列の外は共有の選び）。
+if (props.listUri !== undefined) provide(concrntPostListKey, computed(() => props.listUri));
 /** いま読むリスト（列の選び、無ければ共有の選び）。 */
 const wantedList = computed(() => props.listUri !== undefined ? props.listUri : lists.uri);
 
@@ -179,6 +181,7 @@ async function selectList(uri: string): Promise<void> {
 	} catch (failure) { if (alive) report(failure); }
 }
 
+let retargetedInTick = false;
 // 列の選びが変わったら、この列だけを向け直して読み直す（前のリストの新着は捨てる）。
 watch(() => props.listUri, (uri, before) => {
 	if (uri === undefined || before === undefined || uri === before) return;
@@ -190,7 +193,6 @@ watch(() => props.listUri, (uri, before) => {
 	void nextTick(() => { retargetedInTick = false; });
 	void load(false);
 });
-let retargetedInTick = false;
 
 function clear(): void {
 	request++;

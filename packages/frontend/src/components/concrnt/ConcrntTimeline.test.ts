@@ -4,7 +4,7 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import ConcrntTimeline from './ConcrntTimeline.vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
-import { concrntPostedRevision } from '@/utility/concrnt/composer.js';
+import { concrntDestinations, concrntPostHome, concrntPostedRevision } from '@/utility/concrnt/composer.js';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey } from '@/utility/hataskey-timeline-new-notes.js';
@@ -416,6 +416,28 @@ describe('CTL realtime', () => {
 			await flush();
 			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
 			expect(calls.saveSelection).not.toHaveBeenCalled();
+		});
+
+		test('reply from a card in a column posts to the column list; from the navbar timeline, to the shared selection', async () => {
+			calls.client.getLists.mockResolvedValue([{ ...twoLists[0], defaultPostHome: false }, twoLists[1]]);
+			const column = await mountTimeline({ listUri: 'list-main' });
+			column.target.querySelector<HTMLButtonElement>('button[aria-label="返信"]')!.click();
+			await flush();
+			expect(concrntDestinations.value).toEqual(['one']);
+			expect(concrntPostHome.value).toBe(false);
+			await vi.waitFor(() => expect(calls.popup).toHaveBeenCalled());
+			calls.popup.mock.calls.at(-1)![2].closed();
+			calls.popup.mockClear();
+			cleanups.splice(0).forEach(cleanup => cleanup());
+			const navbar = await mountTimeline({ listsInNavbar: true });
+			navbar.target.querySelector<HTMLButtonElement>('button[aria-label="返信"]')!.click();
+			await flush();
+			// 共有の選びはホーム（保存なし）なので、ホームだけ。
+			expect(concrntDestinations.value).toEqual([]);
+			expect(concrntPostHome.value).toBe(true);
+			await vi.waitFor(() => expect(calls.popup).toHaveBeenCalled());
+			calls.popup.mock.calls.at(-1)![2].closed();
+			calls.popup.mockClear();
 		});
 
 		test('selecting a list while becoming active loads once, not twice', async () => {
