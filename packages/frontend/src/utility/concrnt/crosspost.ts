@@ -41,8 +41,6 @@ export const HATASKEY_ONLY_MFM_FNS = ['fade', 'unixtime', 'clickable'];
 
 type Node = mfm.MfmNode;
 
-const BLOCK_TYPES: ReadonlySet<string> = new Set(['blockCode', 'quote', 'center', 'mathBlock', 'search']);
-
 function walk(nodes: Node[], visit: (n: Node) => void): void {
 	for (const n of nodes) {
 		visit(n);
@@ -93,64 +91,127 @@ export function planConcrntCrosspost(source: ConcrntCrosspostSource, customEmoji
 		return { send: true, schema: 'mfm', body: text, images: [], warnings };
 	}
 
-	const { body, droppedFns } = mfmToConcrntCfm(text);
+	const { body, droppedFns } = hasText ? mfmToConcrntCfm(text) : { body: '', droppedFns: [] as string[] };
 	if (droppedFns.length > 0) warnings.push({ kind: 'mfmMotionDropped', names: droppedFns });
 	return { send: true, schema: 'media', body, images, warnings };
 }
 
+/** 並べた部品。run は逃がす前の字、fmt は CFM に置き換え済みの記法、brk はブロックの切れ目。 */
+type Piece = { k: 'run'; s: string } | { k: 'fmt'; s: string; block: boolean } | { k: 'brk' };
+
+// 部品のつなぎ目で、前後の字から CFM の記法ができやすい字。
+const JOIN_SIGNIFICANT = /[!*`~|\[\]()#@<>_:]/;
+
 /**
  * MFM の本文を CFM に置き換える。CFM で表せない装飾（fn・center・small など）は中の字だけ残し、fn の名前を返す。
  * 本文にもともとある CFM だけの記法（画像・メンションなど）は、字として読まれるよう逃がす。
+ * 逃がすのは、fn などを外して隣り合った字をひとつながりにしてから行う（つなぎ目で記法ができないように）。
  */
 export function mfmToConcrntCfm(text: string): { body: string; droppedFns: string[] } {
 	const dropped: string[] = [];
-	const inline = (nodes: Node[]): string => {
-		let out = '';
-		let prevBlock = false;
+
+	const collect = (nodes: Node[], out: Piece[]): void => {
 		for (const n of nodes) {
-			const part = one(n);
-			const block = BLOCK_TYPES.has(n.type);
-			// MFM は行ごとのブロックの前後の改行を木に残さないので、CFM では改行を入れ直す。
-			if (out !== '' && part !== '' && (block || prevBlock) && !out.endsWith('\n') && !part.startsWith('\n')) out += '\n';
-			// 「!」の直後のリンクは CFM では画像になるので、幅ゼロの空白で割る。
-			else if (out.endsWith('!') && part.startsWith('[')) out += CONCRNT_CFM_ZWSP;
-			out += part;
-			prevBlock = block && part !== '';
+			switch (n.type) {
+				// center・small は行の途中だと MFM の木にならず字のまま来るので、その開き閉じの印は落とす。
+				case 'text': out.push({ k: 'run', s: n.props.text.replace(/<\/?(?:center|small)>/g, '') }); break;
+				case 'fn':
+					dropped.push(n.props.name);
+					collect(n.children as Node[], out);
+					break;
+				case 'small':
+				case 'plain':
+					collect(n.children as Node[], out);
+					break;
+				case 'center':
+					out.push({ k: 'brk' });
+					collect(n.children as Node[], out);
+					out.push({ k: 'brk' });
+					break;
+				case 'mathInline': out.push({ k: 'run', s: n.props.formula }); break;
+				case 'mathBlock': out.push({ k: 'brk' }, { k: 'run', s: n.props.formula }, { k: 'brk' }); break;
+				case 'search': out.push({ k: 'brk' }, { k: 'run', s: n.props.query }, { k: 'brk' }); break;
+				case 'mention': out.push({ k: 'run', s: n.props.acct }); break;
+				case 'emojiCode': out.push({ k: 'run', s: `:${n.props.name}:` }); break;
+				case 'unicodeEmoji': out.push({ k: 'run', s: n.props.emoji }); break;
+				case 'bold': out.push({ k: 'fmt', block: false, s: CONCRNT_CFM_INLINE.bold(assemble(n.children as Node[], 2, 0)) }); break;
+				case 'italic': out.push({ k: 'fmt', block: false, s: CONCRNT_CFM_INLINE.italic(assemble(n.children as Node[], 2, 0)) }); break;
+				case 'strike': out.push({ k: 'fmt', block: false, s: CONCRNT_CFM_INLINE.strike(assemble(n.children as Node[], 0, 0)) }); break;
+				case 'quote': {
+					const inner = assemble(n.children as Node[], 0, 0);
+					out.push({ k: 'fmt', block: true, s: inner.split('\n').map(l => CONCRNT_CFM_INLINE.quote(l)).join('\n') });
+					break;
+				}
+				case 'blockCode': out.push({ k: 'fmt', block: true, s: CONCRNT_CFM_INLINE.codeBlock(n.props.code, n.props.lang ?? undefined) }); break;
+				case 'inlineCode': out.push({ k: 'fmt', block: false, s: CONCRNT_CFM_INLINE.inlineCode(n.props.code) }); break;
+				case 'url': out.push({ k: 'fmt', block: false, s: n.props.url }); break;
+				case 'link': out.push({ k: 'fmt', block: false, s: CONCRNT_CFM_INLINE.link(assemble(n.children as Node[], 0, 0), n.props.url) }); break;
+				case 'hashtag': out.push({ k: 'fmt', block: false, s: `#${n.props.hashtag}` }); break;
+				default: break;
+			}
+		}
+	};
+
+	// extraStars・extraTicks：この範囲の外側（太字の ** など）にある、記法の字の数。
+	const assemble = (nodes: Node[], extraStars: number, extraTicks: number): string => {
+		const raw: Piece[] = [];
+		collect(nodes, raw);
+
+		// 隣り合った run をひとつにまとめて、まとめた字を 1 回で逃がす。
+		const merged: Piece[] = [];
+		for (const p of raw) {
+			const last = merged[merged.length - 1];
+			if (p.k === 'run' && last?.k === 'run') last.s += p.s;
+			else merged.push(p.k === 'run' ? { ...p } : p);
+		}
+		for (const p of merged) if (p.k === 'run') p.s = escapeConcrntCfmText(p.s);
+
+		// 記法の部品の「*」「`」と、逃がしきれなかった字が行をまたいで対になるのを避ける。
+		let stars = extraStars;
+		let ticks = extraTicks;
+		for (const p of merged) {
+			if (p.k === 'fmt') {
+				stars += p.s.split('*').length - 1;
+				ticks += p.s.split('`').length - 1;
+			} else if (p.k === 'run') {
+				stars += p.s.split('*').length - 1;
+				ticks += p.s.split('`').length - 1;
+			}
+		}
+		if (stars >= 2 && merged.some(p => p.k === 'fmt' || extraStars > 0)) {
+			for (const p of merged) if (p.k === 'run') p.s = p.s.replace(/\*/g, '＊');
+		}
+		if (ticks >= 2 && merged.some(p => p.k === 'fmt' || extraTicks > 0)) {
+			for (const p of merged) if (p.k === 'run') p.s = p.s.replace(/`/g, '｀');
+		}
+
+		let out = '';
+		let prev: Piece | null = null;
+		let pendingBreak = false;
+		for (const p of merged) {
+			if (p.k === 'brk') {
+				pendingBreak = true;
+				continue;
+			}
+			if (p.s === '') continue;
+			const block = p.k === 'fmt' && p.block;
+			const prevBlock = prev?.k === 'fmt' && prev.block;
+			if (out !== '') {
+				// MFM は行ごとのブロックの前後の改行を木に残さないので、CFM では改行を入れ直す。
+				if ((block || prevBlock || pendingBreak) && !out.endsWith('\n') && !p.s.startsWith('\n')) {
+					out += '\n';
+				} else if (prev && prev.k !== p.k && JOIN_SIGNIFICANT.test(prev.k === 'run' ? out.slice(-1) : p.s[0])) {
+					// 字と記法のつなぎ目から別の記法ができないよう、幅ゼロの空白で割る。
+					out += CONCRNT_CFM_ZWSP;
+				}
+			}
+			out += p.s;
+			prev = p;
+			pendingBreak = false;
 		}
 		return out;
 	};
-	const one = (n: Node): string => {
-		switch (n.type) {
-			// center・small は行の途中だと MFM の木にならず字のまま来るので、その開き閉じの印は落とす。
-			case 'text': return escapeConcrntCfmText(n.props.text.replace(/<\/?(?:center|small)>/g, ''));
-			case 'bold': return CONCRNT_CFM_INLINE.bold(inline(n.children as Node[]));
-			case 'italic': return CONCRNT_CFM_INLINE.italic(inline(n.children as Node[]));
-			case 'strike': return CONCRNT_CFM_INLINE.strike(inline(n.children as Node[]));
-			case 'fn':
-				dropped.push(n.props.name);
-				return inline(n.children as Node[]);
-			case 'center':
-			case 'small':
-			case 'plain':
-				return inline(n.children as Node[]);
-			case 'quote': {
-				const inner = inline(n.children as Node[]);
-				return inner.split('\n').map(l => CONCRNT_CFM_INLINE.quote(l)).join('\n');
-			}
-			case 'blockCode': return CONCRNT_CFM_INLINE.codeBlock(n.props.code, n.props.lang ?? undefined);
-			case 'inlineCode': return CONCRNT_CFM_INLINE.inlineCode(n.props.code);
-			case 'mathInline': return escapeConcrntCfmText(n.props.formula);
-			case 'mathBlock': return escapeConcrntCfmText(n.props.formula);
-			case 'search': return escapeConcrntCfmText(n.props.query);
-			case 'url': return n.props.url;
-			case 'link': return CONCRNT_CFM_INLINE.link(inline(n.children as Node[]), n.props.url);
-			case 'hashtag': return `#${n.props.hashtag}`;
-			case 'mention': return escapeConcrntCfmText(n.props.acct);
-			case 'emojiCode': return `:${n.props.name}:`;
-			case 'unicodeEmoji': return n.props.emoji;
-			default: return '';
-		}
-	};
-	const body = inline(mfm.parse(text));
+
+	const body = assemble(mfm.parse(text), 0, 0);
 	return { body, droppedFns: uniq(dropped) };
 }

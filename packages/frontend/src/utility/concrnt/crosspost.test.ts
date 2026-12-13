@@ -150,4 +150,39 @@ describe('mfmToConcrntCfm', () => {
 		expect(r.body).toContain(':hata_sunrise:');
 		expect(types(parseConcrntCfm(r.body)).has('Mention')).toBe(false);
 	});
+	test('空白だけの本文と画像は本文が空', () => {
+		const p = planConcrntCrosspost(src({ text: '  ', files: [img('a')] }), none);
+		expect(p).toMatchObject({ send: true, schema: 'media', body: '' });
+	});
+});
+
+describe('mfmToConcrntCfm: つなぎ目から記法ができない', () => {
+	const strip = (s: string) => s.replace(/\u200b/g, '').replace(/＊/g, '*').replace(/｀/g, '`').replace(/［/g, '[');
+	// [MFM の入力, 見える字]
+	const cases: [string, string][] = [
+		['$[tada ![x]](https://e.example/x.png)', '![x](https://e.example/x.png)'],
+		['$[a [x]](https://e.example/x.png)', '[x](https://e.example/x.png)'],
+		['$[a *]x *y', '*x *y'],
+		['a*foo :x: bar*', 'a*foo :x: bar*'],
+		['a `b :x: c\nd` e', 'a `b :x: c'],
+	];
+	for (const [input, visible] of cases) {
+		test(input, () => {
+			const body = mfmToConcrntCfm(input).body;
+			const t = types(parseConcrntCfm(body));
+			for (const bad of ['Image', 'Italic', 'Bold', 'Strike', 'Spoiler', 'InlineCode']) expect(t.has(bad), `${bad} in ${JSON.stringify(body)}`).toBe(false);
+			expect(strip(body)).toContain(visible);
+		});
+	}
+	test('本物の MFM の太字・斜体・リンク・コードは CFM の形のまま', () => {
+		const r = mfmToConcrntCfm('**太** <i>斜</i> [名](https://b.example/y) `c`');
+		const t = types(parseConcrntCfm(r.body));
+		expect(t.has('Bold')).toBe(true);
+		expect(t.has('Italic')).toBe(true);
+		expect(t.has('InlineCode')).toBe(true);
+		expect(r.body).toContain(CONCRNT_CFM_INLINE.bold('太'));
+		expect(r.body).toContain(CONCRNT_CFM_INLINE.italic('斜'));
+		expect(r.body).toContain(CONCRNT_CFM_INLINE.link('名', 'https://b.example/y'));
+		expect(r.body).toContain(CONCRNT_CFM_INLINE.inlineCode('c'));
+	});
 });
