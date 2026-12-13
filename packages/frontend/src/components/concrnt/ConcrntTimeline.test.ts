@@ -382,4 +382,13 @@ describe('CTL realtime', () => {
 		expect(target.querySelector('.list-trigger')).not.toBeNull();
 		expect(target.querySelector('[data-concrnt-lists-in-navbar]')).toBeNull();
 	});
+
+	test('with the lists in the navbar, a saved list that no longer exists shows home without rewriting the saved choice', async () => {
+		calls.loadSelection.mockResolvedValue('gone-list');
+		const { target } = await mountTimeline({ listsInNavbar: true });
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+		expect(target.textContent).not.toContain('選択したリストが見つかりません');
+		expect(target.textContent).toContain('テスト投稿');
+		expect(calls.saveSelection).not.toHaveBeenCalled();
+	});
 });

@@ -271,7 +271,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 										</div>
 									</div>
 									<!-- 旗鯖fork: CTL を開いている間だけ、タブの下に 2 段目（コンカレのリストと、探す・絵文字パック・リストを編集・送信履歴のカプセル）を折り返して出す -->
-									<ConcrntCtlRow v-if="concrntRowShown" :class="$style.concrntRow" :lists="concrntListState.items" :pins="concrntPinState.items" :selected="concrntListState.uri || null" :fresh="concrntFreshLists" :pendingCount="concrntPendingCount" :openPanel="concrntPanel" @select="selectConcrntRowList" @toggle="toggleConcrntPanel"/>
+									<ConcrntCtlRow v-if="concrntRowShown" :class="$style.concrntRow" :lists="concrntListState.items" :pins="concrntPinState.items" :selected="concrntRowSelected" :fresh="concrntFreshLists" :pendingCount="concrntPendingCount" :openPanel="concrntPanel" @select="selectConcrntRowList" @toggle="toggleConcrntPanel"/>
 								</div>
 								<!-- 旗鯖fork(2026-12-09): 切断の帯はタブの隣に固定する（PC はタブの下、スマホはタブの上）。通知は帯をはさんでタブと反対の側に出る -->
 								<MkConnectionStrip v-if="connectionNavbarOwned" ref="connectionStripEl" :place="isDesktop ? 'navbar' : 'navbarMobile'" :focusFallback="connectionStripFocusFallback" :data-mobile="!isDesktop" :class="$style.connectionStrip"/>
@@ -1028,7 +1028,10 @@ const concrntMounted = ref(false);
 const concrntTimeline = ref<{ refreshFromPull: () => Promise<void>; focusComposer: () => Promise<void>; selectList: (uri: string) => Promise<void> } | null>(null);
 watch(isConcrntTab, selected => { if (selected) concrntMounted.value = true; }, { immediate: true });
 // 旗鯖fork: CTL を開いている間だけ、上部ナビバーを 2 段にしてコンカレのリストを並べる（設計書 6.2）。
-const concrntRowShown = computed(() => showCTL.value && isConcrntTab.value && !highlightsOpen.value && !isCollectionTimelinePage.value && !isPageView.value && !deckActive.value);
+// つながっていない間は出さない（CTL の画面はつなぐ案内などのまま）。
+const concrntRowShown = computed(() => showCTL.value && concrntState.status === 'connected' && isConcrntTab.value && !highlightsOpen.value && !isCollectionTimelinePage.value && !isPageView.value && !deckActive.value);
+// 保存した選びが一覧に無い（消えた）ときは、ホームのタブを選んだものとして渡す（TL もホームを出す。保存した値は書き換えない）。一覧を読む前は選びのまま。
+const concrntRowSelected = computed(() => !concrntListState.uri || (concrntListState.ready && !concrntListState.items.some(list => list.uri === concrntListState.uri)) ? null : concrntListState.uri);
 const concrntPanel = ref<ConcrntCtlPanel | null>(null);
 const concrntPendingCount = computed(() => concrntState.operations.filter(operation => operation.status === 'unknown' || operation.status === 'partial').length);
 // 新着の点：いまの socket（realtime.ts）は開いている TL だけを聞き、開いているリストには点を出さないので、ほかのリストを聞くまでは空。

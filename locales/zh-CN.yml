@@ -16029,6 +16029,7 @@ _hata:
       edit: "编辑"
       reorder: "上移或下移{name}"
       reorderHint: "也可以用上下方向键排序"
+      moved: "已将{name}移到第 {n} 位"
       saveFailed: "无法保存置顶。"
       footer: "列表保存在 Concrnt 账户中，在其他 Concrnt 应用中也会以相同顺序显示。"
     _userPopup:

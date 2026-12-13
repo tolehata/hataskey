@@ -34,9 +34,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		>
 			<template #item="{ element, index }">
 				<li :class="$style.row" data-concrnt-list-row>
+					<!-- 保存中も disabled にしない（選びが外れるため）。続けて押した矢印は save の関門で止める。 -->
 					<button
-						type="button" class="_button" :class="$style.grip" data-concrnt-grip
-						:aria-label="editorCopyX.reorder({ name: element.list.name })" :title="editorCopy.reorderHint" :disabled="concrntPinState.saving"
+						type="button" class="_button" :class="$style.grip" :data-concrnt-grip="element.uri"
+						:aria-label="editorCopyX.reorder({ name: element.list.name })" :title="editorCopy.reorderHint"
 						@keydown="moveByKey($event, index)"
 					><i class="ti ti-grip-vertical" aria-hidden="true"></i></button>
 					<button type="button" class="_button" :class="$style.open" data-concrnt-open @click="emit('open', element.uri)">
@@ -70,6 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<p v-if="!lists.length" :class="$style.empty">{{ editorCopy.empty }}</p>
 	<footer :class="$style.footer"><p>{{ editorCopy.footer }}</p></footer>
+	<p :class="$style.srOnly" role="status" aria-live="polite" aria-atomic="true">{{ announcement }}</p>
 </section>
 </template>
 
@@ -103,6 +105,10 @@ type Row = { uri: string; list: ConcrntList };
 const numberFormatter = new Intl.NumberFormat(versatileLang);
 const rootEl = ref<HTMLElement | null>(null);
 const error = ref('');
+/** 矢印で動かしたときの読み上げ（「{name}を{n}番目へ」）。 */
+const announcement = ref('');
+/** 矢印で動かした行。保存が終わって並びを描き直したあとも、その行のつまみに選びを戻す。 */
+let movedUri: string | null = null;
 /** 並べ替えた直後は、書き終えて読み直すまで手元の順で出す（ドラッグした行が元に戻って見えないように）。 */
 const order = ref<string[] | null>(null);
 
@@ -133,7 +139,20 @@ async function save(change: (current: ConcrntPinnedList[]) => ConcrntPinnedList[
 		error.value = editorCopy.saveFailed;
 	} finally {
 		order.value = null;
+		if (movedUri) {
+			const uri = movedUri;
+			movedUri = null;
+			await nextTick();
+			focusGrip(uri);
+		}
 	}
+}
+
+function focusGrip(uri: string): void {
+	const active = window.document.activeElement;
+	// 選びが板の外へ移っていたら（ほかを押した・閉じた）取り戻さない。
+	if (active && active !== window.document.body && !rootEl.value?.contains(active)) return;
+	[...rootEl.value?.querySelectorAll<HTMLElement>('[data-concrnt-grip]') ?? []].find(grip => grip.dataset.concrntGrip === uri)?.focus();
 }
 
 /**
@@ -156,13 +175,19 @@ function moveByKey(event: KeyboardEvent, index: number): void {
 	const delta = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
 	if (!delta) return;
 	event.preventDefault();
-	const uris = pinnedRows.value.map(row => row.uri);
+	if (concrntPinState.saving) return;
+	const rows = pinnedRows.value;
+	const uris = rows.map(row => row.uri);
 	const target = index + delta;
 	if (target < 0 || target >= uris.length) return;
 	[uris[index], uris[target]] = [uris[target], uris[index]];
+	const moved = rows[index];
+	movedUri = moved.uri;
 	reorder(uris);
-	// 動かした行のつまみに選びを残す。
-	void nextTick(() => rootEl.value?.querySelectorAll<HTMLElement>('[data-concrnt-grip]')[target]?.focus());
+	// 先頭のホームを 1 番目として数える。
+	announcement.value = editorCopyX.moved({ name: moved.list.name, n: numberFormatter.format(target + 2) });
+	// 描き直した並びで、動かした行のつまみに選びを残す。
+	void nextTick(() => focusGrip(moved.uri));
 }
 
 function pin(uri: string): void {
@@ -372,6 +397,16 @@ onBeforeUnmount(() => {
 	width: 1px;
 	height: 14px;
 	background: var(--MI_THEME-divider);
+}
+
+.srOnly {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .empty {

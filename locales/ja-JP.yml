@@ -16615,6 +16615,7 @@ _hata:
       edit: "直す"
       reorder: "{name}を上または下へ移動"
       reorderHint: "上・下の矢印キーでも並べ替えできます"
+      moved: "{name}を{n}番目へ"
       saveFailed: "ピン留めを保存できませんでした。"
       footer: "リストはコンカレントのアカウントに保存され、ほかのコンカレントのアプリでも同じ並びになります。"
     _userPopup:

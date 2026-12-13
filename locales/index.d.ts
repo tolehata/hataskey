@@ -64239,6 +64239,10 @@ export interface Locale extends ILocale {
                  */
                 "reorderHint": string;
                 /**
+                 * {name}を{n}番目へ
+                 */
+                "moved": ParameterizedString<"name" | "n">;
+                /**
                  * ピン留めを保存できませんでした。
                  */
                 "saveFailed": string;

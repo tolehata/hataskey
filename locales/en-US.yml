@@ -16464,6 +16464,7 @@ _hata:
       edit: "Edit"
       reorder: "Move {name} up or down"
       reorderHint: "You can also reorder with the up and down arrow keys"
+      moved: "Moved {name} to position {n}"
       saveFailed: "Couldn't save the pins."
       footer: "Lists are saved to your Concrnt account and appear in the same order in other Concrnt apps."
     _userPopup:

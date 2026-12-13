@@ -119,9 +119,13 @@ async function load(more: boolean): Promise<void> {
 			return;
 		}
 		if (!alive || request !== id) return;
-		if (lists.uri && !concrntSelectedList.value) { error.value = timelineCopy.listNotFound; return; }
+		// 選んだリストが消えているとき：ナビバーの 2 段目ではホームのタブを選んだものとして、ホームを出す（保存した選びは書き換えない）。
+		// リスト選びのある画面（デッキ・UI S）では、選び直してもらう。
+		const missing = !!lists.uri && !concrntSelectedList.value;
+		if (missing && !props.listsInNavbar) { error.value = timelineCopy.listNotFound; return; }
+		const listUri = missing ? undefined : lists.uri || undefined;
 		let client: ConcrntService | undefined;
-		const page = await runConcrntAction(current => { client = current; return current.getTimeline(state.settings.profile, lists.uri || undefined, more ? next.value ?? undefined : undefined); });
+		const page = await runConcrntAction(current => { client = current; return current.getTimeline(state.settings.profile, listUri, more ? next.value ?? undefined : undefined); });
 		if (!alive || request !== id) return;
 		for (const item of page.items) storeConcrntMessage(item);
 		messages.value = more ? [...new Map([...messages.value, ...page.items].map(message => [message.uri, message])).values()] : page.items;

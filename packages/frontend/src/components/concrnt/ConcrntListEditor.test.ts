@@ -114,6 +114,32 @@ describe('リストを編集の板', () => {
 		expect(calls.written[0].find(item => item.uri === A)).toMatchObject({ extra: 1 });
 	});
 
+	test('矢印で動かすと、保存中も保存後も動かした行のつまみに選びが残り、新しい位置を読み上げる', async () => {
+		let finish!: () => void;
+		calls.client.savePinnedLists.mockImplementationOnce(async (_profile: string, change: (current: ConcrntPinnedList[]) => ConcrntPinnedList[]) => {
+			const next = change(structuredClone(calls.stored) as ConcrntPinnedList[]);
+			calls.written.push(next);
+			await new Promise<void>(resolve => { finish = resolve; });
+			calls.stored = next;
+			return { status: 'complete' };
+		});
+		const { target, props } = await mountEditor();
+		const gripOf = (uri: string) => target.querySelector<HTMLButtonElement>(`[data-concrnt-grip="${uri}"]`);
+		gripOf(A)!.focus();
+		gripOf(A)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+		await flush();
+		// 保存中：動かした行（写真部）は 3 番目（ホーム・友だち・写真部）にあり、そのつまみに選びがある。
+		expect([...target.querySelectorAll('[data-concrnt-grip]')].map(grip => grip.getAttribute('data-concrnt-grip'))).toEqual([B, A]);
+		expect(window.document.activeElement).toBe(gripOf(A));
+		expect(gripOf(A)!.disabled).toBe(false);
+		expect(target.querySelector('[role="status"]')?.textContent).toContain('写真部を3番目へ');
+		// 親が読み直したピンを渡してから保存が終わる。
+		props.pins = [pin(B), pin(A)];
+		finish();
+		await flush();
+		expect(window.document.activeElement).toBe(gripOf(A));
+	});
+
 	test('ドラッグで並べ替えても、その順で savePinnedLists に渡る', async () => {
 		await mountEditor();
 		calls.drag.reorder!([{ uri: B }, { uri: A }]);

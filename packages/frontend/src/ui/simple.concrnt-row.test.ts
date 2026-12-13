@@ -72,6 +72,16 @@ describe('CTL を開いている間の 2 段目', () => {
 		for (const part of ['showCTL.value', 'isConcrntTab.value', '!isPageView.value', '!deckActive.value', '!highlightsOpen.value']) expect(shown).toContain(squash(part));
 	});
 
+	it('コンカレにつながっていない間は 2 段目を出さない（つなぐ案内などの画面はそのまま）', () => {
+		expect(squash(initializer('concrntRowShown'))).toContain(squash("concrntState.status === 'connected'"));
+	});
+
+	it('保存した選びが一覧に無いときは、ホームのタブを選んだものとして渡す（一覧を読む前は選びのまま）', () => {
+		const [row] = findAll(node => node.tag === 'ConcrntCtlRow');
+		expect(attr(row, 'selected')).toBe('concrntRowSelected');
+		expect(squash(initializer('concrntRowSelected'))).toBe(squash('computed(() => !concrntListState.uri || (concrntListState.ready && !concrntListState.items.some(list => list.uri === concrntListState.uri)) ? null : concrntListState.uri)'));
+	});
+
 	it('2 段目は 1 段目のタブと同じピルの中、タブのすぐ下に出る（1 段目と一緒に隠れる）', () => {
 		const [nav] = findAll(byClass('topPillNav'));
 		const [row] = findAll(node => node.tag === 'ConcrntCtlRow');
