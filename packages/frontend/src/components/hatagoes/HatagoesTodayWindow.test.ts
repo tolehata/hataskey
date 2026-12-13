@@ -447,4 +447,29 @@ describe('HataGoes today window', () => {
 		expect(body('noticeTitle')).toContain('-webkit-line-clamp: 2;');
 		expect(Number(body('cta').match(/height: (\d+)px/)?.[1])).toBeLessThanOrEqual(28);
 	});
+
+	// 旗鯖fork(2026-12-13 利用者の指摘・前からあったこと): 長い題は、中くらいの窓（PC の 2 段組み）やスマホでも上にはみ出していた。
+	// 窓の高さに入る行数まで（中くらいの窓は 3 行、スマホは点の下に入る 2 行）にする
+	test('medium windows and phones keep long notice titles inside', async () => {
+		const source = (await import('node:fs')).readFileSync((await import('node:path')).resolve(process.cwd(), 'src/components/hatagoes/HatagoesTodayWindow.vue'), 'utf8');
+		const style = source.slice(source.indexOf('<style'));
+		const blockAt = (start: number) => {
+			let depth = 0;
+			for (let i = style.indexOf('{', start); i < style.length; i++) {
+				if (style[i] === '{') depth++;
+				else if (style[i] === '}' && --depth === 0) return style.slice(start, i);
+			}
+			return '';
+		};
+		const medium = style.indexOf('@container hgt-window (min-width: 301px) and (max-width: 480px)');
+		expect(medium).toBeGreaterThan(0);
+		const mediumTitle = blockAt(medium).match(/\.noticeTitle \{([^}]*)\}/)?.[1] ?? '';
+		expect(mediumTitle).toContain('display: -webkit-box;');
+		expect(mediumTitle).toContain('-webkit-line-clamp: 3;');
+		expect(mediumTitle).toContain('overflow: hidden;');
+		const phone = style.match(/\n\.root\[data-layout='mobile'\] \.noticeTitle \{([^}]*)\}/)?.[1] ?? '';
+		expect(phone).toContain('display: -webkit-box;');
+		expect(phone).toContain('-webkit-line-clamp: 2;');
+		expect(phone).toContain('overflow: hidden;');
+	});
 });

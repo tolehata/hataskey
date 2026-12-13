@@ -710,6 +710,15 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	.cta { height: 26px; margin-top: 0; padding: 0 12px; font-size: 12px; }
 }
 
+// 旗鯖fork(2026-12-13 利用者の指摘・前からあったこと): 長い題は、中くらいの窓（PC の 2 段組み。幅 415px ほど・高さ 270px ほど）でも上にはみ出していた。
+// 下（48px）と上の余白の間に入る 3 行までにする。季節テーマの左右寄せは幅を絞るので、行が増えやすい
+@container hgt-window (min-width: 301px) and (max-width: 480px) {
+	.noticeTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+}
+
+// スマホの窓は、お知らせの下の端が 92px 上で、上には点（26〜34px）がある。その間に入る 2 行までにする
+.root[data-layout='mobile'] .noticeTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
 .dots {
 	position: absolute;
 	z-index: 2;
