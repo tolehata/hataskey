@@ -273,8 +273,13 @@ function recordKey(operation: ConcrntOperation): string | undefined {
 
 /** 同じ鍵で送れた投稿の記録（中断などで publish の答えを受け取れなかったときに拾う）。 */
 async function findPublished(key: string): Promise<ConcrntPublishResult | undefined> {
-	const found = (await loadAll()).find(operation => operation.type === 'post' && operation.status === 'complete' && recordKey(operation) === key);
+	const found = samePosts(await loadAll(), key).find(operation => operation.status === 'complete');
 	return found ? { status: 'complete', operation: found, messageUri: key } : undefined;
+}
+
+/** 同じ鍵で送ってみた投稿の記録の全部（operationIds に控えそこねたもの、たとえば publish が記録を保存してから中断したものも含む）。 */
+function samePosts(operations: ConcrntOperation[], key: string): ConcrntOperation[] {
+	return operations.filter(operation => operation.type === 'post' && recordKey(operation) === key);
 }
 
 async function readImages(note: Misskey.entities.Note, crosspost: Crosspost): Promise<Images | 'fileGone' | 'retry'> {
@@ -383,7 +388,10 @@ async function attempt(id: string, probe: () => Promise<boolean>, stillSender: (
 		// 送れたあとで答えを受け取る前に中断した（接続が変わったなど）ときは、送った記録に残っている。送り直さない。
 		const published = await findPublished(crosspost.key).catch(() => undefined);
 		if (published) return markSent(id, published, media.map(item => item.url));
-		return await isOffline(error) ? postpone(id) : settle(id, 'failed', {}, errorText(error));
+		// 記録を保存してから中断した送りは届いたかもしれないので、送ってみた記録として控える（今の時刻で送り直すときに鍵を作り直さないように）。
+		const tried = await loadAll().then(operations => samePosts(operations, crosspost.key).map(operation => operation.id)).catch(() => [] as string[]);
+		const ids = tried.length ? { operationIds: [...new Set([...(crosspost.operationIds ?? []), ...tried])] } : {};
+		return await isOffline(error) ? postpone(id, ids) : settle(id, 'failed', ids, errorText(error));
 	}
 	const ids = attemptIds(crosspost, result.operation.id);
 	if (result.status === 'complete' && result.messageUri) return markSent(id, result, media.map(item => item.url));
@@ -676,7 +684,9 @@ export async function retryConcrntCrosspost(operationId: string, options: { now?
 		const now = new Date().toISOString();
 		const retime: Partial<Crosspost> = {};
 		if (options.now) {
-			const tried = (crosspost.operationIds ?? (crosspost.operationId ? [crosspost.operationId] : [])).map(id => operations.find(operation => operation.id === id));
+			// 控えた id の記録と、同じ鍵で送ってみた記録の全部を見る（控えそこねた送りも見落とさない）。
+			const listed = (crosspost.operationIds ?? (crosspost.operationId ? [crosspost.operationId] : [])).map(id => operations.find(operation => operation.id === id));
+			const tried = [...listed, ...samePosts(operations, crosspost.key)];
 			// 断られた（failed）・取り消された記録だけなら何も届いていない。見つからない記録は届いたかもしれないとみなす。
 			const nothingLanded = tried.every(operation => operation && (operation.status === 'failed' || operation.status === 'cancelled'));
 			const { newConcrntPostKey } = await import('./service.js');

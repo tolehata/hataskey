@@ -614,6 +614,40 @@ describe('同時投稿の待ち', () => {
 		expect(crossposts()[0].createdAt).toBe(before.createdAt);
 	});
 
+	test('publish が記録を保存してから中断した送りがあれば、あとで断られても、時刻を今にした送り直しは同じ鍵のまま', async () => {
+		const queue = await import('./crosspost-queue.js');
+		// 送る段の途中で接続を確かめ直して中断した（runtime の invalidate）。記録は送信中のまま残り、届いたかもしれない。
+		fixtures.client.publish.mockImplementationOnce(async input => {
+			await published(input, 'unknown');
+			throw new ConcrntProtocolError('aborted');
+		});
+		await expect(queue.startConcrntCrosspost(note() as never, mfmPlan, target)).resolves.toBe('waiting');
+		const before = crossposts()[0];
+		expect(before.crosspost?.operationIds).toEqual(['post-1']);
+		// 次の送りは古い時刻で断られた。
+		fixtures.client.publish.mockImplementationOnce(input => published(input, 'failed'));
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(crossposts()[0].status).toBe('failed');
+		expect(fixtures.client.publish).toHaveBeenCalledTimes(2);
+
+		await expect(queue.retryConcrntCrosspost(before.id, { now: true })).resolves.toBe('sent');
+		const input = fixtures.client.publish.mock.calls[2][0];
+		expect(input.key).toBe(before.crosspost?.key);
+		expect(input.createdAt).toBe(new Date().toISOString());
+	});
+
+	test('控えそこねた同じ鍵の送りの記録も見て、時刻を今にした送り直しで鍵を作り直さない', async () => {
+		const queue = await import('./crosspost-queue.js');
+		fixtures.client.publish.mockImplementationOnce(input => published(input, 'failed'));
+		await queue.startConcrntCrosspost(note() as never, mfmPlan, target);
+		const before = crossposts()[0];
+		// 前の版や別のタブが控えそこねた、同じ鍵の結果不明の記録。
+		await published({ ...fixtures.client.publish.mock.calls[0][0] }, 'unknown');
+		expect(before.crosspost?.operationIds).toEqual(['post-1']);
+		await expect(queue.retryConcrntCrosspost(before.id, { now: true })).resolves.toBe('sent');
+		expect(fixtures.client.publish.mock.calls[1][0].key).toBe(before.crosspost?.key);
+	});
+
 	test('届いたかもしれない待ちを、時刻を今にして送り直すときは、同じ鍵のまま（写しを 2 つにしない）', async () => {
 		const queue = await import('./crosspost-queue.js');
 		fixtures.client.publish.mockImplementationOnce(input => published(input, 'unknown'));
