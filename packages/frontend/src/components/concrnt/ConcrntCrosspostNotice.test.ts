@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
 import type { ConcrntCrosspostPlan } from '@/utility/concrnt/crosspost.js';
-import { mfmToConcrntCfm } from '@/utility/concrnt/crosspost.js';
+import { mfmToConcrntCfm, planConcrntCrosspost } from '@/utility/concrnt/crosspost.js';
 import { i18n } from '@/i18n.js';
 
 // 旗鯖fork: コンカレントへの同時投稿の注意と「コンカレントでの表示」。
@@ -105,20 +105,38 @@ describe('ConcrntCrosspostNotice', () => {
 		expect(copy.previewOpen).toBe('コンカレントでの表示');
 	});
 
-	test('with images, the preview body is the MFM converted to CFM, as a media post with the images', async () => {
-		const text = '**強い** ![x](https://example.com/a.png) #tag';
-		const converted = mfmToConcrntCfm(text).body;
-		const images = [{ id: 'f1', type: 'image/png', isSensitive: false, url: 'https://files.example/a.png', comment: 'ねこ' }];
-		const root = mount({ plan: send({ schema: 'media', body: text, images }) });
+	test('with images, the preview body is the body that is sent (already CFM from the plan, not converted twice), as a media post with the images', async () => {
+		const text = '**強い** ![x](https://example.com/a.png) #tag $[tada **や**った]';
+		const images = [
+			{ id: 'f1', type: 'image/png', isSensitive: false, url: 'https://files.example/a.png', comment: 'ねこ' },
+			{ id: 'f2', type: 'image/jpeg', isSensitive: true, url: 'https://files.example/b.jpg', comment: null },
+		];
+		// 本物の plan（画像付きは本文を CFM に置き換え済み）を使う。
+		const plan = planConcrntCrosspost({ text, cw: null, visibility: 'public', localOnly: false, scheduledAt: null, scheduledDelete: false, replyId: null, renoteId: null, quoteId: null, channelId: null, hasPoll: false, files: images }, new Set());
+		expect(plan.send && plan.body).toBe(mfmToConcrntCfm(text).body);
+		const root = mount({ plan });
 		root.querySelector<HTMLElement>('[data-concrnt-crosspost-preview-button]')!.click();
 		await nextTick();
 		const message = calls.messages.at(-1)!;
 		expect(message.kind).toBe('media');
 		expect(message.schema).toBe('https://schema.concrnt.world/m/media.json');
-		expect(message.body).toBe(converted);
-		expect(message.body).not.toBe(text);
-		expect(message.media).toEqual([{ url: 'https://files.example/a.png', type: 'image/png', alt: 'ねこ' }]);
+		expect(message.body).toBe(plan.send ? plan.body : null);
+		// センシティブな画像は、送るときと同じく warn を付けて隠して見せる。
+		expect(message.media).toEqual([
+			{ url: 'https://files.example/a.png', type: 'image/png', alt: 'ねこ' },
+			{ url: 'https://files.example/b.jpg', type: 'image/jpeg', alt: undefined, flag: 'warn' },
+		]);
 		expect(message.authorName).toBe('旗茶');
+	});
+
+	test('the preview does not convert the media body again (the plan body is what is sent)', async () => {
+		// 置き換えずに残る字の並び。もう一度 mfmToConcrntCfm に通すと、fn の印が落ちて別の字になる。
+		const body = '$[tada x]';
+		expect(mfmToConcrntCfm(body).body).not.toBe(body);
+		const root = mount({ plan: send({ schema: 'media', body, images: [{ id: 'f1', type: 'image/png', isSensitive: false, url: 'https://files.example/a.png', comment: null }] }) });
+		root.querySelector<HTMLElement>('[data-concrnt-crosspost-preview-button]')!.click();
+		await nextTick();
+		expect(calls.messages.at(-1)!.body).toBe(body);
 	});
 
 	test('without images, the preview is an mfm post with the text as it is', async () => {

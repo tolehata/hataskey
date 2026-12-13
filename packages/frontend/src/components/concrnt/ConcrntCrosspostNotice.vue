@@ -36,7 +36,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, ref } from 'vue';
 import ConcrntNote from './ConcrntNote.vue';
-import { mfmToConcrntCfm } from '@/utility/concrnt/crosspost.js';
 import type { ConcrntCrosspostPlan, ConcrntCrosspostWarning } from '@/utility/concrnt/crosspost.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 import { CONCRNT_SCHEMAS } from '@/utility/concrnt/service.js';
@@ -72,7 +71,10 @@ const warnings = computed(() => props.plan.send ? props.plan.warnings.map(warnin
 // 本文も画像も無いだけのときは入力の途中なので、注意を出さない（投稿先が無いときは出す）。
 const visible = computed(() => props.noDestination === true || !(props.plan.send === false && props.plan.skip === 'empty'));
 
-/** 「コンカレントでの表示」。画像が付くときは本文を CFM に置き換えたもの、無いときは MFM のまま。 */
+/**
+ * 「コンカレントでの表示」。送る本文（plan.body）をそのまま見せる。画像が付くときは planConcrntCrosspost が CFM に置き換え済みで、無いときは MFM のまま。
+ * センシティブな画像は、送るときと同じく flag: 'warn' を付けて隠して見せる。
+ */
 const previewMessage = computed<ConcrntMessage>(() => {
 	const send = props.plan.send ? props.plan : null;
 	const profile = concrntState.profiles.find(item => item.id === concrntState.settings.profile);
@@ -85,9 +87,9 @@ const previewMessage = computed<ConcrntMessage>(() => {
 		authorAvatarUrl: profile?.avatarUrl,
 		authorProfile: concrntState.settings.profile,
 		createdAt: new Date().toISOString(),
-		body: send ? (send.schema === 'media' ? mfmToConcrntCfm(send.body).body : send.body) : '',
+		body: send?.body ?? '',
 		emojis: {},
-		media: send ? send.images.map(image => ({ url: image.url, type: image.type, alt: image.comment ?? undefined })) : [],
+		media: send ? send.images.map(image => ({ url: image.url, type: image.type, alt: image.comment ?? undefined, ...(image.isSensitive ? { flag: 'warn' } : {}) })) : [],
 		distributes: [],
 		visibility: 'unknown',
 		reactions: [],
