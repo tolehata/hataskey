@@ -122,6 +122,22 @@ describe('コンカレントのownerとprofileの分離', () => {
 		expect(await storage.loadListSelection(otherOwner, credential.ccid, 'main')).toBe('cckv://con1fixture/list/other');
 	});
 
+	test('デッキの列ごとの選びは、ナビバーの選びと別の鍵に置き、持ち主を消すと消える', async () => {
+		const { storage } = memory();
+		await storage.saveListSelection(owner, credential.ccid, 'main', 'cckv://con1fixture/list/nav');
+		await storage.saveListSelection(owner, credential.ccid, 'main', 'cckv://con1fixture/list/a', 'col-a');
+		await storage.saveListSelection(owner, credential.ccid, 'main', '', 'col/b');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main')).toBe('cckv://con1fixture/list/nav');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col-a')).toBe('cckv://con1fixture/list/a');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col/b')).toBe('');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col-c')).toBeNull();
+		await storage.saveListSelection(owner, credential.ccid, 'main', null, 'col-a');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col-a')).toBeNull();
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main')).toBe('cckv://con1fixture/list/nav');
+		await storage.removeOwner(owner);
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col/b')).toBeNull();
+	});
+
 	test('同時に既読を追加しても片側を失わず、owner/profileを混ぜない', async () => {
 		const { backend, storage } = memory();
 		const secondTab = new ConcrntStorage(backend);

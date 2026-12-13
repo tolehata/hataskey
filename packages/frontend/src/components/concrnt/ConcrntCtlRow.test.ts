@@ -28,7 +28,7 @@ afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.unstubAll
 
 async function flush() { for (let i = 0; i < 4; i++) { await Promise.resolve(); await nextTick(); } }
 
-type Props = { lists: ConcrntList[]; pins: ConcrntPinnedList[]; selected: string | null; fresh: string[]; pendingCount: number; openPanel: ConcrntCtlPanel | null };
+type Props = { lists: ConcrntList[]; pins: ConcrntPinnedList[]; selected: string | null; fresh: string[]; pendingCount: number; openPanel: ConcrntCtlPanel | null; narrow?: boolean };
 
 async function mountRow(initial: Partial<Props> = {}) {
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -150,5 +150,15 @@ describe('CTL の 2 段目', () => {
 		tabs()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
 		expect(window.document.activeElement).toBe(tabs()[0]);
 		expect(select).not.toHaveBeenCalled();
+	});
+
+	test('narrow（デッキの狭い列）のときは、右のカプセルが絵文字パックと送信履歴だけになる', async () => {
+		const { tools, props, toggle } = await mountRow({ narrow: true });
+		expect(tools().map(tool => tool.dataset.panel)).toEqual(['emoji', 'history']);
+		tools()[1].click();
+		expect(toggle).toHaveBeenCalledWith('history');
+		props.narrow = false;
+		await flush();
+		expect(tools().map(tool => tool.dataset.panel)).toEqual(['explore', 'emoji', 'lists', 'history']);
 	});
 });

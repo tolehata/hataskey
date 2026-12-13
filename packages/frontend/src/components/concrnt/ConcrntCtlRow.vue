@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 旗鯖fork: CTL を開いている間の、上部ナビバーの 2 段目（設計書 6.2）。
 左はホームとピン留めしたリストのタブ（入りきらないときは左だけ横にスクロールし、続きのある側の端を薄くする）。
-右はスクロールの外に置いた絵だけのボタンのカプセル（探す・絵文字パック・リストを編集・送信履歴）。開いたボタンは × に変わる。
+右はスクロールの外に置いた絵だけのボタンのカプセル（探す・絵文字パック・リストを編集・送信履歴。デッキの狭い列は narrow で絵文字パックと送信履歴だけ）。開いたボタンは × に変わる。
 板そのものは親（simple.vue）が開く。ここは選ぶ・開く知らせを出すだけ。
 -->
 
@@ -62,6 +62,8 @@ const props = defineProps<{
 	/** 確かめられていない送信の数。 */
 	pendingCount: number;
 	openPanel: ConcrntCtlPanel | null;
+	/** デッキの狭い列：右のカプセルを絵文字パックと送信履歴だけにする（探す・リストを編集は出さない）。 */
+	narrow?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -101,7 +103,7 @@ const tabs = computed<Tab[]>(() => {
 });
 
 const numberFormatter = new Intl.NumberFormat(versatileLang);
-const tools = computed(() => [
+const allTools = computed(() => [
 	{ panel: 'explore' as const, icon: 'ti-search', label: rowCopy.explore, badge: '' },
 	{ panel: 'emoji' as const, icon: 'ti-mood-smile', label: rowCopy.emojiPacks, badge: '' },
 	{ panel: 'lists' as const, icon: 'ti-adjustments-horizontal', label: rowCopy.editLists, badge: '' },
@@ -111,6 +113,7 @@ const tools = computed(() => [
 		badge: props.pendingCount > 0 && props.openPanel !== 'history' ? numberFormatter.format(props.pendingCount) : '',
 	},
 ]);
+const tools = computed(() => props.narrow ? allTools.value.filter(tool => tool.panel === 'emoji' || tool.panel === 'history') : allTools.value);
 
 // ===== 横のスクロールと端の薄め =====
 const scroller = ref<HTMLElement | null>(null);

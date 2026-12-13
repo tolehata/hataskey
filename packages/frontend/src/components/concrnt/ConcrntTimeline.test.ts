@@ -57,7 +57,7 @@ async function flush() {
 	for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
 }
 
-async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string; listsInNavbar?: boolean } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}, exposed?: { value: unknown }) {
+async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string; listsInNavbar?: boolean; listUri?: string } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}, exposed?: { value: unknown }) {
 	const props = reactive({ active: true, embedded: true, hataskeyUi: true, ...initial });
 	// The shells scroll their content element; the timeline measures "at the top" against it.
 	const target = window.document.createElement('main');
@@ -384,6 +384,47 @@ describe('CTL realtime', () => {
 		await flush();
 		expect(calls.saveSelection).toHaveBeenLastCalledWith(null);
 		expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+	});
+
+	describe('a column that owns its list (deck CTL column: listUri)', () => {
+		const twoLists = [
+			{ uri: 'list-main', name: 'いつものリスト', timelines: ['one'], pinned: true, excludeSelf: false, defaultPostHome: true, defaultPostTimelines: ['one'] },
+			{ uri: 'list-other', name: 'ほかのリスト', timelines: ['two'], pinned: false, excludeSelf: false, defaultPostHome: false, defaultPostTimelines: [] },
+		];
+
+		test('reads the given list, not the shared selection, and never reads or writes the shared selection', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			calls.loadSelection.mockResolvedValue('list-main');
+			const { target } = await mountTimeline({ listUri: 'list-other' });
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+			expect(calls.saveSelection).not.toHaveBeenCalled();
+			// 列の頭がリストを受け持つので、リスト選びと道具の列は出さない。
+			expect(target.querySelector('.list-trigger')).toBeNull();
+			expect(target.querySelector('button[aria-label="送信履歴"]')).toBeNull();
+			expect(target.querySelector('[data-concrnt-column-list]')).not.toBeNull();
+		});
+
+		test('the empty string is home, and changing the prop retargets and reloads this timeline only', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			const { props } = await mountTimeline({ listUri: '' });
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			props.listUri = 'list-other';
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			expect(calls.streams[0].setTimelines).toHaveBeenCalledWith([]);
+			props.listUri = '';
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.saveSelection).not.toHaveBeenCalled();
+		});
+
+		test('a list that no longer exists shows home without an error', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			const { target } = await mountTimeline({ listUri: 'gone-list' });
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+			expect(target.textContent).not.toContain('選択したリストが見つかりません');
+			expect(target.textContent).toContain('テスト投稿');
+		});
 	});
 
 	test('elsewhere (deck, UI S) the list picker and toolbar stay', async () => {

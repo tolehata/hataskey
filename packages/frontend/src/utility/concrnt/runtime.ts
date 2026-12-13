@@ -456,25 +456,25 @@ export async function markConcrntNotificationsRead(uris: string[]): Promise<void
 	concrntState.read = read;
 }
 
-export async function loadConcrntListSelection(): Promise<string | null> {
+export async function loadConcrntListSelection(column?: string): Promise<string | null> {
 	if (syncOwner()) throw aborted();
 	const account = owner();
 	const ccid = concrntState.connection?.ccid;
 	const version = generation;
 	if (!account || !ccid) return null;
-	const selected = await getConcrntStorage().loadListSelection(account, ccid, concrntState.settings.profile);
+	const selected = await getConcrntStorage().loadListSelection(account, ccid, concrntState.settings.profile, column);
 	assertCurrent(version);
 	return selected;
 }
 
-export async function saveConcrntListSelection(uri: string | null): Promise<void> {
+export async function saveConcrntListSelection(uri: string | null, column?: string): Promise<void> {
 	if (syncOwner()) throw aborted();
 	const account = owner();
 	const ccid = concrntState.connection?.ccid;
 	const profile = concrntState.settings.profile;
 	const version = generation;
 	if (!account || !ccid) return;
-	await locked(account, () => { assertCurrent(version); return getConcrntStorage().saveListSelection(account, ccid, profile, uri); });
+	await locked(account, () => { assertCurrent(version); return getConcrntStorage().saveListSelection(account, ccid, profile, uri, column); });
 	assertCurrent(version);
 }
 

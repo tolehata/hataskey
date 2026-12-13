@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div ref="rootEl" :class="$style.root" :data-embedded="embedded" :data-concrnt-lists-in-navbar="listsInNavbar || undefined">
+<div ref="rootEl" :class="$style.root" :data-embedded="embedded" :data-concrnt-lists-in-navbar="listsInNavbar || undefined" :data-concrnt-column-list="columnList || undefined">
 	<MkLoading v-if="!state.initialized"/>
 	<div v-else-if="state.status !== 'connected'" :class="$style.empty">
 		<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<template v-else>
 		<!-- Hataskey UI ではナビバーの 2 段目（ConcrntCtlRow）がリスト選び・送信履歴・投稿を受け持つ。 -->
-		<div v-if="!listsInNavbar" :class="$style.toolbar">
+		<div v-if="!listsInNavbar && !columnList" :class="$style.toolbar">
 			<ConcrntListPicker :class="$style.listPicker" :modelValue="lists.uri" :lists="lists.items" :loading="lists.loading" :error="lists.error" :disabled="lists.pending || !active" @update:modelValue="selectList" @refresh="refreshConcrntLists"/>
 			<button v-tooltip="timelineCopy.history" class="_button" :class="$style.toolButton" :aria-label="timelineCopy.history" @click="openConcrntHistory()">
 				<i class="ti ti-history"></i><span v-if="pendingOperations" :class="$style.toolBadge">{{ pendingOperations }}</span>
@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<MkInfo v-if="error" :class="$style.info" warn role="alert">{{ error }}</MkInfo>
 		<MkInfo v-if="unavailable" :class="$style.info" role="status">{{ timelineCopyX.unavailable({ unavailable }) }}</MkInfo>
-		<div v-if="showsNewPosts && !newNotesInNavbar" :class="$style.newPosts" :data-under="listsInNavbar ? 'navbar' : 'toolbar'">
+		<div v-if="showsNewPosts && !newNotesInNavbar" :class="$style.newPosts" :data-under="listsInNavbar ? 'navbar' : columnList ? 'head' : 'toolbar'">
 			<button class="_buttonPrimary" :class="$style.newPostsButton" @click="releaseQueue()"><i class="ti ti-arrow-up" aria-hidden="true"></i><span>{{ newPostsText }}</span></button>
 		</div>
 		<MkLoading v-if="loading && !messages.length"/>
@@ -73,7 +73,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntListState as lists, concrntPostedRevision, concrntSelectedList, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
+import { concrntListState as lists, concrntPostedRevision, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 import { CONCRNT_POLL_INTERVAL_MS, createConcrntTimelineStream } from '@/utility/concrnt/realtime.js';
 import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
@@ -92,7 +92,17 @@ const props = withDefaults(defineProps<{
 	newNotesNavbarKey?: string;
 	/** The shell's navbar (2nd row) switches lists, so the list picker and toolbar are not shown here. */
 	listsInNavbar?: boolean;
-}>(), { active: true, embedded: false, hataskeyUi: false, glassBg: false, listsInNavbar: false });
+	/**
+	 * 旗鯖fork: デッキの CTL の列が自分で持つリスト（列ごとの選び）。URI で、空文字はホーム。
+	 * 渡したときは、ナビバーと共有の選び（concrntListState.uri）を読まず・書かず、この列だけをそのリストに向ける。
+	 * リスト選びと道具の列は列の頭（ConcrntDeckColumn）が受け持つので出さない。
+	 */
+	listUri?: string;
+}>(), { active: true, embedded: false, hataskeyUi: false, glassBg: false, listsInNavbar: false, listUri: undefined });
+
+const columnList = computed(() => props.listUri !== undefined);
+/** いま読むリスト（列の選び、無ければ共有の選び）。 */
+const wantedList = computed(() => props.listUri !== undefined ? props.listUri : lists.uri);
 
 const visualMode = computed(() => !props.hataskeyUi ? 'legacy' as const : (prefer.r['simpleUi.deckMode']?.value ?? false) ? 'hataskey-deck' as const : 'hataskey-normal' as const);
 const spacing = computed(() => {
@@ -123,9 +133,11 @@ async function load(more: boolean): Promise<void> {
 		if (!alive || request !== id) return;
 		// 選んだリストが消えているとき：ナビバーの 2 段目ではホームのタブを選んだものとして、ホームを出す（保存した選びは書き換えない）。
 		// リスト選びのある画面（デッキ・UI S）では、選び直してもらう。
-		const missing = !!lists.uri && !concrntSelectedList.value;
-		if (missing && !props.listsInNavbar) { error.value = timelineCopy.listNotFound; return; }
-		const listUri = missing ? undefined : lists.uri || undefined;
+		// 列が自分で持つ選びも、消えたリストはホームとして読む（頭のタブもホームを選んだ形で出す）。
+		const wanted = wantedList.value;
+		const missing = !!wanted && !lists.items.some(list => list.uri === wanted);
+		if (missing && !props.listsInNavbar && !columnList.value) { error.value = timelineCopy.listNotFound; return; }
+		const listUri = missing ? undefined : wanted || undefined;
 		let client: ConcrntService | undefined;
 		const page = await runConcrntAction(current => { client = current; return current.getTimeline(state.settings.profile, listUri, more ? next.value ?? undefined : undefined); });
 		if (!alive || request !== id) return;
@@ -156,6 +168,8 @@ function replace(message: ConcrntMessage): void {
 }
 
 async function selectList(uri: string): Promise<void> {
+	// 列が自分で持つ選びは、頭（ConcrntDeckColumn）が保存して listUri で渡す。共有の選びは動かさない。
+	if (columnList.value) return;
 	try {
 		if (!await selectConcrntList(uri) || !alive) return;
 		request++;
@@ -164,6 +178,15 @@ async function selectList(uri: string): Promise<void> {
 		await load(false);
 	} catch (failure) { if (alive) report(failure); }
 }
+
+// 列の選びが変わったら、この列だけを向け直して読み直す（前のリストの新着は捨てる）。
+watch(() => props.listUri, (uri, before) => {
+	if (uri === undefined || before === undefined || uri === before) return;
+	request++;
+	retarget();
+	messages.value = []; next.value = null; unavailable.value = 0;
+	void load(false);
+});
 
 function clear(): void {
 	request++;
@@ -457,6 +480,9 @@ defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(fa
 
 	/* ナビバーの 2 段目がリストを受け持つときは、ツールバーが無いので 2 段目（2 段のナビバー）の下から出す。 */
 	&[data-under='navbar'] { top: calc(var(--MI-stickyTop, 0px) + 102px + env(safe-area-inset-top, 0px)); }
+
+	/* デッキの列の頭（タブの 1 段）の下から出す。 */
+	&[data-under='head'] { top: calc(var(--MI-stickyTop, 0px) + 52px); }
 	z-index: 11;
 	display: flex;
 	justify-content: center;

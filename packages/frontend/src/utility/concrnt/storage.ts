@@ -213,13 +213,18 @@ export class ConcrntStorage {
 		return seen;
 	}
 
-	async loadListSelection(owner: string, ccid: string, profile: string): Promise<string | null> {
-		const value = await this.backend.get<unknown>(`${this.prefix(owner)}list:${encodeURIComponent(ccid)}:${encodeURIComponent(profile)}`);
+	/** column はデッキの CTL の列の id（列ごとの選び）。省くとナビバーの CTL の選び。 */
+	private listSelectionKey(owner: string, ccid: string, profile: string, column?: string): string {
+		return `${this.prefix(owner)}list:${encodeURIComponent(ccid)}:${encodeURIComponent(profile)}${column === undefined ? '' : `:column:${encodeURIComponent(column)}`}`;
+	}
+
+	async loadListSelection(owner: string, ccid: string, profile: string, column?: string): Promise<string | null> {
+		const value = await this.backend.get<unknown>(this.listSelectionKey(owner, ccid, profile, column));
 		return typeof value === 'string' ? value : null;
 	}
 
-	saveListSelection(owner: string, ccid: string, profile: string, uri: string | null): Promise<void> {
-		const key = `${this.prefix(owner)}list:${encodeURIComponent(ccid)}:${encodeURIComponent(profile)}`;
+	saveListSelection(owner: string, ccid: string, profile: string, uri: string | null, column?: string): Promise<void> {
+		const key = this.listSelectionKey(owner, ccid, profile, column);
 		return uri === null ? this.backend.delete(key) : this.backend.set(key, uri);
 	}
 

@@ -28,8 +28,8 @@ function fixture() {
 	const externalReady = Vue.ref(false);
 	const colRefs = new Map();
 	const slots = Vue.ref([{ id: 'slot', frames: [{ id: 'frame', activeTab: 'ctl', tabs: [{ id: 'ctl', type: 'ctl' }, { id: 'home', type: 'home' }] }] }]);
-	const ConcrntTimeline = Vue.defineComponent({
-		props: ['active', 'embedded'],
+	const ConcrntDeckColumn = Vue.defineComponent({
+		props: ['active', 'embedded', 'columnId'],
 		setup: (childProps) => {
 			const draft = Vue.ref('');
 			return () => Vue.h('textarea', { value: draft.value, 'data-active': String(childProps.active), onInput: (event: Event) => { draft.value = (event.target as HTMLTextAreaElement).value; } });
@@ -40,15 +40,18 @@ function fixture() {
 	const addSlotWithTab = vi.fn();
 	const recordInColumn = vi.fn();
 	const bindings = {
+		// 旗鯖fork: COLUMN_META が読む（154e16b1d3 でアイコンの決め方が変わったあと、この束縛が足りず落ちていた）
+		basicTimelineIconClass: (name: string) => `ti ti-${name}`,
+		i18n: { ts: { _hata: { _concrnt: { ctlLabel: 'CTL（コンカレント）' } } } },
 		props, computed: Vue.computed, concrntState: connection, externalReady, externalHost: Vue.ref(''), externalToken: Vue.ref(''),
 		copy: new Proxy({}, { get: (_target, key) => String(key) }), NOTE_SRC: { home: 'home' },
-		ConcrntTimeline, MkStreamingNotesTimeline: normal, Hk3DeckTimeline: normal, MkExternalTimeline: normal,
+		ConcrntDeckColumn, MkStreamingNotesTimeline: normal, Hk3DeckTimeline: normal, MkExternalTimeline: normal,
 		colRefs, slots, visibleSlots: slots, recordInColumn, HTMLElement,
 		isHataskeyTimelineAllowed: () => true, os: { select }, addSlotWithTab,
 		globalEvents: { emit: vi.fn() },
 	};
 	const functions = evaluate(['COLUMN_META', 'concrntReady', 'tabIcon', 'tabTitle', 'activeTabOf', 'resolveColumn', 'buildColumnProps', 'columnPropsCache', 'columnProps', 'onDeckKeydown', 'columnTypeMenu', 'addColumn', 'reloadAll'], bindings);
-	return { ...functions, props, connection, externalReady, colRefs, slots, ConcrntTimeline, normal, select, addSlotWithTab, recordInColumn };
+	return { ...functions, props, connection, externalReady, colRefs, slots, ConcrntDeckColumn, normal, select, addSlotWithTab, recordInColumn };
 }
 
 const cleanups: (() => void)[] = [];
@@ -75,16 +78,17 @@ describe('custom Deck CTL columns', () => {
 		expect(current.select.mock.calls[1][0]).toMatchObject({ items: expect.not.arrayContaining([expect.objectContaining({ value: 'ctl' })]) });
 	});
 
-	test.each([false, true])('uses the common timeline and official icon even after disconnect (HK3=%s)', hk3 => {
+	test.each([false, true])('uses the CTL column (tabs + timeline) and official icon even after disconnect (HK3=%s)', hk3 => {
 		const current = fixture();
 		current.props.hk3 = hk3;
 		const tab = { id: 'ctl', type: 'ctl' };
-		expect(current.resolveColumn(tab)).toBe(current.ConcrntTimeline);
+		expect(current.resolveColumn(tab)).toBe(current.ConcrntDeckColumn);
 		expect(current.tabIcon(tab)).toBe('concrnt-icon');
 		expect(current.tabTitle(tab)).toBe('CTL');
-		expect(current.buildColumnProps(tab)).toEqual({ embedded: true, hataskeyUi: true });
+		// 列ごとの選び（保存の鍵）は、タブの id で分ける。
+		expect(current.buildColumnProps(tab)).toEqual({ embedded: true, hataskeyUi: true, columnId: 'ctl' });
 		current.connection.connection = null;
-		expect(current.resolveColumn(tab)).toBe(current.ConcrntTimeline);
+		expect(current.resolveColumn(tab)).toBe(current.ConcrntDeckColumn);
 		expect(current.resolveColumn({ id: 'home', type: 'home' })).toBe(current.normal);
 	});
 

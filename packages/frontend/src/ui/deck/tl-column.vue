@@ -13,7 +13,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</template>
 
 	<!-- 外部タイムライン -->
-	<ConcrntTimeline v-if="column.tl === 'ctl'" ref="concrntTimeline" embedded :active="column.active !== false"/>
+	<!-- 旗鯖fork: CTL の列は頭にリストのタブを置く（選びは列の id ごとに端末の中へ） -->
+	<ConcrntDeckColumn v-if="column.tl === 'ctl'" ref="concrntTimeline" embedded :columnId="column.id" :active="column.active !== false"/>
 	<MkExternalTimeline
 		v-else-if="isExternalTimeline && isExternalEnabled"
 		ref="externalTimeline"
@@ -80,7 +81,7 @@ import { soundSettingsButton } from '@/ui/deck/tl-note-notification.js';
 import { prefer } from '@/preferences.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 
-const ConcrntTimeline = defineAsyncComponent(() => import('@/components/concrnt/ConcrntTimeline.vue'));
+const ConcrntDeckColumn = defineAsyncComponent(() => import('@/components/concrnt/ConcrntDeckColumn.vue'));
 
 const timelineCopy = i18n.ts._hata._timelineCustom;
 
