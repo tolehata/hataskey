@@ -535,6 +535,7 @@ import type { HataskeyNavbarNotice } from '@/utility/hataskey-notification-toast
 import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.vue';
 import { attachNavbarPullGesture, createNavbarPullRefresh, navbarPullRefreshKey, notificationNavbarPullKey } from '@/utility/navbar-pull-refresh.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
+// 旗鯖fork: 同時投稿・写しの削除の待ちの数（ナビバーの送信履歴の札）
 import { concrntQueueBadgeCount } from '@/utility/concrnt/crosspost-queue.js';
 // 旗鯖fork: CTL の 2 段目（リストのタブ・ピン・送信履歴）
 import { concrntExploreHost, concrntExploreRequest, concrntListState, concrntPinState, openConcrntHistory, refreshConcrntLists, refreshConcrntPins, selectConcrntList } from '@/utility/concrnt/composer.js';
