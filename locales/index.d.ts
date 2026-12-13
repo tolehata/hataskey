@@ -64643,9 +64643,9 @@ export interface Locale extends ILocale {
                  */
                 "servers": string;
                 /**
-                 * つないでいるサーバーはコンカレントのメインのネットワークにないため、サーバーごとの一覧から探します。
+                 * 検索サービスを使えないので、サーバーごとに一覧にしています。
                  */
-                "notMainnet": string;
+                "serversLead": string;
                 /**
                  * サーバーの一覧を読み込めませんでした。
                  */

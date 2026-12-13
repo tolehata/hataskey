@@ -16132,7 +16132,7 @@ _hata:
       down: "无法连接到搜索服务"
       downLead: "请稍后再试。也可以从按服务器分类的列表中查找社区。"
       servers: "按服务器分类的列表"
-      notMainnet: "当前连接的服务器不在 Concrnt 主网络中，因此按服务器列出社区。"
+      serversLead: "无法使用搜索服务，因此按服务器列出社区。"
       serversFailed: "无法加载服务器列表。"
       serverOffline: "无法连接"
       backToServers: "返回服务器列表"

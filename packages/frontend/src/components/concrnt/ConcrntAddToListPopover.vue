@@ -5,6 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <!--
 旗鯖fork: 「『名前』をリストに足す」の小さな板（設計書 6.10）。ピン留めしたリストを並べ、入っているものに印を付ける。
+ピン留めしていないリストも、この項目が入っているものだけは後ろに並べる（ピンの印は付けない）。
 押すたびに足す・外す（リストの中身の参照 reference.json を書く・消す。書き込みは service の送った記録を通る）。下に「リストを編集」。
 閉じる（Esc・外を押す・開いたボタン）は開いた側が受け持つ。板の中に × は置かない。
 -->
@@ -66,6 +67,8 @@ const title = computed(() => copyX.addTitle({ name: props.targetName }));
 /** 書いている間だけ、押した結果を先に映す（書き終わったらリストの読み直しの結果に戻す）。 */
 const pending = reactive(new Map<string, boolean>());
 const busy = reactive(new Set<string>());
+/** 板を開いている間に外したピン無しのリスト。行が消えると押し直せないので、板を閉じるまで残す。 */
+const kept = reactive(new Set<string>());
 const failed = ref(false);
 
 function iconOf(list: ConcrntList): string | undefined {
@@ -75,15 +78,18 @@ function iconOf(list: ConcrntList): string | undefined {
 
 const rows = computed(() => {
 	const byUri = new Map(props.lists.map(list => [list.uri, list]));
-	return concrntVisiblePins(props.pins, props.lists).map(pin => {
-		const list = byUri.get(pin.uri)!;
-		return { list, iconSrc: iconOf(list), checked: pending.get(list.uri) ?? list.timelines.includes(props.target) };
-	});
+	const pinned = concrntVisiblePins(props.pins, props.lists).map(pin => byUri.get(pin.uri)!);
+	const pinnedUris = new Set(pinned.map(list => list.uri));
+	// ピン留めしていないリストでも、この項目が入っているものは並べる（カードの印と合わせ、ここで外せるように）。
+	// 入っていないピン無しのリストは並べない。いま押して外したものは、書き終わるまで行を残す。
+	const unpinned = props.lists.filter(list => !pinnedUris.has(list.uri) && (list.timelines.includes(props.target) || pending.has(list.uri) || kept.has(list.uri)));
+	return [...pinned, ...unpinned].map(list => ({ list, iconSrc: iconOf(list), checked: pending.get(list.uri) ?? list.timelines.includes(props.target) }));
 });
 
 async function toggle(listUri: string, checked: boolean): Promise<void> {
 	if (busy.has(listUri) || !hasConcrntConsent()) return;
 	busy.add(listUri);
+	if (!props.pins.some(pin => pin.uri === listUri)) kept.add(listUri);
 	pending.set(listUri, !checked);
 	failed.value = false;
 	try {

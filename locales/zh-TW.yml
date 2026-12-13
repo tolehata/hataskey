@@ -16019,7 +16019,7 @@ _hata:
       down: "無法連線到搜尋服務"
       downLead: "請稍後再試。也可以從依伺服器分類的清單中尋找社群。"
       servers: "依伺服器分類的清單"
-      notMainnet: "目前連線的伺服器不在 Concrnt 主網路中，因此依伺服器列出社群。"
+      serversLead: "無法使用搜尋服務，因此依伺服器列出社群。"
       serversFailed: "無法載入伺服器清單。"
       serverOffline: "無法連線"
       backToServers: "返回伺服器清單"

@@ -1117,12 +1117,13 @@ function toggleConcrntPanel(panel: ConcrntCtlPanel): void {
 // 旗鯖fork: プロフィールの 🔍 は、この画面（Hataskey UI の通常表示）が出ている間だけ出す。デッキでは CTL が列なので出さない。
 watch(() => !(isDesktop.value && deckMode.value), available => { concrntExploreHost.value = available; }, { immediate: true });
 onUnmounted(() => { concrntExploreHost.value = false; });
-// ほかのページから頼まれた探す：TL に戻ったら CTL のタブに移り、2 段目が出たら札付きで開く。
-watch([concrntExploreRequest, isPageView, concrntRowShown], ([request, page, shown]) => {
+// ほかのページから頼まれた探す：TL に戻ったら CTL のタブに移り、2 段目が出ていれば札付きで開く。
+watch([concrntExploreRequest, isPageView], ([request, page]) => {
 	if (!request || page) return;
-	if (!isConcrntTab.value) { switchTab('ctl'); return; }
-	if (!shown) return;
+	// 旗鯖fork: 移る前に頼みを消す。CTL に移れなかった（2 段目が出ない）ときはその場で捨て、あとで CTL を開いたときに出てこないようにする。
 	concrntExploreRequest.value = null;
+	if (!isConcrntTab.value) switchTab('ctl');
+	if (!concrntRowShown.value) return;
 	openConcrntExplorePanel(request);
 });
 

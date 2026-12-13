@@ -44,7 +44,7 @@ Hataskey の検索（pages/search.vue）には混ぜない。見た目だけを�
 
 		<!-- ===== サーバーごとの一覧（mainnet でない・検索サービスにつながらないとき） ===== -->
 		<template v-if="mode === 'servers'">
-			<p v-if="mainnet === false" :class="$style.lead">{{ copy.notMainnet }}</p>
+			<p v-if="mainnet === false" :class="$style.lead">{{ copy.serversLead }}</p>
 			<div :class="$style.bar">
 				<button v-if="server" type="button" class="_button" :class="$style.textButton" @click="server = null"><i class="ti ti-arrow-left" aria-hidden="true"></i>{{ copy.backToServers }}</button>
 				<b v-else :class="$style.barTitle">{{ copy.servers }}</b>
@@ -130,7 +130,7 @@ Hataskey の検索（pages/search.vue）には混ぜない。見た目だけを�
 					</button>
 				</div>
 				<template v-else>
-					<MkLoading v-if="resolving && !messages.length"/>
+					<MkLoading v-if="resolving > 0 && !messages.length"/>
 					<div v-if="messages.length" :class="$style.notes">
 						<ConcrntNote v-for="message in messages" :key="message.uri" :class="$style.note" :message="message" :visualMode="visualMode" @update="replaceMessage"/>
 					</div>
@@ -237,8 +237,11 @@ const browseSort = reactive<ConcrntExploreSort>({});
 const querySort = ref<ConcrntSearchSort>('relevance');
 const browseOptions = computed<ConcrntSearchSort[]>(() => target.value === 'communities' ? ['createdAt:desc', 'followee', 'activityScore:desc'] : ['createdAt:desc', 'activityScore:desc']);
 const browseSortShown = computed<ConcrntSearchSort>(() => (target.value === 'communities' ? browseSort.communities : browseSort.users) ?? 'createdAt:desc');
-/** 「フォロー中が活発」はコミュニティだけ。 */
-const querySortShown = computed<ConcrntSearchSort>(() => querySort.value === 'followee' && target.value !== 'communities' ? 'relevance' : querySort.value);
+/**
+ * 「フォロー中が活発」は検索語を送らない（world-app と同じ）ので、検索語があるときの並びには出さない。
+ * 入力なしでその並びを覚えていても、ここでは関連度にする（覚えた並び browseSort は書き換えない）。
+ */
+const querySortShown = computed<ConcrntSearchSort>(() => querySort.value === 'followee' ? 'relevance' : querySort.value);
 const effectiveSort = computed(() => hasQuery.value ? querySortShown.value : browseSortShown.value);
 
 function sortLabel(sort: ConcrntSearchSort): string {
@@ -255,7 +258,7 @@ function setBrowseSort(sort: ConcrntSearchSort): void {
 }
 
 function openSortMenu(ev: MouseEvent): void {
-	const options: ConcrntSearchSort[] = target.value === 'communities' ? ['relevance', 'createdAt:desc', 'followee', 'activityScore:desc'] : ['relevance', 'createdAt:desc', 'activityScore:desc'];
+	const options: ConcrntSearchSort[] = ['relevance', 'createdAt:desc', 'activityScore:desc'];
 	os.popupMenu(options.map(option => ({
 		type: 'button' as const, text: sortLabel(option), active: option === querySortShown.value,
 		action: () => { querySort.value = option; searchNow(); },
@@ -274,6 +277,12 @@ const communityHits = computed(() => hits.value as ConcrntCommunityHit[]);
 const userHits = computed(() => hits.value as ConcrntUserHit[]);
 const countText = computed(() => copyX.count({ target: targetLabel.value, n: numberFormatter.format(total.value) }));
 const canMore = computed(() => !down.value && hits.value.length > 0 && !exhausted.value && hits.value.length < Math.min(MAX_HITS, total.value));
+/**
+ * 検索の世代。検索語・並び・札・対象が替わったとき（もっと見るでないとき）だけ進め、前の世代の答えと投稿の読み直しを捨てる。
+ * もっと見るでは進めないので、前のページの投稿の読み直しは最後まで続く。
+ */
+let generation = 0;
+/** 検索サービスへの問い合わせの番号。問い合わせのたびに進め、着いた答えがいちばん新しい問い合わせのものかを見る。 */
 let request = 0;
 let controller: AbortController | null = null;
 let timer: number | null = null;
@@ -289,7 +298,9 @@ function resetResults(): void {
 	exhausted.value = false;
 	down.value = false;
 	messages.value = [];
+	resolved.clear();
 	unavailable.value = 0;
+	resolving.value = 0;
 	addOpenFor.value = null;
 }
 
@@ -302,6 +313,8 @@ async function run(more = false): Promise<void> {
 	if (!consented || !alive || mainnet.value !== true || mode.value !== 'search') return;
 	if (more && (loading.value || !canMore.value)) return;
 	const id = ++request;
+	if (!more) generation++;
+	const gen = generation;
 	controller?.abort();
 	if (target.value === 'posts' && !hasQuery.value) { loading.value = false; resetResults(); return; }
 	if (!more) resetResults();
@@ -323,7 +336,7 @@ async function run(more = false): Promise<void> {
 		hits.value = [...(more ? hits.value : []), ...fresh];
 		total.value = result.estimatedTotalHits;
 		exhausted.value = result.hits.length < Math.min(PAGE, MAX_HITS - offset);
-		if (tab === 'posts') void resolvePosts(fresh as ConcrntPostHit[], id);
+		if (tab === 'posts') void resolvePosts(fresh as ConcrntPostHit[], gen);
 		if (tab === 'communities') void loadAuthors(fresh as ConcrntCommunityHit[]);
 	} finally {
 		if (alive && id === request) loading.value = false;
@@ -363,27 +376,47 @@ watch(target, () => { querySort.value = querySortShown.value; searchNow(); });
 
 // ===== 投稿の結果：元の文書を取って描く（CW・センシティブの印はそこで守る） =====
 const messages = ref<ConcrntMessage[]>([]);
+/** 読めた投稿（検索の答えの cckv ごと）。並べるときは検索の答えの順にする（ページの読みが追い越しても並びは崩さない）。 */
+const resolved = new Map<string, ConcrntMessage>();
 const unavailable = ref(0);
-const resolving = ref(false);
+/** 読み直しの途中のページの数（もっと見るで、前のページの読みと重なることがある）。 */
+const resolving = ref(0);
 
-async function resolvePosts(found: ConcrntPostHit[], id: number): Promise<void> {
-	resolving.value = true;
+function showResolved(): void {
+	const shown = new Set<string>();
+	const list: ConcrntMessage[] = [];
+	for (const hit of hits.value) {
+		const message = resolved.get(keyOf(hit));
+		if (!message || shown.has(message.uri)) continue;
+		shown.add(message.uri);
+		list.push(message);
+	}
+	messages.value = list;
+}
+
+async function resolvePosts(found: ConcrntPostHit[], gen: number): Promise<void> {
+	resolving.value++;
 	try {
 		for (let index = 0; index < found.length; index += RESOLVE_CONCURRENCY) {
-			const results = await Promise.allSettled(found.slice(index, index + RESOLVE_CONCURRENCY).map(hit => runConcrntAction(client => client.getMessage(hit.cckv))));
-			if (!alive || id !== request) return;
-			const loaded = results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
-			for (const message of loaded) storeConcrntMessage(message);
-			const shown = new Set(messages.value.map(message => message.uri));
-			messages.value = [...messages.value, ...loaded.filter(message => !shown.has(message.uri))];
+			const batch = found.slice(index, index + RESOLVE_CONCURRENCY);
+			const results = await Promise.allSettled(batch.map(hit => runConcrntAction(client => client.getMessage(hit.cckv))));
+			// 検索語などが替わったときだけ捨てる（もっと見るでは捨てない）。
+			if (!alive || gen !== generation) return;
+			results.forEach((result, i) => {
+				if (result.status !== 'fulfilled') return;
+				storeConcrntMessage(result.value);
+				resolved.set(batch[i].cckv, result.value);
+			});
+			showResolved();
 			unavailable.value += results.filter(result => result.status === 'rejected').length;
 		}
 	} finally {
-		if (alive && id === request) resolving.value = false;
+		if (alive && gen === generation) resolving.value--;
 	}
 }
 
 function replaceMessage(message: ConcrntMessage): void {
+	for (const [key, item] of resolved) if (item.uri === message.uri) resolved.set(key, message);
 	messages.value = messages.value.map(item => item.uri === message.uri ? message : item);
 }
 
@@ -432,6 +465,7 @@ async function openServers(): Promise<void> {
 	if (!consented) return;
 	cancelPending();
 	request++;
+	generation++;
 	controller?.abort();
 	mode.value = 'servers';
 	server.value = null;

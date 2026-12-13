@@ -16567,7 +16567,7 @@ _hata:
       down: "Can't reach the search service"
       downLead: "Please try again later. You can also find communities in the per-server list."
       servers: "Per-server list"
-      notMainnet: "Your server is not on the main Concrnt network, so communities are listed per server."
+      serversLead: "The search service isn't available, so communities are listed by server."
       serversFailed: "Couldn't load the server list."
       serverOffline: "Unreachable"
       backToServers: "Back to servers"

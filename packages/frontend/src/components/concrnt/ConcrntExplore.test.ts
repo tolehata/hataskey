@@ -212,6 +212,22 @@ describe('探す：検索語', () => {
 		expect(calls.search).toHaveBeenCalledTimes(5);
 	});
 
+	test('「フォロー中が活発」は検索語を送らないので、検索語があるときは並びに出さず、選んでいた並びは関連度に戻す（覚えた並びは書き換えない）', async () => {
+		calls.sorts.set('sort', { communities: 'followee' });
+		const { target, type, radios } = await mountExplore();
+		expect(radios()[1].getAttribute('aria-checked')).toBe('true');
+		expect(calls.search.mock.calls.at(-1)![1]).toMatchObject({ sort: 'followee', ccid: 'con1me' });
+		await type('星');
+		target.querySelector<HTMLButtonElement>('[data-concrnt-explore-submit]')!.click();
+		await flush();
+		expect(calls.search.mock.calls.at(-1)![1]).toMatchObject({ q: '星', sort: 'relevance' });
+		expect(calls.search.mock.calls.at(-1)![1]).not.toHaveProperty('ccid');
+		target.querySelector<HTMLButtonElement>('[data-concrnt-explore-sort]')!.click();
+		const items = calls.popupMenu.mock.calls.at(-1)![0] as Array<{ text: string }>;
+		expect(items.map(item => item.text)).toEqual([copy.sortRelevance, copy.sortNew, copy.sortActive]);
+		expect(calls.sorts.get('sort')).toEqual({ communities: 'followee' });
+	});
+
 	test('検索語があると件数（表示の言語の数の書き方）と並びの選び', async () => {
 		calls.search.mockResolvedValue({ hits: communities(3), estimatedTotalHits: 1234 });
 		const { target, type } = await mountExplore();
@@ -221,7 +237,7 @@ describe('探す：検索語', () => {
 		expect(target.querySelector('[data-concrnt-explore-count]')!.textContent).toContain(new Intl.NumberFormat('ja-JP').format(1234));
 		target.querySelector<HTMLButtonElement>('[data-concrnt-explore-sort]')!.click();
 		const items = calls.popupMenu.mock.calls.at(-1)![0] as Array<{ text: string; action: () => void }>;
-		expect(items.map(item => item.text)).toEqual([copy.sortRelevance, copy.sortNew, copy.sortFollowee, copy.sortActive]);
+		expect(items.map(item => item.text)).toEqual([copy.sortRelevance, copy.sortNew, copy.sortActive]);
 		items[1].action();
 		await flush();
 		expect(calls.search.mock.calls.at(-1)![1]).toMatchObject({ q: '星', sort: 'createdAt:desc' });
@@ -257,6 +273,51 @@ describe('探す：投稿', () => {
 		expect(target.querySelector('[data-concrnt-filter]')).toBeNull();
 		expect(calls.search).not.toHaveBeenCalled();
 		expect(target.textContent).toContain(copy.postsLeadTitle);
+	});
+
+	test('1 ページ目の投稿を読み直している途中で「もっと見る」を押しても、1 ページ目の 20 件は全部出る', async () => {
+		const post = (n: number) => ({ cckv: `cckv://con1a/p/${n}`, author: 'con1a', schema: 'x', createdAt: '2026-12-13T00:00:00Z' });
+		calls.search.mockImplementation(async (_tab: string, opts: { offset: number; limit: number }) => ({ hits: Array.from({ length: opts.limit }, (_, i) => post(opts.offset + i)), estimatedTotalHits: 100 }));
+		// 1 ページ目の読みは止めておき、もっと見るのあとで放す。
+		const held: Array<() => void> = [];
+		calls.client.getMessage.mockImplementation((uri: string) => {
+			const n = Number(uri.split('/').at(-1));
+			const message = { uri, body: `投稿${n}`, author: 'con1a' };
+			if (n < 20) return new Promise(resolve => held.push(() => resolve(message)));
+			return Promise.resolve(message);
+		});
+		const { target, more } = await mountExplore({ initialFilters: [{ kind: 'author', value: 'con1a' }] });
+		expect(held).toHaveLength(4);
+		more()!.click();
+		await flush();
+		expect(calls.search.mock.calls.at(-1)![1]).toMatchObject({ offset: 20 });
+		while (held.length) { held.splice(0).forEach(release => release()); await flush(); }
+		await flush();
+		const shown = [...target.querySelectorAll<HTMLElement>('[data-note]')].map(note => note.dataset.note);
+		expect(shown).toHaveLength(40);
+		// 並びは検索の答えの順のまま。
+		expect(shown).toEqual(Array.from({ length: 40 }, (_, i) => `cckv://con1a/p/${i}`));
+		expect(target.querySelector('[data-concrnt-explore-unavailable]')).toBeNull();
+	});
+
+	test('検索語を替えた直後に、前の検索の投稿の読みが着いても出さない', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		calls.search.mockImplementation(async (_tab: string, opts: { q: string }) => ({ hits: [{ cckv: `cckv://con1a/p/${opts.q.includes('猫') ? 'cat' : 'old'}`, author: 'con1a', schema: 'x', createdAt: '2026-12-13T00:00:00Z' }], estimatedTotalHits: 1 }));
+		let releaseOld: (() => void) | null = null;
+		calls.client.getMessage.mockImplementation((uri: string) => {
+			const message = { uri, body: uri, author: 'con1a' };
+			if (uri.endsWith('old')) return new Promise(resolve => { releaseOld = () => resolve(message); });
+			return Promise.resolve(message);
+		});
+		const { target, type } = await mountExplore({ initialFilters: [{ kind: 'author', value: 'con1a' }] });
+		expect(releaseOld).not.toBeNull();
+		await type('猫');
+		vi.advanceTimersByTime(300);
+		await flush();
+		releaseOld!();
+		await flush();
+		const shown = [...target.querySelectorAll<HTMLElement>('[data-note]')].map(note => note.dataset.note);
+		expect(shown).toEqual(['cckv://con1a/p/cat']);
 	});
 
 	test('読めなかった投稿は数だけ知らせる', async () => {
@@ -297,6 +358,9 @@ describe('探す：つながらないとき・mainnet でないとき', () => {
 		expect(calls.client.getKnownServers).toHaveBeenCalledTimes(1);
 		expect(target.querySelectorAll('[data-concrnt-server]')).toHaveLength(1);
 		expect(target.querySelector('[data-concrnt-explore-notice]')).toBeNull();
+		// 理由（mainnet でない）は言い切らない。覚えが無いだけのこともあるので。
+		expect(copy.serversLead).toBeTruthy();
+		expect(target.textContent).toContain(copy.serversLead);
 	});
 });
 
@@ -357,6 +421,23 @@ describe('探す：リストに足す', () => {
 		rows[1].click();
 		await flush();
 		expect(calls.client.addListItem).toHaveBeenCalledWith('cckv://con1me/l/friends', STARS, SCHEMA_COMMUNITY);
+	});
+
+	test('ピン留めしていないリストにだけ入っていても、板に並べて外せる（入っていないピン無しのリストは並べない）', async () => {
+		concrntListState.items = [list('cckv://con1me/l/friends', '友だち'), list('cckv://con1me/l/unpinned', 'ピンなし', [STARS]), list('cckv://con1me/l/other', 'ほかのピンなし')];
+		concrntPinState.items = [pin('cckv://con1me/l/friends')];
+		const { target, cards } = await mountExplore();
+		const add = cards()[1].querySelector<HTMLButtonElement>('[data-concrnt-add]')!;
+		expect(add.innerHTML).toContain('ti-list-check');
+		add.click();
+		await flush();
+		const popover = target.querySelector<HTMLElement>('[data-concrnt-add-popover]')!;
+		const rows = [...popover.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')];
+		expect(rows.map(row => row.textContent?.trim())).toEqual(['友だち', 'ピンなし']);
+		expect(rows.map(row => row.getAttribute('aria-checked'))).toEqual(['false', 'true']);
+		rows[1].click();
+		await flush();
+		expect(calls.client.removeListItem).toHaveBeenCalledWith('cckv://con1me/l/unpinned', STARS);
 	});
 
 	test('入っているリストを押すと外す。「リストを編集」で editLists', async () => {

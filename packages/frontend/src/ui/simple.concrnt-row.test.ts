@@ -157,6 +157,20 @@ describe('CTL を開いている間の 2 段目', () => {
 		expect(squash(attr(explore, '@close'))).toBe(squash('concrntPanel = null'));
 	});
 
+	it('プロフィールからの探すの頼みは、CTL に移れなかったらその場で捨てる（あとで CTL を開いたときに出てこない）', () => {
+		const source = squash(descriptor.scriptSetup!.content);
+		const start = source.indexOf(squash('watch([concrntExploreRequest'));
+		expect(start).toBeGreaterThanOrEqual(0);
+		const body = source.slice(start, source.indexOf('});', start));
+		// ページを見ている間（移る前）だけ待ち、移ったら先に頼みを消してから、出せるかを見る。
+		expect(body).toContain(squash('if (!request || page) return;'));
+		const cleared = body.indexOf(squash('concrntExploreRequest.value = null'));
+		const gate = body.indexOf(squash('if (!concrntRowShown.value) return;'));
+		expect(cleared).toBeGreaterThanOrEqual(0);
+		expect(gate).toBeGreaterThan(cleared);
+		expect(body.slice(0, cleared)).not.toContain(squash("switchTab('ctl'); return;"));
+	});
+
 	it('開いたコミュニティは CTL の TL に渡し、2 段目に仮のタブとして渡す', () => {
 		const [timeline] = findAll(node => node.tag === 'ConcrntTimeline');
 		const [row] = findAll(node => node.tag === 'ConcrntCtlRow');
