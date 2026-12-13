@@ -136,6 +136,7 @@ import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
 import { MiReversiGame } from '@/models/ReversiGame.js';
 import { MiHataigoGame } from '@/models/HataigoGame.js';
 import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
+import { MiHataConcrntCopy } from '@/models/HataConcrntCopy.js'; // 旗鯖fork: コンカレの写しの対応
 import { MiChatApproval } from '@/models/ChatApproval.js';
 import { MiSystemAccount } from '@/models/SystemAccount.js';
 import { NoteHistory } from '@/models/NoteHistory.js';
@@ -371,6 +372,7 @@ export const entities = [
 	MiReversiGame,
 	MiHataigoGame,
 	MiHataigoChatMessage,
+	MiHataConcrntCopy, // 旗鯖fork: コンカレの写しの対応
 	NoteHistory,
 	...charts,
 ];

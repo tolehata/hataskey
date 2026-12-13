@@ -116,6 +116,7 @@ import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
 import { ReversiService } from './ReversiService.js';
 import { HataigoWithdrawalService } from './HataigoWithdrawalService.js';
+import { HataConcrntCopyService } from './HataConcrntCopyService.js'; // 旗鯖fork: コンカレの写しの対応
 import { HataUiVPresenceService } from './HataUiVPresenceService.js';
 import { HATA_UI_V_PRESENCE_STORE, RedisPresenceStore } from './hata-ui-v/presence-store.js';
 import { PageService } from './PageService.js';
@@ -297,6 +298,7 @@ const $ChatService: Provider = { provide: 'ChatService', useExisting: ChatServic
 const $RegistryApiService: Provider = { provide: 'RegistryApiService', useExisting: RegistryApiService };
 const $ReversiService: Provider = { provide: 'ReversiService', useExisting: ReversiService };
 const $HataigoWithdrawalService: Provider = { provide: 'HataigoWithdrawalService', useExisting: HataigoWithdrawalService };
+const $HataConcrntCopyService: Provider = { provide: 'HataConcrntCopyService', useExisting: HataConcrntCopyService }; // 旗鯖fork: コンカレの写しの対応
 // 旗鯖fork: Hataskey UI V の同じ火を囲む人の居場所。保存は Redis
 const $HataUiVPresenceService: Provider = { provide: 'HataUiVPresenceService', useExisting: HataUiVPresenceService };
 const $HataUiVPresenceStore: Provider = { provide: HATA_UI_V_PRESENCE_STORE, useFactory: (redis: Redis.Redis) => new RedisPresenceStore(redis), inject: [DI.redis] };
@@ -493,6 +495,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		RegistryApiService,
 		ReversiService,
 		HataigoWithdrawalService,
+		HataConcrntCopyService,
 		HataUiVPresenceService,
 		PageService,
 		NoteHistorySerivce,
@@ -669,6 +672,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$RegistryApiService,
 		$ReversiService,
 		$HataigoWithdrawalService,
+		$HataConcrntCopyService,
 		$HataUiVPresenceService,
 		$HataUiVPresenceStore,
 		$PageService,
@@ -861,6 +865,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		RegistryApiService,
 		ReversiService,
 		HataigoWithdrawalService,
+		HataConcrntCopyService,
 		HataUiVPresenceService,
 		PageService,
 		NoteHistorySerivce,
@@ -1028,6 +1033,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$RegistryApiService,
 		$ReversiService,
 		$HataigoWithdrawalService,
+		$HataConcrntCopyService,
 		$HataUiVPresenceService,
 		$PageService,
 		$ActivityPubAccessControlService,
