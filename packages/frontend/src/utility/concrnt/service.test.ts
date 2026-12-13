@@ -1722,8 +1722,25 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		expect(api.commit).not.toHaveBeenCalled();
 	});
 
+	/**
+	 * api.query を、prefix の前方一致（サーバーの * も字の前方一致とみる）で、limit 件ずつ next をたどれる形で答えさせる。
+	 * failPages の頁は読めない。rows はどの prefix にも足して返す行（範囲の外・読めない行）。endless なら next が尽きない。
+	 */
+	function serveRange(api: ReturnType<typeof setupLists>['api'], keys: string[], options: { failPages?: number[]; rows?: SignedDocument[]; endless?: boolean } = {}) {
+		api.query.mockImplementation(async (query: unknown) => {
+			const { prefix = '', limit = 100, until } = query as { prefix?: string; limit?: number; until?: string };
+			const start = until ? Number(until) : 0;
+			if (options.failPages?.includes(start / limit)) throw new Error('page failed');
+			const all = [...keys.filter(key => key.startsWith(prefix)).map(key => signed(record(key, schemas.list, { name: key }))), ...(options.rows ?? [])];
+			const items = all.slice(start, start + limit);
+			const more = options.endless || start + limit < all.length;
+			return { items, next: more ? String(start + limit) : null, prev: null };
+		});
+	}
+
 	test('deleteList は uri + "*" を消し、読み直したピンから外す（ほかのピンと知らない欄は残す）', async () => {
-		const { docs, service, saved, written } = setupLists();
+		const { api, docs, service, saved, written } = setupLists();
+		serveRange(api, [listA]);
 		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
 		await service.getPinnedLists('main');
 		// 読んだあとに、ほかの端末で並びと欄が変わった。
@@ -1738,7 +1755,8 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 	});
 
 	test('deleteList はピンに入っていなければピンを書かない', async () => {
-		const { docs, service, written } = setupLists();
+		const { api, docs, service, written } = setupLists();
+		serveRange(api, [listA]);
 		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listB)]));
 		await service.deleteList('main', listA);
 		expect(written()).toHaveLength(1);
@@ -1759,14 +1777,6 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		expect(api.commit).not.toHaveBeenCalled();
 	});
 
-	/** queryAll を、prefix の前方一致で答える形にする（サーバーの * も字の前方一致とみる）。 */
-	function serveRange(api: ReturnType<typeof setupLists>['api'], keys: string[]) {
-		api.queryAll.mockImplementation(async (query: unknown) => {
-			const prefix = (query as { prefix?: string }).prefix ?? '';
-			return keys.filter(key => key.startsWith(prefix)).map(key => signed(record(key, schemas.list, { name: key })));
-		});
-	}
-
 	test('id の頭が同じ兄弟のリストがあると、uri + "*" を送らず、子と本体だけを 1 つずつ消して兄弟に触れない', async () => {
 		const { api, docs, service, written } = setupLists();
 		const my = `${pinsUri}/my`;
@@ -1780,7 +1790,8 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		expect(removals).toEqual([`${my}/c1`, `${my}/c2`, my]);
 		expect(removals.some(value => String(value).includes('*') || String(value).startsWith(sibling) || value === zero)).toBe(false);
 		expect(new Set(result.operation.steps.map(step => step.id)).size).toBe(3);
-		expect(api.queryAll).toHaveBeenCalledWith({ prefix: my }, home, { cache: 'no-cache' });
+		expect(api.query).toHaveBeenCalledWith({ prefix: my, limit: 100 }, home, { cache: 'no-cache' });
+		expect(api.queryAll).not.toHaveBeenCalled();
 		// ピンは消したリストだけを外す。
 		expect(written().at(-1)?.value).toEqual([pin(sibling)]);
 	});
@@ -1795,11 +1806,63 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 
 	test('範囲を読めなければ、何も送らずに failed を返す', async () => {
 		const { api, service, saved } = setupLists();
-		api.queryAll.mockRejectedValue(new Error('offline'));
+		api.query.mockRejectedValue(new Error('offline'));
 		const result = await service.deleteList('main', listA);
 		expect(result.status).toBe('failed');
 		expect(api.commit).not.toHaveBeenCalled();
 		expect(saved).toHaveLength(0);
+	});
+
+	test('2 頁目が読めず、兄弟がそこにいるときは、uri + "*" も 1 つずつの消しも送らない', async () => {
+		const { api, service } = setupLists();
+		const children = Array.from({ length: 120 }, (_, index) => `${listA}/c${index}`);
+		serveRange(api, [listA, ...children, `${listA}0`], { failPages: [1] });
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('failed');
+		expect(api.query.mock.calls.length).toBeGreaterThanOrEqual(2);
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('全部の頁を next でたどって読み切ってから選ぶ（兄弟が 2 頁目にいても uri + "*" を送らない）', async () => {
+		const { api, service, written } = setupLists();
+		const children = Array.from({ length: 120 }, (_, index) => `${listA}/c${index}`);
+		serveRange(api, [listA, ...children, `${listA}0`]);
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('complete');
+		const removals = written().filter(document => document.kind === 'delete').map(document => document.value);
+		expect(removals).toEqual([...children, listA]);
+		expect(api.query.mock.calls.map(call => (call[0] as { until?: string }).until)).toEqual([undefined, '100']);
+	});
+
+	test('範囲の外の鍵の行が返ったときは、uri + "*" を送らず子と本体だけを消す', async () => {
+		const { api, service, written } = setupLists();
+		serveRange(api, [listA, `${listA}/c1`], { rows: [signed(record(listB, schemas.list, { name: 'B' }))] });
+		await service.deleteList('main', listA);
+		expect(written().filter(document => document.kind === 'delete').map(document => document.value)).toEqual([`${listA}/c1`, listA]);
+	});
+
+	test('読めない行があるときは、uri + "*" を送らず読めた子と本体だけを消す', async () => {
+		const { api, service, written } = setupLists();
+		serveRange(api, [listA, `${listA}/c1`], { rows: [{ cckv: '', ccfs: `ccfs://${other}/broken`, document: '{not json', proof: { type: 'fixture', signature: 'fixture' } } as SignedDocument] });
+		await service.deleteList('main', listA);
+		expect(written().filter(document => document.kind === 'delete').map(document => document.value)).toEqual([`${listA}/c1`, listA]);
+	});
+
+	test('頁の上限（50 頁）に達したら、何も送らずに failed を返す', async () => {
+		const { api, service } = setupLists();
+		serveRange(api, [listA], { endless: true });
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('failed');
+		expect(api.query).toHaveBeenCalledTimes(50);
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('範囲に本体が見つからなければ、何も送らずに failed を返す', async () => {
+		const { api, service } = setupLists();
+		serveRange(api, [`${listA}/c1`]);
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('failed');
+		expect(api.commit).not.toHaveBeenCalled();
 	});
 
 	test('updatePinnedListSettings はその項目だけを変え、ほかの項目とその項目の知らない欄を残す', async () => {
@@ -1890,6 +1953,7 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 
 		test('送り直しでも、消すリストを確かめ直す（書き換えた記録の範囲は送らない）', async () => {
 			const { api, docs, service } = setupLists();
+			serveRange(api, [listA]);
 			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
 			api.commit.mockRejectedValueOnce(new Error('dropped'));
 			const first = await service.deleteList('main', listA);
@@ -1903,6 +1967,25 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			expect(api.commit).not.toHaveBeenCalled();
 		});
 
+		test('送り直しで、1 つずつの段の値がそのリストの外（兄弟）に書き換わっていたら送らない', async () => {
+			const { api, docs, service } = setupLists();
+			const my = `${pinsUri}/my`;
+			serveRange(api, [my, `${my}/c1`, `${my}-2`]);
+			docs.set(my, record(my, schemas.list, { name: 'my' }));
+			api.commit.mockRejectedValueOnce(new Error('dropped'));
+			const first = await service.deleteList('main', my);
+			for (const sibling of [`${my}-2`, `${my}-2/c1`]) {
+				const operation = structuredClone(first.operation);
+				operation.status = 'failed';
+				operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+				operation.steps[0].document = JSON.stringify({ ...JSON.parse(operation.steps[0].document), value: sibling });
+				operation.steps[0].id = `delete:${sibling}`;
+				api.commit.mockClear();
+				await expect(service.retryOperation(operation), sibling).rejects.toThrow();
+				expect(api.commit).not.toHaveBeenCalled();
+			}
+		});
+
 		test('送ったか分からない 1 つずつの消しは、その鍵が無くなっていれば済みにする', async () => {
 			const { api, service } = setupLists();
 			const my = `${pinsUri}/my`;
@@ -1910,6 +1993,7 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			api.commit.mockRejectedValueOnce(new Error('dropped'));
 			const result = await service.deleteList('main', my);
 			expect(result.status).toBe('unknown');
+			expect(result.operation.steps[0].id).toBe(`delete:${my}/c1`);
 			expect((await service.resolveOperation(structuredClone(result.operation))).operation.steps[0].state).toBe('unknown');
 			serveRange(api, [my, `${my}-2`]);
 			expect((await service.resolveOperation(structuredClone(result.operation))).operation.steps[0].state).toBe('confirmed');
@@ -1917,6 +2001,7 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 
 		test('送ったか分からない消すは、リストと中身が無くなっていれば済みにする', async () => {
 			const { api, docs, service } = setupLists();
+			serveRange(api, [listA]);
 			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
 			api.commit.mockRejectedValueOnce(new Error('dropped'));
 			const result = await service.deleteList('main', listA);

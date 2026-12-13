@@ -261,6 +261,9 @@ function signatureOk(document: string, signature: unknown, keyId: string): boole
 
 /** The realtime fallback reads the same head size as the first CTL page. */
 const RECENT_TIMELINE_LIMIT = 40;
+/** 旗鯖fork: リストを消す前に範囲を読む 1 頁の件数と、読む頁の上限（50 頁 = 5000 件。超えたら消さない）。 */
+const LIST_SCAN_PAGE_SIZE = 100;
+const LIST_SCAN_PAGES = 50;
 
 /** Reads only: one delayed retry for a transient failure. Writes are never retried here. */
 async function readWithRetry<T>(work: () => Promise<T>): Promise<T> {
@@ -1348,33 +1351,53 @@ export class ConcrntService {
 		return document;
 	}
 
-	/** リストが消えているか（文書が 404 で、子の鍵も残っていない）。読めないときは投げる。 */
+	/** リストが消えているか（文書が 404 で、子の鍵も 1 つも残っていない。範囲を読み切れなければ消えたとはみない）。読めないときは投げる。 */
 	private async listGone(uri: string): Promise<boolean> {
 		if (await this.readList(uri)) return false;
-		return !(await this.rangeKeys(`${uri}/`)).length;
+		const scan = await this.scanRange(`${uri}/`);
+		return scan.complete && !scan.keys.length;
 	}
 
-	/** prefix で始まる鍵（自分のサーバーにある文書）をすべて読む。読めないときは投げる。 */
-	private async rangeKeys(prefix: string): Promise<string[]> {
-		const found = await readWithRetry(() => this.api.queryAll({ prefix }, this.domain, { cache: 'no-cache' }));
-		this.check();
-		return found.flatMap(sd => {
-			let key: string | undefined;
-			try { key = parseSigned(sd).key ?? sd.cckv; } catch { key = sd.cckv; }
-			return typeof key === 'string' && key.startsWith(prefix) ? [key] : [];
-		});
+	/**
+	 * prefix で始まる鍵を、自分のサーバーへ api.query で頁ごとに no-cache で読む（queryAll は 2 頁目からの失敗を黙って捨てるので使わない）。
+	 * どの頁でも読めなければ投げ、LIST_SCAN_PAGES 頁を超えても投げる（どちらも消さない側に倒す）。
+	 * complete は、読めない行も prefix で始まらない行も 1 つも無かったこと。keys は読めて prefix で始まる鍵だけ。
+	 */
+	private async scanRange(prefix: string): Promise<{ keys: string[]; complete: boolean }> {
+		const keys = new Set<string>();
+		let complete = true;
+		let cursor: string | undefined;
+		for (let pageCount = 0; ; pageCount++) {
+			if (pageCount >= LIST_SCAN_PAGES) throw new Error('List range too large');
+			const until = cursor;
+			const page = await readWithRetry(() => this.api.query({ prefix, limit: LIST_SCAN_PAGE_SIZE, ...(until ? { until } : {}) }, this.domain, { cache: 'no-cache' }));
+			this.check();
+			if (!page || !Array.isArray(page.items)) throw new Error('Unexpected query page');
+			for (const sd of page.items) {
+				let key: unknown;
+				try { key = parseSigned(sd).key ?? sd.cckv; } catch { key = undefined; }
+				if (typeof key !== 'string') { complete = false; continue; }
+				if (!key.startsWith(prefix)) { complete = false; continue; }
+				keys.add(key);
+			}
+			if (!page.next || page.next === cursor) break;
+			cursor = page.next;
+		}
+		return { keys: [...keys], complete };
 	}
 
 	/**
 	 * リストを消す段。サーバーの `*` は字の前方一致なので、送る直前に範囲（prefix が uri）の鍵を全部読む。
-	 * 範囲の中が本体と子（`uri/…`）だけなら world-app と同じ `uri*` を 1 つ。id の頭が同じ兄弟（`uri-2` など）があれば、
-	 * 範囲の消しは使わず、読めた子を 1 つずつ消してから本体を消す（段の id は鍵ごとに別）。読めなければ投げる（何も消さない）。
+	 * 全部の頁が読めて、読めない行も範囲の外の行も無く、本体が見つかり、ほかが子（`uri/…`）だけのときに限り world-app と同じ `uri*` を 1 つ。
+	 * それ以外で本体が見つかれば、範囲の消しは使わず、読めた子を 1 つずつ消してから本体を消す（段の id は鍵ごとに別。兄弟には触れない）。
+	 * 本体が見つからない・範囲を読めないときは投げる（何も消さない）。
 	 */
 	private async listDeleteSteps(uri: string, createdAt: Date): Promise<ConcrntWriteStep[]> {
-		const keys = await this.rangeKeys(uri);
+		const { keys, complete } = await this.scanRange(uri);
+		if (!keys.includes(uri)) throw new Error('List not found in range');
 		const removal = (value: string) => ({ kind: 'delete' as const, schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value, createdAt });
-		if (keys.every(key => key === uri || key.startsWith(`${uri}/`))) return [this.step('delete', removal(`${uri}*`))];
-		const children = [...new Set(keys.filter(key => key.startsWith(`${uri}/`)))];
+		if (complete && keys.every(key => key === uri || key.startsWith(`${uri}/`))) return [this.step('delete', removal(`${uri}*`))];
+		const children = keys.filter(key => key.startsWith(`${uri}/`));
 		return [...children.map(key => this.step(`delete:${key}`, removal(key))), this.step(`delete:${uri}`, removal(uri))];
 	}
 
@@ -1387,6 +1410,33 @@ export class ConcrntService {
 		const range = values.find(item => item.range);
 		if (range) return range.value.endsWith('*') ? range.value.slice(0, -1) : undefined;
 		return values.map(item => item.value).sort((a, b) => a.length - b.length)[0];
+	}
+
+	/**
+	 * 送ったか分からない消す段の確かめ。範囲の段はリストと子が無くなったか（listGone）。
+	 * 1 つずつの段は、本体なら readList で文書が 404 か、子なら範囲を読み切ってその鍵が無いか。消すリストと合わない値は投げる。
+	 */
+	private async listDeleteGone(operation: ConcrntOperation, value: string): Promise<boolean> {
+		const uri = this.deletingList(operation);
+		if (value === `${uri}*`) return this.listGone(uri);
+		if (value === uri) return !(await this.readList(uri));
+		if (!value.startsWith(`${uri}/`)) throw new Error('Not an own list');
+		const scan = await this.scanRange(value);
+		return scan.complete && !scan.keys.includes(value);
+	}
+
+	/** 送った記録から消すリストを取り、自分のリストか（持ち主の profile も）と、どの段の値もそのリストの中かを確かめ直す。 */
+	private deletingList(operation: ConcrntOperation): string {
+		const deleting = ConcrntService.deletedListUri(operation);
+		if (!deleting) throw new Error('Not an own list');
+		const { uri, profile } = this.exactOwnListUri(deleting);
+		if (profile !== operation.profile) throw new Error('Not an own list');
+		for (const step of operation.steps) {
+			const value = (JSON.parse(step.document) as WireDocument).value;
+			const ok = step.id === 'delete' ? value === `${uri}*` : step.id.startsWith('delete:') && typeof value === 'string' && step.id === `delete:${value}` && (value === uri || value.startsWith(`${uri}/`));
+			if (!ok) throw new Error('Not an own list');
+		}
+		return uri;
 	}
 
 	/** リストを消せたあと：キャッシュを捨て、最新のピンを読み直して入っていれば外す。ピンだけ失敗したら pinError。 */
@@ -1713,7 +1763,7 @@ export class ConcrntService {
 				if (operation.type === 'list' && document.kind === 'delete' && typeof document.value === 'string') {
 					// リストを消す文書にも受け取りを探す鍵が無い。範囲の段はリストと子が、1 つずつの段はその鍵が無くなっていれば、望んだ形になっている。
 					const value = document.value;
-					const gone = value.endsWith('*') ? await this.listGone(this.exactOwnListUri(value.slice(0, -1)).uri) : !(await this.rangeKeys(value)).includes(value);
+					const gone = await this.listDeleteGone(operation, value);
 					step.state = gone ? 'confirmed' : 'unknown';
 					continue;
 				}
@@ -1840,30 +1890,29 @@ export class ConcrntService {
 			return this.result(operation);
 		};
 		if (step.id === 'delete' || step.id.startsWith('delete:')) {
-			// 送り直しでも、消すリストを確かめ直し、送る直前に範囲を読み直す（id の頭が同じ兄弟を消さない）。
-			const deleting = ConcrntService.deletedListUri(operation);
-			if (!deleting) throw new Error('Not an own list');
-			const { uri, profile } = this.exactOwnListUri(deleting);
-			if (profile !== operation.profile) throw new Error('Not an own list');
-			const keys = await this.rangeKeys(uri);
-			this.check();
+			// 送り直しでも、消すリストとどの段の値も確かめ直し（外れていれば送らない）、送る直前に範囲を読み直す（id の頭が同じ兄弟を消さない）。
+			const uri = this.deletingList(operation);
 			const range = operation.steps.find(item => item.id === 'delete' && item.state === 'prepared');
 			if (range) {
 				if (await this.listGone(uri)) {
 					range.state = 'confirmed';
-				} else if (!keys.every(key => key === uri || key.startsWith(`${uri}/`))) {
-					// 記録したあとに id の頭が同じ兄弟ができていたら、範囲では送らず、いま読めた子と本体を 1 つずつ消す段に替える。
+				} else {
+					// いまの範囲で選び直す（全部読めて兄弟も読めない行も無ければ範囲のまま、ほかは 1 つずつ。本体が無ければ投げて送らない）。
 					const createdAt = new Date(String((JSON.parse(range.document) as WireDocument).createdAt));
 					const replaced = await this.listDeleteSteps(uri, Number.isNaN(createdAt.getTime()) ? new Date(operation.createdAt) : createdAt);
-					operation.steps.splice(operation.steps.indexOf(range), 1, ...replaced);
+					this.check();
+					if (replaced.length !== 1 || replaced[0].id !== 'delete') operation.steps.splice(operation.steps.indexOf(range), 1, ...replaced);
+					return undefined;
 				}
 			}
-			// 1 つずつの段：もう無い鍵は送らずに済みにする。
-			const present = new Set(keys);
+			// 1 つずつの段：範囲を読み切れたときだけ、もう無い鍵を送らずに済みにする。
+			const scan = await this.scanRange(uri);
+			this.check();
+			const present = new Set(scan.keys);
 			for (const item of operation.steps) {
 				if (item.state !== 'prepared' || !item.id.startsWith('delete:')) continue;
 				const value = (JSON.parse(item.document) as WireDocument).value;
-				if (typeof value === 'string' && !present.has(value)) item.state = 'confirmed';
+				if (scan.complete && typeof value === 'string' && !present.has(value)) item.state = 'confirmed';
 			}
 			if (!operation.steps.every(item => item.state === 'confirmed')) return undefined;
 			operation.status = 'complete';

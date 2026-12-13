@@ -464,6 +464,25 @@ describe('CTL realtime', () => {
 			expect(calls.saveSelection).not.toHaveBeenCalled();
 		});
 
+		test('once the deleted list has been reloaded as home, re-reading the lists again neither empties the column nor reads it again', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			const { target } = await mountTimeline({ listUri: 'list-other' });
+			calls.client.getLists.mockResolvedValue([twoLists[0]]);
+			await refreshConcrntLists();
+			await flush();
+			expect(target.textContent).toContain('テスト投稿');
+			calls.client.getTimeline.mockClear();
+			// デッキのほかの列などが一覧を読み直す（読む間は ready が false になる）。
+			for (let round = 0; round < 2; round++) {
+				const reading = refreshConcrntLists();
+				expect(target.textContent).toContain('テスト投稿');
+				await reading;
+				await flush();
+				expect(target.textContent).toContain('テスト投稿');
+			}
+			expect(calls.client.getTimeline).not.toHaveBeenCalled();
+		});
+
 		test('when the list is deleted while it is still being read, that read is dropped and the column reloads as home', async () => {
 			calls.client.getLists.mockResolvedValue(twoLists);
 			let finish: (page: unknown) => void = () => {};

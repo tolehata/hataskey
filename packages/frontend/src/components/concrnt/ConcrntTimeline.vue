@@ -228,13 +228,17 @@ watch(() => props.listUri, (uri, before) => {
 });
 
 // 旗鯖fork: 読んでいるリストが消えたら（リストの窓やほかの端末で消して、一覧を読み直した）、ホームとして読み直す（設計書 6.11）。
+// 動かすのは「前に読み終えた一覧にあった URI が、読み直したら無い」の変わり目だけ（URI ごとに 1 度）。読んでいる間（ready が false）は前のまま。
+// 消えたままの一覧を読み直すたびに中身を捨てない（デッキでほかの列が読むたびに TL がちらついて先頭に戻るので）。
 // 保存した選びは書き換えない。URI が変わったときと同じく向け直して前の中身と新着を捨てる。読んでいる最中なら、その読み込みも捨てて読み直す。
 // 動いていない列は、動き出したときに読み直す（下の active の見張りが、中身が空なら読む）。
-watch(() => {
-	const wanted = wantedList.value;
-	return !!wanted && !props.communityUri && lists.ready && !lists.items.some(list => list.uri === wanted);
-}, (missing, before) => {
-	if (!missing || before) return;
+let listSeen: string | null = null;
+watch(() => [lists.ready ? lists.items.map(list => list.uri) : null, wantedList.value, props.communityUri] as const, ([uris, wanted, community]) => {
+	if (!uris) return;
+	if (!wanted || community) { listSeen = null; return; }
+	if (uris.includes(wanted)) { listSeen = wanted; return; }
+	if (listSeen !== wanted) return;
+	listSeen = null;
 	request++;
 	loading.value = false;
 	retarget();
@@ -243,7 +247,7 @@ watch(() => {
 	retargetedInTick = true;
 	void nextTick(() => { retargetedInTick = false; });
 	void load(false);
-});
+}, { immediate: true });
 
 function clear(): void {
 	request++;
