@@ -64201,6 +64201,76 @@ export interface Locale extends ILocale {
                     "mfmMotionDropped": ParameterizedString<"names">;
                 };
             };
+            "_copyDelete": {
+                /**
+                 * コンカレントの投稿も削除しますか？
+                 */
+                "title": string;
+                /**
+                 * このノートはコンカレントにも同時投稿されています。
+                 */
+                "lead": string;
+                /**
+                 * このノートはコンカレントへの同時投稿を待っています。
+                 */
+                "leadWaiting": string;
+                /**
+                 * 両方から削除
+                 */
+                "both": string;
+                /**
+                 * Hataskeyとコンカレントの両方から削除します。コンカレントの投稿は削除すると元に戻せません。
+                 */
+                "bothHint": string;
+                /**
+                 * Hataskeyのノートを削除し、コンカレントへの同時投稿を取り消します。
+                 */
+                "bothHintWaiting": string;
+                /**
+                 * Hataskeyのみ削除
+                 */
+                "hataskey": string;
+                /**
+                 * コンカレントの投稿はそのまま残ります。
+                 */
+                "hataskeyHint": string;
+                /**
+                 * Hataskeyのノートのみ削除します。
+                 */
+                "hataskeyHintWaiting": string;
+                /**
+                 * 削除して編集しても、コンカレントの投稿は編集されません。
+                 */
+                "editNote": string;
+                /**
+                 * コンカレントに接続している端末で、次に開いたときに削除します。
+                 */
+                "offline": string;
+                /**
+                 * コンカレントの投稿の削除を登録できませんでした
+                 */
+                "requestFailed": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * コンカレントの投稿のみ削除
+                 */
+                "menu": string;
+                /**
+                 * コンカレントの投稿のみ削除しますか？
+                 */
+                "menuTitle": string;
+                /**
+                 * Hataskeyのノートは残ります。コンカレントの投稿は削除すると元に戻せません。
+                 */
+                "menuText": string;
+                /**
+                 * コンカレントに同時投稿した投稿は編集されません
+                 */
+                "editNotice": string;
+            };
             "_notificationList": {
                 /**
                  * コンカレントとの接続を確認してください。

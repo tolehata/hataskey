@@ -327,6 +327,16 @@ describe('MkPostForm.vue wiring', () => {
 		expect(post).toContain('const submittedCrosspost = props.updateMode ? null :');
 	});
 
+	test('an edit of a note that has a copy says the Concrnt post is not edited (one lookup, only when editing)', () => {
+		expect(vue).toContain('<p v-if="concrntEditNotice"');
+		expect(vue).toContain('i18n.ts._hata._concrnt._copyDelete.editNotice');
+		expect(vue).toContain("if (props.updateMode && props.initialNote && !props.mock) {");
+		expect(vue).toContain('module.findConcrntCopy(editingNoteId)');
+		expect(vue.indexOf('data-concrnt-edit-notice')).toBeGreaterThan(vue.indexOf('<MkEmojiWordSuggestHost'));
+		expect(vue.indexOf('data-concrnt-edit-notice')).toBeLessThan(vue.indexOf('<XPostFormAttaches'));
+		expect(i18n.ts._hata._concrnt._copyDelete.editNotice).toBe('コンカレントに同時投稿した投稿は編集されません');
+	});
+
 	test('the plan is fixed from the final post data before sending, and started once after notes/create succeeds', () => {
 		const snapshot = post.indexOf('concrntCrosspost.snapshot(');
 		const request = post.indexOf("misskeyApi('notes/create'");

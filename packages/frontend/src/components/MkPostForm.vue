@@ -138,6 +138,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<!-- 旗鯖fork: コンカレへの同時投稿の注意（送らない理由・変わるところ・つながらないこと） -->
 	<ConcrntCrosspostNotice v-if="concrntCrosspost.on.value && concrntCrosspost.plan.value" :plan="concrntCrosspost.plan.value" :offline="concrntCrosspost.offline.value" :noDestination="concrntCrosspost.noDestination.value"/>
+	<!-- 旗鯖fork: コンカレの写しの削除。コンカレントに同時投稿したノートの編集では、その投稿は編集されないと伝える -->
+	<p v-if="concrntEditNotice" :class="$style.concrntEditNotice" data-concrnt-edit-notice role="status"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ i18n.ts._hata._concrnt._copyDelete.editNotice }}</span></p>
 	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
 	<XPostFormAttaches v-model="files" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName"/>
 	<div v-if="uploader.items.value.length > 0" style="padding: 12px;">
@@ -1809,6 +1811,13 @@ const concrntCrosspost = useConcrntCrosspostForm({
 	}),
 });
 
+// 旗鯖fork: コンカレの写しの削除。編集のときだけ、このノートに写しがあるかを 1 回調べる（取れなければ出さない）
+const concrntEditNotice = ref(false);
+if (props.updateMode && props.initialNote && !props.mock) {
+	const editingNoteId = props.initialNote.id;
+	void import('@/utility/concrnt/copy-delete.js').then(module => module.findConcrntCopy(editingNoteId)).then(found => { concrntEditNotice.value = found != null; }).catch(() => {});
+}
+
 const concrntBadgeButton = useTemplateRef<HTMLElement>('concrntBadgeButton');
 const concrntBadgeLongPress = usePostLongPress(anchor => { concrntCrosspost.openPicker(anchor); }, { markTip: false });
 
@@ -2351,6 +2360,18 @@ defineExpose({
 	&.danger {
 		color: #ff2a2a;
 	}
+}
+
+// 旗鯖fork: コンカレの写しの削除。編集の画面の一言
+.concrntEditNotice {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	margin: 0;
+	padding: 6px 16px 0;
+	font-size: .85em;
+	opacity: .8;
+	text-wrap: pretty;
 }
 
 // 旗鯖fork: コンカレへの同時投稿の印。入っている間だけ出る。送らない・投稿先が無いときは灰色
