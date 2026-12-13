@@ -132,12 +132,13 @@ export function concrntFirstUrlInMfm(nodes: mfm.MfmNode[], exclude: Iterable<str
 	return firstPreviewUrl(extractUrlFromMfm(nodes), exclude);
 }
 
-/** CFM の本文の最初の URL。画像（`![…](…)`）は数えない。 */
+/** CFM の本文の最初の URL。画像（`![…](…)`）と、ネタバレ・畳み（押すまで隠れている所）の中は数えない。 */
 export function concrntFirstUrlInCfm(nodes: ConcrntCfmNode[], exclude: Iterable<string> = []): string | undefined {
 	const urls: string[] = [];
 	const walk = (list: ConcrntCfmNode[]): void => {
 		for (const node of list) {
 			if (node.type === 'URL') urls.push(node.body);
+			else if (node.type === 'Spoiler' || node.type === 'Details') continue;
 			else if ('body' in node && Array.isArray(node.body)) walk(node.body);
 		}
 	};

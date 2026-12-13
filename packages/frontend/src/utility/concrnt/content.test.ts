@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { describe, expect, it } from 'vitest';
-import { concrntBodyLayout, concrntContentParts, concrntDisplayName, concrntQuoteOf, concrntShortcode, safeConcrntMediaUrl } from './content.js';
+import { concrntBodyLayout, concrntContentParts, concrntDisplayName, concrntFirstUrlInCfm, concrntQuoteOf, concrntShortcode, safeConcrntMediaUrl } from './content.js';
+import { parseConcrntCfm } from './cfm.js';
 
 describe('Concrnt timeline presentation helpers', () => {
 	it('never falls back to an identifier for a missing name', () => {
@@ -46,5 +47,15 @@ describe('Concrnt content rendering boundary', () => {
 		expect(concrntContentParts(':hello: :missing: :bad:', { hello: { imageURL: 'https://cdn.example/hello.png' }, bad: { imageURL: 'javascript:alert(1)' } })).toEqual([
 			{ type: 'emoji', text: ':hello:', url: 'https://cdn.example/hello.png' }, { type: 'text', text: ' :missing: :bad:' },
 		]);
+	});
+});
+
+describe('concrntFirstUrlInCfm', () => {
+	it('ネタバレ・畳みの中の URL は数えない', () => {
+		// 「||https://…||」は URL が後ろの「||」まで取るのでネタバレにならない（字とリンクとして見えている）。
+		expect(concrntFirstUrlInCfm(parseConcrntCfm('|| https://spoiler.example/ ||'))).toBeUndefined();
+		expect(concrntFirstUrlInCfm(parseConcrntCfm('||[見て](https://spoiler.example/)||'))).toBeUndefined();
+		expect(concrntFirstUrlInCfm(parseConcrntCfm('<details>\n<summary>中</summary>\nhttps://details.example/\n</details>'))).toBeUndefined();
+		expect(concrntFirstUrlInCfm(parseConcrntCfm('|| https://spoiler.example/ || 外 https://outside.example/'))).toBe('https://outside.example/');
 	});
 });

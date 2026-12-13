@@ -204,7 +204,8 @@ watch(() => props.message.uri, () => { externalPost.value = null; });
 const cw = computed(() => props.message.flag && props.message.flag !== 'sensitive' ? props.message.flag : undefined);
 const allSensitive = computed(() => props.message.flag === 'sensitive');
 const showContent = ref(prefer.s.alwaysShowCw);
-watch(() => [props.message.uri, props.message.flag], () => { showContent.value = prefer.s.alwaysShowCw; });
+// 同じ投稿の差し替え（リアクションのあとの update・TL の入れ替え）では開いた CW を閉じない。投稿か flag が変わったときだけ戻す。
+watch([() => props.message.uri, () => props.message.flag], () => { showContent.value = prefer.s.alwaysShowCw; });
 
 const emojiUrls = computed(() => concrntEmojiUrls(props.message.emojis));
 const mfmNodes = computed(() => props.message.kind === 'mfm' ? concrntMfmNodes(quoteSplit.value.body) : []);

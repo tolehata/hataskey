@@ -36,7 +36,7 @@ AP・Bluesky から来た投稿の中身。コンカレのサーバーで元の�
 			<MkMediaList v-if="files.length" :class="$style.media" :mediaList="files"/>
 			<MkUrlPreview v-if="showUrlPreview && previewUrl" :class="$style.urlPreview" :url="previewUrl" :compact="true" :detail="false"/>
 		</template>
-		<a :class="$style.original" :href="post.url" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">
+		<a v-if="postUrl" :class="$style.original" :href="postUrl" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">
 			<i :class="originIcon" aria-hidden="true"></i><span>{{ noteCopy.openOriginal }}</span>
 		</a>
 	</template>
@@ -71,9 +71,12 @@ const post = ref<ConcrntExternalPost | null>(null);
 const loading = ref(true);
 const showContent = ref(prefer.s.alwaysShowCw);
 let alive = true;
+let previousKey = '';
 
 const originIcon = computed(() => concrntOriginIcon(props.message.external?.origin));
 const originalUrl = computed(() => concrntExternalUrl(props.message.external));
+// 取った中身の URL も、ここでもう一度確かめる。安全でなければ参照から作った元の URL、それも無ければリンクを出さない。
+const postUrl = computed(() => post.value ? (safeConcrntMediaUrl(post.value.url) ?? originalUrl.value) : undefined);
 const mfmNodes = computed(() => post.value?.mfm ? concrntMfmNodes(post.value.mfm) : []);
 // よその字の中の「![…](…)」は絵にせず、リンクとして残す（画像は添付の並びだけ）。
 const parts = computed(() => post.value && !post.value.mfm ? concrntContentParts(post.value.text).map(part => part.type === 'image' ? { ...part, type: 'link' as const } : part) : []);
@@ -88,26 +91,42 @@ const previewUrl = computed(() => {
 });
 const showUrlPreview = computed(() => !props.embedded && !!previewUrl.value && isEnabledUrlPreview.value);
 
-async function load(): Promise<void> {
+/** 外の投稿を見分ける変わらない鍵。投稿が差し替わっても（参照が新しくなっても）同じ投稿なら同じ。 */
+const externalKey = computed(() => {
+	const external = props.message.external;
+	if (!external) return '';
+	return external.origin === 'ap' ? `ap\n${external.noteUrl}` : `bluesky\n${external.atUri}`;
+});
+
+/**
+ * 中身を取る。別の投稿になったときは消して読み込み中にし、CW を閉じ直す。
+ * 同じ投稿の差し替え（keep）では、いまの中身・開いた CW を残したまま取り直し、取れなければ前のまま。
+ */
+async function load(keep: boolean): Promise<void> {
 	const target = props.message.external;
-	loading.value = true;
-	post.value = null;
+	const key = externalKey.value;
+	if (!keep) {
+		loading.value = true;
+		post.value = null;
+		showContent.value = prefer.s.alwaysShowCw;
+	}
 	let found: ConcrntExternalPost | null = null;
 	if (target) {
 		try {
 			found = await runConcrntAction(client => resolveConcrntExternal(client, target));
 		} catch { /* つながらないときも「読めませんでした」と元へのリンクを出す */ }
 	}
-	if (!alive || props.message.external !== target) return;
-	// 取った中身の URL も、ここでもう一度確かめる。
-	if (found && !safeConcrntMediaUrl(found.url)) found = { ...found, url: originalUrl.value ?? '' };
+	if (!alive || externalKey.value !== key) return;
+	if (keep && !found && post.value) return;
 	post.value = found;
 	loading.value = false;
-	showContent.value = prefer.s.alwaysShowCw;
 	emit('resolved', found);
 }
 
-watch(() => props.message.external, () => { void load(); }, { immediate: true });
+watch(() => props.message, (_next, previous) => {
+	void load(previous !== undefined && externalKey.value !== '' && previousKey === externalKey.value);
+	previousKey = externalKey.value;
+}, { immediate: true });
 onBeforeUnmount(() => { alive = false; });
 </script>
 

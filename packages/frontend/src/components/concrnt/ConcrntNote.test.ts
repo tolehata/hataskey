@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick, reactive } from 'vue';
 import ConcrntNote from './ConcrntNote.vue';
 import type * as mfm from 'mfm-js';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
@@ -71,6 +71,31 @@ async function mount(message: Partial<ConcrntMessage>, props: Record<string, unk
 	return target;
 }
 
+/** 親が投稿を差し替える（リアクションのあとの update・TL の入れ替え）形で描く。 */
+async function mountReplaceable(message: Partial<ConcrntMessage>): Promise<{ el: HTMLElement; replace: (patch: Partial<ConcrntMessage>) => Promise<void> }> {
+	const state = reactive({ message: { ...base, ...message } as ConcrntMessage });
+	const target = window.document.createElement('div');
+	window.document.body.append(target);
+	const app = createApp({ render: () => h(ConcrntNote, { message: state.message, visualMode: 'hataskey-normal' }) });
+	app.component('Mfm', MfmStub);
+	app.component('MkTime', { render: () => h('time') });
+	app.mount(target);
+	cleanups.push(() => { app.unmount(); target.remove(); });
+	await flush();
+	return {
+		el: target,
+		replace: async patch => {
+			// 同じ投稿の新しい形（参照はすべて新しくする）。
+			state.message = JSON.parse(JSON.stringify({ ...state.message, ...patch }));
+			await flush();
+		},
+	};
+}
+
+function clickShowMore(el: HTMLElement): void {
+	[...el.querySelectorAll('button')].find(b => b.textContent?.includes('もっと見る'))!.click();
+}
+
 function findFn(nodes: mfm.MfmNode[], name: string): boolean {
 	return nodes.some(node => (node.type === 'fn' && node.props.name === name) || (node.children ? findFn(node.children, name) : false));
 }
@@ -124,6 +149,15 @@ describe('ConcrntNote: MFM の投稿', () => {
 		expect(el.textContent).toContain('犯人は執事');
 	});
 
+	test('開いた CW は、同じ投稿が差し替わっても開いたまま', async () => {
+		const { el, replace } = await mountReplaceable({ kind: 'mfm', body: '犯人は執事', flag: 'ネタバレ' });
+		clickShowMore(el);
+		await flush();
+		expect(el.textContent).toContain('犯人は執事');
+		await replace({ reactions: [{ imageUrl: 'https://cdn.example/like.png', shortcode: 'like', count: 1, ownAssociationUris: [] }] });
+		expect(el.textContent).toContain('犯人は執事');
+	});
+
 	test('flag が sensitive なら本文は出し、画像をすべてセンシティブにする', async () => {
 		const el = await mount({
 			kind: 'mfm', body: '見てね', flag: 'sensitive',
@@ -156,6 +190,14 @@ describe('ConcrntNote: 画像の型と URL のカード', () => {
 	test('MFM の本文でも最初の URL に出す', async () => {
 		await mount({ kind: 'mfm', body: '$[x2 見て] https://a.example/mfm https://b.example/' });
 		expect(calls.previews).toEqual(['https://a.example/mfm']);
+	});
+
+	test('CFM のネタバレ・畳みの中の URL にはカードを出さない', async () => {
+		const spoiler = await mount({ kind: 'media', body: '|| https://spoiler.example/ ||' });
+		expect(spoiler.querySelector('[data-url-preview]')).toBeNull();
+		const details = await mount({ kind: 'media', body: '<details>\n<summary>中</summary>\nhttps://details.example/\n</details>\nhttps://outside.example/' });
+		expect(details.querySelectorAll('[data-url-preview]').length).toBe(1);
+		expect(calls.previews.at(-1)).toBe('https://outside.example/');
 	});
 
 	test('本文から分けた画像の URL には URL のカードを出さない', async () => {
@@ -211,6 +253,28 @@ describe('ConcrntNote: AP・Bluesky の投稿', () => {
 		[...el.querySelectorAll('button')].find(b => b.textContent?.includes('もっと見る'))!.click();
 		await flush();
 		expect(el.textContent).toContain('外の本文');
+	});
+
+	test('開いた summary は、同じ投稿が差し替わっても開いたままで、読み込み中に戻らない', async () => {
+		calls.resolve.mockResolvedValue({ ...post, summary: '食べ物の写真' });
+		const { el, replace } = await mountReplaceable(ap);
+		clickShowMore(el);
+		await flush();
+		expect(el.textContent).toContain('外の本文');
+		const replacing = replace({ reactions: [{ imageUrl: 'https://cdn.example/like.png', shortcode: 'like', count: 1, ownAssociationUris: [] }] });
+		await nextTick();
+		expect(el.textContent).not.toContain('元の投稿を読み込んでいます');
+		expect(el.textContent).toContain('外の本文');
+		await replacing;
+		expect(el.textContent).toContain('外の本文');
+	});
+
+	test('取れた URL が安全でなく、元の URL も作れないときは、元へのリンクを出さない', async () => {
+		calls.resolve.mockResolvedValue({ ...post, origin: 'bluesky', url: 'javascript:alert(1)' });
+		const el = await mount({ kind: 'atproto', body: '', external: { origin: 'bluesky', did: 'did:plc:abc', atUri: 'at://did:plc:abc/app.bsky.graph.list/xyz' } });
+		expect(el.textContent).toContain('外の本文');
+		expect(el.querySelector('a[href=""]')).toBeNull();
+		expect([...el.querySelectorAll('a')].some(a => a.textContent?.includes('元の投稿を開く'))).toBe(false);
 	});
 
 	test('センシティブな投稿の画像はすべてセンシティブにする', async () => {
