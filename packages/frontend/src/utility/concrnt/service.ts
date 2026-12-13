@@ -27,6 +27,11 @@ export const CONCRNT_SCHEMAS = {
 	media: 'https://schema.concrnt.world/m/media.json',
 	reply: 'https://schema.concrnt.world/m/reply.json',
 	reroute: 'https://schema.concrnt.world/m/reroute.json',
+	mfm: 'https://schema.concrnt.world/m/mfm.json',
+	apNote: 'https://schema.concrnt.world/ap/note.json',
+	atprotoRecord: 'https://schema.concrnt.world/atproto/record.json',
+	pinnedLists: 'https://schema.concrnt.world/utils/pinnedLists.json',
+	emojiPackage: 'https://schema.concrnt.world/s/emoji-package.json',
 	reaction: 'https://schema.concrnt.world/a/reaction.json',
 	like: 'https://schema.concrnt.world/a/like.json',
 	replyAssociation: 'https://schema.concrnt.world/a/reply.json',
@@ -226,8 +231,22 @@ export function normalizeConcrntMessage(uri: string, document: WireDocument): Co
 	const kinds: Record<string, ConcrntMessage['kind']> = {
 		[CONCRNT_SCHEMAS.plain]: 'plain', [CONCRNT_SCHEMAS.markdown]: 'markdown',
 		[CONCRNT_SCHEMAS.media]: 'media', [CONCRNT_SCHEMAS.reply]: 'reply', [CONCRNT_SCHEMAS.reroute]: 'reroute',
+		[CONCRNT_SCHEMAS.mfm]: 'mfm', [CONCRNT_SCHEMAS.apNote]: 'ap', [CONCRNT_SCHEMAS.atprotoRecord]: 'atproto',
 	};
-	const kind = kinds[document.schema] ?? 'unsupported';
+	let kind = kinds[document.schema] ?? 'unsupported';
+	// 外の投稿は、指す先がそろっているときだけ読む。足りなければ未対応のまま。
+	let external: ConcrntMessage['external'];
+	if (kind === 'ap') {
+		const noteUrl = publicHttps(value.noteURL);
+		if (noteUrl) external = { origin: 'ap', noteUrl, actorUrl: publicHttps(value.actorURL) };
+		else kind = 'unsupported';
+	} else if (kind === 'atproto') {
+		const did = stringOf(value.did);
+		const atUri = stringOf(value.atUri);
+		if (did && atUri?.startsWith('at://')) external = { origin: 'bluesky', did, atUri, cid: stringOf(value.cid) };
+		else kind = 'unsupported';
+	}
+	const flag = kind === 'mfm' && typeof value.flag === 'string' && value.flag.trim() !== '' ? value.flag : undefined;
 	const media = Array.isArray(value.medias) ? value.medias.flatMap(item => {
 		const file = valueOf(item);
 		const url = publicHttps(file.mediaURL);
@@ -244,7 +263,7 @@ export function normalizeConcrntMessage(uri: string, document: WireDocument): Co
 		uri, key: document.key, schema: document.schema, kind, author: document.author,
 		// The CCID is an identifier, not a name. The UI supplies a fallback label.
 		authorName: '', authorProfile: profileOf(document.author, document), createdAt: iso(document.createdAt),
-		body: kind === 'unsupported' || kind === 'reroute' ? '' : stringOf(value.body) ?? '', emojis, media,
+		body: kind === 'unsupported' || kind === 'reroute' || kind === 'ap' || kind === 'atproto' ? '' : stringOf(value.body) ?? '', emojis, media, flag, external,
 		targetUri: stringOf(value.targetURI), distributes: stringsOf(document.distributes), visibility: visibilityOf(document),
 		reactions: [], associationCounts: {}, webUrl: concrntWebUrl(document.key ?? uri),
 	};

@@ -179,6 +179,33 @@ describe('コンカレントの読み取り', () => {
 		expect(media.visibility).toBe('unknown');
 	});
 
+	test('MFMの投稿は本文・flag・絵文字を読む。flagが空・字でないときは無い扱い', () => {
+		const mfm = normalizeConcrntMessage(original, record(original, schemas.mfm, { body: '$[tada やあ]', flag: 'ネタバレ', emojis: { hata: { imageURL: 'https://e.example/h.png' } } }, other));
+		expect(mfm).toMatchObject({ kind: 'mfm', body: '$[tada やあ]', flag: 'ネタバレ' });
+		expect(mfm.emojis.hata.imageURL).toBe('https://e.example/h.png');
+		for (const flag of ['', '  ', 1, null, {}]) {
+			expect(normalizeConcrntMessage(original, record(original, schemas.mfm, { body: 'a', flag }, other)).flag).toBeUndefined();
+		}
+	});
+
+	test('APの投稿は外のnote URLを持ち、httpsでなければ未対応', () => {
+		const ap = normalizeConcrntMessage(original, record(original, schemas.apNote, { noteURL: 'https://m.example/notes/1', actorURL: 'https://m.example/users/a' }, other));
+		expect(ap).toMatchObject({ kind: 'ap', body: '', external: { origin: 'ap', noteUrl: 'https://m.example/notes/1', actorUrl: 'https://m.example/users/a' } });
+		const noActor = normalizeConcrntMessage(original, record(original, schemas.apNote, { noteURL: 'https://m.example/notes/1', actorURL: 'http://m.example/users/a' }, other));
+		expect(noActor.external).toEqual({ origin: 'ap', noteUrl: 'https://m.example/notes/1', actorUrl: undefined });
+		for (const noteURL of ['http://m.example/notes/1', 'javascript:alert(1)', undefined]) {
+			const bad = normalizeConcrntMessage(original, record(original, schemas.apNote, { noteURL }, other));
+			expect(bad.kind).toBe('unsupported');
+			expect(bad.external).toBeUndefined();
+		}
+	});
+
+	test('Blueskyの投稿はdidとat URIを持ち、欠けていれば未対応', () => {
+		const bsky = normalizeConcrntMessage(original, record(original, schemas.atprotoRecord, { did: 'did:plc:x', atUri: 'at://did:plc:x/app.bsky.feed.post/1', cid: 'c' }, other));
+		expect(bsky).toMatchObject({ kind: 'atproto', external: { origin: 'bluesky', did: 'did:plc:x', atUri: 'at://did:plc:x/app.bsky.feed.post/1', cid: 'c' } });
+		expect(normalizeConcrntMessage(original, record(original, schemas.atprotoRecord, { did: 'did:plc:x' }, other)).kind).toBe('unsupported');
+	});
+
 	test('通知は選択サブprofileをqueryし、配送referenceを解決する', async () => {
 		const { api, docs, service } = setup();
 		const uri = `ccfs://${self}/concrnt/notification`;

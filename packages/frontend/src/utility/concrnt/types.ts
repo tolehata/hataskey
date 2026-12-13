@@ -68,13 +68,17 @@ export interface ConcrntMessage {
 	uri: string;
 	key?: string;
 	schema: string;
-	kind: 'plain' | 'markdown' | 'media' | 'reply' | 'reroute' | 'unsupported';
+	kind: 'plain' | 'markdown' | 'media' | 'reply' | 'reroute' | 'mfm' | 'ap' | 'atproto' | 'unsupported';
 	author: string;
 	authorName: string;
 	authorAvatarUrl?: string;
 	authorProfile: string;
 	createdAt: string;
 	body: string;
+	/** m/mfm.json の flag（CW の字）。空・字でないときは無い。 */
+	flag?: string;
+	/** AP・Bluesky から来た投稿の指す先。本文はここから取る。 */
+	external?: { origin: 'ap'; noteUrl: string; actorUrl?: string } | { origin: 'bluesky'; did: string; atUri: string; cid?: string };
 	emojis: Record<string, { imageURL?: string; animURL?: string }>;
 	media: ConcrntMedia[];
 	targetUri?: string;
