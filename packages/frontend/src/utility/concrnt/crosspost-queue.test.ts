@@ -794,6 +794,34 @@ describe('写しの削除の待ち', () => {
 		expect(calls('hata/concrnt/copies/pending').length).toBeLessThanOrEqual(2);
 	});
 
+	test('「ノートが消えた」行がいくらたまっても、削除待ちを拾って消す', async () => {
+		const queue = await import('./crosspost-queue.js');
+		pending = [
+			...Array.from({ length: 150 }, (_, i) => row({ id: `a${String(i).padStart(3, '0')}`, noteId: `n${i}`, state: 'sent', noteDeleted: true })),
+			row({ id: 'b001', noteId: 'nb' }),
+		];
+		await queue.kickConcrntQueue();
+		expect(fixtures.client.deleteMessage).toHaveBeenCalledOnce();
+		expect(calls('hata/concrnt/copies/delete')).toEqual([{ copyId: 'b001' }]);
+		// 札の「ノートが消えた」は読んだ分（100 件）だけ。
+		expect(queue.concrntQueueSummary.value).toMatchObject({ deleting: 0, noteDeleted: 100 });
+	});
+
+	test('削除待ちが 100 件を超えても、ページを送って全部消す', async () => {
+		const queue = await import('./crosspost-queue.js');
+		pending = Array.from({ length: 230 }, (_, i) => row({ id: `d${String(i).padStart(3, '0')}`, noteId: `n${i}`, messageUri: `cckv://${ccid}/concrnt.world/profiles/main/posts/p${i}` }));
+		await queue.kickConcrntQueue();
+		expect(fixtures.client.deleteMessage).toHaveBeenCalledTimes(230);
+		expect(calls('hata/concrnt/copies/delete')).toHaveLength(230);
+		const pages = calls('hata/concrnt/copies/pending').filter(data => (data as { include: string[] }).include.join() === 'delete-requested');
+		expect(pages).toEqual([
+			{ include: ['delete-requested'], limit: 100 },
+			{ include: ['delete-requested'], limit: 100, sinceId: 'd099' },
+			{ include: ['delete-requested'], limit: 100, sinceId: 'd199' },
+		]);
+		expect(queue.concrntQueueSummary.value.deleting).toBe(0);
+	});
+
 	test('本物の削除の道でも、同時投稿の投稿の鍵だけを署名して消す', async () => {
 		const queue = await import('./crosspost-queue.js');
 		pending = [row()];

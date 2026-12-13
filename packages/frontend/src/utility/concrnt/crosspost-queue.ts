@@ -513,13 +513,29 @@ async function deleteCopy(copy: ConcrntQueueCopy): Promise<boolean> {
 	return true;
 }
 
+/** 削除待ちを読むときの 1 回の件数と、1 回の見直しで読む回数の上限（それより多い分は、消し終えたあとの回で読む）。 */
+const PENDING_PAGE = 100;
+const PENDING_PAGES = 10;
+
+/**
+ * Hataskey のサーバーの写しの対応を読む。削除待ちは、ほかの種類の行がいくらたまっても埋もれないよう、それだけを
+ * sinceId でページを送って読む。「ノートが消えた」行は札に数えるためだけなので、最初の 100 件だけ。
+ */
 async function loadCopies(): Promise<ConcrntQueueCopy[]> {
 	const owner = concrntState.currentOwner;
 	try {
-		const copies = await misskeyApi('hata/concrnt/copies/pending', { include: ['delete-requested', 'note-deleted'], limit: 100 });
+		const deleting: ConcrntQueueCopy[] = [];
+		let sinceId: string | undefined;
+		for (let page = 0; page < PENDING_PAGES; page++) {
+			const rows = await misskeyApi('hata/concrnt/copies/pending', { include: ['delete-requested'], limit: PENDING_PAGE, ...(sinceId ? { sinceId } : {}) });
+			deleting.push(...rows);
+			if (rows.length < PENDING_PAGE) break;
+			sinceId = rows[rows.length - 1].id;
+		}
+		const noteDeleted = await misskeyApi('hata/concrnt/copies/pending', { include: ['note-deleted'], limit: PENDING_PAGE });
 		if (owner === concrntState.currentOwner) {
 			concrntQueueState.owner = owner;
-			concrntQueueState.copies = copies;
+			concrntQueueState.copies = [...deleting, ...noteDeleted];
 		}
 	} catch { /* 前に読んだものを使う。 */ }
 	return concrntQueueState.owner === concrntState.currentOwner ? concrntQueueState.copies : [];
