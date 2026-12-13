@@ -290,6 +290,10 @@ describe('CTL realtime', () => {
 		expect(stream.resume).toHaveBeenCalled();
 		stream.options.onState('live');
 		expect(concrntState.realtime).toBe('live');
+		// The stream stops itself when consent is withdrawn.
+		stream.options.onState('polling');
+		stream.options.onState('idle');
+		expect(concrntState.realtime).toBe('idle');
 	});
 
 	test('a hidden browser tab pauses listening until it is visible again', async () => {
@@ -327,5 +331,28 @@ describe('CTL realtime', () => {
 		await flush();
 		expect(calls.streams[0].dispose).toHaveBeenCalled();
 		expect(concrntState.realtime).toBe('idle');
+	});
+	test('switching lists stops hearing the old list at once and drops its posts still being read', async () => {
+		const { target } = await mountTimeline();
+		const stream = calls.streams[0];
+		let oldPost!: (message: ConcrntMessage) => void;
+		calls.client.getMessage.mockImplementationOnce(() => new Promise(resolve => { oldPost = resolve; }));
+		stream.options.onNew([fresh('old-list').uri]);
+		await flush();
+		let newPage!: (page: unknown) => void;
+		calls.client.getTimeline.mockImplementationOnce(() => new Promise(resolve => { newPage = resolve; }));
+		target.querySelector<HTMLButtonElement>('.list-trigger')!.click();
+		await flush();
+		[...window.document.querySelectorAll<HTMLButtonElement>('.concrnt-list-popup button')].find(button => button.textContent?.includes('いつものリスト'))!.click();
+		await flush();
+		expect(stream.setTimelines).toHaveBeenLastCalledWith([]);
+		oldPost(fresh('old-list'));
+		await flush();
+		newPage({ items: [message], next: null, unavailable: 0, timelines: ['tl-new'] });
+		await flush();
+		expect(stream.setTimelines).toHaveBeenLastCalledWith(['tl-new']);
+		expect(target.textContent).toContain('テスト投稿');
+		expect(target.textContent).not.toContain('新着 old-list');
+		expect(target.textContent).not.toContain('件の新しい投稿');
 	});
 });

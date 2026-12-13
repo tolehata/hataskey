@@ -12,7 +12,7 @@ type Listener = (event: { type: string; uri: string; source: string; documents: 
 const fake = vi.hoisted(() => ({
 	consent: true,
 	sockets: [] as Array<{
-		api: unknown; host: string | undefined; open: boolean; disposed: boolean;
+		api: unknown; host: string | undefined; open: boolean; disposed: boolean; ws?: { close: () => void };
 		subscriptions: Map<string, Set<Listener>>; openListeners: Set<() => void>;
 		connect: ReturnType<typeof vi.fn>; listen: ReturnType<typeof vi.fn>; unlisten: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn>;
 		readonly isOpen: boolean; addOpenListener(listener: () => void): void; removeOpenListener(listener: () => void): void;
@@ -28,7 +28,10 @@ vi.mock('@concrnt/client', async importOriginal => {
 		disposed = false;
 		subscriptions = new Map<string, Set<Listener>>();
 		openListeners = new Set<() => void>();
-		connect = vi.fn(() => fake.connect());
+		ws?: { close: () => void };
+		pending?: Promise<void>;
+		// 実物と同じく、走っている connect があればそれを返す（1 本だけ）。
+		connect = vi.fn(() => this.pending ??= fake.connect().finally(() => { this.pending = undefined; }));
 		listen = vi.fn((prefixes: string[], callback: Listener) => {
 			for (const prefix of prefixes) {
 				if (!this.subscriptions.has(prefix)) this.subscriptions.set(prefix, new Set());
@@ -219,6 +222,22 @@ describe('CTL realtime stream', () => {
 		expect(fake.sockets[1].dispose).toHaveBeenCalled();
 	});
 
+	test('a connect still waiting when paused closes the WebSocket it creates afterwards', async () => {
+		let release!: () => void;
+		fake.connect = () => new Promise<void>(resolve => { release = resolve; });
+		const { stream } = setup();
+		stream.pause();
+		const socket = fake.sockets[0];
+		expect(socket.dispose).toHaveBeenCalled();
+		// The real Socket's doConnect creates the WebSocket after getServer resolves, even when disposed meanwhile.
+		const ws = { close: vi.fn() };
+		socket.ws = ws;
+		release();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(ws.close).toHaveBeenCalled();
+		stream.dispose();
+	});
+
 	test('a poll answered after pause is dropped', async () => {
 		fake.connect = () => Promise.reject(new Error('offline'));
 		const { service, stream, onNew } = setup();
@@ -263,12 +282,26 @@ describe('CTL realtime stream', () => {
 
 	test('withdrawing consent while running stops listening and polling', async () => {
 		fake.connect = () => Promise.reject(new Error('offline'));
-		const { service, stream } = setup();
+		const { service, stream, onState } = setup();
 		await vi.advanceTimersByTimeAsync(0);
+		expect(onState).toHaveBeenLastCalledWith('polling');
 		fake.consent = false;
 		await vi.advanceTimersByTimeAsync(120000);
 		expect(fake.sockets[0].dispose).toHaveBeenCalled();
 		expect(service.getRecentTimelineUris).not.toHaveBeenCalled();
+		// The shared state must not keep showing the dot after stopping.
+		expect(onState).toHaveBeenLastCalledWith('idle');
+		stream.dispose();
+	});
+
+	test('events arriving after consent is withdrawn are not forwarded, even before the next check', () => {
+		const { stream, onNew, onUpdated } = setup();
+		openSocket();
+		fake.consent = false;
+		emit({ type: 'created', uri: post('after') });
+		emit({ type: 'associated', uri: post('after') });
+		expect(onNew).not.toHaveBeenCalled();
+		expect(onUpdated).not.toHaveBeenCalled();
 		stream.dispose();
 	});
 

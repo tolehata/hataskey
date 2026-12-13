@@ -9,6 +9,7 @@ import ConcrntNote from './ConcrntNote.vue';
 import type * as mfm from 'mfm-js';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
+import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 
 const calls = vi.hoisted(() => ({
 	mediaLists: [] as { url: string; isSensitive: boolean }[][],
@@ -210,6 +211,17 @@ describe('ConcrntNote: 画像の型と URL のカード', () => {
 	test('安全でない URL には出さない', async () => {
 		const el = await mount({ kind: 'mfm', body: 'http://a.example/ https://localhost/' });
 		expect(el.querySelector('[data-url-preview]')).toBeNull();
+	});
+
+	test('リルートの中で開いた CW は、リルートが同じ URI で差し替わっても開いたまま', async () => {
+		const original = 'cckv://con1other/concrnt.world/profiles/main/posts/original';
+		storeConcrntMessage({ ...base, uri: original, key: 'original', author: 'con1other', kind: 'mfm', body: '犯人は執事', flag: 'ネタバレ' });
+		const { el, replace } = await mountReplaceable({ kind: 'reroute', targetUri: original });
+		clickShowMore(el);
+		await flush();
+		expect(el.textContent).toContain('犯人は執事');
+		await replace({ reactions: [{ imageUrl: 'https://cdn.example/like.png', shortcode: 'like', count: 1, ownAssociationUris: [] }] });
+		expect(el.textContent).toContain('犯人は執事');
 	});
 
 	test('引用・リルート先として埋め込むときは URL のカードを出さない', async () => {

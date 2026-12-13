@@ -150,6 +150,7 @@ async function selectList(uri: string): Promise<void> {
 	try {
 		if (!await selectConcrntList(uri) || !alive) return;
 		request++;
+		retarget();
 		messages.value = []; next.value = null; unavailable.value = 0;
 		await load(false);
 	} catch (failure) { if (alive) report(failure); }
@@ -219,9 +220,20 @@ function syncStream(): void {
 		onNew: uris => { void receive(uris); },
 		onDeleted: remove,
 		onUpdated: uri => { void refresh(uri); },
-		onState: value => { if (stream === created && listening.value) publishRealtime(value); },
+		onState: value => { if (stream === created) publishRealtime(value === 'idle' || !listening.value ? null : value); },
 	});
 	stream = created;
+}
+
+/** リストを替えたら、読み終わるまで前のリストを聞かず、前のリストの読みかけの新着も捨てる。新しいリストは load のあとで聞く。 */
+function retarget(): void {
+	realtimeGeneration++;
+	resolving.clear();
+	deletedWhileResolving.clear();
+	refreshing.clear();
+	queued.value = [];
+	stream?.setTimelines([]);
+	if (streamSource) streamSource = { ...streamSource, timelines: [] };
 }
 
 function stopListening(): void {

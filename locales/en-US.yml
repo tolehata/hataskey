@@ -16379,7 +16379,7 @@ _hata:
       link: "Link Concrnt"
       linkLead: "Use timelines and posting with a Concrnt v2 account."
       openSettings: "Open integration settings"
-      newPosts: "{n} new posts"
+      newPosts: "{n} new post(s)"
       history: "Send history"
       post: "Post to Concrnt"
       unavailable: "Couldn't load {unavailable} posts. Check permissions and your connection."

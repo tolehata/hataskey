@@ -254,7 +254,8 @@ async function loadReplyLabel(): Promise<void> {
 	} catch { /* Keep the generic label. */ }
 }
 
-watch(() => [props.message.uri, props.message.targetUri, quoteUri.value], () => { target.value = null; void loadTarget(); void loadReplyLabel(); }, { immediate: true });
+// 配列のソースにして、中身が同じなら走らせない（同じ投稿の差し替えのたびに入れ子のカードを読み直すと、その中で開いた CW と AP の本文が閉じる）。
+watch([() => props.message.uri, () => props.message.targetUri, quoteUri], () => { target.value = null; void loadTarget(); void loadReplyLabel(); }, { immediate: true });
 
 function openUser(ccid: string, profileId: string, initialName?: string, initialAvatarUrl?: string): void {
 	const { dispose } = os.popup(ConcrntUserPopup, { ccid, profileId, initialName, initialAvatarUrl }, { closed: () => dispose() });

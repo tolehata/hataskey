@@ -23,7 +23,8 @@ export interface ConcrntTimelineStreamOptions {
 	onDeleted: (uri: string) => void;
 	/** リアクション・返信などが付いた・外れた投稿の URI。 */
 	onUpdated?: (uri: string) => void;
-	onState: (state: ConcrntRealtimeState) => void;
+	/** 'idle' は、同意が外れて自分から止まったときだけ知らせる（pause・dispose では知らせない）。 */
+	onState: (state: ConcrntRealtimeState | 'idle') => void;
 	pollIntervalMs?: number;
 }
 
@@ -87,7 +88,8 @@ export function createConcrntTimelineStream(options: ConcrntTimelineStreamOption
 	}
 
 	function handle(event: RealtimeEvent): void {
-		if (!running) return;
+		// 同意が外れてから次の見回りまでの間に届いた知らせも、何も送らせない（受けた側は getMessage を送る）。
+		if (!running || !hasConcrntConsent()) return;
 		switch (event.type) {
 			case 'created': {
 				const uri = postUriOf(event);
@@ -142,7 +144,11 @@ export function createConcrntTimelineStream(options: ConcrntTimelineStreamOption
 
 	function watch(): void {
 		if (!running) return;
-		if (!hasConcrntConsent()) { stop(); return; }
+		if (!hasConcrntConsent()) {
+			stop();
+			options.onState('idle');
+			return;
+		}
 		if (socket?.isOpen) {
 			if (mode !== 'live') onOpen();
 		} else if (mode === 'live') {
@@ -180,11 +186,18 @@ export function createConcrntTimelineStream(options: ConcrntTimelineStreamOption
 		watchTimer = undefined;
 		stopPolling();
 		if (socket) {
-			socket.unlisten(timelines, handle);
-			socket.removeOpenListener(onOpen);
-			socket.dispose();
+			retire(socket);
 			socket = null;
 		}
+	}
+
+	function retire(old: Socket): void {
+		old.unlisten(timelines, handle);
+		old.removeOpenListener(onOpen);
+		old.dispose();
+		// dispose は呼んだ時点の WebSocket しか閉じない。getServer を待っている connect は、そのあとで WebSocket をつくる。
+		// connect() は走っている分をそのまま返す（走っていなければ disposed を見てすぐ終わる）ので、終わるのを待って閉じる。
+		void old.connect().catch(() => undefined).then(() => { old.ws?.close?.(); });
 	}
 
 	start();
