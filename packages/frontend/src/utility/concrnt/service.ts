@@ -1746,9 +1746,18 @@ export class ConcrntService {
 					throw error;
 				}
 				try {
-					const receipt = await this.api.commit(JSON.parse(step.document) as WireDocument, step.domain);
-					if (!receipt?.ccfs || !sameDocument(parseSigned(receipt), step.document)) throw new Error(serviceCopy.receiptMismatch);
-					step.receipt = { cckv: receipt.cckv, ccfs: receipt.ccfs };
+					const document = JSON.parse(step.document) as WireDocument;
+					const receipt = await this.api.commit(document, step.domain);
+					if (document.kind === 'delete') {
+						// 消す段は、commit が成功（2xx）なら済み。本物のサーバーは消した記録の署名つき文書で答えるので、文書の一致は求めない（裁定 36）。
+						// 受け取りは、送った文書の答えで ccfs があるときだけ控える（消した記録の ccfs を消す段の受け取りにしない）。
+						let echoed = false;
+						try { echoed = !!receipt?.ccfs && sameDocument(parseSigned(receipt), step.document); } catch { echoed = false; }
+						if (echoed) step.receipt = { cckv: receipt.cckv, ccfs: receipt.ccfs };
+					} else {
+						if (!receipt?.ccfs || !sameDocument(parseSigned(receipt), step.document)) throw new Error(serviceCopy.receiptMismatch);
+						step.receipt = { cckv: receipt.cckv, ccfs: receipt.ccfs };
+					}
 					step.state = 'confirmed';
 					await this.save(operation);
 				} catch (error) {
@@ -1843,7 +1852,11 @@ export class ConcrntService {
 			: operation.steps.some(step => step.state === 'confirmed') ? 'partial'
 			: operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting') ? 'unknown' : 'failed';
 		await this.save(operation, reopened.length ? { reopenSteps: reopened } : undefined);
-		return this.result(operation);
+		const result = this.result(operation);
+		// リストを消す記録が結果の確認で済んだら、送り直し（retryOperation）と同じくピンから外す。
+		// 答えを受け取れず「結果不明」になった消しは、ここで済みになる（W1）。
+		const deleting = operation.type === 'list' ? ConcrntService.deletedListUri(operation) : undefined;
+		return deleting && result.status === 'complete' ? this.afterListDeleted(operation.profile, deleting, result) : result;
 	}
 
 	/**

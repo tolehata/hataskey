@@ -278,6 +278,18 @@ function documentOf(sd: unknown): Document<unknown> {
 	}
 }
 
+/**
+ * delete の commit の答え（2xx のあと）。(a) 送った delete の文書、(b) 鍵（文書の key か cckv）が消した値の署名つき文書なら、その答えを返す。
+ * どちらでもない・読めない（本文の無い 204 を含む）ときは undefined（それでも成功。commit の型は Api に合わせて SignedDocument のまま）。
+ */
+function deleteReceipt(result: unknown, docString: string, target: string): SignedDocument | undefined {
+	if (!object(result) || typeof result.document !== 'string') return undefined;
+	if (result.document === docString) return result as unknown as SignedDocument;
+	let doc: Document<unknown>;
+	try { doc = documentOf(result); } catch { return undefined; }
+	return doc.key === target || result.cckv === target ? result as unknown as SignedDocument : undefined;
+}
+
 /** Core v2 omits URI metadata in some responses; present metadata must still match. */
 function matchesDocumentKey(sd: { cckv?: string }, expected: string): boolean {
 	return sd.cckv === undefined || sd.cckv === expected;
@@ -585,11 +597,19 @@ export class ConcrntApi extends Api {
 			method: 'POST', headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ document: docString, proof: { type: 'concrnt-ecrecover-subkey', signature, key: `cckv://${frozen.author}/keys/${ckid}` }, references }),
 		});
-		documentOf(result);
-		if (result.document !== docString) fail('network');
+		let receipt: SignedDocument;
+		if (frozen.kind === 'delete') {
+			// 消すのは 2xx なら成功（@concrnt/client の api.delete も答えを見ない）。本物のサーバーは、送った delete の文書ではなく
+			// 消した記録の署名つき文書で答える。そのどちらかなら答えを返し、ほかの答え・本文の無い答えでも成功にする（裁定 36）。
+			receipt = deleteReceipt(result, docString, frozen.value as string) as SignedDocument;
+		} else {
+			documentOf(result);
+			if (result.document !== docString) fail('network');
+			receipt = result;
+		}
 		await this.cache.clear();
 		active(this.lifetime.signal);
-		return result;
+		return receipt;
 	}
 
 	override async delete(uri: string, domain?: string): Promise<void> {

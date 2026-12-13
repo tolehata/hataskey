@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { CDID, ComputeCCID, ComputeCKID, GenerateIdentity, LoadKey, NotFoundError, Sign } from '@concrnt/client';
 import { ConcrntListGoneError, ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
@@ -2272,47 +2272,95 @@ describe('消えた投稿（404）は「取得できませんでした」に数�
 	});
 });
 
+// 本物の ConcrntApi を globalThis.fetch の作り物で動かす試しの共通。protocol.test.ts と同じ、公開の決まった試しの鍵。どのサーバーにもつながない。
+const realMaster = '0'.repeat(63) + '1';
+const realSubkey = '0'.repeat(63) + '2';
+const realCcid = ComputeCCID(LoadKey(realMaster)!.publickey);
+const realDomain = 'social.example';
+const realEndpoints = {
+	'net.concrnt.core.resolve': '/api/v2/resolve?uri={uri}', 'net.concrnt.core.query': '/api/v2/query{?prefix,since,until,limit,order}',
+	'net.concrnt.core.commit': '/api/v2/commit', 'net.concrnt.core.associations': '/api/v2/associations{?uri,until,limit}',
+	'net.concrnt.core.association-counts': '/api/v2/association-counts{?uri}', 'net.concrnt.world.register': '/api/v2/register',
+	'net.concrnt.world.timeline.recent': '/api/v2/timeline/recent{?uris,until,limit}', 'net.concrnt.storage.presign': '/storage/presign',
+};
+const realDescriptor = { version: '2.0', domain: realDomain, csid: 'ccs1w508d6qejxtdg4y5r3zarvary0c5xw7kp9c78e', layer: 'test', endpoints: realEndpoints };
+/** 主鍵で署名した自分の entity（ConcrntApi は送る前と送り先の解決にこれを読む）。 */
+const realEntity: SignedDocument = (() => {
+	const text = JSON.stringify({ ...record(`cckv://${realCcid}`, 'https://schema.concrnt.net/entity.json', { domain: realDomain, alias: '', alias_proof_type: '' }, realCcid), kind: 'entity' });
+	return { cckv: `cckv://${realCcid}`, ccfs: `ccfs://${realCcid}/concrnt/entity`, document: text, proof: { type: 'concrnt-ecrecover-direct', signature: Sign(realMaster, text) } };
+})();
+
+function realJson(value: unknown, status = 200): Response {
+	return new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+function realApi() {
+	return createConcrntApi(parseConcrntSubkey(`concrnt-subkey ${realSubkey} ${realCcid}@${realDomain}`));
+}
+
 /**
- * 本物の ConcrntApi（protocol.ts）の commit を通して送る試し。送る前の検査（kind・鍵の持ち主・* の消しの拒みなど）は本物のまま動かし、
- * 検査を通ったあとの通信（自分の entity・サーバーの情報・送り先の解決・送り）だけを作り物にする。
+ * 本物の ConcrntApi（protocol.ts）の commit を通して送る試し。送る前の検査（kind・鍵の持ち主・* の消しの拒みなど）も、
+ * requestJSON と答えの確かめも本物のまま動かし、globalThis.fetch（サーバー）だけを作り物にする。
  * 前の試しは api.commit を何でも受ける作り物にしていて、本物のサーバーで必ず断られる uri + "*" を見落とした（V7）。
+ * そのあとも答えを送った文書のまま返す作り物にしていて、消した記録で答える本物のサーバーで「結果不明」になるのを見落とした（W1）。
  */
 describe('本物の ConcrntApi.commit の検査を通したリストの削除', () => {
-	// protocol.test.ts と同じ、公開の決まった試しの鍵。どのサーバーにもつながない。
-	const master = '0'.repeat(63) + '1';
-	const subkey = '0'.repeat(63) + '2';
-	const ccid = ComputeCCID(LoadKey(master)!.publickey);
-	const domain = 'social.example';
+	const ccid = realCcid;
+	const domain = realDomain;
+	const json = realJson;
 	const lists = `${concrntProfileUri(ccid, 'main')}/lists`;
 	const list = `${lists}/1700000000001`;
-	const endpoints = {
-		'net.concrnt.core.resolve': '/api/v2/resolve?uri={uri}', 'net.concrnt.core.query': '/api/v2/query{?prefix,since,until,limit,order}',
-		'net.concrnt.core.commit': '/api/v2/commit', 'net.concrnt.core.associations': '/api/v2/associations{?uri,until,limit}',
-		'net.concrnt.core.association-counts': '/api/v2/association-counts{?uri}', 'net.concrnt.world.register': '/api/v2/register',
-		'net.concrnt.world.timeline.recent': '/api/v2/timeline/recent{?uris,until,limit}', 'net.concrnt.storage.presign': '/storage/presign',
-	};
 
+	afterEach(() => { vi.unstubAllGlobals(); });
+
+	/** サーバーが持つ記録の署名つき文書（サブキーの署名の形。中身の署名はここでは確かめない）。 */
+	const stored = (key: string): SignedDocument => ({
+		cckv: key, ccfs: `ccfs://${ccid}/concrnt/${encodeURIComponent(key)}`,
+		document: JSON.stringify(record(key, schemas.list, { name: key }, ccid)),
+		proof: { type: 'concrnt-ecrecover-subkey', signature: 'f'.repeat(130), key: `cckv://${ccid}/keys/cck1fixture` },
+	});
+
+	/**
+	 * 本物の ConcrntApi を、globalThis.fetch だけを作り物にして動かす（requestJSON・commit の検査・答えの確かめは本物のまま）。
+	 * 作り物のサーバーは、本物のサーバー（conc.tolehata.net）で確かめた答え方をまねる（W1）：
+	 * - delete の commit は 200 で、送った delete の文書ではなく、消した記録の署名つき文書を返す。
+	 * - record の commit は 200 で、送った文書をそのまま返す。
+	 * drop は「サーバーでは効いたが、答えが届かなかった」回（fetch が TypeError）。
+	 */
 	function setupReal(keys: string[]) {
-		const real = createConcrntApi(parseConcrntSubkey(`concrnt-subkey ${subkey} ${ccid}@${domain}`));
+		const real = realApi();
 		const store = strictOperationStore();
 		const docs = new Map<string, Document<unknown>>([[lists, record(lists, schemas.pinnedLists, [{ uri: list, defaultPostHome: true, defaultPostTimelines: [] }], ccid)]]);
 		const present = new Set(keys);
 		const sent: Document<unknown>[] = [];
-		vi.spyOn(real, 'resolveDomain').mockResolvedValue(domain);
-		vi.spyOn(real, 'readOwnEntity').mockResolvedValue(signed(record(`cckv://${ccid}`, 'https://schema.concrnt.net/entity.json', { domain }, ccid)));
-		vi.spyOn(real, 'getServer').mockResolvedValue({ version: '2.0', domain, csid: 'ccs1fixture', layer: 'test', endpoints } as unknown as Server);
-		vi.spyOn(real, 'fetchHost').mockImplementation(async (_host: string, _path: string, init?: RequestInit) => {
-			const body = JSON.parse(String(init?.body)) as { document: string };
-			const document = JSON.parse(body.document) as Document<unknown>;
-			sent.push(document);
-			if (document.kind === 'delete') present.delete(String(document.value));
-			if (document.kind === 'record' && document.key) docs.set(document.key, document);
-			return { cckv: document.key ?? '', ccfs: `ccfs://${ccid}/concrnt/receipt${sent.length}`, document: body.document, proof: { type: 'fixture', signature: 'fixture' } } as never;
+		const drop = new Set<string>();
+		const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+			const url = new URL(String(input));
+			if (url.hostname !== domain) throw new TypeError('Failed to fetch');
+			if (url.pathname === '/.well-known/concrnt') return json(realDescriptor);
+			if (url.pathname === '/api/v2/resolve' && url.searchParams.get('uri') === `cckv://${ccid}`) return json(realEntity);
+			if (url.pathname === '/api/v2/commit' && init?.method === 'POST') {
+				const body = JSON.parse(String(init.body)) as { document: string; proof: unknown };
+				const document = JSON.parse(body.document) as Document<unknown>;
+				sent.push(document);
+				if (document.kind === 'delete') {
+					const value = String(document.value);
+					if (!present.has(value)) return json({ error: 'not found' }, 404);
+					present.delete(value);
+					docs.delete(value);
+					if (drop.delete(value)) throw new TypeError('Failed to fetch');
+					return json(stored(value));
+				}
+				if (document.kind === 'record' && document.key) docs.set(document.key, document);
+				return json({ cckv: document.key ?? '', ccfs: `ccfs://${ccid}/concrnt/receipt${sent.length}`, document: body.document, proof: body.proof });
+			}
+			return json({ error: 'not found' }, 404);
 		});
+		vi.stubGlobal('fetch', fetcher);
 		const api = {
 			cache: {},
 			getDocument: vi.fn(async (uri: string) => {
-				const document = docs.get(uri);
+				const document = docs.get(uri) ?? (present.has(uri) ? record(uri, schemas.list, { name: uri }, ccid) : undefined);
 				if (!document) throw Object.assign(new Error('nf'), { code: 'network', status: 404 });
 				return structuredClone(document);
 			}),
@@ -2324,7 +2372,7 @@ describe('本物の ConcrntApi.commit の検査を通したリストの削除', 
 			commit: vi.fn((document: Document<unknown>, target?: string) => real.commit(document, target)),
 		};
 		const service = new ConcrntService(api as unknown as Api, ccid, domain, { onOperation: store.onOperation });
-		return { real, api, service, store, sent, present };
+		return { real, api, service, store, sent, present, drop, fetcher };
 	}
 
 	test('本物の検査は uri + "*" の消しを送る前に断る（いまの決まりの確かめ）', async () => {
@@ -2375,5 +2423,48 @@ describe('本物の ConcrntApi.commit の検査を通したリストの削除', 
 		const result = await service.deleteList('main', list);
 		expect(result.status).toBe('unknown');
 		expect(result.operation.steps[0].state).toBe('unknown');
+	});
+
+	const pinsSent = (sent: Document<unknown>[]) => sent.filter(document => document.kind === 'record' && document.key === lists);
+
+	test('サーバーが消した記録の署名つき文書で答えても、complete になりピンから外す（W1・裁定 36）', async () => {
+		const { service, sent, present, store } = setupReal([list, `${list}/c1`]);
+		const result = await service.deleteList('main', list);
+		expect(result.status).toBe('complete');
+		expect(result.error).toBeUndefined();
+		expect(result.pinError).toBeUndefined();
+		expect(result.operation.steps.map(step => step.state)).toEqual(['confirmed', 'confirmed']);
+		expect([...present]).toEqual([]);
+		expect(pinsSent(sent).map(document => document.value)).toEqual([[]]);
+		expect(store.saved.filter(operation => operation.status === 'complete').map(operation => operation.type)).toEqual(['list', 'pinned-lists']);
+	});
+
+	test('答えが届かず結果不明になった本体の消しは、結果の確認でリストが消えていれば complete になり、ピンから外す（W1）', async () => {
+		const { service, sent, drop } = setupReal([list]);
+		drop.add(list);
+		const result = await service.deleteList('main', list);
+		expect(result.status).toBe('unknown');
+		expect(pinsSent(sent)).toHaveLength(0);
+		const checked = await service.resolveOperation(structuredClone(result.operation));
+		expect(checked.status).toBe('complete');
+		expect(checked.operation.steps.map(step => step.state)).toEqual(['confirmed']);
+		expect((checked as { pinError?: string }).pinError).toBeUndefined();
+		expect(pinsSent(sent).map(document => document.value)).toEqual([[]]);
+	});
+
+	test('子の消しで結果不明になった記録は、結果の確認のあと「未送信の処理を続ける」で本体まで消し、ピンから外す（W1・service の retryOperation の道）', async () => {
+		const { service, sent, drop, present } = setupReal([list, `${list}/c1`]);
+		drop.add(`${list}/c1`);
+		const result = await service.deleteList('main', list);
+		expect(result.status).toBe('unknown');
+		const checked = await service.resolveOperation(structuredClone(result.operation));
+		expect(checked.status).toBe('partial');
+		expect(checked.operation.steps.map(step => step.state)).toEqual(['confirmed', 'prepared']);
+		expect(pinsSent(sent)).toHaveLength(0);
+		const retried = await service.retryOperation(structuredClone(checked.operation));
+		expect(retried.status).toBe('complete');
+		expect((retried as { pinError?: string }).pinError).toBeUndefined();
+		expect([...present]).toEqual([]);
+		expect(pinsSent(sent).map(document => document.value)).toEqual([[]]);
 	});
 });

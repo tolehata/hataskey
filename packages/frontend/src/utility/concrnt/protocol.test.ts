@@ -484,6 +484,62 @@ describe('書込み・ページングの結果', () => {
 	});
 });
 
+// 旗鯖fork: 本物のサーバーは、delete の commit に、送った文書ではなく消した記録の署名つき文書で答える（W1・裁定 36）。
+describe('消す commit の答え', () => {
+	const target = `${rootURI}/concrnt.world/profiles/main/lists/1797178881967`;
+	const deletedRecord = signed({ kind: 'record', key: target, author: ccid, schema: 'https://schema.concrnt.world/s/list.json', value: { name: '試し' }, createdAt: new Date(0) }, target);
+
+	function answering(answer: (submitted: { document: string }) => Response) {
+		const fetcher = fixture();
+		const route = fetcher.getMockImplementation()!;
+		fetcher.mockImplementation(async (input, init) => new URL(String(input)).pathname === '/api/v2/commit' ? answer(JSON.parse(String(init?.body))) : route(input, init));
+		return fetcher;
+	}
+
+	test('消した記録の署名つき文書（鍵が消した値）で答えても、成功にしてその答えを返す', async () => {
+		answering(() => json(deletedRecord));
+		const api = createConcrntApi(credential);
+		await expect(api.commit({ kind: 'delete', author: ccid, schema: 'https://schema.concrnt.net/delete.json', value: target, createdAt: new Date(0) })).resolves.toEqual(deletedRecord);
+		await expect(api.delete(target)).resolves.toBeUndefined();
+		// 鍵が無く cckv だけが消した値でも同じ。
+		const keyless = { ...deletedRecord, document: JSON.stringify({ ...JSON.parse(deletedRecord.document), key: undefined }) };
+		answering(() => json(keyless));
+		await expect(api.delete(target)).resolves.toBeUndefined();
+		api.dispose();
+	});
+
+	test('送った delete の文書で答えても成功にする', async () => {
+		answering(submitted => json({ ...submitted, cckv: '', ccfs: `ccfs://${ccid}/concrnt/delete` }));
+		const api = createConcrntApi(credential);
+		const receipt = await api.commit({ kind: 'delete', author: ccid, schema: 'https://schema.concrnt.net/delete.json', value: target, createdAt: new Date(0) });
+		expect(JSON.parse(receipt.document)).toMatchObject({ kind: 'delete', value: target });
+		api.dispose();
+	});
+
+	test('2xx なら、ほかの答え・本文の無い答えでも成功にする（@concrnt/client の api.delete も答えを見ない）', async () => {
+		for (const answer of [() => json({ status: 'ok' }), () => json(enact()), () => new Response(null, { status: 204 })]) {
+			answering(answer);
+			const api = createConcrntApi(credential);
+			await expect(api.delete(target)).resolves.toBeUndefined();
+			api.dispose();
+		}
+	});
+
+	test('消すのでも 2xx でなければ今どおり失敗にする', async () => {
+		answering(() => json({ error: 'boom' }, 500));
+		const api = createConcrntApi(credential);
+		await expect(api.delete(target)).rejects.toMatchObject({ code: 'network', status: 500 });
+		api.dispose();
+	});
+
+	test('記録の commit は、今どおり送った文書と同じ答えのときだけ成功にする', async () => {
+		answering(() => json(deletedRecord));
+		const api = createConcrntApi(credential);
+		await expect(api.commit({ kind: 'record', key: target, author: ccid, schema: 'https://schema.concrnt.world/s/list.json', value: { name: '別' }, createdAt: new Date(0) })).rejects.toMatchObject({ code: 'network' });
+		api.dispose();
+	});
+});
+
 describe('コミュニティのURI', () => {
 	test('サーバーのドメインが持ち主のコミュニティTLを読み、正規形でない持ち主は拒否する', async () => {
 		const fetcher = fixture();
