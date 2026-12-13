@@ -40,6 +40,8 @@ export const concrntDraft = reactive({
 	profile: null as string | null,
 	postHome: null as boolean | null,
 	destinations: null as string[] | null,
+	/** 旗鯖fork: 送り先を変えたときに窓を開いていた所（concrntPostSourceKey）。変えていなければ null。 */
+	destinationSource: null as string | null,
 });
 
 /** Incremented after a confirmed post so open timelines can refresh. */
@@ -84,8 +86,9 @@ const concrntPostList = computed(() => {
 	return uri ? concrntListState.items.find(list => list.uri === uri) : undefined;
 });
 /**
- * 旗鯖fork: 列が自分のリストを持つとき（デッキの CTL の列）、列の中の投稿カードの返信・引用が渡す送り先のリスト（空文字はホーム）。
- * 提供するのは列の ConcrntTimeline だけ。詳細のページ・プロフィール・小窓は提供しないので共有の選びのまま。
+ * 旗鯖fork: 中の投稿カードの返信・引用が渡す送り先のリスト（空文字はホーム）。
+ * デッキの CTL の列（ConcrntTimeline）は列のリストを、探すの投稿の結果・投稿の詳細のページ・プロフィールのページは ''（ホームだけ）を渡す
+ * （そこでは共有の選びが見えていないので、見ていない所へ配らない。裁定 29）。提供の無い所（小窓など）は共有の選びのまま。
  */
 export const concrntPostListKey: InjectionKey<Ref<string | undefined>> = Symbol('concrntPostList');
 /** 旗鯖fork: コミュニティの TL（ConcrntTimeline）が中のカードに渡す、返信・引用の送り先のコミュニティ。undefined ならコミュニティの TL ではない。 */
@@ -113,7 +116,6 @@ export const concrntDestinationLabel = computed(() => {
 export const concrntDestinationProblem = computed(() => {
 	if (concrntListState.pending) return composerCopy.saving;
 	if (!concrntListState.selectionReady || !concrntListState.ready) return composerCopy.notReady;
-	if (concrntPostSource.value === null && concrntPostCommunity.value === null && concrntListState.uri && !concrntSelectedList.value && !concrntDestinationsCustomized.value) return composerCopy.listNotFound;
 	if (!concrntPostHome.value && !concrntDestinations.value.length) return composerCopy.noDestination;
 	return '';
 });
@@ -250,6 +252,21 @@ export async function openConcrntUser(ccid: string, profile = 'main', router?: {
 
 let dialogOpen = false;
 
+/**
+ * 旗鯖fork: いま投稿窓を開いている所（無ければナビバー）の印。コミュニティ・渡されたリスト・共有の選び（その値）で分ける。
+ * 送り先を変えた下書きは、この印が違う所から開くと送り先だけ既定に戻す（見ていない所へ配らない。裁定 30）。
+ */
+function concrntPostSourceKey(): string {
+	if (concrntPostCommunity.value) return `community:${concrntPostCommunity.value}`;
+	if (concrntPostSource.value !== null) return `list:${concrntPostSource.value}`;
+	return `shared:${concrntListState.uri}`;
+}
+
+// 送り先を変えたら、そのときの所を下書きに覚える（既定に戻したら忘れる）。
+watch(() => [concrntDraft.profile, concrntDraft.postHome, concrntDraft.destinations], () => {
+	concrntDraft.destinationSource = concrntDestinationsCustomized.value ? concrntPostSourceKey() : null;
+}, { flush: 'sync' });
+
 /** Open the CTL post form. A reply/quote target replaces the previous one unless a send is unresolved. */
 export async function openConcrntPostForm(options: { target?: ConcrntMessage; mode?: 'reply' | 'quote'; list?: string; community?: string } = {}): Promise<void> {
 	if (options.target && !concrntDraft.blocked) {
@@ -261,6 +278,8 @@ export async function openConcrntPostForm(options: { target?: ConcrntMessage; mo
 	// 開いている窓の送り先は途中で替えない。開くたびに、渡されたリスト（無ければ共有の選び）で決め直す。
 	concrntPostSource.value = options.list ?? null;
 	concrntPostCommunity.value = options.community ?? null;
+	// 送り先を変えた下書きを別の所から開いたら、送り先だけ既定に戻す（本文と画像は残す）。
+	if (concrntDestinationsCustomized.value && concrntDraft.destinationSource !== concrntPostSourceKey()) resetConcrntDestinations();
 	const release = () => { dialogOpen = false; concrntPostSource.value = null; concrntPostCommunity.value = null; };
 	try {
 		await openDialog(() => import('@/components/concrnt/ConcrntPostFormDialog.vue'), {}, release);

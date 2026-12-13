@@ -16414,7 +16414,6 @@ _hata:
       checking: "Checking"
       saving: "Saving the selected destinations."
       notReady: "You can't post or add images until destinations are confirmed. Refresh the list."
-      listNotFound: "The selected list wasn't found. Choose a list again or pick destinations directly."
       noDestination: "No destination. Choose your home or a timeline to post to."
       listsFailed: "Couldn't load lists."
       home: "Home"

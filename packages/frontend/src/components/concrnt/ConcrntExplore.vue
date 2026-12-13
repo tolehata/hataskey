@@ -147,7 +147,7 @@ Hataskey の検索（pages/search.vue）には混ぜない。見た目だけを�
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
 import type { ConcrntCommunityHit, ConcrntPostHit, ConcrntSearchFilter, ConcrntSearchSort, ConcrntSearchTab, ConcrntUserHit } from '@/utility/concrnt/explore.js';
 import type { ConcrntKnownServer, ConcrntMessage } from '@/utility/concrnt/types.js';
 import type { ConcrntExploreSort } from '@/utility/concrnt/storage.js';
@@ -158,7 +158,7 @@ import ConcrntAddToListPopover from '@/components/concrnt/ConcrntAddToListPopove
 import { composeConcrntSearchQuery, isConcrntMainnet, searchConcrnt } from '@/utility/concrnt/explore.js';
 import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
 import { concrntState, loadConcrntExploreSort, runConcrntAction, saveConcrntExploreSort } from '@/utility/concrnt/runtime.js';
-import { concrntListState, concrntPinState, openConcrntUser, refreshConcrntLists } from '@/utility/concrnt/composer.js';
+import { concrntListState, concrntPinState, concrntPostListKey, openConcrntUser, refreshConcrntLists } from '@/utility/concrnt/composer.js';
 import { CONCRNT_SCHEMAS } from '@/utility/concrnt/service.js';
 import { concrntDisplayName } from '@/utility/concrnt/content.js';
 import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
@@ -192,6 +192,9 @@ const PAGE = 20;
 const MAX_HITS = 100;
 const DEBOUNCE_MS = 300;
 const RESOLVE_CONCURRENCY = 4;
+
+// 投稿の結果のカードからの返信・引用は、ホームだけを既定にする（共有の選びはここに見えていない。裁定 29）。
+provide(concrntPostListKey, computed(() => ''));
 
 const consented = hasConcrntConsent();
 const numberFormatter = new Intl.NumberFormat(versatileLang);

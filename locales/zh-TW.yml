@@ -15866,7 +15866,6 @@ _hata:
       checking: "確認中"
       saving: "正在儲存所選的發文目標。"
       notReady: "在確認發文目標之前，無法發文或新增圖片。請重新整理清單。"
-      listNotFound: "找不到所選的清單。請重新選擇清單，或直接選擇發文目標。"
       noDestination: "沒有發文目標。請選擇自己的首頁或要發文的時間軸。"
       listsFailed: "無法取得清單。"
       home: "首頁"

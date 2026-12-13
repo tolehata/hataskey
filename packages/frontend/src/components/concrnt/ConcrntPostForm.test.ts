@@ -4,7 +4,7 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import ConcrntPostForm from './ConcrntPostForm.vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
-import { concrntDraft, concrntListState, concrntPostedRevision, resetConcrntDraft, selectConcrntList } from '@/utility/concrnt/composer.js';
+import { concrntDraft, concrntListState, concrntPostedRevision, resetConcrntDraft } from '@/utility/concrnt/composer.js';
 
 const calls = vi.hoisted(() => ({
 	gate: { current: Promise.resolve() as Promise<void> },
@@ -120,18 +120,17 @@ describe('CTL post form', () => {
 		expect(submit(target).disabled).toBe(false);
 	});
 
-	test('a missing saved list blocks sending until home is selected explicitly', async () => {
+	// 旗鯖fork: 消えたリストを選んだままでも止めず、ホームだけに送る（裁定 21。消えたリストはホームとして扱う）。
+	test('a missing saved list is treated as home and does not block sending', async () => {
 		calls.loadSelection.mockResolvedValue('missing-list');
 		const { target } = await mountForm();
-		write(target, '宛先を確認してから送る');
+		write(target, '消えたリストでもホームに送る');
 		await flush();
-		expect(target.textContent).toContain('選択したリストが見つかりません');
-		expect(submit(target).disabled).toBe(true);
-		await selectConcrntList('');
-		await flush();
-		expect(calls.saveSelection).toHaveBeenCalledWith(null);
-		expect(concrntDraft.body).toBe('宛先を確認してから送る');
+		expect(target.textContent).not.toContain('選択したリストが見つかりません');
 		expect(submit(target).disabled).toBe(false);
+		submit(target).click();
+		await flush();
+		expect(calls.client.publish).toHaveBeenCalledWith(expect.objectContaining({ postHome: true, destinations: [] }));
 	});
 
 	test('a reply goes to the chosen destinations, not the timelines of the original post', async () => {

@@ -15979,7 +15979,6 @@ _hata:
       checking: "确认中"
       saving: "正在保存所选的发帖目标。"
       notReady: "在确认发帖目标之前，无法发帖或添加图片。请刷新列表。"
-      listNotFound: "找不到所选的列表。请重新选择列表，或直接选择发帖目标。"
       noDestination: "没有发帖目标。请选择自己的首页或要发帖的时间线。"
       listsFailed: "无法获取列表。"
       home: "首页"

@@ -64049,10 +64049,6 @@ export interface Locale extends ILocale {
                  */
                 "notReady": string;
                 /**
-                 * 選択したリストが見つかりません。リストを選び直すか、投稿先を直接選んでください。
-                 */
-                "listNotFound": string;
-                /**
                  * 投稿先がありません。自分のホームか、投稿するタイムラインを選んでください。
                  */
                 "noDestination": string;

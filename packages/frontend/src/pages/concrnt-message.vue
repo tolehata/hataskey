@@ -116,7 +116,7 @@ import { versatileLang } from '@/utility/intl-const.js';
 import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
-import { concrntListState, concrntMessageUriOf, openConcrntMessage, openConcrntUser } from '@/utility/concrnt/composer.js';
+import { concrntListState, concrntMessageUriOf, concrntPostListKey, openConcrntMessage, openConcrntUser } from '@/utility/concrnt/composer.js';
 import {
 	CONCRNT_ANCESTOR_FIRST, CONCRNT_ANCESTOR_LIMIT, CONCRNT_ANCESTOR_STEP, CONCRNT_DETAIL_PAGE, CONCRNT_DISTRIBUTION_ICONS, CONCRNT_DISTRIBUTION_LIMIT, concrntDistributionChips,
 } from '@/utility/concrnt/detail.js';
@@ -152,6 +152,8 @@ const feeds = reactive({ reply: emptyFeed<ConcrntMessage>(), reroute: emptyFeed<
 let request = 0;
 
 // 中のカードに、ここが詳細のページだと知らせる（「投稿のページ」を出さない・いまの投稿へは進まない）。
+// ページの中のカードからの返信・引用は、ホームだけを既定にする（共有の選びはここに見えていない。裁定 29）。
+provide(concrntPostListKey, computed(() => ''));
 provide(CONCRNT_DETAIL_PAGE, {
 	isCurrent: uri => uri === props.uri || uri === message.value?.uri || (message.value?.key !== undefined && uri === message.value.key),
 });

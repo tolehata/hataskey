@@ -49,8 +49,13 @@ vi.mock('@/utility/copy-to-clipboard.js', () => ({ copyToClipboard: calls.copy }
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: calls.push }, useRouter: () => ({ pushByPath: calls.push }) }));
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
 vi.mock('@/components/concrnt/ConcrntNote.vue', async () => {
-	const { defineComponent, h } = await import('vue');
-	return { default: defineComponent({ props: ['message', 'visualMode'], emits: ['update'], setup: p => () => h('article', { 'data-note': p.message.uri }, p.message.body) }) };
+	const { defineComponent, h, inject } = await import('vue');
+	const { concrntPostListKey } = await import('@/utility/concrnt/composer.js');
+	// 返信・引用の送り先の既定にどのリストを受けたか（undefined は「受けていない」＝共有の選び）。
+	return { default: defineComponent({ props: ['message', 'visualMode'], emits: ['update'], setup: p => {
+		const postList = inject(concrntPostListKey, null);
+		return () => h('article', { 'data-note': p.message.uri, 'data-post-list': postList ? postList.value ?? 'undefined' : 'none' }, p.message.body);
+	} }) };
 });
 vi.mock('@/components/concrnt/ConcrntCfm.vue', async () => {
 	const { defineComponent, h } = await import('vue');
@@ -337,6 +342,9 @@ describe('コンカレのプロフィールのページ', () => {
 		tabs[1].click();
 		await flush();
 		expect([...el.querySelectorAll('[data-tab-notes] [data-note]')].map(note => note.textContent)).toEqual(['p1', 'p2', 'p3']);
+		// ページの中のカードからの返信・引用は、ホームだけを既定にする（裁定 29）。
+		expect([...el.querySelectorAll('[data-note]')].map(note => note.getAttribute('data-post-list'))).toEqual(expect.arrayContaining(['']));
+		expect([...el.querySelectorAll('[data-note]')].every(note => note.getAttribute('data-post-list') === '')).toBe(true);
 		calls.timeline.mockResolvedValueOnce(page([message('p4')]));
 		(el.querySelector('[data-more]') as HTMLButtonElement).click();
 		await flush();

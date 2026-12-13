@@ -178,7 +178,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, provide, reactive, ref, watch } from 'vue';
 import type { ConcrntMessage, ConcrntProfileDetail } from '@/utility/concrnt/types.js';
 import MkButton from '@/components/MkButton.vue';
 import MkContainer from '@/components/MkContainer.vue';
@@ -194,7 +194,7 @@ import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntExploreHost, concrntUserPath, openConcrntExplore, openConcrntMessage } from '@/utility/concrnt/composer.js';
+import { concrntExploreHost, concrntPostListKey, concrntUserPath, openConcrntExplore, openConcrntMessage } from '@/utility/concrnt/composer.js';
 import { concrntCwOf, concrntDisplayName, concrntDriveFiles, concrntMediaIsSensitive } from '@/utility/concrnt/content.js';
 import { shouldHideFileByDefault } from '@/utility/sensitive-file.js';
 import { concrntAvatarUrl, concrntBannerUrl } from '@/utility/concrnt/media.js';
@@ -215,6 +215,8 @@ const props = defineProps<{
 }>();
 
 const router = useRouter();
+// ページの中のカードからの返信・引用は、ホームだけを既定にする（共有の選びはここに見えていない。裁定 29）。
+provide(concrntPostListKey, computed(() => ''));
 const profileId = computed(() => props.profile || 'main');
 const tab = ref<Tab>('home');
 const tabs = computed<{ key: Tab; title: string; icon: string }[]>(() => [

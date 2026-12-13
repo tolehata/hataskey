@@ -375,6 +375,27 @@ describe('リストを直す窓', () => {
 		expect(events.closed).toHaveBeenCalled();
 	});
 
+	test('ナビバーで選んでいたリストを消すと、ナビバーの選びをホームに戻す。ほかのリストを選んでいたら触れない', async () => {
+		const runtime = await import('@/utility/concrnt/runtime.js');
+		const save = vi.mocked(runtime.saveConcrntListSelection);
+		save.mockClear();
+		concrntListState.uri = URI;
+		const first = await mountDialog({ mode: 'edit', uri: URI });
+		first.$('[data-concrnt-delete]')!.click();
+		await flush();
+		expect(calls.client.deleteList).toHaveBeenCalledWith('main', URI);
+		expect(concrntListState.uri).toBe('');
+		expect(save).toHaveBeenCalledWith(null);
+		save.mockClear();
+		concrntListState.uri = 'cckv://con1me/concrnt.world/profiles/main/lists/other';
+		const second = await mountDialog({ mode: 'edit', uri: URI });
+		second.$('[data-concrnt-delete]')!.click();
+		await flush();
+		expect(concrntListState.uri).toBe('cckv://con1me/concrnt.world/profiles/main/lists/other');
+		expect(save).not.toHaveBeenCalled();
+		concrntListState.uri = '';
+	});
+
 	test('ほかで消えていた（ConcrntListGoneError）ときは、窓を閉じて知らせる', async () => {
 		calls.client.updateList.mockRejectedValue(new ConcrntListGoneError());
 		const { $, events, type } = await mountDialog({ mode: 'edit', uri: URI });

@@ -50,8 +50,13 @@ vi.mock('@/preferences.js', () => ({ prefer: { s: { disableShowingAnimatedImages
 vi.mock('@/os.js', () => ({ popupMenu: calls.popupMenu, popup: vi.fn(() => ({ dispose: vi.fn() })), toast: vi.fn() }));
 vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: calls.openUser }, useRouter: () => ({ pushByPath: calls.openUser }) }));
 vi.mock('@/components/concrnt/ConcrntNote.vue', async () => {
-	const { defineComponent, h } = await import('vue');
-	return { default: defineComponent({ props: ['message', 'visualMode'], emits: ['update'], setup: p => () => h('article', { 'data-note': p.message.uri }, p.message.body) }) };
+	const { defineComponent, h, inject } = await import('vue');
+	const { concrntPostListKey } = await import('@/utility/concrnt/composer.js');
+	// 返信・引用の送り先の既定にどのリストを受けたか（undefined は「受けていない」＝共有の選び）。
+	return { default: defineComponent({ props: ['message', 'visualMode'], emits: ['update'], setup: p => {
+		const postList = inject(concrntPostListKey, null);
+		return () => h('article', { 'data-note': p.message.uri, 'data-post-list': postList ? postList.value ?? 'undefined' : 'none' }, p.message.body);
+	} }) };
 });
 vi.mock('@/components/MkButton.vue', async () => {
 	const { defineComponent, h } = await import('vue');
@@ -265,6 +270,8 @@ describe('探す：投稿', () => {
 		// 投稿の中身は検索の結果ではなく、元の文書を取って描く。
 		expect(calls.client.getMessage).toHaveBeenCalledWith('cckv://con1a/concrnt.world/profiles/main/posts/1');
 		expect(target.querySelector('[data-note]')!.textContent).toBe('星の写真');
+		// 結果のカードからの返信・引用は、見えていない共有の選びではなくホームだけを既定にする（裁定 29）。
+		expect(target.querySelector('[data-note]')!.getAttribute('data-post-list')).toBe('');
 		calls.search.mockClear();
 		const remove = chip.querySelector<HTMLButtonElement>('button')!;
 		expect(remove.innerHTML).toContain('ti-x');

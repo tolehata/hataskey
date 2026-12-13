@@ -136,7 +136,7 @@ import * as os from '@/os.js';
 import { CONCRNT_SCHEMAS, ConcrntListGoneError } from '@/utility/concrnt/service.js';
 import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntListState, concrntPinState, refreshConcrntLists, refreshConcrntPins } from '@/utility/concrnt/composer.js';
+import { concrntListState, concrntPinState, refreshConcrntLists, refreshConcrntPins, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { safeConcrntMediaUrl } from '@/utility/concrnt/content.js';
 import { concrntAvatarUrl, concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { versatileLang } from '@/utility/intl-const.js';
@@ -439,6 +439,8 @@ async function removeList(): Promise<void> {
 		await refresh();
 		return;
 	}
+	// ナビバーで選んでいたリストなら、選びをホームに戻す（消えたリストを選んだまま投稿できなくならない）。
+	if (concrntListState.uri === uri) await selectConcrntList('').catch(() => false);
 	await refresh();
 	finish();
 	if (result.pinError) void os.alert({ type: 'warning', text: copy.unpinFailed });
