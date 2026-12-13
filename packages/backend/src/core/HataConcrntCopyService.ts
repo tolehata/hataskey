@@ -5,7 +5,7 @@
  * 旗鯖fork: コンカレへ同時投稿した写しの対応を持つ。署名と送信は端末で行うので、ここは対応の記録だけを扱う。
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { IsNull, Not } from 'typeorm';
+import { IsNull, MoreThan, Not } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
@@ -117,15 +117,21 @@ export class HataConcrntCopyService {
 		return row;
 	}
 
+	/**
+	 * 端末が片付ける行。種類ごとに別に取り、削除待ち・ノートが消えた・保持の順に並べる（どの種類も limit 件まで）。
+	 * ほかの種類の行がいくらたまっても、削除待ちが後ろに埋もれないように。sinceId より後の行だけを取ると、1 つの種類を続けて読める。
+	 */
 	@bindThis
-	public async pending(me: MiUser['id'], include: HataConcrntPendingKind[], limit: number): Promise<MiHataConcrntCopy[]> {
-		const where: Record<string, unknown>[] = [];
+	public async pending(me: MiUser['id'], include: HataConcrntPendingKind[], limit: number, sinceId?: MiHataConcrntCopy['id']): Promise<MiHataConcrntCopy[]> {
 		const kinds = new Set(include);
-		if (kinds.has('delete-requested')) where.push({ userId: me, state: 'delete-requested' });
-		if (kinds.has('note-deleted')) where.push({ userId: me, state: 'sent', noteDeletedAt: Not(IsNull()) });
-		if (kinds.has('kept')) where.push({ userId: me, state: 'kept' });
-		if (where.length === 0) return [];
-		return await this.hataConcrntCopiesRepository.find({ where, order: { id: 'ASC' }, take: limit });
+		const after = sinceId ? { id: MoreThan(sinceId) } : {};
+		const wheres: Record<string, unknown>[] = [];
+		if (kinds.has('delete-requested')) wheres.push({ userId: me, state: 'delete-requested', ...after });
+		if (kinds.has('note-deleted')) wheres.push({ userId: me, state: 'sent', noteDeletedAt: Not(IsNull()), ...after });
+		if (kinds.has('kept')) wheres.push({ userId: me, state: 'kept', ...after });
+		const rows: MiHataConcrntCopy[] = [];
+		for (const where of wheres) rows.push(...await this.hataConcrntCopiesRepository.find({ where, order: { id: 'ASC' }, take: limit }));
+		return rows;
 	}
 
 	@bindThis

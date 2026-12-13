@@ -25,6 +25,7 @@ function matches(row: object, where: object): boolean {
 			if (op._type === 'isNull') return actual === null;
 			if (op._type === 'not') return !matches({ [key]: actual }, { [key]: op._value });
 			if (op._type === 'in') return (op._value as unknown[]).includes(actual);
+			if (op._type === 'moreThan') return String(actual) > String(op._value);
 		}
 		return actual === expected;
 	});
@@ -127,8 +128,27 @@ test('pending は条件ごとに自分の行だけ返す', async () => {
 	expect(await ids(['note-deleted'])).toEqual(['a2']);
 	expect(await ids(['kept'])).toEqual(['a4']);
 	expect(await ids(['delete-requested', 'note-deleted'])).toEqual(['a1', 'a2']);
-	expect(await ids(['delete-requested', 'note-deleted'], 1)).toEqual(['a1']);
+	expect(await ids(['delete-requested', 'note-deleted'], 1)).toEqual(['a1', 'a2']);
 	expect(await ids([])).toEqual([]);
+});
+
+test('pending は種類ごとに取るので、ノートが消えた行がいくらあっても削除待ちが埋もれない。sinceId で続きを読める', async () => {
+	const f = fixture();
+	const add = (id: string, state: MiHataConcrntCopy['state'], noteDeletedAt: Date | null) => f.rows.set(id, { id, userId: 'alice', noteId: id, ccid: CCID, domain: 'd', profile: 'p', messageUri: 'cc://x', mediaUris: [], state, noteDeletedAt, createdAt: new Date(0), updatedAt: new Date(0) } as MiHataConcrntCopy);
+	// 古い「ノートが消えた」行が 150 件たまり、そのあとに削除待ちが 3 件
+	for (let i = 0; i < 150; i++) add(`a${String(i).padStart(3, '0')}`, 'sent', new Date(1));
+	for (const id of ['b001', 'b002', 'b003']) add(id, 'delete-requested', null);
+	add('c001', 'kept', null);
+	const rows = await f.service.pending('alice', ['note-deleted', 'delete-requested', 'kept'], 100);
+	// 削除待ち・ノートが消えた・保持の順に、種類ごとに 100 件まで
+	expect(rows.filter(r => r.state === 'delete-requested').map(r => r.id)).toEqual(['b001', 'b002', 'b003']);
+	expect(rows.slice(0, 3).map(r => r.id)).toEqual(['b001', 'b002', 'b003']);
+	expect(rows.filter(r => r.state === 'sent')).toHaveLength(100);
+	expect(rows.at(-1)!.id).toBe('c001');
+	// 1 つの種類を sinceId で続けて読む
+	expect((await f.service.pending('alice', ['delete-requested'], 2)).map(r => r.id)).toEqual(['b001', 'b002']);
+	expect((await f.service.pending('alice', ['delete-requested'], 2, 'b002')).map(r => r.id)).toEqual(['b003']);
+	expect((await f.service.pending('alice', ['note-deleted'], 100, 'a099')).map(r => r.id)).toHaveLength(50);
 });
 
 test('remove は自分の行だけ消す', async () => {

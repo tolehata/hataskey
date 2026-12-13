@@ -127,14 +127,16 @@ describe('hata/concrnt/copies endpoints', () => {
 	test('pending: include is required and non-empty, limit defaults to 30 and is bounded', async () => {
 		const service = { pending: vi.fn(async () => [row()]) };
 		const endpoint = new PendingEndpoint(service as never);
-		for (const ps of [{}, { include: [] }, { include: ['sent'] }, { include: ['kept'], limit: 0 }, { include: ['kept'], limit: 101 }]) {
+		for (const ps of [{}, { include: [] }, { include: ['sent'] }, { include: ['kept'], limit: 0 }, { include: ['kept'], limit: 101 }, { include: ['kept'], sinceId: '' }]) {
 			expect((await rejects(endpoint.exec(ps, me, null, null)))?.code, JSON.stringify(ps)).toBe('INVALID_PARAM');
 		}
 		const res = await endpoint.exec({ include: ['delete-requested', 'note-deleted', 'kept'] }, me, null, null);
-		expect(service.pending).toHaveBeenCalledWith('alice', ['delete-requested', 'note-deleted', 'kept'], 30);
+		expect(service.pending).toHaveBeenCalledWith('alice', ['delete-requested', 'note-deleted', 'kept'], 30, undefined);
 		expect(res).toHaveLength(1);
 		await endpoint.exec({ include: ['kept'], limit: 100 }, me, null, null);
-		expect(service.pending).toHaveBeenLastCalledWith('alice', ['kept'], 100);
+		expect(service.pending).toHaveBeenLastCalledWith('alice', ['kept'], 100, undefined);
+		await endpoint.exec({ include: ['delete-requested'], limit: 100, sinceId: 'aaaaaaaaaa' }, me, null, null);
+		expect(service.pending).toHaveBeenLastCalledWith('alice', ['delete-requested'], 100, 'aaaaaaaaaa');
 	});
 
 	test('delete removes by copyId and returns nothing', async () => {
