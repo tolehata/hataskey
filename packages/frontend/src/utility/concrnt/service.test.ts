@@ -587,6 +587,33 @@ describe('CTL表示のための読み取り', () => {
 		expect(page.items[0]).toMatchObject({ type: 'reaction', preview: 'わたしの投稿', emoji: { shortcode: 'like' } });
 	});
 
+	// 一覧（ConcrntNotificationList）もトースト（ConcrntNotificationToast）も、この preview をそのまま出す。
+	test('CW 付きの MFM の返信・メンションの通知は、本文の代わりに CW の字を出す', async () => {
+		const { api, docs, service } = setup();
+		const replyPost = `${concrntProfileUri(other, 'work')}/posts/reply`;
+		docs.set(replyPost, record(replyPost, schemas.mfm, { body: '畳んである本文はここ', flag: 'ネタバレ注意' }, other));
+		for (const [schema, name] of [[schemas.replyAssociation, 'reply'], [schemas.mention, 'mention']] as const) {
+			const uri = `ccfs://${self}/concrnt/${name}-notification`;
+			docs.set(uri, { kind: 'association', author: other, schema, associate: original, value: { targetURI: replyPost }, createdAt: date });
+			api.query.mockResolvedValue({ items: [signed(record(`${concrntTimelineUri(self, 'main', 'notify')}/ref`, schemas.reference, { href: uri }))], next: null, prev: null });
+			const page = await service.getNotifications('main');
+			expect(page.items[0], name).toMatchObject({ type: name, preview: 'ネタバレ注意' });
+			expect(JSON.stringify(page.items[0]), name).not.toContain('畳んである本文');
+		}
+	});
+
+	test('"sensitive" の印の MFM の通知は、本文の代わりに「センシティブ」と出す', async () => {
+		const { api, docs, service } = setup();
+		const replyPost = `${concrntProfileUri(other, 'work')}/posts/reply`;
+		docs.set(replyPost, record(replyPost, schemas.mfm, { body: '見せない本文', flag: 'sensitive' }, other));
+		const uri = `ccfs://${self}/concrnt/reply-notification`;
+		docs.set(uri, { kind: 'association', author: other, schema: schemas.replyAssociation, associate: original, value: { targetURI: replyPost }, createdAt: date });
+		api.query.mockResolvedValue({ items: [signed(record(`${concrntTimelineUri(self, 'main', 'notify')}/ref`, schemas.reference, { href: uri }))], next: null, prev: null });
+		const page = await service.getNotifications('main');
+		expect(page.items[0]).toMatchObject({ type: 'reply', preview: 'センシティブ' });
+		expect(JSON.stringify(page.items[0])).not.toContain('見せない本文');
+	});
+
 	test('他ユーザーのプロフィールは不正な識別子を拒み、バナーを公開URLだけ返す', async () => {
 		const { docs, service } = setup();
 		const uri = concrntProfileUri(other, 'main');
@@ -1832,6 +1859,30 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		const removals = written().filter(document => document.kind === 'delete').map(document => document.value);
 		expect(removals).toEqual([...children, listA]);
 		expect(api.query.mock.calls.map(call => (call[0] as { until?: string }).until)).toEqual([undefined, '100']);
+	});
+
+	test('兄弟が無くても、範囲が 2 頁にわたるときは uri + "*" を送らず、子と本体を 1 つずつ消す（裁定 27）', async () => {
+		const { api, service, written } = setupLists();
+		const children = Array.from({ length: 120 }, (_, index) => `${listA}/c${index}`);
+		serveRange(api, [listA, ...children]);
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('complete');
+		const removals = written().filter(document => document.kind === 'delete').map(document => document.value);
+		expect(removals).toEqual([...children, listA]);
+		expect(api.query).toHaveBeenCalledTimes(2);
+	});
+
+	test('次の頁の位置が前と同じで止まったときは、読み切れたとみない（消えたとみない）', async () => {
+		const { api, docs, service } = setupLists();
+		serveRange(api, [listA]);
+		docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+		api.commit.mockRejectedValueOnce(new Error('dropped'));
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('unknown');
+		docs.delete(listA);
+		// 子の範囲は 1 頁目のあと、同じ位置を返し続ける（読み切れていない）。
+		api.query.mockImplementation(async () => ({ items: [] as SignedDocument[], next: 'stuck', prev: null }));
+		expect((await service.resolveOperation(structuredClone(result.operation))).status).toBe('unknown');
 	});
 
 	test('範囲の外の鍵の行が返ったときは、uri + "*" を送らず子と本体だけを消す', async () => {

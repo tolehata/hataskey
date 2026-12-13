@@ -639,6 +639,9 @@ export class ConcrntService {
 		try {
 			resourceUri(uri);
 			const document = await this.readDocument(uri);
+			// 畳んである投稿は通知にも本文を出さない。投稿のカード（content.ts の concrntCwOf）と同じ決まりで flag を見る。
+			const { flag } = normalizeConcrntMessage(uri, document);
+			if (flag) return flag === 'sensitive' ? i18n.ts.sensitive : flag.replace(/\s+/g, ' ').trim().slice(0, 140);
 			const body = stringOf(valueOf(document.value).body);
 			return body ? body.replace(/!\[[^\]\n]*\]\([^)\s]+\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 140) || undefined : undefined;
 		} catch { return undefined; }
@@ -1361,13 +1364,14 @@ export class ConcrntService {
 	/**
 	 * prefix で始まる鍵を、自分のサーバーへ api.query で頁ごとに no-cache で読む（queryAll は 2 頁目からの失敗を黙って捨てるので使わない）。
 	 * どの頁でも読めなければ投げ、LIST_SCAN_PAGES 頁を超えても投げる（どちらも消さない側に倒す）。
-	 * complete は、読めない行も prefix で始まらない行も 1 つも無かったこと。keys は読めて prefix で始まる鍵だけ。
+	 * complete は、読めない行も prefix で始まらない行も 1 つも無く、最後の頁まで進めたこと。keys は読めて prefix で始まる鍵だけ。pages は読んだ頁の数。
 	 */
-	private async scanRange(prefix: string): Promise<{ keys: string[]; complete: boolean }> {
+	private async scanRange(prefix: string): Promise<{ keys: string[]; complete: boolean; pages: number }> {
 		const keys = new Set<string>();
 		let complete = true;
 		let cursor: string | undefined;
-		for (let pageCount = 0; ; pageCount++) {
+		let pageCount = 0;
+		for (; ; pageCount++) {
 			if (pageCount >= LIST_SCAN_PAGES) throw new Error('List range too large');
 			const until = cursor;
 			const page = await readWithRetry(() => this.api.query({ prefix, limit: LIST_SCAN_PAGE_SIZE, ...(until ? { until } : {}) }, this.domain, { cache: 'no-cache' }));
@@ -1380,23 +1384,26 @@ export class ConcrntService {
 				if (!key.startsWith(prefix)) { complete = false; continue; }
 				keys.add(key);
 			}
-			if (!page.next || page.next === cursor) break;
+			if (!page.next) break;
+			// 次の位置が前と同じで進めないときは、残りを読めていない。
+			if (page.next === cursor) { complete = false; break; }
 			cursor = page.next;
 		}
-		return { keys: [...keys], complete };
+		return { keys: [...keys], complete, pages: pageCount + 1 };
 	}
 
 	/**
 	 * リストを消す段。サーバーの `*` は字の前方一致なので、送る直前に範囲（prefix が uri）の鍵を全部読む。
-	 * 全部の頁が読めて、読めない行も範囲の外の行も無く、本体が見つかり、ほかが子（`uri/…`）だけのときに限り world-app と同じ `uri*` を 1 つ。
+	 * 範囲が 1 頁で読み切れて、読めない行も範囲の外の行も無く、本体が見つかり、ほかが子（`uri/…`）だけのときに限り world-app と同じ `uri*` を 1 つ。
 	 * それ以外で本体が見つかれば、範囲の消しは使わず、読めた子を 1 つずつ消してから本体を消す（段の id は鍵ごとに別。兄弟には触れない）。
 	 * 本体が見つからない・範囲を読めないときは投げる（何も消さない）。
 	 */
 	private async listDeleteSteps(uri: string, createdAt: Date): Promise<ConcrntWriteStep[]> {
-		const { keys, complete } = await this.scanRange(uri);
+		const { keys, complete, pages } = await this.scanRange(uri);
 		if (!keys.includes(uri)) throw new Error('List not found in range');
 		const removal = (value: string) => ({ kind: 'delete' as const, schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value, createdAt });
-		if (complete && keys.every(key => key === uri || key.startsWith(`${uri}/`))) return [this.step('delete', removal(`${uri}*`))];
+		// 範囲の消しは 1 頁で読み切れたときだけ（頁の境目の読み落としで兄弟を消さない。裁定 27）。
+		if (complete && pages === 1 && keys.every(key => key === uri || key.startsWith(`${uri}/`))) return [this.step('delete', removal(`${uri}*`))];
 		const children = keys.filter(key => key.startsWith(`${uri}/`));
 		return [...children.map(key => this.step(`delete:${key}`, removal(key))), this.step(`delete:${uri}`, removal(uri))];
 	}
