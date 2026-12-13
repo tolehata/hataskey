@@ -179,7 +179,7 @@ describe('デッキの CTL の列', () => {
 	});
 
 	test('つながっていない間はタブを出さず、何も読まない（TL の案内はそのまま）', async () => {
-		concrntState.status = 'disconnected';
+		concrntState.status = 'offline';
 		const { tabs, timeline } = await mountColumn('col-a');
 		expect(tabs()).toEqual([]);
 		expect(timeline()).not.toBeNull();
@@ -196,7 +196,7 @@ describe('デッキの CTL の列', () => {
 	});
 
 	test('つながったあとでタブを出し、そこで初めて読む', async () => {
-		concrntState.status = 'disconnected';
+		concrntState.status = 'offline';
 		const { tabs } = await mountColumn('col-a');
 		concrntState.status = 'connected';
 		await flush();
