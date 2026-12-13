@@ -172,3 +172,21 @@ test('markNoteDeleted は sent の行にだけ印を付ける', async () => {
 	expect([...f.rows.values()].find(r => r.noteId === 'n1')!.noteDeletedAt).toEqual(new Date('2026-12-14T00:00:00Z'));
 	await expect(f.service.markNoteDeleted('none', 'alice')).resolves.toBeUndefined();
 });
+
+test('markNotesDeleted は、まとめて消したノートの sent の行にだけ印を付ける', async () => {
+	const f = fixture();
+	const base = { userId: 'alice', ccid: CCID, domain: 'd', profile: 'p', messageUri: 'cc://x', mediaUris: [], noteDeletedAt: null, createdAt: new Date(0), updatedAt: new Date(0) };
+	f.rows.set('c1', { ...base, id: 'c1', noteId: 'm1', state: 'sent' } as MiHataConcrntCopy);
+	f.rows.set('c2', { ...base, id: 'c2', noteId: 'm2', state: 'delete-requested' } as MiHataConcrntCopy);
+	f.rows.set('c3', { ...base, id: 'c3', noteId: 'm3', state: 'sent' } as MiHataConcrntCopy);
+	f.rows.set('c4', { ...base, id: 'c4', noteId: 'm1', userId: 'bob', state: 'sent' } as MiHataConcrntCopy);
+	await f.service.markNotesDeleted(['m1', 'm2'], 'alice');
+	const now = new Date('2026-12-14T00:00:00Z');
+	expect(f.rows.get('c1')).toMatchObject({ noteDeletedAt: now, updatedAt: now });
+	expect(f.rows.get('c2')!.noteDeletedAt).toBeNull();
+	expect(f.rows.get('c3')!.noteDeletedAt).toBeNull();
+	expect(f.rows.get('c4')!.noteDeletedAt).toBeNull();
+	f.copies.update.mockClear();
+	await f.service.markNotesDeleted([], 'alice');
+	expect(f.copies.update).not.toHaveBeenCalled();
+});

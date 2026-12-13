@@ -5,7 +5,7 @@
  * 旗鯖fork: コンカレへ同時投稿した写しの対応を持つ。署名と送信は端末で行うので、ここは対応の記録だけを扱う。
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { IsNull, MoreThan, Not } from 'typeorm';
+import { In, IsNull, MoreThan, Not } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
@@ -143,5 +143,13 @@ export class HataConcrntCopyService {
 	@bindThis
 	public async markNoteDeleted(noteId: string, userId: MiUser['id']): Promise<void> {
 		await this.hataConcrntCopiesRepository.update({ userId, noteId, state: 'sent' }, { noteDeletedAt: new Date(), updatedAt: new Date() });
+	}
+
+	/** ノートをまとめて消したとき（古いノートの自動削除など、NoteDeleteService を通らない道）に、markNoteDeleted と同じ印をまとめて付ける */
+	@bindThis
+	public async markNotesDeleted(noteIds: string[], userId: MiUser['id']): Promise<void> {
+		if (noteIds.length === 0) return;
+		const now = new Date();
+		await this.hataConcrntCopiesRepository.update({ userId, noteId: In(noteIds), state: 'sent' }, { noteDeletedAt: now, updatedAt: now });
 	}
 }

@@ -10,6 +10,7 @@ import type { NotesRepository, UsersRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { bindThis } from '@/decorators.js';
 import { IdService } from '@/core/IdService.js';
+import { HataConcrntCopyService } from '@/core/HataConcrntCopyService.js'; // 旗鯖fork: コンカレの写しの対応
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 
@@ -26,6 +27,7 @@ export class AutoDeleteNotesProcessorService {
 
 		private idService: IdService,
 		private queueLoggerService: QueueLoggerService,
+		private hataConcrntCopyService: HataConcrntCopyService, // 旗鯖fork: コンカレの写しの対応
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('auto-delete-notes');
 	}
@@ -84,6 +86,12 @@ export class AutoDeleteNotesProcessorService {
 				if (notesToDelete.length > 0) {
 					const noteIds = notesToDelete.map(note => note.id);
 					await this.notesRepository.delete(noteIds);
+
+					// 旗鯖fork: NoteDeleteService を通らないので、コンカレの写しの対応に、ノートが消えた印をまとめて付ける。
+					// 失敗しても自動削除は止めない（NoteDeleteService の印と同じく待たない）
+					try {
+						this.hataConcrntCopyService.markNotesDeleted(noteIds, user.id).catch(() => { /* ignore */ });
+					} catch { /* ignore */ }
 
 					stats.deletedCount += noteIds.length;
 					this.logger.info(`Deleted ${noteIds.length} notes for user ${user.id}`);
