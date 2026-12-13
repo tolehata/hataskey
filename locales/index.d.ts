@@ -64394,6 +64394,128 @@ export interface Locale extends ILocale {
                  * コンカレントIDをコピーしました
                  */
                 "copied": string;
+                /**
+                 * プロフィールを見る
+                 */
+                "openProfile": string;
+            };
+            "_userPage": {
+                /**
+                 * コンカレントのプロフィール
+                 */
+                "title": string;
+                /**
+                 * 概要
+                 */
+                "overview": string;
+                /**
+                 * 投稿
+                 */
+                "posts": string;
+                /**
+                 * メディア
+                 */
+                "media": string;
+                /**
+                 * アクティビティ
+                 */
+                "activity": string;
+                /**
+                 * フォローされています
+                 */
+                "followsYou": string;
+                /**
+                 * フォロー
+                 */
+                "following": string;
+                /**
+                 * フォロワー
+                 */
+                "followers": string;
+                /**
+                 * CCID
+                 */
+                "ccid": string;
+                /**
+                 * CCIDをコピー
+                 */
+                "copyCcid": string;
+                /**
+                 * CCIDをコピーしました
+                 */
+                "ccidCopied": string;
+                /**
+                 * プロフィール
+                 */
+                "profiles": string;
+                /**
+                 * メイン
+                 */
+                "mainProfile": string;
+                /**
+                 * はじめた日
+                 */
+                "startedAt": string;
+                /**
+                 * Web
+                 */
+                "web": string;
+                /**
+                 * メインのプロフィールへ
+                 */
+                "openMain": string;
+                /**
+                 * メニュー
+                 */
+                "menu": string;
+                /**
+                 * コンカレントで開く
+                 */
+                "openInConcrnt": string;
+                /**
+                 * 自己紹介はありません
+                 */
+                "noDescription": string;
+                /**
+                 * 投稿はありません
+                 */
+                "noPosts": string;
+                /**
+                 * メディアはありません
+                 */
+                "noMedia": string;
+                /**
+                 * アクティビティはありません
+                 */
+                "noActivity": string;
+                /**
+                 * もっと見る
+                 */
+                "more": string;
+                /**
+                 * プロフィールを取得できませんでした。
+                 */
+                "failed": string;
+                /**
+                 * 投稿を取得できませんでした。
+                 */
+                "timelineFailed": string;
+                /**
+                 * もう一度読み込む
+                 */
+                "retry": string;
+                /**
+                 * センシティブ
+                 */
+                "sensitive": string;
+                /**
+                 * 投稿を開く
+                 */
+                "openPost": string;
+                /**
+                 * メディアをすべて見る
+                 */
+                "showAllMedia": string;
             };
             "_noteDialog": {
                 /**

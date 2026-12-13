@@ -178,6 +178,22 @@ export function openConcrntMessage(uri: string): Promise<void> {
 	return openDialog(() => import('@/components/concrnt/ConcrntNoteDialog.vue'), { uri });
 }
 
+/** プロフィールのページの道すじ（設計書 6.4）。main は省く。 */
+export function concrntUserPath(ccid: string, profile = 'main'): string {
+	return `/concrnt/users/${encodeURIComponent(ccid)}${profile && profile !== 'main' ? `/${encodeURIComponent(profile)}` : ''}`;
+}
+
+/**
+ * プロフィールのページへ進む。ページの中（デッキの列・HataGoes の枠など）から呼ぶときは、その枠のルーターを渡す。
+ * 渡さなければ（ポップアップなど）メインのルーター。ルーターは押したときだけ読む（試しやポップアップで読み込みを重くしない）。
+ */
+export async function openConcrntUser(ccid: string, profile = 'main', router?: { pushByPath: (path: string) => void } | null): Promise<void> {
+	const path = concrntUserPath(ccid, profile);
+	if (router) { router.pushByPath(path); return; }
+	const { mainRouter } = await import('@/router.js');
+	mainRouter.pushByPath(path);
+}
+
 let dialogOpen = false;
 
 /** Open the CTL post form. A reply/quote target replaces the previous one unless a send is unresolved. */

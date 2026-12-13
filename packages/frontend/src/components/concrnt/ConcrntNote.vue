@@ -23,7 +23,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 	<div v-if="isReroute" :class="$style.rerouteAttribution">
 		<i class="ti ti-repeat" aria-hidden="true"></i>
 		<I18n :src="noteCopy.reroutedBy" tag="span" :class="$style.rerouteText">
-			<template #name><button class="_button" :class="$style.rerouteName" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">{{ authorName }}</button></template>
+			<template #name><button class="_button" :class="$style.rerouteName" @click="openProfilePage(message.author, message.authorProfile)">{{ authorName }}</button></template>
 		</I18n>
 		<MkTime :time="message.createdAt"/>
 	</div>
@@ -50,7 +50,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 					<span v-if="externalPost?.authorHandle" :class="$style.subprofile">{{ externalPost.authorHandle }}</span>
 				</template>
 				<template v-else>
-					<button class="_button" :class="$style.name" @click="openUser(message.author, message.authorProfile, message.authorName, message.authorAvatarUrl)">{{ authorName }}</button>
+					<button class="_button" :class="$style.name" @click="openProfilePage(message.author, message.authorProfile)">{{ authorName }}</button>
 					<span v-if="message.authorProfile !== 'main'" :class="$style.subprofile">{{ message.authorProfile }}</span>
 				</template>
 				<button class="_button" :class="$style.time" :title="new Date(message.createdAt).toLocaleString()" @click="openDetail(message.uri)"><MkTime :time="message.createdAt"/></button>
@@ -135,7 +135,7 @@ AP・Bluesky は元の投稿を取って描く（ConcrntExternalBody）、markdo
 </template>
 
 <script lang="ts" setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import type { ConcrntEmoji, ConcrntMessage, ConcrntReaction, ConcrntReactionUser } from '@/utility/concrnt/types.js';
 import type { ConcrntExternalPost } from '@/utility/concrnt/external.js';
@@ -157,7 +157,8 @@ import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { prefer } from '@/preferences.js';
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
-import { openConcrntHistory, openConcrntMessage, openConcrntPostForm } from '@/utility/concrnt/composer.js';
+import { openConcrntHistory, openConcrntMessage, openConcrntPostForm, openConcrntUser } from '@/utility/concrnt/composer.js';
+import { DI } from '@/di.js';
 import { i18n } from '@/i18n.js';
 const noteCopy = i18n.ts._hata._concrnt._note;
 const noteCopyX = i18n.tsx._hata._concrnt._note;
@@ -263,6 +264,13 @@ watch([() => props.message.uri, () => props.message.targetUri, quoteUri], () => 
 
 function openUser(ccid: string, profileId: string, initialName?: string, initialAvatarUrl?: string): void {
 	const { dispose } = os.popup(ConcrntUserPopup, { ccid, profileId, initialName, initialAvatarUrl }, { closed: () => dispose() });
+}
+
+// 名前はプロフィールのページへ進む（設計書 6.4）。アイコンは小窓を開き、小窓からもページへ進める。
+const pageRouter = inject(DI.router, null);
+
+function openProfilePage(ccid: string, profileId: string): void {
+	void openConcrntUser(ccid, profileId, pageRouter);
 }
 
 function openDetail(uri: string | undefined): void {

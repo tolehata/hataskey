@@ -13,17 +13,17 @@ import ConcrntNotificationToast from './ConcrntNotificationToast.vue';
 import ConcrntNotificationList from './ConcrntNotificationList.vue';
 import type { Component } from 'vue';
 
-const calls = vi.hoisted(() => ({ profile: vi.fn(), notifications: vi.fn() }));
+const calls = vi.hoisted(() => ({ profile: vi.fn(), notifications: vi.fn(), push: vi.fn() }));
 vi.mock('@/utility/media-proxy.js', () => ({
 	getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`,
 	getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}`,
 }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { notificationLimit: 20 }, r: { animation: { value: false } } } }));
 vi.mock('@/os.js', () => ({ popup: vi.fn(), toast: vi.fn(), alert: vi.fn(), confirm: vi.fn() }));
-vi.mock('@/router.js', () => ({ mainRouter: { push: vi.fn() } }));
+vi.mock('@/router.js', () => ({ mainRouter: { push: vi.fn(), pushByPath: calls.push } }));
 vi.mock('@/components/MkModal.vue', async () => {
 	const { defineComponent, h } = await import('vue');
-	return { default: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }) };
+	return { default: defineComponent({ setup: (_, { slots, expose }) => { expose({ close: () => {} }); return () => h('div', slots.default?.()); } }) };
 });
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
@@ -64,6 +64,14 @@ describe('CTL の小さな部品の画像', () => {
 		const banner = (el.querySelector('[class*="banner"]') as HTMLElement | null)?.getAttribute('style') ?? '';
 		expect(banner).toContain('proxy.example');
 		expect(banner).not.toContain('https://cdn.example');
+	});
+
+	test('プロフィールの板から、プロフィールのページを開ける', async () => {
+		calls.profile.mockResolvedValue({ ccid: 'con1a', id: 'photo', name: '旗茶', visibility: 'unknown' });
+		const el = await mount(ConcrntUserPopup, { ccid: 'con1a', profileId: 'photo', initialName: '旗茶' });
+		(el.querySelector('[data-open-profile]') as HTMLButtonElement).click();
+		for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
+		expect(calls.push).toHaveBeenCalledExactlyOnceWith('/concrnt/users/con1a/photo');
 	});
 
 	test('サーバーのアイコンはプロキシで読み、安全でなければ代わりの絵を出す', async () => {

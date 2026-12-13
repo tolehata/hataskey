@@ -9,7 +9,7 @@ import type { ConcrntServerInfo } from './server-info.js';
 import type { Api, Document, SignedDocument } from '@concrnt/client';
 import type {
 	ConcrntEmoji, ConcrntEmojiPackage, ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntNotification,
-	ConcrntOperation, ConcrntPage, ConcrntPinnedList, ConcrntPostInput, ConcrntProfile, ConcrntPublishResult,
+	ConcrntOperation, ConcrntPage, ConcrntPinnedList, ConcrntPostInput, ConcrntProfile, ConcrntProfileDetail, ConcrntPublishResult,
 	ConcrntReactionUsers, ConcrntTimelineInfo, ConcrntUploadOptions, ConcrntUserProfile, ConcrntVisibility, ConcrntWriteStep,
 } from './types.js';
 import { i18n } from '@/i18n.js';
@@ -105,6 +105,11 @@ export function concrntTimelineUri(ccid: string, profile: string, kind: 'home' |
 
 export function concrntWebUrl(uri: string): string {
 	return `https://concrnt.world/post/${encodeURIComponent(uri)}`;
+}
+
+/** 公式アプリ（concrnt.world）のプロフィールの URL（world-app の webpath.ts の profilePath と同じ形。別名は使わない）。 */
+export function concrntProfileWebUrl(ccid: string, profile = 'main'): string {
+	return `https://concrnt.world/${encodeURIComponent(ccid)}${profile !== 'main' ? `/profile/${encodeURIComponent(profileName(profile))}` : ''}`;
 }
 
 function resourceUri(uri: string): URL {
@@ -207,6 +212,11 @@ function transient(error: unknown): boolean {
 	if (detail?.code !== 'network') return false;
 	return typeof detail.status !== 'number' || detail.status === 429 || detail.status >= 500;
 }
+
+/** プロフィールのページの TL を 1 度に読む件数。 */
+const USER_TIMELINE_LIMIT = 20;
+/** 「フォローされています」を探すために、自分あての ack をたどるページの上限（100 件ずつ）。 */
+const FOLLOWERS_PAGE_LIMIT = 20;
 
 /** The realtime fallback reads the same head size as the first CTL page. */
 const RECENT_TIMELINE_LIMIT = 40;
@@ -379,6 +389,145 @@ export class ConcrntService {
 	async getUserProfile(ccid: string, profile = 'main'): Promise<ConcrntUserProfile> {
 		if (!/^[a-zA-Z0-9]{1,100}$/.test(ccid)) throw new Error(serviceCopy.invalidUserId);
 		return { ...await this.profile(ccid, profileName(profile)), ccid };
+	}
+
+	/**
+	 * プロフィールのページの中身。プロフィールの文書が読めなければ投げる。
+	 * ほかの欄（リンク・数・フォローされているか・プロフィールの一覧）は読めなくてもページを止めない。数だけは、読めないとき null にする。
+	 * 置き場は world-app と同じ：数は相手のサーバーの acknowledge-counts（from・to を別々に）、
+	 * 「フォローされています」は自分のサーバーの自分あての ack（acknowledges の to）に相手が書いたものがあるか。何も書かない。
+	 */
+	async getProfileDetail(ccid: string, profile = 'main'): Promise<ConcrntProfileDetail> {
+		const base = await this.getUserProfile(ccid, profile);
+		const entity = await this.api.getEntity(ccid).catch(() => null);
+		this.check();
+		const entityValue = valueOf(entity?.value);
+		const domain = stringOf(entityValue.domain);
+		const alias = stringOf(entityValue.alias)?.slice(0, 253) || undefined;
+		let startedAt: string | undefined;
+		try { startedAt = entity ? iso(entity.createdAt) : undefined; } catch { startedAt = undefined; }
+		const [links, followingCount, followersCount, followsYou, profiles] = await Promise.all([
+			this.profileLinks(ccid, base.id),
+			domain ? this.followAckCount(domain, { from: ccid }) : null,
+			domain ? this.followAckCount(domain, { to: ccid }) : null,
+			this.followsMe(ccid),
+			this.userProfiles(ccid, domain).catch(() => [] as { id: string; name: string }[]),
+		]);
+		this.check();
+		return {
+			...base, links, followingCount, followersCount, followsYou,
+			...(startedAt ? { startedAt } : {}), ...(alias ? { alias } : {}), ...(domain ? { domain } : {}),
+			profiles: profiles.some(item => item.id === base.id) ? profiles : [...profiles, { id: base.id, name: base.name }],
+			webUrl: concrntProfileWebUrl(ccid, base.id),
+		};
+	}
+
+	/** p/links.json の links。https の URL だけを残す。読めないときは空。 */
+	private async profileLinks(ccid: string, profile: string): Promise<{ title: string; url: string }[]> {
+		try {
+			const document = await this.readDocument(`${concrntProfileUri(ccid, profile)}/links`);
+			const links = valueOf(document.value).links;
+			if (!Array.isArray(links)) return [];
+			return links.slice(0, 50).flatMap(raw => {
+				const link = valueOf(raw);
+				const url = publicHttps(link.url);
+				if (!url) return [];
+				const parsed = new URL(url);
+				const fallback = `${parsed.host}${parsed.pathname.replace(/\/+$/, '')}`;
+				return [{ title: stringOf(link.title)?.trim().slice(0, 100) || fallback, url }];
+			}).slice(0, 20);
+		} catch {
+			return [];
+		}
+	}
+
+	/** follow の ack の数。答えが読めない・形が違うときは null。読めて欄が無いときは 0（world-app と同じ）。 */
+	private async followAckCount(domain: string, args: { from: string } | { to: string }): Promise<number | null> {
+		try {
+			const counts: unknown = await readWithRetry(() => this.api.requestConcrntApi<unknown>(domain, 'net.concrnt.core.acknowledge-counts', args));
+			if (counts === null || typeof counts !== 'object' || Array.isArray(counts)) return null;
+			const count = (counts as Value)[CONCRNT_SCHEMAS.follow];
+			if (count === undefined) return 0;
+			return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null;
+		} catch {
+			return null;
+		}
+	}
+
+	/** 自分のサーバーにある自分あての follow の ack に、相手が書いたものがあるか。読めないとき・自分自身は false。 */
+	private async followsMe(ccid: string): Promise<boolean> {
+		if (ccid === this.ccid) return false;
+		let cursor: string | undefined;
+		try {
+			for (let count = 0; count < FOLLOWERS_PAGE_LIMIT; count++) {
+				this.check();
+				const page = valueOf(await readWithRetry(() => this.api.requestConcrntApi<unknown>(this.domain, 'net.concrnt.core.acknowledges', {
+					to: this.ccid, schema: CONCRNT_SCHEMAS.follow, limit: '100', ...(cursor ? { until: cursor } : {}),
+				})));
+				const items = Array.isArray(page.items) ? page.items as SignedDocument[] : [];
+				for (const sd of items) {
+					let document: WireDocument;
+					try { document = parseSigned(sd); } catch { continue; }
+					if (document.author === ccid && document.schema === CONCRNT_SCHEMAS.follow) return true;
+				}
+				const next = stringOf(page.next);
+				if (!next || next === cursor) return false;
+				cursor = next;
+			}
+		} catch { /* 飾りだけなので、読めなければ出さない。 */ }
+		return false;
+	}
+
+	/** その人のプロフィールの一覧（main を先に）。 */
+	private async userProfiles(ccid: string, domain?: string): Promise<{ id: string; name: string }[]> {
+		const parent = `cckv://${ccid}/concrnt.world/profiles`;
+		const docs = await this.publicRead(api => api.queryAll({ parent, schema: CONCRNT_SCHEMAS.profile }, domain, { cache: 'no-cache' }));
+		this.check();
+		const prefix = `${parent}/`;
+		return docs.flatMap(sd => {
+			let doc: WireDocument;
+			try { doc = parseSigned(sd); } catch { return []; }
+			const key = doc.key ?? sd.cckv;
+			if (!key?.startsWith(prefix) || key.slice(prefix.length).includes('/') || doc.author !== ccid) return [];
+			return [{ id: key.slice(prefix.length), name: (stringOf(valueOf(doc.value).username) ?? '').slice(0, 100) }];
+		}).sort((a, b) => a.id === 'main' ? -1 : b.id === 'main' ? 1 : a.id.localeCompare(b.id)).slice(0, 50);
+	}
+
+	/**
+	 * その人の TL（world-app の Profile と同じ置き場）。投稿・メディアは home-timeline、アクティビティは activity-timeline の下を新しい順に読む。
+	 * メディアは画像の型で絞り、画像の無いものは出さない。アクティビティの返信・リルートの関連は、その投稿を出す（ほかの関連は飛ばす）。
+	 */
+	async getUserTimeline(ccid: string, profile: string, kind: 'posts' | 'media' | 'activity', cursor?: string): Promise<ConcrntPage<ConcrntMessage>> {
+		this.check();
+		if (!/^[a-zA-Z0-9]{1,100}$/.test(ccid)) throw new Error(serviceCopy.invalidUserId);
+		const prefix = `${concrntTimelineUri(ccid, profileName(profile), kind === 'activity' ? 'activity' : 'home')}/`;
+		const page = await this.publicRead(api => api.query({
+			prefix, limit: USER_TIMELINE_LIMIT, ...(kind === 'media' ? { schema: CONCRNT_SCHEMAS.media } : {}), ...(cursor ? { until: cursor } : {}),
+		}));
+		this.check();
+		const hrefs = (Array.isArray(page.items) ? page.items : []).flatMap(sd => {
+			let document: WireDocument;
+			try { document = parseSigned(sd); } catch { return []; }
+			if (document.schema === CONCRNT_SCHEMAS.reference) {
+				const href = stringOf(valueOf(document.value).href);
+				return href ? [href] : [];
+			}
+			if (document.associate) {
+				const target = stringOf(valueOf(document.value).targetURI);
+				return (document.schema === CONCRNT_SCHEMAS.replyAssociation || document.schema === CONCRNT_SCHEMAS.rerouteAssociation) && target ? [target] : [];
+			}
+			const uri = document.key ?? sd.cckv ?? sd.ccfs;
+			return uri ? [uri] : [];
+		});
+		const resolved = await settleLimited([...new Set(hrefs)], READ_CONCURRENCY, uri => this.getMessage(uri));
+		this.check();
+		const items = resolved.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+			.filter(message => kind !== 'media' || message.media.length > 0);
+		return {
+			items,
+			unavailable: resolved.filter(result => result.status === 'rejected').length,
+			next: page.next && page.next !== cursor ? page.next : null,
+		};
 	}
 
 	/** Up to `limit` reactors for one emoji image, newest first. */

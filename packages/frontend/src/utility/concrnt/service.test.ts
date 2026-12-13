@@ -5,7 +5,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import { CDID } from '@concrnt/client';
-import { ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
+import { ConcrntService, CONCRNT_SCHEMAS as schemas, CONCRNT_TWEMOJI_URL, concrntProfileUri, concrntProfileWebUrl, concrntTimelineUri, normalizeConcrntMessage } from './service.js';
 import type { Api, Document, Server, SignedDocument } from '@concrnt/client';
 import type { ConcrntServiceOptions } from './service.js';
 import type { ConcrntOperation, ConcrntPinnedList } from './types.js';
@@ -999,6 +999,198 @@ describe('絵文字パックの管理', () => {
 			expect(result.status).toBe('cancelled');
 			expect(result.error).toBeTruthy();
 			expect(api.commit).not.toHaveBeenCalled();
+		});
+	});
+});
+
+describe('プロフィールのページの読み取り', () => {
+	const otherDomain = 'source.example';
+	const followSchema = schemas.follow;
+
+	function profileEnv() {
+		const env = setup();
+		const profile = concrntProfileUri(other, 'main');
+		env.docs.set(profile, record(profile, schemas.profile, { username: 'ふゆ', avatar: 'https://cdn.example/face.png', banner: 'https://cdn.example/banner.png', description: '海と空' }, other));
+		env.docs.set(`${profile}/links`, record(`${profile}/links`, 'https://schema.concrnt.world/p/links.json', {
+			links: [{ url: 'https://photo.example/fuyu' }, { url: 'http://plain.example/' }, { url: 'javascript:alert(1)' }, { url: 'https://bsky.app/profile/fuyu.example', title: 'Bluesky' }, { nope: true }],
+		}, other));
+		const getEntity = vi.fn(async (_ccid: string) => ({ kind: 'entity', author: other, schema: 'https://schema.concrnt.net/entity.json', value: { domain: otherDomain, alias: 'fuyu.example' }, createdAt: new Date('2025-04-02T03:00:00.000Z') }));
+		const requestConcrntApi = vi.fn(async (_host: string, endpoint: string, args?: Record<string, string>): Promise<unknown> => {
+			if (endpoint === 'net.concrnt.core.acknowledge-counts') return args?.from ? { [followSchema]: 120, other: 3 } : { [followSchema]: 98 };
+			if (endpoint === 'net.concrnt.core.acknowledges') return { items: [] as SignedDocument[], next: null, prev: null };
+			throw new Error('unexpected endpoint');
+		});
+		Object.assign(env.api, { getEntity, requestConcrntApi });
+		env.api.queryAll.mockImplementation(async query => {
+			const q = query as { parent?: string };
+			return q.parent === `cckv://${other}/concrnt.world/profiles` ? [
+				signed(record(concrntProfileUri(other, 'photo'), schemas.profile, { username: 'ふゆ｜写真' }, other)),
+				signed(record(concrntProfileUri(other, 'main'), schemas.profile, { username: 'ふゆ' }, other)),
+				signed(record(concrntProfileUri(self, 'main'), schemas.profile, { username: '別の人' })),
+			] : [];
+		});
+		return { ...env, getEntity, requestConcrntApi };
+	}
+
+	function ack(author: string): SignedDocument {
+		return signed({ kind: 'ack', schema: followSchema, author, associate: `cckv://${self}`, value: {}, createdAt: date }, `ccfs://${author}/ack`);
+	}
+
+	test('プロフィールの詳細：リンクは https だけ、数はフォローの ack、はじめた日・別名・サーバー・プロフィールの一覧', async () => {
+		const { api, service, requestConcrntApi } = profileEnv();
+		const detail = await service.getProfileDetail(other);
+		expect(detail).toMatchObject({
+			ccid: other, id: 'main', name: 'ふゆ', avatarUrl: 'https://cdn.example/face.png', bannerUrl: 'https://cdn.example/banner.png', description: '海と空',
+			alias: 'fuyu.example', domain: otherDomain, startedAt: '2025-04-02T03:00:00.000Z',
+			followingCount: 120, followersCount: 98, followsYou: false,
+			profiles: [{ id: 'main', name: 'ふゆ' }, { id: 'photo', name: 'ふゆ｜写真' }],
+			webUrl: `https://concrnt.world/${other}`,
+		});
+		expect(detail.links).toEqual([{ title: 'photo.example/fuyu', url: 'https://photo.example/fuyu' }, { title: 'Bluesky', url: 'https://bsky.app/profile/fuyu.example' }]);
+		// 数は相手のサーバーに、from と to を別々に聞く（world-app の User.stats と同じ）。
+		expect(requestConcrntApi).toHaveBeenCalledWith(otherDomain, 'net.concrnt.core.acknowledge-counts', { from: other });
+		expect(requestConcrntApi).toHaveBeenCalledWith(otherDomain, 'net.concrnt.core.acknowledge-counts', { to: other });
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('数が読めないときは null（0 と出さない）。読めて欄が無いときは 0', async () => {
+		const { service, requestConcrntApi } = profileEnv();
+		requestConcrntApi.mockImplementation(async (_host, endpoint, args) => {
+			if (endpoint === 'net.concrnt.core.acknowledge-counts') {
+				if (args?.from) throw new Error('offline');
+				return { other: 1 };
+			}
+			return { items: [], next: null, prev: null };
+		});
+		const detail = await service.getProfileDetail(other);
+		expect(detail.followingCount).toBeNull();
+		expect(detail.followersCount).toBe(0);
+	});
+
+	test.each([
+		['数でない', { [schemas.follow]: 'many' }],
+		['負の数', { [schemas.follow]: -1 }],
+		['配列', [1, 2]],
+	])('数の答えが%sときは null', async (_label, answer) => {
+		const { service, requestConcrntApi } = profileEnv();
+		requestConcrntApi.mockImplementation(async (_host, endpoint) => endpoint === 'net.concrnt.core.acknowledge-counts' ? answer : { items: [], next: null, prev: null });
+		const detail = await service.getProfileDetail(other);
+		expect(detail.followingCount).toBeNull();
+		expect(detail.followersCount).toBeNull();
+	});
+
+	test('相手のサーバーが分からないときは数を聞かず null', async () => {
+		const { service, getEntity, requestConcrntApi } = profileEnv();
+		getEntity.mockRejectedValue(new Error('offline'));
+		const detail = await service.getProfileDetail(other);
+		expect(detail.followingCount).toBeNull();
+		expect(detail.followersCount).toBeNull();
+		expect(detail.startedAt).toBeUndefined();
+		expect(requestConcrntApi.mock.calls.some(call => call[1] === 'net.concrnt.core.acknowledge-counts')).toBe(false);
+	});
+
+	test('フォローされています：自分のサーバーの自分あての ack に、相手が書いたものがあるとき（ページをたどる）', async () => {
+		const { service, requestConcrntApi } = profileEnv();
+		requestConcrntApi.mockImplementation(async (_host, endpoint, args) => {
+			if (endpoint === 'net.concrnt.core.acknowledges') return args?.until ? { items: [ack(other)], next: null, prev: null } : { items: [ack('con1someone')], next: 'page-2', prev: null };
+			return {};
+		});
+		expect((await service.getProfileDetail(other)).followsYou).toBe(true);
+		expect(requestConcrntApi).toHaveBeenCalledWith(home, 'net.concrnt.core.acknowledges', { to: self, schema: schemas.follow, limit: '100' });
+		expect(requestConcrntApi).toHaveBeenCalledWith(home, 'net.concrnt.core.acknowledges', { to: self, schema: schemas.follow, limit: '100', until: 'page-2' });
+	});
+
+	test('フォローされています：読めないとき・自分自身のときは出さない', async () => {
+		const { service, requestConcrntApi } = profileEnv();
+		requestConcrntApi.mockImplementation(async (_host, endpoint) => {
+			if (endpoint === 'net.concrnt.core.acknowledges') throw new Error('offline');
+			return {};
+		});
+		expect((await service.getProfileDetail(other)).followsYou).toBe(false);
+		requestConcrntApi.mockImplementation(async (_host, endpoint) => endpoint === 'net.concrnt.core.acknowledges' ? { items: [ack(self)], next: null, prev: null } : {});
+		expect((await service.getProfileDetail(self)).followsYou).toBe(false);
+	});
+
+	test('プロフィールの一覧が読めないときは、いま見ているものだけ', async () => {
+		const { api, service } = profileEnv();
+		api.queryAll.mockRejectedValue(new Error('offline'));
+		expect((await service.getProfileDetail(other)).profiles).toEqual([{ id: 'main', name: 'ふゆ' }]);
+	});
+
+	test('CCID とプロフィールの名前は確かめてから読む', async () => {
+		const { api, service } = profileEnv();
+		await expect(service.getProfileDetail('con1/../x')).rejects.toThrow();
+		await expect(service.getProfileDetail(other, '../lists')).rejects.toThrow();
+		expect(api.getDocument).not.toHaveBeenCalled();
+	});
+
+	test('コンカレの公式アプリのプロフィールの URL', () => {
+		expect(concrntProfileWebUrl(other, 'main')).toBe(`https://concrnt.world/${other}`);
+		expect(concrntProfileWebUrl(other, 'photo')).toBe(`https://concrnt.world/${other}/profile/photo`);
+	});
+
+	describe('その人の TL', () => {
+		const homePrefix = `${concrntTimelineUri(other, 'main', 'home')}/`;
+		const post = (id: string, value: Record<string, unknown> = { body: id }, schema: string = schemas.markdown) => {
+			const key = `${concrntProfileUri(other, 'main')}/posts/${id}`;
+			return record(key, schema, value, other);
+		};
+
+		test('投稿：home-timeline の下を新しい順に読み、参照は指す先を読んで次のカーソルを返す', async () => {
+			const { api, docs, service } = profileEnv();
+			const one = post('one');
+			const two = post('two');
+			docs.set(one.key!, one);
+			docs.set(two.key!, two);
+			api.query.mockResolvedValue({ items: [signed(record(`${homePrefix}ref-two`, schemas.reference, { href: two.key }, other), 'ccfs://r2'), signed(one, 'ccfs://one')], next: 'cursor-1', prev: null });
+			const page = await service.getUserTimeline(other, 'main', 'posts');
+			expect(page.items.map(item => item.uri)).toEqual([two.key, one.key]);
+			expect(page.next).toBe('cursor-1');
+			expect(api.query.mock.calls[0]?.[0]).toEqual({ prefix: homePrefix, limit: 20 });
+			await service.getUserTimeline(other, 'main', 'posts', 'cursor-1');
+			expect(api.query.mock.calls[1]?.[0]).toEqual({ prefix: homePrefix, limit: 20, until: 'cursor-1' });
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('同じカーソルが返ったら終わりにする', async () => {
+			const { api, service } = profileEnv();
+			api.query.mockResolvedValue({ items: [], next: 'same', prev: null });
+			expect((await service.getUserTimeline(other, 'main', 'posts', 'same')).next).toBeNull();
+		});
+
+		test('メディア：画像の型で絞り、画像の無いものは出さない', async () => {
+			const { api, docs, service } = profileEnv();
+			const withImage = post('img', { body: '', medias: [{ mediaURL: 'https://cdn.example/a.png', mediaType: 'image/png' }] }, schemas.media);
+			const empty = post('empty', { body: '' }, schemas.media);
+			docs.set(withImage.key!, withImage);
+			docs.set(empty.key!, empty);
+			api.query.mockResolvedValue({ items: [signed(withImage, 'ccfs://img'), signed(empty, 'ccfs://empty')], next: null, prev: null });
+			const page = await service.getUserTimeline(other, 'main', 'media');
+			expect(page.items.map(item => item.uri)).toEqual([withImage.key]);
+			expect(api.query.mock.calls[0]?.[0]).toEqual({ prefix: homePrefix, limit: 20, schema: schemas.media });
+		});
+
+		test('アクティビティ：activity-timeline を読み、返信・リルートの関連は投稿を出し、ほかの関連は飛ばす', async () => {
+			const { api, docs, service } = profileEnv();
+			const reply = post('reply');
+			docs.set(reply.key!, reply);
+			const replyAssociation = signed({ kind: 'association', schema: schemas.replyAssociation, author: other, associate: original, value: { targetURI: reply.key }, createdAt: date }, 'ccfs://assoc-reply');
+			const reaction = signed({ kind: 'association', schema: schemas.reaction, author: other, associate: original, value: { shortcode: 'x', imageUrl: 'https://cdn.example/x.png' }, createdAt: date }, 'ccfs://assoc-reaction');
+			api.query.mockResolvedValue({ items: [replyAssociation, reaction], next: null, prev: null });
+			const page = await service.getUserTimeline(other, 'main', 'activity');
+			expect(page.items.map(item => item.uri)).toEqual([reply.key]);
+			expect(page.unavailable).toBe(0);
+			expect(api.query.mock.calls[0]?.[0]).toEqual({ prefix: `${concrntTimelineUri(other, 'main', 'activity')}/`, limit: 20 });
+		});
+
+		test('読めない投稿は数えて、ほかは出す', async () => {
+			const { api, docs, service } = profileEnv();
+			const one = post('one');
+			docs.set(one.key!, one);
+			api.query.mockResolvedValue({ items: [signed(record(`${homePrefix}gone`, schemas.reference, { href: `${concrntProfileUri(other, 'main')}/posts/gone` }, other), 'ccfs://gone'), signed(one, 'ccfs://one')], next: null, prev: null });
+			const page = await service.getUserTimeline(other, 'main', 'posts');
+			expect(page.items.map(item => item.uri)).toEqual([one.key]);
+			expect(page.unavailable).toBe(1);
 		});
 	});
 });

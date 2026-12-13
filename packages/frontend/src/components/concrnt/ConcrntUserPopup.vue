@@ -31,6 +31,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<div v-else :class="$style.noDescription">{{ userPopupCopy.noDescription }}</div>
 			<div :class="$style.actions">
+				<button class="_button" :class="$style.actionBtn" data-open-profile @click="openProfile"><i class="ti ti-user"></i><span>{{ userPopupCopy.openProfile }}</span></button>
 				<button class="_button" :class="$style.actionBtn" @click="copyId"><i class="ti ti-copy"></i><span>{{ userPopupCopy.copyId }}</span></button>
 			</div>
 		</div>
@@ -47,6 +48,7 @@ import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntContentParts, concrntDisplayName } from '@/utility/concrnt/content.js';
 import { concrntAvatarUrl, concrntBannerUrl, concrntEmojiUrl } from '@/utility/concrnt/media.js';
+import { openConcrntUser } from '@/utility/concrnt/composer.js';
 import { i18n } from '@/i18n.js';
 const userPopupCopy = i18n.ts._hata._concrnt._userPopup;
 const userPopupCopyX = i18n.tsx._hata._concrnt._userPopup;
@@ -74,6 +76,12 @@ const bannerSrc = computed(() => concrntBannerUrl(profile.value?.bannerUrl));
 const descriptionParts = computed(() => profile.value?.description ? concrntContentParts(profile.value.description) : []);
 
 function close(): void { modal.value?.close(); }
+
+/** 小窓を閉じて、プロフィールのページへ進む（設計書 6.4）。小窓はページの外に出るので、メインのルーターで進む。 */
+function openProfile(): void {
+	close();
+	void openConcrntUser(props.ccid, profileId.value);
+}
 
 function copyId(): void {
 	copyToClipboard(props.ccid);

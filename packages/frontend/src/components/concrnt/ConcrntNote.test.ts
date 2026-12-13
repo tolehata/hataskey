@@ -16,7 +16,9 @@ const calls = vi.hoisted(() => ({
 	previews: [] as string[],
 	mfm: [] as Record<string, unknown>[],
 	resolve: vi.fn(),
+	push: vi.fn(),
 }));
+vi.mock('@/router.js', () => ({ mainRouter: { pushByPath: calls.push } }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
 	return {
@@ -374,5 +376,24 @@ describe('ConcrntNote: 画像はメディアプロキシを通す', () => {
 			reactions: [{ imageUrl: 'http://cdn.example/like.png', shortcode: 'like', count: 1, ownAssociationUris: [] }],
 		});
 		expect(el.querySelectorAll('img')).toHaveLength(0);
+	});
+});
+
+describe('ConcrntNote: プロフィールのページを開く', () => {
+	test('書き手の名前を押すと、プロフィールのページへ進む（サブプロフィールはその名前も付ける）', async () => {
+		calls.push.mockClear();
+		const el = await mount({ authorProfile: 'photo' });
+		const name = [...el.querySelectorAll('header button')].find(button => button.textContent === '旗茶') as HTMLButtonElement;
+		name.click();
+		await flush();
+		expect(calls.push).toHaveBeenCalledExactlyOnceWith('/concrnt/users/con1author/photo');
+	});
+
+	test('リルートした人の名前からも開く。メインのプロフィールは名前を付けない', async () => {
+		calls.push.mockClear();
+		const el = await mount({ kind: 'reroute', targetUri: undefined });
+		(el.querySelector('[class*="rerouteName"]') as HTMLButtonElement).click();
+		await flush();
+		expect(calls.push).toHaveBeenCalledExactlyOnceWith('/concrnt/users/con1author');
 	});
 });
