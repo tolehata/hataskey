@@ -59,7 +59,7 @@ const realtimeStates = new Map<symbol, RealtimeState>();
 </script>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { getScrollContainer, scrollToTop } from '@@/js/scroll.js';
 import { useDocumentVisibility } from '@@/js/use-document-visibility.js';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
@@ -185,8 +185,12 @@ watch(() => props.listUri, (uri, before) => {
 	request++;
 	retarget();
 	messages.value = []; next.value = null; unavailable.value = 0;
+	// 同じ時に active も変わっても、読むのは 1 度だけ（下の active の見張りは、この回は読まない）。
+	retargetedInTick = true;
+	void nextTick(() => { retargetedInTick = false; });
 	void load(false);
 });
+let retargetedInTick = false;
 
 function clear(): void {
 	request++;
@@ -383,7 +387,7 @@ watch(realtimeOn, on => {
 watch(() => state.revision, clear);
 watch(() => [state.status, state.busy] as const, ([status, connecting]) => { if (status === 'connected' && !connecting) void load(false); });
 watch(() => props.active, active => {
-	if (!active) { request++; loading.value = false; } else if (state.status === 'connected' && !messages.value.length) void load(false);
+	if (!active) { request++; loading.value = false; } else if (state.status === 'connected' && !messages.value.length && !retargetedInTick) void load(false);
 });
 watch(concrntPostedRevision, () => { if (props.active && state.status === 'connected') void load(false); });
 onMounted(async () => {
@@ -398,7 +402,8 @@ onBeforeUnmount(() => {
 });
 
 /** Shells call this from their compose button while CTL is shown. */
-async function focusComposer(): Promise<void> { await openConcrntPostForm(); }
+// 旗鯖fork: 列が自分のリストを持つときは、そのリストを投稿の既定の送り先にする（共有の選びではなく）。
+async function focusComposer(): Promise<void> { await openConcrntPostForm(props.listUri !== undefined ? { list: props.listUri } : {}); }
 
 defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(false), focusComposer, selectList });
 </script>

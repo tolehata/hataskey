@@ -7,9 +7,12 @@ import { describe, expect, test, vi } from 'vitest';
 const fixtures = vi.hoisted(() => ({ consent: true, run: vi.fn() }));
 // composer.ts は runtime.js 経由で画面の部品まで読むので、純粋な関数だけ試すために切り離す。
 vi.mock('./runtime.js', () => ({ concrntState: { settings: { profile: 'main' }, revision: 0 }, loadConcrntListSelection: vi.fn(), runConcrntAction: fixtures.run, saveConcrntListSelection: vi.fn() }));
+const popups = vi.hoisted(() => ({ calls: [] as Array<{ closed: () => void }> }));
+vi.mock('@/os.js', () => ({ popup: (_component: unknown, _props: unknown, handlers: { closed: () => void }) => { popups.calls.push(handlers); return { dispose: vi.fn() }; } }));
+vi.mock('@/components/concrnt/ConcrntPostFormDialog.vue', () => ({ default: {} }));
 vi.mock('./consent.js', () => ({ hasConcrntConsent: () => fixtures.consent }));
 
-import { concrntListState, concrntPinState, concrntSelectedList, concrntVisiblePins, refreshConcrntPins, saveConcrntPins } from './composer.js';
+import { concrntDestinations, concrntDraft, concrntListState, concrntPinState, concrntPostHome, concrntSelectedList, openConcrntPostForm, concrntVisiblePins, refreshConcrntPins, saveConcrntPins } from './composer.js';
 import type { ConcrntList } from './types.js';
 
 const pin = (uri: string) => ({ uri, defaultPostHome: false, defaultPostTimelines: [] as string[] });
@@ -63,5 +66,65 @@ describe('選んでいるリスト', () => {
 		expect(concrntSelectedList.value?.uri).toBe('b');
 		concrntListState.uri = '';
 		concrntListState.items = [];
+	});
+});
+
+describe('投稿の既定の送り先（開いた所のリスト）', () => {
+	const withDefaults = (uri: string, timelines: string[], home: boolean) => ({ ...list(uri), defaultPostTimelines: timelines, defaultPostHome: home }) as ConcrntList;
+	const close = () => { popups.calls.splice(0).forEach(handlers => handlers.closed()); };
+
+	function setup() {
+		close();
+		concrntDraft.profile = null; concrntDraft.postHome = null; concrntDraft.destinations = null;
+		concrntListState.items = [withDefaults('x', ['community-x'], false), withDefaults('y', ['community-y'], true)];
+		concrntListState.uri = 'x'; // ナビバーはリスト X
+	}
+
+	test('列がホームなら、ナビバーの X ではなくホームだけ（postHome=true・ほかの送り先 0）', async () => {
+		setup();
+		await openConcrntPostForm({ list: '' });
+		expect(concrntPostHome.value).toBe(true);
+		expect(concrntDestinations.value).toEqual([]);
+		close();
+	});
+
+	test('列がリスト Y なら Y の既定。消えたリストはホームだけ', async () => {
+		setup();
+		await openConcrntPostForm({ list: 'y' });
+		expect(concrntDestinations.value).toEqual(['community-y']);
+		close();
+		await openConcrntPostForm({ list: 'gone' });
+		expect(concrntPostHome.value).toBe(true);
+		expect(concrntDestinations.value).toEqual([]);
+		close();
+	});
+
+	test('窓の中で直した送り先は、渡したリストで上書きしない', async () => {
+		setup();
+		concrntDraft.destinations = ['mine'];
+		concrntDraft.postHome = false;
+		await openConcrntPostForm({ list: 'y' });
+		expect(concrntDestinations.value).toEqual(['mine']);
+		expect(concrntPostHome.value).toBe(false);
+		close();
+		concrntDraft.destinations = null; concrntDraft.postHome = null;
+	});
+
+	test('窓を閉じたあとのナビバーからの投稿は、またナビバーの選び（渡したリストは居座らない）', async () => {
+		setup();
+		await openConcrntPostForm({ list: '' });
+		close();
+		await openConcrntPostForm();
+		expect(concrntDestinations.value).toEqual(['community-x']);
+		expect(concrntPostHome.value).toBe(false);
+		close();
+	});
+
+	test('窓が開いている間は、別の所から開いても送り先を替えない', async () => {
+		setup();
+		await openConcrntPostForm({ list: 'y' });
+		await openConcrntPostForm({ list: '' });
+		expect(concrntDestinations.value).toEqual(['community-y']);
+		close();
 	});
 });

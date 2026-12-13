@@ -113,6 +113,8 @@ watch([connected, () => concrntState.revision, () => props.columnId], () => {
 	if (connected.value) void refreshConcrntPins();
 }, { immediate: true });
 watch(connected, value => { if (!value) panel.value = null; });
+// 狭くなったら、開き口の無くなる「探す」「リストを編集」の板は閉じる。
+watch(narrow, value => { if (value && (panel.value === 'lists' || panel.value === 'explore')) panel.value = null; });
 
 // ===== 列の幅 =====
 let observer: ResizeObserver | null = null;

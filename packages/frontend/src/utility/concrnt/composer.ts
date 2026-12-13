@@ -66,15 +66,25 @@ export function resetConcrntDestinations(): void {
 export const concrntSelectedList = computed(() => concrntListState.uri
 	? concrntListState.items.find(list => list.uri === concrntListState.uri)
 	: undefined);
+/**
+ * 旗鯖fork: 投稿窓を開いた所が自分のリストを持つとき（デッキの CTL の列）、そのリストの URI（空文字はホーム）。
+ * null はナビバーと共有の選び（concrntListState.uri）。開く側が渡し、窓を閉じたら null に戻る（居座らない）。
+ */
+const concrntPostSource = ref<string | null>(null);
+/** 投稿の既定の送り先を決めるリスト。渡されたリストが無い・消えているときは、ホームだけ（設計書の裁定 15）。 */
+const concrntPostList = computed(() => {
+	const uri = concrntPostSource.value ?? concrntListState.uri;
+	return uri ? concrntListState.items.find(list => list.uri === uri) : undefined;
+});
 /** A list's default profile is used only if it is one of this account's profiles. */
 export const concrntPostProfile = computed(() => {
 	const owned = (id: string | null | undefined) => id != null && (concrntState.profiles.length === 0 || concrntState.profiles.some(profile => profile.id === id));
 	if (owned(concrntDraft.profile)) return concrntDraft.profile!;
-	const preset = concrntSelectedList.value?.defaultProfile;
+	const preset = concrntPostList.value?.defaultProfile;
 	return owned(preset) ? preset! : concrntState.settings.profile;
 });
-export const concrntDestinations = computed(() => concrntDraft.destinations ?? concrntSelectedList.value?.defaultPostTimelines ?? []);
-export const concrntPostHome = computed(() => concrntDraft.postHome ?? concrntSelectedList.value?.defaultPostHome !== false);
+export const concrntDestinations = computed(() => concrntDraft.destinations ?? concrntPostList.value?.defaultPostTimelines ?? []);
+export const concrntPostHome = computed(() => concrntDraft.postHome ?? concrntPostList.value?.defaultPostHome !== false);
 export const concrntDestinationsCustomized = computed(() => concrntDraft.profile != null || concrntDraft.postHome != null || concrntDraft.destinations != null);
 /** Communities the user has put in a list (world-app's "known communities"), plus each list's own post defaults. */
 export const concrntKnownTimelines = computed(() => [...new Set(concrntListState.items.flatMap(list => [...(list.communities ?? []), ...list.defaultPostTimelines]))]);
@@ -89,7 +99,7 @@ export const concrntDestinationLabel = computed(() => {
 export const concrntDestinationProblem = computed(() => {
 	if (concrntListState.pending) return composerCopy.saving;
 	if (!concrntListState.selectionReady || !concrntListState.ready) return composerCopy.notReady;
-	if (concrntListState.uri && !concrntSelectedList.value && !concrntDestinationsCustomized.value) return composerCopy.listNotFound;
+	if (concrntPostSource.value === null && concrntListState.uri && !concrntSelectedList.value && !concrntDestinationsCustomized.value) return composerCopy.listNotFound;
 	if (!concrntPostHome.value && !concrntDestinations.value.length) return composerCopy.noDestination;
 	return '';
 });
@@ -227,17 +237,20 @@ export async function openConcrntUser(ccid: string, profile = 'main', router?: {
 let dialogOpen = false;
 
 /** Open the CTL post form. A reply/quote target replaces the previous one unless a send is unresolved. */
-export async function openConcrntPostForm(options: { target?: ConcrntMessage; mode?: 'reply' | 'quote' } = {}): Promise<void> {
+export async function openConcrntPostForm(options: { target?: ConcrntMessage; mode?: 'reply' | 'quote'; list?: string } = {}): Promise<void> {
 	if (options.target && !concrntDraft.blocked) {
 		concrntDraft.target = options.target;
 		concrntDraft.mode = options.mode ?? 'reply';
 	}
 	if (dialogOpen) return;
 	dialogOpen = true;
+	// 開いている窓の送り先は途中で替えない。開くたびに、渡されたリスト（無ければ共有の選び）で決め直す。
+	concrntPostSource.value = options.list ?? null;
 	try {
-		await openDialog(() => import('@/components/concrnt/ConcrntPostFormDialog.vue'), {}, () => { dialogOpen = false; });
+		await openDialog(() => import('@/components/concrnt/ConcrntPostFormDialog.vue'), {}, () => { dialogOpen = false; concrntPostSource.value = null; });
 	} catch (error) {
 		dialogOpen = false;
+		concrntPostSource.value = null;
 		throw error;
 	}
 }

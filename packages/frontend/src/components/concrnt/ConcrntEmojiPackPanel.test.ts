@@ -201,6 +201,27 @@ describe('絵文字パックの板', () => {
 		for (const fn of Object.values(calls.client)) expect(fn).not.toHaveBeenCalled();
 	});
 
+	test('デッキの列のなかでは、同じ列の開くボタンだけを無視する（ほかの列の開くボタンを押したら閉じる）', async () => {
+		const closed = vi.fn();
+		const column = window.document.createElement('div');
+		column.setAttribute('data-concrnt-deck-column', '');
+		const own = window.document.createElement('span');
+		own.setAttribute('data-concrnt-panel-opener', '');
+		const target = window.document.createElement('div');
+		column.append(own, target);
+		const other = window.document.createElement('span');
+		other.setAttribute('data-concrnt-panel-opener', '');
+		window.document.body.append(column, other);
+		const app = createApp({ render: () => h(ConcrntEmojiPackPanel, { onClosed: closed }) });
+		app.mount(target);
+		cleanups.push(() => { app.unmount(); column.remove(); other.remove(); });
+		await flush();
+		own.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		expect(closed).not.toHaveBeenCalled();
+		other.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+		expect(closed).toHaveBeenCalledTimes(1);
+	});
+
 	test('Esc と外を押すと閉じる知らせ。板の中と 2 段目の開くボタンでは閉じない。板の中に × は無い', async () => {
 		const { target, closed, outside, opener } = await mountPanel();
 		expect(target.querySelector('.ti-x')).toBeNull();

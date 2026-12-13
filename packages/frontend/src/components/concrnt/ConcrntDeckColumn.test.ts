@@ -240,6 +240,20 @@ describe('デッキの CTL の列', () => {
 		expect(host.querySelector('[data-list-editor]')).toBeNull();
 	});
 
+	test('列が狭くなったら、開いていた「リストを編集」の板は閉じる（絵文字パックの板は残る）', async () => {
+		const { tools, host } = await mountColumn('col-a');
+		await resize(500);
+		tools().find(tool => tool.dataset.panel === 'lists')!.click();
+		await flush();
+		expect(host.querySelector('[data-list-editor]')).not.toBeNull();
+		await resize(300);
+		expect(host.querySelector('[data-list-editor]')).toBeNull();
+		tools().find(tool => tool.dataset.panel === 'emoji')!.click();
+		await flush();
+		await resize(250);
+		expect(host.querySelector('[data-emoji-panel]')).not.toBeNull();
+	});
+
 	test('頭の鉛筆で、その列の本体の TL の投稿欄を開く', async () => {
 		const { host } = await mountColumn('col-a');
 		host.querySelector<HTMLButtonElement>('button[aria-label="コンカレントに投稿"]')!.click();

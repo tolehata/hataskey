@@ -418,6 +418,17 @@ describe('CTL realtime', () => {
 			expect(calls.saveSelection).not.toHaveBeenCalled();
 		});
 
+		test('selecting a list while becoming active loads once, not twice', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			const { props } = await mountTimeline({ listUri: '', active: false });
+			calls.client.getTimeline.mockClear();
+			props.listUri = 'list-other';
+			props.active = true;
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+		});
+
 		test('a list that no longer exists shows home without an error', async () => {
 			calls.client.getLists.mockResolvedValue(twoLists);
 			const { target } = await mountTimeline({ listUri: 'gone-list' });

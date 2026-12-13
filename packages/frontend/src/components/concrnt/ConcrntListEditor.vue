@@ -213,7 +213,12 @@ function onPointerdown(event: Event): void {
 	const target = event.target as Node | null;
 	if (!target || rootEl.value?.contains(target)) return;
 	// 2 段目の開いたボタンは、自分で開け閉めする（ここで閉じると、押した知らせで開き直す）。
-	if (target instanceof Element && target.closest('[data-concrnt-panel-opener]')) return;
+	// 旗鯖fork: デッキの列のなかでは、同じ列の開いたボタンだけを無視する（ほかの列のボタンを押したら、この列の板は閉じる）。
+	const opener = target instanceof Element ? target.closest('[data-concrnt-panel-opener]') : null;
+	if (opener) {
+		const column = rootEl.value?.closest('[data-concrnt-deck-column]');
+		if (!column || column.contains(opener)) return;
+	}
 	emit('close');
 }
 
