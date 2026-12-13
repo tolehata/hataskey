@@ -150,6 +150,62 @@ describe('コンカレントの読み取り', () => {
 		expect(api.commit).not.toHaveBeenCalled();
 	});
 
+	// 旗鯖fork: 本物のサーバーで、公式アプリで作った古いリストが parent と schema の絞り込みに出なかった（parent だけなら出る。V6・裁定 34）。
+	test('リストは parent だけで読んで schema で手元で絞り、ピンにだけある自分のリストは 1 件ずつ読んで足す', async () => {
+		const { api, docs, service } = setup();
+		const parent = `${concrntProfileUri(self, 'main')}/lists`;
+		const queried = `${parent}/1700000000001`;
+		const legacy = `${parent}/sq6v47jd149h0q4j0068ppqzat0`;
+		const missing = `${parent}/1787905205231`;
+		const notList = `${parent}/note`;
+		const foreign = `${concrntProfileUri(other, 'main')}/lists/1`;
+		const work = `${concrntProfileUri(self, 'work')}/lists/1`;
+		docs.set(parent, record(parent, schemas.pinnedLists, [{ uri: legacy }, { uri: missing }, { uri: notList }, { uri: foreign }, { uri: work }, { uri: queried }]));
+		docs.set(legacy, record(legacy, schemas.list, { name: '公式アプリのリスト' }));
+		docs.set(notList, record(notList, schemas.markdown, { body: 'リストではない' }));
+		docs.set(foreign, record(foreign, schemas.list, { name: 'ほかの人' }, other));
+		docs.set(work, record(work, schemas.list, { name: '別のプロフィール' }));
+		api.getDocument.mockImplementation(async (uri: string) => {
+			const document = docs.get(uri);
+			if (!document) throw new ConcrntProtocolError('network', 404);
+			return structuredClone(document);
+		});
+		api.queryAll.mockImplementation(async query => {
+			const q = query as { parent?: string; prefix?: string; schema?: string };
+			// サーバーは schema で絞ると古いリストを落とす。parent だけなら、schema 違いの行も混ぜて返す。
+			if (q.parent === parent) return q.schema ? [signed(record(queried, schemas.list, { name: '新しいリスト' }))] : [
+				signed(record(queried, schemas.list, { name: '新しいリスト' })),
+				signed(record(`${parent}/other`, 'https://schema.concrnt.world/s/other.json', { name: '別の文書' })),
+			];
+			return [];
+		});
+		const lists = await service.getLists('main');
+		expect(lists.map(list => [list.uri, list.name, list.pinned])).toEqual([[legacy, '公式アプリのリスト', true], [queried, '新しいリスト', true]]);
+		expect(api.queryAll).toHaveBeenCalledWith({ parent }, home, { cache: 'no-cache' });
+		// ピンにだけある URI は、自分の main のリストの形のものだけを読む（ほかの人・別のプロフィールは読まない）。
+		const read = api.getDocument.mock.calls.map(call => call[0]);
+		expect(read).toEqual(expect.arrayContaining([legacy, missing, notList]));
+		expect(read).not.toContain(foreign);
+		expect(read).not.toContain(work);
+		expect(api.commit).not.toHaveBeenCalled();
+	});
+
+	test('ピンにだけあるリストが読めないときは、黙って飛ばしてほかのリストを出す', async () => {
+		const { api, docs, service } = setup();
+		const parent = `${concrntProfileUri(self, 'main')}/lists`;
+		const queried = `${parent}/1700000000001`;
+		const broken = `${parent}/1700000000002`;
+		docs.set(parent, record(parent, schemas.pinnedLists, [{ uri: broken }, { uri: queried }]));
+		api.getDocument.mockImplementation(async (uri: string) => {
+			if (uri === broken) throw new ConcrntProtocolError('network', 500);
+			const document = docs.get(uri);
+			if (!document) throw new ConcrntProtocolError('network', 404);
+			return structuredClone(document);
+		});
+		api.queryAll.mockImplementation(async query => (query as { parent?: string }).parent === parent ? [signed(record(queried, schemas.list, { name: '新しいリスト' }))] : []);
+		expect((await service.getLists('main')).map(list => list.uri)).toEqual([queried]);
+	});
+
 	test.each([
 		new ConcrntProtocolError('network', 403),
 		new ConcrntProtocolError('network', 500),

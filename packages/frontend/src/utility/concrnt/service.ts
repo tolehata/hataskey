@@ -1003,13 +1003,26 @@ export class ConcrntService {
 				if (isNotFound(error)) return null;
 				throw error;
 			}),
-			this.api.queryAll({ parent, schema: CONCRNT_SCHEMAS.list }, this.domain, { cache: 'no-cache' }),
+			// 旗鯖fork: schema で絞らず parent だけで読む。サーバーの schema の絞り込みは、公式アプリで作った古いリストを落とす（V6・裁定 34）。
+			this.api.queryAll({ parent }, this.domain, { cache: 'no-cache' }),
 		]);
 		this.check();
 		const pins = Array.isArray(pinsResult?.value) ? pinsResult.value.map(valueOf) : [];
-		const lists = await Promise.all(docs.map(async sd => {
-			const doc = parseSigned(sd);
-			const uri = doc.key ?? sd.cckv;
+		// 直下の文書を、文書の schema（list.json）で手元で絞る（読めない行・ほかの schema の行は飛ばす）。
+		const found = docs.flatMap(sd => {
+			let doc: WireDocument;
+			try { doc = parseSigned(sd); } catch { return []; }
+			return doc.schema === CONCRNT_SCHEMAS.list ? [{ doc, uri: doc.key ?? sd.cckv }] : [];
+		});
+		// ピンにあって一覧に無い自分のリストは、その URI を 1 件ずつ読んで足す（world-app のサイドバーと同じ。読めない・404・list でないものは黙って飛ばす）。
+		const seen = new Set(found.map(item => item.uri));
+		const pinOnly = [...new Set(pins.flatMap(pin => stringOf(pin.uri) ?? []))].filter(uri => !seen.has(uri) && this.isOwnListOf(uri, profile));
+		const extra = await Promise.all(pinOnly.map(async uri => {
+			const doc = await this.api.getDocument<unknown>(uri, this.domain, { cache: 'no-cache' }).catch(() => null);
+			return doc && doc.schema === CONCRNT_SCHEMAS.list ? [{ doc: doc as WireDocument, uri: doc.key ?? uri }] : [];
+		}));
+		this.check();
+		const lists = await Promise.all([...found, ...extra.flat()].map(async ({ doc, uri }) => {
 			if (!uri.startsWith(`${parent}/`) || doc.author !== this.ccid) throw new Error(serviceCopy.listOwnerUnknown);
 			const entries = await this.api.queryAll({ prefix: `${uri}/` }, this.domain, { cache: 'no-cache' });
 			this.check();
@@ -1034,6 +1047,15 @@ export class ConcrntService {
 			const bIndex = pins.findIndex(pin => pin.uri === b.uri);
 			return (aIndex < 0 ? Infinity : aIndex) - (bIndex < 0 ? Infinity : bIndex) || a.name.localeCompare(b.name);
 		});
+	}
+
+	/** uri が、そのプロフィールの自分のリストの形（exactOwnListUri）か。ピンにだけある URI を読む前に確かめる。 */
+	private isOwnListOf(uri: string, profile: string): boolean {
+		try {
+			return this.exactOwnListUri(uri).profile === profileName(profile);
+		} catch {
+			return false;
+		}
 	}
 
 	/** ピンの文書を読む。文書が無いときだけ空とみなし、配列でない中身は null で返す（書き込みは拒む）。 */
