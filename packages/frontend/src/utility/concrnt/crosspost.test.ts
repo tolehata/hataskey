@@ -93,6 +93,15 @@ describe('planConcrntCrosspost: 送る', () => {
 		expect(p.warnings).toContainEqual({ kind: 'nonImageFile', count: 1 });
 		expect(p.warnings).toContainEqual({ kind: 'mfmMotionDropped', names: ['tada'] });
 	});
+	test('SVG（コンカレントに上げられない画像）は画像以外の添付ファイルに数え、画像付きにしない', () => {
+		const p = planConcrntCrosspost(src({ text: 'ロゴ', files: [img('s', 'image/svg+xml')] }), none);
+		expect(p).toMatchObject({ send: true, schema: 'mfm', body: 'ロゴ', images: [] });
+		if (p.send) expect(p.warnings).toContainEqual({ kind: 'nonImageFile', count: 1 });
+		expect(planConcrntCrosspost(src({ text: null, files: [img('s', 'image/svg+xml')] }), none)).toEqual({ send: false, skip: 'empty' });
+		const mixed = planConcrntCrosspost(src({ text: null, files: [img('s', 'image/svg+xml'), img('a')] }), none);
+		expect(mixed).toMatchObject({ send: true, schema: 'media' });
+		if (mixed.send) expect(mixed.images.map(f => f.id)).toEqual(['a']);
+	});
 	test('画像だけで本文なしも送る', () => {
 		const p = planConcrntCrosspost(src({ text: null, files: [img('a')] }), none);
 		expect(p).toMatchObject({ send: true, schema: 'media', body: '' });

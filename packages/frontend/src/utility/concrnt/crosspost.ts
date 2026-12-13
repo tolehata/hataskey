@@ -62,7 +62,8 @@ function uniq(xs: string[]): string[] {
 export function planConcrntCrosspost(source: ConcrntCrosspostSource, customEmojiNames: ReadonlySet<string>): ConcrntCrosspostPlan {
 	const text = source.text ?? '';
 	const hasText = text.trim() !== '';
-	const images = source.files.filter(f => f.type.startsWith('image/'));
+	// 上げられない画像（SVG など）は、画像以外の添付ファイルとして数える（送ってから失敗しないように）。
+	const images = source.files.filter(f => isConcrntUploadableImage(f.type));
 
 	if (source.cw != null) return { send: false, skip: 'cw' };
 	if (source.visibility !== 'public') return { send: false, skip: 'visibility' };
