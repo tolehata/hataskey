@@ -196,4 +196,47 @@ describe('cards the merged PC home adds from outside the Hatask page (Hatask int
 		account.value = { id: 'me' };
 		expect((await mount('login', host)).querySelector('[data-home-extra]')).toBeNull();
 	});
+
+	// 2026-12-13 前からあったこと：細い列（ホームの幅 1100px 前後）で、HataFeed の件数の丸が「ALL」に重なっていた。
+	// 見出しの字と件数は、見出しの中の 1 行の入れ物に入れ、入りきらないときは件数が引っ込む（字は切らない。字も入らなければ「…」で切る）
+	test('HataFeed and Notifications keep the count in a line of its own inside the heading', async () => {
+		for (const [kind, words, count] of [['feed', 'HataFeed', '1'], ['notices', 'Notifications', '3']]) {
+			const root = await mount(kind, shellHost());
+			const heading = root.querySelector(`[data-home-extra="${kind}"] h2`)!;
+			const badge = heading.querySelector('[data-season-count]')!;
+			expect(heading.textContent).toBe(`${words}${count}`);
+			expect(badge.textContent).toBe(count);
+			expect(badge.parentElement).not.toBe(heading);
+			expect(badge.parentElement!.parentElement).toBe(heading);
+			expect([...badge.parentElement!.children].map(el => el.textContent)).toEqual([words, count]);
+			cleanup?.();
+			cleanup = undefined;
+		}
+	});
+
+	test('the count steps aside before the heading runs into ALL, and narrow columns tighten the buttons', async () => {
+		const source = (await import('node:fs')).readFileSync((await import('node:path')).resolve(process.cwd(), 'src/components/hatask/HataskHomeExtra.vue'), 'utf8');
+		const style = source.slice(source.indexOf('<style'));
+		const rule = (selector: string, from = style) => {
+			const start = from.indexOf(`\n${selector} {`);
+			expect(start, selector).toBeGreaterThan(-1);
+			return from.slice(start, from.indexOf('}', start));
+		};
+		expect(rule('.titleLine')).toMatch(/flex-wrap: wrap;/);
+		expect(rule('.titleLine')).toMatch(/height: 20px;/);
+		expect(rule('.titleLine')).toMatch(/overflow: hidden;/);
+		// 季節の模様（h2::before）が先に縮む。入れ物は縮まず、見出しの幅を超えない
+		expect(rule('.titleLine')).toMatch(/flex: none;/);
+		expect(rule('.titleLine')).toMatch(/max-width: 100%;/);
+		expect(rule('.titleText')).toMatch(/line-height: 20px;/);
+		expect(rule('.titleText')).toMatch(/text-overflow: ellipsis;/);
+		expect(rule('.circ')).toMatch(/flex: none;/);
+		expect(rule('.all')).toMatch(/flex: none;/);
+		expect(rule('.iconButton')).toMatch(/flex: none;/);
+		const narrowAt = style.indexOf('@container htn (min-width: 960px) and (max-width: 1239px) {');
+		expect(narrowAt).toBeGreaterThan(-1);
+		const narrow = style.slice(narrowAt, style.indexOf('\n}', narrowAt));
+		expect(narrow).toContain('.head { gap: 4px; }');
+		expect(narrow).toContain('.all { padding: 0 6px; }');
+	});
 });

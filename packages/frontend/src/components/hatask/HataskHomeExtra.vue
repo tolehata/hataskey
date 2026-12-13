@@ -8,7 +8,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 <template>
 <div v-if="kind === 'feed' && host?.home && feedVisible" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.list]" data-home-extra="feed">
 	<div :class="$style.head">
-		<h2 :class="[$style.title, $style.fill]" data-season-heading>{{ HATASK_COMPACT_HEADINGS.feed }}<span v-if="data.issues.status === 'ready'" :class="$style.circ" data-season-count>{{ issueViews.length }}</span></h2>
+		<h2 :class="[$style.title, $style.fill]" data-season-heading><span :class="$style.titleLine"><span :class="$style.titleText">{{ HATASK_COMPACT_HEADINGS.feed }}</span><span v-if="data.issues.status === 'ready'" :class="$style.circ" data-season-count>{{ issueViews.length }}</span></span></h2>
 		<button type="button" :class="[$style.all, $style.press]" @click="go(HATAGOES_HOME_PATHS.issues)">ALL</button>
 		<button type="button" :class="[$style.iconButton, $style.press]" :aria-label="extraCopy.postHatafeed" :title="extraCopy.post" :aria-expanded="feedMenu" @click="toggleFeedMenu"><svg :class="$style.plus" :data-open="feedMenu" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 	</div>
@@ -31,7 +31,7 @@ Hatask のページの外のデータで出すもの（HataFeed・通知・Hatad
 
 <div v-else-if="kind === 'notices' && host?.home" data-kyu-card="after" data-kyu-static :class="[$style.card, $style.list, $style.flush]" data-home-extra="notices">
 	<div :class="[$style.head, $style.flushHead]">
-		<h2 :class="[$style.title, $style.fill]" data-season-heading>{{ HATASK_COMPACT_HEADINGS.notices }}<span v-if="data.unread.value" :class="[$style.circ, $style.circAccent]" data-season-count="fill">{{ data.unread.value > 99 ? '99+' : data.unread.value }}</span></h2>
+		<h2 :class="[$style.title, $style.fill]" data-season-heading><span :class="$style.titleLine"><span :class="$style.titleText">{{ HATASK_COMPACT_HEADINGS.notices }}</span><span v-if="data.unread.value" :class="[$style.circ, $style.circAccent]" data-season-count="fill">{{ data.unread.value > 99 ? '99+' : data.unread.value }}</span></span></h2>
 		<button type="button" :class="[$style.all, $style.press]" @click="host.home.notifications()">ALL</button>
 	</div>
 	<p v-if="data.notices.status === 'error'" :class="[$style.state, $style.pad]" role="alert">{{ extraCopy.couldNotLoad }}<button type="button" @click="data.loaders.notices()">{{ extraCopy.retry }}</button></p>
@@ -236,7 +236,31 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	white-space: nowrap;
 }
 
+// 旗鯖fork(2026-12-13 前からあったこと): 細い列（5 列のホームの幅 1100px 前後でカード 185px）で、HataFeed の件数の丸が「ALL」に重なっていた。
+// 見出しは折り返さず、幅を 0 まで縮められる（.fill）ので、入りきらない分が右のボタンの上にはみ出していた。
+// 字と件数は 1 行の入れ物に入れ、入りきらないときは件数が 2 行目に回って隠れる（HataFeed の件数は下に並ぶ件数と同じ。通知の未読はナビの鐘にもある）。
+// 字も入りきらなければ「…」で切る。ボタンの上には何も重ねない。
+// 季節の見出しの模様（h2::before）が先に縮むよう、入れ物は縮ませず、見出しの幅を超えないようにする（縮ませると、1px 足りないだけで件数が消えていた）
+.titleLine {
+	flex: none;
+	max-width: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: 8px;
+	height: 20px;
+	overflow: hidden;
+}
+
+.titleText {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	line-height: 20px;
+}
+
 .circ {
+	flex: none;
 	min-width: 20px;
 	height: 20px;
 	padding: 0 6px;
@@ -253,6 +277,7 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 .num { font-family: Righteous, sans-serif; font-synthesis: none; font-variant-numeric: tabular-nums; }
 
 .all {
+	flex: none;
 	height: 28px;
 	padding: 0 10px;
 	border: 0;
@@ -266,6 +291,7 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 }
 
 .iconButton {
+	flex: none;
 	width: 36px;
 	height: 36px;
 	margin-right: -6px;
@@ -277,6 +303,13 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	background: transparent;
 	color: var(--hl-sub);
 	cursor: pointer;
+}
+
+// 細い列（5 列のホームの幅 960〜1239px。カードは 185〜230px）では、ボタンの間と「ALL」の左右を詰めて、見出しの字と件数の入る幅を空ける。
+// このカードはホーム（HataskNewHome の .root が入れ物 htn）の中に置かれる。シェルの枠へ移したときは効かないが、件数が引っ込むので重ならない
+@container htn (min-width: 960px) and (max-width: 1239px) {
+	.head { gap: 4px; }
+	.all { padding: 0 6px; }
 }
 
 .plus { transition: transform 0.3s $ease; }
