@@ -2806,6 +2806,7 @@ export type paths = {
          * hata/concrnt/copies/create
          * @description No description provided.
          *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
          *     **Credential required**: *Yes* / **Permission**: *write:account*
          */
         post: operations['hata___concrnt___copies___create'];
@@ -2815,6 +2816,7 @@ export type paths = {
          * hata/concrnt/copies/delete
          * @description No description provided.
          *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
          *     **Credential required**: *Yes* / **Permission**: *write:account*
          */
         post: operations['hata___concrnt___copies___delete'];
@@ -2824,6 +2826,7 @@ export type paths = {
          * hata/concrnt/copies/keep
          * @description No description provided.
          *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
          *     **Credential required**: *Yes* / **Permission**: *write:account*
          */
         post: operations['hata___concrnt___copies___keep'];
@@ -2833,6 +2836,7 @@ export type paths = {
          * hata/concrnt/copies/pending
          * @description No description provided.
          *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
          *     **Credential required**: *Yes* / **Permission**: *read:account*
          */
         post: operations['hata___concrnt___copies___pending'];
@@ -2842,6 +2846,7 @@ export type paths = {
          * hata/concrnt/copies/request-delete
          * @description No description provided.
          *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
          *     **Credential required**: *Yes* / **Permission**: *write:account*
          */
         post: operations['hata___concrnt___copies___request-delete'];
@@ -2851,6 +2856,7 @@ export type paths = {
          * hata/concrnt/copies/show
          * @description No description provided.
          *
+         *     **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
          *     **Credential required**: *Yes* / **Permission**: *read:account*
          */
         post: operations['hata___concrnt___copies___show'];
@@ -32173,6 +32179,8 @@ export interface operations {
                     include: ('delete-requested' | 'note-deleted' | 'kept')[];
                     /** @default 30 */
                     limit?: number;
+                    /** Format: misskey:id */
+                    sinceId?: string;
                 };
             };
         };

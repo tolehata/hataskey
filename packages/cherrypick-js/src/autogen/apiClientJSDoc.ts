@@ -3415,6 +3415,7 @@ declare module '../api.js' {
     /**
      * No description provided.
      *
+     * **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
      * **Credential required**: *Yes* / **Permission**: *write:account*
      */
     request<E extends 'hata/concrnt/copies/create', P extends Endpoints[E]['req']>(
@@ -3426,6 +3427,7 @@ declare module '../api.js' {
     /**
      * No description provided.
      *
+     * **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
      * **Credential required**: *Yes* / **Permission**: *write:account*
      */
     request<E extends 'hata/concrnt/copies/delete', P extends Endpoints[E]['req']>(
@@ -3437,6 +3439,7 @@ declare module '../api.js' {
     /**
      * No description provided.
      *
+     * **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
      * **Credential required**: *Yes* / **Permission**: *write:account*
      */
     request<E extends 'hata/concrnt/copies/keep', P extends Endpoints[E]['req']>(
@@ -3448,6 +3451,7 @@ declare module '../api.js' {
     /**
      * No description provided.
      *
+     * **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
      * **Credential required**: *Yes* / **Permission**: *read:account*
      */
     request<E extends 'hata/concrnt/copies/pending', P extends Endpoints[E]['req']>(
@@ -3459,6 +3463,7 @@ declare module '../api.js' {
     /**
      * No description provided.
      *
+     * **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
      * **Credential required**: *Yes* / **Permission**: *write:account*
      */
     request<E extends 'hata/concrnt/copies/request-delete', P extends Endpoints[E]['req']>(
@@ -3470,6 +3475,7 @@ declare module '../api.js' {
     /**
      * No description provided.
      *
+     * **Internal Endpoint**: This endpoint is an API for the cherrypick mainframe and is not intended for use by third parties.
      * **Credential required**: *Yes* / **Permission**: *read:account*
      */
     request<E extends 'hata/concrnt/copies/show', P extends Endpoints[E]['req']>(
