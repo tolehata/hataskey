@@ -64266,6 +64266,10 @@ export interface Locale extends ILocale {
                      */
                     "scheduled": string;
                     /**
+                     * 削除を予約したノートは同時投稿できません。
+                     */
+                    "scheduledDelete": string;
+                    /**
                      * 返信は同時投稿できません。
                      */
                     "reply": string;

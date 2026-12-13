@@ -52,7 +52,7 @@ const composer = await import('@/utility/concrnt/composer.js');
 const copy = i18n.ts._hata._concrnt._crosspost;
 
 const baseSource = (): ConcrntCrosspostSource => ({
-	text: 'こんにちは', cw: null, visibility: 'public', localOnly: false, scheduledAt: null, replyId: null, renoteId: null, quoteId: null, channelId: null, hasPoll: false, files: [],
+	text: 'こんにちは', cw: null, visibility: 'public', localOnly: false, scheduledAt: null, scheduledDelete: false, replyId: null, renoteId: null, quoteId: null, channelId: null, hasPoll: false, files: [],
 });
 const note = { id: 'n1', createdAt: '2026-12-14T00:00:00.000Z' } as never;
 
@@ -320,6 +320,11 @@ describe('MkPostForm.vue wiring', () => {
 	test('the notice sits under the text', () => {
 		expect(vue.indexOf('<ConcrntCrosspostNotice')).toBeGreaterThan(vue.indexOf('<MkEmojiWordSuggestHost'));
 		expect(vue.indexOf('<ConcrntCrosspostNotice')).toBeLessThan(vue.indexOf('<XPostFormAttaches'));
+	});
+
+	test('a scheduled deletion is passed to the plan, both while typing and from the final post data', () => {
+		expect(vue).toContain('scheduledDelete: scheduledDeleteAt.value != null,');
+		expect(post).toContain('scheduledDelete: !!(postData.scheduledDelete?.deleteAt || postData.scheduledDelete?.deleteAfter),');
 	});
 
 	test('it is not for edits, external accounts, other accounts, or mock forms', () => {

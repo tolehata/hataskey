@@ -44,7 +44,7 @@ describe('ConcrntCrosspostNotice', () => {
 	});
 
 	test('every skip reason has its own sentence', () => {
-		for (const skip of ['cw', 'visibility', 'localOnly', 'scheduled', 'reply', 'quote', 'renote', 'channel'] as const) {
+		for (const skip of ['cw', 'visibility', 'localOnly', 'scheduled', 'scheduledDelete', 'reply', 'quote', 'renote', 'channel'] as const) {
 			const root = mount({ plan: { send: false, skip } });
 			expect(root.querySelector('[data-concrnt-crosspost-reason]')!.textContent).toBe(i18n.ts._hata._concrnt._crosspost._skip[skip]);
 		}

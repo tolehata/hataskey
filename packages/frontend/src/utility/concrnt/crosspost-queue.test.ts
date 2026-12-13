@@ -381,6 +381,7 @@ describe('同時投稿の待ち', () => {
 		['CW が付いた', note({ cw: 'ネタバレ' }), 'noteChanged'],
 		['公開範囲が変わった', note({ visibility: 'home' }), 'noteChanged'],
 		['編集された', note({ updatedAt: '2026-12-14T00:10:00.000Z' }), 'noteChanged'],
+		['削除の予約が付いた', note({ deleteAt: '2026-12-15T00:00:00.000Z' }), 'noteChanged'],
 	])('送る前に読み直し、ノートが%sら取り消す', async (_label, changed, reason) => {
 		const queue = await import('./crosspost-queue.js');
 		fixtures.client.api.getServerOnlineStatus.mockResolvedValueOnce(false);

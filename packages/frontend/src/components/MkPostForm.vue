@@ -1561,6 +1561,7 @@ async function post(ev?: MouseEvent) {
 		visibility: postData.visibility,
 		localOnly: postData.localOnly,
 		scheduledAt: null,
+		scheduledDelete: !!(postData.scheduledDelete?.deleteAt || postData.scheduledDelete?.deleteAfter), // サーバーと同じく、日時か時間があるときだけ
 		replyId: postData.replyId ?? null,
 		renoteId: renoteTargetNote.value ? renoteTargetNote.value.id : null,
 		quoteId: quoteId.value,
@@ -1791,7 +1792,7 @@ const useExternalAccount = ref(props.initialUseExternalAccount ?? false);
 // 旗鯖fork: コンカレへの同時投稿。編集・外部アカウント・ほかの Hataskey アカウントでの投稿・見本のフォームでは出さず、送らない。
 const concrntCrosspostCopy = i18n.ts._hata._concrnt._crosspost;
 
-function concrntCrosspostSource(data: { text: string | null; cw: string | null; visibility: ConcrntCrosspostSource['visibility']; localOnly: boolean; scheduledAt: number | null; replyId: string | null; renoteId: string | null; quoteId: string | null; channelId: string | null; hasPoll: boolean }): ConcrntCrosspostSource {
+function concrntCrosspostSource(data: { text: string | null; cw: string | null; visibility: ConcrntCrosspostSource['visibility']; localOnly: boolean; scheduledAt: number | null; scheduledDelete: boolean; replyId: string | null; renoteId: string | null; quoteId: string | null; channelId: string | null; hasPoll: boolean }): ConcrntCrosspostSource {
 	return { ...data, files: files.value.map(f => ({ id: f.id, type: f.type, isSensitive: f.isSensitive, url: f.url, comment: f.comment })) };
 }
 
@@ -1803,6 +1804,7 @@ const concrntCrosspost = useConcrntCrosspostForm({
 		visibility: visibility.value,
 		localOnly: localOnly.value,
 		scheduledAt: scheduledAt.value,
+		scheduledDelete: scheduledDeleteAt.value != null,
 		replyId: replyTargetNote.value?.id ?? null,
 		renoteId: renoteTargetNote.value?.id ?? null,
 		quoteId: quoteId.value,

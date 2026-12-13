@@ -58,8 +58,8 @@ export class HataConcrntCopyService {
 	public async create(me: MiUser['id'], input: HataConcrntCopyInput): Promise<MiHataConcrntCopy> {
 		const note = await this.notesRepository.findOneBy({ id: input.noteId });
 		if (note == null || note.userId !== me) throw new HataConcrntCopyError('noSuchNote');
-		// コンカレへ出せるのは、公開・連合あり・CW なし・チャンネルなしのノートだけ
-		if (note.visibility !== 'public' || note.localOnly || note.cw !== null || note.channelId !== null) {
+		// コンカレへ出せるのは、公開・連合あり・CW なし・チャンネルなし・削除の予約なしのノートだけ
+		if (note.visibility !== 'public' || note.localOnly || note.cw !== null || note.channelId !== null || note.deleteAt != null) {
 			throw new HataConcrntCopyError('notCrosspostable');
 		}
 		if (!isHataConcrntPostKey(input.messageUri, input.ccid, input.profile)) throw new HataConcrntCopyError('invalidMessageUri');

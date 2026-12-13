@@ -16,6 +16,7 @@ function src(over: Partial<ConcrntCrosspostSource> = {}): ConcrntCrosspostSource
 		visibility: 'public',
 		localOnly: false,
 		scheduledAt: null,
+		scheduledDelete: false,
 		replyId: null,
 		renoteId: null,
 		quoteId: null,
@@ -55,6 +56,8 @@ describe('planConcrntCrosspost: 送らない', () => {
 		expect(skip({ visibility: 'specified' })).toEqual({ send: false, skip: 'visibility' });
 		expect(skip({ localOnly: true })).toEqual({ send: false, skip: 'localOnly' });
 		expect(skip({ scheduledAt: 1 })).toEqual({ send: false, skip: 'scheduled' });
+		expect(skip({ scheduledDelete: true })).toEqual({ send: false, skip: 'scheduledDelete' });
+		expect(skip({ scheduledDelete: true, files: [img('a')] })).toEqual({ send: false, skip: 'scheduledDelete' });
 		expect(skip({ replyId: 'r' })).toEqual({ send: false, skip: 'reply' });
 		expect(skip({ quoteId: 'q' })).toEqual({ send: false, skip: 'quote' });
 		expect(skip({ renoteId: 'n', text: null })).toEqual({ send: false, skip: 'renote' });

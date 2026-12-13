@@ -16035,6 +16035,7 @@ _hata:
         visibility: "公开范围不是“公开”的帖子无法同时发布。"
         localOnly: "已禁用联合的帖子无法同时发布。"
         scheduled: "定时发布的帖子无法同时发布。"
+        scheduledDelete: "已设置定时删除的帖子无法同时发布。"
         reply: "回复无法同时发布。"
         quote: "引用帖子无法同时发布。"
         renote: "转发无法同时发布。"

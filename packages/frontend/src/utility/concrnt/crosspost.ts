@@ -14,6 +14,8 @@ export interface ConcrntCrosspostSource {
 	visibility: 'public' | 'home' | 'followers' | 'specified';
 	localOnly: boolean;
 	scheduledAt: number | null;
+	/** 削除の予約（〇時間後に削除・日時で削除）がある。期限で消える投稿は、コンカレントには送らない（裁定 P16）。 */
+	scheduledDelete: boolean;
 	replyId: string | null;
 	renoteId: string | null;
 	quoteId?: string | null;
@@ -22,7 +24,7 @@ export interface ConcrntCrosspostSource {
 	files: { id: string; type: string; isSensitive: boolean; url: string; comment: string | null }[];
 }
 
-export type ConcrntCrosspostSkip = 'cw' | 'visibility' | 'localOnly' | 'scheduled' | 'reply' | 'quote' | 'renote' | 'channel' | 'empty';
+export type ConcrntCrosspostSkip = 'cw' | 'visibility' | 'localOnly' | 'scheduled' | 'scheduledDelete' | 'reply' | 'quote' | 'renote' | 'channel' | 'empty';
 
 export type ConcrntCrosspostWarning =
 	| { kind: 'customEmoji'; count: number; example: string }
@@ -61,6 +63,8 @@ export function planConcrntCrosspost(source: ConcrntCrosspostSource, customEmoji
 	if (source.visibility !== 'public') return { send: false, skip: 'visibility' };
 	if (source.localOnly) return { send: false, skip: 'localOnly' };
 	if (source.scheduledAt != null) return { send: false, skip: 'scheduled' };
+	// Hataskey では期限で消えても、コンカレントの投稿は、つないだ端末が無いと消せず残ってしまう。
+	if (source.scheduledDelete) return { send: false, skip: 'scheduledDelete' };
 	if (source.replyId != null) return { send: false, skip: 'reply' };
 	// 本文つきのリノートは引用。
 	if (source.quoteId != null || (source.renoteId != null && hasText)) return { send: false, skip: 'quote' };

@@ -16470,6 +16470,7 @@ _hata:
         visibility: "Notes with a visibility other than Public cannot be posted to Concrnt."
         localOnly: "Notes with federation disabled cannot be posted to Concrnt."
         scheduled: "Scheduled posts cannot be posted to Concrnt."
+        scheduledDelete: "Notes with a scheduled deletion cannot be posted to Concrnt."
         reply: "Replies cannot be posted to Concrnt."
         quote: "Quote notes cannot be posted to Concrnt."
         renote: "Renotes cannot be posted to Concrnt."

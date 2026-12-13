@@ -15922,6 +15922,7 @@ _hata:
         visibility: "公開範圍不是「公開」的貼文無法同時發佈。"
         localOnly: "已停用聯邦的貼文無法同時發佈。"
         scheduled: "排程發佈的貼文無法同時發佈。"
+        scheduledDelete: "已設定排程刪除的貼文無法同時發佈。"
         reply: "回覆無法同時發佈。"
         quote: "引用貼文無法同時發佈。"
         renote: "轉發無法同時發佈。"

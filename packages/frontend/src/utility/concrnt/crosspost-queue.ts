@@ -249,7 +249,8 @@ function attemptIds(crosspost: Crosspost, operationId: string): Pick<Crosspost, 
 
 function noteChanged(note: Misskey.entities.Note, crosspost: Crosspost): boolean {
 	// 送らないノートの決まり（crosspost.ts の planConcrntCrosspost）のうち、あとから変わりうるものをもう一度当てる。
-	return note.cw != null || note.visibility !== 'public' || note.localOnly === true || note.channelId != null || (note.updatedAt ?? null) !== crosspost.noteUpdatedAt;
+	// 削除の予約が付いたノートも送らない（裁定 P16。編集で付いたときも）。
+	return note.cw != null || note.visibility !== 'public' || note.localOnly === true || note.channelId != null || note.deleteAt != null || (note.updatedAt ?? null) !== crosspost.noteUpdatedAt;
 }
 
 /**

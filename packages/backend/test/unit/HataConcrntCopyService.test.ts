@@ -32,7 +32,7 @@ function matches(row: object, where: object): boolean {
 }
 
 function fixture() {
-	const notes = new Map([note('n1'), note('n2', { visibility: 'home' }), note('n3', { localOnly: true }), note('n4', { cw: '注意' }), note('n5', { channelId: 'ch' }), note('n6', { userId: 'bob' })].map(n => [n.id, n]));
+	const notes = new Map([note('n1'), note('n2', { visibility: 'home' }), note('n3', { localOnly: true }), note('n4', { cw: '注意' }), note('n5', { channelId: 'ch' }), note('n6', { userId: 'bob' }), note('n7', { deleteAt: new Date('2026-12-15T00:00:00Z') })].map(n => [n.id, n]));
 	const rows = new Map<string, MiHataConcrntCopy>();
 	const select = (where: object | object[]) => [...rows.values()].filter(row => Array.isArray(where) ? where.some(w => matches(row, w)) : matches(row, where));
 	const copies = {
@@ -63,9 +63,9 @@ test('create は自分のノートだけ受け付ける', async () => {
 	expect(row).toMatchObject({ userId: 'alice', noteId: 'n1', state: 'sent', noteDeletedAt: null, mediaUris: ['cc://a'] });
 });
 
-test('create は公開・連合あり・CW なし・チャンネルなしのノートだけ', async () => {
+test('create は公開・連合あり・CW なし・チャンネルなし・削除の予約なしのノートだけ', async () => {
 	const f = fixture();
-	for (const id of ['n2', 'n3', 'n4', 'n5']) expect(await reasonOf(f.service.create('alice', input(id)))).toBe('notCrosspostable');
+	for (const id of ['n2', 'n3', 'n4', 'n5', 'n7']) expect(await reasonOf(f.service.create('alice', input(id)))).toBe('notCrosspostable');
 	expect(f.rows.size).toBe(0);
 });
 
