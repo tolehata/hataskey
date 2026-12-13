@@ -16663,7 +16663,7 @@ _hata:
       findAndAdd: "探して足す"
       backToEdit: "リストを直すに戻る"
       delete: "リストを消す"
-      deleteConfirm: "「{name}」と中身をまとめて消します。ほかのコンカレのアプリからも消えます。取り消せません。"
+      deleteConfirm: "「{name}」と中身をまとめて消します。ほかのコンカレントのアプリからも消えます。取り消せません。"
       deleteOk: "消す"
       cancel: "やめる"
       save: "保存"

@@ -64429,7 +64429,7 @@ export interface Locale extends ILocale {
                  */
                 "delete": string;
                 /**
-                 * 「{name}」と中身をまとめて消します。ほかのコンカレのアプリからも消えます。取り消せません。
+                 * 「{name}」と中身をまとめて消します。ほかのコンカレントのアプリからも消えます。取り消せません。
                  */
                 "deleteConfirm": ParameterizedString<"name">;
                 /**

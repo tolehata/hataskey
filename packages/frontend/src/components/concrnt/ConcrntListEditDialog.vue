@@ -17,8 +17,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	@click="cancel()" @close="cancel()" @esc="onModalEsc" @closed="emit('closed')"
 >
 	<template #header><i :class="exploring ? 'ti ti-search' : mode === 'create' ? 'ti ti-plus' : 'ti ti-pencil'" aria-hidden="true"></i> {{ exploring ? copy.findAndAdd : mode === 'create' ? copy.createTitle : copy.editTitle }}</template>
-	<div :class="$style.root" data-concrnt-list-dialog :aria-busy="busy" @keydown="onKeydown">
-		<ConcrntExplore v-if="exploring && uri" :class="$style.explore" :addTo="uri" initialTarget="communities" @close="closeExplore"/>
+	<div ref="rootEl" :class="$style.root" data-concrnt-list-dialog :aria-busy="busy" @keydown="onKeydown">
+		<ConcrntExplore v-if="exploring && uri" ref="exploreEl" :class="$style.explore" :addTo="uri" initialTarget="communities" @close="closeExplore"/>
 		<template v-else>
 			<p v-if="!consented" :class="$style.notice">{{ timelineCopy.linkLead }}</p>
 			<div :class="$style.nameRow">
@@ -115,7 +115,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<button type="button" class="_button" :class="$style.plainButton" data-concrnt-explore-back @click="closeExplore"><i class="ti ti-arrow-left" aria-hidden="true"></i>{{ copy.backToEdit }}</button>
 			</template>
 			<template v-else>
-				<button v-if="mode === 'edit'" type="button" class="_button" :class="$style.dangerButton" data-concrnt-delete :disabled="busy || !consented" @click="removeList"><i class="ti ti-trash" aria-hidden="true"></i>{{ copy.delete }}</button>
+				<button v-if="mode === 'edit'" type="button" class="_button" :class="$style.dangerButton" data-concrnt-delete :disabled="busy || confirming || !consented" @click="removeList"><i class="ti ti-trash" aria-hidden="true"></i>{{ copy.delete }}</button>
 				<span :class="$style.grow"></span>
 				<button type="button" class="_button" :class="$style.plainButton" data-concrnt-cancel :disabled="busy" @click="cancel">{{ copy.cancel }}</button>
 				<button type="button" class="_button" :class="$style.primaryButton" data-concrnt-submit :disabled="!canSubmit" @click="submit">{{ mode === 'create' ? copy.create : copy.save }}</button>
@@ -126,7 +126,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue';
 import type { ConcrntEmoji, ConcrntListEntry, ConcrntPinnedList, ConcrntTimelineInfo } from '@/utility/concrnt/types.js';
 import type { ConcrntListChange } from '@/utility/concrnt/service.js';
 import MkModalWindow from '@/components/MkModalWindow.vue';
@@ -162,6 +162,8 @@ type Settings = Pick<ConcrntPinnedList, 'defaultPostHome' | 'defaultPostTimeline
 
 const windowEl = useTemplateRef('windowEl');
 const iconButton = useTemplateRef('iconButton');
+const exploreEl = useTemplateRef('exploreEl');
+const rootEl = useTemplateRef('rootEl');
 const consented = hasConcrntConsent();
 const numberFormatter = new Intl.NumberFormat(versatileLang);
 
@@ -192,6 +194,8 @@ const settings = reactive<Settings>(settingsOf(pin.value));
 const busy = ref(false);
 /** 作った結果が分からない（届いたかもしれない）間は、もう一度作らない（同じリストを 2 つ作らない）。送った記録で確かめる。 */
 const blocked = ref(false);
+/** 消す前の確かめの窓を待っている間（「リストを消す」を重ねて押せない）。 */
+const confirming = ref(false);
 const error = ref('');
 const exploring = ref(false);
 const tab = ref<'community' | 'user'>('community');
@@ -408,10 +412,16 @@ async function submit(): Promise<void> {
 /** 消すのは取り返せないので、確かめてから（設計書 8）。リストと中身をまとめて消し、ピン留めしていれば外す。 */
 async function removeList(): Promise<void> {
 	const uri = props.uri;
-	if (!uri || busy.value || !hasConcrntConsent()) return;
-	const { canceled } = await os.confirm({
-		type: 'warning', title: copy.delete, text: copyX.deleteConfirm({ name: initialName }), okText: copy.deleteOk, cancelText: copy.cancel,
-	});
+	if (!uri || busy.value || confirming.value || !hasConcrntConsent()) return;
+	confirming.value = true;
+	let canceled: boolean;
+	try {
+		({ canceled } = await os.confirm({
+			type: 'warning', title: copy.delete, text: copyX.deleteConfirm({ name: initialName }), okText: copy.deleteOk, cancelText: copy.cancel,
+		}));
+	} finally {
+		confirming.value = false;
+	}
 	if (canceled) return;
 	busy.value = true;
 	error.value = '';
@@ -439,7 +449,13 @@ function deleteNow(uri: string) {
 }
 
 // ===== 閉じる =====
-/** 入力欄の中の Esc も閉じる（Hataskey の窓は入力欄の Esc を見ない）。変換中の Esc では閉じない。探すの中では探すに任せる。 */
+/** 探すの中の Esc：「リストに足す」の小さな板が開いていればその板だけを閉じ、無ければ探すを閉じて窓に戻る。 */
+function escapeExplore(): void {
+	if (exploreEl.value?.escape()) return;
+	closeExplore();
+}
+
+/** 入力欄の中の Esc も閉じる（Hataskey の窓は入力欄の Esc を見ない）。変換中の Esc では閉じない。探すの中では下の onExploreKeydown が先に受ける。 */
 function onKeydown(event: KeyboardEvent): void {
 	if (event.key !== 'Escape' || exploring.value || event.defaultPrevented) return;
 	if (event.isComposing || event.keyCode === 229) return;
@@ -448,8 +464,28 @@ function onKeydown(event: KeyboardEvent): void {
 	cancel();
 }
 
+/**
+ * 探すの中の Esc は、窓（MkModal）と探すのどちらの見張りにも渡さず、捕まえる段でここが 1 度だけ扱う
+ * （渡すと、小さな板を閉じたあとに探すや窓まで閉じる）。この窓の外（上に開いた並びのメニューなど）の Esc には触れない。変換中の Esc では閉じない。
+ */
+function onExploreKeydown(event: KeyboardEvent): void {
+	if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+	const root = rootEl.value;
+	const target = event.target;
+	if (!root || !(target instanceof Node) || !(root.contains(target) || target.contains(root))) return;
+	event.preventDefault();
+	event.stopPropagation();
+	escapeExplore();
+}
+
+watch(exploring, on => {
+	if (on) window.document.addEventListener('keydown', onExploreKeydown, true);
+	else window.document.removeEventListener('keydown', onExploreKeydown, true);
+});
+onBeforeUnmount(() => window.document.removeEventListener('keydown', onExploreKeydown, true));
+
 function onModalEsc(): void {
-	if (exploring.value) { closeExplore(); return; }
+	if (exploring.value) { escapeExplore(); return; }
 	cancel();
 }
 

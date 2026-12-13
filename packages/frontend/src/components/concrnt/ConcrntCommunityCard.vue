@@ -11,7 +11,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div :class="$style.root" data-concrnt-community-card>
-	<button type="button" class="_button" :class="$style.open" data-concrnt-community-open :aria-label="hit.name" @click="emit('open')">
+	<!-- 旗鯖fork: 押せないとき（リストの窓の中の探す）は、ボタンの役を付けない。 -->
+	<component
+		:is="openable ? 'button' : 'div'" :type="openable ? 'button' : undefined" :class="[openable ? '_button' : null, $style.open, openable ? null : $style.static]"
+		data-concrnt-community-open :aria-label="openable ? hit.name : undefined" @click="openable && emit('open')"
+	>
 		<img v-if="bannerSrc" :class="$style.thumb" :src="bannerSrc" alt="" decoding="async" loading="lazy" referrerpolicy="no-referrer" data-concrnt-banner>
 		<span v-else :class="[$style.thumb, $style.thumbEmpty]" aria-hidden="true"><i class="ti ti-users-group"></i></span>
 		<span :class="$style.body">
@@ -28,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</span>
 			</span>
 		</span>
-	</button>
+	</component>
 	<svg v-if="sparkPoints" :class="$style.spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true" data-concrnt-spark>
 		<polyline :points="sparkPoints" fill="none" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
 	</svg>
@@ -55,7 +59,7 @@ import { i18n } from '@/i18n.js';
 const copy = i18n.ts._hata._concrnt._explore;
 const copyX = i18n.tsx._hata._concrnt._explore;
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	hit: ConcrntCommunityHit;
 	/** どれかのリスト（足す先があるときはそのリスト）に入っている。 */
 	inList: boolean;
@@ -63,7 +67,9 @@ const props = defineProps<{
 	addOpen: boolean;
 	/** フォロー中の投稿者のアイコン（CCID ごと。よそから来た URL のまま。描く前にプロキシを通す）。 */
 	authorAvatars?: Record<string, string | undefined>;
-}>();
+	/** 押すとコミュニティを開く（既定）。false ならボタンの役を付けない（足す先があるときの探す）。 */
+	openable?: boolean;
+}>(), { openable: true, authorAvatars: undefined });
 
 const emit = defineEmits<{
 	open: [];
@@ -110,6 +116,11 @@ const sparkPoints = computed(() => {
 	text-align: start;
 
 	&:focus-visible { outline: 2px solid var(--MI_THEME-accent); outline-offset: -2px; border-radius: 14px; }
+}
+
+// 旗鯖fork: 押せないカード（足す先があるときの探す）。＋ だけが動く。
+.static {
+	cursor: default;
 }
 
 .thumb {

@@ -1348,10 +1348,57 @@ export class ConcrntService {
 		return document;
 	}
 
-	/** リストが消えているか（文書が 404 で、中身の項目も残っていない）。読めないときは投げる。 */
+	/** リストが消えているか（文書が 404 で、子の鍵も残っていない）。読めないときは投げる。 */
 	private async listGone(uri: string): Promise<boolean> {
 		if (await this.readList(uri)) return false;
-		return !(await this.getListEntries(uri)).length;
+		return !(await this.rangeKeys(`${uri}/`)).length;
+	}
+
+	/** prefix で始まる鍵（自分のサーバーにある文書）をすべて読む。読めないときは投げる。 */
+	private async rangeKeys(prefix: string): Promise<string[]> {
+		const found = await readWithRetry(() => this.api.queryAll({ prefix }, this.domain, { cache: 'no-cache' }));
+		this.check();
+		return found.flatMap(sd => {
+			let key: string | undefined;
+			try { key = parseSigned(sd).key ?? sd.cckv; } catch { key = sd.cckv; }
+			return typeof key === 'string' && key.startsWith(prefix) ? [key] : [];
+		});
+	}
+
+	/**
+	 * リストを消す段。サーバーの `*` は字の前方一致なので、送る直前に範囲（prefix が uri）の鍵を全部読む。
+	 * 範囲の中が本体と子（`uri/…`）だけなら world-app と同じ `uri*` を 1 つ。id の頭が同じ兄弟（`uri-2` など）があれば、
+	 * 範囲の消しは使わず、読めた子を 1 つずつ消してから本体を消す（段の id は鍵ごとに別）。読めなければ投げる（何も消さない）。
+	 */
+	private async listDeleteSteps(uri: string, createdAt: Date): Promise<ConcrntWriteStep[]> {
+		const keys = await this.rangeKeys(uri);
+		const removal = (value: string) => ({ kind: 'delete' as const, schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value, createdAt });
+		if (keys.every(key => key === uri || key.startsWith(`${uri}/`))) return [this.step('delete', removal(`${uri}*`))];
+		const children = [...new Set(keys.filter(key => key.startsWith(`${uri}/`)))];
+		return [...children.map(key => this.step(`delete:${key}`, removal(key))), this.step(`delete:${uri}`, removal(uri))];
+	}
+
+	/** 送った記録の消す段から、消すリストの URI（範囲の段は末尾の * を落とす。1 つずつの段は本体の段＝いちばん短い鍵）。 */
+	private static deletedListUri(operation: ConcrntOperation): string | undefined {
+		const values = operation.steps.flatMap(step => {
+			const value = (JSON.parse(step.document) as WireDocument).value;
+			return (step.id === 'delete' || step.id.startsWith('delete:')) && typeof value === 'string' ? [{ range: step.id === 'delete', value }] : [];
+		});
+		const range = values.find(item => item.range);
+		if (range) return range.value.endsWith('*') ? range.value.slice(0, -1) : undefined;
+		return values.map(item => item.value).sort((a, b) => a.length - b.length)[0];
+	}
+
+	/** リストを消せたあと：キャッシュを捨て、最新のピンを読み直して入っていれば外す。ピンだけ失敗したら pinError。 */
+	private async afterListDeleted(profile: string, uri: string, result: ConcrntPublishResult): Promise<ConcrntPublishResult & { pinError?: string }> {
+		(this.api.cache as { invalidate?: (key: string) => void } | undefined)?.invalidate?.(uri);
+		try {
+			const unpinned = await this.savePinnedLists(profile, current => current.some(item => item.uri === uri) ? current.filter(item => item.uri !== uri) : current);
+			if (unpinned.status !== 'complete') return { ...result, pinError: unpinned.error ?? serviceCopy.incomplete };
+		} catch {
+			return { ...result, pinError: serviceCopy.incomplete };
+		}
+		return result;
 	}
 
 	/** 書く前に欄を確かめる。名前は前後の空白を落として空を断り、アイコンは https の URL だけ。 */
@@ -1434,24 +1481,23 @@ export class ConcrntService {
 	/**
 	 * リストと中身をまとめて消す（world-app の client.deleteList と同じく `uri + '*'` の範囲の delete。
 	 * @concrnt/client の api.delete と同じ文書を、送った記録を通して自分のサーバーへ送る）。
-	 * 消せたら最新のピンを読み直し、入っていれば外す。ピンだけ失敗したら pinError で別に返す。
+	 * 範囲に id の頭が同じ兄弟のリストが入るときは、範囲の消しを使わず子と本体を 1 つずつ消す（listDeleteSteps）。
+	 * 範囲を読めなければ何も消さずに failed を返す。消せたら最新のピンを読み直し、入っていれば外す。ピンだけ失敗したら pinError で別に返す。
 	 */
 	async deleteList(profile: string, listUri: string): Promise<ConcrntPublishResult & { pinError?: string }> {
 		this.check();
 		const { uri, profile: owner } = this.exactOwnListUri(listUri);
 		if (profileName(profile) !== owner) throw new Error('Not an own list');
 		const operation = this.operation('list', owner);
-		operation.steps.push(this.step('delete', { kind: 'delete', schema: CONCRNT_SCHEMAS.delete, author: this.ccid, value: `${uri}*`, createdAt: new Date(operation.createdAt) }));
+		try {
+			operation.steps.push(...await this.listDeleteSteps(uri, new Date(operation.createdAt)));
+		} catch (error) {
+			if ((error as { name?: unknown })?.name === 'AbortError') throw error;
+			return { ...this.result(operation), status: 'failed', error: serviceCopy.incomplete };
+		}
 		const result = await this.execute(operation, true);
 		if (result.status !== 'complete') return result;
-		(this.api.cache as { invalidate?: (key: string) => void } | undefined)?.invalidate?.(uri);
-		try {
-			const unpinned = await this.savePinnedLists(owner, current => current.some(item => item.uri === uri) ? current.filter(item => item.uri !== uri) : current);
-			if (unpinned.status !== 'complete') return { ...result, pinError: unpinned.error ?? serviceCopy.incomplete };
-		} catch {
-			return { ...result, pinError: serviceCopy.incomplete };
-		}
-		return result;
+		return this.afterListDeleted(owner, uri, result);
 	}
 
 	/** ピン留めしたリストの 2 段目でのふるまいを、その項目だけ変える（savePinnedLists の上。ほかの項目と知らない欄は残す）。 */
@@ -1665,8 +1711,10 @@ export class ConcrntService {
 					continue;
 				}
 				if (operation.type === 'list' && document.kind === 'delete' && typeof document.value === 'string') {
-					// リストを消す文書にも受け取りを探す鍵が無い。リストと中身が無くなっていれば、望んだ形になっている。
-					step.state = await this.listGone(document.value.replace(/\*$/, '')) ? 'confirmed' : 'unknown';
+					// リストを消す文書にも受け取りを探す鍵が無い。範囲の段はリストと子が、1 つずつの段はその鍵が無くなっていれば、望んだ形になっている。
+					const value = document.value;
+					const gone = value.endsWith('*') ? await this.listGone(this.exactOwnListUri(value.slice(0, -1)).uri) : !(await this.rangeKeys(value)).includes(value);
+					step.state = gone ? 'confirmed' : 'unknown';
 					continue;
 				}
 				if (document.key) {
@@ -1791,8 +1839,37 @@ export class ConcrntService {
 			await this.save(operation);
 			return this.result(operation);
 		};
-		if (step.id === 'delete' && typeof document.value === 'string') {
-			return await this.listGone(document.value.replace(/\*$/, '')) ? settle() : undefined;
+		if (step.id === 'delete' || step.id.startsWith('delete:')) {
+			// 送り直しでも、消すリストを確かめ直し、送る直前に範囲を読み直す（id の頭が同じ兄弟を消さない）。
+			const deleting = ConcrntService.deletedListUri(operation);
+			if (!deleting) throw new Error('Not an own list');
+			const { uri, profile } = this.exactOwnListUri(deleting);
+			if (profile !== operation.profile) throw new Error('Not an own list');
+			const keys = await this.rangeKeys(uri);
+			this.check();
+			const range = operation.steps.find(item => item.id === 'delete' && item.state === 'prepared');
+			if (range) {
+				if (await this.listGone(uri)) {
+					range.state = 'confirmed';
+				} else if (!keys.every(key => key === uri || key.startsWith(`${uri}/`))) {
+					// 記録したあとに id の頭が同じ兄弟ができていたら、範囲では送らず、いま読めた子と本体を 1 つずつ消す段に替える。
+					const createdAt = new Date(String((JSON.parse(range.document) as WireDocument).createdAt));
+					const replaced = await this.listDeleteSteps(uri, Number.isNaN(createdAt.getTime()) ? new Date(operation.createdAt) : createdAt);
+					operation.steps.splice(operation.steps.indexOf(range), 1, ...replaced);
+				}
+			}
+			// 1 つずつの段：もう無い鍵は送らずに済みにする。
+			const present = new Set(keys);
+			for (const item of operation.steps) {
+				if (item.state !== 'prepared' || !item.id.startsWith('delete:')) continue;
+				const value = (JSON.parse(item.document) as WireDocument).value;
+				if (typeof value === 'string' && !present.has(value)) item.state = 'confirmed';
+			}
+			if (!operation.steps.every(item => item.state === 'confirmed')) return undefined;
+			operation.status = 'complete';
+			delete operation.error;
+			await this.save(operation);
+			return this.result(operation);
 		}
 		if (step.id !== 'record' || !document.key) return undefined;
 		const current = await this.readList(document.key);
@@ -1824,8 +1901,10 @@ export class ConcrntService {
 			if (settled) return settled;
 		}
 		if (operation.type === 'list') {
-			const settled = await this.resumeList(operation);
-			if (settled) return settled;
+			const result = await this.resumeList(operation) ?? await this.execute(operation);
+			// 消す送り直しでも、消せたらピンを外す。
+			const deleting = ConcrntService.deletedListUri(operation);
+			return deleting && result.status === 'complete' ? this.afterListDeleted(operation.profile, deleting, result) : result;
 		}
 		if (['post', 'reply', 'quote'].includes(operation.type)) {
 			const recordStep = operation.steps.find(step => step.id === 'record');

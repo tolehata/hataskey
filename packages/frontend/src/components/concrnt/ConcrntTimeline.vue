@@ -228,12 +228,21 @@ watch(() => props.listUri, (uri, before) => {
 });
 
 // 旗鯖fork: 読んでいるリストが消えたら（リストの窓やほかの端末で消して、一覧を読み直した）、ホームとして読み直す（設計書 6.11）。
-// 保存した選びは書き換えない。読んでいる最中は、その読み込みが消えたリストを見てホームにするので重ねない。
+// 保存した選びは書き換えない。URI が変わったときと同じく向け直して前の中身と新着を捨てる。読んでいる最中なら、その読み込みも捨てて読み直す。
+// 動いていない列は、動き出したときに読み直す（下の active の見張りが、中身が空なら読む）。
 watch(() => {
 	const wanted = wantedList.value;
 	return !!wanted && !props.communityUri && lists.ready && !lists.items.some(list => list.uri === wanted);
 }, (missing, before) => {
-	if (missing && !before && props.active && !loading.value) void load(false);
+	if (!missing || before) return;
+	request++;
+	loading.value = false;
+	retarget();
+	messages.value = []; next.value = null; unavailable.value = 0;
+	if (!props.active) return;
+	retargetedInTick = true;
+	void nextTick(() => { retargetedInTick = false; });
+	void load(false);
 });
 
 function clear(): void {

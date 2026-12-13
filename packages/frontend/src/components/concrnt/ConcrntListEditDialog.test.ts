@@ -18,6 +18,8 @@ const calls = vi.hoisted(() => ({
 	popupMenu: vi.fn(),
 	explore: [] as Array<Record<string, unknown>>,
 	exploreClose: null as null | (() => void),
+	/** 探すの escape()（「リストに足す」の小さな板が開いていれば閉じて true）。 */
+	exploreEscape: vi.fn(() => false),
 	client: {
 		createList: vi.fn(), updateList: vi.fn(), deleteList: vi.fn(), updatePinnedListSettings: vi.fn(),
 		getListEntries: vi.fn(), removeListItem: vi.fn(), getTimelineInfo: vi.fn(), getLists: vi.fn(), getPinnedLists: vi.fn(),
@@ -69,9 +71,10 @@ vi.mock('@/components/concrnt/ConcrntExplore.vue', async () => {
 	return { default: defineComponent({
 		props: ['addTo', 'initialTarget'],
 		emits: ['close'],
-		setup(props, { emit }) {
+		setup(props, { emit, expose }) {
 			calls.explore.push({ ...props });
 			calls.exploreClose = () => emit('close');
+			expose({ escape: () => calls.exploreEscape() });
 			return () => h('div', { 'data-explore': props.addTo });
 		},
 	}) };
@@ -98,6 +101,8 @@ beforeEach(() => {
 	calls.consent = true;
 	calls.explore.length = 0;
 	calls.exploreClose = null;
+	calls.exploreEscape.mockReset();
+	calls.exploreEscape.mockReturnValue(false);
 	for (const fn of [calls.confirm, calls.alert, calls.toast, calls.popup, calls.popupMenu, ...Object.values(calls.client)]) fn.mockReset();
 	calls.confirm.mockResolvedValue({ canceled: false });
 	calls.alert.mockResolvedValue(undefined);
@@ -299,13 +304,68 @@ describe('リストを直す窓', () => {
 		expect(calls.client.updateList).not.toHaveBeenCalled();
 	});
 
-	test('「リストを消す」は確かめてから deleteList する。確かめの字に「ほかのコンカレのアプリからも消えます」', async () => {
+	test('探すの中の Esc は、「リストに足す」の小さな板が開いていればそれだけを閉じ、無ければ探すを閉じて窓に戻る（変換中は閉じない）', async () => {
+		const { $, events } = await mountDialog({ mode: 'edit', uri: URI });
+		$('[data-concrnt-explore-add]')!.click();
+		await flush();
+		const root = $('[data-concrnt-list-dialog]')!;
+		const press = (init: KeyboardEventInit = {}) => {
+			const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init });
+			$('[data-explore]')!.dispatchEvent(event);
+			return event;
+		};
+		// 変換中の Esc は何もしない。
+		press({ isComposing: true });
+		await flush();
+		expect(calls.exploreEscape).not.toHaveBeenCalled();
+		expect($('[data-explore]')).not.toBeNull();
+		// 小さな板が開いている：その板だけを閉じる（入力欄の中の Esc も、窓の Esc も同じ）。
+		calls.exploreEscape.mockReturnValue(true);
+		press();
+		$('[data-modal-esc]')!.click();
+		await flush();
+		expect(calls.exploreEscape).toHaveBeenCalledTimes(2);
+		expect($('[data-explore]')).not.toBeNull();
+		expect(events.closed).not.toHaveBeenCalled();
+		// この窓の外（上に開いたメニューなど）の Esc には触れない。
+		const outside = window.document.createElement('div');
+		window.document.body.append(outside);
+		outside.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+		outside.remove();
+		await flush();
+		expect(calls.exploreEscape).toHaveBeenCalledTimes(2);
+		// 板が無い：探すを閉じて窓に戻る（窓は閉じない）。
+		calls.exploreEscape.mockReturnValue(false);
+		press();
+		await flush();
+		expect($('[data-explore]')).toBeNull();
+		expect(root.isConnected).toBe(true);
+		expect(events.closed).not.toHaveBeenCalled();
+	});
+
+	test('「リストを消す」は、確かめの窓を待つ間も押せない', async () => {
+		let answer: (value: { canceled: boolean }) => void = () => {};
+		calls.confirm.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+		const { $ } = await mountDialog({ mode: 'edit', uri: URI });
+		$('[data-concrnt-delete]')!.click();
+		await flush();
+		expect($<HTMLButtonElement>('[data-concrnt-delete]')!.disabled).toBe(true);
+		$('[data-concrnt-delete]')!.click();
+		await flush();
+		expect(calls.confirm).toHaveBeenCalledOnce();
+		answer({ canceled: true });
+		await flush();
+		expect($<HTMLButtonElement>('[data-concrnt-delete]')!.disabled).toBe(false);
+		expect(calls.client.deleteList).not.toHaveBeenCalled();
+	});
+
+	test('「リストを消す」は確かめてから deleteList する。確かめの字に「ほかのコンカレントのアプリからも消えます」', async () => {
 		calls.confirm.mockResolvedValueOnce({ canceled: true });
 		const { $, events } = await mountDialog({ mode: 'edit', uri: URI });
 		$('[data-concrnt-delete]')!.click();
 		await flush();
 		expect(calls.confirm).toHaveBeenCalledOnce();
-		expect(String(calls.confirm.mock.calls[0][0].text)).toContain('ほかのコンカレのアプリからも消えます');
+		expect(String(calls.confirm.mock.calls[0][0].text)).toContain('ほかのコンカレントのアプリからも消えます');
 		expect(calls.client.deleteList).not.toHaveBeenCalled();
 		$('[data-concrnt-delete]')!.click();
 		await flush();

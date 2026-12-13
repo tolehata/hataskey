@@ -73,7 +73,7 @@ Hataskey の検索（pages/search.vue）には混ぜない。見た目だけを�
 				<p v-else-if="!serverHits.length" :class="$style.lead">{{ copy.serverEmpty }}</p>
 				<div v-else :class="$style.grid">
 					<div v-for="hit in serverHits" :key="hit.cckv" :class="$style.cell" :data-uri="hit.cckv" data-concrnt-community>
-						<ConcrntCommunityCard :hit="hit" :inList="inList(hit.cckv)" :addOpen="addOpenFor === hit.cckv" :authorAvatars="authorAvatars" @open="emit('openCommunity', hit.cckv, hit)" @toggleAdd="toggleAdd(hit)"/>
+						<ConcrntCommunityCard :hit="hit" :inList="inList(hit.cckv)" :addOpen="addOpenFor === hit.cckv" :authorAvatars="authorAvatars" :openable="!addTo" @open="openCommunity(hit)" @toggleAdd="toggleAdd(hit)"/>
 						<div v-if="addOpenFor === hit.cckv" :class="$style.popover" data-concrnt-popover-host>
 							<ConcrntAddToListPopover :target="hit.cckv" :targetName="hit.name" :lists="concrntListState.items" :pins="concrntPinState.items" @editLists="emit('editLists')"/>
 						</div>
@@ -109,7 +109,7 @@ Hataskey の検索（pages/search.vue）には混ぜない。見た目だけを�
 				<p v-else-if="!hits.length" :class="$style.lead">{{ copy.empty }}</p>
 				<div v-else-if="target === 'communities'" :class="$style.grid">
 					<div v-for="hit in communityHits" :key="hit.cckv" :class="$style.cell" :data-uri="hit.cckv" data-concrnt-community>
-						<ConcrntCommunityCard :hit="hit" :inList="inList(hit.cckv)" :addOpen="addOpenFor === hit.cckv" :authorAvatars="authorAvatars" @open="emit('openCommunity', hit.cckv, hit)" @toggleAdd="toggleAdd(hit)"/>
+						<ConcrntCommunityCard :hit="hit" :inList="inList(hit.cckv)" :addOpen="addOpenFor === hit.cckv" :authorAvatars="authorAvatars" :openable="!addTo" @open="openCommunity(hit)" @toggleAdd="toggleAdd(hit)"/>
 						<div v-if="addOpenFor === hit.cckv" :class="$style.popover" data-concrnt-popover-host>
 							<ConcrntAddToListPopover :target="hit.cckv" :targetName="hit.name" :lists="concrntListState.items" :pins="concrntPinState.items" @editLists="emit('editLists')"/>
 						</div>
@@ -514,6 +514,12 @@ function inList(uri: string): boolean {
 	return concrntListState.items.some(list => list.timelines.includes(uri));
 }
 
+/** 旗鯖fork: 足す先があるとき（リストの窓の中）は、カードを押してもコミュニティを開かない（＋ だけが動く）。 */
+function openCommunity(hit: ConcrntCommunityHit): void {
+	if (props.addTo) return;
+	emit('openCommunity', hit.cckv, hit);
+}
+
 const addBusy = new Set<string>();
 
 async function toggleAdd(hit: ConcrntCommunityHit): Promise<void> {
@@ -541,9 +547,18 @@ function onKeydown(event: KeyboardEvent): void {
 	// 日本語の変換中の Esc は変換を取り消すだけ。ほかの部品が先に受けた Esc でも閉じない。
 	if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
 	event.preventDefault();
-	if (addOpenFor.value) { addOpenFor.value = null; return; }
+	if (escape()) return;
 	emit('close');
 }
+
+/** 旗鯖fork: 「リストに足す」の小さな板が開いていれば、それだけを閉じて true（リストの窓の中に出したときも、窓がこれを呼ぶ）。 */
+function escape(): boolean {
+	if (!addOpenFor.value) return false;
+	addOpenFor.value = null;
+	return true;
+}
+
+defineExpose({ escape });
 
 function onPointerdown(event: Event): void {
 	// 「リストに足す」の板だけは、外を押すと閉じる（開いたボタンは自分で開け閉めする）。

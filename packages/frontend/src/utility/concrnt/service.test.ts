@@ -1759,6 +1759,49 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 		expect(api.commit).not.toHaveBeenCalled();
 	});
 
+	/** queryAll を、prefix の前方一致で答える形にする（サーバーの * も字の前方一致とみる）。 */
+	function serveRange(api: ReturnType<typeof setupLists>['api'], keys: string[]) {
+		api.queryAll.mockImplementation(async (query: unknown) => {
+			const prefix = (query as { prefix?: string }).prefix ?? '';
+			return keys.filter(key => key.startsWith(prefix)).map(key => signed(record(key, schemas.list, { name: key })));
+		});
+	}
+
+	test('id の頭が同じ兄弟のリストがあると、uri + "*" を送らず、子と本体だけを 1 つずつ消して兄弟に触れない', async () => {
+		const { api, docs, service, written } = setupLists();
+		const my = `${pinsUri}/my`;
+		const sibling = `${pinsUri}/my-2`;
+		const zero = `${my}0`;
+		serveRange(api, [my, `${my}/c1`, `${my}/c2`, sibling, `${sibling}/c1`, zero]);
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(my), pin(sibling)]));
+		const result = await service.deleteList('main', my);
+		expect(result.status).toBe('complete');
+		const removals = written().filter(document => document.kind === 'delete').map(document => document.value);
+		expect(removals).toEqual([`${my}/c1`, `${my}/c2`, my]);
+		expect(removals.some(value => String(value).includes('*') || String(value).startsWith(sibling) || value === zero)).toBe(false);
+		expect(new Set(result.operation.steps.map(step => step.id)).size).toBe(3);
+		expect(api.queryAll).toHaveBeenCalledWith({ prefix: my }, home, { cache: 'no-cache' });
+		// ピンは消したリストだけを外す。
+		expect(written().at(-1)?.value).toEqual([pin(sibling)]);
+	});
+
+	test('兄弟が無ければ、world-app と同じ uri + "*" を 1 回だけ送る', async () => {
+		const { api, service, written } = setupLists();
+		serveRange(api, [listA, `${listA}/c1`, listB]);
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('complete');
+		expect(written().filter(document => document.kind === 'delete').map(document => document.value)).toEqual([`${listA}*`]);
+	});
+
+	test('範囲を読めなければ、何も送らずに failed を返す', async () => {
+		const { api, service, saved } = setupLists();
+		api.queryAll.mockRejectedValue(new Error('offline'));
+		const result = await service.deleteList('main', listA);
+		expect(result.status).toBe('failed');
+		expect(api.commit).not.toHaveBeenCalled();
+		expect(saved).toHaveLength(0);
+	});
+
 	test('updatePinnedListSettings はその項目だけを変え、ほかの項目とその項目の知らない欄を残す', async () => {
 		const { docs, service, saved, written } = setupLists();
 		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA, { foo: 1, defaultProfile: 'work' }), pin(listB, { bar: 2 })]));
@@ -1798,6 +1841,78 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 			docs.delete(listA);
 			expect((await service.retryOperation(operation)).status).toBe('cancelled');
 			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('未送信の範囲の消しは、送り直す前に兄弟ができていたら uri + "*" を送らず 1 つずつ消す。兄弟が無ければ範囲で送る。どちらもピンを外す', async () => {
+			const { api, docs, service, written } = setupLists();
+			serveRange(api, [listA]);
+			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
+			api.commit.mockRejectedValueOnce(new Error('dropped'));
+			const first = await service.deleteList('main', listA);
+			const operation = structuredClone(first.operation);
+			operation.status = 'failed';
+			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+			api.commit.mockClear();
+			// 兄弟ができていたら、範囲では送らずに本体だけを消す。
+			serveRange(api, [listA, `${listA}0`]);
+			const narrowed = await service.retryOperation(structuredClone(operation));
+			expect(narrowed.status).toBe('complete');
+			expect(written().map(document => document.value)).toEqual([listA, [pin(listB)]]);
+			expect(narrowed.operation.steps.map(step => step.id)).toEqual([`delete:${listA}`]);
+			// 兄弟が無ければ、記録どおり範囲で消す。
+			api.commit.mockClear();
+			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
+			serveRange(api, [listA]);
+			const retried = await service.retryOperation(structuredClone(operation));
+			expect(retried.status).toBe('complete');
+			expect(written().map(document => document.value)).toEqual([`${listA}*`, [pin(listB)]]);
+		});
+
+		test('未送信の 1 つずつの消しは、もう無い鍵を送らずに残りだけを消し、ピンも外す', async () => {
+			const { api, docs, service, written } = setupLists();
+			const my = `${pinsUri}/my`;
+			serveRange(api, [my, `${my}/c1`, `${my}/c2`, `${my}-2`]);
+			docs.set(my, record(my, schemas.list, { name: 'my' }));
+			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(my)]));
+			api.commit.mockRejectedValueOnce(new Error('dropped'));
+			const first = await service.deleteList('main', my);
+			const operation = structuredClone(first.operation);
+			operation.status = 'failed';
+			operation.steps.forEach(step => { step.state = 'prepared'; delete step.receipt; });
+			api.commit.mockClear();
+			// c1 はほかで消えた。
+			serveRange(api, [my, `${my}/c2`, `${my}-2`]);
+			const retried = await service.retryOperation(structuredClone(operation));
+			expect(retried.status).toBe('complete');
+			expect(written().map(document => document.value)).toEqual([`${my}/c2`, my, []]);
+		});
+
+		test('送り直しでも、消すリストを確かめ直す（書き換えた記録の範囲は送らない）', async () => {
+			const { api, docs, service } = setupLists();
+			docs.set(listA, record(listA, schemas.list, { name: '旧' }));
+			api.commit.mockRejectedValueOnce(new Error('dropped'));
+			const first = await service.deleteList('main', listA);
+			const operation = structuredClone(first.operation);
+			operation.steps.forEach(step => {
+				step.state = 'prepared';
+				step.document = JSON.stringify({ ...JSON.parse(step.document), value: `${pinsUri}*` });
+			});
+			api.commit.mockClear();
+			await expect(service.retryOperation(operation)).rejects.toThrow();
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('送ったか分からない 1 つずつの消しは、その鍵が無くなっていれば済みにする', async () => {
+			const { api, service } = setupLists();
+			const my = `${pinsUri}/my`;
+			serveRange(api, [my, `${my}/c1`, `${my}-2`]);
+			api.commit.mockRejectedValueOnce(new Error('dropped'));
+			const result = await service.deleteList('main', my);
+			expect(result.status).toBe('unknown');
+			expect((await service.resolveOperation(structuredClone(result.operation))).operation.steps[0].state).toBe('unknown');
+			serveRange(api, [my, `${my}-2`]);
+			expect((await service.resolveOperation(structuredClone(result.operation))).operation.steps[0].state).toBe('confirmed');
 		});
 
 		test('送ったか分からない消すは、リストと中身が無くなっていれば済みにする', async () => {

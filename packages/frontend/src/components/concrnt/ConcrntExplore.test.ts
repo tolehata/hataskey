@@ -78,13 +78,13 @@ async function flush() { for (let i = 0; i < 12; i++) { await Promise.resolve();
 
 type Props = { initialTarget?: 'communities' | 'users' | 'posts'; initialFilters?: ConcrntSearchFilter[]; filterLabels?: Record<string, string>; addTo?: string };
 
-async function mountExplore(props: Props = {}) {
+async function mountExplore(props: Props = {}, exposed?: { value: unknown }) {
 	const close = vi.fn();
 	const openCommunity = vi.fn();
 	const editLists = vi.fn();
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(ConcrntExplore, { ...props, onClose: close, onOpenCommunity: openCommunity, onEditLists: editLists }) });
+	const app = createApp({ render: () => h(ConcrntExplore, { ...props, onClose: close, onOpenCommunity: openCommunity, onEditLists: editLists, ref: (value: unknown) => { if (exposed) exposed.value = value; } }) });
 	app.directive('tooltip', {});
 	app.directive('appear', {});
 	app.component('MkLoading', { render: () => h('p', { 'data-loading': '' }) });
@@ -473,6 +473,35 @@ describe('探す：リストに足す', () => {
 		await flush();
 		expect(target.querySelector('[data-concrnt-add-popover]')).toBeNull();
 		expect(calls.client.addListItem).toHaveBeenCalledWith('cckv://con1me/l/friends', STARS, SCHEMA_COMMUNITY);
+	});
+
+	test('足す先のリスト（addTo）があると、カードは押せない形（ボタンの役なし）で、押しても開かない。＋ だけが動く', async () => {
+		const { cards, openCommunity } = await mountExplore({ addTo: 'cckv://con1me/l/friends' });
+		const body = cards()[1].querySelector<HTMLElement>('[data-concrnt-community-open]')!;
+		expect(body.tagName).not.toBe('BUTTON');
+		expect(body.getAttribute('role')).toBeNull();
+		expect(body.hasAttribute('aria-label')).toBe(false);
+		body.click();
+		await flush();
+		expect(openCommunity).not.toHaveBeenCalled();
+		expect(cards()[1].querySelectorAll('button')).toHaveLength(1);
+		cards()[1].querySelector<HTMLButtonElement>('[data-concrnt-add]')!.click();
+		await flush();
+		expect(calls.client.addListItem).toHaveBeenCalledWith('cckv://con1me/l/friends', STARS, SCHEMA_COMMUNITY);
+	});
+
+	test('escape() は「リストに足す」の板が開いていればそれだけを閉じて true、無ければ false（リストの窓が Esc で呼ぶ）', async () => {
+		const exposed: { value: unknown } = { value: null };
+		const { target, cards, close } = await mountExplore({}, exposed);
+		const api = exposed.value as { escape: () => boolean };
+		expect(api.escape()).toBe(false);
+		cards()[1].querySelector<HTMLButtonElement>('[data-concrnt-add]')!.click();
+		await flush();
+		expect(target.querySelector('[data-concrnt-add-popover]')).not.toBeNull();
+		expect(api.escape()).toBe(true);
+		await flush();
+		expect(target.querySelector('[data-concrnt-add-popover]')).toBeNull();
+		expect(close).not.toHaveBeenCalled();
 	});
 
 	test('カードを押すとそのコミュニティを開く（openCommunity）', async () => {

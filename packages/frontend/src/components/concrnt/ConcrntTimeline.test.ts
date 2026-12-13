@@ -464,6 +464,42 @@ describe('CTL realtime', () => {
 			expect(calls.saveSelection).not.toHaveBeenCalled();
 		});
 
+		test('when the list is deleted while it is still being read, that read is dropped and the column reloads as home', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			let finish: (page: unknown) => void = () => {};
+			calls.client.getTimeline.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+			const { target } = await mountTimeline({ listUri: 'list-other' });
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			calls.client.getLists.mockResolvedValue([twoLists[0]]);
+			await refreshConcrntLists();
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			finish({ items: [{ ...message, uri: 'cckv://con1author/concrnt.world/profiles/main/posts/old', key: 'old', body: '消えたリストの投稿' }], next: null, unavailable: 0, timelines: ['two'] });
+			await flush();
+			expect(target.textContent).toContain('テスト投稿');
+			expect(target.textContent).not.toContain('消えたリストの投稿');
+		});
+
+		test('an inactive column whose list is deleted does not read then, and reloads as home once it becomes active', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			calls.client.getTimeline.mockResolvedValueOnce({ items: [{ ...message, body: '消えたリストの投稿' }], next: null, unavailable: 0, timelines: ['two'] });
+			const { props, target } = await mountTimeline({ listUri: 'list-other' });
+			expect(target.textContent).toContain('消えたリストの投稿');
+			props.active = false;
+			await flush();
+			calls.client.getTimeline.mockClear();
+			calls.client.getLists.mockResolvedValue([twoLists[0]]);
+			await refreshConcrntLists();
+			await flush();
+			expect(calls.client.getTimeline).not.toHaveBeenCalled();
+			expect(target.textContent).not.toContain('消えたリストの投稿');
+			props.active = true;
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(target.textContent).toContain('テスト投稿');
+		});
+
 		test('a list that no longer exists shows home without an error', async () => {
 			calls.client.getLists.mockResolvedValue(twoLists);
 			const { target } = await mountTimeline({ listUri: 'gone-list' });
