@@ -15670,6 +15670,7 @@ _hata:
       alreadyRunningWait: "此處理正在執行中。請等待發送結果。"
       postRecordUnknown: "無法確認貼文的發送記錄。"
       replyDestinationChanged: "回覆對象的發文目標已變更。請確認結果。"
+      pinsChanged: "釘選清單已在其他裝置或官方應用程式中變更，因此未寫入。請重新操作。"
       sourceServerChanged: "原帖的連接目標已變更。請確認結果。"
       checkReaction: "請確認反應的圖片和名稱。"
       reactionAlreadySent: "此反應已發送。"

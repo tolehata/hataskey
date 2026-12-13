@@ -723,7 +723,7 @@ describe('ピン留めしたリスト', () => {
 	test('書き込みは送った記録（pinned-lists）を通る', async () => {
 		const saved: ConcrntOperation[] = [];
 		const { service } = setup({ onOperation: async operation => { saved.push(operation); } });
-		await service.savePinnedLists('main', current => current);
+		await service.savePinnedLists('main', current => [...current, { uri: listA, defaultPostHome: false, defaultPostTimelines: [] }]);
 		expect(saved.length).toBeGreaterThan(0);
 		expect(saved[0]).toMatchObject({ type: 'pinned-lists', profile: 'main', ccid: self });
 		expect(saved.at(-1)?.status).toBe('complete');
@@ -735,5 +735,55 @@ describe('ピン留めしたリスト', () => {
 		await expect(service.savePinnedLists('main', current => current)).rejects.toThrow();
 		expect(api.commit).not.toHaveBeenCalled();
 		await expect(service.getPinnedLists('main')).resolves.toEqual([]);
+	});
+
+	describe('未送信のピンの再開', () => {
+		const pin = (uri: string) => ({ uri, defaultPostHome: false, defaultPostTimelines: [] as string[] });
+
+		/** 書く前に落ちて prepared のまま残った操作を作る。 */
+		async function stalled(base: unknown[], next: (current: ConcrntPinnedList[]) => ConcrntPinnedList[]) {
+			const saved: ConcrntOperation[] = [];
+			const env = setup({ onOperation: async operation => { saved.push(structuredClone(operation)); } });
+			env.docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, base));
+			env.api.commit.mockRejectedValueOnce(new Error('offline'));
+			await env.service.savePinnedLists('main', next);
+			env.api.commit.mockClear();
+			const operation = structuredClone(saved.find(item => item.steps[0].state === 'prepared')!);
+			return { ...env, operation };
+		}
+
+		test('いまの文書が記録した base のままなら next を書く', async () => {
+			const { api, service, operation } = await stalled([pin(listA)], current => [...current, pin(listB)]);
+			const result = await service.retryOperation(operation);
+			expect(result.status).toBe('complete');
+			expect((api.commit.mock.calls[0][0] as unknown as { value: unknown }).value).toEqual([pin(listA), pin(listB)]);
+		});
+
+		test('いまの文書がもう next なら、書かずに完了にする', async () => {
+			const { api, docs, service, operation } = await stalled([pin(listA)], current => [...current, pin(listB)]);
+			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin(listB)]));
+			const result = await service.retryOperation(operation);
+			expect(result.status).toBe('complete');
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+
+		test('ほかで変わっていたら、書かずに止める', async () => {
+			const { api, docs, service, operation } = await stalled([pin(listA)], current => [...current, pin(listB)]);
+			docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [pin(listA), pin('cckv://other/added')]));
+			const result = await service.retryOperation(operation);
+			expect(result.status).toBe('cancelled');
+			expect(result.error).toBeTruthy();
+			expect(api.commit).not.toHaveBeenCalled();
+		});
+	});
+
+	test('change のあとが読み直した配列と同じなら書かない', async () => {
+		const saved: ConcrntOperation[] = [];
+		const { api, docs, service } = setup({ onOperation: async operation => { saved.push(operation); } });
+		docs.set(pinsUri, record(pinsUri, schemas.pinnedLists, [{ uri: listA, defaultPostHome: false, defaultPostTimelines: [], foo: 1 }]));
+		const result = await service.savePinnedLists('main', current => current);
+		expect(result.status).toBe('complete');
+		expect(api.commit).not.toHaveBeenCalled();
+		expect(saved).toEqual([]);
 	});
 });

@@ -132,6 +132,8 @@ export interface ConcrntWriteStep {
 	document: string;
 	state: 'prepared' | 'submitting' | 'confirmed' | 'unknown';
 	receipt?: { cckv: string; ccfs: string };
+	/** 配列をまるごと書く文書だけ。書く直前に読み直した中身（JSON）。再開のとき、いまの文書と比べる。 */
+	base?: string;
 }
 
 export interface ConcrntOperation {

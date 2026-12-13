@@ -16218,6 +16218,7 @@ _hata:
       alreadyRunningWait: "This action is already running. Wait for the send result."
       postRecordUnknown: "Can't confirm the post's send record."
       replyDestinationChanged: "The destination of the post you're replying to has changed. Check the result."
+      pinsChanged: "The pinned lists were changed elsewhere, so nothing was written. Please try again."
       sourceServerChanged: "The original post's server has changed. Check the result."
       checkReaction: "Check the reaction's image and name."
       reactionAlreadySent: "This reaction has already been sent."

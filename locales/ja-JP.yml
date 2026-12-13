@@ -16369,6 +16369,7 @@ _hata:
       alreadyRunningWait: "この処理は実行中です。送信結果を待ってください。"
       postRecordUnknown: "投稿の送信記録を確認できません。"
       replyDestinationChanged: "返信元の投稿先が変わっています。結果を確認してください。"
+      pinsChanged: "ほかの端末や公式アプリでピンが変わっていたので、書かずに止めました。もう一度操作してください。"
       sourceServerChanged: "元投稿の接続先が変わっています。結果を確認してください。"
       checkReaction: "リアクションの画像と名前を確認してください。"
       reactionAlreadySent: "このリアクションはすでに送信されています。"

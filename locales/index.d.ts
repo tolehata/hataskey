@@ -63285,6 +63285,10 @@ export interface Locale extends ILocale {
                  */
                 "replyDestinationChanged": string;
                 /**
+                 * ほかの端末や公式アプリでピンが変わっていたので、書かずに止めました。もう一度操作してください。
+                 */
+                "pinsChanged": string;
+                /**
                  * 元投稿の接続先が変わっています。結果を確認してください。
                  */
                 "sourceServerChanged": string;

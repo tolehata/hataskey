@@ -15783,6 +15783,7 @@ _hata:
       alreadyRunningWait: "此处理正在执行中。请等待发送结果。"
       postRecordUnknown: "无法确认帖子的发送记录。"
       replyDestinationChanged: "回复对象的发帖目标已变更。请确认结果。"
+      pinsChanged: "固定列表已在其他设备或官方应用中更改，因此未写入。请重新操作。"
       sourceServerChanged: "原帖的连接目标已变更。请确认结果。"
       checkReaction: "请确认回应的图片和名称。"
       reactionAlreadySent: "此回应已发送。"

@@ -601,7 +601,9 @@ export class ConcrntService {
 		const opaque = raw.filter(item => !ConcrntService.pinOf(item));
 		const next = [...change(structuredClone(current)), ...opaque];
 		const operation = this.operation('pinned-lists', profile);
-		operation.steps.push(this.step('record', { kind: 'record', key, schema: CONCRNT_SCHEMAS.pinnedLists, value: next, author: this.ccid, createdAt: new Date(operation.createdAt) }));
+		// 変わらないなら書かない（空振りの書き込みをしない）。
+		if (stable(next) === stable(raw)) return { ...this.result(operation), status: 'complete' };
+		operation.steps.push({ ...this.step('record', { kind: 'record', key, schema: CONCRNT_SCHEMAS.pinnedLists, value: next, author: this.ccid, createdAt: new Date(operation.createdAt) }), base: JSON.stringify(raw) });
 		return this.execute(operation, true);
 	}
 
@@ -908,9 +910,39 @@ export class ConcrntService {
 		return this.result(operation);
 	}
 
+	/**
+	 * 配列をまるごと書く未送信の操作の再開。記録した base と、いまの文書を読み直して比べる。
+	 * いまが next なら書かずに完了、いまが base なら書く、どちらでもなければ書かずに止める（ほかの変更を消さない）。
+	 * undefined を返したら、そのまま書いてよい。
+	 */
+	private async resumeIfStale(operation: ConcrntOperation, read: () => Promise<unknown[] | null>): Promise<ConcrntPublishResult | undefined> {
+		const step = operation.steps.find(item => item.id === 'record' && item.state === 'prepared' && item.base !== undefined);
+		if (!step) return undefined;
+		const current = await read();
+		this.check();
+		if (!current) throw new Error('Pinned lists have an unexpected shape');
+		const next = (JSON.parse(step.document) as WireDocument).value;
+		if (stable(current) === stable(next)) {
+			step.state = 'confirmed';
+			operation.status = 'complete';
+			delete operation.error;
+			await this.save(operation);
+			return this.result(operation);
+		}
+		if (stable(current) === stable(JSON.parse(step.base as string))) return undefined;
+		operation.status = 'cancelled';
+		operation.error = serviceCopy.pinsChanged;
+		await this.save(operation);
+		return this.result(operation);
+	}
+
 	async retryOperation(operation: ConcrntOperation): Promise<ConcrntPublishResult> {
 		this.validateOperation(operation);
 		if (operation.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) throw new Error(serviceCopy.resultUnknown);
+		if (operation.type === 'pinned-lists') {
+			const settled = await this.resumeIfStale(operation, () => this.readPins(operation.profile));
+			if (settled) return settled;
+		}
 		if (['post', 'reply', 'quote'].includes(operation.type)) {
 			const recordStep = operation.steps.find(step => step.id === 'record');
 			const document = recordStep ? JSON.parse(recordStep.document) as WireDocument : undefined;
