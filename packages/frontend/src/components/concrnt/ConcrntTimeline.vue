@@ -30,7 +30,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<!-- 旗鯖fork: 探すから開いたコミュニティの TL では、頭にコミュニティの頭（設計書 6.10） -->
 		<ConcrntCommunityHead v-if="communityUri" :uri="communityUri" :hit="communityHit" @search="(filter, label) => emit('communitySearch', filter, label)" @editLists="emit('editLists')"/>
-		<MkInfo v-if="error" :class="$style.info" warn role="alert">{{ error }}</MkInfo>
+		<!-- 旗鯖fork: 読めないとき（つながらないなど）は同じ帯に、再読み込みの絵のボタンを添える（同じ意味の帯を並べない） -->
+		<MkInfo v-if="error" :class="$style.info" warn role="alert">
+			<span :class="$style.errorRow"><span>{{ error }}</span><button type="button" class="_button" :class="$style.errorRefresh" data-concrnt-timeline-refresh :aria-label="timelineCopy.refresh" :title="timelineCopy.refresh" :disabled="loading" @click="load(false)"><i class="ti ti-refresh" aria-hidden="true"></i></button></span>
+		</MkInfo>
 		<MkInfo v-if="unavailable" :class="$style.info" role="status">{{ timelineCopyX.unavailable({ unavailable }) }}</MkInfo>
 		<div v-if="showsNewPosts && !newNotesInNavbar" :class="$style.newPosts" :data-under="listsInNavbar ? 'navbar' : columnList ? 'head' : 'toolbar'">
 			<button class="_buttonPrimary" :class="$style.newPostsButton" @click="releaseQueue()"><i class="ti ti-arrow-up" aria-hidden="true"></i><span>{{ newPostsText }}</span></button>
@@ -76,6 +79,8 @@ import type { ConcrntCommunityHit, ConcrntSearchFilter } from '@/utility/concrnt
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
+import { isConcrntOffline } from '@/utility/concrnt/service.js';
+import { concrntQueueBadgeCount } from '@/utility/concrnt/crosspost-queue.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntListState as lists, concrntPostCommunityKey, concrntPostListKey, concrntPostedRevision, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
@@ -136,11 +141,11 @@ const next = ref<string | null>(null);
 const unavailable = ref(0);
 const loading = ref(false);
 const error = ref('');
-const pendingOperations = computed(() => state.operations.filter(operation => operation.status === 'unknown' || operation.status === 'partial').length);
+const pendingOperations = concrntQueueBadgeCount;
 let request = 0;
 let alive = true;
 
-function report(failure: unknown): void { error.value = failure instanceof Error ? failure.message : timelineCopy.failed; }
+function report(failure: unknown): void { error.value = isConcrntOffline(failure) ? timelineCopy.offline : failure instanceof Error ? failure.message : timelineCopy.failed; }
 
 async function load(more: boolean): Promise<void> {
 	if (!props.active) return;
@@ -535,6 +540,26 @@ defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(fa
 
 .info {
 	margin: 0 10px 10px;
+}
+
+.errorRow {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.errorRefresh {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	margin-left: auto;
+	border-radius: 50%;
+
+	&:hover { background: var(--MI_THEME-buttonHoverBg); }
+	&:focus-visible { outline: 2px solid var(--MI_THEME-accent); outline-offset: -2px; }
+	&:disabled { opacity: .5; }
 }
 
 /* MkExternalTimeline の新着の帯と同じ形。ツールバーの下に重ね、並びは押し下げない。 */

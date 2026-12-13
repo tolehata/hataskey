@@ -265,6 +265,8 @@ describe('同時投稿の待ち', () => {
 		expect(first.crosspost?.operationIds).toHaveLength(1);
 		expect(fixtures.state.operations.find(operation => operation.id === first.crosspost?.operationId)?.status).toBe('unknown');
 		expect(queue.concrntQueueSummary.value).toEqual({ waiting: 1, failed: 0, deleting: 0, noteDeleted: 0 });
+		// 2 段目の札は 4 つの合計（0 なら出さない）。
+		expect(queue.concrntQueueBadgeCount.value).toBe(1);
 		expect(calls('hata/concrnt/copies/create')).toHaveLength(0);
 
 		await vi.advanceTimersByTimeAsync(29_000);
@@ -366,6 +368,7 @@ describe('同時投稿の待ち', () => {
 		await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
 		expect(fixtures.client.publish).not.toHaveBeenCalled();
 		expect(queue.concrntQueueSummary.value).toEqual({ waiting: 0, failed: 0, deleting: 0, noteDeleted: 0 });
+		expect(queue.concrntQueueBadgeCount.value).toBe(0);
 	});
 
 	test('画像は送るたびにドライブから読み直して上げ、センシティブは warn にする', async () => {

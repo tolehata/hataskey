@@ -535,6 +535,7 @@ import type { HataskeyNavbarNotice } from '@/utility/hataskey-notification-toast
 import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.vue';
 import { attachNavbarPullGesture, createNavbarPullRefresh, navbarPullRefreshKey, notificationNavbarPullKey } from '@/utility/navbar-pull-refresh.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
+import { concrntQueueBadgeCount } from '@/utility/concrnt/crosspost-queue.js';
 // 旗鯖fork: CTL の 2 段目（リストのタブ・ピン・送信履歴）
 import { concrntExploreHost, concrntExploreRequest, concrntListState, concrntPinState, openConcrntHistory, refreshConcrntLists, refreshConcrntPins, selectConcrntList } from '@/utility/concrnt/composer.js';
 import type { ConcrntExploreOpening } from '@/utility/concrnt/composer.js';
@@ -1045,7 +1046,8 @@ const concrntRowShown = computed(() => showCTL.value && concrntState.status === 
 // 保存した選びが一覧に無い（消えた）ときは、ホームのタブを選んだものとして渡す（TL もホームを出す。保存した値は書き換えない）。一覧を読む前は選びのまま。
 const concrntRowSelected = computed(() => !concrntListState.uri || (concrntListState.ready && !concrntListState.items.some(list => list.uri === concrntListState.uri)) ? null : concrntListState.uri);
 const concrntPanel = ref<ConcrntCtlPanel | null>(null);
-const concrntPendingCount = computed(() => concrntState.operations.filter(operation => operation.status === 'unknown' || operation.status === 'partial').length);
+// 旗鯖fork: 札の数は同時投稿の待ち・送れなかったもの・削除待ち・Hataskey で削除されたノートの投稿も数える
+const concrntPendingCount = concrntQueueBadgeCount;
 // 新着の点：いまの socket（realtime.ts）は開いている TL だけを聞き、開いているリストには点を出さないので、ほかのリストを聞くまでは空。
 const concrntFreshLists = computed<string[]>(() => []);
 const concrntRealtimeDegraded = computed(() => concrntState.realtime === 'reconnecting' || concrntState.realtime === 'polling');

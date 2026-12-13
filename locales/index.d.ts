@@ -63800,6 +63800,94 @@ export interface Locale extends ILocale {
                  * 処理を完了できませんでした。
                  */
                 "actionFailed": string;
+                /**
+                 * コンカレントへの同時投稿
+                 */
+                "crosspost": string;
+                /**
+                 * コンカレントの投稿の削除
+                 */
+                "deletePost": string;
+                /**
+                 * 接続後に送信します
+                 */
+                "waiting": string;
+                /**
+                 * 送信できませんでした
+                 */
+                "crosspostFailed": string;
+                /**
+                 * 関連付けを保存できませんでした
+                 */
+                "crosspostPartial": string;
+                /**
+                 * 取り消し済み
+                 */
+                "cancelledCrosspost": string;
+                /**
+                 * 次回の確認
+                 */
+                "nextCheck": string;
+                /**
+                 * 再送信
+                 */
+                "retry": string;
+                /**
+                 * 現在の時刻で再送信
+                 */
+                "retryNow": string;
+                /**
+                 * 取り消し
+                 */
+                "cancelAction": string;
+                /**
+                 * 保持
+                 */
+                "keep": string;
+                /**
+                 * 削除
+                 */
+                "delete": string;
+                /**
+                 * 削除待ち
+                 */
+                "deleteWaiting": string;
+                /**
+                 * ノートが削除されたため、同時投稿を取り消しました。
+                 */
+                "cancelReasonNoteGone": string;
+                /**
+                 * ノートが編集されたため、同時投稿を取り消しました。
+                 */
+                "cancelReasonNoteChanged": string;
+                /**
+                 * 添付ファイルを取得できないため、同時投稿を取り消しました。
+                 */
+                "cancelReasonFileGone": string;
+                /**
+                 * 24時間以内に送信できなかったため、同時投稿を取り消しました。
+                 */
+                "cancelReasonExpired": string;
+                /**
+                 * コンカレントの投稿を削除しました。
+                 */
+                "copyDeletedDone": string;
+                /**
+                 * Hataskeyで削除されたノートの投稿
+                 */
+                "noteDeletedTitle": string;
+                /**
+                 * 保持している投稿
+                 */
+                "keptTitle": string;
+                /**
+                 * 削除待ちの投稿
+                 */
+                "deletingTitle": string;
+                /**
+                 * {domain} の投稿
+                 */
+                "copyTitle": ParameterizedString<"domain">;
             };
             "_notification": {
                 /**
@@ -63996,6 +64084,14 @@ export interface Locale extends ILocale {
                  * 選択したリストが見つかりません。リストを選択し直してください。
                  */
                 "listNotFound": string;
+                /**
+                 * コンカレントに接続できません。接続状態を確認して、もう一度お試しください。
+                 */
+                "offline": string;
+                /**
+                 * 再読み込み
+                 */
+                "refresh": string;
             };
             "_runtime": {
                 /**
@@ -64411,7 +64507,7 @@ export interface Locale extends ILocale {
                  */
                 "editLists": string;
                 /**
-                 * 送信履歴（確認が必要な送信 {n}件）
+                 * 送信履歴（確認が必要な項目 {n}件）
                  */
                 "historyPending": ParameterizedString<"n">;
                 /**

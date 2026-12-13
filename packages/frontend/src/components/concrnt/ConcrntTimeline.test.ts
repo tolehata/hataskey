@@ -667,3 +667,24 @@ describe('CTL：探すから開いたコミュニティの TL', () => {
 		calls.popup.mock.calls.at(-1)![2].closed();
 	});
 });
+
+// 旗鯖fork: 読めないとき（つながらない）の帯。読めなかった投稿の帯と同じ場所を使い、再読み込みの絵のボタンを添える。
+describe('CTL timeline when Concrnt is unreachable', () => {
+	test('shows one banner with a refresh button, and the button reads the timeline again', async () => {
+		const { ConcrntProtocolError } = await import('@/utility/concrnt/protocol.js');
+		calls.client.getTimeline.mockRejectedValueOnce(new ConcrntProtocolError('network', undefined, undefined, undefined, 'unreachable'));
+		const { target } = await mountTimeline();
+		const banners = [...target.querySelectorAll('[role="alert"]')];
+		expect(banners).toHaveLength(1);
+		expect(banners[0].textContent).toContain('コンカレントに接続できません');
+		const button = banners[0].querySelector<HTMLButtonElement>('[data-concrnt-timeline-refresh]')!;
+		expect(button.querySelector('i')?.className).toContain('ti-refresh');
+		expect(button.getAttribute('aria-label')).toBeTruthy();
+		const reads = calls.client.getTimeline.mock.calls.length;
+		button.click();
+		await flush();
+		expect(calls.client.getTimeline.mock.calls.length).toBe(reads + 1);
+		expect(target.querySelector('[role="alert"]')).toBeNull();
+		expect(target.textContent).toContain('テスト投稿');
+	});
+});

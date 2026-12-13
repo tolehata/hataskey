@@ -63,6 +63,12 @@ export const concrntQueueSummary = computed(() => {
 	};
 });
 
+/** 2 段目の札（と送信履歴の札）に出す数。待ち・送れなかった・削除待ち・Hataskey で削除されたノートの投稿の合計。0 なら札を出さない。 */
+export const concrntQueueBadgeCount = computed(() => {
+	const { waiting, failed, deleting, noteDeleted } = concrntQueueSummary.value;
+	return waiting + failed + deleting + noteDeleted;
+});
+
 /** 記録に添える一言。いまのつなぎと違うアカウントの写しは署名できないので送らない（「別のアカウントの投稿」）。 */
 export function concrntCopyNote(copy: Pick<ConcrntQueueCopy, 'ccid'>): string | null {
 	return concrntState.connection && copy.ccid !== concrntState.connection.ccid ? queueCopy.otherAccount : null;

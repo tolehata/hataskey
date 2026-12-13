@@ -35,6 +35,7 @@ import ConcrntListEditor from '@/components/concrnt/ConcrntListEditor.vue';
 import ConcrntEmojiPackPanel from '@/components/concrnt/ConcrntEmojiPackPanel.vue';
 import { concrntListState, concrntPinState, openConcrntHistory, refreshConcrntPins } from '@/utility/concrnt/composer.js';
 import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
+import { concrntQueueBadgeCount } from '@/utility/concrnt/crosspost-queue.js';
 import { concrntState, loadConcrntListSelection, saveConcrntListSelection } from '@/utility/concrnt/runtime.js';
 import { i18n } from '@/i18n.js';
 const timelineCopy = i18n.ts._hata._concrnt._timeline;
@@ -65,7 +66,8 @@ let selectionToken = 0;
 const ready = computed(() => !connected.value || selection.value !== null);
 /** 保存した選びが一覧に無い（消えた）ときは、ホームのタブを選んだものとして渡す。保存した値は書き換えない。 */
 const rowSelected = computed(() => !selection.value || (concrntListState.ready && !concrntListState.items.some(list => list.uri === selection.value)) ? null : selection.value);
-const pendingCount = computed(() => concrntState.operations.filter(operation => operation.status === 'unknown' || operation.status === 'partial').length);
+// 旗鯖fork: 札の数は同時投稿の待ち・送れなかったもの・削除待ち・Hataskey で削除されたノートの投稿も数える
+const pendingCount = concrntQueueBadgeCount;
 
 async function readSelection(): Promise<void> {
 	const token = ++selectionToken;
