@@ -142,4 +142,28 @@ describe('CTL を開いている間の 2 段目', () => {
 		expect(squash(attr(dots[0], 'v-if'))).toBe(squash('concrntRealtimeDegraded'));
 		expect(squash(initializer('concrntRealtimeDegraded'))).toBe(squash("computed(() => concrntState.realtime === 'reconnecting' || concrntState.realtime === 'polling')"));
 	});
+	it('探すは 2 段目の「探す」で開き、CTL の TL の場所（同じ入れ物）に出る。開いている間 TL は隠して止める', () => {
+		const [explore] = findAll(node => node.tag === 'ConcrntExplore');
+		const [timeline] = findAll(node => node.tag === 'ConcrntTimeline');
+		expect(explore).toBeTruthy();
+		const shown = squash(attr(explore, 'v-if'));
+		expect(shown).toContain(squash("concrntPanel === 'explore'"));
+		expect(shown).toContain('concrntRowShown');
+		const container = findAll(node => node.children.some(child => child === timeline))[0];
+		expect(container.children.some(child => child === explore)).toBe(true);
+		expect(squash(attr(timeline, 'v-show'))).toContain(squash("concrntPanel !== 'explore'"));
+		expect(squash(attr(timeline, 'active'))).toContain(squash("concrntPanel !== 'explore'"));
+		for (const name of ['@close', '@openCommunity', '@editLists']) expect(attr(explore, name)).toBeTruthy();
+		expect(squash(attr(explore, '@close'))).toBe(squash('concrntPanel = null'));
+	});
+
+	it('開いたコミュニティは CTL の TL に渡し、2 段目に仮のタブとして渡す', () => {
+		const [timeline] = findAll(node => node.tag === 'ConcrntTimeline');
+		const [row] = findAll(node => node.tag === 'ConcrntCtlRow');
+		expect(squash(attr(timeline, 'communityUri'))).toContain('concrntCommunity');
+		expect(attr(timeline, '@communitySearch')).toBeTruthy();
+		expect(attr(row, 'community')).toBeTruthy();
+		// CTL のタブを離れたら、仮のコミュニティは消える（ピン留めしていないので開いている間だけ）。
+		expect(descriptor.scriptSetup!.content).toMatch(/watch\(isConcrntTab,[^\n]*concrntCommunity\.value = null/);
+	});
 });

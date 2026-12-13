@@ -4,6 +4,8 @@
  */
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createApp, h, nextTick, reactive } from 'vue';
 // 2 段目は composer.js（concrntVisiblePins）を読み、composer.js は runtime.js を読む。ここでは通信の層を切り離す。
 vi.mock('@/utility/concrnt/runtime.js', async () => {
@@ -28,7 +30,7 @@ afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.unstubAll
 
 async function flush() { for (let i = 0; i < 4; i++) { await Promise.resolve(); await nextTick(); } }
 
-type Props = { lists: ConcrntList[]; pins: ConcrntPinnedList[]; selected: string | null; fresh: string[]; pendingCount: number; openPanel: ConcrntCtlPanel | null; narrow?: boolean };
+type Props = { lists: ConcrntList[]; pins: ConcrntPinnedList[]; selected: string | null; fresh: string[]; pendingCount: number; openPanel: ConcrntCtlPanel | null; narrow?: boolean; community?: { uri: string; name: string; iconUrl?: string } | null };
 
 async function mountRow(initial: Partial<Props> = {}) {
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -160,5 +162,30 @@ describe('CTL の 2 段目', () => {
 		props.narrow = false;
 		await flush();
 		expect(tools().map(tool => tool.dataset.panel)).toEqual(['explore', 'emoji', 'lists', 'history']);
+	});
+	test('探すから開いたコミュニティは、開いている間だけ末尾に仮のタブ（点線）。リストのタブはどれも選ばない', async () => {
+		const community = { uri: 'cckv://stars.example/concrnt.world/communities/stars', name: '夜空と星', iconUrl: 'https://cdn.example/stars.png' };
+		const { tabs, props, select } = await mountRow({ selected: lists[1].uri, community });
+		const last = tabs().at(-1)!;
+		expect(last.textContent?.trim()).toBe('夜空と星');
+		expect(last.hasAttribute('data-temporary')).toBe(true);
+		expect(last.getAttribute('aria-selected')).toBe('true');
+		expect(tabs().filter(tab => tab.getAttribute('aria-selected') === 'true')).toHaveLength(1);
+		expect(last.querySelector('img')!.getAttribute('src')).toContain(`url=${encodeURIComponent('https://cdn.example/stars.png')}`);
+		expect(last.querySelector('img')!.getAttribute('src')).not.toMatch(/^https:\/\/cdn\.example/);
+		// 探すを開いている間は、仮のタブも選ばない。押すと（探すを閉じて）コミュニティに戻る知らせ。
+		props.openPanel = 'explore';
+		await flush();
+		expect(tabs().at(-1)!.getAttribute('aria-selected')).toBe('false');
+		tabs().at(-1)!.click();
+		expect(select).toHaveBeenCalledWith(community.uri);
+		props.community = null;
+		await flush();
+		expect(tabs().some(tab => tab.textContent?.includes('夜空と星'))).toBe(false);
+	});
+
+	test('仮のタブの枠は点線', () => {
+		const source = readFileSync(resolve(process.cwd(), 'src/components/concrnt/ConcrntCtlRow.vue'), 'utf8');
+		expect(source).toMatch(/&\[data-temporary\][^}]*dashed/);
 	});
 });

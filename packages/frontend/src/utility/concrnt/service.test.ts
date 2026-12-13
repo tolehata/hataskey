@@ -174,6 +174,30 @@ describe('コンカレントの読み取り', () => {
 		expect(api.commit).not.toHaveBeenCalled();
 	});
 
+	// 旗鯖fork: 探すから開いたコミュニティの TL（設計書 6.10）。リストを読まず、そのコミュニティの TL だけ。
+	test('コミュニティの TL はその TL だけを読み、リストも自分のホームも混ぜない。URI でないものは聞かずに投げる', async () => {
+		const { api, service } = setup();
+		const community = 'cckv://stars.example/concrnt.world/communities/stars';
+		api.getTimelineRanged.mockResolvedValue([{ href: original, timestamp: date }]);
+		const page = await service.getCommunityTimeline(community);
+		expect(api.getTimelineRanged.mock.calls[0]?.[0]).toEqual([community]);
+		expect(page.timelines).toEqual([community]);
+		expect(page.items.map(item => item.uri)).toEqual([original]);
+		expect(api.queryAll).not.toHaveBeenCalled();
+		await expect(service.getCommunityTimeline('https://evil.example/x')).rejects.toThrow();
+		expect(api.getTimelineRanged).toHaveBeenCalledTimes(1);
+	});
+
+	test('TL の情報はコミュニティの説明とバナーも返す（バナーは https だけ）', async () => {
+		const { docs, service } = setup();
+		const community = 'cckv://stars.example/concrnt.world/communities/stars';
+		docs.set(community, record(community, schemas.communityTimeline, { name: '夜空と星', description: '星景の写真', banner: 'https://cdn.example/stars.png', icon: 'https://cdn.example/icon.png' }, other));
+		await expect(service.getTimelineInfo(community)).resolves.toMatchObject({ name: '夜空と星', description: '星景の写真', banner: 'https://cdn.example/stars.png', iconUrl: 'https://cdn.example/icon.png' });
+		const insecure = 'cckv://stars.example/concrnt.world/communities/insecure';
+		docs.set(insecure, record(insecure, schemas.communityTimeline, { name: 'x', banner: 'http://cdn.example/stars.png' }, other));
+		expect((await service.getTimelineInfo(insecure)).banner).toBeUndefined();
+	});
+
 	test('新着の取りに行きは TL の先頭の URI だけを読み、投稿の中身は取らない', async () => {
 		const { api, service } = setup();
 		const source = concrntTimelineUri(other, 'work', 'home');

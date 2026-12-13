@@ -64181,6 +64181,10 @@ export interface Locale extends ILocale {
                  */
                 "temporary": string;
                 /**
+                 * 探すから開いたコミュニティ（開いている間だけ）
+                 */
+                "temporaryCommunity": string;
+                /**
                  * 新着あり
                  */
                 "fresh": string;
@@ -64548,6 +64552,184 @@ export interface Locale extends ILocale {
                  * 画像を隠した投稿を開く
                  */
                 "openHiddenPost": string;
+                /**
+                 * この人の投稿を探す
+                 */
+                "searchPosts": string;
+            };
+            "_explore": {
+                /**
+                 * 探す
+                 */
+                "title": string;
+                /**
+                 * 探す対象
+                 */
+                "target": string;
+                /**
+                 * コミュニティ
+                 */
+                "communities": string;
+                /**
+                 * ユーザー
+                 */
+                "users": string;
+                /**
+                 * 投稿
+                 */
+                "posts": string;
+                /**
+                 * コンカレントのコミュニティを探す
+                 */
+                "placeholderCommunities": string;
+                /**
+                 * コンカレントのユーザーを探す
+                 */
+                "placeholderUsers": string;
+                /**
+                 * コンカレントの投稿を探す
+                 */
+                "placeholderPosts": string;
+                /**
+                 * 並び
+                 */
+                "sort": string;
+                /**
+                 * 関連度順
+                 */
+                "sortRelevance": string;
+                /**
+                 * 新着
+                 */
+                "sortNew": string;
+                /**
+                 * フォロー中が活発
+                 */
+                "sortFollowee": string;
+                /**
+                 * 全体で活発
+                 */
+                "sortActive": string;
+                /**
+                 * {target} · 約{n}件
+                 */
+                "count": ParameterizedString<"target" | "n">;
+                /**
+                 * もっと見る
+                 */
+                "more": string;
+                /**
+                 * 見つかりませんでした
+                 */
+                "empty": string;
+                /**
+                 * 投稿を探す
+                 */
+                "postsLeadTitle": string;
+                /**
+                 * ことばで探せます。コミュニティやユーザーの中だけを探すときは、そのページの検索のボタンから開くと絞り込みの札が付きます。
+                 */
+                "postsLead": string;
+                /**
+                 * 検索サービスにつながりません
+                 */
+                "down": string;
+                /**
+                 * しばらくしてからもう一度試してください。コミュニティは、サーバーごとの一覧からも探せます。
+                 */
+                "downLead": string;
+                /**
+                 * サーバーごとの一覧
+                 */
+                "servers": string;
+                /**
+                 * つないでいるサーバーはコンカレントのメインのネットワークにないため、サーバーごとの一覧から探します。
+                 */
+                "notMainnet": string;
+                /**
+                 * サーバーの一覧を読み込めませんでした。
+                 */
+                "serversFailed": string;
+                /**
+                 * つながりません
+                 */
+                "serverOffline": string;
+                /**
+                 * サーバーの一覧へ戻る
+                 */
+                "backToServers": string;
+                /**
+                 * 検索に戻る
+                 */
+                "backToSearch": string;
+                /**
+                 * このサーバーにはコミュニティがありません。
+                 */
+                "serverEmpty": string;
+                /**
+                 * コミュニティを読み込めませんでした。
+                 */
+                "serverFailed": string;
+                /**
+                 * {n}件の投稿を読み込めませんでした。
+                 */
+                "unavailable": ParameterizedString<"n">;
+                /**
+                 * コンカレントの検索サービス（crawler.concrnt.net）に問い合わせます。送るのは検索語と並び方だけで、「フォロー中が活発」を選んだときだけ、あなたの CCID も送ります。
+                 */
+                "notice": string;
+                /**
+                 * 絞り込みを外す
+                 */
+                "removeFilter": string;
+                /**
+                 * このコミュニティの中だけを探す
+                 */
+                "filterIn": string;
+                /**
+                 * この人の投稿だけを探す
+                 */
+                "filterAuthor": string;
+                /**
+                 * 30日で{n}投稿
+                 */
+                "posts30d": ParameterizedString<"n">;
+                /**
+                 * リストに入っています
+                 */
+                "inList": string;
+                /**
+                 * リストに足す
+                 */
+                "addToList": string;
+                /**
+                 * フォロー中の人が投稿しています
+                 */
+                "followedAuthors": string;
+                /**
+                 * 「{name}」をリストに足す
+                 */
+                "addTitle": ParameterizedString<"name">;
+                /**
+                 * ピン留めしたリストがありません。
+                 */
+                "noPins": string;
+                /**
+                 * リストを保存できませんでした。
+                 */
+                "saveFailed": string;
+                /**
+                 * このコミュニティで検索
+                 */
+                "searchHere": string;
+                /**
+                 * そのほか
+                 */
+                "moreActions": string;
+                /**
+                 * コミュニティを読み込めませんでした。
+                 */
+                "headFailed": string;
             };
             "_messagePage": {
                 /**

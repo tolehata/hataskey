@@ -11,6 +11,7 @@ import type { Component, InjectionKey, Ref } from 'vue';
 import { concrntState, loadConcrntListSelection, runConcrntAction, saveConcrntListSelection } from './runtime.js';
 import { hasConcrntConsent } from './consent.js';
 import type { ConcrntList, ConcrntMedia, ConcrntMessage, ConcrntPinnedList, ConcrntPublishResult } from './types.js';
+import type { ConcrntSearchFilter, ConcrntSearchTab } from './explore.js';
 import { i18n } from '@/i18n.js';
 const composerCopy = i18n.ts._hata._concrnt._composer;
 const composerCopyX = i18n.tsx._hata._concrnt._composer;
@@ -71,8 +72,14 @@ export const concrntSelectedList = computed(() => concrntListState.uri
  * null はナビバーと共有の選び（concrntListState.uri）。開く側が渡し、窓を閉じたら null に戻る（居座らない）。
  */
 const concrntPostSource = ref<string | null>(null);
+/**
+ * 旗鯖fork: 投稿窓をコミュニティの TL（探すから開いたもの。設計書 6.10）から開いたとき、そのコミュニティの URI。
+ * あるときは、リスト（ナビバーの隠れた選びを含む）を見ず、送り先の既定をホームとそのコミュニティにする（公式アプリの TL のページと同じ）。
+ */
+const concrntPostCommunity = ref<string | null>(null);
 /** 投稿の既定の送り先を決めるリスト。渡されたリストが無い・消えているときは、ホームだけ（設計書の裁定 15）。 */
 const concrntPostList = computed(() => {
+	if (concrntPostCommunity.value) return undefined;
 	const uri = concrntPostSource.value ?? concrntListState.uri;
 	return uri ? concrntListState.items.find(list => list.uri === uri) : undefined;
 });
@@ -81,6 +88,8 @@ const concrntPostList = computed(() => {
  * 提供するのは列の ConcrntTimeline だけ。詳細のページ・プロフィール・小窓は提供しないので共有の選びのまま。
  */
 export const concrntPostListKey: InjectionKey<Ref<string | undefined>> = Symbol('concrntPostList');
+/** 旗鯖fork: コミュニティの TL（ConcrntTimeline）が中のカードに渡す、返信・引用の送り先のコミュニティ。undefined ならコミュニティの TL ではない。 */
+export const concrntPostCommunityKey: InjectionKey<Ref<string | undefined>> = Symbol('concrntPostCommunity');
 /** A list's default profile is used only if it is one of this account's profiles. */
 export const concrntPostProfile = computed(() => {
 	const owned = (id: string | null | undefined) => id != null && (concrntState.profiles.length === 0 || concrntState.profiles.some(profile => profile.id === id));
@@ -88,8 +97,8 @@ export const concrntPostProfile = computed(() => {
 	const preset = concrntPostList.value?.defaultProfile;
 	return owned(preset) ? preset! : concrntState.settings.profile;
 });
-export const concrntDestinations = computed(() => concrntDraft.destinations ?? concrntPostList.value?.defaultPostTimelines ?? []);
-export const concrntPostHome = computed(() => concrntDraft.postHome ?? concrntPostList.value?.defaultPostHome !== false);
+export const concrntDestinations = computed(() => concrntDraft.destinations ?? (concrntPostCommunity.value ? [concrntPostCommunity.value] : concrntPostList.value?.defaultPostTimelines ?? []));
+export const concrntPostHome = computed(() => concrntDraft.postHome ?? (concrntPostCommunity.value ? true : concrntPostList.value?.defaultPostHome !== false));
 export const concrntDestinationsCustomized = computed(() => concrntDraft.profile != null || concrntDraft.postHome != null || concrntDraft.destinations != null);
 /** Communities the user has put in a list (world-app's "known communities"), plus each list's own post defaults. */
 export const concrntKnownTimelines = computed(() => [...new Set(concrntListState.items.flatMap(list => [...(list.communities ?? []), ...list.defaultPostTimelines]))]);
@@ -104,7 +113,7 @@ export const concrntDestinationLabel = computed(() => {
 export const concrntDestinationProblem = computed(() => {
 	if (concrntListState.pending) return composerCopy.saving;
 	if (!concrntListState.selectionReady || !concrntListState.ready) return composerCopy.notReady;
-	if (concrntPostSource.value === null && concrntListState.uri && !concrntSelectedList.value && !concrntDestinationsCustomized.value) return composerCopy.listNotFound;
+	if (concrntPostSource.value === null && concrntPostCommunity.value === null && concrntListState.uri && !concrntSelectedList.value && !concrntDestinationsCustomized.value) return composerCopy.listNotFound;
 	if (!concrntPostHome.value && !concrntDestinations.value.length) return composerCopy.noDestination;
 	return '';
 });
@@ -242,7 +251,7 @@ export async function openConcrntUser(ccid: string, profile = 'main', router?: {
 let dialogOpen = false;
 
 /** Open the CTL post form. A reply/quote target replaces the previous one unless a send is unresolved. */
-export async function openConcrntPostForm(options: { target?: ConcrntMessage; mode?: 'reply' | 'quote'; list?: string } = {}): Promise<void> {
+export async function openConcrntPostForm(options: { target?: ConcrntMessage; mode?: 'reply' | 'quote'; list?: string; community?: string } = {}): Promise<void> {
 	if (options.target && !concrntDraft.blocked) {
 		concrntDraft.target = options.target;
 		concrntDraft.mode = options.mode ?? 'reply';
@@ -251,13 +260,33 @@ export async function openConcrntPostForm(options: { target?: ConcrntMessage; mo
 	dialogOpen = true;
 	// 開いている窓の送り先は途中で替えない。開くたびに、渡されたリスト（無ければ共有の選び）で決め直す。
 	concrntPostSource.value = options.list ?? null;
+	concrntPostCommunity.value = options.community ?? null;
+	const release = () => { dialogOpen = false; concrntPostSource.value = null; concrntPostCommunity.value = null; };
 	try {
-		await openDialog(() => import('@/components/concrnt/ConcrntPostFormDialog.vue'), {}, () => { dialogOpen = false; concrntPostSource.value = null; });
+		await openDialog(() => import('@/components/concrnt/ConcrntPostFormDialog.vue'), {}, release);
 	} catch (error) {
-		dialogOpen = false;
-		concrntPostSource.value = null;
+		release();
 		throw error;
 	}
+}
+
+/** 旗鯖fork: 探す（設計書 6.10）を開くときに渡すもの。札の名前（labels）は札の値（URI・CCID）ごとの見出し。 */
+export interface ConcrntExploreOpening {
+	target?: ConcrntSearchTab;
+	filters?: ConcrntSearchFilter[];
+	labels?: Record<string, string>;
+}
+
+/** CTL の探すを出せる画面（Hataskey UI の通常表示）が出ている間だけ true。simple.vue が書く。 */
+export const concrntExploreHost = ref(false);
+/** ほかのページ（プロフィールの 🔍）から頼まれた探す。simple.vue が CTL に移って開き、null に戻す。 */
+export const concrntExploreRequest = ref<ConcrntExploreOpening | null>(null);
+
+/** CTL に移って探すを開く（プロフィールの 🔍）。ルーターは押したときだけ読む。 */
+export async function openConcrntExplore(opening: ConcrntExploreOpening): Promise<void> {
+	concrntExploreRequest.value = opening;
+	const { mainRouter } = await import('@/router.js');
+	mainRouter.pushByPath('/');
 }
 
 /** 2 段目に出すピン。指すリストが消えたピンは黙って飛ばし（文書は書き換えない）、ピンの順を保つ。 */

@@ -58,7 +58,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<span v-if="followsYou" class="followed">{{ copy.followsYou }}</span>
 									<div class="actions">
 										<button v-tooltip="copy.menu" class="menu _button" data-menu :aria-label="copy.menu" @click="menu"><i class="ti ti-dots"></i></button>
-										<!-- その人の投稿を探すボタン（Task 13）とフォローのボタン（②）は、このカプセルに足す。 -->
+										<!-- その人の投稿を探す（設計書 6.10）。CTL に移り、author: の札付きで探すを開く。CTL の探すを出せる画面のときだけ。 -->
+										<button v-if="concrntExploreHost" v-tooltip="copy.searchPosts" class="menu _button" data-explore-author :aria-label="copy.searchPosts" @click="searchPosts"><i class="ti ti-search"></i></button>
+										<!-- フォローのボタン（②）は、このカプセルに足す。 -->
 									</div>
 								</div>
 								<div class="avatar">
@@ -192,7 +194,7 @@ import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntUserPath, openConcrntMessage } from '@/utility/concrnt/composer.js';
+import { concrntExploreHost, concrntUserPath, openConcrntExplore, openConcrntMessage } from '@/utility/concrnt/composer.js';
 import { concrntCwOf, concrntDisplayName, concrntDriveFiles, concrntMediaIsSensitive } from '@/utility/concrnt/content.js';
 import { shouldHideFileByDefault } from '@/utility/sensitive-file.js';
 import { concrntAvatarUrl, concrntBannerUrl } from '@/utility/concrnt/media.js';
@@ -379,6 +381,11 @@ function menu(ev: MouseEvent): void {
 		{ type: 'divider' },
 		{ text: copy.openInConcrnt, icon: 'ti ti-external-link', action: () => { window.open(current.webUrl, '_blank', 'noopener,noreferrer'); } },
 	], (ev.currentTarget ?? ev.target) as HTMLElement);
+}
+
+/** CTL に移り、この人（CCID）の投稿を探す。札の見出しは表示名。 */
+function searchPosts(): void {
+	void openConcrntExplore({ target: 'posts', filters: [{ kind: 'author', value: props.ccid }], labels: { [props.ccid]: displayName.value } });
 }
 
 function openMain(): void {

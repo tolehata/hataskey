@@ -28,6 +28,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</button>
 			<button v-tooltip="timelineCopy.post" class="_button" :class="[$style.toolButton, $style.compose]" :aria-label="timelineCopy.post" @click="focusComposer()"><i class="ti ti-pencil"></i></button>
 		</div>
+		<!-- 旗鯖fork: 探すから開いたコミュニティの TL では、頭にコミュニティの頭（設計書 6.10） -->
+		<ConcrntCommunityHead v-if="communityUri" :uri="communityUri" :hit="communityHit" @search="(filter, label) => emit('communitySearch', filter, label)" @editLists="emit('editLists')"/>
 		<MkInfo v-if="error" :class="$style.info" warn role="alert">{{ error }}</MkInfo>
 		<MkInfo v-if="unavailable" :class="$style.info" role="status">{{ timelineCopyX.unavailable({ unavailable }) }}</MkInfo>
 		<div v-if="showsNewPosts && !newNotesInNavbar" :class="$style.newPosts" :data-under="listsInNavbar ? 'navbar' : columnList ? 'head' : 'toolbar'">
@@ -69,11 +71,13 @@ import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import ConcrntNote from '@/components/concrnt/ConcrntNote.vue';
 import ConcrntListPicker from '@/components/concrnt/ConcrntListPicker.vue';
+import ConcrntCommunityHead from '@/components/concrnt/ConcrntCommunityHead.vue';
+import type { ConcrntCommunityHit, ConcrntSearchFilter } from '@/utility/concrnt/explore.js';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntListState as lists, concrntPostListKey, concrntPostedRevision, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
+import { concrntListState as lists, concrntPostCommunityKey, concrntPostListKey, concrntPostedRevision, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
 import { CONCRNT_POLL_INTERVAL_MS, createConcrntTimelineStream } from '@/utility/concrnt/realtime.js';
 import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
@@ -98,11 +102,27 @@ const props = withDefaults(defineProps<{
 	 * リスト選びと道具の列は列の頭（ConcrntDeckColumn）が受け持つので出さない。
 	 */
 	listUri?: string;
-}>(), { active: true, embedded: false, hataskeyUi: false, glassBg: false, listsInNavbar: false, listUri: undefined });
+	/**
+	 * 旗鯖fork: 探すから開いたコミュニティ（設計書 6.10）。渡したときは、リストではなくそのコミュニティの TL だけを読み、
+	 * 頭にコミュニティの頭を置き、投稿・返信・引用の送り先の既定をそのコミュニティにする。
+	 */
+	communityUri?: string;
+	/** 探すのカードの中身（30 日の投稿数など）。コミュニティの頭に渡す。 */
+	communityHit?: ConcrntCommunityHit;
+}>(), { active: true, embedded: false, hataskeyUi: false, glassBg: false, listsInNavbar: false, listUri: undefined, communityUri: undefined, communityHit: undefined });
+
+const emit = defineEmits<{
+	/** コミュニティの頭の「このコミュニティで検索」。 */
+	communitySearch: [filter: ConcrntSearchFilter, label: string];
+	/** コミュニティの頭の「リストに足す」の板の「リストを編集」。 */
+	editLists: [];
+}>();
 
 const columnList = computed(() => props.listUri !== undefined);
 // 旗鯖fork: 列が自分のリストを持つときだけ、中のカードの返信・引用の送り先にそのリストを渡す（列の外は共有の選び）。
 if (props.listUri !== undefined) provide(concrntPostListKey, computed(() => props.listUri));
+// 旗鯖fork: コミュニティの TL のときは、中のカードの返信・引用の送り先にそのコミュニティを渡す（無いときは undefined で、上の決まりのまま）。
+provide(concrntPostCommunityKey, computed(() => props.communityUri));
 /** いま読むリスト（列の選び、無ければ共有の選び）。 */
 const wantedList = computed(() => props.listUri !== undefined ? props.listUri : lists.uri);
 
@@ -128,7 +148,8 @@ async function load(more: boolean): Promise<void> {
 	loading.value = true;
 	error.value = '';
 	try {
-		if (!more && !await refreshConcrntLists()) {
+		// コミュニティの TL はリストを読まないので、リストが読めなくても止めない（頭の ＋ の印に使うだけ）。
+		if (!more && !await refreshConcrntLists() && !props.communityUri) {
 			if (alive && request === id && lists.error) error.value = lists.error;
 			return;
 		}
@@ -138,10 +159,12 @@ async function load(more: boolean): Promise<void> {
 		// 列が自分で持つ選びも、消えたリストはホームとして読む（頭のタブもホームを選んだ形で出す）。
 		const wanted = wantedList.value;
 		const missing = !!wanted && !lists.items.some(list => list.uri === wanted);
-		if (missing && !props.listsInNavbar && !columnList.value) { error.value = timelineCopy.listNotFound; return; }
+		if (missing && !props.listsInNavbar && !columnList.value && !props.communityUri) { error.value = timelineCopy.listNotFound; return; }
 		const listUri = missing ? undefined : wanted || undefined;
+		const community = props.communityUri;
+		const cursor = more ? next.value ?? undefined : undefined;
 		let client: ConcrntService | undefined;
-		const page = await runConcrntAction(current => { client = current; return current.getTimeline(state.settings.profile, listUri, more ? next.value ?? undefined : undefined); });
+		const page = await runConcrntAction(current => { client = current; return community ? current.getCommunityTimeline(community, cursor) : current.getTimeline(state.settings.profile, listUri, cursor); });
 		if (!alive || request !== id) return;
 		for (const item of page.items) storeConcrntMessage(item);
 		messages.value = more ? [...new Map([...messages.value, ...page.items].map(message => [message.uri, message])).values()] : page.items;
@@ -182,6 +205,16 @@ async function selectList(uri: string): Promise<void> {
 }
 
 let retargetedInTick = false;
+// 旗鯖fork: コミュニティを開いた・閉じた・替えたら、この TL を向け直して読み直す（前の TL の新着は捨てる）。
+watch(() => props.communityUri, (uri, before) => {
+	if (uri === before) return;
+	request++;
+	retarget();
+	messages.value = []; next.value = null; unavailable.value = 0;
+	retargetedInTick = true;
+	void nextTick(() => { retargetedInTick = false; });
+	void load(false);
+});
 // 列の選びが変わったら、この列だけを向け直して読み直す（前のリストの新着は捨てる）。
 watch(() => props.listUri, (uri, before) => {
 	if (uri === undefined || before === undefined || uri === before) return;
@@ -405,7 +438,8 @@ onBeforeUnmount(() => {
 
 /** Shells call this from their compose button while CTL is shown. */
 // 旗鯖fork: 列が自分のリストを持つときは、そのリストを投稿の既定の送り先にする（共有の選びではなく）。
-async function focusComposer(): Promise<void> { await openConcrntPostForm(props.listUri !== undefined ? { list: props.listUri } : {}); }
+// 旗鯖fork: コミュニティの TL のときは、そのコミュニティを送り先の既定にする（ナビバーの隠れた選びには送らない）。
+async function focusComposer(): Promise<void> { await openConcrntPostForm(props.communityUri ? { community: props.communityUri } : props.listUri !== undefined ? { list: props.listUri } : {}); }
 
 defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(false), focusComposer, selectList });
 </script>

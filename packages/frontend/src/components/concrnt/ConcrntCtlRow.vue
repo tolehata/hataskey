@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<button
 			v-for="tab in tabs" :key="tab.key" type="button" role="tab" class="_button" :class="$style.tab"
 			:aria-selected="tab.selected" :data-temporary="tab.temporary || undefined"
-			:aria-label="tab.iconOnly ? tab.name : undefined" :title="tab.iconOnly ? tab.name : tab.temporary ? rowCopy.temporary : undefined"
+			:aria-label="tab.iconOnly ? tab.name : undefined" :title="tab.iconOnly ? tab.name : tab.community ? rowCopy.temporaryCommunity : tab.temporary ? rowCopy.temporary : undefined"
 			@click="emit('select', tab.uri)"
 		>
 			<img v-if="tab.iconUrl" :class="$style.tabImage" :src="tab.iconUrl" alt="" aria-hidden="true" decoding="async" referrerpolicy="no-referrer">
@@ -64,6 +64,8 @@ const props = defineProps<{
 	openPanel: ConcrntCtlPanel | null;
 	/** デッキの狭い列：右のカプセルを絵文字パックと送信履歴だけにする（探す・リストを編集は出さない）。 */
 	narrow?: boolean;
+	/** 旗鯖fork: 探すから開いたコミュニティ（設計書 6.10）。開いている間だけ末尾に仮のタブを出し、選んだものとする。 */
+	community?: { uri: string; name: string; iconUrl?: string } | null;
 }>();
 
 const emit = defineEmits<{
@@ -71,7 +73,7 @@ const emit = defineEmits<{
 	toggle: [panel: ConcrntCtlPanel];
 }>();
 
-type Tab = { key: string; uri: string | null; name: string; icon: string; iconUrl?: string; iconOnly: boolean; selected: boolean; fresh: boolean; temporary: boolean };
+type Tab = { key: string; uri: string | null; name: string; icon: string; iconUrl?: string; iconOnly: boolean; selected: boolean; fresh: boolean; temporary: boolean; community?: boolean };
 
 function iconOf(list: ConcrntList): string | undefined {
 	const url = list.iconUrl ? safeConcrntMediaUrl(list.iconUrl) : null;
@@ -79,8 +81,8 @@ function iconOf(list: ConcrntList): string | undefined {
 }
 
 const tabs = computed<Tab[]>(() => {
-	// 探すを開いている間は、どのタブも選ばない。
-	const current = props.openPanel === 'explore' ? undefined : props.selected;
+	// 探すを開いている間は、どのタブも選ばない。コミュニティを開いている間は、リストのタブを選ばない。
+	const current = props.openPanel === 'explore' || props.community ? undefined : props.selected;
 	const listTab = (list: ConcrntList, pin: ConcrntPinnedList | null): Tab => {
 		const iconUrl = iconOf(list);
 		return {
@@ -97,8 +99,17 @@ const tabs = computed<Tab[]>(() => {
 	const visible = concrntVisiblePins(props.pins, props.lists);
 	for (const pin of visible) result.push(listTab(byUri.get(pin.uri)!, pin));
 	// ピン留めしていないリストは、開いている間だけ末尾に仮のタブを出す。
-	const selectedList = props.selected ? byUri.get(props.selected) : undefined;
+	const selectedList = props.selected && !props.community ? byUri.get(props.selected) : undefined;
 	if (selectedList && !visible.some(pin => pin.uri === selectedList.uri)) result.push(listTab(selectedList, null));
+	// 探すから開いたコミュニティも、開いている間だけ末尾に仮のタブ（絵はメディアプロキシを通す）。
+	if (props.community) {
+		const safe = props.community.iconUrl ? safeConcrntMediaUrl(props.community.iconUrl) : null;
+		result.push({
+			key: `community:${props.community.uri}`, uri: props.community.uri, name: props.community.name, icon: 'ti ti-users-group',
+			iconUrl: safe ? getProxiedImageUrl(safe, 'emoji') : undefined, iconOnly: false,
+			selected: props.openPanel !== 'explore', fresh: false, temporary: true, community: true,
+		});
+	}
 	return result;
 });
 
@@ -208,8 +219,8 @@ watch(() => tabs.value.map(tab => `${tab.key}:${tab.selected}`).join('|'), () =>
 		background: var(--MI_THEME-accentedBg);
 	}
 
-	/* ピン留めしていないリスト（開いている間だけ）。 */
-	&[data-temporary] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--MI_THEME-accent) 40%, transparent); }
+	/* ピン留めしていないリスト・探すから開いたコミュニティ（開いている間だけ）は点線の枠。 */
+	&[data-temporary] { outline: 1px dashed color-mix(in srgb, var(--MI_THEME-accent) 55%, transparent); outline-offset: -1px; }
 }
 
 .tabImage {

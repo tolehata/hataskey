@@ -12,7 +12,7 @@ vi.mock('@/os.js', () => ({ popup: (_component: unknown, _props: unknown, handle
 vi.mock('@/components/concrnt/ConcrntPostFormDialog.vue', () => ({ default: {} }));
 vi.mock('./consent.js', () => ({ hasConcrntConsent: () => fixtures.consent }));
 
-import { concrntDestinations, concrntDraft, concrntListState, concrntPinState, concrntPostHome, concrntSelectedList, openConcrntPostForm, concrntVisiblePins, refreshConcrntPins, saveConcrntPins } from './composer.js';
+import { concrntDestinationProblem, concrntDestinations, concrntDraft, concrntListState, concrntPinState, concrntPostHome, concrntSelectedList, openConcrntPostForm, concrntVisiblePins, refreshConcrntPins, saveConcrntPins } from './composer.js';
 import type { ConcrntList } from './types.js';
 
 const pin = (uri: string) => ({ uri, defaultPostHome: false, defaultPostTimelines: [] as string[] });
@@ -118,6 +118,23 @@ describe('投稿の既定の送り先（開いた所のリスト）', () => {
 		expect(concrntDestinations.value).toEqual(['community-x']);
 		expect(concrntPostHome.value).toBe(false);
 		close();
+	});
+
+	test('コミュニティの TL から開くと、送り先はそのコミュニティ（とホーム）。ナビバーの隠れた選びには送らない', async () => {
+		setup();
+		concrntListState.selectionReady = true; concrntListState.ready = true;
+		concrntListState.uri = 'gone'; // ナビバーの選びが消えていても、コミュニティから開いた窓は困らない
+		await openConcrntPostForm({ community: 'cckv://c/communities/stars' });
+		expect(concrntDestinations.value).toEqual(['cckv://c/communities/stars']);
+		expect(concrntPostHome.value).toBe(true);
+		expect(concrntDestinationProblem.value).toBe('');
+		close();
+		concrntListState.uri = 'x';
+		// 閉じたら居座らない。
+		await openConcrntPostForm();
+		expect(concrntDestinations.value).toEqual(['community-x']);
+		close();
+		concrntListState.selectionReady = false; concrntListState.ready = false;
 	});
 
 	test('窓が開いている間は、別の所から開いても送り先を替えない', async () => {

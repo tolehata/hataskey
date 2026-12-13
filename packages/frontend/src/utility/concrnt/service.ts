@@ -956,7 +956,12 @@ export class ConcrntService {
 			const home = /\/concrnt\.world\/profiles\/([^/]+)\/home-timeline$/.exec(parsed.pathname);
 			const owner = home ? await this.profile(parsed.hostname, home[1]).catch(() => null) : null;
 			const name = stringOf(value.name) ?? (owner ? serviceCopyX.homeOf({ p: owner.name || owner.id }) : stringOf(value.shortname)) ?? serviceCopy.timeline;
-			return { uri, name: name.slice(0, 100), iconUrl: publicHttps(value.icon) ?? owner?.avatarUrl, restricted: restricted(document) || owner?.visibility === 'restricted', schema: document.schema };
+			const description = stringOf(value.description)?.slice(0, 500);
+			const banner = publicHttps(value.banner);
+			return {
+				uri, name: name.slice(0, 100), iconUrl: publicHttps(value.icon) ?? owner?.avatarUrl, restricted: restricted(document) || owner?.visibility === 'restricted', schema: document.schema,
+				...(description ? { description } : {}), ...(banner ? { banner } : {}),
+			};
 		})();
 		this.timelineCache.set(uri, promise);
 		promise.catch(() => { if (this.timelineCache.get(uri) === promise) this.timelineCache.delete(uri); });
@@ -1110,6 +1115,17 @@ export class ConcrntService {
 		const list = listUri ? (await this.getLists(profile)).find(item => item.uri === listUri) : undefined;
 		if (listUri && !list) throw new Error(serviceCopy.listNotFound);
 		const timelines = [...new Set([...(list?.excludeSelf ? [] : [concrntTimelineUri(this.ccid, profile, 'home')]), ...(list?.timelines ?? [])])];
+		return this.readTimelines(timelines, cursor);
+	}
+
+	/** 旗鯖fork: 探すから開いたコミュニティの TL（設計書 6.10）。リストも自分のホームも混ぜず、その TL だけを読む。 */
+	async getCommunityTimeline(uri: string, cursor?: string): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
+		this.check();
+		resourceUri(uri);
+		return this.readTimelines([uri], cursor);
+	}
+
+	private async readTimelines(timelines: string[], cursor?: string): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
 		if (!timelines.length) return { items: [], next: null, unavailable: 0, timelines };
 		const before = cursor ? valueOf(JSON.parse(cursor)) : {};
 		const seen = new Set(stringsOf(before.seen));

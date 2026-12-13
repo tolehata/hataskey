@@ -11,7 +11,7 @@ import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey } from '@/u
 
 const calls = vi.hoisted(() => ({
 	initialize: vi.fn(), loadSelection: vi.fn(), saveSelection: vi.fn(), popup: vi.fn(), popupMenu: vi.fn(), confirm: vi.fn(), alert: vi.fn(), mediaLists: [] as unknown[][],
-	client: { getLists: vi.fn(), getTimeline: vi.fn(), getMessage: vi.fn(), addReaction: vi.fn(), removeReaction: vi.fn(), getReactionUsers: vi.fn() },
+	client: { getLists: vi.fn(), getTimeline: vi.fn(), getCommunityTimeline: vi.fn(), getTimelineInfo: vi.fn(), getMessage: vi.fn(), addReaction: vi.fn(), removeReaction: vi.fn(), getReactionUsers: vi.fn() },
 	streams: [] as Array<{ options: Record<string, any>; setTimelines: ReturnType<typeof vi.fn>; setSocket: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; resume: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
 }));
 vi.mock('@/utility/concrnt/realtime.js', () => ({
@@ -57,7 +57,7 @@ async function flush() {
 	for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
 }
 
-async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string; listsInNavbar?: boolean; listUri?: string } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}, exposed?: { value: unknown }) {
+async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string; listsInNavbar?: boolean; listUri?: string; communityUri?: string } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}, exposed?: { value: unknown }) {
 	const props = reactive({ active: true, embedded: true, hataskeyUi: true, ...initial });
 	// The shells scroll their content element; the timeline measures "at the top" against it.
 	const target = window.document.createElement('main');
@@ -542,5 +542,49 @@ describe('CTL realtime: Hataskey の「リアルタイム」の切り替え', ()
 		props.active = true;
 		await flush();
 		expect(stream.setSocket).toHaveBeenLastCalledWith(true, 30000);
+	});
+});
+
+describe('CTL：探すから開いたコミュニティの TL', () => {
+	const STARS = 'cckv://hoshizora.example/concrnt.world/communities/stars';
+
+	// コミュニティの頭は同意があるときだけ TL の情報を読む。
+	beforeEach(() => { (prefer.s as Record<string, unknown>)['hataConsent.externalTl'] = true; });
+	afterEach(() => { Reflect.deleteProperty(prefer.s, 'hataConsent.externalTl'); });
+
+	beforeEach(() => {
+		calls.client.getCommunityTimeline.mockResolvedValue({ items: [message], next: null, unavailable: 0, timelines: [STARS] });
+		calls.client.getTimelineInfo.mockResolvedValue({ uri: STARS, name: '夜空と星', restricted: false, schema: 'https://schema.concrnt.world/t/community.json', description: '星景の写真', banner: 'https://cdn.example/stars.png' });
+	});
+
+	test('そのコミュニティの TL だけを読み、頭にコミュニティの頭を置き、同じ所を聞く', async () => {
+		const { target } = await mountTimeline({ listsInNavbar: true, communityUri: STARS });
+		expect(calls.client.getCommunityTimeline).toHaveBeenCalledWith(STARS, undefined);
+		expect(calls.client.getTimeline).not.toHaveBeenCalled();
+		expect(target.querySelector('[data-concrnt-community-head]')!.textContent).toContain('夜空と星');
+		expect(calls.streams.at(-1)!.options.timelines).toEqual([STARS]);
+	});
+
+	test('コミュニティを外すと、またリストの TL を読む', async () => {
+		const { props } = await mountTimeline({ listsInNavbar: true, communityUri: STARS });
+		(props as { communityUri?: string }).communityUri = undefined;
+		await flush();
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+	});
+
+	test('コミュニティの TL のカードの返信・投稿のボタンは、そのコミュニティに送る（ナビバーの隠れた選びには送らない）', async () => {
+		const exposed = { value: null as unknown };
+		const { target } = await mountTimeline({ listsInNavbar: true, communityUri: STARS }, () => {}, exposed);
+		target.querySelector<HTMLButtonElement>('button[aria-label="返信"]')!.click();
+		await flush();
+		expect(concrntDestinations.value).toEqual([STARS]);
+		expect(concrntPostHome.value).toBe(true);
+		await vi.waitFor(() => expect(calls.popup).toHaveBeenCalled());
+		calls.popup.mock.calls.at(-1)![2].closed();
+		calls.popup.mockClear();
+		await (exposed.value as { focusComposer: () => Promise<void> }).focusComposer();
+		expect(concrntDestinations.value).toEqual([STARS]);
+		await vi.waitFor(() => expect(calls.popup).toHaveBeenCalled());
+		calls.popup.mock.calls.at(-1)![2].closed();
 	});
 });

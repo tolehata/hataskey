@@ -157,7 +157,7 @@ import { parseConcrntCfm } from '@/utility/concrnt/cfm.js';
 import { isEnabledUrlPreview } from '@/utility/url-preview.js';
 import { prefer } from '@/preferences.js';
 import { fetchConcrntMessage, storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
-import { concrntPostListKey, openConcrntDocument, openConcrntHistory, openConcrntMessage, openConcrntPostForm, openConcrntUser } from '@/utility/concrnt/composer.js';
+import { concrntPostCommunityKey, concrntPostListKey, openConcrntDocument, openConcrntHistory, openConcrntMessage, openConcrntPostForm, openConcrntUser } from '@/utility/concrnt/composer.js';
 import { DI } from '@/di.js';
 import { CONCRNT_DETAIL_PAGE } from '@/utility/concrnt/detail.js';
 import { i18n } from '@/i18n.js';
@@ -285,7 +285,9 @@ function openDetail(uri: string | undefined): void {
 
 // 旗鯖fork: デッキの列の中のカードは、返信・引用も列のリストを送り先の既定にする（列の外では渡さず共有の選び）。
 const postList = inject(concrntPostListKey, null);
-const postListOption = () => postList?.value !== undefined ? { list: postList.value } : {};
+// 旗鯖fork: コミュニティの TL（探すから開いたもの）の中のカードは、そのコミュニティを送り先の既定にする。
+const postCommunity = inject(concrntPostCommunityKey, null);
+const postListOption = () => postCommunity?.value ? { community: postCommunity.value } : postList?.value !== undefined ? { list: postList.value } : {};
 
 function reply(): void { void openConcrntPostForm({ target: props.message, mode: 'reply', ...postListOption() }); }
 

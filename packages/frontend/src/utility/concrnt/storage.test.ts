@@ -122,6 +122,20 @@ describe('コンカレントのownerとprofileの分離', () => {
 		expect(await storage.loadListSelection(otherOwner, credential.ccid, 'main')).toBe('cckv://con1fixture/list/other');
 	});
 
+	test('探すの並び（検索語が無いときの選び）は持ち主ごとに端末の中に置き、知らない値は捨て、持ち主を消すと消える', async () => {
+		const { storage } = memory();
+		expect(await storage.loadExploreSort(owner)).toEqual({});
+		await storage.saveExploreSort(owner, { communities: 'followee', users: 'activityScore:desc' });
+		expect(await storage.loadExploreSort(owner)).toEqual({ communities: 'followee', users: 'activityScore:desc' });
+		expect(await storage.loadExploreSort(otherOwner)).toEqual({});
+		// ユーザーに followee は無い。知らない並びも捨てる。
+		await storage.saveExploreSort(owner, { communities: 'bogus' as never, users: 'followee' as never });
+		expect(await storage.loadExploreSort(owner)).toEqual({});
+		await storage.saveExploreSort(owner, { communities: 'createdAt:desc' });
+		await storage.removeOwner(owner);
+		expect(await storage.loadExploreSort(owner)).toEqual({});
+	});
+
 	test('デッキの列ごとの選びは、ナビバーの選びと別の鍵に置き、持ち主を消すと消える', async () => {
 		const { storage } = memory();
 		await storage.saveListSelection(owner, credential.ccid, 'main', 'cckv://con1fixture/list/nav');

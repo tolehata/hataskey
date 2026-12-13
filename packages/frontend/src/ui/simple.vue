@@ -271,7 +271,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 										</div>
 									</div>
 									<!-- 旗鯖fork: CTL を開いている間だけ、タブの下に 2 段目（コンカレのリストと、探す・絵文字パック・リストを編集・送信履歴のカプセル）を折り返して出す -->
-									<ConcrntCtlRow v-if="concrntRowShown" :class="$style.concrntRow" :lists="concrntListState.items" :pins="concrntPinState.items" :selected="concrntRowSelected" :fresh="concrntFreshLists" :pendingCount="concrntPendingCount" :openPanel="concrntPanel" @select="selectConcrntRowList" @toggle="toggleConcrntPanel"/>
+									<ConcrntCtlRow v-if="concrntRowShown" :class="$style.concrntRow" :lists="concrntListState.items" :pins="concrntPinState.items" :selected="concrntRowSelected" :fresh="concrntFreshLists" :pendingCount="concrntPendingCount" :openPanel="concrntPanel" :community="concrntCommunityTab" @select="selectConcrntRowList" @toggle="toggleConcrntPanel"/>
 								</div>
 								<!-- 旗鯖fork(2026-12-09): 切断の帯はタブの隣に固定する（PC はタブの下、スマホはタブの上）。通知は帯をはさんでタブと反対の側に出る -->
 								<MkConnectionStrip v-if="connectionNavbarOwned" ref="connectionStripEl" :place="isDesktop ? 'navbar' : 'navbarMobile'" :focusFallback="connectionStripFocusFallback" :data-mobile="!isDesktop" :class="$style.connectionStrip"/>
@@ -351,7 +351,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</Transition>
 					<!-- 旗鯖fork: CTL の新着も、ほかの TL と同じナビバーの新着の帯に出す（newNotesNavbarKey） -->
 					<!-- 旗鯖fork: 2 段目が出ている間は TL の始まりを 2 段の高さの分だけ下げ、リスト選びと道具の列はナビバーに任せる -->
-					<div v-if="concrntMounted" v-show="isConcrntTab" :class="[$style.timelineContainer, { [$style.timelineContainerConcrntRow]: concrntRowShown }]" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"><ConcrntTimeline ref="concrntTimeline" embedded hataskeyUi listsInNavbar newNotesNavbarKey="main:ctl" :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive"/></div>
+					<!-- 旗鯖fork: 2 段目の「探す」は CTL の TL の場所に出す（設計書 6.10）。開いている間 TL は隠して止め、閉じると開く前のリスト・コミュニティに戻る -->
+					<div v-if="concrntMounted" v-show="isConcrntTab" :class="[$style.timelineContainer, { [$style.timelineContainerConcrntRow]: concrntRowShown }]" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+						<ConcrntExplore v-if="concrntRowShown && concrntPanel === 'explore'" :key="concrntExploreKey" :initialTarget="concrntExploreOpening?.target" :initialFilters="concrntExploreOpening?.filters" :filterLabels="concrntExploreOpening?.labels" @close="concrntPanel = null" @openCommunity="openConcrntCommunity" @editLists="openConcrntListEditor"/>
+						<ConcrntTimeline v-show="concrntPanel !== 'explore'" ref="concrntTimeline" embedded hataskeyUi listsInNavbar newNotesNavbarKey="main:ctl" :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive && concrntPanel !== 'explore'" :communityUri="concrntCommunity?.uri" :communityHit="concrntCommunity?.hit" @communitySearch="searchInConcrntCommunity" @editLists="openConcrntListEditor"/>
+					</div>
 				</div>
 				<!-- 旗鯖fork: デッキモード (デスクトップのみ)。背景にヘッダー画像のぼかしを敷く(無効化可) -->
 				<div v-if="deckActive" data-hata-collapse-items :class="$style.deckArea">
@@ -532,7 +536,9 @@ import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.
 import { attachNavbarPullGesture, createNavbarPullRefresh, navbarPullRefreshKey, notificationNavbarPullKey } from '@/utility/navbar-pull-refresh.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 // 旗鯖fork: CTL の 2 段目（リストのタブ・ピン・送信履歴）
-import { concrntListState, concrntPinState, openConcrntHistory, refreshConcrntLists, refreshConcrntPins } from '@/utility/concrnt/composer.js';
+import { concrntExploreHost, concrntExploreRequest, concrntListState, concrntPinState, openConcrntHistory, refreshConcrntLists, refreshConcrntPins, selectConcrntList } from '@/utility/concrnt/composer.js';
+import type { ConcrntExploreOpening } from '@/utility/concrnt/composer.js';
+import type { ConcrntCommunityHit, ConcrntSearchFilter } from '@/utility/concrnt/explore.js';
 import type { ConcrntCtlPanel } from '@/utility/concrnt/types.js';
 import { concrntPagePostContextKey, interceptConcrntPostRequest } from '@/utility/concrnt/post-interceptor.js';
 import { useHataskeyNavbarNotices } from '@/composables/use-hataskey-navbar-notices.js';
@@ -614,6 +620,8 @@ const ConcrntCtlRow = defineAsyncComponent(() => import('@/components/concrnt/Co
 const ConcrntListEditor = defineAsyncComponent(() => import('@/components/concrnt/ConcrntListEditor.vue'));
 // 旗鯖fork: 2 段目の「絵文字パック」の板（設計書 6.3）
 const ConcrntEmojiPackPanel = defineAsyncComponent(() => import('@/components/concrnt/ConcrntEmojiPackPanel.vue'));
+// 旗鯖fork: 2 段目の「探す」（設計書 6.10）
+const ConcrntExplore = defineAsyncComponent(() => import('@/components/concrnt/ConcrntExplore.vue'));
 const copy = i18n.ts._hata._hatasabaUi._simple;
 const copyx = i18n.tsx._hata._hatasabaUi._simple;
 const simpleNumberFormatter = new Intl.NumberFormat(versatileLang);
@@ -1043,15 +1051,53 @@ const concrntFreshLists = computed<string[]>(() => []);
 const concrntRealtimeDegraded = computed(() => concrntState.realtime === 'reconnecting' || concrntState.realtime === 'polling');
 watch([isConcrntTab, () => concrntState.status], ([selected, status]) => { if (selected && status === 'connected') void refreshConcrntPins(); }, { immediate: true });
 
+// 旗鯖fork: 探すから開いたコミュニティ（設計書 6.10）。ピン留めしていないので、開いている間だけ 2 段目の末尾に仮のタブを出す。
+const concrntCommunity = ref<{ uri: string; hit?: ConcrntCommunityHit } | null>(null);
+const concrntCommunityTab = computed(() => concrntCommunity.value ? { uri: concrntCommunity.value.uri, name: concrntCommunity.value.hit?.name ?? concrntCommunity.value.uri, iconUrl: concrntCommunity.value.hit?.icon ?? concrntCommunity.value.hit?.banner } : null);
+// CTL のタブを離れたら、仮のコミュニティは消す（ページを開いて戻るときは残す）。
+watch(isConcrntTab, selected => { if (!selected) concrntCommunity.value = null; });
+/** 探すを開くときに渡すもの（コミュニティの頭・プロフィールの 🔍 からは札付き）。開くたびに key を進め、前の検索を持ち越さない。 */
+const concrntExploreOpening = ref<ConcrntExploreOpening | null>(null);
+const concrntExploreKey = ref(0);
+
+function openConcrntExplorePanel(opening: ConcrntExploreOpening | null): void {
+	concrntExploreOpening.value = opening;
+	concrntExploreKey.value++;
+	concrntPanel.value = 'explore';
+}
+
+function openConcrntCommunity(uri: string, hit?: ConcrntCommunityHit): void {
+	concrntCommunity.value = { uri, ...(hit ? { hit } : {}) };
+	concrntPanel.value = null;
+}
+
+function searchInConcrntCommunity(filter: ConcrntSearchFilter, label: string): void {
+	openConcrntExplorePanel({ target: 'posts', filters: [filter], labels: { [filter.value]: label } });
+}
+
+function openConcrntListEditor(): void {
+	concrntPanel.value = 'lists';
+	void refreshConcrntLists();
+	void refreshConcrntPins();
+}
+
 /** 2 段目のタブ。null はホーム（自分のホームの TL だけ）。 */
-function selectConcrntRowList(uri: string | null): void {
+async function selectConcrntRowList(uri: string | null): Promise<void> {
 	if (concrntPanel.value === 'explore') concrntPanel.value = null;
+	// 仮のコミュニティのタブを押したら、探すを閉じてそのコミュニティに戻るだけ。
+	if (concrntCommunity.value && uri === concrntCommunity.value.uri) return;
+	if (concrntCommunity.value) {
+		// 選びを先に保存してからコミュニティを外す（外すと TL が読み直すので、二度読まない）。
+		if ((uri ?? '') !== concrntListState.uri) await selectConcrntList(uri ?? '').catch(() => false);
+		concrntCommunity.value = null;
+		return;
+	}
 	void concrntTimeline.value?.selectList(uri ?? '');
 }
 
 function openConcrntRowList(uri: string): void {
 	concrntPanel.value = null;
-	selectConcrntRowList(uri);
+	void selectConcrntRowList(uri);
 }
 
 function toggleConcrntPanel(panel: ConcrntCtlPanel): void {
@@ -1064,8 +1110,21 @@ function toggleConcrntPanel(panel: ConcrntCtlPanel): void {
 	}
 	if (panel === 'lists') { void refreshConcrntLists(); void refreshConcrntPins(); }
 	// 'emoji' は concrntPanel を見て、テンプレートの ConcrntEmojiPackPanel が開く（中で読み込む）。
-	// TODO(Task 13): 'explore' で CTL の TL の場所に「探す」を出す。いまはボタンの × だけ。
+	// 'explore' は CTL の TL の場所に「探す」を出す（札なしで、はじめはコミュニティ）。
+	if (panel === 'explore') openConcrntExplorePanel(null);
 }
+
+// 旗鯖fork: プロフィールの 🔍 は、この画面（Hataskey UI の通常表示）が出ている間だけ出す。デッキでは CTL が列なので出さない。
+watch(() => !(isDesktop.value && deckMode.value), available => { concrntExploreHost.value = available; }, { immediate: true });
+onUnmounted(() => { concrntExploreHost.value = false; });
+// ほかのページから頼まれた探す：TL に戻ったら CTL のタブに移り、2 段目が出たら札付きで開く。
+watch([concrntExploreRequest, isPageView, concrntRowShown], ([request, page, shown]) => {
+	if (!request || page) return;
+	if (!isConcrntTab.value) { switchTab('ctl'); return; }
+	if (!shown) return;
+	concrntExploreRequest.value = null;
+	openConcrntExplorePanel(request);
+});
 
 const timelineSlideDirection = ref<1 | -1>(1);
 

@@ -58,6 +58,20 @@ interface ConnectionRecord {
 	credential: EncryptedConnection | null;
 }
 
+/** 探すの検索語が無いときの並び（コミュニティ・ユーザーごと）。ユーザーに「フォロー中が活発」は無い。 */
+export interface ConcrntExploreSort {
+	communities?: 'createdAt:desc' | 'followee' | 'activityScore:desc';
+	users?: 'createdAt:desc' | 'activityScore:desc';
+}
+
+function cleanExploreSort(value: unknown): ConcrntExploreSort {
+	const input = value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};
+	const result: ConcrntExploreSort = {};
+	if (input.communities === 'createdAt:desc' || input.communities === 'followee' || input.communities === 'activityScore:desc') result.communities = input.communities;
+	if (input.users === 'createdAt:desc' || input.users === 'activityScore:desc') result.users = input.users;
+	return result;
+}
+
 const queues = new WeakMap<ConcrntStorageBackend, Promise<unknown>>();
 
 /** Separate database: excluded from preferences, account sync and settings exports. */
@@ -226,6 +240,15 @@ export class ConcrntStorage {
 	saveListSelection(owner: string, ccid: string, profile: string, uri: string | null, column?: string): Promise<void> {
 		const key = this.listSelectionKey(owner, ccid, profile, column);
 		return uri === null ? this.backend.delete(key) : this.backend.set(key, uri);
+	}
+
+	/** 旗鯖fork: 探す（設計書 6.10）の検索語が無いときの並び。対象ごと・持ち主ごと。知らない値は無いものとする。 */
+	async loadExploreSort(owner: string): Promise<ConcrntExploreSort> {
+		return cleanExploreSort(await this.backend.get<unknown>(`${this.prefix(owner)}exploreSort`));
+	}
+
+	saveExploreSort(owner: string, value: ConcrntExploreSort): Promise<void> {
+		return this.backend.set(`${this.prefix(owner)}exploreSort`, cleanExploreSort(value));
 	}
 
 	private emojiPackKey(owner: string, ccid: string, hash: string): string {

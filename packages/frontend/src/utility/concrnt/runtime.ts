@@ -13,7 +13,7 @@ import type { ConcrntService } from './service.js';
 import type { ConcrntServerInfo } from './server-info.js';
 import type { ConcrntRealtimeState } from './realtime.js';
 import type { ConcrntNotification, ConcrntOperation, ConcrntProfile } from './types.js';
-import type { ConcrntEmojiPackSnapshot, ConcrntSettings } from './storage.js';
+import type { ConcrntEmojiPackSnapshot, ConcrntExploreSort, ConcrntSettings } from './storage.js';
 import { $i } from '@/i.js';
 
 type Status = 'unlinked' | 'connected' | 'paused' | 'offline' | 'reauth' | 'unknownAuth';
@@ -475,6 +475,26 @@ export async function saveConcrntListSelection(uri: string | null, column?: stri
 	const version = generation;
 	if (!account || !ccid) return;
 	await locked(account, () => { assertCurrent(version); return getConcrntStorage().saveListSelection(account, ccid, profile, uri, column); });
+	assertCurrent(version);
+}
+
+/** 旗鯖fork: 探すの検索語が無いときの並び（端末の中だけ。設定の同期・書き出しには載せない）。持ち主がいなければ空。 */
+export async function loadConcrntExploreSort(): Promise<ConcrntExploreSort> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	const version = generation;
+	if (!account) return {};
+	const sort = await getConcrntStorage().loadExploreSort(account);
+	assertCurrent(version);
+	return sort;
+}
+
+export async function saveConcrntExploreSort(value: ConcrntExploreSort): Promise<void> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	const version = generation;
+	if (!account) return;
+	await locked(account, () => { assertCurrent(version); return getConcrntStorage().saveExploreSort(account, value); });
 	assertCurrent(version);
 }
 

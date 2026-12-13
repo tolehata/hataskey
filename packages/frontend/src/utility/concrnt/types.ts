@@ -240,6 +240,9 @@ export interface ConcrntTimelineInfo {
 	restricted: boolean;
 	/** TL の文書の schema（コミュニティ・AP などの見分けに使う）。読めなかったときは無い。 */
 	schema?: string;
+	/** 旗鯖fork: コミュニティの頭（設計書 6.10）に出す説明とバナー（https のものだけ。描く前にプロキシを通す）。 */
+	description?: string;
+	banner?: string;
 }
 
 /** 投稿の詳細のリアクションのタブの 1 行（だれが、どの絵文字で）。 */

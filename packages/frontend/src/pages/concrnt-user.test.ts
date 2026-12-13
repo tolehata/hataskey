@@ -360,6 +360,30 @@ describe('コンカレのプロフィールのページ', () => {
 	});
 });
 
+describe('プロフィールの 🔍（その人の投稿を探す）', () => {
+	test('CTL の探すを出せる画面では、頭のカプセルに絵だけのボタン。押すと CTL に移り、author: の札付きで投稿を探す', async () => {
+		const { concrntExploreHost, concrntExploreRequest } = await import('@/utility/concrnt/composer.js');
+		concrntExploreHost.value = true;
+		const target = await mount();
+		const button = target.querySelector<HTMLButtonElement>('.actions [data-explore-author]')!;
+		expect(button.innerHTML).toContain('ti-search');
+		expect(button.getAttribute('aria-label')).toBe(i18n.ts._hata._concrnt._userPage.searchPosts);
+		expect(button.textContent?.trim()).toBe('');
+		button.click();
+		await flush();
+		expect(concrntExploreRequest.value).toEqual({ target: 'posts', filters: [{ kind: 'author', value: ccid }], labels: { [ccid]: 'ふゆ' } });
+		expect(calls.push).toHaveBeenCalledWith('/');
+		concrntExploreRequest.value = null;
+	});
+
+	test('探すを出せない画面（ほかの UI・デッキ）ではボタンを出さない', async () => {
+		const { concrntExploreHost } = await import('@/utility/concrnt/composer.js');
+		concrntExploreHost.value = false;
+		const target = await mount();
+		expect(target.querySelector('[data-explore-author]')).toBeNull();
+	});
+});
+
 describe('プロフィールのページへの道すじ', () => {
 	const routerSource = readFileSync(`${process.cwd()}/src/router.definition.ts`, 'utf8');
 
