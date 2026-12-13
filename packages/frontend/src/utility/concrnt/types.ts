@@ -225,6 +225,12 @@ export interface ConcrntOperation {
 		cancelReason?: 'noteGone' | 'noteChanged' | 'fileGone' | 'expired';
 		/** 送ってみた投稿の記録（publish が作る post の記録）の id。結果が分からない・断られたときに、その記録の確認の結果を拾う。 */
 		operationId?: string;
+		/** 送ってみた投稿の記録（publish が作る post の記録）の id の全部（送り直すたびに増える。送信履歴でまとめて見せるため）。 */
+		operationIds?: string[];
+		/** 送ったあとで写しの対応を書けなかった（ノートが消えたなど。status は partial）。自動では消さず、送信履歴から削除を選べる。 */
+		copyNotRecorded?: true;
+		/** copyNotRecorded の投稿を、利用者が選んで削除した。 */
+		copyDeleted?: true;
 		/** 送れた投稿の URI と上げた画像。あれば、あとは写しの対応（hata/concrnt/copies/create）を書くだけ。 */
 		messageUri?: string;
 		mediaUris?: string[];
@@ -252,6 +258,8 @@ export interface ConcrntPublishResult {
 	error?: string;
 	/** 絵文字パックを足そうとしたら、もう一覧にあった（何も書いていない）。 */
 	alreadyAdded?: true;
+	/** status が unknown で、送る段がサーバーにつながらなかった（届かない・5xx。時間切れは含めない）。画面の字には出さない。 */
+	offline?: true;
 }
 
 export interface ConcrntUploadOptions {

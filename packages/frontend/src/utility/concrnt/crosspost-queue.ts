@@ -25,8 +25,12 @@ const queueCopy = i18n.ts._hata._concrnt._queue;
 export const CONCRNT_CROSSPOST_GIVE_UP_MS = 24 * 60 * 60 * 1000;
 
 const QUEUE_LOCK = 'hataskey-concrnt-queue';
-/** navigator.locks が無いときの「送っている」印の期限。 */
+/** navigator.locks が無いときの「送っている」印の期限。送っている間は、この 3 分の 1 ごとに延ばす。 */
 const SENDER_MARK_MS = 60 * 1000;
+/** ドライブの画像を読むときの上限（答えが来ないまま、送るタブの印を持ち続けないように）。 */
+const IMAGE_FETCH_TIMEOUT_MS = 30 * 1000;
+/** 次に起きるまでのいちばん短い間（同じ失敗で、すぐ起き直し続けないように）。 */
+const MIN_WAKE_MS = 1000;
 const BUSY = Symbol('busy');
 
 /** 送り直しの間隔。30 秒から 1.5 倍ずつ延ばし、10 分で頭打ち。attempts はそれまでに送れなかった回数から 1 を引いたもの（1 回目のあとは 0）。 */
@@ -42,14 +46,17 @@ export const concrntQueueState = reactive({
 	copies: [] as ConcrntQueueCopy[],
 });
 
-/** 2 段目の札と送った記録の板が使う件数。いまつないでいるアカウントのものだけを数える。 */
+/**
+ * 2 段目の札と送った記録の板が使う件数。いまつないでいるアカウントのものだけを数える。
+ * failed には、送れなかった・結果が分からない・送ったあとで対応を記録できなかった（partial）ものを数える。
+ */
 export const concrntQueueSummary = computed(() => {
 	const ccid = concrntState.connection?.ccid;
 	const crossposts = concrntState.operations.filter(operation => operation.type === 'crosspost');
 	const copies = ccid && concrntQueueState.owner === concrntState.currentOwner ? concrntQueueState.copies.filter(item => item.ccid === ccid) : [];
 	return {
 		waiting: crossposts.filter(operation => operation.status === 'waiting').length,
-		failed: crossposts.filter(operation => operation.status === 'failed' || operation.status === 'unknown').length,
+		failed: crossposts.filter(operation => operation.status === 'failed' || operation.status === 'unknown' || operation.status === 'partial').length,
 		deleting: copies.filter(item => item.state === 'delete-requested').length,
 		noteDeleted: copies.filter(item => item.state === 'sent' && item.noteDeleted).length,
 	};
@@ -60,8 +67,13 @@ export function concrntCopyNote(copy: Pick<ConcrntQueueCopy, 'ccid'>): string | 
 	return concrntState.connection && copy.ccid !== concrntState.connection.ccid ? queueCopy.otherAccount : null;
 }
 
-type Outcome = 'sent' | 'waiting' | 'failed' | 'cancelled';
+/**
+ * 1 回の結果。sent はいま送れた（トーストを出す）。recorded・recordPending・unrecorded は、送れたあとの対応を書いた・書けず次に回す・書けなかった
+ * （どれも前の回に送れていたもので、トーストを出し直さない）。
+ */
+type Outcome = 'sent' | 'recorded' | 'recordPending' | 'unrecorded' | 'waiting' | 'failed' | 'cancelled';
 type Crosspost = NonNullable<ConcrntOperation['crosspost']>;
+type Images = { file: File; comment: string | null; sensitive: boolean }[];
 
 function uuid(): string {
 	return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
@@ -71,8 +83,25 @@ const tab = uuid();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let chain: Promise<unknown> = Promise.resolve();
 let queuedKick: { force: boolean; promise: Promise<void> } | null = null;
-/** 写しの削除が続けて残った回数（このタブだけ。消せたら 0 に戻す）。 */
+/** 写しの削除が続けて残った回数と、次に送ってよい時刻（このタブだけ。消せたら戻す）。 */
 let deleteAttempts = 0;
+let deleteNotBefore = 0;
+/** 回そのもの（保存の読み書きなど）が続けて失敗した回数（このタブだけ）。保存が壊れていても、すぐ起き直し続けない。 */
+let kickFailures = 0;
+/** 1 件の送りが投げた（保存に書けないなど）ときの、その件の失敗の回数と次に試してよい時刻（このタブだけ）。 */
+const itemFailures = new Map<string, number>();
+const itemNotBefore = new Map<string, number>();
+
+function itemFailed(id: string): void {
+	const count = (itemFailures.get(id) ?? 0) + 1;
+	itemFailures.set(id, count);
+	itemNotBefore.set(id, Date.now() + nextConcrntRetryDelay(count - 1));
+}
+
+function itemSucceeded(id: string): void {
+	itemFailures.delete(id);
+	itemNotBefore.delete(id);
+}
 
 /** このタブの中で、待ちの仕事を 1 つずつ行う。 */
 function serial<T>(work: () => Promise<T>): Promise<T> {
@@ -81,18 +110,27 @@ function serial<T>(work: () => Promise<T>): Promise<T> {
 	return next;
 }
 
-/** タブを何枚開いていても送るのは 1 枚。wait なら空くまで待つ（いま投稿した 1 件を送るとき）。 */
+/**
+ * タブを何枚開いていても送るのは 1 枚。wait なら空くまで待つ（いま投稿した 1 件を送るとき）。
+ * stillSender は、いまも送るタブかを返す（navigator.locks が無いときは印を延ばして確かめる）。
+ */
 async function withSender<T>(wait: boolean, work: (stillSender: () => Promise<boolean>) => Promise<T>): Promise<T | typeof BUSY> {
 	const locks = globalThis.navigator?.locks;
 	if (locks) {
 		return locks.request(QUEUE_LOCK, wait ? {} : { ifAvailable: true }, async lock => lock ? work(async () => true) : BUSY);
 	}
-	// navigator.locks が無いブラウザは、端末の保存（HataskeyConcrnt/private）に期限つきの印を置く。1 件ごとに延ばす。
+	// navigator.locks が無いブラウザは、端末の保存（HataskeyConcrnt/private）に期限つきの印を置く。
 	const claim = () => withConcrntQueueStore((store, account) => store.claimQueueSender(account, tab, Date.now(), SENDER_MARK_MS)).catch(() => false);
 	if (!await claim()) return BUSY;
+	let lost = false;
+	// 1 件の送り（読み直し・画像・送信）が印の期限より長くかかっても、ほかのタブに取られないよう、送っている間は延ばし続ける。
+	const heartbeat = globalThis.setInterval(() => {
+		void claim().then(claimed => { if (!claimed) lost = true; });
+	}, SENDER_MARK_MS / 3);
 	try {
-		return await work(claim);
+		return await work(async () => !lost && await claim());
 	} finally {
+		globalThis.clearInterval(heartbeat);
 		await withConcrntQueueStore((store, account) => store.releaseQueueSender(account, tab)).catch(() => undefined);
 	}
 }
@@ -119,8 +157,12 @@ function change(id: string, update: (operation: ConcrntOperation) => ConcrntOper
 	return withConcrntQueueStore((store, account, ccid) => store.changeOperation(account, ccid, id, previous => previous ? update(previous) : undefined));
 }
 
-function readWrapper(id: string): Promise<ConcrntOperation | undefined> {
-	return withConcrntQueueStore(async (store, account, ccid) => (await store.loadOperations(account, ccid)).find(operation => operation.id === id));
+function loadAll(): Promise<ConcrntOperation[]> {
+	return withConcrntQueueStore((store, account, ccid) => store.loadOperations(account, ccid));
+}
+
+async function readWrapper(id: string): Promise<ConcrntOperation | undefined> {
+	return (await loadAll()).find(operation => operation.id === id);
 }
 
 function patch(operation: ConcrntOperation, status: ConcrntOperation['status'], crosspost: Partial<Crosspost>, error?: string): ConcrntOperation {
@@ -130,21 +172,33 @@ function patch(operation: ConcrntOperation, status: ConcrntOperation['status'], 
 	return next;
 }
 
-/** 待ちのまま次に回す。最初に送れなかったときから 24 時間を過ぎたら諦める（送れた投稿の対応を書くだけのときは諦めない）。 */
-function postpone(id: string): Promise<Outcome> {
+/** concrntState の値は Vue の reactive（Proxy）なので、structuredClone できない。送った記録は JSON の値だけ。 */
+function plain(operation: ConcrntOperation): ConcrntOperation {
+	return JSON.parse(JSON.stringify(operation)) as ConcrntOperation;
+}
+
+function giveUpAt(crosspost: Crosspost): number | undefined {
+	return crosspost.firstFailedAt ? Date.parse(crosspost.firstFailedAt) + CONCRNT_CROSSPOST_GIVE_UP_MS : undefined;
+}
+
+/** 次に試す時刻（送れなかった回数で延ばす）。送れた投稿の対応を書くだけのときは諦めないので、24 時間で止めない。 */
+function backoff(crosspost: Crosspost, now: number): Pick<Crosspost, 'firstFailedAt' | 'attempts' | 'nextAttemptAt'> {
+	const firstFailedAt = crosspost.firstFailedAt ?? new Date(now).toISOString();
+	let next = now + nextConcrntRetryDelay(crosspost.attempts);
+	// 諦める時刻ちょうどにも 1 回起きる（間隔が延びて 24 時間を越えて待たないように）。
+	if (!crosspost.messageUri) next = Math.min(next, Date.parse(firstFailedAt) + CONCRNT_CROSSPOST_GIVE_UP_MS);
+	return { firstFailedAt, attempts: crosspost.attempts + 1, nextAttemptAt: new Date(next).toISOString() };
+}
+
+/** 待ちのまま次に回す。最初に送れなかったときから 24 時間を過ぎたら諦める。extra は一緒に控える欄（送ってみた投稿の記録の id など）。 */
+function postpone(id: string, extra: Partial<Crosspost> = {}): Promise<Outcome> {
 	const now = Date.now();
 	return change(id, operation => {
 		if (operation.status !== 'waiting') return undefined;
-		const crosspost = operation.crosspost!;
-		const firstFailedAt = crosspost.firstFailedAt ?? new Date(now).toISOString();
-		let next = now + nextConcrntRetryDelay(crosspost.attempts);
-		if (!crosspost.messageUri) {
-			const giveUpAt = Date.parse(firstFailedAt) + CONCRNT_CROSSPOST_GIVE_UP_MS;
-			if (now >= giveUpAt) return patch(operation, 'failed', { firstFailedAt, cancelReason: 'expired' });
-			// 諦める時刻ちょうどにも 1 回起きる（間隔が延びて 24 時間を越えて待たないように）。
-			next = Math.min(next, giveUpAt);
-		}
-		return patch(operation, 'waiting', { firstFailedAt, attempts: crosspost.attempts + 1, nextAttemptAt: new Date(next).toISOString() }, operation.error);
+		const crosspost = { ...operation.crosspost!, ...extra };
+		const limit = giveUpAt(crosspost);
+		if (!crosspost.messageUri && limit !== undefined && now >= limit) return patch(operation, 'failed', { ...extra, cancelReason: 'expired' });
+		return patch(operation, 'waiting', { ...extra, ...backoff(crosspost, now) }, operation.error);
 	}).then(outcomeOf);
 }
 
@@ -154,11 +208,16 @@ function settle(id: string, status: 'failed' | 'cancelled' | 'unknown', crosspos
 
 function outcomeOf(operation: ConcrntOperation | undefined): Outcome {
 	switch (operation?.status) {
-		case 'complete': return 'sent';
-		case 'waiting': return operation.crosspost?.messageUri ? 'sent' : 'waiting';
+		case 'complete': return 'recorded';
+		case 'partial': return 'unrecorded';
+		case 'waiting': return operation.crosspost?.messageUri ? 'recordPending' : 'waiting';
 		case 'cancelled': case undefined: return 'cancelled';
 		default: return 'failed';
 	}
+}
+
+function attemptIds(crosspost: Crosspost, operationId: string): Pick<Crosspost, 'operationId' | 'operationIds'> {
+	return { operationId, operationIds: [...new Set([...(crosspost.operationIds ?? []), operationId])] };
 }
 
 function noteChanged(note: Misskey.entities.Note, crosspost: Crosspost): boolean {
@@ -166,7 +225,11 @@ function noteChanged(note: Misskey.entities.Note, crosspost: Crosspost): boolean
 	return note.cw != null || note.visibility !== 'public' || note.localOnly === true || note.channelId != null || (note.updatedAt ?? null) !== crosspost.noteUpdatedAt;
 }
 
-/** 送れた投稿の写しの対応を Hataskey のサーバーに書く。書けなかった（通信）ときは待ちのまま次に回す。 */
+/**
+ * 送れた投稿の写しの対応を Hataskey のサーバーに書く。書けなかった（通信）ときは、送り直さずに対応だけを次に回す（諦めない）。
+ * ノートが消えた・送れないノートになった・別の写しが記録されていたときは、送った投稿を「対応を記録できなかった投稿」（partial）として残す。
+ * 自動では消さない（Hataskey のみ削除を選んだ人の意思とぶつかりうる。裁定 P14）。送信履歴から deleteUnrecordedConcrntCopy で削除できる。
+ */
 async function recordCopy(operation: ConcrntOperation): Promise<Outcome> {
 	const crosspost = operation.crosspost!;
 	try {
@@ -176,30 +239,53 @@ async function recordCopy(operation: ConcrntOperation): Promise<Outcome> {
 		});
 	} catch (error) {
 		const code = apiCode(error);
-		// ノートが消えた・送れないノートになった・別の写しがある：送った投稿は残る（利用者が選ばずに消さない）。記録に残して終える。
 		if (code === 'NO_SUCH_NOTE' || code === 'NOT_CROSSPOSTABLE' || code === 'CONFLICT') {
-			return change(operation.id, previous => patch(previous, 'complete', {}, queueCopy.copyNotRecorded)).then(() => 'sent');
+			return change(operation.id, previous => previous.status === 'waiting' ? patch(previous, 'partial', { copyNotRecorded: true }, queueCopy.copyNotRecorded) : undefined).then(outcomeOf);
 		}
-		await postpone(operation.id);
-		return 'sent';
+		return postpone(operation.id);
 	}
-	return change(operation.id, previous => patch(previous, 'complete', {})).then(() => 'sent');
+	return change(operation.id, previous => previous.status === 'waiting' ? patch(previous, 'complete', {}) : undefined).then(outcomeOf);
 }
 
-/** publish が送れた（complete）ら、URI と画像を控えてから対応を書く。待ちを取り消したあとに届いていても、写しがあるので控える。 */
+/**
+ * publish が送れた（complete）。URI と画像を控えてから対応を書く。
+ * 送っている間に取り消されていたら、待ちを開き直さず、「対応を記録できなかった投稿」として URI を控えるだけにする（裁定 P14）。
+ */
 async function markSent(id: string, result: ConcrntPublishResult, mediaUris: string[]): Promise<Outcome> {
-	const operation = await change(id, previous => patch(previous, 'waiting', { operationId: result.operation.id, messageUri: result.messageUri, mediaUris, cancelReason: undefined }));
-	return recordCopy(operation);
+	const operation = await change(id, previous => {
+		const sent = { ...attemptIds(previous.crosspost!, result.operation.id), messageUri: result.messageUri, mediaUris };
+		if (previous.status === 'cancelled') return patch(previous, 'partial', { ...sent, copyNotRecorded: true }, queueCopy.copyNotRecorded);
+		if (previous.status === 'complete' || previous.status === 'partial') return undefined;
+		return patch(previous, 'waiting', { ...sent, cancelReason: undefined, attempts: 0 });
+	});
+	if (operation.status === 'waiting' && operation.crosspost?.messageUri) await recordCopy(operation);
+	return 'sent';
 }
 
-async function readImages(note: Misskey.entities.Note, crosspost: Crosspost): Promise<{ file: File; comment: string | null; sensitive: boolean }[] | 'fileGone' | 'retry'> {
-	const images: { file: File; comment: string | null; sensitive: boolean }[] = [];
+function recordKey(operation: ConcrntOperation): string | undefined {
+	const record = operation.steps.find(step => step.id === 'record');
+	try {
+		return record ? (JSON.parse(record.document) as { key?: string }).key : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** 同じ鍵で送れた投稿の記録（中断などで publish の答えを受け取れなかったときに拾う）。 */
+async function findPublished(key: string): Promise<ConcrntPublishResult | undefined> {
+	const found = (await loadAll()).find(operation => operation.type === 'post' && operation.status === 'complete' && recordKey(operation) === key);
+	return found ? { status: 'complete', operation: found, messageUri: key } : undefined;
+}
+
+async function readImages(note: Misskey.entities.Note, crosspost: Crosspost): Promise<Images | 'fileGone' | 'retry'> {
+	const images: Images = [];
 	for (const id of crosspost.fileIds) {
 		const source = note.files?.find(file => file.id === id);
 		if (!source) return 'fileGone';
 		let response: Response;
 		try {
-			response = await globalThis.fetch(source.url, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' });
+			const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS) : undefined;
+			response = await globalThis.fetch(source.url, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal });
 		} catch {
 			return 'retry';
 		}
@@ -212,7 +298,7 @@ async function readImages(note: Misskey.entities.Note, crosspost: Crosspost): Pr
 	return images;
 }
 
-async function upload(client: ConcrntService, images: { file: File; comment: string | null; sensitive: boolean }[], target: ConcrntCrosspostTarget): Promise<ConcrntMedia[]> {
+async function upload(client: ConcrntService, images: Images, target: ConcrntCrosspostTarget): Promise<ConcrntMedia[]> {
 	const options = { profile: target.profile, postHome: target.postHome, destinations: target.destinations, visibility: 'inherit' as const };
 	const media: ConcrntMedia[] = [];
 	for (const image of images) {
@@ -232,13 +318,28 @@ async function online(): Promise<boolean> {
 	}
 }
 
+/** 前の回に送ってみた投稿の記録を確かめる（読むだけ。送り直さない）。送れていたら、その結果。 */
+async function checkLinked(crosspost: Crosspost, probe: () => Promise<boolean>): Promise<ConcrntPublishResult | undefined> {
+	const linked = concrntState.operations.find(item => item.id === crosspost.operationId);
+	if (!linked) return undefined;
+	if (linked.status === 'complete') return { status: 'complete', operation: linked, messageUri: recordKey(linked) };
+	if (linked.status !== 'unknown' || !await probe()) return undefined;
+	try {
+		const result = await runConcrntAction(client => client.resolveOperation(plain(linked)));
+		return result.status === 'complete' ? { ...result, messageUri: result.messageUri ?? recordKey(result.operation) } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** 待ちの同時投稿を 1 回送ってみる。 */
-async function attempt(id: string, probe: () => Promise<boolean>): Promise<Outcome> {
+async function attempt(id: string, probe: () => Promise<boolean>, stillSender: () => Promise<boolean>): Promise<Outcome> {
 	const operation = await readWrapper(id);
 	if (operation?.status !== 'waiting' || !operation.crosspost) return outcomeOf(operation);
 	const crosspost = operation.crosspost;
 	if (crosspost.messageUri) return recordCopy(operation);
-	if (crosspost.firstFailedAt && Date.now() - Date.parse(crosspost.firstFailedAt) >= CONCRNT_CROSSPOST_GIVE_UP_MS) return settle(id, 'failed', { cancelReason: 'expired' });
+	const limit = giveUpAt(crosspost);
+	if (limit !== undefined && Date.now() >= limit) return settle(id, 'failed', { cancelReason: 'expired' });
 	if (concrntState.status !== 'connected' || concrntState.connection?.ccid !== operation.ccid || concrntState.connection.domain !== operation.domain) return postpone(id);
 
 	// 送る直前に Hataskey のノートを読み直す。消えた・変わったノートは送らない。
@@ -250,6 +351,10 @@ async function attempt(id: string, probe: () => Promise<boolean>): Promise<Outco
 	}
 	if (noteChanged(note, crosspost)) return settle(id, 'cancelled', { cancelReason: 'noteChanged' });
 	if (!await probe()) return postpone(id);
+
+	// 前の回がつながらずに結果不明になっていたら、送り直す前に届いていたかを確かめる（届いていれば送らない）。
+	const landed = await checkLinked(crosspost, probe);
+	if (landed?.messageUri) return markSent(id, landed, crosspost.mediaUris ?? []);
 
 	let media: ConcrntMedia[] = [];
 	if (crosspost.schema === 'media') {
@@ -263,7 +368,8 @@ async function attempt(id: string, probe: () => Promise<boolean>): Promise<Outco
 		}
 	}
 
-	// ほかのタブで取り消されていないか、送る直前にもう一度見る。
+	// 送るタブのままか（印が切れていないか）、ほかのタブで取り消されていないかを、送る直前にもう一度見る。
+	if (!await stillSender()) return 'waiting';
 	const latest = await readWrapper(id);
 	if (latest?.status !== 'waiting') return outcomeOf(latest);
 	let result: ConcrntPublishResult;
@@ -274,40 +380,54 @@ async function attempt(id: string, probe: () => Promise<boolean>): Promise<Outco
 			...(crosspost.schema === 'media' ? { media } : { format: 'mfm' as const }),
 		}));
 	} catch (error) {
+		// 送れたあとで答えを受け取る前に中断した（接続が変わったなど）ときは、送った記録に残っている。送り直さない。
+		const published = await findPublished(crosspost.key).catch(() => undefined);
+		if (published) return markSent(id, published, media.map(item => item.url));
 		return await isOffline(error) ? postpone(id) : settle(id, 'failed', {}, errorText(error));
 	}
+	const ids = attemptIds(crosspost, result.operation.id);
 	if (result.status === 'complete' && result.messageUri) return markSent(id, result, media.map(item => item.url));
 	if (result.status === 'cancelled') return postpone(id);
-	// 結果が分からない（時間切れなど）・断られた（古い時刻など）：自動では送り直さない。送った記録の「結果を確認」・再送信は利用者が選ぶ。
-	return settle(id, result.status === 'failed' ? 'failed' : 'unknown', { operationId: result.operation.id }, result.error);
+	// 送る段がつながらなかった（届かない・5xx）：同じ鍵と時刻で間隔をおいて送り直す（届いていても写しは 1 つ。裁定 P12）。
+	if (result.status === 'unknown' && result.offline) return postpone(id, ids);
+	const now = Date.now();
+	// 時間切れなど結果が分からない：自動では送り直さない。次の回から、間隔をおいて読むだけの確認をする（24 時間まで）。
+	if (result.status === 'unknown') return settle(id, 'unknown', { ...ids, ...backoff({ ...crosspost, attempts: 0 }, now) }, result.error);
+	// 送る前に断られた（古い時刻など）：利用者が選ぶ（retryConcrntCrosspost、時刻を今にするなら { now: true }）。
+	return settle(id, 'failed', ids, result.error);
 }
 
-/** 結果が分からない・断られた待ちの、送ってみた投稿の記録を見る。確認で送れていたと分かったら対応を書く。 */
+/**
+ * 結果が分からない・断られた待ちの、送ってみた投稿の記録を見る。送れていたと分かったら対応を書く。
+ * 結果が分からないものは読むだけの確認を間隔をおいて行い、24 時間で自動の確認をやめる（送信履歴から手で確かめられる）。
+ * つながらずに待ちへ戻したあとで取り消した待ちも、前の送りが届いていたかを確かめ、届いていたら「対応を記録できなかった投稿」にする（裁定 P14）。
+ */
 async function settleLinked(operation: ConcrntOperation, probe: () => Promise<boolean>): Promise<Outcome | undefined> {
 	const crosspost = operation.crosspost!;
-	const linked = concrntState.operations.find(item => item.id === crosspost.operationId);
-	if (!linked) return undefined;
-	let result: ConcrntPublishResult | undefined;
-	if (linked.status === 'complete') {
-		const record = linked.steps.find(step => step.id === 'record');
-		result = { status: 'complete', operation: linked, messageUri: record ? (JSON.parse(record.document) as { key?: string }).key : undefined };
-	} else if (linked.status === 'unknown' && await probe()) {
-		// 確かめるのは読むだけで、送り直さない。
-		try {
-			result = await runConcrntAction(client => client.resolveOperation(plain(linked)));
-		} catch {
-			return undefined;
-		}
+	const reading = operation.status === 'unknown' || operation.status === 'cancelled';
+	const result = await checkLinked(crosspost, reading ? probe : async () => false);
+	if (result?.messageUri && operation.status === 'cancelled') {
+		const messageUri = result.messageUri;
+		await change(operation.id, previous => previous.status === 'cancelled' && !previous.crosspost?.messageUri
+			? patch(previous, 'partial', { messageUri, mediaUris: previous.crosspost?.mediaUris ?? [], copyNotRecorded: true }, queueCopy.copyNotRecorded)
+			: undefined);
+		return 'unrecorded';
 	}
-	if (result?.status !== 'complete' || !result.messageUri) return undefined;
-	const messageUri = result.messageUri;
-	const reopened = await change(operation.id, previous => previous.status === 'unknown' || previous.status === 'failed' ? patch(previous, 'waiting', { messageUri, mediaUris: previous.crosspost?.mediaUris ?? [] }) : undefined);
-	return reopened.crosspost?.messageUri === messageUri && reopened.status === 'waiting' ? recordCopy(reopened) : undefined;
-}
-
-/** concrntState の値は Vue の reactive（Proxy）なので、structuredClone できない。送った記録は JSON の値だけ。 */
-function plain(operation: ConcrntOperation): ConcrntOperation {
-	return JSON.parse(JSON.stringify(operation)) as ConcrntOperation;
+	if (result?.messageUri) {
+		const messageUri = result.messageUri;
+		const reopened = await change(operation.id, previous => previous.status === 'unknown' || previous.status === 'failed'
+			? patch(previous, 'waiting', { messageUri, mediaUris: previous.crosspost?.mediaUris ?? [], attempts: 0 })
+			: undefined);
+		if (reopened.status !== 'waiting' || reopened.crosspost?.messageUri !== messageUri) return undefined;
+		await recordCopy(reopened);
+		return 'sent';
+	}
+	if (reading) {
+		const now = Date.now();
+		const status = operation.status;
+		await change(operation.id, previous => previous.status === status ? patch(previous, status, backoff(previous.crosspost!, now), previous.error) : undefined);
+	}
+	return undefined;
 }
 
 function retryable(operation: ConcrntOperation): boolean {
@@ -322,24 +442,29 @@ function deleteTarget(operation: ConcrntOperation): string | undefined {
 	}
 }
 
-/** 写しを 1 つ消す。消せたら（または消えていたら）対応の行を消して true。何度送っても同じ結果になるので、残っていれば送り直す。 */
-async function deleteCopy(copy: ConcrntQueueCopy): Promise<boolean> {
-	const existing = concrntState.operations.find(operation => operation.type === 'delete-post' && deleteTarget(operation) === copy.messageUri && operation.status !== 'cancelled');
+/** 投稿を 1 つ消す（消えていれば済み）。何度送っても同じ結果になるので、残っていれば送り直す。前の削除の記録があれば使う。 */
+async function deletePost(messageUri: string, mediaUris: string[], domain: string): Promise<boolean> {
+	const existing = concrntState.operations.find(operation => operation.type === 'delete-post' && deleteTarget(operation) === messageUri && operation.status !== 'cancelled');
 	let result: ConcrntPublishResult;
 	try {
-		if (existing?.status === 'complete') result = { status: 'complete', operation: existing };
-		else if (existing && existing.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) {
+		if (existing?.status === 'complete') return true;
+		if (existing && existing.steps.some(step => step.state === 'unknown' || step.state === 'submitting')) {
 			result = await runConcrntAction(client => client.resolveOperation(plain(existing)));
 			if (result.status !== 'complete' && retryable(result.operation)) {
 				const reopened = result.operation;
 				result = await runConcrntAction(client => client.retryOperation(plain(reopened)));
 			}
 		} else if (existing && retryable(existing)) result = await runConcrntAction(client => client.retryOperation(plain(existing)));
-		else result = await runConcrntAction(client => client.deleteMessage({ messageUri: copy.messageUri, mediaUris: copy.mediaUris, domain: copy.domain }));
+		else result = await runConcrntAction(client => client.deleteMessage({ messageUri, mediaUris, domain }));
 	} catch {
 		return false;
 	}
-	if (result.status !== 'complete') return false;
+	return result.status === 'complete';
+}
+
+/** 消す待ちの写しを 1 つ消す。消せたら対応の行を消して true。 */
+async function deleteCopy(copy: ConcrntQueueCopy): Promise<boolean> {
+	if (!await deletePost(copy.messageUri, copy.mediaUris, copy.domain)) return false;
 	try {
 		await misskeyApi('hata/concrnt/copies/delete', { copyId: copy.id });
 	} catch {
@@ -366,20 +491,35 @@ function memo(work: () => Promise<boolean>): () => Promise<boolean> {
 	return () => value ??= work();
 }
 
-/** 次に起きる時刻を決める。いちばん早い待ちと、残った写しの削除の間隔。 */
+/** その件を次に試してよい時刻。自動で試さない件は undefined。 */
+function dueAt(operation: ConcrntOperation, now: number): number | undefined {
+	const crosspost = operation.crosspost;
+	if (operation.type !== 'crosspost' || !crosspost) return undefined;
+	if (operation.status === 'waiting') {
+		return Math.max(Date.parse(crosspost.nextAttemptAt) || now, itemNotBefore.get(operation.id) ?? 0);
+	}
+	// 取り消した待ちは、つながらずに結果不明のままの送りが残っているときだけ確かめる。
+	const linkedUnknown = () => concrntState.operations.some(item => item.id === crosspost.operationId && item.status === 'unknown');
+	if (crosspost.operationId && (operation.status === 'unknown' || (operation.status === 'cancelled' && !crosspost.messageUri && linkedUnknown()))) {
+		const limit = giveUpAt(crosspost);
+		if (limit !== undefined && now >= limit) return undefined;
+		return Math.max(Date.parse(crosspost.nextAttemptAt) || now, itemNotBefore.get(operation.id) ?? 0);
+	}
+	return undefined;
+}
+
+/** 次に起きる時刻を決める。いちばん早い待ちと、残った写しの削除の間隔。回が失敗し続けていれば、その間隔より早くは起きない。 */
 function schedule(minimum = 0): void {
 	globalThis.clearTimeout(timer);
 	if (!concrntState.connection) return;
 	const now = Date.now();
 	const ccid = concrntState.connection.ccid;
-	const times = concrntState.operations
-		.filter(operation => operation.type === 'crosspost' && operation.status === 'waiting')
-		.map(operation => Date.parse(operation.crosspost?.nextAttemptAt ?? '') || now);
+	const times = concrntState.operations.map(operation => dueAt(operation, now)).filter((time): time is number => time !== undefined);
 	const deleting = concrntQueueState.owner === concrntState.currentOwner && concrntQueueState.copies.some(item => item.state === 'delete-requested' && item.ccid === ccid);
-	if (deleting) times.push(now + nextConcrntRetryDelay(Math.max(deleteAttempts - 1, 0)));
+	if (deleting) times.push(Math.max(deleteNotBefore, now));
 	if (!times.length) return;
-	const delay = Math.max(Math.min(...times) - now, minimum, 0);
-	timer = globalThis.setTimeout(() => { void wake(); }, delay);
+	const floor = Math.max(minimum, MIN_WAKE_MS, kickFailures ? nextConcrntRetryDelay(kickFailures - 1) : 0);
+	timer = globalThis.setTimeout(() => { void wake(); }, Math.max(Math.min(...times) - now, floor));
 }
 
 async function wake(): Promise<void> {
@@ -388,37 +528,48 @@ async function wake(): Promise<void> {
 	await run(false);
 }
 
-/** 待ちを送り、消す待ちの写しを消す（送るタブになれたときだけ）。送れた数・送れなかった数を返す。 */
+/** 待ちを送り、消す待ちの写しを消す（送るタブになれたときだけ）。いま送れた数・送れなかった数を返す。 */
 async function sweep(force: boolean, stillSender: () => Promise<boolean>): Promise<{ sent: number; failed: number }> {
 	const counts = { sent: 0, failed: 0 };
 	// ほかのタブの書き込みを拾う。
-	await withConcrntQueueStore(async () => undefined);
+	await loadAll();
 	const copies = await loadCopies();
 	const probe = memo(online);
 	const now = Date.now();
 	for (const operation of concrntState.operations.filter(item => item.type === 'crosspost')) {
+		const due = dueAt(operation, now);
+		const settledFailure = operation.status === 'failed' && operation.crosspost?.operationId;
+		if (due === undefined && !settledFailure) continue;
+		if (due !== undefined && !force && due > now) continue;
 		if (!await stillSender()) return counts;
 		let outcome: Outcome | undefined;
-		if (operation.status === 'waiting') {
-			const due = force || operation.crosspost?.messageUri || Date.parse(operation.crosspost?.nextAttemptAt ?? '') <= now;
-			if (!due) continue;
-			outcome = await attempt(operation.id, probe).catch(() => undefined);
-			if (outcome === 'failed') counts.failed++;
-		} else if ((operation.status === 'unknown' || operation.status === 'failed') && operation.crosspost?.operationId) {
-			outcome = await settleLinked(operation, probe).catch(() => undefined);
+		try {
+			outcome = operation.status === 'waiting' ? await attempt(operation.id, probe, stillSender) : await settleLinked(operation, probe);
+			itemSucceeded(operation.id);
+		} catch {
+			// 保存に書けないなど。この件だけ、このタブの中で間隔をおく（すぐ試し直し続けない）。
+			itemFailed(operation.id);
 		}
 		if (outcome === 'sent') counts.sent++;
+		if (outcome === 'failed' && operation.status === 'waiting') counts.failed++;
 	}
 	// 写しの削除は諦めない。いまのつなぎと違うアカウントの写しは署名できないので送らない。
 	const deleting = copies.filter(item => item.state === 'delete-requested' && item.ccid === concrntState.connection?.ccid);
+	if (!deleting.length) {
+		deleteAttempts = 0;
+		deleteNotBefore = 0;
+		return counts;
+	}
+	if (!force && now < deleteNotBefore) return counts;
 	let left = deleting.length;
-	if (left && await probe()) {
+	if (await probe()) {
 		for (const copy of deleting) {
 			if (!await stillSender()) break;
 			if (await deleteCopy(copy)) left--;
 		}
 	}
 	deleteAttempts = left ? deleteAttempts + 1 : 0;
+	deleteNotBefore = left ? Date.now() + nextConcrntRetryDelay(deleteAttempts - 1) : 0;
 	return counts;
 }
 
@@ -428,9 +579,10 @@ async function kick(force: boolean): Promise<void> {
 	let result: { sent: number; failed: number } | typeof BUSY | undefined;
 	try {
 		result = await withSender(false, stillSender => sweep(force, stillSender));
+		kickFailures = 0;
 	} catch {
-		// 保存が読めない・接続が変わったなど。次のきっかけか、次に起きる時刻で回す。
-		if (concrntQueueState.copies.length) deleteAttempts++;
+		// 保存が読めない・接続が変わったなど。続けて失敗する間は、送り直しと同じ間隔で起きる。
+		kickFailures++;
 	} finally {
 		// ほかのタブが送っているときは、そのタブに任せて、しばらくしてから見直す。
 		schedule(result === BUSY ? SENDER_MARK_MS : 0);
@@ -461,25 +613,29 @@ export function kickConcrntQueue(): Promise<void> {
 	return run(true);
 }
 
-function toastOutcome(outcome: Outcome): void {
-	if (outcome === 'sent') os.toast(queueCopy.sent);
-	else if (outcome === 'waiting') os.toast(queueCopy.waiting);
-	else os.toast(queueCopy.failed);
+/** 公開する結果。いま送れた・前に送れていた（対応だけ）はどちらも sent。 */
+function publicOutcome(outcome: Outcome): 'sent' | 'waiting' | 'failed' {
+	if (outcome === 'sent' || outcome === 'recorded' || outcome === 'recordPending' || outcome === 'unrecorded') return 'sent';
+	return outcome === 'waiting' ? 'waiting' : 'failed';
 }
 
 /** 待ちを 1 件、いますぐ送ってみる（ほかのタブが送っている間は、空くまで待つ）。 */
 async function sendNow(id: string): Promise<Outcome> {
 	const outcome = await serial(async () => {
-		const result = await withSender(true, () => attempt(id, memo(online)));
+		const result = await withSender(true, stillSender => attempt(id, memo(online), stillSender));
+		itemSucceeded(id);
 		return result === BUSY ? 'waiting' : result;
-	}).catch(() => 'failed' as const);
+	}).catch(() => {
+		itemFailed(id);
+		return 'failed' as const;
+	});
 	schedule();
 	return outcome;
 }
 
 /**
  * Hataskey のノートが作れたあとに呼ぶ。鍵と時刻（ノートの createdAt）を決めて待ちとして記録し、すぐ 1 回送る。
- * つながらなければ待ち（つながったら送る）。送れたら写しの対応を書く。結果はトーストで 1 回知らせる。
+ * つながらなければ待ち（つながったら送る）。送れたら写しの対応を書く。結果はトーストで 1 回知らせる（呼ぶ側はトーストを出さない）。
  */
 export async function startConcrntCrosspost(note: Misskey.entities.Note, plan: Extract<ConcrntCrosspostPlan, { send: true }>, target: ConcrntCrosspostTarget): Promise<'sent' | 'waiting' | 'failed'> {
 	const id = uuid();
@@ -500,30 +656,46 @@ export async function startConcrntCrosspost(note: Misskey.entities.Note, plan: E
 		os.toast(queueCopy.failed);
 		return 'failed';
 	}
-	const outcome = await sendNow(id);
-	toastOutcome(outcome);
-	return outcome === 'cancelled' ? 'failed' : outcome;
+	const outcome = publicOutcome(await sendNow(id));
+	os.toast(outcome === 'sent' ? queueCopy.sent : outcome === 'waiting' ? queueCopy.waiting : queueCopy.failed);
+	return outcome;
 }
 
-/** 送れなかった・結果が分からない待ちを、利用者が選んで送り直す（同じ鍵と時刻。24 時間の数え直し）。 */
-export async function retryConcrntCrosspost(operationId: string): Promise<'sent' | 'waiting' | 'failed'> {
+/**
+ * 送れなかった・結果が分からない待ちを、利用者が選んで送り直す（24 時間の数え直し）。ふだんは同じ鍵と時刻。
+ * now: true は、古い時刻を断られたときに時刻を今にして送る（裁定 P13）。前の送りが届いたかもしれない（送信の段まで進み、断られていない）ときは、
+ * 同じ鍵のまま時刻だけを変える（届いていた投稿を書き換え、写しを 2 つにしない）。どの送りも断られていた（何も届いていない）ときは、
+ * 鍵も今の時刻で作り直す（鍵の中の時刻と投稿の時刻をそろえる）。
+ */
+export async function retryConcrntCrosspost(operationId: string, options: { now?: boolean } = {}): Promise<'sent' | 'waiting' | 'failed'> {
 	try {
-		await change(operationId, operation => operation.type === 'crosspost' && (operation.status === 'failed' || operation.status === 'unknown')
-			? patch(operation, 'waiting', { attempts: 0, firstFailedAt: undefined, cancelReason: undefined, nextAttemptAt: new Date().toISOString() })
+		const operations = await loadAll();
+		const current = operations.find(operation => operation.id === operationId);
+		const crosspost = current?.crosspost;
+		if (!current || !crosspost || current.type !== 'crosspost' || crosspost.messageUri || (current.status !== 'failed' && current.status !== 'unknown')) return 'failed';
+		const now = new Date().toISOString();
+		const retime: Partial<Crosspost> = {};
+		if (options.now) {
+			const tried = (crosspost.operationIds ?? (crosspost.operationId ? [crosspost.operationId] : [])).map(id => operations.find(operation => operation.id === id));
+			// 断られた（failed）・取り消された記録だけなら何も届いていない。見つからない記録は届いたかもしれないとみなす。
+			const nothingLanded = tried.every(operation => operation && (operation.status === 'failed' || operation.status === 'cancelled'));
+			const { newConcrntPostKey } = await import('./service.js');
+			Object.assign(retime, { createdAt: now, ...(nothingLanded ? { key: newConcrntPostKey(current.ccid, crosspost.target.profile) } : {}) });
+		}
+		await change(operationId, operation => operation.type === 'crosspost' && !operation.crosspost?.messageUri && (operation.status === 'failed' || operation.status === 'unknown')
+			? patch(operation, 'waiting', { ...retime, attempts: 0, firstFailedAt: undefined, cancelReason: undefined, nextAttemptAt: now })
 			: undefined);
 	} catch {
 		return 'failed';
 	}
-	const outcome = await sendNow(operationId);
-	return outcome === 'cancelled' ? 'failed' : outcome;
+	return publicOutcome(await sendNow(operationId));
 }
 
 /** ノートの待ち（まだ送れていない同時投稿）を取り消す。取り消したら true。 */
 export async function cancelConcrntCrosspost(noteId: string): Promise<boolean> {
 	let cancelled = false;
 	try {
-		const operations = await withConcrntQueueStore((store, account, ccid) => store.loadOperations(account, ccid));
-		for (const operation of operations) {
+		for (const operation of await loadAll()) {
 			if (operation.type !== 'crosspost' || operation.crosspost?.noteId !== noteId || operation.crosspost.messageUri) continue;
 			if (operation.status !== 'waiting' && operation.status !== 'failed') continue;
 			const next = await change(operation.id, previous => (previous.status === 'waiting' || previous.status === 'failed') && !previous.crosspost?.messageUri ? patch(previous, 'cancelled', {}) : undefined);
@@ -534,4 +706,20 @@ export async function cancelConcrntCrosspost(noteId: string): Promise<boolean> {
 	}
 	schedule();
 	return cancelled;
+}
+
+/**
+ * 送ったあとで写しの対応を記録できなかった投稿（status partial・copyNotRecorded）を、利用者が選んで削除する（送信履歴の「削除」。裁定 P14）。
+ * 消せたら（消えていたら）true で、記録は取り消し（copyDeleted）にする。消せなければ false で、記録はそのまま（もう一度選べる）。
+ */
+export async function deleteUnrecordedConcrntCopy(operationId: string): Promise<boolean> {
+	return serial(async () => {
+		const operation = await readWrapper(operationId);
+		const crosspost = operation?.crosspost;
+		if (!operation || operation.status !== 'partial' || !crosspost?.copyNotRecorded || !crosspost.messageUri) return false;
+		if (concrntState.status !== 'connected' || concrntState.connection?.ccid !== operation.ccid) return false;
+		if (!await deletePost(crosspost.messageUri, crosspost.mediaUris ?? [], operation.domain)) return false;
+		await change(operationId, previous => previous.status === 'partial' ? patch(previous, 'cancelled', { copyNotRecorded: undefined, copyDeleted: true }) : undefined);
+		return true;
+	}).catch(() => false);
 }

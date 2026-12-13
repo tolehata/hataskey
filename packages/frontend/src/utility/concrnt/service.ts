@@ -1785,6 +1785,8 @@ export class ConcrntService {
 		this.executing.add(operation.id);
 		// 送る前に断られて prepared に戻した段（保存のとき storage に名指しで伝える。裁定 32）。
 		const reopened: ConcrntWriteStep['id'][] = [];
+		// 旗鯖fork: 送る段がサーバーにつながらずに結果不明になった（isConcrntOffline。時間切れは含めない）。同時投稿の待ちが送り直すかを決める（裁定 P12）。
+		let offline = false;
 		try {
 			await this.save(operation, { create });
 			for (const step of operation.steps) {
@@ -1824,7 +1826,10 @@ export class ConcrntService {
 						if (refusedBeforeSending(error)) {
 							step.state = 'prepared';
 							reopened.push(step.id);
-						} else step.state = 'unknown';
+						} else {
+							step.state = 'unknown';
+							offline = isConcrntOffline(error);
+						}
 					}
 					throw error;
 				}
@@ -1841,7 +1846,8 @@ export class ConcrntService {
 		} finally {
 			this.executing.delete(operation.id);
 		}
-		return this.result(operation);
+		const result = this.result(operation);
+		return offline && result.status === 'unknown' ? { ...result, offline: true } : result;
 	}
 
 	private validateOperation(operation: ConcrntOperation): void {

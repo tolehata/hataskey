@@ -2653,3 +2653,45 @@ describe('同時投稿と写しの削除（計画 B Task 5）', () => {
 		expect(isConcrntOffline(null)).toBe(false);
 	});
 });
+
+describe('送る段がつながらなかったことを結果に載せる（計画 B 裁定 P12）', () => {
+	test.each([
+		['届かない（unreachable）', new ConcrntProtocolError('network', undefined, undefined, undefined, 'unreachable')],
+		['5xx', new ConcrntProtocolError('network', 503)],
+		['ServerOfflineError', new ServerOfflineError(home)],
+	])('%s は結果不明で offline: true', async (_label, failure) => {
+		const { api, service } = setup();
+		api.commit.mockRejectedValueOnce(failure);
+		const result = await service.publish({ profile: 'main', body: 'x', format: 'mfm', visibility: 'inherit', postHome: true });
+		expect(result.status).toBe('unknown');
+		expect(result.offline).toBe(true);
+		// 画面に出す字には原因を載せない。
+		expect(result.error).not.toMatch(/unreachable|503|offline/i);
+	});
+
+	test.each([
+		['時間切れ（timeout）', new ConcrntProtocolError('network', undefined, undefined, undefined, 'timeout')],
+		['ほかの誤り', new Error('broken')],
+	])('%s は結果不明のままで offline を付けない', async (_label, failure) => {
+		const { api, service } = setup();
+		api.commit.mockRejectedValueOnce(failure);
+		const result = await service.publish({ profile: 'main', body: 'x', format: 'mfm', visibility: 'inherit', postHome: true });
+		expect(result.status).toBe('unknown');
+		expect(result.offline).toBeUndefined();
+	});
+
+	test('送る前に断られた（invalid-input）ときは failed で offline を付けない', async () => {
+		const { api, service } = setup();
+		api.commit.mockRejectedValueOnce(new ConcrntProtocolError('invalid-input', 400));
+		const result = await service.publish({ profile: 'main', body: 'x', format: 'mfm', visibility: 'inherit', postHome: true });
+		expect(result.status).toBe('failed');
+		expect(result.offline).toBeUndefined();
+	});
+
+	test('送れたときは offline を付けない', async () => {
+		const { service } = setup();
+		const result = await service.publish({ profile: 'main', body: 'x', format: 'mfm', visibility: 'inherit', postHome: true });
+		expect(result.status).toBe('complete');
+		expect(result.offline).toBeUndefined();
+	});
+});
