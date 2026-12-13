@@ -63913,9 +63913,9 @@ export interface Locale extends ILocale {
                  */
                 "openSettings": string;
                 /**
-                 * 更新
+                 * {n}件の新しい投稿があります
                  */
-                "refresh": string;
+                "newPosts": ParameterizedString<"n">;
                 /**
                  * 送信履歴
                  */

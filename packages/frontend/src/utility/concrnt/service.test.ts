@@ -116,7 +116,7 @@ describe('コンカレントの読み取り', () => {
 				: q.prefix === `${listUri}/` ? [signed(record(`${listUri}/ref`, schemas.reference, { href: source }))] : [];
 		});
 		await expect(service.getLists('main')).resolves.toMatchObject([{ uri: listUri, name: '友達', timelines: [source], pinned: false }]);
-		await expect(service.getTimeline('main', listUri)).resolves.toMatchObject({ items: [], next: null, unavailable: 0 });
+		await expect(service.getTimeline('main', listUri)).resolves.toMatchObject({ items: [], next: null, unavailable: 0, timelines: [concrntTimelineUri(self, 'main', 'home'), source] });
 		expect(api.getTimelineRanged.mock.calls[0]?.[0]).toEqual([concrntTimelineUri(self, 'main', 'home'), source]);
 		expect(api.commit).not.toHaveBeenCalled();
 	});
@@ -170,7 +170,18 @@ describe('コンカレントの読み取り', () => {
 		expect(api.commit).not.toHaveBeenCalled();
 	});
 
-	test('未知schemaをMarkdownへ変換せず、mediaのaltとflagを保持する', () => {
+	test('新着の取りに行きは TL の先頭の URI だけを読み、投稿の中身は取らない', async () => {
+		const { api, service } = setup();
+		const source = concrntTimelineUri(other, 'work', 'home');
+		api.getTimelineRanged.mockResolvedValue([{ href: `${original}-new`, timestamp: date }, { href: original, timestamp: date }, { href: original, timestamp: date }]);
+		await expect(service.getRecentTimelineUris([source])).resolves.toEqual([`${original}-new`, original]);
+		expect(api.getTimelineRanged).toHaveBeenCalledWith([source], { limit: 40 }, home);
+		expect(api.getDocument).not.toHaveBeenCalled();
+		await expect(service.getRecentTimelineUris([])).resolves.toEqual([]);
+		expect(api.getTimelineRanged).toHaveBeenCalledTimes(1);
+	});
+
+		test('未知schemaをMarkdownへ変換せず、mediaのaltとflagを保持する', () => {
 		const unknown = normalizeConcrntMessage(original, record(original, 'https://unknown.example/schema', { body: 'html<script>' }, other));
 		expect(unknown.kind).toBe('unsupported');
 		expect(unknown.body).toBe('');

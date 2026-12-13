@@ -16530,7 +16530,7 @@ _hata:
       link: "コンカレントを連携する"
       linkLead: "Concrnt v2のアカウントでタイムラインや投稿を利用できます。"
       openSettings: "連携設定を開く"
-      refresh: "更新"
+      newPosts: "{n}件の新しい投稿があります"
       history: "送信履歴"
       post: "コンカレントに投稿"
       unavailable: "{unavailable}件の投稿を取得できませんでした。権限や通信状態をご確認ください。"

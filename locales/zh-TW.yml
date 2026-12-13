@@ -15831,7 +15831,7 @@ _hata:
       link: "聯動 Concrnt"
       linkLead: "可以使用 Concrnt v2 帳戶的時間軸和發文功能。"
       openSettings: "開啟聯動設定"
-      refresh: "重新整理"
+      newPosts: "有 {n} 則新貼文"
       history: "發送記錄"
       post: "發布到 Concrnt"
       unavailable: "有 {unavailable} 條貼文無法取得。請檢查權限和網路狀態。"

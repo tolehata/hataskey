@@ -5,22 +5,31 @@ import ConcrntTimeline from './ConcrntTimeline.vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 import { concrntPostedRevision } from '@/utility/concrnt/composer.js';
+import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey } from '@/utility/hataskey-timeline-new-notes.js';
 
 const calls = vi.hoisted(() => ({
 	initialize: vi.fn(), loadSelection: vi.fn(), saveSelection: vi.fn(), popup: vi.fn(), popupMenu: vi.fn(), confirm: vi.fn(), alert: vi.fn(), mediaLists: [] as unknown[][],
 	client: { getLists: vi.fn(), getTimeline: vi.fn(), getMessage: vi.fn(), addReaction: vi.fn(), removeReaction: vi.fn(), getReactionUsers: vi.fn() },
+	streams: [] as Array<{ options: Record<string, any>; setTimelines: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; resume: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
+}));
+vi.mock('@/utility/concrnt/realtime.js', () => ({
+	createConcrntTimelineStream: (options: Record<string, any>) => {
+		const stream = { options, setTimelines: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn() };
+		calls.streams.push(stream);
+		return stream;
+	},
 }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
 	return {
-		concrntState: reactive({ initialized: true, busy: false, currentOwner: 'local.example/owner-one', status: 'connected', connection: { ccid: 'con1example', ckid: 'cck1example', domain: 'social.example' }, settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, profiles: [], revision: 0, operations: [], read: [], error: null }),
+		concrntState: reactive({ initialized: true, busy: false, currentOwner: 'local.example/owner-one', status: 'connected', connection: { ccid: 'con1example', ckid: 'cck1example', domain: 'social.example' }, settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, profiles: [], revision: 0, operations: [], read: [], error: null, realtime: 'idle' }),
 		initializeConcrnt: calls.initialize,
 		runConcrntAction: (action: (client: typeof calls.client) => Promise<unknown>) => action(calls.client),
 		loadConcrntListSelection: calls.loadSelection, saveConcrntListSelection: calls.saveSelection,
 	};
 });
 vi.mock('@/os.js', () => ({ popup: calls.popup, popupMenu: calls.popupMenu, confirm: calls.confirm, alert: calls.alert, toast: vi.fn() }));
-vi.mock('@/preferences.js', () => ({ prefer: { s: { enableInfiniteScroll: false }, r: { 'simpleUi.deckMode': { value: false }, 'simpleUi.noteSpacing': { value: 'moderate' } } } }));
+vi.mock('@/preferences.js', () => ({ prefer: { s: { enableInfiniteScroll: false, newNoteReceivedNotificationBehavior: 'count' }, r: { 'simpleUi.deckMode': { value: false }, 'simpleUi.noteSpacing': { value: 'moderate' }, newNoteReceivedNotificationBehavior: { value: 'count' } } } }));
 vi.mock('@/components/MkMediaList.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({ props: ['mediaList'], setup: p => () => { calls.mediaLists.push(p.mediaList); return h('div', { 'data-media': p.mediaList.length }); } }) };
@@ -40,11 +49,14 @@ async function flush() {
 	for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
 }
 
-async function mountTimeline(initial: { active?: boolean } = {}) {
+async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}) {
 	const props = reactive({ active: true, embedded: true, hataskeyUi: true, ...initial });
+	// The shells scroll their content element; the timeline measures "at the top" against it.
 	const target = window.document.createElement('main');
+	target.style.overflowY = 'auto';
 	window.document.body.append(target);
 	const app = createApp({ render: () => h(ConcrntTimeline, props) });
+	setup(app);
 	app.directive('tooltip', {});
 	app.directive('appear', {});
 	app.component('MkTime', { render: () => h('time') });
@@ -56,6 +68,8 @@ async function mountTimeline(initial: { active?: boolean } = {}) {
 }
 
 beforeEach(() => {
+	calls.streams.length = 0;
+	Object.defineProperty(window.document, 'visibilityState', { configurable: true, get: () => 'visible' });
 	for (const call of [calls.initialize, calls.loadSelection, calls.saveSelection, calls.popup, calls.popupMenu, calls.confirm, calls.alert, ...Object.values(calls.client)]) call.mockReset();
 	mediaLists.length = 0;
 	calls.initialize.mockResolvedValue(undefined);
@@ -63,14 +77,22 @@ beforeEach(() => {
 	calls.saveSelection.mockResolvedValue(undefined);
 	calls.popup.mockReturnValue({ dispose: vi.fn() });
 	calls.client.getLists.mockResolvedValue([{ uri: 'list-main', name: 'いつものリスト', timelines: ['one'], pinned: true, excludeSelf: false, defaultPostHome: true, defaultPostTimelines: ['one'] }]);
-	calls.client.getTimeline.mockResolvedValue({ items: [message], next: null, unavailable: 0 });
+	calls.client.getTimeline.mockResolvedValue({ items: [message], next: null, unavailable: 0, timelines: ['tl-home', 'one'] });
 	calls.client.getMessage.mockResolvedValue({ ...message, reactions: [{ ...message.reactions[0], count: 3, ownAssociationUris: ['ccfs://mine'] }] });
 	calls.client.addReaction.mockResolvedValue({ status: 'complete' });
-	Object.assign(concrntState, { currentOwner: 'local.example/owner-one', status: 'connected', settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, revision: concrntState.revision + 1 });
+	Object.assign(concrntState, { realtime: 'idle', currentOwner: 'local.example/owner-one', status: 'connected', settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, revision: concrntState.revision + 1 });
 	mediaLists.length = 0;
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 });
-afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => {
+	cleanups.splice(0).forEach(cleanup => cleanup());
+	Reflect.deleteProperty(window.document, 'visibilityState');
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+
+const fresh = (id: string, extra: Partial<ConcrntMessage> = {}): ConcrntMessage => ({ ...message, uri: `cckv://con1author/concrnt.world/profiles/main/posts/${id}`, key: id, body: `新着 ${id}`, media: [], reactions: [], createdAt: '2026-10-21T00:00:00Z', ...extra });
+const bodies = (target: HTMLElement) => [...target.querySelectorAll('[data-concrnt-timeline-ui] > *')].map(note => note.textContent ?? '');
 
 describe('CTL timeline', () => {
 	test('an inactive retained timeline waits until activated before loading data', async () => {
@@ -163,5 +185,147 @@ describe('CTL timeline', () => {
 		concrntState.revision++;
 		await flush();
 		expect(target.textContent).not.toContain('テスト投稿');
+	});
+	test('there is no manual refresh button; pull-to-refresh stays exposed', async () => {
+		const { target } = await mountTimeline();
+		expect(target.querySelector('button[aria-label="更新"]')).toBeNull();
+		expect(target.querySelector('.ti-refresh')).toBeNull();
+	});
+});
+
+describe('CTL realtime', () => {
+	test('listens to the timelines the page was read from and inserts a new post while at the top', async () => {
+		const { target } = await mountTimeline();
+		expect(calls.streams).toHaveLength(1);
+		expect(calls.streams[0].options.timelines).toEqual(['tl-home', 'one']);
+		calls.client.getMessage.mockResolvedValueOnce(fresh('two'));
+		calls.streams[0].options.onNew([fresh('two').uri, message.uri]);
+		await flush();
+		// A post already shown is not fetched again.
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(1);
+		expect(calls.client.getMessage).toHaveBeenCalledWith(fresh('two').uri);
+		expect(bodies(target)[0]).toContain('新着 two');
+		expect(bodies(target)[1]).toContain('テスト投稿');
+		expect(target.textContent).not.toContain('件の新しい投稿');
+	});
+
+	test('while reading further down, new posts wait behind the banner with their count', async () => {
+		const { target } = await mountTimeline();
+		target.scrollTop = 600;
+		calls.client.getMessage.mockImplementation(async (uri: string) => fresh(uri.split('/').at(-1)!));
+		calls.streams[0].options.onNew([fresh('three').uri, fresh('two').uri]);
+		await flush();
+		expect(bodies(target)[0]).toContain('テスト投稿');
+		const banner = [...target.querySelectorAll('button')].find(button => button.textContent?.includes('2件の新しい投稿'));
+		expect(banner).toBeTruthy();
+		expect(banner!.querySelector('.ti-arrow-up')).not.toBeNull();
+		banner!.click();
+		await flush();
+		expect(bodies(target).slice(0, 3).map(text => text.match(/新着 \w+|テスト投稿/)?.[0])).toEqual(['新着 three', '新着 two', 'テスト投稿']);
+		expect(target.textContent).not.toContain('件の新しい投稿');
+	});
+
+	test('scrolling back to the top releases waiting posts', async () => {
+		const { target } = await mountTimeline();
+		target.scrollTop = 600;
+		calls.client.getMessage.mockResolvedValueOnce(fresh('two'));
+		calls.streams[0].options.onNew([fresh('two').uri]);
+		await flush();
+		expect(bodies(target)[0]).toContain('テスト投稿');
+		target.scrollTop = 0;
+		target.dispatchEvent(new Event('scroll'));
+		await flush();
+		expect(bodies(target)[0]).toContain('新着 two');
+	});
+
+	test('in the Hataskey UI the waiting posts use the navbar notice instead of an in-list banner', async () => {
+		const notices = createHataskeyTimelineNewNotes(() => 'main:ctl');
+		const { target } = await mountTimeline({ newNotesNavbarKey: 'main:ctl' }, app => app.provide(hataskeyTimelineNewNotesKey, notices));
+		target.scrollTop = 600;
+		calls.client.getMessage.mockResolvedValueOnce(fresh('two', { authorAvatarUrl: 'https://cdn.example/face.png' }));
+		calls.streams[0].options.onNew([fresh('two').uri]);
+		await flush();
+		expect(notices.notice.value).toMatchObject({ count: 1, icon: 'ti ti-arrow-up', avatars: [{ url: 'https://cdn.example/face.png' }] });
+		expect(notices.notice.value?.text).toContain('1件の新しい投稿');
+		expect(target.textContent).not.toContain('件の新しい投稿');
+		await notices.notice.value!.show();
+		await flush();
+		expect(bodies(target)[0]).toContain('新着 two');
+		expect(notices.notice.value).toBeNull();
+	});
+
+	test('a deleted post leaves the list and the waiting queue', async () => {
+		const { target } = await mountTimeline();
+		calls.streams[0].options.onDeleted(message.uri);
+		await flush();
+		expect(target.textContent).not.toContain('テスト投稿');
+	});
+
+	test('a reaction elsewhere swaps in the refreshed post under the same URI without reloading', async () => {
+		const { target } = await mountTimeline();
+		const before = calls.client.getTimeline.mock.calls.length;
+		calls.client.getMessage.mockResolvedValueOnce({ ...message, reactions: [{ ...message.reactions[0], count: 7 }] });
+		calls.streams[0].options.onUpdated(message.uri);
+		await flush();
+		expect(calls.client.getMessage).toHaveBeenCalledWith(message.uri);
+		expect(calls.client.getTimeline.mock.calls.length).toBe(before);
+		expect(target.querySelector('button[aria-pressed="false"]')?.textContent).toContain('7');
+		// Updates for posts not on screen are not fetched.
+		calls.streams[0].options.onUpdated('cckv://elsewhere');
+		await flush();
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(1);
+	});
+
+	test('the shared state mirrors the stream and goes idle while the CTL is not shown', async () => {
+		const { props } = await mountTimeline();
+		const stream = calls.streams[0];
+		stream.options.onState('reconnecting');
+		expect(concrntState.realtime).toBe('reconnecting');
+		props.active = false;
+		await flush();
+		expect(stream.pause).toHaveBeenCalled();
+		expect(concrntState.realtime).toBe('idle');
+		props.active = true;
+		await flush();
+		expect(stream.resume).toHaveBeenCalled();
+		stream.options.onState('live');
+		expect(concrntState.realtime).toBe('live');
+	});
+
+	test('a hidden browser tab pauses listening until it is visible again', async () => {
+		await mountTimeline();
+		const stream = calls.streams[0];
+		let state: DocumentVisibilityState = 'hidden';
+		Object.defineProperty(window.document, 'visibilityState', { configurable: true, get: () => state });
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		await flush();
+		expect(stream.pause).toHaveBeenCalledTimes(1);
+		state = 'visible';
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		await flush();
+		expect(stream.resume).toHaveBeenCalledTimes(1);
+	});
+
+	test('switching lists points the same stream at the new timelines, and unmounting disposes it', async () => {
+		const { props } = await mountTimeline();
+		calls.client.getTimeline.mockResolvedValueOnce({ items: [message], next: null, unavailable: 0, timelines: ['tl-other'] });
+		concrntPostedRevision.value++;
+		await flush();
+		expect(calls.streams).toHaveLength(1);
+		expect(calls.streams[0].setTimelines).toHaveBeenCalledWith(['tl-other']);
+		props.active = false;
+		cleanups.splice(0).forEach(cleanup => cleanup());
+		expect(calls.streams[0].dispose).toHaveBeenCalled();
+		expect(concrntState.realtime).toBe('idle');
+	});
+
+	test('changing account generation drops the stream', async () => {
+		await mountTimeline();
+		calls.client.getTimeline.mockImplementation(() => new Promise(() => {}));
+		concrntState.realtime = 'live';
+		concrntState.revision++;
+		await flush();
+		expect(calls.streams[0].dispose).toHaveBeenCalled();
+		expect(concrntState.realtime).toBe('idle');
 	});
 });

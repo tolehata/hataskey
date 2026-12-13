@@ -11,6 +11,7 @@ import type { Server } from '@concrnt/client';
 import type { ConcrntCredential } from './protocol.js';
 import type { ConcrntService } from './service.js';
 import type { ConcrntServerInfo } from './server-info.js';
+import type { ConcrntRealtimeState } from './realtime.js';
 import type { ConcrntNotification, ConcrntOperation, ConcrntProfile } from './types.js';
 import type { ConcrntSettings } from './storage.js';
 import { $i } from '@/i.js';
@@ -27,6 +28,8 @@ export const concrntState = reactive({
 	settings: defaultConcrntSettings(), profiles: [] as ConcrntProfile[], error: null as string | null,
 	notifications: [] as ConcrntNotification[], read: [] as string[],
 	operations: [] as ConcrntOperation[], revision: 0,
+	/** CTL の新着の受け方。CTL が出ていない間は idle。'reconnecting'・'polling' の間は 1 段目の CTL の印に点を出す。 */
+	realtime: 'idle' as 'idle' | ConcrntRealtimeState,
 });
 
 let credential: ConcrntCredential | null = null;
@@ -61,6 +64,7 @@ function invalidate(): number {
 	globalThis.clearTimeout(timer);
 	firstNotifications = true;
 	concrntState.notifications = [];
+	concrntState.realtime = 'idle';
 	concrntState.revision++;
 	return ++generation;
 }

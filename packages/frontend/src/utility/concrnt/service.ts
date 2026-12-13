@@ -199,6 +199,9 @@ function transient(error: unknown): boolean {
 	return typeof detail.status !== 'number' || detail.status === 429 || detail.status >= 500;
 }
 
+/** The realtime fallback reads the same head size as the first CTL page. */
+const RECENT_TIMELINE_LIMIT = 40;
+
 /** Reads only: one delayed retry for a transient failure. Writes are never retried here. */
 async function readWithRetry<T>(work: () => Promise<T>): Promise<T> {
 	try {
@@ -590,13 +593,23 @@ export class ConcrntService {
 		return message;
 	}
 
-	async getTimeline(profile: string, listUri?: string, cursor?: string): Promise<ConcrntPage<ConcrntMessage>> {
+	/** Newest post URIs of these timelines, newest first. Only the CTL realtime fallback uses it; nothing is resolved. */
+	async getRecentTimelineUris(timelines: string[]): Promise<string[]> {
+		this.check();
+		if (!timelines.length) return [];
+		const rows = await readWithRetry(() => this.api.getTimelineRanged(timelines, { limit: RECENT_TIMELINE_LIMIT }, this.domain));
+		this.check();
+		return [...new Set(rows.flatMap(row => row.href ? [row.href] : []))];
+	}
+
+	/** `timelines` is what was read, so the realtime stream listens to exactly the same set. */
+	async getTimeline(profile: string, listUri?: string, cursor?: string): Promise<ConcrntPage<ConcrntMessage> & { timelines: string[] }> {
 		this.check();
 		const lists = await this.getLists(profile);
 		const list = listUri ? lists.find(item => item.uri === listUri) : lists.find(item => item.pinned);
 		if (listUri && !list) throw new Error(serviceCopy.listNotFound);
 		const timelines = [...new Set([...(list?.excludeSelf ? [] : [concrntTimelineUri(this.ccid, profile, 'home')]), ...(list?.timelines ?? [])])];
-		if (!timelines.length) return { items: [], next: null, unavailable: 0 };
+		if (!timelines.length) return { items: [], next: null, unavailable: 0, timelines };
 		const before = cursor ? valueOf(JSON.parse(cursor)) : {};
 		const seen = new Set(stringsOf(before.seen));
 		const limit = Math.min(500, 40 + seen.size);
@@ -611,7 +624,7 @@ export class ConcrntService {
 		const oldest = rows.length ? Math.min(...rows.map(row => new Date(row.timestamp).getTime())) : NaN;
 		const boundary = rows.filter(row => new Date(row.timestamp).getTime() === oldest).flatMap(row => row.href ? [row.href] : []);
 		const previous = before.until === new Date(oldest || 0).toISOString() ? [...seen] : [];
-		return { items, unavailable, next: rows.length >= limit && Number.isFinite(oldest) ? JSON.stringify({ until: new Date(oldest).toISOString(), seen: [...new Set([...previous, ...boundary])] }) : null };
+		return { items, unavailable, timelines, next: rows.length >= limit && Number.isFinite(oldest) ? JSON.stringify({ until: new Date(oldest).toISOString(), seen: [...new Set([...previous, ...boundary])] }) : null };
 	}
 
 	async getNotifications(profile: string, cursor?: string): Promise<ConcrntPage<ConcrntNotification>> {

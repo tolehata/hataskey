@@ -342,7 +342,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 						</div>
 					</Transition>
-					<div v-if="concrntMounted" v-show="isConcrntTab" :class="$style.timelineContainer" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"><ConcrntTimeline ref="concrntTimeline" embedded hataskeyUi :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive"/></div>
+					<!-- 旗鯖fork: CTL の新着も、ほかの TL と同じナビバーの新着の帯に出す（newNotesNavbarKey） -->
+					<div v-if="concrntMounted" v-show="isConcrntTab" :class="$style.timelineContainer" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"><ConcrntTimeline ref="concrntTimeline" embedded hataskeyUi newNotesNavbarKey="main:ctl" :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive"/></div>
 				</div>
 				<!-- 旗鯖fork: デッキモード (デスクトップのみ)。背景にヘッダー画像のぼかしを敷く(無効化可) -->
 				<div v-if="deckActive" data-hata-collapse-items :class="$style.deckArea">

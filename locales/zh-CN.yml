@@ -15944,7 +15944,7 @@ _hata:
       link: "联动 Concrnt"
       linkLead: "可以使用 Concrnt v2 账户的时间线和发帖功能。"
       openSettings: "打开联动设置"
-      refresh: "刷新"
+      newPosts: "有 {n} 条新帖子"
       history: "发送记录"
       post: "发布到 Concrnt"
       unavailable: "有 {unavailable} 条帖子无法获取。请检查权限和网络状态。"

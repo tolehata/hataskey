@@ -7,10 +7,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 旗鯖fork: CTL（コンカレントのタイムライン）。外部TL(MkExternalTimeline)と同じ Hataskey UI のカード契約で並べる。
 投稿・返信・引用はポップアップの投稿フォーム、リアクションは絵文字ピッカーで行い、TLには直置きしない。
 通知は旗鯖の通知トーストと通知ページ（コンカレントのタブ）へ外部として流す。
+新着は socket で聞き（realtime.ts）、上にいるときは差し込み、読み進めている間は Hataskey の TL と同じ新着の帯に溜める。
 -->
 
 <template>
-<div :class="$style.root" :data-embedded="embedded">
+<div ref="rootEl" :class="$style.root" :data-embedded="embedded">
 	<MkLoading v-if="!state.initialized"/>
 	<div v-else-if="state.status !== 'connected'" :class="$style.empty">
 		<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
@@ -21,7 +22,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<template v-else>
 		<div :class="$style.toolbar">
 			<ConcrntListPicker :class="$style.listPicker" :modelValue="lists.uri" :lists="lists.items" :loading="lists.loading" :error="lists.error" :disabled="lists.pending || !active" @update:modelValue="selectList" @refresh="refreshConcrntLists"/>
-			<button v-tooltip="timelineCopy.refresh" class="_button" :class="$style.toolButton" :aria-label="timelineCopy.refresh" :disabled="loading || lists.pending" @click="load(false)"><i class="ti ti-refresh"></i></button>
 			<button v-tooltip="timelineCopy.history" class="_button" :class="$style.toolButton" :aria-label="timelineCopy.history" @click="openConcrntHistory()">
 				<i class="ti ti-history"></i><span v-if="pendingOperations" :class="$style.toolBadge">{{ pendingOperations }}</span>
 			</button>
@@ -29,6 +29,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 		<MkInfo v-if="error" :class="$style.info" warn role="alert">{{ error }}</MkInfo>
 		<MkInfo v-if="unavailable" :class="$style.info" role="status">{{ timelineCopyX.unavailable({ unavailable }) }}</MkInfo>
+		<div v-if="showsNewPosts && !newNotesInNavbar" :class="$style.newPosts">
+			<button class="_buttonPrimary" :class="$style.newPostsButton" @click="releaseQueue()"><i class="ti ti-arrow-up" aria-hidden="true"></i><span>{{ newPostsText }}</span></button>
+		</div>
 		<MkLoading v-if="loading && !messages.length"/>
 		<div v-else-if="!messages.length && !error" :class="$style.empty"><p :class="$style.emptyText">{{ timelineCopy.empty }}</p></div>
 		<div
@@ -47,9 +50,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 </template>
 
+<script lang="ts">
+import type { ConcrntRealtimeState as RealtimeState } from '@/utility/concrnt/realtime.js';
+
+/** 同時に出ている CTL（ナビバーの CTL とデッキの列など）ごとの受け方。concrntState.realtime はこれをまとめたもの。 */
+const realtimeStates = new Map<symbol, RealtimeState>();
+</script>
+
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { getScrollContainer, scrollToTop } from '@@/js/scroll.js';
+import { useDocumentVisibility } from '@@/js/use-document-visibility.js';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
+import type { ConcrntService } from '@/utility/concrnt/service.js';
+import type { ConcrntRealtimeState, ConcrntTimelineStream } from '@/utility/concrnt/realtime.js';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import ConcrntNote from '@/components/concrnt/ConcrntNote.vue';
@@ -58,6 +72,9 @@ import { prefer } from '@/preferences.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntListState as lists, concrntPostedRevision, concrntSelectedList, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
+import { createConcrntTimelineStream } from '@/utility/concrnt/realtime.js';
+import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
+import { versatileLang } from '@/utility/intl-const.js';
 import { i18n } from '@/i18n.js';
 const timelineCopy = i18n.ts._hata._concrnt._timeline;
 const timelineCopyX = i18n.tsx._hata._concrnt._timeline;
@@ -68,6 +85,8 @@ const props = withDefaults(defineProps<{
 	/** Use the Hataskey UI card contract shared with the external timeline. */
 	hataskeyUi?: boolean;
 	glassBg?: boolean;
+	/** The Hataskey UI shows waiting posts in its navbar when this matches the shown tab (see hataskey-timeline-new-notes). */
+	newNotesNavbarKey?: string;
 }>(), { active: true, embedded: false, hataskeyUi: false, glassBg: false });
 
 const visualMode = computed(() => !props.hataskeyUi ? 'legacy' as const : (prefer.r['simpleUi.deckMode']?.value ?? false) ? 'hataskey-deck' as const : 'hataskey-normal' as const);
@@ -98,12 +117,18 @@ async function load(more: boolean): Promise<void> {
 		}
 		if (!alive || request !== id) return;
 		if (lists.uri && !concrntSelectedList.value) { error.value = timelineCopy.listNotFound; return; }
-		const page = await runConcrntAction(client => client.getTimeline(state.settings.profile, lists.uri || undefined, more ? next.value ?? undefined : undefined));
+		let client: ConcrntService | undefined;
+		const page = await runConcrntAction(current => { client = current; return current.getTimeline(state.settings.profile, lists.uri || undefined, more ? next.value ?? undefined : undefined); });
 		if (!alive || request !== id) return;
 		for (const item of page.items) storeConcrntMessage(item);
 		messages.value = more ? [...new Map([...messages.value, ...page.items].map(message => [message.uri, message])).values()] : page.items;
 		next.value = page.next;
 		unavailable.value = page.unavailable;
+		if (!more && client) {
+			// 読み直した先頭に、溜めていた新着も入っている。
+			queued.value = [];
+			listen(client, page.timelines);
+		}
 	} catch (failure) {
 		if (alive && request === id) report(failure);
 	} finally {
@@ -116,7 +141,9 @@ function loadMore(): void {
 }
 
 function replace(message: ConcrntMessage): void {
+	// 同じ URI の新しい中身に差し替える（外して入れ直すと、開いた CW や取った AP の本文が閉じる）。
 	messages.value = messages.value.map(item => item.uri === message.uri ? message : item);
+	if (queued.value.some(item => item.uri === message.uri)) queued.value = queued.value.map(item => item.uri === message.uri ? message : item);
 }
 
 async function selectList(uri: string): Promise<void> {
@@ -131,8 +158,161 @@ async function selectList(uri: string): Promise<void> {
 function clear(): void {
 	request++;
 	loading.value = false;
-	messages.value = []; next.value = null; unavailable.value = 0; error.value = '';
+	stopListening();
+	messages.value = []; queued.value = []; next.value = null; unavailable.value = 0; error.value = '';
 }
+
+// ===== リアルタイムの新着 =====
+const rootEl = ref<HTMLElement | null>(null);
+const queued = ref<ConcrntMessage[]>([]);
+const visibility = useDocumentVisibility();
+/** タブが隠れている間・CTL を出していない間は聞かない。 */
+const listening = computed(() => props.active && visibility.value !== 'hidden');
+const numberFormatter = new Intl.NumberFormat(versatileLang);
+const newPostsBehavior = computed(() => prefer.r.newNoteReceivedNotificationBehavior.value);
+const showsNewPosts = computed(() => props.active && queued.value.length > 0 && ['default', 'count'].includes(newPostsBehavior.value));
+const newPostsText = computed(() => timelineCopyX.newPosts({ n: numberFormatter.format(queued.value.length) }));
+const newNotesInNavbar = useHataskeyTimelineNewNotes(() => props.newNotesNavbarKey, () => !showsNewPosts.value ? null : {
+	text: newPostsText.value,
+	icon: 'ti ti-arrow-up',
+	count: queued.value.length,
+	avatars: queued.value.slice(0, 3).flatMap(message => message.authorAvatarUrl ? [{ id: message.uri, url: message.authorAvatarUrl }] : []),
+	show: releaseQueue,
+});
+const RESOLVE_CONCURRENCY = 4;
+let stream: ConcrntTimelineStream | null = null;
+let streamSource: { client: ConcrntService; timelines: string[] } | null = null;
+/** stopListening のたびに進め、遅れて届いた新着・差し替えを捨てる。 */
+let realtimeGeneration = 0;
+const resolving = new Set<string>();
+const deletedWhileResolving = new Set<string>();
+const refreshing = new Map<string, boolean>();
+const realtimeOwner = Symbol('ctl');
+
+/** Hataskey の TL（MkStreamingNotesTimeline の isTop）と同じ「上にいる」の決まり。 */
+function atTop(): boolean {
+	if (!listening.value) return false;
+	const el = rootEl.value;
+	const container = el ? getScrollContainer(el) : null;
+	if (!el || !container) return true;
+	return container.scrollTop <= el.offsetTop - container.offsetTop;
+}
+
+function listen(client: ConcrntService, timelines: string[]): void {
+	if (streamSource && streamSource.client !== client) stopListening();
+	streamSource = { client, timelines };
+	stream?.setTimelines(timelines);
+	syncStream();
+}
+
+function syncStream(): void {
+	if (!streamSource) return;
+	if (!listening.value) {
+		stream?.pause();
+		publishRealtime(null);
+		return;
+	}
+	if (stream) { stream.resume(); return; }
+	const created = createConcrntTimelineStream({
+		service: streamSource.client,
+		timelines: streamSource.timelines,
+		onNew: uris => { void receive(uris); },
+		onDeleted: remove,
+		onUpdated: uri => { void refresh(uri); },
+		onState: value => { if (stream === created && listening.value) publishRealtime(value); },
+	});
+	stream = created;
+}
+
+function stopListening(): void {
+	realtimeGeneration++;
+	stream?.dispose();
+	stream = null;
+	streamSource = null;
+	resolving.clear();
+	deletedWhileResolving.clear();
+	refreshing.clear();
+	publishRealtime(null);
+}
+
+function publishRealtime(value: ConcrntRealtimeState | null): void {
+	if (value) realtimeStates.set(realtimeOwner, value); else realtimeStates.delete(realtimeOwner);
+	const states = [...realtimeStates.values()];
+	// 1 段目の CTL の印に出す点は、どれか 1 つでもつなぎ直している・取りに行っているなら出す。
+	state.realtime = states.includes('reconnecting') ? 'reconnecting' : states.includes('polling') ? 'polling' : states.includes('live') ? 'live' : 'idle';
+}
+
+async function receive(uris: string[]): Promise<void> {
+	const generation = realtimeGeneration;
+	const known = new Set([...messages.value, ...queued.value].map(message => message.uri));
+	const wanted = [...new Set(uris)].filter(uri => !known.has(uri) && !resolving.has(uri));
+	if (!wanted.length) return;
+	for (const uri of wanted) resolving.add(uri);
+	const results: PromiseSettledResult<ConcrntMessage>[] = [];
+	for (let index = 0; index < wanted.length; index += RESOLVE_CONCURRENCY) {
+		results.push(...await Promise.allSettled(wanted.slice(index, index + RESOLVE_CONCURRENCY).map(uri => runConcrntAction(client => client.getMessage(uri)))));
+		if (!alive || generation !== realtimeGeneration) return;
+	}
+	for (const uri of wanted) resolving.delete(uri);
+	const shown = new Set([...messages.value, ...queued.value].map(message => message.uri));
+	const fresh = results
+		.flatMap(result => result.status === 'fulfilled' ? [result.value] : [])
+		.filter(message => !shown.has(message.uri) && !deletedWhileResolving.has(message.uri))
+		.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+	for (const uri of wanted) deletedWhileResolving.delete(uri);
+	if (!fresh.length) return;
+	for (const message of fresh) storeConcrntMessage(message);
+	if (atTop()) messages.value = [...fresh, ...messages.value];
+	else queued.value = [...fresh, ...queued.value];
+}
+
+function remove(uri: string): void {
+	if (resolving.has(uri)) deletedWhileResolving.add(uri);
+	messages.value = messages.value.filter(message => message.uri !== uri);
+	queued.value = queued.value.filter(message => message.uri !== uri);
+}
+
+/** 付いた・外れたリアクションなどを、出している投稿にだけ読み直して映す。読む間に重なった知らせは 1 回にまとめる。 */
+async function refresh(uri: string): Promise<void> {
+	if (![...messages.value, ...queued.value].some(message => message.uri === uri)) return;
+	if (refreshing.has(uri)) { refreshing.set(uri, true); return; }
+	const generation = realtimeGeneration;
+	try {
+		do {
+			refreshing.set(uri, false);
+			const message = await runConcrntAction(client => client.getMessage(uri));
+			if (!alive || generation !== realtimeGeneration) return;
+			storeConcrntMessage(message);
+			replace(message);
+		} while (refreshing.get(uri));
+	} catch {
+		// 次の知らせでまた読み直す。
+	} finally {
+		if (generation === realtimeGeneration) refreshing.delete(uri);
+	}
+}
+
+function releaseQueue(scroll = true): void {
+	if (!queued.value.length) return;
+	const released = queued.value;
+	const known = new Set(released.map(message => message.uri));
+	messages.value = [...released, ...messages.value.filter(message => !known.has(message.uri))];
+	queued.value = [];
+	if (scroll && rootEl.value) scrollToTop(rootEl.value);
+}
+
+let scrollContainer: HTMLElement | null = null;
+
+function onScrollContainerScroll(): void {
+	if (queued.value.length && atTop()) releaseQueue(false);
+}
+
+watch(rootEl, el => {
+	if (!el || scrollContainer) return;
+	scrollContainer = getScrollContainer(el);
+	scrollContainer?.addEventListener('scroll', onScrollContainerScroll, { passive: true });
+}, { immediate: true });
+watch(listening, syncStream);
 
 watch(() => state.revision, clear);
 watch(() => [state.status, state.busy] as const, ([status, connecting]) => { if (status === 'connected' && !connecting) void load(false); });
@@ -144,7 +324,12 @@ onMounted(async () => {
 	await initializeConcrnt();
 	if (alive && state.status === 'connected' && !loading.value) await load(false);
 });
-onBeforeUnmount(() => { alive = false; request++; });
+onBeforeUnmount(() => {
+	alive = false;
+	request++;
+	stopListening();
+	scrollContainer?.removeEventListener('scroll', onScrollContainerScroll);
+});
 
 /** Shells call this from their compose button while CTL is shown. */
 async function focusComposer(): Promise<void> { await openConcrntPostForm(); }
@@ -220,6 +405,27 @@ defineExpose({ reloadTimeline: () => load(false), refreshFromPull: () => load(fa
 
 .info {
 	margin: 0 10px 10px;
+}
+
+/* MkExternalTimeline の新着の帯と同じ形。ツールバーの下に重ね、並びは押し下げない。 */
+.newPosts {
+	position: sticky;
+	top: calc(var(--MI-stickyTop, 0px) + 56px);
+	z-index: 11;
+	display: flex;
+	justify-content: center;
+	height: 0;
+	overflow: visible;
+}
+
+.newPostsButton {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: fit-content;
+	margin-top: 8px;
+	padding: 8px 16px;
+	border-radius: 32px;
 }
 
 .empty {
