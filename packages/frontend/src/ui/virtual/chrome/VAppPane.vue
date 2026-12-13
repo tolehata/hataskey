@@ -62,7 +62,7 @@ HatagoesPane に渡す値と知らせの受け方は、本物の HataGoes の外
 </template>
 
 <script lang="ts" setup>
-import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { V_ACTIONS } from '../inject.js';
 import { escStack } from '../esc.js';
 import VBoardCreate from './VBoardCreate.vue';
@@ -81,6 +81,7 @@ import { hatagoesScreenPath } from '@/utility/hatagoes-navigation.js';
 import { hatagoesUsageScreensForViewer, rankHatagoesLauncherScreens, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
 import { hataskHomeDarkSync } from '@/utility/hatask-home-layout.js';
 import { readAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
+import { loadHataskRecapStatus } from '@/utility/hatask-recap-status.js';
 
 /** 外枠の置き場（Hatady・HataFeed の板の帯。VAppBand の hosts と同じ名前） */
 export type VAppPaneHosts = {
@@ -144,9 +145,12 @@ const appearance = shallowRef<HataGoesAppearance | undefined>(undefined);
 const darkSync = computed(() => (props.homeLayout ? hataskHomeDarkSync(props.homeLayout, NIGHT) : true));
 
 // よく使う画面（外枠の launcherApps と同じ並べ方）
-const screens: readonly HatagoesCatalogEntry[] = $i ? hatagoesUsageScreensForViewer({ isAdmin: $i.isAdmin, isModerator: $i.isModerator, policies: $i.policies as Record<string, unknown> }) : [];
+// computed の中で読むので、Recap の状態が読めたり変わったりすればタイルも変わる
+const screens = computed<readonly HatagoesCatalogEntry[]>(() => $i ? hatagoesUsageScreensForViewer({ isAdmin: $i.isAdmin, isModerator: $i.isModerator, policies: $i.policies as Record<string, unknown> }) : []);
 const launcherUsage = ref(readAkatsukiUsage($i?.id));
-const launcherApps = computed(() => rankHatagoesLauncherScreens(screens, launcherUsage.value));
+const launcherApps = computed(() => rankHatagoesLauncherScreens(screens.value, launcherUsage.value));
+// Recap のタイルを出すか決める状態。板を開いたときに読む（読めたことがあれば API は呼ばない）
+onMounted(() => { void loadHataskRecapStatus(); });
 
 function onNavigate(path: string, replace = false) {
 	const out = leaveAddress(path, props.target);
@@ -312,9 +316,9 @@ defineExpose({
 
 /** よく使う画面を開く（外枠の openScreen と同じ分け方。画面へ移るのは板の外へ） */
 async function openLauncherScreen(id: string) {
-	const screen = screens.find(candidate => candidate.id === id);
+	const screen = screens.value.find(candidate => candidate.id === id);
 	if (!screen) return;
-	const record = () => { launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens); };
+	const record = () => { launcherUsage.value = recordHatagoesScreenUsage($i?.id, screen.id, screens.value); };
 	if (screen.action === 'settings') {
 		if (await openAppSettings(screen.app)) record();
 		return;

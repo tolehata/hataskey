@@ -29,6 +29,12 @@ describe('hata-shell', () => {
 		expect([...ids].sort((left, right) => hataShellAppsRank(left) - hataShellAppsRank(right))).toEqual(['hatask.todo', 'hatask.cal', 'hatask.appearance', 'hatask.support']);
 	});
 
+	test('Recap leads the Hatask App tiles', () => {
+		expect(hataShellAppsRank('hatask.recap')).toBe(0);
+		const ids = ['hatask.todo', 'hatask.recap', 'hatask.cal'];
+		expect([...ids].sort((left, right) => hataShellAppsRank(left) - hataShellAppsRank(right))[0]).toBe('hatask.recap');
+	});
+
 	test('Welcome uses the name, or stands alone without one', () => {
 		expect(hataShellWelcome('はたちゃ')).toBe('Welcome, はたちゃ');
 		expect(hataShellWelcome('  ')).toBe('Welcome');

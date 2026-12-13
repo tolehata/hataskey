@@ -184,6 +184,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
+				<!-- 旗鯖fork: Hatask Recap の使える期間とふり返る年 -->
+				<SearchMarker v-slot="slotProps" :keywords="['Hatask', 'Recap']">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #icon><SearchIcon><i class="ti ti-calendar-stats"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ i18n.ts._hata._admin._hataskRecap.title }}</SearchLabel></template>
+						<HataskRecapSettings/>
+					</MkFolder>
+				</SearchMarker>
+
 				<SearchMarker v-slot="slotProps" :keywords="['ads']">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
 						<template #icon><SearchIcon><i class="ti ti-ad"></i></SearchIcon></template>
@@ -460,6 +469,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref } from 'vue';
 import FestivalBoostSettings from './settings.festival-boost.vue';
 import FestivalScheduleSettings from './settings.festival-schedule.vue';
+import HataskRecapSettings from './settings.hatask-recap.vue'; // 旗鯖fork: Hatask Recap
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkTextarea from '@/components/MkTextarea.vue';

@@ -323,6 +323,7 @@ import type { HataGoesAppearance, HataGoesBridge } from '@/utility/hatagoes-cont
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 import { readAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
 import { rankHatagoesLauncherScreens, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
+import { hataskRecapScreenVisible, loadHataskRecapStatus } from '@/utility/hatask-recap-status.js';
 import { recordHatagoesHomeUsage } from '@/utility/hatagoes-home-usage.js';
 import type { HatagoesRitual } from '@/utility/hatagoes-home-v3.js';
 import { $i } from '@/i.js';
@@ -622,6 +623,7 @@ const screens = computed<readonly HatagoesCatalogEntry[]>(() => HATAGOES_CATALOG
 	if (screen.access === 'admin') return !!$i?.isAdmin;
 	if (screen.access === 'moderator' || screen.access === 'hatafeedStaff') return !!($i?.isAdmin || $i?.isModerator);
 	if (screen.access === 'canUseMascot') return ($i?.policies as Record<string, unknown>)?.canUseMascot !== false;
+	if (screen.access === 'hataskRecap') return hataskRecapScreenVisible(); // Recap のタイルは状態（期間中か）で出し入れする。computed の中で読むので、状態が変わればタイルも変わる
 	return true;
 }));
 const launcherUsage = ref(readAkatsukiUsage($i?.id));
@@ -1636,6 +1638,7 @@ function deactivateShell() {
 let shellSizeObserver: ResizeObserver | undefined;
 onMounted(() => {
 	resetHomeScrollOnEntry();
+	void loadHataskRecapStatus(); // Recap のタイルを出すか決める状態。読めたことがあれば API は呼ばない
 	void prefs.load(); window.addEventListener('focus', onFocus);
 	void look.load();
 	reducedMedia = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : undefined;

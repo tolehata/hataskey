@@ -1177,6 +1177,9 @@ function saveDraft() {
 }
 
 function deleteDraft() {
+	// 旗鯖fork(2026-12-13 Recap): instant の投稿欄は下書きを戻しも書きもしないので、消すものも無い（印の無い前からの下書きを消さない）
+	if (props.instant) return;
+
 	const draftData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}');
 
 	// 旗鯖fork(2026-12-07 UI V): ほかの投稿欄があとから書いた下書きは消さない（印のない前からの下書きと、自分が書いた・戻した下書きは今までどおり消す）

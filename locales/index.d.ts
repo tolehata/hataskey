@@ -16258,6 +16258,18 @@ export interface Locale extends ILocale {
         };
         "_adminRoles": {
             /**
+             * Recap を作れる回数
+             */
+            "hataRecapLimitName": string;
+            /**
+             * 期間中に Recap を作れる（作り直せる）回数です。0 にすると作れません。
+             */
+            "hataRecapLimitCaption": string;
+            /**
+             * 基本のロールで、期間中に Recap を作れる回数です。0 にすると作れません。
+             */
+            "hataRecapLimitBaseCaption": string;
+            /**
              * ノートチャームを利用できる
              */
             "noteCharmAccessName": string;
@@ -29489,6 +29501,946 @@ export interface Locale extends ILocale {
             };
         };
         "_hatask": {
+            "_recap": {
+                /**
+                 * Recap
+                 */
+                "appName": string;
+                /**
+                 * NEW
+                 */
+                "tileNew": string;
+                /**
+                 * Recap {year}
+                 */
+                "reelLabel": ParameterizedString<"year">;
+                /**
+                 * ・
+                 */
+                "namesSeparator": string;
+                /**
+                 * 閉じる
+                 */
+                "close": string;
+                /**
+                 * 止めています
+                 */
+                "paused": string;
+                /**
+                 * {server}の 1 年
+                 */
+                "serverYear": ParameterizedString<"server">;
+                /**
+                 * {name}さんの 1 年
+                 */
+                "userYear": ParameterizedString<"name">;
+                /**
+                 * {month}{day}日
+                 */
+                "monthDay": ParameterizedString<"month" | "day">;
+                "_monthNames": {
+                    /**
+                     * 1月
+                     */
+                    "m1": string;
+                    /**
+                     * 2月
+                     */
+                    "m2": string;
+                    /**
+                     * 3月
+                     */
+                    "m3": string;
+                    /**
+                     * 4月
+                     */
+                    "m4": string;
+                    /**
+                     * 5月
+                     */
+                    "m5": string;
+                    /**
+                     * 6月
+                     */
+                    "m6": string;
+                    /**
+                     * 7月
+                     */
+                    "m7": string;
+                    /**
+                     * 8月
+                     */
+                    "m8": string;
+                    /**
+                     * 9月
+                     */
+                    "m9": string;
+                    /**
+                     * 10月
+                     */
+                    "m10": string;
+                    /**
+                     * 11月
+                     */
+                    "m11": string;
+                    /**
+                     * 12月
+                     */
+                    "m12": string;
+                };
+                /**
+                 * {hour} 時台
+                 */
+                "hourLabel": ParameterizedString<"hour">;
+                "_units": {
+                    /**
+                     * 件
+                     */
+                    "notes": string;
+                    /**
+                     * 時台
+                     */
+                    "hours": string;
+                    /**
+                     * 人
+                     */
+                    "people": string;
+                    /**
+                     * 回
+                     */
+                    "times": string;
+                    /**
+                     * 輪
+                     */
+                    "flowers": string;
+                    /**
+                     * しずく
+                     */
+                    "drops": string;
+                    /**
+                     * つ
+                     */
+                    "features": string;
+                    /**
+                     * 日
+                     */
+                    "days": string;
+                    /**
+                     * 個
+                     */
+                    "todos": string;
+                    /**
+                     * 時間
+                     */
+                    "studyHours": string;
+                    /**
+                     * 冊
+                     */
+                    "books": string;
+                    /**
+                     * 件
+                     */
+                    "issues": string;
+                    /**
+                     * 個
+                     */
+                    "emoji": string;
+                };
+                "_start": {
+                    /**
+                     * {year} 年の Recap をつくる
+                     */
+                    "title": ParameterizedString<"year">;
+                    /**
+                     * {server}の/みんなの 1 年と、/あなたの 1 年を、/2 分ほどで/ふり返ります。/作った Recap は、/何度でも/見返せます。
+                     */
+                    "lead": ParameterizedString<"server">;
+                    /**
+                     * つくれる回数
+                     */
+                    "canMake": string;
+                    /**
+                     * 使える期間
+                     */
+                    "period": string;
+                    /**
+                     * {start}〜{end}
+                     */
+                    "periodValue": ParameterizedString<"start" | "end">;
+                    /**
+                     * あと {n} 回
+                     */
+                    "timesLeft": ParameterizedString<"n">;
+                    /**
+                     * あとで
+                     */
+                    "later": string;
+                    /**
+                     * つくる
+                     */
+                    "make": string;
+                    /**
+                     * {year} 年の Recap
+                     */
+                    "madeTitle": ParameterizedString<"year">;
+                    /**
+                     * 前に作った/Recap を、/もう一度/見られます。/いまの数字に/したいときは、/作り直して/ください。
+                     */
+                    "madeLead": string;
+                    /**
+                     * 作った日
+                     */
+                    "madeAt": string;
+                    /**
+                     * {date} {time}
+                     */
+                    "madeAtValue": ParameterizedString<"date" | "time">;
+                    /**
+                     * 作り直せる回数
+                     */
+                    "canRemake": string;
+                    /**
+                     * 作り直す
+                     */
+                    "remake": string;
+                    /**
+                     * 見る
+                     */
+                    "view": string;
+                    /**
+                     * 数えています…
+                     */
+                    "makingTitle": string;
+                    /**
+                     * 少しだけ/待ってください。/閉じても、/できあがったら/Apps から/見られます。
+                     */
+                    "makingLead": string;
+                    /**
+                     * {server}のノートと絵文字
+                     */
+                    "step1": ParameterizedString<"server">;
+                    /**
+                     * みんなの宴と花と、新しい仲間
+                     */
+                    "step2": string;
+                    /**
+                     * あなたの記録
+                     */
+                    "step3": string;
+                    /**
+                     * あなたの称号
+                     */
+                    "step4": string;
+                    /**
+                     * Recap を作れませんでした。時間をおいて、もう一度試してください。
+                     */
+                    "failed": string;
+                    /**
+                     * 今年の Recap は、もう作り直せません。
+                     */
+                    "limitReached": string;
+                    /**
+                     * いまは Recap を作れる期間ではありません。
+                     */
+                    "notActive": string;
+                };
+                "_scenes": {
+                    /**
+                     * {server}の /1 年と、
+                     */
+                    "coverLead1": ParameterizedString<"server">;
+                    /**
+                     * {name}さんの /1 年
+                     */
+                    "coverLead2": ParameterizedString<"name">;
+                    /**
+                     * みんなで書いたノート
+                     */
+                    "serverNotes": string;
+                    /**
+                     * いちばん書かれた月
+                     */
+                    "serverNotesPeak": string;
+                    /**
+                     * いちばん
+                     * にぎやかだった時間
+                     */
+                    "serverHours": string;
+                    /**
+                     * {name}さんは
+                     */
+                    "yourHour": ParameterizedString<"name">;
+                    /**
+                     * いちばん人が多かった
+                     * 1 時間
+                     */
+                    "serverOnline": string;
+                    /**
+                     * {date} /{hour} 時台に/開いた人の数
+                     */
+                    "serverOnlineWhen": ParameterizedString<"date" | "hour">;
+                    /**
+                     * まだ/数えられる記録が/ありません
+                     */
+                    "serverOnlineEmpty": string;
+                    /**
+                     * みんながいちばん使った
+                     * リアクション
+                     */
+                    "serverEmoji": string;
+                    /**
+                     * まだ/リアクションが/ありません
+                     */
+                    "serverEmojiEmpty": string;
+                    /**
+                     * みんなの宴
+                     */
+                    "serverUtage": string;
+                    /**
+                     * {date}から/数えています
+                     */
+                    "utageSince": ParameterizedString<"date">;
+                    /**
+                     * 成功
+                     */
+                    "succeeded": string;
+                    /**
+                     * 失敗
+                     */
+                    "failed": string;
+                    /**
+                     * 阻止
+                     */
+                    "blocked": string;
+                    /**
+                     * 成功 {n}%
+                     */
+                    "succeededRatio": ParameterizedString<"n">;
+                    /**
+                     * 失敗 {n}%
+                     */
+                    "failedRatio": ParameterizedString<"n">;
+                    /**
+                     * {name}さんは
+                     */
+                    "yourUtage": ParameterizedString<"name">;
+                    /**
+                     * みんなで咲かせた花
+                     */
+                    "serverFlowers": string;
+                    /**
+                     * 注いだしずく
+                     */
+                    "serverDrops": string;
+                    /**
+                     * 花まつりの満開
+                     */
+                    "festivals": string;
+                    /**
+                     * 今年、/{server}に
+                     * 来てくれた人
+                     */
+                    "newcomers": ParameterizedString<"server">;
+                    /**
+                     * ようこそ、/{server}へ
+                     */
+                    "welcome": ParameterizedString<"server">;
+                    /**
+                     * ここからは、
+                     * {name}さんの /1 年
+                     */
+                    "me": ParameterizedString<"name">;
+                    /**
+                     * あなたが書いたノート
+                     */
+                    "myNotes": string;
+                    /**
+                     * いちばん書いた月
+                     */
+                    "myNotesPeak": string;
+                    /**
+                     * いちばん使った
+                     * リアクション
+                     */
+                    "myEmoji": string;
+                    /**
+                     * もらったリアクション
+                     */
+                    "received": string;
+                    /**
+                     * 使った Hataskey の機能
+                     */
+                    "features": string;
+                    /**
+                     * 使った日を、/記録が残っている分から/数えました
+                     */
+                    "featuresNote": string;
+                    /**
+                     * ほかに、/{names}
+                     */
+                    "featuresMore": ParameterizedString<"names">;
+                    /**
+                     * お気に入りの機能は…
+                     */
+                    "favorite": string;
+                    /**
+                     * {n}日 使いました
+                     */
+                    "favoriteDays": ParameterizedString<"n">;
+                    /**
+                     * 片付けた ToDo
+                     */
+                    "todo": string;
+                    /**
+                     * 記録が/残っている分を/数えました
+                     */
+                    "todoNote": string;
+                    /**
+                     * あなたが咲かせた花
+                     */
+                    "myFlowers": string;
+                    /**
+                     * 図鑑 {n} 種
+                     */
+                    "zukan": ParameterizedString<"n">;
+                    /**
+                     * 注いだしずく
+                     */
+                    "myDrops": string;
+                    /**
+                     * （みんなの花壇へ /{n}）
+                     */
+                    "myDropsFestival": ParameterizedString<"n">;
+                    /**
+                     * ログインした日
+                     */
+                    "login": string;
+                    /**
+                     * 最長 {n} 日 連続
+                     */
+                    "streak": ParameterizedString<"n">;
+                    /**
+                     * Hatady で記録した時間
+                     */
+                    "hatady": string;
+                    /**
+                     * 読み終えた本は {n} 冊
+                     */
+                    "books": ParameterizedString<"n">;
+                    /**
+                     * {server}を
+                     * いっしょに育てました
+                     */
+                    "together": ParameterizedString<"server">;
+                    /**
+                     * 送ったイシュー
+                     */
+                    "issues": string;
+                    /**
+                     * うち /{n} 件が/解決しました
+                     */
+                    "issuesSolved": ParameterizedString<"n">;
+                    /**
+                     * 絵文字の申請
+                     */
+                    "emojiRequests": string;
+                    /**
+                     * うち /{n} 個が/仲間入りしました
+                     */
+                    "emojiApproved": ParameterizedString<"n">;
+                    /**
+                     * {name}さんの/称号は…
+                     */
+                    "title": ParameterizedString<"name">;
+                    /**
+                     * {year} 年、
+                     * おつかれさまでした
+                     */
+                    "summary": ParameterizedString<"year">;
+                    /**
+                     * {name}さんの/称号
+                     */
+                    "summaryTitle": ParameterizedString<"name">;
+                };
+                "_summary": {
+                    /**
+                     * 画像にして投稿
+                     */
+                    "post": string;
+                    /**
+                     * 画像を作っています…
+                     */
+                    "making": string;
+                    /**
+                     * 画像を保存
+                     */
+                    "save": string;
+                    /**
+                     * 最初から見る
+                     */
+                    "replay": string;
+                    /**
+                     * 作り直す
+                     */
+                    "remake": string;
+                    /**
+                     * Recapを行いました！ {tag}
+                     */
+                    "postText": ParameterizedString<"tag">;
+                    /**
+                     * 画像を保存しました
+                     */
+                    "saved": string;
+                    /**
+                     * 画像を作れませんでした
+                     */
+                    "failed": string;
+                    /**
+                     * ノート
+                     */
+                    "notes": string;
+                    /**
+                     * ログイン
+                     */
+                    "login": string;
+                    /**
+                     * 称号
+                     */
+                    "title": string;
+                };
+                "_features": {
+                    /**
+                     * ToDo
+                     */
+                    "todo": string;
+                    /**
+                     * カレンダー
+                     */
+                    "cal": string;
+                    /**
+                     * きもち
+                     */
+                    "mood": string;
+                    /**
+                     * ごはん
+                     */
+                    "meal": string;
+                    /**
+                     * Hatady
+                     */
+                    "hatady": string;
+                    /**
+                     * おはな
+                     */
+                    "garden": string;
+                    /**
+                     * レシピ
+                     */
+                    "recipe": string;
+                    /**
+                     * HataFeed
+                     */
+                    "hatafeed": string;
+                };
+                "_titles": {
+                    "utage": {
+                        /**
+                         * 宴の盛り上げ役
+                         */
+                        "name": string;
+                        /**
+                         * 宴を /{n} 回/成功させました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "flower": {
+                        /**
+                         * 花の名人
+                         */
+                        "name": string;
+                        /**
+                         * 花を /{n} 輪/咲かせました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "bookworm": {
+                        /**
+                         * 本の虫
+                         */
+                        "name": string;
+                        /**
+                         * 本を /{n} 冊/読み終えました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "study": {
+                        /**
+                         * こつこつ勉強家
+                         */
+                        "name": string;
+                        /**
+                         * Hatady に /{n} 時間/記録しました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "todo": {
+                        /**
+                         * 段取り名人
+                         */
+                        "name": string;
+                        /**
+                         * ToDo を /{n} 個/片付けました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "emoji": {
+                        /**
+                         * 絵文字職人
+                         */
+                        "name": string;
+                        /**
+                         * {n} 個の絵文字が/仲間入りしました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "issue": {
+                        /**
+                         * 改善の立役者
+                         */
+                        "name": string;
+                        /**
+                         * イシューを /{n} 件/送りました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "explorer": {
+                        /**
+                         * Hataskey 探検家
+                         */
+                        "name": string;
+                        /**
+                         * {n} 個の機能を/使いました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "attendance": {
+                        /**
+                         * ほぼ皆勤賞
+                         */
+                        "name": string;
+                        /**
+                         * 1 年のうち/{n} 日、/顔を出しました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "reactor": {
+                        /**
+                         * リアクション職人
+                         */
+                        "name": string;
+                        /**
+                         * リアクションを /{n} 回/付けました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "popular": {
+                        /**
+                         * にぎわいの中心
+                         */
+                        "name": string;
+                        /**
+                         * リアクションを /{n} 回/もらいました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "talker": {
+                        /**
+                         * おしゃべり上手
+                         */
+                        "name": string;
+                        /**
+                         * 返信を /{n} 件/書きました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "spreader": {
+                        /**
+                         * 広め上手
+                         */
+                        "name": string;
+                        /**
+                         * {n} 回/リノートしました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "weekend": {
+                        /**
+                         * 週末の投稿家
+                         */
+                        "name": string;
+                        /**
+                         * ノートの /{n}% を/土日に書きました
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "night": {
+                        /**
+                         * 夜ふかし投稿家
+                         */
+                        "name": string;
+                        /**
+                         * いちばん/書いたのは /{n} 時台
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "morning": {
+                        /**
+                         * 早起き投稿家
+                         */
+                        "name": string;
+                        /**
+                         * いちばん/書いたのは /{n} 時台
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "daytime": {
+                        /**
+                         * ひるま投稿家
+                         */
+                        "name": string;
+                        /**
+                         * いちばん/書いたのは /{n} 時台
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "evening": {
+                        /**
+                         * 夕暮れの投稿家
+                         */
+                        "name": string;
+                        /**
+                         * いちばん/書いたのは /{n} 時台
+                         */
+                        "why": ParameterizedString<"n">;
+                    };
+                    "newcomer": {
+                        /**
+                         * はじめましての 1 年
+                         */
+                        "name": string;
+                        /**
+                         * はじめての 1 年を、/ここで/過ごしました
+                         */
+                        "why": string;
+                    };
+                    "mypace": {
+                        /**
+                         * マイペースな旅人
+                         */
+                        "name": string;
+                        /**
+                         * 自分の速さで、/1 年を/歩きました
+                         */
+                        "why": string;
+                    };
+                };
+                "_guide": {
+                    /**
+                     * Recap の見方
+                     */
+                    "label": string;
+                    /**
+                     * はじめる
+                     */
+                    "start": string;
+                    /**
+                     * タップで次へ
+                     */
+                    "nextTitle": string;
+                    /**
+                     * 右側のどこを押しても進みます
+                     */
+                    "nextText": string;
+                    /**
+                     * 左のはしで戻る
+                     */
+                    "prevTitle": string;
+                    /**
+                     * 見のがした場面に戻れます
+                     */
+                    "prevText": string;
+                    /**
+                     * 長押しで止める
+                     */
+                    "holdTitle": string;
+                    /**
+                     * 指をはなすと、続きから動きます
+                     */
+                    "holdText": string;
+                    /**
+                     * 下へはらうと閉じる
+                     */
+                    "swipeTitle": string;
+                    /**
+                     * 作った Recap は、あとから見返せます
+                     */
+                    "swipeText": string;
+                    /**
+                     * キーでも動かせます
+                     */
+                    "keysTitle": string;
+                    /**
+                     * ← → で移動、スペースで止める、Esc で閉じる
+                     */
+                    "keysText": string;
+                    /**
+                     * 戻る
+                     */
+                    "zonePrev": string;
+                    /**
+                     * 次へ
+                     */
+                    "zoneNext": string;
+                    /**
+                     * 前へ
+                     */
+                    "keyPrev": string;
+                    /**
+                     * 次へ
+                     */
+                    "keyNext": string;
+                    /**
+                     * 止める
+                     */
+                    "keyPause": string;
+                    /**
+                     * 閉じる
+                     */
+                    "keyClose": string;
+                };
+                "_a11y": {
+                    /**
+                     * {server}の 1 年と、{name}さんの 1 年。Recap {year}。
+                     */
+                    "cover": ParameterizedString<"server" | "name" | "year">;
+                    /**
+                     * みんなで書いたノートは {n} 件。いちばん書かれたのは {month}。
+                     */
+                    "serverNotes": ParameterizedString<"n" | "month">;
+                    /**
+                     * みんなで書いたノートは {n} 件。
+                     */
+                    "serverNotesEmpty": ParameterizedString<"n">;
+                    /**
+                     * いちばんにぎやかだった時間は {hour} 時台。
+                     */
+                    "serverHours": ParameterizedString<"hour">;
+                    /**
+                     * {name}さんがいちばん書いたのは {hour} 時台。
+                     */
+                    "serverHoursMine": ParameterizedString<"name" | "hour">;
+                    /**
+                     * いちばん人が多かった時間の記録は、まだありません。
+                     */
+                    "serverOnlineEmpty": string;
+                    /**
+                     * リアクションは、まだありません。
+                     */
+                    "serverEmojiEmpty": string;
+                    /**
+                     * いちばん人が多かった 1 時間は {date} の {hour} 時台で、開いた人は {n} 人。
+                     */
+                    "serverOnline": ParameterizedString<"date" | "hour" | "n">;
+                    /**
+                     * みんながいちばん使ったリアクションは {emoji}で、{n} 回。
+                     */
+                    "serverEmoji": ParameterizedString<"emoji" | "n">;
+                    /**
+                     * みんなの宴は、成功 {succeeded} 回、失敗 {failed} 回。
+                     */
+                    "serverUtage": ParameterizedString<"succeeded" | "failed">;
+                    /**
+                     * みんなで咲かせた花は {n} 輪。注いだしずくは {drops} しずく。花まつりの満開は {festivals} 回。
+                     */
+                    "serverFlowers": ParameterizedString<"n" | "drops" | "festivals">;
+                    /**
+                     * 今年来てくれた人は {n} 人。
+                     */
+                    "newcomers": ParameterizedString<"n">;
+                    /**
+                     * ここからは、{name}さんの 1 年。
+                     */
+                    "me": ParameterizedString<"name">;
+                    /**
+                     * あなたが書いたノートは {n} 件。いちばん書いたのは {month}。
+                     */
+                    "myNotes": ParameterizedString<"n" | "month">;
+                    /**
+                     * あなたが書いたノートは {n} 件。
+                     */
+                    "myNotesEmpty": ParameterizedString<"n">;
+                    /**
+                     * あなたが付けたリアクションは {given} 回。もらったリアクションは {received} 回。
+                     */
+                    "myEmoji": ParameterizedString<"given" | "received">;
+                    /**
+                     * あなたがいちばん使ったリアクションは {emoji}で、{count} 回。付けたリアクションは全部で {given} 回。もらったリアクションは {received} 回。
+                     */
+                    "myEmojiTop": ParameterizedString<"emoji" | "count" | "given" | "received">;
+                    /**
+                     * 使った Hataskey の機能は {n} つ。
+                     */
+                    "features": ParameterizedString<"n">;
+                    /**
+                     * お気に入りの機能は {feature}で、{days} 日 使いました。
+                     */
+                    "favorite": ParameterizedString<"feature" | "days">;
+                    /**
+                     * 片付けた ToDo は {n} 個。
+                     */
+                    "todo": ParameterizedString<"n">;
+                    /**
+                     * あなたが咲かせた花は {n} 輪で、図鑑は {species} 種。注いだしずくは {drops} しずく。
+                     */
+                    "myFlowers": ParameterizedString<"n" | "species" | "drops">;
+                    /**
+                     * あなたが咲かせた花は {n} 輪で、図鑑は {species} 種。注いだしずくは {drops} しずくで、そのうち {festival} しずくはみんなの花壇へ。
+                     */
+                    "myFlowersFestival": ParameterizedString<"n" | "species" | "drops" | "festival">;
+                    /**
+                     * ログインした日は {n} 日。最長で {streak} 日 連続。
+                     */
+                    "login": ParameterizedString<"n" | "streak">;
+                    /**
+                     * Hatady で記録した時間は {hours} 時間。読み終えた本は {books} 冊。
+                     */
+                    "hatady": ParameterizedString<"hours" | "books">;
+                    /**
+                     * 送ったイシューは {issues} 件で、そのうち {solved} 件が解決しました。申請した絵文字は {emoji} 個で、そのうち {approved} 個が仲間入りしました。
+                     */
+                    "together": ParameterizedString<"issues" | "solved" | "emoji" | "approved">;
+                    /**
+                     * 送ったイシューは {issues} 件で、そのうち {solved} 件が解決しました。
+                     */
+                    "togetherIssues": ParameterizedString<"issues" | "solved">;
+                    /**
+                     * 申請した絵文字は {emoji} 個で、そのうち {approved} 個が仲間入りしました。
+                     */
+                    "togetherEmoji": ParameterizedString<"emoji" | "approved">;
+                    /**
+                     * {name}さんの称号は {title}。
+                     */
+                    "title": ParameterizedString<"name" | "title">;
+                    /**
+                     * {year} 年のまとめ。おつかれさまでした。
+                     */
+                    "summary": ParameterizedString<"year">;
+                    /**
+                     * {name}さん（{acct}）のノートは {notes} 件、ログインした日は {login} 日。称号は {title}。
+                     */
+                    "summaryCard": ParameterizedString<"name" | "acct" | "notes" | "login" | "title">;
+                };
+            };
             "_moodReview": {
                 /**
                  * 記録後にふりかえりを開く
@@ -63911,6 +64863,56 @@ export interface Locale extends ILocale {
             "airbrush": string;
         };
         "_admin": {
+            "_hataskRecap": {
+                /**
+                 * Recap（1 年のふり返り）
+                 */
+                "title": string;
+                /**
+                 * 使える期間と、ふり返る年を決めます。期間の外では、Apps に Recap のタイルが出ません。
+                 */
+                "caption": string;
+                /**
+                 * 使える期間の始まり
+                 */
+                "startsAt": string;
+                /**
+                 * 使える期間の終わり
+                 */
+                "endsAt": string;
+                /**
+                 * この時刻は含みません。
+                 */
+                "endsAtCaption": string;
+                /**
+                 * ふり返る年
+                 */
+                "year": string;
+                /**
+                 * この年の 1 月 1 日から、Recap を作った時刻までを数えます。
+                 */
+                "yearCaption": string;
+                /**
+                 * 保存
+                 */
+                "save": string;
+                /**
+                 * 設定を消す
+                 */
+                "clear": string;
+                /**
+                 * 保存しました
+                 */
+                "saved": string;
+                /**
+                 * 期間か年が正しくありません。始まりは終わりより前で、ふり返る年の 1 月 1 日より後にしてください。
+                 */
+                "invalid": string;
+                /**
+                 * 設定を読めませんでした
+                 */
+                "loadFailed": string;
+            };
             "_support": {
                 /**
                  * 支援管理

@@ -4,6 +4,8 @@
  */
 
 import { describe, expect, test } from 'vitest';
+import { HATAGOES_HATASK_PIN_CANDIDATES } from './hatagoes-hatask-pins.js';
+import { getHatagoesAppPinCandidates } from './hatagoes-app-pins.js';
 import { DEFAULT_HATAGOES_PINS, getHatagoesCatalogGroup, getHatagoesScreen, HATAGOES_CATALOG, HATAGOES_PIN_LIMIT, isHatagoesVisibleScreen, normalizeHatagoesPins } from './hatagoes-catalog.js';
 
 describe('HataGoes screen catalog', () => {
@@ -99,5 +101,20 @@ describe('HataGoes screen catalog', () => {
 		expect(getHatagoesScreen('hatask.whats-new')).toMatchObject({ path: '/hatask', action: 'whats-new' });
 		expect(getHatagoesScreen('hatask.settings')).toMatchObject({ path: '/settings/hata-custom' });
 		expect(getHatagoesScreen('hatask.settings')).not.toHaveProperty('action');
+	});
+
+	test('puts the Recap tile after the Hatask feature rows and before What\'s new, as a modal action with a NEW badge', () => {
+		expect(getHatagoesScreen('hatask.recap')).toMatchObject({ app: 'hatask', label: 'Recap', icon: 'ti ti-player-play', path: '/hatask', action: 'recap', access: 'hataskRecap', badge: 'new' });
+		const ids = HATAGOES_CATALOG.map(screen => screen.id) as string[];
+		expect(ids.indexOf('hatask.recap')).toBe(ids.indexOf('hatask.whats-new') - 1);
+		expect(ids.indexOf('hatask.recap')).toBeGreaterThan(ids.indexOf('hatask.appearance'));
+		expect(getHatagoesCatalogGroup(getHatagoesScreen('hatask.recap')!)).toBe('hatask');
+		expect(isHatagoesVisibleScreen(getHatagoesScreen('hatask.recap')!)).toBe(true);
+	});
+
+	// 入口は Apps の 2 つだけ。ピンの候補（ナビ・アプリ）には入れない（期間が過ぎるとタイルごと消えるため）
+	test('keeps Recap out of the pin candidates', () => {
+		expect(HATAGOES_HATASK_PIN_CANDIDATES).not.toContain('hatask.recap');
+		expect(getHatagoesAppPinCandidates().map(screen => screen.id)).not.toContain('hatask.recap');
 	});
 });

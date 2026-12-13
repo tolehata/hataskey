@@ -4,6 +4,7 @@ import { HATAGOES_CATALOG } from './hatagoes-catalog.js';
 import { HATAGOES_USAGE_ALIAS, HATAGOES_USAGE_ALIASES, hatagoesUsageScreenForPath, hatagoesUsageScreensForViewer, rankHatagoesLauncherScreens, recordHatagoesScreenUsage } from './hatagoes-launcher-usage.js';
 import { readAkatsukiUsage } from './hatask-akatsuki-usage.js';
 import { miLocalStorage } from '@/local-storage.js';
+import { hataskRecapStatus } from '@/utility/hatask-recap-status.js';
 
 const now = new Date(2026, 9, 3, 12).getTime();
 const day = 86_400_000;
@@ -94,5 +95,19 @@ describe('HataGoes launcher usage', () => {
 		const staff = hatagoesUsageScreensForViewer({ isModerator: true, policies: { canUseMascot: true } });
 		expect(hatagoesUsageScreenForPath('/hatafeed?tab=issues', staff)?.id).toBe('hatafeed.issues');
 		expect(hatagoesUsageScreenForPath('/hatask?tab=review', staff)?.id).toBe('hatask.review');
+	});
+
+	// 旗鯖fork: Recap のタイルは状態（期間中か・作れるか）で出し入れする。使った回数の別名は持たない（季節のタイルで、並びは目録の順に任せる）
+	test('shows the Recap tile only while the Recap status makes it visible', () => {
+		const viewer = { policies: {} };
+		const has = () => hatagoesUsageScreensForViewer(viewer).some(screen => screen.id === 'hatask.recap');
+		hataskRecapStatus.value = null;
+		expect(has()).toBe(false);
+		hataskRecapStatus.value = { active: true, year: 2026, startsAt: '2026-12-14T15:00:00.000Z', endsAt: '2027-01-15T15:00:00.000Z', limit: 3, used: 0, remaining: 3, createdAt: null };
+		expect(has()).toBe(true);
+		hataskRecapStatus.value = { ...hataskRecapStatus.value, active: false };
+		expect(has()).toBe(false);
+		hataskRecapStatus.value = null;
+		expect(HATAGOES_USAGE_ALIAS['hatask.recap']).toBeUndefined();
 	});
 });

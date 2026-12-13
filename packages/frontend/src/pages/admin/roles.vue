@@ -233,6 +233,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkInput>
 					</MkFolder>
 
+					<!-- 旗鯖fork(Hatask Recap): Recap を作れる回数 -->
+					<MkFolder v-if="matchQuery([roleCopy.hataRecapLimitName, 'hataRecapLimit'])">
+						<template #label>{{ roleCopy.hataRecapLimitName }}</template>
+						<template #suffix>{{ policies.hataRecapLimit }}</template>
+						<MkInput v-model="policies.hataRecapLimit" type="number" :min="0" :step="1">
+							<template #caption>{{ roleCopy.hataRecapLimitBaseCaption }}</template>
+						</MkInput>
+					</MkFolder>
+
 					<!-- 旗鯖fork(Hatady): 記録できる異なるゲーム作品数。対戦/プレイ件数は制限しない。 -->
 					<MkFolder v-if="matchQuery([roleCopy.hatadyGameTitleLimitName, 'hatadyGameTitleLimit'])">
 						<template #label>{{ roleCopy.hatadyGameTitleLimitName }}</template>

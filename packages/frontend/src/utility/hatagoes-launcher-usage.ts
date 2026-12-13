@@ -4,6 +4,7 @@ import type { HataskAkatsukiUsage } from './hatask-akatsuki-usage.js';
 import { HATAGOES_CATALOG, isHatagoesVisibleScreen } from './hatagoes-catalog.js';
 import type { HatagoesCatalogEntry } from './hatagoes-catalog.js';
 import { isHatagoesCurrentScreen } from './hatagoes-navigation.js';
+import { hataskRecapScreenVisible } from './hatask-recap-status.js';
 
 // Reuse Hatask's existing device-local usage keys. New aliases contain only
 // lowercase letters, as required by normalizeAkatsukiUsage.
@@ -64,6 +65,7 @@ export function hatagoesUsageScreensForViewer(viewer: { isAdmin?: boolean; isMod
 		if (screen.access === 'admin') return !!viewer.isAdmin;
 		if (screen.access === 'moderator' || screen.access === 'hatafeedStaff') return !!staff;
 		if (screen.access === 'canUseMascot') return viewer.policies?.canUseMascot !== false;
+		if (screen.access === 'hataskRecap') return hataskRecapScreenVisible();
 		return true;
 	});
 }

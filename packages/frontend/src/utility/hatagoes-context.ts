@@ -21,7 +21,7 @@ export type HataGoesBridge = {
 	water?: (day?: string) => Promise<void>;
 	recordMeal?: (slot: 'breakfast' | 'lunch' | 'dinner', signal?: AbortSignal, surface?: HTMLElement) => Promise<void>;
 	recordReading?: (bookId: string) => Promise<void>;
-	openTool?: (tool: 'whats-new') => void | Promise<void>;
+	openTool?: (tool: 'whats-new' | 'recap') => void | Promise<void>;
 	create: (kind: string, signal?: AbortSignal, surface?: HTMLElement) => void | Promise<void>;
 	refresh: () => void | Promise<void>;
 	openResult?: (kind: string, id: string, onClosed?: () => void) => void | Promise<void>;

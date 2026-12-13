@@ -127,6 +127,16 @@ export function uploadFile(file: File | Blob, options: {
 			resolve(driveFile);
 		}) as (ev: ProgressEvent<EventTarget>) => any;
 
+		// 旗鯖fork: 通信が切れた・届かない（オフライン・接続の切断・CORS など）ときは load が来ず error だけが来る。
+		// 見ないと filePromise が決まらず、待っている側（Recap の投稿のボタンなど）が止まったままになるので、ほかの失敗と同じく知らせて落とす
+		xhr.onerror = () => {
+			os.alert({
+				type: 'error',
+				title: i18n.ts.failedToUpload,
+			});
+			reject();
+		};
+
 		if (options.onProgress) {
 			xhr.upload.onprogress = ev => {
 				if (ev.lengthComputable && options.onProgress != null) {

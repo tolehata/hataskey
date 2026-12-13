@@ -41,7 +41,7 @@ export type HataShellCaseMode = 'welcome' | 'tabs' | 'confirm';
 export type HataShellAppsKind = 'hatask' | 'hataskey';
 
 /** Apps の画面の Hatask App の並び（キャンバスどおり）。ここに無い画面はその後ろ。 */
-const HATA_SHELL_HATASK_APPS = ['hatask.todo', 'hatask.cal', 'hatask.mood', 'hatask.meal', 'hatask.today', 'hatask.garden', 'hatask.recipe', 'hatask.ranking', 'hatask.appearance'];
+const HATA_SHELL_HATASK_APPS = ['hatask.recap', 'hatask.todo', 'hatask.cal', 'hatask.mood', 'hatask.meal', 'hatask.today', 'hatask.garden', 'hatask.recipe', 'hatask.ranking', 'hatask.appearance'];
 
 export function hataShellAppsRank(screenId: string): number {
 	const index = HATA_SHELL_HATASK_APPS.indexOf(screenId);

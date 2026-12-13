@@ -16,8 +16,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<Transition :css="motion" :enterActiveClass="$style.gridEnter" :enterFromClass="$style.gridEnterFrom" :leaveActiveClass="$style.gridLeave" :leaveToClass="$style.gridLeaveTo" @beforeLeave="el => el.setAttribute('inert', '')">
 			<p v-if="shown.length === 0" :key="`empty-${kind}`" :class="$style.empty">{{ miscCopy.noApps }}</p>
 			<div v-else :key="kind" :class="$style.grid" :aria-label="kind === 'hatask' ? 'Hatask App' : 'Hataskey App'" role="group">
-				<button v-for="app in shown" :key="app.id" type="button" :class="$style.tile" :title="app.label" @click="emit('open', app.id)">
-					<span :class="$style.icon"><HataFeatureIcon v-if="hataFeatureForScreen(app.id)" :feature="hataFeatureForScreen(app.id)!" :size="layout === 'desktop' ? 44 : 48" mode="theme"/><i v-else :class="app.icon" aria-hidden="true"></i></span>
+				<button v-for="app in shown" :key="app.id" type="button" :class="$style.tile" :title="app.label" :aria-label="app.badge === 'new' ? `${app.label} ${recapCopy.tileNew}` : undefined" @click="emit('open', app.id)">
+					<span :class="$style.icon"><HataFeatureIcon v-if="hataFeatureForScreen(app.id)" :feature="hataFeatureForScreen(app.id)!" :size="layout === 'desktop' ? 44 : 48" mode="theme"/><i v-else :class="app.icon" aria-hidden="true"></i><span v-if="app.badge === 'new'" :class="$style.newBadge" data-badge="new" aria-hidden="true">{{ recapCopy.tileNew }}</span></span>
 					<span :class="$style.label">{{ app.label }}</span>
 				</button>
 			</div>
@@ -36,6 +36,7 @@ import HatagoesAppsCarousel from '@/components/hatagoes/HatagoesAppsCarousel.vue
 import { hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
 import { i18n } from '@/i18n.js';
 const miscCopy = i18n.ts._hata._hatask._misc;
+const recapCopy = i18n.ts._hata._hatask._recap;
 
 const props = withDefaults(defineProps<{
 	hataskApps: readonly HatagoesCatalogEntry[];
@@ -172,6 +173,7 @@ const shown = computed(() => kind.value === 'hatask' ? props.hataskApps : props.
 .kinds > button:focus-visible, .tile:focus-visible { outline: 2px solid var(--hl-accent); outline-offset: 2px; }
 
 .icon {
+	position: relative;
 	width: 48px;
 	height: 48px;
 	display: flex;
@@ -179,6 +181,27 @@ const shown = computed(() => kind.value === 'hatask' ? props.hataskApps : props.
 	justify-content: center;
 	color: var(--hl-accent);
 	font-size: 24px;
+}
+
+// NEW の札。Hatask のホームの NEW（HataskNewHome の .newBadge）と同じ形で、塗りだけ。光らせない
+.newBadge {
+	position: absolute;
+	top: -6px;
+	right: -12px;
+	box-sizing: border-box;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 999px;
+	background: var(--hl-accent);
+	color: var(--hl-on-accent);
+	font-family: Righteous, sans-serif;
+	font-weight: 400;
+	font-synthesis: none;
+	font-size: 9px;
+	line-height: 18px;
+	letter-spacing: 0.02em;
+	pointer-events: none;
 }
 
 .label {

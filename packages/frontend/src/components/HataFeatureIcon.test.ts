@@ -4,7 +4,7 @@ import { afterEach, expect, test } from 'vitest';
 import HataFeatureIcon from './HataFeatureIcon.vue';
 import HataAppLogo from './HataAppLogo.vue';
 import type { HataFeature } from '@/utility/hata-feature-icon.js';
-import { HATA_FEATURE_ICONS } from '@/utility/hata-feature-icon.js';
+import { HATA_FEATURE_ICONS, hataFeatureForScreen } from '@/utility/hata-feature-icon.js';
 
 let app: ReturnType<typeof createApp> | null = null;
 let host: HTMLElement | null = null;
@@ -61,4 +61,16 @@ test('switching between capsule and tile restores the selected tile palette', as
 	expect(icon.querySelector('svg > rect')?.getAttribute('fill')).toBe('var(--hfi-tile)');
 	expect(icon.style.getPropertyValue('--hfi-ink')).toBe('#1d1b1f');
 	expect(icon.style.getPropertyValue('--hfi-cut')).toBe('#ffffff');
+});
+
+test('the Recap tile has its own card-and-play shape and is reached from the screen id', () => {
+	expect(HATA_FEATURE_ICONS.recap).toEqual({ family: 'hatask', shape: 'recap' });
+	expect(hataFeatureForScreen('hatask.recap')).toBe('recap');
+	const root = mount(() => h(HataFeatureIcon, { feature: 'recap' }));
+	const icon = root.querySelector('[data-hata-feature="recap"]');
+	if (!icon) throw new Error('Missing recap icon');
+	const card = icon.querySelector('rect[width="42"][height="66"]');
+	expect(card?.getAttribute('fill')).toBe('var(--hfi-ink)');
+	const cut = [...icon.querySelectorAll('path')].map(path => path.getAttribute('fill') === 'var(--hfi-cut)' || path.getAttribute('stroke') === 'var(--hfi-cut)');
+	expect(cut).toEqual([true, true]);
 });

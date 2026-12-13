@@ -33,6 +33,7 @@ import HataskDogGame from '@/components/hatask/dog-game/HataskDogGame.vue';
 import type { HataskNewHomeActions, HtnTodo } from '@/utility/hatask-new-home.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 import { getHatagoesScreen } from '@/utility/hatagoes-catalog.js';
+import { HTN_HATASK_APPS } from '@/utility/hatask-new-home.js';
 import { HATASK_COMPACT_HEADINGS, defaultHataskHomeLayout, normalizeHataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import { hataTodayBackdrop } from '@/utility/hata-today-window.js';
 import { readHatagoesFocusTimer } from '@/utility/hatagoes-focus-timer.js';
@@ -101,6 +102,12 @@ async function mount(props: ReturnType<typeof baseProps>) {
 
 const text = (root: Element, selector: string) => [...root.querySelectorAll(selector)].map(el => el.textContent?.replace(/\s+/g, ' ').trim());
 const button = (root: Element, label: string) => [...root.querySelectorAll<HTMLButtonElement>('button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)!;
+
+// Recap の入口は Apps の 2 つ（外枠と UI V）だけ。古い単独の Hatask と新しいホームの一覧には足さない
+test('the home app list has no Recap tile', () => {
+	expect(HTN_HATASK_APPS as readonly string[]).not.toContain('recap');
+	expect(HTN_HATASK_APPS as readonly string[]).not.toContain('hatask.recap');
+});
 
 describe('Hatask new home inside the shell (PC, Hatask integration step 1b)', () => {
 	function shellHost() {
