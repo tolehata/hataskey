@@ -102,6 +102,14 @@ describe('deleting a note that has a Concrnt copy', () => {
 		expect(mocks.after).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		['a CW note', { cw: 'cw' }], ['a followers-only note', { visibility: 'followers' }], ['a reply', { replyId: 'r' }],
+	])('does not ask (no API call) for %s, which can never have a copy', async (_label, over) => {
+		await actions(fixture('n1', over)).del();
+		expect(mocks.ask).not.toHaveBeenCalled();
+		expect(mocks.confirm).toHaveBeenCalledTimes(1);
+	});
+
 	it('cancel in the copy question neither confirms again nor deletes', async () => {
 		mocks.ask.mockResolvedValue('cancel');
 		await actions(fixture('n1')).del();

@@ -196,6 +196,8 @@ beforeEach(() => {
 				return structuredClone(currentNote);
 			case 'hata/concrnt/copies/create':
 				return { id: 'copy-new', ...data, state: 'sent', noteDeleted: false, createdAt: noteCreatedAt, updatedAt: noteCreatedAt };
+			case 'hata/concrnt/copies/show':
+				return null;
 			case 'hata/concrnt/copies/pending':
 				return structuredClone(pending);
 			case 'hata/concrnt/copies/delete':
@@ -225,6 +227,17 @@ describe('送り直しの間隔', () => {
 });
 
 describe('同時投稿の待ち', () => {
+	test('写しの対応を書いたら、メニューの「写しが無い」の控えを捨てる', async () => {
+		const queue = await import('./crosspost-queue.js');
+		const { findConcrntCopy } = await import('./copy-cache.js');
+		await findConcrntCopy('note1');
+		await findConcrntCopy('note1');
+		expect(calls('hata/concrnt/copies/show')).toHaveLength(1);
+		await queue.startConcrntCrosspost(note() as never, mfmPlan, target);
+		await findConcrntCopy('note1');
+		expect(calls('hata/concrnt/copies/show')).toHaveLength(2);
+	});
+
 	test('すぐ送れたら写しの対応を書き、送信できたと 1 回知らせる', async () => {
 		const queue = await import('./crosspost-queue.js');
 		await expect(queue.startConcrntCrosspost(note() as never, mfmPlan, target)).resolves.toBe('sent');

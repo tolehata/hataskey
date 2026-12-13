@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 // 旗鯖fork: 削除の確認（写しの有無・待ち）・削除のあとの対応の更新・写しだけの削除。
 const mocks = vi.hoisted(() => ({
 	api: vi.fn(), toast: vi.fn(), confirm: vi.fn(), popup: vi.fn(),
-	cancel: vi.fn(), kick: vi.fn(),
+	cancel: vi.fn(), kick: vi.fn(), account: { id: 'me' },
 	state: null as unknown as { status: string; connection: { ccid: string } | null; operations: unknown[] },
 }));
 
@@ -18,6 +18,7 @@ vi.mock('./runtime.js', async () => {
 	mocks.state = reactive({ status: 'connected', connection: { ccid: 'con1a' }, operations: [] });
 	return { concrntState: mocks.state };
 });
+vi.mock('@/i.js', () => ({ get $i() { return mocks.account; } }));
 vi.mock('./crosspost-queue.js', () => ({ cancelConcrntCrosspost: mocks.cancel, kickConcrntQueue: mocks.kick }));
 vi.mock('@/components/concrnt/ConcrntCopyDeleteDialog.vue', () => ({ default: { name: 'Dialog' } }));
 
@@ -115,6 +116,32 @@ describe('askConcrntCopyDelete', () => {
 		mocks.state.connection = { ccid: 'con1other' };
 		await askConcrntCopyDelete('n1', 'delete');
 		expect(mocks.popup.mock.calls[1][1]).toMatchObject({ connected: false });
+	});
+});
+
+describe('delete confirmation never trusts the cache', () => {
+	test('waiting, then the copy is created, then delete: the copy dialog is shown', async () => {
+		setApi(null);
+		expect(await findConcrntCopy('n1')).toBeNull(); // メニューが「無い」を控える
+		setApi(sentCopy()); // 待っていた同時投稿が送れて、写しができた
+		answer('both');
+		expect(await askConcrntCopyDelete('n1', 'delete')).toBe('both');
+	});
+
+	test('a failed lookup on delete falls back to none, and failures are not cached', async () => {
+		mocks.api.mockRejectedValueOnce(new Error('network'));
+		expect(await askConcrntCopyDelete('n1', 'delete')).toBe('none');
+		setApi(sentCopy());
+		expect(await findConcrntCopy('n1')).toMatchObject({ state: 'sent' });
+	});
+
+	test('the cache is kept per account', async () => {
+		setApi(sentCopy());
+		await findConcrntCopy('n1');
+		mocks.account.id = 'other';
+		await findConcrntCopy('n1');
+		mocks.account.id = 'me';
+		expect(mocks.api.mock.calls.filter(([endpoint]) => endpoint === 'hata/concrnt/copies/show')).toHaveLength(2);
 	});
 });
 

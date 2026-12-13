@@ -9,6 +9,7 @@
 // 届いていたものを送り直しても写しは 1 つになる。写しの削除の待ちは Hataskey のサーバーの対応（hata/concrnt/copies/*）にある。
 import { computed, reactive } from 'vue';
 import * as Misskey from 'cherrypick-js';
+import { forgetConcrntCopy } from './copy-cache.js';
 import { concrntState, initializeConcrnt, recheckConcrnt, runConcrntAction, withConcrntQueueStore } from './runtime.js';
 import type { ConcrntCrosspostPlan } from './crosspost.js';
 import type { ConcrntService } from './service.js';
@@ -237,6 +238,7 @@ async function recordCopy(operation: ConcrntOperation): Promise<Outcome> {
 			noteId: crosspost.noteId, ccid: operation.ccid, domain: operation.domain, profile: crosspost.target.profile,
 			messageUri: crosspost.messageUri!, mediaUris: crosspost.mediaUris ?? [],
 		});
+		forgetConcrntCopy(crosspost.noteId); // 旗鯖fork: 写しができたので、メニューの「無い」の控えを捨てる
 	} catch (error) {
 		const code = apiCode(error);
 		if (code === 'NO_SUCH_NOTE' || code === 'NOT_CROSSPOSTABLE' || code === 'CONFLICT') {

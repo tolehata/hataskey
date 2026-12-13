@@ -5,34 +5,17 @@
 
 // 旗鯖fork: ノートを削除するときの、コンカレントの写しの扱い。
 // 写しの対応は Hataskey のサーバーにあるので、ここは API を呼ぶだけ。コンカレントへの削除は、つないでいる端末の crosspost-queue.ts が行う。
-import type * as Misskey from 'cherrypick-js';
 import { concrntState } from './runtime.js';
 import { cancelConcrntCrosspost, kickConcrntQueue } from './crosspost-queue.js';
+import { findConcrntCopy, forgetConcrntCopy } from './copy-cache.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 const copy = i18n.ts._hata._concrnt._copyDelete;
 
 export type ConcrntCopyDeleteChoice = 'both' | 'hataskey' | 'cancel' | 'none';
-type Copy = Misskey.entities.HataConcrntCopiesShowResponse;
 
-/** 写しの有無は、短い間だけ覚える（メニューを開くたびに API を呼ばない）。削除や写しの変更のあとは忘れる。 */
-const CACHE_MS = 30 * 1000;
-const cache = new Map<string, { at: number; copy: Promise<Copy | null> }>();
-
-export function forgetConcrntCopy(noteId?: string): void {
-	if (noteId == null) cache.clear();
-	else cache.delete(noteId);
-}
-
-/** ノートの写しの対応。無ければ null。取れなかったときも null（いまの確認をそのまま出す）。 */
-export function findConcrntCopy(noteId: string): Promise<Copy | null> {
-	const cached = cache.get(noteId);
-	if (cached && Date.now() - cached.at < CACHE_MS) return cached.copy;
-	const request = Promise.resolve(misskeyApi('hata/concrnt/copies/show', { noteId })).then(result => result ?? null, () => null);
-	cache.set(noteId, { at: Date.now(), copy: request });
-	return request;
-}
+export { findConcrntCopy, forgetConcrntCopy };
 
 /** この端末で、まだ送れていない同時投稿（待ち・失敗）があるか。取り消せるのはこの種類だけ。 */
 function hasWaitingCrosspost(noteId: string): boolean {
@@ -50,7 +33,8 @@ function isConnectedFor(ccid?: string): boolean {
  * あれば、両方から削除・Hataskeyのみ削除・キャンセルを選ぶ窓を出す。
  */
 export async function askConcrntCopyDelete(noteId: string, kind: 'delete' | 'deleteAndEdit'): Promise<ConcrntCopyDeleteChoice> {
-	const found = await findConcrntCopy(noteId);
+	// 削除の確認は控えを使わず、いつも取り直す（待っていた同時投稿が送れて写しができた直後でも見落とさない）。
+	const found = await findConcrntCopy(noteId, { fresh: true });
 	// すでに削除を頼んである写しは、もう一度は聞かない。
 	const existing = found && found.state !== 'delete-requested' ? found : null;
 	const pending = existing == null && hasWaitingCrosspost(noteId);

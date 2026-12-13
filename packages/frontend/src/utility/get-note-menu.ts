@@ -255,7 +255,7 @@ export function getNoteMenu(props: {
 			// 旗鯖fork: コンカレの写しの削除。自分のノートに写し（または同時投稿の待ち）があれば、ここで先に聞く。
 			// 別の UI の確認（requestNoteActionConfirmation）はその後ろ。選びは run に持たせ、別の UI が run を呼んだときに使われる。
 			// 聞けなかったとき（読み込みの失敗など）は、削除そのものを止めず、いまの確認に戻す。
-			const copyChoice = appearNote.userId === accountId ? await import('@/utility/concrnt/copy-delete.js').then(module => module.askConcrntCopyDelete(appearNote.id, kind)).catch((): 'none' => 'none') : 'none';
+			const copyChoice = appearNote.userId === accountId && mayHaveConcrntCopy(appearNote) ? await import('@/utility/concrnt/copy-delete.js').then(module => module.askConcrntCopyDelete(appearNote.id, kind)).catch((): 'none' => 'none') : 'none';
 			if (copyChoice === 'cancel') return;
 			const run = () => runDelete(editAfterDelete, copyChoice === 'none' ? 'none' : copyChoice);
 			if ($i?.id !== accountId) return;
