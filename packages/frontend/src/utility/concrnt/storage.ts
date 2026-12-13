@@ -161,6 +161,22 @@ export class ConcrntStorage {
 		return { settings: normalizeConcrntSettings(record?.settings), credential: await this.decrypt(owner, record) };
 	}
 
+	/**
+	 * 旗鯖fork: 接続に関わらない設定だけを、保存されている記録に書き足す（読んで書き換える。資格情報とほかの設定は触らない）。
+	 * 記録が無い（つないでいない）ときは何も書かず null を返す。
+	 */
+	async savePreferences(owner: string, patch: Pick<ConcrntSettings, 'crosspostAlways'>): Promise<ConcrntSettings | null> {
+		const key = `${this.prefix(owner)}connection`;
+		if (!await this.backend.get<ConnectionRecord>(key)) return null;
+		let saved: ConcrntSettings | null = null;
+		await this.mutate<ConnectionRecord>(key, (previous) => {
+			if (!previous) return previous as unknown as ConnectionRecord;
+			saved = normalizeConcrntSettings({ ...previous.settings, crosspostAlways: patch.crosspostAlways });
+			return { ...previous, settings: { ...previous.settings, crosspostAlways: saved.crosspostAlways } };
+		});
+		return saved;
+	}
+
 	forgetCredential(owner: string): Promise<void> {
 		return this.mutate<ConnectionRecord>(`${this.prefix(owner)}connection`, previous => ({
 			version: 1, settings: normalizeConcrntSettings(previous?.settings), credential: null,

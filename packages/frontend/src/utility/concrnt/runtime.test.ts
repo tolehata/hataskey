@@ -15,7 +15,7 @@ const fixtures = vi.hoisted(() => ({
 	profiles: vi.fn(), notifications: vi.fn(), serverInfo: vi.fn(), kick: vi.fn(),
 	services: [] as { options: { signal: AbortSignal; onOperation: (operation: ConcrntOperation, options?: { create?: boolean; claimStep?: ConcrntOperation['steps'][number]['id'] }) => Promise<void> } }[],
 	storage: {
-		loadSettings: vi.fn(), loadCredential: vi.fn(), loadConnection: vi.fn(), saveConnection: vi.fn(), forgetCredential: vi.fn(),
+		loadSettings: vi.fn(), loadCredential: vi.fn(), loadConnection: vi.fn(), saveConnection: vi.fn(), savePreferences: vi.fn(), forgetCredential: vi.fn(),
 		loadOperations: vi.fn(), saveOperation: vi.fn(), loadRead: vi.fn(), markRead: vi.fn(),
 		removeOwner: vi.fn(), clear: vi.fn(), loadListSelection: vi.fn(), saveListSelection: vi.fn(),
 	},
@@ -370,26 +370,45 @@ describe('接続先の表示情報', () => {
 		expect(runtime.concrntState.server).toEqual({ domain: fixtures.credential.domain, name: '新しいサーバー名' });
 	});
 
-	test('updateConcrntPreferences は接続を止めず・確かめ直さず、設定だけを保存する', async () => {
+	test('updateConcrntPreferences は接続を止めず・確かめ直さず、その項目だけを保存する（設定や資格情報を丸ごと書かない）', async () => {
 		const runtime = await import('./runtime.js');
 		await runtime.linkConcrnt(fixtures.credential.secret, fixtures.credential.domain);
 		fixtures.storage.saveConnection.mockClear();
 		fixtures.serverInfo.mockClear();
+		fixtures.storage.savePreferences.mockResolvedValueOnce({ ...settings, crosspostAlways: true });
 		const before = { ...runtime.concrntState.server! };
 		await runtime.updateConcrntPreferences({ crosspostAlways: true });
+		expect(fixtures.storage.savePreferences).toHaveBeenCalledWith(account, { crosspostAlways: true });
+		expect(fixtures.storage.saveConnection).not.toHaveBeenCalled();
 		expect(runtime.concrntState.settings.crosspostAlways).toBe(true);
 		expect(runtime.concrntState.status).toBe('connected');
 		expect(runtime.concrntState.server).toEqual(before);
 		expect(fixtures.serverInfo).not.toHaveBeenCalled();
-		expect(fixtures.storage.saveConnection).toHaveBeenCalledTimes(1);
-		expect(fixtures.storage.saveConnection.mock.calls[0][2]).toMatchObject({ crosspostAlways: true });
+	});
+
+	test('updateConcrntPreferences は保存された記録のほかの設定をメモリへ写さない（ほかのタブや直前の変更を巻き戻さない）', async () => {
+		const runtime = await import('./runtime.js');
+		await runtime.linkConcrnt(fixtures.credential.secret, fixtures.credential.domain);
+		await runtime.updateConcrntSettings({ popups: false });
+		// 保存側では、ほかのタブが notifications を変えている。この項目だけを返す。
+		fixtures.storage.savePreferences.mockResolvedValueOnce({ ...settings, popups: false, notifications: false, crosspostAlways: true });
+		await runtime.updateConcrntPreferences({ crosspostAlways: true });
+		expect(runtime.concrntState.settings).toMatchObject({ popups: false, notifications: true, crosspostAlways: true });
+	});
+
+	test('updateConcrntPreferences は保存された記録が無いと失敗し、メモリを変えない', async () => {
+		const runtime = await import('./runtime.js');
+		await runtime.linkConcrnt(fixtures.credential.secret, fixtures.credential.domain);
+		fixtures.storage.savePreferences.mockResolvedValueOnce(null);
+		await expect(runtime.updateConcrntPreferences({ crosspostAlways: true })).rejects.toThrow();
+		expect(runtime.concrntState.settings.crosspostAlways).not.toBe(true);
 	});
 
 	test('updateConcrntPreferences は接続していないと投げ、保存も設定の変更もしない', async () => {
 		const runtime = await import('./runtime.js');
-		fixtures.storage.saveConnection.mockClear();
+		fixtures.storage.savePreferences.mockClear();
 		await expect(runtime.updateConcrntPreferences({ crosspostAlways: true })).rejects.toThrow();
-		expect(fixtures.storage.saveConnection).not.toHaveBeenCalled();
+		expect(fixtures.storage.savePreferences).not.toHaveBeenCalled();
 		expect(runtime.concrntState.settings.crosspostAlways).not.toBe(true);
 	});
 

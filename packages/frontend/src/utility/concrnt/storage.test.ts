@@ -282,6 +282,35 @@ describe('コンカレントのownerとprofileの分離', () => {
 		}
 	});
 
+	test('savePreferences は crosspostAlways だけを書き、資格情報とほかの設定（保存された値）を触らない', async () => {
+		const { storage } = memory();
+		await storage.saveConnection(owner, credential, { ...defaultConcrntSettings(), popups: false });
+		const before = await storage.loadConnection(owner);
+		// ほかのタブがあとから変えた設定。
+		await storage.saveConnection(owner, credential, { ...defaultConcrntSettings(), popups: false, notifications: false });
+		const saved = await storage.savePreferences(owner, { crosspostAlways: true });
+		expect(saved).toMatchObject({ crosspostAlways: true, popups: false, notifications: false });
+		const after = await storage.loadConnection(owner);
+		expect(after.settings).toMatchObject({ crosspostAlways: true, popups: false, notifications: false });
+		expect(after.credential).toEqual(before.credential);
+		expect(after.credential).not.toBeNull();
+	});
+
+	test('savePreferences は save が session のとき、資格情報を書き戻さない', async () => {
+		const { storage } = memory();
+		await storage.saveConnection(owner, credential, { ...defaultConcrntSettings(), save: 'session' });
+		await storage.savePreferences(owner, { crosspostAlways: true });
+		const after = await storage.loadConnection(owner);
+		expect(after.credential).toBeNull();
+		expect(after.settings).toMatchObject({ save: 'session', crosspostAlways: true });
+	});
+
+	test('savePreferences は記録が無いと何も書かず null', async () => {
+		const { storage } = memory();
+		expect(await storage.savePreferences(owner, { crosspostAlways: true })).toBeNull();
+		expect(await storage.loadSettings(owner)).toEqual(defaultConcrntSettings());
+	});
+
 	test('crosspostAlways は既定で false。以前に保存した設定（この項目が無い）もそのまま読める', () => {
 		expect(defaultConcrntSettings().crosspostAlways).toBe(false);
 		expect(normalizeConcrntSettings({ enabled: true, save: 'device', profile: 'main', notifications: true, popups: true }).crosspostAlways).toBe(false);

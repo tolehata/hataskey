@@ -402,15 +402,17 @@ export async function updateConcrntPreferences(patch: Partial<Pick<ConcrntSettin
 	if (syncOwner()) throw aborted();
 	const account = owner();
 	if (!account || !concrntState.connection) throw new Error(runtimeCopy.waitForConnect);
-	const next = normalizeConcrntSettings({ ...concrntState.settings, ...patch });
-	const value = credential;
-	await locked(account, async () => {
+	if (typeof patch.crosspostAlways !== 'boolean') return;
+	const crosspostAlways = patch.crosspostAlways;
+	// 保存されている記録を読んで、この項目だけを書き換える。メモリの設定や資格情報は書かない（ほかの保存・ほかのタブを巻き戻さない）。
+	const saved = await locked(account, async () => {
 		if (owner() !== account) throw aborted();
-		await getConcrntStorage().saveConnection(account, next.save === 'device' ? value : null, next);
+		return getConcrntStorage().savePreferences(account, { crosspostAlways });
 	});
+	if (!saved) throw new Error(runtimeCopy.waitForConnect);
 	if (owner() !== account || !concrntState.connection) throw aborted();
-	concrntState.settings = { ...concrntState.settings, crosspostAlways: next.crosspostAlways };
-	broadcast('preferences', account, { crosspostAlways: next.crosspostAlways });
+	concrntState.settings = { ...concrntState.settings, crosspostAlways: saved.crosspostAlways };
+	broadcast('preferences', account, { crosspostAlways: saved.crosspostAlways });
 }
 
 export async function unlinkConcrnt(): Promise<void> {
