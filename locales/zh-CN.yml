@@ -16008,6 +16008,7 @@ _hata:
       failed: "无法同步发布到 Concrnt"
       otherAccount: "其他账户的帖子"
       copyNotRecorded: "已发布到 Concrnt，但无法保存与 Hataskey 帖子的关联。"
+      imageUnreadable: "无法读取所附图片，因此未能同时发布到 Concrnt。"
       notOwnPost: "不是同时发布的帖子，无法删除"
     _composer:
       checking: "确认中"

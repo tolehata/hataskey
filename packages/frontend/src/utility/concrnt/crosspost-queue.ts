@@ -12,6 +12,7 @@ import * as Misskey from 'cherrypick-js';
 import { forgetConcrntCopy } from './copy-cache.js';
 import { concrntOwnPostProfile } from './post-key.js';
 import { concrntState, initializeConcrnt, recheckConcrnt, runConcrntAction, withConcrntQueueStore } from './runtime.js';
+import { isConcrntUploadableImage } from './crosspost.js';
 import type { ConcrntCrosspostPlan } from './crosspost.js';
 import type { ConcrntService } from './service.js';
 import type { ConcrntCrosspostTarget, ConcrntMedia, ConcrntOperation, ConcrntPublishResult } from './types.js';
@@ -311,7 +312,29 @@ function samePosts(operations: ConcrntOperation[], key: string): ConcrntOperatio
 	return operations.filter(operation => operation.type === 'post' && recordKey(operation) === key);
 }
 
-async function readImages(note: Misskey.entities.Note, crosspost: Crosspost): Promise<Images | 'fileGone' | 'retry'> {
+/** 画像の読み込みが時間切れ・中断で終わったか（待てば読めるかもしれない）。 */
+function timedOut(error: unknown): boolean {
+	const name = (error as { name?: string } | null)?.name;
+	return name === 'TimeoutError' || name === 'AbortError';
+}
+
+/** Hataskey のサーバーにはつながるか（画像だけが読めないのか、端末がつながっていないのかを見分ける）。 */
+async function hataskeyReachable(): Promise<boolean> {
+	if (globalThis.navigator?.onLine === false) return false;
+	try {
+		await misskeyApi('ping');
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * ドライブの画像を読み直す。fileGone は消えた（取り消す）、retry は待てば読めるかもしれない（時間切れ・端末がつながっていない・5xx など）、
+ * unreadable は待っても読めない（Hataskey にはつながるのに読めない＝別のオリジンの置き場に CORS が無いなど、4xx、上げられない型）。
+ * オブジェクトストレージのファイルは、元の画像のまま同じオリジンで読む道が無い（/files/ は 204、メディアプロキシは変換する）ので、file.url を読む。
+ */
+async function readImages(note: Misskey.entities.Note, crosspost: Crosspost): Promise<Images | 'fileGone' | 'retry' | 'unreadable'> {
 	const images: Images = [];
 	for (const id of crosspost.fileIds) {
 		const source = note.files?.find(file => file.id === id);
@@ -320,14 +343,20 @@ async function readImages(note: Misskey.entities.Note, crosspost: Crosspost): Pr
 		try {
 			const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS) : undefined;
 			response = await globalThis.fetch(source.url, { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', signal });
-		} catch {
-			return 'retry';
+		} catch (error) {
+			if (timedOut(error) || globalThis.navigator?.onLine === false) return 'retry';
+			return await hataskeyReachable() ? 'unreadable' : 'retry';
 		}
 		if (response.status === 404 || response.status === 410) return 'fileGone';
+		// 408（時間切れ）・429（回数の制限）は待てば読める。ほかの 4xx は待っても変わらない。
+		if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) return 'unreadable';
 		if (!response.ok) return 'retry';
 		const blob = await response.blob().catch(() => null);
 		if (!blob) return 'retry';
-		images.push({ file: new File([blob], source.name, { type: blob.type || source.type }), comment: source.comment, sensitive: source.isSensitive });
+		// 置き場が型を付けずに返すこともあるので、画像の型でなければドライブのファイルの型を使う。
+		const type = blob.type.startsWith('image/') ? blob.type : source.type;
+		if (!isConcrntUploadableImage(type) || blob.size === 0) return 'unreadable';
+		images.push({ file: new File([blob], source.name, { type }), comment: source.comment, sensitive: source.isSensitive });
 	}
 	return images;
 }
@@ -395,6 +424,8 @@ async function attempt(id: string, probe: () => Promise<boolean>, stillSender: (
 		const images = await readImages(note, crosspost);
 		if (images === 'fileGone') return settle(id, 'cancelled', { cancelReason: 'fileGone' });
 		if (images === 'retry') return postpone(id);
+		// 待っても読めないものは「接続後に送信します」にせず、理由を出して送信できなかった記録にする（送信履歴から再送信できる）。
+		if (images === 'unreadable') return settle(id, 'failed', {}, queueCopy.imageUnreadable);
 		try {
 			media = await runConcrntAction(client => upload(client, images, crosspost.target));
 		} catch (error) {

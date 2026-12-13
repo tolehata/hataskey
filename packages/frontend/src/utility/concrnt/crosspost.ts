@@ -38,6 +38,11 @@ export type ConcrntCrosspostPlan =
 	| { send: false; skip: ConcrntCrosspostSkip }
 	| { send: true; schema: 'mfm' | 'media'; body: string; images: ConcrntCrosspostSource['files']; warnings: ConcrntCrosspostWarning[] };
 
+/** コンカレントに画像として上げられる型か（ConcrntService.prepareImageUpload と同じ決まり。SVG は上げない）。 */
+export function isConcrntUploadableImage(type: string): boolean {
+	return type.startsWith('image/') && type !== 'image/svg+xml';
+}
+
 /** コンカレの MFM では動かない、Hataskey だけの関数。 */
 export const HATASKEY_ONLY_MFM_FNS = ['fade', 'unixtime', 'clickable'];
 

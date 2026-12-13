@@ -15895,6 +15895,7 @@ _hata:
       failed: "無法同步發佈到 Concrnt"
       otherAccount: "其他帳戶的貼文"
       copyNotRecorded: "已發佈到 Concrnt，但無法儲存與 Hataskey 貼文的關聯。"
+      imageUnreadable: "無法讀取所附圖片，因此未能同時發佈到 Concrnt。"
       notOwnPost: "不是同時發佈的貼文，無法刪除"
     _composer:
       checking: "確認中"

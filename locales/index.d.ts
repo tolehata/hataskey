@@ -64165,6 +64165,10 @@ export interface Locale extends ILocale {
                  */
                 "copyNotRecorded": string;
                 /**
+                 * 添付した画像を読み込めなかったため、コンカレントに同時投稿できませんでした。
+                 */
+                "imageUnreadable": string;
+                /**
                  * 同時投稿した投稿ではないため削除できません
                  */
                 "notOwnPost": string;

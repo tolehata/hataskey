@@ -148,6 +148,7 @@ const copy = i18n.ts._hata._concrnt._queue;
 
 let currentNote: ReturnType<typeof note> | null;
 let pending: Record<string, unknown>[];
+let hataskeyUp: boolean;
 let locks: { held: boolean; request: ReturnType<typeof vi.fn> } | undefined;
 
 function row(patch: Record<string, unknown> = {}) {
@@ -188,12 +189,16 @@ beforeEach(() => {
 	fixtures.state = reactive({ status: 'connected', currentOwner: account, connection: { ccid, ckid: 'cck1fixture', domain }, operations: [] }) as State;
 	currentNote = note();
 	pending = [];
+	hataskeyUp = true;
 	fixtures.api.mockImplementation(async (endpoint: string, data: Record<string, unknown>) => {
 		switch (endpoint) {
 			case 'notes/show':
 				// misskeyApi は API の誤り（code を持つ）で断る。
 				if (!currentNote) throw Object.assign(new Error('No such note.'), { code: 'NO_SUCH_NOTE', id: '24fcbfc6-2e37-42b6-8388-c29b3861a08d' });
 				return structuredClone(currentNote);
+			case 'ping':
+				if (!hataskeyUp) throw new Error('Failed to fetch');
+				return { pong: Date.now() };
 			case 'hata/concrnt/copies/create':
 				return { id: 'copy-new', ...data, state: 'sent', noteDeleted: false, createdAt: noteCreatedAt, updatedAt: noteCreatedAt };
 			case 'hata/concrnt/copies/show':
@@ -426,6 +431,63 @@ describe('同時投稿の待ち', () => {
 		await queue.startConcrntCrosspost(currentNote as never, plan, target);
 		expect(crossposts()[0]).toMatchObject({ status: 'cancelled', crosspost: { cancelReason: 'fileGone' } });
 		expect(fixtures.client.publish).not.toHaveBeenCalled();
+	});
+
+	describe('画像を読めないとき', () => {
+		const file = { id: 'f1', type: 'image/png', isSensitive: false, url: 'https://files.hataskey.example/f1.png', comment: null, name: 'f1.png' };
+		const plan: Extract<ConcrntCrosspostPlan, { send: true }> = { send: true, schema: 'media', body: '', images: [file], warnings: [] };
+
+		test.each([
+			['Hataskey にはつながるのに読めない（CORS など）', () => { throw new TypeError('Failed to fetch'); }],
+			['403', () => new Response('forbidden', { status: 403 })],
+			['SVG', () => new Response(new Blob(['<svg/>'], { type: 'image/svg+xml' }), { status: 200 })],
+			['空', () => new Response(new Blob([], { type: 'image/png' }), { status: 200 })],
+		])('%s は待たずに失敗にし、理由を出す（接続後に送信しますと言わない）', async (_label, answer) => {
+			const queue = await import('./crosspost-queue.js');
+			currentNote = note({ files: [file] });
+			vi.stubGlobal('fetch', vi.fn(async () => answer()));
+			await expect(queue.startConcrntCrosspost(currentNote as never, plan, target)).resolves.toBe('failed');
+			expect(crossposts()[0]).toMatchObject({ status: 'failed', error: copy.imageUnreadable });
+			expect(fixtures.toast.mock.calls.map(([text]) => text)).toEqual([copy.failed]);
+			expect(queue.concrntQueueSummary.value).toMatchObject({ waiting: 0, failed: 1 });
+			expect(fixtures.client.publish).not.toHaveBeenCalled();
+			expect(copy.imageUnreadable).toBe('添付した画像を読み込めなかったため、コンカレントに同時投稿できませんでした。');
+		});
+
+		test.each([
+			['Hataskey にもつながらない', () => { hataskeyUp = false; throw new TypeError('Failed to fetch'); }],
+			['時間切れ', () => { throw new DOMException('timed out', 'TimeoutError'); }],
+			['503', () => new Response('busy', { status: 503 })],
+			['429', () => new Response('slow down', { status: 429 })],
+		])('%s は待ちにする', async (_label, answer) => {
+			const queue = await import('./crosspost-queue.js');
+			currentNote = note({ files: [file] });
+			vi.stubGlobal('fetch', vi.fn(async () => answer()));
+			await expect(queue.startConcrntCrosspost(currentNote as never, plan, target)).resolves.toBe('waiting');
+			expect(crossposts()[0].status).toBe('waiting');
+			expect(fixtures.toast.mock.calls.map(([text]) => text)).toEqual([copy.waiting]);
+		});
+
+		test('端末がオフラインなら、Hataskey を確かめずに待ちにする', async () => {
+			const queue = await import('./crosspost-queue.js');
+			currentNote = note({ files: [file] });
+			vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+			const offline = vi.spyOn(globalThis.navigator, 'onLine', 'get').mockReturnValue(false);
+			try {
+				await expect(queue.startConcrntCrosspost(currentNote as never, plan, target)).resolves.toBe('waiting');
+				expect(calls('ping')).toHaveLength(0);
+			} finally {
+				offline.mockRestore();
+			}
+		});
+
+		test('置き場が画像の型を付けずに返しても、ドライブのファイルの型で上げる', async () => {
+			const queue = await import('./crosspost-queue.js');
+			currentNote = note({ files: [file] });
+			vi.stubGlobal('fetch', vi.fn(async () => new Response(new Blob(['png'], { type: 'application/octet-stream' }), { status: 200 })));
+			await expect(queue.startConcrntCrosspost(currentNote as never, plan, target)).resolves.toBe('sent');
+			expect(fixtures.client.prepareImageUpload.mock.calls[0][0].type).toBe('image/png');
+		});
 	});
 
 	test('最初の失敗から 24 時間で諦め、手で再送信すれば送れる', async () => {
