@@ -329,6 +329,16 @@ describe('探す：投稿', () => {
 		expect(shown).toEqual(['cckv://con1a/p/cat']);
 	});
 
+	// 旗鯖fork: 消えた投稿（resolve が 404）は数えずに黙って飛ばす（V1）。
+	test('消えた投稿（404）は「読めなかった」に数えない', async () => {
+		const { ConcrntProtocolError } = await import('@/utility/concrnt/protocol.js');
+		calls.search.mockResolvedValue({ hits: [1, 2].map(n => ({ cckv: `cckv://con1a/p/${n}`, author: 'con1a', schema: 'x', createdAt: '2026-12-13T00:00:00Z' })), estimatedTotalHits: 2 });
+		calls.client.getMessage.mockImplementation(async (uri: string) => { if (uri.endsWith('2')) throw new ConcrntProtocolError('network', 404); return { uri, body: 'ok' }; });
+		const { target } = await mountExplore({ initialFilters: [{ kind: 'author', value: 'con1a' }] });
+		expect(target.querySelectorAll('[data-note]')).toHaveLength(1);
+		expect(target.querySelector('[data-concrnt-explore-unavailable]')).toBeNull();
+	});
+
 	test('読めなかった投稿は数だけ知らせる', async () => {
 		calls.search.mockResolvedValue({ hits: [1, 2].map(n => ({ cckv: `cckv://con1a/p/${n}`, author: 'con1a', schema: 'x', createdAt: '2026-12-13T00:00:00Z' })), estimatedTotalHits: 2 });
 		calls.client.getMessage.mockImplementation(async (uri: string) => { if (uri.endsWith('2')) throw new Error('gone'); return { uri, body: 'ok' }; });

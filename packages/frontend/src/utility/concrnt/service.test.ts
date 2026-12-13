@@ -2207,6 +2207,71 @@ describe('リストを作る・直す・消す（設計書 6.11）', () => {
 	});
 });
 
+// 旗鯖fork: 本物のサーバーで、消えた投稿（resolve が 404）まで「取得できませんでした」に数えていた（ホームで 41 件。V1）。
+describe('消えた投稿（404）は「取得できませんでした」に数えない', () => {
+	const gone = `${concrntProfileUri(other, 'main')}/posts/gone`;
+	const broken = `${concrntProfileUri(other, 'main')}/posts/broken`;
+
+	/** gone は 404（ConcrntProtocolError('network', 404)）、broken は 500。名無しの読み直しも同じ答え。 */
+	function withMissing() {
+		const made = setup();
+		const read = async (uri: string) => {
+			if (uri === gone) throw new ConcrntProtocolError('network', 404);
+			if (uri === broken) throw new ConcrntProtocolError('network', 500);
+			const document = made.docs.get(uri);
+			if (!document) throw new Error('missing');
+			return structuredClone(document);
+		};
+		made.api.getDocument.mockImplementation(read);
+		made.anonymous.getDocument.mockImplementation(read);
+		return made;
+	}
+
+	test('TL：404 は黙って飛ばし、ほかの失敗は数える', async () => {
+		const { api, service } = withMissing();
+		api.getTimelineRanged.mockResolvedValue([{ href: original, timestamp: date }, { href: gone, timestamp: date }, { href: broken, timestamp: date }]);
+		const page = await service.getTimeline('main');
+		expect(page.items.map(item => item.uri)).toEqual([original]);
+		expect(page.unavailable).toBe(1);
+	});
+
+	test('@concrnt/client の NotFoundError も 404 とみる', async () => {
+		const { api, anonymous, service } = withMissing();
+		const notFound = async (uri: string) => { throw new NotFoundError('missing', uri); };
+		api.getDocument.mockImplementation(notFound);
+		anonymous.getDocument.mockImplementation(notFound);
+		api.getTimelineRanged.mockResolvedValue([{ href: gone, timestamp: date }]);
+		expect((await service.getTimeline('main')).unavailable).toBe(0);
+	});
+
+	test('ユーザーの TL：404 は黙って飛ばし、ほかの失敗は数える', async () => {
+		const { api, service } = withMissing();
+		const prefix = `${concrntTimelineUri(other, 'main', 'home')}/`;
+		api.query.mockResolvedValue({ items: [gone, broken, original].map((href, index) => signed(record(`${prefix}${index}`, schemas.reference, { href }, other), `ccfs://ref${index}`)), next: null, prev: null });
+		const page = await service.getUserTimeline(other, 'main', 'posts');
+		expect(page.items.map(item => item.uri)).toEqual([original]);
+		expect(page.unavailable).toBe(1);
+	});
+
+	test('通知：参照の先が 404 なら黙って飛ばし、ほかの失敗は数える', async () => {
+		const { api, service } = withMissing();
+		const prefix = `${concrntTimelineUri(self, 'main', 'notify')}/`;
+		api.query.mockResolvedValue({ items: [gone, broken].map((href, index) => signed(record(`${prefix}${index}`, schemas.reference, { href }), `ccfs://notify${index}`)), next: null, prev: null });
+		const page = await service.getNotifications('main');
+		expect(page.items).toEqual([]);
+		expect(page.unavailable).toBe(1);
+	});
+
+	test('投稿の返信の一覧：404 は黙って飛ばし、ほかの失敗は数える', async () => {
+		const { api, service } = withMissing();
+		const association = (target: string) => signed({ kind: 'association', schema: schemas.replyAssociation, author: other, associate: original, value: { targetURI: target }, createdAt: date } as Document<unknown>, `ccfs://${other}/${encodeURIComponent(target)}`);
+		api.getAssociations.mockResolvedValue({ items: [association(gone), association(broken)], next: null, prev: null });
+		const page = await service.getAssociations(original, 'reply');
+		expect(page.items).toEqual([]);
+		expect(page.unavailable).toBe(1);
+	});
+});
+
 /**
  * 本物の ConcrntApi（protocol.ts）の commit を通して送る試し。送る前の検査（kind・鍵の持ち主・* の消しの拒みなど）は本物のまま動かし、
  * 検査を通ったあとの通信（自分の entity・サーバーの情報・送り先の解決・送り）だけを作り物にする。

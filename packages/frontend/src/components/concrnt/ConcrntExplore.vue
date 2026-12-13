@@ -160,6 +160,7 @@ import { hasConcrntConsent } from '@/utility/concrnt/consent.js';
 import { concrntState, loadConcrntExploreSort, runConcrntAction, saveConcrntExploreSort } from '@/utility/concrnt/runtime.js';
 import { concrntListState, concrntPinState, concrntPostListKey, openConcrntUser, refreshConcrntLists } from '@/utility/concrnt/composer.js';
 import { CONCRNT_SCHEMAS } from '@/utility/concrnt/service.js';
+import { isConcrntNotFound } from '@/utility/concrnt/protocol.js';
 import { concrntDisplayName } from '@/utility/concrnt/content.js';
 import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
@@ -411,7 +412,8 @@ async function resolvePosts(found: ConcrntPostHit[], gen: number): Promise<void>
 				resolved.set(batch[i].cckv, result.value);
 			});
 			showResolved();
-			unavailable.value += results.filter(result => result.status === 'rejected').length;
+			// 消えた投稿（404）は数えずに黙って飛ばす（service の countUnavailable と同じ）。
+			unavailable.value += results.filter(result => result.status === 'rejected' && !isConcrntNotFound(result.reason)).length;
 		}
 	} finally {
 		if (alive && gen === generation) resolving.value--;

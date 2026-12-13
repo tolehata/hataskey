@@ -280,6 +280,14 @@ async function readWithRetry<T>(work: () => Promise<T>): Promise<T> {
 	}
 }
 
+/**
+ * 読めなかった投稿の数（「N 件の投稿を取得できませんでした」）。消えた投稿（resolve の 404。isConcrntNotFound）は数えずに黙って飛ばす。
+ * それ以外の失敗（権限・通信など）は数える（V1）。
+ */
+function countUnavailable(results: PromiseSettledResult<unknown>[]): number {
+	return results.filter(result => result.status === 'rejected' && !isNotFound(result.reason)).length;
+}
+
 /** Bounded parallelism so one timeline page does not open hundreds of requests at once. */
 async function settleLimited<T, R>(items: T[], limit: number, work: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
 	const results: PromiseSettledResult<R>[] = new Array(items.length);
@@ -606,7 +614,7 @@ export class ConcrntService {
 			.filter(message => kind !== 'media' || message.media.length > 0);
 		return {
 			items,
-			unavailable: resolved.filter(result => result.status === 'rejected').length,
+			unavailable: countUnavailable(resolved),
 			next: page.next && page.next !== cursor ? page.next : null,
 		};
 	}
@@ -700,7 +708,7 @@ export class ConcrntService {
 		this.check();
 		return {
 			items: resolved.flatMap(result => result.status === 'fulfilled' ? [result.value] : []),
-			unavailable: resolved.filter(result => result.status === 'rejected').length,
+			unavailable: countUnavailable(resolved),
 			next,
 		};
 	}
@@ -1183,7 +1191,7 @@ export class ConcrntService {
 		const resolved = await settleLimited([...new Set(fresh.map(row => row.href!))], READ_CONCURRENCY, uri => this.getMessage(uri));
 		this.check();
 		const items = resolved.flatMap(result => result.status === 'fulfilled' ? [result.value] : []);
-		const unavailable = resolved.filter(result => result.status === 'rejected').length;
+		const unavailable = countUnavailable(resolved);
 		const oldest = rows.length ? Math.min(...rows.map(row => new Date(row.timestamp).getTime())) : NaN;
 		const boundary = rows.filter(row => new Date(row.timestamp).getTime() === oldest).flatMap(row => row.href ? [row.href] : []);
 		const previous = before.until === new Date(oldest || 0).toISOString() ? [...seen] : [];
@@ -1225,7 +1233,7 @@ export class ConcrntService {
 			} satisfies ConcrntNotification;
 		});
 		this.check();
-		return { items: resolved.flatMap(item => item.status === 'fulfilled' ? [item.value] : []), next: page.next === cursor ? null : page.next, unavailable: resolved.filter(item => item.status === 'rejected').length };
+		return { items: resolved.flatMap(item => item.status === 'fulfilled' ? [item.value] : []), next: page.next === cursor ? null : page.next, unavailable: countUnavailable(resolved) };
 	}
 
 	/** This is an observation at request time, not a complete policy evaluator. */
