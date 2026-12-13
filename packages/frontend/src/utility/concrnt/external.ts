@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { NotFoundError } from '@concrnt/client';
 import { safeConcrntMediaUrl } from './content.js';
 import type { ConcrntService } from './service.js';
 import type { ConcrntMedia, ConcrntMessage } from './types.js';
@@ -151,6 +152,13 @@ async function resolveBluesky(service: ConcrntService, ref: Extract<Ref, { origi
 	};
 }
 
+/** 本物の NotFoundError（name は 'Error' のまま）と、network の status 404 の形。 */
+function isNotFound(error: unknown): boolean {
+	if (error instanceof NotFoundError) return true;
+	const detail = error as { code?: unknown; status?: unknown } | null;
+	return detail?.code === 'network' && detail.status === 404;
+}
+
 /**
  * AP・Bluesky の投稿の中身をコンカレのサーバーで取る。取れない（404・つながらない）ときは null。
  * 結果は 5 分覚え、同じ URL を同時に二度取りに行かない。つながらない失敗は覚えない。
@@ -159,8 +167,9 @@ export function resolveConcrntExternal(service: ConcrntService, ref: Ref): Promi
 	const key = `${service.domain}\n${ref.origin === 'ap' ? ref.noteUrl : ref.atUri}`;
 	const hit = cache.get(key);
 	if (hit && Date.now() - hit.at < TTL) return hit.promise;
-	const promise = (ref.origin === 'ap' ? resolveAp(service, ref) : resolveBluesky(service, ref)).catch(error => {
-		if ((error as Error | undefined)?.name !== 'NotFoundError') cache.delete(key);
+	const promise: Promise<ConcrntExternalPost | null> = (ref.origin === 'ap' ? resolveAp(service, ref) : resolveBluesky(service, ref)).catch(error => {
+		// 404 は null のまま覚える。ほかの失敗（つながらない等）は、まだ自分の分なら消して次に取り直せるようにする。
+		if (!isNotFound(error) && cache.get(key)?.promise === promise) cache.delete(key);
 		return null;
 	});
 	cache.set(key, { at: Date.now(), promise });

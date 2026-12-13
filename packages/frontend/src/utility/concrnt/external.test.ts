@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { NotFoundError } from '@concrnt/client';
 import { describe, expect, test, vi } from 'vitest';
 import { resolveConcrntExternal } from './external.js';
 import type { ConcrntService } from './service.js';
@@ -75,9 +76,15 @@ describe('Bluesky の中身', () => {
 });
 
 describe('取れないとき・覚え', () => {
-	test('404 は null', async () => {
-		const { service } = serviceOf(() => Object.assign(new Error('404'), { name: 'NotFoundError' }));
-		expect(await resolveConcrntExternal(service, apRef(10))).toBeNull();
+	test('404 は null で、続けて呼んでも取り直さない（本物の NotFoundError と network の 404）', async () => {
+		const real = serviceOf(() => new NotFoundError('404', 'u'));
+		expect(await resolveConcrntExternal(real.service, apRef(10))).toBeNull();
+		expect(await resolveConcrntExternal(real.service, apRef(10))).toBeNull();
+		expect(real.callConcrntApi).toHaveBeenCalledTimes(1);
+		const net = serviceOf(() => Object.assign(new Error('404'), { code: 'network', status: 404 }));
+		await resolveConcrntExternal(net.service, apRef(13));
+		await resolveConcrntExternal(net.service, apRef(13));
+		expect(net.callConcrntApi).toHaveBeenCalledTimes(1);
 	});
 
 	test('同じ noteUrl は同時にも続けても api を 1 回だけ呼ぶ', async () => {
