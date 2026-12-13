@@ -15,6 +15,7 @@ const calls = vi.hoisted(() => ({
 	streams: [] as Array<{ options: Record<string, any>; setTimelines: ReturnType<typeof vi.fn>; setSocket: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; resume: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
 }));
 vi.mock('@/utility/concrnt/realtime.js', () => ({
+	CONCRNT_POLL_INTERVAL_MS: 30000,
 	createConcrntTimelineStream: (options: Record<string, any>) => {
 		const stream = { options, setTimelines: vi.fn(), setSocket: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn() };
 		calls.streams.push(stream);
@@ -448,7 +449,7 @@ describe('CTL realtime: Hataskey の「リアルタイム」の切り替え', ()
 		expect(bodies(target)[0]).toContain('新着 two');
 		store.r.realtimeMode.value = true;
 		await flush();
-		expect(stream.setSocket).toHaveBeenLastCalledWith(true, 10000);
+		expect(stream.setSocket).toHaveBeenLastCalledWith(true, 30000);
 		// 隠れている（CTL を出していない）間は、どちらでも止まる。
 		props.active = false;
 		await flush();
@@ -459,5 +460,13 @@ describe('CTL realtime: Hataskey の「リアルタイム」の切り替え', ()
 		await flush();
 		expect(stream.setSocket).toHaveBeenLastCalledWith(false, 10000);
 		expect(stream.resume).toHaveBeenCalledTimes(1);
+		// socket を使う状態で隠して戻しても、つながらないときの取りに行きは 30 秒のまま（10 秒にしない）。
+		store.r.realtimeMode.value = true;
+		await flush();
+		props.active = false;
+		await flush();
+		props.active = true;
+		await flush();
+		expect(stream.setSocket).toHaveBeenLastCalledWith(true, 30000);
 	});
 });

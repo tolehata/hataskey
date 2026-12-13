@@ -75,7 +75,7 @@ import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import { concrntState as state, initializeConcrnt, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntListState as lists, concrntPostedRevision, concrntSelectedList, openConcrntHistory, openConcrntPostForm, refreshConcrntLists, selectConcrntList } from '@/utility/concrnt/composer.js';
 import { storeConcrntMessage } from '@/utility/concrnt/message-cache.js';
-import { createConcrntTimelineStream } from '@/utility/concrnt/realtime.js';
+import { CONCRNT_POLL_INTERVAL_MS, createConcrntTimelineStream } from '@/utility/concrnt/realtime.js';
 import { useHataskeyTimelineNewNotes } from '@/utility/hataskey-timeline-new-notes.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { i18n } from '@/i18n.js';
@@ -236,7 +236,7 @@ function syncStream(): void {
 		publishRealtime(null);
 		return;
 	}
-	if (stream) { stream.setSocket(realtimeOn.value, pollingMs()); stream.resume(); return; }
+	if (stream) { stream.setSocket(realtimeOn.value, realtimeOn.value ? CONCRNT_POLL_INTERVAL_MS : pollingMs()); stream.resume(); return; }
 	const created = createConcrntTimelineStream({
 		socket: realtimeOn.value,
 		pollIntervalMs: realtimeOn.value ? undefined : pollingMs(),
@@ -352,7 +352,7 @@ watch(rootEl, el => {
 watch(listening, syncStream);
 watch(realtimeOn, on => {
 	if (!stream) { syncStream(); return; }
-	stream.setSocket(on, pollingMs());
+	stream.setSocket(on, on ? CONCRNT_POLL_INTERVAL_MS : pollingMs());
 	// 切ったら点は消す（取りに行くだけなので、つながらない印は出さない）。入れたら socket の状態の知らせを待つ。
 	if (!on) publishRealtime(null);
 });

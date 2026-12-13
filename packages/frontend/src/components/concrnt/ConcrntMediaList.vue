@@ -6,7 +6,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <!--
 CTL の添付。画像と、プロキシ経由のサムネイルがある動画は MkMediaList にそのまま渡す。
 サムネイルが無い動画・音声・HLS は、MkMediaVideo が描いた時点で <video> から相手のサーバーを読んでしまう（押していなくても IP が届く）ので、
-「押すと再生」の覆いにして、押すまで <video> も <source> も描かない。センシティブの覆いがあるときは、そちらを先に外す。
+「押すと再生」の覆いにして、押すまで <video> も <source> も描かない。押したら Hataskey の MkLightbox（MkMediaList が開くのと同じビューア）を直に開いて、1 回で再生する
+（MkMediaVideo を挟むと、最初のこまに替わるだけで再生にもう 1 回かかり、覆いも二重になる）。
+センシティブ・「常に隠す」・データセーバーの覆いは、こちらが先に受け持つ（shouldHideFileByDefault）。
 -->
 
 <template>
@@ -15,28 +17,30 @@ CTL の添付。画像と、プロキシ経由のサムネイルがある動画�
 	<template v-for="file in covered" :key="file.id">
 		<button v-if="hiddenBySensitive(file)" type="button" class="_button" :class="$style.cover" data-concrnt-sensitive-cover="" @click="revealSensitive(file)">
 			<span :class="$style.coverText">
-				<b><i :class="file.isSensitive ? 'ti ti-eye-exclamation' : 'ti ti-movie'" aria-hidden="true"></i> {{ file.isSensitive ? i18n.ts.sensitive : i18n.ts.video }}</b>
+				<b><i :class="file.isSensitive ? 'ti ti-eye-exclamation' : kindIcon(file)" aria-hidden="true"></i> {{ file.isSensitive ? i18n.ts.sensitive : kindLabel(file) }}</b>
 				<span>{{ i18n.ts.clickToShow }}</span>
 			</span>
 		</button>
-		<button v-else-if="!played.has(file.id)" type="button" class="_button" :class="$style.cover" data-concrnt-play-cover="" @click="played.add(file.id)">
+		<button v-else-if="!played.has(file.id)" type="button" class="_button" :class="$style.cover" data-concrnt-play-cover="" @click="play(file, $event)">
 			<span :class="$style.coverText">
 				<i class="ti ti-player-play" :class="$style.playIcon" aria-hidden="true"></i>
 				<span>{{ noteCopy.playFromOrigin }}</span>
 			</span>
 		</button>
-		<!-- 押したあとは、利用者の操作なので元の URL で再生する。覆いは外したので、MkMediaVideo の覆いが二重に出ないようにする。 -->
-		<MkMediaList v-else :mediaList="[{ ...file, isSensitive: false }]"/>
+		<!-- ビューアで開けない型（HLS）は、押したあとに MkMediaList の「ファイル」の行を出す（読み込みはしない）。 -->
+		<MkMediaList v-else :mediaList="[file]"/>
 	</template>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, reactive } from 'vue';
+import { computed, markRaw, reactive } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import MkMediaList from '@/components/MkMediaList.vue';
 import { concrntNeedsPlayCover } from '@/utility/concrnt/content.js';
 import { canRevealFile, shouldHideFileByDefault } from '@/utility/sensitive-file.js';
+import * as os from '@/os.js';
+import { getType, isPreviewable } from '@/utility/lightbox.js';
 import { i18n } from '@/i18n.js';
 
 const noteCopy = i18n.ts._hata._concrnt._note;
@@ -49,7 +53,24 @@ const played = reactive(new Set<string>());
 const revealed = reactive(new Set<string>());
 
 function hiddenBySensitive(file: Misskey.entities.DriveFile): boolean {
-	return !revealed.has(file.id) && shouldHideFileByDefault(file, true);
+	return !revealed.has(file.id) && shouldHideFileByDefault(file);
+}
+
+const isAudio = (file: Misskey.entities.DriveFile): boolean => file.type.startsWith('audio/');
+const kindIcon = (file: Misskey.entities.DriveFile): string => isAudio(file) ? 'ti ti-music' : 'ti ti-movie';
+const kindLabel = (file: Misskey.entities.DriveFile): string => isAudio(file) ? i18n.ts.audio : i18n.ts.video;
+
+async function play(file: Misskey.entities.DriveFile, ev: MouseEvent): Promise<void> {
+	if (!isPreviewable(file.type)) { played.add(file.id); return; }
+	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkLightbox.vue').then(x => x.default), {
+		defaultIndex: 0,
+		contents: [{
+			id: file.id, type: getType(file.type), url: file.url, thumbnailUrl: file.thumbnailUrl, width: file.properties.width, height: file.properties.height,
+			filename: file.name, file, sourceElement: ev.currentTarget instanceof HTMLElement ? markRaw(ev.currentTarget) : null,
+		}],
+		// 覆いはこちらで外したので、ビューアの中で二重に覆わない。
+		initiallyRevealedContentIds: [file.id],
+	}, { closed: () => dispose() });
 }
 
 async function revealSensitive(file: Misskey.entities.DriveFile): Promise<void> {
