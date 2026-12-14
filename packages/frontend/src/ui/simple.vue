@@ -607,7 +607,8 @@ import { prefer } from '@/preferences.js';
 import { cleanupStaleUiElements } from '@/utility/ui-cleanup.js';
 import { clearCache } from '@/utility/clear-cache.js';
 import { playHataIconMotion, playHataNavigationMotion } from '@/utility/hata-icon-motion.js';
-import { createHataTopTabIndicator, createHataTopTabRevealHooks } from '@/utility/hata-top-tab-motion.js';
+import { createHataTopTabRevealHooks } from '@/utility/hata-top-tab-motion.js';
+import { useHataNavIndicator } from '@/composables/use-hata-nav-indicator.js';
 import { createHataTimelineCollapseEffect } from '@/utility/hata-timeline-collapse-effect.js';
 import { getAccountMenu, updateCurrentAccount } from '@/accounts.js';
 import { instance } from '@/instance.js';
@@ -2499,7 +2500,6 @@ function setHighlightsButton(element: unknown) {
 // 旗鯖fork: 上のナビバーのタブを替えたら、下に敷いたピルを前のタブから滑らせ、名前を幅ごと伸び縮みさせる
 const topTabIndicatorEl = ref<HTMLElement | null>(null);
 const topTabReveal = createHataTopTabRevealHooks({ motion: () => newNotesMotionEnabled.value });
-const topTabIndicator = createHataTopTabIndicator({ indicator: () => topTabIndicatorEl.value, motion: () => newNotesMotionEnabled.value });
 // 選ばれて見えるタブ（data-top-tab）。いくつも重なるときは、ハイライト・リスト・アンテナ・チャンネル・TL の順に 1 つを選ぶ
 const activeTopTab = computed<string | null>(() => {
 	if (highlightsOpen.value) return 'highlights';
@@ -2509,40 +2509,10 @@ const activeTopTab = computed<string | null>(() => {
 	return tab.value;
 });
 const topTabIndicatorVariant = computed(() => activeTopTab.value === 'highlights' ? 'accent' : activeTopTab.value === 'list' || activeTopTab.value === 'antenna' ? 'collection' : 'plain');
-let topTabResize: ResizeObserver | null = null;
-let topTabObserved: HTMLElement | null = null;
-
-function findTopTab(key: string | null): HTMLElement | null {
-	if (key == null) return null;
-	return Array.from(topTabIndicatorEl.value?.parentElement?.querySelectorAll<HTMLElement>('[data-top-tab]') ?? []).find(element => element.dataset.topTab === key) ?? null;
-}
-
-function syncTopTabIndicator() {
-	const target = findTopTab(activeTopTab.value);
-	if (topTabObserved !== target) {
-		if (topTabObserved) topTabResize?.unobserve(topTabObserved);
-		if (target) topTabResize?.observe(target);
-		topTabObserved = target;
-	}
-	topTabIndicator.moveTo(target);
-}
-
-watch(topTabIndicatorEl, (element, _old, onCleanup) => {
-	const container = element?.parentElement;
-	if (!container) return;
-	topTabObserved = null;
-	topTabResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => topTabIndicator.sync()) : null;
-	topTabResize?.observe(container);
-	syncTopTabIndicator();
-	onCleanup(() => {
-		topTabResize?.disconnect();
-		topTabResize = null;
-		topTabObserved = null;
-		topTabIndicator.dispose();
-	});
-}, { flush: 'post' });
-watch([activeTopTab, highlightTopTabs, showOHTL, showOLTL, showCTL], syncTopTabIndicator, { flush: 'post' });
-onUnmounted(() => { topTabResize?.disconnect(); topTabIndicator.dispose(); });
+useHataNavIndicator({
+	indicator: topTabIndicatorEl, active: () => activeTopTab.value, attribute: 'topTab',
+	motion: () => newNotesMotionEnabled.value, sources: [highlightTopTabs, showOHTL, showOLTL, showCTL],
+});
 
 function onHighlightsMounted() {
 	// Changing the backing TL mounts this view after the outer tab has finished leaving.
