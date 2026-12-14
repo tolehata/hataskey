@@ -393,19 +393,21 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :inert="navbarSearchOpen" :aria-label="i18n.ts.menu" @click="playSimpleNavMotion($event, 'layout'); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
 							<span v-if="visibleBottomNav.length > 0" :class="$style.navDivider" aria-hidden="true"></span>
 							<template v-for="item in visibleBottomNav" :key="item.id">
-								<button v-if="item.id==='search'" :ref="setNavbarSearchTrigger" :class="[$style.navBtn, { [$style.navActive]: navbarSearchOpen || isSearchPage }]" :aria-label="navbarSearchOpen ? i18n.ts.close : i18n.ts.search" :aria-expanded="navbarSearchOpen" aria-haspopup="dialog" data-navbar-search-toggle @click="toggleNavbarSearch"><span :class="$style.navbarSearchIcons" :data-open="navbarSearchOpen"><i class="ti ti-search" :class="$style.navbarSearchIcon" aria-hidden="true"></i><i class="ti ti-x" :class="$style.navbarSearchCloseIcon" aria-hidden="true"></i></span></button>
-								<button v-else-if="item.id==='home'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHomeTL }]" :aria-label="i18n.ts.home" @click="playSimpleNavMotion($event, 'home'); goHome()"><i class="ti ti-home"></i></button>
-								<button v-else-if="item.id==='notifications'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isNotifPage }]" :aria-label="i18n.ts.notifications" @click="playSimpleNavMotion($event, 'notifications'); goToNotifications()">
+								<button v-if="item.id==='search'" :ref="setNavbarSearchTrigger" :class="[$style.navBtn, { [$style.navActive]: navbarSearchOpen || isSearchPage }]" data-bottom-nav="search" :aria-label="navbarSearchOpen ? i18n.ts.close : i18n.ts.search" :aria-expanded="navbarSearchOpen" aria-haspopup="dialog" data-navbar-search-toggle @click="toggleNavbarSearch"><span :class="$style.navbarSearchIcons" :data-open="navbarSearchOpen"><i class="ti ti-search" :class="$style.navbarSearchIcon" aria-hidden="true"></i><i class="ti ti-x" :class="$style.navbarSearchCloseIcon" aria-hidden="true"></i></span></button>
+								<button v-else-if="item.id==='home'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHomeTL }]" data-bottom-nav="home" :aria-label="i18n.ts.home" @click="playSimpleNavMotion($event, 'home'); goHome()"><i class="ti ti-home"></i></button>
+								<button v-else-if="item.id==='notifications'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isNotifPage }]" data-bottom-nav="notifications" :aria-label="i18n.ts.notifications" @click="playSimpleNavMotion($event, 'notifications'); goToNotifications()">
 									<i class="ti ti-bell"></i>
 									<template v-if="hasUnreadNotif">
 										<span v-if="showUnreadNotifCount && unreadNotifCount > 0" :class="$style.badgeCount">{{ unreadNotifCount > 99 ? '99+' : unreadNotifCount }}</span>
 										<span v-else :class="$style.badge"></span>
 									</template>
 								</button>
-								<button v-else-if="item.id==='hatagoes'" :disabled="navbarSearchOpen" aria-label="Hatask" :class="[$style.navBtn, { [$style.navActive]: isHataGoesPage && !isHataFeedPage }]" @click="playSimpleNavMotion($event, 'hatagoes'); goToHataGoes()"><HataAppNavIcon app="hatagoes" :size="22"/></button>
-								<button v-else-if="item.id==='hatafeed'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHataFeedPage }]" @click="playSimpleNavMotion($event, 'hatafeed'); goToHataFeed()"><HataAppNavIcon app="hatafeed" :size="22" :monochrome="footerIsDark"/></button>
+								<button v-else-if="item.id==='hatagoes'" :disabled="navbarSearchOpen" aria-label="Hatask" :class="[$style.navBtn, { [$style.navActive]: isHataGoesPage && !isHataFeedPage }]" data-bottom-nav="hatagoes" @click="playSimpleNavMotion($event, 'hatagoes'); goToHataGoes()"><HataAppNavIcon app="hatagoes" :size="22"/></button>
+								<button v-else-if="item.id==='hatafeed'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHataFeedPage }]" data-bottom-nav="hatafeed" @click="playSimpleNavMotion($event, 'hatafeed'); goToHataFeed()"><HataAppNavIcon app="hatafeed" :size="22" :monochrome="footerIsDark"/></button>
 								<button v-else-if="item.id==='widgets'" :disabled="navbarSearchOpen" :class="$style.navBtn" @click="playSimpleNavMotion($event, 'widgets'); widgetsShowing = true"><i class="ti ti-apps"></i></button>
 							</template>
+							<!-- 旗鯖fork: 選んだボタンの下の丸は 1 つだけにし、ボタンを替えたら前のボタンから滑らせる（use-hata-nav-indicator.ts） -->
+							<span ref="bottomNavIndicatorEl" :class="$style.bottomNavIndicator" data-visible="false" aria-hidden="true"></span>
 						</div>
 					</div>
 				</div>
@@ -2545,6 +2547,21 @@ useHataNavIndicator({
 	motion: () => newNotesMotionEnabled.value, sources: [highlightTopTabs, showOHTL, showOLTL, showCTL],
 });
 
+// 旗鯖fork: 下のナビバーも、選んだボタンの下の丸を 1 つにし、前のボタンから滑らせる（判定は各ボタンの navActive と同じ）
+const bottomNavIndicatorEl = ref<HTMLElement | null>(null);
+const activeBottomNav = computed<string | null>(() => {
+	if (navbarSearchOpen.value || isSearchPage.value) return 'search';
+	if (isHomeTL.value) return 'home';
+	if (isNotifPage.value) return 'notifications';
+	if (isHataFeedPage.value) return 'hatafeed';
+	if (isHataGoesPage.value) return 'hatagoes';
+	return null;
+});
+useHataNavIndicator({
+	indicator: bottomNavIndicatorEl, active: () => activeBottomNav.value, attribute: 'bottomNav',
+	motion: () => newNotesMotionEnabled.value, sources: [visibleBottomNav],
+});
+
 function onHighlightsMounted() {
 	// Changing the backing TL mounts this view after the outer tab has finished leaving.
 	if (!highlightsOpen.value || highlightViewTarget.value != null || !highlightReturnTab.value || isPageView.value || deckActive.value) return;
@@ -4571,8 +4588,16 @@ onUnmounted(() => {
 .bottomBarDark .navBtn,
 .bottomBarLight .navBtn { color:color-mix(in srgb,var(--MI_THEME-fg) 76%,transparent); }
 .navActive { color:var(--MI_THEME-accent) !important; }
-.bottomBarDark .navActive { background:rgba(255,255,255,.1); }
-.bottomBarLight .navActive { background:rgba(0,0,0,.06); }
+// 旗鯖fork: 選んだボタンの背景は、ボタンごとに塗らず、1 つの丸を滑らせて敷く（位置は use-hata-nav-indicator.ts が合わせる）
+.bottomNavRow { position:relative; isolation:isolate; }
+.bottomNavIndicator {
+    position:absolute; top:0; left:0; z-index:-1; width:0; height:0;
+    border-radius:9999px; pointer-events:none; will-change:transform,width;
+    transition:opacity .2s ease;
+    &[data-visible='false'] { opacity:0; }
+}
+.bottomBarDark .bottomNavIndicator { background:rgba(255,255,255,.1); }
+.bottomBarLight .bottomNavIndicator { background:rgba(0,0,0,.06); }
 
 // ナビの部屋（≡・仕切り・ボタン）と、その右端にかみ合う投稿の丸。
 // 部屋は clip-path でえぐり、縁の線と影は同じパスの SVG で描く。影を祖先の filter にすると、部屋のすりガラスのぼかしが効かなくなる
