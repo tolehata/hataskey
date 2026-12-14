@@ -4,7 +4,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="[$style.root, { [$style.inline]: inline, [$style.colored]: colored, [$style.mini]: mini, [$style.em]: em }]">
+<div :class="[$style.root, { [$style.inline]: inline, [$style.colored]: colored, [$style.mini]: mini, [$style.em]: em }]" :data-hata-loading-block="(!inline && !mini && !em) || undefined">
+	<!-- 旗鯖fork: ふつうの大きさの読み込み中には印を付ける（Hataskey UI のタイムラインの切り替えで、次の TL が読み込みを終えるまで前の TL を見せておくため） -->
 	<!-- 旗鯖fork(2026-12-02): ハタキュテーマ（Hatask・Hatady・HataFeed の中）では、ふつうの大きさの読み込み中だけスピナーのかわりに待っているハタキュ。
 	     行の中・小さいもの・文字の大きさのものはスピナーのまま -->
 	<HataKyuArt name="loadingWait" spot="loading" :when="!inline && !mini && !em">

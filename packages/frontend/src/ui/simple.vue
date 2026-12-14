@@ -333,7 +333,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div ref="contentEl" :inert="navbarSearchOpen" data-timeline-tab-gestures :class="$style.content" @scroll="onContentScroll" @wheel="onContentWheel">
 				<div v-show="!isPageView && !deckActive" style="height: 100%;">
 					<div v-if="showFixedPostForm" v-show="!isExternalTab && !isHatadyTab && !isConcrntTab && !highlightsOpen" :inert="isExternalTab || isHatadyTab || isConcrntTab || highlightsOpen" :class="$style.fixedFormHost"><MkPostForm :class="$style.fixedPostForm" class="_panel" fixed acceptVisibilityCopy :autofocus="false"/></div>
-					<Transition :css="newNotesMotionEnabled" :enterActiveClass="$style.timelineEnterActive" :leaveActiveClass="$style.timelineLeaveActive" :enterFromClass="$style.timelineEnterFrom" :enterToClass="$style.timelineEnterTo" :leaveFromClass="$style.timelineLeaveFrom" :leaveToClass="$style.timelineLeaveTo" :mode="newNotesMotionEnabled ? 'out-in' : undefined" @beforeLeave="prepareTimelineLeave">
+					<!-- 旗鯖fork: タブを替えたら、前の TL と次の TL を重ねて同時に横へ滑らせる（hata-timeline-switch-motion.ts）。間に空白も読み込み中の表示も挟まない -->
+					<Transition :css="false" @beforeLeave="prepareTimelineLeave" @leave="timelineSwitchMotion.onLeave" @enter="timelineSwitchMotion.onEnter">
 						<div :key="tab + String(withRenotes) + String(withSensitive) + String(onlyFiles)" data-hata-collapse-items :data-hatady-bar="hatadyBarShown ? 'on' : undefined" :class="[$style.timelineContainer, { [$style.timelineContainerWithFixedForm]: showFixedPostForm && !isExternalTab && !isHatadyTab && !highlightsOpen, [$style.timelineContainerConcrntHidden]: isConcrntTab }]" :style="{ '--timeline-slide-direction': timelineSlideDirection }" :data-timeline-motion="newNotesMotionEnabled" :data-glass-bg="timelineGlassBg ? 'on' : undefined" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 							<div v-show="!highlightsOpen" ref="highlightNativeView" :inert="highlightViewTarget != null" data-highlight-native-view>
 								<div v-if="highlightHistory || highlightLoading || highlightError" ref="highlightNavigationBar" tabindex="-1" data-highlight-navigation-controls :class="$style.highlightNavigation" :data-motion="newNotesMotionEnabled">
@@ -609,6 +610,7 @@ import { clearCache } from '@/utility/clear-cache.js';
 import { playHataIconMotion, playHataNavigationMotion } from '@/utility/hata-icon-motion.js';
 import { createHataTopTabRevealHooks } from '@/utility/hata-top-tab-motion.js';
 import { useHataNavIndicator } from '@/composables/use-hata-nav-indicator.js';
+import { createHataTimelineSwitchMotion } from '@/utility/hata-timeline-switch-motion.js';
 import { createHataTimelineCollapseEffect } from '@/utility/hata-timeline-collapse-effect.js';
 import { getAccountMenu, updateCurrentAccount } from '@/accounts.js';
 import { instance } from '@/instance.js';
@@ -1771,6 +1773,15 @@ const sidebarGroups = computed(() => {
 function prepareTimelineLeave(element: Element) {
 	if (element instanceof HTMLElement) element.style.setProperty('--timeline-slide-direction', String(timelineSlideDirection.value));
 }
+
+// 旗鯖fork: 前の TL は見えていた位置のまま残し、次の TL が読み込みを終えたら（長くても 0.45 秒で）両方を一緒に滑らせる
+const timelineSwitchMotion = createHataTimelineSwitchMotion({
+	motion: () => newNotesMotionEnabled.value,
+	direction: () => timelineSlideDirection.value,
+	scroller: () => contentEl.value,
+	isReady: element => element.querySelector('[data-hata-loading-block]') == null,
+});
+onUnmounted(() => timelineSwitchMotion.dispose());
 
 const switchTab = (t:TabType) => {
 	if (!isHataskeyTimelineAllowed(t)) return;
@@ -4460,16 +4471,10 @@ onUnmounted(() => {
     padding-top:calc(68px + env(safe-area-inset-top,0px));
 }
 
-// ===== タブの方向に沿ったスライドとフェード（合計約300ms） =====
-.timelineEnterActive { transition:opacity .18s ease, transform .18s cubic-bezier(.22,1,.36,1); }
-.timelineLeaveActive { transition:opacity .12s ease, transform .12s cubic-bezier(.22,1,.36,1); }
-.timelineEnterFrom { opacity:0; transform:translateX(calc(var(--timeline-slide-direction,1) * 24px)); }
-.timelineLeaveTo { opacity:0; transform:translateX(calc(var(--timeline-slide-direction,1) * -24px)); }
-.timelineEnterTo, .timelineLeaveFrom { opacity:1; transform:translateX(0); }
+// ===== タブの方向に沿って、前の TL と次の TL を重ねて滑らせる（hata-timeline-switch-motion.ts） =====
 .timelineContainer[data-timeline-motion='false'] { transition:none!important; }
-@media(prefers-reduced-motion:reduce) {
-    .timelineEnterActive, .timelineLeaveActive { transition:none!important; }
-}
+// 滑っている間は、横にはみ出た TL でスクロールバーが出ないようにする
+.content[data-timeline-switching='true'] { overflow-x:hidden; }
 
 // ===== ボトムバー =====
 .navbarSearchScrim { position:fixed; inset:0; z-index:199; background:#0002; touch-action:none; }

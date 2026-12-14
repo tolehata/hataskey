@@ -13,6 +13,7 @@ import { normalizeTopNavIcons } from '@/utility/timeline-icons.js';
 import { createTimelineTabGestures } from '@/utility/timeline-tab-gestures.js';
 import { resolveHighlightSource, resolveHighlightTab } from '@/utility/timeline-highlight-tabs.js';
 import { createHataTopTabRevealHooks } from '@/utility/hata-top-tab-motion.js';
+import { createHataTimelineSwitchMotion } from '@/utility/hata-timeline-switch-motion.js';
 
 const filename = 'src/ui/simple.vue';
 const descriptor = parse(readFileSync(resolve(process.cwd(), filename), 'utf8'), { filename }).descriptor;
@@ -169,6 +170,7 @@ async function mount(manualMotion = false, allowed = (_id: string) => true) {
 				...bindings, ...state, $style: classes,
 				simpleMenuDisplayLabel: (_id: string, label: string) => label, playSimpleNavMotion: vi.fn(),
 				topTabReveal: createHataTopTabRevealHooks({ motion: () => false }),
+				timelineSwitchMotion: createHataTimelineSwitchMotion({ motion: () => false, direction: () => 1, scroller: () => null }),
 				showFixedPostForm: true, isExternalTab: false, isHatadyTab: Vue.computed(() => tab.value === 'hatady'), isConcrntTab: false, concrntMounted: false,
 				timelineGlassBg: false, normalLtlVoteActive: false, nativeNavbarVisible: false,
 				ltlEmojiVoteEffects: null, ltlEmojiVoteNavbarTarget: null, emojiVoteNavbarState: {},

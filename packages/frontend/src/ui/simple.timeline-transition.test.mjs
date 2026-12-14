@@ -4,6 +4,7 @@ import { test } from 'vitest';
 import * as Vue from 'vue';
 import { parse, compileTemplate } from '@vue/compiler-sfc';
 import simpleSource from './simple.vue?raw';
+import { createHataTimelineSwitchMotion } from '@/utility/hata-timeline-switch-motion.js';
 
 const assert = process.getBuiltinModule('assert/strict');
 
@@ -66,7 +67,10 @@ test.each([
 			timelineEnterActive: 'enter', timelineLeaveActive: 'leave', timelineEnterFrom: 'from',
 			timelineEnterTo: 'to', timelineLeaveFrom: 'to', timelineLeaveTo: 'from', timelineContainer: 'tl', timelineContainerConcrntHidden: 'ctl-hidden',
 		},
-		prepareTimelineLeave: () => {}, onTouchStart: () => {}, onTouchMove: () => {},
+		prepareTimelineLeave: () => {},
+		// 本物の重ねて滑らせる動き。試しの待ち時間（100ms）に収まるよう、長さだけ縮める
+		timelineSwitchMotion: createHataTimelineSwitchMotion({ motion: () => motionEnabled.value, direction: () => 1, scroller: () => null, duration: 20, maxWait: 30 }),
+		onTouchStart: () => {}, onTouchMove: () => {},
 		onTouchEnd: () => {}, onTouchCancel: () => {},
 	});
 	const app = Vue.createApp({ setup: () => state, render: new Function('Vue', compiled.code)(Vue) });
