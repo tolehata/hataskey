@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick } from 'vue';
+import { createApp, defineComponent, h, nextTick, ref } from 'vue';
 import type { ConcrntCrosspostPlan } from '@/utility/concrnt/crosspost.js';
 import { mfmToConcrntCfm, planConcrntCrosspost } from '@/utility/concrnt/crosspost.js';
 import { i18n } from '@/i18n.js';
@@ -147,5 +147,36 @@ describe('ConcrntCrosspostNotice', () => {
 		expect(message.kind).toBe('mfm');
 		expect(message.schema).toBe('https://schema.concrnt.world/m/mfm.json');
 		expect(message.body).toBe('$[tada こんにちは]');
+	});
+
+	test('the preview time stays at the moment it was opened while the text is edited (no future time such as "in 6 seconds")', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		try {
+			vi.setSystemTime(new Date('2026-12-14T03:00:00.000Z'));
+			const plan = ref<ConcrntCrosspostPlan>(send({ body: 'あ' }));
+			const root = window.document.createElement('div');
+			window.document.body.append(root);
+			roots.push(root);
+			createApp(defineComponent({ render: () => h(Notice, { offline: false, plan: plan.value }) })).mount(root);
+			root.querySelector<HTMLElement>('[data-concrnt-crosspost-preview-button]')!.click();
+			await nextTick();
+			expect(calls.messages.at(-1)!.createdAt).toBe('2026-12-14T03:00:00.000Z');
+
+			vi.setSystemTime(new Date('2026-12-14T03:00:06.000Z'));
+			plan.value = send({ body: 'あい' });
+			await nextTick();
+			expect(calls.messages.at(-1)!.body).toBe('あい');
+			expect(calls.messages.at(-1)!.createdAt).toBe('2026-12-14T03:00:00.000Z');
+
+			// 閉じて開き直すと、その時刻になる。
+			const button = root.querySelector<HTMLElement>('[data-concrnt-crosspost-preview-button]')!;
+			button.click();
+			await nextTick();
+			button.click();
+			await nextTick();
+			expect(calls.messages.at(-1)!.createdAt).toBe('2026-12-14T03:00:06.000Z');
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

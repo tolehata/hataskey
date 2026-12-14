@@ -23,7 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<li v-for="(text, index) in warnings" :key="index" :class="$style.line" data-concrnt-crosspost-warning><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ text }}</span></li>
 		</ul>
 		<p v-if="offline" :class="$style.line" data-concrnt-crosspost-offline role="status"><i class="ti ti-plug-connected-x" aria-hidden="true"></i><span>{{ copy.offline }}</span></p>
-		<button class="_button" :class="$style.previewButton" :aria-expanded="previewing" :aria-label="previewing ? i18n.ts.close : copy.previewOpen" :title="previewing ? i18n.ts.close : copy.previewOpen" data-concrnt-crosspost-preview-button @click="previewing = !previewing">
+		<button class="_button" :class="$style.previewButton" :aria-expanded="previewing" :aria-label="previewing ? i18n.ts.close : copy.previewOpen" :title="previewing ? i18n.ts.close : copy.previewOpen" data-concrnt-crosspost-preview-button @click="togglePreview">
 			<i :class="previewing ? 'ti ti-x' : 'ti ti-eye'" aria-hidden="true"></i>
 		</button>
 		<div v-if="previewing" :class="$style.preview" data-concrnt-crosspost-preview inert>
@@ -54,6 +54,13 @@ const props = defineProps<{
 }>();
 
 const previewing = ref(false);
+// 表示の時刻は開いたときに決めて、本文を書き直しても変えない（書くたびに作り直すと「6秒後」のような先の時刻になる）。
+const previewOpenedAt = ref(new Date().toISOString());
+
+function togglePreview(): void {
+	if (!previewing.value) previewOpenedAt.value = new Date().toISOString();
+	previewing.value = !previewing.value;
+}
 
 function warningText(warning: ConcrntCrosspostWarning): string {
 	switch (warning.kind) {
@@ -86,7 +93,7 @@ const previewMessage = computed<ConcrntMessage>(() => {
 		authorName: profile?.name || concrntState.settings.profile,
 		authorAvatarUrl: profile?.avatarUrl,
 		authorProfile: concrntState.settings.profile,
-		createdAt: new Date().toISOString(),
+		createdAt: previewOpenedAt.value,
 		body: send?.body ?? '',
 		emojis: {},
 		media: send ? send.images.map(image => ({ url: image.url, type: image.type, alt: image.comment ?? undefined, ...(image.isSensitive ? { flag: 'warn' } : {}) })) : [],
