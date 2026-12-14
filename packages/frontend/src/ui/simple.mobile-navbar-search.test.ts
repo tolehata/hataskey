@@ -39,7 +39,7 @@ const scriptNames = [
 	'navbarSearchViewportHeight', 'navbarSearchKeyboardInset', 'navbarSearchMaxHeight', 'navbarSearchFocusVersion',
 	'simpleDrawerShowing', 'widgetsShowing', 'showBottomBar', 'showTopBar', 'lastScrollY', 'scrollTimer',
 	'setNavbarSearchTrigger', 'updateNavbarSearchHeight', 'updateNavbarSearchViewport', 'toggleNavbarSearch',
-	'closeNavbarSearch', 'searchFocusTargets', 'onNavbarSearchKeydown', 'onContentScroll', 'openSearch',
+	'closeNavbarSearch', 'searchFocusTargets', 'onNavbarSearchKeydown', 'onContentScroll', 'openSearch', 'navbarDockBite',
 ];
 const statements = setup.statements.filter(statement => {
 	if (ts.isFunctionDeclaration(statement)) return statement.name != null && scriptNames.includes(statement.name.text);
@@ -71,6 +71,7 @@ type SearchState = {
 	closeNavbarSearch: (restore?: boolean) => void;
 	updateNavbarSearchViewport: () => void;
 	openSearch: () => void;
+	navbarDockBite: Vue.ComputedRef<boolean>;
 };
 
 function mount() {
@@ -95,12 +96,15 @@ function mount() {
 		timelinePickerKind: Vue.ref<string | null>(null),
 		visibleBottomNav: Vue.ref([{ id: 'notifications' }, { id: 'search' }, { id: 'home' }]),
 		contentEl: Vue.ref<HTMLElement | null>(null), pullRefresh: { reset: vi.fn() },
+		bottomNavHasPost: Vue.ref(true),
 	};
 	let state!: SearchState;
 	const app = Vue.createApp({ components: { MkMobileNavbarSearch: Search }, setup() {
 		state = new Function(...Object.keys(bindings), code)(...Object.values(bindings)) as SearchState;
+		// 形を測る composable の代わり。えぐりたい間だけパスを返す
+		const navbarDockPath = Vue.computed(() => state.navbarDockBite.value ? 'M28,0 Z' : '');
 		return {
-			...bindings, ...state, i18n: { ts: { search: 'Search', close: 'Close' } },
+			...bindings, ...state, navbarDockPath, i18n: { ts: { search: 'Search', close: 'Close', menu: 'Menu', home: 'Home', notifications: 'Notifications' } },
 			isHataskPage: false, isExternalTab: false, isChannelDetailPage: false, isPageView: false,
 			bottomNavHasPage: false, footerIsDark: true, newNotesMotionEnabled: false,
 			isSearchPage: false, isHomeTL: true, isNotifPage: false, isHataFeedPage: false,
@@ -169,6 +173,32 @@ describe('Hataskey mobile navbar search integration', () => {
 		const destination = window.document.createElement('button'); window.document.body.append(destination); destination.focus();
 		view.bindings.mainRouter.currentRef.value = { path: '/my/notifications' }; await flush();
 		expect(view.state.navbarSearchOpen.value).toBe(false); expect(window.document.activeElement).toBe(destination); destination.remove();
+	});
+
+	it('stops biting the nav room while search is open, and folds the menu and post away', async () => {
+		const view = mount();
+		const dock = () => view.target.querySelector<HTMLElement>('.navDock')!;
+		expect(dock().dataset.dockBite).toBe('true');
+		expect(view.target.querySelector('.navDockEdge')).not.toBeNull();
+		expect(view.target.querySelector('.navDockShadow')).not.toBeNull();
+		await click(view.trigger());
+		expect(dock().dataset.dockBite).toBe('false');
+		expect(view.target.querySelector('.navDockEdge')).toBeNull();
+		expect(view.target.querySelector('.navDockShadow')).toBeNull();
+		expect(view.target.querySelector('.navMenu')?.hasAttribute('inert')).toBe(true);
+		expect(view.target.querySelector('.navPost')?.hasAttribute('inert')).toBe(true);
+		await click(view.trigger());
+		expect(dock().dataset.dockBite).toBe('true');
+		expect(view.target.querySelector('.navMenu')?.hasAttribute('inert')).toBe(false);
+	});
+
+	it('shows a plain round end without the post circle on screens that cannot post', async () => {
+		const view = mount();
+		view.bindings.bottomNavHasPost.value = false; await flush();
+		expect(view.target.querySelector('.navPost')).toBeNull();
+		expect(view.target.querySelector<HTMLElement>('.navDock')!.dataset.dockBite).toBe('false');
+		expect(view.target.querySelector('.navDockEdge')).toBeNull();
+		expect(view.target.querySelector('.bottomSearchBar')!.children).toHaveLength(1);
 	});
 
 	it('excludes drawer, widgets, timeline selection and desktop changes without changing saved nav items', async () => {

@@ -381,44 +381,56 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="navbarSearchOpen" :class="$style.navbarSearchScrim" data-navbar-search-scrim @pointerdown.stop.prevent @click.stop.prevent="closeNavbarSearch()" @touchmove.prevent @wheel.prevent></div>
 			<!-- 通常TL: ナビバー（モバイルのみ） -->
 			<div v-show="!isDesktop && !isHataskPage && !isHataGoesPage && !isExternalTab && !isChannelDetailPage && (!isPageView || bottomNavHasPage)" data-htk-weather-footer data-hata-collapse-group :data-search-open="navbarSearchOpen" :data-search-motion="newNotesMotionEnabled" :style="{ '--navbar-search-keyboard-inset': `${navbarSearchOpen ? navbarSearchKeyboardInset : 0}px` }" :class="[$style.bottomBar, $style.bottomSearchBar, footerIsDark ? $style.bottomBarDark : $style.bottomBarLight, { [$style.bottomBarHidden]: !navbarSearchOpen && (!showBottomBar || widgetsShowing) }]">
-				<button v-if="!isDesktop" :class="$style.sideBtn" :inert="navbarSearchOpen" @click="playSimpleNavMotion($event, 'layout'); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
-				<div ref="navbarSearchShell" :class="[$style.navPill, $style.searchPill]" :data-search-open="navbarSearchOpen" :role="navbarSearchOpen ? 'dialog' : undefined" :aria-modal="navbarSearchOpen ? true : undefined" :aria-label="navbarSearchOpen ? i18n.ts.search : undefined" @keydown="onNavbarSearchKeydown">
-					<div :class="$style.navbarSearchBody" :style="{ height: `${navbarSearchOpen ? Math.min(navbarSearchHeight, navbarSearchMaxHeight) : 0}px` }" :inert="!navbarSearchOpen" :aria-hidden="!navbarSearchOpen">
-						<MkMobileNavbarSearch ref="navbarSearchContent" :active="navbarSearchOpen" :maxHeight="navbarSearchMaxHeight" :motion="newNotesMotionEnabled" @height="updateNavbarSearchHeight" @close="closeNavbarSearch()"/>
-					</div>
-					<div :class="$style.bottomNavRow">
-						<template v-for="item in visibleBottomNav" :key="item.id">
-							<button v-if="item.id==='search'" :ref="setNavbarSearchTrigger" :class="[$style.navBtn, { [$style.navActive]: navbarSearchOpen || isSearchPage }]" :aria-label="navbarSearchOpen ? i18n.ts.close : i18n.ts.search" :aria-expanded="navbarSearchOpen" aria-haspopup="dialog" data-navbar-search-toggle @click="toggleNavbarSearch"><span :class="$style.navbarSearchIcons" :data-open="navbarSearchOpen"><i class="ti ti-search" :class="$style.navbarSearchIcon" aria-hidden="true"></i><i class="ti ti-x" :class="$style.navbarSearchCloseIcon" aria-hidden="true"></i></span></button>
-							<button v-else-if="item.id==='home'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHomeTL }]" @click="playSimpleNavMotion($event, 'home'); goHome()"><i class="ti ti-home"></i></button>
-							<button v-else-if="item.id==='notifications'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isNotifPage }]" @click="playSimpleNavMotion($event, 'notifications'); goToNotifications()">
-								<i class="ti ti-bell"></i>
-								<template v-if="hasUnreadNotif">
-									<span v-if="showUnreadNotifCount && unreadNotifCount > 0" :class="$style.badgeCount">{{ unreadNotifCount > 99 ? '99+' : unreadNotifCount }}</span>
-									<span v-else :class="$style.badge"></span>
-								</template>
-							</button>
-							<button v-else-if="item.id==='hatagoes'" :disabled="navbarSearchOpen" aria-label="Hatask" :class="[$style.navBtn, { [$style.navActive]: isHataGoesPage && !isHataFeedPage }]" @click="playSimpleNavMotion($event, 'hatagoes'); goToHataGoes()"><HataAppNavIcon app="hatagoes" :size="22"/></button>
-							<button v-else-if="item.id==='hatafeed'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHataFeedPage }]" @click="playSimpleNavMotion($event, 'hatafeed'); goToHataFeed()"><HataAppNavIcon app="hatafeed" :size="22" :monochrome="footerIsDark"/></button>
-							<button v-else-if="item.id==='widgets'" :disabled="navbarSearchOpen" :class="$style.navBtn" @click="playSimpleNavMotion($event, 'widgets'); widgetsShowing = true"><i class="ti ti-apps"></i></button>
-						</template>
+				<!-- ナビの部屋（≡・仕切り・設定で選ぶボタン）。投稿の丸がある間は、右端を丸に合わせてえぐる。影は祖先の filter にせず、兄弟の SVG で描く（すりガラスのぼかしを止めないため） -->
+				<div :class="$style.navDock" :data-dock-bite="navbarDockBite">
+					<svg v-if="navbarDockPath" :class="$style.navDockShadow" aria-hidden="true"><path :d="navbarDockPath"/></svg>
+					<div ref="navbarSearchShell" :class="[$style.navPill, $style.searchPill]" :style="navbarDockPath ? { clipPath: `path('${navbarDockPath}')` } : undefined" :data-search-open="navbarSearchOpen" :role="navbarSearchOpen ? 'dialog' : undefined" :aria-modal="navbarSearchOpen ? true : undefined" :aria-label="navbarSearchOpen ? i18n.ts.search : undefined" @keydown="onNavbarSearchKeydown">
+						<svg v-if="navbarDockPath" :class="$style.navDockEdge" aria-hidden="true"><path :d="navbarDockPath"/></svg>
+						<div :class="$style.navbarSearchBody" :style="{ height: `${navbarSearchOpen ? Math.min(navbarSearchHeight, navbarSearchMaxHeight) : 0}px` }" :inert="!navbarSearchOpen" :aria-hidden="!navbarSearchOpen">
+							<MkMobileNavbarSearch ref="navbarSearchContent" :active="navbarSearchOpen" :maxHeight="navbarSearchMaxHeight" :motion="newNotesMotionEnabled" @height="updateNavbarSearchHeight" @close="closeNavbarSearch()"/>
+						</div>
+						<div :class="$style.bottomNavRow">
+							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :inert="navbarSearchOpen" :aria-label="i18n.ts.menu" @click="playSimpleNavMotion($event, 'layout'); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
+							<span v-if="visibleBottomNav.length > 0" :class="$style.navDivider" aria-hidden="true"></span>
+							<template v-for="item in visibleBottomNav" :key="item.id">
+								<button v-if="item.id==='search'" :ref="setNavbarSearchTrigger" :class="[$style.navBtn, { [$style.navActive]: navbarSearchOpen || isSearchPage }]" :aria-label="navbarSearchOpen ? i18n.ts.close : i18n.ts.search" :aria-expanded="navbarSearchOpen" aria-haspopup="dialog" data-navbar-search-toggle @click="toggleNavbarSearch"><span :class="$style.navbarSearchIcons" :data-open="navbarSearchOpen"><i class="ti ti-search" :class="$style.navbarSearchIcon" aria-hidden="true"></i><i class="ti ti-x" :class="$style.navbarSearchCloseIcon" aria-hidden="true"></i></span></button>
+								<button v-else-if="item.id==='home'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHomeTL }]" :aria-label="i18n.ts.home" @click="playSimpleNavMotion($event, 'home'); goHome()"><i class="ti ti-home"></i></button>
+								<button v-else-if="item.id==='notifications'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isNotifPage }]" :aria-label="i18n.ts.notifications" @click="playSimpleNavMotion($event, 'notifications'); goToNotifications()">
+									<i class="ti ti-bell"></i>
+									<template v-if="hasUnreadNotif">
+										<span v-if="showUnreadNotifCount && unreadNotifCount > 0" :class="$style.badgeCount">{{ unreadNotifCount > 99 ? '99+' : unreadNotifCount }}</span>
+										<span v-else :class="$style.badge"></span>
+									</template>
+								</button>
+								<button v-else-if="item.id==='hatagoes'" :disabled="navbarSearchOpen" aria-label="Hatask" :class="[$style.navBtn, { [$style.navActive]: isHataGoesPage && !isHataFeedPage }]" @click="playSimpleNavMotion($event, 'hatagoes'); goToHataGoes()"><HataAppNavIcon app="hatagoes" :size="22"/></button>
+								<button v-else-if="item.id==='hatafeed'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHataFeedPage }]" @click="playSimpleNavMotion($event, 'hatafeed'); goToHataFeed()"><HataAppNavIcon app="hatafeed" :size="22" :monochrome="footerIsDark"/></button>
+								<button v-else-if="item.id==='widgets'" :disabled="navbarSearchOpen" :class="$style.navBtn" @click="playSimpleNavMotion($event, 'widgets'); widgetsShowing = true"><i class="ti ti-apps"></i></button>
+							</template>
+						</div>
 					</div>
 				</div>
-				<button v-if="!isPageView || isCollectionTimelinePage" :class="$style.sideBtn" :inert="navbarSearchOpen" :aria-label="composeLabel" data-cy-open-post-form @click="playSimpleNavMotion($event, 'post'); onPostClick()"><i :class="composeIcon"></i></button>
-				<div v-else :class="$style.bottomSideSpacer"></div>
+				<button v-if="bottomNavHasPost" :class="$style.navPost" :inert="navbarSearchOpen" :aria-label="composeLabel" data-cy-open-post-form @click="playSimpleNavMotion($event, 'post'); onPostClick()"><i :class="composeIcon"></i></button>
 			</div>
 
 			<!-- 外部TL: 投稿 & 通知ボタン（モバイルのみ） -->
 			<div v-show="!isDesktop && isExternalTab && !isPageView" data-htk-weather-footer data-hata-collapse-group :class="[$style.bottomBar, footerIsDark ? $style.bottomBarDark : $style.bottomBarLight, { [$style.bottomBarHidden]: !showBottomBar }]">
-				<button v-if="!isDesktop" :class="$style.sideBtn" @click="playSimpleNavMotion($event, 'layout'); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
-				<div :class="$style.navPill">
-					<!-- 旗鯖fork: 外部通知ボタン (連携ON時のみ)。通知→ノート作成の順で横一列。
-                     新着がある場合は青ドット表示。押下で専用ページへ遷移しバッジ強制解除。 -->
-					<button v-if="isExternalLinked" :class="$style.navBtn" @click="playSimpleNavMotion($event, 'notifications'); goToExternalNotifications()">
-						<i class="ti ti-bell"></i>
-						<span v-if="extNotifHasUnread" :class="$style.extDot"></span>
-					</button>
-					<button :class="$style.navBtn" @click="playSimpleNavMotion($event, 'post'); onExtPostClick()"><i class="ti ti-pencil"></i></button>
+				<!-- 通常 TL と同じ形：≡・仕切り・外部通知のナビの部屋に、ノートを書く丸をかみ合わせる -->
+				<div :class="$style.navDock" data-dock-bite="true">
+					<svg v-if="externalDockPath" :class="$style.navDockShadow" aria-hidden="true"><path :d="externalDockPath"/></svg>
+					<div ref="externalNavPillEl" :class="$style.navPill" :style="externalDockPath ? { clipPath: `path('${externalDockPath}')` } : undefined">
+						<svg v-if="externalDockPath" :class="$style.navDockEdge" aria-hidden="true"><path :d="externalDockPath"/></svg>
+						<div :class="$style.bottomNavRow">
+							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :aria-label="i18n.ts.menu" @click="playSimpleNavMotion($event, 'layout'); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
+							<span v-if="isExternalLinked" :class="$style.navDivider" aria-hidden="true"></span>
+							<!-- 旗鯖fork: 外部通知ボタン (連携ON時のみ)。新着がある場合は青ドット表示。押下で専用ページへ遷移しバッジ強制解除。 -->
+							<button v-if="isExternalLinked" :class="$style.navBtn" :aria-label="i18n.ts.notifications" @click="playSimpleNavMotion($event, 'notifications'); goToExternalNotifications()">
+								<i class="ti ti-bell"></i>
+								<span v-if="extNotifHasUnread" :class="$style.extDot"></span>
+							</button>
+						</div>
+					</div>
 				</div>
+				<button :class="$style.navPost" :aria-label="i18n.ts.note" @click="playSimpleNavMotion($event, 'post'); onExtPostClick()"><i class="ti ti-pencil"></i></button>
 			</div>
 		</div>
 	</div>
@@ -621,6 +633,7 @@ import { versatileLang } from '@/utility/intl-const.js';
 import { openInstanceMenu, showLoginBonusIfNeeded } from '@/ui/_common_/common.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { getPreferredTimelinePath, getVisibleBottomNav, isAntennaTimelinePath, isListTimelinePath } from '@/utility/hatasaba-navigation.js';
+import { useHataNavbarDockShape } from '@/composables/use-hata-navbar-dock-shape.js';
 import {
 	applyHataSideStudioStore, cloneHataSideStudioStore, ensureHataSideStudioInitialized,
 	getActiveHataSideProfile, getHataSideStudioGroupDisplayName, getHataSideStudioMenuDisplayLabel, gradientCss, hataSideStudioStore,
@@ -1234,6 +1247,13 @@ const bottomNavHasPage = computed(() => {
         || (ids.includes('hatafeed') && isHataFeedPage.value)
         || isListPage.value || isChannelPage.value || isAntennaPage.value;
 });
+// 投稿の丸を出す画面（通常 TL とリスト・アンテナの TL）。検索を開いている間は、えぐりを解いてふつうのカプセルに戻す
+const bottomNavHasPost = computed(() => !isPageView.value || isCollectionTimelinePage.value);
+const navbarDockBite = computed(() => bottomNavHasPost.value && !navbarSearchOpen.value);
+const navbarDockPath = useHataNavbarDockShape(navbarSearchShell, navbarDockBite);
+// 外部 TL のバーも同じ形にする（投稿の丸はいつも出る）
+const externalNavPillEl = ref<HTMLElement | null>(null);
+const externalDockPath = useHataNavbarDockShape(externalNavPillEl, isExternalTab);
 
 // ===== prefer連動: ウィジェット縁色 =====
 const showWidgetBorder = computed(() => prefer.r['simpleUi.widgetBorder'].value);
@@ -4479,15 +4499,15 @@ onUnmounted(() => {
 // ===== ボトムバー =====
 .navbarSearchScrim { position:fixed; inset:0; z-index:199; background:#0002; touch-action:none; }
 .bottomBar.bottomSearchBar { bottom:var(--navbar-search-keyboard-inset,0px); align-items:flex-end; }
-.bottomSideSpacer { width:48px; flex:none; }
-.bottomSearchBar > .sideBtn, .bottomSideSpacer { transition:width .38s ease,opacity .2s ease,transform .38s ease; }
-.bottomSearchBar[data-search-open='true'] > .sideBtn, .bottomSearchBar[data-search-open='true'] > .bottomSideSpacer { width:0; min-width:0; padding:0; opacity:0; transform:scale(.55); pointer-events:none; }
-.bottomSearchBar .searchPill { position:relative; isolation:isolate; display:flex; flex-direction:column; gap:0; padding:0; min-width:0; border-radius:30px; overflow:hidden; transition:flex-grow .42s ease,border-radius .42s ease; }
-.bottomSearchBar[data-search-open='true'] .searchPill { flex:1; border-radius:26px; }
+.bottomSearchBar[data-search-open='true'] > .navPost { width:0; min-width:0; margin-left:0; padding:0; opacity:0; transform:scale(.55); pointer-events:none; }
+.bottomSearchBar[data-search-open='true'] .navDock { flex:1; }
+.bottomSearchBar[data-search-open='true'] .navMenu, .bottomSearchBar[data-search-open='true'] .navDivider { width:0; min-width:0; margin:0; padding:0; opacity:0; overflow:hidden; pointer-events:none; }
+.bottomSearchBar .searchPill { position:relative; isolation:isolate; display:flex; flex-direction:column; gap:0; padding:0; flex:1 1 auto; min-width:0; border-radius:28px; overflow:hidden; transition:border-radius .42s ease; }
+.bottomSearchBar[data-search-open='true'] .searchPill { border-radius:26px; }
 .searchPill::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 2px var(--MI_THEME-accent), 0 0 14px color-mix(in srgb, var(--MI_THEME-accent) 18%, transparent); transition: opacity .2s ease; }
 .searchPill:has(:global([data-embedded-search] input[type='search']:focus))::after { opacity: 1; }
 .searchPill[data-search-open='false'] .navbarSearchBody { width:0; }
-.bottomNavRow { display:flex; justify-content:center; align-items:center; gap:4px; padding:6px 8px; flex:none; }
+.bottomNavRow { display:flex; justify-content:center; align-items:center; gap:2px; padding:6px; flex:none; }
 .bottomNavRow > button:disabled { opacity:.38; cursor:default; }
 .navbarSearchBody { width:100%; min-height:0; overflow:hidden; transition:height .46s cubic-bezier(.22,1,.36,1),opacity .2s ease; }
 .navbarSearchBody[aria-hidden='true'] { opacity:0; pointer-events:none; }
@@ -4503,8 +4523,8 @@ onUnmounted(() => {
 
 .bottomBar {
     position:fixed; bottom:0; left:0; right:0; z-index:200;
-    display:flex; justify-content:center; align-items:center; gap:8px;
-    padding:0 16px calc(12px + env(safe-area-inset-bottom,0px));
+    display:flex; justify-content:center; align-items:center; gap:0;
+    padding:0 12px calc(12px + env(safe-area-inset-bottom,0px));
     pointer-events:none;
     transition: transform .35s cubic-bezier(.22,1,.36,1), opacity .3s ease;
     transform: translateY(0); opacity: 1;
@@ -4554,21 +4574,33 @@ onUnmounted(() => {
 .bottomBarDark .navActive { background:rgba(255,255,255,.1); }
 .bottomBarLight .navActive { background:rgba(0,0,0,.06); }
 
-// サイドバー & 投稿ボタン（ピルの外側、同じグラスデザイン）
-.sideBtn {
-    width:48px; height:48px; border-radius:9999px; border:none; cursor:pointer;
-    display:flex; align-items:center; justify-content:center; font-size:1.15em;
-    pointer-events:auto; transition:all .25s cubic-bezier(.34,1.56,.64,1); flex-shrink:0;
+// ナビの部屋（≡・仕切り・ボタン）と、その右端にかみ合う投稿の丸。
+// 部屋は clip-path でえぐり、縁の線と影は同じパスの SVG で描く。影を祖先の filter にすると、部屋のすりガラスのぼかしが効かなくなる
+.navDock { position:relative; display:flex; align-items:flex-end; min-width:0; pointer-events:none; transition:flex-grow .42s ease; }
+.navDockShadow { position:absolute; inset:0; z-index:-1; width:100%; height:100%; overflow:visible; pointer-events:none; filter:blur(13px); transform:translateY(5px); }
+.bottomBarDark .navDockShadow { fill:rgba(0,0,0,.24); }
+.bottomBarLight .navDockShadow { fill:rgba(0,0,0,.16); }
+.navDockEdge { position:absolute; inset:0; z-index:1; width:100%; height:100%; overflow:visible; pointer-events:none; fill:none; stroke:color-mix(in srgb,var(--MI_THEME-fg) 13%,transparent); stroke-width:2px; }
+/* 余白と丸の食い込みは「えぐりたいか」で先にそろえ、部屋の影と縁の線は、えぐった形の SVG を描けた間だけ差し替える */
+.navDock:has(> .navDockShadow) .navPill { box-shadow:none; }
+.navDock[data-dock-bite='true'] .bottomNavRow { padding-right:25px; }
+.navDock > .navPill { position:relative; isolation:isolate; padding:0; border-radius:28px; overflow:hidden; }
+.navMenu { transition:width .38s ease,margin .38s ease,opacity .2s ease,background .25s ease; }
+.navDivider { flex:none; width:1px; height:20px; margin:0 3px; background:color-mix(in srgb,var(--MI_THEME-fg) 14%,transparent); transition:width .38s ease,margin .38s ease,opacity .2s ease; }
+.navPost {
+    // 食い込んだ所でも丸が部屋の上に来るよう、重なり順を自分で持つ（すりガラスを切っても、そこのタップは投稿が受ける）
+    position:relative; z-index:1;
+    width:56px; height:56px; margin-left:8px; padding:0; border:none; border-radius:50%; cursor:pointer; flex:none;
+    display:flex; align-items:center; justify-content:center; font-size:1.15em; font-family:inherit;
+    color:var(--MI_THEME-accent); pointer-events:auto;
+    background:color-mix(in srgb,color-mix(in srgb,var(--MI_THEME-accent) 26%,var(--MI_THEME-panel)) 92%,transparent);
+    backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
+    transition:width .38s ease,margin .38s ease,opacity .2s ease,transform .25s cubic-bezier(.34,1.56,.64,1);
 }
-.bottomBarDark .sideBtn {
-    background:color-mix(in srgb,var(--MI_THEME-panel) 92%,transparent); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
-    box-shadow:0 5px 26px rgba(0,0,0,.24),0 0 0 1px color-mix(in srgb,var(--MI_THEME-fg) 13%,transparent) inset; color:color-mix(in srgb,var(--MI_THEME-fg) 76%,transparent);
-}
-.bottomBarLight .sideBtn {
-    background:color-mix(in srgb,var(--MI_THEME-panel) 92%,transparent); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4);
-    box-shadow:0 5px 26px rgba(0,0,0,.16),0 0 0 1px color-mix(in srgb,var(--MI_THEME-fg) 13%,transparent) inset; color:color-mix(in srgb,var(--MI_THEME-fg) 76%,transparent);
-}
-.sideBtn:active { transform:scale(.9); }
+.navDock[data-dock-bite='true'] + .navPost { margin-left:-16px; }
+.bottomBarDark .navPost { box-shadow:0 5px 26px rgba(0,0,0,.24),0 0 0 1px color-mix(in srgb,var(--MI_THEME-fg) 13%,transparent) inset; }
+.bottomBarLight .navPost { box-shadow:0 5px 26px rgba(0,0,0,.16),0 0 0 1px color-mix(in srgb,var(--MI_THEME-fg) 13%,transparent) inset; }
+.navPost:active { transform:scale(.9); }
 
 /* 旗鯖fork(Hataskey UI 2): 上部/下部ナビバーもノートと同じガラス面デザインで統一する。
    透過率は `--htk-glass-card-opacity` (simpleUi.glassUiCardOpacity から boot 経由で注入、
@@ -4590,9 +4622,7 @@ onUnmounted(() => {
     transparent) !important; backdrop-filter: blur(18px) saturate(1.5) !important; -webkit-backdrop-filter: blur(18px) saturate(1.5) !important; }
 
 :global(html.hataGlassUi) .bottomBarDark .navPill,
-:global(html.hataGlassUi) .bottomBarDark .sideBtn,
-:global(html.hataGlassUi) .bottomBarLight .navPill,
-:global(html.hataGlassUi) .bottomBarLight .sideBtn {
+:global(html.hataGlassUi) .bottomBarLight .navPill {
     background: color-mix(in srgb,
         color-mix(in srgb, var(--MI_THEME-accent) 12%, var(--MI_THEME-panel))
         90%,

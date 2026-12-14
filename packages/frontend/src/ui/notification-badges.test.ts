@@ -94,7 +94,7 @@ function mountSimple(showCount = true) {
 		const state: SimpleState = new Function('window', ...Object.keys(globals), simpleCode)(globalThis.window, ...Object.values(globals));
 		mounted.state = state;
 		state.initStream();
-		return { ...state, navbarSearchOpen: false, isNotifPage: false, playSimpleNavMotion: vi.fn(), goToNotifications: vi.fn() };
+		return { ...state, navbarSearchOpen: false, isNotifPage: false, playSimpleNavMotion: vi.fn(), goToNotifications: vi.fn(), i18n: { ts: { notifications: 'Notifications' } } };
 	} });
 	const target = window.document.createElement('div'); window.document.body.append(target);
 	app.config.globalProperties.$style = new Proxy({}, { get: (_target, key) => key });

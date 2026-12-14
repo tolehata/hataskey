@@ -78,7 +78,8 @@ describe('Hataskey UIのリスト・アンテナ選択UI', () => {
 
 	test('リスト・アンテナ表示中もモバイル投稿ボタンを残す', () => {
 		const ui = source('src/ui/simple.vue');
-		expect(ui).toContain('v-if="!isPageView || isCollectionTimelinePage" :class="$style.sideBtn" data-cy-open-post-form');
+		expect(ui).toContain('const bottomNavHasPost = computed(() => !isPageView.value || isCollectionTimelinePage.value);');
+		expect(ui).toContain('<button v-if="bottomNavHasPost" :class="$style.navPost"');
 	});
 
 	test('Hataskey UIではページ側の重複ヘッダーを隠す', () => {
