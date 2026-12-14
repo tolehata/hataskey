@@ -108,7 +108,7 @@ describe('Hataskey UI bottom navbar dock (timeline)', () => {
 		expect(prop(post, 'inert')).toBe('navbarSearchOpen');
 		expect(post.props.some(item => item.type === 6 && item.name === 'data-cy-open-post-form')).toBe(true);
 		expect(source).not.toContain('bottomSideSpacer');
-		expect(script).toContain('const bottomNavHasPost = computed(() => !isPageView.value || isCollectionTimelinePage.value);');
+		expect(script).toContain('const bottomNavHasPost = computed(() => !isPageView.value || isCollectionTimelinePage.value || isNotifPage.value);');
 	});
 
 	test('nav room bites only with a post and while search is closed', () => {

@@ -76,9 +76,9 @@ describe('Hataskey UIのリスト・アンテナ選択UI', () => {
 		expect(ui).toContain('90%,');
 	});
 
-	test('リスト・アンテナ表示中もモバイル投稿ボタンを残す', () => {
+	test('リスト・アンテナ・通知の表示中もモバイル投稿ボタンを残す', () => {
 		const ui = source('src/ui/simple.vue');
-		expect(ui).toContain('const bottomNavHasPost = computed(() => !isPageView.value || isCollectionTimelinePage.value);');
+		expect(ui).toContain('const bottomNavHasPost = computed(() => !isPageView.value || isCollectionTimelinePage.value || isNotifPage.value);');
 		expect(ui).toContain('<button v-if="bottomNavHasPost" :class="$style.navPost"');
 	});
 

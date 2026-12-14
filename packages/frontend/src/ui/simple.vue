@@ -1247,8 +1247,8 @@ const bottomNavHasPage = computed(() => {
         || (ids.includes('hatafeed') && isHataFeedPage.value)
         || isListPage.value || isChannelPage.value || isAntennaPage.value;
 });
-// 投稿の丸を出す画面（通常 TL とリスト・アンテナの TL）。検索を開いている間は、えぐりを解いてふつうのカプセルに戻す
-const bottomNavHasPost = computed(() => !isPageView.value || isCollectionTimelinePage.value);
+// 投稿の丸を出す画面（通常 TL とリスト・アンテナの TL と通知）。検索を開いている間は、えぐりを解いてふつうのカプセルに戻す
+const bottomNavHasPost = computed(() => !isPageView.value || isCollectionTimelinePage.value || isNotifPage.value);
 const navbarDockBite = computed(() => bottomNavHasPost.value && !navbarSearchOpen.value);
 const navbarDockPath = useHataNavbarDockShape(navbarSearchShell, navbarDockBite);
 // 外部 TL のバーも同じ形にする（投稿の丸はいつも出る）
