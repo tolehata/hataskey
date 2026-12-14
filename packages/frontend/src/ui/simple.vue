@@ -223,52 +223,62 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<MkMascotRestoreButton :class="$style.navbarMascot" :active="nativeNavbarVisible && !isDesktop"/>
 									<div :class="$style.topPillTabs">
 										<template v-for="item in highlightTopTabs" :key="item.id">
-											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playSimpleNavMotion($event, 'highlights'); toggleHighlights()">
+											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" data-top-tab="highlights" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playSimpleNavMotion($event, 'highlights'); toggleHighlights()">
 												<i :class="item.icon" aria-hidden="true"></i>
-												<span v-if="highlightsOpen" :class="$style.topTabLabel">{{ item.label }}</span>
+												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="highlightsOpen" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ item.label }}</span></span></Transition>
 											</button>
-											<button v-else :class="$style.topTabBtn" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" @click="playSimpleNavMotion($event, item.id); switchTab(item.id as TabType)">
+											<button v-else :class="$style.topTabBtn" :data-top-tab="item.id" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" @click="playSimpleNavMotion($event, item.id); switchTab(item.id as TabType)">
 												<i :class="item.icon"></i>
-												<span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :class="$style.topTabLabel">{{ simpleMenuDisplayLabel(item.id, item.label) }}</span>
+												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ simpleMenuDisplayLabel(item.id, item.label) }}</span></span></Transition>
 											</button>
 										</template>
 										<!-- 旗鯖fork: 外部アカウント連携のタブ（外部ホーム・外部ローカル・CTL）を前後の区切り線でまとめる。 -->
 										<div v-if="showOHTL || showOLTL || showCTL" :class="$style.topTabDivider" data-external-tabs-start></div>
-										<button v-if="showOHTL" :class="[$style.topTabBtn, $style.topTabExt]" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" @click="playSimpleNavMotion($event, 'timeline:external-home'); switchTab('ohtl')">
+										<button v-if="showOHTL" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="ohtl" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" @click="playSimpleNavMotion($event, 'timeline:external-home'); switchTab('ohtl')">
 											<i class="ti ti-home"></i>
-											<span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :class="$style.topTabLabel">{{ copy.externalHome }}</span>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.externalHome }}</span></span></Transition>
 										</button>
-										<button v-if="showOLTL" :class="[$style.topTabBtn, $style.topTabExt]" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" @click="playSimpleNavMotion($event, 'timeline:external-local'); switchTab('oltl')">
+										<button v-if="showOLTL" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="oltl" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" @click="playSimpleNavMotion($event, 'timeline:external-local'); switchTab('oltl')">
 											<i class="ti ti-planet"></i>
-											<span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :class="$style.topTabLabel">{{ copy.externalLocal }}</span>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.externalLocal }}</span></span></Transition>
 										</button>
-										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-label="i18n.ts._hata._concrnt.ctlLabel" @click="playSimpleNavMotion($event, 'timeline:concrnt'); switchTab('ctl')">
+										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="ctl" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-label="i18n.ts._hata._concrnt.ctlLabel" @click="playSimpleNavMotion($event, 'timeline:concrnt'); switchTab('ctl')">
 											<!-- 旗鯖fork: 新着の受信をつなぎ直している・取りに行きに落ちている間だけ、印の右下に小さな点（つながっている間は何も出さない） -->
-											<span :class="$style.concrntMark"><i class="concrnt-icon" aria-hidden="true"></i><span v-if="concrntRealtimeDegraded" :class="$style.concrntRealtimeDot" :title="i18n.ts._hata._concrnt._ctlRow.reconnecting" data-concrnt-realtime></span></span><span v-if="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :class="$style.topTabLabel">CTL</span>
+											<span :class="$style.concrntMark"><i class="concrnt-icon" aria-hidden="true"></i><span v-if="concrntRealtimeDegraded" :class="$style.concrntRealtimeDot" :title="i18n.ts._hata._concrnt._ctlRow.reconnecting" data-concrnt-realtime></span></span><Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :class="$style.topTabReveal"><span :class="$style.topTabLabel">CTL</span></span></Transition>
 										</button>
 										<div :class="$style.topTabDivider"></div>
-										<div :class="[$style.listTabPill, { [$style.listTabPillActive]: isListTimelinePage }]">
-											<button :class="[$style.topTabBtn, $style.listTabMain, { [$style.topTabActive]: isListTimelinePage }]" @click="playSimpleNavMotion($event, 'list'); openPreferredList()">
+										<div :class="$style.listTabPill" data-top-tab="list">
+											<button :class="[$style.topTabBtn, { [$style.topTabActive]: isListTimelinePage }]" @click="playSimpleNavMotion($event, 'list'); openPreferredList()">
 												<i class="ti ti-list"></i>
-												<span v-if="isListTimelinePage" :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.list }}</span><span :class="$style.topTabName">{{ activeListName }}</span></span>
+												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isListTimelinePage" :class="$style.topTabReveal"><span :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.list }}</span><span :class="$style.topTabName">{{ activeListName }}</span></span></span></Transition>
 											</button>
-											<button v-if="isListTimelinePage" v-tooltip="copy.switchList" :class="$style.listSelectBtn" :aria-label="copy.switchList" @click="playSimpleNavMotion($event, 'list'); toggleTimelinePicker('list')">
-												<i class="ti ti-selector"></i>
-											</button>
-											<button v-if="isListTimelinePage" v-tooltip="copy.configureList" :class="$style.listSelectBtn" :aria-label="copy.configureList" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('list')"><i class="ti ti-settings"></i></button>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave">
+												<span v-if="isListTimelinePage" :class="$style.listTabTools">
+													<button v-tooltip="copy.switchList" :class="$style.listSelectBtn" :aria-label="copy.switchList" @click="playSimpleNavMotion($event, 'list'); toggleTimelinePicker('list')">
+														<i class="ti ti-selector"></i>
+													</button>
+													<button v-tooltip="copy.configureList" :class="$style.listSelectBtn" :aria-label="copy.configureList" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('list')"><i class="ti ti-settings"></i></button>
+												</span>
+											</Transition>
 										</div>
-										<button :class="[$style.topTabBtn, { [$style.topTabActive]: isChannelPage }]" @click="playSimpleNavMotion($event, 'channel'); goToChannels()">
+										<button :class="[$style.topTabBtn, { [$style.topTabActive]: isChannelPage }]" data-top-tab="channel" @click="playSimpleNavMotion($event, 'channel'); goToChannels()">
 											<i class="ti ti-device-tv"></i>
-											<span v-if="isChannelPage" :class="$style.topTabLabel">{{ copy.channel }}</span>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isChannelPage" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.channel }}</span></span></Transition>
 										</button>
-										<div :class="[$style.listTabPill, { [$style.listTabPillActive]: isAntennaTimelinePage }]">
-											<button :class="[$style.topTabBtn, $style.listTabMain, { [$style.topTabActive]: isAntennaTimelinePage }]" @click="playSimpleNavMotion($event, 'antenna'); openPreferredAntenna()">
+										<div :class="$style.listTabPill" data-top-tab="antenna">
+											<button :class="[$style.topTabBtn, { [$style.topTabActive]: isAntennaTimelinePage }]" @click="playSimpleNavMotion($event, 'antenna'); openPreferredAntenna()">
 												<i class="ti ti-antenna"></i>
-												<span v-if="isAntennaTimelinePage" :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.antenna }}</span><span :class="$style.topTabName">{{ activeAntennaName }}</span></span>
+												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isAntennaTimelinePage" :class="$style.topTabReveal"><span :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.antenna }}</span><span :class="$style.topTabName">{{ activeAntennaName }}</span></span></span></Transition>
 											</button>
-											<button v-if="isAntennaTimelinePage" v-tooltip="copy.switchAntenna" :class="$style.listSelectBtn" :aria-label="copy.switchAntenna" @click="playSimpleNavMotion($event, 'antenna'); toggleTimelinePicker('antenna')"><i class="ti ti-selector"></i></button>
-											<button v-if="isAntennaTimelinePage" v-tooltip="copy.configureAntenna" :class="$style.listSelectBtn" :aria-label="copy.configureAntenna" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('antenna')"><i class="ti ti-settings"></i></button>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave">
+												<span v-if="isAntennaTimelinePage" :class="$style.listTabTools">
+													<button v-tooltip="copy.switchAntenna" :class="$style.listSelectBtn" :aria-label="copy.switchAntenna" @click="playSimpleNavMotion($event, 'antenna'); toggleTimelinePicker('antenna')"><i class="ti ti-selector"></i></button>
+													<button v-tooltip="copy.configureAntenna" :class="$style.listSelectBtn" :aria-label="copy.configureAntenna" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('antenna')"><i class="ti ti-settings"></i></button>
+												</span>
+											</Transition>
 										</div>
+										<!-- 旗鯖fork: 選んだタブの下に敷くピルは 1 つだけにし、タブを替えたら前のタブから滑らせる（hata-top-tab-motion.ts）。名前の出入りは幅ごと伸び縮みさせる -->
+										<span ref="topTabIndicatorEl" :class="$style.topTabIndicator" :data-variant="topTabIndicatorVariant" data-visible="false" aria-hidden="true"></span>
 									</div>
 									<!-- 旗鯖fork: CTL を開いている間だけ、タブの下に 2 段目（コンカレのリストと、探す・絵文字パック・リストを編集・送信履歴のカプセル）を折り返して出す -->
 									<ConcrntCtlRow v-if="concrntRowShown" :class="$style.concrntRow" :lists="concrntListState.items" :pins="concrntPinState.items" :selected="concrntRowSelected" :fresh="concrntFreshLists" :pendingCount="concrntPendingCount" :openPanel="concrntPanel" :community="concrntCommunityTab" @select="selectConcrntRowList" @toggle="toggleConcrntPanel"/>
@@ -597,6 +607,7 @@ import { prefer } from '@/preferences.js';
 import { cleanupStaleUiElements } from '@/utility/ui-cleanup.js';
 import { clearCache } from '@/utility/clear-cache.js';
 import { playHataIconMotion, playHataNavigationMotion } from '@/utility/hata-icon-motion.js';
+import { createHataTopTabIndicator, createHataTopTabRevealHooks } from '@/utility/hata-top-tab-motion.js';
 import { createHataTimelineCollapseEffect } from '@/utility/hata-timeline-collapse-effect.js';
 import { getAccountMenu, updateCurrentAccount } from '@/accounts.js';
 import { instance } from '@/instance.js';
@@ -2485,6 +2496,54 @@ function setHighlightsButton(element: unknown) {
 	highlightsButton.value = element instanceof HTMLButtonElement ? element : null;
 }
 
+// 旗鯖fork: 上のナビバーのタブを替えたら、下に敷いたピルを前のタブから滑らせ、名前を幅ごと伸び縮みさせる
+const topTabIndicatorEl = ref<HTMLElement | null>(null);
+const topTabReveal = createHataTopTabRevealHooks({ motion: () => newNotesMotionEnabled.value });
+const topTabIndicator = createHataTopTabIndicator({ indicator: () => topTabIndicatorEl.value, motion: () => newNotesMotionEnabled.value });
+// 選ばれて見えるタブ（data-top-tab）。いくつも重なるときは、ハイライト・リスト・アンテナ・チャンネル・TL の順に 1 つを選ぶ
+const activeTopTab = computed<string | null>(() => {
+	if (highlightsOpen.value) return 'highlights';
+	if (isListTimelinePage.value) return 'list';
+	if (isAntennaTimelinePage.value) return 'antenna';
+	if (isChannelPage.value) return 'channel';
+	return tab.value;
+});
+const topTabIndicatorVariant = computed(() => activeTopTab.value === 'highlights' ? 'accent' : activeTopTab.value === 'list' || activeTopTab.value === 'antenna' ? 'collection' : 'plain');
+let topTabResize: ResizeObserver | null = null;
+let topTabObserved: HTMLElement | null = null;
+
+function findTopTab(key: string | null): HTMLElement | null {
+	if (key == null) return null;
+	return Array.from(topTabIndicatorEl.value?.parentElement?.querySelectorAll<HTMLElement>('[data-top-tab]') ?? []).find(element => element.dataset.topTab === key) ?? null;
+}
+
+function syncTopTabIndicator() {
+	const target = findTopTab(activeTopTab.value);
+	if (topTabObserved !== target) {
+		if (topTabObserved) topTabResize?.unobserve(topTabObserved);
+		if (target) topTabResize?.observe(target);
+		topTabObserved = target;
+	}
+	topTabIndicator.moveTo(target);
+}
+
+watch(topTabIndicatorEl, (element, _old, onCleanup) => {
+	const container = element?.parentElement;
+	if (!container) return;
+	topTabObserved = null;
+	topTabResize = typeof ResizeObserver === 'function' ? new ResizeObserver(() => topTabIndicator.sync()) : null;
+	topTabResize?.observe(container);
+	syncTopTabIndicator();
+	onCleanup(() => {
+		topTabResize?.disconnect();
+		topTabResize = null;
+		topTabObserved = null;
+		topTabIndicator.dispose();
+	});
+}, { flush: 'post' });
+watch([activeTopTab, highlightTopTabs, showOHTL, showOLTL, showCTL], syncTopTabIndicator, { flush: 'post' });
+onUnmounted(() => { topTabResize?.disconnect(); topTabIndicator.dispose(); });
+
 function onHighlightsMounted() {
 	// Changing the backing TL mounts this view after the outer tab has finished leaving.
 	if (!highlightsOpen.value || highlightViewTarget.value != null || !highlightReturnTab.value || isPageView.value || deckActive.value) return;
@@ -4165,6 +4224,8 @@ onUnmounted(() => {
 }
 .navbarMascot { margin-block:-2px; }
 .topPillTabs {
+    // 旗鯖fork: 選んだタブのピル（.topTabIndicator）を、この中でタブの後ろに敷く
+    position:relative; isolation:isolate;
     display:flex; align-items:center; gap:2px;
     width:max-content; max-width:100%; min-width:0; box-sizing:border-box;
     overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none;
@@ -4273,7 +4334,8 @@ onUnmounted(() => {
 .topTabBtn {
     min-width:40px; height:40px; border-radius:9999px; background:transparent; border:none;
     font-size:1.1em; cursor:pointer; display:flex; align-items:center; justify-content:center;
-    gap:6px; padding:0 12px;
+    // 旗鯖fork: 印と名前の間は .topTabReveal の左の空きで取る（名前と一緒に 0 から伸ばすため）
+    gap:0; padding:0 12px;
     transition:all .25s ease; font-family:inherit; flex-shrink:0;
     box-sizing:border-box;
 }
@@ -4281,19 +4343,33 @@ onUnmounted(() => {
 .topBarLight .topTabBtn { color:rgba(0,0,0,.38); }
 .topTabActive, .topTabBtn[data-timeline-active='true'] { color:var(--MI_THEME-accent) !important; }
 .topTabBtn[data-concrnt-active='true'] { color:var(--MI_THEME-accent) !important; opacity:1; }
-.topTabBtn[data-highlights-active='true'] { color:var(--MI_THEME-accent) !important; background:var(--MI_THEME-accentedBg); }
-.topBarDark .topTabBtn[data-concrnt-active='true'] { background:rgba(255,255,255,.1); }
-.topBarLight .topTabBtn[data-concrnt-active='true'] { background:rgba(0,0,0,.06); }
-.topBarDark .topTabActive, .topBarDark .topTabBtn[data-timeline-active='true'] { background:rgba(255,255,255,.1); }
-.topBarLight .topTabActive, .topBarLight .topTabBtn[data-timeline-active='true'] { background:rgba(0,0,0,.06); }
+.topTabBtn[data-highlights-active='true'] { color:var(--MI_THEME-accent) !important; }
+// 旗鯖fork: 選んだタブの背景は、タブごとに塗らず、1 つのピルを滑らせて敷く（位置と大きさは hata-top-tab-motion.ts が毎フレーム合わせる）
+.topTabIndicator {
+    position:absolute; top:0; left:0; z-index:-1; width:0; height:0;
+    border-radius:9999px; pointer-events:none; will-change:transform,width;
+    transition:opacity .2s ease,background-color .25s ease,box-shadow .25s ease;
+    &[data-visible='false'] { opacity:0; }
+}
+.topBarDark .topTabIndicator { background:rgba(255,255,255,.1); }
+.topBarLight .topTabIndicator { background:rgba(0,0,0,.06); }
+.topBarDark .topTabIndicator[data-variant='collection'] { box-shadow:0 0 0 1px rgba(255,255,255,.08) inset; }
+.topBarLight .topTabIndicator[data-variant='collection'] { box-shadow:0 0 0 1px rgba(0,0,0,.06) inset; }
+.topBar .topTabIndicator[data-variant='accent'] { background:var(--MI_THEME-accentedBg); }
+// 名前は幅ごと伸び縮みさせる。伸びている途中で字が「…」に切れないよう、中身は縮めずに隠す
+.topTabReveal {
+    display:inline-flex; align-items:center; flex-shrink:0; min-width:0; overflow:hidden;
+    margin-inline-start:6px;
+    > * { flex-shrink:0; }
+}
 .listTabPill {
     display:flex; align-items:center; flex-shrink:0; border-radius:9999px;
-    transition:background .25s ease,box-shadow .25s ease;
 }
-.listTabPillActive { padding-right:4px; }
-.topBarDark .listTabPillActive { background:rgba(255,255,255,.1); box-shadow:0 0 0 1px rgba(255,255,255,.08) inset; }
-.topBarLight .listTabPillActive { background:rgba(0,0,0,.06); box-shadow:0 0 0 1px rgba(0,0,0,.06) inset; }
-.listTabMain.topTabActive { background:transparent; }
+.listTabTools {
+    display:inline-flex; align-items:center; flex-shrink:0; min-width:0; overflow:hidden;
+    > * { flex-shrink:0; }
+    > :last-child { margin-inline-end:4px; }
+}
 .listSelectBtn {
     width:32px; height:32px; padding:0; border:0; border-radius:9999px;
     display:flex; align-items:center; justify-content:center; flex-shrink:0;
