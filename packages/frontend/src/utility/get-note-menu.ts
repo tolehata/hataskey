@@ -178,6 +178,21 @@ function getNoteEmbedCodeMenu(note: Misskey.entities.Note, text: string): MenuIt
 	};
 }
 
+// 旗鯖fork: コンカレの写しの削除。写しが無いとき（取れなかったときも）は、項目ごと出さない（MkMenu が null の項目を取り除く）。
+// MenuItem の型は null で解決する Promise を表さないので、ここだけ型を合わせる（ほかの使い手の型は変えない）。
+function getConcrntCopyOnlyMenu(noteId: string): MenuItem {
+	return import('@/utility/concrnt/copy-delete.js').then(async module => {
+		const copy = await module.findConcrntCopy(noteId);
+		if (copy == null || copy.state === 'delete-requested') return null;
+		return {
+			icon: 'ti ti-trash-x',
+			text: i18n.ts._hata._concrnt._copyDelete.menu,
+			danger: true,
+			action: () => { void module.deleteConcrntCopyOnly(noteId); },
+		};
+	}).catch(() => null) as unknown as MenuItem;
+}
+
 export function getNoteMenu(props: {
 	note: Misskey.entities.Note;
 	collapsed?: Ref<boolean>;
@@ -196,7 +211,8 @@ export function getNoteMenu(props: {
 
 	const cleanups = [] as (() => void)[];
 
-	function runDelete(editAfterDelete: boolean): Promise<void> {
+	// 旗鯖fork: コンカレの写しの削除。choice は削除前の確認で選ばれたもの（notes/delete が成功してから写しを更新する）
+	function runDelete(editAfterDelete: boolean, copyChoice: 'both' | 'hataskey' | 'none' = 'none'): Promise<void> {
 		if (deleteInFlight) return deleteInFlight;
 		if (deleteCompleted) return Promise.resolve();
 		const currentAccount = $i;
@@ -207,6 +223,9 @@ export function getNoteMenu(props: {
 			await misskeyApi('notes/delete', { noteId: appearNote.id });
 			deleteCompleted = true;
 			globalEvents.emit('noteDeleted', appearNote.id);
+			if ($i?.id !== accountId) return;
+			// 旗鯖fork: コンカレの写しの削除。ノートが消えてから、写しも消すか残すかを記録する（失敗しても投げない）
+			if (copyChoice !== 'none') await import('@/utility/concrnt/copy-delete.js').then(module => module.afterNoteDeleted(appearNote.id, copyChoice)).catch(() => undefined);
 			if ($i?.id !== accountId) return;
 			if (editAfterDelete) {
 				void os.post({ initialNote: appearNote, renote: appearNote.renote, reply: appearNote.reply, channel: appearNote.channel });
@@ -222,16 +241,26 @@ export function getNoteMenu(props: {
 		return deleteInFlight;
 	}
 
-	async function confirmDelete(kind: 'delete' | 'deleteAndEdit', run: () => Promise<void>): Promise<void> {
+	async function confirmDelete(kind: 'delete' | 'deleteAndEdit', editAfterDelete: boolean): Promise<void> {
 		if (deleteInFlight || deleteCompleted || confirmationPending || !accountId || $i?.id !== accountId) return;
-		if (requestNoteActionConfirmation({ kind, note: appearNote, run })) return;
 		confirmationPending = true;
 		try {
-			const { canceled } = await os.confirm({
-				type: 'warning',
-				text: kind === 'delete' ? i18n.ts.noteDeleteConfirm : i18n.ts.deleteAndEditConfirm,
-			});
-			if (canceled) return;
+			// 旗鯖fork: コンカレの写しの削除。自分のノートに写し（または同時投稿の待ち）があれば、ここで先に聞く。
+			// 別の UI の確認（requestNoteActionConfirmation）はその後ろ。選びは run に持たせ、別の UI が run を呼んだときに使われる。
+			// 聞けなかったとき（読み込みの失敗など）は、削除そのものを止めず、いまの確認に戻す。
+			const copyChoice = appearNote.userId === accountId ? await import('@/utility/concrnt/copy-delete.js').then(module => module.askConcrntCopyDelete(appearNote.id, kind)).catch((): 'none' => 'none') : 'none';
+			if (copyChoice === 'cancel') return;
+			const run = () => runDelete(editAfterDelete, copyChoice === 'none' ? 'none' : copyChoice);
+			if ($i?.id !== accountId) return;
+			if (requestNoteActionConfirmation({ kind, note: appearNote, run })) return;
+			// 写しの選びを出したときは、その窓が確認を兼ねる（もう一度は聞かない）
+			if (copyChoice === 'none') {
+				const { canceled } = await os.confirm({
+					type: 'warning',
+					text: kind === 'delete' ? i18n.ts.noteDeleteConfirm : i18n.ts.deleteAndEditConfirm,
+				});
+				if (canceled) return;
+			}
 			await run();
 		} catch (error) {
 			await os.alert({ type: 'error', text: error instanceof Error ? error.message : i18n.ts.error });
@@ -241,11 +270,11 @@ export function getNoteMenu(props: {
 	}
 
 	function del(): Promise<void> {
-		return confirmDelete('delete', () => runDelete(false));
+		return confirmDelete('delete', false);
 	}
 
 	function delEdit(): Promise<void> {
-		return confirmDelete('deleteAndEdit', () => runDelete(true));
+		return confirmDelete('deleteAndEdit', true);
 	}
 
 	async function edit(): Promise<void> {
@@ -685,6 +714,9 @@ export function getNoteMenu(props: {
 					text: i18n.ts.deleteAndEdit,
 					action: delEdit,
 				});
+				// 旗鯖fork: コンカレの写しの削除。写しがあるノートにだけ、写しだけを削除する項目を出す
+				// 編集で公開範囲や CW が変わっても写しは残るので、いまの状態では絞らない（成功した答えは短く控える）
+				menuItems.push(getConcrntCopyOnlyMenu(appearNote.id));
 			}
 			// 旗鯖fork: 本家 2026.6.0 から取り込み: アンテナのタイムラインから個別のノートを削除できるように
 			if (props.currentAntenna != null) {

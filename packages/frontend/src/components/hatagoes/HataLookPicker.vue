@@ -6,6 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Hatask 統合の段階⑤: 18種を系統ごと（定番・和・季節・コーヒー・ポップ・ライト・アンティーク・オーロラ）に並べる（キャンバスのテーマ一覧）。
 2026-11-27: 14.0 のリリースフィルムの配色を「芽吹き」（Sprout・Firefly）として足し、20種・9系統。
 矢印キーは系統をまたいで、全テーマを順に移る。
+2026-12-12: 季節にクリスマス・お正月を足して24種。その季節だけ「おすすめ」の札。
 -->
 <template>
 <div ref="rootEl" role="radiogroup" :aria-label="label" :class="$style.root" :data-compact="compact" :data-motion="String(motion)" @keydown="onKeydown">
@@ -34,6 +35,7 @@ Hatask 統合の段階⑤: 18種を系統ごと（定番・和・季節・コー
 					<span :class="$style.name"><span :class="$style.en">{{ HATA_LOOK_NAMES[id].en }}</span><span v-if="hataLookShowsLocalName(id)" :class="$style.ja">{{ hataLookLocalName(id) }}</span></span>
 					<span :class="$style.radio"><span :class="$style.dot"></span></span>
 				</span>
+				<span v-if="hataLookSeasonPick(id, today)" :class="$style.pick" data-season-pick>{{ i18n.ts._hata._look.seasonPick }}</span>
 			</button>
 		</div>
 	</section>
@@ -45,7 +47,7 @@ import { computed, shallowRef } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import { $i } from '@/i.js';
-import { HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookShowsLocalName } from '@/utility/hata-look.js';
+import { HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookSeasonPick, hataLookShowsLocalName } from '@/utility/hata-look.js';
 import { i18n } from '@/i18n.js';
 
 const props = withDefaults(defineProps<{
@@ -60,6 +62,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [theme: HataLookTheme] }>();
 
 const rootEl = shallowRef<HTMLElement | null>(null);
+// 開いたときの日付を 1 度だけ取る（札の出入りで見た目が途中で変わらないように）。
+const today = new Date();
 
 // キャンバスの見本は写真。ここでは本人のヘッダー画像（無ければ日付カードと同じ色のにじみ）を使う。
 const photoStyle = computed<CSSProperties>(() => $i?.bannerUrl
@@ -209,6 +213,27 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	.root[data-compact='true'] & { height: 5px; margin-top: 5px; }
 }
 
+.pick {
+	position: absolute;
+	top: 20px;
+	right: 20px;
+	height: 22px;
+	padding: 0 9px;
+	display: inline-flex;
+	align-items: center;
+	border: 1px solid var(--c-line);
+	border-radius: 999px;
+	background: var(--c-panel);
+	color: var(--c-accent);
+	font-size: 11px;
+	font-weight: 700;
+	line-height: 1;
+	white-space: nowrap;
+	pointer-events: none;
+
+	.root[data-compact='true'] & { top: 12px; right: 12px; height: 18px; padding: 0 7px; font-size: 10px; }
+}
+
 .foot {
 	width: 100%;
 	display: flex;
@@ -217,12 +242,15 @@ $ease: cubic-bezier(0.2, 0.75, 0.2, 1);
 	gap: 8px;
 }
 
-.name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+// 2026-12-12: 狭いカード（compact）で、日本語名がラジオの丸の下に潜り込み、英字名が空白で折れていた。
+// 並ばないときは日本語名を 1 かたまりのまま英字名の下の行に落とす（省略記号は日本語名を削るので使わない）。
+.name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; min-width: 0; }
 
 .en {
 	font-family: 'Righteous', sans-serif;
 	font-size: 21px;
 	letter-spacing: 0.02em;
+	white-space: nowrap;
 
 	.root[data-compact='true'] & { font-size: 16px; }
 }

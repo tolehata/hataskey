@@ -27,6 +27,8 @@ import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 // 旗鯖fork: トレンドタイムライン (削除時のスコアクリア)
 import { TrendingService, SCORE_RENOTE, SCORE_QUOTE_RENOTE } from '@/core/TrendingService.js';
+// 旗鯖fork: コンカレの写しの対応に、ノートが消えた印を付ける
+import { HataConcrntCopyService } from '@/core/HataConcrntCopyService.js';
 
 @Injectable()
 export class NoteDeleteService {
@@ -59,6 +61,8 @@ export class NoteDeleteService {
 		private instanceChart: InstanceChart,
 		// 旗鯖fork: トレンドタイムライン
 		private trendingService: TrendingService,
+		// 旗鯖fork: コンカレの写しの対応に、ノートが消えた印を付ける
+		private hataConcrntCopyService: HataConcrntCopyService,
 	) {}
 
 	/**
@@ -77,6 +81,14 @@ export class NoteDeleteService {
 		if (isRenote(note) && note.renoteId != null) {
 			const cancelScore = isQuote(note) ? -SCORE_QUOTE_RENOTE : -SCORE_RENOTE;
 			this.trendingService.addToRanking(note.renoteId, cancelScore).catch(() => { /* ignore */ });
+		}
+
+		// 旗鯖fork: コンカレの写しの対応に、ノートが消えた印を付ける
+		// 失敗してもノートの削除は止めない。リモートのユーザーのノートに写しは無い
+		if (user.host == null) {
+			try {
+				this.hataConcrntCopyService.markNoteDeleted(note.id, user.id).catch(() => { /* ignore */ });
+			} catch { /* ignore */ }
 		}
 
 		if (note.replyId) {

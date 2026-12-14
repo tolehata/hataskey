@@ -246,6 +246,7 @@ export const rolePolicies = [
 	'canUseHatadySync',
 	'hatadyBookLimit',
 	'hatadyBookmarkLimit',
+	'hataRecapLimit', // 旗鯖fork: Hatask Recap
 	'hatadyGameTitleLimit',
 	'canMakePrivateChannel',
 	'canRequestRemoteEmoji',

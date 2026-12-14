@@ -30,12 +30,12 @@ const carousel = (fields: { settings?: Partial<HataCarousel['settings']>; greeti
 let cleanup: (() => void) | undefined;
 afterEach(() => { cleanup?.(); cleanup = undefined; vi.useRealTimers(); });
 
-function mount(props: Record<string, unknown>, mascot = false) {
+function mount(props: Record<string, unknown>, mascot = false, dateCard = false) {
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
 	const navigate = vi.fn();
 	const state = ref(props);
-	const app = createApp({ render: () => h(HatagoesTodayWindow, { theme: 'night', now: new Date(2026, 10, 15, 14, 1), ...state.value, onNavigate: navigate }, mascot ? { mascot: () => h('span', { 'data-mascot': '' }) } : undefined) });
+	const app = createApp({ render: () => h(HatagoesTodayWindow, { theme: 'night', now: new Date(2026, 10, 15, 14, 1), ...state.value, onNavigate: navigate }, mascot ? { mascot: () => h('span', { 'data-mascot': '' }) } : dateCard ? { default: () => h('div', { 'data-date-card': '' }) } : undefined) });
 	app.mount(target);
 	cleanup = () => { app.unmount(); target.remove(); };
 	return { target, navigate, state };
@@ -158,6 +158,79 @@ describe('HataGoes today window', () => {
 		await nextTick();
 		expect(greeting(target).querySelector('[data-today-meadow]')).toBeNull();
 		expect(greeting(target).querySelector('[data-tree]')).toBeNull();
+	});
+
+	// 旗鯖fork(2026-12-13 利用者の指摘「ただ色を変えただけで全然季節感がありません」): 季節テーマでは、季節の木の枚を季節の景色にする
+	test('seasonal theme turns tree slides into the scene', () => {
+		const { target } = mount({ theme: 'holly', carousel: carousel({ greeting: { bg: 'tree', blur: 12 }, slides: [slide({ id: 't', bg: 'tree', pos: 'right' })] }) });
+		const [greeting, notice] = target.querySelectorAll<HTMLElement>('[data-today-slide]');
+		expect(greeting.querySelector('[data-season-scene="holly"]')).not.toBeNull();
+		expect(greeting.getAttribute('data-season-scene')).toBe('holly');
+		expect(greeting.querySelector('[data-tree]')).toBeNull();
+		expect(greeting.querySelector('[data-today-meadow]')).toBeNull();
+		expect(greeting.querySelector('[data-meadow-shade]')).toBeNull();
+		// あいさつのぼかしが 0 より大きくても、景色の上にはぼかしも暗いベールも敷かない
+		expect(greeting.querySelector('[data-today-blur]')).toBeNull();
+		expect(greeting.querySelectorAll('[aria-hidden="true"][data-pos]').length).toBe(1);
+		expect(greeting.querySelector('[data-season-scene]')?.hasAttribute('data-mirrored')).toBe(false);
+		// 2 枚目からの季節の木の枚も景色にし、字が右寄りなら景色を左右反転する
+		expect(notice.getAttribute('data-season-scene')).toBe('holly');
+		expect(notice.querySelector('[data-tree]')).toBeNull();
+		expect(notice.querySelector('svg[data-season-scene]')?.hasAttribute('data-mirrored')).toBe(true);
+	});
+
+	// 見直しで見つかった：字は景色の左半分の空きに載る前提だった。中央寄せ・長い題・長い名前では、富士や木の濃い色に濃い字が重なって読めない。
+	// 景色の枚には、字の側に紙の色の薄いベールを敷く（暗いベールではない）
+	test('scene slides lay a paper veil on the text side', () => {
+		const { target } = mount({ theme: 'shogatsu', carousel: carousel({ greeting: { bg: 'tree', pos: 'center' }, slides: [slide({ id: 't', bg: 'tree', pos: 'right' }), slide({ id: 'img', bg: 'image', image: '/files/a.webp', blur: 8 })] }) });
+		const [greeting, notice, image] = target.querySelectorAll<HTMLElement>('[data-today-slide]');
+		for (const [slideEl, pos] of [[greeting, 'center'], [notice, 'right']] as const) {
+			const veils = slideEl.querySelectorAll('[data-scene-veil]');
+			expect(veils.length).toBe(1);
+			expect(veils[0].getAttribute('data-pos')).toBe(pos);
+			expect(veils[0].getAttribute('aria-hidden')).toBe('true');
+		}
+		// 管理者が選んだ画像の枚は今までどおり（暗いベールとぼかし）
+		expect(image.querySelector('[data-scene-veil]')).toBeNull();
+		expect(image.querySelector('[data-today-blur]')).not.toBeNull();
+	});
+
+	// 見直しで見つかった：白い点・白いフォーカスの輪・白いボタンが、雪や明るい空に溶けて見えない。
+	// 今の枚が景色のときは窓に印を付け、点と輪をテーマの色にする
+	test('controls follow the scene under them', async () => {
+		vi.useFakeTimers();
+		const { target } = mount({ theme: 'holly', carousel: carousel({ greeting: { bg: 'tree' }, slides: [slide({ id: 'img', bg: 'image', image: '/files/a.webp' })], settings: { interval: 3 } }) });
+		const root = target.querySelector('section')!;
+		await nextTick();
+		expect(currentDot(target)).toBe('1枚目');
+		expect(root.hasAttribute('data-scene-current')).toBe(true);
+		vi.advanceTimersByTime(3000);
+		await nextTick();
+		expect(currentDot(target)).toBe('2枚目');
+		expect(root.hasAttribute('data-scene-current')).toBe(false);
+	});
+
+	test('other themes never mark the scene', () => {
+		const { target } = mount({ theme: 'day', carousel: carousel({ greeting: { bg: 'tree' }, slides: [slide({ id: 't', bg: 'tree' })] }) });
+		expect(target.querySelector('section')!.hasAttribute('data-scene-current')).toBe(false);
+		expect(target.querySelector('[data-scene-veil]')).toBeNull();
+	});
+
+	test('keeps admin image slides as they are', () => {
+		const { target } = mount({ theme: 'holly', carousel: carousel({ slides: [slide({ id: 'img', bg: 'image', image: '/files/a.webp' }), slide({ id: 'solid', bg: 'solid' })] }) });
+		const [, image, solid] = target.querySelectorAll<HTMLElement>('[data-today-slide]');
+		expect(image.querySelector('[data-season-scene]')).toBeNull();
+		expect(image.hasAttribute('data-season-scene')).toBe(false);
+		expect(image.querySelector('img')).not.toBeNull();
+		expect(solid.querySelector('[data-season-scene]')).toBeNull();
+	});
+
+	test('other themes keep the tree', () => {
+		const { target } = mount({ theme: 'day', carousel: carousel({ greeting: { bg: 'tree' }, slides: [slide({ id: 't', bg: 'tree' })] }) });
+		expect(target.querySelector('[data-season-scene]')).toBeNull();
+		const [greeting, notice] = target.querySelectorAll<HTMLElement>('[data-today-slide]');
+		expect(greeting.querySelector('[data-tree], [data-today-meadow]')).not.toBeNull();
+		expect(notice.querySelector('[data-tree]')).not.toBeNull();
 	});
 
 	test('an image background without an image falls back to its colour', () => {
@@ -311,5 +384,92 @@ describe('HataGoes today window', () => {
 	test('renders the mascot slot when given', () => {
 		const { target } = mount({}, true);
 		expect(target.querySelector('[data-mascot]')).not.toBeNull();
+	});
+
+	// 利用者の指摘（前からあったこと）：PC の Hatask のホームでは、1 枚目の日付カードの点が Next Task の紙の箱の字に重なっていた。
+	// 日付カードの間だけ、点を右上の空き（空の上）へ上げ、空に溶けないようテーマの字の色にする
+	test('the Hatask date card lifts the dots to the top corner', async () => {
+		vi.useFakeTimers();
+		const { target } = mount({ theme: 'day', layout: 'desktop', carousel: carousel({ settings: { interval: 3 } }) }, false, true);
+		const root = target.querySelector('section')!;
+		await nextTick();
+		expect(target.querySelector('[data-date-card]')).not.toBeNull();
+		expect(currentDot(target)).toBe('1枚目');
+		expect(root.hasAttribute('data-slot-current')).toBe(true);
+		expect(root.hasAttribute('data-scene-current')).toBe(true);
+		vi.advanceTimersByTime(3000);
+		await nextTick();
+		expect(currentDot(target)).toBe('2枚目');
+		expect(root.hasAttribute('data-slot-current')).toBe(false);
+		expect(root.hasAttribute('data-scene-current')).toBe(false);
+	});
+
+	test('the date card keeps the dots where they are on phones and without a slot', () => {
+		const phone = mount({ theme: 'day', layout: 'mobile', carousel: carousel() }, false, true);
+		expect(phone.target.querySelector('section')!.hasAttribute('data-slot-current')).toBe(false);
+		cleanup?.();
+		const greeting = mount({ theme: 'day', layout: 'desktop', carousel: carousel() });
+		expect(greeting.target.querySelector('section')!.hasAttribute('data-slot-current')).toBe(false);
+	});
+
+	test('dots on the date card sit in the top corner', async () => {
+		const source = (await import('node:fs')).readFileSync((await import('node:path')).resolve(process.cwd(), 'src/components/hatagoes/HatagoesTodayWindow.vue'), 'utf8');
+		const style = source.slice(source.indexOf('<style'));
+		const rule = style.match(/\.root\[data-slot-current\] \.dots \{([^}]*)\}/)?.[1] ?? '';
+		expect(rule).toMatch(/top: var\(--hgt-slot-dots-top, \d+px\);/);
+		expect(rule).toMatch(/right: var\(--hgt-slot-dots-right, \d+px\);/);
+		expect(rule).toContain('left: auto;');
+		expect(rule).toContain('bottom: auto;');
+		expect(rule).toContain('transform: none;');
+	});
+
+	// 利用者の指摘（前からあったこと）：PC の 5 列のホームでは窓が小さく（幅 210〜285px・高さ 116〜145px）、お知らせの題がどのテーマでも上にはみ出していた。
+	// 窓の幅で、見出しの上の小さな字を省き、題を 2 行までにし、ボタンを小さくして、点の上に収める
+	test('small windows keep the notice inside', async () => {
+		const source = (await import('node:fs')).readFileSync((await import('node:path')).resolve(process.cwd(), 'src/components/hatagoes/HatagoesTodayWindow.vue'), 'utf8');
+		const style = source.slice(source.indexOf('<style'));
+		const root = style.match(/\n\.root \{([^}]*?)\n\t&\[data-layout='mobile'\]/)?.[1] ?? '';
+		expect(root).toContain('container: hgt-window / inline-size;');
+		const start = style.indexOf('@container hgt-window (max-width: 300px)');
+		expect(start).toBeGreaterThan(0);
+		let depth = 0;
+		let end = start;
+		for (let i = style.indexOf('{', start); i < style.length; i++) {
+			if (style[i] === '{') depth++;
+			else if (style[i] === '}' && --depth === 0) { end = i; break; }
+		}
+		const block = style.slice(start, end);
+		const body = (name: string) => block.match(new RegExp(`\\.${name} \\{([^}]*)\\}`))?.[1] ?? '';
+		// 点（下から 14〜22px）より上
+		expect(Number(body('notice').match(/bottom: (\d+)px/)?.[1])).toBeGreaterThanOrEqual(28);
+		expect(body('kicker')).toContain('display: none;');
+		expect(Number(body('noticeTitle').match(/font-size: (\d+)px/)?.[1])).toBeLessThanOrEqual(16);
+		expect(body('noticeTitle')).toContain('-webkit-line-clamp: 2;');
+		expect(Number(body('cta').match(/height: (\d+)px/)?.[1])).toBeLessThanOrEqual(28);
+	});
+
+	// 旗鯖fork(2026-12-13 利用者の指摘・前からあったこと): 長い題は、中くらいの窓（PC の 2 段組み）やスマホでも上にはみ出していた。
+	// 窓の高さに入る行数まで（中くらいの窓は 3 行、スマホは点の下に入る 2 行）にする
+	test('medium windows and phones keep long notice titles inside', async () => {
+		const source = (await import('node:fs')).readFileSync((await import('node:path')).resolve(process.cwd(), 'src/components/hatagoes/HatagoesTodayWindow.vue'), 'utf8');
+		const style = source.slice(source.indexOf('<style'));
+		const blockAt = (start: number) => {
+			let depth = 0;
+			for (let i = style.indexOf('{', start); i < style.length; i++) {
+				if (style[i] === '{') depth++;
+				else if (style[i] === '}' && --depth === 0) return style.slice(start, i);
+			}
+			return '';
+		};
+		const medium = style.indexOf('@container hgt-window (min-width: 301px) and (max-width: 480px)');
+		expect(medium).toBeGreaterThan(0);
+		const mediumTitle = blockAt(medium).match(/\.noticeTitle \{([^}]*)\}/)?.[1] ?? '';
+		expect(mediumTitle).toContain('display: -webkit-box;');
+		expect(mediumTitle).toContain('-webkit-line-clamp: 3;');
+		expect(mediumTitle).toContain('overflow: hidden;');
+		const phone = style.match(/\n\.root\[data-layout='mobile'\] \.noticeTitle \{([^}]*)\}/)?.[1] ?? '';
+		expect(phone).toContain('display: -webkit-box;');
+		expect(phone).toContain('-webkit-line-clamp: 2;');
+		expect(phone).toContain('overflow: hidden;');
 	});
 });

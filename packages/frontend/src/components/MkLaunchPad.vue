@@ -12,13 +12,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<HataAppNavIcon v-if="item.brandApp" :app="item.brandApp" :size="24" :monochrome="onDark" class="icon"/><i v-else class="icon" :class="item.icon"></i>
 				<div class="text"><HataAppWordmark v-if="hataAppForMenuLabel(item.id, item.text)" :app="hataAppForMenuLabel(item.id, item.text)!" inheritColor/><template v-else>{{ item.text }}</template></div>
 					<span v-if="item.indicate && item.indicateValue" class="_indicateCounter indicatorWithValue">{{ item.indicateValue }}</span>
-					<span v-else-if="item.indicate" class="indicator _blink"><i class="_indicatorCircle"></i></span>
+					<span v-else-if="item.indicate" class="indicator _blinkingIndicator"><i class="_indicatorCircle"></i></span>
 				</button>
 				<MkA v-else :key="item.text" v-click-anime :to="item.to" class="item" @click.passive="close()">
 					<HataAppNavIcon v-if="item.brandApp" :app="item.brandApp" :size="24" :monochrome="onDark" class="icon"/><i v-else class="icon" :class="item.icon"></i>
 				<div class="text"><HataAppWordmark v-if="hataAppForMenuLabel(item.id, item.text)" :app="hataAppForMenuLabel(item.id, item.text)!" inheritColor/><template v-else>{{ item.text }}</template></div>
 					<span v-if="item.indicate && item.indicateValue" class="_indicateCounter indicatorWithValue">{{ item.indicateValue }}</span>
-					<span v-else-if="item.indicate" class="indicator _blink"><i class="_indicatorCircle"></i></span>
+					<span v-else-if="item.indicate" class="indicator _blinkingIndicator"><i class="_indicatorCircle"></i></span>
 				</MkA>
 			</template>
 		</div>

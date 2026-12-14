@@ -25,6 +25,7 @@ vi.mock('@/utility/concrnt/runtime.js', async () => {
 		recheckConcrnt: calls.recheck, clearConcrntCache: calls.clearCache,
 	};
 });
+vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`, getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}` }));
 vi.mock('@/instance.js', async () => {
 	const { reactive } = await import('vue');
 	return { instance: reactive({ name: '検証サーバー' }) };
@@ -35,7 +36,7 @@ vi.mock('@/i18n.js', async importOriginal => (await import('../../../test/i18n-o
 vi.mock('@@/js/config.js', () => ({ instanceName: 'fallback.example', lang: 'ja-JP', version: 'test' }));
 vi.mock('@/preferences.js', async () => {
 	const { ref } = await import('vue');
-	return { prefer: { r: { animation: ref(false) } } };
+	return { prefer: { s: {}, r: { animation: ref(false) } } };
 });
 
 const cleanups: Array<() => void> = [];
@@ -93,7 +94,7 @@ async function mountSettings() {
 }
 
 async function reachSecret(target: HTMLElement) {
-	button(target, '連携を始める').click();
+	button(target, '連携を開始').click();
 	await flush();
 	fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 	submit(target);
@@ -141,7 +142,7 @@ describe('Concrnt settings connection', () => {
 	test('asks for the external server consent before checking the domain and stops when declined', async () => {
 		calls.consent.mockResolvedValue(false);
 		const { target } = await mountSettings();
-		button(target, '連携を始める').click();
+		button(target, '連携を開始').click();
 		await flush();
 		fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 		submit(target);
@@ -161,7 +162,7 @@ describe('Concrnt settings connection', () => {
 	test('requires successful domain verification before exposing the secret field', async () => {
 		calls.checkDomain.mockRejectedValue(new Error('unsupported'));
 		const { target } = await mountSettings();
-		button(target, '連携を始める').click();
+		button(target, '連携を開始').click();
 		await flush();
 		const domain = target.querySelector<HTMLInputElement>('input[type="text"]')!;
 		expect(window.document.activeElement).toBe(domain);
@@ -191,7 +192,7 @@ describe('Concrnt settings connection', () => {
 		await reachSecret(target);
 		expect(target.querySelector('.connection-server-name')?.textContent).toBe('公開サーバー名');
 		expect(target.querySelector('.connection-server-domain')?.textContent).toBe('social.example');
-		expect(target.querySelector('.connection-server img')?.getAttribute('src')).toBe('https://social.example/logo.png');
+		expect(target.querySelector('.connection-server img')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://social.example/logo.png')}`);
 		button(target, '接続先へ戻る').click();
 		await flush();
 		expect(target.querySelector('.connection-server')).toBeNull();
@@ -212,7 +213,7 @@ describe('Concrnt settings connection', () => {
 		concrntState.error = '以前の接続エラー';
 		calls.checkDomain.mockRejectedValue({ ...cause, message: 'private-response-content' });
 		const { target } = await mountSettings();
-		button(target, '連携を始める').click();
+		button(target, '連携を開始').click();
 		await flush();
 		fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 		submit(target);
@@ -329,7 +330,7 @@ describe('Concrnt settings connection', () => {
 		setLinked();
 		concrntState.status = 'reauth';
 		const { target } = await mountSettings();
-		button(target, 'サブキーを入れ直す').click();
+		button(target, 'サブキーを再入力').click();
 		await flush();
 		expect(target.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('social.example');
 		submit(target);
@@ -348,7 +349,7 @@ describe('Concrnt local settings', () => {
 		for (const identity of target.querySelectorAll('.connection-server')) {
 			expect(identity.querySelector('.connection-server-name')?.textContent).toBe('接続先のサーバー');
 			expect(identity.querySelector('.connection-server-domain')?.textContent).toBe('social.example');
-			expect(identity.querySelector('img')?.getAttribute('src')).toBe('https://social.example/icon.webp');
+			expect(identity.querySelector('img')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://social.example/icon.webp')}`);
 			expect(identity.querySelector('img')?.getAttribute('referrerpolicy')).toBe('no-referrer');
 		}
 		button(target, '通知').click();
@@ -368,7 +369,7 @@ describe('Concrnt local settings', () => {
 		expect(identity.textContent).toContain('接続先のサーバー');
 		concrntState.server.iconUrl = 'https://social.example/replaced.webp';
 		await flush();
-		expect(identity.querySelector('img')?.getAttribute('src')).toBe('https://social.example/replaced.webp');
+		expect(identity.querySelector('img')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://social.example/replaced.webp')}`);
 	});
 
 	test('uses the current domain when metadata is absent or belongs to another connection', async () => {
@@ -484,9 +485,9 @@ describe('Concrnt local settings', () => {
 		opener.click();
 		await flush();
 		expect(calls.unlink).not.toHaveBeenCalled();
-		expect(window.document.activeElement).toBe(button(target, 'やめておく'));
+		expect(window.document.activeElement).toBe(button(target, 'キャンセル'));
 		expect(target.textContent).toContain('サブキーの失効は、Concrnt側で別途');
-		button(target, 'やめておく').click();
+		button(target, 'キャンセル').click();
 		await flush();
 		expect(window.document.activeElement).toBe(opener);
 		opener.click();
@@ -494,7 +495,7 @@ describe('Concrnt local settings', () => {
 		button(target, '連携を解除').click();
 		await flush();
 		expect(calls.unlink).toHaveBeenCalledOnce();
-		expect(window.document.activeElement).toBe(button(target, '連携を始める'));
+		expect(window.document.activeElement).toBe(button(target, '連携を開始'));
 	});
 
 	test('clearing display data uses only the cache operation after confirmation', async () => {
@@ -505,7 +506,7 @@ describe('Concrnt local settings', () => {
 		button(target, '表示キャッシュを消去').click();
 		await flush();
 		expect(calls.clearCache).not.toHaveBeenCalled();
-		expect(window.document.activeElement).toBe(button(target, 'やめておく'));
+		expect(window.document.activeElement).toBe(button(target, 'キャンセル'));
 		button(target, 'キャッシュを消去').click();
 		await flush();
 		expect(calls.clearCache).toHaveBeenCalledOnce();

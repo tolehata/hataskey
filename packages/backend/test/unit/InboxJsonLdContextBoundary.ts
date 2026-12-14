@@ -25,7 +25,7 @@ function fixture(httpValid = false) {
 	const service = Object.assign(Object.create(InboxProcessorService.prototype), {
 		meta: { enableStatsForFederatedInstances: false },
 		utilityService: { toPuny: (host: string) => host, isFederationAllowedHost: () => true, extractDbHost: (uri: string) => new URL(uri).hostname },
-		logger: { debug: vi.fn(), warn: vi.fn() },
+		logger: { debug: vi.fn(), warn: vi.fn(), isLevelEnabled: vi.fn(() => false) },
 		jsonLdService: new JsonLdService(httpRequestService),
 		apDbResolverService: { getAuthUserFromKeyId: async (id: string) => ({ user: id === relayKeyId ? relay : author, key: { keyPem: publicKey } }) },
 		apPersonService: { resolvePerson: vi.fn(async () => author) },

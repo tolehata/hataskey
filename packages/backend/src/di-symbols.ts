@@ -100,6 +100,7 @@ export const DI = {
 	reversiGamesRepository: Symbol('reversiGamesRepository'),
 	hataigoGamesRepository: Symbol('hataigoGamesRepository'),
 	hataigoChatMessagesRepository: Symbol('hataigoChatMessagesRepository'),
+	hataConcrntCopiesRepository: Symbol('hataConcrntCopiesRepository'), // 旗鯖fork: コンカレの写しの対応
 	noteDraftsRepository: Symbol('noteDraftsRepository'),
 	noteHistoryRepository: Symbol('noteHistoryRepository'),
 	registrationApplicationsRepository: Symbol('registrationApplicationsRepository'),

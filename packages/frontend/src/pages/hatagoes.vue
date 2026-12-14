@@ -1,13 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
-<div ref="shellRoot" data-hatagoes-root :data-kyu="kyuLook ?? undefined" :data-active="shellActive" :data-narrow="narrowShell" :class="[$style.shell, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :data-motion="lookMotion" :data-exiting="exiting" :data-window="inWindow || undefined" :style="shellStyle">
+<div ref="shellRoot" data-hatagoes-root :data-kyu="kyuLook ?? undefined" :data-active="shellActive" :data-narrow="narrowShell" :class="[$style.shell, themeClasses]" :data-hatady-theme="activeTheme" :data-look="lookShell || undefined" :data-motion="lookMotion" :data-season="season ?? undefined" :data-exiting="exiting" :data-window="inWindow || undefined" :style="shellStyle">
 	<!-- 旗鯖fork: 段階6.5。HataGoes の画面と Hatask はキャンバスの見出し。Hatady・HataFeed は利用者の裁定でモックができるまで下の2段のまま。
 	     Hatask 統合の段階①a: 住所は /hatask。PC の見出しで Hatask・Apps・Hatady・HataFeed を切り替える。
 	     スマホは × ・題名（Hatask / Apps）・さがす・歯車、下のナビは Today・Apps・＋・Hatady・HataFeed（キャンバス MergedMobile）。
 	     段階①b: PC のホームは Hatask の小窓の「きょう」（HataskNewHome の5列）。Hatask の画面はホームの上にパネルが広がって開き、← とホームの帯が付く。
 	     PC の見出しは Hatask の画面でもアプリの切り替えのまま（画面タブと横の入れ物は外した）。 -->
 	<template v-if="shellMode !== 'legacy'">
-	<header ref="shellHeader" :class="$style.lookHeader" :data-mode="shellMode" :data-narrow="narrowShell">
+	<header ref="shellHeader" :class="$style.lookHeader" :data-mode="shellMode" :data-narrow="narrowShell" data-season-garland>
 		<div :class="$style.lookLeft">
 			<!-- 旗鯖fork(2026-11-24): HataFeed の PC はキャンバス HataFeedPC の見出し。左は × と、プロジェクトの切り替え（旗・名前・▼）。
 			     デッキの窓の中では × は窓の枠にあるので置かない（キャンバス HataFeedDeck） -->
@@ -26,6 +26,8 @@
 			<button v-else-if="(location.view === 'home' || location.view === 'apps' || pcHataskScreen) && !inWindow" ref="exitButton" type="button" :class="[$style.lookIcon, $style.lookEdge]" :aria-label="shellCopy.closeHatask" :title="shellCopy.close" :aria-expanded="narrowShell ? caseMode === 'confirm' : undefined" @click="requestExit"><i class="ti ti-x" aria-hidden="true"></i></button>
 			<button v-else-if="!(location.view === 'home' || location.view === 'apps' || pcHataskScreen)" type="button" :class="[$style.lookIcon, $style.lookEdge]" :aria-label="shellCopy.back" :title="shellCopy.back" @click="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
 			<!-- 旗鯖fork(2026-11-26 利用者の指摘): PC の左上の Hatask のロゴ（2026-11-18 に戻したもの）は要らない。ホームへは真ん中のピルの「Hatask」から -->
+			<!-- 旗鯖fork(2026-12-13): 季節テーマの上の帯の飾り（玉・蝶結び）を吊るす空き。絵のボタンとピルの間に広がり、狭いときは何も描かない（hata-season-look.scss） -->
+			<span v-if="season && !narrowShell" data-season-hang="start" aria-hidden="true"></span>
 		</div>
 		<!-- 旗鯖fork(2026-11-19 利用者の指摘): スマホの題名「Hatask」は、リデザイン前と同じくロゴの動き（開いたとき）とロゴの文字にする（文字だけになって動きが消えていた） -->
 		<!-- 旗鯖fork(2026-11-26 利用者の指摘): HataFeed の見出しも Hatask と同じロゴ（タイル＋2色の文字）にそろえる。押すとプロジェクトの切り替えのまま。
@@ -67,6 +69,7 @@
 			</div>
 		</div>
 		<div :class="$style.lookRight">
+			<span v-if="season && !narrowShell" data-season-hang="end" aria-hidden="true"></span>
 			<button v-if="narrowShell && location.view === 'notifications'" type="button" :class="$style.lookIcon" :aria-label="shellCopy.notificationSettings" :title="shellCopy.notificationSettings" @click="navigate('/settings/notifications')"><i class="ti ti-settings" aria-hidden="true"></i></button>
 			<!-- 旗鯖fork(2026-11-25 利用者の指示): HataFeed のスマホの右も、Hatask と同じ 通知・検索・設定の並びにする（キャンバス HataFeedMobile は検索・設定だけ）。
 			     検索は押すと見出しいっぱいに伸び、フォーカスが外れると閉じる。確定すると HataFeed の中の検索を開く -->
@@ -199,7 +202,7 @@
 					<button type="button" :class="[$style.lookIcon, $style.lookRing]" :aria-label="shellCopy.back" :title="shellCopy.back" @click="back"><HataShellIcon name="back" :stroke="2"/></button>
 					<button type="button" :class="[$style.lookIcon, $style.lookRing]" :aria-label="shellCopy.home" :title="shellCopy.home" @click="common('home')"><HataShellIcon name="home"/></button>
 				</div>
-				<h2 :class="$style.panelTitle">{{ currentScreen ? screenLabel(currentScreen) : 'Hatask' }}</h2>
+				<h2 :class="$style.panelTitle" data-season-heading>{{ currentScreen ? screenLabel(currentScreen) : 'Hatask' }}</h2>
 				<span aria-hidden="true"></span>
 			</div>
 			<!-- 段階②: スマホの Today も Hatask の小窓。HatagoesNewHome は Timeline のタブ（タイムラインと投稿シート）だけを受け持つ -->
@@ -323,6 +326,7 @@ import type { HataGoesAppearance, HataGoesBridge } from '@/utility/hatagoes-cont
 import { captureHatagoesPageTurn } from '@/utility/hatagoes-page-motion.js';
 import { readAkatsukiUsage } from '@/utility/hatask-akatsuki-usage.js';
 import { rankHatagoesLauncherScreens, recordHatagoesScreenUsage } from '@/utility/hatagoes-launcher-usage.js';
+import { hataskRecapScreenVisible, loadHataskRecapStatus } from '@/utility/hatask-recap-status.js';
 import { recordHatagoesHomeUsage } from '@/utility/hatagoes-home-usage.js';
 import type { HatagoesRitual } from '@/utility/hatagoes-home-v3.js';
 import { $i } from '@/i.js';
@@ -359,7 +363,10 @@ import HatagoesAppsView from '@/components/hatagoes/HatagoesAppsView.vue';
 import HatagoesAppsCarousel from '@/components/hatagoes/HatagoesAppsCarousel.vue';
 import { loadHataAppsExtras } from '@/utility/hata-apps-carousel.js';
 import type { HataAppsExtras } from '@/utility/hata-apps-carousel.js';
-import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, loadHataLookMigrating, useHataLook } from '@/utility/hata-look.js';
+import { hataLookOverrideKey, hataLookSeason, hataLookVars, hataLookView, isLightHataLook, loadHataLookMigrating, useHataLook } from '@/utility/hata-look.js';
+import { hataSeasonVars } from '@/utility/hata-season-art.js';
+// 旗鯖fork(2026-12-13 利用者の指摘「ただ色を変えただけで全然季節感がありません」): 季節テーマ（クリスマス・お正月）のあしらい。根の data-season の下だけに効く
+import '@/components/hataseason/hata-season-look.scss';
 import { HATA_SHELL_EXIT_MS, HATA_SHELL_WELCOME_MS, hataShellAppsRank, hataShellMode, hataShellWelcome } from '@/utility/hata-shell.js';
 import { welcomeBackState } from '@/utility/welcome-back-display.js';
 import type { HataShellAppsKind, HataShellCaseMode } from '@/utility/hata-shell.js';
@@ -622,6 +629,7 @@ const screens = computed<readonly HatagoesCatalogEntry[]>(() => HATAGOES_CATALOG
 	if (screen.access === 'admin') return !!$i?.isAdmin;
 	if (screen.access === 'moderator' || screen.access === 'hatafeedStaff') return !!($i?.isAdmin || $i?.isModerator);
 	if (screen.access === 'canUseMascot') return ($i?.policies as Record<string, unknown>)?.canUseMascot !== false;
+	if (screen.access === 'hataskRecap') return hataskRecapScreenVisible(); // Recap のタイルは状態（期間中か）で出し入れする。computed の中で読むので、状態が変わればタイルも変わる
 	return true;
 }));
 const launcherUsage = ref(readAkatsukiUsage($i?.id));
@@ -1579,6 +1587,8 @@ const kyuLook = provideHataKyuLook(() => lookShell.value && !noticeThemed.value 
 	art: () => useHatakyuBranding(),
 	motion: () => prefer.r.animation.value,
 });
+// 旗鯖fork(2026-12-13): 季節テーマ（クリスマス・お正月）のとき、根に data-season を付け、絵（--hs-*）を配る。ハタキュテーマと同じく、通知の画面の色・旧い見出しのときは付けない
+const season = computed(() => lookShell.value && !noticeThemed.value ? hataLookSeason(lookView.theme()) : null);
 // Hatask を開いたとき（ホーム・Hatask の画面）に、ハタキュテーマが使えるようになったことを1回だけ知らせる。
 // 最初のテーマ選択（HataLookWelcome）が出ている人・テーマを読めなかった人には出さない
 // 旗鯖fork(2026-12-08): 外から見た目が差し込まれているとき（Hataskey UI V の臨時のページ）も出さない（そこでは利用者のテーマを描かない）
@@ -1589,7 +1599,7 @@ watch(kyuNoticeReady, ready => {
 }, { immediate: true });
 const shellStyle = computed(() => {
 	if (noticeThemed.value) return HY_AS_LOOK_VARS;
-	if (lookShell.value) return hataLookVars(lookView.theme());
+	if (lookShell.value) return season.value ? { ...hataLookVars(lookView.theme()), ...hataSeasonVars(season.value) } : hataLookVars(lookView.theme());
 	const vars = activeAppearance.value?.cssVars;
 	if (!vars || appearanceApp.value !== 'hatask') return vars;
 	// Hatask reports computed variables from its pane. Its background may reflect
@@ -1636,6 +1646,7 @@ function deactivateShell() {
 let shellSizeObserver: ResizeObserver | undefined;
 onMounted(() => {
 	resetHomeScrollOnEntry();
+	void loadHataskRecapStatus(); // Recap のタイルを出すか決める状態。読めたことがあれば API は呼ばない
 	void prefs.load(); window.addEventListener('focus', onFocus);
 	void look.load();
 	reducedMedia = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : undefined;
@@ -1850,6 +1861,8 @@ html:active-view-transition-type(hatask-tab)::view-transition-new(root) {
 /* 旗鯖fork(2026-11-19 利用者の指示): 題名の帯が太すぎたので細くする（73px → 47px。上下の余白 14px → 6px、← とホームのボタン 44px → 34px、題名 20px → 17px） */
 .panelBar .lookIcon { width: 34px; height: 34px; }
 .panelTitle { margin: 0; text-align: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Righteous, sans-serif !important; font-weight: 400 !important; font-synthesis: none; font-size: 17px; letter-spacing: 0.02em; }
+/* 旗鯖fork(2026-12-13): お正月の季節テーマでは、板の題名もほかの見出しと同じ明朝にする（上の Righteous が !important なので、ここでも !important で上書きする） */
+.shell[data-season='shogatsu'] .panelTitle { font-family: 'Shippori Mincho B1', serif !important; font-weight: 800 !important; }
 .homeScroll { container: hatagoes-home / size; }
 .mobileNav { display: none; }
 .mobileDock, .mobileCreate { display: none; }

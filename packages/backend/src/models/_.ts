@@ -5,17 +5,9 @@
 
 import {
 	FindOneOptions,
-	InsertQueryBuilder,
 	ObjectLiteral,
-	QueryRunner,
 	Repository,
-	SelectQueryBuilder,
 } from 'typeorm';
-import type { PostgresDataSourceOptions } from 'typeorm/driver/postgres/PostgresDataSourceOptions.js';
-import { RelationIdLoader } from 'typeorm/query-builder/relation-id/RelationIdLoader.js';
-import {
-	RawSqlResultsToEntityTransformer,
-} from 'typeorm/query-builder/transformer/RawSqlResultsToEntityTransformer.js';
 import { MiAbuseReportResolver } from '@/models/AbuseReportResolver.js';
 import { MiAbuseReportNotificationRecipient } from '@/models/AbuseReportNotificationRecipient.js';
 import { MiAbuseUserReport } from '@/models/AbuseUserReport.js';
@@ -78,6 +70,7 @@ import { MiRetentionAggregation } from '@/models/RetentionAggregation.js';
 import { MiReversiGame } from '@/models/ReversiGame.js';
 import { MiHataigoGame } from '@/models/HataigoGame.js';
 import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
+import { MiHataConcrntCopy } from '@/models/HataConcrntCopy.js'; // 旗鯖fork: コンカレの写しの対応
 import { MiRole } from '@/models/Role.js';
 import { MiRoleAssignment } from '@/models/RoleAssignment.js';
 import { MiSignin } from '@/models/Signin.js';
@@ -139,67 +132,35 @@ import { MiHataskEmotionAnalysis } from '@/models/HataskEmotionAnalysis.js';
 import type { QueryDeepPartialEntity } from 'typeorm';
 
 export interface MiRepository<T extends ObjectLiteral> {
-	createTableColumnNames(this: Repository<T> & MiRepository<T>): string[];
-
 	insertOne(this: Repository<T> & MiRepository<T>, entity: QueryDeepPartialEntity<T>, findOptions?: Pick<FindOneOptions<T>, 'relations'>): Promise<T>;
-
-	insertOneImpl(this: Repository<T> & MiRepository<T>, entity: QueryDeepPartialEntity<T>, findOptions?: Pick<FindOneOptions<T>, 'relations'>, queryRunner?: QueryRunner): Promise<T>;
-
-	selectAliasColumnNames(this: Repository<T> & MiRepository<T>, queryBuilder: InsertQueryBuilder<T>, builder: SelectQueryBuilder<T>): void;
 }
 
 export const miRepository = {
-	createTableColumnNames() {
-		return this.metadata.columns.filter(column => column.isSelect && !column.isVirtual).map(column => column.databaseName);
-	},
 	async insertOne(entity, findOptions?) {
-		const opt = this.manager.connection.options as PostgresDataSourceOptions;
-		if (opt.replication) {
-			const queryRunner = this.manager.connection.createQueryRunner('master');
-			try {
-				return this.insertOneImpl(entity, findOptions, queryRunner);
-			} finally {
-				await queryRunner.release();
+		const x = await this.insert(entity);
+		const options = { where: x.identifiers[0], ...findOptions };
+		if (this.queryRunner || this.manager.queryRunner) {
+			return await this.findOneOrFail(options);
+		}
+
+		// A replica may not have received the inserted row yet.
+		const runner = this.manager.dataSource.createQueryRunner('master');
+		let readFailed = false;
+		try {
+			return await runner.manager.getRepository(this.target).findOneOrFail(options);
+		} catch (error) {
+			readFailed = true;
+			throw error;
+		} finally {
+			if (readFailed) {
+				try {
+					await runner.release();
+				} catch {
+					// Preserve the original read error.
+				}
+			} else {
+				await runner.release();
 			}
-		} else {
-			return this.insertOneImpl(entity, findOptions);
-		}
-	},
-	async insertOneImpl(entity, findOptions?, queryRunner?) {
-		// ---- insert + returningの結果を共通テーブル式(CTE)に保持するクエリを生成 ----
-
-		const queryBuilder = this.createQueryBuilder().insert().values(entity);
-		// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-		const mainAlias = queryBuilder.expressionMap.mainAlias!;
-		const name = mainAlias.name;
-		mainAlias.name = 't';
-		const columnNames = this.createTableColumnNames();
-		queryBuilder.returning(columnNames.reduce((a, c) => `${a}, ${queryBuilder.escape(c)}`, '').slice(2));
-
-		// ---- 共通テーブル式(CTE)から結果を取得 ----
-		const builder = this.createQueryBuilder(undefined, queryRunner).addCommonTableExpression(queryBuilder, 'cte', { columnNames });
-		// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-		builder.expressionMap.mainAlias!.tablePath = 'cte';
-		this.selectAliasColumnNames(queryBuilder, builder);
-		if (findOptions) {
-			builder.setFindOptions(findOptions);
-		}
-		const raw = await builder.execute();
-		mainAlias.name = name;
-		// 旗鯖fork: TypeORM v1 で RelationCountLoader/relationCountAttributes は削除済み。
-		// RawSqlResultsToEntityTransformer の ctor も 5→4 引数に縮小されたため、
-		// relationCount を扱わない簡素な呼び出しに変更。@RelationCount デコレータ未使用のため機能影響なし。
-		const relationId = await new RelationIdLoader(builder.connection, this.queryRunner, builder.expressionMap.relationIdAttributes).load(raw);
-		const result = new RawSqlResultsToEntityTransformer(builder.expressionMap, builder.connection.driver, relationId, this.queryRunner).transform(raw, mainAlias);
-		return result[0];
-	},
-	selectAliasColumnNames(queryBuilder, builder) {
-		let selectOrAddSelect = (selection: string, selectionAliasName?: string) => {
-			selectOrAddSelect = (selection, selectionAliasName) => builder.addSelect(selection, selectionAliasName);
-			return builder.select(selection, selectionAliasName);
-		};
-		for (const columnName of this.createTableColumnNames()) {
-			selectOrAddSelect(`${builder.alias}.${columnName}`, `${builder.alias}_${columnName}`);
 		}
 	},
 } satisfies MiRepository<ObjectLiteral>;
@@ -290,6 +251,7 @@ export {
 	MiReversiGame,
 	MiHataigoGame,
 	MiHataigoChatMessage,
+	MiHataConcrntCopy, // 旗鯖fork: コンカレの写しの対応
 	MiRegistrationApplication,
 	MiHataskEvent,
 	MiHataskRsvp,
@@ -413,6 +375,7 @@ export type BubbleGameRecordsRepository = Repository<MiBubbleGameRecord> & MiRep
 export type ReversiGamesRepository = Repository<MiReversiGame> & MiRepository<MiReversiGame>;
 export type HataigoChatMessagesRepository = Repository<MiHataigoChatMessage> & MiRepository<MiHataigoChatMessage>;
 export type HataigoGamesRepository = Repository<MiHataigoGame> & MiRepository<MiHataigoGame>;
+export type HataConcrntCopiesRepository = Repository<MiHataConcrntCopy> & MiRepository<MiHataConcrntCopy>; // 旗鯖fork: コンカレの写しの対応
 export type NoteHistoryRepository = Repository<NoteHistory> & MiRepository<NoteHistory>;
 export type RegistrationApplicationsRepository = Repository<MiRegistrationApplication> & MiRepository<MiRegistrationApplication>;
 export type HataskEventsRepository = Repository<MiHataskEvent> & MiRepository<MiHataskEvent>;

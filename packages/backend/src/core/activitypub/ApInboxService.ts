@@ -50,6 +50,8 @@ import type { IAccept, IAdd, IAnnounce, IBlock, ICreate, IDelete, IFlag, IFollow
 @Injectable()
 export class ApInboxService {
 	private logger: Logger;
+	/** 古いリモートユーザー情報の再取得を実行中のURI。同じユーザーの再取得を同時に1回にまとめる */
+	private readonly staleActorRefreshes = new Set<string>();
 
 	constructor(
 		@Inject(DI.config)
@@ -153,13 +155,20 @@ export class ApInboxService {
 		}
 
 		// ついでにリモートユーザーの情報が古かったら更新しておく
-		if (actor.uri) {
-			if (actor.lastFetchedAt == null || Date.now() - actor.lastFetchedAt.getTime() > 1000 * 60 * 60 * 24) {
-				setImmediate(() => {
+		const actorUri = actor.uri;
+		if (actorUri && !this.staleActorRefreshes.has(actorUri)
+			&& (actor.lastFetchedAt == null || Date.now() - actor.lastFetchedAt.getTime() > 1000 * 60 * 60 * 24)) {
+			this.staleActorRefreshes.add(actorUri);
+			setImmediate(async () => {
+				try {
 					// 同一ユーザーの情報を再度処理するので、使用済みのresolverを再利用してはいけない
-					this.apPersonService.updatePerson(actor.uri);
-				});
-			}
+					await this.apPersonService.updatePerson(actorUri);
+				} catch (err) {
+					this.logger.error(err instanceof Error || typeof err === 'string' ? err : new Error('Stale actor refresh failed', { cause: err }));
+				} finally {
+					this.staleActorRefreshes.delete(actorUri);
+				}
+			});
 		}
 		return result;
 	}
@@ -412,6 +421,10 @@ export class ApInboxService {
 			}
 
 			// 上流 2026.11.1: localOnly のローカルノートはリモートからリノートさせない
+			if (renote.userHost === null && renote.localOnly) {
+				return 'skip: invalid actor for this activity';
+			}
+
 			if (renote.userHost === null && renote.localOnly) {
 				return 'skip: invalid actor for this activity';
 			}

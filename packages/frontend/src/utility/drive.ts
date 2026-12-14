@@ -103,6 +103,12 @@ export function uploadFile(file: File | Blob, options: {
 							title: i18n.ts.failedToUpload,
 							text: i18n.ts.cannotUploadBecauseUnallowedFileType,
 						});
+					} else if (res.error?.id === 'b9adda75-abe9-4c6d-bf12-b5575833960d') {
+						os.alert({
+							type: 'error',
+							title: i18n.ts.failedToUpload,
+							text: i18n.ts.cannotUploadBecauseNoSuchFolder,
+						});
 					} else {
 						os.alert({
 							type: 'error',
@@ -126,6 +132,16 @@ export function uploadFile(file: File | Blob, options: {
 			globalEvents.emit('driveFileCreated', driveFile);
 			resolve(driveFile);
 		}) as (ev: ProgressEvent<EventTarget>) => any;
+
+		// 旗鯖fork: 通信が切れた・届かない（オフライン・接続の切断・CORS など）ときは load が来ず error だけが来る。
+		// 見ないと filePromise が決まらず、待っている側（Recap の投稿のボタンなど）が止まったままになるので、ほかの失敗と同じく知らせて落とす
+		xhr.onerror = () => {
+			os.alert({
+				type: 'error',
+				title: i18n.ts.failedToUpload,
+			});
+			reject();
+		};
 
 		if (options.onProgress) {
 			xhr.upload.onprogress = ev => {

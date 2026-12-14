@@ -92,6 +92,7 @@ export type Keys = (
 	`hataskeyUi3MobileGuideShown:${string}` | // UI Sの長押し案内。端末・アカウントごと。
 	`hataNotificationFilterPolicyNoticeShown:${string}` | // 旗鯖fork: 通知フィルタ方針変更の案内を表示済みか(端末・アカウントごと)
 	'hataNotificationView' | // 通知画面のブランド・種別フィルタ。端末ローカル。
+	'hatask-recap-guide-v1' | // 旗鯖fork: Hatask Recap のはじめての案内を見たか（値 '1'。端末ごと）
 	`hataMascotPosition:${string}` | // マスコットの表示位置。端末・アカウントごとに保存する。
 	`hatalyzeNoticeAcceptedV1:${string}` | // Hataskey fork: HATAlyzeの初回注意書きを確認済みか(端末・アカウントごと)
 	`hatalyzeNoticeSyncedV1:${string}` | // Hataskey fork: HATAlyze注意書き確認をアカウントのRegistryへ同期済みか

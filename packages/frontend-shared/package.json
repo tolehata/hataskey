@@ -25,12 +25,12 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.3.1",
-		"@types/node": "26.6.6",
+		"@types/node": "26.6.11",
 		"@types/punycode.js": "npm:@types/punycode@2.1.4",
-		"@typescript-eslint/eslint-plugin": "8.72.1",
-		"@typescript-eslint/parser": "8.72.1",
+		"@typescript-eslint/eslint-plugin": "8.74.0",
+		"@typescript-eslint/parser": "8.74.0",
 		"esbuild": "0.25.10",
-		"eslint-plugin-vue": "10.12.0",
+		"eslint-plugin-vue": "10.12.1",
 		"nodemon": "3.1.10",
 		"typescript": "6.0.2",
 		"vue-eslint-parser": "10.2.0"
@@ -42,6 +42,6 @@
 		"@misskey-dev/emoji-data": "17.0.3",
 		"cherrypick-js": "workspace:*",
 		"punycode.js": "2.3.1",
-		"vue": "3.5.44"
+		"vue": "3.5.46"
 	}
 }

@@ -4,23 +4,40 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import ConcrntTimeline from './ConcrntTimeline.vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
-import { concrntPostedRevision } from '@/utility/concrnt/composer.js';
+import { concrntDestinations, concrntPostHome, concrntPostedRevision, refreshConcrntLists } from '@/utility/concrnt/composer.js';
+import { prefer } from '@/preferences.js';
+import { store } from '@/store.js';
+import { createHataskeyTimelineNewNotes, hataskeyTimelineNewNotesKey } from '@/utility/hataskey-timeline-new-notes.js';
 
 const calls = vi.hoisted(() => ({
 	initialize: vi.fn(), loadSelection: vi.fn(), saveSelection: vi.fn(), popup: vi.fn(), popupMenu: vi.fn(), confirm: vi.fn(), alert: vi.fn(), mediaLists: [] as unknown[][],
-	client: { getLists: vi.fn(), getTimeline: vi.fn(), getMessage: vi.fn(), addReaction: vi.fn(), removeReaction: vi.fn(), getReactionUsers: vi.fn() },
+	client: { getLists: vi.fn(), getTimeline: vi.fn(), getCommunityTimeline: vi.fn(), getTimelineInfo: vi.fn(), getMessage: vi.fn(), addReaction: vi.fn(), removeReaction: vi.fn(), getReactionUsers: vi.fn() },
+	streams: [] as Array<{ options: Record<string, any>; setTimelines: ReturnType<typeof vi.fn>; setSocket: ReturnType<typeof vi.fn>; pause: ReturnType<typeof vi.fn>; resume: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }>,
+}));
+vi.mock('@/utility/concrnt/realtime.js', () => ({
+	CONCRNT_POLL_INTERVAL_MS: 30000,
+	createConcrntTimelineStream: (options: Record<string, any>) => {
+		const stream = { options, setTimelines: vi.fn(), setSocket: vi.fn(), pause: vi.fn(), resume: vi.fn(), dispose: vi.fn() };
+		calls.streams.push(stream);
+		return stream;
+	},
 }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const { reactive } = await import('vue');
 	return {
-		concrntState: reactive({ initialized: true, busy: false, currentOwner: 'local.example/owner-one', status: 'connected', connection: { ccid: 'con1example', ckid: 'cck1example', domain: 'social.example' }, settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, profiles: [], revision: 0, operations: [], read: [], error: null }),
+		concrntState: reactive({ initialized: true, busy: false, currentOwner: 'local.example/owner-one', status: 'connected', connection: { ccid: 'con1example', ckid: 'cck1example', domain: 'social.example' }, settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, profiles: [], revision: 0, operations: [], read: [], error: null, realtime: 'idle' }),
 		initializeConcrnt: calls.initialize,
 		runConcrntAction: (action: (client: typeof calls.client) => Promise<unknown>) => action(calls.client),
 		loadConcrntListSelection: calls.loadSelection, saveConcrntListSelection: calls.saveSelection,
 	};
 });
 vi.mock('@/os.js', () => ({ popup: calls.popup, popupMenu: calls.popupMenu, confirm: calls.confirm, alert: calls.alert, toast: vi.fn() }));
-vi.mock('@/preferences.js', () => ({ prefer: { s: { enableInfiniteScroll: false }, r: { 'simpleUi.deckMode': { value: false }, 'simpleUi.noteSpacing': { value: 'moderate' } } } }));
+vi.mock('@/preferences.js', () => ({ prefer: { s: { enableInfiniteScroll: false, newNoteReceivedNotificationBehavior: 'count' }, r: { 'simpleUi.deckMode': { value: false }, 'simpleUi.noteSpacing': { value: 'moderate' }, newNoteReceivedNotificationBehavior: { value: 'count' } } } }));
+vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`, getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}` }));
+vi.mock('@/store.js', async () => {
+	const { ref } = await import('vue');
+	return { store: { r: { realtimeMode: ref(true) } } };
+});
 vi.mock('@/components/MkMediaList.vue', async () => {
 	const { defineComponent, h } = await import('vue');
 	return { default: defineComponent({ props: ['mediaList'], setup: p => () => { calls.mediaLists.push(p.mediaList); return h('div', { 'data-media': p.mediaList.length }); } }) };
@@ -40,11 +57,14 @@ async function flush() {
 	for (let tick = 0; tick < 10; tick++) { await Promise.resolve(); await nextTick(); }
 }
 
-async function mountTimeline(initial: { active?: boolean } = {}) {
+async function mountTimeline(initial: { active?: boolean; newNotesNavbarKey?: string; listsInNavbar?: boolean; listUri?: string; communityUri?: string } = {}, setup: (app: ReturnType<typeof createApp>) => void = () => {}, exposed?: { value: unknown }) {
 	const props = reactive({ active: true, embedded: true, hataskeyUi: true, ...initial });
+	// The shells scroll their content element; the timeline measures "at the top" against it.
 	const target = window.document.createElement('main');
+	target.style.overflowY = 'auto';
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(ConcrntTimeline, props) });
+	const app = createApp({ render: () => h(ConcrntTimeline, { ...props, ref: (value: unknown) => { if (exposed) exposed.value = value; } }) });
+	setup(app);
 	app.directive('tooltip', {});
 	app.directive('appear', {});
 	app.component('MkTime', { render: () => h('time') });
@@ -56,6 +76,9 @@ async function mountTimeline(initial: { active?: boolean } = {}) {
 }
 
 beforeEach(() => {
+	calls.streams.length = 0;
+	store.r.realtimeMode.value = true;
+	Object.defineProperty(window.document, 'visibilityState', { configurable: true, get: () => 'visible' });
 	for (const call of [calls.initialize, calls.loadSelection, calls.saveSelection, calls.popup, calls.popupMenu, calls.confirm, calls.alert, ...Object.values(calls.client)]) call.mockReset();
 	mediaLists.length = 0;
 	calls.initialize.mockResolvedValue(undefined);
@@ -63,14 +86,22 @@ beforeEach(() => {
 	calls.saveSelection.mockResolvedValue(undefined);
 	calls.popup.mockReturnValue({ dispose: vi.fn() });
 	calls.client.getLists.mockResolvedValue([{ uri: 'list-main', name: 'いつものリスト', timelines: ['one'], pinned: true, excludeSelf: false, defaultPostHome: true, defaultPostTimelines: ['one'] }]);
-	calls.client.getTimeline.mockResolvedValue({ items: [message], next: null, unavailable: 0 });
+	calls.client.getTimeline.mockResolvedValue({ items: [message], next: null, unavailable: 0, timelines: ['tl-home', 'one'] });
 	calls.client.getMessage.mockResolvedValue({ ...message, reactions: [{ ...message.reactions[0], count: 3, ownAssociationUris: ['ccfs://mine'] }] });
 	calls.client.addReaction.mockResolvedValue({ status: 'complete' });
-	Object.assign(concrntState, { currentOwner: 'local.example/owner-one', status: 'connected', settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, revision: concrntState.revision + 1 });
+	Object.assign(concrntState, { realtime: 'idle', currentOwner: 'local.example/owner-one', status: 'connected', settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, revision: concrntState.revision + 1 });
 	mediaLists.length = 0;
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 });
-afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => {
+	cleanups.splice(0).forEach(cleanup => cleanup());
+	Reflect.deleteProperty(window.document, 'visibilityState');
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+
+const fresh = (id: string, extra: Partial<ConcrntMessage> = {}): ConcrntMessage => ({ ...message, uri: `cckv://con1author/concrnt.world/profiles/main/posts/${id}`, key: id, body: `新着 ${id}`, media: [], reactions: [], createdAt: '2026-10-21T00:00:00Z', ...extra });
+const bodies = (target: HTMLElement) => [...target.querySelectorAll('[data-concrnt-timeline-ui] > *')].map(note => note.textContent ?? '');
 
 describe('CTL timeline', () => {
 	test('an inactive retained timeline waits until activated before loading data', async () => {
@@ -112,7 +143,7 @@ describe('CTL timeline', () => {
 		expect(target.querySelector('a[href="https://cdn.example/a.png"]')).toBeNull();
 		expect(target.querySelector('a[href="https://cdn.example/inline.png"]')).toBeNull();
 		const files = mediaLists.at(-1) as { url: string }[];
-		expect(files.map(file => file.url)).toEqual(['https://cdn.example/a.png', 'https://cdn.example/inline.png']);
+		expect(files.map(file => file.url)).toEqual(['a.png', 'inline.png'].map(name => `https://proxy.example/image?url=${encodeURIComponent(`https://cdn.example/${name}`)}`));
 		expect(target.textContent).not.toContain('![図]');
 	});
 
@@ -163,5 +194,497 @@ describe('CTL timeline', () => {
 		concrntState.revision++;
 		await flush();
 		expect(target.textContent).not.toContain('テスト投稿');
+	});
+	test('there is no manual refresh button; pull-to-refresh stays exposed', async () => {
+		const { target } = await mountTimeline();
+		expect(target.querySelector('button[aria-label="更新"]')).toBeNull();
+		expect(target.querySelector('.ti-refresh')).toBeNull();
+	});
+});
+
+describe('CTL realtime', () => {
+	test('listens to the timelines the page was read from and inserts a new post while at the top', async () => {
+		const { target } = await mountTimeline();
+		expect(calls.streams).toHaveLength(1);
+		expect(calls.streams[0].options.timelines).toEqual(['tl-home', 'one']);
+		calls.client.getMessage.mockResolvedValueOnce(fresh('two'));
+		calls.streams[0].options.onNew([fresh('two').uri, message.uri]);
+		await flush();
+		// A post already shown is not fetched again.
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(1);
+		expect(calls.client.getMessage).toHaveBeenCalledWith(fresh('two').uri);
+		expect(bodies(target)[0]).toContain('新着 two');
+		expect(bodies(target)[1]).toContain('テスト投稿');
+		expect(target.textContent).not.toContain('件の新しい投稿');
+	});
+
+	test('two new timeline items that resolve to the same post show it once (W2)', async () => {
+		const { target } = await mountTimeline();
+		// 新着の行の href はタイムラインの項目の鍵。サーバーは転送で本当の投稿を返すので、別の項目が同じ投稿になることがある。
+		calls.client.getMessage.mockImplementation(async (uri: string) => uri.endsWith('/message') ? message : fresh('two'));
+		calls.streams[0].options.onNew(['cckv://con1author/concrnt.world/profiles/main/home-timeline/x', 'cckv://con1author/concrnt.world/profiles/main/home-timeline/y', 'cckv://con1author/concrnt.world/profiles/main/home-timeline/message']);
+		await flush();
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(3);
+		expect(bodies(target).filter(text => text.includes('新着 two'))).toHaveLength(1);
+		expect(bodies(target).filter(text => text.includes('テスト投稿'))).toHaveLength(1);
+	});
+
+	test('while reading further down, new posts wait behind the banner with their count', async () => {
+		const { target } = await mountTimeline();
+		target.scrollTop = 600;
+		calls.client.getMessage.mockImplementation(async (uri: string) => fresh(uri.split('/').at(-1)!));
+		calls.streams[0].options.onNew([fresh('three').uri, fresh('two').uri]);
+		await flush();
+		expect(bodies(target)[0]).toContain('テスト投稿');
+		const banner = [...target.querySelectorAll('button')].find(button => button.textContent?.includes('2件の新しい投稿'));
+		expect(banner).toBeTruthy();
+		expect(banner!.querySelector('.ti-arrow-up')).not.toBeNull();
+		banner!.click();
+		await flush();
+		expect(bodies(target).slice(0, 3).map(text => text.match(/新着 \w+|テスト投稿/)?.[0])).toEqual(['新着 three', '新着 two', 'テスト投稿']);
+		expect(target.textContent).not.toContain('件の新しい投稿');
+	});
+
+	test('scrolling back to the top releases waiting posts', async () => {
+		const { target } = await mountTimeline();
+		target.scrollTop = 600;
+		calls.client.getMessage.mockResolvedValueOnce(fresh('two'));
+		calls.streams[0].options.onNew([fresh('two').uri]);
+		await flush();
+		expect(bodies(target)[0]).toContain('テスト投稿');
+		target.scrollTop = 0;
+		target.dispatchEvent(new Event('scroll'));
+		await flush();
+		expect(bodies(target)[0]).toContain('新着 two');
+	});
+
+	test('in the Hataskey UI the waiting posts use the navbar notice instead of an in-list banner', async () => {
+		const notices = createHataskeyTimelineNewNotes(() => 'main:ctl');
+		const { target } = await mountTimeline({ newNotesNavbarKey: 'main:ctl' }, app => app.provide(hataskeyTimelineNewNotesKey, notices));
+		target.scrollTop = 600;
+		calls.client.getMessage.mockResolvedValueOnce(fresh('two', { authorAvatarUrl: 'https://cdn.example/face.png' }));
+		calls.streams[0].options.onNew([fresh('two').uri]);
+		await flush();
+		expect(notices.notice.value).toMatchObject({ count: 1, icon: 'ti ti-arrow-up', avatars: [{ url: `https://proxy.example/avatar?url=${encodeURIComponent('https://cdn.example/face.png')}` }] });
+		expect(notices.notice.value?.text).toContain('1件の新しい投稿');
+		expect(target.textContent).not.toContain('件の新しい投稿');
+		await notices.notice.value!.show();
+		await flush();
+		expect(bodies(target)[0]).toContain('新着 two');
+		expect(notices.notice.value).toBeNull();
+	});
+
+	test('a deleted post leaves the list and the waiting queue', async () => {
+		const { target } = await mountTimeline();
+		calls.streams[0].options.onDeleted(message.uri);
+		await flush();
+		expect(target.textContent).not.toContain('テスト投稿');
+	});
+
+	test('a reaction elsewhere swaps in the refreshed post under the same URI without reloading', async () => {
+		const { target } = await mountTimeline();
+		const before = calls.client.getTimeline.mock.calls.length;
+		calls.client.getMessage.mockResolvedValueOnce({ ...message, reactions: [{ ...message.reactions[0], count: 7 }] });
+		calls.streams[0].options.onUpdated(message.uri);
+		await flush();
+		expect(calls.client.getMessage).toHaveBeenCalledWith(message.uri);
+		expect(calls.client.getTimeline.mock.calls.length).toBe(before);
+		expect(target.querySelector('button[aria-pressed="false"]')?.textContent).toContain('7');
+		// Updates for posts not on screen are not fetched.
+		calls.streams[0].options.onUpdated('cckv://elsewhere');
+		await flush();
+		expect(calls.client.getMessage).toHaveBeenCalledTimes(1);
+	});
+
+	test('the shared state mirrors the stream and goes idle while the CTL is not shown', async () => {
+		const { props } = await mountTimeline();
+		const stream = calls.streams[0];
+		stream.options.onState('reconnecting');
+		expect(concrntState.realtime).toBe('reconnecting');
+		props.active = false;
+		await flush();
+		expect(stream.pause).toHaveBeenCalled();
+		expect(concrntState.realtime).toBe('idle');
+		props.active = true;
+		await flush();
+		expect(stream.resume).toHaveBeenCalled();
+		stream.options.onState('live');
+		expect(concrntState.realtime).toBe('live');
+		// The stream stops itself when consent is withdrawn.
+		stream.options.onState('polling');
+		stream.options.onState('idle');
+		expect(concrntState.realtime).toBe('idle');
+	});
+
+	test('a hidden browser tab pauses listening until it is visible again', async () => {
+		await mountTimeline();
+		const stream = calls.streams[0];
+		let state: DocumentVisibilityState = 'hidden';
+		Object.defineProperty(window.document, 'visibilityState', { configurable: true, get: () => state });
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		await flush();
+		expect(stream.pause).toHaveBeenCalledTimes(1);
+		state = 'visible';
+		window.document.dispatchEvent(new Event('visibilitychange'));
+		await flush();
+		expect(stream.resume).toHaveBeenCalledTimes(1);
+	});
+
+	test('switching lists points the same stream at the new timelines, and unmounting disposes it', async () => {
+		const { props } = await mountTimeline();
+		calls.client.getTimeline.mockResolvedValueOnce({ items: [message], next: null, unavailable: 0, timelines: ['tl-other'] });
+		concrntPostedRevision.value++;
+		await flush();
+		expect(calls.streams).toHaveLength(1);
+		expect(calls.streams[0].setTimelines).toHaveBeenCalledWith(['tl-other']);
+		props.active = false;
+		cleanups.splice(0).forEach(cleanup => cleanup());
+		expect(calls.streams[0].dispose).toHaveBeenCalled();
+		expect(concrntState.realtime).toBe('idle');
+	});
+
+	test('changing account generation drops the stream', async () => {
+		await mountTimeline();
+		calls.client.getTimeline.mockImplementation(() => new Promise(() => {}));
+		concrntState.realtime = 'live';
+		concrntState.revision++;
+		await flush();
+		expect(calls.streams[0].dispose).toHaveBeenCalled();
+		expect(concrntState.realtime).toBe('idle');
+	});
+	test('switching lists stops hearing the old list at once and drops its posts still being read', async () => {
+		const { target } = await mountTimeline();
+		const stream = calls.streams[0];
+		let oldPost!: (message: ConcrntMessage) => void;
+		calls.client.getMessage.mockImplementationOnce(() => new Promise(resolve => { oldPost = resolve; }));
+		stream.options.onNew([fresh('old-list').uri]);
+		await flush();
+		let newPage!: (page: unknown) => void;
+		calls.client.getTimeline.mockImplementationOnce(() => new Promise(resolve => { newPage = resolve; }));
+		target.querySelector<HTMLButtonElement>('.list-trigger')!.click();
+		await flush();
+		[...window.document.querySelectorAll<HTMLButtonElement>('.concrnt-list-popup button')].find(button => button.textContent?.includes('いつものリスト'))!.click();
+		await flush();
+		expect(stream.setTimelines).toHaveBeenLastCalledWith([]);
+		oldPost(fresh('old-list'));
+		await flush();
+		newPage({ items: [message], next: null, unavailable: 0, timelines: ['tl-new'] });
+		await flush();
+		expect(stream.setTimelines).toHaveBeenLastCalledWith(['tl-new']);
+		expect(target.textContent).toContain('テスト投稿');
+		expect(target.textContent).not.toContain('新着 old-list');
+		expect(target.textContent).not.toContain('件の新しい投稿');
+	});
+
+	test('with the lists in the navbar, there is no list picker or toolbar and the shell switches lists via selectList', async () => {
+		calls.client.getLists.mockResolvedValue([
+			{ uri: 'list-main', name: 'いつものリスト', timelines: ['one'], pinned: true, excludeSelf: false, defaultPostHome: true, defaultPostTimelines: ['one'] },
+			{ uri: 'list-other', name: 'ほかのリスト', timelines: ['two'], pinned: false, excludeSelf: false, defaultPostHome: false, defaultPostTimelines: [] },
+		]);
+		const exposed = { value: null as null | { selectList: (uri: string) => Promise<void> } };
+		const { target } = await mountTimeline({ listsInNavbar: true }, () => {}, exposed as { value: unknown });
+		expect(target.querySelector('.list-trigger')).toBeNull();
+		expect(target.querySelector('button[aria-label="送信履歴"]')).toBeNull();
+		expect(target.querySelector('[data-concrnt-lists-in-navbar]')).not.toBeNull();
+		calls.client.getTimeline.mockClear();
+		await exposed.value!.selectList('list-other');
+		await flush();
+		expect(calls.saveSelection).toHaveBeenCalledWith('list-other');
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+		await exposed.value!.selectList('');
+		await flush();
+		expect(calls.saveSelection).toHaveBeenLastCalledWith(null);
+		expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+	});
+
+	describe('a column that owns its list (deck CTL column: listUri)', () => {
+		const twoLists = [
+			{ uri: 'list-main', name: 'いつものリスト', timelines: ['one'], pinned: true, excludeSelf: false, defaultPostHome: true, defaultPostTimelines: ['one'] },
+			{ uri: 'list-other', name: 'ほかのリスト', timelines: ['two'], pinned: false, excludeSelf: false, defaultPostHome: false, defaultPostTimelines: [] },
+		];
+
+		test('reads the given list, not the shared selection, and never reads or writes the shared selection', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			calls.loadSelection.mockResolvedValue('list-main');
+			const { target } = await mountTimeline({ listUri: 'list-other' });
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+			expect(calls.saveSelection).not.toHaveBeenCalled();
+			// 列の頭がリストを受け持つので、リスト選びと道具の列は出さない。
+			expect(target.querySelector('.list-trigger')).toBeNull();
+			expect(target.querySelector('button[aria-label="送信履歴"]')).toBeNull();
+			expect(target.querySelector('[data-concrnt-column-list]')).not.toBeNull();
+		});
+
+		test('the empty string is home, and changing the prop retargets and reloads this timeline only', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			const { props } = await mountTimeline({ listUri: '' });
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			props.listUri = 'list-other';
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			expect(calls.streams[0].setTimelines).toHaveBeenCalledWith([]);
+			props.listUri = '';
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.saveSelection).not.toHaveBeenCalled();
+		});
+
+		test('reply from a card in a column posts to the column list; from the navbar timeline, to the shared selection', async () => {
+			calls.client.getLists.mockResolvedValue([{ ...twoLists[0], defaultPostHome: false }, twoLists[1]]);
+			const column = await mountTimeline({ listUri: 'list-main' });
+			column.target.querySelector<HTMLButtonElement>('button[aria-label="返信"]')!.click();
+			await flush();
+			expect(concrntDestinations.value).toEqual(['one']);
+			expect(concrntPostHome.value).toBe(false);
+			await vi.waitFor(() => expect(calls.popup).toHaveBeenCalled());
+			calls.popup.mock.calls.at(-1)![2].closed();
+			calls.popup.mockClear();
+			cleanups.splice(0).forEach(cleanup => cleanup());
+			const navbar = await mountTimeline({ listsInNavbar: true });
+			navbar.target.querySelector<HTMLButtonElement>('button[aria-label="返信"]')!.click();
+			await flush();
+			// 共有の選びはホーム（保存なし）なので、ホームだけ。
+			expect(concrntDestinations.value).toEqual([]);
+			expect(concrntPostHome.value).toBe(true);
+			await vi.waitFor(() => expect(calls.popup).toHaveBeenCalled());
+			calls.popup.mock.calls.at(-1)![2].closed();
+			calls.popup.mockClear();
+		});
+
+		test('selecting a list while becoming active loads once, not twice', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			const { props } = await mountTimeline({ listUri: '', active: false });
+			calls.client.getTimeline.mockClear();
+			props.listUri = 'list-other';
+			props.active = true;
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', 'list-other', undefined);
+		});
+
+		test('when the list being read is deleted (lists re-read without it), the column reloads as home without saving', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			await mountTimeline({ listUri: 'list-other' });
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			calls.client.getTimeline.mockClear();
+			calls.client.getLists.mockResolvedValue([twoLists[0]]);
+			await refreshConcrntLists();
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(calls.saveSelection).not.toHaveBeenCalled();
+		});
+
+		test('once the deleted list has been reloaded as home, re-reading the lists again neither empties the column nor reads it again', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			const { target } = await mountTimeline({ listUri: 'list-other' });
+			calls.client.getLists.mockResolvedValue([twoLists[0]]);
+			await refreshConcrntLists();
+			await flush();
+			expect(target.textContent).toContain('テスト投稿');
+			calls.client.getTimeline.mockClear();
+			// デッキのほかの列などが一覧を読み直す（読む間は ready が false になる）。
+			for (let round = 0; round < 2; round++) {
+				const reading = refreshConcrntLists();
+				expect(target.textContent).toContain('テスト投稿');
+				await reading;
+				await flush();
+				expect(target.textContent).toContain('テスト投稿');
+			}
+			expect(calls.client.getTimeline).not.toHaveBeenCalled();
+		});
+
+		test('when the list is deleted while it is still being read, that read is dropped and the column reloads as home', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			let finish: (page: unknown) => void = () => {};
+			calls.client.getTimeline.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+			const { target } = await mountTimeline({ listUri: 'list-other' });
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', 'list-other', undefined);
+			calls.client.getLists.mockResolvedValue([twoLists[0]]);
+			await refreshConcrntLists();
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			finish({ items: [{ ...message, uri: 'cckv://con1author/concrnt.world/profiles/main/posts/old', key: 'old', body: '消えたリストの投稿' }], next: null, unavailable: 0, timelines: ['two'] });
+			await flush();
+			expect(target.textContent).toContain('テスト投稿');
+			expect(target.textContent).not.toContain('消えたリストの投稿');
+		});
+
+		test('an inactive column whose list is deleted does not read then, and reloads as home once it becomes active', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			calls.client.getTimeline.mockResolvedValueOnce({ items: [{ ...message, body: '消えたリストの投稿' }], next: null, unavailable: 0, timelines: ['two'] });
+			const { props, target } = await mountTimeline({ listUri: 'list-other' });
+			expect(target.textContent).toContain('消えたリストの投稿');
+			props.active = false;
+			await flush();
+			calls.client.getTimeline.mockClear();
+			calls.client.getLists.mockResolvedValue([twoLists[0]]);
+			await refreshConcrntLists();
+			await flush();
+			expect(calls.client.getTimeline).not.toHaveBeenCalled();
+			expect(target.textContent).not.toContain('消えたリストの投稿');
+			props.active = true;
+			await flush();
+			expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+			expect(calls.client.getTimeline).toHaveBeenLastCalledWith('main', undefined, undefined);
+			expect(target.textContent).toContain('テスト投稿');
+		});
+
+		test('a list that no longer exists shows home without an error', async () => {
+			calls.client.getLists.mockResolvedValue(twoLists);
+			const { target } = await mountTimeline({ listUri: 'gone-list' });
+			expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+			expect(target.textContent).not.toContain('選択したリストが見つかりません');
+			expect(target.textContent).toContain('テスト投稿');
+		});
+	});
+
+	test('elsewhere (deck, UI S) the list picker and toolbar stay', async () => {
+		const { target } = await mountTimeline();
+		expect(target.querySelector('.list-trigger')).not.toBeNull();
+		expect(target.querySelector('[data-concrnt-lists-in-navbar]')).toBeNull();
+	});
+
+	test('with the lists in the navbar, a saved list that no longer exists shows home without rewriting the saved choice', async () => {
+		calls.loadSelection.mockResolvedValue('gone-list');
+		const { target } = await mountTimeline({ listsInNavbar: true });
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+		expect(target.textContent).not.toContain('選択したリストが見つかりません');
+		expect(target.textContent).toContain('テスト投稿');
+		expect(calls.saveSelection).not.toHaveBeenCalled();
+	});
+});
+
+describe('CTL realtime: Hataskey の「リアルタイム」の切り替え', () => {
+	const pollingSetting = prefer.s as unknown as { pollingInterval?: number };
+
+	afterEach(() => { delete pollingSetting.pollingInterval; });
+
+	test('切っている間は socket をつながず（取りに行くだけ）、点は出さない。引っぱって更新では読む', async () => {
+		store.r.realtimeMode.value = false;
+		const exposed: { value: unknown } = { value: null };
+		const { target } = await mountTimeline({}, undefined, exposed);
+		expect(calls.streams).toHaveLength(1);
+		expect(calls.streams[0].options).toMatchObject({ socket: false, pollIntervalMs: 10000 });
+		// 取りに行きの状態の知らせが来ても、点にはしない。
+		calls.streams[0].options.onState('polling');
+		expect(concrntState.realtime).toBe('idle');
+		expect(target.textContent).toContain('テスト投稿');
+		calls.client.getTimeline.mockClear();
+		await (exposed.value as { refreshFromPull: () => Promise<void> }).refreshFromPull();
+		expect(calls.client.getTimeline).toHaveBeenCalledTimes(1);
+	});
+
+	test('間隔は Hataskey の TL の設定（pollingInterval 1・2・3・既定）と同じ式', async () => {
+		for (const [setting, expected] of [[1, 22500], [2, 15000], [3, 10000], [undefined, 10000]] as const) {
+			store.r.realtimeMode.value = false;
+			pollingSetting.pollingInterval = setting;
+			calls.streams.length = 0;
+			await mountTimeline();
+			expect(calls.streams[0].options.pollIntervalMs).toBe(expected);
+			cleanups.splice(0).forEach(cleanup => cleanup());
+		}
+	});
+
+	test('途中で切ると socket をやめて取りに行きに替え、点を消す。入れ直すと socket に戻る。取りに行きで見つかった新着は差し込む', async () => {
+		const { props, target } = await mountTimeline();
+		const stream = calls.streams[0];
+		stream.options.onState('polling');
+		expect(concrntState.realtime).toBe('polling');
+		store.r.realtimeMode.value = false;
+		await flush();
+		expect(stream.setSocket).toHaveBeenLastCalledWith(false, 10000);
+		expect(stream.pause).not.toHaveBeenCalled();
+		expect(concrntState.realtime).toBe('idle');
+		calls.client.getMessage.mockResolvedValueOnce(fresh('two'));
+		stream.options.onNew([fresh('two').uri]);
+		await flush();
+		expect(bodies(target)[0]).toContain('新着 two');
+		store.r.realtimeMode.value = true;
+		await flush();
+		expect(stream.setSocket).toHaveBeenLastCalledWith(true, 30000);
+		// 隠れている（CTL を出していない）間は、どちらでも止まる。
+		props.active = false;
+		await flush();
+		expect(stream.pause).toHaveBeenCalledTimes(1);
+		store.r.realtimeMode.value = false;
+		await flush();
+		props.active = true;
+		await flush();
+		expect(stream.setSocket).toHaveBeenLastCalledWith(false, 10000);
+		expect(stream.resume).toHaveBeenCalledTimes(1);
+		// socket を使う状態で隠して戻しても、つながらないときの取りに行きは 30 秒のまま（10 秒にしない）。
+		store.r.realtimeMode.value = true;
+		await flush();
+		props.active = false;
+		await flush();
+		props.active = true;
+		await flush();
+		expect(stream.setSocket).toHaveBeenLastCalledWith(true, 30000);
+	});
+});
+
+describe('CTL：探すから開いたコミュニティの TL', () => {
+	const STARS = 'cckv://hoshizora.example/concrnt.world/communities/stars';
+
+	// コミュニティの頭は同意があるときだけ TL の情報を読む。
+	beforeEach(() => { (prefer.s as Record<string, unknown>)['hataConsent.externalTl'] = true; });
+	afterEach(() => { Reflect.deleteProperty(prefer.s, 'hataConsent.externalTl'); });
+
+	beforeEach(() => {
+		calls.client.getCommunityTimeline.mockResolvedValue({ items: [message], next: null, unavailable: 0, timelines: [STARS] });
+		calls.client.getTimelineInfo.mockResolvedValue({ uri: STARS, name: '夜空と星', restricted: false, schema: 'https://schema.concrnt.world/t/community.json', description: '星景の写真', banner: 'https://cdn.example/stars.png' });
+	});
+
+	test('そのコミュニティの TL だけを読み、頭にコミュニティの頭を置き、同じ所を聞く', async () => {
+		const { target } = await mountTimeline({ listsInNavbar: true, communityUri: STARS });
+		expect(calls.client.getCommunityTimeline).toHaveBeenCalledWith(STARS, undefined);
+		expect(calls.client.getTimeline).not.toHaveBeenCalled();
+		expect(target.querySelector('[data-concrnt-community-head]')!.textContent).toContain('夜空と星');
+		expect(calls.streams.at(-1)!.options.timelines).toEqual([STARS]);
+	});
+
+	test('コミュニティを外すと、またリストの TL を読む', async () => {
+		const { props } = await mountTimeline({ listsInNavbar: true, communityUri: STARS });
+		(props as { communityUri?: string }).communityUri = undefined;
+		await flush();
+		expect(calls.client.getTimeline).toHaveBeenCalledWith('main', undefined, undefined);
+	});
+
+	test('コミュニティの TL のカードの返信・投稿のボタンは、そのコミュニティに送る（ナビバーの隠れた選びには送らない）', async () => {
+		const exposed = { value: null as unknown };
+		const { target } = await mountTimeline({ listsInNavbar: true, communityUri: STARS }, () => {}, exposed);
+		target.querySelector<HTMLButtonElement>('button[aria-label="返信"]')!.click();
+		await flush();
+		expect(concrntDestinations.value).toEqual([STARS]);
+		expect(concrntPostHome.value).toBe(true);
+		await vi.waitFor(() => expect(calls.popup).toHaveBeenCalled());
+		calls.popup.mock.calls.at(-1)![2].closed();
+		calls.popup.mockClear();
+		await (exposed.value as { focusComposer: () => Promise<void> }).focusComposer();
+		expect(concrntDestinations.value).toEqual([STARS]);
+		await vi.waitFor(() => expect(calls.popup).toHaveBeenCalled());
+		calls.popup.mock.calls.at(-1)![2].closed();
+	});
+});
+
+// 旗鯖fork: 読めないとき（つながらない）の帯。読めなかった投稿の帯と同じ場所を使い、再読み込みの絵のボタンを添える。
+describe('CTL timeline when Concrnt is unreachable', () => {
+	test('shows one banner with a refresh button, and the button reads the timeline again', async () => {
+		const { ConcrntProtocolError } = await import('@/utility/concrnt/protocol.js');
+		calls.client.getTimeline.mockRejectedValueOnce(new ConcrntProtocolError('network', undefined, undefined, undefined, 'unreachable'));
+		const { target } = await mountTimeline();
+		const banners = [...target.querySelectorAll('[role="alert"]')];
+		expect(banners).toHaveLength(1);
+		expect(banners[0].textContent).toContain('コンカレントに接続できません');
+		const button = banners[0].querySelector<HTMLButtonElement>('[data-concrnt-timeline-refresh]')!;
+		expect(button.querySelector('i')?.className).toContain('ti-refresh');
+		expect(button.getAttribute('aria-label')).toBeTruthy();
+		const reads = calls.client.getTimeline.mock.calls.length;
+		button.click();
+		await flush();
+		expect(calls.client.getTimeline.mock.calls.length).toBe(reads + 1);
+		expect(target.querySelector('[role="alert"]')).toBeNull();
+		expect(target.textContent).toContain('テスト投稿');
 	});
 });

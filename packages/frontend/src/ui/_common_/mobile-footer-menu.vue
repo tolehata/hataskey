@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div ref="rootEl" data-mobile-footer-menu :class="[$style.root, { [$style.reduceAnimation]: !prefer.s.animation, [$style.showEl]: (showEl && ['hideFloatBtnNavBar', 'hide'].includes(<string>prefer.s.displayHeaderNavBarWhenScroll)) }]">
 	<button v-if="store.s.showMenuButtonInNavbar" :class="$style.item" class="_button" @click="drawerMenuShowing = true">
 		<div :class="$style.itemInner">
-			<i :class="$style.itemIcon" class="ti ti-menu-2"></i><span v-if="menuIndicated" :class="$style.itemIndicator" class="_blink"><i class="_indicatorCircle"></i></span>
+			<i :class="$style.itemIcon" class="ti ti-menu-2"></i><span v-if="menuIndicated" :class="$style.itemIndicator" class="_blinkingIndicator"><i class="_indicatorCircle"></i></span>
 		</div>
 	</button>
 
@@ -33,7 +33,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<button v-if="store.s.showNotificationButtonInNavbar" :class="$style.item" class="_button" @click="clickNotificationButton">
 		<div :class="$style.itemInner">
 			<i :class="$style.itemIcon" class="ti ti-bell"></i>
-			<span v-if="$i?.hasUnreadNotification" :class="$style.itemIndicator" class="_blink">
+			<span v-if="$i?.hasUnreadNotification" :class="$style.itemIndicator" class="_blinkingIndicator">
 				<span v-if="prefer.s.showUnreadNotificationsCount" class="_indicateCounter" :class="$style.itemIndicateValueIcon">{{ $i.unreadNotificationsCount > 99 ? '99+' : $i.unreadNotificationsCount }}</span>
 				<i v-else class="_indicatorCircle"></i>
 			</span>
@@ -43,7 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<button v-if="store.s.showChatButtonInNavbar && $i != null && $i.policies.chatAvailability !== 'unavailable'" :class="$style.item" class="_button" @click="clickChatButton">
 		<div :class="$style.itemInner">
 			<i :class="$style.itemIcon" class="ti ti-messages"></i>
-			<span v-if="$i?.hasUnreadChatMessages" :class="$style.itemIndicator" class="_blink">
+			<span v-if="$i?.hasUnreadChatMessages" :class="$style.itemIndicator" class="_blinkingIndicator">
 				<i class="_indicatorCircle"></i>
 			</span>
 		</div>

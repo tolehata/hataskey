@@ -3,7 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { describe, expect, test, vi } from 'vitest';
+import * as dns from 'node:dns';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import type { FastifyRequest } from 'fastify';
 import { ApiCallService } from '@/server/api/ApiCallService.js';
 import { ApiError } from '@/server/api/error.js';
 import { registrationReviewErrors } from '@/core/registration-review-policy.js';
@@ -20,6 +22,7 @@ import { logManager } from '@/logging/logging-runtime.js';
 import { PrettyConsoleBackend } from '@/logging/PrettyConsoleBackend.js';
 import type { LogBackend } from '@/logging/LogBackend.js';
 import type { LogRecord } from '@/logging/types.js';
+import type { MiLocalUser } from '@/models/User.js';
 import type { IEndpointMeta } from '@/server/api/endpoints.js';
 
 const registrationEndpoints: { name: string; meta: IEndpointMeta; allowed: string[] }[] = [
@@ -314,4 +317,75 @@ describe('ApiCallService registration application gateway authorization', () => 
 			}
 		},
 	);
+});
+
+describe('ApiCallService IP logging', () => {
+	const values = vi.fn();
+	let service: ApiCallService;
+	let histories: Map<string, Set<string>>;
+
+	// 旗鯖fork: CherryPick は IP の逆引きをしてから記録するので、逆引きを差し替えて記録を待つ
+	async function logIp(userId: string, ip: string) {
+		await service['logIp']({ ip } as FastifyRequest, { id: userId } as MiLocalUser);
+	}
+
+	function insertedIps() {
+		return values.mock.calls.map(([value]) => `${value.userId}/${value.ip}`);
+	}
+
+	beforeEach(() => {
+		vi.spyOn(dns.promises, 'reverse').mockResolvedValue([]);
+		values.mockReset();
+		histories = new Map();
+		const queryBuilder = {
+			insert: () => queryBuilder,
+			values: (value: unknown) => {
+				values(value);
+				return queryBuilder;
+			},
+			orIgnore: () => queryBuilder,
+			execute: () => Promise.resolve(),
+		};
+		service = Object.assign(Object.create(ApiCallService.prototype) as ApiCallService, {
+			meta: { enableIpLogging: true },
+			userIpHistories: histories,
+			userIpsRepository: { createQueryBuilder: () => queryBuilder },
+		});
+	});
+
+	test('records each IP of a user only once while it is remembered', async () => {
+		await logIp('alice', '192.0.2.1');
+		await logIp('alice', '192.0.2.1');
+		await logIp('alice', '192.0.2.2');
+
+		expect(insertedIps()).toEqual(['alice/192.0.2.1', 'alice/192.0.2.2']);
+	});
+
+	test('does nothing when IP logging is disabled', async () => {
+		Object.assign(service, { meta: { enableIpLogging: false } });
+
+		await logIp('alice', '192.0.2.1');
+
+		expect(values).not.toHaveBeenCalled();
+		expect(histories.size).toBe(0);
+	});
+
+	test('remembers at most 32 IPs per user, forgetting the oldest first', async () => {
+		for (let i = 0; i < 33; i++) await logIp('alice', `192.0.2.${i}`);
+
+		expect(histories.get('alice')!.size).toBe(32);
+		expect(histories.get('alice')!.has('192.0.2.0')).toBe(false);
+
+		// 忘れたIPは再度INSERTされる (ユニーク制約とorIgnoreにより記録内容は変わらない)
+		await logIp('alice', '192.0.2.0');
+		expect(insertedIps().filter(x => x === 'alice/192.0.2.0')).toHaveLength(2);
+	});
+
+	test('remembers at most 20000 users, forgetting the oldest first', async () => {
+		for (let i = 0; i < 20_001; i++) await logIp(`user-${i}`, '192.0.2.1');
+
+		expect(histories.size).toBe(20_000);
+		expect(histories.has('user-0')).toBe(false);
+		expect(histories.has('user-20000')).toBe(true);
+	});
 });

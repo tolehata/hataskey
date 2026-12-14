@@ -5,7 +5,7 @@
 
 import {
 	Api, ComputeCCID, InMemoryAuthProvider, InMemoryKVS, IsValid256k1PrivateKey,
-	LoadSubKey, ValidateSignature, parseCCURI, renderUriTemplate,
+	LoadSubKey, NotFoundError, ValidateSignature, parseCCURI, renderUriTemplate,
 } from '@concrnt/client';
 import type {
 	Document, Entity, FetchOptions, JwtPayload, QueryResult, Registration, RepositoryImportResult,
@@ -18,9 +18,21 @@ const protocolCopy = i18n.ts._hata._concrnt._protocol;
 
 export type ConcrntErrorCode = 'auth' | 'network' | 'capability' | 'invalid-input' | 'aborted';
 
+/**
+ * 文書が無い（404）ことだけを見分ける（service・external の共通）。@concrnt/client の NotFoundError（name は 'Error' のまま）と、
+ * transport の network の 404（ConcrntProtocolError('network', 404) の形）。つながらない・断られたなどは「無い」とみなさない。
+ * 型は instanceof で見る（constructor.name は縮めた build で変わる）。
+ */
+export function isConcrntNotFound(error: unknown): boolean {
+	if (error instanceof NotFoundError) return true;
+	const detail = error as { code?: unknown; status?: unknown } | null;
+	return error instanceof Error && detail?.code === 'network' && detail.status === 404;
+}
+
 /** Never attach a response body, credential, URL, or underlying exception. */
 export class ConcrntProtocolError extends Error {
-	constructor(public readonly code: ConcrntErrorCode, public readonly status?: number, public readonly phase?: ConcrntConnectionPhase, public readonly inputIssue?: ConcrntInputIssue) {
+	/** network のうち、つながらなかった（unreachable：答えが来る前に fetch が失敗）か、こちらの時間切れ（timeout）かを見分ける。 */
+	constructor(public readonly code: ConcrntErrorCode, public readonly status?: number, public readonly phase?: ConcrntConnectionPhase, public readonly inputIssue?: ConcrntInputIssue, public readonly cause?: 'unreachable' | 'timeout') {
 		const messages: Record<ConcrntErrorCode, string> = {
 			auth: protocolCopy.auth,
 			network: protocolCopy.network,
@@ -44,6 +56,8 @@ const WELL_KNOWN = '/.well-known/concrnt';
 const SUBKEY_SCHEMA = 'https://schema.concrnt.net/subkey.json';
 const ENTITY_SCHEMA = 'https://schema.concrnt.net/entity.json';
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+/** 旗鯖fork: よそのサービスの答えを読む大きさの上限（コンカレのサーバーの読みと同じ。探すの crawler もこれにそろえる）。 */
+export const CONCRNT_MAX_RESPONSE_BYTES = MAX_RESPONSE_BYTES;
 const MAX_PAGES = 20;
 const TIMEOUT_MS = 20_000;
 /** world-app signs tokens for five minutes; renew a minute before that. */
@@ -189,18 +203,25 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 	const url = requestURL(domain, path);
 	const controller = new AbortController();
 	const abort = () => controller.abort();
+	let timedOut = false;
+	let responded = false;
 	signal?.addEventListener('abort', abort, { once: true });
 	init.signal?.addEventListener('abort', abort, { once: true });
-	const timer = globalThis.setTimeout(abort, Math.min(Math.max(timeout, 1), 60_000));
+	const timer = globalThis.setTimeout(() => { timedOut = true; abort(); }, Math.min(Math.max(timeout, 1), 60_000));
+	// GET に限り、同じオリジンの中の転送だけを受ける（サーバーは TL の参照の項目の resolve を、本当の投稿の resolve への転送で答える。裁定 37）。
+	// 最後の URL のオリジンが頼んだオリジンと違う・分からないときは拒む。POST などは今どおり転送そのものを拒む。
+	const follow = (init.method ?? 'GET').toUpperCase() === 'GET';
 	try {
 		const response = await globalThis.fetch(url.href, {
 			...init,
-			mode: 'cors', credentials: 'omit', redirect: 'error', cache: 'no-store',
+			mode: 'cors', credentials: 'omit', redirect: follow ? 'follow' : 'error', cache: 'no-store',
 			referrerPolicy: 'no-referrer', signal: controller.signal,
 		});
+		responded = true;
 		active(signal);
 		active(init.signal);
-		if (response.redirected || (response.url && new URL(response.url).origin !== url.origin)) fail('network');
+		if (response.redirected && (!follow || !response.url)) fail('network');
+		if (response.url && new URL(response.url).origin !== url.origin) fail('network');
 		if (!response.ok) fail(response.status === 401 || response.status === 403 ? 'auth' : 'network', response.status);
 		if (response.status === 204) return undefined as T;
 		if (!response.body) fail('network');
@@ -212,7 +233,7 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 				const part = await reader.read();
 				active(signal);
 				active(init.signal);
-				if (controller.signal.aborted) fail('network');
+				if (controller.signal.aborted) throw new ConcrntProtocolError('network', undefined, undefined, undefined, timedOut ? 'timeout' : undefined);
 				if (part.done) break;
 				bytes += part.value.byteLength;
 				if (bytes > MAX_RESPONSE_BYTES) fail('network');
@@ -233,7 +254,8 @@ async function requestJSON<T>(domain: string, path: string, init: RequestInit, s
 		active(signal);
 		active(init.signal);
 		if (error instanceof ConcrntProtocolError) throw error;
-		return fail('network');
+		// 外からの中止は上の active が 'aborted' にした。ここへ来たのは、こちらの時間切れか、答えが来る前の fetch の失敗。
+		throw new ConcrntProtocolError('network', undefined, undefined, undefined, timedOut ? 'timeout' : responded ? undefined : 'unreachable');
 	} finally {
 		globalThis.clearTimeout(timer);
 		signal?.removeEventListener('abort', abort);
@@ -247,7 +269,7 @@ export async function probeConcrntDomain(input: string, signal?: AbortSignal): P
 		const data = await requestJSON<unknown>(domain, WELL_KNOWN, { headers: { Accept: 'application/json' } }, signal);
 		return descriptor(data, domain, true);
 	} catch (error) {
-		throw new ConcrntProtocolError(error instanceof ConcrntProtocolError ? error.code : 'network', error instanceof ConcrntProtocolError ? error.status : undefined, 'server', error instanceof ConcrntProtocolError ? error.inputIssue : undefined);
+		throw new ConcrntProtocolError(error instanceof ConcrntProtocolError ? error.code : 'network', error instanceof ConcrntProtocolError ? error.status : undefined, 'server', error instanceof ConcrntProtocolError ? error.inputIssue : undefined, error instanceof ConcrntProtocolError ? error.cause : undefined);
 	}
 }
 
@@ -263,6 +285,18 @@ function documentOf(sd: unknown): Document<unknown> {
 	} catch {
 		return fail('capability');
 	}
+}
+
+/**
+ * delete の commit の答え（2xx のあと）。(a) 送った delete の文書、(b) 鍵（文書の key か cckv）が消した値の署名つき文書なら、その答えを返す。
+ * どちらでもない・読めない（本文の無い 204 を含む）ときは undefined（それでも成功。commit の型は Api に合わせて SignedDocument のまま）。
+ */
+function deleteReceipt(result: unknown, docString: string, target: string): SignedDocument | undefined {
+	if (!object(result) || typeof result.document !== 'string') return undefined;
+	if (result.document === docString) return result as unknown as SignedDocument;
+	let doc: Document<unknown>;
+	try { doc = documentOf(result); } catch { return undefined; }
+	return doc.key === target || result.cckv === target ? result as unknown as SignedDocument : undefined;
 }
 
 /** Core v2 omits URI metadata in some responses; present metadata must still match. */
@@ -572,11 +606,19 @@ export class ConcrntApi extends Api {
 			method: 'POST', headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ document: docString, proof: { type: 'concrnt-ecrecover-subkey', signature, key: `cckv://${frozen.author}/keys/${ckid}` }, references }),
 		});
-		documentOf(result);
-		if (result.document !== docString) fail('network');
+		let receipt: SignedDocument;
+		if (frozen.kind === 'delete') {
+			// 消すのは 2xx なら成功（@concrnt/client の api.delete も答えを見ない）。本物のサーバーは、送った delete の文書ではなく
+			// 消した記録の署名つき文書で答える。そのどちらかなら答えを返し、ほかの答え・本文の無い答えでも成功にする（裁定 36）。
+			receipt = deleteReceipt(result, docString, frozen.value as string) as SignedDocument;
+		} else {
+			documentOf(result);
+			if (result.document !== docString) fail('network');
+			receipt = result;
+		}
 		await this.cache.clear();
 		active(this.lifetime.signal);
-		return result;
+		return receipt;
 	}
 
 	override async delete(uri: string, domain?: string): Promise<void> {
@@ -651,6 +693,6 @@ export async function verifyConcrntCredential(credential: ConcrntCredential, sig
 		return api;
 	} catch (error) {
 		api.dispose();
-		throw new ConcrntProtocolError(error instanceof ConcrntProtocolError ? error.code : 'auth', error instanceof ConcrntProtocolError ? error.status : undefined, phase, error instanceof ConcrntProtocolError ? error.inputIssue : undefined);
+		throw new ConcrntProtocolError(error instanceof ConcrntProtocolError ? error.code : 'auth', error instanceof ConcrntProtocolError ? error.status : undefined, phase, error instanceof ConcrntProtocolError ? error.inputIssue : undefined, error instanceof ConcrntProtocolError ? error.cause : undefined);
 	}
 }

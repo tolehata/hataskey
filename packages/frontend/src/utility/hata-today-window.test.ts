@@ -67,4 +67,13 @@ describe('today window backdrop', () => {
 			expect(hataTodayBackdrop(night, true)).toBe(hataTodayBackdrop(morning, true));
 		}
 	});
+
+	// 旗鯖fork(2026-12-13): 季節テーマ（クリスマス・お正月）のときは、草原・木のかわりにその季節の景色
+	test('season wins over the daily backdrop', () => {
+		expect(hataTodayBackdrop(days(1)[0], true, 'holly')).toBe('holly');
+		expect(hataTodayBackdrop(days(1)[0], false, 'shogatsu')).toBe('shogatsu');
+		for (const day of days(30)) {
+			for (const light of [true, false]) expect(hataTodayBackdrop(day, light, null)).toBe(hataTodayBackdrop(day, light));
+		}
+	});
 });

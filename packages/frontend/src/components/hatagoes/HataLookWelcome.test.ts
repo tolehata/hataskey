@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick, reactive } from 'vue';
 
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
@@ -28,19 +28,37 @@ function mountWith(render: () => ReturnType<typeof h>) {
 }
 
 describe('HataLookPicker', () => {
+	beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 20, 12)); });
+	afterEach(() => { vi.useRealTimers(); });
+
+	test('only the theme in season wears the pick tag', async () => {
+		vi.setSystemTime(new Date(2026, 11, 12, 12));
+		const target = mountWith(() => h(HataLookPicker, { modelValue: 'day' }));
+		await flush();
+		expect([...target.querySelectorAll('[data-season-pick]')].map(tag => tag.closest('[data-theme]')?.getAttribute('data-theme'))).toEqual(['holly']);
+		expect(target.querySelector('[data-theme="holly"] [data-season-pick]')?.textContent).toBe('おすすめ');
+	});
+
+	test('no tag out of season', async () => {
+		const target = mountWith(() => h(HataLookPicker, { modelValue: 'day' }));
+		await flush();
+		expect(target.querySelectorAll('[data-season-pick]')).toHaveLength(0);
+	});
+
 	// Hatask 統合の段階⑤：18種を系統ごとに並べる。2026-11-27：芽吹き（Sprout・Firefly）を足して20種・9系統。
 	// 2026-12-02：ハタキュ（らくがき・よふかし）を足して22種・10系統。
-	test('twenty-two cards in ten families, each painted with its own theme, one checked', async () => {
+	// 2026-12-12：季節にクリスマス（holly）・お正月（shogatsu）を足して24種。
+	test('twenty-four cards in ten families, each painted with its own theme, one checked', async () => {
 		const target = mountWith(() => h(HataLookPicker, { modelValue: 'yuki' }));
 		await flush();
 		const radios = [...target.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
 		expect(radios.map(radio => radio.textContent?.replace(/\s+/g, ''))).toEqual([
-			'Night夜', 'Day昼', 'Sumi墨', 'Yuki雪', 'Sakura桜', 'Koke苔', 'Noel聖夜', 'Hinata陽だまり',
+			'Night夜', 'Day昼', 'Sumi墨', 'Yuki雪', 'Sakura桜', 'Koke苔', 'Noel聖夜', 'Hinata陽だまり', 'Christmasクリスマス', 'NewYearお正月',
 			'Latteラテ', 'Espressoエスプレッソ', 'Sodaソーダ', 'Neonネオン', 'Paperペーパー', 'Slateスレート', 'Parchment羊皮紙', 'Walnutウォルナット', 'Nebula星雲', 'Opalオパール',
 			'Sprout芽吹き', 'Firefly蛍', 'Rakugakiらくがき', 'Yofukashiよふかし',
 		]);
 		expect([...target.querySelectorAll('[role="group"]')].map(group => [group.getAttribute('aria-label'), group.querySelectorAll('[role="radio"]').length])).toEqual([
-			['定番', 2], ['和', 4], ['季節', 2], ['コーヒー', 2], ['ポップ', 2], ['ライト', 2], ['アンティーク', 2], ['オーロラ', 2], ['芽吹き', 2], ['ハタキュ', 2],
+			['定番', 2], ['和', 4], ['季節', 4], ['コーヒー', 2], ['ポップ', 2], ['ライト', 2], ['アンティーク', 2], ['オーロラ', 2], ['芽吹き', 2], ['ハタキュ', 2],
 		]);
 		expect(radios.filter(radio => radio.getAttribute('aria-checked') === 'true').map(radio => radio.dataset.theme)).toEqual(['yuki']);
 		expect(radios.map(radio => radio.tabIndex).filter(index => index === 0)).toHaveLength(1);
@@ -66,9 +84,9 @@ describe('HataLookPicker', () => {
 		await flush();
 		target.querySelector('[role="radiogroup"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 		await flush();
-		// 矢印キーは系統をまたいで次へ（陽だまりの次はコーヒーのラテ）
-		expect(picked).toEqual(['noel', 'hinata', 'latte']);
-		target.querySelector<HTMLButtonElement>('[data-theme="latte"]')!.click();
+		// 矢印キーは系統をまたいで次へ（陽だまりの次は、同じ季節のクリスマス）
+		expect(picked).toEqual(['noel', 'hinata', 'holly']);
+		target.querySelector<HTMLButtonElement>('[data-theme="holly"]')!.click();
 		expect(picked).toHaveLength(3);
 		state.disabled = true;
 		await flush();
@@ -86,7 +104,7 @@ describe('HataLookWelcome', () => {
 		expect(root.getAttribute('aria-modal')).toBe('true');
 		expect(root.querySelector(`#${CSS.escape(root.getAttribute('aria-labelledby')!)}`)?.textContent).toBe('デザインが、新しくなりました。');
 		expect(root.textContent).toContain('NEW LOOK');
-		expect(root.textContent).toContain('これまでのテーマは終わり、新しい22のテーマに生まれ変わりました。お気に入りを、ひとつえらんでください。');
+		expect(root.textContent).toContain('これまでのテーマは終わり、新しい24のテーマに生まれ変わりました。お気に入りを、ひとつえらんでください。');
 		expect(root.getAttribute('style')).toContain('--hl-bg: #F3F1EC');
 		root.querySelector<HTMLButtonElement>('[data-theme="noel"]')!.click();
 		await flush();

@@ -23,6 +23,8 @@ vi.mock('@/instance.js', () => ({ instance: { name: '検証サーバー' } }));
 vi.mock('@/store.js', () => ({ store: { r: { darkMode: { value: false } } } }));
 vi.mock('@@/js/config.js', () => ({ hostname: 'test.example', instanceName: 'fallback.example', lang: 'ja-JP' }));
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
+// 旗鯖fork: 連携先のサーバーのアイコンはメディアプロキシ経由で読む（ConcrntServerIdentity）。
+vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`, getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}` }));
 vi.mock('@/utility/id.js', () => ({ genId: vi.fn(() => 'test-session') }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: calls.api }));
 vi.mock('@/os.js', () => ({ confirm: calls.confirm, success: vi.fn(), actions: vi.fn(), popup: vi.fn() }));
@@ -118,7 +120,7 @@ describe('external account server identity', () => {
 		const target = await mountSettings();
 		await vi.waitFor(() => expect(target.querySelector('.connection-identity .connection-server-name')?.textContent).toBe('ソーシャル検証'));
 		expect(fetcher).toHaveBeenCalledWith('https://meta.example/api/meta', expect.objectContaining({ method: 'POST', credentials: 'omit' }));
-		expect(target.querySelector<HTMLImageElement>('.connection-identity img.connection-server-icon')?.getAttribute('src')).toBe('https://cdn.social.example/icon.png');
+		expect(target.querySelector<HTMLImageElement>('.connection-identity img.connection-server-icon')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://cdn.social.example/icon.png')}`);
 		// The host stays only as the secondary line under the name.
 		expect(target.querySelector('.connection-identity .connection-server-domain')?.textContent).toBe('meta.example');
 	});

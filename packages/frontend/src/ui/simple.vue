@@ -219,56 +219,69 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<div ref="navbarPullPillEl" :class="$style.topPill" :data-connection="connectionStripOpen" :data-notification="navbarNotificationShowing" :data-new-notes="!!navbarNewNotesContent">
 							<div :class="$style.navbarPullContent" :inert="pullRefresh.state.value.height > 8" :aria-hidden="pullRefresh.state.value.height > 8">
 								<div ref="notificationTargetEl" :class="$style.notificationViewport" :data-mobile="!isDesktop" :style="{ height: `${navbarNotificationShowing ? navbarNotificationHeight : 0}px` }"></div>
-								<div v-show="!mobileNotificationOnly || punchVisible" :class="$style.topPillNav">
+								<div v-show="!mobileNotificationOnly || punchVisible" :class="$style.topPillNav" :data-concrnt-row="concrntRowShown">
 									<MkMascotRestoreButton :class="$style.navbarMascot" :active="nativeNavbarVisible && !isDesktop"/>
 									<div :class="$style.topPillTabs">
 										<template v-for="item in highlightTopTabs" :key="item.id">
-											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playSimpleNavMotion($event, 'highlights'); toggleHighlights()">
+											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" data-top-tab="highlights" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playSimpleNavMotion($event, 'highlights'); toggleHighlights()">
 												<i :class="item.icon" aria-hidden="true"></i>
-												<span v-if="highlightsOpen" :class="$style.topTabLabel">{{ item.label }}</span>
+												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="highlightsOpen" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ item.label }}</span></span></Transition>
 											</button>
-											<button v-else :class="$style.topTabBtn" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" @click="playSimpleNavMotion($event, item.id); switchTab(item.id as TabType)">
+											<button v-else :class="$style.topTabBtn" :data-top-tab="item.id" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" @click="playSimpleNavMotion($event, item.id); switchTab(item.id as TabType)">
 												<i :class="item.icon"></i>
-												<span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :class="$style.topTabLabel">{{ simpleMenuDisplayLabel(item.id, item.label) }}</span>
+												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ simpleMenuDisplayLabel(item.id, item.label) }}</span></span></Transition>
 											</button>
 										</template>
 										<!-- 旗鯖fork: 外部アカウント連携のタブ（外部ホーム・外部ローカル・CTL）を前後の区切り線でまとめる。 -->
 										<div v-if="showOHTL || showOLTL || showCTL" :class="$style.topTabDivider" data-external-tabs-start></div>
-										<button v-if="showOHTL" :class="[$style.topTabBtn, $style.topTabExt]" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" @click="playSimpleNavMotion($event, 'timeline:external-home'); switchTab('ohtl')">
+										<button v-if="showOHTL" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="ohtl" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" @click="playSimpleNavMotion($event, 'timeline:external-home'); switchTab('ohtl')">
 											<i class="ti ti-home"></i>
-											<span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :class="$style.topTabLabel">{{ copy.externalHome }}</span>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.externalHome }}</span></span></Transition>
 										</button>
-										<button v-if="showOLTL" :class="[$style.topTabBtn, $style.topTabExt]" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" @click="playSimpleNavMotion($event, 'timeline:external-local'); switchTab('oltl')">
+										<button v-if="showOLTL" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="oltl" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" @click="playSimpleNavMotion($event, 'timeline:external-local'); switchTab('oltl')">
 											<i class="ti ti-planet"></i>
-											<span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :class="$style.topTabLabel">{{ copy.externalLocal }}</span>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.externalLocal }}</span></span></Transition>
 										</button>
-										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-label="i18n.ts._hata._concrnt.ctlLabel" @click="playSimpleNavMotion($event, 'timeline:concrnt'); switchTab('ctl')">
-											<i class="concrnt-icon" aria-hidden="true"></i><span v-if="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :class="$style.topTabLabel">CTL</span>
+										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="ctl" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-label="i18n.ts._hata._concrnt.ctlLabel" @click="playSimpleNavMotion($event, 'timeline:concrnt'); switchTab('ctl')">
+											<!-- 旗鯖fork: 新着の受信をつなぎ直している・取りに行きに落ちている間だけ、印の右下に小さな点（つながっている間は何も出さない） -->
+											<span :class="$style.concrntMark"><i class="concrnt-icon" aria-hidden="true"></i><span v-if="concrntRealtimeDegraded" :class="$style.concrntRealtimeDot" :title="i18n.ts._hata._concrnt._ctlRow.reconnecting" data-concrnt-realtime></span></span><Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :class="$style.topTabReveal"><span :class="$style.topTabLabel">CTL</span></span></Transition>
 										</button>
 										<div :class="$style.topTabDivider"></div>
-										<div :class="[$style.listTabPill, { [$style.listTabPillActive]: isListTimelinePage }]">
-											<button :class="[$style.topTabBtn, $style.listTabMain, { [$style.topTabActive]: isListTimelinePage }]" @click="playSimpleNavMotion($event, 'list'); openPreferredList()">
+										<div :class="$style.listTabPill" data-top-tab="list">
+											<button :class="[$style.topTabBtn, { [$style.topTabActive]: isListTimelinePage }]" @click="playSimpleNavMotion($event, 'list'); openPreferredList()">
 												<i class="ti ti-list"></i>
-												<span v-if="isListTimelinePage" :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.list }}</span><span :class="$style.topTabName">{{ activeListName }}</span></span>
+												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isListTimelinePage" :class="$style.topTabReveal"><span :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.list }}</span><span :class="$style.topTabName">{{ activeListName }}</span></span></span></Transition>
 											</button>
-											<button v-if="isListTimelinePage" v-tooltip="copy.switchList" :class="$style.listSelectBtn" :aria-label="copy.switchList" @click="playSimpleNavMotion($event, 'list'); toggleTimelinePicker('list')">
-												<i class="ti ti-selector"></i>
-											</button>
-											<button v-if="isListTimelinePage" v-tooltip="copy.configureList" :class="$style.listSelectBtn" :aria-label="copy.configureList" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('list')"><i class="ti ti-settings"></i></button>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave">
+												<span v-if="isListTimelinePage" :class="$style.listTabTools">
+													<button v-tooltip="copy.switchList" :class="$style.listSelectBtn" :aria-label="copy.switchList" @click="playSimpleNavMotion($event, 'list'); toggleTimelinePicker('list')">
+														<i class="ti ti-selector"></i>
+													</button>
+													<button v-tooltip="copy.configureList" :class="$style.listSelectBtn" :aria-label="copy.configureList" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('list')"><i class="ti ti-settings"></i></button>
+												</span>
+											</Transition>
 										</div>
-										<button :class="[$style.topTabBtn, { [$style.topTabActive]: isChannelPage }]" @click="playSimpleNavMotion($event, 'channel'); goToChannels()">
+										<button :class="[$style.topTabBtn, { [$style.topTabActive]: isChannelPage }]" data-top-tab="channel" @click="playSimpleNavMotion($event, 'channel'); goToChannels()">
 											<i class="ti ti-device-tv"></i>
-											<span v-if="isChannelPage" :class="$style.topTabLabel">{{ copy.channel }}</span>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isChannelPage" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.channel }}</span></span></Transition>
 										</button>
-										<div :class="[$style.listTabPill, { [$style.listTabPillActive]: isAntennaTimelinePage }]">
-											<button :class="[$style.topTabBtn, $style.listTabMain, { [$style.topTabActive]: isAntennaTimelinePage }]" @click="playSimpleNavMotion($event, 'antenna'); openPreferredAntenna()">
+										<div :class="$style.listTabPill" data-top-tab="antenna">
+											<button :class="[$style.topTabBtn, { [$style.topTabActive]: isAntennaTimelinePage }]" @click="playSimpleNavMotion($event, 'antenna'); openPreferredAntenna()">
 												<i class="ti ti-antenna"></i>
-												<span v-if="isAntennaTimelinePage" :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.antenna }}</span><span :class="$style.topTabName">{{ activeAntennaName }}</span></span>
+												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isAntennaTimelinePage" :class="$style.topTabReveal"><span :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.antenna }}</span><span :class="$style.topTabName">{{ activeAntennaName }}</span></span></span></Transition>
 											</button>
-											<button v-if="isAntennaTimelinePage" v-tooltip="copy.switchAntenna" :class="$style.listSelectBtn" :aria-label="copy.switchAntenna" @click="playSimpleNavMotion($event, 'antenna'); toggleTimelinePicker('antenna')"><i class="ti ti-selector"></i></button>
-											<button v-if="isAntennaTimelinePage" v-tooltip="copy.configureAntenna" :class="$style.listSelectBtn" :aria-label="copy.configureAntenna" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('antenna')"><i class="ti ti-settings"></i></button>
+											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave">
+												<span v-if="isAntennaTimelinePage" :class="$style.listTabTools">
+													<button v-tooltip="copy.switchAntenna" :class="$style.listSelectBtn" :aria-label="copy.switchAntenna" @click="playSimpleNavMotion($event, 'antenna'); toggleTimelinePicker('antenna')"><i class="ti ti-selector"></i></button>
+													<button v-tooltip="copy.configureAntenna" :class="$style.listSelectBtn" :aria-label="copy.configureAntenna" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('antenna')"><i class="ti ti-settings"></i></button>
+												</span>
+											</Transition>
 										</div>
+										<!-- 旗鯖fork: 選んだタブの下に敷くピルは 1 つだけにし、タブを替えたら前のタブから滑らせる（hata-top-tab-motion.ts）。名前の出入りは幅ごと伸び縮みさせる -->
+										<span ref="topTabIndicatorEl" :class="$style.topTabIndicator" :data-variant="topTabIndicatorVariant" data-visible="false" aria-hidden="true"></span>
 									</div>
+									<!-- 旗鯖fork: CTL を開いている間だけ、タブの下に 2 段目（コンカレのリストと、探す・絵文字パック・リストを編集・送信履歴のカプセル）を折り返して出す -->
+									<ConcrntCtlRow v-if="concrntRowShown" :class="$style.concrntRow" :lists="concrntListState.items" :pins="concrntPinState.items" :selected="concrntRowSelected" :fresh="concrntFreshLists" :pendingCount="concrntPendingCount" :openPanel="concrntPanel" :community="concrntCommunityTab" @select="selectConcrntRowList" @toggle="toggleConcrntPanel"/>
 								</div>
 								<!-- 旗鯖fork(2026-12-09): 切断の帯はタブの隣に固定する（PC はタブの下、スマホはタブの上）。通知は帯をはさんでタブと反対の側に出る -->
 								<MkConnectionStrip v-if="connectionNavbarOwned" ref="connectionStripEl" :place="isDesktop ? 'navbar' : 'navbarMobile'" :focusFallback="connectionStripFocusFallback" :data-mobile="!isDesktop" :class="$style.connectionStrip"/>
@@ -289,6 +302,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 					<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUI*): Hatady のタブのときは、タブのピルの下に絞り込みの2段目をくっつける -->
+					<!-- 旗鯖fork: 2 段目の「リストを編集」の板。ピルの右の端（カプセルの下）に重ねる。直す・新しいリストの窓（ConcrntListEditDialog）は板が開く -->
+					<ConcrntListEditor v-if="concrntRowShown && !mobileNotificationOnly && concrntPanel === 'lists'" :class="$style.concrntPanel" :lists="concrntListState.items" :pins="concrntPinState.items" @open="openConcrntRowList" @close="concrntPanel = null"/>
+					<!-- 旗鯖fork: 2 段目の「絵文字パック」の板。リストの板と同じ所に重ねる（concrntPanel が 1 つなので同時には出ない） -->
+					<ConcrntEmojiPackPanel v-if="concrntRowShown && !mobileNotificationOnly && concrntPanel === 'emoji'" :class="$style.concrntPanel" @closed="concrntPanel = null"/>
 					<HatadyTimelineFilterBar v-if="hatadyBarShown" :filter="hatadyFilter" variant="ui" layout="row" :labels="isDesktop ? 'full' : 'short'" :tone="footerIsDark ? 'dark' : 'light'" :class="$style.hatadyBar"/>
 					<div v-if="timelinePickerKind && !mobileNotificationOnly" :class="$style.timelinePicker" :aria-label="timelinePickerKind === 'list' ? copy.selectList : copy.selectAntenna">
 						<div v-if="timelinePickerItems.length === 0" :class="$style.timelinePickerEmpty">
@@ -342,7 +359,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 							</div>
 						</div>
 					</Transition>
-					<div v-if="concrntMounted" v-show="isConcrntTab" :class="$style.timelineContainer" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel"><ConcrntTimeline ref="concrntTimeline" embedded hataskeyUi :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive"/></div>
+					<!-- 旗鯖fork: CTL の新着も、ほかの TL と同じナビバーの新着の帯に出す（newNotesNavbarKey） -->
+					<!-- 旗鯖fork: 2 段目が出ている間は TL の始まりを 2 段の高さの分だけ下げ、リスト選びと道具の列はナビバーに任せる -->
+					<!-- 旗鯖fork: 2 段目の「探す」は CTL の TL の場所に出す（設計書 6.10）。開いている間 TL は隠して止め、閉じると開く前のリスト・コミュニティに戻る -->
+					<div v-if="concrntMounted" v-show="isConcrntTab" :class="[$style.timelineContainer, { [$style.timelineContainerConcrntRow]: concrntRowShown }]" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
+						<ConcrntExplore v-if="concrntRowShown && concrntPanel === 'explore'" :key="concrntExploreKey" :initialTarget="concrntExploreOpening?.target" :initialFilters="concrntExploreOpening?.filters" :filterLabels="concrntExploreOpening?.labels" @close="concrntPanel = null" @openCommunity="openConcrntCommunity" @editLists="openConcrntListEditor"/>
+						<ConcrntTimeline v-show="concrntPanel !== 'explore'" ref="concrntTimeline" embedded hataskeyUi listsInNavbar newNotesNavbarKey="main:ctl" :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive && concrntPanel !== 'explore'" :communityUri="concrntCommunity?.uri" :communityHit="concrntCommunity?.hit" @communitySearch="searchInConcrntCommunity" @editLists="openConcrntListEditor"/>
+					</div>
 				</div>
 				<!-- 旗鯖fork: デッキモード (デスクトップのみ)。背景にヘッダー画像のぼかしを敷く(無効化可) -->
 				<div v-if="deckActive" data-hata-collapse-items :class="$style.deckArea">
@@ -522,6 +545,13 @@ import type { HataskeyNavbarNotice } from '@/utility/hataskey-notification-toast
 import HataNavbarNotificationRing from '@/components/HataNavbarNotificationRing.vue';
 import { attachNavbarPullGesture, createNavbarPullRefresh, navbarPullRefreshKey, notificationNavbarPullKey } from '@/utility/navbar-pull-refresh.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
+// 旗鯖fork: 同時投稿・写しの削除の待ちの数（ナビバーの送信履歴の札）
+import { concrntQueueBadgeCount } from '@/utility/concrnt/crosspost-queue.js';
+// 旗鯖fork: CTL の 2 段目（リストのタブ・ピン・送信履歴）
+import { concrntExploreHost, concrntExploreRequest, concrntListState, concrntPinState, openConcrntHistory, refreshConcrntLists, refreshConcrntPins, selectConcrntList } from '@/utility/concrnt/composer.js';
+import type { ConcrntExploreOpening } from '@/utility/concrnt/composer.js';
+import type { ConcrntCommunityHit, ConcrntSearchFilter } from '@/utility/concrnt/explore.js';
+import type { ConcrntCtlPanel } from '@/utility/concrnt/types.js';
 import { concrntPagePostContextKey, interceptConcrntPostRequest } from '@/utility/concrnt/post-interceptor.js';
 import { useHataskeyNavbarNotices } from '@/composables/use-hataskey-navbar-notices.js';
 import { attachIOSViewportRecovery } from '@/utility/ios-viewport-recovery.js';
@@ -577,6 +607,8 @@ import { prefer } from '@/preferences.js';
 import { cleanupStaleUiElements } from '@/utility/ui-cleanup.js';
 import { clearCache } from '@/utility/clear-cache.js';
 import { playHataIconMotion, playHataNavigationMotion } from '@/utility/hata-icon-motion.js';
+import { createHataTopTabRevealHooks } from '@/utility/hata-top-tab-motion.js';
+import { useHataNavIndicator } from '@/composables/use-hata-nav-indicator.js';
 import { createHataTimelineCollapseEffect } from '@/utility/hata-timeline-collapse-effect.js';
 import { getAccountMenu, updateCurrentAccount } from '@/accounts.js';
 import { instance } from '@/instance.js';
@@ -598,6 +630,12 @@ const HatasabaDeck = defineAsyncComponent(() => import('./_common_/hatasaba-deck
 // 旗鯖fork: 「タイムライン上部に投稿フォームを表示する」設定で使用
 const MkPostForm = defineAsyncComponent(() => import('@/components/MkPostForm.vue'));
 const ConcrntTimeline = defineAsyncComponent(() => import('@/components/concrnt/ConcrntTimeline.vue'));
+const ConcrntCtlRow = defineAsyncComponent(() => import('@/components/concrnt/ConcrntCtlRow.vue'));
+const ConcrntListEditor = defineAsyncComponent(() => import('@/components/concrnt/ConcrntListEditor.vue'));
+// 旗鯖fork: 2 段目の「絵文字パック」の板（設計書 6.3）
+const ConcrntEmojiPackPanel = defineAsyncComponent(() => import('@/components/concrnt/ConcrntEmojiPackPanel.vue'));
+// 旗鯖fork: 2 段目の「探す」（設計書 6.10）
+const ConcrntExplore = defineAsyncComponent(() => import('@/components/concrnt/ConcrntExplore.vue'));
 const copy = i18n.ts._hata._hatasabaUi._simple;
 const copyx = i18n.tsx._hata._hatasabaUi._simple;
 const simpleNumberFormatter = new Intl.NumberFormat(versatileLang);
@@ -1013,8 +1051,97 @@ function getInitialTab(): TabType {
 
 const tab = ref<TabType>(getInitialTab());
 const concrntMounted = ref(false);
-const concrntTimeline = ref<{ refreshFromPull: () => Promise<void>; focusComposer: () => Promise<void> } | null>(null);
+const concrntTimeline = ref<{ refreshFromPull: () => Promise<void>; focusComposer: () => Promise<void>; selectList: (uri: string) => Promise<void> } | null>(null);
 watch(isConcrntTab, selected => { if (selected) concrntMounted.value = true; }, { immediate: true });
+// 旗鯖fork: CTL を開いている間だけ、上部ナビバーを 2 段にしてコンカレのリストを並べる（設計書 6.2）。
+// つながっていない間は出さない（CTL の画面はつなぐ案内などのまま）。
+const concrntRowShown = computed(() => showCTL.value && concrntState.status === 'connected' && isConcrntTab.value && !highlightsOpen.value && !isCollectionTimelinePage.value && !isPageView.value && !deckActive.value);
+// 保存した選びが一覧に無い（消えた）ときは、ホームのタブを選んだものとして渡す（TL もホームを出す。保存した値は書き換えない）。一覧を読む前は選びのまま。
+const concrntRowSelected = computed(() => !concrntListState.uri || (concrntListState.ready && !concrntListState.items.some(list => list.uri === concrntListState.uri)) ? null : concrntListState.uri);
+const concrntPanel = ref<ConcrntCtlPanel | null>(null);
+// 旗鯖fork: 札の数は同時投稿の待ち・送れなかったもの・削除待ち・Hataskey で削除されたノートの投稿も数える
+const concrntPendingCount = concrntQueueBadgeCount;
+// 新着の点：いまの socket（realtime.ts）は開いている TL だけを聞き、開いているリストには点を出さないので、ほかのリストを聞くまでは空。
+const concrntFreshLists = computed<string[]>(() => []);
+const concrntRealtimeDegraded = computed(() => concrntState.realtime === 'reconnecting' || concrntState.realtime === 'polling');
+watch([isConcrntTab, () => concrntState.status], ([selected, status]) => { if (selected && status === 'connected') void refreshConcrntPins(); }, { immediate: true });
+
+// 旗鯖fork: 探すから開いたコミュニティ（設計書 6.10）。ピン留めしていないので、開いている間だけ 2 段目の末尾に仮のタブを出す。
+const concrntCommunity = ref<{ uri: string; hit?: ConcrntCommunityHit } | null>(null);
+const concrntCommunityTab = computed(() => concrntCommunity.value ? { uri: concrntCommunity.value.uri, name: concrntCommunity.value.hit?.name ?? concrntCommunity.value.uri, iconUrl: concrntCommunity.value.hit?.icon ?? concrntCommunity.value.hit?.banner } : null);
+// CTL のタブを離れたら、仮のコミュニティは消す（ページを開いて戻るときは残す）。
+watch(isConcrntTab, selected => { if (!selected) concrntCommunity.value = null; });
+/** 探すを開くときに渡すもの（コミュニティの頭・プロフィールの 🔍 からは札付き）。開くたびに key を進め、前の検索を持ち越さない。 */
+const concrntExploreOpening = ref<ConcrntExploreOpening | null>(null);
+const concrntExploreKey = ref(0);
+
+function openConcrntExplorePanel(opening: ConcrntExploreOpening | null): void {
+	concrntExploreOpening.value = opening;
+	concrntExploreKey.value++;
+	concrntPanel.value = 'explore';
+}
+
+function openConcrntCommunity(uri: string, hit?: ConcrntCommunityHit): void {
+	concrntCommunity.value = { uri, ...(hit ? { hit } : {}) };
+	concrntPanel.value = null;
+}
+
+function searchInConcrntCommunity(filter: ConcrntSearchFilter, label: string): void {
+	openConcrntExplorePanel({ target: 'posts', filters: [filter], labels: { [filter.value]: label } });
+}
+
+function openConcrntListEditor(): void {
+	concrntPanel.value = 'lists';
+	void refreshConcrntLists();
+	void refreshConcrntPins();
+}
+
+/** 2 段目のタブ。null はホーム（自分のホームの TL だけ）。 */
+async function selectConcrntRowList(uri: string | null): Promise<void> {
+	if (concrntPanel.value === 'explore') concrntPanel.value = null;
+	// 仮のコミュニティのタブを押したら、探すを閉じてそのコミュニティに戻るだけ。
+	if (concrntCommunity.value && uri === concrntCommunity.value.uri) return;
+	if (concrntCommunity.value) {
+		// 選びを先に保存してからコミュニティを外す（外すと TL が読み直すので、二度読まない）。
+		if ((uri ?? '') !== concrntListState.uri) await selectConcrntList(uri ?? '').catch(() => false);
+		concrntCommunity.value = null;
+		return;
+	}
+	void concrntTimeline.value?.selectList(uri ?? '');
+}
+
+function openConcrntRowList(uri: string): void {
+	concrntPanel.value = null;
+	void selectConcrntRowList(uri);
+}
+
+function toggleConcrntPanel(panel: ConcrntCtlPanel): void {
+	if (concrntPanel.value === panel) { concrntPanel.value = null; return; }
+	concrntPanel.value = panel;
+	if (panel === 'history') {
+		const closed = () => { if (concrntPanel.value === 'history') concrntPanel.value = null; };
+		openConcrntHistory(closed).catch(closed);
+		return;
+	}
+	if (panel === 'lists') { void refreshConcrntLists(); void refreshConcrntPins(); }
+	// 'emoji' は concrntPanel を見て、テンプレートの ConcrntEmojiPackPanel が開く（中で読み込む）。
+	// 'explore' は CTL の TL の場所に「探す」を出す（札なしで、はじめはコミュニティ）。
+	if (panel === 'explore') openConcrntExplorePanel(null);
+}
+
+// 旗鯖fork: プロフィールの 🔍 は、この画面（Hataskey UI の通常表示）が出ている間だけ出す。デッキでは CTL が列なので出さない。
+watch(() => !(isDesktop.value && deckMode.value), available => { concrntExploreHost.value = available; }, { immediate: true });
+onUnmounted(() => { concrntExploreHost.value = false; });
+// ほかのページから頼まれた探す：TL に戻ったら CTL のタブに移り、2 段目が出ていれば札付きで開く。
+watch([concrntExploreRequest, isPageView], ([request, page]) => {
+	if (!request || page) return;
+	// 旗鯖fork: 移る前に頼みを消す。CTL に移れなかった（2 段目が出ない）ときはその場で捨て、あとで CTL を開いたときに出てこないようにする。
+	concrntExploreRequest.value = null;
+	if (!isConcrntTab.value) switchTab('ctl');
+	if (!concrntRowShown.value) return;
+	openConcrntExplorePanel(request);
+});
+
 const timelineSlideDirection = ref<1 | -1>(1);
 
 // Role changes also retire the active stream; saved tab preferences are retained.
@@ -1026,6 +1153,8 @@ const punchBusy = ref(false);
 const punchVisible = ref(false);
 const nativeTimeline = ref<InstanceType<typeof MkStreamingNotesTimeline> | null>(null);
 const highlightsOpen = ref(false);
+// 旗鯖fork: 2 段目が隠れたら、開いていた板も閉じる（concrntRowShown は highlightsOpen を読むので、その宣言のあとで見張る）。
+watch(concrntRowShown, shown => { if (!shown) concrntPanel.value = null; });
 const highlightsMounted = ref(false);
 const highlightsButton = ref<HTMLButtonElement | null>(null);
 const highlightsView = ref<HTMLElement | null>(null);
@@ -2367,6 +2496,23 @@ const highlightViewMotion = createTimelineHighlightTabMotion({ motion: () => new
 function setHighlightsButton(element: unknown) {
 	highlightsButton.value = element instanceof HTMLButtonElement ? element : null;
 }
+
+// 旗鯖fork: 上のナビバーのタブを替えたら、下に敷いたピルを前のタブから滑らせ、名前を幅ごと伸び縮みさせる
+const topTabIndicatorEl = ref<HTMLElement | null>(null);
+const topTabReveal = createHataTopTabRevealHooks({ motion: () => newNotesMotionEnabled.value });
+// 選ばれて見えるタブ（data-top-tab）。いくつも重なるときは、ハイライト・リスト・アンテナ・チャンネル・TL の順に 1 つを選ぶ
+const activeTopTab = computed<string | null>(() => {
+	if (highlightsOpen.value) return 'highlights';
+	if (isListTimelinePage.value) return 'list';
+	if (isAntennaTimelinePage.value) return 'antenna';
+	if (isChannelPage.value) return 'channel';
+	return tab.value;
+});
+const topTabIndicatorVariant = computed(() => activeTopTab.value === 'highlights' ? 'accent' : activeTopTab.value === 'list' || activeTopTab.value === 'antenna' ? 'collection' : 'plain');
+useHataNavIndicator({
+	indicator: topTabIndicatorEl, active: () => activeTopTab.value, attribute: 'topTab',
+	motion: () => newNotesMotionEnabled.value, sources: [highlightTopTabs, showOHTL, showOLTL, showCTL],
+});
 
 function onHighlightsMounted() {
 	// Changing the backing TL mounts this view after the outer tab has finished leaving.
@@ -4030,8 +4176,26 @@ onUnmounted(() => {
     order:1; display:flex; align-items:center; gap:2px; padding:4px 6px;
     width:max-content; max-width:100%; min-width:0; box-sizing:border-box;
 }
+// 旗鯖fork: CTL の 2 段目はタブの下に折り返す。ピルの幅は 1 段目で決め（2 段目は contain で幅を押し広げない）、狭すぎるときだけ広げる
+.topPillNav[data-concrnt-row='true'] { flex-wrap:wrap; justify-content:center; min-width:min(560px,calc(100vw - 32px)); }
+.concrntRow {
+    flex:1 0 100%; contain:inline-size; box-sizing:border-box;
+    margin:4px -6px -4px; padding:6px 8px;
+    border-top:1px solid color-mix(in srgb,var(--MI_THEME-divider) 60%,transparent);
+}
+.concrntPanel {
+    position:absolute; top:calc(100% + 8px); right:0; z-index:3;
+    width:min(380px,calc(100vw - 32px)); pointer-events:auto;
+}
+.concrntMark { position:relative; display:inline-grid; }
+.concrntRealtimeDot {
+    position:absolute; right:-3px; bottom:-2px; width:7px; height:7px; border-radius:999px;
+    background:var(--MI_THEME-warn); box-shadow:0 0 0 2px var(--MI_THEME-panel);
+}
 .navbarMascot { margin-block:-2px; }
 .topPillTabs {
+    // 旗鯖fork: 選んだタブのピル（.topTabIndicator）を、この中でタブの後ろに敷く
+    position:relative; isolation:isolate;
     display:flex; align-items:center; gap:2px;
     width:max-content; max-width:100%; min-width:0; box-sizing:border-box;
     overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none;
@@ -4140,7 +4304,8 @@ onUnmounted(() => {
 .topTabBtn {
     min-width:40px; height:40px; border-radius:9999px; background:transparent; border:none;
     font-size:1.1em; cursor:pointer; display:flex; align-items:center; justify-content:center;
-    gap:6px; padding:0 12px;
+    // 旗鯖fork: 印と名前の間は .topTabReveal の左の空きで取る（名前と一緒に 0 から伸ばすため）
+    gap:0; padding:0 12px;
     transition:all .25s ease; font-family:inherit; flex-shrink:0;
     box-sizing:border-box;
 }
@@ -4148,19 +4313,33 @@ onUnmounted(() => {
 .topBarLight .topTabBtn { color:rgba(0,0,0,.38); }
 .topTabActive, .topTabBtn[data-timeline-active='true'] { color:var(--MI_THEME-accent) !important; }
 .topTabBtn[data-concrnt-active='true'] { color:var(--MI_THEME-accent) !important; opacity:1; }
-.topTabBtn[data-highlights-active='true'] { color:var(--MI_THEME-accent) !important; background:var(--MI_THEME-accentedBg); }
-.topBarDark .topTabBtn[data-concrnt-active='true'] { background:rgba(255,255,255,.1); }
-.topBarLight .topTabBtn[data-concrnt-active='true'] { background:rgba(0,0,0,.06); }
-.topBarDark .topTabActive, .topBarDark .topTabBtn[data-timeline-active='true'] { background:rgba(255,255,255,.1); }
-.topBarLight .topTabActive, .topBarLight .topTabBtn[data-timeline-active='true'] { background:rgba(0,0,0,.06); }
+.topTabBtn[data-highlights-active='true'] { color:var(--MI_THEME-accent) !important; }
+// 旗鯖fork: 選んだタブの背景は、タブごとに塗らず、1 つのピルを滑らせて敷く（位置と大きさは hata-top-tab-motion.ts が毎フレーム合わせる）
+.topTabIndicator {
+    position:absolute; top:0; left:0; z-index:-1; width:0; height:0;
+    border-radius:9999px; pointer-events:none; will-change:transform,width;
+    transition:opacity .2s ease,background-color .25s ease,box-shadow .25s ease;
+    &[data-visible='false'] { opacity:0; }
+}
+.topBarDark .topTabIndicator { background:rgba(255,255,255,.1); }
+.topBarLight .topTabIndicator { background:rgba(0,0,0,.06); }
+.topBarDark .topTabIndicator[data-variant='collection'] { box-shadow:0 0 0 1px rgba(255,255,255,.08) inset; }
+.topBarLight .topTabIndicator[data-variant='collection'] { box-shadow:0 0 0 1px rgba(0,0,0,.06) inset; }
+.topBar .topTabIndicator[data-variant='accent'] { background:var(--MI_THEME-accentedBg); }
+// 名前は幅ごと伸び縮みさせる。伸びている途中で字が「…」に切れないよう、中身は縮めずに隠す
+.topTabReveal {
+    display:inline-flex; align-items:center; flex-shrink:0; min-width:0; overflow:hidden;
+    margin-inline-start:6px;
+    > * { flex-shrink:0; }
+}
 .listTabPill {
     display:flex; align-items:center; flex-shrink:0; border-radius:9999px;
-    transition:background .25s ease,box-shadow .25s ease;
 }
-.listTabPillActive { padding-right:4px; }
-.topBarDark .listTabPillActive { background:rgba(255,255,255,.1); box-shadow:0 0 0 1px rgba(255,255,255,.08) inset; }
-.topBarLight .listTabPillActive { background:rgba(0,0,0,.06); box-shadow:0 0 0 1px rgba(0,0,0,.06) inset; }
-.listTabMain.topTabActive { background:transparent; }
+.listTabTools {
+    display:inline-flex; align-items:center; flex-shrink:0; min-width:0; overflow:hidden;
+    > * { flex-shrink:0; }
+    > :last-child { margin-inline-end:4px; }
+}
 .listSelectBtn {
     width:32px; height:32px; padding:0; border:0; border-radius:9999px;
     display:flex; align-items:center; justify-content:center; flex-shrink:0;
@@ -4233,6 +4412,9 @@ onUnmounted(() => {
 .timelineContainer[data-hatady-bar='on'] { padding-top:calc(124px + env(safe-area-inset-top,0px)); }
 .desktopLayout .timelineContainer[data-hatady-bar='on'] { padding-top:124px; }
 .hatadyBar { width:min(600px,calc(100vw - 32px)); max-width:100%; }
+/* 旗鯖fork: CTL の 2 段目（約 45px）が付くぶん、TL の始まりを下げてカードを 2 段目に潜らせない */
+.timelineContainerConcrntRow { padding-top:calc(102px + env(safe-area-inset-top,0px)); }
+.desktopLayout .timelineContainerConcrntRow { padding-top:102px; }
 .timelineContainerWithFixedForm { padding-top:0; }
 /* 旗鯖fork: CTL 表示中は通常TLを隠す。Transition 直下の子に v-show を付けると persisted 扱いになり、
    キー付きの入れ替えが壊れる (タブ切り替えで投稿欄・TL が消える不具合の再発)。クラスで隠す。 */

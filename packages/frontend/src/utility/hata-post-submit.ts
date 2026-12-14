@@ -44,7 +44,7 @@ export const POST_LONG_PRESS_MS = 480;
  * 投稿ボタンの長押し。指を置いて POST_LONG_PRESS_MS 動かさずにいたら onLongPress。
  * 長押しのあとの click（指を離したときに来る）は consumeClick() が true を返すので、投稿しない。
  */
-export function usePostLongPress(onLongPress: (target: HTMLElement) => void) {
+export function usePostLongPress(onLongPress: (target: HTMLElement) => void, options: { markTip?: boolean } = {}) {
 	let timer: number | undefined;
 	let origin: { x: number; y: number } | null = null;
 	let fired = false;
@@ -65,7 +65,7 @@ export function usePostLongPress(onLongPress: (target: HTMLElement) => void) {
 			timer = undefined;
 			fired = true;
 			// 長押しを使えたなら、案内（吹き出し）はもう要らない
-			markPostLongPressTipSeen();
+			if (options.markTip !== false) markPostLongPressTipSeen();
 			onLongPress(target);
 		}, POST_LONG_PRESS_MS);
 	}

@@ -82,6 +82,7 @@ export function createSettingsPreferenceModels(): SettingsPreferenceModels {
 		alwaysShowCw: unknownRef(prefer.model('alwaysShowCw')),
 		animatedMfm: unknownRef(prefer.model('animatedMfm')),
 		autoplayEmbededPlayerOfUrlPreview: unknownRef(prefer.model('autoplayEmbededPlayerOfUrlPreview')),
+		expandUrlPreviewAutomatically: unknownRef(prefer.model('expandUrlPreviewAutomatically')),
 		animation: unknownRef(prefer.model('animation', value => !value, value => !value)),
 		autoLoadMoreConversation: unknownRef(prefer.model('autoLoadMoreConversation')),
 		autoLoadMoreReplies: unknownRef(prefer.model('autoLoadMoreReplies')),

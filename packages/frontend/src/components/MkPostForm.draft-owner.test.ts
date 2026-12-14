@@ -39,12 +39,12 @@ const storage = new Map<string, string>();
 const stored = () => JSON.parse(storage.get('drafts') ?? '{}') as Record<string, { stamp?: string; data: { text: string } }>;
 
 /** 本物の投稿欄 1 つ分の下書きの所（ふつうのノートの鍵 note:me） */
-function form(o: { restoreDraft?: boolean } = {}) {
+function form(o: { restoreDraft?: boolean; instant?: boolean } = {}) {
 	const refs = Object.fromEntries(FIELDS.map(k => [k, ref<unknown>(null)])) as Record<string, Ref<unknown>>;
 	refs.text.value = '';
 	const posting = ref(false);
 	const context: Record<string, unknown> = {
-		props: { restoreDraft: o.restoreDraft ?? true, mock: false },
+		props: { restoreDraft: o.restoreDraft ?? true, instant: o.instant ?? false, mock: false },
 		computed, $i: { id: 'me' }, posting,
 		targetChannel: shallowRef(null), replyTargetNote: shallowRef(null), renoteTargetNote: shallowRef(null),
 		miLocalStorage: { getItem: (k: string) => storage.get(k) ?? null, setItem: (k: string, v: string) => { storage.set(k, v); } },
@@ -119,5 +119,14 @@ describe('post form draft ownership (a finished send deletes only its own draft)
 		a.posting.value = false;
 		a.type('また書く');
 		expect(stored()['note:me'].data.text).toBe('また書く');
+	});
+
+	it('does not delete an older draft without a stamp after an instant form sends (it neither wrote nor restored one)', () => {
+		// 12-07 より前に保存された下書き（印なし）。instant の投稿欄（Recap の共有など）は、戻しも書きもしない
+		storage.set('drafts', JSON.stringify({ 'note:me': { updatedAt: new Date(), data: { text: 'まえの下書き' } } }));
+		const a = form({ instant: true });
+		expect(a.text.value).toBe('');
+		a.deleteDraft();
+		expect(stored()['note:me'].data.text).toBe('まえの下書き');
 	});
 });

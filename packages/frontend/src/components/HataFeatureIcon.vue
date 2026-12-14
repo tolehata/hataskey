@@ -87,6 +87,11 @@
 				<path d="M68 56 V80 M56 68 H80" fill="none" stroke="var(--hfi-ink)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 				<circle cx="32" cy="32" r="4.5" fill="var(--hfi-cut)"/>
 			</g>
+			<g v-else-if="shape === 'recap'">
+				<rect x="29" y="17" width="42" height="66" rx="11" fill="var(--hfi-ink)"/>
+				<path d="M37 28 H47 M53 28 H63" fill="none" stroke="var(--hfi-cut)" stroke-width="4.5" stroke-linecap="round"/>
+				<path d="M45 43 L60 52 L45 61 Z" fill="var(--hfi-cut)" stroke="var(--hfi-cut)" stroke-width="4" stroke-linejoin="round"/>
+			</g>
 			<g v-else-if="shape === 'card'">
 				<rect x="16" y="26" width="68" height="48" rx="9" fill="var(--hfi-ink)"/>
 				<circle cx="33" cy="45" r="8" fill="var(--hfi-cut)"/>

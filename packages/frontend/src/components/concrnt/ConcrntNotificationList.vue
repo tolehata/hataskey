@@ -28,9 +28,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-else :class="$style.list">
 			<div v-for="item in items" :key="item.uri" :class="$style.item" :data-unread="!state.read.includes(item.uri)" role="link" tabindex="0" @click="open(item)" @keydown.enter.prevent="open(item)">
 				<div :class="$style.itemIconWrap">
-					<img v-if="item.authorAvatarUrl" :src="item.authorAvatarUrl" :class="$style.itemAvatar" alt="" referrerpolicy="no-referrer"/>
+					<img v-if="concrntAvatarUrl(item.authorAvatarUrl)" :src="concrntAvatarUrl(item.authorAvatarUrl)" :class="$style.itemAvatar" alt="" referrerpolicy="no-referrer"/>
 					<i v-else :class="[iconOf(item), $style.itemIcon]" aria-hidden="true"></i>
-					<span v-if="item.emoji" :class="$style.itemReactionBadge"><img :src="item.emoji.imageUrl" :alt="item.emoji.shortcode" referrerpolicy="no-referrer"/></span>
+					<span v-if="item.emoji" :class="$style.itemReactionBadge"><img v-if="concrntEmojiUrl(item.emoji.imageUrl)" :src="concrntEmojiUrl(item.emoji.imageUrl)" :alt="item.emoji.shortcode" referrerpolicy="no-referrer"/></span>
 				</div>
 				<div :class="$style.itemBody">
 					<div :class="$style.itemHeader">
@@ -56,6 +56,7 @@ import MkInfo from '@/components/MkInfo.vue';
 import { prefer } from '@/preferences.js';
 import { concrntState as state, initializeConcrnt, markConcrntNotificationsRead, runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntDisplayName, concrntNotificationAction } from '@/utility/concrnt/content.js';
+import { concrntAvatarUrl, concrntEmojiUrl } from '@/utility/concrnt/media.js';
 import { openConcrntMessage } from '@/utility/concrnt/composer.js';
 import { i18n } from '@/i18n.js';
 const notifListCopy = i18n.ts._hata._concrnt._notificationList;

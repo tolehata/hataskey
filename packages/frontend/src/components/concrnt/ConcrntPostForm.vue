@@ -71,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-if="draft.attachments.length" :class="$style.attaches">
 		<div v-for="(media, index) in draft.attachments" :key="media.url" :class="$style.attach">
 			<button type="button" class="_button" :class="$style.attachThumb" :aria-label="postFormCopyX.attachmentMenu({ p: index + 1 })" @click="showAttachMenu(index, $event)">
-				<img :src="media.url" :alt="media.alt ?? ''" referrerpolicy="no-referrer"/>
+				<img v-if="proxied(media.url, 'preview')" :src="proxied(media.url, 'preview')" :alt="media.alt ?? ''" referrerpolicy="no-referrer"/>
 				<span v-if="media.flag" :class="$style.attachBadge" :title="postFormCopy.sensitive"><i class="ti ti-eye-exclamation"></i></span>
 				<span v-if="media.alt" :class="[$style.attachBadge, $style.attachAlt]">ALT</span>
 			</button>
@@ -96,7 +96,8 @@ import MkInfo from '@/components/MkInfo.vue';
 import ConcrntNote from '@/components/concrnt/ConcrntNote.vue';
 import * as os from '@/os.js';
 import { concrntState, runConcrntAction } from '@/utility/concrnt/runtime.js';
-import { concrntShortcode } from '@/utility/concrnt/content.js';
+import { concrntProxiedMediaUrl, concrntShortcode } from '@/utility/concrnt/content.js';
+import { concrntAvatarUrl } from '@/utility/concrnt/media.js';
 import {
 	concrntDestinationLabel, concrntDestinationProblem, concrntDestinations, concrntDraft as draft, concrntListState,
 	concrntPostHome, concrntPostProfile, concrntPostedRevision, openConcrntHistory, refreshConcrntLists, resetConcrntDraft,
@@ -121,7 +122,9 @@ let alive = true;
 
 const profile = computed(() => concrntState.profiles.find(item => item.id === concrntPostProfile.value));
 const profileName = computed(() => profile.value?.name || concrntPostProfile.value);
-const profileAvatar = computed(() => profile.value?.avatarUrl);
+// 旗鯖fork: よその画像はメディアプロキシ経由で読む。
+const proxied = concrntProxiedMediaUrl;
+const profileAvatar = computed(() => concrntAvatarUrl(profile.value?.avatarUrl));
 const profileRestricted = computed(() => profile.value?.visibility === 'restricted');
 // Only the home timeline's restriction is known without extra reads; the picker shows each timeline's lock.
 const restrictedSelection = computed(() => profileRestricted.value && concrntPostHome.value);
@@ -153,10 +156,16 @@ async function publish(): Promise<void> {
 	await action(async () => {
 		const target = draft.target;
 		const emojis = usedEmojis();
+		// 旗鯖fork: 送り先は送る前に読む。runConcrntAction の準備を待つ間に窓が閉じても（渡したリストを忘れても）変わらない。
+		const profile = concrntPostProfile.value;
+		const body = draft.body;
+		const media = draft.attachments.map(item => ({ ...item }));
+		const destinations = [...concrntDestinations.value];
+		const postHome = concrntPostHome.value;
 		const result = await runConcrntAction(client => client.publish({
-			profile: concrntPostProfile.value, body: draft.body, media: draft.attachments.map(item => ({ ...item })),
+			profile, body, media,
 			// world-app semantics: readers are decided by the chosen profile and timelines, not claimed public here.
-			destinations: concrntDestinations.value, postHome: concrntPostHome.value, visibility: 'inherit',
+			destinations, postHome, visibility: 'inherit',
 			...(emojis ? { emojis } : {}),
 			...(target ? draft.mode === 'reply' ? { replyTo: target.key ?? target.uri } : { quoteOf: target.key ?? target.uri } : {}),
 		}));

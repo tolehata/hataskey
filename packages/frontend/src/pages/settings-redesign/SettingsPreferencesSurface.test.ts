@@ -104,8 +104,8 @@ describe('redesigned preferences inventory', () => {
 	});
 
 	it('retains every legacy container alongside the new-settings-only navbar switches and UI3 composer options', () => {
-		expect(oldContainers).toHaveLength(101);
-		expect(preferenceContainerKeys).toHaveLength(124);
+		expect(oldContainers).toHaveLength(102);
+		expect(preferenceContainerKeys).toHaveLength(125);
 		expect(new Set(preferenceContainerKeys.filter(key => !newKeys.includes(key)))).toEqual(new Set(oldContainers));
 		for (const key of newKeys) {
 			expect(oldContainers).not.toContain(key);
@@ -127,7 +127,7 @@ describe('redesigned preferences inventory', () => {
 	});
 
 	it('keeps every explicit legacy model and the special animation inversion', () => {
-		expect(oldModels).toHaveLength(103);
+		expect(oldModels).toHaveLength(104);
 		expect(new Set(oldModels)).toEqual(new Set([...preferenceContainerKeys.filter(key => !newKeys.includes(key)), 'externalNavigationWarning', 'overridedDeviceKind']));
 		expect(modelsSource).toContain('prefer.model(\'animation\', value => !value, value => !value)');
 		expect(modelsSource).toContain('prefer.model(\'chat.sendOnEnter\')');
@@ -137,8 +137,8 @@ describe('redesigned preferences inventory', () => {
 	});
 
 	it('has one manifest destination for all settings and auxiliary controls', () => {
-		expect(preferenceControls).toHaveLength(124);
-		expect(settingsInventoryKeys).toHaveLength(142);
+		expect(preferenceControls).toHaveLength(125);
+		expect(settingsInventoryKeys).toHaveLength(143);
 		assertPreferenceInventory(preferenceControls, preferenceAuxiliaryControls);
 		for (const item of [...preferenceControls, ...preferenceAuxiliaryControls]) expect(preferenceDestinationIds).toContain(item.destinationId);
 	});

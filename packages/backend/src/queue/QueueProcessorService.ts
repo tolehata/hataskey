@@ -51,6 +51,8 @@ import { ResyncChartsProcessorService } from './processors/ResyncChartsProcessor
 import { CleanChartsProcessorService } from './processors/CleanChartsProcessorService.js';
 import { CheckHataskFlowersProcessorService } from './processors/CheckHataskFlowersProcessorService.js';
 import { CheckHataskMoodRemindersProcessorService } from './processors/CheckHataskMoodRemindersProcessorService.js';
+// 旗鯖fork: Hatask Recap
+import { RefreshHataskRecapProcessorService } from './processors/RefreshHataskRecapProcessorService.js';
 import { CheckExpiredMutingsProcessorService } from './processors/CheckExpiredMutingsProcessorService.js';
 import { ArchiveAnnouncementProcessorService } from './processors/ArchiveAnnouncementProcessorService.js';
 import type { ArchiveAnnouncementJobData } from './types.js';
@@ -153,6 +155,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		private aggregateRetentionProcessorService: AggregateRetentionProcessorService,
 		private checkHataskFlowersProcessorService: CheckHataskFlowersProcessorService,
 		private checkHataskMoodRemindersProcessorService: CheckHataskMoodRemindersProcessorService,
+		private refreshHataskRecapProcessorService: RefreshHataskRecapProcessorService, // 旗鯖fork: Hatask Recap
 		private autoRenoteService: AutoRenoteService,
 		private checkExpiredMutingsProcessorService: CheckExpiredMutingsProcessorService,
 		private archiveAnnouncementProcessorService: ArchiveAnnouncementProcessorService,
@@ -204,6 +207,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 					case 'checkHataskFlowers': return this.checkHataskFlowersProcessorService.process();
 					case 'checkAutoRenotes': return this.autoRenoteService.process();
 					case 'checkHataskMoodReminders': return this.checkHataskMoodRemindersProcessorService.process();
+					case 'refreshHataskRecap': return this.refreshHataskRecapProcessorService.process(); // 旗鯖fork: Hatask Recap
 					case 'checkExpiredMutings': return this.checkExpiredMutingsProcessorService.process();
 					case 'archiveAnnouncement': return this.archiveAnnouncementProcessorService.process(job as Bull.Job<ArchiveAnnouncementJobData>);
 					case 'bakeBufferedReactions': return this.bakeBufferedReactionsProcessorService.process();

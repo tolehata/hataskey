@@ -10,6 +10,8 @@ import { MiUser } from './User.js';
 import { defaultHataskSupportSettings } from '@/core/hatask-support.js';
 import type { HataskSupportSettings } from '@/core/hatask-support.js';
 import type { HatagoesCarouselConfig } from '@/core/hatagoes-carousel.js';
+// 旗鯖fork: Hatask Recap（期間と対象の年の設定）
+import type { HataskRecapSettings } from '@/misc/hatask-recap.js';
 
 @Entity('meta')
 export class MiMeta {
@@ -28,6 +30,10 @@ export class MiMeta {
 	// 旗鯖fork: HataGoes の「今日の窓」（カルーセル）。形は src/core/hatagoes-carousel.ts の normalizeHatagoesCarousel() で整えて読む
 	@Column('jsonb', { default: {} })
 	public hatagoesCarousel: HatagoesCarouselConfig;
+
+	// 旗鯖fork: Hatask Recap（1 年のふり返り）を使える期間と対象の年。NULL なら使えない。形は misc/hatask-recap.ts の normalizeHataskRecapSettings() で読む
+	@Column('jsonb', { nullable: true, default: null })
+	public hataskRecap: HataskRecapSettings | null;
 
 	@Column({
 		...id(),

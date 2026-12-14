@@ -12,6 +12,8 @@ describe('HataGoes navigation', () => {
 		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatafeed.beta')!, '/hatafeed?tab=beta')).toBe(true);
 		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatady.records')!, '/hatady?tab=collection')).toBe(false);
 		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatady.settings')!, '/hatady')).toBe(false);
+		// Recap は開く操作（action）なので、/hatask にいても「いまの画面」にはならない
+		expect(isHatagoesCurrentScreen(getHatagoesScreen('hatask.recap')!, '/hatask')).toBe(false);
 	});
 	test('preserves legacy Hatask notification targets and explicit tab precedence', () => {
 		expect(hatagoesTab('/hatask?notice=calendar')).toBe('cal');

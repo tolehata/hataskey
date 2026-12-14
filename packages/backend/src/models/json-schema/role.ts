@@ -268,6 +268,13 @@ export const packedRolePoliciesSchema = {
 			type: 'integer',
 			optional: false, nullable: false,
 		},
+		// 旗鯖fork: Hatask Recap（1 年のふり返り）を 1 年に作れる回数
+		hataRecapLimit: {
+			type: 'integer',
+			minimum: 0,
+			maximum: 100,
+			optional: false, nullable: false,
+		},
 		hatadyGameTitleLimit: {
 			type: 'integer',
 			minimum: 0,

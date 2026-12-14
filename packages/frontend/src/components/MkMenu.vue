@@ -75,7 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="$style.item_content_text_title">{{ item.text }}</div>
 							<div v-if="item.caption" :class="$style.item_content_text_caption">{{ item.caption }}</div>
 						</div>
-						<span v-if="item.indicate" :class="$style.indicator" class="_blink"><i class="_indicatorCircle"></i></span>
+						<span v-if="item.indicate" :class="$style.indicator" class="_blinkingIndicator"><i class="_indicatorCircle"></i></span>
 					</div>
 				</MkA>
 
@@ -98,7 +98,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="$style.item_content_text_title">{{ item.text }}</div>
 							<div v-if="item.caption" :class="$style.item_content_text_caption">{{ item.caption }}</div>
 						</div>
-						<span v-if="item.indicate" :class="$style.indicator" class="_blink"><i class="_indicatorCircle"></i></span>
+						<span v-if="item.indicate" :class="$style.indicator" class="_blinkingIndicator"><i class="_indicatorCircle"></i></span>
 					</div>
 				</a>
 
@@ -113,7 +113,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				>
 					<MkAvatar :user="item.user" :class="$style.avatar"/><MkUserName :user="item.user"/>
 					<div v-if="item.indicate" :class="$style.item_content">
-						<span :class="$style.indicator" class="_blink"><i class="_indicatorCircle"></i></span>
+						<span :class="$style.indicator" class="_blinkingIndicator"><i class="_indicatorCircle"></i></span>
 					</div>
 				</button>
 
@@ -213,7 +213,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="[$style.item_content_text_title, item.textFont === 'righteous' && $style.wordmark]">{{ item.text }}</div>
 							<div v-if="item.caption" :class="$style.item_content_text_caption">{{ item.caption }}</div>
 						</div>
-						<span v-if="item.indicate" :class="$style.indicator" class="_blink"><i class="_indicatorCircle"></i></span>
+						<span v-if="item.indicate" :class="$style.indicator" class="_blinkingIndicator"><i class="_indicatorCircle"></i></span>
 					</div>
 				</button>
 			</template>
@@ -232,7 +232,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts">
-import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, useTemplateRef, unref, watch, shallowRef } from 'vue';
+import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, useTemplateRef, unref, watch, shallowRef, toRaw } from 'vue';
 import type { Ref } from 'vue';
 import type { Hk3ComposerMenuAppearance } from '@/components/hataskey3/hk3-composer-menu.js';
 import type { MenuItem, InnerMenuItem, MenuPending, MenuAction, MenuSwitch, MenuRadio, MenuRadioOption, MenuParent } from '@/types/menu.js';
@@ -312,9 +312,14 @@ watch(() => props.items, () => {
 		const item = items[i];
 
 		if ('then' in item) { // if item is Promise
-			items[i] = { type: 'pending' };
+			// 旗鯖fork: コンカレの写しの削除。null で解決した項目は取り除く（位置がずれても、待ちの札の同一性で探す）
+			const placeholder: MenuPending = { type: 'pending' };
+			items[i] = placeholder;
 			item.then(actualItem => {
-				if (items2.value?.[i]) items2.value[i] = actualItem;
+				const index = items2.value?.findIndex(candidate => toRaw(candidate) === placeholder) ?? -1;
+				if (index < 0) return;
+				if (actualItem == null) items2.value!.splice(index, 1);
+				else items2.value![index] = actualItem;
 			});
 		}
 	}

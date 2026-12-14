@@ -10,7 +10,7 @@ const catalogCopy = () => i18n.ts._hata._hatask._catalog;
 export type HatagoesApp = 'hatask' | 'hatady' | 'hatafeed';
 
 /** UI visibility hint only. The destination must still enforce its existing ACL. */
-export type HatagoesAccess = 'canAccessHataFeed' | 'canUseMascot' | 'moderator' | 'admin' | 'hatafeedStaff';
+export type HatagoesAccess = 'canAccessHataFeed' | 'canUseMascot' | 'moderator' | 'admin' | 'hatafeedStaff' | 'hataskRecap';
 
 export type HatagoesCatalogEntry = {
 	readonly id: string;
@@ -21,10 +21,12 @@ export type HatagoesCatalogEntry = {
 	/** Existing in-page tab. Consumers must activate it when opening the path. */
 	readonly tab?: string;
 	/** Existing modal action on the owning app. Path is its real route fallback. */
-	readonly action?: 'settings' | 'whats-new';
+	readonly action?: 'settings' | 'whats-new' | 'recap';
 	readonly access?: HatagoesAccess;
 	/** HataGoes の中で展開せず、HataGoes を出てそのページを独立した画面として開く */
 	readonly standalone?: true;
+	/** Apps のタイルに付ける札。いまは Recap の NEW だけ */
+	readonly badge?: 'new';
 };
 
 // Paths are taken from router.definition.ts. Hatady and HataFeed use in-page
@@ -46,6 +48,7 @@ export const HATAGOES_CATALOG = [
 	{ id: 'hatask.apps', app: 'hatask', label: 'Hatask App', icon: 'ti ti-layout-grid', path: '/hatask?tab=hataskapps' },
 	{ id: 'hatask.tools', app: 'hatask', label: 'Hataskey App', icon: 'ti ti-apps', path: '/hatask?tab=apps' },
 	{ id: 'hatask.appearance', app: 'hatask', get label() { return catalogCopy().hataskSettings; }, icon: 'ti ti-settings', path: '/hatask', action: 'settings' },
+	{ id: 'hatask.recap', app: 'hatask', label: 'Recap', icon: 'ti ti-player-play', path: '/hatask', action: 'recap', access: 'hataskRecap', badge: 'new' },
 	{ id: 'hatask.whats-new', app: 'hatask', get label() { return catalogCopy().whatsNew; }, icon: 'ti ti-news', path: '/hatask', action: 'whats-new' },
 
 	{ id: 'hatady.home', app: 'hatady', get label() { return catalogCopy().hatadyHome; }, icon: 'ti ti-home', path: '/hatady', tab: 'home' },

@@ -225,7 +225,8 @@ const numberFormatter = new Intl.NumberFormat(versatileLang);
 const XWidgets = defineAsyncComponent(() => import('./widgets.vue'));
 const WidgetExternalNotifications = defineAsyncComponent(() => import('@/widgets/WidgetExternalNotifications.vue'));
 const MkEarthquakeColumn = defineAsyncComponent(() => import('@/components/MkEarthquakeColumn.vue'));
-const ConcrntTimeline = defineAsyncComponent(() => import('@/components/concrnt/ConcrntTimeline.vue'));
+// 旗鯖fork: CTL の列は、頭にリストのタブを置いた ConcrntDeckColumn（本体の TL も中に含む）で出す
+const ConcrntDeckColumn = defineAsyncComponent(() => import('@/components/concrnt/ConcrntDeckColumn.vue'));
 // 旗鯖fork(新デッキ): クリップ/お気に入りタブ用の Paginator ラッパー。
 const MkDeckPaginatedNotes = defineAsyncComponent(() => import('@/components/MkDeckPaginatedNotes.vue'));
 
@@ -711,7 +712,7 @@ function resolveColumn(tab: DeckTab): Component {
 	if (tab.type === 'channel' && tab.sourceId) return notesTimeline;
 	if ((tab.type === 'ohtl' || tab.type === 'oltl') && externalReady.value) return MkExternalTimeline;
 	if (tab.type === 'externalNotifications' && externalReady.value) return WidgetExternalNotifications;
-	if (tab.type === 'ctl') return ConcrntTimeline;
+	if (tab.type === 'ctl') return ConcrntDeckColumn;
 	if (tab.type === 'trending') return MkTrendingTimeline;
 	if (tab.type === 'hatady') return MkHatadyTimeline;
 	if (tab.type === 'notifications') return MkStreamingNotificationsTimeline;
@@ -732,7 +733,8 @@ function buildColumnProps(tab: DeckTab): Record<string, unknown> {
 	if (tab.type === 'channel' && tab.sourceId) return { src: 'channel', channel: tab.sourceId, withRenotes: wr };
 	if ((tab.type === 'ohtl' || tab.type === 'oltl') && externalReady.value) return { src: tab.type, host: externalHost.value, token: externalToken.value, sound: false, simpleUi: true, hataskeyUi: true };
 	if (tab.type === 'externalNotifications' && externalReady.value) return { widget: { id: `deck-extnotif-${tab.id}`, name: 'externalNotifications', data: {} }, showHeader: false };
-	if (tab.type === 'ctl') return { embedded: true, hataskeyUi: true };
+	// 旗鯖fork: 列ごとのリストの選びは、タブの id を鍵に端末の中（HataskeyConcrnt/private）へ置く。デッキの設定には載せない。
+	if (tab.type === 'ctl') return { embedded: true, hataskeyUi: true, columnId: tab.id };
 	if (tab.type === 'trending') return {};
 	if (tab.type === 'hatady') return { variant: props.hk3 ? 'uis' : 'ui' };
 	if (tab.type === 'notifications') {

@@ -817,7 +817,7 @@ import { registerHataskRecordSync } from '@/utility/hatask-record-transfer.js';
 import { maybeShowHataskExportReminder } from '@/utility/hatask-export-reminder-show.js';
 import PageWithHeader from '@/components/global/PageWithHeader.vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import { fallbackHataLook, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 import { useHataMascotSuppression } from '@/utility/hata-mascot-suppression.js';
 import type * as Misskey from 'cherrypick-js';
@@ -831,6 +831,7 @@ import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { useHataGoesPopup, useHataGoesPopupMenu } from '@/utility/hatagoes-popup.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { openHataskRecap } from '@/utility/hatask-recap-open.js';
 import { getUnsavedHataskReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
 import { createHatadyCookingReturnPrompt } from '@/utility/hatady-cooking-return.js';
 import { $i } from '@/i.js';
@@ -4725,7 +4726,10 @@ const unregisterHataGoes = props.embedded ? hataGoesHost?.register('hatask', {
 		if (!todos.value.some(todo => todo.id === id)) throw new Error('ToDo unavailable');
 		registerCompletedUndo(await toggleTodo(id));
 	},
-	openTool: () => openHataWhatsNew(),
+	// Recap は外枠の Apps のタイルから。テーマは外枠の見た目（UI V の臨時のページでは night）。無ければ端末の明暗から決める
+	openTool: tool => tool === 'recap'
+		? openHataskRecap({ popup, theme: shellLook.value ?? fallbackHataLook(prefersDark.value), motion: settings.value.animations !== false && prefer.r.animation.value })
+		: openHataWhatsNew(),
 	create: openGoesCapture,
 	// This owner already applies its own writes; do not rehydrate mutable arrays
 	// from a second load while an editor or storage transaction is in progress.

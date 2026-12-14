@@ -44,6 +44,9 @@ export * as 'admin/avatar-decorations/update' from './endpoints/admin/avatar-dec
 export * as 'admin/hatask/flowers/festival/show' from './endpoints/admin/hatask/flowers/festival/show.js';
 export * as 'admin/hatask/flowers/festival/update' from './endpoints/admin/hatask/flowers/festival/update.js';
 export * as 'admin/hatask/flowers/festival/update-boost' from './endpoints/admin/hatask/flowers/festival/update-boost.js';
+// 旗鯖fork: Hatask Recap の期間の設定
+export * as 'admin/hatask/recap/show' from './endpoints/admin/hatask/recap/show.js';
+export * as 'admin/hatask/recap/update' from './endpoints/admin/hatask/recap/update.js';
 export * as 'admin/hatask/update-decoration' from './endpoints/admin/hatask/update-decoration.js';
 export * as 'admin/captcha/current' from './endpoints/admin/captcha/current.js';
 export * as 'admin/captcha/save' from './endpoints/admin/captcha/save.js';
@@ -507,6 +510,12 @@ export * as 'chat/read-all' from './endpoints/chat/read-all.js';
 export * as 'v2/admin/emoji/list' from './endpoints/v2/admin/emoji/list.js';
 export * as 'hata/login-ranking' from './endpoints/hata/login-ranking.js';
 export * as 'hata/ui-v/online-users' from './endpoints/hata/ui-v/online-users.js';
+export * as 'hata/concrnt/copies/create' from './endpoints/hata/concrnt/copies/create.js';
+export * as 'hata/concrnt/copies/show' from './endpoints/hata/concrnt/copies/show.js';
+export * as 'hata/concrnt/copies/request-delete' from './endpoints/hata/concrnt/copies/request-delete.js';
+export * as 'hata/concrnt/copies/keep' from './endpoints/hata/concrnt/copies/keep.js';
+export * as 'hata/concrnt/copies/pending' from './endpoints/hata/concrnt/copies/pending.js';
+export * as 'hata/concrnt/copies/delete' from './endpoints/hata/concrnt/copies/delete.js';
 export * as 'hata/ui-s-announcement/claim' from './endpoints/hata/ui-s-announcement/claim.js';
 export * as 'hata/consent/update' from './endpoints/hata/consent/update.js';
 export * as 'hata/consent/get' from './endpoints/hata/consent/get.js';
@@ -605,6 +614,10 @@ export * as 'hata/hatask/emotion-analysis/create' from './endpoints/hata/hatask/
 export * as 'hata/hatask/emotion-analysis/list' from './endpoints/hata/hatask/emotion-analysis/list.js';
 export * as 'hata/hatask/emotion-analysis/show' from './endpoints/hata/hatask/emotion-analysis/show.js';
 export * as 'hata/hatask/emotion-analysis/delete' from './endpoints/hata/hatask/emotion-analysis/delete.js';
+// 旗鯖fork: Hatask Recap（1 年のふり返り）
+export * as 'hata/hatask/recap/status' from './endpoints/hata/hatask/recap/status.js';
+export * as 'hata/hatask/recap/create' from './endpoints/hata/hatask/recap/create.js';
+export * as 'hata/hatask/recap/show' from './endpoints/hata/hatask/recap/show.js';
 export * as 'hata/hatady/subjects' from './endpoints/hata/hatady/subjects.js';
 export * as 'hata/hatady/subjects/save' from './endpoints/hata/hatady/subjects/save.js';
 export * as 'hata/hatady/subjects/delete' from './endpoints/hata/hatady/subjects/delete.js';

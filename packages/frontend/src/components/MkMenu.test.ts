@@ -164,4 +164,16 @@ describe('MkMenuの子メニュー用制約と非同期anchor保持', () => {
 		expect(hide).not.toHaveBeenCalled();
 		mounted.pop(); container.remove();
 	});
+	// 旗鯖fork: コンカレの写しの削除。null で解決した項目は、順番がずれても取り除く
+	test('Promise の項目は、解決した項目に置き換わり、null なら取り除かれる（ほかの待ちの位置はずれない）', async () => {
+		const settle: Array<(item: MenuItem | null) => void> = [];
+		const late = () => new Promise<MenuItem | null>(resolveItem => { settle.push(resolveItem as (item: MenuItem | null) => void); }) as MenuItem;
+		const { container } = await mountMenu({ items: [{ text: '最初', action: vi.fn() }, late(), late(), { text: '最後', action: vi.fn() }] });
+		const labels = () => [...container.querySelectorAll<HTMLElement>('button[role="menuitem"]')].map(button => button.textContent?.trim());
+		settle[0](null);
+		await flush();
+		settle[1]({ text: '二番目の待ち', action: vi.fn() });
+		await flush();
+		expect(labels()).toEqual(['最初', '二番目の待ち', '最後']);
+	});
 });

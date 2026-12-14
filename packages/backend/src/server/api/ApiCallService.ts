@@ -31,6 +31,11 @@ import type { OnApplicationShutdown } from '@nestjs/common';
 import type { IEndpointMeta, IEndpoint } from './endpoints.js';
 import type * as Redis from 'ioredis';
 
+/** IPの記録済みかどうかを覚えておくユーザー数の上限 */
+const MAX_USER_IP_HISTORIES = 20_000;
+/** 1ユーザーあたりに覚えておくIP数の上限 */
+const MAX_IPS_PER_USER = 32;
+
 const accessDenied = {
 	message: 'Access denied.',
 	code: 'ACCESS_DENIED',
@@ -45,6 +50,13 @@ const registrationApplicationApiPaths = new Set([
 	'admin/reject-registration',
 	'admin/cleanup-legacy-rejected-registrations',
 ]);
+
+const MULTIPART_LIMIT_ERROR_CODES = new Set(['FST_PARTS_LIMIT', 'FST_FIELDS_LIMIT', 'FST_FILES_LIMIT']);
+
+function getMultipartErrorStatusCode(err: unknown): 400 | 413 {
+	const code = typeof err === 'object' && err != null && 'code' in err ? err.code : null;
+	return typeof code === 'string' && MULTIPART_LIMIT_ERROR_CODES.has(code) ? 413 : 400;
+}
 
 @Injectable()
 export class ApiCallService implements OnApplicationShutdown {
@@ -74,7 +86,7 @@ export class ApiCallService implements OnApplicationShutdown {
 
 		this.userIpHistoriesClearIntervalId = setInterval(() => {
 			this.userIpHistories.clear();
-		}, 1000 * 60 * 60);
+		}, 1000 * 60 * 60).unref();
 	}
 
 	#sendApiError(reply: FastifyReply, err: ApiError): void {
@@ -248,8 +260,13 @@ export class ApiCallService implements OnApplicationShutdown {
 			if (authentication) await this.checkAccess(endpoint, ...authentication, request);
 			timer = setTimeout(() => request.raw?.destroy(new Error('Upload deadline exceeded')), 120_000);
 			timer.unref();
-			part = await request.file({ limits: { files: 1, fields: 32, parts: 33, fieldSize: 16 * 1024, fileSize: this.config.maxFileSize } }).catch(() => undefined);
-			if (part == null) { reply.code(400).send(); return; }
+			// 旗鯖fork: 上流 2026.12.0 に合わせ、multipart の上限を超えたときは 400 ではなく 413 を返す
+			let partErrorStatusCode: 400 | 413 = 400;
+			part = await request.file({ limits: { files: 1, fields: 32, parts: 33, fieldSize: 16 * 1024, fileSize: this.config.maxFileSize } }).catch((err: unknown) => {
+				partErrorStatusCode = getMultipartErrorStatusCode(err);
+				return undefined;
+			});
+			if (part == null) { reply.code(partErrorStatusCode).send(); return; }
 			part.file.on('error', () => {});
 			if (!authentication) {
 				// Legacy body authentication is supported when i precedes the file. Never spool
@@ -281,6 +298,11 @@ export class ApiCallService implements OnApplicationShutdown {
 			const multipartError = await writeMultipartFileToTemp(file, path, maxBytes);
 			if ((multipartError instanceof StatusError && multipartError.statusCode === 413) || file.truncated) { reply.code(413).send(); return; }
 			if (multipartError != null) { reply.code(400).send(); return; }
+			// フィールド名・値がサイズ制限を超えて切り詰められていた場合
+			const truncatedField = Object.values(part.fields)
+				.flatMap(v => v == null ? [] : Array.isArray(v) ? v : [v])
+				.some(v => v.type === 'field' && (v.fieldnameTruncated || v.valueTruncated));
+			if (truncatedField) { reply.code(413).send(); return; }
 			const fields: Record<string, unknown> = {};
 			for (const [key, value] of Object.entries(part.fields)) {
 				if (key !== 'i') fields[key] = value != null && !Array.isArray(value) && 'value' in value ? value.value : undefined;
@@ -338,33 +360,42 @@ export class ApiCallService implements OnApplicationShutdown {
 	private async logIp(request: FastifyRequest, user: MiLocalUser) {
 		if (!this.meta.enableIpLogging) return;
 		const ip = request.ip;
-		const ips = this.userIpHistories.get(user.id);
-		if (ips == null || !ips.has(ip)) {
-			if (ips == null) {
-				this.userIpHistories.set(user.id, new Set([ip]));
-			} else {
-				ips.add(ip);
-			}
+		let ips = this.userIpHistories.get(user.id);
+		if (ips?.has(ip)) return;
 
-			let hostNames: string[] | undefined = undefined;
-
-			try {
-				const names = await dns.promises.reverse(ip);
-				hostNames = names.map(x =>
-					x.length < 512 ? x : x.substring(0, 512));
-			} catch (e) {
-				console.log(e);
+		// 1時間ごとに全てクリアするが、その間もアクティブなユーザー数やIP数に比例して増え続けないよう上限を設ける。
+		// (userId, ip) のユニーク制約とorIgnoreにより記録内容は重複しない
+		if (ips == null) {
+			if (this.userIpHistories.size >= MAX_USER_IP_HISTORIES) {
+				const oldest = this.userIpHistories.keys().next();
+				if (!oldest.done) this.userIpHistories.delete(oldest.value);
 			}
+			ips = new Set();
+			this.userIpHistories.set(user.id, ips);
+		} else if (ips.size >= MAX_IPS_PER_USER) {
+			const oldest = ips.values().next();
+			if (!oldest.done) ips.delete(oldest.value);
+		}
+		ips.add(ip);
 
-			try {
-				await this.userIpsRepository.createQueryBuilder().insert().values({
-					createdAt: new Date(),
-					userId: user.id,
-					ip: ip,
-					dnsNames: hostNames,
-				}).orIgnore(true).execute();
-			} catch {
-			}
+		let hostNames: string[] | undefined = undefined;
+
+		try {
+			const names = await dns.promises.reverse(ip);
+			hostNames = names.map(x =>
+				x.length < 512 ? x : x.substring(0, 512));
+		} catch (e) {
+			console.log(e);
+		}
+
+		try {
+			await this.userIpsRepository.createQueryBuilder().insert().values({
+				createdAt: new Date(),
+				userId: user.id,
+				ip: ip,
+				dnsNames: hostNames,
+			}).orIgnore(true).execute();
+		} catch {
 		}
 	}
 

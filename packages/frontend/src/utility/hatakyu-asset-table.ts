@@ -139,8 +139,8 @@ export const HATAKYU_ASSETS = {
 	usingHatady: { file: 'using-hatady.png', status: 'active' },
 	/** HataFeedを使っている。HataFeedの入口・案内候補 */
 	usingHatafeed: { file: 'using-hatafeed.png', status: 'reserved' },
-	/** Hataskを使っている。Hataskの入口・案内候補 */
-	usingHatask: { file: 'using-hatask.png', status: 'reserved' },
+	/** Hataskを使っている。Hatask Recap の「使った Hataskey の機能」・Hataskの入口・案内候補 */
+	usingHatask: { file: 'using-hatask.png', status: 'active' },
 	/** 休止・オフライン・季節案内候補・ハタキュテーマの Hatask ToDo が空のとき（昼） */
 	vacation: { file: 'vacation.png', status: 'active' },
 	/** Hatadyの映像作品の記録候補 */

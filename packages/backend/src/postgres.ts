@@ -116,6 +116,8 @@ import { MiHatadyMediaComment } from '@/models/HatadyMediaComment.js';
 import { MiHatadyMediaReaction } from '@/models/HatadyMediaReaction.js';
 import { MiHatadyModerationReview } from '@/models/HatadyModerationReview.js';
 import { MiHataskEmotionAnalysis } from '@/models/HataskEmotionAnalysis.js';
+// 旗鯖fork: Hatask Recap（1 年のふり返り）の保存の表。DI の記号は作らず、HataskRecapService が DI.db の SQL で読む
+import { MiHataskRecap } from '@/models/HataskRecap.js';
 import { MiUserSecurityKey } from '@/models/UserSecurityKey.js';
 import { MiWebhook } from '@/models/Webhook.js';
 import { MiSystemWebhook } from '@/models/SystemWebhook.js';
@@ -134,6 +136,7 @@ import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
 import { MiReversiGame } from '@/models/ReversiGame.js';
 import { MiHataigoGame } from '@/models/HataigoGame.js';
 import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
+import { MiHataConcrntCopy } from '@/models/HataConcrntCopy.js'; // 旗鯖fork: コンカレの写しの対応
 import { MiChatApproval } from '@/models/ChatApproval.js';
 import { MiSystemAccount } from '@/models/SystemAccount.js';
 import { NoteHistory } from '@/models/NoteHistory.js';
@@ -292,6 +295,7 @@ export const entities = [
 	MiHatadyMediaReaction,
 	MiHatadyModerationReview,
 	MiHataskEmotionAnalysis,
+	MiHataskRecap, // 旗鯖fork: Hatask Recap
 	MiUserList,
 	MiUserListFavorite,
 	MiUserListMembership,
@@ -368,6 +372,7 @@ export const entities = [
 	MiReversiGame,
 	MiHataigoGame,
 	MiHataigoChatMessage,
+	MiHataConcrntCopy, // 旗鯖fork: コンカレの写しの対応
 	NoteHistory,
 	...charts,
 ];

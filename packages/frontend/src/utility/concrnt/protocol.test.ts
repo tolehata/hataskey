@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import * as sdk from '@concrnt/client';
 import { ComputeCCID, LoadKey, Sign, ValidateSignature } from '@concrnt/client';
 import {
-	CONCRNT_REQUIRED_ENDPOINTS, ConcrntApi, ConcrntProtocolError, createAnonymousConcrntApi, createConcrntApi,
+	CONCRNT_REQUIRED_ENDPOINTS, ConcrntApi, ConcrntProtocolError, createAnonymousConcrntApi, createConcrntApi, isConcrntNotFound,
 	normalizeConcrntDomain, parseConcrntSubkey, probeConcrntDomain, verifyConcrntCredential,
 } from './protocol.js';
 import type { Document, Server, SignedDocument } from '@concrnt/client';
@@ -130,6 +130,58 @@ describe('接続情報の検証', () => {
 		for (const privateValue of [input, subkey, master, ccid, expectedDomain]) expect(serialized).not.toContain(privateValue);
 	});
 
+	describe('つながらないときと時間切れの見分け（cause）', () => {
+		test('fetch が答えの前に TypeError で落ちたら unreachable', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+			await expect(probeConcrntDomain(domain)).rejects.toMatchObject({ code: 'network', cause: 'unreachable' });
+		});
+
+		test('こちらの時間切れは timeout', async () => {
+			vi.useFakeTimers();
+			try {
+				vi.stubGlobal('fetch', vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+					init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+				})));
+				const result = expect(probeConcrntDomain(domain)).rejects.toMatchObject({ code: 'network', cause: 'timeout' });
+				await vi.advanceTimersByTimeAsync(61_000);
+				await result;
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		test('呼び手が中止したら aborted で、unreachable にしない', async () => {
+			const controller = new AbortController();
+			vi.stubGlobal('fetch', vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+				init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+			})));
+			const result = probeConcrntDomain(domain, controller.signal);
+			controller.abort();
+			await expect(result).rejects.toMatchObject({ code: 'aborted' });
+			await expect(result).rejects.not.toMatchObject({ cause: 'unreachable' });
+		});
+
+		test('答えが来たあとに本文の読み取りが落ちても、unreachable にしない', async () => {
+			const body = new ReadableStream({ pull() { throw new TypeError('network error'); } });
+			vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { status: 200 })));
+			const result = probeConcrntDomain(domain);
+			await expect(result).rejects.toMatchObject({ code: 'network' });
+			await expect(result).rejects.not.toMatchObject({ cause: 'unreachable' });
+		});
+
+		test('200 で JSON でない本文でも、unreachable にしない', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('<html>', { status: 200 })));
+			const result = probeConcrntDomain(domain);
+			await expect(result).rejects.toMatchObject({ code: 'network' });
+			await expect(result).rejects.not.toMatchObject({ cause: 'unreachable' });
+		});
+
+		test('サーバーの 5xx は status のまま（cause を付けない）', async () => {
+			vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { status: 503 })));
+			await expect(probeConcrntDomain(domain)).rejects.toMatchObject({ code: 'network', status: 503, cause: undefined });
+		});
+	});
+
 	test('SDKの鍵導出失敗をコピー形式の不正や主鍵として扱わない', () => {
 		const load = vi.mocked(sdk.LoadSubKey);
 		for (const failure of [null, new Error(secret)]) {
@@ -177,7 +229,8 @@ describe('匿名のドメイン確認', () => {
 		await expect(probeConcrntDomain(domain)).resolves.toMatchObject({ domain, csid });
 		expect(fetcher).toHaveBeenCalledOnce();
 		const [, init] = fetcher.mock.calls[0];
-		expect(init).toMatchObject({ credentials: 'omit', redirect: 'error', cache: 'no-store' });
+		// 転送の決まりは「転送（requestJSON）」の試しで見る（GET は同じオリジンの中だけ受ける。裁定 37）。
+		expect(init).toMatchObject({ credentials: 'omit', cache: 'no-store' });
 		expect(new Headers(init?.headers).has('authorization')).toBe(false);
 	});
 
@@ -484,6 +537,138 @@ describe('書込み・ページングの結果', () => {
 	});
 });
 
+/**
+ * ブラウザの fetch がする転送のまね。redirect が 'error' なら転送の前で TypeError、'follow' なら最後の答えに
+ * redirected と url（最後の URL）が付く（Response のこの 2 つは読み取り専用なので、作った答えに書き足す）。
+ */
+function redirectedFetch(final: string, body: unknown) {
+	return vi.fn(async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+		const url = new URL(String(input));
+		if (url.pathname === '/.well-known/concrnt') return json(server());
+		if (init?.redirect === 'error') throw new TypeError('Failed to fetch');
+		const response = json(body);
+		Object.defineProperty(response, 'redirected', { value: true });
+		Object.defineProperty(response, 'url', { value: final });
+		return response;
+	});
+}
+
+// 旗鯖fork: 本物のサーバーは、TL の参照の項目の resolve に、同じオリジンの resolve（uri が投稿）への転送で答える（W2・裁定 37）。
+describe('転送（requestJSON）', () => {
+	const post = `${rootURI}/concrnt.world/profiles/main/posts/real`;
+	const postDocument = signed({ kind: 'record', key: post, author: ccid, schema: 'https://schema.concrnt.world/m/markdown.json', value: { body: '本文' }, createdAt: new Date(0) }, post);
+	const sameOrigin = `https://${domain}/api/v2/resolve?uri=${encodeURIComponent(post)}`;
+
+	test('GET は同じオリジンの中の転送を受け、最後の答えを返す', async () => {
+		const fetcher = redirectedFetch(sameOrigin, postDocument);
+		vi.stubGlobal('fetch', fetcher);
+		const api = createAnonymousConcrntApi(domain);
+		await expect(api.fetchHost(domain, '/api/v2/resolve?uri=item')).resolves.toEqual(postDocument);
+		expect(fetcher.mock.calls.at(-1)?.[1]).toMatchObject({ redirect: 'follow', credentials: 'omit', cache: 'no-store' });
+		api.dispose();
+	});
+
+	test('GET でも、別のオリジンへの転送と、行き先の分からない転送は拒む', async () => {
+		for (const final of ['https://other.example/api/v2/resolve?uri=x', `http://${domain}/api/v2/resolve?uri=x`, '']) {
+			vi.stubGlobal('fetch', redirectedFetch(final, postDocument));
+			const api = createAnonymousConcrntApi(domain);
+			await expect(api.fetchHost(domain, '/api/v2/resolve?uri=item'), final).rejects.toMatchObject({ code: 'network' });
+			api.dispose();
+		}
+	});
+
+	test('POST は今どおり転送を拒む（転送するなと頼み、転送の答えが来ても受けない）', async () => {
+		const fetcher = redirectedFetch(sameOrigin, postDocument);
+		vi.stubGlobal('fetch', fetcher);
+		const api = createConcrntApi(credential);
+		await expect(api.fetchHost(domain, '/data', { method: 'POST', body: '{}' })).rejects.toMatchObject({ code: 'network' });
+		expect(fetcher.mock.calls.at(-1)?.[1]).toMatchObject({ method: 'POST', redirect: 'error' });
+		// redirect: 'error' を守らない fetch が転送の答えを返しても、受け取らない。
+		fetcher.mockImplementation(async () => {
+			const response = json(postDocument);
+			Object.defineProperty(response, 'redirected', { value: true });
+			Object.defineProperty(response, 'url', { value: sameOrigin });
+			return response;
+		});
+		await expect(api.fetchHost(domain, '/data', { method: 'POST', body: '{}' })).rejects.toMatchObject({ code: 'network' });
+		api.dispose();
+	});
+
+	test('参照の項目を getDocument で読むと、転送の先の投稿の文書が返る', async () => {
+		const item = `${rootURI}/concrnt.world/profiles/main/home-timeline/item`;
+		const fetcher = fixture();
+		const route = fetcher.getMockImplementation()!;
+		fetcher.mockImplementation(async (input, init) => {
+			const url = new URL(String(input));
+			if (url.pathname !== '/api/v2/resolve' || url.searchParams.get('uri') !== item) return route(input, init);
+			if (init?.redirect === 'error') throw new TypeError('Failed to fetch');
+			const response = json(postDocument);
+			Object.defineProperty(response, 'redirected', { value: true });
+			Object.defineProperty(response, 'url', { value: sameOrigin });
+			return response;
+		});
+		const api = createAnonymousConcrntApi(domain);
+		await expect(api.getDocument(item)).resolves.toMatchObject({ key: post, schema: 'https://schema.concrnt.world/m/markdown.json' });
+		api.dispose();
+	});
+});
+
+// 旗鯖fork: 本物のサーバーは、delete の commit に、送った文書ではなく消した記録の署名つき文書で答える（W1・裁定 36）。
+describe('消す commit の答え', () => {
+	const target = `${rootURI}/concrnt.world/profiles/main/lists/1797178881967`;
+	const deletedRecord = signed({ kind: 'record', key: target, author: ccid, schema: 'https://schema.concrnt.world/s/list.json', value: { name: '試し' }, createdAt: new Date(0) }, target);
+
+	function answering(answer: (submitted: { document: string }) => Response) {
+		const fetcher = fixture();
+		const route = fetcher.getMockImplementation()!;
+		fetcher.mockImplementation(async (input, init) => new URL(String(input)).pathname === '/api/v2/commit' ? answer(JSON.parse(String(init?.body))) : route(input, init));
+		return fetcher;
+	}
+
+	test('消した記録の署名つき文書（鍵が消した値）で答えても、成功にしてその答えを返す', async () => {
+		answering(() => json(deletedRecord));
+		const api = createConcrntApi(credential);
+		await expect(api.commit({ kind: 'delete', author: ccid, schema: 'https://schema.concrnt.net/delete.json', value: target, createdAt: new Date(0) })).resolves.toEqual(deletedRecord);
+		await expect(api.delete(target)).resolves.toBeUndefined();
+		// 鍵が無く cckv だけが消した値でも同じ。
+		const keyless = { ...deletedRecord, document: JSON.stringify({ ...JSON.parse(deletedRecord.document), key: undefined }) };
+		answering(() => json(keyless));
+		await expect(api.delete(target)).resolves.toBeUndefined();
+		api.dispose();
+	});
+
+	test('送った delete の文書で答えても成功にする', async () => {
+		answering(submitted => json({ ...submitted, cckv: '', ccfs: `ccfs://${ccid}/concrnt/delete` }));
+		const api = createConcrntApi(credential);
+		const receipt = await api.commit({ kind: 'delete', author: ccid, schema: 'https://schema.concrnt.net/delete.json', value: target, createdAt: new Date(0) });
+		expect(JSON.parse(receipt.document)).toMatchObject({ kind: 'delete', value: target });
+		api.dispose();
+	});
+
+	test('2xx なら、ほかの答え・本文の無い答えでも成功にする（@concrnt/client の api.delete も答えを見ない）', async () => {
+		for (const answer of [() => json({ status: 'ok' }), () => json(enact()), () => new Response(null, { status: 204 })]) {
+			answering(answer);
+			const api = createConcrntApi(credential);
+			await expect(api.delete(target)).resolves.toBeUndefined();
+			api.dispose();
+		}
+	});
+
+	test('消すのでも 2xx でなければ今どおり失敗にする', async () => {
+		answering(() => json({ error: 'boom' }, 500));
+		const api = createConcrntApi(credential);
+		await expect(api.delete(target)).rejects.toMatchObject({ code: 'network', status: 500 });
+		api.dispose();
+	});
+
+	test('記録の commit は、今どおり送った文書と同じ答えのときだけ成功にする', async () => {
+		answering(() => json(deletedRecord));
+		const api = createConcrntApi(credential);
+		await expect(api.commit({ kind: 'record', key: target, author: ccid, schema: 'https://schema.concrnt.world/s/list.json', value: { name: '別' }, createdAt: new Date(0) })).rejects.toMatchObject({ code: 'network' });
+		api.dispose();
+	});
+});
+
 describe('コミュニティのURI', () => {
 	test('サーバーのドメインが持ち主のコミュニティTLを読み、正規形でない持ち主は拒否する', async () => {
 		const fetcher = fixture();
@@ -527,5 +712,22 @@ describe('他のユーザーのentity', () => {
 		const fetcher = fixture({ entity: unsigned() });
 		await expect(verifyConcrntCredential(credential)).rejects.toMatchObject({ code: 'auth', phase: 'identity' });
 		expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/api/v2/register'))).toBe(false);
+	});
+});
+
+describe('isConcrntNotFound（404 の見分け。service と external の共通）', () => {
+	test('@concrnt/client の NotFoundError と、transport の network の 404 だけを「無い」とみる', () => {
+		expect(isConcrntNotFound(new sdk.NotFoundError('404', 'cckv://x'))).toBe(true);
+		expect(isConcrntNotFound(new ConcrntProtocolError('network', 404))).toBe(true);
+		expect(isConcrntNotFound(Object.assign(new Error('nf'), { code: 'network', status: 404 }))).toBe(true);
+	});
+
+	test('名前が NotFoundError なだけの別の型・ほかの失敗は「無い」とみない（constructor.name に頼らない）', () => {
+		class NotFoundError extends Error {}
+		for (const error of [
+			new NotFoundError('lookalike'), new ConcrntProtocolError('network', 403), new ConcrntProtocolError('network'),
+			new ConcrntProtocolError('auth', 404), Object.assign(new Error('x'), { status: 404 }), Object.assign(new Error('x'), { code: 'network', status: '404' }),
+			{ code: 'network', status: 404 }, null, undefined, '404',
+		]) expect(isConcrntNotFound(error), String(error)).toBe(false);
 	});
 });

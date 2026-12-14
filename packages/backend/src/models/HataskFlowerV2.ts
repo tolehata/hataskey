@@ -137,6 +137,9 @@ export class MiHataskFlowerRequest {
 	public id: string;
 	@Column('varchar', { length: 16 })
 	public target: string;
+	// Hatask Recap（注いだしずくの数）のための注いだ時刻。足す前の行には、足した時刻が入っている
+	@Column('timestamptz', { default: () => 'now()' })
+	public createdAt: Date;
 	@ManyToOne(() => MiUser, { onDelete: 'CASCADE' })
 	@JoinColumn({ name: 'userId' })
 	public user: MiUser | null;

@@ -122,6 +122,36 @@ describe('コンカレントのownerとprofileの分離', () => {
 		expect(await storage.loadListSelection(otherOwner, credential.ccid, 'main')).toBe('cckv://con1fixture/list/other');
 	});
 
+	test('探すの並び（検索語が無いときの選び）は持ち主ごとに端末の中に置き、知らない値は捨て、持ち主を消すと消える', async () => {
+		const { storage } = memory();
+		expect(await storage.loadExploreSort(owner)).toEqual({});
+		await storage.saveExploreSort(owner, { communities: 'followee', users: 'activityScore:desc' });
+		expect(await storage.loadExploreSort(owner)).toEqual({ communities: 'followee', users: 'activityScore:desc' });
+		expect(await storage.loadExploreSort(otherOwner)).toEqual({});
+		// ユーザーに followee は無い。知らない並びも捨てる。
+		await storage.saveExploreSort(owner, { communities: 'bogus' as never, users: 'followee' as never });
+		expect(await storage.loadExploreSort(owner)).toEqual({});
+		await storage.saveExploreSort(owner, { communities: 'createdAt:desc' });
+		await storage.removeOwner(owner);
+		expect(await storage.loadExploreSort(owner)).toEqual({});
+	});
+
+	test('デッキの列ごとの選びは、ナビバーの選びと別の鍵に置き、持ち主を消すと消える', async () => {
+		const { storage } = memory();
+		await storage.saveListSelection(owner, credential.ccid, 'main', 'cckv://con1fixture/list/nav');
+		await storage.saveListSelection(owner, credential.ccid, 'main', 'cckv://con1fixture/list/a', 'col-a');
+		await storage.saveListSelection(owner, credential.ccid, 'main', '', 'col/b');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main')).toBe('cckv://con1fixture/list/nav');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col-a')).toBe('cckv://con1fixture/list/a');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col/b')).toBe('');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col-c')).toBeNull();
+		await storage.saveListSelection(owner, credential.ccid, 'main', null, 'col-a');
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col-a')).toBeNull();
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main')).toBe('cckv://con1fixture/list/nav');
+		await storage.removeOwner(owner);
+		expect(await storage.loadListSelection(owner, credential.ccid, 'main', 'col/b')).toBeNull();
+	});
+
 	test('同時に既読を追加しても片側を失わず、owner/profileを混ぜない', async () => {
 		const { backend, storage } = memory();
 		const secondTab = new ConcrntStorage(backend);
@@ -184,6 +214,38 @@ describe('コンカレントのownerとprofileの分離', () => {
 		expect((await storage.loadOperations(owner, credential.ccid))[0]!.steps[0]!.state).toBe(state);
 	});
 
+	// 旗鯖fork: 送る前に断られた段・消す対象が残っていた段は、その段だけを名指しで prepared に戻せる（裁定 32・33）。
+	test.each(['submitting', 'unknown'] as const)('reopenSteps で名指しした %s の段だけを prepared に戻し、確かめ済みの段は戻さない', async state => {
+		const { storage } = memory();
+		const prior = operation('reopen');
+		prior.steps = [
+			{ id: 'delete:a', domain: credential.domain, document: '{"kind":"delete","value":"a"}', state: 'confirmed', receipt: { cckv: '', ccfs: 'ccfs://fixture/a' } },
+			{ id: 'delete:b', domain: credential.domain, document: '{"kind":"delete","value":"b"}', state },
+			{ id: 'delete:c', domain: credential.domain, document: '{"kind":"delete","value":"c"}', state },
+		];
+		await storage.saveOperation(owner, prior, { create: true });
+		const reopened = structuredClone(prior);
+		reopened.steps.forEach(step => { step.state = 'prepared'; });
+		reopened.status = 'failed';
+		await storage.saveOperation(owner, reopened, { reopenSteps: ['delete:a', 'delete:b'] });
+		const saved = (await storage.loadOperations(owner, credential.ccid))[0]!;
+		// a は確かめ済みのまま、b だけ戻り、名指ししていない c は古いタブの prepared で戻らない。
+		expect(saved.steps.map(step => step.state)).toEqual(['confirmed', 'prepared', state]);
+		expect(saved.status).toBe('partial');
+	});
+
+	test('reopenSteps で全部の段が prepared に戻れば、記録は failed のまま残る', async () => {
+		const { storage } = memory();
+		const prior = operation('reopen-all');
+		prior.steps[0]!.state = 'submitting';
+		await storage.saveOperation(owner, prior, { create: true });
+		const reopened = structuredClone(prior);
+		reopened.steps[0]!.state = 'prepared';
+		reopened.status = 'failed';
+		await storage.saveOperation(owner, reopened, { reopenSteps: ['record'] });
+		expect((await storage.loadOperations(owner, credential.ccid))[0]).toMatchObject({ status: 'failed', steps: [{ state: 'prepared' }] });
+	});
+
 	test('削除後の遅いreceipt更新は同じatomic updateで拒否し履歴を作り直さない', async () => {
 		const { storage } = memory();
 		const pending = operation('removed');
@@ -218,5 +280,97 @@ describe('コンカレントのownerとprofileの分離', () => {
 		for (const profile of ['', '.', '..', 'main/other', 'main#x', 'a b', 'x'.repeat(201)]) {
 			expect(normalizeConcrntSettings({ profile }).profile).toBe('main');
 		}
+	});
+
+	test('savePreferences は crosspostAlways だけを書き、資格情報とほかの設定（保存された値）を触らない', async () => {
+		const { storage } = memory();
+		await storage.saveConnection(owner, credential, { ...defaultConcrntSettings(), popups: false });
+		const before = await storage.loadConnection(owner);
+		// ほかのタブがあとから変えた設定。
+		await storage.saveConnection(owner, credential, { ...defaultConcrntSettings(), popups: false, notifications: false });
+		const saved = await storage.savePreferences(owner, { crosspostAlways: true });
+		expect(saved).toMatchObject({ crosspostAlways: true, popups: false, notifications: false });
+		const after = await storage.loadConnection(owner);
+		expect(after.settings).toMatchObject({ crosspostAlways: true, popups: false, notifications: false });
+		expect(after.credential).toEqual(before.credential);
+		expect(after.credential).not.toBeNull();
+	});
+
+	test('savePreferences は save が session のとき、資格情報を書き戻さない', async () => {
+		const { storage } = memory();
+		await storage.saveConnection(owner, credential, { ...defaultConcrntSettings(), save: 'session' });
+		await storage.savePreferences(owner, { crosspostAlways: true });
+		const after = await storage.loadConnection(owner);
+		expect(after.credential).toBeNull();
+		expect(after.settings).toMatchObject({ save: 'session', crosspostAlways: true });
+	});
+
+	test('savePreferences は記録が無いと何も書かず null', async () => {
+		const { storage } = memory();
+		expect(await storage.savePreferences(owner, { crosspostAlways: true })).toBeNull();
+		expect(await storage.loadSettings(owner)).toEqual(defaultConcrntSettings());
+	});
+
+	test('crosspostAlways は既定で false。以前に保存した設定（この項目が無い）もそのまま読める', () => {
+		expect(defaultConcrntSettings().crosspostAlways).toBe(false);
+		expect(normalizeConcrntSettings({ enabled: true, save: 'device', profile: 'main', notifications: true, popups: true }).crosspostAlways).toBe(false);
+		expect(normalizeConcrntSettings({ crosspostAlways: true }).crosspostAlways).toBe(true);
+		expect(normalizeConcrntSettings({ crosspostAlways: 'yes' as unknown as boolean }).crosspostAlways).toBe(false);
+	});
+});
+
+describe('絵文字パックの写し（更新ありの比べ元）', () => {
+	test('持ち主と CCID ごとに置き、壊れた値は読まず、持ち主を消すと消える', async () => {
+		const { values, storage } = memory();
+		await storage.saveEmojiPackSnapshot(owner, credential.ccid, 'abc', { count: 3, names: 'n1' });
+		await storage.saveEmojiPackSnapshot(otherOwner, credential.ccid, 'abc', { count: 9, names: 'n9' });
+		expect(await storage.loadEmojiPackSnapshot(owner, credential.ccid, 'abc')).toEqual({ count: 3, names: 'n1' });
+		expect(await storage.loadEmojiPackSnapshot(owner, 'con1different', 'abc')).toBeNull();
+		expect([...values.keys()].some(key => key.startsWith(`${encodeURIComponent(owner)}:emojipack:`))).toBe(true);
+		values.set([...values.keys()].find(key => key.startsWith(`${encodeURIComponent(owner)}:emojipack:`))!, { count: 'x' });
+		expect(await storage.loadEmojiPackSnapshot(owner, credential.ccid, 'abc')).toBeNull();
+		await storage.deleteEmojiPackSnapshot(otherOwner, credential.ccid, 'abc');
+		expect(await storage.loadEmojiPackSnapshot(otherOwner, credential.ccid, 'abc')).toBeNull();
+		await storage.saveEmojiPackSnapshot(owner, credential.ccid, 'abc', { count: 3, names: 'n1' });
+		await storage.removeOwner(owner);
+		expect(await storage.loadEmojiPackSnapshot(owner, credential.ccid, 'abc')).toBeNull();
+	});
+});
+
+describe('同時投稿の待ちの記録と「送っている」印', () => {
+	function waiting(id: string): ConcrntOperation {
+		return { version: 1, id, ccid: credential.ccid, domain: credential.domain, profile: 'main', createdAt: '2026-12-14T00:00:00.000Z', type: 'crosspost', status: 'waiting', steps: [] };
+	}
+
+	test('段の無い記録を前の値を見て変え、undefined を返したら変えない', async () => {
+		const { storage } = memory();
+		await storage.changeOperation(owner, credential.ccid, 'wait1', previous => previous ? undefined : waiting('wait1'));
+		const cancelled = await storage.changeOperation(owner, credential.ccid, 'wait1', previous => previous?.status === 'waiting' ? { ...previous, status: 'cancelled' } : undefined);
+		expect(cancelled.status).toBe('cancelled');
+		const kept = await storage.changeOperation(owner, credential.ccid, 'wait1', previous => previous?.status === 'waiting' ? { ...previous, status: 'complete' } : undefined);
+		expect(kept.status).toBe('cancelled');
+		expect((await storage.loadOperations(owner, credential.ccid)).map(item => item.status)).toEqual(['cancelled']);
+	});
+
+	test('段のある記録・無い記録・食い違う記録は変えない', async () => {
+		const { storage } = memory();
+		await storage.saveOperation(owner, operation('post1'), { create: true });
+		await expect(storage.changeOperation(owner, credential.ccid, 'post1', previous => previous && { ...previous, status: 'complete' })).rejects.toThrow();
+		await expect(storage.changeOperation(owner, credential.ccid, 'missing', () => undefined)).rejects.toThrow();
+		await expect(storage.changeOperation(owner, credential.ccid, 'wait2', () => waiting('other-id'))).rejects.toThrow();
+	});
+
+	test('ほかのタブの印は期限まで取れず、同じタブは延ばせ、外したらすぐ取れる', async () => {
+		const { storage } = memory();
+		await expect(storage.claimQueueSender(owner, 'tab-a', 1000, 60000)).resolves.toBe(true);
+		await expect(storage.claimQueueSender(owner, 'tab-b', 30000, 60000)).resolves.toBe(false);
+		await expect(storage.claimQueueSender(owner, 'tab-a', 30000, 60000)).resolves.toBe(true);
+		await expect(storage.claimQueueSender(owner, 'tab-b', 89999, 60000)).resolves.toBe(false);
+		await expect(storage.claimQueueSender(owner, 'tab-b', 90000, 60000)).resolves.toBe(true);
+		await storage.releaseQueueSender(owner, 'tab-a');
+		await expect(storage.claimQueueSender(owner, 'tab-a', 90001, 60000)).resolves.toBe(false);
+		await storage.releaseQueueSender(owner, 'tab-b');
+		await expect(storage.claimQueueSender(owner, 'tab-a', 90002, 60000)).resolves.toBe(true);
+		await expect(storage.claimQueueSender(otherOwner, 'tab-b', 90003, 60000)).resolves.toBe(true);
 	});
 });

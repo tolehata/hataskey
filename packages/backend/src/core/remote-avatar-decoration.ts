@@ -1,5 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 
+/**
+ * アバターデコレーションを Misskey 互換の API（users/show・get-avatar-decorations）で配っているソフトウェア。
+ * 名前は相手の nodeinfo の software.name（小文字）。Hataskey は自分を "hataskey" と名乗るので、Hataskey 同士でも取り合えるように並べる。
+ */
+export const DECORATION_FEDERATION_SOFTWARE: readonly string[] = ['misskey', 'cherrypick', 'sharkey', 'hataskey'];
+
 /** Only unwrap image requests in the format emitted by a known Misskey-compatible proxy. */
 export function resolveRemoteDecorationUrl(value: unknown, host: string, mediaProxy: string, localUrl: string): string | null {
 	if (typeof value !== 'string' || !value.trim()) return null;

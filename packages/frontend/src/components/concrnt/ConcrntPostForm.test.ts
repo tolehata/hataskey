@@ -4,9 +4,10 @@ import { createApp, h, nextTick, reactive } from 'vue';
 import ConcrntPostForm from './ConcrntPostForm.vue';
 import type { ConcrntMessage } from '@/utility/concrnt/types.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
-import { concrntDraft, concrntListState, concrntPostedRevision, resetConcrntDraft, selectConcrntList } from '@/utility/concrnt/composer.js';
+import { concrntDraft, concrntListState, concrntPostedRevision, resetConcrntDraft } from '@/utility/concrnt/composer.js';
 
 const calls = vi.hoisted(() => ({
+	gate: { current: Promise.resolve() as Promise<void> },
 	initialize: vi.fn(), loadSelection: vi.fn(), saveSelection: vi.fn(), popup: vi.fn(), popupMenu: vi.fn(), toast: vi.fn(),
 	client: { getLists: vi.fn(), publish: vi.fn(), uploadImage: vi.fn(), getMessage: vi.fn() },
 }));
@@ -15,7 +16,7 @@ vi.mock('@/utility/concrnt/runtime.js', async () => {
 	return {
 		concrntState: reactive({ initialized: true, busy: false, currentOwner: 'local.example/owner-one', status: 'connected', connection: { ccid: 'con1example', ckid: 'cck1example', domain: 'social.example' }, settings: { profile: 'main', enabled: true, notifications: true, popups: true, save: 'device' }, profiles: [{ id: 'main', name: '本人' }, { id: 'work', name: '仕事', visibility: 'restricted' }], revision: 0, operations: [], read: [], error: null }),
 		initializeConcrnt: calls.initialize,
-		runConcrntAction: (action: (client: typeof calls.client) => Promise<unknown>) => action(calls.client),
+		runConcrntAction: async (action: (client: typeof calls.client) => Promise<unknown>) => { await calls.gate.current; return action(calls.client); },
 		loadConcrntListSelection: calls.loadSelection, saveConcrntListSelection: calls.saveSelection,
 	};
 });
@@ -71,6 +72,8 @@ afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAl
 
 describe('CTL post form', () => {
 	test('posts to Concrnt with the selected profile and list destination, then clears the draft', async () => {
+		// リストを選んでいない（ホーム）ときは自分のホームにだけ配るので、いつものリストを選んだ状態から始める。
+		calls.loadSelection.mockResolvedValue('list-main');
 		const posted = concrntPostedRevision.value;
 		const { target } = await mountForm();
 		write(target, 'コンカレントだけへ投稿');
@@ -81,6 +84,24 @@ describe('CTL post form', () => {
 		expect(calls.client.publish).toHaveBeenCalledWith(expect.objectContaining({ profile: 'main', body: 'コンカレントだけへ投稿', destinations: ['one'], postHome: true, visibility: 'inherit' }));
 		expect(concrntDraft.body).toBe('');
 		expect(concrntPostedRevision.value).toBe(posted + 1);
+	});
+
+	test('the destinations are read before waiting for the client, so a change during the wait cannot alter them', async () => {
+		calls.loadSelection.mockResolvedValue('list-main');
+		const { target } = await mountForm();
+		write(target, '待つ間に変わっても');
+		await flush();
+		let release!: () => void;
+		calls.gate.current = new Promise<void>(resolve => { release = resolve; });
+		submit(target).click();
+		await flush();
+		// 窓が閉じて渡したリストを忘れる・共有の選びが替わる、に当たる変化。
+		concrntDraft.destinations = ['changed'];
+		concrntDraft.postHome = false;
+		release();
+		calls.gate.current = Promise.resolve();
+		await flush();
+		expect(calls.client.publish).toHaveBeenCalledWith(expect.objectContaining({ destinations: ['one'], postHome: true, body: '待つ間に変わっても' }));
 	});
 
 	test('waits for the destination lists before allowing posting or image upload', async () => {
@@ -99,21 +120,22 @@ describe('CTL post form', () => {
 		expect(submit(target).disabled).toBe(false);
 	});
 
-	test('a missing saved list blocks sending until home is selected explicitly', async () => {
+	// 旗鯖fork: 消えたリストを選んだままでも止めず、ホームだけに送る（裁定 21。消えたリストはホームとして扱う）。
+	test('a missing saved list is treated as home and does not block sending', async () => {
 		calls.loadSelection.mockResolvedValue('missing-list');
 		const { target } = await mountForm();
-		write(target, '宛先を確認してから送る');
+		write(target, '消えたリストでもホームに送る');
 		await flush();
-		expect(target.textContent).toContain('選択したリストが見つかりません');
-		expect(submit(target).disabled).toBe(true);
-		await selectConcrntList('');
-		await flush();
-		expect(calls.saveSelection).toHaveBeenCalledWith(null);
-		expect(concrntDraft.body).toBe('宛先を確認してから送る');
+		expect(target.textContent).not.toContain('選択したリストが見つかりません');
 		expect(submit(target).disabled).toBe(false);
+		submit(target).click();
+		await flush();
+		expect(calls.client.publish).toHaveBeenCalledWith(expect.objectContaining({ postHome: true, destinations: [] }));
 	});
 
 	test('a reply goes to the chosen destinations, not the timelines of the original post', async () => {
+		// リストを選んでいない（ホーム）ときは自分のホームにだけ配るので、いつものリストを選んだ状態から始める。
+		calls.loadSelection.mockResolvedValue('list-main');
 		concrntDraft.target = { ...message, distributes: [] };
 		concrntDraft.mode = 'reply';
 		const { target } = await mountForm();

@@ -38,6 +38,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="$style.headerRightButtonText">{{ targetChannel.name }}</span>
 				</button>
 			</template>
+			<!-- 旗鯖fork: コンカレへの同時投稿。入っている間だけ公開範囲の右に出す。押すと切れる。長押し・右クリックで投稿先を選ぶ。送らない・投稿先が無いときは灰色 -->
+			<button v-if="concrntCrosspost.on.value" ref="concrntBadgeButton" type="button" class="_button" :class="[$style.headerRightItem, $style.concrntBadge]" :aria-pressed="true" :aria-label="concrntCrosspostCopy.badgeTitle" :title="concrntCrosspostCopy.badgeTitle" :data-blocked="concrntCrosspost.blocked.value || undefined" data-concrnt-crosspost-badge @pointerdown="concrntBadgeLongPress.onPointerDown" @pointermove="concrntBadgeLongPress.onPointerMove" @pointerup="concrntBadgeLongPress.onPointerUp" @pointercancel="concrntBadgeLongPress.onPointerCancel" @contextmenu.prevent="concrntCrosspost.openPicker(concrntBadgeButton)" @click="onConcrntBadgeClick">
+				<span>{{ concrntCrosspostCopy.badge }}</span>
+			</button>
 			<button v-click-anime v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null || visibility === 'specified'" @click="playHataIconMotion($event, 'rocket-launch', 560); toggleLocalOnly()">
 				<span v-if="!localOnly"><i class="ti ti-rocket"></i></span>
 				<span v-else><i class="ti ti-rocket-off"></i></span>
@@ -132,6 +136,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkEmojiWordSuggestHost v-model:text="text" :textarea="textareaEl" placement="bubble" :stripAnchor="null"/>
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
+	<!-- 旗鯖fork: コンカレへの同時投稿の注意（送らない理由・変わるところ・つながらないこと） -->
+	<ConcrntCrosspostNotice v-if="concrntCrosspost.on.value && concrntCrosspost.plan.value" :plan="concrntCrosspost.plan.value" :offline="concrntCrosspost.offline.value" :noDestination="concrntCrosspost.noDestination.value"/>
+	<!-- 旗鯖fork: コンカレの写しの削除。コンカレントに同時投稿したノートの編集では、その投稿は編集されないと伝える -->
+	<p v-if="concrntEditNotice" :class="$style.concrntEditNotice" data-concrnt-edit-notice role="status"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ i18n.ts._hata._concrnt._copyDelete.editNotice }}</span></p>
 	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
 	<XPostFormAttaches v-model="files" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName"/>
 	<div v-if="uploader.items.value.length > 0" style="padding: 12px;">
@@ -235,7 +243,12 @@ import { useUploader } from '@/composables/use-uploader.js';
 import { haptic } from '@/utility/haptic.js';
 import * as sound from '@/utility/sound.js';
 import MkDeliveryTargetEditor from '@/components/MkDeliveryTargetEditor.vue';
+// 旗鯖fork: コンカレへの同時投稿
+const ConcrntCrosspostNotice = defineAsyncComponent(() => import('@/components/concrnt/ConcrntCrosspostNotice.vue'));
 import { createPostSendDelayController, postSendDelayEnabled, postSendDelaySeconds } from '@/utility/post-send-delay.js';
+// 旗鯖fork: コンカレへの同時投稿
+import { useConcrntCrosspostForm } from '@/utility/concrnt/crosspost-form.js';
+import type { ConcrntCrosspostSource } from '@/utility/concrnt/crosspost.js';
 const postButtonCopyX = i18n.tsx._hata._postFormButton;
 
 const $i = ensureSignin();
@@ -881,7 +894,7 @@ function showOtherSettings(anchor?: HTMLElement) {
 		action: () => {
 			toggleDeliveryTargets();
 		},
-	}, { type: 'divider' }, {
+	}, ...concrntCrosspost.menuItems(() => concrntBadgeButton.value ?? otherSettingsButton.value), { type: 'divider' }, { // 旗鯖fork: コンカレへの同時投稿
 		icon: 'ti ti-repeat',
 		text: i18n.ts._autoRenote.set,
 		disabled: posting.value || !$i.policies.canAutoRenote || $i.policies.autoRenoteMonthlyLimit <= 0,
@@ -941,7 +954,7 @@ function showOtherSettings(anchor?: HTMLElement) {
 				text: i18n.ts.resetAreYouSure,
 			});
 			if (canceled) return;
-			clear();
+			clear({ resetHashtags: true });
 		},
 	}] satisfies MenuItem[];
 
@@ -969,7 +982,7 @@ function removeVisibleUser(user: Misskey.entities.UserLite) {
 	visibleRecipients.remove(user.id);
 }
 
-function clear() {
+function clear(options: { resetHashtags?: boolean } = {}) {
 	visibleRecipients.invalidateSelection();
 	text.value = '';
 	files.value = [];
@@ -985,6 +998,11 @@ function clear() {
 	externalReplyTarget.value = null;
 	externalRenoteTarget.value = null;
 	useExternalAccount.value = false;
+	concrntCrosspost.reset(); // 旗鯖fork: コンカレへの同時投稿。入れ方・送り先を既定に戻す
+	if (options.resetHashtags) {
+		hashtags.value = '';
+		withHashtags.value = false;
+	}
 	// 旗鯖fork: 本家 2026.6.0 から取り込み: 下書きリセット時に未アップロードのファイルも解除されるように
 	uploader.reset();
 }
@@ -1177,6 +1195,9 @@ function saveDraft() {
 }
 
 function deleteDraft() {
+	// 旗鯖fork(2026-12-13 Recap): instant の投稿欄は下書きを戻しも書きもしないので、消すものも無い（印の無い前からの下書きを消さない）
+	if (props.instant) return;
+
 	const draftData = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}');
 
 	// 旗鯖fork(2026-12-07 UI V): ほかの投稿欄があとから書いた下書きは消さない（印のない前からの下書きと、自分が書いた・戻した下書きは今までどおり消す）
@@ -1533,11 +1554,27 @@ async function post(ev?: MouseEvent) {
 		throw new Error('Cannot update a note without a note ID');
 	}
 	const submittedAutoRenote = autoRenote.value ? { ...autoRenote.value } : null;
+	// 旗鯖fork: コンカレへの同時投稿。送る中身は、送信の直前の投稿の内容で固める（送ったあとにフォームは空になる）。編集・外部アカウント・別アカウントは eligible が false で null。
+	const submittedCrosspost = props.updateMode ? null : concrntCrosspost.snapshot(concrntCrosspostSource({
+		text: postData.text,
+		cw: postData.cw,
+		visibility: postData.visibility,
+		localOnly: postData.localOnly,
+		scheduledAt: null,
+		scheduledDelete: !!(postData.scheduledDelete?.deleteAt || postData.scheduledDelete?.deleteAfter), // サーバーと同じく、日時か時間があるときだけ
+		replyId: postData.replyId ?? null,
+		renoteId: renoteTargetNote.value ? renoteTargetNote.value.id : null,
+		quoteId: quoteId.value,
+		channelId: postData.channelId ?? null,
+		hasPoll: postData.poll != null,
+	}));
 	const request: Promise<Misskey.entities.Note | null> = props.updateMode
 		? misskeyApi('notes/update', { ...postData, noteId: postData.noteId!, text: postData.text ?? '' }, token).then(() => null)
 		: misskeyApi('notes/create', postData, token).then(res => res.createdNote);
 	request.then(async (createdNote) => {
 		posted.value = true;
+		// 旗鯖fork: コンカレへの同時投稿。ノートが作れてから 1 回だけ。待たず、失敗しても投稿の完了は止めない（結果の知らせは待ちの仕組みが出す）。
+		if (createdNote && submittedCrosspost) concrntCrosspost.start(createdNote, submittedCrosspost);
 		if (createdNote && submittedAutoRenote) await registerPostedAutoRenote(createdNote, submittedAutoRenote);
 		submitMotionState.value = 'success';
 		await waitForSubmitMotion(720);
@@ -1751,6 +1788,46 @@ async function openMfmCheatSheet() {
 
 const postAccount = ref<Misskey.entities.UserDetailed | null>(null);
 const useExternalAccount = ref(props.initialUseExternalAccount ?? false);
+
+// 旗鯖fork: コンカレへの同時投稿。編集・外部アカウント・ほかの Hataskey アカウントでの投稿・見本のフォームでは出さず、送らない。
+const concrntCrosspostCopy = i18n.ts._hata._concrnt._crosspost;
+
+function concrntCrosspostSource(data: { text: string | null; cw: string | null; visibility: ConcrntCrosspostSource['visibility']; localOnly: boolean; scheduledAt: number | null; scheduledDelete: boolean; replyId: string | null; renoteId: string | null; quoteId: string | null; channelId: string | null; hasPoll: boolean }): ConcrntCrosspostSource {
+	return { ...data, files: files.value.map(f => ({ id: f.id, type: f.type, isSensitive: f.isSensitive, url: f.url, comment: f.comment })) };
+}
+
+const concrntCrosspost = useConcrntCrosspostForm({
+	eligible: () => !props.updateMode && !props.mock && !useExternalAccount.value && postAccount.value == null,
+	source: () => concrntCrosspostSource({
+		text: text.value === '' ? null : text.value,
+		cw: useCw.value ? cw.value ?? '' : null,
+		visibility: visibility.value,
+		localOnly: localOnly.value,
+		scheduledAt: scheduledAt.value,
+		scheduledDelete: scheduledDeleteAt.value != null,
+		replyId: replyTargetNote.value?.id ?? null,
+		renoteId: renoteTargetNote.value?.id ?? null,
+		quoteId: quoteId.value,
+		channelId: targetChannel.value?.id ?? null,
+		hasPoll: poll.value != null,
+	}),
+});
+
+// 旗鯖fork: コンカレの写しの削除。編集のときだけ、このノートに写しがあるかを 1 回調べる（取れなければ出さない）
+const concrntEditNotice = ref(false);
+if (props.updateMode && props.initialNote && !props.mock) {
+	const editingNoteId = props.initialNote.id;
+	void import('@/utility/concrnt/copy-delete.js').then(module => module.findConcrntCopy(editingNoteId)).then(found => { concrntEditNotice.value = found != null; }).catch(() => {});
+}
+
+const concrntBadgeButton = useTemplateRef<HTMLElement>('concrntBadgeButton');
+const concrntBadgeLongPress = usePostLongPress(anchor => { concrntCrosspost.openPicker(anchor); }, { markTip: false });
+
+function onConcrntBadgeClick() {
+	if (concrntBadgeLongPress.consumeClick()) return;
+	concrntCrosspost.toggle();
+}
+
 const externalReplyTarget = shallowRef(props.externalReply ?? null);
 const externalRenoteTarget = shallowRef(props.externalRenote ?? null);
 
@@ -2284,6 +2361,36 @@ defineExpose({
 
 	&.danger {
 		color: #ff2a2a;
+	}
+}
+
+// 旗鯖fork: コンカレの写しの削除。編集の画面の一言
+.concrntEditNotice {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	margin: 0;
+	padding: 6px 16px 0;
+	font-size: .85em;
+	opacity: .8;
+	text-wrap: pretty;
+}
+
+// 旗鯖fork: コンカレへの同時投稿の印。入っている間だけ出る。送らない・投稿先が無いときは灰色
+.concrntBadge {
+	font-size: .78em;
+	font-weight: 700;
+	letter-spacing: .04em;
+	color: var(--MI_THEME-accent);
+
+	&[data-blocked] {
+		color: var(--MI_THEME-fg);
+		opacity: .45;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--MI_THEME-accent);
+		outline-offset: -2px;
 	}
 }
 

@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.root" role="dialog" :aria-label="userPopupCopyX.profileOf({ displayName })" @click.stop>
 		<div v-if="loading" :class="$style.loading"><MkLoading/></div>
 		<div v-else :class="$style.content">
-			<div :class="$style.banner" :style="profile?.bannerUrl ? { backgroundImage: `url(${JSON.stringify(profile.bannerUrl)})` } : {}">
+			<div :class="$style.banner" :style="bannerSrc ? { backgroundImage: `url(${JSON.stringify(bannerSrc)})` } : {}">
 				<button class="_button" :class="$style.closeBtn" :aria-label="userPopupCopy.close" @click="close()"><i class="ti ti-x"></i></button>
 			</div>
 			<div :class="$style.avatarArea">
@@ -26,11 +26,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template v-for="(part, index) in descriptionParts" :key="index">
 					<span v-if="part.type === 'text'">{{ part.text }}</span>
 					<a v-else-if="part.type === 'link'" :href="part.url" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer">{{ part.text }}</a>
-					<img v-else-if="part.type === 'emoji'" :class="$style.emoji" :src="part.url" :alt="part.text" :title="part.text" referrerpolicy="no-referrer"/>
+					<img v-else-if="part.type === 'emoji' && concrntEmojiUrl(part.url)" :class="$style.emoji" :src="concrntEmojiUrl(part.url)" :alt="part.text" :title="part.text" referrerpolicy="no-referrer"/>
 				</template>
 			</div>
 			<div v-else :class="$style.noDescription">{{ userPopupCopy.noDescription }}</div>
 			<div :class="$style.actions">
+				<button class="_button" :class="$style.actionBtn" data-open-profile @click="openProfile"><i class="ti ti-user"></i><span>{{ userPopupCopy.openProfile }}</span></button>
 				<button class="_button" :class="$style.actionBtn" @click="copyId"><i class="ti ti-copy"></i><span>{{ userPopupCopy.copyId }}</span></button>
 			</div>
 		</div>
@@ -46,6 +47,8 @@ import * as os from '@/os.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { runConcrntAction } from '@/utility/concrnt/runtime.js';
 import { concrntContentParts, concrntDisplayName } from '@/utility/concrnt/content.js';
+import { concrntAvatarUrl, concrntBannerUrl, concrntEmojiUrl } from '@/utility/concrnt/media.js';
+import { openConcrntUser } from '@/utility/concrnt/composer.js';
 import { i18n } from '@/i18n.js';
 const userPopupCopy = i18n.ts._hata._concrnt._userPopup;
 const userPopupCopyX = i18n.tsx._hata._concrnt._userPopup;
@@ -66,11 +69,19 @@ const profile = ref<ConcrntUserProfile | null>(null);
 const loading = ref(!props.initialName);
 const failed = ref(false);
 const displayName = computed(() => concrntDisplayName(profile.value?.name || props.initialName));
-const avatarUrl = computed(() => profile.value?.avatarUrl ?? props.initialAvatarUrl);
+// 旗鯖fork: よその画像はメディアプロキシ経由で読む。
+const avatarUrl = computed(() => concrntAvatarUrl(profile.value?.avatarUrl ?? props.initialAvatarUrl));
+const bannerSrc = computed(() => concrntBannerUrl(profile.value?.bannerUrl));
 // Profile text is CFM from another server: links and emoji only, never MFM or HTML.
 const descriptionParts = computed(() => profile.value?.description ? concrntContentParts(profile.value.description) : []);
 
 function close(): void { modal.value?.close(); }
+
+/** 小窓を閉じて、プロフィールのページへ進む（設計書 6.4）。小窓はページの外に出るので、メインのルーターで進む。 */
+function openProfile(): void {
+	close();
+	void openConcrntUser(props.ccid, profileId.value);
+}
 
 function copyId(): void {
 	copyToClipboard(props.ccid);

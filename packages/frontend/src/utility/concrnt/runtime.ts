@@ -11,8 +11,9 @@ import type { Server } from '@concrnt/client';
 import type { ConcrntCredential } from './protocol.js';
 import type { ConcrntService } from './service.js';
 import type { ConcrntServerInfo } from './server-info.js';
+import type { ConcrntRealtimeState } from './realtime.js';
 import type { ConcrntNotification, ConcrntOperation, ConcrntProfile } from './types.js';
-import type { ConcrntSettings } from './storage.js';
+import type { ConcrntEmojiPackSnapshot, ConcrntExploreSort, ConcrntSettings, ConcrntStorage } from './storage.js';
 import { $i } from '@/i.js';
 
 type Status = 'unlinked' | 'connected' | 'paused' | 'offline' | 'reauth' | 'unknownAuth';
@@ -27,6 +28,8 @@ export const concrntState = reactive({
 	settings: defaultConcrntSettings(), profiles: [] as ConcrntProfile[], error: null as string | null,
 	notifications: [] as ConcrntNotification[], read: [] as string[],
 	operations: [] as ConcrntOperation[], revision: 0,
+	/** CTL の新着の受け方。CTL が出ていない間は idle。'reconnecting'・'polling' の間は 1 段目の CTL の印に点を出す。 */
+	realtime: 'idle' as 'idle' | ConcrntRealtimeState,
 });
 
 let credential: ConcrntCredential | null = null;
@@ -61,6 +64,7 @@ function invalidate(): number {
 	globalThis.clearTimeout(timer);
 	firstNotifications = true;
 	concrntState.notifications = [];
+	concrntState.realtime = 'idle';
 	concrntState.revision++;
 	return ++generation;
 }
@@ -89,8 +93,8 @@ async function locked<T>(_account: string, action: () => Promise<T>): Promise<T>
 	return result;
 }
 
-function broadcast(kind: 'reload' | 'remove' | 'clear', account = owner()): void {
-	channel?.postMessage({ kind, owner: account });
+function broadcast(kind: 'reload' | 'remove' | 'clear' | 'preferences', account = owner(), patch?: Partial<ConcrntSettings>): void {
+	channel?.postMessage({ kind, owner: account, patch });
 }
 
 function purgeKey(account?: string, unlink = false): string { return `${PURGE_PREFIX}${unlink ? 'unlink:' : ''}${encodeURIComponent(account ?? '*')}`; }
@@ -127,11 +131,35 @@ async function recoverPendingPurge(account: string): Promise<boolean> {
 	return true;
 }
 
+let listeningOnline = false;
+
+/** 旗鯖fork: 同時投稿の待ちと写しの削除（crosspost-queue.ts）を回す。つないだとき・開き直したとき・online のとき。 */
+function kickQueue(): void {
+	if (!concrntState.connection) return;
+	void import('./crosspost-queue.js').then(queue => queue.kickConcrntQueue()).catch(() => { /* 次のきっかけで回す。 */ });
+}
+
+function listenOnline(): void {
+	if (listeningOnline || typeof globalThis.addEventListener !== 'function') return;
+	listeningOnline = true;
+	// 旗鯖fork: 端末がつながり直したら、サーバーにつながらなかった接続を確かめ直し（つながれば recheckConcrnt のあとに待ちを回す）、つながっていれば待ちを回す。
+	globalThis.addEventListener('online', () => {
+		if (concrntState.status === 'offline' && credential && !concrntState.busy) void recheckConcrnt();
+		else if (concrntState.status === 'connected') kickQueue();
+	});
+}
+
 function listen(): void {
+	listenOnline();
 	if (channel || typeof BroadcastChannel === 'undefined') return;
 	channel = new BroadcastChannel('hataskey-concrnt');
 	channel.onmessage = event => {
 		if (event.data?.kind !== 'clear' && event.data?.owner !== owner()) return;
+		// 旗鯖fork: 接続に関わらない設定の変更は、接続を止めず、その値だけを写す。
+		if (event.data?.kind === 'preferences') {
+			if (event.data.owner === owner() && concrntState.connection) concrntState.settings = normalizeConcrntSettings({ ...concrntState.settings, ...event.data.patch });
+			return;
+		}
 		invalidate();
 		credential = null;
 		concrntState.connection = null;
@@ -168,7 +196,8 @@ async function connect(value: ConcrntCredential, version: number): Promise<Concr
 			try {
 				await locked(account, async () => {
 					if (version !== generation || owner() !== account) {
-						if (options?.create || options?.claimStep || !operation.steps.some(step => step.state === 'confirmed' || step.state === 'unknown')) throw aborted();
+						// 古い接続から段を prepared に戻す（reopenSteps）ことも、送れる形に戻すので断る。
+						if (options?.create || options?.claimStep || options?.reopenSteps?.length || !operation.steps.some(step => step.state === 'confirmed' || step.state === 'unknown')) throw aborted();
 					} else assertCurrent(version);
 					// The same IDB update checks existence and claims an unsent step before signing.
 					await getConcrntStorage().saveOperation(account, operation, { ...options, create: options?.create === true });
@@ -270,7 +299,11 @@ export async function initializeConcrnt(): Promise<void> {
 		} catch (error) {
 			if (version === generation) failure(error, phase);
 		} finally {
-			if (version === generation) concrntState.initialized = true;
+			if (version === generation) {
+				concrntState.initialized = true;
+				// 旗鯖fork: 開き直したら待ちを回す。サーバーにつながらなくても、待ちがあればつながり直しを確かめ続ける（crosspost-queue.ts）。
+				if (concrntState.status === 'connected' || concrntState.status === 'offline') kickQueue();
+			}
 			if (initializing?.version === version) initializing = undefined;
 		}
 	})();
@@ -318,6 +351,7 @@ export async function linkConcrnt(secret: string, domain: string, save: ConcrntS
 		await activate(value, next, version, profiles);
 		concrntState.initialized = true;
 		broadcast('reload');
+		kickQueue();
 	} catch (error) {
 		if (version === generation) failure(error, phase);
 		throw new Error(runtimeCopy.linkFailed);
@@ -335,6 +369,7 @@ export async function recheckConcrnt(): Promise<void> {
 		if (!concrntState.settings.enabled) { concrntState.status = 'paused'; return; }
 		if (!hasConcrntConsent()) { concrntState.status = 'reauth'; return; }
 		await activate(value, await connect(value, version), version);
+		kickQueue();
 	} catch (error) { if (version === generation) failure(error); } finally { if (version === generation) concrntState.busy = false; }
 }
 
@@ -357,6 +392,27 @@ export async function updateConcrntSettings(patch: Partial<ConcrntSettings>): Pr
 		broadcast('reload');
 	} finally { if (version === generation) concrntState.busy = false; }
 	if (value && next.enabled) await recheckConcrnt();
+}
+
+/**
+ * 旗鯖fork: 接続に関わらない設定（投稿フォームの「常に同時投稿する」）だけを保存する。
+ * updateConcrntSettings と違い、接続を止めず・確かめ直さず、ほかのタブにはその値だけを知らせる。つながっていなければ投げる。
+ */
+export async function updateConcrntPreferences(patch: Partial<Pick<ConcrntSettings, 'crosspostAlways'>>): Promise<void> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	if (!account || !concrntState.connection) throw new Error(runtimeCopy.waitForConnect);
+	if (typeof patch.crosspostAlways !== 'boolean') return;
+	const crosspostAlways = patch.crosspostAlways;
+	// 保存されている記録を読んで、この項目だけを書き換える。メモリの設定や資格情報は書かない（ほかの保存・ほかのタブを巻き戻さない）。
+	const saved = await locked(account, async () => {
+		if (owner() !== account) throw aborted();
+		return getConcrntStorage().savePreferences(account, { crosspostAlways });
+	});
+	if (!saved) throw new Error(runtimeCopy.waitForConnect);
+	if (owner() !== account || !concrntState.connection) throw aborted();
+	concrntState.settings = { ...concrntState.settings, crosspostAlways: saved.crosspostAlways };
+	broadcast('preferences', account, { crosspostAlways: saved.crosspostAlways });
 }
 
 export async function unlinkConcrnt(): Promise<void> {
@@ -384,6 +440,26 @@ export function clearConcrntCache(): void {
 	concrntState.notifications = [];
 	void recheckConcrnt();
 	concrntState.revision++;
+}
+
+/**
+ * 旗鯖fork: 同時投稿の待ち（crosspost-queue.ts）が、いまのつなぎ（持ち主と CCID）の端末の保存を読み書きする。
+ * ほかの保存と同じ順に並べ、終えたら送った記録を読み直して concrntState に写す。
+ * コンカレのサーバーにつながらない（status が offline）間も、接続の情報があれば使える（待ちを記録できるように）。
+ */
+export async function withConcrntQueueStore<T>(work: (store: ConcrntStorage, account: string, ccid: string) => Promise<T>): Promise<T> {
+	if (sessionOwner && syncOwner()) throw aborted();
+	const account = owner();
+	const ccid = concrntState.connection?.ccid;
+	const version = generation;
+	if (!account || !ccid) throw new Error(runtimeCopy.checkInSettings);
+	const result = await locked(account, async () => {
+		assertCurrent(version);
+		return work(getConcrntStorage(), account, ccid);
+	});
+	const operations = await getConcrntStorage().loadOperations(account, ccid);
+	if (version === generation && owner() === account && concrntState.connection?.ccid === ccid) concrntState.operations = operations;
+	return result;
 }
 
 export async function runConcrntAction<T>(action: (client: ConcrntService) => Promise<T>): Promise<T> {
@@ -452,26 +528,76 @@ export async function markConcrntNotificationsRead(uris: string[]): Promise<void
 	concrntState.read = read;
 }
 
-export async function loadConcrntListSelection(): Promise<string | null> {
+export async function loadConcrntListSelection(column?: string): Promise<string | null> {
 	if (syncOwner()) throw aborted();
 	const account = owner();
 	const ccid = concrntState.connection?.ccid;
 	const version = generation;
 	if (!account || !ccid) return null;
-	const selected = await getConcrntStorage().loadListSelection(account, ccid, concrntState.settings.profile);
+	const selected = await getConcrntStorage().loadListSelection(account, ccid, concrntState.settings.profile, column);
 	assertCurrent(version);
 	return selected;
 }
 
-export async function saveConcrntListSelection(uri: string | null): Promise<void> {
+export async function saveConcrntListSelection(uri: string | null, column?: string): Promise<void> {
 	if (syncOwner()) throw aborted();
 	const account = owner();
 	const ccid = concrntState.connection?.ccid;
 	const profile = concrntState.settings.profile;
 	const version = generation;
 	if (!account || !ccid) return;
-	await locked(account, () => { assertCurrent(version); return getConcrntStorage().saveListSelection(account, ccid, profile, uri); });
+	await locked(account, () => { assertCurrent(version); return getConcrntStorage().saveListSelection(account, ccid, profile, uri, column); });
 	assertCurrent(version);
+}
+
+/** 旗鯖fork: 探すの検索語が無いときの並び（端末の中だけ。設定の同期・書き出しには載せない）。持ち主がいなければ空。 */
+export async function loadConcrntExploreSort(): Promise<ConcrntExploreSort> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	const version = generation;
+	if (!account) return {};
+	const sort = await getConcrntStorage().loadExploreSort(account);
+	assertCurrent(version);
+	return sort;
+}
+
+export async function saveConcrntExploreSort(value: ConcrntExploreSort): Promise<void> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	const version = generation;
+	if (!account) return;
+	await locked(account, () => { assertCurrent(version); return getConcrntStorage().saveExploreSort(account, value); });
+	assertCurrent(version);
+}
+
+/** 絵文字パックの写し（端末だけの「更新あり」の比べ元）。つながっていなければ null。 */
+export async function loadConcrntEmojiPackSnapshot(hash: string): Promise<ConcrntEmojiPackSnapshot | null> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	const ccid = concrntState.connection?.ccid;
+	const version = generation;
+	if (!account || !ccid) return null;
+	const snapshot = await getConcrntStorage().loadEmojiPackSnapshot(account, ccid, hash);
+	assertCurrent(version);
+	return snapshot;
+}
+
+/** snapshot が null なら写しを消す。 */
+export async function saveConcrntEmojiPackSnapshot(hash: string, snapshot: ConcrntEmojiPackSnapshot | null): Promise<void> {
+	if (syncOwner()) throw aborted();
+	const account = owner();
+	const ccid = concrntState.connection?.ccid;
+	const version = generation;
+	if (!account || !ccid) return;
+	await locked(account, () => {
+		assertCurrent(version);
+		return snapshot ? getConcrntStorage().saveEmojiPackSnapshot(account, ccid, hash, snapshot) : getConcrntStorage().deleteEmojiPackSnapshot(account, ccid, hash);
+	});
+	assertCurrent(version);
+}
+
+export function deleteConcrntEmojiPackSnapshot(hash: string): Promise<void> {
+	return saveConcrntEmojiPackSnapshot(hash, null);
 }
 
 /** Called before removing a Hataskey account or signing out. */

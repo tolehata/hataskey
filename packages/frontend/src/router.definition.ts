@@ -616,6 +616,18 @@ export const ROUTE_DEF = [{
 	query: { tab: 'initialTab' },
 	loginRequired: true,
 }, {
+	// 旗鯖fork: コンカレのプロフィールのページ（profile を省くと main）。
+	path: '/concrnt/users/:ccid/:profile?',
+	name: 'concrnt-user',
+	component: page(() => import('@/pages/concrnt-user.vue')),
+	loginRequired: true,
+}, {
+	// 旗鯖fork: コンカレの投稿の詳細のページ（uri は encodeURIComponent で 1 段にしたもの）。
+	path: '/concrnt/messages/:uri',
+	name: 'concrnt-message',
+	component: page(() => import('@/pages/concrnt-message.vue')),
+	loginRequired: true,
+}, {
 	path: '/my/favorites',
 	name: 'my-favorites',
 	component: page(() => import('@/pages/favorites.vue')),
