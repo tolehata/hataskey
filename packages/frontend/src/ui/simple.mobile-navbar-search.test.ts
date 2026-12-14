@@ -109,7 +109,7 @@ function mount() {
 			bottomNavHasPage: false, footerIsDark: true, newNotesMotionEnabled: false,
 			isSearchPage: false, isHomeTL: true, isNotifPage: false, isHataFeedPage: false,
 			hasUnreadNotif: false, showUnreadNotifCount: false, unreadNotifCount: 0,
-			playSimpleNavMotion: vi.fn(), goHome: vi.fn(), goToNotifications: vi.fn(), goToHatask: vi.fn(), goToHatady: vi.fn(), goToHataFeed: vi.fn(), onPostClick: vi.fn(),
+			playSimpleNavMotion: vi.fn(), playNavbarIconMotion: vi.fn(), goHome: vi.fn(), goToNotifications: vi.fn(), goToHatask: vi.fn(), goToHatady: vi.fn(), goToHataFeed: vi.fn(), onPostClick: vi.fn(),
 		};
 	}, render });
 	app.config.globalProperties.$style = classes;

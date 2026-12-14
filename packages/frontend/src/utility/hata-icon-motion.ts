@@ -80,7 +80,8 @@ export function hataNavigationMotion(id: string): HataIconMotion {
 	return navigationMotion[id] ?? 'press';
 }
 
-function animationAllowed(): boolean {
+// アニメーションを切る設定・端末の動きを減らす設定のときは動かさない（ナビバーの動きもこれを使う）
+export function hataIconMotionAllowed(): boolean {
 	return prefer.s.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
@@ -125,7 +126,7 @@ function semanticMotionTarget(icon: Element): Element {
 }
 
 export function playHataIconMotion(event: Event, motion: HataIconMotion, duration = 520): void {
-	if (!animationAllowed()) return;
+	if (!hataIconMotionAllowed()) return;
 	const source = event.currentTarget;
 	if (!(source instanceof HTMLElement)) return;
 	const icon = source.matches('i, svg, img') ? source : source.querySelector('i, svg, img');

@@ -168,7 +168,7 @@ async function mount(manualMotion = false, allowed = (_id: string) => true) {
 			state = new Function(...Object.keys(bindings), code)(...Object.values(bindings)) as HighlightState;
 			return {
 				...bindings, ...state, $style: classes,
-				simpleMenuDisplayLabel: (_id: string, label: string) => label, playSimpleNavMotion: vi.fn(),
+				simpleMenuDisplayLabel: (_id: string, label: string) => label, playSimpleNavMotion: vi.fn(), playNavbarIconMotion: vi.fn(),
 				topTabReveal: createHataTopTabRevealHooks({ motion: () => false }),
 				timelineSwitchMotion: createHataTimelineSwitchMotion({ motion: () => false, direction: () => 1, scroller: () => null }),
 				showFixedPostForm: true, isExternalTab: false, isHatadyTab: Vue.computed(() => tab.value === 'hatady'), isConcrntTab: false, concrntMounted: false,

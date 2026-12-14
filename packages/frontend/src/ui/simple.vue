@@ -223,57 +223,57 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<MkMascotRestoreButton :class="$style.navbarMascot" :active="nativeNavbarVisible && !isDesktop"/>
 									<div :class="$style.topPillTabs">
 										<template v-for="item in highlightTopTabs" :key="item.id">
-											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" data-top-tab="highlights" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playSimpleNavMotion($event, 'highlights'); toggleHighlights()">
+											<button v-if="item.id === 'highlights'" :ref="setHighlightsButton" type="button" :class="$style.topTabBtn" data-top-tab="highlights" :data-highlights-active="highlightsOpen" :aria-pressed="highlightsOpen" :aria-label="item.label" :title="item.label" @click="playNavbarIconMotion($event, 'highlights', highlightsOpen); toggleHighlights()">
 												<i :class="item.icon" aria-hidden="true"></i>
 												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="highlightsOpen" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ item.label }}</span></span></Transition>
 											</button>
-											<button v-else :class="$style.topTabBtn" :data-top-tab="item.id" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" @click="playSimpleNavMotion($event, item.id); switchTab(item.id as TabType)">
+											<button v-else :class="$style.topTabBtn" :data-top-tab="item.id" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" @click="playNavbarIconMotion($event, item.id, !highlightsOpen && !isCollectionTimelinePage && tab === item.id); switchTab(item.id as TabType)">
 												<i :class="item.icon"></i>
 												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === item.id" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ simpleMenuDisplayLabel(item.id, item.label) }}</span></span></Transition>
 											</button>
 										</template>
 										<!-- 旗鯖fork: 外部アカウント連携のタブ（外部ホーム・外部ローカル・CTL）を前後の区切り線でまとめる。 -->
 										<div v-if="showOHTL || showOLTL || showCTL" :class="$style.topTabDivider" data-external-tabs-start></div>
-										<button v-if="showOHTL" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="ohtl" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" @click="playSimpleNavMotion($event, 'timeline:external-home'); switchTab('ohtl')">
+										<button v-if="showOHTL" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="ohtl" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" @click="playNavbarIconMotion($event, 'timeline:external-home', !highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'); switchTab('ohtl')">
 											<i class="ti ti-home"></i>
 											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'ohtl'" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.externalHome }}</span></span></Transition>
 										</button>
-										<button v-if="showOLTL" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="oltl" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" @click="playSimpleNavMotion($event, 'timeline:external-local'); switchTab('oltl')">
+										<button v-if="showOLTL" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="oltl" :data-timeline-active="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" @click="playNavbarIconMotion($event, 'timeline:external-local', !highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'); switchTab('oltl')">
 											<i class="ti ti-planet"></i>
 											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && tab === 'oltl'" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.externalLocal }}</span></span></Transition>
 										</button>
-										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="ctl" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-label="i18n.ts._hata._concrnt.ctlLabel" @click="playSimpleNavMotion($event, 'timeline:concrnt'); switchTab('ctl')">
+										<button v-if="showCTL" type="button" :class="[$style.topTabBtn, $style.topTabExt]" data-top-tab="ctl" :data-concrnt-active="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-pressed="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :aria-label="i18n.ts._hata._concrnt.ctlLabel" @click="playNavbarIconMotion($event, 'timeline:concrnt', !highlightsOpen && !isCollectionTimelinePage && isConcrntTab); switchTab('ctl')">
 											<!-- 旗鯖fork: 新着の受信をつなぎ直している・取りに行きに落ちている間だけ、印の右下に小さな点（つながっている間は何も出さない） -->
 											<span :class="$style.concrntMark"><i class="concrnt-icon" aria-hidden="true"></i><span v-if="concrntRealtimeDegraded" :class="$style.concrntRealtimeDot" :title="i18n.ts._hata._concrnt._ctlRow.reconnecting" data-concrnt-realtime></span></span><Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="!highlightsOpen && !isCollectionTimelinePage && isConcrntTab" :class="$style.topTabReveal"><span :class="$style.topTabLabel">CTL</span></span></Transition>
 										</button>
 										<div :class="$style.topTabDivider"></div>
 										<div :class="$style.listTabPill" data-top-tab="list">
-											<button :class="[$style.topTabBtn, { [$style.topTabActive]: isListTimelinePage }]" @click="playSimpleNavMotion($event, 'list'); openPreferredList()">
+											<button :class="[$style.topTabBtn, { [$style.topTabActive]: isListTimelinePage }]" @click="playNavbarIconMotion($event, 'list', isListTimelinePage); openPreferredList()">
 												<i class="ti ti-list"></i>
 												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isListTimelinePage" :class="$style.topTabReveal"><span :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.list }}</span><span :class="$style.topTabName">{{ activeListName }}</span></span></span></Transition>
 											</button>
 											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave">
 												<span v-if="isListTimelinePage" :class="$style.listTabTools">
-													<button v-tooltip="copy.switchList" :class="$style.listSelectBtn" :aria-label="copy.switchList" @click="playSimpleNavMotion($event, 'list'); toggleTimelinePicker('list')">
+													<button v-tooltip="copy.switchList" :class="$style.listSelectBtn" :aria-label="copy.switchList" @click="playNavbarIconMotion($event, 'list', null); toggleTimelinePicker('list')">
 														<i class="ti ti-selector"></i>
 													</button>
-													<button v-tooltip="copy.configureList" :class="$style.listSelectBtn" :aria-label="copy.configureList" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('list')"><i class="ti ti-settings"></i></button>
+													<button v-tooltip="copy.configureList" :class="$style.listSelectBtn" :aria-label="copy.configureList" @click="playNavbarIconMotion($event, 'settings', null); openActiveCollectionSettings('list')"><i class="ti ti-settings"></i></button>
 												</span>
 											</Transition>
 										</div>
-										<button :class="[$style.topTabBtn, { [$style.topTabActive]: isChannelPage }]" data-top-tab="channel" @click="playSimpleNavMotion($event, 'channel'); goToChannels()">
+										<button :class="[$style.topTabBtn, { [$style.topTabActive]: isChannelPage }]" data-top-tab="channel" @click="playNavbarIconMotion($event, 'channel', isChannelPage); goToChannels()">
 											<i class="ti ti-device-tv"></i>
 											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isChannelPage" :class="$style.topTabReveal"><span :class="$style.topTabLabel">{{ copy.channel }}</span></span></Transition>
 										</button>
 										<div :class="$style.listTabPill" data-top-tab="antenna">
-											<button :class="[$style.topTabBtn, { [$style.topTabActive]: isAntennaTimelinePage }]" @click="playSimpleNavMotion($event, 'antenna'); openPreferredAntenna()">
+											<button :class="[$style.topTabBtn, { [$style.topTabActive]: isAntennaTimelinePage }]" @click="playNavbarIconMotion($event, 'antenna', isAntennaTimelinePage); openPreferredAntenna()">
 												<i class="ti ti-antenna"></i>
 												<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave"><span v-if="isAntennaTimelinePage" :class="$style.topTabReveal"><span :class="$style.topTabCopy"><span :class="$style.topTabLabel">{{ copy.antenna }}</span><span :class="$style.topTabName">{{ activeAntennaName }}</span></span></span></Transition>
 											</button>
 											<Transition :css="false" @enter="topTabReveal.onEnter" @leave="topTabReveal.onLeave">
 												<span v-if="isAntennaTimelinePage" :class="$style.listTabTools">
-													<button v-tooltip="copy.switchAntenna" :class="$style.listSelectBtn" :aria-label="copy.switchAntenna" @click="playSimpleNavMotion($event, 'antenna'); toggleTimelinePicker('antenna')"><i class="ti ti-selector"></i></button>
-													<button v-tooltip="copy.configureAntenna" :class="$style.listSelectBtn" :aria-label="copy.configureAntenna" @click="playSimpleNavMotion($event, 'settings'); openActiveCollectionSettings('antenna')"><i class="ti ti-settings"></i></button>
+													<button v-tooltip="copy.switchAntenna" :class="$style.listSelectBtn" :aria-label="copy.switchAntenna" @click="playNavbarIconMotion($event, 'antenna', null); toggleTimelinePicker('antenna')"><i class="ti ti-selector"></i></button>
+													<button v-tooltip="copy.configureAntenna" :class="$style.listSelectBtn" :aria-label="copy.configureAntenna" @click="playNavbarIconMotion($event, 'settings', null); openActiveCollectionSettings('antenna')"><i class="ti ti-settings"></i></button>
 												</span>
 											</Transition>
 										</div>
@@ -390,28 +390,28 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<MkMobileNavbarSearch ref="navbarSearchContent" :active="navbarSearchOpen" :maxHeight="navbarSearchMaxHeight" :motion="newNotesMotionEnabled" @height="updateNavbarSearchHeight" @close="closeNavbarSearch()"/>
 						</div>
 						<div :class="$style.bottomNavRow">
-							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :inert="navbarSearchOpen" :aria-label="i18n.ts.menu" @click="playSimpleNavMotion($event, 'layout'); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
+							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :inert="navbarSearchOpen" :aria-label="i18n.ts.menu" @click="playNavbarIconMotion($event, 'layout', null); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
 							<span v-if="visibleBottomNav.length > 0" :class="$style.navDivider" aria-hidden="true"></span>
 							<template v-for="item in visibleBottomNav" :key="item.id">
 								<button v-if="item.id==='search'" :ref="setNavbarSearchTrigger" :class="[$style.navBtn, { [$style.navActive]: navbarSearchOpen || isSearchPage }]" data-bottom-nav="search" :aria-label="navbarSearchOpen ? i18n.ts.close : i18n.ts.search" :aria-expanded="navbarSearchOpen" aria-haspopup="dialog" data-navbar-search-toggle @click="toggleNavbarSearch"><span :class="$style.navbarSearchIcons" :data-open="navbarSearchOpen"><i class="ti ti-search" :class="$style.navbarSearchIcon" aria-hidden="true"></i><i class="ti ti-x" :class="$style.navbarSearchCloseIcon" aria-hidden="true"></i></span></button>
-								<button v-else-if="item.id==='home'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHomeTL }]" data-bottom-nav="home" :aria-label="i18n.ts.home" @click="playSimpleNavMotion($event, 'home'); goHome()"><i class="ti ti-home"></i></button>
-								<button v-else-if="item.id==='notifications'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isNotifPage }]" data-bottom-nav="notifications" :aria-label="i18n.ts.notifications" @click="playSimpleNavMotion($event, 'notifications'); goToNotifications()">
+								<button v-else-if="item.id==='home'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHomeTL }]" data-bottom-nav="home" :aria-label="i18n.ts.home" @click="playNavbarIconMotion($event, 'home', isHomeTL); goHome()"><i class="ti ti-home"></i></button>
+								<button v-else-if="item.id==='notifications'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isNotifPage }]" data-bottom-nav="notifications" :aria-label="i18n.ts.notifications" @click="playNavbarIconMotion($event, 'notifications', isNotifPage); goToNotifications()">
 									<i class="ti ti-bell"></i>
 									<template v-if="hasUnreadNotif">
 										<span v-if="showUnreadNotifCount && unreadNotifCount > 0" :class="$style.badgeCount">{{ unreadNotifCount > 99 ? '99+' : unreadNotifCount }}</span>
 										<span v-else :class="$style.badge"></span>
 									</template>
 								</button>
-								<button v-else-if="item.id==='hatagoes'" :disabled="navbarSearchOpen" aria-label="Hatask" :class="[$style.navBtn, { [$style.navActive]: isHataGoesPage && !isHataFeedPage }]" data-bottom-nav="hatagoes" @click="playSimpleNavMotion($event, 'hatagoes'); goToHataGoes()"><HataAppNavIcon app="hatagoes" :size="22"/></button>
-								<button v-else-if="item.id==='hatafeed'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHataFeedPage }]" data-bottom-nav="hatafeed" @click="playSimpleNavMotion($event, 'hatafeed'); goToHataFeed()"><HataAppNavIcon app="hatafeed" :size="22" :monochrome="footerIsDark"/></button>
-								<button v-else-if="item.id==='widgets'" :disabled="navbarSearchOpen" :class="$style.navBtn" @click="playSimpleNavMotion($event, 'widgets'); widgetsShowing = true"><i class="ti ti-apps"></i></button>
+								<button v-else-if="item.id==='hatagoes'" :disabled="navbarSearchOpen" aria-label="Hatask" :class="[$style.navBtn, { [$style.navActive]: isHataGoesPage && !isHataFeedPage }]" data-bottom-nav="hatagoes" @click="playNavbarIconMotion($event, 'hatagoes', isHataGoesPage && !isHataFeedPage); goToHataGoes()"><HataAppNavIcon app="hatagoes" :size="22"/></button>
+								<button v-else-if="item.id==='hatafeed'" :disabled="navbarSearchOpen" :class="[$style.navBtn, { [$style.navActive]: isHataFeedPage }]" data-bottom-nav="hatafeed" @click="playNavbarIconMotion($event, 'hatafeed', isHataFeedPage); goToHataFeed()"><HataAppNavIcon app="hatafeed" :size="22" :monochrome="footerIsDark"/></button>
+								<button v-else-if="item.id==='widgets'" :disabled="navbarSearchOpen" :class="$style.navBtn" @click="playNavbarIconMotion($event, 'widgets', null); widgetsShowing = true"><i class="ti ti-apps"></i></button>
 							</template>
 							<!-- 旗鯖fork: 選んだボタンの下の丸は 1 つだけにし、ボタンを替えたら前のボタンから滑らせる（use-hata-nav-indicator.ts） -->
 							<span ref="bottomNavIndicatorEl" :class="$style.bottomNavIndicator" data-visible="false" aria-hidden="true"></span>
 						</div>
 					</div>
 				</div>
-				<button v-if="bottomNavHasPost" :class="$style.navPost" :inert="navbarSearchOpen" :aria-label="composeLabel" data-cy-open-post-form @click="playSimpleNavMotion($event, 'post'); onPostClick()"><i :class="composeIcon"></i></button>
+				<button v-if="bottomNavHasPost" :class="$style.navPost" :inert="navbarSearchOpen" :aria-label="composeLabel" data-cy-open-post-form @click="playNavbarIconMotion($event, 'post', null); onPostClick()"><i :class="composeIcon"></i></button>
 			</div>
 
 			<!-- 外部TL: 投稿 & 通知ボタン（モバイルのみ） -->
@@ -422,17 +422,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div ref="externalNavPillEl" :class="$style.navPill" :style="externalDockPath ? { clipPath: `path('${externalDockPath}')` } : undefined">
 						<svg v-if="externalDockPath" :class="$style.navDockEdge" aria-hidden="true"><path :d="externalDockPath"/></svg>
 						<div :class="$style.bottomNavRow">
-							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :aria-label="i18n.ts.menu" @click="playSimpleNavMotion($event, 'layout'); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
+							<button v-if="!isDesktop" :class="[$style.navBtn, $style.navMenu]" :aria-label="i18n.ts.menu" @click="playNavbarIconMotion($event, 'layout', null); simpleDrawerShowing = true"><i class="ti ti-menu-2"></i></button>
 							<span v-if="isExternalLinked" :class="$style.navDivider" aria-hidden="true"></span>
 							<!-- 旗鯖fork: 外部通知ボタン (連携ON時のみ)。新着がある場合は青ドット表示。押下で専用ページへ遷移しバッジ強制解除。 -->
-							<button v-if="isExternalLinked" :class="$style.navBtn" :aria-label="i18n.ts.notifications" @click="playSimpleNavMotion($event, 'notifications'); goToExternalNotifications()">
+							<button v-if="isExternalLinked" :class="$style.navBtn" :aria-label="i18n.ts.notifications" @click="playNavbarIconMotion($event, 'externalNotifications', false); goToExternalNotifications()">
 								<i class="ti ti-bell"></i>
 								<span v-if="extNotifHasUnread" :class="$style.extDot"></span>
 							</button>
 						</div>
 					</div>
 				</div>
-				<button :class="$style.navPost" :aria-label="i18n.ts.note" @click="playSimpleNavMotion($event, 'post'); onExtPostClick()"><i class="ti ti-pencil"></i></button>
+				<button :class="$style.navPost" :aria-label="i18n.ts.note" @click="playNavbarIconMotion($event, 'post', null); onExtPostClick()"><i class="ti ti-pencil"></i></button>
 			</div>
 		</div>
 	</div>
@@ -623,6 +623,7 @@ import { cleanupStaleUiElements } from '@/utility/ui-cleanup.js';
 import { clearCache } from '@/utility/clear-cache.js';
 import { playHataIconMotion, playHataNavigationMotion } from '@/utility/hata-icon-motion.js';
 import { createHataTopTabRevealHooks } from '@/utility/hata-top-tab-motion.js';
+import { playHataNavbarIconMotion } from '@/utility/hata-navbar-icon-motion.js';
 import { useHataNavIndicator } from '@/composables/use-hata-nav-indicator.js';
 import { createHataTimelineSwitchMotion } from '@/utility/hata-timeline-switch-motion.js';
 import { createHataTimelineCollapseEffect } from '@/utility/hata-timeline-collapse-effect.js';
@@ -2411,6 +2412,12 @@ function sidebarItemClick(id: string, ev?: MouseEvent) {
 
 function playSimpleNavMotion(ev: Event, id: string): void {
 	playHataNavigationMotion(ev, id, 620);
+}
+
+// 旗鯖fork: 上のタブと下のナビバーは、選んだボタンの丸の滑りに合わせた控えめな動きにする（hata-navbar-icon-motion.ts）。
+// active は押す前に選ばれていたか（押し直しは沈むだけ）。null は選ぶボタンではないもの
+function playNavbarIconMotion(ev: Event, id: string, active: boolean | null): void {
+	playHataNavbarIconMotion(ev, id, active);
 }
 
 function sidebarItemActive(id: string): boolean {
