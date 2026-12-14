@@ -2656,6 +2656,26 @@ describe('同時投稿と写しの削除（計画 B Task 5）', () => {
 		expect(retried.status).toBe('complete');
 	});
 
+	test('サーバーが 400 で断った（検証の誤り。7 日より古い時刻など）投稿・削除は、段を prepared に戻して failed にし、結果不明にしない（裁定 P18）', async () => {
+		// コンカレのサーバーの commit は、文書を読めない・検証の誤り（createdAt が MaxBackdate の 7 日より古いなど）を 400 で答え、何も書かない。
+		const refused = () => new ConcrntProtocolError('network', 400);
+		const { api, service } = setup();
+		api.commit.mockRejectedValueOnce(refused());
+		const posted = await service.publish({ profile: 'main', body: 'x', format: 'mfm', visibility: 'inherit', postHome: true });
+		expect(posted.status).toBe('failed');
+		expect(posted.offline).toBeUndefined();
+		expect(posted.operation.steps.every(step => step.state === 'prepared')).toBe(true);
+
+		const messageUri = `${concrntProfileUri(self, 'main')}/posts/abc`;
+		api.commit.mockRejectedValueOnce(refused());
+		const deleted = await service.deleteMessage({ messageUri, mediaUris: [] });
+		expect(deleted.status).toBe('failed');
+		expect(deleted.operation.steps[0]!.state).toBe('prepared');
+		// 400 でない 4xx（409 など）は、今どおり結果不明にする（書いたかどうか分からない）。
+		api.commit.mockRejectedValueOnce(new ConcrntProtocolError('network', 409));
+		expect((await service.deleteMessage({ messageUri, mediaUris: [] })).status).toBe('unknown');
+	});
+
 	test('isConcrntOffline', () => {
 		expect(isConcrntOffline(new ServerOfflineError('a.example'))).toBe(true);
 		expect(isConcrntOffline(new TypeError('Failed to fetch'))).toBe(false);

@@ -272,11 +272,13 @@ const LIST_SCAN_PAGES = 50;
 
 /** Reads only: one delayed retry for a transient failure. Writes are never retried here. */
 /**
- * ConcrntApi（protocol.ts）が送る前に断った拒みか。commit は送る前の検査で ConcrntProtocolError の invalid-input・auth を投げる
- * （サーバーの 401・403 も auth になるが、届いても効いていないので送り直して害は無い。裁定 32）。
+ * 書かれずに断られたか。ConcrntApi（protocol.ts）が送る前の検査で投げる invalid-input・auth と、サーバーの 401・403（auth）・400。
+ * 401・403 は届いても効いていないので、送り直して害は無い（裁定 32）。400 は、コンカレのサーバーの commit が文書を読めない・
+ * 検証の誤り（createdAt が 7 日より古いなど）のときに、何も書かずに返す答え（裁定 P18）。ほかの 4xx は、書いたか分からないので含めない。
  */
 function refusedBeforeSending(error: unknown): boolean {
-	return error instanceof ConcrntProtocolError && (error.code === 'invalid-input' || error.code === 'auth');
+	if (!(error instanceof ConcrntProtocolError)) return false;
+	return error.code === 'invalid-input' || error.code === 'auth' || (error.code === 'network' && error.status === 400);
 }
 
 /**
