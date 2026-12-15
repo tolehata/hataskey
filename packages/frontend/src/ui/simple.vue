@@ -333,7 +333,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div ref="contentEl" :inert="navbarSearchOpen" data-timeline-tab-gestures :class="$style.content" @scroll="onContentScroll" @wheel="onContentWheel">
 				<div v-show="!isPageView && !deckActive" style="height: 100%;">
 					<div v-if="showFixedPostForm" v-show="!isExternalTab && !isHatadyTab && !isConcrntTab && !highlightsOpen" :inert="isExternalTab || isHatadyTab || isConcrntTab || highlightsOpen" :class="$style.fixedFormHost"><MkPostForm :class="$style.fixedPostForm" class="_panel" fixed acceptVisibilityCopy :autofocus="false"/></div>
-					<!-- 旗鯖fork: タブを替えたら、前の TL と次の TL を重ねて同時に横へ滑らせる（hata-timeline-switch-motion.ts）。間に空白も読み込み中の表示も挟まない -->
+					<!-- 旗鯖fork: タブを替えたら、前の TL と次の TL を並べて一緒に横へ滑らせる（hata-timeline-switch-motion.ts）。列からはみ出た分は、この枠が隠す -->
+					<div :class="$style.timelineStage">
 					<Transition :css="false" @beforeLeave="prepareTimelineLeave" @leave="timelineSwitchMotion.onLeave" @enter="timelineSwitchMotion.onEnter">
 						<div :key="tab + String(withRenotes) + String(withSensitive) + String(onlyFiles)" data-hata-collapse-items :data-hatady-bar="hatadyBarShown ? 'on' : undefined" :class="[$style.timelineContainer, { [$style.timelineContainerWithFixedForm]: showFixedPostForm && !isExternalTab && !isHatadyTab && !highlightsOpen, [$style.timelineContainerConcrntHidden]: isConcrntTab }]" :style="{ '--timeline-slide-direction': timelineSlideDirection }" :data-timeline-motion="newNotesMotionEnabled" :data-glass-bg="timelineGlassBg ? 'on' : undefined" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 							<div v-show="!highlightsOpen" ref="highlightNativeView" :inert="highlightViewTarget != null" data-highlight-native-view>
@@ -363,9 +364,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<!-- 旗鯖fork: CTL の新着も、ほかの TL と同じナビバーの新着の帯に出す（newNotesNavbarKey） -->
 					<!-- 旗鯖fork: 2 段目が出ている間は TL の始まりを 2 段の高さの分だけ下げ、リスト選びと道具の列はナビバーに任せる -->
 					<!-- 旗鯖fork: 2 段目の「探す」は CTL の TL の場所に出す（設計書 6.10）。開いている間 TL は隠して止め、閉じると開く前のリスト・コミュニティに戻る -->
+					<!-- 旗鯖fork: CTL は入れ物を使い回して v-show で出し入れするので、別の Transition で同じように滑らせる -->
+					<Transition :css="false" @leave="timelineSwitchMotion.onLeave" @enter="timelineSwitchMotion.onEnter">
 					<div v-if="concrntMounted" v-show="isConcrntTab" :class="[$style.timelineContainer, { [$style.timelineContainerConcrntRow]: concrntRowShown }]" @touchstart.passive="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd" @touchcancel="onTouchCancel">
 						<ConcrntExplore v-if="concrntRowShown && concrntPanel === 'explore'" :key="concrntExploreKey" :initialTarget="concrntExploreOpening?.target" :initialFilters="concrntExploreOpening?.filters" :filterLabels="concrntExploreOpening?.labels" @close="concrntPanel = null" @openCommunity="openConcrntCommunity" @editLists="openConcrntListEditor"/>
 						<ConcrntTimeline v-show="concrntPanel !== 'explore'" ref="concrntTimeline" embedded hataskeyUi listsInNavbar newNotesNavbarKey="main:ctl" :glassBg="timelineGlassBg" :active="isConcrntTab && !isPageView && !deckActive && concrntPanel !== 'explore'" :communityUri="concrntCommunity?.uri" :communityHit="concrntCommunity?.hit" @communitySearch="searchInConcrntCommunity" @editLists="openConcrntListEditor"/>
+					</div>
+					</Transition>
 					</div>
 				</div>
 				<!-- 旗鯖fork: デッキモード (デスクトップのみ)。背景にヘッダー画像のぼかしを敷く(無効化可) -->
@@ -1238,6 +1243,7 @@ function highlightTabDirection(from: TimelineNavTab, to: TimelineNavTab): 1 | -1
 
 watch(tab, (next, previous) => {
 	timelineSlideDirection.value = highlightTabDirection(highlightsOpen.value ? 'highlights' : previous, next);
+	timelineSwitchMotion.prepare();
 }, { flush: 'sync' });
 
 // ===== prefer連動: 下部ナビ =====
@@ -1797,12 +1803,11 @@ function prepareTimelineLeave(element: Element) {
 	if (element instanceof HTMLElement) element.style.setProperty('--timeline-slide-direction', String(timelineSlideDirection.value));
 }
 
-// 旗鯖fork: 前の TL は見えていた位置のまま残し、次の TL が読み込みを終えたら（長くても 0.45 秒で）両方を一緒に滑らせる
+// 旗鯖fork: スワイプの間は TL を指についてこさせ、タブが替わったら前の TL と次の TL を並べて一緒に滑らせる
 const timelineSwitchMotion = createHataTimelineSwitchMotion({
 	motion: () => newNotesMotionEnabled.value,
 	direction: () => timelineSlideDirection.value,
 	scroller: () => contentEl.value,
-	isReady: element => element.querySelector('[data-hata-loading-block]') == null,
 });
 onUnmounted(() => timelineSwitchMotion.dispose());
 
@@ -1838,6 +1843,9 @@ const timelineTabGestures = createTimelineTabGestures({
 		else if (next) switchTab(next);
 		else if (source === 'touch' && direction === -1 && index === 0) simpleDrawerShowing.value = true;
 	},
+	// 隣にタブが無い向き（先頭のタブからメニューを開くスワイプ）では、TL は動かさない
+	drag: (element, offset, direction) => timelineSwitchMotion.drag(element, highlightTabOrder.value[highlightTabIndex.value + direction] != null ? offset : 0),
+	release: () => timelineSwitchMotion.release(),
 });
 const onTouchStart = timelineTabGestures.touchStart;
 const onTouchMove = timelineTabGestures.touchMove;
@@ -2625,7 +2633,7 @@ async function setHighlightView(open: boolean) {
 	if (highlightsOpen.value) highlightMapScroll = contentEl.value?.scrollTop ?? 0;
 	else highlightTimelineScroll = contentEl.value?.scrollTop ?? 0;
 	try {
-		if (!await highlightViewMotion.play(highlightsOpen.value ? highlightsView.value : highlightNativeView.value, 'leave', direction) || !current()) return;
+		if (!await highlightViewMotion.play(highlightsOpen.value ? highlightsView.value : highlightNativeView.value, 'leave', direction, timelineSwitchMotion.handOver()) || !current()) return;
 		if (open) highlightsMounted.value = true;
 		highlightsOpen.value = open;
 		await nextTick();
@@ -4451,6 +4459,11 @@ onUnmounted(() => {
     pointer-events:none;
     z-index:50;
 }
+// 滑る TL が列の外（PC の左右の余白）を横切らないように、TL の列と同じ幅の枠で隠す。overflow:clip なので、中の sticky は効いたまま
+.timelineStage { position:relative; width:100%; max-width:800px; height:100%; margin:0 auto; }
+.content[data-timeline-switching='true'] .timelineStage { overflow-x:clip; }
+// 滑っている間は読み込み中の表示を描かない。すぐに読み込み終わるときに、一瞬だけ出て消えるのを防ぐ
+.content[data-timeline-switching='true'] .timelineStage :global([data-hata-loading-block]) { visibility:hidden; }
 .timelineContainer {
     max-width:800px; margin:0 auto; min-height:100%;
     /* 旗鯖fork: 従来はタイムライン列の左右に divider の縦線を出していたが、
@@ -4515,10 +4528,7 @@ onUnmounted(() => {
     padding-top:calc(68px + env(safe-area-inset-top,0px));
 }
 
-// ===== タブの方向に沿って、前の TL と次の TL を重ねて滑らせる（hata-timeline-switch-motion.ts） =====
 .timelineContainer[data-timeline-motion='false'] { transition:none!important; }
-// 滑っている間は、横にはみ出た TL でスクロールバーが出ないようにする
-.content[data-timeline-switching='true'] { overflow-x:hidden; }
 
 // ===== ボトムバー =====
 .navbarSearchScrim { position:fixed; inset:0; z-index:199; background:#0002; touch-action:none; }

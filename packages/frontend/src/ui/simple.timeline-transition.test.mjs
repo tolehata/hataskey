@@ -15,16 +15,22 @@ test.each([
 ])('normal UI preserves its timeline and draft with animation=$animation and reducedMotion=$reducedMotion', async ({ animation, reducedMotion }) => {
 	const descriptor = parse(simpleSource).descriptor;
 	let transition;
+	let stage;
 	let wrapper;
 	function visit(node, parent) {
 		if (node.type === 1 && node.tag === 'Transition' && node.loc.source.includes('@beforeLeave="prepareTimelineLeave"')) {
 			transition = node;
-			wrapper = parent;
+			stage = parent;
 		}
-		for (const child of node.children ?? []) visit(child, node);
+		for (const child of node.children ?? []) {
+			visit(child, node);
+			// 滑る TL を列の幅で隠す枠（timelineStage）の、ひとつ外側
+			if (stage && child === stage) wrapper = node;
+		}
 	}
 	visit(descriptor.template.ast, null);
 	assert.ok(transition, 'find the actual timeline transition');
+	assert.match(stage.loc.source, /^<div :class="\$style\.timelineStage">/, 'the sliding timelines are clipped to their column');
 	assert.equal(wrapper?.tag, 'div', 'a stable wrapper controls page/deck visibility');
 	assert.match(wrapper.loc.source, /^<div v-show="!isPageView && !deckActive"/);
 	assert.doesNotMatch(transition.loc.source.split('\n')[1], /v-show=/, 'the keyed transition child is not persisted');
@@ -64,12 +70,11 @@ test.each([
 		nativeNavbarVisible: false, ltlEmojiVoteEffects: null, ltlEmojiVoteNavbarTarget: null,
 		externalHost: null, externalToken: null, isConcrntTab: false, concrntMounted: false,
 		$style: {
-			timelineEnterActive: 'enter', timelineLeaveActive: 'leave', timelineEnterFrom: 'from',
-			timelineEnterTo: 'to', timelineLeaveFrom: 'to', timelineLeaveTo: 'from', timelineContainer: 'tl', timelineContainerConcrntHidden: 'ctl-hidden',
+			timelineContainer: 'tl', timelineStage: 'stage', timelineContainerConcrntHidden: 'ctl-hidden',
 		},
 		prepareTimelineLeave: () => {},
 		// 本物の重ねて滑らせる動き。試しの待ち時間（100ms）に収まるよう、長さだけ縮める
-		timelineSwitchMotion: createHataTimelineSwitchMotion({ motion: () => motionEnabled.value, direction: () => 1, scroller: () => null, duration: 20, maxWait: 30 }),
+		timelineSwitchMotion: createHataTimelineSwitchMotion({ motion: () => motionEnabled.value, direction: () => 1, scroller: () => null, duration: 20 }),
 		onTouchStart: () => {}, onTouchMove: () => {},
 		onTouchEnd: () => {}, onTouchCancel: () => {},
 	});
