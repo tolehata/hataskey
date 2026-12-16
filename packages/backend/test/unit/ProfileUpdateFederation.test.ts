@@ -13,6 +13,7 @@ type Options = {
 	policies?: Record<string, unknown>;
 	limited?: boolean;
 	packRejects?: boolean;
+	acceptRejects?: boolean;
 };
 
 // i/update を、依存を差し替えて直接作る
@@ -30,7 +31,14 @@ function fixture(options: Options = {}) {
 	const users = { findOneByOrFail: vi.fn(async () => stored), update: vi.fn() };
 	const profiles = { findOneByOrFail: vi.fn(async () => profile), update: vi.fn() };
 	const global = { publishInternalEvent: vi.fn(), publishMainStream: vi.fn() };
-	const federation = { publishToFollowers: vi.fn() };
+	let acceptSettled = false;
+	const acceptAll = vi.fn(async () => {
+		await new Promise(resolve => setTimeout(resolve, 5)); // 後の tick で終わる
+		if (options.acceptRejects) throw new Error('accept failed');
+		acceptSettled = true;
+	});
+	const sentAfterAccept: boolean[] = [];
+	const federation = { publishToFollowers: vi.fn(() => { sentAfterAccept.push(acceptSettled); }) };
 	const hashtags = { updateUsertags: vi.fn() };
 	const resolveUser = vi.fn(async () => ({ id: 'remote' }));
 	const getHtml = vi.fn(async () => '<html></html>');
@@ -49,14 +57,14 @@ function fixture(options: Options = {}) {
 		{ url: 'https://local.test' } as never, { prohibitedWordsForNameOfUser: [] } as never, users as never, profiles as never,
 		{} as never, {} as never,
 		{ pack: async () => { if (options.packRejects) throw new Error('pack failed'); return {}; }, getUserUri: () => 'https://remote.test/users/a' } as never, {} as never, global as never,
-		{ acceptAllFollowRequests: vi.fn() } as never, federation as never,
+		{ acceptAllFollowRequests: acceptAll } as never, federation as never,
 		{ resolveUser } as never, { logger: { warn: vi.fn(), error: vi.fn() } } as never, hashtags as never, roles as never,
 		{ userProfileCache: { set: cacheSet } } as never, { getHtml } as never, avatarDecorationService as never,
 		{ isKeyWordIncluded: () => false } as never, { create: vi.fn() } as never,
 		{ limit } as never,
 	);
 	return {
-		users, profiles, global, hashtags, resolveUser, limit, federation, cacheSet,
+		users, profiles, global, hashtags, resolveUser, limit, federation, cacheSet, acceptAll, sentAfterAccept, profile,
 		save: async (ps: Record<string, unknown>) => {
 			const result = await endpoint.exec(ps as never, stored as never, null, null);
 			await new Promise(resolve => setImmediate(resolve));
@@ -112,6 +120,28 @@ describe('i/update の送信条件', () => {
 		await same.save(ps);
 		expect(same.published()).toBe(0);
 		expect(same.limit).not.toHaveBeenCalled();
+	});
+
+	test('鍵を外すと、承認待ちのフォローを承認してから送る', async () => {
+		const f = fixture({ user: { isLocked: true } });
+		await f.save({ isLocked: false });
+		expect(f.acceptAll).toHaveBeenCalledTimes(1);
+		expect(f.published()).toBe(1);
+		expect(f.acceptAll.mock.invocationCallOrder[0]).toBeLessThan(f.federation.publishToFollowers.mock.invocationCallOrder[0]);
+		expect(f.sentAfterAccept).toEqual([true]);
+	});
+
+	test('承認に失敗しても、更新は送る', async () => {
+		const f = fixture({ user: { isLocked: true }, acceptRejects: true });
+		await expect(f.save({ isLocked: false })).rejects.toThrow('accept failed');
+		expect(f.published()).toBe(1);
+	});
+
+	test('承認の前に、プロフィールのキャッシュを新しくする', async () => {
+		const f = fixture({ user: { isLocked: true } });
+		await f.save({ isLocked: false, followedMessage: 'よろしく' });
+		expect(f.cacheSet).toHaveBeenCalledWith('owner', f.profile);
+		expect(f.cacheSet.mock.invocationCallOrder[0]).toBeLessThan(f.acceptAll.mock.invocationCallOrder[0]);
 	});
 
 	test('保存のあとで pack が失敗しても、フォロワーへの送信は 1 回済んでいる', async () => {

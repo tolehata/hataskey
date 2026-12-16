@@ -621,10 +621,23 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			// 旗鯖fork: ほかのサーバーに見える列が変わったときだけ、フォロワーに Update を配信する。
-			// 保存の直後に送る（あとの pack などが失敗しても、保存済みの値と比べて次は「変更なし」になり Update が永久に失われるため）。
-			// publishToFollowers は DB から user を読み直すだけで、キャッシュや stream には依存しない。
-			if (federatedChange) {
-				this.accountUpdateService.publishToFollowers(user.id);
+			// - 保存の直後に置く: あとの pack などが失敗しても、次は「変更なし」になって Update が失われないようにする（finally で必ず送る）。
+			// - 承認を先にする: 送り先に、いま承認したフォロワーも入るため（publishToFollowers は followings を読む）。
+			// - 承認の前にキャッシュを新しくする: 承認の通知が followedMessage をキャッシュから読むため。
+			let updatedProfile: MiUserProfile;
+			try {
+				updatedProfile = await this.userProfilesRepository.findOneByOrFail({ userId: user.id });
+
+				this.cacheService.userProfileCache.set(user.id, updatedProfile);
+
+				// 鍵垢を解除したとき、期間による承認条件も考慮してフォローリクエストを承認
+				if (user.isLocked && ps.isLocked === false) {
+					await this.userFollowingService.acceptAllFollowRequests(user);
+				}
+			} finally {
+				if (federatedChange) {
+					this.accountUpdateService.publishToFollowers(user.id);
+				}
 			}
 
 			if (updates.noteCharm?.fileId) {
@@ -638,17 +651,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				includeSecrets: isSecure,
 			});
 
-			const updatedProfile = await this.userProfilesRepository.findOneByOrFail({ userId: user.id });
-
-			this.cacheService.userProfileCache.set(user.id, updatedProfile);
-
 			// Publish meUpdated event
 			this.globalEventService.publishMainStream(user.id, 'meUpdated', iObj);
-
-			// 鍵垢を解除したとき、期間による承認条件も考慮してフォローリクエストを承認
-			if (user.isLocked && ps.isLocked === false) {
-				await this.userFollowingService.acceptAllFollowRequests(user);
-			}
 
 			// 旗鯖fork: 確認済みの印を消したとき（追加情報を送ったとき）だけリンクを確認し直す
 			if (ps.fields) {
