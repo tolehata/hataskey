@@ -21,6 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="connection-actions"><button type="button" class="hy-secondary connection-danger" @click="unlinkAccount"><i class="ti ti-unlink" aria-hidden="true"></i>{{ accountCopy.unlink }}</button></div>
 			<details class="connection-details">
 				<summary>{{ accountCopy.aboutDestination }}</summary>
+				<p class="connection-description">{{ accountCopy.introduction }}</p>
 				<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.destination }}</strong><small>{{ accountCopy.destinationNote }}</small></span><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
 				<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.changeServerNote }}</span></p>
 			</details>
@@ -169,7 +170,7 @@ const statusMuted = computed(() => !isLinked.value || !externalEnabled.value);
 
 const headSub = computed(() => {
 	if (props.section === 'account') return accountCopy.misskeySummary;
-	if ((props.section === 'display' || props.section === 'notifications') && !usable.value) return accountCopy.linkToUse;
+	if ((props.section === 'display' || props.section === 'notifications') && !usable.value) return isLinked.value ? accountCopy.resumeToUse : accountCopy.linkToUse;
 	return isLinked.value ? `@${externalUsername.value}・${externalHost.value ?? ''}` : accountCopy.misskeySummary;
 });
 

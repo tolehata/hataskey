@@ -13877,6 +13877,7 @@ _hata:
     statusUnlinked: "未連携"
     link: "連携する"
     useConnection: "この連携を利用する"
+    resumeToUse: "「この連携を利用する」をオンにすると、この設定を利用できます。"
   _externalNotifications:
     title: "外部通知"
     markAllRead: "すべて既読"

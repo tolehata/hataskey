@@ -53476,6 +53476,10 @@ export interface Locale extends ILocale {
              * この連携を利用する
              */
             "useConnection": string;
+            /**
+             * 「この連携を利用する」をオンにすると、この設定を利用できます。
+             */
+            "resumeToUse": string;
         };
         "_externalNotifications": {
             /**

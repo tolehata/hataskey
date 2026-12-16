@@ -62,6 +62,8 @@ beforeEach(() => {
 	calls.getFavorites.mockReturnValue(['🙂', ':custom:']);
 	Object.keys(prefer.s).forEach(key => { delete prefer.s[key]; });
 	Object.assign(prefer.s, { 'external.enabled': true, 'external.host': 'social.example', 'external.token': 'test-token', 'external.userId': 'test-user', 'external.username': 'linked-user', 'external.avatarUrl': null, 'external.enableOHTL': true, 'external.enableOLTL': true, 'external.disableNotificationToast': false, 'hataConsent.externalTl': true });
+	// 旗鯖fork: 既定では取得に失敗させる（失敗は接続先の表示キャッシュに残らないので、試しの順番に左右されない）。
+	vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 	vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 });
@@ -128,18 +130,28 @@ describe('Misskey connection card', () => {
 		expect(calls.commit).not.toHaveBeenCalled();
 	});
 	test('choosing a destination starts only after the link button', async () => {
-		unlink();
-		const fetcher = vi.fn(async () => new Response(JSON.stringify({ name: 'x', iconUrl: null })));
+		unlink(); prefer.s['external.host'] = '';
+		const fetcher = vi.fn(async () => new Response('{}', { status: 500 }));
 		vi.stubGlobal('fetch', fetcher);
 		const target = await mountCard('account');
 		expect(target.querySelectorAll('input[type="radio"]').length).toBe(0);
 		expect(fetcher).not.toHaveBeenCalled();
 		button(target, copy.link).click(); await flush();
 		expect(target.querySelectorAll('input[type="radio"]').length).toBe(6);
+		expect(fetcher).toHaveBeenCalledTimes(6);
+		const hosts = fetcher.mock.calls.map(call => String((call as unknown[])[0]));
+		for (const host of ['misskey.hatachanoima.net', 'mi.les-requin.net', 'ddoskey.com', 'xiapopisland.top', 'mk-juice.dev', 'yugure.hata.blog']) {
+			expect(hosts).toContain(`https://${host}/api/meta`);
+		}
 		button(target, copy.cancel).click(); await flush();
 		expect(target.querySelectorAll('input[type="radio"]').length).toBe(0);
 		expect(prefer.s['external.enabled']).toBe(true);
 		expect(calls.commit).not.toHaveBeenCalled();
+	});
+	test('a linked account keeps the introduction inside the destination details', async () => {
+		const target = await mountCard('account');
+		const details = target.querySelector('details.connection-details');
+		expect(details?.querySelector('p.connection-description')?.textContent).toBe(copy.introduction);
 	});
 	test('a successful MiAuth return links and turns the integration on', async () => {
 		unlink(); prefer.s['external.enabled'] = false;
@@ -176,8 +188,15 @@ describe('Misskey connection card', () => {
 		prefer.s['external.enabled'] = false;
 		const target = await mountCard('display');
 		expect(target.querySelectorAll('input[role="switch"]').length).toBe(0);
-		expect(target.textContent).toContain(copy.linkToUse);
+		expect(target.textContent).toContain(copy.resumeToUse);
+		expect(target.textContent).not.toContain(copy.linkToUse);
 		expect(calls.commit).not.toHaveBeenCalled();
+	});
+	test('an unlinked account on the display tab is asked to link', async () => {
+		unlink();
+		const target = await mountCard('display');
+		expect(target.textContent).toContain(copy.linkToUse);
+		expect(target.textContent).not.toContain(copy.resumeToUse);
 	});
 	test('renders nothing on the login tab', async () => {
 		const target = await mountCard('login');

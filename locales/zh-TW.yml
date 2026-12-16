@@ -13834,6 +13834,7 @@ _hata:
     statusUnlinked: "未連結"
     link: "連結"
     useConnection: "使用此連結"
+    resumeToUse: "開啟「使用此連結」後即可使用這些設定。"
   _externalNotifications:
     title: "外部通知"
     markAllRead: "全部標為已讀"

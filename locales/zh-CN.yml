@@ -13170,6 +13170,7 @@ _hata:
     statusUnlinked: "未连接"
     link: "连接"
     useConnection: "使用此连接"
+    resumeToUse: "开启“使用此连接”后即可使用这些设置。"
   _externalNotifications:
     title: "外部通知"
     markAllRead: "全部标为已读"

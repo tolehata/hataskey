@@ -13726,6 +13726,7 @@ _hata:
     statusUnlinked: "Not linked"
     link: "Link"
     useConnection: "Use this connection"
+    resumeToUse: "Turn on \"Use this connection\" to use these settings."
   _externalNotifications:
     title: "External notifications"
     markAllRead: "Mark all as read"
