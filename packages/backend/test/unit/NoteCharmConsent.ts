@@ -38,7 +38,7 @@ describe('note charm account consent', () => {
 		const now = new Date('2026-10-27T00:00:00Z');
 		vi.setSystemTime(now);
 		const profiles = mockDeep<UserProfilesRepository>();
-		const endpoint = new ConsentUpdate(profiles);
+		const endpoint = new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService);
 		await endpoint.exec({ type: 'noteCharm', agree: true, userId: 'other', agreedAt: '2000-01-01', version: 'forged' }, user, null, null);
 		expect(profiles.update).toHaveBeenNthCalledWith(1, user.id, { hataConsentNoteCharm: true, hataConsentNoteCharmDate: now });
 		await endpoint.exec({ type: 'noteCharm', agree: false }, user, null, null);

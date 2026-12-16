@@ -109,7 +109,7 @@ type Composer = {
 	collapseBlocked: boolean;
 };
 
-function mount(draftId = 'uiS:composer:main', options: { postContext?: Hk3PostContext; deck?: boolean; compact?: boolean; emojiHost?: boolean; caseRing?: boolean } = {}) {
+function mount(draftId = 'uiS:composer:main', options: { threadReply?: Misskey.entities.Note; postContext?: Hk3PostContext; deck?: boolean; compact?: boolean; emojiHost?: boolean; caseRing?: boolean } = {}) {
 	const composer = shallowRef<Composer>();
 	const compact = shallowRef(options.compact ?? true);
 	const posted = vi.fn();
@@ -123,7 +123,7 @@ function mount(draftId = 'uiS:composer:main', options: { postContext?: Hk3PostCo
 	const hostEnabled = ref(true);
 	const hostRef = shallowRef<HTMLElement | null>(hostTarget);
 	const hostOpen = ref(false);
-	const app = createApp({ render: () => h(Hk3Composer, { ref: composer, compact: compact.value, draftId, deck: options.deck, caseRing: options.caseRing, onPosted: posted }) });
+	const app = createApp({ render: () => h(Hk3Composer, { ref: composer, compact: compact.value, draftId, threadReply: options.threadReply, deck: options.deck, caseRing: options.caseRing, onPosted: posted }) });
 	if (options.emojiHost) app.provide(hk3ComposerEmojiHostKey, { target: hostRef, enabled: computed(() => hostEnabled.value), open: hostOpen });
 	if (options.postContext) app.provide(hk3PostContextKey, options.postContext);
 	for (const name of ['MkAvatar', 'MkUserName']) app.component(name, { render: () => null });
@@ -863,6 +863,47 @@ describe('automatic composer drafts', () => {
 		const restored = mount();
 		await settle();
 		expect(restored.input().value).toBe('next draft');
+	});
+});
+
+describe('UI C conversation reply audience', () => {
+	const threadReply = { id: 'origin', user: { id: 'author', username: 'author' }, visibility: 'followers', localOnly: true } as Misskey.entities.Note;
+
+	it('keeps the target on successive replies without taking focus on mount or adopting unrelated posts', async () => {
+		const view = mount('uiC:note:origin', { threadReply });
+		await settle();
+		expect(window.document.activeElement).not.toBe(view.input());
+		expect(view.adopt({ renote: threadReply })).toBe(false);
+		expect(view.adopt({ initialNote: threadReply, updateMode: true })).toBe(false);
+		for (const text of ['first', 'second']) {
+			setText(view, text);
+			await settle();
+			keyboardSubmit(view);
+			await settle();
+			expect(mocks.api).toHaveBeenCalledWith('notes/create', expect.objectContaining({
+				replyId: 'origin', text, visibility: 'followers', localOnly: true,
+			}));
+			await vi.advanceTimersByTimeAsync(1200);
+		}
+	});
+
+	it('blocks an interrupted reply when the target or audience has changed', async () => {
+		mocks.interruptors.push({ handler: vi.fn().mockResolvedValue({ text: 'body', visibility: 'public' }) });
+		const view = mount('uiC:note:origin', { threadReply });
+		setText(view, 'body');
+		await settle();
+		keyboardSubmit(view);
+		await settle();
+		expect(mocks.api).not.toHaveBeenCalled();
+	});
+
+	it('never submits a direct reply from the inline form without resolved recipients', async () => {
+		const view = mount('uiC:note:specified', { threadReply: { ...threadReply, visibility: 'specified' } });
+		setText(view, 'body');
+		await settle();
+		keyboardSubmit(view);
+		await settle();
+		expect(mocks.api).not.toHaveBeenCalled();
 	});
 });
 

@@ -19,7 +19,7 @@
 		<!-- 旗鯖fork(2026-11-26 キャンバス HatadyTimelineUIS* / UI*): 選んだ期間は一覧の上に札で出し、× で外せる -->
 		<div v-if="filter && period.preset !== 'all'" :class="$style.periodRow"><span :class="$style.periodChip"><i class="ti ti-calendar" aria-hidden="true"></i>{{ hatadyTimelinePeriodLabel(period) }}<button type="button" :aria-label="tlListCopy.clearPeriod" :title="tlListCopy.clearPeriod" @click="clearPeriod"><i class="ti ti-x" aria-hidden="true"></i></button></span></div>
 		<MkLoading v-if="loading && activities.length === 0"/>
-		<MkError v-else-if="error && activities.length === 0" @retry="reloadTimeline"/>
+		<MkError v-else-if="error && activities.length === 0" @retry="retryPage"/>
 		<template v-else>
 			<button v-if="queuedCount > 0 && !newNotesInNavbar && ['default', 'count'].includes(prefer.s.newNoteReceivedNotificationBehavior)" type="button" :class="$style.queue" @click="releaseQueue"><i class="ti ti-arrow-up"></i>{{ prefer.s.newNoteReceivedNotificationBehavior === 'count' ? i18n.tsx.newNoteRecivedCount({ n: String(queuedCount) }) : i18n.ts.newNoteRecived }}</button>
 			<MkResult v-if="activities.length === 0" type="empty" :text="emptyText"/>
@@ -27,8 +27,8 @@
 			<div v-else ref="cardsEl" class="hatafeed-look-scope" :class="$style.cards" :data-switching="switching || undefined" :aria-busy="switching || undefined">
 				<HatadyLookActivityCard v-for="activity in activities" :key="hatadyTimelineKey(activity)" :activity="activity" :tag="variant === 'ui' ? 'div' : 'article'" :showAuthor="scope !== 'mine'" :showKindChip="scope !== 'mine'" @openLog="actions.openConversation" @openSession="actions.openSession" @openBook="actions.openBookDetail" @openMedia="actions.openMediaDetailById" @openProfile="actions.openProfile" @edit="actions.editActivity" @deleted="onDeleted(activity)" @menu="actions.openActivityMenu"/>
 			</div>
-			<button v-if="hasMore" v-appear="prefer.s.enableInfiniteScroll ? loadMore : null" type="button" :class="$style.more" :disabled="loadingMore" @click="loadMore">{{ loadingMore ? tlListCopy.loading : i18n.ts.loadMore }}</button>
-			<button v-if="error" type="button" :class="$style.more" @click="reloadTimeline">{{ i18n.ts.retry }}</button>
+			<button v-if="hasMore && !error" v-appear="prefer.s.enableInfiniteScroll ? loadMoreAutomatically : null" type="button" :class="$style.more" :disabled="loadingMore" @click="loadMore">{{ loadingMore ? tlListCopy.loading : i18n.ts.loadMore }}</button>
+			<button v-if="error" type="button" :class="$style.more" @click="retryPage">{{ i18n.ts.retry }}</button>
 		</template>
 	</section>
 </component>
@@ -62,6 +62,7 @@ const props = withDefaults(defineProps<{
 	active?: boolean;
 	live?: boolean;
 	newNotesNavbarKey?: string;
+	onReadPage?: (older: boolean, automatic: boolean) => ((success: boolean | null) => void) | undefined;
 	/** 旗鯖fork(2026-11-26): ナビの2段目の絞り込み（範囲・種類・期間）。渡されたら一覧の上の絞り込みは出さない */
 	filter?: HatadyTimelineFilter;
 }>(), { active: true, live: true, filter: undefined });
@@ -261,9 +262,12 @@ function scheduleResync(): void {
 	resyncTimer = window.setTimeout(() => { resyncTimer = null; trimTracking(); disconnect(); connect(); void reloadTimeline(); }, 150);
 }
 
-async function loadPage(append = false): Promise<void> {
+let failedAppend = false;
+
+async function loadPage(append: boolean, trigger: 'automatic' | 'manual'): Promise<void> {
 	if (!active.value || (append && (loading.value || loadingMore.value || !cursor.value))) return;
 	const generation = requestGeneration.next();
+	const complete = props.onReadPage?.(append, trigger === 'automatic');
 	const requestCursor = append ? cursor.value : null;
 	const seenThrough = serverSeq;
 	let committed = false;
@@ -304,10 +308,12 @@ async function loadPage(append = false): Promise<void> {
 			// Retained rows still need access checks on the new channel even if REST failed.
 			snapshotReady = snapshotReady || activities.value.length > 0 || queued.value.length > 0;
 			committed = snapshotReady;
+			failedAppend = append;
 			error.value = true;
 		}
 	} finally {
 		if (requestGeneration.current(generation)) {
+			complete?.(!error.value);
 			// An invalidated first request still needs a replacement in manual mode.
 			if (!append) initialLoadSettled = true;
 			if (append) loadingMore.value = false;
@@ -315,15 +321,21 @@ async function loadPage(append = false): Promise<void> {
 			loadingSnapshot = false;
 			pendingEvents.clear();
 			if (committed) sync();
-		}
+		} else complete?.(null);
 	}
 }
 
-async function reloadTimeline(): Promise<void> { await loadPage(false); }
+async function reloadTimeline(): Promise<void> { await loadPage(false, 'automatic'); }
 
-async function refreshFromPull(): Promise<void> { await reloadTimeline(); }
+async function refreshFromPull(): Promise<void> { await loadPage(false, 'manual'); }
 
-async function loadMore(): Promise<void> { await loadPage(true); }
+async function loadMore(): Promise<void> { await loadPage(true, 'manual'); }
+
+async function loadMoreAutomatically(): Promise<void> { await loadPage(true, 'automatic'); }
+
+async function retryPage(): Promise<void> {
+	if (error.value) await loadPage(failedAppend, 'manual');
+}
 
 function releaseQueue(): void {
 	activities.value = sortHatadyTimelineActivities([...activities.value, ...queued.value]);
@@ -421,7 +433,7 @@ function resetFilter(direction: 1 | -1 = 1): void {
 	switching.value = activities.value.length > 0;
 	switchDirection = direction;
 	initialLoadSettled = false;
-	connect(); void reloadTimeline();
+	connect(); void loadPage(false, 'manual');
 }
 
 /** 一覧の入れ物だけを左右に滑らせて差し替える（写しは入れ物の中に重ねる） */

@@ -225,7 +225,7 @@ async function buildRealCatalogFromVirtualModule() {
 		targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 		mainVirtualModule: 'search-index-v2:settings-real-catalog',
 		routerDefinitionPath: 'src/router.definition.ts',
-		expectedControlCount: 562,
+		expectedControlCount: 563,
 	});
 	const load = typeof plugin.load === 'function' ? plugin.load : undefined;
 	if (load == null) throw new Error('settings V2 plugin did not expose virtual loader');
@@ -610,10 +610,11 @@ describe('settings control search index V2', () => {
 		// 2026-11-28: Hatask のチュートリアルを Hatady・HataFeed と同じ案内にして +2（HataskSettings.vue。移動 +2。6f460baeed で数え直し漏れ）
 		// 2026-11-29: 旗鯖カスタムの投稿フォーム欄に「投稿ボタンに文字を表示する」スイッチを足して +1（hata-custom.vue。設定 +1）
 		// 2026-12-08: UI の選択に Hataskey UI V のカードを足して +1（MkUISetup.vue。設定 +1）
-		expect(inventory.items).toHaveLength(763);
+		// 2026-12-15: UI C の切り替えと HATabo の履歴の書き出しを追加。
+		expect(inventory.items).toHaveLength(765);
 		expect(Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.classification === classification).length]))).toEqual({
-			'user-facing-setting': 476,
-			'navigation-action': 180,
+			'user-facing-setting': 477,
+			'navigation-action': 181,
 			'save-cancel': 37,
 			'disabled-display-only': 19,
 			'runtime-collection': 50,
@@ -624,7 +625,7 @@ describe('settings control search index V2', () => {
 			'src/components/HatasabaUi2ImmediateSettings.vue': { 'user-facing-setting': 2, 'navigation-action': 0, 'save-cancel': 0, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/components/HataFeedDisplaySettings.vue': { 'user-facing-setting': 0, 'navigation-action': 3, 'save-cancel': 0, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/components/HatadyDisplaySettings.vue': { 'user-facing-setting': 0, 'navigation-action': 5, 'save-cancel': 0, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
-			'src/components/MkUISetup.vue': { 'user-facing-setting': 5, 'navigation-action': 1, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
+			'src/components/MkUISetup.vue': { 'user-facing-setting': 6, 'navigation-action': 1, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/pages/HataskSettings.vue': { 'user-facing-setting': 5, 'navigation-action': 11, 'save-cancel': 7, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/pages/MkMascotSettings.vue': { 'user-facing-setting': 95, 'navigation-action': 26, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 14, destructive: 0 },
 			'src/pages/settings/hata-custom.vue': { 'user-facing-setting': 34, 'navigation-action': 13, 'save-cancel': 1, 'disabled-display-only': 0, 'runtime-collection': 1, destructive: 0 },
@@ -635,7 +636,7 @@ describe('settings control search index V2', () => {
 		expect(inventory.items.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		// Carousel arrows and dots remain in the raw inventory even when a
 		// static theme group owns their search destination.
-		expect(resolved).toHaveLength(763);
+		expect(resolved).toHaveLength(765);
 		expect(resolved.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		const descriptorIds = new Set(controls.descriptors.filter(descriptor => descriptor.searchable).map(descriptor => descriptor.stableId));
 		expect(resolved.filter(item => item.descriptorStableId != null).every(item => descriptorIds.has(item.descriptorStableId!))).toBe(true);
@@ -655,6 +656,7 @@ describe('settings control search index V2', () => {
 		expect(find('src/pages/HataskSettings.vue', "toggle('animations')")).toMatchObject({ classification: 'user-facing-setting' });
 		expect(find('src/pages/HataskSettings.vue', "toggle('autoTheme')")).toBeUndefined();
 		expect(find('src/components/MkUISetup.vue', "choose('simple')")).toMatchObject({ classification: 'user-facing-setting' });
+		expect(find('src/components/MkUISetup.vue', "choose('code')")).toMatchObject({ classification: 'user-facing-setting' });
 		expect(find('src/components/MkUISetup.vue', 'backFromConfirm')).toMatchObject({ classification: 'navigation-action' });
 		expect(find('src/pages/MkMascotSettings.vue', "toggleDisplay('tellNotifications')")).toMatchObject({ classification: 'user-facing-setting' });
 		expect(find('src/pages/MkMascotSettings.vue', 'selectPreviewPhrase(pi)')).toMatchObject({ classification: 'navigation-action' });
@@ -756,7 +758,7 @@ describe('settings control search index V2', () => {
 		expect(storageTargets('reactionAcceptance').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		expect(storageTargets('realtimeMode').map(descriptor => descriptor.stableId)).toHaveLength(1);
 		const audit = collectSettingsStorageKeyAuditV2(input);
-		expect(audit.counts).toEqual({ preference: 297, pizzax: 105, local: 108 });
+		expect(audit.counts).toEqual({ preference: 299, pizzax: 105, local: 108 });
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'hataskeyUiSDisplaySize')).toMatchObject({
 			disposition: 'catalog-control', descriptorStableIds: ['settings.control.device.hataskey-ui-s-display-size'],
 		});
@@ -824,7 +826,13 @@ describe('settings control search index V2', () => {
 		// 2026-12-08: Hataskey UI V の端末の保存（hataUiV:${string}。画面内操作の runtime）の分 507 → 508・local:runtime 12 → 13
 		// 2026-12-13: 上流 2026.11.1 の「URLプレビューを自動展開」（expandUrlPreviewAutomatically）の分 508 → 509・catalog-control 229 → 230
 		// 2026-12-13: Hatask Recap のはじめての案内を見たかの目印（hatask-recap-guide-v1）の分 509 → 510・local:runtime 13 → 14
-		expect(audit.items).toHaveLength(510);
+		// HATabo から変更できるタブの並び 2 件は、固定の設定項目を持たない。
+		expect(audit.items).toHaveLength(512);
+		for (const key of ['simpleUi.extraTabOrder', 'virtual.timelineOrder']) {
+			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
+				disposition: 'runtime', descriptorStableIds: [], reason: expect.stringContaining('src/hatabo/timeline-order.ts'),
+			});
+		}
 		expect(audit.items.every(item => item.reason.length > 0)).toBe(true);
 		expect(audit.items.every(item => item.descriptorStableIds.length > 0
 			? item.disposition === 'catalog-control' || item.disposition === 'catalog-group'
@@ -832,7 +840,7 @@ describe('settings control search index V2', () => {
 		const dispositionCounts = Object.fromEntries([...new Set(audit.items.map(item => `${item.kind}:${item.disposition}`))]
 			.map(identity => [identity, audit.items.filter(item => `${item.kind}:${item.disposition}` === identity).length]));
 		expect(dispositionCounts).toEqual({
-			'preference:catalog-control': 230, 'preference:catalog-group': 5, 'preference:runtime': 23,
+			'preference:catalog-control': 230, 'preference:catalog-group': 5, 'preference:runtime': 25,
 			'preference:migration': 6, 'preference:deprecated': 21, 'preference:internal': 12,
 			'pizzax:catalog-control': 8, 'pizzax:catalog-group': 1, 'pizzax:runtime': 9,
 			'pizzax:migration': 3, 'pizzax:cache': 2, 'pizzax:deprecated': 78, 'pizzax:internal': 4,
@@ -892,7 +900,7 @@ describe('settings control search index V2', () => {
 	test('実Vite入力でもstorage key XOR監査を実行し、runtime evidence変更を再生成対象にする', async () => {
 		const inventory = await collectRealSettingsInventory();
 		const audit = await collectSettingsStorageKeyAuditFromRepositoryV2(process.cwd(), inventory.files, inventory.descriptors);
-		expect(audit.counts).toEqual({ preference: 297, pizzax: 105, local: 108 });
+		expect(audit.counts).toEqual({ preference: 299, pizzax: 105, local: 108 });
 		for (const key of ['emojiAdditionNotice', 'hourlyTimeNotice']) {
 			expect(audit.items.find(item => item.kind === 'preference' && item.key === key)).toMatchObject({
 				disposition: 'catalog-control',
@@ -1208,7 +1216,13 @@ describe('settings control search index V2', () => {
 		const payload = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		if (payload == null) throw new Error('virtual catalog missing');
 		const descriptors = JSON.parse(payload);
-		expect(descriptors).toHaveLength(565);
+		expect(descriptors).toHaveLength(566);
+		expect(descriptors).toContainEqual(expect.objectContaining({
+			sourceFile: 'src/components/MkUISetup.vue',
+			labelI18nKeys: expect.arrayContaining(['i18n.ts._hata._uiSetup.uiCDescription']),
+			activation: expect.objectContaining({ kind: 'popup', popup: 'ui-setup' }),
+			searchable: true,
+		}));
 		const input = await collectStorageAuditInput();
 		const audit = collectSettingsStorageKeyAuditV2(input);
 		expect(audit.items.find(item => item.kind === 'local' && item.key === 'noteCharmDisplay')).toMatchObject({ disposition: 'catalog-control', descriptorStableIds: expect.any(Array) });
@@ -1496,7 +1510,7 @@ describe('settings control search index V2', () => {
 		expect(settingsFiles).toHaveLength(51);
 		expect(inventory.files).toHaveLength(63);
 		expect(legacy).toHaveLength(285);
-		validateSettingsControlDescriptorsV2(inventory.descriptors, 562);
+		validateSettingsControlDescriptorsV2(inventory.descriptors, 563);
 		expect(inventory.descriptors.filter(entry => entry.activation?.kind === 'popup' && entry.route === '/settings/hata-custom').length).toBeGreaterThan(15);
 		expect(inventory.results.reduce((count, result) => count + (result.injected.code.match(/data-settings-search-id=/gu)?.length ?? 0), 0)).toBeGreaterThan(0);
 		expect(inventory.results.flatMap(result => parseSfc(result.injected.code).errors)).toHaveLength(0);
@@ -1537,7 +1551,7 @@ describe('settings control search index V2', () => {
 			targetFilePaths: ['src/pages/settings/*.vue', ...extensionTargets],
 			mainVirtualModule: 'search-index-v2:settings',
 			routerDefinitionPath: 'src/router.definition.ts',
-			expectedControlCount: 562,
+			expectedControlCount: 563,
 			modulesToHmrOnUpdate: ['src/pages/settings-redesign/index.vue'],
 		});
 		const load = typeof plugin.load === 'function' ? plugin.load : undefined;
@@ -1548,7 +1562,7 @@ describe('settings control search index V2', () => {
 		const inventoryJson = (generated as string).match(/^export const settingsControlSearchIndexV2 = ([\s\S]+);\n$/u)?.[1];
 		expect(inventoryJson).toBeDefined();
 		const inventory = JSON.parse(inventoryJson!) as Array<{ sourceFile: string; route: string; activation?: { kind: string; popup?: string } }>;
-		expect(inventory).toHaveLength(562);
+		expect(inventory).toHaveLength(563);
 		// Safe `editor.copy` controls stay individual; only the three dynamic
 		// runtime/value areas become semantic groups.
 		expect(inventory.filter(entry => entry.sourceFile === 'src/components/HatasabaUi2SettingsBody.vue' && entry.activation?.popup === 'hatasaba-ui2')).toHaveLength(16);
@@ -1603,25 +1617,33 @@ describe('settings control search index V2', () => {
 				? [{ source: source.label, target: target.label, sourceStableId: source.stableId, targetStableId: target.stableId }]
 				: [];
 		}));
+		// 設定カードやプレビューが増えて行が移っても、対象の入力と見出しの対応を検査する。
+		const customLines = (await fs.readFile('src/pages/settings/hata-custom.vue', 'utf8')).split('\n');
+		const mascotLines = (await fs.readFile('src/pages/MkMascotSettings.vue', 'utf8')).split('\n');
+		function controlLine(lines: string[], binding: string) {
+			const matches = lines.flatMap((line, i) => line.includes(binding) ? [i + 1] : []);
+			expect(matches, binding).toHaveLength(1);
+			return matches[0]!;
+		}
 		const productionLabelExpectations = [
 			{ sourceFile: 'src/pages/settings/email.vue', sourceLine: 16, labelI18nKey: 'i18n.ts.emailAddress' },
-			{ sourceFile: 'src/pages/settings/hata-custom.vue', sourceLine: 232, labelI18nKey: 'i18n.ts._hata._customSettings._ui.foldableSection' },
+			{ sourceFile: 'src/pages/settings/hata-custom.vue', sourceLine: controlLine(customLines, 'v-model="foldableLayout"'), labelI18nKey: 'i18n.ts._hata._customSettings._ui.foldableSection' },
 			{ sourceFile: 'src/pages/settings/emoji-palette.vue', sourceLine: 25, labelI18nKey: 'i18n.ts._emojiPalette.palettes' },
 			{ sourceFile: 'src/pages/settings/drive.vue', sourceLine: 105, labelI18nKey: 'i18n.ts.watermark' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 250, labelI18nKey: 'i18n.ts._hata._mascotSettings.minimum' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 251, labelI18nKey: 'i18n.ts._hata._mascotSettings.maximum' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 358, labelI18nKey: 'i18n.ts._hata._mascotSettings.notificationExpression' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 360, labelI18nKey: 'i18n.ts._hata._mascotSettings.optionalLabelPlaceholder' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 416, labelI18nKey: 'i18n.ts._hata._mascotSettings.notificationExpressionSecond' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 418, labelI18nKey: 'i18n.ts._hata._mascotSettings.optionalLabelPlaceholder' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 474, labelI18nKey: 'i18n.ts._hata._mascotSettings.birthdayExpression' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 476, labelI18nKey: 'i18n.ts._hata._mascotSettings.optionalLabelPlaceholder' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 477, labelI18nKey: 'i18n.ts._hata._mascotSettings.birthdayPhrasePlaceholder' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 513, labelI18nKey: 'i18n.ts._hata._mascotSettings.month' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 514, labelI18nKey: 'i18n.ts._hata._mascotSettings.day' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 521, labelI18nKey: 'i18n.ts._hata._mascotSettings.characterBirthday' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 523, labelI18nKey: 'i18n.ts._hata._mascotSettings.optionalLabelPlaceholder' },
-			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: 524, labelI18nKey: 'i18n.ts._hata._mascotSettings.characterBirthdayPhraseExample' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, ':value="displaySettings.idleMinSec"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.minimum' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, ':value="displaySettings.idleMaxSec"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.maximum' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, '@click="clearNotify"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.notificationExpression' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, ':value="activeChar.notifyExpression.label"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.optionalLabelPlaceholder' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, '@click="clearNotify2"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.notificationExpressionSecond' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, ':value="activeChar.notifyExpression2.label"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.optionalLabelPlaceholder' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, '@click="clearBirthday"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.birthdayExpression' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, ':value="activeChar.birthdayExpression.label"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.optionalLabelPlaceholder' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, ':value="activeChar.birthdayExpression.text"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.birthdayPhrasePlaceholder' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, '@input="setCharBirthdayMonth($event)"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.month' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, '@input="setCharBirthdayDay($event)"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.day' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, '@click="clearCharBirthday"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.characterBirthday' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, ':value="activeChar.charBirthdayExpression.label"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.optionalLabelPlaceholder' },
+			{ sourceFile: 'src/pages/MkMascotSettings.vue', sourceLine: controlLine(mascotLines, ':value="activeChar.charBirthdayExpression.text"'), labelI18nKey: 'i18n.ts._hata._mascotSettings.characterBirthdayPhraseExample' },
 		] as const;
 		const controlByStableId = new Map(controls.map(control => [control.stableId, control]));
 		const labelAuditIssues = [
@@ -1744,14 +1766,15 @@ describe('settings control search index V2', () => {
 		const canonicalPreferenceIds = productionCatalog.descriptors
 			.filter(descriptor => descriptor.sourceFile === 'src/pages/settings-redesign/settings-preferences-catalog.ts' && descriptor.route === '/settings/preferences')
 			.map(descriptor => descriptor.stableId);
-		expect(canonicalPreferenceIds).toHaveLength(140);
-		expect(new Set(canonicalPreferenceIds).size).toBe(140);
+		expect(canonicalPreferenceIds).toHaveLength(143);
+		expect(new Set(canonicalPreferenceIds).size).toBe(143);
 		const aliasValues = new Set(stableIdAliases.values());
-		expect(aliasValues.size).toBe(125);
-		// These canonical descriptors have no legacy searchable stable ID,
-		// while the redesigned catalog still materializes all 140 canonical descriptors.
+		expect(aliasValues.size).toBe(126);
+		// 旧設定に同じ検索先がない項目も新しい設定では個別に見つかる。
 		const missingCanonicalIds = canonicalPreferenceIds.filter(id => !aliasValues.has(id)).sort();
 		expect(missingCanonicalIds).toEqual([
+			generatedPreferenceSearchId('hataPostButtonLabel'),
+			generatedPreferenceSearchId('showCopyVisibilityButtonInNoteFooter'),
 			generatedPreferenceSearchId('emojiAdditionNotice'),
 			generatedPreferenceSearchId('hataskeyUi3ComposerEmojiPosition'),
 			generatedPreferenceSearchId('hataskeyUi3ComposerPosition'),
@@ -1797,7 +1820,7 @@ describe('settings control search index V2', () => {
 		}
 		expect(relationSuspects).toHaveLength(0);
 		expect(labelAuditIssues).toHaveLength(0);
-		expect(descriptors).toHaveLength(562);
+		expect(descriptors).toHaveLength(563);
 		expect(legacy).toHaveLength(285);
 		expect(catalog.byLegacyId.size).toBe(285);
 		expect(controls).toHaveLength(descriptors.filter((descriptor: { searchable: boolean }) => descriptor.searchable).length);

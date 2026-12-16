@@ -900,6 +900,9 @@ importers:
       '@misskey-dev/emoji-data':
         specifier: 17.0.3
         version: 17.0.3
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
       '@rollup/plugin-json':
         specifier: 6.1.0
         version: 6.1.0(rollup@4.62.2)

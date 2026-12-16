@@ -16,7 +16,7 @@ vi.mock('@/events.js', () => ({ globalEvents: {} }));
 vi.mock('@/accounts.js', () => ({ getAccountMenu: vi.fn() }));
 vi.mock('@/i.js', () => ({ $i: { id: 'self' } }));
 vi.mock('@/os.js', () => ({ popupMenu: vi.fn() }));
-vi.mock('@/i18n.js', () => ({ i18n: { ts: { reload: 'Reload' } } }));
+vi.mock('@/i18n.js', () => ({ i18n: { ts: { reload: 'Reload', goBack: 'Back' } } }));
 vi.mock('@/preferences.js', () => ({ prefer: { s: { useBlurEffect: false, animation: false } } }));
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: { getItem: () => 'default' } }));
 vi.mock('@/utility/haptic.js', () => ({ haptic: vi.fn() }));
@@ -103,6 +103,7 @@ describe.each([{ name: 'MkPageHeader', Header: MkPageHeader }, { name: 'CPPageHe
 		await nextTick();
 		const back = host.querySelector('i.ti-chevron-left')?.closest('button');
 		expect(back).not.toBeNull();
+		expect(back?.getAttribute('aria-label')).toBe('Back');
 		back?.click();
 		expect(mainRouter.pushByPath).toHaveBeenCalledWith('/parent');
 		expect(host.textContent).not.toContain('Page heading');

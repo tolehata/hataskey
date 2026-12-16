@@ -7,12 +7,15 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, nextTick } from 'vue';
 import type { App } from 'vue';
 import MkUISetup from './MkUISetup.vue';
+import { setActiveUi } from '@/utility/active-ui.js';
 
 const state = vi.hoisted(() => ({
+	policies: { canUseUiC: true },
 	storage: new Map<string, string>(),
 	prefer: { s: { animation: true, useBlurEffect: true, useBlurEffectForModal: true } },
 }));
 
+vi.mock('@/i.js', () => ({ $i: { policies: state.policies } }));
 vi.mock('@/local-storage.js', () => ({ miLocalStorage: {
 	getItem: (key: string) => state.storage.get(key) ?? null,
 	setItem: (key: string, value: string) => state.storage.set(key, value),
@@ -23,11 +26,12 @@ vi.mock('@/i18n.js', () => ({ i18n: {
 		close: '閉じる', recommended: '推奨', inUse: '使用中', goBack: '戻る',
 		_hata: { _uiSetup: {
 			title: 'UIを切り替える', hint: '使いたいUIを選んで切り替え', standardDescription: 'HataskeyのデフォルトUIで、使う楽しさを追求します',
+			uiCDescription: 'C（Code）では、タイムラインを会話のように読みながら、操作の進み具合を確認できます。',
 			ui3Description: '美しさと利便性を追求、S(Special)な体験を', uiVDescription: '焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を',
 			otherUis: 'その他のUI', conflictNote: '競合する場合があります',
 			notRecommended: '非推奨', legacyDeck: '従来のデッキUI', deprecatedWarning: 'このUIは非推奨です。',
 			switchAction: '切り替える',
-		}, _uiV: { switchNotice: { title: 'Hataskey UI V に切り替えますか？', body: 'はじめて開くときは、時間がかかります。' } } },
+		}, _uiC: { unavailable: 'このロールでは利用できません' }, _uiV: { switchNotice: { title: 'Hataskey UI V に切り替えますか？', body: 'はじめて開くときは、時間がかかります。' } } },
 	},
 	tsx: { _hata: { _uiSetup: { switchConfirm: ({ ui }: { ui: string }) => `${ui} に切り替えますか？` } } },
 } }));
@@ -56,7 +60,7 @@ describe('UI切り替えモーダル', () => {
 	let animate: ReturnType<typeof vi.fn<HTMLElement['animate']>>;
 
 	async function settle() {
-		await new Promise(resolve => setTimeout(resolve, 25));
+		await new Promise(resolve => window.setTimeout(resolve, 25));
 		await nextTick();
 	}
 
@@ -66,6 +70,7 @@ describe('UI切り替えモーダル', () => {
 		app.mount(host);
 		await nextTick();
 	}
+
 	function unmountCurrent() {
 		app?.unmount();
 		app = undefined;
@@ -84,8 +89,8 @@ describe('UI切り替えモーダル', () => {
 		state.prefer.s.animation = true;
 		state.prefer.s.useBlurEffect = true;
 		state.prefer.s.useBlurEffectForModal = true;
-		host = document.createElement('div');
-		document.body.append(host);
+		host = window.document.createElement('div');
+		window.document.body.append(host);
 		reload = vi.spyOn(window.location, 'reload').mockImplementation(() => {});
 		assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
 		vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList);
@@ -95,16 +100,151 @@ describe('UI切り替えモーダル', () => {
 			cancelExit = vi.fn(() => rejectExit());
 			return { finished, cancel: cancelExit } as unknown as Animation;
 		});
-		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => setTimeout(() => callback(0), 0));
+		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(0), 0));
 		vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(animate);
 	});
 
 	afterEach(() => {
+		setActiveUi(undefined);
+		state.policies.canUseUiC = true;
 		app?.unmount();
 		app = undefined;
 		host.remove();
 		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
+	});
+
+	test('UI C を利用できない場合も設定検索の移動先を残し、切り替えを無効にする', async () => {
+		state.policies.canUseUiC = false;
+		try {
+			await mount();
+			const card = host.querySelector<HTMLButtonElement>('[data-ui="code"]')!;
+			expect(card.disabled).toBe(true);
+			expect(card.textContent).toContain('このロールでは利用できません');
+			card.click();
+			await settle();
+			expect(state.storage.get('ui')).toBe('simple');
+			expect(animate).not.toHaveBeenCalled();
+		} finally {
+			state.policies.canUseUiC = true;
+		}
+	});
+
+	test.each(['simple', 'code'])('一時指定の UI C から %s を選ぶと URL 指定を外して選択を保存する', async type => {
+		setActiveUi('code');
+		try {
+			await mount();
+			expect(host.querySelector('[data-ui="code"]')?.getAttribute('aria-pressed')).toBe('true');
+			host.querySelector<HTMLButtonElement>('[data-ui="' + type + '"]')!.click();
+			finishExit();
+			await settle();
+			expect(state.storage.get('ui')).toBe(type);
+			expect(assign).toHaveBeenCalledWith('/');
+		} finally {
+			setActiveUi(undefined);
+		}
+	});
+
+	test.each(['virtual', 'simple', 'hataskey3'])('既定が UI C でも一時表示中の %s だけを使用中にし、UI C を選べばホームに戻る', async type => {
+		state.storage.set('ui', 'code');
+		state.prefer.s.animation = false;
+		setActiveUi(type);
+		await mount();
+
+		const selected = host.querySelectorAll('[data-ui][aria-pressed="true"]');
+		expect(selected).toHaveLength(1);
+		expect(selected[0].getAttribute('data-ui')).toBe(type);
+		expect(selected[0].textContent).toContain('使用中');
+		button('Hataskey UI C').click();
+		await settle();
+		expect(assign).toHaveBeenCalledExactlyOnceWith('/');
+		expect(reload).not.toHaveBeenCalled();
+		expect(state.storage.get('ui')).toBe('code');
+	});
+
+	test('UI C のロールを失ったときは標準 UI を使用中にし、選んだときだけ既定も変える', async () => {
+		state.storage.set('ui', 'code');
+		state.policies.canUseUiC = false;
+		state.prefer.s.animation = false;
+		setActiveUi('simple');
+		await mount();
+
+		const code = button('Hataskey UI C');
+		const standard = host.querySelector<HTMLButtonElement>('[data-ui="simple"]')!;
+		expect(code.disabled).toBe(true);
+		expect(code.getAttribute('aria-pressed')).toBe('false');
+		expect(standard.getAttribute('aria-pressed')).toBe('true');
+		expect(standard.textContent).toContain('使用中');
+		code.click();
+		await settle();
+		expect(assign).not.toHaveBeenCalled();
+		expect(reload).not.toHaveBeenCalled();
+		expect(state.storage.get('ui')).toBe('code');
+		standard.click();
+		await settle();
+		expect(state.storage.get('ui')).toBe('simple');
+	});
+
+	test('既定も表示中の UI も UI C なら選び直しても画面を移動しない', async () => {
+		state.storage.set('ui', 'code');
+		setActiveUi('code');
+		await mount();
+
+		const code = button('Hataskey UI C');
+		expect(code.getAttribute('aria-pressed')).toBe('true');
+		code.click();
+		await settle();
+		expect(closed).toHaveBeenCalledTimes(1);
+		expect(animate).not.toHaveBeenCalled();
+		expect(assign).not.toHaveBeenCalled();
+		expect(reload).not.toHaveBeenCalled();
+	});
+
+	test.each(['virtual', 'simple', 'hataskey3', 'default', 'deck'])('URL で表示中の %s を選び直すと UI C から既定を変更できる', async type => {
+		state.storage.set('ui', 'code');
+		state.prefer.s.animation = false;
+		setActiveUi(type);
+		const url = window.location.href;
+		try {
+			window.history.replaceState(null, '', '?ui=' + type);
+			await mount();
+			const card = host.querySelector<HTMLButtonElement>('[data-ui="' + type + '"]')!;
+			expect(card.getAttribute('aria-pressed')).toBe('true');
+			expect(state.storage.get('ui')).toBe('code');
+			card.click();
+			await settle();
+			expect(state.storage.get('ui')).toBe(type);
+			expect(assign).toHaveBeenCalledExactlyOnceWith('/');
+			expect(reload).not.toHaveBeenCalled();
+		} finally {
+			window.history.replaceState(null, '', url);
+		}
+	});
+
+	test('URL 指定の UI V から既定の標準 UI に戻るとき、同じ URL を再読み込みしない', async () => {
+		state.prefer.s.animation = false;
+		setActiveUi('virtual');
+		const url = window.location.href;
+		try {
+			window.history.replaceState(null, '', '?ui=virtual');
+			await mount();
+			host.querySelector<HTMLButtonElement>('[data-ui="simple"]')!.click();
+			await settle();
+			expect(state.storage.get('ui')).toBe('simple');
+			expect(assign).toHaveBeenCalledExactlyOnceWith('/');
+			expect(reload).not.toHaveBeenCalled();
+		} finally {
+			window.history.replaceState(null, '', url);
+		}
+	});
+
+	test('UI C を選んだ場合は専用の画面を保存してホームから開く', async () => {
+		await mount();
+		button('Hataskey UI C').click();
+		finishExit();
+		await settle();
+		expect(state.storage.get('ui')).toBe('code');
+		expect(assign).toHaveBeenCalledWith('/');
 	});
 
 	test('アニメーション終了まで保存を待ち、連続選択でも一度だけ切り替える', async () => {
@@ -122,10 +262,14 @@ describe('UI切り替えモーダル', () => {
 		expect(assign).toHaveBeenCalledTimes(1);
 	});
 
-	test('lists Hataskey UI V after UI S and saves virtual', async () => {
+	test('lists Hataskey UI C between UI S and UI V and saves virtual', async () => {
 		await mount();
 		const cards = [...host.querySelectorAll('[data-ui]')].map(el => el.getAttribute('data-ui'));
-		expect(cards.slice(0, 3)).toEqual(['simple', 'hataskey3', 'virtual']);
+		expect(cards.slice(0, 4)).toEqual(['simple', 'hataskey3', 'code', 'virtual']);
+		const code = host.querySelector<HTMLButtonElement>('[data-ui="code"]')!;
+		expect([...code.querySelectorAll('span')].some(el => el.textContent === 'Hataskey UI C')).toBe(true);
+		expect(code.textContent).not.toContain('C[Code]');
+		expect(code.textContent).toContain('C（Code）では、タイムライン');
 		const card = host.querySelector<HTMLButtonElement>('[data-ui="virtual"]')!;
 		expect(card.textContent).toContain('Hataskey UI V');
 		expect(card.textContent).toContain('焚き火を囲むバルコニーで過ごす、V(Virtual)な体験を');
@@ -226,10 +370,10 @@ describe('UI切り替えモーダル', () => {
 		button('Misskey UI').click();
 		await settle();
 		expect(host.textContent).toContain('このUIは非推奨です。');
-		expect(document.activeElement).toBe(button('戻る'));
+		expect(window.document.activeElement).toBe(button('戻る'));
 		button('戻る').click();
 		await settle();
-		expect(document.activeElement).toBe(button('Misskey UI'));
+		expect(window.document.activeElement).toBe(button('Misskey UI'));
 		expect(state.storage.get('ui')).toBe('simple');
 		button('Misskey UI').click();
 		await settle();

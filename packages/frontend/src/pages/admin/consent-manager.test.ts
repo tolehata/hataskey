@@ -16,6 +16,7 @@ const { api, copy } = vi.hoisted(() => ({
 		customFontConsented: 'フォント同意済み', customFontNotConsented: 'フォント未同意',
 		mascotConsented: 'マスコット同意済み', mascotNotConsented: 'マスコット未同意',
 		noteCharmConsented: 'チャーム同意済み', noteCharmNotConsented: 'チャーム未同意', noteCharmAgreedAt: 'チャーム同意日時',
+		hataboConsented: 'HATabo同意済み', hataboNotConsented: 'HATabo未同意',
 		drawingConsented: 'Hatadint同意済み', drawingNotConsented: 'Hatadint未同意',
 		drawingFirstAgreedAt: '初回同意日時', drawingVersion: '同意した版',
 		matchingUsers: '該当ユーザー数', noUsers: '該当するユーザーがいません', loadMore: 'もっと読み込む', refresh: '更新',
@@ -96,7 +97,7 @@ describe('Hatadintの管理者向け同意一覧', () => {
 		expect(container.querySelector<HTMLTimeElement>(`time[datetime="${consentDate}"]`)?.dateTime).toBe(consentDate);
 		expect(container.querySelector(`time[datetime="${consentDate}"]`)?.textContent).toMatch(/\d{1,2}:\d{2}/);
 		expect([...container.querySelectorAll('button')].map(item => item.textContent)).toEqual([
-			copy.all, copy.externalTlConsented, copy.customFontConsented, copy.mascotConsented, copy.noteCharmConsented, copy.noteCharmNotConsented, copy.drawingConsented, copy.drawingNotConsented,
+			copy.all, copy.externalTlConsented, copy.customFontConsented, copy.mascotConsented, copy.noteCharmConsented, copy.noteCharmNotConsented, copy.drawingConsented, copy.drawingNotConsented, copy.hataboConsented, copy.hataboNotConsented,
 		]);
 		expect(api).toHaveBeenCalledExactlyOnceWith('admin/hata/consent-list', { limit: 50, offset: 0, filter: 'all', username: null });
 	});

@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文脈、注釈、投票、添付、公開範囲を扱う。
 -->
 <template>
-<div ref="rootEl" data-hk3-composer-menus :class="$style.root" :data-compact="compact ? 'true' : undefined" :data-deck="deck ? 'true' : undefined" :data-menu="menuPlacement" :data-position="composerPosition" :data-busy="submitting || postDelay.active.value || popupMenuCount > 0 || guideAnchor != null || inlineMenuOpen ? 'true' : undefined" :data-reduced-motion="reducedMotion ? 'true' : undefined" @compositionstart.capture="composing = true" @compositionend.capture="composing = false">
+<div ref="rootEl" :data-chat-composer="postContext?.activity ? true : undefined" data-hk3-composer-menus :class="$style.root" :data-compact="compact ? 'true' : undefined" :data-deck="deck ? 'true' : undefined" :data-menu="menuPlacement" :data-position="composerPosition" :data-busy="submitting || postDelay.active.value || popupMenuCount > 0 || guideAnchor != null || inlineMenuOpen ? 'true' : undefined" :data-reduced-motion="reducedMotion ? 'true' : undefined" @compositionstart.capture="composing = true" @compositionend.capture="composing = false">
 	<div :class="$style.confirmationStage" :style="confirmationStageHeight == null ? undefined : { height: `${confirmationStageHeight}px` }" :data-confirmation="confirmationActive ? 'true' : undefined">
 	<div ref="draftLayerEl" :class="$style.draftLayer" :data-inactive="confirmationActive ? 'true' : undefined" :inert="confirmationActive" :aria-hidden="confirmationActive">
 	<div :class="$style.ctxWrap" :data-open="context ? 'true' : undefined" :inert="!context" :aria-hidden="!context">
@@ -14,8 +14,8 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 					<component :is="shownContext?.kind === 'quote' ? Quote : shownContext?.kind === 'channel' ? Tv : Reply" :size="16" :class="$style.ctxIcon"/>
 					<b :class="$style.ctxKind">{{ shownContext?.kind === 'quote' ? copy.quote : shownContext?.kind === 'channel' ? copy.channel : copy.reply }}</b>
 					<MkAvatar v-if="shownContext?.note" :user="shownContext.note.user" :class="$style.ctxAvatar"/>
-					<b :class="$style.ctxName"><MkUserName v-if="shownContext?.note" :user="shownContext.note.user"/><template v-else-if="shownContext?.channel">{{ shownContext.channel.name }}</template></b>
-					<button type="button" :class="$style.ctxClear" :title="copy.clearContext" :aria-label="copy.clearContext" @pointerdown="preserveContextInputFocus" @click="clearContext"><X :size="16"/></button>
+					<b :class="$style.ctxName"><MkUserName v-if="shownContext?.note" :rich="!!postContext?.activity" :user="shownContext.note.user"/><template v-else-if="shownContext?.channel">{{ shownContext.channel.name }}</template></b>
+					<button v-if="!threadReply && !threadChannel" type="button" :class="$style.ctxClear" :title="copy.clearContext" :aria-label="copy.clearContext" @pointerdown="preserveContextInputFocus" @click="clearContext"><X :size="16"/></button>
 				</div>
 				<span v-if="shownContext?.note && !shownContext.note.isHidden && (shownContext.note.cw != null || shownContext.note.text)" :class="$style.ctxText"><Mfm :text="shownContext.note.cw ?? shownContext.note.text ?? ''" :plain="true" :author="shownContext.note.user" :emojiUrls="shownContext.note.emojis"/></span>
 				<span v-else-if="shownContext?.note && !shownContext.note.isHidden && shownContext.note.files?.length" :class="$style.ctxText">{{ copy.attachmentsOnly }}</span>
@@ -25,7 +25,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 
 	<div v-if="!composerChannel && visibility === 'specified'" :class="$style.recipients">
 		<span :class="$style.recipientsLabel"><AtSign :size="14"/>{{ copy.recipients }}</span>
-		<button v-for="user in visibleUsers" :key="user.id" type="button" :class="$style.recipient" :title="copy.removeRecipient" @click="removeVisibleUser(user)"><MkAvatar :user="user" :class="$style.recipientAvatar"/><MkUserName :user="user"/><X :size="13"/></button>
+		<button v-for="user in visibleUsers" :key="user.id" type="button" :class="$style.recipient" :title="copy.removeRecipient" @click="removeVisibleUser(user)"><MkAvatar :user="user" :class="$style.recipientAvatar"/><MkUserName :rich="!!postContext?.activity" :user="user"/><X :size="13"/></button>
 		<button type="button" :class="$style.recipientAdd" @click="pickMention"><Plus :size="14"/>{{ copy.addRecipient }}</button>
 	</div>
 
@@ -79,7 +79,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 	</div>
 	<div v-if="editingNote" :class="$style.editing">
 		<Pencil :size="15"/><b>{{ i18n.ts.edit }}</b>
-		<button type="button" :class="$style.ctxClear" :title="i18n.ts.cancel" @click="cancelEditing"><X :size="16"/></button>
+		<button v-if="!threadReply && !threadChannel" type="button" :class="$style.ctxClear" :title="i18n.ts.cancel" @click="cancelEditing"><X :size="16"/></button>
 	</div>
 	<div ref="pillEl" :class="$style.pill" :style="pillStyle" :data-focused="focused ? 'true' : undefined" :data-waiting="postDelay.active.value ? 'true' : undefined">
 		<span v-if="postDelay.active.value" :class="$style.delayRail" aria-hidden="true"><span :style="{ transform: `scaleX(${postDelay.progress.value})` }"></span></span>
@@ -117,7 +117,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 					<component :is="currentVisibility.icon" :size="15"/><span v-if="!compact" :class="$style.btnLabel">{{ currentVisibility.label }}</span><ChevronUp :size="13" :class="$style.visChevron"/>
 				</button>
 				</div>
-			<button type="button" :class="$style.fedBtn" :data-local="effectiveLocalOnly ? 'true' : undefined" :title="effectiveLocalOnly ? copy.localOnlyTitle : copy.federateTitle" :disabled="composerChannel != null" @click="toggleLocalOnly">
+			<button type="button" :class="$style.fedBtn" :data-local="effectiveLocalOnly ? 'true' : undefined" :title="effectiveLocalOnly ? copy.localOnlyTitle : copy.federateTitle" :disabled="composerChannel != null || threadReply?.localOnly" @click="toggleLocalOnly">
 				<component :is="effectiveLocalOnly ? GlobeLock : Rocket" :size="15"/><span v-if="!compact" :class="$style.btnLabel">{{ effectiveLocalOnly ? copy.localOnly : copy.federate }}</span>
 			</button>
 			<div :class="$style.meter" :title="copy.remaining" :data-over="overLimit ? 'true' : undefined">
@@ -153,7 +153,7 @@ Hataskey UI 3: 画面下の投稿欄。返信・引用・チャンネルの文�
 					<button v-for="tool in tools" :key="tool.id" type="button" role="menuitemcheckbox" :aria-checked="tool.active" :class="$style.toolItem" :data-active="tool.active ? 'true' : undefined" @click="runTool(tool.id, $event)"><component :is="tool.icon" :size="18" :class="$style.menuItemIcon"/><span :class="$style.menuItemLabel">{{ tool.label }}</span></button>
 				</template>
 				<template v-else-if="inlineMenuKind === 'visibility'">
-					<button v-for="v in visibilityOptions" :key="v.value" type="button" role="menuitemradio" :aria-checked="v.value === visibility" :class="$style.visItem" :data-active="v.value === visibility ? 'true' : undefined" @click="setVisibility(v.value)"><span :class="$style.menuItemLabel">{{ v.label }}</span><component :is="v.icon" :size="18" :class="$style.menuItemIcon"/><span :class="$style.menuCheckSlot"><Check v-if="v.value === visibility" :size="15" aria-hidden="true"/></span></button>
+					<button v-for="v in allowedVisibility" :key="v.value" type="button" role="menuitemradio" :aria-checked="v.value === visibility" :class="$style.visItem" :data-active="v.value === visibility ? 'true' : undefined" @click="setVisibility(v.value)"><span :class="$style.menuItemLabel">{{ v.label }}</span><component :is="v.icon" :size="18" :class="$style.menuItemIcon"/><span :class="$style.menuCheckSlot"><Check v-if="v.value === visibility" :size="15" aria-hidden="true"/></span></button>
 				</template>
 				<template v-else-if="inlineMenuKind === 'attachment'">
 					<div :class="$style.menuHead"><button type="button" :class="$style.menuBack" :title="i18n.ts.close" @click="closeInlineMenu(true)"><ChevronLeft :size="18"/></button><span>{{ copy.attach }}</span></div>
@@ -186,6 +186,7 @@ import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
 import MkEventEditor from '@/components/MkEventEditor.vue';
 import * as os from '@/os.js';
 import { $i, incNotesCount, notesCount } from '@/i.js';
+import { focusEditable } from '@/utility/focus-editable.js';
 import { i18n } from '@/i18n.js';
 import { versatileLang } from '@/utility/intl-const.js';
 import { instance } from '@/instance.js';
@@ -231,6 +232,8 @@ const props = withDefaults(defineProps<{
 	compact?: boolean;
 	deck?: boolean;
 	draftId?: string;
+	threadReply?: Misskey.entities.Note;
+	threadChannel?: { id: string; name: string };
 	// デッキの投稿窓・カラムでは上に開くと枠からはみ出すため、メニューを下へ開く。
 	menuPlacement?: 'up' | 'down';
 	/** 旗鯖fork(2026-11-20): 公開範囲の枠色を、投稿欄の中ではなく入れ物（スマホの下のナビとつながるケース）の縁に描かせる。色と幅は ring で渡す */
@@ -244,7 +247,7 @@ const props = withDefaults(defineProps<{
 });
 const emit = defineEmits<{ posted: [] }>();
 
-const composerPosition = computed(() => props.compact && !props.deck ? 'bottom' : prefer.r.hataskeyUi3ComposerPosition.value);
+const composerPosition = computed(() => postContext?.activity || (props.compact && !props.deck) ? 'bottom' : prefer.r.hataskeyUi3ComposerPosition.value);
 
 type Visibility = 'public' | 'home' | 'followers' | 'specified';
 type Channel = { id: string; name: string; isPrivate?: boolean };
@@ -288,6 +291,7 @@ function onSendClick(): void {
 function onSendContextMenu(ev: MouseEvent): void {
 	if (menuByLongPress) ev.preventDefault();
 }
+
 const attachTriggerEl = shallowRef<HTMLButtonElement | null>(null);
 const emojiTriggerEl = shallowRef<HTMLButtonElement | null>(null);
 const visTriggerEl = shallowRef<HTMLButtonElement | null>(null);
@@ -309,7 +313,28 @@ const localOnly = ref<boolean>(prefer.s.rememberNoteVisibility ? store.s.localOn
 // 旗鯖fork(2026-11-26): 「公開範囲のコピー」で当てた公開範囲を、1回投稿したら写す前へ戻す
 const visibilityCopy = createVisibilityCopySession({ visibility, localOnly });
 const visibleUsers = ref<Misskey.entities.UserLite[]>([]);
-const context = ref<ComposerContext | null>(null);
+// スレッド専用欄の返信先は画面で決まる。下書き復元や送信後のクリアでも外さない。
+const freeContext = ref<ComposerContext | null>(null);
+const context = computed<ComposerContext | null>({
+	get: (): ComposerContext | null => props.threadReply
+		? { kind: 'reply', note: props.threadReply, channel: props.threadReply.channel ?? null }
+		: props.threadChannel ? { kind: 'channel', channel: props.threadChannel } : freeContext.value,
+	set: value => { if (!props.threadReply && !props.threadChannel) freeContext.value = value; },
+});
+
+function limitVisibility(value: Visibility): Visibility {
+	const target = props.threadReply;
+	if (!target || target.channel) return value;
+	if (value === 'public' && target.visibility === 'home') return 'home';
+	if ((value === 'public' || value === 'home') && target.visibility === 'followers') return 'followers';
+	return value;
+}
+
+watch([() => props.threadReply, visibility, localOnly], () => {
+	if (!props.threadReply) return;
+	visibility.value = limitVisibility(visibility.value);
+	if (props.threadReply.localOnly) localOnly.value = true;
+}, { immediate: true, flush: 'sync' });
 // 「編集」で開いたときの元ノート。送信は新規投稿ではなく、このノートの更新になる。
 const editingNote = shallowRef<Misskey.entities.Note | null>(null);
 const autoRenote = ref<AutoRenoteOptions | null>(null);
@@ -332,7 +357,7 @@ const composerDraft = useHataFormDraft({
 		visibility: visibility.value,
 		localOnly: localOnly.value,
 		visibleUsers: visibleUsers.value,
-		context: context.value,
+		context: freeContext.value,
 		editingNote: editingNote.value,
 		autoRenote: autoRenote.value,
 	}),
@@ -353,7 +378,7 @@ const composerDraft = useHataFormDraft({
 		localOnly.value = data.localOnly;
 		visibleUsers.value = data.visibleUsers;
 		context.value = data.context;
-		editingNote.value = data.editingNote;
+		editingNote.value = props.threadReply || props.threadChannel ? null : data.editingNote;
 		autoRenote.value = data.autoRenote ?? null;
 		lastContext.value = data.context;
 	},
@@ -433,6 +458,7 @@ const pillStyle = computed(() => {
 	const width = prefer.r['postFormVisibilityBorder.width'].value;
 	const colorKey = composerChannel.value ? 'public' : visibility.value;
 	const color = prefer.r[`postFormVisibilityBorder.color.${colorKey}`].value;
+	if (postContext?.activity && width <= 0) return undefined;
 	if (!props.deck) return {
 		'--hk3-composer-ring-content': width > 0 ? "''" : 'none',
 		'--hk3-composer-ring-color': color,
@@ -450,7 +476,7 @@ const maxLength = computed(() => instance.maxNoteTextLength ?? 3000);
 const characterCount = computed(() => Array.from(draftText.value).length);
 const overLimit = computed(() => characterCount.value > maxLength.value);
 const hasValidContent = computed(() => !overLimit.value && (draftText.value.trim().length > 0 || draftFiles.value.length > 0 || pollEnabled.value || event.value != null));
-const canSubmit = computed(() => !confirmationActive.value && !submitting.value && pendingAttachments.value === 0 && hasValidContent.value);
+const canSubmit = computed(() => props.threadReply?.visibility !== 'specified' && !confirmationActive.value && !submitting.value && pendingAttachments.value === 0 && hasValidContent.value);
 const placeholder = computed(() => {
 	if (context.value?.kind === 'reply' && context.value.note) return i18n.tsx._hata._hataskeyUi3.replyTo({ name: context.value.note.user.name || context.value.note.user.username });
 	if (context.value?.kind === 'quote') return copy.quotePlaceholder;
@@ -472,6 +498,7 @@ const visibilityOptions: { value: Visibility; label: string; icon: Component }[]
 	{ value: 'followers', label: i18n.ts._visibility.followers, icon: Lock },
 	{ value: 'specified', label: i18n.ts._visibility.specified, icon: Mail },
 ];
+const allowedVisibility = computed(() => visibilityOptions.filter(v => limitVisibility(v.value) === v.value));
 const currentVisibility = computed(() => composerChannel.value
 	? { label: copy.channel, icon: Tv }
 	: visibilityOptions.find(v => v.value === visibility.value) ?? visibilityOptions[0]);
@@ -704,11 +731,19 @@ async function addFiles(loader: () => Promise<Misskey.entities.DriveFile[]>, gen
 	// Clipboard uploader settles on cancel; existing menu pickers may remain pending.
 	activeAttachmentOperations.value++;
 	if (blockSubmit) pendingAttachments.value++;
+	const report = blockSubmit ? postContext?.attachment?.() : undefined;
+	let added: string[] = [];
 	try {
 		const files = await loader();
-		if (generation === draftGeneration && canAttach()) appendDraftFiles(files);
+		if (generation === draftGeneration && canAttach()) {
+			const before = draftFiles.value.length;
+			appendDraftFiles(files);
+			added = draftFiles.value.slice(before).map(file => file.id);
+			if (added.length && !blockSubmit) postContext?.attachment?.()(added);
+		}
 	} catch { /* 選択・アップロードの取り消し、アップローダー側で通知済みの失敗 */
 	} finally {
+		report?.(added);
 		activeAttachmentOperations.value--;
 		if (blockSubmit && generation === draftGeneration) pendingAttachments.value--;
 	}
@@ -1044,14 +1079,20 @@ async function submitDraft() {
 		}
 	}
 	if (unmounted || generation !== draftGeneration || pendingAttachments.value > 0) return;
-	if (postData == null || typeof postData !== 'object') {
+	if (postData == null || typeof postData !== 'object' || ((props.threadReply || props.threadChannel) && (
+		postData.replyId !== props.threadReply?.id || postData.renoteId != null ||
+		(postData.channelId ?? null) !== (composerChannel.value?.id ?? null) ||
+		postData.visibility !== effectiveVisibility.value || postData.localOnly !== effectiveLocalOnly.value
+	))) {
 		await os.alert({ type: 'error', text: copy.pluginInvalidPost });
 		return;
 	}
 
 	if (postSendDelayEnabled.value && !editing) {
 		sendState.value = 'countdown';
+		postContext?.activity?.('waiting', undefined, Array.isArray(postData.fileIds) ? postData.fileIds : []);
 		if (!await postDelay.begin(postSendDelaySeconds.value)) {
+			postContext?.activity?.('cancelled');
 			sendState.value = 'idle';
 			return;
 		}
@@ -1059,6 +1100,7 @@ async function submitDraft() {
 	if (unmounted || generation !== draftGeneration || pendingAttachments.value > 0) return;
 
 	sendState.value = 'sending';
+	postContext?.activity?.('writing', undefined, Array.isArray(postData.fileIds) ? postData.fileIds : []);
 	try {
 		if (editing) {
 			const fileIds = Array.isArray(postData.fileIds) ? postData.fileIds : submittedFiles.map(file => file.id);
@@ -1078,9 +1120,10 @@ async function submitDraft() {
 				event: postData.event ?? null,
 				disableRightClick: editing.disableRightClick ?? false,
 			} as any);
+			postContext?.activity?.('edited', editing);
 			if (unmounted || submittedGeneration !== draftGeneration) return;
 			sendState.value = 'success';
-			pushHk3Toast({ icon: 'pencil', text: i18n.ts.noteEdited });
+			if (!postContext?.activity) pushHk3Toast({ icon: 'pencil', text: i18n.ts.noteEdited });
 			if (submittedDraftIsCurrent()) {
 				clearComposer();
 				emit('posted');
@@ -1094,12 +1137,14 @@ async function submitDraft() {
 			console.error('Hataskey UI 3 post context begin failed', error);
 		}
 		if (submittedAutoRenote && (postData.visibility !== 'public' || postData.channelId != null)) {
+			postContext?.activity?.('cancelled');
 			await os.alert({ type: 'warning', text: i18n.ts._autoRenote.composeUnavailable });
 			cancelPostReceipt();
 			return;
 		}
 		const result = await misskeyApi('notes/create', postData as any);
 		const created = result?.createdNote;
+		postContext?.activity?.('sent', created);
 		if (created && submittedAutoRenote) await registerPostedAutoRenote(created, submittedAutoRenote);
 		if (created) {
 			globalEvents.emit('notePosted', created);
@@ -1133,7 +1178,7 @@ async function submitDraft() {
 		if (now.getHours() <= 3) claimAchievement('postedAtLateNight');
 		if (now.getMinutes() === 0 && now.getSeconds() === 0) claimAchievement('postedAt0min0sec');
 		sendState.value = 'success';
-		pushHk3Toast({
+		if (!postContext?.activity) pushHk3Toast({
 			icon: submittedContext?.kind === 'reply' ? 'reply' : submittedContext?.kind === 'quote' ? 'quote' : 'send',
 			text: (submittedContext?.kind === 'reply' ? copy.replied : submittedContext?.kind === 'quote' ? copy.quoted : copy.posted) + (postData.localOnly && !postData.channelId ? copy.localOnlySuffix : ''),
 		});
@@ -1145,6 +1190,7 @@ async function submitDraft() {
 		visibilityCopy.restoreAfterPost();
 		await wait(900);
 	} catch (error) {
+		postContext?.activity?.('failed');
 		cancelPostReceipt();
 		if (unmounted || generation !== draftGeneration) return;
 		console.error('Hataskey UI 3 post failed', error);
@@ -1157,6 +1203,7 @@ async function submitDraft() {
 
 /** MkNote・ノート詳細などからの返信・引用要求を、この投稿欄で受け取る。 */
 function adopt(request: PostFormProps): boolean {
+	if (props.threadReply || props.threadChannel) return false;
 	if (!hk3CanAdoptPostForm(request)) return false;
 	if (editingNote.value && !request.initialNote) return false;
 	if (confirmationActive.value) focusAfterConfirmation = true;
@@ -1212,7 +1259,8 @@ function focus() {
 	if (confirmationActive.value) { focusAfterConfirmation = true; return; }
 	void nextTick(() => {
 		if (confirmationActive.value) return;
-		inputEl.value?.focus({ preventScroll: true });
+		if (postContext?.activity) focusEditable(inputEl.value);
+		else inputEl.value?.focus({ preventScroll: true });
 		resizeInput();
 	});
 }
@@ -2403,13 +2451,13 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 :global(html[data-hk3-size='small']) .root[data-compact] .pollInput { font-size: 16px; }
 
 // The mobile dock owns the shared inset; avoid stacking a second frame's padding.
-.root[data-compact]:not([data-deck]) {
+.root[data-compact]:not([data-deck], [data-chat-composer]) {
 	padding: 0;
 	.pill { padding: 0; }
 }
 
 // Mobile dock: a plain 44 × 40 send target.
-.root[data-compact]:not([data-deck]) .send {
+.root[data-compact]:not([data-deck], [data-chat-composer]) .send {
 	width: 44px;
 	height: 40px;
 	background: color-mix(in srgb, var(--hk3-text) 5%, transparent);
@@ -2422,5 +2470,71 @@ defineExpose({ adopt, focus, openConfirmation, cancelConfirmation, confirmationA
 	&::before { content: none; }
 	&:hover:not(:disabled) { background: color-mix(in srgb, var(--hk3-text) 9%, transparent); box-shadow: none; }
 	&:active:not(:disabled) { background: color-mix(in srgb, var(--hk3-text) 13%, transparent); }
+}
+
+// UI C では小画面用ドックの余白リセットを適用せず、枠の内側に入力と操作を収める。
+.root[data-chat-composer] {
+	--hk3-accent: var(--hl-accent);
+	--hk3-accent-100: var(--hl-accent-soft);
+	--hk3-accent-800: var(--hl-accent);
+	--hk3-text: var(--hl-text);
+	--hk3-divider: var(--hl-line2);
+	width: 100%;
+	padding: 0;
+	box-sizing: border-box;
+	.pill {
+		box-sizing: border-box;
+		grid-template-columns: minmax(0, 1fr);
+		border: 1px solid var(--hk3-composer-ring-color, var(--hl-line2));
+		border-radius: 25px;
+		padding: 9px 12px 11px;
+		background: var(--hl-panel);
+		box-shadow: 0 3px 12px #0000000d, 0 12px 32px -12px #00000026;
+		&::after { display: none; }
+		&:not([data-waiting])::before { opacity: 1; filter: none; inset: -1px; }
+		&[data-focused] { border-color: var(--hk3-composer-ring-color, color-mix(in srgb, var(--hl-accent) 66%, var(--hl-line2))); }
+	}
+	.input { padding: 9px 7px 6px; font-size: max(15px, 1em); line-height: 1.6; }
+	.ctx, .cwRow, .recipients, .editing, .autoRenote, .poll, .preview { border-radius: 17px; background: var(--hl-panel); }
+	.iconBtn, .shortcut, .visBtn, .fedBtn, .ctxClear, .sendCancelButton {
+		-webkit-tap-highlight-color: transparent;
+		border-radius: 999px;
+		color: var(--hl-sub);
+		&:not(:disabled):is(:hover, :active, [data-active], [data-open], [aria-expanded=true]) {
+			background: var(--hl-accent-soft);
+			border-color: transparent;
+			color: var(--hl-accent);
+		}
+	}
+	.visBtn, .fedBtn, .meter { background: var(--hl-panel2); color: var(--hl-text); border-radius: 999px; }
+	.fedBtn[data-local] { color: var(--hl-accent); background: var(--hl-accent-soft); }
+	.visChevron, .input::placeholder { color: var(--hl-sub); }
+	.send {
+		border-radius: 50%;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		background: var(--hl-accent-fill);
+		color: var(--hl-on-accent);
+		-webkit-tap-highlight-color: transparent;
+		&::before { content: none; }
+		&:not(:disabled):not([aria-disabled=true]):is(:hover, :active) { filter: brightness(.93); }
+		&[data-state=failure] { background: var(--MI_THEME-error); color: white; }
+		&[data-state=idle]:is(:disabled, [aria-disabled=true]) { color: var(--hl-muted); background: var(--hl-panel2); opacity: 1; }
+	}
+	&[data-compact] {
+		.pill { border-radius: 23px; padding: 6px 9px 9px; }
+		.input, .cwInput, .pollInput { font-size: max(16px, 1em); }
+		.input { padding-inline: 7px; max-height: min(120px, 25dvh); }
+		.send { width: 38px; height: 38px; }
+	}
+}
+@container (max-width: 325px) {
+	.root[data-chat-composer] {
+		.row { gap: 1px; }
+		.iconBtn { width: 29px; height: 32px; padding: 0; }
+		.meter { display: none; }
+		.fedBtn, .visBtn { width: 30px; padding: 0; }
+	}
 }
 </style>

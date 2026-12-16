@@ -27,7 +27,7 @@ export const meta = {
 export const paramDef = {
 	type: 'object',
 	properties: {
-		type: { type: 'string', enum: ['drawing', 'noteCharm'], default: 'drawing' },
+		type: { type: 'string', enum: ['drawing', 'noteCharm', 'hatabo'], default: 'drawing' },
 	},
 	required: [],
 } as const;
@@ -40,6 +40,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const profile = await this.userProfilesRepository.findOneByOrFail({ userId: me.id });
+			if (ps.type === 'hatabo') {
+				return {
+					agreed: profile.hataConsentHataboDate != null,
+					agreedAt: profile.hataConsentHataboDate?.toISOString() ?? null,
+					version: profile.hataConsentHataboVersion,
+				};
+			}
 			if (ps.type === 'noteCharm') {
 				return {
 					agreed: profile.hataConsentNoteCharm === true,

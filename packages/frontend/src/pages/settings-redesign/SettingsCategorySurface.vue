@@ -4,8 +4,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 <template>
 <section :class="$style.surface" :data-settings-bento-category="categoryId" :data-motion-enabled="motionEnabled ? 'true' : 'false'">
-	<section v-if="leadingDestinations.length" :class="$style.ownerCard" data-settings-leading-destinations data-settings-section-anchor="ui-shortcuts" data-settings-section-label="Hataskey UI / S" data-settings-section-icon="ti ti-layout" tabindex="-1">
-		<h3 :class="$style.cardTitle">Hataskey UI / S</h3>
+	<section v-if="leadingDestinations.length" :class="$style.ownerCard" data-settings-leading-destinations data-settings-section-anchor="ui-shortcuts" data-settings-section-label="Hataskey UI / S / C" data-settings-section-icon="ti ti-layout" tabindex="-1">
+		<h3 :class="$style.cardTitle">Hataskey UI / S / C</h3>
 		<div :class="$style.links">
 			<button v-for="destination in leadingDestinations" :key="destination.id" type="button" :class="$style.link" :data-settings-destination-id="destination.id" @click="emit('openDestination', destination.id, $event)">
 				<i :class="destination.icon" aria-hidden="true"></i>

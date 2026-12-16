@@ -384,6 +384,12 @@ export class MiUserProfile {
 		comment: 'Hatadint初回同意時の文面版',
 	})
 	public hataConsentDrawingVersion: string | null;
+
+	@Column('timestamp with time zone', { nullable: true })
+	public hataConsentHataboDate: Date | null;
+
+	@Column('varchar', { length: 32, nullable: true })
+	public hataConsentHataboVersion: string | null;
 	// ======== 旗鯖同意管理ここまで ========
 
 	// 旗鯖fork: マスコット機能のデータ(キャラ/表情/文言の紐付け)。

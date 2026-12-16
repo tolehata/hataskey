@@ -65,11 +65,11 @@ import { hatadyNotify } from '@/utility/hatady-ui.js';
 import { loadHySubjects, hySubjects } from '@/utility/hatady-subjects.js';
 import { i18n } from '@/i18n.js';
 const copy = i18n.ts._hata._hatady._subjects;
-const props = defineProps<{ subject?: HySubjectRow }>();
+const props = defineProps<{ subject?: HySubjectRow; initialValues?: Record<string, unknown> }>();
 const emit = defineEmits<{ (e: 'closed'): void; (e: 'done'): void }>();
 const dialog = ref<any>(),
-	name = ref(props.subject?.name || ''),
-	color = ref<string | null>(props.subject?.color ?? null),
+	name = ref(props.subject?.name ?? String(props.initialValues?.name ?? '')),
+	color = ref<string | null>(props.subject?.color ?? (typeof props.initialValues?.color === 'string' ? props.initialValues.color : null)),
 	busy = ref(false),
 	prompt = ref(false),
 	error = ref(''),

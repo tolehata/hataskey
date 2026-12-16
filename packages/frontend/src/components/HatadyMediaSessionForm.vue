@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { HatadyMediaWork, HatadyMediaSession, HatadyMediaSessionKind, HatadyMediaSuggestions } from '@/utility/hatady-media.js';
+import { initialHatadyValues } from '@/utility/hatady-form.js';
 import type { HatadyFormPage, HatadyFormValues } from '@/utility/hatady-form.js';
 import HatadyFormWizard from '@/components/HatadyFormWizard.vue';
 import type { HatadySurfaceVariant } from '@/utility/hatady-record-launcher.js';
@@ -18,20 +19,20 @@ import { initialSessionDetails, sessionDetailPages, sessionDetailsPayload, SESSI
 import { i18n } from '@/i18n.js';
 const composerCopy = i18n.ts._hata._hatady._wizardComposer;
 const sessionCopy = i18n.ts._hata._hatady._sessionWizard;
-const props = withDefaults(defineProps<{ work: HatadyMediaWork | null; editSession?: HatadyMediaSession; embedded?: boolean; variant?: HatadySurfaceVariant }>(), { embedded: false, variant: 'hatady' });
+const props = withDefaults(defineProps<{ initialValues?: Record<string, unknown>; work: HatadyMediaWork | null; editSession?: HatadyMediaSession; embedded?: boolean; variant?: HatadySurfaceVariant }>(), { embedded: false, variant: 'hatady' });
 const emit = defineEmits<{ (event: 'done', value: HatadyMediaSession): void; (event: 'closed'): void; (event: 'back'): void }>();
 const wizard = useTemplateRef('wizard'), source = props.editSession, isEdit = source != null;
 const workKind = props.work?.kind === 'movie' || source?.kind === 'movie_viewing' ? 'movie' : 'game';
 const workTitle = props.work?.title ?? String(source?.workSnapshot?.title ?? sessionCopy.workRecord);
 const draftId = isEdit ? `hatady:media-session:edit:${source.id}` : `hatady:media-session:create:${props.work?.id}`;
-const values = ref<HatadyFormValues>({
+const values = ref<HatadyFormValues>(initialHatadyValues({
 	...initialSessionDetails(source), sessionKind: source?.kind ?? (workKind === 'movie' ? 'movie_viewing' : 'game_play'),
 	date: localDateTime(source?.occurredAt).slice(0, 10), startedAt: source && Object.hasOwn(source, 'startedAt') ? source.startedAt ?? '' : source?.occurredAt ? localDateTime(source.occurredAt).slice(11) : '',
 	durationSeconds: source ? hatadySeconds(source) : workKind === 'movie' && props.work?.runtimeMinutes != null ? props.work.runtimeMinutes * 60 : null,
 	files: [...(source?.files ?? [])],
 	note: source?.note ?? '', noteSpoiler: source?.noteSpoiler ?? false, tags: [...(source?.tags ?? [])], visibility: source?.visibility ?? 'private',
 	viewingMode: source?.details?.viewingMode ?? props.work?.viewingMode ?? '', __results: {},
-});
+}, props.initialValues));
 const suggestions = ref<HatadyMediaSuggestions>({});
 const pages = computed<HatadyFormPage[]>(() => [
 	...(workKind === 'game' ? [{ id: 'type', title: sessionCopy.playQuestion, description: workTitle, fields: [f('sessionKind', i18n.ts._hata._hatady._media.sessionType, { type: 'choice', required: true, disabled: isEdit, options: SESSION_TYPE_OPTIONS })] }] : []),

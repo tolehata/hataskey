@@ -4,6 +4,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { initialHatadyValues } from '@/utility/hatady-form.js';
 import type { HatadyFormPage, HatadyFormValues } from '@/utility/hatady-form.js';
 import type { HatadyMediaWork } from '@/utility/hatady-media.js';
 import HatadyFormWizard from '@/components/HatadyFormWizard.vue';
@@ -20,20 +21,20 @@ const composerDefCopy = i18n.ts._hata._hatady._composerDefaults;
 
 const popup = useHataGoesPopup();
 const copy = i18n.ts._hata._hatady._wizardComposer;
-const props = withDefaults(defineProps<{ editLog?: any; kind?: 'study' | 'exercise' | 'work'; work?: HatadyMediaWork | null; initialBookId?: string; embedded?: boolean; variant?: HatadySurfaceVariant }>(), { embedded: false, work: null, variant: 'hatady' });
+const props = withDefaults(defineProps<{ initialValues?: Record<string, unknown>; editLog?: any; kind?: 'study' | 'exercise' | 'work'; work?: HatadyMediaWork | null; initialBookId?: string; embedded?: boolean; variant?: HatadySurfaceVariant }>(), { embedded: false, work: null, variant: 'hatady' });
 const emit = defineEmits<{ (event: 'done', value: any): void; (event: 'closed'): void; (event: 'back'): void }>();
 const wizard = useTemplateRef('wizard'), source = props.editLog, isEdit = source != null, kind = props.kind ?? source?.kind ?? 'study';
 const type = HATADY_ACTIVITY_CHOICES.find(choice => choice.value === kind) ?? HATADY_ACTIVITY_CHOICES[0];
 const draftId = isEdit ? `hatady:log:edit:${source.id}` : kind === 'study' ? (props.initialBookId ? `hatady:log:create:book:${props.initialBookId}` : 'hatady:log:create') : `hatady:log:${kind}:create`;
 const books = ref<any[]>([]), works = ref<HatadyMediaWork[]>([]);
-const values = ref<HatadyFormValues>({
+const values = ref<HatadyFormValues>(initialHatadyValues({
 	title: source?.title ?? props.work?.title ?? '', subject: source?.subject ?? props.work?.details?.genre ?? '', bookId: source?.bookId ?? source?.book?.id ?? props.initialBookId ?? '', selectedBook: source?.book ?? null,
 	mediaWorkId: source?.mediaWorkId ?? props.work?.id ?? '', pageFrom: source?.pageFrom ?? '', pageTo: source?.pageTo ?? '',
 	durationSeconds: source ? hatadySeconds(source) : null, date: localDateTime(source?.studiedAt).slice(0, 10), startedAt: source && Object.hasOwn(source, 'startedAt') ? source.startedAt ?? '' : source?.studiedAt ? localDateTime(source.studiedAt).slice(11) : '',
 	files: [...(source?.files ?? [])],
 	body: source?.body ?? '', tags: Array.isArray(source?.tags) ? [...source.tags] : source?.tag ? [source.tag] : [], visibility: source?.visibility ?? (source?.isPublic === false ? 'private' : 'public'),
 	calories: source?.details?.calories ?? '', place: source?.details?.place ?? '', nextStep: source?.details?.nextStep ?? '', note: source?.details?.note ?? '', pages: source?.details?.pages ?? '', spoiler: source?.details?.spoiler ?? false,
-});
+}, props.initialValues));
 const subjects = computed(() => [...new Set([values.value.subject, ...hySubjects.value.map(item => item.name)])].filter(Boolean));
 const pages = computed<HatadyFormPage[]>(() => [
 	{ id: 'basics', title: kind === 'exercise' ? copy.exerciseQuestion : kind === 'work' ? copy.workQuestion : kind === 'cooking' ? copy.cookingQuestion : copy.studyQuestion, fields: [

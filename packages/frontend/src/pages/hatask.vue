@@ -835,6 +835,7 @@ import { openHataskRecap } from '@/utility/hatask-recap-open.js';
 import { getUnsavedHataskReminderTimeZone } from '@/utility/hatask-mood-reminder.js';
 import { createHatadyCookingReturnPrompt } from '@/utility/hatady-cooking-return.js';
 import { $i } from '@/i.js';
+import { takeAgenda } from '@/hatabo/agenda-draft.js';
 import { useRouter } from '@/router.js';
 import { DI } from '@/di.js';
 import { useStream } from '@/stream.js';
@@ -927,7 +928,7 @@ const seasonalTreeCopy = i18n.ts._hata._seasonalTree;
 const copyx = i18n.tsx._hata._hatask._main;
 const plannerCopy = i18n.ts._hata._hatask._planner;
 const plannerCopyx = i18n.tsx._hata._hatask._planner;
-const props = withDefaults(defineProps<{ embedded?: boolean; requestedTab?: string; paneActive?: boolean }>(), { embedded: false, requestedTab: undefined, paneActive: true });
+const props = withDefaults(defineProps<{ embedded?: boolean; action?: string; requestedTab?: string; paneActive?: boolean }>(), { embedded: false, requestedTab: undefined, paneActive: true });
 const emit = defineEmits<{ exit: []; tabChange: [tab: string]; appearanceChange: [appearance: { theme: string; cssVars?: Record<string, string> }] }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
 useHataMascotSuppression(computed(() => !props.embedded || props.paneActive));
@@ -3000,6 +3001,30 @@ function hasBlankCalendarDraft(): boolean {
 		|| draft.visibility !== 'private' || draft.rsvp || !draft.notify || draft.allDay
 		|| draft.recurrence.frequency !== 'none' || draft.notifyTimings.join(',') !== '15分前,30分前');
 }
+
+// HATabo が用意した下書きは同一タブで一度だけ開く。保存は既存の予定編集画面で行う。
+const agendaAction = computed(() => props.action ?? routeRouter.currentRef.value.props.get('action'));
+watch([agendaAction, activeTab, dataLoaded, () => props.paneActive, plannerReadOnly], async ([action, tab, ready, active, locked]) => {
+	if (!$i || !ready || locked || tab !== 'cal' || props.embedded && !active || typeof action !== 'string') return;
+	const draft = takeAgenda($i.id, action);
+	if (!draft) return;
+	if (hasBlankCalendarDraft()) {
+		const { canceled } = await dialogs.confirm({ type: 'warning', text: plannerCopy._blankCalendar.replaceDraft });
+		if (canceled) return;
+	}
+	if (plannerReadOnly.value || activeTab.value !== 'cal' || agendaAction.value !== action || !hataskPageActive) return;
+	if (draft.date) setPlannerAnchor(parseIsoDate(draft.date));
+	resetEventEditor();
+	const date = draft.date || newEvent.value.date;
+	const start = draft.time || newEvent.value.timeStart;
+	const end = draft.end || clockPlusMinutes(start, 60);
+	newEvent.value = {
+		...newEvent.value, title: draft.title, date, timeStart: start, timeEnd: end,
+		dateEnd: !draft.allDay && end < start ? localDateKey(addCalendarDays(parseIsoDate(date), 1)) : date,
+		visibility: draft.visibility, rsvp: Boolean(draft.rsvp), allDay: Boolean(draft.allDay),
+	};
+	openEventDetailsModal(true);
+}, { flush: 'post' });
 
 async function createBlankCalendarEvent(): Promise<void> {
 	const target = blankCalendarTarget.value;

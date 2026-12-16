@@ -11,11 +11,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<nav :class="$style.htkPillTabsInner" :aria-label="i18n.ts.notifications" :inert="pullRefresh.state.value.height > 8">
 				<!-- 旗鯖fork: 選んだタブの塗りは 1 つのピルで描き、切り替えたら前のタブから滑らせる。字は幅が開く・閉じるのに合わせて出入りする -->
 				<HataSlidingPill :selected="tab"/>
-				<button v-for="t in headerTabs" :key="t.key" type="button" :class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" :aria-label="t.title" :aria-current="tab === t.key ? 'page' : undefined" @click="tab = t.key">
-					<i v-if="t.icon" :class="t.icon" aria-hidden="true"></i>
-					<Transition :css="pillMotion()" :duration="HATA_SLIDING_PILL_MS" :enterFromClass="$style.htkPillLabelHidden" :enterActiveClass="$style.htkPillLabelEnterActive" :leaveActiveClass="$style.htkPillLabelLeaveActive" :leaveToClass="$style.htkPillLabelHidden">
-						<span v-if="tab === t.key" :class="$style.htkPillLabel"><span>{{ t.title }}</span></span>
-					</Transition>
+				<button v-for="t in headerTabs" :key="t.key" type="button" :class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" :aria-label="t.title" :title="t.title" :aria-current="tab === t.key ? 'page' : undefined" @click="tab = t.key">
+					<HataPillLabel :icon="t.icon" :active="tab === t.key">{{ t.title }}</HataPillLabel>
 				</button>
 			</nav>
 			<!-- 旗鯖fork(2026-12-09 切断表示の作り直し): 切断の帯はタブの下（引っ張って更新で伸びるのと同じ所）に入れる -->
@@ -60,6 +57,7 @@ import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
 import MkConnectionStrip from '@/components/MkConnectionStrip.vue';
 import MkConnectionOutline from '@/components/MkConnectionOutline.vue';
 import HataSlidingPill from '@/components/HataSlidingPill.vue';
+import HataPillLabel from '@/components/HataPillLabel.vue';
 import { connectionStatus, useConnectionHost } from '@/utility/connection-status.js';
 import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
@@ -76,7 +74,6 @@ import { attachNavbarPullGesture, createNavbarPullRefresh, navbarPullRefreshKey,
 import { $i } from '@/i.js';
 import { refreshNotificationUnreadState } from '@/utility/notification-unread-sync.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
-import { HATA_SLIDING_PILL_MS, hataPrefersReducedMotion } from '@/utility/hata-sliding-pill.js';
 
 const ConcrntNotificationList = defineAsyncComponent(() => import('@/components/concrnt/ConcrntNotificationList.vue'));
 
@@ -106,8 +103,6 @@ const tab = computed<HataNotificationBrand | NoteTab>({
 	},
 });
 const isNotificationTab = computed(() => noteTab.value === null);
-// 旗鯖fork: 選んだタブの字を、ピル（HataSlidingPill）と同じ長さで開く・閉じる（アプリの「アニメーション」が切れているときと、OS で動きを減らしているときは、すぐ切り替える）
-const pillMotion = () => !!prefer.s.animation && !hataPrefersReducedMotion();
 const mentionsPaginator = markRaw(new Paginator('notes/mentions', { limit: 10 }));
 const directNotesPaginator = markRaw(new Paginator('notes/mentions', { limit: 10, params: { visibility: 'specified' } }));
 const includeTypes = computed(() => hataNotificationView.value.includeTypes);
@@ -376,9 +371,6 @@ definePage(() => !props.notification ? {
 	border-radius: 23px;
 }
 
-// 旗鯖fork: ピルが滑る長さと曲線。字の幅が開く・閉じる動きも同じにする（utility/hata-sliding-pill.ts の HATA_SLIDING_PILL_MS・HATA_SLIDING_PILL_EASING と同じ値）
-$htk-pill-motion: 320ms cubic-bezier(0.2, 0, 0, 1);
-
 .htkPillTabsInner {
 	// 旗鯖fork: ピルの位置の基準（タブの offsetLeft もここから測る）。isolation で、ピルをタブの下・カプセルの上に描く
 	position: relative;
@@ -440,7 +432,7 @@ $htk-pill-motion: 320ms cubic-bezier(0.2, 0, 0, 1);
 	display: inline-flex;
 	flex: 0 0 auto;
 	align-items: center;
-	// 旗鯖fork: 絵と字の間の 6px は字の側（.htkPillLabel の margin）が持つ。字が閉じきると間も無くなる
+	// 旗鯖fork: 絵と字の間の 6px はHataPillLabel の余白が持つ。字が閉じきると間も無くなる
 	gap: 0;
 	padding: 6px 16px;
 	min-width: 38px;
@@ -480,37 +472,4 @@ $htk-pill-motion: 320ms cubic-bezier(0.2, 0, 0, 1);
 	}
 }
 
-// 絵との間の 6px は margin で持つ（字の側の padding にすると、閉じても 6px が残って、字が消えた瞬間にタブが縮んで飛ぶ）
-.htkPillLabel {
-	display: inline-grid;
-	grid-template-columns: 1fr;
-	margin-left: 6px;
-	overflow: hidden;
-
-	> span {
-		min-width: 0;
-	}
-}
-
-// 字は、幅が開くのに少し遅れて浮かび、閉じるときは先に薄れる
-.htkPillLabelEnterActive {
-	transition: grid-template-columns $htk-pill-motion, margin-left $htk-pill-motion, opacity 200ms ease 100ms;
-}
-
-.htkPillLabelLeaveActive {
-	transition: grid-template-columns $htk-pill-motion, margin-left $htk-pill-motion, opacity 140ms ease;
-}
-
-.htkPillLabelHidden {
-	grid-template-columns: 0fr;
-	margin-left: 0;
-	opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.htkPillLabelEnterActive,
-	.htkPillLabelLeaveActive {
-		transition: none;
-	}
-}
 </style>

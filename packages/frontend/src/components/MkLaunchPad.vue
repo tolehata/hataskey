@@ -10,13 +10,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template v-for="item in items" :key="item.text">
 				<button v-if="item.action" v-click-anime class="_button item" @click="$event => { item.action($event); close(); }">
 					<HataAppNavIcon v-if="item.brandApp" :app="item.brandApp" :size="24" :monochrome="onDark" class="icon"/><i v-else class="icon" :class="item.icon"></i>
-				<div class="text"><HataAppWordmark v-if="hataAppForMenuLabel(item.id, item.text)" :app="hataAppForMenuLabel(item.id, item.text)!" inheritColor/><template v-else>{{ item.text }}</template></div>
+				<div class="text" :class="{ brand: item.id === 'hatabo' }"><HataAppWordmark v-if="hataAppForMenuLabel(item.id, item.text)" :app="hataAppForMenuLabel(item.id, item.text)!" inheritColor/><template v-else>{{ item.text }}</template></div>
 					<span v-if="item.indicate && item.indicateValue" class="_indicateCounter indicatorWithValue">{{ item.indicateValue }}</span>
 					<span v-else-if="item.indicate" class="indicator _blinkingIndicator"><i class="_indicatorCircle"></i></span>
 				</button>
 				<MkA v-else :key="item.text" v-click-anime :to="item.to" class="item" @click.passive="close()">
 					<HataAppNavIcon v-if="item.brandApp" :app="item.brandApp" :size="24" :monochrome="onDark" class="icon"/><i v-else class="icon" :class="item.icon"></i>
-				<div class="text"><HataAppWordmark v-if="hataAppForMenuLabel(item.id, item.text)" :app="hataAppForMenuLabel(item.id, item.text)!" inheritColor/><template v-else>{{ item.text }}</template></div>
+				<div class="text" :class="{ brand: item.id === 'hatabo' }"><HataAppWordmark v-if="hataAppForMenuLabel(item.id, item.text)" :app="hataAppForMenuLabel(item.id, item.text)!" inheritColor/><template v-else>{{ item.text }}</template></div>
 					<span v-if="item.indicate && item.indicateValue" class="_indicateCounter indicatorWithValue">{{ item.indicateValue }}</span>
 					<span v-else-if="item.indicate" class="indicator _blinkingIndicator"><i class="_indicatorCircle"></i></span>
 				</MkA>
@@ -40,6 +40,8 @@ import { hataAppForMenuIcon, hataAppForMenuLabel } from '@/utility/hata-app-bran
 import { store } from '@/store.js';
 
 const props = withDefaults(defineProps<{
+	// UI C のメニューから起動した場合は、現在表示している項目だけを除く。
+	sidebarMenuIds?: string[];
 	anchorElement?: HTMLElement | null;
 	anchor?: { x: string; y: string; };
 }>(), {
@@ -77,6 +79,8 @@ HataSideStudio導入後は、Studioから追加できるnavbarItemDef項目に�
 拡大/縮小のどちら側に置かれていても重複表示しない。Studio対象外の項目は上記の従来判定を維持する。
 */
 const hiddenFromLaunchPad = computed(() => {
+	if (props.sidebarMenuIds) return props.sidebarMenuIds;
+	if (miLocalStorage.getItem('ui') === 'code') return [];
 	if (miLocalStorage.getItem('ui') === 'hataskey3') {
 		const shownInStudio = getActiveHataSideStudioMenuIds(hataSideStudioStore.value);
 		return Object.keys(navbarItemDef).filter(id => shownInStudio.has(normalizeHataSideStudioMenuId(id)));
@@ -116,6 +120,8 @@ function close() {
 </script>
 
 <style lang="scss" scoped>
+.brand { font-family: 'Righteous', system-ui, sans-serif; }
+
 .szkkfdyq {
 	max-height: 100%;
 	width: min(460px, 100vw);

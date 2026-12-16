@@ -236,6 +236,21 @@ export function hataLookVars(theme: HataLookTheme): CSSProperties {
 	} as CSSProperties;
 }
 
+// 共通のピル・ボタンでも、アクセントとその上に載せる文字を同じテーマの組で渡す。
+export function hataLookControlVars(theme: HataLookTheme): Record<string, string> {
+	const t = HATA_LOOK_TOKENS[theme];
+	return {
+		'--MI_THEME-accent': t.accent,
+		'--MI_THEME-fgOnAccent': t.onAccent,
+		'--MI_THEME-accentedBg': t.accentSoft,
+		'--MI_THEME-buttonGradateA': t.accent,
+		'--MI_THEME-buttonGradateB': t.accent,
+		'--MI_THEME-buttonBg': t.panel2,
+		'--MI_THEME-buttonHoverBg': t.accentSoft,
+		'--MI_THEME-fgHighlighted': t.text,
+	};
+}
+
 export type HataTodayWindowLayout = 'desktop' | 'mobile';
 
 /**
@@ -283,44 +298,51 @@ export async function loadHataLookMigrating(): Promise<boolean> {
 	return goesKeys.length > 0 || object(hatask).settings != null;
 }
 
+// 同じレジストリを読む Hatask・UI C・HATabo・HataFeed で確定した選択を共有する。
+// 起動中の画面ごとの読み込み状態と未選択時の明暗は、その画面に任せる。
+const choice = ref<HataLookChoice | null>(null);
+const saving = ref(false);
+let savedRevision = 0;
+
 /**
  * 新テーマの保存（registry の新キー `look`）。旧キー `theme` は読みも書きもしない。
  * 読み込みに失敗したときは既定値を書き込まない。キーが無いときは choice が null のまま ready になる。
  */
 export function useHataLook(options: { prefersDark?: () => boolean } = {}) {
 	const prefersDark = options.prefersDark ?? (() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true);
-	const choice = ref<HataLookChoice | null>(null);
 	const ready = ref(false);
 	const error = ref(false);
-	const saving = ref(false);
 
 	function theme(): HataLookTheme {
 		return choice.value?.theme ?? fallbackHataLook(prefersDark());
 	}
 
 	async function load(): Promise<void> {
+		const revision = savedRevision;
+		let next: HataLookChoice | null = null;
 		try {
-			const value = await misskeyApi('i/registry/get', { scope, key });
-			choice.value = normalizeHataLookChoice(value);
-			error.value = false;
-			ready.value = true;
+			next = normalizeHataLookChoice(await misskeyApi('i/registry/get', { scope, key }));
 		} catch (err) {
-			if ((err as { code?: string } | null)?.code === 'NO_SUCH_KEY') {
-				choice.value = null;
-				error.value = false;
-				ready.value = true;
+			if (revision === savedRevision && (err as { code?: string } | null)?.code !== 'NO_SUCH_KEY') {
+				error.value = true;
 				return;
 			}
-			error.value = true;
 		}
+		// 選択前に始めた読み込みが遅れても、保存した色に古い色をかぶせない。
+		if (revision === savedRevision) choice.value = next;
+		error.value = false;
+		ready.value = true;
 	}
 
 	async function save(next: HataLookTheme, now = new Date()): Promise<void> {
 		if (!isHataLookTheme(next)) throw new TypeError('unknown theme');
+		if (saving.value) throw new Error('Theme save in progress');
 		const value: HataLookChoice = { theme: next, chosenAt: now.toISOString() };
 		saving.value = true;
 		try {
 			await misskeyApi('i/registry/set', { scope, key, value });
+			savedRevision++;
+			ready.value = true;
 			choice.value = value;
 			error.value = false;
 		} finally {

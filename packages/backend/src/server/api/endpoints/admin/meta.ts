@@ -4,6 +4,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { uiCHighlight, uiCHighlightSchema, uiCHighlightTargets } from '@/core/ui-c-highlight.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
 import type { Config } from '@/config.js';
@@ -24,6 +25,8 @@ export const meta = {
 		type: 'object',
 		optional: false, nullable: false,
 		properties: {
+			uiCHighlight: uiCHighlightSchema,
+			uiCHighlightTargets: { type: 'array', items: uiCHighlightSchema.properties.target },
 			hataskFlowerRules: { type: 'object', optional: false, nullable: false },
 			cacheRemoteFiles: {
 				type: 'boolean',
@@ -757,6 +760,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const proxy = await this.systemAccountService.fetch('proxy');
 
 			return {
+				uiCHighlight: uiCHighlight(instance.uiCHighlight),
+				uiCHighlightTargets: [...uiCHighlightTargets],
 				hataskFlowerRules: instance.hataskFlowerRules,
 				maintainerName: instance.maintainerName,
 				maintainerEmail: instance.maintainerEmail,

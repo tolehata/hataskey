@@ -874,6 +874,12 @@ export const PREF_DEF = definePreferences({
 	'simpleUi.showHatadyTab': {
 		default: true,
 	},
+	'simpleUi.extraTabOrder': {
+		default: [] as string[],
+	},
+	'virtual.timelineOrder': {
+		default: [] as string[],
+	},
 	'simpleUi.topNav': {
 		default: [
 			{ id: 'following', icon: 'ti ti-home', label: 'ホーム', visible: true },

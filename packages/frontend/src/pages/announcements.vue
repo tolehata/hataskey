@@ -10,9 +10,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.htkPillTabsInner">
 			<!-- 旗鯖fork: 選んだタブの塗りを 1 つのピルで描き、切り替えたら前のタブから滑らせる -->
 			<HataSlidingPill :selected="tab" :activeClass="$style.htkPillTabActive"/>
-			<button v-for="t in headerTabs" :key="t.key" :class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" @click="tab = t.key">
-				<i v-if="t.icon" :class="t.icon"></i>
-				<span>{{ t.title }}</span>
+			<button v-for="t in headerTabs" :key="t.key" type="button" :aria-label="t.title" :title="t.title" :aria-current="tab === t.key ? 'page' : undefined" :class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" @click="tab = t.key">
+				<HataPillLabel :icon="t.icon" :active="tab === t.key">{{ t.title }}</HataPillLabel>
 			</button>
 		</div>
 	</div>
@@ -21,8 +20,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.htkPillTabsInner">
 			<!-- 旗鯖fork: 選んだタブの塗りを 1 つのピルで描き、切り替えたら前のタブから滑らせる -->
 			<HataSlidingPill :selected="typeFilter" :activeClass="$style.htkPillTabActive"/>
-			<button v-for="f in typeFilters" :key="f.key" :aria-label="f.label" :title="f.label" :aria-pressed="typeFilter === f.key" :class="[$style.htkPillTab, $style.htkPillTabSm, { [$style.htkPillTabActive]: typeFilter === f.key }]" @click="typeFilter = f.key">
-				<i v-if="f.icon" :class="f.icon" aria-hidden="true"></i>
+			<button v-for="f in typeFilters" :key="f.key" type="button" :aria-label="f.label" :title="f.label" :aria-pressed="typeFilter === f.key" :class="[$style.htkPillTab, $style.htkPillTabSm, { [$style.htkPillTabActive]: typeFilter === f.key }]" @click="typeFilter = f.key">
+				<HataPillLabel :icon="f.icon" :active="typeFilter === f.key">{{ f.label }}</HataPillLabel>
 			</button>
 		</div>
 	</div>
@@ -259,6 +258,7 @@ import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkAnnouncementProgress from '@/components/MkAnnouncementProgress.vue';
 import HataSlidingPill from '@/components/HataSlidingPill.vue';
+import HataPillLabel from '@/components/HataPillLabel.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
@@ -711,8 +711,11 @@ definePage(() => ({
 .htkPillTab {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 6px 16px;
+	justify-content: center;
+	flex: 0 0 auto;
+	gap: 0;
+	min-width: 38px;
+	padding: 6px 12px;
 	border: none;
 	background: transparent;
 	color: var(--MI_THEME-fg);

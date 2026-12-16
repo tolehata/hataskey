@@ -151,6 +151,7 @@ const STEP_TITLES: Record<HataFeedEmojiStep, string> = { 1: requestCopy.chooseIm
 
 const props = withDefaults(defineProps<{
 	isStaff: boolean;
+	initialName?: string;
 	/** 修正して再申請するときの、元の申請 */
 	resubmit?: HataFeedEmojiRequest | null;
 	/** 申請でなく、直接追加する（カスタム絵文字の管理の権限がある人） */
@@ -160,7 +161,7 @@ const props = withDefaults(defineProps<{
 	phone?: boolean;
 	/** 差し込む先（シェルの重ねる面） */
 	to: HTMLElement | null;
-}>(), { resubmit: null, manage: false, remotes: null, phone: false });
+}>(), { initialName: undefined, resubmit: null, manage: false, remotes: null, phone: false });
 
 const emit = defineEmits<{ close: []; done: []; own: []; portal: []; imported: [remote: Record<string, string>] }>();
 
@@ -265,6 +266,7 @@ let returnFocus: HTMLElement | null = null;
 onMounted(async () => {
 	returnFocus = window.document.activeElement instanceof HTMLElement ? window.document.activeElement : null;
 	void state.init().then(() => {
+		if (!state.form.name && !props.resubmit && props.initialName && /^[a-z0-9_]{1,128}$/i.test(props.initialName)) state.form.name = props.initialName;
 		if (props.remotes?.length) importer.openRemote(props.remotes, state.categories);
 		starting.value = false;
 	});

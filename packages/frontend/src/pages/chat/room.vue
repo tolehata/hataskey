@@ -52,6 +52,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</TransitionGroup>
 			</div>
 
+			<MessageActivity v-if="session" :scope="scope" :loading="initializing"/>
 			<div v-if="user && !user.canChat">
 				<MkInfo warn>{{ i18n.ts._chat.chatNotAvailableInOtherAccount }}</MkInfo>
 			</div>
@@ -90,11 +91,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, useTemplateRef, computed, onMounted, onBeforeUnmount, onDeactivated, onActivated, onUnmounted } from 'vue';
+import { ref, inject, defineAsyncComponent, useTemplateRef, computed, onMounted, onBeforeUnmount, onDeactivated, onActivated, onUnmounted } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import { getScrollContainer } from '@@/js/scroll.js';
 import XMessage from './XMessage.vue';
 import XForm from './room.form.vue';
+import { chatSessionKey, incomingThreadKey } from '@/ui/chat/keys.js';
 import XSearch from './room.search.vue';
 import XMembers from './room.members.vue';
 import XInfo from './room.info.vue';
@@ -132,6 +134,12 @@ const props = defineProps<{
 	userId?: string;
 	roomId?: string;
 }>();
+
+const session = inject(chatSessionKey, null);
+const incomingThread = inject(incomingThreadKey, null);
+const MessageActivity = defineAsyncComponent(() => import('@/ui/chat/MessageActivity.vue'));
+const scope = computed(() => props.userId ? 'dm:' + props.userId : 'room:' + props.roomId);
+const copy = i18n.ts._hata._uiC;
 
 export type NormalizedChatMessage = Omit<Misskey.entities.ChatMessageLite, 'fromUser' | 'reactions'> & {
 	fromUser: Misskey.entities.UserLite;
@@ -190,6 +198,16 @@ function toFetchError(err: unknown): 'notFound' | 'error' {
 }
 
 async function initialize() {
+	if (initializing.value) return;
+	const row = session?.progress.value ? session.log.begin(scope.value, 'read', copy.loadingMessage, true) : null;
+	try {
+		await loadMessages();
+	} finally {
+		if (row) session?.log.complete(row, fetchError.value ? copy.loadFailed : copy.received, fetchError.value ? 'failed' : 'done');
+	}
+}
+
+async function loadMessages() {
 	const LIMIT = 20;
 
 	if (initializing.value) return;
@@ -294,12 +312,18 @@ async function initialize() {
 
 	initialized.value = true;
 	initializing.value = false;
+	openReceivedDm();
+}
+
+function openReceivedDm() {
+	if (isActivated && user.value && messages.value[0]?.fromUserId === user.value.id) incomingThread?.message(user.value);
 }
 
 let isActivated = true;
 
 onActivated(() => {
 	isActivated = true;
+	if (initialized.value) openReceivedDm();
 });
 
 onDeactivated(() => {
@@ -311,20 +335,28 @@ async function fetchMore() {
 
 	moreFetching.value = true;
 
-	const newMessages = props.userId ? await misskeyApi('chat/messages/user-timeline', {
-		userId: user.value!.id,
-		limit: LIMIT,
-		untilId: messages.value[messages.value.length - 1].id,
-	}) : await misskeyApi('chat/messages/room-timeline', {
-		roomId: room.value!.id,
-		limit: LIMIT,
-		untilId: messages.value[messages.value.length - 1].id,
-	});
+	const row = session?.log.begin(scope.value, 'read', copy.loadingMessage);
+	try {
+		const newMessages = props.userId ? await misskeyApi('chat/messages/user-timeline', {
+			userId: user.value!.id,
+			limit: LIMIT,
+			untilId: messages.value[messages.value.length - 1].id,
+		}) : await misskeyApi('chat/messages/room-timeline', {
+			roomId: room.value!.id,
+			limit: LIMIT,
+			untilId: messages.value[messages.value.length - 1].id,
+		});
 
-	messages.value.push(...newMessages.map(x => normalizeMessage(x)));
+		messages.value.push(...newMessages.map(x => normalizeMessage(x)));
 
-	canFetchMore.value = newMessages.length === LIMIT;
-	moreFetching.value = false;
+		canFetchMore.value = newMessages.length === LIMIT;
+		if (row) session?.log.complete(row, copy.received);
+	} catch (error) {
+		if (row) session?.log.complete(row, copy.loadFailed, 'failed');
+		else throw error;
+	} finally {
+		moreFetching.value = false;
+	}
 }
 
 function onMessage(message: Misskey.entities.ChatMessageLite) {

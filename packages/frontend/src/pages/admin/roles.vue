@@ -214,6 +214,37 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</MkSwitch>
 					</MkFolder>
 
+					<!-- 旗鯖fork: UI の利用権と相談枠は別々に変更できる。 -->
+					<MkFolder v-if="matchQuery([roleCopy.canUseUiC, 'canUseUiC'])">
+						<template #label>{{ roleCopy.canUseUiC }}</template>
+						<template #suffix>{{ policies.canUseUiC ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.canUseUiC">
+							<template #label>{{ roleCopy.canUseUiC }}</template>
+						</MkSwitch>
+					</MkFolder>
+
+					<MkFolder v-if="matchQuery([roleCopy.canUseHatabo, 'canUseHatabo'])">
+						<template #label>{{ roleCopy.canUseHatabo }}</template>
+						<template #suffix>{{ policies.canUseHatabo ? i18n.ts.yes : i18n.ts.no }}</template>
+						<MkSwitch v-model="policies.canUseHatabo">
+							<template #label>{{ roleCopy.canUseHatabo }}</template>
+						</MkSwitch>
+					</MkFolder>
+
+					<MkFolder v-if="matchQuery([roleCopy.hataboLimit, 'hataboLimit'])">
+						<template #label>{{ roleCopy.hataboLimit }}</template>
+						<template #suffix>{{ policies.hataboLimit }}</template>
+						<MkInput v-model="policies.hataboLimit" type="number" :min="0" :max="9999" :step="1">
+							<template #caption>{{ roleCopy.hataboQuotaHint }}</template>
+						</MkInput>
+					</MkFolder>
+
+					<MkFolder v-if="matchQuery([roleCopy.hataboWindow, 'hataboWindow'])">
+						<template #label>{{ roleCopy.hataboWindow }}</template>
+						<template #suffix>{{ hataboWindows.find(w => w.value === policies.hataboWindow)?.label }}</template>
+						<MkSelect v-model="policies.hataboWindow" :items="hataboWindows" />
+					</MkFolder>
+
 					<!-- 旗鯖fork(Hatady): 端末間データ共有(同期)の可否。既定は有効。 -->
 					<MkFolder v-if="matchQuery([roleCopy.hatadySyncName, 'canUseHatadySync'])">
 						<template #label>{{ roleCopy.hatadySyncName }}</template>
@@ -574,6 +605,11 @@ import { deepClone } from '@/utility/clone.js';
 import MkTextarea from '@/components/MkTextarea.vue';
 
 const roleCopy = i18n.ts._hata._adminRoles;
+const hataboWindows = [
+	{ label: roleCopy.hataboMinute, value: 60 },
+	{ label: roleCopy.hataboHour, value: 3600 },
+	{ label: roleCopy.hataboDay, value: 86400 },
+];
 const router = useRouter();
 const baseRoleQ = ref('');
 const baseRoleQEl = useTemplateRef('baseRoleQEl');

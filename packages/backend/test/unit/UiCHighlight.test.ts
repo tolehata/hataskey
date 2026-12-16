@@ -1,0 +1,40 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { describe, expect, test, vi } from 'vitest';
+import { uiCHighlight, uiCHighlightTargets } from '@/core/ui-c-highlight.js';
+import { meta as adminRead } from '@/server/api/endpoints/admin/meta.js';
+import UpdateMeta, { meta as adminWrite } from '@/server/api/endpoints/admin/update-meta.js';
+import { meta as read } from '@/server/api/endpoints/hata/ui-c/get.js';
+
+const me = { id: 'admin' } as never;
+describe('UI C の機能ハイライト', () => {
+	test('管理者だけが設定し、UI C 利用者のレイアウト取得で設定を読む', () => {
+		expect(adminRead).toMatchObject({ secure: true, requireCredential: true, requireAdmin: true });
+		expect(adminWrite).toMatchObject({ secure: true, requireCredential: true, requireAdmin: true });
+		expect(read).toMatchObject({ requireCredential: true, requiredRolePolicy: 'canUseUiC' });
+		expect(uiCHighlight(null)).toEqual({ target: 'hatask.recap', text: '' });
+		expect(new Set(uiCHighlightTargets).size).toBe(uiCHighlightTargets.length);
+	});
+
+	test('管理設定の変更を記録し、ほかの項目に影響しない。任意の URL・長すぎる文は拒否する', async () => {
+		const update = vi.fn();
+		const log = vi.fn();
+		const resolve = vi.fn();
+		const endpoint = new UpdateMeta({ resolve } as never, { update, fetch: async () => ({}) } as never, { log } as never);
+		await endpoint.exec({ uiCHighlight: { target: 'hatask.garden', text: ' 桜が咲きました。\n見てみよう！ ' } }, me, null, null);
+		expect(update).toHaveBeenLastCalledWith({ uiCHighlight: { target: 'hatask.garden', text: '桜が咲きました。\n見てみよう！' } });
+		expect(log).toHaveBeenCalledWith(me, 'updateServerSettings', expect.anything());
+		await endpoint.exec({ pinnedUsers: [] }, me, null, null);
+		expect(update.mock.calls.at(-1)?.[0]).not.toHaveProperty('uiCHighlight');
+		await endpoint.exec({ uiCHighlight: { target: 'off', text: '' } }, me, null, null);
+		expect(update).toHaveBeenLastCalledWith({ uiCHighlight: { target: 'off', text: '' } });
+		for (const data of [{ target: 'https://example.test', text: '自由なリンク' }, { target: 'hatabo', text: 'あ'.repeat(181) }]) {
+			await expect(endpoint.exec({ uiCHighlight: data }, me, null, null)).rejects.toMatchObject({ code: 'INVALID_PARAM' });
+		}
+		expect(update).toHaveBeenCalledTimes(3);
+		expect(resolve).not.toHaveBeenCalled();
+	});
+});

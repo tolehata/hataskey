@@ -127,7 +127,7 @@ describe('HataSideStudio', () => {
 
 		expect(profile.name).toBe('デフォルト');
 		expect(profile.expanded.nodes[0].type === 'group' && profile.expanded.nodes[0].name).toBe('基本機能');
-		expect(storedButtons.map(button => button.label)).toEqual(['タイムライン', '外部通知', '地震・津波情報', 'My menu']);
+		expect(storedButtons.map(button => button.label)).toEqual(['タイムライン', '外部通知', '地震・津波情報', 'HATabo', 'My menu']);
 		expect(widget.label).toBe('時計');
 		expect(getHataSideStudioProfileDisplayName(profile.name)).toBe('Default');
 		expect(getHataSideStudioGroupDisplayName('基本機能')).toBe('Core features');
@@ -135,7 +135,7 @@ describe('HataSideStudio', () => {
 		expect(getHataSideStudioMenuDisplayLabel('timeline', storedButtons[0].label)).toBe('Timeline');
 		expect(getHataSideStudioMenuDisplayLabel('externalNotifications', storedButtons[1].label)).toBe('External notifications');
 		expect(getHataSideStudioMenuDisplayLabel('earthquake', storedButtons[2].label)).toBe('地震・津波情報');
-		expect(getHataSideStudioMenuDisplayLabel('custom-menu', storedButtons[3].label)).toBe('My menu');
+		expect(getHataSideStudioMenuDisplayLabel('custom-menu', storedButtons[4].label)).toBe('My menu');
 		// 旗鯖fork(2026-11-19): 統合前の決まった名前「HataGoes」で保存された項目は今の名前（Hatask）で出す。利用者が付けた名前はそのまま
 		expect(getHataSideStudioMenuDisplayLabel('hatagoes', 'HataGoes')).toBe(getHataSideStudioMenuDisplayLabel('hatagoes', 'Hatask'));
 		expect(getHataSideStudioMenuDisplayLabel('hatagoes', 'HataGoes')).not.toBe('HataGoes');
@@ -167,7 +167,7 @@ describe('HataSideStudio', () => {
 
 	test('初期状態は拡大の各カテゴリを二列にし、縮小専用の縦一列ボタンを別々に持つ', () => {
 		const profile = createDefaultProfile(source);
-		expect(HATA_SIDE_STUDIO_FORMAT_VERSION).toBe(9);
+		expect(HATA_SIDE_STUDIO_FORMAT_VERSION).toBe(10);
 		expect(profile.postButton).toEqual({
 			icon: 'pencil',
 			background: 'var(--MI_THEME-buttonGradateA)',
@@ -182,7 +182,7 @@ describe('HataSideStudio', () => {
 		expect(profile.expanded.nodes.every(node => node.type === 'group')).toBe(true);
 		expect(profile.expanded.nodes.every(node => node.type !== 'group' || node.columns === 2)).toBe(true);
 		expect(profile.expanded.nodes.every(node => node.type !== 'group' || node.foreground === 'var(--MI_THEME-fg)')).toBe(true);
-		expect(profile.collapsed.buttons.map(button => button.menuId)).toEqual(['timeline', 'notifications', 'externalNotifications', 'hatagoes']);
+		expect(profile.collapsed.buttons.map(button => button.menuId)).toEqual(['timeline', 'notifications', 'externalNotifications', 'hatagoes', 'hatabo']);
 		expect(profile.collapsed.buttons.every(button => button.showLabel === false && button.rotation === 0)).toBe(true);
 		expect(profile.collapsed.buttons.every(button => button.border === 'var(--MI_THEME-divider)')).toBe(true);
 		expect(profile.collapsed.buttons.every(button => button.borderVisible === false)).toBe(true);
@@ -302,7 +302,7 @@ describe('HataSideStudio', () => {
 			.filter(node => node.type !== 'button' || node.menuId !== 'externalNotifications')
 			.map(node => node.type === 'group' ? { ...node, children: node.children.filter(child => child.type !== 'button' || child.menuId !== 'externalNotifications') } : node);
 
-		expect(migrated.version).toBe(9);
+		expect(migrated.version).toBe(10);
 		expect(migrated.activeProfileId).toBe(existing.id);
 		expect(migrated.profiles.map(profile => profile.id)).toEqual([missing.id, existing.id]);
 		for (const profile of migrated.profiles) {
@@ -399,7 +399,7 @@ describe('HataSideStudio', () => {
 		];
 		const profile = createDefaultProfile(interleaved);
 		const expanded = profile.expanded.nodes.flatMap(node => node.type === 'group' ? node.children.map(child => child.type === 'button' ? child.menuId : '') : []);
-		expect(expanded).toEqual(['timeline', 'hatagoes', 'notifications', 'externalNotifications']);
+		expect(expanded).toEqual(['timeline', 'hatagoes', 'hatabo', 'notifications', 'externalNotifications']);
 		expect(profile.collapsed.buttons.map(button => button.menuId)).toEqual(expanded);
 		expect(profile.expanded.nodes).toHaveLength(3);
 	});
@@ -523,7 +523,7 @@ describe('HataSideStudio', () => {
 		const profile = createDefaultProfile(source);
 		profile.expanded.nodes.push(createWidget('flowers'));
 		const copied = copyExpandedToCollapsed(profile);
-		expect(copied.collapsed.buttons.map(button => button.menuId)).toEqual(['timeline', 'notifications', 'externalNotifications', 'hatagoes']);
+		expect(copied.collapsed.buttons.map(button => button.menuId)).toEqual(['timeline', 'notifications', 'externalNotifications', 'hatagoes', 'hatabo']);
 		expect(copied.collapsed.buttons.every(button => button.type === 'button')).toBe(true);
 		expect(copied.collapsed.buttons.every(button => button.borderVisible === false)).toBe(true);
 	});

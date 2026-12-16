@@ -34,7 +34,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { onMounted, watch, ref, shallowRef, computed, nextTick, readonly, onBeforeUnmount } from 'vue';
+import { chatSessionKey } from '@/ui/chat/keys.js';
+import { inject, onMounted, watch, ref, shallowRef, computed, nextTick, readonly, onBeforeUnmount } from 'vue';
 import * as Misskey from 'cherrypick-js';
 //import insertTextAtCursor from 'insert-text-at-cursor';
 import { formatTimeString } from '@/utility/format-time-string.js';
@@ -53,6 +54,7 @@ const props = defineProps<{
 	room?: Misskey.entities.ChatRoom | null;
 }>();
 
+const session = inject(chatSessionKey, null);
 const textareaEl = shallowRef<HTMLTextAreaElement>();
 const fileEl = shallowRef<HTMLInputElement>();
 
@@ -188,35 +190,26 @@ function onChangeFile() {
 	}
 }
 
-function send() {
-	if (!canSend.value) return;
+async function send() {
+	if (!canSend.value || sending.value || (!props.user && !props.room)) return;
 
 	sending.value = true;
-
-	if (props.user) {
-		misskeyApi('chat/messages/create-to-user', {
-			toUserId: props.user.id,
-			text: text.value ? text.value : undefined,
-			fileId: file.value ? file.value.id : undefined,
-		}).then(message => {
-			clear();
-		}).catch(err => {
-			console.error(err);
-		}).then(() => {
-			sending.value = false;
-		});
-	} else if (props.room) {
-		misskeyApi('chat/messages/create-to-room', {
-			toRoomId: props.room.id,
-			text: text.value ? text.value : undefined,
-			fileId: file.value ? file.value.id : undefined,
-		}).then(message => {
-			clear();
-		}).catch(err => {
-			console.error(err);
-		}).then(() => {
-			sending.value = false;
-		});
+	const target = getDraftKey();
+	const original = { text: text.value, file: file.value };
+	const scope = props.user ? 'dm:' + props.user.id : target;
+	const copy = i18n.ts._hata._uiC;
+	const row = session?.log.begin(scope, 'write', copy.sendingMessage);
+	try {
+		const data = { text: text.value || undefined, fileId: file.value?.id };
+		if (props.user) await misskeyApi('chat/messages/create-to-user', { toUserId: props.user.id, ...data });
+		else if (props.room) await misskeyApi('chat/messages/create-to-room', { toRoomId: props.room.id, ...data });
+		if (row) session?.log.complete(row, copy.sentMessage);
+		if (target === getDraftKey() && text.value === original.text && file.value === original.file) clear();
+	} catch (error) {
+		if (row) session?.log.complete(row, copy.writeFailed, 'failed');
+		else console.error(error);
+	} finally {
+		sending.value = false;
 	}
 }
 

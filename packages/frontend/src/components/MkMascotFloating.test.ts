@@ -348,6 +348,29 @@ async function mountNavbar(active = ref(true)) {
 	return mount(defineComponent({ setup: () => () => h('nav', [h(MkMascotRestoreButton, { active: active.value })]) }));
 }
 
+test.each(['desktop', 'smartphone'] as const)('%s のUI CとHATaboでは右上にだけ復元ボタンを表示する', async device => {
+	state.deviceKind = device;
+	const active = ref(true);
+	const outer = await mountNavbar();
+	const header = await mount(defineComponent({ setup: () => () => h('header', [h(MkMascotRestoreButton, { active: active.value, priority: true })]) }));
+	const floating = await mount(MkMascotFloating);
+	minimizeButton(floating).click();
+	await settle();
+	expect(header.querySelector('img')?.getAttribute('src')).toBe('/cat.png');
+	expect(outer.querySelector('button')).toBeNull();
+	expect(floating.querySelector('[data-mascot-restore="desktop"]')).toBeNull();
+	active.value = false;
+	await settle();
+	expect(header.querySelector('button')).toBeNull();
+	expect(outer.querySelector('img')?.getAttribute('src')).toBe('/cat.png');
+	active.value = true;
+	await settle();
+	header.querySelector('button')!.click();
+	await settle();
+	expect(navbarRestore()).toBeNull();
+	expect(floatingRoot(floating)).toBeDefined();
+});
+
 test('モバイルで最小化すると上部ナビに画像を移し、タップで元の位置へ戻る', async () => {
 	state.deviceKind = 'smartphone';
 	state.store.displaySettings.value.floatingFlip = true;

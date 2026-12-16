@@ -45,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import { requestId } from '@/utility/hata-request-id.js';
 import { useId } from 'vue';
 import type { HatadyFormField, HatadyFormValues } from '@/utility/hatady-form.js';
 import { HATADY_RECORD_TAGS } from '@/utility/hatady-ui.js';
@@ -73,7 +74,7 @@ function bookmarkColors(selected: string) {
 	return options;
 }
 
-function addNote(field: HatadyFormField) { (values.value[field.key] ??= []).push({ clientId: crypto.randomUUID(), page: '', name: '', color: 'orange', memo: '', text: '' }); }
+function addNote(field: HatadyFormField) { (values.value[field.key] ??= []).push({ clientId: requestId(), page: '', name: '', color: 'orange', memo: '', text: '' }); }
 </script>
 
 <style lang="scss" module>

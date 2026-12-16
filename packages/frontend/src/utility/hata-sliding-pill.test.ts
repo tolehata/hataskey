@@ -242,3 +242,20 @@ test('the selected tab can be told by a class instead of aria-current', () => {
 	expect(indicator.style.transform).toBe('translate(68px, 4px)');
 	expect(indicator.style.width).toBe('60px');
 });
+
+test('狭いピルケースでは、展開したラベルが収まる分だけ横に移動する', () => {
+	const { nav, pill, select } = setup(5, { motion: false });
+	Object.defineProperties(nav, { clientWidth: { value: 170 }, scrollWidth: { value: 276 } });
+	select(0);
+	pill.start();
+	expect(nav.scrollLeft).toBe(0);
+	select(4);
+	pill.sync(true);
+	expect(nav.scrollLeft).toBe(106);
+	select(3);
+	pill.sync(true);
+	expect(nav.scrollLeft).toBe(106);
+	select(0);
+	pill.sync(true);
+	expect(nav.scrollLeft).toBe(0);
+});

@@ -532,6 +532,85 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFolder>
 
+			<!-- 旗鯖fork: UI の利用権と相談枠は別々に変更できる。 -->
+			<MkFolder v-if="role.policies.canUseUiC && matchQuery([roleCopy.canUseUiC, 'canUseUiC'])">
+				<template #label>{{ roleCopy.canUseUiC }}</template>
+				<template #suffix>
+					<span v-if="role.policies.canUseUiC.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.canUseUiC.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.canUseUiC)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.canUseUiC.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.canUseUiC.value" :disabled="role.policies.canUseUiC.useDefault" :readonly="readonly">
+						<template #label>{{ roleCopy.canUseUiC }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.canUseUiC.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
+			<MkFolder v-if="role.policies.canUseHatabo && matchQuery([roleCopy.canUseHatabo, 'canUseHatabo'])">
+				<template #label>{{ roleCopy.canUseHatabo }}</template>
+				<template #suffix>
+					<span v-if="role.policies.canUseHatabo.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.canUseHatabo.value ? i18n.ts.yes : i18n.ts.no }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.canUseHatabo)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.canUseHatabo.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSwitch v-model="role.policies.canUseHatabo.value" :disabled="role.policies.canUseHatabo.useDefault" :readonly="readonly">
+						<template #label>{{ roleCopy.canUseHatabo }}</template>
+					</MkSwitch>
+					<MkRange v-model="role.policies.canUseHatabo.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
+			<MkFolder v-if="role.policies.hataboLimit && matchQuery([roleCopy.hataboLimit, 'hataboLimit'])">
+				<template #label>{{ roleCopy.hataboLimit }}</template>
+				<template #suffix>
+					<span v-if="role.policies.hataboLimit.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ role.policies.hataboLimit.value }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.hataboLimit)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.hataboLimit.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkInput v-model="role.policies.hataboLimit.value" :disabled="role.policies.hataboLimit.useDefault" type="number" :min="0" :max="9999" :step="1" :readonly="readonly">
+						<template #caption>{{ roleCopy.hataboQuotaHint }}</template>
+					</MkInput>
+					<MkRange v-model="role.policies.hataboLimit.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
+			<MkFolder v-if="role.policies.hataboWindow && matchQuery([roleCopy.hataboWindow, 'hataboWindow'])">
+				<template #label>{{ roleCopy.hataboWindow }}</template>
+				<template #suffix>
+					<span v-if="role.policies.hataboWindow.useDefault" :class="$style.useDefaultLabel">{{ i18n.ts._role.useBaseValue }}</span>
+					<span v-else>{{ hataboWindows.find(w => w.value === role.policies.hataboWindow.value)?.label }}</span>
+					<span :class="$style.priorityIndicator"><i :class="getPriorityIcon(role.policies.hataboWindow)"></i></span>
+				</template>
+				<div class="_gaps">
+					<MkSwitch v-model="role.policies.hataboWindow.useDefault" :readonly="readonly">
+						<template #label>{{ i18n.ts._role.useBaseValue }}</template>
+					</MkSwitch>
+					<MkSelect v-model="role.policies.hataboWindow.value" :items="hataboWindows" :readonly="readonly || role.policies.hataboWindow.useDefault" />
+					<MkRange v-model="role.policies.hataboWindow.priority" :min="0" :max="2" :step="1" easing :textConverter="(v) => v === 0 ? i18n.ts._role._priority.low : v === 1 ? i18n.ts._role._priority.middle : v === 2 ? i18n.ts._role._priority.high : ''">
+						<template #label>{{ i18n.ts._role.priority }}</template>
+					</MkRange>
+				</div>
+			</MkFolder>
+
 			<!-- 旗鯖fork(Hatady): 端末間でのデータ共有(同期)を有効にできるか。既定は有効、無効化するとその端末のみ保存。 -->
 			<MkFolder v-if="role.policies.canUseHatadySync && matchQuery([roleCopy.hatadySyncName, 'canUseHatadySync'])">
 				<template #label>{{ roleCopy.hatadySyncName }}</template>
@@ -1328,6 +1407,11 @@ import { deepClone } from '@/utility/clone.js';
 import * as os from '@/os.js';
 
 const roleCopy = i18n.ts._hata._adminRoles;
+const hataboWindows = [
+	{ label: roleCopy.hataboMinute, value: 60 },
+	{ label: roleCopy.hataboHour, value: 3600 },
+	{ label: roleCopy.hataboDay, value: 86400 },
+];
 const emit = defineEmits<{
 	(ev: 'update:modelValue', v: any): void;
 }>();

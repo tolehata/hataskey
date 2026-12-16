@@ -57,7 +57,7 @@ export class RegistryApiService {
 	}
 
 	@bindThis
-	public async set(userId: MiUser['id'], domain: string | null, scope: string[], key: string, value: any) {
+	public async set(userId: MiUser['id'], domain: string | null, scope: string[], key: string, value: any, expectedJournalRevision?: string | null) {
 		// TODO: 作成できるキーの数を制限する
 		const isNativeHataskPlannerScope = domain == null &&
 			scope.length === HATASK_PLANNER_SCOPE.length &&
@@ -132,7 +132,11 @@ export class RegistryApiService {
 				await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`hatagoes-journal:${userId}:${key}`]);
 				const repo = manager.getRepository(MiRegistryItem);
 				const rows = await repo.createQueryBuilder('item').where('item.domain IS NULL').andWhere('item.userId = :userId', { userId }).andWhere('item.scope = :scope', { scope }).andWhere('item.key = :key', { key }).orderBy('item.updatedAt', 'DESC').addOrderBy('item.id', 'DESC').setLock('pessimistic_write').getMany();
-				const now = new Date();
+				const previous = rows[0]?.updatedAt;
+				if (expectedJournalRevision !== undefined && (rows.length > 1 || expectedJournalRevision !== (previous?.toISOString() ?? null))) {
+					throw new IdentifiableError('294b0b42-2204-44cb-ae07-b44f69af6165', 'Journal changed after reading.');
+				}
+				const now = new Date(Math.max(Date.now(), (previous?.getTime() ?? 0) + 1));
 				const today = flowerDay(now, wallet?.timezone);
 				const previouslyValidIds = new Set(rows.flatMap(item => Array.isArray(item.value) ? item.value.filter((entry: unknown) => validTodayJournalRow(entry, kind, today)).map((entry: { id: string }) => entry.id) : []));
 				if (rows.length) await repo.update(rows.map(row => row.id), { updatedAt: now, value });

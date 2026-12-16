@@ -63,8 +63,12 @@ export type RolePolicies = {
 	canUseHatalyze: boolean;
 	// 旗鯖fork: HataFeed(フィードバックセンター)へのアクセス可否(デフォルト不許可。許可ロールでのみ利用可)
 	canAccessHataFeed: boolean;
-	// 旗鯖fork(Hatady): 端末間同期の可否(デフォルト許可。特定ロールで無効化できる)。
-	//   無効の場合、Hatady の表示設定などは端末ローカル扱いになり、設定画面で「無効」と表示される。
+	// 旗鯖fork: UI C と HATabo は独立。相談回数は 0 で無制限、期間は秒。
+	canUseUiC: boolean;
+	canUseHatabo: boolean;
+	hataboLimit: number;
+	hataboWindow: number;
+	// 旗鯖fork(Hatady): 端末間同期を無効化した場合、表示設定は端末内のみ。
 	canUseHatadySync: boolean;
 	// 旗鯖fork(Hatady): 追加できる本の最大数 / 1冊あたりのしおりの最大数(ロールで管理)。
 	hatadyBookLimit: number;
@@ -133,6 +137,10 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	canUseHatabonfireUpperFloor: false,
 	canUseHatalyze: false,
 	canAccessHataFeed: false,
+	canUseUiC: true,
+	canUseHatabo: true,
+	hataboLimit: 0,
+	hataboWindow: 86400,
 	canUseHatadySync: true,
 	hatadyBookLimit: 100,
 	hatadyBookmarkLimit: 20,
@@ -511,6 +519,13 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			canUseHatabonfireUpperFloor: calc('canUseHatabonfireUpperFloor', vs => vs.some(v => v === true)),
 			canUseHatalyze: calc('canUseHatalyze', vs => vs.some(v => v === true)),
 			canAccessHataFeed: calc('canAccessHataFeed', vs => vs.some(v => v === true)),
+			canUseUiC: calc('canUseUiC', vs => vs.every(v => v === true)),
+			canUseHatabo: calc('canUseHatabo', vs => vs.every(v => v === true)),
+			hataboLimit: calc('hataboLimit', vs => {
+				const limits = vs.filter(v => Number.isInteger(v) && v >= 0 && v <= 9999);
+				return limits.includes(0) ? 0 : Math.max(1, ...limits);
+			}),
+			hataboWindow: calc('hataboWindow', vs => Math.min(86400, ...vs.filter(v => [60, 3600, 86400].includes(v)))),
 			// 既定 true。いずれかのロールで false にされたら無効(every)。
 			canUseHatadySync: calc('canUseHatadySync', vs => vs.every(v => v === true)),
 			hatadyBookLimit: calc('hatadyBookLimit', vs => Math.max(...vs)),

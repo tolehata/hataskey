@@ -47,7 +47,7 @@ describe('旗鯖独自設定の入出力UI', () => {
 		expect(transfer).toContain('categories.hataSideStudio =');
 	});
 
-	test('HatadyとHataFeedの利用データは設定ファイルへ混ぜず専用画面から書き出す', () => {
+	test('Hatady・HataFeed・HATaboの利用データは設定ファイルへ混ぜず専用画面から書き出す', () => {
 		const modal = source('src/components/MkHataSettingsTransfer.vue');
 		const hatadyExport = source('src/components/HatadyExportDialog.vue');
 		expect(modal).toContain('{{ copy.dedicatedExportTitle }}');
@@ -56,9 +56,11 @@ describe('旗鯖独自設定の入出力UI', () => {
 		expect(modal).toContain("import('@/components/HataFeedExportWindow.vue')");
 		expect(modal).toContain("misskeyApi('hata/feedback/available', {})");
 		expect(modal).toContain('mine: !availability.isStaff');
-		expect(modal).toContain("const projectId = selection.result === '__official__' ? null : (project?.id ?? null)");
+		expect(modal).toContain('projects.find(candidate => candidate.id === selection.result)');
+		expect(modal).toContain('projectId: project.id');
+		expect(modal).toContain("import('@/hatabo/export.js')");
 		expect(modal).toContain('{{ copy.privacyDescription }}');
-		expect(transferCopy.privacyDescription).toContain('Hatadyの学習記録とHataFeedのイシューは、下の専用ボタンから個別に保存できます');
+		expect(transferCopy.privacyDescription).toContain('Hatadyの学習記録、HataFeedのイシュー、HATaboの会話ログは、下の専用ボタンから個別に保存できます');
 		const hatadyDialog = source('src/components/HyDialog.vue');
 		const hatadyTheme = source('src/components/hatady-ui.css');
 		expect(hatadyExport).toContain('import HyDialog from \'@/components/HyDialog.vue\'');

@@ -139,6 +139,7 @@ const ROUTES: Readonly<Partial<Record<string, string>>> = {
 	announcements: '/announcements',
 	drive: '/my/drive',
 	favorites: '/my/favorites',
+	hatabo: '/hatabo',
 	hatagoes: '/hatagoes',
 	hatask: '/hatask',
 	hatafeed: '/hatafeed',

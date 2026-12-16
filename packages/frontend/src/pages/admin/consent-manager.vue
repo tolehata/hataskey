@@ -22,6 +22,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'noteCharmPending'" @click="setFilter('noteCharmPending')">{{ copy.noteCharmNotConsented }}</button>
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'drawing'" @click="setFilter('drawing')">{{ copy.drawingConsented }}</button>
 					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'drawingPending'" @click="setFilter('drawingPending')">{{ copy.drawingNotConsented }}</button>
+					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'hatabo'" @click="setFilter('hatabo')">{{ copy.hataboConsented }}</button>
+					<button type="button" :class="$style.filterBtn" :aria-pressed="filterMode === 'hataboPending'" @click="setFilter('hataboPending')">{{ copy.hataboNotConsented }}</button>
 				</div>
 			</div>
 
@@ -77,6 +79,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<span v-else :class="[$style.badge, $style.badgeGray]">
 								<i class="ti ti-diamond" aria-hidden="true"></i> {{ copy.noteCharmNotConsented }}
 							</span>
+							<button v-if="u.hataConsentHataboDate" type="button" :class="['_button', $style.badge, $style.badgeBlue]" @click="selected = u">
+								<i class="ti ti-message-circle" aria-hidden="true"></i> {{ copy.hataboConsented }}
+								<time :datetime="u.hataConsentHataboDate" :class="$style.badgeDate">{{ formatDate(u.hataConsentHataboDate, true) }}</time>
+								<span :class="$style.badgeDate">{{ u.hataConsentHataboVersion }}</span>
+								{{ copy.hataboLog }} <i class="ti ti-chevron-right" aria-hidden="true"></i>
+							</button>
+							<span v-else :class="[$style.badge, $style.badgeGray]">{{ copy.hataboNotConsented }}</span>
 							<span v-if="u.hataConsentDrawing" :class="[$style.badge, $style.badgeBlue]">
 								<i class="ti ti-palette" aria-hidden="true"></i> {{ copy.drawingConsented }}
 								<time v-if="u.hataConsentDrawingDate" :datetime="u.hataConsentDrawingDate" :class="$style.badgeDate">{{ copy.drawingFirstAgreedAt }}: {{ formatDate(u.hataConsentDrawingDate, true) }}</time>
@@ -96,10 +105,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</div>
 </PageWithHeader>
+<HataboLogDialog v-if="selected" :userId="selected.id" :username="selected.username" @closed="selected = null"/>
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, defineAsyncComponent } from 'vue';
 import MkInput from '@/components/MkInput.vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
@@ -108,11 +118,14 @@ import { versatileLang } from '@/utility/intl-const.js';
 
 const copy = i18n.ts._hata._consentManager;
 
+const HataboLogDialog = defineAsyncComponent(() => import('./HataboLogDialog.vue'));
+const selected = ref<ConsentUser | null>(null);
+
 const PAGE_SIZE = 50;
 
 const loading = ref(true);
 const searchQuery = ref('');
-type ConsentFilter = 'all' | 'externalTl' | 'customFont' | 'mascot' | 'noteCharm' | 'noteCharmPending' | 'drawing' | 'drawingPending';
+type ConsentFilter = 'all' | 'externalTl' | 'customFont' | 'mascot' | 'noteCharm' | 'noteCharmPending' | 'drawing' | 'drawingPending' | 'hatabo' | 'hataboPending';
 const filterMode = ref<ConsentFilter>('all');
 
 interface ConsentUser {
@@ -131,6 +144,8 @@ interface ConsentUser {
 	hataConsentDrawing: boolean;
 	hataConsentDrawingDate: string | null;
 	hataConsentDrawingVersion: string | null;
+	hataConsentHataboDate: string | null;
+	hataConsentHataboVersion: string | null;
 }
 
 const users = ref<ConsentUser[]>([]);

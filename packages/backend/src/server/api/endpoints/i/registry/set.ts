@@ -15,6 +15,11 @@ export const meta = {
 	requireCredential: true,
 	kind: 'write:account',
 	errors: {
+		journalConflict: {
+			message: 'The journal changed after reading.',
+			code: 'HATASK_JOURNAL_CONFLICT',
+			id: '294b0b42-2204-44cb-ae07-b44f69af6165',
+		},
 		hataskRecordModerated: hataskModeratedRecordError,
 		hataskPlannerStaleClient: {
 			message: 'Hatask planner data changed or migration is complete. Refresh the client.',
@@ -34,6 +39,7 @@ export const paramDef = {
 	properties: {
 		key: { type: 'string', minLength: 1 },
 		value: {},
+		expectedJournalRevision: { type: 'string', nullable: true, maxLength: 40 },
 		scope: { type: 'array', default: [], items: {
 			type: 'string', pattern: /^[a-zA-Z0-9_]+$/.toString().slice(1, -1),
 		} },
@@ -55,8 +61,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				'__planner_backup_v1_todos', '__planner_backup_v1_folders', '__planner_backup_v1_events', '__planner_backup_v1_templates',
 			].includes(ps.key);
 			try {
-				await this.registryApiService.set(me.id, domain, ps.scope, ps.key, ps.value);
+				if (ps.expectedJournalRevision !== undefined) {
+					if (domain != null || ps.scope.join('/') !== 'client/hatask' || !['meals', 'moods'].includes(ps.key)) throw new ApiError(meta.errors.journalConflict);
+					await this.registryApiService.set(me.id, domain, ps.scope, ps.key, ps.value, ps.expectedJournalRevision);
+				} else {
+					await this.registryApiService.set(me.id, domain, ps.scope, ps.key, ps.value);
+				}
 			} catch (error) {
+				if (error instanceof IdentifiableError && error.id === meta.errors.journalConflict.id) throw new ApiError(meta.errors.journalConflict);
 				if ((error as { driverError?: { constraint?: string } })?.driverError?.constraint === 'hatask_record_moderated') rethrowHataskModerationError(error);
 				if (!isHataskPlannerTarget) throw error;
 				if (error instanceof IdentifiableError) throw new ApiError(meta.errors.hataskPlannerStaleClient);

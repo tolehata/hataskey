@@ -241,7 +241,7 @@ function iconOf(item: HataSideButton): string {
 }
 
 // Hataskey 独自のツールは、名前をロゴと同じ Righteous で表示する。
-const BRAND_MENUS = new Set(['hatagoes']);
+const BRAND_MENUS = new Set(['hatagoes', 'hatabo']);
 
 function buttonLabel(item: HataSideButton): string {
 	return getHataSideStudioMenuDisplayLabel(item.menuId, item.label);

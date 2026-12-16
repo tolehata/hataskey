@@ -8,6 +8,7 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import type { MiMeta } from '@/models/Meta.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
+import { uiCHighlight, uiCHighlightSchema } from '@/core/ui-c-highlight.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
 import { ServerStatsService } from '@/daemons/ServerStatsService.js';
@@ -28,6 +29,7 @@ export const meta = {
 export const paramDef = {
 	type: 'object',
 	properties: {
+		uiCHighlight: uiCHighlightSchema,
 		hataskFlowerRules: { type: 'object', properties: { todoMinAgeMinutes: { type: 'integer', minimum: 1, maximum: 100000 }, todoMinLength: { type: 'integer', minimum: 1, maximum: 100000 }, hatadyGapSeconds: { type: 'integer', minimum: 1, maximum: 100000 }, pourMinutes: { type: 'integer', minimum: 1, maximum: 100000 }, todoCap: { type: 'integer', minimum: 1, maximum: 100000 }, hatadyCap: { type: 'integer', minimum: 1, maximum: 100000 }, loginCap: { type: 'integer', minimum: 1, maximum: 100000 }, festivalGoal: { type: 'integer', minimum: 1, maximum: 100000 } }, additionalProperties: false },
 		disableRegistration: { type: 'boolean', nullable: true },
 		registrationClosed: { type: 'boolean', nullable: true },
@@ -276,6 +278,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const set = {} as Partial<MiMeta>;
+			if (ps.uiCHighlight) set.uiCHighlight = uiCHighlight(ps.uiCHighlight);
 			if (ps.hataskFlowerRules) set.hataskFlowerRules = { ...DEFAULT_FLOWER_RULES, ...(await this.metaService.fetch(true)).hataskFlowerRules, ...ps.hataskFlowerRules };
 
 			if (typeof ps.registrationClosed === 'boolean') {
@@ -943,7 +946,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (set.enableServerMachineStats === true) {
 				const serverStatsService: ServerStatsService = await this.moduleRef.resolve(ServerStatsService);
 				await serverStatsService.start();
-			} else {
+			} else if (set.enableServerMachineStats === false) {
 				const serverStatsService: ServerStatsService = await this.moduleRef.resolve(ServerStatsService);
 				serverStatsService.dispose();
 			}

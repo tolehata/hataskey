@@ -10,7 +10,7 @@
 import { computed, inject } from 'vue';
 import type { CSSProperties } from 'vue';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
-import { hataLookVars, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
+import { hataLookControlVars, hataLookVars, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
 import type { HataLookTheme } from '@/utility/hata-look.js';
 
 let outside: ReturnType<typeof useHataLook> | undefined;
@@ -24,7 +24,7 @@ function outsideLook(): ReturnType<typeof useHataLook> {
 
 /** テーマの変数と明暗をまとめた属性。v-bind でルートに付ける */
 export function hataFeedScopeAttrs(theme: HataLookTheme): { 'data-hatady-theme': 'look'; style: CSSProperties } {
-	return { 'data-hatady-theme': 'look', style: { ...hataLookVars(theme), colorScheme: isLightHataLook(theme) ? 'light' : 'dark' } };
+	return { 'data-hatady-theme': 'look', style: { ...hataLookVars(theme), ...hataLookControlVars(theme), colorScheme: isLightHataLook(theme) ? 'light' : 'dark' } };
 }
 
 export function useHataFeedScope() {

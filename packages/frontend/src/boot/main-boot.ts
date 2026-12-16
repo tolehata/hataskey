@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { restoreUiC, setActiveUi } from '@/utility/active-ui.js';
 import { createApp, defineAsyncComponent, markRaw } from 'vue';
 import { ui } from '@@/js/config.js';
 import * as Misskey from 'cherrypick-js';
@@ -94,12 +95,16 @@ export async function mainBoot() {
 
 		if (!$i) uiStyle = 'visitor';
 
+		if (restoreUiC(window.history.state, ui, $i?.id)) uiStyle = 'code';
 		if (searchParams.has('zen')) uiStyle = 'zen';
 		if (uiStyle === 'deck' && prefer.s['deck.useSimpleUiForNonRootPages'] && window.location.pathname !== '/') uiStyle = 'zen';
 
 		if (searchParams.has('ui')) uiStyle = searchParams.get('ui');
 
+		// 旗鯖fork: URL からの指定もロールを確認する。利用できないアカウントでは標準 UI に戻す。
+		if (uiStyle === 'code' && !$i?.policies.canUseUiC) uiStyle = $i ? 'simple' : 'visitor';
 		resolvedUiStyle = uiStyle;
+		setActiveUi(uiStyle);
 
 		let rootComponent: Component;
 		switch (uiStyle) {
@@ -111,6 +116,9 @@ export async function mainBoot() {
 				break;
 			case 'visitor':
 				rootComponent = await import('@/ui/visitor.vue').then(x => x.default);
+				break;
+			case 'code':
+				rootComponent = await import('@/ui/code.vue').then(x => x.default);
 				break;
 			case 'hataskey3':
 				rootComponent = await import('@/ui/hataskey3.vue').then(x => x.default);

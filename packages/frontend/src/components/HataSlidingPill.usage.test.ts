@@ -77,6 +77,14 @@ describe.each(pages)('%s', path => {
 			expect(selectedIn).toBeTruthy();
 			expect(attr(pill, 'selected')).toBe(selectedIn);
 			expect(attr(pill, 'activeClass')).toBe('$style.htkPillTabActive');
+			for (const button of buttons) {
+				expect(attr(button, 'aria-label')).toBeTruthy();
+				expect(attr(button, 'title')).toBe(attr(button, 'aria-label'));
+				const label = elementChildren(button).find(child => child.tag === 'HataPillLabel');
+				expect(label).toBeDefined();
+				expect(attr(label!, 'active')).toContain(selectedIn);
+				expect(attr(label!, 'icon')).toBeTruthy();
+			}
 		}
 		expect(page.source).toMatch(/import HataSlidingPill from '@\/components\/HataSlidingPill\.vue';/);
 	});

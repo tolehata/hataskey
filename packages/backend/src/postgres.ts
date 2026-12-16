@@ -51,6 +51,7 @@ import { MiNoteFavorite } from '@/models/NoteFavorite.js';
 import { MiNoteFavoriteFolder } from '@/models/NoteFavoriteFolder.js';
 import { MiNoteReaction } from '@/models/NoteReaction.js';
 import { MiNoteThreadMuting } from '@/models/NoteThreadMuting.js';
+import { MiHataboHistory, MiHataboLog, MiHataboReview, MiHataUiCLayout } from '@/models/Hatabo.js';
 import { MiHataskReminderCursor } from '@/models/HataskReminderCursor.js';
 import { MiAutoRenoteSchedule, MiAutoRenoteUsage, MiAutoRenoteAttempt } from '@/models/AutoRenote.js';
 import { MiNoteDraft } from '@/models/NoteDraft.js';
@@ -319,6 +320,10 @@ export const entities = [
 	MiAutoRenoteSchedule,
 	MiAutoRenoteUsage,
 	MiAutoRenoteAttempt,
+	MiHataboHistory,
+	MiHataboLog,
+	MiHataboReview,
+	MiHataUiCLayout,
 	MiHataskReminderCursor,
 	MiPage,
 	MiPageLike,

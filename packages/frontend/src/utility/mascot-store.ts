@@ -433,6 +433,29 @@ function syncDisplaySettingsAccount(accountId: string | null): void {
 	}
 }
 
+// 明示的な変更では通信エラーを既定値扱いせず、保存が成功してから画面に反映する。
+export async function readSharedMascotDisplaySettings(signal?: AbortSignal): Promise<Partial<MascotDisplaySettings>> {
+	try {
+		const value = await misskeyApi('i/registry/get', { key: SETTINGS_KEY, scope: SETTINGS_SCOPE }, undefined, signal);
+		if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid mascot display settings');
+		return sharedDisplaySettings(value as Partial<MascotDisplaySettings>);
+	} catch (error) {
+		if ((error as { code?: string } | null)?.code === 'NO_SUCH_KEY') return {};
+		throw error;
+	}
+}
+
+export async function commitSharedMascotDisplaySettings(v: Partial<MascotDisplaySettings>): Promise<void> {
+	const accountId = $i?.id;
+	if (!accountId) throw new Error('No account');
+	const shared = sharedDisplaySettings(v);
+	await misskeyApi('i/registry/set', { key: SETTINGS_KEY, value: shared, scope: SETTINGS_SCOPE });
+	if ($i?.id !== accountId) return;
+	syncDisplaySettingsAccount(accountId);
+	displaySettings.value = { ...defaultDisplaySettings, ...shared, ...localFloatingPosition(accountId) };
+	displaySettingsLoaded.value = true;
+}
+
 export async function loadDisplaySettings(): Promise<void> {
 	const accountId = $i?.id ?? null;
 	syncDisplaySettingsAccount(accountId);

@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 import Hk3Note from './Hk3Note.vue';
+import TimelinePane from '@/ui/chat/TimelinePane.vue';
+import { chatSessionKey } from '@/ui/chat/keys.js';
+import { createActivityLog } from '@/ui/chat/activity.js';
 import type * as Misskey from 'cherrypick-js';
 import { prefer } from '@/preferences.js';
 
@@ -15,15 +18,20 @@ const mocks = vi.hoisted(() => ({
 	menu: vi.fn(),
 }));
 
-vi.mock('@/os.js', () => ({ apiWithDialog: mocks.apiWithDialog, post: mocks.post, popupMenu: mocks.popupMenu }));
-vi.mock('@/events.js', () => ({ globalEvents: { emit: mocks.emit } }));
-vi.mock('@/i.js', () => ({ $i: { id: 'me' } }));
+vi.mock('@/os.js', () => ({ registerPostFormInterceptor: vi.fn(), apiWithDialog: mocks.apiWithDialog, post: mocks.post, popupMenu: mocks.popupMenu }));
+vi.mock('@/events.js', () => ({ useGlobalEvent: vi.fn(), globalEvents: { emit: mocks.emit } }));
+vi.mock('@/i.js', () => ({ $i: { id: 'me', policies: { chatAvailability: 'available' } } }));
 vi.mock('@/i18n.js', () => ({ i18n: { ts: {
 	unrenote: 'Undo renote', cancel: 'Cancel', close: 'Close',
 	renote: 'Renote', quote: 'Quote', more: 'More', reply: 'Reply',
 	_visibility: { public: 'Public', home: 'Home', followers: 'Followers', specified: 'Direct' },
 	_ffVisibility: { private: 'Private' },
-	_hata: { _hataskeyUi3: {
+	retry: 'Retry',
+	like: 'Like', clip: 'Clip', details: 'Details',
+	_hata: { _copyVisibility: { title: 'Copy visibility' }, _uiC: {
+		seeReplies: 'Show replies', hideReplies: 'Hide replies', writeReply: 'Write reply', openConversation: 'Open conversation',
+		dm: 'DM', earlier: 'Earlier',
+	}, _hataskeyUi3: {
 		conversation: 'Conversation', reply: 'Reply', addReaction: 'React', toggleContent: 'Toggle content',
 		federateTitle: 'Federated', localOnlyTitle: 'Local only (this server)',
 		unrenoteConfirm: 'Undo this renote?', unrenoteConfirmAction: 'Confirm undo',
@@ -69,6 +77,18 @@ vi.mock('./Hk3InstanceBadge.vue', () => ({ default: {
 	template: '<span data-instance-badge>{{ instance?.name ?? host }}</span>',
 } }));
 
+vi.mock('@/stream.js', () => ({ useStream: () => ({}) }));
+vi.mock('@/store.js', () => ({ store: { s: { tl: { filter: { withRenotes: true, withSensitive: true } } } } }));
+vi.mock('@/utility/muted-users.js', async () => ({ isMutedUser: () => false, mutedUsersRevision: (await import('vue')).ref(0) }));
+vi.mock('@/ui/chat/workspace.js', () => ({ label: () => 'test', motion: false }));
+vi.mock('@/ui/chat/TimelineNotice.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/components/MkHatadyTimeline.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/components/MkTimelineNewNotesContent.vue', () => ({ default: { render: () => null } }));
+vi.mock('./Hk3Composer.vue', () => ({ default: {
+	props: ['threadReply'],
+	template: '<div><span data-reply>{{ threadReply?.text }}</span><textarea /></div>',
+} }));
+
 type NoteFixture = {
 	id: string;
 	userId: string;
@@ -109,21 +129,33 @@ async function settle() {
 	await nextTick();
 }
 
-function mount(size: 'lg' | 'sm', instanceBadgePosition?: 'left' | 'right', remote = false, audience: { showAudienceIcons?: boolean; showLocalOnlyIcon?: boolean; note?: NoteFixture } = {}) {
-	const parent = audience.note ?? { ...note('parent', 'author'), repliesCount: 2 };
-	if (remote) parent.user = { ...parent.user, host: 'remote.example', instance: { name: 'Remote Garden' } };
-	const target = window.document.createElement('div');
-	window.document.body.append(target);
-	const app = createApp({ render: () => h(Hk3Note, { note: parent as unknown as Misskey.entities.Note, size, instanceBadgePosition, showAudienceIcons: audience.showAudienceIcons, showLocalOnlyIcon: audience.showLocalOnlyIcon }) });
+function chatActions() {
+	return {
+		inThread: false,
+		conversation: vi.fn(), message: vi.fn(), reaction: vi.fn(),
+		filterReplies: (rows: Misskey.entities.Note[]) => rows.filter(r => r.userId !== 'muted'),
+	};
+}
+
+function registerComponents(app: ReturnType<typeof createApp>) {
 	app.component('MkA', { props: { to: String }, template: '<a :href="to"><slot /></a>' });
 	app.component('MkAvatar', { props: ['user'], template: '<span :data-avatar-user="user.id" />' });
-	app.component('MkUserName', { props: ['user'], template: '<span>{{ user.username }}</span>' });
+	app.component('MkUserName', { props: ['user', 'rich'], template: '<span :data-rich="rich">{{ user.username }}</span>' });
 	for (const name of ['MkTime', 'MkLoading']) {
 		app.component(name, { template: '<span><slot /></span>' });
 	}
 	app.component('Mfm', { props: ['text', 'nyaize', 'emojiUrls'], template: '<span data-mfm :data-nyaize="String(nyaize)" :data-emoji-urls="JSON.stringify(emojiUrls)">{{ text }}</span>' });
 	app.directive('user-preview', {});
 	app.directive('tooltip', {});
+}
+
+function mount(size: 'lg' | 'sm', instanceBadgePosition?: 'left' | 'right', remote = false, audience: { showAudienceIcons?: boolean; showLocalOnlyIcon?: boolean; note?: NoteFixture; chat?: ReturnType<typeof chatActions> } = {}) {
+	const parent = audience.note ?? { ...note('parent', 'author'), repliesCount: 2 };
+	if (remote) parent.user = { ...parent.user, host: 'remote.example', instance: { name: 'Remote Garden' } };
+	const target = window.document.createElement('div');
+	window.document.body.append(target);
+	const app = createApp({ render: () => h(Hk3Note, { note: parent as unknown as Misskey.entities.Note, size, instanceBadgePosition, chat: audience.chat, showAudienceIcons: audience.showAudienceIcons, showLocalOnlyIcon: audience.showLocalOnlyIcon }) });
+	registerComponents(app);
 	app.mount(target);
 	cleanups.push(() => { app.unmount(); target.remove(); });
 	return target;
@@ -138,6 +170,11 @@ function button(root: Element, label: string) {
 beforeEach(() => {
 	vi.clearAllMocks();
 	prefer.r.disableNyaize.value = false;
+	Object.assign(prefer.r, {
+		showReplyButtonInNoteFooter: ref(true), showRenoteButtonInNoteFooter: ref(true), showQuoteButtonInNoteFooter: ref(true),
+		showDoReactionButtonInNoteFooter: ref(true), showMoreButtonInNoteFooter: ref(true), renoteQuoteButtonSeparation: ref(true),
+		showLikeButtonInNoteFooter: ref(false), showClipButtonInNoteFooter: ref(false), showNoteActionsOnlyHover: ref(false),
+	});
 	mocks.api.mockImplementation((endpoint: string) => Promise.resolve(endpoint === 'notes/replies'
 		? [{ ...note('reply-b', 'b'), reactions: { '👍': 1 } }, note('reply-a', 'a')]
 		: undefined));
@@ -150,8 +187,150 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	prefer.r.showCopyVisibilityButtonInNoteFooter.value = false;
 	cleanups.splice(0).forEach(cleanup => cleanup());
 	vi.unstubAllGlobals();
+});
+
+describe('UI C の会話', () => {
+	it('切断中に編集された親を本文と返信先の両方に反映し、入力欄とほかのノートを作り直さない', async () => {
+		const target = window.document.createElement('div');
+		window.document.body.append(target);
+		const log = createActivityLog();
+		const offline = ref(false);
+		const original = note('root', 'other', '変更前の本文');
+		const reply = { ...note('child', 'me', '既存の返信'), replyId: 'root', reply: { ...original } };
+		mocks.api.mockResolvedValueOnce(original).mockResolvedValueOnce([reply]);
+		const app = createApp(TimelinePane, { item: { id: 'note:root', visible: true, pinned: false }, compact: true });
+		app.provide(chatSessionKey, {
+			log, offline, progress: ref(false), positions: new Map(), unread: new Map(), live: ref(true),
+			notices: ref([]), pendingReply: ref(null),
+		} as never);
+		registerComponents(app);
+		app.mount(target);
+		cleanups.push(() => { app.unmount(); target.remove(); log.dispose(); });
+		const body = () => target.querySelector('[data-chat-note=other]')?.textContent;
+		await vi.waitFor(() => expect(body()).toContain('変更前の本文'));
+		const otherRow = target.querySelector('[data-chat-note=mine]');
+		expect(otherRow).not.toBeNull();
+		expect(otherRow?.textContent).toContain('変更前の本文');
+		const field = target.querySelector('textarea')!;
+		field.value = '入力中の返信';
+		field.focus();
+		offline.value = true;
+		await nextTick();
+		mocks.api.mockResolvedValueOnce({ ...original, updatedAt: '2026-12-15T04:00:00Z', text: '編集後の本文' }).mockResolvedValueOnce([reply]);
+		offline.value = false;
+		await vi.waitFor(() => expect(body()).toContain('編集後の本文'));
+		expect(target.querySelector('[data-reply]')?.textContent).toBe('編集後の本文');
+		expect(target.querySelector('[data-chat-note=mine]')).toBe(otherRow);
+		expect(otherRow?.textContent).toContain('編集後の本文');
+		expect(otherRow?.textContent).not.toContain('変更前の本文');
+		expect(window.document.activeElement).toBe(field);
+		expect(field.value).toBe('入力中の返信');
+	});
+
+	it.each([
+		['非表示', { isHidden: true }, '(Private)'],
+		['親の編集でCWが付いた', {}, '内容の注意'],
+		['埋め込みの方が新しい', { updatedAt: '2026-12-15T05:00:00Z' }, '埋め込みの本文'],
+		['別の会話', { id: 'another' }, '埋め込みの本文'],
+	] as const)('%s場合の返信元のプレビューを守る', (_, patch, expected) => {
+		const parent = { ...note('root', 'other', '注意のある本文'), cw: '内容の注意', updatedAt: '2026-12-15T04:00:00Z' };
+		const chat = { ...chatActions(), inThread: true, threadParent: parent };
+		const reply = { ...note('root', 'other', '埋め込みの本文'), ...patch };
+		const child = { ...note('child'), replyId: reply.id, reply };
+		const target = mount('sm', undefined, false, { chat, note: child });
+		expect(target.textContent).toContain(expected);
+		expect(target.textContent).not.toContain('注意のある本文');
+		if (expected !== '埋め込みの本文') expect(target.textContent).not.toContain('埋め込みの本文');
+	});
+
+	it('既存の返信をその場で開閉し、自分の書き込みは別の操作として扱う', async () => {
+		const chat = chatActions();
+		const target = mount('sm', undefined, false, { chat });
+		expect(target.querySelector('[data-chat-note="other"] header [data-rich="true"]')).not.toBeNull();
+		expect(button(target, 'Show replies').getAttribute('aria-expanded')).toBe('false');
+		button(target, 'Show replies').click();
+		await settle();
+		expect(chat.conversation).not.toHaveBeenCalled();
+		expect(target.querySelectorAll('[data-thread-reply=true]')).toHaveLength(2);
+		expect(target.querySelector('[data-note-id="reply-b"] [data-avatar-user=b]')).not.toBeNull();
+		Array.from(target.querySelectorAll('button')).find(b => b.textContent === 'Write reply')!.click();
+		expect(chat.conversation).toHaveBeenCalledWith(expect.objectContaining({ id: 'parent' }), true);
+		Array.from(target.querySelectorAll('button')).find(b => b.textContent === 'Open conversation')!.click();
+		expect(chat.conversation).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'parent' }), false);
+		button(target, 'Hide replies').click();
+		await settle();
+		expect(target.querySelector('[data-thread-reply]')).toBeNull();
+		button(target, 'Show replies').click();
+		await settle();
+		expect(mocks.api).toHaveBeenCalledOnce();
+	});
+	it('失敗時に取得し直し、ミュートを反映しながら古い返信を開く', async () => {
+		const chat = chatActions();
+		const target = mount('sm', undefined, false, { chat });
+		mocks.api.mockRejectedValueOnce(new Error()).mockResolvedValueOnce(Array.from({ length: 10 }, (_, i) => note('r' + i, i === 9 ? 'muted' : 'friend')));
+		button(target, 'Show replies').click();
+		await settle();
+		Array.from(target.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Retry')!.click();
+		await settle();
+		expect(target.querySelectorAll('[data-thread-reply]')).toHaveLength(9);
+		Array.from(target.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Earlier')!.click();
+		await settle();
+		expect(mocks.api).toHaveBeenLastCalledWith('notes/replies', { noteId: 'parent', limit: 10, untilId: 'r9' });
+		expect(target.querySelectorAll('[data-thread-reply]')).toHaveLength(11);
+	});
+	it('自分のノートは右寄せの対象になり、返信がなければすぐ書き込み先を選べる', () => {
+		const chat = chatActions();
+		const target = mount('sm', undefined, false, { note: note('mine'), chat });
+		expect(target.querySelector('[data-chat-note="mine"] [data-avatar-user=me]')).not.toBeNull();
+		button(target, 'Reply').click();
+		expect(chat.conversation).toHaveBeenCalledWith(expect.objectContaining({ id: 'mine' }), true);
+		expect(target.querySelector('[title="Copy"]')).toBeNull();
+		expect(target.querySelector('[title="Copy visibility"]')).toBeNull();
+	});
+	it('公開範囲のコピーは有効なときだけ表示し、本文と宛先を渡さない', async () => {
+		const target = mount('sm', undefined, false, { note: { ...note('direct'), visibility: 'specified', localOnly: true }, chat: chatActions() });
+		expect(target.querySelector('[title="Renote"],[title="Quote"]')).toBeNull();
+		prefer.r.showCopyVisibilityButtonInNoteFooter.value = true;
+		await nextTick();
+		button(target, 'Copy visibility').click();
+		expect(mocks.post).toHaveBeenCalledExactlyOnceWith({ initialVisibility: 'specified', initialLocalOnly: true, visibilityCopy: true });
+	});
+	it('UI C の表示済みノートで公開範囲のコピーとクリップを続けて切り替えられる', async () => {
+		const target = mount('sm', undefined, false, { note: note('one'), chat: chatActions() });
+		prefer.r.showCopyVisibilityButtonInNoteFooter.value = true;
+		await nextTick();
+		button(target, 'Copy visibility');
+		expect(target.querySelector('[title="Clip"]')).toBeNull();
+		prefer.r.showClipButtonInNoteFooter.value = true;
+		await nextTick();
+		button(target, 'Clip');
+		prefer.r.showClipButtonInNoteFooter.value = false;
+		await nextTick();
+		expect(target.querySelector('[title="Clip"]')).toBeNull();
+		button(target, 'Copy visibility');
+	});
+	it('表示設定と引用の分離設定を UI C のアクションに反映する', () => {
+		prefer.r.showReplyButtonInNoteFooter.value = false;
+		prefer.r.showDoReactionButtonInNoteFooter.value = false;
+		prefer.r.showMoreButtonInNoteFooter.value = false;
+		prefer.r.showLikeButtonInNoteFooter.value = true;
+		prefer.r.showClipButtonInNoteFooter.value = true;
+		prefer.r.renoteQuoteButtonSeparation.value = false;
+		prefer.r.showNoteActionsOnlyHover.value = true;
+		const target = mount('sm', undefined, false, { note: note('one'), chat: chatActions() });
+		for (const label of ['Reply', 'React', 'More', 'Quote']) expect(target.querySelector('button[title="' + label + '"]')).toBeNull();
+		for (const label of ['Like', 'Clip', 'Renote']) expect(button(target, label).closest('[data-hover-only]')).not.toBeNull();
+	});
+	it('ノートにリアクションがあるときも非表示の追加ボタンを再表示しない', () => {
+		prefer.r.showDoReactionButtonInNoteFooter.value = false;
+		prefer.r.showRenoteButtonInNoteFooter.value = false;
+		prefer.r.showQuoteButtonInNoteFooter.value = false;
+		const target = mount('sm', undefined, false, { note: { ...note('one'), reactions: { '☀️': 1 } }, chat: chatActions() });
+		for (const label of ['React', 'Renote', 'Quote']) expect(target.querySelector('button[title="' + label + '"]')).toBeNull();
+	});
 });
 
 describe('Hk3Note role badges', () => {

@@ -1925,7 +1925,7 @@ function emitUpdReaction(emoji: string, delta: number) {
 <style lang="scss">
 /* Hatady・Hatask・ウェルカム画面は、それぞれのテーマでノートの背景を描く。
    旗鯖fork(2026-11-25): Hatask のシェル（data-hatagoes-root）の中は、滑り込む面などが .hatady-scope の外に出るので、シェルごと除く。 */
-html.hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *)) {
+html.hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *, [data-chat-surface] *)) {
 	border-radius: 20px;
 	background: color-mix(in srgb,
 		color-mix(in srgb, var(--MI_THEME-accent) 18%, var(--MI_THEME-panel))
@@ -1937,7 +1937,7 @@ html.hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes
 	-webkit-backdrop-filter: var(--MI-blur, blur(22px)) saturate(1.6);
 	backdrop-filter: var(--MI-blur, blur(22px)) saturate(1.6);
 }
-html[data-color-scheme=light].hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *)) {
+html[data-color-scheme=light].hataGlassUi article:not(:where(.hatady-scope *, .htk-root *, [data-hatagoes-root] *, [data-welcome-peek] *, [data-chat-surface] *)) {
 	background: color-mix(in srgb,
 		color-mix(in srgb, var(--MI_THEME-accent) 8%, var(--MI_THEME-panel))
 		var(--htk-glass-card-opacity, 55%),

@@ -9,10 +9,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { mobileMascotRestore, useMobileMascotRestoreHost } from '@/utility/mascot-restore.js';
+import { useMobileMascotRestoreHost } from '@/utility/mascot-restore.js';
 
-const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true });
-useMobileMascotRestoreHost(() => props.active);
+const props = withDefaults(defineProps<{ active?: boolean; priority?: boolean }>(), { active: true });
+const mobileMascotRestore = useMobileMascotRestoreHost(() => props.active, props.priority);
 </script>
 
 <style lang="scss" module>

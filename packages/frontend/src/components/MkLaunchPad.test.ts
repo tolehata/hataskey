@@ -33,10 +33,10 @@ import { store } from '@/store.js';
 const cleanups: Array<() => void> = [];
 const studioStore = hataSideStudioStore as unknown as Ref<{ menuIds: string[] }>;
 
-async function mount() {
+async function mount(sidebarMenuIds?: string[]) {
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(MkLaunchPad) });
+	const app = createApp({ render: () => h(MkLaunchPad, { sidebarMenuIds }) });
 	app.component('MkA', { props: ['to'], template: '<a :href="to"><slot/></a>' });
 	app.mount(target);
 	cleanups.push(() => { app.unmount(); target.remove(); });
@@ -58,6 +58,21 @@ beforeEach(() => {
 afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); });
 
 describe('MkLaunchPad menu placement', () => {
+	test('UI C lists HATabo under More when hidden from the sidebar and allowed by role', async () => {
+		fixture.ui = 'code';
+		const definitions = navbarItemDef as unknown as Record<string, unknown>;
+		const bot = { title: 'HATabo', to: '/hatabo', icon: 'bot', show: true };
+		definitions.hatabo = bot;
+		try {
+			expect(labels(await mount(['drive', 'hatabo']))).toEqual(['UI settings']);
+			expect(labels(await mount(['drive']))).toEqual(['UI settings', 'HATabo']);
+			bot.show = false;
+			expect(labels(await mount(['drive']))).toEqual(['UI settings']);
+		} finally {
+			delete definitions.hatabo;
+		}
+	});
+
 	test('UI S hides Studio items, then restores removed items without showing restricted items', async () => {
 		const target = await mount();
 		expect(labels(target)).toEqual([]);

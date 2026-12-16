@@ -82,7 +82,7 @@ import { useHataGoesDialogs } from '@/utility/hatagoes-dialogs.js';
 import { HATA_GOES_HOST } from '@/utility/hatagoes-context.js';
 const copy = i18n.ts._hata._hatady._goalEditor;
 const goalsCopy = i18n.ts._hata._hatady._goals;
-const props = defineProps<{ goal?: any }>();
+const props = defineProps<{ goal?: any; initialValues?: Record<string, unknown> }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
 const dialogs = useHataGoesDialogs();
 const emit = defineEmits<{ (e: 'closed'): void; (e: 'done'): void }>();
@@ -91,13 +91,14 @@ const dialog = ref<any>(),
 	prompt = ref(false),
 	error = ref(''),
 	draftError = ref('');
+const initial = props.goal ?? props.initialValues;
 const form = reactive({
-	title: props.goal?.title || '',
-	description: props.goal?.description || '',
-	termType: props.goal?.termType || 'short',
-	targetDate: props.goal?.targetDate ? localDateKey(new Date(props.goal.targetDate)) : '',
-	metricType: props.goal?.metricType || '',
-	metricTarget: props.goal?.metricTarget ?? null,
+	title: initial?.title || '',
+	description: initial?.description || '',
+	termType: initial?.termType || 'short',
+	targetDate: initial?.targetDate ? localDateKey(new Date(initial.targetDate)) : '',
+	metricType: initial?.metricType || '',
+	metricTarget: initial?.metricTarget ?? null,
 });
 const terms = [
 	{ value: 'short', label: copy.shortTerm, icon: 'ti ti-bolt' },

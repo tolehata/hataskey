@@ -36,7 +36,7 @@ export type {
 
 export { getHataSideWidgetDisplayLabel };
 
-export const HATA_SIDE_STUDIO_FORMAT_VERSION = 9;
+export const HATA_SIDE_STUDIO_FORMAT_VERSION = 10;
 export const HATA_SIDE_STUDIO_DEFAULT_PROFILE_LIMIT = 3;
 export const HATA_SIDE_STUDIO_STORAGE_KEY = 'hataSideStudio';
 export const HATA_SIDE_STUDIO_UI_S_STORAGE_KEY = 'hataSideStudioUiS';
@@ -207,6 +207,7 @@ const HATA_SIDE_STUDIO_MENU_STORAGE_LABELS: Readonly<Record<string, string>> = {
 	hatafeed: 'HataFeed',
 	hatady: 'Hatady',
 	hatagoes: 'Hatask',
+	hatabo: 'HATabo',
 	earthquake: '地震・津波情報',
 	uiSetup: 'UI切り替え',
 	explore: 'みつける',
@@ -475,6 +476,19 @@ function visibleSource(source: readonly SidebarSourceItem[]): SidebarSourceItem[
 	return visible;
 }
 
+// 旗鯖fork: 元のカテゴリを消した・名前を変えたプロファイルはそのままにし、「もっと！」に残す。
+function addHataboToCategory(nodes: HataSideNode[], buttons: HataSideButton[]): void {
+	const hasHatabo = (node: HataSideNode): boolean => node.type === 'button' && node.menuId === 'hatabo';
+	const category = nodes.find((n): n is HataSideGroup => n.type === 'group' && n.name === HATA_SIDE_STUDIO_GROUP_STORAGE_NAMES.hata);
+	if (!category || nodes.some(n => n.type === 'group' ? n.children.some(hasHatabo) : hasHatabo(n)) || buttons.some(hasHatabo)) return;
+	const item = { id: 'hatabo', icon: 'ti ti-message-chatbot', label: 'HATabo' };
+	category.children.push(createButton(item));
+	// 縮小側も同じカテゴリに対応するボタンが残っているときだけ、最後の1件の後ろに加える。
+	const ids = new Set(category.children.flatMap(n => n.type === 'button' ? [n.menuId] : []));
+	const last = buttons.findLastIndex(b => ids.has(b.menuId));
+	if (last >= 0) buttons.splice(last + 1, 0, createButton(item, { shape: 'circle', showLabel: false, size: 'small', border: 'var(--MI_THEME-divider)', borderVisible: false }));
+}
+
 export function createDefaultProfile(source: readonly SidebarSourceItem[] = fallbackSidebar, name: string = HATA_SIDE_STUDIO_DEFAULT_STORAGE_NAMES.defaultProfile): HataSideStudioProfile {
 	const visible = visibleSource(source);
 	// 同じgroupが途中で再登場しても先頭のgroupへ吸い上げない。設定画面に並んでいる
@@ -491,12 +505,14 @@ export function createDefaultProfile(source: readonly SidebarSourceItem[] = fall
 		}
 		currentGroup.children.push(createButton(item));
 	}
+	const buttons = visible.map(item => createButton(item, { shape: 'circle', showLabel: false, size: 'small', border: 'var(--MI_THEME-divider)', borderVisible: false }));
+	if (!source.some(s => s.id === 'hatabo' && s.visible === false)) addHataboToCategory(groups, buttons);
 	return {
 		id: uid('profile'),
 		name,
 		postButton: createDefaultPostButtonAppearance(),
 		expanded: { nodes: groups.filter(group => group.children.length > 0), columns: 1, width: 'normal', parallax: false },
-		collapsed: { buttons: visible.map(item => createButton(item, { shape: 'circle', showLabel: false, size: 'small', border: 'var(--MI_THEME-divider)', borderVisible: false })) },
+		collapsed: { buttons },
 		updatedAt: new Date().toISOString(),
 	};
 }
@@ -784,6 +800,7 @@ export function sanitizeHataSideStudioStore(value: unknown, source: readonly Sid
 		const buttons = normalizeHatagoesCollapsed(ensureExternalNotificationsCollapsed(Array.isArray(collapsedRaw.buttons) ? collapsedRaw.buttons
 			.map(button => sanitizeButton(button, true))
 			.filter((button): button is HataSideButton => button != null) : []));
+		if (!Number.isFinite(storedVersion) || storedVersion < 10) addHataboToCategory(nodes, buttons);
 		profiles.push({
 			id: typeof raw.id === 'string' ? raw.id : uid('profile'), name: typeof raw.name === 'string' ? raw.name.slice(0, 80) : HATA_SIDE_STUDIO_DEFAULT_STORAGE_NAMES.profileFallback,
 			postButton: sanitizePostButtonAppearance(raw.postButton),

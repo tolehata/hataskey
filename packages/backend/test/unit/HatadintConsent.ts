@@ -61,7 +61,7 @@ describe('Hatadintのアカウント同意', () => {
 			record = { ...record, ...values } as Partial<MiUserProfile>;
 			return { affected: 1, generatedMaps: [], raw: [] };
 		});
-		const endpoint = new ConsentUpdate(profiles);
+		const endpoint = new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService);
 		await Promise.all([0, 1].map(() => endpoint.exec({ type: 'drawing', agree: true, userId: 'other', version: 'forged' }, user, null, null)));
 		vi.setSystemTime(new Date('2027-01-01T00:00:00Z'));
 		await endpoint.exec({ type: 'drawing', agree: true }, user, null, null);
@@ -70,13 +70,13 @@ describe('Hatadintのアカウント同意', () => {
 
 	test('不同意では既存の初回記録を変更しない', async () => {
 		const profiles = mockDeep<UserProfilesRepository>();
-		await expect(new ConsentUpdate(profiles).exec({ type: 'drawing', agree: false }, user, null, null)).rejects.toMatchObject({ code: 'CONSENT_CANNOT_BE_REVOKED' });
+		await expect(new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService).exec({ type: 'drawing', agree: false }, user, null, null)).rejects.toMatchObject({ code: 'CONSENT_CANNOT_BE_REVOKED' });
 		expect(profiles.update).not.toHaveBeenCalled();
 	});
 
 	test.each(['externalTl', 'customFont', 'mascot'])('既存の%sの取り消し処理を維持する', async (type) => {
 		const profiles = mockDeep<UserProfilesRepository>();
-		await new ConsentUpdate(profiles).exec({ type, agree: false }, user, null, null);
+		await new ConsentUpdate(profiles, {} as import('@/core/RoleService.js').RoleService).exec({ type, agree: false }, user, null, null);
 		const prefix = `hataConsent${type[0].toUpperCase()}${type.slice(1)}`;
 		expect(profiles.update).toHaveBeenCalledWith(user.id, { [prefix]: false, [`${prefix}Date`]: null });
 	});

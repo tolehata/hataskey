@@ -401,6 +401,7 @@ onMounted(() => {
 	clockTimer = window.setInterval(() => { now.value = new Date(); }, 30_000);
 	refreshTimer = window.setInterval(() => { void load(); }, 5 * 60_000);
 	window.addEventListener(HATASK_FLOWER_GROWTH_EVENT, onFlowerGrowth);
+	window.addEventListener('hatabo-hatask-changed', load);
 	window.document.addEventListener('visibilitychange', onVisible);
 });
 
@@ -408,6 +409,7 @@ onBeforeUnmount(() => {
 	if (clockTimer != null) window.clearInterval(clockTimer);
 	if (refreshTimer != null) window.clearInterval(refreshTimer);
 	window.removeEventListener(HATASK_FLOWER_GROWTH_EVENT, onFlowerGrowth);
+	window.removeEventListener('hatabo-hatask-changed', load);
 	window.document.removeEventListener('visibilitychange', onVisible);
 });
 </script>

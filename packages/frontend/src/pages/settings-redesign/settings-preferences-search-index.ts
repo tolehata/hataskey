@@ -31,6 +31,45 @@ const PREFERENCES_ROUTE = '/settings/preferences';
 const settingsInventoryKeySet = new Set<string>(settingsInventoryKeys);
 const uiSBottomNavSearchId = generatedPreferenceSearchId('simpleUi.bottomNav');
 
+// UI C は新設定のみにある。表示中のメニューやスレッド名は検索辞書に取り込まない。
+function uiCSearchItems(): SettingsControlCatalogItemV2[] {
+	const copy = i18n.ts._hata._uiC;
+	const keys = ['showWidgets', 'showProgress', 'showExamples', 'motion', 'theme', 'menu', 'timelines', 'threads'] as const;
+	return keys.map((key): SettingsControlCatalogItemV2 => {
+		const stableId = 'settings.control.ui-c.' + key;
+		const layout = key === 'menu' || key === 'timelines' || key === 'threads';
+		return {
+			stableId,
+			route: '/settings/hataskey-ui-c',
+			label: copy[key],
+			aliases: ['Hataskey UI C', 'UI C', 'Code', ...(layout ? ['HataSideStudio', copy.reorder] : []),
+				...(key === 'showExamples' ? ['HATabo'] : key === 'showProgress' ? [copy.reading, copy.writing] : [])],
+			preferenceKeys: [],
+			legacyMarkerAncestorIds: [],
+			categoryId: 'hataskey-ui',
+			semanticGroupId: 'settings.semantic.preference.hataskey-ui-c',
+			persistence: 'account',
+			saveMode: 'immediate',
+			availability: 'all',
+			owner: 'hatasaba',
+			applicableUi: 'all',
+			metadataEvidence: {
+				persistence: key === 'theme' ? 'Hatask theme registry' : 'hata/ui-c/save',
+				saveMode: 'UI C saves each edit',
+				availability: 'Desktop and mobile when canUseUiC is enabled',
+				owner: 'Hataskey UI C',
+				applicableUi: 'Accessible from the shared settings shell',
+			},
+			destinationId: 'hataskey-ui-c',
+			relationDestinationId: key === 'theme' ? 'hata-hatask' : 'hataskey-ui',
+			relatedHostId: stableId,
+			sourceFile: layout ? 'src/ui/chat/LayoutEditor.vue' : 'src/pages/settings-redesign/HataskeyUiCSettings.vue',
+			sourceLine: 1,
+			destructive: false,
+		};
+	});
+}
+
 function uiSDisplaySizeSearchItem(): SettingsControlCatalogItemV2 {
 	const copy = i18n.ts._hata._hataskeyUi3._displaySize;
 	return {
@@ -139,6 +178,8 @@ function uiSBottomNavSearchItem(): SettingsControlCatalogItemV2 {
 // existing route. This mapping records current placement, not a relation
 // fallback.
 const CURRENT_DESTINATION_BY_SOURCE_FILE: Readonly<Record<string, string>> = {
+	'src/components/HatadyDisplaySettings.vue': 'hata-hatady',
+	'src/components/HataFeedDisplaySettings.vue': 'hata-hatafeed',
 	'src/pages/settings/accounts.vue': 'account-switch',
 	'src/pages/settings/avatar-decoration.vue': 'account-avatar',
 	'src/pages/settings/cherrypick.vue': 'cherrypick-settings',
@@ -156,6 +197,9 @@ const CURRENT_DESTINATION_BY_SOURCE_FILE: Readonly<Record<string, string>> = {
 // An isolated source row must move to an adjacent meaningful setting, never
 // just reopen the destination that already contains it.
 const RELATION_DESTINATION_BY_SOURCE_FILE: Readonly<Record<string, string>> = {
+	// Hatady と HataFeed は共通の Hatask テーマを使う。
+	'src/components/HatadyDisplaySettings.vue': 'hata-hatask',
+	'src/components/HataFeedDisplaySettings.vue': 'hata-hatask',
 	'src/pages/settings/note-charm.vue': 'account-profile',
 	'src/components/MkNoteCharmSettings.vue': 'account-profile',
 	'src/pages/settings/accounts.vue': 'account-profiles',
@@ -245,6 +289,10 @@ function isLegacyVisibilityBorderControl(item: SettingsControlCatalogItemV2): bo
 
 function isReplacedPreferenceControl(item: SettingsControlCatalogItemV2): boolean {
 	return isLegacyPreferencesControl(item) || isLegacyVisibilityBorderControl(item) || isUiSBottomNavControl(item);
+}
+
+function isUiCSelector(item: SettingsControlCatalogItemV2): boolean {
+	return item.sourceFile === 'src/components/MkUISetup.vue' && item.label.startsWith('Hataskey UI C');
 }
 
 function isUiSBottomNavControl(item: SettingsControlCatalogItemV2): boolean {
@@ -444,10 +492,11 @@ function materializePreferenceControl(
  */
 export function mergeRedesignedPreferenceSearchItems(
 	generated: readonly SettingsControlCatalogItemV2[],
+	canUseUiC = false,
 ): SettingsControlCatalogItemV2[] {
 	const legacyPreferences = generated.filter(isReplacedPreferenceControl);
 	const retained = generated
-		.filter(item => !isReplacedPreferenceControl(item))
+		.filter(item => !isReplacedPreferenceControl(item) && (canUseUiC || !isUiCSelector(item)))
 		.map(item => {
 			const destinationId = item.destinationId ?? CURRENT_DESTINATION_BY_SOURCE_FILE[item.sourceFile];
 			const relationDestinationId = item.relationDestinationId ?? RELATION_DESTINATION_BY_SOURCE_FILE[item.sourceFile];
@@ -457,10 +506,12 @@ export function mergeRedesignedPreferenceSearchItems(
 			return {
 				...item,
 				...(destinationId != null ? { destinationId } : {}),
+				// カード内の状態別文言と補足は切り替え画面だけで出す。
+				...(isUiCSelector(item) ? { label: 'Hataskey UI C', aliases: [...item.aliases, 'Code'] } : {}),
 				...(relationDestinationId != null ? { relationDestinationId } : {}),
 			};
 		});
-	return [...retained, ...inventory().map(entry => materializePreferenceControl(entry, legacyPreferences)), uiSBottomNavSearchItem(), uiSDisplaySizeSearchItem(), postSendDelaySearchItem()];
+	return [...retained, ...inventory().map(entry => materializePreferenceControl(entry, legacyPreferences)), uiSBottomNavSearchItem(), uiSDisplaySizeSearchItem(), postSendDelaySearchItem(), ...(canUseUiC ? uiCSearchItems() : [])];
 }
 
 /**

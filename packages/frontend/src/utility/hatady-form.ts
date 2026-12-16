@@ -1,6 +1,19 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { i18n } from '@/i18n.js';
 export type HatadyFormValues = Record<string, any>;
+
+// 画面にある項目だけを初期化し、未指定の値や下書きの復元処理には触れない。
+export function initialHatadyValues(defaults: HatadyFormValues, initial?: Record<string, unknown>): HatadyFormValues {
+	if (initial) {
+		for (const key of Object.keys(defaults)) {
+			if (key.startsWith('_') || initial[key] == null) continue;
+			defaults[key] = Array.isArray(initial[key]) ? initial[key].map(value =>
+				value && typeof value === 'object' ? { ...value } : value) : initial[key];
+		}
+	}
+	return defaults;
+}
+
 export type HatadyFormOption = { value: string; label: string; icon?: string };
 export type HatadyFormField = {
 	key: string;

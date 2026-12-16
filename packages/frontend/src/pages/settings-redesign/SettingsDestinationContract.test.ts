@@ -47,8 +47,8 @@ describe('settings redesign destination contract', () => {
 	});
 	test('places Hataskey UI S directly under Hataskey UI', () => {
 		const section = settingsDestinationSections.find(item => item.id === 'hataskey-ui');
-		expect(section?.label).toBe('hataskeyUI / S');
-		expect(section?.items.map(item => item.id)).toEqual(['hataskey-ui', 'hataskey-ui-s']);
+		expect(section?.label).toBe('Hataskey UI / S / C');
+		expect(section?.items.map(item => item.id)).toEqual(['hataskey-ui', 'hataskey-ui-s', 'hataskey-ui-c']);
 		expect(section?.items[1]).toMatchObject({ label: 'Hataskey UI S', route: '/settings/preferences', categoryId: 'hataskey-ui' });
 		expect(preferenceGroups['hataskey-ui-s']).toEqual({ title: 'Hataskey UI S', description: i18n.ts._hata._uiSetup.ui3SettingsDescription });
 	});

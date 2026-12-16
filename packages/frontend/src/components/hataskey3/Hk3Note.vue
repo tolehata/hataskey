@@ -12,6 +12,7 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 	:data-size="size"
 	:data-thread-reply="threadReply ? 'true' : undefined"
 	:data-note-id="note.id"
+	:data-chat-note="chat ? (appearNote.userId === $i?.id && !isRenote ? 'mine' : 'other') : undefined"
 	:data-renote="isRenote ? 'true' : undefined"
 	:data-linked="linked ?? undefined"
 	:data-thread-open="threadOpen ? 'true' : undefined"
@@ -21,7 +22,7 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 	@focusin="hover = true"
 	@focusout="onFocusOut"
 >
-	<svg v-if="utageActive" :class="$style.utageFrame" aria-hidden="true">
+	<svg v-if="utageActive && !chat" :class="$style.utageFrame" aria-hidden="true">
 		<rect x="0" y="0" width="100%" height="100%" pathLength="100" :class="$style.utageTrack"/>
 		<rect x="0" y="0" width="100%" height="100%" pathLength="100" :class="$style.utageBar" :stroke-dasharray="`${utageRemain} 100`"/>
 	</svg>
@@ -32,7 +33,7 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 		<button type="button" :class="$style.mutedButton" @click="showMuted = true">{{ i18n.ts.show }}</button>
 	</div>
 	<article v-else ref="articleEl" :class="$style.article" :style="articleStyle">
-		<Hk3VisibilityRail :visibility="appearNote.visibility"/>
+		<Hk3VisibilityRail v-if="!chat" :visibility="appearNote.visibility"/>
 		<span v-if="channelColor != null" :class="$style.channelRail" aria-hidden="true"></span>
 		<div v-if="hasTintImages && (appearNote.cw == null || showContent)" :class="$style.imageTint" :style="imageTintStyle" :data-tinted="imageEdgeTint && imageTintGeometry ? 'true' : undefined" aria-hidden="true" data-image-edge-tint>
 			<span v-for="side in IMAGE_EDGE_SIDES" :key="side" :class="$style.imageGlow" :data-edge="side" :style="{ backgroundColor: imageTintGeometry?.visibleEdges[side] && imageEdgeTint?.[side] ? `rgb(${imageEdgeTint[side]!.join(',')})` : 'transparent' }"></span>
@@ -40,7 +41,7 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 		<div v-if="isRenote" :class="$style.renotedBy">
 			<div :class="$style.renotedSummary">
 				<Repeat2 :size="16" :class="$style.renotedIcon"/>
-				<MkA :to="userPage(note.user)" :class="$style.renotedName"><MkUserName :user="note.user"/></MkA>
+				<MkA :to="userPage(note.user)" :class="$style.renotedName"><MkUserName :rich="!!chat" :user="note.user"/></MkA>
 				<MkTime :time="note.createdAt" :class="$style.renotedTime"/>
 				<button ref="unrenoteButtonEl" type="button" data-renote-menu :class="$style.renoteMenuButton" :title="i18n.ts.more" :aria-label="i18n.ts.more" aria-haspopup="menu" :disabled="unrenoteBusy" @click.stop="showRenoteMenu"><Ellipsis :size="16"/></button>
 			</div>
@@ -52,14 +53,14 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 				</div>
 			</div>
 		</div>
-		<div v-if="!threadReply" :class="$style.avatarCol">
+		<div v-if="chat || !threadReply" :class="$style.avatarCol">
 			<MkAvatar :user="appearNote.user" :class="$style.avatar" link preview/>
 			<Hk3AudienceIcons v-if="showAudienceIcons || (showLocalOnlyIcon && appearNote.localOnly)" :visibility="appearNote.visibility" :localOnly="appearNote.localOnly" :showVisibility="showAudienceIcons" :class="$style.audienceIcons"/>
-			<span v-if="hasThread" :class="$style.threadLine"></span>
+			<span v-if="hasThread && !chat" :class="$style.threadLine"></span>
 		</div>
 		<div :class="$style.body">
 			<header :class="$style.header">
-				<MkA v-user-preview="appearNote.userId" :to="userPage(appearNote.user)" :class="$style.name"><MkUserName :user="appearNote.user"/></MkA>
+				<MkA v-user-preview="appearNote.userId" :to="userPage(appearNote.user)" :class="$style.name"><MkUserName :rich="!!chat" :user="appearNote.user"/></MkA>
 				<MkUserRoleBadges :user="appearNote.user" :class="$style.roleBadges" style="margin-right: 0;"/>
 				<Bot v-if="appearNote.user.isBot" :size="14" :class="$style.muted700"/>
 				<span :class="$style.acct">@{{ appearNote.user.username }}<template v-if="appearNote.user.host">@{{ appearNote.user.host }}</template></span>
@@ -71,9 +72,9 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 					<MkA :to="notePage(appearNote)" :class="$style.time"><MkTime :time="appearNote.createdAt"/></MkA>
 				</span>
 			</header>
-			<MkA v-if="!threadReply && (appearNote.reply || appearNote.replyId)" :to="appearNote.reply ? notePage(appearNote.reply) : `/notes/${appearNote.replyId}`" :class="$style.replyTo">
-				<span :class="$style.replyToHeader"><Reply :size="14" aria-hidden="true"/><span>{{ i18n.ts.reply }}</span><template v-if="appearNote.reply"><b :class="$style.replyToName"><MkUserName :user="appearNote.reply.user"/></b><small :class="$style.replyToAcct">@{{ appearNote.reply.user.username }}<template v-if="appearNote.reply.user.host">@{{ appearNote.reply.user.host }}</template></small></template></span>
-				<span v-if="appearNote.reply" :class="$style.replyToText"><template v-if="appearNote.reply.isHidden">({{ i18n.ts._ffVisibility.private }})</template><Mfm v-else-if="appearNote.reply.cw != null || appearNote.reply.text" :text="appearNote.reply.cw ?? appearNote.reply.text ?? ''" :plain="true" :author="appearNote.reply.user" :emojiUrls="appearNote.reply.emojis"/><template v-else>{{ copy.attachmentsOnly }}</template></span>
+			<MkA v-if="!threadReply && (replyPreview || appearNote.replyId)" :to="replyPreview ? notePage(replyPreview) : `/notes/${appearNote.replyId}`" :class="$style.replyTo">
+				<span :class="$style.replyToHeader"><Reply :size="14" aria-hidden="true"/><span>{{ i18n.ts.reply }}</span><template v-if="replyPreview"><b :class="$style.replyToName"><MkUserName :rich="!!chat" :user="replyPreview.user"/></b><small :class="$style.replyToAcct">@{{ replyPreview.user.username }}<template v-if="replyPreview.user.host">@{{ replyPreview.user.host }}</template></small></template></span>
+				<span v-if="replyPreview" :class="$style.replyToText"><template v-if="replyPreview.isHidden">({{ i18n.ts._ffVisibility.private }})</template><Mfm v-else-if="replyPreview.cw != null || replyPreview.text" :text="replyPreview.cw ?? replyPreview.text ?? ''" :plain="true" :author="replyPreview.user" :emojiUrls="replyPreview.emojis"/><template v-else>{{ copy.attachmentsOnly }}</template></span>
 			</MkA>
 			<div v-if="appearNote.cw != null" :class="$style.cw">
 				<EyeOff :size="15" :class="$style.muted700"/>
@@ -97,7 +98,7 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 				<MkA v-if="quoted" :to="notePage(quoted)" :class="$style.quote">
 					<MkAvatar :user="quoted.user" :class="$style.quoteAvatar"/>
 					<div :class="$style.quoteBody">
-						<b :class="$style.quoteName"><MkUserName :user="quoted.user"/></b>
+						<b :class="$style.quoteName"><MkUserName :rich="!!chat" :user="quoted.user"/></b>
 						<span :class="$style.quoteText"><template v-if="quoted.isHidden">({{ i18n.ts._ffVisibility.private }})</template><Mfm v-else-if="quoted.cw != null || quoted.text" :text="quoted.cw ?? quoted.text ?? ''" :plain="true" :author="quoted.user" :emojiUrls="quoted.emojis"/><template v-else>{{ copy.attachmentsOnly }}</template></span>
 					</div>
 					<Quote :size="14" :class="$style.quoteIcon" aria-hidden="true"/>
@@ -122,11 +123,12 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 				</button>
 			</div>
 
-			<div v-if="size === 'sm' || threadReply" :class="$style.smActions">
-				<button v-for="a in actions" :key="a.id" type="button" :class="$style.smAction" :data-active="a.active ? 'true' : undefined" :title="a.label" :aria-label="a.label" @click="a.run($event)"><component :is="a.icon" :size="17"/><span v-if="a.count">{{ a.count }}</span></button>
+			<div v-if="(size === 'sm' || threadReply) && showFooter && (actions.length || showInfo)" :class="$style.smActions" :data-hover-only="chat && actionPrefs.showNoteActionsOnlyHover && !menuOpen || undefined">
+				<button v-for="a in actions" :key="a.id" type="button" :class="$style.smAction" :data-active="a.active ? 'true' : undefined" :title="a.label" :aria-label="a.label" :aria-expanded="a.id === 'reply' && expandReplies ? threadOpen : undefined" @click="a.run($event)"><component :is="a.icon" :size="17"/><span v-if="a.count">{{ a.count }}</span></button>
+				<MkA v-if="showInfo" :to="notePage(appearNote)" :class="$style.smAction" :title="i18n.ts.details" :aria-label="i18n.ts.details"><Info :size="17"/></MkA>
 			</div>
 
-			<button v-if="hasThread" type="button" :class="$style.convButton" :data-open="threadOpen ? 'true' : undefined" :aria-expanded="threadOpen" :title="copy.conversation" @click="toggleThread">
+			<button v-if="hasThread && !chat" type="button" :class="$style.convButton" :data-open="threadOpen ? 'true' : undefined" :aria-expanded="threadOpen" :title="copy.conversation" @click="toggleThread">
 				<span :class="$style.convFaces">
 					<MkAvatar v-for="u in participants" :key="u.id" :user="u" :class="$style.convFace"/>
 				</span>
@@ -152,10 +154,21 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 	</article>
 
 	<div v-if="size === 'lg' && !threadReply && (hover || menuOpen)" :class="$style.hoverBar" :style="{ right: `${sideReactions ? sideWidth + 32 : 12}px` }">
-		<button v-for="a in actions" :key="a.id" type="button" :class="$style.hoverAction" :data-active="a.active ? 'true' : undefined" :title="a.label" :aria-label="a.label" @click="a.run($event)"><component :is="a.icon" :size="18"/><span v-if="a.count">{{ a.count }}</span></button>
+		<button v-for="a in actions" :key="a.id" type="button" :class="$style.hoverAction" :data-active="a.active ? 'true' : undefined" :title="a.label" :aria-label="a.label" :aria-expanded="a.id === 'reply' && expandReplies ? threadOpen : undefined" @click="a.run($event)"><component :is="a.icon" :size="18"/><span v-if="a.count">{{ a.count }}</span></button>
 	</div>
 
-	<div v-if="hasThread" :class="$style.tree" :inert="!threadOpen" :data-open="threadOpen ? 'true' : undefined">
+	<div v-if="chat && expandReplies && threadOpen" :class="$style.chatReplies">
+		<div :class="$style.chatReplyTools">
+			<button type="button" class="_button" @click="reply"><Reply :size="15"/>{{ i18n.ts._hata._uiC.writeReply }}</button>
+			<button type="button" class="_button" @click="chat.conversation(appearNote, false)"><MessageCircle :size="15"/>{{ i18n.ts._hata._uiC.openConversation }}</button>
+		</div>
+		<MkLoading v-if="threadLoading" :em="true"/>
+		<button v-else-if="replyLoadFailed || olderReplies" type="button" class="_button" :class="$style.convButton" @click="loadReplies">
+			{{ replyLoadFailed ? i18n.ts.retry : i18n.ts._hata._uiC.earlier }}
+		</button>
+		<Hk3Note v-for="r in visibleReplies" :key="r.id" :note="r" :chat="chat" size="sm" threadReply :hideSensitive="hideSensitive" :inLocal="inLocal" :inSocial="inSocial"/>
+	</div>
+	<div v-else-if="hasThread && !chat" :class="$style.tree" :inert="!threadOpen" :data-open="threadOpen ? 'true' : undefined">
 		<div :class="$style.treeInner">
 			<div :class="$style.treeList">
 				<div v-if="threadLoading" :class="$style.treeLoading"><MkLoading :em="true"/></div>
@@ -180,9 +193,9 @@ Hataskey UI 3: タイムラインのノート。ルーム表示(右端にリア�
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, proxyRefs, reactive, ref, shallowRef, watch } from 'vue';
 import * as Misskey from 'cherrypick-js';
-import { ArrowDown, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Ellipsis, Eye, EyeOff, House, Lock, Mail, MessageCircle, Quote, Repeat2, Reply, GlobeLock, SmilePlus, Tv, X } from '@lucide/vue';
+import { ArrowDown, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Copy, Ellipsis, Eye, EyeOff, Heart, House, Info, Lock, Mail, MessageCircle, Paperclip, Quote, Repeat2, Reply, GlobeLock, SmilePlus, Tv, X } from '@lucide/vue';
 import type { Component } from 'vue';
 import MkMediaList from '@/components/MkMediaList.vue';
 import MkPoll from '@/components/MkPoll.vue';
@@ -209,7 +222,7 @@ import { prefer } from '@/preferences.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { buildVisibilityCopyRequest } from '@/utility/note-visibility-copy.js';
 import { reactionPicker } from '@/utility/reaction-picker.js';
-import { getAbuseNoteMenu, getCopyNoteLinkMenu, getNoteMenu, getRenoteMenu } from '@/utility/get-note-menu.js';
+import { getAbuseNoteMenu, getCopyNoteLinkMenu, getNoteClipMenu, getNoteMenu, getRenoteMenu, getRenoteOnly } from '@/utility/get-note-menu.js';
 import { requestNoteActionConfirmation } from '@/utility/note-action-confirmation.js';
 import { noteEvents, useNoteCapture } from '@/composables/use-note-capture.js';
 import { checkNoteTreeWordMute } from '@/utility/check-note-tree-word-mute.js';
@@ -223,6 +236,15 @@ import { parseMfmCached } from '@/utility/mfm-cache.js';
 import { extractUrlFromMfm } from '@/utility/extract-url-from-mfm.js';
 
 const props = withDefaults(defineProps<{
+	// 旗鯖fork: UI C でもミュート・CW・メディアやリアクションの処理は同じ経路を使う。
+	chat?: {
+		inThread?: boolean;
+		threadParent?: Misskey.entities.Note | null;
+		filterReplies?: (items: Misskey.entities.Note[]) => Misskey.entities.Note[];
+		conversation: (note: Misskey.entities.Note, reply: boolean) => void;
+		message: (user: Misskey.entities.UserLite) => void;
+		reaction: (before: string | null | undefined, after: string) => (success: boolean) => void;
+	};
 	note: Misskey.entities.Note;
 	size?: 'lg' | 'sm';
 	linked?: 'reply' | 'quote' | null;
@@ -250,6 +272,13 @@ const note = reactive(props.note);
 const isRenote = Misskey.note.isPureRenote(note);
 const isMyRenote = isRenote && $i?.id === note.userId;
 const appearNote = getAppearNote(note) ?? note;
+// UI C の会話では、返信そのものを作り直さずに再同期した親の本文・CWを参照する。
+const replyPreview = computed(() => {
+	const reply = appearNote.reply;
+	const parent = props.chat?.threadParent;
+	if (!reply || reply.isHidden || !parent?.updatedAt || parent.id !== reply.id) return reply;
+	return !reply.updatedAt || Date.parse(parent.updatedAt) > Date.parse(reply.updatedAt) ? parent : reply;
+});
 const { $note: $appearNote, subscribe: subscribeNoteCapture } = useNoteCapture({ note: appearNote, parentNote: note });
 // MkNote と同じ、本文側のチャンネルに設定されたCSS色をそのまま使う。
 const channelColor = computed(() => appearNote.channel?.color?.trim() || null);
@@ -279,6 +308,8 @@ const inlineHidden = ref(0);
 const inlineCollapsedHeight = ref(0);
 const threadOpen = ref(false);
 const threadLoading = ref(false);
+const replyLoadFailed = ref(false);
+const olderReplies = ref(false);
 const replies = ref<Misskey.entities.Note[]>([]);
 const now = ref(Date.now());
 
@@ -327,6 +358,8 @@ const autoCollapseContent = computed(() => !!(appearNote.cw == null && (
 	((appearNote.files?.length ?? 0) > 0 && (prefer.r.allMediaNoteCollapse?.value ?? prefer.s.allMediaNoteCollapse))
 )));
 const hasThread = computed(() => !props.threadReply && (appearNote.repliesCount ?? 0) > 0);
+const expandReplies = computed(() => !!props.chat && !props.chat.inThread && hasThread.value);
+const visibleReplies = computed(() => props.chat?.filterReplies?.(replies.value) ?? replies.value);
 const sideReactions = computed(() => props.size === 'lg' && !props.threadReply);
 
 function emojiKey(reaction: string): string {
@@ -376,7 +409,10 @@ watch(() => reactions.value.map(r => `${r.reaction}\u0000${r.count}\u0000${r.min
 const SIDE_COLS = 2;
 const sideCapacity = computed(() => sideRows.value * SIDE_COLS);
 // 自分のリアクションが付いている間は、絵文字の横の追加ボタンを出さない(変更は他の絵文字を押す)。
-const canAddReaction = computed(() => !$appearNote.myReaction);
+// 設定画面から戻ったとき、キャッシュ済みのノートも設定ごとに操作欄を更新する。
+const actionPrefs = proxyRefs(prefer.r);
+const showFooter = computed(() => !props.chat || !props.threadReply || actionPrefs.showSubNoteFooterButton !== false);
+const canAddReaction = computed(() => !$appearNote.myReaction && showFooter.value && (!props.chat || actionPrefs.showDoReactionButtonInNoteFooter !== false));
 const sideFitsAll = computed(() => reactions.value.length + (canAddReaction.value ? 1 : 0) <= sideCapacity.value);
 const sideCap = computed(() => sideFitsAll.value ? reactions.value.length : Math.max(0, sideCapacity.value - (canAddReaction.value ? 2 : 1)));
 const sideOverflow = computed(() => !sideFitsAll.value);
@@ -398,7 +434,7 @@ function sideCell(index: number) {
 }
 
 const articleStyle = computed(() => ({
-	gridTemplateColumns: props.threadReply ? 'minmax(0, 1fr)' : `var(--hk3-note-avatar-size) minmax(0, 1fr)${sideReactions.value ? ` ${sideWidth.value}px` : ''}`,
+	gridTemplateColumns: props.chat || props.threadReply ? 'minmax(0, 1fr)' : `var(--hk3-note-avatar-size) minmax(0, 1fr)${sideReactions.value ? ` ${sideWidth.value}px` : ''}`,
 	'--hk3-channel-color': channelColor.value ?? undefined,
 }));
 
@@ -449,20 +485,55 @@ const participants = computed(() => {
 });
 
 type Action = { id: string; label: string; icon: Component; count?: number | string; active?: boolean; run: (ev: MouseEvent) => void };
+const showInfo = computed(() => props.chat && actionPrefs.showNoteActionsOnlyHover && actionPrefs.infoButtonForNoteActionsEnabled);
 const actions = computed<Action[]>(() => {
-	const list: Action[] = [
-		{ id: 'reply', label: copy.reply, icon: Reply, count: appearNote.repliesCount || '', active: props.linked === 'reply', run: () => reply() },
-		{ id: 'renote', label: i18n.ts.renote, icon: Repeat2, count: appearNote.renoteCount || '', run: ev => renote(ev) },
-		{ id: 'quote', label: i18n.ts.quote, icon: Quote, active: props.linked === 'quote', run: () => quote() },
-	];
-	// 標準表示(lg)では右のリアクション列に追加ボタンを置く。列に収まりきらず展開が要るほど多いときだけ、操作バーにも出す。
+	const settings = props.chat ? actionPrefs : null;
+	const list: Action[] = [];
+	if (settings?.showReplyButtonInNoteFooter !== false) {
+		list.push({
+			id: 'reply', icon: Reply, count: appearNote.repliesCount || '',
+			label: expandReplies.value ? (threadOpen.value ? i18n.ts._hata._uiC.hideReplies : i18n.ts._hata._uiC.seeReplies) : copy.reply,
+			active: props.linked === 'reply' || expandReplies.value && threadOpen.value,
+			run: () => expandReplies.value ? toggleThread() : reply(),
+		});
+	}
+	// UI C は標準のノートと同じ公開範囲・表示設定で操作を絞る。UI S の配置は維持する。
+	const canRenote = !settings || ['public', 'home'].includes(appearNote.visibility) || (appearNote.visibility === 'followers' && appearNote.userId === $i?.id);
+	if (canRenote && settings?.showRenoteButtonInNoteFooter !== false) {
+		list.push({ id: 'renote', label: i18n.ts.renote, icon: Repeat2, count: appearNote.renoteCount || '', run: ev => renote(ev) });
+	}
+	if (canRenote && settings?.showQuoteButtonInNoteFooter !== false && settings?.renoteQuoteButtonSeparation !== false) {
+		list.push({ id: 'quote', label: i18n.ts.quote, icon: Quote, active: props.linked === 'quote', run: () => quote() });
+	}
+	if (settings?.showLikeButtonInNoteFooter && !$appearNote.myReaction && appearNote.reactionAcceptance !== 'likeOnly') {
+		list.push({ id: 'like', label: i18n.ts.like, icon: Heart, run: () => changeReaction(prefer.s.selectReaction) });
+	}
+	// 既存のリアクションの隣に追加ボタンがある場合は重複させない。
 	const reactInBar = sideReactions.value ? sideOverflow.value && canAddReaction.value : reactions.value.length === 0;
-	if (reactInBar) list.push({ id: 'react', label: copy.addReaction, icon: SmilePlus, run: ev => react(ev) });
-	list.push({ id: 'more', label: i18n.ts.more, icon: Ellipsis, run: ev => showMenu(ev) });
-	// 旗鯖fork(2026-11-27 利用者の指示): 設定「公開範囲のコピー」をオンにすると、操作バーの右端に出す
-	if ($i && prefer.r.showCopyVisibilityButtonInNoteFooter.value) list.push({ id: 'copyVisibility', label: i18n.ts._hata._copyVisibility.title, icon: Copy, run: () => copyVisibility() });
+	if (reactInBar && settings?.showDoReactionButtonInNoteFooter !== false) {
+		list.push({ id: 'react', label: copy.addReaction, icon: SmilePlus, run: ev => react(ev) });
+	}
+	if (settings?.showClipButtonInNoteFooter) {
+		list.push({ id: 'clip', label: i18n.ts.clip, icon: Paperclip, run: ev => clip(ev) });
+	}
+	if (props.chat && appearNote.user.host == null && appearNote.userId !== $i?.id && $i?.policies.chatAvailability === 'available') {
+		list.push({ id: 'dm', label: i18n.ts._hata._uiC.dm, icon: Mail, run: () => props.chat?.message(appearNote.user) });
+	}
+	if (settings?.showMoreButtonInNoteFooter !== false) list.push({ id: 'more', label: i18n.ts.more, icon: Ellipsis, run: ev => showMenu(ev) });
+	if ($i && actionPrefs.showCopyVisibilityButtonInNoteFooter) list.push({ id: 'copyVisibility', label: i18n.ts._hata._copyVisibility.title, icon: Copy, run: () => copyVisibility() });
 	return list;
 });
+
+async function clip(ev: MouseEvent) {
+	if (!$i) return;
+	const anchor = ev.currentTarget as HTMLElement;
+	menuOpen.value = true;
+	try {
+		await os.popupMenu(await getNoteClipMenu({ note }), anchor);
+	} finally {
+		menuOpen.value = false;
+	}
+}
 
 // 旗鯖fork(2026-11-27): 「…」メニューの項目と同じく、表示中のノートの公開範囲で投稿を始める
 function copyVisibility() {
@@ -476,6 +547,7 @@ function onFocusOut(ev: FocusEvent) {
 function reply() {
 	pleaseLogin();
 	if (!$i) return;
+	if (props.chat) return props.chat.conversation(appearNote, true);
 	void os.post({ reply: appearNote, channel: appearNote.channel });
 }
 
@@ -489,7 +561,16 @@ async function renote(ev: MouseEvent) {
 	pleaseLogin();
 	if (!$i) return;
 	const anchor = ev.currentTarget as HTMLElement;
-	const { menu } = await getRenoteMenu({ note, renoteButton: shallowRef<HTMLElement | null>(anchor) });
+	const renoteButton = shallowRef<HTMLElement | null>(anchor);
+	if (props.chat && prefer.s.renoteQuoteButtonSeparation && (
+		(!prefer.s.renoteVisibilitySelection && !appearNote.channel) ||
+		(appearNote.channel && !appearNote.channel.allowRenoteToExternal) ||
+		appearNote.visibility === 'followers'
+	)) {
+		await getRenoteOnly({ note, renoteButton });
+		return;
+	}
+	const { menu } = await getRenoteMenu({ note, renoteButton });
 	menuOpen.value = true;
 	os.popupMenu(menu, anchor).finally(() => { menuOpen.value = false; });
 	subscribeNoteCapture();
@@ -595,6 +676,7 @@ async function createReaction(reaction: string) {
 }
 
 async function changeReaction(reaction: string, confirmed = false) {
+	let report: ((success: boolean) => void) | undefined;
 	const me = $i;
 	if (!me) return;
 	try {
@@ -604,13 +686,17 @@ async function changeReaction(reaction: string, confirmed = false) {
 				const confirm = await os.confirm({ type: 'warning', text: oldReaction !== reaction ? i18n.ts.changeReactionConfirm : i18n.ts.cancelReactionConfirm });
 				if (confirm.canceled) return;
 			}
+			report = props.chat?.reaction(oldReaction, reaction);
 			await os.apiWithDialog('notes/reactions/delete', { noteId: appearNote.id }, undefined, undefined, { showSuccess: false });
 			noteEvents.emit(`unreacted:${appearNote.id}`, { userId: me.id, reaction: oldReaction });
 			if (oldReaction !== reaction) await createReaction(reaction);
-			return;
+		} else {
+			report = props.chat?.reaction(oldReaction, reaction);
+			await createReaction(reaction);
 		}
-		await createReaction(reaction);
+		report?.(true);
 	} catch {
+		report?.(false);
 		// apiWithDialog がエラーを表示する。失敗した操作の成功イベントは送らない。
 	}
 }
@@ -662,14 +748,23 @@ function confirmUnreact() {
 	if (reaction) void changeReaction(reaction, true);
 }
 
-async function toggleThread() {
+function toggleThread() {
 	threadOpen.value = !threadOpen.value;
-	if (!threadOpen.value || replies.value.length > 0 || threadLoading.value) return;
+	if (threadOpen.value && !replies.value.length) void loadReplies();
+}
+
+async function loadReplies() {
+	if (threadLoading.value) return;
 	threadLoading.value = true;
+	replyLoadFailed.value = false;
 	try {
-		replies.value = (await misskeyApi('notes/replies', { noteId: appearNote.id, limit: 10 })).slice().reverse();
+		const first = replies.value[0]?.id;
+		const rows = await misskeyApi('notes/replies', { noteId: appearNote.id, limit: 10, ...(first ? { untilId: first } : {}) });
+		replies.value = [...rows.slice().reverse(), ...replies.value];
+		olderReplies.value = rows.length === 10;
 	} catch {
-		threadOpen.value = false;
+		if (props.chat) replyLoadFailed.value = true;
+		else threadOpen.value = false;
 	} finally {
 		threadLoading.value = false;
 	}
@@ -1801,4 +1896,134 @@ onBeforeUnmount(() => {
 	.imageGlow { transition: none !important; }
 	.root, .article, .threadLine, .tree, .treeRow, .treeBubble, .treeReply, .convButton, .convChevron, .rxInlineList, .sideChip, .sideAdd, .sideMore { transition: none !important; }
 }
+
+// 旗鯖fork: UI C では本文、添付、操作を一枚の吹き出しにまとめ、アバターは外側に置く。
+.root[data-chat-note] {
+	--hk3-note-avatar-size: 36px;
+	--chat-inset: calc(var(--hk3-note-avatar-size) + 14px);
+	--chat-paper: var(--hl-panel);
+	margin-block: 19px;
+	background: none;
+	border: 0;
+	box-shadow: none;
+
+	> .article {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+		margin-inline: var(--chat-inset) auto;
+		width: fit-content;
+		max-width: calc(100% - var(--chat-inset));
+		min-width: min(268px, calc(100% - var(--chat-inset)));
+		box-sizing: border-box;
+		padding: 11px 16px 8px;
+		border-radius: 21px;
+		background: var(--chat-paper);
+		color: var(--hl-text);
+		overflow-wrap: anywhere;
+
+		&::before {
+			content: '';
+			position: absolute;
+			top: 13px;
+			left: -9px;
+			width: 16px;
+			height: 15px;
+			background: inherit;
+			clip-path: path('M 0 1 Q 7 4 15 0 L 16 15 Q 5 13 0 1 Z');
+			z-index: -1;
+		}
+	}
+	.avatarCol {
+		position: absolute;
+		inset: 4px auto auto calc(-1 * var(--chat-inset));
+		width: var(--hk3-note-avatar-size);
+	}
+	.channelRail { inset-inline-start: 6px; top: 19px; bottom: 19px; }
+	.imageTint { border-radius: inherit; }
+	.body { align-items: stretch; gap: 5px; }
+	.header { gap: 6px; font-size: .92em; align-items: center; }
+	.name { font-weight: 650; max-width: 58%; padding-block: 2px; }
+	.acct, .meta, .time { color: var(--hl-sub); }
+	.meta { margin-inline-start: auto; flex: none; }
+	.smActions { flex-wrap: wrap; gap: 2px; margin: 2px -7px 0; opacity: 1; }
+	@media (hover: hover) and (pointer: fine) {
+		&:not(:hover):not(:focus-within) > .article > .body > .smActions[data-hover-only] {
+			opacity: 0;
+			pointer-events: none;
+		}
+	}
+	.smAction {
+		color: var(--hl-sub);
+		min-width: 32px;
+		height: 30px;
+		padding: 0 6px;
+		box-sizing: border-box;
+		&:hover, &[data-active] { color: var(--hl-accent); background: var(--hl-accent-soft); }
+	}
+	.text {
+		display: block;
+		overflow-wrap: anywhere;
+		margin: 0;
+		font-size: 15px;
+		line-height: 1.7;
+	}
+	&[data-chat-note=mine] {
+		--chat-paper: color-mix(in srgb, var(--hl-panel) 87%, var(--hl-accent));
+		> .article { margin-inline: auto var(--chat-inset); }
+		> .article::before { right: -9px; left: auto; transform: scaleX(-1); }
+		> .article > .avatarCol { left: auto; right: calc(-1 * var(--chat-inset)); }
+		> .article > .body > .smActions { justify-content: flex-end; }
+	}
+	&[data-utage] > .article::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		border-radius: inherit;
+		background: var(--hl-accent);
+		opacity: .12;
+		z-index: -1;
+	}
+	@media (pointer: coarse) { .smAction { min-width: 34px; height: 36px; } }
+	@media (max-width: 600px) {
+		--hk3-note-avatar-size: 32px;
+		--chat-inset: calc(var(--hk3-note-avatar-size) + 12px);
+		margin-block: 15px;
+		> .article { padding: 9px 12px 6px; border-radius: 18px; }
+		.smActions { gap: 0; }
+	}
+}
+.chatReplies {
+	position: relative;
+	margin: 8px 0 12px 16px;
+	padding-inline-start: 13px;
+	border-inline-start: 1px solid var(--hl-line2);
+	> .root { margin-block: 10px; --hk3-note-avatar-size: 28px; }
+	> .root > .article { border-radius: 17px; }
+}
+.chatReplyTools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	padding-inline-start: 2px;
+	button {
+		display: inline-flex;
+		gap: 6px;
+		align-items: center;
+		border-radius: 15px;
+		padding: 7px 10px;
+		font-size: 13px;
+		color: var(--hl-sub);
+		&:hover { color: var(--hl-text); background: var(--hl-panel2); }
+	}
+	button:first-child { color: var(--hl-accent); background: var(--hl-accent-soft); }
+}
+@media (prefers-reduced-motion: no-preference) {
+	:global([data-chat-surface][data-motion=true]) {
+		.root[data-chat-note][data-utage] > .article::after { animation: chatPulse 2.8s ease-in-out infinite; }
+		.chatReplies { animation: chatRepliesIn .23s ease-out; }
+	}
+}
+@keyframes chatPulse { 0%, 100% { opacity: .07; } 50% { opacity: .21; } }
+@keyframes chatRepliesIn { from { opacity: 0; transform: translateY(-4px); } }
 </style>

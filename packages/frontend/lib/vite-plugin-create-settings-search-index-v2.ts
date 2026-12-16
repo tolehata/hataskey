@@ -848,6 +848,10 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 		'Hataskey UI S のショートカット案内をアカウントごとに一度だけ出すための表示済み印', ['src/components/hataskey3/Hk3Composer.vue']);
 	add('preference', keys('simpleUi.sidebar simpleUi.sidebarCollapsed'), 'runtime',
 		'Simple UIのsidebar構成・開閉状態', ['src/ui/simple.vue']);
+	add('preference', keys('simpleUi.extraTabOrder'), 'runtime',
+		'HATabo から Hataskey UI と UI S のトレンド・Hatady タブを動かした位置', ['src/hatabo/timeline-order.ts', 'src/ui/simple.vue', 'src/components/hataskey3/Hk3Timeline.vue']);
+	add('preference', keys('virtual.timelineOrder'), 'runtime',
+		'HATabo で並べ替えた UI V のタイムラインの表示順', ['src/hatabo/timeline-order.ts', 'src/timelines.ts']);
 	add('preference', keys('widgets'), 'runtime',
 		'widgetランタイムが保持する構成値で、settings targetには固定controlがない', ['src/ui/_common_/widgets.vue']);
 	add('preference', keys('game.dropAndFusion'), 'runtime',

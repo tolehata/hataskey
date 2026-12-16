@@ -37,6 +37,8 @@ export const meta = {
 						hataConsentMascotDate: { type: 'string', format: 'date-time', nullable: true },
 						hataConsentNoteCharm: { type: 'boolean' },
 						hataConsentNoteCharmDate: { type: 'string', format: 'date-time', nullable: true },
+						hataConsentHataboDate: { type: 'string', format: 'date-time', nullable: true },
+						hataConsentHataboVersion: { type: 'string', nullable: true },
 						hataConsentDrawing: { type: 'boolean' },
 						hataConsentDrawingDate: { type: 'string', format: 'date-time', nullable: true },
 						hataConsentDrawingVersion: { type: 'string', nullable: true },
@@ -47,6 +49,7 @@ export const meta = {
 						'hataConsentCustomFont', 'hataConsentCustomFontDate',
 						'hataConsentMascot', 'hataConsentMascotDate',
 						'hataConsentNoteCharm', 'hataConsentNoteCharmDate',
+						'hataConsentHataboDate', 'hataConsentHataboVersion',
 						'hataConsentDrawing', 'hataConsentDrawingDate', 'hataConsentDrawingVersion',
 					],
 				},
@@ -64,7 +67,7 @@ export const paramDef = {
 		offset: { type: 'integer', default: 0 },
 		filter: {
 			type: 'string',
-			enum: ['all', 'externalTl', 'customFont', 'mascot', 'noteCharm', 'noteCharmPending', 'drawing', 'drawingPending'],
+			enum: ['all', 'externalTl', 'customFont', 'mascot', 'noteCharm', 'noteCharmPending', 'drawing', 'drawingPending', 'hatabo', 'hataboPending'],
 			default: 'all',
 		},
 		username: { type: 'string', nullable: true, default: null },
@@ -115,6 +118,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				profileQuery.andWhere('profile."hataConsentNoteCharm" = true');
 			} else if (ps.filter === 'noteCharmPending') {
 				profileQuery.andWhere('profile."hataConsentNoteCharm" = false');
+			} else if (ps.filter === 'hatabo' || ps.filter === 'hataboPending') {
+				profileQuery.andWhere(ps.filter === 'hatabo' ? 'profile."hataConsentHataboDate" IS NOT NULL' : 'profile."hataConsentHataboDate" IS NULL');
 			} else if (ps.filter === 'drawing') {
 				profileQuery.andWhere('profile."hataConsentDrawing" = true');
 			} else if (ps.filter === 'drawingPending') {
@@ -151,6 +156,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						hataConsentMascotDate: p?.hataConsentMascotDate?.toISOString() ?? null,
 						hataConsentNoteCharm: p?.hataConsentNoteCharm ?? false,
 						hataConsentNoteCharmDate: p?.hataConsentNoteCharmDate?.toISOString() ?? null,
+						hataConsentHataboDate: p?.hataConsentHataboDate?.toISOString() ?? null,
+						hataConsentHataboVersion: p?.hataConsentHataboVersion ?? null,
 						hataConsentDrawing: p?.hataConsentDrawing ?? false,
 						hataConsentDrawingDate: p?.hataConsentDrawingDate?.toISOString() ?? null,
 						hataConsentDrawingVersion: p?.hataConsentDrawingVersion ?? null,

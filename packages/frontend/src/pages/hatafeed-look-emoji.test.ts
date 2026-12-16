@@ -56,7 +56,7 @@ vi.mock('@/components/hatafeed/HataFeedMobile.vue', async () => {
 });
 vi.mock('@/components/hatafeed/HataFeedEmojiRequestDialog.vue', async () => {
 	const { defineComponent: define, h: hh } = await import('vue');
-	return { default: define({ props: ['isStaff', 'manage', 'remotes', 'resubmit', 'phone', 'to'], emits: ['close', 'done', 'own', 'portal', 'imported'], setup: (props, { emit }) => () => hh('div', { 'data-request': props.resubmit?.id ?? 'new', 'data-to': props.to ? 'overlay' : 'none', 'data-phone': String(props.phone), 'data-manage': String(props.manage), 'data-remotes': (props.remotes ?? []).map((item: { id: string }) => item.id).join() }, [hh('button', { 'data-to-portal': '', onClick: () => emit('portal') }), hh('button', { 'data-imported': '', onClick: () => emit('imported', { r1: 'yatta' }) }), hh('button', { 'data-close': '', onClick: () => emit('close') }), hh('button', { 'data-done': '', onClick: () => emit('done') }), hh('button', { 'data-to-own': '', onClick: () => emit('own') })]) }) };
+	return { default: define({ props: ['initialName', 'isStaff', 'manage', 'remotes', 'resubmit', 'phone', 'to'], emits: ['close', 'done', 'own', 'portal', 'imported'], setup: (props, { emit }) => () => hh('div', { 'data-name': props.initialName, 'data-request': props.resubmit?.id ?? 'new', 'data-to': props.to ? 'overlay' : 'none', 'data-phone': String(props.phone), 'data-manage': String(props.manage), 'data-remotes': (props.remotes ?? []).map((item: { id: string }) => item.id).join() }, [hh('button', { 'data-to-portal': '', onClick: () => emit('portal') }), hh('button', { 'data-imported': '', onClick: () => emit('imported', { r1: 'yatta' }) }), hh('button', { 'data-close': '', onClick: () => emit('close') }), hh('button', { 'data-done': '', onClick: () => emit('done') }), hh('button', { 'data-to-own': '', onClick: () => emit('own') })]) }) };
 });
 vi.mock('@/components/hatafeed/HataFeedEmojiChangeDialog.vue', async () => {
 	const { defineComponent: define, h: hh } = await import('vue');
@@ -102,7 +102,7 @@ afterEach(() => {
 
 async function settle() { for (let i = 0; i < 16; i++) { await Promise.resolve(); await nextTick(); } }
 
-async function mount(options: { wide?: boolean; tab?: string; issueId?: string; portal?: string; paneActive?: boolean } = {}) {
+async function mount(options: { wide?: boolean; tab?: string; issueId?: string; portal?: string; paneActive?: boolean; newEmoji?: string } = {}) {
 	const target = window.document.createElement('div');
 	window.document.body.append(target);
 	const requestedTab = ref(options.tab ?? 'home');
@@ -110,7 +110,7 @@ async function mount(options: { wide?: boolean; tab?: string; issueId?: string; 
 	/** シェルでこの画面（HataFeed）を見ているか。false は、Hatask や Hatady の画面を見ているとき */
 	const paneActive = ref(options.paneActive ?? true);
 	let bridge: HataGoesBridge | undefined;
-	const app = createApp(defineComponent({ setup: () => () => h(HataFeed, { embedded: true, paneActive: paneActive.value, requestedTab: requestedTab.value, issueId: options.issueId, portal: portal.value, onTabChange: (tab: string) => { requestedTab.value = tab; } }) }));
+	const app = createApp(defineComponent({ setup: () => () => h(HataFeed, { embedded: true, paneActive: paneActive.value, requestedTab: requestedTab.value, issueId: options.issueId, portal: portal.value, newEmoji: options.newEmoji, onTabChange: (tab: string) => { requestedTab.value = tab; } }) }));
 	app.provide(HATA_GOES_HOST, { active: paneActive, newLook: ref('night'), wide: ref(options.wide ?? true), windowed: ref(false), changed: vi.fn(), feed: { header: ref(null), caseHost: ref(null), overlay: ref(window.document.createElement('div')) }, home: { navigate: fixture.shellNavigate, create: vi.fn(), notifications: vi.fn() }, register: (_app: string, value: HataGoesBridge) => { bridge = value; return () => {}; } } as never);
 	app.component('MkTime', { template: '<time/>' });
 	app.component('MkUserName', { template: '<span/>' });
@@ -127,6 +127,21 @@ const desk = (target: HTMLElement) => target.querySelector<HTMLElement>('[data-d
 async function press(target: HTMLElement, selector: string) { target.querySelector<HTMLElement>(selector)!.click(); await settle(); }
 
 describe('HataFeed の絵文字（新しいデザイン）', () => {
+	test.each([false, true])('HATabo の候補名を通常の申請画面へ渡し、追加権限は利用者の権限から決める (%s)', async manage => {
+		fixture.me = { id: 'me', policies: { canManageCustomEmojis: manage } };
+		const { target } = await mount({ tab: 'emoji', newEmoji: 'hana_01' });
+		expect(target.querySelector<HTMLElement>('[data-request]')?.dataset).toMatchObject({
+			request: 'new', name: 'hana_01', manage: String(manage),
+		});
+		expect(fixture.replaceByPath).toHaveBeenCalledWith('/hatafeed?tab=emoji');
+	});
+	test('名前が空の場合も、通常の申請画面の先頭から始める', async () => {
+		const { target } = await mount({ tab: 'emoji', newEmoji: '-' });
+		const dialog = target.querySelector<HTMLElement>('[data-request]');
+		expect(dialog?.dataset.request).toBe('new');
+		expect(dialog?.dataset.name).toBeUndefined();
+	});
+
 	test('PC の絵文字タブは利用者も開ける（自分の申請）。古い一覧は読まない', async () => {
 		fixture.staff = false;
 		const { target, requestedTab } = await mount();

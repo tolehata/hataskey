@@ -4,6 +4,7 @@
 </template>
 <script setup lang="ts">
 import { nextTick, onMounted, ref, useTemplateRef } from 'vue';
+import { initialHatadyValues } from '@/utility/hatady-form.js';
 import type { HatadyFormPage, HatadyFormValues } from '@/utility/hatady-form.js';
 import HatadyFormWizard from '@/components/HatadyFormWizard.vue';
 import type { HatadySurfaceVariant } from '@/utility/hatady-record-launcher.js';
@@ -12,18 +13,18 @@ import { HatadyFormPartialError, formField as f, formTimestamp, localDateTime, o
 import { i18n } from '@/i18n.js';
 const copy = i18n.ts._hata._hatady._bookWizard;
 const composerCopy = i18n.ts._hata._hatady._wizardComposer;
-const props = withDefaults(defineProps<{ editBook?: any; embedded?: boolean; variant?: HatadySurfaceVariant }>(), { embedded: false, variant: 'hatady' });
+const props = withDefaults(defineProps<{ initialValues?: Record<string, unknown>; editBook?: any; embedded?: boolean; variant?: HatadySurfaceVariant }>(), { embedded: false, variant: 'hatady' });
 const emit = defineEmits<{ (event: 'done', value: any): void; (event: 'closed'): void; (event: 'back'): void }>();
 const wizard = useTemplateRef('wizard'), source = props.editBook, isEdit = source != null;
 const api = misskeyApi as unknown as (endpoint: string, payload: Record<string, unknown>) => Promise<any>;
 const clone = (value: any) => JSON.parse(JSON.stringify(value));
 let notesReady = !isEdit || Array.isArray(source?.bookmarks) && Array.isArray(source?.memos), draftHasNotes = false;
-const values = ref<HatadyFormValues>({
+const values = ref<HatadyFormValues>(initialHatadyValues({
 	title: source?.title ?? '', author: source?.author ?? '', genre: source?.details?.genre ?? '', totalPages: source?.totalPages ?? '', currentPage: source?.currentPage ?? 0,
 	status: source?.status ?? 'want', colorIndex: source?.coverColorIndex ?? null, isFavorite: source?.isFavorite ?? false, isRecommended: source?.isRecommended ?? false,
 	visibility: source?.visibility ?? (isEdit ? 'public' : 'private'), description: source?.details?.description ?? '', memo: source?.details?.memo ?? '', finishedAt: source?.finishedAt ? localDateTime(source.finishedAt).slice(0, 10) : source?.status === 'finished' && source.finishedAt === null ? '' : undefined,
 	bookmarks: clone(source?.bookmarks ?? []), memos: clone(source?.memos ?? []), _bookmarksBaseline: clone(source?.bookmarks ?? []), _memosBaseline: clone(source?.memos ?? []),
-});
+}, props.initialValues));
 const pages: HatadyFormPage[] = [
 	{ id: 'basics', title: copy.intro, fields: [f('title', copy.bookTitle, { required: true, maxlength: 512, placeholder: copy.titleExample }), f('genre', copy.genre, { maxlength: 64 }), f('author', i18n.ts._hata._hatady._bookForm.authorLabel, { maxlength: 256 })] },
 	{ id: 'status', title: copy.statusQuestion, fields: [f('status', copy.currentStatus, { type: 'choice', options: [{ value: 'want', label: i18n.ts._hata._hatady._bookForm.status_want, icon: 'ti ti-bookmark' }, { value: 'reading', label: i18n.ts._hata._hatady._bookForm.status_reading, icon: 'ti ti-book' }, { value: 'finished', label: i18n.ts._hata._hatady._bookForm.status_finished, icon: 'ti ti-check' }, { value: 'tsundoku', label: i18n.ts._hata._hatady._bookForm.status_tsundoku, icon: 'ti ti-books' }] }), f('isFavorite', i18n.ts._hata._hatady._bookDetail.favorite, { type: 'checkbox' }), f('isRecommended', i18n.ts._hata._hatady._bookDetail.recommend, { type: 'checkbox' })] },

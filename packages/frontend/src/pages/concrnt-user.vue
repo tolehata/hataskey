@@ -17,11 +17,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div :class="$style.htkPillTabsInner" role="tablist">
 					<HataSlidingPill :selected="tab" :activeClass="$style.htkPillTabActive"/>
 					<button
-						v-for="t in tabs" :key="t.key" class="_button" role="tab" :data-tab="t.key"
+						v-for="t in tabs" :key="t.key" type="button" :aria-label="t.title" :title="t.title" class="_button" role="tab" :data-tab="t.key"
 						:class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" :aria-selected="tab === t.key" @click="tab = t.key"
 					>
-						<i :class="t.icon" aria-hidden="true"></i>
-						<span>{{ t.title }}</span>
+						<HataPillLabel :icon="t.icon" :active="tab === t.key">{{ t.title }}</HataPillLabel>
 					</button>
 				</div>
 			</div>
@@ -184,6 +183,7 @@ import MkButton from '@/components/MkButton.vue';
 import MkContainer from '@/components/MkContainer.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import HataSlidingPill from '@/components/HataSlidingPill.vue';
+import HataPillLabel from '@/components/HataPillLabel.vue';
 import ConcrntNote from '@/components/concrnt/ConcrntNote.vue';
 import ConcrntCfm from '@/components/concrnt/ConcrntCfm.vue';
 import * as os from '@/os.js';
@@ -834,8 +834,11 @@ html:is(.hataGlassUi, [data-hk3-ui]) .concrntUser > .main > .profile > .main > :
 .htkPillTab {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 6px 16px;
+	justify-content: center;
+	flex: 0 0 auto;
+	gap: 0;
+	min-width: 38px;
+	padding: 6px 12px;
 	color: var(--MI_THEME-fg);
 	font-size: 0.9em;
 	font-weight: 500;
@@ -849,7 +852,7 @@ html:is(.hataGlassUi, [data-hk3-ui]) .concrntUser > .main > .profile > .main > :
 
 	&.htkPillTabActive {
 		background: var(--MI_THEME-accent);
-		color: #fff;
+		color: var(--MI_THEME-fgOnAccent, #fff);
 	}
 
 	i {
@@ -859,7 +862,7 @@ html:is(.hataGlassUi, [data-hk3-ui]) .concrntUser > .main > .profile > .main > :
 }
 
 .htkPillTabsInner[data-pill-ready] .htkPillTab {
-	color: color-mix(in srgb, #fff calc(var(--hata-pill-cover, 0) * 100%), var(--MI_THEME-fg));
+	color: color-mix(in srgb, var(--MI_THEME-fgOnAccent, #fff) calc(var(--hata-pill-cover, 0) * 100%), var(--MI_THEME-fg));
 	transition: background 0.15s;
 
 	&.htkPillTabActive {

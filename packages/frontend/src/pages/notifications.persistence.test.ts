@@ -552,6 +552,6 @@ test.each(['the app setting', 'the system setting'])('with reduced motion (%s) t
 });
 
 test('the label opens and closes on the same timing as the pill', () => {
-	const source = readFileSync(resolve(process.cwd(), 'src/pages/notifications.vue'), 'utf8');
+	const source = readFileSync(resolve(process.cwd(), 'src/components/HataPillLabel.vue'), 'utf8');
 	expect(source).toContain(`$htk-pill-motion: ${HATA_SLIDING_PILL_MS}ms ${HATA_SLIDING_PILL_EASING};`);
 });

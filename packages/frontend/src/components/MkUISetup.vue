@@ -45,6 +45,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<span :class="$style.optionEnd"><span v-if="currentUi === 'hataskey3'">{{ i18n.ts.inUse }}</span><ChevronRight v-else :size="16" aria-hidden="true"/></span>
 					</span>
 				</button>
+				<button type="button" data-ui="code" :class="[$style.card, { [$style.selected]: currentUi === 'code' }]" :aria-pressed="currentUi === 'code'" :disabled="busy || !$i?.policies.canUseUiC" @click="choose('code')">
+					<span :class="$style.stage" aria-hidden="true">
+						<span :class="$style.desk">
+							<span :class="$style.rail"><span :class="$style.railLogo"></span><span v-for="n in 4" :key="n" :class="$style.line"></span></span>
+							<span :class="$style.deskMain">
+								<span :class="$style.note"><span :class="$style.avatar"></span><span :class="$style.lines"><span :class="$style.line"></span><span :class="$style.line" style="width: 68%"></span></span></span>
+								<span :class="$style.chatBubble"></span>
+								<span :class="$style.chatActivity"></span>
+								<span :class="$style.composer"></span>
+							</span>
+						</span>
+						<span v-if="currentUi === 'code'" :class="$style.check"><Check :size="14"/></span>
+					</span>
+					<span :class="$style.meta">
+						<span :class="$style.nameRow"><MessagesSquare :size="18" aria-hidden="true" :class="$style.optionIcon"/><span :class="$style.brandName">Hataskey UI C</span></span>
+						<span :class="$style.description">{{ copy.uiCDescription }}</span>
+						<span :class="$style.optionEnd"><span v-if="!$i?.policies.canUseUiC">{{ i18n.ts._hata._uiC.unavailable }}</span><span v-else-if="currentUi === 'code'">{{ i18n.ts.inUse }}</span><ChevronRight v-else :size="16" aria-hidden="true"/></span>
+					</span>
+				</button>
 				<button type="button" data-ui="virtual" :class="[$style.card, { [$style.selected]: currentUi === 'virtual' }]" :aria-pressed="currentUi === 'virtual'" :disabled="busy" @click="askNotice('virtual')">
 					<span :class="$style.stage" aria-hidden="true">
 						<span :class="$style.balcony">
@@ -235,22 +254,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, ref } from 'vue';
-import { Check, ChevronsLeftRight, ChevronDown, ChevronRight, FlameKindling, LayoutTemplate, PanelsTopLeft, LayoutList, Columns3, X } from '@lucide/vue';
+import { Check, ChevronsLeftRight, ChevronDown, ChevronRight, FlameKindling, MessagesSquare, LayoutTemplate, PanelsTopLeft, LayoutList, Columns3, X } from '@lucide/vue';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import MkModal from '@/components/MkModal.vue';
 import { miLocalStorage } from '@/local-storage.js';
+import { activeUi } from '@/utility/active-ui.js';
+import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 
-type Ui = 'simple' | 'hataskey3' | 'virtual' | 'default' | 'deck';
+type Ui = 'simple' | 'hataskey3' | 'virtual' | 'code' | 'default' | 'deck';
 const props = defineProps<{ embedded?: boolean }>();
 const emit = defineEmits<{ (e: 'closed'): void }>();
 const modal = ref<{ close: () => void } | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const copy = i18n.ts._hata._uiSetup;
 const notice = i18n.ts._hata._uiV.switchNotice;
-const storedUi = miLocalStorage.getItem('ui');
-const currentUi: Ui = storedUi === 'hataskey3' || storedUi === 'virtual' || storedUi === 'default' || storedUi === 'deck' ? storedUi : 'simple';
+// 「使用中」は URL 指定とロール判定後の画面。端末の既定は選び直したときの保存判定に使う。
+const storedUi = miLocalStorage.getItem('ui') ?? 'simple';
+const selectedUi = activeUi ?? storedUi;
+const currentUi: Ui = selectedUi === 'code' || selectedUi === 'hataskey3' || selectedUi === 'virtual' || selectedUi === 'default' || selectedUi === 'deck' ? selectedUi : 'simple';
 const legacyOpen = ref(currentUi === 'default' || currentUi === 'deck');
 const pending = ref<'default' | 'deck' | 'virtual' | null>(null);
 const busy = ref(false);
@@ -284,7 +307,7 @@ function onEscape() {
 function askDeprecated(type: 'default' | 'deck') {
 	if (busy.value) return;
 	if (type === currentUi) {
-		finishCurrent();
+		void choose(type);
 		return;
 	}
 	previousChoice = type;
@@ -296,7 +319,7 @@ function askDeprecated(type: 'default' | 'deck') {
 function askNotice(type: 'virtual') {
 	if (busy.value) return;
 	if (type === currentUi) {
-		finishCurrent();
+		void choose(type);
 		return;
 	}
 	previousChoice = type;
@@ -325,8 +348,8 @@ async function playExit() {
 }
 
 async function choose(type: Ui) {
-	if (busy.value) return;
-	if (type === currentUi) {
+	if (busy.value || type === 'code' && !$i?.policies.canUseUiC) return;
+	if (type === currentUi && type === storedUi) {
 		finishCurrent();
 		return;
 	}
@@ -337,7 +360,8 @@ async function choose(type: Ui) {
 		miLocalStorage.setItem('ui_setup_completed', 'true');
 		navigating = true;
 		// UI V は焚き火から始める（今の住所のまま開くと、その画面を臨時のページで開いた状態から始まるため。設計 6.5.6）
-		if (type === 'hataskey3' || type === 'virtual') window.location.assign('/');
+		// 一時指定のまま再読み込みすると、保存した UI よりも URL の指定が優先される。
+		if (type === 'hataskey3' || type === 'virtual' || type === 'code' || currentUi === 'code' || new URLSearchParams(window.location.search).has('ui')) window.location.assign('/');
 		else window.location.reload();
 	} catch (error) {
 		navigating = false;
@@ -405,6 +429,8 @@ onBeforeUnmount(() => {
 .hint { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
 /* 旗鯖fork: Hataskey UI の見た目（ガラスの面・ピル型ナビ・大きめの角丸・アクセントの淡い光）に合わせたカード。
    見本の寸法と色は MkHatasabaUi2PreviewWindow のモック（.phone）と揃え、別物に見えないようにする。 */
+.chatBubble { width: 58%; height: 19px; margin-inline-start: auto; border-radius: 9px; background: color-mix(in srgb, var(--MI_THEME-accent) 26%, var(--surface)); }
+.chatActivity { width: 45%; height: 4px; border-radius: 3px; background: var(--MI_THEME-accent); opacity: .65; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; text-align: left; }
 .card { position: relative; display: flex; min-width: 0; flex-direction: column; overflow: hidden; padding: 0; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 22px; background: color-mix(in srgb, var(--surface) 70%, var(--soft)); box-shadow: 0 6px 18px color-mix(in srgb, var(--MI_THEME-fg) 7%, transparent); text-align: left; transition: transform .22s cubic-bezier(.2, .8, .2, 1), box-shadow .22s ease, border-color .22s ease; }
 .card:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); box-shadow: 0 12px 28px color-mix(in srgb, var(--MI_THEME-fg) 12%, transparent); }

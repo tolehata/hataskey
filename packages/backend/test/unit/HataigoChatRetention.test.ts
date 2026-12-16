@@ -35,13 +35,15 @@ function fixture(rows: { id: string; expiresAt: Date }[]) {
 	const messages = repository(rows);
 	const empty = () => repository<object>([]);
 	const logger = { info: vi.fn(), succ: vi.fn(), error: vi.fn() };
+	const historyDelete = vi.fn();
 	const service = new CleanProcessorService(
 		{ deactivateAntennaThreshold: 0 } as never, empty() as never, empty() as never, empty() as never,
 		{ ...empty(), createQueryBuilder: () => { const qb = { where: () => qb, andWhere: () => qb, getMany: async () => [] }; return qb; } } as never,
 		empty() as never, messages as never,
 		{ logger: { createSubLogger: () => logger } } as never, { cleanOutdatedGames: vi.fn() } as never, {} as never,
+		{ manager: { delete: historyDelete } } as never,
 	);
-	return { service, messages, logger };
+	return { service, messages, logger, historyDelete };
 }
 
 afterEach(() => { vi.useRealTimers(); });
@@ -56,6 +58,7 @@ describe('廃止した HataIgo のチャットの保存期限', () => {
 			{ id: 'later', expiresAt: new Date(NOW + 30 * 86_400_000) },
 		]);
 		await f.service.process();
+		expect(f.historyDelete.mock.calls[0][1].createdAt._value.getTime()).toBe(NOW - 15 * 86_400_000);
 		expect(f.messages.rows.map(row => row.id)).toEqual(['tomorrow', 'later']);
 		expect(f.logger.succ).toHaveBeenCalledTimes(1);
 

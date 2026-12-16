@@ -15,12 +15,7 @@
 			<span :class="$style.themeChange">{{ settingsCopy.change }}<i class="ti ti-chevron-right" aria-hidden="true"></i></span>
 		</button>
 		<!-- 旗鯖fork(2026-11-20 利用者の指摘): スマホも下からのシートにせず、真ん中の窓にする（シートだと下のナビと重なって見づらく、下寄りに見えた） -->
-		<HatagoesDialog :open="themeModalOpen" preferType="dialog" @close="themeModalOpen = false">
-			<section :class="$style.themeModal" class="hg-new-home" :style="themeModalStyle" :aria-label="settingsCopy.chooseTheme" data-theme-modal>
-				<header :class="$style.themeModalHead"><h2>{{ settingsCopy.chooseTheme }}</h2><button type="button" :aria-label="settingsCopy.close" @click="themeModalOpen = false"><i class="ti ti-x" aria-hidden="true"></i></button></header>
-				<HataLookPicker :class="$style.lookPicker" :modelValue="look" compact :label="settingsCopy.newDesignTheme" :disabled="!lookReady || lookSaving" @update:modelValue="emit('saveLook', $event)"/>
-			</section>
-		</HatagoesDialog>
+		<HataLookDialog :open="themeModalOpen" :look="look" :disabled="!lookReady || lookSaving" @close="themeModalOpen = false" @saveLook="emit('saveLook', $event)"/>
 	</section>
 	<div :class="$style.searchBox"><i class="ti ti-search" aria-hidden="true"></i><label for="hatagoes-settings-search">{{ settingsCopy.searchSettings }}</label><input id="hatagoes-settings-search" v-model="search" type="search" :placeholder="settingsCopy.searchSettingAppName"/></div>
 	<section v-if="searchHits.length" :aria-label="settingsCopy.settingsSearchResults" :class="$style.panel"><h2>{{ settingsCopy.settingsEachApp }}</h2><div :class="$style.rows"><button v-for="hit in searchHits" :key="`${hit.app}:${hit.section}`" type="button" :class="$style.navRow" @click="openAppSetting(hit.app, hit.section)"><span><HataAppLogo :app="hit.app" :size="16" :monochrome="monochrome"/> <HataAppWordmark :app="hit.app" :onDark="monochrome"/> › {{ hit.label }}</span><i class="ti ti-chevron-right" aria-hidden="true"></i></button></div></section>
@@ -63,9 +58,8 @@ import type { HataLookTheme } from '@/utility/hata-look.js';
 import { HATASK_HOME_CARDS, HATASK_HOME_WIDGET_LIMIT, HATASK_HOME_WIDGETS, isHataskHomeCardShown, normalizeHataskHomeLayout, toggleHataskHomeCard, toggleHataskHomeWidget } from '@/utility/hatask-home-layout.js';
 import type { HataskHomeLayout } from '@/utility/hatask-home-layout.js';
 import { HATAGOES_HOME_THEME_SEARCH_TERMS, searchHatagoesSettings } from '@/utility/hatagoes-settings-search.js';
-import HataLookPicker from '@/components/hatagoes/HataLookPicker.vue';
-import HatagoesDialog from '@/components/hatagoes/HatagoesDialog.vue';
-import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookShowsLocalName, hataLookVars, isLightHataLook } from '@/utility/hata-look.js';
+import HataLookDialog from '@/components/hatagoes/HataLookDialog.vue';
+import { HATA_LOOK_NAMES, HATA_LOOK_TOKENS, hataLookLocalName, hataLookShowsLocalName, isLightHataLook } from '@/utility/hata-look.js';
 import HataAppLogo from '@/components/HataAppLogo.vue';
 import HataAppWordmark from '@/components/HataAppWordmark.vue';
 import { revealHatagoesSetting } from '@/utility/hatagoes-setting-section.js';
@@ -81,8 +75,6 @@ const props = defineProps<{ pins: string[]; appPins?: string[]; availableApps?: 
 const themeModalOpen = ref(false);
 // 1行の見本は、そのテーマの地とアクセントを斜めに分けた丸
 const themeSwatchStyle = computed(() => ({ background: `linear-gradient(135deg, ${HATA_LOOK_TOKENS[props.look].bg} 0 50%, ${HATA_LOOK_TOKENS[props.look].accent} 50% 100%)` }));
-// 窓は body に出るので、今のテーマの色を窓の中に置く
-const themeModalStyle = computed(() => hataLookVars(props.look));
 
 const emit = defineEmits<{ saveLook: [theme: HataLookTheme]; retry: []; appSettings: [app: HatagoesApp, section?: string]; editAppPins: []; navigate: [path: string]; hataskChanged: [settings: Record<string, unknown>]; hataskTutorial: [kind?: 'initial' | 'update']; saveHomeLayout: [layout: HataskHomeLayout]; editHomeLayout: [] }>();
 const appNames = { hatask: 'Hatask', hatady: 'Hatady', hatafeed: 'HataFeed' };
@@ -181,7 +173,6 @@ function matches(...terms: string[]) {
 .panelHeader { display: flex; align-items: start; gap: 12px; }
 .panelHeader > div { flex: 1; }
 .panelHeader > i { font-size: 19px; color: var(--s-accent); }
-.lookPicker { margin-top: 12px; }
 .themeRow { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 10px 14px; border: 1px solid var(--hl-line); border-radius: 16px; background: var(--hl-panel2); color: var(--hl-text); font: inherit; text-align: left; cursor: pointer; }
 .themeRow:hover { border-color: var(--hl-accent); }
 .themeRow:disabled { opacity: 0.6; cursor: default; }
@@ -190,19 +181,6 @@ function matches(...terms: string[]) {
 .themeName b { font-size: 15px; }
 .themeName small { color: var(--hl-muted); font-size: 12px; }
 .themeChange { display: inline-flex; align-items: center; gap: 2px; color: var(--hl-accent); font-size: 13px; font-weight: 700; }
-.themeModal { box-sizing: border-box; width: min(760px, calc(100vw - 32px)); max-height: min(80dvh, 820px); overflow-y: auto; padding: 0 20px 22px; border-radius: 24px; background: var(--hl-panel); color: var(--hl-text); }
-/* 旗鯖fork(2026-11-20 利用者の指摘): スマホ（600px 以下）は、上の見出しと下のナビの両方を避けた高さに収め（中はスクロール）、画面の真ん中に出す */
-@media (max-width: 600px) {
-	.themeModal { width: calc(100vw - 32px); max-height: calc(100dvh - 200px); margin-bottom: 20px; padding: 0 14px 18px; }
-}
-/* 旗鯖fork(2026-11-21 利用者の指摘): スクロールしても見出しと ✕ が窓の上に残るように貼り付ける */
-.themeModalHead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 -20px; padding: 18px 20px 10px; background: var(--hl-panel); }
-.themeModalHead h2 { margin: 0; font-size: 18px; }
-.themeModalHead button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--hl-sub); font-size: 20px; cursor: pointer; }
-.themeModalHead button:hover { background: var(--hl-accent-soft); color: var(--hl-text); }
-@media (max-width: 600px) {
-	.themeModalHead { margin: 0 -14px; padding: 16px 14px 10px; }
-}
 .hataskBody { margin-top: 12px; }
 /* 段階⑥：ホームの節 */
 .primaryButton { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 14px; border: 0; border-radius: 12px; background: var(--hl-accent-fill, var(--s-accent)); color: var(--hl-on-accent, #fff) !important; font-weight: 700; }

@@ -1,20 +1,22 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <PageWithHeader :actions="headerActions" :tabs="headerTabs" :hideHeader="true">
-	<div ref="rootEl" :class="$style.scope" :data-smartphone="smartphone ? 'true' : 'false'" :data-overview="showOverview ? 'true' : 'false'" :data-motion-enabled="motionEnabled ? 'true' : 'false'" @wheel="onShellWheel">
+	<div ref="rootEl" :class="[$style.scope, chatHeader && $style.embedded]" :data-smartphone="smartphone ? 'true' : 'false'" :data-overview="showOverview ? 'true' : 'false'" :data-motion-enabled="motionEnabled ? 'true' : 'false'" @wheel="onShellWheel">
 		<a v-if="!showOverview" href="#settings-redesign-main" :class="$style.skip">{{ copy.skipToContent }}</a>
-		<header :class="$style.header">
-			<div :class="$style.headerLeading">
-				<button type="button" :class="$style.iconButton" :aria-label="showOverview ? bentoCopy.settingsExit : bentoCopy.allCategories" @click="showOverview ? goSettingsBack() : goSettingsTop()"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
-				<h1 v-if="!hideShellTitle" :class="$style.title">{{ i18n.ts.settings }}</h1>
-			</div>
-			<button ref="searchButtonEl" type="button" :class="$style.searchTrigger" :aria-label="copy.search.inputLabel" @click="openSearch"><i class="ti ti-search" aria-hidden="true"></i><span>{{ showSearchHint ? copy.searchHint : copy.searchTrigger }}</span></button>
-			<div :class="$style.headerTrailing">
-				<button v-if="isHatasabaUi2SurfaceActive" type="button" :class="$style.iconButton" :aria-label="copy.ui2.openPreview" @click="openHatasabaUi2Preview"><i class="ti ti-eye" aria-hidden="true"></i></button>
-				<button type="button" :class="$style.iconButton" :aria-label="bentoCopy.profileMenu" :title="bentoCopy.profileMenu" data-settings-search-group-id="settings.group.preferences-backup-suggestion" @click="openPreferencesProfileMenu"><i class="ti ti-settings-2" aria-hidden="true"></i></button>
-				<button v-if="$i" type="button" :class="$style.profileButton" :aria-label="i18n.ts.profile" @click="selectBentoCategory('profile')"><MkAvatar :user="$i" :link="false" :class="$style.headerAvatar"/></button>
-			</div>
-		</header>
+		<Teleport :to="chatHeader ?? 'body'" :disabled="!chatHeader">
+			<header :class="[$style.header, chatHeader && $style.embedded]" :data-chat-back="chatHeader ? true : undefined">
+				<div :class="$style.headerLeading">
+					<button type="button" :class="$style.iconButton" :aria-label="showOverview ? bentoCopy.settingsExit : bentoCopy.allCategories" @click="showOverview ? goSettingsBack() : goSettingsTop()"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+					<h1 v-if="!hideShellTitle" :class="$style.title">{{ i18n.ts.settings }}</h1>
+				</div>
+				<button ref="searchButtonEl" type="button" :class="$style.searchTrigger" :aria-label="copy.search.inputLabel" @click="openSearch"><i class="ti ti-search" aria-hidden="true"></i><span>{{ showSearchHint ? copy.searchHint : copy.searchTrigger }}</span></button>
+				<div :class="$style.headerTrailing">
+					<button v-if="isHatasabaUi2SurfaceActive" type="button" :class="$style.iconButton" :aria-label="copy.ui2.openPreview" @click="openHatasabaUi2Preview"><i class="ti ti-eye" aria-hidden="true"></i></button>
+					<button type="button" :class="$style.iconButton" :aria-label="bentoCopy.profileMenu" :title="bentoCopy.profileMenu" data-settings-search-group-id="settings.group.preferences-backup-suggestion" @click="openPreferencesProfileMenu"><i class="ti ti-settings-2" aria-hidden="true"></i></button>
+					<button v-if="$i" type="button" :class="$style.profileButton" :aria-label="i18n.ts.profile" @click="selectBentoCategory('profile')"><MkAvatar :user="$i" :link="false" :class="$style.headerAvatar"/></button>
+				</div>
+			</header>
+		</Teleport>
 		<div ref="layoutEl" :class="$style.layout">
 			<aside v-if="showOverview || (!smartphone && !narrowShell)" ref="navEl" :class="$style.nav" :aria-label="copy.settingsCategories">
 				<SettingsBentoNavigation :categories="settingsBentoCategories" :activeCategoryId="activeBentoCategoryId" :smartphone="smartphone" :motionEnabled="motionEnabled" @select="selectBentoCategory" @overview="goSettingsTop"/>
@@ -122,6 +124,7 @@ import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
 import { signout, signoutAll } from '@/signout.js';
 import { definePage, provideReactiveMetadata } from '@/page.js';
+import { useChatHeader } from '@/ui/chat/route-header.js';
 import { mainRouter, useRouter } from '@/router.js';
 
 type SettingsActivation = NonNullable<SettingsSearchNavigationTargetV2['activation']>;
@@ -192,6 +195,7 @@ const emit = defineEmits<{
 
 const router = useRouter();
 const rootEl = useTemplateRef('rootEl');
+const chatHeader = useChatHeader(rootEl);
 const navEl = useTemplateRef<HTMLElement>('navEl');
 const mainEl = useTemplateRef('mainEl');
 const layoutEl = useTemplateRef('layoutEl');
@@ -1243,7 +1247,7 @@ async function loadCatalog() {
 		try { generatedControlItems = toSettingsControlCatalogItemsV2(controlResult.value.settingsControlSearchIndexV2, i18n.ts as unknown as Record<string, unknown>); } catch (error) { if (_DEV_) console.warn('[settings-search-v2] control catalog adapter failed', error); }
 	}
 	try {
-		const controlItems = mergeRedesignedPreferenceSearchItems(generatedControlItems);
+		const controlItems = mergeRedesignedPreferenceSearchItems(generatedControlItems, $i?.policies.canUseUiC === true);
 		const stableIdAliases = redesignedPreferenceStableIdAliases(generatedControlItems);
 		const destinationItems = settingsDestinationCatalogItemsV2();
 		if (legacyItems.length === 0 && controlItems.length === 0) { catalogState.value = 'error'; return; }
@@ -1252,6 +1256,11 @@ async function loadCatalog() {
 		assertPreferenceNavigationTargets(nextCatalog);
 		catalog.value = nextCatalog;
 		catalogState.value = 'ready';
+		const requested = new URLSearchParams(currentFullPath.value.split('?')[1]?.split('#')[0]).get('focusSetting');
+		if (requested && currentPath.value === '/settings') {
+			const exact = nextCatalog.byStableId.get(requested);
+			if (exact?.searchable) void nextTick(() => goToSetting(exact));
+		}
 		syncHataCustomRoutePresentation();
 	} catch (error) {
 		if (_DEV_) console.warn('[settings-search-v2] catalog build failed', error);
@@ -1711,6 +1720,24 @@ html:active-view-transition-type(settings-bento)::view-transition-new(root) {
 /* Narrow submenus use the whole pane, regardless of the selected device kind. */
 @container settings-shell (max-width: 600px) {
 	.layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 20px; }
+}
+.scope.embedded { grid-template-rows: minmax(0, 1fr); }
+.header.embedded {
+	width: 100%;
+	padding: 0;
+	gap: 8px;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	.headerLeading, .headerTrailing { gap: 4px; }
+	.title { font-size: 17px; white-space: nowrap; }
+	.iconButton, .profileButton { width: 34px; height: 34px; min-height: 34px; padding: 0; font-size: 18px; color: var(--hl-sub); }
+	.headerAvatar { width: 32px; height: 32px; }
+	.searchTrigger { padding: 6px 12px; min-height: 34px; max-width: 460px; color: var(--hl-sub); background: var(--hl-panel); border-color: var(--hl-line); }
+	@container (max-width: 410px) {
+		gap: 2px;
+		.headerTrailing { gap: 0; }
+		.searchTrigger { justify-self: end; justify-content: center; height: 34px; width: 34px; padding: 0; background: transparent; border: none; }
+		.searchTrigger > span { display: none; }
+	}
 }
 .scope[data-motion-enabled='false'] :deep(*) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) {

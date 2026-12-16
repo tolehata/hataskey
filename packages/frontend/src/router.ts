@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { ui } from '@@/js/config.js';
+import { uiHistoryState } from '@/utility/active-ui.js';
 import { inject } from 'vue';
 import { page } from '@/router.definition.js';
 import { $i } from '@/i.js';
@@ -30,7 +32,7 @@ const toInternal = (fullPath: string): string => hatagoesInternalPath(fullPath) 
 const initialFullPath = window.location.pathname + window.location.search + window.location.hash;
 export const mainRouter = createRouter(toInternal(initialFullPath));
 const initialAddress = hatagoesAddress(mainRouter.getCurrentFullPath());
-if (initialAddress !== initialFullPath) window.history.replaceState({ }, '', initialAddress);
+if (initialAddress !== initialFullPath) window.history.replaceState(window.history.state, '', initialAddress);
 const pushMainByPath = mainRouter.pushByPath.bind(mainRouter);
 const replaceMainByPath = mainRouter.replaceByPath.bind(mainRouter);
 mainRouter.pushByPath = (fullPath, flag) => pushMainByPath(toInternal(fullPath), flag);
@@ -41,11 +43,11 @@ window.addEventListener('popstate', (event) => {
 });
 
 mainRouter.addListener('push', ctx => {
-	window.history.pushState({ }, '', hatagoesAddress(ctx.fullPath));
+	window.history.pushState(uiHistoryState(ui, $i?.id), '', hatagoesAddress(ctx.fullPath));
 });
 
 mainRouter.addListener('replace', ctx => {
-	window.history.replaceState({ }, '', hatagoesAddress(ctx.fullPath));
+	window.history.replaceState(uiHistoryState(ui, $i?.id), '', hatagoesAddress(ctx.fullPath));
 });
 
 mainRouter.addListener('change', ctx => {

@@ -49,7 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, ref, markRaw } from 'vue';
+import { computed, inject, watch, ref, markRaw } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import { host } from '@@/js/config.js';
 import MkNoteDetailed from '@/components/MkNoteDetailed.vue';
@@ -67,6 +67,7 @@ import { getAppearNote } from '@/utility/get-appear-note.js';
 import { serverContext, assertServerContext } from '@/server-context.js';
 import { $i } from '@/i.js';
 import { Paginator } from '@/utility/paginator.js';
+import { incomingThreadKey } from '@/ui/chat/keys.js';
 import { isAvailableBasicTimeline } from '@/timelines.js';
 
 // contextは非ログイン状態の情報しかないためログイン時は利用できない
@@ -78,6 +79,12 @@ const props = defineProps<{
 }>();
 
 const note = ref<null | Misskey.entities.Note>(CTX_NOTE);
+const incomingThread = inject(incomingThreadKey, null);
+if (incomingThread) {
+	watch(note, value => {
+		if (value && !props.initialTab) incomingThread.note(value);
+	});
+}
 const clips = ref<Misskey.entities.Clip[]>();
 const showPrev = ref<'user' | 'channel' | 'home' | 'local' | false>(false);
 const showNext = ref<'user' | 'channel' | 'home' | 'local' | false>(false);

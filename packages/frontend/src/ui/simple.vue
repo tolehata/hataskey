@@ -612,6 +612,7 @@ import { DI } from '@/di.js';
 import * as os from '@/os.js';
 import { useStream } from '@/stream.js';
 import { $i } from '@/i.js';
+import { positionExtraTabs } from '@/utility/hataskey-timeline-order.js';
 import { normalizeTopNavIcons } from '@/utility/timeline-icons.js';
 import { isHataskeyTimelineAllowed } from '@/utility/hataskey-timeline-availability.js';
 import { antennasCache, userListsCache } from '@/cache.js';
@@ -1203,7 +1204,7 @@ const visibleTopTabs = computed(() => {
 	const tabs = [...saved];
 	if (prefer.r['simpleUi.showTrendingTab'].value) tabs.push({ id: 'trending', icon: 'ti ti-flame', label: i18n.ts._hata._hataskeyUi3.tabTrending, visible: true });
 	if (prefer.r['simpleUi.showHatadyTab'].value) tabs.push({ id: 'hatady', icon: 'ti ti-book-2', label: i18n.ts._hata._hataskeyUi3.tabHatady, visible: true });
-	return tabs;
+	return positionExtraTabs(tabs, prefer.r['simpleUi.extraTabOrder']?.value);
 });
 const tabOrder = computed<TabType[]>(() => {
 	const tabs: TabType[] = visibleTopTabs.value.map(t => t.id as TabType);
@@ -4786,6 +4787,10 @@ onUnmounted(() => {
 .sidebarSolid { background:var(--MI_THEME-navBg) !important; }
 .desktopWidgetsSolid { background:var(--MI_THEME-bg) !important; }
 .drawerNavSolid { background:var(--MI_THEME-navBg) !important; }
+
+[data-menu-id='hatabo'] .sbLabel {
+	font-family: 'Righteous', system-ui, sans-serif;
+}
 </style>
 
 <!-- グローバルスタイル: ドロワートランジション + ウィジェット縁色 -->

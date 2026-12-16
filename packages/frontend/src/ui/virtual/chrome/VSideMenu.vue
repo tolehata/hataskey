@@ -39,7 +39,7 @@ DOM・class 名・aria・CSS の値と時間はモックのまま。要素には
 							<div v-if="leaf.type === 'button'" :class="c('sm-slot')" :data-shape="leaf.shape">
 								<button type="button" :class="c('sm-item', 'sm-btn')" :data-shape="leaf.shape" :data-size="leaf.size" :data-menu-id="leaf.menuId" :aria-label="hiddenLabel(leaf)" :title="hiddenLabel(leaf)" @click="onItem(leaf, $event)">
 									<i :class="[leaf.icon, ...c('sm-icon')]" aria-hidden="true"></i>
-									<span v-if="leaf.showLabel" :class="c('sm-label')">{{ leaf.label }}</span>
+									<span v-if="leaf.showLabel" :class="c('sm-label')" :style="leaf.menuId === 'hatabo' && leaf.label === 'HATabo' ? { fontFamily: 'Righteous, sans-serif' } : undefined">{{ leaf.label }}</span>
 									<span v-if="badgeText(leaf.menuId)" :class="c('sm-badge')">{{ badgeText(leaf.menuId) }}</span>
 									<span v-else-if="hasDot(leaf.menuId)" :class="c('sm-dot')"></span>
 								</button>

@@ -193,6 +193,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
+				<SearchMarker v-slot="slotProps" :label="i18n.ts._hata._uiC.highlightTitle" icon="ti ti-sparkles" :keywords="['UI C', 'Hataskey UI C', 'highlight', i18n.ts._hata._uiC.highlightTarget, i18n.ts._hata._uiC.highlightText]">
+					<UiCHighlightSettings :defaultOpen="slotProps.isParentOfTarget" :initial="meta.uiCHighlight" :targets="meta.uiCHighlightTargets"/>
+				</SearchMarker>
+
 				<SearchMarker v-slot="slotProps" :keywords="['ads']">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
 						<template #icon><SearchIcon><i class="ti ti-ad"></i></SearchIcon></template>
@@ -469,6 +473,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref } from 'vue';
 import FestivalBoostSettings from './settings.festival-boost.vue';
 import FestivalScheduleSettings from './settings.festival-schedule.vue';
+import UiCHighlightSettings from './settings.ui-c-highlight.vue';
 import HataskRecapSettings from './settings.hatask-recap.vue'; // 旗鯖fork: Hatask Recap
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkInput from '@/components/MkInput.vue';

@@ -17,9 +17,8 @@ SPDX-License-Identifier: AGPL-3.0-only  Created                             0.1s
 		>
 			<!-- 旗鯖fork: 選んだタブの塗りを 1 つのピルで描き、切り替えたら前のタブから滑らせる -->
 			<HataSlidingPill :selected="tab" :activeClass="$style.htkPillTabActive"/>
-			<button v-for="t in headerTabs" :key="t.key" :class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" @click="tab = t.key">
-				<i v-if="t.icon" :class="t.icon"></i>
-				<span>{{ t.title }}</span>
+			<button v-for="t in headerTabs" :key="t.key" type="button" :aria-label="t.title" :title="t.title" :aria-current="tab === t.key ? 'page' : undefined" :class="[$style.htkPillTab, { [$style.htkPillTabActive]: tab === t.key }]" @click="tab = t.key">
+				<HataPillLabel :icon="t.icon" :active="tab === t.key">{{ t.title }}</HataPillLabel>
 			</button>
 		</div>
 	</div>
@@ -162,6 +161,7 @@ import MkNote from '@/components/MkNote.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import HataSlidingPill from '@/components/HataSlidingPill.vue';
+import HataPillLabel from '@/components/HataPillLabel.vue';
 import { isSupportShare } from '@/utility/navigator.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { notesSearchAvailable } from '@/utility/check-permissions.js';
@@ -528,8 +528,11 @@ definePage(() => ({
 .htkPillTab {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 6px 16px;
+	justify-content: center;
+	flex: 0 0 auto;
+	gap: 0;
+	min-width: 38px;
+	padding: 6px 12px;
 	border: none;
 	background: transparent;
 	color: var(--MI_THEME-fg);
@@ -543,16 +546,14 @@ definePage(() => ({
 	&:hover { background: var(--MI_THEME-accentedBg); }
 	&.htkPillTabActive {
 		background: var(--MI_THEME-accent);
-		/* 旗鯖fork: #fff ハードコード。テーマで --MI_THEME-fgOnAccent が未定義の場合、
-		   色が親から継承されアクセント色と混ざり文字が潰れる問題を回避。 */
-		color: #fff;
+		color: var(--MI_THEME-fgOnAccent, #fff);
 	}
 	i { font-size: 1em; line-height: 1; }
 }
 
 // 旗鯖fork: ピルを描いたら、選んだタブ自身は塗らない。字と絵の色は、ピルが重なっている割合（--hata-pill-cover）で塗りの上の色へ変える
 .htkPillTabsInner[data-pill-ready] .htkPillTab {
-	color: color-mix(in srgb, #fff calc(var(--hata-pill-cover, 0) * 100%), var(--MI_THEME-fg));
+	color: color-mix(in srgb, var(--MI_THEME-fgOnAccent, #fff) calc(var(--hata-pill-cover, 0) * 100%), var(--MI_THEME-fg));
 	transition: background 0.15s;
 
 	&.htkPillTabActive {

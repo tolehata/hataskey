@@ -7,7 +7,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div ref="rootEl" :class="[$style.root, reversed ? '_pageScrollableReversed' : '_pageScrollable']">
 	<MkStickyContainer>
 		<template #header>
-			<MkPageHeader v-if="notification && !hideHeader" v-model:tab="tab" v-bind="pageHeaderProps" :actions="actions" :tabs="props.tabs ?? []" :displayMyAvatar="displayMyAvatar" :title="i18n.ts.notifications" :icon="'ti ti-bell'" notification/>
+			<Teleport v-if="chatHeader && !hideHeader && !popup" :to="chatHeader">
+				<MkPageHeader v-model:tab="tab" v-bind="pageHeaderProps" :embeddedScrollRoot="rootEl" :actions="actions" :tabs="prefer.s.showPageTabBarBottom ? [] : props.tabs ?? []" :displayMyAvatar="false" :disableFollowButton="disableFollowButton" :title="notification ? i18n.ts.notifications : title" :icon="notification ? 'ti ti-bell' : icon"/>
+			</Teleport>
+			<MkPageHeader v-else-if="notification && !hideHeader" v-model:tab="tab" v-bind="pageHeaderProps" :actions="actions" :tabs="props.tabs ?? []" :displayMyAvatar="displayMyAvatar" :title="i18n.ts.notifications" :icon="'ti ti-bell'" notification/>
 			<CPPageHeader v-else-if="isMobile && prefer.s.mobileHeaderChange && !popup && !hideHeader" v-model:tab="tab" v-bind="pageHeaderProps" :actions="actions" :tabs="props.tabs ?? []" :displayMyAvatar="displayMyAvatar" :disableFollowButton="disableFollowButton"/>
 			<MkPageHeader v-else-if="prefer.s.showPageTabBarBottom && (props.tabs?.length ?? 0) > 0 && !hideHeader" v-bind="pageHeaderPropsWithoutTabs" :actions="actions" :displayMyAvatar="displayMyAvatar" :disableFollowButton="disableFollowButton"/>
 			<MkPageHeader v-else-if="!popup && !hideHeader" v-model:tab="tab" v-bind="pageHeaderProps" :actions="actions" :tabs="props.tabs ?? []" :displayMyAvatar="displayMyAvatar" :disableFollowButton="disableFollowButton"/>
@@ -33,6 +36,7 @@ import { computed, onUnmounted, ref, useTemplateRef } from 'vue';
 import * as Misskey from 'cherrypick-js';
 import { scrollInContainer } from '@@/js/scroll.js';
 import type { PageHeaderProps } from './MkPageHeader.vue';
+import { useChatHeader } from '@/ui/chat/route-header.js';
 import { useScrollPositionKeeper } from '@/composables/use-scroll-position-keeper.js';
 import MkSwiper from '@/components/MkSwiper.vue';
 import { useRouter } from '@/router.js';
@@ -83,6 +87,7 @@ const disableFollowButton = computed(() => Boolean(props.disableFollowButton || 
 
 const tab = defineModel<string>('tab');
 const rootEl = useTemplateRef('rootEl');
+const chatHeader = useChatHeader(rootEl);
 
 useScrollPositionKeeper(rootEl);
 

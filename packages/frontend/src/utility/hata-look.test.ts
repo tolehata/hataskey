@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: api }));
 import {
-	fallbackHataLook, HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookVars, hataLookView, hataTodayWindowMask,
+	fallbackHataLook, HATA_LOOK_BLENDS, HATA_LOOK_FAMILIES, HATA_LOOK_NAMES, HATA_LOOK_THEMES, HATA_LOOK_TOKENS, hataLookControlVars, hataLookVars, hataLookView, hataTodayWindowMask,
 	hataLookSeason, hataLookSeasonPick, isHataLookTheme, isLightHataLook, loadHataLookMigrating, normalizeHataLookChoice, useHataLook,
 } from './hata-look.js';
 import { hataSvgUrl, kasumiTileSvg, snowTileSvg } from './hata-season-art.js';
@@ -77,6 +77,17 @@ describe('HataLook tokens', () => {
 	test('Noel no longer looks like Koke (different background and accent)', () => {
 		expect(HATA_LOOK_TOKENS.noel.bg).not.toBe(HATA_LOOK_TOKENS.koke.bg);
 		expect(HATA_LOOK_TOKENS.noel.accent).not.toBe(HATA_LOOK_TOKENS.koke.accent);
+	});
+
+	test('ピルとボタンにはクリスマスを含む各テーマのアクセントと対になる文字色を使う', () => {
+		for (const theme of HATA_LOOK_THEMES) {
+			const vars = hataLookControlVars(theme) as Record<string, string>;
+			const tokens = HATA_LOOK_TOKENS[theme];
+			expect(vars['--MI_THEME-fgOnAccent']).toBe(tokens.onAccent);
+			for (const key of ['accent', 'buttonGradateA', 'buttonGradateB']) {
+				expect(vars['--MI_THEME-' + key]).toBe(tokens.accent);
+			}
+		}
 	});
 
 	test('maps tokens to --hl-* variables', () => {
@@ -175,6 +186,26 @@ describe('saved choice', () => {
 		expect(api).toHaveBeenCalledWith('i/registry/set', { scope: ['client', 'hatagoes'], key: 'look', value: { theme: 'koke', chosenAt: '2026-11-15T01:02:03.000Z' } });
 		expect(look.theme()).toBe('koke');
 		expect(look.saving.value).toBe(false);
+	});
+
+	test('別の画面での保存は即座に反映し、遅れた読み込みや保存失敗で戻さない', async () => {
+		const hatask = useHataLook();
+		const chat = useHataLook();
+		let resolve!: (value: unknown) => void;
+		api.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+		const loading = hatask.load();
+		api.mockResolvedValueOnce(undefined);
+		await chat.save('holly');
+		expect(hatask.theme()).toBe('holly');
+		resolve({ theme: 'day', chosenAt: '' });
+		await loading;
+		expect(hatask.theme()).toBe('holly');
+		api.mockRejectedValueOnce(new Error('network'));
+		await expect(hatask.save('yuki')).rejects.toThrow('network');
+		expect(chat.theme()).toBe('holly');
+		api.mockResolvedValueOnce(undefined);
+		await hatask.save('night');
+		expect(chat.theme()).toBe('night');
 	});
 
 	test('a failed save keeps the previous choice', async () => {

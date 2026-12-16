@@ -518,6 +518,15 @@ export * as 'hata/concrnt/copies/pending' from './endpoints/hata/concrnt/copies/
 export * as 'hata/concrnt/copies/delete' from './endpoints/hata/concrnt/copies/delete.js';
 export * as 'hata/ui-s-announcement/claim' from './endpoints/hata/ui-s-announcement/claim.js';
 export * as 'hata/consent/update' from './endpoints/hata/consent/update.js';
+export * as 'hata/hatabo/begin' from './endpoints/hata/hatabo/begin.js';
+export * as 'hata/hatabo/finish' from './endpoints/hata/hatabo/finish.js';
+export * as 'hata/hatabo/notifications' from './endpoints/hata/hatabo/notifications.js';
+export * as 'hata/hatabo/receipt' from './endpoints/hata/hatabo/receipt.js';
+export * as 'hata/hatabo/history' from './endpoints/hata/hatabo/history.js';
+export * as 'hata/hatabo/clear' from './endpoints/hata/hatabo/clear.js';
+export * as 'admin/hata/hatabo-logs' from './endpoints/admin/hata/hatabo-logs.js';
+export * as 'hata/ui-c/get' from './endpoints/hata/ui-c/get.js';
+export * as 'hata/ui-c/save' from './endpoints/hata/ui-c/save.js';
 export * as 'hata/consent/get' from './endpoints/hata/consent/get.js';
 export * as 'hata/mascot/get' from './endpoints/hata/mascot/get.js';
 export * as 'hata/mascot/update' from './endpoints/hata/mascot/update.js';

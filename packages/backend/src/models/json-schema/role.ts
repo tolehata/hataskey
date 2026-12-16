@@ -256,6 +256,10 @@ export const packedRolePoliciesSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
+		canUseUiC: { type: 'boolean', optional: false, nullable: false },
+		canUseHatabo: { type: 'boolean', optional: false, nullable: false },
+		hataboLimit: { type: 'integer', minimum: 0, maximum: 9999, optional: false, nullable: false },
+		hataboWindow: { type: 'integer', anyOf: [{ type: 'integer', minimum: 60, maximum: 60 }, { type: 'integer', minimum: 3600, maximum: 3600 }, { type: 'integer', minimum: 86400, maximum: 86400 }], optional: false, nullable: false },
 		canUseHatadySync: {
 			type: 'boolean',
 			optional: false, nullable: false,

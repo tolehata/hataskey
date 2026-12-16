@@ -219,6 +219,7 @@ import { hk3ComposerEmojiHostKey } from './hk3-composer-emoji-host.js';
 import { animateHk3PostEntrance } from './hk3-post-entrance.js';
 import { createHk3NoteMoving } from './hk3-note-moving.js';
 import { createHk3ComposerScroll } from './hk3-composer-scroll.js';
+import { positionExtraTabs } from '@/utility/hataskey-timeline-order.js';
 import { reorderHk3TopNav, restoreHk3MobileOrder } from './hk3-mobile-order.js';
 import type { Hk3MobileChoice, Hk3MobileNavigation } from './hk3-mobile-navigation.js';
 import { dismissHk3Toast, hk3ComposerLink, hk3PostedNote, hk3Toasts, pushHk3Toast, setHk3ToastsPaused } from './hk3-state.js';
@@ -337,7 +338,10 @@ const allTabs = computed<{ id: TabId; label: string; icon: string; external?: bo
 	...(externalLinked.value && prefer.r['external.enableOLTL'].value ? [{ id: 'oltl' as const, label: copy.tabExternalLocal, icon: 'ti ti-planet', external: true }] : []),
 	...(concrntState.connection && concrntState.settings.enabled ? [{ id: 'ctl' as const, label: 'CTL', icon: 'concrnt-icon', external: true }] : []),
 ]);
-const tabs = computed(() => allTabs.value.filter(t => t.external || isHataskeyTimelineAllowed(t.id)));
+const tabs = computed(() => [
+	...positionExtraTabs(allTabs.value.filter(t => !t.external && isHataskeyTimelineAllowed(t.id)), prefer.r['simpleUi.extraTabOrder']?.value),
+	...allTabs.value.filter(t => t.external),
+]);
 const storedTab = miLocalStorage.getItem('hataskeyUi3Tab') as TabId | null;
 const tab = ref<TabId>(storedTab && (tabs.value.some(t => t.id === storedTab) || ($i && (storedTab === 'list' || storedTab === 'antenna'))) ? storedTab : (tabs.value.some(t => t.id === 'local') ? 'local' : 'following'));
 const live = ref(miLocalStorage.getItem('hataskeyUi3Live') === 'true');
@@ -1810,6 +1814,7 @@ onBeforeUnmount(() => {
 });
 
 const mobileOrder = ref(miLocalStorage.getItem('hataskeyUi3MobileOrder'));
+watch(() => prefer.r['simpleUi.extraTabOrder']?.value, () => { mobileOrder.value = null; });
 const mobileChoices = computed<Hk3MobileChoice[]>(() => {
 	const choices: Hk3MobileChoice[] = [...tabs.value];
 	if ($i) choices.push(

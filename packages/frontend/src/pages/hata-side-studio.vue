@@ -19,6 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.headerActions">
 			<span v-if="hasChanges" :class="$style.dirty"><i class="ti ti-device-floppy"></i>{{ copy.unsaved }}</span>
 			<div :class="$style.headerControlGroup">
+				<button v-if="$i?.policies?.canUseUiC" type="button" class="_button" :class="$style.actionButton" :aria-label="i18n.ts._hata._uiC.editStudio" @click.stop="editUiC"><i class="ti ti-messages"></i><span>UI C</span></button>
 				<div :class="$style.historyActions">
 					<div :class="$style.resetWrap">
 						<button class="_button" :class="$style.historyButton" :aria-label="copy.restoreDefaults" @click="resetConfirmOpen = !resetConfirmOpen"><i class="ti ti-restore"></i></button>
@@ -338,16 +339,22 @@ const copyx = i18n.tsx._hata._hataSideStudio._main;
 const $style = useCssModule();
 const emptyGroupDropText = JSON.stringify(copy.dropButtonOrWidgetHere);
 const hk3ThemeContext = inject(HK3_THEME_CONTEXT, null);
-const studioDark = computed(() => hk3ThemeContext != null ? hk3ThemeContext['color-scheme'] === 'dark' : store.r.darkMode.value);
+const studioDark = computed(() => hk3ThemeContext != null ? hk3ThemeContext.value['color-scheme'] === 'dark' : store.r.darkMode.value);
 const hataGoesHost = inject(HATA_GOES_HOST, null);
 const inHataGoes = hataGoesHost != null;
 const popup = useHataGoesPopup();
 const studioRouter = inHataGoes ? useRouter() : mainRouter;
+
+function editUiC() {
+	if (!$i?.policies.canUseUiC) return;
+	const { dispose } = popup(defineAsyncComponent(() => import('@/ui/chat/StudioDialog.vue')), {}, { closed: () => dispose() });
+}
+
 const isUiS = hk3ThemeContext != null;
 const uiSCopy = i18n.ts._hata._hataskeyUi3;
 const uiSPreviewDeck = ref(false);
 const uiSAppearanceNote = studioCopy.uiSAppearanceNote;
-const isBrandMenu = (id: string): boolean => ['hatask', 'hatady', 'hatafeed'].includes(id);
+const isBrandMenu = (id: string): boolean => ['hatask', 'hatady', 'hatafeed', 'hatabo'].includes(id);
 const isHatasabaDeckUi = computed(() => miLocalStorage.getItem('ui') === 'simple' && prefer.r['simpleUi.deckMode'].value === true);
 const studioDialogControl = ref<HTMLInputElement | HTMLSelectElement | null>(null);
 

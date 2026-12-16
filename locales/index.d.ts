@@ -15658,6 +15658,2230 @@ export interface Locale extends ILocale {
         "hasDeliveryTargets": string;
     };
     "_hata": {
+        "_hatabo": {
+            /**
+             * HATaboでは自分だけに見える投稿やリノートはできません。公開範囲を変更せず、送信を見送りました。
+             */
+            "privateNoteUnavailable": string;
+            /**
+             * HataSideStudioの保存済みレイアウトを見せて
+             */
+            "sampleLayouts": string;
+            /**
+             * HataSideStudioでドライブはどこ？
+             */
+            "sampleFindButton": string;
+            /**
+             * Hatadyの編集画面でプレビューを確認してから保存してください。
+             */
+            "previewProfile": string;
+            /**
+             * 変更したい項目と、使いたいデザインを1つずつ指定してください。
+             */
+            "chooseProfileDesign": string;
+            /**
+             * Hatadyのプロフィールを見せて
+             */
+            "sampleProfile": string;
+            /**
+             * Hatadyのプロフィールを日記風にして
+             */
+            "sampleProfileDesign": string;
+            /**
+             * 買い物リスト
+             */
+            "shopping": string;
+            /**
+             * 自分のレシピから、作る料理の名前を1行に1つずつ入力してください。
+             */
+            "mealNames": string;
+            /**
+             * 重複しない料理を5品まで、人数は1〜50人の整数で指定してください。
+             */
+            "shoppingLimit": string;
+            /**
+             * 材料が登録されていません。
+             */
+            "noIngredients": string;
+            /**
+             * 分量固定
+             */
+            "fixedAmount": string;
+            /**
+             * 分量
+             */
+            "quantity": string;
+            /**
+             * 「カレー」と「サラダ」の買い物リストを4人分で作って
+             */
+            "sampleShopping": string;
+            /**
+             * HataFeedのロードマップを見せて
+             */
+            "sampleRoadmap": string;
+            /**
+             * ロードマップの次のアップデートは何件？
+             */
+            "sampleNextRelease": string;
+            /**
+             * 通知が100件以上あります。削除する件数を「最新10件」のように指定してください。
+             */
+            "noticeLimit": string;
+            /**
+             * Hatadyの既読の通知を見せて
+             */
+            "sampleNoticeRead": string;
+            /**
+             * 前回と比べるには、保存済みの結果が2件必要です。
+             */
+            "needAnalyses": string;
+            /**
+             * 先にHATAlyzeで利用前の説明をご確認ください。
+             */
+            "analysisNotice": string;
+            /**
+             * HATAlyzeで前回と比べて
+             */
+            "sampleAnalysis": string;
+            /**
+             * HATAlyzeの履歴を見せて
+             */
+            "sampleAnalysisHistory": string;
+            /**
+             * アプリ名や操作で絞り込み
+             */
+            "filterExamples": string;
+            /**
+             * 「資料」を全アプリで探して
+             */
+            "sampleAcross": string;
+            /**
+             * ドライブあとどのくらい空いてる？
+             */
+            "sampleDriveUsage": string;
+            /**
+             * フォロー中のチャンネルを見せて
+             */
+            "sampleChannel": string;
+            /**
+             * 「読書」のチャンネルを探して
+             */
+            "sampleChannelSearch": string;
+            /**
+             * アンテナの一覧を見せて
+             */
+            "sampleAntenna": string;
+            /**
+             * 自分のリスト一覧を見せて
+             */
+            "sampleList": string;
+            /**
+             * 自分のクリップを見せて
+             */
+            "sampleClip": string;
+            /**
+             * 自分のページを一覧で見せて
+             */
+            "samplePage": string;
+            /**
+             * いいねしたPlayの一覧
+             */
+            "samplePlay": string;
+            /**
+             * いいねしたギャラリーを教えて
+             */
+            "sampleGallery": string;
+            /**
+             * マスコットの表示設定を見せて
+             */
+            "sampleMascot": string;
+            /**
+             * スマホでマスコットを表示して
+             */
+            "sampleMascotMobile": string;
+            /**
+             * マスコットの通知の表示時間を8秒にして
+             */
+            "sampleMascotTime": string;
+            /**
+             * アプリ横断検索
+             */
+            "crossSearch": string;
+            /**
+             * 複数のアプリから探したい言葉を入力してください。
+             */
+            "crossQuery": string;
+            /**
+             * 空き容量
+             */
+            "freeSpace": string;
+            /**
+             * HATaboではドライブの中身を検索したり表示したりできません。使用量と空き容量は確認できます。
+             */
+            "driveLimited": string;
+            /**
+             * {name}の{page}ページ目
+             */
+            "contentPage": ParameterizedString<"name" | "page">;
+            /**
+             * 最新の500件の範囲で探しました。続きは一覧から確認できます。
+             */
+            "contentLimit": string;
+            /**
+             * 作成画面で内容を入力してください。
+             */
+            "finishInForm": string;
+            /**
+             * 自分のもの
+             */
+            "mine": string;
+            /**
+             * 検索結果
+             */
+            "results": string;
+            /**
+             * イシュー検索の{page}ページ目
+             */
+            "issuePage": ParameterizedString<"page">;
+            /**
+             * 入力中の文章を置き換えますか？
+             */
+            "replaceInput": string;
+            /**
+             * 目的からアプリを探す
+             */
+            "foundApps": string;
+            /**
+             * サイドメニューを整理できるアプリを探して
+             */
+            "sampleFindApp": string;
+            /**
+             * ごはんの定番テンプレートを見せて
+             */
+            "sampleMealTemplates": string;
+            /**
+             * 理由
+             */
+            "mealReason": string;
+            /**
+             * 開始日の早い順に50件の共有予定を調べました。
+             */
+            "sharedEventLimit": string;
+            /**
+             * まだ返事してない共有予定はある？
+             */
+            "sampleRsvp": string;
+            /**
+             * 学習記録「英単語」のリアクションを見せて
+             */
+            "sampleRecordReactions": string;
+            /**
+             * 雑談しよう
+             */
+            "sampleSmallTalk": string;
+            /**
+             * 一部の画面には次の読み込み時に反映されます。
+             */
+            "displayReload": string;
+            /**
+             * 公開範囲のコピーボタンって今オン？
+             */
+            "sampleCopyButton": string;
+            /**
+             * 投稿フォームの公開範囲ごとの色分けをオンにして
+             */
+            "sampleVisibility": string;
+            /**
+             * アイコンデコを表示して
+             */
+            "sampleDecorations": string;
+            /**
+             * 開花まで（分）
+             */
+            "flowerRemaining": string;
+            /**
+             * このまま育てた場合の開花予想
+             */
+            "flowerForecast": string;
+            /**
+             * 今すぐ咲かせるのに必要な雫
+             */
+            "flowerDrops": string;
+            /**
+             * 手持ちの雫
+             */
+            "flowerHeld": string;
+            /**
+             * 雫1粒で進む時間（分）
+             */
+            "flowerPlus": string;
+            /**
+             * 今の倍率で必要な雫
+             */
+            "flowerFestivalLeft": string;
+            /**
+             * 未発見のお花のヒント
+             */
+            "flowerHints": string;
+            /**
+             * 最後に収穫した日
+             */
+            "flowerLatest": string;
+            /**
+             * 今日あと受け取れる雫
+             */
+            "flowerEarnable": string;
+            /**
+             * じょうろの空き
+             */
+            "flowerCapacity": string;
+            /**
+             * 今のお花が咲くまであと何分？
+             */
+            "sampleBloom": string;
+            /**
+             * お花図鑑で未発見の花のヒントを教えて
+             */
+            "sampleHints": string;
+            /**
+             * みんなの花壇が咲くまで雫はあと何粒？
+             */
+            "sampleFestival": string;
+            /**
+             * 表示順
+             */
+            "folderPosition": string;
+            /**
+             * お気に入りのフォルダ一覧を見せて
+             */
+            "sampleFavoriteFolders": string;
+            /**
+             * お気に入りに青いフォルダ「後で読む」を作って
+             */
+            "sampleNewFolder": string;
+            /**
+             * HataFeedの担当未定の不具合を更新順に見せて
+             */
+            "sampleIssueSort": string;
+            /**
+             * HataFeedの自分の対応中のイシューは何件？
+             */
+            "sampleIssueCount": string;
+            /**
+             * 絵文字の申請枠はあといくつ？
+             */
+            "sampleQuota": string;
+            /**
+             * 絵文字の変更申請はどうなった？
+             */
+            "sampleChanges": string;
+            /**
+             * 一度に1〜20件で指定してください。
+             */
+            "issueLimit": string;
+            /**
+             * 絵文字の変更申請
+             */
+            "emojiChanges": string;
+            /**
+             * 申請に使えるカテゴリ
+             */
+            "emojiCategories": string;
+            /**
+             * 条件に合うイシューがほかにもあります。
+             */
+            "issueMore": string;
+            /**
+             * 今月を含む直近1〜24か月で指定してください。
+             */
+            "reportMonths": string;
+            /**
+             * 曜日
+             */
+            "reportWeekday": string;
+            /**
+             * 開始時間帯
+             */
+            "reportHours": string;
+            /**
+             * 月
+             */
+            "reportMonth": string;
+            /**
+             * 読んだページ数
+             */
+            "reportPages": string;
+            /**
+             * 開始時刻のない記録は時間帯別の集計に含めていません。
+             */
+            "reportUnknownTime": string;
+            /**
+             * 今週の学習時間を教科別に教えて
+             */
+            "sampleSubjects": string;
+            /**
+             * 先週と今週の運動時間を比べて
+             */
+            "sampleCompare": string;
+            /**
+             * 直近3か月の読了冊数と読んだページ数を見せて
+             */
+            "sampleBooks": string;
+            /**
+             * 予定と未完了タスク
+             */
+            "scheduleSummary": string;
+            /**
+             * 空き時間
+             */
+            "scheduleGaps": string;
+            /**
+             * 重なっている予定
+             */
+            "scheduleClashes": string;
+            /**
+             * この条件に合う空き時間がありません。
+             */
+            "scheduleBusy": string;
+            /**
+             * 予定の重なりはありません。
+             */
+            "scheduleClear": string;
+            /**
+             * 終了時刻が未定の予定があります。その後の空き時間や重なりは確定できません。
+             */
+            "scheduleUnknownEnd": string;
+            /**
+             * 31日以内の期間を指定してください。
+             */
+            "scheduleRange": string;
+            /**
+             * 先頭の20件を表示しています。
+             */
+            "firstRows": string;
+            /**
+             * 今日の予定とタスクをまとめて
+             */
+            "samplePlan": string;
+            /**
+             * 明日の9時から18時で30分以上空いてる時間は？
+             */
+            "sampleFree": string;
+            /**
+             * 今週の予定が重なっていないか確認して
+             */
+            "sampleClash": string;
+            /**
+             * 期限を過ぎたタスクを教えて
+             */
+            "sampleOverdue": string;
+            /**
+             * HATabo からこの画面を開きますか？
+             */
+            "confirmLaunch": string;
+            /**
+             * みんなの花壇に雫を入れて
+             */
+            "sampleGarden": string;
+            /**
+             * プロフィール共有用の二次元コードを見せて
+             */
+            "sampleQr": string;
+            /**
+             * カレンダーを開いて
+             */
+            "sampleApp": string;
+            /**
+             * カスタム絵文字を申請したい
+             */
+            "sampleEmoji": string;
+            /**
+             * タイムラインを並び替えたい
+             */
+            "sampleArrange": string;
+            /**
+             * アプリの起動
+             */
+            "exampleApp": string;
+            /**
+             * 使い方
+             */
+            "exampleHelp": string;
+            /**
+             * 雑談
+             */
+            "exampleChat": string;
+            /**
+             * HataFeedで種類や詳しい内容、添付ファイルを確認して送信してください。
+             */
+            "finishIssue": string;
+            /**
+             * Hatadyで記録の詳細と公開範囲を確認して保存してください。
+             */
+            "finishHatady": string;
+            /**
+             * Hatadyで内容を確認して保存してください。
+             */
+            "finishHatadyItem": string;
+            /**
+             * Hatadyで続きを入力
+             */
+            "hatadyForm": string;
+            /**
+             * 保存しました
+             */
+            "formSaved": string;
+            /**
+             * 画像やライセンス、他のサーバーでの利用条件を追加画面で確認してください。
+             */
+            "finishEmoji": string;
+            /**
+             * 初回の同意内容
+             */
+            "consentDetails": string;
+            /**
+             * {name}の「{title}」を取り消します。
+             */
+            "undoPreview": ParameterizedString<"name" | "title">;
+            /**
+             * {name}の「{title}」を取り消しました。
+             */
+            "undoApplied": ParameterizedString<"name" | "title">;
+            /**
+             * Hataskで日時と公開範囲を確認して保存してください。予定はまだ登録されていません。
+             */
+            "finishEvent": string;
+            /**
+             * Hataskで予定を開く
+             */
+            "editSharedEvent": string;
+            /**
+             * メンバーを選択
+             */
+            "chooseMembers": string;
+            /**
+             * 予定に付ける絵文字を入力してください。
+             */
+            "eventIcon": string;
+            /**
+             * Hataskのスマホ用タブ
+             */
+            "mobilePins": string;
+            /**
+             * Hataskのデスクトップ用タブ
+             */
+            "desktopPins": string;
+            /**
+             * アプリのピン留め
+             */
+            "appPins": string;
+            /**
+             * どちらのタブですか？
+             */
+            "pinDevice": string;
+            /**
+             * 「きょう」は先頭に固定されています。
+             */
+            "todayFixed": string;
+            /**
+             * これ以上ピン留めできません。どれと入れ替えますか？
+             */
+            "replacePin": string;
+            /**
+             * 受け取り済み
+             */
+            "seedHeld": string;
+            /**
+             * 種
+             */
+            "flowerSeed": string;
+            /**
+             * 解放済み
+             */
+            "seasonOpen": string;
+            /**
+             * 雫を集めるには
+             */
+            "dropRules": string;
+            /**
+             * 花まつりに参加
+             */
+            "inFestival": string;
+            /**
+             * 重要
+             */
+            "markImportant": string;
+            /**
+             * 質問
+             */
+            "markQuestion": string;
+            /**
+             * マーク
+             */
+            "commentMark": string;
+            /**
+             * どのコメントですか？
+             */
+            "whichComment": string;
+            /**
+             * どのマークにしますか？
+             */
+            "chooseMark": string;
+            /**
+             * リアクションに使う絵文字を入力してください。
+             */
+            "whichReaction": string;
+            /**
+             * 記録した日数
+             */
+            "activeDays": string;
+            /**
+             * 件数
+             */
+            "countLabel": string;
+            /**
+             * 合計
+             */
+            "totalLabel": string;
+            /**
+             * サブタスク
+             */
+            "subtask": string;
+            /**
+             * どのタスクの中ですか？
+             */
+            "whichTask": string;
+            /**
+             * フォルダーの色を6桁のカラーコードで指定してください。
+             */
+            "folderColor": string;
+            /**
+             * 繰り返しの間隔
+             */
+            "interval": string;
+            /**
+             * 表示順
+             */
+            "orderNumber": string;
+            /**
+             * 連携した料理の記録も削除対象です。
+             */
+            "linkedCooking": string;
+            /**
+             * Hatadyには記録できませんでした。
+             */
+            "notLinked": string;
+            /**
+             * 共有予定
+             */
+            "sharedEvent": string;
+            /**
+             * 順位
+             */
+            "rank": string;
+            /**
+             * みんなのお花
+             */
+            "communityFlowers": string;
+            /**
+             * 主催者
+             */
+            "hostLabel": string;
+            /**
+             * 料理の記録
+             */
+            "cooking": string;
+            /**
+             * 初回はHataskでレシピの利用案内を確認してください。
+             */
+            "recipeConsent": string;
+            /**
+             * 「カレー」のレシピを4人分で見せて
+             */
+            "sampleRecipe": string;
+            /**
+             * 昨日オムライスを作った
+             */
+            "sampleCooking": string;
+            /**
+             * 材料名と分量を1行ずつ入力してください。
+             */
+            "ingredientInput": string;
+            /**
+             * 作り方を1行に1手順ずつ入力してください。
+             */
+            "stepInput": string;
+            /**
+             * この範囲の記録をファイルに書き出します。
+             */
+            "toDownload": string;
+            /**
+             * {name}のダウンロードを開始しました。
+             */
+            "downloaded": ParameterizedString<"name">;
+            /**
+             * 予定・タスク・食事・花図鑑
+             */
+            "plannerScope": string;
+            /**
+             * 初期プロジェクトのイシューとコメント（投稿者情報とコードを除く）
+             */
+            "issueScope": string;
+            /**
+             * 絵文字の申請
+             */
+            "emojiRequest": string;
+            /**
+             * 申請画面を開く
+             */
+            "emojiWizard": string;
+            /**
+             * 申請できる回数
+             */
+            "emojiLeft": string;
+            /**
+             * 次の更新
+             */
+            "emojiReset": string;
+            /**
+             * 名前には半角英数字とアンダースコアが使えます。
+             */
+            "emojiName": string;
+            /**
+             * 画像の選択と利用条件の確認は、絵文字の申請画面で行えます。
+             */
+            "emojiContinue": string;
+            /**
+             * 絵文字を追加
+             */
+            "emojiAdd": string;
+            /**
+             * 絵文字の名前を教えてください。
+             */
+            "whichEmoji": string;
+            /**
+             * 別名
+             */
+            "aliases": string;
+            /**
+             * ライセンス
+             */
+            "license": string;
+            /**
+             * 取り下げ
+             */
+            "withdraw": string;
+            /**
+             * イシュー
+             */
+            "issue": string;
+            /**
+             * 作成ウィザードを開く
+             */
+            "issueWizard": string;
+            /**
+             * イシューのタイトルを教えてください。
+             */
+            "issueName": string;
+            /**
+             * どんな返答や動作に問題がありましたか？ ここに入力した説明だけを報告に使います。
+             */
+            "issueDetails": string;
+            /**
+             * カテゴリ
+             */
+            "category": string;
+            /**
+             * プロジェクト
+             */
+            "project": string;
+            /**
+             * どのプロジェクトですか？
+             */
+            "whichProject": string;
+            /**
+             * クローズされたイシューにはコメントできません。
+             */
+            "closed": string;
+            /**
+             * 賛同
+             */
+            "agreeIssue": string;
+            /**
+             * 賛同の変更
+             */
+            "updateAgreement": string;
+            /**
+             * コメントを入力してください。
+             */
+            "whatComment": string;
+            /**
+             * ピン留め
+             */
+            "pinned": string;
+            /**
+             * 作成済みのイシューのタイトルと本文は変更できません。イシューのページからコメントで補足できます。
+             */
+            "immutable": string;
+            /**
+             * 作品が見つかりませんでした。先にコレクションに追加してください。
+             */
+            "noWork": string;
+            /**
+             * 映画をコレクションに追加
+             */
+            "addMovie": string;
+            /**
+             * ゲームをコレクションに追加
+             */
+            "addGame": string;
+            /**
+             * この作品に紐づく記録は、作品とのリンクが外れます。
+             */
+            "detach": string;
+            /**
+             * 何ページにしおりを挟みますか？
+             */
+            "whichPage": string;
+            /**
+             * 読書メモの内容を入力してください。
+             */
+            "whatMemo": string;
+            /**
+             * この本のしおりと読書メモも削除されます。
+             */
+            "children": string;
+            /**
+             * この教科には記録があります。どの教科に移しますか？
+             */
+            "reassignSubject": string;
+            /**
+             * 移動先
+             */
+            "reassignTo": string;
+            /**
+             * 分
+             */
+            "minuteUnit": string;
+            /**
+             * 記録
+             */
+            "records": string;
+            /**
+             * 教科
+             */
+            "subject": string;
+            /**
+             * 目標
+             */
+            "goal": string;
+            /**
+             * この削除は元に戻せません。
+             */
+            "permanent": string;
+            /**
+             * 著者
+             */
+            "author": string;
+            /**
+             * 総ページ数
+             */
+            "pages": string;
+            /**
+             * ページ
+             */
+            "page": string;
+            /**
+             * どの本ですか？
+             */
+            "whichBook": string;
+            /**
+             * 教科名を入力するか、一覧から選んでください。
+             */
+            "whichSubject": string;
+            /**
+             * 作品の種類を選んでください。
+             */
+            "whichMedia": string;
+            /**
+             * どの作品の記録ですか？
+             */
+            "whichWork": string;
+            /**
+             * 読書中
+             */
+            "readingBook": string;
+            /**
+             * 読みたい
+             */
+            "wantToRead": string;
+            /**
+             * 積読
+             */
+            "unreadBook": string;
+            /**
+             * 読了
+             */
+            "finishedBook": string;
+            /**
+             * お気に入り
+             */
+            "favorite": string;
+            /**
+             * おすすめ
+             */
+            "recommend": string;
+            /**
+             * 時間（分）
+             */
+            "minutes": string;
+            /**
+             * 短期
+             */
+            "shortTerm": string;
+            /**
+             * 長期
+             */
+            "longTerm": string;
+            /**
+             * 期間
+             */
+            "term": string;
+            /**
+             * 目標値
+             */
+            "goalValue": string;
+            /**
+             * 記録数
+             */
+            "logCount": string;
+            /**
+             * 冊数
+             */
+            "bookCount": string;
+            /**
+             * 読書メモ
+             */
+            "readingMemo": string;
+            /**
+             * しおり
+             */
+            "bookmark": string;
+            /**
+             * 運動
+             */
+            "exercise": string;
+            /**
+             * 作業
+             */
+            "work": string;
+            /**
+             * 映画
+             */
+            "movie": string;
+            /**
+             * ゲーム
+             */
+            "game": string;
+            /**
+             * 鑑賞・プレイ記録
+             */
+            "session": string;
+            /**
+             * 制作者
+             */
+            "creator": string;
+            /**
+             * 公開年
+             */
+            "releaseYear": string;
+            /**
+             * 原題
+             */
+            "originalTitle": string;
+            /**
+             * ジャンル
+             */
+            "genre": string;
+            /**
+             * プラットフォーム
+             */
+            "platform": string;
+            /**
+             * あらすじ
+             */
+            "synopsis": string;
+            /**
+             * 感想
+             */
+            "reviewText": string;
+            /**
+             * 評価（10点満点）
+             */
+            "score": string;
+            /**
+             * ネタバレ
+             */
+            "spoiler": string;
+            /**
+             * 予定
+             */
+            "planned": string;
+            /**
+             * 進行中
+             */
+            "inProgress": string;
+            /**
+             * やり込み済み
+             */
+            "mastered": string;
+            /**
+             * 保留
+             */
+            "onHold": string;
+            /**
+             * 中断
+             */
+            "dropped": string;
+            /**
+             * タグ
+             */
+            "tag": string;
+            /**
+             * 色
+             */
+            "color": string;
+            /**
+             * 指定した値を確認してください。
+             */
+            "invalidValue": string;
+            /**
+             * 記録の種類
+             */
+            "recordType": string;
+            /**
+             * 決まった操作をお手伝いできます。たとえば、こんなふうに話しかけてください。
+             */
+            "help": string;
+            /**
+             * 依頼の例
+             */
+            "exampleOne": string;
+            /**
+             * ほかの例
+             */
+            "exampleTwo": string;
+            /**
+             * お花に雫を注いで
+             */
+            "flowersExample": string;
+            /**
+             * 本棚を見せて
+             */
+            "bookExample": string;
+            /**
+             * イシューの一覧を見せて
+             */
+            "issueExample": string;
+            /**
+             * 学習記録
+             */
+            "study": string;
+            /**
+             * 本棚
+             */
+            "book": string;
+            /**
+             * コレクション
+             */
+            "collection": string;
+            /**
+             * どの記録を見ますか？
+             */
+            "whichRecord": string;
+            /**
+             * どこを検索しますか？
+             */
+            "whichSearch": string;
+            /**
+             * タスク名を{count}件、1行に1件ずつ入力してください。
+             */
+            "taskNames": ParameterizedString<"count">;
+            /**
+             * 探したいユーザー名を教えてください。
+             */
+            "who": string;
+            /**
+             * ノートを開く
+             */
+            "openNote": string;
+            /**
+             * キーワードのほか、ホーム・ローカル、期間、投稿者、サーバー名を指定できます。
+             */
+            "searchOptions": string;
+            /**
+             * 指定した範囲の新しい100件までを確認しました。
+             */
+            "recentOnly": string;
+            /**
+             * 既読
+             */
+            "read": string;
+            /**
+             * 未読
+             */
+            "unread": string;
+            /**
+             * 通知を確認しました。
+             */
+            "checkedNotifications": string;
+            /**
+             * ノートを確認しました。
+             */
+            "checkedNotes": string;
+            /**
+             * ノートの本文を入力してください。
+             */
+            "whatNote": string;
+            /**
+             * この内容で投稿します。
+             */
+            "postPreview": string;
+            /**
+             * ノートを投稿しました。
+             */
+            "posted": string;
+            /**
+             * 対象のノートを選んでください。
+             */
+            "chooseNote": string;
+            /**
+             * このノートはリノートできません。
+             */
+            "cannotRenote": string;
+            /**
+             * 公開範囲を選んでください。
+             */
+            "chooseAudience": string;
+            /**
+             * このノートを削除して、本文を投稿フォームで開きます。
+             */
+            "deleteDraft": string;
+            /**
+             * ノートを削除し、本文を投稿フォームで開きました。
+             */
+            "deletedDraft": string;
+            /**
+             * このノートを削除します。元に戻せません。
+             */
+            "deleteNote": string;
+            /**
+             * ノートを削除しました。
+             */
+            "deletedNote": string;
+            /**
+             * 本文を次のように変更します。
+             */
+            "changeNote": string;
+            /**
+             * 探したい設定を教えてください。
+             */
+            "whatSetting": string;
+            /**
+             * 該当する設定を開けます。
+             */
+            "matchedSettings": string;
+            /**
+             * テーマを選んでください。
+             */
+            "chooseTheme": string;
+            /**
+             * オン
+             */
+            "on": string;
+            /**
+             * オフ
+             */
+            "off": string;
+            /**
+             * 会話ログを書き出す
+             */
+            "export": string;
+            /**
+             * 過去15日間の会話ログ
+             */
+            "exportDescription": string;
+            /**
+             * HATabo（ハタボ）
+             */
+            "nameLabel": string;
+            /**
+             * HATaboを使う
+             */
+            "startButton": string;
+            /**
+             * 会話履歴
+             */
+            "history": string;
+            /**
+             * 以前の会話を読み込む
+             */
+            "older": string;
+            /**
+             * 履歴をすべて消去
+             */
+            "clear": string;
+            /**
+             * 会話履歴をすべて消去しますか？
+             */
+            "clearQuestion": string;
+            /**
+             * 決まった言い回しに応じて操作するチャットボットです。依頼の意味を取り違えることがあります。
+             */
+            "first": string;
+            /**
+             * 操作の責任はあなたにあります
+             */
+            "responsibility": string;
+            /**
+             * 改善にご協力ください
+             */
+            "feedback": string;
+            /**
+             * 返答の下から評価できます。問題があればHataFeedで報告してください。
+             */
+            "feedbackHint": string;
+            /**
+             * 同意して始める
+             */
+            "agree": string;
+            /**
+             * 役に立った
+             */
+            "good": string;
+            /**
+             * 役に立たなかった
+             */
+            "bad": string;
+            /**
+             * 問題点を報告できます。会話の内容は自動で添付しません。
+             */
+            "reportHint": string;
+            /**
+             * HataFeedに報告
+             */
+            "report": string;
+            /**
+             * HATaboの問題をHataFeedで報告したい
+             */
+            "issuePrompt": string;
+            /**
+             * HATaboの返答について
+             */
+            "issueTitle": string;
+            /**
+             * テーマを「{name}」に変更
+             */
+            "themeRequest": ParameterizedString<"name">;
+            /**
+             * やめて
+             */
+            "stopRequest": string;
+            /**
+             * 「本を返す」をタスクに追加
+             */
+            "sampleTask": string;
+            /**
+             * 昼にカレーを食べた
+             */
+            "sampleMeal": string;
+            /**
+             * 明日15時に「打ち合わせ」の予定を追加
+             */
+            "sampleCalendar": string;
+            /**
+             * お花の様子を教えて
+             */
+            "sampleFlowers": string;
+            /**
+             * 今日はいい天気だね、と投稿
+             */
+            "sampleNote": string;
+            /**
+             * 今来てる通知をみせて
+             */
+            "sampleSearch": string;
+            /**
+             * イシューを作成
+             */
+            "sampleIssue": string;
+            /**
+             * 英語を30分勉強した
+             */
+            "sampleStudy": string;
+            /**
+             * 通知の設定を探して
+             */
+            "sampleSettings": string;
+            /**
+             * ローカルを一番上に移動して
+             */
+            "sampleOrder": string;
+            /**
+             * 何ができる？
+             */
+            "sampleHelp": string;
+            /**
+             * お話ししよう
+             */
+            "sampleChat": string;
+            /**
+             * 依頼を入力
+             */
+            "input": string;
+            /**
+             * 別の依頼を入力
+             */
+            "newInstead": string;
+            /**
+             * 編集して再送信
+             */
+            "editing": string;
+            /**
+             * 動作モード
+             */
+            "mode": string;
+            /**
+             * 自動
+             */
+            "auto": string;
+            /**
+             * 承認
+             */
+            "approval": string;
+            /**
+             * 内容が明確な自分の記録はそのまま変更
+             */
+            "autoHint": string;
+            /**
+             * 変更の前に毎回確認
+             */
+            "approvalHint": string;
+            /**
+             * 依頼の例
+             */
+            "examples": string;
+            /**
+             * 次の依頼に追加
+             */
+            "queue": string;
+            /**
+             * AIではありません。
+             */
+            "notAI": string;
+            /**
+             * 決まった操作だけできます。
+             */
+            "limitedScope": string;
+            /**
+             * チャットボットは予期しない動作をすることがあります。ご自身の判断でご活用ください。
+             */
+            "warning": string;
+            /**
+             * 管理者・モデレーターが相談記録を閲覧できます。
+             */
+            "reviewers": string;
+            /**
+             * 管理者の相談記録は管理者だけが閲覧できます。
+             */
+            "adminReviewers": string;
+            /**
+             * 記録について
+             */
+            "about": string;
+            /**
+             * 本人の履歴は15日間保存します。履歴を消去しても、運営用の相談記録は90日間、閲覧記録は1年間保存します。
+             */
+            "keep": string;
+            /**
+             * 削除済みのノート
+             */
+            "deleted": string;
+            /**
+             * ここに入力して続ける
+             */
+            "fillHere": string;
+            /**
+             * 入力内容を確認してください。
+             */
+            "invalid": string;
+            /**
+             * 続ける
+             */
+            "continue": string;
+            /**
+             * すでに実行済みです。同じ操作は繰り返しませんでした。
+             */
+            "already": string;
+            /**
+             * 前の操作を特定できないため、重複を避けて処理を止めました。アプリで結果を確認してください。
+             */
+            "previousUnknown": string;
+            /**
+             * 操作は完了しました。重複防止の記録を更新できなかったため、再送前に結果を確認してください。
+             */
+            "receiptFailed": string;
+            /**
+             * この返答を履歴に保存できませんでした。
+             */
+            "historyFailed": string;
+            /**
+             * 送信はすでに始まっています。重複や結果の取り違えを防ぐため、送信結果を確認してから残りの処理を止めます。
+             */
+            "stopping": string;
+            /**
+             * 停止
+             */
+            "stop": string;
+            /**
+             * 処理を止めました。
+             */
+            "stopped": string;
+            /**
+             * 進行中の処理はありません。
+             */
+            "noPending": string;
+            /**
+             * 処理を止めました。どの部分を直しますか？
+             */
+            "wrong": string;
+            /**
+             * この変更を取り消しました。
+             */
+            "cancelled": string;
+            /**
+             * 内容を確認中
+             */
+            "paused": string;
+            /**
+             * 実行前に内容を確認してください。
+             */
+            "review": string;
+            /**
+             * 実行する
+             */
+            "approve": string;
+            /**
+             * この操作をスキップしました。
+             */
+            "skipped": string;
+            /**
+             * スキップ
+             */
+            "skip": string;
+            /**
+             * 依頼を読み取り中
+             */
+            "checking": string;
+            /**
+             * 返答を作成中
+             */
+            "answering": string;
+            /**
+             * 返答しました
+             */
+            "answered": string;
+            /**
+             * {name}を読み取り中
+             */
+            "reading": ParameterizedString<"name">;
+            /**
+             * {name}に書き込み中
+             */
+            "writing": ParameterizedString<"name">;
+            /**
+             * 検索しました
+             */
+            "searched": string;
+            /**
+             * 検索中
+             */
+            "searching": string;
+            /**
+             * 補足を待っています
+             */
+            "awaiting": string;
+            /**
+             * このロールではHATaboを利用できません。
+             */
+            "unavailable": string;
+            /**
+             * 前の処理は中断されました。再送前に結果を確認してください。
+             */
+            "interrupted": string;
+            /**
+             * 処理を完了できませんでした。
+             */
+            "failed": string;
+            /**
+             * 返答に時間がかかっています。
+             */
+            "slow": string;
+            /**
+             * 相談回数の上限に達しました。{time}から再び利用できます。
+             */
+            "limited": ParameterizedString<"time">;
+            /**
+             * 短時間に操作が集中しています。少し待ってからもう一度お試しください。
+             */
+            "busy": string;
+            /**
+             * 残り{n}回
+             */
+            "remaining": ParameterizedString<"n">;
+            /**
+             * この操作に必要な権限がありません。
+             */
+            "notAllowed": string;
+            /**
+             * この会話で直前に実行した、取り消せる操作はありません。
+             */
+            "noUndo": string;
+            /**
+             * トレンドとグローバルのタイムライン、外部サーバーの投稿は読み取れません。
+             */
+            "restricted": string;
+            /**
+             * HATaboではDMの閲覧や送信はできません。
+             */
+            "noDM": string;
+            /**
+             * 依頼を読み取れませんでした。対象と、したいことを教えてください。
+             */
+            "unknown": string;
+            /**
+             * その操作には対応していません。
+             */
+            "unsupported": string;
+            /**
+             * 1回の依頼は12件までに分けてください。
+             */
+            "tooMany": string;
+            /**
+             * お花
+             */
+            "flowers": string;
+            /**
+             * 成長
+             */
+            "growth": string;
+            /**
+             * 雫
+             */
+            "drops": string;
+            /**
+             * 季節の雫
+             */
+            "festival": string;
+            /**
+             * 花言葉
+             */
+            "flowerMeaning": string;
+            /**
+             * 今は使える雫がありません。
+             */
+            "noDrops": string;
+            /**
+             * 開花しました。
+             */
+            "bloomed": string;
+            /**
+             * まだ収穫できません。
+             */
+            "notReady": string;
+            /**
+             * 雫を1つ使います。
+             */
+            "pour": string;
+            /**
+             * 雫を1つ注ぎました。
+             */
+            "poured": string;
+            /**
+             * 収穫します。
+             */
+            "harvest": string;
+            /**
+             * 収穫して図鑑に追加しました。
+             */
+            "harvested": string;
+            /**
+             * 今は受け取れる種がありません。
+             */
+            "noSeed": string;
+            /**
+             * どの季節の種を受け取りますか？
+             */
+            "whichSeed": string;
+            /**
+             * 種を受け取ります。
+             */
+            "claimSeed": string;
+            /**
+             * 種を受け取りました。
+             */
+            "seedClaimed": string;
+            /**
+             * 80文字以内でお花の名前を教えてください。
+             */
+            "nickname": string;
+            /**
+             * お花図鑑
+             */
+            "catalog": string;
+            /**
+             * 春
+             */
+            "spring": string;
+            /**
+             * 夏
+             */
+            "summer": string;
+            /**
+             * 秋
+             */
+            "autumn": string;
+            /**
+             * 冬
+             */
+            "winter": string;
+            /**
+             * 今日の獲得数
+             */
+            "earned": string;
+            /**
+             * 1日の上限
+             */
+            "dailyLimit": string;
+            /**
+             * 公開範囲
+             */
+            "audience": string;
+            /**
+             * 自分のみ
+             */
+            "private": string;
+            /**
+             * 追加
+             */
+            "create": string;
+            /**
+             * 変更
+             */
+            "edit": string;
+            /**
+             * 削除
+             */
+            "remove": string;
+            /**
+             * 復元
+             */
+            "restore": string;
+            /**
+             * 完了
+             */
+            "complete": string;
+            /**
+             * 再開
+             */
+            "reopen": string;
+            /**
+             * コメント
+             */
+            "comment": string;
+            /**
+             * 取り消し
+             */
+            "undo": string;
+            /**
+             * {name}の「{title}」を{action}します。
+             */
+            "preview": ParameterizedString<"name" | "title" | "action">;
+            /**
+             * {name}の「{title}」を{action}しました。
+             */
+            "applied": ParameterizedString<"name" | "title" | "action">;
+            /**
+             * {name}が{count}件見つかりました。
+             */
+            "found": ParameterizedString<"name" | "count">;
+            /**
+             * 日付を指定してください。
+             */
+            "whichDate": string;
+            /**
+             * 時刻を指定してください。
+             */
+            "whichTime": string;
+            /**
+             * 開始より後の終了時刻を指定してください。
+             */
+            "whichEnd": string;
+            /**
+             * 名前を教えてください。
+             */
+            "whichTitle": string;
+            /**
+             * 新しい名前を教えてください。
+             */
+            "whichChange": string;
+            /**
+             * すでに同じ内容です。変更はありません。
+             */
+            "noChanges": string;
+            /**
+             * 内容が変わったため、操作を中止しました。最新の状態を確認してください。
+             */
+            "stale": string;
+            /**
+             * 続きはアプリで操作できます。
+             */
+            "openInApp": string;
+            /**
+             * Hataskで予定とタスクの保存状態を確認してから、もう一度お試しください。
+             */
+            "openPlanner": string;
+            /**
+             * タスク
+             */
+            "task": string;
+            /**
+             * 予定
+             */
+            "event": string;
+            /**
+             * 食事
+             */
+            "meal": string;
+            /**
+             * 気持ちの記録
+             */
+            "mood": string;
+            /**
+             * 気持ちの記録はHataskで開けます。
+             */
+            "moodPage": string;
+            /**
+             * どの食事ですか？
+             */
+            "whenMeal": string;
+            /**
+             * 何を食べましたか？
+             */
+            "whatMeal": string;
+            /**
+             * 朝食
+             */
+            "breakfast": string;
+            /**
+             * 昼食
+             */
+            "lunch": string;
+            /**
+             * 夕食
+             */
+            "dinner": string;
+            /**
+             * 間食
+             */
+            "snack": string;
+            /**
+             * 食べた
+             */
+            "ate": string;
+            /**
+             * 少しだけ
+             */
+            "little": string;
+            /**
+             * 食べなかった
+             */
+            "none": string;
+            /**
+             * 名前
+             */
+            "name": string;
+            /**
+             * 日付
+             */
+            "date": string;
+            /**
+             * 時刻
+             */
+            "time": string;
+            /**
+             * 開始
+             */
+            "start": string;
+            /**
+             * 終了
+             */
+            "end": string;
+            /**
+             * 終日
+             */
+            "allDay": string;
+            /**
+             * 期限
+             */
+            "due": string;
+            /**
+             * 優先度
+             */
+            "priority": string;
+            /**
+             * 高
+             */
+            "high": string;
+            /**
+             * 中
+             */
+            "medium": string;
+            /**
+             * 低
+             */
+            "low": string;
+            /**
+             * 指定なし
+             */
+            "unset": string;
+            /**
+             * 状態
+             */
+            "status": string;
+            /**
+             * 未完了
+             */
+            "pending": string;
+            /**
+             * メモ
+             */
+            "memo": string;
+            /**
+             * フォルダー
+             */
+            "folder": string;
+            /**
+             * 共有予定の変更はHataskで確認してください。
+             */
+            "shared": string;
+            /**
+             * 繰り返し
+             */
+            "repeat": string;
+            /**
+             * 毎日
+             */
+            "daily": string;
+            /**
+             * 毎週
+             */
+            "weekly": string;
+            /**
+             * 毎月
+             */
+            "monthly": string;
+            /**
+             * 毎年
+             */
+            "yearly": string;
+            /**
+             * 削除済み
+             */
+            "archived": string;
+            /**
+             * 項目
+             */
+            "field": string;
+            /**
+             * 内容
+             */
+            "value": string;
+            /**
+             * 変更前
+             */
+            "before": string;
+            /**
+             * 変更後
+             */
+            "after": string;
+            /**
+             * 条件に合うものが見つかりませんでした。
+             */
+            "noMatch": string;
+            /**
+             * どれを操作しますか？
+             */
+            "chooseTarget": string;
+            /**
+             * 似たものがあります。既存の内容を確認しますか？
+             */
+            "similar": string;
+            /**
+             * 別に作成
+             */
+            "createAnother": string;
+        };
+        "_uiC": {
+            /**
+             * 機能
+             */
+            "features": string;
+            /**
+             * UI C の機能ハイライト
+             */
+            "highlightTitle": string;
+            /**
+             * 紹介する機能
+             */
+            "highlightTarget": string;
+            /**
+             * 表示しない
+             */
+            "highlightOff": string;
+            /**
+             * 吹き出しの文
+             */
+            "highlightText": string;
+            /**
+             * Recap を利用できる期間中だけ表示します。
+             */
+            "highlightRecap": string;
+            /**
+             * {name} を試してみませんか？
+             */
+            "highlightPlaceholder": ParameterizedString<"name">;
+            /**
+             * 利用できる人の左メニューに一時表示します。
+             */
+            "highlightHint": string;
+            /**
+             * どこで返信しますか？
+             */
+            "replyDestination": string;
+            /**
+             * どこで会話を続けますか？
+             */
+            "conversationDestination": string;
+            /**
+             * 今の画面で返信します。スレッドは増えません。
+             */
+            "replyHere": string;
+            /**
+             * 返信を送った会話を、左メニューに追加します。
+             */
+            "replySeparate": string;
+            /**
+             * 左メニューに追加せず、メッセージを開きます。
+             */
+            "messageHere": string;
+            /**
+             * 左メニューに追加せず、会話を開きます。
+             */
+            "readHere": string;
+            /**
+             * 左メニューに追加し、いつでも会話を開けます。
+             */
+            "keepThread": string;
+            /**
+             * 左メニューにある会話を開きます。
+             */
+            "existingThread": string;
+            /**
+             * スレッドを整理
+             */
+            "manageThreads": string;
+            /**
+             * スレッドは{count}件まで保存できます。一覧から削除すると空きができます。
+             */
+            "threadLimit": ParameterizedString<"count">;
+            /**
+             * この会話は一覧に追加されていません。
+             */
+            "threadNotSaved": string;
+            /**
+             * 返信を表示
+             */
+            "seeReplies": string;
+            /**
+             * 返信を閉じる
+             */
+            "hideReplies": string;
+            /**
+             * 返信を書く
+             */
+            "writeReply": string;
+            /**
+             * 会話を開く
+             */
+            "openConversation": string;
+            /**
+             * リアクションを{count}件更新しました
+             */
+            "reactionsUpdated": ParameterizedString<"count">;
+            /**
+             * 添付ファイルを{count}件準備しました
+             */
+            "attachmentCount": ParameterizedString<"count">;
+            /**
+             * メッセージを書き込み中
+             */
+            "sendingMessage": string;
+            /**
+             * 投稿フォームを上に表示
+             */
+            "formTop": string;
+            /**
+             * リノートを含む
+             */
+            "withRenotes": string;
+            /**
+             * 一覧からスレッドを削除しますか？
+             */
+            "removeConfirmation": string;
+            /**
+             * 読み取り中
+             */
+            "reading": string;
+            /**
+             * 書き込み中
+             */
+            "writing": string;
+            /**
+             * 添付ファイルを準備中
+             */
+            "uploading": string;
+            /**
+             * 添付ファイルを準備しました
+             */
+            "uploaded": string;
+            /**
+             * 送信待機中
+             */
+            "waiting": string;
+            /**
+             * ノートを投稿しました
+             */
+            "sent": string;
+            /**
+             * 送信を取り消しました
+             */
+            "cancelled": string;
+            /**
+             * 読み取りました
+             */
+            "received": string;
+            /**
+             * ノートを読み取り中
+             */
+            "loadingNotes": string;
+            /**
+             * 以前のノートを読み取り中
+             */
+            "loadingOld": string;
+            /**
+             * 会話を読み取り中
+             */
+            "loadingThread": string;
+            /**
+             * 新着を読み取り中
+             */
+            "loadingNew": string;
+            /**
+             * ノートを読み取りました
+             */
+            "readNotes": string;
+            /**
+             * 読み取れませんでした
+             */
+            "loadFailed": string;
+            /**
+             * 書き込めませんでした
+             */
+            "writeFailed": string;
+            /**
+             * リアクションを書き込み中
+             */
+            "reacting": string;
+            /**
+             * リアクションを更新しました
+             */
+            "reacted": string;
+            /**
+             * サーバーに再接続中
+             */
+            "reconnecting": string;
+            /**
+             * サーバーに再接続しました
+             */
+            "reconnected": string;
+            /**
+             * 処理に時間がかかっています…
+             */
+            "slow": string;
+            /**
+             * 処理に時間がかかっています… 再接続を待っています
+             */
+            "offline": string;
+            /**
+             * 秒
+             */
+            "seconds": string;
+            /**
+             * 以前のノートを読み込む
+             */
+            "earlier": string;
+            /**
+             * 新着
+             */
+            "newNotes": string;
+            /**
+             * 最新のノートへ
+             */
+            "toEnd": string;
+            /**
+             * 元の画面に戻る
+             */
+            "back": string;
+            /**
+             * メッセージを送る
+             */
+            "dm": string;
+            /**
+             * 更新
+             */
+            "refresh": string;
+            /**
+             * 処理しました
+             */
+            "processed": string;
+            /**
+             * 処理を中止しました
+             */
+            "stopped": string;
+            /**
+             * メッセージを読み取り中
+             */
+            "loadingMessage": string;
+            /**
+             * メッセージを送信しました
+             */
+            "sentMessage": string;
+            /**
+             * 左メニュー、タイムライン、操作の表示
+             */
+            "description": string;
+            /**
+             * 左メニュー
+             */
+            "menu": string;
+            /**
+             * タイムライン
+             */
+            "timelines": string;
+            /**
+             * スレッド
+             */
+            "threads": string;
+            /**
+             * タイムラインのオプション
+             */
+            "options": string;
+            /**
+             * 右側にウィジェットを表示
+             */
+            "showWidgets": string;
+            /**
+             * 自動取得の進み具合を表示
+             */
+            "showProgress": string;
+            /**
+             * 入力欄に依頼の例を表示
+             */
+            "showExamples": string;
+            /**
+             * アニメーションを使う
+             */
+            "motion": string;
+            /**
+             * Hatask のテーマ
+             */
+            "theme": string;
+            /**
+             * この機能は現在のロールでは利用できません。
+             */
+            "unavailable": string;
+            /**
+             * 別の画面で変更されました。最新の並びを読み込みました。
+             */
+            "conflict": string;
+            /**
+             * タイムラインを1つ以上表示してください。
+             */
+            "keepOne": string;
+            /**
+             * Botを非表示
+             */
+            "hideBots": string;
+            /**
+             * 並べ替え
+             */
+            "reorder": string;
+            /**
+             * 会話
+             */
+            "thread": string;
+            /**
+             * スレッドを削除
+             */
+            "removeThread": string;
+            /**
+             * ノートやメッセージは削除されません。
+             */
+            "removeHint": string;
+            /**
+             * タイムラインを追加
+             */
+            "addTimeline": string;
+            /**
+             * 左メニューを編集
+             */
+            "editMenu": string;
+            /**
+             * UI C の並びを編集
+             */
+            "editStudio": string;
+            /**
+             * 別のスレッドで続ける
+             */
+            "addToThread": string;
+            /**
+             * ここで続ける
+             */
+            "continueHere": string;
+            /**
+             * もっと！
+             */
+            "more": string;
+            /**
+             * 保存した会話はここに表示されます
+             */
+            "emptyThreads": string;
+            /**
+             * 今年の記録を振り返りませんか？
+             */
+            "recap": string;
+        };
         "connectionStatus": {
             /**
              * 自動で再接続しています…
@@ -16273,6 +18497,38 @@ export interface Locale extends ILocale {
             "colorSlate": string;
         };
         "_adminRoles": {
+            /**
+             * Hataskey UI C を使う
+             */
+            "canUseUiC": string;
+            /**
+             * HATabo を使う
+             */
+            "canUseHatabo": string;
+            /**
+             * HATabo の相談回数の上限
+             */
+            "hataboLimit": string;
+            /**
+             * 0で無制限。まとめて送った依頼は1回と数えます。
+             */
+            "hataboQuotaHint": string;
+            /**
+             * HATabo の集計期間
+             */
+            "hataboWindow": string;
+            /**
+             * 直近1分
+             */
+            "hataboMinute": string;
+            /**
+             * 直近1時間
+             */
+            "hataboHour": string;
+            /**
+             * 直近24時間
+             */
+            "hataboDay": string;
             /**
              * Recap を作れる回数
              */
@@ -18695,6 +20951,10 @@ export interface Locale extends ILocale {
             "todoLabel": string;
         };
         "_uiSetup": {
+            /**
+             * C（Code）では、タイムラインを会話のように読みながら、操作の進み具合を確認できます。
+             */
+            "uiCDescription": string;
             /**
              * UIを切り替える
              */
@@ -53072,6 +55332,54 @@ export interface Locale extends ILocale {
         };
         "_consentManager": {
             /**
+             * HATabo同意済み
+             */
+            "hataboConsented": string;
+            /**
+             * HATabo未同意
+             */
+            "hataboNotConsented": string;
+            /**
+             * HATabo の相談記録
+             */
+            "hataboLog": string;
+            /**
+             * 閲覧理由
+             */
+            "hataboLogReason": string;
+            /**
+             * 相談記録の保存期間は90日間です。閲覧者・日時・理由は1年間記録します。管理者の相談は管理者だけが閲覧できます。
+             */
+            "hataboAudit": string;
+            /**
+             * 本人からの問い合わせ
+             */
+            "hataboSupport": string;
+            /**
+             * 不具合の調査
+             */
+            "hataboIncident": string;
+            /**
+             * 不正利用の調査
+             */
+            "hataboAbuse": string;
+            /**
+             * 記録を表示
+             */
+            "hataboView": string;
+            /**
+             * 記録はありません
+             */
+            "hataboEmpty": string;
+            /**
+             * 処理結果が記録されていません
+             */
+            "hataboUnfinished": string;
+            /**
+             * DMの依頼（本文は非表示）
+             */
+            "hataboRedacted": string;
+            /**
              * 同意管理
              */
             "title": string;
@@ -57721,7 +60029,7 @@ export interface Locale extends ILocale {
                  */
                 "privacyTitle": string;
                 /**
-                 * 外部アカウントのログイン情報、投稿、ToDo、学習記録、マスコット素材は対象外です。Hatadyの学習記録とHataFeedのイシューは、下の専用ボタンから個別に保存できます。
+                 * 外部アカウントのログイン情報、投稿、ToDo、学習記録、マスコット素材は対象外です。Hatadyの学習記録、HataFeedのイシュー、HATaboの会話ログは、下の専用ボタンから個別に保存できます。
                  */
                 "privacyDescription": string;
                 /**

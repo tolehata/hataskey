@@ -94,6 +94,7 @@ const generalPreferenceKeys = [
 
 // お知らせ既読・チュートリアル完了などの進行状態は「設定」ではないため含めない。
 const hatasabaUiPreferenceKeys = [
+	'simpleUi.extraTabOrder', 'virtual.timelineOrder',
 	'simpleUi.showTrendingTab', 'simpleUi.showHatadyTab', 'simpleUi.topNav', 'simpleUi.bottomNav', 'simpleUi.sidebar', 'simpleUi.widgetBorder',
 	'simpleUi.glassEffect', 'simpleUi.showPageHeader', 'simpleUi.deckMode', 'simpleUi.sidebarCollapsed',
 	'simpleUi.topNavMode', 'simpleUi.deckNoBannerBg', 'simpleUi.normalNoBannerBg', 'simpleUi.profileNoBannerBg',
@@ -332,6 +333,8 @@ const deckRssFeedSchema: NestedSchema = {
 };
 
 const nestedPreferenceSchemas: Partial<Record<PreferenceKey, NestedSchema>> = {
+	'simpleUi.extraTabOrder': { type: 'array', item: { type: 'string', values: ['following', 'local', 'social', 'mixed', 'trending', 'hatady'] }, maxItems: 6 },
+	'virtual.timelineOrder': { type: 'array', item: { type: 'string', values: ['home', 'local', 'social', 'global', 'media', 'bubble'] }, maxItems: 6 },
 	'simpleUi.topNav': { type: 'array', item: navItemSchema, maxItems: 100 },
 	'simpleUi.bottomNav': { type: 'array', item: navItemSchema, maxItems: 100 },
 	'simpleUi.sidebar': { type: 'array', item: sidebarItemSchema, maxItems: 200 },

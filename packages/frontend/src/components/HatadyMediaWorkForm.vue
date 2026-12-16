@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import { ref, useTemplateRef } from 'vue';
 import type { HatadyMediaKind, HatadyMediaWork } from '@/utility/hatady-media.js';
+import { initialHatadyValues } from '@/utility/hatady-form.js';
 import type { HatadyFormPage, HatadyFormValues } from '@/utility/hatady-form.js';
 import HatadyFormWizard from '@/components/HatadyFormWizard.vue';
 import type { HatadySurfaceVariant } from '@/utility/hatady-record-launcher.js';
@@ -15,12 +16,12 @@ import { i18n } from '@/i18n.js';
 const wizardCopy = i18n.ts._hata._hatady._workWizard;
 const bookCopy = i18n.ts._hata._hatady._bookWizard;
 const mediaCopy = i18n.ts._hata._hatady._media;
-const props = withDefaults(defineProps<{ kind: HatadyMediaKind; editWork?: HatadyMediaWork | null; embedded?: boolean; variant?: HatadySurfaceVariant }>(), { editWork: null, embedded: false, variant: 'hatady' });
+const props = withDefaults(defineProps<{ initialValues?: Record<string, unknown>; kind: HatadyMediaKind; editWork?: HatadyMediaWork | null; embedded?: boolean; variant?: HatadySurfaceVariant }>(), { editWork: null, embedded: false, variant: 'hatady' });
 const emit = defineEmits<{ (event: 'done', value: HatadyMediaWork): void; (event: 'closed'): void; (event: 'back'): void }>();
 const wizard = useTemplateRef('wizard'), source = props.editWork, kind = props.kind, isEdit = source != null;
 const typeLabel = kind === 'movie' ? i18n.ts._hata._hatady._profile.movie : kind === 'game' ? i18n.ts._hata._hatady._profile.game : i18n.ts._hata._hatady._activityKinds.work, icon = kind === 'movie' ? 'ti ti-movie' : kind === 'game' ? 'ti ti-device-gamepad-2' : 'ti ti-briefcase';
 const copy = hatadyMediaCopy();
-const values = ref<HatadyFormValues>({
+const values = ref<HatadyFormValues>(initialHatadyValues({
 	title: source?.title ?? '', creator: source?.creator ?? '', genre: source?.details?.genre ?? '', description: source?.details?.description ?? '', memo: source?.details?.memo ?? '', nextStep: source?.details?.nextStep ?? '',
 	status: source?.status ?? (kind === 'work' ? 'in_progress' : 'planned'), visibility: source?.visibility ?? 'private', coverColorIndex: source?.coverColorIndex ?? null, isFavorite: source?.isFavorite ?? false, isRecommended: source?.isRecommended ?? false,
 	originalTitle: source?.originalTitle ?? '', releaseDate: String(source?.releaseDate ?? '').slice(0, 10), releaseYear: source?.releaseYear ?? '', officialUrl: source?.officialUrl ?? '',
@@ -28,7 +29,7 @@ const values = ref<HatadyFormValues>({
 	recommendationRating: source?.recommendationRating == null ? '' : Number(source.recommendationRating) / 2,
 	platforms: normalizeMediaList(source?.platforms), developer: source?.developer ?? '', publisher: source?.publisher ?? '', synopsis: source?.synopsis ?? '', synopsisSpoiler: source?.synopsisSpoiler ?? false,
 	highlights: normalizeMediaList(source?.highlights), highlightsSpoiler: source?.highlightsSpoiler ?? false, review: source?.review ?? '', reviewSpoiler: source?.reviewSpoiler ?? false,
-});
+}, props.initialValues));
 const select = (key: string, label: string, options: Array<[string, string]>) => f(key, label, { type: 'select', options: [{ value: '', label: wizardCopy.unset }, ...options.map(([value, text]) => ({ value, label: text }))] });
 const pages: HatadyFormPage[] = [
 	{ id: 'basics', title: kind === 'work' ? wizardCopy.workIntro : bookCopy.intro, fields: [f('title', kind === 'work' ? wizardCopy.workName : i18n.tsx._hata._hatady._workWizard.typeTitle({ type: typeLabel }), { required: true, maxlength: 512, placeholder: kind === 'work' ? wizardCopy.workExample : kind === 'movie' ? wizardCopy.movieExample : wizardCopy.gameExample }), kind === 'movie' ? f('genres', bookCopy.genre, { type: 'list', maxlength: 128, maxItems: 30 }) : f('genre', kind === 'work' ? i18n.ts._hata._hatady._composer.subjectLabel : bookCopy.genre, { maxlength: 64 }), ...(kind !== 'work' ? [f('creator', kind === 'movie' ? mediaCopy.form.director : wizardCopy.creator, { maxlength: 256 })] : [])] },

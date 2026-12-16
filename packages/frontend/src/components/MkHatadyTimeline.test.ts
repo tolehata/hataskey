@@ -47,11 +47,11 @@ let component: ReturnType<typeof ref<any>>;
 
 async function settle() { await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick(); }
 
-function mount(active = true, variant: 'ui' | 'uis' = 'ui', filter?: ReturnType<typeof createHatadyTimelineFilter>) {
+function mount(active = true, variant: 'ui' | 'uis' = 'ui', filter?: ReturnType<typeof createHatadyTimelineFilter>, onReadPage?: (older: boolean, automatic: boolean) => (success: boolean | null) => void) {
 	host = window.document.createElement('div'); window.document.body.append(host);
 	component = ref<any>();
 	const props = reactive({ variant, active });
-	app = createApp({ render: () => h(MkHatadyTimeline, { ...props, ...(filter ? { filter } : {}), ref: component }) });
+	app = createApp({ render: () => h(MkHatadyTimeline, { ...props, onReadPage, ...(filter ? { filter } : {}), ref: component }) });
 	app.provide(HK3_THEME_CONTEXT, computed(() => ({ '--hk3-text': '#123456', '--hk3-surface': '#abcdef', '--hk3-accent': '#fedcba' })));
 	app.mount(host);
 	return props;
@@ -65,6 +65,25 @@ beforeEach(async () => {
 	store.s.realtimeMode = true; store.r.realtimeMode.value = true;
 });
 afterEach(() => { app?.unmount(); app = null; host?.remove(); vi.restoreAllMocks(); });
+
+test('UI C は初回と自動取得を区別し、手動の続き・再試行・引き下げ・絞り込みを記録する', async () => {
+	const done = vi.fn();
+	const begin = vi.fn(() => done);
+	fixture.api.mockResolvedValueOnce(page([record('a', 'start')], 'cursor'))
+		.mockRejectedValueOnce(new Error('offline'))
+		.mockResolvedValueOnce(page([record('b', 'older')])).mockResolvedValue(page([]));
+	mount(true, 'uis', undefined, begin); await settle();
+	const button = (text: string) => Array.from(host.querySelectorAll('button')).find(element => element.textContent === text)!;
+	button('もっと見る').click(); await settle();
+	button('再試行').click(); await settle();
+	expect(fixture.api.mock.calls[2][1].cursor).toBe('cursor');
+	expect(host.querySelector('[data-record="a"]')).not.toBeNull();
+	expect(host.querySelector('[data-record="b"]')).not.toBeNull();
+	await component.value.refreshFromPull(); await settle();
+	button('自分').click(); await settle();
+	expect(begin.mock.calls).toEqual([[false, true], [true, false], [true, false], [false, false], [false, false]]);
+	expect(done.mock.calls).toEqual([[true], [false], [true], [true], [true]]);
+});
 
 test('append keeps newer stream changes and synchronizes every displayed ID', async () => {
 	const later = deferred<ReturnType<typeof page>>();

@@ -208,6 +208,10 @@ export const ROUTE_DEF = [{
                 name: 'hata-custom',
                 component: page(() => import('@/pages/settings/hata-custom.vue')),
 	}, {
+		path: '/hataskey-ui-c',
+		name: 'hataskey-ui-c-settings',
+		component: page(() => import('@/pages/settings-redesign/HataskeyUiCSettings.vue')),
+	}, {
 		path: '/hatafeed',
 		name: 'hatafeed-settings',
 		component: page(() => import('@/pages/settings-redesign/HataFeedSettingsSurface.vue')),
@@ -732,6 +736,10 @@ export const ROUTE_DEF = [{
 	redirect: $i ? `@${$i.username}` : '/',
 	loginRequired: true,
 }, {
+	path: '/hatabo',
+	component: page(() => import('@/pages/hatabo.vue')),
+	loginRequired: true,
+}, {
 	// Keep internal location out of route props so changing it retains the shell.
 	path: '/hatagoes',
 	component: page(() => import('@/pages/hatagoes.vue')),
@@ -780,7 +788,7 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/hatafeed',
 	component: page(() => import('@/pages/hatafeed.vue')),
-	query: { emojiRequestId: 'emojiRequestId', emojiChangeRequestId: 'emojiChangeRequestId', portal: 'portal' },
+	query: { emojiRequestId: 'emojiRequestId', emojiChangeRequestId: 'emojiChangeRequestId', portal: 'portal', newEmoji: 'newEmoji' },
 	loginRequired: true,
 }, {
 	// 旗鯖fork: Hatady(学習・読書記録ツール)。

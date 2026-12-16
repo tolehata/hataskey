@@ -5,6 +5,8 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { In, LessThan, LessThanOrEqual } from 'typeorm';
+import type { DataSource } from 'typeorm';
+import { cleanHataboRecords } from '@/core/HataboService.js';
 import { DI } from '@/di-symbols.js';
 import type { AntennasRepository, HataigoChatMessagesRepository, HatadyNotificationsRepository, RegistrationApplicationsRepository, RoleAssignmentsRepository, UserIpsRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
@@ -44,6 +46,7 @@ export class CleanProcessorService {
 		private queueLoggerService: QueueLoggerService,
 		private reversiService: ReversiService,
 		private idService: IdService,
+		@Inject(DI.db) private db: DataSource,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('clean');
 	}
@@ -77,6 +80,9 @@ export class CleanProcessorService {
 		}
 
 		this.reversiService.cleanOutdatedGames();
+
+		// 旗鯖fork: 相談記録と閲覧監査は本人の会話履歴とは別に保管する。
+		await cleanHataboRecords(this.db.manager);
 
 		// 古い登録申請のクリーンアップ
 		// pending: 30日経過で削除

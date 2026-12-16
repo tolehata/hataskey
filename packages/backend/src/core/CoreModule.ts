@@ -65,6 +65,7 @@ import { HataskRankingService } from './HataskRankingService.js';
 import { HataskRecapStatsService } from './HataskRecapStatsService.js';
 import { HataskRecapService } from './HataskRecapService.js';
 import { HataskSupportService } from './HataskSupportService.js';
+import { HataboService } from './HataboService.js';
 import { HataskFlowerV2Service } from './HataskFlowerV2Service.js';
 import { HataskRecipeService } from './HataskRecipeService.js';
 import { HataskRecordReviewService } from './HataskRecordReviewService.js';
@@ -440,6 +441,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		HataskRecapService, // 旗鯖fork: Hatask Recap
 		HataskSupportService,
 		HataskRecipeService,
+		HataboService,
 		HataskFlowerV2Service,
 		HataskRecordReviewService,
 		FeedbackService,
@@ -810,6 +812,7 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		HataskRecapService, // 旗鯖fork: Hatask Recap
 		HataskSupportService,
 		HataskRecipeService,
+		HataboService,
 		HataskFlowerV2Service,
 		HataskRecordReviewService,
 		FeedbackService,

@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { orderedBasicTabs, timelineOrderUi } from '@/utility/hataskey-timeline-order.js';
 import { $i } from '@/i.js';
 import { instance } from '@/instance.js';
 import { prefer } from '@/preferences.js';
@@ -46,7 +47,12 @@ export function isAvailableBasicTimeline(timeline: BasicTimelineType | undefined
 }
 
 export function availableBasicTimelines(): BasicTimelineType[] {
-	return basicTimelineTypes.filter(isAvailableBasicTimeline);
+	const available = basicTimelineTypes.filter(isAvailableBasicTimeline);
+	// この並べ替えは UI V のみ。Misskey UI は従来の並びを使う。
+	if (timelineOrderUi === 'virtual') {
+		return orderedBasicTabs(available, prefer.r['virtual.timelineOrder']?.value);
+	}
+	return available;
 }
 
 export function hasWithReplies(timeline: BasicTimelineType | undefined | null): boolean {

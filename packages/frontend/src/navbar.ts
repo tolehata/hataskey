@@ -56,6 +56,12 @@ export const navbarItemDef = reactive({
 		indicated: computed(() => $i != null && $i.hasPendingReceivedFollowRequest),
 		to: '/my/follow-requests',
 	},
+	hatabo: {
+		title: 'HATabo',
+		icon: 'ti ti-message-chatbot',
+		show: computed(() => $i?.policies.canUseHatabo === true),
+		to: '/hatabo',
+	},
 	hatagoes: {
 		title: 'Hatask',
 		icon: 'ti ti-sparkles',

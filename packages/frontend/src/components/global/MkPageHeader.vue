@@ -4,10 +4,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div v-if="show" ref="el" :class="[$style.root, { [$style.reduceBlurEffect]: !prefer.s.useBlurEffect, [$style.reduceAnimation]: !prefer.s.animation, [$style.scrollToTransparent]: showEl }]">
+<div v-if="show" ref="el" :data-chat-back="embeddedScrollRoot && hasBackButton ? true : undefined" :class="[$style.root, embeddedScrollRoot && $style.embedded, { [$style.reduceBlurEffect]: !prefer.s.useBlurEffect, [$style.reduceAnimation]: !prefer.s.animation, [$style.scrollToTransparent]: showEl }]">
 	<div :class="[$style.upper, { [$style.slim]: narrow, [$style.thin]: thin_ }]">
 		<div v-if="hasBackButton" :class="$style.buttonsLeft">
-			<button class="_button" :class="[$style.button, $style.goBack]" @click.stop="goBack" @touchstart.passive="preventDrag"><i class="ti ti-chevron-left"></i></button>
+			<button type="button" class="_button" :aria-label="i18n.ts.goBack" :class="[$style.button, $style.goBack]" @click.stop="goBack" @touchstart.passive="preventDrag"><i class="ti ti-chevron-left"></i></button>
 		</div>
 		<div v-if="!thin_ && (narrow || deviceKind === 'smartphone') && props.displayMyAvatar && $i && !notification" class="_button" :class="$style.buttonsLeft" @click="openAccountMenu">
 			<MkAvatar :class="$style.avatar" :user="$i"/>
@@ -25,7 +25,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div v-if="props.title">{{ props.title }}</div>
 				</div>
 			</div>
-			<XTabs v-if="(!narrow || hideTitle)" :class="[$style.tabs, { [$style.tabs_canBack]: !canBack }]" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
+			<XTabs v-if="!narrow || hideTitle || embeddedScrollRoot" :class="[$style.tabs, { [$style.tabs_canBack]: !canBack }]" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 		</template>
 		<template v-else-if="pageMetadata">
 			<div v-if="!hideTitle" :class="[$style.titleContainer, { [$style.titleContainer_canBack]: !canBack, [$style.titleCentered]: shouldCenterTitle }]" @click="(ev) => topWithMenu(ev)">
@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</div>
 			</div>
-			<XTabs v-if="(!narrow || hideTitle)" :class="[$style.tabs, { [$style.tabs_canBack]: !canBack }]" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
+			<XTabs v-if="!narrow || hideTitle || embeddedScrollRoot" :class="[$style.tabs, { [$style.tabs_canBack]: !canBack }]" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 		</template>
 		<div v-if="!thin_ && !narrow && (actions && actions.length > 0) && hideTitle && ['index'].includes(<string>router.currentRoute.value.name)" :class="$style.buttonsRight"/>
 		<div v-if="(!thin_ && narrow && !hideTitle) || (actions && actions.length > 0)" :class="$style.buttonsRight">
@@ -55,7 +55,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkFollowButton :user="pageMetadata.avatar" :transparent="false" :full="!narrow"/>
 		</div>
 	</div>
-	<div v-if="narrow && !hideTitle && hasTabs" :class="[$style.lower, { [$style.slim]: narrow, [$style.thin]: thin_ }]">
+	<div v-if="!embeddedScrollRoot && narrow && !hideTitle && hasTabs" :class="[$style.lower, { [$style.slim]: narrow, [$style.thin]: thin_ }]">
 		<XTabs :class="$style.tabs" :tab="tab" :tabs="tabs" :rootEl="el" @update:tab="key => emit('update:tab', key)" @tabClick="onTabClick"/>
 	</div>
 </div>
@@ -129,7 +129,7 @@ const rootPageNames = (() => {
 })();
 const canBack = computed(() => rootPageNames.includes(<string>router.currentRoute.value.name));
 
-const props = withDefaults(defineProps<PageHeaderProps>(), {
+const props = withDefaults(defineProps<PageHeaderProps & { embeddedScrollRoot?: HTMLElement | null }>(), {
 	tabs: () => ([] as Tab[]),
 });
 
@@ -163,7 +163,7 @@ const show = computed(() => {
 });
 
 const leftSpacing = computed(() => {
-	if (thin_ || props.notification) return null;
+	if (props.embeddedScrollRoot || thin_ || props.notification) return null;
 	if (unref(omitHeaderBack) && !canBack.value) return null;
 
 	const actions = props.actions;
@@ -190,14 +190,14 @@ const preventDrag = (ev: TouchEvent) => {
 
 const top = () => {
 	if (el.value) {
-		scrollToTop(el.value as HTMLElement, { behavior: 'smooth' });
+		scrollToTop(props.embeddedScrollRoot ?? el.value, { behavior: 'smooth' });
 	}
 };
 
 const topWithMenu = (ev: MouseEvent) => {
-	const pos = getScrollPosition(el.value as HTMLElement);
+	const pos = getScrollPosition(props.embeddedScrollRoot ?? el.value);
 	if (el.value && pos !== 0) {
-		scrollToTop(el.value as HTMLElement, { behavior: 'smooth' });
+		scrollToTop(props.embeddedScrollRoot ?? el.value, { behavior: 'smooth' });
 	} else if (pos === 0) {
 		os.popupMenu([{
 			text: i18n.ts.reload,
@@ -513,5 +513,27 @@ onUnmounted(() => {
   .followButton {
     margin: 0;
   }
+}
+
+/* UI C では実際のスクロール先は本文のまま、ページ操作だけを共通の一行に移す。 */
+.root.embedded {
+	background: transparent;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	border: 0;
+	color: var(--hl-text);
+	min-width: 0;
+	.upper { --height: 44px; gap: 4px; align-items: center; }
+	.titleContainer { margin: 0 3px; min-width: 0; max-width: none; justify-content: start; text-align: start; font-weight: 650; font-size: 17px; }
+	.title > div { text-overflow: ellipsis; overflow: hidden; }
+	.tabs { flex: 1; min-width: 0; padding: 0; }
+	.buttonsLeft, .buttonsRight, .followButton { flex: none; min-width: 0; margin: 0; &:empty { display: none; } }
+	.buttonsRight { margin-left: auto; }
+	.button { margin: 0; width: 34px; height: 34px; border-radius: 10px; color: var(--hl-sub); &:hover { background: var(--hl-panel2); color: var(--hl-text); } }
+	@container (max-width: 420px) {
+		.upper { gap: 1px; }
+		.titleIcon { display: none; }
+		.titleContainer:has(+ .tabs button) { max-width: 28%; }
+	}
 }
 </style>

@@ -139,7 +139,7 @@ import { useHataFeedDraft } from '@/utility/hatafeed-draft.js';
 const { attrs: feedScope } = useHataFeedScope();
 
 // initialCategory: 旗鯖fork(2026-11-24)。＋メニューの「不具合を報告」などで、種類を選んだ状態から始める（書きかけを再開したときはそちらを優先）
-const props = defineProps<{ projectId: string | null; projects: any[]; initialCategory?: HataFeedCategory }>();
+const props = defineProps<{ projectId: string | null; projects: any[]; initialCategory?: HataFeedCategory; initialTitle?: string; initialDescription?: string; initialPriority?: HataFeedPriority }>();
 const emit = defineEmits<{ (ev: 'done', v: any): void; (ev: 'closed'): void }>();
 
 const dialog = useTemplateRef('dialog');
@@ -150,8 +150,8 @@ const step = ref(1);
 const backButtons = computed(() => step.value > 1 ? [{ title: copy.back, icon: 'ti ti-arrow-left', onClick: () => { step.value--; } }] : []);
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- 開いたときの初期値だけに使う
 const category = ref<HataFeedCategory>(props.initialCategory ?? 'bug');
-const title = ref('');
-const description = ref('');
+const title = ref(props.initialTitle ?? '');
+const description = ref(props.initialDescription ?? '');
 const device = ref('');
 const osVersion = ref('');
 const browser = ref('');
@@ -165,7 +165,7 @@ const submittedDescription = computed(() => environmentFields.value.length
 	? [description.value.trimEnd(), `【使用環境】\n${environmentFields.value.map(field => `${field.label}: ${field.value}`).join('\n')}`].filter(Boolean).join('\n\n')
 	: description.value);
 const descriptionTooLong = computed(() => Array.from(submittedDescription.value).length > 8192);
-const priority = ref<HataFeedPriority>('normal');
+const priority = ref<HataFeedPriority>(props.initialPriority ?? 'normal');
 const priorityItems = [
 	{ value: 'low', label: copy.priorityLow },
 	{ value: 'normal', label: copy.priorityNormal },

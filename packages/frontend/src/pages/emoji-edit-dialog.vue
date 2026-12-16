@@ -96,6 +96,7 @@ import { selectFile } from '@/utility/drive.js';
 import MkRolePreview from '@/components/MkRolePreview.vue';
 
 const props = defineProps<{
+	initialName?: string,
 	emoji?: Misskey.entities.EmojiDetailed,
 }>();
 
@@ -105,7 +106,7 @@ const emit = defineEmits<{
 }>();
 
 const windowEl = useTemplateRef('windowEl');
-const name = ref<string>(props.emoji ? props.emoji.name : '');
+const name = ref<string>(props.emoji?.name ?? props.initialName ?? '');
 const category = ref<string>(props.emoji?.category ? props.emoji.category : '');
 const aliases = ref<string>(props.emoji ? props.emoji.aliases.join(' ') : '');
 const license = ref<string>(props.emoji?.license ? props.emoji.license : '');

@@ -40,9 +40,10 @@ const destination = (id: string, label: string, route: string, icon: string, ext
  * ⚠️項目のidは `preferenceDestinationIds` が参照している。消すと起動時に例外になる。
  */
 export const settingsDestinationSections: SettingsDestinationSection[] = [{
-	id: 'hataskey-ui', label: 'hataskeyUI / S', description: copy.nav.appearanceDescription, icon: 'ti ti-sparkles', brand: 'Hataskey', items: [
+	id: 'hataskey-ui', label: 'Hataskey UI / S / C', description: copy.nav.appearanceDescription, icon: 'ti ti-sparkles', brand: 'Hataskey', items: [
 		destination('hataskey-ui', 'Hataskey UI', '/settings/hata-custom', 'ti ti-sparkles', { brand: 'Hataskey', primary: true, showCount: true, activation: { kind: 'hata-custom-category', category: 'glassUi' } }),
 		destination('hataskey-ui-s', 'Hataskey UI S', pref, 'ti ti-pencil', { brand: 'Hataskey', categoryId: 'hataskey-ui', description: i18n.ts._hata._uiSetup.ui3SettingsDescription }),
+		destination('hataskey-ui-c', 'Hataskey UI C', '/settings/hataskey-ui-c', 'ti ti-messages', { brand: 'Hataskey', categoryId: 'hataskey-ui', description: i18n.ts._hata._uiC.description }),
 	],
 }, {
 	id: 'hataskey-tools', label: copy.nav.hataTools, description: copy.nav.hataToolsDescription, icon: 'ti ti-flag', brand: 'Hataskey', items: [

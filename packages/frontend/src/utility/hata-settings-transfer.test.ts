@@ -193,6 +193,8 @@ describe('旗鯖独自設定の入出力', () => {
 			categories: {
 				hatasabaUi: {
 					preferences: {
+						'simpleUi.extraTabOrder': ['hatady', 'local', 'unavailable'],
+						'virtual.timelineOrder': ['local', 'home'],
 						'simpleUi.topNav': [
 							{ id: 'local', icon: 'ti ti-planet', label: 'ローカル', visible: true, futureOption: 'skip-me' },
 							{ id: 123, icon: 'ti ti-home', label: '壊れた項目', visible: true },
@@ -204,8 +206,11 @@ describe('旗鯖独自設定の入出力', () => {
 		})).file;
 		const result = await applyHataSettingsTransfer(file, ['hatasabaUi']);
 		expect(commits).toContainEqual(['simpleUi.topNav', [{ id: 'local', icon: 'ti ti-planet', label: 'ローカル', visible: true }]]);
-		expect(result.applied).toBe(1);
+		expect(commits).toContainEqual(['simpleUi.extraTabOrder', ['hatady', 'local']]);
+		expect(commits).toContainEqual(['virtual.timelineOrder', ['local', 'home']]);
+		expect(result.applied).toBe(3);
 		expect(result.skipped).toEqual(expect.arrayContaining([
+			expect.objectContaining({ key: 'simpleUi.extraTabOrder[2]' }),
 			expect.objectContaining({ key: 'simpleUi.topNav[0].futureOption', reason: 'この版では扱わない項目です' }),
 			expect.objectContaining({ key: 'simpleUi.topNav[1].id' }),
 			expect.objectContaining({ key: 'simpleUi.topNav[2]' }),

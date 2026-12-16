@@ -182,7 +182,7 @@ export function bentoSectionIcon(id: SettingsBentoSectionId): string {
 }
 
 /** Existing leaf pages remain single owners; these are their section entry points. */
-export const bentoLeadingDestinationIds: readonly string[] = ['hataskey-ui', 'hataskey-ui-s'];
+export const bentoLeadingDestinationIds: readonly string[] = ['hataskey-ui', 'hataskey-ui-s', 'hataskey-ui-c'];
 
 export const bentoDestinationLinkSections: readonly {
 	sectionId: SettingsBentoSectionId;
@@ -194,7 +194,7 @@ export const bentoDestinationLinkSections: readonly {
 	{ sectionId: 'profile.section2', destinationIds: ['account-avatar'], explain: false },
 	{ sectionId: 'security.section3', destinationIds: ['account-stats', 'account-switch', 'account-migration'], explain: true },
 	{ sectionId: 'appearance.section1', destinationIds: ['hataskey-ui-font'], explain: false },
-	{ sectionId: 'appearance.section2', destinationIds: ['hataskey-ui', 'hataskey-ui-s', 'cherrypick-settings'], explain: false },
+	{ sectionId: 'appearance.section2', destinationIds: ['hataskey-ui', 'hataskey-ui-s', 'hataskey-ui-c', 'cherrypick-settings'], explain: false },
 	{ sectionId: 'appearance.section3', destinationIds: ['misskey-navbar', 'misskey-statusbar'], explain: false },
 	{ sectionId: 'timeline.section0', destinationIds: ['timeline-display'], explain: false },
 	{ sectionId: 'timeline.section4', destinationIds: ['timeline-hidden-reactions'], explain: false },
@@ -374,6 +374,7 @@ assertBentoPreferenceInventory(bentoPreferencePlacements);
 const destinationCategories: Readonly<Record<string, SettingsBentoCategoryId>> = {
 	'hataskey-ui': 'appearance',
 	'hataskey-ui-s': 'appearance',
+	'hataskey-ui-c': 'appearance',
 	'hata-hatask': 'apps',
 	'hata-hatady': 'apps',
 	'hata-hatafeed': 'apps',

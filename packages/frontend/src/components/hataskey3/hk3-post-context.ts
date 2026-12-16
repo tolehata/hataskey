@@ -12,6 +12,9 @@ export type Hk3PostReceipt = {
 };
 
 export type Hk3PostContext = {
+	// UI C は受け取った段階を各スレッド内に表示する。UI S の通知は従来どおり。
+	activity?: (stage: 'waiting' | 'cancelled' | 'writing' | 'sent' | 'edited' | 'failed', note?: Misskey.entities.Note, submitted?: string[]) => void;
+	attachment?: () => (ids: string[]) => void;
 	begin: () => Hk3PostReceipt;
 	reveal?: () => void;
 };

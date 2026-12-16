@@ -4,6 +4,9 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { IsNull, Not } from 'typeorm';
+import { RoleService } from '@/core/RoleService.js';
+import { HATABO_CONSENT, hataboErrors } from '@/core/hatabo.js';
 import ms from 'ms';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
@@ -30,6 +33,8 @@ export const meta = {
 	},
 
 	errors: {
+		hataboForbidden: hataboErrors.forbidden,
+		hataboConsentRequired: hataboErrors.consent,
 		consentCannotBeRevoked: {
 			message: 'The initial Hatadint consent record cannot be revoked.',
 			code: 'CONSENT_CANNOT_BE_REVOKED',
@@ -51,8 +56,9 @@ export const paramDef = {
 	properties: {
 		type: {
 			type: 'string',
-			enum: ['externalTl', 'customFont', 'mascot', 'noteCharm', 'drawing'],
+			enum: ['externalTl', 'customFont', 'mascot', 'noteCharm', 'drawing', 'hatabo'],
 		},
+		version: { type: 'string', maxLength: 32 },
 		agree: { type: 'boolean' },
 	},
 	required: ['type', 'agree'],
@@ -63,11 +69,24 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
+		private roleService: RoleService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const now = new Date();
 
-			if (ps.type === 'externalTl') {
+			if (ps.type === 'hatabo') {
+				if (!(await this.roleService.getUserPolicies(me.id)).canUseHatabo) throw new ApiError(hataboErrors.forbidden);
+				if (!ps.agree || ps.version !== HATABO_CONSENT) throw new ApiError(hataboErrors.consent);
+				// 同意済みの同じ版は二重送信でも更新しない。旧版・版未記録は本人の同意時に更新する。
+				await this.userProfilesRepository.update([
+					{ userId: me.id, hataConsentHataboDate: IsNull() },
+					{ userId: me.id, hataConsentHataboVersion: IsNull() },
+					{ userId: me.id, hataConsentHataboVersion: Not(HATABO_CONSENT) },
+				], {
+					hataConsentHataboDate: now,
+					hataConsentHataboVersion: HATABO_CONSENT,
+				});
+			} else if (ps.type === 'externalTl') {
 				await this.userProfilesRepository.update(me.id, {
 					hataConsentExternalTl: ps.agree,
 					hataConsentExternalTlDate: ps.agree ? now : null,

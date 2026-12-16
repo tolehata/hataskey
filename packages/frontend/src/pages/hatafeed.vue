@@ -41,7 +41,7 @@ SPDX-License-Identifier: AGPL-3.0-only -->
 		</main>
 	</div>
 	<!-- 旗鯖fork(2026-11-24): 絵文字の申請・修正して再申請・画像の更新・取り下げ・取り消し（キャンバス HataFeedEmojiRequest*・HataFeedEmojiPC の modal）。シェルの重ねる面に出す -->
-	<HataFeedEmojiRequestDialog v-if="lookEmojiRequest" :key="lookEmojiRequest.key" :isStaff="isStaff" :manage="canManage" :remotes="lookEmojiRequest.remotes" :resubmit="lookEmojiRequest.resubmit" :phone="lookNarrow" :to="lookEmojiRequestTo" @close="lookEmojiRequest = null" @done="onEmojiChanged" @own="showOwnEmoji" @portal="showPortal" @imported="onPortalImported"/>
+	<HataFeedEmojiRequestDialog v-if="lookEmojiRequest" :key="lookEmojiRequest.key" :initialName="lookEmojiRequest.initialName" :isStaff="isStaff" :manage="canManage" :remotes="lookEmojiRequest.remotes" :resubmit="lookEmojiRequest.resubmit" :phone="lookNarrow" :to="lookEmojiRequestTo" @close="lookEmojiRequest = null" @done="onEmojiChanged" @own="showOwnEmoji" @portal="showPortal" @imported="onPortalImported"/>
 	<HataFeedEmojiChangeDialog v-if="lookEmojiChange" :key="`${lookEmojiChange.request.id}-${lookEmojiChange.kind}`" :request="lookEmojiChange.request" :kind="lookEmojiChange.kind" :phone="lookNarrow" :to="lookOverlay" @close="lookEmojiChange = null" @done="onEmojiChanged"/>
 </div>
 </template>
@@ -85,7 +85,7 @@ const feedPageCopy = i18n.ts._hata._hatafeed._page;
 
 const popup = useHataGoesPopup();
 
-const props = withDefaults(defineProps<{ issueId?: string; number?: string; initialTab?: HataFeedTab; emojiRequestId?: string; emojiChangeRequestId?: string; /** カスタム絵文字ポータルを開く（従来の画面のお知らせから） */ portal?: string; embedded?: boolean; requestedTab?: string; paneActive?: boolean }>(), { issueId: undefined, number: undefined, initialTab: undefined, emojiRequestId: undefined, emojiChangeRequestId: undefined, portal: undefined, embedded: false, requestedTab: undefined, paneActive: true });
+const props = withDefaults(defineProps<{ issueId?: string; number?: string; initialTab?: HataFeedTab; emojiRequestId?: string; emojiChangeRequestId?: string; /** カスタム絵文字ポータルを開く（従来の画面のお知らせから） */ portal?: string; newEmoji?: string; embedded?: boolean; requestedTab?: string; paneActive?: boolean }>(), { issueId: undefined, number: undefined, initialTab: undefined, emojiRequestId: undefined, emojiChangeRequestId: undefined, portal: undefined, newEmoji: undefined, embedded: false, requestedTab: undefined, paneActive: true });
 useHataMascotSuppression(computed(() => props.paneActive));
 const emit = defineEmits<{ exit: []; tabChange: [tab: string]; appearanceChange: [appearance: { theme: string; projectName?: string; cssVars?: Record<string, string> }] }>();
 const hataGoesHost = inject(HATA_GOES_HOST, null);
@@ -144,7 +144,7 @@ const lookEmojiKind = ref<EmojiReviewKind>('add');
 const lookEmojiFocusOwn = ref<string | null>(null);
 const lookEmojiFocusReview = ref<{ id: string; change: boolean } | null>(null);
 /** 開いている申請の札（修正して再申請なら、元の申請）と、変更の申請の札 */
-const lookEmojiRequest = ref<{ key: number; resubmit: HataFeedEmojiRequest | null; remotes: PortalRemoteEmoji[] | null; /** ほかのアプリの画面の上で開いた（＋メニューから） */ anywhere: boolean } | null>(null);
+const lookEmojiRequest = ref<{ key: number; initialName?: string; resubmit: HataFeedEmojiRequest | null; remotes: PortalRemoteEmoji[] | null; /** ほかのアプリの画面の上で開いた（＋メニューから） */ anywhere: boolean } | null>(null);
 const lookEmojiChange = ref<{ request: HataFeedEmojiRequest; kind: 'updateImage' | 'withdraw' | 'cancel' } | null>(null);
 
 const canAccess = ref(false);
@@ -340,12 +340,22 @@ async function createIssueWithSignal(signal?: AbortSignal, initialCategory?: Hat
 
 function requestEmoji() { openLookEmojiRequest(null); }
 
+// HATabo から受け取るのは名前の候補だけ。直接追加の権限と入力・同意は通常の申請画面で確認する。
+function openLinkedNewEmoji() {
+	if (!canAccess.value || props.newEmoji == null || lookEmojiRequest.value) return;
+	const name = props.newEmoji.trim();
+	openLookEmojiRequest(null, undefined, null, false, /^[a-z0-9_]{1,128}$/i.test(name) ? name : undefined);
+	router.replaceByPath('/hatafeed?tab=emoji');
+}
+
+watch(() => props.newEmoji, openLinkedNewEmoji);
+
 // 旗鯖fork(2026-11-24): 新しいデザインの申請の札。＋メニューから開いたときは、閉じるように言われたら閉じる
 let lookEmojiRequestKey = 0;
 
-function openLookEmojiRequest(resubmit: HataFeedEmojiRequest | null, signal?: AbortSignal, remotes: PortalRemoteEmoji[] | null = null, anywhere = false) {
+function openLookEmojiRequest(resubmit: HataFeedEmojiRequest | null, signal?: AbortSignal, remotes: PortalRemoteEmoji[] | null = null, anywhere = false, initialName?: string) {
 	const key = ++lookEmojiRequestKey;
-	lookEmojiRequest.value = { key, resubmit, remotes, anywhere };
+	lookEmojiRequest.value = { key, resubmit, remotes, anywhere, initialName };
 	signal?.addEventListener('abort', () => { if (lookEmojiRequest.value?.key === key) lookEmojiRequest.value = null; }, { once: true });
 }
 
@@ -425,6 +435,7 @@ onMounted(() => {
 		selectTab(embeddedTab());
 		openLinkedEmojiRequest();
 		openLinkedPortal();
+		openLinkedNewEmoji();
 	});
 });
 

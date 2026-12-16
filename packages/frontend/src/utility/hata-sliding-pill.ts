@@ -133,6 +133,17 @@ export function createHataSlidingPill(options: {
 		frame = 0;
 	}
 
+	// 狭い画面で名前が開いても、選んだボタンの端が隠れないようにする。
+	// ページ本体やサイドメニューのスクロール位置には触れない。
+	function reveal(box: Box) {
+		const row = options.container();
+		if (!row || !row.clientWidth || row.scrollWidth <= row.clientWidth) return;
+		const left = box.x - 4;
+		const right = box.x + box.w + 4;
+		if (left < row.scrollLeft || box.w + 8 > row.clientWidth) row.scrollLeft = Math.max(0, left);
+		else if (right > row.scrollLeft + row.clientWidth) row.scrollLeft = right - row.clientWidth;
+	}
+
 	/** 選んだタブへピルを合わせる。animate のときは今の位置から滑らせる */
 	function sync(animate: boolean) {
 		const target = measure();
@@ -141,6 +152,7 @@ export function createHataSlidingPill(options: {
 		const from = current;
 		stop();
 		if (!animate || !from || !options.motion()) {
+			reveal(target);
 			apply(target);
 			return;
 		}
@@ -148,6 +160,7 @@ export function createHataSlidingPill(options: {
 		const step = () => {
 			const t = Math.min(1, Math.max(0, (performance.now() - start) / HATA_SLIDING_PILL_MS));
 			const live = measure() ?? target;
+			reveal(live);
 			if (t >= 1) {
 				frame = 0;
 				apply(live);

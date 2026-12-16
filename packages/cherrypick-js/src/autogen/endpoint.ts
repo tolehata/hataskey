@@ -93,6 +93,8 @@ import type {
 	AdminGetUserIpsResponse,
 	AdminHataConsentListRequest,
 	AdminHataConsentListResponse,
+	AdminHataHataboLogsRequest,
+	AdminHataHataboLogsResponse,
 	AdminHatagoesCarouselShowResponse,
 	AdminHatagoesCarouselUpdateRequest,
 	AdminHatagoesCarouselUpdateResponse,
@@ -573,6 +575,16 @@ import type {
 	HataFeedbackProjectsUpdateResponse,
 	HataFeedbackRemoteEmojisRequest,
 	HataFeedbackRemoteEmojisResponse,
+	HataHataboBeginRequest,
+	HataHataboBeginResponse,
+	HataHataboFinishRequest,
+	HataHataboFinishResponse,
+	HataHataboHistoryRequest,
+	HataHataboHistoryResponse,
+	HataHataboNotificationsRequest,
+	HataHataboNotificationsResponse,
+	HataHataboReceiptRequest,
+	HataHataboReceiptResponse,
 	HataHatadyActivitiesRequest,
 	HataHatadyActivitiesResponse,
 	HataHatadyAdminBooksRequest,
@@ -715,6 +727,9 @@ import type {
 	HataMascotGetResponse,
 	HataMascotUpdateRequest,
 	HataMascotUpdateResponse,
+	HataUiCGetResponse,
+	HataUiCSaveRequest,
+	HataUiCSaveResponse,
 	HataUiSAnnouncementClaimResponse,
 	HataUiVOnlineUsersResponse,
 	HataskEventsCloseRequest,
@@ -1168,6 +1183,7 @@ export type Endpoints = {
 	'admin/get-table-stats': { req: EmptyRequest; res: AdminGetTableStatsResponse };
 	'admin/get-user-ips': { req: AdminGetUserIpsRequest; res: AdminGetUserIpsResponse };
 	'admin/hata/consent-list': { req: AdminHataConsentListRequest; res: AdminHataConsentListResponse };
+	'admin/hata/hatabo-logs': { req: AdminHataHataboLogsRequest; res: AdminHataHataboLogsResponse };
 	'admin/hatagoes/carousel/show': { req: EmptyRequest; res: AdminHatagoesCarouselShowResponse };
 	'admin/hatagoes/carousel/update': { req: AdminHatagoesCarouselUpdateRequest; res: AdminHatagoesCarouselUpdateResponse };
 	'admin/hatask/flowers/festival/show': { req: EmptyRequest; res: AdminHataskFlowersFestivalShowResponse };
@@ -1465,6 +1481,12 @@ export type Endpoints = {
 	'hata/feedback/projects/delete': { req: HataFeedbackProjectsDeleteRequest; res: EmptyResponse };
 	'hata/feedback/projects/update': { req: HataFeedbackProjectsUpdateRequest; res: HataFeedbackProjectsUpdateResponse };
 	'hata/feedback/remote-emojis': { req: HataFeedbackRemoteEmojisRequest; res: HataFeedbackRemoteEmojisResponse };
+	'hata/hatabo/begin': { req: HataHataboBeginRequest; res: HataHataboBeginResponse };
+	'hata/hatabo/clear': { req: EmptyRequest; res: EmptyResponse };
+	'hata/hatabo/finish': { req: HataHataboFinishRequest; res: HataHataboFinishResponse };
+	'hata/hatabo/history': { req: HataHataboHistoryRequest; res: HataHataboHistoryResponse };
+	'hata/hatabo/notifications': { req: HataHataboNotificationsRequest; res: HataHataboNotificationsResponse };
+	'hata/hatabo/receipt': { req: HataHataboReceiptRequest; res: HataHataboReceiptResponse };
 	'hata/hatady/activities': { req: HataHatadyActivitiesRequest; res: HataHatadyActivitiesResponse };
 	'hata/hatady/admin/books': { req: HataHatadyAdminBooksRequest; res: HataHatadyAdminBooksResponse };
 	'hata/hatady/admin/delete-book': { req: HataHatadyAdminDeleteBookRequest; res: EmptyResponse };
@@ -1553,6 +1575,8 @@ export type Endpoints = {
 	'hata/login-ranking': { req: EmptyRequest; res: HataLoginRankingResponse };
 	'hata/mascot/get': { req: EmptyRequest; res: HataMascotGetResponse };
 	'hata/mascot/update': { req: HataMascotUpdateRequest; res: HataMascotUpdateResponse };
+	'hata/ui-c/get': { req: EmptyRequest; res: HataUiCGetResponse };
+	'hata/ui-c/save': { req: HataUiCSaveRequest; res: HataUiCSaveResponse };
 	'hata/ui-s-announcement/claim': { req: EmptyRequest; res: HataUiSAnnouncementClaimResponse };
 	'hata/ui-v/online-users': { req: EmptyRequest; res: HataUiVOnlineUsersResponse };
 	'hatask/events/close': { req: HataskEventsCloseRequest; res: EmptyResponse };

@@ -6,29 +6,31 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <MkStickyContainer style="background: var(--MI-embedded-canvas, var(--MI_THEME-bg));">
 	<template #header>
-		<nav :class="$style.nav">
-			<div :class="$style.navPath" @contextmenu.prevent.stop="() => {}">
-				<XNavFolder
-					:class="[$style.navPathItem, { [$style.navCurrent]: folder == null }]"
-					:parentFolder="folder"
-					@click="cd(null)"
-					@upload="onUploadRequested"
-				/>
-				<template v-for="f in hierarchyFolders">
-					<span :class="[$style.navPathItem, $style.navSeparator]"><i class="ti ti-chevron-right"></i></span>
+		<Teleport :to="chatHeader ?? 'body'" :disabled="!chatHeader">
+			<nav :class="[$style.nav, chatHeader && $style.chatNav]">
+				<div :class="$style.navPath" @contextmenu.prevent.stop="() => {}">
 					<XNavFolder
-						:folder="f"
+						:class="[$style.navPathItem, { [$style.navCurrent]: folder == null }]"
 						:parentFolder="folder"
-						:class="[$style.navPathItem]"
-						@click="cd(f)"
+						@click="cd(null)"
 						@upload="onUploadRequested"
 					/>
-				</template>
-				<span v-if="folder != null" :class="[$style.navPathItem, $style.navSeparator]"><i class="ti ti-chevron-right"></i></span>
-				<span v-if="folder != null" :class="[$style.navPathItem, $style.navCurrent]">{{ folder.name }}</span>
-			</div>
-			<button class="_button" :class="$style.navMenu" @click="showMenu"><i class="ti ti-dots"></i></button>
-		</nav>
+					<template v-for="f in hierarchyFolders">
+						<span :class="[$style.navPathItem, $style.navSeparator]"><i class="ti ti-chevron-right"></i></span>
+						<XNavFolder
+							:folder="f"
+							:parentFolder="folder"
+							:class="[$style.navPathItem]"
+							@click="cd(f)"
+							@upload="onUploadRequested"
+						/>
+					</template>
+					<span v-if="folder != null" :class="[$style.navPathItem, $style.navSeparator]"><i class="ti ti-chevron-right"></i></span>
+					<span v-if="folder != null" :class="[$style.navPathItem, $style.navCurrent]">{{ folder.name }}</span>
+				</div>
+				<button class="_button" :class="$style.navMenu" :aria-label="i18n.ts.options" @click="showMenu"><i class="ti ti-dots"></i></button>
+			</nav>
+		</Teleport>
 	</template>
 
 	<div>
@@ -157,6 +159,7 @@ import { getDriveFileMenu } from '@/utility/get-drive-file-menu.js';
 import { Paginator } from '@/utility/paginator.js';
 
 const props = withDefaults(defineProps<{
+	chatHeader?: HTMLElement | null;
 	initialFolder?: Misskey.entities.DriveFolder | Misskey.entities.DriveFolder['id'] | null;
 	type?: string;
 	multiple?: boolean;
@@ -837,6 +840,19 @@ onBeforeUnmount(() => {
 	-webkit-backdrop-filter: var(--MI-blur, blur(15px));
 	backdrop-filter: var(--MI-blur, blur(15px));
 	border-bottom: solid 0.5px var(--MI_THEME-divider);
+}
+
+.nav.chatNav {
+	align-items: center;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	font-size: 1em;
+	.navPath { overflow-x: auto; scrollbar-width: none; }
+	.navMenu { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 10px; color: var(--hl-sub); &:hover { background: var(--hl-panel2); } }
 }
 
 .navPath {

@@ -193,7 +193,7 @@ describe('category settings entry points', () => {
 		const leading = surface?.firstElementChild;
 		expect(leading?.hasAttribute('data-settings-leading-destinations')).toBe(true);
 		expect(leading?.querySelector('h3')?.textContent).toContain('Hataskey UI');
-		for (const id of ['hataskey-ui', 'hataskey-ui-s']) {
+		for (const id of ['hataskey-ui', 'hataskey-ui-s', 'hataskey-ui-c']) {
 			expect(host.querySelectorAll(`button[data-settings-destination-id="${id}"]`)).toHaveLength(1);
 			const button = destinationButton(host, id);
 			expect(leading?.contains(button)).toBe(true);

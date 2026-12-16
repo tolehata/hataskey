@@ -72,6 +72,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<span :class="$style.dedicatedCopy"><b><HataAppWordmark app="hatafeed" inheritColor/></b><small>{{ copy.hatafeedExportDescription }}</small></span>
 								<i class="ti ti-chevron-right" :class="$style.dedicatedArrow"></i>
 							</button>
+							<button ref="hataboButton" type="button" :class="$style.dedicatedButton" :disabled="busy || dedicatedExportBusy != null" @click="openHataboExport">
+								<span :class="$style.dedicatedIcon"><i :class="dedicatedExportBusy === 'hatabo' ? 'ti ti-loader-2' : 'ti ti-message-chatbot'"></i></span>
+								<span :class="$style.dedicatedCopy"><b :class="$style.hatabo">HATabo</b><small>{{ i18n.ts._hata._hatabo.exportDescription }}</small></span>
+								<i class="ti ti-chevron-right" :class="$style.dedicatedArrow"></i>
+							</button>
 						</div>
 					</section>
 				</template>
@@ -114,7 +119,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import SettingsEmbeddedWindow from '@/components/SettingsEmbeddedWindow.vue';
 import type { HataSettingsCategoryId, HataSettingsTransferFile } from '@/utility/hata-settings-transfer.js';
 import MkWindow from '@/components/MkWindow.vue';
@@ -154,7 +159,7 @@ const selectedImport = ref<HataSettingsCategoryId[]>([]);
 const importFile = ref<HataSettingsTransferFile | null>(null);
 const importFileName = ref('');
 const unknownCategoryCount = ref(0);
-const dedicatedExportBusy = ref<'hatady' | 'hatafeed' | null>(null);
+const dedicatedExportBusy = ref<'hatady' | 'hatafeed' | 'hatabo' | null>(null);
 
 function closeWindow() {
 	transferWindow.value?.close();
@@ -191,6 +196,16 @@ async function doExport() {
 		os.alert({ type: 'error', text: copy.exportFailed });
 	} finally {
 		busy.value = false;
+	}
+}
+
+async function openHataboExport() {
+	if (dedicatedExportBusy.value != null) return;
+	dedicatedExportBusy.value = 'hatabo';
+	try {
+		await (await import('@/hatabo/export.js')).exportHistory();
+	} finally {
+		dedicatedExportBusy.value = null;
 	}
 }
 
@@ -334,7 +349,13 @@ async function doImport() {
 }
 
 /** 旗鯖fork: true なら窓の枠を持たず、設定画面の右ペインの中身として描く。 */
-defineProps<{ embedded?: boolean }>();
+const props = defineProps<{ embedded?: boolean; focusHatabo?: boolean }>();
+const hataboButton = useTemplateRef('hataboButton');
+watch(hataboButton, button => {
+	if (!props.focusHatabo || !button) return;
+	button.focus({ preventScroll: true });
+	button.scrollIntoView({ block: 'nearest' });
+}, { flush: 'post', once: true });
 </script>
 
 <style lang="scss" module>
@@ -416,6 +437,7 @@ defineProps<{ embedded?: boolean }>();
 .dedicatedHeading > i { flex:0 0 auto; margin-top:2px; color:var(--MI_THEME-accent); font-size:1.25em; }
 .dedicatedHeading > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .dedicatedHeading small { opacity:.67; line-height:1.45; }
+.hatabo { font-family: 'Righteous', system-ui, sans-serif; font-weight: 400; }
 .dedicatedGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:9px; }
 .dedicatedButton { min-width:0; min-height:68px; display:grid; grid-template-columns:34px minmax(0,1fr) 18px; align-items:center; gap:9px; padding:11px; border:1px solid var(--MI_THEME-divider); border-radius:14px; color:var(--MI_THEME-fg); background:var(--MI_THEME-panel); cursor:pointer; text-align:left; font:inherit; transition:border-color .15s ease,background .15s ease,transform .15s ease; }
 .dedicatedButton:not(:disabled):hover { border-color:var(--MI_THEME-accent); background:var(--MI_THEME-accentedBg); transform:translateY(-1px); }

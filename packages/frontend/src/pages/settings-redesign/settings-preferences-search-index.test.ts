@@ -76,6 +76,15 @@ function legacyMarkers(): SearchIndexItem[] {
 }
 
 describe('redesigned preferences search index', () => {
+	test('UI C の検索候補に切り替え画面の補足や選択状態を含めない', () => {
+		const card = {
+			...generatedLegacyControls()[0]!, stableId: 'ui-choice', sourceFile: 'src/components/MkUISetup.vue',
+			route: '/settings/hata-custom', label: 'Hataskey UI C[Code]使用中', preferenceKeys: [],
+		};
+		expect(mergeRedesignedPreferenceSearchItems([card], true).find(c => c.stableId === 'ui-choice')?.label).toBe('Hataskey UI C');
+		expect(mergeRedesignedPreferenceSearchItems([card], false).some(c => c.stableId === 'ui-choice')).toBe(false);
+	});
+
 	test('自動リノートの管理は設定検索から直接開ける', () => {
 		const destinations = settingsDestinationCatalogItemsV2();
 		const catalog = buildSettingsCatalogV2([], mergeRedesignedPreferenceSearchItems([]), undefined, destinations);
@@ -382,9 +391,10 @@ describe('redesigned preferences search index', () => {
 
 	test('manifest destinationと明示source mapが、旧markerではない関連fallbackの正本になる', () => {
 		const destinations = settingsDestinationCatalogItemsV2();
-		// 自動リノートの管理導線を含む destination は54件。
-		expect(destinations).toHaveLength(54);
-		expect(new Set(destinations.map(item => item.destinationId)).size).toBe(54);
+		// UI C 専用設定を含む全項目に一意の移動先が必要。
+		expect(destinations).toHaveLength(55);
+		expect(destinations.find(item => item.destinationId === 'hataskey-ui-c')).toMatchObject({ route: '/settings/hataskey-ui-c', label: 'Hataskey UI C' });
+		expect(new Set(destinations.map(item => item.destinationId)).size).toBe(destinations.length);
 		for (const destination of destinations) expect(destination.label.trim(), destination.destinationId).not.toBe('');
 		const mappedSources = [
 			['src/pages/settings/accounts.vue', 'account-switch', 'account-profiles', '/settings/accounts'],

@@ -70,7 +70,7 @@ describe('左メニューの並び（本物の HataSideStudio の「拡大」の
 		const basic = p.nodes[0] as SideMenuGroup;
 		expect(basic.showName).toBe(true);
 		// つないでいない外部通知は出さない（UI S の studioMenuItemAvailable）
-		expect(menuIds(p.nodes)).toEqual(['timeline', 'notifications', 'drive', 'earthquake', 'reload']);
+		expect(menuIds(p.nodes)).toEqual(['timeline', 'notifications', 'drive', 'earthquake', 'hatabo', 'reload']);
 		expect(basic.children[0]).toMatchObject({ type: 'button', menuId: 'timeline', icon: 'ti ti-home', label: 'タイムライン', shape: 'rounded', size: 'normal', showLabel: true });
 	});
 
