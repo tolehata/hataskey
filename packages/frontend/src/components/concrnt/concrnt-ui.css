@@ -131,3 +131,13 @@
 .concrnt-ui .connection-server-choice > .ti-check { color: var(--hy-accent); }
 .concrnt-ui .connection-server-choice:has(> input:focus-visible) { outline: 2px solid var(--hy-accent); outline-offset: 2px; }
 .concrnt-ui .connection-servers:disabled .connection-server-choice { opacity: .6; cursor: default; }
+
+/* 旗鯖fork: 統合した設定の連携先の見出し（外部アカウント連携の Misskey・コンカレントのカード）。 */
+.concrnt-ui .connection-service { display: flex; align-items: center; gap: 12px; }
+.concrnt-ui .connection-service-mark { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 14px; background: var(--hy-soft); font-size: 24px; }
+.concrnt-ui .connection-service-mark > i { font-size: 22px; color: var(--hy-accent); }
+.concrnt-ui .connection-service-text { flex: 1; min-width: 0; }
+.concrnt-ui .connection-service-text strong, .concrnt-ui .connection-service-text small { display: block; }
+.concrnt-ui .connection-service-text small { margin-top: 2px; color: var(--hy-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.concrnt-ui .connection-beta { display: inline-block; padding: 1px 6px; margin-left: 4px; border: 1px solid var(--hy-border); border-radius: 6px; color: var(--hy-muted); font-size: 10px; font-weight: 700; vertical-align: 2px; }
+.concrnt-ui .connection-service + .connection-row { margin-top: 10px; }

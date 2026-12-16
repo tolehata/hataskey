@@ -53444,6 +53444,38 @@ export interface Locale extends ILocale {
              * 絵文字・データ
              */
             "tabData": string;
+            /**
+             * Misskey
+             */
+            "serviceMisskey": string;
+            /**
+             * コンカレント
+             */
+            "serviceConcrnt": string;
+            /**
+             * ほかのサーバーのタイムラインとノートを利用します
+             */
+            "misskeySummary": string;
+            /**
+             * コンカレントのタイムラインと投稿を利用します
+             */
+            "concrntSummary": string;
+            /**
+             * 連携中
+             */
+            "statusLinked": string;
+            /**
+             * 未連携
+             */
+            "statusUnlinked": string;
+            /**
+             * 連携する
+             */
+            "link": string;
+            /**
+             * この連携を利用する
+             */
+            "useConnection": string;
         };
         "_externalNotifications": {
             /**
