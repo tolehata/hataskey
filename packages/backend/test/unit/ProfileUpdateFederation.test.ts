@@ -1,0 +1,135 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { describe, expect, test, vi } from 'vitest';
+import { DEFAULT_POLICIES } from '@/core/RoleService.js';
+import Update, { FEDERATED_PROFILE_UPDATE_RATE_LIMIT, meta } from '@/server/api/endpoints/i/update.js';
+
+type Options = {
+	user?: Record<string, unknown>;
+	profile?: Record<string, unknown>;
+	policies?: Record<string, unknown>;
+	limited?: boolean;
+};
+
+// i/update を、依存を差し替えて直接作る
+function fixture(options: Options = {}) {
+	const stored: Record<string, unknown> = {
+		id: 'owner', host: null, username: 'owner', name: 'あ', emojis: [], tags: [], avatarId: null, bannerId: null,
+		isLocked: false, isCat: false, isBot: false, alsoKnownAs: null, noteCharm: null, ...options.user,
+	};
+	const profile: Record<string, unknown> = {
+		fields: [{ name: 'サイト', value: 'https://example.test/' }],
+		verifiedLinks: ['https://example.test/'],
+		description: null, followedMessage: null, location: null, birthday: null, hataConsentNoteCharm: true, ...options.profile,
+	};
+	const users = { findOneByOrFail: vi.fn(async () => stored), update: vi.fn() };
+	const profiles = { findOneByOrFail: vi.fn(async () => profile), update: vi.fn() };
+	const global = { publishInternalEvent: vi.fn(), publishMainStream: vi.fn() };
+	const federation = { publishToFollowers: vi.fn() };
+	const hashtags = { updateUsertags: vi.fn() };
+	const resolveUser = vi.fn(async () => ({ id: 'remote' }));
+	const getHtml = vi.fn(async () => '<html></html>');
+	const limit = vi.fn(async () => options.limited ? { code: 'x', info: { remaining: 0, resetMs: 1000, fullResetMs: 1000 } } : null);
+	const cacheSet = vi.fn();
+	const roles = {
+		getUserPolicies: vi.fn(async () => ({ ...DEFAULT_POLICIES, rateLimitFactor: 1, ...options.policies })),
+		isModerator: vi.fn(async () => false),
+	};
+	const endpoint = new Update(
+		{ url: 'https://local.test' } as never, { prohibitedWordsForNameOfUser: [] } as never, users as never, profiles as never,
+		{} as never, {} as never,
+		{ pack: async () => ({}), getUserUri: () => 'https://remote.test/users/a' } as never, {} as never, global as never,
+		{ acceptAllFollowRequests: vi.fn() } as never, federation as never,
+		{ resolveUser } as never, { logger: { warn: vi.fn(), error: vi.fn() } } as never, hashtags as never, roles as never,
+		{ userProfileCache: { set: cacheSet } } as never, { getHtml } as never, {} as never,
+		{ isKeyWordIncluded: () => false } as never, { create: vi.fn() } as never,
+		{ limit } as never,
+	);
+	return {
+		users, profiles, global, hashtags, resolveUser, limit, federation,
+		save: async (ps: Record<string, unknown>) => {
+			const result = await endpoint.exec(ps as never, stored as never, null, null);
+			await new Promise(resolve => setImmediate(resolve));
+			return result;
+		},
+		published: () => federation.publishToFollowers.mock.calls.length,
+		verified: () => getHtml.mock.calls.length,
+	};
+}
+
+describe('i/update の送信条件', () => {
+	test.each([
+		['ミュート', { mutedWords: [['x']] }],
+		['通知の相手', { notificationRecieveConfig: { note: { type: 'never' } } }],
+		['ノートチャーム', { noteCharm: null }],
+		['バッジ', { showHataskFlowerCount: true }],
+		['同じ名前', { name: 'あ' }],
+		['前後の空白だけ違う名前', { name: ' あ ' }],
+	])('%s だけでは送らない', async (_, ps) => {
+		const f = fixture();
+		await f.save(ps);
+		expect(f.published()).toBe(0);
+		expect(f.verified()).toBe(0);
+		expect(f.limit).not.toHaveBeenCalled();
+		for (const [, values] of f.profiles.update.mock.calls) expect(values).not.toHaveProperty('verifiedLinks');
+	});
+
+	test.each([
+		['名前', { name: 'い' }], ['鍵', { isLocked: true }], ['ネコ', { isCat: true }],
+		['自己紹介', { description: '#タグ' }], ['過去のノート', { makeNotesHiddenBefore: -3600 }], ['アイコンを外す', { avatarId: null }],
+	])('%s を変えると 1 回だけ送る', async (_, ps) => {
+		const f = fixture({ user: { avatarId: 'old' } });
+		await f.save(ps);
+		expect(f.published()).toBe(1);
+		expect(f.limit).toHaveBeenCalledTimes(1);
+		expect(f.limit).toHaveBeenCalledWith(FEDERATED_PROFILE_UPDATE_RATE_LIMIT, 'owner', 1);
+	});
+
+	test('追加情報を送ると、確認済みの印を消してリンクを確認し直す', async () => {
+		const f = fixture();
+		await f.save({ fields: [{ name: 'サイト', value: 'https://example.test/' }] });
+		expect(f.published()).toBe(0);
+		expect(f.verified()).toBe(1);
+		expect(f.profiles.update).toHaveBeenCalledWith('owner', expect.objectContaining({ verifiedLinks: [] }));
+		expect(f.limit).toHaveBeenCalledTimes(1);
+	});
+
+	test('上限に達したら何も保存しない', async () => {
+		const f = fixture({ limited: true });
+		await expect(f.save({ name: 'い', mutedWords: [['x']] })).rejects.toMatchObject({ code: 'RATE_LIMIT_EXCEEDED', httpStatusCode: 429 });
+		expect(f.users.update).not.toHaveBeenCalled();
+		expect(f.profiles.update).not.toHaveBeenCalled();
+		expect(f.hashtags.updateUsertags).not.toHaveBeenCalled();
+		expect(f.global.publishMainStream).not.toHaveBeenCalled();
+		expect(f.federation.publishToFollowers).not.toHaveBeenCalled();
+	});
+
+	test('移行元は、問い合わせの前に数える', async () => {
+		const f = fixture({ limited: true });
+		await expect(f.save({ alsoKnownAs: ['@a@remote.test'] })).rejects.toMatchObject({ code: 'RATE_LIMIT_EXCEEDED', httpStatusCode: 429 });
+		expect(f.resolveUser).not.toHaveBeenCalled();
+	});
+
+	test('移行元と名前を同時に変えても、数えるのは 1 回', async () => {
+		const f = fixture();
+		await f.save({ alsoKnownAs: ['@a@remote.test'], name: 'い' });
+		expect(f.limit).toHaveBeenCalledTimes(1);
+		expect(f.published()).toBe(1);
+	});
+
+	test('rateLimitFactor が 0 の人は数えない', async () => {
+		const f = fixture({ policies: { rateLimitFactor: 0 } });
+		await f.save({ name: 'い' });
+		expect(f.published()).toBe(1);
+		expect(f.limit).not.toHaveBeenCalled();
+	});
+
+	test('送信しない更新は 1 時間 120 回、送信する更新は 20 回', () => {
+		expect(meta.limit.max).toBe(120);
+		expect(FEDERATED_PROFILE_UPDATE_RATE_LIMIT.max).toBe(20);
+		expect(FEDERATED_PROFILE_UPDATE_RATE_LIMIT.duration).toBe(3600000);
+	});
+});

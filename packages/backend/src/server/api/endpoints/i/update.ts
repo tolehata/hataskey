@@ -35,10 +35,15 @@ import { AvatarDecorationService } from '@/core/AvatarDecorationService.js';
 import { notificationRecieveConfig } from '@/models/json-schema/user.js';
 import { noteCharmSettingsSchema, validateNoteCharmUpdate } from '@/misc/note-charm.js';
 import { AchievementService } from '@/core/AchievementService.js';
-import { isLocalProfileBadgeOnlyUpdate } from '@/misc/local-profile-badge.js';
+// 旗鯖fork: ほかのサーバーに見える列が変わったときだけ ActivityPub Update を送る
+import { hasFederatedChange } from '@/misc/profile-federation.js';
 import { parseUntrustedHtml } from '@/misc/parse-untrusted-html.js';
 import { ApiLoggerService } from '../../ApiLoggerService.js';
 import { ApiError } from '../../error.js';
+import { RateLimiterService } from '../../RateLimiterService.js';
+
+// 旗鯖fork: ほかのサーバーへ通信する更新（Update の配信・移行元の問い合わせ・リンクの確認）だけを、別に 1 時間 20 回までにする
+export const FEDERATED_PROFILE_UPDATE_RATE_LIMIT = { key: 'i/update:federated', duration: ms('1hour'), max: 20 } as const;
 
 export const meta = {
 	tags: ['account'],
@@ -47,9 +52,10 @@ export const meta = {
 
 	kind: 'write:account',
 
+	// 旗鯖fork: 通信しない更新（ミュートなど）は 120 回まで。通信する更新は FEDERATED_PROFILE_UPDATE_RATE_LIMIT で 20 回に絞る
 	limit: {
 		duration: ms('1hour'),
-		max: 20,
+		max: 120,
 	},
 
 	errors: {
@@ -315,6 +321,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private avatarDecorationService: AvatarDecorationService,
 		private utilityService: UtilityService,
 		private achievementService: AchievementService,
+		// 旗鯖fork: 通信する更新の回数の制限に使う
+		private rateLimiterService: RateLimiterService,
 	) {
 		super(meta, paramDef, async (ps, _user, token, flashToken) => {
 			const user = await this.usersRepository.findOneByOrFail({ id: _user.id }) as MiLocalUser;
@@ -325,6 +333,24 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			const profile = await this.userProfilesRepository.findOneByOrFail({ userId: user.id });
 			let policies: RolePolicies | null = null;
+
+			// 旗鯖fork: 外と通信する更新を 1 回の呼び出しで 1 回だけ数える。越えたら、何も書く前に 429 を返す
+			let federatedCounted = false;
+			const countFederatedUpdate = async () => {
+				if (federatedCounted) return;
+				federatedCounted = true;
+				policies ??= await this.roleService.getUserPolicies(user.id);
+				if (policies.rateLimitFactor <= 0) return;
+				const rateLimit = await this.rateLimiterService.limit(FEDERATED_PROFILE_UPDATE_RATE_LIMIT, user.id, policies.rateLimitFactor);
+				if (rateLimit != null) {
+					throw new ApiError({
+						message: 'Rate limit exceeded. Please try again later.',
+						code: 'RATE_LIMIT_EXCEEDED',
+						id: 'd5826d14-3982-4d2e-8011-b9e9f02499ef',
+						httpStatusCode: 429,
+					}, rateLimit.info);
+				}
+			};
 
 			if (ps.name !== undefined) {
 				if (ps.name === null) {
@@ -490,6 +516,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			if (ps.fields) {
+				await countFederatedUpdate();
 				profileUpdates.fields = ps.fields
 					.filter(x => typeof x.name === 'string' && x.name.trim() !== '' && typeof x.value === 'string' && x.value.trim() !== '')
 					.map(x => {
@@ -498,6 +525,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			if (ps.alsoKnownAs) {
+				// 旗鯖fork: 相手のサーバーへの問い合わせ（resolveUser）の前に数える
+				await countFederatedUpdate();
 				if (_user.movedToUri) {
 					throw new ApiError({
 						message: 'You have moved your account.',
@@ -571,6 +600,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			updates.emojis = [...new Set(emojis)].slice(0, MAX_USER_EMOJIS);
 			updates.tags = tags;
 
+			// 旗鯖fork: 絵文字とタグまで決まったあとで、ほかのサーバーに見える列が変わるかを調べて数える
+			const federatedChange = hasFederatedChange(user, updates, profile, profileUpdates);
+			if (federatedChange) await countFederatedUpdate();
+
 			// ハッシュタグ更新
 			this.hashtagService.updateUsertags(user, tags);
 			//#endregion
@@ -580,10 +613,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				this.globalEventService.publishInternalEvent('localUserUpdated', { id: user.id });
 			}
 
-			await this.userProfilesRepository.update(user.id, {
-				...profileUpdates,
-				verifiedLinks: [],
-			});
+			// 旗鯖fork: 確認済みの印は追加情報を送ったときだけ消す。更新が空だと TypeORM が例外を出すので呼ばない
+			const profileWrites = ps.fields ? { ...profileUpdates, verifiedLinks: [] } : profileUpdates;
+			if (Object.keys(profileWrites).length > 0) {
+				await this.userProfilesRepository.update(user.id, profileWrites);
+			}
 
 			if (updates.noteCharm?.fileId) {
 				await this.achievementService.create(user.id, 'noteCharmSet').catch(err => {
@@ -608,15 +642,17 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				await this.userFollowingService.acceptAllFollowRequests(user);
 			}
 
-			// フォロワーにUpdateを配信。旗鯖ローカルの実績バッジだけを
-			// 更新した場合は、ActivityPub Person に変化が無いので連合通信自体を行わない。
-			if (!isLocalProfileBadgeOnlyUpdate(Object.keys(ps))) {
+			// 旗鯖fork: ほかのサーバーに見える列が変わったときだけ、フォロワーに Update を配信する
+			if (federatedChange) {
 				this.accountUpdateService.publishToFollowers(user.id);
 			}
 
-			const urls = updatedProfile.fields.filter(x => x.value.startsWith('https://'));
-			for (const url of urls) {
-				this.verifyLink(url.value, user);
+			// 旗鯖fork: 確認済みの印を消したとき（追加情報を送ったとき）だけリンクを確認し直す
+			if (ps.fields) {
+				const urls = updatedProfile.fields.filter(x => x.value.startsWith('https://'));
+				for (const url of urls) {
+					this.verifyLink(url.value, user);
+				}
 			}
 
 			return iObj;
