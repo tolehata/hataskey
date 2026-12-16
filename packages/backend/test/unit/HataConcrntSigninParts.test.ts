@@ -5,14 +5,17 @@
 
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { AuthError, ConcrntAuth, MemoryStore } from '@concrnt/auth-client';
 import type * as Redis from 'ioredis';
 import { ConcrntProofStore, PROOF_TTL } from '@/core/hata-concrnt-signin/proof.js';
+import { RedisAuthStore } from '@/core/hata-concrnt-signin/store.js';
 import {
 	concrntSigninOrigin,
 	sanitizeConcrntDomain,
 	sanitizeConcrntName,
 	sanitizeReturnTo,
 } from '@/core/hata-concrnt-signin/text.js';
+import { createFakeConcrntApp, tamperSignature } from './helpers/concrnt-fake-app.js';
 import { FakeRedis } from './helpers/fake-redis.js';
 
 describe('ConcrntProofStore', () => {
@@ -150,6 +153,76 @@ describe('ConcrntProofStore', () => {
 		expect(await store.read('second-factor', 'fixed-token')).toEqual({ userId: 'u1', ccid: 'c1' });
 	});
 
+	test('出し直しで返す expiresAt は、本当の期限より後にならない（1 秒に満たない端数は切り捨てる）', async () => {
+		vi.setSystemTime(new Date('2026-12-16T00:00:00.700Z'));
+		const realExpiry = Date.now() + 300_000;
+		const first = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
+		vi.advanceTimersByTime(1_000);
+		const again = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
+		expect(again.expiresAt * 1000).toBeLessThanOrEqual(realExpiry);
+		expect(again.expiresAt).toBe(first.expiresAt);
+	});
+
+	test('Redis の応答が遅れても、返す expiresAt は本当の期限より後にならない', async () => {
+		vi.setSystemTime(new Date('2026-12-16T00:00:00.700Z'));
+		const realExpiry = Date.now() + 300_000;
+		// 命令が効いてから応答が届くまでに、500 ミリ秒かかる
+		const set = fake.set.bind(fake);
+		const pttl = fake.pttl.bind(fake);
+		vi.spyOn(fake, 'set').mockImplementation(async (...args: Parameters<FakeRedis['set']>) => {
+			const res = await set(...args);
+			vi.advanceTimersByTime(500);
+			return res;
+		});
+		vi.spyOn(fake, 'pttl').mockImplementation(async (key: string) => {
+			const res = await pttl(key);
+			vi.advanceTimersByTime(500);
+			return res;
+		});
+		const first = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
+		expect(first.expiresAt * 1000).toBeLessThanOrEqual(realExpiry);
+		const again = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
+		expect(again.expiresAt * 1000).toBeLessThanOrEqual(realExpiry);
+	});
+
+	test('失効の印は、いちばん長い identity の券の期限が来ても残っている（300 秒の余裕）', async () => {
+		await store.issue('identity', identity, 'fixed-token');
+		for (let i = 0; i < 5; i++) await wrongGuess('fixed-token');
+		const dead = () => Object.keys(fake.dump()).filter(k => k.includes(':proof-dead:'));
+		expect(dead()).toHaveLength(1);
+		expect(fake.expiresInMs(dead()[0])).toBe((3600 + 300) * 1000);
+		vi.advanceTimersByTime(3_600_000);
+		expect(dead()).toHaveLength(1);
+		await store.issue('identity', identity, 'fixed-token');
+		expect(await store.read('identity', 'fixed-token')).toBeNull();
+		vi.advanceTimersByTime(300_000);
+		expect(dead()).toHaveLength(0);
+	});
+
+	test('失効のあとに遅れて置かれた identity の券は、その期限が来るまで読めない', async () => {
+		await store.issue('identity', identity, 'fixed-token');
+		for (let i = 0; i < 4; i++) await wrongGuess('fixed-token');
+		await store.attempt('fixed-token');
+		const original = fake.set.bind(fake);
+		let hooked = false;
+		vi.spyOn(fake, 'set').mockImplementation(async (key: string, value: string, ...rest: (string | number)[]) => {
+			if (!hooked && key.includes(':proof:identity:')) {
+				hooked = true;
+				// 失効の印が置かれてから、10 秒遅れて issue の SET が届く
+				expect(await store.fail('fixed-token')).toEqual({ expired: true });
+				vi.advanceTimersByTime(10_000);
+			}
+			return await original(key, value, ...rest);
+		});
+		await store.issue('identity', identity, 'fixed-token');
+		expect(hooked).toBe(true);
+		// 印を置いてから 3605 秒。券の鍵はまだ生きている
+		vi.advanceTimersByTime(3_595_000);
+		expect(Object.keys(fake.dump()).some(k => k.includes(':proof:identity:'))).toBe(true);
+		expect(await store.read('identity', 'fixed-token')).toBeNull();
+		expect(await store.consume('identity', 'fixed-token')).toBeNull();
+	});
+
 	test('5 回で失効したあと、同じ token で issue しても生き返らない。expiresAt は先の時刻ではない', async () => {
 		await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
 		for (let i = 0; i < 5; i++) await wrongGuess('fixed-token').catch(() => null);
@@ -255,6 +328,204 @@ describe('ConcrntProofStore', () => {
 		const key = Object.keys(fake.dump())[0];
 		await fake.set(key, '{not json');
 		expect(await store.read('identity', proofToken)).toBeNull();
+	});
+});
+
+describe('RedisAuthStore', () => {
+	let fake: FakeRedis;
+	let store: RedisAuthStore;
+	const now = () => Math.floor(Date.now() / 1000);
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-12-16T00:00:00Z'));
+		fake = new FakeRedis();
+		store = new RedisAuthStore(fake as unknown as Redis.Redis);
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	test('put した値を get で読める。鍵には hata:concrnt-signin: が付き、期限は UNIX 秒から決まる', async () => {
+		await store.put('k', 'v', now() + 300);
+		expect(await store.get('k')).toBe('v');
+		expect(await store.get('k')).toBe('v');
+		expect(fake.dump()).toEqual({ 'hata:concrnt-signin:k': 'v' });
+		expect(fake.expiresInMs('hata:concrnt-signin:k')).toBe(300_000);
+	});
+
+	test('同時に consume を 2 つ呼んでも、値を得るのは 1 つだけ', async () => {
+		await store.put('k', 'v', now() + 300);
+		const results = await Promise.all([store.consume('k'), store.consume('k')]);
+		expect(results.filter(v => v === 'v')).toHaveLength(1);
+		expect(results.filter(v => v === null)).toHaveLength(1);
+		expect(await store.get('k')).toBeNull();
+		expect(await store.consume('k')).toBeNull();
+	});
+
+	test('期限を過ぎたら、get も consume も null', async () => {
+		await store.put('a', 'v', now() + 300);
+		await store.put('b', 'v', now() + 300);
+		vi.advanceTimersByTime(299_000);
+		expect(await store.get('a')).toBe('v');
+		vi.advanceTimersByTime(1_000);
+		expect(await store.get('a')).toBeNull();
+		expect(await store.consume('b')).toBeNull();
+	});
+
+	test('もう過ぎた期限で置いても、例外にならず 1 秒で消える', async () => {
+		await store.put('k', 'v', now() - 10);
+		expect(fake.expiresInMs('hata:concrnt-signin:k')).toBe(1_000);
+	});
+
+	test('無い鍵は null', async () => {
+		expect(await store.get('none')).toBeNull();
+		expect(await store.consume('none')).toBeNull();
+	});
+});
+
+describe('偽のコンカレントのアプリと ConcrntAuth', () => {
+	const SEC = 1000;
+	let fake: FakeRedis;
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-12-16T00:00:00Z'));
+		fake = new FakeRedis();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	type Context = { returnTo: string };
+	const authWith = (store: ConstructorParameters<typeof ConcrntAuth>[0]['store']) => new ConcrntAuth<Context>({
+		origin: 'https://hata.example',
+		redirectPath: '/signin/concrnt',
+		store,
+	});
+	const redisAuth = () => authWith(new RedisAuthStore(fake as unknown as Redis.Redis));
+	const nowSec = () => Math.floor(Date.now() / 1000);
+	const invalidIdToken = { name: 'AuthError', code: 'invalid_id_token', status: 400 };
+
+	test('MemoryStore：approve した ID Token が exchange を通り、sub が ccid になる', async () => {
+		const app = createFakeConcrntApp();
+		expect(app.ccid).toMatch(/^con1[a-z0-9]{38}$/);
+		const auth = authWith(new MemoryStore());
+		const started = await auth.start({ returnTo: '/x' });
+		const result = await auth.exchange({ id_token: app.approve(started.postUri, { name: 'ふゆ', concrnt_domain: 'c.example' }) });
+		expect(result).toMatchObject({
+			status: 'ok',
+			context: { returnTo: '/x' },
+			claims: { sub: app.ccid, iss: app.ccid, name: 'ふゆ', concrnt_domain: 'c.example' },
+		});
+	});
+
+	test('アプリごとに鍵が違う', () => {
+		expect(createFakeConcrntApp().ccid).not.toBe(createFakeConcrntApp().ccid);
+	});
+
+	test('RedisAuthStore：別の端末の流れ（receivePost → pollResult）。結果は 1 回だけ受け取れる', async () => {
+		const app = createFakeConcrntApp();
+		const auth = redisAuth();
+		const started = await auth.start({ returnTo: '/' });
+		expect(await auth.pollResult(started.pollToken)).toBeNull();
+		await auth.receivePost({ id_token: app.approve(started.postUri) });
+		expect(JSON.stringify(fake.dump())).not.toContain(started.pollToken);
+		const results = await Promise.all([auth.pollResult(started.pollToken), auth.pollResult(started.pollToken)]);
+		expect(results.filter(r => r != null)).toHaveLength(1);
+		expect(results.find(r => r != null)).toMatchObject({ status: 'ok', claims: { sub: app.ccid } });
+		expect(await auth.pollResult(started.pollToken)).toBeNull();
+		expect(fake.dump()).toEqual({});
+	});
+
+	test('RedisAuthStore：同じ ID Token を同時に 2 つ送っても、通るのは 1 つだけ。あとからも使えない', async () => {
+		const app = createFakeConcrntApp();
+		const auth = redisAuth();
+		const started = await auth.start({ returnTo: '/' });
+		const idToken = app.approve(started.fragmentUri);
+		const results = await Promise.allSettled([auth.exchange({ id_token: idToken }), auth.exchange({ id_token: idToken })]);
+		expect(results.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+		const rejected = results.find(r => r.status === 'rejected')!;
+		expect(rejected.reason).toBeInstanceOf(AuthError);
+		expect(rejected.reason).toMatchObject({ code: 'request_used', status: 400 });
+		await expect(auth.exchange({ id_token: idToken })).rejects.toMatchObject({ code: 'invalid_request', status: 404 });
+	});
+
+	test('拒否は denied になり、要求は消える', async () => {
+		const app = createFakeConcrntApp();
+		const auth = redisAuth();
+		const started = await auth.start({ returnTo: '/x' });
+		expect(await auth.exchange(app.deny(started.fragmentUri))).toEqual({ status: 'denied', context: { returnTo: '/x' } });
+		await expect(auth.exchange({ id_token: app.approve(started.fragmentUri) })).rejects.toMatchObject({ code: 'invalid_request', status: 404 });
+	});
+
+	// 落ちた応答は要求を消さないので、どの場合も、そのあとの正しい承認は通る
+	async function expectRejectedThenUsable(make: (app: ReturnType<typeof createFakeConcrntApp>, uri: string) => string, error: object) {
+		const app = createFakeConcrntApp();
+		const auth = redisAuth();
+		const { fragmentUri } = await auth.start({ returnTo: '/' });
+		await expect(auth.exchange({ id_token: make(app, fragmentUri) })).rejects.toMatchObject(error);
+		await expect(auth.exchange({ id_token: app.approve(fragmentUri) })).resolves.toMatchObject({ status: 'ok', claims: { sub: app.ccid } });
+	}
+
+	test('知らない nonce は通らない', async () => {
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, { nonce: 'A'.repeat(22) }), { code: 'invalid_request', status: 404 });
+	});
+
+	test('ほかの要求の nonce に差し替えても通らない', async () => {
+		const app = createFakeConcrntApp();
+		const auth = redisAuth();
+		const a = await auth.start({ returnTo: '/a' });
+		const b = await auth.start({ returnTo: '/b' });
+		const nonce = app.deny(b.fragmentUri).nonce;
+		await expect(auth.exchange({ id_token: app.approve(a.fragmentUri, { nonce }) })).rejects.toMatchObject(invalidIdToken);
+	});
+
+	test('aud が違うと通らない（origin だけ・ほかのサイト・http 表記）', async () => {
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, { aud: 'https://hata.example' }), invalidIdToken);
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, { aud: uri.replace('concrnt-auth://fragment/hata.example', 'https://evil.example') }), invalidIdToken);
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, { aud: uri.replace('concrnt-auth://fragment/', 'http://') }), invalidIdToken);
+	});
+
+	test('期限切れの ID Token は通らない（exp から時計のずれの 300 秒まで）', async () => {
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, { iat: nowSec() - 600 }), invalidIdToken);
+		const app = createFakeConcrntApp();
+		const auth = redisAuth();
+		const { fragmentUri } = await auth.start({ returnTo: '/' });
+		await expect(auth.exchange({ id_token: app.approve(fragmentUri, { iat: nowSec() - 599 }) })).resolves.toMatchObject({ status: 'ok' });
+	});
+
+	test('未来の iat・300 秒でない exp は通らない', async () => {
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, { iat: nowSec() + 301 }), invalidIdToken);
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, { exp: nowSec() + 86400 }), invalidIdToken);
+	});
+
+	test('署名を書き換えると通らない', async () => {
+		await expectRejectedThenUsable((app, uri) => tamperSignature(app.approve(uri)), invalidIdToken);
+	});
+
+	test('中身を書き換えると通らない（ほかの人の ccid を名乗る）', async () => {
+		const victim = createFakeConcrntApp();
+		await expectRejectedThenUsable((app, uri) => {
+			const [header, payload, signature] = app.approve(uri).split('.');
+			const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
+			const forged = Buffer.from(JSON.stringify({ ...claims, iss: victim.ccid, sub: victim.ccid })).toString('base64url');
+			return [header, forged, signature].join('.');
+		}, invalidIdToken);
+	});
+
+	test('ヘッダーが違うと通らない', async () => {
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, {}, { alg: 'none' }), invalidIdToken);
+		await expectRejectedThenUsable((app, uri) => app.approve(uri, {}, { kid: 'x' }), invalidIdToken);
+	});
+
+	test('要求の期限（300 秒）を過ぎると、正しい承認でも通らない', async () => {
+		const app = createFakeConcrntApp();
+		const auth = redisAuth();
+		const { fragmentUri, exp } = await auth.start({ returnTo: '/' });
+		expect(exp).toBe(nowSec() + 300);
+		vi.advanceTimersByTime(300 * SEC);
+		await expect(auth.exchange({ id_token: app.approve(fragmentUri) })).rejects.toMatchObject({ code: 'invalid_request', status: 404 });
 	});
 });
 

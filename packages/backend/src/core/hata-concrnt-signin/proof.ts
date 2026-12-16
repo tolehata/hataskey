@@ -31,8 +31,12 @@ export const PROOF_TTL: Record<ProofKind, number> = {
 const KINDS = Object.keys(PROOF_TTL) as ProofKind[];
 // 確かめを許す回数。同時に来ても、これを超えて許さない
 const MAX_ATTEMPTS = 5;
-// 数と失効の印は、どの種類の券より長く持つ（途中で消えて数が戻らないように）
-const MARK_TTL = Math.max(...Object.values(PROOF_TTL));
+const LONGEST_PROOF_TTL = Math.max(...Object.values(PROOF_TTL));
+// 数は、どの種類の券より先に消えないようにする（途中で消えて数が戻らないように）
+const ATTEMPT_TTL = LONGEST_PROOF_TTL;
+// 失効の印には、さらに 300 秒の余裕を足す。失効の直前に始まった issue が印より遅れて券を置いても、
+// その券の期限が来るまで印が残る
+const DEAD_TTL = LONGEST_PROOF_TTL + 300;
 const MAX_TOKEN_LENGTH = 256;
 const PREFIX = 'hata:concrnt-signin:proof:';
 const ATTEMPT_PREFIX = 'hata:concrnt-signin:proof-attempt:';
@@ -73,11 +77,14 @@ export class ConcrntProofStore {
 			return { proofToken, expiresAt: Math.floor(Date.now() / 1000) };
 		}
 
+		// 返す expiresAt は、本当の期限より後にしない。時刻は命令の前に読み、端数は切り捨てる
 		for (let i = 0; i < 3; i++) {
+			const beforeSet = Date.now();
 			const ok = await this.redis.set(key, JSON.stringify(data), 'EX', ttl, 'NX');
-			if (ok === 'OK') return { proofToken, expiresAt: Math.floor(Date.now() / 1000) + ttl };
+			if (ok === 'OK') return { proofToken, expiresAt: Math.floor(beforeSet / 1000) + ttl };
+			const beforePttl = Date.now();
 			const left = await this.redis.pttl(key);
-			if (left > 0) return { proofToken, expiresAt: Math.ceil((Date.now() + left) / 1000) };
+			if (left > 0) return { proofToken, expiresAt: Math.floor((beforePttl + left) / 1000) };
 			// 調べる間に消えたときは、置き直す
 		}
 		throw new Error('failed to issue proof');
@@ -126,7 +133,7 @@ export class ConcrntProofStore {
 
 		// 数の作成（期限つき）と加算を 1 つの取引にして、期限のない数を残さない
 		const key = ATTEMPT_PREFIX + hash;
-		const res = await this.redis.multi().set(key, '0', 'EX', MARK_TTL, 'NX').incr(key).exec();
+		const res = await this.redis.multi().set(key, '0', 'EX', ATTEMPT_TTL, 'NX').incr(key).exec();
 		const incr = Array.isArray(res) ? res[1] : null;
 		const count = incr != null && incr[0] == null ? Number(incr[1]) : NaN;
 		// 見えない結果は許さない
@@ -146,7 +153,7 @@ export class ConcrntProofStore {
 		if (Number.isInteger(count) && count < MAX_ATTEMPTS) return { expired: false };
 
 		// 先に印を置いてから券を消す。この間に issue が書いても、印があるので読めない
-		await this.redis.set(DEAD_PREFIX + hash, '1', 'EX', MARK_TTL);
+		await this.redis.set(DEAD_PREFIX + hash, '1', 'EX', DEAD_TTL);
 		await this.redis.del(...KINDS.map(k => this.key(k, hash)));
 		return { expired: true };
 	}
