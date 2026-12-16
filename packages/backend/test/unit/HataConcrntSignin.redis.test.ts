@@ -69,6 +69,29 @@ describe.skipIf(!url)('コンカレントでのログインの要求・引換券
 		expect(`${error.message}${error.stack}`).not.toContain('SECRET');
 	});
 
+	test('本物の失敗（メモリ不足・つながらない・切れた）を、決まった符号で見分けられる。値は残らない', async () => {
+		const failure = async (redis: Redis.Redis) => {
+			const error = await new RedisAuthStore(redis).put('k', 'SECRET', now() + 300).then(() => null, e => e);
+			expect(Object.keys(error)).toEqual([]);
+			expect(error.stack).not.toContain('SECRET');
+			return error.message;
+		};
+		await redisA.config('SET', 'maxmemory', '1');
+		try {
+			expect(await failure(redisA)).toBe('failed to write to Redis (OOM)');
+		} finally {
+			await redisA.config('SET', 'maxmemory', '0');
+		}
+		const refused = new Redis.Redis({ host: '127.0.0.1', port: 1, maxRetriesPerRequest: 1 });
+		refused.on('error', () => {});
+		expect(await failure(refused)).toBe('failed to write to Redis (MaxRetriesPerRequestError)');
+		refused.disconnect();
+		const closed = new Redis.Redis(url!);
+		await closed.ping();
+		closed.disconnect();
+		expect(await failure(closed)).toBe('failed to write to Redis (connection closed)');
+	});
+
 	test('SET NX EX：同じ引換券を同時に出しても置き換わらず、期限が付く', async () => {
 		const [a, b] = [new ConcrntProofStore(redisA), new ConcrntProofStore(redisB)];
 		await Promise.all([a.issue('identity', identity, 'tok'), b.issue('identity', { ...identity, name: 'べつ' }, 'tok')]);

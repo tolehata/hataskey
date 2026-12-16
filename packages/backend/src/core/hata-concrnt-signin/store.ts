@@ -11,15 +11,34 @@ import type * as Redis from 'ioredis';
 
 const PREFIX = 'hata:concrnt-signin:';
 
+// 原因を見分けるために、例外の文に残してよい符号
+const REPLY_CODE = /^(OOM|READONLY|LOADING|MISCONF|NOREPLICAS|MASTERDOWN|CLUSTERDOWN|NOAUTH|NOPERM)\b/;
+const CONNECTION_CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH'];
+// つながらないまま再接続の回数を使い切ったときと、待っている間に切れたとき。ioredis は code を付けない
+const RETRY_ERROR = 'MaxRetriesPerRequestError';
+const CLOSED_MESSAGES = ['Connection is closed.', 'Command aborted due to connection close'];
+
+/** 書き込みの失敗の原因。決まった一覧に当てはまるものだけを返し、元の文はどこも使わない */
+function failureLabel(e: unknown): string | null {
+	if (!(e instanceof Error)) return null;
+	const reply = REPLY_CODE.exec(e.message);
+	if (reply != null) return reply[1];
+	const { code } = e as { code?: unknown };
+	if (typeof code === 'string' && CONNECTION_CODES.includes(code)) return code;
+	if (e.name === RETRY_ERROR) return RETRY_ERROR;
+	return CLOSED_MESSAGES.includes(e.message) ? 'connection closed' : null;
+}
+
 /**
- * 値を書く命令の失敗を、中身の無い例外に置き換える。
+ * 値を書く命令の失敗を、原因の符号だけを持つ例外に置き換える。
  * ioredis は、失敗した命令と引数を例外に付ける。値には ID Token や ccid が入るので、元の例外はログにも呼び出し元にも渡さない
  */
 export async function hideWriteError<T>(write: () => Promise<T>): Promise<T> {
 	try {
 		return await write();
-	} catch {
-		throw new Error('failed to write to Redis');
+	} catch (e) {
+		const label = failureLabel(e);
+		throw new Error(label == null ? 'failed to write to Redis' : `failed to write to Redis (${label})`);
 	}
 }
 

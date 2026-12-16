@@ -100,6 +100,19 @@ function validToken(token: unknown): token is string {
 	return typeof token === 'string' && token.length > 0 && token.length <= MAX_TOKEN_LENGTH;
 }
 
+/**
+ * 検索の条件に使える ID か。この DB の設定（postgres.ts の invalidWhereValuesBehavior）では、null・undefined の条件は
+ * 無視され、ほかの人の行が返る。型を信じず、引く前にここで必ず確かめる
+ */
+function isId(value: unknown): value is string {
+	return typeof value === 'string' && value !== '';
+}
+
+/** 書く方は、ID が 1 つでも無ければ何もせずに断る */
+function requireIds(...values: unknown[]): void {
+	if (!values.every(isId)) throw new Error('missing Concrnt sign-in id');
+}
+
 function isOwnUniqueViolation(e: unknown): boolean {
 	return e instanceof QueryFailedError && e.driverError.code === '23505' && UNIQUE_CONSTRAINTS.includes(e.driverError.constraint);
 }
@@ -213,6 +226,7 @@ export class HataConcrntSigninService {
 			browserToken = randomBytes(32).toString('base64url');
 			context = { purpose: 'signin', mode: input.mode, returnTo: sanitizeReturnTo(input.returnTo), browserHash: sha256(browserToken) };
 		} else if (input.purpose === 'link') {
+			requireIds(input.userId);
 			context = { purpose: 'link', userId: input.userId };
 		} else {
 			context = { purpose: 'apply' };
@@ -296,6 +310,8 @@ export class HataConcrntSigninService {
 		this.assertEnabled();
 		const response = readResponse(params);
 		const stored = toStoredDelivery(await this.withAuth(auth => auth.exchange(response)));
+		// 確かめている間に切にされたら、成立させない
+		this.assertEnabled();
 		if (stored.context.purpose !== 'signin') throw new HataConcrntSigninError('requestExpired');
 		return {
 			delivery: { ...stored, first: true, proofToken: randomBytes(32).toString('base64url') },
@@ -306,6 +322,7 @@ export class HataConcrntSigninService {
 	/** ccid の連携先。人が無い・削除済みなら none。凍結は呼び出し側が判断する */
 	@bindThis
 	public async resolve(ccid: string): Promise<ConcrntLinkState> {
+		if (!isId(ccid)) return { kind: 'none' };
 		const row = await this.hataConcrntSigninsRepository.findOneBy({ ccid });
 		if (row == null) return { kind: 'none' };
 		if (row.userId == null) return { kind: 'application' };
@@ -316,12 +333,14 @@ export class HataConcrntSigninService {
 
 	@bindThis
 	public async show(userId: MiUser['id']): Promise<MiHataConcrntSignin | null> {
+		if (!isId(userId)) return null;
 		return await this.hataConcrntSigninsRepository.findOneBy({ userId });
 	}
 
 	/** ログインに使ったことを記録する。name・domain は、渡さなければ変えない（null を渡すと消える） */
 	@bindThis
 	public async recordUse(identity: Pick<ConcrntIdentity, 'ccid'> & Partial<ConcrntIdentity>): Promise<void> {
+		requireIds(identity.ccid);
 		await this.hataConcrntSigninsRepository.update({ ccid: identity.ccid }, {
 			lastUsedAt: new Date(),
 			...(identity.name !== undefined ? { name: sanitizeConcrntName(identity.name) } : {}),
@@ -364,6 +383,7 @@ export class HataConcrntSigninService {
 	@bindThis
 	public async link(userId: MiUser['id'], identity: ConcrntIdentity): Promise<'linked' | 'taken'> {
 		this.assertEnabled();
+		requireIds(userId, identity.ccid);
 		return await this.decideAndWrite(async repository => {
 			const rows = await repository.find({ where: [{ ccid: identity.ccid }, { userId }] });
 			const current = rows.find(row => row.ccid === identity.ccid);
@@ -377,6 +397,7 @@ export class HataConcrntSigninService {
 	/** いま move を呼んだら通るか（画面の案内のため）。決めるのは move */
 	@bindThis
 	public async canMove(ccid: string, userId: MiUser['id']): Promise<boolean> {
+		if (!isId(ccid) || !isId(userId)) return false;
 		const rows = await this.hataConcrntSigninsRepository.find({ where: [{ ccid }, { userId }] });
 		if (rows.some(row => row.userId === userId && row.ccid !== ccid)) return false;
 		const current = rows.find(row => row.ccid === ccid);
@@ -389,6 +410,7 @@ export class HataConcrntSigninService {
 	@bindThis
 	public async move(userId: MiUser['id'], identity: ConcrntIdentity): Promise<void> {
 		this.assertEnabled();
+		requireIds(userId, identity.ccid);
 		await this.decideAndWrite(async (repository, manager) => {
 			const current = await repository.findOne({ where: { ccid: identity.ccid }, lock: { mode: 'pessimistic_write' } });
 			if (current?.userId === userId) return;
@@ -405,6 +427,7 @@ export class HataConcrntSigninService {
 	/** 連携を外す。許可が切のときも動く */
 	@bindThis
 	public async unlink(userId: MiUser['id']): Promise<void> {
+		requireIds(userId);
 		await this.hataConcrntSigninsRepository.delete({ userId });
 	}
 
@@ -417,6 +440,7 @@ export class HataConcrntSigninService {
 	@bindThis
 	public async attachApplication(manager: EntityManager, applicationId: string, identity: ConcrntIdentity): Promise<void> {
 		this.assertEnabled();
+		requireIds(applicationId, identity.ccid);
 		try {
 			await this.insertRow(manager.getRepository(MiHataConcrntSignin), { userId: null, applicationId }, identity);
 		} catch (e) {
@@ -428,20 +452,23 @@ export class HataConcrntSigninService {
 	/** 承認：申請の連携を、新しいアカウントへ移す。行が無ければ何もしない。許可が切のときも動く */
 	@bindThis
 	public async approveApplication(manager: EntityManager, applicationId: string, userId: MiUser['id'], now: Date): Promise<void> {
+		requireIds(applicationId, userId);
 		await manager.getRepository(MiHataConcrntSignin).update({ applicationId }, { applicationId: null, userId, linkedAt: now });
 	}
 
 	/** 拒否：申請の連携を消す。許可が切のときも動く */
 	@bindThis
 	public async deleteForApplication(manager: EntityManager, applicationId: string): Promise<void> {
+		requireIds(applicationId);
 		await manager.getRepository(MiHataConcrntSignin).delete({ applicationId });
 	}
 
 	/** 申請の id ごとの連携。無い申請は入らない */
 	@bindThis
 	public async forApplications(ids: string[]): Promise<Map<string, ConcrntIdentity>> {
-		if (ids.length === 0) return new Map();
-		const rows = await this.hataConcrntSigninsRepository.find({ where: { applicationId: In(ids) } });
+		const valid = ids.filter(isId);
+		if (valid.length === 0) return new Map();
+		const rows = await this.hataConcrntSigninsRepository.find({ where: { applicationId: In(valid) } });
 		return new Map(rows.map(row => [row.applicationId!, { ccid: row.ccid, name: row.name, domain: row.domain }]));
 	}
 }

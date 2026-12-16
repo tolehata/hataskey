@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { AuthError, ConcrntAuth, MemoryStore } from '@concrnt/auth-client';
 import type * as Redis from 'ioredis';
 import { ConcrntProofStore, PROOF_TTL } from '@/core/hata-concrnt-signin/proof.js';
-import { RedisAuthStore } from '@/core/hata-concrnt-signin/store.js';
+import { hideWriteError, RedisAuthStore } from '@/core/hata-concrnt-signin/store.js';
 import {
 	concrntSigninOrigin,
 	sanitizeConcrntDomain,
@@ -404,6 +404,41 @@ describe('RedisAuthStore', () => {
 		expect(Object.keys(error)).toEqual([]);
 		expect(error.cause).toBeUndefined();
 		expect(`${error.message}${error.stack}`).not.toContain('SECRET');
+	});
+
+	// 管理者が原因を見分けられるよう、決まった符号だけを残す
+	test.each([
+		['OOM command not allowed when used memory > SECRET', {}, 'OOM'],
+		['READONLY SECRET', {}, 'READONLY'],
+		['LOADING SECRET', {}, 'LOADING'],
+		['MISCONF SECRET', {}, 'MISCONF'],
+		['connect ECONNREFUSED SECRET', { code: 'ECONNREFUSED' }, 'ECONNREFUSED'],
+		['read SECRET', { code: 'ECONNRESET' }, 'ECONNRESET'],
+		['Reached the max retries SECRET', { name: 'MaxRetriesPerRequestError' }, 'MaxRetriesPerRequestError'],
+		['Connection is closed.', {}, 'connection closed'],
+		['Command aborted due to connection close', { name: 'AbortError' }, 'connection closed'],
+		// 一覧に無いものは、どこも残さない
+		['ERR SECRET', {}, null],
+		['OOMSECRET', {}, null],
+		['ERR OOM SECRET', {}, null],
+		['x', { code: 'SECRET' }, null],
+		['x', { code: ['ECONNREFUSED', 'SECRET'] }, null],
+		['x', { name: 'SECRET' }, null],
+		['Connection is closed. SECRET', {}, null],
+	])('書き込みの失敗「%s」%o の印は %s', async (message, props, label) => {
+		const original = Object.assign(new Error(message), props, { command: { name: 'set', args: ['k', 'SECRET'] } });
+		const error = await hideWriteError(() => Promise.reject(original)).then(() => null, e => e);
+		expect(error.message).toBe(label == null ? 'failed to write to Redis' : `failed to write to Redis (${label})`);
+		expect(Object.keys(error)).toEqual([]);
+		expect(error.cause).toBeUndefined();
+		expect(`${error.name}${error.stack}`).not.toContain('SECRET');
+	});
+
+	test('例外でないものが投げられても、中身を残さない', async () => {
+		for (const thrown of ['SECRET', null, undefined, { message: 5, name: 5 }]) {
+			const error = await hideWriteError(() => Promise.reject(thrown)).then(() => null, e => e);
+			expect(error.message).toBe('failed to write to Redis');
+		}
 	});
 
 	test('無い鍵は null', async () => {

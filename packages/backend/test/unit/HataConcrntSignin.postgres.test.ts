@@ -6,8 +6,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DataSource } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import type * as Redis from 'ioredis';
-import { entities } from '@/postgres.js';
+import { createPostgresDataSource, entities } from '@/postgres.js';
 import type { Config } from '@/config.js';
 import type { IdService } from '@/core/IdService.js';
 import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
@@ -40,7 +41,10 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 	const names = async (sql: string) => (await db.query(sql, [schema]) as { n: string }[]).map(r => r.n).sort();
 
 	beforeAll(async () => {
-		db = await new DataSource({ type: 'postgres', url, entities, schema, synchronize: false, extra: { options: '-c search_path=' + schema } }).initialize();
+		// where の null・undefined の扱いは本番と同じにする（本番は無視するので、条件が消えてほかの人の行が返りうる）。ここでは読むだけで、つながない
+		const { invalidWhereValuesBehavior } = createPostgresDataSource({ db: { disableCache: true } } as Config).options;
+		expect(invalidWhereValuesBehavior).toEqual({ null: 'ignore', undefined: 'ignore' });
+		db = await new DataSource({ type: 'postgres', url, entities, schema, synchronize: false, invalidWhereValuesBehavior, extra: { options: '-c search_path=' + schema } }).initialize();
 		await db.query('CREATE SCHEMA "' + schema + '"');
 		await db.query('CREATE TABLE "user" ("id" varchar(32) PRIMARY KEY, "isSuspended" boolean NOT NULL DEFAULT false)');
 		await db.query('CREATE TABLE "registration_application" ("id" varchar(32) PRIMARY KEY)');
@@ -161,6 +165,48 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 		});
 		afterEach(async () => {
 			await db.query('DROP TRIGGER IF EXISTS "test_fail_insert" ON "hata_concrnt_signin"');
+		});
+
+		describe.each([['undefined', undefined], ['null', null], ['空の文字列', '']])('ID が %s のとき', (_, value) => {
+			const missing = value as unknown as string;
+			let before: Row[];
+
+			// 条件が消えると返ってしまう、ほかの人と申請の行
+			beforeEach(async () => {
+				await service.link('u1', identity('con1a'));
+				await db.transaction(manager => service.attachApplication(manager, 'a1', identity('con1b')));
+				before = await all();
+			});
+
+			test('読む方は、だれも返さない', async () => {
+				expect(await service.resolve(missing)).toEqual({ kind: 'none' });
+				expect(await service.show(missing)).toBeNull();
+				expect(await service.canMove(missing, 'u1')).toBe(false);
+				expect(await service.canMove('con1a', missing)).toBe(false);
+				expect(await service.forApplications([missing])).toEqual(new Map());
+				expect([...(await service.forApplications([missing, 'a1'])).keys()]).toEqual(['a1']);
+			});
+
+			test('書く方は断り、行は変わらない', async () => {
+				const tx = (fn: (manager: EntityManager) => Promise<void>) => db.transaction(fn);
+				for (const call of [
+					() => service.link(missing, identity('con1a')),
+					() => service.link(missing, identity('con1c')),
+					() => service.link('u1', identity(missing)),
+					() => service.link('u2', identity(missing)),
+					() => service.move(missing, identity('con1a')),
+					() => service.move('u1', identity(missing)),
+					() => service.move('u2', identity(missing)),
+					() => service.unlink(missing),
+					() => service.recordUse({ ccid: missing }),
+					() => tx(m => service.attachApplication(m, missing, identity('con1c'))),
+					() => tx(m => service.attachApplication(m, 'a2', identity(missing))),
+					() => tx(m => service.approveApplication(m, missing, 'u2', new Date())),
+					() => tx(m => service.approveApplication(m, 'a1', missing, new Date())),
+					() => tx(m => service.deleteForApplication(m, missing)),
+				]) await expect(call(), call.toString()).rejects.toThrow('missing Concrnt sign-in id');
+				expect(await all()).toEqual(before);
+			});
 		});
 
 		test('link を 2 人が同じ ccid で同時に：片方が linked、片方が taken', async () => {

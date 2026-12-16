@@ -32,6 +32,8 @@ class FakeRows {
 	private match(where: object | object[]) {
 		const any = Array.isArray(where) ? where : [where];
 		return [...this.rows.values()].filter(r => any.some(w => Object.entries(w).every(([k, v]) => {
+			// 本番の設定（invalidWhereValuesBehavior: ignore）と同じく、null・undefined の条件は無視される
+			if (v == null) return true;
 			const value = r[k as keyof MiHataConcrntSignin];
 			// In(…)
 			if (typeof v === 'object' && v != null && 'value' in v) return (v.value as unknown[]).includes(value);
@@ -374,6 +376,15 @@ describe('HataConcrntSigninService', () => {
 			expect(await service.poll(started.pollToken, { purpose: 'link', userId: 'alice' })).toMatchObject({ first: false, status: 'ok' });
 		});
 
+		test('link の人の ID が無ければ、始めることも受け取ることもできない', async () => {
+			for (const missing of [undefined, null, '']) {
+				await expect(service.start({ purpose: 'link', userId: missing as unknown as string })).rejects.toThrow('missing Concrnt sign-in id');
+			}
+			const started = await linkStart();
+			await service.receivePost({ id_token: app.approve(started.postUri) });
+			await expect(service.poll(started.pollToken, { purpose: 'link', userId: undefined as unknown as string })).rejects.toMatchObject(expired);
+		});
+
 		test('signin の要求を apply・link として受け取れない', async () => {
 			const started = await approved();
 			await expect(service.poll(started.pollToken, { purpose: 'apply' })).rejects.toMatchObject(expired);
@@ -462,6 +473,17 @@ describe('HataConcrntSigninService', () => {
 			// 入に戻すと、期限の中なら受け取れる（断ったときに消費していない）
 			meta.enableConcrntSignin = true;
 			expect(await service.poll(started.pollToken, { purpose: 'signin' })).toMatchObject({ first: true });
+		});
+
+		test('exchange：要求を使ったあとに切になっても、成立させない', async () => {
+			const started = await signin();
+			const original = fake.getdel.bind(fake);
+			vi.spyOn(fake, 'getdel').mockImplementation(async key => {
+				const value = await original(key);
+				meta.enableConcrntSignin = false;
+				return value;
+			});
+			await expect(service.exchange({ id_token: app.approve(started.fragmentUri!) }, started.browserToken)).rejects.toMatchObject(unavailable);
 		});
 
 		test('https でない公開 URL では使えない。作るだけでは落ちない', async () => {
