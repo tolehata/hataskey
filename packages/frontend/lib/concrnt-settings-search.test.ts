@@ -123,6 +123,21 @@ describe('external connection settings search contracts', () => {
 		}
 	});
 
+	// 連携先のページの項目は、名前や別名に「通知」「タイムライン」などの語があっても、どれも「データ・連携」に入れる。
+	test.each(['ja-JP', 'en-US', 'zh-CN', 'zh-TW'])('files every entry of the page under data and connections (%s)', async language => {
+		const translations = loadYaml(await fs.readFile(`../../locales/${language}.yml`, 'utf8')) as Record<string, unknown>;
+		const [misskey, concrnt] = await Promise.all([inventory(misskeyFile), inventory(sourceFile)]);
+		const catalog = buildSettingsCatalogV2([
+			{ id: 'page', path: pageRoute, label: '外部アカウント連携', keywords: ['external', 'ohtl', 'oltl', 'timeline', 'concrnt', 'コンカレント'], texts: [], icon: 'ti ti-link' },
+		], toSettingsControlCatalogItemsV2([...misskey.descriptors, ...concrnt.descriptors], translations));
+		expect(catalog.byLegacyId.get('page')?.categoryId).toBe('data-connect');
+		expect(catalog.byStableId.get(rootId)?.categoryId).toBe('data-connect');
+		expect(catalog.descriptors.find(item => item.preferenceKeys.includes('external.enabled') && !item.isGroup)?.categoryId).toBe('data-connect');
+		const onPage = catalog.descriptors.filter(item => item.route === pageRoute);
+		expect(onPage.length).toBeGreaterThan(10);
+		expect(onPage.filter(item => item.categoryId !== 'data-connect').map(item => `${item.label}: ${item.categoryId}`)).toEqual([]);
+	});
+
 	test('generates the production index with count, storage and reachability audits enabled', async () => {
 		const plugin = pluginCreateSettingsSearchIndexV2(settingsControlSearchIndexV2);
 		if (typeof plugin.load !== 'function') throw new Error('Missing settings search loader');

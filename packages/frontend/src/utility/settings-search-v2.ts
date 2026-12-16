@@ -408,6 +408,8 @@ function categoryFor(
 	// individual source and activation are the only deterministic evidence for
 	// the redesigned IA, so resolve those before route/term heuristics.
 	if (route === '/settings/note-charm') id = 'account';
+	// 連携先のページは、名前や別名に「通知」「タイムライン」などが入るので、語より先に場所で決める。
+	else if (route === '/settings/external-account') id = 'data-connect';
 	else if (sourceFile === 'src/components/HatasabaUi2SettingsBody.vue'
 		|| sourceFile === 'src/components/HatasabaUi2ImmediateSettings.vue'
 		|| /hatasaba-ui2|hatasaba-ui-/u.test(semantic)
