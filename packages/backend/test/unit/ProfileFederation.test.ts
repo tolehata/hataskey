@@ -12,8 +12,8 @@ import type { MiUserProfile } from '@/models/UserProfile.js';
 /* eslint-disable @typescript-eslint/no-explicit-any -- 試し用の差し替えだけ any にする。 */
 
 describe('hasFederatedChange', () => {
-	const user = { name: 'a', emojis: [], tags: ['x'], isLocked: false, noteCharm: null } as unknown as MiUser;
-	const profile = { description: null, fields: [{ name: 'n', value: 'v' }], mutedWords: [] } as unknown as MiUserProfile;
+	const user = { name: 'a', emojis: [], tags: ['x'], isLocked: false, noteCharm: null, avatarDecorations: [] } as unknown as MiUser;
+	const profile = { description: null, fields: [{ name: 'n', value: 'v' }], mutedWords: [], followingVisibility: 'public', followersVisibility: 'public' } as unknown as MiUserProfile;
 	const changed = (u: Partial<MiUser>, p: Partial<MiUserProfile> = {}) => hasFederatedChange(user, u, profile, p);
 
 	test('相手に見えない列（ミュート・noteCharm）だけの変更は変更なし', () => {
@@ -38,6 +38,16 @@ describe('hasFederatedChange', () => {
 		expect(changed({}, { fields: [] })).toBe(true);
 	});
 
+	test('Person に無くても相手が取り直す列（アバターデコレーション・フォロー一覧の公開範囲）は、変わったら変更あり', () => {
+		const decoration = { id: 'd', angle: 0, flipH: false, offsetX: 0, offsetY: 0, scale: 1, opacity: 1 };
+		expect(changed({ avatarDecorations: [] })).toBe(false);
+		expect(changed({ avatarDecorations: [decoration] })).toBe(true);
+		expect(changed({}, { followingVisibility: 'public' })).toBe(false);
+		expect(changed({}, { followingVisibility: 'private' })).toBe(true);
+		expect(changed({}, { followersVisibility: 'public' })).toBe(false);
+		expect(changed({}, { followersVisibility: 'followers' })).toBe(true);
+	});
+
 	test('自己紹介のタグが減ったら変更あり', () => {
 		expect(changed({ tags: [] })).toBe(true);
 	});
@@ -54,11 +64,11 @@ describe('相手に見える列の一覧と renderPerson のずれ', () => {
 			},
 		});
 
-		const user = spy({
+		const filledUser = {
 			id: 'u1',
 			username: 'alice',
-			avatarId: null,
-			bannerId: null,
+			avatarId: 'a1',
+			bannerId: 'b1',
 			name: 'Alice',
 			emojis: [],
 			tags: [],
@@ -71,34 +81,40 @@ describe('相手に見える列の一覧と renderPerson のずれ', () => {
 			makeNotesHiddenBefore: null,
 			setFederationAvatarShape: null,
 			isSquareAvatars: null,
-			alsoKnownAs: null,
-			movedToUri: null,
-		}, readUserKeys);
-		const profile = spy({
-			fields: [],
-			description: null,
-			followedMessage: null,
-			birthday: null,
-			location: null,
-		}, readProfileKeys);
+			alsoKnownAs: ['https://remote.example/users/a'],
+			movedToUri: 'https://remote.example/users/b',
+		};
+		const emptyUser = { ...filledUser, avatarId: null, bannerId: null, alsoKnownAs: null, movedToUri: null };
+		const filledProfile = {
+			fields: [{ name: 'n', value: 'v' }],
+			description: 'desc',
+			followedMessage: 'hello',
+			birthday: '2000-01-01',
+			location: 'Tokyo',
+		};
+		const emptyProfile = { fields: [], description: null, followedMessage: null, birthday: null, location: null };
 
 		// 差し替えた関数は引数を見ず固定の値を返し、user の別の鍵を読まないようにする。
-		const service: any = Object.create(ApRendererService.prototype);
-		service.driveFilesRepository = { findOneBy: async () => null };
-		service.userProfilesRepository = { findOneByOrFail: async () => profile };
-		service.roleService = { getUserPolicies: async () => ({ chatAvailability: 'available' }) };
-		service.userEntityService = { genLocalUserUri: () => 'https://local.example/users/u1' };
-		service.userKeypairService = { getUserKeypair: async () => ({}) };
-		service.mfmService = { toHtml: () => '' };
-		service.config = { url: 'https://local.example' };
-		Object.defineProperty(service, 'getEmojis', { value: async () => [] }); // @bindThis は getter なので代入できない
-		Object.defineProperty(service, 'renderHashtag', { value: () => ({}) });
-		Object.defineProperty(service, 'renderImage', { value: () => ({}) });
-		Object.defineProperty(service, 'renderIdenticon', { value: () => ({}) });
-		Object.defineProperty(service, 'renderKey', { value: () => ({}) });
+		const build = (profile: object) => {
+			const service: any = Object.create(ApRendererService.prototype);
+			service.driveFilesRepository = { findOneBy: async () => ({ url: 'https://local.example/f', type: 'image/png', isSensitive: false, comment: null }) };
+			service.userProfilesRepository = { findOneByOrFail: async () => profile };
+			service.roleService = { getUserPolicies: async () => ({ chatAvailability: 'available' }) };
+			service.userEntityService = { genLocalUserUri: () => 'https://local.example/users/u1' };
+			service.userKeypairService = { getUserKeypair: async () => ({}) };
+			service.mfmService = { toHtml: () => '' };
+			service.config = { url: 'https://local.example' };
+			Object.defineProperty(service, 'getEmojis', { value: async () => [] }); // @bindThis は getter なので代入できない
+			Object.defineProperty(service, 'renderHashtag', { value: () => ({}) });
+			Object.defineProperty(service, 'renderImage', { value: () => ({}) });
+			Object.defineProperty(service, 'renderIdenticon', { value: () => ({}) });
+			Object.defineProperty(service, 'renderKey', { value: () => ({}) });
+			return service;
+		};
 
-		await service.renderPerson(user);
-
+		// 値が空の呼び出しと、値が入った呼び出しの両方で読んだ列を集める（if (user.x) の中だけで読む列も拾う）。
+		await build(spy(emptyProfile, readProfileKeys)).renderPerson(spy(emptyUser, readUserKeys));
+		await build(spy(filledProfile, readProfileKeys)).renderPerson(spy(filledUser, readUserKeys));
 		const FIXED_USER_KEYS = ['id', 'username', 'movedToUri']; // i/update では変わらない
 		expect([...readUserKeys].sort()).toEqual([...FEDERATED_USER_KEYS, ...FIXED_USER_KEYS].sort());
 		expect([...readProfileKeys].sort()).toEqual([...FEDERATED_PROFILE_KEYS].sort());

@@ -12,18 +12,20 @@ type Options = {
 	profile?: Record<string, unknown>;
 	policies?: Record<string, unknown>;
 	limited?: boolean;
+	packRejects?: boolean;
 };
 
 // i/update を、依存を差し替えて直接作る
 function fixture(options: Options = {}) {
 	const stored: Record<string, unknown> = {
 		id: 'owner', host: null, username: 'owner', name: 'あ', emojis: [], tags: [], avatarId: null, bannerId: null,
-		isLocked: false, isCat: false, isBot: false, alsoKnownAs: null, noteCharm: null, ...options.user,
+		isLocked: false, isCat: false, isBot: false, alsoKnownAs: null, noteCharm: null, avatarDecorations: [], ...options.user,
 	};
 	const profile: Record<string, unknown> = {
 		fields: [{ name: 'サイト', value: 'https://example.test/' }],
 		verifiedLinks: ['https://example.test/'],
-		description: null, followedMessage: null, location: null, birthday: null, hataConsentNoteCharm: true, ...options.profile,
+		description: null, followedMessage: null, location: null, birthday: null, hataConsentNoteCharm: true,
+		followingVisibility: 'public', followersVisibility: 'public', ...options.profile,
 	};
 	const users = { findOneByOrFail: vi.fn(async () => stored), update: vi.fn() };
 	const profiles = { findOneByOrFail: vi.fn(async () => profile), update: vi.fn() };
@@ -34,6 +36,11 @@ function fixture(options: Options = {}) {
 	const getHtml = vi.fn(async () => '<html></html>');
 	const limit = vi.fn(async () => options.limited ? { code: 'x', info: { remaining: 0, resetMs: 1000, fullResetMs: 1000 } } : null);
 	const cacheSet = vi.fn();
+	const decorations = [{ id: 'deco1' }, { id: 'deco2' }];
+	const avatarDecorationService = {
+		getAll: vi.fn(async () => decorations),
+		getAvailability: vi.fn(async () => new Map(decorations.map(d => [d.id, null]))),
+	};
 	const roles = {
 		getUserPolicies: vi.fn(async () => ({ ...DEFAULT_POLICIES, rateLimitFactor: 1, ...options.policies })),
 		isModerator: vi.fn(async () => false),
@@ -41,15 +48,15 @@ function fixture(options: Options = {}) {
 	const endpoint = new Update(
 		{ url: 'https://local.test' } as never, { prohibitedWordsForNameOfUser: [] } as never, users as never, profiles as never,
 		{} as never, {} as never,
-		{ pack: async () => ({}), getUserUri: () => 'https://remote.test/users/a' } as never, {} as never, global as never,
+		{ pack: async () => { if (options.packRejects) throw new Error('pack failed'); return {}; }, getUserUri: () => 'https://remote.test/users/a' } as never, {} as never, global as never,
 		{ acceptAllFollowRequests: vi.fn() } as never, federation as never,
 		{ resolveUser } as never, { logger: { warn: vi.fn(), error: vi.fn() } } as never, hashtags as never, roles as never,
-		{ userProfileCache: { set: cacheSet } } as never, { getHtml } as never, {} as never,
+		{ userProfileCache: { set: cacheSet } } as never, { getHtml } as never, avatarDecorationService as never,
 		{ isKeyWordIncluded: () => false } as never, { create: vi.fn() } as never,
 		{ limit } as never,
 	);
 	return {
-		users, profiles, global, hashtags, resolveUser, limit, federation,
+		users, profiles, global, hashtags, resolveUser, limit, federation, cacheSet,
 		save: async (ps: Record<string, unknown>) => {
 			const result = await endpoint.exec(ps as never, stored as never, null, null);
 			await new Promise(resolve => setImmediate(resolve));
@@ -74,6 +81,7 @@ describe('i/update の送信条件', () => {
 		expect(f.published()).toBe(0);
 		expect(f.verified()).toBe(0);
 		expect(f.limit).not.toHaveBeenCalled();
+		if ('name' in ps || 'noteCharm' in ps) expect(f.profiles.update).not.toHaveBeenCalled(); // 空の更新は TypeORM が例外にする
 		for (const [, values] of f.profiles.update.mock.calls) expect(values).not.toHaveProperty('verifiedLinks');
 	});
 
@@ -88,6 +96,30 @@ describe('i/update の送信条件', () => {
 		expect(f.limit).toHaveBeenCalledWith(FEDERATED_PROFILE_UPDATE_RATE_LIMIT, 'owner', 1);
 	});
 
+	const deco = { id: 'deco1', angle: 0, flipH: false, offsetX: 0, offsetY: 0, scale: 1, opacity: 1 };
+	test.each([
+		['デコレーションを足す', { avatarDecorations: [{ id: 'deco1' }] }, {}, { user: { avatarDecorations: [deco] } }],
+		['デコレーションを全部外す', { avatarDecorations: [] }, { user: { avatarDecorations: [deco] } }, {}],
+		['フォロー一覧を非公開にする', { followingVisibility: 'private' }, {}, { profile: { followingVisibility: 'private' } }],
+		['フォロワー一覧を非公開にする', { followersVisibility: 'private' }, {}, { profile: { followersVisibility: 'private' } }],
+	])('%s と 1 回だけ送り、保存済みと同じ値なら送らない', async (_, ps, before, after) => {
+		const f = fixture(before as Options);
+		await f.save(ps);
+		expect(f.published()).toBe(1);
+		expect(f.limit).toHaveBeenCalledTimes(1);
+
+		const same = fixture(after as Options);
+		await same.save(ps);
+		expect(same.published()).toBe(0);
+		expect(same.limit).not.toHaveBeenCalled();
+	});
+
+	test('保存のあとで pack が失敗しても、フォロワーへの送信は 1 回済んでいる', async () => {
+		const f = fixture({ packRejects: true });
+		await expect(f.save({ name: 'い' })).rejects.toThrow('pack failed');
+		expect(f.published()).toBe(1);
+	});
+
 	test('追加情報を送ると、確認済みの印を消してリンクを確認し直す', async () => {
 		const f = fixture();
 		await f.save({ fields: [{ name: 'サイト', value: 'https://example.test/' }] });
@@ -99,9 +131,11 @@ describe('i/update の送信条件', () => {
 
 	test('上限に達したら何も保存しない', async () => {
 		const f = fixture({ limited: true });
-		await expect(f.save({ name: 'い', mutedWords: [['x']] })).rejects.toMatchObject({ code: 'RATE_LIMIT_EXCEEDED', httpStatusCode: 429 });
+		await expect(f.save({ name: 'い', mutedWords: [['x']] })).rejects.toMatchObject({ code: 'RATE_LIMIT_EXCEEDED', httpStatusCode: 429, info: { remaining: 0, resetMs: 1000, fullResetMs: 1000 } });
 		expect(f.users.update).not.toHaveBeenCalled();
 		expect(f.profiles.update).not.toHaveBeenCalled();
+		expect(f.cacheSet).not.toHaveBeenCalled();
+		expect(f.global.publishInternalEvent).not.toHaveBeenCalled();
 		expect(f.hashtags.updateUsertags).not.toHaveBeenCalled();
 		expect(f.global.publishMainStream).not.toHaveBeenCalled();
 		expect(f.federation.publishToFollowers).not.toHaveBeenCalled();

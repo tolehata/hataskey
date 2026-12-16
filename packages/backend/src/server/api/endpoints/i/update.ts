@@ -516,6 +516,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			if (ps.fields) {
+				// 旗鯖fork: 保存のあとにリンクの確認で相手のサーバーへ通信するので、保存の前に数える
 				await countFederatedUpdate();
 				profileUpdates.fields = ps.fields
 					.filter(x => typeof x.name === 'string' && x.name.trim() !== '' && typeof x.value === 'string' && x.value.trim() !== '')
@@ -619,6 +620,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				await this.userProfilesRepository.update(user.id, profileWrites);
 			}
 
+			// 旗鯖fork: ほかのサーバーに見える列が変わったときだけ、フォロワーに Update を配信する。
+			// 保存の直後に送る（あとの pack などが失敗しても、保存済みの値と比べて次は「変更なし」になり Update が永久に失われるため）。
+			// publishToFollowers は DB から user を読み直すだけで、キャッシュや stream には依存しない。
+			if (federatedChange) {
+				this.accountUpdateService.publishToFollowers(user.id);
+			}
+
 			if (updates.noteCharm?.fileId) {
 				await this.achievementService.create(user.id, 'noteCharmSet').catch(err => {
 					this.apiLoggerService.logger.error('Note charm achievement failed', err);
@@ -640,11 +648,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			// 鍵垢を解除したとき、期間による承認条件も考慮してフォローリクエストを承認
 			if (user.isLocked && ps.isLocked === false) {
 				await this.userFollowingService.acceptAllFollowRequests(user);
-			}
-
-			// 旗鯖fork: ほかのサーバーに見える列が変わったときだけ、フォロワーに Update を配信する
-			if (federatedChange) {
-				this.accountUpdateService.publishToFollowers(user.id);
 			}
 
 			// 旗鯖fork: 確認済みの印を消したとき（追加情報を送ったとき）だけリンクを確認し直す
