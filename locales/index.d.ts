@@ -53405,11 +53405,11 @@ export interface Locale extends ILocale {
              */
             "destinationNote": string;
             /**
-             * 接続先を変更するときは、現在の連携を解除してから連携し直します。コンカレント連携は独立した設定です。
+             * 接続先を変更するときは、現在の連携を解除してから連携し直します。
              */
             "changeServerNote": string;
             /**
-             * オンにすると、ポップアップ・リアルタイム接続・通知バッジの更新を停止します。コンカレントの通知設定とは別に管理します。
+             * オンにすると、ポップアップ・リアルタイム接続・通知バッジの更新を停止します。
              */
             "muteNote": string;
             /**
@@ -53421,7 +53421,7 @@ export interface Locale extends ILocale {
              */
             "removeFavorite": ParameterizedString<"emoji">;
             /**
-             * アカウントの連携を有効にすると、この設定を利用できます。
+             * アカウントを連携すると、この設定を利用できます。
              */
             "linkToUse": string;
             /**

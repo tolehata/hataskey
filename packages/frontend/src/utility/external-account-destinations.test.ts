@@ -15,7 +15,7 @@ function readFrontendFile(relativePath: string): string {
 }
 
 describe('外部アカウント連携の接続先', () => {
-	const settingsPage = readFrontendFile('src/pages/settings/external-account.vue');
+	const settingsPage = readFrontendFile('src/components/external-account/MisskeyConnection.vue');
 	const externalApi = readFrontendFile('src/utility/external-api.ts');
 
 	test('㐂五亭をSharkey互換の外部接続先として表示する', () => {

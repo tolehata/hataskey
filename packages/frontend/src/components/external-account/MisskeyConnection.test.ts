@@ -1,11 +1,15 @@
-/* SPDX-License-Identifier: AGPL-3.0-only */
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
-import ExternalAccount from './external-account.vue';
+import MisskeyConnection from './MisskeyConnection.vue';
+import type { ConnectionTab } from './connection-tabs.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 
-const calls = vi.hoisted(() => ({ commit: vi.fn(), restart: vi.fn(), confirm: vi.fn(), clearCache: vi.fn(), getFavorites: vi.fn(), setFavorites: vi.fn(), removeFavorite: vi.fn(), api: vi.fn() }));
+const calls = vi.hoisted(() => ({ commit: vi.fn(), restart: vi.fn(), confirm: vi.fn(), clearCache: vi.fn(), getFavorites: vi.fn(), setFavorites: vi.fn(), removeFavorite: vi.fn(), api: vi.fn(), actions: vi.fn(), alert: vi.fn(), openAccount: vi.fn() }));
 vi.mock('@/preferences.js', async () => {
 	const { reactive, computed } = await import('vue');
 	const state = reactive<Record<string, unknown>>({});
@@ -19,15 +23,12 @@ vi.mock('@/i18n.js', async () => {
 	const { createTestHataskI18n } = await import('@/utility/hatask-test-i18n.js');
 	return { i18n: createTestHataskI18n() };
 });
-vi.mock('@/instance.js', () => ({ instance: { name: '検証サーバー' } }));
-vi.mock('@/store.js', () => ({ store: { r: { darkMode: { value: false } } } }));
 vi.mock('@@/js/config.js', () => ({ hostname: 'test.example', instanceName: 'fallback.example', lang: 'ja-JP' }));
-vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
 // 旗鯖fork: 連携先のサーバーのアイコンはメディアプロキシ経由で読む（ConcrntServerIdentity）。
 vi.mock('@/utility/media-proxy.js', () => ({ getProxiedImageUrl: (url: string, type?: string) => `https://proxy.example/${type ?? 'image'}?url=${encodeURIComponent(url)}`, getStaticImageUrl: (url: string) => `https://proxy.example/static?url=${encodeURIComponent(url)}` }));
 vi.mock('@/utility/id.js', () => ({ genId: vi.fn(() => 'test-session') }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: calls.api }));
-vi.mock('@/os.js', () => ({ confirm: calls.confirm, success: vi.fn(), actions: vi.fn(), popup: vi.fn() }));
+vi.mock('@/os.js', () => ({ confirm: calls.confirm, success: vi.fn(), actions: calls.actions, alert: calls.alert, popup: vi.fn() }));
 vi.mock('@/utility/external-notification-stream.js', () => ({ restartExternalNotificationStream: calls.restart }));
 vi.mock('@/utility/external-api.js', () => ({
 	getExternalFavoriteEmojis: calls.getFavorites, setExternalFavoriteEmojis: calls.setFavorites,
@@ -36,6 +37,7 @@ vi.mock('@/utility/external-api.js', () => ({
 }));
 
 const cleanups: Array<() => void> = [];
+const copy = i18n.ts._hata._externalAccount;
 
 async function flush() { for (let tick = 0; tick < 5; tick++) { await Promise.resolve(); await nextTick(); } }
 
@@ -45,10 +47,9 @@ function button(target: HTMLElement, label: string) {
 	return found!;
 }
 
-async function mountSettings() {
+async function mountCard(section: ConnectionTab = 'account') {
 	const target = window.document.createElement('main'); window.document.body.append(target);
-	const app = createApp({ render: () => h(ExternalAccount) });
-	app.component('SearchMarker', { setup: (_props, { slots }) => () => h('div', slots.default?.()) });
+	const app = createApp({ render: () => h(MisskeyConnection, { section, onOpenAccount: calls.openAccount }) });
 	app.component('MkA', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) });
 	app.mount(target); cleanups.push(() => { app.unmount(); target.remove(); });
 	await flush(); return target;
@@ -59,21 +60,24 @@ beforeEach(() => {
 	calls.confirm.mockResolvedValue({ canceled: false });
 	calls.api.mockResolvedValue(undefined);
 	calls.getFavorites.mockReturnValue(['🙂', ':custom:']);
+	Object.keys(prefer.s).forEach(key => { delete prefer.s[key]; });
 	Object.assign(prefer.s, { 'external.enabled': true, 'external.host': 'social.example', 'external.token': 'test-token', 'external.userId': 'test-user', 'external.username': 'linked-user', 'external.avatarUrl': null, 'external.enableOHTL': true, 'external.enableOLTL': true, 'external.disableNotificationToast': false, 'hataConsent.externalTl': true });
 	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
 	vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 });
-afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/'); localStorage.clear(); });
 
-describe('external account capsule settings', () => {
-	test('retains the existing feature name and linked account identity', async () => {
-		const target = await mountSettings();
-		expect(target.querySelector('h1')?.textContent).toBe('外部アカウント連携');
-		expect(target.querySelector('header')?.textContent).toContain('検証サーバー');
+function unlink() { Object.assign(prefer.s, { 'external.token': null, 'external.userId': null, 'external.username': null }); }
+
+describe('Misskey connection card', () => {
+	test('retains the linked account identity under the service name', async () => {
+		const target = await mountCard('account');
+		expect(target.querySelector('.connection-service strong')?.textContent).toContain('Misskey');
 		expect(target.textContent).toContain('@linked-user');
+		expect(target.querySelector('.connection-status')?.textContent).toContain(copy.statusLinked);
 	});
 	test('each timeline switch commits to its original preference', async () => {
-		const target = await mountSettings(); button(target, '表示・投稿').click(); await flush();
+		const target = await mountCard('display');
 		const inputs = target.querySelectorAll<HTMLInputElement>('input[role="switch"]');
 		inputs[0].checked = false; inputs[0].dispatchEvent(new Event('change', { bubbles: true }));
 		inputs[1].checked = false; inputs[1].dispatchEvent(new Event('change', { bubbles: true }));
@@ -82,7 +86,7 @@ describe('external account capsule settings', () => {
 		expect(calls.commit).toHaveBeenCalledWith('external.enableOLTL', false);
 	});
 	test('notification toggle saves its original setting and restarts the external stream', async () => {
-		const target = await mountSettings(); button(target, '通知').click(); await flush();
+		const target = await mountCard('notifications');
 		const input = target.querySelector<HTMLInputElement>('input[role="switch"]')!;
 		input.checked = true; input.dispatchEvent(new Event('change', { bubbles: true })); await flush();
 		await vi.dynamicImportSettled();
@@ -91,33 +95,103 @@ describe('external account capsule settings', () => {
 		expect(target.querySelector('a')?.getAttribute('href')).toBe('/my/external-notifications');
 	});
 	test('favorite removal and cache clearing keep their separate existing operations', async () => {
-		const target = await mountSettings(); button(target, '絵文字・データ').click(); await flush();
+		const target = await mountCard('data');
 		button(target, '🙂をお気に入りから削除').click(); await flush();
 		expect(calls.removeFavorite).toHaveBeenCalledWith('🙂');
-		button(target, i18n.ts._hata._externalAccount.clearCache).click(); await flush();
+		button(target, copy.clearCache).click(); await flush();
 		expect(calls.confirm).toHaveBeenCalledOnce();
 		expect(calls.clearCache).toHaveBeenCalledOnce();
 		expect(calls.setFavorites).not.toHaveBeenCalled();
 	});
 	test('unlink cancellation preserves credentials and confirmed unlink clears only the external account', async () => {
 		calls.confirm.mockResolvedValueOnce({ canceled: true });
-		const target = await mountSettings();
-		button(target, i18n.ts._hata._externalAccount.unlink).click(); await flush();
+		const target = await mountCard('account');
+		button(target, copy.unlink).click(); await flush();
 		expect(prefer.s['external.token']).toBe('test-token');
-		button(target, i18n.ts._hata._externalAccount.unlink).click(); await flush();
+		button(target, copy.unlink).click(); await flush();
 		expect(calls.commit).toHaveBeenCalledWith('external.token', null);
 		expect(calls.commit).toHaveBeenCalledWith('external.userId', null);
 		expect(prefer.s['external.host']).toBe('social.example');
 	});
+	test('an enabled but unlinked account offers linking without changing the preference', async () => {
+		unlink();
+		const target = await mountCard('account');
+		expect(target.querySelector('.connection-status')?.textContent).toContain(copy.statusUnlinked);
+		expect(button(target, copy.link)).toBeDefined();
+		expect(calls.commit).not.toHaveBeenCalled();
+	});
+	test('a paused linked account stays linked and keeps its unlink action', async () => {
+		prefer.s['external.enabled'] = false;
+		const target = await mountCard('account');
+		expect(target.querySelector('.connection-status')?.textContent).toContain(copy.paused);
+		expect(button(target, copy.unlink)).toBeDefined();
+		expect(calls.commit).not.toHaveBeenCalled();
+	});
+	test('choosing a destination starts only after the link button', async () => {
+		unlink();
+		const fetcher = vi.fn(async () => new Response(JSON.stringify({ name: 'x', iconUrl: null })));
+		vi.stubGlobal('fetch', fetcher);
+		const target = await mountCard('account');
+		expect(target.querySelectorAll('input[type="radio"]').length).toBe(0);
+		expect(fetcher).not.toHaveBeenCalled();
+		button(target, copy.link).click(); await flush();
+		expect(target.querySelectorAll('input[type="radio"]').length).toBe(6);
+		button(target, copy.cancel).click(); await flush();
+		expect(target.querySelectorAll('input[type="radio"]').length).toBe(0);
+		expect(prefer.s['external.enabled']).toBe(true);
+		expect(calls.commit).not.toHaveBeenCalled();
+	});
+	test('a successful MiAuth return links and turns the integration on', async () => {
+		unlink(); prefer.s['external.enabled'] = false;
+		window.history.replaceState({}, '', '/settings/external-account?tab=account&miauth=s1');
+		localStorage.setItem('miauth_session', 's1'); localStorage.setItem('miauth_host', 'social.example');
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, token: 't', user: { id: 'u', username: 'a' } }))));
+		await mountCard('account'); await flush();
+		expect(prefer.s['external.token']).toBe('t');
+		expect(prefer.s['external.enabled']).toBe(true);
+		expect(window.location.search).toBe('?tab=account');
+	});
+	test('a failed MiAuth return leaves the integration as it was', async () => {
+		unlink(); prefer.s['external.enabled'] = false;
+		window.history.replaceState({}, '', '/settings/external-account?tab=account&miauth=s1');
+		localStorage.setItem('miauth_session', 's1'); localStorage.setItem('miauth_host', 'social.example');
+		vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: false }))));
+		await mountCard('account'); await flush();
+		expect(calls.commit).not.toHaveBeenCalledWith('external.enabled', expect.anything());
+		expect(calls.commit).not.toHaveBeenCalledWith('external.token', expect.anything());
+		expect(calls.alert).toHaveBeenCalledWith(expect.objectContaining({ text: copy.completeFailed }));
+		expect(prefer.s['external.enabled']).toBe(false);
+	});
+	test('cache clearing stays available without a link', async () => {
+		unlink();
+		const target = await mountCard('data');
+		expect(target.textContent).not.toContain('🙂');
+		button(target, copy.clearCache).click(); await flush();
+		expect(calls.clearCache).toHaveBeenCalledOnce();
+		expect(button(target, copy.goToAccount)).toBeDefined();
+		button(target, copy.goToAccount).click();
+		expect(calls.openAccount).toHaveBeenCalledOnce();
+	});
+	test('a disabled linked account shows the link guidance instead of the timeline items', async () => {
+		prefer.s['external.enabled'] = false;
+		const target = await mountCard('display');
+		expect(target.querySelectorAll('input[role="switch"]').length).toBe(0);
+		expect(target.textContent).toContain(copy.linkToUse);
+		expect(calls.commit).not.toHaveBeenCalled();
+	});
+	test('renders nothing on the login tab', async () => {
+		const target = await mountCard('login');
+		expect(target.querySelectorAll('.connection-card').length).toBe(0);
+	});
 });
 
-describe('external account server identity', () => {
+describe('Misskey server identity', () => {
 	test('shows the linked server by its published name and icon instead of the host name', async () => {
 		const fetcher = vi.fn(async () => new Response(JSON.stringify({ name: 'ソーシャル検証', iconUrl: 'https://cdn.social.example/icon.png' })));
 		vi.stubGlobal('fetch', fetcher);
 		// A host no earlier test has looked up, so the display cache starts empty.
 		Object.assign(prefer.s, { 'external.host': 'meta.example' });
-		const target = await mountSettings();
+		const target = await mountCard('account');
 		await vi.waitFor(() => expect(target.querySelector('.connection-identity .connection-server-name')?.textContent).toBe('ソーシャル検証'));
 		expect(fetcher).toHaveBeenCalledWith('https://meta.example/api/meta', expect.objectContaining({ method: 'POST', credentials: 'omit' }));
 		expect(target.querySelector<HTMLImageElement>('.connection-identity img.connection-server-icon')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://cdn.social.example/icon.png')}`);

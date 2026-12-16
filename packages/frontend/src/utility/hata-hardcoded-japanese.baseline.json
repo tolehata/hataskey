@@ -51,6 +51,10 @@
 		"count": 1,
 		"reason": "上流（Misskey）のチュートリアルにある藍（マスコット）の名前"
 	},
+	"components/external-account/MisskeyConnection.vue": {
+		"count": 4,
+		"reason": "連携先サーバーの名前（固有名詞）"
+	},
 	"components/global/MkUrl.stories.impl.ts": {
 		"count": 1,
 		"reason": "上流（Misskey）の Storybook 用の見本。画面には出ない"
@@ -202,10 +206,6 @@
 	"pages/settings/concrnt.vue": {
 		"count": 2,
 		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
-	},
-	"pages/settings/external-account.vue": {
-		"count": 4,
-		"reason": "連携先サーバーの名前（固有名詞）"
 	},
 	"pages/settings/hata-custom.vue": {
 		"count": 8,
