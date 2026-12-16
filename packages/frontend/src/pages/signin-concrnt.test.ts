@@ -121,6 +121,7 @@ function button(root: Element, text: string): HTMLButtonElement {
 	return found;
 }
 
+const closeButton = (root: Element) => root.querySelector<HTMLButtonElement>('button:has(.ti-x)')!;
 const has = (root: Element, text: string) => root.textContent?.includes(text) ?? false;
 const callsOf = (endpoint: string) => mocks.calls.filter(c => c.endpoint === endpoint).map(c => c.data);
 const inputPage = (root: Element) => root.querySelector('[data-cy-signin-page-input]');
@@ -239,6 +240,47 @@ describe('signed-in', () => {
 	test('returnTo がこのページなら / へ移る', async () => {
 		await land({ ...signedIn, returnTo: '/signin/concrnt' });
 		expect(mocks.login).toHaveBeenCalledExactlyOnceWith('LOGIN-SECRET', '/');
+	});
+
+	test.each(['https://evil.example', '//evil.example', '/\\evil.example', 'javascript:alert(1)'])('returnTo が %s なら、ログインしても加えても / へ移る', async to => {
+		await land({ ...signedIn, returnTo: to });
+		expect(mocks.login).toHaveBeenCalledExactlyOnceWith('LOGIN-SECRET', '/');
+		mocks.me = { id: 'me' };
+		await land({ ...signedIn, returnTo: to, mode: 'add' });
+		expect(replace).toHaveBeenCalledExactlyOnceWith('/');
+	});
+
+	test('加えている間に閉じたら、あとで加え終わっても知らせず、/ への移動も変えない', async () => {
+		mocks.me = { id: 'me' };
+		let resolve!: () => void;
+		mocks.addSignedInAccount.mockReturnValue(new Promise<void>(r => { resolve = r; }));
+		const container = await land({ ...signedIn, mode: 'add' });
+		closeButton(container).click();
+		resolve();
+		await settle();
+		expect(mocks.alert).not.toHaveBeenCalled();
+		expect(replace).toHaveBeenCalledExactlyOnceWith('/');
+	});
+
+	test('知らせている間に閉じたら、/ への移動を変えない', async () => {
+		mocks.me = { id: 'me' };
+		let close!: () => void;
+		mocks.alert.mockReturnValue(new Promise<void>(r => { close = r; }));
+		const container = await land({ ...signedIn, mode: 'add' });
+		closeButton(container).click();
+		close();
+		await settle();
+		expect(replace).toHaveBeenCalledExactlyOnceWith('/');
+	});
+
+	test('ログインの処理が始まったら閉じられず、失敗したらまた閉じられる', async () => {
+		let reject!: (e: Error) => void;
+		mocks.login.mockReturnValue(new Promise((_, r) => { reject = r; }));
+		const container = await land(signedIn);
+		expect(closeButton(container).disabled).toBe(true);
+		reject(new Error('failed'));
+		await settle();
+		expect(closeButton(container).disabled).toBe(false);
 	});
 
 	test.each(['login', 'addSignedInAccount'] as const)('%s に失敗したら、案内を出してログイン画面にする', async name => {
@@ -398,6 +440,20 @@ describe('ログインの窓と同じ画面', () => {
 		if (!added) expect(has(container, copy.unlinkedTitle)).toBe(true);
 	});
 
+	test('mode: add で登録している間に閉じたら、知らせず、/ への移動も変えない', async () => {
+		mocks.me = { id: 'me' };
+		let resolve!: (v: unknown) => void;
+		mocks.getAccountWithSignupDialog.mockReturnValue(new Promise(r => { resolve = r; }));
+		const container = await land({ ...unlinked, mode: 'add' });
+		button(container, copy.applyChoice).click();
+		await settle();
+		closeButton(container).click();
+		resolve({ id: 'new', token: 't' });
+		await settle();
+		expect(mocks.alert).not.toHaveBeenCalled();
+		expect(replace).toHaveBeenCalledExactlyOnceWith('/');
+	});
+
 	test('審査中を出し、「戻る」でログイン画面にする', async () => {
 		const container = await land({ status: 'application-pending', name: 'ふゆ', domain: 'concrnt.example' });
 		expect(has(container, copy.pendingTitle)).toBe(true);
@@ -432,6 +488,7 @@ describe('ログインの窓と同じ画面', () => {
 describe('失敗', () => {
 	test.each([
 		['CONCRNT_REQUEST_EXPIRED', apiError(EXPIRED)],
+		['サーバーの内部エラー', apiError('5d37dbcb-891e-41ca-a3d6-e690c97775ac')],
 		['知らない結果', { status: 'taken' }],
 	])('%s は期限切れ・使用済みの案内を出し、ログイン画面を開ける', async (_, result) => {
 		const container = await land(result);
@@ -442,6 +499,12 @@ describe('失敗', () => {
 		await settle();
 		expect(inputPage(container)).not.toBeNull();
 		expect(callsOf('signin-with-concrnt/exchange')).toHaveLength(1);
+	});
+
+	// misskeyApi は応答の error をそのまま投げる。Fastify の既定のエラーでは、文字だけになる
+	test.each(['Internal Server Error', undefined])('id の無い API のエラー（%s）でも、送り直さずログイン画面へ案内する', async error => {
+		const container = await land(Promise.reject(error));
+		expect(has(container, copy.landingExpired)).toBe(true);
 	});
 
 	test('凍結は今の案内を出し、閉じたら / へ移る', async () => {
@@ -459,7 +522,7 @@ describe('失敗', () => {
 		['通信の失敗', new TypeError('network')],
 		['回数の制限', apiError(RATE_LIMIT)],
 		['許可されていない', apiError(UNAVAILABLE)],
-	])('%s は、もう一度確認で同じ内容を送り直せる', async (_, error) => {
+	])('%s は、もう一度確認するで同じ内容を送り直せる', async (_, error) => {
 		const container = await land(error);
 		expect(has(container, copy.startFailed)).toBe(true);
 		mocks.api['signin-with-concrnt/exchange'] = () => signedIn;

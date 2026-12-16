@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.card">
 			<div :class="$style.header">
 				<span :class="$style.headerText"><i class="ti ti-login-2" aria-hidden="true"></i> {{ i18n.ts.login }}</span>
-				<button type="button" class="_button" :class="$style.closeButton" :aria-label="i18n.ts.close" :title="i18n.ts.close" @click="leave('/')"><i class="ti ti-x" aria-hidden="true"></i></button>
+				<button type="button" class="_button" :class="$style.closeButton" :aria-label="i18n.ts.close" :title="i18n.ts.close" :disabled="loggingIn" @click="leave('/')"><i class="ti ti-x" aria-hidden="true"></i></button>
 			</div>
 			<div :class="$style.content">
 				<div v-if="screen.kind === 'loading'" :class="$style.loading"><MkLoading/></div>
@@ -39,6 +39,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { showSuspendedDialog } from '@/utility/show-suspended-dialog.js';
 import { takeBrowserToken } from '@/utility/concrnt-signin/browser-token.js';
 import { takeConcrntLanding } from '@/utility/concrnt-signin/landing-hash.js';
+import { safeReturnTo } from '@/utility/concrnt-signin/return-to.js';
 
 // 旗鯖fork: コンカレントのアプリから戻る着地のページ（/signin/concrnt）。
 // ID Token・引換券・browserToken は、ログにも URL にも画面の文にも出さない。
@@ -61,8 +62,12 @@ let elsewhereProof: string | null = null;
 let resend: (() => void) | null = null;
 /** ページを離れる。このあとに届いた結果では、ログインも移動もしない */
 let leaving = false;
+/** 今のアカウントを切り替えている。途中でやめられないので、その間は閉じるボタンを止める */
+const loggingIn = ref(false);
 
 function leave(path: string): void {
+	// 先に決めた移動先を、あとから変えない
+	if (leaving) return;
 	leaving = true;
 	signin.value?.cancelConcrnt();
 	// 「戻る」でこのページに戻らないようにする
@@ -82,8 +87,7 @@ async function request(send: () => Promise<Result>): Promise<void> {
 
 function onResult(result: Result): void {
 	if ('returnTo' in result) {
-		// このページへ戻しても何も無いので、/ にする
-		returnTo = result.returnTo.split(/[?#]/u, 1)[0] === '/signin/concrnt' ? '/' : result.returnTo;
+		returnTo = safeReturnTo(result.returnTo);
 		if ($i != null) mode.value = result.mode;
 	}
 	switch (result.status) {
@@ -111,23 +115,31 @@ function onResult(result: Result): void {
 }
 
 function onError(err: unknown, send: () => Promise<Result>): void {
-	switch ((err as { id?: string } | null)?.id) {
+	const id = (err as { id?: unknown } | null | undefined)?.id;
+	switch (id) {
 		case 'e03a5f46-d309-4865-9b69-56282d94e1eb': { // 凍結
 			screen.value = null;
 			showSuspendedDialog().then(() => leave('/'));
 			break;
 		}
-		case '844e17d8-d336-4e51-b4c8-261573aec72c': // CONCRNT_REQUEST_EXPIRED
-		case 'eb3ea5f0-0356-4771-824d-01361da2e05b': { // CONCRNT_PROOF_EXPIRED
-			screen.value = { kind: 'view', view: { kind: 'landing-expired' } };
+		case '22d05606-fbcf-421a-a2db-b32610dcfd1b': // 回数の制限（ログインの API）
+		case 'd5826d14-3982-4d2e-8011-b9e9f02499ef': // 回数の制限（ふつうの API）
+		case 'b15a57c7-50dd-474d-a475-1e964d32878b': { // CONCRNT_SIGNIN_UNAVAILABLE
+			offerResend(send);
 			break;
 		}
-		// 通信の失敗・回数の制限など。サーバーが受け取っていなければ、同じ内容で続けられる
 		default: {
-			resend = () => { request(send); };
-			screen.value = { kind: 'view', view: { kind: 'start-failed' } };
+			// 通信の失敗は、サーバーが受け取っていなければ同じ内容で続けられる。
+			// CONCRNT_REQUEST_EXPIRED・CONCRNT_PROOF_EXPIRED とほかの API のエラーは、送り直しても変わらないのでログイン画面へ案内する
+			if (err instanceof Error && id == null) offerResend(send);
+			else screen.value = { kind: 'view', view: { kind: 'landing-expired' } };
 		}
 	}
+}
+
+function offerResend(send: () => Promise<Result>): void {
+	resend = () => { request(send); };
+	screen.value = { kind: 'view', view: { kind: 'start-failed' } };
 }
 
 function onRetry(): void {
@@ -150,9 +162,11 @@ async function finish(res: LoginResponse): Promise<void> {
 			await addSignedInAccount(res);
 			await leaveAfterAdded();
 		} else {
+			loggingIn.value = true;
 			await login(res.i, returnTo);
 		}
 	} catch {
+		loggingIn.value = false;
 		if (leaving) return;
 		screen.value = { kind: 'signin' };
 		os.alert({ type: 'error', title: i18n.ts.loginFailed, text: i18n.ts.tryAgain });
@@ -160,6 +174,7 @@ async function finish(res: LoginResponse): Promise<void> {
 }
 
 async function leaveAfterAdded(): Promise<void> {
+	if (leaving) return;
 	await os.alert({ type: 'success', text: i18n.ts._hata._concrnt._signin.accountAdded });
 	leave(returnTo);
 }
