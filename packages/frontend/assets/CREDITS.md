@@ -47,3 +47,19 @@ Hataskey UI V の環境音（`ui-v/sounds/` の `.m4a` 38 点）は、次の 21 
 - One frog（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/one-frog-s0819.html](https://bigsoundbank.com/one-frog-s0819.html)
 - Nocturnal insect #2（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/song-of-nocturnal-insect-2-s0425.html](https://bigsoundbank.com/song-of-nocturnal-insect-2-s0425.html)
 - Insect song #4（Joseph Sardin）、CC0 1.0、[https://bigsoundbank.com/insect-song-4-s3187.html](https://bigsoundbank.com/insect-song-4-s3187.html)
+
+### UI V の生活音
+
+`ui-v/sounds/life-ac70a4cd.m4a` は、2026年12月16日に BigSoundBank の各配布ページから手動でダウンロードした以下の WAV 9 件から作成しました。各 WAV の著作権欄には「[CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja) / WTFPL / Public domain」と記載されています。
+
+[生活音の定義](../src/ui/virtual/logic/life-sounds.ts)に記録した 14 区間を切り出し、帯域・音量・フェードを調整して、1 ファイルにまとめました（モノラル AAC、24 kHz）。
+
+- [Footsteps, Shoe on Concrete](https://bigsoundbank.com/footsteps-shoe-on-concrete-s0514.html)（Joseph Sardin）
+- [Man Footsteps on the Wooden Floor](https://bigsoundbank.com/man-footsteps-on-the-wooden-floor-s0165.html)（DavidGreck）
+- [Synthetic Coat Rubbed](https://bigsoundbank.com/synthetic-coat-rubbed-s1104.html)（Joseph Sardin）
+- [Dogs Breathing](https://bigsoundbank.com/dogs-breathing-s1547.html)（Joseph Sardin）
+- [Barking of a Spitz](https://bigsoundbank.com/barking-of-a-spitz-s0682.html)（Joseph Sardin）
+- [Spoon into a Mug of Coffee](https://bigsoundbank.com/spoon-into-a-mug-of-coffee-s0410.html)（Joseph Sardin）
+- [Children in the Street](https://bigsoundbank.com/children-in-the-street-s0370.html)（Joseph Sardin）
+- [Turned Page](https://bigsoundbank.com/turned-page-s0164.html)（DavidGreck）
+- [Splash, Small #1](https://bigsoundbank.com/splash-small-1-s1529.html)（Joseph Sardin）

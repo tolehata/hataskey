@@ -6,13 +6,16 @@
 // 道具（tools/make-sounds.mjs）が書いた音の一覧が、決まり（設計書 6.1）を守っているか。
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LIFE_BYTES, LIFE_CLIPS, LIFE_FILE } from '../life-sounds.js';
 import { SOUNDS, SOUND_VERSION, TOTAL_BYTES, SOUND_BASE } from '../sound-manifest.js';
 
 // 配る音のファイルの置き場所（packages/frontend/assets/ui-v/sounds/）
 const soundsDir = join(dirname(fileURLToPath(import.meta.url)), '../../../../../assets/ui-v/sounds');
+const credits = readFileSync(join(soundsDir, '../../CREDITS.md'), 'utf8');
 
 // マニフェストの全部の音の住所を集める
 const allSoundUrls = () => SOUNDS.map(s => SOUND_BASE + s.file);
@@ -21,8 +24,28 @@ const LOOP_IDS = ['fire-a', 'fire-b', 'wave', 'rain-light', 'rain-heavy', 'wind'
 const SHORT_SOURCES = { 'fire-a': 76.07, 'fire-b': 79.14, 'rain-light': 31.24, 'night-crickets': 66.5 };
 
 test('all the sound files together stay within 5,000,000 bytes', () => {
-	assert.ok(TOTAL_BYTES <= 5_000_000, `total ${TOTAL_BYTES}`);
+	const total = TOTAL_BYTES + LIFE_BYTES;
+	assert.ok(total <= 5_000_000, `total ${total}`);
 	assert.equal(TOTAL_BYTES, SOUNDS.reduce((sum, s) => sum + s.bytes, 0));
+});
+
+test('生活音の配信用ファイルはクレジットに記載した1件だけ', () => {
+	const files = readdirSync(soundsDir).filter(file => file.startsWith('life-'));
+	assert.deepEqual(files, [LIFE_FILE]);
+	assert.deepEqual(credits.match(/ui-v\/sounds\/life-[0-9a-f]{8}\.m4a/g), [`ui-v/sounds/${LIFE_FILE}`]);
+});
+
+test('生活音は内容に対応するファイル名を持ち、音の間に無音区間を設ける', () => {
+	const file = readFileSync(join(soundsDir, LIFE_FILE));
+	assert.equal(file.length, LIFE_BYTES);
+	assert.equal(LIFE_FILE, `life-${createHash('sha256').update(file).digest('hex').slice(0, 8)}.m4a`);
+	let end = 0;
+	for (const { offset, duration, recording } of Object.values(LIFE_CLIPS)) {
+		assert.ok(offset - end >= 0.05 && duration > 0);
+		assert.ok(credits.includes(`-s${recording}.html`));
+		end = offset + duration;
+	}
+	assert.ok(end < 10.89);
 });
 
 test('there are the thirteen loops the director expects', () => {
