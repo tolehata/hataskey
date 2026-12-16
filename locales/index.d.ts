@@ -51299,6 +51299,14 @@ export interface Locale extends ILocale {
         };
         "_mascotSettings": {
             /**
+             * 1行につき1項目です。変更した文章はすべての言語で共通です。
+             */
+            "termsEditorHint": string;
+            /**
+             * 既定の文章に戻す
+             */
+            "termsDefault": string;
+            /**
              * マスコットの設定
              */
             "settingsTitle": string;

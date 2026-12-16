@@ -15541,6 +15541,7 @@ export interface operations {
                         summalyProxy: string | null;
                         themeColor: string | null;
                         emojiRequestTermsUrl: string | null;
+                        mascotTerms: string | null;
                         tosUrl: string | null;
                         uri: string;
                         version: string;
@@ -19743,6 +19744,7 @@ export interface operations {
                     swPrivateKey?: string | null;
                     tosUrl?: string | null;
                     emojiRequestTermsUrl?: string | null;
+                    mascotTerms?: string | null;
                     repositoryUrl?: string | null;
                     feedbackUrl?: string | null;
                     impressumUrl?: string | null;
@@ -44246,6 +44248,7 @@ export interface operations {
                             maxPhrases: number;
                         };
                         consented: boolean;
+                        terms: string | null;
                         canUseMascot: boolean;
                     };
                 };

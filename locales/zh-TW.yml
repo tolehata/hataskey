@@ -13290,6 +13290,8 @@ _hata:
     minutesAgo: "{count}分鐘前"
     hoursAgo: "{count}小時前"
   _mascotSettings:
+    termsEditorHint: "每行一項。修改後所有語言都會顯示相同的條款。"
+    termsDefault: "還原預設文字"
     settingsTitle: "吉祥物設定"
     termsButton: "使用條款"
     loading: "正在載入…"

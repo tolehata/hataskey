@@ -23,7 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<template #header>
 		<span :class="$style.headerInner">
 			<span>{{ copy.settingsTitle }}</span>
-			<MkButton v-if="canUseMascot" :class="$style.termsBtn" rounded small @click="showTerms"><i class="ti ti-file-text"></i> {{ copy.termsButton }}</MkButton>
+			<MkButton v-if="canUseMascot" :class="$style.termsBtn" :disabled="loading || loadFailed" rounded small @click="termsOpen = true"><i class="ti ti-file-text"></i> {{ copy.termsButton }}</MkButton>
 		</span>
 	</template>
 
@@ -40,6 +40,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</div>
 
+		<div v-else-if="loadFailed" :class="$style.consent" role="alert">
+			<span>{{ copy.fetchFailed }}</span>
+			<MkButton @click="loadSettings">{{ i18n.ts.retry }}</MkButton>
+		</div>
+
 		<!-- 未同意: 同意ダイアログ -->
 		<div v-else-if="!consented" :class="$style.consent">
 			<div :class="$style.consentIcon"><i class="ti ti-mood-smile"></i></div>
@@ -47,7 +52,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div :class="$style.consentBody">
 				<p>{{ copy.consentBody }}</p>
 				<ul>
-					<li v-for="(t, i) in MASCOT_TERMS" :key="i">{{ t }}</li>
+					<li v-for="(t, i) in terms" :key="i">{{ t }}</li>
 				</ul>
 			</div>
 			<div :class="$style.consentBtns">
@@ -801,6 +806,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</template>
 	</div>
 </component>
+<Teleport v-if="termsOpen" to="body">
+	<MkModalWindow ref="termsDialog" :width="520" :height="600" fitContent @close="termsDialog?.close()" @esc="termsDialog?.close()" @closed="termsOpen = false">
+		<template #header>{{ copy.termsTitle }}</template>
+		<ol class="_gaps_s _selectable" :class="$style.termsList">
+			<li v-for="(term, index) in terms" :key="index">{{ term }}</li>
+		</ol>
+	</MkModalWindow>
+</Teleport>
 </template>
 
 <script lang="ts" setup>
@@ -824,6 +837,7 @@ import { chooseDriveFile } from '@/utility/drive.js';
 import * as os from '@/os.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import { mascotTermsLines } from '@/utility/mascot-terms.js';
 import { displaySettings, loadDisplaySettings, saveDisplaySettings, loadMascot, type MascotDisplaySettings } from '@/utility/mascot-store.js';
 
 const emit = defineEmits<{ (ev:'closed'):void }>();
@@ -855,21 +869,11 @@ let settingsClosed = false;
 onUnmounted(() => { settingsClosed = true; transferController?.abort(); });
 // 旗鯖fork: マスコット機能の利用可否(ロールポリシー)。未許可なら設定内容を出さない。
 const canUseMascot = computed(() => $i?.policies?.canUseMascot === true);
-// 旗鯖fork: 利用規約(同意ウィンドウと右上ボタンの両方から参照する)。
-const MASCOT_TERMS: string[] = [
-	copy.termImageRights,
-	copy.termProhibitedImages,
-	copy.termDisclaimer,
-	copy.termModeration,
-];
-// 右上ボタンから利用規約をいつでも確認できるようにする。
-function showTerms() {
-	os.alert({
-		type: 'info',
-		title: copy.termsTitle,
-		text: MASCOT_TERMS.map((t, i) => `${i + 1}. ${t}`).join('\n\n'),
-	});
-}
+// 同意前も見返すときも、同じ規約をプレーンテキストで表示する。
+const terms = ref<string[]>([]);
+const termsOpen = ref(false);
+const termsDialog = shallowRef<SettingsWindowHandle>();
+const loadFailed = ref(false);
 const characters = ref<Character[]>([]);
 const activeCharIdx = ref(0);
 const showName = ref(false);
@@ -1156,10 +1160,15 @@ watch([activeCharIdx, () => activeChar.value?.phrases.length], () => {
 
 function genId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
-onMounted(async () => {
-	await loadDisplaySettings();
+onMounted(loadSettings);
+
+async function loadSettings() {
+	loading.value = true;
+	loadFailed.value = false;
 	try {
+		await loadDisplaySettings();
 		const res = await misskeyApi('hata/mascot/get', {});
+		terms.value = mascotTermsLines(res.terms);
 		consented.value = res.consented === true;
 		limits.value = {
 			maxCharacters: res.limits?.maxCharacters ?? 3,
@@ -1250,14 +1259,15 @@ onMounted(async () => {
 		showName.value = data.showName === true;
 		const ai = characters.value.findIndex(c => c.id === data.activeCharacterId);
 		activeCharIdx.value = ai >= 0 ? ai : 0;
-	} catch (err) {
-		os.alert({ type: 'error', text: copy.fetchFailed });
+	} catch {
+		loadFailed.value = true;
 	} finally {
 		loading.value = false;
 	}
-});
+}
 
 async function agree() {
+	if (loading.value || loadFailed.value || !canUseMascot.value || !terms.value.length) return;
 	try {
 		await misskeyApi('hata/consent/update', { type: 'mascot', agree: true });
 		consented.value = true;
@@ -2274,6 +2284,8 @@ defineProps<{ embedded?: boolean }>();
 .consentIcon { font-size:2.4rem; opacity:.85; }
 .consentTitle { font-size:1.1rem; font-weight:700; }
 .consentBody { text-align:left; font-size:.88rem; line-height:1.7; opacity:.9; }
+.termsList { margin: 0; padding: 20px 24px 20px 42px; line-height: 1.7; }
+.termsList, .consentBody { overflow-wrap: anywhere; }
 .consentBody ul { margin:8px 0 0; padding-left:1.3em; }
 .consentBtns { display:flex; justify-content:center; gap:12px; flex-wrap:wrap; margin-top:8px; }
 .card { background: var(--MI_THEME-panel); border:1px solid var(--MI_THEME-divider); border-radius:14px; padding:14px 16px; }

@@ -406,6 +406,10 @@ export class MiMeta {
 	@Column('varchar', { length: 1024, nullable: true })
 	public emojiRequestTermsUrl: string | null;
 
+	// 未設定なら、各利用者の言語で既定の規約を表示する。
+	@Column('text', { nullable: true })
+	public mascotTerms: string | null;
+
 	@Column('varchar', {
 		length: 1024,
 		default: 'https://github.com/tolehata/hataskey',

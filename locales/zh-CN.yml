@@ -12626,6 +12626,8 @@ _hata:
     minutesAgo: "{count}分钟前"
     hoursAgo: "{count}小时前"
   _mascotSettings:
+    termsEditorHint: "每行一项。修改后所有语言都将显示相同的条款。"
+    termsDefault: "恢复默认文本"
     settingsTitle: "吉祥物设置"
     termsButton: "使用条款"
     loading: "正在加载…"

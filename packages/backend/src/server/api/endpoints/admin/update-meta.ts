@@ -124,6 +124,7 @@ export const paramDef = {
 		swPrivateKey: { type: 'string', nullable: true },
 		tosUrl: { type: 'string', nullable: true },
 		emojiRequestTermsUrl: { type: 'string', maxLength: 1024, nullable: true },
+		mascotTerms: { type: 'string', maxLength: 10000, nullable: true },
 		repositoryUrl: { type: 'string', nullable: true },
 		feedbackUrl: { type: 'string', nullable: true },
 		impressumUrl: { type: 'string', nullable: true },
@@ -553,6 +554,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				set.swPrivateKey = ps.swPrivateKey;
 			}
 
+			if (ps.mascotTerms !== undefined) {
+				set.mascotTerms = ps.mascotTerms?.split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean).join('\n') || null;
+			}
+
 			if (ps.emojiRequestTermsUrl !== undefined) {
 				if (ps.emojiRequestTermsUrl !== null) {
 					try {
@@ -943,7 +948,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (set.enableServerMachineStats === true) {
 				const serverStatsService: ServerStatsService = await this.moduleRef.resolve(ServerStatsService);
 				await serverStatsService.start();
-			} else {
+			} else if (set.enableServerMachineStats === false) {
 				const serverStatsService: ServerStatsService = await this.moduleRef.resolve(ServerStatsService);
 				serverStatsService.dispose();
 			}

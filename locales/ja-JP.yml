@@ -13333,6 +13333,8 @@ _hata:
     minutesAgo: "{count}分前"
     hoursAgo: "{count}時間前"
   _mascotSettings:
+    termsEditorHint: "1行につき1項目です。変更した文章はすべての言語で共通です。"
+    termsDefault: "既定の文章に戻す"
     settingsTitle: "マスコットの設定"
     termsButton: "利用規約"
     loading: "読み込み中…"
