@@ -47,7 +47,8 @@ const externalDivider = topTabs.children.findIndex(node => node.type === 1 && no
 if (externalDivider < 0) throw new Error('Missing native tab row');
 const nativeTabRow = topTabs.children.slice(0, externalDivider).map(node => node.loc.source).join('');
 const transition = element(node => node.tag === 'Transition' && prop(node, 'beforeLeave') === 'prepareTimelineLeave');
-const timelineWrapper = element(node => node.children.includes(transition));
+const timelineStage = element(node => node.children.includes(transition));
+const timelineWrapper = element(node => node.children.includes(timelineStage));
 const compiled = compileTemplate({
 	source: `<div><div data-topbar><div ref="topNavStackEl"><nav data-highlight-tabs>${nativeTabRow}</nav></div></div><div ref="contentEl" data-scroll-container>${timelineWrapper.loc.source}</div></div>`,
 	filename, id: 'simple-highlights-test',
@@ -140,6 +141,7 @@ async function mount(manualMotion = false, allowed = (_id: string) => true) {
 			'simpleUi.topNav': Vue.ref([{ id: 'local', icon: 'ti ti-planet', label: 'Local', visible: true }, { id: 'following', icon: 'ti ti-home', label: 'Home', visible: true }]),
 			'simpleUi.showTrendingTab': Vue.ref(true), 'simpleUi.showHatadyTab': Vue.ref(true),
 		} },
+		timelineSwitchMotion: createHataTimelineSwitchMotion({ motion: () => false, direction: () => 1, scroller: () => null }),
 		pullRefresh: { reset: vi.fn() }, mainRouter: { push: vi.fn() }, timelinePickerKind: Vue.ref(null),
 		miLocalStorage: { setItem: vi.fn() },
 		i18n: { ts: { _hata: { _hataskeyUi3: { tabTrending: 'Trending', tabHatady: 'Hatady' }, _highlights: { title: 'Highlights', travelling: 'Travelling', unavailable: 'Unavailable', jumpFailed: 'Failed', latest: 'Latest' } } } },
@@ -171,7 +173,6 @@ async function mount(manualMotion = false, allowed = (_id: string) => true) {
 				...bindings, ...state, $style: classes,
 				simpleMenuDisplayLabel: (_id: string, label: string) => label, playSimpleNavMotion: vi.fn(), playNavbarIconMotion: vi.fn(),
 				topTabReveal: createHataTopTabRevealHooks({ motion: () => false }),
-				timelineSwitchMotion: createHataTimelineSwitchMotion({ motion: () => false, direction: () => 1, scroller: () => null }),
 				showFixedPostForm: true, isExternalTab: false, isHatadyTab: Vue.computed(() => tab.value === 'hatady'), isConcrntTab: false, concrntMounted: false,
 				timelineGlassBg: false, normalLtlVoteActive: false, nativeNavbarVisible: false,
 				ltlEmojiVoteEffects: null, ltlEmojiVoteNavbarTarget: null, emojiVoteNavbarState: {},

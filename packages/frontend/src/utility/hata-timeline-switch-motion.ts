@@ -3,12 +3,11 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// Hataskey UI のタイムラインのタブを替えたとき、前の TL と次の TL を重ねて同時に横へ滑らせる（Transition の JS フック）。
-// - 前の TL は、見えていた位置のまま浮かせて（position:absolute）残し、スクロールは次の TL のために先頭へ戻す。
-// - 次の TL は横に控えさせ、読み込み中の表示が消えるまで（長くても maxWait まで）待ってから、両方を一緒に滑らせる。
-// - 動きは TL の列の中だけに見せる（clip-path）。PC の広い画面でも、列の外の余白を TL が横切らない。
-
-import { HATA_TOP_TAB_DURATION, HATA_TOP_TAB_EASING } from '@/utility/hata-top-tab-motion.js';
+// Hataskey UI のタイムラインのタブの切り替え。Misskey UI（MkSwiper.vue）と同じ感触にそろえる。
+// - 横にスワイプしている間は、TL が指についてくる（drag）。指を離して替わらなければ、元の位置へ戻す（release）。
+// - タブが替わったら、前の TL は今の位置から外へ、次の TL はその隣から内へ、並んだまま一緒に滑らせる（Transition の JS フック）。
+// - 動かすのは transform だけ。clip-path なども一緒に動かすと、ブラウザのメインの処理に乗り、ノートの描画と重なってコマが落ちる
+//   （すりガラスのぼかしも切れてちらつく）。列からはみ出た分は、外側の枠（simple.vue の .timelineStage）が隠す。
 
 type Direction = 1 | -1;
 
@@ -16,13 +15,9 @@ type Options = {
 	motion: () => boolean;
 	/** 次の TL が来る向き。1 なら右から入り、前の TL は左へ出る */
 	direction: () => Direction;
-	/** TL をスクロールさせている入れ物（前の TL を浮かせる基準） */
+	/** TL をスクロールさせている入れ物 */
 	scroller: () => HTMLElement | null;
-	/** 次の TL の中身が見せられる状態か（読み込み中の表示が消えたか） */
-	isReady?: (element: HTMLElement) => boolean;
 	duration?: number;
-	maxWait?: number;
-	now?: () => number;
 	requestFrame?: (callback: FrameRequestCallback) => number;
 	cancelFrame?: (handle: number) => void;
 };
@@ -35,11 +30,14 @@ type Moving = {
 	width: number;
 	animation: Animation | null;
 };
+type Leaving = Moving & { visualTop: number };
 
-/** 列の外にはみ出た分を隠す。offset だけ横にずれた要素の、元の列に重なる所だけを見せる */
-export function timelineSwitchClip(offset: number): string {
-	return `inset(0px ${Math.max(0, offset)}px 0px ${Math.max(0, -offset)}px)`;
-}
+/** MkSwiper の切り替えと同じ長さ・曲がり方。出だしと終わりがゆるく、ちかちかしない */
+export const TIMELINE_SWITCH_DURATION = 300;
+export const TIMELINE_SWITCH_EASING = 'cubic-bezier(0.65, 0.05, 0.36, 1)';
+/** 並んで滑る前の TL と次の TL の間（px） */
+export const TIMELINE_SWITCH_GAP = 24;
+const SPRING_BACK_DURATION = 200;
 
 /** 動いている途中の要素の、今の横のずれ（transform の translateX）を読む */
 export function readTranslateX(element: HTMLElement): number {
@@ -55,157 +53,241 @@ export function readTranslateX(element: HTMLElement): number {
 }
 
 export function createHataTimelineSwitchMotion(options: Options) {
-	const duration = options.duration ?? HATA_TOP_TAB_DURATION;
-	const maxWait = options.maxWait ?? 450;
-	const now = options.now ?? (() => performance.now());
+	const duration = options.duration ?? TIMELINE_SWITCH_DURATION;
 	const requestFrame = options.requestFrame ?? ((callback: FrameRequestCallback) => window.requestAnimationFrame(callback));
 	const cancelFrame = options.cancelFrame ?? ((handle: number) => window.cancelAnimationFrame(handle));
-	const isReady = options.isReady ?? (() => true);
-	let leaving: Moving[] = [];
-	let entering: (Moving & { started: boolean; waitingSince: number }) | null = null;
-	let waitFrame: number | null = null;
-	let direction: Direction = 1;
+	let leaving: Leaving[] = [];
+	let entering: (Moving & { started: boolean }) | null = null;
+	/** 指についてきている TL と、元の位置へ戻っている途中の TL */
+	let dragged: { element: HTMLElement; offset: number } | null = null;
+	let returning: { element: HTMLElement; animation: Animation } | null = null;
+	let startFrame: number | null = null;
+	let captured: { scrollTop: number } | null = null;
 
-	const canAnimate = (element: Element): element is HTMLElement =>
+	const canAnimate = (element: unknown): element is HTMLElement =>
 		options.motion() && element instanceof HTMLElement && typeof element.animate === 'function';
+	const isHidden = (element: HTMLElement) => window.getComputedStyle(element).display === 'none';
 
-	function settleScroller() {
-		if (leaving.length > 0 || entering) return;
+	function mark() {
+		const scroller = options.scroller();
+		if (scroller) scroller.dataset.timelineSwitching = 'true';
+	}
+
+	function unmarkIfIdle() {
+		if (leaving.length > 0 || entering || dragged || returning) return;
 		const scroller = options.scroller();
 		if (scroller) delete scroller.dataset.timelineSwitching;
 	}
 
 	function clearStyles(element: HTMLElement) {
-		for (const name of ['position', 'top', 'left', 'width', 'margin', 'transform', 'clip-path', 'pointer-events', 'z-index']) element.style.removeProperty(name);
+		for (const name of ['position', 'top', 'left', 'width', 'margin', 'transform', 'will-change', 'pointer-events']) element.style.removeProperty(name);
 	}
 
-	function stopWaiting() {
-		if (waitFrame != null) cancelFrame(waitFrame);
-		waitFrame = null;
-	}
-
-	function animate(item: Moving, to: number, onFinish: () => void) {
+	function slide(element: HTMLElement, from: number, to: number, length: number, easing: string, onFinish: () => void): Animation | null {
+		let animation: Animation;
 		try {
-			item.animation = item.element.animate([
-				{ transform: `translateX(${item.from}px)`, clipPath: timelineSwitchClip(item.from) },
-				{ transform: `translateX(${to}px)`, clipPath: timelineSwitchClip(to) },
-			], { duration, easing: HATA_TOP_TAB_EASING, fill: 'forwards' });
+			animation = element.animate([
+				{ transform: `translateX(${from}px)` },
+				{ transform: `translateX(${to}px)` },
+			], { duration: length, easing, fill: 'forwards' });
 		} catch {
 			onFinish();
-			return;
+			return null;
 		}
-		const animation = item.animation;
-		animation.finished.then(() => { if (item.animation === animation) onFinish(); }, () => {});
+		// 途中で止めた（cancel した）動きの finished は reject されるので、片付けは止めた側が行う
+		animation.finished.then(onFinish, () => {});
+		return animation;
 	}
 
-	function finishLeaving(item: Moving) {
+	/** 指で引いた分・戻っている途中の分のずれを受け取り、その TL から手を離す */
+	function takeOffset(element: HTMLElement): number {
+		if (dragged?.element === element) {
+			const offset = dragged.offset;
+			dragged = null;
+			return offset;
+		}
+		if (returning?.element === element) {
+			const offset = readTranslateX(element);
+			returning.animation.cancel();
+			returning = null;
+			return offset;
+		}
+		return 0;
+	}
+
+	/** 前の TL を、見えていた高さのまま浮かせる。固定の投稿欄の出入りで枠の位置が変わっても、ずれない */
+	function pin(item: Leaving) {
+		const stageTop = item.element.parentElement?.getBoundingClientRect().top ?? 0;
+		item.element.style.top = `${item.visualTop - stageTop}px`;
+	}
+
+	function finishLeaving(item: Leaving) {
 		leaving = leaving.filter(other => other !== item);
+		// 先に隠して（外して）から片付ける。逆にすると、元の位置に一瞬だけ戻って見える
 		item.done();
-		settleScroller();
+		item.animation?.cancel();
+		clearStyles(item.element);
+		unmarkIfIdle();
 	}
 
-	/** 待っている前の TL と、控えている次の TL を、一緒に滑らせる */
 	function start() {
-		stopWaiting();
+		startFrame = null;
+		const direction = options.direction();
 		for (const item of leaving) {
 			if (item.animation) continue;
-			animate(item, -direction * item.width, () => finishLeaving(item));
+			pin(item);
+			item.animation = slide(item.element, item.from, -direction * (item.width + TIMELINE_SWITCH_GAP), duration, TIMELINE_SWITCH_EASING, () => finishLeaving(item));
 		}
 		const next = entering;
 		if (!next || next.started) return;
 		next.started = true;
-		animate(next, 0, () => {
+		next.animation = slide(next.element, next.from, 0, duration, TIMELINE_SWITCH_EASING, () => {
 			if (entering !== next) return;
 			entering = null;
-			next.animation?.cancel();
 			clearStyles(next.element);
+			next.animation?.cancel();
 			next.done();
-			settleScroller();
+			unmarkIfIdle();
 		});
 	}
 
-	function waitUntilReady() {
-		stopWaiting();
-		const check = () => {
-			waitFrame = null;
-			const next = entering;
-			if (!next || next.started) return;
-			if (isReady(next.element) || now() - next.waitingSince >= maxWait) { start(); return; }
-			waitFrame = requestFrame(check);
-		};
-		// 次の TL が「読み込み中」を描くのは、差し込まれた次の描画から。1 フレーム置いてから見る
-		waitFrame = requestFrame(check);
+	/** 前と次の両方がそろう次の描画の直前に、一緒に動かし始める */
+	function scheduleStart() {
+		startFrame ??= requestFrame(start);
+	}
+
+	/** タブが替わった瞬間（画面が書き換わる前）に呼び、見えていたスクロールの位置を控える */
+	function prepare() {
+		const scroller = options.scroller();
+		if (!scroller || !options.motion()) return;
+		const current = { scrollTop: scroller.scrollTop };
+		captured = current;
+		requestFrame(() => { if (captured === current) captured = null; });
 	}
 
 	function onLeave(element: Element, done: () => void) {
-		if (!canAnimate(element)) { done(); return; }
-		direction = options.direction();
-		let from = 0;
+		// 隠れている TL（CTL を見ている間の通常の TL）は、動かさずに外す
+		if (!canAnimate(element) || isHidden(element)) { done(); return; }
+		let from = takeOffset(element);
 		if (entering?.element === element) {
 			// 入ってくる途中で、また別のタブへ替えた
 			const interrupted = entering;
 			entering = null;
-			stopWaiting();
 			if (!interrupted.started) {
 				// まだ見せていない TL は、滑らせずにそのまま外す
-				clearStyles(element);
 				done();
-				settleScroller();
+				clearStyles(element);
+				unmarkIfIdle();
 				return;
 			}
 			from = readTranslateX(element);
 			interrupted.animation?.cancel();
-			interrupted.animation = null;
 		}
 		const scroller = options.scroller();
-		const scrollTop = scroller?.scrollTop ?? 0;
 		const width = element.offsetWidth || scroller?.clientWidth || 0;
-		const top = element.offsetTop - scrollTop;
-		const left = element.offsetLeft;
+		const scrollTop = captured?.scrollTop ?? scroller?.scrollTop ?? 0;
+		const stageTop = element.parentElement?.getBoundingClientRect().top ?? 0;
+		const item: Leaving = { element, done, from, width, animation: null, visualTop: stageTop + (scroller?.scrollTop ?? 0) - scrollTop };
+		mark();
 		// 前の TL は見えていた位置のまま浮かせ、次の TL のためにスクロールを先頭へ戻す
 		element.style.position = 'absolute';
-		element.style.top = `${top}px`;
-		element.style.left = `${left}px`;
-		element.style.width = `${width}px`;
+		element.style.left = '0';
+		element.style.width = '100%';
 		element.style.margin = '0';
 		element.style.pointerEvents = 'none';
+		element.style.willChange = 'transform';
 		element.style.transform = `translateX(${from}px)`;
-		element.style.clipPath = timelineSwitchClip(from);
-		if (scroller) {
-			scroller.dataset.timelineSwitching = 'true';
-			scroller.scrollTop = 0;
-		}
-		leaving.push({ element, done, from, width, animation: null });
-		// 次の TL が来ない（同じ入れ物のまま消えた）ときも、前の TL だけは滑らせて外す
-		requestFrame(() => { if (!entering) start(); });
+		if (scroller) scroller.scrollTop = 0;
+		pin(item);
+		leaving.push(item);
+		scheduleStart();
 	}
 
 	function onEnter(element: Element, done: () => void) {
-		if (!canAnimate(element)) { done(); return; }
-		direction = options.direction();
-		const scroller = options.scroller();
-		const width = element.offsetWidth || leaving.at(-1)?.width || scroller?.clientWidth || 0;
-		const from = direction * width;
+		if (!canAnimate(element) || isHidden(element)) { done(); return; }
+		const direction = options.direction();
+		const returned = leaving.find(item => item.element === element);
+		let from: number;
+		if (returned) {
+			// 出ていく途中の TL へ戻った（CTL は同じ入れ物を使い回す）。今の位置から引き返す
+			from = readTranslateX(element);
+			leaving = leaving.filter(item => item !== returned);
+			returned.animation?.cancel();
+			clearStyles(element);
+		} else {
+			const previous = leaving.at(-1);
+			const width = element.offsetWidth || previous?.width || options.scroller()?.clientWidth || 0;
+			// 前の TL の隣に並べる。指で引いた分だけ、次の TL も近くから入る
+			from = (previous?.from ?? 0) + direction * (width + TIMELINE_SWITCH_GAP);
+		}
+		mark();
+		element.style.willChange = 'transform';
 		element.style.transform = `translateX(${from}px)`;
-		element.style.clipPath = timelineSwitchClip(from);
-		if (scroller) scroller.dataset.timelineSwitching = 'true';
-		entering = { element, done, from, width, animation: null, started: false, waitingSince: now() };
-		waitUntilReady();
+		entering = { element, done, from, width: element.offsetWidth, animation: null, started: false };
+		scheduleStart();
+	}
+
+	/** 指についてこさせる */
+	function drag(element: unknown, offset: number) {
+		if (!canAnimate(element) || leaving.length > 0 || entering) return;
+		if (dragged?.element !== element) {
+			takeOffset(element);
+			mark();
+			element.style.willChange = 'transform';
+		}
+		dragged = { element, offset };
+		element.style.transform = `translateX(${offset}px)`;
+	}
+
+	/** 指を離した。同じ回にタブが替わって onLeave が受け取っていなければ、次の描画で元の位置へ戻し始める */
+	function release() {
+		const item = dragged;
+		if (!item) return;
+		requestFrame(() => {
+			if (dragged !== item) return;
+			dragged = null;
+			const finish = () => {
+				if (returning?.element !== item.element) return;
+				clearStyles(item.element);
+				returning.animation.cancel();
+				returning = null;
+				unmarkIfIdle();
+			};
+			const animation = item.offset === 0 ? null : slide(item.element, item.offset, 0, SPRING_BACK_DURATION, 'ease-out', finish);
+			if (animation) {
+				returning = { element: item.element, animation };
+			} else {
+				clearStyles(item.element);
+				unmarkIfIdle();
+			}
+		});
+	}
+
+	/** 指で引いた分を、ほかの動き（ハイライトの出入り）へ引き渡す */
+	function handOver(): number {
+		const element = dragged?.element ?? returning?.element;
+		if (!element) return 0;
+		const offset = takeOffset(element);
+		clearStyles(element);
+		unmarkIfIdle();
+		return offset;
 	}
 
 	/** 画面を離れるときに、動きを止めて片付ける */
 	function dispose() {
-		stopWaiting();
-		for (const item of leaving) { item.animation?.cancel(); item.done(); }
-		leaving = [];
+		if (startFrame != null) cancelFrame(startFrame);
+		startFrame = null;
+		handOver();
+		for (const item of [...leaving]) finishLeaving(item);
 		if (entering) {
-			entering.animation?.cancel();
-			clearStyles(entering.element);
-			entering.done();
+			const item = entering;
 			entering = null;
+			item.animation?.cancel();
+			clearStyles(item.element);
+			item.done();
 		}
-		settleScroller();
+		unmarkIfIdle();
 	}
 
-	return { onLeave, onEnter, dispose };
+	return { prepare, onLeave, onEnter, drag, release, handOver, dispose };
 }

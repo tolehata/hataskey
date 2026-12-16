@@ -94,4 +94,52 @@ describe('timeline tab gestures', () => {
 		gestures.wheel(wheel(scroller, 100)); expect(blocksTimelineTabGesture(scroller, root)).toBe(true);
 		expect(moves).not.toHaveBeenCalled();
 	});
+
+	it('follows the finger once horizontal, up to the limit, and releases after the move', () => {
+		const { root } = fixture();
+		const calls: string[] = [];
+		const drag = vi.fn();
+		const gestures = createTimelineTabGestures({
+			enabled: () => true, root: () => root, canMove: direction => direction === 1,
+			move: () => { calls.push('move'); }, drag, release: () => { calls.push('release'); },
+		});
+		controllers.push(gestures);
+		const start = touch(root, [point(300)]); Object.assign(start, { currentTarget: root });
+		gestures.touchStart(start);
+		gestures.touchMove(touch(root, [point(292)]));
+		expect(drag).not.toHaveBeenCalled();
+		gestures.touchMove(touch(root, [point(268)]));
+		expect(drag).toHaveBeenLastCalledWith(root, -20, 1);
+		// Vertical wobble after the lock neither cancels nor stops the follow.
+		gestures.touchMove(touch(root, [point(240, 90)]));
+		expect(drag).toHaveBeenLastCalledWith(root, -48, 1);
+		gestures.touchMove(touch(root, [point(0, 90)]));
+		expect(drag).toHaveBeenLastCalledWith(root, -120, 1);
+		// Pulling back past the start toward a side without a tab stays put.
+		gestures.touchMove(touch(root, [point(360)]));
+		expect(drag).toHaveBeenLastCalledWith(root, 0, -1);
+		gestures.touchMove(touch(root, [point(200, 90)]));
+		gestures.touchEnd(touch(root, [], [point(200, 90)]));
+		expect(calls).toEqual(['move', 'release']);
+	});
+
+	it('releases without moving for a short, cancelled or reset drag, and never for a vertical one', () => {
+		const { root } = fixture();
+		const release = vi.fn(), move = vi.fn();
+		const gestures = createTimelineTabGestures({ enabled: () => true, root: () => root, canMove: () => true, move, drag: vi.fn(), release });
+		controllers.push(gestures);
+		const finishers = [
+			() => gestures.touchEnd(touch(root, [], [point(60)])),
+			() => gestures.touchCancel(),
+			() => gestures.reset(),
+			() => gestures.touchMove(touch(root, [point(60), point(90, 0, 2)])),
+		];
+		for (const [index, finish] of finishers.entries()) {
+			gestures.touchStart(touch(root, [point(100)])); gestures.touchMove(touch(root, [point(60)])); finish();
+			expect(release).toHaveBeenCalledTimes(index + 1);
+		}
+		gestures.touchStart(touch(root, [point(100)])); gestures.touchMove(touch(root, [point(95, 40)])); gestures.touchEnd(touch(root, [], [point(0, 40)]));
+		expect(release).toHaveBeenCalledTimes(finishers.length);
+		expect(move).not.toHaveBeenCalled();
+	});
 });

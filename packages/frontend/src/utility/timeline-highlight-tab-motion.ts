@@ -17,12 +17,13 @@ export function createTimelineHighlightTabMotion(options: { motion: () => boolea
 		animation = null;
 	}
 
-	function play(element: HTMLElement | null, phase: 'leave' | 'enter', direction: -1 | 1): Promise<boolean> {
+	function play(element: HTMLElement | null, phase: 'leave' | 'enter', direction: -1 | 1, from = 0): Promise<boolean> {
 		stop(false);
 		if (!element || !options.motion() || typeof element.animate !== 'function') return Promise.resolve(true);
 		const ownGeneration = generation;
-		const visible = { opacity: 1, transform: 'translateX(0)' };
-		const hidden = { opacity: 0, transform: `translateX(${direction * (phase === 'leave' ? -24 : 24)}px)` };
+		// from は、スワイプの指についてきていた分。元の位置へ戻さず、そこから続けて外へ出す
+		const visible = { opacity: 1, transform: from === 0 ? 'translateX(0)' : `translateX(${from}px)` };
+		const hidden = { opacity: 0, transform: `translateX(${from + direction * (phase === 'leave' ? -24 : 24)}px)` };
 		try {
 			animation = element.animate(phase === 'leave' ? [visible, hidden] : [hidden, visible], {
 				duration: phase === 'leave' ? 120 : 180,

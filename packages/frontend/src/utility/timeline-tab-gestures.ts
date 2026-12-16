@@ -17,20 +17,32 @@ export function blocksTimelineTabGesture(target: EventTarget | null, root: HTMLE
 	return false;
 }
 
+/** 横の動きと見なすまでの距離と、指についてこさせる距離の上限（px。上限は MkSwiper と同じ） */
+const TOUCH_SLOP = 12;
+const MAX_DRAG_DISTANCE = 120;
+
 /** One horizontal gesture switches at most one tab, including trackpad inertia. */
 export function createTimelineTabGestures(options: {
 	enabled: () => boolean;
 	root: () => HTMLElement | null;
 	canMove: (direction: TimelineTabDirection, source: TimelineTabGestureSource) => boolean;
 	move: (direction: TimelineTabDirection, source: TimelineTabGestureSource) => void;
+	/** 横のスワイプの間、指の動きに合わせて呼ぶ。offset は、つまずかないように遊びの分を引いた横のずれ */
+	drag?: (element: EventTarget | null, offset: number, direction: TimelineTabDirection) => void;
+	/** 指を離した・やめた。タブが替わるときは move のあとに呼ぶ */
+	release?: () => void;
 }) {
-	let touch: { id: number; x: number; y: number } | null = null;
+	let touch: { id: number; x: number; y: number; element: EventTarget | null; horizontal: boolean } | null = null;
 	let wheelX = 0;
 	let wheelMoved = false;
 	let wheelTimer: number | undefined;
 	let lockUntil = 0;
 	const blocked = (target: EventTarget | null) => blocksTimelineTabGesture(target, options.root());
-	function cancelTouch() { touch = null; }
+	function cancelTouch() {
+		const dragging = touch?.horizontal;
+		touch = null;
+		if (dragging) options.release?.();
+	}
 	function reset() {
 		cancelTouch();
 		window.clearTimeout(wheelTimer);
@@ -43,7 +55,7 @@ export function createTimelineTabGestures(options: {
 		cancelTouch();
 		if (!options.enabled() || Date.now() < lockUntil || event.touches.length !== 1 || blocked(event.target)) return;
 		const point = event.touches[0];
-		touch = { id: point.identifier, x: point.clientX, y: point.clientY };
+		touch = { id: point.identifier, x: point.clientX, y: point.clientY, element: event.currentTarget, horizontal: false };
 	}
 	function touchMove(event: TouchEvent) {
 		if (!touch) return;
@@ -53,19 +65,35 @@ export function createTimelineTabGestures(options: {
 		const dx = point.clientX - touch.x;
 		const dy = point.clientY - touch.y;
 		// Once vertical scrolling starts, ending sideways must not switch a tab.
-		if (Math.abs(dy) > Math.max(12, Math.abs(dx))) { cancelTouch(); return; }
+		if (!touch.horizontal && Math.abs(dy) > Math.max(TOUCH_SLOP, Math.abs(dx))) { cancelTouch(); return; }
 		const direction = dx < 0 ? 1 : -1;
-		if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2 && options.canMove(direction, 'touch') && event.cancelable) event.preventDefault();
+		const movable = options.canMove(direction, 'touch');
+		if (!touch.horizontal) {
+			if (Math.abs(dx) <= TOUCH_SLOP || Math.abs(dx) <= Math.abs(dy) * 1.2 || !movable) return;
+			// 一度横に動き出したら、指を離すまで横のスワイプとして扱う（途中で縦にぶれても止めない）
+			touch.horizontal = true;
+		}
+		if (event.cancelable) event.preventDefault();
+		const distance = Math.min(Math.max(0, Math.abs(dx) - TOUCH_SLOP), MAX_DRAG_DISTANCE);
+		options.drag?.(touch.element, movable && distance > 0 ? -direction * distance : 0, direction);
 	}
 	function touchEnd(event: TouchEvent) {
 		const started = touch;
-		cancelTouch();
-		if (!started || !options.enabled() || Date.now() < lockUntil || event.touches.length !== 0) return;
+		touch = null;
+		if (!started) return;
+		finishTouch(started, event);
+		if (started.horizontal) options.release?.();
+	}
+
+	/** 指を離した所で、隣のタブへ替えるかを決める */
+	function finishTouch(started: NonNullable<typeof touch>, event: TouchEvent) {
+		if (!options.enabled() || Date.now() < lockUntil || event.touches.length !== 0) return;
 		const point = Array.from(event.changedTouches).find(item => item.identifier === started.id);
 		if (!point) return;
 		const dx = point.clientX - started.x;
 		const dy = point.clientY - started.y;
-		if (Math.abs(dx) < 60 || Math.abs(dx) <= Math.abs(dy) * 1.2 || Math.abs(dy) > 50) return;
+		if (Math.abs(dx) < 60) return;
+		if (!started.horizontal && (Math.abs(dx) <= Math.abs(dy) * 1.2 || Math.abs(dy) > 50)) return;
 		const direction = dx < 0 ? 1 : -1;
 		if (!options.canMove(direction, 'touch')) return;
 		lockUntil = Date.now() + 450;
