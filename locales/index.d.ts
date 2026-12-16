@@ -53150,6 +53150,10 @@ export interface Locale extends ILocale {
              */
             "introduction": string;
             /**
+             * 外部アカウント連携を有効にする
+             */
+            "enable": string;
+            /**
              * 接続先サーバーを選択してください。
              */
             "chooseServer": string;
@@ -53460,6 +53464,10 @@ export interface Locale extends ILocale {
              * この連携を利用する
              */
             "useConnection": string;
+            /**
+             * Misskey 連携を利用する
+             */
+            "useMisskeyConnection": string;
             /**
              * 「この連携を利用する」をオンにすると、この設定を利用できます。
              */

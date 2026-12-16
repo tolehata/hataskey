@@ -118,7 +118,7 @@ describe('settings-search-v2', () => {
 
 	test('外部通知の関連先はcontrol IDに依存せず連携の有効設定へ結び、タイムライン設定は混ぜない', () => {
 		const items = [
-			{ stableId: 'settings.control.external-enabled-native', label: '外部アカウント連携を有効にする', preferenceKeys: ['external.enabled'] },
+			{ stableId: 'settings.control.external-enabled-native', label: 'Misskey 連携を利用する', preferenceKeys: ['external.enabled'] },
 			{ stableId: 'settings.control.external-toast-native', label: '外部通知のポップアップを無効化', preferenceKeys: ['external.disableNotificationToast'] },
 			{ stableId: 'settings.control.external-timeline-native', label: '外部ホームタイムラインを表示', preferenceKeys: ['external.enableOHTL'] },
 		].map((item, index) => ({ ...item, route: '/settings/external-account', aliases: [], sourceFile: 'src/components/external-account/MisskeyConnection.vue', sourceLine: index + 1, destructive: false, sourceSemanticGroupId: 'settings.semantic.feature.external-account-linking' }));

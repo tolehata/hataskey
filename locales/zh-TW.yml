@@ -13755,6 +13755,7 @@ _hata:
     miAuthApplicationName: "Hataskey 連接"
     searchKeyword: "外部"
     introduction: "連接外部伺服器後，可以查看該伺服器的時間軸，也可以建立貼文、反應、回覆和轉發貼文。"
+    enable: "啟用外部帳戶連接"
     chooseServer: "請選擇要連接的伺服器。"
     destination: "連接目標"
     linking: "正在連接..."
@@ -13830,6 +13831,7 @@ _hata:
     statusUnlinked: "未聯動"
     link: "聯動"
     useConnection: "使用此聯動"
+    useMisskeyConnection: "使用 Misskey 聯動"
     resumeToUse: "開啟「使用此聯動」後即可使用這些設定。"
   _externalNotifications:
     title: "外部通知"

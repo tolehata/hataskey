@@ -13647,6 +13647,7 @@ _hata:
     miAuthApplicationName: "Hataskey Connect"
     searchKeyword: "external"
     introduction: "Link an account on another server to view its timelines and create, react to, reply to, or renote notes."
+    enable: "Enable external account integration"
     chooseServer: "Select a server to connect to."
     destination: "Destination"
     linking: "Connecting..."
@@ -13722,6 +13723,7 @@ _hata:
     statusUnlinked: "Not linked"
     link: "Link"
     useConnection: "Use this connection"
+    useMisskeyConnection: "Use Misskey integration"
     resumeToUse: "Turn on \"Use this connection\" to use these settings."
   _externalNotifications:
     title: "External notifications"

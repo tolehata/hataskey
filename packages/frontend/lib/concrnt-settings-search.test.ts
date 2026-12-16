@@ -1,8 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import fs from 'node:fs/promises';
-import { describe, expect, test } from 'vitest';
+import { load as loadYaml } from 'js-yaml';
+import { describe, expect, test, vi } from 'vitest';
 import { compileTemplate, parse } from 'vue/compiler-sfc';
 import { settingsControlSearchIndexV2 } from '../vite.config.js';
+import { toSettingsControlCatalogItemsV2 } from '../src/utility/settings-control-search-v2.js';
+import { buildSettingsCatalogV2, searchSettingsV2 } from '../src/utility/settings-search-v2.js';
 import pluginCreateSettingsSearchIndexV2, {
 	collectSettingsDescriptorReachabilityAuditV2,
 	collectSettingsSearchDescriptorsV2,
@@ -10,6 +13,8 @@ import pluginCreateSettingsSearchIndexV2, {
 	injectSettingsSearchIdsV2,
 	readSettingsRoutesV2,
 } from './vite-plugin-create-settings-search-index-v2.js';
+
+vi.mock('@@/js/locale.js', () => ({ locale: {} }));
 
 const pageFile = 'src/pages/settings/external-account.vue';
 const sourceFile = 'src/components/concrnt/ConcrntSettings.vue';
@@ -100,6 +105,22 @@ describe('external connection settings search contracts', () => {
 		expect(injectSettingsSearchIdsV2(misskeyFile, source, routes, target).code.match(/<div[^>]*data-settings-search-id="settings\.group\.external-favorite-emoji-settings"/gu)).toHaveLength(1);
 		expect(descriptors.find(entry => entry.modelExpression === 'selectedHost')).toMatchObject({ searchable: false, intentionallyExcluded: true });
 		expect(() => collectSettingsDescriptorReachabilityAuditV2(descriptors)).not.toThrow();
+	});
+
+	test.each([
+		// [言語, 今までの名前, 今の名前, 画面のスイッチの字]
+		['ja-JP', '外部アカウント連携を有効にする', 'Misskey 連携を利用する', 'この連携を利用する'],
+		['en-US', 'Enable external account integration', 'Use Misskey integration', 'Use this connection'],
+		['zh-CN', '启用外部账户连接', '使用 Misskey 联动', '使用此联动'],
+		['zh-TW', '啟用外部帳戶連接', '使用 Misskey 聯動', '使用此聯動'],
+	])('finds the Misskey switch by its former name, its service and its on-screen text (%s)', async (language, former, label, onScreen) => {
+		const translations = loadYaml(await fs.readFile(`../../locales/${language}.yml`, 'utf8')) as Record<string, unknown>;
+		const { descriptors } = await inventory(misskeyFile);
+		const catalog = buildSettingsCatalogV2([], toSettingsControlCatalogItemsV2(descriptors, translations));
+		for (const query of [former, label, onScreen, 'Misskey']) {
+			const { results } = searchSettingsV2(catalog, query, { includeSuggestions: false });
+			expect(results.find(result => result.preferenceKeys.includes('external.enabled') && !result.isGroup), query).toMatchObject({ label, route: pageRoute });
+		}
 	});
 
 	test('generates the production index with count, storage and reachability audits enabled', async () => {

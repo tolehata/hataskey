@@ -274,6 +274,7 @@ async function buildRealCatalogFromVirtualModule() {
 }
 
 describe('settings control search index V2', () => {
+	// 実際の索引を丸ごと作るので、ほかの試しと並ぶと既定の 5 秒を超えることがある。
 	test('外部連携の検索語は、どの連携先でも1つにまとめた設定ページへ着く', async () => {
 		const { productionCatalog } = await buildRealCatalogFromVirtualModule();
 		expect(productionCatalog.descriptors.filter(item => item.route === '/settings/concrnt')).toEqual([]);
@@ -283,7 +284,17 @@ describe('settings control search index V2', () => {
 			expect(results.every(result => result.route === '/settings/external-account'), `${query}: ${results.map(result => `${result.route} ${result.label}`).join(' / ')}`).toBe(true);
 			expect(results.some(result => result.source === 'legacy'), query).toBe(true);
 		}
-	});
+	}, 30_000);
+
+	test('Misskeyとの連携の切り替えは、今までの名前でも連携先の名前でも見つかり、結果でどの連携か分かる', async () => {
+		const { productionCatalog } = await buildRealCatalogFromVirtualModule();
+		for (const query of ['外部アカウント連携を有効にする', '外部アカウント 有効', 'Misskey 連携', 'この連携を利用する']) {
+			const { results } = searchSettingsV2(productionCatalog, query, { includeSuggestions: false });
+			const found = results.filter(result => result.preferenceKeys.includes('external.enabled') && !result.isGroup);
+			expect(found, query).toHaveLength(1);
+			expect(found[0], query).toMatchObject({ route: '/settings/external-account', label: 'Misskey 連携を利用する' });
+		}
+	}, 30_000);
 
 	test('撤去済みの絵文字投票・描画設定を検索へ戻さず、現行timeline設定は同じ到達先を保つ', async () => {
 		const { productionCatalog, generatedPreferenceSearchId } = await buildRealCatalogFromVirtualModule();

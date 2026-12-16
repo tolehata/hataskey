@@ -13798,6 +13798,7 @@ _hata:
     miAuthApplicationName: "Hataskey連携"
     searchKeyword: "外部"
     introduction: "外部サーバーと連携すると、外部サーバーのタイムラインを表示したり、ノートの作成・リアクション・リプライ・リノートができます。"
+    enable: "外部アカウント連携を有効にする"
     chooseServer: "接続先サーバーを選択してください。"
     destination: "接続先"
     linking: "連携中..."
@@ -13873,6 +13874,7 @@ _hata:
     statusUnlinked: "未連携"
     link: "連携する"
     useConnection: "この連携を利用する"
+    useMisskeyConnection: "Misskey 連携を利用する"
     resumeToUse: "「この連携を利用する」をオンにすると、この設定を利用できます。"
   _externalNotifications:
     title: "外部通知"

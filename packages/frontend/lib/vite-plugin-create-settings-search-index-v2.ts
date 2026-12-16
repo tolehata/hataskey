@@ -3037,6 +3037,7 @@ export function collectSettingsControlDescriptorsV2(
 					label,
 					...(labelTemplate && labelTemplate !== label ? { labelExpression: labelTemplate } : {}),
 					...(labelI18nKeys?.length ? { labelI18nKeys } : {}),
+					...controlSearchCopyV2(sourceFile, preferenceKeys),
 					...(captionTemplate ? { caption: literalPart(captionTemplate), captionExpression: captionTemplate } : {}),
 					...(captionI18nKeys?.length ? { captionI18nKeys } : {}),
 					...(inheritedLabel ? { inheritedLabel: true } : {}),
@@ -3517,6 +3518,26 @@ function primaryAliasesForSettingsControlV2(
 		...preferenceKeys.flatMap(key => CONTROL_PRIMARY_ALIASES_BY_PREFERENCE_KEY_V2[key] ?? []),
 		...ui2DraftAliases,
 	])];
+}
+
+/**
+ * 旗鯖fork: 画面の字だけでは何の設定か分からない項目の、検索での名前と別名。
+ * 画面ではカードの見出しが連携先を示すので「この連携を利用する」で足りるが、検索の結果には見出しが出ない。
+ * stableId は画面の字から決めたままにし、ここでは変えない。
+ */
+const CONTROL_SEARCH_COPY_V2: Readonly<Record<string, Readonly<Record<string, { labelI18nKey: string; aliasI18nKeys: readonly string[] }>>>> = {
+	'src/components/external-account/MisskeyConnection.vue': {
+		'external.enabled': {
+			labelI18nKey: 'i18n.ts._hata._externalAccount.useMisskeyConnection',
+			// enable は、ページをまとめる前の名前。画面には出さず、検索の別名としてだけ使う。
+			aliasI18nKeys: ['i18n.ts._hata._externalAccount.enable', 'i18n.ts._hata._externalAccount.useConnection'],
+		},
+	},
+};
+
+function controlSearchCopyV2(sourceFile: string, preferenceKeys: readonly string[]): Pick<SettingsControlSearchDescriptorV2, 'label' | 'labelExpression' | 'labelI18nKeys' | 'aliasI18nKeys'> | undefined {
+	const copy = preferenceKeys.length === 1 ? CONTROL_SEARCH_COPY_V2[sourceFile]?.[preferenceKeys[0]] : undefined;
+	return copy && { label: '', labelExpression: `\${${copy.labelI18nKey}}`, labelI18nKeys: [copy.labelI18nKey], aliasI18nKeys: [...copy.aliasI18nKeys] };
 }
 
 /**
