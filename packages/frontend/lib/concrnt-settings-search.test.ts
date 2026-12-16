@@ -11,28 +11,41 @@ import pluginCreateSettingsSearchIndexV2, {
 	readSettingsRoutesV2,
 } from './vite-plugin-create-settings-search-index-v2.js';
 
+const pageFile = 'src/pages/settings/external-account.vue';
 const sourceFile = 'src/components/concrnt/ConcrntSettings.vue';
-const target = settingsControlSearchIndexV2.targetFilePaths.find(value => typeof value !== 'string' && value.filePath === sourceFile);
-if (target == null || typeof target === 'string') throw new Error('Missing production Concrnt settings search target');
-const rootId = 'settings.group.concrnt-connection-settings';
+const misskeyFile = 'src/components/external-account/MisskeyConnection.vue';
+const pageRoute = '/settings/external-account';
 
-async function inventory(file = sourceFile) {
+function productionTarget(filePath: string) {
+	const found = settingsControlSearchIndexV2.targetFilePaths.find(value => typeof value !== 'string' && value.filePath === filePath);
+	if (found == null || typeof found === 'string') throw new Error(`Missing production settings search target: ${filePath}`);
+	return found;
+}
+const rootId = 'settings.group.concrnt-connection-settings';
+const misskeyRootId = 'settings.group.external-favorite-emoji-settings';
+
+async function inventory(file: string) {
 	const source = await fs.readFile(file, 'utf8');
 	const routes = readSettingsRoutesV2(await fs.readFile('src/router.definition.ts', 'utf8'));
-	return { source, routes, descriptors: collectSettingsSearchDescriptorsV2(file, source, routes, file === sourceFile ? target : {}) };
+	const target = productionTarget(file);
+	return { source, routes, target, descriptors: collectSettingsSearchDescriptorsV2(file, source, routes, target) };
 }
 
 describe('external connection settings search contracts', () => {
 	test('registers the independent settings component with its actual device contract', async () => {
-		expect(target).toMatchObject({ routeOverride: '/settings/concrnt', persistence: 'device', saveMode: 'immediate', availability: 'all', owner: 'hatasaba', applicableUi: 'all' });
-		const audit = await collectSettingsTransitiveControlAuditV2(process.cwd(), ['src/pages/settings/concrnt.vue', sourceFile]);
+		expect(productionTarget(sourceFile)).toMatchObject({ routeOverride: pageRoute, persistence: 'device', saveMode: 'immediate', availability: 'all', owner: 'hatasaba', applicableUi: 'all' });
+		expect(productionTarget(misskeyFile)).toMatchObject({ routeOverride: pageRoute, owner: 'hatasaba', applicableUi: 'all' });
+		const audit = await collectSettingsTransitiveControlAuditV2(process.cwd(), [pageFile, sourceFile, misskeyFile]);
 		expect(audit.find(entry => entry.sourceFile === sourceFile)?.disposition).toBe('registered-target');
-		await expect(collectSettingsTransitiveControlAuditV2(process.cwd(), ['src/pages/settings/concrnt.vue']))
+		expect(audit.find(entry => entry.sourceFile === misskeyFile)?.disposition).toBe('registered-target');
+		await expect(collectSettingsTransitiveControlAuditV2(process.cwd(), [pageFile, misskeyFile]))
 			.rejects.toThrow(`unregistered transitive setting control: ${sourceFile}`);
+		await expect(collectSettingsTransitiveControlAuditV2(process.cwd(), [pageFile, sourceFile]))
+			.rejects.toThrow(`unregistered transitive setting control: ${misskeyFile}`);
 	});
 
 	test('keeps authentication drafts out of search while preserving the saved setting controls', async () => {
-		const { descriptors } = await inventory();
+		const { descriptors } = await inventory(sourceFile);
 		const drafts = descriptors.filter(entry => ['domainDraft', 'secretDraft', 'saveDraft'].includes(entry.modelExpression ?? ''));
 		expect(drafts).toHaveLength(4);
 		expect(drafts.every(entry => !entry.searchable && entry.intentionallyExcluded && entry.exclusionReason)).toBe(true);
@@ -41,7 +54,7 @@ describe('external connection settings search contracts', () => {
 		expect(new Set(saved.flatMap(entry => entry.storageRefs?.flatMap(ref => ref.kind === 'indexeddb' ? ref.fields : []) ?? [])))
 			.toEqual(new Set(['settings.enabled', 'settings.save', 'settings.profile', 'settings.notifications', 'settings.popups']));
 		for (const descriptor of saved) {
-			expect(descriptor).toMatchObject({ persistence: 'device', owner: 'hatasaba', applicableUi: 'all', route: '/settings/concrnt' });
+			expect(descriptor).toMatchObject({ persistence: 'device', owner: 'hatasaba', applicableUi: 'all', route: pageRoute });
 			expect(descriptor.semanticGroupId ?? descriptor.sourceSemanticGroupId).toBe('settings.semantic.feature.concrnt-linking');
 			expect(descriptor.storageRefs).toEqual([expect.objectContaining({ kind: 'indexeddb', database: 'HataskeyConcrnt', store: 'private', key: '${encodeURIComponent(owner)}:connection' })]);
 		}
@@ -53,7 +66,7 @@ describe('external connection settings search contracts', () => {
 	});
 
 	test('focuses the always-mounted settings host without activating a wizard or hidden capsule', async () => {
-		const { source, routes, descriptors } = await inventory();
+		const { source, routes, target, descriptors } = await inventory(sourceFile);
 		const root = descriptors.find(entry => entry.stableId === rootId);
 		expect(root).toMatchObject({ isGroup: true, searchable: true, conditions: [] });
 		const saved = descriptors.filter(entry => entry.searchable && !entry.isGroup);
@@ -71,14 +84,20 @@ describe('external connection settings search contracts', () => {
 	});
 
 	test('keeps the existing external switches on exact preference keys without borrowing the consent API', async () => {
-		const { descriptors } = await inventory('src/pages/settings/external-account.vue');
+		const { source, routes, target, descriptors } = await inventory(misskeyFile);
 		for (const key of ['external.enabled', 'external.enableOHTL', 'external.enableOLTL', 'external.disableNotificationToast']) {
 			const descriptor = descriptors.find(entry => entry.searchable && !entry.isGroup && entry.storageRefs?.some(ref => ref.kind === 'pref' && ref.key === key));
 			expect(descriptor, key).toBeDefined();
 			expect(descriptor?.storageRefs).toEqual([{ kind: 'pref', key }]);
 			expect(descriptor?.preferenceKeys).toEqual([key]);
 			expect(descriptor?.persistence).toBe('profile');
+			expect(descriptor).toMatchObject({ route: pageRoute, focusId: misskeyRootId, focusHostConditions: [], unmet: [{ kind: 'preference', id: 'external-account-link', behavior: 'explain' }] });
 		}
+		expect(descriptors.filter(entry => entry.searchable && !entry.isGroup)).toHaveLength(4);
+		// お気に入り絵文字は実行時の一覧なので、常にある根をまとめの行き先にする。
+		const root = descriptors.find(entry => entry.stableId === misskeyRootId);
+		expect(root).toMatchObject({ isGroup: true, searchable: true, conditions: [], persistence: 'profile', storageRefs: [{ kind: 'pref', key: 'external.favoriteEmojis' }] });
+		expect(injectSettingsSearchIdsV2(misskeyFile, source, routes, target).code.match(/<div[^>]*data-settings-search-id="settings\.group\.external-favorite-emoji-settings"/gu)).toHaveLength(1);
 		expect(descriptors.find(entry => entry.modelExpression === 'selectedHost')).toMatchObject({ searchable: false, intentionallyExcluded: true });
 		expect(() => collectSettingsDescriptorReachabilityAuditV2(descriptors)).not.toThrow();
 	});

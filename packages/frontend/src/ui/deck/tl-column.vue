@@ -250,7 +250,7 @@ const menu = computed<MenuItem[]>(() => {
 		action: setType,
 	});
 	if (props.column.tl === 'ctl') {
-		menuItems.push({ type: 'link', text: i18n.ts._hata._concrnt._settings.settingsTitle, icon: 'concrnt-icon', to: '/settings/concrnt' });
+		menuItems.push({ type: 'link', text: i18n.ts._hata._concrnt._settings.settingsTitle, icon: 'concrnt-icon', to: '/settings/external-account?service=concrnt' });
 		return menuItems;
 	}
 

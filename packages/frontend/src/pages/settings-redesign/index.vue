@@ -168,7 +168,6 @@ const settingsCatalogPresentation: SettingsCatalogPresentationV2 = {
 		'/settings/custom-css': copy.catalog.fallback.customCss,
 		'/settings/account-stats': copy.catalog.fallback.accountStats,
 		'/settings/external-account': copy.catalog.fallback.externalAccount,
-		'/settings/concrnt': { label: i18n.ts._hata._concrnt._settings.title },
 		'/settings/hata-custom': copy.catalog.fallback.hataCustom,
 		'/settings/hidden-reactions': copy.catalog.fallback.hiddenReactions,
 	},

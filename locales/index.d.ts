@@ -53150,14 +53150,6 @@ export interface Locale extends ILocale {
              */
             "introduction": string;
             /**
-             * 外部アカウント連携を有効にする
-             */
-            "enable": string;
-            /**
-             * アカウント連携
-             */
-            "linkSection": string;
-            /**
              * 接続先サーバーを選択してください。
              */
             "chooseServer": string;
@@ -53174,17 +53166,9 @@ export interface Locale extends ILocale {
              */
             "linkAction": string;
             /**
-             * 連携済み
-             */
-            "linked": string;
-            /**
              * 連携解除
              */
             "unlink": string;
-            /**
-             * 外部タイムライン設定
-             */
-            "timelineSettings": string;
             /**
              * 外部ホームタイムライン (OHTL) を表示
              */
@@ -65019,10 +65003,6 @@ export interface Locale extends ILocale {
         "_concrnt": {
             "_settings": {
                 /**
-                 * コンカレント連携(BETA)
-                 */
-                "title": string;
-                /**
                  * コンカレント連携(BETA)の設定
                  */
                 "settingsTitle": string;
@@ -65147,10 +65127,6 @@ export interface Locale extends ILocale {
                  */
                 "checkAgain": string;
                 /**
-                 * コンカレントと連携
-                 */
-                "linkHeading": string;
-                /**
                  * Concrnt v2のタイムライン閲覧・投稿・画像・返信・引用・リアクション・通知を利用できます。
                  */
                 "linkLead": string;
@@ -65158,10 +65134,6 @@ export interface Locale extends ILocale {
                  * この{localInstanceName}アカウントに、1つのConcrntアカウントを連携できます。
                  */
                 "linkLimit": ParameterizedString<"localInstanceName">;
-                /**
-                 * 連携を開始
-                 */
-                "startLink": string;
                 /**
                  * コンカレント連携を利用する
                  */
@@ -65382,22 +65354,6 @@ export interface Locale extends ILocale {
                  * キャッシュを消去
                  */
                 "clearCacheConfirm": string;
-                /**
-                 * アカウントを連携すると、この設定を利用できます。
-                 */
-                "linkToUse": string;
-                /**
-                 * アカウント
-                 */
-                "tabAccount": string;
-                /**
-                 * 表示・投稿
-                 */
-                "tabDisplay": string;
-                /**
-                 * 絵文字・データ
-                 */
-                "tabData": string;
                 /**
                  * 連携済み
                  */

@@ -13,12 +13,6 @@
 }
 .concrnt-ui .connection-settings { max-width: 740px; min-width: 0; margin-inline: auto; }
 .concrnt-ui :is(h1, h2, h3, p) { margin: 0; }
-.concrnt-ui .connection-header { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
-.concrnt-ui .connection-header > div { min-width: 0; }
-.concrnt-ui .connection-mark { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 16px; background: var(--hy-accent); color: var(--hy-on-accent); font-size: 24px; }
-.concrnt-ui .connection-eyebrow { display: block; color: var(--hy-muted); font-size: 12px; margin-bottom: 3px; }
-.concrnt-ui .connection-header h1 { font-size: 22px; line-height: 1.35; }
-.concrnt-ui .connection-nav { display: flex; justify-content: center; min-width: 0; margin-bottom: 20px; }
 .concrnt-ui .connection-card { min-width: 0; padding: 20px; border: 1px solid var(--hy-border); border-radius: 20px; background: var(--hy-surface); box-shadow: 0 3px 12px rgb(0 0 0 / 4%); }
 .concrnt-ui .connection-card + .connection-card { margin-top: 12px; }
 .concrnt-ui .connection-card h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 16px; line-height: 1.5; }
@@ -93,6 +87,25 @@
 .concrnt-ui .connection-feature span { display: flex; align-items: center; gap: 8px; }
 .concrnt-ui .connection-feature small { color: var(--hy-muted); }
 
+/* 旗鯖fork: 外部アカウント連携のページの枠（見出し・タブ・カードの並び）。.concrnt-ui は各カードの根に付くので、枠には付けない。 */
+.hatady-scope.connection-page {
+	--hy-shadow: none;
+	container-type: inline-size;
+	min-width: 0;
+	font-family: inherit;
+	font-size: 14px;
+	overflow-wrap: anywhere;
+	color-scheme: inherit;
+}
+.connection-page .connection-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.connection-page .connection-header > div { min-width: 0; }
+.connection-page .connection-header h1 { margin: 0; font-family: inherit; font-size: 20px; line-height: 1.35; }
+.connection-page .connection-mark { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 16px; background: var(--hy-accent); color: var(--hy-on-accent); font-size: 24px; }
+.connection-page .connection-eyebrow { display: block; color: var(--hy-muted); font-size: 12px; margin-bottom: 3px; }
+.connection-page .connection-nav { display: flex; justify-content: center; min-width: 0; margin-bottom: 20px; }
+.connection-page [data-connection-service] { scroll-margin-block-start: calc(var(--MI-stickyTop, 0px) + 24px); }
+.connection-page [data-connection-service] + [data-connection-service] { margin-top: 12px; }
+
 /* Settings live inside the shared settings panel and inherit its theme and type. */
 .concrnt-ui[data-connection-settings] {
 	--hy-shadow: none;
@@ -104,14 +117,11 @@
 }
 .concrnt-ui[data-connection-settings] .connection-settings { max-width: none; }
 .concrnt-ui[data-connection-settings] :is(h1, h2, h3, h4) { font-family: inherit; }
-.concrnt-ui[data-connection-settings] .connection-header { margin-bottom: 20px; }
-.concrnt-ui[data-connection-settings] .connection-header h1 { font-size: 20px; }
 .concrnt-ui[data-connection-settings] .connection-card { border-radius: 16px; box-shadow: none; }
 .concrnt-ui[data-connection-settings] .connection-description { font-size: 13px; }
 
 @container (max-width: 430px) {
-	.concrnt-ui .connection-header { gap: 9px; }
-	.concrnt-ui .connection-header h1 { font-size: 20px; }
+	.connection-page .connection-header { gap: 9px; }
 	.concrnt-ui .connection-card { padding: 16px; }
 	.concrnt-ui .connection-row { gap: 8px; }
 	.concrnt-ui .connection-row[data-stack='true'] { align-items: start; flex-direction: column; }

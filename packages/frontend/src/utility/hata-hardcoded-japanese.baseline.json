@@ -203,9 +203,9 @@
 		"count": 67,
 		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
 	},
-	"pages/settings/concrnt.vue": {
+	"pages/settings/external-account.vue": {
 		"count": 2,
-		"reason": "設定の検索の別名。日本語の言葉でも見つかるようにする"
+		"reason": "設定の検索の別名。コンカレント連携と外部連携の日本語の言葉でも、まとめたページが見つかるようにする"
 	},
 	"pages/settings/hata-custom.vue": {
 		"count": 8,

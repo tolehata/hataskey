@@ -178,11 +178,6 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/settings/external-account',
 		active: currentPage.value?.route.name === 'external-account',
 	}, {
-		icon: 'concrnt-icon',
-		text: i18n.ts._hata._concrnt._settings.title,
-		to: '/settings/concrnt',
-		active: currentPage.value?.route.name === 'concrnt-settings',
-	}, {
 		icon: 'ti ti-link',
 		hatakyuAsset: 'computerChat',
 		text: i18n.ts._settings.serviceConnection,

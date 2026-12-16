@@ -4,90 +4,93 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<section v-if="section !== 'login'" class="connection-card" :aria-labelledby="titleId">
-	<ConnectionServiceHead service="misskey" :sub="headSub" :status="statusText" :muted="statusMuted" :titleId="titleId"/>
+<!-- 旗鯖fork: タブや連携の状態が変わっても、この根は残す（設定の検索はここへ移動する）。 -->
+<div class="hatady-scope concrnt-ui" data-hatady-theme="hataskey" data-connection-settings>
+	<section v-if="section !== 'login'" class="connection-card" :aria-labelledby="titleId">
+		<ConnectionServiceHead service="misskey" :sub="headSub" :status="statusText" :muted="statusMuted" :titleId="titleId"/>
 
-	<template v-if="section === 'account'">
-		<template v-if="isLinked">
-			<div class="connection-identity">
-				<img v-if="externalAvatarUrl" :src="externalAvatarUrl" class="connection-avatar" alt=""/>
-				<span v-else class="connection-avatar"><i class="ti ti-user" aria-hidden="true"></i></span>
-				<div class="connection-identity-text"><strong>@{{ externalUsername }}</strong><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
-			</div>
-			<label class="connection-row">
-				<span><strong>{{ accountCopy.useConnection }}</strong><small>{{ accountCopy.enableNote }}</small></span>
-				<span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.useConnection" :checked="externalEnabled" @change="onEnabledChange"/></span>
-			</label>
-			<div class="connection-actions"><button type="button" class="hy-secondary connection-danger" @click="unlinkAccount"><i class="ti ti-unlink" aria-hidden="true"></i>{{ accountCopy.unlink }}</button></div>
-			<details class="connection-details">
-				<summary>{{ accountCopy.aboutDestination }}</summary>
+		<template v-if="section === 'account'">
+			<template v-if="isLinked">
+				<div class="connection-identity">
+					<img v-if="externalAvatarUrl" :src="externalAvatarUrl" class="connection-avatar" alt=""/>
+					<span v-else class="connection-avatar"><i class="ti ti-user" aria-hidden="true"></i></span>
+					<div class="connection-identity-text"><strong>@{{ externalUsername }}</strong><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
+				</div>
+				<label class="connection-row">
+					<span><strong>{{ accountCopy.useConnection }}</strong><small>{{ accountCopy.enableNote }}</small></span>
+					<span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.useConnection" :checked="externalEnabled" @change="onEnabledChange"/></span>
+				</label>
+				<div class="connection-actions"><button type="button" class="hy-secondary connection-danger" @click="unlinkAccount"><i class="ti ti-unlink" aria-hidden="true"></i>{{ accountCopy.unlink }}</button></div>
+				<details class="connection-details">
+					<summary>{{ accountCopy.aboutDestination }}</summary>
+					<p class="connection-description">{{ accountCopy.introduction }}</p>
+					<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.destination }}</strong><small>{{ accountCopy.destinationNote }}</small></span><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
+					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.changeServerNote }}</span></p>
+				</details>
+			</template>
+			<template v-else-if="choosing">
 				<p class="connection-description">{{ accountCopy.introduction }}</p>
-				<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.destination }}</strong><small>{{ accountCopy.destinationNote }}</small></span><ConcrntServerIdentity :server="linkedServer" fallbackIcon="ti ti-server"/></div>
-				<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.changeServerNote }}</span></p>
+				<fieldset class="connection-servers" :disabled="linking">
+					<legend class="connection-field">{{ accountCopy.destination }}</legend>
+					<label v-for="option in hostOptions" :key="option.value" class="connection-server-choice" :data-active="selectedHost === option.value || undefined">
+						<input v-model="selectedHost" type="radio" name="external-server" :value="option.value"/>
+						<ConcrntServerIdentity :server="serverInfo(option.value)" fallbackIcon="ti ti-server"/>
+						<i v-if="selectedHost === option.value" class="ti ti-check" aria-hidden="true"></i>
+					</label>
+				</fieldset>
+				<p class="connection-description">{{ accountCopy.chooseServer }}</p>
+				<div class="connection-actions">
+					<button type="button" class="hy-primary" :disabled="linking || !selectedHost" @click="startMiAuth"><i class="ti ti-link" aria-hidden="true"></i>{{ linking ? accountCopy.linking : accountCopy.linkAction }}</button>
+					<button type="button" class="hy-secondary" :disabled="linking" @click="choosing = false">{{ accountCopy.cancel }}</button>
+				</div>
+			</template>
+			<div v-else class="connection-actions"><button type="button" class="hy-primary" @click="choosing = true"><i class="ti ti-link" aria-hidden="true"></i>{{ accountCopy.link }}</button></div>
+		</template>
+
+		<template v-else-if="section === 'display' && usable">
+			<label class="connection-row"><span><strong>{{ accountCopy.showOhtl }}</strong><small>{{ accountCopy.ohtlDescription }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.showOhtl" :checked="enableOHTL" @change="onTimelineChange('external.enableOHTL', $event)"/></span></label>
+			<label class="connection-row"><span><strong>{{ accountCopy.showOltl }}</strong><small>{{ accountCopy.oltlDescription }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.showOltl" :checked="enableOLTL" @change="onTimelineChange('external.enableOLTL', $event)"/></span></label>
+		</template>
+
+		<template v-else-if="section === 'notifications' && usable">
+			<label class="connection-row"><span><strong>{{ accountCopy.disableNotificationPopup }}</strong><small>{{ accountCopy.disableNotificationPopupDescription }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.disableNotificationPopup" :checked="disableNotificationToast" @change="onNotificationChange"/></span></label>
+			<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.muteNote }}</span></p>
+			<div class="connection-actions"><MkA class="hy-secondary" to="/my/external-notifications"><i class="ti ti-bell" aria-hidden="true"></i>{{ accountCopy.openNotifications }}</MkA></div>
+		</template>
+
+		<template v-else-if="section === 'data'">
+			<template v-if="isLinked">
+				<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.favoriteEmojiSection }}</strong><small>{{ accountCopy.favoriteEmojiDescription }}</small></span></div>
+				<div v-if="extFavEmojis.length" class="connection-emojis">
+					<div v-for="(emoji, idx) in extFavEmojis" :key="emoji + idx" class="connection-emoji">
+						<img v-if="emoji.startsWith(':') && getCustomEmojiUrl(emoji)" :src="getCustomEmojiUrl(emoji)" :alt="emoji"/>
+						<span v-else>{{ emoji }}</span>
+						<button type="button" :aria-label="accountCopyX.removeFavorite({ emoji })" @click="removeExtFavEmoji(idx)"><i class="ti ti-x" aria-hidden="true"></i></button>
+					</div>
+				</div>
+				<p v-else class="connection-note">{{ accountCopy.noFavoriteEmoji }}</p>
+				<div class="connection-actions">
+					<button type="button" class="hy-secondary" @click="addExtFavEmojiFromPicker"><i class="ti ti-plus" aria-hidden="true"></i>{{ accountCopy.addEmoji }}</button>
+					<button v-if="extFavEmojis.length" type="button" class="hy-secondary connection-danger" @click="clearExtFavEmojis"><i class="ti ti-trash" aria-hidden="true"></i>{{ accountCopy.deleteAll }}</button>
+				</div>
+				<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.favoriteEmojiInteraction }}</span></p>
+			</template>
+			<div v-else class="connection-actions"><button type="button" class="hy-secondary" @click="emit('openAccount')">{{ accountCopy.goToAccount }}</button></div>
+			<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.emojiCacheSection }}</strong><small>{{ accountCopy.emojiCacheIntroduction }} {{ accountCopy.emojiCachePurpose }}</small></span></div>
+			<div class="connection-actions"><button type="button" class="hy-secondary" @click="clearEmojiCache"><i class="ti ti-trash" aria-hidden="true"></i>{{ accountCopy.clearCache }}</button></div>
+			<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span><strong>{{ accountCopy.historyKeptTitle }}</strong> {{ accountCopy.historyKeptDescription }}</span></p>
+			<details class="connection-details">
+				<summary>{{ accountCopy.cacheStoredTitle }}</summary>
+				<ul><li>{{ accountCopy.cacheUrlListBefore }} <strong>{{ accountCopy.cacheUrlListName }}</strong>{{ accountCopy.cacheUrlListAfter }}</li><li>{{ accountCopy.cacheServerLimitBefore }} <strong>{{ accountCopy.cacheServerLimitValue }}</strong>{{ accountCopy.cacheServerLimitAfter }}</li><li>{{ accountCopy.cacheDurationBefore }} <strong>{{ accountCopy.cacheDurationValue }}</strong>{{ accountCopy.cacheDurationAfter }}</li></ul>
+				<strong>{{ accountCopy.cacheClearTitle }}</strong><ul><li>{{ accountCopy.cacheClearAll }}</li><li>{{ accountCopy.cacheReloadNext }}</li></ul>
+				<strong>{{ accountCopy.cacheUseTitle }}</strong><ul><li>{{ accountCopy.cacheUseStale }}</li><li>{{ accountCopy.cacheUseDeleted }}</li><li>{{ accountCopy.cacheUsePrivacy }}</li></ul>
 			</details>
 		</template>
-		<template v-else-if="choosing">
-			<p class="connection-description">{{ accountCopy.introduction }}</p>
-			<fieldset class="connection-servers" :disabled="linking">
-				<legend class="connection-field">{{ accountCopy.destination }}</legend>
-				<label v-for="option in hostOptions" :key="option.value" class="connection-server-choice" :data-active="selectedHost === option.value || undefined">
-					<input v-model="selectedHost" type="radio" name="external-server" :value="option.value"/>
-					<ConcrntServerIdentity :server="serverInfo(option.value)" fallbackIcon="ti ti-server"/>
-					<i v-if="selectedHost === option.value" class="ti ti-check" aria-hidden="true"></i>
-				</label>
-			</fieldset>
-			<p class="connection-description">{{ accountCopy.chooseServer }}</p>
-			<div class="connection-actions">
-				<button type="button" class="hy-primary" :disabled="linking || !selectedHost" @click="startMiAuth"><i class="ti ti-link" aria-hidden="true"></i>{{ linking ? accountCopy.linking : accountCopy.linkAction }}</button>
-				<button type="button" class="hy-secondary" :disabled="linking" @click="choosing = false">{{ accountCopy.cancel }}</button>
-			</div>
-		</template>
-		<div v-else class="connection-actions"><button type="button" class="hy-primary" @click="choosing = true"><i class="ti ti-link" aria-hidden="true"></i>{{ accountCopy.link }}</button></div>
-	</template>
 
-	<template v-else-if="section === 'display' && usable">
-		<label class="connection-row"><span><strong>{{ accountCopy.showOhtl }}</strong><small>{{ accountCopy.ohtlDescription }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.showOhtl" :checked="enableOHTL" @change="onTimelineChange('external.enableOHTL', $event)"/></span></label>
-		<label class="connection-row"><span><strong>{{ accountCopy.showOltl }}</strong><small>{{ accountCopy.oltlDescription }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.showOltl" :checked="enableOLTL" @change="onTimelineChange('external.enableOLTL', $event)"/></span></label>
-	</template>
-
-	<template v-else-if="section === 'notifications' && usable">
-		<label class="connection-row"><span><strong>{{ accountCopy.disableNotificationPopup }}</strong><small>{{ accountCopy.disableNotificationPopupDescription }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="accountCopy.disableNotificationPopup" :checked="disableNotificationToast" @change="onNotificationChange"/></span></label>
-		<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.muteNote }}</span></p>
-		<div class="connection-actions"><MkA class="hy-secondary" to="/my/external-notifications"><i class="ti ti-bell" aria-hidden="true"></i>{{ accountCopy.openNotifications }}</MkA></div>
-	</template>
-
-	<template v-else-if="section === 'data'">
-		<template v-if="isLinked">
-			<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.favoriteEmojiSection }}</strong><small>{{ accountCopy.favoriteEmojiDescription }}</small></span></div>
-			<div v-if="extFavEmojis.length" class="connection-emojis">
-				<div v-for="(emoji, idx) in extFavEmojis" :key="emoji + idx" class="connection-emoji">
-					<img v-if="emoji.startsWith(':') && getCustomEmojiUrl(emoji)" :src="getCustomEmojiUrl(emoji)" :alt="emoji"/>
-					<span v-else>{{ emoji }}</span>
-					<button type="button" :aria-label="accountCopyX.removeFavorite({ emoji })" @click="removeExtFavEmoji(idx)"><i class="ti ti-x" aria-hidden="true"></i></button>
-				</div>
-			</div>
-			<p v-else class="connection-note">{{ accountCopy.noFavoriteEmoji }}</p>
-			<div class="connection-actions">
-				<button type="button" class="hy-secondary" @click="addExtFavEmojiFromPicker"><i class="ti ti-plus" aria-hidden="true"></i>{{ accountCopy.addEmoji }}</button>
-				<button v-if="extFavEmojis.length" type="button" class="hy-secondary connection-danger" @click="clearExtFavEmojis"><i class="ti ti-trash" aria-hidden="true"></i>{{ accountCopy.deleteAll }}</button>
-			</div>
-			<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ accountCopy.favoriteEmojiInteraction }}</span></p>
-		</template>
+		<!-- 表示・通知のタブで、連携していない・利用をオフにしているとき -->
 		<div v-else class="connection-actions"><button type="button" class="hy-secondary" @click="emit('openAccount')">{{ accountCopy.goToAccount }}</button></div>
-		<div class="connection-row" data-stack="true"><span><strong>{{ accountCopy.emojiCacheSection }}</strong><small>{{ accountCopy.emojiCacheIntroduction }} {{ accountCopy.emojiCachePurpose }}</small></span></div>
-		<div class="connection-actions"><button type="button" class="hy-secondary" @click="clearEmojiCache"><i class="ti ti-trash" aria-hidden="true"></i>{{ accountCopy.clearCache }}</button></div>
-		<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span><strong>{{ accountCopy.historyKeptTitle }}</strong> {{ accountCopy.historyKeptDescription }}</span></p>
-		<details class="connection-details">
-			<summary>{{ accountCopy.cacheStoredTitle }}</summary>
-			<ul><li>{{ accountCopy.cacheUrlListBefore }} <strong>{{ accountCopy.cacheUrlListName }}</strong>{{ accountCopy.cacheUrlListAfter }}</li><li>{{ accountCopy.cacheServerLimitBefore }} <strong>{{ accountCopy.cacheServerLimitValue }}</strong>{{ accountCopy.cacheServerLimitAfter }}</li><li>{{ accountCopy.cacheDurationBefore }} <strong>{{ accountCopy.cacheDurationValue }}</strong>{{ accountCopy.cacheDurationAfter }}</li></ul>
-			<strong>{{ accountCopy.cacheClearTitle }}</strong><ul><li>{{ accountCopy.cacheClearAll }}</li><li>{{ accountCopy.cacheReloadNext }}</li></ul>
-			<strong>{{ accountCopy.cacheUseTitle }}</strong><ul><li>{{ accountCopy.cacheUseStale }}</li><li>{{ accountCopy.cacheUseDeleted }}</li><li>{{ accountCopy.cacheUsePrivacy }}</li></ul>
-		</details>
-	</template>
-
-	<!-- 表示・通知のタブで、連携していない・利用をオフにしているとき -->
-	<div v-else class="connection-actions"><button type="button" class="hy-secondary" @click="emit('openAccount')">{{ accountCopy.goToAccount }}</button></div>
-</section>
+	</section>
+</div>
 </template>
 
 <script lang="ts" setup>
@@ -105,6 +108,7 @@ import { hostname } from '@@/js/config.js';
 import { getExternalFavoriteEmojis, setExternalFavoriteEmojis, removeExternalFavoriteEmoji, getExternalCustomEmojis, clearExternalEmojiCache, isAllowedExternalHost } from '@/utility/external-api.js';
 import type { ExternalCustomEmoji } from '@/utility/external-api.js';
 import { i18n } from '@/i18n.js';
+import '@/components/concrnt/concrnt-ui.css';
 
 // 旗鯖fork: Misskey との連携の設定を 1 枚のカードにした。処理は外部アカウント連携のページにあったものをそのまま移している。
 const props = defineProps<{

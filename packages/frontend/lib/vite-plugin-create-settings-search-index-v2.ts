@@ -365,6 +365,8 @@ function isDirectDestructiveAction(node: ElementNode): boolean {
  * a temporary view. They are explicitly audited so `store.set()` alone never
  * turns a banner-dismissal into a user setting. */
 const EXPLICIT_NON_SETTING_ACTIONS_V2: Readonly<Record<string, ReadonlySet<string>>> = {
+	// 接続先の一覧を開く・閉じるだけの操作。連携そのものは始めない。
+	'src/components/external-account/MisskeyConnection.vue': new Set(['choosing']),
 	'src/pages/settings/index.vue': new Set(['skipAutoBackup']),
 	'src/pages/settings/external-account.vue': new Set(['section']),
 };
@@ -867,9 +869,9 @@ function explicitStorageDispositionsV2(): ReadonlyMap<string, ExplicitStorageKey
 	add('preference', keys('nicknameMap'), 'runtime',
 		'ユーザー名編集dialogが更新する表示上のニックネーム対応表', ['src/utility/edit-nickname.ts']);
 	add('preference', keys('external.avatarUrl external.host external.token external.userId external.username'), 'internal',
-		'MiAuth連携identityまたはcredentialの導出状態で、検索・表示対象にしてはいけない', ['src/pages/settings/external-account.vue']);
+		'MiAuth連携identityまたはcredentialの導出状態で、検索・表示対象にしてはいけない', ['src/components/external-account/MisskeyConnection.vue']);
 	add('preference', keys('hataConsent.customFont hataConsent.customFontDate hataConsent.externalTl hataConsent.externalTlDate hataFont.customFontConsent'), 'internal',
-		'利用規約・同意dialogの結果または記録日時で、単独設定controlではない', ['src/pages/settings/hata-custom.vue', 'src/pages/settings/external-account.vue']);
+		'利用規約・同意dialogの結果または記録日時で、単独設定controlではない', ['src/pages/settings/hata-custom.vue', 'src/components/external-account/MisskeyConnection.vue']);
 	add('preference', keys('reportError'), 'deprecated',
 		'設定UIから廃止済みで、保存済みプロファイルを読むために残す互換定義', ['src/preferences/def.ts']);
 	add('preference', keys('showLikeButtonInNoteFooter'), 'migration',
@@ -2491,7 +2493,7 @@ const NON_PERSISTENT_FORM_CONTROL_EXCLUSIONS_V2: Readonly<Record<string, Readonl
 		secretDraft: 'Concrnt認証専用の一時サブキー入力。秘密情報は検索項目・検索語へ含めない',
 		saveDraft: 'Concrnt連携の確定前だけ保持する保存方法の下書き。連携後の保存方法設定を検索対象にする',
 	},
-	'src/pages/settings/external-account.vue': {
+	'src/components/external-account/MisskeyConnection.vue': {
 		selectedHost: 'MiAuth認証を始める前の接続先候補。検索から認証フローを開始しない',
 	},
 	'src/pages/settings/2fa.qrdialog.vue': {
@@ -2529,7 +2531,7 @@ const EXPLICIT_CONTROL_STORAGE_BINDINGS_V2: Readonly<Record<string, Readonly<Rec
 		"change:updateSave('session',$event)": concrntSettingsStorageBindingV2('save'),
 		'change:updateProfile': concrntSettingsStorageBindingV2('profile'),
 	},
-	'src/pages/settings/external-account.vue': {
+	'src/components/external-account/MisskeyConnection.vue': {
 		'change:onEnabledChange': { refs: [{ kind: 'pref', key: 'external.enabled' }], evidence: 'onEnabledChange() → onToggleEnabled() → externalEnabled は prefer.model(external.enabled) を更新する' },
 		"change:onTimelineChange('external.enableOHTL',$event)": { refs: [{ kind: 'pref', key: 'external.enableOHTL' }], evidence: 'onTimelineChange() は引数の external.enableOHTL を prefer.commit で更新する' },
 		"change:onTimelineChange('external.enableOLTL',$event)": { refs: [{ kind: 'pref', key: 'external.enableOLTL' }], evidence: 'onTimelineChange() は引数の external.enableOLTL を prefer.commit で更新する' },
@@ -3135,13 +3137,14 @@ const STATIC_REACHABILITY_GROUP_SPECS_V2: readonly StaticReachabilityGroupSpecV2
 	},
 	{
 		stableId: 'settings.group.external-favorite-emoji-settings',
-		sourceFile: 'src/pages/settings/external-account.vue',
+		sourceFile: 'src/components/external-account/MisskeyConnection.vue',
 		labelExpression: 'i18n.ts._hata._externalAccount.favoriteEmojiSection',
 		labelI18nKeys: ['i18n.ts._hata._externalAccount.favoriteEmojiSection'],
 		aliases: ['外部アカウント', 'お気に入り絵文字', '外部リアクション', 'emoji picker'],
 		sourceSemanticGroupId: 'settings.semantic.feature.external-account-linking',
 		unmet: [{ kind: 'preference', id: 'external-account-link', behavior: 'explain' }, { kind: 'runtime-data', id: 'external-favorite-emoji-selection', behavior: 'explain' }],
-		matches: (node, _isRoot, labels) => node.tag === 'SearchMarker' && labels.includes('i18n.ts._hata._externalAccount.title'),
+		// 連携の状態やタブが変わっても残る、カードの根を行き先にする。
+		matches: (node, isRoot) => isRoot && node.tag === 'div',
 	},
 	{
 		stableId: 'settings.group.security-key-runtime-settings',
@@ -3595,7 +3598,7 @@ const EXPLICIT_SOURCE_SEMANTIC_GROUPS: Readonly<Record<string, string>> = {
 	'src/pages/HataskSettings.vue': 'settings.semantic.feature.hatask-settings',
 	'src/pages/MkMascotSettings.vue': 'settings.semantic.feature.mascot-display-settings',
 	'src/pages/settings/emoji-palette.vue': 'settings.semantic.feature.emoji-palette',
-	'src/pages/settings/external-account.vue': 'settings.semantic.feature.external-account-linking',
+	'src/components/external-account/MisskeyConnection.vue': 'settings.semantic.feature.external-account-linking',
 	'src/pages/settings/hidden-reactions-manage.vue': 'settings.semantic.feature.hidden-reactions',
 	'src/pages/settings/migration.vue': 'settings.semantic.feature.account-migration',
 	// Switching/adding an account and exporting its account data are the two
@@ -3884,7 +3887,7 @@ function sourceScopedStaticGroupMetadataV2(host: StaticGroupHostV2): StaticGroup
 	}
 	if (host.reachabilitySpec?.stableId === 'settings.group.external-favorite-emoji-settings') {
 		return staticGroupMetadataOverrideV2(
-			'profile', 'immediate', 'all', 'core', 'all',
+			'profile', 'immediate', 'all', 'hatasaba', 'all',
 			'外部アカウントのお気に入り絵文字の実行時一覧は external.favoriteEmojis preference へ即時保存する',
 			[{ kind: 'pref', key: 'external.favoriteEmojis' }],
 		);
@@ -4217,7 +4220,7 @@ function unmetForConditionalControlV2(
 	if (sourceFile === 'src/pages/settings/2fa.vue') {
 		return [{ kind: 'preference', id: 'two-factor-authentication', behavior: 'explain' }];
 	}
-	if (sourceFile === 'src/pages/settings/external-account.vue') {
+	if (sourceFile === 'src/components/external-account/MisskeyConnection.vue') {
 		return [{ kind: 'preference', id: 'external-account-link', behavior: 'explain' }];
 	}
 	if (sourceFile === 'src/pages/settings/preferences.vue' && /searchEngine/u.test(condition)) {

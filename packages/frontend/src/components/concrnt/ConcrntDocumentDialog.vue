@@ -15,7 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.root">
 		<div v-if="!consented" :class="$style.state">
 			<p>{{ timelineCopy.linkLead }}</p>
-			<MkButton link to="/settings/concrnt" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
+			<MkButton link to="/settings/external-account?service=concrnt" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
 		</div>
 		<MkLoading v-else-if="loading"/>
 		<p v-else-if="failed" :class="$style.state" role="alert">{{ copy.failed }}</p>

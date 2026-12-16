@@ -50,8 +50,14 @@ const extensionTargets = [
 		applicableUi: 'all',
 	},
 	{
+		filePath: 'src/components/external-account/MisskeyConnection.vue',
+		routeOverride: '/settings/external-account',
+		owner: 'hatasaba',
+		applicableUi: 'all',
+	},
+	{
 		filePath: 'src/components/concrnt/ConcrntSettings.vue',
-		routeOverride: '/settings/concrnt',
+		routeOverride: '/settings/external-account',
 		persistence: 'device',
 		saveMode: 'immediate',
 		availability: 'all',
@@ -268,6 +274,17 @@ async function buildRealCatalogFromVirtualModule() {
 }
 
 describe('settings control search index V2', () => {
+	test('外部連携の検索語は、どの連携先でも1つにまとめた設定ページへ着く', async () => {
+		const { productionCatalog } = await buildRealCatalogFromVirtualModule();
+		expect(productionCatalog.descriptors.filter(item => item.route === '/settings/concrnt')).toEqual([]);
+		for (const query of ['コンカレント', 'Concrnt', 'OHTL', '外部連携']) {
+			const { results } = searchSettingsV2(productionCatalog, query, { includeSuggestions: false });
+			expect(results.length, query).toBeGreaterThan(0);
+			expect(results.every(result => result.route === '/settings/external-account'), `${query}: ${results.map(result => `${result.route} ${result.label}`).join(' / ')}`).toBe(true);
+			expect(results.some(result => result.source === 'legacy'), query).toBe(true);
+		}
+	});
+
 	test('撤去済みの絵文字投票・描画設定を検索へ戻さず、現行timeline設定は同じ到達先を保つ', async () => {
 		const { productionCatalog, generatedPreferenceSearchId } = await buildRealCatalogFromVirtualModule();
 		const { controlsForPreferenceDestination } = await import('../src/pages/settings-redesign/settings-preferences-catalog.js');
@@ -545,7 +562,7 @@ describe('settings control search index V2', () => {
 		expect(parseSfc(injected.code).errors).toHaveLength(0);
 	});
 
-	test('実設定51ファイルの主要フォーム360項目を漏れなく分類する', async () => {
+	test('実設定50ファイルの主要フォーム355項目を漏れなく分類する', async () => {
 		const [routerSource, files] = await Promise.all([
 			fs.readFile('src/router.definition.ts', 'utf8'),
 			glob('src/pages/settings/*.vue'),
@@ -554,21 +571,21 @@ describe('settings control search index V2', () => {
 		const entries = (await Promise.all(files.sort().map(async file => collectSettingsControlDescriptorsV2(
 			file, await fs.readFile(file, 'utf8'), currentRoutes,
 		)))).flat();
-		expect(files).toHaveLength(51);
+		expect(files).toHaveLength(50);
 		// The measured settings-page population includes the URL preview autoplay switch;
 		// retired vote/drawing controls are absent. Extension targets are counted separately.
 		// 2026-11-29: hata-custom.vue の投稿ボタンの文字のスイッチで 359 → 360
 		// 2026-12-13: 上流 2026.11.1 の「URLプレビューを自動展開」で 360 → 361
-		expect(entries).toHaveLength(361);
-		validateSettingsControlDescriptorsV2(entries, 361);
-		expect(entries.filter(entry => entry.searchable || entry.intentionallyExcluded).length).toBe(361);
+		// 2026-12-16: 外部アカウント連携の 6 項目を MisskeyConnection.vue（追加の対象）へ移して 361 → 355
+		expect(entries).toHaveLength(355);
+		validateSettingsControlDescriptorsV2(entries, 355);
+		expect(entries.filter(entry => entry.searchable || entry.intentionallyExcluded).length).toBe(355);
 		const excluded = entries.filter(entry => entry.intentionallyExcluded);
 		expect(excluded.length).toBeGreaterThan(0);
 		expect(Object.fromEntries([...new Set(excluded.map(entry => entry.exclusionReason))].map(reason => [reason, excluded.filter(entry => entry.exclusionReason === reason).length]))).toEqual({
 			'二段階認証登録フローの確認コード入力であり、設定値ではない。検索から認証・登録フローを開始しない': 1,
 			'選択済みのアバター装飾を編集する一時popup内の値で、検索は親のアバター装飾グループへ安全に到達する': 6,
 			'v-for 内の設定グループで、個別対象識別子は実行時に決まる': 16,
-			'ラベルがページローカル状態に依存し、ビルド時に安全な検索語へ評価できない': 1,
 			'router.definition.ts にこの設定コンポーネントの到達可能なルートがない': 1,
 			'連合有効時だけ表示されるインスタンスミュートの子SFCで、検索は親設定グループへ安全に到達する': 1,
 			'ソフト・ハードの二つの親設定で同じ子SFCが使われるため、検索はワードミュート設定グループへ集約する': 1,
@@ -577,7 +594,6 @@ describe('settings control search index V2', () => {
 			'サウンドイベントごとのv-for行で同じ子SFCが複製されるため、検索はサウンド設定グループへ集約する': 4,
 			'選択済みステータスバーごとのv-for行で同じ子SFCが複製されるため、検索はステータスバー設定グループへ集約する': 18,
 			'インストール済みテーマを閲覧・削除対象として選ぶ一時状態で、選択自体は保存しない': 1,
-			'MiAuth認証を始める前の接続先候補。検索から認証フローを開始しない': 1,
 			'readonly の表示専用コントロールで、設定値を変更できない': 3,
 			'Webhook編集は動的webhookIdを必要とし、検索から固定URLへ到達できない': 11,
 		});
@@ -597,7 +613,7 @@ describe('settings control search index V2', () => {
 		const bySource = Object.fromEntries([
 			'src/components/HatasabaUi2SettingsBody.vue', 'src/components/HatasabaUi2ImmediateSettings.vue', 'src/components/HataFeedDisplaySettings.vue', 'src/components/HatadyDisplaySettings.vue', 'src/components/MkUISetup.vue', 'src/pages/HataskSettings.vue', 'src/pages/MkMascotSettings.vue', 'src/pages/settings/hata-custom.vue',
 		].map(sourceFile => [sourceFile, Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.sourceFile === sourceFile && item.classification === classification).length]))]));
-		// Measured target closure: 51 settings SFCs plus 12 distinct extension targets.
+		// Measured target closure: 50 settings SFCs plus 13 distinct extension targets.
 		// Keep the raw population separate from the smaller catalog-descriptor
 		// count so new visible buttons cannot disappear behind an old total.
 		expect(inventory.files).toHaveLength(63);
@@ -611,10 +627,12 @@ describe('settings control search index V2', () => {
 		// 2026-11-29: 旗鯖カスタムの投稿フォーム欄に「投稿ボタンに文字を表示する」スイッチを足して +1（hata-custom.vue。設定 +1）
 		// 2026-12-08: UI の選択に Hataskey UI V のカードを足して +1（MkUISetup.vue。設定 +1）
 		// 2026-12-15: UI C の切り替えと HATabo の履歴の書き出しを追加。
-		expect(inventory.items).toHaveLength(765);
+		// 2026-12-16: 外部アカウント連携の接続先の選択を「連携する」で開く形にし、未連携のタブに「アカウント設定へ」を足して移動 +4
+		//（MisskeyConnection.vue +3・ConcrntSettings.vue +1）。
+		expect(inventory.items).toHaveLength(770);
 		expect(Object.fromEntries(classifications.map(classification => [classification, inventory.items.filter(item => item.classification === classification).length]))).toEqual({
 			'user-facing-setting': 477,
-			'navigation-action': 181,
+			'navigation-action': 186,
 			'save-cancel': 37,
 			'disabled-display-only': 19,
 			'runtime-collection': 50,
@@ -636,7 +654,7 @@ describe('settings control search index V2', () => {
 		expect(inventory.items.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		// Carousel arrows and dots remain in the raw inventory even when a
 		// static theme group owns their search destination.
-		expect(resolved).toHaveLength(765);
+		expect(resolved).toHaveLength(770);
 		expect(resolved.every(item => (item.descriptorStableId == null) !== (item.exclusionReason == null))).toBe(true);
 		const descriptorIds = new Set(controls.descriptors.filter(descriptor => descriptor.searchable).map(descriptor => descriptor.stableId));
 		expect(resolved.filter(item => item.descriptorStableId != null).every(item => descriptorIds.has(item.descriptorStableId!))).toBe(true);
@@ -1507,7 +1525,7 @@ describe('settings control search index V2', () => {
 			const absoluteFile = path.join(process.cwd(), sourceFile);
 			return collectFileMarkers(absoluteFile, legacyAssigner.processFile(absoluteFile, source).code);
 		}))).flat();
-		expect(settingsFiles).toHaveLength(51);
+		expect(settingsFiles).toHaveLength(50);
 		expect(inventory.files).toHaveLength(63);
 		expect(legacy).toHaveLength(285);
 		validateSettingsControlDescriptorsV2(inventory.descriptors, 563);

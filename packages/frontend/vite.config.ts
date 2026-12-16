@@ -65,8 +65,15 @@ export const settingsControlSearchIndexV2 = {
 		},
 		'src/pages/settings/*.vue',
 		{
+			// 旗鯖fork: 外部アカウント連携のページに並ぶ 2 枚のカード（Misskey とコンカレント）。
+			filePath: 'src/components/external-account/MisskeyConnection.vue',
+			routeOverride: '/settings/external-account',
+			owner: 'hatasaba',
+			applicableUi: 'all',
+		},
+		{
 			filePath: 'src/components/concrnt/ConcrntSettings.vue',
-			routeOverride: '/settings/concrnt',
+			routeOverride: '/settings/external-account',
 			persistence: 'device',
 			saveMode: 'immediate',
 			availability: 'all',

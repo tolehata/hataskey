@@ -11,12 +11,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div v-else-if="state.status !== 'connected'" :class="$style.empty">
 		<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
 		<div>{{ state.connection ? notifListCopy.checkConnection : notifListCopy.notLinked }}</div>
-		<MkButton link to="/settings/concrnt" rounded>{{ notifListCopy.openSettings }}</MkButton>
+		<MkButton link to="/settings/external-account?service=concrnt" rounded>{{ notifListCopy.openSettings }}</MkButton>
 	</div>
 	<div v-else-if="!state.settings.notifications" :class="$style.empty">
 		<i class="ti ti-bell-off" :class="$style.emptyIcon" aria-hidden="true"></i>
 		<div>{{ notifListCopy.disabled }}</div>
-		<MkButton link to="/settings/concrnt" rounded>{{ notifListCopy.openSettings }}</MkButton>
+		<MkButton link to="/settings/external-account?service=concrnt" rounded>{{ notifListCopy.openSettings }}</MkButton>
 	</div>
 	<template v-else>
 		<MkInfo v-if="error" warn role="alert">{{ error }}</MkInfo>

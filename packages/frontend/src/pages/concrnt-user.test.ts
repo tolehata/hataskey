@@ -148,7 +148,7 @@ describe('コンカレのプロフィールのページ', () => {
 		expect(calls.run).not.toHaveBeenCalled();
 		expect(calls.detail).not.toHaveBeenCalled();
 		expect(calls.timeline).not.toHaveBeenCalled();
-		expect(el.querySelector('a[href="/settings/concrnt"]')).not.toBeNull();
+		expect(el.querySelector('a[href="/settings/external-account?service=concrnt"]')).not.toBeNull();
 	});
 
 	test('つないでいない間も読まず、案内を出す', async () => {
@@ -157,7 +157,7 @@ describe('コンカレのプロフィールのページ', () => {
 		try {
 			const el = await mount();
 			expect(calls.detail).not.toHaveBeenCalled();
-			expect(el.querySelector('a[href="/settings/concrnt"]')).not.toBeNull();
+			expect(el.querySelector('a[href="/settings/external-account?service=concrnt"]')).not.toBeNull();
 		} finally { concrntState.status = 'connected'; }
 	});
 

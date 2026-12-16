@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i class="concrnt-icon" :class="$style.emptyIcon" aria-hidden="true"></i>
 		<p :class="$style.emptyTitle">{{ state.connection ? timelineCopy.checkConnection : timelineCopy.link }}</p>
 		<p :class="$style.emptyText">{{ state.error || timelineCopy.linkLead }}</p>
-		<MkButton link to="/settings/concrnt" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
+		<MkButton link to="/settings/external-account?service=concrnt" primary rounded>{{ timelineCopy.openSettings }}</MkButton>
 	</div>
 	<template v-else>
 		<!-- Hataskey UI ではナビバーの 2 段目（ConcrntCtlRow）がリスト選び・送信履歴・投稿を受け持つ。 -->

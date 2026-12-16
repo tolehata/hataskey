@@ -219,10 +219,16 @@ export const ROUTE_DEF = [{
 		path: '/external-account',
 		name: 'external-account',
 		component: page(() => import('@/pages/settings/external-account.vue')),
+		// 旗鯖fork: 開くタブと、見せる連携先のカードを URL で指定できるようにする。
+		query: {
+			tab: 'tab',
+			service: 'service',
+		},
 	}, {
+		// 旗鯖fork: コンカレント連携の設定は外部アカウント連携のページにまとめた。古いリンクとブックマークをそのカードへ移す。
+		// 文字列で書くと元の query が「?」でつながって壊れるので、関数で書く。
 		path: '/concrnt',
-		name: 'concrnt-settings',
-		component: page(() => import('@/pages/settings/concrnt.vue')),
+		redirect: () => '/settings/external-account?service=concrnt',
 	}, {
 		path: '/hidden-reactions',
 		name: 'hidden-reactions',

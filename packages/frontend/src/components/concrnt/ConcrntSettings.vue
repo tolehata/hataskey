@@ -271,8 +271,11 @@ function resetLink() {
 // 旗鯖fork: アカウント以外のタブで「サブキーを再入力」を押したら、アカウントのタブへ移ってから手順を始める。
 let reenterPending = false;
 
-function requestReenter() {
-	if (props.section === 'account') return beginLink();
+async function requestReenter() {
+	if (props.section === 'account') {
+		await beginLink();
+		return;
+	}
 	if (busy.value) return;
 	reenterPending = true;
 	emit('openAccount');

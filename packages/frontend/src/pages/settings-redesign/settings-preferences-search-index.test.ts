@@ -392,7 +392,7 @@ describe('redesigned preferences search index', () => {
 	test('manifest destinationと明示source mapが、旧markerではない関連fallbackの正本になる', () => {
 		const destinations = settingsDestinationCatalogItemsV2();
 		// UI C 専用設定を含む全項目に一意の移動先が必要。
-		expect(destinations).toHaveLength(55);
+		expect(destinations).toHaveLength(54);
 		expect(destinations.find(item => item.destinationId === 'hataskey-ui-c')).toMatchObject({ route: '/settings/hataskey-ui-c', label: 'Hataskey UI C' });
 		expect(new Set(destinations.map(item => item.destinationId)).size).toBe(destinations.length);
 		for (const destination of destinations) expect(destination.label.trim(), destination.destinationId).not.toBe('');

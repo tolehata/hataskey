@@ -391,7 +391,7 @@ describe('探す：同意が無い間', () => {
 		expect(calls.mainnet).not.toHaveBeenCalled();
 		expect(calls.run).not.toHaveBeenCalled();
 		expect(target.textContent).toContain(i18n.ts._hata._concrnt._timeline.linkLead);
-		expect(target.querySelector('a[href="/settings/concrnt"]')).not.toBeNull();
+		expect(target.querySelector('a[href="/settings/external-account?service=concrnt"]')).not.toBeNull();
 		expect(target.querySelector('[role="search"]')).toBeNull();
 	});
 });

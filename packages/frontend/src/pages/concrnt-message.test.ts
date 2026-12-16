@@ -207,7 +207,7 @@ describe('コンカレの投稿の詳細のページ', () => {
 		expect(calls.run).not.toHaveBeenCalled();
 		expect(calls.getMessage).not.toHaveBeenCalled();
 		expect(calls.associations).not.toHaveBeenCalled();
-		expect(el.querySelector('a[href="/settings/concrnt"]')).not.toBeNull();
+		expect(el.querySelector('a[href="/settings/external-account?service=concrnt"]')).not.toBeNull();
 	});
 
 	test('形の正しくない URI は読みに行かず、場所が正しくないと出す', async () => {
@@ -398,7 +398,7 @@ describe('元の文書と署名の窓', () => {
 		const el = await openWindow();
 		expect(calls.run).not.toHaveBeenCalled();
 		expect(calls.signed).not.toHaveBeenCalled();
-		expect(el.querySelector('a[href="/settings/concrnt"]')).not.toBeNull();
+		expect(el.querySelector('a[href="/settings/external-account?service=concrnt"]')).not.toBeNull();
 	});
 
 	test('署名の結果と鍵を出し、元の JSON は字として出す（HTML として描かない）', async () => {

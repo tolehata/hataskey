@@ -210,7 +210,7 @@ const KNOWN_SETTINGS_ROUTES = new Set([
 	'/settings/theme', '/settings/navbar', '/settings/timeline', '/settings/statusbar', '/settings/sounds', '/settings/plugin/install', '/settings/plugin',
 	'/settings/account-data', '/settings/mute-block', '/settings/connect', '/settings/apps', '/settings/webhook/edit/:webhookId', '/settings/webhook/new',
 	'/settings/deck', '/settings/custom-css', '/settings/profiles', '/settings/accounts', '/settings/other', '/settings/hata-custom', '/settings/external-account',
-	'/settings/hidden-reactions', '/settings/account-stats', '/settings/cherrypick', '/settings/hatafeed', '/settings/concrnt', '/settings/hataskey-ui-c',
+	'/settings/hidden-reactions', '/settings/account-stats', '/settings/cherrypick', '/settings/hatafeed', '/settings/hataskey-ui-c',
 	'/my/auto-renote',
 ]);
 
@@ -284,7 +284,6 @@ const FALLBACK_SEMANTIC_GROUPS: Readonly<Record<string, string>> = {
 };
 
 const LEGACY_ROUTE_SEMANTIC_GROUPS: Readonly<Record<string, string>> = {
-	'/settings/concrnt': 'settings.semantic.feature.concrnt-linking',
 	'/settings/emoji-palette': 'settings.semantic.feature.emoji-input',
 	// The code editor is the install form itself; the existing Plugin settings
 	// marker is its named management peer, rather than a generic same-route
@@ -432,7 +431,7 @@ function categoryFor(
 
 function catalogOwnerFor(sourceFile: string | undefined, route: string): SettingsOwnerV2 {
 	if (route === '/settings/cherrypick') return 'cherrypick';
-	if (route === '/settings/hata-custom' || route === '/settings/concrnt'
+	if (route === '/settings/hata-custom'
 		|| sourceFile === 'settings-shell'
 		|| sourceFile?.includes('HatasabaUi2') === true
 		|| sourceFile?.includes('HataSettings') === true
@@ -487,16 +486,6 @@ function applicableUiCovers(source: SettingsApplicableUiV2, target: SettingsAppl
 }
 
 function metadataForLegacyDescriptor(route: string, sourceFile?: string): Pick<SettingsCatalogDescriptorV2, 'persistence' | 'saveMode' | 'availability' | 'owner' | 'applicableUi' | 'metadataEvidence'> {
-	if (route === '/settings/concrnt') return {
-		persistence: 'device', saveMode: 'immediate', availability: 'all', owner: 'hatasaba', applicableUi: 'all',
-		metadataEvidence: {
-			persistence: 'ConcrntStorage stores settings in the owner-scoped HataskeyConcrnt/private IndexedDB connection record; preferences sync and export exclude it',
-			saveMode: 'updateConcrntSettings persists each confirmed setting change',
-			availability: 'The Concrnt settings page has no viewport restriction',
-			owner: 'Hataskey independent Concrnt v2 integration',
-			applicableUi: 'The Concrnt settings route is shared by all shells',
-		},
-	};
 	return {
 		persistence: 'profile',
 		saveMode: 'immediate',
@@ -579,6 +568,8 @@ function canonicalRoute(route: string): string {
 	const remapped: Record<string, string> = {
 		'/settings/mute-block.emoji-mute': '/settings/mute-block',
 		'/settings/2fa': '/settings/security',
+		// 旗鯖fork: コンカレント連携の設定は、外部アカウント連携のページにまとめた。
+		'/settings/concrnt': '/settings/external-account',
 	};
 	return remapped[route] ?? route;
 }
