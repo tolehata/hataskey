@@ -31,7 +31,7 @@ import { updateCurrentAccount } from '@/accounts.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 import { userName } from '@/filters/user.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
-import { federationAvatarShapeUpdate } from '@/utility/federation-avatar-shape.js'; // 旗鯖fork: アイコンの形を必要なときだけ送る
+import { syncFederationAvatarShape } from '@/utility/federation-avatar-shape.js'; // 旗鯖fork: アイコンの形を必要なときだけ送る
 import * as os from '@/os.js';
 import { cleanupStaleUiElements } from '@/utility/ui-cleanup.js';
 import { initHataFontWatcher } from '@/scripts/hata-font-manager.js';
@@ -550,13 +550,11 @@ export async function mainBoot() {
 		// 프로필 아이콘 모양 설정 연합 초기화
 		// 旗鯖fork: 反映がオンの端末だけが対象。サーバー側の値と同じなら起動のたびに送らない
 		if (prefer.s.setFederationAvatarShape) {
-			const update = federationAvatarShapeUpdate({
+			await syncFederationAvatarShape({
 				allowed: $i.policies.canSetFederationAvatarShape,
 				enabled: true,
 				square: prefer.s.squareAvatars,
-				current: $i,
 			});
-			if (update != null) await misskeyApi('i/update', update);
 		}
 	}
 

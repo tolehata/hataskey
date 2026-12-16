@@ -23,7 +23,7 @@ import { suggestReload } from '@/utility/reload-suggest.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { instance } from '@/instance.js';
-import { federationAvatarShapeUpdate } from '@/utility/federation-avatar-shape.js';
+import { syncFederationAvatarShape } from '@/utility/federation-avatar-shape.js';
 import { useHorizontalSwipeModel } from '@/utility/horizontal-swipe-preference.js';
 
 export type DataSaverKey = 'media' | 'avatar' | 'disableUrlPreview' | 'urlPreviewThumbnail' | 'code';
@@ -231,13 +231,11 @@ export function createSettingsPreferenceModels(): SettingsPreferenceModels {
 	});
 
 	watch([controls.squareAvatars, controls.setFederationAvatarShape], () => {
-		const update = federationAvatarShapeUpdate({
+		void syncFederationAvatarShape({
 			allowed: Boolean($i?.policies.canSetFederationAvatarShape),
 			enabled: Boolean(controls.setFederationAvatarShape.value),
 			square: Boolean(controls.squareAvatars.value),
-			current: $i ?? {},
 		});
-		if (update != null) void misskeyApi('i/update', update);
 	});
 
 	watch([

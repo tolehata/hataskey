@@ -2,6 +2,9 @@
  * SPDX-FileCopyrightText: Tolehata and hatasaba-project
  * SPDX-License-Identifier: AGPL-3.0-only
  */
+import { $i } from '@/i.js';
+import { updateCurrentAccount } from '@/accounts.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 
 export type FederationAvatarShapeCurrent = {
 	setFederationAvatarShape?: boolean | null;
@@ -36,4 +39,25 @@ export function federationAvatarShapeUpdate(o: {
 	if (currentOn && currentSquare === o.square) return null;
 
 	return { setFederationAvatarShape: true, isSquareAvatars: o.square };
+}
+
+/**
+ * 必要なときだけアイコンの形を送る。$i は meUpdated が届かない場合（リアルタイム更新がオフ）や
+ * 通信中でも比べられるよう、送る前に書き込み、失敗したら（後の呼び出しが上書きしていなければ）戻す。
+ */
+export async function syncFederationAvatarShape(o: { allowed: boolean; enabled: boolean; square: boolean }): Promise<void> {
+	if ($i == null) return;
+	const update = federationAvatarShapeUpdate({ ...o, current: $i });
+	if (update == null) return;
+
+	const prev = { setFederationAvatarShape: $i.setFederationAvatarShape, isSquareAvatars: $i.isSquareAvatars };
+	updateCurrentAccount(update);
+	try {
+		await misskeyApi('i/update', update);
+	} catch (err) {
+		if ($i != null && $i.setFederationAvatarShape === update.setFederationAvatarShape && $i.isSquareAvatars === update.isSquareAvatars) {
+			updateCurrentAccount(prev);
+		}
+		throw err;
+	}
 }
