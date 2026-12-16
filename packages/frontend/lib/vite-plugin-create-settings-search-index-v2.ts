@@ -368,6 +368,8 @@ const EXPLICIT_NON_SETTING_ACTIONS_V2: Readonly<Record<string, ReadonlySet<strin
 	// 接続先の一覧を開く・閉じるだけの操作。連携そのものは始めない。
 	'src/components/external-account/MisskeyConnection.vue': new Set(['choosing']),
 	'src/pages/settings/index.vue': new Set(['skipAutoBackup']),
+	// 規約ダイアログを開く操作と、取得失敗後に保存済みの値を読み直す操作。
+	'src/pages/MkMascotSettings.vue': new Set(['termsOpen', 'loadSettings']),
 };
 
 function isExplicitNonSettingActionV2(sourceFile: string, click: string): boolean {

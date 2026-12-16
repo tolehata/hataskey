@@ -638,6 +638,7 @@ describe('settings control search index V2', () => {
 		// 2026-11-29: 旗鯖カスタムの投稿フォーム欄に「投稿ボタンに文字を表示する」スイッチを足して +1（hata-custom.vue。設定 +1）
 		// 2026-12-08: UI の選択に Hataskey UI V のカードを足して +1（MkUISetup.vue。設定 +1）
 		// 2026-12-15: UI C の切り替えと HATabo の履歴の書き出しを追加。
+		// 2026-12-16: マスコット設定の読み込みに失敗したときの再試行ボタンを追加（移動 +1）。
 		// 2026-12-16: 外部アカウント連携の接続先の選択を「連携する」で開く形にし、未連携のタブに「アカウント設定へ」を足して移動 +4
 		//（MisskeyConnection.vue +3・ConcrntSettings.vue +1）。
 		expect(inventory.items).toHaveLength(770);
@@ -656,7 +657,7 @@ describe('settings control search index V2', () => {
 			'src/components/HatadyDisplaySettings.vue': { 'user-facing-setting': 0, 'navigation-action': 5, 'save-cancel': 0, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/components/MkUISetup.vue': { 'user-facing-setting': 6, 'navigation-action': 1, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
 			'src/pages/HataskSettings.vue': { 'user-facing-setting': 5, 'navigation-action': 11, 'save-cancel': 7, 'disabled-display-only': 0, 'runtime-collection': 0, destructive: 0 },
-			'src/pages/MkMascotSettings.vue': { 'user-facing-setting': 95, 'navigation-action': 26, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 14, destructive: 0 },
+			'src/pages/MkMascotSettings.vue': { 'user-facing-setting': 95, 'navigation-action': 27, 'save-cancel': 2, 'disabled-display-only': 0, 'runtime-collection': 14, destructive: 0 },
 			'src/pages/settings/hata-custom.vue': { 'user-facing-setting': 34, 'navigation-action': 13, 'save-cancel': 1, 'disabled-display-only': 0, 'runtime-collection': 1, destructive: 0 },
 		});
 		expect(inventory.items.filter(item => item.sourceFile === 'src/components/HatasabaUi2SettingsBody.vue')).toHaveLength(28);
@@ -689,6 +690,8 @@ describe('settings control search index V2', () => {
 		expect(find('src/components/MkUISetup.vue', 'backFromConfirm')).toMatchObject({ classification: 'navigation-action' });
 		expect(find('src/pages/MkMascotSettings.vue', "toggleDisplay('tellNotifications')")).toMatchObject({ classification: 'user-facing-setting' });
 		expect(find('src/pages/MkMascotSettings.vue', 'selectPreviewPhrase(pi)')).toMatchObject({ classification: 'navigation-action' });
+		expect(find('src/pages/MkMascotSettings.vue', 'termsOpen=true')).toMatchObject({ classification: 'navigation-action', searchableControl: false });
+		expect(find('src/pages/MkMascotSettings.vue', 'loadSettings')).toMatchObject({ classification: 'navigation-action', searchableControl: false });
 		expect(find('src/pages/MkMascotSettings.vue', 'chooseBirthdayImage')).toMatchObject({ classification: 'user-facing-setting' });
 		expect(find('src/components/HatasabaUi2SettingsBody.vue', 'save')).toMatchObject({ classification: 'save-cancel' });
 		// Dynamic disabled conditions remain interactive; only literal true is
