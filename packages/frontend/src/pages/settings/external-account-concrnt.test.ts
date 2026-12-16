@@ -3,13 +3,20 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-// 旗鯖fork: ページと本物の ConcrntSettings をつないで、別のタブからサブキーを入力し直せることを確かめる。
+// 旗鯖fork: ページと本物の 2 枚のカードをつないで、別のタブからアカウントのタブへ移ったときの行き先とフォーカスを確かめる。
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createApp, h, nextTick } from 'vue';
 import ExternalAccountPage from './external-account.vue';
 import { i18n } from '@/i18n.js';
+import { concrntState } from '@/utility/concrnt/runtime.js';
 
-vi.mock('@/components/external-account/MisskeyConnection.vue', () => ({ default: { props: ['section'], render: () => null } }));
+vi.mock('@/os.js', () => ({ confirm: vi.fn(), success: vi.fn(), actions: vi.fn(), alert: vi.fn(), popup: vi.fn() }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn() }));
+vi.mock('@/utility/external-notification-stream.js', () => ({ restartExternalNotificationStream: vi.fn() }));
+vi.mock('@/utility/external-api.js', () => ({
+	getExternalFavoriteEmojis: () => [], setExternalFavoriteEmojis: vi.fn(), removeExternalFavoriteEmoji: vi.fn(),
+	clearExternalEmojiCache: vi.fn(), getExternalCustomEmojis: vi.fn(async () => []), isAllowedExternalHost: () => true,
+}));
 vi.mock('@/utility/concrnt/consent.js', () => ({ requestConcrntConsent: vi.fn(async () => true) }));
 vi.mock('@/utility/concrnt/runtime.js', async () => {
 	const vue = await import('vue');
@@ -30,8 +37,12 @@ vi.mock('@/i18n.js', async () => {
 	const { createTestHataskI18n } = await import('@/utility/hatask-test-i18n.js');
 	return { i18n: createTestHataskI18n() };
 });
-vi.mock('@@/js/config.js', () => ({ instanceName: 'fallback.example', lang: 'ja-JP', version: 'test' }));
-vi.mock('@/preferences.js', () => ({ prefer: { s: { animation: false } } }));
+vi.mock('@@/js/config.js', () => ({ hostname: 'test.example', instanceName: 'fallback.example', lang: 'ja-JP', version: 'test' }));
+// Misskey とは連携していない。
+vi.mock('@/preferences.js', async () => {
+	const { ref } = await import('vue');
+	return { prefer: { s: { animation: false }, model: () => ref(null), commit: vi.fn() } };
+});
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
 
 let cleanup = () => {};
@@ -44,29 +55,50 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-test('entering the subkey again from the display tab opens the first step on the account tab', async () => {
+async function mountPage(tab: string) {
 	const target = window.document.createElement('main');
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(ExternalAccountPage, { tab: 'display' }) });
+	const app = createApp({ render: () => h(ExternalAccountPage, { tab }) });
 	app.component('SearchMarker', { setup: (_, { slots }) => () => h('div', slots.default?.()) });
 	app.component('MkA', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) });
 	app.mount(target);
 	cleanup = () => { app.unmount(); target.remove(); };
 	await flush();
+	return target;
+}
 
-	const copy = i18n.ts._hata._externalAccount;
-	const activeTab = () => target.querySelector('nav button[aria-pressed="true"]')?.getAttribute('aria-label');
-	expect(activeTab()).toBe(copy.tabDisplay);
+const copy = i18n.ts._hata._externalAccount;
+const activeTab = (target: HTMLElement) => target.querySelector('nav button[aria-pressed="true"]')?.getAttribute('aria-label');
+const buttonIn = (root: ParentNode, label: string) => Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(item => item.textContent?.trim() === label);
+
+test('entering the subkey again from the display tab opens the first step on the account tab', async () => {
+	const target = await mountPage('display');
+	expect(activeTab(target)).toBe(copy.tabDisplay);
 	expect(target.querySelector('input[type="text"]')).toBeNull();
 
-	const again = Array.from(target.querySelectorAll<HTMLButtonElement>('button')).find(item => item.textContent?.trim() === i18n.ts._hata._concrnt._settings.reenterSubkey);
+	const again = buttonIn(target, i18n.ts._hata._concrnt._settings.reenterSubkey);
 	expect(again).toBeDefined();
 	again!.click();
 	await flush();
 
-	expect(activeTab()).toBe(copy.tabAccount);
+	expect(activeTab(target)).toBe(copy.tabAccount);
 	expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('1');
 	const domain = target.querySelector<HTMLInputElement>('input[type="text"]');
 	expect(domain?.value).toBe('social.example');
 	expect(window.document.activeElement).toBe(domain);
+});
+
+test.each([
+	['misskey', 'data'], ['misskey', 'display'], ['concrnt', 'data'], ['concrnt', 'notifications'],
+])('going to the account settings from the %s card on the %s tab lands on that card', async (service, tab) => {
+	Object.assign(concrntState, { connection: null, status: 'unlinked' });
+	const target = await mountPage(tab);
+	const card = target.querySelector(`[data-connection-service="${service}"]`)!;
+	buttonIn(card, copy.goToAccount)!.click();
+	await flush();
+	expect(activeTab(target)).toBe(copy.tabAccount);
+	const focused = window.document.activeElement!;
+	expect(focused.tagName).toBe('H2');
+	expect(card.contains(focused)).toBe(true);
+	expect(card.querySelector('section')?.getAttribute('aria-labelledby')).toBe(focused.id);
 });

@@ -14,19 +14,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<HyCapsule v-model="section" :options="sections" :label="accountCopy.title"/>
 		</nav>
 
-		<div data-connection-service="misskey"><MisskeyConnection :section="section" @openAccount="section = 'account'"/></div>
-		<div data-connection-service="concrnt"><ConcrntSettings :section="section" @openAccount="section = 'account'"/></div>
+		<div data-connection-service="misskey"><MisskeyConnection :section="section" @openAccount="openAccount('misskey')"/></div>
+		<div data-connection-service="concrnt"><ConcrntSettings :section="section" @openAccount="ownFocus => openAccount('concrnt', ownFocus)"/></div>
 	</div>
 </SearchMarker>
 </template>
 
 <script lang="ts" setup>
-import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, useTemplateRef, watch } from 'vue';
 import HyCapsule from '@/components/HyCapsule.vue';
 import MisskeyConnection from '@/components/external-account/MisskeyConnection.vue';
 import ConcrntSettings from '@/components/concrnt/ConcrntSettings.vue';
 import { resolveConnectionService, resolveConnectionTab } from '@/components/external-account/connection-tabs.js';
-import type { ConnectionTab } from '@/components/external-account/connection-tabs.js';
+import type { ConnectionService, ConnectionTab } from '@/components/external-account/connection-tabs.js';
 import '@/components/concrnt/concrnt-ui.css';
 import { instance } from '@/instance.js';
 import { definePage } from '@/page.js';
@@ -57,18 +57,84 @@ const page = useTemplateRef('page');
 const requestedTab = () => resolveConnectionTab(props.tab, sections.map(item => item.value));
 const section = ref<ConnectionTab>(requestedTab());
 
-async function showRequestedService() {
-	const service = resolveConnectionService(props.service);
-	if (service == null) return;
-	await nextTick();
-	const smooth = prefer.s.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-	page.value?.querySelector(`[data-connection-service="${service}"]`)?.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'instant' });
+// カードの中身（連携の状態・アイコンなど）は、開いたあとに届いて伸びる。この間だけ、見せているカードの上端を合わせ直す。
+const FOLLOW_GROWTH_MS = 5000;
+const USER_ACTIONS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+let stopFollowing = () => {};
+let showRequest = 0;
+
+function followGrowth(root: HTMLElement, align: () => void) {
+	stopFollowing();
+	let height = root.offsetHeight;
+	const observer = new ResizeObserver(() => {
+		// 見張り始めの 1 回目は高さが同じ。ここで合わせると、なめらかな移動が止まる。
+		if (root.offsetHeight === height) return;
+		height = root.offsetHeight;
+		align();
+	});
+	const stop = () => {
+		observer.disconnect();
+		window.clearTimeout(timer);
+		for (const type of USER_ACTIONS) window.removeEventListener(type, stop, { capture: true });
+	};
+	const timer = window.setTimeout(stop, FOLLOW_GROWTH_MS);
+	// 利用者が操作を始めたら、逆らって動かさない。
+	for (const type of USER_ACTIONS) window.addEventListener(type, stop, { capture: true, passive: true });
+	observer.observe(root);
+	stopFollowing = stop;
 }
 
-onMounted(showRequestedService);
-// 開いたまま、同じページの別のタブ・連携先へのリンクを押したとき。タブを押しただけでは URL を変えない。
+async function showCard(service: ConnectionService, options: { smooth?: boolean; focusHeading?: boolean } = {}) {
+	const request = ++showRequest;
+	await nextTick();
+	const root = page.value;
+	const card = root?.querySelector(`[data-connection-service="${service}"]`);
+	if (request !== showRequest || root == null || card == null) return;
+	card.scrollIntoView({ block: 'start', behavior: options.smooth ? 'smooth' : 'instant' });
+	if (options.focusHeading) card.querySelector('h2')?.focus({ preventScroll: true });
+	followGrowth(root, () => card.scrollIntoView({ block: 'start', behavior: 'instant' }));
+}
+
+function showRequestedService(smooth: boolean) {
+	const service = resolveConnectionService(props.service);
+	if (service != null) void showCard(service, { smooth });
+}
+
+const prefersSmooth = () => prefer.s.animation && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// 「アカウント設定へ」を押した側のカードへ移る。カードが自分の手順を始めるとき（ownFocus）は、フォーカスを任せる。
+function openAccount(service: ConnectionService, ownFocus = false) {
+	section.value = 'account';
+	void showCard(service, { focusHeading: !ownFocus });
+}
+
+function stopShowing() {
+	showRequest++;
+	stopFollowing();
+}
+
+onMounted(() => showRequestedService(prefersSmooth()));
+onBeforeUnmount(stopShowing);
+watch(section, () => stopFollowing());
+
+// 設定の枠（NestedRouterView）は URL が変わるたびにこのページを作り直すので、ふだん props は開いたまま変わらない。
+// 作り直さない所に置かれたときも、URL の指定に合わせる。タブを押しただけでは URL を変えない。
 watch(() => props.tab, () => { section.value = requestedTab(); });
-watch(() => [props.tab, props.service], showRequestedService);
+watch(() => [props.tab, props.service], () => showRequestedService(prefersSmooth()));
+
+// KeepAlive で残ったページに戻ったとき。URL に指定があれば開いたときと同じ所を見せ、無ければ前のタブのままにする。
+let left = false;
+onDeactivated(() => {
+	left = true;
+	stopShowing();
+});
+onActivated(() => {
+	if (!left) return; // 初めて開いたときは onMounted が行う
+	left = false;
+	if (props.tab == null && props.service == null) return;
+	section.value = requestedTab();
+	showRequestedService(false);
+});
 
 definePage({
 	title: accountCopy.title,

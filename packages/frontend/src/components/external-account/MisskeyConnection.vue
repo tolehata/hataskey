@@ -30,10 +30,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 			<template v-else-if="choosing">
 				<p class="connection-description">{{ accountCopy.introduction }}</p>
-				<fieldset class="connection-servers" :disabled="linking">
+				<fieldset ref="serverChoices" class="connection-servers" :disabled="linking">
 					<legend class="connection-field">{{ accountCopy.destination }}</legend>
 					<label v-for="option in hostOptions" :key="option.value" class="connection-server-choice" :data-active="selectedHost === option.value || undefined">
-						<input v-model="selectedHost" type="radio" name="external-server" :value="option.value"/>
+						<input v-model="selectedHost" type="radio" :name="serverGroup" :value="option.value"/>
 						<ConcrntServerIdentity :server="serverInfo(option.value)" fallbackIcon="ti ti-server"/>
 						<i v-if="selectedHost === option.value" class="ti ti-check" aria-hidden="true"></i>
 					</label>
@@ -44,7 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<button type="button" class="hy-secondary" :disabled="linking" @click="choosing = false">{{ accountCopy.cancel }}</button>
 				</div>
 			</template>
-			<div v-else class="connection-actions"><button type="button" class="hy-primary" @click="choosing = true"><i class="ti ti-link" aria-hidden="true"></i>{{ accountCopy.link }}</button></div>
+			<div v-else class="connection-actions"><button ref="linkButton" type="button" class="hy-primary" @click="choosing = true"><i class="ti ti-link" aria-hidden="true"></i>{{ accountCopy.link }}</button></div>
 		</template>
 
 		<template v-else-if="section === 'display' && usable">
@@ -94,7 +94,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, defineAsyncComponent, onMounted, reactive, watch } from 'vue';
+import { ref, computed, defineAsyncComponent, onMounted, reactive, useId, useTemplateRef, watch } from 'vue';
 import ConnectionServiceHead from './ConnectionServiceHead.vue';
 import type { ConnectionTab } from './connection-tabs.js';
 import ConcrntServerIdentity from '@/components/concrnt/ConcrntServerIdentity.vue';
@@ -123,7 +123,11 @@ const accountCopyX = i18n.tsx._hata._externalAccount;
 const MkExternalReactionPicker = defineAsyncComponent(() => import('@/components/MkExternalReactionPicker.vue'));
 const accountCopy = i18n.ts._hata._externalAccount;
 const accountCopyx = i18n.tsx._hata._externalAccount;
-const titleId = 'connection-misskey-title';
+const id = useId();
+const titleId = `${id}-title`;
+const serverGroup = `${id}-server`;
+const serverChoices = useTemplateRef('serverChoices');
+const linkButton = useTemplateRef('linkButton');
 
 function onEnabledChange(event: Event) {
 	onToggleEnabled((event.target as HTMLInputElement).checked);
@@ -241,6 +245,11 @@ const linkedServer = computed(() => serverInfo(externalHost.value ?? ''));
 watch(externalHost, host => loadServerInfo(host), { immediate: true });
 // 旗鯖fork: 接続先の名前とアイコンは、選択を開いたときだけ取りに行く。
 watch(choosing, open => { if (open) for (const option of hostOptions.value) loadServerInfo(option.value); });
+// 旗鯖fork: 押したボタンが消えるので、開いたら選択中の接続先へ、閉じたら「連携する」へフォーカスを移す。
+watch(choosing, open => {
+	if (open) serverChoices.value?.querySelector<HTMLInputElement>('input:checked')?.focus();
+	else linkButton.value?.focus();
+}, { flush: 'post' });
 
 // 選択中のホストが旗鯖かどうか
 function isHataSaba(host: string): boolean {

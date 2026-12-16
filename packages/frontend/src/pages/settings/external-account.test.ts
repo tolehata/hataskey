@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick, reactive } from 'vue';
+import { createApp, h, KeepAlive, nextTick, reactive } from 'vue';
 import ExternalAccountPage from './external-account.vue';
 import { i18n } from '@/i18n.js';
 import { Nirax } from '@/lib/nirax.js';
@@ -31,13 +31,17 @@ vi.mock('@/instance.js', () => ({ instance: { name: '検証サーバー' } }));
 vi.mock('@@/js/config.js', () => ({ instanceName: 'fallback.example', lang: 'ja-JP' }));
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
 
-// 2 つのカードは、受け取った section を映し、openAccount を出せるだけの偽物にする。
+// 2 つのカードは、受け取った section を映し、openAccount を出せるだけの偽物にする（見出しは本物と同じく h2）。
 async function fakeCard(name: string) {
 	const vue = await import('vue');
 	return { default: vue.defineComponent({
 		props: ['section'],
 		emits: ['openAccount'],
-		setup: (props, { emit }) => () => vue.h('button', { 'data-card': name, 'data-section': props.section, onClick: () => emit('openAccount') }),
+		setup: (props, { emit }) => () => [
+			vue.h('h2', { tabindex: -1 }, name),
+			vue.h('button', { 'data-card': name, 'data-section': props.section, onClick: () => emit('openAccount') }),
+			vue.h('button', { 'data-reenter': name, onClick: () => emit('openAccount', true) }),
+		],
 	}) };
 }
 
@@ -49,16 +53,34 @@ const copy = i18n.ts._hata._externalAccount;
 
 async function flush() { for (let tick = 0; tick < 4; tick++) { await Promise.resolve(); await nextTick(); } }
 
+// 中身の高さと、ページを見張っている ResizeObserver（タブのカプセルが持つものは数えない）。
+let pageHeight = 0;
+const watching = new Set<{ callback: () => void }>();
+
+class FakeResizeObserver {
+	constructor(public callback: () => void) {}
+	observe(element: Element) { if (element.classList.contains('connection-page')) watching.add(this); }
+	disconnect() { watching.delete(this); }
+}
+
+function resizePage(height: number) {
+	pageHeight = height;
+	for (const observer of [...watching]) observer.callback();
+}
+
 async function mountPage(initial: { tab?: string; service?: string } = {}) {
 	const target = window.document.createElement('main');
 	window.document.body.append(target);
 	const props = reactive<{ tab?: string; service?: string }>({ ...initial });
-	const app = createApp({ render: () => h(ExternalAccountPage, { ...props }) });
+	const view = reactive({ shown: true });
+	const app = createApp({ render: () => h(KeepAlive, null, { default: () => view.shown ? h(ExternalAccountPage, { ...props }) : h('p') }) });
 	app.component('SearchMarker', { setup: (_, { slots }) => () => h('div', slots.default?.()) });
 	app.mount(target);
-	cleanups.push(() => { app.unmount(); target.remove(); });
+	let mounted = true;
+	const unmount = () => { if (mounted) { mounted = false; app.unmount(); target.remove(); } };
+	cleanups.push(unmount);
 	await flush();
-	return { target, props };
+	return { target, props, view, unmount };
 }
 
 const cards = (target: HTMLElement) => Array.from(target.querySelectorAll<HTMLElement>('[data-card]'));
@@ -73,7 +95,10 @@ function pressTab(target: HTMLElement, label: string) {
 beforeEach(() => {
 	scrolled.calls = [];
 	prefer.s.animation = true;
-	vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+	pageHeight = 400;
+	watching.clear();
+	vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+	vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => pageHeight);
 	vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 	vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (this: HTMLElement, options) {
 		scrolled.calls.push({
@@ -86,6 +111,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanups.splice(0).forEach(cleanup => cleanup());
+	vi.useRealTimers();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	window.history.replaceState({}, '', '/');
@@ -169,6 +195,143 @@ describe('external account settings page', () => {
 		else vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 		await mountPage({ service: 'misskey' });
 		expect(scrolled.calls).toEqual([{ service: 'misskey', options: { block: 'start', behavior: 'instant' }, sections: ['account'] }]);
+	});
+
+	describe('keeping the requested card in place while the page is still growing', () => {
+		const instantly = (service: string, section = 'account') => ({ service, options: { block: 'start', behavior: 'instant' }, sections: [section] });
+
+		test('lines the card up again each time the content grows', async () => {
+			await mountPage({ service: 'concrnt' });
+			scrolled.calls = [];
+			// 見張り始めの 1 回目は高さが同じなので、なめらかな移動を止めない。
+			resizePage(400);
+			expect(scrolled.calls).toEqual([]);
+			resizePage(700);
+			resizePage(900);
+			expect(scrolled.calls).toEqual([instantly('concrnt'), instantly('concrnt')]);
+		});
+
+		test.each(['wheel', 'touchstart', 'pointerdown', 'keydown'])('stops once the user acts (%s)', async type => {
+			const { target } = await mountPage({ service: 'concrnt' });
+			scrolled.calls = [];
+			expect(watching.size).toBe(1);
+			target.querySelector('h1')!.dispatchEvent(new Event(type, { bubbles: true }));
+			expect(watching.size).toBe(0);
+			resizePage(900);
+			expect(scrolled.calls).toEqual([]);
+		});
+
+		test('stops when the tab changes', async () => {
+			const { target } = await mountPage({ service: 'concrnt' });
+			scrolled.calls = [];
+			expect(watching.size).toBe(1);
+			pressTab(target, copy.tabData);
+			await flush();
+			expect(watching.size).toBe(0);
+			resizePage(900);
+			expect(scrolled.calls).toEqual([]);
+		});
+
+		test('stops after a few seconds', async () => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			await mountPage({ service: 'concrnt' });
+			vi.advanceTimersByTime(2000);
+			expect(watching.size).toBe(1);
+			vi.advanceTimersByTime(8000);
+			expect(watching.size).toBe(0);
+		});
+
+		test('does not watch without a requested service', async () => {
+			await mountPage({ tab: 'data' });
+			expect(watching.size).toBe(0);
+		});
+
+		test.each(['unmount', 'deactivate'])('leaves no observer, listener or timer behind on %s', async how => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			const added = vi.spyOn(window, 'addEventListener');
+			const removed = vi.spyOn(window, 'removeEventListener');
+			const { view, unmount } = await mountPage({ service: 'concrnt' });
+			const ours = added.mock.calls.filter(([type]) => ['wheel', 'touchstart', 'pointerdown', 'keydown'].includes(type));
+			expect(ours.map(([type]) => type).sort()).toEqual(['keydown', 'pointerdown', 'touchstart', 'wheel']);
+			expect(watching.size).toBe(1);
+			expect(vi.getTimerCount()).toBe(1);
+			if (how === 'unmount') unmount();
+			else { view.shown = false; await flush(); }
+			expect(watching.size).toBe(0);
+			expect(vi.getTimerCount()).toBe(0);
+			for (const [type, listener] of ours) {
+				expect(removed.mock.calls.some(call => call[0] === type && call[1] === listener && (call[2] as AddEventListenerOptions).capture === true), type).toBe(true);
+			}
+		});
+	});
+
+	describe('coming back to a page kept alive', () => {
+		async function leaveAndReturn(view: { shown: boolean }) {
+			view.shown = false;
+			await flush();
+			scrolled.calls = [];
+			view.shown = true;
+			await flush();
+		}
+
+		test('applies the requested tab and service again', async () => {
+			const { target, view } = await mountPage({ tab: 'data', service: 'concrnt' });
+			expect(scrolled.calls).toHaveLength(1);
+			pressTab(target, copy.tabDisplay);
+			await flush();
+			await leaveAndReturn(view);
+			expect(sections(target)).toEqual(['data', 'data']);
+			expect(scrolled.calls).toEqual([{ service: 'concrnt', options: { block: 'start', behavior: 'instant' }, sections: ['data'] }]);
+			expect(watching.size).toBe(1);
+		});
+
+		test('a service without a tab opens its account settings again', async () => {
+			const { target, view } = await mountPage({ service: 'concrnt' });
+			pressTab(target, copy.tabDisplay);
+			await flush();
+			await leaveAndReturn(view);
+			expect(sections(target)).toEqual(['account', 'account']);
+			expect(scrolled.calls).toHaveLength(1);
+		});
+
+		test('keeps the last tab when the URL asks for nothing', async () => {
+			const { target, view } = await mountPage();
+			pressTab(target, copy.tabNotifications);
+			await flush();
+			await leaveAndReturn(view);
+			expect(sections(target)).toEqual(['notifications', 'notifications']);
+			expect(scrolled.calls).toEqual([]);
+		});
+	});
+
+	describe('focus', () => {
+		test.each(['misskey', 'concrnt'])('going to the account tab lands on the heading of the same card (%s)', async service => {
+			const { target } = await mountPage({ tab: 'data' });
+			cards(target).find(card => card.dataset.card === service)!.click();
+			await flush();
+			expect(sections(target)).toEqual(['account', 'account']);
+			expect(window.document.activeElement).toBe(target.querySelector(`[data-connection-service="${service}"] h2`));
+			expect(scrolled.calls).toEqual([{ service, options: { block: 'start', behavior: 'instant' }, sections: ['account'] }]);
+		});
+
+		test('leaves the focus to a card that starts its own steps', async () => {
+			const { target } = await mountPage({ tab: 'data' });
+			target.querySelector<HTMLButtonElement>('[data-reenter="concrnt"]')!.click();
+			await flush();
+			expect(sections(target)).toEqual(['account', 'account']);
+			expect(target.querySelector('h2:focus')).toBeNull();
+			expect(scrolled.calls.map(call => call.service)).toEqual(['concrnt']);
+		});
+
+		test('opening the page or pressing a tab does not move the focus', async () => {
+			const { target } = await mountPage({ service: 'concrnt' });
+			expect(window.document.activeElement).toBe(window.document.body);
+			const tab = target.querySelector<HTMLButtonElement>('nav button')!;
+			tab.focus();
+			pressTab(target, copy.tabData);
+			await flush();
+			expect(window.document.activeElement).toBe(tab);
+		});
 	});
 
 	test('the page frame does not nest the style scope of the cards', async () => {

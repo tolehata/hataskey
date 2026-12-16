@@ -148,6 +148,33 @@ describe('Misskey connection card', () => {
 		expect(prefer.s['external.enabled']).toBe(true);
 		expect(calls.commit).not.toHaveBeenCalled();
 	});
+	test('opening the destinations focuses the selected server and canceling returns to the link button', async () => {
+		unlink();
+		const target = await mountCard('account');
+		expect(window.document.activeElement).toBe(window.document.body);
+		button(target, copy.link).click(); await flush();
+		const selected = target.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+		expect(selected?.value).toBe('misskey.hatachanoima.net');
+		expect(window.document.activeElement).toBe(selected);
+		button(target, copy.cancel).click(); await flush();
+		expect(window.document.activeElement).toBe(button(target, copy.link));
+	});
+	test('two cards on one page share neither ids nor the radio group', async () => {
+		unlink();
+		const target = window.document.createElement('main'); window.document.body.append(target);
+		const app = createApp({ render: () => [h(MisskeyConnection, { section: 'account' }), h(MisskeyConnection, { section: 'account' })] });
+		app.mount(target); cleanups.push(() => { app.unmount(); target.remove(); });
+		await flush();
+		for (const opener of Array.from(target.querySelectorAll<HTMLButtonElement>('.hy-primary'))) opener.click();
+		await flush();
+		const sections = Array.from(target.querySelectorAll('section'));
+		expect(sections).toHaveLength(2);
+		expect(new Set(sections.map(item => item.querySelector('h2')!.id)).size).toBe(2);
+		for (const item of sections) expect(item.getAttribute('aria-labelledby')).toBe(item.querySelector('h2')!.id);
+		const groups = sections.map(item => new Set(Array.from(item.querySelectorAll<HTMLInputElement>('input[type="radio"]'), input => input.name)));
+		expect(groups.map(group => group.size)).toEqual([1, 1]);
+		expect([...groups[0]][0]).not.toBe([...groups[1]][0]);
+	});
 	test('a linked account keeps the introduction inside the destination details', async () => {
 		const target = await mountCard('account');
 		const details = target.querySelector('details.connection-details');

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick, ref } from 'vue';
+import { createApp, h, KeepAlive, nextTick, ref } from 'vue';
 import ConcrntSettings from './ConcrntSettings.vue';
 import type { ConnectionTab } from '@/components/external-account/connection-tabs.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
@@ -85,14 +85,15 @@ async function mountSettings(initial: ConnectionTab = 'account') {
 	const target = window.document.createElement('main');
 	window.document.body.append(target);
 	const section = ref<ConnectionTab>(initial);
-	const app = createApp({ render: () => h(ConcrntSettings, { section: section.value, onOpenAccount: calls.openAccount }) });
+	const shown = ref(true);
+	const app = createApp({ render: () => h(KeepAlive, null, { default: () => shown.value ? h(ConcrntSettings, { section: section.value, onOpenAccount: calls.openAccount }) : h('p') }) });
 	app.component('MkA', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) });
 	app.mount(target);
 	let mounted = true;
 	const unmount = () => { if (mounted) { app.unmount(); target.remove(); mounted = false; } };
 	cleanups.push(unmount);
 	await flush();
-	return { target, unmount, section };
+	return { target, unmount, section, shown };
 }
 
 async function reachSecret(target: HTMLElement) {
@@ -570,6 +571,44 @@ describe('Concrnt card inside the unified settings page', () => {
 		expect(target.querySelector('input[type="text"]')).toBeNull();
 		expect(button(target, '連携する').disabled).toBe(false);
 		expect(calls.link).not.toHaveBeenCalled();
+	});
+
+	test('hiding the page erases the secret being typed and keeps the step', async () => {
+		const { target, shown } = await mountSettings();
+		const secret = await reachSecret(target);
+		fill(secret, sampleSecret);
+		await flush();
+		shown.value = false;
+		await flush();
+		expect(secret.value).toBe('');
+		shown.value = true;
+		await flush();
+		const back = target.querySelector<HTMLInputElement>('input[type="password"]');
+		expect(back).toBe(secret);
+		expect(back?.value).toBe('');
+		submit(target);
+		await flush();
+		expect(calls.link).not.toHaveBeenCalled();
+	});
+
+	test('hiding the page does not abort a running link', async () => {
+		let finish!: () => void;
+		calls.link.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+		const { target, shown } = await mountSettings();
+		const secret = await reachSecret(target);
+		fill(secret, sampleSecret);
+		submit(target);
+		await flush();
+		shown.value = false;
+		await flush();
+		setLinked();
+		finish();
+		await flush();
+		shown.value = true;
+		await flush();
+		expect(target.textContent).toContain('アカウントを連携しました');
+		expect(calls.link).toHaveBeenCalledOnce();
+		expect(calls.link).toHaveBeenCalledWith(sampleSecret, 'social.example', 'device');
 	});
 
 	test('shows its notices and errors inside the card, right under the heading', async () => {

@@ -142,7 +142,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import { instanceName } from '@@/js/config.js';
 import type { ConcrntServerInfo } from '@/utility/concrnt/server-info.js';
 import ConnectionServiceHead from '@/components/external-account/ConnectionServiceHead.vue';
@@ -166,7 +166,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-	(ev: 'openAccount'): void;
+	/** ownFocus: 移ったあと、このカードが自分の手順の欄へフォーカスを移す */
+	(ev: 'openAccount', ownFocus?: boolean): void;
 }>();
 
 const localInstanceName = computed(() => instance.name || instanceName);
@@ -280,7 +281,7 @@ async function requestReenter() {
 	}
 	if (busy.value) return;
 	reenterPending = true;
-	emit('openAccount');
+	emit('openAccount', true);
 }
 
 async function cancelLink() {
@@ -462,6 +463,8 @@ onMounted(async () => {
 		if (!disposed) error.value = concrntState.error || settingsCopy.loadFailed;
 	}
 });
+// 旗鯖fork: KeepAlive で隠れたページにサブキーを残さない。走っている連携は渡したあとなので止まらない。
+onDeactivated(clearSecret);
 onBeforeUnmount(() => {
 	disposed = true;
 	reenterPending = false;
