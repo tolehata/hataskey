@@ -66,18 +66,23 @@ let showRequest = 0;
 function followGrowth(root: HTMLElement, align: () => void) {
 	stopFollowing();
 	let height = root.offsetHeight;
-	const observer = new ResizeObserver(() => {
+	const alignIfGrown = () => {
 		// 見張り始めの 1 回目は高さが同じ。ここで合わせると、なめらかな移動が止まる。
 		if (root.offsetHeight === height) return;
 		height = root.offsetHeight;
 		align();
-	});
+	};
+	const observer = new ResizeObserver(alignIfGrown);
 	const stop = () => {
 		observer.disconnect();
 		window.clearTimeout(timer);
 		for (const type of USER_ACTIONS) window.removeEventListener(type, stop, { capture: true });
 	};
-	const timer = window.setTimeout(stop, FOLLOW_GROWTH_MS);
+	const timer = window.setTimeout(() => {
+		// 一度も描かれない裏のタブでは ResizeObserver の知らせが届かないので、終える前に 1 回だけ比べる。
+		alignIfGrown();
+		stop();
+	}, FOLLOW_GROWTH_MS);
 	// 利用者が操作を始めたら、逆らって動かさない。
 	for (const type of USER_ACTIONS) window.addEventListener(type, stop, { capture: true, passive: true });
 	observer.observe(root);

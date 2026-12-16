@@ -241,6 +241,40 @@ describe('external account settings page', () => {
 			expect(watching.size).toBe(0);
 		});
 
+		// 裏のタブなど、一度も描かれないあいだは ResizeObserver の知らせが届かない。
+		test('lines the card up once at the timeout when the observer never reported the growth', async () => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			await mountPage({ service: 'concrnt' });
+			scrolled.calls = [];
+			pageHeight = 900;
+			vi.advanceTimersByTime(4999);
+			expect(scrolled.calls).toEqual([]);
+			vi.advanceTimersByTime(1);
+			expect(scrolled.calls).toEqual([instantly('concrnt')]);
+			expect(watching.size).toBe(0);
+			vi.advanceTimersByTime(10000);
+			expect(scrolled.calls).toEqual([instantly('concrnt')]);
+		});
+
+		test('does not move at the timeout when the height has not changed', async () => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			await mountPage({ service: 'concrnt' });
+			scrolled.calls = [];
+			vi.advanceTimersByTime(5000);
+			expect(scrolled.calls).toEqual([]);
+			expect(watching.size).toBe(0);
+		});
+
+		test('does not move at the timeout once the user has acted', async () => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			const { target } = await mountPage({ service: 'concrnt' });
+			scrolled.calls = [];
+			pageHeight = 900;
+			target.querySelector('h1')!.dispatchEvent(new Event('wheel', { bubbles: true }));
+			vi.advanceTimersByTime(10000);
+			expect(scrolled.calls).toEqual([]);
+		});
+
 		test('does not watch without a requested service', async () => {
 			await mountPage({ tab: 'data' });
 			expect(watching.size).toBe(0);
