@@ -101,6 +101,7 @@ export const DI = {
 	hataigoGamesRepository: Symbol('hataigoGamesRepository'),
 	hataigoChatMessagesRepository: Symbol('hataigoChatMessagesRepository'),
 	hataConcrntCopiesRepository: Symbol('hataConcrntCopiesRepository'), // 旗鯖fork: コンカレの写しの対応
+	hataConcrntSigninsRepository: Symbol('hataConcrntSigninsRepository'), // 旗鯖fork: コンカレントでのログインの連携
 	noteDraftsRepository: Symbol('noteDraftsRepository'),
 	noteHistoryRepository: Symbol('noteHistoryRepository'),
 	registrationApplicationsRepository: Symbol('registrationApplicationsRepository'),

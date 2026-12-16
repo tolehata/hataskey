@@ -66,6 +66,7 @@ import {
 	MiHataigoGame,
 	MiHataigoChatMessage,
 	MiHataConcrntCopy, // 旗鯖fork: コンカレの写しの対応
+	MiHataConcrntSignin, // 旗鯖fork: コンカレントでのログインの連携
 	MiRole,
 	MiRoleAssignment,
 	MiSignin,
@@ -637,6 +638,13 @@ const $hataConcrntCopiesRepository: Provider = {
 	inject: [DI.db],
 };
 
+// 旗鯖fork: コンカレントでのログインの連携
+const $hataConcrntSigninsRepository: Provider = {
+	provide: DI.hataConcrntSigninsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiHataConcrntSignin).extend(miRepository as MiRepository<MiHataConcrntSignin>),
+	inject: [DI.db],
+};
+
 const $hataigoGamesRepository: Provider = {
 	provide: DI.hataigoGamesRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiHataigoGame).extend(miRepository as MiRepository<MiHataigoGame>),
@@ -941,6 +949,7 @@ const $feedbackProjectsRepository: Provider = {
 		$hataigoGamesRepository,
 		$hataigoChatMessagesRepository,
 		$hataConcrntCopiesRepository,
+		$hataConcrntSigninsRepository,
 		$abuseReportResolversRepository,
 		$noteHistoryRepository,
 		$registrationApplicationsRepository,
@@ -1063,6 +1072,7 @@ const $feedbackProjectsRepository: Provider = {
 		$hataigoGamesRepository,
 		$hataigoChatMessagesRepository,
 		$hataConcrntCopiesRepository,
+		$hataConcrntSigninsRepository,
 		$abuseReportResolversRepository,
 		$noteHistoryRepository,
 		$registrationApplicationsRepository,

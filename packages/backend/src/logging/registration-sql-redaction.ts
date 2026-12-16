@@ -15,5 +15,9 @@ export function redactRegistrationApplicationSql(query: string, parameters?: unk
 	if (/\bregistration_application\b/i.test(query)) {
 		return { query: '[REDACTED registration_application SQL]', parameters: undefined };
 	}
+	// 旗鯖fork: コンカレントの連携の表には ccid（アカウントの識別子）が入るので、同じように伏せる
+	if (/\bhata_concrnt_signin\b/i.test(query)) {
+		return { query: '[REDACTED hata_concrnt_signin SQL]', parameters: undefined };
+	}
 	return { query, parameters };
 }

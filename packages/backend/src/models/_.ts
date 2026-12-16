@@ -71,6 +71,7 @@ import { MiReversiGame } from '@/models/ReversiGame.js';
 import { MiHataigoGame } from '@/models/HataigoGame.js';
 import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
 import { MiHataConcrntCopy } from '@/models/HataConcrntCopy.js'; // 旗鯖fork: コンカレの写しの対応
+import { MiHataConcrntSignin } from '@/models/HataConcrntSignin.js'; // 旗鯖fork: コンカレントでのログインの連携
 import { MiRole } from '@/models/Role.js';
 import { MiRoleAssignment } from '@/models/RoleAssignment.js';
 import { MiSignin } from '@/models/Signin.js';
@@ -252,6 +253,7 @@ export {
 	MiHataigoGame,
 	MiHataigoChatMessage,
 	MiHataConcrntCopy, // 旗鯖fork: コンカレの写しの対応
+	MiHataConcrntSignin, // 旗鯖fork: コンカレントでのログインの連携
 	MiRegistrationApplication,
 	MiHataskEvent,
 	MiHataskRsvp,
@@ -376,6 +378,7 @@ export type ReversiGamesRepository = Repository<MiReversiGame> & MiRepository<Mi
 export type HataigoChatMessagesRepository = Repository<MiHataigoChatMessage> & MiRepository<MiHataigoChatMessage>;
 export type HataigoGamesRepository = Repository<MiHataigoGame> & MiRepository<MiHataigoGame>;
 export type HataConcrntCopiesRepository = Repository<MiHataConcrntCopy> & MiRepository<MiHataConcrntCopy>; // 旗鯖fork: コンカレの写しの対応
+export type HataConcrntSigninsRepository = Repository<MiHataConcrntSignin> & MiRepository<MiHataConcrntSignin>; // 旗鯖fork: コンカレントでのログインの連携
 export type NoteHistoryRepository = Repository<NoteHistory> & MiRepository<NoteHistory>;
 export type RegistrationApplicationsRepository = Repository<MiRegistrationApplication> & MiRepository<MiRegistrationApplication>;
 export type HataskEventsRepository = Repository<MiHataskEvent> & MiRepository<MiHataskEvent>;
