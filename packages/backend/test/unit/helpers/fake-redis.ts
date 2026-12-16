@@ -125,6 +125,7 @@ export class FakeRedis {
 		const chain = {
 			set: (...args: unknown[]) => (queue.push(['set', args]), chain),
 			get: (...args: unknown[]) => (queue.push(['get', args]), chain),
+			getdel: (...args: unknown[]) => (queue.push(['getdel', args]), chain),
 			incr: (...args: unknown[]) => (queue.push(['incr', args]), chain),
 			expire: (...args: unknown[]) => (queue.push(['expire', args]), chain),
 			del: (...args: unknown[]) => (queue.push(['del', args]), chain),

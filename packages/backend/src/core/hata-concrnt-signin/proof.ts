@@ -109,13 +109,28 @@ export class ConcrntProofStore {
 		return this.parse<K>(raw);
 	}
 
-	/** 券を使う。一度だけ中身が返る */
+	/** 券を使う。一度だけ中身が返る。second-factor は、使ったあと同じ token で issue しても生き返らない */
 	public async consume<K extends ProofKind>(kind: K, proofToken: string): Promise<ProofData[K] | null> {
 		if (!validToken(proofToken) || !KINDS.includes(kind)) return null;
 		const hash = sha256(proofToken);
+		if (kind === 'second-factor') return this.parse<K>(await this.takeAndKill(this.key(kind, hash), hash));
 		const raw = await this.redis.getdel(this.key(kind, hash));
 		if (raw == null || await this.isDead(hash)) return null;
 		return this.parse<K>(raw);
+	}
+
+	/**
+	 * 取り出すのと失効の印を置くのを 1 つの取引にする。間が空くと、そこへ届いた issue が置いた券を、もう一度使えてしまう。
+	 * 印を置けた 1 件だけが使える。取引の前に始まった issue があとから券を置いても、印があるので読めない
+	 */
+	private async takeAndKill(key: string, hash: string): Promise<string | null> {
+		// 印はほかの種類の券も止めるので、この種類の券が無いときは置かない
+		if (await this.redis.get(key) == null) return null;
+		const res = await this.redis.multi().set(DEAD_PREFIX + hash, '1', 'EX', DEAD_TTL, 'NX').getdel(key).exec();
+		const [marked, taken] = Array.isArray(res) ? res : [];
+		if (marked == null || marked[0] != null || marked[1] !== 'OK') return null;
+		if (taken == null || taken[0] != null || typeof taken[1] !== 'string') return null;
+		return taken[1];
 	}
 
 	private async exists(hash: string): Promise<boolean> {

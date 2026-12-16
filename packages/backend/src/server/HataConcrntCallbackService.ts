@@ -55,10 +55,11 @@ export class HataConcrntCallbackService {
 			if (request.headers['content-type']?.split(';', 1)[0].trim().toLowerCase() !== FORM) return await reply.code(415).send();
 		});
 
-		// 本文が大きすぎるなど、Fastify が決める失敗。どの失敗も、本文に詳細を書かない
+		// 本文を読むところの失敗。Fastify が必ず 4xx を付ける（送っている途中で相手が切ったときの ECONNRESET も）。
+		// 処理の中の例外は receive が先に受けるので、ここには来ない。どの失敗も、本文に詳細を書かない
 		fastify.setErrorHandler(async (error, _request, reply) => {
-			const { code, statusCode } = error as { code?: unknown; statusCode?: unknown };
-			const known = typeof code === 'string' && code.startsWith('FST_ERR_CTP_') && typeof statusCode === 'number';
+			const { statusCode } = error as { statusCode?: unknown };
+			const known = typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500;
 			if (!known) this.logUnexpected(error);
 			return await reply.code(known ? statusCode : 400).send();
 		});

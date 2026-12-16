@@ -4,6 +4,8 @@
  */
 
 import { createHash } from 'node:crypto';
+import { connect } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import Fastify from 'fastify';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { QueryFailedError } from 'typeorm';
@@ -57,6 +59,7 @@ describe('SigninWithConcrntApiService', () => {
 	let app: FakeConcrntApp;
 	let service: HataConcrntSigninService;
 	let signinService: SigninService;
+	let profileRepo: { findOneByOrFail: (where: { userId: string }) => Promise<unknown> };
 	let signins: { success: boolean; userId: string }[];
 	let logs: string[];
 	let secrets: Set<string>;
@@ -101,7 +104,8 @@ describe('SigninWithConcrntApiService', () => {
 		const config = { url: 'https://hata.example', maxFileSize: 1000 } as never;
 		const idService = { gen: () => `id${++ids}` } as never;
 		const usersRepository = { findOneBy: async ({ id }: { id: string }) => users.has(id) ? { ...users.get(id)! } : null } as never;
-		const userProfilesRepository = { findOneByOrFail: async ({ userId }: { userId: string }) => ({ ...profiles.get(userId)! }) } as never;
+		profileRepo = { findOneByOrFail: async ({ userId }) => ({ ...profiles.get(userId)! }) };
+		const userProfilesRepository = profileRepo as never;
 		const signinsRepository = {
 			insert: async (row: typeof signins[number]) => { signins.push(row); },
 			insertOne: async (row: typeof signins[number]) => { signins.push(row); return row; },
@@ -485,10 +489,54 @@ describe('SigninWithConcrntApiService', () => {
 			const again = (await status(started)).body;
 			expect(again.status).toBe('second-factor');
 			expect(again).not.toHaveProperty('signinResponse');
-			// 初めての応答ではなかったので、券は出していない。やり直しになる
-			expect(await second(again.proofToken, { token: GOOD_CODE })).toMatchObject({ code: 400, id: IDS.proofExpired });
+			// 二要素認証を通れば入れる。別のログインなので、記録も残る
+			expect((await second(again.proofToken, { token: GOOD_CODE })).code).toBe(200);
+			expect(await recorded()).toBe(2);
 			users.get('alice')!.isSuspended = true;
 			expect(await status(started)).toMatchObject({ code: 403, id: IDS.suspended });
+		});
+
+		test.each(['連携先の読み出し', 'プロフィールの読み出し', '券の発行'])('最初の応答の途中で%sが一時的に落ちても、受け取り直して二要素認証に進める', async where => {
+			await link();
+			enable2fa();
+			const started = await approved();
+			const down = new Error('temporarily down');
+			if (where === '連携先の読み出し') vi.spyOn(service, 'resolve').mockRejectedValueOnce(down);
+			else if (where === 'プロフィールの読み出し') vi.spyOn(profileRepo, 'findOneByOrFail').mockRejectedValueOnce(down);
+			else vi.spyOn(service.proofs, 'issue').mockRejectedValueOnce(down);
+			expect(await status(started)).toMatchObject({ code: 500, id: IDS.internal });
+			const { body } = await status(started);
+			expect(body.status).toBe('second-factor');
+			expect((await second(body.proofToken, { token: GOOD_CODE })).code).toBe(200);
+			expect(await recorded()).toBe(1);
+		});
+
+		test('最初の応答が未連携でも、2 分の間に二要素認証のある人と連携されたら、二要素認証に進める', async () => {
+			const started = await approved();
+			expect((await status(started)).body.status).toBe('unlinked');
+			await link();
+			enable2fa();
+			const { body } = await status(started);
+			expect(body.status).toBe('second-factor');
+			expect((await second(body.proofToken, { token: GOOD_CODE })).code).toBe(200);
+			expect(await recorded()).toBe(1);
+		});
+
+		test('二要素認証を通ったあとに受け取り直しても、券は使えない。照合もしない', async () => {
+			await link();
+			enable2fa();
+			const started = await approved();
+			const { proofToken } = (await status(started)).body;
+			// 照合の間と、券が使われるのと並んで届く status
+			userAuth.twoFactorAuthenticate.mockImplementationOnce(async () => { await status(started); });
+			const [ok] = await Promise.all([second(proofToken, { token: GOOD_CODE }), status(started), status(started), status(started)]);
+			expect(ok.code).toBe(200);
+			expect(userAuth.twoFactorAuthenticate).toHaveBeenCalledTimes(1);
+			const again = (await status(started)).body;
+			expect(again).toMatchObject({ status: 'second-factor', proofToken });
+			expect(await second(again.proofToken, { token: GOOD_CODE })).toMatchObject({ code: 400, id: IDS.proofExpired });
+			expect(userAuth.twoFactorAuthenticate).toHaveBeenCalledTimes(1);
+			expect(await recorded()).toBe(1);
 		});
 
 		test('二要素認証の失敗の数は、受け取り直しても戻らない', async () => {
@@ -707,12 +755,12 @@ describe('SigninWithConcrntApiService', () => {
 			expect(await recorded()).toBe(1);
 		});
 
-		test('違うコードを同時に 20 件：照合は 5 回まで', async () => {
+		test('違うコードを同時に 20 件：照合はちょうど 5 回', async () => {
 			const proofToken = await waiting();
 			const results = await Promise.all(Array.from({ length: 20 }, (_, i) => second(proofToken, { token: `bad${i}` })));
-			expect(userAuth.twoFactorAuthenticate.mock.calls.length).toBeLessThanOrEqual(5);
+			expect(userAuth.twoFactorAuthenticate).toHaveBeenCalledTimes(5);
 			expect(results.every(r => r.code === 403 || r.code === 400)).toBe(true);
-			expect(signins).toHaveLength(userAuth.twoFactorAuthenticate.mock.calls.length);
+			expect(signins).toHaveLength(5);
 			expect(await second(proofToken, { token: GOOD_CODE })).toMatchObject({ code: 400, id: IDS.proofExpired });
 		});
 	});
@@ -782,7 +830,46 @@ describe('SigninWithConcrntApiService', () => {
 		expect(fake.dump()).toEqual(before);
 	});
 
+	test.each(['"raw-body-secret-value"', '["raw-body-secret-value"]'])('回数の制限で断る・制限の確かめが落ちるときも、項目の名前が無い本文 %s をログに残さない', async payload => {
+		secrets.add('raw-body-secret-value');
+		const send = () => raw('status', payload, { 'content-type': 'application/json' });
+		// 形が違っても、回数には数える
+		expect((await send()).statusCode).toBe(400);
+		expect(limiter.limit).toHaveBeenCalledTimes(1);
+		limiter.limit.mockResolvedValueOnce({ code: 'RATE_LIMIT_EXCEEDED', info: {} }).mockRejectedValueOnce(new Error('down'));
+		expect((await send()).statusCode).toBe(429);
+		expect((await send()).statusCode).toBe(500);
+	});
+
 	describe('想定外の失敗', () => {
+		const internalErrors = () => logs.filter(l => l.includes('Internal error occurred in'));
+
+		test.each([['/api/signin-with-concrnt/status', 'application/json'], ['/signin/concrnt', FORM]])('%s：本文を送っている途中で相手が切っても、内部の失敗として記録しない', async (path, type) => {
+			const aborted = vi.fn();
+			server.server.on('request', request => request.on('error', aborted));
+			await server.listen({ port: 0, host: '127.0.0.1' });
+			const socket = connect((server.server.address() as AddressInfo).port, '127.0.0.1');
+			socket.write(`POST ${path} HTTP/1.1\r\nHost: hata.example\r\nContent-Type: ${type}\r\nContent-Length: 100\r\n\r\npart`);
+			await new Promise(resolve => setTimeout(resolve, 100));
+			socket.destroy();
+			await vi.waitFor(() => expect(aborted).toHaveBeenCalled());
+			await new Promise(resolve => setTimeout(resolve, 50));
+			expect(aborted.mock.calls[0][0].code).toBe('ECONNRESET');
+			expect(internalErrors()).toEqual([]);
+		});
+
+		test('処理の中で起きた ECONNRESET（Redis など）は、今までどおり記録し、500（受け口は 400）で答える', async () => {
+			const reset = () => Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET', statusCode: 400 });
+			const started = await start();
+			vi.spyOn(service, 'poll').mockRejectedValueOnce(reset());
+			expect(await status(started)).toMatchObject({ code: 500, id: IDS.internal });
+			expect(internalErrors()).toHaveLength(1);
+			vi.spyOn(service, 'receivePost').mockRejectedValueOnce(reset());
+			expect((await callback(form({ id_token: app.approve(started.postUri) }))).statusCode).toBe(400);
+			expect(internalErrors()).toHaveLength(2);
+			for (const line of internalErrors()) expect(line).toContain('ECONNRESET');
+		});
+
 		test('second-factor と exchange を例外で落としても、応答は決まった文で、ログに秘密の値も ccid も無い', async () => {
 			await link();
 			enable2fa();
@@ -819,11 +906,11 @@ describe('SigninWithConcrntApiService', () => {
 	});
 
 	describe('POST /signin/concrnt', () => {
-		test('正しいフォームは 204、使い終わった要求・知らない要求は 404 か 400、どれも本文は空', async () => {
+		test('正しいフォームは 204、応答済みの要求・知らない要求は 404、どれも本文は空', async () => {
 			const started = await start();
 			const body = form({ id_token: app.approve(started.postUri) });
 			expect((await callback(body, `${FORM};charset=UTF-8`)).statusCode).toBe(204);
-			expect([400, 404]).toContain((await callback(body)).statusCode);
+			expect((await callback(body)).statusCode).toBe(404);
 			expect((await callback(form({ id_token: app.approve(started.postUri, { nonce: 'A'.repeat(22) }) }))).statusCode).toBe(404);
 			vi.advanceTimersByTime(301 * SEC);
 			expect((await callback(form({ id_token: app.approve((await start()).postUri, { nonce: 'B'.repeat(22) }) }))).statusCode).toBe(404);

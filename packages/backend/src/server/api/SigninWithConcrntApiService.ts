@@ -132,8 +132,10 @@ export class SigninWithConcrntApiService {
 
 		// 読めない JSON・大きすぎる本文など、本文を読むところでの失敗
 		fastify.setErrorHandler(async (error, request, reply) => {
-			const { code, statusCode } = error as { code?: unknown; statusCode?: unknown };
-			if (typeof code === 'string' && code.startsWith('FST_ERR_CTP_')) {
+			// Fastify は、本文を読むところの失敗に必ず 4xx を付ける（送っている途中で相手が切ったときの ECONNRESET も）。
+			// 処理の中の例外は route が先に受けるので、ここには来ない
+			const { statusCode } = error as { statusCode?: unknown };
+			if (typeof statusCode === 'number' && statusCode >= 400 && statusCode < 500) {
 				return await this.sendError(reply, statusCode === 413 ? 'payloadTooLarge' : statusCode === 415 ? 'unsupportedMediaType' : 'invalidParam');
 			}
 			return await this.handleError(error, request, reply);
@@ -142,13 +144,12 @@ export class SigninWithConcrntApiService {
 		const route = (path: string, handler: (body: Body, request: FastifyRequest, reply: FastifyReply) => Promise<object>) => {
 			fastify.post('/' + path, { bodyLimit: BODY_LIMIT }, async (request, reply) => {
 				try {
-					await this.limit(path, request);
 					const { body } = request;
-					if (body == null || typeof body !== 'object' || Array.isArray(body)) {
-						// 項目の名前が無い値は、Access log で伏せ字にならない
-						request.body = undefined;
-						fail('invalidParam');
-					}
+					const valid = body != null && typeof body === 'object' && !Array.isArray(body);
+					// 項目の名前が無い値は、Access log で伏せ字にならない。どの応答になっても残らないよう、最初に捨てる
+					if (!valid) request.body = undefined;
+					await this.limit(path, request);
+					if (!valid) fail('invalidParam');
 					const result = await handler(body as Body, request, reply);
 					reply.code(200);
 					return result;
@@ -263,8 +264,9 @@ export class SigninWithConcrntApiService {
 
 		const profile = await this.userProfilesRepository.findOneByOrFail({ userId: user.id });
 		if (profile.twoFactorEnabled) {
-			// 出すのは最初の 1 回だけ。使い終えた券を、受け取り直しで生き返らせない
-			if (delivery.first) await this.hataConcrntSigninService.proofs.issue('second-factor', { userId: user.id, ccid: identity.ccid }, delivery.proofToken);
+			// 受け取り直しでも毎回出す。有効な券があれば、中身・期限・失敗の数はそのままで、使い終えた券と失効した券は生き返らない。
+			// first のときだけにすると、最初の応答が途中で落ちたときに、券の無いまま二要素認証へ進ませてしまう
+			await this.hataConcrntSigninService.proofs.issue('second-factor', { userId: user.id, ccid: identity.ccid }, delivery.proofToken);
 			return await this.secondFactorResult(user, delivery.proofToken, destination);
 		}
 		return { status: 'signed-in', signinResponse: await this.completeSignin(user, identity, recordToken, request, reply), ...destination };

@@ -103,6 +103,59 @@ describe('ConcrntProofStore', () => {
 		expect(await store.consume('second-factor', proofToken)).toBeNull();
 	});
 
+	test('使い終えた second-factor の券は、同じ token で issue しても生き返らない', async () => {
+		const data = { userId: 'u1', ccid: 'c1' };
+		await store.issue('second-factor', data, 'fixed-token');
+		expect(await store.consume('second-factor', 'fixed-token')).toEqual(data);
+		const again = await store.issue('second-factor', data, 'fixed-token');
+		expect(again.expiresAt).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
+		expect(await store.read('second-factor', 'fixed-token')).toBeNull();
+		expect(await store.attempt('fixed-token')).toEqual({ allowed: false });
+		expect(await store.consume('second-factor', 'fixed-token')).toBeNull();
+	});
+
+	test('second-factor の consume と issue が競って券の鍵が置かれても、使えない', async () => {
+		const data = { userId: 'u1', ccid: 'c1' };
+		await store.issue('second-factor', data, 'fixed-token');
+		const original = fake.set.bind(fake);
+		let consumed: unknown = null;
+		vi.spyOn(fake, 'set').mockImplementation(async (key: string, value: string, ...rest: (string | number)[]) => {
+			// issue が失効を確かめたあと、置く直前に、券が使われる
+			if (consumed == null && key.includes(':proof:second-factor:')) consumed = await store.consume('second-factor', 'fixed-token');
+			return await original(key, value, ...rest);
+		});
+		await store.issue('second-factor', data, 'fixed-token');
+		expect(consumed).toEqual(data);
+		expect(Object.keys(fake.dump()).some(k => k.includes(':proof:second-factor:'))).toBe(true);
+		expect(await store.read('second-factor', 'fixed-token')).toBeNull();
+		expect(await store.consume('second-factor', 'fixed-token')).toBeNull();
+	});
+
+	test('second-factor として consume しても、無い券には印を置かず、同じ token のほかの種類の券も失効させない', async () => {
+		expect(await store.consume('second-factor', 'fixed-token')).toBeNull();
+		expect(fake.dump()).toEqual({});
+		await store.issue('identity', identity, 'fixed-token');
+		expect(await store.consume('second-factor', 'fixed-token')).toBeNull();
+		expect(await store.read('identity', 'fixed-token')).toEqual(identity);
+	});
+
+	test('identity の券は、使い終えても同じ token で出し直せる（今までどおり）', async () => {
+		await store.issue('identity', identity, 'fixed-token');
+		expect(await store.consume('identity', 'fixed-token')).toEqual(identity);
+		await store.issue('identity', identity, 'fixed-token');
+		expect(await store.read('identity', 'fixed-token')).toEqual(identity);
+	});
+
+	test('second-factor の consume の EXEC の結果がおかしいときは、通さない', async () => {
+		await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
+		const value = JSON.stringify({ userId: 'u1', ccid: 'c1' });
+		for (const result of [null, [], [[new Error('x'), null], [null, value]], [[null, null], [null, value]], [[null, 'OK'], [new Error('x'), null]]]) {
+			const chain = { set: () => chain, getdel: () => chain, exec: async () => result };
+			vi.spyOn(fake, 'multi').mockImplementationOnce((() => chain) as never);
+			expect(await store.consume('second-factor', 'fixed-token')).toBeNull();
+		}
+	});
+
 	test('同時に 20 来ても、許すのはちょうど 5 つ', async () => {
 		const { proofToken } = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' });
 		const results = await Promise.all(Array.from({ length: 20 }, () => store.attempt(proofToken)));

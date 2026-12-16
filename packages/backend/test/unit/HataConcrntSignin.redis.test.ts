@@ -125,6 +125,21 @@ describe.skipIf(!url)('コンカレントでのログインの要求・引換券
 		expect(await b.read('second-factor', 'tok')).toBeNull();
 	});
 
+	test('MULTI：second-factor を同時に consume しても 1 つだけで、並んで issue しても生き返らない', async () => {
+		const [a, b] = [new ConcrntProofStore(redisA), new ConcrntProofStore(redisB)];
+		const data = { userId: 'u1', ccid: 'c1' };
+		for (let i = 0; i < 30; i++) {
+			const token = `tok${i}`;
+			await a.issue('second-factor', data, token);
+			const [x, , y] = await Promise.all([a.consume('second-factor', token), b.issue('second-factor', data, token), b.consume('second-factor', token), a.issue('second-factor', data, token)]);
+			expect([x, y].filter(v => v != null)).toEqual([data]);
+			await b.issue('second-factor', data, token);
+			expect(await a.read('second-factor', token)).toBeNull();
+			expect(await b.consume('second-factor', token)).toBeNull();
+		}
+		for (const key of await redisA.keys('*')) expect(await redisA.ttl(key), key).toBeGreaterThan(0);
+	});
+
 	test.each([0, 200])('poll：同時に 2 つ（控えが %i ms 遅れても）、どちらも同じ内容で first は 1 つだけ', async ms => {
 		const services = [serviceOn(redisA), serviceOn(redisB)];
 		if (ms > 0) {
