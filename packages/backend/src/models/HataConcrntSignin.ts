@@ -5,7 +5,7 @@
  * 旗鯖fork: コンカレントのアカウント（ccid）と Hataskey のアカウント・登録申請の連携。
  * どちらか 1 つだけに結び付く（userId と applicationId の片方だけが入る）。
  */
-import { Check, Column, Entity, Index, JoinColumn, OneToOne, PrimaryColumn } from 'typeorm';
+import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
 import { id } from './util/id.js';
 import { MiUser } from './User.js';
 import { MiRegistrationApplication } from './RegistrationApplication.js';
@@ -25,14 +25,14 @@ export class MiHataConcrntSignin {
 	@Column({ ...id(), nullable: true })
 	public userId: MiUser['id'] | null;
 
-	@OneToOne(() => MiUser, { onDelete: 'CASCADE' })
+	@ManyToOne(() => MiUser, { onDelete: 'CASCADE' })
 	@JoinColumn({ name: 'userId', foreignKeyConstraintName: 'FK_hata_concrnt_signin_user' })
 	public user: MiUser | null;
 
 	@Column({ ...id(), nullable: true })
 	public applicationId: MiRegistrationApplication['id'] | null;
 
-	@OneToOne(() => MiRegistrationApplication, { onDelete: 'CASCADE' })
+	@ManyToOne(() => MiRegistrationApplication, { onDelete: 'CASCADE' })
 	@JoinColumn({ name: 'applicationId', foreignKeyConstraintName: 'FK_hata_concrnt_signin_application' })
 	public application: MiRegistrationApplication | null;
 

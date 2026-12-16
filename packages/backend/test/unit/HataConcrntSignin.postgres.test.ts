@@ -89,6 +89,17 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 		expect(meta.indices.every(i => i.isUnique)).toBe(true);
 	});
 
+	test('meta の列は NOT NULL で、既定は false', async () => {
+		expect(await db.query(`SELECT is_nullable AS n FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'meta' AND column_name = 'enableConcrntSignin'`, [schema])).toEqual([{ n: 'NO' }]);
+	});
+
+	// check_migrations_clean.js と同じく、migration のあとに entity との差（未作成の migration）が出ないこと。代用の表の差は除き、この表と列だけを見る
+	test('entity と migration に差が無く、TypeORM が足す変更を求めない', async () => {
+		const { upQueries, downQueries } = await db.driver.createSchemaBuilder().log();
+		const mine = [...upQueries, ...downQueries].map(q => q.query).filter(q => /hata_concrnt_signin|enableConcrntSignin/.test(q));
+		expect(mine).toEqual([]);
+	});
+
 	test('meta の列は既定で false になる', async () => {
 		expect(await db.query(`SELECT "enableConcrntSignin" AS v FROM "meta"`)).toEqual([{ v: false }]);
 	});
