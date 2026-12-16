@@ -16938,7 +16938,7 @@ _hata:
       trouble: "无法在应用中批准时"
       qrTitle: "请使用 Concrnt 应用扫描"
       qrAlt: "用 Concrnt 应用扫描的二维码"
-      emojiLead: "请从应用中显示的候选项里，\n选择与下列相同的表情符号。"
+      emojiLead: "请从应用中显示的候选项里，选择与下列相同的表情符号。"
       emojiLabel: "用于确认的表情符号"
       waiting: "正在等待批准（剩余 {time}）"
       appReturnNote: "批准后，请返回此画面。"
@@ -16949,7 +16949,7 @@ _hata:
       refusedLead: "可能在应用中被拒绝，或所选的表情符号不一致。如果不是您本人的操作，请直接关闭此画面。"
       startFailed: "无法开始确认。请稍后再试。"
       # アプリで承認できない場合
-      troubleItem1: "Concrnt 一侧的账号被冻结或服务器停止，都不会影响 Hataskey 的账号。"
+      troubleItem1: "Concrnt 一侧的账号被冻结或 Concrnt 服务器停止，都不会影响 Hataskey 的账号。"
       troubleItem2: "随时可以使用用户名和密码登录。"
       troubleItem3: "登录后，可以在设置中解除联动。"
       passwordLogin: "使用密码登录"
@@ -16981,8 +16981,6 @@ _hata:
       landingExpired: "该确认已过期或已被使用。请从登录重新开始。"
       accountAdded: "已添加账号"
       # 凍結
-      suspendedTitle: "账号已被冻结"
-      suspendedBody: "此账号因违反服务器使用条款等原因已被冻结。详情请联系管理员。请不要创建新账号。"
       moveForbidden: "此 Concrnt 账号无法使用。请联系管理员。"
       # 登録申請（email と review の間の段、確認の画面、完了）
       applyStepLabel: "Concrnt 联动"

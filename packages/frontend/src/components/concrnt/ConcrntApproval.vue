@@ -17,7 +17,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<!-- concrnt-auth:// は OS が開く普通のリンクにする。クリックの処理もつけず、書き換えない。 -->
 	<a v-if="view !== 'qr'" class="concrnt-approval-open" :href="openUri"><i class="ti ti-external-link" aria-hidden="true"></i>{{ copy.openApp }}</a>
 	<!-- 残り時間は 1 秒ごとに変わるので aria-live には入れない -->
-	<span v-if="showWait" class="concrnt-approval-wait">{{ copy.waiting.replace('{time}', time) }}</span>
+	<span v-if="showWait" class="concrnt-approval-wait">{{ copyX.waiting({ time }) }}</span>
 	<p v-else-if="view === 'app-emoji'" class="concrnt-approval-note">{{ copy.appReturnNote }}</p>
 	<a v-if="view === 'qr' && allowFragment && request.fragmentUri != null" class="concrnt-approval-link" :href="request.fragmentUri">{{ copy.openHere }}</a>
 </div>
@@ -45,6 +45,7 @@ const props = defineProps<{
 }>();
 
 const copy = i18n.ts._hata._concrnt._signin;
+const copyX = i18n.tsx._hata._concrnt._signin;
 
 // ZWJ や異体字セレクタ付きの絵文字（🐿️・☀️ など）も 1 個として分ける
 const emojis = computed(() => {
@@ -56,6 +57,10 @@ const emojiLabel = computed(() => `${copy.emojiLabel}: ${emojis.value.map(e => g
 // 白地に黒（暗いテーマでも読み取れるようにする）。QR に載せるのは postUri だけ。
 const qrSrc = computed(() => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qrcode(props.request.postUri, {
 	...qrOptions,
+	// モックの qr.svg と同じ四角いマス。まわりの白（静かな帯）は 4 マス取る。
+	margin: 4,
+	dotType: 'square',
+	corners: undefined,
 	color: '#111',
 	background: '#fff',
 })));

@@ -11,7 +11,7 @@ import type { ConcrntApprovalRequest } from '@/utility/concrnt-signin/approval.j
 import { i18n } from '@/i18n.js';
 
 // 旗鯖fork: コンカレントのアプリでの承認待ちの部品。
-const qrcode = vi.hoisted(() => vi.fn((text: string) => `<svg data-text="${text.length}"></svg>`));
+const qrcode = vi.hoisted(() => vi.fn((text: string, _options?: object) => `<svg data-text="${text.length}"></svg>`));
 vi.mock('etiket/qr', () => ({ qrcode }));
 const copy = i18n.ts._hata._concrnt._signin;
 const roots: HTMLElement[] = [];
@@ -87,6 +87,9 @@ describe('ConcrntApproval', () => {
 		await mount(ConcrntApproval, { request: request(), remaining: 290, view: 'qr' });
 		expect(qrcode.mock.calls.length).toBeGreaterThan(0);
 		expect(qrcode.mock.calls.every(c => c[0] === request().postUri)).toBe(true);
+		// 白地に黒、まわりの白は 4 マス、マスは四角（角を丸くしない）
+		expect(qrcode.mock.calls[0][1]).toMatchObject({ color: '#111', background: '#fff', margin: 4, dotType: 'square' });
+		expect((qrcode.mock.calls[0][1] as { corners?: unknown }).corners).toBeUndefined();
 	});
 
 	test('app と app-emoji では QR を出さない', async () => {

@@ -5,6 +5,8 @@
 
 // 旗鯖fork: fragment で戻ったとき「開始したのと同じブラウザか」を確かめるための browserToken の置き場。
 // 値は要求の nonce（URI の n）を鍵にして期限まで置き、読んだら消す。値はログにも出さない。
+import { effectiveDeadlineMs } from './lifetime.js';
+
 const PREFIX = 'hata:concrnt-signin:';
 
 function nonceOf(uri: string): string | null {
@@ -35,8 +37,10 @@ export function rememberBrowserToken(fragmentUri: string, browserToken: string, 
 	try {
 		const n = nonceOf(fragmentUri);
 		if (n == null) return;
-		sweep(Math.floor(Date.now() / 1000));
-		localStorage.setItem(PREFIX + n, JSON.stringify({ t: browserToken, e: exp }));
+		const now = Date.now();
+		sweep(Math.floor(now / 1000));
+		// 端末の時計がずれていても、置いた時刻から 300 秒までにする
+		localStorage.setItem(PREFIX + n, JSON.stringify({ t: browserToken, e: Math.ceil(effectiveDeadlineMs(exp, now) / 1000) }));
 	} catch {
 		// localStorage が使えないときは何もしない（着地のページは「開始したブラウザか確かめられない」扱いになる）
 	}

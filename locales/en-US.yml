@@ -17373,7 +17373,7 @@ _hata:
       trouble: "If you cannot approve in the app"
       qrTitle: "Scan with the Concrnt app"
       qrAlt: "QR code to scan with the Concrnt app"
-      emojiLead: "From the choices shown in the app,\nselect the same emoji as these."
+      emojiLead: "From the choices shown in the app, select the same emoji as these."
       emojiLabel: "Emoji for confirmation"
       waiting: "Waiting for approval ({time} left)"
       appReturnNote: "After approving, come back to this screen."
@@ -17384,7 +17384,7 @@ _hata:
       refusedLead: "It was declined in the app, or the selected emoji did not match. If this was not you, simply close this screen."
       startFailed: "Could not start the confirmation. Please wait a moment and try again."
       # アプリで承認できない場合
-      troubleItem1: "A frozen Concrnt account or a server outage does not affect your Hataskey account."
+      troubleItem1: "A suspended Concrnt account or a Concrnt server outage does not affect your Hataskey account."
       troubleItem2: "You can always sign in with your username and password."
       troubleItem3: "After signing in, you can unlink it in the settings."
       passwordLogin: "Sign in with a password"
@@ -17416,8 +17416,6 @@ _hata:
       landingExpired: "This confirmation has expired or has already been used. Please start again from sign-in."
       accountAdded: "The account was added"
       # 凍結
-      suspendedTitle: "The account is frozen"
-      suspendedBody: "This account has been frozen, for example for violating the server terms of service. Please contact the administrator for details. Do not create a new account."
       moveForbidden: "This Concrnt account cannot be used. Please contact the administrator."
       # 登録申請（email と review の間の段、確認の画面、完了）
       applyStepLabel: "Concrnt link"

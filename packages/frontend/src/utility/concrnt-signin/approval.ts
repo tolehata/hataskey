@@ -5,6 +5,7 @@
 
 import { getCurrentScope, onScopeDispose, ref, shallowRef } from 'vue';
 import type { Ref, ShallowRef } from 'vue';
+import { effectiveDeadlineMs } from './lifetime.js';
 
 // 旗鯖fork: コンカレントのアプリでの承認を待つ状態。ログインの窓・着地のページ・申請・設定で共有する。
 // pollToken・URI は、ログにも画面の文にも出さない。
@@ -20,11 +21,15 @@ export type ConcrntApprovalRequest = {
 export type ApprovalPhase = 'idle' | 'starting' | 'start-failed' | 'waiting' | 'expired' | 'settled';
 
 const POLL_MS = 2000;
+/** 1 回の取得を待つ上限。止まったスマホの画面や、返ってこない通信で、画面が止まったままにならないようにする。 */
+export const POLL_TIMEOUT_MS = 15_000;
 
 /** API が返したエラー（`id` を持つ）か。通信の失敗は含まない。 */
 function isApiError(e: unknown): boolean {
 	return e != null && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string';
 }
+
+type Poll = { sentAt: number; timer: ReturnType<typeof window.setTimeout> | null };
 
 export function useConcrntApproval<R extends { status: string }>(o: {
 	start: () => Promise<ConcrntApprovalRequest>;
@@ -38,19 +43,26 @@ export function useConcrntApproval<R extends { status: string }>(o: {
 
 	// begin・stop のたびに進める。古い応答は、これが変わっていれば捨てる。
 	let generation = 0;
+	let deadline = 0;
 	let pollTimer: ReturnType<typeof window.setTimeout> | null = null;
 	let clockTimer: ReturnType<typeof window.setInterval> | null = null;
-	let inFlight = false;
+	// 返事を待っている取得。普通の取得は 1 つだけ（重ねて送らない）。戻ったとき・期限が来たときだけ、古いのを手放して送り直す。
+	let current: Poll | null = null;
 	let listening = false;
 
-	const expMs = () => (request.value?.exp ?? 0) * 1000;
-	const updateRemaining = () => { remaining.value = Math.max(0, Math.ceil((expMs() - Date.now()) / 1000)); };
+	const updateRemaining = () => { remaining.value = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); };
+
+	function dropCurrent(): void {
+		if (current?.timer != null) window.clearTimeout(current.timer);
+		current = null;
+	}
 
 	function clearTimers(): void {
 		if (pollTimer != null) window.clearTimeout(pollTimer);
 		if (clockTimer != null) window.clearInterval(clockTimer);
 		pollTimer = null;
 		clockTimer = null;
+		dropCurrent();
 		if (listening) window.document.removeEventListener('visibilitychange', onVisibility);
 		listening = false;
 	}
@@ -65,44 +77,73 @@ export function useConcrntApproval<R extends { status: string }>(o: {
 		pollTimer = window.setTimeout(() => {
 			pollTimer = null;
 			// 隠れている間は休む。戻ったとき（onVisibility）に取りに行く。
-			if (!window.document.hidden) void tick();
+			if (!window.document.hidden && current == null) send();
 		}, POLL_MS);
 	}
 
+	// 隠れていた間に古い取得が止まっていることがあるので、戻ったら手放して、新しく取りに行く。
 	function onVisibility(): void {
 		if (window.document.hidden || phase.value !== 'waiting') return;
-		void tick();
+		send();
 	}
 
-	async function tick(): Promise<void> {
+	/** 取得を 1 回送る。返事を待っている古い取得があれば手放す（遅れて届いた本当の結果だけは使う）。 */
+	function send(): void {
 		const req = request.value;
-		if (req == null || phase.value !== 'waiting' || inFlight) return;
+		if (req == null || phase.value !== 'waiting') return;
 		if (pollTimer != null) { window.clearTimeout(pollTimer); pollTimer = null; }
+		dropCurrent();
 		const gen = generation;
-		inFlight = true;
-		let result: R | undefined;
-		let failure: { error: unknown } | undefined;
+		const entry: Poll = { sentAt: Date.now(), timer: null };
+		current = entry;
+		entry.timer = window.setTimeout(() => {
+			entry.timer = null;
+			if (gen !== generation || current !== entry) return;
+			// 返ってこない。手放して、通信の失敗と同じに扱う。
+			current = null;
+			afterNotYet(entry);
+		}, POLL_TIMEOUT_MS);
+		let p: Promise<R>;
 		try {
-			result = await o.poll(req.pollToken);
+			p = o.poll(req.pollToken);
 		} catch (e) {
-			failure = { error: e };
+			p = Promise.reject(e);
 		}
-		if (gen !== generation) return; // 破棄された。inFlight も次の begin が作り直している。
-		inFlight = false;
-		if (failure != null && isApiError(failure.error)) {
+		p.then(
+			r => settle(gen, entry, { r }),
+			(e: unknown) => settle(gen, entry, { e }),
+		);
+	}
+
+	function settle(gen: number, entry: Poll, out: { r: R } | { e: unknown }): void {
+		if (gen !== generation || phase.value !== 'waiting') return;
+		// 手放した取得でも、本当の結果なら使う（承認は無駄にしない）。pending や失敗は捨てる。
+		if ('r' in out && out.r.status !== 'pending') {
 			finish('settled');
-			o.onError(failure.error);
+			o.onResult(out.r as Exclude<R, { status: 'pending' }>);
 			return;
 		}
-		if (result != null && result.status !== 'pending') {
+		if (current !== entry) return;
+		if (entry.timer != null) window.clearTimeout(entry.timer);
+		current = null;
+		if ('e' in out && isApiError(out.e)) {
 			finish('settled');
-			o.onResult(result as Exclude<R, { status: 'pending' }>);
+			o.onError(out.e);
 			return;
 		}
-		// まだ承認されていない、または通信の失敗。期限を過ぎていたら、この 1 回が最後。
-		if (Date.now() >= expMs()) {
+		afterNotYet(entry);
+	}
+
+	// まだ承認されていない、または通信の失敗。期限のあとに送った取得だけが最後の 1 回になる。
+	function afterNotYet(entry: Poll): void {
+		if (entry.sentAt >= deadline) {
 			updateRemaining();
 			finish('expired');
+			return;
+		}
+		if (Date.now() >= deadline) {
+			// 期限の前に送った取得だった。隠れていれば戻ったとき（onVisibility）に、見えていればすぐ、もう 1 回取りに行く。
+			if (!window.document.hidden) send();
 			return;
 		}
 		schedule();
@@ -110,7 +151,6 @@ export function useConcrntApproval<R extends { status: string }>(o: {
 
 	function stop(): void {
 		generation++;
-		inFlight = false;
 		clearTimers();
 		request.value = null;
 		remaining.value = 0;
@@ -132,16 +172,17 @@ export function useConcrntApproval<R extends { status: string }>(o: {
 		}
 		if (gen !== generation) return;
 		request.value = req;
+		deadline = effectiveDeadlineMs(req.exp, Date.now());
 		updateRemaining();
 		phase.value = 'waiting';
 		window.document.addEventListener('visibilitychange', onVisibility);
 		listening = true;
 		clockTimer = window.setInterval(() => {
 			updateRemaining();
-			// 期限が来たら、次の取得を待たずに最後の 1 回を取りに行く。
-			if (Date.now() >= expMs() && !window.document.hidden) void tick();
+			// 期限が来たら、次の取得を待たずに最後の 1 回を取りに行く（期限の前に送った取得は数えない）。
+			if (Date.now() >= deadline && !window.document.hidden && (current == null || current.sentAt < deadline)) send();
 		}, 1000);
-		if (!window.document.hidden) void tick();
+		if (!window.document.hidden) send();
 	}
 
 	if (getCurrentScope() != null) onScopeDispose(stop);

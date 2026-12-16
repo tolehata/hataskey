@@ -56,4 +56,17 @@ describe('browser-token', () => {
 		expect(spies.flatMap(s => s.mock.calls).flat().join(' ')).not.toContain('SECRET-TOKEN');
 		vi.unstubAllGlobals();
 	});
+
+	test.each([
+		['進んでいる', NOW - 600 + 300],
+		['遅れている', NOW + 600 + 300],
+	])('端末の時計が 10 分%sときは、置いた時刻から 300 秒だけ有効', (_name, exp) => {
+		vi.useFakeTimers({ now: NOW * 1000 });
+		rememberBrowserToken(uri('abc'), 'tok-1', exp);
+		vi.setSystemTime((NOW + 290) * 1000);
+		expect(takeBrowserToken('abc')).toBe('tok-1');
+		rememberBrowserToken(uri('def'), 'tok-2', exp);
+		vi.setSystemTime((NOW + 290 + 301) * 1000);
+		expect(takeBrowserToken('def')).toBeNull();
+	});
 });

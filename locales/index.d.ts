@@ -67835,8 +67835,7 @@ export interface Locale extends ILocale {
                  */
                 "qrAlt": string;
                 /**
-                 * アプリに表示される候補から、
-                 * 次と同じ絵文字を選んでください。
+                 * アプリに表示される候補から、次と同じ絵文字を選んでください。
                  */
                 "emojiLead": string;
                 /**
@@ -67991,14 +67990,6 @@ export interface Locale extends ILocale {
                  * アカウントを追加しました
                  */
                 "accountAdded": string;
-                /**
-                 * アカウントが凍結されています
-                 */
-                "suspendedTitle": string;
-                /**
-                 * このアカウントは、サーバーの利用規約に違反したなどの理由により、凍結されています。詳細については管理者までお問い合わせください。新しいアカウントを作らないでください。
-                 */
-                "suspendedBody": string;
                 /**
                  * このコンカレントのアカウントは使用できません。管理者にお問い合わせください。
                  */
