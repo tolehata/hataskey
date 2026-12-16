@@ -87,8 +87,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts">
-// 旗鯖fork: 窓の高さの上限を替える画面（コンカレントの QR・未連携から続けるログイン）
-export type SigninSize = 'default' | 'qr' | 'link';
+// 旗鯖fork: 窓の高さの上限を替える画面（コンカレントの QR と未連携・未連携から続けるログイン）
+export type SigninSize = 'default' | 'tall' | 'link';
 </script>
 
 <script setup lang="ts">
@@ -126,6 +126,8 @@ const emit = defineEmits<{
 	(ev: 'login', v: Misskey.entities.SigninFlowResponse & { finished: true }): void;
 	// 旗鯖fork: 未連携の画面から登録の窓を開いた
 	(ev: 'signupOpened'): void;
+	// 旗鯖fork: 「アカウントを追加」で未連携の画面から登録へ進む。登録の窓は、アカウントを加える側が開く
+	(ev: 'signupToAdd', concrnt: Misskey.entities.ConcrntProof | undefined): void;
 	(ev: 'sizeChange', v: SigninSize): void;
 }>();
 
@@ -198,6 +200,7 @@ function onPasskeyDone(credential: AuthenticationPublicKeyCredential): void {
 	}
 
 	if (doingPasskeyFromInputPage.value) {
+		const linking = linkProof.value != null;
 		misskeyApi('signin-with-passkey', {
 			credential: serializePasskeyCredential(credential),
 			context: passkeyContext.value,
@@ -208,7 +211,7 @@ function onPasskeyDone(credential: AuthenticationPublicKeyCredential): void {
 				return;
 			}
 			// 旗鯖fork: 未連携の画面から続けるログイン
-			if (linkProof.value != null) {
+			if (linking) {
 				await continueToLink(res.signinResponse);
 				return;
 			}
@@ -306,10 +309,11 @@ async function tryLogin(req: Partial<Misskey.entities.SigninFlowRequest>): Promi
 		throw new Error('Invalid request');
 	}
 
+	const linking = linkProof.value != null;
 	return await misskeyApi('signin-flow', _req).then(async (res) => {
 		if (res.finished) {
 			// 旗鯖fork: 未連携の画面から続けるログイン
-			if (linkProof.value != null) {
+			if (linking) {
 				await continueToLink(res);
 				return res;
 			}
@@ -503,7 +507,8 @@ const concrntView = computed<ConcrntSigninView | null>(() => {
 
 const signinSize = computed<SigninSize>(() => {
 	if (linkProof.value != null) return 'link';
-	return page.value === 'concrnt' && concrntView.value?.kind === 'waiting' && concrntView.value.approval === 'qr' ? 'qr' : 'default';
+	const view = page.value === 'concrnt' ? concrntView.value : null;
+	return view?.kind === 'unlinked' || (view?.kind === 'waiting' && view.approval === 'qr') ? 'tall' : 'default';
 });
 watch(signinSize, size => emit('sizeChange', size));
 
@@ -513,12 +518,23 @@ function stopConcrnt(): void {
 	approval.stop();
 }
 
+/** 承認待ちを止め、置いた値も消す。次の画面に移るまでは、今の画面を残す */
+function freezeConcrnt(): void {
+	concrntOutcome.value = concrntView.value;
+	stopConcrnt();
+}
+
+/** ログインまで進まずに終わるとき、設定のタブへの引き継ぎを消す */
+function dropPendingLink(): void {
+	if (linkProof.value != null && !linkHandedOver) clearPendingLink();
+}
+
 function resetConcrnt(): void {
 	stopConcrnt();
 	concrntTrouble.value = false;
 	concrntOutcome.value = null;
 	concrntSecondFactor.value = null;
-	if (linkProof.value != null && !linkHandedOver) clearPendingLink();
+	dropPendingLink();
 	linkProof.value = null;
 }
 
@@ -565,6 +581,7 @@ function onConcrntResult(res: Exclude<Misskey.entities.SigninWithConcrntResult, 
 	switch (res.status) {
 		case 'signed-in': {
 			waiting.value = true;
+			freezeConcrnt();
 			emit('login', res.signinResponse);
 			onLoginSucceeded(res.signinResponse).catch(err => {
 				backToInput();
@@ -664,6 +681,8 @@ function onConcrntHaveAccount(): void {
 
 /** 連携するアカウントの設定を開く。「アカウントを追加」から来ても同じなので、login は知らせない */
 async function continueToLink(res: Misskey.entities.SigninFlowResponse & { finished: true }): Promise<void> {
+	// 応答を待つ間に窓を閉じていたら、ログインも移動もしない
+	if (concrntCancelled) return;
 	bindPendingLink(res.id);
 	linkHandedOver = true;
 	try {
@@ -677,9 +696,15 @@ async function continueToLink(res: Misskey.entities.SigninFlowResponse & { finis
 function onConcrntRegister(): void {
 	const view = concrntOutcome.value;
 	if (view?.kind !== 'unlinked' || view.registration === 'closed') return;
+	const concrnt = view.registration === 'application' ? view.proof : undefined;
+	// 「アカウントを追加」では今のアカウントから切り替えない（getAccountWithSigninDialog が加える）
+	if (props.concrntMode === 'add') {
+		emit('signupToAdd', concrnt);
+		return;
+	}
 	const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSignupBranchDialog.vue')), {
 		autoSet: true,
-		...(view.registration === 'application' ? { concrnt: view.proof } : {}),
+		...(concrnt != null ? { concrnt } : {}),
 	}, {
 		closed: () => dispose(),
 	});
@@ -689,8 +714,8 @@ function onConcrntRegister(): void {
 /** 窓を閉じるとき。閉じる動きの間は、今の画面を残す */
 function cancelConcrnt(): void {
 	concrntCancelled = true;
-	concrntOutcome.value = concrntView.value;
-	stopConcrnt();
+	freezeConcrnt();
+	dropPendingLink();
 }
 
 defineExpose({ cancelConcrnt });

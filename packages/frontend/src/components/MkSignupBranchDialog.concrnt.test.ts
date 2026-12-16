@@ -18,9 +18,9 @@ vi.mock('@/utility/scoped-popup-theme.js', () => ({ useScopedPopupTheme: () => v
 vi.mock('@/utility/hatakyu-assets.js', () => ({ useHatakyuBranding: () => false }));
 vi.mock('@/preferences.js', async () => ({ prefer: { s: {}, r: { animation: (await import('vue')).ref(false) } } }));
 vi.mock('@/instance.js', async () => ({ instance: (await import('vue')).reactive({ registrationClosed: false, disableRegistration: true, serverRules: [], tosUrl: null, privacyPolicyUrl: null }), fetchInstance: vi.fn() }));
-vi.mock('@/components/MkModalWindow.vue', () => ({ default: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }) }));
-vi.mock('@/components/MkSignupDialog.form.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/components/MkSignupDialog.rules.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/components/MkModalWindow.vue', () => ({ default: defineComponent({ setup: (_, { slots, expose }) => { expose({ close: () => {} }); return () => h('div', slots.default?.()); } }) }));
+vi.mock('@/components/MkSignupDialog.form.vue', () => ({ default: defineComponent({ emits: ['signup', 'signupEmailPending'], setup: (_, { emit }) => () => h('button', { 'data-mail': '', onClick: () => emit('signupEmailPending') }) }) }));
+vi.mock('@/components/MkSignupDialog.rules.vue', () => ({ default: defineComponent({ emits: ['done'], setup: (_, { emit }) => () => h('button', { 'data-rules': '', onClick: () => emit('done') }) }) }));
 vi.mock('@/components/MkHatakyuIllustration.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkCaptcha.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkInfo.vue', () => ({ default: { render: () => null } }));
@@ -72,4 +72,15 @@ test.each([
 ])('%s のサーバーでは、渡しても申請の段を出さない', async (_, meta) => {
 	Object.assign(instance, meta);
 	expect((await open({ concrnt })).applying()).toBe(false);
+});
+
+test('確認メールを待つ登録では done を出さない', async () => {
+	instance.disableRegistration = false;
+	const onDone = vi.fn();
+	const { container } = await open({ onDone });
+	container.querySelector<HTMLButtonElement>('[data-rules]')!.click();
+	await nextTick();
+	container.querySelector<HTMLButtonElement>('[data-mail]')!.click();
+	await nextTick();
+	expect(onDone).not.toHaveBeenCalled();
 });

@@ -341,6 +341,7 @@ export type SigninWithPasskeyResponse = {
 	signinResponse: SigninFlowResponse & { finished: true };
 };
 
+// 旗鯖fork: コンカレントのアプリでの承認でログインする API（signin-with-concrnt/*）の型
 export type SigninWithConcrntStartRequest = {
 	purpose: 'signin' | 'apply';
 	mode?: 'switch' | 'add';

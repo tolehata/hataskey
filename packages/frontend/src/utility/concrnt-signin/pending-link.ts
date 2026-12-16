@@ -26,6 +26,8 @@ export function savePendingLink(proof: ConcrntProof): boolean {
 		sessionStorage.setItem(KEY, JSON.stringify({ proof: { proofToken, proofExpiresAt, ccid, name, domain }, userId: null } satisfies Stored));
 		return true;
 	} catch {
+		// 前の ID が残っていると、ログインした人にそちらを結び付けてしまう
+		clearPendingLink();
 		return false;
 	}
 }

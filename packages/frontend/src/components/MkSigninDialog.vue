@@ -9,14 +9,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:preferType="'dialog'"
 	@closed="emit('closed')"
 >
-	<!-- 旗鯖fork: コンカレントの QR と、未連携から続けるログインだけ、高さの上限を上げる -->
-	<div :class="[$style.root, { [$style.sizeQr]: size === 'qr', [$style.sizeLink]: size === 'link' }]" :data-signin-size="size">
+	<!-- 旗鯖fork: コンカレントの QR・未連携と、未連携から続けるログインだけ、高さの上限を上げる -->
+	<div :class="[$style.root, { [$style.sizeTall]: size === 'tall', [$style.sizeLink]: size === 'link' }]" :data-signin-size="size">
 		<div :class="$style.header">
 			<div :class="$style.headerText"><i class="ti ti-login-2"></i> {{ i18n.ts.login }}</div>
 			<button :class="$style.closeButton" class="_button" @click="onClose"><i class="ti ti-x"></i></button>
 		</div>
 		<div :class="$style.content">
-			<MkSignin ref="signin" :autoSet="autoSet" :message="message" :openOnRemote="openOnRemote" :initialUsername="initialUsername" :concrntMode="concrntMode" @login="onLogin" @signupOpened="onSignupOpened" @sizeChange="size = $event"/>
+			<MkSignin ref="signin" :autoSet="autoSet" :message="message" :openOnRemote="openOnRemote" :initialUsername="initialUsername" :concrntMode="concrntMode" @login="onLogin" @signupOpened="onSignupOpened" @signupToAdd="onSignupToAdd" @sizeChange="size = $event"/>
 		</div>
 	</div>
 </MkModal>
@@ -50,6 +50,8 @@ const emit = defineEmits<{
 	(ev: 'done', v: Misskey.entities.SigninFlowResponse & { finished: true }): void;
 	(ev: 'closed'): void;
 	(ev: 'cancelled'): void;
+	// 旗鯖fork: 「アカウントを追加」で、未連携の画面から登録へ進んだ（concrntMode が add のときだけ）
+	(ev: 'signupToAdd', concrnt: Misskey.entities.ConcrntProof | undefined): void;
 }>();
 
 const modal = useTemplateRef('modal');
@@ -59,6 +61,11 @@ const size = ref<SigninSize>('default');
 
 // 旗鯖fork: 未連携の画面から登録の窓を開いた。やめたわけではないので cancelled は出さない（出すと元のページへ移る所がある）
 function onSignupOpened() {
+	if (modal.value) modal.value.close();
+}
+
+function onSignupToAdd(concrnt: Misskey.entities.ConcrntProof | undefined) {
+	emit('signupToAdd', concrnt);
 	if (modal.value) modal.value.close();
 }
 
@@ -88,7 +95,7 @@ function onLogin(res: Misskey.entities.SigninFlowResponse & { finished: true }) 
 	border-radius: var(--MI-radius);
 }
 
-.sizeQr {
+.sizeTall {
 	height: auto;
 	max-height: min(560px, 100%);
 }

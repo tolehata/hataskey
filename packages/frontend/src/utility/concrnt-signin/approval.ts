@@ -29,7 +29,7 @@ function isApiError(e: unknown): boolean {
 	return e != null && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string';
 }
 
-type Poll = { sentAt: number; timer: ReturnType<typeof window.setTimeout> | null };
+type Poll = { sentAt: number; timer: number | null };
 
 export function useConcrntApproval<R extends { status: string }>(o: {
 	start: () => Promise<ConcrntApprovalRequest>;
@@ -44,8 +44,8 @@ export function useConcrntApproval<R extends { status: string }>(o: {
 	// begin・stop のたびに進める。古い応答は、これが変わっていれば捨てる。
 	let generation = 0;
 	let deadline = 0;
-	let pollTimer: ReturnType<typeof window.setTimeout> | null = null;
-	let clockTimer: ReturnType<typeof window.setInterval> | null = null;
+	let pollTimer: number | null = null;
+	let clockTimer: number | null = null;
 	// 返事を待っている取得。普通の取得は 1 つだけ（重ねて送らない）。戻ったとき・期限が来たときだけ、古いのを手放して送り直す。
 	let current: Poll | null = null;
 	let listening = false;

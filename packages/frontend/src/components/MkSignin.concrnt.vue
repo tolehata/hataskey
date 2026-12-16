@@ -157,8 +157,9 @@ function focusHead(): void {
 }
 
 onMounted(focusHead);
-// 残り時間が進むだけのときは動かさない
-watch(() => `${props.view.kind}/${title.value}`, focusHead, { flush: 'post' });
+// 同じ種類の画面でも、新しく届いたら移す（もう一度確認して、また始められなかったときなど）。
+// 承認待ちは 1 秒ごとに届くので、見出しが替わったときだけにし、残り時間が進むだけでは動かさない。
+watch(() => props.view.kind === 'waiting' ? title.value : props.view, focusHead, { flush: 'post' });
 
 function forgotPassword(): void {
 	const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkForgotPassword.vue')), {}, {

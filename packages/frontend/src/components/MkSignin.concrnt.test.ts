@@ -92,13 +92,20 @@ const startResponse = () => ({
 
 const apiError = (id: string) => Object.assign(new Error('api'), { id });
 
+/** ログや案内に渡された値を、中身ごと文字にする（Error の文も含める） */
+const dump = (calls: unknown[][]) => calls.flat().map(v => v instanceof Error ? `${v.stack} ${JSON.stringify(v)}` : typeof v === 'string' ? v : JSON.stringify(v)).join(' ');
+const CONSOLE = ['log', 'warn', 'error', 'info', 'debug'] as const;
+
 const cleanup: (() => void)[] = [];
+/** 今のログイン（tryLogin）は、案内を出したあと同じエラーを Vue へ投げ直す。それを見込む試しだけが、ここに入れる */
+const expectedErrors = new Set<unknown>();
 
 function mount(component: Component, props: Record<string, unknown> = {}) {
 	const container = window.document.createElement('div');
 	window.document.body.append(container);
 	const state = reactive({ ...props });
 	const app = createApp({ render: () => h(component, { ...state }) });
+	app.config.errorHandler = err => { if (!expectedErrors.has(err)) throw err; };
 	app.component('MkLoading', { render: () => h('i', { 'data-loading': '' }) });
 	app.component('I18n', { render: () => h('span') });
 	app.component('Mfm', { render: () => h('span') });
@@ -161,6 +168,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	cleanup.splice(0).forEach(f => f());
+	expectedErrors.clear();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	localStorage.clear();
@@ -215,6 +223,28 @@ describe('ログインの窓の「コンカレントでログイン」', () => {
 		expect(mocks.login).toHaveBeenCalledWith('LOGIN-TOKEN');
 		expect(countOf('signin-flow')).toBe(0);
 		expect(countOf('signin-with-concrnt/status')).toBe(2);
+	});
+
+	test('signed-in になったら、ログインの終わりを待たずに browserToken を消し、画面は残す', async () => {
+		mocks.login.mockReturnValue(new Promise(() => {}));
+		const { container } = await openConcrnt({ autoSet: true }, [{ status: 'pending' }, { status: 'signed-in', signinResponse: success, returnTo: '/', mode: 'switch' }]);
+		expect(localStorage.length).toBe(1);
+		await settle(3000);
+		expect(mocks.login).toHaveBeenCalledOnce();
+		expect(localStorage.length).toBe(0);
+		expect(has(container, copy.qrTitle)).toBe(true);
+		expect(container.querySelector('[data-loading]')).not.toBeNull();
+	});
+
+	test('signed-in のあとのログインに失敗したら、案内を出して最初の画面に戻り、操作できる', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		mocks.login.mockRejectedValue(new Error('failed'));
+		const { container } = await openConcrnt({ autoSet: true }, [{ status: 'signed-in', signinResponse: success, returnTo: '/', mode: 'switch' }]);
+		expect(mocks.alert).toHaveBeenCalledOnce();
+		expect(mocks.alert.mock.calls[0][0]).toMatchObject({ type: 'error', title: i18n.ts.loginFailed });
+		expect(container.querySelector('[data-cy-signin-page-input]')).not.toBeNull();
+		expect(container.querySelector('[data-loading]')).toBeNull();
+		expect(container.querySelector('[inert]')).toBeNull();
 	});
 
 	test('「戻る」で取得をやめ、置いた値も消して最初の画面に戻る', async () => {
@@ -302,6 +332,21 @@ describe('ログインの窓の「コンカレントでログイン」', () => {
 		expect(has(container, copy.qrTitle)).toBe(true);
 	});
 
+	test.each([
+		['通信の失敗', new TypeError('network')],
+		['回数の制限', { id: RATE_LIMIT }],
+	])('もう一度確認しても始められないとき（%s）は、見出しにフォーカスを戻す', async (_, error) => {
+		mocks.api['signin-with-concrnt/start'] = () => { throw error; };
+		const { container } = await openConcrnt();
+		const retry = button(container, copy.retry);
+		retry.focus();
+		expect(window.document.activeElement).toBe(retry);
+		retry.click();
+		await settle();
+		expect(countOf('signin-with-concrnt/start')).toBe(2);
+		expect(window.document.activeElement?.textContent).toBe(copy.startFailed);
+	});
+
 	test.each([RATE_LIMIT, UNAVAILABLE])('待っている間のエラー %s も同じ画面で終わる', async id => {
 		const { container } = await openConcrnt({}, [{ id }]);
 		expect(has(container, copy.startFailed)).toBe(true);
@@ -316,7 +361,7 @@ describe('ログインの窓の「コンカレントでログイン」', () => {
 	});
 
 	test('pollToken・引換券・browserToken をログにも URL にも DOM にも出さない', async () => {
-		const spies = (['log', 'warn', 'error', 'info', 'debug'] as const).map(k => vi.spyOn(console, k).mockImplementation(() => {}));
+		const spies = CONSOLE.map(k => vi.spyOn(console, k).mockImplementation(() => {}));
 		const { container } = await openConcrnt({}, [{ status: 'unlinked', returnTo: '/', mode: 'switch', ...proof }]);
 		button(container, copy.haveAccount).click();
 		await settle();
@@ -380,6 +425,19 @@ describe('二要素認証', () => {
 		await typeAndSubmit(container, '000000');
 		expect(mocks.alert.mock.calls[0][0]).toMatchObject({ text: i18n.ts.incorrectTotp });
 		expect(has(container, copy.confirmedChip)).toBe(true);
+		expect(container.querySelector('[data-loading]')).toBeNull();
+	});
+
+	test.each([
+		['知らないエラー', apiError('00000000-0000-0000-0000-000000000000')],
+		['通信の失敗', new TypeError('network')],
+	])('second-factor の%sで、引換券と確認コードをログにも案内にも出さない', async (_, error) => {
+		const spies = CONSOLE.map(k => vi.spyOn(console, k).mockImplementation(() => {}));
+		mocks.api['signin-with-concrnt/second-factor'] = () => { throw error; };
+		const { container } = await openConcrnt({}, [secondFactor]);
+		await typeAndSubmit(container, '918273');
+		expect(mocks.alert).toHaveBeenCalledOnce();
+		expect(dump([...spies.flatMap(s => s.mock.calls), ...mocks.alert.mock.calls.map(c => [c[0]])])).not.toMatch(/SF-SECRET|POLL-SECRET|BROWSER-SECRET|918273/u);
 		expect(container.querySelector('[data-loading]')).toBeNull();
 	});
 
@@ -460,6 +518,60 @@ describe('未連携の画面から続けるログイン', () => {
 		vi.unstubAllGlobals();
 	});
 
+	test.each([
+		['signin-flow', false], ['signin-flow', true], ['signin-with-passkey', false], ['signin-with-passkey', true],
+	])('%s の応答を待つ間に閉じたら、ログインも移動もしない（部品が消えたあとに届く: %s）', async (endpoint, gone) => {
+		let resolve!: (v: unknown) => void;
+		const held = new Promise(r => { resolve = r; });
+		const { container, unmount } = await toLinkLogin({ autoSet: true }, MkSigninDialog);
+		if (endpoint === 'signin-flow') {
+			await typeAndSubmit(container, 'fuyu');
+			mocks.api['signin-flow'] = () => held;
+			await typeAndSubmit(container, 'password');
+		} else {
+			mocks.webauthn.get.mockResolvedValue({ toJSON: () => ({ id: 'cred' }) });
+			mocks.api['signin-with-passkey'] = data => data.credential != null ? held : { context: 'ctx', option: { challenge: 'c' } };
+			button(container, i18n.ts.signinWithPasskey).click();
+			await settle(500);
+			expect(lastOf('signin-with-passkey')).toHaveProperty('credential');
+		}
+		expect(sessionStorage.length).toBe(1);
+		container.querySelector<HTMLButtonElement>('button:has(.ti-x)')!.click();
+		const left = sessionStorage.length;
+		if (gone) unmount();
+		resolve(endpoint === 'signin-flow' ? success : { signinResponse: success });
+		await settle();
+		expect(mocks.login).not.toHaveBeenCalled();
+		// 引き継ぎは、閉じるボタンを押した時点で消えている
+		expect(left).toBe(0);
+		expect(sessionStorage.length).toBe(0);
+	});
+
+	test.each(['signin-flow', 'signin-with-passkey'])('%s のあとのログインに失敗したら、案内を出して操作できる画面に戻り、閉じると引き継ぎも消える', async endpoint => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const failed = new Error('failed');
+		expectedErrors.add(failed);
+		mocks.login.mockRejectedValue(failed);
+		const { container } = await toLinkLogin({}, MkSigninDialog);
+		if (endpoint === 'signin-flow') {
+			await typeAndSubmit(container, 'fuyu');
+			await typeAndSubmit(container, 'password');
+		} else {
+			mocks.webauthn.get.mockResolvedValue({ toJSON: () => ({ id: 'cred' }) });
+			mocks.api['signin-with-passkey'] = data => data.credential != null ? { signinResponse: success } : { context: 'ctx', option: { challenge: 'c' } };
+			button(container, i18n.ts.signinWithPasskey).click();
+			await settle(500);
+		}
+		expect(mocks.login).toHaveBeenCalledOnce();
+		expect(mocks.alert).toHaveBeenCalledOnce();
+		expect(mocks.alert.mock.calls[0][0]).toMatchObject({ type: 'error', title: i18n.ts.loginFailed });
+		expect(container.querySelector('[data-loading]')).toBeNull();
+		expect(container.querySelector('[inert]')).toBeNull();
+		expect(container.querySelector('form')).not.toBeNull();
+		container.querySelector<HTMLButtonElement>('button:has(.ti-x)')!.click();
+		expect(sessionStorage.length).toBe(0);
+	});
+
 	test('ログインせずに閉じたら引き継ぎを消す', async () => {
 		const { unmount } = await toLinkLogin();
 		expect(sessionStorage.length).toBe(1);
@@ -478,6 +590,22 @@ describe('未連携の画面から続けるログイン', () => {
 		await settle();
 		expect(mocks.popup).toHaveBeenCalledOnce();
 		expect(mocks.popup.mock.calls[0][1]).toEqual(expected);
+		expect(mocks.modalClose).toHaveBeenCalledOnce();
+		expect(onCancelled).not.toHaveBeenCalled();
+	});
+
+	test.each([
+		['申請', { disableRegistration: true }, proof],
+		['通常の登録', { disableRegistration: false }, undefined],
+	])('concrntMode: add で%sを選ぶと、自分では登録の窓を開かず、アカウントを追加する側に任せる', async (_, meta, expected) => {
+		Object.assign(instance, meta);
+		const onCancelled = vi.fn();
+		const onSignupToAdd = vi.fn();
+		const { container } = await openConcrnt({ concrntMode: 'add', onCancelled, onSignupToAdd }, [unlinked], MkSigninDialog);
+		button(container, expected != null ? copy.applyChoice : copy.registerChoice).click();
+		await settle();
+		expect(onSignupToAdd).toHaveBeenCalledExactlyOnceWith(expected);
+		expect(mocks.popup).not.toHaveBeenCalled();
 		expect(mocks.modalClose).toHaveBeenCalledOnce();
 		expect(onCancelled).not.toHaveBeenCalled();
 	});
@@ -523,12 +651,16 @@ describe('ログインの窓（MkSigninDialog）', () => {
 		expect(mocks.login).not.toHaveBeenCalled();
 	});
 
-	test('窓の高さは QR で qr、未連携から続けるログインで link、ほかは今のまま', async () => {
+	test('窓の高さは QR と未連携で tall、未連携から続けるログインで link、ほかは今のまま', async () => {
 		const { container } = await openConcrnt({}, [{ status: 'pending' }, { status: 'unlinked', returnTo: '/', mode: 'switch', ...proof }], MkSigninDialog);
 		const size = () => container.querySelector('[data-signin-size]')?.getAttribute('data-signin-size');
-		expect(size()).toBe('qr');
-		await settle(2500);
+		expect(size()).toBe('tall');
+		button(container, copy.trouble).click();
+		await settle();
 		expect(size()).toBe('default');
+		await settle(2500);
+		expect(has(container, copy.unlinkedTitle)).toBe(true);
+		expect(size()).toBe('tall');
 		button(container, copy.haveAccount).click();
 		await settle();
 		expect(size()).toBe('link');

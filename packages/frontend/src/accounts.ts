@@ -383,6 +383,10 @@ export function getAccountWithSigninDialog(): Promise<{ id: string, token: strin
 			cancelled: () => {
 				resolve(null);
 			},
+			// 旗鯖fork: コンカレントの未連携の画面から登録へ進んだ。できたアカウントも、切り替えずに加えて返す
+			signupToAdd: (concrnt?: Misskey.entities.ConcrntProof) => {
+				getAccountWithSignupDialog(concrnt).then(resolve);
+			},
 			closed: () => {
 				dispose();
 			},
@@ -390,9 +394,10 @@ export function getAccountWithSigninDialog(): Promise<{ id: string, token: strin
 	});
 }
 
-export function getAccountWithSignupDialog(): Promise<{ id: string, token: string } | null> {
+// 旗鯖fork: concrnt は、登録の申請に添える確認済みのコンカレントのアカウント
+export function getAccountWithSignupDialog(concrnt?: Misskey.entities.ConcrntProof): Promise<{ id: string, token: string } | null> {
 	return new Promise((resolve) => {
-		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSignupBranchDialog.vue')), {}, {
+		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSignupBranchDialog.vue')), concrnt != null ? { concrnt } : {}, {
 			done: async (res: Misskey.entities.SignupResponse) => {
 				const user = JSON.parse(JSON.stringify(res));
 				delete user.token;

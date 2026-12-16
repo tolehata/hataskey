@@ -62,6 +62,21 @@ describe('pending-link', () => {
 		expect(readPendingLink('a')).toEqual(proof);
 	});
 
+	test('保存に失敗したら前の値も消し、あとの bind で古い ID を渡さない', () => {
+		savePendingLink(proof);
+		const real = sessionStorage;
+		let full = true;
+		vi.stubGlobal('sessionStorage', {
+			getItem: (k: string) => real.getItem(k),
+			removeItem: (k: string) => real.removeItem(k),
+			setItem: (k: string, v: string) => { if (full) throw new DOMException('full', 'QuotaExceededError'); real.setItem(k, v); },
+		});
+		expect(savePendingLink({ ...proof, ccid: 'con1other' })).toBe(false);
+		full = false;
+		bindPendingLink('a');
+		expect(readPendingLink('a')).toBeNull();
+	});
+
 	test('sessionStorage が例外を投げても投げ返さず、保存は false', () => {
 		const deny = () => { throw new DOMException('denied', 'SecurityError'); };
 		vi.stubGlobal('sessionStorage', { getItem: deny, setItem: deny, removeItem: deny });
