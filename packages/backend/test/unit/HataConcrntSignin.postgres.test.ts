@@ -163,7 +163,7 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 			service = new HataConcrntSigninService(
 				{ url: 'https://hata.example' } as Config,
 				{ enableConcrntSignin: true } as MiMeta,
-				{} as Redis.Redis,
+				new FakeRedis() as unknown as Redis.Redis,
 				db,
 				db.getRepository(MiHataConcrntSignin) as HataConcrntSigninsRepository,
 				db.getRepository(MiUser) as UsersRepository,

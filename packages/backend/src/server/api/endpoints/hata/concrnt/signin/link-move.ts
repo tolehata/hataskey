@@ -45,7 +45,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		super(meta, paramDef, async (ps, me) => await runConcrntSigninApi(async () => {
 			assertCanLink(service, me);
 			// 使い終える前に持ち主を見る。ほかの人が試しても、本人の券は残る
-			if ((await service.proofs.read('move', ps.proofToken))?.userId !== me.id) throw new ApiError(concrntSigninErrors.proofExpired);
+			const found = await service.proofs.read('move', ps.proofToken);
+			if (found?.userId !== me.id) throw new ApiError(concrntSigninErrors.proofExpired);
+			// パスワードを聞かないので、券を受け取ったあとに連携を解除していたら使わせない
+			if (await service.isInvalidatedByUnlink(me.id, found.startedAt)) throw new ApiError(concrntSigninErrors.proofExpired);
 			const proof = await service.proofs.consume('move', ps.proofToken);
 			if (proof?.userId !== me.id) throw new ApiError(concrntSigninErrors.proofExpired);
 			await service.move(me.id, { ccid: proof.ccid, name: proof.name, domain: proof.domain });

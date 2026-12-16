@@ -332,6 +332,48 @@ describe('HataConcrntSigninService', () => {
 			expect(await service.poll(started.pollToken, { purpose: 'link', userId: 'alice' })).toMatchObject({ first: false, status: 'ok' });
 		});
 
+		test('unlink：その時刻と、それより前に始めた link の要求だけを無効にする。印は、要求と引換券のどれよりも長く残る', async () => {
+			const T = Date.now();
+			const requests = [];
+			for (const at of [T - 1, T, T + 1]) {
+				vi.setSystemTime(at);
+				const started = await linkStart();
+				await service.receivePost({ id_token: app.approve(started.postUri) });
+				requests.push(started.pollToken);
+			}
+			const signinStarted = await approved();
+			vi.setSystemTime(T);
+			await service.unlink('alice');
+			const mark = Object.keys(fake.dump()).filter(k => k.includes('unlinked'));
+			expect(mark).toHaveLength(1);
+			// 要求 300 秒＋結果の余裕 60 秒＋受け取り直し 120 秒＋move の券 300 秒
+			expect(fake.expiresInMs(mark[0])).toBeGreaterThanOrEqual((300 + 60 + 120 + 300) * 1000);
+			const poll = (token: string) => service.poll(token, { purpose: 'link', userId: 'alice' });
+			await expect(poll(requests[0])).rejects.toMatchObject(expired);
+			await expect(poll(requests[1])).rejects.toMatchObject(expired);
+			expect(await poll(requests[2])).toMatchObject({ status: 'ok', context: { startedAt: T + 1 } });
+			// ログインの要求には関係ない
+			expect(await service.poll(signinStarted.pollToken, { purpose: 'signin' })).toMatchObject({ status: 'ok' });
+		});
+
+		test('unlink の印か始めた時刻が読めなければ、link の要求は断る', async () => {
+			const started = await linkStart();
+			await service.receivePost({ id_token: app.approve(started.postUri) });
+			await service.unlink('bob');
+			const key = Object.keys(fake.dump()).find(k => k.includes('unlinked'))!.replace('bob', 'alice');
+			await fake.set(key, 'broken');
+			await expect(service.poll(started.pollToken, { purpose: 'link', userId: 'alice' })).rejects.toMatchObject(expired);
+			expect(await service.isInvalidatedByUnlink('bob', undefined as never)).toBe(true);
+			expect(await service.isInvalidatedByUnlink('carol', undefined as never)).toBe(false);
+		});
+
+		test('unlink：行を消せなければ、その失敗を投げる', async () => {
+			vi.spyOn(rows, 'delete').mockRejectedValue(new Error('db down'));
+			await expect(service.unlink('alice')).rejects.toThrow('db down');
+			vi.spyOn(fake, 'set').mockRejectedValue(new Error('Connection is closed.'));
+			await expect(service.unlink('alice')).rejects.toThrow('db down');
+		});
+
 		test('link の人の ID が無ければ、始めることも受け取ることもできない', async () => {
 			for (const missing of [undefined, null, '']) {
 				await expect(service.start({ purpose: 'link', userId: missing as unknown as string })).rejects.toThrow('missing Concrnt sign-in id');

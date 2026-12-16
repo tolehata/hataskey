@@ -53,6 +53,26 @@ describe.skipIf(!url)('コンカレントでのログインの要求・引換券
 		}
 	});
 
+	test('解除の印：期限つきで置かれ、前に始めた link の要求だけを断る', async () => {
+		const service = new HataConcrntSigninService(
+			{ url: 'https://hata.example' } as Config, { enableConcrntSignin: true } as MiMeta, redisA,
+			{} as DataSource, { delete: async () => {} } as unknown as HataConcrntSigninsRepository, {} as UsersRepository, {} as IdService);
+		const request = async () => {
+			const started = await service.start({ purpose: 'link', userId: 'alice' });
+			await service.receivePost({ id_token: createFakeConcrntApp().approve(started.postUri) });
+			return () => serviceOn(redisB).poll(started.pollToken, { purpose: 'link', userId: 'alice' });
+		};
+		const before = await request();
+		expect(await before()).toMatchObject({ status: 'ok' });
+		await service.unlink('alice');
+		await new Promise(resolve => setTimeout(resolve, 5));
+		const after = await request();
+		await expect(before()).rejects.toMatchObject({ reason: 'requestExpired' });
+		expect(await after()).toMatchObject({ status: 'ok' });
+		const [key] = await redisA.keys('*unlinked*');
+		expect(await redisA.ttl(key)).toBeGreaterThan(780);
+	});
+
 	test('ログインの記録の印：同時に取っても 1 つだけで、期限が付く。戻せばもう一度取れる', async () => {
 		const [a, b] = [serviceOn(redisA), serviceOn(redisB)];
 		for (let i = 0; i < 20; i++) {

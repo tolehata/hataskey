@@ -29,11 +29,11 @@ import { concrntSigninOrigin, sanitizeConcrntDomain, sanitizeConcrntName, saniti
 
 export type { ConcrntIdentity };
 
-/** 要求に付けておく内容。browserHash は browserToken の SHA-256（hex） */
+/** 要求に付けておく内容。browserHash は browserToken の SHA-256（hex）。startedAt は始めた時刻（ミリ秒） */
 export type ConcrntRequestContext =
 	| { purpose: 'signin'; mode: 'switch' | 'add'; returnTo: string; browserHash: string }
 	| { purpose: 'apply' }
-	| { purpose: 'link'; userId: MiUser['id'] };
+	| { purpose: 'link'; userId: MiUser['id']; startedAt: number };
 
 type ConcrntStoredDelivery = { context: ConcrntRequestContext } & (
 	| { status: 'ok'; identity: ConcrntIdentity }
@@ -80,6 +80,12 @@ const DELIVERY_PREFIX = 'hata:concrnt-signin:delivery:';
 const SIGNIN_RECORD_PREFIX = 'hata:concrnt-signin:signin-record:';
 const TAKING_PREFIX = 'hata:concrnt-signin:delivery-taking:';
 const FIRST_PREFIX = 'hata:concrnt-signin:delivery-first:';
+const UNLINKED_PREFIX = 'hata:concrnt-signin:unlinked:';
+/**
+ * 「連携を解除した」の印（秒）。解除の前に始めたもので、パスワードなしに連携まで進めるもののどれよりも長く残す。
+ * 最も長いのは、要求 300 ＋ 結果の余裕 60 ＋ 受け取り直し 120 ＋ move の引換券 300 ＝ 780 秒
+ */
+const UNLINKED_TTL = 1800;
 /** 受け取り直せる時間（秒） */
 const DELIVERY_TTL = 120;
 /** 「初めて渡した」の印は、控えより先に消えないようにする（秒） */
@@ -230,7 +236,7 @@ export class HataConcrntSigninService {
 			context = { purpose: 'signin', mode: input.mode, returnTo: sanitizeReturnTo(input.returnTo), browserHash: sha256(browserToken) };
 		} else if (input.purpose === 'link') {
 			requireIds(input.userId);
-			context = { purpose: 'link', userId: input.userId };
+			context = { purpose: 'link', userId: input.userId, startedAt: Date.now() };
 		} else {
 			context = { purpose: 'apply' };
 		}
@@ -248,7 +254,8 @@ export class HataConcrntSigninService {
 
 	/**
 	 * 始めたブラウザが結果を受け取る。承認前・期限切れ・知らない pollToken は null。
-	 * 2 分の間は、同じ内容を first: false で受け取り直せる。目的や人が違えば requestExpired
+	 * 2 分の間は、同じ内容を first: false で受け取り直せる。目的や人が違えば requestExpired。
+	 * link の要求は、始めたあとに本人が連携を解除していたときも requestExpired
 	 */
 	@bindThis
 	public async poll(pollToken: string, expected: ConcrntPollExpectation): Promise<ConcrntDelivery | null> {
@@ -261,6 +268,9 @@ export class HataConcrntSigninService {
 		if (stored == null) return null;
 		// 控えは置いたあとなので、違う人が先に来ても本来の人は受け取れる。first の印も、合った人だけが取る
 		if (!matchesExpectation(stored.context, expected)) throw new HataConcrntSigninError('requestExpired');
+		if (stored.context.purpose === 'link' && await this.isInvalidatedByUnlink(stored.context.userId, stored.context.startedAt)) {
+			throw new HataConcrntSigninError('requestExpired');
+		}
 		const first = await this.redisClient.set(FIRST_PREFIX + hash, '1', 'EX', FIRST_TTL, 'NX') === 'OK';
 		const proofToken = createHash('sha256').update('hata-concrnt-proof:' + pollToken).digest('base64url');
 		return { ...stored, first, proofToken };
@@ -442,11 +452,32 @@ export class HataConcrntSigninService {
 		});
 	}
 
-	/** 連携を外す。許可が切のときも動く */
+	/**
+	 * 連携を外す。許可が切のときも動く。
+	 * 前に始めた link の要求と move の引換券は、パスワードなしでもう一度連携できてしまうので、ここで無効にする。
+	 * 行を消したあとに印を置くと、その間に届いた受け取り直しが連携し直すので、印を先に置く。
+	 * 印を置けなくても（Redis の失敗）行は必ず消し、それから失敗を投げる。成功と答えると、前の要求が無効になっていないことに
+	 * だれも気付けない。何度呼んでもよいので、もう一度解除すれば印が置ける。行を消せなければ、その失敗を投げる
+	 */
 	@bindThis
 	public async unlink(userId: MiUser['id']): Promise<void> {
 		requireIds(userId);
-		await this.hataConcrntSigninsRepository.delete({ userId });
+		try {
+			await hideWriteError(() => this.redisClient.set(UNLINKED_PREFIX + userId, String(Date.now()), 'EX', UNLINKED_TTL));
+		} finally {
+			await this.hataConcrntSigninsRepository.delete({ userId });
+		}
+	}
+
+	/**
+	 * startedAt に始めた連携の確認が、そのあとの解除で無効になっているか。
+	 * 同じミリ秒なら前後が分からないので、無効とする（解除のあとに始めるものは、応答とパスワードの確かめを挟むので、同じミリ秒にはならない）。
+	 * どちらかの時刻が読めないときも無効とする
+	 */
+	@bindThis
+	public async isInvalidatedByUnlink(userId: MiUser['id'], startedAt: number): Promise<boolean> {
+		const unlinkedAt = await this.redisClient.get(UNLINKED_PREFIX + userId);
+		return unlinkedAt != null && !(startedAt > Number(unlinkedAt));
 	}
 
 	/**

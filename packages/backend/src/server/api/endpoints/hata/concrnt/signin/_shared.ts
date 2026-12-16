@@ -9,6 +9,7 @@ import type { UserAuthService } from '@/core/UserAuthService.js';
 import type { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { HataConcrntSigninError } from '@/core/HataConcrntSigninService.js';
 import { describeErrorSafely } from '@/core/hata-concrnt-signin/safe-error.js';
+import { verifyTotp } from '@/core/hata-concrnt-signin/second-factor.js';
 import { verifyUserPassword } from '@/misc/verify-user-password.js';
 import type { MiLocalUser } from '@/models/User.js';
 import type { UserProfilesRepository } from '@/models/_.js';
@@ -86,10 +87,6 @@ export async function assertOwner(
 	if (rehash != null) await userProfilesRepository.update({ userId, password: profile.password! }, { password: rehash });
 
 	if (!profile.twoFactorEnabled) return;
-	if (input.token == null) throw new ApiError(concrntSigninErrors.incorrectTotp);
-	try {
-		await userAuthService.twoFactorAuthenticate(profile, input.token);
-	} catch {
-		throw new ApiError(concrntSigninErrors.incorrectTotp);
-	}
+	// 照合の途中の Redis・DB の失敗は、コード違いにせず、想定外の例外として外へ出す
+	if (input.token == null || !await verifyTotp(userAuthService, profile, input.token)) throw new ApiError(concrntSigninErrors.incorrectTotp);
 }

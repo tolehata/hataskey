@@ -8,13 +8,18 @@ import { connect } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import Fastify from 'fastify';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import * as OTPAuth from 'otpauth';
 import { QueryFailedError } from 'typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { LoggerService } from '@/core/LoggerService.js';
+import { UserAuthService } from '@/core/UserAuthService.js';
+import { WebAuthnService } from '@/core/WebAuthnService.js';
+import { verifyTotp } from '@/core/hata-concrnt-signin/second-factor.js';
 import { LogManager } from '@/logging/LogManager.js';
 import { logManager } from '@/logging/logging-runtime.js';
+import { IdentifiableError } from '@/misc/identifiable-error.js';
 import type { MiHataConcrntSignin } from '@/models/HataConcrntSignin.js';
 import { ApiServerService } from '@/server/api/ApiServerService.js';
 import { SigninService } from '@/server/api/SigninService.js';
@@ -43,6 +48,8 @@ const IDS = {
 const SEC = 1000;
 const FORM = 'application/x-www-form-urlencoded';
 const GOOD_CODE = 'good-totp-code';
+// WebAuthnService.verifyAuthentication：チャレンジが無い・知らない鍵・検証の失敗
+const PASSKEY_FAILURES = ['2d16e51c-007b-4edd-afd2-f7dd02c947f6', '36b96a7d-b547-412d-aeed-2d611cdc8cdc', 'b18c89a7-5b5e-4cec-bb5b-0419f332d430'];
 const CREDENTIAL = { id: 'key-1', type: 'public-key', response: { signature: 'passkey-signature-value' } };
 
 type Json = Record<string, any>;
@@ -76,7 +83,7 @@ describe('SigninWithConcrntApiService', () => {
 		for (const f of [limiter.limit, userAuth.twoFactorAuthenticate, webAuthn.verifyAuthentication, webAuthn.initiateAuthentication, notify.createNotification, oldSignin.signin, oldPasskey.signin]) f.mockReset();
 		limiter.limit.mockResolvedValue(null);
 		userAuth.twoFactorAuthenticate.mockImplementation(async (_profile: unknown, token: string) => {
-			if (token !== GOOD_CODE) throw new Error(`authentication failed: ${token}`);
+			if (token !== GOOD_CODE) throw new Error('authentication failed'); // UserAuthService と同じ
 		});
 		webAuthn.verifyAuthentication.mockResolvedValue(true);
 		webAuthn.initiateAuthentication.mockResolvedValue({ challenge: 'challenge', allowCredentials: [] });
@@ -698,12 +705,68 @@ describe('SigninWithConcrntApiService', () => {
 			expect((await service.show('alice'))!.lastUsedAt).not.toBeNull();
 		});
 
-		test('パスキーの照合が false・例外のどちらでも、失敗として履歴に残す', async () => {
+		test('パスキーの照合が false・WebAuthnService の「照合できない」のどれでも、失敗として履歴に残す', async () => {
 			const proofToken = await waiting();
-			webAuthn.verifyAuthentication.mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('challenge not found'));
-			for (let i = 0; i < 2; i++) expect(await second(proofToken, { credential: CREDENTIAL })).toMatchObject({ code: 403, id: IDS.incorrectPasskey });
-			expect(signins.map(s => s.success)).toEqual([false, false]);
+			webAuthn.verifyAuthentication.mockResolvedValueOnce(false);
+			for (const id of PASSKEY_FAILURES) webAuthn.verifyAuthentication.mockRejectedValueOnce(new IdentifiableError(id, 'failed'));
+			for (let i = 0; i < 4; i++) expect(await second(proofToken, { credential: CREDENTIAL })).toMatchObject({ code: 403, id: IDS.incorrectPasskey });
+			expect(signins.map(s => s.success)).toEqual([false, false, false, false]);
 			expect((await second(proofToken, { credential: CREDENTIAL })).code).toBe(200);
+		});
+
+		// 照合の失敗として扱う id と文は、本物のサービスのものを写している。上流が変えたら、ここで気付く
+		test('本物の UserAuthService・WebAuthnService が、照合の失敗をこの文と id で投げる', async () => {
+			const redis = { getdel: async () => null as string | null, set: async () => null };
+			const userAuthService = new UserAuthService(redis as never, {} as never, {} as never);
+			const profile = { userId: 'alice', twoFactorSecret: 'JBSWY3DPEHPK3PXP', twoFactorBackupSecret: null } as never;
+			const totp = new OTPAuth.TOTP({ secret: OTPAuth.Secret.fromBase32('JBSWY3DPEHPK3PXP') });
+			// 違うコードと、使用済みのコード
+			for (const token of ['', 'abcdef', '１２３４５６', totp.generate()]) expect(await verifyTotp(userAuthService, profile, token)).toBe(false);
+
+			let key: object | null = null;
+			const webAuthnService = new WebAuthnService({ url: 'https://hata.example', hostname: 'hata.example' } as never, {} as never, redis as never, { findOneBy: async () => key } as never);
+			const thrown = async () => await webAuthnService.verifyAuthentication('alice', CREDENTIAL as never).catch(e => e.id);
+			const ids = [await thrown()];
+			redis.getdel = async () => 'challenge';
+			ids.push(await thrown());
+			key = { id: 'key-1', publicKey: 'AAAA', counter: 1 };
+			vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+			ids.push(await thrown());
+			expect(ids).toEqual(PASSKEY_FAILURES);
+		});
+
+		test('照合の途中の Redis・DB の失敗や知らない例外は、500。ログインさせず、失敗の履歴にも残さず、値の無い記録だけを残す', async () => {
+			const proofToken = await waiting();
+			const errors = [
+				Object.assign(new Error('Connection is closed.'), { command: { args: [GOOD_CODE] } }),
+				// 文や種類が似ていても、決まったものでなければ照合の失敗にしない
+				new Error(`authentication failed: ${GOOD_CODE}`),
+				new IdentifiableError('00000000-0000-0000-0000-000000000000', GOOD_CODE),
+				'authentication failed',
+			];
+			const tokens = [proofToken, await waiting()];
+			for (const [n, [answer, mock]] of ([[{ token: GOOD_CODE }, userAuth.twoFactorAuthenticate], [{ credential: CREDENTIAL }, webAuthn.verifyAuthentication]] as const).entries()) {
+				for (const error of errors) {
+					logs.length = 0;
+					mock.mockRejectedValueOnce(error);
+					expect(await second(tokens[n], answer)).toMatchObject({ code: 500, id: IDS.internal });
+					expect(logs.filter(l => l.includes('Internal error occurred in'))).toHaveLength(1);
+				}
+			}
+			expect(signins).toEqual([]);
+			expect(signinService.signin).not.toHaveBeenCalled();
+			// 続けて正しく答えればログインできる
+			expect((await second(proofToken, { token: GOOD_CODE })).code).toBe(200);
+		});
+
+		test('知らない失敗も 5 回の数に入り、6 回目は照合しない', async () => {
+			const proofToken = await waiting();
+			userAuth.twoFactorAuthenticate.mockRejectedValue(new Error('Connection is closed.'));
+			for (let i = 0; i < 5; i++) expect((await second(proofToken, { token: GOOD_CODE })).code).toBe(500);
+			userAuth.twoFactorAuthenticate.mockReset().mockResolvedValue(undefined);
+			expect(await second(proofToken, { token: GOOD_CODE })).toMatchObject({ code: 400, id: IDS.proofExpired });
+			expect(userAuth.twoFactorAuthenticate).not.toHaveBeenCalled();
+			expect(signinService.signin).not.toHaveBeenCalled();
 		});
 
 		test('ほかの種類の券は受けず、照合もしない', async () => {

@@ -92,6 +92,7 @@ describe('hata/concrnt/signin endpoints', () => {
 	let users: Map<string, TestUser>;
 	let profiles: Map<string, TestProfile>;
 	let meta: { enableConcrntSignin: boolean; rootUserId: string; enableIpLogging: boolean };
+	let manager: EntityManager;
 	let app: FakeConcrntApp;
 	let service: HataConcrntSigninService;
 	let profileRepo: { findOneByOrFail: (where: Json) => Promise<TestProfile>; update: (where: Json, values: Json) => Promise<void> };
@@ -135,7 +136,7 @@ describe('hata/concrnt/signin endpoints', () => {
 				}
 			},
 		};
-		const manager = { getRepository: (entity: { name: string }) => entity.name === 'MiUser' ? usersRepository : rows } as unknown as EntityManager;
+		manager = { getRepository: (entity: { name: string }) => entity.name === 'MiUser' ? usersRepository : rows } as unknown as EntityManager;
 		let ids = 0;
 		service = new HataConcrntSigninService(
 			{ url: 'https://hata.example' } as never, meta as never, redis as never,
@@ -311,6 +312,28 @@ describe('hata/concrnt/signin endpoints', () => {
 			fails(await call('link-start', { password: PASSWORD, token: BACKUP }), 'totp');
 		});
 
+		test('確認コードを確かめる途中の Redis・DB の失敗は、コード違いにせず、ログに残して 500。何も作らない', async () => {
+			enable2fa();
+			const set = redis.set.bind(redis);
+			vi.spyOn(redis, 'set').mockImplementation(async (key, ...rest) => {
+				if (key.startsWith('2fa:used:')) throw Object.assign(new Error('Connection is closed.'), { command: { args: [key, rest[0]] } });
+				return await set(key, ...rest);
+			});
+			vi.spyOn(profileRepo, 'update').mockRejectedValue(new QueryFailedError('UPDATE', [BACKUP], Object.assign(new Error(BACKUP), { code: '57P01' })));
+			const before = owners();
+			for (const [path, body] of await credentialed()) {
+				for (const token of [totp(), BACKUP]) {
+					logs.length = 0;
+					fails(await call(path, { ...body, password: PASSWORD, token }), 'internal');
+					expect(logs.filter(l => l.includes('api.endpoint.failed')), path).toHaveLength(1);
+				}
+				// コード違いは、今までどおり
+				fails(await call(path, { ...body, password: PASSWORD, token: '000000' }), 'totp');
+			}
+			expect(owners()).toEqual(before);
+			expect(Object.keys(redis.dump()).filter(k => !k.includes(':proof:identity:'))).toEqual([]);
+		});
+
 		test('二要素認証が無い人は、token が付いていても無視する', async () => {
 			expect((await call('link-start', { password: PASSWORD, token: '123456' })).code).toBe(200);
 			expect((await call('link-start', { password: PASSWORD, token: null })).code).toBe(200);
@@ -420,6 +443,16 @@ describe('hata/concrnt/signin endpoints', () => {
 			expect(owners()).toEqual([[app.ccid, 'bob', null]]);
 		});
 
+		test('審査中の申請が持つ ID：taken で movable: true。link-move で移る', async () => {
+			await service.attachApplication(manager, 'application1', identity());
+			expect(owners()).toEqual([[app.ccid, null, 'application1']]);
+			const res = await status(await approved());
+			expect(res.body).toMatchObject({ status: 'taken', movable: true, ccid: app.ccid });
+			expect(owners()).toEqual([[app.ccid, null, 'application1']]);
+			expect(await call('link-move', { proofToken: res.body.proofToken })).toEqual({ code: 200, body: { status: 'linked' } });
+			expect(owners()).toEqual([[app.ccid, 'alice', null]]);
+		});
+
 		test('taken：以前の持ち主が凍結中なら movable: false だけで、引換券も相手の情報も返さない', async () => {
 			await linkRow('bob');
 			users.get('bob')!.isSuspended = true;
@@ -457,7 +490,7 @@ describe('hata/concrnt/signin endpoints', () => {
 
 		test('identity でない引換券・知らない券・期限切れは CONCRNT_PROOF_EXPIRED', async () => {
 			const tokens = [
-				(await service.proofs.issue('move', { ...identity(), userId: 'alice' })).proofToken,
+				(await service.proofs.issue('move', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken,
 				(await service.proofs.issue('second-factor', { userId: 'alice', ccid: app.ccid })).proofToken,
 				(await service.proofs.issue('elsewhere', { userId: 'alice', ccid: app.ccid })).proofToken,
 				'unknown', '',
@@ -541,11 +574,84 @@ describe('hata/concrnt/signin endpoints', () => {
 		});
 	});
 
+	describe('解除より前に始めた確認', () => {
+		const unlinkAs = async (i = 'alice') => expect((await call('unlink', { password: PASSWORD }, i)).code).toBe(204);
+
+		test('解除したあとに受け取り直しても連携されない。同じミリ秒でも断る', async () => {
+			const started = await approved();
+			expect((await status(started)).body).toEqual({ status: 'linked' });
+			await unlinkAs();
+			fails(await status(started), 'requestExpired');
+			vi.setSystemTime(Date.now() + 60_000);
+			fails(await status(started), 'requestExpired');
+			expect(owners()).toEqual([]);
+		});
+
+		test('link-move で連携し、解除したあとでも同じ', async () => {
+			await linkRow('bob');
+			const started = await approved();
+			const { proofToken } = (await status(started)).body;
+			expect((await call('link-move', { proofToken })).code).toBe(200);
+			await unlinkAs();
+			fails(await status(started), 'requestExpired');
+			fails(await call('link-move', { proofToken }), 'proofExpired');
+			expect(owners()).toEqual([]);
+		});
+
+		test('承認を待つ間に解除したら、あとから承認されても連携されない', async () => {
+			const started = await begin();
+			await unlinkAs();
+			await approve(started);
+			fails(await status(started), 'requestExpired');
+			expect(owners()).toEqual([]);
+		});
+
+		test('解除の前に受け取った move の引換券では、移せない', async () => {
+			await linkRow('bob');
+			const { proofToken } = (await status(await approved())).body;
+			await unlinkAs();
+			vi.setSystemTime(Date.now() + 1000);
+			fails(await call('link-move', { proofToken }), 'proofExpired');
+			expect(owners()).toEqual([[app.ccid, 'bob', null]]);
+		});
+
+		test('解除の 1 ミリ秒あとに始めたものは連携できる。move も通る', async () => {
+			await unlinkAs();
+			vi.setSystemTime(Date.now() + 1);
+			expect((await status(await approved())).body).toEqual({ status: 'linked' });
+			await unlinkAs();
+			vi.setSystemTime(Date.now() + 1);
+			await linkRow('bob');
+			const { proofToken } = (await status(await approved())).body;
+			expect((await call('link-move', { proofToken })).code).toBe(200);
+			expect(owners()).toEqual([[app.ccid, 'alice', null]]);
+		});
+
+		test('ほかの人の解除は関係ない', async () => {
+			await linkRow('bob', createFakeConcrntApp());
+			const started = await approved();
+			await unlinkAs('bob');
+			expect((await status(started)).body).toEqual({ status: 'linked' });
+		});
+
+		test('Redis に書けなくても行は消え、失敗を 500 で知らせる。もう一度解除すれば、前の確認も無効になる', async () => {
+			const started = await approved();
+			expect((await status(started)).body).toEqual({ status: 'linked' });
+			const down = vi.spyOn(redis, 'set').mockRejectedValue(new Error('Connection is closed.'));
+			fails(await call('unlink', { password: PASSWORD }), 'internal');
+			expect(owners()).toEqual([]);
+			down.mockRestore();
+			await unlinkAs();
+			fails(await status(started), 'requestExpired');
+			expect(owners()).toEqual([]);
+		});
+	});
+
 	describe('許可が切のとき', () => {
 		test('show と unlink は動き、ほかは CONCRNT_SIGNIN_UNAVAILABLE', async () => {
 			const started = await approved();
 			const proofToken = await identityProof();
-			const move = (await service.proofs.issue('move', { ...identity(), userId: 'alice' })).proofToken;
+			const move = (await service.proofs.issue('move', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken;
 			await linkRow('bob', createFakeConcrntApp());
 			meta.enableConcrntSignin = false;
 			// パスワードより先に見る
@@ -580,7 +686,7 @@ describe('hata/concrnt/signin endpoints', () => {
 			const fail = async () => { throw make(); };
 			for (const method of ['show', 'start', 'poll', 'link', 'move', 'unlink'] as const) vi.spyOn(service, method).mockImplementation(fail);
 			vi.spyOn(profileRepo, 'update').mockImplementation(fail);
-			const move = (await service.proofs.issue('move', { ...identity(), userId: 'alice' })).proofToken;
+			const move = (await service.proofs.issue('move', { ...identity(), userId: 'alice', startedAt: Date.now() })).proofToken;
 			for (const [path, body] of [
 				['show', {}], ['link-start', { password: PASSWORD, token: BACKUP }], ['link-status', { pollToken: 'a-poll-token-of-enough-length' }],
 				['link', { password: PASSWORD, token: BACKUP, proofToken }], ['link-move', { proofToken: move }], ['unlink', { password: PASSWORD, token: BACKUP }],

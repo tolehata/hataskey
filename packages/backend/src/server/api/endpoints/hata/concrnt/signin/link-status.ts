@@ -8,6 +8,7 @@
 import { Injectable } from '@nestjs/common';
 import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
+import { ApiError } from '@/server/api/error.js';
 import { assertCanLink, concrntSigninErrors, runConcrntSigninApi } from './_shared.js';
 
 export const meta = {
@@ -62,17 +63,18 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(service: HataConcrntSigninService) {
 		super(meta, paramDef, async (ps, me) => await runConcrntSigninApi(async () => {
 			assertCanLink(service, me);
-			// 始めた人でなければ、ここで断られる
+			// 始めた人でないとき、始めたあとに連携を解除していたときは、ここで断られる
 			const delivery = await service.poll(ps.pollToken, { purpose: 'link', userId: me.id });
 			if (delivery == null) return { status: 'pending' };
 			if (delivery.status === 'denied') return { status: 'denied' };
+			const { context, identity: { ccid, name, domain } } = delivery;
+			if (context.purpose !== 'link') throw new ApiError(concrntSigninErrors.requestExpired);
 
-			const { ccid, name, domain } = delivery.identity;
 			if (await service.link(me.id, { ccid, name, domain }) === 'linked') return { status: 'linked' };
 
 			// 連携先が凍結中なら、ID も引換券も返さない
 			if (!await service.canMove(ccid, me.id)) return { status: 'taken', movable: false };
-			const { proofToken, expiresAt } = await service.proofs.issue('move', { ccid, name, domain, userId: me.id }, delivery.proofToken);
+			const { proofToken, expiresAt } = await service.proofs.issue('move', { ccid, name, domain, userId: me.id, startedAt: context.startedAt }, delivery.proofToken);
 			return { status: 'taken', movable: true, proofToken, proofExpiresAt: expiresAt, ccid, name, domain };
 		}));
 	}

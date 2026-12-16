@@ -68228,11 +68228,11 @@ export interface Locale extends ILocale {
                  */
                 "adminSwitchLabel": string;
                 /**
-                 * オンにすると、利用者はコンカレントのアカウントを連携し、アプリで承認してログインできます。オフにしても既存の連携は削除されず、利用者は設定から連携を解除できます。
+                 * オンにすると、ユーザーはコンカレントのアカウントを連携し、アプリで承認してログインできます。オフにしても既存の連携は削除されず、ユーザーは設定から連携を解除できます。
                  */
                 "adminSwitchCaption": string;
                 /**
-                 * 現在は利用できません。この機能を使用するには、https の公開 URL が必要です。
+                 * 現在は利用できません。この機能を使用するには、httpsの公開URLが必要です。
                  */
                 "adminSwitchUnavailable": string;
             };

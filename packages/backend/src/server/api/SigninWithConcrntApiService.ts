@@ -23,6 +23,7 @@ import { WebAuthnService } from '@/core/WebAuthnService.js';
 import { HataConcrntSigninError, HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import type { ConcrntDelivery, ConcrntIdentity } from '@/core/HataConcrntSigninService.js';
 import { describeErrorSafely } from '@/core/hata-concrnt-signin/safe-error.js';
+import { verifyPasskey, verifyTotp } from '@/core/hata-concrnt-signin/second-factor.js';
 import { sanitizeReturnTo } from '@/core/hata-concrnt-signin/text.js';
 import { RateLimiterService } from './RateLimiterService.js';
 import { SigninService } from './SigninService.js';
@@ -334,15 +335,13 @@ export class SigninWithConcrntApiService {
 		return { signinResponse: await this.completeSignin(user, { ccid: proof.ccid }, null, request, reply) };
 	}
 
+	/**
+	 * 照合が外れたときだけ false。途中の Redis・DB の失敗などは投げて、内部の失敗として記録し、500 で答える。
+	 * 本人の間違いではないので、ログインの失敗の履歴には残さない。回数は attempt が先に数えているので、やり直せるのは合わせて 5 回まで
+	 */
 	private async verifySecondFactor(profile: MiUserProfile, token: string | undefined, credential: AuthenticationResponseJSON | undefined): Promise<boolean> {
-		try {
-			if (credential !== undefined) return await this.webAuthnService.verifyAuthentication(profile.userId, credential);
-			if (token === undefined) return false;
-			await this.userAuthService.twoFactorAuthenticate(profile, token);
-			return true;
-		} catch {
-			return false;
-		}
+		if (credential !== undefined) return await verifyPasskey(this.webAuthnService, profile.userId, credential);
+		return token !== undefined && await verifyTotp(this.userAuthService, profile, token);
 	}
 
 	/** 引換券の人が、いまもその ccid の連携先で、凍結されていないことを確かめる */

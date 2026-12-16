@@ -16,7 +16,8 @@ export type ProofData = {
 	'second-factor': { userId: string; ccid: string };
 	'identity': ConcrntIdentity;
 	'elsewhere': { userId: string; ccid: string };
-	'move': ConcrntIdentity & { userId: string };
+	/** startedAt は、元の link の要求を始めた時刻（ミリ秒）。そのあとに解除していたら使わせない */
+	'move': ConcrntIdentity & { userId: string; startedAt: number };
 };
 
 export type ProofKind = keyof ProofData;
