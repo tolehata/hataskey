@@ -87,6 +87,11 @@ export const packedMetaLiteSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
+		// 旗鯖fork: コンカレントでログインできるか（管理者の許可が入で、かつ公開 URL が使える）
+		enableConcrntSignin: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
 		emailRequiredForSignup: {
 			type: 'boolean',
 			optional: false, nullable: false,

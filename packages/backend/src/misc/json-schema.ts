@@ -194,7 +194,7 @@ export interface Schema extends OfSchema {
 	readonly format?: string;
 	readonly ref?: keyof typeof refs;
 	readonly selfRef?: boolean;
-	readonly enum?: ReadonlyArray<string | null>;
+	readonly enum?: ReadonlyArray<string | boolean | null>; // 旗鯖fork: 真偽値で形を見分けられるよう boolean も許す
 	readonly default?: (this['type'] extends TypeStringef ? StringDefToType<this['type']> : any) | null;
 	readonly maxLength?: number;
 	readonly minLength?: number;
@@ -284,7 +284,8 @@ export type SchemaTypeDef<p extends Schema> =
 			p['format'] extends 'date-time' ? string : // Dateにする？？
 			string
 	) :
-		p['type'] extends 'boolean' ? boolean :
+		// 旗鯖fork: enum があれば、その真偽値だけの型にする
+		p['type'] extends 'boolean' ? (p['enum'] extends readonly boolean[] ? p['enum'][number] : boolean) :
 		p['type'] extends 'object' ? ObjectSchemaTypeDef<p> :
 		p['type'] extends 'array' ? (
 			p['items'] extends OfSchema ? (

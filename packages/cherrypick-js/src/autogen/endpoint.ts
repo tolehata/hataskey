@@ -495,6 +495,16 @@ import type {
 	HataConcrntCopiesRequestDeleteResponse,
 	HataConcrntCopiesShowRequest,
 	HataConcrntCopiesShowResponse,
+	HataConcrntSigninLinkRequest,
+	HataConcrntSigninLinkResponse,
+	HataConcrntSigninLinkMoveRequest,
+	HataConcrntSigninLinkMoveResponse,
+	HataConcrntSigninLinkStartRequest,
+	HataConcrntSigninLinkStartResponse,
+	HataConcrntSigninLinkStatusRequest,
+	HataConcrntSigninLinkStatusResponse,
+	HataConcrntSigninShowResponse,
+	HataConcrntSigninUnlinkRequest,
 	HataConsentGetRequest,
 	HataConsentGetResponse,
 	HataConsentUpdateRequest,
@@ -1432,6 +1442,12 @@ export type Endpoints = {
 	'hata/concrnt/copies/pending': { req: HataConcrntCopiesPendingRequest; res: HataConcrntCopiesPendingResponse };
 	'hata/concrnt/copies/request-delete': { req: HataConcrntCopiesRequestDeleteRequest; res: HataConcrntCopiesRequestDeleteResponse };
 	'hata/concrnt/copies/show': { req: HataConcrntCopiesShowRequest; res: HataConcrntCopiesShowResponse };
+	'hata/concrnt/signin/link': { req: HataConcrntSigninLinkRequest; res: HataConcrntSigninLinkResponse };
+	'hata/concrnt/signin/link-move': { req: HataConcrntSigninLinkMoveRequest; res: HataConcrntSigninLinkMoveResponse };
+	'hata/concrnt/signin/link-start': { req: HataConcrntSigninLinkStartRequest; res: HataConcrntSigninLinkStartResponse };
+	'hata/concrnt/signin/link-status': { req: HataConcrntSigninLinkStatusRequest; res: HataConcrntSigninLinkStatusResponse };
+	'hata/concrnt/signin/show': { req: EmptyRequest; res: HataConcrntSigninShowResponse };
+	'hata/concrnt/signin/unlink': { req: HataConcrntSigninUnlinkRequest; res: EmptyResponse };
 	'hata/consent/get': { req: HataConsentGetRequest; res: HataConsentGetResponse };
 	'hata/consent/update': { req: HataConsentUpdateRequest; res: HataConsentUpdateResponse };
 	'hata/earthquake/history': { req: HataEarthquakeHistoryRequest; res: HataEarthquakeHistoryResponse };

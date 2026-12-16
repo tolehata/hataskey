@@ -17477,6 +17477,10 @@ _hata:
       # 管理者の審査の画面
       adminLabel: "Concrnt account"
       adminHint: "Only the ID is verified. The display name and server name were set by the person themselves. Approving activates the link, and rejecting deletes the link information."
+      # 管理者の切り替え（モデレーションの設定）
+      adminSwitchLabel: "Allow sign-in with Concrnt"
+      adminSwitchCaption: "When enabled, users can link a Concrnt account and sign in by approving in the Concrnt app. Turning this off does not delete existing links, and users can still unlink in the settings."
+      adminSwitchUnavailable: "This is currently unavailable. A public https URL is required to use this feature."
     ctlLabel: "CTL (Concrnt)"
     notificationsTab: "Concrnt (external)"
   _postError:

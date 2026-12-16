@@ -68223,6 +68223,18 @@ export interface Locale extends ILocale {
                  * 確認済みの情報はIDのみです。表示名とサーバー名は、本人が設定した情報です。承認すると連携が有効になり、拒否すると連携情報は削除されます。
                  */
                 "adminHint": string;
+                /**
+                 * コンカレントでのログインを許可する
+                 */
+                "adminSwitchLabel": string;
+                /**
+                 * オンにすると、利用者はコンカレントのアカウントを連携し、アプリで承認してログインできます。オフにしても既存の連携は削除されず、利用者は設定から連携を解除できます。
+                 */
+                "adminSwitchCaption": string;
+                /**
+                 * 現在は利用できません。この機能を使用するには、https の公開 URL が必要です。
+                 */
+                "adminSwitchUnavailable": string;
             };
             /**
              * CTL（コンカレント）

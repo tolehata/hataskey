@@ -516,6 +516,12 @@ export * as 'hata/concrnt/copies/request-delete' from './endpoints/hata/concrnt/
 export * as 'hata/concrnt/copies/keep' from './endpoints/hata/concrnt/copies/keep.js';
 export * as 'hata/concrnt/copies/pending' from './endpoints/hata/concrnt/copies/pending.js';
 export * as 'hata/concrnt/copies/delete' from './endpoints/hata/concrnt/copies/delete.js';
+export * as 'hata/concrnt/signin/show' from './endpoints/hata/concrnt/signin/show.js';
+export * as 'hata/concrnt/signin/link-start' from './endpoints/hata/concrnt/signin/link-start.js';
+export * as 'hata/concrnt/signin/link-status' from './endpoints/hata/concrnt/signin/link-status.js';
+export * as 'hata/concrnt/signin/link' from './endpoints/hata/concrnt/signin/link.js';
+export * as 'hata/concrnt/signin/link-move' from './endpoints/hata/concrnt/signin/link-move.js';
+export * as 'hata/concrnt/signin/unlink' from './endpoints/hata/concrnt/signin/unlink.js';
 export * as 'hata/ui-s-announcement/claim' from './endpoints/hata/ui-s-announcement/claim.js';
 export * as 'hata/consent/update' from './endpoints/hata/consent/update.js';
 export * as 'hata/hatabo/begin' from './endpoints/hata/hatabo/begin.js';

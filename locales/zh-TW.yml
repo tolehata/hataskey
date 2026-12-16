@@ -16929,6 +16929,10 @@ _hata:
       # 管理者の審査の画面
       adminLabel: "Concrnt 帳號"
       adminHint: "已確認的資訊只有 ID。顯示名稱和伺服器名稱是本人設定的資訊。核准後聯動生效，拒絕後聯動資訊將被刪除。"
+      # 管理者の切り替え（モデレーションの設定）
+      adminSwitchLabel: "允許使用 Concrnt 登入"
+      adminSwitchCaption: "開啟後，使用者可以聯動 Concrnt 帳號，並在 Concrnt 應用程式中核准後登入。關閉後，既有的聯動不會被刪除，使用者仍可在設定中解除聯動。"
+      adminSwitchUnavailable: "目前無法使用。使用此功能需要 https 的公開 URL。"
     ctlLabel: "CTL（Concrnt）"
     notificationsTab: "Concrnt（外部）"
   _postError:

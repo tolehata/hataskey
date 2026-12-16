@@ -1,0 +1,79 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * 旗鯖fork: link-start の結果を受け取り、承認されていれば連携する。2 分の間は、呼び直しても同じ答えになる。
+ */
+
+import { Injectable } from '@nestjs/common';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
+import { Endpoint } from '@/server/api/endpoint-base.js';
+import { assertCanLink, concrntSigninErrors, runConcrntSigninApi } from './_shared.js';
+
+export const meta = {
+	tags: ['hata'],
+	requireCredential: true,
+	// 外のアプリのトークンからは呼べない
+	secure: true,
+	kind: 'write:account',
+	limit: { duration: 60000, max: 240 },
+	res: {
+		optional: false, nullable: false,
+		oneOf: [{
+			type: 'object', optional: false, nullable: false,
+			properties: {
+				status: { type: 'string', optional: false, nullable: false, enum: ['pending', 'denied', 'linked'] },
+			},
+		}, {
+			type: 'object', optional: false, nullable: false,
+			properties: {
+				status: { type: 'string', optional: false, nullable: false, enum: ['taken'] },
+				movable: { type: 'boolean', optional: false, nullable: false, enum: [false] },
+			},
+		}, {
+			type: 'object', optional: false, nullable: false,
+			properties: {
+				status: { type: 'string', optional: false, nullable: false, enum: ['taken'] },
+				movable: { type: 'boolean', optional: false, nullable: false, enum: [true] },
+				proofToken: { type: 'string', optional: false, nullable: false },
+				proofExpiresAt: { type: 'number', optional: false, nullable: false, description: 'UNIX time in seconds.' },
+				ccid: { type: 'string', optional: false, nullable: false },
+				name: { type: 'string', optional: false, nullable: true },
+				domain: { type: 'string', optional: false, nullable: true },
+			},
+		}],
+	},
+	errors: {
+		unavailable: concrntSigninErrors.unavailable,
+		requestExpired: concrntSigninErrors.requestExpired,
+		alreadyHasLink: concrntSigninErrors.alreadyHasLink,
+	},
+} as const;
+
+export const paramDef = {
+	type: 'object',
+	properties: { pollToken: { type: 'string' } },
+	required: ['pollToken'],
+	additionalProperties: false,
+} as const;
+
+@Injectable()
+export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
+	constructor(service: HataConcrntSigninService) {
+		super(meta, paramDef, async (ps, me) => await runConcrntSigninApi(async () => {
+			assertCanLink(service, me);
+			// 始めた人でなければ、ここで断られる
+			const delivery = await service.poll(ps.pollToken, { purpose: 'link', userId: me.id });
+			if (delivery == null) return { status: 'pending' };
+			if (delivery.status === 'denied') return { status: 'denied' };
+
+			const { ccid, name, domain } = delivery.identity;
+			if (await service.link(me.id, { ccid, name, domain }) === 'linked') return { status: 'linked' };
+
+			// 連携先が凍結中なら、ID も引換券も返さない
+			if (!await service.canMove(ccid, me.id)) return { status: 'taken', movable: false };
+			const { proofToken, expiresAt } = await service.proofs.issue('move', { ccid, name, domain, userId: me.id }, delivery.proofToken);
+			return { status: 'taken', movable: true, proofToken, proofExpiresAt: expiresAt, ccid, name, domain };
+		}));
+	}
+}

@@ -33,6 +33,7 @@ export const paramDef = {
 		hataskFlowerRules: { type: 'object', properties: { todoMinAgeMinutes: { type: 'integer', minimum: 1, maximum: 100000 }, todoMinLength: { type: 'integer', minimum: 1, maximum: 100000 }, hatadyGapSeconds: { type: 'integer', minimum: 1, maximum: 100000 }, pourMinutes: { type: 'integer', minimum: 1, maximum: 100000 }, todoCap: { type: 'integer', minimum: 1, maximum: 100000 }, hatadyCap: { type: 'integer', minimum: 1, maximum: 100000 }, loginCap: { type: 'integer', minimum: 1, maximum: 100000 }, festivalGoal: { type: 'integer', minimum: 1, maximum: 100000 } }, additionalProperties: false },
 		disableRegistration: { type: 'boolean', nullable: true },
 		registrationClosed: { type: 'boolean', nullable: true },
+		enableConcrntSignin: { type: 'boolean' }, // 旗鯖fork: コンカレントでのログインの許可
 		pinnedUsers: {
 			type: 'array', nullable: true, items: {
 				type: 'string',
@@ -284,6 +285,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			if (typeof ps.registrationClosed === 'boolean') {
 				set.registrationClosed = ps.registrationClosed;
+			}
+
+			// 旗鯖fork: コンカレントでのログインの許可
+			if (ps.enableConcrntSignin !== undefined) {
+				set.enableConcrntSignin = ps.enableConcrntSignin;
 			}
 
 			if (typeof ps.disableRegistration === 'boolean') {

@@ -11,6 +11,7 @@ import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import { DEFAULT_POLICIES } from '@/core/RoleService.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js'; // 旗鯖fork: コンカレントでのログイン
 import { resolveFeedbackUrl } from '@/misc/feedback-url.js';
 
 export const meta = {
@@ -505,6 +506,15 @@ export const meta = {
 				type: 'boolean',
 				optional: false, nullable: false,
 			},
+			// 旗鯖fork: コンカレントでのログインの許可（保存した値）と、公開 URL がその機能に使えるか
+			enableConcrntSignin: {
+				type: 'boolean',
+				optional: false, nullable: false,
+			},
+			concrntSigninAvailable: {
+				type: 'boolean',
+				optional: false, nullable: false,
+			},
 			impressumUrl: {
 				type: 'string',
 				optional: false, nullable: true,
@@ -754,6 +764,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		private metaService: MetaService,
 		private systemAccountService: SystemAccountService,
+		private hataConcrntSigninService: HataConcrntSigninService, // 旗鯖fork: コンカレントでのログイン
 	) {
 		super(meta, paramDef, async () => {
 			const instance = await this.metaService.fetch(true);
@@ -783,6 +794,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				inquiryUrl: instance.inquiryUrl,
 				disableRegistration: instance.disableRegistration,
 				registrationClosed: instance.registrationClosed,
+				enableConcrntSignin: instance.enableConcrntSignin,
+				concrntSigninAvailable: this.hataConcrntSigninService.isAvailable(),
 				emailRequiredForSignup: instance.emailRequiredForSignup,
 				enableHcaptcha: instance.enableHcaptcha,
 				hcaptchaSiteKey: instance.hcaptchaSiteKey,

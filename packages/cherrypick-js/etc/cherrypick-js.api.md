@@ -2429,6 +2429,16 @@ declare namespace entities {
         HataConcrntCopiesRequestDeleteResponse,
         HataConcrntCopiesShowRequest,
         HataConcrntCopiesShowResponse,
+        HataConcrntSigninLinkRequest,
+        HataConcrntSigninLinkResponse,
+        HataConcrntSigninLinkMoveRequest,
+        HataConcrntSigninLinkMoveResponse,
+        HataConcrntSigninLinkStartRequest,
+        HataConcrntSigninLinkStartResponse,
+        HataConcrntSigninLinkStatusRequest,
+        HataConcrntSigninLinkStatusResponse,
+        HataConcrntSigninShowResponse,
+        HataConcrntSigninUnlinkRequest,
         HataConsentGetRequest,
         HataConsentGetResponse,
         HataConsentUpdateRequest,
@@ -3451,6 +3461,36 @@ type HataConcrntCopiesShowRequest = operations['hata___concrnt___copies___show']
 
 // @public (undocumented)
 type HataConcrntCopiesShowResponse = operations['hata___concrnt___copies___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkMoveRequest = operations['hata___concrnt___signin___link-move']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkMoveResponse = operations['hata___concrnt___signin___link-move']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkRequest = operations['hata___concrnt___signin___link']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkResponse = operations['hata___concrnt___signin___link']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkStartRequest = operations['hata___concrnt___signin___link-start']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkStartResponse = operations['hata___concrnt___signin___link-start']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkStatusRequest = operations['hata___concrnt___signin___link-status']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkStatusResponse = operations['hata___concrnt___signin___link-status']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninShowResponse = operations['hata___concrnt___signin___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninUnlinkRequest = operations['hata___concrnt___signin___unlink']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
 type HataConsentGetRequest = operations['hata___consent___get']['requestBody']['content']['application/json'];

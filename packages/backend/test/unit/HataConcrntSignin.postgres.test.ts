@@ -4,6 +4,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import * as argon2 from 'argon2';
+import bcrypt from 'bcryptjs';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DataSource } from 'typeorm';
 import type { EntityManager } from 'typeorm';
@@ -14,9 +16,14 @@ import type { IdService } from '@/core/IdService.js';
 import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { MiHataConcrntSignin } from '@/models/HataConcrntSignin.js';
 import { MiUser } from '@/models/User.js';
+import { MiUserProfile } from '@/models/UserProfile.js';
 import type { MiMeta } from '@/models/Meta.js';
-import type { HataConcrntSigninsRepository, UsersRepository } from '@/models/_.js';
+import type { HataConcrntSigninsRepository, UserProfilesRepository, UsersRepository } from '@/models/_.js';
+import Link from '@/server/api/endpoints/hata/concrnt/signin/link.js';
+import LinkStatus from '@/server/api/endpoints/hata/concrnt/signin/link-status.js';
 import { HataConcrntSignin1797400000000 } from '../../migration/1797400000000-hata-concrnt-signin.js';
+import { createFakeConcrntApp } from './helpers/concrnt-fake-app.js';
+import { FakeRedis } from './helpers/fake-redis.js';
 
 const url = process.env.HATA_CONCRNT_SIGNIN_TEST_URL;
 if (url && !/^hataskey_concrnt_test_[a-z0-9_]+$/.test(new URL(url).pathname.slice(1))) throw new Error('Use a disposable hataskey_concrnt_test_* database');
@@ -342,6 +349,91 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 			expect(await all()).toHaveLength(1);
 			await service.unlink('u1');
 			expect(await all()).toEqual([]);
+		});
+
+		// 設定の API を、本物の表と取引の上で動かす
+		describe('設定の API', () => {
+			const PASSWORD = 'correct-horse-battery';
+			let profiles: UserProfilesRepository;
+			let argon: string;
+			let hash: string;
+			const run = (endpoint: Link | LinkStatus, userId: string, params: object) =>
+				(endpoint as { exec: (...args: unknown[]) => Promise<unknown> }).exec(params, { id: userId }, null, null);
+			const settled = async (promises: Promise<unknown>[]) => (await Promise.all(promises.map(p => p.then(v => (v as { status: string }).status, e => e.code ?? e)))).toSorted();
+			const passwordOf = async (id: string) => (await db.query('SELECT "password" FROM "user_profile" WHERE "userId" = $1', [id]))[0].password as string;
+
+			beforeAll(async () => {
+				// 列の名前だけを合わせた代用の表
+				const columns = db.getMetadata(MiUserProfile).columns.map(c => `"${c.databaseName}" text`);
+				await db.query(`CREATE TABLE "user_profile" (${columns.join(', ')})`);
+				profiles = db.getRepository(MiUserProfile) as UserProfilesRepository;
+				argon = await argon2.hash(PASSWORD);
+				hash = await bcrypt.hash(PASSWORD, 4);
+			});
+			beforeEach(async () => {
+				await db.query('TRUNCATE "user_profile"');
+				await db.query('INSERT INTO "user_profile" ("userId","password") VALUES ($1,$3),($2,$3)', ['u1', 'u2', argon]);
+				service = new HataConcrntSigninService(
+					{ url: 'https://hata.example' } as Config, { enableConcrntSignin: true } as MiMeta, new FakeRedis() as never, db,
+					db.getRepository(MiHataConcrntSignin) as HataConcrntSigninsRepository, db.getRepository(MiUser) as UsersRepository, { gen: () => `s${++ids}` } as IdService);
+			});
+
+			test('link：2 人が同じ相手と同時に連携すると、片方だけ。負けた人の引換券は残る', async () => {
+				const endpoint = new Link(profiles, {} as never, service);
+				for (let i = 0; i < 10; i++) {
+					await db.query('TRUNCATE "hata_concrnt_signin"');
+					const proofs = await Promise.all(['u1', 'u2'].map(async () => (await service.proofs.issue('identity', identity('con1a'))).proofToken));
+					const results = await Promise.all(proofs.map((proofToken, n) => run(endpoint, ['u1', 'u2'][n], { password: PASSWORD, proofToken }) as Promise<{ status: string }>));
+					expect(results.map(x => x.status).toSorted()).toEqual(['linked', 'taken']);
+					const winner = results.findIndex(x => x.status === 'linked');
+					expect(await all()).toMatchObject([{ ccid: 'con1a', userId: ['u1', 'u2'][winner] }]);
+					expect(await service.proofs.read('identity', proofs[winner])).toBeNull();
+					expect(await service.proofs.read('identity', proofs[1 - winner])).not.toBeNull();
+				}
+			});
+
+			test('link：同じ人が違う相手と同時に連携すると、片方だけ', async () => {
+				const endpoint = new Link(profiles, {} as never, service);
+				for (let i = 0; i < 10; i++) {
+					await db.query('TRUNCATE "hata_concrnt_signin"');
+					const proofs = await Promise.all(['con1a', 'con1b'].map(async ccid => (await service.proofs.issue('identity', identity(ccid))).proofToken));
+					expect(await settled(proofs.map(proofToken => run(endpoint, 'u1', { password: PASSWORD, proofToken })))).toEqual(['CONCRNT_ACCOUNT_ALREADY_HAS_LINK', 'linked']);
+					expect(await all()).toHaveLength(1);
+				}
+			});
+
+			test('link-status：同じ結果を同時に受け取っても、どちらも linked で行は 1 つ', async () => {
+				const endpoint = new LinkStatus(service);
+				for (let i = 0; i < 5; i++) {
+					await db.query('TRUNCATE "hata_concrnt_signin"');
+					const app = createFakeConcrntApp();
+					const { postUri, pollToken } = await service.start({ purpose: 'link', userId: 'u1' });
+					await service.receivePost({ id_token: app.approve(postUri) });
+					expect(await settled([1, 2, 3].map(() => run(endpoint, 'u1', { pollToken })))).toEqual(['linked', 'linked', 'linked']);
+					expect(await all()).toMatchObject([{ ccid: app.ccid, userId: 'u1' }]);
+				}
+			});
+
+			test('bcrypt の置き換えは本人の行だけ。確かめている間に変わったパスワードは上書きしない', async () => {
+				const endpoint = new Link(profiles, {} as never, service);
+				const attempt = async () => await run(endpoint, 'u1', { password: PASSWORD, proofToken: 'unknown' }).catch(e => e.code);
+				await db.query('UPDATE "user_profile" SET "password" = $1', [hash]);
+				expect(await attempt()).toBe('CONCRNT_PROOF_EXPIRED');
+				expect(await passwordOf('u1')).toMatch(/^\$argon2/);
+				expect(await argon2.verify(await passwordOf('u1'), PASSWORD)).toBe(true);
+				expect(await passwordOf('u2')).toBe(hash);
+
+				await db.query('UPDATE "user_profile" SET "password" = $1', [hash]);
+				const find = profiles.findOneByOrFail.bind(profiles);
+				const spy = vi.spyOn(profiles, 'findOneByOrFail').mockImplementationOnce(async where => {
+					const read = await find(where);
+					await db.query(`UPDATE "user_profile" SET "password" = 'changed' WHERE "userId" = 'u1'`);
+					return read;
+				});
+				expect(await attempt()).toBe('CONCRNT_PROOF_EXPIRED');
+				spy.mockRestore();
+				expect(await passwordOf('u1')).toBe('changed');
+			});
 		});
 	});
 });
