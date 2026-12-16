@@ -8,6 +8,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import { RoleService } from '@/core/RoleService.js';
+import { MetaService } from '@/core/MetaService.js';
 import type { UserProfilesRepository } from '@/models/_.js';
 
 // 旗鯖fork: マスコット機能のデータ(キャラ・表情・文言)を取得する。
@@ -38,6 +39,7 @@ export const meta = {
 				},
 			},
 			consented: { type: 'boolean' },
+			terms: { type: 'string', nullable: true, optional: false },
 			canUseMascot: { type: 'boolean' },
 		},
 	},
@@ -57,6 +59,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
 		private roleService: RoleService,
+		private metaService: MetaService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const profile = await this.userProfilesRepository.findOneByOrFail({ userId: me.id });
@@ -74,6 +77,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					maxPhrases: policies.mascotMaxPhrases,
 				},
 				consented: profile.hataConsentMascot === true,
+				terms: allowed ? (await this.metaService.fetch()).mascotTerms : null,
 				canUseMascot: allowed,
 			};
 		});

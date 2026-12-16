@@ -8,6 +8,7 @@ import { createApp, defineComponent, h, nextTick } from 'vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'vue';
 import MkMascotSettings from '@/pages/MkMascotSettings.vue';
+import { defaultMascotTerms, mascotTermsOverride } from '@/utility/mascot-terms.js';
 
 const mocks = vi.hoisted(() => ({ api: vi.fn(), loadMascot: vi.fn(), toast: vi.fn(), alert: vi.fn(), policies: { canUseMascot: true } }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.api }));
@@ -27,7 +28,10 @@ vi.mock('@/utility/mascot-store.js', async () => ({
 	saveDisplaySettings: vi.fn(),
 	loadMascot: mocks.loadMascot,
 }));
-vi.mock('@/components/MkModalWindow.vue', async () => ({ default: (await import('vue')).defineComponent({ render: () => null }) }));
+vi.mock('@/components/MkModalWindow.vue', async () => {
+	const vue = await import('vue');
+	return { default: vue.defineComponent({ setup: (_, { slots }) => () => vue.h('dialog', { open: true }, slots.default?.()) }) };
+});
 vi.mock('@/components/MkMascotImportSelectDialog.vue', async () => ({ default: (await import('vue')).defineComponent({ render: () => null }) }));
 
 const mounted: { app: App; container: HTMLDivElement }[] = [];
@@ -35,6 +39,7 @@ const mounted: { app: App; container: HTMLDivElement }[] = [];
 function mascotResponse() {
 	return {
 		consented: true,
+		terms: null as string | null,
 		data: {
 			activeCharacterId: 'fixture-character',
 			showName: true,
@@ -77,6 +82,32 @@ afterEach(() => {
 });
 
 describe('embedded mascot settings save contract', () => {
+	it('同意前も利用規約を再表示したときも同じプレーンテキストを使う', async () => {
+		const response = mascotResponse();
+		response.consented = false;
+		response.terms = '  1つめ  \n\n<em>2つめ</em>';
+		const { container } = await mountMascot(response);
+		const lines = (query: string) => Array.from(window.document.querySelectorAll(query), el => el.textContent);
+		expect(lines('ul li')).toEqual(['1つめ', '<em>2つめ</em>']);
+		const read = [...container.querySelectorAll('button')].find(button => button.textContent.includes('termsButton'));
+		expect(read).toBeDefined();
+		read!.click();
+		await settle();
+		expect(lines('dialog li')).toEqual(lines('ul li'));
+		expect(window.document.querySelector('dialog em')).toBeNull();
+		expect(mocks.api).toHaveBeenCalledTimes(1);
+	});
+
+	it('規約が未設定なら既定の4項目が表示され、既定に戻すと翻訳ごとの文章に戻る', async () => {
+		const response = mascotResponse();
+		response.consented = false;
+		const { container } = await mountMascot(response);
+		expect(Array.from(container.querySelectorAll('ul li'), el => el.textContent)).toEqual(defaultMascotTerms.split('\n'));
+		expect(container.querySelectorAll('ul li')).toHaveLength(4);
+		expect(mascotTermsOverride(defaultMascotTerms)).toBeNull();
+		expect(mascotTermsOverride('  規約1 \r\n \n規約2 ')).toBe('規約1\n規約2');
+	});
+
 	it('実マスコット部品のOKが既存保存APIへ届き、保存中は再操作を防ぐ', async () => {
 		let completeSave!: () => void;
 		const pendingSave = new Promise<void>(resolve => { completeSave = resolve; });

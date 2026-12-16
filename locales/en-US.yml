@@ -13748,6 +13748,8 @@ _hata:
     minutesAgo: "{count} minutes ago"
     hoursAgo: "{count} hours ago"
   _mascotSettings:
+    termsEditorHint: "Enter one item per line. Custom terms are shown in the same language to everyone."
+    termsDefault: "Restore default text"
     settingsTitle: "Mascot settings"
     termsButton: "Terms of use"
     loading: "Loading…"

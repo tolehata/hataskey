@@ -78,6 +78,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
+				<SearchMarker :keywords="['mascot', 'terms']">
+					<MkFolder>
+						<template #icon><SearchIcon><i class="ti ti-file-description"></i></SearchIcon></template>
+						<template #label><SearchLabel>{{ mascotCopy.termsTitle }}</SearchLabel></template>
+						<div class="_gaps">
+							<MkTextarea v-model="mascotTerms" :disabled="savingMascotTerms" tall>
+								<template #label>{{ mascotCopy.termsButton }}</template>
+								<template #caption>{{ mascotCopy.termsEditorHint }} {{ termsLength }} / 10000</template>
+							</MkTextarea>
+							<div class="_buttons">
+								<MkButton primary :disabled="savingMascotTerms || !mascotTerms.trim() || termsLength > 10000 || !termsChanged" @click="saveMascotTerms">{{ i18n.ts.save }}</MkButton>
+								<MkButton :disabled="savingMascotTerms || mascotTerms === defaultMascotTerms" @click="mascotTerms = defaultMascotTerms">{{ mascotCopy.termsDefault }}</MkButton>
+							</div>
+						</div>
+					</MkFolder>
+				</SearchMarker>
+
 				<SearchMarker :keywords="['preserved', 'usernames']">
 					<MkFolder>
 						<template #icon><SearchIcon><i class="ti ti-lock-star"></i></SearchIcon></template>
@@ -234,6 +251,7 @@ import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { fetchInstance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
+import { defaultMascotTerms, mascotTermsOverride } from '@/utility/mascot-terms.js';
 import { definePage } from '@/page.js';
 import { useMkSelect } from '@/composables/use-mkselect.js';
 import MkButton from '@/components/MkButton.vue';
@@ -272,6 +290,26 @@ const silencedHosts = ref(meta.silencedHosts?.join('\n') ?? '');
 const mediaSilencedHosts = ref(meta.mediaSilencedHosts.join('\n'));
 const trustedLinkUrlPatterns = ref(meta.trustedLinkUrlPatterns.join('\n'));
 const bubbleTimeline = ref(meta.bubbleInstances.join('\n'));
+const mascotCopy = i18n.ts._hata._mascotSettings;
+const savedMascotTerms = ref(meta.mascotTerms ?? null);
+const mascotTerms = ref(savedMascotTerms.value ?? defaultMascotTerms);
+const savingMascotTerms = ref(false);
+const termsLength = computed(() => Array.from(mascotTerms.value).length);
+const termsChanged = computed(() => mascotTermsOverride(mascotTerms.value) !== savedMascotTerms.value);
+
+async function saveMascotTerms() {
+	if (savingMascotTerms.value || !mascotTerms.value.trim() || termsLength.value > 10000 || !termsChanged.value) return;
+	const value = mascotTermsOverride(mascotTerms.value);
+	savingMascotTerms.value = true;
+	try {
+		await os.apiWithDialog('admin/update-meta', { mascotTerms: value });
+		savedMascotTerms.value = value;
+		mascotTerms.value = value ?? defaultMascotTerms;
+	} finally {
+		savingMascotTerms.value = false;
+	}
+}
+
 const emojiRequestTermsUrl = ref(meta.emojiRequestTermsUrl ?? '');
 const savingEmojiTerms = ref(false);
 
