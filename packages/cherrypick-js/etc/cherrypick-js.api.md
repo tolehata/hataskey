@@ -1629,6 +1629,15 @@ type ClipsUpdateRequest = operations['clips___update']['requestBody']['content']
 type ClipsUpdateResponse = operations['clips___update']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type ConcrntProof = {
+    proofToken: string;
+    proofExpiresAt: number;
+    ccid: string;
+    name: string | null;
+    domain: string | null;
+};
+
+// @public (undocumented)
 type DateString = string;
 
 // @public (undocumented)
@@ -1842,6 +1851,35 @@ export type Endpoints = Overwrite<Endpoints_2, {
             };
         };
     };
+    'signin-with-concrnt/start': {
+        req: SigninWithConcrntStartRequest;
+        res: SigninWithConcrntStartResponse;
+    };
+    'signin-with-concrnt/status': {
+        req: {
+            pollToken: string;
+        };
+        res: SigninWithConcrntResult;
+    };
+    'signin-with-concrnt/exchange': {
+        req: {
+            id_token?: string;
+            error?: string;
+            nonce?: string;
+            browserToken?: string;
+        };
+        res: SigninWithConcrntResult;
+    };
+    'signin-with-concrnt/confirm': {
+        req: {
+            proofToken: string;
+        };
+        res: SigninWithConcrntResult;
+    };
+    'signin-with-concrnt/second-factor': {
+        req: SigninWithConcrntSecondFactorRequest;
+        res: SigninWithConcrntSecondFactorResponse;
+    };
     'admin/roles/create': {
         req: Overwrite<AdminRolesCreateRequest, {
             policies: PartialRolePolicyOverride;
@@ -1888,6 +1926,12 @@ declare namespace entities {
         SigninWithPasskeyRequest,
         SigninWithPasskeyInitResponse,
         SigninWithPasskeyResponse,
+        SigninWithConcrntStartRequest,
+        SigninWithConcrntStartResponse,
+        ConcrntProof,
+        SigninWithConcrntResult,
+        SigninWithConcrntSecondFactorRequest,
+        SigninWithConcrntSecondFactorResponse,
         PartialRolePolicyOverride,
         EmptyRequest,
         EmptyResponse,
@@ -5671,6 +5715,76 @@ type SigninFlowResponse = {
     finished: false;
     next: 'passkey';
     authRequest: PublicKeyCredentialRequestOptionsJSON_2;
+};
+
+// @public (undocumented)
+type SigninWithConcrntResult = {
+    status: 'pending';
+} | {
+    status: 'denied';
+} | {
+    status: 'taken';
+} | {
+    status: 'signed-in';
+    signinResponse: SigninFlowResponse & {
+        finished: true;
+    };
+    returnTo: string;
+    mode: 'switch' | 'add';
+} | {
+    status: 'second-factor';
+    proofToken: string;
+    authRequest?: PublicKeyCredentialRequestOptionsJSON_2;
+    returnTo: string;
+    mode: 'switch' | 'add';
+} | ({
+    status: 'unlinked';
+    returnTo: string;
+    mode: 'switch' | 'add';
+} & ConcrntProof) | ({
+    status: 'verified';
+} & ConcrntProof) | {
+    status: 'elsewhere';
+    proofToken?: string;
+    user?: {
+        name: string | null;
+        username: string;
+    };
+} | {
+    status: 'application-pending';
+    name: string | null;
+    domain: string | null;
+};
+
+// @public (undocumented)
+type SigninWithConcrntSecondFactorRequest = {
+    proofToken: string;
+    token?: string;
+    credential?: AuthenticationResponseJSON_2;
+};
+
+// @public (undocumented)
+type SigninWithConcrntSecondFactorResponse = {
+    signinResponse: SigninFlowResponse & {
+        finished: true;
+    };
+};
+
+// @public (undocumented)
+type SigninWithConcrntStartRequest = {
+    purpose: 'signin' | 'apply';
+    mode?: 'switch' | 'add';
+    returnTo?: string;
+};
+
+// @public (undocumented)
+type SigninWithConcrntStartResponse = {
+    postUri: string;
+    displayCode: string;
+    exp: number;
+    pollToken: string;
+    fragmentUri?: string;
+    browserToken?: string;
 };
 
 // @public (undocumented)

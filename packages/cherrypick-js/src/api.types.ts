@@ -11,6 +11,11 @@ import {
 	PartialRolePolicyOverride,
 	SigninFlowRequest,
 	SigninFlowResponse,
+	SigninWithConcrntResult,
+	SigninWithConcrntSecondFactorRequest,
+	SigninWithConcrntSecondFactorResponse,
+	SigninWithConcrntStartRequest,
+	SigninWithConcrntStartResponse,
 	SigninWithPasskeyInitResponse,
 	SigninWithPasskeyRequest,
 	SigninWithPasskeyResponse,
@@ -109,6 +114,27 @@ export type Endpoints = Overwrite<
 					$default: SigninWithPasskeyInitResponse;
 				},
 			},
+		},
+		// 旗鯖fork: コンカレントでのログイン。api.jsonには載せないものなのでここで定義
+		'signin-with-concrnt/start': {
+			req: SigninWithConcrntStartRequest;
+			res: SigninWithConcrntStartResponse;
+		},
+		'signin-with-concrnt/status': {
+			req: { pollToken: string };
+			res: SigninWithConcrntResult;
+		},
+		'signin-with-concrnt/exchange': {
+			req: { id_token?: string; error?: string; nonce?: string; browserToken?: string };
+			res: SigninWithConcrntResult;
+		},
+		'signin-with-concrnt/confirm': {
+			req: { proofToken: string };
+			res: SigninWithConcrntResult;
+		},
+		'signin-with-concrnt/second-factor': {
+			req: SigninWithConcrntSecondFactorRequest;
+			res: SigninWithConcrntSecondFactorResponse;
 		},
 		'admin/roles/create': {
 			req: Overwrite<AdminRolesCreateRequest, { policies: PartialRolePolicyOverride }>;

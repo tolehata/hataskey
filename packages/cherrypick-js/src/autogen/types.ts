@@ -8608,6 +8608,7 @@ export type components = {
             clientOptions: Record<string, never>;
             disableRegistration: boolean;
             registrationClosed: boolean;
+            enableConcrntSignin: boolean;
             emailRequiredForSignup: boolean;
             enableHcaptcha: boolean;
             hcaptchaSiteKey: string | null;

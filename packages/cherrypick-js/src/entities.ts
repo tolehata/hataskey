@@ -341,6 +341,74 @@ export type SigninWithPasskeyResponse = {
 	signinResponse: SigninFlowResponse & { finished: true };
 };
 
+export type SigninWithConcrntStartRequest = {
+	purpose: 'signin' | 'apply';
+	mode?: 'switch' | 'add';
+	returnTo?: string;
+};
+
+export type SigninWithConcrntStartResponse = {
+	postUri: string;
+	displayCode: string;
+	/** UNIX 秒 */
+	exp: number;
+	pollToken: string;
+	fragmentUri?: string;
+	browserToken?: string;
+};
+
+export type ConcrntProof = {
+	proofToken: string;
+	/** UNIX 秒 */
+	proofExpiresAt: number;
+	ccid: string;
+	name: string | null;
+	domain: string | null;
+};
+
+export type SigninWithConcrntResult = {
+	status: 'pending';
+} | {
+	status: 'denied';
+} | {
+	status: 'taken';
+} | {
+	status: 'signed-in';
+	signinResponse: SigninFlowResponse & { finished: true };
+	returnTo: string;
+	mode: 'switch' | 'add';
+} | {
+	status: 'second-factor';
+	proofToken: string;
+	authRequest?: PublicKeyCredentialRequestOptionsJSON;
+	returnTo: string;
+	mode: 'switch' | 'add';
+} | ({
+	status: 'unlinked';
+	returnTo: string;
+	mode: 'switch' | 'add';
+} & ConcrntProof) | ({
+	status: 'verified';
+} & ConcrntProof) | {
+	status: 'elsewhere';
+	proofToken?: string;
+	user?: { name: string | null; username: string };
+} | {
+	status: 'application-pending';
+	name: string | null;
+	domain: string | null;
+};
+
+export type SigninWithConcrntSecondFactorRequest = {
+	proofToken: string;
+	token?: string;
+	credential?: AuthenticationResponseJSON;
+};
+
+export type SigninWithConcrntSecondFactorResponse = {
+	signinResponse: SigninFlowResponse & { finished: true };
+};
+
 type Values<T extends Record<PropertyKey, unknown>> = T[keyof T];
 
 export type PartialRolePolicyOverride = Partial<{ [k in keyof RolePolicies]: Omit<Values<Role['policies']>, 'value'> & { value: RolePolicies[k] } }>;
