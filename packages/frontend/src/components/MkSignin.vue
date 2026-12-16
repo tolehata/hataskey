@@ -89,6 +89,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts">
 // 旗鯖fork: 窓の高さの上限を替える画面（コンカレントの QR と未連携・未連携から続けるログイン）
 export type SigninSize = 'default' | 'tall' | 'link';
+// 旗鯖fork: 着地のページ（/signin/concrnt）で出た結果のうち、この部品が続きを受け持つもの
+export type ConcrntResume = Extract<Misskey.entities.SigninWithConcrntResult, { status: 'second-factor' | 'unlinked' | 'application-pending' | 'denied' }>;
 </script>
 
 <script setup lang="ts">
@@ -138,12 +140,15 @@ const props = withDefaults(defineProps<{
 	initialUsername?: string;
 	// 旗鯖fork: コンカレントのアプリから別のタブに戻ったとき、切り替えるか、加えるだけか
 	concrntMode?: 'switch' | 'add';
+	// 旗鯖fork: 着地のページで使うとき、この結果の続きから始める
+	concrntResume?: ConcrntResume;
 }>(), {
 	autoSet: false,
 	message: '',
 	openOnRemote: undefined,
 	initialUsername: undefined,
 	concrntMode: 'switch',
+	concrntResume: undefined,
 });
 
 const page = ref<'input' | 'password' | 'totp' | 'passkey' | 'concrnt'>('input');
@@ -719,6 +724,8 @@ function cancelConcrnt(): void {
 }
 
 defineExpose({ cancelConcrnt });
+
+if (props.concrntResume != null) onConcrntResult(props.concrntResume);
 
 onBeforeUnmount(() => {
 	concrntCancelled = true;

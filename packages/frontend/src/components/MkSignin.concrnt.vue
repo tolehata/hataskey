@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<span v-if="icon != null" :class="[$style.round, { [$style.warn]: view.kind === 'denied' }]" aria-hidden="true"><i :class="icon"></i></span>
 	<!-- 画面が替わったら、ここへフォーカスを移して読み上げる -->
 	<h2 v-if="title != null" ref="headEl" :class="$style.title" tabindex="-1">{{ title }}</h2>
-	<p v-else ref="headEl" :class="[$style.lead, $style.alone]" tabindex="-1">{{ copy.startFailed }}</p>
+	<p v-else ref="headEl" :class="[$style.lead, $style.alone]" tabindex="-1">{{ view.kind === 'landing-expired' ? copy.landingExpired : copy.startFailed }}</p>
 
 	<template v-if="view.kind === 'waiting'">
 		<p v-if="view.approval === 'app'" :class="$style.lead">{{ copy.waitLead }}</p>
@@ -70,12 +70,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<p :class="$style.small">{{ copy.elsewhereUnlinkedNote }}</p>
 	</template>
 
+	<template v-else-if="view.kind === 'landing-expired'">
+		<MkButton type="button" primary rounded @click="emit('retry')">{{ copy.openSignin }} <i class="ti ti-arrow-right"></i></MkButton>
+	</template>
+
 	<template v-else-if="view.kind === 'application-pending'">
 		<ConcrntVerifiedId v-if="view.name != null || view.domain != null" :name="view.name ?? view.domain" :domain="view.name != null ? view.domain : null"/>
 		<p :class="$style.lead">{{ copy.pendingLead }}</p>
 	</template>
 
-	<MkButton v-if="view.kind !== 'elsewhere' && view.kind !== 'elsewhere-unlinked'" type="button" rounded @click="emit('back')"><i class="ti ti-arrow-left"></i> {{ i18n.ts.goBack }}</MkButton>
+	<MkButton v-if="view.kind !== 'elsewhere' && view.kind !== 'elsewhere-unlinked' && view.kind !== 'landing-expired'" type="button" rounded @click="emit('back')"><i class="ti ti-arrow-left"></i> {{ i18n.ts.goBack }}</MkButton>
 </div>
 </template>
 
@@ -89,7 +93,8 @@ export type ConcrntSigninView =
 	| { kind: 'expired' | 'denied' | 'trouble' | 'start-failed' }
 	| { kind: 'unlinked'; proof: Misskey.entities.ConcrntProof; registration: 'application' | 'open' | 'closed' }
 	| { kind: 'elsewhere'; user: { name: string | null; username: string } }
-	| { kind: 'elsewhere-unlinked' }
+	/** landing-expired は、着地のページで期限切れ・使用済みだったとき */
+	| { kind: 'elsewhere-unlinked' | 'landing-expired' }
 	| { kind: 'application-pending'; name: string | null; domain: string | null };
 </script>
 
@@ -109,7 +114,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
 	(ev: 'back'): void;
-	/** もう一度確認する。elsewhere-unlinked では「ログイン画面を開く」 */
+	/** もう一度確認する。elsewhere-unlinked と landing-expired では「ログイン画面を開く」 */
 	(ev: 'retry'): void;
 	(ev: 'usePassword'): void;
 	(ev: 'haveAccount'): void;
@@ -134,13 +139,14 @@ const title = computed<string | null>(() => {
 		case 'elsewhere': return copy.elsewhereTitle;
 		case 'elsewhere-unlinked': return copy.elsewhereUnlinkedTitle;
 		case 'application-pending': return copy.pendingTitle;
-		default: return null; // start-failed は 1 文だけなので見出しを付けない
+		default: return null; // start-failed と landing-expired は 1 文だけなので見出しを付けない
 	}
 });
 
 const icon = computed<string | null>(() => {
 	switch (props.view.kind) {
 		case 'waiting': return props.view.approval === 'qr' ? null : 'concrnt-logo';
+		case 'landing-expired':
 		case 'expired': return 'ti ti-clock';
 		case 'denied': return 'ti ti-shield-x';
 		case 'start-failed':

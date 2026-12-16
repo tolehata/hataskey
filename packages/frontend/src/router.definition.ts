@@ -260,6 +260,10 @@ export const ROUTE_DEF = [{
 	path: '/verify-email/:code',
 	component: page(() => import('@/pages/verify-email.vue')),
 }, {
+	// 旗鯖fork: コンカレントのアプリから戻ってログインするページ
+	path: '/signin/concrnt',
+	component: page(() => import('@/pages/signin-concrnt.vue')),
+}, {
 	path: '/announcements',
 	component: page(() => import('@/pages/announcements.vue')),
 }, {

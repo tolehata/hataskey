@@ -369,6 +369,12 @@ export async function getAccountMenu(opts: {
 	return menuItems;
 }
 
+// 旗鯖fork: ログインしたアカウントを、今のアカウントから切り替えずに加える（コンカレントのアプリから戻る着地のページでも使う）
+export async function addSignedInAccount(res: Misskey.entities.SigninFlowResponse & { finished: true }): Promise<void> {
+	const user = await fetchAccount(res.i, res.id, true);
+	await addAccount(host, user, res.i);
+}
+
 export function getAccountWithSigninDialog(): Promise<{ id: string, token: string } | null> {
 	return new Promise((resolve) => {
 		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSigninDialog.vue')), {
@@ -376,8 +382,7 @@ export function getAccountWithSigninDialog(): Promise<{ id: string, token: strin
 			concrntMode: 'add',
 		}, {
 			done: async (res: Misskey.entities.SigninFlowResponse & { finished: true }) => {
-				const user = await fetchAccount(res.i, res.id, true);
-				await addAccount(host, user, res.i);
+				await addSignedInAccount(res);
 				resolve({ id: res.id, token: res.i });
 			},
 			cancelled: () => {

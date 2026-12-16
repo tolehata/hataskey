@@ -1,0 +1,234 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<PageWithAnimBg>
+	<div v-if="screen != null" :class="$style.container">
+		<!-- ログインの窓（MkSigninDialog）と同じ形 -->
+		<div :class="$style.card">
+			<div :class="$style.header">
+				<span :class="$style.headerText"><i class="ti ti-login-2" aria-hidden="true"></i> {{ i18n.ts.login }}</span>
+				<button type="button" class="_button" :class="$style.closeButton" :aria-label="i18n.ts.close" :title="i18n.ts.close" @click="leave('/')"><i class="ti ti-x" aria-hidden="true"></i></button>
+			</div>
+			<div :class="$style.content">
+				<div v-if="screen.kind === 'loading'" :class="$style.loading"><MkLoading/></div>
+				<MkSignin v-else-if="screen.kind === 'signin'" ref="signin" :concrntMode="mode" :concrntResume="screen.resume" @login="finish" @signupToAdd="signupToAdd"/>
+				<!-- ここに出すのは、確かめられない・期限切れ・失敗の画面だけ。ほかの画面は MkSignin が出す -->
+				<XConcrnt v-else :view="screen.view" @back="leave('/')" @decline="leave('/')" @confirm="confirm" @retry="onRetry"/>
+			</div>
+		</div>
+	</div>
+</PageWithAnimBg>
+</template>
+
+<script lang="ts" setup>
+import { ref, shallowRef, useTemplateRef } from 'vue';
+import type * as Misskey from 'cherrypick-js';
+import type { ConcrntSigninView } from '@/components/MkSignin.concrnt.vue';
+import type { ConcrntResume } from '@/components/MkSignin.vue';
+import MkSignin from '@/components/MkSignin.vue';
+import XConcrnt from '@/components/MkSignin.concrnt.vue';
+import { addSignedInAccount, getAccountWithSignupDialog, login } from '@/accounts.js';
+import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+import * as os from '@/os.js';
+import { definePage } from '@/page.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { showSuspendedDialog } from '@/utility/show-suspended-dialog.js';
+import { takeBrowserToken } from '@/utility/concrnt-signin/browser-token.js';
+import { takeConcrntLanding } from '@/utility/concrnt-signin/landing-hash.js';
+
+// 旗鯖fork: コンカレントのアプリから戻る着地のページ（/signin/concrnt）。
+// ID Token・引換券・browserToken は、ログにも URL にも画面の文にも出さない。
+type Result = Misskey.entities.SigninWithConcrntResult;
+type LoginResponse = Misskey.entities.SigninFlowResponse & { finished: true };
+type Screen =
+	| { kind: 'loading' }
+	/** ログインの窓の中身。resume があれば、その続き（二要素認証・未連携・審査中・拒否）から始める */
+	| { kind: 'signin'; resume?: ConcrntResume }
+	| { kind: 'view'; view: ConcrntSigninView };
+
+const screen = shallowRef<Screen | null>(null);
+const signin = useTemplateRef('signin');
+/** 始めたときの選び方が分かるまでは、ログイン中のアカウントを切り替えない */
+const mode = ref<'switch' | 'add'>($i != null ? 'add' : 'switch');
+let returnTo = '/';
+/** elsewhere の引換券。「ログイン」を押したときだけ使う */
+let elsewhereProof: string | null = null;
+/** 通信の失敗などで、もう一度送る内容 */
+let resend: (() => void) | null = null;
+/** ページを離れる。このあとに届いた結果では、ログインも移動もしない */
+let leaving = false;
+
+function leave(path: string): void {
+	leaving = true;
+	signin.value?.cancelConcrnt();
+	// 「戻る」でこのページに戻らないようにする
+	window.location.replace(path);
+}
+
+async function request(send: () => Promise<Result>): Promise<void> {
+	screen.value = { kind: 'loading' };
+	resend = null;
+	try {
+		const result = await send();
+		if (!leaving) onResult(result);
+	} catch (err) {
+		if (!leaving) onError(err, send);
+	}
+}
+
+function onResult(result: Result): void {
+	if ('returnTo' in result) {
+		// このページへ戻しても何も無いので、/ にする
+		returnTo = result.returnTo.split(/[?#]/u, 1)[0] === '/signin/concrnt' ? '/' : result.returnTo;
+		if ($i != null) mode.value = result.mode;
+	}
+	switch (result.status) {
+		case 'signed-in': {
+			finish(result.signinResponse);
+			break;
+		}
+		case 'second-factor':
+		case 'unlinked':
+		case 'application-pending':
+		case 'denied': {
+			screen.value = { kind: 'signin', resume: result };
+			break;
+		}
+		// 開始したブラウザと確かめられない。だまされて他人のアカウントに入らないよう、本人が押すまで何もしない
+		case 'elsewhere': {
+			const { proofToken, user } = result;
+			elsewhereProof = proofToken ?? null;
+			screen.value = { kind: 'view', view: proofToken != null && user != null ? { kind: 'elsewhere', user } : { kind: 'elsewhere-unlinked' } };
+			break;
+		}
+		// ほかの結果は、このページには来ない
+		default: screen.value = { kind: 'view', view: { kind: 'landing-expired' } };
+	}
+}
+
+function onError(err: unknown, send: () => Promise<Result>): void {
+	switch ((err as { id?: string } | null)?.id) {
+		case 'e03a5f46-d309-4865-9b69-56282d94e1eb': { // 凍結
+			screen.value = null;
+			showSuspendedDialog().then(() => leave('/'));
+			break;
+		}
+		case '844e17d8-d336-4e51-b4c8-261573aec72c': // CONCRNT_REQUEST_EXPIRED
+		case 'eb3ea5f0-0356-4771-824d-01361da2e05b': { // CONCRNT_PROOF_EXPIRED
+			screen.value = { kind: 'view', view: { kind: 'landing-expired' } };
+			break;
+		}
+		// 通信の失敗・回数の制限など。サーバーが受け取っていなければ、同じ内容で続けられる
+		default: {
+			resend = () => { request(send); };
+			screen.value = { kind: 'view', view: { kind: 'start-failed' } };
+		}
+	}
+}
+
+function onRetry(): void {
+	if (resend != null) resend();
+	else screen.value = { kind: 'signin' };
+}
+
+function confirm(): void {
+	const proofToken = elsewhereProof;
+	if (proofToken == null) return;
+	elsewhereProof = null;
+	request(() => misskeyApi('signin-with-concrnt/confirm', { proofToken }));
+}
+
+async function finish(res: LoginResponse): Promise<void> {
+	if (leaving) return;
+	screen.value = { kind: 'loading' };
+	try {
+		if (mode.value === 'add' && $i != null) {
+			await addSignedInAccount(res);
+			await leaveAfterAdded();
+		} else {
+			await login(res.i, returnTo);
+		}
+	} catch {
+		if (leaving) return;
+		screen.value = { kind: 'signin' };
+		os.alert({ type: 'error', title: i18n.ts.loginFailed, text: i18n.ts.tryAgain });
+	}
+}
+
+async function leaveAfterAdded(): Promise<void> {
+	await os.alert({ type: 'success', text: i18n.ts._hata._concrnt._signin.accountAdded });
+	leave(returnTo);
+}
+
+async function signupToAdd(concrnt: Misskey.entities.ConcrntProof | undefined): Promise<void> {
+	if (await getAccountWithSignupDialog(concrnt) != null) await leaveAfterAdded();
+}
+
+const landing = takeConcrntLanding();
+if (landing == null) {
+	leave('/');
+} else {
+	const browserToken = landing.requestNonce != null ? takeBrowserToken(landing.requestNonce) : null;
+	const body = { ...landing.params, ...(browserToken != null ? { browserToken } : {}) };
+	request(() => misskeyApi('signin-with-concrnt/exchange', body));
+}
+
+definePage(() => ({
+	title: i18n.ts.login,
+	icon: 'ti ti-login-2',
+}));
+</script>
+
+<style lang="scss" module>
+.container {
+	display: grid;
+	place-content: center;
+	grid-template-columns: minmax(0, 400px);
+	min-height: 100svh;
+	padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+	box-sizing: border-box;
+}
+
+.card {
+	position: relative;
+	z-index: 10;
+	min-height: 450px;
+	background: var(--MI_THEME-panel);
+	border-radius: var(--MI-radius);
+	box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+	overflow: clip;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	height: 50px;
+	font-weight: bold;
+	background: color(from var(--MI_THEME-bg) srgb r g b / 0.5);
+}
+
+.headerText {
+	padding: 0 20px;
+}
+
+.closeButton {
+	margin-left: auto;
+	padding: 16px;
+	font-size: 16px;
+	line-height: 16px;
+}
+
+.content {
+	padding: 32px;
+}
+
+.loading {
+	display: grid;
+	place-items: center;
+	min-height: 336px;
+}
+</style>

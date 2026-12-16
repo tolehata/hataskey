@@ -4,7 +4,7 @@
  */
 
 import { beforeEach, expect, test, vi } from 'vitest';
-import { getAccountWithSigninDialog } from './accounts.js';
+import { addSignedInAccount, getAccountWithSigninDialog } from './accounts.js';
 
 const { popup, storeSet, setItem, unisonReload } = vi.hoisted(() => ({
 	popup: vi.fn((..._args: unknown[]) => ({ dispose: vi.fn() })),
@@ -61,4 +61,14 @@ test('申請で終わったとき・確認メールを待つときは、何も�
 	events(3).closed();
 	await Promise.resolve();
 	expect(storeSet).not.toHaveBeenCalled();
+});
+
+// 着地のページ（/signin/concrnt）でも同じ処理を使う
+test('addSignedInAccount は、加えるだけで今のアカウントを変えず、読み込み直さない', async () => {
+	vi.stubGlobal('fetch', vi.fn(async () => ({ status: 200, json: async () => ({ id: 'user1', username: 'fuyu' }) })));
+	await addSignedInAccount({ finished: true, id: 'user1', i: 'ADDED-TOKEN' });
+	vi.unstubAllGlobals();
+	expect(storeSet.mock.calls.find(c => c[0] === 'accountTokens')?.[1]).toEqual({ [`${window.location.host}/user1`]: 'ADDED-TOKEN' });
+	expect(setItem).not.toHaveBeenCalled();
+	expect(unisonReload).not.toHaveBeenCalled();
 });

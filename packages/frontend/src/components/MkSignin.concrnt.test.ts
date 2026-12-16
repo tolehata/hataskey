@@ -683,6 +683,7 @@ describe('MkSignin.concrnt の画面', () => {
 		['unlinked closed', { kind: 'unlinked', proof, registration: 'closed' }, copy.unlinkedTitle, [copy.haveAccount + copy.haveAccountSub, i18n.ts.goBack]],
 		['elsewhere', { kind: 'elsewhere', user: { name: 'ふゆ', username: 'fuyu' } }, copy.elsewhereTitle, [copy.noLogin, copy.loginAction]],
 		['elsewhere-unlinked', { kind: 'elsewhere-unlinked' }, copy.elsewhereUnlinkedTitle, [copy.openSignin]],
+		['landing-expired', { kind: 'landing-expired' }, null, [copy.openSignin]],
 		['application-pending', { kind: 'application-pending', name: 'ふゆ', domain: 'concrnt.example' }, copy.pendingTitle, [i18n.ts.goBack]],
 	];
 
@@ -691,7 +692,7 @@ describe('MkSignin.concrnt の画面', () => {
 		await settle();
 		expect(container.querySelector('h2')?.textContent?.trim() ?? null).toBe(title);
 		expect([...container.querySelectorAll('button')].map(b => b.textContent?.replace(/\s+/gu, ''))).toEqual(buttons.map(b => b.replace(/\s+/gu, '')));
-		expect(window.document.activeElement?.textContent?.trim()).toBe(title ?? copy.startFailed);
+		expect(window.document.activeElement?.textContent?.trim()).toBe(title ?? (view.kind === 'landing-expired' ? copy.landingExpired : copy.startFailed));
 	});
 
 	test.each([
@@ -701,6 +702,7 @@ describe('MkSignin.concrnt の画面', () => {
 		['unlinked', { kind: 'unlinked', proof, registration: 'application' }, [[copy.haveAccount, 'haveAccount'], [copy.applyChoice, 'register']]],
 		['elsewhere', { kind: 'elsewhere', user: { name: null, username: 'fuyu' } }, [[copy.noLogin, 'decline']]],
 		['elsewhere-unlinked', { kind: 'elsewhere-unlinked' }, [[copy.openSignin, 'retry']]],
+		['landing-expired', { kind: 'landing-expired' }, [[copy.openSignin, 'retry']]],
 	] as [string, ConcrntSigninView, [string, string][]][])('%s のボタンが知らせる', async (_, view, pairs) => {
 		for (const [label, event] of pairs) {
 			const spy = vi.fn();
