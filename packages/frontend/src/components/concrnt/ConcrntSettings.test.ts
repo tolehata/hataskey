@@ -611,6 +611,7 @@ describe('Concrnt card inside the unified settings page', () => {
 		concrntState.initialized = false;
 		const { target } = await mountSettings(tab);
 		expect(target.textContent).not.toContain('未連携');
+		expect(target.textContent).not.toContain('アカウントを連携すると');
 		expect(target.querySelector('.connection-status')?.textContent).toBe('連携情報を確認しています…');
 		if (tab === 'account') expect(button(target, '連携する').disabled).toBe(true);
 	});
@@ -644,5 +645,87 @@ describe('Concrnt card inside the unified settings page', () => {
 		button(target, 'アカウント設定へ').click();
 		await flush();
 		expect(calls.openAccount).toHaveBeenCalledOnce();
+	});
+
+	test.each(['display', 'notifications', 'data'] as const)('reauthentication from the %s tab opens the account tab and then starts the wizard', async tab => {
+		setLinked();
+		concrntState.status = 'reauth';
+		const { target, section } = await mountSettings(tab);
+		button(target, 'サブキーを再入力').click();
+		await flush();
+		expect(calls.openAccount).toHaveBeenCalledOnce();
+		expect(target.querySelector('input[type="text"]')).toBeNull();
+		section.value = 'account';
+		await flush();
+		const domain = target.querySelector<HTMLInputElement>('input[type="text"]')!;
+		expect(domain.value).toBe('social.example');
+		expect(window.document.activeElement).toBe(domain);
+		expect(calls.openAccount).toHaveBeenCalledOnce();
+	});
+
+	test('reauthentication on the account tab starts at once without leaving the tab', async () => {
+		setLinked();
+		concrntState.status = 'reauth';
+		const { target } = await mountSettings('account');
+		button(target, 'サブキーを再入力').click();
+		await flush();
+		expect(calls.openAccount).not.toHaveBeenCalled();
+		expect(target.querySelector<HTMLInputElement>('input[type="text"]')?.value).toBe('social.example');
+	});
+
+	test('a reauthentication request is dropped when another tab opens first', async () => {
+		setLinked();
+		concrntState.status = 'reauth';
+		const { target, section } = await mountSettings('display');
+		button(target, 'サブキーを再入力').click();
+		await flush();
+		section.value = 'data';
+		await flush();
+		section.value = 'account';
+		await flush();
+		expect(target.querySelector('input[type="text"]')).toBeNull();
+	});
+
+	test.each(['account', 'display', 'notifications', 'data'] as const)('check again works from the %s tab', async tab => {
+		setLinked();
+		concrntState.status = 'offline';
+		const { target } = await mountSettings(tab);
+		button(target, 'もう一度確認').click();
+		await flush();
+		expect(calls.recheck).toHaveBeenCalledOnce();
+		expect(calls.openAccount).not.toHaveBeenCalled();
+	});
+
+	test('announces the unknown state in a status region while it is not yet loaded', async () => {
+		concrntState.initialized = false;
+		const { target } = await mountSettings('display');
+		expect(Array.from(target.querySelectorAll('[role="status"]')).some(node => node.textContent === '連携情報を確認しています…')).toBe(true);
+		concrntState.initialized = true;
+		await flush();
+		expect(Array.from(target.querySelectorAll('[role="status"]')).some(node => node.textContent?.includes('確認しています'))).toBe(false);
+	});
+
+	test('keeps aria-busy on the wizard only', async () => {
+		const { target } = await mountSettings();
+		expect(target.querySelector('section.connection-card')?.hasAttribute('aria-busy')).toBe(false);
+		await reachSecret(target);
+		expect(target.querySelector('.connection-confirm')?.getAttribute('aria-busy')).toBe('false');
+	});
+
+	test('leaving the account tab erases the secret even while another action is busy', async () => {
+		const { target, section } = await mountSettings();
+		const secret = await reachSecret(target);
+		fill(secret, sampleSecret);
+		await flush();
+		concrntState.busy = true;
+		await flush();
+		section.value = 'display';
+		await flush();
+		expect(secret.value).toBe('');
+		section.value = 'account';
+		await flush();
+		const back = target.querySelector<HTMLInputElement>('input[type="password"]');
+		expect(back?.value ?? '').toBe('');
+		expect(calls.link).not.toHaveBeenCalled();
 	});
 });

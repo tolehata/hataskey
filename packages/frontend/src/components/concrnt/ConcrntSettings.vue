@@ -3,13 +3,15 @@
 <div class="hatady-scope concrnt-ui" data-hatady-theme="hataskey" data-connection-settings @keydown.esc="onEscape">
 	<div class="connection-settings">
 		<p class="connection-live" role="status" aria-live="polite" aria-atomic="true">{{ notice }}</p>
+		<!-- 旗鯖fork: 状態を読み込むまでの知らせは、見出しの状態と重ねず読み上げにだけ出す。 -->
+		<p v-if="!concrntState.initialized" class="connection-sr-only" role="status">{{ settingsCopy.checking }}</p>
 		<p v-if="error" :id="errorId" class="connection-alert" role="alert">{{ error }}</p>
 		<p v-else-if="!linked && concrntState.error" class="connection-alert" role="alert">{{ concrntState.error }}</p>
 
-		<section v-if="section !== 'login'" class="connection-card" :aria-labelledby="titleId" :aria-busy="busy">
+		<section v-if="section !== 'login'" class="connection-card" :aria-labelledby="titleId">
 			<ConnectionServiceHead service="concrnt" :sub="headSub" :status="statusText" :muted="statusMuted" :titleId="titleId"/>
 
-			<div v-if="section === 'account' && step !== 0" class="connection-confirm">
+			<div v-if="section === 'account' && step !== 0" class="connection-confirm" :aria-busy="busy">
 				<ol class="connection-steps" :aria-label="settingsCopy.steps">
 					<li :aria-current="step === 1 ? 'step' : undefined"><b>1</b>{{ settingsCopy.stepServer }}</li>
 					<li :aria-current="step === 2 ? 'step' : undefined"><b>2</b>{{ settingsCopy.stepAuth }}</li>
@@ -51,7 +53,7 @@
 			<template v-else>
 				<div v-if="linked && statusExplanation" class="connection-alert" role="alert">
 					<strong>{{ statusLabel }}</strong><p>{{ statusExplanation }}</p>
-					<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="concrntState.status === 'reauth' ? beginLink() : recheck()">{{ concrntState.status === 'reauth' ? settingsCopy.reenterSubkey : settingsCopy.checkAgain }}</button></div>
+					<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="concrntState.status === 'reauth' ? requestReenter() : recheck()">{{ concrntState.status === 'reauth' ? settingsCopy.reenterSubkey : settingsCopy.checkAgain }}</button></div>
 				</div>
 
 				<template v-if="section === 'account'">
@@ -193,6 +195,7 @@ const statusText = computed(() => !concrntState.initialized ? settingsCopy.check
 const statusMuted = computed(() => !concrntState.initialized || !linked.value || concrntState.status !== 'connected');
 const connectionInfoValue = computed(() => !concrntState.initialized ? settingsCopy.checking : !linked.value ? settingsCopy.statusUnlinked : concrntState.settings.save === 'device' ? settingsCopy.saveDevice : settingsCopy.saveSession);
 const headSub = computed(() => {
+	if (!concrntState.initialized) return accountCopy.concrntSummary;
 	if (props.section === 'display' || props.section === 'notifications') {
 		if (!linked.value) return accountCopy.linkToUse;
 		return `${activeProfile.value?.name || 'Concrnt'}・${concrntState.connection?.domain ?? ''}`;
@@ -263,6 +266,16 @@ function resetLink() {
 	checkedServer.value = null;
 	step.value = 0;
 	error.value = '';
+}
+
+// 旗鯖fork: アカウント以外のタブで「サブキーを再入力」を押したら、アカウントのタブへ移ってから手順を始める。
+let reenterPending = false;
+
+function requestReenter() {
+	if (props.section === 'account') return beginLink();
+	if (busy.value) return;
+	reenterPending = true;
+	emit('openAccount');
 }
 
 async function cancelLink() {
@@ -344,11 +357,16 @@ function finishLink() {
 }
 
 // 旗鯖fork: タブを替えたとき。確認中（busy）の連携は止めず、待機中の手順だけをサブキーごと片付ける（フォーカスは動かさない）。
-watch(() => props.section, () => {
+watch(() => props.section, section => {
+	const reenter = reenterPending && section === 'account';
+	reenterPending = false;
 	confirmation.value = null;
 	error.value = '';
 	notice.value = '';
+	// サブキーは、確認中でも必ず消す（走っている連携は止めない）。
+	clearSecret();
 	if ((step.value === 1 || step.value === 2) && !busy.value) resetLink();
+	if (reenter) void beginLink();
 });
 
 async function perform(action: () => Promise<void> | void, success: string) {
@@ -441,6 +459,7 @@ onMounted(async () => {
 });
 onBeforeUnmount(() => {
 	disposed = true;
+	reenterPending = false;
 	actionGeneration++;
 	clearSecret();
 });
