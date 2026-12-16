@@ -107,6 +107,26 @@
 		"count": 2,
 		"reason": "保存されたグループ名（その他）との照合"
 	},
+	"hatabo/activity-report-intents.ts": {
+		"count": 7,
+		"reason": "HATabo の日本語入力から比較する期間を読み取り、「先月」などを日付に変換するための語句"
+	},
+	"hatabo/apps.ts": {
+		"count": 1,
+		"reason": "HATabo で「アプリ」で終わる日本語の指定を判別するための語尾"
+	},
+	"hatabo/content-intents.ts": {
+		"count": 1,
+		"reason": "HATabo で「作成した」を新規作成の依頼と取り違えないための日本語の判定語"
+	},
+	"hatabo/examples.ts": {
+		"count": 11,
+		"reason": "HATabo の操作例をアプリの読みや日本語の別名で探すための検索語。表示には使わない"
+	},
+	"hatabo/schedule-intents.ts": {
+		"count": 4,
+		"reason": "HATabo が日本語の予定から曜日、午後の時刻、24時を読み取るための語句"
+	},
 	"navbar.ts": {
 		"count": 1,
 		"reason": "地震・津波の情報は日本の気象庁の情報を扱うため訳さない（方針）"
@@ -154,6 +174,10 @@
 	"pages/flash/flash-edit.vue": {
 		"count": 4,
 		"reason": "上流（Misskey）の Play の見本コード"
+	},
+	"pages/hatabo.vue": {
+		"count": 17,
+		"reason": "HATabo の操作例を「はたすく」「はたでぃ」などの読みや日本語の別名で探すための検索語。表示には使わない"
 	},
 	"pages/hatask.vue": {
 		"count": 25,
