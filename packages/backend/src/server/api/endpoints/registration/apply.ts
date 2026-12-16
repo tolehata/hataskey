@@ -6,14 +6,17 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import bcrypt from 'bcryptjs';
+import * as argon2 from 'argon2';
 import { IsNull, Raw } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { IdService } from '@/core/IdService.js';
 import { CaptchaService } from '@/core/CaptchaService.js';
+import { HataConcrntSigninError, HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { RegistrationApplicationNotificationService } from '@/core/RegistrationApplicationNotificationService.js';
 import { assertRegistrationApplicationsEnabled, registrationApplicationsDisabledError } from '@/core/registration-application-policy.js';
 import { DI } from '@/di-symbols.js';
+import { MiRegistrationApplication } from '@/models/RegistrationApplication.js';
 import type {
 	MiMeta,
 	RegistrationApplicationsRepository,
@@ -85,6 +88,25 @@ export const meta = {
 			code: 'EMAIL_ALREADY_EXISTS',
 			id: 'a0000001-0001-0001-0001-000000000007',
 		},
+		// 旗鯖fork: コンカレントのアカウントの連携（concrntProofToken を付けたときだけ）
+		concrntSigninUnavailable: {
+			message: 'Concrnt sign-in is unavailable.',
+			code: 'CONCRNT_SIGNIN_UNAVAILABLE',
+			id: 'b15a57c7-50dd-474d-a475-1e964d32878b',
+			httpStatusCode: 403,
+		},
+		concrntTicketExpired: {
+			message: 'The Concrnt verification has expired. Verify the account again.',
+			code: 'CONCRNT_TICKET_EXPIRED',
+			id: '46ab4ffc-f2a2-46ab-a3b5-986a6c99c512',
+			httpStatusCode: 400,
+		},
+		concrntAlreadyLinked: {
+			message: 'This Concrnt account is already linked.',
+			code: 'CONCRNT_ALREADY_LINKED',
+			id: '4c9a3822-669d-4132-a721-c8b681ee0a7f',
+			httpStatusCode: 400,
+		},
 	},
 
 	res: {
@@ -99,12 +121,13 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		username: { type: 'string', minLength: 1, maxLength: 20 },
-		// パスワード: bcrypt 仕様に合わせて最大 72 バイト相当 (実用上 64 文字制限)
+		// パスワード: 実用上 64 文字まで
 		password: { type: 'string', minLength: 8, maxLength: 64 },
 		reason: { type: 'string', maxLength: 1024, default: '', description: 'Required unless hasAdminRelationship is true.' },
 		hasAdminRelationship: { type: 'boolean', default: false, description: 'Self-reported relationship with the server administrator. Requires additionalContacts instead of reason; the application still needs review.' },
 		email: { type: 'string', minLength: 5, maxLength: 256 },
 		additionalContacts: { type: 'string', maxLength: 1024, nullable: true, description: 'Required when hasAdminRelationship is true.' },
+		concrntProofToken: { type: 'string', description: 'Proof of a verified Concrnt account, returned by signin-with-concrnt/status. The account is linked when the application is approved.' },
 		'hcaptcha-response': { type: 'string', nullable: true },
 		'g-recaptcha-response': { type: 'string', nullable: true },
 		'turnstile-response': { type: 'string', nullable: true },
@@ -132,9 +155,18 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 		private idService: IdService,
 		private captchaService: CaptchaService,
 		private registrationApplicationNotificationService: RegistrationApplicationNotificationService,
+
+		@Inject(DI.db)
+		private db: DataSource,
+		private hataConcrntSigninService: HataConcrntSigninService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			assertRegistrationApplicationsEnabled(this.serverMeta);
+			// 旗鯖fork: 連携を使えないなら、一度しか使えない CAPTCHA の応答を使う前に断る。空の文字列も「付いている」とみなす
+			const { concrntProofToken } = ps;
+			if (concrntProofToken !== undefined && !this.hataConcrntSigninService.isEnabled()) {
+				throw new ApiError(meta.errors.concrntSigninUnavailable);
+			}
 			// ========================================
 			// CAPTCHA検証（SignupApiService.ts と同じパターン）
 			// ========================================
@@ -283,36 +315,69 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				throw new ApiError(meta.errors.emailAlreadyExists);
 			}
 
+			// 旗鯖fork: 引換券はここでは読むだけ。申請を書き終えるまで使わないので、ここまでの失敗は同じ券でやり直せる。
+			// 使えない券を、連携なしの申請として黙って受け付けることはしない
+			const concrntIdentity = concrntProofToken === undefined ? null : await this.hataConcrntSigninService.proofs.read('identity', concrntProofToken);
+			if (concrntProofToken !== undefined && concrntIdentity == null) {
+				throw new ApiError(meta.errors.concrntTicketExpired);
+			}
+
 			// パスワードハッシュ化
+			// 旗鯖fork: bcrypt だと、パスワードで一度ログインするまで argon2 に置き換わらない。
+			// 承認のあとコンカレントで先にログインした人が、設定でのパスワードの確認（argon2 だけを見る）を通れなくなる
 			assertRegistrationApplicationsEnabled(this.serverMeta);
-			const salt = await bcrypt.genSalt(8);
-			assertRegistrationApplicationsEnabled(this.serverMeta);
-			const hashedPassword = await bcrypt.hash(ps.password, salt);
+			const hashedPassword = await argon2.hash(ps.password);
 
 			// 申請作成
 			assertRegistrationApplicationsEnabled(this.serverMeta);
+			const application = {
+				id: this.idService.gen(),
+				username: ps.username,
+				hashedPassword,
+				// Keep the declaration in the existing review record; never imply verified trust or approval.
+				reason: ps.hasAdminRelationship ? 'サーバー管理者と関係があります（フォロワー・知り合いなど、本人申告）。' : ps.reason.trim(),
+				email: emailTrimmed,
+				additionalContacts,
+				status: 'pending',
+				createdAt: new Date(),
+			};
 			try {
-				await this.registrationApplicationsRepository.insert({
-					id: this.idService.gen(),
-					username: ps.username,
-					hashedPassword,
-					// Keep the declaration in the existing review record; never imply verified trust or approval.
-					reason: ps.hasAdminRelationship ? 'サーバー管理者と関係があります（フォロワー・知り合いなど、本人申告）。' : ps.reason.trim(),
-					email: emailTrimmed,
-					additionalContacts,
-					status: 'pending',
-					createdAt: new Date(),
-				});
-			} catch {
+				if (concrntIdentity == null) {
+					await this.registrationApplicationsRepository.insert(application);
+				} else {
+					// 旗鯖fork: 申請と連携は、両方書けるか、どちらも残らないか
+					await this.db.transaction(async manager => {
+						await manager.getRepository(MiRegistrationApplication).insert(application);
+						await this.hataConcrntSigninService.attachApplication(manager, application.id, concrntIdentity);
+						// 書いている間に受け付けが止まったら、全部戻す
+						assertRegistrationApplicationsEnabled(this.serverMeta);
+					});
+				}
+			} catch (error) {
+				// 旗鯖fork: ここは取引の外。連携の失敗だけを先に分ける（この 2 種類の例外は、行の値を持たない）
+				if (error instanceof ApiError) throw error;
+				if (error instanceof HataConcrntSigninError && error.reason === 'unavailable') throw new ApiError(meta.errors.concrntSigninUnavailable);
+				if (concrntIdentity != null && await this.isConcrntAlreadyLinked(error, concrntIdentity.ccid)) throw new ApiError(meta.errors.concrntAlreadyLinked);
 				// Database errors can embed the complete row, including private contacts.
 				// Never attach their message, detail, parameters or cause to the API error.
 				throw new ApiError(meta.errors.applicationSaveFailed);
 			}
+			// 旗鯖fork: 申請はもう書けているので、券を消せなくても失敗にしない。残った券は期限で消え、二重の使用は一意制約が止める
+			if (concrntProofToken !== undefined) await this.hataConcrntSigninService.proofs.consume('identity', concrntProofToken).catch(() => {});
 			// Standard notifications are best-effort; recipient discovery must not delay signup responses.
 			// The service handles its own delivery errors without carrying applicant data.
 			trackPromise(this.registrationApplicationNotificationService.notifyNewApplication());
 
 			return { success: true };
 		});
+	}
+
+	/**
+	 * 旗鯖fork: 保存の失敗が、その ID がもう連携済みのためか。
+	 * 同じ申請が同時に 2 つ届くと、あとの方は連携の行より先に ID 名の一意制約に触れるので、先の申請が書いた行を調べて決める
+	 */
+	private async isConcrntAlreadyLinked(error: unknown, ccid: string): Promise<boolean> {
+		if (error instanceof HataConcrntSigninError) return error.reason === 'taken';
+		return await this.hataConcrntSigninService.resolve(ccid).then(state => state.kind !== 'none', () => false);
 	}
 }

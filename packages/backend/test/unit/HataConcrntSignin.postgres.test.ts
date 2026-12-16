@@ -6,24 +6,50 @@
 import { randomUUID } from 'node:crypto';
 import * as argon2 from 'argon2';
 import bcrypt from 'bcryptjs';
+import Fastify from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DataSource } from 'typeorm';
 import type { EntityManager } from 'typeorm';
 import type * as Redis from 'ioredis';
 import { createPostgresDataSource, entities } from '@/postgres.js';
 import type { Config } from '@/config.js';
-import type { IdService } from '@/core/IdService.js';
+import { IdService } from '@/core/IdService.js';
+import { DeleteAccountService } from '@/core/DeleteAccountService.js';
+import { LoggerService } from '@/core/LoggerService.js';
+import { RegistrationApplicationReviewService } from '@/core/RegistrationApplicationReviewService.js';
+import { SignupService } from '@/core/SignupService.js';
 import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { MiHataConcrntSignin } from '@/models/HataConcrntSignin.js';
+import { MiAntenna } from '@/models/Antenna.js';
+import { MiHatadyNotification } from '@/models/HatadyNotification.js';
+import { MiHataigoChatMessage } from '@/models/HataigoChatMessage.js';
+import { MiRegistrationApplication } from '@/models/RegistrationApplication.js';
+import { MiRoleAssignment } from '@/models/RoleAssignment.js';
+import { MiUsedUsername } from '@/models/UsedUsername.js';
 import { MiUser } from '@/models/User.js';
+import { MiUserIp } from '@/models/UserIp.js';
 import { MiUserProfile } from '@/models/UserProfile.js';
+import { MiUserSecurityKey } from '@/models/UserSecurityKey.js';
 import type { MiMeta } from '@/models/Meta.js';
 import type { HataConcrntSigninsRepository, UserProfilesRepository, UsersRepository } from '@/models/_.js';
+import { CleanProcessorService } from '@/queue/processors/CleanProcessorService.js';
+import { DeleteAccountProcessorService } from '@/queue/processors/DeleteAccountProcessorService.js';
+import { SigninApiService } from '@/server/api/SigninApiService.js';
+import { SigninWithConcrntApiService } from '@/server/api/SigninWithConcrntApiService.js';
+import ApproveEndpoint from '@/server/api/endpoints/admin/approve-registration.js';
+import ListEndpoint from '@/server/api/endpoints/admin/registration-applications.js';
+import RejectEndpoint from '@/server/api/endpoints/admin/reject-registration.js';
 import Link from '@/server/api/endpoints/hata/concrnt/signin/link.js';
 import LinkStatus from '@/server/api/endpoints/hata/concrnt/signin/link-status.js';
+import ChangePassword from '@/server/api/endpoints/i/change-password.js';
+import ApplyEndpoint from '@/server/api/endpoints/registration/apply.js';
 import { HataConcrntSignin1797400000000 } from '../../migration/1797400000000-hata-concrnt-signin.js';
 import { createFakeConcrntApp } from './helpers/concrnt-fake-app.js';
 import { FakeRedis } from './helpers/fake-redis.js';
+
+// 掃除の処理が読むだけで、ここでは使わない
+vi.mock('@/core/ReversiService.js', () => ({ ReversiService: class {} }));
 
 const url = process.env.HATA_CONCRNT_SIGNIN_TEST_URL;
 if (url && !/^hataskey_concrnt_test_[a-z0-9_]+$/.test(new URL(url).pathname.slice(1))) throw new Error('Use a disposable hataskey_concrnt_test_* database');
@@ -435,5 +461,309 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 				expect(await passwordOf('u1')).toBe('changed');
 			});
 		});
+	});
+});
+
+// 申請から承認・ログイン・削除までを、本物の migration を全部当てた DB と本物のサービスで通す。
+// migration/js は built/config.js から設定の置き場を読むので、先に backend を build しておく。
+describe.skipIf(!url)('登録申請での連携（本物の migration を全部当てた PostgreSQL）', () => {
+	const PASSWORD = 'correct-horse-battery';
+	const DAY = 24 * 60 * 60 * 1000;
+	const name = 'hataskey_concrnt_test_' + randomUUID().replaceAll('-', '');
+	const idService = new IdService({ id: 'aidx' } as Config);
+	const serverMeta = {} as { enableConcrntSignin: boolean; disableRegistration: boolean };
+	let admin: DataSource;
+	let db: DataSource;
+	let redis: FakeRedis;
+	let service: HataConcrntSigninService;
+	let server: FastifyInstance;
+	let signinApi: SigninApiService;
+	let apply: ApplyEndpoint;
+	let list: ListEndpoint;
+	let approve: ApproveEndpoint;
+	let reject: RejectEndpoint;
+	let changePassword: ChangePassword;
+	let deleteAccountService: DeleteAccountService;
+	let seq = 0;
+
+	beforeAll(async () => {
+		admin = await new DataSource({ type: 'postgres', url }).initialize();
+		await admin.query(`CREATE DATABASE "${name}"`);
+		const own = new URL(url!);
+		own.pathname = '/' + name;
+		const { invalidWhereValuesBehavior } = createPostgresDataSource({ db: { disableCache: true } } as Config).options;
+		db = await new DataSource({ type: 'postgres', url: own.href, entities, migrations: ['migration/*.js'], migrationsTransactionMode: 'all', invalidWhereValuesBehavior }).initialize();
+		await db.runMigrations();
+	}, 180000);
+
+	afterAll(async () => {
+		await db?.destroy();
+		await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+		await admin.destroy();
+	});
+
+	const addUser = async (id: string) => {
+		await db.getRepository(MiUser).insert({ id, username: id, usernameLower: id, host: null, token: `token-${id}`.padEnd(16, 'x').slice(0, 16) });
+		await db.getRepository(MiUserProfile).insert({ userId: id });
+	};
+
+	beforeEach(async () => {
+		await db.query('DROP TRIGGER IF EXISTS "test_fail" ON "moderation_log"');
+		await db.query('DROP TRIGGER IF EXISTS "test_fail" ON "hata_concrnt_signin"');
+		await db.query('DELETE FROM "registration_application"');
+		await db.query('DELETE FROM "meta"');
+		await db.query('DELETE FROM "user"');
+		await db.query('DELETE FROM "used_username"');
+		for (const id of ['root', 'u1', 'u2']) await addUser(id);
+		await db.query(`INSERT INTO "meta" ("id", "rootUserId", "disableRegistration") VALUES ('x', 'root', true)`);
+		Object.assign(serverMeta, { registrationClosed: false, disableRegistration: true, preservedUsernames: [], prohibitedWordsForNameOfUser: [], rootUserId: 'root', enableConcrntSignin: true });
+
+		const repo = <T extends object>(entity: new (...args: never[]) => T) => db.getRepository(entity) as never;
+		const config = { url: 'https://hata.example' } as Config;
+		redis = new FakeRedis();
+		service = new HataConcrntSigninService(config, serverMeta as MiMeta, redis as never, db, repo(MiHataConcrntSignin), repo(MiUser), idService);
+		const review = new RegistrationApplicationReviewService(db, { evalCond: () => false } as never, idService);
+		const signup = new SignupService(
+			db, serverMeta as MiMeta, repo(MiUser), repo(MiUsedUsername),
+			{ isKeyWordIncluded: () => false, toPunyNullable: () => null } as never, { notifySystemWebhook: () => {} } as never,
+			{ validateLocalUsername: () => true } as never, idService, {} as never, {} as never, { update: () => {} } as never, review, service,
+		);
+		apply = new ApplyEndpoint(serverMeta as MiMeta, repo(MiRegistrationApplication), repo(MiUser), repo(MiUsedUsername), idService, {} as never, { notifyNewApplication: async () => {} } as never, db, service);
+		list = new ListEndpoint(serverMeta as MiMeta, repo(MiRegistrationApplication), review, service);
+		approve = new ApproveEndpoint(config, serverMeta as MiMeta, signup, { sendTemplateEmail: async () => {} } as never);
+		reject = new RejectEndpoint(serverMeta as MiMeta, db, review, { send: async () => ({ emailSent: true, notificationStatus: 'sent' }) } as never, service);
+		changePassword = new ChangePassword(repo(MiUserProfile), {} as never);
+		deleteAccountService = new DeleteAccountService(
+			serverMeta as MiMeta, repo(MiUser), { find: async () => [] } as never,
+			{ isLocalUser: () => true, genLocalUserUri: () => 'https://hata.example/users/x' } as never, { addContext: (v: unknown) => v, renderDelete: () => ({}) } as never,
+			{ createDeleteAccountJob: () => {} } as never, { publishInternalEvent: () => {} } as never, {} as never, {} as never, { cleanup: async () => {} } as never,
+			service, { getLogger: () => ({ error: () => {} }) } as never,
+		);
+
+		// 履歴・通知・メールを残すところは、ここでは見ない
+		const signinService = { signin: (_request: unknown, reply: { code: (status: number) => void }, user: MiUser) => { reply.code(200); return { finished: true, id: user.id, i: user.token }; } } as never;
+		const limiter = { limit: async () => null } as never;
+		const signins = { insert: async () => {} } as never;
+		signinApi = new SigninApiService(config, serverMeta as MiMeta, repo(MiUser), repo(MiUserProfile), repo(MiUserSecurityKey), signins, idService, limiter, signinService, {} as never, {} as never, {} as never);
+		server = Fastify();
+		server.register(new SigninWithConcrntApiService(config, repo(MiUserProfile), repo(MiUserSecurityKey), signins, idService, limiter, signinService, {} as never, {} as never, service, new LoggerService()).createServer);
+		await server.ready();
+	}, 30000);
+	afterEach(async () => { await server.close(); });
+
+	const root = { id: 'root' } as never;
+	const links = async () => await db.query('SELECT "ccid","userId","applicationId","linkedAt" FROM "hata_concrnt_signin" ORDER BY "ccid"') as { ccid: string; userId: string | null; applicationId: string | null; linkedAt: Date }[];
+	const applications = async () => await db.query('SELECT * FROM "registration_application" ORDER BY "id"') as { id: string; status: string; username: string; hashedPassword: string; userId: string | null; approvedAt: Date | null }[];
+	const identity = (ccid: string) => ({ ccid, name: 'ふゆ', domain: 'concrnt.example' });
+	const issue = async (ccid: string) => (await service.proofs.issue('identity', identity(ccid))).proofToken;
+	const send = async (extra: object = {}) => {
+		const n = ++seq;
+		return await apply.exec({ username: `applicant${n}`, password: PASSWORD, reason: '参加したいです', email: `applicant${n}@example.test`, ...extra }, null, null, null);
+	};
+	const codeOf = (promise: Promise<unknown>) => promise.then(() => 'ok', e => e.code ?? String(e));
+	/** 審査の一覧から、いまの revision を取って決める */
+	const decide = async (endpoint: ApproveEndpoint | RejectEndpoint, applicationId: string) => {
+		const pending = await list.exec({}, root, null, null) as { id: string; review: { revision: string } }[];
+		return await (endpoint as { exec: (...args: unknown[]) => Promise<unknown> }).exec({ applicationId, revision: pending.find(x => x.id === applicationId)!.review.revision }, root, null, null);
+	};
+	const userOf = async (username: string) => await db.getRepository(MiUser).findOneByOrFail({ usernameLower: username.toLowerCase() });
+	const signinWithPassword = async (username: string, password: string) => {
+		let status = 0;
+		const result = await signinApi.signin({ body: { username, password }, ip: '127.0.0.1', headers: {} } as never, { header: () => {}, code: (v: number) => { status = v; } } as never) as { id?: string };
+		return { status, id: result.id };
+	};
+	const failOn = async (table: string, event: string) => {
+		await db.query(`CREATE OR REPLACE FUNCTION "test_fail"() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'test failure' USING ERRCODE = 'check_violation'; END $$ LANGUAGE plpgsql`);
+		await db.query(`CREATE TRIGGER "test_fail" BEFORE ${event} ON "${table}" FOR EACH ROW EXECUTE FUNCTION "test_fail"()`);
+	};
+
+	test('引換券ありで申請 → 承認 → コンカレントで初めてログイン → パスワードの変更が、正しいパスワードで通る', async () => {
+		const app = createFakeConcrntApp();
+		const post = async (path: string, body: object) => (await server.inject({ method: 'POST', url: '/' + path, payload: body })).json();
+		const claims = { name: 'ふゆ' };
+
+		const asked = await post('start', { purpose: 'apply' });
+		await service.receivePost({ id_token: app.approve(asked.postUri, claims) });
+		const verified = await post('status', { pollToken: asked.pollToken });
+		expect(verified).toMatchObject({ status: 'verified', ccid: app.ccid });
+		expect(await send({ username: 'NewComer', concrntProofToken: verified.proofToken })).toEqual({ success: true });
+		expect(await service.proofs.read('identity', verified.proofToken)).toBeNull();
+
+		const [application] = await applications();
+		expect(application).toMatchObject({ status: 'pending', username: 'NewComer' });
+		expect(await links()).toMatchObject([{ ccid: app.ccid, userId: null, applicationId: application.id }]);
+		expect(await list.exec({}, root, null, null)).toMatchObject([{ id: application.id, concrnt: { ccid: app.ccid, name: 'ふゆ', domain: 'concrnt.example' } }]);
+
+		expect(await decide(approve, application.id)).toEqual({ success: true, emailSent: true });
+		const user = await userOf('newcomer');
+		const [approved] = await applications();
+		expect(approved).toMatchObject({ status: 'approved', userId: user.id });
+		expect(await links()).toEqual([{ ccid: app.ccid, userId: user.id, applicationId: null, linkedAt: approved.approvedAt }]);
+		expect(await list.exec({ status: 'approved' }, root, null, null)).toMatchObject([{ id: application.id, concrnt: null }]);
+
+		const signin = await post('start', { purpose: 'signin' });
+		await service.receivePost({ id_token: app.approve(signin.postUri, claims) });
+		expect(await post('status', { pollToken: signin.pollToken })).toMatchObject({ status: 'signed-in', signinResponse: { id: user.id } });
+
+		await expect(changePassword.exec({ currentPassword: 'wrong-password', newPassword: 'x' }, user as never, null, null)).rejects.toThrow('incorrect password');
+		await changePassword.exec({ currentPassword: PASSWORD, newPassword: 'next-password' }, user as never, null, null);
+		expect(await signinWithPassword('newcomer', 'next-password')).toEqual({ status: 200, id: user.id });
+	});
+
+	test.each(['argon2', 'bcrypt'])('%s のハッシュの申請を承認すると、パスワードでログインできる', async kind => {
+		await send({ username: 'member' });
+		const [application] = await applications();
+		expect(application.hashedPassword).toMatch(/^\$argon2/);
+		// 前の版で届いた申請
+		if (kind === 'bcrypt') await db.query('UPDATE "registration_application" SET "hashedPassword" = $1', [await bcrypt.hash(PASSWORD, 8)]);
+		const [{ hashedPassword }] = await applications();
+		await decide(approve, application.id);
+		const user = await userOf('member');
+		const passwordOf = async () => (await db.getRepository(MiUserProfile).findOneByOrFail({ userId: user.id })).password;
+		expect(await passwordOf()).toBe(hashedPassword);
+		expect((await signinWithPassword('member', 'wrong-password')).status).toBe(403);
+		expect(await signinWithPassword('member', PASSWORD)).toEqual({ status: 200, id: user.id });
+		await vi.waitFor(async () => expect(await passwordOf()).toMatch(/^\$argon2/));
+		expect(await signinWithPassword('member', PASSWORD)).toEqual({ status: 200, id: user.id });
+	});
+
+	test('連携済みの ID なら CONCRNT_ALREADY_LINKED で、申請の行も残らない', async () => {
+		await service.link('u1', identity('con1a'));
+		const before = await links();
+		const concrntProofToken = await issue('con1a');
+		expect(await codeOf(send({ concrntProofToken }))).toBe('CONCRNT_ALREADY_LINKED');
+		expect(await applications()).toEqual([]);
+		expect(await links()).toEqual(before);
+		expect(await service.proofs.read('identity', concrntProofToken)).not.toBeNull();
+	});
+
+	test.each(['違う申請', '同じ申請'])('同じ引換券で%sを同時に送っても、受け付けるのは 1 つで、もう片方は CONCRNT_ALREADY_LINKED', async kind => {
+		for (let i = 0; i < 5; i++) {
+			await db.query('DELETE FROM "registration_application"');
+			const concrntProofToken = await issue('con1a');
+			const same = kind === '同じ申請' ? { username: 'twice', email: 'twice@example.test' } : {};
+			// どちらも引換券を読み終えてから書く形を、必ず作る
+			let waiting = 0;
+			let release!: () => void;
+			const both = new Promise<void>(r => { release = r; });
+			const read = service.proofs.read.bind(service.proofs);
+			const spy = vi.spyOn(service.proofs, 'read').mockImplementation(async (k, t) => {
+				const found = await read(k, t);
+				if (++waiting === 2) release();
+				await both;
+				return found;
+			});
+			const results = await Promise.all([1, 2].map(() => codeOf(send({ ...same, concrntProofToken }))));
+			spy.mockRestore();
+			expect(results.toSorted()).toEqual(['CONCRNT_ALREADY_LINKED', 'ok']);
+			expect(await applications()).toHaveLength(1);
+			expect(await links()).toHaveLength(1);
+		}
+	});
+
+	test('ID 名だけが同時の申請に取られたときは、今までどおりの失敗。引換券は残り、連携の行はできない', async () => {
+		const concrntProofToken = await issue('con1a');
+		const transaction = db.transaction.bind(db);
+		const spy = vi.spyOn(db, 'transaction').mockImplementationOnce((async (fn: never) => {
+			await send({ username: 'TAKEN' });
+			return await transaction(fn);
+		}) as never);
+		expect(await codeOf(send({ username: 'taken', concrntProofToken }))).toBe('REGISTRATION_APPLICATION_SAVE_FAILED');
+		spy.mockRestore();
+		expect(await applications()).toHaveLength(1);
+		expect(await links()).toEqual([]);
+		expect(await service.proofs.read('identity', concrntProofToken)).not.toBeNull();
+	});
+
+	test.each([['取引の最後', 'moderation_log', 'INSERT'], ['連携の行の制約', 'hata_concrnt_signin', 'UPDATE']])('承認が%sで失敗すると、アカウントはできず、連携は申請のまま', async (_, table, event) => {
+		await send({ username: 'member', concrntProofToken: await issue('con1a') });
+		const before = { applications: await applications(), links: await links() };
+		expect(before.links).toHaveLength(1);
+		await failOn(table, event);
+		await expect(decide(approve, before.applications[0].id)).rejects.toThrow('test failure');
+		expect({ applications: await applications(), links: await links() }).toEqual(before);
+		expect(await db.getRepository(MiUser).countBy({ usernameLower: 'member' })).toBe(0);
+	});
+
+	test('審査の間に ID が別のアカウントに移っていたら、連携なしで承認できる', async () => {
+		await send({ username: 'member', concrntProofToken: await issue('con1a') });
+		const [{ id }] = await applications();
+		expect(await links()).toMatchObject([{ ccid: 'con1a', applicationId: id }]);
+		await service.move('u2', identity('con1a'));
+		expect(await list.exec({}, root, null, null)).toMatchObject([{ id, concrnt: null }]);
+		expect(await decide(approve, id)).toMatchObject({ success: true });
+		expect(await links()).toMatchObject([{ ccid: 'con1a', userId: 'u2', applicationId: null }]);
+		expect(await service.show((await userOf('member')).id)).toBeNull();
+	});
+
+	test('承認と、別のアカウントへの変更が同時でも、どちらも通り、行は変更した人の 1 つになる', async () => {
+		for (let i = 0; i < 5; i++) {
+			await db.query('DELETE FROM "hata_concrnt_signin"');
+			await send({ username: `member${i}`, concrntProofToken: await issue('con1a') });
+			const { id } = (await applications()).find(x => x.status === 'pending')!;
+			expect(await links()).toMatchObject([{ ccid: 'con1a', applicationId: id }]);
+			const results = await Promise.all([codeOf(decide(approve, id)), codeOf(service.move('u2', identity('con1a')))]);
+			expect(results).toEqual(['ok', 'ok']);
+			expect(await links()).toMatchObject([{ ccid: 'con1a', userId: 'u2', applicationId: null }]);
+		}
+	});
+
+	test('許可が切のときも、承認で連携が移り、拒否で消える', async () => {
+		await send({ username: 'yes', concrntProofToken: await issue('con1a') });
+		await send({ username: 'no', concrntProofToken: await issue('con1b') });
+		serverMeta.enableConcrntSignin = false;
+		for (const application of await applications()) await decide(application.username === 'yes' ? approve : reject, application.id);
+		expect(await links()).toMatchObject([{ ccid: 'con1a', userId: (await userOf('yes')).id }]);
+	});
+
+	test('拒否すると行が消え、同じ ID で申請し直せる。拒否が失敗したら残る', async () => {
+		await send({ concrntProofToken: await issue('con1a') });
+		const [{ id }] = await applications();
+		await failOn('moderation_log', 'INSERT');
+		await expect(decide(reject, id)).rejects.toThrow('test failure');
+		expect(await links()).toMatchObject([{ applicationId: id }]);
+		await db.query('DROP TRIGGER "test_fail" ON "moderation_log"');
+		expect(await decide(reject, id)).toMatchObject({ success: true });
+		expect(await links()).toEqual([]);
+		expect(await send({ concrntProofToken: await issue('con1a') })).toEqual({ success: true });
+		expect(await links()).toHaveLength(1);
+	});
+
+	test('定期の掃除：30 日たった審査中の申請と一緒に行が消え、新しい申請と人の連携は残る', async () => {
+		for (const ccid of ['con1old', 'con1new']) await send({ username: ccid, concrntProofToken: await issue(ccid) });
+		await service.link('u1', identity('con1user'));
+		await db.query('UPDATE "registration_application" SET "createdAt" = $1 WHERE "username" = $2', [new Date(Date.now() - 31 * DAY), 'con1old']);
+		// 90 日で消える拒否済みの申請。拒否したときに行は消えている
+		await send({ username: 'rejected', concrntProofToken: await issue('con1rejected') });
+		await decide(reject, (await applications()).find(x => x.username === 'rejected')!.id);
+		await db.query(`UPDATE "registration_application" SET "createdAt" = $1 WHERE "status" = 'rejected'`, [new Date(Date.now() - 91 * DAY)]);
+		const repo = (entity: never) => db.getRepository(entity) as never;
+		await new CleanProcessorService(
+			{ deactivateAntennaThreshold: 0 } as Config, repo(MiUserIp as never), repo(MiAntenna as never), repo(MiRegistrationApplication as never), repo(MiRoleAssignment as never),
+			repo(MiHatadyNotification as never), repo(MiHataigoChatMessage as never),
+			{ logger: { createSubLogger: () => ({ info: () => {}, succ: () => {} }) } } as never, { cleanOutdatedGames: () => {} } as never, idService, db,
+		).process();
+		await vi.waitFor(async () => expect((await applications()).map(x => x.username)).toEqual(['con1new']));
+		expect((await links()).map(x => x.ccid)).toEqual(['con1new', 'con1user']);
+	});
+
+	test('アカウントを削除すると、実際に消えるのを待たずに行が消え、同じ ID をほかの人が使える', async () => {
+		await service.link('u1', identity('con1a'));
+		await service.link('u2', identity('con1b'));
+		await deleteAccountService.deleteAccount({ id: 'u1', host: null });
+		expect((await db.getRepository(MiUser).findOneByOrFail({ id: 'u1' })).isDeleted).toBe(true);
+		expect((await links()).map(x => x.ccid)).toEqual(['con1b']);
+		expect(await send({ concrntProofToken: await issue('con1a') })).toEqual({ success: true });
+	});
+
+	test('行が残ったままアカウントの実際の削除だけが動いても（Redis と DB の失敗のあとなど）、行は一緒に消える', async () => {
+		await service.link('u1', identity('con1a'));
+		await service.link('u2', identity('con1b'));
+		const empty = { find: async () => [] } as never;
+		await new DeleteAccountProcessorService(
+			db.getRepository(MiUser) as never, db.getRepository(MiUserProfile) as never, empty, empty, empty, { isRemoteUser: () => false } as never, {} as never, {} as never, {} as never,
+			{ logger: { createSubLogger: () => ({ info: () => {}, succ: () => {} }) } } as never, {} as never, { publishInternalEvent: () => {} } as never, { cleanup: async () => {} } as never,
+		).process({ data: { user: { id: 'u1' }, soft: false } } as never);
+		expect((await links()).map(x => x.ccid)).toEqual(['con1b']);
 	});
 });

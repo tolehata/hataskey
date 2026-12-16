@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { getMetadataArgsStorage, QueryFailedError } from 'typeorm';
-import bcrypt from 'bcryptjs';
+import * as argon2 from 'argon2';
 import { SignupService } from '@/core/SignupService.js';
 import { MiRegistrationApplication } from '@/models/RegistrationApplication.js';
 import { MiUser } from '@/models/User.js';
@@ -20,7 +20,7 @@ import ApproveEndpoint, { meta as approveMeta } from '@/server/api/endpoints/adm
 import RejectEndpoint, { meta as rejectMeta } from '@/server/api/endpoints/admin/reject-registration.js';
 import type { FindOperator } from 'typeorm';
 
-vi.mock('bcryptjs', () => ({ default: { genSalt: vi.fn(), hash: vi.fn() } }));
+vi.mock('argon2', () => ({ hash: vi.fn() }));
 vi.mock('node:crypto', async importOriginal => ({
 	...await importOriginal<typeof import('node:crypto')>(),
 	generateKeyPair: vi.fn((_algorithm, _options, callback) => callback(null, 'public-key', 'private-key')),
@@ -84,6 +84,7 @@ function fixture() {
 				},
 				findOneBy: async () => null,
 				query: async () => [],
+				isFixtureManager: true,
 				save: async (entity: unknown) => {
 					saves(entity);
 					const phase = entity instanceof MiUser ? 'account' : entity instanceof MiUserKeypair ? 'keypair' : entity instanceof MiUserProfile ? 'profile' : 'usedName';
@@ -137,18 +138,22 @@ function fixture() {
 		assertUnanimous: vi.fn(),
 		recordDecision: vi.fn(async () => { checkpoint('review'); }),
 	};
-	const signup = new SignupService(db as never, serverMeta as never, users as never, usedNames as never, utility as never, userService as never, userEntity as never, id as never, {} as never, {} as never, chart as never, review as never);
-	const apply = new ApplyEndpoint(serverMeta as never, repository as never, users as never, usedNames as never, id as never, {} as never, notification as never);
-	const list = new ListEndpoint(serverMeta as never, repository as never, review as never);
+	const concrnt = {
+		approveApplication: vi.fn(async (..._args: unknown[]) => { checkpoint('concrnt'); }),
+		deleteForApplication: vi.fn(async (..._args: unknown[]) => { checkpoint('concrnt'); }),
+		forApplications: vi.fn(async () => new Map()),
+	};
+	const signup = new SignupService(db as never, serverMeta as never, users as never, usedNames as never, utility as never, userService as never, userEntity as never, id as never, {} as never, {} as never, chart as never, review as never, concrnt as never);
+	const apply = new ApplyEndpoint(serverMeta as never, repository as never, users as never, usedNames as never, id as never, {} as never, notification as never, db as never, concrnt as never);
+	const list = new ListEndpoint(serverMeta as never, repository as never, review as never, concrnt as never);
 	const approve = new ApproveEndpoint({ url: 'https://example.test' } as never, serverMeta as never, signup, mail as never);
 	const rejectionNotification = { send: vi.fn(async () => { events.push('rejection-mail'); return { emailSent: false, notificationStatus: 'failed' }; }) };
-	const reject = new RejectEndpoint(serverMeta as never, db as never, review as never, rejectionNotification as never);
-	return { review, state, serverMeta, hooks, events, locks, updates, saves, db, repository, users, usedNames, transactionUsers, transactionUsedNames, getRepository, userService, chart, mail, notification, rejectionNotification, signup, apply, list, approve, reject };
+	const reject = new RejectEndpoint(serverMeta as never, db as never, review as never, rejectionNotification as never, concrnt as never);
+	return { concrnt, review, state, serverMeta, hooks, events, locks, updates, saves, db, repository, users, usedNames, transactionUsers, transactionUsedNames, getRepository, userService, chart, mail, notification, rejectionNotification, signup, apply, list, approve, reject };
 }
 
 beforeEach(() => {
-	vi.mocked(bcrypt.genSalt).mockResolvedValue('salt' as never);
-	vi.mocked(bcrypt.hash).mockResolvedValue('hash' as never);
+	vi.mocked(argon2.hash).mockResolvedValue('hash' as never);
 });
 afterEach(() => { vi.clearAllMocks(); });
 
@@ -213,7 +218,7 @@ describe('review-only additional contacts', () => {
 		const text = ' <script>alert(1)</script>\n@someone@example.test ';
 		await f.apply.exec({ ...applicant, additionalContacts: text }, null, null, null);
 		expect(f.repository.insert).toHaveBeenCalledWith(expect.objectContaining({ additionalContacts: text.trim(), reason: applicant.reason, email: applicant.email, hashedPassword: 'hash' }));
-		expect(bcrypt.hash).toHaveBeenCalledWith(applicant.password, 'salt');
+		expect(argon2.hash).toHaveBeenCalledExactlyOnceWith(applicant.password);
 		expect(f.notification.notifyNewApplication).toHaveBeenCalledExactlyOnceWith();
 	});
 
@@ -448,6 +453,17 @@ describe('atomic decisions and contact erasure', () => {
 		expect(f.saves).not.toHaveBeenCalled();
 	});
 
+	// 旗鯖fork: コンカレントの連携は、申請の決定と同じ取引の中で、決定を書いた直後に移す・消す
+	test.each(['approve', 'reject'] as const)('%s moves or removes the Concrnt link with the transaction manager right after the decision', async key => {
+		const f = fixture();
+		await f[key].exec({ applicationId: 'app1', revision: reviewRevision }, admin, null, null);
+		const [used, unused] = key === 'approve' ? [f.concrnt.approveApplication, f.concrnt.deleteForApplication] : [f.concrnt.deleteForApplication, f.concrnt.approveApplication];
+		expect(used).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ isFixtureManager: true }), 'app1', ...(key === 'approve' ? ['user1', f.state.application!.approvedAt] : []));
+		expect(unused).not.toHaveBeenCalled();
+		expect(f.updates.mock.invocationCallOrder[0]).toBeLessThan(used.mock.invocationCallOrder[0]);
+		expect(used.mock.invocationCallOrder[0]).toBeLessThan(f.review.recordDecision.mock.invocationCallOrder[0]);
+	});
+
 	test.each(['unauthorized', 'stale'])('rejection %s does not send a result notification', async failure => {
 		const f = fixture();
 		const originalUsername = f.state.application?.username;
@@ -466,7 +482,7 @@ describe('atomic decisions and contact erasure', () => {
 		expect(f.state.commits).toBe(1);
 	});
 
-	test.each(['account', 'keypair', 'profile', 'usedName', 'decision', 'review', 'commit'])('approval failure at %s preserves pending contacts and rolls back every account record', async failAt => {
+	test.each(['account', 'keypair', 'profile', 'usedName', 'decision', 'concrnt', 'review', 'commit'])('approval failure at %s preserves pending contacts and rolls back every account record', async failAt => {
 		const f = fixture();
 		f.hooks.failAt = failAt;
 		await expect(f.approve.exec({ applicationId: 'app1', revision: reviewRevision }, admin, null, null)).rejects.toThrow(`fixture failure: ${failAt}`);
@@ -476,7 +492,7 @@ describe('atomic decisions and contact erasure', () => {
 		expect(f.events).toEqual([]);
 	});
 
-	test.each(['decision', 'review', 'commit'])('rejection failure at %s does not partially clear a pending application', async failAt => {
+	test.each(['decision', 'concrnt', 'review', 'commit'])('rejection failure at %s does not partially clear a pending application', async failAt => {
 		const f = fixture();
 		f.hooks.failAt = failAt;
 		await expect(f.reject.exec({ applicationId: 'app1', revision: reviewRevision }, admin, null, null)).rejects.toThrow(`fixture failure: ${failAt}`);

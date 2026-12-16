@@ -15,9 +15,15 @@ import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { HataigoWithdrawalService } from '@/core/HataigoWithdrawalService.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
+import { LoggerService } from '@/core/LoggerService.js';
+import { describeErrorSafely } from '@/core/hata-concrnt-signin/safe-error.js';
+import type Logger from '@/logger.js';
 
 @Injectable()
 export class DeleteAccountService {
+	private logger: Logger;
+
 	constructor(
 		@Inject(DI.meta)
 		private meta: MiMeta,
@@ -35,7 +41,10 @@ export class DeleteAccountService {
 		private moderationLogService: ModerationLogService,
 		private systemAccountService: SystemAccountService,
 		private hataigoWithdrawalService: HataigoWithdrawalService,
+		private hataConcrntSigninService: HataConcrntSigninService,
+		loggerService: LoggerService,
 	) {
+		this.logger = loggerService.getLogger('delete-account');
 	}
 
 	@bindThis
@@ -97,6 +106,18 @@ export class DeleteAccountService {
 		await this.usersRepository.update(user.id, {
 			isDeleted: true,
 		});
+
+		// 旗鯖fork: コンカレントでのログインの連携は、アカウントが実際に消えるのを待たずに外す（リモートの人には無い）。
+		// 外せなくても削除は続ける。残った行も、user の行が消えるときに CASCADE で消える
+		if (this.userEntityService.isLocalUser(user)) {
+			await this.hataConcrntSigninService.unlink(user.id).catch(error => {
+				this.logger.error({
+					eventName: 'concrnt-signin.unlink.failed',
+					message: 'Failed to fully unlink the Concrnt account of a deleted user',
+					attributes: describeErrorSafely(error),
+				});
+			});
+		}
 
 		await this.hataigoWithdrawalService.cleanup(user.id);
 

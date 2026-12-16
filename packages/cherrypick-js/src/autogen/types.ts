@@ -17235,6 +17235,11 @@ export interface operations {
                             decidedAt: string | null;
                         };
                         additionalContacts: string | null;
+                        concrnt: {
+                            ccid: string;
+                            name: string | null;
+                            domain: string | null;
+                        } | null;
                         status: string;
                         /** @enum {string|null} */
                         notificationStatus: 'pending' | 'sending' | 'sent' | 'failed' | null;
@@ -60384,6 +60389,8 @@ export interface operations {
                     email: string;
                     /** @description Required when hasAdminRelationship is true. */
                     additionalContacts?: string | null;
+                    /** @description Proof of a verified Concrnt account, returned by signin-with-concrnt/status. The account is linked when the application is approved. */
+                    concrntProofToken?: string;
                     'hcaptcha-response'?: string | null;
                     'g-recaptcha-response'?: string | null;
                     'turnstile-response'?: string | null;

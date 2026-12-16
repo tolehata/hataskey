@@ -28,7 +28,7 @@ test('account deletion marks the user deleted before anonymization and preserves
 	const queue = { createDeleteAccountJob: vi.fn(), deliver: vi.fn() };
 	const events = { publishInternalEvent: vi.fn(() => { order.push('event'); }) };
 	const withdrawal = { cleanup: vi.fn(async (id: string) => { expect(id).toBe(user.id); expect(order).toEqual(['deleted']); order.push('anonymized'); }) };
-	const service = new DeleteAccountService({ rootUserId: 'root' } as never, users as never, { find: async () => [] } as never, { isLocalUser: () => true, genLocalUserUri: () => 'https://local.example/users/alice' } as never, { addContext: (value: unknown) => value, renderDelete: () => ({ type: 'Delete' }) } as never, queue as never, events as never, {} as never, {} as never, withdrawal as never);
+	const service = new DeleteAccountService({ rootUserId: 'root' } as never, users as never, { find: async () => [] } as never, { isLocalUser: () => true, genLocalUserUri: () => 'https://local.example/users/alice' } as never, { addContext: (value: unknown) => value, renderDelete: () => ({ type: 'Delete' }) } as never, queue as never, events as never, {} as never, {} as never, withdrawal as never, { unlink: async () => {} } as never, { getLogger: () => ({}) } as never);
 	await service.deleteAccount(user);
 	expect(order).toEqual(['deleted', 'anonymized', 'event']);
 	expect(queue.createDeleteAccountJob).toHaveBeenCalledWith(user, { soft: false });

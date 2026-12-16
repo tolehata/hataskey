@@ -11,6 +11,7 @@ import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import type { MiMeta } from '@/models/_.js';
 import { MiRegistrationApplication } from '@/models/RegistrationApplication.js';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { RegistrationApplicationReviewService } from '@/core/RegistrationApplicationReviewService.js';
 import { RegistrationRejectionNotificationService, rejectionDeliveryResponseSchema } from '@/core/RegistrationRejectionNotificationService.js';
 import { registrationReviewErrors } from '@/core/registration-review-policy.js';
@@ -62,6 +63,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 		private db: DataSource,
 		private registrationReviewService: RegistrationApplicationReviewService,
 		private rejectionNotificationService: RegistrationRejectionNotificationService,
+		private hataConcrntSigninService: HataConcrntSigninService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			assertRegistrationApplicationsEnabled(this.serverMeta);
@@ -97,6 +99,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 					additionalContacts: null,
 					personalDataDeletedAt: now,
 				});
+				// 旗鯖fork: コンカレントの連携も同じ取引で消す。同じ ID で申請し直せる
+				await this.hataConcrntSigninService.deleteForApplication(transactionalEntityManager, application.id);
 				await this.registrationReviewService.recordDecision(transactionalEntityManager, review, false);
 				assertRegistrationApplicationsEnabled(this.serverMeta);
 			});
