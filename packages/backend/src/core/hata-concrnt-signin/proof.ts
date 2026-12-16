@@ -8,6 +8,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import type * as Redis from 'ioredis';
+import { hideWriteError } from './store.js';
 
 export type ConcrntIdentity = { ccid: string; name: string | null; domain: string | null };
 
@@ -80,7 +81,7 @@ export class ConcrntProofStore {
 		// 返す expiresAt は、本当の期限より後にしない。時刻は命令の前に読み、端数は切り捨てる
 		for (let i = 0; i < 3; i++) {
 			const beforeSet = Date.now();
-			const ok = await this.redis.set(key, JSON.stringify(data), 'EX', ttl, 'NX');
+			const ok = await hideWriteError(() => this.redis.set(key, JSON.stringify(data), 'EX', ttl, 'NX'));
 			if (ok === 'OK') return { proofToken, expiresAt: Math.floor(beforeSet / 1000) + ttl };
 			const beforePttl = Date.now();
 			const left = await this.redis.pttl(key);

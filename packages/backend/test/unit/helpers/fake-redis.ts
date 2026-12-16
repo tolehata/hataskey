@@ -45,9 +45,12 @@ export class FakeRedis {
 		let xx = false;
 		for (let i = 0; i < opts.length; i++) {
 			const o = String(opts[i]).toUpperCase();
-			if (o === 'EX') ex = Number(opts[++i]) * 1000;
-			else if (o === 'PX') ex = Number(opts[++i]);
-			else if (o === 'NX') nx = true;
+			if (o === 'EX' || o === 'PX') {
+				const n = Number(opts[++i]);
+				// 本物の Redis と同じく、端数は断る
+				if (!Number.isInteger(n)) throw new Error('ERR value is not an integer or out of range');
+				ex = o === 'EX' ? n * 1000 : n;
+			} else if (o === 'NX') nx = true;
 			else if (o === 'XX') xx = true;
 			else throw new Error(`FakeRedis: unsupported SET option ${o}`);
 		}

@@ -1,0 +1,117 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import * as Redis from 'ioredis';
+import type { DataSource } from 'typeorm';
+import type { Config } from '@/config.js';
+import type { MiMeta } from '@/models/Meta.js';
+import type { HataConcrntSigninsRepository, UsersRepository } from '@/models/_.js';
+import type { IdService } from '@/core/IdService.js';
+import { ConcrntProofStore } from '@/core/hata-concrnt-signin/proof.js';
+import { RedisAuthStore } from '@/core/hata-concrnt-signin/store.js';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
+import { createFakeConcrntApp } from './helpers/concrnt-fake-app.js';
+
+const url = process.env.HATA_CONCRNT_SIGNIN_TEST_REDIS_URL;
+// 中身を全部消すので、使い捨ての Redis の名前（hataskey-concrnt-test-*）でなければ始めない
+if (url && !/^hataskey-concrnt-test-[a-z0-9-]+$/.test(new URL(url).hostname)) throw new Error('Use a disposable hataskey-concrnt-test-* Redis');
+
+// 偽の Redis の試しと同じ約束を、本物の Redis で確かめる。接続を 2 つ使い、命令を本当に競わせる。
+describe.skipIf(!url)('コンカレントでのログインの要求・引換券・受け取り（Redis）', () => {
+	let redisA: Redis.Redis;
+	let redisB: Redis.Redis;
+	const identity = { ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example' };
+	const now = () => Math.floor(Date.now() / 1000);
+	const serviceOn = (redis: Redis.Redis) => new HataConcrntSigninService(
+		{ url: 'https://hata.example' } as Config, { enableConcrntSignin: true } as MiMeta, redis,
+		{} as DataSource, {} as HataConcrntSigninsRepository, {} as UsersRepository, {} as IdService);
+
+	beforeAll(async () => {
+		redisA = new Redis.Redis(url!);
+		redisB = new Redis.Redis(url!);
+		await Promise.all([redisA.ping(), redisB.ping()]);
+	});
+	beforeEach(async () => {
+		vi.restoreAllMocks();
+		await redisA.flushdb();
+	});
+	afterAll(async () => {
+		redisA?.disconnect();
+		redisB?.disconnect();
+	});
+
+	test('GETDEL：同時に consume しても、値を得るのは 1 つだけ', async () => {
+		const [a, b] = [new RedisAuthStore(redisA), new RedisAuthStore(redisB)];
+		for (let i = 0; i < 50; i++) {
+			await a.put('k', 'v', now() + 300);
+			const results = await Promise.all([a.consume('k'), b.consume('k')]);
+			expect(results.filter(v => v === 'v')).toHaveLength(1);
+			expect(results.filter(v => v === null)).toHaveLength(1);
+		}
+	});
+
+	test('EX：端数のある期限・過ぎた期限でも置ける', async () => {
+		const store = new RedisAuthStore(redisA);
+		await store.put('a', 'v', now() + 10.7);
+		expect(await redisA.ttl('hata:concrnt-signin:a')).toBeGreaterThan(5);
+		await store.put('b', 'v', now() - 5);
+		expect(await redisA.pttl('hata:concrnt-signin:b')).toBeGreaterThan(0);
+	});
+
+	test('書き込みを Redis が断っても、例外に値が残らない', async () => {
+		const store = new RedisAuthStore(redisA);
+		const error = await store.put('k', 'SECRET', NaN).then(() => null, e => e);
+		expect(error).toBeInstanceOf(Error);
+		expect(Object.keys(error)).toEqual([]);
+		expect(`${error.message}${error.stack}`).not.toContain('SECRET');
+	});
+
+	test('SET NX EX：同じ引換券を同時に出しても置き換わらず、期限が付く', async () => {
+		const [a, b] = [new ConcrntProofStore(redisA), new ConcrntProofStore(redisB)];
+		await Promise.all([a.issue('identity', identity, 'tok'), b.issue('identity', { ...identity, name: 'べつ' }, 'tok')]);
+		const before = await a.read('identity', 'tok');
+		const again = await a.issue('identity', { ...identity, name: 'あと' }, 'tok');
+		expect(await a.read('identity', 'tok')).toEqual(before);
+		expect(again.expiresAt).toBeLessThanOrEqual(now() + 3600);
+		expect(again.expiresAt).toBeGreaterThan(now() + 3500);
+	});
+
+	test('MULTI：同時に 20 回 attempt しても、許すのは 5 回まで。数に期限が付く', async () => {
+		const [a, b] = [new ConcrntProofStore(redisA), new ConcrntProofStore(redisB)];
+		await a.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'tok');
+		const results = await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 === 0 ? a : b).attempt('tok')));
+		expect(results.filter(r => r.allowed)).toHaveLength(5);
+		const [key] = await redisA.keys('hata:concrnt-signin:proof-attempt:*');
+		expect(await redisA.ttl(key)).toBeGreaterThan(0);
+		expect(await a.fail('tok')).toEqual({ expired: true });
+		expect(await b.read('second-factor', 'tok')).toBeNull();
+	});
+
+	test.each([0, 200])('poll：同時に 2 つ（控えが %i ms 遅れても）、どちらも同じ内容で first は 1 つだけ', async ms => {
+		const services = [serviceOn(redisA), serviceOn(redisB)];
+		if (ms > 0) {
+			for (const redis of [redisA, redisB]) {
+				const original = redis.set.bind(redis) as (...args: unknown[]) => Promise<'OK' | null>;
+				vi.spyOn(redis, 'set').mockImplementation((async (...args: unknown[]) => {
+					if (String(args[0]).startsWith('hata:concrnt-signin:delivery:')) await new Promise(r => setTimeout(r, ms));
+					return await original(...args);
+				}) as never);
+			}
+		}
+		for (let i = 0; i < (ms > 0 ? 3 : 30); i++) {
+			const app = createFakeConcrntApp();
+			const started = await services[0].start({ purpose: 'signin', mode: 'switch' });
+			expect(await Promise.all(services.map(s => s.poll(started.pollToken, { purpose: 'signin' })))).toEqual([null, null]);
+			await services[1].receivePost({ id_token: app.approve(started.postUri) });
+			const results = await Promise.all(services.map(s => s.poll(started.pollToken, { purpose: 'signin' })));
+			for (const r of results) expect(r).toMatchObject({ status: 'ok', identity: { ccid: app.ccid } });
+			expect(results.filter(r => r!.first)).toHaveLength(1);
+			expect(results[0]!.proofToken).toBe(results[1]!.proofToken);
+		}
+		// 残る鍵には、どれも期限が付いている
+		for (const key of await redisA.keys('*')) expect(await redisA.ttl(key), key).toBeGreaterThan(0);
+	});
+});

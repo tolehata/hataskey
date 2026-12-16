@@ -4,10 +4,17 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DataSource } from 'typeorm';
+import type * as Redis from 'ioredis';
 import { entities } from '@/postgres.js';
+import type { Config } from '@/config.js';
+import type { IdService } from '@/core/IdService.js';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { MiHataConcrntSignin } from '@/models/HataConcrntSignin.js';
+import { MiUser } from '@/models/User.js';
+import type { MiMeta } from '@/models/Meta.js';
+import type { HataConcrntSigninsRepository, UsersRepository } from '@/models/_.js';
 import { HataConcrntSignin1797400000000 } from '../../migration/1797400000000-hata-concrnt-signin.js';
 
 const url = process.env.HATA_CONCRNT_SIGNIN_TEST_URL;
@@ -35,7 +42,7 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 	beforeAll(async () => {
 		db = await new DataSource({ type: 'postgres', url, entities, schema, synchronize: false, extra: { options: '-c search_path=' + schema } }).initialize();
 		await db.query('CREATE SCHEMA "' + schema + '"');
-		await db.query('CREATE TABLE "user" ("id" varchar(32) PRIMARY KEY)');
+		await db.query('CREATE TABLE "user" ("id" varchar(32) PRIMARY KEY, "isSuspended" boolean NOT NULL DEFAULT false)');
 		await db.query('CREATE TABLE "registration_application" ("id" varchar(32) PRIMARY KEY)');
 		await db.query('CREATE TABLE "meta" ("id" varchar(32) PRIMARY KEY)');
 		await db.query(`INSERT INTO "meta" ("id") VALUES ('x')`);
@@ -131,5 +138,164 @@ describe.skipIf(!url)('コンカレントでのログインの連携の表（Pos
 		expect((await db.query('SELECT "id" FROM "hata_concrnt_signin" ORDER BY "id"') as { id: string }[]).map(r => r.id)).toEqual(['r2', 'r3']);
 		await db.query(`DELETE FROM "registration_application" WHERE "id" = 'a1'`);
 		expect((await db.query('SELECT "id" FROM "hata_concrnt_signin" ORDER BY "id"') as { id: string }[]).map(r => r.id)).toEqual(['r3']);
+	});
+
+	describe('HataConcrntSigninService', () => {
+		let ids = 0;
+		let service: HataConcrntSigninService;
+		const identity = (ccid: string) => ({ ccid, name: 'ふゆ', domain: 'concrnt.example' });
+		type Row = { id: string; ccid: string; userId: string | null; applicationId: string | null };
+		const all = async () => await db.query('SELECT "id","ccid","userId","applicationId" FROM "hata_concrnt_signin" ORDER BY "ccid"') as Row[];
+		const count = async (table: string) => Number((await db.query(`SELECT count(*) AS n FROM "${table}"`))[0].n);
+
+		beforeEach(() => {
+			service = new HataConcrntSigninService(
+				{ url: 'https://hata.example' } as Config,
+				{ enableConcrntSignin: true } as MiMeta,
+				{} as Redis.Redis,
+				db,
+				db.getRepository(MiHataConcrntSignin) as HataConcrntSigninsRepository,
+				db.getRepository(MiUser) as UsersRepository,
+				{ gen: () => `s${++ids}` } as IdService,
+			);
+		});
+		afterEach(async () => {
+			await db.query('DROP TRIGGER IF EXISTS "test_fail_insert" ON "hata_concrnt_signin"');
+		});
+
+		test('link を 2 人が同じ ccid で同時に：片方が linked、片方が taken', async () => {
+			for (let i = 0; i < 10; i++) {
+				await db.query('TRUNCATE "hata_concrnt_signin"');
+				const results = await Promise.all([service.link('u1', identity('con1a')), service.link('u2', identity('con1a'))]);
+				expect(results.toSorted()).toEqual(['linked', 'taken']);
+				expect(await all()).toMatchObject([{ ccid: 'con1a', userId: results[0] === 'linked' ? 'u1' : 'u2' }]);
+			}
+		});
+
+		// 2 つの取引が、どちらも「空いている」と見てから書く形を必ず作る
+		test('link：どちらも空いていると見たあとに書いても、一意制約で片方だけになる', async () => {
+			let waiting = 0;
+			let release!: () => void;
+			const both = new Promise<void>(r => { release = r; });
+			const raced = async (userId: string, ccid: string) => {
+				const s = new HataConcrntSigninService(
+					{ url: 'https://hata.example' } as Config, { enableConcrntSignin: true } as MiMeta, {} as Redis.Redis,
+					{ transaction: (fn: Parameters<DataSource['transaction']>[1]) => db.transaction(async manager => {
+						const repository = manager.getRepository(MiHataConcrntSignin);
+						const insertRow = repository.insert.bind(repository);
+						vi.spyOn(repository, 'insert').mockImplementation(async row => {
+							if (++waiting === 2) release();
+							await both;
+							return await insertRow(row);
+						});
+						vi.spyOn(manager, 'getRepository').mockReturnValue(repository as never);
+						return await fn(manager);
+					}) } as unknown as DataSource,
+					db.getRepository(MiHataConcrntSignin) as HataConcrntSigninsRepository, db.getRepository(MiUser) as UsersRepository, { gen: () => `s${++ids}` } as IdService);
+				return await s.link(userId, identity(ccid)).catch(e => e.reason ?? e);
+			};
+			expect((await Promise.all([raced('u1', 'con1a'), raced('u2', 'con1a')])).sort()).toEqual(['linked', 'taken']);
+			await db.query('TRUNCATE "hata_concrnt_signin"');
+			expect((await Promise.all([raced('u1', 'con1a'), raced('u1', 'con1b')])).sort()).toEqual(['alreadyHasLink', 'linked']);
+			await db.query('TRUNCATE "hata_concrnt_signin"');
+			expect(await Promise.all([raced('u1', 'con1a'), raced('u1', 'con1a')])).toEqual(['linked', 'linked']);
+			expect(await all()).toHaveLength(1);
+		});
+
+		test('link：いない人への連携は、外部キーのエラーのまま投げる', async () => {
+			expect(await failedConstraint(service.link('nobody', identity('con1a')))).toBe('FK_hata_concrnt_signin_user');
+		});
+
+		test('move：以前の人から移る。もう一度呼んでも同じ', async () => {
+			await service.link('u1', identity('con1a'));
+			expect(await service.canMove('con1a', 'u2')).toBe(true);
+			await service.move('u2', identity('con1a'));
+			await service.move('u2', identity('con1a'));
+			expect(await all()).toMatchObject([{ ccid: 'con1a', userId: 'u2' }]);
+			expect(await service.show('u1')).toBeNull();
+		});
+
+		test('move：挿入の直前で失敗すると、以前の行が残る', async () => {
+			await service.link('u1', identity('con1a'));
+			const before = await all();
+			await db.query(`CREATE OR REPLACE FUNCTION "${schema}"."test_fail_insert"() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'test failure'; END $$ LANGUAGE plpgsql`);
+			await db.query(`CREATE TRIGGER "test_fail_insert" BEFORE INSERT ON "hata_concrnt_signin" FOR EACH ROW EXECUTE FUNCTION "${schema}"."test_fail_insert"()`);
+			await expect(service.move('u2', identity('con1a'))).rejects.toThrow('test failure');
+			expect(await all()).toEqual(before);
+		});
+
+		test('move：以前の持ち主が凍結中なら moveForbidden で、行は変わらない', async () => {
+			await service.link('u1', identity('con1a'));
+			const before = await all();
+			await db.query(`UPDATE "user" SET "isSuspended" = true WHERE "id" = 'u1'`);
+			expect(await service.canMove('con1a', 'u2')).toBe(false);
+			await expect(service.move('u2', identity('con1a'))).rejects.toMatchObject({ reason: 'moveForbidden' });
+			expect(await all()).toEqual(before);
+		});
+
+		test('move：自分に別の連携があれば alreadyHasLink で、行は変わらない', async () => {
+			await service.link('u1', identity('con1a'));
+			await service.link('u2', identity('con1b'));
+			const before = await all();
+			expect(await service.canMove('con1a', 'u2')).toBe(false);
+			await expect(service.move('u2', identity('con1a'))).rejects.toMatchObject({ reason: 'alreadyHasLink' });
+			expect(await all()).toEqual(before);
+		});
+
+		test('move：以前の持ち主が審査中の申請なら移り、申請は残る', async () => {
+			await db.transaction(manager => service.attachApplication(manager, 'a1', identity('con1a')));
+			expect(await service.canMove('con1a', 'u2')).toBe(true);
+			await service.move('u2', identity('con1a'));
+			expect(await all()).toMatchObject([{ ccid: 'con1a', userId: 'u2', applicationId: null }]);
+			expect(await count('registration_application')).toBe(2);
+		});
+
+		test('move を 2 人が同時に：行は 1 つで、どちらかの人のもの', async () => {
+			for (let i = 0; i < 10; i++) {
+				await db.query('TRUNCATE "hata_concrnt_signin"');
+				await db.transaction(manager => service.attachApplication(manager, 'a1', identity('con1a')));
+				await Promise.all([service.move('u1', identity('con1a')), service.move('u2', identity('con1a'))]);
+				const rows = await all();
+				expect(rows).toHaveLength(1);
+				expect(['u1', 'u2']).toContain(rows[0].userId);
+			}
+		});
+
+		test('attachApplication：taken のとき、呼び出し側の取引ごと戻る（申請の行も残らない）', async () => {
+			await service.link('u1', identity('con1a'));
+			await expect(db.transaction(async manager => {
+				await manager.query(`INSERT INTO "registration_application" ("id") VALUES ('a3')`);
+				await service.attachApplication(manager, 'a3', identity('con1a'));
+			})).rejects.toMatchObject({ reason: 'taken' });
+			expect(await count('registration_application')).toBe(2);
+		});
+
+		// 呼び出し側が taken を飲み込んではいけないことの記録
+		test('attachApplication：taken を取引の中で捕まえて続けても、PostgreSQL が取引を止めている', async () => {
+			await service.link('u1', identity('con1a'));
+			await expect(db.transaction(async manager => {
+				await service.attachApplication(manager, 'a1', identity('con1a')).catch(() => {});
+				await manager.query('SELECT 1');
+			})).rejects.toMatchObject({ driverError: { code: '25P02' } });
+		});
+
+		test('承認で人に移り、取引が失敗すれば申請のまま。拒否で消える。行が無ければ何もしない', async () => {
+			await db.transaction(manager => service.attachApplication(manager, 'a1', identity('con1a')));
+			await expect(db.transaction(async manager => {
+				await service.approveApplication(manager, 'a1', 'u1', new Date());
+				throw new Error('rollback');
+			})).rejects.toThrow('rollback');
+			expect(await all()).toMatchObject([{ userId: null, applicationId: 'a1' }]);
+			const now = new Date('2026-12-20T00:00:00Z');
+			await db.transaction(manager => service.approveApplication(manager, 'a1', 'u1', now));
+			expect(await service.show('u1')).toMatchObject({ ccid: 'con1a', applicationId: null, linkedAt: now });
+			await db.transaction(manager => service.approveApplication(manager, 'a2', 'u2', now));
+			await db.transaction(manager => service.attachApplication(manager, 'a2', identity('con1b')));
+			expect(await service.forApplications(['a1', 'a2'])).toEqual(new Map([['a2', identity('con1b')]]));
+			await db.transaction(manager => service.deleteForApplication(manager, 'a2'));
+			expect(await all()).toHaveLength(1);
+			await service.unlink('u1');
+			expect(await all()).toEqual([]);
+		});
 	});
 });

@@ -41,6 +41,16 @@ describe('ConcrntProofStore', () => {
 		expect(a.expiresAt).toBe(Math.floor(Date.now() / 1000) + 3600);
 	});
 
+	test('券を置けなかったときの例外に、中身（ccid など）を持たせない', async () => {
+		fake.set = async (...args) => {
+			throw Object.assign(new Error(`ERR ${args[1]}`), { command: { name: 'set', args } });
+		};
+		const error = await store.issue('identity', identity).then(() => null, e => e);
+		expect(error).toBeInstanceOf(Error);
+		expect(Object.keys(error)).toEqual([]);
+		expect(`${error.message}${error.stack}`).not.toContain(identity.ccid);
+	});
+
 	test('種類ごとの期限が決まっている', () => {
 		expect(PROOF_TTL).toEqual({ 'second-factor': 300, 'identity': 3600, 'elsewhere': 300, 'move': 300 });
 	});
@@ -378,6 +388,24 @@ describe('RedisAuthStore', () => {
 		expect(fake.expiresInMs('hata:concrnt-signin:k')).toBe(1_000);
 	});
 
+	test('期限に端数があっても、EX は整数にする（本物の Redis は端数を断る）', async () => {
+		await store.put('k', 'v', now() + 10.7);
+		expect(fake.expiresInMs('hata:concrnt-signin:k')).toBe(10_000);
+		await expect(fake.set('x', 'v', 'EX', 1.5)).rejects.toThrow('not an integer');
+	});
+
+	// ioredis は、失敗した命令と引数（値に ID Token が入る）を例外に付ける
+	test('書き込みの失敗の例外に、値・元の文・原因を持たせない', async () => {
+		fake.set = async (...args) => {
+			throw Object.assign(new Error(`ERR ${args[1]}`), { command: { name: 'set', args } });
+		};
+		const error = await store.put('k', 'SECRET', now() + 300).then(() => null, e => e);
+		expect(error).toBeInstanceOf(Error);
+		expect(Object.keys(error)).toEqual([]);
+		expect(error.cause).toBeUndefined();
+		expect(`${error.message}${error.stack}`).not.toContain('SECRET');
+	});
+
 	test('無い鍵は null', async () => {
 		expect(await store.get('none')).toBeNull();
 		expect(await store.consume('none')).toBeNull();
@@ -477,6 +505,7 @@ describe('偽のコンカレントのアプリと ConcrntAuth', () => {
 		const auth = redisAuth();
 		const a = await auth.start({ returnTo: '/a' });
 		const b = await auth.start({ returnTo: '/b' });
+		// aud には要求ごとの URL（n を含む）が入るので、nonce だけを差し替えた応答は aud の照合で落ちる
 		const nonce = app.deny(b.fragmentUri).nonce;
 		await expect(auth.exchange({ id_token: app.approve(a.fragmentUri, { nonce }) })).rejects.toMatchObject(invalidIdToken);
 	});
