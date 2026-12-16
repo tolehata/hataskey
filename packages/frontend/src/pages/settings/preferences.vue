@@ -1402,6 +1402,7 @@ import MkTextarea from '@/components/MkTextarea.vue';
 import { store } from '@/store.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { federationAvatarShapeUpdate } from '@/utility/federation-avatar-shape.js'; // 旗鯖fork: アイコンの形を必要なときだけ送る
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { miLocalStorage } from '@/local-storage.js';
@@ -1572,10 +1573,14 @@ watch([
 	squareAvatars,
 	setFederationAvatarShape,
 ], () => {
-	misskeyApi('i/update', {
-		setFederationAvatarShape: $i.policies.canSetFederationAvatarShape ? setFederationAvatarShape.value : false,
-		isSquareAvatars: prefer.s.squareAvatars,
+	// 旗鯖fork: 反映がオフのまま形だけ変えたときや、サーバー側と同じ値は送らない
+	const update = federationAvatarShapeUpdate({
+		allowed: $i.policies.canSetFederationAvatarShape,
+		enabled: setFederationAvatarShape.value,
+		square: prefer.s.squareAvatars,
+		current: $i,
 	});
+	if (update != null) misskeyApi('i/update', update);
 });
 
 watch([
