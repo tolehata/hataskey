@@ -65151,7 +65151,7 @@ export interface Locale extends ILocale {
                  */
                 "linkHeading": string;
                 /**
-                 * Concrnt v2のタイムライン閲覧・投稿・画像・返信・引用・リアクション・通知を利用できます。外部アカウント連携と一緒に使えます。
+                 * Concrnt v2のタイムライン閲覧・投稿・画像・返信・引用・リアクション・通知を利用できます。
                  */
                 "linkLead": string;
                 /**

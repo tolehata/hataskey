@@ -16685,7 +16685,7 @@ _hata:
       reenterSubkey: "Re-enter subkey"
       checkAgain: "Check again"
       linkHeading: "Link Concrnt"
-      linkLead: "Use Concrnt v2 timelines, posting, images, replies, quotes, reactions and notifications. Works alongside external account linking."
+      linkLead: "Use Concrnt v2 timelines, posting, images, replies, quotes, reactions and notifications."
       linkLimit: "You can link one Concrnt account to this {localInstanceName} account."
       startLink: "Start linking"
       enable: "Use Concrnt integration"

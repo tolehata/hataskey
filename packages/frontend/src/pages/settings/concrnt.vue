@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <template>
 <SearchMarker path="/settings/concrnt" :label="i18n.ts._hata._concrnt._settings.title" :keywords="['concrnt', 'concurrent', 'コンカレント', '外部連携']" icon="concrnt-icon">
-	<ConcrntSettings/>
+	<!-- 旗鯖fork: 設定が 1 つのカードになった。このページは次の段階で外部アカウント連携のページにまとめるまでの間、アカウントのタブだけを出す。 -->
+	<ConcrntSettings section="account"/>
 </SearchMarker>
 </template>
 

@@ -16836,7 +16836,7 @@ _hata:
       reenterSubkey: "サブキーを再入力"
       checkAgain: "もう一度確認"
       linkHeading: "コンカレントと連携"
-      linkLead: "Concrnt v2のタイムライン閲覧・投稿・画像・返信・引用・リアクション・通知を利用できます。外部アカウント連携と一緒に使えます。"
+      linkLead: "Concrnt v2のタイムライン閲覧・投稿・画像・返信・引用・リアクション・通知を利用できます。"
       linkLimit: "この{localInstanceName}アカウントに、1つのConcrntアカウントを連携できます。"
       startLink: "連携を開始"
       enable: "コンカレント連携を利用する"

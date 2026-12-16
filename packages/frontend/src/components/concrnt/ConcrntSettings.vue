@@ -2,76 +2,69 @@
 <template>
 <div class="hatady-scope concrnt-ui" data-hatady-theme="hataskey" data-connection-settings @keydown.esc="onEscape">
 	<div class="connection-settings">
-		<header class="connection-header">
-			<span class="connection-mark"><i class="concrnt-icon" aria-hidden="true"></i></span>
-			<div><span class="connection-eyebrow">{{ localInstanceName }} / {{ i18n.ts.settings }}</span><h1>{{ settingsCopy.title }}</h1></div>
-		</header>
-		<nav v-if="step === 0" class="connection-nav" :aria-label="settingsCopy.settingsTitle">
-			<HyCapsule :modelValue="section" :options="sections" :label="settingsCopy.settingsTitle" @update:modelValue="changeSection"/>
-		</nav>
 		<p class="connection-live" role="status" aria-live="polite" aria-atomic="true">{{ notice }}</p>
 		<p v-if="error" :id="errorId" class="connection-alert" role="alert">{{ error }}</p>
 		<p v-else-if="!linked && concrntState.error" class="connection-alert" role="alert">{{ concrntState.error }}</p>
-		<p v-if="!concrntState.initialized" class="connection-description" role="status">{{ settingsCopy.checking }}</p>
 
-		<section v-if="step !== 0" class="connection-card" :aria-busy="busy">
-			<ol class="connection-steps" :aria-label="settingsCopy.steps">
-				<li :aria-current="step === 1 ? 'step' : undefined"><b>1</b>{{ settingsCopy.stepServer }}</li>
-				<li :aria-current="step === 2 ? 'step' : undefined"><b>2</b>{{ settingsCopy.stepAuth }}</li>
-				<li :aria-current="step === 3 ? 'step' : undefined"><b>3</b>{{ settingsCopy.stepConfirm }}</li>
-			</ol>
-			<form v-if="step === 1" @submit.prevent="checkDomain">
-				<h2><i class="ti ti-world" aria-hidden="true"></i>{{ settingsCopy.domainHeading }}</h2>
-				<p class="connection-description">{{ settingsCopy.domainLead }}</p>
-				<label class="connection-field" :for="domainId">{{ settingsCopy.domainLabel }}
-					<input :id="domainId" ref="domainInput" v-model="domainDraft" type="text" inputmode="url" autocomplete="off" autocapitalize="off" :spellcheck="false" placeholder="social.example" :disabled="busy" :aria-invalid="!!error" :aria-describedby="error ? errorId : undefined"/>
-				</label>
-				<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ settingsCopy.domainNote }}</span></p>
-				<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="cancelLink">{{ settingsCopy.back }}</button><button type="submit" class="hy-primary" :disabled="busy || !domainDraft.trim()">{{ busy ? settingsCopy.checkingShort : settingsCopy.checkServer }}<i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
-			</form>
-			<form v-else-if="step === 2" @submit.prevent="connect">
-				<h2><i class="ti ti-key" aria-hidden="true"></i>{{ settingsCopy.subkeyHeading }}</h2>
-				<ConcrntServerIdentity v-if="checkedServer" :server="checkedServer"/>
-				<p :id="secretHelpId" class="connection-note"><i class="ti ti-lock" aria-hidden="true"></i><span>{{ settingsCopy.subkeyNote }}</span></p>
-				<label class="connection-field" :for="secretId">{{ settingsCopy.subkeyLabel }}
-					<input :id="secretId" ref="secretInput" v-model="secretDraft" type="password" autocomplete="off" autocapitalize="off" :spellcheck="false" :disabled="busy" :aria-invalid="!!error" :aria-describedby="error ? secretHelpId + ' ' + errorId : secretHelpId" @paste="pasteSecret"/>
-				</label>
-				<fieldset class="connection-choice-group" :disabled="busy">
-					<legend>{{ settingsCopy.saveHeading }}</legend>
-					<label class="connection-choice"><input v-model="saveDraft" data-settings-search-key="link-save-device" type="radio" :name="saveGroup" value="device"/><span><strong>{{ settingsCopy.saveDeviceDefault }}</strong><small>{{ settingsCopy.saveDeviceNote }}</small></span></label>
-					<label class="connection-choice"><input v-model="saveDraft" data-settings-search-key="link-save-session" type="radio" :name="saveGroup" value="session"/><span><strong>{{ settingsCopy.saveSession }}</strong><small>{{ settingsCopy.saveSessionNote }}</small></span></label>
-				</fieldset>
-				<p class="connection-note"><i class="ti ti-device-desktop" aria-hidden="true"></i><span>{{ settingsCopyX.saveScopeNote({ localInstanceName }) }}</span></p>
-				<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="backToDomain">{{ settingsCopy.backToServer }}</button><button type="button" class="hy-secondary" :disabled="busy" @click="cancelLink">{{ settingsCopy.cancel }}</button><button type="submit" class="hy-primary" :disabled="busy || !secretDraft.trim()">{{ busy ? settingsCopy.checkingAuth : settingsCopy.linkWithSubkey }}</button></div>
-			</form>
-			<div v-else class="connection-empty">
-				<i class="ti ti-circle-check" aria-hidden="true"></i><h2>{{ settingsCopy.linked }}</h2>
-				<p class="connection-description">{{ activeProfile?.name || 'Concrnt' }}</p>
-				<ConcrntServerIdentity v-if="linkedServer" :server="linkedServer" centered/>
-				<dl class="connection-account-id"><dt>{{ settingsCopy.accountId }}</dt><dd>{{ concrntState.connection?.ccid }}</dd></dl>
-				<div class="connection-actions"><button ref="completedButton" type="button" class="hy-primary" @click="finishLink">{{ settingsCopy.goToSettings }}<i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
-			</div>
-		</section>
+		<section v-if="section !== 'login'" class="connection-card" :aria-labelledby="titleId" :aria-busy="busy">
+			<ConnectionServiceHead service="concrnt" :sub="headSub" :status="statusText" :muted="statusMuted" :titleId="titleId"/>
 
-		<template v-else>
-			<div v-if="linked && statusExplanation" class="connection-alert" role="alert">
-				<strong>{{ statusLabel }}</strong><p>{{ statusExplanation }}</p>
-				<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="concrntState.status === 'reauth' ? beginLink() : recheck()">{{ concrntState.status === 'reauth' ? settingsCopy.reenterSubkey : settingsCopy.checkAgain }}</button></div>
+			<div v-if="section === 'account' && step !== 0" class="connection-confirm">
+				<ol class="connection-steps" :aria-label="settingsCopy.steps">
+					<li :aria-current="step === 1 ? 'step' : undefined"><b>1</b>{{ settingsCopy.stepServer }}</li>
+					<li :aria-current="step === 2 ? 'step' : undefined"><b>2</b>{{ settingsCopy.stepAuth }}</li>
+					<li :aria-current="step === 3 ? 'step' : undefined"><b>3</b>{{ settingsCopy.stepConfirm }}</li>
+				</ol>
+				<form v-if="step === 1" @submit.prevent="checkDomain">
+					<h3><i class="ti ti-world" aria-hidden="true"></i>{{ settingsCopy.domainHeading }}</h3>
+					<p class="connection-description">{{ settingsCopy.domainLead }}</p>
+					<label class="connection-field" :for="domainId">{{ settingsCopy.domainLabel }}
+						<input :id="domainId" ref="domainInput" v-model="domainDraft" type="text" inputmode="url" autocomplete="off" autocapitalize="off" :spellcheck="false" placeholder="social.example" :disabled="busy" :aria-invalid="!!error" :aria-describedby="error ? errorId : undefined"/>
+					</label>
+					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ settingsCopy.domainNote }}</span></p>
+					<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="cancelLink">{{ settingsCopy.back }}</button><button type="submit" class="hy-primary" :disabled="busy || !domainDraft.trim()">{{ busy ? settingsCopy.checkingShort : settingsCopy.checkServer }}<i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
+				</form>
+				<form v-else-if="step === 2" @submit.prevent="connect">
+					<h3><i class="ti ti-key" aria-hidden="true"></i>{{ settingsCopy.subkeyHeading }}</h3>
+					<ConcrntServerIdentity v-if="checkedServer" :server="checkedServer"/>
+					<p :id="secretHelpId" class="connection-note"><i class="ti ti-lock" aria-hidden="true"></i><span>{{ settingsCopy.subkeyNote }}</span></p>
+					<label class="connection-field" :for="secretId">{{ settingsCopy.subkeyLabel }}
+						<input :id="secretId" ref="secretInput" v-model="secretDraft" type="password" autocomplete="off" autocapitalize="off" :spellcheck="false" :disabled="busy" :aria-invalid="!!error" :aria-describedby="error ? secretHelpId + ' ' + errorId : secretHelpId" @paste="pasteSecret"/>
+					</label>
+					<fieldset class="connection-choice-group" :disabled="busy">
+						<legend>{{ settingsCopy.saveHeading }}</legend>
+						<label class="connection-choice"><input v-model="saveDraft" data-settings-search-key="link-save-device" type="radio" :name="saveGroup" value="device"/><span><strong>{{ settingsCopy.saveDeviceDefault }}</strong><small>{{ settingsCopy.saveDeviceNote }}</small></span></label>
+						<label class="connection-choice"><input v-model="saveDraft" data-settings-search-key="link-save-session" type="radio" :name="saveGroup" value="session"/><span><strong>{{ settingsCopy.saveSession }}</strong><small>{{ settingsCopy.saveSessionNote }}</small></span></label>
+					</fieldset>
+					<p class="connection-note"><i class="ti ti-device-desktop" aria-hidden="true"></i><span>{{ settingsCopyX.saveScopeNote({ localInstanceName }) }}</span></p>
+					<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="backToDomain">{{ settingsCopy.backToServer }}</button><button type="button" class="hy-secondary" :disabled="busy" @click="cancelLink">{{ settingsCopy.cancel }}</button><button type="submit" class="hy-primary" :disabled="busy || !secretDraft.trim()">{{ busy ? settingsCopy.checkingAuth : settingsCopy.linkWithSubkey }}</button></div>
+				</form>
+				<div v-else class="connection-empty">
+					<i class="ti ti-circle-check" aria-hidden="true"></i><h3>{{ settingsCopy.linked }}</h3>
+					<p class="connection-description">{{ activeProfile?.name || 'Concrnt' }}</p>
+					<ConcrntServerIdentity v-if="linkedServer" :server="linkedServer" centered/>
+					<dl class="connection-account-id"><dt>{{ settingsCopy.accountId }}</dt><dd>{{ concrntState.connection?.ccid }}</dd></dl>
+					<div class="connection-actions"><button ref="completedButton" type="button" class="hy-primary" @click="finishLink">{{ settingsCopy.goToSettings }}<i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>
+				</div>
 			</div>
-			<template v-if="section === 'account'">
-				<section v-if="!linked" class="connection-card connection-empty">
-					<i class="concrnt-icon" aria-hidden="true"></i><h2>{{ settingsCopy.linkHeading }}</h2>
-					<p class="connection-description">{{ settingsCopy.linkLead }}</p>
-					<p class="connection-description">{{ settingsCopyX.linkLimit({ localInstanceName }) }}</p>
-					<div class="connection-actions"><button ref="linkButton" type="button" class="hy-primary" :disabled="busy || !concrntState.initialized" @click="beginLink"><i class="ti ti-link" aria-hidden="true"></i>{{ settingsCopy.startLink }}</button></div>
-				</section>
-				<template v-else>
-					<section class="connection-card">
+
+			<template v-else>
+				<div v-if="linked && statusExplanation" class="connection-alert" role="alert">
+					<strong>{{ statusLabel }}</strong><p>{{ statusExplanation }}</p>
+					<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="concrntState.status === 'reauth' ? beginLink() : recheck()">{{ concrntState.status === 'reauth' ? settingsCopy.reenterSubkey : settingsCopy.checkAgain }}</button></div>
+				</div>
+
+				<template v-if="section === 'account'">
+					<template v-if="!linked">
+						<p class="connection-description">{{ settingsCopy.linkLead }}</p>
+						<p class="connection-description">{{ settingsCopyX.linkLimit({ localInstanceName }) }}</p>
+						<div class="connection-actions"><button ref="linkButton" type="button" class="hy-primary" :disabled="busy || !concrntState.initialized" @click="beginLink"><i class="ti ti-link" aria-hidden="true"></i>{{ accountCopy.link }}</button></div>
+					</template>
+					<template v-else>
 						<div class="connection-identity">
 							<img v-if="activeAvatar" :src="activeAvatar" class="connection-avatar" alt=""/>
 							<span v-else class="connection-avatar"><i class="ti ti-user" aria-hidden="true"></i></span>
 							<div class="connection-identity-text"><strong>{{ activeProfile?.name || 'Concrnt' }}</strong><ConcrntServerIdentity v-if="linkedServer" :server="linkedServer"/></div>
-							<span class="connection-status" :data-muted="concrntState.status !== 'connected'">{{ statusLabel }}</span>
 						</div>
 						<label class="connection-row"><span><strong>{{ settingsCopy.enable }}</strong><small>{{ settingsCopy.enableNote }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="settingsCopy.enable" :checked="concrntState.settings.enabled" :disabled="busy" @change="updateBoolean('enabled', $event)"/></span></label>
 						<p v-if="!concrntState.settings.enabled" class="connection-note"><i class="ti ti-player-pause" aria-hidden="true"></i><span>{{ settingsCopy.pausedNote }}</span></p>
@@ -80,58 +73,53 @@
 							<h3 :id="confirmTitleId">{{ settingsCopy.unlinkQuestion }}</h3><p class="connection-description">{{ settingsCopyX.unlinkNote({ localInstanceName }) }}</p>
 							<div class="connection-actions"><button ref="cancelConfirmButton" type="button" class="hy-secondary" :disabled="busy" @click="closeConfirmation">{{ settingsCopy.keep }}</button><button type="button" class="hy-secondary connection-danger" :disabled="busy" @click="confirmUnlink">{{ settingsCopy.unlink }}</button></div>
 						</div>
-					</section>
-					<section class="connection-card">
-						<h2><i class="ti ti-shield-check" aria-hidden="true"></i>{{ settingsCopy.connectionHeading }}</h2>
-						<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.stepServer }}</strong><small>Concrnt v2</small></span><ConcrntServerIdentity v-if="linkedServer" :server="linkedServer"/></div>
-						<dl class="connection-account-id"><dt>{{ settingsCopy.accountId }}</dt><dd>{{ concrntState.connection?.ccid }}</dd></dl>
-						<fieldset class="connection-choice-group" :disabled="busy">
-							<legend>{{ settingsCopy.saveHeading }}</legend>
-							<label class="connection-choice"><input type="radio" :aria-label="settingsCopy.saveDevice" :name="saveGroup" value="device" :checked="concrntState.settings.save === 'device'" @change="updateSave('device', $event)"/><span><strong>{{ settingsCopy.saveDevice }}</strong><small>{{ settingsCopy.saveDeviceNote }}</small></span></label>
-							<label class="connection-choice"><input type="radio" :aria-label="settingsCopy.saveSession" :name="saveGroup" value="session" :checked="concrntState.settings.save === 'session'" @change="updateSave('session', $event)"/><span><strong>{{ settingsCopy.saveSession }}</strong><small>{{ settingsCopy.saveSessionNote }}</small></span></label>
-						</fieldset>
-						<p class="connection-note"><i class="ti ti-lock" aria-hidden="true"></i><span>{{ settingsCopyX.notBackedUp({ localInstanceName }) }}</span></p>
-					</section>
+						<details class="connection-details">
+							<summary>{{ settingsCopy.connectionHeading }}</summary>
+							<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.stepServer }}</strong><small>Concrnt v2</small></span><ConcrntServerIdentity v-if="linkedServer" :server="linkedServer"/></div>
+							<dl class="connection-account-id"><dt>{{ settingsCopy.accountId }}</dt><dd>{{ concrntState.connection?.ccid }}</dd></dl>
+							<fieldset class="connection-choice-group" :disabled="busy">
+								<legend>{{ settingsCopy.saveHeading }}</legend>
+								<label class="connection-choice"><input type="radio" :aria-label="settingsCopy.saveDevice" :name="saveGroup" value="device" :checked="concrntState.settings.save === 'device'" @change="updateSave('device', $event)"/><span><strong>{{ settingsCopy.saveDevice }}</strong><small>{{ settingsCopy.saveDeviceNote }}</small></span></label>
+								<label class="connection-choice"><input type="radio" :aria-label="settingsCopy.saveSession" :name="saveGroup" value="session" :checked="concrntState.settings.save === 'session'" @change="updateSave('session', $event)"/><span><strong>{{ settingsCopy.saveSession }}</strong><small>{{ settingsCopy.saveSessionNote }}</small></span></label>
+							</fieldset>
+							<p class="connection-note"><i class="ti ti-lock" aria-hidden="true"></i><span>{{ settingsCopyX.notBackedUp({ localInstanceName }) }}</span></p>
+						</details>
+					</template>
 				</template>
-			</template>
 
-			<template v-else-if="section === 'display' && linked">
-				<section class="connection-card">
-					<h2><i class="ti ti-user" aria-hidden="true"></i>{{ settingsCopy.profileHeading }}</h2>
+				<template v-else-if="section === 'display' && linked">
+					<h2 class="connection-section"><i class="ti ti-user" aria-hidden="true"></i>{{ settingsCopy.profileHeading }}</h2>
 					<p class="connection-description">{{ settingsCopy.profileLead }}</p>
 					<label class="connection-field" :for="profileId">{{ settingsCopy.profile }}<select :id="profileId" :aria-label="settingsCopy.profile" :value="concrntState.settings.profile" :disabled="busy || !concrntState.profiles.length" @change="updateProfile"><option v-if="!concrntState.profiles.length" :value="concrntState.settings.profile">{{ settingsCopy.profileUnavailable }}</option><option v-for="profile in concrntState.profiles" :key="profile.id" :value="profile.id">{{ profile.name || profile.id }}</option></select></label>
 					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ settingsCopy.profileNote }}</span></p>
-				</section>
-				<section class="connection-card">
-					<h2><i class="concrnt-icon" aria-hidden="true"></i>{{ settingsCopy.featuresHeading }}</h2>
-					<div class="connection-feature"><span><i class="ti ti-layout-list" aria-hidden="true"></i>{{ settingsCopy.featureTimeline }}</span><small>{{ settingsCopy.featureTimelineNote }}</small></div>
-					<div class="connection-feature"><span><i class="ti ti-pencil" aria-hidden="true"></i>{{ settingsCopy.featurePost }}</span><small>{{ settingsCopy.featurePostNote }}</small></div>
-					<div class="connection-feature"><span><i class="ti ti-mood-smile" aria-hidden="true"></i>{{ settingsCopy.featureReactions }}</span><small>{{ settingsCopy.featureReactionsNote }}</small></div>
-					<div class="connection-feature"><span><i class="ti ti-bell" aria-hidden="true"></i>{{ settingsCopy.notifications }}</span><small>{{ settingsCopy.featureNotificationsNote }}</small></div>
-					<details class="connection-details"><summary>{{ settingsCopy.quoteHeading }}</summary><p>{{ settingsCopy.quoteNote }}</p></details>
 					<div class="connection-actions"><MkA class="hy-primary" to="/concrnt"><i class="ti ti-arrow-right" aria-hidden="true"></i>{{ settingsCopy.open }}</MkA></div>
-				</section>
-			</template>
+					<details class="connection-details">
+						<summary>{{ settingsCopy.featuresHeading }}</summary>
+						<div class="connection-feature"><span><i class="ti ti-layout-list" aria-hidden="true"></i>{{ settingsCopy.featureTimeline }}</span><small>{{ settingsCopy.featureTimelineNote }}</small></div>
+						<div class="connection-feature"><span><i class="ti ti-pencil" aria-hidden="true"></i>{{ settingsCopy.featurePost }}</span><small>{{ settingsCopy.featurePostNote }}</small></div>
+						<div class="connection-feature"><span><i class="ti ti-mood-smile" aria-hidden="true"></i>{{ settingsCopy.featureReactions }}</span><small>{{ settingsCopy.featureReactionsNote }}</small></div>
+						<div class="connection-feature"><span><i class="ti ti-bell" aria-hidden="true"></i>{{ settingsCopy.notifications }}</span><small>{{ settingsCopy.featureNotificationsNote }}</small></div>
+						<details class="connection-details"><summary>{{ settingsCopy.quoteHeading }}</summary><p>{{ settingsCopy.quoteNote }}</p></details>
+					</details>
+				</template>
 
-			<section v-else-if="section === 'notifications' && linked" class="connection-card">
-				<h2><i class="ti ti-bell" aria-hidden="true"></i>{{ settingsCopy.notificationsHeading }}</h2>
-				<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.notificationTarget }}</strong><ConcrntServerIdentity v-if="linkedServer" :server="linkedServer"/></span><span class="connection-value">{{ activeProfile?.name || concrntState.settings.profile }}</span></div>
-				<label class="connection-row"><span><strong>{{ settingsCopy.showNotifications }}</strong><small>{{ settingsCopyX.showNotificationsNote({ localInstanceName }) }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="settingsCopy.showNotifications" :checked="concrntState.settings.notifications" :disabled="busy" @change="updateBoolean('notifications', $event)"/></span></label>
-				<label class="connection-row"><span><strong>{{ settingsCopy.popup }}</strong><small>{{ settingsCopy.popupNote }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="settingsCopy.popup" :checked="concrntState.settings.popups" :disabled="busy || !concrntState.settings.notifications" @change="updateBoolean('popups', $event)"/></span></label>
-				<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ settingsCopy.readNote }}</span></p>
-				<p v-if="!concrntState.settings.enabled" class="connection-note"><i class="ti ti-player-pause" aria-hidden="true"></i><span>{{ settingsCopy.pausedNotificationsNote }}</span></p>
-			</section>
+				<template v-else-if="section === 'notifications' && linked">
+					<h2 class="connection-section"><i class="ti ti-bell" aria-hidden="true"></i>{{ settingsCopy.notificationsHeading }}</h2>
+					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.notificationTarget }}</strong><ConcrntServerIdentity v-if="linkedServer" :server="linkedServer"/></span><span class="connection-value">{{ activeProfile?.name || concrntState.settings.profile }}</span></div>
+					<label class="connection-row"><span><strong>{{ settingsCopy.showNotifications }}</strong><small>{{ settingsCopyX.showNotificationsNote({ localInstanceName }) }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="settingsCopy.showNotifications" :checked="concrntState.settings.notifications" :disabled="busy" @change="updateBoolean('notifications', $event)"/></span></label>
+					<label class="connection-row"><span><strong>{{ settingsCopy.popup }}</strong><small>{{ settingsCopy.popupNote }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="settingsCopy.popup" :checked="concrntState.settings.popups" :disabled="busy || !concrntState.settings.notifications" @change="updateBoolean('popups', $event)"/></span></label>
+					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ settingsCopy.readNote }}</span></p>
+					<p v-if="!concrntState.settings.enabled" class="connection-note"><i class="ti ti-player-pause" aria-hidden="true"></i><span>{{ settingsCopy.pausedNotificationsNote }}</span></p>
+				</template>
 
-			<template v-else-if="section === 'data'">
-				<section class="connection-card">
-					<h2><i class="ti ti-device-desktop" aria-hidden="true"></i>{{ settingsCopy.dataHeading }}</h2>
-					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.connectionInfo }}</strong><small>{{ settingsCopy.notSynced }}</small></span><span class="connection-value">{{ !linked ? settingsCopy.statusUnlinked : concrntState.settings.save === 'device' ? settingsCopy.saveDevice : settingsCopy.saveSession }}</span></div>
+				<template v-else-if="section === 'data'">
+					<div v-if="!linked" class="connection-actions"><button type="button" class="hy-secondary" @click="emit('openAccount')">{{ accountCopy.goToAccount }}</button></div>
+					<h2 class="connection-section"><i class="ti ti-device-desktop" aria-hidden="true"></i>{{ settingsCopy.dataHeading }}</h2>
+					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.connectionInfo }}</strong><small>{{ settingsCopy.notSynced }}</small></span><span class="connection-value">{{ connectionInfoValue }}</span></div>
 					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.readStatus }}</strong><small>{{ settingsCopy.readStatusNote }}</small></span><span class="connection-value">{{ settingsCopy.onThisDevice }}</span></div>
 					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.sendResults }}</strong><small>{{ settingsCopy.sendResultsNote }}</small></span><span class="connection-value">{{ settingsCopy.keptWhileNeeded }}</span></div>
 					<p class="connection-note"><i class="ti ti-lock" aria-hidden="true"></i><span>{{ settingsCopyX.notInBackups({ localInstanceName }) }}</span></p>
-				</section>
-				<section class="connection-card">
-					<h2><i class="ti ti-database" aria-hidden="true"></i>{{ settingsCopy.cacheHeading }}</h2>
+					<h2 class="connection-section"><i class="ti ti-database" aria-hidden="true"></i>{{ settingsCopy.cacheHeading }}</h2>
 					<p class="connection-description">{{ settingsCopy.cacheLead }}</p>
 					<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="openConfirmation('cache', $event)"><i class="ti ti-trash" aria-hidden="true"></i>{{ settingsCopy.clearCache }}</button></div>
 					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ settingsCopy.clearCacheNote }}</span></p>
@@ -139,20 +127,22 @@
 						<h3 :id="confirmTitleId">{{ settingsCopy.clearCacheQuestion }}</h3><p class="connection-description">{{ settingsCopy.clearCacheConfirmNote }}</p>
 						<div class="connection-actions"><button ref="cancelConfirmButton" type="button" class="hy-secondary" :disabled="busy" @click="closeConfirmation">{{ settingsCopy.keep }}</button><button type="button" class="hy-secondary connection-danger" :disabled="busy" @click="confirmCache">{{ settingsCopy.clearCacheConfirm }}</button></div>
 					</div>
-				</section>
-			</template>
+				</template>
 
-			<section v-else class="connection-card connection-empty"><i class="ti ti-link" aria-hidden="true"></i><h2>{{ settingsCopy.linkHeading }}</h2><p class="connection-description">{{ settingsCopy.linkToUse }}</p><div class="connection-actions"><button type="button" class="hy-primary" :disabled="busy || !concrntState.initialized" @click="beginLink">{{ settingsCopy.startLink }}</button></div></section>
-		</template>
+				<!-- 表示・通知のタブで、連携していないとき -->
+				<div v-else class="connection-actions"><button type="button" class="hy-secondary" @click="emit('openAccount')">{{ accountCopy.goToAccount }}</button></div>
+			</template>
+		</section>
 	</div>
 </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import { instanceName } from '@@/js/config.js';
 import type { ConcrntServerInfo } from '@/utility/concrnt/server-info.js';
-import HyCapsule from '@/components/HyCapsule.vue';
+import ConnectionServiceHead from '@/components/external-account/ConnectionServiceHead.vue';
+import type { ConnectionTab } from '@/components/external-account/connection-tabs.js';
 import ConcrntServerIdentity from '@/components/concrnt/ConcrntServerIdentity.vue';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
@@ -164,15 +154,18 @@ import { requestConcrntConsent } from '@/utility/concrnt/consent.js';
 import './concrnt-ui.css';
 const settingsCopy = i18n.ts._hata._concrnt._settings;
 const settingsCopyX = i18n.tsx._hata._concrnt._settings;
+const accountCopy = i18n.ts._hata._externalAccount;
+
+// 旗鯖fork: 外部アカウント連携の設定にならべる 1 枚のカードにした。見出しとタブはページが持ち、ここは処理を変えない。
+const props = defineProps<{
+	section: ConnectionTab;
+}>();
+
+const emit = defineEmits<{
+	(ev: 'openAccount'): void;
+}>();
 
 const localInstanceName = computed(() => instance.name || instanceName);
-const section = ref('account');
-const sections = [
-	{ value: 'account', label: settingsCopy.tabAccount, icon: 'ti ti-user' },
-	{ value: 'display', label: settingsCopy.tabDisplay, icon: 'ti ti-layout-list' },
-	{ value: 'notifications', label: settingsCopy.notifications, icon: 'ti ti-bell' },
-	{ value: 'data', label: settingsCopy.tabData, icon: 'ti ti-database' },
-];
 const step = ref<0 | 1 | 2 | 3>(0);
 const domainDraft = ref('');
 const checkedDomain = ref('');
@@ -195,6 +188,18 @@ const linkedServer = computed(() => {
 });
 const statusLabels = { connected: settingsCopy.statusConnected, unlinked: settingsCopy.statusUnlinked, paused: settingsCopy.statusPaused, offline: settingsCopy.statusOffline, reauth: settingsCopy.statusReauth, unknownAuth: settingsCopy.statusUnknownAuth };
 const statusLabel = computed(() => statusLabels[concrntState.status]);
+// 旗鯖fork: 状態をまだ読み込んでいないうちは「未連携」と言い切らない。
+const statusText = computed(() => !concrntState.initialized ? settingsCopy.checking : !linked.value ? settingsCopy.statusUnlinked : statusLabel.value);
+const statusMuted = computed(() => !concrntState.initialized || !linked.value || concrntState.status !== 'connected');
+const connectionInfoValue = computed(() => !concrntState.initialized ? settingsCopy.checking : !linked.value ? settingsCopy.statusUnlinked : concrntState.settings.save === 'device' ? settingsCopy.saveDevice : settingsCopy.saveSession);
+const headSub = computed(() => {
+	if (props.section === 'display' || props.section === 'notifications') {
+		if (!linked.value) return accountCopy.linkToUse;
+		return `${activeProfile.value?.name || 'Concrnt'}・${concrntState.connection?.domain ?? ''}`;
+	}
+	if (props.section === 'data' && linked.value) return `${activeProfile.value?.name || 'Concrnt'}・${concrntState.connection?.domain ?? ''}`;
+	return accountCopy.concrntSummary;
+});
 const statusExplanation = computed(() => {
 	if (['offline', 'unknownAuth', 'reauth'].includes(concrntState.status) && concrntState.error) return concrntState.error;
 	if (concrntState.status === 'offline') return settingsCopy.offlineNote;
@@ -203,6 +208,7 @@ const statusExplanation = computed(() => {
 	return '';
 });
 const id = useId();
+const titleId = `${id}-title`;
 const domainId = `${id}-domain`;
 const secretId = `${id}-secret`;
 const secretHelpId = `${id}-secret-help`;
@@ -250,15 +256,18 @@ async function beginLink() {
 	domainInput.value?.focus();
 }
 
-async function cancelLink() {
-	if (busy.value) return;
+function resetLink() {
 	actionGeneration++;
 	clearSecret();
 	checkedDomain.value = '';
 	checkedServer.value = null;
 	step.value = 0;
-	section.value = 'account';
 	error.value = '';
+}
+
+async function cancelLink() {
+	if (busy.value) return;
+	resetLink();
 	await nextTick();
 	linkButton.value?.focus();
 }
@@ -332,15 +341,15 @@ function finishLink() {
 	clearSecret();
 	checkedDomain.value = '';
 	step.value = 0;
-	section.value = 'account';
 }
 
-function changeSection(value: string) {
-	section.value = value;
+// 旗鯖fork: タブを替えたとき。確認中（busy）の連携は止めず、待機中の手順だけをサブキーごと片付ける（フォーカスは動かさない）。
+watch(() => props.section, () => {
 	confirmation.value = null;
 	error.value = '';
 	notice.value = '';
-}
+	if ((step.value === 1 || step.value === 2) && !busy.value) resetLink();
+});
 
 async function perform(action: () => Promise<void> | void, success: string) {
 	if (busy.value) return false;
@@ -422,7 +431,7 @@ async function confirmCache() {
 function onEscape() {
 	if (busy.value) return;
 	if (confirmation.value) closeConfirmation();
-	else if (step.value === 1 || step.value === 2) cancelLink();
+	else if ((step.value === 1 || step.value === 2) && props.section === 'account') cancelLink();
 }
 
 onMounted(async () => {

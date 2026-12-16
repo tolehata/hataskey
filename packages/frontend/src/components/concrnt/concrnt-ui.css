@@ -141,3 +141,7 @@
 .concrnt-ui .connection-service-text small { margin-top: 2px; color: var(--hy-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .concrnt-ui .connection-beta { display: inline-block; padding: 1px 6px; margin-left: 4px; border: 1px solid var(--hy-border); border-radius: 6px; color: var(--hy-muted); font-size: 10px; font-weight: 700; vertical-align: 2px; }
 .concrnt-ui .connection-service + .connection-row { margin-top: 10px; }
+
+/* 旗鯖fork: コンカレントのカード（見出しのあとの並びと、1 枚のカードの中の小見出し）。 */
+.concrnt-ui .connection-service + :is(.connection-identity, .connection-description, .connection-alert, .connection-confirm, .connection-section) { margin-top: 16px; }
+.concrnt-ui .connection-card h2.connection-section:not(.connection-service + *) { margin-top: 22px; }

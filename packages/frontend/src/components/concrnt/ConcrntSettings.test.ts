@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { createApp, h, nextTick } from 'vue';
+import { createApp, h, nextTick, ref } from 'vue';
 import ConcrntSettings from './ConcrntSettings.vue';
+import type { ConnectionTab } from '@/components/external-account/connection-tabs.js';
 import { concrntState } from '@/utility/concrnt/runtime.js';
 import { instance } from '@/instance.js';
 
 const calls = vi.hoisted(() => ({
 	initialize: vi.fn(), checkDomain: vi.fn(), link: vi.fn(), update: vi.fn(),
-	unlink: vi.fn(), recheck: vi.fn(), clearCache: vi.fn(), consent: vi.fn(),
+	unlink: vi.fn(), recheck: vi.fn(), clearCache: vi.fn(), consent: vi.fn(), openAccount: vi.fn(),
 }));
 
 vi.mock('@/utility/concrnt/consent.js', () => ({ requestConcrntConsent: calls.consent }));
@@ -80,21 +81,22 @@ function setLinked() {
 	];
 }
 
-async function mountSettings() {
+async function mountSettings(initial: ConnectionTab = 'account') {
 	const target = window.document.createElement('main');
 	window.document.body.append(target);
-	const app = createApp({ render: () => h(ConcrntSettings) });
+	const section = ref<ConnectionTab>(initial);
+	const app = createApp({ render: () => h(ConcrntSettings, { section: section.value, onOpenAccount: calls.openAccount }) });
 	app.component('MkA', { props: ['to'], setup: (props, { slots }) => () => h('a', { href: props.to }, slots.default?.()) });
 	app.mount(target);
 	let mounted = true;
 	const unmount = () => { if (mounted) { app.unmount(); target.remove(); mounted = false; } };
 	cleanups.push(unmount);
 	await flush();
-	return { target, unmount };
+	return { target, unmount, section };
 }
 
 async function reachSecret(target: HTMLElement) {
-	button(target, '連携を開始').click();
+	button(target, '連携する').click();
 	await flush();
 	fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 	submit(target);
@@ -128,11 +130,14 @@ afterEach(() => {
 describe('Concrnt settings connection', () => {
 	test('keeps its own name and updates the local server name without hard-coding it', async () => {
 		const { target } = await mountSettings();
-		expect(target.querySelector('h1')?.textContent).toBe('コンカレント連携(BETA)');
-		expect(target.querySelector('header')?.textContent).toContain('検証サーバー / 設定');
+		expect(target.querySelector('.connection-service strong')?.textContent).toContain('コンカレント');
+		expect(target.querySelector('.connection-beta')?.textContent).toBe('BETA');
+		expect(target.querySelector('h1, header, .connection-nav')).toBeNull();
+		expect(target.textContent).toContain('検証サーバーアカウントに、1つのConcrntアカウントを連携できます');
+		expect(target.textContent).not.toContain('外部アカウント連携と一緒に使えます');
 		instance.name = '別のサーバー';
 		await flush();
-		expect(target.querySelector('header')?.textContent).toContain('別のサーバー / 設定');
+		expect(target.textContent).toContain('別のサーバーアカウントに、1つのConcrntアカウントを連携できます');
 		expect(calls.initialize).toHaveBeenCalledOnce();
 		concrntState.error = 'コンカレントの保存データを消去できませんでした。';
 		await flush();
@@ -142,7 +147,7 @@ describe('Concrnt settings connection', () => {
 	test('asks for the external server consent before checking the domain and stops when declined', async () => {
 		calls.consent.mockResolvedValue(false);
 		const { target } = await mountSettings();
-		button(target, '連携を開始').click();
+		button(target, '連携する').click();
 		await flush();
 		fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 		submit(target);
@@ -162,7 +167,7 @@ describe('Concrnt settings connection', () => {
 	test('requires successful domain verification before exposing the secret field', async () => {
 		calls.checkDomain.mockRejectedValue(new Error('unsupported'));
 		const { target } = await mountSettings();
-		button(target, '連携を開始').click();
+		button(target, '連携する').click();
 		await flush();
 		const domain = target.querySelector<HTMLInputElement>('input[type="text"]')!;
 		expect(window.document.activeElement).toBe(domain);
@@ -213,7 +218,7 @@ describe('Concrnt settings connection', () => {
 		concrntState.error = '以前の接続エラー';
 		calls.checkDomain.mockRejectedValue({ ...cause, message: 'private-response-content' });
 		const { target } = await mountSettings();
-		button(target, '連携を開始').click();
+		button(target, '連携する').click();
 		await flush();
 		fill(target.querySelector<HTMLInputElement>('input[type="text"]')!, 'social.example');
 		submit(target);
@@ -343,8 +348,7 @@ describe('Concrnt local settings', () => {
 	test('shows the connected server name, icon and domain independently of the profile and local server', async () => {
 		setLinked();
 		concrntState.server = { domain: 'social.example', name: '接続先のサーバー', iconUrl: 'https://social.example/icon.webp' };
-		const { target } = await mountSettings();
-		expect(target.querySelector('header')?.textContent).toContain('検証サーバー / 設定');
+		const { target, section } = await mountSettings();
 		expect(target.querySelector('.connection-identity-text > strong')?.textContent).toBe('メイン');
 		for (const identity of target.querySelectorAll('.connection-server')) {
 			expect(identity.querySelector('.connection-server-name')?.textContent).toBe('接続先のサーバー');
@@ -352,7 +356,7 @@ describe('Concrnt local settings', () => {
 			expect(identity.querySelector('img')?.getAttribute('src')).toBe(`https://proxy.example/avatar?url=${encodeURIComponent('https://social.example/icon.webp')}`);
 			expect(identity.querySelector('img')?.getAttribute('referrerpolicy')).toBe('no-referrer');
 		}
-		button(target, '通知').click();
+		section.value = 'notifications';
 		await flush();
 		expect(target.querySelector('.connection-server-name')?.textContent).toBe('接続先のサーバー');
 	});
@@ -441,9 +445,7 @@ describe('Concrnt local settings', () => {
 
 	test('profile selection sends the profile id rather than its URI', async () => {
 		setLinked();
-		const { target } = await mountSettings();
-		button(target, '表示・投稿').click();
-		await flush();
+		const { target } = await mountSettings('display');
 		const select = target.querySelector('select')!;
 		select.value = 'work';
 		select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -467,9 +469,7 @@ describe('Concrnt local settings', () => {
 
 	test('notification controls persist independently and disable popups when collection is off', async () => {
 		setLinked();
-		const { target } = await mountSettings();
-		button(target, '通知').click();
-		await flush();
+		const { target } = await mountSettings('notifications');
 		const switches = target.querySelectorAll<HTMLInputElement>('input[role="switch"]');
 		switches[0].checked = false;
 		switches[0].dispatchEvent(new Event('change', { bubbles: true }));
@@ -495,14 +495,12 @@ describe('Concrnt local settings', () => {
 		button(target, '連携を解除').click();
 		await flush();
 		expect(calls.unlink).toHaveBeenCalledOnce();
-		expect(window.document.activeElement).toBe(button(target, '連携を開始'));
+		expect(window.document.activeElement).toBe(button(target, '連携する'));
 	});
 
 	test('clearing display data uses only the cache operation after confirmation', async () => {
 		setLinked();
-		const { target } = await mountSettings();
-		button(target, '絵文字・データ').click();
-		await flush();
+		const { target } = await mountSettings('data');
 		button(target, '表示キャッシュを消去').click();
 		await flush();
 		expect(calls.clearCache).not.toHaveBeenCalled();
@@ -513,5 +511,138 @@ describe('Concrnt local settings', () => {
 		expect(calls.unlink).not.toHaveBeenCalled();
 		expect(calls.update).not.toHaveBeenCalled();
 		expect(window.document.activeElement).toBe(button(target, '表示キャッシュを消去'));
+	});
+
+	test('keeps the connection details in one collapsed block on the account tab', async () => {
+		setLinked();
+		const { target } = await mountSettings();
+		const details = target.querySelector('details.connection-details')!;
+		expect(details.querySelector('summary')?.textContent).toBe('接続と保存');
+		expect(details.querySelector('.connection-account-id dd')?.textContent).toBe('con1example');
+		expect(details.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+		expect(details.textContent).toContain('Concrnt v2');
+		expect(details.textContent).toContain('設定バックアップには含めません');
+	});
+
+	test('keeps the available features and the quote note in a collapsed block on the display tab', async () => {
+		setLinked();
+		const { target } = await mountSettings('display');
+		const blocks = Array.from(target.querySelectorAll('details.connection-details'));
+		expect(blocks.some(block => block.textContent?.includes('この連携で利用する機能') && block.textContent.includes('引用の表示について'))).toBe(true);
+		expect(target.querySelector('a[href="/concrnt"]')).not.toBeNull();
+	});
+
+	test('keeps the reauthentication notice outside the collapsed blocks on every tab', async () => {
+		setLinked();
+		concrntState.status = 'reauth';
+		for (const tab of ['account', 'display', 'notifications', 'data'] as const) {
+			const { target } = await mountSettings(tab);
+			const alert = target.querySelector('.connection-alert[role="alert"]');
+			expect(alert?.closest('details'), tab).toBeNull();
+			expect(alert?.textContent, tab).toContain('連携情報と表示設定は保持されています');
+		}
+	});
+});
+
+describe('Concrnt card inside the unified settings page', () => {
+	test('keeps the searchable root on every tab', async () => {
+		for (const linked of [false, true]) {
+			if (linked) setLinked();
+			for (const tab of ['account', 'login', 'display', 'notifications', 'data'] as const) {
+				const { target, unmount } = await mountSettings(tab);
+				expect(target.querySelectorAll('[data-connection-settings]'), `${tab} linked=${linked}`).toHaveLength(1);
+				unmount();
+			}
+		}
+	});
+
+	test('leaving the account tab resets an idle wizard and erases the secret', async () => {
+		const { target, section } = await mountSettings();
+		const secret = await reachSecret(target);
+		fill(secret, sampleSecret);
+		await flush();
+		section.value = 'display';
+		await flush();
+		expect(secret.value).toBe('');
+		section.value = 'account';
+		await flush();
+		expect(target.querySelector('input[type="password"]')).toBeNull();
+		expect(target.querySelector('input[type="text"]')).toBeNull();
+		expect(button(target, '連携する').disabled).toBe(false);
+		expect(calls.link).not.toHaveBeenCalled();
+	});
+
+	test('leaving the account tab does not abort a running link', async () => {
+		let finish!: () => void;
+		calls.link.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+		const { target, section } = await mountSettings();
+		const secret = await reachSecret(target);
+		fill(secret, sampleSecret);
+		submit(target);
+		await flush();
+		expect(calls.link).toHaveBeenCalledOnce();
+		section.value = 'display';
+		await flush();
+		setLinked();
+		finish();
+		await flush();
+		section.value = 'account';
+		await flush();
+		expect(target.textContent).toContain('アカウントを連携しました');
+		expect(target.querySelector('.connection-account-id dd')?.textContent).toBe('con1example');
+		expect(calls.link).toHaveBeenCalledOnce();
+	});
+
+	test('leaving the account tab keeps a finished link on the completion step', async () => {
+		calls.link.mockImplementation(async () => { setLinked(); });
+		const { target, section } = await mountSettings();
+		const secret = await reachSecret(target);
+		fill(secret, sampleSecret);
+		submit(target);
+		await flush();
+		section.value = 'data';
+		await flush();
+		section.value = 'account';
+		await flush();
+		expect(target.textContent).toContain('アカウントを連携しました');
+	});
+
+	test.each(['account', 'display', 'notifications', 'data'] as const)('does not claim an unknown state is unlinked on the %s tab', async tab => {
+		concrntState.initialized = false;
+		const { target } = await mountSettings(tab);
+		expect(target.textContent).not.toContain('未連携');
+		expect(target.querySelector('.connection-status')?.textContent).toBe('連携情報を確認しています…');
+		if (tab === 'account') expect(button(target, '連携する').disabled).toBe(true);
+	});
+
+	test('cache clearing stays available without a link', async () => {
+		const { target } = await mountSettings('data');
+		button(target, '表示キャッシュを消去').click();
+		await flush();
+		expect(calls.clearCache).not.toHaveBeenCalled();
+		button(target, 'キャッシュを消去').click();
+		await flush();
+		expect(calls.clearCache).toHaveBeenCalledOnce();
+		expect(calls.unlink).not.toHaveBeenCalled();
+	});
+
+	test.each(['display', 'notifications'] as const)('unlinked %s tab only leads to the account tab', async tab => {
+		const { target } = await mountSettings(tab);
+		expect(target.querySelector('select, input[role="switch"], input[type="radio"]')).toBeNull();
+		expect(target.querySelector('.connection-status')?.textContent).toBe('未連携');
+		expect(target.textContent).toContain('アカウントを連携すると、この設定を利用できます');
+		button(target, 'アカウント設定へ').click();
+		await flush();
+		expect(calls.openAccount).toHaveBeenCalledOnce();
+		expect(target.querySelectorAll('button')).toHaveLength(1);
+	});
+
+	test('unlinked data tab keeps the stored-data notes and leads to the account tab', async () => {
+		const { target } = await mountSettings('data');
+		expect(target.textContent).toContain('ほかの端末には同期しません');
+		expect(target.textContent).toContain('既読の記録');
+		button(target, 'アカウント設定へ').click();
+		await flush();
+		expect(calls.openAccount).toHaveBeenCalledOnce();
 	});
 });

@@ -16250,7 +16250,7 @@ _hata:
       reenterSubkey: "重新输入子密钥"
       checkAgain: "再次确认"
       linkHeading: "联动 Concrnt"
-      linkLead: "可以使用 Concrnt v2 的时间线浏览、发帖、图片、回复、引用、回应和通知。可与外部账户联动同时使用。"
+      linkLead: "可以使用 Concrnt v2 的时间线浏览、发帖、图片、回复、引用、回应和通知。"
       linkLimit: "此 {localInstanceName} 账户可以联动 1 个 Concrnt 账户。"
       startLink: "开始联动"
       enable: "使用 Concrnt 联动"

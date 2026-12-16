@@ -16137,7 +16137,7 @@ _hata:
       reenterSubkey: "重新輸入子密鑰"
       checkAgain: "再次確認"
       linkHeading: "聯動 Concrnt"
-      linkLead: "可以使用 Concrnt v2 的時間軸瀏覽、發文、圖片、回覆、引用、反應和通知。可與外部帳戶聯動同時使用。"
+      linkLead: "可以使用 Concrnt v2 的時間軸瀏覽、發文、圖片、回覆、引用、反應和通知。"
       linkLimit: "此 {localInstanceName} 帳戶可以聯動 1 個 Concrnt 帳戶。"
       startLink: "開始聯動"
       enable: "使用 Concrnt 聯動"
