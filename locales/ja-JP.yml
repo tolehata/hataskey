@@ -16889,7 +16889,6 @@ _hata:
       clearCacheQuestion: "表示キャッシュを消去しますか？"
       clearCacheConfirmNote: "取得済みの表示データを消去します。次に開いたときに再取得します。"
       clearCacheConfirm: "キャッシュを消去"
-      statusConnected: "連携済み"
       statusPaused: "一時停止中"
       statusOffline: "確認が必要"
       statusReauth: "再認証が必要"

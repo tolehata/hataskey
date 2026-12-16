@@ -9,10 +9,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i v-if="service === 'concrnt'" class="concrnt-icon"></i>
 		<i v-else class="ti ti-planet"></i>
 	</span>
-	<span class="connection-service-text">
-		<strong :id="titleId">{{ service === 'concrnt' ? copy.serviceConcrnt : copy.serviceMisskey }}<span v-if="service === 'concrnt'" class="connection-beta">BETA</span></strong>
+	<div class="connection-service-text">
+		<!-- tabindex は、ほかのタブの「アカウント設定へ」から移ったときにフォーカスを置くため。 -->
+		<h2 :id="titleId" class="connection-service-name" tabindex="-1">{{ service === 'concrnt' ? copy.serviceConcrnt : copy.serviceMisskey }} <span v-if="service === 'concrnt'" class="connection-beta">BETA</span></h2>
 		<small>{{ sub }}</small>
-	</span>
+	</div>
 	<span class="connection-status" :data-muted="muted ? 'true' : undefined">{{ status }}</span>
 </div>
 </template>

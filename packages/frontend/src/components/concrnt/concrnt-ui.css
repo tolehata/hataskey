@@ -15,8 +15,8 @@
 .concrnt-ui :is(h1, h2, h3, p) { margin: 0; }
 .concrnt-ui .connection-card { min-width: 0; padding: 20px; border: 1px solid var(--hy-border); border-radius: 20px; background: var(--hy-surface); box-shadow: 0 3px 12px rgb(0 0 0 / 4%); }
 .concrnt-ui .connection-card + .connection-card { margin-top: 12px; }
-.concrnt-ui .connection-card h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 16px; line-height: 1.5; }
-.concrnt-ui .connection-card h2 > i { color: var(--hy-accent); }
+.concrnt-ui .connection-card .connection-section { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 16px; line-height: 1.5; }
+.concrnt-ui .connection-card .connection-section > i { color: var(--hy-accent); }
 .concrnt-ui .connection-description { color: var(--hy-muted); font-size: 12px; line-height: 1.65; }
 .concrnt-ui .connection-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding-bottom: 16px; }
 .concrnt-ui .connection-avatar { display: grid; place-items: center; flex: 0 0 56px; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; color: var(--hy-accent); background: var(--hy-soft); font-size: 26px; }
@@ -59,7 +59,7 @@
 .concrnt-ui .connection-live { margin-bottom: 12px; color: var(--hy-accent); font-size: 13px; }
 .concrnt-ui .connection-live:empty { margin: 0; }
 .concrnt-ui .connection-empty { padding-block: 28px; text-align: center; }
-.concrnt-ui .connection-empty h2, .concrnt-ui .connection-empty .connection-actions { justify-content: center; }
+.concrnt-ui .connection-empty .connection-actions { justify-content: center; }
 .concrnt-ui .connection-empty > i { display: block; margin: 0 auto 12px; color: var(--hy-accent); font-size: 32px; }
 .concrnt-ui .connection-choice-group { min-width: 0; margin: 18px 0 0; padding: 0; border: 0; }
 .concrnt-ui .connection-choice-group legend { margin-bottom: 8px; font-size: 13px; font-weight: 700; }
@@ -147,13 +147,44 @@
 .concrnt-ui .connection-service-mark { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 14px; background: var(--hy-soft); font-size: 24px; }
 .concrnt-ui .connection-service-mark > i { font-size: 22px; color: var(--hy-accent); }
 .concrnt-ui .connection-service-text { flex: 1; min-width: 0; }
-.concrnt-ui .connection-service-text strong, .concrnt-ui .connection-service-text small { display: block; }
+.concrnt-ui .connection-service-name { font-size: inherit; line-height: inherit; }
+.concrnt-ui .connection-service-name:focus-visible { outline: 3px solid var(--hy-accent); outline-offset: 3px; border-radius: 6px; }
+.concrnt-ui .connection-service-text small { display: block; }
 .concrnt-ui .connection-service-text small { margin-top: 2px; color: var(--hy-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.concrnt-ui .connection-beta { display: inline-block; padding: 1px 6px; margin-left: 4px; border: 1px solid var(--hy-border); border-radius: 6px; color: var(--hy-muted); font-size: 10px; font-weight: 700; vertical-align: 2px; }
-.concrnt-ui .connection-service + .connection-row { margin-top: 10px; }
+.concrnt-ui .connection-beta { display: inline-block; padding: 1px 6px; border: 1px solid var(--hy-border); border-radius: 6px; color: var(--hy-muted); font-size: 10px; font-weight: 700; vertical-align: 2px; }
+.concrnt-ui :is(.connection-service, .connection-messages) + .connection-row { margin-top: 10px; }
 
 /* 旗鯖fork: コンカレントのカード（見出しのあとの並びと、1 枚のカードの中の小見出し）。 */
-.concrnt-ui .connection-service + :is(.connection-identity, .connection-description, .connection-alert, .connection-confirm, .connection-section) { margin-top: 16px; }
-.concrnt-ui .connection-card h2.connection-section:not(.connection-service + *) { margin-top: 22px; }
+.concrnt-ui :is(.connection-service, .connection-messages) + :is(.connection-identity, .connection-description, .connection-alert, .connection-confirm, .connection-section) { margin-top: 16px; }
+.concrnt-ui .connection-card .connection-section:not(:is(.connection-service, .connection-messages) + *) { margin-top: 22px; }
+/* 旗鯖fork: 見出しのすぐ下に出す知らせとエラー。何も無いときは高さを持たない。 */
+.concrnt-ui .connection-messages > :is(.connection-live:not(:empty), .connection-alert) { margin: 14px 0 0; }
 /* 旗鯖fork: 読み上げにだけ出す知らせ。 */
 .concrnt-ui .connection-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 旗鯖fork: ボタンや注記のすぐ後に来る行は、区切り線が重なって見えないように離す。 */
+.concrnt-ui :is(.connection-actions, .connection-note) + .connection-row { margin-top: 16px; }
+.concrnt-ui .connection-description + :is(.connection-servers, .connection-row) { margin-top: 12px; }
+/* 旗鯖fork: 手順の見出しの絵と字。手順 3 は絵が見出しの外の中央にあるので、フォームの見出しだけに当てる。 */
+.concrnt-ui .connection-confirm form > h3 { display: flex; align-items: center; gap: 8px; }
+.concrnt-ui .connection-confirm form > h3 > i { flex: none; color: var(--hy-accent); }
+
+/* 旗鯖fork: 状態の札は折り返さない。狭い幅では次の行へ送り、名前と説明の幅を残す（上の同じ強さの規則に負けないよう末尾に置く）。 */
+.concrnt-ui .connection-service > .connection-status { flex: none; white-space: nowrap; }
+@container (max-width: 430px) {
+	.concrnt-ui .connection-service { flex-wrap: wrap; row-gap: 8px; }
+	.concrnt-ui .connection-service-text { flex-basis: calc(100% - 56px); }
+	.concrnt-ui .connection-service > .connection-status { margin-inline-start: 56px; }
+
+	/* 旗鯖fork: タブの並びが切れないように、選んでいないタブから先に縮める（5 つになっても収まる）。
+	   選んだ字の幅は HyCapsule が 14px で測った --hy-label-width に合わせ、字の大きさと同じ割合で縮める。 */
+	.connection-page .connection-nav > [data-hy-page-controls] { gap: 1px; padding: 4px; }
+	.connection-page .connection-nav > [data-hy-page-controls] > button { flex-shrink: 1000; width: 44px; min-width: 30px; padding-inline: 0; }
+	.connection-page .connection-nav > [data-hy-page-controls] > button[data-active='true'] { flex-shrink: 1; width: auto; min-width: 0; padding-inline: 7px; gap: 4px; }
+	.connection-page .connection-nav > [data-hy-page-controls] > button > span { inline-size: calc(var(--hy-label-width) * 13 / 14); min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+	.connection-page .connection-nav > [data-hy-page-controls] > button > i { flex: none; }
+}
+/* 旗鯖fork: 320px の端末では、札の左を空けると長い札がカードからはみ出す。 */
+@container (max-width: 280px) {
+	.concrnt-ui .connection-service > .connection-status { margin-inline-start: 0; }
+}

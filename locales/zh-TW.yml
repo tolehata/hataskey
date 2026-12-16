@@ -16190,7 +16190,6 @@ _hata:
       clearCacheQuestion: "要清除顯示快取嗎？"
       clearCacheConfirmNote: "將清除已取得的顯示資料。下次開啟時會重新取得。"
       clearCacheConfirm: "清除快取"
-      statusConnected: "已聯動"
       statusPaused: "已暫停"
       statusOffline: "需要確認"
       statusReauth: "需要重新認證"

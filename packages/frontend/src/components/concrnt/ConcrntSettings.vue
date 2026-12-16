@@ -2,14 +2,16 @@
 <template>
 <div class="hatady-scope concrnt-ui" data-hatady-theme="hataskey" data-connection-settings @keydown.esc="onEscape">
 	<div class="connection-settings">
-		<p class="connection-live" role="status" aria-live="polite" aria-atomic="true">{{ notice }}</p>
-		<!-- 旗鯖fork: 状態を読み込むまでの知らせは、見出しの状態と重ねず読み上げにだけ出す。 -->
-		<p v-if="!concrntState.initialized" class="connection-sr-only" role="status">{{ settingsCopy.checking }}</p>
-		<p v-if="error" :id="errorId" class="connection-alert" role="alert">{{ error }}</p>
-		<p v-else-if="!linked && concrntState.error" class="connection-alert" role="alert">{{ concrntState.error }}</p>
-
 		<section v-if="section !== 'login'" class="connection-card" :aria-labelledby="titleId">
 			<ConnectionServiceHead service="concrnt" :sub="headSub" :status="statusText" :muted="statusMuted" :titleId="titleId"/>
+			<!-- 旗鯖fork: 知らせとエラーは、どの連携先のものか分かるよう、このカードの見出しの下に出す。 -->
+			<div class="connection-messages">
+				<p class="connection-live" role="status" aria-live="polite" aria-atomic="true">{{ notice }}</p>
+				<!-- 旗鯖fork: 状態を読み込むまでの知らせは、見出しの状態と重ねず読み上げにだけ出す。 -->
+				<p v-if="!concrntState.initialized" class="connection-sr-only" role="status">{{ settingsCopy.checking }}</p>
+				<p v-if="error" :id="errorId" class="connection-alert" role="alert">{{ error }}</p>
+				<p v-else-if="!linked && concrntState.error" class="connection-alert" role="alert">{{ concrntState.error }}</p>
+			</div>
 
 			<div v-if="section === 'account' && step !== 0" class="connection-confirm" :aria-busy="busy">
 				<ol class="connection-steps" :aria-label="settingsCopy.steps">
@@ -90,7 +92,7 @@
 				</template>
 
 				<template v-else-if="section === 'display' && linked">
-					<h2 class="connection-section"><i class="ti ti-user" aria-hidden="true"></i>{{ settingsCopy.profileHeading }}</h2>
+					<h3 class="connection-section"><i class="ti ti-user" aria-hidden="true"></i>{{ settingsCopy.profileHeading }}</h3>
 					<p class="connection-description">{{ settingsCopy.profileLead }}</p>
 					<label class="connection-field" :for="profileId">{{ settingsCopy.profile }}<select :id="profileId" :aria-label="settingsCopy.profile" :value="concrntState.settings.profile" :disabled="busy || !concrntState.profiles.length" @change="updateProfile"><option v-if="!concrntState.profiles.length" :value="concrntState.settings.profile">{{ settingsCopy.profileUnavailable }}</option><option v-for="profile in concrntState.profiles" :key="profile.id" :value="profile.id">{{ profile.name || profile.id }}</option></select></label>
 					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ settingsCopy.profileNote }}</span></p>
@@ -106,7 +108,7 @@
 				</template>
 
 				<template v-else-if="section === 'notifications' && linked">
-					<h2 class="connection-section"><i class="ti ti-bell" aria-hidden="true"></i>{{ settingsCopy.notificationsHeading }}</h2>
+					<h3 class="connection-section"><i class="ti ti-bell" aria-hidden="true"></i>{{ settingsCopy.notificationsHeading }}</h3>
 					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.notificationTarget }}</strong><ConcrntServerIdentity v-if="linkedServer" :server="linkedServer"/></span><span class="connection-value">{{ activeProfile?.name || concrntState.settings.profile }}</span></div>
 					<label class="connection-row"><span><strong>{{ settingsCopy.showNotifications }}</strong><small>{{ settingsCopyX.showNotificationsNote({ localInstanceName }) }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="settingsCopy.showNotifications" :checked="concrntState.settings.notifications" :disabled="busy" @change="updateBoolean('notifications', $event)"/></span></label>
 					<label class="connection-row"><span><strong>{{ settingsCopy.popup }}</strong><small>{{ settingsCopy.popupNote }}</small></span><span class="connection-switch"><input type="checkbox" role="switch" :aria-label="settingsCopy.popup" :checked="concrntState.settings.popups" :disabled="busy || !concrntState.settings.notifications" @change="updateBoolean('popups', $event)"/></span></label>
@@ -116,12 +118,12 @@
 
 				<template v-else-if="section === 'data'">
 					<div v-if="!linked" class="connection-actions"><button type="button" class="hy-secondary" @click="emit('openAccount')">{{ accountCopy.goToAccount }}</button></div>
-					<h2 class="connection-section"><i class="ti ti-device-desktop" aria-hidden="true"></i>{{ settingsCopy.dataHeading }}</h2>
+					<h3 class="connection-section"><i class="ti ti-device-desktop" aria-hidden="true"></i>{{ settingsCopy.dataHeading }}</h3>
 					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.connectionInfo }}</strong><small>{{ settingsCopy.notSynced }}</small></span><span class="connection-value">{{ connectionInfoValue }}</span></div>
 					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.readStatus }}</strong><small>{{ settingsCopy.readStatusNote }}</small></span><span class="connection-value">{{ settingsCopy.onThisDevice }}</span></div>
 					<div class="connection-row" data-stack="true"><span><strong>{{ settingsCopy.sendResults }}</strong><small>{{ settingsCopy.sendResultsNote }}</small></span><span class="connection-value">{{ settingsCopy.keptWhileNeeded }}</span></div>
 					<p class="connection-note"><i class="ti ti-lock" aria-hidden="true"></i><span>{{ settingsCopyX.notInBackups({ localInstanceName }) }}</span></p>
-					<h2 class="connection-section"><i class="ti ti-database" aria-hidden="true"></i>{{ settingsCopy.cacheHeading }}</h2>
+					<h3 class="connection-section"><i class="ti ti-database" aria-hidden="true"></i>{{ settingsCopy.cacheHeading }}</h3>
 					<p class="connection-description">{{ settingsCopy.cacheLead }}</p>
 					<div class="connection-actions"><button type="button" class="hy-secondary" :disabled="busy" @click="openConfirmation('cache', $event)"><i class="ti ti-trash" aria-hidden="true"></i>{{ settingsCopy.clearCache }}</button></div>
 					<p class="connection-note"><i class="ti ti-info-circle" aria-hidden="true"></i><span>{{ settingsCopy.clearCacheNote }}</span></p>
@@ -188,7 +190,7 @@ const linkedServer = computed(() => {
 	if (!domain) return null;
 	return concrntState.server?.domain === domain ? concrntState.server : normalizeConcrntServerInfo(domain, null);
 });
-const statusLabels = { connected: settingsCopy.statusConnected, unlinked: settingsCopy.statusUnlinked, paused: settingsCopy.statusPaused, offline: settingsCopy.statusOffline, reauth: settingsCopy.statusReauth, unknownAuth: settingsCopy.statusUnknownAuth };
+const statusLabels = { connected: accountCopy.statusLinked, unlinked: settingsCopy.statusUnlinked, paused: settingsCopy.statusPaused, offline: settingsCopy.statusOffline, reauth: settingsCopy.statusReauth, unknownAuth: settingsCopy.statusUnknownAuth };
 const statusLabel = computed(() => statusLabels[concrntState.status]);
 // 旗鯖fork: 状態をまだ読み込んでいないうちは「未連携」と言い切らない。
 const statusText = computed(() => !concrntState.initialized ? settingsCopy.checking : !linked.value ? settingsCopy.statusUnlinked : statusLabel.value);

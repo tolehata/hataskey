@@ -16738,7 +16738,6 @@ _hata:
       clearCacheQuestion: "Clear display cache?"
       clearCacheConfirmNote: "Clears display data already fetched. It will be fetched again the next time you open it."
       clearCacheConfirm: "Clear cache"
-      statusConnected: "Linked"
       statusPaused: "Paused"
       statusOffline: "Needs checking"
       statusReauth: "Needs re-authentication"

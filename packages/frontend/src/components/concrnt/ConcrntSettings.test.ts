@@ -130,7 +130,7 @@ afterEach(() => {
 describe('Concrnt settings connection', () => {
 	test('keeps its own name and updates the local server name without hard-coding it', async () => {
 		const { target } = await mountSettings();
-		expect(target.querySelector('.connection-service strong')?.textContent).toContain('コンカレント');
+		expect(target.querySelector('.connection-service h2')?.textContent).toContain('コンカレント');
 		expect(target.querySelector('.connection-beta')?.textContent).toBe('BETA');
 		expect(target.querySelector('h1, header, .connection-nav')).toBeNull();
 		expect(target.textContent).toContain('検証サーバーアカウントに、1つのConcrntアカウントを連携できます');
@@ -570,6 +570,38 @@ describe('Concrnt card inside the unified settings page', () => {
 		expect(target.querySelector('input[type="text"]')).toBeNull();
 		expect(button(target, '連携する').disabled).toBe(false);
 		expect(calls.link).not.toHaveBeenCalled();
+	});
+
+	test('shows its notices and errors inside the card, right under the heading', async () => {
+		concrntState.initialized = false;
+		concrntState.error = '保存領域を利用できませんでした。';
+		const { target } = await mountSettings();
+		const card = target.querySelector('section.connection-card')!;
+		const messages = card.querySelector('.connection-service')!.nextElementSibling!;
+		const live = messages.querySelector('.connection-live')!;
+		expect(live.getAttribute('role')).toBe('status');
+		expect(live.getAttribute('aria-live')).toBe('polite');
+		expect(messages.querySelector('.connection-alert')?.getAttribute('role')).toBe('alert');
+		expect(messages.querySelector('.connection-alert')?.textContent).toBe(concrntState.error);
+		expect(messages.querySelector('.connection-sr-only')?.getAttribute('role')).toBe('status');
+		// カードの外（2 枚のカードの間）には何も出さない。
+		for (const node of target.querySelectorAll('[role="status"], [role="alert"]')) expect(card.contains(node)).toBe(true);
+	});
+
+	test('names a working connection the same way as the Misskey card', async () => {
+		setLinked();
+		const { target } = await mountSettings();
+		expect(target.querySelector('.connection-status')?.textContent).toBe('連携中');
+	});
+
+	test('keeps the headings inside the card one level below its name', async () => {
+		setLinked();
+		for (const tab of ['account', 'display', 'notifications', 'data'] as const) {
+			const { target, unmount } = await mountSettings(tab);
+			expect(Array.from(target.querySelectorAll('h2'), node => node.textContent), tab).toEqual(['コンカレント BETA']);
+			if (tab !== 'account') expect(target.querySelectorAll('h3.connection-section').length, tab).toBeGreaterThan(0);
+			unmount();
+		}
 	});
 
 	test('leaving the account tab does not abort a running link', async () => {

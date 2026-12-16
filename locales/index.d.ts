@@ -65363,10 +65363,6 @@ export interface Locale extends ILocale {
                  */
                 "clearCacheConfirm": string;
                 /**
-                 * 連携済み
-                 */
-                "statusConnected": string;
-                /**
                  * 一時停止中
                  */
                 "statusPaused": string;

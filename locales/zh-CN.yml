@@ -16303,7 +16303,6 @@ _hata:
       clearCacheQuestion: "要清除显示缓存吗？"
       clearCacheConfirmNote: "将清除已获取的显示数据。下次打开时会重新获取。"
       clearCacheConfirm: "清除缓存"
-      statusConnected: "已联动"
       statusPaused: "已暂停"
       statusOffline: "需要确认"
       statusReauth: "需要重新认证"

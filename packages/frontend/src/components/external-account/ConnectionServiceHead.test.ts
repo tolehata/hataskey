@@ -25,7 +25,10 @@ describe('ConnectionServiceHead', () => {
 		const root = mount({ service: 'concrnt', sub: copy.concrntSummary, status: copy.statusUnlinked, muted: true, titleId: 't-con' });
 		const title = root.querySelector('#t-con');
 		expect(title?.textContent).toContain(copy.serviceConcrnt);
-		expect(title?.textContent).toContain('BETA');
+		expect(title?.querySelector('.connection-beta')?.textContent).toBe('BETA');
+		// 狭い幅で次の行に落ちても左に余白が残らないよう、BETA との間は余白でなく空白で空ける。
+		expect(title?.textContent).toBe(`${copy.serviceConcrnt} BETA`);
+		expect(title?.tagName).toBe('H2');
 		expect(root.querySelector('.connection-status')?.getAttribute('data-muted')).toBe('true');
 		expect(root.textContent).toContain(copy.concrntSummary);
 	});
@@ -33,7 +36,10 @@ describe('ConnectionServiceHead', () => {
 	test('misskey shows its name without BETA', () => {
 		const root = mount({ service: 'misskey', sub: copy.misskeySummary, status: copy.statusLinked, titleId: 't-mi' });
 		const title = root.querySelector('#t-mi');
-		expect(title?.textContent).toContain(copy.serviceMisskey);
+		expect(title?.textContent?.trim()).toBe(copy.serviceMisskey);
+		expect(title?.tagName).toBe('H2');
+		// 「アカウント設定へ」から移ったときに、読み上げの位置を置ける。Tab の順には入れない。
+		expect(title?.getAttribute('tabindex')).toBe('-1');
 		expect(root.textContent).not.toContain('BETA');
 		expect(root.querySelector('.connection-status')?.hasAttribute('data-muted')).toBe(false);
 		expect(root.querySelector('.connection-status')?.textContent).toContain(copy.statusLinked);

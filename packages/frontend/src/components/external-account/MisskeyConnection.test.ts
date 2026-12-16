@@ -74,7 +74,7 @@ function unlink() { Object.assign(prefer.s, { 'external.token': null, 'external.
 describe('Misskey connection card', () => {
 	test('retains the linked account identity under the service name', async () => {
 		const target = await mountCard('account');
-		expect(target.querySelector('.connection-service strong')?.textContent).toContain('Misskey');
+		expect(target.querySelector('.connection-service h2')?.textContent).toContain('Misskey');
 		expect(target.textContent).toContain('@linked-user');
 		expect(target.querySelector('.connection-status')?.textContent).toContain(copy.statusLinked);
 	});
