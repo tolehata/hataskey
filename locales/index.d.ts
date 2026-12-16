@@ -67797,6 +67797,442 @@ export interface Locale extends ILocale {
                  */
                 "missing": string;
             };
+            "_signin": {
+                /**
+                 * コンカレントでログイン
+                 */
+                "signinButton": string;
+                /**
+                 * コンカレントのアプリで承認してください
+                 */
+                "waitTitle": string;
+                /**
+                 * アプリで承認すると、この画面に戻ります。
+                 */
+                "waitLead": string;
+                /**
+                 * アプリを開く
+                 */
+                "openApp": string;
+                /**
+                 * この端末のアプリで開く
+                 */
+                "openHere": string;
+                /**
+                 * 別の端末で承認する
+                 */
+                "otherDevice": string;
+                /**
+                 * アプリで承認できない場合
+                 */
+                "trouble": string;
+                /**
+                 * コンカレントのアプリで読み取ってください
+                 */
+                "qrTitle": string;
+                /**
+                 * コンカレントのアプリで読み取るQRコード
+                 */
+                "qrAlt": string;
+                /**
+                 * アプリに表示される候補から、
+                 * 次と同じ絵文字を選んでください。
+                 */
+                "emojiLead": string;
+                /**
+                 * 確認用の絵文字
+                 */
+                "emojiLabel": string;
+                /**
+                 * 承認を待っています（残り {time}）
+                 */
+                "waiting": ParameterizedString<"time">;
+                /**
+                 * 承認したら、この画面に戻ってください。
+                 */
+                "appReturnNote": string;
+                /**
+                 * 有効期限が切れました
+                 */
+                "expiredTitle": string;
+                /**
+                 * 5分以内に承認されなかったため、確認を終了しました。
+                 */
+                "expiredLead": string;
+                /**
+                 * もう一度確認する
+                 */
+                "retry": string;
+                /**
+                 * ログインは承認されませんでした
+                 */
+                "refusedTitle": string;
+                /**
+                 * アプリで拒否されたか、選択した絵文字が一致しませんでした。ご自身の操作でない場合は、そのまま画面を閉じてください。
+                 */
+                "refusedLead": string;
+                /**
+                 * 確認を開始できませんでした。時間をおいて、もう一度お試しください。
+                 */
+                "startFailed": string;
+                /**
+                 * コンカレント側のアカウントの凍結やサーバーの停止があっても、Hataskeyのアカウントには影響しません。
+                 */
+                "troubleItem1": string;
+                /**
+                 * ユーザー名とパスワードで、いつでもログインできます。
+                 */
+                "troubleItem2": string;
+                /**
+                 * ログイン後に、設定から連携を解除できます。
+                 */
+                "troubleItem3": string;
+                /**
+                 * パスワードでログイン
+                 */
+                "passwordLogin": string;
+                /**
+                 * パスワードを忘れた
+                 */
+                "forgotPassword": string;
+                /**
+                 * 連携しているアカウントがありません
+                 */
+                "unlinkedTitle": string;
+                /**
+                 * 確認済み
+                 */
+                "verified": string;
+                /**
+                 * アカウントID
+                 */
+                "accountId": string;
+                /**
+                 * アカウントを持っている
+                 */
+                "haveAccount": string;
+                /**
+                 * ログインして、このアカウントと連携します
+                 */
+                "haveAccountSub": string;
+                /**
+                 * 登録を申請する
+                 */
+                "applyChoice": string;
+                /**
+                 * メールアドレスとパスワードも設定します
+                 */
+                "applyChoiceSub": string;
+                /**
+                 * アカウントを登録する
+                 */
+                "registerChoice": string;
+                /**
+                 * 登録後に、設定からコンカレントと連携できます
+                 */
+                "registerChoiceSub": string;
+                /**
+                 * 現在、このサーバーでは登録の申請を受け付けていません。
+                 */
+                "closedNote": string;
+                /**
+                 * 登録申請を審査しています
+                 */
+                "pendingTitle": string;
+                /**
+                 * 承認されると、このアカウントでログインできます。結果は、申請時のメールアドレスにお送りします。
+                 */
+                "pendingLead": string;
+                /**
+                 * ログインすると、連携の確認に進みます。
+                 */
+                "linkLoginLead": string;
+                /**
+                 * コンカレントで確認済み
+                 */
+                "confirmedChip": string;
+                /**
+                 * このアカウントでログインしますか？
+                 */
+                "elsewhereTitle": string;
+                /**
+                 * このブラウザで開始した操作であることを確認できませんでした。ご自身のアカウントで、ご自身で操作した場合のみ、ログインしてください。
+                 */
+                "elsewhereLead": string;
+                /**
+                 * ログインしない
+                 */
+                "noLogin": string;
+                /**
+                 * ログイン
+                 */
+                "loginAction": string;
+                /**
+                 * この画面では続けられません
+                 */
+                "elsewhereUnlinkedTitle": string;
+                /**
+                 * このブラウザで開始した操作であることを確認できませんでした。ログイン画面から、もう一度コンカレントで確認してください。
+                 */
+                "elsewhereUnlinkedLead": string;
+                /**
+                 * ログイン画面を開く
+                 */
+                "openSignin": string;
+                /**
+                 * 別のブラウザで開始した場合は、「別の端末で承認する」を使用すると、元の画面で続けられます。
+                 */
+                "elsewhereUnlinkedNote": string;
+                /**
+                 * 有効期限が切れたか、すでに使用された確認です。ログインからやり直してください。
+                 */
+                "landingExpired": string;
+                /**
+                 * アカウントを追加しました
+                 */
+                "accountAdded": string;
+                /**
+                 * アカウントが凍結されています
+                 */
+                "suspendedTitle": string;
+                /**
+                 * このアカウントは、サーバーの利用規約に違反したなどの理由により、凍結されています。詳細については管理者までお問い合わせください。新しいアカウントを作らないでください。
+                 */
+                "suspendedBody": string;
+                /**
+                 * このコンカレントのアカウントは使用できません。管理者にお問い合わせください。
+                 */
+                "moveForbidden": string;
+                /**
+                 * コンカレント連携
+                 */
+                "applyStepLabel": string;
+                /**
+                 * 任意
+                 */
+                "applyOptional": string;
+                /**
+                 * コンカレントのアカウントと連携しますか？
+                 */
+                "applyLinkTitle": string;
+                /**
+                 * 連携すると、承認後にコンカレントでもログインできます。
+                 * この手順は省略できます。登録後に設定から連携することもできます。
+                 */
+                "applyLinkLead": string;
+                /**
+                 * コンカレントのアプリで本人確認を行います。
+                 */
+                "applyLinkBox": string;
+                /**
+                 * コンカレントと連携
+                 */
+                "applyLinkAction": string;
+                /**
+                 * アプリでQRコードを読み取ってください。
+                 */
+                "applyScanLead": string;
+                /**
+                 * コンカレントのアカウントを確認しました
+                 */
+                "applyLinkedTitle": string;
+                /**
+                 * 承認後は、このアカウントでもログインできます。
+                 */
+                "applyLinkedLead": string;
+                /**
+                 * 審査担当者には、アカウントのIDと表示名が表示されます。
+                 */
+                "applyLinkedHint": string;
+                /**
+                 * 連携を取り消す
+                 */
+                "applyUnlink": string;
+                /**
+                 * このコンカレントのアカウントは、すでに別のアカウントまたは申請と連携しているため使用できません。連携せずに申請した場合も、登録後に設定から連携先を変更できます。
+                 */
+                "applyTaken": string;
+                /**
+                 * 別のアカウントで連携
+                 */
+                "applyAnotherAccount": string;
+                /**
+                 * 連携せずに進む
+                 */
+                "applySkip": string;
+                /**
+                 * 確認の有効期限が切れました。もう一度、コンカレントのアプリで承認してください。
+                 */
+                "applyTicketExpired": string;
+                /**
+                 * コンカレント
+                 */
+                "reviewRow": string;
+                /**
+                 * 連携しない
+                 */
+                "reviewNone": string;
+                /**
+                 * 変更
+                 */
+                "reviewChange": string;
+                /**
+                 * 連携したコンカレントのアカウントのIDと表示名は、審査担当者に表示されます。
+                 */
+                "reviewNotePending": string;
+                /**
+                 * コンカレントのアカウントとの連携が有効になり、コンカレントでもログインできます。
+                 */
+                "reviewNoteApproved": string;
+                /**
+                 * コンカレントのアカウントとの連携情報も、その時点で削除します。
+                 */
+                "reviewNoteRejected": string;
+                /**
+                 * コンカレントでのログインも、承認後に利用できます。
+                 */
+                "completeNote": string;
+                /**
+                 * ログイン
+                 */
+                "tabLogin": string;
+                /**
+                 * ログインに使うアカウント
+                 */
+                "settingsCardTitle": string;
+                /**
+                 * 連携したアカウントで、Hataskeyにログインできます。タイムラインや投稿の連携とは別の設定です。
+                 */
+                "settingsCardLead": string;
+                /**
+                 * コンカレントのアプリで承認してログインします
+                 */
+                "settingsSub": string;
+                /**
+                 * 確認中
+                 */
+                "settingsChecking": string;
+                /**
+                 * コンカレントと連携
+                 */
+                "confirmTitle": string;
+                /**
+                 * 本人確認のため、パスワードを入力してください。二要素認証が有効な場合は、確認コードも必要です。
+                 */
+                "confirmLead": string;
+                /**
+                 * Hataskeyのパスワード
+                 */
+                "passwordLabel": string;
+                /**
+                 * 続ける
+                 */
+                "continue": string;
+                /**
+                 * 連携した日
+                 */
+                "linkedAt": string;
+                /**
+                 * 最後に使用した日時
+                 */
+                "lastUsedAt": string;
+                /**
+                 * 連携を解除
+                 */
+                "unlinkAction": string;
+                /**
+                 * コンカレントとの連携を解除しますか？
+                 */
+                "unlinkTitle": string;
+                /**
+                 * 解除すると、コンカレントではログインできなくなります。パスワードでのログインは引き続き利用できます。コンカレント側のアカウントや投稿は削除されません。
+                 */
+                "unlinkLead": string;
+                /**
+                 * このコンカレントのアカウントは、すでに別のHataskeyアカウントまたは申請と連携しています。
+                 */
+                "takenError": string;
+                /**
+                 * 連携先を変更
+                 */
+                "moveAction": string;
+                /**
+                 * 連携先をこのアカウントに変更しますか？
+                 */
+                "moveTitle": string;
+                /**
+                 * 以前の連携は解除され、以前のアカウントにはコンカレントでログインできなくなります。以前のアカウント自体は削除されません。
+                 */
+                "moveLead": string;
+                /**
+                 * このアカウントと連携しますか？
+                 */
+                "linkConfirmTitle": string;
+                /**
+                 * IDがご自身のものであることを確認し、パスワードを入力してください。二要素認証が有効な場合は、確認コードも必要です。
+                 */
+                "linkConfirmLead": string;
+                /**
+                 * コンカレント側のアカウントが凍結された場合
+                 */
+                "detailsSummary": string;
+                /**
+                 * Hataskeyのアカウントはそのまま利用できます。アプリで承認できない場合は、パスワードでログインしてください。連携の解除に、コンカレント側の操作は必要ありません。
+                 */
+                "detailsBody": string;
+                /**
+                 * そのほかのログイン方法
+                 */
+                "othersTitle": string;
+                /**
+                 * パスワード
+                 */
+                "otherPassword": string;
+                /**
+                 * 常に利用できます
+                 */
+                "otherPasswordSub": string;
+                /**
+                 * 設定済み
+                 */
+                "otherPasswordSet": string;
+                /**
+                 * パスキー
+                 */
+                "otherPasskey": string;
+                /**
+                 * 端末の生体認証などでログインします
+                 */
+                "otherPasskeySub": string;
+                /**
+                 * 未登録
+                 */
+                "otherPasskeyNone": string;
+                /**
+                 * 二要素認証
+                 */
+                "otherTwoFactor": string;
+                /**
+                 * コンカレントでのログインにも適用されます
+                 */
+                "otherTwoFactorSub": string;
+                /**
+                 * 無効
+                 */
+                "otherTwoFactorOff": string;
+                /**
+                 * アカウントとセキュリティを開く
+                 */
+                "openSecurity": string;
+                /**
+                 * コンカレントのアカウント
+                 */
+                "adminLabel": string;
+                /**
+                 * 確認済みの情報はIDのみです。表示名とサーバー名は、本人が設定した情報です。承認すると連携が有効になり、拒否すると連携情報は削除されます。
+                 */
+                "adminHint": string;
+            };
             /**
              * CTL（コンカレント）
              */
