@@ -5,7 +5,6 @@
 
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { QueryFailedError } from 'typeorm';
 import type { DataSource, EntityManager } from 'typeorm';
 import type * as Redis from 'ioredis';
 import type { Config } from '@/config.js';
@@ -16,56 +15,13 @@ import type { IdService } from '@/core/IdService.js';
 import { HataConcrntSigninError, HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { createFakeConcrntApp, tamperSignature } from './helpers/concrnt-fake-app.js';
 import type { FakeConcrntApp } from './helpers/concrnt-fake-app.js';
+import { FakeRows, unique } from './helpers/concrnt-fake-rows.js';
 import { FakeRedis } from './helpers/fake-redis.js';
 
 const SEC = 1000;
 const DELIVERY = 'hata:concrnt-signin:delivery:';
 const TAKING = 'hata:concrnt-signin:delivery-taking:';
 const sha256 = (v: string) => createHash('sha256').update(v).digest('hex');
-const unique = (constraint: string) => new QueryFailedError('INSERT', [], Object.assign(new Error('duplicate key'), { code: '23505', constraint }));
-
-/** 表の代わり。行は Map に置き、一意の制約も同じ名前で守る（サービスが使う操作だけを持つ） */
-class FakeRows {
-	rows = new Map<string, MiHataConcrntSignin>();
-	beforeInsert: (() => void) | null = null;
-
-	private match(where: object | object[]) {
-		const any = Array.isArray(where) ? where : [where];
-		return [...this.rows.values()].filter(r => any.some(w => Object.entries(w).every(([k, v]) => {
-			// 本番の設定（invalidWhereValuesBehavior: ignore）と同じく、null・undefined の条件は無視される
-			if (v == null) return true;
-			const value = r[k as keyof MiHataConcrntSignin];
-			// In(…)
-			if (typeof v === 'object' && v != null && 'value' in v) return (v.value as unknown[]).includes(value);
-			return value === v;
-		})));
-	}
-
-	async find({ where }: { where: object | object[] }) { return this.match(where).map(r => ({ ...r })); }
-	async findOne({ where }: { where: object }) { return (await this.find({ where }))[0] ?? null; }
-	async findOneBy(where: object) { return (await this.find({ where }))[0] ?? null; }
-
-	async insert(row: MiHataConcrntSignin) {
-		const hook = this.beforeInsert;
-		this.beforeInsert = null;
-		hook?.();
-		for (const r of this.rows.values()) {
-			if (r.ccid === row.ccid) throw unique('IDX_hata_concrnt_signin_ccid');
-			if (row.userId != null && r.userId === row.userId) throw unique('IDX_hata_concrnt_signin_user');
-			if (row.applicationId != null && r.applicationId === row.applicationId) throw unique('IDX_hata_concrnt_signin_application');
-		}
-		this.rows.set(row.id, { ...row });
-	}
-
-	async update(where: object, values: object) {
-		for (const r of this.match(where)) {
-			// TypeORM と同じく、undefined の列は変えない
-			Object.assign(this.rows.get(r.id)!, Object.fromEntries(Object.entries(values).filter(([, v]) => v !== undefined)));
-		}
-	}
-
-	async delete(where: object) { for (const r of this.match(where)) this.rows.delete(r.id); }
-}
 
 describe('HataConcrntSigninService', () => {
 	let fake: FakeRedis;

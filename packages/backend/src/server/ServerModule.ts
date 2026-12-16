@@ -52,6 +52,9 @@ import { ReversiChannelService } from './api/stream/channels/reversi.js';
 import { ReversiGameChannelService } from './api/stream/channels/reversi-game.js';
 import { HataUiVPresenceChannelService } from './api/stream/channels/hata-ui-v-presence.js';
 import { SigninWithPasskeyApiService } from './api/SigninWithPasskeyApiService.js';
+// 旗鯖fork: コンカレントでのログインの API と、アプリからの受け口
+import { SigninWithConcrntApiService } from './api/SigninWithConcrntApiService.js';
+import { HataConcrntCallbackService } from './HataConcrntCallbackService.js';
 import { BubbleTimelineChannelService } from './api/stream/channels/bubble-timeline.js';
 import { HatadyTimelineChannelService } from './api/stream/channels/hatady-timeline.js';
 
@@ -81,6 +84,9 @@ import { HatadyTimelineChannelService } from './api/stream/channels/hatady-timel
 		RateLimiterService,
 		SigninApiService,
 		SigninWithPasskeyApiService,
+		// 旗鯖fork: コンカレントでのログイン
+		SigninWithConcrntApiService,
+		HataConcrntCallbackService,
 		SigninService,
 		SignupApiService,
 		StreamingApiServerService,

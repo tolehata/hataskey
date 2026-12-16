@@ -32,6 +32,8 @@ import { HealthServerService } from './HealthServerService.js';
 import { ClientServerService } from './web/ClientServerService.js';
 import { OpenApiServerService } from './api/openapi/OpenApiServerService.js';
 import { OAuth2ProviderService } from './oauth/OAuth2ProviderService.js';
+// 旗鯖fork: コンカレントのアプリからの受け口
+import { HataConcrntCallbackService } from './HataConcrntCallbackService.js';
 import { registerHttpAccessLog } from './http-access-log.js';
 import { registerEmojiImageRoute } from './emoji-image-route.js';
 
@@ -71,6 +73,8 @@ export class ServerService implements OnApplicationShutdown {
 		private globalEventService: GlobalEventService,
 		private loggerService: LoggerService,
 		private oauth2ProviderService: OAuth2ProviderService,
+		// 旗鯖fork: コンカレントのアプリからの受け口
+		private hataConcrntCallbackService: HataConcrntCallbackService,
 	) {
 		this.logger = this.loggerService.getLogger('server', 'gray');
 	}
@@ -162,6 +166,8 @@ export class ServerService implements OnApplicationShutdown {
 		fastify.register(this.oauth2ProviderService.createServer, { prefix: '/oauth' });
 		fastify.register(this.oauth2ProviderService.createTokenServer, { prefix: '/oauth/token' });
 		fastify.register(this.healthServerService.createServer, { prefix: '/healthz' });
+		// 旗鯖fork: コンカレントのアプリからの受け口（POST /signin/concrnt）。同じパスの GET は SPA のまま
+		fastify.register(this.hataConcrntCallbackService.createServer);
 
 		registerEmojiImageRoute(fastify, this.emojisRepository, this.config.mediaProxy);
 

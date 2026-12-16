@@ -53,6 +53,18 @@ describe.skipIf(!url)('コンカレントでのログインの要求・引換券
 		}
 	});
 
+	test('ログインの記録の印：同時に取っても 1 つだけで、期限が付く。戻せばもう一度取れる', async () => {
+		const [a, b] = [serviceOn(redisA), serviceOn(redisB)];
+		for (let i = 0; i < 20; i++) {
+			const results = await Promise.all([a.claimSigninRecord(`t${i}`), b.claimSigninRecord(`t${i}`)]);
+			expect(results.sort()).toEqual([false, true]);
+		}
+		const [key] = await redisA.keys('hata:concrnt-signin:signin-record:*');
+		expect(await redisA.ttl(key)).toBeGreaterThan(120);
+		await b.releaseSigninRecord('t0');
+		expect(await a.claimSigninRecord('t0')).toBe(true);
+	});
+
 	test('EX：端数のある期限・過ぎた期限でも置ける', async () => {
 		const store = new RedisAuthStore(redisA);
 		await store.put('a', 'v', now() + 10.7);

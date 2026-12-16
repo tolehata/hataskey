@@ -77,12 +77,15 @@ const REDIRECT_PATH = '/signin/concrnt';
 const MAX_TOKEN_LENGTH = 256;
 
 const DELIVERY_PREFIX = 'hata:concrnt-signin:delivery:';
+const SIGNIN_RECORD_PREFIX = 'hata:concrnt-signin:signin-record:';
 const TAKING_PREFIX = 'hata:concrnt-signin:delivery-taking:';
 const FIRST_PREFIX = 'hata:concrnt-signin:delivery-first:';
 /** 受け取り直せる時間（秒） */
 const DELIVERY_TTL = 120;
 /** 「初めて渡した」の印は、控えより先に消えないようにする（秒） */
 const FIRST_TTL = DELIVERY_TTL * 2;
+/** 「ログインの記録を残した」の印も、受け取り直せる間は消えないようにする（秒） */
+const SIGNIN_RECORD_TTL = DELIVERY_TTL * 2;
 /** 取り出している間の印（秒）。取り出した側が止まっても、ほかの問い合わせを長く待たせない */
 const TAKING_TTL = 5;
 const TAKING_WAIT_MS = 3000;
@@ -261,6 +264,21 @@ export class HataConcrntSigninService {
 		const first = await this.redisClient.set(FIRST_PREFIX + hash, '1', 'EX', FIRST_TTL, 'NX') === 'OK';
 		const proofToken = createHash('sha256').update('hata-concrnt-proof:' + pollToken).digest('base64url');
 		return { ...stored, first, proofToken };
+	}
+
+	/**
+	 * ログインの記録（履歴・通知・メール）を残してよいか。1 つの結果につき、最初の 1 回だけ true。
+	 * first では決められない。最初に渡したときは未連携・審査中・凍結で、受け取り直すまでの間に入れるようになることがある
+	 */
+	@bindThis
+	public async claimSigninRecord(proofToken: string): Promise<boolean> {
+		return await this.redisClient.set(SIGNIN_RECORD_PREFIX + sha256(proofToken), '1', 'EX', SIGNIN_RECORD_TTL, 'NX') === 'OK';
+	}
+
+	/** 記録を残せなかったとき、次の受け取り直しで残せるように印を消す。消せなくても、元の失敗を隠さない */
+	@bindThis
+	public async releaseSigninRecord(proofToken: string): Promise<void> {
+		await this.redisClient.del(SIGNIN_RECORD_PREFIX + sha256(proofToken)).catch(() => {});
 	}
 
 	private async readDelivery(hash: string): Promise<ConcrntStoredDelivery | null> {
