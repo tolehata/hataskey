@@ -19,7 +19,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<!-- 残り時間は 1 秒ごとに変わるので aria-live には入れない -->
 	<span v-if="showWait" class="concrnt-approval-wait">{{ copyX.waiting({ time }) }}</span>
 	<p v-else-if="view === 'app-emoji'" class="concrnt-approval-note">{{ copy.appReturnNote }}</p>
-	<a v-if="view === 'qr' && allowFragment && request.fragmentUri != null" class="concrnt-approval-link" :href="request.fragmentUri">{{ copy.openHere }}</a>
+	<div v-if="showOpenHere || $slots.links" class="concrnt-approval-links">
+		<a v-if="showOpenHere" class="concrnt-approval-link" :href="request.fragmentUri">{{ copy.openHere }}</a>
+		<!-- 隣に並べるリンク（ログインの窓の「アプリで承認できない場合」） -->
+		<slot name="links"></slot>
+	</div>
 </div>
 </template>
 
@@ -68,6 +72,7 @@ const qrSrc = computed(() => 'data:image/svg+xml;charset=utf-8,' + encodeURIComp
 // app は fragment（開いたこの端末でそのまま戻る）、ほかは post
 const openUri = computed(() => props.view === 'app' ? (props.request.fragmentUri ?? props.request.postUri) : props.request.postUri);
 
+const showOpenHere = computed(() => props.view === 'qr' && props.allowFragment === true && props.request.fragmentUri != null);
 const showWait = computed(() => props.view === 'qr' || (props.view === 'app-emoji' && props.compact === true));
 const time = computed(() => `${Math.floor(props.remaining / 60)}:${String(props.remaining % 60).padStart(2, '0')}`);
 </script>

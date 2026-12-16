@@ -59,3 +59,9 @@ export function takeBrowserToken(nonce: string): string | null {
 		return null;
 	}
 }
+
+/** 戻る・窓を閉じたとき。このあとにアプリで承認されても、自動ではログインさせない（着地のページで本人に確かめる）。 */
+export function forgetBrowserToken(fragmentUri: string): void {
+	const n = nonceOf(fragmentUri);
+	if (n != null) takeBrowserToken(n);
+}

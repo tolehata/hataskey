@@ -179,6 +179,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ref, shallowRef, computed, nextTick, onBeforeUnmount, useId, watch } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
+import type * as Misskey from 'cherrypick-js';
 import type { ApplicationDraft, ApplicationInputStep, ApplicationRelation, ApplicationStep, ApplicationStepError } from '@/utility/registration-application-steps.js';
 import type { Captcha } from '@/components/MkCaptcha.vue';
 import { applicationNeedsAgreements, focusRegistrationElement } from '@/utility/registration-consent.js';
@@ -195,6 +196,11 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { fetchInstance, instance } from '@/instance.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
+
+// 旗鯖fork: コンカレントのアプリで確認済みのアカウント。まだ使わず、渡されても DOM の属性に出ないよう受けるだけにしている。
+defineProps<{
+	concrnt?: Misskey.entities.ConcrntProof;
+}>();
 
 const popup = useScopedPopupTheme();
 

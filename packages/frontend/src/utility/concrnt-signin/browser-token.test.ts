@@ -4,7 +4,7 @@
  */
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { rememberBrowserToken, takeBrowserToken } from './browser-token.js';
+import { forgetBrowserToken, rememberBrowserToken, takeBrowserToken } from './browser-token.js';
 
 // 旗鯖fork: 開始したブラウザを確かめるための browserToken の置き場。
 const NOW = 1_800_000_000;
@@ -32,6 +32,16 @@ describe('browser-token', () => {
 		expect(Object.keys(localStorage).filter(k => k.startsWith('hata:concrnt-signin:'))).toEqual(['hata:concrnt-signin:new']);
 		expect(takeBrowserToken('old')).toBeNull();
 		expect(takeBrowserToken('new')).toBe('tok-new');
+	});
+
+	test('forget は、その URI の値だけを消す', () => {
+		vi.useFakeTimers({ now: NOW * 1000 });
+		rememberBrowserToken(uri('abc'), 'tok-1', NOW + 300);
+		rememberBrowserToken(uri('def'), 'tok-2', NOW + 300);
+		forgetBrowserToken(uri('abc'));
+		expect(takeBrowserToken('abc')).toBeNull();
+		expect(takeBrowserToken('def')).toBe('tok-2');
+		expect(() => forgetBrowserToken('not a uri')).not.toThrow();
 	});
 
 	test('n が無い URI や知らない nonce は何も置かず null', () => {

@@ -7,6 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.wrapper">
 	<div class="_gaps" :class="$style.root">
 		<div class="_gaps_s">
+			<!-- 旗鯖fork: コンカレントでのログインの続きなら、確認済みであることを添える -->
+			<ConcrntConfirmedChip v-if="verifiedBy === 'concrnt'"/>
 			<div :class="$style.passkeyIcon">
 				<i class="ti ti-fingerprint"></i>
 			</div>
@@ -28,10 +30,13 @@ import type { AuthenticationPublicKeyCredential } from '@github/webauthn-json/br
 import { i18n } from '@/i18n.js';
 
 import MkButton from '@/components/MkButton.vue';
+import ConcrntConfirmedChip from '@/components/concrnt/ConcrntConfirmedChip.vue';
 
 const props = defineProps<{
 	credentialRequest: CredentialRequestOptions;
 	isPerformingPasswordlessLogin?: boolean;
+	// 旗鯖fork: コンカレントでのログインの続きか
+	verifiedBy?: 'concrnt';
 }>();
 
 const emit = defineEmits<{

@@ -7,6 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.wrapper">
 	<div class="_gaps" :class="$style.root">
 		<div class="_gaps_s">
+			<!-- 旗鯖fork: コンカレントでのログインの続きなら、確認済みであることを添える -->
+			<ConcrntConfirmedChip v-if="verifiedBy === 'concrnt'"/>
 			<div :class="$style.totpIcon">
 				<i class="ti ti-key"></i>
 			</div>
@@ -34,6 +36,12 @@ import { i18n } from '@/i18n.js';
 
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
+import ConcrntConfirmedChip from '@/components/concrnt/ConcrntConfirmedChip.vue';
+
+// 旗鯖fork: コンカレントでのログインの続きか
+defineProps<{
+	verifiedBy?: 'concrnt';
+}>();
 
 const emit = defineEmits<{
 	(ev: 'totpSubmitted', token: string): void;

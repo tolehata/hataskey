@@ -40,6 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- ステップ2b: 申請登録フォーム -->
 			<div v-show="!instance.registrationClosed && step === 'application'" key="application">
 				<MkRegistrationApplication
+					:concrnt="concrnt"
 					@complete="onApplicationComplete"
 					@back="backFromApplication"
 				/>
@@ -88,8 +89,11 @@ import { focusRegistrationElement } from '@/utility/registration-consent.js';
 
 const props = withDefaults(defineProps<{
 	autoSet?: boolean;
+	// 旗鯖fork: コンカレントのアプリで確認済みのアカウント。あれば申請の段から始める
+	concrnt?: Misskey.entities.ConcrntProof;
 }>(), {
 	autoSet: false,
+	concrnt: undefined,
 });
 
 const emit = defineEmits<{
@@ -100,7 +104,7 @@ const emit = defineEmits<{
 
 const dialog = useTemplateRef('dialog');
 const applicationMode = computed(() => !instance.registrationClosed && instance.disableRegistration === true);
-const step = ref<'branch' | 'invite' | 'application' | 'applicationComplete'>(applicationMode.value ? 'branch' : 'invite');
+const step = ref<'branch' | 'invite' | 'application' | 'applicationComplete'>(applicationMode.value ? (props.concrnt != null ? 'application' : 'branch') : 'invite');
 const isAcceptedServerRule = ref(false);
 const signupVisited = ref(false);
 const stages = useTemplateRef<HTMLDivElement>('stages');
