@@ -64,57 +64,98 @@ describe('ConcrntProofStore', () => {
 		expect(await store.read('second-factor', proofToken)).toBeNull();
 	});
 
-	test('fail は 4 回では残り、5 回目で失効する', async () => {
+	// 確かめが外れた 1 回（read → attempt → 確かめ → fail の形）
+	async function wrongGuess(token: string) {
+		const a = await store.attempt(token);
+		expect(a.allowed).toBe(true);
+		return await store.fail(token);
+	}
+
+	test('外れが 4 回までは残り、5 回目で失効する', async () => {
 		const { proofToken } = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' });
-		for (let i = 0; i < 4; i++) expect(await store.fail(proofToken)).toEqual({ expired: false });
+		for (let i = 0; i < 4; i++) expect(await wrongGuess(proofToken)).toEqual({ expired: false });
 		expect(await store.read('second-factor', proofToken)).not.toBeNull();
-		expect(await store.fail(proofToken)).toEqual({ expired: true });
+		expect(await wrongGuess(proofToken)).toEqual({ expired: true });
 		expect(await store.read('second-factor', proofToken)).toBeNull();
+		expect(await store.consume('second-factor', proofToken)).toBeNull();
+		expect(await store.attempt(proofToken)).toEqual({ allowed: false });
+	});
+
+	test('4 回外れたあとの 5 回目が合っていれば、通る', async () => {
+		const data = { userId: 'u1', ccid: 'c1' };
+		const { proofToken } = await store.issue('second-factor', data);
+		for (let i = 0; i < 4; i++) await wrongGuess(proofToken);
+		expect(await store.attempt(proofToken)).toEqual({ allowed: true });
+		expect(await store.consume('second-factor', proofToken)).toEqual(data);
 		expect(await store.consume('second-factor', proofToken)).toBeNull();
 	});
 
-	test('fail を同時に 5 つ送っても、数は失われない', async () => {
+	test('同時に 20 来ても、許すのはちょうど 5 つ', async () => {
 		const { proofToken } = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' });
-		const results = await Promise.all(Array.from({ length: 5 }, () => store.fail(proofToken)));
-		expect(results.filter(r => r.expired)).toHaveLength(1);
+		const results = await Promise.all(Array.from({ length: 20 }, () => store.attempt(proofToken)));
+		expect(results.filter(r => r.allowed)).toHaveLength(5);
+		expect(results.filter(r => !r.allowed)).toHaveLength(15);
+		// 6 回目以降は、あとからも許さない
+		expect(await store.attempt(proofToken)).toEqual({ allowed: false });
+	});
+
+	test('外れの fail を同時に 5 つ送っても、使い切って失効する', async () => {
+		const { proofToken } = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' });
+		const results = await Promise.all(Array.from({ length: 5 }, () => wrongGuess(proofToken)));
+		expect(results.some(r => r.expired)).toBe(true);
 		expect(await store.read('second-factor', proofToken)).toBeNull();
 	});
 
 	test('数えた鍵には、必ず期限が付く', async () => {
 		const { proofToken } = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' });
-		await store.fail(proofToken);
-		const failKeys = Object.keys(fake.dump()).filter(k => k.includes('proof-fail'));
-		expect(failKeys).toHaveLength(1);
-		const left = fake.expiresInMs(failKeys[0]);
+		await store.attempt(proofToken);
+		const keys = Object.keys(fake.dump()).filter(k => k.includes('proof-attempt'));
+		expect(keys).toHaveLength(1);
+		const left = fake.expiresInMs(keys[0]);
 		expect(left).not.toBeNull();
 		expect(left).toBeGreaterThanOrEqual(3_600_000 - 1000);
 	});
 
-	test('出していない券への fail で、鍵を作らない', async () => {
+	test('出していない・使用済みの券への attempt と fail は、鍵を作らない', async () => {
+		expect(await store.attempt('nothing-issued')).toEqual({ allowed: false });
 		expect(await store.fail('nothing-issued')).toEqual({ expired: true });
+		const { proofToken } = await store.issue('identity', identity);
+		await store.consume('identity', proofToken);
+		const before = fake.dump();
+		expect(await store.attempt(proofToken)).toEqual({ allowed: false });
+		expect(fake.dump()).toEqual(before);
 		expect(fake.dump()).toEqual({});
 	});
 
-	test('同じ token で 2 回 issue しても、値も失敗の数も、期限も戻らない', async () => {
+	test('同じ token で 2 回 issue しても、値も数も、期限も戻らない', async () => {
 		const first = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
-		await store.fail('fixed-token');
-		await store.fail('fixed-token');
+		await wrongGuess('fixed-token');
+		await wrongGuess('fixed-token');
 		vi.advanceTimersByTime(100_000);
 		const second = await store.issue('second-factor', { userId: 'u2', ccid: 'c2' }, 'fixed-token');
 		expect(second.proofToken).toBe('fixed-token');
 		expect(second.expiresAt).toBe(first.expiresAt);
 		expect(await store.read('second-factor', 'fixed-token')).toEqual({ userId: 'u1', ccid: 'c1' });
-		// 残りは 3 回で失効する（数は 2 のまま）
-		expect(await store.fail('fixed-token')).toEqual({ expired: false });
-		expect(await store.fail('fixed-token')).toEqual({ expired: false });
-		expect(await store.fail('fixed-token')).toEqual({ expired: true });
+		// 残りは 3 回（数は 2 のまま）
+		expect(await wrongGuess('fixed-token')).toEqual({ expired: false });
+		expect(await wrongGuess('fixed-token')).toEqual({ expired: false });
+		expect(await wrongGuess('fixed-token')).toEqual({ expired: true });
 	});
 
-	test('5 回で失効したあと、同じ token で issue しても生き返らない', async () => {
+	test('期限の最後の 0.5 秒に issue し直しても、例外にならず本当の残りを返す', async () => {
+		const first = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
+		vi.advanceTimersByTime(299_700);
+		const again = await store.issue('second-factor', { userId: 'u2', ccid: 'c2' }, 'fixed-token');
+		expect(again.expiresAt).toBe(first.expiresAt);
+		expect(await store.read('second-factor', 'fixed-token')).toEqual({ userId: 'u1', ccid: 'c1' });
+	});
+
+	test('5 回で失効したあと、同じ token で issue しても生き返らない。expiresAt は先の時刻ではない', async () => {
 		await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
-		for (let i = 0; i < 5; i++) await store.fail('fixed-token');
+		for (let i = 0; i < 5; i++) await wrongGuess('fixed-token').catch(() => null);
 		expect(await store.read('second-factor', 'fixed-token')).toBeNull();
-		await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
+		const again = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
+		expect(again.expiresAt).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
 		expect(await store.read('second-factor', 'fixed-token')).toBeNull();
 		expect(await store.consume('second-factor', 'fixed-token')).toBeNull();
 		// 元の券が生きられた間（最長 1 時間）は、そのまま
@@ -123,19 +164,71 @@ describe('ConcrntProofStore', () => {
 		expect(await store.read('second-factor', 'fixed-token')).toBeNull();
 	});
 
-	test('失効の判断と書き込みが競っても、読めない', async () => {
+	// 失効の直前に始まった issue が、失効のあとに書き込む順を作る
+	// （issue が失効の確かめを済ませたあと、置く直前に fail が券を消して印を置く）
+	async function raceIssueWithExpiry() {
 		await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token');
-		for (let i = 0; i < 4; i++) await store.fail('fixed-token');
-		await Promise.all([
-			store.fail('fixed-token'),
-			store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'fixed-token'),
-		]);
+		for (let i = 0; i < 4; i++) await wrongGuess('fixed-token');
+		expect(await store.attempt('fixed-token')).toEqual({ allowed: true });
+		const original = fake.set.bind(fake);
+		let hooked = false;
+		vi.spyOn(fake, 'set').mockImplementation(async (key: string, value: string, ...rest: (string | number)[]) => {
+			if (!hooked && key.includes(':proof:second-factor:')) {
+				hooked = true;
+				// issue の SET の直前に、5 回目の外れで失効させる
+				expect(await store.fail('fixed-token')).toEqual({ expired: true });
+				expect(Object.keys(fake.dump()).some(k => k.includes(':proof:second-factor:'))).toBe(false);
+			}
+			return await original(key, value, ...rest);
+		});
+		await store.issue('second-factor', { userId: 'u9', ccid: 'c9' }, 'fixed-token');
+		expect(hooked).toBe(true);
+		// 券の鍵は置かれてしまった（印だけが止めている）
+		expect(Object.keys(fake.dump()).some(k => k.includes(':proof:second-factor:'))).toBe(true);
+	}
+
+	test('失効と issue が競って券の鍵が置かれても、read で読めない', async () => {
+		await raceIssueWithExpiry();
 		expect(await store.read('second-factor', 'fixed-token')).toBeNull();
+	});
+
+	test('失効と issue が競って券の鍵が置かれても、consume で使えない', async () => {
+		await raceIssueWithExpiry();
+		expect(await store.consume('second-factor', 'fixed-token')).toBeNull();
+	});
+
+	test('おかしな token は issue できない（token は文に出さない）', async () => {
+		await expect(store.issue('identity', identity, '')).rejects.toThrow('invalid proof token');
+		const long = 'secret-'.repeat(100);
+		await expect(store.issue('identity', identity, long)).rejects.toThrow(/^invalid proof token$/);
+		expect(fake.dump()).toEqual({});
+	});
+
+	test('EXEC の結果がおかしいときは、許さない', async () => {
+		const { proofToken } = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' });
+		const spy = vi.spyOn(fake, 'multi');
+		const broken = (exec: () => Promise<unknown>) => ({ set: () => broken(exec), incr: () => broken(exec), exec });
+		spy.mockImplementationOnce((() => broken(async () => null)) as never);
+		expect(await store.attempt(proofToken)).toEqual({ allowed: false });
+		spy.mockImplementationOnce((() => broken(async () => [[null, 'OK'], [new Error('x'), null]])) as never);
+		expect(await store.attempt(proofToken)).toEqual({ allowed: false });
+		spy.mockImplementationOnce((() => broken(async () => [[null, 'OK'], [null, 'abc']])) as never);
+		expect(await store.attempt(proofToken)).toEqual({ allowed: false });
+	});
+
+	test('数が読めないときの fail は、失効させる', async () => {
+		const { proofToken } = await store.issue('second-factor', { userId: 'u1', ccid: 'c1' });
+		await store.attempt(proofToken);
+		const key = Object.keys(fake.dump()).find(k => k.includes('proof-attempt'))!;
+		await fake.set(key, 'abc');
+		expect(await store.fail(proofToken)).toEqual({ expired: true });
+		expect(await store.read('second-factor', proofToken)).toBeNull();
 	});
 
 	test('Redis の鍵と値のどこにも、生の proofToken が無い。あるのは SHA-256 だけ', async () => {
 		const { proofToken } = await store.issue('identity', identity);
 		await store.issue('second-factor', { userId: 'u1', ccid: 'c1' }, 'raw-token-xyz');
+		await store.attempt('raw-token-xyz');
 		await store.fail('raw-token-xyz');
 		const hash = createHash('sha256').update(proofToken).digest('hex');
 		const dump = fake.dump();
@@ -150,6 +243,7 @@ describe('ConcrntProofStore', () => {
 		for (const v of bad) {
 			expect(await store.read('identity', v as string)).toBeNull();
 			expect(await store.consume('identity', v as string)).toBeNull();
+			expect(await store.attempt(v as string)).toEqual({ allowed: false });
 			await expect(store.fail(v as string)).resolves.toEqual({ expired: true });
 		}
 		expect(await store.read('nope' as 'identity', 'x')).toBeNull();
@@ -166,12 +260,12 @@ describe('ConcrntProofStore', () => {
 
 describe('sanitizeConcrntName', () => {
 	test('制御文字と文字方向の制御文字を除く', () => {
-		expect(sanitizeConcrntName('ふゆ‮gnp\u0000')).toBe('ふゆgnp');
-		expect(sanitizeConcrntName('a؜b‎c‏d⁦e⁩f\u0085g\u007Fh')).toBe('abcdefgh');
+		expect(sanitizeConcrntName('ふゆ\u202Egnp\u0000')).toBe('ふゆgnp');
+		expect(sanitizeConcrntName('a\u061Cb\u200Ec\u200Fd\u2066e\u2069f\u0085g\u007Fh')).toBe('abcdefgh');
 	});
 	test('空なら null、文字列以外も null', () => {
 		expect(sanitizeConcrntName('  ')).toBeNull();
-		expect(sanitizeConcrntName('\u0000‮')).toBeNull();
+		expect(sanitizeConcrntName('\u0000\u202E')).toBeNull();
 		expect(sanitizeConcrntName(undefined)).toBeNull();
 		expect(sanitizeConcrntName(42)).toBeNull();
 	});
@@ -190,9 +284,11 @@ describe('sanitizeConcrntDomain', () => {
 	test('小文字にして、ポートも許す', () => {
 		expect(sanitizeConcrntDomain('Concrnt.Example:8443')).toBe('concrnt.example:8443');
 		expect(sanitizeConcrntDomain('localhost')).toBe('localhost');
+		expect(sanitizeConcrntDomain('a.example:65535')).toBe('a.example:65535');
+		expect(sanitizeConcrntDomain('a.example:1')).toBe('a.example:1');
 	});
 	test('ホスト名の形でなければ null', () => {
-		for (const v of ['a b', 'https://x', 'x/y', '', '-a.example', 'a..b', 'a.example:', 'a@b', 'a.example:123456', undefined, 1]) {
+		for (const v of ['a b', 'https://x', 'x/y', '', '-a.example', 'a..b', 'a.example:', 'a@b', 'a.example:123456', 'a.example:65536', 'a.example:0', 'a.example:00000', undefined, 1]) {
 			expect(sanitizeConcrntDomain(v)).toBeNull();
 		}
 	});
@@ -207,7 +303,7 @@ describe('sanitizeReturnTo', () => {
 		expect(sanitizeReturnTo('/')).toBe('/');
 	});
 	test('合わなければ /', () => {
-		for (const v of ['//evil.example', '/\\evil.example', 'https://evil.example', '/a\nb', '/a\tb', `/${'a'.repeat(1024)}`, undefined, '', 'notes', 5]) {
+		for (const v of ['//evil.example', '/\\evil.example', 'https://evil.example', '/a\nb', '/a\tb', '/.//evil.example', '/x/..//evil.example', '/a/%2e%2e//evil.example', `/${'a'.repeat(1024)}`, undefined, '', 'notes', 5]) {
 			expect(sanitizeReturnTo(v)).toBe('/');
 		}
 	});

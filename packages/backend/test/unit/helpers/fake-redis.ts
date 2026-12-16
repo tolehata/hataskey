@@ -108,6 +108,14 @@ export class FakeRedis {
 		return Math.round((e.expireAt - Date.now()) / 1000);
 	}
 
+	/** ミリ秒。鍵が無ければ -2、期限なしなら -1 */
+	async pttl(key: string): Promise<number> {
+		const e = this.live(key);
+		if (e == null) return -2;
+		if (e.expireAt == null) return -1;
+		return e.expireAt - Date.now();
+	}
+
 	/** MULTI/EXEC の代わり。順に流し、ioredis と同じ [[err, 結果], …] を返す */
 	multi() {
 		const queue: Command[] = [];

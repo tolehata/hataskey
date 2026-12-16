@@ -29,12 +29,14 @@ export const PROOF_TTL: Record<ProofKind, number> = {
 };
 
 const KINDS = Object.keys(PROOF_TTL) as ProofKind[];
-const MAX_FAILURES = 5;
-// 失敗の数は、どの種類の券より長く持つ（途中で消えて数が戻らないように）
-const FAIL_TTL = Math.max(...Object.values(PROOF_TTL));
+// 確かめを許す回数。同時に来ても、これを超えて許さない
+const MAX_ATTEMPTS = 5;
+// 数と失効の印は、どの種類の券より長く持つ（途中で消えて数が戻らないように）
+const MARK_TTL = Math.max(...Object.values(PROOF_TTL));
 const MAX_TOKEN_LENGTH = 256;
 const PREFIX = 'hata:concrnt-signin:proof:';
-const FAIL_PREFIX = 'hata:concrnt-signin:proof-fail:';
+const ATTEMPT_PREFIX = 'hata:concrnt-signin:proof-attempt:';
+const DEAD_PREFIX = 'hata:concrnt-signin:proof-dead:';
 
 function sha256(token: string): string {
 	return createHash('sha256').update(token).digest('hex');
@@ -52,12 +54,15 @@ export class ConcrntProofStore {
 	}
 
 	private async isDead(hash: string): Promise<boolean> {
-		const n = Number(await this.redis.get(FAIL_PREFIX + hash));
-		return n >= MAX_FAILURES;
+		return await this.redis.get(DEAD_PREFIX + hash) != null;
 	}
 
-	/** 券を出す。token を渡して、すでに有効な券があれば置き換えず、残りの期限を返す */
+	/**
+	 * 券を出す。token を渡して、すでに有効な券があれば置き換えず、残りの期限を返す。
+	 * 失効した token には何も置かない。その場合の expiresAt は今の時刻（先の時刻ではない）
+	 */
 	public async issue<K extends ProofKind>(kind: K, data: ProofData[K], token?: string): Promise<{ proofToken: string; expiresAt: number }> {
+		if (token != null && !validToken(token)) throw new Error('invalid proof token');
 		const proofToken = token ?? randomBytes(32).toString('base64url');
 		const hash = sha256(proofToken);
 		const ttl = PROOF_TTL[kind];
@@ -65,14 +70,14 @@ export class ConcrntProofStore {
 
 		// 失効した券は、同じ token でも生き返らせない
 		if (token != null && await this.isDead(hash)) {
-			return { proofToken, expiresAt: Math.floor(Date.now() / 1000) + ttl };
+			return { proofToken, expiresAt: Math.floor(Date.now() / 1000) };
 		}
 
 		for (let i = 0; i < 3; i++) {
 			const ok = await this.redis.set(key, JSON.stringify(data), 'EX', ttl, 'NX');
 			if (ok === 'OK') return { proofToken, expiresAt: Math.floor(Date.now() / 1000) + ttl };
-			const left = await this.redis.ttl(key);
-			if (left > 0) return { proofToken, expiresAt: Math.floor(Date.now() / 1000) + left };
+			const left = await this.redis.pttl(key);
+			if (left > 0) return { proofToken, expiresAt: Math.ceil((Date.now() + left) / 1000) };
 			// 調べる間に消えたときは、置き直す
 		}
 		throw new Error('failed to issue proof');
@@ -105,26 +110,44 @@ export class ConcrntProofStore {
 		return this.parse<K>(raw);
 	}
 
-	/** 二要素認証の失敗を数える。5 回目で券を消す */
+	private async exists(hash: string): Promise<boolean> {
+		const found = await Promise.all(KINDS.map(k => this.redis.get(this.key(k, hash))));
+		return found.some(v => v != null);
+	}
+
+	/**
+	 * 確かめの前に呼ぶ。回数を先に数えるので、同時に来ても 5 回までしか許さない。
+	 * 券が無い・使用済み・失効なら、鍵を作らず allowed: false
+	 */
+	public async attempt(proofToken: string): Promise<{ allowed: boolean }> {
+		if (!validToken(proofToken)) return { allowed: false };
+		const hash = sha256(proofToken);
+		if (await this.isDead(hash) || !await this.exists(hash)) return { allowed: false };
+
+		// 数の作成（期限つき）と加算を 1 つの取引にして、期限のない数を残さない
+		const key = ATTEMPT_PREFIX + hash;
+		const res = await this.redis.multi().set(key, '0', 'EX', MARK_TTL, 'NX').incr(key).exec();
+		const incr = Array.isArray(res) ? res[1] : null;
+		const count = incr != null && incr[0] == null ? Number(incr[1]) : NaN;
+		// 見えない結果は許さない
+		if (!Number.isInteger(count)) return { allowed: false };
+		return { allowed: count <= MAX_ATTEMPTS };
+	}
+
+	/** 確かめが外れたときに呼ぶ（数えるのは attempt）。回数を使い切っていたら、券を失効させる */
 	public async fail(proofToken: string): Promise<{ expired: boolean }> {
 		if (!validToken(proofToken)) return { expired: true };
 		const hash = sha256(proofToken);
-		if (await this.isDead(hash)) return { expired: true };
+		if (await this.isDead(hash) || !await this.exists(hash)) return { expired: true };
 
-		// 出していない券の数を増やさない
-		const found = await Promise.all(KINDS.map(k => this.redis.get(this.key(k, hash))));
-		if (found.every(v => v == null)) return { expired: true };
+		const raw = await this.redis.get(ATTEMPT_PREFIX + hash);
+		const count = raw == null ? 0 : Number(raw);
+		// 読めない数は、使い切ったものとして扱う
+		if (Number.isInteger(count) && count < MAX_ATTEMPTS) return { expired: false };
 
-		// 数の作成（期限つき）と加算を 1 つの取引にして、期限のない数を残さない
-		const res = await this.redis.multi()
-			.set(FAIL_PREFIX + hash, '0', 'EX', FAIL_TTL, 'NX')
-			.incr(FAIL_PREFIX + hash)
-			.exec();
-		const count = Number(res?.[1]?.[1]);
-		if (count >= MAX_FAILURES) {
-			await this.redis.del(...KINDS.map(k => this.key(k, hash)));
-			return { expired: true };
-		}
-		return { expired: false };
+		// 先に印を置いてから券を消す。この間に issue が書いても、印があるので読めない
+		await this.redis.set(DEAD_PREFIX + hash, '1', 'EX', MARK_TTL);
+		await this.redis.del(...KINDS.map(k => this.key(k, hash)));
+		return { expired: true };
 	}
 }
