@@ -64296,6 +64296,206 @@ export interface Locale extends ILocale {
                     "nya": string;
                 };
             };
+            "_reaction": {
+                /**
+                 * リアクションと絵文字
+                 */
+                "title": string;
+                "_pages": {
+                    /**
+                     * 絵文字パレットとピッカー
+                     */
+                    "picker": string;
+                };
+                "_items": {
+                    /**
+                     * リアクションの大きさ
+                     */
+                    "reactSize": string;
+                    /**
+                     * リアクションの件数を表示
+                     */
+                    "reactCount": string;
+                    /**
+                     * リアクションの横幅を制限
+                     */
+                    "reactLimit": string;
+                    /**
+                     * 使用できるリアクションを先頭に表示
+                     */
+                    "reactAvailFirst": string;
+                    /**
+                     * リアクションの前に確認
+                     */
+                    "reactConfirm": string;
+                    /**
+                     * 右クリックでピッカーを開く
+                     */
+                    "reactContext": string;
+                    /**
+                     * リモートの絵文字でもリアクション
+                     */
+                    "reactRemote": string;
+                    /**
+                     * パレットの編集
+                     */
+                    "palettes": string;
+                    /**
+                     * 投稿で使用するパレット
+                     */
+                    "paletteMain": string;
+                    /**
+                     * パレットをデバイス間で同期
+                     */
+                    "paletteSync": string;
+                    /**
+                     * ピッカーの大きさ
+                     */
+                    "pickerSize": string;
+                    /**
+                     * ピッカーの列の数
+                     */
+                    "pickerCols": string;
+                    /**
+                     * ピッカーの高さ
+                     */
+                    "pickerHeight": string;
+                    /**
+                     * ピッカーの表示方法
+                     */
+                    "pickerStyle": string;
+                    /**
+                     * ピッカーの表示を確認
+                     */
+                    "pickerPreview": string;
+                };
+                "_short": {
+                    /**
+                     * 大きさ
+                     */
+                    "reactSize": string;
+                    /**
+                     * 件数
+                     */
+                    "reactCount": string;
+                    /**
+                     * 横幅を制限
+                     */
+                    "reactLimit": string;
+                    /**
+                     * 使用できるものを先頭に
+                     */
+                    "reactAvailFirst": string;
+                    /**
+                     * リモートの絵文字でも
+                     */
+                    "reactRemote": string;
+                    /**
+                     * 送る前に確認
+                     */
+                    "reactConfirm": string;
+                    /**
+                     * 右クリックで開く
+                     */
+                    "reactContext": string;
+                    /**
+                     * 追加辞書
+                     */
+                    "emojiDict": string;
+                    /**
+                     * 投稿
+                     */
+                    "paletteMain": string;
+                    /**
+                     * 同期
+                     */
+                    "paletteSync": string;
+                    /**
+                     * 大きさ
+                     */
+                    "pickerSize": string;
+                    /**
+                     * 列
+                     */
+                    "pickerCols": string;
+                    /**
+                     * 開き方
+                     */
+                    "pickerStyle": string;
+                    /**
+                     * ピッカーを開く
+                     */
+                    "pickerPreview": string;
+                };
+                "_dictionary": {
+                    /**
+                     * 日本語
+                     */
+                    "ja": string;
+                    /**
+                     * ひらがな
+                     */
+                    "hira": string;
+                    /**
+                     * 英語
+                     */
+                    "en": string;
+                };
+                "_aliases": {
+                    /**
+                     * サイズ/表示
+                     */
+                    "reactSize": string;
+                    /**
+                     * 数/カウント
+                     */
+                    "reactCount": string;
+                    /**
+                     * 幅/縮小
+                     */
+                    "reactLimit": string;
+                    /**
+                     * 並び/順番
+                     */
+                    "reactAvailFirst": string;
+                    /**
+                     * 確認/誤操作
+                     */
+                    "reactConfirm": string;
+                    /**
+                     * 右クリック/コンテキストメニュー
+                     */
+                    "reactContext": string;
+                    /**
+                     * リモート/カスタム絵文字
+                     */
+                    "reactRemote": string;
+                    /**
+                     * パレット/よく使う絵文字/ピン留め
+                     */
+                    "palettes": string;
+                    /**
+                     * パレット/投稿/メイン
+                     */
+                    "paletteMain": string;
+                    /**
+                     * パレット/リアクション
+                     */
+                    "paletteReact": string;
+                    /**
+                     * 同期/デバイス
+                     */
+                    "paletteSync": string;
+                    /**
+                     * 辞書/検索/ひらがな
+                     */
+                    "emojiDict": string;
+                    /**
+                     * 絵文字ピッカー/ピッカー
+                     */
+                    "picker": string;
+                };
+            };
         };
         "_settingsRedesign": {
             /**

@@ -411,6 +411,28 @@ describe('投稿フォームの見本', () => {
 	});
 });
 
+describe('ピッカーの見本', () => {
+	test('投稿で使用するパレットを先頭に出し、大きさと列の数が変わる。最近使った絵文字には触れない', async () => {
+		const set = vi.spyOn(store, 'set');
+		const palettes = [{ id: 'a', name: 'A', emojis: ['👍'] }, { id: 'b', name: 'B', emojis: ['🍮', '😇'] }];
+		const { prefer } = await import('@/preferences.js');
+		await prefer.commit('emojiPalettes', palettes);
+		await prefer.commit('emojiPaletteForMain', 'b');
+		await mount('reaction/picker');
+		const picker = () => sample().querySelector<HTMLElement>('.omfetrab')!;
+		expect([...picker().querySelectorAll<HTMLElement>('[data-emoji]')].slice(0, 2).map(el => el.dataset.emoji)).toEqual(['🍮', '😇']);
+		expect(picker().closest('[inert]')).not.toBeNull();
+		expect(picker().classList).toContain('s3');
+		await change('pickerSize', 5);
+		await change('pickerCols', 4);
+		expect([...picker().classList]).toEqual(expect.arrayContaining(['s5', 'w4']));
+		unmount();
+		unmount = () => {};
+		expect(set.mock.calls.map(([key]) => key)).toEqual([]);
+		expectQuiet();
+	});
+});
+
 describe('見本は飾り', () => {
 	test('どのページでも、通信も購読もしない', async () => {
 		// ミュートした人のリアクションを隠す設定がオンだと、ノートは、だれのリアクションかを取りに行く
@@ -419,6 +441,8 @@ describe('見本は飾り', () => {
 			for (const page of pages) {
 				await mount(page.path);
 				if (NOTE_SCENES.includes(page.scene)) expect(sample().querySelector('article'), page.path).not.toBeNull();
+				// ピッカーの絵文字は、見える所に入ってから描く（happy-dom では入らない）
+				else if (page.scene === 'picker') expect(sample().querySelector('[data-emoji]'), page.path).not.toBeNull();
 				else expect(sample().querySelector('img'), page.path).not.toBeNull();
 				unmount();
 			}

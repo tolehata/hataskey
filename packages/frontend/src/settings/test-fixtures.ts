@@ -27,6 +27,8 @@ export async function storeModule() {
 		enablePreferencesAutoCloudBackup: { where: 'device', default: false },
 		accountInfos: { where: 'device', default: {} },
 		accountTokens: { where: 'device', default: {} },
+		recentlyUsedEmojis: { where: 'device', default: [] },
+		additionalUnicodeEmojiIndexes: { where: 'device', default: {} },
 	};
 	const keys = Object.keys(def) as (keyof typeof def)[];
 	const s: Record<string, unknown> = Object.fromEntries(keys.map(key => [key, copy(def[key].default)]));

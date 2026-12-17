@@ -47,4 +47,5 @@ export const scenes: Record<SettingSceneId, SceneSource> = {
 	rss: { load: loadUi, props: { page: 'rss' } },
 	parts: { load: loadUi, props: { page: 'parts' } },
 	postForm: { load: () => import('./PostFormScene.vue') },
+	picker: { load: () => import('./PickerScene.vue') },
 };
