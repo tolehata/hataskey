@@ -7,11 +7,10 @@ import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue';
 import { isHubPath, isPreviousSettingsPath } from './hub-route.js';
 import type { SettingsSurfaceLeaveGuardRouter } from '@/pages/settings-redesign/settings-surface-leave-guard.js';
 import type { Router } from '@/router.js';
-import { i18n } from '@/i18n.js';
-import * as os from '@/os.js';
 import { createSettingsSurfaceLeaveGuard } from '@/pages/settings-redesign/settings-surface-leave-guard.js';
 import { mainRouter } from '@/router.js';
 import { serverSaving } from '@/settings/server-stores.js';
+import { settleStaged } from '@/settings/settle-staged.js';
 import { staged } from '@/settings/staged.js';
 
 type NavHook = NonNullable<Router['navHook']>;
@@ -58,28 +57,7 @@ export function useStagedLeave(router: Router, apply: () => Promise<boolean>) {
 	const isUnsettled = () => staged.applying.value || staged.size.value > 0;
 
 	/** 離れてよければ true */
-	async function confirmLeave(): Promise<boolean> {
-		// もう送っている物は「破棄」できないので、結果を見てから聞く
-		if (staged.applying.value) await staged.apply();
-		if (staged.size.value === 0) return true;
-		const copy = i18n.ts._hata._settingsHub._save;
-		const { canceled, result } = await os.actions({
-			type: 'warning',
-			title: copy.leaveTitle,
-			text: copy.leaveText,
-			actions: [
-				{ value: 'apply', text: copy.apply, primary: true },
-				{ value: 'discard', text: copy.discard, danger: true },
-				{ value: 'cancel', text: i18n.ts.cancel },
-			],
-		});
-		if (canceled || result === 'cancel') return false;
-		if (result === 'discard') {
-			staged.discard();
-			return true;
-		}
-		return await apply() && staged.size.value === 0;
-	}
+	const confirmLeave = () => settleStaged(apply);
 
 	const guard = createSettingsSurfaceLeaveGuard({
 		router: guardedRouter(router, () => router === mainRouter && isUnsettled()),

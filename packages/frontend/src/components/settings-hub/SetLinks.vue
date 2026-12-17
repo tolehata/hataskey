@@ -13,7 +13,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:class="$style.link"
 			:aria-label="label == null ? undefined : [def.label, value?.()].filter(Boolean).join(': ')"
 			:disabled="def.enabled?.() === false"
-			@click="def.kind === 'nav' ? openPanel?.(def) : def.run?.()"
+			@click="ev => def.kind === 'nav' ? openPanel?.(def) : def.run?.({ anchor: ev.currentTarget as HTMLElement, router })"
 		>
 			<span :class="$style.icon"><i :class="icon" aria-hidden="true"></i></span>
 			<span :class="$style.name">{{ label ?? def.label }}<span v-if="value != null" :class="$style.value">{{ value() }}</span></span>
@@ -29,6 +29,7 @@ import { inject } from 'vue';
 import SetPending from './SetPending.vue';
 import { openPanelKey } from './open-panel.js';
 import type { SettingDef } from '@/settings/types.js';
+import { DI } from '@/di.js';
 
 defineProps<{
 	/** 出す項目だけ */
@@ -36,6 +37,7 @@ defineProps<{
 }>();
 
 const openPanel = inject(openPanelKey, undefined);
+const router = inject(DI.router, null);
 
 /** 1 行の枚数 */
 function columns(count: number): number {

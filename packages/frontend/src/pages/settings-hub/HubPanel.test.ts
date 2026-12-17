@@ -30,7 +30,7 @@ vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
 vi.mock('./scenes/index.js', () => {
 	const scene = { load: async () => ({ default: { render: () => null } }) };
-	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene } };
+	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene, profile: scene, badges: scene, security: scene, accounts: scene } };
 });
 vi.mock('@/router.js', async () => {
 	const { inject } = await import('vue');

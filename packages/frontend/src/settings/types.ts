@@ -6,6 +6,7 @@
 import type { Component } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import type { PREF_DEF } from '@/preferences/def.js';
+import type { Router } from '@/router.js';
 
 export type PrefKey = keyof typeof PREF_DEF;
 
@@ -40,6 +41,9 @@ export type SettingStore<T> = {
 	prefKeys: readonly PrefKey[];
 };
 
+/** 押した行。anchor はメニューを出すボタン、router は設定を開いている所（ウィンドウやデッキの列）のルーター */
+export type SettingRunContext = { anchor?: HTMLElement | null; router?: Router | null };
+
 export type SettingDef<T = any> = {
 	key: string;
 	page: string;
@@ -60,7 +64,7 @@ export type SettingDef<T = any> = {
 	/** false なら押せない */
 	enabled?: () => boolean;
 	/** action の中身 */
-	run?: () => Promise<void>;
+	run?: (context?: SettingRunContext) => Promise<void>;
 	/** ほかのサーバーに送信される項目。値を i/update の引数にする。変えてもすぐには送らず、「反映」までためる（staged.ts） */
 	federated?: { patch: (value: T) => AccountPatch };
 	/** 保存か反映ができたあと */

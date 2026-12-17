@@ -21,16 +21,20 @@ export async function storeModule() {
 				filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false },
 			},
 		},
+		reactionAcceptance: { where: 'account', default: null },
+		enablePreferencesAutoCloudBackup: { where: 'device', default: false },
+		accountInfos: { where: 'device', default: {} },
+		accountTokens: { where: 'device', default: {} },
 	};
-	const initial = copy(def.tl.default);
-	const s = { tl: initial };
-	const r = { tl: ref(initial) };
+	const keys = Object.keys(def) as (keyof typeof def)[];
+	const s: Record<string, unknown> = Object.fromEntries(keys.map(key => [key, copy(def[key].default)]));
+	const r = Object.fromEntries(keys.map(key => [key, ref(s[key])]));
 	return {
 		store: {
 			def,
 			s,
 			r,
-			set: async (key: 'tl', value: typeof initial) => {
+			set: async (key: keyof typeof def, value: unknown) => {
 				r[key].value = s[key] = copy(value);
 			},
 		},

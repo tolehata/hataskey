@@ -17,8 +17,15 @@ const outside = vi.hoisted(() => ({ api: vi.fn(async () => []), apiGet: vi.fn(as
 
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', instanceName: 'Hataskey', version: 'test', lang: 'ja-JP', ui: 'simple', prefersReducedMotion: false }));
 vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popup: vi.fn(() => ({ dispose: () => {} })), popupMenu: vi.fn() }));
-vi.mock('@/instance.js', () => ({ instance: { federation: 'all', iconUrl: null } }));
-vi.mock('@/i.js', () => ({ $i: { id: 'viewer', username: 'viewer', mutedWords: [], hardMutedWords: [], policies: {} }, iAmAdmin: true }));
+vi.mock('@/instance.js', () => ({ instance: { federation: 'all', iconUrl: null, enableConcrntSignin: true } }));
+vi.mock('@/i.js', async () => ({
+	$i: (await import('vue')).reactive({
+		id: 'viewer', username: 'viewer', name: '見る人', description: '自己紹介です', host: null, mutedWords: [], hardMutedWords: [], policies: {},
+		avatarId: 'a', avatarUrl: 'https://example.test/a.png', avatarBlurhash: null, bannerId: null, bannerUrl: null, avatarDecorations: [], isCat: false, isBot: false,
+		notesCount: 1, followingCount: 2, followersCount: 3, onlineStatus: 'online', utageSuccessCount: 4, utageInterruptionCount: 5, hataskFlowerCount: 6,
+	}),
+	iAmAdmin: true,
+}));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: outside.api, misskeyApiGet: outside.apiGet }));
 vi.mock('@/stream.js', () => ({ useStream: outside.stream }));
 vi.mock('broadcast-channel', () => ({
@@ -43,6 +50,7 @@ const { directives } = await import('@/directives/index.js');
 const { noteEvents } = await import('@/composables/use-note-capture.js');
 const { pageOf, settingCategories, settingDefs } = await import('@/settings/catalog.js');
 const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
+const { staged } = await import('@/settings/staged.js');
 const { store } = await import('@/store.js');
 const { hideMutedReactionsLocal } = await import('@/utility/hatasaba-device-prefs.js');
 const { default: HubPage } = await import('../HubPage.vue');
@@ -51,7 +59,8 @@ const { sampleNote } = await import('./sample-notes.js');
 // 先に読み込んでおき、どの試しでも同じ速さで出るようにする
 await Promise.all(Object.values(scenes).map(scene => scene.load()));
 
-const category = settingCategories.find(c => c.id === 'timeline')!;
+const pages = settingCategories.flatMap(c => c.pages);
+const NOTE_SCENES: SettingPage['scene'][] = ['timeline', 'note', 'buttons', 'arrival', 'reply'];
 const fixture = createPreferFixture();
 let changer: ReturnType<typeof createSettingChanger>;
 let state: { page: SettingPage; shown: boolean };
@@ -93,6 +102,7 @@ async function ready(): Promise<void> {
 
 async function mount(path: string, wait = true): Promise<void> {
 	changer = createSettingChanger();
+	const category = settingCategories.find(c => c.pages.includes(pageOf(path)!))!;
 	state = reactive({ page: pageOf(path)!, shown: true }) as typeof state;
 	root = window.document.createElement('div');
 	window.document.body.append(root);
@@ -234,14 +244,59 @@ describe('設定を変えると、見本が変わる', () => {
 	});
 });
 
+describe('プロフィールの見本', () => {
+	afterEach(() => staged.discard());
+
+	test('入力した字とネコは、反映する前から、見本を作り直さずに見える', async () => {
+		await mount('account/profile');
+		const card = sample().querySelector('._panel');
+		expect(sample().textContent).toContain('見る人');
+		expect(sample().textContent).toContain('自己紹介です');
+		const ears = () => sample().querySelectorAll('[class*="ears"]').length;
+		expect(ears()).toBe(0);
+		await changer.change(settingDefs.get('name')!, '新しい名前');
+		await changer.change(settingDefs.get('bio')!, '書きかけ');
+		await changer.change(settingDefs.get('isCat')!, true);
+		await changer.change(settingDefs.get('avatar')!, { id: 'b', url: 'https://example.test/b.png' });
+		await nextTick();
+		expect(sample().textContent).toContain('新しい名前');
+		expect(sample().textContent).toContain('書きかけ');
+		expect(ears()).toBe(1);
+		expect(sample().innerHTML).toContain('b.png');
+		expect(sample().querySelector('._panel')).toBe(card);
+		await changer.change(settingDefs.get('avatar')!, null);
+		await nextTick();
+		expect(sample().innerHTML).toContain('/identicon/viewer@example.test');
+		staged.discard();
+		await nextTick();
+		expect(sample().textContent).toContain('見る人');
+		for (const [name, mock] of Object.entries(outside)) expect(mock, name).not.toHaveBeenCalled();
+	});
+
+	test('プロフィールに出す回数は、Hataskey のページの見本だけにある', async () => {
+		await mount('account/profile');
+		expect(sample().querySelectorAll('[role="listitem"]')).toHaveLength(0);
+		unmount();
+		await mount('account/hata');
+		expect(sample().querySelectorAll('[role="listitem"]')).toHaveLength(3);
+	});
+
+	test('セキュリティの見本は、使っている物に印が付く', async () => {
+		await mount('account/security');
+		const marks = () => [...sample().querySelectorAll('[data-on]')].map(el => el.getAttribute('data-on'));
+		expect(marks()).toEqual(['false', 'true', 'false', 'false']);
+	});
+});
+
 describe('見本は飾り', () => {
 	test('どのページでも、通信も購読もしない', async () => {
 		// ミュートした人のリアクションを隠す設定がオンだと、ノートは、だれのリアクションかを取りに行く
 		for (const hideMuted of [false, true]) {
 			hideMutedReactionsLocal.value = hideMuted;
-			for (const page of category.pages) {
+			for (const page of pages) {
 				await mount(page.path);
-				if (page.scene !== 'media') expect(sample().querySelector('article'), page.path).not.toBeNull();
+				if (NOTE_SCENES.includes(page.scene)) expect(sample().querySelector('article'), page.path).not.toBeNull();
+				else expect(sample().querySelector('img'), page.path).not.toBeNull();
 				unmount();
 			}
 		}
@@ -250,7 +305,7 @@ describe('見本は飾り', () => {
 	});
 
 	test('見本が出ている間に、ミュートした人のリアクションを隠しても、通信しない', async () => {
-		for (const page of category.pages) {
+		for (const page of pages) {
 			hideMutedReactionsLocal.value = false;
 			await mount(page.path);
 			hideMutedReactionsLocal.value = true;
@@ -264,10 +319,10 @@ describe('見本は飾り', () => {
 	});
 
 	test('Tab で止まらず、読み上げもしない', async () => {
-		for (const page of category.pages) {
+		for (const page of pages) {
 			await mount(page.path);
 			const stops = [...root.querySelectorAll('header :is(a[href], button, input, [tabindex="0"])')];
-			if (page.scene !== 'media') expect(stops.length, page.path).toBeGreaterThan(0);
+			if (NOTE_SCENES.includes(page.scene)) expect(stops.length, page.path).toBeGreaterThan(0);
 			for (const stop of stops) expect(stop.closest('[inert]'), page.path).not.toBeNull();
 			expect(root.querySelector('header [aria-live], header [role="status"], header [role="alert"]')).toBeNull();
 			unmount();
@@ -363,7 +418,7 @@ describe('見本を作り直しても', () => {
 
 	test('続けてページを移っても、最後のページの見本だけが残る', async () => {
 		await mount('timeline/buttons', false);
-		for (const page of [...category.pages, pageOf('timeline/media')!]) {
+		for (const page of [...pages, pageOf('timeline/media')!]) {
 			state.page = page;
 			await nextTick();
 		}

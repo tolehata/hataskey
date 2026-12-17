@@ -67,7 +67,7 @@ import { i18n } from '@/i18n.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
-import { settingCategories } from '@/settings/catalog.js';
+import { isSettingShown, settingCategories, settingDefs } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
 import { finishSaving, flushAccount } from '@/settings/server-stores.js';
 import { staged } from '@/settings/staged.js';
@@ -125,15 +125,18 @@ function skipReload(): void {
 }
 
 // #region 場所とスクロール
-const page = shallowRef(hubPageAt(router.getCurrentFullPath()));
+const place = ref(router.getCurrentFullPath());
+const page = shallowRef(hubPageAt(place.value));
 /** 移ったときに決める。開いている間に出せない項目になっても（連携を解除したときなど）、結果が読めるように閉じない */
-const panel = shallowRef(hubPanelAt(router.getCurrentFullPath()));
+const panel = shallowRef(hubPanelAt(place.value));
 const category = computed(() => settingCategories.find(c => page.value != null && c.pages.includes(page.value)) ?? null);
 const from = ref<'next' | 'prev' | 'below'>('below');
 const scroll = hubScroll(router);
 const { focusSetting, returnToSetting } = useHubFocus(mainEl);
 /** 移った先で示す項目の key。隠れている画面（KeepAlive）に届いたときは、現れるまで残る */
 let target = parseHubPath(router.getCurrentFullPath()).focus;
+/** 頼まれたときに、まだ出ていなかった項目。出す条件をサーバーに聞いている間（catalog.ts の onShown）は出ないので、出たら示す */
+const late = shallowRef<SettingDef | null>(null);
 /** 閉じたパネルの項目の key。同じページの、開いた行へ戻る */
 let opener: string | null = null;
 
@@ -151,8 +154,10 @@ router.useListener('change', ({ fullPath }) => {
 	const before = { page: page.value, panel: panel.value };
 	const after = { page: hubPageAt(fullPath), panel: hubPanelAt(fullPath) };
 	from.value = directionOf(before.page, after.page, after.panel != null);
+	place.value = fullPath;
 	page.value = after.page;
 	panel.value = after.panel;
+	late.value = null;
 	searchOpen.value = false;
 	target = parseHubPath(fullPath).focus;
 	opener = shown && after.page === before.page && after.panel == null ? before.panel?.key ?? null : null;
@@ -168,12 +173,23 @@ async function arrive(moved: boolean): Promise<void> {
 	const back = opener;
 	target = opener = null;
 	mainEl.value.scrollTop = saved ?? 0;
-	if (key != null && await focusSetting(key)) return;
+	if (key != null) {
+		if (await focusSetting(key)) return;
+		late.value = settingDefs.get(key) ?? null;
+	}
 	if (key == null && back != null && await returnToSetting(back)) return;
 	if (moved) focusHeading();
 }
 
 watch([page, panel], () => arrive(true), { flush: 'post' });
+watch(() => panel.value == null ? hubPanelAt(place.value) : null, def => {
+	if (def != null) panel.value = def;
+});
+watch(() => late.value != null && isSettingShown(late.value) ? late.value.key : null, key => {
+	if (key == null) return;
+	late.value = null;
+	void focusSetting(key);
+}, { flush: 'post' });
 // 設定の外から戻ると、画面は作り直されるか、残してあった物が位置 0 で現れる
 onMounted(() => arrive(false));
 onActivated(() => arrive(false));

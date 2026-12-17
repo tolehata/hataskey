@@ -449,6 +449,8 @@ describe('長押し', () => {
 
 describe('本物のページ', () => {
 	const pages = settingCategories.flatMap(category => category.pages);
+	/** 選択肢を並べて見せる項目。ほかの選択は、1 行の中のメニューに入る */
+	const pictures = new Set(pages.flatMap(page => page.groups).flatMap(group => group.rows).flatMap(row => row.as === 'reveal' || row.as === 'two' ? row.rows : [row]).flatMap(row => row.as === 'pictures' ? [row.key] : []));
 
 	test.each(['default', 'simple', 'hataskey3', 'code', 'virtual'].flatMap(ui => pages.map(page => [ui, page.path, page] as const)))('%s の %s は、出す項目を 1 回ずつ描く', async (ui, path, page) => {
 		setActiveUi(ui);
@@ -459,7 +461,7 @@ describe('本物のページ', () => {
 		expect(drawn.sort()).toEqual(shown.map(d => d.key).sort());
 		for (const d of shown) {
 			if (d.kind === 'switch') expect(toggle(d.key).getAttribute('aria-label')).toBe(d.label);
-			else if (d.options != null) expect(radios(d.key)).toHaveLength(d.options.length);
+			else if (d.options != null && pictures.has(d.key)) expect(radios(d.key)).toHaveLength(d.options.length);
 		}
 	});
 });

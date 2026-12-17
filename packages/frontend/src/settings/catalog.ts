@@ -6,7 +6,9 @@
 import type { Component } from 'vue';
 import { miLocalStorage } from '@/local-storage.js';
 import { activeUi } from '@/utility/active-ui.js';
+import { accountDefs } from './defs/account.js';
 import { timelineDefs } from './defs/timeline.js';
+import { accountCategory } from './pages/account.js';
 import { timelineCategory } from './pages/timeline.js';
 import { staged } from './staged.js';
 import type { SettingDef, UiId } from './types.js';
@@ -21,7 +23,7 @@ export type SettingCategory = {
 };
 
 /** 見本の名前。部品は pages/settings-hub/scenes にある */
-export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply';
+export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply' | 'profile' | 'badges' | 'security' | 'accounts';
 
 export type SettingPage = {
 	path: string;
@@ -31,6 +33,8 @@ export type SettingPage = {
 	groups: SettingGroup[];
 	/** ページの頭に出す見本 */
 	scene?: SettingSceneId;
+	/** ページを開くたびに呼ぶ。項目を出す条件を、サーバーに聞く所 */
+	onShown?: () => Promise<void>;
 };
 
 export type SettingGroup = {
@@ -68,9 +72,9 @@ export type SettingArt =
 	| { rects: readonly [x: number, y: number, w: number, h: number, tone?: 'accent' | 'panel' | 'hatch' | 'dashed', radius?: number][] };
 
 // ページの無いカテゴリーは入れない
-export const settingCategories: readonly SettingCategory[] = [timelineCategory];
+export const settingCategories: readonly SettingCategory[] = [accountCategory, timelineCategory];
 
-export const settingDefs: ReadonlyMap<string, SettingDef> = new Map(timelineDefs.map(def => [def.key, def]));
+export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...timelineDefs].map(def => [def.key, def]));
 
 const pages = new Map(settingCategories.flatMap(category => category.pages).map(page => [page.path, page]));
 

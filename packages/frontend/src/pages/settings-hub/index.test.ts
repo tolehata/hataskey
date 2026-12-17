@@ -40,7 +40,7 @@ vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).
 // 見本は scenes/scenes.test.ts で、本物の部品を描いて確かめる
 vi.mock('./scenes/index.js', () => {
 	const scene = { load: async () => ({ default: { render: () => null } }) };
-	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene } };
+	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene, profile: scene, badges: scene, security: scene, accounts: scene } };
 });
 vi.mock('@/pages/_loading_.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/router.js', async () => {
@@ -850,6 +850,9 @@ describe('「反映」の帯', () => {
 	});
 });
 
+/** ダイアログは次のタスクで出る。混んでいると settle では足りず、次の試しに持ち越す */
+const alerted = (times: number) => vi.waitFor(() => expect(mocks.alert).toHaveBeenCalledTimes(times));
+
 test('保存の途中で離れたあとに失敗したら、ダイアログで知らせる。見えている間は出さない', async () => {
 	vi.spyOn(console, 'error').mockImplementation(() => {});
 	const replies: PromiseWithResolvers<void>[] = [];
@@ -866,8 +869,7 @@ test('保存の途中で離れたあとに失敗したら、ダイアログで�
 	toggle('imgNewTab').click();
 	unmount();
 	replies[1].reject(new Error('offline'));
-	await settle();
-	expect(mocks.alert).toHaveBeenCalledTimes(1);
+	await alerted(1);
 	expect(mocks.alert.mock.lastCall![0]).toMatchObject({ type: 'error', title: '保存できませんでした', text: settingDefs.get('imgNewTab')!.label });
 	unmount = () => {};
 });
@@ -886,13 +888,13 @@ test('離れたあとに続けて失敗した物は、1 枚のダイアログに
 	unmount = () => {};
 	replies[0].reject(new Error('offline'));
 	replies[1].reject(new Error('offline'));
-	await settle();
+	await alerted(1);
 	expect(mocks.alert.mock.calls).toEqual([[{ type: 'error', title: '保存できませんでした', text: `${labels[0]}\n${labels[1]}` }]]);
 	replies[2].reject(new Error('offline'));
 	await settle();
 	expect(mocks.alert).toHaveBeenCalledTimes(1);
 	closed.resolve();
-	await settle();
+	await alerted(2);
 	expect(mocks.alert.mock.calls.slice(1)).toEqual([[{ type: 'error', title: '保存できませんでした', text: labels[2] }]]);
 });
 
@@ -910,8 +912,7 @@ test('離れたあとに、反映とその場の保存の両方が失敗した�
 	unmount();
 	unmount = () => {};
 	reply.reject(Object.assign(new Error(), { code: 'RATE_LIMIT_EXCEEDED' }));
-	await settle();
-	expect(mocks.alert).toHaveBeenCalledTimes(1);
+	await alerted(1);
 	const { title, text } = mocks.alert.mock.lastCall![0];
 	expect(title).toBe('保存できませんでした');
 	expect(text.split('\n').sort()).toEqual([settingDefs.get('mediaGrid')!.label, `反映できませんでした: ${i18n.ts.cannotPerformTemporaryDescription}`].sort());
@@ -925,7 +926,7 @@ test('どの UI でも、空のページと、見出しだけのまとまりを�
 			const groups = [...root.querySelectorAll('[data-hub-group]')];
 			expect(groups, `${ui} ${page.path}`).toHaveLength(page.groups.filter(group => hasShownRows(group.rows)).length);
 			expect(groups.length, `${ui} ${page.path}`).toBeGreaterThan(0);
-			for (const group of groups) expect(group.querySelector('button')).not.toBeNull();
+			for (const group of groups) expect(group.querySelector('button, input, textarea')).not.toBeNull();
 			unmount();
 		}
 	}

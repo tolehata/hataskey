@@ -62132,6 +62132,224 @@ export interface Locale extends ILocale {
                  */
                 "menu": ParameterizedString<"name">;
             };
+            "_account": {
+                "_pages": {
+                    /**
+                     * ログインとセキュリティ
+                     */
+                    "security": string;
+                    /**
+                     * アカウントの管理
+                     */
+                    "manage": string;
+                };
+                "_groups": {
+                    /**
+                     * アカウントの種類
+                     */
+                    "kind": string;
+                    /**
+                     * 端末
+                     */
+                    "devices": string;
+                    /**
+                     * 移行
+                     */
+                    "migration": string;
+                    /**
+                     * ログアウトと閉鎖
+                     */
+                    "end": string;
+                    /**
+                     * プロフィールに表示
+                     */
+                    "shownOnProfile": string;
+                };
+                "_items": {
+                    /**
+                     * アイコン画像
+                     */
+                    "avatar": string;
+                    /**
+                     * バナー画像
+                     */
+                    "banner": string;
+                    /**
+                     * 使用する言語
+                     */
+                    "profileLang": string;
+                    /**
+                     * ノートチャーム
+                     */
+                    "noteCharm": string;
+                    /**
+                     * ネコとして設定
+                     */
+                    "isCat": string;
+                    /**
+                     * 宴の成功回数
+                     */
+                    "badgeUtageOk": string;
+                    /**
+                     * 宴の阻止回数
+                     */
+                    "badgeUtageNg": string;
+                    /**
+                     * 育てたお花の数
+                     */
+                    "badgeFlower": string;
+                    /**
+                     * コンカレントでのログイン
+                     */
+                    "concrntSignin": string;
+                    /**
+                     * アカウント情報とロール
+                     */
+                    "accountInfo": string;
+                    /**
+                     * アカウントを閉鎖
+                     */
+                    "closeAccount": string;
+                };
+                "_short": {
+                    /**
+                     * アイコンの装飾
+                     */
+                    "avatarDecoration": string;
+                    /**
+                     * フォローのお礼
+                     */
+                    "followedMessage": string;
+                    /**
+                     * ネコ
+                     */
+                    "isCat": string;
+                    /**
+                     * Bot
+                     */
+                    "isBot": string;
+                    /**
+                     * 受け取るリアクション
+                     */
+                    "reactionAcceptance": string;
+                    /**
+                     * パスキーだけでログイン
+                     */
+                    "passwordless": string;
+                    /**
+                     * トークンを再生成
+                     */
+                    "regenToken": string;
+                    /**
+                     * 情報とロール
+                     */
+                    "accountInfo": string;
+                    /**
+                     * ほかのアカウントから
+                     */
+                    "migrateIn": string;
+                    /**
+                     * 新しいアカウントへ
+                     */
+                    "migrateOut": string;
+                };
+                "_state": {
+                    /**
+                     * 確認済み
+                     */
+                    "verified": string;
+                    /**
+                     * 未確認
+                     */
+                    "unverified": string;
+                };
+                "_aliases": {
+                    /**
+                     * アバター/画像/写真
+                     */
+                    "avatar": string;
+                    /**
+                     * ヘッダー/画像
+                     */
+                    "banner": string;
+                    /**
+                     * 表示名/ニックネーム
+                     */
+                    "name": string;
+                    /**
+                     * プロフィール文/説明
+                     */
+                    "bio": string;
+                    /**
+                     * リンク/項目/ウェブサイト
+                     */
+                    "profileFields": string;
+                    /**
+                     * QRコード/QR コード/共有
+                     */
+                    "qr": string;
+                    /**
+                     * フレーム/飾り/装飾/アイコン
+                     */
+                    "avatarDecoration": string;
+                    /**
+                     * 飾り/ノート/画像
+                     */
+                    "noteCharm": string;
+                    /**
+                     * 実績/バッジ/プロフィール
+                     */
+                    "badges": string;
+                    /**
+                     * 猫/にゃ
+                     */
+                    "isCat": string;
+                    /**
+                     * 二段階認証/ワンタイムパスワード
+                     */
+                    "twoFactor": string;
+                    /**
+                     * 指紋/顔認証/二段階認証
+                     */
+                    "passkey": string;
+                    /**
+                     * 端末/不正アクセス
+                     */
+                    "signins": string;
+                    /**
+                     * すべての端末からログアウト/強制ログアウト
+                     */
+                    "regenToken": string;
+                    /**
+                     * 追加/複数/サブアカウント
+                     */
+                    "accounts": string;
+                    /**
+                     * ノート数/記録
+                     */
+                    "accountStats": string;
+                    /**
+                     * ポリシー/権限/上限
+                     */
+                    "accountInfo": string;
+                    /**
+                     * 引っ越し/エイリアス
+                     */
+                    "migrateIn": string;
+                    /**
+                     * 引っ越し/転出
+                     */
+                    "migrateOut": string;
+                    /**
+                     * 端末/サインアウト/すべてのアカウントからログアウト
+                     */
+                    "logoutAll": string;
+                    /**
+                     * 退会/削除
+                     */
+                    "closeAccount": string;
+                };
+            };
             "_timeline": {
                 /**
                  * タイムラインとノート
