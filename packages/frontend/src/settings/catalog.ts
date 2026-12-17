@@ -3,10 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { miLocalStorage } from '@/local-storage.js';
+import { activeUi } from '@/utility/active-ui.js';
 import { timelineDefs } from './defs/timeline.js';
 import { timelineCategory } from './pages/timeline.js';
 import type { Component } from 'vue';
-import type { SettingDef } from './types.js';
+import type { SettingDef, UiId } from './types.js';
 
 export type SettingCategory = {
 	id: string;
@@ -56,4 +58,27 @@ const pages = new Map(settingCategories.flatMap(category => category.pages).map(
 
 export function pageOf(path: string): SettingPage | undefined {
 	return pages.get(path);
+}
+
+const uiIds: Readonly<Record<string, UiId>> = {
+	simple: 'simple',
+	hataskey3: 's',
+	code: 'c',
+	virtual: 'v',
+	default: 'misskey',
+	deck: 'misskey',
+	// 枠だけの UI。タイムラインは Misskey UI と同じ pages/timeline.vue
+	zen: 'misskey',
+};
+
+/** 今、表示している UI。?ui= の指定とロールの確認を済ませた、起動（boot/main-boot.ts）の結果を見る */
+export function currentUiId(): UiId {
+	const ui = activeUi ?? miLocalStorage.getItem('ui');
+	// 廃止した UI と知らない値は、起動が Hataskey UI にする
+	return (ui != null && Object.hasOwn(uiIds, ui)) ? uiIds[ui] : 'simple';
+}
+
+/** 今の UI で効かない項目（uis）と、条件に合わない項目（when）は出さない */
+export function isSettingShown(def: SettingDef): boolean {
+	return (def.uis == null || def.uis.includes(currentUiId())) && (def.when == null || def.when());
 }

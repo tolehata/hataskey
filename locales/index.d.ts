@@ -62089,7 +62089,7 @@ export interface Locale extends ILocale {
                      */
                     "collapseMfm": string;
                     /**
-                     * 一度見た返信
+                     * 返信
                      */
                     "collapseReply": string;
                     /**
@@ -62335,7 +62335,7 @@ export interface Locale extends ILocale {
                      */
                     "collapseMfm": string;
                     /**
-                     * 見た返信
+                     * 返信
                      */
                     "collapseReply": string;
                     /**
@@ -62449,11 +62449,11 @@ export interface Locale extends ILocale {
                      */
                     "collapseNone": string;
                     /**
-                     * 一度見たもの
+                     * リアクション済みなど
                      */
-                    "collapseSeen": string;
+                    "collapseReacted": string;
                     /**
-                     * 全て
+                     * すべて
                      */
                     "collapseAll": string;
                     /**
@@ -62469,9 +62469,9 @@ export interface Locale extends ILocale {
                      */
                     "relativeDays": string;
                     /**
-                     * 時刻
+                     * 日時
                      */
-                    "time": string;
+                    "dateAndTime": string;
                     /**
                      * 非表示
                      */

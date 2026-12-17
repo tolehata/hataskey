@@ -11,7 +11,7 @@ import { prefer } from '@/preferences.js';
 import { glassUiBubbleLocal, setGlassUiBubbleLocal } from '@/utility/hatasaba-device-prefs.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { pref, prefNot, prefPair, tlFilter } from '../stores.js';
-import type { SettingAfter, SettingDef, SettingStore } from '../types.js';
+import type { SettingAfter, SettingDef, SettingStore, UiId } from '../types.js';
 
 // 「タイムラインとノート」の項目。ページの中の並びと絵は pages/timeline.ts
 
@@ -31,6 +31,9 @@ function buttonName(name: string): string {
 
 // 表示中のタイムラインと通知の一覧を作り直す
 const NOTES: readonly SettingAfter[] = ['timeline', 'notification'];
+
+// pages/timeline.vue と UI V のタイムラインだけが読む値。Hataskey UI・UI S・UI C の本体のタイムラインは読まない
+const TIMELINE_PAGE_UIS: readonly UiId[] = ['v', 'misskey'];
 
 // 吹き出しデザインは、この端末だけの設定（prefer には無い）。
 // setGlassUiBubbleLocal は、端末に保存できないと投げる。async にして reject にする
@@ -61,7 +64,7 @@ async function choosePinnedList(): Promise<void> {
 const timeline: SettingDef[] = [
 	setting({
 		key: 'pinnedList', page: 'timeline/timeline', label: names.pinnedList, kind: 'action',
-		store: null,
+		store: null, uis: TIMELINE_PAGE_UIS,
 		aliases: [i18n.ts.pinnedList],
 		run: choosePinnedList,
 	}),
@@ -92,7 +95,8 @@ const timeline: SettingDef[] = [
 		after: ['timeline'],
 		options: [
 			{ value: 'none', label: choice.collapseNone },
-			{ value: 'smart', label: choice.collapseSeen },
+			// 自分のノートと自分のリノートも折りたたむ（MkNote の renoteCollapsed）
+			{ value: 'smart', label: choice.collapseReacted },
 			{ value: 'all', label: choice.collapseAll },
 		],
 		aliases: [i18n.ts.collapseRenotes, i18n.ts.forceCollapseAllRenotes],
@@ -103,7 +107,7 @@ const timeline: SettingDef[] = [
 	}),
 	setting({
 		key: 'fReply', page: 'timeline/timeline', label: names.fReply, kind: 'switch',
-		store: tlFilter('withReplies'),
+		store: tlFilter('withReplies'), uis: TIMELINE_PAGE_UIS,
 		aliases: [i18n.ts.showRepliesToOthersInTimeline],
 	}),
 	setting({
@@ -116,7 +120,7 @@ const timeline: SettingDef[] = [
 	}),
 	setting({
 		key: 'fCats', page: 'timeline/timeline', label: names.fCats, kind: 'switch',
-		store: tlFilter('onlyCats'),
+		store: tlFilter('onlyCats'), uis: TIMELINE_PAGE_UIS,
 	}),
 ];
 
@@ -183,7 +187,7 @@ const note: SettingDef[] = [
 		options: [
 			{ value: 'rel', label: choice.relative },
 			{ value: 'date', label: choice.relativeDays },
-			{ value: 'abs', label: choice.time },
+			{ value: 'abs', label: choice.dateAndTime },
 		],
 		aliases: [i18n.ts.enableAbsoluteTime, i18n.ts.enableMarkByDate],
 	}),
@@ -246,6 +250,8 @@ const buttons: SettingDef[] = [
 		key: 'btnQuote', page: 'timeline/buttons', label: names.btnQuote, kind: 'switch',
 		store: pref('showQuoteButtonInNoteFooter'), after: NOTES, origin: 'cherrypick',
 		aliases: [buttonName(i18n.ts.quote)],
+		// 分けていない間、引用はリノートのボタンの中にある
+		enabled: () => prefer.r.renoteQuoteButtonSeparation.value,
 	}),
 	setting({
 		key: 'btnReact', page: 'timeline/buttons', label: names.btnReact, kind: 'switch',

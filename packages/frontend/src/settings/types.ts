@@ -37,6 +37,7 @@ export type SettingDef<T = any> = {
 	store: SettingStore<T> | null;
 	options?: readonly { value: T; label: string }[];
 	after?: readonly SettingAfter[];
+	/** 効く UI。無ければ全部。値を読まないと確かめた UI だけを外す */
 	uis?: readonly UiId[];
 	origin?: 'hataskey' | 'cherrypick';
 	aliases?: readonly string[];

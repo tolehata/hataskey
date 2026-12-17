@@ -132,10 +132,13 @@ const buttons: SettingPage = {
 			],
 		}, {
 			as: 'tiles', items: [
-				{ key: 'btnDetail', icon: 'ti ti-arrows-maximize', label: short.btnDetail },
 				{ key: 'btnSub', icon: 'ti ti-messages', label: short.btnSub },
 				{ key: 'hoverOnly', icon: 'ti ti-pointer', label: short.hoverOnly },
 			],
+		}, {
+			// 詳細表示のボタンは、重ねたときだけ表示する間しか出ない
+			as: 'reveal', when: 'hoverOnly',
+			rows: [{ as: 'tiles', items: [{ key: 'btnDetail', icon: 'ti ti-arrows-maximize', label: short.btnDetail }] }],
 		}],
 	}, {
 		title: groups.renote,

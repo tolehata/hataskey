@@ -67,12 +67,15 @@ beforeEach(async () => {
 });
 afterEach(() => {
 	window.localStorage.removeItem('ui');
+	setActiveUi(undefined);
 	mocks.instance.federation = 'all';
 	mocks.select.mockReset();
 	mocks.misskeyApi.mockReset();
 });
 
-const { settingCategories, settingDefs, pageOf } = await import('../catalog.js');
+const { settingCategories, settingDefs, pageOf, currentUiId, isSettingShown } = await import('../catalog.js');
+const { setActiveUi } = await import('@/utility/active-ui.js');
+const { store } = await import('@/store.js');
 const { glassUiBubbleLocal } = await import('@/utility/hatasaba-device-prefs.js');
 
 function def(key: string): SettingDef {
@@ -232,14 +235,108 @@ test.each([...settingDefs.values()].filter(d => d.kind === 'switch').map(d => d.
 	}
 });
 
-describe('反転して見せる項目', () => {
-	test.each([
-		['showAvatar', 'hideAvatarsInNote'], ['nyaize', 'disableNyaize'],
-	] as const)('%s', async (key, prefKey) => {
-		await def(key).store!.set(true);
-		expect(prefer.s[prefKey]).toBe(false);
-		await def(key).store!.set(false);
-		expect(prefer.s[prefKey]).toBe(true);
+describe('項目と保存先の対応', () => {
+	// 項目 → prefer の鍵。'!' は反転して見せる
+	const single: Record<string, PrefKey | `!${PrefKey}`> = {
+		infinite: 'enableInfiniteScroll',
+		newNoteNotice: 'newNoteReceivedNotificationBehavior',
+		collapseLong: 'collapseLongNoteContent',
+		collapseMedia: 'allMediaNoteCollapse',
+		collapseMfm: 'collapseDefault',
+		collapseReply: 'collapseReplies',
+		gap: 'showGapBetweenNotesInTimeline',
+		noteSpacing: 'simpleUi.noteSpacing',
+		ticker: 'instanceTicker',
+		showAvatar: '!hideAvatarsInNote',
+		nickname: 'nicknameEnabled',
+		alwaysCw: 'alwaysShowCw',
+		advancedMfm: 'advancedMfm',
+		urlExpand: 'expandUrlPreviewAutomatically',
+		urlAutoplay: 'autoplayEmbededPlayerOfUrlPreview',
+		btnReply: 'showReplyButtonInNoteFooter',
+		btnRenote: 'showRenoteButtonInNoteFooter',
+		btnQuote: 'showQuoteButtonInNoteFooter',
+		btnReact: 'showDoReactionButtonInNoteFooter',
+		btnClip: 'showClipButtonInNoteFooter',
+		btnCopyVis: 'showCopyVisibilityButtonInNoteFooter',
+		btnMore: 'showMoreButtonInNoteFooter',
+		btnDetail: 'infoButtonForNoteActionsEnabled',
+		btnSub: 'showSubNoteFooterButton',
+		hoverOnly: 'showNoteActionsOnlyHover',
+		separateQuote: 'renoteQuoteButtonSeparation',
+		renoteConfirm: 'showRenoteConfirmPopup',
+		renoteVisOpt: 'renoteVisibilitySelection',
+		nsfw: 'nsfw',
+		nsfwOpen: 'nsfwOpenBehavior',
+		nsfwConfirm: 'confirmWhenRevealingSensitiveMedia',
+		nsfwMark: 'highlightSensitiveMedia',
+		oneImage: 'mediaListWithOneImageAppearance',
+		rawThumb: 'loadRawImages',
+		imgNewTab: 'imageNewTab',
+		mediaGrid: 'filesGridLayoutInUserPage',
+		nativePlayer: 'useNativeUiForVideoAudioPlayer',
+		latestText: 'simpleUi.deckLatestNoteText',
+		newNoteAnim: 'timelineAnimationDirection',
+		classicSpacing: 'simpleUi.classicNoteSpacing',
+		dateMobile: 'simpleUi.showTimelineDateOnMobile',
+		bodyGap: 'showGapBodyOfTheNote',
+		replyTarget: 'showReplyTargetNote',
+		replyHalf: 'showReplyTargetNoteInSemiTransparent',
+		nyaize: '!disableNyaize',
+		autoReplies: 'autoLoadMoreReplies',
+		autoConv: 'autoLoadMoreConversation',
+		altNotice: 'showNoAltTextWarning',
+	};
+	// 項目 → [選ぶ値, 書かれる値] の並び
+	const pairs: Record<string, [unknown, Partial<DefaultValues>][]> = {
+		collapseRenote: [
+			['all', { forceCollapseAllRenotes: true }],
+			['smart', { forceCollapseAllRenotes: false, collapseRenotes: true }],
+			['none', { forceCollapseAllRenotes: false, collapseRenotes: false }],
+		],
+		absTimeMode: [
+			['abs', { enableAbsoluteTime: true }],
+			['date', { enableAbsoluteTime: false, enableMarkByDate: true }],
+			['rel', { enableAbsoluteTime: false, enableMarkByDate: false }],
+		],
+		noteClick: [
+			['double', { expandOnNoteClick: true, expandOnNoteClickBehavior: 'doubleClick' }],
+			['click', { expandOnNoteClick: true, expandOnNoteClickBehavior: 'click' }],
+			['off', { expandOnNoteClick: false }],
+		],
+	};
+	const filters = { fRenote: 'withRenotes', fReply: 'withReplies', fNsfw: 'withSensitive', fFiles: 'onlyFiles', fCats: 'onlyCats' } as const;
+
+	test('表に、保存先のある項目が全部ある（bubble は下の「吹き出しデザイン」で見る）', () => {
+		const listed = [...Object.keys(single), ...Object.keys(pairs), ...Object.keys(filters), 'bubble'];
+		expect(listed.sort()).toEqual([...settingDefs.values()].filter(d => d.store != null).map(d => d.key).sort());
+	});
+
+	test.each(Object.entries(single))('%s → %s', async (key, target) => {
+		const inverted = target.startsWith('!');
+		const prefKey = (inverted ? target.slice(1) : target) as PrefKey;
+		const d = def(key);
+		expect(d.store!.prefKeys).toEqual([prefKey]);
+		for (const value of d.kind === 'switch' ? [true, false, true] : d.options!.map(o => o.value)) {
+			await d.store!.set(value);
+			expect(prefer.s[prefKey]).toBe(inverted ? !value : value);
+		}
+	});
+
+	test.each(Object.entries(pairs))('%s → 2 つの値', async (key, writes) => {
+		const { store: target } = def(key);
+		expect([...target!.prefKeys].sort()).toEqual([...new Set(writes.flatMap(([, w]) => Object.keys(w)))].sort());
+		for (const [value, written] of writes) {
+			await target!.set(value);
+			expect(prefer.s).toMatchObject(written);
+		}
+	});
+
+	test.each(Object.entries(filters))('%s → 絞り込みの %s', async (key, name) => {
+		for (const value of [true, false, true]) {
+			await def(key).store!.set(value);
+			expect(store.s.tl.filter[name]).toBe(value);
+		}
 	});
 });
 
@@ -276,6 +373,72 @@ describe('吹き出しデザイン', () => {
 			vi.stubGlobal('localStorage', real);
 		}
 		await def('bubble').store!.reset();
+	});
+});
+
+describe('今の UI', () => {
+	test.each([
+		['simple', 'simple'], ['hataskey3', 's'], ['code', 'c'], ['virtual', 'v'], ['default', 'misskey'], ['deck', 'misskey'],
+		// 枠だけの UI。タイムラインは Misskey UI と同じページ（pages/timeline.vue）
+		['zen', 'misskey'],
+		// 廃止した UI と知らない値は、main-boot と同じく Hataskey UI
+		['friendly', 'simple'], ['unknown', 'simple'],
+	])('%s → %s', (ui, expected) => {
+		setActiveUi(ui);
+		expect(currentUiId()).toBe(expected);
+	});
+
+	test('保存した UI より、実際に表示している UI（?ui= の指定など）を見る', () => {
+		window.localStorage.setItem('ui', 'simple');
+		setActiveUi('virtual');
+		expect(currentUiId()).toBe('v');
+	});
+
+	test('起動が決める前は保存した UI、それも無ければ Hataskey UI', () => {
+		expect(currentUiId()).toBe('simple');
+		window.localStorage.setItem('ui', 'hataskey3');
+		expect(currentUiId()).toBe('s');
+	});
+});
+
+describe('効かない UI では出さない', () => {
+	const uis = ['simple', 'hataskey3', 'code', 'virtual', 'default', 'deck'];
+	const shownIn = (key: string) => uis.filter(ui => { setActiveUi(ui); return isSettingShown(def(key)); });
+
+	test.each([
+		['pinnedList', ['virtual', 'default', 'deck']],
+		['fReply', ['virtual', 'default', 'deck']],
+		['fCats', ['virtual', 'default', 'deck']],
+		['bubble', ['simple']],
+		['latestText', ['simple']],
+		['fFiles', uis],
+		['collapseRenote', uis],
+	])('%s', (key, expected) => {
+		expect(shownIn(key)).toEqual(expected);
+	});
+
+	test('when と uis の両方を満たすときだけ出す', () => {
+		const item = { ...def('fReply'), uis: ['v'] as const };
+		setActiveUi('virtual');
+		expect(isSettingShown({ ...item, when: () => true })).toBe(true);
+		expect(isSettingShown({ ...item, when: () => false })).toBe(false);
+		setActiveUi('simple');
+		expect(isSettingShown({ ...item, when: () => true })).toBe(false);
+		expect(isSettingShown({ ...item, uis: undefined, when: () => false })).toBe(false);
+	});
+});
+
+describe('ほかの項目がオンのときだけ効く項目', () => {
+	test('引用のボタンは、引用を別のボタンにしている間だけ押せる', async () => {
+		await def('separateQuote').store!.set(false);
+		expect(def('btnQuote').enabled!()).toBe(false);
+		await def('separateQuote').store!.set(true);
+		expect(def('btnQuote').enabled!()).toBe(true);
+	});
+
+	test.each([['btnDetail', 'hoverOnly'], ['renoteConfirm', 'separateQuote'], ['replyHalf', 'replyTarget']])('%s は、%s がオンの間だけ出す所に置く', (key, when) => {
+		const row = allRows.find(r => r.as === 'reveal' && keysInRows(r.rows).includes(key));
+		expect(row).toMatchObject({ when });
 	});
 });
 
