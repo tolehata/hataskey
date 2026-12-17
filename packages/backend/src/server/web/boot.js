@@ -201,6 +201,11 @@
 		}, messages);
 
 		const safeModeUrl = new URL(window.location.href);
+		// 旗鯖fork: コンカレントのアプリから戻った URL には ID Token が付くので、画面に出すリンクには入れない
+		if (safeModeUrl.pathname === '/signin/concrnt') {
+			safeModeUrl.hash = '';
+			safeModeUrl.searchParams.delete('n');
+		}
 		safeModeUrl.searchParams.set('safemode', 'true');
 
 		let errorsElement = document.getElementById('errors');

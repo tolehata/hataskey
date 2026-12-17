@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+// 旗鯖fork: build するとこのファイルは _boot_ より先に動くので、URL を読む前に landing-hash が動くようここでも読み込む
+import '@/utility/concrnt-signin/landing-hash.js';
 import { ui } from '@@/js/config.js';
 import { uiHistoryState } from '@/utility/active-ui.js';
 import { inject } from 'vue';

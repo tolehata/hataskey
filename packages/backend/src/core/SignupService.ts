@@ -26,6 +26,7 @@ import { SystemAccountService } from '@/core/SystemAccountService.js';
 import { MetaService } from '@/core/MetaService.js';
 import { assertRegistrationApplicationsEnabled, registrationApplicationApprovalErrors } from '@/core/registration-application-policy.js';
 import { ApiError } from '@/server/api/error.js';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { RegistrationApplicationReviewService } from './RegistrationApplicationReviewService.js';
 import type { RegistrationReviewContext } from './RegistrationApplicationReviewService.js';
 
@@ -60,6 +61,7 @@ export class SignupService {
 		private metaService: MetaService,
 		private usersChart: UsersChart,
 		private registrationReviewService: RegistrationApplicationReviewService,
+		private hataConcrntSigninService: HataConcrntSigninService,
 	) {
 	}
 
@@ -154,9 +156,13 @@ export class SignupService {
 			}));
 			if (applicationId !== null) {
 				// Never save the whole application: stale review contacts must not revive.
+				const approvedAt = new Date();
 				await transactionalEntityManager.update(MiRegistrationApplication, applicationId, {
-					status: 'approved', approvedAt: new Date(), userId: account.id, additionalContacts: null,
+					status: 'approved', approvedAt, userId: account.id, additionalContacts: null,
 				});
+				// 旗鯖fork: 申請で連携したコンカレントのアカウントを、同じ取引で新しいアカウントに移す。
+				// 審査の間に本人が別のアカウントへ移していれば行は無く、連携なしで承認が進む
+				await this.hataConcrntSigninService.approveApplication(transactionalEntityManager, applicationId, account.id, approvedAt);
 				if (!reviewContext) throw new Error('Missing registration review');
 				await this.registrationReviewService.recordDecision(transactionalEntityManager, reviewContext, true, account.id);
 				// Any mode switch while awaiting a write rolls back account and decision.

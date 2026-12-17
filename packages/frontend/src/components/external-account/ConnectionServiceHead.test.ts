@@ -12,7 +12,7 @@ const copy = i18n.ts._hata._externalAccount;
 const roots: HTMLElement[] = [];
 afterEach(() => { roots.splice(0).forEach(root => root.remove()); });
 
-function mount(props: { service: 'misskey' | 'concrnt'; sub: string; status: string; muted?: boolean; titleId: string }): HTMLElement {
+function mount(props: { service: 'misskey' | 'concrnt'; sub: string; status: string; muted?: boolean; titleId: string; nested?: boolean }): HTMLElement {
 	const root = window.document.createElement('div');
 	window.document.body.append(root);
 	roots.push(root);
@@ -31,6 +31,15 @@ describe('ConnectionServiceHead', () => {
 		expect(title?.tagName).toBe('H2');
 		expect(root.querySelector('.connection-status')?.getAttribute('data-muted')).toBe('true');
 		expect(root.textContent).toContain(copy.concrntSummary);
+	});
+
+	// カードの見出しが別にあるとき（「ログイン」のタブ）。行の名前は一段下の見出しにし、ほかの機能の BETA は付けない。
+	test('a nested row uses h3 and has no BETA', () => {
+		const root = mount({ service: 'concrnt', sub: 'sub', status: 'status', titleId: 't-row', nested: true });
+		const title = root.querySelector('#t-row');
+		expect(title?.tagName).toBe('H3');
+		expect(title?.textContent?.trim()).toBe(copy.serviceConcrnt);
+		expect(root.querySelector('h2')).toBeNull();
 	});
 
 	test('misskey shows its name without BETA', () => {

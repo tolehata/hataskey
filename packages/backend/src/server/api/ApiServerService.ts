@@ -19,6 +19,8 @@ import { ApiCallService } from './ApiCallService.js';
 import { SignupApiService } from './SignupApiService.js';
 import { SigninApiService } from './SigninApiService.js';
 import { SigninWithPasskeyApiService } from './SigninWithPasskeyApiService.js';
+// 旗鯖fork: コンカレントでのログイン
+import { SigninWithConcrntApiService } from './SigninWithConcrntApiService.js';
 import type { FastifyInstance, FastifyPluginOptions } from 'fastify';
 
 const MULTIPART_MAX_FIELDS = 16;
@@ -43,6 +45,8 @@ export class ApiServerService {
 		private signupApiService: SignupApiService,
 		private signinApiService: SigninApiService,
 		private signinWithPasskeyApiService: SigninWithPasskeyApiService,
+		// 旗鯖fork: コンカレントでのログイン
+		private signinWithConcrntApiService: SigninWithConcrntApiService,
 	) {
 		//this.createServer = this.createServer.bind(this);
 	}
@@ -156,6 +160,9 @@ export class ApiServerService {
 				context?: string;
 			};
 		}>('/signin-with-passkey', (request, reply) => this.signinWithPasskeyApiService.signin(request, reply));
+
+		// 旗鯖fork: コンカレントでのログイン。フックと誤りの扱いをほかの路に広げないよう、別の登録にする
+		fastify.register(this.signinWithConcrntApiService.createServer, { prefix: '/signin-with-concrnt' });
 
 		fastify.post<{ Body: { code: string; } }>('/signup-pending', (request, reply) => this.signupApiService.signupPending(request, reply));
 

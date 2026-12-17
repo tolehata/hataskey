@@ -10,8 +10,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<i v-else class="ti ti-planet"></i>
 	</span>
 	<div class="connection-service-text">
-		<!-- tabindex は、ほかのタブの「アカウント設定へ」から移ったときにフォーカスを置くため。 -->
-		<h2 :id="titleId" class="connection-service-name" tabindex="-1">{{ service === 'concrnt' ? copy.serviceConcrnt : copy.serviceMisskey }} <span v-if="service === 'concrnt'" class="connection-beta">BETA</span></h2>
+		<!-- tabindex は、ほかのタブの「アカウント設定へ」から移ったときにフォーカスを置くため。カードの見出しが別にあるとき（nested）は、そちらが受ける。 -->
+		<component :is="nested ? 'h3' : 'h2'" :id="titleId" class="connection-service-name" :tabindex="nested ? undefined : -1">{{ service === 'concrnt' ? copy.serviceConcrnt : copy.serviceMisskey }} <span v-if="service === 'concrnt' && !nested" class="connection-beta">BETA</span></component>
 		<small>{{ sub }}</small>
 	</div>
 	<span class="connection-status" :data-muted="muted ? 'true' : undefined">{{ status }}</span>
@@ -29,6 +29,8 @@ defineProps<{
 	status: string;
 	muted?: boolean;
 	titleId: string;
+	/** カードの見出しの下に置く行にする（名前は h3、BETA は付けない） */
+	nested?: boolean;
 }>();
 
 const copy = i18n.ts._hata._externalAccount;

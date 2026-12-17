@@ -9,6 +9,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { Raw } from 'typeorm';
 import { redactRegisteredEmail, redactRegistrationReviewText } from '@/misc/registration-review-privacy.js';
 import { ApiError } from '@/server/api/error.js';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js';
 import { RegistrationApplicationReviewService } from '@/core/RegistrationApplicationReviewService.js';
 import { rejectionNotificationSchema, rejectionNotificationRetryAvailable } from '@/core/RegistrationRejectionNotificationService.js';
 import { registrationReviewErrors, registrationReviewSchema } from '@/core/registration-review-policy.js';
@@ -38,6 +39,16 @@ export const meta = {
 				email: { type: 'string', nullable: true, optional: true },
 				review: registrationReviewSchema,
 				additionalContacts: { type: 'string', nullable: true },
+				// 旗鯖fork: 審査中の申請で連携したコンカレントのアカウント。ccid だけが検証済みで、name・domain は自己申告
+				concrnt: {
+					type: 'object',
+					optional: false, nullable: true,
+					properties: {
+						ccid: { type: 'string', optional: false, nullable: false },
+						name: { type: 'string', optional: false, nullable: true },
+						domain: { type: 'string', optional: false, nullable: true },
+					},
+				},
 				status: { type: 'string' },
 				notificationStatus: rejectionNotificationSchema,
 				notificationRetryAvailable: { type: 'boolean' },
@@ -70,6 +81,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 		@Inject(DI.registrationApplicationsRepository)
 		private registrationApplicationsRepository: RegistrationApplicationsRepository,
 		private registrationReviewService: RegistrationApplicationReviewService,
+		private hataConcrntSigninService: HataConcrntSigninService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			assertRegistrationApplicationsEnabled(this.serverMeta);
@@ -89,6 +101,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				take: ps.limit,
 				skip: ps.offset,
 			});
+			// 旗鯖fork: 審査中の申請の連携だけを、まとめて読む。権限の確かめ直しより前に読み終える
+			const isReviewable = (app: typeof applications[number]) => ps.status === 'pending' && app.status === 'pending';
+			const concrntLinks = await this.hataConcrntSigninService.forApplications(applications.filter(isReviewable).map(app => app.id));
 
 			assertRegistrationApplicationsEnabled(this.serverMeta);
 			const staff = await this.registrationReviewService.getCurrentStaff();
@@ -99,6 +114,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				const redact = (value: string | null) => viewer.isRoot ? value : redactRegistrationReviewText(value, app.email);
 				// 担当者名は公開プロフィールの表示名。「名前@ひとこと」をメール扱いしないよう、申請者のメールだけを隠す。
 				const redactName = (value: string | null) => viewer.isRoot ? value : redactRegisteredEmail(value, app.email);
+				const concrnt = isReviewable(app) ? concrntLinks.get(app.id) : undefined;
 				const review = this.registrationReviewService.packReview(app, staff, currentViewer);
 				if (!viewer.isRoot) {
 					review.voters = review.voters.map(voter => ({ ...voter, name: redactName(voter.name), reason: redact(voter.reason) }));
@@ -110,7 +126,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 					reason: redact(app.reason) ?? '',
 					...(viewer.isRoot ? { email: app.email } : {}),
 					review,
-					additionalContacts: ps.status === 'pending' && app.status === 'pending' ? redact(app.additionalContacts ?? null) : null,
+					additionalContacts: isReviewable(app) ? redact(app.additionalContacts ?? null) : null,
+					concrnt: concrnt != null ? { ccid: concrnt.ccid, name: redact(concrnt.name), domain: redact(concrnt.domain) } : null,
 					status: app.status,
 					notificationStatus: viewer.isRoot ? app.rejectionNotificationStatus ?? null : null,
 					notificationRetryAvailable: viewer.isRoot && rejectionNotificationRetryAvailable(app),

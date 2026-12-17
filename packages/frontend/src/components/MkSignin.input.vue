@@ -7,18 +7,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="$style.wrapper" data-cy-signin-page-input>
 	<div :class="$style.root">
 		<!-- Hataskey fork: 利用者名を入れる前の人型プレースホルダーをハタキュ(手を振る)にする。OFF時は元の人型アイコン。 -->
-		<div :class="[$style.avatar, { [$style.square]: prefer.s.squareAvatars }]">
+		<!-- 旗鯖fork: 未連携の画面から続けるログインでは、人型・メッセージ・外部サーバーへの転送の代わりに、確認済みの ID を見せる -->
+		<div v-if="linkProof != null" :class="$style.linkProof">
+			<ConcrntVerifiedId :ccid="linkProof.ccid" :name="linkProof.name" :domain="linkProof.domain"/>
+			<p>{{ i18n.ts._hata._concrnt._signin.linkLoginLead }}</p>
+		</div>
+		<div v-else :class="[$style.avatar, { [$style.square]: prefer.s.squareAvatars }]">
 			<MkHatakyuIllustration v-if="useHatakyuBranding()" asset="waving" :size="64" :class="$style.avatarIllustration"/>
 			<i v-else class="ti ti-user"></i>
 		</div>
 
 		<!-- ログイン画面メッセージ -->
-		<MkInfo v-if="message">
+		<MkInfo v-if="message && linkProof == null">
 			{{ message }}
 		</MkInfo>
 
 		<!-- 外部サーバーへの転送 -->
-		<div v-if="openOnRemote" class="_gaps_m">
+		<div v-if="openOnRemote && linkProof == null" class="_gaps_m">
 			<div class="_gaps_s">
 				<MkButton type="button" rounded primary style="margin: 0 auto;" @click="openRemote(openOnRemote)">
 					{{ i18n.ts.continueOnRemote }} <i class="ti ti-external-link"></i>
@@ -49,6 +54,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkButton type="submit" style="margin: auto auto;" large rounded primary gradate @click="emit('passkeyClick', $event)">
 				<i class="ti ti-device-usb" style="font-size: medium;"></i>{{ i18n.ts.signinWithPasskey }}
 			</MkButton>
+			<!-- 旗鯖fork: コンカレントでログイン（サーバーで許可されているときだけ） -->
+			<MkButton v-if="instance.enableConcrntSignin && linkProof == null" type="button" :class="$style.concrntButton" large rounded @click="emit('concrntClick')">
+				<i class="concrnt-logo" aria-hidden="true"></i>{{ i18n.ts._hata._concrnt._signin.signinButton }}
+			</MkButton>
 		</div>
 	</div>
 </div>
@@ -57,6 +66,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script setup lang="ts">
 import { ref } from 'vue';
 import { toUnicode } from 'punycode.js';
+import type * as Misskey from 'cherrypick-js';
 
 import { query, extractDomain } from '@@/js/url.js';
 import { host as configHost } from '@@/js/config.js';
@@ -67,6 +77,9 @@ import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
 import MkHatakyuIllustration from '@/components/MkHatakyuIllustration.vue';
 import { useHatakyuBranding } from '@/utility/hatakyu-assets.js';
 import { prefer } from '@/preferences.js';
+import { instance } from '@/instance.js';
+import ConcrntVerifiedId from '@/components/concrnt/ConcrntVerifiedId.vue';
+import '@/components/concrnt/concrnt-icon.css';
 
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
@@ -78,15 +91,19 @@ const props = withDefaults(defineProps<{
 	message?: string,
 	openOnRemote?: OpenOnRemoteOptions,
 	initialUsername?: string;
+	// 旗鯖fork: 未連携の画面から続けるログインで、連携する予定のコンカレントのアカウント
+	linkProof?: Misskey.entities.ConcrntProof | null;
 }>(), {
 	message: '',
 	openOnRemote: undefined,
 	initialUsername: undefined,
+	linkProof: null,
 });
 
 const emit = defineEmits<{
 	(ev: 'usernameSubmitted', v: string): void;
 	(ev: 'passkeyClick', v: MouseEvent): void;
+	(ev: 'concrntClick'): void;
 }>();
 
 const host = toUnicode(configHost);
@@ -191,6 +208,42 @@ async function specifyHostAndOpenRemote(options: OpenOnRemoteOptions): Promise<v
 	width: 100%;
 	height: 100%;
 	object-fit: contain;
+}
+
+/* 旗鯖fork: 未連携の画面から続けるログイン */
+.linkProof {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	text-align: center;
+	word-break: auto-phrase;
+	line-break: strict;
+
+	> p {
+		margin: 0;
+		font-size: .9em;
+		line-height: 1.7;
+		opacity: .8;
+		text-wrap: pretty;
+	}
+}
+
+/* 旗鯖fork: コンカレントでログイン。グラデーションは付けず、枠だけの控えめなボタンにする（MkButton の色に勝つよう 2 重に書く） */
+.concrntButton.concrntButton {
+	margin: 10px auto 0;
+	border: 1px solid color-mix(in srgb, var(--MI_THEME-fg) 18%, transparent);
+	background: var(--MI_THEME-panel);
+	color: var(--MI_THEME-fg);
+	font-weight: bold;
+
+	&:not(:disabled):hover,
+	&:not(:disabled):active {
+		background: color-mix(in srgb, var(--MI_THEME-fg) 6%, var(--MI_THEME-panel));
+	}
+
+	i {
+		margin-right: 6px;
+	}
 }
 
 .instanceManualSelectButton {

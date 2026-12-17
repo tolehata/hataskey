@@ -52,6 +52,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkSwitch>
 				</SearchMarker>
 
+				<!-- 旗鯖fork: コンカレントでのログインの許可 -->
+				<SearchMarker :keywords="['concrnt', 'signin', 'login']">
+					<MkSwitch :modelValue="enableConcrntSignin" :disabled="savingConcrntSignin" @update:modelValue="onChange_enableConcrntSignin">
+						<template #label><SearchLabel>{{ i18n.ts._hata._concrnt._signin.adminSwitchLabel }}</SearchLabel></template>
+						<template #caption>
+							<div><SearchText>{{ i18n.ts._hata._concrnt._signin.adminSwitchCaption }}</SearchText></div>
+							<div v-if="enableConcrntSignin && !meta.concrntSigninAvailable"><i class="ti ti-alert-triangle" aria-hidden="true" style="color: var(--MI_THEME-warn);"></i> <SearchText>{{ i18n.ts._hata._concrnt._signin.adminSwitchUnavailable }}</SearchText></div>
+						</template>
+					</MkSwitch>
+				</SearchMarker>
+
 				<SearchMarker :keywords="['ugc', 'content', 'visibility', 'visitor', 'guest']">
 					<MkSelect v-model="ugcVisibilityForVisitor" :items="ugcVisibilityForVisitorDef" @update:modelValue="onChange_ugcVisibilityForVisitor">
 						<template #label><SearchLabel>{{ i18n.ts._serverSettings.userGeneratedContentsVisibilityForVisitor }}</SearchLabel></template>
@@ -266,6 +277,8 @@ const acceptApplications = ref(meta.disableRegistration === true);
 const enableRegistration = computed(() => !registrationClosed.value && !acceptApplications.value);
 const savingRegistrationMode = ref(false);
 const emailRequiredForSignup = ref(meta.emailRequiredForSignup);
+const enableConcrntSignin = ref(meta.enableConcrntSignin);
+const savingConcrntSignin = ref(false);
 const {
 	model: ugcVisibilityForVisitor,
 	def: ugcVisibilityForVisitorDef,
@@ -392,6 +405,25 @@ function onChange_emailRequiredForSignup(value: boolean) {
 	}).then(() => {
 		fetchInstance(true);
 	});
+}
+
+// 旗鯖fork: コンカレントでのログインの許可
+async function onChange_enableConcrntSignin(value: boolean) {
+	if (savingConcrntSignin.value || value === enableConcrntSignin.value) return;
+	savingConcrntSignin.value = true;
+	// 先に変えておく。値が一度も変わらないと、失敗したときにチェックボックスだけ押したあとの状態で残る
+	enableConcrntSignin.value = value;
+	try {
+		await os.apiWithDialog('admin/update-meta', { enableConcrntSignin: value });
+	} catch {
+		// 失敗の内容は apiWithDialog が表示する
+		enableConcrntSignin.value = !value;
+		return;
+	} finally {
+		savingConcrntSignin.value = false;
+	}
+	// 公開の meta の値は「使えるか」なので、スイッチには写さない
+	fetchInstance(true);
 }
 
 function onChange_ugcVisibilityForVisitor(value: typeof ugcVisibilityForVisitor.value) {

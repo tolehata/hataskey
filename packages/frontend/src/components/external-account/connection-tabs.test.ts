@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 import { describe, expect, test } from 'vitest';
+import * as connectionTabs from './connection-tabs.js';
 import { resolveConnectionService, resolveConnectionTab } from './connection-tabs.js';
 
 // 旗鯖fork: 外部アカウント連携の設定のタブと連携先を URL の値から決める。
@@ -37,5 +38,16 @@ describe('resolveConnectionService', () => {
 		expect(resolveConnectionService('x')).toBeNull();
 		expect(resolveConnectionService(undefined)).toBeNull();
 		expect(resolveConnectionService('__proto__')).toBeNull();
+	});
+});
+
+// 設定の検索の結果を選んだとき、そのタブにしか無いカードは、タブまで開いて見せる。
+describe('connectionTabForSource', () => {
+	test.each([
+		['src/components/external-account/SigninConnection.vue', 'login'],
+		['src/components/external-account/MisskeyConnection.vue', null],
+		[undefined, null],
+	])('%s opens %s', (sourceFile, tab) => {
+		expect(connectionTabs.connectionTabForSource(sourceFile)).toBe(tab);
 	});
 });

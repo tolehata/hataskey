@@ -12,6 +12,7 @@ import type { AdsRepository } from '@/models/_.js';
 import { MAX_NOTE_TEXT_LENGTH } from '@/const.js';
 import { bindThis } from '@/decorators.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
+import { HataConcrntSigninService } from '@/core/HataConcrntSigninService.js'; // 旗鯖fork: コンカレントでのログイン
 import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import { DEFAULT_POLICIES } from '@/core/RoleService.js';
@@ -30,6 +31,7 @@ export class MetaEntityService {
 		private adsRepository: AdsRepository,
 
 		private systemAccountService: SystemAccountService,
+		private hataConcrntSigninService: HataConcrntSigninService, // 旗鯖fork: コンカレントでのログイン
 	) { }
 
 	@bindThis
@@ -87,6 +89,7 @@ export class MetaEntityService {
 			inquiryUrl: instance.inquiryUrl,
 			disableRegistration: instance.disableRegistration,
 			registrationClosed: instance.registrationClosed,
+			enableConcrntSignin: this.hataConcrntSigninService.isEnabled(), // 旗鯖fork: 保存した値でなく、いま使えるかを返す
 			disableRegistrationWhenInactive: instance.disableRegistrationWhenInactive,
 			disablePublicNoteWhenInactive: instance.disablePublicNoteWhenInactive,
 			moderatorInactivityLimitDays: instance.moderatorInactivityLimitDays,

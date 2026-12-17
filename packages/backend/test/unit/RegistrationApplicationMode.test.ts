@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
-import bcrypt from 'bcryptjs';
+import * as argon2 from 'argon2';
 import { DataSource, EntitySchema } from 'typeorm';
 import ApplyEndpoint, { meta as applyMeta } from '@/server/api/endpoints/registration/apply.js';
 import ListEndpoint from '@/server/api/endpoints/admin/registration-applications.js';
@@ -17,7 +17,7 @@ import { MiUsedUsername } from '@/models/UsedUsername.js';
 import AvailableEndpoint from '@/server/api/endpoints/username/available.js';
 import { PreserveRegistrationUsernameCase1788700000000 } from '../../migration/1788700000000-preserve-registration-username-case.js';
 
-vi.mock('bcryptjs', () => ({ default: { genSalt: vi.fn(), hash: vi.fn() } }));
+vi.mock('argon2', () => ({ hash: vi.fn() }));
 vi.mock('node:crypto', async importOriginal => ({
 	...await importOriginal<typeof import('node:crypto')>(),
 	generateKeyPair: vi.fn((_algorithm, _options, callback) => callback(null, 'public-key', 'private-key')),
@@ -70,12 +70,13 @@ function fixture(enabled: unknown = true) {
 		assertUnanimous: vi.fn(),
 		recordDecision: vi.fn().mockResolvedValue(undefined),
 	};
-	const apply = new ApplyEndpoint(serverMeta as never, repository as never, users as never, usedNames as never, id as never, captcha as never, notification as never);
-	const list = new ListEndpoint(serverMeta as never, repository as never, review as never);
+	const concrnt = { approveApplication: vi.fn().mockResolvedValue(undefined), deleteForApplication: vi.fn().mockResolvedValue(undefined), forApplications: vi.fn().mockResolvedValue(new Map()) };
+	const apply = new ApplyEndpoint(serverMeta as never, repository as never, users as never, usedNames as never, id as never, captcha as never, notification as never, {} as never, concrnt as never);
+	const list = new ListEndpoint(serverMeta as never, repository as never, review as never, concrnt as never);
 	const approve = new ApproveEndpoint({ url: 'https://example.test' } as never, serverMeta as never, signup as never, mail as never);
-	const reject = new RejectEndpoint(serverMeta as never, decisionDb as never, review as never, { send: vi.fn().mockResolvedValue({ emailSent: false, notificationStatus: 'failed' }) } as never);
+	const reject = new RejectEndpoint(serverMeta as never, decisionDb as never, review as never, { send: vi.fn().mockResolvedValue({ emailSent: false, notificationStatus: 'failed' }) } as never, concrnt as never);
 	const cleanup = new CleanupEndpoint(serverMeta as never, repository as never);
-	return { review, serverMeta, application, repository, users, usedNames, profiles, signup, mail, notification, captcha, query, apply, list, approve, reject, cleanup, decisionTransaction, decisionDb };
+	return { concrnt, review, serverMeta, application, repository, users, usedNames, profiles, signup, mail, notification, captcha, query, apply, list, approve, reject, cleanup, decisionTransaction, decisionDb };
 }
 
 function signupFixture(enabled: boolean) {
@@ -100,13 +101,12 @@ function signupFixture(enabled: boolean) {
 	const userService = { notifySystemWebhook: vi.fn() };
 	const utility = { isKeyWordIncluded: vi.fn().mockReturnValue(false), toPunyNullable: vi.fn().mockReturnValue(null) };
 	const userEntity = { validateLocalUsername: vi.fn().mockReturnValue(true), validatePassword: vi.fn().mockReturnValue(true) };
-	const service = new SignupService(db as never, f.serverMeta as never, f.users as never, f.usedNames as never, utility as never, userService as never, userEntity as never, { gen: () => 'user1' } as never, {} as never, {} as never, usersChart as never, f.review as never);
+	const service = new SignupService(db as never, f.serverMeta as never, f.users as never, f.usedNames as never, utility as never, userService as never, userEntity as never, { gen: () => 'user1' } as never, {} as never, {} as never, usersChart as never, f.review as never, f.concrnt as never);
 	return { ...f, service, transaction, db, persisted, usersChart, userService, get commits() { return commits; }, get rollbacks() { return rollbacks; } };
 }
 
 beforeEach(() => {
-	vi.mocked(bcrypt.genSalt).mockResolvedValue('salt' as never);
-	vi.mocked(bcrypt.hash).mockResolvedValue('hash' as never);
+	vi.mocked(argon2.hash).mockResolvedValue('hash' as never);
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
@@ -197,8 +197,7 @@ describe('registration application mode', () => {
 		Object.assign(f.serverMeta, { enableTestcaptcha: true });
 		await expect(f.apply.exec({ ...applicant }, null, null, null)).rejects.toMatchObject(disabled);
 		expect(f.captcha.verifyTestcaptcha).not.toHaveBeenCalled();
-		expect(bcrypt.genSalt).not.toHaveBeenCalled();
-		expect(bcrypt.hash).not.toHaveBeenCalled();
+		expect(argon2.hash).not.toHaveBeenCalled();
 		expect(f.users.exists).not.toHaveBeenCalled();
 		expect(f.repository.insert).not.toHaveBeenCalled();
 	});
@@ -206,7 +205,7 @@ describe('registration application mode', () => {
 	test('ON is a positive control: validates, hashes and saves a pending application', async () => {
 		const f = fixture();
 		await expect(f.apply.exec({ ...applicant }, null, null, null)).resolves.toEqual({ success: true });
-		expect(bcrypt.hash).toHaveBeenCalledWith(applicant.password, 'salt');
+		expect(argon2.hash).toHaveBeenCalledExactlyOnceWith(applicant.password);
 		expect(f.repository.insert).toHaveBeenCalledWith(expect.objectContaining({ username: 'Applicant', hashedPassword: 'hash', status: 'pending', email: applicant.email }));
 		expect(applyMeta.limit).toEqual({ duration: 3600000, max: 2 });
 	});
@@ -219,22 +218,22 @@ describe('registration application mode', () => {
 		await expect(f.apply.exec({ ...applicant }, null, null, null)).rejects.toMatchObject(disabled);
 		expect(f.captcha.verifyTestcaptcha).toHaveBeenCalledOnce();
 		expect(f.users.exists).not.toHaveBeenCalled();
-		expect(bcrypt.hash).not.toHaveBeenCalled();
+		expect(argon2.hash).not.toHaveBeenCalled();
 	});
 
 	test('OFF during duplicate checks stops before hashing', async () => {
 		const f = fixture();
 		f.repository.exists.mockImplementation(async () => { f.serverMeta.disableRegistration = false; return false; });
 		await expect(f.apply.exec({ ...applicant }, null, null, null)).rejects.toMatchObject(disabled);
-		expect(bcrypt.genSalt).not.toHaveBeenCalled();
+		expect(argon2.hash).not.toHaveBeenCalled();
 		expect(f.repository.insert).not.toHaveBeenCalled();
 	});
 
 	test('OFF while password hashing awaits stops before inserting', async () => {
 		const f = fixture();
-		vi.mocked(bcrypt.hash).mockImplementation(async () => { f.serverMeta.disableRegistration = false; return 'hash'; });
+		vi.mocked(argon2.hash).mockImplementation(async () => { f.serverMeta.disableRegistration = false; return 'hash'; });
 		await expect(f.apply.exec({ ...applicant }, null, null, null)).rejects.toMatchObject(disabled);
-		expect(bcrypt.hash).toHaveBeenCalledOnce();
+		expect(argon2.hash).toHaveBeenCalledOnce();
 		expect(f.repository.insert).not.toHaveBeenCalled();
 	});
 

@@ -9,13 +9,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 	:preferType="'dialog'"
 	@closed="emit('closed')"
 >
-	<div :class="$style.root">
+	<!-- 旗鯖fork: コンカレントの QR・未連携と、未連携から続けるログインだけ、高さの上限を上げる -->
+	<div :class="[$style.root, { [$style.sizeTall]: size === 'tall', [$style.sizeLink]: size === 'link' }]" :data-signin-size="size">
 		<div :class="$style.header">
 			<div :class="$style.headerText"><i class="ti ti-login-2"></i> {{ i18n.ts.login }}</div>
 			<button :class="$style.closeButton" class="_button" @click="onClose"><i class="ti ti-x"></i></button>
 		</div>
 		<div :class="$style.content">
-			<MkSignin :autoSet="autoSet" :message="message" :openOnRemote="openOnRemote" :initialUsername="initialUsername" @login="onLogin"/>
+			<MkSignin ref="signin" :autoSet="autoSet" :message="message" :openOnRemote="openOnRemote" :initialUsername="initialUsername" :concrntMode="concrntMode" @login="onLogin" @signupOpened="onSignupOpened" @signupToAdd="onSignupToAdd" @sizeChange="size = $event"/>
 		</div>
 	</div>
 </MkModal>
@@ -23,8 +24,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import * as Misskey from 'cherrypick-js';
-import { useTemplateRef } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
+import type { SigninSize } from '@/components/MkSignin.vue';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import MkSignin from '@/components/MkSignin.vue';
 import MkModal from '@/components/MkModal.vue';
 import { i18n } from '@/i18n.js';
@@ -34,22 +37,41 @@ withDefaults(defineProps<{
 	message?: string,
 	openOnRemote?: OpenOnRemoteOptions,
 	initialUsername?: string;
+	// 旗鯖fork: アプリから別のタブに戻ったとき、ログインするアカウントを切り替えるか、加えるだけか
+	concrntMode?: 'switch' | 'add';
 }>(), {
 	autoSet: false,
 	message: '',
 	openOnRemote: undefined,
 	initialUsername: undefined,
+	concrntMode: 'switch',
 });
 
 const emit = defineEmits<{
 	(ev: 'done', v: Misskey.entities.SigninFlowResponse & { finished: true }): void;
 	(ev: 'closed'): void;
 	(ev: 'cancelled'): void;
+	// 旗鯖fork: 「アカウントを追加」で、未連携の画面から登録へ進んだ（concrntMode が add のときだけ）
+	(ev: 'signupToAdd', concrnt: HandedProof | undefined): void;
 }>();
 
 const modal = useTemplateRef('modal');
+// 旗鯖fork: 窓の高さと、閉じたときにコンカレントの承認待ちを止めるための参照
+const signin = useTemplateRef('signin');
+const size = ref<SigninSize>('default');
+
+// 旗鯖fork: 未連携の画面から登録の窓を開いた。やめたわけではないので cancelled は出さない（出すと元のページへ移る所がある）
+function onSignupOpened() {
+	if (modal.value) modal.value.close();
+}
+
+function onSignupToAdd(concrnt: HandedProof | undefined) {
+	emit('signupToAdd', concrnt);
+	if (modal.value) modal.value.close();
+}
 
 function onClose() {
+	signin.value?.cancelConcrnt();
 	emit('cancelled');
 	if (modal.value) modal.value.close();
 }
@@ -72,6 +94,16 @@ function onLogin(res: Misskey.entities.SigninFlowResponse & { finished: true }) 
 	box-sizing: border-box;
 	background: var(--MI_THEME-panel);
 	border-radius: var(--MI-radius);
+}
+
+.sizeTall {
+	height: auto;
+	max-height: min(560px, 100%);
+}
+
+.sizeLink {
+	height: auto;
+	max-height: min(620px, 100%);
 }
 
 .header {

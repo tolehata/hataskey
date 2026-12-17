@@ -8,7 +8,6 @@ import { SignupApiService } from '@/server/api/SignupApiService.js';
 import ApplyEndpoint from '@/server/api/endpoints/registration/apply.js';
 
 vi.mock('argon2', () => ({ hash: vi.fn(async () => 'hash') }));
-vi.mock('bcryptjs', () => ({ default: { genSalt: vi.fn(async () => 'salt'), hash: vi.fn(async () => 'hash') } }));
 afterEach(() => vi.unstubAllEnvs());
 
 const providers = [
@@ -36,7 +35,7 @@ function fixture(entry: 'signup' | 'apply', settings: Record<string, unknown>) {
 		{ pack: vi.fn().mockResolvedValue({ id: 'user' }) } as never, {} as never, captcha as never,
 		{ signup: create } as never, {} as never, { sendTemplateEmail: sendEmail } as never,
 	);
-	const apply = new ApplyEndpoint(meta as never, repository as never, users as never, users as never, { gen: () => 'application' } as never, captcha as never, { notifyNewApplication: notify } as never);
+	const apply = new ApplyEndpoint(meta as never, repository as never, users as never, users as never, { gen: () => 'application' } as never, captcha as never, { notifyNewApplication: notify } as never, {} as never, {} as never);
 	return {
 		captcha, create, notify, sendEmail,
 		invoke: (tokens: Record<string, string> = {}) => entry === 'signup'

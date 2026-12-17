@@ -72,6 +72,33 @@ describe('registration SQL log privacy', () => {
 		expect(JSON.stringify(safe)).toContain(sentinel);
 	});
 
+	// 旗鯖fork: コンカレントの連携の表（ccid が入る）も同じように伏せる
+	test.each([
+		'SELECT * FROM "hata_concrnt_signin" WHERE "ccid" = $1',
+		'INSERT INTO public."HATA_CONCRNT_SIGNIN" ("ccid") VALUES (\'con1sentinel\')',
+		'SELECT s.* FROM "user" u JOIN "hata_concrnt_signin" s ON s."userId" = u.id',
+	])('redacts the concrnt link SQL and its values: %s', query => {
+		const safe = redactRegistrationApplicationSql(query, ['con1sentinel']);
+		expect(safe).toEqual({ query: '[REDACTED hata_concrnt_signin SQL]', parameters: undefined });
+		expect(safe.query).not.toContain('ccid');
+		expect(JSON.stringify(safe)).not.toContain('con1sentinel');
+	});
+
+	test('concrnt copy SQL is not redacted', () => {
+		const query = 'SELECT * FROM "hata_concrnt_copy" WHERE "ccid" = $1';
+		const parameters = ['x'];
+		const safe = redactRegistrationApplicationSql(query, parameters);
+		expect(safe.query).toBe(query);
+		expect(safe.parameters).toBe(parameters);
+	});
+
+	test.each(levels)('%s executes the real logger without exposing concrnt link SQL or parameters', level => {
+		const { logger, output } = createLogger({ enableQueryParamLogging: true });
+		logAt(logger, level, 'SELECT * FROM "hata_concrnt_signin" WHERE "ccid" = \'con1sentinel\'', ['con1sentinel']);
+		expect(output[level]).toHaveBeenCalledExactlyOnceWith('[REDACTED hata_concrnt_signin SQL]', undefined);
+		expect(JSON.stringify(output[level].mock.calls)).not.toContain('con1sentinel');
+	});
+
 	test.each(levels)('%s executes the real logger without exposing contact SQL, parameters or raw errors', level => {
 		for (const disableQueryTruncation of [false, true]) {
 			const { logger, output } = createLogger({ enableQueryParamLogging: true, disableQueryTruncation, printReplicationMode: true });

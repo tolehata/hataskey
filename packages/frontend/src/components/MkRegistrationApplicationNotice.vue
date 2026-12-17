@@ -19,18 +19,26 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { useId } from 'vue';
+import { computed, useId } from 'vue';
 import { i18n } from '@/i18n.js';
 
+const props = defineProps<{
+	/** コンカレントのアカウントを連携して申請する */
+	concrnt?: boolean;
+}>();
+
+const concrntCopy = i18n.ts._hata._concrnt._signin;
 const flow = i18n.ts._hata._registrationApplications._flow;
 const headingId = useId();
 
-const cases = [
-	{ id: 'pending', icon: 'ti-hourglass', title: flow.noticePendingTitle, lines: [flow.noticePending1, flow.noticePending2, flow.noticePending3, flow.noticePending4] },
-	{ id: 'approved', icon: 'ti-circle-check', title: flow.noticeApprovedTitle, lines: [flow.noticeApproved1, flow.noticeApproved2, flow.noticeApproved3, flow.noticeApproved4] },
-	{ id: 'rejected', icon: 'ti-circle-x', title: flow.noticeRejectedTitle, lines: [flow.noticeRejected1, flow.noticeRejected2, flow.noticeRejected3] },
+/** 連携したときだけ、最後に足す 1 行 */
+const linked = (line: string) => props.concrnt ? [line] : [];
+const cases = computed(() => [
+	{ id: 'pending', icon: 'ti-hourglass', title: flow.noticePendingTitle, lines: [flow.noticePending1, flow.noticePending2, flow.noticePending3, flow.noticePending4, ...linked(concrntCopy.reviewNotePending)] },
+	{ id: 'approved', icon: 'ti-circle-check', title: flow.noticeApprovedTitle, lines: [flow.noticeApproved1, flow.noticeApproved2, flow.noticeApproved3, flow.noticeApproved4, ...linked(concrntCopy.reviewNoteApproved)] },
+	{ id: 'rejected', icon: 'ti-circle-x', title: flow.noticeRejectedTitle, lines: [flow.noticeRejected1, flow.noticeRejected2, flow.noticeRejected3, ...linked(concrntCopy.reviewNoteRejected)] },
 	{ id: 'after', icon: 'ti-arrow-forward-up', title: flow.noticeAfterTitle, lines: [flow.noticeAfter1, flow.noticeAfter2] },
-];
+]);
 </script>
 
 <style lang="scss" module>

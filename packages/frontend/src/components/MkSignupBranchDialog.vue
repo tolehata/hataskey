@@ -40,6 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<!-- ステップ2b: 申請登録フォーム -->
 			<div v-show="!instance.registrationClosed && step === 'application'" key="application">
 				<MkRegistrationApplication
+					:concrnt="concrnt"
 					@complete="onApplicationComplete"
 					@back="backFromApplication"
 				/>
@@ -53,6 +54,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<h3>{{ flow.completeTitle }}</h3>
 					<p v-if="appliedEmail" :class="$style.resultMailTo">{{ i18n.tsx._hata._registrationApplications._flow.resultMailTo({ email: appliedEmail }) }}</p>
 					<p :class="$style.completionDescription">{{ copy.applicationCompleteDescription }}</p>
+					<!-- 旗鯖fork: コンカレントのアカウントを連携して申請した人にだけ出す -->
+					<p v-if="appliedConcrnt" :class="$style.concrntNote">{{ i18n.ts._hata._concrnt._signin.completeNote }}</p>
 					<div :class="$style.notice">
 						<ul>
 							<li>{{ copy.reviewTime }}</li>
@@ -74,6 +77,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, onUnmounted, useTemplateRef, ref, watch } from 'vue';
 import * as Misskey from 'cherrypick-js';
+import type { HandedProof } from '@/utility/concrnt-signin/handed-proof.js';
 import XSignup from '@/components/MkSignupDialog.form.vue';
 import XServerRules from '@/components/MkSignupDialog.rules.vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
@@ -88,19 +92,24 @@ import { focusRegistrationElement } from '@/utility/registration-consent.js';
 
 const props = withDefaults(defineProps<{
 	autoSet?: boolean;
+	// 旗鯖fork: コンカレントのアプリで確認済みのアカウント。あれば申請の段から始める
+	concrnt?: HandedProof;
 }>(), {
 	autoSet: false,
+	concrnt: undefined,
 });
 
 const emit = defineEmits<{
 	(ev: 'done', res: Misskey.entities.SignupResponse): void;
 	(ev: 'cancelled'): void;
+	// 旗鯖fork: 申請を受け付けた。完了の画面はまだ開いている
+	(ev: 'applied'): void;
 	(ev: 'closed'): void;
 }>();
 
 const dialog = useTemplateRef('dialog');
 const applicationMode = computed(() => !instance.registrationClosed && instance.disableRegistration === true);
-const step = ref<'branch' | 'invite' | 'application' | 'applicationComplete'>(applicationMode.value ? 'branch' : 'invite');
+const step = ref<'branch' | 'invite' | 'application' | 'applicationComplete'>(applicationMode.value ? (props.concrnt != null ? 'application' : 'branch') : 'invite');
 const isAcceptedServerRule = ref(false);
 const signupVisited = ref(false);
 const stages = useTemplateRef<HTMLDivElement>('stages');
@@ -186,11 +195,14 @@ function onSignupEmailPending() {
 }
 
 const appliedEmail = ref('');
+const appliedConcrnt = ref(false);
 
-function onApplicationComplete(email?: string) {
+function onApplicationComplete(email?: string, concrnt = false) {
 	if (applicationMode.value && step.value === 'application') {
 		appliedEmail.value = email ?? '';
+		appliedConcrnt.value = concrnt;
 		step.value = 'applicationComplete';
+		emit('applied');
 	}
 }
 </script>
@@ -198,6 +210,12 @@ function onApplicationComplete(email?: string) {
 <style lang="scss" module>
 .completionDescription {
 	white-space: pre-line;
+}
+
+.concrntNote {
+	word-break: auto-phrase;
+	line-break: strict;
+	text-wrap: balance;
 }
 
 .container {

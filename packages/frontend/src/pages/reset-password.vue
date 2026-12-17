@@ -35,10 +35,12 @@ const password = ref('');
 
 async function save() {
 	if (props.token == null) return;
-	await os.apiWithDialog('reset-password', {
+	const res = await os.apiWithDialog('reset-password', {
 		token: props.token,
 		password: password.value,
 	});
+	// 旗鯖fork: リセットで、コンカレントでのログインの連携も外れる。外れた人にだけ知らせる（前の版のサーバーは何も返さない）
+	if ((res as typeof res | undefined)?.concrntSigninUnlinked) await os.alert({ type: 'info', text: i18n.ts._hata._concrnt._signin.resetUnlinkedNotice });
 	mainRouter.push('/');
 }
 

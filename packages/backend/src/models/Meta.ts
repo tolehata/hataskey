@@ -920,6 +920,12 @@ export class MiMeta {
 		length: 2048, nullable: true,
 	})
 	public customRobotsTxt: string | null;
+
+	// 旗鯖fork: コンカレントでのログインを有効にするか
+	@Column('boolean', {
+		default: false,
+	})
+	public enableConcrntSignin: boolean;
 }
 
 export type SoftwareSuspension = {

@@ -207,6 +207,13 @@ describe('settings redesign navigation contract', () => {
 		expect(shellSource).toContain("focusTarget.id === 'settings.shell.logout'");
 		expect(shellSource).toContain("if (isShellAction) return '/settings';");
 	});
+	test('外部アカウント連携の「ログイン」のタブにある項目は、そのタブを URL で開く', () => {
+		const body = shellSource.slice(shellSource.indexOf('function navigationPathForTarget('), shellSource.indexOf('function activeNavigationTargetMatchesCurrentPath('));
+		expect(body).toContain('connectionTabForSource(descriptorForNavigationTarget(target)?.sourceFile)');
+		expect(body).toContain('`${target.route}?tab=${tab}`');
+		// 読み込みの間も、中のリンクではなくタブの根へフォーカスを移す
+		expect(shellSource).toContain("target.hasAttribute('data-settings-search-focus') ? target : [target,");
+	});
 	test('すべての画面で既存プロファイル管理メニューと検索入口を使える', () => {
 		const header = shellSource.slice(shellSource.indexOf('<header'), shellSource.indexOf('</header>'));
 		expect(header).toContain('@click="openPreferencesProfileMenu"');

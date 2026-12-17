@@ -169,6 +169,30 @@
 .concrnt-ui .connection-confirm form > h3 { display: flex; align-items: center; gap: 8px; }
 .concrnt-ui .connection-confirm form > h3 > i { flex: none; color: var(--hy-accent); }
 
+/* 旗鯖fork: 「ログイン」のタブ（SigninConnection）。 */
+.connection-page[data-connection-tab='login'] [data-connection-service] + [data-connection-service] { margin-top: 0; }
+.signin-connection { word-break: auto-phrase; line-break: strict; }
+.concrnt-ui.signin-connection .connection-card > .connection-section:first-child { margin-top: 0; }
+.signin-connection:focus-visible { outline: 3px solid var(--hy-accent); outline-offset: 4px; border-radius: 16px; }
+.signin-connection .connection-section:focus-visible, .signin-connection .connection-confirm h3:focus-visible { outline: 3px solid var(--hy-accent); outline-offset: 3px; border-radius: 6px; }
+.signin-connection .connection-description, .signin-connection .connection-details p { text-wrap: pretty; }
+.signin-connection .connection-confirm h3 { text-wrap: balance; }
+.signin-connection .connection-service { margin-top: 18px; }
+.signin-connection .connection-identity { padding: 0 0 12px; }
+.signin-connection .connection-identity-text small { color: var(--hy-muted); }
+/* 頭文字の地と字は、確認済みの ID（.concrnt-id-face）と同じ色にする。 */
+.signin-connection .signin-face { background: #d9e6d4; color: #3f6b46; font-weight: 700; }
+.signin-connection .signin-ccid { font-family: ui-monospace, Menlo, monospace; word-break: break-all; }
+.signin-connection .connection-messages + .connection-error, .signin-connection .connection-field ~ .connection-error { margin-top: 14px; }
+.signin-connection .signin-panel { display: grid; justify-items: center; gap: 12px; margin-top: 16px; padding: 20px 16px; border: 1px solid var(--hy-border); border-radius: 15px; background: var(--hy-bg); text-align: center; }
+.signin-connection .signin-panel:focus-visible { outline: 3px solid var(--hy-accent); outline-offset: 3px; }
+.signin-connection .connection-confirm .concrnt-id { margin: 14px 0; background: var(--hy-surface); }
+.signin-connection .signin-text-button { min-height: 32px; margin-top: 4px; padding: 4px 0; border: 0; background: none; color: var(--hy-accent); font-size: 12px; cursor: pointer; }
+.signin-connection .signin-text-button:hover { text-decoration: underline; }
+.signin-connection .connection-danger-primary { background: var(--MI_THEME-error, #a83a40); color: #fff; }
+.signin-connection .connection-details summary { display: flex; align-items: center; gap: 6px; }
+.signin-connection .connection-details p { margin: 6px 0 10px; line-height: 1.7; }
+
 /* 旗鯖fork: 状態の札は折り返さない。狭い幅では次の行へ送り、名前と説明の幅を残す（上の同じ強さの規則に負けないよう末尾に置く）。 */
 .concrnt-ui .connection-service > .connection-status { flex: none; white-space: nowrap; }
 @container (max-width: 430px) {
@@ -176,12 +200,14 @@
 	.concrnt-ui .connection-service-text { flex-basis: calc(100% - 56px); }
 	.concrnt-ui .connection-service > .connection-status { margin-inline-start: 56px; }
 
-	/* 旗鯖fork: タブの並びが切れないように、選んでいないタブから先に縮める（5 つになっても収まる）。
-	   選んだ字の幅は HyCapsule が 14px で測った --hy-label-width に合わせ、字の大きさと同じ割合で縮める。 */
+	/* 旗鯖fork: タブの並びが切れないように、選んでいないタブから先に縮める。
+	   HyCapsule は、いちばん長い字の幅をどのタブにも取る。5 つでは英語の字が切れるので、狭い幅では選んだ字の幅だけにし、
+	   並びの左右もカードの余白へ少し広げる（360px で、いちばん長い英語の「Display and posting」まで読める）。 */
+	.connection-page .connection-nav { margin-inline: -8px; }
 	.connection-page .connection-nav > [data-hy-page-controls] { gap: 1px; padding: 4px; }
-	.connection-page .connection-nav > [data-hy-page-controls] > button { flex-shrink: 1000; width: 44px; min-width: 30px; padding-inline: 0; }
-	.connection-page .connection-nav > [data-hy-page-controls] > button[data-active='true'] { flex-shrink: 1; width: auto; min-width: 0; padding-inline: 7px; gap: 4px; }
-	.connection-page .connection-nav > [data-hy-page-controls] > button > span { inline-size: calc(var(--hy-label-width) * 13 / 14); min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+	.connection-page .connection-nav > [data-hy-page-controls] > button { flex-shrink: 100000; width: 44px; min-width: 28px; padding-inline: 0; }
+	.connection-page .connection-nav > [data-hy-page-controls] > button[data-active='true'] { flex-shrink: 1; width: auto; min-width: 0; padding-inline: 6px; gap: 3px; }
+	.connection-page .connection-nav > [data-hy-page-controls] > button > span { inline-size: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
 	.connection-page .connection-nav > [data-hy-page-controls] > button > i { flex: none; }
 }
 /* 旗鯖fork: 320px の端末では、札の左を空けると長い札がカードからはみ出す。 */

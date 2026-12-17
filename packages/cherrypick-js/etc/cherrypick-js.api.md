@@ -1629,6 +1629,15 @@ type ClipsUpdateRequest = operations['clips___update']['requestBody']['content']
 type ClipsUpdateResponse = operations['clips___update']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type ConcrntProof = {
+    proofToken: string;
+    proofExpiresAt: number;
+    ccid: string;
+    name: string | null;
+    domain: string | null;
+};
+
+// @public (undocumented)
 type DateString = string;
 
 // @public (undocumented)
@@ -1842,6 +1851,41 @@ export type Endpoints = Overwrite<Endpoints_2, {
             };
         };
     };
+    'signin-with-concrnt/start': {
+        req: SigninWithConcrntStartRequest;
+        res: SigninWithConcrntStartResponse;
+    };
+    'signin-with-concrnt/status': {
+        req: {
+            pollToken: string;
+        };
+        res: SigninWithConcrntResult;
+    };
+    'signin-with-concrnt/exchange': {
+        req: {
+            id_token?: string;
+            error?: string;
+            nonce?: string;
+            browserToken?: string;
+        };
+        res: SigninWithConcrntResult;
+    };
+    'signin-with-concrnt/confirm': {
+        req: {
+            proofToken: string;
+        };
+        res: SigninWithConcrntResult;
+    };
+    'signin-with-concrnt/second-factor': {
+        req: SigninWithConcrntSecondFactorRequest;
+        res: SigninWithConcrntSecondFactorResponse;
+    };
+    'signin-with-concrnt/second-factor-challenge': {
+        req: {
+            proofToken: string;
+        };
+        res: SigninWithConcrntSecondFactorChallengeResponse;
+    };
     'admin/roles/create': {
         req: Overwrite<AdminRolesCreateRequest, {
             policies: PartialRolePolicyOverride;
@@ -1888,6 +1932,13 @@ declare namespace entities {
         SigninWithPasskeyRequest,
         SigninWithPasskeyInitResponse,
         SigninWithPasskeyResponse,
+        SigninWithConcrntStartRequest,
+        SigninWithConcrntStartResponse,
+        ConcrntProof,
+        SigninWithConcrntResult,
+        SigninWithConcrntSecondFactorRequest,
+        SigninWithConcrntSecondFactorResponse,
+        SigninWithConcrntSecondFactorChallengeResponse,
         PartialRolePolicyOverride,
         EmptyRequest,
         EmptyResponse,
@@ -2385,6 +2436,18 @@ declare namespace entities {
         HataConcrntCopiesRequestDeleteResponse,
         HataConcrntCopiesShowRequest,
         HataConcrntCopiesShowResponse,
+        HataConcrntSigninLinkRequest,
+        HataConcrntSigninLinkResponse,
+        HataConcrntSigninLinkConfirmRequest,
+        HataConcrntSigninLinkConfirmResponse,
+        HataConcrntSigninLinkMoveRequest,
+        HataConcrntSigninLinkMoveResponse,
+        HataConcrntSigninLinkStartRequest,
+        HataConcrntSigninLinkStartResponse,
+        HataConcrntSigninLinkStatusRequest,
+        HataConcrntSigninLinkStatusResponse,
+        HataConcrntSigninShowResponse,
+        HataConcrntSigninUnlinkRequest,
         HataConsentGetRequest,
         HataConsentGetResponse,
         HataConsentUpdateRequest,
@@ -2900,6 +2963,7 @@ declare namespace entities {
         RenoteMuteListResponse,
         RequestResetPasswordRequest,
         ResetPasswordRequest,
+        ResetPasswordResponse,
         RetentionResponse,
         ReversiCancelMatchRequest,
         ReversiGamesRequest,
@@ -3407,6 +3471,42 @@ type HataConcrntCopiesShowRequest = operations['hata___concrnt___copies___show']
 
 // @public (undocumented)
 type HataConcrntCopiesShowResponse = operations['hata___concrnt___copies___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkConfirmRequest = operations['hata___concrnt___signin___link-confirm']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkConfirmResponse = operations['hata___concrnt___signin___link-confirm']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkMoveRequest = operations['hata___concrnt___signin___link-move']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkMoveResponse = operations['hata___concrnt___signin___link-move']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkRequest = operations['hata___concrnt___signin___link']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkResponse = operations['hata___concrnt___signin___link']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkStartRequest = operations['hata___concrnt___signin___link-start']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkStartResponse = operations['hata___concrnt___signin___link-start']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkStatusRequest = operations['hata___concrnt___signin___link-status']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninLinkStatusResponse = operations['hata___concrnt___signin___link-status']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninShowResponse = operations['hata___concrnt___signin___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type HataConcrntSigninUnlinkRequest = operations['hata___concrnt___signin___unlink']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
 type HataConsentGetRequest = operations['hata___consent___get']['requestBody']['content']['application/json'];
@@ -5519,6 +5619,9 @@ type RequestResetPasswordRequest = operations['request-reset-password']['request
 type ResetPasswordRequest = operations['reset-password']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type ResetPasswordResponse = operations['reset-password']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
 type RetentionResponse = operations['retention']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
@@ -5671,6 +5774,81 @@ type SigninFlowResponse = {
     finished: false;
     next: 'passkey';
     authRequest: PublicKeyCredentialRequestOptionsJSON_2;
+};
+
+// @public (undocumented)
+type SigninWithConcrntResult = {
+    status: 'pending';
+} | {
+    status: 'denied';
+} | {
+    status: 'taken';
+} | {
+    status: 'signed-in';
+    signinResponse: SigninFlowResponse & {
+        finished: true;
+    };
+    returnTo: string;
+    mode: 'switch' | 'add';
+} | {
+    status: 'second-factor';
+    proofToken: string;
+    authRequest?: PublicKeyCredentialRequestOptionsJSON_2;
+    returnTo: string;
+    mode: 'switch' | 'add';
+} | ({
+    status: 'unlinked';
+    returnTo: string;
+    mode: 'switch' | 'add';
+} & ConcrntProof) | ({
+    status: 'verified';
+} & ConcrntProof) | {
+    status: 'elsewhere';
+    proofToken?: string;
+    user?: {
+        name: string | null;
+        username: string;
+    };
+} | {
+    status: 'application-pending';
+    name: string | null;
+    domain: string | null;
+};
+
+// @public (undocumented)
+type SigninWithConcrntSecondFactorChallengeResponse = {
+    authRequest?: PublicKeyCredentialRequestOptionsJSON_2;
+};
+
+// @public (undocumented)
+type SigninWithConcrntSecondFactorRequest = {
+    proofToken: string;
+    token?: string;
+    credential?: AuthenticationResponseJSON_2;
+};
+
+// @public (undocumented)
+type SigninWithConcrntSecondFactorResponse = {
+    signinResponse: SigninFlowResponse & {
+        finished: true;
+    };
+};
+
+// @public (undocumented)
+type SigninWithConcrntStartRequest = {
+    purpose: 'signin' | 'apply';
+    mode?: 'switch' | 'add';
+    returnTo?: string;
+};
+
+// @public (undocumented)
+type SigninWithConcrntStartResponse = {
+    postUri: string;
+    displayCode: string;
+    exp: number;
+    pollToken: string;
+    fragmentUri?: string;
+    browserToken?: string;
 };
 
 // @public (undocumented)

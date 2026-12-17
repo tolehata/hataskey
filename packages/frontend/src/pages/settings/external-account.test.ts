@@ -30,6 +30,8 @@ vi.mock('@/i18n.js', async () => {
 vi.mock('@/instance.js', () => ({ instance: { name: '検証サーバー' } }));
 vi.mock('@@/js/config.js', () => ({ instanceName: 'fallback.example', lang: 'ja-JP' }));
 vi.mock('@/page.js', () => ({ definePage: vi.fn() }));
+const nav = vi.hoisted(() => ({ router: null as unknown }));
+vi.mock('@/router.js', () => ({ useRouter: () => nav.router }));
 
 // 2 つのカードは、受け取った section を映し、openAccount を出せるだけの偽物にする（見出しは本物と同じく h2）。
 async function fakeCard(name: string) {
@@ -47,6 +49,15 @@ async function fakeCard(name: string) {
 
 vi.mock('@/components/external-account/MisskeyConnection.vue', () => fakeCard('misskey'));
 vi.mock('@/components/concrnt/ConcrntSettings.vue', () => fakeCard('concrnt'));
+// 「ログイン」のタブだけに出るカード。
+vi.mock('@/components/external-account/SigninConnection.vue', async () => {
+	const vue = await import('vue');
+	return { default: vue.defineComponent({ setup: () => {
+		// 進めている手順の代わり。作り直されると 0 に戻る。
+		const step = vue.ref(0);
+		return () => vue.h('div', { 'data-signin': '' }, [vue.h('h2', { tabindex: -1 }, 'signin'), vue.h('button', { 'data-step': step.value, onClick: () => step.value++ })]);
+	} }) };
+});
 
 const cleanups: Array<() => void> = [];
 const copy = i18n.ts._hata._externalAccount;
@@ -72,6 +83,10 @@ async function mountPage(initial: { tab?: string; service?: string } = {}) {
 	const target = window.document.createElement('main');
 	window.document.body.append(target);
 	const props = reactive<{ tab?: string; service?: string }>({ ...initial });
+	const query = new URLSearchParams(Object.entries(initial)).toString();
+	const router = new Nirax(ROUTE_DEF, `/settings/external-account${query && `?${query}`}`, true, { render: () => null });
+	router.init();
+	nav.router = router;
 	const view = reactive({ shown: true });
 	const app = createApp({ render: () => h(KeepAlive, null, { default: () => view.shown ? h(ExternalAccountPage, { ...props }) : h('p') }) });
 	app.component('SearchMarker', { setup: (_, { slots }) => () => h('div', slots.default?.()) });
@@ -80,7 +95,7 @@ async function mountPage(initial: { tab?: string; service?: string } = {}) {
 	const unmount = () => { if (mounted) { mounted = false; app.unmount(); target.remove(); } };
 	cleanups.push(unmount);
 	await flush();
-	return { target, props, view, unmount };
+	return { target, props, view, router, unmount };
 }
 
 const cards = (target: HTMLElement) => Array.from(target.querySelectorAll<HTMLElement>('[data-card]'));
@@ -125,18 +140,41 @@ describe('external account settings page', () => {
 		expect(sections(target)).toEqual(['data', 'data']);
 	});
 
-	test('keeps the page heading, the server name and the four tabs', async () => {
+	test('keeps the page heading, the server name and the five tabs', async () => {
 		const { target } = await mountPage();
 		expect(target.querySelectorAll('h1')).toHaveLength(1);
 		expect(target.querySelector('h1')?.textContent).toBe(copy.title);
 		expect(target.querySelector('header')?.textContent).toContain('検証サーバー');
 		expect(Array.from(target.querySelectorAll('nav button')).map(item => item.getAttribute('aria-label')))
-			.toEqual([copy.tabAccount, copy.tabDisplay, copy.tabNotifications, copy.tabData]);
+			.toEqual([copy.tabAccount, i18n.ts._hata._concrnt._signin.tabLogin, copy.tabDisplay, copy.tabNotifications, copy.tabData]);
 	});
 
-	test.each([undefined, '', 'unknown', 'login'])('opens the account tab for an unknown or missing tab (%s)', async tab => {
+	test.each([undefined, '', 'unknown'])('opens the account tab for an unknown or missing tab (%s)', async tab => {
 		const { target } = await mountPage({ tab });
 		expect(sections(target)).toEqual(['account', 'account']);
+	});
+
+	test('?tab=login opens the sign-in tab, and only that tab has the sign-in card', async () => {
+		const { target } = await mountPage({ tab: 'login' });
+		expect(sections(target)).toEqual(['login', 'login']);
+		expect(target.querySelector('nav button[data-active="true"]')?.getAttribute('aria-label')).toBe(i18n.ts._hata._concrnt._signin.tabLogin);
+		expect(target.querySelectorAll('[data-signin]')).toHaveLength(1);
+		pressTab(target, copy.tabData);
+		await flush();
+		expect(target.querySelector('[data-signin]')).toBeNull();
+		pressTab(target, i18n.ts._hata._concrnt._signin.tabLogin);
+		await flush();
+		expect(target.querySelectorAll('[data-signin]')).toHaveLength(1);
+	});
+
+	// ログインに使うのはコンカレントのアカウントなので、?service=concrnt はこのカードを見せる。見出しは、その中の最初の h2。
+	test('?tab=login&service=concrnt shows the sign-in card', async () => {
+		const { target } = await mountPage({ tab: 'login', service: 'concrnt' });
+		expect(scrolled.calls).toHaveLength(1);
+		expect(scrolled.calls[0].service).toBe('concrnt');
+		expect(target.querySelectorAll('[data-connection-service="concrnt"]')).toHaveLength(1);
+		const wrapper = target.querySelector('[data-connection-service="concrnt"]')!;
+		expect(wrapper.querySelector('h2')?.textContent).toBe('signin');
 	});
 
 	test('pressing a tab switches both cards without rewriting the URL', async () => {
@@ -296,6 +334,76 @@ describe('external account settings page', () => {
 			for (const [type, listener] of ours) {
 				expect(removed.mock.calls.some(call => call[0] === type && call[1] === listener && (call[2] as AddEventListenerOptions).capture === true), type).toBe(true);
 			}
+		});
+	});
+
+	// 今と同じ URL への移動では、ページは作り直されず、ルーターは same だけを知らせる。
+	describe('a link to the URL that is already open', () => {
+		test('opens the tab of the URL again after another tab was pressed', async () => {
+			const { target, router } = await mountPage({ tab: 'login' });
+			pressTab(target, copy.tabData);
+			await flush();
+			expect(target.querySelector('[data-signin]')).toBeNull();
+			router.pushByPath('/settings/external-account?tab=login');
+			await flush();
+			expect(target.querySelector('[data-signin]')).not.toBeNull();
+		});
+
+		test('shows the requested service again', async () => {
+			const { target, router } = await mountPage({ tab: 'data', service: 'concrnt' });
+			pressTab(target, copy.tabDisplay);
+			await flush();
+			scrolled.calls = [];
+			router.pushByPath(router.getCurrentFullPath());
+			await flush();
+			expect(sections(target)).toEqual(['data', 'data']);
+			expect(scrolled.calls.map(call => call.service)).toEqual(['concrnt']);
+		});
+
+		test('keeps the running step when the sign-in tab is already open', async () => {
+			const { target, router } = await mountPage({ tab: 'login' });
+			const step = target.querySelector<HTMLButtonElement>('[data-step]')!;
+			step.click();
+			await flush();
+			router.pushByPath('/settings/external-account?tab=login');
+			await flush();
+			expect(target.querySelector('[data-step]')).toBe(step);
+			expect(step.dataset.step).toBe('1');
+		});
+
+		test('keeps the pressed tab when the URL asks for nothing', async () => {
+			const { target, router } = await mountPage();
+			pressTab(target, copy.tabNotifications);
+			await flush();
+			router.pushByPath('/settings/external-account');
+			await flush();
+			expect(sections(target)).toEqual(['notifications', 'notifications']);
+		});
+
+		test('ignores it while the page is kept alive in the background', async () => {
+			const { target, view, router } = await mountPage({ service: 'concrnt' });
+			pressTab(target, copy.tabDisplay);
+			await flush();
+			view.shown = false;
+			await flush();
+			scrolled.calls = [];
+			router.pushByPath(router.getCurrentFullPath());
+			await flush();
+			expect(scrolled.calls).toEqual([]);
+			expect(watching.size).toBe(0);
+		});
+
+		test('ignores the same URL of another page, and stops listening when it is destroyed', async () => {
+			const { target, router, unmount } = await mountPage({ tab: 'login' });
+			pressTab(target, copy.tabData);
+			await flush();
+			router.replaceByPath('/settings/security');
+			router.pushByPath('/settings/security');
+			await flush();
+			expect(sections(target)).toEqual(['data', 'data']);
+			expect(router.listenerCount('same')).toBe(1);
+			unmount();
+			expect(router.listenerCount('same')).toBe(0);
 		});
 	});
 

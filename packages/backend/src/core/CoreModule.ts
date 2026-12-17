@@ -118,6 +118,8 @@ import { RegistryApiService } from './RegistryApiService.js';
 import { ReversiService } from './ReversiService.js';
 import { HataigoWithdrawalService } from './HataigoWithdrawalService.js';
 import { HataConcrntCopyService } from './HataConcrntCopyService.js'; // 旗鯖fork: コンカレの写しの対応
+import { HataConcrntSigninService } from './HataConcrntSigninService.js'; // 旗鯖fork: コンカレントでの本人確認と連携
+import { HataConcrntSigninNotificationService } from './HataConcrntSigninNotificationService.js'; // 旗鯖fork: コンカレントでの本人確認と連携
 import { HataUiVPresenceService } from './HataUiVPresenceService.js';
 import { HATA_UI_V_PRESENCE_STORE, RedisPresenceStore } from './hata-ui-v/presence-store.js';
 import { PageService } from './PageService.js';
@@ -300,6 +302,8 @@ const $RegistryApiService: Provider = { provide: 'RegistryApiService', useExisti
 const $ReversiService: Provider = { provide: 'ReversiService', useExisting: ReversiService };
 const $HataigoWithdrawalService: Provider = { provide: 'HataigoWithdrawalService', useExisting: HataigoWithdrawalService };
 const $HataConcrntCopyService: Provider = { provide: 'HataConcrntCopyService', useExisting: HataConcrntCopyService }; // 旗鯖fork: コンカレの写しの対応
+const $HataConcrntSigninService: Provider = { provide: 'HataConcrntSigninService', useExisting: HataConcrntSigninService }; // 旗鯖fork: コンカレントでの本人確認と連携
+const $HataConcrntSigninNotificationService: Provider = { provide: 'HataConcrntSigninNotificationService', useExisting: HataConcrntSigninNotificationService }; // 旗鯖fork: コンカレントでの本人確認と連携
 // 旗鯖fork: Hataskey UI V の同じ火を囲む人の居場所。保存は Redis
 const $HataUiVPresenceService: Provider = { provide: 'HataUiVPresenceService', useExisting: HataUiVPresenceService };
 const $HataUiVPresenceStore: Provider = { provide: HATA_UI_V_PRESENCE_STORE, useFactory: (redis: Redis.Redis) => new RedisPresenceStore(redis), inject: [DI.redis] };
@@ -498,6 +502,8 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		ReversiService,
 		HataigoWithdrawalService,
 		HataConcrntCopyService,
+		HataConcrntSigninService,
+		HataConcrntSigninNotificationService,
 		HataUiVPresenceService,
 		PageService,
 		NoteHistorySerivce,
@@ -675,6 +681,8 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$ReversiService,
 		$HataigoWithdrawalService,
 		$HataConcrntCopyService,
+		$HataConcrntSigninService,
+		$HataConcrntSigninNotificationService,
 		$HataUiVPresenceService,
 		$HataUiVPresenceStore,
 		$PageService,
@@ -869,6 +877,8 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		ReversiService,
 		HataigoWithdrawalService,
 		HataConcrntCopyService,
+		HataConcrntSigninService,
+		HataConcrntSigninNotificationService,
 		HataUiVPresenceService,
 		PageService,
 		NoteHistorySerivce,
@@ -1037,6 +1047,8 @@ const $ApEventService: Provider = { provide: 'ApEventService', useExisting: ApEv
 		$ReversiService,
 		$HataigoWithdrawalService,
 		$HataConcrntCopyService,
+		$HataConcrntSigninService,
+		$HataConcrntSigninNotificationService,
 		$HataUiVPresenceService,
 		$PageService,
 		$ActivityPubAccessControlService,
