@@ -1,0 +1,307 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createApp, nextTick } from 'vue';
+import type { Component } from 'vue';
+import type { RouteDef } from '@/lib/nirax.js';
+import type { Router } from '@/router.js';
+import { createPreferFixture } from '@/settings/test-fixtures.js';
+
+// 項目の定義・保存先・変更の受け口・ルーターは本物を使い、外に出る物だけを代役にする
+const holder = vi.hoisted(() => ({ prefer: null as unknown }));
+const mocks = vi.hoisted(() => ({
+	mainRouter: { pushByPath: vi.fn(), replaceByPath: vi.fn() },
+	unisonReload: vi.fn(),
+}));
+
+vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
+vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N' }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popupMenu: vi.fn() }));
+vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
+vi.mock('@/i.js', () => ({ $i: null }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: vi.fn(async () => { throw Object.assign(new Error(), { code: 'NO_SUCH_KEY' }); }) }));
+vi.mock('@/utility/idb-proxy.js', () => ({ get: vi.fn(async () => undefined), set: vi.fn(async () => undefined) }));
+vi.mock('@/utility/unison-reload.js', () => ({ unisonReload: mocks.unisonReload }));
+vi.mock('broadcast-channel', () => ({
+	BroadcastChannel: class {
+		addEventListener() {}
+		postMessage() {}
+	},
+}));
+vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
+vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
+vi.mock('@/router.js', async () => {
+	const { inject } = await import('vue');
+	const { DI } = await import('@/di.js');
+	return { mainRouter: mocks.mainRouter, useRouter: () => inject(DI.router, null) ?? mocks.mainRouter };
+});
+
+const { DI } = await import('@/di.js');
+const { Nirax } = await import('@/lib/nirax.js');
+const { hasShownRows, settingCategories } = await import('@/settings/catalog.js');
+const { shouldSuggestReload, suggestReload } = await import('@/utility/reload-suggest.js');
+const { setActiveUi } = await import('@/utility/active-ui.js');
+const { default: Hub } = await import('./index.vue');
+const { default: Outlet } = await import('./outlet.vue');
+
+const empty = { render: () => null };
+const routes: RouteDef[] = [
+	{ path: '/', component: empty },
+	{ path: '/notes', component: empty },
+	{ path: '/settings', component: empty, children: [
+		{ path: '/timeline', component: empty },
+		{ path: '/:category/:page', component: empty },
+		{ path: '/', component: empty },
+	] },
+];
+const fixture = createPreferFixture();
+let router: Router;
+let root: HTMLElement;
+let unmount = () => {};
+const openPrevious = vi.fn();
+
+beforeEach(async () => {
+	holder.prefer = await fixture.boot();
+	shouldSuggestReload.value = false;
+	setActiveUi('simple');
+	mocks.mainRouter.pushByPath.mockClear();
+	mocks.mainRouter.replaceByPath.mockClear();
+	mocks.unisonReload.mockClear();
+	openPrevious.mockClear();
+});
+afterEach(() => {
+	unmount();
+	unmount = () => {};
+	setActiveUi(undefined);
+	vi.restoreAllMocks();
+});
+
+async function mount(path: string, { component = Hub as Component, inWindow = false } = {}): Promise<void> {
+	router = new Nirax(routes, path, true, empty) as unknown as Router;
+	root = window.document.createElement('div');
+	window.document.body.append(root);
+	const app = createApp(component, { onOpenPrevious: openPrevious });
+	app.provide(DI.router, router);
+	if (inWindow) app.provide(DI.pageWindowClose, () => {});
+	app.mount(root);
+	unmount = () => {
+		app.unmount();
+		root.remove();
+	};
+	await settle();
+}
+
+/** 保存の結果と描き直しを待つ。Vue は、要素を作ったのと同じミリ秒の click を捨てるので、少し間を空ける */
+const settle = () => new Promise(resolve => window.setTimeout(resolve, 3));
+const main = () => root.querySelector<HTMLElement>('main')!;
+const heading = () => root.querySelector<HTMLElement>('h1')!;
+const button = (name: string, within: ParentNode = root) => [...within.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') ?? b.textContent!.trim()) === name)!;
+const pageTab = (name: string) => button(name, root.querySelector('[data-hub-pages]')!);
+const currentPage = () => root.querySelector('[data-hub-pages] [aria-current="page"]')?.textContent!.trim();
+const toggle = (key: string) => root.querySelector<HTMLButtonElement>(`[data-setting="${key}"] [role="switch"]`)!;
+const reloadButtons = () => [...root.querySelectorAll('button')].filter(b => b.textContent!.includes('再読み込みして反映'));
+
+describe('移動', () => {
+	test.each([['左の一覧', 'nav'], ['ホーム', 'main']])('%s のカテゴリーを押すと、渡されたルーターだけが移る', async (_name, where) => {
+		await mount('/settings');
+		const push = vi.spyOn(router, 'pushByPath');
+		button('タイムラインとノート', root.querySelector(where)!).click();
+		expect(push.mock.calls).toEqual([['/settings/timeline', 'forcePage']]);
+		await settle();
+		expect(heading().textContent).toContain('タイムラインとノート');
+		expect(currentPage()).toBe('タイムライン');
+		pageTab('画像と動画').click();
+		expect(push).toHaveBeenLastCalledWith('/settings/timeline/media', 'forcePage');
+		await settle();
+		expect(currentPage()).toBe('画像と動画');
+		expect(mocks.mainRouter.pushByPath).not.toHaveBeenCalled();
+		expect(mocks.mainRouter.replaceByPath).not.toHaveBeenCalled();
+	});
+
+	test('ページを移ると本文の先頭に戻り、戻ると前の位置に戻る。フォーカスは見出しに移る', async () => {
+		await mount('/settings/timeline/note');
+		expect(window.document.activeElement).not.toBe(heading());
+		main().scrollTop = 300;
+		pageTab('画像と動画').click();
+		await settle();
+		expect(main().scrollTop).toBe(0);
+		expect(window.document.activeElement).toBe(heading());
+		main().scrollTop = 40;
+
+		// ブラウザーとウィンドウの「戻る」は、どちらも replaceByPath
+		router.replaceByPath('/settings/timeline/note');
+		await settle();
+		expect(currentPage()).toBe('ノートの表示');
+		expect(main().scrollTop).toBe(300);
+		expect(window.document.activeElement).toBe(heading());
+
+		// 戻るではなく選び直したときは、先頭から
+		pageTab('画像と動画').click();
+		await settle();
+		expect(main().scrollTop).toBe(0);
+	});
+
+	test('設定の外へ移っても、ページと位置を覚えている', async () => {
+		await mount('/settings/timeline/note');
+		main().scrollTop = 300;
+		router.pushByPath('/');
+		// 隠れている間の本文は、位置が 0 になる
+		main().scrollTop = 0;
+		router.pushByPath('/notes');
+		await settle();
+		expect(currentPage()).toBe('ノートの表示');
+		router.replaceByPath('/settings/timeline/media');
+		await settle();
+		router.replaceByPath('/settings/timeline/note');
+		await settle();
+		expect(main().scrollTop).toBe(300);
+	});
+
+	test('開いているページをもう一度押しても、履歴を増やさない', async () => {
+		await mount('/settings/timeline');
+		const push = vi.spyOn(router, 'pushByPath');
+		pageTab('タイムライン').click();
+		button('タイムラインとノート', root.querySelector('nav')!).click();
+		expect(push).not.toHaveBeenCalled();
+	});
+
+	test('focusSetting だけの道筋は、その項目のあるページを開く', async () => {
+		await mount('/settings?focusSetting=gap');
+		expect(currentPage()).toBe('ノートの表示');
+	});
+});
+
+describe('設定の外へ', () => {
+	test('ページの中では設定のホームへ、ホームでは設定の外へ戻る', async () => {
+		await mount('/settings/timeline');
+		const push = vi.spyOn(router, 'pushByPath');
+		button('戻る', root.querySelector('[data-hub-bar]')!).click();
+		expect(push).toHaveBeenLastCalledWith('/settings', 'forcePage');
+		await settle();
+		button('戻る', root.querySelector('[data-hub-bar]')!).click();
+		expect(push).toHaveBeenLastCalledWith('/', 'forcePage');
+	});
+
+	test('ウィンドウの中では、設定の外へ戻るボタンを出さない', async () => {
+		await mount('/settings', { inWindow: true });
+		expect(button('戻る')).toBeUndefined();
+	});
+
+	test('ホームの「以前の設定画面」を押すと、切り替えを頼む', async () => {
+		await mount('/settings');
+		button('以前の設定画面').click();
+		expect(openPrevious).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('再読み込みの知らせ', () => {
+	test('何度頼まれても 1 つだけ出し、ページを移っても残る。押すと再読み込みする', async () => {
+		await mount('/settings/timeline/note');
+		expect(reloadButtons()).toHaveLength(0);
+		suggestReload();
+		suggestReload();
+		await nextTick();
+		expect(reloadButtons()).toHaveLength(1);
+		pageTab('画像と動画').click();
+		await settle();
+		expect(reloadButtons()).toHaveLength(1);
+		reloadButtons()[0].click();
+		expect(mocks.unisonReload).toHaveBeenCalledTimes(1);
+	});
+
+	// この 2 つは、画面の上に今の知らせがある
+	test.each(['default', 'deck'])('%s では、枠の中に出さない', async ui => {
+		setActiveUi(ui);
+		await mount('/settings/timeline');
+		suggestReload();
+		await nextTick();
+		expect(reloadButtons()).toHaveLength(0);
+	});
+
+	test.each([null, 'hataskey3', 'code', 'virtual', 'zen'])('%s では出す', async ui => {
+		setActiveUi(ui);
+		await mount('/settings/timeline');
+		suggestReload();
+		await nextTick();
+		expect(reloadButtons()).toHaveLength(1);
+	});
+});
+
+describe('通知のボタンを押したあとのフォーカス', () => {
+	test('「元に戻す」は、変えた項目へ戻す', async () => {
+		await mount('/settings/timeline/media');
+		toggle('imgNewTab').click();
+		await settle();
+		const undo = button('元に戻す');
+		undo.focus();
+		undo.click();
+		await settle();
+		expect(toggle('imgNewTab').getAttribute('aria-checked')).toBe('false');
+		expect(window.document.activeElement).toBe(toggle('imgNewTab'));
+	});
+
+	test('選択肢の項目は、選ばれている選択肢へ戻す', async () => {
+		await mount('/settings/timeline/media');
+		const radios = () => [...root.querySelectorAll<HTMLButtonElement>('[data-setting="nsfwOpen"] [role="radio"]')];
+		const before = radios().findIndex(radio => radio.getAttribute('aria-checked') === 'true');
+		radios()[1 - before].click();
+		await settle();
+		button('元に戻す').click();
+		await settle();
+		expect(window.document.activeElement).toBe(radios()[before]);
+	});
+
+	test('「再試行」と「閉じる」も、変えた項目へ戻す', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		await mount('/settings/timeline/media');
+		fixture.save = () => { throw new Error('quota'); };
+		toggle('imgNewTab').click();
+		await settle();
+		button('再試行').click();
+		await settle();
+		expect(window.document.activeElement).toBe(toggle('imgNewTab'));
+		heading().focus();
+		button('閉じる').click();
+		await settle();
+		expect(button('再試行', root.querySelector('[role="alert"]')!)).toBeUndefined();
+		expect(window.document.activeElement).toBe(toggle('imgNewTab'));
+	});
+
+	test('その項目がもう画面に無ければ、ページの見出しへ移す', async () => {
+		await mount('/settings/timeline/media');
+		toggle('imgNewTab').click();
+		await settle();
+		pageTab('ノートの表示').click();
+		await settle();
+		button('元に戻す').focus();
+		button('元に戻す').click();
+		await settle();
+		expect(window.document.activeElement).toBe(heading());
+	});
+});
+
+test('どの UI でも、空のページと、見出しだけのまとまりを出さない', async () => {
+	for (const ui of ['simple', 'hataskey3', 'code', 'virtual', 'default']) {
+		setActiveUi(ui);
+		for (const page of settingCategories.flatMap(category => category.pages)) {
+			await mount(`/settings/${page.path}`);
+			const groups = [...root.querySelectorAll('[data-hub-group]')];
+			expect(groups, `${ui} ${page.path}`).toHaveLength(page.groups.filter(group => hasShownRows(group.rows)).length);
+			expect(groups.length, `${ui} ${page.path}`).toBeGreaterThan(0);
+			for (const group of groups) expect(group.querySelector('button')).not.toBeNull();
+			unmount();
+		}
+	}
+	unmount = () => {};
+});
+
+test('新しい画面の外で outlet を描くと、そのルーターだけを /settings へ置き換える', async () => {
+	const replace = vi.spyOn(Nirax.prototype, 'replaceByPath');
+	await mount('/settings/timeline/note', { component: Outlet });
+	expect(replace.mock.calls).toEqual([['/settings']]);
+	expect(router.getCurrentFullPath()).toBe('/settings');
+	expect(mocks.mainRouter.replaceByPath).not.toHaveBeenCalled();
+});

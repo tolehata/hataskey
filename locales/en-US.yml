@@ -15891,6 +15891,11 @@ _hata:
           section2: "Extensions"
           section3: "Cache and sign-out"
   _settingsHub:
+    _frame:
+      categories: "Settings categories"
+      openNew: "New settings (in development)"
+      openPrevious: "Previous settings"
+      reload: "Reload to apply"
     _toast:
       undo: "Undo"
       failed: "Could not save"

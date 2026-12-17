@@ -25,6 +25,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<LegacySettings/>
 </section>
+<!-- 旗鯖fork: 開発中の新しい設定画面。管理者が切り替えた端末だけ -->
+<section v-else-if="isHubMode" ref="hubRegion" :class="$style.settingsRegion" role="region" :aria-label="i18n.ts.settings" tabindex="-1">
+	<SettingsHub @openPrevious="closeHub"/>
+</section>
 <section v-else ref="redesignedRegion" :class="$style.settingsRegion" role="region" :aria-label="copy.gateway.redesignedRegion" tabindex="-1">
 	<SettingsRedesign @openLegacy="openLegacy"/>
 </section>
@@ -32,22 +36,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { defineAsyncComponent, nextTick, onDeactivated, ref, useTemplateRef } from 'vue';
+import { defineAsyncComponent, nextTick, onActivated, onDeactivated, provide, ref, useTemplateRef } from 'vue';
 import { i18n } from '@/i18n.js';
+import { iAmAdmin } from '@/i.js';
+import { miLocalStorage } from '@/local-storage.js';
 
 const LegacySettings = defineAsyncComponent(() => import('@/pages/settings/index.vue'));
 const SettingsRedesign = defineAsyncComponent(() => import('./index.vue'));
+const SettingsHub = defineAsyncComponent(() => import('@/pages/settings-hub/index.vue'));
 
 // この状態は設定の親ルートが有効な間だけ保持する。設定内の子ルート遷移では維持し、
 // KeepAlive により親がキャッシュされる場合も、設定から離れた時点で保存せず初期化する。
 const isLegacyMode = ref(false);
+// 値は端末に残るので、管理者でないアカウントに切り替えたあとは、値があっても開かない
+const readHubMode = () => iAmAdmin === true && miLocalStorage.getItem('settingsHub') === 'true';
+const isHubMode = ref(readHubMode());
 const copy = i18n.ts._hata._settingsRedesign;
 const legacyRegion = useTemplateRef<HTMLElement>('legacyRegion');
 const redesignedRegion = useTemplateRef<HTMLElement>('redesignedRegion');
+const hubRegion = useTemplateRef<HTMLElement>('hubRegion');
 
-function focusSettingsContext(mode: 'legacy' | 'redesigned') {
+function focusSettingsContext(mode: 'legacy' | 'redesigned' | 'hub') {
 	void nextTick(() => window.requestAnimationFrame(() => {
-		const region = mode === 'legacy' ? legacyRegion.value : redesignedRegion.value;
+		const region = { legacy: legacyRegion, redesigned: redesignedRegion, hub: hubRegion }[mode].value;
 		region?.focus({ preventScroll: true });
 	}));
 }
@@ -78,6 +89,26 @@ function openRedesignedSettings() {
 	isLegacyMode.value = false;
 	focusSettingsContext('redesigned');
 }
+
+function openHub() {
+	miLocalStorage.setItem('settingsHub', 'true');
+	isHubMode.value = true;
+	focusSettingsContext('hub');
+}
+
+// 今の画面（index.vue）の切り替えるボタンは、これがあるときだけ出る
+provide('openSettingsHub', iAmAdmin === true ? openHub : null);
+
+function closeHub() {
+	miLocalStorage.removeItem('settingsHub');
+	isHubMode.value = false;
+	focusSettingsContext('redesigned');
+}
+
+// ほかのウィンドウで切り替えていることがある
+onActivated(() => {
+	isHubMode.value = readHubMode();
+});
 
 onDeactivated(() => {
 	isLegacyMode.value = false;

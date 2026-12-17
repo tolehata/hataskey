@@ -188,7 +188,7 @@ function toggle(def: SettingDef): Promise<void> {
 	@include flat;
 }
 
-@container st (width >= 500px) {
+@include hub.wide {
 	.pair > .tile {
 		@include flat;
 	}

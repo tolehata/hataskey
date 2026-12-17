@@ -15422,6 +15422,11 @@ _hata:
           section2: "擴展"
           section3: "快取與退出登入"
   _settingsHub:
+    _frame:
+      categories: "設定類別"
+      openNew: "新的設定頁面（開發中）"
+      openPrevious: "以前的設定頁面"
+      reload: "重新載入以套用"
     _toast:
       undo: "復原"
       failed: "無法儲存"

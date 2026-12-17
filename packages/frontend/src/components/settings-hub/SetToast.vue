@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- 設定の枠（position: relative）の中の下に重ねる。左の一覧がある形では、置く側で left を一覧の幅にする -->
+<!-- 設定の本文（position: relative）の中の下に重ねる -->
 <template>
 <div :class="$style.root">
 	<!-- 読み上げの場所は先に置いておく。あとから中身ごと足すと、role="status" が読まれないことがある -->
@@ -23,10 +23,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<b>{{ kind === 'failed' ? i18n.ts._hata._settingsHub._toast.failed : i18n.ts.saved }}</b>
 					</span>
 				</span>
-				<button v-if="notice.undo" type="button" class="_button" :class="$style.button" @click="notice?.undo?.()">
+				<button v-if="notice.undo" type="button" class="_button" :class="$style.button" @click="act(notice?.undo)">
 					<i class="ti ti-arrow-back-up" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._toast.undo }}
 				</button>
-				<button v-if="notice.retry" type="button" class="_button" :class="$style.button" @click="notice?.retry?.()">
+				<button v-if="notice.retry" type="button" class="_button" :class="$style.button" @click="act(notice?.retry)">
 					<i class="ti ti-refresh" aria-hidden="true"></i>{{ i18n.ts.retry }}
 				</button>
 				<button v-if="kind === 'failed'" type="button" class="_button" :class="[$style.button, $style.close]" :aria-label="i18n.ts.close" :title="i18n.ts.close" @click="emit('dismiss')">
@@ -42,18 +42,29 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { i18n } from '@/i18n.js';
 import type { SettingNotice } from '@/settings/change.js';
 
-defineProps<{
+const props = defineProps<{
 	notice: SettingNotice | null;
 }>();
 
 const emit = defineEmits<{
 	dismiss: [];
+	/** 「元に戻す」か「再試行」を押した。ボタンは消えるので、使う側がフォーカスを移す */
+	acted: [key: string | undefined];
 }>();
+
+function act(action: (() => Promise<void>) | undefined): void {
+	if (action == null) return;
+	const key = props.notice?.key;
+	action();
+	emit('acted', key);
+}
 
 const kinds = ['saved', 'failed'] as const satisfies readonly SettingNotice['kind'][];
 </script>
 
 <style lang="scss" module>
+@use '../../pages/settings-hub/settings-hub.scss' as hub;
+
 .root {
 	position: absolute;
 	z-index: 20;
@@ -167,7 +178,7 @@ const kinds = ['saved', 'failed'] as const satisfies readonly SettingNotice['kin
 	from { scale: .5; }
 }
 
-@container st (width < 500px) {
+@include hub.phone {
 	.root {
 		bottom: 20px;
 	}

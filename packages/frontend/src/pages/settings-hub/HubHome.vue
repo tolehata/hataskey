@@ -1,0 +1,125 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<!-- 設定のホーム。スマホの形では、最初の画面になる -->
+<template>
+<div :class="$style.root">
+	<HubHeading icon="ti ti-settings" :label="i18n.ts.settings"/>
+	<div :class="$style.categories">
+		<button
+			v-for="category in settingCategories"
+			:key="category.id"
+			type="button"
+			class="_button"
+			:class="$style.category"
+			:style="{ '--st-hue': category.hue }"
+			@click="emit('go', hubPath(category.id))"
+		>
+			<span :class="$style.icon"><i :class="category.icon" aria-hidden="true"></i></span><span :class="$style.name">{{ category.label }}</span>
+		</button>
+	</div>
+	<button type="button" class="_button" :class="$style.previous" @click="emit('openPrevious')">
+		<i class="ti ti-history" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.openPrevious }}
+	</button>
+</div>
+</template>
+
+<script lang="ts" setup>
+import HubHeading from './HubHeading.vue';
+import { hubPath } from './hub-route.js';
+import { i18n } from '@/i18n.js';
+import { settingCategories } from '@/settings/catalog.js';
+
+const emit = defineEmits<{
+	go: [path: string];
+	openPrevious: [];
+}>();
+</script>
+
+<style lang="scss" module>
+@use './settings-hub.scss' as hub;
+
+.root {
+	@include hub.column;
+	@include hub.enter;
+
+	padding-bottom: hub.$page-end;
+}
+
+.categories {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: 10px;
+	padding-top: 12px;
+}
+
+.category {
+	@include hub.category;
+	@include hub.control;
+
+	display: grid;
+	justify-items: center;
+	align-content: center;
+	gap: 8px;
+	height: 124px;
+	padding: 0 8px;
+	border-radius: 22px;
+	background: var(--st-soft);
+	transition: scale .18s;
+
+	&:active {
+		scale: .95;
+	}
+}
+
+.icon {
+	@include hub.icon;
+
+	width: 46px;
+	height: 46px;
+	border-radius: 16px;
+	background: var(--st-color);
+	color: var(--hl-on-accent);
+	font-size: 26px;
+}
+
+// 1 行でも 2 行でも、絵の高さをそろえる
+.name {
+	@include hub.name;
+
+	display: grid;
+	place-items: center;
+	min-height: 2.8em;
+	text-align: center;
+}
+
+.previous {
+	@include hub.control;
+
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	margin: 28px auto 0;
+	padding: 0 20px;
+	border: 1px solid var(--hl-line2);
+	border-radius: 22px;
+	background: var(--hl-panel);
+	color: var(--hl-sub);
+	font-size: 13px;
+	font-weight: 700;
+
+	> i {
+		font-size: 18px;
+	}
+}
+
+@include hub.phone {
+	.categories {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		padding-top: 2px;
+	}
+}
+</style>

@@ -1,0 +1,264 @@
+<!--
+SPDX-FileCopyrightText: Tolehata and hatasaba-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<div :class="$style.stage">
+	<div :class="$style.inner">
+		<HubHeading :icon="category.icon" :label="category.label" :page="page.label"/>
+		<nav v-if="category.pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages>
+			<div ref="trackEl" :class="$style.track">
+				<span :class="$style.knob" :style="knob"></span>
+				<button
+					v-for="(item, i) in category.pages"
+					:key="item.path"
+					type="button"
+					class="_button"
+					:class="[$style.page, item.origin != null && category.pages[i - 1]?.origin == null && $style.apart]"
+					:aria-current="item === page ? 'page' : undefined"
+					@click="emit('go', `${HUB_HOME}/${item.path}`)"
+				>
+					<i :class="item.icon" aria-hidden="true"></i><span>{{ item.label }}</span>
+				</button>
+			</div>
+		</nav>
+	</div>
+</div>
+<div :key="page.path" :class="$style.body" :data-from="from">
+	<template v-for="(group, i) in page.groups" :key="i">
+		<section v-if="hasShownRows(group.rows)" :class="$style.group" data-hub-group>
+			<h2 v-if="group.title" :class="$style.groupTitle">{{ group.title }}</h2>
+			<SetRows :rows="group.rows"/>
+		</section>
+	</template>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import HubHeading from './HubHeading.vue';
+import { HUB_HOME } from './hub-route.js';
+import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
+import SetRows from '@/components/settings-hub/SetRows.vue';
+import { hasShownRows } from '@/settings/catalog.js';
+
+const props = defineProps<{
+	category: SettingCategory;
+	page: SettingPage;
+	/** 中身が現れる向き。となりのページへ移ったときは、その側から */
+	from: 'next' | 'prev' | 'below';
+}>();
+
+const emit = defineEmits<{
+	go: [path: string];
+}>();
+
+const pagesEl = useTemplateRef('pagesEl');
+const trackEl = useTemplateRef('trackEl');
+const knob = ref<{ width: string; translate: string }>();
+
+/** 選んでいるページの下の色を、そのタブの場所に合わせる */
+function placeKnob(): void {
+	const tab = trackEl.value?.querySelector<HTMLElement>('[aria-current]');
+	if (tab != null) knob.value = { width: `${tab.offsetWidth}px`, translate: `${tab.offsetLeft}px` };
+}
+
+/** 選んでいるタブを、横に流れる列の中央に出す */
+function showTab(behavior: ScrollBehavior): void {
+	const list = pagesEl.value;
+	const tab = list?.querySelector<HTMLElement>('[aria-current]');
+	if (list != null && tab != null) list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior });
+}
+
+// 字の幅は、フォントが届くと変わる
+const observer = new ResizeObserver(placeKnob);
+
+onMounted(() => {
+	if (trackEl.value != null) observer.observe(trackEl.value);
+	placeKnob();
+	showTab('instant');
+});
+onBeforeUnmount(() => observer.disconnect());
+watch(() => props.page, () => {
+	placeKnob();
+	showTab('smooth');
+}, { flush: 'post' });
+</script>
+
+<style lang="scss" module>
+@use './settings-hub.scss' as hub;
+
+.stage {
+	position: sticky;
+	z-index: 6;
+	top: 0;
+	overflow: clip;
+
+	// 下を通る中身を隠す地。枠と同じ大きさの地を、枠と同じ場所に置いて切り抜くので、模様のあるテーマでも継ぎ目が出ない
+	&::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: -#{hub.$side};
+		width: 100cqw;
+		height: var(--st-height);
+		background: var(--hl-bg-image), var(--hl-bg);
+	}
+}
+
+.inner {
+	@include hub.column;
+
+	position: relative;
+}
+
+.pages {
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.track {
+	position: relative;
+	display: flex;
+	gap: 2px;
+	width: max-content;
+	padding: 10px 0;
+}
+
+.knob {
+	position: absolute;
+	top: 10px;
+	left: 0;
+	height: 42px;
+	border-radius: 21px;
+	background: var(--st-color);
+	transition: translate .4s hub.$ease, width .4s hub.$ease, background .45s;
+}
+
+.page {
+	@include hub.control;
+
+	position: relative;
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	height: 42px;
+	padding: 0 13px;
+	border-radius: 21px;
+	color: var(--hl-sub);
+	font-size: 13px;
+	font-weight: 700;
+	transition: color .25s;
+
+	&:focus-visible {
+		outline-offset: -4px;
+	}
+
+	&:hover {
+		color: var(--hl-text);
+	}
+
+	&[aria-current] {
+		color: var(--hl-on-accent);
+
+		&:focus-visible {
+			outline-color: currentColor;
+		}
+	}
+
+	> i {
+		font-size: 18px;
+	}
+}
+
+// 独自機能のページの前に、仕切りを置く
+.apart {
+	margin-left: 19px;
+
+	&::before {
+		content: '';
+		position: absolute;
+		top: 11px;
+		bottom: 11px;
+		left: -11px;
+		width: 1px;
+		background: var(--hl-line2);
+	}
+}
+
+.body {
+	@include hub.column;
+	@include hub.enter;
+
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 26px;
+	padding-top: 6px;
+	padding-bottom: hub.$page-end;
+
+	&[data-from='next'] {
+		--st-from: 40px 0;
+	}
+
+	&[data-from='prev'] {
+		--st-from: -40px 0;
+	}
+}
+
+.group {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+}
+
+.groupTitle {
+	margin: 0;
+	padding: 0 4px;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.5;
+	text-wrap: balance;
+}
+
+@include hub.narrow {
+	.stage::before {
+		left: -#{hub.$rail};
+	}
+}
+
+@include hub.phone {
+	.stage::before {
+		top: -#{hub.$bar};
+		left: 0;
+	}
+
+	.pages {
+		margin-inline: -14px;
+	}
+
+	.track {
+		padding: 8px 14px;
+	}
+
+	.knob {
+		top: 8px;
+	}
+
+	.body {
+		gap: 22px;
+	}
+}
+
+// 低い器では、上に残さず一緒に流す
+@container (height <= 640px) {
+	.stage {
+		position: relative;
+
+		&::before {
+			display: none;
+		}
+	}
+}
+</style>

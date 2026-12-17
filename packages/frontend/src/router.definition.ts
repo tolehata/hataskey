@@ -242,6 +242,10 @@ export const ROUTE_DEF = [{
 		name: 'cherrypick',
 		component: page(() => import('@/pages/settings/cherrypick.vue')),
 	}, {
+		// 旗鯖fork: 新しい設定画面の <カテゴリー>/<ページ>。ほかの道筋を先に見るように、最後に置く
+		path: '/:category/:page',
+		component: page(() => import('@/pages/settings-hub/outlet.vue')),
+	}, {
 		path: '/',
 		component: page(() => import('@/pages/_empty_.vue')),
 	}],

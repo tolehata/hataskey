@@ -25,6 +25,7 @@
 						<button v-for="item in destructiveItems" :key="item.id" type="button" :data-settings-search-id="item.searchId" data-settings-search-destructive="true" @click="runShellAction(item.id)"><i :class="item.icon" aria-hidden="true"></i>{{ item.label }}</button>
 					</div>
 					<button type="button" :class="$style.legacyMenu" @click="requestOpenLegacy"><i class="ti ti-history" aria-hidden="true"></i>{{ copy.legacySettings }}</button>
+					<button v-if="openSettingsHub != null" type="button" :class="$style.legacyMenu" @click="requestOpenHub"><i class="ti ti-flask" aria-hidden="true"></i>{{ i18n.ts._hata._settingsHub._frame.openNew }}</button>
 				</footer>
 			</aside>
 			<main v-show="!showOverview" id="settings-redesign-main" ref="mainEl" :class="$style.main" :aria-label="activeBentoCategory?.label ?? i18n.ts.settings" tabindex="-1">
@@ -191,6 +192,9 @@ const settingsCatalogPresentation: SettingsCatalogPresentationV2 = {
 const emit = defineEmits<{
 	openLegacy: [];
 }>();
+
+// 旗鯖fork: 開発中の新しい設定画面へ切り替える。gateway.vue が、管理者にだけ渡す
+const openSettingsHub = inject<(() => void) | null>('openSettingsHub', null);
 
 const router = useRouter();
 const rootEl = useTemplateRef('rootEl');
@@ -1144,6 +1148,12 @@ async function requestOpenLegacy() {
 	cancelBentoNavigation();
 	if (!await requestSurfaceDiscard()) return;
 	emit('openLegacy');
+}
+
+async function requestOpenHub() {
+	cancelBentoNavigation();
+	if (!await requestSurfaceDiscard()) return;
+	openSettingsHub?.();
 }
 
 async function onSurfaceClose() {

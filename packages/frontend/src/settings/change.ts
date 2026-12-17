@@ -13,6 +13,8 @@ import type { SettingDef, SettingStore } from './types.js';
 export type SettingNotice = {
 	id: number;
 	kind: 'saved' | 'failed';
+	/** 変えた項目の key */
+	key?: string;
 	label: string;
 	undo?: () => Promise<void>;
 	retry?: () => Promise<void>;
@@ -157,14 +159,14 @@ export function createSettingChanger(): SettingChanger {
 			if (ok) {
 				if (op > before.op) item.saved = { op, restore: written, unapplied: op !== item.latest };
 				if (op === item.latest) {
-					if (kind === 'change') showSaved(def.key, { id: op, kind: 'saved', label: def.label, undo: next(before.restore, 'undo') });
+					if (kind === 'change') showSaved(def.key, { id: op, kind: 'saved', key: def.key, label: def.label, undo: next(before.restore, 'undo') });
 					applied(def);
 				}
 			} else if (op === item.latest) {
 				item.saved = { op, restore: before.restore, unapplied: false };
 				// 戻す書き込みも失敗することがある。端末の値はもう戻っていて、失敗も知らせるので、通知は足さない
 				const restoring = attempt(before.restore).catch(err => console.error(err));
-				showFailed(def.key, { id: op, kind: 'failed', label: def.label, retry: next(write, kind) });
+				showFailed(def.key, { id: op, kind: 'failed', key: def.key, label: def.label, retry: next(write, kind) });
 				if (before.unapplied) applied(def);
 				await restoring;
 			}

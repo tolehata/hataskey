@@ -27,6 +27,7 @@ export type Keys = (
 	'noteCharmDisplay' |
 	'ui_temp' |
 	'ui_setup_completed' |
+	'settingsHub' | // 旗鯖fork: 開発中の新しい設定画面を使うか（管理者だけ。端末ごと）
 	'bootloaderLocales' |
 	'theme' |
 	'themeId' |

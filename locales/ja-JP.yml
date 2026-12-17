@@ -16042,6 +16042,11 @@ _hata:
           section2: "拡張"
           section3: "キャッシュとログアウト"
   _settingsHub:
+    _frame:
+      categories: "設定のカテゴリー"
+      openNew: "新しい設定画面（開発中）"
+      openPrevious: "以前の設定画面"
+      reload: "再読み込みして反映"
     _toast:
       undo: "元に戻す"
       failed: "保存できませんでした"

@@ -15335,6 +15335,11 @@ _hata:
           section2: "扩展"
           section3: "缓存与退出登录"
   _settingsHub:
+    _frame:
+      categories: "设置分类"
+      openNew: "新的设置页面（开发中）"
+      openPrevious: "以前的设置页面"
+      reload: "重新加载以应用"
     _toast:
       undo: "撤销"
       failed: "无法保存"
