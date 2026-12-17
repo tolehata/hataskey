@@ -33,6 +33,11 @@ vi.mock('broadcast-channel', () => ({
 }));
 vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
 vi.mock('@/store.js', async () => (await import('@/settings/test-fixtures.js')).storeModule());
+// 見本は scenes/scenes.test.ts で、本物の部品を描いて確かめる
+vi.mock('./scenes/index.js', () => {
+	const scene = { load: async () => ({ default: { render: () => null } }) };
+	return { scenes: { timeline: scene, note: scene, buttons: scene, media: scene, arrival: scene, reply: scene } };
+});
 vi.mock('@/pages/_loading_.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/router.js', async () => {
 	const { inject } = await import('vue');

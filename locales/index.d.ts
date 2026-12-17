@@ -61994,6 +61994,54 @@ export interface Locale extends ILocale {
                  */
                 "failed": string;
             };
+            "_sample": {
+                /**
+                 * はた太郎
+                 */
+                "taro": string;
+                /**
+                 * はた次郎
+                 */
+                "jiro": string;
+                /**
+                 * はた花子
+                 */
+                "hana": string;
+                /**
+                 * 今日のお昼はカレー
+                 */
+                "lunch": string;
+                /**
+                 * 今日のお昼は #カレー
+                 */
+                "reply": string;
+                /**
+                 * お昼はなににしますか
+                 */
+                "question": string;
+                /**
+                 * 夕方の空がきれいでした
+                 */
+                "sky": string;
+                /**
+                 * カレーの作り方
+                 * 玉ねぎをよく炒める
+                 * にんじんとなすを切る
+                 * じゃがいもは大きめに切る
+                 * 肉を焼く
+                 * 水を入れて煮る
+                 * あくを取る
+                 * 火を止める
+                 * ルーを入れる
+                 * もう一度煮る
+                 * ひと晩おく
+                 */
+                "long": string;
+                /**
+                 * 見本の画像
+                 */
+                "picture": string;
+            };
             "_tools": {
                 /**
                  * 「{name}」のメニュー

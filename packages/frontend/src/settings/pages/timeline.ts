@@ -13,7 +13,7 @@ const groups = copy._groups;
 const short = copy._short;
 
 const timeline: SettingPage = {
-	path: 'timeline/timeline', label: copy._pages.timeline, icon: 'ti ti-home',
+	path: 'timeline/timeline', label: copy._pages.timeline, icon: 'ti ti-home', scene: 'timeline',
 	groups: [{
 		rows: [{ as: 'links', items: [{ key: 'pinnedList', icon: 'ti ti-pin' }] }],
 	}, {
@@ -54,7 +54,7 @@ const timeline: SettingPage = {
 };
 
 const note: SettingPage = {
-	path: 'timeline/note', label: copy._pages.note, icon: 'ti ti-note',
+	path: 'timeline/note', label: copy._pages.note, icon: 'ti ti-note', scene: 'note',
 	groups: [{
 		rows: [{
 			as: 'two', rows: [{
@@ -117,7 +117,7 @@ const note: SettingPage = {
 };
 
 const buttons: SettingPage = {
-	path: 'timeline/buttons', label: copy._pages.buttons, icon: 'ti ti-hand-click',
+	path: 'timeline/buttons', label: copy._pages.buttons, icon: 'ti ti-hand-click', scene: 'buttons',
 	groups: [{
 		title: groups.shownButtons,
 		rows: [{
@@ -163,7 +163,7 @@ const buttons: SettingPage = {
 };
 
 const media: SettingPage = {
-	path: 'timeline/media', label: copy._pages.media, icon: 'ti ti-photo',
+	path: 'timeline/media', label: copy._pages.media, icon: 'ti ti-photo', scene: 'media',
 	groups: [{
 		rows: [{
 			as: 'pictures', key: 'nsfw', label: short.nsfw, art: {
@@ -205,7 +205,7 @@ const media: SettingPage = {
 };
 
 const hata: SettingPage = {
-	path: 'timeline/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey',
+	path: 'timeline/hata', label: 'Hataskey', icon: 'ti ti-flag', origin: 'hataskey', scene: 'arrival',
 	groups: [{
 		rows: [{
 			as: 'pictures', key: 'newNoteAnim', label: short.newNoteAnim, art: {
@@ -227,7 +227,7 @@ const hata: SettingPage = {
 };
 
 const cp: SettingPage = {
-	path: 'timeline/cp', label: 'CherryPick', icon: 'ti ti-cherry', origin: 'cherrypick',
+	path: 'timeline/cp', label: 'CherryPick', icon: 'ti ti-cherry', origin: 'cherrypick', scene: 'reply',
 	groups: [{
 		title: groups.reply,
 		rows: [{

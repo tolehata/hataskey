@@ -1,0 +1,28 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import type { Component } from 'vue';
+import type { SettingSceneId } from '@/settings/catalog.js';
+
+export type SettingScene = {
+	component: Component;
+	props?: Record<string, unknown>;
+};
+
+type SceneSource = Pick<SettingScene, 'props'> & {
+	load: () => Promise<{ default: Component }>;
+};
+
+const loadNotes = () => import('./NoteScene.vue');
+
+/** ヒーローの見本。ノートの部品は大きいので、出すときに読み込む */
+export const scenes: Record<SettingSceneId, SceneSource> = {
+	timeline: { load: () => import('./TimelineScene.vue') },
+	note: { load: loadNotes, props: { samples: ['long', 'reply'] } },
+	buttons: { load: loadNotes, props: { samples: ['lunch'], large: true } },
+	media: { load: () => import('./MediaScene.vue') },
+	arrival: { load: loadNotes, props: { samples: ['lunch', 'long'], arriving: true } },
+	reply: { load: loadNotes, props: { samples: ['reply', 'long'] } },
+};

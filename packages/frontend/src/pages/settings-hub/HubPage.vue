@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div ref="stageEl" :class="$style.stage">
 	<div :class="$style.inner">
-		<HubHeading :icon="category.icon" :label="category.label" :page="page.label"/>
+		<HubHero :icon="category.icon" :label="category.label" :page="page" :from="from"/>
 		<nav v-if="category.pages.length > 1" ref="pagesEl" :class="$style.pages" :aria-label="category.label" data-hub-pages>
 			<div ref="trackEl" :class="$style.track">
 				<span :class="$style.knob" :style="knob"></span>
@@ -37,7 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
-import HubHeading from './HubHeading.vue';
+import HubHero from './HubHero.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
 import SetRows from '@/components/settings-hub/SetRows.vue';

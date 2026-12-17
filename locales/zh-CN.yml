@@ -15343,6 +15343,16 @@ _hata:
     _toast:
       undo: "撤销"
       failed: "无法保存"
+    _sample:
+      taro: "旗太郎"
+      jiro: "旗次郎"
+      hana: "旗花子"
+      lunch: "今天的午饭是咖喱"
+      reply: "今天的午饭是 #咖喱"
+      question: "午饭吃什么？"
+      sky: "傍晚的天空很美"
+      long: "咖喱的做法\n把洋葱炒透\n切好胡萝卜和茄子\n土豆切成大块\n煎一下肉\n加水煮\n撇去浮沫\n关火\n放入咖喱块\n再煮一会儿\n放置一晚"
+      picture: "示例图片"
     _tools:
       menu: "“{name}”的菜单"
     _timeline:

@@ -3,11 +3,11 @@ SPDX-FileCopyrightText: Tolehata and hatasaba-project
 SPDX-License-Identifier: AGPL-3.0-only
 -->
 
-<!-- 本文の見出し。スマホの形では上の帯が同じ名前を出すので、読み上げとフォーカスのためだけに残す -->
+<!-- ホームの見出し。スマホの形では上の帯が同じ名前を出すので、読み上げとフォーカスのためだけに残す -->
 <template>
 <header :class="$style.root">
 	<span :class="$style.icon"><i :class="icon" aria-hidden="true"></i></span>
-	<h1 :class="$style.title" tabindex="-1">{{ label }}<span v-if="page" :class="$style.unseen"> {{ page }}</span></h1>
+	<h1 :class="$style.title" tabindex="-1">{{ label }}</h1>
 </header>
 </template>
 
@@ -15,8 +15,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 defineProps<{
 	icon: string;
 	label: string;
-	/** 開いているページの名前。読み上げにだけ使う */
-	page?: string;
 }>();
 </script>
 
@@ -52,10 +50,6 @@ defineProps<{
 	&:focus-visible {
 		outline: none;
 	}
-}
-
-.unseen {
-	@include hub.unseen;
 }
 
 @include hub.phone {

@@ -1,0 +1,346 @@
+/*
+ * SPDX-FileCopyrightText: Tolehata and hatasaba-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */
+
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createApp, h, KeepAlive, nextTick, reactive } from 'vue';
+import type { SettingPage } from '@/settings/catalog.js';
+import { createPreferFixture } from '@/settings/test-fixtures.js';
+
+// ノート・画像・設定の保存は本物を使い、外に出る物だけを代役にする
+const holder = vi.hoisted(() => ({ prefer: null as unknown }));
+const outside = vi.hoisted(() => ({ api: vi.fn(async () => []), apiGet: vi.fn(async () => []), stream: vi.fn(), fetch: vi.fn() }));
+
+vi.mock('@@/js/config.js', () => ({ host: 'example.test', url: 'https://example.test', instanceName: 'Hataskey', version: 'test', lang: 'ja-JP', ui: 'simple', prefersReducedMotion: false }));
+vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: vi.fn(), popup: vi.fn(() => ({ dispose: () => {} })), popupMenu: vi.fn() }));
+vi.mock('@/instance.js', () => ({ instance: { federation: 'all', iconUrl: null } }));
+vi.mock('@/i.js', () => ({ $i: { id: 'viewer', username: 'viewer', mutedWords: [], hardMutedWords: [], policies: {} }, iAmAdmin: true }));
+vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: outside.api, misskeyApiGet: outside.apiGet }));
+vi.mock('@/stream.js', () => ({ useStream: outside.stream }));
+vi.mock('broadcast-channel', () => ({
+	BroadcastChannel: class {
+		addEventListener() {}
+		postMessage() {}
+	},
+}));
+vi.mock('@/preferences.js', () => ({ get prefer() { return holder.prefer; } }));
+vi.mock('@/store.js', async () => {
+	const { store } = await (await import('@/settings/test-fixtures.js')).storeModule();
+	return { store: { ...store, s: { ...store.s, realtimeMode: true } } };
+});
+vi.mock('@/router.js', () => ({ mainRouter: { currentRoute: { value: { name: 'settings' } } }, useRouter: () => ({}) }));
+// ノートの並びの見た目（CSS）のためだけに読み込まれる
+vi.mock('@/components/MkStreamingNotesTimeline.vue', () => ({ default: {} }));
+
+holder.prefer = await createPreferFixture().boot();
+const { components } = await import('@/components/index.js');
+const { directives } = await import('@/directives/index.js');
+const { noteEvents } = await import('@/composables/use-note-capture.js');
+const { pageOf, settingCategories, settingDefs } = await import('@/settings/catalog.js');
+const { createSettingChanger, settingChangerKey } = await import('@/settings/change.js');
+const { hideMutedReactionsLocal } = await import('@/utility/hatasaba-device-prefs.js');
+const { default: HubPage } = await import('../HubPage.vue');
+const { scenes } = await import('./index.js');
+const { sampleNote } = await import('./sample-notes.js');
+// 先に読み込んでおき、どの試しでも同じ速さで出るようにする
+await Promise.all(Object.values(scenes).map(scene => scene.load()));
+
+const category = settingCategories.find(c => c.id === 'timeline')!;
+const fixture = createPreferFixture();
+let changer: ReturnType<typeof createSettingChanger>;
+let state: { page: SettingPage; shown: boolean };
+let root: HTMLElement;
+let unmount = () => {};
+
+beforeEach(async () => {
+	holder.prefer = await fixture.boot();
+	window.localStorage.setItem('ui', 'simple');
+	vi.stubGlobal('fetch', outside.fetch);
+	for (const mock of Object.values(outside)) mock.mockClear();
+});
+afterEach(() => {
+	unmount();
+	unmount = () => {};
+	hideMutedReactionsLocal.value = false;
+	window.localStorage.removeItem('ui');
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+const frames = () => [...root.querySelectorAll<HTMLElement>('header [inert]')];
+const sample = () => frames()[0];
+const layers = () => [...root.querySelectorAll<HTMLElement>('[data-scene-layer]')];
+const icons = (name: string) => sample().querySelectorAll(`footer .ti-${name}`).length;
+const heading = () => root.querySelector('h1')!;
+const toggle = (key: string) => root.querySelector<HTMLButtonElement>(`[data-setting="${key}"] [role="switch"]`)!;
+
+/** 見本が出て、作り直しも終わるまで待つ */
+async function ready(): Promise<void> {
+	await vi.waitFor(() => {
+		expect(layers()).toHaveLength(1);
+		expect(layers()[0].hasAttribute('data-shown')).toBe(true);
+		expect(layers()[0].dataset.sceneLayer).toBe(String(changer.revision.value));
+	}, { timeout: 3000 });
+	await nextTick();
+}
+
+async function mount(path: string, wait = true): Promise<void> {
+	changer = createSettingChanger();
+	state = reactive({ page: pageOf(path)!, shown: true }) as typeof state;
+	root = window.document.createElement('div');
+	window.document.body.append(root);
+	const app = createApp({ render: () => h(KeepAlive, null, [state.shown ? h(HubPage, { category, page: state.page, from: 'next' }) : h('p')]) });
+	for (const [name, component] of Object.entries(components)) app.component(name, component);
+	for (const [name, directive] of Object.entries(directives)) app.directive(name, directive);
+	app.provide(settingChangerKey, changer);
+	// UI S は、見えているノートの更新を必ず受け取る
+	app.provide('forceNoteRealtimeCapture', true);
+	app.mount(root);
+	unmount = () => {
+		app.unmount();
+		root.remove();
+	};
+	if (wait) await ready();
+}
+
+async function change(key: string, value: unknown): Promise<void> {
+	await changer.change(settingDefs.get(key)!, value);
+	await ready();
+}
+
+describe('設定を変えると、見本が変わる', () => {
+	test('返信ボタンをオフにすると、見本の返信ボタンが消え、元に戻すと現れる', async () => {
+		await mount('timeline/buttons');
+		expect(icons('arrow-back-up')).toBe(1);
+		toggle('btnReply').click();
+		await vi.waitFor(() => expect(changer.revision.value).toBe(1));
+		await ready();
+		expect(icons('arrow-back-up')).toBe(0);
+		await changer.notice.value!.undo!();
+		await ready();
+		expect(icons('arrow-back-up')).toBe(1);
+	});
+
+	test.each([
+		['btnRenote', 'repeat'],
+		['btnReact', 'mood-plus'],
+		['btnClip', 'paperclip'],
+		['btnMore', 'dots'],
+		['btnCopyVis', 'copy'],
+	])('%s は、見本のボタンを出し入れする', async (key, icon) => {
+		await mount('timeline/buttons');
+		const before = icons(icon);
+		await change(key, !before);
+		expect(icons(icon)).toBe(1 - before);
+	});
+
+	test('ノートの表示', async () => {
+		await mount('timeline/note');
+		expect(sample().textContent).not.toContain('Hataskey');
+		await change('ticker', 'always');
+		expect(sample().textContent).toContain('Hataskey');
+		expect(sample().textContent).toContain('もっと見る');
+		await change('collapseLong', false);
+		expect(sample().textContent).not.toContain('もっと見る');
+		expect(sample().querySelector('[data-spacing]')!.getAttribute('data-spacing')).toBe('moderate');
+		await change('noteSpacing', 'wide');
+		expect(sample().querySelector('[data-spacing]')!.getAttribute('data-spacing')).toBe('wide');
+		const avatars = sample().querySelectorAll('[title^="@"], [title="hata"], [title="jiro"]').length;
+		expect(avatars).toBeGreaterThan(0);
+		await change('showAvatar', false);
+		expect(sample().querySelectorAll('[title^="@"], [title="hata"], [title="jiro"]')).toHaveLength(0);
+	});
+
+	test('返信先とネコ語', async () => {
+		await mount('timeline/cp');
+		expect(sample().textContent).toContain('お昼はにゃににしますか');
+		await change('nyaize', false);
+		expect(sample().textContent).toContain('お昼はなににしますか');
+		await change('replyTarget', false);
+		expect(sample().textContent).not.toContain('お昼はなににしますか');
+	});
+
+	test('画像と動画', async () => {
+		await mount('timeline/media');
+		const hidden = () => [...sample().querySelectorAll<HTMLElement>('[data-is-hidden]')].map(el => el.dataset.isHidden);
+		expect(hidden()).toEqual(['false', 'true']);
+		await change('nsfw', 'force');
+		expect(hidden()).toEqual(['true', 'true']);
+		await change('nsfw', 'ignore');
+		expect(hidden()).toEqual(['false', 'false']);
+	});
+
+	test('新しいノートの現れ方は、変えたときだけ動きで見せる', async () => {
+		const arrival = () => sample().querySelector('[data-arrival]')?.getAttribute('data-arrival');
+		await mount('timeline/hata');
+		await change('newNoteAnim', 'left');
+		expect(arrival()).toBe('left');
+		await change('btnReply', false);
+		expect(arrival()).toBeUndefined();
+	});
+
+	test('絞り込むと、合わないノートが見本から消える', async () => {
+		await mount('timeline/timeline');
+		expect(sample().textContent).toContain('夕方の空がきれいでした');
+		await change('fRenote', false);
+		expect(sample().textContent).not.toContain('夕方の空がきれいでした');
+		expect(sample().querySelector('[data-is-hidden]')).toBeNull();
+		await change('fFiles', true);
+		expect(sample().querySelectorAll('article')).toHaveLength(1);
+		expect(sample().querySelector('[data-is-hidden]')).not.toBeNull();
+	});
+});
+
+describe('見本は飾り', () => {
+	test('どのページでも、通信も購読もしない', async () => {
+		// ミュートした人のリアクションを隠す設定がオンだと、ノートは、だれのリアクションかを取りに行く
+		for (const hideMuted of [false, true]) {
+			hideMutedReactionsLocal.value = hideMuted;
+			for (const page of category.pages) {
+				await mount(page.path);
+				if (page.scene !== 'media') expect(sample().querySelector('article'), page.path).not.toBeNull();
+				unmount();
+			}
+		}
+		unmount = () => {};
+		for (const [name, mock] of Object.entries(outside)) expect(mock, name).not.toHaveBeenCalled();
+	});
+
+	test('Tab で止まらず、読み上げもしない', async () => {
+		for (const page of category.pages) {
+			await mount(page.path);
+			const stops = [...root.querySelectorAll('header :is(a[href], button, input, [tabindex="0"])')];
+			if (page.scene !== 'media') expect(stops.length, page.path).toBeGreaterThan(0);
+			for (const stop of stops) expect(stop.closest('[inert]'), page.path).not.toBeNull();
+			expect(root.querySelector('header [aria-live], header [role="status"], header [role="alert"]')).toBeNull();
+			unmount();
+		}
+		unmount = () => {};
+	});
+
+	test('id は、本物のノートの id と重ならない形にする', () => {
+		for (const name of ['lunch', 'reply', 'long', 'image', 'renote'] as const) {
+			const note = sampleNote(name);
+			for (const id of [note.id, note.userId, note.reply?.id, note.renote?.id, ...note.files!.map(file => file.id)]) {
+				if (id != null) expect(id).toMatch(/^settings-sample-/);
+			}
+			expect(Date.now() - Date.parse(note.createdAt)).toBeGreaterThanOrEqual(3 * 60_000);
+		}
+	});
+});
+
+describe('見本を作り直しても', () => {
+	test('見出しはそのまま残り、フォーカスも失わない', async () => {
+		await mount('timeline/buttons');
+		const h1 = heading();
+		h1.focus();
+		await change('btnReply', false);
+		state.page = pageOf('timeline/media')!;
+		await nextTick();
+		await ready();
+		expect(heading()).toBe(h1);
+		expect(window.document.activeElement).toBe(h1);
+		expect(h1.textContent).toContain('画像と動画');
+	});
+
+	test('新しい見本の用意ができるまで、前の見本を出しておく', async () => {
+		await mount('timeline/buttons');
+		const before = layers()[0];
+		await changer.change(settingDefs.get('btnReply')!, false);
+		await nextTick();
+		expect(layers()).toHaveLength(2);
+		expect(layers()[0]).toBe(before);
+		expect(layers().map(layer => layer.hasAttribute('data-shown'))).toEqual([true, false]);
+		await ready();
+		expect(before.isConnected).toBe(false);
+	});
+
+	test('続けて何度も変えても、最後の値の見本だけが残る', async () => {
+		await mount('timeline/buttons');
+		const added: string[] = [];
+		const observer = new MutationObserver(records => {
+			for (const node of records.flatMap(record => [...record.addedNodes])) {
+				if (node instanceof HTMLElement && node.dataset.sceneLayer != null) added.push(node.dataset.sceneLayer);
+			}
+		});
+		observer.observe(root, { childList: true, subtree: true });
+		for (const value of [false, true, false, true, false]) await changer.change(settingDefs.get('btnReply')!, value);
+		await ready();
+		observer.disconnect();
+		// 途中の見本に追い越されて、最後の見本を作り直すことも無い
+		expect(added.filter(layer => layer === '5')).toHaveLength(1);
+		expect(icons('arrow-back-up')).toBe(0);
+		expect(noteEvents.listenerCount(`reacted:${sampleNote('lunch').id}`)).toBe(1);
+	});
+
+	test('続けてページを移っても、最後のページの見本だけが残る', async () => {
+		await mount('timeline/buttons', false);
+		for (const page of [...category.pages, pageOf('timeline/media')!]) {
+			state.page = page;
+			await nextTick();
+		}
+		await ready();
+		expect(frames()).toHaveLength(1);
+		expect(sample().querySelector('[data-is-hidden]')).not.toBeNull();
+		for (const name of ['lunch', 'reply', 'long'] as const) expect(noteEvents.listenerCount(`reacted:${sampleNote(name).id}`)).toBe(0);
+	});
+
+	test('前のページの見本が遅れて届いても、今のページの見本のまま', async () => {
+		const { promise, resolve } = Promise.withResolvers<{ default: object }>();
+		vi.spyOn(scenes.media, 'load').mockReturnValue(promise);
+		await mount('timeline/media', false);
+		state.page = pageOf('timeline/buttons')!;
+		await nextTick();
+		await ready();
+		resolve({ default: { render: () => h('b', 'late') } });
+		await promise;
+		await nextTick();
+		expect(sample().textContent).not.toContain('late');
+		expect(icons('arrow-back-up')).toBe(1);
+	});
+
+	test('画面が隠れている間は、見本を残さない', async () => {
+		await mount('timeline/buttons');
+		const event = `reacted:${sampleNote('lunch').id}` as const;
+		expect(noteEvents.listenerCount(event)).toBe(1);
+		state.shown = false;
+		await nextTick();
+		expect(noteEvents.listenerCount(event)).toBe(0);
+		state.shown = true;
+		await nextTick();
+		await ready();
+		expect(noteEvents.listenerCount(event)).toBe(1);
+	});
+});
+
+describe('見本を出せないとき', () => {
+	const working = () => {
+		expect(frames()).toHaveLength(0);
+		expect(heading().textContent).toContain('タイムラインとノート');
+		expect(toggle('imgNewTab')).not.toBeNull();
+	};
+
+	test('場面を読み込めなくても、見出しとページの操作は出る', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.spyOn(scenes.media, 'load').mockRejectedValue(new Error('offline'));
+		await mount('timeline/media', false);
+		await vi.waitFor(() => expect(error).toHaveBeenCalled());
+		await nextTick();
+		working();
+		// 次に移ったページの見本は出る
+		state.page = pageOf('timeline/buttons')!;
+		await nextTick();
+		await ready();
+		expect(icons('arrow-back-up')).toBe(1);
+	});
+
+	test('場面が描けなくても、見出しとページの操作は出る', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.spyOn(scenes.media, 'load').mockResolvedValue({ default: { setup() { throw new Error('broken'); } } });
+		await mount('timeline/media', false);
+		await vi.waitFor(() => expect(error).toHaveBeenCalled());
+		await nextTick();
+		working();
+	});
+});

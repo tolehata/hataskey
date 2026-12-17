@@ -7,7 +7,6 @@ import { miLocalStorage } from '@/local-storage.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { timelineDefs } from './defs/timeline.js';
 import { timelineCategory } from './pages/timeline.js';
-import type { Component } from 'vue';
 import type { SettingDef, UiId } from './types.js';
 
 export type SettingCategory = {
@@ -19,14 +18,17 @@ export type SettingCategory = {
 	pages: SettingPage[];
 };
 
+/** 見本の名前。部品は pages/settings-hub/scenes にある */
+export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply';
+
 export type SettingPage = {
 	path: string;
 	label: string;
 	icon: string;
 	origin?: 'hataskey' | 'cherrypick';
 	groups: SettingGroup[];
-	/** ページの頭に置く見本 */
-	scene?: () => Promise<Component>;
+	/** ページの頭に出す見本 */
+	scene?: SettingSceneId;
 };
 
 export type SettingGroup = {

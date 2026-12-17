@@ -15899,6 +15899,16 @@ _hata:
     _toast:
       undo: "Undo"
       failed: "Could not save"
+    _sample:
+      taro: "Hata Taro"
+      jiro: "Hata Jiro"
+      hana: "Hata Hana"
+      lunch: "Curry for lunch today"
+      reply: "Having #curry for lunch today"
+      question: "What sounds good for lunch, banana curry?"
+      sky: "The evening sky was beautiful"
+      long: "How to make curry\nFry the onions well\nChop the carrots and eggplant\nCut the potatoes into large pieces\nBrown the meat\nAdd water and simmer\nSkim the broth\nTurn off the heat\nStir in the curry roux\nSimmer once more\nLet it rest overnight"
+      picture: "Sample image"
     _tools:
       menu: "Menu for \"{name}\""
     _timeline:
