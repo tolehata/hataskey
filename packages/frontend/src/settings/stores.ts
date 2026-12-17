@@ -89,6 +89,18 @@ export function prefPair<T, K extends PrefKey>(
 	return self;
 }
 
+/** 呼ぶたびに、使う保存先を選ぶ。今の UI で保存先が違う項目に使う */
+export function chosenStore<T>(choose: () => SettingStore<T>): SettingStore<T> {
+	return {
+		get: () => choose().get(),
+		set: value => choose().set(value),
+		reset: () => choose().reset(),
+		initial: () => choose().initial(),
+		snapshot: () => choose().snapshot(),
+		get prefKeys() { return choose().prefKeys; },
+	};
+}
+
 type TlFilterName = 'withRenotes' | 'withReplies' | 'withSensitive' | 'onlyFiles' | 'onlyCats';
 
 // サーバーは withReplies と onlyFiles の組を拒否する（bothWithRepliesAndWithFiles）ので、片方をオンにしたらもう片方をオフにする

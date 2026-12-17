@@ -69,7 +69,8 @@ import { definePage } from '@/page.js';
 import { useRouter } from '@/router.js';
 import { currentUiId, isSettingShown, isUiAvailable, settingCategories, settingDefs, settingPlaces } from '@/settings/catalog.js';
 import { createSettingChanger, settingChangerKey } from '@/settings/change.js';
-import { finishSaving, flushAccount } from '@/settings/server-stores.js';
+import { flushAccount } from '@/settings/server-stores.js';
+import { settleBeforeReload } from '@/settings/settle-staged.js';
 import { staged } from '@/settings/staged.js';
 import { activeUi } from '@/utility/active-ui.js';
 import { hataLookOverrideKey, hataLookVars, hataLookView, isLightHataLook, useHataLook } from '@/utility/hata-look.js';
@@ -239,9 +240,9 @@ async function openPrevious(): Promise<void> {
 	if (await confirmLeave()) emit('openPrevious');
 }
 
-/** ためた変更と保存の途中の変更を片付けてから、読み込み直す。保存に失敗したら、知らせを見せるために残る */
+/** 保存に失敗したら、知らせを見せるために残る */
 async function reload(): Promise<void> {
-	if (await confirmLeave() && await finishSaving()) unisonReload();
+	if (await settleBeforeReload(changer.applyStaged)) unisonReload();
 }
 // #endregion
 

@@ -40,7 +40,8 @@ const selected = computed<readonly UiId[]>(() => {
 });
 
 function select(ui: UiId): void {
-	void changer.change(props.def, props.single ? ui : toggled(selected.value, ui, options.value.map(option => option.value)));
+	if (props.def.choose != null) void props.def.choose(ui);
+	else void changer.change(props.def, props.single ? ui : toggled(selected.value, ui, options.value.map(option => option.value)));
 }
 </script>
 

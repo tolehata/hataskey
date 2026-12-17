@@ -78,6 +78,8 @@ export type SettingDef<T = any> = {
 	applied?: (value: T) => void;
 	/** 変える前の確認。false なら変えない。federated の項目では、反映する前に聞く */
 	confirm?: (value: T) => Promise<boolean>;
+	/** 1 つだけ選ぶ UI の項目（SettingRow の uis）で、保存の代わりにすること。画面ごと移る項目に使う。選んでいる物をもう一度押したときも呼ぶ */
+	choose?: (value: T) => Promise<void>;
 	/** false なら「初期値に戻す」を出さない */
 	resettable?: boolean;
 	/** kind が text か area の欄。maxLength は字数の上限、type は text の欄の種類 */

@@ -15940,6 +15940,55 @@ _hata:
       add: "Add \"{name}\""
     _ui:
       target: "UI to configure"
+      title: "Layout"
+      seconds: "{n} s"
+      _pages:
+        kind: "UI type"
+        nav: "Navigation"
+        parts: "Displayed items"
+      _groups:
+        deckToolbar: "Deck toolbar"
+      _items:
+        ui: "UI in use"
+        topNav: "Timeline tabs"
+        bottomNav: "Bottom bar"
+        sideStudio: "Side menu"
+        rssAt: "UIs that show RSS"
+        rssFeeds: "RSS feeds"
+        widgetAt: "UIs that show widgets"
+        clockAt: "Show a clock in the deck toolbar"
+        onlineAt: "Show online users in the deck toolbar"
+      _short:
+        foldable: "Foldable devices"
+        tabBarBottom: "Page tab bar at the bottom"
+        rssAt: "Show in"
+        sRssAuto: "Switch automatically"
+        sRssSec: "Time per article"
+        sRssRead: "When opening an article"
+      _options:
+        standard: "Standard"
+      _state:
+        always: "Always shown"
+        unsupported: "Not supported"
+        statusbar: "Set in the status bar"
+      _feeds:
+        name: "Name of feed {n}"
+        url: "URL of feed {n}"
+        color: "Color of \"{name}\""
+        up: "Move \"{name}\" up"
+        down: "Move \"{name}\" down"
+      _aliases:
+        ui: "switch/layout/appearance/design"
+        foldable: "fold/foldable"
+        deviceKind: "device/phone/computer"
+        topNav: "top navigation bar/order"
+        bottomNav: "bottom navigation bar/order/mobile"
+        sideMenu: "sidebar/left menu/reorder"
+        tabBarBottom: "tabs/bottom"
+        rss: "news/ticker/feed"
+        widgetAt: "right side/sidebar"
+        clockAt: "time"
+        onlineAt: "count/online"
     _tools:
       menu: "Menu for \"{name}\""
     _account:

@@ -33,12 +33,16 @@ export async function settleStaged(apply: () => Promise<boolean>): Promise<boole
 	return await apply() && staged.size.value === 0;
 }
 
-/** ログアウトやアカウントの切り替えの前に、ためた変更と保存の途中の変更を片付ける。残っていると、失われるか、ブラウザーが離れてよいかを聞く */
-export async function settleAccountChanges(): Promise<boolean> {
-	const settled = await settleStaged(async () => {
-		const ok = await staged.apply();
-		if (!ok && staged.error.value != null) void os.alert({ type: 'error', title: i18n.ts._hata._settingsHub._save.failed, text: stagedFailure(staged.error.value) });
-		return ok;
-	});
-	return settled && await finishSaving();
+async function applyOrAlert(): Promise<boolean> {
+	const ok = await staged.apply();
+	if (!ok && staged.error.value != null) void os.alert({ type: 'error', title: i18n.ts._hata._settingsHub._save.failed, text: stagedFailure(staged.error.value) });
+	return ok;
+}
+
+/**
+ * 再読み込み・UI やアカウントの切り替え・ログアウトの前に、ためた変更と保存の途中の変更を片付ける。片付かなければ false。
+ * 残っていると、失われるか、ブラウザーが離れてよいかを聞く。apply は、反映して結果を知らせる物
+ */
+export async function settleBeforeReload(apply: () => Promise<boolean> = applyOrAlert): Promise<boolean> {
+	return await settleStaged(apply) && await finishSaving();
 }

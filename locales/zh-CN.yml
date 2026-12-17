@@ -15386,6 +15386,55 @@ _hata:
       add: "添加“{name}”"
     _ui:
       target: "要设置的 UI"
+      title: "界面布局"
+      seconds: "{n} 秒"
+      _pages:
+        kind: "UI 类型"
+        nav: "导航"
+        parts: "显示内容"
+      _groups:
+        deckToolbar: "Deck 工具栏"
+      _items:
+        ui: "使用的 UI"
+        topNav: "时间线标签页"
+        bottomNav: "底部栏"
+        sideStudio: "侧边菜单"
+        rssAt: "显示 RSS 的 UI"
+        rssFeeds: "RSS 订阅源"
+        widgetAt: "显示小工具的 UI"
+        clockAt: "在 Deck 工具栏中显示时钟"
+        onlineAt: "在 Deck 工具栏中显示在线用户"
+      _short:
+        foldable: "折叠屏设备"
+        tabBarBottom: "页面标签栏置于底部"
+        rssAt: "显示的 UI"
+        sRssAuto: "自动切换"
+        sRssSec: "每篇显示时间"
+        sRssRead: "打开文章时"
+      _options:
+        standard: "标准"
+      _state:
+        always: "始终显示"
+        unsupported: "不支持"
+        statusbar: "在状态栏中设置"
+      _feeds:
+        name: "第 {n} 个订阅源的名称"
+        url: "第 {n} 个订阅源的网址"
+        color: "“{name}”的颜色"
+        up: "上移“{name}”"
+        down: "下移“{name}”"
+      _aliases:
+        ui: "切换/布局/外观/设计"
+        foldable: "折叠屏/横向折叠"
+        deviceKind: "设备/手机/电脑"
+        topNav: "顶部导航栏/顺序"
+        bottomNav: "底部导航栏/顺序/移动端"
+        sideMenu: "侧边栏/左侧菜单/排序"
+        tabBarBottom: "标签页/底部"
+        rss: "新闻/滚动条/订阅"
+        widgetAt: "右侧/侧边栏"
+        clockAt: "时间"
+        onlineAt: "人数/在线"
     _tools:
       menu: "“{name}”的菜单"
     _account:

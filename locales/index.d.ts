@@ -62153,6 +62153,186 @@ export interface Locale extends ILocale {
                  * 設定する UI
                  */
                 "target": string;
+                /**
+                 * 画面の構成
+                 */
+                "title": string;
+                /**
+                 * {n}秒
+                 */
+                "seconds": ParameterizedString<"n">;
+                "_pages": {
+                    /**
+                     * UI の種類
+                     */
+                    "kind": string;
+                    /**
+                     * ナビゲーション
+                     */
+                    "nav": string;
+                    /**
+                     * 表示するもの
+                     */
+                    "parts": string;
+                };
+                "_groups": {
+                    /**
+                     * デッキのツールバー
+                     */
+                    "deckToolbar": string;
+                };
+                "_items": {
+                    /**
+                     * 使用する UI
+                     */
+                    "ui": string;
+                    /**
+                     * タイムラインのタブ
+                     */
+                    "topNav": string;
+                    /**
+                     * 下部のバー
+                     */
+                    "bottomNav": string;
+                    /**
+                     * サイドメニュー
+                     */
+                    "sideStudio": string;
+                    /**
+                     * RSS を表示する UI
+                     */
+                    "rssAt": string;
+                    /**
+                     * RSS のフィード
+                     */
+                    "rssFeeds": string;
+                    /**
+                     * ウィジェットを表示する UI
+                     */
+                    "widgetAt": string;
+                    /**
+                     * デッキのツールバーに時計を表示
+                     */
+                    "clockAt": string;
+                    /**
+                     * デッキのツールバーにオンラインユーザーを表示
+                     */
+                    "onlineAt": string;
+                };
+                "_short": {
+                    /**
+                     * 折りたたみ端末
+                     */
+                    "foldable": string;
+                    /**
+                     * ページのタブバーを下部に
+                     */
+                    "tabBarBottom": string;
+                    /**
+                     * 表示する UI
+                     */
+                    "rssAt": string;
+                    /**
+                     * 自動で切り替え
+                     */
+                    "sRssAuto": string;
+                    /**
+                     * 1件の表示時間
+                     */
+                    "sRssSec": string;
+                    /**
+                     * 記事を開いたとき
+                     */
+                    "sRssRead": string;
+                };
+                "_options": {
+                    /**
+                     * 標準
+                     */
+                    "standard": string;
+                };
+                "_state": {
+                    /**
+                     * 常に表示
+                     */
+                    "always": string;
+                    /**
+                     * 非対応
+                     */
+                    "unsupported": string;
+                    /**
+                     * ステータスバーで設定
+                     */
+                    "statusbar": string;
+                };
+                "_feeds": {
+                    /**
+                     * {n}番目のフィードの名前
+                     */
+                    "name": ParameterizedString<"n">;
+                    /**
+                     * {n}番目のフィードの URL
+                     */
+                    "url": ParameterizedString<"n">;
+                    /**
+                     * 「{name}」の色
+                     */
+                    "color": ParameterizedString<"name">;
+                    /**
+                     * 「{name}」を上へ
+                     */
+                    "up": ParameterizedString<"name">;
+                    /**
+                     * 「{name}」を下へ
+                     */
+                    "down": ParameterizedString<"name">;
+                };
+                "_aliases": {
+                    /**
+                     * 切り替え/レイアウト/見た目/デザイン
+                     */
+                    "ui": string;
+                    /**
+                     * 横開き/フォルダブル
+                     */
+                    "foldable": string;
+                    /**
+                     * 端末/スマホ/パソコン
+                     */
+                    "deviceKind": string;
+                    /**
+                     * 上部ナビバー/並び順
+                     */
+                    "topNav": string;
+                    /**
+                     * 下部ナビバー/並び順/モバイル
+                     */
+                    "bottomNav": string;
+                    /**
+                     * サイドバー/左メニュー/並べ替え
+                     */
+                    "sideMenu": string;
+                    /**
+                     * タブ/下
+                     */
+                    "tabBarBottom": string;
+                    /**
+                     * ニュース/ティッカー/フィード
+                     */
+                    "rss": string;
+                    /**
+                     * 右側/サイドバー
+                     */
+                    "widgetAt": string;
+                    /**
+                     * 時刻
+                     */
+                    "clockAt": string;
+                    /**
+                     * 人数/オンライン
+                     */
+                    "onlineAt": string;
+                };
             };
             "_tools": {
                 /**

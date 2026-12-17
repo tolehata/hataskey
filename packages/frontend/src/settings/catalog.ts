@@ -4,23 +4,24 @@
  */
 
 import type { Component } from 'vue';
-import { currentUiId } from './current-ui.js';
+import { allUis, currentUiId, isUiAvailable, uiName } from './current-ui.js';
 import { accountDefs } from './defs/account.js';
 import { lookDefs } from './defs/look.js';
 import { muteDefs } from './defs/mute.js';
 import { privacyDefs } from './defs/privacy.js';
 import { timelineDefs } from './defs/timeline.js';
+import { uiDefs } from './defs/ui.js';
 import { accountCategory } from './pages/account.js';
 import { lookCategory } from './pages/look.js';
 import { muteCategory } from './pages/mute.js';
 import { privacyCategory } from './pages/privacy.js';
 import { timelineCategory } from './pages/timeline.js';
+import { uiCategory } from './pages/ui.js';
 import { isSame } from './same.js';
 import { staged } from './staged.js';
 import type { SettingDef, UiId } from './types.js';
-import { $i } from '@/i.js';
 
-export { currentUiId };
+export { allUis, currentUiId, isUiAvailable, uiName };
 
 export type SettingCategory = {
 	id: string;
@@ -33,7 +34,7 @@ export type SettingCategory = {
 
 /** 見本の名前。部品は pages/settings-hub/scenes にある */
 export type SettingSceneId = 'timeline' | 'note' | 'buttons' | 'media' | 'arrival' | 'reply' | 'profile' | 'badges' | 'security' | 'accounts'
-	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll';
+	| 'visibility' | 'discover' | 'message' | 'pastNotes' | 'mutedWords' | 'mutedUsers' | 'mutedReactions' | 'text' | 'glass' | 'scroll' | 'ui' | 'nav' | 'rss' | 'parts';
 
 export type SettingPage = {
 	path: string;
@@ -98,34 +99,14 @@ export type SettingArt =
 	| { rects: readonly [x: number, y: number, w: number, h: number, tone?: 'accent' | 'panel' | 'hatch' | 'dashed', radius?: number][] };
 
 // ページの無いカテゴリーは入れない
-export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, timelineCategory];
+export const settingCategories: readonly SettingCategory[] = [accountCategory, privacyCategory, muteCategory, lookCategory, uiCategory, timelineCategory];
 
-export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...timelineDefs].map(def => [def.key, def]));
+export const settingDefs: ReadonlyMap<string, SettingDef> = new Map([...accountDefs, ...privacyDefs, ...muteDefs, ...lookDefs, ...uiDefs, ...timelineDefs].map(def => [def.key, def]));
 
 const pages = new Map(settingCategories.flatMap(category => category.pages).map(page => [page.path, page]));
 
 export function pageOf(path: string): SettingPage | undefined {
 	return pages.get(path);
-}
-
-const uiNames: Readonly<Record<UiId, string>> = {
-	simple: 'Hataskey UI',
-	s: 'Hataskey UI S',
-	c: 'Hataskey UI C',
-	v: 'Hataskey UI V',
-	misskey: 'Misskey UI',
-};
-
-/** 画面に並べる順 */
-export const allUis = Object.keys(uiNames) as readonly UiId[];
-
-export function uiName(id: UiId): string {
-	return uiNames[id];
-}
-
-/** 自分が使える UI か。UI C は、ロールで使えないことがある */
-export function isUiAvailable(id: UiId): boolean {
-	return id !== 'c' || $i?.policies.canUseUiC === true;
 }
 
 /** 「設定する UI」で viewed を選んでいるときに出す組 */

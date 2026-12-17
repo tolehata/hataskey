@@ -21,6 +21,7 @@ export async function storeModule() {
 				filter: { withReplies: false, withRenotes: true, withSensitive: true, onlyFiles: false, onlyCats: false },
 			},
 		},
+		darkMode: { where: 'device', default: false },
 		reactionAcceptance: { where: 'account', default: null },
 		enablePreferencesAutoCloudBackup: { where: 'device', default: false },
 		accountInfos: { where: 'device', default: {} },

@@ -16,11 +16,17 @@ vi.mock('@/preferences.js', () => ({ prefer: {} }));
 vi.mock('@/store.js', () => ({ store: {} }));
 
 const { PREF_DEF } = await import('@/preferences/def.js');
+const { setActiveUi } = await import('@/utility/active-ui.js');
 const { settingDefs } = await import('./catalog.js');
 const { accountKeyOwners, excludedPrefKeys, pendingPrefKeys } = await import('./coverage.js');
 
+// 今の UI で保存先が違う項目は、UI を替えて全部の鍵を集める
+const defined = [...settingDefs.values()].flatMap(d => [...new Set(['simple', 'hataskey3', 'code', 'virtual', 'default'].flatMap(ui => {
+	setActiveUi(ui);
+	return d.store?.prefKeys ?? [];
+}))]);
+setActiveUi(undefined);
 // 同じ鍵を 2 つの項目が書くのも誤りなので、重なりを消さずに数える
-const defined = [...settingDefs.values()].flatMap(d => d.store?.prefKeys ?? []);
 const listed: string[] = [...defined, ...Object.keys(excludedPrefKeys), ...Object.keys(pendingPrefKeys)];
 
 test('PREF_DEF の鍵は、定義・除外・移す予定のちょうど 1 つに入っている', () => {

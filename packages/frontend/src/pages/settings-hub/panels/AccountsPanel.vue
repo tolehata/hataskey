@@ -25,7 +25,7 @@ import MkUserCardMini from '@/components/MkUserCardMini.vue';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { prefer } from '@/preferences.js';
-import { settleAccountChanges } from '@/settings/settle-staged.js';
+import { settleBeforeReload } from '@/settings/settle-staged.js';
 
 const accounts = ref<Awaited<ReturnType<typeof getAccounts>>>([]);
 
@@ -36,7 +36,7 @@ function showMenu(host: string, id: string, ev: MouseEvent): void {
 		text: i18n.ts.switch,
 		icon: 'ti ti-switch-horizontal',
 		action: async () => {
-			if (await settleAccountChanges()) await switchAccount(host, id);
+			if (await settleBeforeReload()) await switchAccount(host, id);
 		},
 	}, {
 		text: i18n.ts.remove,
@@ -55,7 +55,7 @@ function showAddMenu(ev: MouseEvent): void {
 		text: i18n.ts.createAccount,
 		action: async () => {
 			// 作ったアカウントに切り替わって、読み込み直される
-			if (!await settleAccountChanges()) return;
+			if (!await settleBeforeReload()) return;
 			const created = await getAccountWithSignupDialog();
 			if (created != null) await login(created.token);
 		},

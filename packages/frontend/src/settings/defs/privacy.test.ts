@@ -119,7 +119,7 @@ describe('項目の並び', () => {
 	const category = settingCategories.find(c => c.id === 'privacy')!;
 
 	test('付表のプライバシーの 18 の鍵が、定義とページの両方にある', () => {
-		expect(settingCategories.map(c => c.id)).toEqual(['account', 'privacy', 'mute', 'look', 'timeline']);
+		expect(settingCategories.map(c => c.id)).toEqual(['account', 'privacy', 'mute', 'look', 'ui', 'timeline']);
 		expect(category.pages.map(page => page.path)).toEqual(Object.keys(KEYS));
 		for (const [path, keys] of Object.entries(KEYS)) {
 			expect([...settingDefs.values()].filter(d => d.page === path).map(d => d.key).sort(), path).toEqual([...keys].sort());

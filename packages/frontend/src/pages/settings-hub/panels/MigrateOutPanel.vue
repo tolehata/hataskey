@@ -35,7 +35,7 @@ import MkUserInfo from '@/components/MkUserInfo.vue';
 import { ensureSignin } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
-import { settleAccountChanges } from '@/settings/settle-staged.js';
+import { settleBeforeReload } from '@/settings/settle-staged.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 
@@ -56,7 +56,7 @@ async function move(): Promise<void> {
 		const { canceled } = await os.confirm({ type: 'warning', text: i18n.tsx._accountMigration.migrationConfirm({ account: moveToAccount }) });
 		if (canceled) return;
 		// 移ったあとに読み込み直す
-		if (!await settleAccountChanges()) return;
+		if (!await settleBeforeReload()) return;
 		await os.apiWithDialog('i/move', { moveToAccount });
 		unisonReload();
 	} catch {

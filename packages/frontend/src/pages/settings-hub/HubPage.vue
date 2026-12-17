@@ -29,7 +29,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<HubPanel v-if="panel != null" :def="panel" :theme="theme" @close="emit('closePanel')"/>
 	<template v-else>
 		<div v-if="hasUis" :class="$style.uis">
-			<SetUiCards :label="i18n.ts._hata._settingsHub._ui.target" mode="tab" :controls="panelId" :options="uiTabs" :selected="[viewedUi]" @select="ui => emit('viewUi', ui)"/>
+			<SetUiCards :label="i18n.ts._hata._settingsHub._ui.target" mode="tab" :controls="panelId" :options="uiTabs" :selected="[viewedUi]" :art="UiArt" @select="ui => emit('viewUi', ui)"/>
 		</div>
 		<!-- 「設定する UI」を切り替えたら、操作の途中の状態を持ち越さないように作り直す -->
 		<div :id="hasUis ? panelId : undefined" :key="viewedUi" :class="$style.groups" :role="hasUis ? 'tabpanel' : undefined" :aria-label="hasUis ? uiName(viewedUi) : undefined">
@@ -48,6 +48,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onBeforeUnmount, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import HubHero from './HubHero.vue';
 import HubPanel from './HubPanel.vue';
+import UiArt from './UiArt.vue';
 import { hubPath } from './hub-route.js';
 import type { SettingCategory, SettingPage } from '@/settings/catalog.js';
 import type { SettingDef, UiId } from '@/settings/types.js';

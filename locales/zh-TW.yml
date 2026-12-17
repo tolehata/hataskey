@@ -15473,6 +15473,55 @@ _hata:
       add: "新增「{name}」"
     _ui:
       target: "要設定的 UI"
+      title: "畫面配置"
+      seconds: "{n} 秒"
+      _pages:
+        kind: "UI 類型"
+        nav: "導覽"
+        parts: "顯示項目"
+      _groups:
+        deckToolbar: "多欄模式的工具列"
+      _items:
+        ui: "使用的 UI"
+        topNav: "時間軸分頁"
+        bottomNav: "底部列"
+        sideStudio: "側邊選單"
+        rssAt: "顯示 RSS 的 UI"
+        rssFeeds: "RSS 訂閱來源"
+        widgetAt: "顯示小工具的 UI"
+        clockAt: "在多欄模式的工具列顯示時鐘"
+        onlineAt: "在多欄模式的工具列顯示線上使用者"
+      _short:
+        foldable: "摺疊裝置"
+        tabBarBottom: "頁面分頁列置於底部"
+        rssAt: "顯示的 UI"
+        sRssAuto: "自動切換"
+        sRssSec: "每篇顯示時間"
+        sRssRead: "開啟文章時"
+      _options:
+        standard: "標準"
+      _state:
+        always: "一律顯示"
+        unsupported: "不支援"
+        statusbar: "在狀態列中設定"
+      _feeds:
+        name: "第 {n} 個訂閱來源的名稱"
+        url: "第 {n} 個訂閱來源的 URL"
+        color: "「{name}」的顏色"
+        up: "將「{name}」上移"
+        down: "將「{name}」下移"
+      _aliases:
+        ui: "切換/版面/外觀/設計"
+        foldable: "摺疊機/橫向摺疊"
+        deviceKind: "裝置/手機/電腦"
+        topNav: "頂部導覽列/順序"
+        bottomNav: "底部導覽列/順序/行動裝置"
+        sideMenu: "側邊欄/左側選單/排序"
+        tabBarBottom: "分頁/底部"
+        rss: "新聞/跑馬燈/訂閱"
+        widgetAt: "右側/側邊欄"
+        clockAt: "時間"
+        onlineAt: "人數/線上"
     _tools:
       menu: "「{name}」的選單"
     _account:

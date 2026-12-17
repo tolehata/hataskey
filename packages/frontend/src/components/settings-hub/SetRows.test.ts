@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@@/js/config.js', () => ({ host: 'example.test', version: 'test', lang: 'ja-JP', prefersReducedMotion: false }));
 vi.mock('@@/js/intl-const.js', () => ({ hemisphere: 'N' }));
 vi.mock('@/os.js', () => ({ waiting: () => () => {}, alert: vi.fn(), select: mocks.select, popupMenu: mocks.popupMenu }));
-vi.mock('@/instance.js', () => ({ instance: { federation: 'all' } }));
+vi.mock('@/instance.js', () => ({ instance: { federation: 'all', policies: { ltlAvailable: true, gtlAvailable: true, btlAvailable: true } } }));
 vi.mock('@/utility/copy-to-clipboard.js', () => ({ copyToClipboard: mocks.copyToClipboard }));
 vi.mock('@/i.js', () => ({ $i: null }));
 vi.mock('@/utility/misskey-api.js', () => ({ misskeyApi: mocks.misskeyApi }));
@@ -457,8 +457,9 @@ describe('本物のページ', () => {
 		window.localStorage.setItem('ui', ui);
 		await mount(page.groups.flatMap(group => group.rows));
 		const drawn = [...root.querySelectorAll<HTMLElement>('[data-setting]')].map(el => el.dataset.setting);
-		// 「四角形のアイコン」は「外観」の項目で、「ノートの表示」にも添えている
-		const shown = [...settingDefs.values()].filter(d => (d.page === path || (path === 'timeline/note' && d.key === 'squareAvatars')) && isSettingShown(d));
+		// ほかのページにも添えている項目
+		const added: Record<string, string> = { 'timeline/note': 'squareAvatars', 'ui/parts': 'rssAt' };
+		const shown = [...settingDefs.values()].filter(d => (d.page === path || d.key === added[path]) && isSettingShown(d));
 		expect(drawn.sort()).toEqual(shown.map(d => d.key).sort());
 		for (const d of shown) {
 			if (d.kind === 'switch') expect(toggle(d.key).getAttribute('aria-label')).toBe(d.label);

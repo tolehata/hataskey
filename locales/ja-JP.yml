@@ -16091,6 +16091,55 @@ _hata:
       add: "「{name}」を追加"
     _ui:
       target: "設定する UI"
+      title: "画面の構成"
+      seconds: "{n}秒"
+      _pages:
+        kind: "UI の種類"
+        nav: "ナビゲーション"
+        parts: "表示するもの"
+      _groups:
+        deckToolbar: "デッキのツールバー"
+      _items:
+        ui: "使用する UI"
+        topNav: "タイムラインのタブ"
+        bottomNav: "下部のバー"
+        sideStudio: "サイドメニュー"
+        rssAt: "RSS を表示する UI"
+        rssFeeds: "RSS のフィード"
+        widgetAt: "ウィジェットを表示する UI"
+        clockAt: "デッキのツールバーに時計を表示"
+        onlineAt: "デッキのツールバーにオンラインユーザーを表示"
+      _short:
+        foldable: "折りたたみ端末"
+        tabBarBottom: "ページのタブバーを下部に"
+        rssAt: "表示する UI"
+        sRssAuto: "自動で切り替え"
+        sRssSec: "1件の表示時間"
+        sRssRead: "記事を開いたとき"
+      _options:
+        standard: "標準"
+      _state:
+        always: "常に表示"
+        unsupported: "非対応"
+        statusbar: "ステータスバーで設定"
+      _feeds:
+        name: "{n}番目のフィードの名前"
+        url: "{n}番目のフィードの URL"
+        color: "「{name}」の色"
+        up: "「{name}」を上へ"
+        down: "「{name}」を下へ"
+      _aliases:
+        ui: "切り替え/レイアウト/見た目/デザイン"
+        foldable: "横開き/フォルダブル"
+        deviceKind: "端末/スマホ/パソコン"
+        topNav: "上部ナビバー/並び順"
+        bottomNav: "下部ナビバー/並び順/モバイル"
+        sideMenu: "サイドバー/左メニュー/並べ替え"
+        tabBarBottom: "タブ/下"
+        rss: "ニュース/ティッカー/フィード"
+        widgetAt: "右側/サイドバー"
+        clockAt: "時刻"
+        onlineAt: "人数/オンライン"
     _tools:
       menu: "「{name}」のメニュー"
     _account:
