@@ -9,16 +9,16 @@ import MkRegistrationApplicationNotice from './MkRegistrationApplicationNotice.v
 
 vi.mock('@/i18n.js', () => {
 	const words = new Proxy({}, { get: (_target, key) => String(key) });
-	return { i18n: { ts: { _hata: { _registrationApplications: { _flow: words } } } } };
+	return { i18n: { ts: { _hata: { _registrationApplications: { _flow: words }, _concrnt: { _signin: words } } } } };
 });
 
 const cleanup: (() => void)[] = [];
 afterEach(() => { for (const fn of cleanup.splice(0)) fn(); });
 
-function mount() {
+function mount(props: { concrnt?: boolean } = {}) {
 	const container = window.document.createElement('div');
 	window.document.body.append(container);
-	const app = createApp({ render: () => h(MkRegistrationApplicationNotice) });
+	const app = createApp({ render: () => h(MkRegistrationApplicationNotice, props) });
 	app.mount(container);
 	cleanup.push(() => { app.unmount(); container.remove(); });
 	return container;
@@ -32,6 +32,13 @@ describe('送信前の申請情報の扱い', () => {
 		expect(cases.map(element => element.querySelectorAll('li').length)).toEqual([4, 4, 3, 2]);
 		expect(cases[0].textContent).toContain('noticePendingTitle');
 		expect(cases[2].querySelectorAll('li')[2].textContent).toBe('noticeRejected3');
+		expect(container.textContent).not.toContain('reviewNote');
+	});
+
+	test('コンカレントのアカウントを連携したときだけ、審査中・承認・見送りの最後に 1 行ずつ足す', () => {
+		const cases = Array.from(mount({ concrnt: true }).querySelectorAll<HTMLElement>('[data-case]'));
+		expect(cases.map(element => element.querySelectorAll('li').length)).toEqual([5, 5, 4, 2]);
+		expect(cases.slice(0, 3).map(element => element.querySelector('li:last-child')?.textContent)).toEqual(['reviewNotePending', 'reviewNoteApproved', 'reviewNoteRejected']);
 	});
 
 	test('見出しで名前の付いた区画として読み上げられる', () => {

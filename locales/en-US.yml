@@ -17433,6 +17433,7 @@ _hata:
       applyAnotherAccount: "Link with another account"
       applySkip: "Continue without linking"
       applyTicketExpired: "The confirmation has expired. Please approve again in the Concrnt app."
+      applyUnavailable: "Linking with Concrnt is currently unavailable on this server. You can apply without linking."
       reviewRow: "Concrnt"
       reviewNone: "Not linked"
       reviewChange: "Change"

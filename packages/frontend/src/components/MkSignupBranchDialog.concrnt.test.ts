@@ -5,6 +5,7 @@
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick } from 'vue';
+import type { Component } from 'vue';
 import MkSignupBranchDialog from './MkSignupBranchDialog.vue';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
@@ -26,6 +27,16 @@ vi.mock('@/components/MkCaptcha.vue', () => ({ default: { render: () => null } }
 vi.mock('@/components/MkInfo.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkInput.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/components/MkButton.vue', () => ({ default: defineComponent({ setup: (_, { slots }) => () => h('button', slots.default?.()) }) }));
+
+// 申請の部品は本物を使い、完了だけを試しから起こせるようにする
+const application = vi.hoisted(() => ({ complete: null as null | ((email: string, linked: boolean) => void) }));
+vi.mock('@/components/MkRegistrationApplication.vue', async importOriginal => {
+	const { default: Real } = await importOriginal<{ default: Component }>();
+	return { default: defineComponent({ props: ['concrnt'], emits: ['complete', 'back'], setup: (props, { emit }) => {
+		application.complete = (email, linked) => emit('complete', email, linked);
+		return () => h(Real, props);
+	} }) };
+});
 
 const concrnt = { proofToken: 'PROOF-SECRET', proofExpiresAt: 1_800_003_600, ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example' };
 const cleanup: (() => void)[] = [];
@@ -72,6 +83,18 @@ test.each([
 ])('%s のサーバーでは、渡しても申請の段を出さない', async (_, meta) => {
 	Object.assign(instance, meta);
 	expect((await open({ concrnt })).applying()).toBe(false);
+});
+
+test.each([[true, 1], [false, 0]])('完了の画面の「コンカレントでのログインも…」は、連携したときだけ出す（連携: %s）', async (linked, count) => {
+	const onApplied = vi.fn();
+	const { container } = await open({ concrnt, onApplied });
+	expect(onApplied).not.toHaveBeenCalled();
+	application.complete!('fuyu@example.test', linked);
+	await nextTick();
+	expect(container.textContent).toContain(i18n.ts._hata._registrationApplications._flow.completeTitle);
+	expect(container.textContent!.split(i18n.ts._hata._concrnt._signin.completeNote)).toHaveLength(count + 1);
+	// 開いた側（着地のページ）へ、申請を受け付けたことを知らせる
+	expect(onApplied).toHaveBeenCalledOnce();
 });
 
 test('確認メールを待つ登録では done を出さない', async () => {

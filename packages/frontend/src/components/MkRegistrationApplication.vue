@@ -139,6 +139,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkInput>
 		</form>
 
+		<!-- 旗鯖fork: コンカレントのアカウントと連携する（任意）。段を離れたら部品ごと消し、承認待ちをやめる -->
+		<XConcrnt v-if="applicationsEnabled && step === 'concrnt'" v-model:problem="concrntProblem" data-step="concrnt" :class="$style.step" :account="concrntAccount" @verified="onConcrntVerified" @unlink="dropConcrnt(null)" @unavailable="disableConcrnt">
+			<template #head="{ title, lead, optional }">
+				<h2 :ref="el => setHeading('concrnt', el)" tabindex="-1" :class="$style.title">{{ title }} <span v-if="optional" :class="$style.optional">{{ concrntCopy.applyOptional }}</span></h2>
+				<p v-if="lead" :class="$style.lead">{{ lead }}</p>
+			</template>
+		</XConcrnt>
+
 		<!-- 確認 -->
 		<section v-show="applicationsEnabled && step === 'review'" data-step="review" :class="$style.step">
 			<h2 :ref="el => setHeading('review', el)" tabindex="-1" :class="$style.title">{{ flow.applicationReviewTitle }}</h2>
@@ -158,7 +166,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<MkCaptcha v-if="reviewVisited && instance.enableTurnstile" ref="turnstile" v-model="turnstileResponse" :class="$style.captcha" provider="turnstile" :sitekey="instance.turnstileSiteKey"/>
 			<MkCaptcha v-if="reviewVisited && instance.enableTestcaptcha" ref="testcaptcha" v-model="testcaptchaResponse" :class="$style.captcha" provider="testcaptcha" :sitekey="null"/>
 
-			<MkRegistrationApplicationNotice/>
+			<MkRegistrationApplicationNotice :concrnt="concrnt != null"/>
 		</section>
 
 		<p v-if="applicationsEnabled && errorText" role="alert" :class="$style.error"><i class="ti ti-alert-circle" aria-hidden="true"></i> {{ errorText }}</p>
@@ -166,9 +174,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<div v-if="applicationsEnabled && step !== 'agreements'" :class="$style.footer">
 		<MkButton rounded :disabled="submitting" @click="goBack"><i class="ti ti-arrow-left"></i> {{ returnToReview ? flow.backToReview : copy.back }}</MkButton>
-		<MkButton primary rounded :disabled="submitting" @click="goNext">
+		<!-- 旗鯖fork: 連携は任意なので、連携していない間の「連携せずに進む」は目立たせない -->
+		<MkButton :primary="!skippingConcrnt" rounded :disabled="submitting" @click="goNext">
 			<MkLoading v-if="submitting" :em="true" :colored="false"/>
 			<template v-else-if="step === 'review'"><i class="ti ti-send"></i> {{ copy.submit }}</template>
+			<template v-else-if="skippingConcrnt">{{ concrntCopy.applySkip }} <i class="ti ti-arrow-right"></i></template>
 			<template v-else-if="returnToReview">{{ flow.backToReview }} <i class="ti ti-arrow-right"></i></template>
 			<template v-else>{{ flow.next }} <i class="ti ti-arrow-right"></i></template>
 		</MkButton>
@@ -181,10 +191,12 @@ import { ref, shallowRef, computed, nextTick, onBeforeUnmount, useId, watch } fr
 import type { ComponentPublicInstance } from 'vue';
 import type * as Misskey from 'cherrypick-js';
 import type { ApplicationDraft, ApplicationInputStep, ApplicationRelation, ApplicationStep, ApplicationStepError } from '@/utility/registration-application-steps.js';
+import type { ConcrntApplyProblem } from '@/components/MkRegistrationApplication.concrnt.vue';
 import type { Captcha } from '@/components/MkCaptcha.vue';
 import { applicationNeedsAgreements, focusRegistrationElement } from '@/utility/registration-consent.js';
 import { applicationSteps, firstInvalidStep, stepError, stepForSubmitError } from '@/utility/registration-application-steps.js';
 import MkRegistrationRules from '@/components/MkRegistrationRules.vue';
+import XConcrnt from '@/components/MkRegistrationApplication.concrnt.vue';
 import MkRegistrationApplicationNotice from '@/components/MkRegistrationApplicationNotice.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
@@ -192,13 +204,14 @@ import MkInfo from '@/components/MkInfo.vue';
 import MkCaptcha from '@/components/MkCaptcha.vue';
 import * as os from '@/os.js';
 import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
+import { PROOF_LIFETIME_MS, effectiveDeadlineMs } from '@/utility/concrnt-signin/lifetime.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { fetchInstance, instance } from '@/instance.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
 
-// 旗鯖fork: コンカレントのアプリで確認済みのアカウント。まだ使わず、渡されても DOM の属性に出ないよう受けるだけにしている。
-defineProps<{
+const props = defineProps<{
+	// 旗鯖fork: 未連携の画面で確認済みのコンカレントのアカウント。あれば、連携の段は確認済みで始まる
 	concrnt?: Misskey.entities.ConcrntProof;
 }>();
 
@@ -206,11 +219,25 @@ const popup = useScopedPopupTheme();
 
 const copy = i18n.ts._hata._registrationApplications._application;
 const flow = i18n.ts._hata._registrationApplications._flow;
+const concrntCopy = i18n.ts._hata._concrnt._signin;
 
 const emit = defineEmits<{
-	(ev: 'complete', email: string): void;
+	// 旗鯖fork: concrnt は、コンカレントのアカウントを連携して申請したか
+	(ev: 'complete', email: string, concrnt: boolean): void;
 	(ev: 'back'): void;
 }>();
+
+// --- 旗鯖fork: コンカレントのアカウントとの連携（任意） ---
+// 引換券はこの変数にだけ持ち、画面・URL・保存・ログに出さない。期限（deadline）は、端末の時計のずれを見込んだ ms
+type LinkedConcrnt = { proof: Misskey.entities.ConcrntProof; deadline: number };
+/** サーバーから「使えない」と返ってきた。meta を読み直せなくても、この窓では段を出さない */
+const concrntUnavailable = ref(false);
+const concrntEnabled = computed(() => instance.enableConcrntSignin && !concrntUnavailable.value);
+const stepOptions = computed(() => ({ concrnt: concrntEnabled.value }));
+const concrnt = shallowRef<LinkedConcrnt | null>(null);
+const concrntAccount = computed(() => concrnt.value != null ? { ccid: concrnt.value.proof.ccid, name: concrnt.value.proof.name, domain: concrnt.value.proof.domain } : null);
+/** 連携できなかった理由。ticket-expired の間は、連携せずに進むと選ぶまで送信できない（黙って連携なしにしない） */
+const concrntProblem = ref<ConcrntApplyProblem | null>(null);
 
 // --- 段の状態 ---
 // ルール・規約・ポリシーが1つも無ければ同意の段を飛ばして関係の質問から始める
@@ -221,7 +248,7 @@ const hasAdminRelationship = computed<boolean>({
 	get: () => relation.value === 'known',
 	set: (value) => { relation.value = value ? 'known' : 'new'; },
 });
-const steps = computed(() => applicationSteps(relation.value).filter(item => item !== 'agreements' || agreementsRequired.value));
+const steps = computed(() => applicationSteps(relation.value, stepOptions.value).filter(item => item !== 'agreements' || agreementsRequired.value));
 const stepIndex = computed(() => Math.max(0, steps.value.indexOf(step.value)));
 const returnToReview = ref(false);
 const shownError = ref<ApplicationStepError | 'captcha' | null>(null);
@@ -252,6 +279,8 @@ function setHeading(target: ApplicationStep, element: Element | ComponentPublicI
 watch(step, (target) => {
 	shownError.value = null;
 	if (target === 'review') reviewVisited.value = true;
+	// 旗鯖fork: 連携の段の次はいつも確認なので、「変更」から来ても、戻る・進むはふつうの段と同じにする
+	if (target === 'concrnt') returnToReview.value = false;
 }, { flush: 'sync' });
 watch(step, (target) => {
 	void nextTick(() => {
@@ -311,6 +340,7 @@ const draft = computed<ApplicationDraft>(() => ({
 	password: password.value,
 	retypedPassword: retypedPassword.value,
 	email: email.value,
+	concrntExpiresAt: concrnt.value?.deadline ?? (concrntProblem.value === 'ticket-expired' ? 0 : null),
 }));
 
 const captchaMissing = computed(() =>
@@ -323,7 +353,7 @@ const captchaMissing = computed(() =>
 // --- 送信可否 ---
 const shouldDisableSubmitting = computed((): boolean =>
 	!applicationsEnabled.value || submitting.value || !agreementsAccepted.value ||
-	firstInvalidStep(draft.value) != null || captchaMissing.value);
+	firstInvalidStep(draft.value, stepOptions.value) != null || captchaMissing.value);
 
 // 入力を直し始めたら、前に出した理由を消す
 watch([reason, additionalContacts, username, password, retypedPassword, email, hCaptchaResponse, mCaptchaResponse, reCaptchaResponse, turnstileResponse, testcaptchaResponse], () => {
@@ -339,6 +369,7 @@ const stepLabel = computed(() => {
 		case 'username': return copy.usernameLabel;
 		case 'password': return i18n.ts.password;
 		case 'email': return copy.emailLabel;
+		case 'concrnt': return concrntCopy.applyStepLabel;
 		case 'review': return flow.confirmInput;
 	}
 	return '';
@@ -357,6 +388,7 @@ const errorText = computed(() => {
 		case 'passwordMismatch': return flow.errPasswordMismatch;
 		case 'email': return flow.errEmail;
 		case 'captcha': return flow.errCaptcha;
+		// concrntExpired は、連携の段（XConcrnt）の中で知らせる
 	}
 	return null;
 });
@@ -376,6 +408,15 @@ const reviewRows = computed(() => {
 		{ label: copy.emailLabel, value: email.value.trim(), step: 'email' },
 		{ label: i18n.ts.password, value: flow.passwordSetHidden, step: 'password' },
 	);
+	if (concrntEnabled.value) {
+		const account = concrntAccount.value;
+		rows.push({
+			label: concrntCopy.reviewRow,
+			value: account != null ? [account.name ?? account.ccid, account.domain].filter(v => v != null).join('\n')
+				: concrntProblem.value === 'ticket-expired' ? concrntCopy.expiredTitle : concrntCopy.reviewNone,
+			step: 'concrnt',
+		});
+	}
 	return rows;
 });
 
@@ -400,7 +441,8 @@ function reviewInput() {
 		step.value = 'agreements';
 		return;
 	}
-	const invalid = firstInvalidStep(draft.value);
+	checkConcrntExpiry();
+	const invalid = firstInvalidStep(draft.value, stepOptions.value);
 	if (invalid != null) {
 		step.value = invalid;
 		shownError.value = stepError(invalid, draft.value);
@@ -421,16 +463,23 @@ function goNext() {
 		onRulesDone();
 		return;
 	}
+	if (current === 'concrnt') {
+		// 確認済みのつもりで「次へ」を押したときに期限が過ぎていたら、連携なしで進まずに知らせる
+		if (checkConcrntExpiry()) return;
+		// 連携せずに進む
+		if (concrnt.value == null) concrntProblem.value = null;
+	}
 	const error = stepError(current, draft.value);
 	if (error != null) {
 		shownError.value = error;
 		return;
 	}
-	if (current === 'email' || returnToReview.value) {
+	const next = steps.value[steps.value.indexOf(current) + 1] ?? 'review';
+	if (next === 'review' || returnToReview.value) {
 		reviewInput();
 		return;
 	}
-	step.value = steps.value[steps.value.indexOf(current) + 1] ?? 'review';
+	step.value = next;
 }
 
 function goBack() {
@@ -453,6 +502,60 @@ function editStep(target: ApplicationInputStep) {
 	returnToReview.value = true;
 	step.value = target;
 }
+
+// --- 旗鯖fork: コンカレントのアカウントとの連携 ---
+const skippingConcrnt = computed(() => step.value === 'concrnt' && concrnt.value == null);
+
+function onConcrntVerified(proof: Misskey.entities.ConcrntProof) {
+	// 「連携せずに進む」を押したあとに届いた結果は使わない
+	if (step.value !== 'concrnt') return;
+	concrnt.value = { proof, deadline: effectiveDeadlineMs(proof.proofExpiresAt, Date.now(), PROOF_LIFETIME_MS) };
+	concrntProblem.value = null;
+}
+
+function dropConcrnt(problem: ConcrntApplyProblem | null) {
+	concrnt.value = null;
+	concrntProblem.value = problem;
+}
+
+/** 期限が過ぎていれば（数秒のうちに過ぎるときも）確認済みの表示をやめる。送信は 1 時間に 2 回までなので、過ぎた引換券は送らない */
+function checkConcrntExpiry(): boolean {
+	if (concrnt.value == null || submitting.value || stepError('concrnt', draft.value) == null) return false;
+	dropConcrnt('ticket-expired');
+	return true;
+}
+
+/** サーバーから「使えない」と返ってきた。段を消し、meta も読み直す */
+function disableConcrnt() {
+	concrntUnavailable.value = true;
+	void fetchInstance(true).catch(() => { /* 読み直せなくても、この窓では段を出さない */ });
+}
+
+function alertConcrntUnavailable() {
+	os.alert({ type: 'warning', text: concrntCopy.applyUnavailable }, popup);
+}
+
+// 渡された確認は、受け取ってから時間がたっていることがある。期限が過ぎていれば、時計のずれとはみなさずに期限切れとする
+if (props.concrnt != null && concrntEnabled.value) {
+	concrnt.value = { proof: props.concrnt, deadline: Math.min(props.concrnt.proofExpiresAt * 1000, Date.now() + PROOF_LIFETIME_MS) };
+	checkConcrntExpiry();
+}
+
+// 入力の途中でも、期限が過ぎたらすぐに表示を替える。スリープから戻ったときのために、時計を見て確かめる
+watch(concrnt, (linked, _, onCleanup) => {
+	if (linked == null) return;
+	const timer = window.setInterval(checkConcrntExpiry, 1000);
+	onCleanup(() => window.clearInterval(timer));
+}, { immediate: true });
+
+// 開いている間に使えなくなったら、段ごと消す。連携していた人・連携の途中だった人には知らせる
+watch(concrntEnabled, (enabled) => {
+	if (enabled) return;
+	const affected = concrnt.value != null || step.value === 'concrnt';
+	dropConcrnt(null);
+	if (step.value === 'concrnt') reviewInput();
+	if (affected && !submitting.value) alertConcrntUnavailable();
+}, { flush: 'sync' });
 
 // --- モード切替 ---
 watch(() => [instance.disableRegistration, instance.registrationClosed], () => { modeUnavailable.value = false; });
@@ -520,6 +623,7 @@ function clearSecrets() {
 	password.value = '';
 	retypedPassword.value = '';
 	additionalContacts.value = '';
+	dropConcrnt(null);
 	resetCaptcha();
 }
 
@@ -557,10 +661,11 @@ function resetCaptcha() {
 
 async function onSubmit(): Promise<void> {
 	if (step.value !== 'review' || submitting.value) return;
+	checkConcrntExpiry();
 	if (shouldDisableSubmitting.value) {
 		if (!applicationsEnabled.value) return;
 		// 欠けた入力があれば、黙って止めずにその段へ戻して理由を出す
-		const invalid = agreementsAccepted.value ? firstInvalidStep(draft.value) : null;
+		const invalid = agreementsAccepted.value ? firstInvalidStep(draft.value, stepOptions.value) : null;
 		if (invalid != null) {
 			returnToReview.value = true;
 			step.value = invalid;
@@ -573,6 +678,7 @@ async function onSubmit(): Promise<void> {
 	submitting.value = true;
 	const version = modeVersion;
 	const submittedEmail = email.value.trim();
+	const concrntProofToken = concrnt.value?.proof.proofToken;
 
 	try {
 		await (misskeyApi as any)('registration/apply', {
@@ -582,6 +688,8 @@ async function onSubmit(): Promise<void> {
 			hasAdminRelationship: hasAdminRelationship.value,
 			additionalContacts: additionalContacts.value.trim() || undefined,
 			email: submittedEmail,
+			// 旗鯖fork: 連携していなければ、項目ごと送らない
+			...(concrntProofToken != null ? { concrntProofToken } : {}),
 			'hcaptcha-response': hCaptchaResponse.value,
 			'm-captcha-response': mCaptchaResponse.value,
 			'g-recaptcha-response': reCaptchaResponse.value,
@@ -590,15 +698,20 @@ async function onSubmit(): Promise<void> {
 		}, null);
 
 		clearSecrets();
-		if (!disposed && applicationsEnabled.value && version === modeVersion) emit('complete', submittedEmail);
+		if (!disposed && applicationsEnabled.value && version === modeVersion) emit('complete', submittedEmail, concrntProofToken != null);
 	} catch (err: any) {
 		if (disposed) return;
 		submitting.value = false;
 		resetCaptcha();
 
 		const code = err?.code;
+		// 旗鯖fork: 引換券が使えなかった。確認済みの表示を消してから、連携の段（段ごと消えたら確認の画面）へ戻す
+		if (code === 'CONCRNT_TICKET_EXPIRED') dropConcrnt('ticket-expired');
+		else if (code === 'CONCRNT_ALREADY_LINKED') dropConcrnt('taken');
+		else if (code === 'CONCRNT_SIGNIN_UNAVAILABLE') { dropConcrnt(null); disableConcrnt(); }
 		// エラーの対象の段へ戻し、直したら確認へ帰れるようにする
-		const target = agreementsAccepted.value ? stepForSubmitError(code) : 'agreements';
+		const errorStep = stepForSubmitError(code);
+		const target = !agreementsAccepted.value ? 'agreements' : errorStep === 'concrnt' && !concrntEnabled.value ? 'review' : errorStep;
 		returnToReview.value = target !== 'review' && target !== 'agreements';
 		step.value = target;
 
@@ -621,6 +734,10 @@ async function onSubmit(): Promise<void> {
 			os.alert({ type: 'error', text: copy.emailUnavailable }, popup);
 		} else if (code === 'INVALID_EMAIL') {
 			os.alert({ type: 'error', text: copy.invalidEmail }, popup);
+		} else if (code === 'CONCRNT_SIGNIN_UNAVAILABLE') {
+			alertConcrntUnavailable();
+		} else if (concrntEnabled.value && errorStep === 'concrnt') {
+			// 旗鯖fork: 理由は、戻した連携の段の中に出している
 		} else if (code === 'CAPTCHA_FAILED') {
 			os.alert({ type: 'error', text: copy.captchaFailed }, popup);
 		} else if (code === 'RATE_LIMIT_EXCEEDED') {

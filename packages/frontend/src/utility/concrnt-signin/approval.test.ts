@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { POLL_TIMEOUT_MS, useConcrntApproval } from './approval.js';
-import { effectiveDeadlineMs } from './lifetime.js';
+import { PROOF_LIFETIME_MS, effectiveDeadlineMs } from './lifetime.js';
 import type { ConcrntApprovalRequest } from './approval.js';
 
 // 旗鯖fork: コンカレントのアプリでの承認を待つ部品の状態。
@@ -383,6 +383,10 @@ describe('端末の時計がずれているとき', () => {
 		expect(effectiveDeadlineMs(NOW / 1000 - 300, NOW)).toBe(NOW + 300_000);
 		expect(effectiveDeadlineMs(NOW / 1000 + 900, NOW)).toBe(NOW + 300_000);
 		expect(effectiveDeadlineMs(Number.NaN, NOW)).toBe(NOW + 300_000);
+		// 申請に添える引換券は 60 分
+		expect(effectiveDeadlineMs(NOW / 1000 + 3000, NOW, PROOF_LIFETIME_MS)).toBe(NOW + 3_000_000);
+		expect(effectiveDeadlineMs(NOW / 1000 + 4500, NOW, PROOF_LIFETIME_MS)).toBe(NOW + 3_600_000);
+		expect(effectiveDeadlineMs(NOW / 1000 - 60, NOW, PROOF_LIFETIME_MS)).toBe(NOW + 3_600_000);
 	});
 
 	test.each([

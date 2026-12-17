@@ -68056,6 +68056,10 @@ export interface Locale extends ILocale {
                  */
                 "applyTicketExpired": string;
                 /**
+                 * 現在、このサーバーではコンカレントとの連携を利用できません。連携せずに申請できます。
+                 */
+                "applyUnavailable": string;
+                /**
                  * コンカレント
                  */
                 "reviewRow": string;

@@ -17584,6 +17584,7 @@ _hata:
       applyAnotherAccount: "別のアカウントで連携"
       applySkip: "連携せずに進む"
       applyTicketExpired: "確認の有効期限が切れました。もう一度、コンカレントのアプリで承認してください。"
+      applyUnavailable: "現在、このサーバーではコンカレントとの連携を利用できません。連携せずに申請できます。"
       reviewRow: "コンカレント"
       reviewNone: "連携しない"
       reviewChange: "変更"

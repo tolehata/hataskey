@@ -16998,6 +16998,7 @@ _hata:
       applyAnotherAccount: "使用其他账号联动"
       applySkip: "不联动，继续"
       applyTicketExpired: "确认已过期。请再次在 Concrnt 应用中批准。"
+      applyUnavailable: "此服务器目前无法使用 Concrnt 联动。可以不联动直接申请。"
       reviewRow: "Concrnt"
       reviewNone: "不联动"
       reviewChange: "更改"

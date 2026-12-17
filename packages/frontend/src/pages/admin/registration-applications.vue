@@ -94,6 +94,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div :class="$style.cardFieldValue">{{ item.additionalContacts }}</div>
 							<p :class="$style.contactsHint">{{ copy.contactsHandling }}</p>
 						</div>
+						<!-- 旗鯖fork: 申請に添えられたコンカレントのアカウント。確かめたのは ID だけで、表示名とサーバー名は本人の申告 -->
+						<div v-if="item.status === 'pending' && item.concrnt" :class="[$style.contactsField, $style.concrnt]" data-concrnt>
+							<div :class="$style.cardFieldLabel">{{ concrntCopy.adminLabel }}</div>
+							<div v-if="item.concrnt.name ?? item.concrnt.domain" :class="$style.concrntName"><strong v-if="item.concrnt.name">{{ item.concrnt.name }}</strong><span v-if="item.concrnt.domain">{{ item.concrnt.name ? `(${item.concrnt.domain})` : item.concrnt.domain }}</span></div>
+							<div :class="$style.concrntId"><code>{{ item.concrnt.ccid }}</code><span class="concrnt-ok"><i class="ti ti-circle-check" aria-hidden="true"></i>{{ concrntCopy.verified }}</span></div>
+							<p :class="$style.contactsHint">{{ concrntCopy.adminHint }}</p>
+						</div>
 						<div v-if="item.review.isRoot && item.email" :class="$style.cardField">
 							<div :class="$style.cardFieldLabel">{{ copy.emailAddress }}</div>
 							<div :class="$style.cardFieldValue">{{ item.email }}</div>
@@ -201,6 +208,7 @@ import { fetchInstance, instance } from '@/instance.js';
 import { definePage } from '@/page.js';
 import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
+import '@/components/concrnt/concrnt-signin.css';
 
 type RegistrationApplication = Endpoints['admin/registration-applications']['res'][number];
 
@@ -211,6 +219,7 @@ const modeCopy = i18n.ts._hata._registrationApplications;
 const reviewCopy = i18n.ts._hata._registrationApplications._review;
 const reviewCopyx = i18n.tsx._hata._registrationApplications._review;
 const notificationCopy = i18n.ts._hata._registrationApplications._notification;
+const concrntCopy = i18n.ts._hata._concrnt._signin;
 const modeUnavailable = ref(false);
 const permissionDenied = ref(false);
 const isAdmin = computed(() => $i?.isAdmin === true);
@@ -246,6 +255,7 @@ function isCurrent(version: number) {
 function clearSensitiveData() {
 	for (const item of items.value) {
 		item.additionalContacts = null;
+		item.concrnt = null;
 		item.email = null;
 		item.reason = '';
 		item.username = null;
@@ -660,6 +670,38 @@ definePage(() => ({
 	display: grid;
 	gap: 8px;
 	min-width: 0;
+}
+
+.concrnt {
+	word-break: auto-phrase;
+	line-break: strict;
+
+	> .contactsHint {
+		margin: 0;
+		text-wrap: pretty;
+	}
+}
+
+.concrntName {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 6px;
+	overflow-wrap: anywhere;
+}
+
+.concrntId {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	font-size: .9em;
+
+	> code {
+		min-width: 0;
+		font-family: ui-monospace, Menlo, monospace;
+		overflow-wrap: anywhere;
+		word-break: break-all;
+	}
 }
 
 .contactsHint {

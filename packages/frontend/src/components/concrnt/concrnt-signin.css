@@ -11,7 +11,7 @@
 .concrnt-approval-qr img { display: block; width: 100%; height: 100%; }
 .concrnt-approval-lead { font-size: .9em; line-height: 1.7; opacity: .8; text-wrap: balance; }
 .concrnt-approval-emoji { display: flex; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: color-mix(in srgb, var(--MI_THEME-fg) 6%, transparent); font-size: 22px; line-height: 1.2; }
-.concrnt-approval-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 26px; border-radius: 999px; background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent); font-weight: bold; text-decoration: none; }
+.concrnt-approval-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; box-sizing: border-box; padding: 8px 26px; border-radius: 999px; background: var(--MI_THEME-accent); color: var(--MI_THEME-fgOnAccent); font-weight: bold; text-decoration: none; }
 .concrnt-approval-open:hover { background: var(--MI_THEME-accentLighten); }
 .concrnt-approval-wait { display: inline-flex; align-items: center; gap: 7px; font-size: .82em; opacity: .75; }
 .concrnt-approval-wait::before { content: ''; width: 12px; height: 12px; border: 2px solid color-mix(in srgb, var(--MI_THEME-accent) 28%, transparent); border-top-color: var(--MI_THEME-accent); border-radius: 50%; animation: concrnt-approval-spin 1s linear infinite; }
@@ -21,6 +21,10 @@
 .concrnt-approval-link { padding: 4px 8px; color: var(--MI_THEME-accent); font-size: .85em; line-height: 1.6; }
 .concrnt-approval-link:hover { text-decoration: underline; }
 .concrnt-approval-links { display: flex; flex-wrap: wrap; justify-content: center; }
+
+/* 画面の頭の丸い絵（ログインの窓・申請の連携の段） */
+.concrnt-round { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; font-size: 26px; background: var(--MI_THEME-accentedBg); color: var(--MI_THEME-accent); }
+.concrnt-round > .concrnt-logo { width: 34px; height: 34px; }
 
 /* 確認済みの ID */
 .concrnt-id { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--MI_THEME-fg) 14%, transparent); border-radius: 16px; text-align: left; }

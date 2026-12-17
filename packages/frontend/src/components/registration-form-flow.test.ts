@@ -19,12 +19,14 @@ vi.mock('@@/js/config.js', () => ({ host: 'example.test', apiUrl: '/api' }));
 vi.mock('@/instance.js', async () => {
 	const { reactive } = await import('vue');
 	return { instance: reactive({ disableRegistration: true, registrationClosed: false, emailRequiredForSignup: false, serverRules: ['規則'], tosUrl: null, privacyPolicyUrl: null,
-		enableHcaptcha: false, enableMcaptcha: false, enableRecaptcha: false, enableTurnstile: false, enableTestcaptcha: false }), fetchInstance: vi.fn() };
+		enableHcaptcha: false, enableMcaptcha: false, enableRecaptcha: false, enableTurnstile: false, enableTestcaptcha: false, enableConcrntSignin: false }), fetchInstance: vi.fn() };
 });
 vi.mock('@/i18n.js', () => {
 	const words = new Proxy({}, { get: (_, key) => String(key) });
-	return { i18n: { ts: { ...words, _hata: { _registrationApplications: { _application: words, _flow: words } }, _signup: words }, tsx: { _signup: { emailSent: ({ email }: { email: string }) => email } } } };
+	return { i18n: { ts: { ...words, _hata: { _registrationApplications: { _application: words, _flow: words }, _concrnt: { _signin: words } }, _signup: words }, tsx: { _signup: { emailSent: ({ email }: { email: string }) => email } } } };
 });
+// 連携の段の中身は MkRegistrationApplication.concrnt.test.ts で見る
+vi.mock('@/components/MkRegistrationApplication.concrnt.vue', () => ({ default: { render: () => null } }));
 vi.mock('@/utility/hatakyu-assets.js', () => ({ useHatakyuBranding: () => false }));
 vi.mock('@/preferences.js', () => ({ prefer: { r: { animation: { value: false } } } }));
 vi.mock('@/components/MkRegistrationRules.vue', async () => {
@@ -91,7 +93,7 @@ async function flush() { await Promise.resolve(); await nextTick(); await Promis
 beforeEach(() => {
 	vi.clearAllMocks();
 	Object.assign(instance, { disableRegistration: true, registrationClosed: false, emailRequiredForSignup: false, serverRules: ['規則'], tosUrl: null, privacyPolicyUrl: null,
-		enableHcaptcha: false, enableMcaptcha: false, enableRecaptcha: false, enableTurnstile: false, enableTestcaptcha: false });
+		enableHcaptcha: false, enableMcaptcha: false, enableRecaptcha: false, enableTurnstile: false, enableTestcaptcha: false, enableConcrntSignin: false });
 	mocks.api.mockResolvedValue({ available: true });
 	mocks.fetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({ token: 'test-token' }) });
 	vi.stubGlobal('fetch', mocks.fetch);
@@ -352,7 +354,7 @@ describe('申請の入力・最終確認', () => {
 		const { state } = mount(Application, { onComplete: complete }); fill(state); state.onAgreementChange(true); state.reviewInput();
 		state.email = ' member@example.test ';
 		await state.onSubmit();
-		expect(complete).toHaveBeenCalledExactlyOnceWith('member@example.test');
+		expect(complete).toHaveBeenCalledExactlyOnceWith('member@example.test', false);
 	});
 	test('段を行き来しても入力とパスワードを保ち、関係のカードで次の段が変わる', async () => {
 		const { state, container } = mount(Application, {}, true); fill(state); state.relation = null; state.onAgreementChange(true); state.onRulesDone(); await flush();
@@ -366,6 +368,98 @@ describe('申請の入力・最終確認', () => {
 		expect(state.step).toBe('contacts');
 		expect(state.password).toBe('Password123');
 		expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(String(state.stepIndex + 1));
+	});
+});
+
+describe('申請でコンカレントのアカウントを連携する段', () => {
+	const proof = () => ({ proofToken: 'PROOF-SECRET', proofExpiresAt: Math.floor(Date.now() / 1000) + 3600, ccid: 'con1abc', name: 'ふゆ', domain: 'concrnt.example' });
+	const applied = () => mocks.api.mock.calls.filter(call => call[0] === 'registration/apply').map(call => call[1]);
+	beforeEach(() => { instance.enableConcrntSignin = true; });
+
+	function ready(props: Record<string, unknown> = {}) {
+		const { state } = mount(Application, props);
+		fill(state);
+		state.onAgreementChange(true);
+		return state;
+	}
+
+	test('許可があれば 8 段になり、メールアドレスから連携の段を通って確認へ進む。戻るとメールアドレス', () => {
+		const state = ready();
+		expect(state.steps).toEqual(['agreements', 'relation', 'reason', 'username', 'password', 'email', 'concrnt', 'review']);
+		state.step = 'email';
+		state.goNext();
+		expect(state.step).toBe('concrnt');
+		state.goBack();
+		expect(state.step).toBe('email');
+		state.goNext();
+		state.goNext();
+		expect(state.step).toBe('review');
+	});
+
+	test('同意の段が無いサーバーでは 7 段、許可が無ければ今までどおり 6 段', () => {
+		(instance as unknown as { serverRules: string[] }).serverRules = [];
+		expect(ready().steps).toEqual(['relation', 'reason', 'username', 'password', 'email', 'concrnt', 'review']);
+		instance.enableConcrntSignin = false;
+		const state = ready();
+		expect(state.steps).toEqual(['relation', 'reason', 'username', 'password', 'email', 'review']);
+		state.step = 'email';
+		state.goNext();
+		expect(state.step).toBe('review');
+	});
+
+	test('連携していなければ、引換券の項目ごと送らない', async () => {
+		const state = ready();
+		state.step = 'concrnt';
+		state.goNext();
+		await state.onSubmit();
+		expect(applied()).toHaveLength(1);
+		expect(applied()[0]).not.toHaveProperty('concrntProofToken');
+	});
+
+	test('確認済みのアカウントを渡して始めたら、その引換券を送る', async () => {
+		const complete = vi.fn();
+		const state = ready({ concrnt: proof(), onComplete: complete });
+		state.reviewInput();
+		await state.onSubmit();
+		expect(applied()).toEqual([expect.objectContaining({ concrntProofToken: 'PROOF-SECRET' })]);
+		expect(complete).toHaveBeenCalledExactlyOnceWith('member@example.test', true);
+	});
+
+	test('許可が無いサーバーでは、渡しても引換券を送らない', async () => {
+		instance.enableConcrntSignin = false;
+		const state = ready({ concrnt: proof() });
+		state.reviewInput();
+		await state.onSubmit();
+		expect(applied()[0]).not.toHaveProperty('concrntProofToken');
+	});
+
+	test.each(['CONCRNT_TICKET_EXPIRED', 'CONCRNT_ALREADY_LINKED'])('送信エラー %s で連携の段へ戻り、ほかの入力は残す。進んで送り直すと引換券は付かない', async code => {
+		const state = ready({ concrnt: proof() });
+		state.reviewInput();
+		mocks.api.mockRejectedValueOnce({ code });
+		await state.onSubmit();
+		expect(state.step).toBe('concrnt');
+		expect(state).toMatchObject({ username: 'member', email: 'member@example.test', password: 'Password123', retypedPassword: 'Password123', reason: '参加したいです', relation: 'new' });
+		state.goNext();
+		expect(state.step).toBe('review');
+		await state.onSubmit();
+		expect(applied()).toHaveLength(2);
+		expect(applied()[1]).not.toHaveProperty('concrntProofToken');
+	});
+
+	test('申請の受け付けが切り替わっても、連携の段は入力とともに残る', async () => {
+		const state = ready({ concrnt: proof() });
+		state.step = 'concrnt';
+		instance.registrationClosed = true;
+		await flush();
+		instance.registrationClosed = false;
+		await flush();
+		expect(state.step).toBe('concrnt');
+		expect(state.usernameState).toBe('ok');
+		state.goNext();
+		expect(state.step).toBe('review');
+		await state.onSubmit();
+		expect(applied()[0]).toHaveProperty('concrntProofToken', 'PROOF-SECRET');
 	});
 });
 

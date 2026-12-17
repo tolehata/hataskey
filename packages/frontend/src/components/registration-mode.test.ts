@@ -55,7 +55,7 @@ vi.mock('@/i18n.js', () => {
 	const phrases = new Proxy({}, { get: (_, key) => () => String(key) });
 	return { i18n: {
 		ts: {
-			_hata: { _common: words, _registrationApplications: { _application: words, _admin: words, _review: words, _flow: words, _notification: words,
+			_hata: { _common: words, _mascotSettings: words, _concrnt: { _signin: words }, _registrationApplications: { _application: words, _admin: words, _review: words, _flow: words, _notification: words,
 				acceptApplications: '申請による登録を受け付ける', openRegistrationConfirm: '登録を一般開放しますか？',
 				openRegistrationActive: '現在は登録を一般開放中です', managementPaused: '受付済みの申請は保管されます', registrationModeChanged: '登録方法が変更されました',
 			} },

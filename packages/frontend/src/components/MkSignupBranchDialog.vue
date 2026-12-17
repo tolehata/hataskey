@@ -54,6 +54,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<h3>{{ flow.completeTitle }}</h3>
 					<p v-if="appliedEmail" :class="$style.resultMailTo">{{ i18n.tsx._hata._registrationApplications._flow.resultMailTo({ email: appliedEmail }) }}</p>
 					<p :class="$style.completionDescription">{{ copy.applicationCompleteDescription }}</p>
+					<!-- 旗鯖fork: コンカレントのアカウントを連携して申請した人にだけ出す -->
+					<p v-if="appliedConcrnt" :class="$style.concrntNote">{{ i18n.ts._hata._concrnt._signin.completeNote }}</p>
 					<div :class="$style.notice">
 						<ul>
 							<li>{{ copy.reviewTime }}</li>
@@ -99,6 +101,8 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
 	(ev: 'done', res: Misskey.entities.SignupResponse): void;
 	(ev: 'cancelled'): void;
+	// 旗鯖fork: 申請を受け付けた。完了の画面はまだ開いている
+	(ev: 'applied'): void;
 	(ev: 'closed'): void;
 }>();
 
@@ -190,11 +194,14 @@ function onSignupEmailPending() {
 }
 
 const appliedEmail = ref('');
+const appliedConcrnt = ref(false);
 
-function onApplicationComplete(email?: string) {
+function onApplicationComplete(email?: string, concrnt = false) {
 	if (applicationMode.value && step.value === 'application') {
 		appliedEmail.value = email ?? '';
+		appliedConcrnt.value = concrnt;
 		step.value = 'applicationComplete';
+		emit('applied');
 	}
 }
 </script>
@@ -202,6 +209,12 @@ function onApplicationComplete(email?: string) {
 <style lang="scss" module>
 .completionDescription {
 	white-space: pre-line;
+}
+
+.concrntNote {
+	word-break: auto-phrase;
+	line-break: strict;
+	text-wrap: balance;
 }
 
 .container {

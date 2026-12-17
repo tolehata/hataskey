@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div :class="$style.root" data-cy-signin-page-concrnt>
-	<span v-if="icon != null" :class="[$style.round, { [$style.warn]: view.kind === 'denied' }]" aria-hidden="true"><i :class="icon"></i></span>
+	<span v-if="icon != null" :class="['concrnt-round', { [$style.warn]: view.kind === 'denied' }]" aria-hidden="true"><i :class="icon"></i></span>
 	<!-- 画面が替わったら、ここへフォーカスを移して読み上げる -->
 	<h2 v-if="title != null" ref="headEl" :class="$style.title" tabindex="-1">{{ title }}</h2>
 	<p v-else ref="headEl" :class="[$style.lead, $style.alone]" tabindex="-1">{{ view.kind === 'landing-expired' ? copy.landingExpired : copy.startFailed }}</p>
@@ -191,25 +191,9 @@ function forgotPassword(): void {
 	}
 }
 
-.round {
-	display: grid;
-	place-items: center;
-	width: 64px;
-	height: 64px;
-	border-radius: 50%;
-	font-size: 26px;
-	background: var(--MI_THEME-accentedBg);
-	color: var(--MI_THEME-accent);
-
-	> :global(.concrnt-logo) {
-		width: 34px;
-		height: 34px;
-	}
-
-	&.warn {
-		background: color-mix(in srgb, var(--MI_THEME-warn) 16%, transparent);
-		color: color-mix(in srgb, var(--MI_THEME-warn) 78%, #000);
-	}
+.warn:global(.concrnt-round) {
+	background: color-mix(in srgb, var(--MI_THEME-warn) 16%, transparent);
+	color: color-mix(in srgb, var(--MI_THEME-warn) 78%, #000);
 }
 
 .title {

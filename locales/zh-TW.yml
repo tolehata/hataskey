@@ -16885,6 +16885,7 @@ _hata:
       applyAnotherAccount: "使用其他帳號聯動"
       applySkip: "不聯動，繼續"
       applyTicketExpired: "確認已過期。請再次在 Concrnt 應用程式中核准。"
+      applyUnavailable: "此伺服器目前無法使用 Concrnt 聯動。可以不聯動直接申請。"
       reviewRow: "Concrnt"
       reviewNone: "不聯動"
       reviewChange: "變更"
